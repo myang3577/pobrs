@@ -296,12 +296,16 @@ fn add_granted_keystones(
     config: &Config,
     tree: &PassiveTreeData,
     spec: &TreeSpec,
+    conquests: &Conquests,
+    data: &GameDataBundle,
 ) {
     let allocated = |keystone: &str| {
         spec.nodes
             .iter()
             .filter_map(|id| tree.node(*id))
-            .any(|node| node.kind == NodeKind::Keystone && node.name == keystone)
+            .any(|node| {
+                node.kind == NodeKind::Keystone && conquests.effective_name(data, node) == keystone
+            })
     };
     for keystone in config.granted_keystones().filter(|name| !allocated(name)) {
         let mods = parse_keystone(keystone).map(|result| result.with_source("Config").mods);
@@ -493,7 +497,7 @@ pub(super) fn build_env<'a>(
     let radius = RadiusJewels::collect(doc, spec, tree, &options, ignore_jewel_limits, &granted);
     let conquests = Conquests::collect(doc, spec, tree, &options, ignore_jewel_limits);
     add_nodes(&mut db, tree, spec, radius, &conquests, data);
-    add_granted_keystones(&mut db, &config, tree, spec);
+    add_granted_keystones(&mut db, &config, tree, spec, &conquests, data);
     add_masteries(&mut db, tree, spec);
     add_tree_multipliers(&mut db, tree, spec);
     let adorned_inc = adorned_jewel_effect(&item_entries);

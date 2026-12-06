@@ -68,6 +68,20 @@ fn no_supports_item_granted_skill_skips_slot_and_own_supports() -> TestResult {
     )?;
     // Plate Vest (100) + un-supported Determination (100) = 200 (not 250 with TestAuraSupport).
     assert_eq!(out.stat("Armour"), 200.0);
+    let trigger_gear = [Gear {
+        slot: "Body Armour",
+        text: "Rarity: RARE\nCurse Plate\nPlate Vest\nTrigger Level 1 Determination on Hit"
+            .to_owned(),
+    }];
+    let supported = run_with_constants(
+        &Spec {
+            gear: &trigger_gear,
+            groups: &groups,
+            ..Spec::default()
+        },
+        &[START_NODE],
+    )?;
+    assert_eq!(supported.stat("Armour"), 250.0);
     Ok(())
 }
 

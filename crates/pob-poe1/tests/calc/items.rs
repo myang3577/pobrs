@@ -396,3 +396,22 @@ fn flask_duration_and_recovery_lines_stay_local_to_the_flask() -> TestResult {
     assert_eq!(with_flask.stat("DurationMod"), without.stat("DurationMod"));
     Ok(())
 }
+
+#[test]
+fn automatic_flask_condition_does_not_scale_its_own_effect() -> TestResult {
+    let gear = [Gear {
+        slot: "Flask 1",
+        text: item("Granite Flask", &[]),
+    }];
+    let custom = r#"<Input name="customMods" string="Flasks applied to you have 100% increased Effect while using a Flask"/>"#;
+    let out = run(
+        &Spec {
+            gear: &gear,
+            config: &[custom],
+            ..Spec::default()
+        },
+        &[START_NODE],
+    )?;
+    assert_eq!(out.stat("Armour"), 1500.0);
+    Ok(())
+}
