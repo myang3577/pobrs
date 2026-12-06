@@ -154,6 +154,7 @@ fn convert_threshold(tag: &StatTag) -> Option<ModTag> {
             stat: str_field(tag, "stat")?,
             threshold: f64_field(tag, "threshold").unwrap_or(0.0),
             upper: bool_field(tag, "upper"),
+            threshold_stat: str_field(tag, "thresholdStat"),
         })),
         "MultiplierThreshold" => {
             let (var, var_list) = stat_or_list(tag, "var", "varList")?;

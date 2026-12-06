@@ -63,15 +63,25 @@ fn allocated_mastery_effects_apply_and_unallocated_do_not() -> TestResult {
     Ok(())
 }
 
-#[test]
-fn overridden_mastery_nodes_drop_their_selected_effect() -> TestResult {
-    let mastery = Node(10, "Life Mastery", "mastery", &[]);
-    let mut tree_data = tree(&[START_NODE, mastery])?;
-    tree_data.nodes[1].mastery_effect_ids = vec![101];
+/// A tree of `nodes` where every mastery node offers effect 101 (`+50 to maximum Life`).
+fn life_mastery_tree(
+    nodes: &[Node],
+) -> Result<pob_data_gen::tree::PassiveTreeData, Box<dyn std::error::Error>> {
+    let mut tree_data = tree(nodes)?;
+    for (node, spec) in tree_data.nodes.iter_mut().zip(nodes) {
+        if spec.2 == "mastery" {
+            node.mastery_effect_ids = vec![101];
+        }
+    }
     tree_data
         .mastery_effects
         .insert(101, vec!["+50 to maximum Life".to_owned()]);
+    Ok(tree_data)
+}
 
+#[test]
+fn overridden_mastery_nodes_drop_their_selected_effect() -> TestResult {
+    let tree_data = life_mastery_tree(&[START_NODE, Node(10, "Life Mastery", "mastery", &[])])?;
     let plain = run(&Spec::default(), &[START_NODE])?;
     let mut doc = build_xml(&Spec {
         nodes: &[10],
@@ -88,6 +98,39 @@ fn overridden_mastery_nodes_drop_their_selected_effect() -> TestResult {
     let out = calculate_build_with_constants(&doc, &tree_data, &data()?, None)?;
     assert_eq!(out.stat("Life"), plain.stat("Life"));
     assert!(out.stat("Mana") > plain.stat("Mana"));
+    Ok(())
+}
+
+#[test]
+fn a_runegraft_on_a_mastery_counts_as_its_own_mastery_type() -> TestResult {
+    let nodes = [
+        START_NODE,
+        Node(10, "Life Mastery", "mastery", &[]),
+        Node(11, "Life Mastery", "mastery", &[]),
+        Node(
+            12,
+            "Polymath",
+            "notable",
+            &["+10 to maximum Mana for each different type of Mastery you have Allocated"],
+        ),
+    ];
+    let tree_data = life_mastery_tree(&nodes)?;
+    let plain = run(&Spec::default(), &[START_NODE])?;
+    let mut doc = build_xml(&Spec {
+        nodes: &[10, 11, 12],
+        ..Spec::default()
+    })?;
+    doc.specs[0].mastery_effects = vec![(10, 101), (11, 101)];
+    doc.specs[0].overrides = vec![NodeOverride {
+        node_id: 10,
+        name: Some("Runegraft of the Warp".to_owned()),
+        icon: None,
+        active_effect_image: None,
+        lines: vec!["Buffs on you expire 30% slower".to_owned()],
+    }];
+    let out = calculate_build_with_constants(&doc, &tree_data, &data()?, None)?;
+    // `Life Mastery` and `Runegraft Mastery` are two types.
+    assert_eq!(out.stat("Mana"), plain.stat("Mana") + 20.0);
     Ok(())
 }
 

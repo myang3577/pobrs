@@ -350,6 +350,19 @@ pub(in crate::calc) fn apply(env: &mut Env<'_>, out: &mut Poe1CalcOutput) {
                 .add_mod(Mod::number(&key, ModType::Base, current - existing));
         }
     }
+    apply_freeze(env);
+}
+
+/// A frozen enemy has reduced action speed (`doActorMisc`, `CalcPerform.lua:918-921, 3705`).
+fn apply_freeze(env: &mut Env<'_>) {
+    if !env.enemy_db.flag(&["Freeze"], &cfg()) {
+        return;
+    }
+    let effect = (70.0 * modifier(&env.enemy_db, &cfg(), &["SelfChillEffect"]))
+        .floor()
+        .max(0.0);
+    env.enemy_db
+        .add_mod(Mod::number("ActionSpeed", ModType::Inc, -effect).with_source("Freeze"));
 }
 
 #[cfg(test)]
@@ -374,6 +387,33 @@ mod tests {
         apply(&mut env, &mut out);
         let taken = env.enemy_db.sum(ModType::Inc, &["ColdDamageTaken"], &cfg());
         Ok((taken, out))
+    }
+
+    #[test]
+    fn frozen_enemy_has_reduced_action_speed() -> Result<(), Box<dyn std::error::Error>> {
+        let action_speed = |prepare: fn(&mut Env<'_>)| -> Result<f64, Box<dyn std::error::Error>> {
+            let (doc, tree, data) = test_env::empty_inputs()?;
+            let mut env = test_env::empty_env(&doc, &tree, &data)?;
+            env.skill_ailments.max_sums = vec![BTreeMap::new()];
+            prepare(&mut env);
+            apply(&mut env, &mut Poe1CalcOutput::default());
+            Ok(env.enemy_db.sum(ModType::Inc, &["ActionSpeed"], &cfg()))
+        };
+        assert_eq!(action_speed(|_| {})?, 0.0);
+        assert_eq!(
+            action_speed(|env| env.enemy_db.add_mod(Mod::flag("Freeze")))?,
+            -70.0
+        );
+        // 70 * 1.25 = 87.5 rounds down.
+        assert_eq!(
+            action_speed(|env| {
+                env.enemy_db.add_mod(Mod::flag("Freeze"));
+                env.enemy_db
+                    .add_mod(Mod::number("SelfChillEffect", ModType::Inc, 25.0));
+            })?,
+            -87.0
+        );
+        Ok(())
     }
 
     #[test]

@@ -200,6 +200,8 @@ pub struct StatThresholdTag {
     pub threshold: f64,
     /// With `true` the stat must be at most the threshold, otherwise at least.
     pub upper: bool,
+    /// Stat whose value replaces `threshold` (`thresholdStat`).
+    pub threshold_stat: Option<String>,
 }
 
 /// A tag on a [`Mod`](super::types::Mod).

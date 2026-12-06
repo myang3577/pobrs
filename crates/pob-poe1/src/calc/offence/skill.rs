@@ -331,6 +331,17 @@ impl<'a> MainSkill<'a> {
             .find(|s| s.skill.add_skill_types.iter().any(|t| t == "Triggered"))
     }
 
+    /// Stored uses of the skill: its own level, else the last support that has them
+    /// (`CalcActiveSkill.lua:578-580, 633`).
+    pub(super) fn stored_uses(&self) -> Option<u32> {
+        self.level.and_then(|l| l.stored_uses).or_else(|| {
+            self.supports
+                .iter()
+                .rev()
+                .find_map(|s| s.level_def()?.stored_uses)
+        })
+    }
+
     pub(super) fn has_type(&self, name: &str) -> bool {
         self.skill_types.contains(name)
     }

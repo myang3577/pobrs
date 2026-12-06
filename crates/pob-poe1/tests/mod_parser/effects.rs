@@ -452,6 +452,7 @@ fn poison_specials_dot_multi_suffix_and_attribute_thresholds() {
             stat: "Dex".to_owned(),
             threshold: 300.0,
             upper: false,
+            threshold_stat: None,
         })]
     );
 
@@ -470,6 +471,7 @@ fn poison_specials_dot_multi_suffix_and_attribute_thresholds() {
             stat: "Int".to_owned(),
             threshold: 150.0,
             upper: false,
+            threshold_stat: None,
         })]
     );
 }

@@ -287,6 +287,7 @@ fn apply_modifiers(mods: &mut [Mod], mut line: String, keyword_flags: KeywordFla
                 stat: "LifeCost".to_owned(),
                 threshold: 1.0,
                 upper: false,
+                threshold_stat: None,
             }));
             let rest_len = rest.len();
             line.truncate(rest_len);

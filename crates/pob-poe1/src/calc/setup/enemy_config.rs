@@ -8,7 +8,7 @@ use crate::calc::config::Config;
 const COVERED_IN_EFFECT: f64 = 20.0;
 
 /// Modifiers that the enemy conditions Debilitated, Malignant Madness, Intimidated, Unnerved,
-/// and Crushed apply to the enemy.
+/// Blinded, Frozen, and Crushed apply to the enemy.
 pub(super) fn add_condition_effects(enemy_db: &mut ModDB<'_>) {
     for condition in ["Debilitated", "MalignantMadness"] {
         enemy_db.add_mod(
@@ -32,6 +32,11 @@ pub(super) fn add_condition_effects(enemy_db: &mut ModDB<'_>) {
         Mod::flag("Blind")
             .with_source("Base")
             .with_tag(ModTag::condition("Blinded")),
+    );
+    enemy_db.add_mod(
+        Mod::flag("Freeze")
+            .with_source("Base")
+            .with_tag(ModTag::condition("Frozen")),
     );
     enemy_db.add_mod(
         Mod::number("PhysicalDamageReduction", ModType::Base, -15.0)

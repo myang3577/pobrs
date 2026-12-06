@@ -332,6 +332,7 @@ fn stat_at_least(stat: &str, caps: &Captures) -> Vec<ModTag> {
         stat: stat.to_owned(),
         threshold: caps.nums.first().copied().unwrap_or_default(),
         upper: false,
+        threshold_stat: None,
     })]
 }
 

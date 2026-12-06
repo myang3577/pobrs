@@ -17,9 +17,9 @@ fn enemy_cond(var: &str) -> ModTag {
     }
 }
 
-fn accuracy_per_attribute(stat: &str) -> Vec<Mod> {
+fn accuracy_per_attribute(stat: &str, factor: f64) -> Vec<Mod> {
     vec![
-        Mod::number("Accuracy", ModType::Base, 1.0).with_tag(ModTag::PerStat(PerStatTag {
+        Mod::number("Accuracy", ModType::Base, factor).with_tag(ModTag::PerStat(PerStatTag {
             stat: stat.to_owned(),
             div: Some(1.0),
             ..PerStatTag::default()
@@ -47,10 +47,13 @@ pub(in crate::mod_parser) const ACCURACY_SPECIALS: &[(&str, Build)] = &[
         accuracy_vs_enemy(ModType::More, num(c), enemy_cond("Marked"))
     }),
     ("gain accuracy rating equal to your strength", |_| {
-        accuracy_per_attribute("Str")
+        accuracy_per_attribute("Str", 1.0)
+    }),
+    ("gain accuracy rating equal to twice your strength", |_| {
+        accuracy_per_attribute("Str", 2.0)
     }),
     ("gain accuracy rating equal to your intelligence", |_| {
-        accuracy_per_attribute("Int")
+        accuracy_per_attribute("Int", 1.0)
     }),
     ("+# to accuracy against bleeding enemies", |c| {
         accuracy_vs_enemy(ModType::Base, num(c), enemy_cond("Bleeding"))

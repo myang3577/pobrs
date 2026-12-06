@@ -110,10 +110,7 @@ pub(super) fn calc_cooldown(
     cfg: &EvalConfig,
 ) -> Option<f64> {
     let raw = raw_cooldown(skill, db, cfg)?;
-    let has_stored_uses = skill
-        .level
-        .and_then(|l| l.stored_uses)
-        .is_some_and(|u| u > 1)
+    let has_stored_uses = skill.stored_uses().is_some_and(|u| u > 1)
         || skill_data_num(db, cfg, "VaalStoredUses").is_some_and(|u| u > 1.0)
         || db.sum(ModType::Base, &["AdditionalCooldownUses"], cfg) > 0.0;
     let value = if has_stored_uses {
@@ -298,7 +295,7 @@ pub(super) fn calculate(
     if let Some(cooldown) = cooldown {
         out.set("Cooldown", cooldown);
     }
-    if let Some(base_uses) = skill.level.and_then(|l| l.stored_uses) {
+    if let Some(base_uses) = skill.stored_uses() {
         let additional = db.sum(
             ModType::Base,
             &["AdditionalCooldownUses", "AdditionalUses"],

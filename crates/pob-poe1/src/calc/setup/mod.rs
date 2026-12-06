@@ -186,6 +186,16 @@ fn add_masteries(db: &mut ModDB<'_>, tree: &PassiveTreeData, spec: &TreeSpec) {
     }
 }
 
+/// Type name of an allocated mastery. Only Runegrafts replace masteries, and upstream names every
+/// one of them `Runegraft Mastery` (`TattooPassives.lua`, `PassiveSpec:ReplaceNode`).
+fn mastery_type<'a>(node: &'a TreeNode, spec: &TreeSpec) -> &'a str {
+    if spec.overrides.iter().any(|over| over.node_id == node.id) {
+        "Runegraft Mastery"
+    } else {
+        node.name.as_str()
+    }
+}
+
 fn add_tree_multipliers(db: &mut ModDB<'_>, tree: &PassiveTreeData, spec: &TreeSpec) {
     let (mut notables, mut keystones, mut masteries, mut life_masteries) = (0u32, 0u32, 0u32, 0u32);
     let mut mastery_types: HashSet<&str> = HashSet::new();
@@ -196,8 +206,9 @@ fn add_tree_multipliers(db: &mut ModDB<'_>, tree: &PassiveTreeData, spec: &TreeS
             // Upstream de-allocates masteries without a selected effect.
             NodeKind::Mastery if spec.mastery_effects.iter().any(|(n, _)| *n == node.id) => {
                 masteries += 1;
-                mastery_types.insert(node.name.as_str());
-                if node.name == "Life Mastery" {
+                let name = mastery_type(node, spec);
+                mastery_types.insert(name);
+                if name == "Life Mastery" {
                     life_masteries += 1;
                 }
             }

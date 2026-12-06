@@ -60,6 +60,7 @@ mod calc {
         mod skill_types;
         mod slot_supports;
         mod soul_eater;
+        mod trigger_sources;
         mod triggers;
         mod weapon_swap;
     }

@@ -245,6 +245,7 @@ fn convert_tag(
                     stat: stat.to_owned(),
                     threshold,
                     upper: flag_field(tag, "upper"),
+                    threshold_stat: None,
                 }))
             }
             _ => TagOut::Reject,

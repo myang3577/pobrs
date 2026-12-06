@@ -311,6 +311,25 @@ pub(in crate::calc) fn assert_close(actual: f64, expected: f64) {
     );
 }
 
+/// Asserts the trigger keys of a skill that triggers every `action` seconds without a source
+/// skill (`globalTrigger`).
+pub(in crate::calc) fn assert_global_trigger(out: &Poe1CalcOutput, action: f64) {
+    for (key, value) in [
+        ("TriggerRateCap", 1.0 / action),
+        ("EffectiveSourceRate", 1.0 / action),
+        ("SkillTriggerRate", 1.0 / action),
+        ("Speed", 1.0 / action),
+        ("TriggerTime", action),
+        ("Time", action),
+    ] {
+        assert!(
+            (out.stat(key) - value).abs() < 1e-9,
+            "{key}: {} != {value}",
+            out.stat(key)
+        );
+    }
+}
+
 /// Recharge is rounded to whole points, so ratios are only close.
 pub(in crate::calc) fn assert_ratio(value: f64, base: f64, expected: f64) {
     assert!(

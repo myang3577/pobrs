@@ -66,3 +66,25 @@ fn mirage_archer_without_a_mirage_count_adds_no_dps() -> TestResult {
     assert_close(out.stat("CombinedDPS"), out.stat("TotalDPS"));
     Ok(())
 }
+
+#[test]
+fn mirage_archers_add_single_stack_poison_dps() -> TestResult {
+    let mut mods = mirage_mods(2.0).to_vec();
+    mods.push(("PoisonChance", "BASE", json!(100.0)));
+    let plain = strike(false, &mods)?;
+    let out = strike(true, &mods)?;
+    let poison = out.stat("PoisonDPS");
+    assert!(poison > 0.0);
+    assert!(out.stat("PoisonStacks") > 1.0);
+    // Each mirage poison deals 50% less damage; upstream adds one stack per mirage.
+    let mirage_poison = poison * 0.5 * 2.0;
+    assert_close(
+        out.stat("MirageDPS"),
+        out.stat("TotalDPS") * 0.5 + mirage_poison,
+    );
+    assert_close(
+        out.stat("CombinedDPS") - plain.stat("CombinedDPS"),
+        out.stat("TotalDPS") * 0.5 + mirage_poison,
+    );
+    Ok(())
+}
