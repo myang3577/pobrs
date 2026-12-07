@@ -13,8 +13,9 @@ use super::{ParseResult, parse_uncached};
 
 /// Number of independent lock shards in the process-wide cache (power of two).
 const SHARDS: usize = 64;
+const _: () = assert!(SHARDS.is_power_of_two());
 
-/// Maximum entries retained in a thread's L1 cache so long-lived worker pools stay bounded.
+/// Maximum entries retained in a thread's L1 cache so per-thread L1 memory stays bounded.
 const LOCAL_CACHE_LIMIT: usize = 4_096;
 
 type Shard = RwLock<HashMap<Box<str>, Arc<ParseResult>>>;
@@ -23,7 +24,7 @@ type Shard = RwLock<HashMap<Box<str>, Arc<ParseResult>>>;
 static CACHE: LazyLock<[Shard; SHARDS]> = LazyLock::new(|| array::from_fn(|_| RwLock::default()));
 
 thread_local! {
-    /// Per-thread L1 mirror of `Arc<ParseResult>` handles from `CACHE` (zero atomic ops on hits).
+    /// Per-thread L1 mirror of `Arc<ParseResult>` handles from `CACHE` (no shard lock on hits).
     static LOCAL_CACHE: RefCell<HashMap<Box<str>, Arc<ParseResult>>> =
         RefCell::new(HashMap::new());
 }
@@ -80,6 +81,7 @@ pub fn parse_shared(line: &str) -> Arc<ParseResult> {
 
 #[cfg(test)]
 mod tests {
+    use std::sync::Barrier;
     use std::thread;
 
     use super::*;
@@ -108,14 +110,32 @@ mod tests {
     }
 
     #[test]
-    fn threads_share_one_cached_arc() {
-        let line = "+23% to Lightning Resistance";
-        let expected = parse_shared(line);
+    fn recursive_presence_line_does_not_reenter_borrows() {
+        let line = "You and Allies in your Presence have +10% to Fire Resistance";
+        let result = parse_shared(line);
+        assert_eq!(*result, parse_uncached(line));
+    }
+
+    #[test]
+    fn cold_concurrent_threads_share_one_cached_arc() {
+        let line = "+29% to Chaos Resistance";
+        let barrier = Arc::new(Barrier::new(8));
         let handles: Vec<_> = (0..8)
-            .map(|_| thread::spawn(move || parse_shared(line)))
+            .map(|_| {
+                let barrier = Arc::clone(&barrier);
+                thread::spawn(move || {
+                    barrier.wait();
+                    parse_shared(line)
+                })
+            })
             .collect();
-        for handle in handles {
-            assert!(matches!(handle.join(), Ok(ref result) if Arc::ptr_eq(&expected, result)));
+        let results: Vec<_> = handles
+            .into_iter()
+            .filter_map(|handle| handle.join().ok())
+            .collect();
+        assert_eq!(results.len(), 8);
+        for result in &results[1..] {
+            assert!(Arc::ptr_eq(&results[0], result));
         }
     }
 }
