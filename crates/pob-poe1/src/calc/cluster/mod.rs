@@ -11,6 +11,7 @@ mod small_passives;
 mod sockets;
 
 use std::borrow::Borrow;
+use std::cell::OnceCell;
 use std::collections::{HashMap, HashSet};
 
 use pob_core::build_xml::TreeSpec;
@@ -465,22 +466,22 @@ fn equipped_cluster_specs(
 
 /// Applies cluster jewel subgraph nodes (`node_id >= 65536`) and item anoints
 /// (`Allocates <Notable>`).
-pub(super) fn apply(
+pub(super) fn apply<'a>(
     db: &mut ModDB<'static>,
-    tree: &PassiveTreeData,
+    index: &OnceCell<NodeIndex<'a>>,
+    tree: &'a PassiveTreeData,
     spec: &TreeSpec,
     entries: &[(SlotItem, ParsedItem, Vec<Mod>)],
     granted: &[&TreeNode],
 ) {
     let alloc_nodes: HashSet<u32> = spec.nodes.iter().copied().collect();
-    let nodes = index_tree_nodes(tree);
 
     let clusters = equipped_cluster_specs(entries);
     if !clusters.is_empty() {
         let ctx = SubgraphCtx {
             alloc_nodes: &alloc_nodes,
             clusters: &clusters,
-            nodes: &nodes,
+            nodes: index.get_or_init(|| index_tree_nodes(tree)),
         };
         for &socket_id in clusters.keys() {
             if let Some(exp) = expansion_socket(socket_id)

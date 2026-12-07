@@ -1,4 +1,5 @@
-//! Item metadata, Kalandra's Touch reflection, and Split Personality distance scaling.
+//! Usable equipped items, item metadata, Kalandra's Touch reflection, and Split Personality
+//! distance scaling.
 
 use std::collections::{HashMap, HashSet};
 
@@ -7,10 +8,30 @@ use pob_core::mod_db::{ItemInfo, Mod, ModDB, ModList, ModStore, ModTag, ModType,
 use pob_data_gen::game_data::{GameDataBundle, GemDef};
 use pob_data_gen::tree::{PassiveTreeData, TreeClass};
 
+use super::tree_allows_third_ring;
 use crate::calc::buffs::gems::resolve_gem_skills;
 use crate::calc::cluster::{SubgraphLinks, class_start_id, path_to_class_start, subgraph_links};
-use crate::calc::gear::SlotItem;
-use crate::item::{ItemInfluence, ItemRarity, ParsedItem, SocketColor};
+use crate::calc::gear::{self, SlotItem};
+use crate::item::{ItemInfluence, ItemRarity, ParseOptions, ParsedItem, SocketColor};
+
+/// Equipped items that the build can use: `Ring 3` only when the tree grants it, and abyssal
+/// jewels only in existing sockets.
+pub(super) fn usable_items(
+    doc: &BuildDocument,
+    spec: &TreeSpec,
+    tree: &PassiveTreeData,
+    data: &GameDataBundle,
+    options: &ParseOptions,
+    ignore_jewel_limits: bool,
+) -> Vec<(SlotItem, ParsedItem, Vec<Mod>)> {
+    let allow_ring3 = tree_allows_third_ring(tree, spec);
+    let entries = gear::equipped_parsed(doc, spec, options, ignore_jewel_limits)
+        .into_iter()
+        .filter(|(slot, _, _)| allow_ring3 || slot != "Ring 3")
+        .map(|(slot, raw_id, parsed)| gear::process_parsed(&slot, raw_id, parsed, data))
+        .collect();
+    gear::filter_abyssal(entries)
+}
 
 fn rarity_name(rarity: ItemRarity) -> String {
     match rarity {
@@ -215,7 +236,7 @@ fn record_abyss_jewels(
             db.state.set_condition(&format!("Have{base_key}"), true);
             bump("AbyssJewelType");
         }
-        if let Some((parent, _)) = super::super::gear::abyssal_parent(&slot_item.slot) {
+        if let Some((parent, _)) = gear::abyssal_parent(&slot_item.slot) {
             db.state
                 .set_condition(&format!("Have{base_key}In{parent}"), true);
             bump(&format!("{base_key}In{parent}"));

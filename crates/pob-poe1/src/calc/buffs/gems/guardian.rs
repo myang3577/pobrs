@@ -20,7 +20,6 @@ use crate::calc::gear;
 use crate::calc::modlib::scale_mod_in_place;
 use crate::calc::offence::skill::group_active_skills;
 use crate::calc::setup::{Env, socket_color_mods};
-use crate::item::ParseOptions;
 
 /// Granted effects that animate the equipment of an item set (`minionList = AnimatedArmour`).
 const GUARDIAN_SKILLS: [&str; 2] = ["AnimateGuardian", "AnimateGuardianAltX"];
@@ -115,17 +114,21 @@ fn slot_item<'a>(doc: &'a BuildDocument, set: &ItemSet, slot: &str) -> Option<&'
 /// Collects the item modifiers of the Guardian item set `set_id` (falling back to the first
 /// item set, matching `CalcActiveSkill.lua:779-782`).
 pub(in crate::calc) fn item_set_mods(env: &Env<'_>, set_id: Option<u32>) -> Vec<Mod> {
+    env.guardian_item_mods
+        .borrow_mut()
+        .entry(set_id)
+        .or_insert_with(|| parse_item_set(env, set_id))
+        .clone()
+}
+
+fn parse_item_set(env: &Env<'_>, set_id: Option<u32>) -> Vec<Mod> {
     let Some(set) = item_set(env.doc, set_id) else {
         return Vec::new();
-    };
-    let options = ParseOptions {
-        bases: gear::item_bases(env.data),
-        ..ParseOptions::default()
     };
     let mut out = Vec::new();
     for slot in GUARDIAN_SLOTS {
         if let Some(raw) = slot_item(env.doc, set, slot) {
-            let (_, parsed, mods) = gear::process(slot, raw, env.data, &options);
+            let (_, parsed, mods) = gear::process(slot, raw, env.data, &env.parse_options);
             out.extend(mods);
             out.extend(socket_color_mods(slot, &parsed));
         }

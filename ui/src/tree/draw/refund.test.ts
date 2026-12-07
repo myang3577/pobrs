@@ -106,6 +106,33 @@ describe(drawRefundNodes, () => {
     vi.unstubAllGlobals();
   });
 
+  it("does not draw refund edges across ascendancy boundaries", () => {
+    vi.stubGlobal("Path2D", StubPath2D);
+    const ascNode: TreeNodeView = {
+      ...makeNode(4, 300),
+      ascendancy: true,
+      ascendancy_name: "Juggernaut",
+    };
+    const mixedNodes = [...nodes, ascNode];
+    const mixedGraph: TreeGraphView = {
+      edges: [[1, 4]],
+      nodes: mixedNodes,
+      version: "test",
+    };
+    const { arcs, ctx, strokes } = makeCtx();
+    drawRefundNodes(ctx, {
+      ...base,
+      allocated: new Set([1, 4]),
+      graph: mixedGraph,
+      nodeById: new Map(mixedNodes.map((node) => [node.id, node])),
+      refund: new Set([1, 4]),
+    });
+    // Both node rings are stroked (2 arcs + 2 strokes), with no cross-ascendancy edge stroke.
+    expect(arcs).toHaveBeenCalledTimes(2);
+    expect(strokes).toHaveBeenCalledTimes(2);
+    vi.unstubAllGlobals();
+  });
+
   it("draws green dashed rings for added nodes and amber rings for removed nodes", () => {
     const { arcs, ctx, dashes, strokeColors } = makeCtx();
     drawSpecCompare(ctx, {

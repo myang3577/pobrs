@@ -10,6 +10,7 @@ mod craft;
 mod pool;
 #[cfg(test)]
 mod pool_tests;
+mod reader;
 #[cfg(test)]
 mod tests;
 mod unique_ranking;
@@ -18,7 +19,6 @@ mod unique_ranking_tests;
 
 pub use controls::{
     AltVariantControl, ItemControlsMeta, ItemRollableMod, VariantSlot, item_controls_meta,
-    item_controls_meta_batch,
 };
 
 pub(in crate::state) use craft::rewrite_item_anoint;
@@ -29,6 +29,7 @@ pub use craft::{
     item_craft_state, item_craft_state_with_data,
 };
 pub use pool::compatible_item_slots;
+pub use reader::ItemReader;
 pub use unique_ranking::{
     ItemRankStat, MAX_UNIQUE_RANK_CANDIDATES, UniqueRankEntry, UniqueRankingResult,
     UniqueRankingSnapshot,

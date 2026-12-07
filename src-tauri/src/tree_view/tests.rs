@@ -265,3 +265,47 @@ fn populates_visual_metadata_and_excludes_hidden_group_backgrounds() -> TestResu
     );
     Ok(())
 }
+
+#[test]
+fn omits_edges_between_class_start_and_ascendancy_nodes() -> Result<(), Box<dyn std::error::Error>>
+{
+    let tree: PassiveTreeData = serde_json::from_value(json!({
+        "game": "poe1", "tree_version": "3_30", "upstream_commit": "test",
+        "classes": [],
+        "groups": [
+            { "id": 1, "x": 0.0, "y": 0.0, "orbits": [0, 1], "nodes": [1, 2] },
+            { "id": 2, "x": 500.0, "y": 0.0, "orbits": [0, 1], "nodes": [3, 4] }
+        ],
+        "nodes": [
+            {
+                "id": 1, "name": "Marauder", "kind": "class_start",
+                "ascendancy_name": null, "class_start_index": 1,
+                "group_id": 1, "orbit": 0, "orbit_index": 0,
+                "out_edges": [2, 3], "in_edges": [], "stats": [], "grant_passive_points": 0
+            },
+            {
+                "id": 2, "name": "Life", "kind": "normal",
+                "ascendancy_name": null, "class_start_index": null,
+                "group_id": 1, "orbit": 1, "orbit_index": 0,
+                "out_edges": [], "in_edges": [1, 4], "stats": [], "grant_passive_points": 0
+            },
+            {
+                "id": 3, "name": "Juggernaut", "kind": "ascendancy_start",
+                "ascendancy_name": "Juggernaut", "class_start_index": null,
+                "group_id": 2, "orbit": 0, "orbit_index": 0,
+                "out_edges": [4], "in_edges": [1], "stats": [], "grant_passive_points": 0
+            },
+            {
+                "id": 4, "name": "Path of the Marauder", "kind": "notable",
+                "ascendancy_name": "Juggernaut", "class_start_index": null,
+                "group_id": 2, "orbit": 1, "orbit_index": 0,
+                "out_edges": [2], "in_edges": [3], "stats": [], "grant_passive_points": 0
+            }
+        ]
+    }))?;
+    let graph = tree_graph_view(&tree);
+    // ClassStart -> AscendancyStart (1-3) is omitted; main-tree, intra-ascendancy, and
+    // cross-tree notable jump edges remain in the logical graph.
+    assert_eq!(graph.edges, vec![[1, 2], [2, 4], [3, 4]]);
+    Ok(())
+}

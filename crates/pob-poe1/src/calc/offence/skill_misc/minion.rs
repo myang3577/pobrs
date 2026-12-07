@@ -3,7 +3,9 @@
 //! main skill (`CalcPerform.lua:1062-1135, 1193-1268, 2028-2036, 2429-2588, 3920-3923`,
 //! `CalcActiveSkill.lua:741-830`).
 
+use std::cell::RefCell;
 use std::collections::BTreeMap;
+use std::rc::Rc;
 
 use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModFlags, ModStore, ModTag, ModType, StoreState};
 use pob_data_gen::constants::GameConstantsBundle;
@@ -472,6 +474,8 @@ fn actor_env<'e>(env: &'e Env<'_>, db: ModDB<'e>) -> Env<'e> {
         gear: Vec::new(),
         doc: env.doc,
         data: env.data,
+        parse_options: Rc::clone(&env.parse_options),
+        guardian_item_mods: RefCell::default(),
         constants: env.constants,
         skill_ailments: SkillAilments::default(),
         flask_recoveries: PendingFlaskRecoveries::default(),

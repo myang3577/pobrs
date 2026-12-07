@@ -1,3 +1,5 @@
+// @vitest-environment jsdom
+
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 

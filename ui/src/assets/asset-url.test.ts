@@ -1,3 +1,5 @@
+// @vitest-environment jsdom
+
 // Test hooks use small fixtures and deferred promises.
 /* oxlint-disable eslint/max-statements, eslint/no-magic-numbers, vitest/max-expects */
 

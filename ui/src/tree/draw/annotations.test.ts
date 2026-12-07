@@ -1,3 +1,5 @@
+// @vitest-environment jsdom
+
 // Tauri payloads use null for Option::None.
 /* oxlint-disable unicorn/no-null */
 

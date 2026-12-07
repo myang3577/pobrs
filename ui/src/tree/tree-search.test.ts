@@ -1,3 +1,5 @@
+// @vitest-environment jsdom
+
 // Tree nodes outside an ascendancy have a null ascendancy name, as the IPC payload has.
 /* oxlint-disable eslint/max-lines, unicorn/no-null */
 

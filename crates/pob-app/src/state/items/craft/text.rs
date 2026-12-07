@@ -5,9 +5,10 @@ use std::ops::Range;
 use pob_core::Game;
 use pob_core::build_xml::RawItem;
 use pob_data_gen::game_data::GameDataBundle;
-use pob_poe1::item::{ItemBases, ParseOptions, ParsedItem};
+use pob_poe1::item::ParsedItem;
 use pob_poe2::item::{Item, LineFlag, parse_mod_line};
 
+use super::super::reader::ItemReader;
 use super::identity::Identity;
 use super::properties::{ParsedProperties, is_property};
 use super::{ItemCraftPatch, ItemCraftState, TaggedModLine, checked_text, invalid};
@@ -40,6 +41,11 @@ pub(super) struct CraftText {
 
 impl CraftText {
     pub(super) fn new(game: Game, raw: &RawItem, data: Option<&GameDataBundle>) -> Self {
+        Self::read(raw, &ItemReader::new(game, data))
+    }
+
+    pub(super) fn read(raw: &RawItem, reader: &ItemReader<'_>) -> Self {
+        let (game, data) = (reader.game(), reader.data());
         let lines: Vec<_> = raw
             .text
             .lines()
@@ -50,8 +56,12 @@ impl CraftText {
             })
             .collect();
         // The public editor metadata and patch indexes use the same source lines without data.
-        let (parsed, mut sources) = parsed_sources(game, raw, None);
-        let parsed = data.map_or(parsed, |data| parsed_sources(game, raw, Some(data)).0);
+        let (parsed, mut sources) = parsed_sources(raw, &ItemReader::new(game, None));
+        let parsed = if data.is_some() {
+            parsed_sources(raw, reader).0
+        } else {
+            parsed
+        };
         let identity = Identity::read(&raw.text, &parsed.rarity, parsed.base_name.as_deref());
         sources.retain(|source| {
             source.lines.start >= identity.body
@@ -400,8 +410,9 @@ impl CraftText {
         updated: &mut RawItem,
         data: Option<&GameDataBundle>,
     ) {
-        let (_, old_sources) = parsed_sources(game, raw, data);
-        let (_, new_sources) = parsed_sources(game, updated, data);
+        let reader = ItemReader::new(game, data);
+        let (_, old_sources) = parsed_sources(raw, &reader);
+        let (_, new_sources) = parsed_sources(updated, &reader);
         updated.mod_ranges.retain_mut(|range| {
             let Some(old) = old_sources
                 .iter()
@@ -426,18 +437,10 @@ impl CraftText {
     }
 }
 
-fn parsed_sources(
-    game: Game,
-    raw: &RawItem,
-    data: Option<&GameDataBundle>,
-) -> (ParsedProperties, Vec<Source>) {
-    match game {
+fn parsed_sources(raw: &RawItem, reader: &ItemReader<'_>) -> (ParsedProperties, Vec<Source>) {
+    match reader.game() {
         Game::Poe1 => {
-            let options = ParseOptions {
-                bases: data.map_or_else(ItemBases::new, ItemBases::from_bundle),
-                ..ParseOptions::default()
-            };
-            let (parsed, sources) = ParsedItem::craft_sources(raw, &options);
+            let (parsed, sources) = ParsedItem::craft_sources(raw, reader.poe1_options());
             let sources = sources
                 .into_iter()
                 .map(|(line, implicit, id)| Source {
@@ -458,7 +461,7 @@ fn parsed_sources(
                     roll_id: source.roll_id,
                 })
                 .collect();
-            (ParsedProperties::poe2(parsed, data), sources)
+            (ParsedProperties::poe2(parsed, reader.data()), sources)
         }
     }
 }

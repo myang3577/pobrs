@@ -10,7 +10,7 @@ mod persist;
 mod tree_view;
 
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex, MutexGuard};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use persist::settings::{DesktopStatus, SettingsStore};
 use persist::{build_files, close_guard, saved_builds};
@@ -27,6 +27,8 @@ pub use tree_view::TreeGraphView;
 #[derive(Debug, Clone)]
 pub struct DesktopState {
     session: Arc<Mutex<AppState>>,
+    /// Item view metadata of the last view of the active build.
+    item_views: Arc<Mutex<build_view::ItemViewCache>>,
     builds: SavedBuildsStore,
     settings: SettingsStore,
     assets: assets::AssetStore,
@@ -43,34 +45,6 @@ pub(crate) async fn run_blocking<T: Send + 'static>(
         .map_err(|err| format!("background task failed: {err}"))?
 }
 
-/// Builds the UI view of the active build using an already-calculated output.
-pub(crate) fn view_with_output(
-    state: &AppState,
-    output: Option<UnifiedCalcOutput>,
-) -> Option<BuildView> {
-    let doc = state.active_build()?;
-    let counts = state.allocation_counts(output.as_ref());
-    Some(build_view::build_view(
-        doc,
-        state.active_tree(),
-        state.bundle(doc.game),
-        output,
-        counts,
-        SessionView::of(state),
-    ))
-}
-
-/// Calculates the active build, if the game data is loaded, and builds its UI view.
-fn view_of(state: &AppState) -> Result<Option<BuildView>, String> {
-    if state.active_build().is_none() {
-        return Ok(None);
-    }
-    let output = state
-        .evaluate_active_build()
-        .map_err(|err| err.to_string())?;
-    Ok(view_with_output(state, output))
-}
-
 impl DesktopState {
     /// Creates a new desktop state initialized to Path of Exile 1. Saved builds live in
     /// `builds_dir`. Settings live in the file `settings_path`.
@@ -78,6 +52,7 @@ impl DesktopState {
     pub fn new(builds_dir: PathBuf, settings_path: PathBuf) -> Self {
         Self {
             session: Arc::default(),
+            item_views: Arc::default(),
             builds: SavedBuildsStore::new(builds_dir),
             settings: SettingsStore::open(settings_path),
             assets: assets::AssetStore::default(),
@@ -98,8 +73,45 @@ impl DesktopState {
         Ok(import.into())
     }
 
+    /// Builds the UI view of the active build using an already-calculated output. `state` is
+    /// the locked session of `self`.
+    pub(crate) fn view_with_output(
+        &self,
+        state: &AppState,
+        output: Option<UnifiedCalcOutput>,
+    ) -> Option<BuildView> {
+        let doc = state.active_build()?;
+        let counts = state.allocation_counts(output.as_ref());
+        // Each cache entry is checked against its item before use, so a poisoned cache is valid.
+        let mut item_views = self
+            .item_views
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        Some(build_view::build_view(
+            doc,
+            state.active_tree(),
+            state.bundle_shared(doc.game).as_ref(),
+            output,
+            counts,
+            SessionView::of(state),
+            &mut item_views,
+        ))
+    }
+
+    /// Calculates the active build, if the game data is loaded, and builds its UI view. `state`
+    /// is the locked session of `self`.
+    pub(crate) fn view_of(&self, state: &AppState) -> Result<Option<BuildView>, String> {
+        if state.active_build().is_none() {
+            return Ok(None);
+        }
+        let output = state
+            .evaluate_active_build()
+            .map_err(|err| err.to_string())?;
+        Ok(self.view_with_output(state, output))
+    }
+
     fn build_view(&self) -> Result<Option<BuildView>, String> {
-        view_of(&*self.lock()?)
+        self.view_of(&*self.lock()?)
     }
 
     pub(crate) fn is_dirty(&self) -> bool {

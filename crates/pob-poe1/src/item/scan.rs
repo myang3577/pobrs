@@ -70,19 +70,17 @@ pub(super) fn replace_ranges(
     s: &str,
     mut f: impl FnMut(&RangeToken<'_>, usize) -> String,
 ) -> String {
-    let mut out = String::with_capacity(s.len());
     let mut index = 0;
-    let mut i = 0;
-    while i < s.len() {
-        if let Some(token) = scan_range_token(s, i) {
+    rewrite_with(
+        s,
+        |b| matches!(b, b'+' | b'('),
+        |s, i, out| {
+            let token = scan_range_token(s, i)?;
             out.push_str(&f(&token, index));
             index += 1;
-            i = token.end;
-        } else {
-            push_next_char(s, &mut i, &mut out);
-        }
-    }
-    out
+            Some(token.end)
+        },
+    )
 }
 
 /// A `value(min-max)` token (`(%-?%d+%.?%d*)%((%-?%d+%.?%d*%-%-?%d+%.?%d*)%)`).
@@ -127,15 +125,21 @@ pub(super) fn scan_value_range(s: &str, i: usize) -> Option<ValueRangeToken<'_>>
 pub(super) fn find_value_ranges(s: &str) -> Vec<ValueRangeToken<'_>> {
     let mut tokens = Vec::new();
     let mut i = 0;
-    while i < s.len() {
+    while let Some(offset) = s.as_bytes()[i..].iter().position(|&b| starts_number(b)) {
+        i += offset;
         if let Some(token) = scan_value_range(s, i) {
             i = token.end;
             tokens.push(token);
         } else {
-            i += s[i..].chars().next().map_or(1, char::len_utf8);
+            i += 1;
         }
     }
     tokens
+}
+
+/// Returns true for the bytes that can start a number (see [`scan_number`]).
+pub(super) fn starts_number(b: u8) -> bool {
+    b == b'-' || b.is_ascii_digit()
 }
 
 /// Returns true when the text holds a `(min-max)` pair (`%((%-?%d+%.?%d*)%-(%-?%d+%.?%d*)%)`).
@@ -181,19 +185,30 @@ pub(super) fn push_next_char(s: &str, i: &mut usize, out: &mut String) {
     }
 }
 
-/// Rebuilds `s`. At each byte index, `f` may write replacement text to the output and return the
-/// index to continue from. When it returns `None`, the character at that index is copied.
+/// Rebuilds `s`. At each byte that `starts` accepts, `f` may write replacement text to the output
+/// and return the index to continue from. All other text is copied. `starts` must accept only
+/// ASCII bytes, and `f` must not write when it returns `None`.
 pub(super) fn rewrite_with(
     s: &str,
+    starts: impl Fn(u8) -> bool,
     mut f: impl FnMut(&str, usize, &mut String) -> Option<usize>,
 ) -> String {
     let mut out = String::with_capacity(s.len());
+    let mut copied = 0;
     let mut i = 0;
-    while i < s.len() {
+    while let Some(offset) = s.as_bytes()[i..].iter().position(|&b| starts(b)) {
+        i += offset;
+        // `f` can trim the output, so the text before the match must be there first.
+        out.push_str(&s[copied..i]);
+        copied = i;
         match f(s, i, &mut out) {
-            Some(next) => i = next,
-            None => push_next_char(s, &mut i, &mut out),
+            Some(next) => {
+                copied = next;
+                i = next;
+            }
+            None => i += 1,
         }
     }
+    out.push_str(&s[copied..]);
     out
 }

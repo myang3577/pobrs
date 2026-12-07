@@ -1,3 +1,5 @@
+// @vitest-environment jsdom
+
 // Tree positions and canvas sizes read clearer as literals.
 /* oxlint-disable eslint/no-magic-numbers */
 

@@ -3,7 +3,7 @@
 //! The `data.modScalability` table path of `itemLib.applyRange` is not ported because that table
 //! is generated data. All results use the upstream fallback path.
 
-use super::scan::{lua_tostring, push_next_char, replace_ranges, scan_number};
+use super::scan::{lua_tostring, push_next_char, replace_ranges, rewrite_with, scan_number};
 
 /// Roll position input for [`apply_range`].
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -43,20 +43,15 @@ fn antonym(num: &str, word: &str) -> String {
 
 /// Rewrites `-N% word` (integer percent) with [`antonym`]: `%-(%d+%%) (%a+)`.
 fn replace_negative_percent(s: &str) -> String {
-    let bytes = s.as_bytes();
-    let mut out = String::with_capacity(s.len());
-    let mut i = 0;
-    while i < s.len() {
-        if bytes[i] == b'-'
-            && let Some((end, num, word)) = negative_percent_at(s, i)
-        {
+    rewrite_with(
+        s,
+        |b| b == b'-',
+        |s, i, out| {
+            let (end, num, word) = negative_percent_at(s, i)?;
             out.push_str(&antonym(num, word));
-            i = end;
-            continue;
-        }
-        push_next_char(s, &mut i, &mut out);
-    }
-    out
+            Some(end)
+        },
+    )
 }
 
 fn negative_percent_at(s: &str, i: usize) -> Option<(usize, &str, &str)> {

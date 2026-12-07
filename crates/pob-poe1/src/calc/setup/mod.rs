@@ -15,7 +15,9 @@ mod weapon_conditions;
 
 pub(super) use items::socket_color_mods;
 
-use std::collections::HashSet;
+use std::cell::{OnceCell, RefCell};
+use std::collections::{HashMap, HashSet};
+use std::rc::Rc;
 
 use pob_core::Game;
 use pob_core::build_xml::{BuildDocument, NodeOverride, TreeSpec};
@@ -37,6 +39,7 @@ use crate::item::ParseOptions;
 use crate::item::ParsedItem;
 use crate::mod_parser::{parse_keystone, parse_line, parse_stats_strings};
 use items as setup_items;
+use items::usable_items;
 use passive_tree::{Conquests, RadiusJewels};
 pub use passive_tree::{
     TimelessConqueror, TimelessJewelKind, TimelessModRef, TimelessNodeChange, TimelessScanError,
@@ -60,6 +63,10 @@ pub(super) struct Env<'a> {
     pub(super) gear: Vec<SlotItem>,
     pub(super) doc: &'a BuildDocument,
     pub(super) data: &'a GameDataBundle,
+    /// Item parser input. The base table is costly to build, so one calculation shares it.
+    pub(super) parse_options: Rc<ParseOptions>,
+    /// Guardian item modifiers by item set id. Auras and minion life read the same items.
+    pub(super) guardian_item_mods: RefCell<HashMap<Option<u32>, Vec<Mod>>>,
     pub(super) constants: Option<&'a GameConstantsBundle>,
     /// Facts about the active skills that the enemy ailments read.
     pub(super) skill_ailments: SkillAilments,
@@ -456,25 +463,6 @@ fn build_cached_player_db(
     cached
 }
 
-/// Equipped items that the build can use: `Ring 3` only when the tree grants it, and abyssal
-/// jewels only in existing sockets.
-fn usable_items(
-    doc: &BuildDocument,
-    spec: &TreeSpec,
-    tree: &PassiveTreeData,
-    data: &GameDataBundle,
-    options: &ParseOptions,
-    ignore_jewel_limits: bool,
-) -> Vec<(SlotItem, ParsedItem, Vec<Mod>)> {
-    let allow_ring3 = tree_allows_third_ring(tree, spec);
-    let entries = gear::equipped_parsed(doc, spec, options, ignore_jewel_limits)
-        .into_iter()
-        .filter(|(slot, _, _)| allow_ring3 || slot != "Ring 3")
-        .map(|(slot, raw_id, parsed)| gear::process_parsed(&slot, raw_id, parsed, data))
-        .collect();
-    gear::filter_abyssal(entries)
-}
-
 /// Builds the player environment from the active tree spec, item set, and config set.
 pub(super) fn build_env<'a>(
     doc: &'a BuildDocument,
@@ -502,19 +490,23 @@ pub(super) fn build_env<'a>(
     };
     let ignore_jewel_limits = config.flag("ignoreJewelLimits");
     let mut item_entries = usable_items(doc, spec, tree, data, &options, ignore_jewel_limits);
+    let node_index = OnceCell::new();
     let granted = cluster::granted_nodes(
+        &node_index,
         tree,
         &class.name,
         item_entries.iter().map(|(_, parsed, _)| parsed),
     );
     let jewels = gear::jewels_from_entries(&item_entries);
-    let radius = RadiusJewels::collect(&jewels, spec, tree, &granted);
+    let geometry = OnceCell::new();
+    let radius = RadiusJewels::collect(&jewels, spec, tree, &geometry, &granted);
     let conquests = Conquests::collect(
         &jewels,
         tree,
         data,
         spec,
         cluster::class_start_id(tree, class),
+        &geometry,
     );
     add_nodes(&mut db, tree, spec, radius, &conquests, data);
     add_granted_keystones(&mut db, &config, tree, spec, &conquests, data);
@@ -524,7 +516,7 @@ pub(super) fn build_env<'a>(
     gear::apply_jewel_scaling(&db, &mut item_entries, adorned_inc);
     setup_items::apply_split_personality(&db, tree, spec, class, &mut item_entries);
     setup_items::mirror_kalandras_touch(&mut item_entries);
-    cluster::apply(&mut db, tree, spec, &item_entries, &granted);
+    cluster::apply(&mut db, &node_index, tree, spec, &item_entries, &granted);
     setup_items::record_item_metadata(&mut db, &item_entries);
     setup_items::record_gem_game_ids(&mut db, data);
     setup_items::record_socketed_gems(&mut db, doc, data, &item_entries);
@@ -552,6 +544,8 @@ pub(super) fn build_env<'a>(
         gear: items,
         doc,
         data,
+        parse_options: Rc::new(options),
+        guardian_item_mods: RefCell::default(),
         constants,
         skill_ailments: SkillAilments::default(),
         flask_recoveries,

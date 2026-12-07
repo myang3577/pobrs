@@ -4,14 +4,26 @@
 /* oxlint-disable unicorn/no-null */
 
 import { afterEach, beforeEach, vi } from "vitest";
-import { cleanup } from "@testing-library/react";
+
+// The node environment has no DOM. Do not load the DOM libraries there.
+async function loadDomCleanup(): Promise<(() => void) | undefined> {
+  if (typeof document !== "undefined") {
+    const { cleanup } = await import("@testing-library/react");
+    return cleanup;
+  }
+  return undefined;
+}
+
+const cleanupDom = await loadDomCleanup();
 
 beforeEach(() => {
-  // Jsdom has no canvas. The tree view skips drawing without a context.
-  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
+  if (cleanupDom !== undefined) {
+    // Jsdom has no canvas. The tree view skips drawing without a context.
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
+  }
 });
 
 afterEach(() => {
-  cleanup();
+  cleanupDom?.();
   vi.restoreAllMocks();
 });

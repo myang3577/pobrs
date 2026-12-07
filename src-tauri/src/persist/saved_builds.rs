@@ -11,7 +11,7 @@ use pob_core::build_xml::BuildDocument;
 use tauri::State;
 
 use crate::build_view::{self, SessionView};
-use crate::{BuildView, DesktopState, run_blocking, view_with_output};
+use crate::{BuildView, DesktopState, run_blocking};
 
 const fn game_label(game: Game) -> &'static str {
     match game {
@@ -50,7 +50,8 @@ impl DesktopState {
         let mut state = self.lock()?;
         let import = state.import_build(&xml).map_err(|err| err.to_string())?;
         state.mark_saved(name);
-        view_with_output(&state, import.output).ok_or_else(|| AppError::NoActiveBuild.to_string())
+        self.view_with_output(&state, import.output)
+            .ok_or_else(|| AppError::NoActiveBuild.to_string())
     }
 
     /// Reads and parses a saved build, and returns it with the loaded game data of its game.
@@ -86,6 +87,7 @@ impl DesktopState {
         let spec_version = active_spec(&doc).and_then(|spec| spec.tree_version.as_deref());
         let tree = bundle.tree_for_version(spec_version);
         let counts = allocation_counts(&doc, Some(tree), Some(&output));
+        // A separate cache keeps the item metadata of the active build for its next view.
         Ok(build_view::build_view(
             &doc,
             Some(tree),
@@ -93,6 +95,7 @@ impl DesktopState {
             Some(output),
             counts,
             SessionView::default(),
+            &mut build_view::ItemViewCache::default(),
         ))
     }
 

@@ -294,7 +294,14 @@ fn collect_class_backgrounds(tree: &PassiveTreeData) -> Vec<TreeClassBackgroundV
     backgrounds
 }
 
+fn is_class_to_ascendancy_edge(first: &TreeNode, second: &TreeNode) -> bool {
+    (first.kind == NodeKind::ClassStart && second.ascendancy_name.is_some())
+        || (second.kind == NodeKind::ClassStart && first.ascendancy_name.is_some())
+}
+
 /// Builds the graph. Nodes without a group (proxy nodes) are left out, with their edges.
+/// Edges from a class start directly into an ascendancy are omitted because ascendancies are
+/// disconnected from the main tree's starting point.
 #[must_use]
 pub(crate) fn tree_graph_view(tree: &PassiveTreeData) -> TreeGraphView {
     let groups: HashMap<u32, &TreeGroup> = tree.groups.iter().map(|g| (g.id, g)).collect();
@@ -345,6 +352,7 @@ pub(crate) fn tree_graph_view(tree: &PassiveTreeData) -> TreeGraphView {
         })
         .collect();
     let positioned: HashSet<u32> = nodes.iter().map(|n| n.id).collect();
+    let by_id: HashMap<u32, &TreeNode> = tree.nodes.iter().map(|n| (n.id, n)).collect();
     let mut edges: Vec<[u32; 2]> = tree
         .nodes
         .iter()
@@ -355,11 +363,16 @@ pub(crate) fn tree_graph_view(tree: &PassiveTreeData) -> TreeGraphView {
             outgoing.chain(incoming)
         })
         .filter(|(a, b)| positioned.contains(a) && positioned.contains(b))
+        .filter(|(a, b)| {
+            by_id
+                .get(a)
+                .zip(by_id.get(b))
+                .is_some_and(|(first, second)| !is_class_to_ascendancy_edge(first, second))
+        })
         .map(|(a, b)| [a.min(b), a.max(b)])
         .collect();
     edges.sort_unstable();
     edges.dedup();
-    let by_id: HashMap<u32, &TreeNode> = tree.nodes.iter().map(|n| (n.id, n)).collect();
     let arcs = edges
         .iter()
         .filter_map(|[a, b]| edge_arc(tree.game, &groups, by_id.get(a)?, by_id.get(b)?))

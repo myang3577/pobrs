@@ -1,9 +1,12 @@
 //! Whole-line special modifiers, including keystone stat lines (`specialModList`).
 
+use std::sync::LazyLock;
+
 use pob_core::mod_db::{KeywordFlags, Mod, ModFlags, ModTag, ModType};
 
 use super::extra::EXTRA;
 use super::real_mods::REAL_SPECIALS;
+use super::scan::TemplateIndex;
 use super::scan::{Captures, match_template};
 use super::spec::skill_type;
 use super::specials::SPECIAL_TABLES;
@@ -380,13 +383,17 @@ static SPECIALS: &[(&str, Build)] = &[
     ),
 ];
 
+/// Every special table, in lookup order.
+static INDEX: LazyLock<TemplateIndex<Build>> = LazyLock::new(|| {
+    let mut tables = vec![SPECIALS, EXTRA, REAL_SPECIALS];
+    tables.extend(SPECIAL_TABLES);
+    TemplateIndex::new(&tables)
+});
+
 /// Parses `line` as a special modifier when a template matches the whole line.
 pub(super) fn lookup(line: &str) -> Option<Vec<Mod>> {
-    SPECIALS
-        .iter()
-        .chain(EXTRA)
-        .chain(REAL_SPECIALS)
-        .chain(SPECIAL_TABLES.iter().copied().flatten())
+    INDEX
+        .at_start(line)
         .find_map(|(template, build)| {
             let (caps, used) = match_template(line, template)?;
             (used == line.len()).then(|| build(&caps))
