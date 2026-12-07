@@ -1,3 +1,5 @@
+// @vitest-environment jsdom
+
 // Call counts of zero read clearer as literals.
 /* oxlint-disable eslint/no-magic-numbers */
 

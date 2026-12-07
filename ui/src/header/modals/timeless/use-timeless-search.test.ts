@@ -1,3 +1,5 @@
+// @vitest-environment jsdom
+
 // Test bodies read as one sequence of async search lifecycle steps.
 /* oxlint-disable eslint/max-statements, vitest/max-expects */
 

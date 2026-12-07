@@ -28,7 +28,11 @@ export default defineConfig({
     strictPort: true,
   },
   test: {
-    environment: "jsdom",
+    // A `.test.ts` file that needs a DOM starts with `// @vitest-environment jsdom`.
+    projects: [
+      { test: { environment: "node", include: ["src/**/*.test.ts"], name: "node" } },
+      { test: { environment: "jsdom", include: ["src/**/*.test.tsx"], name: "jsdom" } },
+    ],
     setupFiles: ["./src/testing/setup.ts"],
   },
 });

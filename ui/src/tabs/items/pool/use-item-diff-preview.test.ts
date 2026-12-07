@@ -1,3 +1,5 @@
+// @vitest-environment jsdom
+
 // Test bodies read as one sequence of hook state transitions.
 /* oxlint-disable eslint/max-statements, eslint/no-magic-numbers */
 
