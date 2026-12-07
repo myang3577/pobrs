@@ -57,6 +57,7 @@ interface ItemPoolProps extends Omit<
   readonly onAddItem: (rawText: string) => Promise<boolean>;
   readonly onUpdateItemById: (itemId: number, rawText: string) => Promise<boolean>;
   readonly onDeleteItem: (itemId: number) => Promise<boolean>;
+  readonly onDeleteItems?: ((itemIds: readonly number[]) => Promise<boolean>) | undefined;
   readonly onEquipPoolItem?: ((itemId: number, slot: string) => Promise<boolean>) | undefined;
   readonly onDuplicatePoolItem?: ((itemId: number) => Promise<boolean>) | undefined;
   readonly onPreviewEquip?: PreviewEquipFn | undefined;
@@ -103,6 +104,17 @@ async function deleteItems(
   return true;
 }
 
+function deleteUnusedAction(
+  itemIds: readonly number[],
+  onDeleteItems: ItemPoolProps["onDeleteItems"],
+  onDeleteItem: ItemPoolProps["onDeleteItem"],
+): () => Promise<boolean> {
+  if (onDeleteItems !== undefined) {
+    return async () => onDeleteItems(itemIds);
+  }
+  return async () => deleteItems(itemIds, onDeleteItem);
+}
+
 /**
  * Unequipped item and tree jewel pool with sort, `Delete Unused`, equip, Ctrl+click quick-equip,
  * duplicate, craft/edit, and hover preview.
@@ -141,7 +153,9 @@ function ItemPool(props: ItemPoolProps): JSX.Element {
           canEdit={props.canEdit && !busy}
           onSortChange={setSort}
           onDeleteUnused={() => {
-            void runExclusive(async () => deleteItems(unusedIds, props.onDeleteItem));
+            void runExclusive(
+              deleteUnusedAction(unusedIds, props.onDeleteItems, props.onDeleteItem),
+            );
           }}
         />
       </div>

@@ -123,4 +123,25 @@ describe("item diff preview and pool CRUD IPC validators and mock backend", () =
     const equipPreview = await client.previewEquipItem("Flask 1", updatedFlask);
     expect(equipPreview.deltas.map((entry) => entry.stat)).toContain("Armour");
   });
+
+  it("keeps mock used_in_specs synced across Timeless Jewel edits and tree resets", async () => {
+    const client = createMockClient();
+    await client.loadGameData("poe1", "/data");
+    await client.importBuild("<PathOfBuilding><Build level='90'/></PathOfBuilding>");
+    await client.allocatePassiveNodes([8], 0);
+    await client.setTreeJewel(8, 10);
+    await client.createSet("tree_spec", "Spec 2", true);
+    await client.allocatePassiveNodes([8], 0);
+    const onSpec2 = await client.applyTimelessSeed({
+      conqueror: "Doryani",
+      jewel_type: 1,
+      seed: 100,
+      socket_node_id: 8,
+    });
+    const afterReset = await client.resetTree();
+    expect([
+      onSpec2.all_items.find((item) => item.id === 10)?.used_in_specs,
+      afterReset.all_items.find((item) => item.id === 10)?.used_in_specs,
+    ]).toStrictEqual([[1], [1]]);
+  });
 });

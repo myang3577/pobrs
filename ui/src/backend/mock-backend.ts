@@ -42,6 +42,7 @@ import {
   createSetMockCommands,
   createTimelessMockCommands,
   createTreeToolsMockCommands,
+  syncBuildTreeSpecUsage,
 } from "./mock-build/sets";
 import { createNativeMockCommands, exportOf, importMockBuild } from "./mock-build/native";
 import {
@@ -76,16 +77,17 @@ function requireBuild(state: MockState): BuildView {
   return state.build;
 }
 
+function recalculateNext(current: BuildView, edited: BuildView): BuildView {
+  const withInherited = copySetSnapshots(current, edited);
+  const baseStats = { ...BASE_STATS, ...GAME_STATS[current.game] };
+  const recalculated = recalculate(withInherited, baseStats, demoTree(current.game));
+  return syncBuildTreeSpecUsage(copySetSnapshots(withInherited, recalculated));
+}
+
 /** Applies an edit to the active build, recalculates it, and returns the new view. */
 function applyEdit(state: MockState, edit: (build: BuildView) => BuildView): BuildView {
   const current = requireBuild(state);
-  const edited = edit(current);
-  const withInherited = copySetSnapshots(current, edited);
-  const baseStats = { ...BASE_STATS, ...GAME_STATS[current.game] };
-  const next = copySetSnapshots(
-    withInherited,
-    recalculate(withInherited, baseStats, demoTree(current.game)),
-  );
+  const next = recalculateNext(current, edit(current));
   if (buildContentKey(next) === buildContentKey(current)) {
     // An edit that changes nothing is not an undo step.
     return current;

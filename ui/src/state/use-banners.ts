@@ -2,7 +2,7 @@
 /* oxlint-disable eslint/no-magic-numbers */
 
 import type { AppStatus, BuildView, Game } from "../backend/types";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { MutationQueue } from "./mutation-queue";
 import { errorMessage } from "../backend/ipc";
 
@@ -24,6 +24,10 @@ interface Banners {
   treeRevision: number;
   /** Grows each time a new, imported, or loaded build replaces the active build. */
   buildGeneration: number;
+  /**
+   * Synchronous mirror of `buildGeneration`, incremented inside the queue on build replace.
+   */
+  buildGenerationRef: { readonly current: number };
   setError: (message: string) => void;
   setNotice: (message: string) => void;
   /** Runs an action, then refreshes. A failure sets the error. */
@@ -53,11 +57,16 @@ function useBanners(
   const [notice, setNotice] = useState("");
   const [treeRevision, bumpTreeRevision] = useCounter();
   const [buildGeneration, bumpBuildGeneration] = useCounter();
+  const buildGenerationRef = useRef(0);
   const runOrThrow = useCallback(
     async (action: Action): Promise<void> => {
       const { output, nextStatus } = await queue.enqueue(async () => {
         const result = await action();
-        return { nextStatus: await refresh(result.build), output: result };
+        const status = await refresh(result.build);
+        if (result.replacesBuild === true) {
+          buildGenerationRef.current += 1;
+        }
+        return { nextStatus: status, output: result };
       });
       setNotice(output.notice);
       if (output.replacesBuild === true) {
@@ -91,7 +100,17 @@ function useBanners(
     }
     void load();
   }, [queue, refresh]);
-  return { buildGeneration, error, notice, run, runOrThrow, setError, setNotice, treeRevision };
+  return {
+    buildGeneration,
+    buildGenerationRef,
+    error,
+    notice,
+    run,
+    runOrThrow,
+    setError,
+    setNotice,
+    treeRevision,
+  };
 }
 
 export { useBanners };

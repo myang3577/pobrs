@@ -245,6 +245,6 @@ export { createTreeToolsMockCommands } from "./tree-tools";
 export { createTimelessMockCommands } from "./timeless";
 export { BLANK_SETS, DEMO_SETS } from "./metadata";
 export { attachSetSnapshots, copySetSnapshots, getSetSnapshots } from "./snapshots";
-export { forgetPoolItem } from "./pool-sync";
+export { forgetPoolItem, syncBuildTreeSpecUsage } from "./pool-sync";
 export { parseSetSnapshots } from "./parse";
 export type { SetSnapshots } from "./snapshots";

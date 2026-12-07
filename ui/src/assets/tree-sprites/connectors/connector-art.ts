@@ -40,6 +40,7 @@ const POE1_LINE_TILE_SCALE = 1.33;
 
 interface ConnectorScale {
   readonly height: number;
+  readonly rawHeight?: boolean;
   readonly width: number;
 }
 
@@ -49,6 +50,7 @@ const POE1_ORBIT_SCALE: ConnectorScale = {
 };
 const POE1_STRAIGHT_SCALE: ConnectorScale = {
   height: POE1_CONNECTOR_SCALE,
+  rawHeight: true,
   width: POE1_LINE_TILE_SCALE,
 };
 const UNIT_SCALE: ConnectorScale = { height: 1, width: 1 };
@@ -94,13 +96,17 @@ function sheetAsset(
     return undefined;
   }
   const { image, rect } = art;
+  let heightPx = rect.orig_h ?? rect.h;
+  if (scale.rawHeight === true) {
+    heightPx = rect.h;
+  }
   return {
     image,
     sh: rect.h,
     sw: rect.w,
     sx: rect.x,
     sy: rect.y,
-    worldHeight: (rect.orig_h ?? rect.h) * scale.height,
+    worldHeight: heightPx * scale.height,
     worldWidth: (rect.orig_w ?? rect.w) * scale.width,
   };
 }

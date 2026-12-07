@@ -9,7 +9,7 @@
 
 import type { BuildView, TreeJewelSocketView } from "../../types";
 import type { ItemSetSnapshot, ItemSlotRef, TreeSpecSnapshot } from "./snapshots";
-import { attachSetSnapshots, getSetSnapshots } from "./snapshots";
+import { attachSetSnapshots, copySetSnapshots, getSetSnapshots } from "./snapshots";
 
 function recordPoolMembership(
   setsById: Map<number, number[]>,
@@ -107,4 +107,10 @@ function syncTreeSpecUsage(
   return { ...build, all_items };
 }
 
-export { forgetPoolItem, syncItemsPool, syncTreeSpecUsage };
+/** Refreshes `used_in_specs` of `build` from its active and attached inactive tree specs. */
+function syncBuildTreeSpecUsage(build: BuildView): BuildView {
+  const snapshots = getSetSnapshots(build);
+  return copySetSnapshots(build, syncTreeSpecUsage(build, build.active_spec, snapshots.tree_spec));
+}
+
+export { forgetPoolItem, syncBuildTreeSpecUsage, syncItemsPool, syncTreeSpecUsage };

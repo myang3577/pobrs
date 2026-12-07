@@ -5,20 +5,50 @@ import type {
   ApplyAffixRequest,
   BuildView,
   ClusterJewelCraftSpec,
+  ExportedBuild,
   IpcClient,
   ItemCraftPatch,
   ItemDiffPreview,
   VariantSlot,
 } from "../backend/types";
+import { useCallback, useEffect, useRef } from "react";
 
 type EditFn = (action: () => Promise<BuildView>) => Promise<boolean>;
 type EditWithErrorFn = (action: () => Promise<BuildView>) => Promise<string | undefined>;
+type RunBatchFn = (
+  action: (apply: (next: BuildView) => void) => Promise<boolean>,
+) => Promise<boolean>;
+
+interface ItemEditRunners {
+  readonly edit: EditFn;
+  readonly editBatch: RunBatchFn;
+  readonly editWithError: EditWithErrorFn;
+}
+
+interface ExportEntry {
+  /** The build that was exported. A later build object means the export is stale. */
+  readonly build: BuildView | undefined;
+  readonly exported: ExportedBuild;
+}
+
+/** The export of `build`. `undefined` when the build changed since the export. */
+function currentExport(
+  entry: ExportEntry | undefined,
+  build: BuildView | undefined,
+): ExportedBuild | undefined {
+  if (entry?.build === build) {
+    return entry?.exported;
+  }
+  return undefined;
+}
 
 interface ItemEdits {
   readonly handleAddItem: (rawText: string) => Promise<boolean>;
   readonly handleApplyItemAffix: (itemId: number, request: ApplyAffixRequest) => Promise<boolean>;
   readonly handleCraftClusterJewel: (spec: ClusterJewelCraftSpec) => Promise<string | undefined>;
   readonly handleDeleteItem: (itemId: number) => Promise<boolean>;
+  /** Deletes `itemIds` sequentially in one queued batch, stopping on failure or build replace. */
+  readonly handleDeleteItems: (itemIds: readonly number[]) => Promise<boolean>;
   readonly handleDuplicatePoolItem: (itemId: number) => Promise<boolean>;
   readonly handleEquipCustomItem: (slot: string, rawText: string) => Promise<boolean>;
   readonly handleEquipPoolItem: (itemId: number, slot: string) => Promise<boolean>;
@@ -47,12 +77,23 @@ interface ItemEdits {
   readonly handleUpdateItemText: (slot: string, rawText: string) => Promise<boolean>;
 }
 
-/** Item equip, pool, preview, variant, roll, rune, and crafting edit handlers. */
-function createItemEdits(
+async function deleteItemsSequentially(
   client: IpcClient,
-  edit: EditFn,
-  editWithError: EditWithErrorFn,
-): ItemEdits {
+  itemIds: readonly number[],
+  apply: (next: BuildView) => void,
+): Promise<boolean> {
+  for (const itemId of itemIds) {
+    // Deletes run sequentially inside one queued batch so an early failure halts the rest.
+    // oxlint-disable-next-line eslint/no-await-in-loop
+    const next = await client.deleteItem(itemId);
+    apply(next);
+  }
+  return true;
+}
+
+/** Item equip, pool, preview, variant, roll, rune, and crafting edit handlers. */
+function createItemEdits(client: IpcClient, runners: ItemEditRunners): ItemEdits {
+  const { edit, editBatch, editWithError } = runners;
   return {
     handleAddItem: async (rawText) => edit(async () => client.addItem(rawText)),
     handleApplyItemAffix: async (itemId, request) =>
@@ -60,6 +101,8 @@ function createItemEdits(
     handleCraftClusterJewel: async (spec) =>
       editWithError(async () => client.craftClusterJewel(spec)),
     handleDeleteItem: async (itemId) => edit(async () => client.deleteItem(itemId)),
+    handleDeleteItems: async (itemIds) =>
+      editBatch(async (apply) => deleteItemsSequentially(client, itemIds, apply)),
     handleDuplicatePoolItem: async (itemId) => edit(async () => client.duplicatePoolItem(itemId)),
     handleEquipCustomItem: async (slot, rawText) =>
       edit(async () => client.equipCustomItem(slot, rawText)),
@@ -87,5 +130,29 @@ function createItemEdits(
   };
 }
 
-export { createItemEdits };
-export type { ItemEdits };
+/** Tracks the latest committed build and applies updates while clearing the notice banner. */
+function useApplyBuild(
+  build: BuildView | undefined,
+  setBuild: (build: BuildView) => void,
+  setNotice: (message: string) => void,
+): {
+  readonly applyBuild: (next: BuildView) => void;
+  readonly latestBuildRef: { readonly current: BuildView | undefined };
+} {
+  const latestBuildRef = useRef(build);
+  useEffect(() => {
+    latestBuildRef.current = build;
+  }, [build]);
+  const applyBuild = useCallback(
+    (next: BuildView) => {
+      latestBuildRef.current = next;
+      setBuild(next);
+      setNotice("");
+    },
+    [setBuild, setNotice],
+  );
+  return { applyBuild, latestBuildRef };
+}
+
+export { createItemEdits, currentExport, useApplyBuild };
+export type { ExportEntry, ItemEditRunners, ItemEdits };
