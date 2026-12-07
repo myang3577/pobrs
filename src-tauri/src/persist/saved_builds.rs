@@ -85,7 +85,7 @@ impl DesktopState {
         let output = evaluate_build(&doc, &bundle).map_err(|err| err.to_string())?;
         let spec_version = active_spec(&doc).and_then(|spec| spec.tree_version.as_deref());
         let tree = bundle.tree_for_version(spec_version);
-        let counts = allocation_counts(&doc, Some(tree));
+        let counts = allocation_counts(&doc, Some(tree), Some(&output));
         Ok(build_view::build_view(
             &doc,
             Some(tree),

@@ -3,19 +3,30 @@
 mod edits;
 #[cfg(test)]
 pub(in crate::state) mod edits_tests;
+mod groups;
+#[cfg(test)]
+mod groups_tests;
 mod support_ranking;
 mod support_ranking_cache;
 #[cfg(test)]
 mod support_ranking_tests;
 #[cfg(test)]
 mod tests;
+mod tooltip;
+#[cfg(test)]
+mod tooltip_tests;
 
 pub use edits::{GemUpdate, PatchField, SkillGroupUpdate};
+pub use groups::{GemPaste, SkillGroupPaste};
 pub use support_ranking::{
     SupportRankEntry, SupportRankStat, SupportRankingBatch, SupportRankingResult,
     SupportRankingSnapshot, support_ranking_workers,
 };
 pub(super) use support_ranking_cache::SupportRankingCache;
+pub use tooltip::{
+    GemCost, GemEffectTooltip, GemRequirements, GemReservation, GemStatSet, GemStatValue,
+    GemTooltip,
+};
 
 use pob_core::Game;
 use pob_core::build_xml::{GemSpec, SkillGroup};
@@ -84,6 +95,30 @@ fn gem_color(def: &GemDef) -> &'static str {
     } else {
         "none"
     }
+}
+
+/// The gem definition of `pick`. The gem id wins, then the skill id, then the name, because two
+/// gems can share one name, such as an active and a support gem.
+pub(super) fn picked_gem<'a>(data: &'a GameDataBundle, pick: &GemPick<'_>) -> Option<&'a GemDef> {
+    pick.gem_id
+        .and_then(|id| data.gem_by_id(id))
+        .or_else(|| {
+            let id = pick.skill_id?;
+            data.gems.iter().find(|gem| gem.granted_effect_id == id)
+        })
+        .or_else(|| data.gem_by_name(pick.name.trim()))
+}
+
+/// The gem color (see [`GemOption::color`]) of the gem definition of `gem`, resolved like
+/// [`picked_gem`]. `None` when no gem definition matches, for example for an item skill.
+#[must_use]
+pub fn gem_spec_color(data: &GameDataBundle, gem: &GemSpec) -> Option<&'static str> {
+    let pick = GemPick {
+        name: &gem.name_spec,
+        gem_id: gem.gem_id.as_deref(),
+        skill_id: gem.skill_id.as_deref(),
+    };
+    picked_gem(data, &pick).map(gem_color)
 }
 
 impl GemOption {
@@ -338,14 +373,7 @@ impl AppState {
     /// because two gems can share one name, such as an active and a support gem.
     pub(super) fn resolve_gem(&self, game: Game, pick: &GemPick<'_>) -> Option<(String, String)> {
         let data = &self.bundle(game)?.data;
-        let def = pick
-            .gem_id
-            .and_then(|id| data.gem_by_id(id))
-            .or_else(|| {
-                let id = pick.skill_id?;
-                data.gems.iter().find(|gem| gem.granted_effect_id == id)
-            })
-            .or_else(|| data.gem_by_name(pick.name))?;
+        let def = picked_gem(data, pick)?;
         Some((def.id.clone(), def.granted_effect_id.clone()))
     }
 }

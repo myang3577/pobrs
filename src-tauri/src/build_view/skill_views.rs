@@ -2,7 +2,7 @@
 
 use pob_app::{
     GroupSpiritReservation, gem_is_persistent_buff, gem_is_support, gem_part_count, gem_skill,
-    group_active_skill_options,
+    gem_spec_color, group_active_skill_options,
 };
 use pob_core::Game;
 use pob_core::build_xml::{BuildDocument, GemSpec, SkillGroup};
@@ -39,6 +39,10 @@ pub struct GemView {
     /// game data is not loaded or does not contain the skill.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub skill_id: Option<String>,
+    /// Gem color from the game data: `str`, `dex`, `int`, or `none`, as `GemOption::color`.
+    /// `None` when the game data is not loaded or no gem matches, for example an item skill.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub color: Option<String>,
 }
 
 /// A skill group of the active skill set.
@@ -99,6 +103,9 @@ fn gem_view(gem: &GemSpec, data: Option<&GameDataBundle>) -> GemView {
         skill_id: data
             .and_then(|data| gem_skill(data, gem))
             .map(|skill| skill.id.clone()),
+        color: data
+            .and_then(|data| gem_spec_color(data, gem))
+            .map(str::to_owned),
     }
 }
 

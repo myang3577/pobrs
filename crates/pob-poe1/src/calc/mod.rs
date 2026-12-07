@@ -30,6 +30,7 @@ pub use cluster::{
     ClusterNode, ClusterSubgraphs, SubgraphLinks, cluster_subgraphs, expansion_socket_max_size,
     is_child_expansion_socket,
 };
+pub use defence::gem_stat_requirement;
 pub use error::{CalcError, CalcResult};
 pub use offence::skill::{group_active_skill_entries, group_active_skill_names};
 pub use output::Poe1CalcOutput;
@@ -39,10 +40,34 @@ pub use setup::{
     timeless_jewel_kind, timeless_jewel_kinds, timeless_radius_nodes, timeless_radius_nodes_with,
 };
 
+use std::collections::BTreeMap;
+
 use pob_core::build_xml::BuildDocument;
 use pob_data_gen::constants::GameConstantsBundle;
-use pob_data_gen::game_data::GameDataBundle;
+use pob_data_gen::game_data::{GameDataBundle, SkillDef};
 use pob_data_gen::tree::PassiveTreeData;
+
+/// Stat values of `skill` at gem `level` and `quality` without other gems, items, or level
+/// bonuses: upstream `calcLib.buildSkillInstanceStats`.
+#[must_use]
+pub fn gem_instance_stats(
+    skill: &SkillDef,
+    level: u32,
+    quality: u32,
+    constants: Option<&GameConstantsBundle>,
+) -> BTreeMap<String, f64> {
+    let gem = buffs::gems::GemEffect {
+        skill,
+        level,
+        quality,
+        enable_global: true,
+        skill_part: None,
+        skill_mine_count: None,
+        skill_stage_count: None,
+        skill_minion_item_set: None,
+    };
+    buffs::gems::level_stats(&gem, constants)
+}
 
 /// Data for the active `PoE` 1 passive tree and calculation.
 #[derive(Debug, Clone, Copy)]

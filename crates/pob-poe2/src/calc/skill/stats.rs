@@ -2,6 +2,7 @@
 
 use std::collections::BTreeMap;
 
+use pob_data_gen::constants::GameConstantsBundle;
 use pob_data_gen::game_data::{SkillDef, StatLevelDef, StatSetDef};
 
 use super::level_def;
@@ -121,4 +122,24 @@ pub(in crate::calc) fn instance_stats(
         *stats.entry(constant.key.clone()).or_insert(0.0) += constant.value;
     }
     stats
+}
+
+/// Stat values of stat set `set` of `skill` at gem `level` and `quality` without other gems,
+/// items, or level bonuses: upstream `calcLib.buildSkillInstanceStats` without alternate quality.
+#[must_use]
+pub fn gem_instance_stats(
+    skill: &SkillDef,
+    set: &StatSetDef,
+    level: u32,
+    quality: u32,
+    constants: Option<&GameConstantsBundle>,
+) -> BTreeMap<String, f64> {
+    let base = constants
+        .and_then(|c| {
+            c.game_constants
+                .get("SkillDamageBaseEffectiveness")
+                .copied()
+        })
+        .unwrap_or(1.0);
+    instance_stats(skill, set, level, quality, false, base)
 }

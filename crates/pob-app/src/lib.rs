@@ -13,9 +13,9 @@ pub use bundle::GameBundle;
 pub use error::AppError;
 pub use evaluate::{
     AllocationCounts, CalcsSkillTarget, GroupSpiritReservation, ItemDiffPreview, NodeDiffPreview,
-    StatDelta, UnifiedCalcOutput, active_spec, active_spec_index, allocation_counts,
-    evaluate_build, evaluate_calcs_target, passive_tree_annotations, stat_breakdown,
-    stat_breakdown_for_target, supported_breakdown_stats,
+    StatDelta, UnifiedCalcOutput, WeaponSetPointCounts, active_spec, active_spec_index,
+    allocation_counts, evaluate_build, evaluate_calcs_target, passive_tree_annotations,
+    stat_breakdown, stat_breakdown_for_target, supported_breakdown_stats,
 };
 pub use import::{BuildSummary, import_build_input};
 pub use pob_core::breakdown::{
@@ -44,20 +44,22 @@ pub use state::{
     AnointRankEntry, AnointRankResult, AnointRankingBatch, AnointRankingSnapshot, AppState,
     AppStatus, ApplyAffixRequest, ApplyTimelessSeedRequest, BaseItemOption, BuildImport,
     ClusterJewelAffixPool, ClusterJewelCatalog, ClusterJewelCraftSpec, ClusterJewelNotableOption,
-    DEFAULT_AFFIX_GROUP_LIMIT, GemOption, GemPick, GemUpdate, ItemAffixPool, ItemControlsMeta,
-    ItemCraftPatch, ItemCraftState, ItemRankStat, ItemRollableMod, LoadoutSelection,
-    MAX_UNIQUE_RANK_CANDIDATES, NodePowerBatch, NodePowerEntry, NodePowerResult, NodePowerSnapshot,
-    PatchField, PowerStat, RuneOption, RuneSlotOption, SaveSnapshot, SetKind, SkillGroupUpdate,
-    SupportRankEntry, SupportRankStat, SupportRankingBatch, SupportRankingResult,
-    SupportRankingSnapshot, TaggedModLine, TimelessConquerorOption, TimelessFinderCatalog,
-    TimelessJewelTypeOption, TimelessMatchedNode, TimelessModFilter, TimelessModOption,
-    TimelessSeedApplied, TimelessSeedMatch, TimelessSeedSearchRequest, TimelessSeedSearchResult,
-    TimelessSeedSearchSnapshot, TimelessSocketOption, UniqueItemOption, UniqueRankEntry,
-    UniqueRankingResult, UniqueRankingSnapshot, VariantSlot, anoint_ranking_workers,
-    compatible_item_slots, gem_is_persistent_buff, gem_is_support, gem_part_count, gem_skill,
-    group_active_skill_options, group_active_skills, is_jewel_text, item_controls_meta,
-    item_controls_meta_batch, item_craft_state, item_craft_state_with_data, node_power_workers,
-    rank_anoints, set_display_title, support_ranking_workers,
+    DEFAULT_AFFIX_GROUP_LIMIT, GemCost, GemEffectTooltip, GemOption, GemPaste, GemPick,
+    GemRequirements, GemReservation, GemStatSet, GemStatValue, GemTooltip, GemUpdate,
+    ItemAffixPool, ItemControlsMeta, ItemCraftPatch, ItemCraftState, ItemRankStat, ItemRollableMod,
+    LoadoutSelection, MAX_UNIQUE_RANK_CANDIDATES, NodePowerBatch, NodePowerEntry, NodePowerResult,
+    NodePowerSnapshot, PatchField, PowerStat, RuneOption, RuneSlotOption, SaveSnapshot, SetKind,
+    SkillGroupPaste, SkillGroupUpdate, SupportRankEntry, SupportRankStat, SupportRankingBatch,
+    SupportRankingResult, SupportRankingSnapshot, TaggedModLine, TimelessConquerorOption,
+    TimelessFinderCatalog, TimelessJewelTypeOption, TimelessMatchedNode, TimelessModFilter,
+    TimelessModOption, TimelessSeedApplied, TimelessSeedMatch, TimelessSeedSearchRequest,
+    TimelessSeedSearchResult, TimelessSeedSearchSnapshot, TimelessSocketOption, UniqueItemOption,
+    UniqueRankEntry, UniqueRankingResult, UniqueRankingSnapshot, VariantSlot,
+    anoint_ranking_workers, compatible_item_slots, gem_is_persistent_buff, gem_is_support,
+    gem_part_count, gem_skill, gem_spec_color, group_active_skill_options, group_active_skills,
+    is_jewel_text, item_controls_meta, item_controls_meta_batch, item_craft_state,
+    item_craft_state_with_data, node_power_workers, rank_anoints, set_display_title,
+    support_ranking_workers,
 };
 
 #[cfg(test)]

@@ -1,9 +1,10 @@
-//! Tauri commands for the skill gem browser: the gem list and the support gem ranking.
+//! Tauri commands for the skill gem browser: the gem list, gem tooltips, and the support gem
+//! ranking.
 
 #[cfg(test)]
 pub(crate) mod tests;
 
-use pob_app::{GemOption, SupportRankStat, SupportRankingResult};
+use pob_app::{GemOption, GemPick, GemTooltip, SupportRankStat, SupportRankingResult};
 use pob_core::Game;
 use tauri::State;
 
@@ -13,6 +14,19 @@ impl DesktopState {
     /// Lists the gems of a game. The list is empty when no data is loaded.
     pub(crate) fn list_gems(&self, game: Game) -> Result<Vec<GemOption>, String> {
         Ok(self.lock()?.list_gems(game))
+    }
+
+    /// Returns the hover tooltip data of a gem of `game` at gem `level` and `quality`.
+    pub(crate) fn gem_tooltip(
+        &self,
+        game: Game,
+        pick: &GemPick<'_>,
+        level: u32,
+        quality: u32,
+    ) -> Result<GemTooltip, String> {
+        self.lock()?
+            .gem_tooltip(game, pick, level, quality)
+            .map_err(|err| err.to_string())
     }
 
     /// Returns the cached support gem ranking, or computes and caches it. The state lock is held
@@ -50,6 +64,27 @@ pub(crate) async fn list_gems(
     state: State<'_, DesktopState>,
 ) -> Result<Vec<GemOption>, String> {
     run_blocking(state, move |desktop| desktop.list_gems(game)).await
+}
+
+#[tauri::command]
+pub(crate) async fn get_gem_tooltip(
+    game: Game,
+    name_spec: String,
+    gem_id: Option<String>,
+    skill_id: Option<String>,
+    level: u32,
+    quality: u32,
+    state: State<'_, DesktopState>,
+) -> Result<GemTooltip, String> {
+    run_blocking(state, move |desktop| {
+        let pick = GemPick {
+            name: &name_spec,
+            gem_id: gem_id.as_deref(),
+            skill_id: skill_id.as_deref(),
+        };
+        desktop.gem_tooltip(game, &pick, level, quality)
+    })
+    .await
 }
 
 #[tauri::command]

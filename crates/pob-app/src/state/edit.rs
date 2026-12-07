@@ -29,7 +29,7 @@ pub(super) fn active_skill_set_ref(doc: &BuildDocument) -> Option<&SkillSet> {
 }
 
 /// The active skill set. An unknown ID selects the first set.
-fn active_skill_set_mut(doc: &mut BuildDocument) -> Option<&mut SkillSet> {
+pub(super) fn active_skill_set_mut(doc: &mut BuildDocument) -> Option<&mut SkillSet> {
     let index = doc
         .skill_sets
         .iter()
@@ -152,7 +152,7 @@ pub(super) fn skill_group_mut(
 }
 
 /// The active skill set, creating an empty one if the build has none.
-fn ensure_active_skill_set_mut(doc: &mut BuildDocument) -> &mut SkillSet {
+pub(super) fn ensure_active_skill_set_mut(doc: &mut BuildDocument) -> &mut SkillSet {
     if doc.skill_sets.is_empty() {
         doc.skill_sets.push(SkillSet {
             id: doc.active_skill_set,

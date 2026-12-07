@@ -1,0 +1,158 @@
+//! Allocated passive point counts of the active spec and their upstream point budgets.
+
+use std::collections::HashSet;
+
+use pob_core::Game;
+use pob_core::build_xml::{BuildDocument, TreeSpec};
+use pob_data_gen::tree::{NodeKind, PassiveTreeData};
+use serde::{Deserialize, Serialize};
+
+use super::{CLUSTER_NODE_ID_MIN, UnifiedCalcOutput, active_spec};
+
+/// Passive points from character levels 2 to 100 (upstream `Build.lua` `99`).
+const LEVEL_POINTS: u32 = 99;
+/// `PoE` 1 quest passive points (upstream `Build.lua` `23`). Killing all bandits adds one more
+/// through the `ExtraPoints` stat.
+const POE1_QUEST_POINTS: u32 = 23;
+/// `PoE` 2 quest passive points: the `questPoints` total of `Data/QuestRewards.lua`. Upstream also
+/// uses it as the weapon set point budget (`maxWeaponSets`).
+const POE2_QUEST_POINTS: u32 = 24;
+/// Ascendancy point budget of both games.
+const MAX_ASCENDANCY_POINTS: u32 = 8;
+
+/// `PoE` 2 weapon set passive point counts and their budget.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct WeaponSetPointCounts {
+    /// Allocated weapon set 1 nodes.
+    pub set1: usize,
+    /// Allocated weapon set 2 nodes.
+    pub set2: usize,
+    /// Point budget of each weapon set: the quest points plus the calculated
+    /// `PassivePointsToWeaponSetPoints`.
+    pub max: u32,
+}
+
+/// Allocated passive and ascendancy point counts of a build's active spec, with the point budgets
+/// that upstream `Build:EstimatePlayerProgress` shows.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AllocationCounts {
+    /// Allocated passive points (including synthetic cluster jewel nodes, excluding start nodes).
+    /// Without a loaded tree this falls back to `total`, which counts class start and ascendancy
+    /// nodes too.
+    pub points: usize,
+    /// Allocated ascendancy points (excluding ascendancy start nodes).
+    pub ascendancy: usize,
+    /// Total allocated nodes (including start nodes and cluster jewel nodes).
+    pub total: usize,
+    /// Passive points that count toward [`Self::max_points`]. It is [`Self::points`] for `PoE` 1.
+    /// For `PoE` 2 it is [`Self::points`] less the smaller weapon set count, because the two sets
+    /// share their points (upstream `normalPassives`).
+    #[serde(default)]
+    pub budget_points: usize,
+    /// Passive point budget: level and quest points plus the calculated `ExtraPoints`. Zero when
+    /// no build is open.
+    #[serde(default)]
+    pub max_points: u32,
+    /// Ascendancy point budget. Zero when no build is open.
+    #[serde(default)]
+    pub max_ascendancy: u32,
+    /// Weapon set point counts and budget. `PoE` 2 only.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub weapon_sets: Option<WeaponSetPointCounts>,
+}
+
+/// A whole, nonnegative point stat of `output`. Zero when the stat is missing.
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    reason = "the value is limited to the u32 range first"
+)]
+fn point_stat(output: Option<&UnifiedCalcOutput>, name: &str) -> u32 {
+    output
+        .and_then(|output| output.stat(name))
+        .filter(|value| value.is_finite())
+        .map_or(0, |value| {
+            value.round().clamp(0.0, f64::from(u32::MAX)) as u32
+        })
+}
+
+/// Weapon set point counts of the allocated nodes `allocated` of `spec`.
+fn weapon_set_counts(
+    spec: &TreeSpec,
+    allocated: &HashSet<u32>,
+    output: Option<&UnifiedCalcOutput>,
+) -> WeaponSetPointCounts {
+    let used = |set: u32| {
+        spec.weapon_sets.get(&set).map_or(0, |nodes| {
+            nodes
+                .iter()
+                .filter(|id| allocated.contains(id))
+                .collect::<HashSet<_>>()
+                .len()
+        })
+    };
+    WeaponSetPointCounts {
+        set1: used(1),
+        set2: used(2),
+        max: POE2_QUEST_POINTS + point_stat(output, "PassivePointsToWeaponSetPoints"),
+    }
+}
+
+/// Counts the allocated nodes of `spec` and returns the counts and the allocated node ids.
+fn count_nodes(
+    spec: &TreeSpec,
+    tree: Option<&PassiveTreeData>,
+) -> (AllocationCounts, HashSet<u32>) {
+    let mut seen = HashSet::with_capacity(spec.nodes.len());
+    let mut counts = AllocationCounts::default();
+    for &id in &spec.nodes {
+        if !seen.insert(id) {
+            continue;
+        }
+        counts.total += 1;
+        if let Some(node) = tree.and_then(|t| t.node(id)) {
+            if matches!(node.kind, NodeKind::ClassStart | NodeKind::AscendancyStart) {
+                continue;
+            }
+            if node.ascendancy_name.is_some() {
+                counts.ascendancy += 1;
+            } else {
+                counts.points += 1;
+            }
+        } else if id >= CLUSTER_NODE_ID_MIN {
+            counts.points += 1;
+        }
+    }
+    if tree.is_none() {
+        counts.points = counts.total;
+    }
+    (counts, seen)
+}
+
+/// Computes the allocated point counts of `doc`'s active spec and their budgets. `output` is the
+/// calculation of `doc`. It gives the `ExtraPoints` and `PassivePointsToWeaponSetPoints` stats;
+/// without it they are zero.
+#[must_use]
+pub fn allocation_counts(
+    doc: &BuildDocument,
+    tree: Option<&PassiveTreeData>,
+    output: Option<&UnifiedCalcOutput>,
+) -> AllocationCounts {
+    let Some(spec) = active_spec(doc) else {
+        return AllocationCounts::default();
+    };
+    let (mut counts, seen) = count_nodes(spec, tree);
+    let extra = point_stat(output, "ExtraPoints");
+    counts.max_ascendancy = MAX_ASCENDANCY_POINTS;
+    counts.budget_points = counts.points;
+    match doc.game {
+        Game::Poe1 => counts.max_points = LEVEL_POINTS + POE1_QUEST_POINTS + extra,
+        Game::Poe2 => {
+            counts.max_points = LEVEL_POINTS + POE2_QUEST_POINTS + extra;
+            let sets = weapon_set_counts(spec, &seen, output);
+            counts.budget_points = counts.points.saturating_sub(sets.set1.min(sets.set2));
+            counts.weapon_sets = Some(sets);
+        }
+    }
+    counts
+}

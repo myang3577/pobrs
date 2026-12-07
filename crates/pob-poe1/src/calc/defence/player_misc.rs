@@ -12,7 +12,8 @@ use super::super::setup::Env;
 use super::cfg;
 
 /// `calcLib.getGemStatRequirement`: gem attribute requirement for a given level and weight.
-fn gem_stat_req(req_level: u32, is_support: bool, multi: u32) -> f64 {
+#[must_use]
+pub fn gem_stat_requirement(req_level: u32, is_support: bool, multi: u32) -> f64 {
     if multi == 0 {
         return 0.0;
     }
@@ -35,9 +36,9 @@ fn gem_req_triple(gem: &GemDef, skill: &SkillDef, level: u32) -> [f64; 3] {
         }
     }
     [
-        gem_stat_req(req_level, gem.is_support, gem.req_str),
-        gem_stat_req(req_level, gem.is_support, gem.req_dex),
-        gem_stat_req(req_level, gem.is_support, gem.req_int),
+        gem_stat_requirement(req_level, gem.is_support, gem.req_str),
+        gem_stat_requirement(req_level, gem.is_support, gem.req_dex),
+        gem_stat_requirement(req_level, gem.is_support, gem.req_int),
     ]
 }
 

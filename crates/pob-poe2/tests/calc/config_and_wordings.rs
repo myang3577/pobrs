@@ -254,3 +254,20 @@ fn mana_regeneration_increases_apply_to_rage_regeneration() -> Result<(), String
     assert_eq!(num(&out, "RageRegenInc")?, 123.0);
     Ok(())
 }
+
+#[test]
+fn stationary_seconds_input_enables_while_stationary_modifiers() -> Result<(), String> {
+    let custom = r#"<Input name="customMods" string="+7 to Strength while Stationary"/>"#;
+    let strength = |input: &str| -> Result<f64, String> {
+        let out = eval_build(&json!([]), &json!([]), "", "", &format!("{custom}{input}"))?;
+        num(&out, "Str")
+    };
+    let base = strength("")?;
+    let stationary = r#"<Input name="conditionStationary" number="3"/>"#;
+    assert!((strength(stationary)? - base - 7.0).abs() < 1e-9);
+    let zero = r#"<Input name="conditionStationary" number="0"/>"#;
+    assert!((strength(zero)? - base).abs() < 1e-9);
+    let legacy = r#"<Input name="conditionStationary" boolean="true"/>"#;
+    assert!((strength(legacy)? - base - 7.0).abs() < 1e-9);
+    Ok(())
+}

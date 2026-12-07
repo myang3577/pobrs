@@ -24,6 +24,7 @@ mod tests;
 #[cfg(test)]
 mod weapon_sets_tests;
 
+use pob_core::Game;
 use pob_core::build_xml::{BuildDocument, TreeSpec};
 use pob_core::tree_url::decode_tree_url;
 use pob_data_gen::tree::{NodeKind, PassiveTreeData};
@@ -485,6 +486,40 @@ impl AppState {
             .bundle(doc.game)
             .map(|bundle| bundle.tree_for_version(spec.tree_version.as_deref()));
         Ok(crate::export::encode_spec_url(doc.game, spec, tree)?)
+    }
+
+    /// Unallocates every node of the active spec except the class and ascendancy start nodes and
+    /// clears the mastery selections and weapon-set lists, like upstream `PassiveSpec:ResetNodes`.
+    /// `PoE` 1 tattoos and socketed jewels stay. `PoE` 2 attribute node choices reset, as the
+    /// upstream `PoE` 2 Reset Tree button wipes `hashOverrides`. Unlike upstream, the reset is one
+    /// undoable edit.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if no build is imported, the game data of the build is not loaded, or the
+    /// build has no passive spec.
+    pub fn reset_tree(&mut self) -> Result<(), AppError> {
+        self.recorded(|state| {
+            let doc = state.active_build_ref()?;
+            let game = doc.game;
+            let tree = spec_tree(state, doc).ok_or(AppError::BundleNotLoaded(game))?;
+            let spec = active_spec(doc).ok_or_else(|| not_found("passive tree spec"))?;
+            let starts: Vec<u32> = spec
+                .nodes
+                .iter()
+                .copied()
+                .filter(|&id| is_start_node(tree, id))
+                .collect();
+            let spec = active_spec_mut(state.active_build_mut()?)
+                .ok_or_else(|| not_found("passive tree spec"))?;
+            spec.nodes = starts;
+            spec.mastery_effects.clear();
+            spec.weapon_sets.clear();
+            if game == Game::Poe2 {
+                spec.attribute_overrides.clear();
+            }
+            Ok(())
+        })
     }
 
     /// Replaces the active passive tree spec's class, ascendancy, allocated nodes, masteries, and

@@ -235,3 +235,49 @@ fn preview_mastery_effect_rejects_invalid_targets() -> TestResult {
     ));
     Ok(())
 }
+
+#[test]
+fn reset_tree_keeps_start_nodes_and_tattoos_and_undoes_in_one_step() -> TestResult {
+    let mut state = mastery_state()?;
+    state.active_build_mut()?.specs[0]
+        .overrides
+        .push(pob_core::build_xml::NodeOverride {
+            node_id: 2,
+            name: Some("Tattoo".to_owned()),
+            icon: None,
+            active_effect_image: None,
+            lines: vec!["+12 to Strength".to_owned()],
+        });
+    state.active_build_mut()?.specs[0].sockets.insert(2, 7);
+    let before = state.active_build_ref()?.clone();
+
+    state.reset_tree()?;
+    let spec = &state.active_build_ref()?.specs[0];
+    assert_eq!(spec.nodes, [1]);
+    assert_eq!(spec.mastery_effects, []);
+    assert_eq!(spec.overrides, before.specs[0].overrides);
+    assert_eq!(spec.sockets, before.specs[0].sockets);
+    assert_eq!(state.allocation_counts(None).points, 0);
+
+    state.undo()?;
+    assert_eq!(state.active_build_ref()?, &before);
+    state.redo()?;
+    assert_eq!(state.active_build_ref()?.specs[0].nodes, [1]);
+    Ok(())
+}
+
+#[test]
+fn reset_tree_needs_a_build_and_its_game_data() -> TestResult {
+    assert!(matches!(
+        AppState::new().reset_tree(),
+        Err(AppError::NoActiveBuild)
+    ));
+    let mut state = AppState::new();
+    state.import_build(MASTERY_BUILD)?;
+    assert!(matches!(
+        state.reset_tree(),
+        Err(AppError::BundleNotLoaded(Game::Poe1))
+    ));
+    assert!(!state.can_undo());
+    Ok(())
+}

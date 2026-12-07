@@ -29,6 +29,7 @@ use super::stat_map::{self, Sink};
 pub(super) use forms::apply_form;
 pub use legacy_groups::apply_adopted_group_target;
 pub(super) use legacy_groups::with_adopted_legacy_groups;
+pub use stats::gem_instance_stats;
 pub(super) use stats::instance_stats;
 pub use supports::compatible_support_skill_ids;
 use supports::support_gem_bonuses;
