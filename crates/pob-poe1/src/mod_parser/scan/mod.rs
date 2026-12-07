@@ -1,5 +1,11 @@
 //! Phrase scanning and template matching, replacing `PoB`'s Lua `scan` and patterns.
 
+mod index;
+
+use std::iter::successors;
+
+pub(super) use index::{PhraseIndex, TemplateIndex};
+
 /// A table entry that is found by a literal phrase.
 pub(super) trait Phrase {
     /// Returns the literal text to look for.
@@ -21,39 +27,6 @@ pub(super) struct Scanned<'a, T> {
 /// Removes the byte range `start..end` from `line`.
 pub(super) fn cut(line: &str, start: usize, end: usize) -> String {
     format!("{}{}", &line[..start], &line[end..])
-}
-
-/// Finds the best literal match in `line`: lowest start, then highest end, then longest phrase.
-///
-/// With `anchored` only matches at the start of the line count (Lua `^`).
-pub(super) fn scan<'a, T: Phrase>(
-    line: &str,
-    table: &'a [T],
-    anchored: bool,
-) -> Option<Scanned<'a, T>> {
-    let mut best: Option<(usize, usize, usize, &'a T)> = None;
-    for entry in table {
-        let phrase = entry.phrase();
-        let found = if anchored {
-            line.starts_with(phrase).then_some(0)
-        } else {
-            line.find(phrase)
-        };
-        let Some(start) = found else { continue };
-        let end = start + phrase.len();
-        let better = best.is_none_or(|(bs, be, bl, _)| {
-            start < bs || (start == bs && (end > be || (end == be && phrase.len() > bl)))
-        });
-        if better {
-            best = Some((start, end, phrase.len(), entry));
-        }
-    }
-    best.map(|(start, end, _, entry)| Scanned {
-        entry,
-        rest: cut(line, start, end),
-        start,
-        end,
-    })
 }
 
 /// Values captured by [`match_template`].
@@ -98,11 +71,7 @@ impl<'t> Iterator for Tokens<'t> {
             '@' => Token::Word,
             '*' => Token::Text,
             _ => {
-                let end = self
-                    .rest
-                    .find(['#', '$', '~', '@', '*'])
-                    .unwrap_or(self.rest.len());
-                let (lit, rest) = self.rest.split_at(end);
+                let (lit, rest) = self.rest.split_at(leading_literal(self.rest).len());
                 self.rest = rest;
                 return Some(Token::Lit(lit));
             }
@@ -182,16 +151,48 @@ pub(super) fn match_template(s: &str, template: &str) -> Option<(Captures, usize
     Some((caps, pos))
 }
 
+/// The literal text of `template` before its first capture.
+pub(super) fn leading_literal(template: &str) -> &str {
+    let end = template
+        .find(['#', '$', '~', '@', '*'])
+        .unwrap_or(template.len());
+    &template[..end]
+}
+
 /// Finds the first position of `s` where `template` matches. Returns captures, start, and end.
 pub(super) fn find_template(
     s: &str,
     template: &str,
     anchored: bool,
 ) -> Option<(Captures, usize, usize)> {
-    if anchored {
-        return match_template(s, template).map(|(caps, end)| (caps, 0, end));
-    }
-    s.char_indices().find_map(|(start, _)| {
+    let at = |start: usize| {
         match_template(&s[start..], template).map(|(caps, used)| (caps, start, start + used))
+    };
+    if anchored {
+        return at(0);
+    }
+    // Only try positions where the first token can match.
+    match template.bytes().next() {
+        Some(b'#') => positions(s, |b| b.is_ascii_digit()).find_map(at),
+        Some(b'$') => positions(s, |b| matches!(b, b'+' | b'-')).find_map(at),
+        Some(b'~') => positions(s, |b| b.is_ascii_digit() || matches!(b, b'+' | b'-')).find_map(at),
+        Some(b'@' | b'*') | None => s.char_indices().find_map(|(start, _)| at(start)),
+        Some(_) => occurrences(s, leading_literal(template)).find_map(at),
+    }
+}
+
+/// Positions of the ASCII bytes of `s` that `wanted` accepts.
+fn positions(s: &str, wanted: impl Fn(u8) -> bool) -> impl Iterator<Item = usize> {
+    s.bytes()
+        .enumerate()
+        .filter_map(move |(i, b)| wanted(b).then_some(i))
+}
+
+/// Start positions of every occurrence of the non-empty `literal`, including overlapping ones.
+fn occurrences<'a>(s: &'a str, literal: &'a str) -> impl Iterator<Item = usize> + 'a {
+    let step = literal.chars().next().map_or(1, char::len_utf8);
+    successors(s.find(literal), move |&at| {
+        let from = at + step;
+        s[from..].find(literal).map(|i| from + i)
     })
 }
