@@ -25,6 +25,61 @@ async function loadInitialBuild(client: IpcClient): Promise<BuildView> {
   return view;
 }
 
+const FIRST_ITEM_ID = 10;
+const SECOND_ITEM_ID = 11;
+const STALE_ITEM_ID = 12;
+const INITIAL_GEN = 1;
+const STALE_RESULT_INDEX = 2;
+
+interface RenderEditsOptions {
+  readonly client: IpcClient;
+  readonly initialBuild: BuildView;
+  readonly queue: ReturnType<typeof createMutationQueue>;
+  readonly buildGenerationRef?: { readonly current: number };
+}
+
+function renderEditsHook({
+  buildGenerationRef,
+  client,
+  initialBuild,
+  queue,
+}: RenderEditsOptions): ReturnType<
+  typeof renderHook<
+    { readonly build: BuildView | undefined; readonly edits: ReturnType<typeof useBuildEdits> },
+    unknown
+  >
+> {
+  return renderHook(() => {
+    const [build, setBuild] = useState<BuildView | undefined>(initialBuild);
+    const [, setError] = useState("");
+    const [, setNotice] = useState("");
+    const edits = useBuildEdits({
+      build,
+      buildGenerationRef,
+      client,
+      queue,
+      setBuild,
+      setError,
+      setNotice,
+    });
+    return { build, edits };
+  });
+}
+
+function recordDeleteHandler(
+  events: string[],
+  firstDelete: ReturnType<typeof createDeferred<BuildView>>,
+  initialBuild: BuildView,
+): (id: number) => Promise<BuildView> {
+  return async (id) => {
+    events.push(`delete:${id}`);
+    if (id === FIRST_ITEM_ID) {
+      return firstDelete.promise;
+    }
+    return initialBuild;
+  };
+}
+
 describe(createMutationQueue, () => {
   it("runs tasks in order, also when an earlier task is slower", async () => {
     const queue = createMutationQueue();
@@ -70,13 +125,7 @@ describe(createMutationQueue, () => {
     vi.spyOn(client, "exportBuild").mockResolvedValueOnce(exportedStub);
 
     const queue = createMutationQueue();
-    const { result } = renderHook(() => {
-      const [build, setBuild] = useState<BuildView | undefined>(initialBuild);
-      const [, setError] = useState("");
-      const [, setNotice] = useState("");
-      const edits = useBuildEdits({ build, client, queue, setBuild, setError, setNotice });
-      return { build, edits };
-    });
+    const { result } = renderEditsHook({ client, initialBuild, queue });
 
     await act(async () => {
       const savePromise = result.current.edits.handleSaveNotes("edited-before-export");
@@ -87,5 +136,39 @@ describe(createMutationQueue, () => {
 
     expect(result.current.build).toBe(updatedBuild);
     expect(result.current.edits.exported).toBe(exportedStub);
+  });
+
+  it("runs handleDeleteItems atomically in the queue and aborts after a build replacement", async () => {
+    const client = createMockClient();
+    const initialBuild = await loadInitialBuild(client);
+    const firstDelete = createDeferred<BuildView>();
+    const events: string[] = [];
+    vi.spyOn(client, "deleteItem").mockImplementation(
+      recordDeleteHandler(events, firstDelete, initialBuild),
+    );
+
+    const queue = createMutationQueue();
+    const buildGenerationRef = { current: INITIAL_GEN };
+    const { result } = renderEditsHook({ buildGenerationRef, client, initialBuild, queue });
+
+    let staleResult = true;
+    await act(async () => {
+      const batch = result.current.edits.handleDeleteItems([FIRST_ITEM_ID, SECOND_ITEM_ID]);
+      const replace = queue.enqueue(async () => {
+        events.push("replace");
+        buildGenerationRef.current += INITIAL_GEN;
+      });
+      const stale = result.current.edits.handleDeleteItems([STALE_ITEM_ID]);
+      firstDelete.resolve(initialBuild);
+      const results = await Promise.all([batch, replace, stale]);
+      staleResult = results[STALE_RESULT_INDEX];
+    });
+
+    expect(events).toStrictEqual([
+      `delete:${FIRST_ITEM_ID}`,
+      `delete:${SECOND_ITEM_ID}`,
+      "replace",
+    ]);
+    expect(staleResult).toBe(false);
   });
 });

@@ -4,8 +4,9 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import { act, renderHook } from "@testing-library/react";
+import { act, fireEvent, renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { DiffVisibilityProvider } from "../../../shared/DiffVisibilityContext";
 import type { ItemDiffPreview } from "../../../backend/types";
 import type { PreviewEquipFn } from "./use-item-diff-preview";
 import { createDeferred } from "../../../testing/test-support";
@@ -175,5 +176,21 @@ describe(useItemDiffPreviews, () => {
 
     await advanceDebounce();
     expect(fn).toHaveBeenCalledExactlyOnceWith("Belt", "Rarity: RARE\nBelt");
+  });
+
+  it("skips IPC preview requests while Ctrl+D hides diffs", async () => {
+    vi.useFakeTimers();
+    const fn = vi.fn<PreviewEquipFn>().mockResolvedValue(previewOf("Belt", 5));
+
+    const { result } = renderHook(
+      () =>
+        useItemDiffPreviews(fn, { rawText: "Rarity: RARE\nBelt", revision: 1, slots: ["Belt"] }),
+      { wrapper: DiffVisibilityProvider },
+    );
+    fireEvent.keyDown(document.body, { ctrlKey: true, key: "d" });
+
+    await advanceDebounce();
+    expect(fn).not.toHaveBeenCalled();
+    expect(result.current).toStrictEqual([]);
   });
 });

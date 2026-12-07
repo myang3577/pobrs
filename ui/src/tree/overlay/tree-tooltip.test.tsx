@@ -4,13 +4,20 @@
 // Tauri payloads use null for Option::None.
 /* oxlint-disable unicorn/no-null */
 
-import { describe, expect, it } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { act, fireEvent, render, renderHook, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { DiffVisibilityProvider } from "../../shared/DiffVisibilityContext";
+import type { NodeDiffPreview } from "../../backend/types";
 import type { TimelessNodeAnnotation } from "../../backend/tree-annotations";
 import { TreeOverlay } from "./TreeOverlay";
 import { TreeTooltip } from "./TreeTooltip";
 import { createElement } from "react";
 import { indexAnnotations } from "../draw/annotations";
+import { useNodeDiff } from "./use-node-diff";
+
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 const HOVER = {
   node: {
@@ -265,5 +272,27 @@ describe("reminder_text and flavour_text in TreeTooltip", () => {
     expect(container.querySelector(".tree-tooltip-flavour")?.textContent).toBe(
       "Forged in the crucible of war.",
     );
+  });
+});
+
+describe(useNodeDiff, () => {
+  it("skips node preview IPC requests while Ctrl+D hides diffs", async () => {
+    vi.useFakeTimers();
+    const load = vi.fn<() => Promise<NodeDiffPreview>>().mockResolvedValue({
+      allocated: true,
+      deltas: [{ after: 110, before: 100, delta: 10, stat: "Life" }],
+      node_id: 2,
+      removed_nodes: [],
+    });
+    const { result } = renderHook(
+      () => useNodeDiff({ canPreview: true, hoveredNodeId: 2, load, revision: 1 }),
+      { wrapper: DiffVisibilityProvider },
+    );
+    fireEvent.keyDown(document.body, { ctrlKey: true, key: "d" });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(120);
+    });
+    expect(load).not.toHaveBeenCalled();
+    expect(result.current).toBeUndefined();
   });
 });

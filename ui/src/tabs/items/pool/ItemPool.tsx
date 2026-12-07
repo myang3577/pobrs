@@ -57,6 +57,7 @@ interface ItemPoolProps extends Omit<
   readonly onAddItem: (rawText: string) => Promise<boolean>;
   readonly onUpdateItemById: (itemId: number, rawText: string) => Promise<boolean>;
   readonly onDeleteItem: (itemId: number) => Promise<boolean>;
+  readonly onDeleteItems?: ((itemIds: readonly number[]) => Promise<boolean>) | undefined;
   readonly onEquipPoolItem?: ((itemId: number, slot: string) => Promise<boolean>) | undefined;
   readonly onDuplicatePoolItem?: ((itemId: number) => Promise<boolean>) | undefined;
   readonly onPreviewEquip?: PreviewEquipFn | undefined;
@@ -84,13 +85,34 @@ function wrapRowAction<Args extends readonly unknown[]>(
   };
 }
 
-/** Deletes the items. The build edit queue runs the deletes in order. */
+/** Deletes the items sequentially and stops on the first failure. */
 async function deleteItems(
   itemIds: readonly number[],
   onDeleteItem: (itemId: number) => Promise<boolean>,
 ): Promise<boolean> {
-  const results = await Promise.all(itemIds.map(async (itemId) => onDeleteItem(itemId)));
-  return results.every(Boolean);
+  for (const itemId of itemIds) {
+    try {
+      // Deletes must run one at a time so an early failure halts the rest.
+      // oxlint-disable-next-line eslint/no-await-in-loop
+      if (!(await onDeleteItem(itemId))) {
+        return false;
+      }
+    } catch {
+      return false;
+    }
+  }
+  return true;
+}
+
+function deleteUnusedAction(
+  itemIds: readonly number[],
+  onDeleteItems: ItemPoolProps["onDeleteItems"],
+  onDeleteItem: ItemPoolProps["onDeleteItem"],
+): () => Promise<boolean> {
+  if (onDeleteItems !== undefined) {
+    return async () => onDeleteItems(itemIds);
+  }
+  return async () => deleteItems(itemIds, onDeleteItem);
 }
 
 /**
@@ -126,11 +148,14 @@ function ItemPool(props: ItemPoolProps): JSX.Element {
         </div>
         <PoolListToolbar
           sort={sort}
+          confirmKey={unusedIds.join(",")}
           unusedCount={unusedIds.length}
           canEdit={props.canEdit && !busy}
           onSortChange={setSort}
           onDeleteUnused={() => {
-            void runExclusive(async () => deleteItems(unusedIds, props.onDeleteItem));
+            void runExclusive(
+              deleteUnusedAction(unusedIds, props.onDeleteItems, props.onDeleteItem),
+            );
           }}
         />
       </div>

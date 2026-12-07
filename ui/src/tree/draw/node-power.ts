@@ -27,9 +27,9 @@ const POWER_COLORS = {
 
 /** Peak channel colors of the dual Offence / Defence heatmap, matching upstream RED/BLUE theme. */
 const DUAL_POWER_COLORS = {
-  both: "rgb(255, 128, 255)",
-  defence: "rgb(0, 64, 255)",
-  offence: "rgb(255, 64, 0)",
+  both: "rgb(255, 185, 255)",
+  defence: "rgb(0, 92, 255)",
+  offence: "rgb(255, 92, 0)",
 } as const;
 
 const DUAL_CHANNEL_BOOST = 1.5;
@@ -108,17 +108,24 @@ function powerColors(
   return colors;
 }
 
+function clampUnit(value: number): number {
+  return Math.min(1, Math.max(0, value));
+}
+
 function dualChannel(score: number, maxScore: number): number {
   if (score <= 0 || maxScore <= 0) {
     return 0;
   }
-  return Math.min(1, Math.sqrt((score / maxScore) * DUAL_CHANNEL_BOOST));
+  return Math.sqrt((score / maxScore) * DUAL_CHANNEL_BOOST);
 }
 
 function formatDualRgb(red: number, blue: number): string {
   const green =
     (Math.max(red - DUAL_MIX_THRESHOLD, 0) + Math.max(blue - DUAL_MIX_THRESHOLD, 0)) / 2;
-  return `rgb(${Math.round(red * MAX_RGB_CHANNEL)}, ${Math.round(green * MAX_RGB_CHANNEL)}, ${Math.round(blue * MAX_RGB_CHANNEL)})`;
+  const redByte = Math.round(clampUnit(red) * MAX_RGB_CHANNEL);
+  const greenByte = Math.round(clampUnit(green) * MAX_RGB_CHANNEL);
+  const blueByte = Math.round(clampUnit(blue) * MAX_RGB_CHANNEL);
+  return `rgb(${redByte}, ${greenByte}, ${blueByte})`;
 }
 
 /**

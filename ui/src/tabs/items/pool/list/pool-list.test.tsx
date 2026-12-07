@@ -10,6 +10,7 @@ import {
 } from "../../../../backend/mock-build/item-controls";
 import { ItemPool } from "../ItemPool";
 import type { Mock } from "vitest";
+import { createDeferred } from "../../../../testing/test-support";
 
 interface PoolItemSpec {
   readonly id: number;
@@ -19,6 +20,7 @@ interface PoolItemSpec {
   readonly slots?: readonly string[];
   readonly equippedSlot?: string;
   readonly isJewel?: boolean;
+  readonly usedInSpecs?: readonly number[];
 }
 
 function poolItem(spec: PoolItemSpec): BuildItemView {
@@ -37,6 +39,7 @@ function poolItem(spec: PoolItemSpec): BuildItemView {
     raw,
     title: `${spec.name} — ${spec.base}`,
     used_in_sets: usedInSets,
+    used_in_specs: spec.usedInSpecs ?? [],
   };
 }
 
@@ -95,35 +98,45 @@ const SOCKETS: readonly TreeJewelSocketView[] = [
 interface PoolHandlers {
   readonly handleDeleteItem: Mock<(itemId: number) => Promise<boolean>>;
   readonly handleEquipPoolItem: Mock<(itemId: number, slot: string) => Promise<boolean>>;
+  readonly rerender: (next: PoolOptions) => void;
 }
 
 interface PoolOptions {
   readonly items?: readonly BuildItemView[];
   readonly canEdit?: boolean;
   readonly useSecondWeaponSet?: boolean;
+  readonly onDeleteItem?: (itemId: number) => Promise<boolean>;
 }
 
 function renderPool(options: PoolOptions = {}): PoolHandlers {
-  const handlers: PoolHandlers = {
-    handleDeleteItem: vi.fn<(itemId: number) => Promise<boolean>>().mockResolvedValue(true),
-    handleEquipPoolItem: vi
-      .fn<(itemId: number, slot: string) => Promise<boolean>>()
-      .mockResolvedValue(true),
+  const handleDeleteItem = vi.fn<(itemId: number) => Promise<boolean>>().mockResolvedValue(true);
+  const handleEquipPoolItem = vi
+    .fn<(itemId: number, slot: string) => Promise<boolean>>()
+    .mockResolvedValue(true);
+  const noopEdit = vi.fn<() => Promise<boolean>>().mockResolvedValue(true);
+  function element(opts: PoolOptions): React.JSX.Element {
+    return (
+      <ItemPool
+        game="poe1"
+        allItems={opts.items ?? ITEMS}
+        jewelSockets={SOCKETS}
+        useSecondWeaponSet={opts.useSecondWeaponSet ?? false}
+        canEdit={opts.canEdit ?? true}
+        onAddItem={noopEdit}
+        onUpdateItemById={noopEdit}
+        onDeleteItem={opts.onDeleteItem ?? handleDeleteItem}
+        onEquipPoolItem={handleEquipPoolItem}
+      />
+    );
+  }
+  const { rerender } = render(element(options));
+  return {
+    handleDeleteItem,
+    handleEquipPoolItem,
+    rerender: (next) => {
+      rerender(element({ ...options, ...next }));
+    },
   };
-  render(
-    <ItemPool
-      game="poe1"
-      allItems={options.items ?? ITEMS}
-      jewelSockets={SOCKETS}
-      useSecondWeaponSet={options.useSecondWeaponSet ?? false}
-      canEdit={options.canEdit ?? true}
-      onAddItem={vi.fn<() => Promise<boolean>>().mockResolvedValue(true)}
-      onUpdateItemById={vi.fn<() => Promise<boolean>>().mockResolvedValue(true)}
-      onDeleteItem={handlers.handleDeleteItem}
-      onEquipPoolItem={handlers.handleEquipPoolItem}
-    />,
-  );
-  return handlers;
 }
 
 function rowTitles(): readonly string[] {
@@ -138,8 +151,7 @@ function sortBy(value: string): void {
 }
 
 function rowInfo(title: string): HTMLElement {
-  const button = screen.getByRole("button", { name: title });
-  const info = button.closest<HTMLElement>(".item-pool-info");
+  const info = screen.getByRole("button", { name: title }).closest<HTMLElement>(".item-pool-info");
   if (info === null) {
     throw new Error(`no pool row for ${title}`);
   }
@@ -201,11 +213,45 @@ describe("item pool Delete Unused", () => {
     expect(onDeleteItem).not.toHaveBeenCalled();
   });
 
-  it("disables the action when every item is in use", () => {
-    renderPool({ items: [AMULET, SOCKETED] });
+  it("disables the action when every item is in use, including jewels in inactive tree specs", () => {
+    const inactiveJewel = poolItem({
+      base: "Crimson Jewel",
+      id: 7,
+      isJewel: true,
+      name: "Spec Two Eye",
+      rarity: "RARE",
+      usedInSpecs: [2],
+    });
+    renderPool({ items: [AMULET, SOCKETED, inactiveJewel] });
+    expect(screen.queryByRole("list", { name: "Pool items" })?.textContent).toBe("");
     expect(
       screen.getByRole<HTMLButtonElement>("button", { name: "Delete Unused (0)" }).disabled,
     ).toBe(true);
+  });
+
+  it("runs deletes sequentially and stops on the first failure", async () => {
+    const first = createDeferred<boolean>();
+    const onDeleteItem = vi
+      .fn<(itemId: number) => Promise<boolean>>()
+      .mockReturnValueOnce(first.promise)
+      .mockResolvedValueOnce(false);
+    renderPool({ items: [DOOM_LOOP, ANDVARIUS, PLAIN_SASH], onDeleteItem });
+    fireEvent.click(screen.getByRole("button", { name: "Delete Unused (3)" }));
+    fireEvent.click(screen.getByRole("button", { name: "Confirm Delete?" }));
+    expect(onDeleteItem.mock.calls).toStrictEqual([[1]]);
+    first.resolve(true);
+    await vi.waitFor(() => {
+      expect(onDeleteItem.mock.calls).toStrictEqual([[1], [2]]);
+    });
+  });
+
+  it("resets an armed confirmation when the unused item list changes", () => {
+    const { rerender } = renderPool({ items: [DOOM_LOOP, ANDVARIUS] });
+    fireEvent.click(screen.getByRole("button", { name: "Delete Unused (2)" }));
+    expect(screen.getByRole("button", { name: "Confirm Delete?" })).toBeDefined();
+    rerender({ items: [DOOM_LOOP] });
+    expect(screen.queryByRole("button", { name: "Confirm Delete?" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Delete Unused (1)" })).toBeDefined();
   });
 });
 
@@ -237,11 +283,15 @@ describe("item pool Ctrl+click quick-equip", () => {
     });
   });
 
-  it("does not equip on a plain click or while editing is disabled", () => {
-    const { handleEquipPoolItem: onEquipPoolItem } = renderPool({ canEdit: false });
-    expect(rowInfo(DOOM_LOOP.title).title).toBe("");
-    fireEvent.click(screen.getByRole("button", { name: DOOM_LOOP.title }), { ctrlKey: true });
+  it("does not equip on plain, extra-modifier, or read-only clicks", () => {
+    const { handleEquipPoolItem: onEquipPoolItem, rerender } = renderPool();
+    const ring = screen.getByRole("button", { name: DOOM_LOOP.title });
+    fireEvent.click(ring, { ctrlKey: true, shiftKey: true });
+    fireEvent.click(ring, { altKey: true, ctrlKey: true });
     fireEvent.click(screen.getByRole("button", { name: ANDVARIUS.title }));
+    rerender({ canEdit: false });
+    expect(rowInfo(DOOM_LOOP.title).title).toBe("");
+    fireEvent.click(ring, { ctrlKey: true });
     expect(onEquipPoolItem).not.toHaveBeenCalled();
   });
 });

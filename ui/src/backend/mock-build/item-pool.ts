@@ -129,6 +129,7 @@ function addItem(build: BuildView, rawText: string): BuildView {
     raw: trimmed,
     title: itemTitleFromRaw(trimmed),
     used_in_sets: [],
+    used_in_specs: [],
   };
   const all_items = [...build.all_items, nextEntry];
   return { ...build, all_items, jewel_items: syncJewelItems(all_items) };
@@ -201,6 +202,7 @@ function duplicatePoolItem(build: BuildView, itemId: number): BuildView {
     equipped_slot: null,
     id: nextItemId(build.all_items),
     used_in_sets: [],
+    used_in_specs: [],
   };
   const all_items = [...build.all_items, copy];
   return { ...build, all_items, jewel_items: syncJewelItems(all_items) };

@@ -220,6 +220,7 @@ function ItemsTab(props: ItemsTabProps): JSX.Element {
         onAddItem={edits.handleAddItem}
         onUpdateItemById={edits.handleUpdateItemById}
         onDeleteItem={edits.handleDeleteItem}
+        onDeleteItems={edits.handleDeleteItems}
         onEquipPoolItem={edits.handleEquipPoolItem}
         onDuplicatePoolItem={edits.handleDuplicatePoolItem}
         onPreviewEquip={edits.handlePreviewEquipItem}

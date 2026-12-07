@@ -185,6 +185,15 @@ function placeVisibleEdge(
     routeStandardEdge(buckets, state, edge);
     return;
   }
+  if (overlay === "preview" && !mustStrokeEdge(state, edge.from.id, edge.to.id)) {
+    buckets.sprites.Intermediate.push({
+      arc: edge.arc,
+      ascendancy: edge.from.ascendancy || edge.to.ascendancy,
+      ends: edge.ends,
+      state: "Intermediate",
+    });
+    return;
+  }
   addSegment(buckets[overlay], edge.ends, edge.arc, state.view);
 }
 
@@ -270,17 +279,14 @@ function drawTreeEdges(
   colors: EdgeColors,
 ): void {
   const buckets = collectEdges(state);
-  const plainFallback = { path: buckets.plain, view: state.view };
-  flushSpriteLayer(ctx, state.sprites, buckets.sprites.Normal, plainFallback);
-  flushSpriteLayer(ctx, state.sprites, buckets.sprites.Intermediate, plainFallback);
+  const { sprites, view } = state;
+  flushSpriteLayer(ctx, sprites, buckets.sprites.Normal, { path: buckets.plain, view });
   strokePath(ctx, buckets.plain, colors.edge, 1);
-  flushSpriteLayer(ctx, state.sprites, buckets.sprites.Active, {
-    path: buckets.lit,
-    view: state.view,
-  });
+  flushSpriteLayer(ctx, sprites, buckets.sprites.Active, { path: buckets.lit, view });
   strokePath(ctx, buckets.lit, colors.allocatedEdge, 2.5);
   strokePath(ctx, buckets.set1, WEAPON_SET_COLORS[1].edge, 2.5);
   strokePath(ctx, buckets.set2, WEAPON_SET_COLORS[2].edge, 2.5);
+  flushSpriteLayer(ctx, sprites, buckets.sprites.Intermediate, { path: buckets.preview, view });
   strokePath(ctx, buckets.preview, colors.path, 3);
 }
 

@@ -73,6 +73,7 @@ interface KeyLike {
   readonly ctrlKey: boolean;
   readonly key: string;
   readonly metaKey: boolean;
+  readonly repeat?: boolean | undefined;
   readonly shiftKey?: boolean | undefined;
 }
 
@@ -86,7 +87,13 @@ function isCopyKey(event: KeyLike): boolean {
 }
 
 function isPowerToggleKey(event: KeyLike): boolean {
-  return !event.ctrlKey && !event.altKey && !event.metaKey && event.key.toLowerCase() === "p";
+  return (
+    !event.ctrlKey &&
+    !event.altKey &&
+    !event.metaKey &&
+    event.repeat !== true &&
+    event.key.toLowerCase() === "p"
+  );
 }
 
 function hasTextSelection(): boolean {

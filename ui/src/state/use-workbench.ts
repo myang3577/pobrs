@@ -264,6 +264,7 @@ function useWorkbench(providedClient?: IpcClient): Workbench {
   const actions = useActions(client, banners, snapshot.invalidateAssets);
   const edits = useBuildEdits({
     build: snapshot.build,
+    buildGenerationRef: banners.buildGenerationRef,
     client,
     queue,
     setBuild: snapshot.setBuild,

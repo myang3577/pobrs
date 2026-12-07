@@ -9,13 +9,13 @@ import {
   resolveItemFlankingBadges,
   resolveItemHeaderArt,
 } from "../../../assets/ui-art/resolvers/item-art";
+import { hasDiffs, useShownDiff } from "./slot-diff";
 import { ItemDiffBadges } from "../pool/ItemDiffBadges";
 import type { ItemSlotDiff } from "./slot-diff";
 import type { JSX } from "react";
 import { ModBlock } from "./ModBlock";
 import { RaritySeparator } from "../../../assets/ui-art/RaritySeparator";
 import { ThreeSliceHeader } from "../../../assets/ui-art/ThreeSliceHeader";
-import { hasDiffs } from "./slot-diff";
 import { parseItemDisplay } from "./item-display";
 import { useAssetManifest } from "../../../assets/ui-art/resolvers/asset-context-state";
 import { useMemo } from "react";
@@ -131,6 +131,7 @@ function ItemCard({ raw, label = "Item card", diffs }: ItemCardProps): JSX.Eleme
     [assets, item.badgeMarkers],
   );
   const hasHeaderArt = hasAllHeaderSlices(assets, art.headerKeys);
+  const shownDiffs = useShownDiff(diffs);
   return (
     <article
       className={cardClassName(item.rarity, item.artRarity === "FOIL", hasHeaderArt)}
@@ -163,11 +164,11 @@ function ItemCard({ raw, label = "Item card", diffs }: ItemCardProps): JSX.Eleme
       {item.explicits.length > 0 && <RaritySeparator iconKey={art.separatorKey} />}
       <ModBlock mods={item.explicits} label="Modifiers" />
       {renderFlagsSection(item.flags, art.separatorKey)}
-      {hasDiffs(diffs) && (
+      {hasDiffs(shownDiffs) && (
         <>
           <RaritySeparator iconKey={art.separatorKey} />
           <div className="item-card-block">
-            <ItemDiffBadges diffs={diffs} />
+            <ItemDiffBadges diffs={shownDiffs} />
           </div>
         </>
       )}

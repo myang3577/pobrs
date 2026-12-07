@@ -19,11 +19,11 @@ import type {
   UpdateGemInput,
   UpdateSkillGroupInput,
 } from "../backend/types";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { ItemEdits } from "./item-edits";
+import type { ExportEntry, ItemEditRunners, ItemEdits } from "./item-edits";
+import { createItemEdits, currentExport, useApplyBuild } from "./item-edits";
+import { useCallback, useMemo, useRef, useState } from "react";
 import type { MutationQueue } from "./mutation-queue";
 import type { SkillGroupPaste } from "../backend/types/gems";
-import { createItemEdits } from "./item-edits";
 import { errorMessage } from "../backend/ipc";
 
 /** Edits of the active build and its export. Each edit updates the whole workbench. */
@@ -103,6 +103,7 @@ interface BuildEdits extends ItemEdits {
 interface BuildEditsContext {
   readonly client: IpcClient;
   readonly build: BuildView | undefined;
+  readonly buildGenerationRef?: { readonly current: number } | undefined;
   /** Runs the mutations of the backend one at a time, in call order. */
   readonly queue: MutationQueue;
   readonly setBuild: (build: BuildView) => void;
@@ -110,44 +111,18 @@ interface BuildEditsContext {
   readonly setNotice: (message: string) => void;
 }
 
-interface ExportEntry {
-  /** The build that was exported. A later build object means the export is stale. */
-  readonly build: BuildView | undefined;
-  readonly exported: ExportedBuild;
-}
-
-/** The export of `build`. `undefined` when the build changed since the export. */
-function currentExport(
-  entry: ExportEntry | undefined,
-  build: BuildView | undefined,
-): ExportedBuild | undefined {
-  if (entry?.build === build) {
-    return entry?.exported;
-  }
-  return undefined;
-}
-
-interface EditRunnerState {
-  readonly edit: (action: () => Promise<BuildView>) => Promise<boolean>;
-  readonly editWithError: (action: () => Promise<BuildView>) => Promise<string | undefined>;
+interface EditRunnerState extends ItemEditRunners {
   readonly exportBuild: () => Promise<ExportedBuild | undefined>;
   readonly exported: ExportedBuild | undefined;
 }
 
 /** Serializes build edits and exports through the mutation queue and reports errors. */
 function useEditRunner(context: BuildEditsContext): EditRunnerState {
-  const { client, build, queue, setBuild, setError, setNotice } = context;
+  const { client, build, buildGenerationRef, queue, setBuild, setError, setNotice } = context;
   const [entry, setEntry] = useState<ExportEntry>();
-  const latestBuildRef = useRef(build);
-  // Messages of the failed requests since the last request started.
+  const { applyBuild, latestBuildRef } = useApplyBuild(build, setBuild, setNotice);
   const failuresRef = useRef<string[]>([]);
 
-  useEffect(() => {
-    latestBuildRef.current = build;
-  }, [build]);
-
-  // Every failure shows. Requests run one at a time in call order, so each result that succeeds
-  // Replaces the build, and a later failure does not drop an earlier edit.
   const run = useCallback(
     async <TResult>(action: () => Promise<TResult>): Promise<TResult | undefined> => {
       failuresRef.current = [];
@@ -165,19 +140,31 @@ function useEditRunner(context: BuildEditsContext): EditRunnerState {
   );
 
   const edit = useCallback(
-    async (action: () => Promise<BuildView>): Promise<boolean> => {
-      const done = await run(async () =>
+    async (action: () => Promise<BuildView>): Promise<boolean> =>
+      (await run(async () =>
         queue.enqueue(async () => {
-          const next = await action();
-          latestBuildRef.current = next;
-          setBuild(next);
-          setNotice("");
+          applyBuild(await action());
           return true;
         }),
+      )) === true,
+    [applyBuild, queue, run],
+  );
+
+  const editBatch = useCallback(
+    async (action: (apply: (next: BuildView) => void) => Promise<boolean>): Promise<boolean> => {
+      const expectedGen = buildGenerationRef?.current;
+      return (
+        (await run(async () =>
+          queue.enqueue(async () => {
+            if (buildGenerationRef !== undefined && buildGenerationRef.current !== expectedGen) {
+              return false;
+            }
+            return action(applyBuild);
+          }),
+        )) === true
       );
-      return done === true;
     },
-    [queue, run, setBuild, setNotice],
+    [applyBuild, buildGenerationRef, queue, run],
   );
 
   const exportBuild = useCallback(
@@ -190,38 +177,35 @@ function useEditRunner(context: BuildEditsContext): EditRunnerState {
           return exported;
         }),
       ),
-    [client, queue, run, setNotice],
+    [client, latestBuildRef, queue, run, setNotice],
   );
 
   const editWithError = useCallback(
     async (action: () => Promise<BuildView>): Promise<string | undefined> => {
       try {
         await queue.enqueue(async () => {
-          const next = await action();
-          latestBuildRef.current = next;
-          setBuild(next);
+          applyBuild(await action());
           setError("");
-          setNotice("");
         });
         return undefined;
       } catch (error) {
         return errorMessage(error);
       }
     },
-    [queue, setBuild, setError, setNotice],
+    [applyBuild, queue, setError],
   );
 
-  return { edit, editWithError, exportBuild, exported: currentExport(entry, build) };
+  return { edit, editBatch, editWithError, exportBuild, exported: currentExport(entry, build) };
 }
 
 /** Runs the edit commands of the backend and shows their result or error. */
 function useBuildEdits(context: BuildEditsContext): BuildEdits {
   const { client } = context;
-  const { edit, editWithError, exportBuild, exported } = useEditRunner(context);
+  const { edit, editBatch, editWithError, exportBuild, exported } = useEditRunner(context);
 
   return useMemo(
     () => ({
-      ...createItemEdits(client, edit, editWithError),
+      ...createItemEdits(client, { edit, editBatch, editWithError }),
       exportBuild,
       exported,
       handleAddGem: async (input) => edit(async () => client.addGem(input)),
@@ -288,7 +272,7 @@ function useBuildEdits(context: BuildEditsContext): BuildEdits {
       handleUpdateGem: async (input) => edit(async () => client.updateGem(input)),
       handleUpdateSkillGroup: async (input) => edit(async () => client.updateSkillGroup(input)),
     }),
-    [client, edit, editWithError, exportBuild, exported],
+    [client, edit, editBatch, editWithError, exportBuild, exported],
   );
 }
 

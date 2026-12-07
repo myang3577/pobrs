@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import type { NodeDiffPreview } from "../../backend/types";
+import { useShowDiffs } from "../../shared/diff-visibility";
 
 const PREVIEW_DEBOUNCE_MS = 80;
 
@@ -18,6 +19,35 @@ interface NodeDiffOptions {
   readonly load: (() => Promise<NodeDiffPreview>) | undefined;
 }
 
+async function loadNodeDiff(
+  previewFn: () => Promise<NodeDiffPreview>,
+  revision: number | string,
+  setIfActive: (entry: PreviewEntry | undefined) => void,
+): Promise<void> {
+  try {
+    setIfActive({ preview: await previewFn(), revision });
+  } catch {
+    setIfActive(undefined);
+  }
+}
+
+function matchingPreview(
+  entry: PreviewEntry | undefined,
+  target: {
+    readonly enabled: boolean;
+    readonly hoveredNodeId: number | undefined;
+    readonly revision: number | string;
+  },
+): NodeDiffPreview | undefined {
+  if (!target.enabled || entry === undefined) {
+    return undefined;
+  }
+  if (entry.preview.node_id !== target.hoveredNodeId || entry.revision !== target.revision) {
+    return undefined;
+  }
+  return entry.preview;
+}
+
 /** Debounces the preview request for the hovered passive node and drops stale responses. */
 function useNodeDiff({
   hoveredNodeId,
@@ -25,47 +55,32 @@ function useNodeDiff({
   revision,
   load,
 }: NodeDiffOptions): NodeDiffPreview | undefined {
+  const showDiffs = useShowDiffs();
+  const enabled = canPreview && showDiffs;
   const [entry, setEntry] = useState<PreviewEntry>();
 
   useEffect(() => {
     let active = true;
-    if (hoveredNodeId === undefined || !canPreview || load === undefined) {
+    if (hoveredNodeId === undefined || !enabled || load === undefined) {
       return (): void => {
         active = false;
       };
     }
-    const targetRevision = revision;
-    const previewFn = load;
-    async function request(): Promise<void> {
-      try {
-        const next = await previewFn();
-        if (active) {
-          setEntry({ preview: next, revision: targetRevision });
-        }
-      } catch {
-        if (active) {
-          setEntry(undefined);
-        }
+    function setIfActive(next: PreviewEntry | undefined): void {
+      if (active) {
+        setEntry(next);
       }
     }
     const timer = globalThis.setTimeout(() => {
-      void request();
+      void loadNodeDiff(load, revision, setIfActive);
     }, PREVIEW_DEBOUNCE_MS);
     return (): void => {
       active = false;
       globalThis.clearTimeout(timer);
     };
-  }, [canPreview, hoveredNodeId, load, revision]);
+  }, [enabled, hoveredNodeId, load, revision]);
 
-  if (
-    !canPreview ||
-    entry === undefined ||
-    entry.preview.node_id !== hoveredNodeId ||
-    entry.revision !== revision
-  ) {
-    return undefined;
-  }
-  return entry.preview;
+  return matchingPreview(entry, { enabled, hoveredNodeId, revision });
 }
 
 export { useNodeDiff };

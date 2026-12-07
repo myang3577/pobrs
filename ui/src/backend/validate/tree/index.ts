@@ -113,6 +113,7 @@ function parseAllItems(response: JsonObject, command: string): readonly BuildIte
       raw: expectString(obj, "raw", command),
       title: expectString(obj, "title", command),
       used_in_sets: parseNumberArray(obj, "used_in_sets", command),
+      used_in_specs: parseOptionalNumberArray(obj, "used_in_specs", command),
     };
   });
 }

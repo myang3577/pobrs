@@ -111,6 +111,7 @@ function equipCustomItem(build: BuildView, slot: string, rawText: string): Build
       raw: nextItem.raw,
       title: nextItem.title,
       used_in_sets: [build.active_item_set],
+      used_in_specs: [],
     },
   ];
   return {

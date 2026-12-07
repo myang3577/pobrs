@@ -7,7 +7,9 @@ import type { BuildView, TreeGraphView, TreeJewelSocketView, TreeNodeView } from
 import type { JewelRadius } from "../../tree/draw/jewel-radius";
 import type { JewelRadiusHighlight } from "../tree-annotations";
 import { clusterSocketIds } from "../../tree/path/merge-cluster-graph";
+import { getSetSnapshots } from "./sets/snapshots";
 import { socketRadii } from "../../tree/draw/jewel-radius";
+import { syncTreeSpecUsage } from "./sets/pool-sync";
 
 /** Keeps one socket entry per allocated jewel socket node and drops the other entries. */
 function syncJewelSockets(build: BuildView, tree?: TreeGraphView): BuildView {
@@ -38,7 +40,7 @@ function setTreeJewel(build: BuildView, nodeId: number, itemId: number | null): 
   if (itemId !== null && item === undefined) {
     throw new Error(`item ${itemId} not found in the active build`);
   }
-  return {
+  const updated: BuildView = {
     ...build,
     jewel_sockets: build.jewel_sockets.map((socket) => {
       if (socket.node_id === nodeId) {
@@ -51,6 +53,7 @@ function setTreeJewel(build: BuildView, nodeId: number, itemId: number | null): 
       return socket;
     }),
   };
+  return syncTreeSpecUsage(updated, updated.active_spec, getSetSnapshots(build).tree_spec);
 }
 
 /** The raw text of the jewels in the sockets. */
