@@ -5,17 +5,23 @@
 /* oxlint-disable eslint/max-statements, vitest/max-expects */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createDeferred } from "../testing/test-support";
 import { createSpriteSheetCache } from "./sprite-sheets";
 
 type Handler = () => void;
 
 class FakeImage {
   static created: FakeImage[] = [];
+  static nextDecode: (() => Promise<void>) | undefined = undefined;
   decoding = "";
   src = "";
+  decode?: () => Promise<void>;
   readonly handlers = new Map<string, Handler[]>();
 
   constructor() {
+    if (FakeImage.nextDecode !== undefined) {
+      this.decode = FakeImage.nextDecode;
+    }
     FakeImage.created.push(this);
   }
 
@@ -40,6 +46,7 @@ function runFrames(): void {
 
 beforeEach(() => {
   FakeImage.created = [];
+  FakeImage.nextDecode = undefined;
   frames.length = 0;
   vi.stubGlobal("Image", FakeImage);
   vi.stubGlobal("requestAnimationFrame", (frame: FrameRequestCallback) => frames.push(frame));
@@ -56,6 +63,25 @@ function onlyImage(): FakeImage {
     throw new Error("no image was created");
   }
   return image;
+}
+
+function startDeferredDecodeSheet(path: string): {
+  readonly cache: ReturnType<typeof createSpriteSheetCache>;
+  readonly calls: () => number;
+  readonly deferred: ReturnType<typeof createDeferred<boolean>>;
+} {
+  const deferred = createDeferred<boolean>();
+  FakeImage.nextDecode = async (): Promise<void> => {
+    await deferred.promise;
+  };
+  const cache = createSpriteSheetCache();
+  let count = 0;
+  cache.subscribe(() => {
+    count += 1;
+  });
+  cache.get("poe1", path);
+  onlyImage().fire("load");
+  return { cache, calls: () => count, deferred };
 }
 
 describe("sprite sheet cache", () => {
@@ -151,5 +177,54 @@ describe("sprite sheet cache", () => {
     const cache = createSpriteSheetCache();
     expect(cache.get("poe1", "a.png")).toBeUndefined();
     expect(cache.status("poe1", "a.png")).toBeUndefined();
+  });
+
+  it("waits for async image.decode() before marking the sheet ready", async () => {
+    const { cache, calls, deferred } = startDeferredDecodeSheet("tree/skills.png");
+
+    expect(cache.status("poe1", "tree/skills.png")).toBe("loading");
+    expect(cache.get("poe1", "tree/skills.png")).toBeUndefined();
+
+    deferred.resolve(true);
+    await vi.waitFor(() => {
+      expect(cache.status("poe1", "tree/skills.png")).toBe("ready");
+    });
+    expect(cache.get("poe1", "tree/skills.png")).toBe(onlyImage());
+    runFrames();
+    expect(calls()).toBe(1);
+  });
+
+  it("marks the sheet failed if image.decode() rejects", async () => {
+    FakeImage.nextDecode = async (): Promise<void> => {
+      await Promise.resolve();
+      throw new Error("corrupt PNG");
+    };
+
+    const cache = createSpriteSheetCache();
+    let calls = 0;
+    cache.subscribe(() => {
+      calls += 1;
+    });
+    cache.get("poe2", "tree/corrupt.png");
+
+    onlyImage().fire("load");
+    await vi.waitFor(() => {
+      expect(cache.status("poe2", "tree/corrupt.png")).toBe("failed");
+    });
+    expect(cache.get("poe2", "tree/corrupt.png")).toBeUndefined();
+    runFrames();
+    expect(calls).toBe(0);
+  });
+
+  it("ignores late decode() resolution after clear()", async () => {
+    const { cache, calls, deferred } = startDeferredDecodeSheet("tree/skills.png");
+    cache.clear();
+
+    deferred.resolve(true);
+    await deferred.promise;
+    await Promise.resolve();
+    runFrames();
+    expect(calls()).toBe(0);
+    expect(cache.status("poe1", "tree/skills.png")).toBeUndefined();
   });
 });
