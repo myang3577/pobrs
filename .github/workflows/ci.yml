@@ -51,18 +51,40 @@ jobs:
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           save-if: ${{ github.ref == 'refs/heads/main' }}
+      - name: Resolve pnpm store path
+        id: pnpm-store
+        run: echo "dir=$(pnpm store path)" >> "$GITHUB_OUTPUT"
+      - name: Cache pnpm store
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.pnpm-store.outputs.dir }}
+          key: pnpm-${{ runner.os }}-${{ hashFiles('ui/pnpm-lock.yaml') }}
+          restore-keys: |
+            pnpm-${{ runner.os }}-
       - name: Install project dependencies
         run: task install:deps -- --locked
-      - name: Build UI bundle for Tauri codegen
+      - name: Build UI bundle once for Tauri codegen, checks, and tests
         run: task build:ui
       - name: Check repository with repoctl
         run: repoctl check
-      - name: Run tests
-        run: task test
-      - name: Install Playwright browser
+      - name: Run unit and workspace tests
+        run: |
+          pnpm --dir ui test
+          cargo test --workspace --locked
+      - name: Cache Playwright Chromium browser
+        id: playwright-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('ui/pnpm-lock.yaml') }}
+      - name: Install Playwright Chromium browser
+        if: steps.playwright-cache.outputs.cache-hit != 'true'
         run: pnpm --dir ui exec playwright install --with-deps chromium
+      - name: Install Playwright Chromium system dependencies
+        if: steps.playwright-cache.outputs.cache-hit == 'true'
+        run: pnpm --dir ui exec playwright install-deps chromium
       - name: Run end-to-end tests
-        run: task test:e2e
+        run: pnpm --dir ui e2e
       - name: Build release binaries on main
         if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
-        run: task build
+        run: cargo build --workspace --release --locked
