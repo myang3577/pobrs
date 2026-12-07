@@ -7,9 +7,9 @@
 // Map helpers collect set membership for each pool item.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
+import type { BuildView, TreeJewelSocketView } from "../../types";
 import type { ItemSetSnapshot, ItemSlotRef, TreeSpecSnapshot } from "./snapshots";
 import { attachSetSnapshots, getSetSnapshots } from "./snapshots";
-import type { BuildView } from "../../types";
 
 function recordPoolMembership(
   setsById: Map<number, number[]>,
@@ -69,4 +69,42 @@ function forgetPoolItem(build: BuildView, edited: BuildView, itemId: number): Bu
   return attachSetSnapshots(edited, { ...snapshots, item_set, tree_spec });
 }
 
-export { forgetPoolItem, syncItemsPool };
+function recordSpecMembership(
+  specsById: Map<number, number[]>,
+  poolIds: ReadonlySet<number>,
+  entry: { readonly sockets: readonly TreeJewelSocketView[]; readonly specId: number },
+): void {
+  for (const socket of entry.sockets) {
+    if (socket.item_id !== null && poolIds.has(socket.item_id)) {
+      const ids = specsById.get(socket.item_id) ?? [];
+      if (!ids.includes(entry.specId)) {
+        ids.push(entry.specId);
+      }
+      specsById.set(socket.item_id, ids);
+    }
+  }
+}
+
+/** Refreshes `used_in_specs` of each pool item from the active and inactive tree specs. */
+function syncTreeSpecUsage(
+  build: BuildView,
+  activeSpecId: number,
+  inactive: Readonly<Record<number, TreeSpecSnapshot>>,
+): BuildView {
+  const poolIds = new Set(build.all_items.map((item) => item.id));
+  const specsById = new Map<number, number[]>();
+  recordSpecMembership(specsById, poolIds, { sockets: build.jewel_sockets, specId: activeSpecId });
+  for (const [idText, snapshot] of Object.entries(inactive)) {
+    recordSpecMembership(specsById, poolIds, {
+      sockets: snapshot.jewel_sockets,
+      specId: Number(idText),
+    });
+  }
+  const all_items = build.all_items.map((item) => ({
+    ...item,
+    used_in_specs: (specsById.get(item.id) ?? []).toSorted((left, right) => left - right),
+  }));
+  return { ...build, all_items };
+}
+
+export { forgetPoolItem, syncItemsPool, syncTreeSpecUsage };

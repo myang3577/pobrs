@@ -84,13 +84,23 @@ function wrapRowAction<Args extends readonly unknown[]>(
   };
 }
 
-/** Deletes the items. The build edit queue runs the deletes in order. */
+/** Deletes the items sequentially and stops on the first failure. */
 async function deleteItems(
   itemIds: readonly number[],
   onDeleteItem: (itemId: number) => Promise<boolean>,
 ): Promise<boolean> {
-  const results = await Promise.all(itemIds.map(async (itemId) => onDeleteItem(itemId)));
-  return results.every(Boolean);
+  for (const itemId of itemIds) {
+    try {
+      // Deletes must run one at a time so an early failure halts the rest.
+      // oxlint-disable-next-line eslint/no-await-in-loop
+      if (!(await onDeleteItem(itemId))) {
+        return false;
+      }
+    } catch {
+      return false;
+    }
+  }
+  return true;
 }
 
 /**
@@ -126,6 +136,7 @@ function ItemPool(props: ItemPoolProps): JSX.Element {
         </div>
         <PoolListToolbar
           sort={sort}
+          confirmKey={unusedIds.join(",")}
           unusedCount={unusedIds.length}
           canEdit={props.canEdit && !busy}
           onSortChange={setSort}

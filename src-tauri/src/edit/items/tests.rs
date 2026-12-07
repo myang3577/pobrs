@@ -57,7 +57,43 @@ fn build_view_exposes_equipped_and_unequipped_items_in_all_items() -> TestResult
         serde_json::Value::Null
     );
     assert_eq!(json["all_items"][1]["used_in_sets"], serde_json::json!([]));
+    assert_eq!(json["all_items"][1]["used_in_specs"], serde_json::json!([]));
     assert_eq!(json["all_items"][1]["is_jewel"], true);
+    Ok(())
+}
+
+#[test]
+fn build_view_tracks_jewels_socketed_in_inactive_tree_specs() -> TestResult {
+    let state = loaded_state()?;
+    state.import_build(
+        r#"<PathOfBuilding>
+  <Build level="60" className="Marauder" mainSocketGroup="1"/>
+  <Tree activeSpec="1">
+    <Spec title="Leveling" classId="1" nodes="1"/>
+    <Spec title="Endgame" classId="1" nodes="1,9">
+      <Sockets><Socket nodeId="9" itemId="5"/></Sockets>
+    </Spec>
+    <Spec title="Bossing" classId="1" nodes="1,9">
+      <Sockets><Socket nodeId="9" itemId="5"/></Sockets>
+    </Spec>
+  </Tree>
+  <Items activeItemSet="1">
+    <Item id="5">Rarity: RARE
+Ember Shard
+Crimson Jewel
++12 to Dexterity</Item>
+  </Items>
+</PathOfBuilding>"#,
+    )?;
+    let view = state.build_view()?.ok_or("missing build view")?;
+    assert_eq!(view.jewel_sockets.len(), 0);
+    let jewel = &view.all_items[0];
+    assert_eq!(jewel.used_in_specs, vec![2, 3]);
+    let json = serde_json::to_value(&view)?;
+    assert_eq!(
+        json["all_items"][0]["used_in_specs"],
+        serde_json::json!([2, 3])
+    );
     Ok(())
 }
 

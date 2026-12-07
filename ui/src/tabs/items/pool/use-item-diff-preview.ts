@@ -5,6 +5,7 @@ import { equipDiffSections, equippedTitlesBySlot } from "../card/slot-diff";
 import { useEffect, useRef, useState } from "react";
 import type { ItemDiffPreview } from "../../../backend/types";
 import type { ItemSlotDiff } from "../card/slot-diff";
+import { useShowDiffs } from "../../../shared/diff-visibility";
 
 type PreviewEquipFn = (slot: string, rawText: string) => Promise<ItemDiffPreview>;
 
@@ -85,6 +86,16 @@ function slotKeyOf(slots: readonly string[]): string {
     .join(SLOT_SEPARATOR);
 }
 
+function activePreviewFn(
+  showDiffs: boolean,
+  previewEquipItem: PreviewEquipFn | undefined,
+): PreviewEquipFn | undefined {
+  if (!showDiffs) {
+    return undefined;
+  }
+  return previewEquipItem;
+}
+
 /**
  * Debounced non-mutating stat-diff previews for applying `rawText` to each slot of `slots`.
  * Invalidates immediately when `revision` changes (weapon swap, item set switch, flask toggle,
@@ -95,11 +106,12 @@ function useItemDiffPreviews(
   previewEquipItem: PreviewEquipFn | undefined,
   target: ItemPreviewTargets,
 ): readonly ItemDiffPreview[] {
+  const activePreview = activePreviewFn(useShowDiffs(), previewEquipItem);
   const [entry, setEntry] = useState<PreviewEntry>();
   const requestIdRef = useRef(INITIAL_REQUEST_ID);
   const slotKey = slotKeyOf(target.slots);
   const trimmedRaw = target.rawText?.trim() ?? "";
-  const activeKey = buildPreviewKey(previewEquipItem, {
+  const activeKey = buildPreviewKey(activePreview, {
     revision: target.revision,
     slotKey,
     trimmedRaw,
@@ -108,7 +120,7 @@ function useItemDiffPreviews(
   useEffect(() => {
     const requestId = requestIdRef.current + REQUEST_STEP;
     requestIdRef.current = requestId;
-    if (previewEquipItem === undefined || activeKey === "") {
+    if (activePreview === undefined || activeKey === "") {
       return (): void => {
         // Nothing scheduled when previewing is inactive.
       };
@@ -116,7 +128,7 @@ function useItemDiffPreviews(
     const timer = globalThis.setTimeout(() => {
       void runPreviewRequest({
         activeKey,
-        fn: previewEquipItem,
+        fn: activePreview,
         requestId,
         requestIdRef,
         setEntry,
@@ -128,7 +140,7 @@ function useItemDiffPreviews(
       globalThis.clearTimeout(timer);
       requestIdRef.current += REQUEST_STEP;
     };
-  }, [activeKey, previewEquipItem, slotKey, trimmedRaw]);
+  }, [activeKey, activePreview, slotKey, trimmedRaw]);
 
   if (activeKey === "" || entry?.key !== activeKey) {
     return NO_PREVIEWS;

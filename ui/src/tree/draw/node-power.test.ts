@@ -166,11 +166,22 @@ describe("power rings", () => {
 describe("dual offence and defence power colors", () => {
   it("blends red for pure offence, blue for pure defence, and magenta for both", () => {
     const max = { defence: 100, offence: 100 };
-    expect(dualPowerColor(100, 0, max)).toBe(DUAL_POWER_COLORS.offence);
-    expect(dualPowerColor(0, 100, max)).toBe(DUAL_POWER_COLORS.defence);
-    expect(dualPowerColor(100, 100, max)).toBe(DUAL_POWER_COLORS.both);
-    expect(dualPowerColor(0, 0, max)).toBeUndefined();
-    expect(dualPowerColor(Number.NaN, 50, max)).toBeUndefined();
+    expect(dualPowerColor(100, 0, max)).toBe("rgb(255, 92, 0)");
+    expect(dualPowerColor(0, 100, max)).toBe("rgb(0, 92, 255)");
+    expect(dualPowerColor(100, 100, max)).toBe("rgb(255, 185, 255)");
+    expect([
+      dualPowerColor(100, 0, max),
+      dualPowerColor(0, 100, max),
+      dualPowerColor(100, 100, max),
+    ]).toStrictEqual([
+      DUAL_POWER_COLORS.offence,
+      DUAL_POWER_COLORS.defence,
+      DUAL_POWER_COLORS.both,
+    ]);
+    expect([dualPowerColor(0, 0, max), dualPowerColor(Number.NaN, 50, max)]).toStrictEqual([
+      undefined,
+      undefined,
+    ]);
   });
 
   it("merges offence and defence results across total and per-point modes", () => {

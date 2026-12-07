@@ -43,17 +43,17 @@ const BUILD: BuildView = { ...demoBuild("poe1", true), stats: { Life: 504 } };
 interface SidebarSetup {
   readonly getStatBreakdown: Mock<GetBreakdown>;
   readonly onInspectStat: Mock<(stat: string) => void>;
-  readonly rerender: (revision: number) => void;
+  readonly rerender: (revision: number, build?: BuildView) => void;
 }
 
 function renderSidebar(result?: StatBreakdown): SidebarSetup {
   const getStatBreakdown = vi.fn<GetBreakdown>().mockResolvedValue(result);
   const onInspectStat = vi.fn<(stat: string) => void>();
-  function element(revision: number): React.JSX.Element {
+  function element(revision: number, build: BuildView = BUILD): React.JSX.Element {
     return (
       <Sidebar
         game="poe1"
-        build={BUILD}
+        build={build}
         onInspectStat={onInspectStat}
         getStatBreakdown={getStatBreakdown}
         buildRevision={revision}
@@ -64,8 +64,8 @@ function renderSidebar(result?: StatBreakdown): SidebarSetup {
   return {
     getStatBreakdown,
     onInspectStat,
-    rerender: (revision) => {
-      rerender(element(revision));
+    rerender: (revision, build) => {
+      rerender(element(revision, build));
     },
   };
 }
@@ -132,6 +132,53 @@ describe("sidebar breakdown popover", () => {
     fireEvent.click(lifeButton());
     expect(onInspectStat).toHaveBeenCalledWith("Life");
     expect(screen.getByRole("tooltip").className).toBe("sidebar-breakdown-popover");
+  });
+
+  it("dismisses the popover on sidebar scroll", async () => {
+    renderSidebar(LIFE_BREAKDOWN);
+    const sidebar = screen.getByRole("complementary", { name: "Build stats" });
+    fireEvent.mouseOver(lifeButton());
+    await settle(HOVER_DELAY_MS);
+    expect(screen.getByRole("tooltip")).toBeDefined();
+    fireEvent.scroll(sidebar);
+    expect(screen.queryByRole("tooltip")).toBeNull();
+  });
+
+  it("dismisses the popover on window blur", async () => {
+    renderSidebar(LIFE_BREAKDOWN);
+    fireEvent.mouseOver(lifeButton());
+    await settle(HOVER_DELAY_MS);
+    expect(screen.getByRole("tooltip")).toBeDefined();
+    act(() => {
+      globalThis.dispatchEvent(new Event("blur"));
+    });
+    expect(screen.queryByRole("tooltip")).toBeNull();
+  });
+
+  it("clears hover without refetching when the hovered stat row unmounts on build change", async () => {
+    const { getStatBreakdown, rerender } = renderSidebar(LIFE_BREAKDOWN);
+    fireEvent.mouseOver(lifeButton());
+    await settle(HOVER_DELAY_MS);
+    expect(getStatBreakdown.mock.calls).toStrictEqual([["Life"]]);
+    rerender(2, { ...BUILD, evaluated: false, stats: {} });
+    await settle(HOVER_DELAY_MS);
+    expect(screen.queryByRole("tooltip")).toBeNull();
+    expect(getStatBreakdown.mock.calls).toStrictEqual([["Life"]]);
+  });
+
+  it("clamps the popover left coordinate inside narrow viewports", async () => {
+    const originalWidth = globalThis.innerWidth;
+    Object.defineProperty(globalThis, "innerWidth", { configurable: true, value: 400 });
+    try {
+      renderSidebar(LIFE_BREAKDOWN);
+      const sidebar = screen.getByRole("complementary", { name: "Build stats" });
+      vi.spyOn(sidebar, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 280, 600));
+      fireEvent.mouseOver(lifeButton());
+      await settle(HOVER_DELAY_MS);
+      expect(screen.getByRole("tooltip").style.left).toBe("92px");
+    } finally {
+      Object.defineProperty(globalThis, "innerWidth", { configurable: true, value: originalWidth });
+    }
   });
 });
 

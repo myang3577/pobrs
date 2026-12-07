@@ -30,11 +30,16 @@ describe("item diff preview and pool CRUD IPC validators and mock backend", () =
     const base = demoBuild("poe1", true);
     const parsed = parseBuildView(base, "get_build_view");
     expect(
-      parsed.all_items.map((item) => [item.equipped_slot, item.is_jewel, item.used_in_sets]),
+      parsed.all_items.map((item) => [
+        item.equipped_slot,
+        item.is_jewel,
+        item.used_in_sets,
+        item.used_in_specs,
+      ]),
     ).toStrictEqual([
-      ["Ring 1", false, [1]],
-      [null, true, []],
-      [null, true, []],
+      ["Ring 1", false, [1], []],
+      [null, true, [], []],
+      [null, true, [], []],
     ]);
 
     const badAllItems = {

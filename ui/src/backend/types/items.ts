@@ -138,6 +138,8 @@ interface BuildItemView {
   readonly equipped_slot: string | null;
   /** IDs of all item sets that reference this item in any slot. */
   readonly used_in_sets: readonly number[];
+  /** 1-based indices of all tree specs whose socket map holds this item. */
+  readonly used_in_specs?: readonly number[];
   /** Whether the item is a jewel that can be socketed into a passive tree socket. */
   readonly is_jewel: boolean;
   /** Equipment slots that can accept this item in the active game. Empty for jewels. */

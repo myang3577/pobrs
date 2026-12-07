@@ -143,13 +143,13 @@ function drawConnectorScene(scene: ConnectorScene): ReturnType<typeof recordingC
 }
 
 describe("connector state and asset selection", () => {
-  it("maps endpoint allocation flags to Active, Intermediate, and Normal", () => {
+  it("maps endpoint allocation flags to Active only when both ends are allocated", () => {
     expect([
       connectorState(true, true),
       connectorState(true, false),
       connectorState(false, true),
       connectorState(false, false),
-    ]).toStrictEqual(["Active", "Intermediate", "Intermediate", "Normal"]);
+    ]).toStrictEqual(["Active", "Normal", "Normal", "Normal"]);
   });
 
   it("maps orbit radii to 1-based orbit indices for PoE 1 and PoE 2", () => {
@@ -176,7 +176,8 @@ describe("connector state and asset selection", () => {
       ui_icons: { LineConnectorNormal: "ui/tree/LineConnectorNormal.png" },
     });
     expect(straight?.image.src).toBe("tree/line-3.png");
-    expect(orbit?.sy).toBe(1580);
+    expect([straight?.worldWidth, straight?.worldHeight]).toStrictEqual([550 * 1.33, 13 * 2.66]);
+    expect([orbit?.sy, orbit?.worldWidth]).toStrictEqual([1580, 70 * 2.66]);
     expect(straightConnectorAsset(standalone, "Normal", false)?.image.src).toBe(
       "ui/tree/LineConnectorNormal.png",
     );
@@ -242,8 +243,8 @@ describe("tree edge sprite pass and stroke fallback", () => {
     const canvas = drawConnectorScene({ allocated: [1, 2] });
     const lineCalls = canvas.images.filter((call) => call.src === "tree/line-3.png");
     expect(lineCalls).toHaveLength(2);
-    // Edge (2, 3) is Intermediate (straight, sy=1112); edge (1, 2) is Active (orbit, sy=479).
-    expect(lineCalls.map((call) => call.sy)).toStrictEqual([1112, 479]);
+    // Frontier edge (2, 3) is Normal (sy=562); allocated (1, 2) is Active (orbit, sy=479).
+    expect(lineCalls.map((call) => call.sy)).toStrictEqual([562, 479]);
     expect(RecordingPath2D.all.reduce((sum, path) => sum + path.lines + path.arcs, 0)).toBe(0);
   });
 
@@ -255,11 +256,19 @@ describe("tree edge sprite pass and stroke fallback", () => {
     expect(RecordingPath2D.all.reduce((sum, path) => sum + path.arcs, 0)).toBe(1);
   });
 
-  it("uses stroke fallbacks for hovered paths, weapon sets, and refund overlays", () => {
+  it("draws Intermediate sprites for hovered paths and stroke fallbacks for weapon sets and refunds", () => {
     const previewCanvas = drawConnectorScene({ allocated: [1], path: [2, 3] });
+    const pendingPreview = drawConnectorScene({
+      allocated: [1],
+      path: [2, 3],
+      pending: new Set(["tree/line-3.png"]),
+    });
     const weaponCanvas = drawConnectorScene({ allocated: [1, 2], weaponSet1: [1, 2] });
     const refundCanvas = drawConnectorScene({ allocated: [1, 2], refund: [2] });
-    expect(previewCanvas.images.filter((call) => call.src === "tree/line-3.png")).toHaveLength(0);
+    expect(
+      previewCanvas.images.filter((call) => call.src === "tree/line-3.png").map((call) => call.sy),
+    ).toStrictEqual([1580, 1112]);
+    expect(pendingPreview.images.filter((call) => call.src === "tree/line-3.png")).toHaveLength(0);
     expect(weaponCanvas.images.filter((call) => call.src === "tree/line-3.png")).toHaveLength(1);
     expect(refundCanvas.images.filter((call) => call.src === "tree/line-3.png")).toHaveLength(1);
   });

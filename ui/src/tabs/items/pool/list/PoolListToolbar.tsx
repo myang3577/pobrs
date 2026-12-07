@@ -13,6 +13,8 @@ const NONE = 0;
 
 interface PoolListToolbarProps {
   readonly sort: PoolSort;
+  /** Resets any armed delete confirmation when the unused item list changes. */
+  readonly confirmKey: string;
   /** Number of pool items that no item set or tree jewel socket uses. */
   readonly unusedCount: number;
   readonly canEdit: boolean;
@@ -27,6 +29,7 @@ function parsePoolSort(value: string): PoolSort {
 /** Sort selector and `Delete Unused` action of the item pool, like PoB's item list controls. */
 function PoolListToolbar({
   sort,
+  confirmKey,
   unusedCount,
   canEdit,
   onSortChange,
@@ -48,6 +51,7 @@ function PoolListToolbar({
         ))}
       </select>
       <ConfirmButton
+        key={confirmKey}
         label={`Delete Unused (${unusedCount})`}
         confirmLabel="Confirm Delete?"
         disabled={!canEdit || unusedCount === NONE}

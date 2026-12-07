@@ -9,6 +9,8 @@ import type { RefObject } from "react";
 const HOVER_DELAY_MS = 180;
 /** Gap between the sidebar edge and the popover. */
 const POPOVER_GAP_PX = 8;
+/** Matches the `width` of `.sidebar-breakdown-popover`. */
+const POPOVER_WIDTH_PX = 300;
 /** Matches the `max-height` of `.sidebar-breakdown-popover`. */
 const POPOVER_MAX_HEIGHT_PX = 320;
 
@@ -20,8 +22,9 @@ interface PopoverAnchor {
 }
 
 interface HoveredStat {
-  readonly stat: string;
   readonly anchor: PopoverAnchor;
+  readonly element: Element;
+  readonly stat: string;
 }
 
 /** The hovered stat and its loaded breakdown. */
@@ -58,9 +61,13 @@ function statButtonOf(
 /** Beside the right edge of the sidebar, level with the row, and inside the window. */
 function anchorOf(button: Element, sidebar: Element): PopoverAnchor {
   const row = button.getBoundingClientRect();
+  const rightMost = window.innerWidth - POPOVER_WIDTH_PX - POPOVER_GAP_PX;
   const lowest = window.innerHeight - POPOVER_MAX_HEIGHT_PX - POPOVER_GAP_PX;
   return {
-    left: sidebar.getBoundingClientRect().right + POPOVER_GAP_PX,
+    left: Math.max(
+      POPOVER_GAP_PX,
+      Math.min(sidebar.getBoundingClientRect().right + POPOVER_GAP_PX, rightMost),
+    ),
     top: Math.max(POPOVER_GAP_PX, Math.min(row.top, lowest)),
   };
 }
@@ -74,17 +81,17 @@ function nextHover(
   if (found === undefined) {
     return undefined;
   }
-  if (prev?.stat === found.stat) {
+  if (prev?.stat === found.stat && prev.element === found.button) {
     return prev;
   }
-  return { anchor: anchorOf(found.button, sidebar), stat: found.stat };
+  return { anchor: anchorOf(found.button, sidebar), element: found.button, stat: found.stat };
 }
 
 function shownBreakdown(
   hovered: HoveredStat | undefined,
   cache: BreakdownCache,
 ): ShownBreakdown | undefined {
-  if (hovered === undefined) {
+  if (hovered === undefined || !hovered.element.isConnected) {
     return undefined;
   }
   const breakdown = cache.entries.get(hovered.stat);
@@ -94,21 +101,38 @@ function shownBreakdown(
   return { ...hovered, breakdown };
 }
 
+async function loadBreakdown(
+  getStatBreakdown: GetStatBreakdown,
+  hovered: HoveredStat,
+  store: (breakdown?: StatBreakdown) => void,
+): Promise<void> {
+  if (!hovered.element.isConnected) {
+    return;
+  }
+  try {
+    store(await getStatBreakdown(hovered.stat));
+  } catch {
+    // Without loaded game data or a breakdown, the hover shows no popover.
+    store();
+  }
+}
+
 /** Asks for the breakdown of the hovered stat after the hover delay, once per build revision. */
 function useBreakdownFetch(
   getStatBreakdown: GetStatBreakdown,
-  stat: string | undefined,
+  hovered: HoveredStat | undefined,
   { cache, setCache }: BreakdownCacheState,
 ): void {
   const { revision } = cache;
+  const stat = hovered?.stat;
   const known = stat !== undefined && cache.entries.has(stat);
   useEffect(() => {
-    if (stat === undefined || known) {
+    if (hovered === undefined || !hovered.element.isConnected || known) {
       return (): void => {
         // Nothing to load.
       };
     }
-    const loading = stat;
+    const target = hovered;
     let current = true;
     function store(breakdown?: StatBreakdown): void {
       // A result of an older hover or build revision is stale.
@@ -119,25 +143,38 @@ function useBreakdownFetch(
         if (prev.revision !== revision) {
           return prev;
         }
-        return { entries: new Map(prev.entries).set(loading, breakdown), revision };
+        return { entries: new Map(prev.entries).set(target.stat, breakdown), revision };
       });
     }
-    async function load(): Promise<void> {
-      try {
-        store(await getStatBreakdown(loading));
-      } catch {
-        // Without loaded game data or a breakdown, the hover shows no popover.
-        store();
-      }
-    }
     const timer = setTimeout(() => {
-      void load();
+      void loadBreakdown(getStatBreakdown, target, store);
     }, HOVER_DELAY_MS);
     return (): void => {
       current = false;
       clearTimeout(timer);
     };
-  }, [getStatBreakdown, known, revision, setCache, stat]);
+  }, [getStatBreakdown, hovered, known, revision, setCache]);
+}
+
+function bindSidebarListeners(
+  container: HTMLElement,
+  onHover: (event: Event) => void,
+  onHoverEnd: () => void,
+): () => void {
+  container.addEventListener("mouseover", onHover);
+  container.addEventListener("focusin", onHover);
+  container.addEventListener("mouseleave", onHoverEnd);
+  container.addEventListener("focusout", onHoverEnd);
+  container.addEventListener("scroll", onHoverEnd);
+  globalThis.addEventListener("blur", onHoverEnd);
+  return (): void => {
+    container.removeEventListener("mouseover", onHover);
+    container.removeEventListener("focusin", onHover);
+    container.removeEventListener("mouseleave", onHoverEnd);
+    container.removeEventListener("focusout", onHoverEnd);
+    container.removeEventListener("scroll", onHoverEnd);
+    globalThis.removeEventListener("blur", onHoverEnd);
+  };
 }
 
 /** Follows the hover and keyboard focus of the breakdown buttons in the sidebar. */
@@ -153,19 +190,9 @@ function useHoveredStat(sidebarRef: RefObject<HTMLElement | null>): HoveredStat 
     }
     const container = sidebar;
     function onHover(event: Event): void {
-      const found = statButtonOf(event.target);
-      setHovered((prev) => nextHover(prev, found, container));
+      setHovered((prev) => nextHover(prev, statButtonOf(event.target), container));
     }
-    container.addEventListener("mouseover", onHover);
-    container.addEventListener("focusin", onHover);
-    container.addEventListener("mouseleave", handleHoverEnd);
-    container.addEventListener("focusout", handleHoverEnd);
-    return (): void => {
-      container.removeEventListener("mouseover", onHover);
-      container.removeEventListener("focusin", onHover);
-      container.removeEventListener("mouseleave", handleHoverEnd);
-      container.removeEventListener("focusout", handleHoverEnd);
-    };
+    return bindSidebarListeners(container, onHover, handleHoverEnd);
   }, [handleHoverEnd, sidebarRef]);
   return hovered;
 }
@@ -184,7 +211,7 @@ function useSidebarBreakdown(
   if (cache.revision !== revision) {
     setCache({ entries: new Map(), revision });
   }
-  useBreakdownFetch(getStatBreakdown, hovered?.stat, { cache, setCache });
+  useBreakdownFetch(getStatBreakdown, hovered, { cache, setCache });
   return shownBreakdown(hovered, cache);
 }
 

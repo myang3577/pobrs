@@ -27,6 +27,10 @@ function statusLabelOf(item: BuildItemView, socketedIds: ReadonlySet<number>): s
   if (socketedIds.has(item.id)) {
     return "Socketed";
   }
+  const usedInSpecs = item.used_in_specs ?? [];
+  if (usedInSpecs.length > EMPTY_LENGTH) {
+    return `In Spec ${usedInSpecs.join(", ")}`;
+  }
   if (item.used_in_sets.length > EMPTY_LENGTH) {
     return `In Set ${item.used_in_sets.join(", ")}`;
   }
@@ -41,7 +45,7 @@ function setsBadgeOf(item: BuildItemView): string | undefined {
 }
 
 function isQuickEquipClick(event: MouseEvent): boolean {
-  return event.ctrlKey || event.metaKey;
+  return (event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey;
 }
 
 /** The quick-equip slot while the row can equip. */

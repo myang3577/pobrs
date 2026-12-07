@@ -40,6 +40,9 @@ pub struct BuildItemView {
     pub equipped_slot: Option<String>,
     /// IDs of all item sets that reference this item in any slot.
     pub used_in_sets: Vec<u32>,
+    /// 1-based indices of all tree specs whose socket map holds this item.
+    #[serde(default)]
+    pub used_in_specs: Vec<u32>,
     /// Whether the item is a jewel that can be socketed into a passive tree socket.
     pub is_jewel: bool,
     /// Equipment slots that can accept this item in the active game. Empty for jewels.
@@ -105,12 +108,18 @@ pub(super) fn all_items(doc: &BuildDocument, data: Option<&GameDataBundle>) -> V
                 .filter(|set| set.slots.iter().any(|slot| slot.item_id == item.id))
                 .map(|set| set.id)
                 .collect();
+            let used_in_specs = (1_u32..)
+                .zip(&doc.specs)
+                .filter(|(_, spec)| spec.sockets.values().any(|&id| id == item.id))
+                .map(|(spec_id, _)| spec_id)
+                .collect();
             BuildItemView {
                 id: item.id,
                 title: item_title(&item.text),
                 raw: item.text.clone(),
                 equipped_slot,
                 used_in_sets,
+                used_in_specs,
                 is_jewel: is_jewel_text(&item.text),
                 compatible_slots: compatible_item_slots(doc.game, item, data),
                 controls,

@@ -167,6 +167,7 @@ function demoAllItems(game: Game): BuildView["all_items"] {
       raw: ringRaw,
       title: "Doom Bite — Steel Ring",
       used_in_sets: [1],
+      used_in_specs: [],
     },
     ...DEMO_JEWELS.map((jewel) => ({
       compatible_slots: [],
@@ -178,6 +179,7 @@ function demoAllItems(game: Game): BuildView["all_items"] {
       raw: jewel.raw,
       title: jewel.title,
       used_in_sets: [],
+      used_in_specs: [],
     })),
   ];
 }

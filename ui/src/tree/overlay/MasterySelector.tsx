@@ -14,7 +14,7 @@ import type { NodeDiffPreview, TreeNodeView } from "../../backend/types";
 import { useEffect, useRef, useState } from "react";
 import type { JSX } from "react";
 import { StatDeltaList } from "../../stats/StatDeltaList";
-import { useShownDiff } from "../../shared/diff-visibility";
+import { useShowDiffs } from "../../shared/diff-visibility";
 import { withKeys } from "../../tabs/with-keys";
 
 const PREVIEW_DEBOUNCE_MS = 80;
@@ -52,11 +52,13 @@ function useMasteryHoverPreview({
   hoveredEffectId,
   onPreviewEffect,
 }: MasteryHoverPreviewOptions): NodeDiffPreview | undefined {
+  const showDiffs = useShowDiffs();
   const [entry, setEntry] = useState<MasteryPreviewEntry>();
 
   useEffect(() => {
     let active = true;
     if (
+      !showDiffs ||
       hoveredEffectId === undefined ||
       hoveredEffectId === activeEffectId ||
       onPreviewEffect === undefined
@@ -92,9 +94,10 @@ function useMasteryHoverPreview({
       active = false;
       globalThis.clearTimeout(timer);
     };
-  }, [activeEffectId, hoveredEffectId, nodeId, onPreviewEffect]);
+  }, [activeEffectId, hoveredEffectId, nodeId, onPreviewEffect, showDiffs]);
 
   if (
+    !showDiffs ||
     hoveredEffectId === undefined ||
     hoveredEffectId === activeEffectId ||
     entry === undefined ||
@@ -200,14 +203,12 @@ function MasterySelector({
 }: MasterySelectorProps): JSX.Element {
   const onCloseRef = useRef(onClose);
   const [hoveredEffectId, setHoveredEffectId] = useState<number>();
-  const preview = useShownDiff(
-    useMasteryHoverPreview({
-      activeEffectId,
-      hoveredEffectId,
-      nodeId: node.id,
-      onPreviewEffect: previewEffect,
-    }),
-  );
+  const preview = useMasteryHoverPreview({
+    activeEffectId,
+    hoveredEffectId,
+    nodeId: node.id,
+    onPreviewEffect: previewEffect,
+  });
 
   useEffect(() => {
     onCloseRef.current = onClose;

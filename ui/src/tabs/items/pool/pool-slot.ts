@@ -161,9 +161,13 @@ function collectSocketedIds(jewelSockets: readonly TreeJewelSocketView[]): Reado
 
 type PoolFilter = "all" | "jewels" | "unequipped";
 
-/** Whether a build item is referenced by any item set or tree jewel socket. */
+/** Whether a build item is referenced by any item set or tree spec jewel socket. */
 function isItemInUse(item: BuildItemView, socketedIds: ReadonlySet<number>): boolean {
-  return item.used_in_sets.length > EMPTY_LENGTH || socketedIds.has(item.id);
+  return (
+    item.used_in_sets.length > EMPTY_LENGTH ||
+    (item.used_in_specs?.length ?? EMPTY_LENGTH) > EMPTY_LENGTH ||
+    socketedIds.has(item.id)
+  );
 }
 
 /** Whether a build item matches the selected pool filter tab. */

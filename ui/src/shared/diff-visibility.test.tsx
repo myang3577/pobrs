@@ -2,9 +2,10 @@
 /* oxlint-disable unicorn/no-null */
 
 import type { NodeDiffPreview, TreeNodeView } from "../backend/types";
-import { describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { DiffVisibilityProvider } from "./DiffVisibilityContext";
+import { ItemCard } from "../tabs/items/card/ItemCard";
 import { ItemDiffBadges } from "../tabs/items/pool/ItemDiffBadges";
 import type { JSX } from "react";
 import { MasterySelector } from "../tree/overlay/MasterySelector";
@@ -34,6 +35,12 @@ const NODE_PREVIEW: NodeDiffPreview = {
 const ITEM_DIFFS = [{ deltas: DELTAS, heading: "Equip in Ring 1" }];
 const CONTAINER = { height: 600, width: 800 };
 const HOVER = { node: NODE, point: { x: 10, y: 10 } };
+const RING_RAW = "Rarity: RARE\nDoom Bite\nSteel Ring\n+10 to Strength";
+const PREVIEW_SETTLE_MS = 200;
+
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 function noop(): void {
   // The tests do not select or close anything.
@@ -123,5 +130,44 @@ describe("ctrl+D diff visibility", () => {
     });
     fireEvent.keyDown(document.body, { ctrlKey: true, key: "d" });
     expect(container.querySelector(".mastery-option-preview")).toBeNull();
+  });
+
+  it("removes the ItemCard diff block and leaves no empty container when Ctrl+D hides diffs", () => {
+    const { container } = render(
+      <DiffVisibilityProvider>
+        <ItemCard raw={RING_RAW} diffs={ITEM_DIFFS} />
+      </DiffVisibilityProvider>,
+    );
+    const blocksBefore = container.querySelectorAll(".item-card-block").length;
+    fireEvent.keyDown(document.body, { ctrlKey: true, key: "d" });
+    const blocksAfter = [...container.querySelectorAll(".item-card-block")];
+    expect(blocksAfter.length).toBeLessThan(blocksBefore);
+    expect(blocksAfter.every((block) => block.textContent.trim() !== "")).toBe(true);
+    expect(itemDiff()).toBeNull();
+  });
+
+  it("skips mastery preview IPC requests while diffs are hidden", async () => {
+    vi.useFakeTimers();
+    const previewMastery = vi
+      .fn<(nodeId: number, effectId: number) => Promise<NodeDiffPreview>>()
+      .mockResolvedValue(NODE_PREVIEW);
+    render(
+      <DiffVisibilityProvider>
+        <MasterySelector
+          node={NODE}
+          activeEffectId={undefined}
+          previewEffect={previewMastery}
+          onSelectEffect={noop}
+          onUnallocate={noop}
+          onClose={noop}
+        />
+      </DiffVisibilityProvider>,
+    );
+    fireEvent.keyDown(document.body, { ctrlKey: true, key: "d" });
+    fireEvent.mouseEnter(screen.getByRole("button", { name: "+20 to maximum Life" }));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(PREVIEW_SETTLE_MS);
+    });
+    expect(previewMastery).not.toHaveBeenCalled();
   });
 });

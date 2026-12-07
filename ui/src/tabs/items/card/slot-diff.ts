@@ -124,4 +124,5 @@ export {
   isOptionalCompareSlot,
   pickerCompareSlots,
 };
+export { useShownDiff } from "../../../shared/diff-visibility";
 export type { ItemSlotDiff };

@@ -159,17 +159,21 @@ describe("tree key mapping", () => {
     );
   });
 
-  it("ignores other keys, modified keys, and keys from other elements", () => {
+  it("ignores other keys, modified keys, repeated P presses, and keys from other elements", () => {
     const log: string[] = [];
     const actions = loggedActions(log);
+    const repeatedDoc = new KeyboardEvent("keydown", { cancelable: true, key: "p", repeat: true });
+    Object.defineProperty(repeatedDoc, "target", { value: document.body });
+    handleDocumentTreeKey(repeatedDoc, actions);
     const prevented = [
       press("a", actions),
+      press("p", actions, { repeat: true }),
       press("0", actions, { metaKey: true }),
       press("0", actions, { ctrlKey: true }),
       press("0", actions, { target: document.createElement("input") }),
     ];
 
-    expect(prevented).toStrictEqual([false, false, false, false]);
+    expect(prevented).toStrictEqual([false, false, false, false, false]);
     expect(log).toStrictEqual([]);
   });
 });

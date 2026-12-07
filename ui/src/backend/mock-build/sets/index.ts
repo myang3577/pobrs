@@ -27,7 +27,7 @@ import {
   reindexTreeSnapshots,
   storeSnapshot,
 } from "./snapshots";
-import { syncItemsPool } from "./pool-sync";
+import { syncItemsPool, syncTreeSpecUsage } from "./pool-sync";
 
 function commitSetUpdate(
   build: BuildView,
@@ -51,6 +51,9 @@ function commitSetUpdate(
   if (kind === "item_set") {
     // Every item set change can add or remove pool references, so `used_in_sets` must follow.
     updated = syncItemsPool(updated, update.nextActive, update.snapshots.item_set);
+  }
+  if (kind === "tree_spec") {
+    updated = syncTreeSpecUsage(updated, update.nextActive, update.snapshots.tree_spec);
   }
   return attachSetSnapshots(updated, update.snapshots);
 }
