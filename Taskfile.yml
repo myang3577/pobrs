@@ -75,7 +75,9 @@ tasks:
     internal: true
     cmds:
       - mkdir -p "{{.OUT_DIR}}/assets"
-      - cargo build --quiet --release --locked -p pob-data-gen
+      - |
+        cargo build --quiet --release --locked \
+          --target-dir "${CARGO_TARGET_DIR:-target}" -p pob-data-gen
       - |
         IMAGE="${POBRS_PARITY_IMAGE:-pobrs-lua-parity:latest}"
         if ! docker image inspect "$IMAGE" >/dev/null 2>&1; then

@@ -455,3 +455,23 @@ fn poe2_parallel_export_reports_corrupt_atlas_without_clobbering() -> Result<(),
     let _ = fs::remove_dir_all(&root);
     Ok(())
 }
+
+#[test]
+fn poe2_duplicate_png_output_paths_are_rejected() -> Result<(), String> {
+    let root = fresh_temp_dir("poe2-dup-png")?;
+    let config = write_poe2_fixture(&root)?;
+    let colliding = POE2_RAW_JSON.replace(
+        r#""Beast": { "slice": 1, "rect": [0, 0, 2, 2] }"#,
+        r#""Beast": { "slice": 1, "rect": [0, 0, 2, 2] }, "beast": { "slice": 1, "rect": [0, 0, 2, 2] }"#,
+    );
+    let colliding = with_raw_json(&config, "raw_poe2_dup_png.json", &colliding)?;
+    let err = export_assets(&colliding)
+        .err()
+        .ok_or("expected duplicate PNG output path error")?;
+    assert!(
+        err.contains("duplicate output PNG path") && err.contains("beast.png"),
+        "{err}"
+    );
+    let _ = fs::remove_dir_all(&root);
+    Ok(())
+}

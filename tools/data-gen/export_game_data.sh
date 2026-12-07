@@ -66,6 +66,14 @@ if [[ "$ALLOW_UNPINNED" -eq 0 ]]; then
   fi
 fi
 
+if [[ "$PREBUILT" -eq 1 ]]; then
+  PREBUILT_BIN="${CARGO_TARGET_DIR:-$REPO_ROOT/target}/release/pob-data-gen"
+  if [[ ! -x "$PREBUILT_BIN" ]]; then
+    echo "ERROR: prebuilt binary not found at $PREBUILT_BIN (build pob-data-gen --release first)" >&2
+    exit 1
+  fi
+fi
+
 if ! docker image inspect "$IMAGE" >/dev/null 2>&1; then
   echo "Building Docker image $IMAGE from $POB_REPO/Dockerfile..." >&2
   docker build -t "$IMAGE" -f "$POB_REPO/Dockerfile" "$POB_REPO"
@@ -103,12 +111,7 @@ fi
 
 run_data_gen() {
   if [[ "$PREBUILT" -eq 1 ]]; then
-    local bin="$REPO_ROOT/target/release/pob-data-gen"
-    if [[ ! -x "$bin" ]]; then
-      echo "ERROR: prebuilt binary not found at $bin (build pob-data-gen --release first)" >&2
-      exit 1
-    fi
-    "$bin" "$@"
+    "$PREBUILT_BIN" "$@"
   else
     (cd "$REPO_ROOT" && cargo run --quiet --release --locked -p pob-data-gen -- "$@")
   fi
