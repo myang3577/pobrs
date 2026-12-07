@@ -120,19 +120,15 @@ async function handleSheetLoad(state: CacheState, pending: PendingSheet): Promis
   if (!isActiveEntry(state, pending)) {
     return;
   }
-  if (typeof pending.entry.image.decode !== "function") {
-    markEntryReady(state, pending);
-    return;
-  }
-  // Pre-decode off the main thread so the first canvas drawImage does not stall WebKit.
-  try {
-    await pending.entry.image.decode();
-    markEntryReady(state, pending);
-  } catch {
-    if (isActiveEntry(state, pending)) {
-      pending.entry.status = "failed";
+  if (typeof pending.entry.image.decode === "function") {
+    try {
+      // Pre-decode off the main thread when supported to reduce first-draw decode stalls.
+      await pending.entry.image.decode();
+    } catch {
+      // Pre-decode is best-effort; drawImage can still render a loaded image.
     }
   }
+  markEntryReady(state, pending);
 }
 
 function startSheetLoad(state: CacheState, key: string, url: string): SheetEntry | undefined {

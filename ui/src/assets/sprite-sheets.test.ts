@@ -194,10 +194,10 @@ describe("sprite sheet cache", () => {
     expect(calls()).toBe(1);
   });
 
-  it("marks the sheet failed if image.decode() rejects", async () => {
+  it("still marks a loaded sheet ready if image.decode() rejects", async () => {
     FakeImage.nextDecode = async (): Promise<void> => {
       await Promise.resolve();
-      throw new Error("corrupt PNG");
+      throw new Error("decode resource limit");
     };
 
     const cache = createSpriteSheetCache();
@@ -205,15 +205,15 @@ describe("sprite sheet cache", () => {
     cache.subscribe(() => {
       calls += 1;
     });
-    cache.get("poe2", "tree/corrupt.png");
+    cache.get("poe2", "tree/large.png");
 
     onlyImage().fire("load");
     await vi.waitFor(() => {
-      expect(cache.status("poe2", "tree/corrupt.png")).toBe("failed");
+      expect(cache.status("poe2", "tree/large.png")).toBe("ready");
     });
-    expect(cache.get("poe2", "tree/corrupt.png")).toBeUndefined();
+    expect(cache.get("poe2", "tree/large.png")).toBe(onlyImage());
     runFrames();
-    expect(calls).toBe(0);
+    expect(calls).toBe(1);
   });
 
   it("ignores late decode() resolution after clear()", async () => {
@@ -226,5 +226,30 @@ describe("sprite sheet cache", () => {
     runFrames();
     expect(calls()).toBe(0);
     expect(cache.status("poe1", "tree/skills.png")).toBeUndefined();
+  });
+
+  it("ignores late decode() resolution after version eviction", async () => {
+    const deferred = createDeferred<boolean>();
+    FakeImage.nextDecode = async (): Promise<void> => {
+      await deferred.promise;
+    };
+    const cache = createSpriteSheetCache();
+    let calls = 0;
+    cache.subscribe(() => {
+      calls += 1;
+    });
+    cache.get("poe1", "tree/skills.png", "v1");
+    const first = onlyImage();
+    first.fire("load");
+
+    // Version bump evicts v1 while its decode is still in flight.
+    FakeImage.nextDecode = undefined;
+    cache.get("poe1", "tree/skills.png", "v2");
+    deferred.resolve(true);
+    await deferred.promise;
+    await Promise.resolve();
+    runFrames();
+    expect(calls).toBe(0);
+    expect(cache.status("poe1", "tree/skills.png", "v2")).toBe("loading");
   });
 });
