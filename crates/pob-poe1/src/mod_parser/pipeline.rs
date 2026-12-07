@@ -1,6 +1,7 @@
 //! The parse pipeline: normalize, then scan form, tags, name, flags, and suffix.
 
 use std::collections::BTreeMap;
+use std::sync::LazyLock;
 
 use pob_core::mod_db::{KeywordFlags, Mod, ModFlags, ModTag, ModType, ModValue, SocketedInTag};
 
@@ -14,8 +15,8 @@ use super::name_tables::{
 use super::names::{DAMAGE_NAMES, DEFENCE_NAMES, RESOURCE_NAMES, UTILITY_NAMES};
 use super::normalize::normalize;
 use super::real_mods::REAL_NAMES;
-use super::scan::{Scanned, scan};
-use super::spec::{AuraWrap, FlagEntry, NameEntry, TagSpec};
+use super::scan::PhraseIndex;
+use super::spec::{AuraWrap, FlagEntry, NameEntry, TagSpec, TextEntry};
 use super::special;
 use super::tables::{PENETRATION, SUFFIXES, damage_type, resources};
 use super::tags::scan_tag;
@@ -40,9 +41,9 @@ fn tags_of(specs: &[TagSpec]) -> Vec<ModTag> {
     specs.iter().map(|t| t.to_tag()).collect()
 }
 
-/// Scans every name table and returns the best match across them.
-fn scan_name(line: &str) -> Option<Scanned<'static, NameEntry>> {
-    [
+/// Every name table, in tie-breaking order.
+static NAMES: LazyLock<PhraseIndex<NameEntry>> = LazyLock::new(|| {
+    PhraseIndex::new(&[
         RESOURCE_NAMES,
         RECOVERY_NAMES,
         MINION_LIMIT_NAMES,
@@ -55,17 +56,16 @@ fn scan_name(line: &str) -> Option<Scanned<'static, NameEntry>> {
         UTILITY_NAMES,
         DAMAGE_NAMES,
         REAL_NAMES,
-    ]
-    .into_iter()
-    .filter_map(|table| scan(line, table, false))
-    .reduce(|a, b| {
-        let wins = b.start < a.start
-            || (b.start == a.start
-                && (b.end > a.end
-                    || (b.end == a.end && b.entry.phrase.len() > a.entry.phrase.len())));
-        if wins { b } else { a }
-    })
-}
+    ])
+});
+static PRE_FLAG_INDEX: LazyLock<PhraseIndex<FlagEntry>> =
+    LazyLock::new(|| PhraseIndex::new(&[PRE_FLAGS]));
+static MOD_FLAG_INDEX: LazyLock<PhraseIndex<FlagEntry>> =
+    LazyLock::new(|| PhraseIndex::new(&[MOD_FLAGS]));
+static SUFFIX_INDEX: LazyLock<PhraseIndex<TextEntry>> =
+    LazyLock::new(|| PhraseIndex::new(&[SUFFIXES]));
+static PENETRATION_INDEX: LazyLock<PhraseIndex<TextEntry>> =
+    LazyLock::new(|| PhraseIndex::new(&[PENETRATION]));
 
 fn finish(mods: Vec<Mod>, line: &str) -> ParseResult {
     let rest = line.trim();
@@ -144,7 +144,7 @@ fn consume_pre_flags(parts: &mut Parts, line: &mut String) {
         parts.flags |= flags;
         parts.keywords |= keywords;
         *line = line[used..].to_owned();
-    } else if let Some(s) = scan(line, PRE_FLAGS, true) {
+    } else if let Some(s) = PRE_FLAG_INDEX.scan_start(line) {
         apply_flag(parts, s.entry, true);
         *line = s.rest;
     }
@@ -177,7 +177,7 @@ fn parse_generic(mut line: String) -> ParseResult {
     }
     let mut flagged = false;
     for _ in 0..2 {
-        let Some(s) = scan(&line, MOD_FLAGS, false) else {
+        let Some(s) = MOD_FLAG_INDEX.scan(&line) else {
             break;
         };
         if s.entry.flags != 0 || s.entry.keywords != 0 || !s.entry.tags.is_empty() {
@@ -192,7 +192,7 @@ fn parse_generic(mut line: String) -> ParseResult {
         parts.keywords |= damage_keywords(scope);
     }
     if matches!(form.kind, FormKind::Base | FormKind::Gain | FormKind::Lose)
-        && let Some(s) = scan(&line, SUFFIXES, false)
+        && let Some(s) = SUFFIX_INDEX.scan(&line)
     {
         parts.suffixes = s.entry.1;
         line = s.rest;
@@ -233,12 +233,12 @@ fn resolve(form: &FormMatch, parts: &mut Parts, line: &mut String) -> Option<()>
             simple(parts, line, ModType::Base, first, form.kind)
         }
         FormKind::Pen => {
-            let s = scan(line, PENETRATION, false)?;
+            let s = PENETRATION_INDEX.scan(line)?;
             parts.names = vec![s.entry.1[0].to_owned()];
             parts.mod_type = Some(ModType::Base);
             parts.values = vec![first];
             *line = s.rest;
-            if let Some(extra) = scan_name(line) {
+            if let Some(extra) = NAMES.scan(line) {
                 *line = extra.rest;
             }
             Some(())
@@ -277,7 +277,7 @@ fn simple(
 }
 
 fn apply_name(parts: &mut Parts, line: &mut String) -> Option<()> {
-    let s = scan_name(line)?;
+    let s = NAMES.scan(line)?;
     parts.names = s.entry.names.iter().map(|n| (*n).to_owned()).collect();
     parts.flags |= s.entry.flags;
     parts.keywords |= s.entry.keywords;

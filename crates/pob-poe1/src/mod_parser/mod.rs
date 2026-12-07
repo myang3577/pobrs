@@ -22,7 +22,9 @@ mod specials;
 mod tables;
 mod tags;
 
+use std::cell::RefCell;
 use std::collections::HashMap;
+use std::hash::{BuildHasher, BuildHasherDefault, DefaultHasher};
 use std::sync::{Arc, LazyLock, PoisonError, RwLock};
 
 use pob_core::mod_db::Mod;
@@ -81,30 +83,67 @@ pub fn parse_keystone(name: &str) -> Option<ParseResult> {
     Some(result)
 }
 
-/// Parse results by line, shared by all parsers (`PoB` `parseModCache`). A result depends only on
-/// the line, so one recalculation reuses what an earlier one parsed.
-static PARSE_CACHE: LazyLock<RwLock<HashMap<String, Arc<ParseResult>>>> =
-    LazyLock::new(RwLock::default);
+// Cache of parse results by line (`PoB` `parseModCache`). Parallel rankings parse the same lines
+// on every core, so each thread keeps its own map and the process-wide map is sharded.
+const SHARD_COUNT: usize = 64;
+/// Bounds the memory of long-lived threads.
+const LOCAL_CAPACITY: usize = 4096;
+
+type Results = HashMap<String, Arc<ParseResult>>;
+
+static SHARDS: LazyLock<[RwLock<Results>; SHARD_COUNT]> =
+    LazyLock::new(|| std::array::from_fn(|_| RwLock::default()));
+
+thread_local! {
+    static LOCAL: RefCell<Results> = RefCell::default();
+}
+
+/// Calls `read` on the cached result of `line`, parsing the line first if it is new.
+fn with_cached<R>(line: &str, read: impl Fn(&Arc<ParseResult>) -> R) -> R {
+    if let Some(hit) = LOCAL.with_borrow(|local| local.get(line).map(&read)) {
+        return hit;
+    }
+    let result = shared(line);
+    let output = read(&result);
+    LOCAL.with_borrow_mut(|local| {
+        if local.len() >= LOCAL_CAPACITY {
+            local.clear();
+        }
+        local.insert(line.to_owned(), result);
+    });
+    output
+}
+
+fn shared(line: &str) -> Arc<ParseResult> {
+    let hash = BuildHasherDefault::<DefaultHasher>::default().hash_one(line);
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "only the low bits select the shard"
+    )]
+    let shard = &SHARDS[hash as usize % SHARD_COUNT];
+    if let Some(hit) = shard
+        .read()
+        .unwrap_or_else(PoisonError::into_inner)
+        .get(line)
+    {
+        return Arc::clone(hit);
+    }
+    // Parsing takes no lock: a keystone line parses its stat lines through this cache.
+    let result = Arc::new(parse_mod(line));
+    let mut results = shard.write().unwrap_or_else(PoisonError::into_inner);
+    Arc::clone(results.entry(line.to_owned()).or_insert(result))
+}
 
 /// Parses `line`, reusing the cached result for a line seen before.
 #[must_use]
 pub fn parse_cached(line: &str) -> Arc<ParseResult> {
-    let read = PARSE_CACHE.read().unwrap_or_else(PoisonError::into_inner);
-    if let Some(hit) = read.get(line) {
-        return Arc::clone(hit);
-    }
-    drop(read);
-    let result = Arc::new(parse_mod(line));
-    PARSE_CACHE
-        .write()
-        .unwrap_or_else(PoisonError::into_inner)
-        .insert(line.to_owned(), Arc::clone(&result));
-    result
+    with_cached(line, Arc::clone)
 }
 
 /// Parses `line` into an owned result, reusing the cached parse of a line seen before.
 pub(crate) fn parse_line(line: &str) -> ParseResult {
-    ParseResult::clone(&parse_cached(line))
+    // Clones inside the cache, so threads do not contend on the shared reference count.
+    with_cached(line, |result| ParseResult::clone(result))
 }
 
 /// How far a multi-line modifier may extend.
@@ -189,4 +228,40 @@ pub(crate) fn parse_stats_strings(stats: &[String], source: &str) -> Vec<Mod> {
         .filter(|l| !l.is_empty())
         .collect();
     parse_stat_lines(&lines, source)
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::Arc;
+
+    use super::{LOCAL, LOCAL_CAPACITY, parse_cached, parse_mod};
+
+    #[test]
+    fn threads_share_one_result_per_line() {
+        let lines: Vec<String> = (1..=200)
+            .map(|n| format!("{n}% increased maximum Life"))
+            .collect();
+        let parse_all = || lines.iter().map(|l| parse_cached(l)).collect::<Vec<_>>();
+        let (first, others) = std::thread::scope(|scope| {
+            let workers: Vec<_> = (0..8).map(|_| scope.spawn(parse_all)).collect();
+            let others: Vec<_> = workers.into_iter().filter_map(|w| w.join().ok()).collect();
+            (parse_all(), others)
+        });
+        assert_eq!(others.len(), 8);
+        for (index, line) in lines.iter().enumerate() {
+            assert_eq!(*first[index], parse_mod(line));
+            assert!(others.iter().all(|o| Arc::ptr_eq(&o[index], &first[index])));
+        }
+    }
+
+    #[test]
+    fn thread_cache_stays_bounded_and_keeps_shared_results() {
+        let line = "+1 to Strength";
+        let before = parse_cached(line);
+        for n in 0..=LOCAL_CAPACITY {
+            let _ = parse_cached(&format!("unsupported line {n}"));
+        }
+        assert!(LOCAL.with_borrow(std::collections::HashMap::len) <= LOCAL_CAPACITY);
+        assert!(Arc::ptr_eq(&before, &parse_cached(line)));
+    }
 }

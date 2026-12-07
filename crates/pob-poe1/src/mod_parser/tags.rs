@@ -1,10 +1,13 @@
 //! Condition and multiplier tag tables, following `modTagList` in `ModParser.lua`.
 
+use std::sync::LazyLock;
+
 use pob_core::mod_db::{
     ModTag, MultiplierTag, MultiplierThresholdTag, PerStatTag, StatThresholdTag,
 };
 
-use super::scan::{Captures, cut, find_template, scan};
+use super::scan::{Captures, cut, find_template};
+use super::scan::{PhraseIndex, TemplateIndex};
 use super::spec::{AuraWrap, FlagEntry as F, TagSpec as T, skill_type};
 use super::specials::{CONDITION_TAGS, MULTIPLIER_TAGS};
 
@@ -497,20 +500,17 @@ fn enemy_effect(caps: &Captures) -> Vec<ModTag> {
     })]
 }
 
-/// Finds the best tag phrase, using the same ordering as [`scan`].
+static FIXED_INDEX: LazyLock<PhraseIndex<F>> =
+    LazyLock::new(|| PhraseIndex::new(&[TAGS, CONDITION_TAGS, MULTIPLIER_TAGS]));
+static DYNAMIC_INDEX: LazyLock<TemplateIndex<Builder>> =
+    LazyLock::new(|| TemplateIndex::new(&[DYNAMIC]));
+
+/// Finds the best tag phrase, using the same ordering as [`PhraseIndex::scan`].
 pub(super) fn scan_tag(line: &str) -> Option<TagMatch> {
-    let fixed = [TAGS, CONDITION_TAGS, MULTIPLIER_TAGS]
-        .into_iter()
-        .filter_map(|table| scan(line, table, false))
-        .map(|s| (s.start, s.end, spec_tags(s.entry), s.entry.aura))
-        .reduce(|a, b| {
-            if b.0 < a.0 || (b.0 == a.0 && b.1 > a.1) {
-                b
-            } else {
-                a
-            }
-        });
-    let dynamic = DYNAMIC.iter().find_map(|(template, build)| {
+    let fixed = FIXED_INDEX
+        .scan(line)
+        .map(|s| (s.start, s.end, spec_tags(s.entry), s.entry.aura));
+    let dynamic = DYNAMIC_INDEX.anywhere(line).find_map(|(template, build)| {
         find_template(line, template, false)
             .map(|(caps, start, end)| (start, end, build(&caps), AuraWrap::None))
     });
