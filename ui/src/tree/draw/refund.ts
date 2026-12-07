@@ -8,6 +8,7 @@ import { NODE_RADIUS, isOffscreen, project } from "../tree-geometry";
 import type { Size, ViewTransform } from "../tree-geometry";
 import type { TreeGraphView, TreeNodeKind, TreeNodeView } from "../../backend/types";
 import { edgesTouching } from "./edges/edge-index";
+import { isCrossAscendancyEdge } from "./edges/edge-cull";
 
 /** Pre-indexed sets of added and removed node IDs drawn on the passive tree canvas. */
 interface SpecCompareOverlay {
@@ -50,7 +51,7 @@ function addRefundEdge(
 ): boolean {
   const fromNode = state.nodeById.get(edge[0]);
   const toNode = state.nodeById.get(edge[1]);
-  if (fromNode !== undefined && toNode !== undefined) {
+  if (fromNode !== undefined && toNode !== undefined && !isCrossAscendancyEdge(fromNode, toNode)) {
     const start = project(state.view, fromNode);
     const finish = project(state.view, toNode);
     path.moveTo(start.x, start.y);

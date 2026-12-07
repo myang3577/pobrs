@@ -7,6 +7,7 @@
 import type { Point, ViewTransform } from "../../../tree/tree-geometry";
 import type { TreeArcView, TreeNodeView } from "../../../backend/types";
 import { arcIndex, arcKey, arcSweep, project } from "../../../tree/tree-geometry";
+import { isCrossAscendancyEdge, isEdgeVisible } from "../../../tree/draw/edges/edge-cull";
 import { joinsPathStart, mustStrokeEdge, overlayKind } from "./edge-routing";
 import type { ConnectorState } from "./connector-art";
 import type { EdgeDrawState } from "./edge-routing";
@@ -16,7 +17,6 @@ import { WEAPON_SET_COLORS } from "../../../tree/draw/weapon-sets";
 import { connectorState } from "./connector-art";
 import { drawConnectorSprite } from "./connector-draw";
 import { edgesTouching } from "../../../tree/draw/edges/edge-index";
-import { isEdgeVisible } from "../../../tree/draw/edges/edge-cull";
 
 /** The colors used for fallback and overlay edge strokes. */
 interface EdgeColors {
@@ -149,7 +149,7 @@ function addEdge(
 ): boolean {
   const from = state.nodeById.get(edge[0]);
   const to = state.nodeById.get(edge[1]);
-  if (from === undefined || to === undefined) {
+  if (from === undefined || to === undefined || isCrossAscendancyEdge(from, to)) {
     return joined;
   }
   const ends = { from: project(state.view, from), to: project(state.view, to) };
