@@ -9,13 +9,13 @@
 
 import { NO_WEAPON_SETS, WEAPON_SET_COLORS, weaponSetOf } from "../../tree/draw/weapon-sets";
 import type { Point, Size, ViewTransform } from "../../tree/tree-geometry";
-import { SPRITE_MIN_SCALE, TAU } from "./sprite-art";
 import { SPRITE_NODE_RADII, drawNodeEffect, drawSpriteNode } from "./node-sprites";
 import type { TreeGraphView, TreeNodeKind, TreeNodeView } from "../../backend/types";
 import { drawConqueredMark, drawJewelRingArt } from "./overlays";
 import { drawJewelRings, jewelRings } from "../../tree/draw/jewel-radius";
 import { isOffscreen, project } from "../../tree/tree-geometry";
 import type { JewelRingState } from "../../tree/draw/jewel-radius";
+import { TAU } from "./sprite-art";
 import type { TreeAnnotationIndex } from "../../tree/draw/annotations";
 import type { TreeSprites } from "./sprite-art";
 import type { WeaponSetNodes } from "../../tree/draw/weapon-sets";
@@ -58,11 +58,8 @@ const RING_GAP = 3;
 const RING_WIDTH = 2;
 const CONQUERED_SHARE = 0.9;
 
-/** The sprites to draw nodes with. Absent without a manifest and below the level of detail. */
+/** The sprites to draw nodes with. Absent without a manifest. */
 function nodeSprites(state: SpritePassState): TreeSprites | undefined {
-  if (state.view.scale < SPRITE_MIN_SCALE) {
-    return undefined;
-  }
   return state.sprites;
 }
 

@@ -148,7 +148,7 @@ function useTreeInteraction(
   const pointer = useTreePointer({
     canvasRef,
     fit,
-    nodeRadii: useTreeNodeRadii(game, view.scale),
+    nodeRadii: useTreeNodeRadii(game),
     nodes: tree.nodes,
     onNodeClick: mastery.handleCanvasNodeClick,
     setView,

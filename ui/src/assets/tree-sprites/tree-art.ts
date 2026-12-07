@@ -12,7 +12,6 @@ import { createContext, useContext, useMemo } from "react";
 import type { JewelRadius } from "../../tree/draw/jewel-radius";
 import type { JewelRadiusHighlight } from "../../backend/tree-annotations";
 import { NODE_RADIUS } from "../../tree/tree-geometry";
-import { SPRITE_MIN_SCALE } from "./sprite-art";
 import { SPRITE_NODE_RADII } from "./node-sprites";
 import { assetVersion } from "../asset-url";
 import { socketRadii } from "../../tree/draw/jewel-radius";
@@ -109,9 +108,9 @@ function useJewelRadii(
 }
 
 /** Active node hit radii in tree units (sprite radii when sprites draw, else `NODE_RADIUS`). */
-function useTreeNodeRadii(game: Game, scale: number): Readonly<Record<TreeNodeKind, number>> {
+function useTreeNodeRadii(game: Game): Readonly<Record<TreeNodeKind, number>> {
   const { manifest } = useContext(TreeArtContext);
-  if (manifest?.game === game && scale >= SPRITE_MIN_SCALE) {
+  if (manifest?.game === game) {
     return SPRITE_NODE_RADII[game];
   }
   return NODE_RADIUS;

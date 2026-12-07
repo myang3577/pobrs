@@ -40,9 +40,6 @@ const ART_SCALE: Readonly<Record<Game, number>> = { poe1: 2.66, poe2: 2 };
 
 const TAU = Math.PI * 2;
 
-/** Below this scale the nodes are a few pixels wide, so the tree draws plain dots. */
-const SPRITE_MIN_SCALE = 0.055;
-
 function rectOf(sprites: TreeSprites, ref: SpriteRef): SpriteRect | undefined {
   return sprites.manifest.tree_sprites[ref.category]?.[ref.key];
 }
@@ -187,7 +184,6 @@ function drawArtAt(
 }
 
 export {
-  SPRITE_MIN_SCALE,
   drawArtAt,
   TAU,
   artSize,

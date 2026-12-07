@@ -18,7 +18,6 @@ import {
   treeNode,
 } from "./sprite-fixtures";
 import type { RecordingCanvas } from "./sprite-fixtures";
-import { SPRITE_MIN_SCALE } from "./sprite-art";
 import type { TreeSprites } from "./sprite-art";
 import { drawTree } from "../../tree/draw/tree-draw";
 
@@ -99,13 +98,12 @@ describe("sprite nodes", () => {
     expect(canvas.images).toHaveLength(0);
   });
 
-  it("draws plain dots below the zoom level of detail", () => {
+  it("draws node sprites at wide full-tree zoom scales", () => {
     const node = treeNode(1, { icon: ICON });
     const sprites = loadedSprites(POE1);
-    const far = draw({ nodes: [node], scale: SPRITE_MIN_SCALE * 0.9, sprites });
-    expect(sheetsOf(far)).not.toContain("tree/skills-disabled-3.jpg");
-    const near = draw({ nodes: [node], scale: SPRITE_MIN_SCALE, sprites });
-    expect(sheetsOf(near)).toContain("tree/skills-disabled-3.jpg");
+    const overview = draw({ nodes: [node], scale: 0.03, sprites });
+    expect(sheetsOf(overview)).toContain("tree/skills-disabled-3.jpg");
+    expect(sheetsOf(overview)).toContain("tree/frame-3.png");
   });
 
   it("draws the plain node while a sheet of its art still loads", () => {

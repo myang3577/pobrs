@@ -46,6 +46,20 @@ function hoveredMasteryStats(
   return hoverNode.mastery_effects.find((effect) => effect.id === effectId)?.stats;
 }
 
+function takenOtherMasteryIds(
+  hover: Hover | undefined,
+  masteryEffects: Readonly<Record<string, number>>,
+): readonly number[] | undefined {
+  const hoverNode = hover?.node;
+  if (hoverNode === undefined || hoverNode.kind !== "mastery") {
+    return undefined;
+  }
+  const hoverKey = String(hoverNode.id);
+  return Object.entries(masteryEffects)
+    .filter(([nodeId]) => nodeId !== hoverKey)
+    .map(([, effectId]) => effectId);
+}
+
 function hoveredPower(
   hover: Hover | undefined,
   power: NodePowerResult | undefined,
@@ -83,6 +97,7 @@ function TreeOverlay({
           anointed={annotations?.anointed.get(hover.node.id)}
           timeless={annotations?.timeless.get(hover.node.id)}
           masteryEffectStats={hoveredMasteryStats(hover, masteryEffects)}
+          takenMasteryEffectIds={takenOtherMasteryIds(hover, masteryEffects)}
           power={hoveredPower(hover, power)}
         />
       )}
