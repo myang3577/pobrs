@@ -22,6 +22,7 @@ import type {
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ItemEdits } from "./item-edits";
 import type { MutationQueue } from "./mutation-queue";
+import type { SkillGroupPaste } from "../backend/types/gems";
 import { createItemEdits } from "./item-edits";
 import { errorMessage } from "../backend/ipc";
 
@@ -49,11 +50,15 @@ interface BuildEdits extends ItemEdits {
   ) => Promise<boolean>;
   readonly handleDeleteSet: (kind: SetKind, setId: number) => Promise<boolean>;
   readonly handleDuplicateSet: (input: DuplicateSetInput) => Promise<boolean>;
+  readonly handleDuplicateSkillGroup: (groupIndex: number) => Promise<boolean>;
+  readonly handleMoveSkillGroup: (fromIndex: number, toIndex: number) => Promise<boolean>;
+  readonly handlePasteSkillGroup: (paste: SkillGroupPaste) => Promise<boolean>;
   readonly handleImportTreeUrl: (url: string) => Promise<string | undefined>;
   readonly handlePreviewNode: (nodeId: number, weaponSet: AllocMode) => Promise<NodeDiffPreview>;
   readonly handleRemoveGem: (groupIndex: number, gemIndex: number) => Promise<boolean>;
   readonly handleRemoveSkillGroup: (groupIndex: number) => Promise<boolean>;
   readonly handleRenameSet: (kind: SetKind, setId: number, title: string) => Promise<boolean>;
+  readonly handleResetTree: () => Promise<boolean>;
   readonly handleSetActiveConfigSet: (setId: number) => Promise<boolean>;
   readonly handleSetActiveItemSet: (setId: number) => Promise<boolean>;
   readonly handleSetActiveSkillSet: (setId: number) => Promise<boolean>;
@@ -230,8 +235,12 @@ function useBuildEdits(context: BuildEditsContext): BuildEdits {
         edit(async () => client.createSet(kind, title, activate)),
       handleDeleteSet: async (kind, setId) => edit(async () => client.deleteSet(kind, setId)),
       handleDuplicateSet: async (input) => edit(async () => client.duplicateSet(input)),
+      handleDuplicateSkillGroup: async (index) =>
+        edit(async () => client.duplicateSkillGroup(index)),
       handleExport: async () => (await exportBuild()) !== undefined,
       handleImportTreeUrl: async (url) => editWithError(async () => client.importTreeUrl(url)),
+      handleMoveSkillGroup: async (from, to) => edit(async () => client.moveSkillGroup(from, to)),
+      handlePasteSkillGroup: async (paste) => edit(async () => client.pasteSkillGroup(paste)),
       handlePreviewNode: async (nodeId, weaponSet) => client.previewNodeToggle(nodeId, weaponSet),
       handlePreviewNodes: async (nodeIds, weaponSet) =>
         client.previewNodesAllocation(nodeIds, weaponSet),
@@ -243,6 +252,7 @@ function useBuildEdits(context: BuildEditsContext): BuildEdits {
         edit(async () => client.removeSkillGroup(groupIndex)),
       handleRenameSet: async (kind, setId, title) =>
         edit(async () => client.renameSet(kind, setId, title)),
+      handleResetTree: async () => edit(async () => client.resetTree()),
       handleSaveNotes: async (notes) => edit(async () => client.updateNotes(notes)),
       handleSetActiveConfigSet: async (setId) => edit(async () => client.setActiveConfigSet(setId)),
       handleSetActiveItemSet: async (setId) => edit(async () => client.setActiveItemSet(setId)),

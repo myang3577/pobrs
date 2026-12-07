@@ -74,6 +74,23 @@ function mockGems(game: Game): readonly GemOption[] {
   );
 }
 
+/** How a command names a gem. The Rust backend resolves by gem ID, then skill ID, then name. */
+interface MockGemPick {
+  readonly nameSpec: string;
+  readonly gemId?: string | null | undefined;
+  readonly skillId?: string | null | undefined;
+}
+
+/** The sample gem that `pick` names, or `undefined` for an unknown gem. */
+function findMockGem(game: Game, pick: MockGemPick): GemOption | undefined {
+  const catalog = mockGems(game);
+  return (
+    catalog.find((gem) => gem.gem_id === pick.gemId) ??
+    catalog.find((gem) => gem.skill_id === pick.skillId) ??
+    catalog.find((gem) => gem.name === pick.nameSpec.trim())
+  );
+}
+
 /** Skill part counts of multi-part sample gems. The Rust backend reads them from game data. */
 const PART_COUNTS: ReadonlyMap<string, number> = new Map([["Spectral Throw", 2]]);
 
@@ -182,4 +199,4 @@ function mockSupportRanking(build: BuildView, input: RankSupportGemsInput): Supp
   };
 }
 
-export { mockGemPartCount, mockGems, mockSupportRanking };
+export { findMockGem, mockGemPartCount, mockGems, mockSupportRanking };

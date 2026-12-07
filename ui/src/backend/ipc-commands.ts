@@ -26,6 +26,8 @@ import {
   parseOptionalPath,
 } from "./validate/build-view";
 import { parseTimelessFinderCatalog, parseTimelessSeedSearchResult } from "./validate/timeless";
+import type { SkillCommands } from "./types/gems";
+import { parseGemTooltip } from "./validate/gems";
 import { parseTreeSpecDiff } from "./validate/compare";
 
 type Invoke = (command: string, args?: Record<string, unknown>) => Promise<unknown>;
@@ -46,6 +48,7 @@ type PassiveCommands = Pick<
   | "previewNodeToggle"
   | "previewNodesAllocation"
   | "rankAnoints"
+  | "resetTree"
   | "timelessFinderCatalog"
   | "togglePassiveNode"
 >;
@@ -93,6 +96,7 @@ function createPassiveCommands(invoke: Invoke, edit: EditCommand): PassiveComman
         await invoke("rank_anoints", { query: query ?? null, stat }),
         "rank_anoints",
       ),
+    resetTree: async () => edit("reset_tree", {}),
     timelessFinderCatalog: async (jewelType) =>
       parseTimelessFinderCatalog(
         await invoke("timeless_finder_catalog", { jewelType }),
@@ -201,5 +205,21 @@ function createItemCommands(invoke: Invoke, edit: EditCommand): ItemCommands {
   };
 }
 
-export { createItemCommands, createPassiveCommands, invokeDialog };
+/** The gem tooltip and skill group order commands. */
+function createSkillCommands(invoke: Invoke, edit: EditCommand): SkillCommands {
+  return {
+    duplicateSkillGroup: async (groupIndex: number) =>
+      edit("duplicate_skill_group", { groupIndex }),
+    getGemTooltip: async ({ game, gemId, level, nameSpec, quality, skillId }) =>
+      parseGemTooltip(
+        await invoke("get_gem_tooltip", { game, gemId, level, nameSpec, quality, skillId }),
+        "get_gem_tooltip",
+      ),
+    moveSkillGroup: async (fromIndex: number, toIndex: number) =>
+      edit("move_skill_group", { fromIndex, toIndex }),
+    pasteSkillGroup: async (paste) => edit("paste_skill_group", { paste }),
+  };
+}
+
+export { createItemCommands, createPassiveCommands, createSkillCommands, invokeDialog };
 export type { Invoke };

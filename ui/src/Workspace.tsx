@@ -132,6 +132,7 @@ const PANELS: Readonly<Record<Tab, (props: WorkspaceProps) => JSX.Element>> = {
       loaded={isGameLoaded(workbench)}
       edits={workbench.edits}
       listGems={workbench.listGems}
+      getGemTooltip={workbench.getGemTooltip}
       rankSupportGems={workbench.rankSupportGems}
       buildRevision={workbench.buildRevision}
     />
@@ -164,6 +165,9 @@ const PANELS: Readonly<Record<Tab, (props: WorkspaceProps) => JSX.Element>> = {
       treeAnnotations={evaluatedTreeAnnotations(build)}
       onSetTreeJewel={(nodeId, itemId) => {
         void workbench.edits.handleSetTreeJewel(nodeId, itemId);
+      }}
+      onResetTree={() => {
+        void workbench.edits.handleResetTree();
       }}
       hasBuild={build !== undefined}
       buildGeneration={workbench.buildGeneration}

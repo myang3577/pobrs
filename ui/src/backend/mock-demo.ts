@@ -17,6 +17,7 @@ import type {
   TreeNodeKind,
 } from "./types";
 import { parseMockItemControls, parseMockItemCraftState } from "./mock-build/item-controls";
+import { EMPTY_TREE_COUNTS } from "./mock-build/sets/snapshots";
 import { compatibleSlotsForItem } from "../header/item-slots";
 import { demoSkillGroups } from "./mock-build/skill-groups";
 import { recalculate } from "./mock-stats";
@@ -194,7 +195,14 @@ function demoBuild(game: Game, evaluated: boolean): BuildView {
   return {
     active_build_name: null,
     allocated_nodes: [1, 2, 3, 4],
-    allocation_counts: { ascendancy: 0, points: 3, total: 4 },
+    allocation_counts: {
+      ascendancy: 0,
+      points: 3,
+      total: 4,
+      budget_points: 3,
+      max_points: 123,
+      max_ascendancy: 8,
+    },
     ascend_class_name: ascendClassName,
     bandit: null,
     can_redo: false,
@@ -253,7 +261,7 @@ function blankBuild(game: Game, evaluated: boolean): BuildView {
   const blank: BuildView = {
     ...demoBuild(game, evaluated),
     allocated_nodes: [CLASS_START_NODE],
-    allocation_counts: { ascendancy: 0, points: 0, total: 1 },
+    allocation_counts: { ...EMPTY_TREE_COUNTS },
     ascend_class_name: null,
     class_name: BLANK_CLASSES[game],
     config: [],

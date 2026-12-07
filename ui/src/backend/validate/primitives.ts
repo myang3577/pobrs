@@ -290,3 +290,4 @@ export {
   parseStringMap,
   parseUniqueItemOptions,
 };
+export type { JsonObject };

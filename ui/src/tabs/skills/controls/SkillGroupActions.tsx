@@ -1,33 +1,94 @@
 // Inline handlers and props are idiomatic React. Memoizing each one adds code, not speed.
 /* oxlint-disable react-perf/jsx-no-new-function-as-prop */
 
+// The order buttons are a small local component. Indexes zero and one read clearer as literals.
+/* oxlint-disable react/no-multi-comp, eslint/no-magic-numbers */
+
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
+import { ConfirmButton } from "../../../shared/ConfirmButton";
+import { CopyButton } from "../../../header/CopyButton";
 import type { JSX } from "react";
+import type { SkillGroupView } from "../../../backend/types";
+import { formatSkillGroup } from "./skill-group-clipboard";
+
+/** Reorder and duplicate handlers of the skill group list. */
+interface SkillGroupOrder {
+  /** Number of skill groups in the active skill set. */
+  readonly count: number;
+  readonly onMove: (fromIndex: number, toIndex: number) => Promise<boolean>;
+  readonly onDuplicate: (groupIndex: number) => Promise<boolean>;
+}
 
 interface SkillGroupActionsProps {
+  readonly group: SkillGroupView;
   readonly groupIndex: number;
   readonly groupTitle: string;
-  readonly includeInFullDps: boolean;
+  readonly order: SkillGroupOrder | undefined;
   readonly onSetFullDps: (groupIndex: number, includeInFullDps: boolean) => Promise<boolean>;
   readonly onRemoveGroup: (groupIndex: number) => Promise<boolean>;
 }
 
-/** The Include in Full DPS toggle and the Delete Group button of a skill group. */
-function SkillGroupActions({
+interface SkillGroupOrderButtonsProps {
+  readonly groupIndex: number;
+  readonly groupTitle: string;
+  readonly order: SkillGroupOrder;
+}
+
+/** Move Up, Move Down, and Duplicate of a skill group. */
+function SkillGroupOrderButtons({
   groupIndex,
   groupTitle,
-  includeInFullDps,
-  onSetFullDps,
-  onRemoveGroup,
-}: SkillGroupActionsProps): JSX.Element {
+  order,
+}: SkillGroupOrderButtonsProps): JSX.Element {
+  return (
+    <>
+      <button
+        type="button"
+        aria-label={`Move skill group ${groupTitle} up`}
+        disabled={groupIndex === 0}
+        onClick={() => {
+          void order.onMove(groupIndex, groupIndex - 1);
+        }}
+      >
+        Move Up
+      </button>
+      <button
+        type="button"
+        aria-label={`Move skill group ${groupTitle} down`}
+        disabled={groupIndex >= order.count - 1}
+        onClick={() => {
+          void order.onMove(groupIndex, groupIndex + 1);
+        }}
+      >
+        Move Down
+      </button>
+      <button
+        type="button"
+        aria-label={`Duplicate skill group ${groupTitle}`}
+        onClick={() => {
+          void order.onDuplicate(groupIndex);
+        }}
+      >
+        Duplicate
+      </button>
+    </>
+  );
+}
+
+/**
+ * The Include in Full DPS toggle, the order buttons, Copy, and Delete Group of a skill group.
+ * Deleting a group with gems asks first.
+ */
+function SkillGroupActions(props: SkillGroupActionsProps): JSX.Element {
+  const { group, groupIndex, groupTitle, onSetFullDps, onRemoveGroup } = props;
   return (
     <div className="skill-group-actions">
       <label className="check">
         <input
           type="checkbox"
-          checked={includeInFullDps}
+          checked={group.include_in_full_dps}
           aria-label={`Include ${groupTitle} in Full DPS`}
           onChange={(event) => {
             void onSetFullDps(groupIndex, event.target.checked);
@@ -35,17 +96,27 @@ function SkillGroupActions({
         />
         Include in Full DPS
       </label>
-      <button
-        type="button"
-        aria-label={`Delete skill group ${groupTitle}`}
-        onClick={() => {
+      {props.order !== undefined && (
+        <SkillGroupOrderButtons
+          groupIndex={groupIndex}
+          groupTitle={groupTitle}
+          order={props.order}
+        />
+      )}
+      <CopyButton label={`skill group ${groupTitle}`} text={formatSkillGroup(group)} />
+      <ConfirmButton
+        label="Delete Group"
+        ariaLabel={`Delete skill group ${groupTitle}`}
+        confirmLabel="Confirm Delete?"
+        confirmAriaLabel={`Confirm delete skill group ${groupTitle}`}
+        needsConfirm={group.gems.length > 0}
+        onConfirm={() => {
           void onRemoveGroup(groupIndex);
         }}
-      >
-        Delete Group
-      </button>
+      />
     </div>
   );
 }
 
 export { SkillGroupActions };
+export type { SkillGroupOrder };

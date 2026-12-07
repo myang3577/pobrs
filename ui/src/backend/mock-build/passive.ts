@@ -226,4 +226,16 @@ function mockNodePower(
   return { baseline_value: baseline?.before ?? 0, entries, max_abs_delta, stat };
 }
 
-export { POWER_STAT_KEYS, allocateNodes, mockNodePower, resolveStat, toggleNode };
+/** Keeps the class start nodes and unallocates the rest, like upstream `PassiveSpec:ResetNodes`. */
+function resetTree(build: BuildView, tree: TreeGraphView): BuildView {
+  const starts = new Set(tree.nodes.filter((node) => node.kind === "start").map((node) => node.id));
+  return {
+    ...build,
+    allocated_nodes: build.allocated_nodes.filter((id) => starts.has(id)),
+    mastery_effects: {},
+    weapon_set1_nodes: [],
+    weapon_set2_nodes: [],
+  };
+}
+
+export { POWER_STAT_KEYS, allocateNodes, mockNodePower, resetTree, resolveStat, toggleNode };

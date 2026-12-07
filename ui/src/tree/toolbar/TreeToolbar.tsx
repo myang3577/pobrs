@@ -68,8 +68,18 @@ function handleSearchKey(
 /** Node search with Prev, Next, and Clear, zoom, view reset, allocated points, and tree counts. */
 function TreeToolbar(props: TreeToolbarProps): JSX.Element {
   const { query, nodes, allocated, allocationCounts, matchCount } = props;
-  const fallback = useMemo(() => countAllocation(nodes, allocated), [nodes, allocated]);
-  const counts = allocationCounts ?? { ...fallback, total: allocated.length };
+  const fallback = useMemo((): AllocationCounts => {
+    const counted = countAllocation(nodes, allocated);
+    // Without backend counts, no budget is known.
+    return {
+      ...counted,
+      budget_points: counted.points,
+      max_ascendancy: 0,
+      max_points: 0,
+      total: allocated.length,
+    };
+  }, [nodes, allocated]);
+  const counts = allocationCounts ?? fallback;
   const { onQuery, onClear, onNext, onPrev, onReset, onFitAllocated, onZoomIn, onZoomOut } = props;
   const { searchInputRef, power } = props;
   const [legendOpen, setLegendOpen] = useState(true);
@@ -123,8 +133,7 @@ function TreeToolbar(props: TreeToolbarProps): JSX.Element {
           Legend
         </button>
         <PointSummary
-          points={counts.points}
-          ascendancy={counts.ascendancy}
+          counts={counts}
           weaponSet1={props.weaponSet1Nodes?.length ?? 0}
           weaponSet2={props.weaponSet2Nodes?.length ?? 0}
         />

@@ -79,10 +79,20 @@ function copySetSnapshots(from: BuildView, to: BuildView): BuildView {
   return to;
 }
 
+/** Point counts of a tree with only the class start node. */
+const EMPTY_TREE_COUNTS: BuildView["allocation_counts"] = {
+  ascendancy: 0,
+  points: 0,
+  total: 1,
+  budget_points: 0,
+  max_points: 0,
+  max_ascendancy: 0,
+};
+
 function emptyTreeSpec(): TreeSpecSnapshot {
   return {
     allocated_nodes: [1],
-    allocation_counts: { ascendancy: 0, points: 0, total: 1 },
+    allocation_counts: { ...EMPTY_TREE_COUNTS },
     jewel_sockets: [],
     mastery_effects: {},
     weapon_set1_nodes: [],
@@ -270,6 +280,7 @@ export {
   captureSnapshot,
   copySetSnapshots,
   dropSnapshot,
+  EMPTY_TREE_COUNTS,
   emptySnapshotOf,
   getSetSnapshots,
   readSnapshot,

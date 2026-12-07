@@ -120,7 +120,8 @@ function GemPicker({
               >
                 <span className={`gem-dot gem-dot-${gem.color}`} aria-hidden="true" />
                 <GemIcon nameSpec={gem.name} skillId={gem.skill_id} />
-                {gem.name} <span className="badge">{kindLabel(gem)}</span>{" "}
+                <span className={`gem-color-${gem.color}`}>{gem.name}</span>{" "}
+                <span className="badge">{kindLabel(gem)}</span>{" "}
                 <span className="muted">{filterLabel(gem.color)}</span>
               </button>
             </li>
@@ -128,7 +129,13 @@ function GemPicker({
         </ul>
       )}
       {listed && hoveredGem !== undefined && (
-        <GemHoverPreview nameSpec={hoveredGem.name} skillId={hoveredGem.skill_id} />
+        <GemHoverPreview
+          nameSpec={hoveredGem.name}
+          gemId={hoveredGem.gem_id}
+          skillId={hoveredGem.skill_id}
+          level={hoveredGem.default_level}
+          quality={0}
+        />
       )}
       {listed && matches.length > MAX_SHOWN && (
         <p className="muted">

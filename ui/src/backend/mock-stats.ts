@@ -80,15 +80,39 @@ function banditBonuses(bandit: string | null): { life: number; resist: number; s
   return BANDIT_BONUS[bandit ?? ""] ?? { life: 0, resist: 0, speed: 0 };
 }
 
-function computeCounts(
-  allocated: readonly number[],
-  fallback: AllocationCounts,
-  tree?: TreeGraphView,
+/** Upstream budgets of a build with the default bandit choice. */
+const MOCK_MAX_POINTS = 123;
+const MOCK_MAX_ASCENDANCY = 8;
+const MOCK_WEAPON_SET_POINTS = 24;
+
+/** Adds the point budgets. `PoE` 2 does not count the smaller weapon set against the budget. */
+function withBudgets(
+  build: BuildView,
+  counts: Pick<AllocationCounts, "ascendancy" | "points" | "total">,
 ): AllocationCounts {
-  if (tree === undefined) {
-    return fallback;
+  const budgets = { max_ascendancy: MOCK_MAX_ASCENDANCY, max_points: MOCK_MAX_POINTS };
+  if (build.game === "poe1") {
+    return { ...counts, ...budgets, budget_points: counts.points };
   }
-  return { ...countAllocation(tree.nodes, allocated), total: new Set(allocated).size };
+  const set1 = build.weapon_set1_nodes.length;
+  const set2 = build.weapon_set2_nodes.length;
+  return {
+    ...counts,
+    ...budgets,
+    budget_points: Math.max(0, counts.points - Math.min(set1, set2)),
+    weapon_sets: { max: MOCK_WEAPON_SET_POINTS, set1, set2 },
+  };
+}
+
+function computeCounts(build: BuildView, tree?: TreeGraphView): AllocationCounts {
+  if (tree === undefined) {
+    return build.allocation_counts;
+  }
+  const allocated = build.allocated_nodes;
+  return withBudgets(build, {
+    ...countAllocation(tree.nodes, allocated),
+    total: new Set(allocated).size,
+  });
 }
 
 function updatedStrings(build: BuildView): Readonly<Record<string, string>> {
@@ -112,7 +136,7 @@ function spiritStatsOf(game: BuildView["game"], baseStats: StatMap, spirit: numb
 /** Recalculates demo stats from passive nodes, level, bandit, items, and skills. */
 function recalculate(source: BuildView, baseStats: StatMap, tree?: TreeGraphView): BuildView {
   const build = syncJewelSockets(source, tree);
-  const counts = computeCounts(build.allocated_nodes, build.allocation_counts, tree);
+  const counts = computeCounts(build, tree);
   if (!build.evaluated) {
     return { ...build, allocation_counts: counts };
   }

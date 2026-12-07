@@ -109,7 +109,14 @@ describe("tree toolbar allocated points", () => {
     render(
       createElement(TreeTab, {
         allocated: [4, 1, 65_536, 65_537],
-        allocationCounts: { ascendancy: 0, points: 3, total: 4 },
+        allocationCounts: {
+          ascendancy: 0,
+          budget_points: 3,
+          max_ascendancy: 0,
+          max_points: 0,
+          points: 3,
+          total: 4,
+        },
         buildRevision: 0,
         game: "poe1",
         hasBuild: true,

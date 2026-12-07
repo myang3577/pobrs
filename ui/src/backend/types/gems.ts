@@ -1,4 +1,7 @@
-// Gem browser options and support gem ranking payloads of the Rust commands.
+// Gem browser options, gem tooltips, support gem ranking, and skill group copy payloads of the
+// Rust commands.
+
+import type { BuildView, Game } from "./index";
 
 /** Attribute color of a gem. `none` means no single highest requirement. */
 type GemColor = "dex" | "int" | "none" | "str";
@@ -53,10 +56,134 @@ interface RankSupportGemsInput {
   readonly quality: number | null;
 }
 
+/** Attribute and level requirements of a gem. `0` means no requirement. */
+interface GemRequirements {
+  readonly level: number;
+  readonly str: number;
+  readonly dex: number;
+  readonly int: number;
+}
+
+/** One resource cost of a skill use, for example `Mana` or `ManaPerMinute`. */
+interface GemCost {
+  readonly resource: string;
+  readonly amount: number;
+}
+
+/** One reservation of a skill. `percent` marks a percentage of the resource. */
+interface GemReservation {
+  readonly resource: string;
+  readonly amount: number;
+  readonly percent: boolean;
+}
+
+/** A raw engine stat key and its value. */
+interface GemStatValue {
+  readonly stat: string;
+  readonly value: number;
+}
+
+/** The stats of one stat set of a skill. `label` is `null` for the only or default set. */
+interface GemStatSet {
+  readonly label: string | null;
+  readonly stats: readonly GemStatValue[];
+}
+
+/** One granted skill of a gem at the requested level and quality. */
+interface GemEffectTooltip {
+  readonly skill_id: string;
+  readonly name: string;
+  readonly is_support: boolean;
+  /** Cost and reservation multiplier of a support, for example `130`. */
+  readonly cost_multiplier: number | null;
+  readonly costs: readonly GemCost[];
+  readonly reservations: readonly GemReservation[];
+  /** Cast time of a non-attack active skill. `0` is instant. */
+  readonly cast_time_secs: number | null;
+  readonly attack_speed_percent: number | null;
+  readonly attack_time_secs: number | null;
+  readonly attack_damage_percent: number | null;
+  readonly cooldown_secs: number | null;
+  readonly stored_uses: number | null;
+  readonly crit_chance: number | null;
+  readonly damage_effectiveness_percent: number | null;
+  readonly quality_stats: readonly GemStatValue[];
+  readonly stat_sets: readonly GemStatSet[];
+}
+
+/** Hover tooltip data of a gem. The gem resolves by gem ID, then skill ID, then name. */
+interface GemTooltip {
+  readonly name: string;
+  /** `null` when only a skill matches, for example an item-granted skill. */
+  readonly gem_id: string | null;
+  readonly skill_id: string;
+  readonly color: GemColor;
+  readonly is_support: boolean;
+  readonly tags: readonly string[];
+  readonly level: number;
+  readonly max_level: number;
+  readonly quality: number;
+  readonly requirements: GemRequirements;
+  /** Granted skills in upstream order. A Vaal gem lists its base skill first. */
+  readonly effects: readonly GemEffectTooltip[];
+}
+
+/** Parameters for `getGemTooltip`. `null` IDs resolve the gem by its name. */
+interface GemTooltipRequest {
+  readonly game: Game;
+  readonly nameSpec: string;
+  readonly gemId: string | null;
+  readonly skillId: string | null;
+  readonly level: number;
+  readonly quality: number;
+}
+
+/** One gem of a pasted skill group. */
+interface SkillGroupPasteGem {
+  readonly name_spec: string;
+  readonly gem_id?: string | null;
+  readonly skill_id?: string | null;
+  readonly level: number;
+  readonly quality: number;
+  readonly enabled: boolean;
+  readonly count: number;
+}
+
+/** A skill group to append. A blank label or slot is removed. `gems` must not be empty. */
+interface SkillGroupPaste {
+  readonly label?: string | null;
+  readonly slot?: string | null;
+  readonly enabled: boolean;
+  readonly include_in_full_dps: boolean;
+  readonly gems: readonly SkillGroupPasteGem[];
+}
+
+/** Gem tooltip and skill group order commands. Each edit is one undo entry. */
+interface SkillCommands {
+  getGemTooltip: (request: GemTooltipRequest) => Promise<GemTooltip>;
+  /** Moves a group by 0-based index. `toIndex` is the index after the move. */
+  moveSkillGroup: (fromIndex: number, toIndex: number) => Promise<BuildView>;
+  /** Inserts a copy of the group at `groupIndex + 1`. */
+  duplicateSkillGroup: (groupIndex: number) => Promise<BuildView>;
+  /** Appends a skill group. */
+  pasteSkillGroup: (paste: SkillGroupPaste) => Promise<BuildView>;
+}
+
 export type {
   GemColor,
+  GemCost,
+  GemEffectTooltip,
   GemOption,
+  GemRequirements,
+  GemReservation,
+  GemStatSet,
+  GemStatValue,
+  GemTooltip,
+  GemTooltipRequest,
   RankSupportGemsInput,
+  SkillCommands,
+  SkillGroupPaste,
+  SkillGroupPasteGem,
   SupportRankEntry,
   SupportRankStat,
   SupportRankingResult,

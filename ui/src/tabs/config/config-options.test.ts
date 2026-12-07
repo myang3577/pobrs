@@ -5,11 +5,16 @@ import {
   CONFIG_OPTIONS,
   POE2_QUEST_CHOICES,
   POE2_QUEST_OPTIONS,
+  PRIDE_EFFECT,
   dedicatedInputsFor,
   matchesConfigQuery,
   optionsFor,
 } from "./config-options";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { fireEvent, render, screen } from "@testing-library/react";
+import { ConfigOptionField } from "./ConfigOptionField";
+import type { ConfigValue } from "../../backend/types";
+import { createElement } from "react";
 
 const EXPECTED_POE2_QUEST_KEYS = [
   "questAct 1ClearfellBeira",
@@ -133,5 +138,77 @@ describe("config options catalog", () => {
     expect(matchesConfigQuery("  rAgE ", "Rage")).toBe(true);
     expect(matchesConfigQuery("frenzy", "Rage", "multiplierRage")).toBe(false);
     expect(matchesConfigQuery("multiplier", "Rage", "multiplierRage")).toBe(true);
+  });
+});
+
+/** Engine-verified combat conditions and enemy overrides of both games. */
+const SHARED_COMBAT_KEYS = [
+  "conditionEnemyCursed",
+  "conditionEnemyIntimidated",
+  "conditionEnemyUnnerved",
+  "conditionEnemyMaimed",
+  "conditionEnemyBlinded",
+  "conditionKilledRecently",
+  "conditionCritRecently",
+  "conditionHitRecently",
+  "conditionBeenHitRecently",
+  "conditionStationary",
+  "conditionMoving",
+  "enemyFireResist",
+  "enemyColdResist",
+  "enemyLightningResist",
+  "enemyChaosResist",
+  "enemyArmour",
+  "enemyEvasion",
+];
+
+const POE2_COMBAT_KEYS = [
+  "conditionEnemyElectrocuted",
+  "conditionUsingCharm",
+  "conditionInfusionConsumedRecently",
+  "conditionEnemyFireExposure",
+  "conditionEnemyColdExposure",
+  "conditionEnemyLightningExposure",
+];
+
+function namesOf(game: "poe1" | "poe2"): ReadonlySet<string> {
+  return new Set(optionsFor(game).map((option) => option.name));
+}
+
+describe("engine-verified combat conditions", () => {
+  it("offers the shared combat conditions and enemy overrides in both games", () => {
+    expect(SHARED_COMBAT_KEYS.filter((key) => !namesOf("poe1").has(key))).toStrictEqual([]);
+    expect(SHARED_COMBAT_KEYS.filter((key) => !namesOf("poe2").has(key))).toStrictEqual([]);
+  });
+
+  it("scopes Pride effect to PoE 1 and the charm, infusion, and exposure keys to PoE 2", () => {
+    expect(namesOf("poe1").has("prideEffect")).toBe(true);
+    expect(POE2_COMBAT_KEYS.filter((key) => !namesOf("poe2").has(key))).toStrictEqual([]);
+    expect(POE2_COMBAT_KEYS.filter((key) => namesOf("poe1").has(key))).toStrictEqual([]);
+  });
+
+  it("does not offer the keys that the engine does not read", () => {
+    expect(
+      ["infusedChannellingInfusion", "arcLightningInfused", "prideEffect"].filter((key) =>
+        namesOf("poe2").has(key),
+      ),
+    ).toStrictEqual([]);
+  });
+
+  it("allows negative enemy resistances and only non-negative armour", () => {
+    const byName = new Map(CONFIG_OPTIONS.map((option) => [option.name, option]));
+    expect(byName.get("enemyFireResist")?.min).toBeUndefined();
+    expect(byName.get("enemyArmour")?.min).toBe(0);
+  });
+
+  it("sets Pride effect as text and shows the initial effect by default", () => {
+    const onChange = vi.fn<(name: string, value: ConfigValue) => Promise<boolean>>();
+    const onRemove = vi.fn<(name: string) => Promise<boolean>>();
+    const option = PRIDE_EFFECT;
+    render(createElement(ConfigOptionField, { onChange, onRemove, option, value: undefined }));
+    const select = screen.getByLabelText("Pride effect");
+    expect(select).toHaveProperty("value", "MIN");
+    fireEvent.change(select, { target: { value: "MAX" } });
+    expect(onChange).toHaveBeenCalledExactlyOnceWith("prideEffect", { type: "text", value: "MAX" });
   });
 });

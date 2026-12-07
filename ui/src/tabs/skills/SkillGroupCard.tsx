@@ -23,6 +23,7 @@ import { ImbuedSupportField } from "./ImbuedSupportField";
 import type { SetGemSkillPart } from "./GemRow";
 import { SkillGroupActions } from "./controls/SkillGroupActions";
 import { SkillGroupControls } from "./controls/SkillGroupControls";
+import type { SkillGroupOrder } from "./controls/SkillGroupActions";
 import { statusBadge } from "../../shared/status-badge";
 import { withKeys } from "../with-keys";
 
@@ -72,6 +73,10 @@ function spiritReservationBadge(
 interface SkillGroupCardProps {
   readonly group: SkillGroupView;
   readonly groupIndex: number;
+  /** Whether this group is the main skill group of the build. */
+  readonly isMain?: boolean | undefined;
+  /** Reorder and duplicate handlers. Without them, the order buttons do not show. */
+  readonly order?: SkillGroupOrder | undefined;
   readonly game: Game;
   readonly gems: GameList<GemOption>;
   readonly ranker: ComponentProps<typeof AddGemForm>["ranker"];
@@ -92,10 +97,12 @@ interface SkillGroupCardProps {
   readonly onSetGemSkillPart: SetGemSkillPart;
 }
 
-/** One skill group with its gems, Full DPS toggle, Delete Group, and inline Add Gem form. */
+/** One skill group with its gems, Main badge, order and Full DPS controls, and Add Gem form. */
 function SkillGroupCard({
   group,
   groupIndex,
+  isMain = false,
+  order,
   game,
   gems,
   ranker,
@@ -129,13 +136,19 @@ function SkillGroupCard({
             />{" "}
             {title}
           </label>
+          {isMain && (
+            <span className="badge skill-main-badge" title="Main skill group of the build">
+              Main
+            </span>
+          )}
           <span className={`badge ${badge.className}`}>{badge.label}</span>
           {spirit !== undefined && <span className={spirit.className}>{spirit.label}</span>}
         </h3>
         <SkillGroupActions
+          group={group}
           groupIndex={groupIndex}
           groupTitle={title}
-          includeInFullDps={group.include_in_full_dps}
+          order={order}
           onSetFullDps={onSetFullDps}
           onRemoveGroup={onRemoveGroup}
         />

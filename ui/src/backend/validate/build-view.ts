@@ -2,7 +2,6 @@
 /* oxlint-disable unicorn/no-null */
 
 import type {
-  AllocationCounts,
   AppStatus,
   BuildImportSummary,
   BuildSummary,
@@ -28,6 +27,7 @@ import {
   invalidResponse,
   parseBooleanMap,
   parseGameValue,
+  parseGemColor,
   parseNumberArray,
   parseNumberMap,
   parseStatMap,
@@ -35,6 +35,7 @@ import {
   parseStringMap,
 } from "./primitives";
 import { parseFullDpsSkillRows, parseNonFiniteStats } from "./breakdown";
+import { parseAllocationCounts } from "./tree/allocation-counts";
 import { parseItemView } from "./items";
 import { parseTreeFields } from "./tree";
 
@@ -115,7 +116,9 @@ function optionalSkillId(
 function parseGemView(value: unknown, command: string, index: number): GemView {
   const obj = expectRecord(value, command, `gem[${index}]`);
   const skillId = optionalSkillId(obj, command);
+  const hasColor = obj["color"] !== undefined && obj["color"] !== null;
   return {
+    ...(hasColor && { color: parseGemColor(obj, command) }),
     count: expectNumber(obj, "count", command),
     enabled: expectBoolean(obj, "enabled", command),
     is_support: expectBoolean(obj, "is_support", command),
@@ -195,15 +198,6 @@ function parseConfigView(value: unknown, command: string, index: number): Config
     kind: parseConfigKind(obj["kind"], command),
     name: expectString(obj, "name", command),
     value: expectString(obj, "value", command),
-  };
-}
-
-function parseAllocationCounts(value: unknown, command: string): AllocationCounts {
-  const obj = expectRecord(value, command, "allocation_counts");
-  return {
-    ascendancy: expectNumber(obj, "ascendancy", command),
-    points: expectNumber(obj, "points", command),
-    total: expectNumber(obj, "total", command),
   };
 }
 

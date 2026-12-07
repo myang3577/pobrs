@@ -1,7 +1,11 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types, eslint/no-ternary */
 
+// The Reset Tree control is a small local component of the tab.
+/* oxlint-disable react/no-multi-comp */
+
 import type {
+  BuildView,
   ClusterGraphView,
   GameAssetManifest,
   JewelItemView,
@@ -13,9 +17,9 @@ import { TreeArtContext, useJewelRadii, useTreeArt } from "../assets/tree-sprite
 import type { TreeSpecBarProps, TreeSpecHandlers } from "./overlay/tools/TreeSpecBar";
 import { clusterSocketIds, mergeClusterGraph } from "./path/merge-cluster-graph";
 import type { CompareTreeSpecsFn } from "./overlay/tools/use-spec-compare";
+import { ConfirmButton } from "../shared/ConfirmButton";
 import type { JSX } from "react";
 import { JewelSockets } from "./JewelSockets";
-import type { PassiveTreeAnnotations } from "../backend/tree-annotations";
 import { TreeCanvas } from "./TreeCanvas";
 import type { TreeCanvasProps } from "./TreeCanvas";
 import { TreeSpecBar } from "./overlay/tools/TreeSpecBar";
@@ -38,7 +42,7 @@ interface TreeTabProps extends Omit<
    * Item and jewel annotations of the active tree. Absent when the engine did not evaluate the
    * build: the jewel rings then come from the jewel text.
    */
-  readonly treeAnnotations?: PassiveTreeAnnotations | undefined;
+  readonly treeAnnotations?: BuildView["tree_annotations"] | undefined;
   /** Positioned cluster jewel nodes and edges for the active `PoE` 1 build. */
   readonly clusterGraph?: ClusterGraphView | undefined;
   /** Allocated jewel sockets of the active spec. */
@@ -59,6 +63,23 @@ interface TreeTabProps extends Omit<
   readonly className?: string | null | undefined;
   /** Active build ascendancy name (used to select `PoE` 2 ascendancy center art). */
   readonly ascendancyName?: string | null | undefined;
+  /** Unallocates all nodes except the class starts. Hidden when omitted. */
+  readonly onResetTree?: (() => void) | undefined;
+}
+
+/** The Reset Tree button with its inline confirm step. Undo restores the tree. */
+function ResetTreeControl({ onReset }: { readonly onReset: () => void }): JSX.Element {
+  return (
+    <div className="tree-reset">
+      <ConfirmButton
+        label="Reset Tree"
+        confirmLabel="Confirm Reset?"
+        confirmAriaLabel="Confirm reset tree"
+        hint="Ctrl+Z undoes the reset."
+        onConfirm={onReset}
+      />
+    </div>
+  );
 }
 
 function compareWhenSupported(
@@ -134,6 +155,9 @@ function TreeTab(props: TreeTabProps): JSX.Element {
         <p className="muted">
           Load game data for the active game (Import tab) to view its passive tree.
         </p>
+      )}
+      {hasBuild && tree !== undefined && props.onResetTree !== undefined && (
+        <ResetTreeControl onReset={props.onResetTree} />
       )}
       {tree !== undefined && mergedTree !== undefined && (
         <TreeArtContext value={art}>

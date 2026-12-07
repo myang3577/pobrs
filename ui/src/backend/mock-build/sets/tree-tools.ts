@@ -14,7 +14,7 @@ import type {
   RankAnointsInput,
   TreeGraphView,
 } from "../../types";
-import { POWER_STAT_KEYS, resolveStat } from "../passive";
+import { POWER_STAT_KEYS, resetTree, resolveStat } from "../passive";
 import { mockCompareTreeSpecs } from "./compare";
 
 interface MockAnointCandidate {
@@ -221,7 +221,7 @@ function mockImportTreeUrl(build: BuildView, url: string, tree: TreeGraphView): 
 
 type TreeToolsMockCommands = Pick<
   IpcClient,
-  "compareTreeSpecs" | "exportActiveTreeUrl" | "importTreeUrl" | "rankAnoints"
+  "compareTreeSpecs" | "exportActiveTreeUrl" | "importTreeUrl" | "rankAnoints" | "resetTree"
 >;
 
 interface TreeToolsMockContext {
@@ -230,7 +230,7 @@ interface TreeToolsMockContext {
   readonly requireBuild: () => BuildView;
 }
 
-/** Creates the mock IPC handlers for anoint ranking, passive tree URLs, and spec compare. */
+/** Creates the mock IPC handlers for anoint ranking, tree URLs, spec compare, and tree reset. */
 function createTreeToolsMockCommands(context: TreeToolsMockContext): TreeToolsMockCommands {
   return {
     compareTreeSpecs: async (baseSpecIndex, targetSpecIndex) =>
@@ -241,6 +241,10 @@ function createTreeToolsMockCommands(context: TreeToolsMockContext): TreeToolsMo
       return context.edit((build) => mockImportTreeUrl(build, url, tree));
     },
     rankAnoints: async (input) => mockRankAnoints(context.loadedContext().build, input),
+    resetTree: async () => {
+      const { tree } = context.loadedContext();
+      return context.edit((build) => resetTree(build, tree));
+    },
   };
 }
 

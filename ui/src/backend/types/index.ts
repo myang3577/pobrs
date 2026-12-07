@@ -11,6 +11,7 @@ import type {
 } from "./affixes";
 import type {
   AllocMode,
+  AllocationCounts,
   AnointRankResult,
   ClusterGraphView,
   NodePowerResult,
@@ -38,7 +39,13 @@ import type {
   FullDpsSkillRow,
 } from "./calcs";
 import type { BuildDiff, LoadoutSelection, TreeSpecDiff } from "./compare";
-import type { GemOption, RankSupportGemsInput, SupportRankingResult } from "./gems";
+import type {
+  GemColor,
+  GemOption,
+  RankSupportGemsInput,
+  SkillCommands,
+  SupportRankingResult,
+} from "./gems";
 import type { GameAssetManifest } from "./assets";
 import type { PassiveTreeAnnotations } from "../tree-annotations";
 import type { TimelessCommands } from "./timeless";
@@ -133,6 +140,8 @@ interface GemView {
   readonly is_support: boolean;
   /** Resolved granted skill ID (for example `"ArcPlayer"` in `PoE` 2). */
   readonly skill_id?: string | null | undefined;
+  /** Attribute color. Absent without loaded game data or for an item-granted skill. */
+  readonly color?: GemColor | undefined;
 }
 
 interface SkillGroupView {
@@ -194,13 +203,6 @@ type ConfigValue =
 interface ExportedBuild {
   readonly xml: string;
   readonly share_code: string;
-}
-
-/** Allocated passive and ascendancy point counts of the active spec. */
-interface AllocationCounts {
-  readonly points: number;
-  readonly ascendancy: number;
-  readonly total: number;
 }
 
 /** Which set collection a set-management operation targets. */
@@ -371,7 +373,7 @@ interface PickRequest {
 }
 
 /** Typed client for the Tauri commands. */
-interface IpcClient extends TimelessCommands {
+interface IpcClient extends TimelessCommands, SkillCommands {
   /** `true` for the in-memory demo backend, which does not run the Rust engine. */
   readonly isMock: boolean;
   getAppStatus: () => Promise<AppStatus>;
@@ -401,6 +403,8 @@ interface IpcClient extends TimelessCommands {
   listGems: (game: Game) => Promise<readonly GemOption[]>;
   /** The edit commands return the updated build view, calculated again. */
   togglePassiveNode: (nodeId: number, weaponSet: AllocMode) => Promise<BuildView>;
+  /** Unallocates all nodes except the class starts in one undoable edit. */
+  resetTree: () => Promise<BuildView>;
   previewNodeToggle: (nodeId: number, weaponSet: AllocMode) => Promise<NodeDiffPreview>;
   /** Allocates all nodes in the active spec. Allocated nodes stay. */
   allocatePassiveNodes: (nodeIds: readonly number[], weaponSet: AllocMode) => Promise<BuildView>;
@@ -528,7 +532,6 @@ interface IpcClient extends TimelessCommands {
 
 export type {
   AddGemInput,
-  AllocationCounts,
   AppStatus,
   BreakdownEntry,
   BreakdownModType,
@@ -616,6 +619,7 @@ export type {
 export type { ExtraTreeImage, GameAssetManifest, SpriteRect } from "./assets";
 export type {
   AllocMode,
+  AllocationCounts,
   AnointRankEntry,
   AnointRankResult,
   ClusterGraphView,
@@ -630,6 +634,7 @@ export type {
   TreeGroupBackgroundView,
   TreeNodeKind,
   TreeNodeView,
+  WeaponSetCounts,
 } from "./tree";
 export type {
   AffixGroupOption,

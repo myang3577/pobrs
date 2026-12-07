@@ -37,7 +37,6 @@ import {
   validSavedName,
   withFlags,
 } from "./mock-saved";
-import { buildForTarget, createSkillMockCommands, mockInspectCalcs } from "./mock-build/skills";
 import {
   copySetSnapshots,
   createSetMockCommands,
@@ -54,7 +53,7 @@ import {
   setMasteryEffect,
 } from "./mock-stats";
 import { createItemMockCommands } from "./mock-build/items";
-import { demoStatBreakdown } from "./mock-build/breakdown";
+import { createSkillMockCommands } from "./mock-build/skill-commands";
 
 const UPSTREAM: Readonly<Record<Game, string>> = {
   poe1: "PathOfBuildingCommunity/PathOfBuilding",
@@ -241,7 +240,7 @@ function createMockClient(): IpcClient {
       requireBuild: treeTools.requireBuild,
     }),
     ...createSetMockCommands(edit),
-    ...createSkillMockCommands((fn) => applyEdit(state, fn)),
+    ...createSkillMockCommands(edit, { build: () => state.build, loaded: state.loaded }),
     ...createTreeToolsMockCommands(treeTools),
     ...createTimelessMockCommands(treeTools),
     allocatePassiveNodes: async (nodeIds, weaponSet) =>
@@ -264,11 +263,8 @@ function createMockClient(): IpcClient {
       runPreview((ctx) => previewItemDiff(ctx.build, { mode: "update", rawText, slot }, ctx)),
     getAppStatus: async () => statusOf(state),
     getBuildView: async () => state.build,
-    getStatBreakdown: async (stat, target) =>
-      demoStatBreakdown(buildForTarget(state.build, state.loaded, target), state.loaded, stat),
     getTreeViewportData: async (game) => (state.loaded.has(game) ? demoTree(game) : undefined),
     importBuild: async (input) => importInto(state, input),
-    inspectCalcs: async (target) => mockInspectCalcs(state.build, state.loaded, target),
     exportBuild: async () => exportOf(requireBuild(state)),
     previewMasteryEffect: async (nodeId, effectId) =>
       runPreview((ctx) => previewMasteryEffect(ctx.build, { effectId, nodeId }, ctx)),

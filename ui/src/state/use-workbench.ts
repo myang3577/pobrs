@@ -33,6 +33,7 @@ type WorkbenchQueries = Pick<
   | "computeNodePower"
   | "exportActiveTreeUrl"
   | "findTimelessSeeds"
+  | "getGemTooltip"
   | "getStatBreakdown"
   | "inspectCalcs"
   | "listBaseItems"
@@ -158,6 +159,7 @@ function createQueries(client: IpcClient): WorkbenchQueries {
     computeNodePower: async (...args) => client.computeNodePower(...args),
     exportActiveTreeUrl: async () => client.exportActiveTreeUrl(),
     findTimelessSeeds: async (...args) => client.findTimelessSeeds(...args),
+    getGemTooltip: async (...args) => client.getGemTooltip(...args),
     getStatBreakdown: async (...args) => client.getStatBreakdown(...args),
     inspectCalcs: async (...args) => client.inspectCalcs(...args),
     listBaseItems: async (...args) => client.listBaseItems(...args),

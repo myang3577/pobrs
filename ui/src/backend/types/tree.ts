@@ -140,8 +140,31 @@ interface RankAnointsInput {
   readonly query?: string | null | undefined;
 }
 
+/** Allocated passive and ascendancy point counts of the active spec. */
+interface AllocationCounts {
+  readonly points: number;
+  readonly ascendancy: number;
+  readonly total: number;
+  /** Points used against `max_points`. `PoE` 2 does not count the smaller weapon set. */
+  readonly budget_points: number;
+  /** Passive point budget. `0` without a calculated build. */
+  readonly max_points: number;
+  /** Ascendancy point budget. `0` without a calculated build. */
+  readonly max_ascendancy: number;
+  /** Weapon set points and their budget. `PoE` 2 only. */
+  readonly weapon_sets?: WeaponSetCounts | undefined;
+}
+
+/** Points of the two `PoE` 2 weapon sets and the budget of each set. */
+interface WeaponSetCounts {
+  readonly set1: number;
+  readonly set2: number;
+  readonly max: number;
+}
+
 export type {
   AllocMode,
+  AllocationCounts,
   AnointRankEntry,
   AnointRankResult,
   ClusterGraphView,
@@ -156,4 +179,5 @@ export type {
   TreeGroupBackgroundView,
   TreeNodeKind,
   TreeNodeView,
+  WeaponSetCounts,
 };
