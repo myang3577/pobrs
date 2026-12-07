@@ -1,38 +1,87 @@
 //! Process-wide cache of parse results (`parseModCache` upstream).
+//!
+//! Uses a bounded thread-local L1 cache backed by a sharded global `RwLock` table so parallel
+//! evaluation workers (node power, anoint ranking, unique ranking) avoid reader-lock cache-line
+//! contention on repeated modifier lines.
 
+use std::array;
+use std::cell::RefCell;
 use std::collections::HashMap;
 use std::sync::{Arc, LazyLock, PoisonError, RwLock};
 
 use super::{ParseResult, parse_uncached};
 
-/// Results by the raw line text. `parse_uncached` reads nothing but the line, so the line is the
-/// complete key. A recalculation parses the same tree and item lines again, and this cache lets
-/// it reuse the earlier results.
-static CACHE: LazyLock<RwLock<HashMap<Box<str>, Arc<ParseResult>>>> =
-    LazyLock::new(RwLock::default);
+/// Number of independent lock shards in the process-wide cache (power of two).
+const SHARDS: usize = 64;
+
+/// Maximum entries retained in a thread's L1 cache so long-lived worker pools stay bounded.
+const LOCAL_CACHE_LIMIT: usize = 4_096;
+
+type Shard = RwLock<HashMap<Box<str>, Arc<ParseResult>>>;
+
+/// Results by raw line text, sharded to avoid single-lock contention across worker threads.
+static CACHE: LazyLock<[Shard; SHARDS]> = LazyLock::new(|| array::from_fn(|_| RwLock::default()));
+
+thread_local! {
+    /// Per-thread L1 mirror of `Arc<ParseResult>` handles from `CACHE` (zero atomic ops on hits).
+    static LOCAL_CACHE: RefCell<HashMap<Box<str>, Arc<ParseResult>>> =
+        RefCell::new(HashMap::new());
+}
+
+/// Fast non-cryptographic FNV-1a hash used only to pick a shard index.
+fn shard_index(line: &str) -> usize {
+    const OFFSET_BASIS: u64 = 0xcbf2_9ce4_8422_2325;
+    const PRIME: u64 = 0x0100_0000_01b3;
+    let mut hash = OFFSET_BASIS;
+    for byte in line.as_bytes() {
+        hash ^= u64::from(*byte);
+        hash = hash.wrapping_mul(PRIME);
+    }
+    usize::try_from(hash & u64::try_from(SHARDS - 1).unwrap_or(0)).unwrap_or(0)
+}
+
+fn store_local(line: &str, result: &Arc<ParseResult>) {
+    LOCAL_CACHE.with(|cell| {
+        let mut local = cell.borrow_mut();
+        if local.len() >= LOCAL_CACHE_LIMIT {
+            local.clear();
+        }
+        local.insert(line.into(), Arc::clone(result));
+    });
+}
 
 /// Returns the parse result of `line`. A line that an earlier call parsed is not parsed again.
 #[must_use]
 pub fn parse_shared(line: &str) -> Arc<ParseResult> {
-    let cached = CACHE
+    if let Some(hit) = LOCAL_CACHE.with(|cell| cell.borrow().get(line).cloned()) {
+        return hit;
+    }
+
+    let shard = &CACHE[shard_index(line)];
+    let cached = shard
         .read()
         .unwrap_or_else(PoisonError::into_inner)
         .get(line)
         .cloned();
     if let Some(result) = cached {
+        store_local(line, &result);
         return result;
     }
-    // Two threads can parse the same new line. Both results are equal, so the last write wins.
-    let result = Arc::new(parse_uncached(line));
-    CACHE
-        .write()
-        .unwrap_or_else(PoisonError::into_inner)
-        .insert(line.into(), Arc::clone(&result));
-    result
+
+    // Parse outside the shard write lock so slow parses do not block other lines in this shard.
+    let parsed = Arc::new(parse_uncached(line));
+    let entry = {
+        let mut write = shard.write().unwrap_or_else(PoisonError::into_inner);
+        Arc::clone(write.entry(line.into()).or_insert(parsed))
+    };
+    store_local(line, &entry);
+    entry
 }
 
 #[cfg(test)]
 mod tests {
+    use std::thread;
+
     use super::*;
 
     #[test]
@@ -56,5 +105,17 @@ mod tests {
         let plain = parse_shared("+13% to Fire Resistance");
         let spaced = parse_shared("+13%  to  fire resistance");
         assert_eq!(plain.mods, spaced.mods);
+    }
+
+    #[test]
+    fn threads_share_one_cached_arc() {
+        let line = "+23% to Lightning Resistance";
+        let expected = parse_shared(line);
+        let handles: Vec<_> = (0..8)
+            .map(|_| thread::spawn(move || parse_shared(line)))
+            .collect();
+        for handle in handles {
+            assert!(matches!(handle.join(), Ok(ref result) if Arc::ptr_eq(&expected, result)));
+        }
     }
 }
