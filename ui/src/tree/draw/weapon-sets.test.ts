@@ -3,7 +3,7 @@
 
 import { WEAPON_SET_COLORS, edgeWeaponSet, weaponSetOf, weaponSetStyle } from "./weapon-sets";
 import { describe, expect, it } from "vitest";
-import { COLORS } from "./tree-draw";
+import { COLORS } from "./scene/tree-draw";
 
 const SETS = { set1: new Set([2, 3]), set2: new Set([4, 3]) };
 

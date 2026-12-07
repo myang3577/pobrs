@@ -11,7 +11,7 @@
 
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
-import { COLORS } from "../tree/draw/tree-draw";
+import { COLORS } from "../tree/draw/scene/tree-draw";
 import type { FakeCanvas } from "./fake-canvas";
 import type { TreeGraphView } from "../backend/types";
 import { TreeTab } from "../tree/TreeTab";

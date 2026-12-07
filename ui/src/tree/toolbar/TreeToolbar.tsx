@@ -10,7 +10,7 @@
 import type { AllocMode, AllocationCounts, Game, TreeNodeView } from "../../backend/types";
 import { DUAL_POWER_SELECTION, NodePowerControl } from "./NodePowerControl";
 import type { JSX, KeyboardEvent, RefObject } from "react";
-import { useMemo, useState } from "react";
+import { memo, useMemo, useState } from "react";
 import { AllocModeToggle } from "./AllocModeToggle";
 import type { NodePowerState } from "./NodePowerControl";
 import { PointSummary } from "./PointSummary";
@@ -67,7 +67,7 @@ function handleSearchKey(
 }
 
 /** Node search with Prev, Next, and Clear, zoom, view reset, allocated points, and tree counts. */
-function TreeToolbar(props: TreeToolbarProps): JSX.Element {
+function TreeToolbarView(props: TreeToolbarProps): JSX.Element {
   const { query, nodes, allocated, allocationCounts, matchCount } = props;
   const fallback = useMemo((): AllocationCounts => {
     const counted = countAllocation(nodes, allocated);
@@ -157,6 +157,9 @@ function TreeToolbar(props: TreeToolbarProps): JSX.Element {
     </>
   );
 }
+
+/** The toolbar renders again only when its props change, not on each pointer move over the tree. */
+const TreeToolbar = memo(TreeToolbarView);
 
 export { TreeToolbar };
 export type { TreeToolbarProps };

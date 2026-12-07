@@ -6,14 +6,14 @@
 
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 
-import type { TreeArcView, TreeGraphView, TreeNodeView } from "../../backend/types";
-import { activeAscendancies, ascendancyLabels } from "./ascendancy-labels";
+import type { TreeArcView, TreeGraphView, TreeNodeView } from "../../../backend/types";
+import { activeAscendancies, ascendancyLabels } from "../ascendancy-labels";
 import { describe, expect, it } from "vitest";
-import type { FakeCanvas } from "../../testing/fake-canvas";
-import type { ViewTransform } from "../tree-geometry";
+import type { FakeCanvas } from "../../../testing/fake-canvas";
+import type { ViewTransform } from "../../tree-geometry";
 import { drawTree } from "./tree-draw";
-import { installFakeCanvas } from "../../testing/fake-canvas";
-import { isEdgeVisible } from "./edge-cull";
+import { installFakeCanvas } from "../../../testing/fake-canvas";
+import { isEdgeVisible } from "../edges/edge-cull";
 
 const SIZE = { height: 600, width: 800 };
 const EDGES: readonly (readonly [number, number])[] = [[1, 2]];

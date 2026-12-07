@@ -7,6 +7,7 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
+import type { JewelRadius, JewelRingState } from "../../tree/draw/jewel-radius";
 import { NO_WEAPON_SETS, WEAPON_SET_COLORS, weaponSetOf } from "../../tree/draw/weapon-sets";
 import type { Point, Size, ViewTransform } from "../../tree/tree-geometry";
 import { SPRITE_NODE_RADII, drawNodeEffect, drawSpriteNode } from "./node-sprites";
@@ -14,7 +15,6 @@ import type { TreeGraphView, TreeNodeKind, TreeNodeView } from "../../backend/ty
 import { drawConqueredMark, drawJewelRingArt } from "./overlays";
 import { drawJewelRings, jewelRings } from "../../tree/draw/jewel-radius";
 import { isOffscreen, project } from "../../tree/tree-geometry";
-import type { JewelRingState } from "../../tree/draw/jewel-radius";
 import { TAU } from "./sprite-art";
 import type { TreeAnnotationIndex } from "../../tree/draw/annotations";
 import type { TreeSprites } from "./sprite-art";
@@ -70,6 +70,16 @@ function withSpriteRadii<State extends SpritePassState>(state: State): State {
     return state;
   }
   return { ...state, nodeRadii: SPRITE_NODE_RADII[sprites.game] };
+}
+
+const NO_JEWEL_RADII: ReadonlyMap<number, JewelRadius> = new Map();
+
+/** Draws only the fixed radius rings of a hovered socket, without the rings of socketed jewels. */
+function drawHoverJewelRings(ctx: CanvasRenderingContext2D, state: SpritePassState): void {
+  const rings = jewelRings({ ...state, jewelRadii: NO_JEWEL_RADII });
+  if (rings.length > 0) {
+    drawJewelRings(ctx, rings, state.nodeById, state.view, state.size);
+  }
 }
 
 /** Draws the jewel radius rings: the textured art with sprites, then the crisp outlines. */
@@ -233,5 +243,5 @@ function drawSpriteNodeOf(
   return drawVisibleSpriteNode(ctx, state, sprites, node, colors);
 }
 
-export { beginTreeFrame, drawJewelLayer, drawSpriteNodeOf };
+export { beginTreeFrame, drawHoverJewelRings, drawJewelLayer, drawSpriteNodeOf, withSpriteRadii };
 export type { SpritePassState };

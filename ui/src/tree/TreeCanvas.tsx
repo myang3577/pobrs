@@ -30,7 +30,7 @@ import { TreeOverlay } from "./overlay/TreeOverlay";
 import { TreeToolbar } from "./toolbar/TreeToolbar";
 import { useCanvasSize } from "./use-canvas-size";
 import { useRef } from "react";
-import { useTreePointer } from "./use-tree-pointer";
+import { useTreePointer } from "./pointer/use-tree-pointer";
 import { useTreeSearch } from "./use-tree-search";
 
 const DEFAULT_BUILD_REVISION = 0;

@@ -173,15 +173,24 @@ function drawTimeless(
   ctx.restore();
 }
 
+/** Outlines the nodes in the radius of the hovered jewel socket, if any. */
+function drawHoverAnnotations(ctx: CanvasRenderingContext2D, state: AnnotationDrawState): void {
+  const index = state.annotations;
+  if (index === undefined || state.hoverId === undefined) {
+    return;
+  }
+  ctx.save();
+  drawRadiusNodes(ctx, state, index);
+  ctx.restore();
+}
+
 /** Draws the item and jewel annotations above the nodes. */
 function drawAnnotations(ctx: CanvasRenderingContext2D, state: AnnotationDrawState): void {
   const index = state.annotations;
   if (index === undefined) {
     return;
   }
-  ctx.save();
-  drawRadiusNodes(ctx, state, index);
-  ctx.restore();
+  drawHoverAnnotations(ctx, state);
   drawAllocatedByItem(ctx, state, index);
   drawTimeless(ctx, state, index);
 }
@@ -191,6 +200,7 @@ export {
   NO_ANNOTATIONS,
   allocatedByItemColor,
   drawAnnotations,
+  drawHoverAnnotations,
   indexAnnotations,
 };
 export type { AnnotationDrawState, TreeAnnotationIndex };

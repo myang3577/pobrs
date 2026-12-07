@@ -7,6 +7,7 @@
 import { NODE_RADIUS, isOffscreen, project } from "../tree-geometry";
 import type { Size, ViewTransform } from "../tree-geometry";
 import type { TreeGraphView, TreeNodeKind, TreeNodeView } from "../../backend/types";
+import { edgesTouching } from "./edges/edge-index";
 
 /** Pre-indexed sets of added and removed node IDs drawn on the passive tree canvas. */
 interface SpecCompareOverlay {
@@ -65,10 +66,9 @@ function collectRefundEdges(
 ): Path2D | undefined {
   const path = new Path2D();
   let hasEdge = false;
-  for (const edge of state.graph.edges) {
+  for (const edge of edgesTouching(state.graph, refund)) {
     const [from, to] = edge;
-    const relevant =
-      (refund.has(from) || refund.has(to)) && state.allocated.has(from) && state.allocated.has(to);
+    const relevant = state.allocated.has(from) && state.allocated.has(to);
     if (relevant && addRefundEdge(path, state, edge)) {
       hasEdge = true;
     }

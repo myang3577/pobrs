@@ -4,6 +4,7 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 
 import type { TreeArcView, TreeGraphView, TreeNodeKind, TreeNodeView } from "../backend/types";
+import { nodesNear } from "./pointer/node-grid";
 
 /** Maps tree units to screen pixels: `screen = world * scale + offset`. */
 interface ViewTransform {
@@ -167,19 +168,39 @@ function isHiddenClassStart(node: TreeNodeView, skipHiddenClassStarts: boolean):
   return skipHiddenClassStarts && node.kind === "start" && node.ascendancy_name === null;
 }
 
+/** The largest distance at which any node is grabbed, in tree units. */
+function maxReachOf(query: NearestNodeQuery): number {
+  return Math.max(...Object.values(query.nodeRadii), MIN_GRAB_PX / query.scale);
+}
+
+/** The distance to the node in tree units. Infinite when the node cannot be grabbed. */
+function grabDistance(node: TreeNodeView | undefined, query: NearestNodeQuery): number {
+  if (node === undefined || isHiddenClassStart(node, query.skipHiddenClassStarts)) {
+    return Number.POSITIVE_INFINITY;
+  }
+  const distance = Math.hypot(node.x - query.world.x, node.y - query.world.y);
+  if (distance > reachOf(node, query.scale, query.nodeRadii)) {
+    return Number.POSITIVE_INFINITY;
+  }
+  return distance;
+}
+
+/**
+ * The nearest node in reach. Of equally near nodes, the first in `nodes` wins. Only the nodes in
+ * the grid cells near the point are read.
+ */
 function nearestNode(
   nodes: readonly TreeNodeView[],
   query: NearestNodeQuery,
 ): TreeNodeView | undefined {
+  const candidates = nodesNear(nodes, query.world, maxReachOf(query)) ?? nodes.keys();
   let bestDistance = Number.POSITIVE_INFINITY;
   let bestIndex = -1;
-  for (const [index, node] of nodes.entries()) {
-    if (!isHiddenClassStart(node, query.skipHiddenClassStarts)) {
-      const distance = Math.hypot(node.x - query.world.x, node.y - query.world.y);
-      if (distance <= reachOf(node, query.scale, query.nodeRadii) && distance < bestDistance) {
-        bestDistance = distance;
-        bestIndex = index;
-      }
+  for (const index of candidates) {
+    const distance = grabDistance(nodes[index], query);
+    if (distance < bestDistance) {
+      bestDistance = distance;
+      bestIndex = index;
     }
   }
   return nodes[bestIndex];

@@ -19,7 +19,7 @@ import {
 } from "./sprite-fixtures";
 import type { RecordingCanvas } from "./sprite-fixtures";
 import type { TreeSprites } from "./sprite-art";
-import { drawTree } from "../../tree/draw/tree-draw";
+import { drawTree } from "../../tree/draw/scene/tree-draw";
 
 const SIZE = { height: 600, width: 800 };
 const ICON = "Art/2DArt/SkillIcons/passives/2handeddamage.png";

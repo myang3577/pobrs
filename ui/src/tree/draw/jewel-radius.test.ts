@@ -12,7 +12,7 @@ import type { JewelRadius, JewelRingState } from "./jewel-radius";
 import { describe, expect, it } from "vitest";
 import { fixedRadii, jewelRadiusOf, jewelRings, socketRadii } from "./jewel-radius";
 import type { FakeCanvas } from "../../testing/fake-canvas";
-import { drawTree } from "./tree-draw";
+import { drawTree } from "./scene/tree-draw";
 import { installFakeCanvas } from "../../testing/fake-canvas";
 
 function node(id: number, kind: TreeNodeKind, x = id * 1000): TreeNodeView {
