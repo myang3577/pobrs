@@ -1,9 +1,9 @@
 // Canvas helpers take the context, the geometry, and the style.
 /* oxlint-disable eslint/max-params */
 
-import type { Point, Size, ViewTransform } from "../tree-geometry";
-import type { TreeArcView } from "../../backend/types";
-import { project } from "../tree-geometry";
+import type { Point, Size, ViewTransform } from "../../tree-geometry";
+import type { TreeArcView } from "../../../backend/types";
+import { project } from "../../tree-geometry";
 
 /** Edges are stroked up to this wide, so an edge on the border still shows. */
 const STROKE_MARGIN = 3;

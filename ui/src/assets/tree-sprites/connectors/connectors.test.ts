@@ -1,17 +1,12 @@
 // Coordinates, angles, and sprite dimensions read clearer as literals.
-/* oxlint-disable eslint/id-length, eslint/no-magic-numbers */
+/* oxlint-disable eslint/no-magic-numbers */
 
 // Scenes and canvases are mutable test values that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
 // Tree nodes outside an ascendancy have a null ascendancy name, as the IPC payload has.
 
-import type {
-  GameAssetManifest,
-  SpriteRect,
-  TreeArcView,
-  TreeGraphView,
-} from "../../../backend/types";
+import type { GameAssetManifest, TreeArcView, TreeGraphView } from "../../../backend/types";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { arcSegments, drawConnectorSprite, orbitRotationForSegment } from "./connector-draw";
 import {
@@ -20,6 +15,7 @@ import {
   orbitIndexForRadius,
   straightConnectorAsset,
 } from "./connector-art";
+import { lineRect, poe1ConnectorManifest } from "./connector-fixtures";
 import {
   loadedSprites,
   manifestOf,
@@ -28,7 +24,7 @@ import {
   recordingCanvas,
   treeNode,
 } from "../sprite-fixtures";
-import { drawTree } from "../../../tree/draw/tree-draw";
+import { drawTree } from "../../../tree/draw/scene/tree-draw";
 
 const SIZE = { height: 600, width: 800 };
 const VIEW = { offsetX: 400, offsetY: 300, scale: 0.5 };
@@ -59,23 +55,6 @@ beforeEach(() => {
 afterEach(() => {
   vi.unstubAllGlobals();
 });
-
-function lineRect(origin: readonly [number, number], size: readonly [number, number]): SpriteRect {
-  return { h: size[1], sheet: "tree/line-3.png", w: size[0], x: origin[0], y: origin[1] };
-}
-
-function poe1ConnectorManifest(): GameAssetManifest {
-  const sprites = poe1Sprites();
-  sprites["line"] = {
-    LineConnectorActive: lineRect([0, 12], [550, 13]),
-    LineConnectorIntermediate: lineRect([0, 1112], [550, 13]),
-    LineConnectorNormal: lineRect([0, 562], [550, 13]),
-    Orbit2Active: lineRect([479, 479], [70, 70]),
-    Orbit2Intermediate: lineRect([479, 1580], [70, 70]),
-    Orbit2Normal: lineRect([479, 1029], [70, 70]),
-  };
-  return manifestOf("poe1", sprites);
-}
 
 function poe2ConnectorManifest(): GameAssetManifest {
   const base = manifestOf("poe2", poe2Sprites());

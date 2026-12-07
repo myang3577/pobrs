@@ -5,10 +5,13 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
 import type { Dispatch, MouseEvent as ReactMouseEvent, RefObject, SetStateAction } from "react";
-import type { Point, ViewTransform } from "./tree-geometry";
-import type { TreeNodeKind, TreeNodeView } from "../backend/types";
-import { findNodeAt, panBy, zoomAt } from "./tree-geometry";
+import type { Point, ViewTransform } from "../tree-geometry";
+import type { TreeNodeKind, TreeNodeView } from "../../backend/types";
 import { useEffect, useRef, useState } from "react";
+import type { FrameCoalescer } from "./frame-coalescer";
+import type { ZoomStep } from "./use-view-steps";
+import { findNodeAt } from "../tree-geometry";
+import { useViewSteps } from "./use-view-steps";
 
 interface Hover {
   readonly node: TreeNodeView;
@@ -88,14 +91,14 @@ interface TreePointerOptions {
 interface WheelZoomOptions {
   readonly canvas: HTMLCanvasElement | null;
   readonly fitRef: RefObject<ViewTransform>;
-  readonly setView: Dispatch<SetStateAction<ViewTransform | undefined>>;
+  readonly zoom: FrameCoalescer<ZoomStep>;
   readonly onZoom: () => void;
 }
 
 function attachWheelZoom({
   canvas,
   fitRef,
-  setView,
+  zoom,
   onZoom,
 }: WheelZoomOptions): (() => void) | undefined {
   if (canvas === null) {
@@ -107,9 +110,8 @@ function attachWheelZoom({
       return;
     }
     const point = localPointFrom(canvas, event.clientX, event.clientY);
-    const factor = proportionalZoomFactor(event);
     onZoom();
-    setView((prev) => zoomAt(prev ?? fitRef.current, factor, point));
+    zoom.queue({ factor: proportionalZoomFactor(event), fit: fitRef.current, point });
   }
   canvas.addEventListener("wheel", handleWheel, { passive: false });
   return (): void => {
@@ -186,6 +188,7 @@ function useTreePointer(options: TreePointerOptions): TreePointer {
   const fitRef = useRef(fit);
   const onViewportChangeRef = useRef(onViewportChange);
   const [hover, setHover] = useState<Hover>();
+  const steps = useViewSteps(setView);
 
   useEffect(() => {
     fitRef.current = fit;
@@ -201,9 +204,9 @@ function useTreePointer(options: TreePointerOptions): TreePointer {
           setHover(undefined);
           onViewportChangeRef.current?.();
         },
-        setView,
+        zoom: steps.zoom,
       }),
-    [canvasRef, setView],
+    [canvasRef, steps],
   );
 
   function onMouseMove(event: CanvasMouseEvent): void {
@@ -212,11 +215,12 @@ function useTreePointer(options: TreePointerOptions): TreePointer {
     if (dragFrom !== undefined) {
       pressRef.current.dragFrom = point;
       onViewportChangeRef.current?.();
-      setView((prev) => panBy(prev ?? fitRef.current, dragFrom, point));
+      steps.pan.queue({ fit: fitRef.current, from: dragFrom, to: point });
       setHover(undefined);
       return;
     }
     const node = nodeAtPoint(options, point);
+    // Without a node the state stays `undefined`, and React skips the render of an equal state.
     setHover(node && { node, point });
   }
 
@@ -233,11 +237,14 @@ function useTreePointer(options: TreePointerOptions): TreePointer {
         pressRef.current = { contextMenu: false, dragFrom: point, pressedAt: point };
       },
       onMouseLeave: () => {
+        // A drag that ends applies its last pan now, not on the next frame.
+        steps.pan.flush();
         clearPress(pressRef.current);
         setHover(undefined);
       },
       onMouseMove,
       onMouseUp: (event) => {
+        steps.pan.flush();
         handlePointerUp(event, pressRef.current, options);
       },
     },

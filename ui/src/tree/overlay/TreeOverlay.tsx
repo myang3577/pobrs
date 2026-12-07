@@ -15,7 +15,7 @@ import type {
   TreeNodeView,
 } from "../../backend/types";
 import { useEffect, useState } from "react";
-import type { Hover } from "../use-tree-pointer";
+import type { Hover } from "../pointer/use-tree-pointer";
 import { MasterySelector } from "./MasterySelector";
 import type { NodePowerDetail } from "./PowerDetails";
 import { PowerReportPanel } from "./PowerReportPanel";

@@ -2,25 +2,25 @@
 /* oxlint-disable eslint/max-params, eslint/no-magic-numbers */
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import { FRAME_COLORS, paintNodeFrame } from "./node-frames";
-import { NODE_RADIUS, isOffscreen, project } from "../tree-geometry";
-import { NO_WEAPON_SETS, weaponSetOf, weaponSetStyle } from "./weapon-sets";
-import type { TreeNodeKind, TreeNodeView } from "../../backend/types";
-import { activeAscendancies, ascendancyLabels, drawAscendancyLabels } from "./ascendancy-labels";
+import { FRAME_COLORS, paintNodeFrame } from "../node-frames";
+import { NODE_RADIUS, isOffscreen, project } from "../../tree-geometry";
+import { NO_WEAPON_SETS, weaponSetOf, weaponSetStyle } from "../weapon-sets";
+import type { TreeNodeKind, TreeNodeView } from "../../../backend/types";
+import { activeAscendancies, ascendancyLabels, drawAscendancyLabels } from "../ascendancy-labels";
 import {
   beginTreeFrame,
   drawJewelLayer,
   drawSpriteNodeOf,
-} from "../../assets/tree-sprites/sprite-pass";
-import { drawPowerFocus, drawPowerRings } from "./node-power";
-import { drawRefundNodes, drawSpecCompare } from "./refund";
-import type { AnnotationDrawState } from "./annotations";
-import type { NodeStyle } from "./node-frames";
-import type { Point } from "../tree-geometry";
-import type { SpecCompareOverlay } from "./refund";
-import type { SpritePassState } from "../../assets/tree-sprites/sprite-pass";
-import { drawAnnotations } from "./annotations";
-import { drawTreeEdges } from "../../assets/tree-sprites/connectors/connector-pass";
+} from "../../../assets/tree-sprites/sprite-pass";
+import { drawPowerFocus, drawPowerRings } from "../node-power";
+import { drawRefundNodes, drawSpecCompare } from "../refund";
+import type { AnnotationDrawState } from "../annotations";
+import type { NodeStyle } from "../node-frames";
+import type { Point } from "../../tree-geometry";
+import type { SpecCompareOverlay } from "../refund";
+import type { SpritePassState } from "../../../assets/tree-sprites/sprite-pass";
+import { drawAnnotations } from "../annotations";
+import { drawTreeEdges } from "../../../assets/tree-sprites/connectors/connector-pass";
 
 const COLORS = {
   allocatedEdge: "#e8b84a",
@@ -174,4 +174,5 @@ function drawTree(ctx: CanvasRenderingContext2D, drawn: DrawState): void {
   drawOverlays(ctx, state);
 }
 
-export { COLORS, KIND_COLORS, drawTree };
+export { COLORS, KIND_COLORS, drawMatches, drawNode, drawTree };
+export type { DrawState };

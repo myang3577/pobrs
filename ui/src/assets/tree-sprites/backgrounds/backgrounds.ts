@@ -66,6 +66,32 @@ function tileSource(sprites: TreeSprites): TileSource | undefined {
   return spriteTileSource(sprites);
 }
 
+/** The tile patterns of each context. A new pattern each frame is slow on `WebKit` canvases. */
+const patternCache = new WeakMap<
+  CanvasRenderingContext2D,
+  WeakMap<HTMLImageElement, CanvasPattern>
+>();
+
+function cachedPattern(
+  ctx: CanvasRenderingContext2D,
+  image: HTMLImageElement,
+): CanvasPattern | undefined {
+  let patterns = patternCache.get(ctx);
+  if (patterns === undefined) {
+    patterns = new WeakMap();
+    patternCache.set(ctx, patterns);
+  }
+  let pattern = patterns.get(image);
+  if (pattern === undefined) {
+    // An image that has not loaded gives no pattern, so the next frame tries again.
+    pattern = ctx.createPattern(image, "repeat") ?? undefined;
+    if (pattern !== undefined) {
+      patterns.set(image, pattern);
+    }
+  }
+  return pattern;
+}
+
 /** Scales the pattern by `ratio` and pins it to the tree origin, so it pans with the tree. */
 function alignPattern(
   pattern: CanvasPattern | undefined,
@@ -88,7 +114,7 @@ function tilePattern(
   if (tile < MIN_TILE_PX) {
     return undefined;
   }
-  const pattern = ctx.createPattern(source.image, "repeat") ?? undefined;
+  const pattern = cachedPattern(ctx, source.image);
   alignPattern(pattern, tile / source.width, state);
   return pattern;
 }

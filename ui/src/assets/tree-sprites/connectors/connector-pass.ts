@@ -4,38 +4,25 @@
 // Canvas contexts, maps, and sets are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import { NO_WEAPON_SETS, WEAPON_SET_COLORS, edgeWeaponSet } from "../../../tree/draw/weapon-sets";
-import type { Point, Size, ViewTransform } from "../../../tree/tree-geometry";
-import type { TreeArcView, TreeGraphView, TreeNodeView } from "../../../backend/types";
+import type { Point, ViewTransform } from "../../../tree/tree-geometry";
+import type { TreeArcView, TreeNodeView } from "../../../backend/types";
 import { arcIndex, arcKey, arcSweep, project } from "../../../tree/tree-geometry";
+import { joinsPathStart, mustStrokeEdge, overlayKind } from "./edge-routing";
 import type { ConnectorState } from "./connector-art";
-import type { SpecCompareOverlay } from "../../../tree/draw/refund";
+import type { EdgeDrawState } from "./edge-routing";
+import type { TreeEdge } from "../../../tree/draw/edges/edge-index";
 import type { TreeSprites } from "../sprite-art";
-import type { WeaponSetNodes } from "../../../tree/draw/weapon-sets";
+import { WEAPON_SET_COLORS } from "../../../tree/draw/weapon-sets";
 import { connectorState } from "./connector-art";
 import { drawConnectorSprite } from "./connector-draw";
-import { isEdgeVisible } from "../../../tree/draw/edge-cull";
+import { edgesTouching } from "../../../tree/draw/edges/edge-index";
+import { isEdgeVisible } from "../../../tree/draw/edges/edge-cull";
 
 /** The colors used for fallback and overlay edge strokes. */
 interface EdgeColors {
   readonly allocatedEdge: string;
   readonly edge: string;
   readonly path: string;
-}
-
-/** The slice of tree draw state needed to render edges and connectors. */
-interface EdgeDrawState {
-  readonly graph: TreeGraphView;
-  readonly nodeById: ReadonlyMap<number, TreeNodeView>;
-  readonly allocated: ReadonlySet<number>;
-  readonly path: ReadonlySet<number>;
-  readonly pathStart: number | undefined;
-  readonly refund?: ReadonlySet<number> | undefined;
-  readonly specCompare?: SpecCompareOverlay | undefined;
-  readonly weaponSets?: WeaponSetNodes | undefined;
-  readonly sprites?: TreeSprites | undefined;
-  readonly view: ViewTransform;
-  readonly size: Size;
 }
 
 interface QueuedConnector {
@@ -45,13 +32,27 @@ interface QueuedConnector {
   readonly state: ConnectorState;
 }
 
+/** `all` draws every edge. `preview` draws only the edges of the previewed path. */
+type EdgeLayer = "all" | "preview";
+
 interface EdgeBuckets {
+  readonly layer: EdgeLayer;
+  /** The end nodes of the preview edges that were drawn. */
+  readonly previewEnds: Set<number>;
   readonly lit: Path2D;
   readonly plain: Path2D;
   readonly preview: Path2D;
   readonly set1: Path2D;
   readonly set2: Path2D;
   readonly sprites: Readonly<Record<ConnectorState, QueuedConnector[]>>;
+}
+
+/** An edge with at least a part on the canvas. */
+interface VisibleEdge {
+  readonly from: TreeNodeView;
+  readonly to: TreeNodeView;
+  readonly ends: { readonly from: Point; readonly to: Point };
+  readonly arc: TreeArcView | undefined;
 }
 
 /** Adds the edge as a straight line, or as an arc of the orbit when `arc` is set. */
@@ -79,63 +80,6 @@ function addSegment(
   );
 }
 
-/** The edge that joins the path to the allocated nodes. Other edges of the start do not count. */
-function joinsPathStart(state: EdgeDrawState, from: number, to: number): boolean {
-  const { allocated, pathStart } = state;
-  return (
-    pathStart !== undefined &&
-    ((from === pathStart && allocated.has(to)) || (to === pathStart && allocated.has(from)))
-  );
-}
-
-function isCompareEdge(compare: SpecCompareOverlay | undefined, from: number, to: number): boolean {
-  if (compare === undefined) {
-    return false;
-  }
-  return (
-    compare.addedNodes.has(from) ||
-    compare.addedNodes.has(to) ||
-    compare.removedNodes.has(from) ||
-    compare.removedNodes.has(to)
-  );
-}
-
-function isRefundEdge(state: EdgeDrawState, from: number, to: number): boolean {
-  const { allocated, refund } = state;
-  return (
-    refund !== undefined &&
-    allocated.has(from) &&
-    allocated.has(to) &&
-    (refund.has(from) || refund.has(to))
-  );
-}
-
-type OverlayKind = "preview" | "set1" | "set2" | undefined;
-
-function overlayKind(state: EdgeDrawState, from: number, to: number, joined: boolean): OverlayKind {
-  if (
-    (state.path.has(from) && state.path.has(to)) ||
-    (!joined && joinsPathStart(state, from, to))
-  ) {
-    return "preview";
-  }
-  if (state.allocated.has(from) && state.allocated.has(to)) {
-    const set = edgeWeaponSet(state.weaponSets ?? NO_WEAPON_SETS, from, to);
-    if (set !== undefined) {
-      return `set${set}`;
-    }
-  }
-  return undefined;
-}
-
-function mustStrokeEdge(state: EdgeDrawState, fromId: number, toId: number): boolean {
-  return (
-    state.sprites === undefined ||
-    isRefundEdge(state, fromId, toId) ||
-    isCompareEdge(state.specCompare, fromId, toId)
-  );
-}
-
 function fallbackPathFor(buckets: EdgeBuckets, state: ConnectorState): Path2D {
   if (state === "Active") {
     return buckets.lit;
@@ -143,16 +87,7 @@ function fallbackPathFor(buckets: EdgeBuckets, state: ConnectorState): Path2D {
   return buckets.plain;
 }
 
-function routeStandardEdge(
-  buckets: EdgeBuckets,
-  state: EdgeDrawState,
-  edge: {
-    readonly from: TreeNodeView;
-    readonly to: TreeNodeView;
-    readonly ends: { readonly from: Point; readonly to: Point };
-    readonly arc: TreeArcView | undefined;
-  },
-): void {
+function routeStandardEdge(buckets: EdgeBuckets, state: EdgeDrawState, edge: VisibleEdge): void {
   const connState = connectorState(
     state.allocated.has(edge.from.id),
     state.allocated.has(edge.to.id),
@@ -169,29 +104,37 @@ function routeStandardEdge(
   });
 }
 
+function placePreviewEdge(buckets: EdgeBuckets, state: EdgeDrawState, edge: VisibleEdge): void {
+  buckets.previewEnds.add(edge.from.id);
+  buckets.previewEnds.add(edge.to.id);
+  if (mustStrokeEdge(state, edge.from.id, edge.to.id)) {
+    addSegment(buckets.preview, edge.ends, edge.arc, state.view);
+    return;
+  }
+  buckets.sprites.Intermediate.push({
+    arc: edge.arc,
+    ascendancy: edge.from.ascendancy || edge.to.ascendancy,
+    ends: edge.ends,
+    state: "Intermediate",
+  });
+}
+
 function placeVisibleEdge(
   buckets: EdgeBuckets,
   state: EdgeDrawState,
-  edge: {
-    readonly from: TreeNodeView;
-    readonly to: TreeNodeView;
-    readonly ends: { readonly from: Point; readonly to: Point };
-    readonly arc: TreeArcView | undefined;
-    readonly joined: boolean;
-  },
+  edge: VisibleEdge & { readonly joined: boolean },
 ): void {
   const overlay = overlayKind(state, edge.from.id, edge.to.id, edge.joined);
-  if (overlay === undefined) {
-    routeStandardEdge(buckets, state, edge);
+  if (overlay === "preview") {
+    placePreviewEdge(buckets, state, edge);
     return;
   }
-  if (overlay === "preview" && !mustStrokeEdge(state, edge.from.id, edge.to.id)) {
-    buckets.sprites.Intermediate.push({
-      arc: edge.arc,
-      ascendancy: edge.from.ascendancy || edge.to.ascendancy,
-      ends: edge.ends,
-      state: "Intermediate",
-    });
+  // The base layer already has the edges that are not on the path.
+  if (buckets.layer === "preview") {
+    return;
+  }
+  if (overlay === undefined) {
+    routeStandardEdge(buckets, state, edge);
     return;
   }
   addSegment(buckets[overlay], edge.ends, edge.arc, state.view);
@@ -201,7 +144,7 @@ function addEdge(
   buckets: EdgeBuckets,
   state: EdgeDrawState,
   arcs: ReadonlyMap<number, TreeArcView>,
-  edge: readonly [number, number],
+  edge: TreeEdge,
   joined: boolean,
 ): boolean {
   const from = state.nodeById.get(edge[0]);
@@ -218,18 +161,24 @@ function addEdge(
   return joined || joinsPathStart(state, from.id, to.id);
 }
 
-function collectEdges(state: EdgeDrawState): EdgeBuckets {
+function collectEdges(
+  state: EdgeDrawState,
+  edges: readonly TreeEdge[],
+  layer: EdgeLayer,
+): EdgeBuckets {
   const buckets: EdgeBuckets = {
+    layer,
     lit: new Path2D(),
     plain: new Path2D(),
     preview: new Path2D(),
+    previewEnds: new Set(),
     set1: new Path2D(),
     set2: new Path2D(),
     sprites: { Active: [], Intermediate: [], Normal: [] },
   };
   const arcs = arcIndex(state.graph);
   let joined = false;
-  for (const edge of state.graph.edges) {
+  for (const edge of edges) {
     joined = addEdge(buckets, state, arcs, edge, joined);
   }
   return buckets;
@@ -278,7 +227,7 @@ function drawTreeEdges(
   state: EdgeDrawState,
   colors: EdgeColors,
 ): void {
-  const buckets = collectEdges(state);
+  const buckets = collectEdges(state, state.graph.edges, "all");
   const { sprites, view } = state;
   flushSpriteLayer(ctx, sprites, buckets.sprites.Normal, { path: buckets.plain, view });
   strokePath(ctx, buckets.plain, colors.edge, 1);
@@ -290,4 +239,24 @@ function drawTreeEdges(
   strokePath(ctx, buckets.preview, colors.path, 3);
 }
 
-export { drawTreeEdges };
+/**
+ * Draws only the edges of the previewed path, above a base layer that has the other edges. Only
+ * the edges of the path nodes are read. Returns the end nodes of the drawn edges, so the caller
+ * can draw these nodes again above the edges.
+ */
+function drawPathEdges(
+  ctx: CanvasRenderingContext2D,
+  state: EdgeDrawState,
+  colors: EdgeColors,
+): ReadonlySet<number> {
+  if (state.path.size === 0) {
+    return new Set();
+  }
+  const buckets = collectEdges(state, edgesTouching(state.graph, state.path), "preview");
+  const { sprites, view } = state;
+  flushSpriteLayer(ctx, sprites, buckets.sprites.Intermediate, { path: buckets.preview, view });
+  strokePath(ctx, buckets.preview, colors.path, 3);
+  return buckets.previewEnds;
+}
+
+export { drawPathEdges, drawTreeEdges };

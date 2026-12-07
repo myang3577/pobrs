@@ -14,7 +14,7 @@ import type { Game, TreeGraphView, TreeNodeKind, TreeNodeView } from "../../back
 import { describe, expect, it } from "vitest";
 import type { FakeCanvas } from "../../testing/fake-canvas";
 import type { PassiveTreeAnnotations } from "../../backend/tree-annotations";
-import { drawTree } from "./tree-draw";
+import { drawTree } from "./scene/tree-draw";
 import { installFakeCanvas } from "../../testing/fake-canvas";
 
 /** A socket, a notable, and a normal node, 1000 tree units apart on the x axis. */

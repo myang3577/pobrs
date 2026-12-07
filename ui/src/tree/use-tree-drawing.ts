@@ -6,14 +6,15 @@
 
 import type { Game, GameAssetManifest, TreeGraphView } from "../backend/types";
 import type { Size, ViewTransform } from "./tree-geometry";
+import { resizeBackingStore, useTreeFrameDrawer } from "./draw/scene/canvas-layers";
 import { useContext, useEffect, useMemo, useSyncExternalStore } from "react";
+import type { DrawState } from "./draw/scene/canvas-layers";
 import type { JewelRadius } from "./draw/jewel-radius";
 import type { RefObject } from "react";
 import type { SpecCompareOverlay } from "./draw/refund";
 import type { TreeAnnotationIndex } from "./draw/annotations";
 import { TreeArtContext } from "../assets/tree-sprites/tree-art";
 import type { TreeSprites } from "../assets/tree-sprites/sprite-art";
-import { drawTree } from "./draw/tree-draw";
 import { spriteSheets } from "../assets/sprite-sheets";
 
 interface TreeDrawing {
@@ -62,34 +63,82 @@ function useTreeSprites(
   return { sheetVersion, sprites };
 }
 
-/** Redraws the canvas when the tree, view, hover, or search result changes. */
-function useTreeDrawing(
-  canvasRef: RefObject<HTMLCanvasElement | null>,
-  drawing: TreeDrawing,
-): void {
-  const { tree, allocated, matches, currentMatchId, hoverId, game, jewelRadii, path, view, size } =
-    drawing;
-  const {
-    annotations,
-    clusterSockets,
-    weaponSet1,
-    weaponSet2,
-    refund,
-    power,
-    focusedId,
-    specCompare,
-  } = drawing;
+/** The draw state without hover, path, refund, search, and focus. A new state redraws the base. */
+type BaseDrawState = Omit<
+  DrawState,
+  "currentMatchId" | "focusedId" | "hoverId" | "matches" | "path" | "pathStart" | "refund"
+>;
+
+/** The base draw state. Its identity changes only when the base layer must draw again. */
+function useBaseDrawState(drawing: TreeDrawing): BaseDrawState {
+  const { tree, allocated, game, jewelRadii, view, size, weaponSet1, weaponSet2 } = drawing;
+  const { annotations, clusterSockets, power, specCompare } = drawing;
   const { ascendancyName, assetVersion, className, manifest, socketJewels } =
     useContext(TreeArtContext);
   const { sprites, sheetVersion } = useTreeSprites(game, manifest, assetVersion);
   const nodeById = useMemo(() => new Map(tree.nodes.map((node) => [node.id, node])), [tree]);
   const allocatedSet = useMemo(() => new Set(allocated), [allocated]);
-  const pathSet = useMemo(() => new Set(path), [path]);
-  const refundSet = useMemo(() => new Set(refund), [refund]);
   const weaponSets = useMemo(
     () => ({ set1: new Set(weaponSet1), set2: new Set(weaponSet2) }),
     [weaponSet1, weaponSet2],
   );
+  return useMemo(
+    () => ({
+      allocated: allocatedSet,
+      annotations,
+      ascendancyName,
+      className,
+      clusterSockets,
+      game,
+      graph: tree,
+      jewelRadii,
+      nodeById,
+      power,
+      // A loaded sheet changes the version, so the tree redraws with its art.
+      sheetVersion,
+      size,
+      socketJewels,
+      specCompare,
+      sprites,
+      view,
+      weaponSets,
+    }),
+    [
+      allocatedSet,
+      annotations,
+      ascendancyName,
+      className,
+      clusterSockets,
+      game,
+      tree,
+      jewelRadii,
+      nodeById,
+      power,
+      sheetVersion,
+      size,
+      socketJewels,
+      specCompare,
+      sprites,
+      view,
+      weaponSets,
+    ],
+  );
+}
+
+/**
+ * Redraws the canvas when the tree, view, hover, or search result changes. The tree without the
+ * hover, path, refund, search, and focus marks is cached on an offscreen layer, so a hover only
+ * copies the layer and draws the marks.
+ */
+function useTreeDrawing(
+  canvasRef: RefObject<HTMLCanvasElement | null>,
+  drawing: TreeDrawing,
+): void {
+  const { matches, currentMatchId, focusedId, hoverId, path, refund } = drawing;
+  const base = useBaseDrawState(drawing);
+  const drawFrame = useTreeFrameDrawer();
+  const pathSet = useMemo(() => new Set(path), [path]);
+  const refundSet = useMemo(() => new Set(refund), [refund]);
   useEffect(() => {
     const canvas = canvasRef.current;
     const ctx = canvas?.getContext("2d");
@@ -97,61 +146,30 @@ function useTreeDrawing(
       return;
     }
     const ratio = window.devicePixelRatio || 1;
-    canvas.width = size.width * ratio;
-    canvas.height = size.height * ratio;
+    resizeBackingStore(canvas, base.size, ratio);
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-    drawTree(ctx, {
-      allocated: allocatedSet,
-      annotations,
-      ascendancyName,
-      className,
-      clusterSockets,
+    const state = {
+      ...base,
       currentMatchId,
       focusedId,
-      game,
-      graph: tree,
       hoverId,
-      jewelRadii,
       matches,
-      nodeById,
       path: pathSet,
       pathStart: path[0],
-      power,
       refund: refundSet,
-      size,
-      socketJewels,
-      specCompare,
-      sprites,
-      view,
-      weaponSets,
-    });
+    };
+    drawFrame(ctx, { base, ratio, state });
   }, [
-    annotations,
-    ascendancyName,
+    base,
     canvasRef,
-    className,
-    clusterSockets,
-    tree,
-    nodeById,
-    allocatedSet,
-    matches,
     currentMatchId,
     focusedId,
+    drawFrame,
     hoverId,
-    game,
-    jewelRadii,
+    matches,
     path,
     pathSet,
-    power,
     refundSet,
-    specCompare,
-    weaponSets,
-    view,
-    size,
-    // A loaded sheet changes the version, so the tree redraws with its art.
-    sheetVersion,
-    socketJewels,
-    sprites,
   ]);
 }
 

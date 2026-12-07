@@ -45,6 +45,22 @@ function computeLabels(nodes: readonly TreeNodeView[]): readonly AscendancyLabel
 
 const labelCache = new WeakMap<readonly TreeNodeView[], readonly AscendancyLabel[]>();
 
+/** The kept labels of the last set of active ascendancies, for each node list. */
+const keptCache = new WeakMap<
+  readonly TreeNodeView[],
+  { readonly active: string; readonly labels: readonly AscendancyLabel[] }
+>();
+
+/** The labels of all ascendancies. They are computed once for each node list. */
+function allLabels(nodes: readonly TreeNodeView[]): readonly AscendancyLabel[] {
+  let labels = labelCache.get(nodes);
+  if (labels === undefined) {
+    labels = computeLabels(nodes);
+    labelCache.set(nodes, labels);
+  }
+  return labels;
+}
+
 /** Centroids closer than this, in tree units, would draw their names over each other. */
 const OVERLAP_DISTANCE = 150;
 
@@ -98,12 +114,14 @@ function ascendancyLabels(
   nodes: readonly TreeNodeView[],
   active: ReadonlySet<string>,
 ): readonly AscendancyLabel[] {
-  let labels = labelCache.get(nodes);
-  if (labels === undefined) {
-    labels = computeLabels(nodes);
-    labelCache.set(nodes, labels);
+  const key = [...active].toSorted().join("\n");
+  const kept = keptCache.get(nodes);
+  if (kept?.active === key) {
+    return kept.labels;
   }
-  return dropOverlapping(labels, active);
+  const result = dropOverlapping(allLabels(nodes), active);
+  keptCache.set(nodes, { active: key, labels: result });
+  return result;
 }
 
 const LABEL_COLOR = "rgba(200, 205, 214, 0.35)";

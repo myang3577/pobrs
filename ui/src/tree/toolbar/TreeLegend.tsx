@@ -2,7 +2,7 @@
 /* oxlint-disable eslint/no-magic-numbers */
 
 import { ANNOTATION_COLORS, allocatedByItemColor } from "../draw/annotations";
-import { COLORS, KIND_COLORS } from "../draw/tree-draw";
+import { COLORS, KIND_COLORS } from "../draw/scene/tree-draw";
 import { DUAL_POWER_COLORS } from "../draw/node-power";
 import type { Game } from "../../backend/types";
 import type { JSX } from "react";

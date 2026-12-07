@@ -12,7 +12,7 @@
 import type { AllocMode, Game, NodeDiffPreview, TreeGraphView } from "../backend/types";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { COLORS } from "../tree/draw/tree-draw";
+import { COLORS } from "../tree/draw/scene/tree-draw";
 import type { FakeCanvas } from "./fake-canvas";
 import { REFUND_COLOR } from "../tree/draw/refund";
 import { TreeTab } from "../tree/TreeTab";

@@ -36,6 +36,14 @@ const SPRITE_NODE_RADII: Readonly<Record<Game, Readonly<Record<TreeNodeKind, num
 const EMPTY_SKILL_DISC_FILL = "#161a22";
 const EMPTY_SKILL_DISC_RATIO = 0.36;
 
+/**
+ * Below this icon radius, in pixels, a framed icon draws without a circular clip. Thousands of
+ * clips per frame stall `WebKit` canvases when the tree is zoomed out.
+ */
+const MIN_CLIPPED_ICON_RADIUS = 10;
+/** An unclipped icon draws this much smaller, so its corners stay under the opaque frame. */
+const UNCLIPPED_ICON_SHARE = 0.84;
+
 type SpriteDrawOutcome = "drawn" | "fallback" | "hidden";
 
 /** The sprites of the node for the game of `sprites`. */
@@ -108,10 +116,26 @@ function drawEmptySkillDisc(ctx: CanvasRenderingContext2D, frame: Placed, center
   ctx.restore();
 }
 
+/** Draws the icon inside its circle. A small framed icon draws inset instead of clipped. */
+function drawRoundIcon(
+  ctx: CanvasRenderingContext2D,
+  icon: Placed,
+  center: Point,
+  framed: boolean,
+): void {
+  const radius = Math.min(icon.size.width, icon.size.height) / 2;
+  if (framed && radius < MIN_CLIPPED_ICON_RADIUS) {
+    const side = radius * 2 * UNCLIPPED_ICON_SHARE;
+    drawArt(ctx, icon.art, center, { height: side, width: side });
+    return;
+  }
+  drawArtInCircle(ctx, icon.art, center, radius);
+}
+
 function paintReadyNode(ctx: CanvasRenderingContext2D, ready: ReadyArt, center: Point): void {
   const { icon } = ready;
   if (icon !== undefined && ready.clipIcon) {
-    drawArtInCircle(ctx, icon.art, center, Math.min(icon.size.width, icon.size.height) / 2);
+    drawRoundIcon(ctx, icon, center, ready.frame !== undefined);
   } else if (icon !== undefined) {
     drawPlaced(ctx, icon, center);
   } else if (ready.clipIcon && ready.frame !== undefined) {

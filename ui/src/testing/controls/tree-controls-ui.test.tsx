@@ -14,7 +14,7 @@ import type { TreeGraphView, TreeNodeView } from "../../backend/types";
 import { describe, expect, it } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { ANNOTATION_COLORS } from "../../tree/draw/annotations";
-import { COLORS } from "../../tree/draw/tree-draw";
+import { COLORS } from "../../tree/draw/scene/tree-draw";
 import type { FakeCanvas } from "../fake-canvas";
 import { TreeTab } from "../../tree/TreeTab";
 import { countAllocation } from "../../tree/toolbar/allocation-counts";
