@@ -257,14 +257,44 @@ fn decode_mip0_slice(header: DdsHeader, mip0: &[u8]) -> Result<RgbaImage, String
     })
 }
 
-/// Decodes mip level 0 of every slice in a raw `DX10` `DDS` 2D texture array.
-///
-/// Advances past mip levels `1..mipmap_count` between slices.
-///
-/// # Errors
-///
-/// Returns an error if the header is invalid, the buffer is truncated, or block decoding fails.
-pub fn decode_dds_array(data: &[u8]) -> Result<Vec<RgbaImage>, String> {
+/// Validated uncompressed `DX10` `DDS` 2D texture array ready for parallel per-slice decoding.
+pub(crate) struct RawDdsArray {
+    header: DdsHeader,
+    mip0_len: usize,
+    stride: usize,
+    data: Vec<u8>,
+}
+
+impl RawDdsArray {
+    /// Decompresses a `.dds.zst` file and validates its `DX10` texture array header and byte size.
+    pub(crate) fn from_zst_file(path: &Path) -> Result<Self, String> {
+        let data = decompress_zst_file(path)?;
+        let (header, mip0_len, stride) =
+            validate_dds_layout(&data).map_err(|err| format!("{}: {err}", path.display()))?;
+        Ok(Self {
+            header,
+            mip0_len,
+            stride,
+            data,
+        })
+    }
+
+    pub(crate) const fn orig_dims(&self) -> (u32, u32) {
+        (self.header.width, self.header.height)
+    }
+
+    pub(crate) const fn slice_count(&self) -> usize {
+        self.header.array_size as usize
+    }
+
+    /// Decodes mip level 0 of `slice_idx` into an `RGBA8` image.
+    pub(crate) fn decode_slice(&self, slice_idx: usize) -> Result<RgbaImage, String> {
+        let mip0 = slice_mip0(&self.data, slice_idx, self.stride, self.mip0_len)?;
+        decode_mip0_slice(self.header, mip0)
+    }
+}
+
+fn validate_dds_layout(data: &[u8]) -> Result<(DdsHeader, usize, usize), String> {
     let header = parse_dds_header(data)?;
     let mip0_len = header
         .format
@@ -283,14 +313,36 @@ pub fn decode_dds_array(data: &[u8]) -> Result<Vec<RgbaImage>, String> {
             header.array_size
         ));
     }
+    Ok((header, mip0_len, stride))
+}
+
+fn slice_mip0(
+    data: &[u8],
+    slice_idx: usize,
+    stride: usize,
+    mip0_len: usize,
+) -> Result<&[u8], String> {
+    slice_idx
+        .checked_mul(stride)
+        .and_then(|offset| offset.checked_add(TOTAL_DX10_HEADER_LEN))
+        .and_then(|start| Some(start..start.checked_add(mip0_len)?))
+        .and_then(|range| data.get(range))
+        .ok_or_else(|| "DDS slice offset out of bounds".to_owned())
+}
+
+/// Decodes mip level 0 of every slice in a raw `DX10` `DDS` 2D texture array.
+///
+/// Advances past mip levels `1..mipmap_count` between slices.
+///
+/// # Errors
+///
+/// Returns an error if the header is invalid, the buffer is truncated, or block decoding fails.
+pub fn decode_dds_array(data: &[u8]) -> Result<Vec<RgbaImage>, String> {
+    let (header, mip0_len, stride) = validate_dds_layout(data)?;
+    let array_len = header.array_size as usize;
     let mut slices = Vec::with_capacity(array_len);
     for slice_idx in 0..array_len {
-        let mip0 = slice_idx
-            .checked_mul(stride)
-            .and_then(|offset| offset.checked_add(TOTAL_DX10_HEADER_LEN))
-            .and_then(|start| Some(start..start.checked_add(mip0_len)?))
-            .and_then(|range| data.get(range))
-            .ok_or("DDS slice offset out of bounds")?;
+        let mip0 = slice_mip0(data, slice_idx, stride, mip0_len)?;
         slices.push(decode_mip0_slice(header, mip0)?);
     }
     Ok(slices)

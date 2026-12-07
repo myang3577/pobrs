@@ -6,6 +6,8 @@ pub mod export;
 mod export_poe1;
 mod export_poe2;
 pub mod manifest;
+mod parallel;
+mod poe2_naming;
 
 pub use export::{ExportAssetsConfig, ExportSummary, export_assets};
 pub use manifest::{ExtraTreeImage, GameAssetManifest, SpriteRect};

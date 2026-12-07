@@ -360,3 +360,118 @@ fn poe2_duplicate_atlas_keys_fail_without_touching_previous_output() -> Result<(
     let _ = fs::remove_dir_all(&root);
     Ok(())
 }
+
+fn multi_slice_rgba_zst(width: u32, height: u32, colors: &[[u8; 4]]) -> Vec<u8> {
+    let pixels_per_slice = (width as usize) * (height as usize);
+    let mut payload = Vec::with_capacity(colors.len() * pixels_per_slice * 4);
+    for &rgba in colors {
+        for _ in 0..pixels_per_slice {
+            payload.extend_from_slice(&rgba);
+        }
+    }
+    let slice_count = u32::try_from(colors.len()).unwrap_or(1);
+    wrap_zstd_raw(&build_dx10_dds(width, height, 1, 28, slice_count, &payload))
+}
+
+#[test]
+fn poe2_parallel_multi_slice_export_is_deterministic() -> Result<(), String> {
+    let root = fresh_temp_dir("poe2-parallel")?;
+    let config = write_poe2_fixture(&root)?;
+    let skill_colors: Vec<[u8; 4]> = (0..8u8).map(|i| [i * 30, 255 - i * 20, 40, 255]).collect();
+    write_file(
+        &config.pob_src.join("TreeData/0_5/skills_4_4_RGBA.dds.zst"),
+        &multi_slice_rgba_zst(4, 4, &skill_colors),
+    )?;
+    let asc_colors = [[10, 20, 30, 255], [40, 50, 60, 255], [70, 80, 90, 255]];
+    write_file(
+        &config
+            .pob_src
+            .join("TreeData/0_5/ascendancy-background_1500_RGBA.dds.zst"),
+        &multi_slice_rgba_zst(8, 8, &asc_colors),
+    )?;
+    let raw = r#"{
+      "game": "poe2",
+      "tree_version": "0_5",
+      "upstream_commit": "pin2",
+      "tree_dds_coords": {
+        "skills_4_4_RGBA.dds.zst": {
+          "Art/s1.dds": { "slice": 1 }, "Art/s4.dds": { "slice": 4 }, "Art/s8.dds": { "slice": 8 }
+        },
+        "ascendancy-background_1500_RGBA.dds.zst": {
+          "ClassesTitan": { "slice": 1 }, "ClassesStormweaver": { "slice": 3 }
+        }
+      },
+      "tree_assets": { "CharacterOrbit0Normal": "Character_orbit_normal0.png" },
+      "skill_dds_coords": {
+        "gem-icons_4_4_RGBA.dds.zst": { "Art/gem.dds": { "slice": 1 } }
+      },
+      "ui_dds_coords": {
+        "monster-categories_4_4_RGBA.dds.zst": { "Beast": { "slice": 1, "rect": [0, 0, 2, 2] } }
+      }
+    }"#;
+    let config = with_raw_json(&config, "raw_poe2_parallel.json", raw)?;
+    export_assets(&config)?;
+    let first_hash = exported_hash(&config.out_dir)?;
+    let manifest = GameAssetManifest::from_path(&config.out_dir.join("manifest.json"))?;
+    assert_eq!(manifest.ascendancy_portraits.len(), 2);
+    assert!(config.out_dir.join("ascendants/titan.png").is_file());
+    assert!(config.out_dir.join("ascendants/stormweaver.png").is_file());
+
+    let sheet = read_png_rgba(&config.out_dir.join("tree/skills_4_4.png"))?;
+    let s8 = manifest
+        .tree_sprites
+        .get("skills")
+        .and_then(|map| map.get("Art/s8.dds"))
+        .ok_or("missing Art/s8.dds")?;
+    let off = ((s8.y * sheet.width + s8.x) as usize) * 4;
+    assert_eq!(&sheet.pixels[off..off + 4], &skill_colors[7]);
+
+    export_assets(&config)?;
+    assert_eq!(exported_hash(&config.out_dir)?, first_hash);
+    let _ = fs::remove_dir_all(&root);
+    Ok(())
+}
+
+#[test]
+fn poe2_parallel_export_reports_corrupt_atlas_without_clobbering() -> Result<(), String> {
+    let root = fresh_temp_dir("poe2-corrupt")?;
+    let config = write_poe2_fixture(&root)?;
+    export_assets(&config)?;
+    let prior_hash = exported_hash(&config.out_dir)?;
+    write_file(
+        &config
+            .pob_src
+            .join("Data/Skills/gem-backgrounds_4_4_RGBA.dds.zst"),
+        b"not valid zstd",
+    )?;
+    let err = export_assets(&config)
+        .err()
+        .ok_or("expected corrupt zstd failure")?;
+    assert!(
+        err.contains("gem-backgrounds_4_4_RGBA.dds.zst"),
+        "expected failing atlas path in error: {err}"
+    );
+    assert_eq!(exported_hash(&config.out_dir)?, prior_hash);
+    let _ = fs::remove_dir_all(&root);
+    Ok(())
+}
+
+#[test]
+fn poe2_duplicate_png_output_paths_are_rejected() -> Result<(), String> {
+    let root = fresh_temp_dir("poe2-dup-png")?;
+    let config = write_poe2_fixture(&root)?;
+    let colliding = POE2_RAW_JSON.replace(
+        r#""Beast": { "slice": 1, "rect": [0, 0, 2, 2] }"#,
+        r#""Beast": { "slice": 1, "rect": [0, 0, 2, 2] }, "beast": { "slice": 1, "rect": [0, 0, 2, 2] }"#,
+    );
+    let colliding = with_raw_json(&config, "raw_poe2_dup_png.json", &colliding)?;
+    let err = export_assets(&colliding)
+        .err()
+        .ok_or("expected duplicate PNG output path error")?;
+    assert!(
+        err.contains("duplicate output PNG path") && err.contains("beast.png"),
+        "{err}"
+    );
+    let _ = fs::remove_dir_all(&root);
+    Ok(())
+}
