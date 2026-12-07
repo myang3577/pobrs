@@ -152,47 +152,47 @@ label.check {
   color: var(--muted);
 }
 
-.stat-row dd[data-tone="life"] {
+.stat-row dt[data-tone="life"] {
   color: var(--stat-life);
 }
 
-.stat-row dd[data-tone="mana"] {
+.stat-row dt[data-tone="mana"] {
   color: var(--stat-mana);
 }
 
-.stat-row dd[data-tone="es"] {
+.stat-row dt[data-tone="es"] {
   color: var(--stat-es);
 }
 
-.stat-row dd[data-tone="ward"] {
+.stat-row dt[data-tone="ward"] {
   color: var(--stat-ward);
 }
 
-.stat-row dd[data-tone="spirit"] {
+.stat-row dt[data-tone="spirit"] {
   color: var(--stat-spirit);
 }
 
-.stat-row dd[data-tone="rage"] {
+.stat-row dt[data-tone="rage"] {
   color: var(--stat-rage);
 }
 
-.stat-row dd[data-tone="phys"] {
+.stat-row dt[data-tone="phys"] {
   color: var(--stat-phys);
 }
 
-.stat-row dd[data-tone="fire"] {
+.stat-row dt[data-tone="fire"] {
   color: var(--stat-fire);
 }
 
-.stat-row dd[data-tone="cold"] {
+.stat-row dt[data-tone="cold"] {
   color: var(--stat-cold);
 }
 
-.stat-row dd[data-tone="lightning"] {
+.stat-row dt[data-tone="lightning"] {
   color: var(--stat-lightning);
 }
 
-.stat-row dd[data-tone="chaos"] {
+.stat-row dt[data-tone="chaos"] {
   color: var(--stat-chaos);
 }
 
@@ -925,7 +925,7 @@ td {
   margin-top: 0.35rem;
   padding-top: 0.35rem;
   border-top: 1px solid var(--border);
-  color: var(--muted);
+  color: #a0a080;
   font-size: 0.82rem;
   font-style: italic;
 }
@@ -934,7 +934,7 @@ td {
   margin-top: 0.35rem;
   padding-top: 0.35rem;
   border-top: 1px solid var(--border);
-  color: #d4a259;
+  color: #af6025;
   font-size: 0.85rem;
   font-style: italic;
 }
@@ -2121,22 +2121,6 @@ button.danger {
   display: flex;
   justify-content: center;
   padding-top: 0.25rem;
-}
-
-.stat-row[data-resist="true"][data-tone="fire"] dt {
-  color: var(--stat-fire);
-}
-
-.stat-row[data-resist="true"][data-tone="cold"] dt {
-  color: var(--stat-cold);
-}
-
-.stat-row[data-resist="true"][data-tone="lightning"] dt {
-  color: var(--stat-lightning);
-}
-
-.stat-row[data-resist="true"][data-tone="chaos"] dt {
-  color: var(--stat-chaos);
 }
 
 .doll-cell {

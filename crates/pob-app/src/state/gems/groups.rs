@@ -4,7 +4,7 @@
 use pob_core::build_xml::{BuildDocument, GemSpec, SkillGroup, SkillSet};
 use serde::{Deserialize, Serialize};
 
-use super::GemPick;
+use super::{GemPick, MAX_FORM_LEVEL, MAX_SKILL_COUNT};
 use crate::AppError;
 use crate::state::AppState;
 use crate::state::edit::{active_skill_set_mut, ensure_active_skill_set_mut, trim_non_empty};
@@ -26,7 +26,7 @@ pub struct GemPaste {
     pub quality: u32,
     /// Whether the gem is enabled.
     pub enabled: bool,
-    /// Gem count. Zero becomes one.
+    /// Gem count, limited to `1..=999`.
     pub count: u32,
 }
 
@@ -75,7 +75,7 @@ fn set_with_group(doc: &mut BuildDocument, index: usize) -> Result<&mut SkillSet
 fn shift_main_group_for_insert(doc: &mut BuildDocument, index: usize) {
     let main = doc.meta.main_socket_group;
     if usize::try_from(main).is_ok_and(|main| main > index) {
-        doc.meta.main_socket_group = main + 1;
+        doc.meta.main_socket_group = main.saturating_add(1);
     }
 }
 
@@ -155,10 +155,10 @@ impl AppState {
                     name_spec: name.to_owned(),
                     skill_id,
                     gem_id,
-                    level: Some(gem.level.clamp(1, 40)),
+                    level: Some(gem.level.clamp(1, MAX_FORM_LEVEL)),
                     quality: Some(gem.quality.min(100)),
                     enabled: gem.enabled,
-                    count: gem.count.max(1),
+                    count: gem.count.clamp(1, MAX_SKILL_COUNT),
                     enable_global1: true,
                     enable_global2: true,
                     ..GemSpec::default()

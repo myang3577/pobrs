@@ -32,30 +32,51 @@ interface MasterySelectorProps {
 interface MasteryPreviewEntry {
   readonly nodeId: number;
   readonly effectId: number;
+  readonly activeEffectId: number | undefined;
   readonly preview: NodeDiffPreview;
 }
 
-function useMasteryHoverPreview(
-  nodeId: number,
-  hoveredEffectId: number | undefined,
-  onPreviewEffect: ((nodeId: number, effectId: number) => Promise<NodeDiffPreview>) | undefined,
-): NodeDiffPreview | undefined {
+interface MasteryHoverPreviewOptions {
+  readonly nodeId: number;
+  readonly activeEffectId: number | undefined;
+  readonly hoveredEffectId: number | undefined;
+  readonly onPreviewEffect:
+    | ((nodeId: number, effectId: number) => Promise<NodeDiffPreview>)
+    | undefined;
+}
+
+function useMasteryHoverPreview({
+  nodeId,
+  activeEffectId,
+  hoveredEffectId,
+  onPreviewEffect,
+}: MasteryHoverPreviewOptions): NodeDiffPreview | undefined {
   const [entry, setEntry] = useState<MasteryPreviewEntry>();
 
   useEffect(() => {
     let active = true;
-    if (hoveredEffectId === undefined || onPreviewEffect === undefined) {
+    if (
+      hoveredEffectId === undefined ||
+      hoveredEffectId === activeEffectId ||
+      onPreviewEffect === undefined
+    ) {
       return (): void => {
         active = false;
       };
     }
     const targetEffectId = hoveredEffectId;
+    const targetActiveEffectId = activeEffectId;
     const previewFn = onPreviewEffect;
     async function load(): Promise<void> {
       try {
         const next = await previewFn(nodeId, targetEffectId);
         if (active) {
-          setEntry({ effectId: targetEffectId, nodeId, preview: next });
+          setEntry({
+            activeEffectId: targetActiveEffectId,
+            effectId: targetEffectId,
+            nodeId,
+            preview: next,
+          });
         }
       } catch {
         if (active) {
@@ -70,13 +91,15 @@ function useMasteryHoverPreview(
       active = false;
       globalThis.clearTimeout(timer);
     };
-  }, [hoveredEffectId, nodeId, onPreviewEffect]);
+  }, [activeEffectId, hoveredEffectId, nodeId, onPreviewEffect]);
 
   if (
     hoveredEffectId === undefined ||
+    hoveredEffectId === activeEffectId ||
     entry === undefined ||
     entry.nodeId !== nodeId ||
-    entry.effectId !== hoveredEffectId
+    entry.effectId !== hoveredEffectId ||
+    entry.activeEffectId !== activeEffectId
   ) {
     return undefined;
   }
@@ -176,7 +199,12 @@ function MasterySelector({
 }: MasterySelectorProps): JSX.Element {
   const onCloseRef = useRef(onClose);
   const [hoveredEffectId, setHoveredEffectId] = useState<number>();
-  const preview = useMasteryHoverPreview(node.id, hoveredEffectId, previewEffect);
+  const preview = useMasteryHoverPreview({
+    activeEffectId,
+    hoveredEffectId,
+    nodeId: node.id,
+    onPreviewEffect: previewEffect,
+  });
 
   useEffect(() => {
     onCloseRef.current = onClose;

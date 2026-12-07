@@ -17,11 +17,10 @@ function cost(key: string, label: string, tone: StatTone): StatRow {
   return { ...row(key, label, "int"), positiveOnly: true, tone };
 }
 
-function effectiveChance(key: string, label: string): StatRow {
+function overcapChance(key: string, label: string): StatRow {
   return {
     ...row(key, label, "percent"),
     overcapKey: `${key}OverCap`,
-    valueKey: `Effective${key}`,
   };
 }
 
@@ -43,7 +42,7 @@ function netRegen(key: string, label: string, tone: StatTone): StatRow {
 }
 
 function regen(key: string, label: string, tone: StatTone): StatRow {
-  return { ...row(key, label, "dec1"), tone, valueKey: `${key}Recovery` };
+  return { ...row(key, label, "dec1"), tone };
 }
 
 /** Every row that the sidebar and the calcs cards show, by name. */
@@ -51,14 +50,14 @@ const STAT = {
   accuracyHitChance: row("AccuracyHitChance", "Accuracy Hit Chance", "percent"),
   armour: row("Armour", "Armour", "int"),
   attackDodgeChance: {
-    ...effectiveChance("AttackDodgeChance", "Attack Dodge Chance"),
+    ...overcapChance("AttackDodgeChance", "Attack Dodge Chance"),
     positiveOnly: true,
   },
   averageBurstDamage: ailment("AverageBurstDamage", "Average Burst Damage"),
   averageDamage: compactDps("AverageDamage", "Average Damage"),
   averageHit: compactDps("AverageHit", "Average Hit"),
   bleedDps: ailment("BleedDPS", "Bleed DPS", "phys"),
-  blockChance: effectiveChance("BlockChance", "Block Chance"),
+  blockChance: overcapChance("BlockChance", "Block Chance"),
   chaosMaxHit: maxHit("Chaos", "Chaos", "chaos"),
   chaosResist: resist("Chaos"),
   coldMaxHit: maxHit("Cold", "Cold", "cold"),
@@ -128,12 +127,12 @@ const STAT = {
   skillDotDps: ailment("TotalDot", "DoT DPS"),
   soulCost: cost("SoulCost", "Soul Cost", "rage"),
   speed: row("Speed", "Speed", "dec2"),
-  spellBlockChance: effectiveChance("SpellBlockChance", "Spell Block Chance"),
+  spellBlockChance: overcapChance("SpellBlockChance", "Spell Block Chance"),
   spellDodgeChance: {
-    ...effectiveChance("SpellDodgeChance", "Spell Dodge Chance"),
+    ...overcapChance("SpellDodgeChance", "Spell Dodge Chance"),
     positiveOnly: true,
   },
-  spellSuppressionChance: effectiveChance("SpellSuppressionChance", "Spell Suppression Chance"),
+  spellSuppressionChance: overcapChance("SpellSuppressionChance", "Spell Suppression Chance"),
   spirit: {
     ...row("Spirit", "Spirit", "int"),
     game: "poe2",

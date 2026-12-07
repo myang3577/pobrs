@@ -51,5 +51,16 @@ fn point_budgets_follow_upstream_build_progress() -> TestResult {
         AppState::new().allocation_counts(None),
         AllocationCounts::default()
     );
+
+    output
+        .stats
+        .insert("ExtraPoints".to_owned(), f64::from(u32::MAX));
+    output.stats.insert(
+        "PassivePointsToWeaponSetPoints".to_owned(),
+        f64::from(u32::MAX),
+    );
+    let saturated = poe2.allocation_counts(Some(&output));
+    assert_eq!(saturated.max_points, u32::MAX);
+    assert_eq!(saturated.weapon_sets.map(|ws| ws.max), Some(u32::MAX));
     Ok(())
 }

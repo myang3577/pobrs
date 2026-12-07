@@ -275,17 +275,25 @@ end
 local function encode_text_lines_field(key, val)
 	local lines = {}
 	if type(val) == "string" then
-		for line in (val .. "\n"):gmatch("(.-)\n") do
+		local text = val:gsub("\r\n", "\n"):gsub("\n$", "")
+		for line in (text .. "\n"):gmatch("(.-)\n") do
 			lines[#lines + 1] = line
 		end
 	elseif type(val) == "table" then
 		for _, line in ipairs(val) do
 			if type(line) == "string" then
-				lines[#lines + 1] = line
+				lines[#lines + 1] = line:gsub("\r\n", "\n"):gsub("\n$", "")
 			end
 		end
 	end
-	if #lines == 0 or (#lines == 1 and lines[1] == "") then
+	local has_text = false
+	for _, line in ipairs(lines) do
+		if line ~= "" then
+			has_text = true
+			break
+		end
+	end
+	if not has_text then
 		return ""
 	end
 	return "," .. str(key) .. ":" .. array(lines, str)
@@ -293,7 +301,7 @@ end
 
 -- PoE 2 nodes that stay locked until other nodes are allocated (`PassiveSpec.lua:1420`).
 local function encode_unlock_constraint(node)
-	return node.unlockConstraint ~= nil and ',"unlock_constraint":true' or ""
+	return node.unlockConstraint and ',"unlock_constraint":true' or ""
 end
 
 local function encode_node(id, node, out_ids, in_ids, groups)

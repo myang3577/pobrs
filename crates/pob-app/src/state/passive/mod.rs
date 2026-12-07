@@ -253,13 +253,16 @@ fn ensure_mastery_effect_unused(
     Ok(())
 }
 
+fn has_only_mastery_effect(spec: &TreeSpec, node_id: u32, effect_id: u32) -> bool {
+    spec.mastery_effects
+        .iter()
+        .filter(|&&(id, _)| id == node_id)
+        .eq([(node_id, effect_id)].iter())
+}
+
 fn apply_mastery_effect(spec: &mut TreeSpec, node_id: u32, effect_id: Option<u32>) {
     if let Some(eid) = effect_id
-        && spec
-            .mastery_effects
-            .iter()
-            .filter(|&&(id, _)| id == node_id)
-            .eq([(node_id, eid)].iter())
+        && has_only_mastery_effect(spec, node_id, eid)
     {
         return;
     }
@@ -460,13 +463,23 @@ impl AppState {
     ) -> Result<NodeDiffPreview, AppError> {
         let (doc, bundle, _) = preview_bundle_and_tree(self, 0)?;
         validate_mastery_target(self, doc, node_id, Some(effect_id))?;
+        let current = active_spec(doc).ok_or_else(|| not_found("passive tree spec"))?;
+        ensure_mastery_effect_unused(current, node_id, effect_id)?;
+        if current.nodes.contains(&node_id) && has_only_mastery_effect(current, node_id, effect_id)
+        {
+            return Ok(NodeDiffPreview {
+                node_id,
+                allocated: true,
+                removed_nodes: Vec::new(),
+                deltas: Vec::new(),
+            });
+        }
         let mut preview_doc = doc.clone();
         let spec =
             active_spec_mut(&mut preview_doc).ok_or_else(|| not_found("passive tree spec"))?;
         if !spec.nodes.contains(&node_id) {
             spec.nodes.push(node_id);
         }
-        ensure_mastery_effect_unused(spec, node_id, effect_id)?;
         apply_mastery_effect(spec, node_id, Some(effect_id));
         let before = self.evaluate_cached_output(doc, bundle)?;
         let after = evaluate_build(&preview_doc, bundle)?;

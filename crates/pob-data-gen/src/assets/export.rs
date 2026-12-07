@@ -129,15 +129,12 @@ fn fnv1a(mut hash: u64, bytes: &[u8]) -> u64 {
 /// characters, so asset caches can tell apart two exports of the same upstream commit.
 fn export_hash(manifest_json: &[u8], staging: &Path) -> Result<String, String> {
     let mut hash = fnv1a(FNV_OFFSET, manifest_json);
-    for path in sorted_tree_files(staging)? {
-        let rel = path.strip_prefix(staging).unwrap_or(&path);
-        let rel_name: Vec<_> = rel
-            .components()
-            .map(|part| part.as_os_str().to_string_lossy())
-            .collect();
+    hash = fnv1a(hash, &[0]);
+    for (rel_name, path) in sorted_tree_files(staging)? {
         let bytes =
             fs::read(&path).map_err(|err| format!("failed to read {}: {err}", path.display()))?;
-        hash = fnv1a(hash, rel_name.join("/").as_bytes());
+        hash = fnv1a(hash, rel_name.as_bytes());
+        hash = fnv1a(hash, &[0]);
         hash = fnv1a(
             hash,
             &u64::try_from(bytes.len()).unwrap_or(u64::MAX).to_le_bytes(),
@@ -147,25 +144,40 @@ fn export_hash(manifest_json: &[u8], staging: &Path) -> Result<String, String> {
     Ok(format!("{hash:016x}"))
 }
 
-/// Lists regular files under `dir`, recursively, in path order.
-fn sorted_tree_files(dir: &Path) -> Result<Vec<PathBuf>, String> {
+/// Lists regular files under `dir`, recursively, sorted by normalized relative UTF-8 path.
+fn sorted_tree_files(dir: &Path) -> Result<Vec<(String, PathBuf)>, String> {
     let mut files = Vec::new();
     let mut pending = vec![dir.to_path_buf()];
     while let Some(current) = pending.pop() {
         let iter = fs::read_dir(&current)
             .map_err(|err| format!("failed to read {}: {err}", current.display()))?;
         for entry in iter {
-            let path = entry
-                .map_err(|err| format!("failed to read entry in {}: {err}", current.display()))?
-                .path();
-            if path.is_dir() {
+            let entry = entry
+                .map_err(|err| format!("failed to read entry in {}: {err}", current.display()))?;
+            let path = entry.path();
+            let file_type = entry
+                .file_type()
+                .map_err(|err| format!("failed to inspect {}: {err}", path.display()))?;
+            if file_type.is_dir() {
                 pending.push(path);
-            } else if path.is_file() {
-                files.push(path);
+            } else if file_type.is_file() {
+                let rel = path.strip_prefix(dir).map_err(|err| {
+                    format!(
+                        "exported file {} is outside {}: {err}",
+                        path.display(),
+                        dir.display()
+                    )
+                })?;
+                let rel_name = rel
+                    .components()
+                    .map(|part| part.as_os_str().to_string_lossy())
+                    .collect::<Vec<_>>()
+                    .join("/");
+                files.push((rel_name, path));
             }
         }
     }
-    files.sort();
+    files.sort_by(|(a, _), (b, _)| a.cmp(b));
     Ok(files)
 }
 

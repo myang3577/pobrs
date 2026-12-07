@@ -20,6 +20,10 @@ function statRow(sidebar: HTMLElement, statKey: string): HTMLElement | undefined
   return sidebar.querySelector<HTMLElement>(`.stat-row[data-stat="${statKey}"]`) ?? undefined;
 }
 
+function statLabel(sidebar: HTMLElement, statKey: string): HTMLElement | undefined {
+  return statRow(sidebar, statKey)?.querySelector("dt") ?? undefined;
+}
+
 function statValue(sidebar: HTMLElement, statKey: string): HTMLElement | undefined {
   return statRow(sidebar, statKey)?.querySelector("dd") ?? undefined;
 }
@@ -57,25 +61,51 @@ describe("sidebar max hit rows", () => {
 });
 
 describe(skillSpeedLabel, () => {
-  it("selects Trigger, Cast, Attack, Hit, or fallback Speed labels from stats", () => {
-    expect(skillSpeedLabel({ CastRate: 4.5, Speed: 7.5, TriggerTime: 0.132 })).toBe("Trigger Rate");
-    expect(skillSpeedLabel({ CastRate: 3.4, Speed: 3.4 })).toBe("Cast Rate");
-    expect(skillSpeedLabel({ AccuracyHitChance: 100, Speed: 6 })).toBe("Attack Rate");
-    expect(skillSpeedLabel({ HitSpeed: 4, Speed: 2 })).toBe("Hit Rate");
-    expect(skillSpeedLabel({ Speed: 2 })).toBe("Speed");
+  it("selects Trigger, Cast, Attack, or fallback Speed labels without mislabeling spells", () => {
+    expect([
+      skillSpeedLabel({ CastRate: 4.5, Speed: 7.5, TriggerTime: 0.132 }),
+      skillSpeedLabel({ SkillTriggerRate: 4, Speed: 4 }),
+      skillSpeedLabel({ Accuracy: 900, AccuracyHitChance: 100, CastRate: 2.5, Speed: 2.5 }),
+      skillSpeedLabel({ Accuracy: 900, AccuracyHitChance: 100, CastRate: 0, Speed: 0 }),
+      skillSpeedLabel({ Accuracy: 900, AccuracyHitChance: 95, Speed: 6 }),
+      skillSpeedLabel({ Speed: 0 }),
+    ]).toStrictEqual([
+      "Trigger Rate",
+      "Trigger Rate",
+      "Cast Rate",
+      "Cast Rate",
+      "Attack Rate",
+      "Speed",
+    ]);
+  });
+
+  it("hides the speed row when Speed is zero", () => {
+    const sidebar = renderWithStats({
+      Accuracy: 900,
+      AccuracyHitChance: 100,
+      CastRate: 0,
+      Speed: 0,
+    });
+    expect(statRow(sidebar, "Speed")).toBeUndefined();
   });
 });
 
-describe("sidebar effective block and suppression overcap", () => {
-  it("prefers effective chances and appends positive overcap percentages", () => {
+describe("sidebar effective block, suppression, and raw dodge overcap", () => {
+  it("prefers effective block/suppression, keeps dodge raw, and appends positive overcap", () => {
     const sidebar = renderWithStats({
+      AttackDodgeChance: 30,
+      AttackDodgeChanceOverCap: 5,
       BlockChance: 75,
       BlockChanceOverCap: 10,
+      EffectiveAttackDodgeChance: 15,
       EffectiveBlockChance: 87.5,
       EffectiveSpellBlockChance: 75,
+      EffectiveSpellDodgeChance: 12,
       EffectiveSpellSuppressionChance: 100,
       SpellBlockChance: 75,
       SpellBlockChanceOverCap: 5,
+      SpellDodgeChance: 25,
+      SpellDodgeChanceOverCap: 4,
       SpellSuppressionChance: 100,
       SpellSuppressionChanceOverCap: 14,
     });
@@ -83,6 +113,8 @@ describe("sidebar effective block and suppression overcap", () => {
     expect(statValue(sidebar, "BlockChance")?.textContent).toBe("87.5% (+10%)");
     expect(statValue(sidebar, "SpellBlockChance")?.textContent).toBe("75% (+5%)");
     expect(statValue(sidebar, "SpellSuppressionChance")?.textContent).toBe("100% (+14%)");
+    expect(statValue(sidebar, "AttackDodgeChance")?.textContent).toBe("30% (+5%)");
+    expect(statValue(sidebar, "SpellDodgeChance")?.textContent).toBe("25% (+4%)");
   });
 
   it("falls back to raw block chance when effective keys are absent", () => {
@@ -94,9 +126,10 @@ describe("sidebar effective block and suppression overcap", () => {
 });
 
 describe("sidebar recovery, leech, costs, DoT, and burst rows", () => {
-  it("prefers regen recovery keys and shows non-zero leech, burst, and cost rows", () => {
+  it("prefers regen recovery keys and shows non-zero leech, multi-hit burst, and cost rows", () => {
     const sidebar = renderWithStats({
       AverageBurstDamage: 65_400,
+      AverageBurstHits: 3,
       ESCost: 0,
       LifeCost: 14,
       LifeLeechGainRate: 840.2,
@@ -106,14 +139,51 @@ describe("sidebar recovery, leech, costs, DoT, and burst rows", () => {
       TotalDot: 185_200,
     });
 
-    expect(statValue(sidebar, "LifeRegen")?.textContent).toBe("120.4");
-    expect(statValue(sidebar, "LifeLeechGainRate")?.textContent).toBe("840.2");
-    expect(statValue(sidebar, "ManaCost")?.textContent).toBe("32");
-    expect(statRow(sidebar, "ESCost")).toBeUndefined();
-    expect(statValue(sidebar, "AverageBurstDamage")?.textContent).toBe("65.4K");
+    expect([
+      statValue(sidebar, "LifeRegen")?.textContent,
+      statValue(sidebar, "LifeLeechGainRate")?.textContent,
+      statValue(sidebar, "ManaCost")?.textContent,
+      statRow(sidebar, "ESCost"),
+      statValue(sidebar, "AverageBurstDamage")?.textContent,
+      statValue(sidebar, "TotalDot")?.textContent,
+    ]).toStrictEqual(["120.4", "840.2", "32", undefined, "65.4K", "185.2K"]);
   });
 
-  it("marks pool tones and highlights negative net recovery and resistances in red", () => {
+  it("hides single-hit burst and duplicate DoT rows, showing totals only when distinct or capped", () => {
+    const single = renderWithStats({
+      AverageBurstDamage: 500,
+      AverageBurstHits: 1,
+      AverageDamage: 500,
+      FullDotDPS: 5000,
+      PoisonDPS: 5000,
+      TotalDotDPS: 5000,
+      TotalPoisonDPS: 5000,
+    });
+
+    expect(statRow(single, "AverageBurstDamage")).toBeUndefined();
+    expect(statValue(single, "PoisonDPS")?.textContent).toBe("5,000.0");
+    expect(statRow(single, "TotalPoisonDPS")).toBeUndefined();
+    expect(statRow(single, "TotalDotDPS")).toBeUndefined();
+    expect(statRow(single, "FullDotDPS")).toBeUndefined();
+  });
+
+  it("shows stacked poison, combined multi-DoT, and capped FullDotDPS when distinct", () => {
+    const multi = renderWithStats({
+      BleedDPS: 2000,
+      FullDotDPS: 35_791_394,
+      IgniteDPS: 3000,
+      PoisonDPS: 1000,
+      TotalDotDPS: 15_000,
+      TotalPoisonDPS: 10_000,
+    });
+
+    expect(statValue(multi, "PoisonDPS")?.textContent).toBe("1,000.0");
+    expect(statValue(multi, "TotalPoisonDPS")?.textContent).toBe("10.0K");
+    expect(statValue(multi, "TotalDotDPS")?.textContent).toBe("15.0K");
+    expect(statValue(multi, "FullDotDPS")?.textContent).toBe("35.8M");
+  });
+
+  it("applies pool tones to labels and keeps values neutral or red when negative", () => {
     const sidebar = renderWithStats({
       ChaosResist: -60,
       EnergyShield: 2400,
@@ -124,10 +194,16 @@ describe("sidebar recovery, leech, costs, DoT, and burst rows", () => {
       Ward: 1200,
     });
 
-    expect(statValue(sidebar, "Life")?.dataset["tone"]).toBe("life");
-    expect(statValue(sidebar, "Ward")?.dataset["tone"]).toBe("ward");
-    expect(statValue(sidebar, "ChaosResist")?.dataset["negative"]).toBe("true");
-    expect(statValue(sidebar, "NetLifeRegen")?.dataset["negative"]).toBe("true");
-    expect(statValue(sidebar, "Mana")?.dataset["negative"]).toBe("true");
+    expect([
+      statLabel(sidebar, "Life")?.dataset["tone"],
+      statLabel(sidebar, "Ward")?.dataset["tone"],
+      statValue(sidebar, "Life")?.dataset["tone"],
+      statValue(sidebar, "Ward")?.dataset["tone"],
+    ]).toStrictEqual(["life", "ward", undefined, undefined]);
+    expect([
+      statValue(sidebar, "ChaosResist")?.dataset["negative"],
+      statValue(sidebar, "NetLifeRegen")?.dataset["negative"],
+      statValue(sidebar, "Mana")?.dataset["negative"],
+    ]).toStrictEqual(["true", "true", "true"]);
   });
 });

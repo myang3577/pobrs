@@ -137,4 +137,60 @@ describe(SocketJewelPopover, () => {
     expect(onSetTreeJewel).toHaveBeenCalledWith(7, null);
     expect(screen.queryByRole("complementary", { name: /Jewel socket/u })).toBeNull();
   });
+
+  it("ignores macOS Ctrl+click and contextmenu-during-press so sockets are not unallocated", () => {
+    const onToggleNode = vi.fn<() => void>();
+    render(
+      createElement(TreeCanvas, {
+        allocated: [7],
+        game: "poe1",
+        hasBuild: true,
+        jewelItems: JEWELS,
+        jewelSockets: SOCKETS,
+        onSetTreeJewel: vi.fn<() => void>(),
+        onToggleNode,
+        tree: GRAPH,
+      }),
+    );
+
+    const canvas = screen.getByLabelText("Passive tree");
+    // MacOS Ctrl+click sequence: left mousedown + contextmenu + mouseup with ctrlKey.
+    fireEvent.mouseDown(canvas, { button: 0, clientX: 200, clientY: 300, ctrlKey: true });
+    fireEvent.contextMenu(canvas, { clientX: 200, clientY: 300, ctrlKey: true });
+    fireEvent.mouseUp(canvas, { button: 0, clientX: 200, clientY: 300, ctrlKey: true });
+    expect(onToggleNode).not.toHaveBeenCalled();
+    expect(screen.getByRole("complementary", { name: "Jewel socket Jewel Socket" })).toBeInstanceOf(
+      HTMLElement,
+    );
+
+    // Webview sequence where contextmenu fires between plain button-0 mousedown and mouseup.
+    fireEvent.mouseDown(canvas, { button: 0, clientX: 200, clientY: 300 });
+    fireEvent.contextMenu(canvas, { clientX: 200, clientY: 300 });
+    fireEvent.mouseUp(canvas, { button: 0, clientX: 200, clientY: 300 });
+    expect(onToggleNode).not.toHaveBeenCalled();
+  });
+
+  it("closes the open socket popover when wheel zoom moves the viewport", () => {
+    render(
+      createElement(TreeCanvas, {
+        allocated: [7],
+        game: "poe1",
+        hasBuild: true,
+        jewelItems: JEWELS,
+        jewelSockets: SOCKETS,
+        onSetTreeJewel: vi.fn<() => void>(),
+        onToggleNode: vi.fn<() => void>(),
+        tree: GRAPH,
+      }),
+    );
+
+    const canvas = screen.getByLabelText("Passive tree");
+    fireEvent.contextMenu(canvas, { clientX: 200, clientY: 300 });
+    expect(screen.getByRole("complementary", { name: "Jewel socket Jewel Socket" })).toBeInstanceOf(
+      HTMLElement,
+    );
+
+    fireEvent.wheel(canvas, { clientX: 200, clientY: 300, deltaY: -120 });
+    expect(screen.queryByRole("complementary", { name: /Jewel socket/u })).toBeNull();
+  });
 });

@@ -249,3 +249,123 @@ fn item_skill_without_a_gem_and_lookup_errors() -> TestResult {
     ));
     Ok(())
 }
+
+#[test]
+fn item_skill_colliding_with_gem_name_does_not_shadow_with_gem() -> TestResult {
+    let mut cry_gem = gem("Intimidating Cry", "IntimidatingCry", &["warcry"], false);
+    cry_gem["req_str"] = json!(100);
+    cry_gem["req_int"] = json!(0);
+    let mut item_skill = skill(
+        "CatsStealthTriggeredIntimidatingCry",
+        &json!({"cooldown": 4.0}),
+    );
+    item_skill["name"] = json!("Intimidating Cry");
+    let state = state(
+        Game::Poe1,
+        &[cry_gem],
+        &[
+            skill("IntimidatingCry", &json!({"cost": {"Mana": 16.0}})),
+            item_skill,
+        ],
+    )?;
+    let pick = GemPick {
+        name: "Intimidating Cry",
+        gem_id: None,
+        skill_id: Some("CatsStealthTriggeredIntimidatingCry"),
+    };
+    let tooltip = state.gem_tooltip(Game::Poe1, &pick, 20, 0)?;
+    assert_eq!(tooltip.gem_id, None);
+    assert_eq!(tooltip.skill_id, "CatsStealthTriggeredIntimidatingCry");
+    assert_eq!(tooltip.color, "none");
+    assert_eq!(tooltip.requirements.str, 0);
+    assert_eq!(tooltip.effects.len(), 1);
+    assert_eq!(tooltip.effects[0].cooldown_secs, Some(4.0));
+    assert_eq!(tooltip.effects[0].costs, []);
+    Ok(())
+}
+
+#[test]
+fn level_clamps_zero_and_uses_max_row_for_poe2_stat_sets_and_crit() -> TestResult {
+    let mut meta = spell_skill("MetaCast", 10.0, &[], &json!([]));
+    let mut row8 = meta["levels"][0].clone();
+    row8["level"] = json!(8);
+    row8["level_requirement"] = json!(52);
+    meta["levels"] = json!([meta["levels"][0].clone(), row8]);
+    let set = &mut meta["stat_sets"][0];
+    set["levels"][0]["crit_chance"] = json!(5.0);
+    let mut set_row8 = set["levels"][0].clone();
+    set_row8["level"] = json!(8);
+    set_row8["crit_chance"] = json!(9.5);
+    set_row8["values"] = json!([80.0, 90.0]);
+    set["levels"] = json!([set["levels"][0].clone(), set_row8]);
+
+    let state = state(
+        Game::Poe2,
+        &[gem("Meta Cast", "MetaCast", &["spell"], false)],
+        &[meta],
+    )?;
+
+    let zero = state.gem_tooltip(Game::Poe2, &GemPick::named("Meta Cast"), 0, 0)?;
+    assert_eq!(zero.level, 1);
+    assert_eq!(zero.effects[0].crit_chance, Some(5.0));
+    assert!(zero.effects[0].stat_sets[0].stats.contains(&GemStatValue {
+        stat: "spell_minimum_base_fire_damage".to_owned(),
+        value: 10.0,
+    }));
+
+    let above = state.gem_tooltip(Game::Poe2, &GemPick::named("Meta Cast"), 20, 0)?;
+    assert_eq!(above.level, 20);
+    assert_eq!(above.requirements.level, 52);
+    assert_eq!(above.effects[0].crit_chance, Some(9.5));
+    assert!(above.effects[0].stat_sets[0].stats.contains(&GemStatValue {
+        stat: "spell_minimum_base_fire_damage".to_owned(),
+        value: 80.0,
+    }));
+
+    let extreme = state.gem_tooltip(Game::Poe2, &GemPick::named("Meta Cast"), 99, 0)?;
+    assert_eq!(extreme.level, 40);
+    assert_eq!(extreme.effects[0].crit_chance, Some(9.5));
+    Ok(())
+}
+
+#[test]
+fn costs_follow_upstream_resource_order_and_skip_supports() -> TestResult {
+    let active = skill(
+        "MultiCost",
+        &json!({
+            "cost": {
+                "Zeta": 1.0,
+                "Soul": 20.0,
+                "Rage": 5.0,
+                "ES": 10.0,
+                "Life": 12.0,
+                "Mana": 15.0,
+                "Alpha": 2.0,
+            }
+        }),
+    );
+    let sup = support("CostSupport", &json!({"cost": {"Mana": 99.0}}));
+    let state = state(
+        Game::Poe1,
+        &[
+            gem("Multi Cost", "MultiCost", &["spell"], false),
+            gem("Cost Support", "CostSupport", &["support"], true),
+        ],
+        &[active, sup],
+    )?;
+
+    let active_tip = state.gem_tooltip(Game::Poe1, &GemPick::named("Multi Cost"), 20, 0)?;
+    let resources: Vec<_> = active_tip.effects[0]
+        .costs
+        .iter()
+        .map(|cost| cost.resource.as_str())
+        .collect();
+    assert_eq!(
+        resources,
+        ["Mana", "Life", "ES", "Rage", "Soul", "Alpha", "Zeta"]
+    );
+
+    let sup_tip = state.gem_tooltip(Game::Poe1, &GemPick::named("Cost Support"), 20, 0)?;
+    assert_eq!(sup_tip.effects[0].costs, []);
+    Ok(())
+}

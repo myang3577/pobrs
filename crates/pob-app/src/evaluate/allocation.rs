@@ -94,7 +94,7 @@ fn weapon_set_counts(
     WeaponSetPointCounts {
         set1: used(1),
         set2: used(2),
-        max: POE2_QUEST_POINTS + point_stat(output, "PassivePointsToWeaponSetPoints"),
+        max: POE2_QUEST_POINTS.saturating_add(point_stat(output, "PassivePointsToWeaponSetPoints")),
     }
 }
 
@@ -146,9 +146,15 @@ pub fn allocation_counts(
     counts.max_ascendancy = MAX_ASCENDANCY_POINTS;
     counts.budget_points = counts.points;
     match doc.game {
-        Game::Poe1 => counts.max_points = LEVEL_POINTS + POE1_QUEST_POINTS + extra,
+        Game::Poe1 => {
+            counts.max_points = LEVEL_POINTS
+                .saturating_add(POE1_QUEST_POINTS)
+                .saturating_add(extra);
+        }
         Game::Poe2 => {
-            counts.max_points = LEVEL_POINTS + POE2_QUEST_POINTS + extra;
+            counts.max_points = LEVEL_POINTS
+                .saturating_add(POE2_QUEST_POINTS)
+                .saturating_add(extra);
             let sets = weapon_set_counts(spec, &seen, output);
             counts.budget_points = counts.points.saturating_sub(sets.set1.min(sets.set2));
             counts.weapon_sets = Some(sets);

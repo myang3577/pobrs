@@ -229,3 +229,32 @@ fn exported_xml_keeps_the_edited_skill_part() -> Result<(), Failure> {
     assert!(exported.contains("skillPart=\"2\""), "{exported}");
     Ok(())
 }
+
+#[test]
+fn item_skill_with_colliding_gem_name_skips_gem_color_fallback() -> Result<(), Failure> {
+    let mut game_bundle = bundle(Game::Poe1)?;
+    let mut cry_gem = gem("Intimidating Cry", false, [100, 0, 0], 20);
+    cry_gem["granted_effect_id"] = json!("IntimidatingCry");
+    let mut item_skill = skill("CatsStealthTriggeredIntimidatingCry", 0);
+    item_skill["name"] = json!("Intimidating Cry");
+    game_bundle.data = serde_json::from_value(json!({
+        "game": "poe1", "upstream_commit": "test", "bases": [],
+        "gems": [cry_gem],
+        "skills": [skill("IntimidatingCry", 0), item_skill],
+    }))?;
+    let item_spec = GemSpec {
+        name_spec: "Intimidating Cry".to_owned(),
+        gem_id: None,
+        skill_id: Some("CatsStealthTriggeredIntimidatingCry".to_owned()),
+        ..GemSpec::default()
+    };
+    let gem_spec = GemSpec {
+        name_spec: "Intimidating Cry".to_owned(),
+        gem_id: None,
+        skill_id: Some("IntimidatingCry".to_owned()),
+        ..GemSpec::default()
+    };
+    assert_eq!(gem_spec_color(&game_bundle.data, &item_spec), None);
+    assert_eq!(gem_spec_color(&game_bundle.data, &gem_spec), Some("str"));
+    Ok(())
+}

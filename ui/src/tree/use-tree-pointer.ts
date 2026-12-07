@@ -81,6 +81,8 @@ interface TreePointerOptions {
   readonly onNodeClick: (nodeId: number) => void;
   /** Called when the user right-clicks a node. Returning `true` suppresses the browser menu. */
   readonly onNodeContextMenu?: ((node: TreeNodeView, point: Point) => boolean) | undefined;
+  /** Called when wheel zoom or drag pan moves the canvas viewport. */
+  readonly onViewportChange?: (() => void) | undefined;
 }
 
 interface WheelZoomOptions {
@@ -115,29 +117,80 @@ function attachWheelZoom({
   };
 }
 
+interface PressState {
+  contextMenu: boolean;
+  dragFrom: Point | undefined;
+  pressedAt: Point | undefined;
+}
+
+function clearPress(press: PressState): void {
+  press.dragFrom = undefined;
+  press.pressedAt = undefined;
+  press.contextMenu = false;
+}
+
+function nodeAtPoint(options: TreePointerOptions, point: Point): TreeNodeView | undefined {
+  return findNodeAt(options.nodes, {
+    nodeRadii: options.nodeRadii,
+    point,
+    skipHiddenClassStarts: options.skipHiddenClassStarts,
+    view: options.view,
+  });
+}
+
+function handlePointerUp(
+  event: CanvasMouseEvent,
+  press: PressState,
+  options: TreePointerOptions,
+): void {
+  const { contextMenu, pressedAt } = press;
+  clearPress(press);
+  const point = localPoint(event);
+  if (pressedAt === undefined || contextMenu || event.ctrlKey || !isClick(pressedAt, point)) {
+    return;
+  }
+  const node = nodeAtPoint(options, point);
+  if (node !== undefined) {
+    options.onNodeClick(node.id);
+  }
+}
+
+function handlePointerContextMenu(
+  event: CanvasMouseEvent,
+  press: PressState,
+  options: TreePointerOptions,
+): void {
+  clearPress(press);
+  press.contextMenu = true;
+  if (options.onNodeContextMenu === undefined) {
+    return;
+  }
+  const point = localPoint(event);
+  const node = nodeAtPoint(options, point);
+  if (node !== undefined && options.onNodeContextMenu(node, point)) {
+    event.preventDefault();
+  }
+}
+
 /**
  * Pan with a drag, zoom smoothly with a non-passive wheel listener, track the node under the
  * pointer, and report a click on a node. A drag does not click.
  */
-function useTreePointer({
-  canvasRef,
-  nodes,
-  nodeRadii,
-  skipHiddenClassStarts,
-  fit,
-  view,
-  setView,
-  onNodeClick,
-  onNodeContextMenu,
-}: TreePointerOptions): TreePointer {
-  const dragFrom = useRef<Point | undefined>(undefined);
-  const pressedAt = useRef<Point | undefined>(undefined);
+function useTreePointer(options: TreePointerOptions): TreePointer {
+  const { canvasRef, fit, setView, onViewportChange } = options;
+  const pressRef = useRef<PressState>({
+    contextMenu: false,
+    dragFrom: undefined,
+    pressedAt: undefined,
+  });
   const fitRef = useRef(fit);
+  const onViewportChangeRef = useRef(onViewportChange);
   const [hover, setHover] = useState<Hover>();
 
   useEffect(() => {
     fitRef.current = fit;
-  }, [fit]);
+    onViewportChangeRef.current = onViewportChange;
+  }, [fit, onViewportChange]);
 
   useEffect(
     () =>
@@ -146,6 +199,7 @@ function useTreePointer({
         fitRef,
         onZoom: () => {
           setHover(undefined);
+          onViewportChangeRef.current?.();
         },
         setView,
       }),
@@ -154,59 +208,38 @@ function useTreePointer({
 
   function onMouseMove(event: CanvasMouseEvent): void {
     const point = localPoint(event);
-    if (dragFrom.current !== undefined) {
-      const from = dragFrom.current;
-      dragFrom.current = point;
-      setView((prev) => panBy(prev ?? fitRef.current, from, point));
+    const { dragFrom } = pressRef.current;
+    if (dragFrom !== undefined) {
+      pressRef.current.dragFrom = point;
+      onViewportChangeRef.current?.();
+      setView((prev) => panBy(prev ?? fitRef.current, dragFrom, point));
       setHover(undefined);
       return;
     }
-    const node = findNodeAt(nodes, { nodeRadii, point, skipHiddenClassStarts, view });
+    const node = nodeAtPoint(options, point);
     setHover(node && { node, point });
-  }
-
-  function onMouseUp(event: CanvasMouseEvent): void {
-    dragFrom.current = undefined;
-    const from = pressedAt.current;
-    pressedAt.current = undefined;
-    const point = localPoint(event);
-    if (from === undefined || !isClick(from, point)) {
-      return;
-    }
-    const node = findNodeAt(nodes, { nodeRadii, point, skipHiddenClassStarts, view });
-    if (node !== undefined) {
-      onNodeClick(node.id);
-    }
-  }
-
-  function onContextMenu(event: CanvasMouseEvent): void {
-    if (onNodeContextMenu === undefined) {
-      return;
-    }
-    const point = localPoint(event);
-    const node = findNodeAt(nodes, { nodeRadii, point, skipHiddenClassStarts, view });
-    if (node !== undefined && onNodeContextMenu(node, point)) {
-      event.preventDefault();
-    }
   }
 
   return {
     handlers: {
-      onContextMenu,
+      onContextMenu: (event) => {
+        handlePointerContextMenu(event, pressRef.current, options);
+      },
       onMouseDown: (event) => {
-        if (event.button !== 0) {
+        if (event.button !== 0 || event.ctrlKey) {
           return;
         }
-        pressedAt.current = localPoint(event);
-        dragFrom.current = pressedAt.current;
+        const point = localPoint(event);
+        pressRef.current = { contextMenu: false, dragFrom: point, pressedAt: point };
       },
       onMouseLeave: () => {
-        dragFrom.current = undefined;
-        pressedAt.current = undefined;
+        clearPress(pressRef.current);
         setHover(undefined);
       },
       onMouseMove,
-      onMouseUp,
+      onMouseUp: (event) => {
+        handlePointerUp(event, pressRef.current, options);
+      },
     },
     hover,
   };

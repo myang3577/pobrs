@@ -210,6 +210,17 @@ fn preview_mastery_effect_reports_deltas_without_mutating_the_build() -> TestRes
 }
 
 #[test]
+fn preview_mastery_effect_same_active_effect_short_circuits_empty() -> TestResult {
+    let state = mastery_state()?;
+    let preview = state.preview_mastery_effect(3, 102)?;
+    assert_eq!(preview.node_id, 3);
+    assert!(preview.allocated);
+    assert_eq!(preview.removed_nodes, [] as [u32; 0]);
+    assert_eq!(preview.deltas, []);
+    Ok(())
+}
+
+#[test]
 fn preview_mastery_effect_rejects_invalid_targets() -> TestResult {
     let state = mastery_state()?;
     assert!(matches!(
@@ -232,6 +243,12 @@ fn preview_mastery_effect_rejects_invalid_targets() -> TestResult {
     assert!(matches!(
         AppState::new().preview_mastery_effect(3, 101),
         Err(AppError::NoActiveBuild)
+    ));
+    let mut no_bundle = AppState::new();
+    no_bundle.import_build(MASTERY_BUILD)?;
+    assert!(matches!(
+        no_bundle.preview_mastery_effect(3, 101),
+        Err(AppError::BundleNotLoaded(_))
     ));
     Ok(())
 }

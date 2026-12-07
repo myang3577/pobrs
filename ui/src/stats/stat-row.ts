@@ -43,6 +43,8 @@ interface StatRow {
   readonly positiveOnly?: boolean;
   /** Show only when the value is non-zero (positive or negative). */
   readonly nonZeroOnly?: boolean;
+  /** Optional visibility predicate evaluated against the full stat map. */
+  readonly showWhen?: (stats: StatMap) => boolean;
   /** Mark the row as capped or uncapped by its resistance value. */
   readonly resist?: boolean;
   /** Semantic PoB color tone for this stat. */
@@ -101,6 +103,9 @@ function isNonZero(value: number | null | undefined): value is number {
 
 function isShown(candidate: StatRow, game: Game, stats: StatMap): boolean {
   if ((candidate.game ?? game) !== game) {
+    return false;
+  }
+  if (candidate.showWhen !== undefined && !candidate.showWhen(stats)) {
     return false;
   }
   const value = stats[resolvedKey(stats, candidate)];

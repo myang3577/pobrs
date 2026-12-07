@@ -77,11 +77,18 @@ function assetUrl(game: Game, relativePath: string, version?: string): string {
  * Returns `export_hash ?? upstream_commit` on initial load, `{token}-{revision}` after an
  * in-session data reload, or `undefined` when neither is present.
  */
+function manifestVersionToken(manifest: GameAssetManifest | undefined): string {
+  if (manifest?.export_hash !== undefined && manifest.export_hash !== "") {
+    return manifest.export_hash;
+  }
+  return manifest?.upstream_commit ?? "";
+}
+
 function assetVersion(
   manifest: GameAssetManifest | undefined,
   revision = INITIAL_REVISION,
 ): string | undefined {
-  const token = manifest?.export_hash ?? manifest?.upstream_commit ?? "";
+  const token = manifestVersionToken(manifest);
   if (revision > INITIAL_REVISION) {
     if (token !== "") {
       return `${token}-${revision}`;

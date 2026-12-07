@@ -88,11 +88,12 @@ function StatRows({
             data-stat={stat.key}
             data-tone={stat.tone}
           >
-            <dt>{renderRowLabel({ key: stat.key, label, selected }, selection)}</dt>
+            <dt data-tone={stat.tone}>
+              {renderRowLabel({ key: stat.key, label, selected }, selection)}
+            </dt>
             <dd
               data-cap={capState(stats, stat)}
               data-negative={dataFlag(isNegativeStat(stats, stat))}
-              data-tone={stat.tone}
               title={statTooltip(stats, stat, compact)}
             >
               {statText(stats, stat, compact)}
