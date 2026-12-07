@@ -54,8 +54,8 @@ Measure each development loop separately:
      `transform`, `import`, and `tests` shares.
    - `CI=1 task test:e2e` — check Playwright wall time and worker utilization.
    - `cargo test --workspace --locked` (cold debug vs. warm incremental).
-   - `repoctl check` (or `task lint`) — note slowest static checks (`clippy`, `jscpd`, `oxlint`,
-     `tsc`, `knip`).
+   - `task lint` (builds `ui/dist` then runs `repoctl check`) — note slowest static checks (`clippy`,
+     `jscpd`, `oxlint`, `tsc`, `knip`).
 
 ### 2. Data Export (`export`)
 
@@ -80,15 +80,26 @@ game). Measure:
    `tree_view::tree_graph_view(&bundle.tree)` + `serde_json::to_vec` size and time.
 2. **Import and calculation**:
    - `import_build_input(&xml)` (XML parse only).
-   - `evaluate_build(&doc, &bundle)` — 1st uncached (lazy regex + timeless LUT init) vs. 10-iter
-     warm uncached average.
+   - `evaluate_build(&doc, &bundle)` — 1st uncached (lazy mod-parser index, regex, and timeless LUT
+     init) vs. 10-iter warm uncached average; isolate cold vs. warm `parse_mod` if the first calc
+     dominates.
    - `AppState::evaluate_active_build()` (cache hit check).
-3. **Interactive edit and hover IPC**:
+   - For quick corpus-wide timings, run:
+
+     ```sh
+     cargo run --release --locked -p pob-parity -- bench \
+       --corpus ../pobrs-parity \
+       --data src-tauri/resources/data \
+       --interactive --node-power
+     ```
+
+3. **Interactive edit, hover, and batch-ranking IPC**:
    - `build_view::build_view(...)` + `serde_json::to_vec` size and time (this runs on every single
      user edit; watch for uncached per-item or per-skill work).
    - `passive_tree_annotations(doc, bundle)`.
    - `preview_node_toggle` (allocated and unallocated), `preview_equip_item`.
-   - `compute_node_power` (cold and cached) with candidate count.
+   - Batch evaluation loops: `compute_node_power`, `rank_anoints`, and `rank_uniques_for_slot`
+     (cold and cached, with candidate count) — these amplify per-evaluation setup overhead.
 4. **CPU sampling (macOS)**: When a Rust function dominates, run `sample <pid> 5` or `xcrun xctrace`
    on a release binary built with `CARGO_PROFILE_RELEASE_DEBUG=true` to inspect hot frames.
 
