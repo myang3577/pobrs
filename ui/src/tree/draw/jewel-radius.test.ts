@@ -1,3 +1,5 @@
+// @vitest-environment jsdom
+
 // The jewel socket view has `null` for an empty socket.
 /* oxlint-disable unicorn/no-null */
 

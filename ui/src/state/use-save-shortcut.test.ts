@@ -1,3 +1,5 @@
+// @vitest-environment jsdom
+
 // Test bodies read as one sequence of user steps.
 /* oxlint-disable eslint/no-magic-numbers */
 

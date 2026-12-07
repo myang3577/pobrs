@@ -1,3 +1,5 @@
+// @vitest-environment jsdom
+
 // Counts read clearer as literals.
 /* oxlint-disable eslint/no-magic-numbers */
 

@@ -1,3 +1,5 @@
+// @vitest-environment jsdom
+
 // Zoom factors, pan points, and queued values read clearer as literals.
 /* oxlint-disable eslint/no-magic-numbers */
 
