@@ -58,16 +58,32 @@ describe("skill group controls", () => {
     });
   });
 
-  it("pastes a copied group with Ctrl+V outside text fields only", async () => {
+  it("pastes a copied group with Ctrl+V outside text fields and allows checkbox focus", async () => {
     const client = await openSkills();
     const text = "Label: Pasted\r\nCleave 20/0  1\r\n";
     fireEvent.paste(screen.getByLabelText("New group label"), {
       clipboardData: { getData: () => text },
     });
-    fireEvent.paste(document.body, { clipboardData: { getData: () => text } });
+    const checkbox = screen.getByRole("checkbox", { name: "Enable gem Cleave" });
+    fireEvent.paste(checkbox, { clipboardData: { getData: () => text } });
     await vi.waitFor(async () => {
       await expect(groupLabels(client)).resolves.toStrictEqual(["Main", "Pasted"]);
     });
+  });
+
+  it("ignores Ctrl+V skill group paste while a modal dialog is open", async () => {
+    const client = await openSkills();
+    const dialog = document.createElement("div");
+    dialog.setAttribute("role", "dialog");
+    document.body.append(dialog);
+    try {
+      fireEvent.paste(document.body, {
+        clipboardData: { getData: () => "Label: Blocked\r\nCleave 20/0  1\r\n" },
+      });
+      await expect(groupLabels(client)).resolves.toStrictEqual(["Main"]);
+    } finally {
+      dialog.remove();
+    }
   });
 
   it("copies the group as upstream skill text", async () => {

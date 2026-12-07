@@ -44,12 +44,19 @@ function itemTemplate(base: BaseItemOption, rarity: Rarity): string {
   return lines.join("\n");
 }
 
-/** Slots to compare for a hovered base: its default slot and the sibling slots that accept it. */
-function baseCompareSlots(game: Game, base: BaseItemOption): readonly string[] {
+/** Slots to compare for a hovered base: its active default slot and matching sibling slots. */
+function baseCompareSlots(
+  game: Game,
+  base: BaseItemOption,
+  useSecondWeaponSet = false,
+): readonly string[] {
   const item = { base_name: base.name, item_type: base.item_type };
-  return pickerCompareSlots(game, base.default_slot, (slot) =>
-    catalogItemMatchesSlot(game, slot, item),
-  );
+  return pickerCompareSlots({
+    accepts: (slot) => catalogItemMatchesSlot(game, slot, item),
+    defaultSlot: base.default_slot,
+    game,
+    useSecondWeaponSet,
+  });
 }
 
 export { RARITIES, baseCompareSlots, filterBases, itemTemplate, itemTypesOf };

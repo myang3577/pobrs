@@ -154,6 +154,8 @@ function ItemsTab(props: ItemsTabProps): JSX.Element {
       <EquipCustomItemForm
         buildRevision={buildRevision}
         game={view.activeGame}
+        items={view.items}
+        useSecondWeaponSet={build?.use_second_weapon_set ?? false}
         loaded={loaded}
         listBaseItems={listBaseItems}
         listUniques={listUniques}
@@ -205,6 +207,7 @@ function ItemsTab(props: ItemsTabProps): JSX.Element {
         loaded={loaded}
         allItems={view.allItems}
         jewelSockets={build?.jewel_sockets ?? []}
+        useSecondWeaponSet={build?.use_second_weapon_set ?? false}
         tree={props.tree}
         listBaseItems={listBaseItems}
         availableItemAffixes={props.availableItemAffixes}

@@ -156,28 +156,50 @@ function effectiveUniqueSlot(
 /** The fields of a unique that pick its comparison slots. */
 type UniqueSlotSource = Pick<UniqueItemOption, "base_name" | "default_slot" | "item_type">;
 
+interface UniqueCompareTarget {
+  readonly targetSlot: string;
+  readonly useSecondWeaponSet?: boolean | undefined;
+}
+
+function unpackCompareTarget(target: string | UniqueCompareTarget): {
+  readonly targetSlot: string;
+  readonly useSecondWeaponSet: boolean;
+} {
+  if (typeof target === "string") {
+    return { targetSlot: target, useSecondWeaponSet: false };
+  }
+  return {
+    targetSlot: target.targetSlot,
+    useSecondWeaponSet: target.useSecondWeaponSet ?? false,
+  };
+}
+
 /**
- * Slots to compare for a previewed unique: the target slot override, else the default slot and
- * its sibling slots, such as both rings.
+ * Slots to compare for a previewed unique: the target slot override, else the active default slot
+ * and its sibling slots, such as both rings or both active weapons.
  */
 function uniqueCompareSlots(
   game: Game,
-  targetSlot: string,
+  target: string | UniqueCompareTarget,
   unique: UniqueSlotSource | undefined,
 ): readonly string[] {
   if (unique === undefined) {
     return [];
   }
+  const { targetSlot, useSecondWeaponSet } = unpackCompareTarget(target);
   const slot = effectiveUniqueSlot(game, targetSlot, unique.default_slot);
   if (slot === null) {
     return [];
   }
-  if (slot !== unique.default_slot) {
+  if (isEquipSlot(game, targetSlot)) {
     return [slot];
   }
-  return pickerCompareSlots(game, slot, (candidate) =>
-    catalogItemMatchesSlot(game, candidate, unique),
-  );
+  return pickerCompareSlots({
+    accepts: (candidate) => catalogItemMatchesSlot(game, candidate, unique),
+    defaultSlot: slot,
+    game,
+    useSecondWeaponSet,
+  });
 }
 
 /** Infers the ranking target slot from an explicit override or a single-slot match set. */

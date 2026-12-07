@@ -3,7 +3,7 @@
 
 // Props carry readonly unique option arrays.
 
-import type { Game, UniqueItemOption, UniqueRankEntry } from "../../../backend/types";
+import type { Game, ItemView, UniqueItemOption, UniqueRankEntry } from "../../../backend/types";
 import {
   effectiveUniqueSlot,
   filterUniques,
@@ -38,6 +38,8 @@ interface UniquePickerActions {
 interface UniqueItemPickerProps extends UniquePickerActions {
   readonly buildRevision: number;
   readonly game: Game;
+  readonly items?: readonly ItemView[] | undefined;
+  readonly useSecondWeaponSet?: boolean | undefined;
   readonly uniques: GameList<UniqueItemOption>;
 }
 
@@ -79,6 +81,8 @@ const INITIAL_FILTER: UniqueFilterState = {
 function UniqueItemPicker({
   buildRevision,
   game,
+  items,
+  useSecondWeaponSet = false,
   uniques,
   onPreviewEquip,
   onPick,
@@ -110,9 +114,10 @@ function UniqueItemPicker({
   });
   const rows = displayedRowsOf(filter.rankEnabled, ranking.result, matches);
   const diffs = useItemDiffSections(onPreviewEquip, {
+    items,
     rawText: preview?.raw,
     revision: buildRevision,
-    slots: uniqueCompareSlots(game, filter.targetSlot, preview),
+    slots: uniqueCompareSlots(game, { targetSlot: filter.targetSlot, useSecondWeaponSet }, preview),
   });
 
   return (

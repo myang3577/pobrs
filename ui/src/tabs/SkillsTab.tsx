@@ -17,6 +17,7 @@ import { useGameList } from "./use-game-list";
 import { useMemo } from "react";
 
 interface SkillsTabProps {
+  readonly assetRevision?: number | undefined;
   readonly build: BuildView | undefined;
   readonly game: Game;
   /** Whether the game data of `game` is loaded. */
@@ -31,6 +32,7 @@ interface SkillsTabProps {
 
 /** Skill groups of the active skill set with add, paste, order, delete, and add gem controls. */
 function SkillsTab({
+  assetRevision,
   build,
   game,
   loaded,
@@ -60,8 +62,10 @@ function SkillsTab({
       />
       <AddSkillGroupForm canEdit={build !== undefined} onAddGroup={edits.handleAddSkillGroup} />
       <SkillGroupList
+        assetRevision={assetRevision}
         build={build}
         game={game}
+        loaded={loaded}
         gems={gems}
         ranker={ranker}
         edits={edits}

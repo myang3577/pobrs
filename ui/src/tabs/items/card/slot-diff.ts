@@ -47,37 +47,67 @@ function equipDiffSections(
   });
 }
 
-/** The slot family: `Ring 2` is in `Ring`, `Flask 4` is in `Flask`, `Belt` is in `Belt`. */
+/** Titles of equipped items keyed by slot, for `(replacing …)` diff headings. */
+function equippedTitlesBySlot(
+  items: readonly { readonly slot: string; readonly title: string }[] | undefined,
+): ReadonlyMap<string, string> {
+  if (items === undefined || items.length === NO_DELTAS) {
+    return NO_REPLACED;
+  }
+  return new Map(items.map((item) => [item.slot, item.title]));
+}
+
+/** The slot family: `Ring 2` is in `Ring`, `Weapon 1 Swap` is in `Weapon`, `Belt` is in `Belt`. */
 function slotFamily(slot: string): string {
-  return slot.replace(/ \d+$/u, "");
+  return slot.replace(/ \d+(?: Swap)?$/u, "");
+}
+
+/** Whether `slot` belongs to the inactive weapon set. */
+function isInactiveWeaponSlot(slot: string, useSecondWeaponSet = false): boolean {
+  if (useSecondWeaponSet) {
+    return slot === "Weapon 1" || slot === "Weapon 2";
+  }
+  return slot.endsWith(" Swap");
 }
 
 /** Slots that PoB hides by default: the inactive weapon set and the optional third ring. */
-function isOptionalCompareSlot(slot: string): boolean {
-  return slot.endsWith(" Swap") || slot === "Ring 3";
+function isOptionalCompareSlot(slot: string, useSecondWeaponSet = false): boolean {
+  return isInactiveWeaponSlot(slot, useSecondWeaponSet) || slot === "Ring 3";
+}
+
+function activeDefaultSlot(defaultSlot: string, useSecondWeaponSet: boolean): string {
+  if (useSecondWeaponSet && (defaultSlot === "Weapon 1" || defaultSlot === "Weapon 2")) {
+    return `${defaultSlot} Swap`;
+  }
+  return defaultSlot;
+}
+
+interface CompareSlotsQuery {
+  readonly accepts: (slot: string) => boolean;
+  readonly defaultSlot: string | null;
+  readonly game: Game;
+  readonly useSecondWeaponSet?: boolean | undefined;
 }
 
 /**
- * Slots to compare for a catalog item: its default slot and the other shown slots of the same
- * family that accept it, such as both rings, all flasks, or both weapons for a one-handed weapon.
+ * Slots to compare for a catalog item: its active default slot and the other shown slots of the
+ * same family that accept it, such as both rings, all flasks, or both active weapons.
  */
-function pickerCompareSlots(
-  game: Game,
-  defaultSlot: string | null,
-  accepts: (slot: string) => boolean,
-): readonly string[] {
-  if (defaultSlot === null) {
+function pickerCompareSlots(query: CompareSlotsQuery): readonly string[] {
+  if (query.defaultSlot === null) {
     return [];
   }
-  const family = slotFamily(defaultSlot);
-  const siblings = slotsForGame(game).filter(
+  const useSwap = query.useSecondWeaponSet ?? false;
+  const primary = activeDefaultSlot(query.defaultSlot, useSwap);
+  const family = slotFamily(primary);
+  const siblings = slotsForGame(query.game).filter(
     (slot) =>
-      slot !== defaultSlot &&
+      slot !== primary &&
       slotFamily(slot) === family &&
-      !isOptionalCompareSlot(slot) &&
-      accepts(slot),
+      !isOptionalCompareSlot(slot, useSwap) &&
+      query.accepts(slot),
   );
-  return [defaultSlot, ...siblings].slice(FIRST, MAX_COMPARE_SLOTS);
+  return [primary, ...siblings].slice(FIRST, MAX_COMPARE_SLOTS);
 }
 
 /** Whether any section of `diffs` has a stat change to show. */
@@ -88,7 +118,9 @@ function hasDiffs(diffs: readonly ItemSlotDiff[] | undefined): diffs is readonly
 export {
   MAX_COMPARE_SLOTS,
   equipDiffSections,
+  equippedTitlesBySlot,
   hasDiffs,
+  isInactiveWeaponSlot,
   isOptionalCompareSlot,
   pickerCompareSlots,
 };

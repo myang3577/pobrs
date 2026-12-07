@@ -40,6 +40,7 @@ interface ItemPoolProps extends Omit<
   readonly game: Game;
   readonly allItems: readonly BuildItemView[];
   readonly jewelSockets: readonly TreeJewelSocketView[];
+  readonly useSecondWeaponSet?: boolean | undefined;
   readonly canEdit: boolean;
   readonly clusterCrafter?:
     | {

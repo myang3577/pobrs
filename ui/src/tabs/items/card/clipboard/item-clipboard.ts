@@ -2,6 +2,7 @@
 
 import { parseItemDisplay } from "../item-display";
 import { useEffect } from "react";
+import { writeClipboardText } from "../../../../shared/clipboard";
 
 interface CopyTarget {
   hovered: string | undefined;
@@ -72,21 +73,19 @@ const ITEM_HEADER = /^(?:Rarity|Item Class):/mu;
 const SECTION_SEPARATOR = /^-{8}$/mu;
 const MIN_ITEM_LINES = 2;
 
+/** Item text with Windows line endings removed, as the item parser expects. */
+function normalizeItemText(text: string): string {
+  return text.replaceAll(/\r\n?/gu, "\n").trim();
+}
+
 /** Whether pasted text looks like Path of Exile item text. */
 function looksLikeItemText(text: string): boolean {
-  const lines = text
-    .trim()
-    .split(/\r?\n/u)
-    .filter((line) => line.trim() !== "");
+  const normalized = normalizeItemText(text);
+  const lines = normalized.split("\n").filter((line) => line.trim() !== "");
   if (lines.length < MIN_ITEM_LINES) {
     return false;
   }
-  return ITEM_HEADER.test(text) || SECTION_SEPARATOR.test(text);
-}
-
-/** Item text with Windows line endings removed, as the item parser expects. */
-function normalizeItemText(text: string): string {
-  return text.replaceAll("\r\n", "\n").trim();
+  return ITEM_HEADER.test(normalized) || SECTION_SEPARATOR.test(normalized);
 }
 
 /** The display name of item text, for status messages. */
@@ -100,15 +99,7 @@ function itemDisplayName(raw: string): string {
 
 /** Writes item text to the system clipboard. Resolves to whether the write succeeded. */
 async function writeItemText(raw: string): Promise<boolean> {
-  if (typeof navigator.clipboard?.writeText !== "function") {
-    return false;
-  }
-  try {
-    await navigator.clipboard.writeText(raw);
-    return true;
-  } catch {
-    return false;
-  }
+  return writeClipboardText(raw);
 }
 
 export {

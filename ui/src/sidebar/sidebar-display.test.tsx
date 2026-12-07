@@ -167,6 +167,23 @@ describe("sidebar recovery, leech, costs, DoT, and burst rows", () => {
     expect(statRow(single, "FullDotDPS")).toBeUndefined();
   });
 
+  it.each([
+    "BurningGroundDPS",
+    "CausticGroundDPS",
+    "MirageBurningGroundDPS",
+    "MirageCausticGroundDPS",
+    "TotalIgniteDPS",
+  ])("hides TotalDotDPS when it equals single DoT stat %s", (statKey) => {
+    const singleDotDps = 4000;
+    const sidebar = renderWithStats(
+      Object.fromEntries([
+        [statKey, singleDotDps],
+        ["TotalDotDPS", singleDotDps],
+      ]),
+    );
+    expect(statRow(sidebar, "TotalDotDPS")).toBeUndefined();
+  });
+
   it("shows stacked poison, combined multi-DoT, and capped FullDotDPS when distinct", () => {
     const multi = renderWithStats({
       BleedDPS: 2000,

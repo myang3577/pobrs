@@ -1,9 +1,9 @@
 // Inline handlers and props are idiomatic React. Memoizing each one adds code, not speed.
 /* oxlint-disable eslint/no-magic-numbers, react-perf/jsx-no-new-function-as-prop */
-/* oxlint-disable typescript/no-deprecated */
 
 import { useEffect, useState } from "react";
 import type { JSX } from "react";
+import { writeClipboardText } from "../shared/clipboard";
 
 const COPIED_RESET_MS = 2000;
 
@@ -29,57 +29,11 @@ function copyText(status: CopyStatus): string {
   return "Copy";
 }
 
-function createHiddenTextarea(text: string): HTMLTextAreaElement {
-  const textarea = document.createElement("textarea");
-  textarea.value = text;
-  textarea.setAttribute("readonly", "");
-  textarea.style.position = "fixed";
-  textarea.style.opacity = "0";
-  document.body.append(textarea);
-  textarea.select();
-  return textarea;
-}
-
-function activeHtmlElement(): HTMLElement | undefined {
-  if (document.activeElement instanceof HTMLElement) {
-    return document.activeElement;
-  }
-  return undefined;
-}
-
 function nextCopyStatus(copied: boolean): CopyStatus {
   if (copied) {
     return "copied";
   }
   return "failed";
-}
-
-function legacyCopy(text: string): boolean {
-  if (typeof document.execCommand !== "function") {
-    return false;
-  }
-  const previousFocus = activeHtmlElement();
-  const textarea = createHiddenTextarea(text);
-  try {
-    return document.execCommand("copy");
-  } finally {
-    textarea.remove();
-    if (previousFocus !== undefined && previousFocus.isConnected) {
-      previousFocus.focus();
-    }
-  }
-}
-
-async function writeClipboard(text: string): Promise<boolean> {
-  if (typeof navigator.clipboard?.writeText === "function") {
-    try {
-      await navigator.clipboard.writeText(text);
-      return true;
-    } catch {
-      // Fall back to execCommand when Clipboard API rejects at runtime (e.g. WKWebView).
-    }
-  }
-  return legacyCopy(text);
 }
 
 /** Copies `text` to the clipboard and shows `Copied!` for a short time. */
@@ -103,7 +57,7 @@ function CopyButton({ label, text }: CopyButtonProps): JSX.Element {
   async function copy(): Promise<void> {
     let copied = false;
     try {
-      copied = await writeClipboard(text);
+      copied = await writeClipboardText(text);
     } catch {
       copied = false;
     }

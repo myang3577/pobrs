@@ -187,4 +187,20 @@ describe("tree reset", () => {
     const restored = await client.undoBuild();
     expect(restored.allocated_nodes).toStrictEqual(before.allocated_nodes);
   });
+
+  it("clears armed Reset Tree confirmation when switching tree specs", async () => {
+    installFakeCanvas();
+    await renderLoadedPoe1();
+    openTab("Tree");
+    fireEvent.click(await screen.findByRole("button", { name: "Reset Tree" }));
+    expect(screen.getByRole("button", { name: "Confirm reset tree" })).toBeInstanceOf(
+      HTMLButtonElement,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "New Tree Spec" }));
+    await vi.waitFor(() => {
+      expect(screen.queryByRole("button", { name: "Confirm reset tree" })).toBeNull();
+    });
+    expect(screen.getByRole("button", { name: "Reset Tree" })).toBeInstanceOf(HTMLButtonElement);
+  });
 });

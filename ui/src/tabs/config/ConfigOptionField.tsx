@@ -39,6 +39,18 @@ function SelectOptionField({ option, value, onChange }: ConfigOptionFieldProps):
   );
 }
 
+function numericInputValue(name: string, value: string | undefined): string {
+  if (name === "conditionStationary") {
+    if (value === "true") {
+      return "1";
+    }
+    if (value === "false") {
+      return "";
+    }
+  }
+  return value ?? "";
+}
+
 /** One dedicated boolean, select, or clearable numeric config option control. */
 function ConfigOptionField({
   option,
@@ -65,7 +77,7 @@ function ConfigOptionField({
       </label>
     );
   }
-  const saved = value ?? "";
+  const saved = numericInputValue(option.name, value);
   return (
     <div className="field">
       <span>{option.label}</span>

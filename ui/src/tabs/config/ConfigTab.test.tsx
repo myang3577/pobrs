@@ -15,7 +15,9 @@ import {
   renderApp,
 } from "../../testing/test-support";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
+import type { ConfigOption } from "./config-options";
+import { ConfigOptionField } from "./ConfigOptionField";
 import { createIpcClient } from "../../backend/ipc";
 import { demoBuild } from "../../backend/mock-demo";
 import { parseBuildView } from "../../backend/validate/build-view";
@@ -206,6 +208,15 @@ describe("config tab parity controls", () => {
   });
 });
 
+const STATIONARY_OPTION: ConfigOption = {
+  games: ["poe1", "poe2"],
+  group: "Player",
+  kind: "number",
+  label: "Stationary (s)",
+  min: 0,
+  name: "conditionStationary",
+};
+
 function configValue(
   build: { readonly config: readonly { name: string; value: string }[] },
   name: string,
@@ -268,5 +279,17 @@ describe("config tab quest choices and drafts", () => {
       expect(screen.getByLabelText<HTMLTextAreaElement>("Custom modifier lines").value).toBe("");
     });
     expect(screen.queryByText("Unsaved draft")).toBeNull();
+  });
+
+  it("normalizes boolean conditionStationary true to 1 in the numeric input", () => {
+    render(
+      <ConfigOptionField
+        option={STATIONARY_OPTION}
+        value="true"
+        onChange={vi.fn<() => Promise<boolean>>().mockResolvedValue(true)}
+        onRemove={vi.fn<() => Promise<boolean>>().mockResolvedValue(true)}
+      />,
+    );
+    expect(screen.getByLabelText<HTMLInputElement>("Stationary (s)").value).toBe("1");
   });
 });

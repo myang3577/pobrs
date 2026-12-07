@@ -4,7 +4,7 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import type { BaseItemOption, Game, UniqueItemOption } from "../../backend/types";
+import type { BaseItemOption, Game, ItemView, UniqueItemOption } from "../../backend/types";
 import { useMemo, useState } from "react";
 import { BaseItemPicker } from "./base-picker/BaseItemPicker";
 import { ItemDiffBadges } from "./pool/ItemDiffBadges";
@@ -20,6 +20,8 @@ import { useItemDiffSections } from "./pool/use-item-diff-preview";
 interface EquipCustomItemFormProps {
   readonly buildRevision: number;
   readonly game: Game;
+  readonly items?: readonly ItemView[] | undefined;
+  readonly useSecondWeaponSet?: boolean | undefined;
   readonly loaded: boolean;
   readonly listBaseItems: (game: Game) => Promise<readonly BaseItemOption[]>;
   readonly listUniques: (game: Game) => Promise<readonly UniqueItemOption[]>;
@@ -59,88 +61,124 @@ function renderFormStatus(
   );
 }
 
-/**
- * Panel for pasting raw Path of Exile item text and equipping it into a chosen slot. Pasting item
- * text anywhere on the Items tab outside a text field fills it in.
- */
-function EquipCustomItemForm({
-  buildRevision,
-  game,
-  loaded,
-  listBaseItems,
-  listUniques,
-  canEdit,
-  onEquip,
-  onAddToPool,
-  onEquipped,
-  onPreviewEquip,
-  onRankUniques,
-}: EquipCustomItemFormProps): JSX.Element {
-  const form = useEquipFormState({ canEdit, game, onEquip, onEquipped });
+interface FormView {
+  readonly baseDiffPreview: {
+    readonly buildRevision: number;
+    readonly game: Game;
+    readonly items: readonly ItemView[] | undefined;
+    readonly onPreviewEquip: PreviewEquipFn | undefined;
+    readonly useSecondWeaponSet: boolean;
+  };
+  readonly bases: ReturnType<typeof useGameList<BaseItemOption>>;
+  readonly creating: boolean;
+  readonly form: ReturnType<typeof useEquipFormState>;
+  readonly formDiffs: ReturnType<typeof useItemDiffSections>;
+  readonly handleAddToPool: EquipCustomItemFormProps["onAddToPool"];
+  readonly handleDirectEquip: ((slot: string, rawText: string) => Promise<boolean>) | undefined;
+  readonly handlePreviewEquip: PreviewEquipFn | undefined;
+  readonly handleToggleCreating: () => void;
+}
+
+function useCustomFormView(props: EquipCustomItemFormProps): FormView {
+  const { buildRevision, canEdit, game, items, listBaseItems, loaded } = props;
+  const useSecondWeaponSet = props.useSecondWeaponSet ?? false;
+  const form = useEquipFormState({
+    canEdit,
+    game,
+    onEquip: props.onEquip,
+    onEquipped: props.onEquipped,
+  });
   const [creating, setCreating] = useState(false);
   const bases = useGameList(listBaseItems, game, { enabled: creating, loaded });
-  const activePreview = whenEditable(canEdit, onPreviewEquip);
-  const activeDirectEquip = whenEditable(canEdit, form.handleDirectEquip);
-  const activeAddToPool = whenEditable(canEdit, onAddToPool);
-  const formDiffs = useItemDiffSections(activePreview, {
+  const handlePreviewEquip = whenEditable(canEdit, props.onPreviewEquip);
+  const formDiffs = useItemDiffSections(handlePreviewEquip, {
+    items,
     rawText: form.rawText,
     revision: buildRevision,
     slots: [form.effectiveSlot],
   });
   const baseDiffPreview = useMemo(
-    () => ({ buildRevision, game, onPreviewEquip: activePreview }),
-    [activePreview, buildRevision, game],
+    () => ({
+      buildRevision,
+      game,
+      items,
+      onPreviewEquip: handlePreviewEquip,
+      useSecondWeaponSet,
+    }),
+    [buildRevision, game, handlePreviewEquip, items, useSecondWeaponSet],
   );
+  return {
+    baseDiffPreview,
+    bases,
+    creating,
+    form,
+    formDiffs,
+    handleAddToPool: whenEditable(canEdit, props.onAddToPool),
+    handleDirectEquip: whenEditable(canEdit, form.handleDirectEquip),
+    handlePreviewEquip,
+    handleToggleCreating: () => {
+      setCreating((prev) => !prev);
+    },
+  };
+}
+
+/**
+ * Panel for pasting raw Path of Exile item text and equipping it into a chosen slot. Pasting item
+ * text anywhere on the Items tab outside a text field fills it in.
+ */
+function EquipCustomItemForm(props: EquipCustomItemFormProps): JSX.Element {
+  const { buildRevision, canEdit, game, items, listUniques, loaded, onRankUniques } = props;
+  const view = useCustomFormView(props);
 
   return (
     <form
       className="equip-custom-form"
       onSubmit={(event) => {
-        void form.handleSubmit(event);
+        void view.form.handleSubmit(event);
       }}
     >
       <h2>Paste / Equip Custom Item</h2>
       <div className="form-row">
         <SlotSelect
-          slots={form.slots}
-          value={form.effectiveSlot}
+          slots={view.form.slots}
+          value={view.form.effectiveSlot}
           disabled={!canEdit}
-          onChange={form.handleSlotChange}
+          onChange={view.form.handleSlotChange}
         />
-        <button type="submit" disabled={!canEdit || form.rawText.trim() === ""}>
+        <button type="submit" disabled={!canEdit || view.form.rawText.trim() === ""}>
           Equip
         </button>
       </div>
-      {renderFormStatus(form.clipboardStatus, form.notice)}
+      {renderFormStatus(view.form.clipboardStatus, view.form.notice)}
       <button
         type="button"
-        aria-expanded={creating}
+        aria-expanded={view.creating}
         disabled={!canEdit}
-        onClick={() => {
-          setCreating(!creating);
-        }}
+        onClick={view.handleToggleCreating}
       >
         Create from Base
       </button>
-      {creating && (
+      {view.creating && (
         <BaseItemPicker
-          bases={bases}
-          diffPreview={baseDiffPreview}
-          onPick={form.handlePick}
-          onDirectEquip={activeDirectEquip}
-          onAddToPool={activeAddToPool}
+          bases={view.bases}
+          diffPreview={view.baseDiffPreview}
+          onPick={view.form.handlePick}
+          onDirectEquip={view.handleDirectEquip}
+          onAddToPool={view.handleAddToPool}
         />
       )}
       <UniqueBrowser
         buildRevision={buildRevision}
         game={game}
+        items={items}
+        useSecondWeaponSet={props.useSecondWeaponSet ?? false}
         loaded={loaded}
         listUniques={listUniques}
         disabled={!canEdit}
-        onPreviewEquip={activePreview}
-        onPick={form.handlePick}
-        onDirectEquip={activeDirectEquip}
-        onAddToPool={activeAddToPool}
+        onPreviewEquip={view.handlePreviewEquip}
+        onPick={view.form.handlePick}
+        onDirectEquip={view.handleDirectEquip}
+        onAddToPool={view.handleAddToPool}
         onRankUniques={whenEditable(canEdit, onRankUniques)}
       />
       <label>
@@ -148,15 +186,15 @@ function EquipCustomItemForm({
         <textarea
           aria-label="Custom item text"
           rows={5}
-          value={form.rawText}
+          value={view.form.rawText}
           disabled={!canEdit}
           placeholder="Paste Path of Exile item text..."
           onChange={(event) => {
-            form.setRawText(event.target.value);
+            view.form.setRawText(event.target.value);
           }}
         />
       </label>
-      <ItemDiffBadges diffs={formDiffs} />
+      <ItemDiffBadges diffs={view.formDiffs} />
     </form>
   );
 }
