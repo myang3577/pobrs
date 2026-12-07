@@ -62,12 +62,13 @@ compiled game data (`src-tauri/resources/data/`), and never merge a pull request
 
 1. Export constants, target passive trees, game data, affixes, timeless LUTs, and visual assets
    (`assets/<game>/manifest.json` and PNG/atlas sheets) into the ignored local directory
-   `src-tauri/resources/data`:
+   `src-tauri/resources/data` (pass absolute paths when working inside an isolated worktree under
+   `~/agent-worktrees/pobrs/`):
 
    ```sh
    mise exec -- task export:data \
-     POB1_DIR=../PathOfBuilding \
-     POB2_DIR=../PathOfBuilding-PoE2
+     POB1_DIR=<path-to-PathOfBuilding> \
+     POB2_DIR=<path-to-PathOfBuilding-PoE2>
    ```
 
 2. If older passive trees are still used by builds in `../pobrs-parity`, export those versions too:
@@ -91,22 +92,25 @@ compiled game data (`src-tauri/resources/data/`), and never merge a pull request
 
 ### 5. Refresh golden snapshots and verify parity
 
-1. Capture fresh golden JSON snapshots in `../pobrs-parity` using `tools/parity/capture.sh`.
+1. Capture fresh golden JSON snapshots in an isolated `pobrs-parity` worktree
+   (`~/agent-worktrees/pobrs-parity/<worktree>`) using `tools/parity/capture.sh`.
    - **Important for PoE 2**: capture each build in an isolated LuaJIT process (one XML per
-     `capture.sh` call) to avoid upstream cross-build state leaks documented in `docs/parity.md`.
-2. Run full parity verification against the refreshed data and goldens:
+     `capture.sh` call, e.g. parallelized with `xargs -0 -I {} -P 6`) to avoid upstream cross-build
+     state leaks documented in `docs/parity.md`.
+2. Run full parity verification against the refreshed data and goldens (passing the worktree path
+   to `--corpus`):
 
    ```sh
    mise exec -- cargo run --release --locked -p pob-parity -- verify \
      --game <poe1|poe2|all> \
      --include-synthetic \
-     --corpus ../pobrs-parity \
+     --corpus <pobrs-parity-dir> \
      --data src-tauri/resources/data
    ```
 
 3. Resolve every mismatch or newly unimplemented key until parity holds.
-4. Commit updated golden snapshots in `../pobrs-parity` (if refreshed) and update `[parity] commit`
-   in `docs/upstream-pins.toml` and the status summary in `docs/parity.md`.
+4. Commit, push, and open a PR for updated golden snapshots in `pobrs-parity` (if refreshed), then
+   update `[parity] commit` in `docs/upstream-pins.toml` and the status summary in `docs/parity.md`.
 
 ### 6. Run checks and open pull request
 

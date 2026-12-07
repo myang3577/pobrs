@@ -11,7 +11,9 @@ use pob_data_gen::tree::PassiveTreeData;
 use super::geometry::ring;
 use super::radius::socketed_radii;
 use super::timeless::timeless_annotations;
-use super::{active_sockets, active_spec, allocated_node, inactive_weapon_set_nodes};
+use super::{
+    active_sockets, active_spec, allocated_node, inactive_weapon_set_nodes, tree_node_inc_totals,
+};
 use crate::calc::config::ConfigView;
 use crate::calc::items::{allocated_name, enabled_lines, item_socketed_jewel, slot_in_use};
 use crate::calc::setup::{active_config, active_item_set};
@@ -36,10 +38,11 @@ pub fn passive_tree_annotations(
         .flag("ignoreJewelLimits")
         .unwrap_or(false);
     let active = active_sockets(doc, spec, &skipped, ignore_limits);
+    let (_, time_lost_radius_inc) = tree_node_inc_totals(tree, doc, spec, &skipped);
     PassiveTreeAnnotations {
         anointed_nodes: anointed_nodes(doc, spec, tree, &active),
         timeless_nodes: timeless_annotations(doc, spec, tree, bundle, &active),
-        jewel_radii: jewel_radii(doc, spec, tree, &active),
+        jewel_radii: jewel_radii(doc, spec, (tree, bundle), &active, time_lost_radius_inc),
     }
 }
 
@@ -92,10 +95,11 @@ fn anointed_nodes(
 fn jewel_radii(
     doc: &BuildDocument,
     spec: &TreeSpec,
-    tree: &PassiveTreeData,
+    (tree, bundle): (&PassiveTreeData, &GameDataBundle),
     active: &BTreeSet<u32>,
+    time_lost_radius_inc: f64,
 ) -> Vec<JewelRadiusHighlight> {
-    socketed_radii(doc, spec, tree, active)
+    socketed_radii(doc, spec, (tree, bundle), active, time_lost_radius_inc)
         .into_iter()
         .filter_map(|jewel| {
             let (inner_radius, outer_radius) = ring(jewel.radius)?;

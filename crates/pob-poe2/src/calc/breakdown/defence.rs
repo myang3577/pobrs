@@ -199,6 +199,7 @@ pub(in crate::calc) fn capture_spell_block(
         b.add_query(db, ModType::Base, &["SpellBlockChance"], &cfg);
         b.add_scale(db, &["BlockChance"], &cfg, true);
         b.add_components(&[
+            ("Attack block chance", attack, Percent),
             ("Base spell block chance", b.base_total, Percent),
             ("Increased block chance", b.inc_total, Percent),
             (
@@ -208,12 +209,16 @@ pub(in crate::calc) fn capture_spell_block(
             ),
         ]);
     }
-    let caps = if db.flag(&["SpellBlockChanceMaxIsBlockChanceMax"], &cfg) {
-        ["BaseBlockChanceMax", "BlockChanceMax"]
+    let caps: &[&str] = if db.flag(&["SpellBlockChanceMaxIsBlockChanceMax"], &cfg) {
+        &["BaseBlockChanceMax", "BlockChanceMax"]
     } else {
-        ["BaseSpellBlockChanceMax", "SpellBlockChanceMax"]
+        &[
+            "BaseSpellBlockChanceMax",
+            "SpellBlockChanceMax",
+            "BlockChanceMax",
+        ]
     };
-    b.add_entries(db, ModType::Base, &caps, &cfg);
+    b.add_entries(db, ModType::Base, caps, &cfg);
     b.add_entries(db, ModType::Override, &["BlockChanceMax"], &cfg);
     b.add_components(&[("Spell block cap", cap, Percent)]);
 }

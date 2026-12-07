@@ -68,8 +68,14 @@ pub(super) fn apply_tree(
     let skipped = inactive_weapon_set_nodes(doc, spec);
     let ignore_limits = env.config.flag("ignoreJewelLimits").unwrap_or(false);
     let active_sockets = active_sockets(doc, spec, &skipped, ignore_limits);
-    let jewels = RadiusJewels::collect(doc, spec, tree, &active_sockets);
-    let small_percent = small_passive_effect(tree, doc, spec, &skipped);
+    let (small_percent, time_lost_radius_inc) = tree_node_inc_totals(tree, doc, spec, &skipped);
+    let jewels = RadiusJewels::collect(
+        doc,
+        spec,
+        (tree, data),
+        &active_sockets,
+        time_lost_radius_inc,
+    );
     for id in spec.nodes.iter().filter(|id| !skipped.contains(id)) {
         let Some(node) = tree.node(*id).map(|node| switched_node(doc, node)) else {
             env.warnings
@@ -104,27 +110,39 @@ fn switched_node<'a>(doc: &BuildDocument, node: &'a TreeNode) -> Cow<'a, TreeNod
     }
 }
 
-/// Sum of the `SmallPassiveSkillEffect` of the allocated nodes (`CalcSetup.lua:422`).
-fn small_passive_effect(
+/// Sums of `SmallPassiveSkillEffect` and `NonUniqueTimeLostJewelRadius` (`INC`) from allocated
+/// passive nodes (`CalcSetup.lua:422`, `CalcSetup.lua:1299`).
+pub(super) fn tree_node_inc_totals(
     tree: &PassiveTreeData,
     doc: &BuildDocument,
     spec: &TreeSpec,
     skipped: &BTreeSet<u32>,
-) -> f64 {
-    spec.nodes
+) -> (f64, f64) {
+    let mut small = 0.0;
+    let mut time_lost = 0.0;
+    for node in spec
+        .nodes
         .iter()
         .filter(|id| !skipped.contains(id))
         .filter_map(|id| tree.node(*id))
-        .map(|node| {
-            switched_node(doc, node)
-                .stats
-                .iter()
-                .flat_map(|line| parse_mod_with_source(line, "").mods)
-                .filter(|m| m.name == "SmallPassiveSkillEffect" && m.mod_type == ModType::Inc)
-                .filter_map(|m| m.value.as_number())
-                .sum::<f64>()
-        })
-        .sum()
+    {
+        for line in &switched_node(doc, node).stats {
+            for m in parse_mod_with_source(line, "").mods {
+                if m.mod_type != ModType::Inc {
+                    continue;
+                }
+                let Some(val) = m.value.as_number() else {
+                    continue;
+                };
+                match m.name.as_str() {
+                    "SmallPassiveSkillEffect" => small += val,
+                    "NonUniqueTimeLostJewelRadius" => time_lost += val,
+                    _ => {}
+                }
+            }
+        }
+    }
+    (small, time_lost)
 }
 
 /// Nodes that belong only to the weapon set that the item set does not use.

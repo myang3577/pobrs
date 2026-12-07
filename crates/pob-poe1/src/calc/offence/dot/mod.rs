@@ -164,13 +164,17 @@ fn skill_dot_flags(skill: &MainSkill<'_>, db: &dyn ModStore, cfg: &EvalConfig) -
     let dot_is_hit = skill_data_flag(db, cfg, "dotIsHit");
     let dot_is_area = skill_data_flag(db, cfg, "dotIsArea")
         || DOT_IS_AREA_SKILLS.contains(&skill.skill.id.as_str());
+    let dot_is_spell = skill_data_flag(db, cfg, "dotIsSpell");
+    if dot_is_spell {
+        bits |= ModFlags::SPELL.bits();
+    }
     for (flag, allowed) in [
         (ModFlags::AREA, dot_is_area),
         (
             ModFlags::PROJECTILE,
             skill_data_flag(db, cfg, "dotIsProjectile"),
         ),
-        (ModFlags::SPELL, skill_data_flag(db, cfg, "dotIsSpell")),
+        (ModFlags::SPELL, dot_is_spell),
         (ModFlags::ATTACK, skill_data_flag(db, cfg, "dotIsAttack")),
         (ModFlags::HIT, dot_is_hit),
         (ModFlags::MELEE_HIT, dot_is_hit),

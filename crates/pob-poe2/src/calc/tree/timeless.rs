@@ -236,7 +236,7 @@ pub(super) fn timeless_annotations(
     active: &BTreeSet<u32>,
 ) -> Vec<TimelessNodeAnnotation> {
     let mut conquests = BTreeMap::new();
-    for jewel in socketed_radii(doc, spec, tree, active) {
+    for jewel in socketed_radii(doc, spec, (tree, data), active, 0.0) {
         let Some(conqueror) = jewel.lines.iter().find_map(RadiusLine::conqueror) else {
             continue;
         };

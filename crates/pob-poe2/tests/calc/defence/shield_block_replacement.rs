@@ -79,3 +79,34 @@ fn inherited_spell_block_uses_the_shield_and_attack_cap() -> Result<(), Box<dyn 
     );
     Ok(())
 }
+
+#[test]
+fn ordinary_block_applies_to_blockable_spell_hits_and_cap() -> Result<(), String> {
+    let none = json!([]);
+    let base_only = eval_build(&none, &none, "", "", &custom_mods("+20% to Block chance"))?;
+    assert_eq!(base_only.number("EffectiveBlockChance"), Some(20.0));
+    assert_eq!(base_only.number("EffectiveSpellBlockChance"), Some(20.0));
+    assert_eq!(base_only.number("EffectiveAverageBlockChance"), Some(20.0));
+
+    let with_spell = eval_build(
+        &none,
+        &none,
+        "",
+        "",
+        &custom_mods("+20% to Block chance&#10;+10% to chance to Block Spell Damage"),
+    )?;
+    assert_eq!(with_spell.number("EffectiveSpellBlockChance"), Some(30.0));
+    assert_eq!(with_spell.number("EffectiveAverageBlockChance"), Some(25.0));
+
+    let capped = eval_build(
+        &none,
+        &none,
+        "",
+        "",
+        &custom_mods("+70% to Block chance&#10;+10% to maximum Block Chance"),
+    )?;
+    assert_eq!(capped.number("SpellBlockChanceMax"), Some(60.0));
+    assert_eq!(capped.number("EffectiveSpellBlockChance"), Some(60.0));
+    assert_eq!(capped.number("SpellBlockChanceOverCap"), Some(0.0));
+    Ok(())
+}
