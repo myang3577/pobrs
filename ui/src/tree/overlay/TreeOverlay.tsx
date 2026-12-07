@@ -143,6 +143,16 @@ function hoveredSocketedJewelRaw(
   return jewelItems.find((item) => item.id === socket.item_id)?.raw;
 }
 
+function isHoveredAllocatedSocket(
+  hover: Hover | undefined,
+  jewelSockets: readonly TreeJewelSocketView[] | undefined,
+): boolean {
+  if (hover?.node.kind !== "socket" || jewelSockets === undefined) {
+    return false;
+  }
+  return jewelSockets.some((entry) => entry.node_id === hover.node.id);
+}
+
 const NO_JEWEL_ITEMS: readonly JewelItemView[] = [];
 
 function socketForPopover(
@@ -190,6 +200,8 @@ function TreeOverlay({
           pathLength={pathLength}
           preview={preview}
           socketedJewelRaw={hoveredSocketedJewelRaw(hover, jewelSockets, jewelItems)}
+          isAllocatedSocket={isHoveredAllocatedSocket(hover, jewelSockets)}
+          canEditJewel={onSetTreeJewel !== undefined}
           anointed={annotations?.anointed.get(hover.node.id)}
           timeless={annotations?.timeless.get(hover.node.id)}
           masteryEffectStats={hoveredMasteryStats(hover, masteryEffects)}

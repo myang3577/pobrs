@@ -7,7 +7,7 @@ use pob_data_gen::constants::GameConstantsBundle;
 use pob_data_gen::game_data::{GameDataBundle, GemDef, SkillDef, SkillLevelDef};
 use serde::{Deserialize, Serialize};
 
-use super::{GemPick, gem_color, picked_gem};
+use super::{GemPick, MAX_FORM_LEVEL, gem_color, picked_gem};
 use crate::state::AppState;
 use crate::{AppError, GameBundle};
 
@@ -167,9 +167,40 @@ fn round2(value: f64) -> f64 {
     (value * 100.0).round() / 100.0
 }
 
-fn costs(row: &SkillLevelDef) -> Vec<GemCost> {
-    row.cost
+/// Upstream `Data/Costs.lua` display order for skill use costs.
+const COST_RESOURCE_ORDER: [&str; 14] = [
+    "Mana",
+    "ManaPercent",
+    "ManaPerMinute",
+    "ManaPercentPerMinute",
+    "Life",
+    "LifePercent",
+    "LifePerMinute",
+    "LifePercentPerMinute",
+    "ES",
+    "ESPercent",
+    "ESPerMinute",
+    "ESPercentPerMinute",
+    "Rage",
+    "Soul",
+];
+
+fn cost_sort_key(resource: &str) -> (usize, &str) {
+    let rank = COST_RESOURCE_ORDER
         .iter()
+        .position(|&name| name == resource)
+        .unwrap_or(COST_RESOURCE_ORDER.len());
+    (rank, resource)
+}
+
+fn costs(skill: &SkillDef, row: &SkillLevelDef) -> Vec<GemCost> {
+    if skill.is_support {
+        return Vec::new();
+    }
+    let mut entries: Vec<_> = row.cost.iter().collect();
+    entries.sort_by_key(|(resource, _)| cost_sort_key(resource));
+    entries
+        .into_iter()
         .map(|(resource, &amount)| {
             let divisor = if resource.ends_with("PerMinute") {
                 60.0
@@ -256,6 +287,7 @@ fn effect_tooltip(
     quality: u32,
 ) -> GemEffectTooltip {
     let row = level_row(skill, level);
+    let row_level = row.map_or(level, |row| row.level);
     let attack = |value: Option<f64>| value.filter(|_| is_attack && !skill.is_support);
     GemEffectTooltip {
         skill_id: skill.id.clone(),
@@ -265,7 +297,7 @@ fn effect_tooltip(
             .and_then(|row| row.mana_multiplier)
             .filter(|_| skill.is_support)
             .map(|multiplier| multiplier + 100.0),
-        costs: row.map_or_else(Vec::new, costs),
+        costs: row.map_or_else(Vec::new, |row| costs(skill, row)),
         reservations: row.map_or_else(Vec::new, reservations),
         cast_time_secs: (!is_attack && !skill.is_support)
             .then(|| skill.cast_time.unwrap_or(0.0).max(0.0)),
@@ -276,7 +308,7 @@ fn effect_tooltip(
             .map(|multiplier| multiplier * 100.0),
         cooldown_secs: row.and_then(|row| row.cooldown),
         stored_uses: row.and_then(|row| row.stored_uses),
-        crit_chance: crit_chance(skill, row, level).filter(|_| !skill.is_support),
+        crit_chance: crit_chance(skill, row, row_level).filter(|_| !skill.is_support),
         damage_effectiveness_percent: row
             .and_then(|row| row.damage_effectiveness)
             .filter(|_| !skill.is_support)
@@ -293,7 +325,7 @@ fn effect_tooltip(
         stat_sets: stat_sets(
             bundle.game,
             skill,
-            level,
+            row_level,
             quality,
             bundle.constants.as_ref(),
         ),
@@ -334,6 +366,7 @@ impl AppState {
         level: u32,
         quality: u32,
     ) -> Result<GemTooltip, AppError> {
+        let level = level.clamp(1, MAX_FORM_LEVEL);
         let bundle = self.bundle(game).ok_or(AppError::BundleNotLoaded(game))?;
         let data = &bundle.data;
         let gem = picked_gem(data, pick);

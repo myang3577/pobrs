@@ -143,6 +143,7 @@ function useTreeInteraction(
       mastery.handleCanvasNodeClick(nodeId);
     },
     onNodeContextMenu: socketPopover.handleNodeContextMenu,
+    onViewportChange: socketPopover.handleClose,
     setView: controls.setView,
     skipHiddenClassStarts: hitOptions.skipHiddenClassStarts,
     view: controls.view,

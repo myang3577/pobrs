@@ -1,11 +1,13 @@
 // Test fixtures use numeric coordinates and JSON null payloads.
 /* oxlint-disable eslint/max-statements, eslint/no-magic-numbers, unicorn/no-null */
 
+import type { JewelItemView, NodeDiffPreview, TreeJewelSocketView } from "../../../backend/types";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
+import type { JSX } from "react";
 import { MasterySelector } from "../MasterySelector";
-import type { NodeDiffPreview } from "../../../backend/types";
 import { TreeOverlay } from "../TreeOverlay";
+import { TreeTooltip } from "../TreeTooltip";
 import { createDeferred } from "../../../testing/test-support";
 import { createElement } from "react";
 
@@ -33,52 +35,125 @@ const JEWEL_RAW = [
   "7% increased maximum Life",
 ].join("\n");
 
+const JEWEL_ITEMS: readonly JewelItemView[] = [
+  { id: 5, raw: JEWEL_RAW, title: "Viper Gaze, Crimson Jewel" },
+];
+
+const FILLED_SOCKET: readonly TreeJewelSocketView[] = [
+  { item_id: 5, item_title: "Viper Gaze", node_id: 70, node_name: "Jewel Socket" },
+];
+
+const EMPTY_ALLOCATED_SOCKET: readonly TreeJewelSocketView[] = [
+  { item_id: null, item_title: null, node_id: 70, node_name: "Jewel Socket" },
+];
+
 function noop(): void {
   // Unused handler in overlay unit test.
 }
 
+interface OverlayTestOptions {
+  readonly jewelItems?: readonly JewelItemView[];
+  readonly jewelSockets?: readonly TreeJewelSocketView[];
+  readonly onSetTreeJewel?: () => void;
+  readonly pathLength?: number;
+}
+
+function socketOverlay(options: OverlayTestOptions = {}): JSX.Element {
+  return createElement(TreeOverlay, {
+    containerSize: { height: 600, width: 800 },
+    hover: SOCKET_HOVER,
+    jewelItems: options.jewelItems,
+    jewelSockets: options.jewelSockets,
+    masteryEffects: {},
+    onCloseMastery: noop,
+    onSetMasteryEffect: undefined,
+    onSetTreeJewel: options.onSetTreeJewel,
+    onUnallocateMastery: noop,
+    pathLength: options.pathLength ?? 0,
+    preview: undefined,
+    selectedMastery: undefined,
+  });
+}
+
 describe("socket jewel tooltip and Shift/Ctrl tooltip hiding", () => {
-  it("renders socketed jewel ItemCard and tip when hovering a socketed jewel", () => {
-    render(
-      createElement(TreeOverlay, {
-        containerSize: { height: 600, width: 800 },
-        hover: SOCKET_HOVER,
-        jewelItems: [{ id: 5, raw: JEWEL_RAW, title: "Viper Gaze, Crimson Jewel" }],
-        jewelSockets: [
-          { item_id: 5, item_title: "Viper Gaze", node_id: 70, node_name: "Jewel Socket" },
-        ],
-        masteryEffects: {},
-        onCloseMastery: noop,
-        onSetMasteryEffect: undefined,
-        onUnallocateMastery: noop,
-        pathLength: 0,
-        preview: undefined,
-        selectedMastery: undefined,
+  it("renders socketed jewel ItemCard and gates right-click tips by edit capability", () => {
+    const { rerender } = render(
+      socketOverlay({
+        jewelItems: JEWEL_ITEMS,
+        jewelSockets: FILLED_SOCKET,
+        onSetTreeJewel: noop,
       }),
     );
     const tip = screen.getByRole("tooltip");
     expect(tip.querySelector(".item-card")).not.toBeNull();
     expect(tip.textContent).toContain("Viper Gaze");
-    expect(tip.textContent).toContain("7% increased maximum Life");
     expect(tip.textContent).toContain(
       "Right-click socket to change jewel · Hold Shift/Ctrl to hide",
     );
+
+    rerender(socketOverlay({ jewelItems: JEWEL_ITEMS, jewelSockets: FILLED_SOCKET }));
+    const readOnlyText = screen.getByRole("tooltip").textContent;
+    expect(readOnlyText).toContain("Hold Shift/Ctrl to hide");
+    expect(readOnlyText).not.toContain("Right-click socket");
+  });
+
+  it("shows the insert tip on allocated empty sockets only when editable", () => {
+    const { rerender } = render(
+      socketOverlay({ jewelItems: [], jewelSockets: EMPTY_ALLOCATED_SOCKET, onSetTreeJewel: noop }),
+    );
+    expect(screen.getByRole("tooltip").textContent).toContain("Right-click socket to insert jewel");
+
+    rerender(socketOverlay({ jewelItems: [], jewelSockets: EMPTY_ALLOCATED_SOCKET }));
+    expect(screen.getByRole("tooltip").textContent).not.toContain("Right-click socket");
+
+    rerender(
+      socketOverlay({ jewelItems: [], jewelSockets: [], onSetTreeJewel: noop, pathLength: 1 }),
+    );
+    expect(screen.getByRole("tooltip").textContent).not.toContain("Right-click socket");
+  });
+
+  it("re-clamps TreeTooltip position when ResizeObserver reports a taller tooltip", () => {
+    let onResize: ResizeObserverCallback = noop;
+    class FakeResizeObserver {
+      constructor(notify: ResizeObserverCallback) {
+        onResize = notify;
+      }
+      disconnect = noop;
+      observe = noop;
+      unobserve = noop;
+    }
+    const previousObserver = globalThis.ResizeObserver;
+    Object.defineProperty(globalThis, "ResizeObserver", {
+      configurable: true,
+      value: FakeResizeObserver,
+    });
+    try {
+      render(
+        createElement(TreeTooltip, {
+          containerSize: { height: 300, width: 400 },
+          hover: { ...SOCKET_HOVER, point: { x: 40, y: 200 } },
+          pathLength: 0,
+          preview: undefined,
+          socketedJewelRaw: JEWEL_RAW,
+        }),
+      );
+      const tip = screen.getByRole("tooltip");
+      Object.defineProperty(tip, "offsetWidth", { configurable: true, value: 240 });
+      Object.defineProperty(tip, "offsetHeight", { configurable: true, value: 220 });
+      act(() => {
+        onResize([], new FakeResizeObserver(noop));
+      });
+      expect(Number(tip.style.top.replace("px", ""))).toBeLessThanOrEqual(80);
+    } finally {
+      Object.defineProperty(globalThis, "ResizeObserver", {
+        configurable: true,
+        value: previousObserver,
+      });
+    }
   });
 
   it("hides TreeTooltip while Shift or Control is held and restores on keyup or blur", () => {
-    render(
-      createElement(TreeOverlay, {
-        containerSize: { height: 600, width: 800 },
-        hover: SOCKET_HOVER,
-        masteryEffects: {},
-        onCloseMastery: noop,
-        onSetMasteryEffect: undefined,
-        onUnallocateMastery: noop,
-        pathLength: 0,
-        preview: undefined,
-        selectedMastery: undefined,
-      }),
-    );
+    render(socketOverlay());
     expect(screen.queryByRole("tooltip")).not.toBeNull();
 
     act(() => {
@@ -118,6 +193,28 @@ const LIFE_MASTERY_NODE = {
   y: 20,
 };
 
+type PreviewFn = (nodeId: number, effectId: number) => Promise<NodeDiffPreview>;
+
+function masteryElement(activeEffectId: number | undefined, previewEffect: PreviewFn): JSX.Element {
+  return createElement(MasterySelector, {
+    activeEffectId,
+    node: LIFE_MASTERY_NODE,
+    onClose: noop,
+    onSelectEffect: noop,
+    onUnallocate: noop,
+    previewEffect,
+  });
+}
+
+function lifePreview(before: number, after: number): NodeDiffPreview {
+  return {
+    allocated: true,
+    deltas: [{ after, before, delta: after - before, stat: "Life" }],
+    node_id: 50,
+    removed_nodes: [],
+  };
+}
+
 describe("mastery option hover stat-diff preview", () => {
   it("debounces previewEffect on hover/focus and drops stale responses", async () => {
     vi.useFakeTimers();
@@ -125,21 +222,11 @@ describe("mastery option hover stat-diff preview", () => {
       const slow = createDeferred<NodeDiffPreview>();
       const fast = createDeferred<NodeDiffPreview>();
       const previewEffect = vi
-        .fn<(nodeId: number, effectId: number) => Promise<NodeDiffPreview>>()
+        .fn<PreviewFn>()
         .mockImplementationOnce(async () => slow.promise)
         .mockImplementationOnce(async () => fast.promise);
 
-      render(
-        createElement(MasterySelector, {
-          activeEffectId: undefined,
-          node: LIFE_MASTERY_NODE,
-          onClose: vi.fn<() => void>(),
-          onSelectEffect: vi.fn<() => void>(),
-          onUnallocate: vi.fn<() => void>(),
-          previewEffect,
-        }),
-      );
-
+      render(masteryElement(undefined, previewEffect));
       const lifeButton = screen.getByRole("button", { name: "+50 to maximum Life" });
       const strButton = screen.getByRole("button", { name: "+30 to Strength" });
 
@@ -168,16 +255,43 @@ describe("mastery option hover stat-diff preview", () => {
       expect(screen.getByText(/\+30 Strength/u)).toBeInstanceOf(HTMLElement);
 
       await act(async () => {
-        slow.resolve({
-          allocated: true,
-          deltas: [{ after: 4270, before: 4220, delta: 50, stat: "Life" }],
-          node_id: 50,
-          removed_nodes: [],
-        });
+        slow.resolve(lifePreview(4220, 4270));
         await slow.promise;
       });
       expect(screen.queryByText(/\+50 Life/u)).toBeNull();
       expect(screen.getByText(/\+30 Strength/u)).toBeInstanceOf(HTMLElement);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("clears stale hover diff immediately when the hovered effect becomes active", async () => {
+    vi.useFakeTimers();
+    try {
+      const previewEffect = vi
+        .fn<PreviewFn>()
+        .mockResolvedValueOnce(lifePreview(4220, 4270))
+        .mockResolvedValueOnce(lifePreview(4270, 4220));
+
+      const { rerender } = render(masteryElement(undefined, previewEffect));
+      fireEvent.mouseEnter(screen.getByRole("button", { name: "+50 to maximum Life" }));
+      await act(async () => {
+        vi.advanceTimersByTime(100);
+        await Promise.resolve();
+      });
+      expect(screen.getByText(/\+50 Life/u)).toBeInstanceOf(HTMLElement);
+
+      rerender(masteryElement(901, previewEffect));
+      expect(screen.queryByText(/\+50 Life/u)).toBeNull();
+
+      rerender(masteryElement(902, previewEffect));
+      expect(screen.queryByText(/\+50 Life/u)).toBeNull();
+      await act(async () => {
+        vi.advanceTimersByTime(100);
+        await Promise.resolve();
+      });
+      expect(previewEffect).toHaveBeenCalledTimes(2);
+      expect(screen.getByText(/-50 Life/u)).toBeInstanceOf(HTMLElement);
     } finally {
       vi.useRealTimers();
     }

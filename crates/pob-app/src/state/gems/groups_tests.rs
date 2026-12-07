@@ -199,10 +199,10 @@ fn paste_appends_a_resolved_group_in_one_undo_step() -> TestResult {
     }))?;
     state.load_bundle(data);
 
-    let index = state.paste_skill_group(paste(vec![
-        gem_paste("Fireball", 99, true),
-        gem_paste("Unknown Support", 0, false),
-    ]))?;
+    let mut over_count = gem_paste("Unknown Support", 0, false);
+    over_count.count = 5_000;
+    let index =
+        state.paste_skill_group(paste(vec![gem_paste("Fireball", 99, true), over_count]))?;
     assert_eq!(index, 4);
     let group = &doc(&state)?.skill_sets[0].groups[4];
     assert_eq!(group.label.as_deref(), Some("Copied"));
@@ -215,6 +215,7 @@ fn paste_appends_a_resolved_group_in_one_undo_step() -> TestResult {
     assert_eq!(fireball.count, 1);
     let unknown = &group.gems[1];
     assert_eq!((unknown.gem_id.clone(), unknown.level), (None, Some(1)));
+    assert_eq!(unknown.count, 999);
     assert!(!unknown.enabled);
     assert_eq!(main_group(&state)?, 2);
 

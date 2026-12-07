@@ -5,7 +5,7 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
 import type { AnointedNode, TimelessNodeAnnotation } from "../../backend/tree-annotations";
-import type { JSX, RefObject } from "react";
+import type { Dispatch, JSX, RefObject, SetStateAction } from "react";
 import type { MasteryEffectView, NodeDiffPreview, TreeNodeView } from "../../backend/types";
 import type { Point, Size } from "../tree-geometry";
 import { useLayoutEffect, useRef, useState } from "react";
@@ -19,7 +19,9 @@ import { TimelessDetails } from "./TimelessDetails";
 import { clampTooltipPosition } from "../tree-geometry";
 
 const FALLBACK_TIP_SIZE: Size = { height: 120, width: 280 };
-const SOCKET_JEWEL_TIP = "Right-click socket to change jewel · Hold Shift/Ctrl to hide";
+const SOCKET_JEWEL_CHANGE_TIP = "Right-click socket to change jewel · Hold Shift/Ctrl to hide";
+const SOCKET_JEWEL_HIDE_TIP = "Hold Shift/Ctrl to hide";
+const SOCKET_JEWEL_INSERT_TIP = "Right-click socket to insert jewel";
 
 interface TooltipHover {
   readonly node: TreeNodeView;
@@ -34,6 +36,10 @@ interface TreeTooltipProps {
   readonly preview: NodeDiffPreview | undefined;
   /** Raw item text of the jewel socketed in the hovered allocated socket, if any. */
   readonly socketedJewelRaw?: string | undefined;
+  /** Whether the hovered socket node is allocated on the active spec. */
+  readonly isAllocatedSocket?: boolean | undefined;
+  /** Whether right-clicking an allocated socket can assign or remove a jewel. */
+  readonly canEditJewel?: boolean | undefined;
   readonly masteryEffectStats?: readonly string[] | undefined;
   /** Mastery effect IDs already allocated on other mastery nodes of the active spec. */
   readonly takenMasteryEffectIds?: readonly number[] | undefined;
@@ -129,38 +135,68 @@ function renderPreviewSection(preview: NodeDiffPreview | undefined): JSX.Element
   );
 }
 
+function updateTooltipSize(
+  element: HTMLDivElement,
+  setTipSize: Dispatch<SetStateAction<Size>>,
+): void {
+  if (element.offsetWidth <= 0 || element.offsetHeight <= 0) {
+    return;
+  }
+  const next = { height: element.offsetHeight, width: element.offsetWidth };
+  setTipSize((prev) => {
+    if (prev.width === next.width && prev.height === next.height) {
+      return prev;
+    }
+    return next;
+  });
+}
+
 function useTooltipSize(tipRef: RefObject<HTMLDivElement | null>, props: TreeTooltipProps): Size {
   const [tipSize, setTipSize] = useState<Size>(FALLBACK_TIP_SIZE);
+  const isJewelCard = props.hover.node.kind === "socket" && props.socketedJewelRaw !== undefined;
   useLayoutEffect(() => {
     const element = tipRef.current;
-    if (element === null || element.offsetWidth <= 0 || element.offsetHeight <= 0) {
+    if (element === null) {
       return;
     }
-    const next = { height: element.offsetHeight, width: element.offsetWidth };
-    setTipSize((prev) => {
-      if (prev.width === next.width && prev.height === next.height) {
-        return prev;
-      }
-      return next;
-    });
+    updateTooltipSize(element, setTipSize);
   }, [
     tipRef,
     props.hover.node.id,
     props.pathLength,
     props.preview,
     props.socketedJewelRaw,
+    props.isAllocatedSocket,
+    props.canEditJewel,
     props.masteryEffectStats,
     props.takenMasteryEffectIds,
     props.anointed,
     props.timeless,
     props.power,
   ]);
+  useLayoutEffect(() => {
+    const element = tipRef.current;
+    if (element === null || typeof ResizeObserver === "undefined") {
+      return (): void => {
+        // ResizeObserver is unavailable or tooltip is unmounted.
+      };
+    }
+    const observer = new ResizeObserver(() => {
+      updateTooltipSize(element, setTipSize);
+    });
+    observer.observe(element);
+    return (): void => {
+      observer.disconnect();
+    };
+  }, [tipRef, isJewelCard]);
   return tipSize;
 }
 
 function renderNodeBody(props: TreeTooltipProps): JSX.Element {
   const { hover, pathLength, preview, masteryEffectStats, takenMasteryEffectIds } = props;
-  const { anointed, timeless, power } = props;
+  const { anointed, canEditJewel, isAllocatedSocket, timeless, power } = props;
+  const showInsertTip =
+    hover.node.kind === "socket" && isAllocatedSocket === true && canEditJewel === true;
   return (
     <div className="tree-tooltip-body">
       {renderLines(hover.node.stats, "stat")}
@@ -175,13 +211,22 @@ function renderNodeBody(props: TreeTooltipProps): JSX.Element {
       {pathLength > 0 && <div className="tree-path-length">{pathLabel(pathLength)}</div>}
       {power !== undefined && <PowerDetails power={power} />}
       {renderPreviewSection(preview)}
+      {showInsertTip && <div className="tree-tooltip-tip">{SOCKET_JEWEL_INSERT_TIP}</div>}
     </div>
   );
 }
 
+function socketJewelTip(canEditJewel: boolean | undefined): string {
+  if (canEditJewel === true) {
+    return SOCKET_JEWEL_CHANGE_TIP;
+  }
+  return SOCKET_JEWEL_HIDE_TIP;
+}
+
 /** Name, stat lines, path length, and debounced allocation stat diff of the hovered node. */
 function TreeTooltip(props: TreeTooltipProps): JSX.Element {
-  const { hover, containerSize, preview, socketedJewelRaw, masteryEffectStats, timeless } = props;
+  const { hover, containerSize, preview, socketedJewelRaw, canEditJewel } = props;
+  const { masteryEffectStats, timeless } = props;
   const tipRef = useRef<HTMLDivElement>(null);
   const tipSize = useTooltipSize(tipRef, props);
   const pos = clampTooltipPosition(hover.point, tipSize, containerSize);
@@ -196,7 +241,7 @@ function TreeTooltip(props: TreeTooltipProps): JSX.Element {
         <div className="tree-tooltip-body">
           {timeless !== undefined && <TimelessDetails change={timeless} />}
           {renderPreviewSection(preview)}
-          <div className="tree-tooltip-tip">{SOCKET_JEWEL_TIP}</div>
+          <div className="tree-tooltip-tip">{socketJewelTip(canEditJewel)}</div>
         </div>
       </div>
     );

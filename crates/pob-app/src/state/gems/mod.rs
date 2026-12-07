@@ -38,7 +38,9 @@ use super::edit::{active_skill_set_ref, not_found, skill_group_mut};
 use crate::AppError;
 
 /// Highest gem level that the gem forms accept.
-const MAX_FORM_LEVEL: u32 = 40;
+pub(super) const MAX_FORM_LEVEL: u32 = 40;
+/// Highest gem, mine, stage, or group skill count that edits accept.
+pub(super) const MAX_SKILL_COUNT: u32 = 999;
 
 /// A gem that a user can pick to add to a skill group.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -99,14 +101,27 @@ fn gem_color(def: &GemDef) -> &'static str {
 
 /// The gem definition of `pick`. The gem id wins, then the skill id, then the name, because two
 /// gems can share one name, such as an active and a support gem.
+///
+/// When `gem_id` is absent and `skill_id` matches a skill in `data` that no gem grants (such as an
+/// item-granted skill whose display name collides with a gem name), returns `None` instead of
+/// falling back to `gem_by_name`.
 pub(super) fn picked_gem<'a>(data: &'a GameDataBundle, pick: &GemPick<'_>) -> Option<&'a GemDef> {
-    pick.gem_id
-        .and_then(|id| data.gem_by_id(id))
-        .or_else(|| {
-            let id = pick.skill_id?;
-            data.gems.iter().find(|gem| gem.granted_effect_id == id)
-        })
-        .or_else(|| data.gem_by_name(pick.name.trim()))
+    if let Some(gem) = pick.gem_id.and_then(|id| data.gem_by_id(id)) {
+        return Some(gem);
+    }
+    if let Some(skill_id) = pick.skill_id {
+        if let Some(gem) = data
+            .gems
+            .iter()
+            .find(|gem| gem.granted_effect_id == skill_id)
+        {
+            return Some(gem);
+        }
+        if pick.gem_id.is_none() && data.skill_by_id(skill_id).is_some() {
+            return None;
+        }
+    }
+    data.gem_by_name(pick.name.trim())
 }
 
 /// The gem color (see [`GemOption::color`]) of the gem definition of `gem`, resolved like

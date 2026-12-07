@@ -25,6 +25,41 @@ describe(formatStat, () => {
     expect(formatStat(Number.POSITIVE_INFINITY, "int", true)).toBe("∞");
     expect(formatStat(null, "int", true)).toBe("—");
   });
+
+  it("normalizes negative zero and promotes compact unit rollover at 1000", () => {
+    expect([
+      formatStat(-0, "int"),
+      formatStat(-0.04, "dec1"),
+      formatStat(-0.04, "signedDec1"),
+      formatStat(-0.001, "percent"),
+      formatStat(-0.001, "ratio"),
+    ]).toStrictEqual(["0", "0.0", "0.0", "0%", "0%"]);
+
+    expect([
+      formatStat(999_949, "int", true),
+      formatStat(999_950, "int", true),
+      formatStat(-999_950, "int", true),
+      formatStat(999_949_999, "int", true),
+      formatStat(999_950_000, "int", true),
+      formatStat(-999_950_000, "int", true),
+    ]).toStrictEqual(["999.9K", "1.0M", "-1.0M", "999.9M", "1.0B", "-1.0B"]);
+  });
+});
+
+describe("catalog raw value keys", () => {
+  it("keeps raw stat keys on shared catalog rows so Calcs cards are unaffected", () => {
+    const rawRows = [
+      STAT.blockChance,
+      STAT.spellBlockChance,
+      STAT.spellSuppressionChance,
+      STAT.attackDodgeChance,
+      STAT.spellDodgeChance,
+      STAT.lifeRegen,
+      STAT.manaRegen,
+      STAT.energyShieldRegen,
+    ];
+    expect(rawRows.every((entry) => entry.valueKey === undefined)).toBe(true);
+  });
 });
 
 describe(statTooltip, () => {

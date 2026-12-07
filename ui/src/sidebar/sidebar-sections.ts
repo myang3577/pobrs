@@ -8,30 +8,125 @@ interface SidebarSection {
 }
 
 const ZERO = 0;
+const SINGLE_HIT = 1;
+/** Upstream `data.misc.DotDpsCap` (in-game DoT DPS limit). */
+const DEFAULT_DOT_DPS_CAP = 35_791_394;
+
+const SINGLE_DOT_KEYS: readonly string[] = [
+  "TotalDot",
+  "TotalPoisonDPS",
+  "PoisonDPS",
+  "IgniteDPS",
+  "BleedDPS",
+  "CorruptingBloodDPS",
+];
 
 function hasPositive(stats: StatMap, key: string): boolean {
   const value = stats[key];
   return typeof value === "number" && value > ZERO;
 }
 
-/** Context-aware speed label matching upstream PoB's trigger, spell, attack, and hit rate rows. */
+function numberOrZero(stats: StatMap, key: string): number {
+  const value = stats[key];
+  if (typeof value === "number") {
+    return value;
+  }
+  return ZERO;
+}
+
+/**
+ * Context-aware speed label matching upstream PoB's trigger, spell, and attack rate rows.
+ *
+ * Both PoE 1 and PoE 2 emit `CastRate` if and only if the skill is not an attack, so checking
+ * key presence avoids mislabeling zero-speed spells that still emit `Accuracy`.
+ */
 function skillSpeedLabel(stats: StatMap): string {
   if (hasPositive(stats, "TriggerTime") || hasPositive(stats, "SkillTriggerRate")) {
     return "Trigger Rate";
   }
-  if (hasPositive(stats, "CastRate")) {
+  if (typeof stats["CastRate"] === "number") {
     return "Cast Rate";
   }
-  if (hasPositive(stats, "Accuracy") || hasPositive(stats, "AccuracyHitChance")) {
+  if (hasPositive(stats, "Speed")) {
     return "Attack Rate";
-  }
-  if (hasPositive(stats, "HitSpeed")) {
-    return "Hit Rate";
   }
   return "Speed";
 }
 
-const SIDEBAR_SPEED: StatRow = { ...STAT.speed, labelFor: skillSpeedLabel };
+function showAverageBurst(stats: StatMap): boolean {
+  return numberOrZero(stats, "AverageBurstHits") > SINGLE_HIT;
+}
+
+function showTotalDotDps(stats: StatMap): boolean {
+  const total = stats["TotalDotDPS"];
+  if (typeof total !== "number" || total <= ZERO) {
+    return false;
+  }
+  return !SINGLE_DOT_KEYS.some((key) => stats[key] === total);
+}
+
+function resolveDotDpsCap(stats: StatMap): number {
+  const customCap = stats["DotDpsCap"];
+  if (typeof customCap === "number" && customCap > ZERO) {
+    return customCap;
+  }
+  return DEFAULT_DOT_DPS_CAP;
+}
+
+function showFullDotDps(stats: StatMap): boolean {
+  const full = stats["FullDotDPS"];
+  return typeof full === "number" && full > ZERO && full >= resolveDotDpsCap(stats);
+}
+
+function showTotalPoisonDps(stats: StatMap): boolean {
+  const total = stats["TotalPoisonDPS"];
+  return typeof total === "number" && total > ZERO && total !== stats["PoisonDPS"];
+}
+
+function withValueKey(base: StatRow, valueKey: string): StatRow {
+  return { ...base, valueKey };
+}
+
+const SIDEBAR_SPEED: StatRow = {
+  ...STAT.speed,
+  labelFor: skillSpeedLabel,
+  positiveOnly: true,
+};
+
+const SIDEBAR_HIT_SPEED: StatRow = {
+  ...STAT.hitSpeed,
+  showWhen: (stats) => !hasPositive(stats, "TriggerTime"),
+};
+
+const SIDEBAR_AVERAGE_BURST: StatRow = {
+  ...STAT.averageBurstDamage,
+  showWhen: showAverageBurst,
+};
+
+const SIDEBAR_FULL_DOT_DPS: StatRow = {
+  ...STAT.fullDotDps,
+  showWhen: showFullDotDps,
+};
+
+const SIDEBAR_TOTAL_POISON_DPS: StatRow = {
+  ...STAT.totalPoisonDps,
+  showWhen: showTotalPoisonDps,
+};
+
+const SIDEBAR_TOTAL_DOT: StatRow = {
+  ...STAT.totalDot,
+  showWhen: showTotalDotDps,
+};
+
+const SIDEBAR_BLOCK_CHANCE = withValueKey(STAT.blockChance, "EffectiveBlockChance");
+const SIDEBAR_SPELL_BLOCK_CHANCE = withValueKey(STAT.spellBlockChance, "EffectiveSpellBlockChance");
+const SIDEBAR_SPELL_SUPPRESSION_CHANCE = withValueKey(
+  STAT.spellSuppressionChance,
+  "EffectiveSpellSuppressionChance",
+);
+const SIDEBAR_LIFE_REGEN = withValueKey(STAT.lifeRegen, "LifeRegenRecovery");
+const SIDEBAR_MANA_REGEN = withValueKey(STAT.manaRegen, "ManaRegenRecovery");
+const SIDEBAR_ES_REGEN = withValueKey(STAT.energyShieldRegen, "EnergyShieldRegenRecovery");
 
 /** Sidebar sections, in the order of the upstream PoB sidebar. A game hides the rows it lacks. */
 const SIDEBAR_SECTIONS: readonly SidebarSection[] = [
@@ -40,11 +135,11 @@ const SIDEBAR_SECTIONS: readonly SidebarSection[] = [
       STAT.totalDps,
       STAT.combinedDps,
       STAT.fullDps,
-      STAT.fullDotDps,
+      SIDEBAR_FULL_DOT_DPS,
       STAT.averageDamage,
-      STAT.averageBurstDamage,
+      SIDEBAR_AVERAGE_BURST,
       SIDEBAR_SPEED,
-      STAT.hitSpeed,
+      SIDEBAR_HIT_SPEED,
       STAT.hitChance,
       STAT.critChance,
       STAT.critMultiplier,
@@ -54,8 +149,8 @@ const SIDEBAR_SECTIONS: readonly SidebarSection[] = [
       STAT.bleedDps,
       STAT.corruptingBloodDps,
       STAT.poisonDps,
-      STAT.totalPoisonDps,
-      STAT.totalDot,
+      SIDEBAR_TOTAL_POISON_DPS,
+      SIDEBAR_TOTAL_DOT,
       STAT.impaleDps,
       STAT.mirageDps,
       STAT.cullingDps,
@@ -81,11 +176,11 @@ const SIDEBAR_SECTIONS: readonly SidebarSection[] = [
       STAT.physicalDamageReduction,
       STAT.evasion,
       STAT.meleeEvadeChance,
-      STAT.blockChance,
-      STAT.spellBlockChance,
+      SIDEBAR_BLOCK_CHANCE,
+      SIDEBAR_SPELL_BLOCK_CHANCE,
       STAT.attackDodgeChance,
       STAT.spellDodgeChance,
-      STAT.spellSuppressionChance,
+      SIDEBAR_SPELL_SUPPRESSION_CHANCE,
       STAT.deflectChance,
       STAT.movementSpeed,
       STAT.effectiveMovementSpeed,
@@ -104,11 +199,11 @@ const SIDEBAR_SECTIONS: readonly SidebarSection[] = [
       STAT.coldMaxHit,
       STAT.lightningMaxHit,
       STAT.chaosMaxHit,
-      STAT.lifeRegen,
+      SIDEBAR_LIFE_REGEN,
       STAT.lifeLeechRate,
-      STAT.manaRegen,
+      SIDEBAR_MANA_REGEN,
       STAT.manaLeechRate,
-      STAT.energyShieldRegen,
+      SIDEBAR_ES_REGEN,
       STAT.energyShieldLeechRate,
       STAT.energyShieldRecharge,
       STAT.lifeRecharge,
