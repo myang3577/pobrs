@@ -113,6 +113,15 @@ pub struct TreeNodeView {
     /// Background effect art drawn behind an allocated mastery or cluster.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub active_effect_image: Option<String>,
+    /// Reminder lines shown under the stats in the node tooltip.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub reminder_text: Vec<String>,
+    /// Flavour lines shown at the end of the node tooltip.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub flavour_text: Vec<String>,
+    /// Whether the node has a `PoE` 2 unlock constraint.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub unlock_constraint: bool,
     /// Whether the node is an outer cluster (expansion) jewel socket (`PoE` 1).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub is_expansion_socket: bool,
@@ -327,6 +336,9 @@ pub(crate) fn tree_graph_view(tree: &PassiveTreeData) -> TreeGraphView {
                 inactive_icon: node.inactive_icon.clone(),
                 active_icon: node.active_icon.clone(),
                 active_effect_image: node.active_effect_image.clone(),
+                reminder_text: node.reminder_text.clone(),
+                flavour_text: node.flavour_text.clone(),
+                unlock_constraint: node.unlock_constraint,
                 is_expansion_socket: tree.game == Game::Poe1
                     && expansion_socket_max_size(node.id).is_some(),
             })

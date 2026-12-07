@@ -271,6 +271,69 @@ fn poe2_reexport_replaces_stale_output_and_refreshes_orbits() -> Result<(), Stri
     Ok(())
 }
 
+fn exported_hash(out: &Path) -> Result<String, String> {
+    GameAssetManifest::from_path(&out.join("manifest.json"))?
+        .export_hash
+        .ok_or_else(|| "manifest has no export_hash".to_owned())
+}
+
+#[test]
+fn export_hash_is_stable_and_changes_with_exported_content() -> Result<(), String> {
+    let root = fresh_temp_dir("export-hash")?;
+    let config = write_poe2_fixture(&root)?;
+    export_assets(&config)?;
+    let first = exported_hash(&config.out_dir)?;
+    assert_eq!(first.len(), 16);
+    assert!(first.chars().all(|ch| ch.is_ascii_hexdigit()), "{first}");
+
+    export_assets(&config)?;
+    assert_eq!(exported_hash(&config.out_dir)?, first);
+
+    // Same manifest layout and upstream commit, different image bytes.
+    write_png(
+        &config
+            .pob_src
+            .join("TreeData/0_5/Character_orbit_normal0.png"),
+        &solid_img(2, 2, [7, 7, 7, 255]),
+    )?;
+    export_assets(&config)?;
+    assert_ne!(exported_hash(&config.out_dir)?, first);
+    let _ = fs::remove_dir_all(&root);
+    Ok(())
+}
+
+#[test]
+fn concurrent_exports_under_one_parent_do_not_share_staging() -> Result<(), String> {
+    let root = fresh_temp_dir("export-concurrent")?;
+    let config = write_poe2_fixture(&root)?;
+    let configs: Vec<ExportAssetsConfig> = (0..4)
+        .map(|index| ExportAssetsConfig {
+            out_dir: root.join(format!("out/assets/poe2-{index}")),
+            ..config.clone()
+        })
+        .collect();
+    let results: Vec<Result<(), String>> = std::thread::scope(|scope| {
+        let handles: Vec<_> = configs
+            .iter()
+            .map(|config| scope.spawn(move || export_assets(config).map(|_| ())))
+            .collect();
+        handles
+            .into_iter()
+            .map(|handle| {
+                handle
+                    .join()
+                    .unwrap_or_else(|_| Err("export thread failed".to_owned()))
+            })
+            .collect()
+    });
+    for (config, result) in configs.iter().zip(results) {
+        result?;
+        assert_eq!(exported_hash(&config.out_dir)?.len(), 16);
+    }
+    let _ = fs::remove_dir_all(&root);
+    Ok(())
+}
+
 #[test]
 fn poe2_duplicate_atlas_keys_fail_without_touching_previous_output() -> Result<(), String> {
     let root = fresh_temp_dir("poe2-collision")?;

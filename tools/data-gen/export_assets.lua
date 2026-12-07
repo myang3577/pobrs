@@ -168,7 +168,7 @@ local function load_optional(path)
 end
 
 -- Granted effect files whose `skills[id].icon` paths key into the PoE 2 gem icon atlases.
-local POE2_SKILL_FILES = { "act_dex", "act_int", "act_str", "sup_dex", "sup_int", "sup_str", "other", "minion" }
+local POE2_SKILL_FILES = { "act_dex", "act_int", "act_str", "sup_dex", "sup_int", "sup_str", "other", "minion", "spectre" }
 
 local function encode_poe2_skill_icons()
 	-- Global.lua defines the numeric `SkillType` table that skill files read at load time. It

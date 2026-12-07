@@ -4,6 +4,7 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use pob_core::Game;
 use serde::Serialize;
@@ -11,6 +12,14 @@ use serde::Serialize;
 use super::export_poe1::export_poe1_assets;
 use super::export_poe2::export_poe2_assets;
 use super::manifest::GameAssetManifest;
+
+/// Makes staging and backup directory names unique across concurrent exports in one process.
+static SIBLING_SEQUENCE: AtomicU64 = AtomicU64::new(0);
+
+/// FNV-1a 64-bit offset basis.
+const FNV_OFFSET: u64 = 0xcbf2_9ce4_8422_2325;
+/// FNV-1a 64-bit prime.
+const FNV_PRIME: u64 = 0x0100_0000_01b3;
 
 /// Configuration for exporting visual assets and generating `manifest.json`.
 #[derive(Debug, Clone)]
@@ -77,10 +86,13 @@ fn export_into(
     raw_text: &str,
     staging: &Path,
 ) -> Result<ExportSummary, String> {
-    let manifest = match config.game {
+    let mut manifest = match config.game {
         Game::Poe1 => export_poe1_assets(raw_text, &config.pob_src, staging)?,
         Game::Poe2 => export_poe2_assets(raw_text, &config.pob_src, staging)?,
     };
+    let unhashed = serde_json::to_vec(&manifest)
+        .map_err(|err| format!("failed to serialize asset manifest: {err}"))?;
+    manifest.export_hash = Some(export_hash(&unhashed, staging)?);
     let manifest_path = staging.join("manifest.json");
     let json_text = serde_json::to_string_pretty(&manifest)
         .map_err(|err| format!("failed to serialize asset manifest: {err}"))?;
@@ -90,12 +102,71 @@ fn export_into(
     Ok(summarize_manifest(&reloaded))
 }
 
-/// Returns `<parent of out_dir>/.assets-<game>-<label>-<pid>`.
+/// Returns `<parent of out_dir>/.assets-<out_dir name>-<game>-<label>-<pid>-<sequence>`.
 fn sibling_dir(out_dir: &Path, game: Game, label: &str) -> Result<PathBuf, String> {
     let parent = out_dir
         .parent()
         .ok_or_else(|| format!("output directory {} has no parent", out_dir.display()))?;
-    Ok(parent.join(format!(".assets-{game}-{label}-{}", std::process::id())))
+    let name = out_dir
+        .file_name()
+        .map_or_default(|name| name.to_string_lossy());
+    let sequence = SIBLING_SEQUENCE.fetch_add(1, Ordering::Relaxed);
+    Ok(parent.join(format!(
+        ".assets-{name}-{game}-{label}-{}-{sequence}",
+        std::process::id()
+    )))
+}
+
+/// Folds `bytes` into an FNV-1a 64-bit hash state.
+fn fnv1a(mut hash: u64, bytes: &[u8]) -> u64 {
+    for &byte in bytes {
+        hash = (hash ^ u64::from(byte)).wrapping_mul(FNV_PRIME);
+    }
+    hash
+}
+
+/// Hashes the manifest JSON and the relative path and bytes of every exported file into 16 hex
+/// characters, so asset caches can tell apart two exports of the same upstream commit.
+fn export_hash(manifest_json: &[u8], staging: &Path) -> Result<String, String> {
+    let mut hash = fnv1a(FNV_OFFSET, manifest_json);
+    for path in sorted_tree_files(staging)? {
+        let rel = path.strip_prefix(staging).unwrap_or(&path);
+        let rel_name: Vec<_> = rel
+            .components()
+            .map(|part| part.as_os_str().to_string_lossy())
+            .collect();
+        let bytes =
+            fs::read(&path).map_err(|err| format!("failed to read {}: {err}", path.display()))?;
+        hash = fnv1a(hash, rel_name.join("/").as_bytes());
+        hash = fnv1a(
+            hash,
+            &u64::try_from(bytes.len()).unwrap_or(u64::MAX).to_le_bytes(),
+        );
+        hash = fnv1a(hash, &bytes);
+    }
+    Ok(format!("{hash:016x}"))
+}
+
+/// Lists regular files under `dir`, recursively, in path order.
+fn sorted_tree_files(dir: &Path) -> Result<Vec<PathBuf>, String> {
+    let mut files = Vec::new();
+    let mut pending = vec![dir.to_path_buf()];
+    while let Some(current) = pending.pop() {
+        let iter = fs::read_dir(&current)
+            .map_err(|err| format!("failed to read {}: {err}", current.display()))?;
+        for entry in iter {
+            let path = entry
+                .map_err(|err| format!("failed to read entry in {}: {err}", current.display()))?
+                .path();
+            if path.is_dir() {
+                pending.push(path);
+            } else if path.is_file() {
+                files.push(path);
+            }
+        }
+    }
+    files.sort();
+    Ok(files)
 }
 
 fn remove_dir_if_present(dir: &Path) -> Result<(), String> {

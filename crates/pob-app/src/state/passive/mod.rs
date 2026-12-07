@@ -234,6 +234,24 @@ fn validate_mastery_target(
     Ok(())
 }
 
+/// Rejects `effect_id` when another allocated mastery node of `spec` already uses it.
+fn ensure_mastery_effect_unused(
+    spec: &TreeSpec,
+    node_id: u32,
+    effect_id: u32,
+) -> Result<(), AppError> {
+    if spec
+        .mastery_effects
+        .iter()
+        .any(|&(id, active)| id != node_id && active == effect_id && spec.nodes.contains(&id))
+    {
+        return Err(AppError::InvalidInput(format!(
+            "mastery effect {effect_id} is already assigned to another mastery node"
+        )));
+    }
+    Ok(())
+}
+
 fn apply_mastery_effect(spec: &mut TreeSpec, node_id: u32, effect_id: Option<u32>) {
     if let Some(eid) = effect_id
         && spec
@@ -417,19 +435,41 @@ impl AppState {
                         "mastery node {node_id} is not allocated"
                     )));
                 }
-                if spec
-                    .mastery_effects
-                    .iter()
-                    .any(|&(id, active)| id != node_id && active == eid && spec.nodes.contains(&id))
-                {
-                    return Err(AppError::InvalidInput(format!(
-                        "mastery effect {eid} is already assigned to another mastery node"
-                    )));
-                }
+                ensure_mastery_effect_unused(spec, node_id, eid)?;
             }
             apply_mastery_effect(spec, node_id, effect_id);
             Ok(())
         })
+    }
+
+    /// Computes non-mutating stat deltas for selecting `effect_id` on mastery node `node_id`.
+    ///
+    /// The preview allocates the mastery node when it is not allocated and replaces any effect
+    /// it already has.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if no build is imported, no game data is loaded for the build's game,
+    /// the build has no passive spec, the node is missing or not a mastery node, the effect ID is
+    /// not offered by that node, or another allocated mastery already uses it.
+    pub fn preview_mastery_effect(
+        &self,
+        node_id: u32,
+        effect_id: u32,
+    ) -> Result<NodeDiffPreview, AppError> {
+        let (doc, bundle, _) = preview_bundle_and_tree(self, 0)?;
+        validate_mastery_target(self, doc, node_id, Some(effect_id))?;
+        let mut preview_doc = doc.clone();
+        let spec =
+            active_spec_mut(&mut preview_doc).ok_or_else(|| not_found("passive tree spec"))?;
+        if !spec.nodes.contains(&node_id) {
+            spec.nodes.push(node_id);
+        }
+        ensure_mastery_effect_unused(spec, node_id, effect_id)?;
+        apply_mastery_effect(spec, node_id, Some(effect_id));
+        let before = self.evaluate_cached_output(doc, bundle)?;
+        let after = evaluate_build(&preview_doc, bundle)?;
+        Ok(diff_outputs(node_id, true, Vec::new(), &before, &after))
     }
 
     /// Encodes the active passive tree spec into an official passive skill tree URL.

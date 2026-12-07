@@ -2,7 +2,7 @@ use pob_core::Game;
 use pob_data_gen::tree::PassiveTreeData;
 use serde_json::{Value, json};
 
-use crate::{AppState, GameBundle};
+use crate::{AppError, AppState, GameBundle};
 
 pub(super) type TestResult = Result<(), Box<dyn std::error::Error>>;
 
@@ -60,18 +60,30 @@ pub(super) fn test_bundle_with_masteries(
     Ok(bundle)
 }
 
-fn chain_bundle() -> Result<GameBundle, Box<dyn std::error::Error>> {
-    test_bundle(
+/// `PoE 1` bundle with one Marauder class that starts at node 1.
+fn marauder_bundle(
+    nodes: &[Value],
+    mastery_effects: &Value,
+) -> Result<GameBundle, Box<dyn std::error::Error>> {
+    test_bundle_with_masteries(
         Game::Poe1,
         "test",
         &[test_class(1, "Marauder", 1, &[])],
         &json!([]),
+        nodes,
+        mastery_effects,
+    )
+}
+
+fn chain_bundle() -> Result<GameBundle, Box<dyn std::error::Error>> {
+    marauder_bundle(
         &[
             test_node(1, "Start", "class_start", &[2], &[]),
             test_node(2, "Step A", "normal", &[3], &["+10 to Strength"]),
             test_node(3, "Step B", "normal", &[4], &["+10 to Strength"]),
             test_node(4, "Step C", "notable", &[], &["+20 to maximum Life"]),
         ],
+        &json!({}),
     )
 }
 
@@ -139,5 +151,87 @@ fn passive_preview_reuses_the_current_build_output_after_edits() -> TestResult {
         .ok_or("preview did not cache output")?;
     assert_ne!(before, after);
     assert_eq!(state.evaluate_active_build()?, Some(after));
+    Ok(())
+}
+
+const MASTERY_BUILD: &str = "<PathOfBuilding><Build level=\"10\" className=\"Marauder\"/>\
+     <Tree activeSpec=\"1\"><Spec classId=\"1\" nodes=\"1,2,3\" \
+     masteryEffects=\"{3,102}\"/></Tree></PathOfBuilding>";
+
+fn mastery_node(id: u32, name: &str) -> Value {
+    let mut node = test_node(id, name, "mastery", &[], &[]);
+    node["mastery_effect_ids"] = json!([101, 102]);
+    node
+}
+
+fn mastery_state() -> Result<AppState, Box<dyn std::error::Error>> {
+    let bundle = marauder_bundle(
+        &[
+            test_node(1, "Start", "class_start", &[2], &[]),
+            test_node(2, "Step", "normal", &[3, 4], &["+10 to Strength"]),
+            mastery_node(3, "Life Mastery"),
+            mastery_node(4, "Other Mastery"),
+        ],
+        &json!({"101": ["+50 to maximum Life"], "102": ["+30 to Strength"]}),
+    )?;
+    let mut state = AppState::new();
+    state.load_bundle(bundle);
+    state.import_build(MASTERY_BUILD)?;
+    Ok(state)
+}
+
+#[test]
+fn preview_mastery_effect_reports_deltas_without_mutating_the_build() -> TestResult {
+    let state = mastery_state()?;
+    let doc_before = state.active_build_ref()?.clone();
+    let output_before = state.cached_active_output();
+    assert!(!state.can_undo());
+
+    let swap = state.preview_mastery_effect(3, 101)?;
+    assert_eq!(swap.node_id, 3);
+    assert!(swap.allocated);
+    assert_eq!(swap.removed_nodes, [] as [u32; 0]);
+    let life = swap
+        .deltas
+        .iter()
+        .find(|delta| delta.stat == "Life")
+        .ok_or("missing Life delta")?;
+    assert!(life.delta > 0.0, "{life:?}");
+
+    // An unallocated mastery is allocated in the preview only.
+    let unallocated = state.preview_mastery_effect(4, 101)?;
+    assert!(unallocated.deltas.iter().any(|delta| delta.stat == "Life"));
+
+    assert_eq!(state.active_build_ref()?, &doc_before);
+    assert_eq!(doc_before.specs[0].mastery_effects, vec![(3, 102)]);
+    assert_eq!(state.cached_active_output(), output_before);
+    assert!(!state.can_undo());
+    Ok(())
+}
+
+#[test]
+fn preview_mastery_effect_rejects_invalid_targets() -> TestResult {
+    let state = mastery_state()?;
+    assert!(matches!(
+        state.preview_mastery_effect(999, 101),
+        Err(AppError::NotFound(_))
+    ));
+    assert!(matches!(
+        state.preview_mastery_effect(2, 101),
+        Err(AppError::InvalidInput(_))
+    ));
+    assert!(matches!(
+        state.preview_mastery_effect(3, 999),
+        Err(AppError::InvalidInput(_))
+    ));
+    // Effect 102 is already active on allocated mastery 3.
+    assert!(matches!(
+        state.preview_mastery_effect(4, 102),
+        Err(AppError::InvalidInput(_))
+    ));
+    assert!(matches!(
+        AppState::new().preview_mastery_effect(3, 101),
+        Err(AppError::NoActiveBuild)
+    ));
     Ok(())
 }

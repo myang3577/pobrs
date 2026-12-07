@@ -41,6 +41,9 @@ fn temporary_tree_node(node: &ClusterNode) -> TreeNode {
         inactive_icon: None,
         active_icon: None,
         active_effect_image: None,
+        reminder_text: Vec::new(),
+        flavour_text: Vec::new(),
+        unlock_constraint: false,
     }
 }
 
@@ -83,6 +86,9 @@ pub(crate) fn cluster_graph_view(
                 inactive_icon: None,
                 active_icon: None,
                 active_effect_image: None,
+                reminder_text: Vec::new(),
+                flavour_text: Vec::new(),
+                unlock_constraint: false,
                 is_expansion_socket: false,
             })
         })

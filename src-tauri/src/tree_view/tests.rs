@@ -134,6 +134,33 @@ fn omits_empty_visual_metadata_in_json() -> TestResult {
     assert!(first_node.get("active_icon").is_none());
     assert!(first_node.get("active_effect_image").is_none());
     assert!(first_node.get("ascendancy_name").is_none());
+    assert!(first_node.get("reminder_text").is_none());
+    assert!(first_node.get("flavour_text").is_none());
+    assert!(first_node.get("unlock_constraint").is_none());
+    Ok(())
+}
+
+#[test]
+fn forwards_tooltip_text_and_unlock_constraint() -> TestResult {
+    let mut rich = node(1, Some(7), 0, None);
+    rich["reminder_text"] = json!(["(Recently refers to the past 4 seconds)"]);
+    rich["flavour_text"] = json!(["Line one", "Line two"]);
+    rich["unlock_constraint"] = json!(true);
+    let tree = tree_with(&[rich], &[])?;
+    let graph = tree_graph_view(&tree);
+    let view = graph.nodes.first().ok_or("missing node")?;
+    assert_eq!(
+        view.reminder_text,
+        ["(Recently refers to the past 4 seconds)"]
+    );
+    assert_eq!(view.flavour_text, ["Line one", "Line two"]);
+    assert!(view.unlock_constraint);
+    let json = serde_json::to_value(&graph)?;
+    assert_eq!(
+        json["nodes"][0]["flavour_text"],
+        json!(["Line one", "Line two"])
+    );
+    assert_eq!(json["nodes"][0]["unlock_constraint"], json!(true));
     Ok(())
 }
 

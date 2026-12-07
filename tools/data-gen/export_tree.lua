@@ -270,11 +270,37 @@ local function encode_group_background(bg)
 	)
 end
 
+-- Encodes optional tooltip text lines. PoE 1 stores a list of lines and PoE 2 stores one string
+-- with embedded line breaks.
+local function encode_text_lines_field(key, val)
+	local lines = {}
+	if type(val) == "string" then
+		for line in (val .. "\n"):gmatch("(.-)\n") do
+			lines[#lines + 1] = line
+		end
+	elseif type(val) == "table" then
+		for _, line in ipairs(val) do
+			if type(line) == "string" then
+				lines[#lines + 1] = line
+			end
+		end
+	end
+	if #lines == 0 or (#lines == 1 and lines[1] == "") then
+		return ""
+	end
+	return "," .. str(key) .. ":" .. array(lines, str)
+end
+
+-- PoE 2 nodes that stay locked until other nodes are allocated (`PassiveSpec.lua:1420`).
+local function encode_unlock_constraint(node)
+	return node.unlockConstraint ~= nil and ',"unlock_constraint":true' or ""
+end
+
 local function encode_node(id, node, out_ids, in_ids, groups)
 	return string.format(
 		'{"id":%s,"name":%s,"kind":%s,"ascendancy_name":%s,"class_start_index":%s,'
 			.. '"group_id":%s,"orbit":%s,"orbit_index":%s,"out_edges":%s,"in_edges":%s,'
-			.. '"stats":%s,"grant_passive_points":%s,"mastery_effect_ids":%s%s%s%s%s%s%s%s}',
+			.. '"stats":%s,"grant_passive_points":%s,"mastery_effect_ids":%s%s%s%s%s%s%s%s%s%s%s}',
 		num(id),
 		str(node.name or ""),
 		str(node_kind(node)),
@@ -294,7 +320,10 @@ local function encode_node(id, node, out_ids, in_ids, groups)
 		encode_opt_str_field("icon", node.icon),
 		encode_opt_str_field("inactive_icon", node.inactiveIcon),
 		encode_opt_str_field("active_icon", node.activeIcon),
-		encode_opt_str_field("active_effect_image", node.activeEffectImage)
+		encode_opt_str_field("active_effect_image", node.activeEffectImage),
+		encode_text_lines_field("reminder_text", node.reminderText),
+		encode_text_lines_field("flavour_text", node.flavourText),
+		encode_unlock_constraint(node)
 	)
 end
 

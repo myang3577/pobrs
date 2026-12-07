@@ -40,6 +40,9 @@ fn tree_node(
         multiple_choice_option: false,
         options: BTreeMap::new(),
         recipe: Vec::new(),
+        reminder_text: Vec::new(),
+        flavour_text: Vec::new(),
+        unlock_constraint: false,
     }
 }
 
