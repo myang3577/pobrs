@@ -182,6 +182,7 @@ function responseFor(command: string): unknown {
     case "export_build": {
       return VALID_EXPORT;
     }
+    case "preview_mastery_effect":
     case "preview_node_toggle":
     case "preview_nodes_allocation": {
       return VALID_PREVIEW;
@@ -332,6 +333,15 @@ describe("ipc client", () => {
       ["save_build", { name: "alpha" }],
       ["load_saved_build", { name: "alpha" }],
       ["delete_saved_build", { name: "alpha" }],
+    ]);
+  });
+
+  it("forwards preview_mastery_effect with camelCase arguments", async () => {
+    const invoke = installInvoke();
+    const client = createIpcClient();
+    await client.previewMasteryEffect(10, 101);
+    expect(invoke.mock.calls).toStrictEqual([
+      ["preview_mastery_effect", { effectId: 101, nodeId: 10 }],
     ]);
   });
 

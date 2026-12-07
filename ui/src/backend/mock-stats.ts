@@ -302,4 +302,25 @@ function previewNodesAllocation(
   return diffBetween(build, after, { allocated: true, nodeId: target, removedNodes: [] });
 }
 
-export { previewItemDiff, previewNodeDiff, previewNodesAllocation, recalculate, setMasteryEffect };
+function previewMasteryEffect(
+  build: BuildView,
+  change: { readonly nodeId: number; readonly effectId: number },
+  context: PreviewContext,
+): NodeDiffPreview {
+  const next = setMasteryEffect(build, change, context.tree);
+  const after = recalculate(next, context.baseStats, context.tree);
+  return diffBetween(build, after, {
+    allocated: true,
+    nodeId: change.nodeId,
+    removedNodes: [],
+  });
+}
+
+export {
+  previewItemDiff,
+  previewMasteryEffect,
+  previewNodeDiff,
+  previewNodesAllocation,
+  recalculate,
+  setMasteryEffect,
+};

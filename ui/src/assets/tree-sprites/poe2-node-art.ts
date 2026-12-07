@@ -4,7 +4,12 @@
 /* oxlint-disable eslint/no-ternary */
 
 import type { FrameState, NodeArt, NodeArtInput } from "./node-art";
-import type { GameAssetManifest, TreeNodeKind, TreeNodeView } from "../../backend/types";
+import type {
+  GameAssetManifest,
+  SpriteRect,
+  TreeNodeKind,
+  TreeNodeView,
+} from "../../backend/types";
 import { containsWholePhrase, frameSuffix, itemHeaderLines, refIn, sized } from "./node-art";
 import type { SpriteRef } from "./sprite-art";
 
@@ -41,20 +46,38 @@ function targetSize(node: TreeNodeView): TargetSize {
   return TARGET_SIZES[node.kind];
 }
 
+const sortedSocketKeysCache = new WeakMap<
+  Readonly<Record<string, SpriteRect>>,
+  readonly string[]
+>();
+
+function sortedSocketKeys(sockets: Readonly<Record<string, SpriteRect>>): readonly string[] {
+  let cached = sortedSocketKeysCache.get(sockets);
+  if (cached === undefined) {
+    cached = Object.keys(sockets).toSorted((left, right) => right.length - left.length);
+    sortedSocketKeysCache.set(sockets, cached);
+  }
+  return cached;
+}
+
 /**
  * The `jewelSockets` key of the jewel in `text`: checks exact unique/base header lines first, then
  * matches base-type names inside title lines (longest key first, for example `Time-Lost Sapphire`
  * before `Sapphire`).
  */
 function poe2JewelSocket(manifest: GameAssetManifest, text: string): string | undefined {
-  const sockets = manifest.tree_sprites["jewelSockets"] ?? {};
+  const sockets = manifest.tree_sprites["jewelSockets"];
+  if (sockets === undefined) {
+    return undefined;
+  }
   const lines = itemHeaderLines(text);
   const exact = lines.find((line) => sockets[line] !== undefined);
   if (exact !== undefined) {
     return exact;
   }
-  const keysByLength = Object.keys(sockets).toSorted((left, right) => right.length - left.length);
-  return keysByLength.find((key) => lines.some((line) => containsWholePhrase(line, key)));
+  return sortedSocketKeys(sockets).find((key) =>
+    lines.some((line) => containsWholePhrase(line, key)),
+  );
 }
 
 const GENERIC_FRAMES: Readonly<Partial<Record<TreeNodeKind, (state: FrameState) => string>>> = {

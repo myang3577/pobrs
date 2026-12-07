@@ -28,6 +28,7 @@ const VALID_EXTRA: ExtraTreeImage = {
 
 const VALID_MANIFEST: GameAssetManifest = {
   ascendancy_portraits: { juggernaut: "portraits/juggernaut.webp" },
+  export_hash: "export-sha256-abc",
   extra_images: [VALID_EXTRA],
   game: "poe1",
   gem_backgrounds: { ArcPlayer: { h: 48, sheet: "gems/bg-0.webp", w: 48, x: 0, y: 0 } },
@@ -92,6 +93,9 @@ describe(parseGameAssetManifest, () => {
   it("rejects invalid game, map entries, and non-finite extra image coordinates", () => {
     expect(() => parseGameAssetManifest({ ...VALID_MANIFEST, game: "poe3" }, COMMAND)).toThrow(
       "expected 'game'",
+    );
+    expect(() => parseGameAssetManifest({ ...VALID_MANIFEST, export_hash: 123 }, COMMAND)).toThrow(
+      "expected 'export_hash'",
     );
     expect(() =>
       parseGameAssetManifest({ ...VALID_MANIFEST, ui_icons: { bad: 42 } }, COMMAND),

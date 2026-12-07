@@ -1,16 +1,27 @@
 // Inline handlers and props are idiomatic React. Memoizing each one adds code, not speed.
 
+// Tauri `Option<u32>` arguments use JSON null for an empty jewel socket.
+/* oxlint-disable unicorn/no-null */
+
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import type { NodeDiffPreview, NodePowerResult, TreeNodeView } from "../../backend/types";
+import type { ComponentProps, JSX } from "react";
+import type {
+  JewelItemView,
+  NodeDiffPreview,
+  NodePowerResult,
+  TreeJewelSocketView,
+  TreeNodeView,
+} from "../../backend/types";
+import { useEffect, useState } from "react";
 import type { Hover } from "../use-tree-pointer";
-import type { JSX } from "react";
 import { MasterySelector } from "./MasterySelector";
 import type { NodePowerDetail } from "./PowerDetails";
 import { PowerReportPanel } from "./PowerReportPanel";
-import type { PowerReportState } from "./power-report";
 import type { Size } from "../tree-geometry";
+import { SocketJewelPopover } from "./tools/SocketJewelPopover";
+import type { SocketPopoverTarget } from "./tools/SocketJewelPopover";
 import type { TreeAnnotationIndex } from "../draw/annotations";
 import { TreeTooltip } from "./TreeTooltip";
 
@@ -20,15 +31,61 @@ interface TreeOverlayProps {
   readonly pathLength: number;
   readonly preview: NodeDiffPreview | undefined;
   readonly annotations?: TreeAnnotationIndex | undefined;
+  /** Allocated jewel sockets of the active spec. */
+  readonly jewelSockets?: readonly TreeJewelSocketView[] | undefined;
+  /** Jewel items of the active build. */
+  readonly jewelItems?: readonly JewelItemView[] | undefined;
   /** The active power heatmap. Its candidates show their power in the tooltip. */
   readonly power?: NodePowerResult | undefined;
   /** The power report drawer. Hidden when `undefined`. */
-  readonly report?: PowerReportState | undefined;
+  readonly report?: ComponentProps<typeof PowerReportPanel>["report"] | undefined;
   readonly masteryEffects: Readonly<Record<string, number>>;
   readonly selectedMastery: TreeNodeView | undefined;
   readonly onSetMasteryEffect: ((nodeId: number, effectId: number | null) => void) | undefined;
+  readonly previewMasteryEffect?:
+    | ((nodeId: number, effectId: number) => Promise<NodeDiffPreview>)
+    | undefined;
   readonly onUnallocateMastery: (nodeId: number) => void;
   readonly onCloseMastery: () => void;
+  /** Right-clicked allocated jewel socket popover, if open. */
+  readonly socketPopover?: SocketPopoverTarget | undefined;
+  readonly onSetTreeJewel?: ((nodeId: number, itemId: number | null) => void) | undefined;
+  readonly onCloseSocketPopover?: (() => void) | undefined;
+}
+
+function isHideModifierKey(key: string): boolean {
+  return key === "Shift" || key === "Control";
+}
+
+/** Tracks whether Shift or Control is held to temporarily hide the passive tree tooltip. */
+function useHideTooltipModifier(): boolean {
+  const [hidden, setHidden] = useState(false);
+
+  useEffect(() => {
+    function onKeyDown(event: KeyboardEvent): void {
+      if (isHideModifierKey(event.key)) {
+        setHidden(true);
+      }
+    }
+    function onKeyUp(event: KeyboardEvent): void {
+      if (isHideModifierKey(event.key) && !event.shiftKey && !event.ctrlKey) {
+        setHidden(false);
+      }
+    }
+    function onBlur(): void {
+      setHidden(false);
+    }
+    globalThis.addEventListener("keydown", onKeyDown);
+    globalThis.addEventListener("keyup", onKeyUp);
+    globalThis.addEventListener("blur", onBlur);
+    return (): void => {
+      globalThis.removeEventListener("keydown", onKeyDown);
+      globalThis.removeEventListener("keyup", onKeyUp);
+      globalThis.removeEventListener("blur", onBlur);
+    };
+  }, []);
+
+  return hidden;
 }
 
 function hoveredMasteryStats(
@@ -71,29 +128,68 @@ function hoveredPower(
   return { baseline: power.baseline_value, entry, stat: power.stat };
 }
 
-/** Tooltip, mastery effect selector, and power report rendered above the passive tree canvas. */
+function hoveredSocketedJewelRaw(
+  hover: Hover | undefined,
+  jewelSockets: readonly TreeJewelSocketView[] | undefined,
+  jewelItems: readonly JewelItemView[] | undefined,
+): string | undefined {
+  if (hover?.node.kind !== "socket" || jewelSockets === undefined || jewelItems === undefined) {
+    return undefined;
+  }
+  const socket = jewelSockets.find((entry) => entry.node_id === hover.node.id);
+  if (socket === undefined || socket.item_id === null) {
+    return undefined;
+  }
+  return jewelItems.find((item) => item.id === socket.item_id)?.raw;
+}
+
+const NO_JEWEL_ITEMS: readonly JewelItemView[] = [];
+
+function socketForPopover(
+  popover: SocketPopoverTarget | undefined,
+  jewelSockets: readonly TreeJewelSocketView[] | undefined,
+): TreeJewelSocketView | undefined {
+  if (popover === undefined || jewelSockets === undefined) {
+    return undefined;
+  }
+  return jewelSockets.find((entry) => entry.node_id === popover.node.id);
+}
+
+/**
+ * Tooltip, mastery effect selector, socket jewel picker, and power report above the tree canvas.
+ */
 function TreeOverlay({
   hover,
   containerSize,
   pathLength,
   preview,
   annotations,
+  jewelSockets,
+  jewelItems,
   power,
   report,
   masteryEffects,
   selectedMastery,
   onSetMasteryEffect,
+  previewMasteryEffect,
   onUnallocateMastery,
   onCloseMastery,
+  socketPopover,
+  onSetTreeJewel,
+  onCloseSocketPopover,
 }: TreeOverlayProps): JSX.Element {
+  const tooltipHidden = useHideTooltipModifier();
+  const activeSocket = socketForPopover(socketPopover, jewelSockets);
+
   return (
     <>
-      {hover !== undefined && (
+      {hover !== undefined && !tooltipHidden && socketPopover === undefined && (
         <TreeTooltip
           hover={hover}
           containerSize={containerSize}
           pathLength={pathLength}
           preview={preview}
+          socketedJewelRaw={hoveredSocketedJewelRaw(hover, jewelSockets, jewelItems)}
           anointed={annotations?.anointed.get(hover.node.id)}
           timeless={annotations?.timeless.get(hover.node.id)}
           masteryEffectStats={hoveredMasteryStats(hover, masteryEffects)}
@@ -109,8 +205,22 @@ function TreeOverlay({
             node={selectedMastery}
             activeEffectId={masteryEffects[String(selectedMastery.id)]}
             onSelectEffect={onSetMasteryEffect}
+            previewEffect={previewMasteryEffect}
             onUnallocate={onUnallocateMastery}
             onClose={onCloseMastery}
+          />
+        )}
+      {socketPopover !== undefined &&
+        onSetTreeJewel !== undefined &&
+        onCloseSocketPopover !== undefined && (
+          <SocketJewelPopover
+            target={socketPopover}
+            containerSize={containerSize}
+            activeItemId={activeSocket?.item_id ?? null}
+            activeItemTitle={activeSocket?.item_title}
+            items={jewelItems ?? NO_JEWEL_ITEMS}
+            onSelectJewel={onSetTreeJewel}
+            onClose={onCloseSocketPopover}
           />
         )}
     </>

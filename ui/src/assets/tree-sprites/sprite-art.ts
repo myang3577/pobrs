@@ -183,8 +183,31 @@ function drawArtAt(
   }
 }
 
+/** Draws the art centered on `at` and rotated by `angleRad` radians, unless offscreen. */
+function drawRotatedArtAt(
+  ctx: CanvasRenderingContext2D,
+  art: Art,
+  at: Point,
+  worldSize: Size,
+  angleRad: number,
+  canvas: Canvas,
+): void {
+  const center = project(canvas.view, at);
+  const size = scaleSize(worldSize, canvas.view.scale);
+  const bound = Math.hypot(size.width, size.height);
+  if (isBoxOffscreen(center, { height: bound, width: bound }, canvas.size)) {
+    return;
+  }
+  ctx.save();
+  ctx.translate(center.x, center.y);
+  ctx.rotate(angleRad);
+  drawArt(ctx, art, { x: 0, y: 0 }, size);
+  ctx.restore();
+}
+
 export {
   drawArtAt,
+  drawRotatedArtAt,
   TAU,
   artSize,
   drawArt,

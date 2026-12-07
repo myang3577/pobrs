@@ -39,10 +39,26 @@ function poe1Sprites(): SpriteTable {
       AscendancyMiddle: rect("tree/ascendancy-3.webp", 31),
       ClassesSlayer: rect("tree/ascendancy-3.webp", 498),
     },
+    azmeriBloodline: {
+      AscendancyFrameSmallAllocated: rect("tree/azmeri-bloodline-3.webp", 39),
+      CharmFrameAllocated: rect("tree/azmeri-bloodline-3.webp", 58),
+      CharmFrameCanAllocate: rect("tree/azmeri-bloodline-3.webp", 58),
+      CharmFrameNormal: rect("tree/azmeri-bloodline-3.webp", 58),
+      CharmSocketActiveDex: rect("tree/azmeri-bloodline-3.webp", 58),
+      CharmSocketActiveInt: rect("tree/azmeri-bloodline-3.webp", 58),
+      CharmSocketActiveStr: rect("tree/azmeri-bloodline-3.webp", 58),
+      ClassesPrimalist: rect("tree/azmeri-bloodline-3.webp", 567, 537),
+      ClassesWarden: rect("tree/azmeri-bloodline-3.webp", 567, 537),
+      ClassesWarlock: rect("tree/azmeri-bloodline-3.webp", 567, 537),
+    },
     background: { Background2: rect("tree/background-3.png", 98) },
     frame: {
+      AzmeriJewelFrameAllocated: rect("tree/frame-3.png", 58),
+      AzmeriJewelFrameCanAllocate: rect("tree/frame-3.png", 58),
+      AzmeriJewelFrameUnallocated: rect("tree/frame-3.png", 58),
       BlightedNotableFrameAllocated: rect("tree/frame-3.png", 58),
       JewelFrameAllocated: rect("tree/frame-3.png", 58),
+      JewelFrameCanAllocate: rect("tree/frame-3.png", 58),
       JewelFrameUnallocated: rect("tree/frame-3.png", 58),
       JewelSocketAltActive: rect("tree/frame-3.png", 58),
       KeystoneFrameCanAllocate: rect("tree/frame-3.png", 83, 85),
@@ -57,6 +73,7 @@ function poe1Sprites(): SpriteTable {
       PSGroupBackground3: rect("tree/group-background-3.png", 283, 143),
     },
     jewel: {
+      JewelSocketActiveBlightcore: rect("tree/jewel-3.png", 58),
       JewelSocketActiveBlue: rect("tree/jewel-3.png", 58),
       JewelSocketActiveRedAlt: rect("tree/jewel-3.png", 58),
     },
@@ -77,7 +94,6 @@ function poe1Sprites(): SpriteTable {
     trialmasterBloodline: {
       AscendancyFrameSmallAllocated: rect("tree/bloodline-3.webp", 39),
       ClassesTrialmaster: rect("tree/bloodline-3.webp", 498),
-      ClassesWarden: rect("tree/bloodline-3.webp", 498),
     },
   };
 }
@@ -159,6 +175,8 @@ interface DrawImageCall {
   readonly dh: number;
   /** The vertical scale of the transform at the call: -1 inside a vertical flip. */
   readonly flipY: number;
+  /** Accumulated canvas rotation in radians at the call. */
+  readonly rotation: number;
 }
 
 interface RecordingCanvas {
@@ -176,6 +194,7 @@ function recordingCanvas(): RecordingCanvas {
   const patterns: string[] = [];
   const fills: string[] = [];
   const flips: number[] = [1];
+  const rotations: number[] = [0];
   const state: Record<string | symbol, unknown> = {};
   const calls: Record<string, (...args: never[]) => unknown> = {
     clip: () => clips.push(clips.length),
@@ -186,15 +205,36 @@ function recordingCanvas(): RecordingCanvas {
     drawImage: (image: HTMLImageElement, ...args: number[]) => {
       const [sx = 0, sy = 0, sw = 0, sh = 0, dx = 0, dy = 0, dw = 0, dh = 0] =
         args.length === 8 ? args : [0, 0, 0, 0, ...args];
-      images.push({ dh, dw, dx, dy, flipY: flips.at(-1) ?? 1, sh, src: image.src, sw, sx, sy });
+      images.push({
+        dh,
+        dw,
+        dx,
+        dy,
+        flipY: flips.at(-1) ?? 1,
+        rotation: rotations.at(-1) ?? 0,
+        sh,
+        src: image.src,
+        sw,
+        sx,
+        sy,
+      });
     },
     fill: () => {
       if (typeof state["fillStyle"] === "string") {
         fills.push(state["fillStyle"]);
       }
     },
-    restore: () => flips.pop(),
-    save: () => flips.push(flips.at(-1) ?? 1),
+    restore: () => {
+      flips.pop();
+      rotations.pop();
+    },
+    rotate: (angle: number) => {
+      rotations.push((rotations.pop() ?? 0) + angle);
+    },
+    save: () => {
+      flips.push(flips.at(-1) ?? 1);
+      rotations.push(rotations.at(-1) ?? 0);
+    },
     scale: (_x: number, y: number) => flips.push((flips.pop() ?? 1) * y),
   };
   const context = new Proxy(state, {

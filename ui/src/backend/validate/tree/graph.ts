@@ -53,21 +53,10 @@ function parseOptionalStringArray(
   key: string,
   command: string,
 ): readonly string[] | undefined {
-  if (obj[key] === undefined) {
+  if (obj[key] === undefined || obj[key] === null) {
     return undefined;
   }
   return parseStringArray(obj, key, command);
-}
-
-function parseOptionalString(obj: JsonObject, key: string, command: string): string | undefined {
-  const val = obj[key];
-  if (val === undefined || val === null) {
-    return undefined;
-  }
-  if (typeof val !== "string") {
-    throw invalidResponse(command, `expected '${key}' to be a string`);
-  }
-  return val;
 }
 
 function parseOptionalBoolean(obj: JsonObject, key: string, command: string): boolean | undefined {
@@ -81,29 +70,41 @@ function parseOptionalBoolean(obj: JsonObject, key: string, command: string): bo
   return val;
 }
 
-function parseTreeNodeView(value: unknown, command: string, index: number): TreeNodeView {
-  const obj = expectRecord(value, command, `nodes[${index}]`);
+function parseNodeMetadata(obj: JsonObject, command: string): Partial<TreeNodeView> {
   const recipe = parseOptionalStringArray(obj, "recipe", command);
-  const icon = parseOptionalString(obj, "icon", command);
-  const inactiveIcon = parseOptionalString(obj, "inactive_icon", command);
-  const activeIcon = parseOptionalString(obj, "active_icon", command);
-  const activeEffectImage = parseOptionalString(obj, "active_effect_image", command);
+  const reminderText = parseOptionalStringArray(obj, "reminder_text", command);
+  const flavourText = parseOptionalStringArray(obj, "flavour_text", command);
+  const icon = expectNullableString(obj, "icon", command) ?? undefined;
+  const inactiveIcon = expectNullableString(obj, "inactive_icon", command) ?? undefined;
+  const activeIcon = expectNullableString(obj, "active_icon", command) ?? undefined;
+  const activeEffectImage = expectNullableString(obj, "active_effect_image", command) ?? undefined;
   const isExpansionSocket = parseOptionalBoolean(obj, "is_expansion_socket", command);
+  const unlockConstraint = parseOptionalBoolean(obj, "unlock_constraint", command);
   return {
     ...(activeEffectImage !== undefined && { active_effect_image: activeEffectImage }),
     ...(activeIcon !== undefined && { active_icon: activeIcon }),
-    ascendancy: expectBoolean(obj, "ascendancy", command),
-    ascendancy_name: expectNullableString(obj, "ascendancy_name", command),
+    ...(flavourText !== undefined && { flavour_text: flavourText }),
     ...(icon !== undefined && { icon }),
-    id: expectNumber(obj, "id", command),
     ...(inactiveIcon !== undefined && { inactive_icon: inactiveIcon }),
     ...(isExpansionSocket !== undefined && { is_expansion_socket: isExpansionSocket }),
+    ...(recipe !== undefined && { recipe }),
+    ...(reminderText !== undefined && { reminder_text: reminderText }),
+    ...(unlockConstraint !== undefined && { unlock_constraint: unlockConstraint }),
+  };
+}
+
+function parseTreeNodeView(value: unknown, command: string, index: number): TreeNodeView {
+  const obj = expectRecord(value, command, `nodes[${index}]`);
+  return {
+    ...parseNodeMetadata(obj, command),
+    ascendancy: expectBoolean(obj, "ascendancy", command),
+    ascendancy_name: expectNullableString(obj, "ascendancy_name", command),
+    id: expectNumber(obj, "id", command),
     kind: parseTreeNodeKind(obj["kind"], command, index),
     mastery_effects: expectArray(obj, "mastery_effects", command).map((effect, effectIdx) =>
       parseMasteryEffectView(effect, command, `nodes[${index}].mastery_effects[${effectIdx}]`),
     ),
     name: expectString(obj, "name", command),
-    ...(recipe !== undefined && { recipe }),
     stats: parseStringArray(obj, "stats", command),
     x: expectNumber(obj, "x", command),
     y: expectNumber(obj, "y", command),
@@ -177,7 +178,7 @@ function parseClassBackground(
   idx: number,
 ): TreeClassBackgroundView {
   const bg = expectRecord(entry, command, `class_backgrounds[${idx}]`);
-  const ascendancyName = parseOptionalString(bg, "ascendancy_name", command);
+  const ascendancyName = expectNullableString(bg, "ascendancy_name", command) ?? undefined;
   return {
     ...(ascendancyName !== undefined && { ascendancy_name: ascendancyName }),
     class_name: expectString(bg, "class_name", command),

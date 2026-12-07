@@ -5,6 +5,7 @@ import type {
   AltVariantControl,
   ItemControlsMeta,
   ItemRollableMod,
+  ItemView,
   RuneOption,
   RuneSlotOption,
 } from "../types";
@@ -18,7 +19,7 @@ import {
   invalidResponse,
   parseStringArray,
 } from "./primitives";
-import { parseAltVariantControl, parseVariantOption } from "./item-craft";
+import { parseAltVariantControl, parseItemCraftState, parseVariantOption } from "./item-craft";
 
 function parseRuneSlot(value: unknown, command: string, field: string): RuneSlotOption {
   const obj = expectRecord(value, command, field);
@@ -120,4 +121,17 @@ function parseItemControlsMeta(value: unknown, command: string, field: string): 
   };
 }
 
-export { parseItemControlsMeta, parseRuneOptions };
+/** Validates an equipped `ItemView` entry at the IPC boundary. */
+function parseItemView(value: unknown, command: string, index: number): ItemView {
+  const obj = expectRecord(value, command, `items[${index}]`);
+  return {
+    active: expectBoolean(obj, "active", command),
+    craft_state: parseItemCraftState(obj["craft_state"], command, `items[${index}].craft_state`),
+    id: expectNumber(obj, "id", command),
+    raw: expectString(obj, "raw", command),
+    slot: expectString(obj, "slot", command),
+    title: expectString(obj, "title", command),
+  };
+}
+
+export { parseItemControlsMeta, parseItemView, parseRuneOptions };

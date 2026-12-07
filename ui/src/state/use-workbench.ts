@@ -1,31 +1,23 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
-/* oxlint-disable eslint/max-lines, typescript/prefer-readonly-parameter-types */
+/* oxlint-disable typescript/prefer-readonly-parameter-types */
 
 import type {
-  AffixQuery,
-  AllocMode,
   AppStatus,
   BuildImportSummary,
   BuildView,
-  CalcsSkillTarget,
   Game,
   GameAssetManifest,
   IpcClient,
-  PickRequest,
-  PowerStat,
-  RankAnointsInput,
-  RankSupportGemsInput,
-  RankUniquesInput,
   TreeGraphView,
 } from "../backend/types";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { createIpcClient, errorMessage } from "../backend/ipc";
+import { useEffect, useMemo, useState } from "react";
 import type { Banners } from "./use-banners";
 import type { BuildEdits } from "./use-build-edits";
 import { GAME_LABELS } from "../shared/game-labels";
 import type { SavedBuilds } from "./use-saved-builds";
 import type { TabDrafts } from "./use-tab-drafts";
 import { createMutationQueue } from "./mutation-queue";
-import { errorMessage } from "../backend/ipc";
 import { useBanners } from "./use-banners";
 import { useBuildEdits } from "./use-build-edits";
 import { useSavedBuilds } from "./use-saved-builds";
@@ -48,6 +40,7 @@ type WorkbenchQueries = Pick<
   | "listRunes"
   | "listUniques"
   | "pickPath"
+  | "previewMasteryEffect"
   | "rankAnoints"
   | "rankSupportGems"
   | "rankUniquesForSlot"
@@ -55,6 +48,7 @@ type WorkbenchQueries = Pick<
 >;
 
 interface Workbench extends WorkbenchQueries {
+  readonly isMock: boolean;
   readonly status: AppStatus | undefined;
   readonly build: BuildView | undefined;
   readonly buildRevision: number;
@@ -157,29 +151,25 @@ function importOutcome(summary: BuildImportSummary): {
 
 function createQueries(client: IpcClient): WorkbenchQueries {
   return {
-    availableItemAffixes: async (itemId: number, query?: AffixQuery) =>
-      client.availableItemAffixes(itemId, query),
-    clusterJewelAffixes: async (baseName: string, skillId: string) =>
-      client.clusterJewelAffixes(baseName, skillId),
+    availableItemAffixes: async (...args) => client.availableItemAffixes(...args),
+    clusterJewelAffixes: async (...args) => client.clusterJewelAffixes(...args),
     clusterJewelCatalog: async () => client.clusterJewelCatalog(),
-    compareTreeSpecs: async (baseSpecIndex: number, targetSpecIndex: number) =>
-      client.compareTreeSpecs(baseSpecIndex, targetSpecIndex),
-    computeNodePower: async (stat: PowerStat, weaponSet: AllocMode) =>
-      client.computeNodePower(stat, weaponSet),
+    compareTreeSpecs: async (...args) => client.compareTreeSpecs(...args),
+    computeNodePower: async (...args) => client.computeNodePower(...args),
     exportActiveTreeUrl: async () => client.exportActiveTreeUrl(),
-    findTimelessSeeds: async (request) => client.findTimelessSeeds(request),
-    getStatBreakdown: async (stat: string, target?: CalcsSkillTarget) =>
-      client.getStatBreakdown(stat, target),
-    inspectCalcs: async (target: CalcsSkillTarget) => client.inspectCalcs(target),
-    listBaseItems: async (target: Game) => client.listBaseItems(target),
-    listGems: async (target: Game) => client.listGems(target),
-    listRunes: async (target: Game) => client.listRunes(target),
-    listUniques: async (target: Game) => client.listUniques(target),
-    pickPath: async (request: PickRequest) => client.pickPath(request),
-    rankAnoints: async (input: RankAnointsInput) => client.rankAnoints(input),
-    rankSupportGems: async (input: RankSupportGemsInput) => client.rankSupportGems(input),
-    rankUniquesForSlot: async (input: RankUniquesInput) => client.rankUniquesForSlot(input),
-    timelessFinderCatalog: async (jewelType) => client.timelessFinderCatalog(jewelType),
+    findTimelessSeeds: async (...args) => client.findTimelessSeeds(...args),
+    getStatBreakdown: async (...args) => client.getStatBreakdown(...args),
+    inspectCalcs: async (...args) => client.inspectCalcs(...args),
+    listBaseItems: async (...args) => client.listBaseItems(...args),
+    listGems: async (...args) => client.listGems(...args),
+    listRunes: async (...args) => client.listRunes(...args),
+    listUniques: async (...args) => client.listUniques(...args),
+    pickPath: async (...args) => client.pickPath(...args),
+    previewMasteryEffect: async (...args) => client.previewMasteryEffect(...args),
+    rankAnoints: async (...args) => client.rankAnoints(...args),
+    rankSupportGems: async (...args) => client.rankSupportGems(...args),
+    rankUniquesForSlot: async (...args) => client.rankUniquesForSlot(...args),
+    timelessFinderCatalog: async (...args) => client.timelessFinderCatalog(...args),
   };
 }
 
@@ -193,6 +183,7 @@ type WorkbenchActions = Omit<
   | "drafts"
   | "edits"
   | "error"
+  | "isMock"
   | "notice"
   | "status"
   | "tree"
@@ -204,113 +195,95 @@ function useActions(
   invalidateAssets: (game: Game) => void,
 ): WorkbenchActions {
   const { run } = banners;
-  const handleSwitchGame = useCallback(
-    async (game: Game) => {
-      await run(async () => {
-        await client.switchGame(game);
-        return { notice: "" };
-      });
-    },
-    [client, run],
-  );
-  const handleImport = useCallback(
-    async (input: string) => {
-      await run(async () => importOutcome(await client.importBuild(input)));
-    },
-    [client, run],
-  );
-  const handleImportFile = useCallback(
-    async (path: string) => {
-      await run(async () => importOutcome(await client.importBuildFile(path)));
-    },
-    [client, run],
-  );
-  const handleExportFile = useCallback(
-    async (path: string) => {
-      await run(async () => {
-        await client.exportBuildFile(path);
-        return { notice: `Exported build XML to "${path}".` };
-      });
-    },
-    [client, run],
-  );
-  const handleLoadData = useCallback(
-    async (game: Game, dir: string) => {
-      await run(async () => {
-        await client.loadGameData(game, dir);
-        invalidateAssets(game);
-        return { notice: `Loaded ${GAME_LABELS[game]} game data.`, treeGame: game };
-      });
-    },
-    [client, invalidateAssets, run],
-  );
-  const handleNewBuild = useCallback(
-    async (game: Game) => {
-      await run(async () => {
-        const view = await client.newBuild(game);
-        return {
-          build: view,
-          notice: `Started a new ${GAME_LABELS[game]} build.`,
-          replacesBuild: true,
-          treeGame: game,
-        };
-      });
-    },
-    [client, run],
-  );
-  const queries = useMemo(() => createQueries(client), [client]);
   const savedBuilds = useSavedBuilds(client, banners);
-  return {
-    ...queries,
-    handleExportFile,
-    handleImport,
-    handleImportFile,
-    handleLoadData,
-    handleNewBuild,
-    handleSwitchGame,
-    savedBuilds,
-  };
+  return useMemo(
+    () => ({
+      ...createQueries(client),
+      handleExportFile: async (path: string) => {
+        await run(async () => {
+          await client.exportBuildFile(path);
+          return { notice: `Exported build XML to "${path}".` };
+        });
+      },
+      handleImport: async (input: string) => {
+        await run(async () => importOutcome(await client.importBuild(input)));
+      },
+      handleImportFile: async (path: string) => {
+        await run(async () => importOutcome(await client.importBuildFile(path)));
+      },
+      handleLoadData: async (game: Game, dir: string) => {
+        await run(async () => {
+          await client.loadGameData(game, dir);
+          invalidateAssets(game);
+          return { notice: `Loaded ${GAME_LABELS[game]} game data.`, treeGame: game };
+        });
+      },
+      handleNewBuild: async (game: Game) => {
+        await run(async () => {
+          const view = await client.newBuild(game);
+          return {
+            build: view,
+            notice: `Started a new ${GAME_LABELS[game]} build.`,
+            replacesBuild: true,
+            treeGame: game,
+          };
+        });
+      },
+      handleSwitchGame: async (game: Game) => {
+        await run(async () => {
+          await client.switchGame(game);
+          return { notice: "" };
+        });
+      },
+      savedBuilds,
+    }),
+    [client, invalidateAssets, run, savedBuilds],
+  );
 }
 
 /** Holds the backend state of the workbench and the actions that change it. */
-function useWorkbench(client: IpcClient): Workbench {
+function useWorkbench(providedClient?: IpcClient): Workbench {
+  const client = useMemo(() => providedClient ?? createIpcClient(), [providedClient]);
   const queue = useMemo(() => createMutationQueue(), []);
-  const {
-    assetManifest,
-    assetRevision,
-    build,
-    buildRevision,
-    invalidateAssets,
-    refresh,
-    setBuild,
-    status,
-  } = useSnapshot(client);
-  const banners = useBanners(queue, refresh);
-  const { buildGeneration, error, notice, setError, setNotice, treeRevision } = banners;
-  const game = status?.active_game;
-  const loaded = game !== undefined && (status?.loaded_games.includes(game) ?? false);
+  const snapshot = useSnapshot(client);
+  const banners = useBanners(queue, snapshot.refresh);
+  const game = snapshot.status?.active_game;
+  const loaded = game !== undefined && (snapshot.status?.loaded_games.includes(game) ?? false);
   const tree = useTree(
-    { client, game, loaded, revision: treeRevision, treeVersion: build?.tree_version ?? undefined },
-    setError,
+    {
+      client,
+      game,
+      loaded,
+      revision: banners.treeRevision,
+      treeVersion: snapshot.build?.tree_version ?? undefined,
+    },
+    banners.setError,
   );
-  const actions = useActions(client, banners, invalidateAssets);
-  const edits = useBuildEdits({ build, client, queue, setBuild, setError, setNotice });
+  const actions = useActions(client, banners, snapshot.invalidateAssets);
+  const edits = useBuildEdits({
+    build: snapshot.build,
+    client,
+    queue,
+    setBuild: snapshot.setBuild,
+    setError: banners.setError,
+    setNotice: banners.setNotice,
+  });
   return {
     ...actions,
-    assetManifest,
-    assetRevision,
-    build,
-    buildGeneration,
-    buildRevision,
+    assetManifest: snapshot.assetManifest,
+    assetRevision: snapshot.assetRevision,
+    build: snapshot.build,
+    buildGeneration: banners.buildGeneration,
+    buildRevision: snapshot.buildRevision,
     drafts: useTabDrafts(),
     edits,
-    error,
-    notice,
-    status,
+    error: banners.error,
+    isMock: client.isMock,
+    notice: banners.notice,
+    status: snapshot.status,
     tree,
   };
 }
 
 export { useWorkbench };
 export type { Workbench };
-export type { BuildView, Game, IpcClient } from "../backend/types";

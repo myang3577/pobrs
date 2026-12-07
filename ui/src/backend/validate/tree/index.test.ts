@@ -64,9 +64,12 @@ describe(parseOptionalTreeGraphView, () => {
             active_icon: "Art/active.png",
             ascendancy: true,
             ascendancy_name: "Invoker",
+            flavour_text: ["Born of winter wind."],
             icon: "Art/icon.png",
             inactive_icon: "Art/inactive.png",
             is_expansion_socket: true,
+            reminder_text: ["(Requires an adjacent notable)"],
+            unlock_constraint: true,
           },
         ],
         version: "0_5",
@@ -79,9 +82,12 @@ describe(parseOptionalTreeGraphView, () => {
       active_effect_image: "Art/effect.png",
       active_icon: "Art/active.png",
       ascendancy_name: "Invoker",
+      flavour_text: ["Born of winter wind."],
       icon: "Art/icon.png",
       inactive_icon: "Art/inactive.png",
       is_expansion_socket: true,
+      reminder_text: ["(Requires an adjacent notable)"],
+      unlock_constraint: true,
     });
   });
 
@@ -129,5 +135,26 @@ describe(parseOptionalTreeGraphView, () => {
         COMMAND,
       ),
     ).toThrow("expected 'height'");
+  });
+
+  it("rejects malformed reminder_text, flavour_text, and unlock_constraint fields", () => {
+    expect(() =>
+      parseOptionalTreeGraphView(
+        { edges: [], nodes: [{ ...BASE_NODE, unlock_constraint: "yes" }], version: "0_5" },
+        COMMAND,
+      ),
+    ).toThrow("expected 'unlock_constraint'");
+    expect(() =>
+      parseOptionalTreeGraphView(
+        { edges: [], nodes: [{ ...BASE_NODE, reminder_text: [42] }], version: "3_30" },
+        COMMAND,
+      ),
+    ).toThrow("expected 'reminder_text[0]'");
+    expect(() =>
+      parseOptionalTreeGraphView(
+        { edges: [], nodes: [{ ...BASE_NODE, flavour_text: "not-array" }], version: "3_30" },
+        COMMAND,
+      ),
+    ).toThrow("expected 'flavour_text'");
   });
 });

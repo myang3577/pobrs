@@ -68,23 +68,45 @@ describe("tree geometry", () => {
 
   it("finds the node under a point and nothing elsewhere", () => {
     const view = { offsetX: 0, offsetY: 0, scale: 1 };
-    expect(findNodeAt(NODES, view, { x: 1000, y: 500 })?.id).toBe(2);
-    expect(findNodeAt(NODES, view, { x: 0, y: 0 })).toBeUndefined();
+    expect(findNodeAt(NODES, { point: { x: 1000, y: 500 }, view })?.id).toBe(2);
+    expect(findNodeAt(NODES, { point: { x: 0, y: 0 }, view })).toBeUndefined();
   });
 
   it("picks the nearest node when multiple nodes are within reach", () => {
     const view = { offsetX: 0, offsetY: 0, scale: 1 };
     const closeNodes = [node(1, 0, 0), node(2, 10, 0)];
-    expect(findNodeAt(closeNodes, view, { x: 7, y: 0 })?.id).toBe(2);
-    expect(findNodeAt(closeNodes, view, { x: 3, y: 0 })?.id).toBe(1);
+    expect(findNodeAt(closeNodes, { point: { x: 7, y: 0 }, view })?.id).toBe(2);
+    expect(findNodeAt(closeNodes, { point: { x: 3, y: 0 }, view })?.id).toBe(1);
   });
 
   it("hits the outer ring of a sprite-sized node when sprite radii are active", () => {
     const view = { offsetX: 0, offsetY: 0, scale: 1 };
     const single = [node(1, 0, 0)];
     // Distance 30 exceeds plain normal radius (18) but is inside PoE 1 sprite radius (40).
-    expect(findNodeAt(single, view, { x: 30, y: 0 })).toBeUndefined();
-    expect(findNodeAt(single, view, { x: 30, y: 0 }, SPRITE_NODE_RADII.poe1)?.id).toBe(1);
+    expect(findNodeAt(single, { point: { x: 30, y: 0 }, view })).toBeUndefined();
+    expect(
+      findNodeAt(single, { nodeRadii: SPRITE_NODE_RADII.poe1, point: { x: 30, y: 0 }, view })?.id,
+    ).toBe(1);
+  });
+
+  it("skips hidden PoE 2 base class start nodes while keeping ascendancy starts hittable", () => {
+    const view = { offsetX: 0, offsetY: 0, scale: 1 };
+    const classStart: TreeNodeView = { ...node(1, 0, 0), kind: "start", name: "SIX" };
+    const ascendancyStart: TreeNodeView = {
+      ...node(2, 200, 0),
+      ascendancy: true,
+      ascendancy_name: "Pathfinder",
+      kind: "start",
+    };
+    const nearby = node(3, 12, 0);
+    const list = [classStart, ascendancyStart, nearby];
+    expect(findNodeAt(list, { point: { x: 0, y: 0 }, view })?.id).toBe(1);
+    expect(findNodeAt(list, { point: { x: 0, y: 0 }, skipHiddenClassStarts: true, view })?.id).toBe(
+      3,
+    );
+    expect(
+      findNodeAt(list, { point: { x: 200, y: 0 }, skipHiddenClassStarts: true, view })?.id,
+    ).toBe(2);
   });
 
   it("clamps tooltip coordinates inside the container bounding box", () => {

@@ -144,6 +144,8 @@ function TreeTab(props: TreeTabProps): JSX.Element {
             allocationCounts={props.allocationCounts}
             masteryEffects={props.masteryEffects}
             game={game}
+            jewelSockets={jewelSockets}
+            jewelItems={jewelItems}
             jewelRadii={jewelRadii}
             clusterSockets={clusterSockets}
             annotations={annotations}
@@ -155,6 +157,8 @@ function TreeTab(props: TreeTabProps): JSX.Element {
             onToggleNode={props.onToggleNode}
             onAllocatePath={props.onAllocatePath}
             onSetMasteryEffect={props.onSetMasteryEffect}
+            previewMasteryEffect={props.previewMasteryEffect}
+            onSetTreeJewel={onSetTreeJewel}
             onPreviewNode={props.onPreviewNode}
             onPreviewPath={props.onPreviewPath}
             computeNodePower={props.computeNodePower}

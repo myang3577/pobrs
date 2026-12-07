@@ -71,13 +71,18 @@ describe("poE 1 node art", () => {
     expect(poe1NodeArt(POE1, input(trialmaster, "alloc")).frame?.category).toBe(
       "trialmasterBloodline",
     );
-    // Ranger's Warden uses standard ascendancy node frames even though bloodline has ClassesWarden.
-    const warden = treeNode(12, { ascendancy: true, ascendancy_name: "Warden", icon: ICON });
-    expect(poe1NodeArt(POE1, input(warden, "alloc")).frame?.category).toBe("ascendancy");
-    expect(poe1AscendancyArt(POE1, "Warden")).toStrictEqual({
-      category: "trialmasterBloodline",
-      key: "ClassesWarden",
-    });
+    // Legacy classes (Warden, Warlock, Primalist) use standard ascendancy node frames even though
+    // `azmeriBloodline` carries their `Classes*` background emblems.
+    for (const legacy of ["Warden", "Warlock", "Primalist"]) {
+      const node = treeNode(12, { ascendancy: true, ascendancy_name: legacy, icon: ICON });
+      expect(poe1NodeArt(POE1, input(node, "alloc")).frame?.category).toBe("ascendancy");
+      expect(poe1AscendancyArt(POE1, legacy)).toStrictEqual({
+        category: "azmeriBloodline",
+        key: `Classes${legacy}`,
+      });
+    }
+    const azmeri = treeNode(14, { ascendancy: true, ascendancy_name: "Azmeri", icon: ICON });
+    expect(poe1NodeArt(POE1, input(azmeri, "alloc")).frame?.category).toBe("azmeriBloodline");
   });
 
   it("picks the mastery icon of each state and the effect of an allocated mastery", () => {
@@ -131,6 +136,45 @@ describe("poE 1 node art", () => {
       "JewelSocketAltActive",
       "JewelSocketActiveRedAlt",
     ]);
+
+    // Putrid Seed (Blightcore / Mycelium Core) uses non-Alt frames even in an expansion socket.
+    const putridSeed = poe1NodeArt(
+      POE1,
+      input(expansionSocket, "alloc", { jewel: "Rarity: UNIQUE\nPutrid Seed\nMycelium Core" }),
+    );
+    expect([putridSeed.frame?.key, putridSeed.jewel?.key]).toStrictEqual([
+      "JewelFrameAllocated",
+      "JewelSocketActiveBlightcore",
+    ]);
+  });
+
+  it("uses Azmeri frames and CharmSocketActive overlays for PoE 1 Charm Sockets", () => {
+    const charmSocket = treeNode(15, {
+      ascendancy: true,
+      ascendancy_name: "Primalist",
+      kind: "socket",
+      name: "Charm Socket",
+    });
+    expect(poe1NodeArt(POE1, input(charmSocket, "unalloc")).frame?.key).toBe(
+      "AzmeriJewelFrameUnallocated",
+    );
+    expect(poe1NodeArt(POE1, input(charmSocket, "path")).frame?.key).toBe(
+      "AzmeriJewelFrameCanAllocate",
+    );
+    const ursine = poe1NodeArt(
+      POE1,
+      input(charmSocket, "alloc", { jewel: "Rarity: MAGIC\nStout Ursine Charm of the Bear" }),
+    );
+    expect([ursine.frame?.key, ursine.jewel?.key]).toStrictEqual([
+      "AzmeriJewelFrameAllocated",
+      "CharmSocketActiveStr",
+    ]);
+    expect(
+      poe1NodeArt(POE1, input(charmSocket, "alloc", { jewel: "Corvine Charm" })).jewel?.key,
+    ).toBe("CharmSocketActiveInt");
+    expect(
+      poe1NodeArt(POE1, input(charmSocket, "alloc", { jewel: "Lupine Charm" })).jewel?.key,
+    ).toBe("CharmSocketActiveDex");
   });
 
   it("maps jewel bases including magic and Synthesised headers to the upstream socket art", () => {

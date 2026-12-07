@@ -32,6 +32,12 @@ interface TreeNodeView {
   readonly active_effect_image?: string | undefined;
   /** Whether a `PoE` 1 jewel socket is an outer-rim or child expansion socket. */
   readonly is_expansion_socket?: boolean | undefined;
+  /** Optional reminder lines shown in muted italic text on the passive tooltip. */
+  readonly reminder_text?: readonly string[] | undefined;
+  /** Optional flavour lines shown in golden italic text on the passive tooltip. */
+  readonly flavour_text?: readonly string[] | undefined;
+  /** Whether a `PoE` 2 node has an Oracle unlock constraint (selects Oracle header art). */
+  readonly unlock_constraint?: boolean | undefined;
 }
 
 /** Decorative background art drawn behind a passive tree group (`PoE` 1). */
