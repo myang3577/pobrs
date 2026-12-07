@@ -8,7 +8,7 @@ use pob_app::{
 };
 use tauri::State;
 
-use crate::{BuildView, DesktopState, run_blocking, view_with_output};
+use crate::{BuildView, DesktopState, run_blocking};
 
 impl DesktopState {
     pub(crate) fn toggle_passive_node(
@@ -128,7 +128,8 @@ impl DesktopState {
     pub(crate) fn import_tree_url(&self, url: &str) -> Result<BuildView, String> {
         let mut state = self.lock()?;
         let output = state.import_tree_url(url).map_err(|err| err.to_string())?;
-        view_with_output(&state, Some(output)).ok_or_else(|| AppError::NoActiveBuild.to_string())
+        self.view_with_output(&state, Some(output))
+            .ok_or_else(|| AppError::NoActiveBuild.to_string())
     }
 
     pub(crate) fn compare_tree_specs(

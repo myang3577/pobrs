@@ -1,14 +1,13 @@
 //! Equipped and pool item views for the desktop UI, including variant, roll, and rune metadata.
 
-use pob_app::{
-    ItemControlsMeta, ItemCraftState, compatible_item_slots, is_jewel_text,
-    item_controls_meta_batch, item_craft_state_with_data,
-};
+use std::sync::Arc;
+
+use pob_app::{ItemControlsMeta, ItemCraftState};
 use pob_core::build_xml::BuildDocument;
-use pob_data_gen::game_data::GameDataBundle;
 use serde::Serialize;
 
 use super::active_by_id;
+use super::item_cache::ItemMeta;
 
 /// An item assigned to a slot of the active item set.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -66,22 +65,24 @@ pub(super) fn item_title(raw: &str) -> String {
         .join(" — ")
 }
 
-/// Returns equipped items of the active item set.
-pub(super) fn items_view(doc: &BuildDocument, data: Option<&GameDataBundle>) -> Vec<ItemView> {
+/// Returns equipped items of the active item set. `metas` holds the metadata of each item of
+/// `doc`, in item order.
+pub(super) fn items_view(doc: &BuildDocument, metas: &[Arc<ItemMeta>]) -> Vec<ItemView> {
     let Some(set) = active_by_id(&doc.item_sets, doc.active_item_set, |set| set.id) else {
         return Vec::new();
     };
     set.slots
         .iter()
         .filter_map(|slot| {
-            let item = doc.items.iter().find(|item| item.id == slot.item_id)?;
+            let index = doc.items.iter().position(|item| item.id == slot.item_id)?;
+            let (item, meta) = (&doc.items[index], metas.get(index)?);
             Some(ItemView {
                 id: item.id,
                 slot: slot.name.clone(),
-                title: item_title(&item.text),
+                title: meta.title.clone(),
                 raw: item.text.clone(),
                 active: slot.active,
-                craft_state: item_craft_state_with_data(doc.game, item, data),
+                craft_state: meta.craft_state.clone(),
             })
         })
         .collect()
@@ -89,13 +90,13 @@ pub(super) fn items_view(doc: &BuildDocument, data: Option<&GameDataBundle>) -> 
 
 /// Returns all items in the build in file order, marking each item's equipped slot in the active
 /// item set (if any), every item set that references it, and its parsed control metadata.
-pub(super) fn all_items(doc: &BuildDocument, data: Option<&GameDataBundle>) -> Vec<BuildItemView> {
+/// `metas` holds the metadata of each item of `doc`, in item order.
+pub(super) fn all_items(doc: &BuildDocument, metas: &[Arc<ItemMeta>]) -> Vec<BuildItemView> {
     let active_set = active_by_id(&doc.item_sets, doc.active_item_set, |set| set.id);
-    let controls_list = item_controls_meta_batch(doc.game, &doc.items, data);
     doc.items
         .iter()
-        .zip(controls_list)
-        .map(|(item, controls)| {
+        .zip(metas)
+        .map(|(item, meta)| {
             let equipped_slot = active_set.and_then(|set| {
                 set.slots
                     .iter()
@@ -115,15 +116,15 @@ pub(super) fn all_items(doc: &BuildDocument, data: Option<&GameDataBundle>) -> V
                 .collect();
             BuildItemView {
                 id: item.id,
-                title: item_title(&item.text),
+                title: meta.title.clone(),
                 raw: item.text.clone(),
                 equipped_slot,
                 used_in_sets,
                 used_in_specs,
-                is_jewel: is_jewel_text(&item.text),
-                compatible_slots: compatible_item_slots(doc.game, item, data),
-                controls,
-                craft_state: item_craft_state_with_data(doc.game, item, data),
+                is_jewel: meta.is_jewel,
+                compatible_slots: meta.compatible_slots.clone(),
+                controls: meta.controls.clone(),
+                craft_state: meta.craft_state.clone(),
             }
         })
         .collect()

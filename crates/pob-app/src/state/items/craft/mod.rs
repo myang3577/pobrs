@@ -33,6 +33,7 @@ use serde::{Deserialize, Deserializer, Serialize};
 use self::identity::{item_class_from_text, resolve_base, resolve_item_type};
 use self::text::CraftText;
 use super::controls::{find_item_mut, find_item_ref};
+use super::reader::ItemReader;
 use crate::{AppError, AppState, is_jewel_text};
 
 /// A modifier and its item text tag.
@@ -280,7 +281,15 @@ pub fn item_craft_state_with_data(
     raw: &RawItem,
     data: Option<&GameDataBundle>,
 ) -> ItemCraftState {
-    CraftText::new(game, raw, data).properties
+    ItemReader::new(game, data).craft_state(raw)
+}
+
+/// Reads the crafting properties of an item with the shared base table of `reader`.
+pub(in crate::state::items) fn craft_state_of(
+    raw: &RawItem,
+    reader: &ItemReader<'_>,
+) -> ItemCraftState {
+    CraftText::read(raw, reader).properties
 }
 
 /// Rewrites or clears the `Allocates <Notable>` anoint line on `raw` using the crafting editor.

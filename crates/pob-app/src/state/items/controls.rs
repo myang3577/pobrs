@@ -12,6 +12,7 @@ use serde::{Deserialize, Serialize};
 use super::control_rewrite::{
     apply_text_mod_range, rewrite_alt_selection, rewrite_rune_lines, rewrite_selected_variant_lines,
 };
+use super::reader::ItemReader;
 use crate::AppError;
 use crate::state::AppState;
 use crate::state::edit::not_found;
@@ -134,7 +135,7 @@ fn rollable_mod(
     }
 }
 
-fn poe1_parse_options(data: Option<&GameDataBundle>) -> ParseOptions {
+pub(super) fn poe1_parse_options(data: Option<&GameDataBundle>) -> ParseOptions {
     ParseOptions {
         bases: data.map_or_else(ItemBases::new, ItemBases::from_bundle),
         ..ParseOptions::default()
@@ -277,32 +278,7 @@ pub fn item_controls_meta(
     raw: &RawItem,
     data: Option<&GameDataBundle>,
 ) -> ItemControlsMeta {
-    match game {
-        Game::Poe1 => poe1_controls_meta(raw, &poe1_parse_options(data)),
-        Game::Poe2 => poe2_controls_meta(raw, data),
-    }
-}
-
-/// Computes unified control metadata for a slice of build items, reusing the `PoE` 1 base table.
-#[must_use]
-pub fn item_controls_meta_batch(
-    game: Game,
-    items: &[RawItem],
-    data: Option<&GameDataBundle>,
-) -> Vec<ItemControlsMeta> {
-    match game {
-        Game::Poe1 => {
-            let options = poe1_parse_options(data);
-            items
-                .iter()
-                .map(|raw| poe1_controls_meta(raw, &options))
-                .collect()
-        }
-        Game::Poe2 => items
-            .iter()
-            .map(|raw| poe2_controls_meta(raw, data))
-            .collect(),
-    }
+    ItemReader::new(game, data).controls(raw)
 }
 
 pub(super) fn find_item_ref(doc: &BuildDocument, item_id: u32) -> Result<&RawItem, AppError> {

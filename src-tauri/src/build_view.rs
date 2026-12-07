@@ -1,6 +1,7 @@
 //! Read-only view of the active build for the desktop UI.
 
 use std::collections::BTreeMap;
+use std::sync::Arc;
 
 use pob_app::{
     AllocationCounts, FullDpsSkillRow, GameBundle, PassiveTreeAnnotations, UnifiedCalcOutput,
@@ -16,6 +17,7 @@ use self::cluster_view::{ClusterGraphView, cluster_graph_view};
 pub(crate) use self::config_views::ConfigKind;
 pub(crate) use self::config_views::{ConfigView, CustomModBlockView};
 use self::config_views::{active_config_text, config_view, custom_mod_blocks_view};
+pub(crate) use self::item_cache::ItemViewCache;
 use self::item_views::{BuildItemView, ItemView, all_items, item_title, items_view};
 use self::jewel_views::{JewelItemView, TreeJewelSocketView, jewel_items, jewel_sockets};
 pub use self::session_view::SessionView;
@@ -27,6 +29,9 @@ pub(crate) mod breakdown;
 mod breakdown_tests;
 pub(crate) mod cluster_view;
 pub(crate) mod config_views;
+pub(crate) mod item_cache;
+#[cfg(test)]
+mod item_cache_tests;
 pub(crate) mod item_views;
 pub(crate) mod jewel_views;
 pub(crate) mod session_view;
@@ -194,18 +199,21 @@ pub(crate) fn split_stats(
 }
 
 /// Builds the UI view of a build. `output` is `None` when the build was not calculated. `tree` and
-/// `bundle` are `None` when the game data is not loaded.
+/// `bundle` are `None` when the game data is not loaded. `item_cache` keeps the item metadata for
+/// the next view.
 #[must_use]
 pub(crate) fn build_view(
     doc: &BuildDocument,
     tree: Option<&PassiveTreeData>,
-    bundle: Option<&GameBundle>,
+    bundle: Option<&Arc<GameBundle>>,
     output: Option<UnifiedCalcOutput>,
     allocation_counts: AllocationCounts,
     session: SessionView,
+    item_cache: &mut ItemViewCache,
 ) -> BuildView {
     let evaluated = output.is_some();
     let data = bundle.map(|bundle| &bundle.data);
+    let item_metas = item_cache.item_metas(doc, bundle);
     let (stats, non_finite_stats, flags, strings, warnings, group_spirit, full_dps_skills) = output
         .map_or_else(Default::default, |out| {
             let (stats, non_finite_stats) = split_stats(out.stats);
@@ -252,8 +260,8 @@ pub(crate) fn build_view(
             .collect(),
         full_dps_skills,
         skills: skills_view(doc, data, group_spirit.as_deref()),
-        items: items_view(doc, data),
-        all_items: all_items(doc, data),
+        items: items_view(doc, &item_metas),
+        all_items: all_items(doc, &item_metas),
         config: config_view(doc),
         custom_mod_blocks: custom_mod_blocks_view(doc),
         notes: doc.notes.clone().unwrap_or_default(),
@@ -303,6 +311,7 @@ mod tests {
             Some(output),
             AllocationCounts::default(),
             SessionView::default(),
+            &mut ItemViewCache::default(),
         );
         assert_eq!(view.stats, BTreeMap::from([("Life".to_owned(), 100.0)]));
         assert_eq!(
@@ -347,6 +356,7 @@ mod tests {
                 None,
                 AllocationCounts::default(),
                 SessionView::default(),
+                &mut ItemViewCache::default(),
             )
             .tree_version
         };
@@ -362,6 +372,7 @@ mod tests {
             None,
             AllocationCounts::default(),
             SessionView::default(),
+            &mut ItemViewCache::default(),
         ))?;
         assert!(json["tree_version"].is_null());
         Ok(())
@@ -383,6 +394,7 @@ mod tests {
             None,
             AllocationCounts::default(),
             SessionView::default(),
+            &mut ItemViewCache::default(),
         );
         assert_eq!(view.weapon_set1_nodes, [2, 3]);
         assert_eq!(view.weapon_set2_nodes, [4]);
@@ -398,6 +410,7 @@ mod tests {
             None,
             AllocationCounts::default(),
             SessionView::default(),
+            &mut ItemViewCache::default(),
         );
         assert!(view.weapon_set1_nodes.is_empty() && view.weapon_set2_nodes.is_empty());
         Ok(())

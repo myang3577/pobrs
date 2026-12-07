@@ -7,7 +7,7 @@ use pob_core::Game;
 use serde::Serialize;
 use tauri::State;
 
-use crate::{BuildView, DesktopState, run_blocking, view_of};
+use crate::{BuildView, DesktopState, run_blocking};
 
 pub(crate) mod config;
 #[cfg(test)]
@@ -54,7 +54,8 @@ impl DesktopState {
     ) -> Result<BuildView, String> {
         let mut state = self.lock()?;
         edit(&mut state).map_err(|err| err.to_string())?;
-        view_of(&state)?.ok_or_else(|| AppError::NoActiveBuild.to_string())
+        self.view_of(&state)?
+            .ok_or_else(|| AppError::NoActiveBuild.to_string())
     }
 
     pub(crate) fn new_build(&self, game: Game) -> Result<BuildView, String> {
