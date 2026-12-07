@@ -9,22 +9,23 @@ import type {
   AllocationCounts,
   Game,
   IpcClient,
+  JewelItemView,
   NodeDiffPreview,
   TreeGraphView,
+  TreeJewelSocketView,
 } from "../backend/types";
 import type { JSX, KeyboardEvent, RefObject } from "react";
 import {
   MAIN_WEAPON_SET,
-  countUnallocatedNodes,
   useAllocMode,
   useMasterySelection,
   useNodePath,
-  usePathPreview,
-  usePowerWithReport,
+  useSocketPopover,
+  useTreePreviewAndPower,
 } from "./path/use-tree-path";
 import { TREE_KEY_HELP, handleTreeKey, useTreeView } from "./toolbar/use-tree-view";
-import { useCallback, useMemo, useRef } from "react";
-import { useTreeDrawing, useTreeNodeRadii } from "./use-tree-drawing";
+import { useCallback, useRef } from "react";
+import { useTreeDrawing, useTreeHitOptions } from "./use-tree-drawing";
 import type { TreeDrawing } from "./use-tree-drawing";
 import { TreeOverlay } from "./overlay/TreeOverlay";
 import { TreeToolbar } from "./toolbar/TreeToolbar";
@@ -44,66 +45,53 @@ interface TreeCanvasProps {
   readonly allocationCounts?: AllocationCounts | undefined;
   readonly masteryEffects?: Readonly<Record<string, number>> | undefined;
   readonly game: Game;
+  readonly jewelSockets?: readonly TreeJewelSocketView[] | undefined;
+  readonly jewelItems?: readonly JewelItemView[] | undefined;
   /** The radius of the jewel in each socket node, by node ID. Hovered sockets draw it as a ring. */
   readonly jewelRadii?: TreeDrawing["jewelRadii"] | undefined;
   /** The mounted `PoE` 1 cluster jewel child sockets. A hover on one draws no jewel rings. */
   readonly clusterSockets?: TreeDrawing["clusterSockets"] | undefined;
   /** Item and jewel annotations by node ID. They draw as halos and show in the tooltip. */
   readonly annotations?: TreeDrawing["annotations"];
-  /** Nodes allocated for weapon set 1. They draw in the set 1 color. `PoE` 2 only. */
   readonly weaponSet1Nodes?: readonly number[] | undefined;
-  /** Nodes allocated for weapon set 2. They draw in the set 2 color. `PoE` 2 only. */
   readonly weaponSet2Nodes?: readonly number[] | undefined;
   readonly hasBuild: boolean;
   readonly buildGeneration?: number | undefined;
   readonly buildRevision?: number | undefined;
-  /** Called with the id of a node that the user clicks. */
   readonly onToggleNode: (nodeId: number, weaponSet: AllocMode) => unknown;
   readonly onAllocatePath?:
     | ((nodeIds: readonly number[], weaponSet: AllocMode) => unknown)
     | undefined;
   readonly onSetMasteryEffect?: ((nodeId: number, effectId: number | null) => void) | undefined;
+  readonly previewMasteryEffect?:
+    | ((nodeId: number, effectId: number) => Promise<NodeDiffPreview>)
+    | undefined;
+  readonly onSetTreeJewel?: ((nodeId: number, itemId: number | null) => void) | undefined;
   readonly onPreviewNode?:
     | ((nodeId: number, weaponSet: AllocMode) => Promise<NodeDiffPreview>)
     | undefined;
   readonly onPreviewPath?:
     | ((nodeIds: readonly number[], weaponSet: AllocMode) => Promise<NodeDiffPreview>)
     | undefined;
-  /** Calculates the power heatmap. Without it the tree has no power selector. */
   readonly computeNodePower?: IpcClient["computeNodePower"] | undefined;
   readonly specCompare?: TreeDrawing["specCompare"] | undefined;
 }
 
 interface TreeInteraction {
   readonly allocMode: AllocMode;
-  readonly setAllocMode: (mode: AllocMode) => void;
-  readonly controls: {
-    readonly handleCenterOn: (node: { readonly x: number; readonly y: number }) => void;
-    readonly handleFitAllocated: () => void;
-    readonly handlePan: (dx: number, dy: number) => void;
-    readonly handleReset: () => void;
-    readonly handleZoomIn: () => void;
-    readonly handleZoomOut: () => void;
-  };
+  readonly handleAllocMode: (mode: AllocMode) => void;
+  readonly controls: ReturnType<typeof useTreeView>;
   readonly mastery: ReturnType<typeof useMasterySelection>;
+  readonly path: readonly number[];
   readonly pathLength: number;
   readonly pointer: ReturnType<typeof useTreePointer>;
-  readonly power: ReturnType<typeof usePowerWithReport>["power"];
-  readonly report: ReturnType<typeof usePowerWithReport>["report"];
+  readonly power: ReturnType<typeof useTreePreviewAndPower>["power"];
+  readonly refund: readonly number[];
+  readonly report: ReturnType<typeof useTreePreviewAndPower>["report"];
   readonly preview: NodeDiffPreview | undefined;
   readonly search: ReturnType<typeof useTreeSearch>;
   readonly size: { readonly width: number; readonly height: number };
-}
-
-/** Search of the tree nodes, their allocation, timeless jewel changes, and cluster sockets. */
-function useNodeSearch(
-  props: TreeCanvasProps,
-  allocated: ReadonlySet<number>,
-  onSelect: TreeInteraction["controls"]["handleCenterOn"],
-): ReturnType<typeof useTreeSearch> {
-  const timeless = props.annotations?.timeless;
-  const { clusterSockets } = props;
-  return useTreeSearch(props.tree.nodes, { allocated, clusterSockets, onSelect, timeless });
+  readonly socketPopover: ReturnType<typeof useSocketPopover>;
 }
 
 function useTreeInteraction(
@@ -111,31 +99,25 @@ function useTreeInteraction(
   stageRef: RefObject<HTMLDivElement | null>,
   canvasRef: RefObject<HTMLCanvasElement | null>,
 ): TreeInteraction {
-  const {
-    allocated,
-    buildGeneration,
-    buildRevision = DEFAULT_BUILD_REVISION,
-    clusterSockets = NO_CLUSTER_SOCKETS,
-    game,
-    hasBuild,
-    jewelRadii = NO_JEWEL_RADII,
-    tree,
-    weaponSet1Nodes = NO_NODES,
-    weaponSet2Nodes = NO_NODES,
-  } = props;
-  const [allocMode, setSelectedAllocMode] = useAllocMode(game);
+  const { allocated, buildGeneration, game, hasBuild, tree } = props;
+  const [allocMode, handleAllocMode] = useAllocMode(game);
   const size = useCanvasSize(stageRef);
-  const { fit, view, setView, ...controls } = useTreeView(tree.nodes, allocated, size);
+  const controls = useTreeView(tree.nodes, allocated, size);
   const { allocatedSet, handleNodeClick, pathTo } = useNodePath({
     allocMode,
     allocated,
     onAllocatePath: props.onAllocatePath,
     onToggleNode: props.onToggleNode,
     tree,
-    weaponSet1: weaponSet1Nodes,
-    weaponSet2: weaponSet2Nodes,
+    weaponSet1: props.weaponSet1Nodes ?? NO_NODES,
+    weaponSet2: props.weaponSet2Nodes ?? NO_NODES,
   });
-  const search = useNodeSearch(props, allocatedSet, controls.handleCenterOn);
+  const search = useTreeSearch(tree.nodes, {
+    allocated: allocatedSet,
+    clusterSockets: props.clusterSockets ?? NO_CLUSTER_SOCKETS,
+    onSelect: controls.handleCenterOn,
+    timeless: props.annotations?.timeless,
+  });
   const mastery = useMasterySelection({
     allocated,
     buildGeneration,
@@ -145,91 +127,101 @@ function useTreeInteraction(
     pathTo,
     tree,
   });
+  const socketPopover = useSocketPopover({
+    allocated: allocatedSet,
+    buildGeneration,
+    enabled: props.onSetTreeJewel !== undefined,
+  });
+  const hitOptions = useTreeHitOptions(game);
   const pointer = useTreePointer({
     canvasRef,
-    fit,
-    nodeRadii: useTreeNodeRadii(game),
+    fit: controls.fit,
+    nodeRadii: hitOptions.nodeRadii,
     nodes: tree.nodes,
-    onNodeClick: mastery.handleCanvasNodeClick,
-    setView,
-    view,
+    onNodeClick: (nodeId) => {
+      socketPopover.handleClose();
+      mastery.handleCanvasNodeClick(nodeId);
+    },
+    onNodeContextMenu: socketPopover.handleNodeContextMenu,
+    setView: controls.setView,
+    skipHiddenClassStarts: hitOptions.skipHiddenClassStarts,
+    view: controls.view,
   });
-  const hoverId = pointer.hover?.node.id;
-  const allocatedKey = useMemo(() => allocated.join(","), [allocated]);
-  const revision = `${buildRevision}:${allocatedKey}:${allocMode}`;
-  const { power, report } = usePowerWithReport(
-    { allocMode, compute: props.computeNodePower, enabled: hasBuild, revision },
-    { allocated: allocatedSet, buildGeneration, onCenter: controls.handleCenterOn, pathTo, tree },
-  );
-  const { path, preview, refund } = usePathPreview({
+  const previewAndPower = useTreePreviewAndPower({
     allocMode,
+    allocated,
+    allocatedSet,
+    buildGeneration,
+    buildRevision: props.buildRevision ?? DEFAULT_BUILD_REVISION,
+    computeNodePower: props.computeNodePower,
     hasBuild,
-    hoverId,
+    hoverId: pointer.hover?.node.id,
     hoverKind: pointer.hover?.node.kind,
+    onCenter: controls.handleCenterOn,
     onPreviewNode: props.onPreviewNode,
     onPreviewPath: props.onPreviewPath,
     pathTo,
-    revision,
-  });
-  useTreeDrawing(canvasRef, {
-    allocated,
-    annotations: props.annotations,
-    clusterSockets,
-    currentMatchId: search.currentId,
-    focusedId: report.focusedId,
-    game,
-    hoverId,
-    jewelRadii,
-    matches: search.matches,
-    path: report.previewPath ?? path,
-    power: power.colors,
-    refund,
-    size,
-    specCompare: props.specCompare,
     tree,
-    view,
-    weaponSet1: weaponSet1Nodes,
-    weaponSet2: weaponSet2Nodes,
   });
   return {
+    ...previewAndPower,
     allocMode,
     controls,
+    handleAllocMode,
     mastery,
-    pathLength: countUnallocatedNodes(path, allocatedSet),
     pointer,
-    power,
-    preview,
-    report,
     search,
-    setAllocMode: setSelectedAllocMode,
     size,
+    socketPopover,
   };
 }
 
+function useCanvasDrawing(
+  canvasRef: RefObject<HTMLCanvasElement | null>,
+  props: TreeCanvasProps,
+  state: TreeInteraction,
+): void {
+  useTreeDrawing(canvasRef, {
+    allocated: props.allocated,
+    annotations: props.annotations,
+    clusterSockets: props.clusterSockets ?? NO_CLUSTER_SOCKETS,
+    currentMatchId: state.search.currentId,
+    focusedId: state.report.focusedId,
+    game: props.game,
+    hoverId: state.pointer.hover?.node.id,
+    jewelRadii: props.jewelRadii ?? NO_JEWEL_RADII,
+    matches: state.search.matches,
+    path: state.report.previewPath ?? state.path,
+    power: state.power.colors,
+    refund: state.refund,
+    size: state.size,
+    specCompare: props.specCompare,
+    tree: props.tree,
+    view: state.controls.view,
+    weaponSet1: props.weaponSet1Nodes ?? NO_NODES,
+    weaponSet2: props.weaponSet2Nodes ?? NO_NODES,
+  });
+}
+
 /**
- * Canvas with pan, zoom, search highlight, hover diff tooltip, and mastery effect selector. A
- * click allocates the path to a node, opens an allocated mastery's effect selector, or unallocates
- * an allocated node.
+ * Canvas with pan, zoom, search highlight, hover diff tooltip, mastery selector, and socket jewel
+ * picker.
  */
 function TreeCanvas(props: TreeCanvasProps): JSX.Element {
-  const { tree, allocated, allocationCounts, masteryEffects = EMPTY_MASTERY_EFFECTS } = props;
   const stageRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
-  const interaction = useTreeInteraction(props, stageRef, canvasRef);
-  const { allocMode, controls, mastery, pathLength, pointer, power, preview, search, size } =
-    interaction;
-  const { report, setAllocMode } = interaction;
-  const { handleClear } = search;
-  const { handleCloseMastery } = mastery;
-  const { clearFocus } = report;
+  const state = useTreeInteraction(props, stageRef, canvasRef);
+  const { controls, mastery, report, search, socketPopover } = state;
+  useCanvasDrawing(canvasRef, props, state);
   const handleKeyDown = useCallback(
     (event: KeyboardEvent<HTMLCanvasElement>) => {
       handleTreeKey(event, {
         onEscape: () => {
-          handleClear();
-          handleCloseMastery();
-          clearFocus();
+          search.handleClear();
+          mastery.handleCloseMastery();
+          socketPopover.handleClose();
+          report.clearFocus();
         },
         onFocusSearch: () => {
           searchRef.current?.focus();
@@ -240,20 +232,20 @@ function TreeCanvas(props: TreeCanvasProps): JSX.Element {
         onZoomOut: controls.handleZoomOut,
       });
     },
-    [clearFocus, controls, handleClear, handleCloseMastery],
+    [controls, mastery, report, search, socketPopover],
   );
   return (
     <div className="tree-tab">
       <TreeToolbar
         game={props.game}
-        allocMode={allocMode}
-        onAllocMode={setAllocMode}
+        allocMode={state.allocMode}
+        onAllocMode={state.handleAllocMode}
         query={search.query}
         searchInputRef={searchRef}
-        power={power.control}
-        nodes={tree.nodes}
-        allocated={allocated}
-        allocationCounts={allocationCounts}
+        power={state.power.control}
+        nodes={props.tree.nodes}
+        allocated={props.allocated}
+        allocationCounts={props.allocationCounts}
         weaponSet1Nodes={props.weaponSet1Nodes}
         weaponSet2Nodes={props.weaponSet2Nodes}
         matchCount={search.matches.size}
@@ -275,21 +267,27 @@ function TreeCanvas(props: TreeCanvasProps): JSX.Element {
           tabIndex={0}
           title={TREE_KEY_HELP}
           onKeyDown={handleKeyDown}
-          {...pointer.handlers}
+          {...state.pointer.handlers}
         />
         <TreeOverlay
-          hover={pointer.hover}
-          containerSize={size}
-          pathLength={pathLength}
-          preview={preview}
+          hover={state.pointer.hover}
+          containerSize={state.size}
+          pathLength={state.pathLength}
+          preview={state.preview}
           annotations={props.annotations}
-          power={power.result}
+          jewelSockets={props.jewelSockets}
+          jewelItems={props.jewelItems}
+          power={state.power.result}
           report={report.panel}
-          masteryEffects={masteryEffects}
+          masteryEffects={props.masteryEffects ?? EMPTY_MASTERY_EFFECTS}
           selectedMastery={mastery.selectedMastery}
           onSetMasteryEffect={props.onSetMasteryEffect}
+          previewMasteryEffect={props.previewMasteryEffect}
           onUnallocateMastery={mastery.handleUnallocateMastery}
           onCloseMastery={mastery.handleCloseMastery}
+          socketPopover={socketPopover.target}
+          onSetTreeJewel={props.onSetTreeJewel}
+          onCloseSocketPopover={socketPopover.handleClose}
         />
       </div>
     </div>

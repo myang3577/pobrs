@@ -31,6 +31,8 @@ interface GameAssetManifest {
   readonly game: "poe1" | "poe2";
   readonly tree_version: string;
   readonly upstream_commit: string;
+  /** Content hash of the exported asset bundle for cache-busting, when present. */
+  readonly export_hash?: string | undefined;
   readonly tree_sprites: Readonly<Record<string, Readonly<Record<string, SpriteRect>>>>;
   readonly extra_images: readonly ExtraTreeImage[];
   readonly ui_icons: Readonly<Record<string, string>>;

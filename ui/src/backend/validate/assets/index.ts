@@ -5,6 +5,7 @@
 import type { ExtraTreeImage, GameAssetManifest, SpriteRect } from "../../types";
 import {
   expectArray,
+  expectNullableString,
   expectNumber,
   expectRecord,
   expectString,
@@ -130,8 +131,10 @@ function parseGameAssetManifest(value: unknown, command: string): GameAssetManif
     return undefined;
   }
   const obj = expectRecord(value, command, "response");
+  const exportHash = expectNullableString(obj, "export_hash", command) ?? undefined;
   return {
     ascendancy_portraits: parseStringMap(obj, "ascendancy_portraits", command),
+    ...(exportHash !== undefined && { export_hash: exportHash }),
     extra_images: parseExtraImages(obj, command),
     game: parseGameValue(obj["game"], command, "game"),
     gem_backgrounds: parseOptionalSpriteRectMap(obj, "gem_backgrounds", command),

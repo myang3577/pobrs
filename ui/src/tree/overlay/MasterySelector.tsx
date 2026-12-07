@@ -10,24 +10,97 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import { useEffect, useRef } from "react";
+import type { NodeDiffPreview, TreeNodeView } from "../../backend/types";
+import { useEffect, useRef, useState } from "react";
 import type { JSX } from "react";
-import type { TreeNodeView } from "../../backend/types";
+import { StatDeltaList } from "../../stats/StatDeltaList";
 import { withKeys } from "../../tabs/with-keys";
+
+const PREVIEW_DEBOUNCE_MS = 80;
 
 interface MasterySelectorProps {
   readonly node: TreeNodeView;
   readonly activeEffectId: number | undefined;
   readonly onSelectEffect: (nodeId: number, effectId: number | null) => void;
+  readonly previewEffect?:
+    | ((nodeId: number, effectId: number) => Promise<NodeDiffPreview>)
+    | undefined;
   readonly onUnallocate: (nodeId: number) => void;
   readonly onClose: () => void;
 }
 
-function renderMasteryOptions(
-  node: TreeNodeView,
-  activeEffectId: number | undefined,
-  onSelectEffect: (nodeId: number, effectId: number | null) => void,
-): JSX.Element {
+interface MasteryPreviewEntry {
+  readonly nodeId: number;
+  readonly effectId: number;
+  readonly preview: NodeDiffPreview;
+}
+
+function useMasteryHoverPreview(
+  nodeId: number,
+  hoveredEffectId: number | undefined,
+  onPreviewEffect: ((nodeId: number, effectId: number) => Promise<NodeDiffPreview>) | undefined,
+): NodeDiffPreview | undefined {
+  const [entry, setEntry] = useState<MasteryPreviewEntry>();
+
+  useEffect(() => {
+    let active = true;
+    if (hoveredEffectId === undefined || onPreviewEffect === undefined) {
+      return (): void => {
+        active = false;
+      };
+    }
+    const targetEffectId = hoveredEffectId;
+    const previewFn = onPreviewEffect;
+    async function load(): Promise<void> {
+      try {
+        const next = await previewFn(nodeId, targetEffectId);
+        if (active) {
+          setEntry({ effectId: targetEffectId, nodeId, preview: next });
+        }
+      } catch {
+        if (active) {
+          setEntry(undefined);
+        }
+      }
+    }
+    const timer = globalThis.setTimeout(() => {
+      void load();
+    }, PREVIEW_DEBOUNCE_MS);
+    return (): void => {
+      active = false;
+      globalThis.clearTimeout(timer);
+    };
+  }, [hoveredEffectId, nodeId, onPreviewEffect]);
+
+  if (
+    hoveredEffectId === undefined ||
+    entry === undefined ||
+    entry.nodeId !== nodeId ||
+    entry.effectId !== hoveredEffectId
+  ) {
+    return undefined;
+  }
+  return entry.preview;
+}
+
+interface MasteryOptionsView {
+  readonly node: TreeNodeView;
+  readonly activeEffectId: number | undefined;
+  readonly hoveredEffectId: number | undefined;
+  readonly preview: NodeDiffPreview | undefined;
+  readonly onHover: (effectId: number | undefined) => void;
+  readonly onSelectEffect: (nodeId: number, effectId: number | null) => void;
+}
+
+function clearIfMatches(current: number | undefined, effectId: number): number | undefined {
+  if (current === effectId) {
+    return undefined;
+  }
+  return current;
+}
+
+function renderMasteryOptions(view: MasteryOptionsView): JSX.Element {
+  const { node, activeEffectId, hoveredEffectId, preview, onHover, onSelectEffect } = view;
   if (node.mastery_effects.length === 0) {
     return <p className="muted">No mastery effects available.</p>;
   }
@@ -35,12 +108,26 @@ function renderMasteryOptions(
     <ul className="mastery-options">
       {node.mastery_effects.map((effect) => {
         const active = activeEffectId === effect.id;
+        const showPreview =
+          hoveredEffectId === effect.id && preview !== undefined && preview.deltas.length > 0;
         return (
           <li key={effect.id}>
             <button
               type="button"
               aria-pressed={active}
               className="mastery-option"
+              onMouseEnter={() => {
+                onHover(effect.id);
+              }}
+              onMouseLeave={() => {
+                onHover(clearIfMatches(hoveredEffectId, effect.id));
+              }}
+              onFocus={() => {
+                onHover(effect.id);
+              }}
+              onBlur={() => {
+                onHover(clearIfMatches(hoveredEffectId, effect.id));
+              }}
               onClick={() => {
                 onSelectEffect(node.id, effect.id);
               }}
@@ -51,6 +138,11 @@ function renderMasteryOptions(
                 ),
               )}
             </button>
+            {showPreview && (
+              <div className="mastery-option-preview">
+                <StatDeltaList deltas={preview.deltas} />
+              </div>
+            )}
           </li>
         );
       })}
@@ -78,10 +170,13 @@ function MasterySelector({
   node,
   activeEffectId,
   onSelectEffect,
+  previewEffect,
   onUnallocate,
   onClose,
 }: MasterySelectorProps): JSX.Element {
   const onCloseRef = useRef(onClose);
+  const [hoveredEffectId, setHoveredEffectId] = useState<number>();
+  const preview = useMasteryHoverPreview(node.id, hoveredEffectId, previewEffect);
 
   useEffect(() => {
     onCloseRef.current = onClose;
@@ -107,7 +202,14 @@ function MasterySelector({
           Close
         </button>
       </div>
-      {renderMasteryOptions(node, activeEffectId, onSelectEffect)}
+      {renderMasteryOptions({
+        activeEffectId,
+        hoveredEffectId,
+        node,
+        onHover: setHoveredEffectId,
+        onSelectEffect,
+        preview,
+      })}
       <div className="mastery-panel-actions">
         {activeEffectId !== undefined && (
           <button

@@ -1,19 +1,19 @@
-// Canvas helpers take the context, the sprites, and the state.
-/* oxlint-disable eslint/max-params */
-
-// Upstream positions and sizes read clearer as literals.
-/* oxlint-disable eslint/no-magic-numbers */
-
-// A ternary picks one of two alphas or sprites more clearly than a branch.
-/* oxlint-disable eslint/no-ternary */
-
-// Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
+// Canvas art helpers take context, sprites, and state, with literal positions and short ternaries.
+/* oxlint-disable eslint/max-params, eslint/no-magic-numbers, eslint/no-ternary */
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
 import type { Art, Canvas, TreeSprites } from "./sprite-art";
 import type { Point, Size } from "../../tree/tree-geometry";
 import type { TreeClassBackgroundView, TreeGraphView, TreeNodeView } from "../../backend/types";
-import { artSize, drawArtAt, isBoxOffscreen, scaleSize, spriteArt, uiImage } from "./sprite-art";
+import {
+  artSize,
+  drawArtAt,
+  drawRotatedArtAt,
+  isBoxOffscreen,
+  scaleSize,
+  spriteArt,
+  uiImage,
+} from "./sprite-art";
 import { activeAscendancies } from "../../tree/draw/ascendancy-labels";
 import { poe1AscendancyArt } from "./poe1-node-art";
 import { project } from "../../tree/tree-geometry";
@@ -31,36 +31,22 @@ interface BackgroundState extends Canvas {
 
 const UNASCENDED_NAMES = new Set(["", "none", "unascended"]);
 
-/** Normalized ascendancy name from build state, or `undefined` when unascended. */
 function explicitAscendancy(state: BackgroundState): string | undefined {
   const raw = state.ascendancyName?.trim();
-  if (raw === undefined || UNASCENDED_NAMES.has(raw.toLowerCase())) {
-    return undefined;
-  }
-  return raw;
+  return raw === undefined || UNASCENDED_NAMES.has(raw.toLowerCase()) ? undefined : raw;
 }
 
-/** The ascendancies with an allocated node or selected on the build. */
 function activeOf(state: BackgroundState): ReadonlySet<string> {
   const allocated = activeAscendancies(state.allocated, state.nodeById);
   const selected = explicitAscendancy(state);
-  if (selected === undefined || allocated.has(selected)) {
-    return allocated;
-  }
-  return new Set([...allocated, selected]);
+  return selected === undefined || allocated.has(selected)
+    ? allocated
+    : new Set([...allocated, selected]);
 }
 
-/** Upstream draws the art of other ascendancies at half brightness. */
 const INACTIVE_ALPHA = 0.5;
-/** Upstream `PoE` 1 draws natural-size images at 2.66 tree units per pixel. */
 const IMAGE_SCALE = 2.66;
-/** Half size of the `PoE` 2 `BGTree` wheel, from the `bg` size of the upstream class data. */
 const POE2_TREE_WHEEL_RADIUS = 2000;
-
-/**
- * The base class illustration of each `PoE` 1 class start node and its upstream center. Upstream
- * `PassiveTreeView.lua` draws the one of the current class.
- */
 const CLASS_ILLUSTRATIONS: Readonly<Record<string, { readonly stem: string } & Point>> = {
   DUELIST: { stem: "StrDex", x: -150, y: 2350 },
   MARAUDER: { stem: "Str", x: -2750, y: 1600 },
@@ -81,20 +67,19 @@ function classStart(state: BackgroundState): TreeNodeView | undefined {
   return undefined;
 }
 
-/** The illustration image of the current `PoE` 1 class, where `extra_images` lists it. */
 function classIllustration(
   sprites: TreeSprites,
   state: BackgroundState,
-): { readonly image: HTMLImageElement; readonly at: Point } | undefined {
-  const illustration = CLASS_ILLUSTRATIONS[classStart(state)?.name.toUpperCase() ?? ""];
-  if (illustration === undefined) {
+): { readonly at: Point; readonly image: HTMLImageElement } | undefined {
+  const item = CLASS_ILLUSTRATIONS[classStart(state)?.name.toUpperCase() ?? ""];
+  if (item === undefined) {
     return undefined;
   }
   const listed = sprites.manifest.extra_images.some((extra) =>
-    extra.image.endsWith(`/${illustration.stem}.png`),
+    extra.image.endsWith(`/${item.stem}.png`),
   );
-  const image = uiImage(sprites, `Background${illustration.stem}`);
-  return listed && image !== undefined ? { at: illustration, image } : undefined;
+  const image = uiImage(sprites, `Background${item.stem}`);
+  return listed && image !== undefined ? { at: item, image } : undefined;
 }
 
 function drawClassIllustration(
@@ -102,20 +87,24 @@ function drawClassIllustration(
   sprites: TreeSprites,
   state: BackgroundState,
 ): void {
-  const illustration = classIllustration(sprites, state);
-  if (illustration === undefined) {
+  const item = classIllustration(sprites, state);
+  if (item === undefined) {
     return;
   }
-  const { image } = illustration;
   const world: Size = {
-    height: image.naturalHeight * IMAGE_SCALE,
-    width: image.naturalWidth * IMAGE_SCALE,
+    height: item.image.naturalHeight * IMAGE_SCALE,
+    width: item.image.naturalWidth * IMAGE_SCALE,
   };
-  const center = project(state.view, illustration.at);
+  const center = project(state.view, item.at);
   const size = scaleSize(world, state.view.scale);
   if (!isBoxOffscreen(center, size, state.size)) {
-    const left = center.x - size.width / 2;
-    ctx.drawImage(image, left, center.y - size.height / 2, size.width, size.height);
+    ctx.drawImage(
+      item.image,
+      center.x - size.width / 2,
+      center.y - size.height / 2,
+      size.width,
+      size.height,
+    );
   }
 }
 
@@ -153,15 +142,9 @@ function classBackgroundArt(
   sprites: TreeSprites,
   background: TreeClassBackgroundView | undefined,
 ): Art | undefined {
-  if (background === undefined) {
-    return undefined;
-  }
-  return spriteArt(sprites, { category: "ascendancyBackground", key: background.image });
-}
-
-/** The size of a `PoE` 2 class background. Upstream draws `width` and `height` as half sizes. */
-function classBackgroundSize(background: TreeClassBackgroundView): Size {
-  return { height: background.height * 2, width: background.width * 2 };
+  return background === undefined
+    ? undefined
+    : spriteArt(sprites, { category: "ascendancyBackground", key: background.image });
 }
 
 function findAscendancyBackground(
@@ -170,31 +153,25 @@ function findAscendancyBackground(
   active: ReadonlySet<string>,
 ): TreeClassBackgroundView | undefined {
   const selected = explicitAscendancy(state)?.toLowerCase();
-  if (selected !== undefined) {
-    const byBuild = backgrounds.find(
-      (background) => background.ascendancy_name?.toLowerCase() === selected,
-    );
-    if (byBuild !== undefined) {
-      return byBuild;
-    }
-  }
-  return backgrounds.find((background) => active.has(background.ascendancy_name ?? ""));
+  const byBuild =
+    selected === undefined
+      ? undefined
+      : backgrounds.find((background) => background.ascendancy_name?.toLowerCase() === selected);
+  return byBuild ?? backgrounds.find((background) => active.has(background.ascendancy_name ?? ""));
 }
 
-/** Resolves the active `PoE` 2 class name from build state, active ascendancy, or start node. */
 function poe2ActiveClass(
   backgrounds: readonly TreeClassBackgroundView[],
   state: BackgroundState,
   ascendancy: TreeClassBackgroundView | undefined,
 ): string | undefined {
-  const explicitClass = state.className?.trim().toLowerCase();
-  if (explicitClass !== undefined && explicitClass !== "") {
-    const matched = backgrounds.find(
-      (background) => background.class_name.toLowerCase() === explicitClass,
-    );
-    if (matched !== undefined) {
-      return matched.class_name;
-    }
+  const explicit = state.className?.trim().toLowerCase();
+  const byClass =
+    explicit === undefined || explicit === ""
+      ? undefined
+      : backgrounds.find((background) => background.class_name.toLowerCase() === explicit);
+  if (byClass !== undefined) {
+    return byClass.class_name;
   }
   if (ascendancy !== undefined) {
     return ascendancy.class_name;
@@ -204,57 +181,93 @@ function poe2ActiveClass(
     ?.class_name;
 }
 
-/** The `BGTree` wheel at the class background center, as upstream draws it. */
+function poe2ClassStart(
+  state: BackgroundState,
+  className: string | undefined,
+): TreeNodeView | undefined {
+  const allocatedStart = classStart(state);
+  if (allocatedStart !== undefined) {
+    return allocatedStart;
+  }
+  const target = className?.trim().toLowerCase();
+  return target === undefined || target === ""
+    ? undefined
+    : state.graph.nodes.find(
+        (node) =>
+          node.kind === "start" &&
+          node.ascendancy_name === null &&
+          node.name.toLowerCase() === target,
+      );
+}
+
+function drawActiveTreeWheel(
+  ctx: CanvasRenderingContext2D,
+  sprites: TreeSprites,
+  center: Point,
+  wheelSize: Size,
+  className: string | undefined,
+  state: BackgroundState,
+): void {
+  const active = spriteArt(sprites, { category: "ascendancyBackground", key: "BGTreeActive" });
+  const start = className === undefined ? undefined : poe2ClassStart(state, className);
+  if (active !== undefined && start !== undefined) {
+    const angleRad = Math.atan2(start.y - center.y, start.x - center.x) + Math.PI / 2;
+    drawRotatedArtAt(ctx, active, center, wheelSize, angleRad, state);
+  }
+}
+
 function drawTreeWheel(
   ctx: CanvasRenderingContext2D,
   sprites: TreeSprites,
   center: Point | undefined,
+  className: string | undefined,
   state: BackgroundState,
 ): void {
+  if (center === undefined) {
+    return;
+  }
+  const wheelSize: Size = { height: POE2_TREE_WHEEL_RADIUS * 2, width: POE2_TREE_WHEEL_RADIUS * 2 };
+  drawActiveTreeWheel(ctx, sprites, center, wheelSize, className, state);
   const wheel = spriteArt(sprites, { category: "ascendancyBackground", key: "BGTree" });
-  if (wheel !== undefined && center !== undefined) {
-    const diameter = POE2_TREE_WHEEL_RADIUS * 2;
-    drawArtAt(ctx, wheel, center, { height: diameter, width: diameter }, state);
+  if (wheel !== undefined) {
+    drawArtAt(ctx, wheel, center, wheelSize, state);
   }
 }
 
-/**
- * The center class or active ascendancy portrait and the `BGTree` wheel of `PoE` 2, matching
- * upstream `PassiveTreeView.lua:608-630`.
- */
 function drawPoe2Class(
   ctx: CanvasRenderingContext2D,
   sprites: TreeSprites,
   backgrounds: readonly TreeClassBackgroundView[],
   state: BackgroundState,
 ): void {
-  const active = activeOf(state);
-  const ascendancy = findAscendancyBackground(backgrounds, state, active);
+  const ascendancy = findAscendancyBackground(backgrounds, state, activeOf(state));
   const className = poe2ActiveClass(backgrounds, state, ascendancy);
-  const bases = backgrounds.filter((background) => background.ascendancy_name === undefined);
-  const base = bases.find((background) => background.class_name === className);
+  const bases = backgrounds.filter((bg) => bg.ascendancy_name === undefined);
+  const base = bases.find((bg) => bg.class_name === className);
   const centerArt = classBackgroundArt(sprites, ascendancy ?? base);
   const anchor = base ?? bases[0];
   if (anchor !== undefined && centerArt !== undefined) {
-    drawArtAt(ctx, centerArt, anchor, classBackgroundSize(anchor), state);
+    drawArtAt(
+      ctx,
+      centerArt,
+      anchor,
+      { height: anchor.height * 2, width: anchor.width * 2 },
+      state,
+    );
   }
-  drawTreeWheel(ctx, sprites, anchor, state);
+  drawTreeWheel(ctx, sprites, anchor, className, state);
 }
 
-/**
- * The ascendancy backgrounds to draw. Of ascendancies at the same place, such as replacement
- * ascendancies, only the active one or else the first draws.
- */
 function shownAscendancies(
   backgrounds: readonly TreeClassBackgroundView[],
   active: ReadonlySet<string>,
 ): readonly TreeClassBackgroundView[] {
   const byPlace = new Map<string, TreeClassBackgroundView>();
-  for (const background of backgrounds) {
-    const name = background.ascendancy_name;
-    const place = `${background.x},${background.y}`;
+  for (const bg of backgrounds) {
+    const name = bg.ascendancy_name;
+    const place = `${bg.x},${bg.y}`;
     if (name !== undefined && (!byPlace.has(place) || active.has(name))) {
-      byPlace.set(place, background);
+      byPlace.set(place, bg);
     }
   }
   return [...byPlace.values()];
@@ -269,11 +282,11 @@ function drawPoe2ClassArt(
   const backgrounds = state.graph.class_backgrounds ?? [];
   const active = activeOf(state);
   drawPoe2Class(ctx, sprites, backgrounds, state);
-  for (const background of shownAscendancies(backgrounds, active)) {
-    const art = classBackgroundArt(sprites, background);
+  for (const bg of shownAscendancies(backgrounds, active)) {
+    const art = classBackgroundArt(sprites, bg);
     if (art !== undefined) {
-      ctx.globalAlpha = active.has(background.ascendancy_name ?? "") ? 1 : INACTIVE_ALPHA;
-      drawArtAt(ctx, art, background, classBackgroundSize(background), state);
+      ctx.globalAlpha = active.has(bg.ascendancy_name ?? "") ? 1 : INACTIVE_ALPHA;
+      drawArtAt(ctx, art, bg, { height: bg.height * 2, width: bg.width * 2 }, state);
     }
   }
   ctx.globalAlpha = 1;

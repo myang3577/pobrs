@@ -1,5 +1,5 @@
 // Tauri IPC payloads serialize Rust `Option::None` as JSON null.
-/* oxlint-disable eslint/max-lines, unicorn/no-null */
+/* oxlint-disable unicorn/no-null */
 
 import type {
   AllocationCounts,
@@ -12,7 +12,6 @@ import type {
   ExportedBuild,
   GameInfo,
   GemView,
-  ItemView,
   NamedSetSummary,
   RestoreError,
   SkillGroupView,
@@ -36,7 +35,7 @@ import {
   parseStringMap,
 } from "./primitives";
 import { parseFullDpsSkillRows, parseNonFiniteStats } from "./breakdown";
-import { parseItemCraftState } from "./item-craft";
+import { parseItemView } from "./items";
 import { parseTreeFields } from "./tree";
 
 function parseGameInfo(value: unknown, command: string, field: string): GameInfo {
@@ -103,20 +102,19 @@ function parseBuildImportSummary(value: unknown, command: string): BuildImportSu
   };
 }
 
-function parseOptionalNullableString(
+function optionalSkillId(
   obj: Readonly<Record<string, unknown>>,
-  key: string,
   command: string,
 ): string | null | undefined {
-  if (obj[key] === undefined) {
+  if (obj["skill_id"] === undefined) {
     return undefined;
   }
-  return expectNullableString(obj, key, command);
+  return expectNullableString(obj, "skill_id", command);
 }
 
 function parseGemView(value: unknown, command: string, index: number): GemView {
   const obj = expectRecord(value, command, `gem[${index}]`);
-  const skillId = parseOptionalNullableString(obj, "skill_id", command);
+  const skillId = optionalSkillId(obj, command);
   return {
     count: expectNumber(obj, "count", command),
     enabled: expectBoolean(obj, "enabled", command),
@@ -181,18 +179,6 @@ function parseSkillGroupView(value: unknown, command: string, index: number): Sk
     spirit_reservation_active: expectNullableBoolean(obj, "spirit_reservation_active", command),
     spirit_reserved_flat: expectNullableNumber(obj, "spirit_reserved_flat", command),
     spirit_reserved_percent: expectNullableNumber(obj, "spirit_reserved_percent", command),
-  };
-}
-
-function parseItemView(value: unknown, command: string, index: number): ItemView {
-  const obj = expectRecord(value, command, `items[${index}]`);
-  return {
-    active: expectBoolean(obj, "active", command),
-    craft_state: parseItemCraftState(obj["craft_state"], command, `items[${index}].craft_state`),
-    id: expectNumber(obj, "id", command),
-    raw: expectString(obj, "raw", command),
-    slot: expectString(obj, "slot", command),
-    title: expectString(obj, "title", command),
   };
 }
 

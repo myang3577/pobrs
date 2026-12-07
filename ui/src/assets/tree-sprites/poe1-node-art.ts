@@ -27,6 +27,19 @@ const CLUSTER_SOCKET_BASES: readonly (readonly [string, string])[] = [
   ["Small Cluster Jewel", "JewelSocketActiveAltRed"],
 ];
 
+/** Blightcore jewel names/bases (`Putrid Seed` / `Mycelium Core`) always use non-alt socket art. */
+const BLIGHTCORE_SOCKET_BASES: readonly (readonly [string, string])[] = [
+  ["Mycelium Core", "JewelSocketActiveBlightcore"],
+  ["Putrid Seed", "JewelSocketActiveBlightcore"],
+];
+
+/** Azmeri Charm bases, matching upstream `PassiveTreeView.lua:144-151`. */
+const CHARM_SOCKET_BASES: readonly (readonly [string, string])[] = [
+  ["Ursine Charm", "CharmSocketActiveStr"],
+  ["Corvine Charm", "CharmSocketActiveInt"],
+  ["Lupine Charm", "CharmSocketActiveDex"],
+];
+
 /** Basic, Abyss, and Timeless jewel bases (longest first), as upstream `GetJewelSocketOverlay`. */
 const JEWEL_SOCKET_BASES: readonly (readonly [string, string])[] = [
   ["Murderous Eye Jewel", "JewelSocketActiveAbyss"],
@@ -40,8 +53,24 @@ const JEWEL_SOCKET_BASES: readonly (readonly [string, string])[] = [
   ["Cobalt Jewel", "JewelSocketActiveBlue"],
 ];
 
-/** Ranger's `Warden` uses standard ascendancy frames even when a bloodline has `ClassesWarden`. */
-const STANDARD_ASCENDANCY_FRAMES = new Set(["warden"]);
+/**
+ * Explicit bloodline ascendancy-to-sheet table matching upstream `PassiveTree.lua:356-368`.
+ * Legacy classes (`Warden`, `Warlock`, `Primalist`) are omitted so they use standard `ascendancy`
+ * frames even when `azmeriBloodline` carries their `Classes*` background emblems.
+ */
+const BLOODLINE_CATEGORIES: Readonly<Record<string, string>> = {
+  aul: "aulBloodline",
+  azmeri: "azmeriBloodline",
+  breachlord: "breachlordBloodline",
+  catarina: "catarinaBloodline",
+  delirious: "deliriousBloodline",
+  farrul: "farrulBloodline",
+  kinginthemists: "kingInTheMistsBloodline",
+  lycia: "lyciaBloodline",
+  olroth: "olrothBloodline",
+  oshabi: "oshabiBloodline",
+  trialmaster: "trialmasterBloodline",
+};
 
 /** The ascendancy art categories: the `*Bloodline` sheets, then `ascendancy`. */
 function ascendancyCategories(manifest: GameAssetManifest): readonly string[] {
@@ -57,15 +86,16 @@ function classesKey(ascendancy: string): string {
 }
 
 /**
- * The category of the node frames of the ascendancy: the bloodline sheet that has its
- * `Classes<Name>` sprite (excluding `Warden`, which uses standard frames), else `ascendancy`.
+ * The category of the node frames of the ascendancy: its explicit bloodline sheet from upstream
+ * `bloodlineSpriteTypes` when present, else standard `ascendancy`.
  */
 function ascendancyCategory(manifest: GameAssetManifest, ascendancy: string): string {
-  if (STANDARD_ASCENDANCY_FRAMES.has(ascendancy.trim().toLowerCase())) {
-    return "ascendancy";
+  const normalized = ascendancy.replaceAll(/[^A-Za-z0-9]/gu, "").toLowerCase();
+  const category = BLOODLINE_CATEGORIES[normalized];
+  if (category !== undefined && manifest.tree_sprites[category] !== undefined) {
+    return category;
   }
-  const categories = ascendancyCategories(manifest);
-  return categoryWith(manifest, categories, classesKey(ascendancy)) ?? "ascendancy";
+  return "ascendancy";
 }
 
 /** The `Classes<Name>` background art of an ascendancy. */
@@ -95,21 +125,46 @@ function matchSocketBase(
   return undefined;
 }
 
+/** Whether the jewel text describes a `Blightcore` jewel (`Putrid Seed` / `Mycelium Core`). */
+function isBlightcoreJewel(text: string): boolean {
+  return matchSocketBase(itemHeaderLines(text), BLIGHTCORE_SOCKET_BASES) !== undefined;
+}
+
 /**
  * The socket art of the jewel in `text` (matching header lines for normal, magic, rare, unique,
- * and Synthesised jewels). Basic jewels in expansion or cluster sockets use alternate art.
+ * Synthesised, Blightcore, and Charm jewels). Basic jewels in expansion or cluster sockets use
+ * alternate art.
  */
 function poe1JewelSocket(text: string, useAltArt: boolean): string | undefined {
   const lines = itemHeaderLines(text);
-  const cluster = matchSocketBase(lines, CLUSTER_SOCKET_BASES);
-  if (cluster !== undefined) {
-    return cluster;
+  const direct =
+    matchSocketBase(lines, CLUSTER_SOCKET_BASES) ??
+    matchSocketBase(lines, BLIGHTCORE_SOCKET_BASES) ??
+    matchSocketBase(lines, CHARM_SOCKET_BASES);
+  if (direct !== undefined) {
+    return direct;
   }
   const baseKey = matchSocketBase(lines, JEWEL_SOCKET_BASES);
   if (baseKey === undefined) {
     return undefined;
   }
   return useAltArt ? `${baseKey}Alt` : baseKey;
+}
+
+function isCharmSocket(node: TreeNodeView): boolean {
+  return node.name === "Charm Socket" || node.ascendancy_name === "Primalist";
+}
+
+function charmSocketArt(manifest: GameAssetManifest, input: NodeArtInput): NodeArt {
+  const { state } = input;
+  const frame =
+    refIn(manifest, "frame", `AzmeriJewelFrame${frameSuffix(state, "Unallocated")}`) ??
+    refIn(manifest, "azmeriBloodline", `CharmFrame${frameSuffix(state, "Normal")}`) ??
+    refIn(manifest, "frame", `JewelFrame${frameSuffix(state, "Unallocated")}`);
+  const jewelKey =
+    input.allocated && input.jewel !== undefined ? poe1JewelSocket(input.jewel, false) : undefined;
+  const jewel = refIn(manifest, "jewel", jewelKey) ?? refIn(manifest, "azmeriBloodline", jewelKey);
+  return { clipIcon: false, frame, jewel };
 }
 
 function startArt(manifest: GameAssetManifest, input: NodeArtInput): NodeArt {
@@ -125,7 +180,13 @@ function startArt(manifest: GameAssetManifest, input: NodeArtInput): NodeArt {
 
 function socketArt(manifest: GameAssetManifest, input: NodeArtInput): NodeArt {
   const { node, state, clusterSocket } = input;
-  const useAltSocket = node.is_expansion_socket === true || clusterSocket;
+  if (isCharmSocket(node)) {
+    return charmSocketArt(manifest, input);
+  }
+  // Upstream `PassiveTreeView.lua:864`: Putrid Seed (Blightcore) uses normal frames even in an
+  // Expansion socket.
+  const blightcore = input.allocated && input.jewel !== undefined && isBlightcoreJewel(input.jewel);
+  const useAltSocket = (node.is_expansion_socket === true || clusterSocket) && !blightcore;
   const frameKey = useAltSocket
     ? {
         alloc: "JewelSocketAltActive",

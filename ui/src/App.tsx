@@ -4,16 +4,15 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types, unicorn/no-null */
 
-import type { BuildView, Game, IpcClient } from "./state/use-workbench";
+import type { BuildView, Game, IpcClient } from "./backend/types";
 import { TABS, Workspace } from "./Workspace";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useState } from "react";
 import { AssetManifestProvider } from "./assets/ui-art/AssetManifestProvider";
 import { DiscardChangesModal } from "./header/modals/DiscardChangesModal";
 import { Header } from "./header/Header";
 import type { JSX } from "react";
 import { Sidebar } from "./sidebar/Sidebar";
 import type { Tab } from "./Workspace";
-import { createIpcClient } from "./backend/ipc";
 import { useBaselineComparison } from "./state/use-baseline-comparison";
 import { useUnsavedGuard } from "./state/use-unsaved-guard";
 import { useWorkbench } from "./state/use-workbench";
@@ -93,8 +92,7 @@ function renderTabBar(activeTab: Tab, onSelect: (next: Tab) => void): JSX.Elemen
 
 /** Root desktop workbench for PoE 1 and PoE 2. */
 function App({ client }: AppProps): JSX.Element {
-  const backend = useMemo(() => client ?? createIpcClient(), [client]);
-  const workbench = useWorkbench(backend);
+  const workbench = useWorkbench(client);
   const game = workbench.status?.active_game ?? "poe1";
   const build = buildOfGame(workbench.build, game);
   const comparison = useBaselineComparison(game);
@@ -111,7 +109,7 @@ function App({ client }: AppProps): JSX.Element {
       <div className="app-shell">
         <Header
           status={workbench.status}
-          isMock={backend.isMock}
+          isMock={workbench.isMock}
           build={build}
           edits={workbench.edits}
           savedBuilds={workbench.savedBuilds}

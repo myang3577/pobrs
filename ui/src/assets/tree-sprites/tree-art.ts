@@ -107,13 +107,19 @@ function useJewelRadii(
   );
 }
 
-/** Active node hit radii in tree units (sprite radii when sprites draw, else `NODE_RADIUS`). */
-function useTreeNodeRadii(game: Game): Readonly<Record<TreeNodeKind, number>> {
+/** Active node hit radii and hidden class-start skipping for pointer hit-testing. */
+function useTreeHitOptions(game: Game): {
+  readonly nodeRadii: Readonly<Record<TreeNodeKind, number>>;
+  readonly skipHiddenClassStarts: boolean;
+} {
   const { manifest } = useContext(TreeArtContext);
   if (manifest?.game === game) {
-    return SPRITE_NODE_RADII[game];
+    return {
+      nodeRadii: SPRITE_NODE_RADII[game],
+      skipHiddenClassStarts: game === "poe2",
+    };
   }
-  return NODE_RADIUS;
+  return { nodeRadii: NODE_RADIUS, skipHiddenClassStarts: false };
 }
 
-export { TreeArtContext, useJewelRadii, useTreeArt, useTreeNodeRadii };
+export { TreeArtContext, useJewelRadii, useTreeArt, useTreeHitOptions };

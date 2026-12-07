@@ -14,7 +14,10 @@ interface PassiveTooltipHeaderProps {
 /** Renders the passive tree tooltip header with a 3-slice PoE header bar when art is loaded. */
 function PassiveTooltipHeader({ node, allocatedMastery }: PassiveTooltipHeaderProps): JSX.Element {
   const { manifest } = useAssetManifest();
-  const keys = resolvePassiveHeaderKeys(manifest, node, allocatedMastery);
+  const keys = resolvePassiveHeaderKeys(manifest, node, {
+    allocatedMastery,
+    oracle: node.unlock_constraint === true,
+  });
   return (
     <ThreeSliceHeader className="tree-tooltip-header" keys={keys}>
       <strong>{node.name}</strong>

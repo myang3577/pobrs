@@ -406,6 +406,8 @@ interface IpcClient extends TimelessCommands {
   allocatePassiveNodes: (nodeIds: readonly number[], weaponSet: AllocMode) => Promise<BuildView>;
   /** Sets or clears the active mastery effect of an allocated mastery node. */
   setMasteryEffect: (nodeId: number, effectId: number | null) => Promise<BuildView>;
+  /** Non-mutating stat preview for selecting a mastery effect on an allocated mastery node. */
+  previewMasteryEffect: (nodeId: number, effectId: number) => Promise<NodeDiffPreview>;
   /** Sockets a jewel item into an allocated jewel socket, or empties the socket with `null`. */
   setTreeJewel: (nodeId: number, itemId: number | null) => Promise<BuildView>;
   /** The combined stat change of allocating all nodes. The last ID is the target. */

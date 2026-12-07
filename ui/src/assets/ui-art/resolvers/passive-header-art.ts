@@ -66,19 +66,6 @@ function candidatePrefixes(
   return KIND_PREFIXES[node.kind];
 }
 
-function normalizeOptions(options: boolean | PassiveHeaderOptions): {
-  readonly allocatedMastery: boolean;
-  readonly oracle: boolean;
-} {
-  if (typeof options === "boolean") {
-    return { allocatedMastery: options, oracle: false };
-  }
-  return {
-    allocatedMastery: options.allocatedMastery ?? false,
-    oracle: options.oracle ?? false,
-  };
-}
-
 /**
  * Resolves the 3-slice passive tooltip header keys for `node` against `manifest.ui_icons`.
  *
@@ -87,9 +74,10 @@ function normalizeOptions(options: boolean | PassiveHeaderOptions): {
 function resolvePassiveHeaderKeys(
   manifest: GameAssetManifest | undefined,
   node: TreeNodeView,
-  options: boolean | PassiveHeaderOptions = false,
+  options: PassiveHeaderOptions = {},
 ): ThreeSliceKeys | undefined {
-  const { allocatedMastery, oracle } = normalizeOptions(options);
+  const allocatedMastery = options.allocatedMastery ?? false;
+  const oracle = options.oracle ?? false;
   for (const prefix of candidatePrefixes(node, allocatedMastery, oracle)) {
     if (hasSliceSet(manifest, prefix)) {
       return makeSliceKeys(prefix);

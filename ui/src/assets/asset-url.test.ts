@@ -73,11 +73,14 @@ describe(assetUrl, () => {
     expect(convertFileSrc).toHaveBeenCalledWith("poe1/tree/skills 0/sheet.jpg", "pobrs-asset");
   });
 
-  it("derives cache-busting versions from upstream_commit and reload revision", () => {
+  it("derives cache-busting versions from export_hash, upstream_commit, and reload revision", () => {
     const manifest = manifestFor("poe1", "abc123");
+    const withExportHash: GameAssetManifest = { ...manifest, export_hash: "hash999" };
     const absent: GameAssetManifest | undefined = undefined;
     expect(assetVersion(manifest)).toBe("abc123");
     expect(assetVersion(manifest, 2)).toBe("abc123-2");
+    expect(assetVersion(withExportHash)).toBe("hash999");
+    expect(assetVersion(withExportHash, 3)).toBe("hash999-3");
     expect(assetVersion(manifestFor("poe1", ""), 1)).toBe("1");
     expect(assetVersion(absent)).toBeUndefined();
   });

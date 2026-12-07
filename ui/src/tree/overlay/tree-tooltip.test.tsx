@@ -241,3 +241,29 @@ describe("mastery hover tooltip", () => {
     expect(text).not.toContain("Available Mastery options:");
   });
 });
+
+describe("reminder_text and flavour_text in TreeTooltip", () => {
+  it("renders reminder_text and flavour_text with distinct classes", () => {
+    const { container } = render(
+      createElement(TreeTooltip, {
+        containerSize: { height: 600, width: 800 },
+        hover: {
+          ...HOVER,
+          node: {
+            ...HOVER.node,
+            flavour_text: ["Forged in the crucible of war."],
+            reminder_text: ["(Does not apply to minions)"],
+          },
+        },
+        pathLength: 0,
+        preview: undefined,
+      }),
+    );
+    expect(container.querySelector(".tree-tooltip-reminder")?.textContent).toBe(
+      "(Does not apply to minions)",
+    );
+    expect(container.querySelector(".tree-tooltip-flavour")?.textContent).toBe(
+      "Forged in the crucible of war.",
+    );
+  });
+});

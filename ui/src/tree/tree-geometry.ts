@@ -1,5 +1,5 @@
 // Indexes, zero, one, and geometry or format values read clearer as literals.
-/* oxlint-disable eslint/max-params, eslint/no-magic-numbers */
+/* oxlint-disable eslint/no-magic-numbers */
 
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 
@@ -148,23 +148,39 @@ function reachOf(
   return Math.max(nodeRadii[node.kind], MIN_GRAB_PX / scale);
 }
 
+interface FindNodeQuery {
+  readonly view: ViewTransform;
+  readonly point: Point;
+  readonly nodeRadii?: Readonly<Record<TreeNodeKind, number>> | undefined;
+  /** Skips hidden `PoE` 2 base class start nodes when sprite mode draws the center wheel. */
+  readonly skipHiddenClassStarts?: boolean | undefined;
+}
+
+interface NearestNodeQuery {
+  readonly world: Point;
+  readonly scale: number;
+  readonly nodeRadii: Readonly<Record<TreeNodeKind, number>>;
+  readonly skipHiddenClassStarts: boolean;
+}
+
+function isHiddenClassStart(node: TreeNodeView, skipHiddenClassStarts: boolean): boolean {
+  return skipHiddenClassStarts && node.kind === "start" && node.ascendancy_name === null;
+}
+
 function nearestNode(
   nodes: readonly TreeNodeView[],
-  world: Point,
-  scale: number,
-  nodeRadii: Readonly<Record<TreeNodeKind, number>>,
+  query: NearestNodeQuery,
 ): TreeNodeView | undefined {
   let bestDistance = Number.POSITIVE_INFINITY;
   let bestIndex = -1;
   for (const [index, node] of nodes.entries()) {
-    const distance = Math.hypot(node.x - world.x, node.y - world.y);
-    if (distance <= reachOf(node, scale, nodeRadii) && distance < bestDistance) {
-      bestDistance = distance;
-      bestIndex = index;
+    if (!isHiddenClassStart(node, query.skipHiddenClassStarts)) {
+      const distance = Math.hypot(node.x - query.world.x, node.y - query.world.y);
+      if (distance <= reachOf(node, query.scale, query.nodeRadii) && distance < bestDistance) {
+        bestDistance = distance;
+        bestIndex = index;
+      }
     }
-  }
-  if (bestIndex < 0) {
-    return undefined;
   }
   return nodes[bestIndex];
 }
@@ -172,16 +188,15 @@ function nearestNode(
 /** Returns the node nearest to the screen point, if the point is on or near it. */
 function findNodeAt(
   nodes: readonly TreeNodeView[],
-  view: ViewTransform,
-  point: Point,
-  nodeRadii: Readonly<Record<TreeNodeKind, number>> = NODE_RADIUS,
+  query: FindNodeQuery,
 ): TreeNodeView | undefined {
-  return nearestNode(
-    nodes,
-    { x: (point.x - view.offsetX) / view.scale, y: (point.y - view.offsetY) / view.scale },
-    view.scale,
+  const { view, point, nodeRadii = NODE_RADIUS, skipHiddenClassStarts = false } = query;
+  return nearestNode(nodes, {
     nodeRadii,
-  );
+    scale: view.scale,
+    skipHiddenClassStarts,
+    world: { x: (point.x - view.offsetX) / view.scale, y: (point.y - view.offsetY) / view.scale },
+  });
 }
 
 const TOOLTIP_OFFSET = 14;

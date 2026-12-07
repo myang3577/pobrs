@@ -20,6 +20,7 @@ type CanvasMouseEvent = ReactMouseEvent<HTMLCanvasElement>;
 interface TreePointer {
   readonly hover: Hover | undefined;
   readonly handlers: {
+    readonly onContextMenu: (event: CanvasMouseEvent) => void;
     readonly onMouseDown: (event: CanvasMouseEvent) => void;
     readonly onMouseLeave: () => void;
     readonly onMouseMove: (event: CanvasMouseEvent) => void;
@@ -71,11 +72,15 @@ interface TreePointerOptions {
   readonly nodes: readonly TreeNodeView[];
   /** Active node hit radii in tree units (sprite radii when sprites draw, else `NODE_RADIUS`). */
   readonly nodeRadii?: Readonly<Record<TreeNodeKind, number>> | undefined;
+  /** Skips hidden `PoE` 2 base class start nodes when sprite mode draws the center wheel. */
+  readonly skipHiddenClassStarts?: boolean | undefined;
   readonly fit: ViewTransform;
   readonly view: ViewTransform;
   readonly setView: Dispatch<SetStateAction<ViewTransform | undefined>>;
   /** Called with the id of a node that the user clicks. */
   readonly onNodeClick: (nodeId: number) => void;
+  /** Called when the user right-clicks a node. Returning `true` suppresses the browser menu. */
+  readonly onNodeContextMenu?: ((node: TreeNodeView, point: Point) => boolean) | undefined;
 }
 
 interface WheelZoomOptions {
@@ -118,10 +123,12 @@ function useTreePointer({
   canvasRef,
   nodes,
   nodeRadii,
+  skipHiddenClassStarts,
   fit,
   view,
   setView,
   onNodeClick,
+  onNodeContextMenu,
 }: TreePointerOptions): TreePointer {
   const dragFrom = useRef<Point | undefined>(undefined);
   const pressedAt = useRef<Point | undefined>(undefined);
@@ -154,30 +161,38 @@ function useTreePointer({
       setHover(undefined);
       return;
     }
-    const node = findNodeAt(nodes, view, point, nodeRadii);
+    const node = findNodeAt(nodes, { nodeRadii, point, skipHiddenClassStarts, view });
     setHover(node && { node, point });
   }
 
-  function endDrag(): void {
-    dragFrom.current = undefined;
-  }
-
   function onMouseUp(event: CanvasMouseEvent): void {
-    endDrag();
+    dragFrom.current = undefined;
     const from = pressedAt.current;
     pressedAt.current = undefined;
     const point = localPoint(event);
     if (from === undefined || !isClick(from, point)) {
       return;
     }
-    const node = findNodeAt(nodes, view, point, nodeRadii);
+    const node = findNodeAt(nodes, { nodeRadii, point, skipHiddenClassStarts, view });
     if (node !== undefined) {
       onNodeClick(node.id);
     }
   }
 
+  function onContextMenu(event: CanvasMouseEvent): void {
+    if (onNodeContextMenu === undefined) {
+      return;
+    }
+    const point = localPoint(event);
+    const node = findNodeAt(nodes, { nodeRadii, point, skipHiddenClassStarts, view });
+    if (node !== undefined && onNodeContextMenu(node, point)) {
+      event.preventDefault();
+    }
+  }
+
   return {
     handlers: {
+      onContextMenu,
       onMouseDown: (event) => {
         if (event.button !== 0) {
           return;
@@ -186,7 +201,7 @@ function useTreePointer({
         dragFrom.current = pressedAt.current;
       },
       onMouseLeave: () => {
-        endDrag();
+        dragFrom.current = undefined;
         pressedAt.current = undefined;
         setHover(undefined);
       },

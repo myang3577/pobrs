@@ -173,6 +173,7 @@ const PANELS: Readonly<Record<Tab, (props: WorkspaceProps) => JSX.Element>> = {
       onSetMasteryEffect={(nodeId, effectId) => {
         void workbench.edits.handleSetMasteryEffect(nodeId, effectId);
       }}
+      previewMasteryEffect={workbench.previewMasteryEffect}
       onPreviewNode={workbench.edits.handlePreviewNode}
       onPreviewPath={workbench.edits.handlePreviewNodes}
       computeNodePower={workbench.computeNodePower}

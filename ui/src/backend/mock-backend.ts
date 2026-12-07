@@ -47,6 +47,7 @@ import {
 import { createNativeMockCommands, exportOf, importMockBuild } from "./mock-build/native";
 import {
   previewItemDiff,
+  previewMasteryEffect,
   previewNodeDiff,
   previewNodesAllocation,
   recalculate,
@@ -214,6 +215,11 @@ function createMockClient(): IpcClient {
   function edit(fn: (build: BuildView) => BuildView): BuildView {
     return applyEdit(state, fn);
   }
+  async function runPreview<TResult>(
+    fn: (ctx: ReturnType<typeof loadedPreviewContext>) => TResult,
+  ): Promise<TResult> {
+    return fn(loadedPreviewContext(state));
+  }
   const treeTools = {
     edit,
     loadedContext: (): ReturnType<typeof loadedPreviewContext> => loadedPreviewContext(state),
@@ -250,18 +256,12 @@ function createMockClient(): IpcClient {
         weaponSet,
       });
     },
-    previewNodesAllocation: async (nodeIds, weaponSet) => {
-      const { baseStats, build, tree } = loadedPreviewContext(state);
-      return previewNodesAllocation(build, nodeIds, { baseStats, tree, weaponSet });
-    },
-    previewEquipItem: async (slot, rawText) => {
-      const { baseStats, build, tree } = loadedPreviewContext(state);
-      return previewItemDiff(build, { mode: "equip", rawText, slot }, { baseStats, tree });
-    },
-    previewUpdateItemText: async (slot, rawText) => {
-      const { baseStats, build, tree } = loadedPreviewContext(state);
-      return previewItemDiff(build, { mode: "update", rawText, slot }, { baseStats, tree });
-    },
+    previewNodesAllocation: async (nodeIds, weaponSet) =>
+      runPreview((ctx) => previewNodesAllocation(ctx.build, nodeIds, { ...ctx, weaponSet })),
+    previewEquipItem: async (slot, rawText) =>
+      runPreview((ctx) => previewItemDiff(ctx.build, { mode: "equip", rawText, slot }, ctx)),
+    previewUpdateItemText: async (slot, rawText) =>
+      runPreview((ctx) => previewItemDiff(ctx.build, { mode: "update", rawText, slot }, ctx)),
     getAppStatus: async () => statusOf(state),
     getBuildView: async () => state.build,
     getStatBreakdown: async (stat, target) =>
@@ -270,10 +270,10 @@ function createMockClient(): IpcClient {
     importBuild: async (input) => importInto(state, input),
     inspectCalcs: async (target) => mockInspectCalcs(state.build, state.loaded, target),
     exportBuild: async () => exportOf(requireBuild(state)),
-    previewNodeToggle: async (nodeId, weaponSet) => {
-      const { baseStats, build, tree } = loadedPreviewContext(state);
-      return previewNodeDiff(build, nodeId, { baseStats, tree, weaponSet });
-    },
+    previewMasteryEffect: async (nodeId, effectId) =>
+      runPreview((ctx) => previewMasteryEffect(ctx.build, { effectId, nodeId }, ctx)),
+    previewNodeToggle: async (nodeId, weaponSet) =>
+      runPreview((ctx) => previewNodeDiff(ctx.build, nodeId, { ...ctx, weaponSet })),
     removeConfigInput: async (name) => edit((build) => removeConfig(build, name)),
     setBuildHeader: async (input) => edit((build) => setHeader(build, input)),
     setCharacterChoices: async (input) => edit((build) => setCharacterChoices(build, input)),

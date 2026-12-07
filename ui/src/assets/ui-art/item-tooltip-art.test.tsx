@@ -50,6 +50,9 @@ const POE2_MANIFEST: GameAssetManifest = {
   ui_icons: {
     fractureditemsymbol: "ui/fractureditemsymbol.png",
     itemsseparatorrare: "ui/itemsseparatorrare.png",
+    oraclenotablepassiveheaderleft: "ui/oraclenotablepassiveheaderleft.png",
+    oraclenotablepassiveheadermiddle: "ui/oraclenotablepassiveheadermiddle.png",
+    oraclenotablepassiveheaderright: "ui/oraclenotablepassiveheaderright.png",
     runicitemsheaderrareleft: "ui/runicitemsheaderrareleft.png",
     runicitemsheaderraremiddle: "ui/runicitemsheaderraremiddle.png",
     runicitemsheaderrareright: "ui/runicitemsheaderrareright.png",
@@ -98,6 +101,10 @@ const NOTABLE_HOVER = {
 } as const;
 
 const CONTAINER_SIZE = { height: 600, width: 800 } as const;
+const ORACLE_NOTABLE_HOVER = {
+  node: { ...NOTABLE_HOVER.node, recipe: undefined, unlock_constraint: true },
+  point: NOTABLE_HOVER.point,
+} as const;
 const POE2_RECIPE = ["Distilled Ire", "Distilled Guilt"] as const;
 
 describe("itemCard visual art", () => {
@@ -168,6 +175,22 @@ describe("treeTooltip and oil recipe UI art", () => {
     const recipeEl = screen.getByLabelText("Anoint recipe");
     expect(recipeEl.textContent).toBe("Crimson • Black • Violet");
     expect(recipeEl.querySelectorAll("img.oil-recipe-icon")).toHaveLength(3);
+  });
+
+  it("renders PoE 2 Oracle passive tooltip header when unlock_constraint is true", () => {
+    const { container } = withManifest(
+      "poe2",
+      POE2_MANIFEST,
+      <TreeTooltip
+        hover={ORACLE_NOTABLE_HOVER}
+        containerSize={CONTAINER_SIZE}
+        pathLength={0}
+        preview={undefined}
+      />,
+    );
+    expect(imageSrcs(container, ".poe-three-slice-left")[0]).toContain(
+      "oraclenotablepassiveheaderleft.png?v=def456",
+    );
   });
 
   it("renders PoE 2 distilled emotion sprite icons while preserving recipe text", () => {

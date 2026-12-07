@@ -232,11 +232,15 @@ describe("passive header, item art, and PoE 2 gem resolution", () => {
         makeNode({ ascendancy: true, ascendancy_name: "Juggernaut", kind: "notable" }),
       )?.left,
     ).toBe("ascendancypassiveheaderleft");
-    expect(resolvePassiveHeaderKeys(POE1_MANIFEST, makeNode({ kind: "mastery" }), true)?.left).toBe(
-      "masteryheaderallocatedleft",
-    );
     expect(
-      resolvePassiveHeaderKeys(POE2_MANIFEST, makeNode({ kind: "mastery" }), false)?.left,
+      resolvePassiveHeaderKeys(POE1_MANIFEST, makeNode({ kind: "mastery" }), {
+        allocatedMastery: true,
+      })?.left,
+    ).toBe("masteryheaderallocatedleft");
+    expect(
+      resolvePassiveHeaderKeys(POE2_MANIFEST, makeNode({ kind: "mastery" }), {
+        allocatedMastery: false,
+      })?.left,
     ).toBe("notablepassiveheaderleft");
     expect(
       resolvePassiveHeaderKeys(POE2_MANIFEST, makeNode({ kind: "notable" }), { oracle: true })

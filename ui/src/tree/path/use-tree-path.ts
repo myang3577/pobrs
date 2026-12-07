@@ -4,6 +4,7 @@
 import type {
   AllocMode,
   Game,
+  IpcClient,
   NodeDiffPreview,
   TreeGraphView,
   TreeNodeView,
@@ -12,6 +13,7 @@ import { useCallback, useMemo, useState } from "react";
 import { MAIN_WEAPON_SET } from "../../backend/ipc";
 import { shortestPathToAllocated } from "./tree-path";
 import { useNodeDiff } from "../overlay/use-node-diff";
+import { usePowerWithReport } from "../overlay/use-power-report";
 
 /** Counts only the unallocated nodes in a path, excluding already-allocated promoted nodes. */
 function countUnallocatedNodes(path: readonly number[], allocated: ReadonlySet<number>): number {
@@ -152,7 +154,60 @@ function useAllocMode(game: Game): readonly [AllocMode, (mode: AllocMode) => voi
   return [MAIN_WEAPON_SET, setSelected];
 }
 
-export { countUnallocatedNodes, useAllocMode, useNodePath, usePathPreview };
+interface TreePreviewAndPowerOptions extends Omit<PathPreviewOptions, "revision"> {
+  readonly allocated: readonly number[];
+  readonly allocatedSet: ReadonlySet<number>;
+  readonly buildGeneration: number | undefined;
+  readonly buildRevision: number;
+  readonly computeNodePower: IpcClient["computeNodePower"] | undefined;
+  readonly onCenter: (node: { readonly x: number; readonly y: number }) => void;
+  readonly tree: TreeGraphView;
+}
+
+/** Coordinates hover path preview and power heatmap calculations for the passive tree canvas. */
+function useTreePreviewAndPower(options: TreePreviewAndPowerOptions): {
+  readonly path: readonly number[];
+  readonly pathLength: number;
+  readonly power: ReturnType<typeof usePowerWithReport>["power"];
+  readonly preview: NodeDiffPreview | undefined;
+  readonly refund: readonly number[];
+  readonly report: ReturnType<typeof usePowerWithReport>["report"];
+} {
+  const { allocMode, allocated, allocatedSet, buildGeneration, buildRevision, hasBuild, tree } =
+    options;
+  const allocatedKey = useMemo(() => allocated.join(","), [allocated]);
+  const revision = `${buildRevision}:${allocatedKey}:${allocMode}`;
+  const { power, report } = usePowerWithReport(
+    { allocMode, compute: options.computeNodePower, enabled: hasBuild, revision },
+    {
+      allocated: allocatedSet,
+      buildGeneration,
+      onCenter: options.onCenter,
+      pathTo: options.pathTo,
+      tree,
+    },
+  );
+  const { path, preview, refund } = usePathPreview({
+    allocMode,
+    hasBuild,
+    hoverId: options.hoverId,
+    hoverKind: options.hoverKind,
+    onPreviewNode: options.onPreviewNode,
+    onPreviewPath: options.onPreviewPath,
+    pathTo: options.pathTo,
+    revision,
+  });
+  return {
+    path,
+    pathLength: countUnallocatedNodes(path, allocatedSet),
+    power,
+    preview,
+    refund,
+    report,
+  };
+}
+
+export { countUnallocatedNodes, useAllocMode, useNodePath, useTreePreviewAndPower };
 export { MAIN_WEAPON_SET } from "../../backend/ipc";
 export { useMasterySelection } from "../overlay/use-mastery-selection";
-export { usePowerWithReport } from "../overlay/use-power-report";
+export { useSocketPopover } from "../overlay/tools/use-socket-popover";

@@ -42,6 +42,7 @@ type PassiveCommands = Pick<
   | "exportActiveTreeUrl"
   | "findTimelessSeeds"
   | "importTreeUrl"
+  | "previewMasteryEffect"
   | "previewNodeToggle"
   | "previewNodesAllocation"
   | "rankAnoints"
@@ -72,6 +73,11 @@ function createPassiveCommands(invoke: Invoke, edit: EditCommand): PassiveComman
         "find_timeless_seeds",
       ),
     importTreeUrl: async (url: string) => edit("import_tree_url", { url }),
+    previewMasteryEffect: async (nodeId: number, effectId: number) =>
+      parseNodeDiffPreview(
+        await invoke("preview_mastery_effect", { effectId, nodeId }),
+        "preview_mastery_effect",
+      ),
     previewNodeToggle: async (nodeId: number, weaponSet: AllocMode) =>
       parseNodeDiffPreview(
         await invoke("preview_node_toggle", { nodeId, weaponSet }),

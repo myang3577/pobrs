@@ -224,4 +224,21 @@ describe("passive tree mastery effect selector", () => {
     fireEvent.keyDown(document.body, { key: "Escape" });
     expect(onClose).toHaveBeenCalledWith();
   });
+
+  it("evaluates previewMasteryEffect in the mock backend without mutating build state", async () => {
+    const client = createMockClient();
+    await client.loadGameData("poe1", "/mock/poe1");
+    await client.importBuild(POE1_XML);
+    await client.togglePassiveNode(9, 0);
+    const before = await currentBuild(client);
+    expect(before.mastery_effects["9"]).toBeUndefined();
+
+    const preview = await client.previewMasteryEffect(9, 901);
+    expect(preview.node_id).toBe(9);
+    expect(preview.deltas).toContainEqual({ after: 4270, before: 4220, delta: 50, stat: "Life" });
+
+    const after = await currentBuild(client);
+    expect(after.mastery_effects["9"]).toBeUndefined();
+    expect(after.stats["Life"]).toBe(before.stats["Life"]);
+  });
 });

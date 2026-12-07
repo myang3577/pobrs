@@ -156,5 +156,5 @@ function useTreeDrawing(
 }
 
 export { useTreeDrawing };
-export { useTreeNodeRadii } from "../assets/tree-sprites/tree-art";
+export { useTreeHitOptions } from "../assets/tree-sprites/tree-art";
 export type { TreeDrawing };
