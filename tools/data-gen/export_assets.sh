@@ -11,10 +11,22 @@ PINS_FILE="$REPO_ROOT/docs/upstream-pins.toml"
 IMAGE="${POBRS_PARITY_IMAGE:-pobrs-lua-parity:latest}"
 
 ALLOW_UNPINNED=0
-if [[ "${1:-}" == "--allow-unpinned" ]]; then
-  ALLOW_UNPINNED=1
-  shift
-fi
+PREBUILT=0
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --allow-unpinned)
+      ALLOW_UNPINNED=1
+      shift
+      ;;
+    --prebuilt)
+      PREBUILT=1
+      shift
+      ;;
+    *)
+      break
+      ;;
+  esac
+done
 
 GAME="${1:-}"
 POB_REPO_RAW="${2:-}"
@@ -22,7 +34,7 @@ OUT_DIR_RAW="${3:-}"
 TREE_VERSION="${4:-}"
 
 if [[ -z "$GAME" || -z "$POB_REPO_RAW" || -z "$OUT_DIR_RAW" ]]; then
-  echo "Usage: $0 [--allow-unpinned] <poe1|poe2> <pob_repo_path> <out_dir> [tree_version]" >&2
+  echo "Usage: $0 [--allow-unpinned] [--prebuilt] <poe1|poe2> <pob_repo_path> <out_dir> [tree_version]" >&2
   exit 2
 fi
 
@@ -90,7 +102,16 @@ docker run --rm \
   "$IMAGE" \
   luajit /tools/export_assets.lua
 
-(cd "$REPO_ROOT" && cargo run --quiet --release --locked -p pob-data-gen -- \
-  export-assets "$GAME" "$POB_REPO/src" "$TMP_DIR/$RAW_NAME" "$ASSETS_DIR")
+if [[ "$PREBUILT" -eq 1 ]]; then
+  BIN="$REPO_ROOT/target/release/pob-data-gen"
+  if [[ ! -x "$BIN" ]]; then
+    echo "ERROR: prebuilt binary not found at $BIN (build pob-data-gen --release first)" >&2
+    exit 1
+  fi
+  "$BIN" export-assets "$GAME" "$POB_REPO/src" "$TMP_DIR/$RAW_NAME" "$ASSETS_DIR"
+else
+  (cd "$REPO_ROOT" && cargo run --quiet --release --locked -p pob-data-gen -- \
+    export-assets "$GAME" "$POB_REPO/src" "$TMP_DIR/$RAW_NAME" "$ASSETS_DIR")
+fi
 
 echo "Wrote $ASSETS_DIR/manifest.json" >&2
