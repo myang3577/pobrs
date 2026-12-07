@@ -24,7 +24,12 @@ import type {
   UpdateGemInput,
   UpdateSkillGroupInput,
 } from "./types";
-import { createItemCommands, createPassiveCommands, invokeDialog } from "./ipc-commands";
+import {
+  createItemCommands,
+  createPassiveCommands,
+  createSkillCommands,
+  invokeDialog,
+} from "./ipc-commands";
 import {
   parseAppStatus,
   parseBuildImportSummary,
@@ -46,7 +51,7 @@ import { createMockClient } from "./mock-backend";
 import { parseBuildDiff } from "./validate/compare";
 import { parseGameAssetManifest } from "./validate/assets";
 import { parseRuneOptions } from "./validate/items";
-import { parseSupportRankingResult } from "./validate/support-ranking";
+import { parseSupportRankingResult } from "./validate/gems";
 import { parseUniqueRankingResult } from "./validate/item-craft";
 
 interface TauriGlobal {
@@ -95,6 +100,7 @@ function createEditCommands(invoke: Invoke): EditCommands {
   return {
     ...createItemCommands(invoke, edit),
     ...createPassiveCommands(invoke, edit),
+    ...createSkillCommands(invoke, edit),
     addGem: async (input: AddGemInput) => edit("add_gem", { ...input }),
     addSkillGroup: async (label: string | null, slot: string | null) =>
       edit("add_skill_group", { label, slot }),

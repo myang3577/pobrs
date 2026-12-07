@@ -2195,3 +2195,121 @@ button.danger {
 .item-clipboard-status {
   margin: 0.25rem 0;
 }
+
+/* Gem names in the classic PoB attribute colors. */
+.gem-color-str {
+  color: #e05555;
+}
+
+.gem-color-dex {
+  color: #55cc66;
+}
+
+.gem-color-int {
+  color: #6699ff;
+}
+
+.gem-color-none {
+  color: var(--text);
+}
+
+/* Gem hover card: optional PoE 2 art banner above the tooltip details. */
+.skill-group li {
+  position: relative;
+}
+
+.skill-group li > .gem-hover-preview {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  z-index: 20;
+  pointer-events: none;
+}
+
+.gem-hover-art {
+  position: relative;
+}
+
+.gem-tooltip-body {
+  max-width: 22rem;
+  min-width: 13rem;
+  padding: 0.4rem 0.6rem 0.5rem;
+  font-size: 0.8rem;
+  line-height: 1.35;
+}
+
+.gem-tooltip-body p {
+  margin: 0.1rem 0;
+}
+
+.gem-tooltip-name {
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
+.gem-tooltip-tags {
+  color: var(--muted);
+}
+
+.gem-tooltip-req {
+  color: #c8c8c8;
+}
+
+.gem-tooltip-effect {
+  border-top: 1px solid var(--border);
+  margin-top: 0.3rem;
+  padding-top: 0.3rem;
+}
+
+.gem-tooltip-effect-name,
+.gem-tooltip-subhead {
+  color: var(--accent);
+  font-size: 0.8rem;
+  margin: 0.2rem 0 0.1rem;
+}
+
+.gem-tooltip-lines {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.gem-tooltip-lines li {
+  overflow-wrap: anywhere;
+}
+
+/* Passive point budgets: over-budget counts show in red like upstream. */
+.point-summary-over {
+  color: var(--danger);
+  font-weight: 600;
+}
+
+.tree-reset {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 0.4rem;
+}
+
+/* Inline confirm step of destructive actions. */
+.confirm-inline {
+  align-items: center;
+  display: inline-flex;
+  gap: 0.4rem;
+}
+
+.confirm-danger {
+  border-color: var(--danger);
+  color: var(--danger);
+}
+
+.skill-main-badge {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.skill-group-paste {
+  align-items: center;
+  display: flex;
+  gap: 0.5rem;
+  margin: 0.4rem 0;
+}

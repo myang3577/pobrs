@@ -141,6 +141,8 @@ describe("workbench items, skills, header, and tree polish", () => {
     });
 
     fireEvent.click(screen.getByRole("button", { name: "Delete skill group Aura" }));
+    // A group with gems asks before the delete.
+    fireEvent.click(screen.getByRole("button", { name: "Confirm delete skill group Aura" }));
     await vi.waitFor(async () => {
       const build = await currentBuild(client);
       expect(build.skills).toHaveLength(1);

@@ -1,4 +1,11 @@
-import { BOSS_INPUT, CUSTOM_MODS_INPUT, ENEMY_LEVEL_INPUT } from "./config-controls";
+import {
+  BOSS_INPUT,
+  CUSTOM_MODS_INPUT,
+  ENEMY_LEVEL_INPUT,
+  POE2_QUEST_CHOICES,
+  POE2_QUEST_OPTIONS,
+} from "./config-controls";
+import type { ChoiceOption } from "../../header/game-metadata";
 import type { Game } from "../../backend/types";
 
 type ConfigOptionGroup = "Buffs" | "Charges" | "Enemy" | "Misc" | "Player";
@@ -6,21 +13,13 @@ type ConfigOptionGroup = "Buffs" | "Charges" | "Enemy" | "Misc" | "Player";
 interface ConfigOption {
   readonly name: string;
   readonly label: string;
-  readonly kind: "bool" | "number";
+  readonly kind: "bool" | "number" | "select";
   readonly games: readonly Game[];
   readonly group: ConfigOptionGroup;
   readonly min?: number;
   readonly integer?: boolean;
-}
-
-interface QuestOption {
-  readonly name: string;
-  readonly label: string;
-}
-
-/** A quest with a choice of rewards. Each choice is the exact mod text that the engine parses. */
-interface QuestChoiceOption extends QuestOption {
-  readonly choices: readonly string[];
+  /** The values of a `select` option. The first one is the upstream default. */
+  readonly choices?: readonly ChoiceOption[];
 }
 
 const BOTH_GAMES: readonly Game[] = ["poe1", "poe2"];
@@ -45,6 +44,27 @@ function intOpt(
 ): ConfigOption {
   return { games, group, integer: true, kind: "number", label, min: NON_NEGATIVE, name };
 }
+
+function signedIntOpt(
+  group: ConfigOptionGroup,
+  games: readonly Game[],
+  [name, label]: readonly [string, string],
+): ConfigOption {
+  return { games, group, integer: true, kind: "number", label, name };
+}
+
+/** Upstream `prideEffect`: the Pride aura effect at its start or after its full ramp. */
+const PRIDE_EFFECT: ConfigOption = {
+  choices: [
+    { label: "Initial effect", value: "MIN" },
+    { label: "Maximum effect", value: "MAX" },
+  ],
+  games: ["poe1"],
+  group: "Buffs",
+  kind: "select",
+  label: "Pride effect",
+  name: "prideEffect",
+};
 
 /** Engine-verified combat, charge, buff, enemy, and penalty config options. */
 const CONFIG_OPTIONS: readonly ConfigOption[] = [
@@ -88,6 +108,7 @@ const CONFIG_OPTIONS: readonly ConfigOption[] = [
   intOpt("Buffs", POE1_ONLY, ["overrideBuffElusive", "Elusive effect %"]),
   intOpt("Buffs", BOTH_GAMES, ["multiplierRage", "Rage"]),
   intOpt("Buffs", POE2_ONLY, ["multiplierTailwind", "Tailwind stacks"]),
+  PRIDE_EFFECT,
   // Enemy state (bool)
   boolOpt("Enemy", BOTH_GAMES, ["conditionEnemyShocked", "Enemy is Shocked"]),
   boolOpt("Enemy", BOTH_GAMES, ["conditionEnemyChilled", "Enemy is Chilled"]),
@@ -106,6 +127,12 @@ const CONFIG_OPTIONS: readonly ConfigOption[] = [
   boolOpt("Enemy", POE2_ONLY, ["conditionEnemyColdExposure", "Enemy has Cold Exposure"]),
   boolOpt("Enemy", POE2_ONLY, ["conditionEnemyLightningExposure", "Enemy has Lightning Exposure"]),
   boolOpt("Enemy", BOTH_GAMES, ["conditionEnemyMoving", "Enemy is moving"]),
+  boolOpt("Enemy", BOTH_GAMES, ["conditionEnemyCursed", "Is the enemy Cursed?"]),
+  boolOpt("Enemy", BOTH_GAMES, ["conditionEnemyIntimidated", "Is the enemy Intimidated?"]),
+  boolOpt("Enemy", BOTH_GAMES, ["conditionEnemyUnnerved", "Is the enemy Unnerved?"]),
+  boolOpt("Enemy", BOTH_GAMES, ["conditionEnemyMaimed", "Is the enemy Maimed?"]),
+  boolOpt("Enemy", BOTH_GAMES, ["conditionEnemyBlinded", "Is the enemy Blinded?"]),
+  boolOpt("Enemy", POE2_ONLY, ["conditionEnemyElectrocuted", "Is the enemy Electrocuted?"]),
   // Enemy numbers
   intOpt("Enemy", BOTH_GAMES, ["conditionShockEffect", "Shock effect %"]),
   intOpt("Enemy", POE1_ONLY, ["conditionEnemyChilledEffect", "Chill effect %"]),
@@ -118,122 +145,30 @@ const CONFIG_OPTIONS: readonly ConfigOption[] = [
   intOpt("Enemy", POE2_ONLY, ["multiplierBleedsOnEnemy", "Bleed stacks on enemy"]),
   intOpt("Enemy", POE2_ONLY, ["multiplierPoisonOnEnemy", "Poison stacks on enemy"]),
   intOpt("Enemy", POE2_ONLY, ["multiplierIgniteOnEnemy", "Ignite stacks on enemy"]),
+  // Enemy overrides. Resistances can be negative.
+  signedIntOpt("Enemy", BOTH_GAMES, ["enemyFireResist", "Enemy Fire Resistance"]),
+  signedIntOpt("Enemy", BOTH_GAMES, ["enemyColdResist", "Enemy Cold Resistance"]),
+  signedIntOpt("Enemy", BOTH_GAMES, ["enemyLightningResist", "Enemy Lightning Resistance"]),
+  signedIntOpt("Enemy", BOTH_GAMES, ["enemyChaosResist", "Enemy Chaos Resistance"]),
+  intOpt("Enemy", BOTH_GAMES, ["enemyArmour", "Enemy Armour"]),
+  intOpt("Enemy", BOTH_GAMES, ["enemyEvasion", "Enemy Evasion"]),
   // Player conditions
   boolOpt("Player", BOTH_GAMES, ["conditionLowLife", "You are on Low Life"]),
   boolOpt("Player", BOTH_GAMES, ["conditionFullLife", "You are on Full Life"]),
   boolOpt("Player", BOTH_GAMES, ["conditionUsingFlask", "You are using a Flask"]),
+  boolOpt("Player", POE2_ONLY, ["conditionUsingCharm", "Are you using a Charm?"]),
+  boolOpt("Player", BOTH_GAMES, ["conditionKilledRecently", "Have you Killed Recently?"]),
+  boolOpt("Player", BOTH_GAMES, ["conditionCritRecently", "Have you Crit Recently?"]),
+  boolOpt("Player", BOTH_GAMES, ["conditionHitRecently", "Have you Hit Recently?"]),
+  boolOpt("Player", BOTH_GAMES, ["conditionBeenHitRecently", "Have you been Hit Recently?"]),
+  boolOpt("Player", POE2_ONLY, [
+    "conditionInfusionConsumedRecently",
+    "Consumed an Infusion Recently?",
+  ]),
+  intOpt("Player", BOTH_GAMES, ["conditionStationary", "Seconds Stationary"]),
+  boolOpt("Player", BOTH_GAMES, ["conditionMoving", "Are you always moving?"]),
   // Misc (signed integer)
-  {
-    games: BOTH_GAMES,
-    group: "Misc",
-    integer: true,
-    kind: "number",
-    label: "Resistance penalty",
-    name: "resistancePenalty",
-  },
-];
-
-/** Default-on PoE 2 campaign quest rewards (`DEFAULT_QUESTS` in `pob-poe2`). */
-const POE2_QUEST_OPTIONS: readonly QuestOption[] = [
-  { label: "Act 1 Clearfell — Beira (+10% Cold Resistance)", name: "questAct 1ClearfellBeira" },
-  {
-    label: "Act 1 Freythorn — King in the Mists (+30 Spirit)",
-    name: "questAct 1FreythornKing In The Mists",
-  },
-  {
-    label: "Act 1 Ogham Manor — Candlemass (+20 maximum Life)",
-    name: "questAct 1Ogham ManorCandlemass",
-  },
-  {
-    label: "Act 2 Spires of Deshar — Sisters of Garukhan (+10% Lightning Resistance)",
-    name: "questAct 2Spires of DesharSisters of Garukhan Shrine",
-  },
-  { label: "Act 3 Azak Bog — Ignagduk (+30 Spirit)", name: "questAct 3Azak BogIgnagduk" },
-  {
-    label: "Act 3 Jiquani's Machinarium — Blackjaw (+10% Fire Resistance)",
-    name: "questAct 3Jiquani's MachinariumBlackjaw",
-  },
-  {
-    label: "Act 4 Eye of Hinekora — Silent Hall (5% increased Maximum Mana)",
-    name: "questAct 4Eye of HinekoraSilent Hall",
-  },
-  {
-    label: "Interlude 2 Khari Crossing — Molten Shrine (5% increased maximum Life)",
-    name: "questInterlude 2Khari CrossingMolten Shrine",
-  },
-  {
-    label: "Interlude 3 Kriar Village — Lythara (+40 Spirit)",
-    name: "questInterlude 3Kriar VillageLythara",
-  },
-];
-
-/**
- * PoE 2 quests with a choice of rewards (`QuestRewards.lua` entries with `Options`). The key is
- * `"quest" .. Description .. Area .. Info`, as `QUEST_CHOICE_KEYS` in `pob-poe2`. Upstream
- * separates the lines of one choice with a newline and a tab.
- */
-const POE2_QUEST_CHOICES: readonly QuestChoiceOption[] = [
-  {
-    choices: [
-      "30% increased Charm Charges Gained\n\t+1 Charm Slot",
-      "30% increased Charm Effect Duration\n\t+1 Charm Slot",
-    ],
-    label: "Act 2 Valley of the Titans — Medallion",
-    name: "questAct 2Valley of the TitansMedallion",
-  },
-  {
-    choices: [
-      "25% increased Stun Threshold",
-      "30% increased Elemental Ailment Threshold",
-      "25% increased Mana Regeneration Rate",
-    ],
-    label: "Act 3 Venom Crypts — Venom Draught",
-    name: "questAct 3Venom CryptsVenom Draught",
-  },
-  {
-    choices: [
-      "30% increased Global Armour, Evasion and Energy Shield",
-      "+15% of Armour also applies to Elemental Damage\n\tGain Deflection Rating equal to 12% of " +
-        "Evasion Rating\n\t12% faster start of Energy Shield Recharge",
-    ],
-    label: "Act 4 Eye of Hinekora — Tribal Medicine",
-    name: "questAct 4Eye of HinekoraTribal Medicine",
-  },
-  {
-    choices: ["+5 to Dexterity", "+5% to Lightning Resistance"],
-    label: "Act 4 Halls Of The Dead — Tawhoa's Test",
-    name: "questAct 4Halls Of The DeadTawhoa's Test",
-  },
-  {
-    choices: ["+5 to Intelligence", "+5% to Cold Resistance"],
-    label: "Act 4 Halls Of The Dead — Tasalio's Test",
-    name: "questAct 4Halls Of The DeadTasalio's Test",
-  },
-  {
-    choices: ["+5 to Strength", "+5% to Fire Resistance"],
-    label: "Act 4 Halls Of The Dead — Ngamahu's Test",
-    name: "questAct 4Halls Of The DeadNgamahu's Test",
-  },
-  {
-    choices: ["30% increased Life Recovery from Flasks", "30% increased Mana Recovery from Flasks"],
-    label: "Act 4 Abandoned Prison — Goddess of Justice",
-    name: "questAct 4Abandoned PrisonGoddess of Justice",
-  },
-  {
-    choices: [
-      "+5% to all Elemental Resistances",
-      "3% increased Movement Speed",
-      "15% increased Global Armour, Evasion and Energy Shield",
-      "20% increased Presence Area Of Effect",
-      "12% increased Cooldown Recovery Rate",
-      "+5 to all Attributes",
-      "5% increased Experience Gain\n\t-5% to all Elemental Resistances\n\t3% reduced Movement " +
-        "Speed\n\t15% reduced Global Armour, Evasion and Energy Shield\n\t20% reduced Presence " +
-        "Area Of Effect\n\t12% reduced Cooldown Recovery Rate\n\t5% reduced Attributes",
-    ],
-    label: "Interlude 2 Qimah — Seven Pillars",
-    name: "questInterlude 2QimahSeven Pillars",
-  },
+  signedIntOpt("Misc", BOTH_GAMES, ["resistancePenalty", "Resistance penalty"]),
 ];
 
 /** Whether any of the texts contains the search query. An empty query matches all. */
@@ -267,11 +202,16 @@ function dedicatedInputsFor(game: Game): ReadonlySet<string> {
 export {
   CONFIG_OPTIONS,
   OPTION_GROUPS,
-  POE2_QUEST_CHOICES,
-  POE2_QUEST_OPTIONS,
+  PRIDE_EFFECT,
   dedicatedInputsFor,
   matchesConfigQuery,
   optionsFor,
 };
-export { BOSS_INPUT, ENEMY_LEVEL_INPUT } from "./config-controls";
-export type { ConfigOption, QuestChoiceOption, QuestOption };
+export {
+  BOSS_INPUT,
+  ENEMY_LEVEL_INPUT,
+  POE2_QUEST_CHOICES,
+  POE2_QUEST_OPTIONS,
+} from "./config-controls";
+export type { ConfigOption };
+export type { QuestChoiceOption, QuestOption } from "./config-controls";

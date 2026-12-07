@@ -11,8 +11,8 @@ import type {
   SkillGroupView,
 } from "./types";
 import { POE1_BANDIT_CHOICES, POE1_MAJOR_GODS, POE1_MINOR_GODS } from "../header/game-metadata";
+import { findMockGem, mockGemPartCount } from "./mock-build/gems";
 import { mockActiveSkills, updateGroup } from "./mock-build/skill-groups";
-import { mockGemPartCount, mockGems } from "./mock-build/gems";
 import type { ChoiceOption } from "../header/game-metadata";
 import { updateGemAt } from "./mock-build/gem-edits";
 
@@ -166,33 +166,18 @@ function removeSkillGroup(build: BuildView, groupIndex: number): BuildView {
   return { ...build, main_socket_group: nextMain, skills };
 }
 
-function isMockSupport(game: BuildView["game"], input: AddGemInput, name: string): boolean {
-  const catalog = mockGems(game);
-  const byId = catalog.find(
-    (entry) =>
-      (input.gemId !== undefined && entry.gem_id === input.gemId) ||
-      (input.skillId !== undefined && entry.skill_id === input.skillId),
-  );
-  if (byId !== undefined) {
-    return byId.is_support;
-  }
-  const byName = catalog.find((entry) => entry.name === name);
-  if (byName !== undefined) {
-    return byName.is_support;
-  }
-  return name.endsWith(" Support");
-}
-
 function addGem(build: BuildView, input: AddGemInput): BuildView {
   const trimmed = input.nameSpec.trim();
   if (trimmed === "") {
     throw new Error("gem name is empty");
   }
-  const isSupport = isMockSupport(build.game, input, trimmed);
+  const known = findMockGem(build.game, { ...input, nameSpec: trimmed });
+  const isSupport = known?.is_support ?? trimmed.endsWith(" Support");
   return updateGroup(build, input.groupIndex, (group) => {
     const gems = [
       ...group.gems,
       {
+        color: known?.color,
         count: 1,
         enabled: true,
         is_support: isSupport,

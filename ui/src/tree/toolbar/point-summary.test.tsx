@@ -3,11 +3,14 @@
 
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 
+import { currentBuild, openTab, renderLoadedPoe1 } from "../../testing/test-support";
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
+import type { AllocationCounts } from "../../backend/types";
 import { TreeToolbar } from "./TreeToolbar";
 import type { TreeToolbarProps } from "./TreeToolbar";
 import { createElement } from "react";
+import { installFakeCanvas } from "../../testing/fake-canvas";
 
 function noop(): void {
   // The tests do not use the handlers.
@@ -16,15 +19,25 @@ function noop(): void {
 function renderToolbar(props: {
   readonly points: number;
   readonly ascendancy: number;
+  readonly budgets?: Partial<AllocationCounts>;
   readonly weaponSet1Nodes?: readonly number[];
   readonly weaponSet2Nodes?: readonly number[];
   readonly search?: Partial<Pick<TreeToolbarProps, "matchCount" | "onNext" | "onPrev" | "query">>;
 }): void {
-  const { points, ascendancy, weaponSet1Nodes, weaponSet2Nodes, search } = props;
+  const { points, ascendancy, budgets, weaponSet1Nodes, weaponSet2Nodes, search } = props;
+  const counts: AllocationCounts = {
+    ascendancy,
+    budget_points: points,
+    max_ascendancy: 0,
+    max_points: 0,
+    points,
+    total: points + ascendancy,
+    ...budgets,
+  };
   render(
     createElement(TreeToolbar, {
       allocated: [],
-      allocationCounts: { ascendancy, points, total: points + ascendancy },
+      allocationCounts: counts,
       matchCount: 0,
       nodes: [],
       onClear: noop,
@@ -45,6 +58,12 @@ function renderToolbar(props: {
 
 function summaryTexts(): string[] {
   return [...document.querySelectorAll(".tree-points")].map((entry) => entry.textContent ?? "");
+}
+
+function overTexts(): string[] {
+  return [...document.querySelectorAll(".point-summary-over")].map(
+    (entry) => entry.textContent ?? "",
+  );
 }
 
 describe("tree point summary", () => {
@@ -80,6 +99,46 @@ describe("tree point summary", () => {
   });
 });
 
+describe("tree point budgets", () => {
+  it("shows the PoE 1 passive and ascendancy budgets within the limits", () => {
+    renderToolbar({
+      ascendancy: 8,
+      budgets: { budget_points: 115, max_ascendancy: 8, max_points: 123 },
+      points: 115,
+    });
+    expect(summaryTexts()).toStrictEqual(["Allocated: 115 / 123", "Ascendancy: 8 / 8"]);
+    expect(overTexts()).toStrictEqual([]);
+  });
+
+  it("marks the passive and ascendancy counts over their budgets in red", () => {
+    renderToolbar({
+      ascendancy: 10,
+      budgets: { budget_points: 125, max_ascendancy: 8, max_points: 123 },
+      points: 125,
+    });
+    expect(overTexts()).toStrictEqual(["Allocated: 125 / 123", "Ascendancy: 10 / 8"]);
+  });
+
+  it("shows the PoE 2 weapon set budgets and marks a set over its budget", () => {
+    renderToolbar({
+      ascendancy: 0,
+      budgets: {
+        budget_points: 100,
+        max_ascendancy: 8,
+        max_points: 123,
+        weapon_sets: { max: 24, set1: 25, set2: 3 },
+      },
+      points: 103,
+    });
+    expect(summaryTexts()).toStrictEqual([
+      "Allocated: 100 / 123",
+      "Weapon Set 1: 25 / 24",
+      "Weapon Set 2: 3 / 24",
+    ]);
+    expect(overTexts()).toStrictEqual(["Weapon Set 1: 25 / 24"]);
+  });
+});
+
 describe("tree search navigation", () => {
   it("selects the previous and next match with the buttons, Enter, and Shift+Enter", () => {
     const log: string[] = [];
@@ -109,5 +168,23 @@ describe("tree search navigation", () => {
     renderToolbar({ ascendancy: 0, points: 0 });
     expect(screen.getByRole("button", { name: "Prev" }).hasAttribute("disabled")).toBe(true);
     expect(screen.getByRole("button", { name: "Next" }).hasAttribute("disabled")).toBe(true);
+  });
+});
+
+describe("tree reset", () => {
+  it("resets the tree after the inline confirm step, and undo restores it", async () => {
+    installFakeCanvas();
+    const client = await renderLoadedPoe1();
+    openTab("Tree");
+    const before = await currentBuild(client);
+    fireEvent.click(await screen.findByRole("button", { name: "Reset Tree" }));
+    expect(screen.getByText("Ctrl+Z undoes the reset.")).toBeInstanceOf(HTMLElement);
+    fireEvent.click(screen.getByRole("button", { name: "Confirm reset tree" }));
+    await vi.waitFor(async () => {
+      const reset = await currentBuild(client);
+      expect(reset.allocated_nodes).toStrictEqual([1]);
+    });
+    const restored = await client.undoBuild();
+    expect(restored.allocated_nodes).toStrictEqual(before.allocated_nodes);
   });
 });

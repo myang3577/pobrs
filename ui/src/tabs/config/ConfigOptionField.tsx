@@ -1,9 +1,14 @@
 // Inline handlers and props are idiomatic React. Memoizing each one adds code, not speed.
 /* oxlint-disable react-perf/jsx-no-new-function-as-prop */
 
+// The select field is a small local component of the option field.
+/* oxlint-disable react/no-multi-comp */
+
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
+import type { ChoiceOption } from "../../header/game-metadata";
+import { ChoiceSelect } from "./ChoiceSelect";
 import { ConfigNumberInput } from "./ConfigNumberInput";
 import type { ConfigOption } from "./config-options";
 import type { ConfigValue } from "../../backend/types";
@@ -16,13 +21,36 @@ interface ConfigOptionFieldProps {
   readonly onRemove: (name: string) => Promise<boolean>;
 }
 
-/** One dedicated boolean or clearable numeric config option control. */
+const NO_CHOICES: readonly ChoiceOption[] = [];
+
+/** A `select` option. A missing value shows the first choice, the upstream default. */
+function SelectOptionField({ option, value, onChange }: ConfigOptionFieldProps): JSX.Element {
+  const choices = option.choices ?? NO_CHOICES;
+  const [first] = choices;
+  return (
+    <ChoiceSelect
+      label={option.label}
+      options={choices}
+      value={value ?? first?.value ?? ""}
+      onChange={(next) => {
+        void onChange(option.name, { type: "text", value: next });
+      }}
+    />
+  );
+}
+
+/** One dedicated boolean, select, or clearable numeric config option control. */
 function ConfigOptionField({
   option,
   value,
   onChange,
   onRemove,
 }: ConfigOptionFieldProps): JSX.Element {
+  if (option.kind === "select") {
+    return (
+      <SelectOptionField option={option} value={value} onChange={onChange} onRemove={onRemove} />
+    );
+  }
   if (option.kind === "bool") {
     return (
       <label className="check">

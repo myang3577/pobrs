@@ -7,6 +7,7 @@ import { GemCalcFields } from "./controls/GemCalcFields";
 import { GemHoverPreview } from "../../assets/ui-art/GemHoverPreview";
 import { GemIcon } from "../../assets/ui-art/GemIcon";
 import type { JSX } from "react";
+import { gemColorClass } from "../../assets/ui-art/gem-tooltip/gem-tooltip-format";
 import { statusBadge } from "../../shared/status-badge";
 import { useState } from "react";
 
@@ -77,7 +78,7 @@ function GemRow({
           }}
         />{" "}
         <GemIcon nameSpec={gem.name_spec} skillId={skillId} />
-        <span>{gem.name_spec}</span>
+        <span className={gemColorClass(gem.color)}>{gem.name_spec}</span>
       </label>{" "}
       <span className="gem-fields">
         <ConfigNumberInput
@@ -120,7 +121,14 @@ function GemRow({
       >
         Remove
       </button>
-      {hovered && <GemHoverPreview nameSpec={gem.name_spec} skillId={skillId} />}
+      {hovered && (
+        <GemHoverPreview
+          nameSpec={gem.name_spec}
+          skillId={skillId}
+          level={level}
+          quality={quality}
+        />
+      )}
     </li>
   );
 }

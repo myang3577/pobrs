@@ -1,30 +1,33 @@
+// The hover card and its optional art banner are one unit.
+/* oxlint-disable react/no-multi-comp */
+
 import { resolveGemBackground, resolveGemIcon } from "./resolvers/gem-art";
+import { GemTooltipCard } from "./gem-tooltip/GemTooltipCard";
+import type { GemTooltipTarget } from "./gem-tooltip/gem-tooltip-loader";
 import type { JSX } from "react";
 import { SpriteIcon } from "./SpriteIcon";
 import { useAssetManifest } from "./resolvers/asset-context-state";
+import { useGemTooltip } from "./gem-tooltip/gem-tooltip-loader";
 
 const GEM_PREVIEW_WIDTH = 212;
 const GEM_PREVIEW_HEIGHT = 112;
 const GEM_PREVIEW_ICON_SIZE = 32;
 
-interface GemHoverPreviewProps {
+/** The `PoE` 2 `gem_backgrounds` artwork banner of a gem, or nothing without art. */
+interface GemArtBannerProps {
   readonly nameSpec: string;
-  readonly skillId?: string | undefined;
+  readonly skillId: string | null | undefined;
 }
 
-/**
- * Renders the PoE 2 `gem_backgrounds` artwork banner for a hovered or focused gem when available.
- * Gracefully renders nothing in PoE 1 or when no matching background art is loaded.
- */
-function GemHoverPreview({ nameSpec, skillId }: GemHoverPreviewProps): JSX.Element | undefined {
+function GemArtBanner({ nameSpec, skillId }: GemArtBannerProps): JSX.Element | undefined {
   const { game, manifest } = useAssetManifest();
-  const bgRect = resolveGemBackground(manifest, nameSpec, skillId);
+  const bgRect = resolveGemBackground(manifest, nameSpec, skillId ?? undefined);
   if (bgRect === undefined) {
     return undefined;
   }
-  const iconRect = resolveGemIcon(manifest, nameSpec, skillId);
+  const iconRect = resolveGemIcon(manifest, nameSpec, skillId ?? undefined);
   return (
-    <div className="gem-hover-preview" aria-hidden="true">
+    <div className="gem-hover-art" aria-hidden="true">
       <SpriteIcon
         game={game}
         rect={bgRect}
@@ -43,6 +46,21 @@ function GemHoverPreview({ nameSpec, skillId }: GemHoverPreviewProps): JSX.Eleme
         )}
         <span className="gem-hover-title">{nameSpec}</span>
       </div>
+    </div>
+  );
+}
+
+/**
+ * The hover card of a hovered or focused gem in `PoE` 1 and `PoE` 2: the `PoE` 2 artwork banner
+ * when available, and the gem tooltip of the active game.
+ */
+function GemHoverPreview(target: GemTooltipTarget): JSX.Element {
+  const { game } = useAssetManifest();
+  const state = useGemTooltip(game, target);
+  return (
+    <div className="gem-hover-preview" role="tooltip">
+      <GemArtBanner nameSpec={target.nameSpec} skillId={target.skillId} />
+      <GemTooltipCard nameSpec={target.nameSpec} state={state} />
     </div>
   );
 }

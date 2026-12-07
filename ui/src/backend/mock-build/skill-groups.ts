@@ -41,6 +41,8 @@ function mockActiveSkills(
 
 function demoGem(nameSpec: string, isSupport: boolean, quality: number): GemView {
   return {
+    // Both demo gems are Strength gems.
+    color: "str",
     count: 1,
     enabled: !isSupport,
     is_support: isSupport,
