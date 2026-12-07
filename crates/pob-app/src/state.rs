@@ -29,10 +29,11 @@ mod sets;
 pub use base_items::{BaseItemOption, RuneOption, RuneSlotOption, UniqueItemOption};
 use gems::SupportRankingCache;
 pub use gems::{
-    ActiveSkillOption, GemOption, GemPick, GemUpdate, PatchField, SkillGroupUpdate,
-    SupportRankEntry, SupportRankStat, SupportRankingBatch, SupportRankingResult,
+    ActiveSkillOption, GemCost, GemEffectTooltip, GemOption, GemPaste, GemPick, GemRequirements,
+    GemReservation, GemStatSet, GemStatValue, GemTooltip, GemUpdate, PatchField, SkillGroupPaste,
+    SkillGroupUpdate, SupportRankEntry, SupportRankStat, SupportRankingBatch, SupportRankingResult,
     SupportRankingSnapshot, gem_is_persistent_buff, gem_is_support, gem_part_count, gem_skill,
-    group_active_skill_options, group_active_skills, support_ranking_workers,
+    gem_spec_color, group_active_skill_options, group_active_skills, support_ranking_workers,
 };
 use history::History;
 pub use items::{
@@ -312,11 +313,12 @@ impl AppState {
         }
     }
 
-    /// Returns passive, ascendancy, and total allocated node counts of the active build.
+    /// Returns passive, ascendancy, and total allocated node counts of the active build and their
+    /// budgets. `output` is the calculation of the active build; see [`allocation_counts`].
     #[must_use]
-    pub fn allocation_counts(&self) -> AllocationCounts {
+    pub fn allocation_counts(&self, output: Option<&UnifiedCalcOutput>) -> AllocationCounts {
         self.active_build().map_or_else(Default::default, |doc| {
-            allocation_counts(doc, self.active_tree())
+            allocation_counts(doc, self.active_tree(), output)
         })
     }
 

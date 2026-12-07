@@ -259,3 +259,41 @@ fn support_ranking_is_cached_for_every_stat_until_a_skill_edit() -> TestResult {
     assert_eq!(cached(&state, SupportRankStat::CombinedDps)?, Some(after));
     Ok(())
 }
+
+#[test]
+fn gem_tooltip_and_gem_view_color_come_from_the_game_data() -> TestResult {
+    let state = test_state();
+    let pick = GemPick::named("Fireball");
+    assert!(state.gem_tooltip(Game::Poe1, &pick, 1, 0).is_err());
+
+    let mut bundle = test_bundle_internal(Game::Poe1)?;
+    bundle.data = serde_json::from_value(json!({
+        "game": "poe1", "upstream_commit": "test", "bases": [],
+        "gems": [ranking_gem("Fireball", false)],
+        "skills": [skill("Fireball", 10.0, None)],
+    }))?;
+    state.lock()?.load_bundle(bundle);
+    let tooltip = state.gem_tooltip(Game::Poe1, &pick, 1, 20)?;
+    assert_eq!(
+        (tooltip.name.as_str(), tooltip.color.as_str()),
+        ("Fireball", "int")
+    );
+    assert_eq!(tooltip.effects[0].cast_time_secs, Some(1.0));
+    let json = serde_json::to_value(&tooltip)?;
+    assert_eq!(json["requirements"]["level"], 1);
+    assert_eq!(
+        json["effects"][0]["stat_sets"][0]["stats"][0]["value"],
+        10.0
+    );
+
+    state.import_build(
+        r#"<PathOfBuilding><Build level="1" className="Marauder"/><Tree activeSpec="1"><Spec classId="1" nodes="1"/></Tree><Skills activeSkillSet="1"><SkillSet id="1"><Skill enabled="true"><Gem nameSpec="Fireball" level="1" quality="0" enabled="true" count="1"/><Gem nameSpec="Item Skill" level="1" quality="0" enabled="true" count="1"/></Skill></SkillSet></Skills></PathOfBuilding>"#,
+    )?;
+    let view = state.build_view()?.ok_or("missing build view")?;
+    let gems = &view.skills[0].gems;
+    assert_eq!(gems[0].color.as_deref(), Some("int"));
+    assert_eq!(gems[1].color, None);
+    let json = serde_json::to_value(&gems[1])?;
+    assert!(json.get("color").is_none());
+    Ok(())
+}

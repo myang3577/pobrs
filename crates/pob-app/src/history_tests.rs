@@ -252,11 +252,15 @@ fn counts_passive_ascendancy_and_synthetic_cluster_jewel_nodes() -> TestResult {
     state.load_bundle(mastery_and_cluster_bundle()?);
 
     assert_eq!(
-        state.allocation_counts(),
+        state.allocation_counts(None),
         AllocationCounts {
             points: 4,
             ascendancy: 1,
             total: 7,
+            budget_points: 4,
+            max_points: 122,
+            max_ascendancy: 8,
+            weapon_sets: None,
         }
     );
     Ok(())
@@ -296,11 +300,15 @@ fn allocation_counts_uses_total_as_points_when_tree_is_not_loaded() -> TestResul
 </PathOfBuilding>"#;
     let state = state_with(xml)?;
     assert_eq!(
-        state.allocation_counts(),
+        state.allocation_counts(None),
         AllocationCounts {
             points: 5,
             ascendancy: 0,
             total: 5,
+            budget_points: 5,
+            max_points: 122,
+            max_ascendancy: 8,
+            weapon_sets: None,
         }
     );
     Ok(())

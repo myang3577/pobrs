@@ -1,7 +1,11 @@
 //! Game-neutral calculation output and dispatch to the game engines.
 
+mod allocation;
+#[cfg(test)]
+mod allocation_tests;
+
 use std::borrow::Cow;
-use std::collections::{BTreeMap, HashSet};
+use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::thread;
 
@@ -9,9 +13,11 @@ use pob_core::Game;
 use pob_core::breakdown::{FullDpsSkillRow, StatBreakdown};
 use pob_core::build_xml::{BuildDocument, SkillGroup, TreeSpec};
 use pob_core::tree_annotations::PassiveTreeAnnotations;
-use pob_data_gen::tree::{NodeKind, PassiveTreeData};
+use pob_data_gen::tree::PassiveTreeData;
 pub use pob_poe2::calc::GroupSpiritReservation;
 use serde::{Deserialize, Serialize};
+
+pub use allocation::{AllocationCounts, WeaponSetPointCounts, allocation_counts};
 
 use crate::{AppError, GameBundle, group_active_skill_options};
 
@@ -195,51 +201,6 @@ pub(crate) fn diff_outputs(
 
 /// Minimum node ID of synthetic cluster jewel passive nodes (`0x10000`).
 pub(crate) const CLUSTER_NODE_ID_MIN: u32 = 65_536;
-
-/// Allocated passive and ascendancy point counts of a build's active spec.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub struct AllocationCounts {
-    /// Allocated passive points (including synthetic cluster jewel nodes, excluding start nodes).
-    /// Without a loaded tree this falls back to `total`, which counts class start and ascendancy
-    /// nodes too.
-    pub points: usize,
-    /// Allocated ascendancy points (excluding ascendancy start nodes).
-    pub ascendancy: usize,
-    /// Total allocated nodes (including start nodes and cluster jewel nodes).
-    pub total: usize,
-}
-
-/// Computes passive points, ascendancy points, and total allocated nodes for `doc`'s active spec.
-#[must_use]
-pub fn allocation_counts(doc: &BuildDocument, tree: Option<&PassiveTreeData>) -> AllocationCounts {
-    let Some(spec) = active_spec(doc) else {
-        return AllocationCounts::default();
-    };
-    let mut seen = HashSet::with_capacity(spec.nodes.len());
-    let mut counts = AllocationCounts::default();
-    for &id in &spec.nodes {
-        if !seen.insert(id) {
-            continue;
-        }
-        counts.total += 1;
-        if let Some(node) = tree.and_then(|t| t.node(id)) {
-            if matches!(node.kind, NodeKind::ClassStart | NodeKind::AscendancyStart) {
-                continue;
-            }
-            if node.ascendancy_name.is_some() {
-                counts.ascendancy += 1;
-            } else {
-                counts.points += 1;
-            }
-        } else if id >= CLUSTER_NODE_ID_MIN {
-            counts.points += 1;
-        }
-    }
-    if tree.is_none() {
-        counts.points = counts.total;
-    }
-    counts
-}
 
 /// Index in `doc.specs` of the active tree spec, matching the engine's 1-based `activeSpec`
 /// fallback to the first spec. It is `None` when the build has no spec.

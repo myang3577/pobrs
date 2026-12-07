@@ -36,6 +36,10 @@ pub(super) fn apply(db: &mut ModDB<'_>, enemy_db: &mut ModDB<'_>, config: &Confi
             "Condition:WarcryMaxHit",
         ),
         (
+            config.text("prideEffect") == Some("MAX"),
+            "Condition:PrideMaxEffect",
+        ),
+        (
             config.flag_or("targetBrandedEnemy", true),
             "Condition:TargetingBrandedEnemy",
         ),

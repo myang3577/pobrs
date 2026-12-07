@@ -158,17 +158,27 @@ fn sand_stance_config_enables_sand_stance_modifiers() -> TestResult {
     Ok(())
 }
 
+/// Dexterity of a build without game data and with config `config`.
+fn dexterity(config: &[&str]) -> Result<f64, Box<dyn std::error::Error>> {
+    let spec = Spec {
+        config,
+        ..Spec::default()
+    };
+    Ok(crate::run(&spec, &[START_NODE])?.stat("Dex"))
+}
+
 #[test]
 fn thrown_trap_or_mine_input_sets_the_trap_or_mine_thrown_recently_condition() -> TestResult {
     let mods = r#"<Input name="customMods" string="+7 to Dexterity if you've thrown a Trap or Mine Recently"/>"#;
-    let dexterity = |config: &[&str]| -> Result<f64, Box<dyn std::error::Error>> {
-        let spec = Spec {
-            config,
-            ..Spec::default()
-        };
-        Ok(crate::run(&spec, &[START_NODE])?.stat("Dex"))
-    };
     let thrown = r#"<Input name="conditionThrownTrapOrMineRecently" boolean="true"/>"#;
     assert_eq!(dexterity(&[mods, thrown])? - dexterity(&[mods])?, 7.0);
+    Ok(())
+}
+
+#[test]
+fn crit_recently_input_also_sets_skill_crit_recently() -> TestResult {
+    let mods = r#"<Input name="customMods" string="+7 to Dexterity if your Skills have dealt a Critical Strike Recently"/>"#;
+    let crit = r#"<Input name="conditionCritRecently" boolean="true"/>"#;
+    assert_eq!(dexterity(&[mods, crit])? - dexterity(&[mods])?, 7.0);
     Ok(())
 }

@@ -2,6 +2,8 @@
 
 pub(super) mod boss_skill;
 mod config_mods;
+#[cfg(test)]
+mod config_mods_tests;
 mod enemy_config;
 mod full_dps_store;
 mod items;
@@ -355,6 +357,10 @@ fn apply_config(db: &mut ModDB<'_>, enemy_db: &mut ModDB<'_>, config: &Config) {
     }
     if config.stationary_seconds() > 0.0 {
         db.add_mod(Mod::flag("Condition:Stationary").with_source("Config"));
+    }
+    // `conditionCritRecently` also sets `SkillCritRecently` (`ConfigOptions.lua:1274-1277`).
+    if config.flag("conditionCritRecently") {
+        db.add_mod(Mod::flag("Condition:SkillCritRecently").with_source("Config"));
     }
     // Boss configurations count as unique enemies (`ConfigOptions.lua:2151,2185,2218`).
     if matches!(

@@ -8,6 +8,8 @@ mod hit;
 mod max_hit;
 mod player_misc;
 mod pool_drain;
+
+pub use player_misc::gem_stat_requirement;
 mod pools;
 mod primary;
 mod recoup_degen;

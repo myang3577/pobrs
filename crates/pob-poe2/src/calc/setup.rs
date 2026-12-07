@@ -196,7 +196,9 @@ pub(super) fn build_env(
     env
 }
 
-fn gem_stat_requirement(level_req: u32, multi: u32, is_support: bool) -> f64 {
+/// `calcLib.getGemStatRequirement`: gem attribute requirement for a level requirement and weight.
+#[must_use]
+pub fn gem_stat_requirement(level_req: u32, multi: u32, is_support: bool) -> f64 {
     if multi == 0 || is_support {
         return 0.0;
     }

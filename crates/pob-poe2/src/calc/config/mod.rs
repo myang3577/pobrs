@@ -257,9 +257,32 @@ fn apply_conditions(env: &mut Env) {
     for (name, value) in multipliers {
         env.db.state.set_multiplier(&name, value);
     }
+    apply_stationary(env);
     apply_enemy_conditions(env);
     apply_enemy_ailment_stacks(env);
     apply_named_buff_flags(env);
+}
+
+/// `conditionStationary` counts the seconds spent stationary. A legacy boolean counts as one
+/// second (`ConfigOptions.lua:120-131`).
+fn apply_stationary(env: &mut Env) {
+    let seconds = env
+        .config
+        .number("conditionStationary")
+        .or_else(|| {
+            env.config
+                .flag("conditionStationary")
+                .map(|flag| f64::from(u8::from(flag)))
+        })
+        .map_or(0.0, |seconds| seconds.max(0.0));
+    if seconds <= 0.0 {
+        return;
+    }
+    env.db.state.set_multiplier("StationarySeconds", seconds);
+    if env.config.number("conditionStationary").is_some() {
+        env.db
+            .add_mod(Mod::flag("Condition:Stationary").with_source("Config"));
+    }
 }
 
 fn apply_named_buff_flags(env: &mut Env) {

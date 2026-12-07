@@ -443,3 +443,26 @@ fn desktop_timeless_rejects_invalid_requests_and_poe2_builds() -> TestResult {
     }
     Ok(())
 }
+
+#[test]
+fn desktop_reset_tree_keeps_the_class_start_and_undoes() -> TestResult {
+    let state = loaded_state()?;
+    let before = state.build_view()?.ok_or("missing build view")?;
+    assert_eq!(before.allocation_counts.points, 1);
+    // 99 level points, 23 quest points, and 1 `ExtraPoints` for killing all bandits.
+    assert_eq!(before.allocation_counts.max_points, 123);
+
+    let view = state.reset_tree()?;
+    assert_eq!(view.allocation_counts.points, 0);
+    assert_eq!(
+        view.allocation_counts.total, 1,
+        "the class start node stays"
+    );
+    assert_eq!(view.allocation_counts.max_ascendancy, 8);
+
+    let view = state.undo_build()?;
+    assert_eq!(view.allocation_counts, before.allocation_counts);
+
+    assert!(test_state().reset_tree().is_err());
+    Ok(())
+}

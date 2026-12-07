@@ -89,6 +89,10 @@ impl DesktopState {
         self.edit(|state| state.set_mastery_effect(node_id, effect_id))
     }
 
+    pub(crate) fn reset_tree(&self) -> Result<BuildView, String> {
+        self.edit(pob_app::AppState::reset_tree)
+    }
+
     /// Returns the cached anoint ranking, or computes and caches it. The state lock is held only
     /// to read the cache, copy the build, and store the result.
     pub(crate) fn rank_anoints(
@@ -253,6 +257,11 @@ pub(crate) async fn set_mastery_effect(
         desktop.set_mastery_effect(node_id, effect_id)
     })
     .await
+}
+
+#[tauri::command]
+pub(crate) async fn reset_tree(state: State<'_, DesktopState>) -> Result<BuildView, String> {
+    run_blocking(state, DesktopState::reset_tree).await
 }
 
 #[tauri::command]

@@ -181,7 +181,7 @@ fn set_mode_rejects_stays_main_node_behind_weapon_set_bridge() -> TestResult {
     state.allocate_passive_nodes(&[3, 12], 0)?;
     let spec = active_spec(state.active_build().ok_or("missing")?).ok_or("spec")?;
     assert!(spec.nodes.contains(&12));
-    assert!(spec.weapon_sets.is_empty());
+    assert_eq!(spec.weapon_sets.len(), 0);
     Ok(())
 }
 
@@ -202,6 +202,37 @@ fn unallocating_weapon_set_bridge_prunes_imported_mode0_keystone_behind_it() -> 
     assert!(!state.toggle_passive_node(3, 0)?);
     let spec = active_spec(state.active_build().ok_or("missing")?).ok_or("spec")?;
     assert_eq!(spec.nodes, vec![1, 2]);
-    assert!(spec.weapon_sets.is_empty());
+    assert_eq!(spec.weapon_sets.len(), 0);
+    Ok(())
+}
+
+#[test]
+fn reset_tree_clears_weapon_sets_and_attribute_choices_but_keeps_starts() -> TestResult {
+    let mut state = poe2_state("1,2,10,11")?;
+    state.allocate_passive_nodes(&[3, 4], 1)?;
+    state.allocate_passive_nodes(&[5, 6], 2)?;
+    state.active_build_mut()?.specs[0].attribute_overrides.push(
+        pob_core::build_xml::AttributeOverride {
+            str_nodes: vec![2],
+            dex_nodes: Vec::new(),
+            int_nodes: Vec::new(),
+        },
+    );
+    let before = state.active_build_ref()?.clone();
+    assert!(!before.specs[0].weapon_sets.is_empty());
+
+    state.reset_tree()?;
+    let spec = active_spec(state.active_build_ref()?).ok_or("no spec")?;
+    assert_eq!(spec.nodes, [1, 10]);
+    assert_eq!(spec.weapon_sets.len(), 0);
+    assert_eq!(
+        spec.attribute_overrides,
+        [] as [pob_core::build_xml::AttributeOverride; 0]
+    );
+    let counts = state.allocation_counts(None);
+    assert_eq!((counts.points, counts.ascendancy), (0, 0));
+
+    state.undo()?;
+    assert_eq!(state.active_build_ref()?, &before);
     Ok(())
 }
