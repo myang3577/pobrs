@@ -248,6 +248,12 @@ fn item_skill_with_colliding_gem_name_skips_gem_color_fallback() -> Result<(), F
         skill_id: Some("CatsStealthTriggeredIntimidatingCry".to_owned()),
         ..GemSpec::default()
     };
+    let stale_gem_id_item_spec = GemSpec {
+        name_spec: "Intimidating Cry".to_owned(),
+        gem_id: Some("Gems/StaleOrRemoved".to_owned()),
+        skill_id: Some("CatsStealthTriggeredIntimidatingCry".to_owned()),
+        ..GemSpec::default()
+    };
     let gem_spec = GemSpec {
         name_spec: "Intimidating Cry".to_owned(),
         gem_id: None,
@@ -255,6 +261,10 @@ fn item_skill_with_colliding_gem_name_skips_gem_color_fallback() -> Result<(), F
         ..GemSpec::default()
     };
     assert_eq!(gem_spec_color(&game_bundle.data, &item_spec), None);
+    assert_eq!(
+        gem_spec_color(&game_bundle.data, &stale_gem_id_item_spec),
+        None
+    );
     assert_eq!(gem_spec_color(&game_bundle.data, &gem_spec), Some("str"));
     Ok(())
 }

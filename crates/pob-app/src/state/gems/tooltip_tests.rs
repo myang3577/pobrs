@@ -336,36 +336,109 @@ fn costs_follow_upstream_resource_order_and_skip_supports() -> TestResult {
             "cost": {
                 "Zeta": 1.0,
                 "Soul": 20.0,
+                "ManaPercent": 10.0,
                 "Rage": 5.0,
                 "ES": 10.0,
                 "Life": 12.0,
                 "Mana": 15.0,
+                "UnreservedManaPercent": 8.0,
                 "Alpha": 2.0,
             }
         }),
+    );
+    let life_mana_pct = skill(
+        "LifeManaPct",
+        &json!({"cost": {"ManaPercent": 10.0, "Life": 20.0}}),
+    );
+    let rage_mana_pct = skill(
+        "RageManaPct",
+        &json!({"cost": {"ManaPercent": 10.0, "Rage": 5.0}}),
     );
     let sup = support("CostSupport", &json!({"cost": {"Mana": 99.0}}));
     let state = state(
         Game::Poe1,
         &[
             gem("Multi Cost", "MultiCost", &["spell"], false),
+            gem("Life Mana Pct", "LifeManaPct", &["spell"], false),
+            gem("Rage Mana Pct", "RageManaPct", &["spell"], false),
             gem("Cost Support", "CostSupport", &["support"], true),
         ],
-        &[active, sup],
+        &[active, life_mana_pct, rage_mana_pct, sup],
     )?;
 
-    let active_tip = state.gem_tooltip(Game::Poe1, &GemPick::named("Multi Cost"), 20, 0)?;
-    let resources: Vec<_> = active_tip.effects[0]
+    let resource_names = |name: &str| -> Result<Vec<String>, AppError> {
+        let tip = state.gem_tooltip(Game::Poe1, &GemPick::named(name), 20, 0)?;
+        Ok(tip.effects[0]
+            .costs
+            .iter()
+            .map(|cost| cost.resource.clone())
+            .collect())
+    };
+    assert_eq!(
+        resource_names("Multi Cost")?,
+        [
+            "Mana",
+            "Life",
+            "ES",
+            "Rage",
+            "ManaPercent",
+            "UnreservedManaPercent",
+            "Soul",
+            "Alpha",
+            "Zeta",
+        ]
+    );
+    assert_eq!(resource_names("Life Mana Pct")?, ["Life", "ManaPercent"]);
+    assert_eq!(resource_names("Rage Mana Pct")?, ["Rage", "ManaPercent"]);
+
+    let sup_tip = state.gem_tooltip(Game::Poe1, &GemPick::named("Cost Support"), 20, 0)?;
+    assert_eq!(sup_tip.effects[0].costs, []);
+    Ok(())
+}
+
+#[test]
+fn poe2_costs_follow_upstream_resource_order_including_ward() -> TestResult {
+    let active = skill(
+        "Poe2MultiCost",
+        &json!({
+            "cost": {
+                "Soul": 20.0,
+                "WardPerMinute": 60.0,
+                "RagePerMinute": 120.0,
+                "ESPercent": 15.0,
+                "WardPercent": 5.0,
+                "ManaPercent": 10.0,
+                "Ward": 25.0,
+                "Rage": 5.0,
+                "Life": 12.0,
+            }
+        }),
+    );
+    let state = state(
+        Game::Poe2,
+        &[gem("Poe2 Multi Cost", "Poe2MultiCost", &["spell"], false)],
+        &[active],
+    )?;
+
+    let tip = state.gem_tooltip(Game::Poe2, &GemPick::named("Poe2 Multi Cost"), 20, 0)?;
+    let resources: Vec<_> = tip.effects[0]
         .costs
         .iter()
         .map(|cost| cost.resource.as_str())
         .collect();
     assert_eq!(
         resources,
-        ["Mana", "Life", "ES", "Rage", "Soul", "Alpha", "Zeta"]
+        [
+            "Life",
+            "Rage",
+            "Ward",
+            "ManaPercent",
+            "WardPercent",
+            "ESPercent",
+            "RagePerMinute",
+            "WardPerMinute",
+            "Soul",
+        ]
     );
-
-    let sup_tip = state.gem_tooltip(Game::Poe1, &GemPick::named("Cost Support"), 20, 0)?;
-    assert_eq!(sup_tip.effects[0].costs, []);
     Ok(())
 }

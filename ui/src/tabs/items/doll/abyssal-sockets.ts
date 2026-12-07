@@ -1,6 +1,7 @@
 // Abyssal socket sub-slots of PoE 1 gear, like PoB's `<slot> Abyssal Socket N` item slots.
 
 import type { Game } from "../../../backend/types";
+import { parseItemDisplay } from "../card/item-display";
 
 /** Gear slots that can have abyssal sockets, in PoB order. */
 const ABYSSAL_PARENT_SLOTS: readonly string[] = [
@@ -22,7 +23,7 @@ const FIRST_INDEX = 1;
 const NONE = 0;
 const SOCKET_COUNT_MOD = /\bHas (?<count>\d+) Abyssal Sockets?\b/giu;
 const SOCKETS_LINE = /^Sockets:(?<sockets>.*)$/mu;
-const NOT_ABYSSAL_SOCKET = /[^A]/giu;
+const NOT_ABYSSAL_SOCKET = /[^A]/gu;
 
 /** An item in a slot: an equipped item or a pool item with its equipped slot. */
 interface SlottedItem {
@@ -51,18 +52,26 @@ function parseAbyssalSocketSlot(
   return { index, parent };
 }
 
+function modAbyssalSockets(raw: string): number {
+  const display = parseItemDisplay(raw);
+  let sum = NONE;
+  for (const mod of [...display.enchants, ...display.implicits, ...display.explicits]) {
+    for (const match of mod.text.matchAll(SOCKET_COUNT_MOD)) {
+      sum += Number(match.groups?.["count"]);
+    }
+  }
+  return sum;
+}
+
 /**
- * Abyssal socket count of item text: the largest `Has N Abyssal Socket(s)` modifier or the
- * number of `A` sockets in the `Sockets:` line.
+ * Abyssal socket count of item text: the sum of active `Has N Abyssal Socket(s)` modifiers
+ * (after `Selected Variant` filtering) or the number of `A` sockets in the `Sockets:` line.
  */
 function abyssalSocketCountOf(raw: string): number {
-  let count = NONE;
-  for (const match of raw.matchAll(SOCKET_COUNT_MOD)) {
-    count = Math.max(count, Number(match.groups?.["count"]));
-  }
+  const modSum = modAbyssalSockets(raw);
   const sockets = SOCKETS_LINE.exec(raw)?.groups?.["sockets"] ?? "";
   const lettered = sockets.replaceAll(NOT_ABYSSAL_SOCKET, "").length;
-  return Math.min(Math.max(count, lettered), MAX_ABYSSAL_SOCKETS);
+  return Math.min(Math.max(modSum, lettered), MAX_ABYSSAL_SOCKETS);
 }
 
 function highestEquippedSockets(items: readonly SlottedItem[]): ReadonlyMap<string, number> {

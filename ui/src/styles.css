@@ -525,8 +525,7 @@ th button {
   width: 4.5rem;
 }
 
-.skill-group.warn,
-.skill-group li.warn {
+.skill-group.warn {
   opacity: 0.6;
 }
 
@@ -2200,6 +2199,13 @@ button.danger {
 /* Gem hover card: optional PoE 2 art banner above the tooltip details. */
 .skill-group li {
   position: relative;
+}
+
+.skill-group li.warn > label,
+.skill-group li.warn > .gem-fields,
+.skill-group li.warn > .muted,
+.skill-group li.warn > .gem-remove {
+  opacity: 0.6;
 }
 
 .skill-group li > .gem-hover-preview {

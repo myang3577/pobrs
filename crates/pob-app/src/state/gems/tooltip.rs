@@ -167,38 +167,69 @@ fn round2(value: f64) -> f64 {
     (value * 100.0).round() / 100.0
 }
 
-/// Upstream `Data/Costs.lua` display order for skill use costs.
-const COST_RESOURCE_ORDER: [&str; 14] = [
+/// Upstream `PoE` 1 `Data/Costs.lua` display order for skill use costs.
+const POE1_COST_RESOURCE_ORDER: &[&str] = &[
     "Mana",
-    "ManaPercent",
-    "ManaPerMinute",
-    "ManaPercentPerMinute",
     "Life",
-    "LifePercent",
-    "LifePerMinute",
-    "LifePercentPerMinute",
     "ES",
-    "ESPercent",
+    "Rage",
+    "ManaPercent",
+    "LifePercent",
+    "UnreservedManaPercent",
+    "ManaPerMinute",
+    "LifePerMinute",
+    "ManaPercentPerMinute",
+    "LifePercentPerMinute",
     "ESPerMinute",
     "ESPercentPerMinute",
-    "Rage",
     "Soul",
 ];
 
-fn cost_sort_key(resource: &str) -> (usize, &str) {
-    let rank = COST_RESOURCE_ORDER
+/// Upstream `PoE` 2 `Data/Costs.lua` display order for skill use costs.
+const POE2_COST_RESOURCE_ORDER: &[&str] = &[
+    "Mana",
+    "Life",
+    "ES",
+    "Rage",
+    "Ward",
+    "ManaPercent",
+    "LifePercent",
+    "WardPercent",
+    "UnreservedManaPercent",
+    "ManaPerMinute",
+    "LifePerMinute",
+    "ManaPercentPerMinute",
+    "LifePercentPerMinute",
+    "ESPerMinute",
+    "ESPercentPerMinute",
+    "ESPercent",
+    "RagePerMinute",
+    "WardPerMinute",
+    "Soul",
+];
+
+const fn cost_resource_order(game: Game) -> &'static [&'static str] {
+    match game {
+        Game::Poe1 => POE1_COST_RESOURCE_ORDER,
+        Game::Poe2 => POE2_COST_RESOURCE_ORDER,
+    }
+}
+
+fn cost_sort_key(game: Game, resource: &str) -> (usize, &str) {
+    let order = cost_resource_order(game);
+    let rank = order
         .iter()
         .position(|&name| name == resource)
-        .unwrap_or(COST_RESOURCE_ORDER.len());
+        .unwrap_or(order.len());
     (rank, resource)
 }
 
-fn costs(skill: &SkillDef, row: &SkillLevelDef) -> Vec<GemCost> {
+fn costs(game: Game, skill: &SkillDef, row: &SkillLevelDef) -> Vec<GemCost> {
     if skill.is_support {
         return Vec::new();
     }
     let mut entries: Vec<_> = row.cost.iter().collect();
-    entries.sort_by_key(|(resource, _)| cost_sort_key(resource));
+    entries.sort_by_key(|(resource, _)| cost_sort_key(game, resource));
     entries
         .into_iter()
         .map(|(resource, &amount)| {
@@ -297,7 +328,7 @@ fn effect_tooltip(
             .and_then(|row| row.mana_multiplier)
             .filter(|_| skill.is_support)
             .map(|multiplier| multiplier + 100.0),
-        costs: row.map_or_else(Vec::new, |row| costs(skill, row)),
+        costs: row.map_or_else(Vec::new, |row| costs(bundle.game, skill, row)),
         reservations: row.map_or_else(Vec::new, reservations),
         cast_time_secs: (!is_attack && !skill.is_support)
             .then(|| skill.cast_time.unwrap_or(0.0).max(0.0)),

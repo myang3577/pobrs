@@ -16,9 +16,14 @@ const SINGLE_DOT_KEYS: readonly string[] = [
   "TotalDot",
   "TotalPoisonDPS",
   "PoisonDPS",
+  "TotalIgniteDPS",
   "IgniteDPS",
   "BleedDPS",
   "CorruptingBloodDPS",
+  "CausticGroundDPS",
+  "BurningGroundDPS",
+  "MirageCausticGroundDPS",
+  "MirageBurningGroundDPS",
 ];
 
 function hasPositive(stats: StatMap, key: string): boolean {
@@ -65,17 +70,9 @@ function showTotalDotDps(stats: StatMap): boolean {
   return !SINGLE_DOT_KEYS.some((key) => stats[key] === total);
 }
 
-function resolveDotDpsCap(stats: StatMap): number {
-  const customCap = stats["DotDpsCap"];
-  if (typeof customCap === "number" && customCap > ZERO) {
-    return customCap;
-  }
-  return DEFAULT_DOT_DPS_CAP;
-}
-
 function showFullDotDps(stats: StatMap): boolean {
   const full = stats["FullDotDPS"];
-  return typeof full === "number" && full > ZERO && full >= resolveDotDpsCap(stats);
+  return typeof full === "number" && full > ZERO && full >= DEFAULT_DOT_DPS_CAP;
 }
 
 function showTotalPoisonDps(stats: StatMap): boolean {

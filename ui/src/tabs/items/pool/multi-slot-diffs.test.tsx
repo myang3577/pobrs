@@ -100,9 +100,35 @@ describe("multi-slot hover stat diffs", () => {
     const ring = { base_name: "Gold Ring", default_slot: "Ring 1", item_type: "Ring" };
     expect([
       uniqueCompareSlots("poe1", "", ring),
+      uniqueCompareSlots("poe1", "Ring 1", ring),
       uniqueCompareSlots("poe1", "Ring 2", ring),
       uniqueCompareSlots("poe1", "Jewel", ring),
-    ]).toStrictEqual([["Ring 1", "Ring 2"], ["Ring 2"], []]);
+    ]).toStrictEqual([["Ring 1", "Ring 2"], ["Ring 1"], ["Ring 2"], []]);
+  });
+
+  it("compares active swap weapon slots when Weapon Set II is selected", () => {
+    const swordBase = base("Jewelled Foil", "One Hand Sword", "Weapon 1");
+    const swordUnique = {
+      base_name: "Jewelled Foil",
+      default_slot: "Weapon 1",
+      item_type: "One Hand Sword",
+    };
+    const poolSword = poolItem("Rarity: RARE\nDoom Edge\nJewelled Foil\n+20 to Strength", null, 9);
+    const poolSlots = poolPreviewSlots(poolSword, {
+      game: "poe1",
+      occupiedSlots: new Set(["Weapon 1", "Weapon 1 Swap"]),
+      slots: ["Weapon 1", "Weapon 2", "Weapon 1 Swap", "Weapon 2 Swap"],
+      useSecondWeaponSet: true,
+    });
+    expect([
+      baseCompareSlots("poe1", swordBase, true),
+      uniqueCompareSlots("poe1", { targetSlot: "", useSecondWeaponSet: true }, swordUnique),
+      poolSlots,
+    ]).toStrictEqual([
+      ["Weapon 1 Swap", "Weapon 2 Swap"],
+      ["Weapon 1 Swap", "Weapon 2 Swap"],
+      ["Weapon 2 Swap", "Weapon 1 Swap"],
+    ]);
   });
 
   it("names the replaced item in each diff heading", () => {
@@ -179,7 +205,7 @@ describe("multi-slot hover stat diffs", () => {
     ]);
   });
 
-  it("previews a hovered unique ring and base ring in both ring slots", async () => {
+  it("previews hovered unique and base rings in both slots with replaced item names", async () => {
     const client = await openItemsTab();
     const previewSpy = vi.spyOn(client, "previewEquipItem");
     fireEvent.click(screen.getByRole("button", { name: "Browse Uniques" }));
@@ -187,10 +213,11 @@ describe("multi-slot hover stat diffs", () => {
     fireEvent.mouseEnter(
       await within(uniques).findByRole("button", { name: /^Kalandra's Touch/u }),
     );
-    await vi.waitFor(() => {
-      expect(previewSpy.mock.calls.map(([slot]) => slot)).toStrictEqual(["Ring 1", "Ring 2"]);
-    });
+    const uniqueDiff = await screen.findByLabelText("Item stat diff preview");
+    expect(previewSpy.mock.calls.map(([slot]) => slot)).toStrictEqual(["Ring 1", "Ring 2"]);
+    expect(sectionHeadings(uniqueDiff)).toStrictEqual(["Equip in Ring 1 (replacing Doom Bite)"]);
 
+    fireEvent.click(screen.getByRole("button", { name: "Browse Uniques" }));
     fireEvent.click(screen.getByRole("button", { name: "Create from Base" }));
     fireEvent.change(screen.getByLabelText("Search base items"), { target: { value: "Opal" } });
     const bases = await screen.findByRole("list", { name: "Base items" });
@@ -198,6 +225,7 @@ describe("multi-slot hover stat diffs", () => {
     await vi.waitFor(() => {
       expect(previewSpy).toHaveBeenCalledWith("Ring 2", expect.stringContaining("Opal Ring"));
     });
-    expect(previewSpy).toHaveBeenCalledWith("Ring 1", expect.stringContaining("Opal Ring"));
+    const baseDiff = await screen.findByLabelText("Item stat diff preview");
+    expect(sectionHeadings(baseDiff)).toStrictEqual(["Equip in Ring 1 (replacing Doom Bite)"]);
   });
 });

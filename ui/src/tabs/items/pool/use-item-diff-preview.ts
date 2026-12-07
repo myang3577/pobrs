@@ -1,10 +1,10 @@
 // ReadonlyMap is a built-in read-only collection; oxlint's parameter rule still flags it.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
+import { equipDiffSections, equippedTitlesBySlot } from "../card/slot-diff";
 import { useEffect, useRef, useState } from "react";
 import type { ItemDiffPreview } from "../../../backend/types";
 import type { ItemSlotDiff } from "../card/slot-diff";
-import { equipDiffSections } from "../card/slot-diff";
 
 type PreviewEquipFn = (slot: string, rawText: string) => Promise<ItemDiffPreview>;
 
@@ -15,6 +15,8 @@ interface ItemPreviewTargets {
   readonly slots: readonly string[];
   /** Titles of the equipped items by slot, for `(replacing …)` headings. */
   readonly replaced?: ReadonlyMap<string, string> | undefined;
+  /** Equipped items used to derive `(replacing …)` headings when `replaced` is omitted. */
+  readonly items?: readonly { readonly slot: string; readonly title: string }[] | undefined;
 }
 
 const PREVIEW_DEBOUNCE_MS = 150;
@@ -139,7 +141,8 @@ function useItemDiffSections(
   previewEquipItem: PreviewEquipFn | undefined,
   target: ItemPreviewTargets,
 ): readonly ItemSlotDiff[] {
-  return equipDiffSections(useItemDiffPreviews(previewEquipItem, target), target.replaced);
+  const replaced = target.replaced ?? equippedTitlesBySlot(target.items);
+  return equipDiffSections(useItemDiffPreviews(previewEquipItem, target), replaced);
 }
 
 export { useItemDiffPreviews, useItemDiffSections };

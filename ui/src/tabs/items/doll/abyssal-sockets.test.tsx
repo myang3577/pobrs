@@ -31,6 +31,34 @@ const ITEMS: readonly ItemView[] = [
   equipped("Gloves Abyssal Socket 2", EYE_RAW, 4),
 ];
 
+function lightpoacherVariant(selected: number): string {
+  return [
+    "Rarity: UNIQUE",
+    "Lightpoacher",
+    "Great Crown",
+    "Variant: Pre 3.10.0 (1 Abyssal Socket)",
+    "Variant: Pre 3.10.0 (2 Abyssal Sockets)",
+    "Variant: Current (1 Abyssal Socket)",
+    "Variant: Current (2 Abyssal Sockets)",
+    `Selected Variant: ${selected}`,
+    "{variant:1,3}Has 1 Abyssal Socket",
+    "{variant:2,4}Has 2 Abyssal Sockets",
+  ].join("\n");
+}
+
+function wraithlordVariant(selected: number): string {
+  return [
+    "Rarity: UNIQUE",
+    "Wraithlord",
+    "Bone Circlet",
+    "Variant: Pre 3.24.0",
+    "Variant: Pre 3.25.0",
+    "Variant: Current",
+    `Selected Variant: ${selected}`,
+    "{variant:3}Has 4 Abyssal Sockets",
+  ].join("\n");
+}
+
 function renderDoll(): ReturnType<typeof vi.fn<(slot: string) => void>> {
   const onSelect = vi.fn<(slot: string) => void>();
   render(
@@ -54,8 +82,28 @@ describe("abyssal socket sub-slots", () => {
         HELMET_RAW,
         "Rarity: RARE\nPlain Cord\nLeather Belt",
         "Rarity: RARE\nOdd\nVaal Regalia\nHas 9 Abyssal Sockets",
+        "Rarity: RARE\nLowercase\nHubris Circlet\nSockets: B-a",
       ].map((raw) => abyssalSocketCountOf(raw)),
-    ).toStrictEqual([1, 2, 1, 0, 6]);
+    ).toStrictEqual([1, 2, 1, 0, 6, 0]);
+  });
+
+  it("respects Selected Variant on multi-variant uniques and sums additive modifiers", () => {
+    const additive = [
+      "Rarity: RARE",
+      "Hollow Cord",
+      "Stygian Vise",
+      "Implicits: 1",
+      "Has 1 Abyssal Socket",
+      "Has 1 Abyssal Socket",
+    ].join("\n");
+
+    expect([
+      abyssalSocketCountOf(lightpoacherVariant(1)),
+      abyssalSocketCountOf(lightpoacherVariant(2)),
+      abyssalSocketCountOf(wraithlordVariant(1)),
+      abyssalSocketCountOf(wraithlordVariant(3)),
+      abyssalSocketCountOf(additive),
+    ]).toStrictEqual([1, 2, 0, 4, 2]);
   });
 
   it("lists PoE 1 socket slots from item text and from equipped abyss jewels only", () => {

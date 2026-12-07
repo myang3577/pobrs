@@ -16,8 +16,10 @@ import { useMemo } from "react";
 import { withKeys } from "../../with-keys";
 
 interface SkillGroupListProps {
+  readonly assetRevision?: number | undefined;
   readonly build: BuildView | undefined;
   readonly game: Game;
+  readonly loaded?: boolean | undefined;
   readonly gems: GameList<GemOption>;
   readonly ranker: ComponentProps<typeof SkillGroupCard>["ranker"];
   readonly edits: BuildEdits;
@@ -26,8 +28,10 @@ interface SkillGroupListProps {
 
 /** Paste Group and the skill group cards, with one gem tooltip cache for all gem hover cards. */
 function SkillGroupList({
+  assetRevision = 0,
   build,
   game,
+  loaded = false,
   gems,
   ranker,
   edits,
@@ -43,7 +47,10 @@ function SkillGroupList({
     [edits, groups.length],
   );
   return (
-    <GemTooltipProvider getGemTooltip={getGemTooltip}>
+    <GemTooltipProvider
+      getGemTooltip={getGemTooltip}
+      revision={`${assetRevision}:${String(loaded)}`}
+    >
       <SkillGroupPasteControl canEdit={build !== undefined} onPaste={edits.handlePasteSkillGroup} />
       {groups.length === 0 && <p className="muted">No skills.</p>}
       {withKeys(groups, (group) => group.slot ?? "none").map(({ key, item }, groupIndex) => (

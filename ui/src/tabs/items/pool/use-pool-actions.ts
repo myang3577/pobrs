@@ -134,6 +134,7 @@ interface PoolViewInput {
   readonly canEdit: boolean;
   readonly game: Game;
   readonly jewelSockets: readonly TreeJewelSocketView[];
+  readonly useSecondWeaponSet?: boolean | undefined;
   readonly onDeleteItem: (itemId: number) => Promise<boolean>;
   readonly onPreviewEquip?: PreviewEquipFn | undefined;
 }
@@ -168,6 +169,7 @@ function usePoolView(
       game,
       occupiedSlots: collectOccupiedSlots(allItems),
       slots,
+      useSecondWeaponSet: props.useSecondWeaponSet,
     }),
   });
   return { abyssalSlots, actions, hoverDiffs, slots, socketedIds, visible };

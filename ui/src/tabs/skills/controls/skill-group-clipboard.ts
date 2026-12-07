@@ -9,15 +9,16 @@
 import type { SkillGroupPaste, SkillGroupPasteGem } from "../../../backend/types/gems";
 import type { SkillGroupView } from "../../../backend/types";
 
-/** Level of a gem that a plain gem name line pastes, the natural maximum of most gems. */
-const PLAIN_NAME_LEVEL = 20;
-const PLAIN_NAME_QUALITY = 0;
+const DEFAULT_LEVEL = 20;
+const DEFAULT_QUALITY = 0;
+const MIN_LEVEL = 1;
+const MIN_QUALITY = 0;
 const MIN_COUNT = 1;
 const DISABLED = "DISABLED";
 
 /** `Name level/quality [DISABLED] count`, like upstream. PoE 2 can add a corruption suffix. */
 const GEM_LINE =
-  /^(?<name>[^\r\n]+?) (?<level>\d+)\/(?<quality>\d+)\s*(?<state>[A-Z]*)\s+(?<count>[\d.]+)/u;
+  /^(?<name>[^\r\n]+?) (?<level>\d+)\/(?<quality>\d+)\s*(?<state>[A-Z]*)\s+(?<count>\d+(?:\.\d+)?)(?:\s|$)/u;
 const LABEL_LINE = /^Label: (?<value>.+)$/u;
 const SLOT_LINE = /^Slot: (?<value>.+)$/u;
 
@@ -49,9 +50,9 @@ function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-function numberOr(value: unknown, fallback: number): number {
+function normalizeInt(value: unknown, fallback: number, min: number): number {
   if (typeof value === "number" && Number.isFinite(value)) {
-    return value;
+    return Math.max(min, Math.floor(value));
   }
   return fallback;
 }
@@ -68,12 +69,12 @@ function jsonGem(value: unknown): SkillGroupPasteGem | undefined {
     return undefined;
   }
   return {
-    count: numberOr(value["count"], MIN_COUNT),
+    count: normalizeInt(value["count"], MIN_COUNT, MIN_COUNT),
     enabled: value["enabled"] !== false,
     gem_id: stringOrNull(value["gem_id"]),
-    level: numberOr(value["level"], PLAIN_NAME_LEVEL),
+    level: normalizeInt(value["level"], DEFAULT_LEVEL, MIN_LEVEL),
     name_spec: value["name_spec"],
-    quality: numberOr(value["quality"], PLAIN_NAME_QUALITY),
+    quality: normalizeInt(value["quality"], DEFAULT_QUALITY, MIN_QUALITY),
     skill_id: stringOrNull(value["skill_id"]),
   };
 }
@@ -105,21 +106,11 @@ function gemLine(line: string): SkillGroupPasteGem | undefined {
     return undefined;
   }
   return {
-    count: Math.max(MIN_COUNT, Number(groups["count"])),
+    count: normalizeInt(Number(groups["count"]), MIN_COUNT, MIN_COUNT),
     enabled: groups["state"] !== DISABLED,
-    level: Number(groups["level"]),
+    level: normalizeInt(Number(groups["level"]), DEFAULT_LEVEL, MIN_LEVEL),
     name_spec: groups["name"]?.trim() ?? "",
-    quality: Number(groups["quality"]),
-  };
-}
-
-function plainNameGem(line: string): SkillGroupPasteGem {
-  return {
-    count: MIN_COUNT,
-    enabled: true,
-    level: PLAIN_NAME_LEVEL,
-    name_spec: line,
-    quality: PLAIN_NAME_QUALITY,
+    quality: normalizeInt(Number(groups["quality"]), DEFAULT_QUALITY, MIN_QUALITY),
   };
 }
 
@@ -133,18 +124,12 @@ function lineValue(lines: readonly string[], pattern: Readonly<RegExp>): string 
   return null;
 }
 
-/** The gem lines. Without a `Name level/quality` line, each other line is a gem name. */
+/** Structured `Name level/quality [DISABLED] count` gem lines, matching upstream PoB. */
 function textGems(lines: readonly string[]): readonly SkillGroupPasteGem[] {
-  const gems = lines.map((line) => gemLine(line)).filter((gem) => gem !== undefined);
-  if (gems.length > 0) {
-    return gems;
-  }
-  return lines
-    .filter((line) => !LABEL_LINE.test(line) && !SLOT_LINE.test(line))
-    .map((line) => plainNameGem(line));
+  return lines.map((line) => gemLine(line)).filter((gem) => gem !== undefined);
 }
 
-/** Upstream skill text, or plain gem name lines. */
+/** Upstream `CopySocketGroup` text. */
 function parseTextGroup(text: string): SkillGroupPaste {
   const lines = text
     .split(/\r?\n/u)

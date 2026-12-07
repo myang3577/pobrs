@@ -68,67 +68,73 @@ function parseSupportRankingResult(value: unknown, command: string): SupportRank
   };
 }
 
-const TOOLTIP = "get_gem_tooltip";
+interface RecordField {
+  readonly command: string;
+  readonly key: string;
+}
 
 /** Validates each record of an array field of a gem tooltip with `parse`. */
 function parseRecords<TItem>(
   obj: JsonObject,
-  key: string,
-  parse: (entry: JsonObject) => TItem,
+  field: RecordField,
+  parse: (entry: JsonObject, command: string) => TItem,
 ): readonly TItem[] {
-  return expectArray(obj, key, TOOLTIP).map((entry, idx) =>
-    parse(expectRecord(entry, TOOLTIP, `${key}[${idx}]`)),
+  return expectArray(obj, field.key, field.command).map((entry, idx) =>
+    parse(expectRecord(entry, field.command, `${field.key}[${idx}]`), field.command),
   );
 }
 
-function parseStatValue(obj: JsonObject): GemStatValue {
-  return { stat: expectString(obj, "stat", TOOLTIP), value: expectNumber(obj, "value", TOOLTIP) };
-}
-
-function parseCost(obj: JsonObject): GemCost {
+function parseStatValue(obj: JsonObject, command: string): GemStatValue {
   return {
-    amount: expectNumber(obj, "amount", TOOLTIP),
-    resource: expectString(obj, "resource", TOOLTIP),
+    stat: expectString(obj, "stat", command),
+    value: expectNumber(obj, "value", command),
   };
 }
 
-function parseReservation(obj: JsonObject): GemReservation {
+function parseCost(obj: JsonObject, command: string): GemCost {
   return {
-    amount: expectNumber(obj, "amount", TOOLTIP),
-    percent: expectBoolean(obj, "percent", TOOLTIP),
-    resource: expectString(obj, "resource", TOOLTIP),
+    amount: expectNumber(obj, "amount", command),
+    resource: expectString(obj, "resource", command),
   };
 }
 
-function parseStatSet(obj: JsonObject): GemStatSet {
+function parseReservation(obj: JsonObject, command: string): GemReservation {
   return {
-    label: expectNullableString(obj, "label", TOOLTIP),
-    stats: parseRecords(obj, "stats", parseStatValue),
+    amount: expectNumber(obj, "amount", command),
+    percent: expectBoolean(obj, "percent", command),
+    resource: expectString(obj, "resource", command),
   };
 }
 
-function optional(obj: JsonObject, key: string): number | null {
-  return expectNullableNumber(obj, key, TOOLTIP);
+function parseStatSet(obj: JsonObject, command: string): GemStatSet {
+  return {
+    label: expectNullableString(obj, "label", command),
+    stats: parseRecords(obj, { command, key: "stats" }, parseStatValue),
+  };
 }
 
-function parseEffect(obj: JsonObject): GemEffectTooltip {
+function optional(obj: JsonObject, key: string, command: string): number | null {
+  return expectNullableNumber(obj, key, command);
+}
+
+function parseEffect(obj: JsonObject, command: string): GemEffectTooltip {
   return {
-    attack_damage_percent: optional(obj, "attack_damage_percent"),
-    attack_speed_percent: optional(obj, "attack_speed_percent"),
-    attack_time_secs: optional(obj, "attack_time_secs"),
-    cast_time_secs: optional(obj, "cast_time_secs"),
-    cooldown_secs: optional(obj, "cooldown_secs"),
-    cost_multiplier: optional(obj, "cost_multiplier"),
-    costs: parseRecords(obj, "costs", parseCost),
-    crit_chance: optional(obj, "crit_chance"),
-    damage_effectiveness_percent: optional(obj, "damage_effectiveness_percent"),
-    is_support: expectBoolean(obj, "is_support", TOOLTIP),
-    name: expectString(obj, "name", TOOLTIP),
-    quality_stats: parseRecords(obj, "quality_stats", parseStatValue),
-    reservations: parseRecords(obj, "reservations", parseReservation),
-    skill_id: expectString(obj, "skill_id", TOOLTIP),
-    stat_sets: parseRecords(obj, "stat_sets", parseStatSet),
-    stored_uses: optional(obj, "stored_uses"),
+    attack_damage_percent: optional(obj, "attack_damage_percent", command),
+    attack_speed_percent: optional(obj, "attack_speed_percent", command),
+    attack_time_secs: optional(obj, "attack_time_secs", command),
+    cast_time_secs: optional(obj, "cast_time_secs", command),
+    cooldown_secs: optional(obj, "cooldown_secs", command),
+    cost_multiplier: optional(obj, "cost_multiplier", command),
+    costs: parseRecords(obj, { command, key: "costs" }, parseCost),
+    crit_chance: optional(obj, "crit_chance", command),
+    damage_effectiveness_percent: optional(obj, "damage_effectiveness_percent", command),
+    is_support: expectBoolean(obj, "is_support", command),
+    name: expectString(obj, "name", command),
+    quality_stats: parseRecords(obj, { command, key: "quality_stats" }, parseStatValue),
+    reservations: parseRecords(obj, { command, key: "reservations" }, parseReservation),
+    skill_id: expectString(obj, "skill_id", command),
+    stat_sets: parseRecords(obj, { command, key: "stat_sets" }, parseStatSet),
+    stored_uses: optional(obj, "stored_uses", command),
   };
 }
 
@@ -138,7 +144,7 @@ function parseGemTooltip(value: unknown, command: string): GemTooltip {
   const requirements = expectRecord(obj["requirements"], command, "requirements");
   return {
     color: parseGemColor(obj, command),
-    effects: parseRecords(obj, "effects", parseEffect),
+    effects: parseRecords(obj, { command, key: "effects" }, parseEffect),
     gem_id: expectNullableString(obj, "gem_id", command),
     is_support: expectBoolean(obj, "is_support", command),
     level: expectCount(obj, "level", command),

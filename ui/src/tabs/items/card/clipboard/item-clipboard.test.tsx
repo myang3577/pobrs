@@ -11,8 +11,8 @@ import {
 } from "../../../../testing/test-support";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, screen, within } from "@testing-library/react";
+import { looksLikeItemText, writeItemText } from "./item-clipboard";
 import type { Mock } from "vitest";
-import { looksLikeItemText } from "./item-clipboard";
 
 const RING_RAW = "Rarity: RARE\nDoom Bite\nSteel Ring\n+10 to Strength";
 const JEWEL_RAW = "Rarity: RARE\nBrood Eye\nCobalt Jewel\n+25 to Strength";
@@ -53,10 +53,25 @@ describe("items tab clipboard copy and paste", () => {
         "Rarity: RARE\nTitan Cord\nLeather Belt",
         "Item Class: Belts\nRarity: Rare\nTitan Cord",
         "Titan Cord\n--------\nLeather Belt",
+        "Titan Cord\r\n--------\r\nLeather Belt",
         "Rarity: RARE",
         "just some\nwords",
       ].map((text) => looksLikeItemText(text)),
-    ).toStrictEqual([true, true, true, false, false]);
+    ).toStrictEqual([true, true, true, true, false, false]);
+  });
+
+  it("falls back to execCommand copy when navigator.clipboard.writeText rejects", async () => {
+    const writeText = vi
+      .fn<(text: string) => Promise<void>>()
+      .mockRejectedValue(new Error("denied"));
+    Reflect.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
+    const execCommand = vi.fn<(command: string) => boolean>().mockReturnValue(true);
+    Reflect.defineProperty(document, "execCommand", { configurable: true, value: execCommand });
+
+    const copied = await writeItemText(RING_RAW);
+    expect(copied).toBe(true);
+    expect(execCommand).toHaveBeenCalledWith("copy");
+    Reflect.deleteProperty(document, "execCommand");
   });
 
   it("fills the custom item form from a paste outside text fields and picks its slot", async () => {

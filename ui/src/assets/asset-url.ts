@@ -70,13 +70,6 @@ function assetUrl(game: Game, relativePath: string, version?: string): string {
   return appendVersion(baseAssetUrl(game, relativePath), version);
 }
 
-/**
- * Computes a cache-busting version token from the manifest export hash (falling back to
- * `upstream_commit`) and optional reload revision.
- *
- * Returns `export_hash ?? upstream_commit` on initial load, `{token}-{revision}` after an
- * in-session data reload, or `undefined` when neither is present.
- */
 function manifestVersionToken(manifest: GameAssetManifest | undefined): string {
   if (manifest?.export_hash !== undefined && manifest.export_hash !== "") {
     return manifest.export_hash;
@@ -84,6 +77,14 @@ function manifestVersionToken(manifest: GameAssetManifest | undefined): string {
   return manifest?.upstream_commit ?? "";
 }
 
+/**
+ * Computes a cache-busting version token from the manifest export hash (falling back to
+ * `upstream_commit` when `export_hash` is absent or empty) and optional reload revision.
+ *
+ * Returns the non-empty `export_hash` or `upstream_commit` on initial load, `{token}-{revision}`
+ * (or `{revision}` when neither is present) after an in-session data reload, or `undefined` when
+ * neither is present on initial load.
+ */
 function assetVersion(
   manifest: GameAssetManifest | undefined,
   revision = INITIAL_REVISION,

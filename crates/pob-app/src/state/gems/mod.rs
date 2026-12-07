@@ -102,9 +102,9 @@ fn gem_color(def: &GemDef) -> &'static str {
 /// The gem definition of `pick`. The gem id wins, then the skill id, then the name, because two
 /// gems can share one name, such as an active and a support gem.
 ///
-/// When `gem_id` is absent and `skill_id` matches a skill in `data` that no gem grants (such as an
-/// item-granted skill whose display name collides with a gem name), returns `None` instead of
-/// falling back to `gem_by_name`.
+/// When `gem_id` lookup does not match and `skill_id` matches a skill in `data` that no gem grants
+/// (such as an item-granted skill whose display name collides with a gem name), returns `None`
+/// instead of falling back to `gem_by_name`.
 pub(super) fn picked_gem<'a>(data: &'a GameDataBundle, pick: &GemPick<'_>) -> Option<&'a GemDef> {
     if let Some(gem) = pick.gem_id.and_then(|id| data.gem_by_id(id)) {
         return Some(gem);
@@ -117,7 +117,7 @@ pub(super) fn picked_gem<'a>(data: &'a GameDataBundle, pick: &GemPick<'_>) -> Op
         {
             return Some(gem);
         }
-        if pick.gem_id.is_none() && data.skill_by_id(skill_id).is_some() {
+        if data.skill_by_id(skill_id).is_some() {
             return None;
         }
     }

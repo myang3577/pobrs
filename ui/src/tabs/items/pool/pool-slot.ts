@@ -2,7 +2,7 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
 import type { BuildItemView, Game, TreeJewelSocketView } from "../../../backend/types";
-import { MAX_COMPARE_SLOTS, isOptionalCompareSlot } from "../card/slot-diff";
+import { MAX_COMPARE_SLOTS, isInactiveWeaponSlot, isOptionalCompareSlot } from "../card/slot-diff";
 import { abyssalSocketsByParent, parseAbyssalSocketSlot } from "../doll/abyssal-sockets";
 import { compatibleSlotsForItem } from "../../../header/item-slots";
 import { slotsForGame } from "../../../header/game-metadata";
@@ -19,6 +19,8 @@ interface PreviewSlotContext {
   readonly slots: readonly string[];
   /** Abyssal socket slots of the equipped gear. Abyss jewels compare against them. */
   readonly abyssalSlots?: readonly string[] | undefined;
+  /** Whether Weapon Set II (`Swap`) is currently active. */
+  readonly useSecondWeaponSet?: boolean | undefined;
 }
 
 function candidateSlotsOf(item: BuildItemView, ctx: PreviewSlotContext): readonly string[] {
@@ -42,9 +44,16 @@ function isAbyssJewel(item: BuildItemView): boolean {
 }
 
 /** Slots shown by default: no inactive weapon set and no optional ring unless it is in use. */
-function isShownCompareSlot(slot: string, occupied: ReadonlySet<string>): boolean {
+function isShownCompareSlot(
+  slot: string,
+  occupied: ReadonlySet<string>,
+  useSecondWeaponSet = false,
+): boolean {
   const parent = parseAbyssalSocketSlot(slot)?.parent ?? slot;
-  return !isOptionalCompareSlot(parent) || (occupied.has(slot) && !parent.endsWith(" Swap"));
+  if (isInactiveWeaponSlot(parent, useSecondWeaponSet)) {
+    return false;
+  }
+  return !isOptionalCompareSlot(parent, useSecondWeaponSet) || occupied.has(slot);
 }
 
 function previewCandidatesOf(item: BuildItemView, ctx: PreviewSlotContext): readonly string[] {
@@ -70,8 +79,9 @@ function poolPreviewSlots(
     return NO_SLOTS;
   }
   const occupied = ctx.occupiedSlots ?? NO_OCCUPIED;
+  const useSwap = ctx.useSecondWeaponSet ?? false;
   const shown = previewCandidatesOf(item, ctx).filter(
-    (slot) => slot !== item.equipped_slot && isShownCompareSlot(slot, occupied),
+    (slot) => slot !== item.equipped_slot && isShownCompareSlot(slot, occupied, useSwap),
   );
   const empty = shown.filter((slot) => !occupied.has(slot));
   const filled = shown.filter((slot) => occupied.has(slot));

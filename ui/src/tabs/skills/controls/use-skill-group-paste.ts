@@ -1,22 +1,13 @@
 // Clipboard events are mutable DOM types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
+import { isModalOpen, isTextEditing } from "../../../state/use-history-shortcuts";
 import { useCallback, useEffect, useState } from "react";
 import type { SkillGroupPaste } from "../../../backend/types/gems";
 import { parseSkillGroupText } from "./skill-group-clipboard";
 
 const NO_SKILL_GROUP = "The clipboard has no skill group.";
 const CLIPBOARD_BLOCKED = "Cannot read the clipboard. Press Ctrl+V on the Skills tab.";
-
-/** Whether a paste goes to a text field instead of the skill groups. */
-function isEditableTarget(target: EventTarget | null): boolean {
-  return (
-    target instanceof HTMLInputElement ||
-    target instanceof HTMLTextAreaElement ||
-    target instanceof HTMLSelectElement ||
-    (target instanceof HTMLElement && target.isContentEditable)
-  );
-}
 
 interface SkillGroupPasteState {
   /** Why the last paste did nothing. `undefined` after a paste that worked. */
@@ -50,7 +41,7 @@ function useSkillGroupPaste(
   useEffect(() => {
     function handlePaste(event: ClipboardEvent): void {
       const text = event.clipboardData?.getData("text/plain") ?? "";
-      if (!canEdit || isEditableTarget(event.target) || text.trim() === "") {
+      if (!canEdit || isTextEditing(event.target) || isModalOpen() || text.trim() === "") {
         return;
       }
       event.preventDefault();

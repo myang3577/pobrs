@@ -102,14 +102,52 @@ describe("skill group clipboard text", () => {
     });
   });
 
-  it("reads plain gem name lines and rejects text without gems", () => {
-    const paste = parseSkillGroupText("Label: Aura\nVitality\n\nDetermination");
-    expect(paste?.label).toBe("Aura");
-    expect(paste?.gems.map((gem) => [gem.name_spec, gem.level])).toStrictEqual([
-      ["Vitality", 20],
-      ["Determination", 20],
+  it("rejects arbitrary non-skill text, item text, URLs, and empty payloads", () => {
+    const rejected = [
+      "  \n ",
+      '{"gems": []}',
+      "{}",
+      "Weapon Set: Set 1",
+      "https://pobb.in/example",
+      "Rarity: RARE\nTitan Cord\nLeather Belt\n+60 to maximum Life",
+      "Label: Aura\nVitality\nDetermination",
+    ];
+    expect(rejected.filter((text) => parseSkillGroupText(text) !== undefined)).toStrictEqual([]);
+  });
+
+  it("normalizes fractional, negative, and malformed numeric fields for Rust u32 IPC", () => {
+    const floatText = parseSkillGroupText("Arc 20/0  2.9\nSpark 0/15  0.4\n");
+    expect(floatText?.gems).toStrictEqual([
+      { count: 2, enabled: true, level: 20, name_spec: "Arc", quality: 0 },
+      { count: 1, enabled: true, level: 1, name_spec: "Spark", quality: 15 },
     ]);
-    expect(parseSkillGroupText("  \n ")).toBeUndefined();
-    expect(parseSkillGroupText('{"gems": []}')).toBeUndefined();
+    expect(parseSkillGroupText("Arc 20/0  .\nSpark 20/0  1.2.3\n")).toBeUndefined();
+
+    const json = JSON.stringify({
+      gems: [
+        { count: 2.7, level: 19.8, name_spec: "Arc", quality: 14.9 },
+        { count: -5, level: -2, name_spec: "Spark", quality: -1 },
+      ],
+    });
+    expect(parseSkillGroupText(json)?.gems).toStrictEqual([
+      {
+        count: 2,
+        enabled: true,
+        gem_id: null,
+        level: 19,
+        name_spec: "Arc",
+        quality: 14,
+        skill_id: null,
+      },
+      {
+        count: 1,
+        enabled: true,
+        gem_id: null,
+        level: 1,
+        name_spec: "Spark",
+        quality: 0,
+        skill_id: null,
+      },
+    ]);
   });
 });

@@ -92,18 +92,19 @@ function compareWhenSupported(
   return state;
 }
 
-/** Interactive passive tree. A click allocates the path to a node, or unallocates a node. */
-function TreeTab(props: TreeTabProps): JSX.Element {
-  const {
-    clusterGraph,
-    compareTreeSpecs,
-    game,
-    hasBuild,
-    onSetTreeJewel,
-    specs,
-    tree,
-    treeAnnotations,
-  } = props;
+interface TreeTabView {
+  readonly annotations: ReturnType<typeof indexAnnotations>;
+  readonly art: ReturnType<typeof useTreeArt>;
+  readonly clusterSockets: ReturnType<typeof clusterSocketIds>;
+  readonly jewelItems: readonly JewelItemView[];
+  readonly jewelRadii: ReturnType<typeof useJewelRadii>;
+  readonly jewelSockets: readonly TreeJewelSocketView[];
+  readonly mergedTree: TreeGraphView | undefined;
+  readonly specCompare: ReturnType<typeof useSpecCompare>;
+}
+
+function useTreeTabView(props: TreeTabProps): TreeTabView {
+  const { clusterGraph, compareTreeSpecs, game, specs, tree, treeAnnotations } = props;
   const jewelSockets = props.jewelSockets ?? NO_SOCKETS;
   const jewelItems = props.jewelItems ?? NO_JEWELS;
   const clusterSockets = useMemo(() => clusterSocketIds(clusterGraph), [clusterGraph]);
@@ -135,13 +136,29 @@ function TreeTab(props: TreeTabProps): JSX.Element {
     sets: specs?.sets ?? NO_SPECS,
     tree: mergedTree,
   });
+  return {
+    annotations,
+    art,
+    clusterSockets,
+    jewelItems,
+    jewelRadii,
+    jewelSockets,
+    mergedTree,
+    specCompare,
+  };
+}
+
+/** Interactive passive tree. A click allocates the path to a node, or unallocates a node. */
+function TreeTab(props: TreeTabProps): JSX.Element {
+  const { compareTreeSpecs, game, hasBuild, onSetTreeJewel, specs, tree } = props;
+  const view = useTreeTabView(props);
   return (
     <section aria-label="Tree" className="tab-panel">
       <TreeSpecBar
         specs={specs}
         hasBuild={hasBuild}
         buildRevision={props.buildRevision ?? INITIAL_VERSION}
-        compare={compareWhenSupported(compareTreeSpecs, specCompare)}
+        compare={compareWhenSupported(compareTreeSpecs, view.specCompare)}
         exportActiveTreeUrl={props.exportActiveTreeUrl}
         onImportTreeUrl={props.onImportTreeUrl}
         finderGame={game}
@@ -149,7 +166,11 @@ function TreeTab(props: TreeTabProps): JSX.Element {
         timelessFinder={tree === undefined ? undefined : props.timelessFinder}
       />
       {hasBuild && onSetTreeJewel !== undefined && (
-        <JewelSockets sockets={jewelSockets} items={jewelItems} onSetJewel={onSetTreeJewel} />
+        <JewelSockets
+          sockets={view.jewelSockets}
+          items={view.jewelItems}
+          onSetJewel={onSetTreeJewel}
+        />
       )}
       {tree === undefined && (
         <p className="muted">
@@ -157,22 +178,25 @@ function TreeTab(props: TreeTabProps): JSX.Element {
         </p>
       )}
       {hasBuild && tree !== undefined && props.onResetTree !== undefined && (
-        <ResetTreeControl onReset={props.onResetTree} />
+        <ResetTreeControl
+          key={`${props.buildGeneration ?? INITIAL_VERSION}:${specs?.active ?? DEFAULT_SPEC_INDEX}`}
+          onReset={props.onResetTree}
+        />
       )}
-      {tree !== undefined && mergedTree !== undefined && (
-        <TreeArtContext value={art}>
+      {tree !== undefined && view.mergedTree !== undefined && (
+        <TreeArtContext value={view.art}>
           <TreeCanvas
             key={`${tree.version}:${tree.nodes.length}`}
-            tree={mergedTree}
+            tree={view.mergedTree}
             allocated={props.allocated}
             allocationCounts={props.allocationCounts}
             masteryEffects={props.masteryEffects}
             game={game}
-            jewelSockets={jewelSockets}
-            jewelItems={jewelItems}
-            jewelRadii={jewelRadii}
-            clusterSockets={clusterSockets}
-            annotations={annotations}
+            jewelSockets={view.jewelSockets}
+            jewelItems={view.jewelItems}
+            jewelRadii={view.jewelRadii}
+            clusterSockets={view.clusterSockets}
+            annotations={view.annotations}
             weaponSet1Nodes={props.weaponSet1Nodes}
             weaponSet2Nodes={props.weaponSet2Nodes}
             hasBuild={hasBuild}
@@ -186,7 +210,7 @@ function TreeTab(props: TreeTabProps): JSX.Element {
             onPreviewNode={props.onPreviewNode}
             onPreviewPath={props.onPreviewPath}
             computeNodePower={props.computeNodePower}
-            specCompare={specCompare.overlay}
+            specCompare={view.specCompare.overlay}
           />
         </TreeArtContext>
       )}

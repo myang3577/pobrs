@@ -7,7 +7,7 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import type { BaseItemOption, Game } from "../../../backend/types";
+import type { BaseItemOption, Game, ItemView } from "../../../backend/types";
 import { RARITIES, baseCompareSlots, filterBases, itemTemplate, itemTypesOf } from "./base-items";
 import { useMemo, useState } from "react";
 import { CardLayout } from "../card/CardLayout";
@@ -41,7 +41,9 @@ function describe(base: BaseItemOption): string {
 interface BaseDiffPreview {
   readonly buildRevision: number;
   readonly game: Game;
+  readonly items?: readonly ItemView[] | undefined;
   readonly onPreviewEquip: PreviewEquipFn | undefined;
+  readonly useSecondWeaponSet?: boolean | undefined;
 }
 
 /** Item text and multi-slot stat diffs of the previewed base. */
@@ -56,9 +58,10 @@ function useBasePreview(
   const raw = previewed && itemTemplate(previewed, rarity);
   let slots: readonly string[] = [];
   if (previewed !== undefined && diffPreview !== undefined) {
-    slots = baseCompareSlots(diffPreview.game, previewed);
+    slots = baseCompareSlots(diffPreview.game, previewed, diffPreview.useSecondWeaponSet ?? false);
   }
   const diffs = useItemDiffSections(diffPreview?.onPreviewEquip, {
+    items: diffPreview?.items,
     rawText: raw,
     revision: diffPreview?.buildRevision ?? NO_REVISION,
     slots,

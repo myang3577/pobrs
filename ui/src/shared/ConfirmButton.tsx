@@ -1,8 +1,11 @@
 // Inline handlers and props are idiomatic React. Memoizing each one adds code, not speed.
 /* oxlint-disable react-perf/jsx-no-new-function-as-prop */
 
+// DOM keyboard events are mutable browser types that the rule rejects.
+/* oxlint-disable typescript/prefer-readonly-parameter-types */
+
+import { useEffect, useState } from "react";
 import type { JSX } from "react";
-import { useState } from "react";
 
 interface ConfirmButtonProps {
   /** Text of the first button, for example `Reset Tree`. */
@@ -28,6 +31,25 @@ interface ConfirmButtonProps {
 function ConfirmButton(props: ConfirmButtonProps): JSX.Element {
   const { label, confirmLabel, hint, needsConfirm = true, onConfirm } = props;
   const [asking, setAsking] = useState(false);
+  if (asking && props.disabled === true) {
+    setAsking(false);
+  }
+  useEffect(() => {
+    if (!asking) {
+      return (): void => {
+        // No Escape listener when confirmation is not armed.
+      };
+    }
+    function onKeyDown(event: KeyboardEvent): void {
+      if (event.key === "Escape") {
+        setAsking(false);
+      }
+    }
+    document.addEventListener("keydown", onKeyDown);
+    return (): void => {
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [asking]);
   if (!asking) {
     return (
       <button
@@ -52,6 +74,7 @@ function ConfirmButton(props: ConfirmButtonProps): JSX.Element {
         type="button"
         className="confirm-danger"
         aria-label={props.confirmAriaLabel ?? confirmLabel}
+        disabled={props.disabled}
         onClick={() => {
           setAsking(false);
           onConfirm();
