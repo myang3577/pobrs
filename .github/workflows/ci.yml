@@ -68,15 +68,19 @@ jobs:
       - name: Check repository with repoctl
         run: repoctl check
       - name: Run unit and workspace tests
+        run: task test:run
+      - name: Resolve runner OS version
+        id: os
         run: |
-          pnpm --dir ui test
-          cargo test --workspace --locked
+          # shellcheck source=/dev/null
+          . /etc/os-release
+          echo "id=${ID}-${VERSION_ID}" >> "$GITHUB_OUTPUT"
       - name: Cache Playwright Chromium browser
         id: playwright-cache
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ hashFiles('ui/pnpm-lock.yaml') }}
+          key: playwright-${{ steps.os.outputs.id }}-${{ hashFiles('ui/pnpm-lock.yaml') }}
       - name: Install Playwright Chromium browser
         if: steps.playwright-cache.outputs.cache-hit != 'true'
         run: pnpm --dir ui exec playwright install --with-deps chromium
@@ -84,7 +88,7 @@ jobs:
         if: steps.playwright-cache.outputs.cache-hit == 'true'
         run: pnpm --dir ui exec playwright install-deps chromium
       - name: Run end-to-end tests
-        run: pnpm --dir ui e2e
+        run: task test:e2e:run
       - name: Build release binaries on main
         if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
-        run: cargo build --workspace --release --locked
+        run: task build:rust

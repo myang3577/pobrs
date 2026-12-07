@@ -51,6 +51,12 @@ tasks:
     desc: Build the React frontend and Rust workspace in release mode
     cmds:
       - task: build:ui
+      - task: build:rust
+
+  build:rust:
+    desc: Build the Rust workspace in release mode (assumes ui/dist is already built)
+    internal: true
+    cmds:
       - cargo build --workspace --release --locked
 
   export:data:
@@ -177,6 +183,14 @@ tasks:
     desc: Run frontend and Rust workspace tests (extra Cargo args after --)
     cmds:
       - task: build:ui
+      - task: test:run
+        vars:
+          CLI_ARGS: "{{.CLI_ARGS}}"
+
+  test:run:
+    desc: Run frontend and Rust workspace tests without rebuilding the UI
+    internal: true
+    cmds:
       - pnpm --dir ui test
       - cargo test --workspace --locked {{.CLI_ARGS}}
 
@@ -184,6 +198,12 @@ tasks:
     desc: Run Playwright smoke tests against the built UI (mock backend)
     cmds:
       - task: build:ui
+      - task: test:e2e:run
+
+  test:e2e:run:
+    desc: Run Playwright smoke tests without rebuilding the UI
+    internal: true
+    cmds:
       - pnpm --dir ui e2e
 
   format:
