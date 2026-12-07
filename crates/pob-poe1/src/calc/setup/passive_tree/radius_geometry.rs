@@ -82,11 +82,13 @@ impl TreeGeometry {
     #[must_use]
     pub fn new(tree: &PassiveTreeData) -> Self {
         let groups: HashMap<u32, &TreeGroup> = tree.groups.iter().map(|g| (g.id, g)).collect();
-        let positions = tree
-            .nodes
-            .iter()
-            .filter_map(|node| Some((node.id, position(node, &groups)?)))
-            .collect();
+        // `collect` cannot size the map from a `filter_map`, so it would rehash as it grows.
+        let mut positions = HashMap::with_capacity(tree.nodes.len());
+        positions.extend(
+            tree.nodes
+                .iter()
+                .filter_map(|node| Some((node.id, position(node, &groups)?))),
+        );
         Self { positions }
     }
 

@@ -1,5 +1,6 @@
 //! Timeless jewel effects on passive nodes (conquered nodes in `PassiveSpec.lua`).
 
+use std::cell::OnceCell;
 use std::collections::HashMap;
 
 use pob_core::build_xml::TreeSpec;
@@ -97,6 +98,7 @@ impl Conquests {
         data: &GameDataBundle,
         spec: &TreeSpec,
         class_start: Option<u32>,
+        geometry: &OnceCell<TreeGeometry>,
     ) -> Self {
         let mut conquests = Self::default();
         for &(socket, parsed) in jewels {
@@ -114,12 +116,16 @@ impl Conquests {
                 conquests.abyss.insert(node, parts);
             }
         }
-        conquests.collect_radius(jewels, tree);
+        conquests.collect_radius(jewels, tree, geometry);
         conquests
     }
 
-    fn collect_radius(&mut self, jewels: &[(u32, &ParsedItem)], tree: &PassiveTreeData) {
-        let mut geometry = None;
+    fn collect_radius(
+        &mut self,
+        jewels: &[(u32, &ParsedItem)],
+        tree: &PassiveTreeData,
+        geometry: &OnceCell<TreeGeometry>,
+    ) {
         for &(socket, parsed) in jewels {
             let lines = gear::active_item_lines(parsed);
             let ring = parsed
@@ -132,7 +138,7 @@ impl Conquests {
             };
             let index = self.jewels.len();
             self.jewels.push((conquest, parsed.name.clone()));
-            let geometry = geometry.get_or_insert_with(|| TreeGeometry::new(tree));
+            let geometry = geometry.get_or_init(|| TreeGeometry::new(tree));
             for id in geometry.nodes_in_radius(tree, socket, ring) {
                 // Upstream skips ascendancy nodes, jewel sockets, and class starts
                 // (`PassiveSpec.lua:1194`). The tree model has no blighted or proxy nodes: the

@@ -4,7 +4,7 @@
 //! requirements, and default sockets, as upstream does with `data.itemBases`. Build the table from
 //! an exported game data bundle with [`ItemBases::from_bundle`].
 
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 
 use pob_data_gen::game_data::{ArmourStats, BaseItemDef, GameDataBundle, WeaponStats};
 
@@ -69,6 +69,9 @@ impl ItemBase {
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct ItemBases {
     bases: HashMap<String, ItemBase>,
+    /// First byte and byte length of every base name. Limits the substrings that
+    /// [`Self::find_in_name`] looks up.
+    name_shapes: BTreeSet<(u8, usize)>,
 }
 
 impl ItemBases {
@@ -91,6 +94,9 @@ impl ItemBases {
 
     /// Adds a base. A base with the same name is replaced.
     pub fn insert(&mut self, base: ItemBase) {
+        if let Some(&first) = base.name.as_bytes().first() {
+            self.name_shapes.insert((first, base.name.len()));
+        }
         self.bases.insert(base.name.clone(), base);
     }
 
@@ -106,22 +112,79 @@ impl ItemBases {
         self.bases.is_empty()
     }
 
-    /// Finds the longest base name inside `name`. Returns the base and its byte range.
+    /// Finds the longest base name inside `name`. Returns the base and its byte range. Equal
+    /// lengths go to the lexicographically smallest base name, and a base that occurs more than
+    /// once gives its first occurrence.
     #[must_use]
     pub fn find_in_name(&self, name: &str) -> Option<(&ItemBase, usize, usize)> {
         let mut best: Option<(&ItemBase, usize, usize)> = None;
-        for base in self.bases.values() {
-            let Some(start) = name.find(base.name.as_str()) else {
-                continue;
-            };
-            let end = start + base.name.len();
-            let longer = best.is_none_or(|(prev, ps, pe)| {
-                end - start > pe - ps || (end - start == pe - ps && base.name < prev.name)
-            });
-            if longer {
-                best = Some((base, start, end));
+        for (start, &first) in name.as_bytes().iter().enumerate() {
+            let best_len = best.map_or(0, |(_, ps, pe)| pe - ps);
+            let rest = name.len() - start;
+            // Later starts leave even less text, so none can match the best length.
+            if rest < best_len {
+                break;
+            }
+            let lengths = self.name_shapes.range((first, best_len)..=(first, rest));
+            for &(_, len) in lengths {
+                let end = start + len;
+                let Some(base) = name.get(start..end).and_then(|text| self.bases.get(text)) else {
+                    continue;
+                };
+                let better = best.is_none_or(|(prev, ps, pe)| {
+                    len > pe - ps || (len == pe - ps && base.name < prev.name)
+                });
+                if better {
+                    best = Some((base, start, end));
+                }
             }
         }
         best
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{ItemBase, ItemBases};
+
+    fn find<'a>(bases: &[&str], name: &'a str) -> Option<(&'a str, usize)> {
+        let mut table = ItemBases::new();
+        for base in bases {
+            table.insert(ItemBase {
+                name: (*base).to_owned(),
+                ..ItemBase::default()
+            });
+        }
+        let (base, start, end) = table.find_in_name(name)?;
+        assert_eq!(base.name, name[start..end]);
+        Some((&name[start..end], start))
+    }
+
+    #[test]
+    fn longest_base_wins() {
+        let bases = ["Flask", "Life Flask", "Divine Life Flask"];
+        assert_eq!(
+            find(&bases, "Seething Divine Life Flask of Heat"),
+            Some(("Divine Life Flask", 9))
+        );
+    }
+
+    #[test]
+    fn equal_lengths_go_to_the_smallest_name() {
+        assert_eq!(find(&["Ruby", "Onyx"], "Ruby Onyx"), Some(("Onyx", 5)));
+        assert_eq!(find(&["Ruby", "Onyx"], "Onyx Ruby"), Some(("Onyx", 0)));
+        assert_eq!(find(&["abcd", "bcde"], "xbcde abcd"), Some(("abcd", 6)));
+    }
+
+    #[test]
+    fn repeated_base_gives_the_first_occurrence() {
+        assert_eq!(find(&["Ring"], "a Ring of Ring"), Some(("Ring", 2)));
+    }
+
+    #[test]
+    fn matches_inside_words_and_next_to_multibyte_text() {
+        assert_eq!(find(&["Ring"], "MaelströmRinger"), Some(("Ring", 10)));
+        assert_eq!(find(&["Ruby Ring"], "Ruby"), None);
+        assert_eq!(find(&[], "Ring"), None);
     }
 }

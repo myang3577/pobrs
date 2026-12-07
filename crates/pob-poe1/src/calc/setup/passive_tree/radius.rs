@@ -1,6 +1,7 @@
 //! Radius jewel effects on passive nodes (`buildModListForNode` and `buildModListForNodeList`
 //! in `Modules/CalcSetup.lua`).
 
+use std::cell::OnceCell;
 use std::collections::HashSet;
 
 use pob_core::build_xml::TreeSpec;
@@ -37,9 +38,9 @@ impl RadiusJewels {
         jewels: &[(u32, &ParsedItem)],
         spec: &TreeSpec,
         tree: &PassiveTreeData,
+        geometry: &OnceCell<TreeGeometry>,
         granted_nodes: &[&TreeNode],
     ) -> Self {
-        let mut geometry = None;
         let mut entries = Vec::new();
         let granted = granted_lines(tree, spec, granted_nodes);
         for &(socket, parsed) in jewels {
@@ -51,7 +52,7 @@ impl RadiusJewels {
                 .filter(|_| !funcs.is_empty())
                 .and_then(|label| jewel_ring(label, &lines))
             {
-                let geometry = geometry.get_or_insert_with(|| TreeGeometry::new(tree));
+                let geometry = geometry.get_or_init(|| TreeGeometry::new(tree));
                 let nodes = geometry.nodes_in_radius(tree, socket, ring);
                 entries.extend(funcs.into_iter().map(|func| Entry {
                     func,
@@ -65,7 +66,7 @@ impl RadiusJewels {
                 continue;
             }
             for (label, func) in &granted {
-                let geometry = geometry.get_or_insert_with(|| TreeGeometry::new(tree));
+                let geometry = geometry.get_or_init(|| TreeGeometry::new(tree));
                 let nodes = jewel_ring(label, &[])
                     .map_or_default(|ring| geometry.nodes_in_radius(tree, socket, ring));
                 entries.push(Entry {

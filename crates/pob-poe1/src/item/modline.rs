@@ -3,7 +3,9 @@
 
 use std::fmt::Write;
 
-use super::scan::{ValueRangeToken, find_value_ranges, rewrite_with, round, scan_number};
+use super::scan::{
+    ValueRangeToken, find_value_ranges, rewrite_with, round, scan_number, starts_number,
+};
 use super::text::spec_to_number;
 use super::types::ItemModTags;
 
@@ -111,26 +113,30 @@ pub(super) fn extract_brace_tags(line: &str, tags: &mut ItemModTags) -> (String,
 
 /// Removes ` (word)` suffixes and records known flags (`gsub(" %((%l+)%)")`).
 pub(super) fn strip_flag_suffixes(line: &str, tags: &mut ItemModTags) -> String {
-    rewrite_with(line, |s, i, _| {
-        let bytes = s.as_bytes();
-        if bytes[i] != b' ' || bytes.get(i + 1) != Some(&b'(') {
-            return None;
-        }
-        let word_len = bytes[i + 2..]
-            .iter()
-            .take_while(|b| b.is_ascii_lowercase())
-            .count();
-        if word_len == 0 || bytes.get(i + 2 + word_len) != Some(&b')') {
-            return None;
-        }
-        set_flag(tags, &s[i + 2..i + 2 + word_len]);
-        Some(i + word_len + 3)
-    })
+    rewrite_with(
+        line,
+        |b| b == b' ',
+        |s, i, _| {
+            let bytes = s.as_bytes();
+            if bytes.get(i + 1) != Some(&b'(') {
+                return None;
+            }
+            let word_len = bytes[i + 2..]
+                .iter()
+                .take_while(|b| b.is_ascii_lowercase())
+                .count();
+            if word_len == 0 || bytes.get(i + 2 + word_len) != Some(&b')') {
+                return None;
+            }
+            set_flag(tags, &s[i + 2..i + 2 + word_len]);
+            Some(i + word_len + 3)
+        },
+    )
 }
 
 /// Turns `10(10)` into `10` (fixed-value advanced copy form).
 pub(super) fn strip_fixed_base_values(line: &str) -> String {
-    rewrite_with(line, |s, i, out| {
+    rewrite_with(line, starts_number, |s, i, out| {
         let bytes = s.as_bytes();
         let end = scan_number(s, i).filter(|end| bytes.get(*end) == Some(&b'('))?;
         let inner_end = scan_number(s, end + 1).filter(|e| bytes.get(*e) == Some(&b')'))?;
@@ -141,18 +147,19 @@ pub(super) fn strip_fixed_base_values(line: &str) -> String {
 
 /// Removes balanced `(...)` groups that hold a dash but no digit, with their leading space.
 fn strip_enum_ranges(line: &str) -> String {
-    rewrite_with(line, |s, i, out| {
-        if s.as_bytes()[i] != b'(' {
-            return None;
-        }
-        let close = balanced_close(s.as_bytes(), i)?;
-        let group = &s[i..=close];
-        if !group.contains('-') || group.bytes().any(|b| b.is_ascii_digit()) {
-            return None;
-        }
-        out.truncate(out.trim_end().len());
-        Some(close + 1)
-    })
+    rewrite_with(
+        line,
+        |b| b == b'(',
+        |s, i, out| {
+            let close = balanced_close(s.as_bytes(), i)?;
+            let group = &s[i..=close];
+            if !group.contains('-') || group.bytes().any(|b| b.is_ascii_digit()) {
+                return None;
+            }
+            out.truncate(out.trim_end().len());
+            Some(close + 1)
+        },
+    )
 }
 
 /// Finds the matching `)` for the `(` at `open` (`%b()`).
