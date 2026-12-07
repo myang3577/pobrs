@@ -89,7 +89,10 @@ function ItemPool(props: ItemPoolProps): JSX.Element {
   const [craftOpen, setCraftOpen] = useState(false);
   const [affixOpen, setAffixOpen] = useState(false);
   const { runExclusive, saving: busy } = useExclusiveEdit();
-  const { actions, hoverDiff, slots, socketedIds, visible } = usePoolView(props, filter);
+  const { abyssalSlots, actions, hoverDiffs, slots, socketedIds, visible } = usePoolView(
+    props,
+    filter,
+  );
 
   return (
     <section aria-label="Item and jewel pool" className="item-pool">
@@ -121,8 +124,7 @@ function ItemPool(props: ItemPoolProps): JSX.Element {
       {visible.length === EMPTY_LENGTH && <p className="muted">No matching items in pool.</p>}
       <CardLayout
         raw={previewWhenIdle(actions.editingItem, actions.hoveredItem)}
-        deltas={hoverDiff?.deltas}
-        diffSlot={hoverDiff?.slot}
+        diffs={hoverDiffs}
       >
         <ul className="item-pool-list" aria-label="Pool items">
           {visible.map((item) => (
@@ -130,6 +132,7 @@ function ItemPool(props: ItemPoolProps): JSX.Element {
               key={item.id}
               item={item}
               slots={slots}
+              abyssalSlots={abyssalSlots}
               canEdit={props.canEdit && !busy}
               confirming={actions.confirmDeleteId === item.id}
               socketedIds={socketedIds}

@@ -1,24 +1,21 @@
 // Inline handlers and props are idiomatic React. Memoizing each one adds code, not speed.
 /* oxlint-disable react-perf/jsx-no-new-function-as-prop */
 
-// Indexes, zero, one, and geometry or format values read clearer as literals.
-/* oxlint-disable eslint/no-magic-numbers */
-
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
 import type { BaseItemOption, Game, UniqueItemOption } from "../../backend/types";
-import type { JSX, SyntheticEvent } from "react";
+import { useMemo, useState } from "react";
 import { BaseItemPicker } from "./base-picker/BaseItemPicker";
 import { ItemDiffBadges } from "./pool/ItemDiffBadges";
+import type { JSX } from "react";
 import type { PreviewEquipFn } from "./pool/use-item-diff-preview";
 import type { RankUniquesFn } from "./uniques/use-unique-ranking";
 import { SlotSelect } from "./SlotSelect";
 import { UniqueBrowser } from "./uniques/UniqueBrowser";
-import { slotsForGame } from "../../header/game-metadata";
+import { useEquipFormState } from "./editor-tools/equip-form-state";
 import { useGameList } from "../use-game-list";
-import { useItemDiffPreview } from "./pool/use-item-diff-preview";
-import { useState } from "react";
+import { useItemDiffSections } from "./pool/use-item-diff-preview";
 
 interface EquipCustomItemFormProps {
   readonly buildRevision: number;
@@ -34,13 +31,6 @@ interface EquipCustomItemFormProps {
   readonly onRankUniques?: RankUniquesFn | undefined;
 }
 
-function resolveSlot(slots: readonly string[], current: string): string {
-  if (slots.includes(current)) {
-    return current;
-  }
-  return slots[0] ?? "Weapon 1";
-}
-
 function whenEditable<TValue>(canEdit: boolean, value: TValue | undefined): TValue | undefined {
   if (!canEdit) {
     return undefined;
@@ -48,77 +38,31 @@ function whenEditable<TValue>(canEdit: boolean, value: TValue | undefined): TVal
   return value;
 }
 
-function pickNotice(slots: readonly string[], defaultSlot: string | null): string | undefined {
-  if (defaultSlot !== null && slots.includes(defaultSlot)) {
-    return undefined;
-  }
-  return "This item has no default slot. Choose a slot before you equip it.";
+/** Feedback of the clipboard shortcuts and of the last picked item. */
+function renderFormStatus(
+  clipboardStatus: string | undefined,
+  notice: string | undefined,
+): JSX.Element {
+  return (
+    <>
+      {clipboardStatus !== undefined && (
+        <p className="muted item-clipboard-status" role="status" aria-label="Item clipboard status">
+          {clipboardStatus}
+        </p>
+      )}
+      {notice !== undefined && (
+        <p className="muted" role="status">
+          {notice}
+        </p>
+      )}
+    </>
+  );
 }
 
-interface EquipFormState {
-  readonly effectiveSlot: string;
-  readonly notice: string | undefined;
-  readonly rawText: string;
-  readonly slots: readonly string[];
-  readonly setRawText: (text: string) => void;
-  readonly handleDirectEquip: (slot: string, rawText: string) => Promise<boolean>;
-  readonly handleSlotChange: (slot: string) => void;
-  readonly handlePick: (text: string, defaultSlot: string | null) => void;
-  readonly handleSubmit: (event: SyntheticEvent) => Promise<void>;
-}
-
-function useEquipFormState(
-  options: Pick<EquipCustomItemFormProps, "canEdit" | "game" | "onEquip" | "onEquipped">,
-): EquipFormState {
-  const { canEdit, game, onEquip, onEquipped } = options;
-  const slots = slotsForGame(game);
-  const [slot, setSlot] = useState(slots[0] ?? "Weapon 1");
-  const [rawText, setRawText] = useState("");
-  const [notice, setNotice] = useState<string>();
-  const effectiveSlot = resolveSlot(slots, slot);
-
-  function handlePick(text: string, defaultSlot: string | null): void {
-    setRawText(text);
-    setNotice(pickNotice(slots, defaultSlot));
-    if (defaultSlot !== null && slots.includes(defaultSlot)) {
-      setSlot(defaultSlot);
-    }
-  }
-
-  async function handleDirectEquip(targetSlot: string, text: string): Promise<boolean> {
-    if (!canEdit) {
-      return false;
-    }
-    const ok = await onEquip(targetSlot, text);
-    if (ok) {
-      onEquipped(targetSlot);
-    }
-    return ok;
-  }
-
-  async function handleSubmit(event: SyntheticEvent): Promise<void> {
-    event.preventDefault();
-    if (canEdit && rawText.trim() !== "" && (await onEquip(effectiveSlot, rawText))) {
-      onEquipped(effectiveSlot);
-      setRawText("");
-      setNotice(undefined);
-    }
-  }
-
-  return {
-    effectiveSlot,
-    handleDirectEquip,
-    handlePick,
-    handleSlotChange: setSlot,
-    handleSubmit,
-    notice,
-    rawText,
-    setRawText,
-    slots,
-  };
-}
-
-/** Panel for pasting raw Path of Exile item text and equipping it into a chosen slot. */
+/**
+ * Panel for pasting raw Path of Exile item text and equipping it into a chosen slot. Pasting item
+ * text anywhere on the Items tab outside a text field fills it in.
+ */
 function EquipCustomItemForm({
   buildRevision,
   game,
@@ -138,11 +82,15 @@ function EquipCustomItemForm({
   const activePreview = whenEditable(canEdit, onPreviewEquip);
   const activeDirectEquip = whenEditable(canEdit, form.handleDirectEquip);
   const activeAddToPool = whenEditable(canEdit, onAddToPool);
-  const formDiff = useItemDiffPreview(activePreview, {
+  const formDiffs = useItemDiffSections(activePreview, {
     rawText: form.rawText,
     revision: buildRevision,
-    slot: form.effectiveSlot,
+    slots: [form.effectiveSlot],
   });
+  const baseDiffPreview = useMemo(
+    () => ({ buildRevision, game, onPreviewEquip: activePreview }),
+    [activePreview, buildRevision, game],
+  );
 
   return (
     <form
@@ -163,11 +111,7 @@ function EquipCustomItemForm({
           Equip
         </button>
       </div>
-      {form.notice !== undefined && (
-        <p className="muted" role="status">
-          {form.notice}
-        </p>
-      )}
+      {renderFormStatus(form.clipboardStatus, form.notice)}
       <button
         type="button"
         aria-expanded={creating}
@@ -181,6 +125,7 @@ function EquipCustomItemForm({
       {creating && (
         <BaseItemPicker
           bases={bases}
+          diffPreview={baseDiffPreview}
           onPick={form.handlePick}
           onDirectEquip={activeDirectEquip}
           onAddToPool={activeAddToPool}
@@ -211,9 +156,7 @@ function EquipCustomItemForm({
           }}
         />
       </label>
-      {formDiff !== undefined && formDiff.deltas.length > 0 && (
-        <ItemDiffBadges deltas={formDiff.deltas} slot={formDiff.slot} />
-      )}
+      <ItemDiffBadges diffs={formDiffs} />
     </form>
   );
 }

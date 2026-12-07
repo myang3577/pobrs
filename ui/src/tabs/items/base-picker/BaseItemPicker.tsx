@@ -7,9 +7,9 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import { RARITIES, filterBases, itemTemplate, itemTypesOf } from "./base-items";
+import type { BaseItemOption, Game } from "../../../backend/types";
+import { RARITIES, baseCompareSlots, filterBases, itemTemplate, itemTypesOf } from "./base-items";
 import { useMemo, useState } from "react";
-import type { BaseItemOption } from "../../../backend/types";
 import { CardLayout } from "../card/CardLayout";
 import type { GameList } from "../../use-game-list";
 import type { JSX } from "react";
@@ -17,13 +17,18 @@ import { PickerNotice } from "../PickerNotice";
 import { PickerRowActions } from "../card/PickerRowActions";
 import type { PickerRowActionsProps } from "../card/PickerRowActions";
 import { PreviewButton } from "../card/PreviewButton";
+import type { PreviewEquipFn } from "../pool/use-item-diff-preview";
 import type { Rarity } from "./base-items";
 import { TypeSelect } from "../TypeSelect";
+import { useItemDiffSections } from "../pool/use-item-diff-preview";
 
 const MAX_SHOWN = 100;
+const NO_REVISION = 0;
 
 interface BaseItemPickerProps extends Pick<PickerRowActionsProps, "onAddToPool" | "onDirectEquip"> {
   readonly bases: GameList<BaseItemOption>;
+  /** Stat diff previews of the hovered base. Without it, the card shows no diffs. */
+  readonly diffPreview?: BaseDiffPreview | undefined;
   /** Called with the item text and the default slot of the chosen base. */
   readonly onPick: (rawText: string, slot: string | null) => void;
 }
@@ -33,9 +38,41 @@ function describe(base: BaseItemOption): string {
   return `${base.name} (${detail}, level ${base.req_level})`;
 }
 
-/** Searchable list of base items. Choosing one creates the item text of a new item. */
+interface BaseDiffPreview {
+  readonly buildRevision: number;
+  readonly game: Game;
+  readonly onPreviewEquip: PreviewEquipFn | undefined;
+}
+
+/** Item text and multi-slot stat diffs of the previewed base. */
+function useBasePreview(
+  previewed: BaseItemOption | undefined,
+  rarity: Rarity,
+  diffPreview: BaseDiffPreview | undefined,
+): {
+  readonly raw: string | undefined;
+  readonly diffs: ReturnType<typeof useItemDiffSections>;
+} {
+  const raw = previewed && itemTemplate(previewed, rarity);
+  let slots: readonly string[] = [];
+  if (previewed !== undefined && diffPreview !== undefined) {
+    slots = baseCompareSlots(diffPreview.game, previewed);
+  }
+  const diffs = useItemDiffSections(diffPreview?.onPreviewEquip, {
+    rawText: raw,
+    revision: diffPreview?.buildRevision ?? NO_REVISION,
+    slots,
+  });
+  return { diffs, raw };
+}
+
+/**
+ * Searchable list of base items. Choosing one creates the item text of a new item. Hover or
+ * focus shows the item card with stat diffs for its matching slots.
+ */
 function BaseItemPicker({
   bases,
+  diffPreview,
   onPick,
   onDirectEquip,
   onAddToPool,
@@ -49,6 +86,7 @@ function BaseItemPicker({
     () => filterBases(bases.items, query, itemType),
     [bases, query, itemType],
   );
+  const preview = useBasePreview(previewed, rarity, diffPreview);
   return (
     <div className="base-item-picker">
       <div className="form-row">
@@ -85,7 +123,7 @@ function BaseItemPicker({
       {bases.items.length > 0 && matches.length === 0 && (
         <p className="muted">No matching bases.</p>
       )}
-      <CardLayout raw={previewed && itemTemplate(previewed, rarity)}>
+      <CardLayout raw={preview.raw} diffs={preview.diffs}>
         <ul className="base-item-list" aria-label="Base items">
           {matches.slice(0, MAX_SHOWN).map((base) => {
             const template = itemTemplate(base, rarity);
@@ -93,6 +131,7 @@ function BaseItemPicker({
               <li key={base.name} className="picker-row">
                 <PreviewButton
                   label={describe(base)}
+                  copyText={template}
                   onPick={() => {
                     onPick(template, base.default_slot);
                   }}

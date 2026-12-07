@@ -14,7 +14,7 @@ import {
 import { ItemPool } from "./ItemPool";
 import { compatibleSlotsForItem } from "../../../header/item-slots";
 import { createDeferred } from "../../../testing/test-support";
-import { inferPoolPreviewSlot } from "./pool-slot";
+import { poolPreviewSlots } from "./pool-slot";
 import { slotsForGame } from "../../../header/game-metadata";
 
 interface PoolItemSpec {
@@ -82,7 +82,7 @@ function renderPool(
 }
 
 describe("pool slot filtering, PoE 2 preview slots, and row guards", () => {
-  it("infers PoE 2 Sceptre, Quarterstaff, Talisman, and free Ring preview slots", () => {
+  it("compares PoE 2 Sceptre, Quarterstaff, Talisman, and both rings with free rings first", () => {
     const slots = slotsForGame("poe2");
     const sceptre = makePoolItem({
       game: "poe2",
@@ -106,11 +106,11 @@ describe("pool slot filtering, PoE 2 preview slots, and row guards", () => {
     });
 
     expect([
-      inferPoolPreviewSlot(sceptre, { game: "poe2", occupiedSlots: new Set(), slots }),
-      inferPoolPreviewSlot(qstaff, { game: "poe2", occupiedSlots: new Set(), slots }),
-      inferPoolPreviewSlot(talisman, { game: "poe2", occupiedSlots: new Set(), slots }),
-      inferPoolPreviewSlot(ring, { game: "poe2", occupiedSlots: new Set(["Ring 1"]), slots }),
-    ]).toStrictEqual(["Weapon 2", "Weapon 1", "Weapon 1", "Ring 2"]);
+      poolPreviewSlots(sceptre, { game: "poe2", occupiedSlots: new Set(), slots }),
+      poolPreviewSlots(qstaff, { game: "poe2", occupiedSlots: new Set(), slots }),
+      poolPreviewSlots(talisman, { game: "poe2", occupiedSlots: new Set(), slots }),
+      poolPreviewSlots(ring, { game: "poe2", occupiedSlots: new Set(["Ring 1"]), slots }),
+    ]).toStrictEqual([["Weapon 2"], ["Weapon 1"], ["Weapon 1"], ["Ring 2", "Ring 1"]]);
   });
 
   it("restricts Equip to… options to compatible slots and clears hover card on leave", () => {

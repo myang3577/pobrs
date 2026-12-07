@@ -2,16 +2,23 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
 import type { BuildItemView, Game, TreeJewelSocketView } from "../../../backend/types";
+import { MAX_COMPARE_SLOTS, isOptionalCompareSlot } from "../card/slot-diff";
+import { abyssalSocketsByParent, parseAbyssalSocketSlot } from "../doll/abyssal-sockets";
 import { compatibleSlotsForItem } from "../../../header/item-slots";
 import { slotsForGame } from "../../../header/game-metadata";
 
 const EMPTY_LENGTH = 0;
-const FIRST_SLOT = 0;
+const FIRST = 0;
+const NO_SLOTS: readonly string[] = [];
+const NO_OCCUPIED: ReadonlySet<string> = new Set();
+const ABYSS_JEWEL_BASE = /\bEye Jewel$/u;
 
 interface PreviewSlotContext {
   readonly game?: Game | undefined;
   readonly occupiedSlots?: ReadonlySet<string> | undefined;
   readonly slots: readonly string[];
+  /** Abyssal socket slots of the equipped gear. Abyss jewels compare against them. */
+  readonly abyssalSlots?: readonly string[] | undefined;
 }
 
 function candidateSlotsOf(item: BuildItemView, ctx: PreviewSlotContext): readonly string[] {
@@ -29,40 +36,83 @@ function candidateSlotsOf(item: BuildItemView, ctx: PreviewSlotContext): readonl
   return [];
 }
 
-function preferredSlotOf(
-  compatible: readonly string[],
-  occupiedSlots?: ReadonlySet<string>,
-): string | undefined {
-  const primary = compatible.filter((slot) => !slot.endsWith(" Swap"));
-  let pool = compatible;
-  if (primary.length > EMPTY_LENGTH) {
-    pool = primary;
-  }
-  if (occupiedSlots !== undefined) {
-    const freeSlot = pool.find((slot) => !occupiedSlots.has(slot));
-    if (freeSlot !== undefined) {
-      return freeSlot;
-    }
-  }
-  return pool[FIRST_SLOT];
+/** Whether a pool item is an abyss jewel, which sockets into gear abyssal sockets. */
+function isAbyssJewel(item: BuildItemView): boolean {
+  return item.is_jewel && ABYSS_JEWEL_BASE.test(item.craft_state.base_name);
 }
 
-/** Infers an equipment slot for hovering a non-jewel pool item to compute stat-diff previews. */
-function inferPoolPreviewSlot(
+/** Slots shown by default: no inactive weapon set and no optional ring unless it is in use. */
+function isShownCompareSlot(slot: string, occupied: ReadonlySet<string>): boolean {
+  const parent = parseAbyssalSocketSlot(slot)?.parent ?? slot;
+  return !isOptionalCompareSlot(parent) || (occupied.has(slot) && !parent.endsWith(" Swap"));
+}
+
+function previewCandidatesOf(item: BuildItemView, ctx: PreviewSlotContext): readonly string[] {
+  if (isAbyssJewel(item)) {
+    return ctx.abyssalSlots ?? NO_SLOTS;
+  }
+  if (item.is_jewel) {
+    return NO_SLOTS;
+  }
+  return candidateSlotsOf(item, ctx);
+}
+
+/**
+ * Slots to compare when hovering a pool item, like PoB's item tooltip: every shown slot that
+ * accepts it except its own slot, empty slots first, capped at {@link MAX_COMPARE_SLOTS}.
+ * Abyss jewels compare against the abyssal sockets of the equipped gear.
+ */
+function poolPreviewSlots(
   item: BuildItemView | undefined,
   ctx: PreviewSlotContext,
-): string | undefined {
-  if (item === undefined || item.is_jewel) {
-    return undefined;
+): readonly string[] {
+  if (item === undefined) {
+    return NO_SLOTS;
   }
-  const compatible = candidateSlotsOf(item, ctx);
-  if (compatible.length === EMPTY_LENGTH) {
-    return undefined;
+  const occupied = ctx.occupiedSlots ?? NO_OCCUPIED;
+  const shown = previewCandidatesOf(item, ctx).filter(
+    (slot) => slot !== item.equipped_slot && isShownCompareSlot(slot, occupied),
+  );
+  const empty = shown.filter((slot) => !occupied.has(slot));
+  const filled = shown.filter((slot) => occupied.has(slot));
+  return [...empty, ...filled].slice(FIRST, MAX_COMPARE_SLOTS);
+}
+
+/** Slots that the row's `Equip to…` selector offers for a pool item. */
+function rowEquipSlots(
+  item: BuildItemView,
+  slots: readonly string[],
+  abyssalSlots: readonly string[],
+): readonly string[] {
+  if (isAbyssJewel(item)) {
+    return abyssalSlots;
   }
-  if (item.equipped_slot !== null && compatible.includes(item.equipped_slot)) {
-    return undefined;
+  if (item.is_jewel) {
+    return NO_SLOTS;
   }
-  return preferredSlotOf(compatible, ctx.occupiedSlots);
+  return item.compatible_slots.filter((slot) => slots.includes(slot));
+}
+
+/** Abyssal socket slots of the gear equipped in the active item set. */
+function collectAbyssalSlots(game: Game, allItems: readonly BuildItemView[]): readonly string[] {
+  const equipped = allItems.flatMap((item) => {
+    if (item.equipped_slot === null) {
+      return [];
+    }
+    return [{ raw: item.raw, slot: item.equipped_slot }];
+  });
+  return [...abyssalSocketsByParent(game, equipped).values()].flat();
+}
+
+/** Titles of the equipped items by slot, for `(replacing …)` diff headings. */
+function collectEquippedTitles(allItems: readonly BuildItemView[]): ReadonlyMap<string, string> {
+  const titles = new Map<string, string>();
+  for (const item of allItems) {
+    if (item.equipped_slot !== null) {
+      titles.set(item.equipped_slot, item.title);
+    }
+  }
+  return titles;
 }
 
 /** Set of currently equipped slots across all items in the build. */
@@ -115,11 +165,14 @@ function poolSlotsForGame(game: Game): readonly string[] {
 }
 
 export {
+  collectAbyssalSlots,
+  collectEquippedTitles,
   collectOccupiedSlots,
   collectSocketedIds,
-  inferPoolPreviewSlot,
   isItemInUse,
   matchesPoolFilter,
+  poolPreviewSlots,
   poolSlotsForGame,
+  rowEquipSlots,
 };
 export type { PoolFilter };

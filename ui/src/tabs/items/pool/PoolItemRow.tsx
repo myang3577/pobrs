@@ -42,6 +42,7 @@ function setsBadgeOf(item: BuildItemView): string | undefined {
 function PoolItemRow({
   item,
   slots,
+  abyssalSlots,
   canEdit,
   confirming,
   socketedIds,
@@ -60,6 +61,7 @@ function PoolItemRow({
       <div className="item-pool-info">
         <PreviewButton
           label={item.title}
+          copyText={item.raw}
           onPick={() => {
             if (canEdit) {
               onEdit(item.id);
@@ -77,6 +79,7 @@ function PoolItemRow({
       <PoolRowActions
         item={item}
         slots={slots}
+        abyssalSlots={abyssalSlots}
         canEdit={canEdit}
         confirming={confirming}
         onEdit={onEdit}

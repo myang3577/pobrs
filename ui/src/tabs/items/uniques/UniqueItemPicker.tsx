@@ -8,6 +8,7 @@ import {
   effectiveUniqueSlot,
   filterUniques,
   inferUniqueRankSlot,
+  uniqueCompareSlots,
   uniqueTypesOf,
 } from "./unique-items";
 import { useMemo, useState } from "react";
@@ -21,7 +22,7 @@ import { UniqueFilterBar } from "./UniqueFilterBar";
 import type { UniqueFilterState } from "./UniqueFilterBar";
 import { UniquePickerRow } from "./UniquePickerRow";
 import type { UniqueRowData } from "./UniquePickerRow";
-import { useItemDiffPreview } from "../pool/use-item-diff-preview";
+import { useItemDiffSections } from "../pool/use-item-diff-preview";
 import { useUniqueRanking } from "./use-unique-ranking";
 
 const MAX_SHOWN = 100;
@@ -63,17 +64,6 @@ function displayedRowsOf(
   return matches;
 }
 
-function previewSlotOf(
-  game: Game,
-  targetSlot: string,
-  preview: UniqueRowData | undefined,
-): string | undefined {
-  if (preview === undefined) {
-    return undefined;
-  }
-  return effectiveUniqueSlot(game, targetSlot, preview.default_slot) ?? undefined;
-}
-
 const INITIAL_FILTER: UniqueFilterState = {
   itemType: "",
   query: "",
@@ -83,8 +73,8 @@ const INITIAL_FILTER: UniqueFilterState = {
 };
 
 /**
- * Searchable unique browser with target-slot override, direct Equip / + Pool actions,
- * hover stat-diff preview, and opt-in stat-impact ranking.
+ * Searchable unique browser with target-slot override, direct Equip / + Pool / Copy actions,
+ * multi-slot hover stat-diff preview, and opt-in stat-impact ranking.
  */
 function UniqueItemPicker({
   buildRevision,
@@ -119,10 +109,10 @@ function UniqueItemPicker({
     stat: filter.rankStat,
   });
   const rows = displayedRowsOf(filter.rankEnabled, ranking.result, matches);
-  const diff = useItemDiffPreview(onPreviewEquip, {
+  const diffs = useItemDiffSections(onPreviewEquip, {
     rawText: preview?.raw,
     revision: buildRevision,
-    slot: previewSlotOf(game, filter.targetSlot, preview),
+    slots: uniqueCompareSlots(game, filter.targetSlot, preview),
   });
 
   return (
@@ -144,7 +134,7 @@ function UniqueItemPicker({
       {uniques.items.length > 0 && rows.length === 0 && !ranking.loading && (
         <p className="muted">No matching uniques.</p>
       )}
-      <CardLayout raw={preview?.raw} deltas={diff?.deltas} diffSlot={diff?.slot}>
+      <CardLayout raw={preview?.raw} diffs={diffs}>
         <ul className="base-item-list" aria-label="Unique items">
           {rows.slice(0, MAX_SHOWN).map((row) => {
             const equipSlot = effectiveUniqueSlot(game, filter.targetSlot, row.default_slot);

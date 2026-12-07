@@ -56,6 +56,7 @@ function UniquePickerRow({
     <li className="picker-row">
       <PreviewButton
         label={`${row.name} (${row.base_name}, ${row.item_type})`}
+        copyText={row.raw}
         onPick={onPick}
         onPreview={onPreview}
       />
