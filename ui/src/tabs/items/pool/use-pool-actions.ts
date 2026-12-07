@@ -3,15 +3,17 @@
 
 import type { BuildItemView, Game, TreeJewelSocketView } from "../../../backend/types";
 import {
+  collectAbyssalSlots,
+  collectEquippedTitles,
   collectOccupiedSlots,
   collectSocketedIds,
-  inferPoolPreviewSlot,
   isItemInUse,
   matchesPoolFilter,
+  poolPreviewSlots,
   poolSlotsForGame,
 } from "./pool-slot";
 import type { PreviewEquipFn } from "./use-item-diff-preview";
-import { useItemDiffPreview } from "./use-item-diff-preview";
+import { useItemDiffSections } from "./use-item-diff-preview";
 import { useState } from "react";
 
 type PoolFilterKind = "all" | "jewels" | "unequipped";
@@ -136,13 +138,17 @@ interface PoolViewInput {
   readonly onPreviewEquip?: PreviewEquipFn | undefined;
 }
 
-/** Derives filtered pool items, selection actions, and hover stat-diff previews for `ItemPool`. */
+/**
+ * Derives filtered pool items, selection actions, abyssal socket slots, and multi-slot hover
+ * stat-diff previews for `ItemPool`.
+ */
 function usePoolView(
   props: PoolViewInput,
   filter: PoolFilterKind,
 ): {
+  readonly abyssalSlots: readonly string[];
   readonly actions: PoolActions;
-  readonly hoverDiff: ReturnType<typeof useItemDiffPreview>;
+  readonly hoverDiffs: ReturnType<typeof useItemDiffSections>;
   readonly slots: readonly string[];
   readonly socketedIds: ReadonlySet<number>;
   readonly visible: readonly BuildItemView[];
@@ -152,16 +158,19 @@ function usePoolView(
   const socketedIds = collectSocketedIds(jewelSockets);
   const visible = allItems.filter((item) => matchesPoolFilter(item, filter, socketedIds));
   const actions = usePoolActions(allItems, socketedIds, onDeleteItem);
-  const hoverDiff = useItemDiffPreview(previewHandlerWhenEditable(canEdit, onPreviewEquip), {
+  const abyssalSlots = collectAbyssalSlots(game, allItems);
+  const hoverDiffs = useItemDiffSections(previewHandlerWhenEditable(canEdit, onPreviewEquip), {
     rawText: actions.hoveredItem?.raw,
+    replaced: collectEquippedTitles(allItems),
     revision: props.buildRevision ?? INITIAL_REVISION,
-    slot: inferPoolPreviewSlot(actions.hoveredItem, {
+    slots: poolPreviewSlots(actions.hoveredItem, {
+      abyssalSlots,
       game,
       occupiedSlots: collectOccupiedSlots(allItems),
       slots,
     }),
   });
-  return { actions, hoverDiff, slots, socketedIds, visible };
+  return { abyssalSlots, actions, hoverDiffs, slots, socketedIds, visible };
 }
 
 export { usePoolView };

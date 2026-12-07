@@ -1,0 +1,122 @@
+// Test bodies read as one sequence of user steps.
+
+// Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
+
+import {
+  POE1_XML,
+  importBuild,
+  loadData,
+  openTab,
+  renderApp,
+} from "../../../../testing/test-support";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { fireEvent, screen, within } from "@testing-library/react";
+import type { Mock } from "vitest";
+import { looksLikeItemText } from "./item-clipboard";
+
+const RING_RAW = "Rarity: RARE\nDoom Bite\nSteel Ring\n+10 to Strength";
+const JEWEL_RAW = "Rarity: RARE\nBrood Eye\nCobalt Jewel\n+25 to Strength";
+
+async function openItemsTab(): Promise<void> {
+  await renderApp();
+  await loadData("PoE 1");
+  await importBuild(POE1_XML);
+  openTab("Items");
+}
+
+function stubClipboard(): Mock<(text: string) => Promise<void>> {
+  const clipboard = { writeText: vi.fn<(text: string) => Promise<void>>().mockResolvedValue() };
+  Reflect.defineProperty(navigator, "clipboard", { configurable: true, value: clipboard });
+  return clipboard.writeText;
+}
+
+function pasteText(target: Element, text: string): void {
+  fireEvent.paste(target, { clipboardData: { getData: () => text } });
+}
+
+function clipboardStatus(): string | null {
+  return screen.getByLabelText("Item clipboard status").textContent;
+}
+
+function customItemText(): string {
+  return screen.getByLabelText<HTMLTextAreaElement>("Custom item text").value;
+}
+
+afterEach(() => {
+  Reflect.deleteProperty(navigator, "clipboard");
+});
+
+describe("items tab clipboard copy and paste", () => {
+  it("detects Path of Exile item text", () => {
+    expect(
+      [
+        "Rarity: RARE\nTitan Cord\nLeather Belt",
+        "Item Class: Belts\nRarity: Rare\nTitan Cord",
+        "Titan Cord\n--------\nLeather Belt",
+        "Rarity: RARE",
+        "just some\nwords",
+      ].map((text) => looksLikeItemText(text)),
+    ).toStrictEqual([true, true, true, false, false]);
+  });
+
+  it("fills the custom item form from a paste outside text fields and picks its slot", async () => {
+    await openItemsTab();
+    pasteText(document.body, "Rarity: RARE\r\nTitan Cord\r\nLeather Belt\r\n+60 to maximum Life");
+
+    expect(customItemText()).toBe("Rarity: RARE\nTitan Cord\nLeather Belt\n+60 to maximum Life");
+    expect(screen.getByLabelText<HTMLSelectElement>("Item slot").value).toBe("Belt");
+    expect(clipboardStatus()).toBe("Pasted item: Titan Cord");
+  });
+
+  it("rejects pasted text that is not an item and keeps native paste in text fields", async () => {
+    await openItemsTab();
+    pasteText(document.body, "just some\nwords");
+    expect(clipboardStatus()).toBe("Pasted text is not a Path of Exile item.");
+
+    pasteText(screen.getByLabelText("Pool item text"), "Rarity: RARE\nTitan Cord\nLeather Belt");
+    expect(customItemText()).toBe("");
+    expect(clipboardStatus()).toBe("Pasted text is not a Path of Exile item.");
+  });
+
+  it("copies the selected equipped item, then the hovered pool item, with Ctrl/Cmd+C", async () => {
+    const writeText = stubClipboard();
+    await openItemsTab();
+
+    fireEvent.keyDown(document.body, { ctrlKey: true, key: "c" });
+    await vi.waitFor(() => {
+      expect(writeText).toHaveBeenLastCalledWith(RING_RAW);
+    });
+
+    const pool = screen.getByRole("region", { name: "Item and jewel pool" });
+    fireEvent.mouseEnter(within(pool).getByRole("button", { name: "Brood Eye — Cobalt Jewel" }));
+    fireEvent.keyDown(document.body, { key: "c", metaKey: true });
+    await vi.waitFor(() => {
+      expect(clipboardStatus()).toBe("Copied item: Brood Eye");
+    });
+    expect(writeText).toHaveBeenLastCalledWith(JEWEL_RAW);
+  });
+
+  it("keeps native copy in text fields", async () => {
+    const writeText = stubClipboard();
+    await openItemsTab();
+
+    fireEvent.keyDown(screen.getByLabelText("Custom item text"), { ctrlKey: true, key: "c" });
+    expect(writeText).not.toHaveBeenCalled();
+  });
+
+  it("copies item text with the Copy buttons of the editor and the pool", async () => {
+    const writeText = stubClipboard();
+    await openItemsTab();
+
+    fireEvent.click(screen.getByRole("button", { name: "Copy Ring 1 item text" }));
+    await vi.waitFor(() => {
+      expect(writeText).toHaveBeenLastCalledWith(RING_RAW);
+    });
+    fireEvent.click(
+      screen.getByRole("button", { name: "Copy Brood Eye — Cobalt Jewel item text" }),
+    );
+    await vi.waitFor(() => {
+      expect(writeText).toHaveBeenLastCalledWith(JEWEL_RAW);
+    });
+  });
+});

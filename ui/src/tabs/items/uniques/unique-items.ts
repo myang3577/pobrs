@@ -2,6 +2,7 @@
 /* oxlint-disable eslint/no-magic-numbers, unicorn/no-null */
 
 import type { Game, ItemRankStat, UniqueItemOption } from "../../../backend/types";
+import { pickerCompareSlots } from "../card/slot-diff";
 import { slotsForGame } from "../../../header/game-metadata";
 
 const ITEM_RANK_STATS: readonly ItemRankStat[] = ["combined_dps", "full_dps", "life", "es", "ehp"];
@@ -58,7 +59,10 @@ function matchesWeaponSlot(game: Game, normalized: string, itemType: string): bo
   );
 }
 
-function matchesFlaskSlot(game: Game, normalized: string, unique: UniqueItemOption): boolean {
+/** The fields of a catalog unique or base item that decide which slots accept it. */
+type CatalogSlotItem = Pick<UniqueItemOption, "base_name" | "item_type">;
+
+function matchesFlaskSlot(game: Game, normalized: string, unique: CatalogSlotItem): boolean {
   if (game === "poe2" && normalized === "Flask 1") {
     return unique.item_type === "Flask" && unique.base_name.endsWith("Life Flask");
   }
@@ -68,7 +72,7 @@ function matchesFlaskSlot(game: Game, normalized: string, unique: UniqueItemOpti
   return unique.item_type === "Flask" || unique.item_type === "Tincture";
 }
 
-function matchesPrefixSlot(game: Game, normalized: string, unique: UniqueItemOption): boolean {
+function matchesPrefixSlot(game: Game, normalized: string, unique: CatalogSlotItem): boolean {
   if (normalized.startsWith("Ring ")) {
     return unique.item_type === "Ring";
   }
@@ -84,8 +88,8 @@ function matchesPrefixSlot(game: Game, normalized: string, unique: UniqueItemOpt
   return unique.item_type === normalized;
 }
 
-/** Whether a catalog unique can be placed in `slot` (or `"Jewel"` for tree jewels). */
-function uniqueMatchesSlot(game: Game, slot: string, unique: UniqueItemOption): boolean {
+/** Whether a catalog unique or base can be placed in `slot` (or `"Jewel"` for tree jewels). */
+function catalogItemMatchesSlot(game: Game, slot: string, unique: CatalogSlotItem): boolean {
   if (slot === "") {
     return true;
   }
@@ -120,7 +124,7 @@ function filterUniques(
   const { game, itemType, slot = "" } = filter;
   return uniques.filter(
     (unique) =>
-      (game === undefined || uniqueMatchesSlot(game, slot, unique)) &&
+      (game === undefined || catalogItemMatchesSlot(game, slot, unique)) &&
       (itemType === "" || unique.item_type === itemType) &&
       (needle === "" ||
         unique.name.toLowerCase().includes(needle) ||
@@ -149,6 +153,33 @@ function effectiveUniqueSlot(
   return defaultSlot;
 }
 
+/** The fields of a unique that pick its comparison slots. */
+type UniqueSlotSource = Pick<UniqueItemOption, "base_name" | "default_slot" | "item_type">;
+
+/**
+ * Slots to compare for a previewed unique: the target slot override, else the default slot and
+ * its sibling slots, such as both rings.
+ */
+function uniqueCompareSlots(
+  game: Game,
+  targetSlot: string,
+  unique: UniqueSlotSource | undefined,
+): readonly string[] {
+  if (unique === undefined) {
+    return [];
+  }
+  const slot = effectiveUniqueSlot(game, targetSlot, unique.default_slot);
+  if (slot === null) {
+    return [];
+  }
+  if (slot !== unique.default_slot) {
+    return [slot];
+  }
+  return pickerCompareSlots(game, slot, (candidate) =>
+    catalogItemMatchesSlot(game, candidate, unique),
+  );
+}
+
 /** Infers the ranking target slot from an explicit override or a single-slot match set. */
 function inferUniqueRankSlot(
   game: Game,
@@ -173,8 +204,10 @@ function inferUniqueRankSlot(
 export {
   ITEM_RANK_STATS,
   ITEM_RANK_STAT_LABELS,
+  catalogItemMatchesSlot,
   effectiveUniqueSlot,
   filterUniques,
   inferUniqueRankSlot,
+  uniqueCompareSlots,
   uniqueTypesOf,
 };

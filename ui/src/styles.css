@@ -2138,3 +2138,60 @@ button.danger {
 .stat-row[data-resist="true"][data-tone="chaos"] dt {
   color: var(--stat-chaos);
 }
+
+.doll-cell {
+  position: relative;
+  display: flex;
+  min-width: 0;
+}
+
+.doll-cell > .doll-slot {
+  flex: 1;
+}
+
+.doll-strip .doll-cell {
+  flex: 1 1 70px;
+  min-height: 44px;
+}
+
+.doll-abyssal-sockets {
+  position: absolute;
+  right: 2px;
+  bottom: 2px;
+  display: flex;
+  gap: 2px;
+}
+
+.doll-abyssal-socket {
+  width: 14px;
+  height: 14px;
+  padding: 0;
+  border: 1px solid #6b7a8f;
+  border-radius: 50%;
+  font-size: 8px;
+  line-height: 1;
+}
+
+.doll-abyssal-socket-empty {
+  background: transparent;
+  border-style: dashed;
+  color: var(--muted, #888);
+}
+
+.doll-abyssal-socket-filled {
+  background: #3d4f66;
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.doll-abyssal-socket[aria-pressed="true"] {
+  outline: 1px solid var(--accent);
+}
+
+.item-diff-section + .item-diff-section {
+  margin-top: 0.35rem;
+}
+
+.item-clipboard-status {
+  margin: 0.25rem 0;
+}

@@ -10,11 +10,12 @@ import {
   resolveItemHeaderArt,
 } from "../../../assets/ui-art/resolvers/item-art";
 import { ItemDiffBadges } from "../pool/ItemDiffBadges";
+import type { ItemSlotDiff } from "./slot-diff";
 import type { JSX } from "react";
 import { ModBlock } from "./ModBlock";
 import { RaritySeparator } from "../../../assets/ui-art/RaritySeparator";
-import type { StatDelta } from "../../../backend/types";
 import { ThreeSliceHeader } from "../../../assets/ui-art/ThreeSliceHeader";
+import { hasDiffs } from "./slot-diff";
 import { parseItemDisplay } from "./item-display";
 import { useAssetManifest } from "../../../assets/ui-art/resolvers/asset-context-state";
 import { useMemo } from "react";
@@ -25,10 +26,8 @@ interface ItemCardProps {
   readonly raw: string;
   /** Accessible name of the card. */
   readonly label?: string;
-  /** Optional headline stat deltas shown when previewing an equip or edit. */
-  readonly deltas?: readonly StatDelta[] | undefined;
-  /** Optional target slot label for the stat diff block. */
-  readonly diffSlot?: string | undefined;
+  /** Optional stat diff sections shown when previewing an equip or edit. */
+  readonly diffs?: readonly ItemSlotDiff[] | undefined;
 }
 
 type ParsedItem = ReturnType<typeof parseItemDisplay>;
@@ -120,7 +119,7 @@ function renderFlagsSection(
 }
 
 /** A PoB style item card: rarity colored header, influences, catalyst, stats, runes, and mods. */
-function ItemCard({ raw, label = "Item card", deltas, diffSlot }: ItemCardProps): JSX.Element {
+function ItemCard({ raw, label = "Item card", diffs }: ItemCardProps): JSX.Element {
   const assets = useAssetManifest();
   const item = useMemo(() => parseItemDisplay(raw), [raw]);
   const art = useMemo(
@@ -164,11 +163,11 @@ function ItemCard({ raw, label = "Item card", deltas, diffSlot }: ItemCardProps)
       {item.explicits.length > 0 && <RaritySeparator iconKey={art.separatorKey} />}
       <ModBlock mods={item.explicits} label="Modifiers" />
       {renderFlagsSection(item.flags, art.separatorKey)}
-      {deltas !== undefined && deltas.length > 0 && (
+      {hasDiffs(diffs) && (
         <>
           <RaritySeparator iconKey={art.separatorKey} />
           <div className="item-card-block">
-            <ItemDiffBadges deltas={deltas} slot={diffSlot} />
+            <ItemDiffBadges diffs={diffs} />
           </div>
         </>
       )}

@@ -4,13 +4,15 @@
 import type { Game, ItemControlsMeta, ItemView, RuneOption } from "../../backend/types";
 import { guardControlHandlers, useExclusiveEdit } from "./editor-tools/item-edit-lock";
 import { CardLayout } from "./card/CardLayout";
+import { CopyButton } from "../../header/CopyButton";
 import { ItemControls } from "./ItemControls";
 import type { ItemEditContext } from "./ItemControls";
 import type { JSX } from "react";
 import type { PreviewEquipFn } from "./pool/use-item-diff-preview";
 import { RawItemEditForm } from "./editor-tools/RawItemEditForm";
 import { anointRankingFor } from "./editor-tools/crafting/anoint/anoint-rank-settings";
-import { useItemDiffPreview } from "./pool/use-item-diff-preview";
+import { useItemDiffSections } from "./pool/use-item-diff-preview";
+import { useSelectedItemCopyTarget } from "./card/clipboard/item-clipboard";
 import { useState } from "react";
 
 interface ItemEditorProps extends ItemEditContext {
@@ -74,11 +76,12 @@ function ItemEditor({
 }: ItemEditorProps): JSX.Element {
   const [draft, setDraft] = useOptionalRawDraft(item.raw);
   const { runExclusive, saving } = useExclusiveEdit();
+  useSelectedItemCopyTarget(item.raw);
   const unchanged = draft !== undefined && draft.trim() === item.raw.trim();
-  const diff = useItemDiffPreview(onPreview, {
+  const diffs = useItemDiffSections(onPreview, {
     rawText: previewTextOf(draft, unchanged),
     revision: buildRevision,
-    slot: item.slot,
+    slots: [item.slot],
   });
 
   if (draft === undefined) {
@@ -107,15 +110,18 @@ function ItemEditor({
             />
           )}
           <pre aria-label="Item text">{item.raw}</pre>
-          <button
-            type="button"
-            disabled={saving}
-            onClick={() => {
-              setDraft(item.raw);
-            }}
-          >
-            Edit item text
-          </button>
+          <div className="form-row">
+            <button
+              type="button"
+              disabled={saving}
+              onClick={() => {
+                setDraft(item.raw);
+              }}
+            >
+              Edit item text
+            </button>
+            <CopyButton label={`${item.slot} item text`} text={item.raw} />
+          </div>
         </div>
       </CardLayout>
     );
@@ -126,7 +132,7 @@ function ItemEditor({
     }
   }
   return (
-    <CardLayout raw={draft} deltas={diff?.deltas} diffSlot={diff?.slot}>
+    <CardLayout raw={draft} diffs={diffs}>
       <RawItemEditForm
         formLabel="Edit item"
         textareaLabel="Edit item text"

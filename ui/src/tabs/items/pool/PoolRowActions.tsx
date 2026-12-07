@@ -5,13 +5,17 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
 import type { BuildItemView } from "../../../backend/types";
+import { CopyButton } from "../../../header/CopyButton";
 import type { JSX } from "react";
+import { rowEquipSlots } from "./pool-slot";
 
 const EMPTY_LENGTH = 0;
 
 interface PoolRowActionsProps {
   readonly item: BuildItemView;
   readonly slots: readonly string[];
+  /** Abyssal socket slots of the equipped gear, offered for abyss jewels. */
+  readonly abyssalSlots: readonly string[];
   readonly canEdit: boolean;
   readonly confirming: boolean;
   readonly onEdit: (itemId: number) => void;
@@ -22,10 +26,11 @@ interface PoolRowActionsProps {
   readonly onCancelDelete: () => void;
 }
 
-/** Equip-to-slot, Duplicate, Edit, and Delete controls for one item pool row. */
+/** Equip-to-slot, Duplicate, Copy, Edit, and Delete controls for one item pool row. */
 function PoolRowActions({
   item,
   slots,
+  abyssalSlots,
   canEdit,
   confirming,
   onEdit,
@@ -35,10 +40,10 @@ function PoolRowActions({
   onConfirmDelete,
   onCancelDelete,
 }: PoolRowActionsProps): JSX.Element {
-  const validSlots = item.compatible_slots.filter((slot) => slots.includes(slot));
+  const validSlots = rowEquipSlots(item, slots, abyssalSlots);
   return (
     <div className="form-row">
-      {onEquipToSlot !== undefined && !item.is_jewel && validSlots.length > EMPTY_LENGTH && (
+      {onEquipToSlot !== undefined && validSlots.length > EMPTY_LENGTH && (
         <select
           aria-label={`Equip ${item.title} to slot`}
           value=""
@@ -69,6 +74,7 @@ function PoolRowActions({
           Duplicate
         </button>
       )}
+      <CopyButton label={`${item.title} item text`} text={item.raw} />
       <button
         type="button"
         disabled={!canEdit}

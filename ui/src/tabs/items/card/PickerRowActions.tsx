@@ -1,6 +1,7 @@
 // Inline handlers are idiomatic React; null slot mirrors IPC payloads.
 /* oxlint-disable react-perf/jsx-no-new-function-as-prop */
 
+import { CopyButton } from "../../../header/CopyButton";
 import type { JSX } from "react";
 
 interface PickerRowActionsProps {
@@ -11,7 +12,7 @@ interface PickerRowActionsProps {
   readonly onAddToPool?: ((rawText: string) => Promise<boolean>) | undefined;
 }
 
-/** Direct one-click `Equip` and `+ Pool` action buttons for unique and base item picker rows. */
+/** One-click `Equip`, `+ Pool`, and `Copy` action buttons for unique and base item picker rows. */
 function PickerRowActions({
   itemName,
   equipSlot,
@@ -45,6 +46,7 @@ function PickerRowActions({
           + Pool
         </button>
       )}
+      <CopyButton label={`${itemName} item text`} text={rawText} />
     </span>
   );
 }

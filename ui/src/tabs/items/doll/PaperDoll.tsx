@@ -1,6 +1,3 @@
-// Inline handlers and props are idiomatic React. Memoizing each one adds code, not speed.
-/* oxlint-disable react-perf/jsx-no-new-function-as-prop */
-
 // Indexes, zero, one, and geometry or format values read clearer as literals.
 /* oxlint-disable eslint/no-magic-numbers */
 
@@ -9,6 +6,7 @@
 
 import type { CSSProperties, JSX } from "react";
 import type { Game, ItemView } from "../../../backend/types";
+import { abyssalSocketsByParent, isAbyssalSocketSlot } from "./abyssal-sockets";
 import {
   cellSlot,
   consumableGroupLabel,
@@ -17,6 +15,12 @@ import {
   isPlacedSlot,
   standbyWeaponSlots,
 } from "./doll-layout";
+import {
+  clearHoveredItemText,
+  setHoveredItemText,
+  useHoveredItemCleanup,
+} from "../card/clipboard/item-clipboard";
+import { AbyssalSocketChips } from "./AbyssalSocketChips";
 import { DollSlot } from "./DollSlot";
 import { ItemCard } from "../card/ItemCard";
 import { useState } from "react";
@@ -31,10 +35,43 @@ interface PaperDollProps {
 }
 
 const NO_STYLE: CSSProperties = {};
+const NO_SOCKETS: readonly string[] = [];
+
+/** A slot with abyssal sockets leaves its grid position to the wrapping cell. */
+function ownStyle(style: CSSProperties, sockets: readonly string[]): CSSProperties {
+  if (sockets.length > 0) {
+    return NO_STYLE;
+  }
+  return style;
+}
+
+/** Hovered item state of the doll tooltip. The hovered item is also the Ctrl/Cmd+C target. */
+function useDollPreview(): {
+  readonly preview: ItemView | undefined;
+  readonly handlePreview: (item: ItemView) => void;
+  readonly handlePreviewEnd: () => void;
+} {
+  const [preview, setPreview] = useState<ItemView>();
+  useHoveredItemCleanup(preview?.raw);
+  return {
+    handlePreview: (item) => {
+      setHoveredItemText(item.raw);
+      setPreview(item);
+    },
+    handlePreviewEnd: () => {
+      if (preview !== undefined) {
+        clearHoveredItemText(preview.raw);
+      }
+      setPreview(undefined);
+    },
+    preview,
+  };
+}
 
 /**
  * Game-aware equipment grid like the PoB item tab: weapons, armour, and jewellery in place,
- * standby weapon swap slots, and game-specific flasks/charms. Hover or focus shows the item card.
+ * abyssal socket sub-slots, standby weapon swap slots, and game-specific flasks/charms. Hover or
+ * focus shows the item card.
  */
 function PaperDoll({
   game,
@@ -43,27 +80,46 @@ function PaperDoll({
   useSecondWeaponSet,
   onSelect,
 }: PaperDollProps): JSX.Element {
-  const [preview, setPreview] = useState<ItemView>();
+  const { preview, handlePreview, handlePreviewEnd } = useDollPreview();
   const bySlot = new Map(items.map((item) => [item.slot, item]));
   const cells = dollCellsForGame(game);
   const swapSlots = standbyWeaponSlots(useSecondWeaponSet);
   const consumableSlots = consumableSlotsForGame(game);
-  const others = items.filter((item) => !isPlacedSlot(game, item.slot));
+  const abyssalSockets = abyssalSocketsByParent(game, items);
+  const others = items.filter(
+    (item) => !isPlacedSlot(game, item.slot) && !isAbyssalSocketSlot(item.slot),
+  );
   function renderSlot(slot: string, style: CSSProperties): JSX.Element {
     const item = bySlot.get(slot);
-    return (
+    const sockets = abyssalSockets.get(slot) ?? NO_SOCKETS;
+    const dollSlot = (
       <DollSlot
         key={slot}
         slot={slot}
         item={item}
         selected={item !== undefined && item === selected}
-        style={style}
+        style={ownStyle(style, sockets)}
         onSelect={onSelect}
-        onPreview={setPreview}
-        onPreviewEnd={() => {
-          setPreview(undefined);
-        }}
+        onPreview={handlePreview}
+        onPreviewEnd={handlePreviewEnd}
       />
+    );
+    if (sockets.length === 0) {
+      return dollSlot;
+    }
+    return (
+      <div key={slot} className="doll-cell" style={style}>
+        {dollSlot}
+        <AbyssalSocketChips
+          parent={slot}
+          sockets={sockets}
+          bySlot={bySlot}
+          selected={selected}
+          onSelect={onSelect}
+          onPreview={handlePreview}
+          onPreviewEnd={handlePreviewEnd}
+        />
+      </div>
     );
   }
   return (
