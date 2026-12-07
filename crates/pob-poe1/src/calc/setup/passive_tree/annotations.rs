@@ -1,6 +1,7 @@
 //! Annotations of the active passive tree: anointed nodes, timeless jewel changes, and jewel
 //! radii.
 
+use std::cell::OnceCell;
 use std::collections::BTreeSet;
 
 use pob_core::build_xml::BuildDocument;
@@ -8,7 +9,8 @@ use pob_core::tree_annotations::{AnointedNode, JewelRadiusHighlight, PassiveTree
 use pob_data_gen::game_data::GameDataBundle;
 use pob_data_gen::tree::PassiveTreeData;
 
-use super::super::{active_spec, find_class, usable_items};
+use super::super::items::usable_items;
+use super::super::{active_spec, find_class};
 use super::radius_geometry::{TreeGeometry, jewel_ring};
 use super::timeless::Conquests;
 use crate::calc::cluster::class_start_id;
@@ -40,7 +42,7 @@ pub fn passive_tree_annotations(
         let parsed = items.iter().map(|(_, parsed, _)| parsed);
         let mut seen = BTreeSet::new();
         // Like the calculation, a node that more than one line grants counts once.
-        cluster::granted_with_sources(tree, &class.name, parsed)
+        cluster::granted_with_sources(&OnceCell::new(), tree, &class.name, parsed)
             .into_iter()
             .filter(|(node, _)| seen.insert(node.id))
             .map(|(node, source)| AnointedNode {
@@ -52,18 +54,26 @@ pub fn passive_tree_annotations(
     });
     let jewels = gear::jewels_from_entries(&items);
     let class_start = class.and_then(|class| class_start_id(tree, class));
-    let conquests = Conquests::collect(&jewels, tree, data, spec, class_start);
+    let geometry = OnceCell::new();
+    let conquests = Conquests::collect(&jewels, tree, data, spec, class_start, &geometry);
     PassiveTreeAnnotations {
         anointed_nodes,
         timeless_nodes: conquests.annotations(data, tree, spec),
-        jewel_radii: jewel_radii(&jewels, tree),
+        jewel_radii: jewel_radii(
+            &jewels,
+            tree,
+            geometry.get_or_init(|| TreeGeometry::new(tree)),
+        ),
     }
 }
 
 /// Radius rings of the `jewels` in allocated sockets that have a radius. The jewels come in
 /// socket order.
-fn jewel_radii(jewels: &[(u32, &ParsedItem)], tree: &PassiveTreeData) -> Vec<JewelRadiusHighlight> {
-    let geometry = TreeGeometry::new(tree);
+fn jewel_radii(
+    jewels: &[(u32, &ParsedItem)],
+    tree: &PassiveTreeData,
+    geometry: &TreeGeometry,
+) -> Vec<JewelRadiusHighlight> {
     jewels
         .iter()
         .filter(|(socket, _)| geometry.has_radius(*socket))

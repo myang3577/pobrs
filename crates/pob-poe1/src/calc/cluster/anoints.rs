@@ -1,5 +1,6 @@
 //! Tree node indexing, stat-line parsing, and item anoints (`Allocates <Notable>`).
 
+use std::cell::OnceCell;
 use std::collections::{BTreeSet, HashMap, HashSet};
 
 use pob_core::mod_db::{ModDB, ModStore};
@@ -10,7 +11,8 @@ use super::strip_prefix_ci;
 use crate::item::ParsedItem;
 use crate::mod_parser::parse_stats_strings;
 
-pub(super) struct NodeIndex<'a> {
+/// Allocatable tree nodes by lower case name.
+pub(in crate::calc) struct NodeIndex<'a> {
     pub(super) regular: HashMap<String, &'a TreeNode>,
     pub(super) ascendancy: HashMap<String, &'a TreeNode>,
 }
@@ -66,11 +68,12 @@ pub(super) fn add_node_stats(db: &mut ModDB<'static>, source: &str, stats: &[Str
 /// `items` are the items that the build can use: a disallowed `Ring 3` or an abyssal jewel
 /// without a socket must already be removed, as for any other item mod.
 pub(in crate::calc) fn granted_nodes<'a, 'i>(
+    index: &OnceCell<NodeIndex<'a>>,
     tree: &'a PassiveTreeData,
     class_name: &str,
     items: impl IntoIterator<Item = &'i ParsedItem>,
 ) -> Vec<&'a TreeNode> {
-    granted_with_sources(tree, class_name, items)
+    granted_with_sources(index, tree, class_name, items)
         .into_iter()
         .map(|(node, _)| node)
         .collect()
@@ -79,11 +82,13 @@ pub(in crate::calc) fn granted_nodes<'a, 'i>(
 /// Like [`granted_nodes`], with the name of the item that allocates each node. The ascendancy
 /// notable of a Forbidden pair names both jewels: `<Flesh> + <Flame>`.
 pub(in crate::calc) fn granted_with_sources<'a, 'i>(
+    index: &OnceCell<NodeIndex<'a>>,
     tree: &'a PassiveTreeData,
     class_name: &str,
     items: impl IntoIterator<Item = &'i ParsedItem>,
 ) -> Vec<(&'a TreeNode, String)> {
-    granted_from_items(&index_tree_nodes(tree), class_name, items)
+    let nodes = || index.get_or_init(|| index_tree_nodes(tree));
+    granted_from_items(nodes, class_name, items)
 }
 
 /// One `Allocates <Notable>` line of an item.
@@ -122,8 +127,9 @@ struct ForbiddenSide<'a> {
     item: &'a str,
 }
 
-fn granted_from_items<'a, 'i>(
-    nodes: &NodeIndex<'a>,
+/// Calls `nodes` only when an item allocates a node, because most items do not.
+fn granted_from_items<'a: 'n, 'i, 'n>(
+    nodes: impl Fn() -> &'n NodeIndex<'a>,
     class_name: &str,
     items: impl IntoIterator<Item = &'i ParsedItem>,
 ) -> Vec<(&'a TreeNode, String)> {
@@ -136,10 +142,11 @@ fn granted_from_items<'a, 'i>(
                 Allocation::Flesh(name) => (&mut flesh, name),
                 Allocation::Flame(name) => (&mut flame, name),
                 Allocation::Anoint(name) => {
-                    let node = nodes
+                    let index = nodes();
+                    let node = index
                         .regular
                         .get(&name)
-                        .or_else(|| nodes.ascendancy.get(&name));
+                        .or_else(|| index.ascendancy.get(&name));
                     granted.extend(node.map(|node| (*node, parsed.name.clone())));
                     continue;
                 }
@@ -155,7 +162,7 @@ fn granted_from_items<'a, 'i>(
             flesh
                 .names
                 .intersection(&flame.names)
-                .filter_map(|name| nodes.ascendancy.get(name))
+                .filter_map(|name| nodes().ascendancy.get(name))
                 .map(|node| (*node, source.clone())),
         );
     }
