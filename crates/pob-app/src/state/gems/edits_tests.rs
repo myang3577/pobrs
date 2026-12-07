@@ -42,6 +42,7 @@ pub(in crate::state) fn spell_skill(
         }],
         "stat_sets": [{
             "label": null,
+            "base_flags": ["spell"],
             "base_effectiveness": null,
             "incremental_effectiveness": null,
             "stat_keys": ["spell_minimum_base_fire_damage", "spell_maximum_base_fire_damage"],

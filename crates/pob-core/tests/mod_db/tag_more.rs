@@ -319,6 +319,45 @@ fn item_condition_searches_modifier_lines() {
 }
 
 #[test]
+fn item_condition_excludes_non_life_body_armour_lines() {
+    let body_tag = ItemConditionTag {
+        item_slot: "Body Armour".into(),
+        search_cond: Some("life".into()),
+        neg: true,
+        ..ItemConditionTag::default()
+    };
+    let make_db = |lines: &[&str]| {
+        let mut db = ModDB::new();
+        db.add_mod(
+            Mod::number("Life", ModType::Inc, 15.0)
+                .with_tag(ModTag::ItemCondition(body_tag.clone())),
+        );
+        db.state.items.insert(
+            "Body Armour".into(),
+            ItemInfo {
+                name: "Servant of Decay".into(),
+                item_type: "Body Armour".into(),
+                explicit_lines: lines.iter().map(|s| (*s).to_owned()).collect(),
+                ..ItemInfo::default()
+            },
+        );
+        db
+    };
+    let cfg = EvalConfig::default();
+    assert!(close(
+        make_db(&[
+            "6% of Damage from Hits is taken from Void Spawns' Life before you per Void Spawn"
+        ])
+        .sum(ModType::Inc, &["Life"], &cfg),
+        15.0
+    ));
+    assert!(close(
+        make_db(&["+80 to maximum Life"]).sum(ModType::Inc, &["Life"], &cfg),
+        0.0
+    ));
+}
+
+#[test]
 fn item_condition_flags_both_slots_and_cfg_item() {
     let shaper = ItemConditionTag {
         item_slot: "Ring 1".into(),

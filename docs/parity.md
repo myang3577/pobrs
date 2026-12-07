@@ -67,26 +67,21 @@ Every `pob-parity verify` run emits:
 
 ## Current Status
 
-Scores of the 71-build corpus in `pobrs-parity` at `bd06bd7`. The match rate is
+Scores of the 71-build corpus in `pobrs-parity` at `d51f000`. The match rate is
 the mean over the builds of a set. Run `pob-parity verify --corpus <pobrs-parity> --data <dir>
 --game all --include-synthetic` to reproduce them.
 
-| Corpus               | Builds | Match rate                                                     |
-| -------------------- | -----: | -------------------------------------------------------------- |
-| `poe1-synthetic`     |     16 | 100.0% (10,139 exact, 131 in tolerance, 0 mismatched)          |
-| `poe2-synthetic`     |     16 | 100.0% (10,581 exact, 350 in tolerance, 0 mismatched)          |
-| `poe2` (real builds) |     20 | 99.6% (15,018 exact, 424 in tolerance, 55 mismatched)          |
-| `poe1` (real builds) |     19 | 94.7% (100.0% over the 18 builds that have a non-empty golden) |
+| Corpus               | Builds | Match rate                                            |
+| -------------------- | -----: | ----------------------------------------------------- |
+| `poe1-synthetic`     |     16 | 100.0% (10,139 exact, 131 in tolerance, 0 mismatched) |
+| `poe2-synthetic`     |     16 | 100.0% (10,578 exact, 353 in tolerance, 0 mismatched) |
+| `poe1` (real builds) |     19 | 100.0% (13,464 exact, 342 in tolerance, 0 mismatched) |
+| `poe2` (real builds) |     20 | 100.0% (15,070 exact, 426 in tolerance, 1 mismatched) |
 
-One real PoE 1 build (`pobbin_fwuxkRpGKa69`) has an empty golden snapshot and counts as 0%. It is
-not a calculation gap. The 100.0% value excludes that build. PoE 1 has 12,740 exact keys, 332 keys
-in tolerance, 0 mismatched keys, and 0 unimplemented keys; all 18 non-empty real PoE 1 builds
-reach 100.0% (0 mismatched, 0 unimplemented). PoE 2 has 15,018 exact keys, 424 keys in tolerance,
-55 mismatched keys, and 1 unimplemented key; all 20 real PoE 2 builds reach 95.6% or more, and 16
-reach 100.0% (0 mismatched, 0 unimplemented).
-
-The 55 mismatched PoE 2 keys are golden-capture and tree-export divergences, not calculation gaps;
-1 key (`ActiveSkeletonLimit`) remains unimplemented. See
+All 19 real PoE 1 builds (including `pobbin_fwuxkRpGKa69`, which captures 734 keys after upstream
+2.69.1 fixed its secondary minion ES crash) reach 100.0% with 0 mismatched and 0 unimplemented
+keys. In PoE 2, 19 of 20 real builds reach 100.0%; `pobbin_wS-S5R5EYZfC` reaches 99.7% with 1
+mismatched key (`TotalCompanionLife`) and 1 unimplemented key (`ActiveSkeletonLimit`). See
 [PoE 2 Golden Capture Divergences](#poe-2-golden-capture-divergences).
 
 ## Benchmark

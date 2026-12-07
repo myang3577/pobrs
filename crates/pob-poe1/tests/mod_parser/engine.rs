@@ -185,3 +185,20 @@ fn real_build_lines_parse_completely() {
         assert_eq!(result.mods[0].name, name);
     }
 }
+
+#[test]
+fn reserved_life_and_mana_mastery_evaluates_both_thresholds() {
+    let mut db = ModDB::new();
+    db.add_list(
+        &parse_complete(
+            "+1% to all maximum Elemental Resistances if you have Reserved Life and Mana",
+        )
+        .mods,
+    );
+    let cfg = EvalConfig::default();
+    assert_eq!(db.sum(ModType::Base, &["ElementalResistMax"], &cfg), 0.0);
+    db.state.set_stat("LifeReserved", 10.0);
+    assert_eq!(db.sum(ModType::Base, &["ElementalResistMax"], &cfg), 0.0);
+    db.state.set_stat("ManaReserved", 10.0);
+    assert_eq!(db.sum(ModType::Base, &["ElementalResistMax"], &cfg), 1.0);
+}

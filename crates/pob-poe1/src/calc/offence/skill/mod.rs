@@ -415,8 +415,10 @@ impl<'a> MainSkill<'a> {
                 ModFlags::ATTACK | ModFlags::HIT,
                 KeywordFlags::ATTACK | KeywordFlags::HIT,
             )
-        } else {
+        } else if self.has_base_flag("spell") {
             (ModFlags::SPELL | ModFlags::CAST, KeywordFlags::SPELL)
+        } else {
+            (ModFlags::CAST, KeywordFlags::NONE)
         };
         for (name, flag) in [
             ("Melee", ModFlags::MELEE),

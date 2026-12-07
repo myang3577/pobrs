@@ -21,9 +21,10 @@ const ORBITS: [(f64, u32); 10] = [
 ];
 /// `PassiveTreeJewelDistanceMultiplier` (`Misc.lua`).
 const DISTANCE_MULTIPLIER: f64 = 1.2;
-/// Inner and outer distance of each jewel radius, in `data.jewelRadii["0_1"]` order. The first four
-/// are the fixed radii, the others are the `Variable` rings.
-const RADII: [(f64, f64); 12] = [
+/// Inner and outer distance of each jewel radius, in `data.jewelRadii["0_1"]` order. Indices
+/// `0..4` are fixed radii, `4..12` are `Variable` rings, and `12..16` are the `+40%` Time-Lost
+/// radius tiers (`Baryanic Leylines`).
+const RADII: [(f64, f64); 16] = [
     (0.0, 1000.0),
     (0.0, 1150.0),
     (0.0, 1300.0),
@@ -36,13 +37,33 @@ const RADII: [(f64, f64); 12] = [
     (1400.0, 1700.0),
     (1650.0, 1950.0),
     (1800.0, 2100.0),
+    (0.0, 1400.0),
+    (0.0, 1610.0),
+    (0.0, 1820.0),
+    (0.0, 2100.0),
 ];
+
+/// Upgraded radius tiers for `"Non-Unique Time-Lost Jewels have X% increased radius"`
+/// (`data.nonUniqueTimeLostJewelRadiusUpgrades` in `Data.lua`).
+const TIME_LOST_UPGRADES: [(f64, [usize; 4]); 1] = [(40.0, [12, 13, 14, 15])];
 
 /// Index into [`RADII`] of a fixed radius label such as `Very Large`.
 pub(super) fn fixed_radius_index(label: &str) -> Option<usize> {
     ["Small", "Medium", "Large", "Very Large"]
         .iter()
         .position(|&name| name == label)
+}
+
+/// Resolves the effective radius index for a non-unique Time-Lost jewel (`Data.lua`).
+pub(super) fn resolve_time_lost_radius_index(base_index: usize, upgrade_pct: f64) -> usize {
+    if upgrade_pct <= 0.0 || base_index >= 4 {
+        return base_index;
+    }
+    TIME_LOST_UPGRADES
+        .iter()
+        .filter(|&&(pct, _)| pct <= upgrade_pct)
+        .max_by(|(a, _), (b, _)| a.total_cmp(b))
+        .map_or(base_index, |(_, map)| map[base_index])
 }
 
 /// Inner and outer distance in tree units of the jewel radius at an index of [`RADII`], with the

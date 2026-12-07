@@ -96,6 +96,10 @@ static SPECIALS: &[(&str, Special)] = &[
         Special::Increased(&["MagesLegacyEffect"]),
     ),
     (
+        "non-unique time-lost jewels have #% increased radius",
+        Special::Increased(&["NonUniqueTimeLostJewelRadius"]),
+    ),
+    (
         "removes all mana. spend life instead of mana for skills",
         Special::Override("Mana", 0.0, &["CostLifeInsteadOfMana"]),
     ),

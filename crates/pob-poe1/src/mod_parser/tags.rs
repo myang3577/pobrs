@@ -83,6 +83,10 @@ pub(super) static TAGS: &[F] = &[
     F::flag("from equipped body armour").tags(&[T::SlotName("Body Armour")]),
     F::flag("from your equipped body armour").tags(&[T::SlotName("Body Armour")]),
     F::flag("from equipped shield").tags(&[T::SlotName("Weapon 2")]),
+    F::flag("if you have reserved life and mana").tags(&[
+        T::StatAtLeast("LifeReserved", 1.0),
+        T::StatAtLeast("ManaReserved", 1.0),
+    ]),
     F::flag("if there are no life modifiers on equipped body armour").tags(&[T::ItemSearch(
         "Body Armour",
         "life",

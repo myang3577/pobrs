@@ -38,15 +38,12 @@ struct BlockChances {
     spell_projectile: f64,
 }
 
-/// Maximum block chance: an override or the sum of both stats, limited by the cap.
-fn max_chance(env: &Env, base_name: &str, extra_name: &str, cap: f64) -> f64 {
+/// Maximum block chance: an override or the sum of the base and bonus stats, limited by the cap.
+fn max_chance(env: &Env, names: &[&str], cap: f64) -> f64 {
     let c = cfg();
     match env.db.override_val(&["BlockChanceMax"], &c) {
         Some(ModValue::Number(n)) => n,
-        _ => {
-            env.db.sum(ModType::Base, &[base_name], &c)
-                + env.db.sum(ModType::Base, &[extra_name], &c)
-        }
+        _ => env.db.sum(ModType::Base, names, &c),
     }
     .min(cap)
 }
@@ -85,7 +82,7 @@ fn spell_block(
         return (block, proj_block, over_cap);
     }
     let spell_base = env.db.sum(ModType::Base, &["SpellBlockChance"], &c);
-    let spell_total = round(spell_base * (1.0 + inc / 100.0) * more);
+    let spell_total = round(block + spell_base * (1.0 + inc / 100.0) * more);
     let sb = spell_total.min(spell_max);
     let so = (spell_total - spell_max).max(0.0);
     let spb = (sb
@@ -130,7 +127,7 @@ pub(super) fn block(
     let c = cfg();
     let cap = env.misc("BlockChanceCap", BLOCK_CHANCE_CAP);
     // The cap also limits an override.
-    let max = max_chance(env, "BaseBlockChanceMax", "BlockChanceMax", cap);
+    let max = max_chance(env, &["BaseBlockChanceMax", "BlockChanceMax"], cap);
     let shield = match env.db.override_val(&["ReplaceShieldBlock"], &c) {
         Some(ModValue::Number(n)) => n,
         _ => env.gear.block_chance,
@@ -141,7 +138,15 @@ pub(super) fn block(
     let spell_max = if env.db.flag(&["SpellBlockChanceMaxIsBlockChanceMax"], &c) {
         max
     } else {
-        max_chance(env, "BaseSpellBlockChanceMax", "SpellBlockChanceMax", cap)
+        max_chance(
+            env,
+            &[
+                "BaseSpellBlockChanceMax",
+                "SpellBlockChanceMax",
+                "BlockChanceMax",
+            ],
+            cap,
+        )
     };
     let (spell, spell_projectile, spell_over_cap) = spell_block(env, spell_max, inc, more, attack);
     let (mut block, mut proj_block, over_cap) = attack;

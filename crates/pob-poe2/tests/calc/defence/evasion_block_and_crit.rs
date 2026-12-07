@@ -244,7 +244,7 @@ fn block_no_early_return_spell_max_and_independent_cannot_block() -> Result<(), 
     let cfg1 = r#"<Input name="customMods" string="+10% to maximum Block Chance"/>"#;
     let max_recent = run(&[b1], &bg("BlockRecent"), cfg1)?;
     assert_eq!(max_recent.number("BlockChanceMax"), Some(60.0));
-    assert_eq!(max_recent.number("SpellBlockChanceMax"), Some(50.0));
+    assert_eq!(max_recent.number("SpellBlockChanceMax"), Some(60.0));
     assert_eq!(max_recent.number("EffectiveBlockChance"), Some(60.0));
     assert_eq!(max_recent.number("EffectiveSpellBlockChance"), Some(60.0));
 

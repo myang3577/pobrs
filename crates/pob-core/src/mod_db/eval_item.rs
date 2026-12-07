@@ -88,9 +88,87 @@ fn select_items<'a>(
         .collect()
 }
 
-/// Searches modifier lines (`Item:FindModifierSubstring`). Plain text search, without the
-/// `data.itemTagSpecialExclusionPattern` exclusions.
-fn has_modifier(item: &ItemInfo, search: &str) -> bool {
+/// Exclusion patterns (`data.itemTagSpecialExclusionPattern["life"]` in `Data.lua`) for lines
+/// that mention `"life"` without being a life modifier on the item slot.
+fn is_excluded_life_line(slot: &str, lower_line: &str) -> bool {
+    let patterns: &[&str] = match slot.to_lowercase().as_str() {
+        "amulet" => &[
+            "lower life on hit",
+            "spectres' life",
+            "when on full life",
+            "when on low life",
+            "^allocates",
+        ],
+        "body armour" => &[
+            "life as physical damage",
+            "life as extra maximum energy shield",
+            "maximum life as fire damage",
+            "while on full life",
+            "while you are on full life",
+            "when on full life",
+            "when on low life",
+            "^socketed gems are supported by level",
+            "^allocates",
+            "void spawns' life",
+        ],
+        "boots" => &[
+            "enemy's life",
+            "^enemies cannot leech life",
+            "their life as chaos damage",
+            "when on full life",
+            "when on low life",
+            "^allocates",
+        ],
+        "belt" => &[
+            "life as extra maximum energy shield",
+            "life recovery from flasks is applied to nearby allies",
+            "life flasks gain",
+            "when on full life",
+            "when on low life",
+            "^allocates",
+        ],
+        "gloves" => &[
+            "maximum life as physical damage",
+            "traps cost life",
+            "when on full life",
+            "when on low life",
+            "^allocates",
+        ],
+        "helmet" => &[
+            "recouped as life",
+            "life when you suppress",
+            "leech when on low life",
+            "while no life is reserved",
+            "^socketed gems are supported by level",
+            "when on full life",
+            "when on low life",
+            "^allocates",
+        ],
+        "ring 1" | "ring 2" => &[
+            "energy shield instead of life",
+            "increased damage while leeching life",
+            "when on full life",
+            "when on low life",
+            "^allocates",
+        ],
+        "weapon 1" => &[
+            "^socketed gems are supported by level",
+            "maximum life as chaos damage",
+            "total maximum life and energy shield as fire damage",
+            "life as physical damage",
+            "maximum life as fire damage",
+        ],
+        _ => return false,
+    };
+    patterns.iter().any(|pat| {
+        pat.strip_prefix('^')
+            .map_or_else(|| lower_line.contains(pat), |p| lower_line.starts_with(p))
+    })
+}
+
+/// Searches modifier lines (`Item:FindModifierSubstring`), applying the `life` slot exclusion
+/// patterns from `data.itemTagSpecialExclusionPattern`.
+fn has_modifier(item: &ItemInfo, slot: &str, search: &str) -> bool {
     let search = search.to_lowercase();
     let needle = search.replace("explicit ", "");
     let explicit_only = needle != search;
@@ -100,7 +178,11 @@ fn has_modifier(item: &ItemInfo, search: &str) -> bool {
         .iter()
         .chain(other.into_iter().flatten())
         .map(|line| line.to_lowercase())
-        .any(|line| line.contains(&needle) && !line.contains(&modifier))
+        .any(|line| {
+            line.contains(&needle)
+                && !line.contains(&modifier)
+                && !(needle == "life" && is_excluded_life_line(slot, &line))
+        })
 }
 
 /// Collects the result of each check of the tag for one item.
@@ -114,7 +196,7 @@ fn item_checks(
         tag.scope == ItemScope::All && matches!(item.item_type.as_str(), "Jewel" | "Graft");
     let searchable = (!skip_type && item_slot != slot) || !tag.exclude_self;
     if let Some(search) = tag.search_cond.as_deref().filter(|_| searchable) {
-        out.push(has_modifier(item, search));
+        out.push(has_modifier(item, item_slot, search));
     }
     out.extend(tag.rarity_cond.as_ref().map(|r| item.rarity == *r));
     // Upstream tests `if tag.corruptedCond`, so a `false` condition is skipped, not checked.

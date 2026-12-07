@@ -2,14 +2,15 @@
 
 use std::collections::{BTreeSet, HashSet};
 
-use pob_core::build_xml::{BuildDocument, TreeSpec};
+use pob_core::build_xml::{BuildDocument, RawItem, TreeSpec};
 use pob_data_gen::game_data::GameDataBundle;
 use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeNode};
 
 use super::ANY_ATTRIBUTE;
-use super::geometry::{TreeGeometry, fixed_radius_index};
+use super::geometry::{TreeGeometry, fixed_radius_index, resolve_time_lost_radius_index};
 use super::timeless::{Conquered, Conqueror, conquered};
-use crate::calc::items::{enabled_lines, jewel_radius_label};
+use crate::calc::items::{enabled_lines, find_base, jewel_radius_label};
+use crate::item::{Item, Rarity};
 
 /// Names of the variable rings, from index 4 of the jewel radii (`ModParser.lua:5603-5620`).
 const RING_NAMES: [&str; 8] = [
@@ -156,12 +157,21 @@ pub(super) struct RadiusJewel {
     pub(super) lines: Vec<RadiusLine>,
 }
 
+fn is_non_unique_time_lost_jewel(raw: &RawItem, data: &GameDataBundle) -> bool {
+    let item = Item::from_raw_item(raw);
+    if matches!(item.rarity, Rarity::Unique | Rarity::Relic) {
+        return false;
+    }
+    find_base(data, &item).is_some_and(|base| base.sub_type.as_deref() == Some("Radius"))
+}
+
 /// Returns the jewels in active, positioned sockets that have a radius, in socket order.
 pub(super) fn socketed_radii(
     doc: &BuildDocument,
     spec: &TreeSpec,
-    tree: &PassiveTreeData,
+    (tree, data): (&PassiveTreeData, &GameDataBundle),
     active: &BTreeSet<u32>,
+    time_lost_radius_inc: f64,
 ) -> Vec<RadiusJewel> {
     let mut geometry = None;
     let mut jewels = Vec::new();
@@ -176,10 +186,14 @@ pub(super) fn socketed_radii(
             .iter()
             .filter_map(|text| RadiusLine::parse(text))
             .collect();
-        let Some(radius) = jewel_radius_label(raw).and_then(|label| radius_index(&label, &lines))
+        let Some(mut radius) =
+            jewel_radius_label(raw).and_then(|label| radius_index(&label, &lines))
         else {
             continue;
         };
+        if time_lost_radius_inc > 0.0 && is_non_unique_time_lost_jewel(raw, data) {
+            radius = resolve_time_lost_radius_index(radius, time_lost_radius_inc);
+        }
         let geometry = geometry.get_or_insert_with(|| TreeGeometry::new(tree));
         // A socket without a position has no radius.
         if !geometry.has_position(socket) {
@@ -215,10 +229,11 @@ impl RadiusJewels {
     pub(super) fn collect(
         doc: &BuildDocument,
         spec: &TreeSpec,
-        tree: &PassiveTreeData,
+        (tree, data): (&PassiveTreeData, &GameDataBundle),
         active: &BTreeSet<u32>,
+        time_lost_radius_inc: f64,
     ) -> Self {
-        let mut jewels = socketed_radii(doc, spec, tree, active);
+        let mut jewels = socketed_radii(doc, spec, (tree, data), active, time_lost_radius_inc);
         jewels.retain(|jewel| !jewel.lines.is_empty());
         Self(jewels)
     }

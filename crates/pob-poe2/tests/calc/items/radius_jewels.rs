@@ -189,3 +189,79 @@ fn parses_elemental_ailment_and_extra_element_wordings() {
         assert!(parse_mod(line).is_complete(), "{line}");
     }
 }
+
+#[test]
+fn baryanic_leylines_upgrades_only_non_unique_time_lost_jewel_radius() -> Result<(), String> {
+    use pob_core::build_xml::BuildDocument;
+    use pob_core::mod_db::{ModType, ModValue};
+    use pob_poe2::calc::{calculate_build, passive_tree_annotations};
+    use pob_poe2::mod_parser::parse_mod;
+
+    let parsed = parse_mod("Non-Unique Time-Lost Jewels have 40% increased radius");
+    assert!(parsed.is_complete());
+    assert_eq!(parsed.mods[0].name, "NonUniqueTimeLostJewelRadius");
+    assert_eq!(parsed.mods[0].mod_type, ModType::Inc);
+    assert_eq!(parsed.mods[0].value, ModValue::Number(40.0));
+
+    // Small base reaches 1200 (1000 * 1.2); +40% reaches 1680 (1400 * 1.2).
+    let tree: pob_data_gen::tree::PassiveTreeData = serde_json::from_value(json!({
+        "game":"poe2","tree_version":"0_5","upstream_commit":"t",
+        "groups":[
+            {"id":1,"x":0.0,"y":0.0,"orbits":[0],"nodes":[1,2]},
+            {"id":3,"x":1500.0,"y":0.0,"orbits":[0],"nodes":[3]},
+            {"id":4,"x":4000.0,"y":0.0,"orbits":[0],"nodes":[4]}
+        ],
+        "nodes":[
+            {"id":1,"name":"R","kind":"class_start","stats":[],"in_edges":[],"out_edges":[],"grant_passive_points":0,"group_id":1,"orbit":0,"orbit_index":0},
+            {"id":2,"name":"Jewel Socket","kind":"jewel_socket","stats":[],"in_edges":[],"out_edges":[],"grant_passive_points":0,"group_id":1,"orbit":0,"orbit_index":0},
+            {"id":3,"name":"Far","kind":"normal","stats":["+10 to Dexterity"],"in_edges":[],"out_edges":[],"grant_passive_points":0,"group_id":3,"orbit":0,"orbit_index":0},
+            {"id":4,"name":"Baryanic Leylines","kind":"notable","ascendancy_name":"Disciple of Varashta","stats":["Non-Unique Time-Lost Jewels have 40% increased radius"],"in_edges":[],"out_edges":[],"grant_passive_points":0,"group_id":4,"orbit":0,"orbit_index":0}
+        ],
+        "classes":[sorceress_class()]
+    }))
+    .map_err(|e| e.to_string())?;
+    let data: pob_data_gen::game_data::GameDataBundle = serde_json::from_value(json!({
+        "game":"poe2","upstream_commit":"t","gems":[],"skills":[],"uniques":[],
+        "bases":[{"name":"Time-Lost Emerald","item_type":"Jewel","sub_type":"Radius","req_level":0,"req_str":0,"req_dex":0,"req_int":0,"hidden":false,"tags":["jewel","radius_jewel"]}]
+    }))
+    .map_err(|e| e.to_string())?;
+
+    let eval_case = |nodes_csv: &str, rarity: &str| -> Result<(f64, f64, Vec<u32>), String> {
+        let xml = format!(
+            r#"<PathOfBuilding2><Build level="1" className="Sorceress" mainSocketGroup="1"/>
+            <Tree activeSpec="1"><Spec treeVersion="0_5" nodes="{nodes_csv}"><Sockets><Socket nodeId="2" itemId="1"/></Sockets></Spec></Tree>
+            <Items activeItemSet="1"><Item id="1">Rarity: {rarity}
+Test Jewel
+Time-Lost Emerald
+Radius: Small
+{GRANT}
+</Item><ItemSet id="1"/></Items>
+            <Skills activeSkillSet="1"><SkillSet id="1"/></Skills><Config activeConfigSet="1"><ConfigSet id="1"/></Config></PathOfBuilding2>"#
+        );
+        let doc = BuildDocument::parse(&xml).map_err(|e| e.to_string())?;
+        let res = calculate_build(&doc, &tree, &data);
+        let str_val = res.output.number("Str").ok_or("Str is missing")?;
+        let ann = passive_tree_annotations(&doc, &tree, &data);
+        let ring = ann.jewel_radii.first().ok_or("missing jewel radius")?;
+        Ok((str_val, ring.outer_radius, ring.affected_nodes.clone()))
+    };
+
+    // Rare Time-Lost without Baryanic Leylines: base Small (1200), node 3 out of range.
+    let (str_base, outer_base, affected_base) = eval_case("2,3", "RARE")?;
+    assert_eq!(
+        (str_base, outer_base, affected_base),
+        (7.0, 1200.0, vec![1])
+    );
+
+    // Rare Time-Lost with Baryanic Leylines: upgraded Small +40% (1680), node 3 in range.
+    let (str_up, outer_up, affected_up) = eval_case("2,3,4", "RARE")?;
+    assert_eq!((str_up, outer_up, affected_up), (12.0, 1680.0, vec![1, 3]));
+
+    // Unique Time-Lost with Baryanic Leylines: stays at base Small (1200).
+    let (str_uniq, outer_uniq, affected_uniq) = eval_case("2,3,4", "UNIQUE")?;
+    assert_eq!(
+        (str_uniq, outer_uniq, affected_uniq),
+        (7.0, 1200.0, vec![1])
+    );
+    Ok(())
+}

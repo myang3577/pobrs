@@ -190,7 +190,11 @@ pub(in crate::calc) fn output_reservation(
             + env
                 .db
                 .sum(ModType::Base, &[&format!("Extra{pool}Reserved")], &cfg);
-        out.set(&format!("{pool}Reserved"), reserved.min(max));
+        let capped_reserved = reserved.min(max);
+        out.set(&format!("{pool}Reserved"), capped_reserved);
+        env.db
+            .state
+            .set_stat(&format!("{pool}Reserved"), capped_reserved);
         out.set(
             &format!("{pool}UncancellableReservation"),
             uncancellable.min(0.0),

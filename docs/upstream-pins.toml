@@ -3,14 +3,14 @@
 
 [poe1]
 repo = "PathOfBuildingCommunity/PathOfBuilding"
-commit = "c93b63b494cb6751ce61648eacb2d8f1b4fcce0b"
+commit = "55021d35f0c4c60a34a5abc3408966fe219a4174"
 target_tree = "3_30"
 
 [poe2]
 repo = "PathOfBuildingCommunity/PathOfBuilding-PoE2"
-commit = "7d3ed1c5d3b794c347b83d597a1e675179677e2c"
+commit = "97b8e1d340ec2a498ac15818885033a1c6370236"
 target_tree = "0_5"
 
 [parity]
 repo = "myang3577/pobrs-parity"
-commit = "bd06bd72e197fae6aa386aa783c2f38c0ef97f28"
+commit = "d51f00074292ae959c4f3889984d88e7a7258802"

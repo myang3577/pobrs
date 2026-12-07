@@ -203,7 +203,7 @@ fn read_item(raw: &RawItem) -> Item {
 
 /// Finds the base of an item. A magic item has no base name, so the longest base name that its
 /// name contains wins.
-fn find_base<'a>(data: &'a GameDataBundle, item: &Item) -> Option<&'a BaseItemDef> {
+pub(super) fn find_base<'a>(data: &'a GameDataBundle, item: &Item) -> Option<&'a BaseItemDef> {
     if let Some(base) = item.base_name.as_deref().and_then(|n| data.base_by_name(n)) {
         return Some(base);
     }
