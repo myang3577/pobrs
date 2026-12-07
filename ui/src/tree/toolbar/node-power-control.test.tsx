@@ -1,7 +1,7 @@
 // Test bodies read as one sequence of user steps.
 
 // Node IDs, deltas, and weapon sets read clearer as literals.
-/* oxlint-disable eslint/no-magic-numbers */
+/* oxlint-disable eslint/max-lines, eslint/no-magic-numbers */
 
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
@@ -9,15 +9,15 @@
 // Each test renders once, so inline prop objects cost nothing.
 
 import type { AllocMode, NodePowerResult, PowerStat } from "../../backend/types";
+import { DUAL_POWER_COLORS, powerColor } from "../draw/node-power";
+import { DUAL_POWER_SELECTION, NodePowerControl } from "./NodePowerControl";
+import type { NodePowerState, PowerSelection } from "./NodePowerControl";
 import { act, fireEvent, render, renderHook, screen, within } from "@testing-library/react";
 import { createDeferred, openTab, renderLoadedPoe1 } from "../../testing/test-support";
 import { demoBuild, demoTree } from "../../backend/mock-demo";
 import { describe, expect, it, vi } from "vitest";
-import { NodePowerControl } from "./NodePowerControl";
-import type { NodePowerState } from "./NodePowerControl";
 import type { PowerMode } from "../draw/node-power";
 import { mockNodePower } from "../../backend/mock-edits";
-import { powerColor } from "../draw/node-power";
 import { useNodePower } from "./use-node-power";
 
 type Compute = (stat: PowerStat, weaponSet: AllocMode) => Promise<NodePowerResult>;
@@ -74,7 +74,7 @@ function controlState(overrides: Partial<NodePowerState>): NodePowerState {
     mode: "total",
     onMode: vi.fn<(mode: PowerMode) => void>(),
     onReport: vi.fn<(open: boolean) => void>(),
-    onStat: vi.fn<(stat: PowerStat | undefined) => void>(),
+    onStat: vi.fn<(stat: PowerSelection | undefined) => void>(),
     reportOpen: false,
     stat: undefined,
     ...overrides,
@@ -82,16 +82,18 @@ function controlState(overrides: Partial<NodePowerState>): NodePowerState {
 }
 
 describe("node power selector", () => {
-  it("selects Off, DPS, Combined DPS, Full DPS, Life, ES, and EHP", () => {
-    const onStat = vi.fn<(stat: PowerStat | undefined) => void>();
+  it("selects Off, Offence / Defence, DPS, Combined DPS, Full DPS, Life, ES, and EHP", () => {
+    const onStat = vi.fn<(stat: PowerSelection | undefined) => void>();
     render(<NodePowerControl power={controlState({ onStat })} />);
     const select = screen.getByLabelText<HTMLSelectElement>("Power");
 
+    fireEvent.change(select, { target: { value: DUAL_POWER_SELECTION } });
     fireEvent.change(select, { target: { value: "ehp" } });
     fireEvent.change(select, { target: { value: "off" } });
 
     expect([...select.options].map((option) => option.text)).toStrictEqual([
       "Off",
+      "Offence / Defence",
       "DPS",
       "Combined DPS",
       "Full DPS",
@@ -99,9 +101,19 @@ describe("node power selector", () => {
       "ES",
       "EHP",
     ]);
-    expect(onStat.mock.calls).toStrictEqual([["ehp"], [undefined]]);
+    expect(onStat.mock.calls).toStrictEqual([[DUAL_POWER_SELECTION], ["ehp"], [undefined]]);
     expect(screen.queryByRole("list", { name: "Power legend" })).toBeNull();
     expect(screen.queryByLabelText("Per point")).toBeNull();
+  });
+
+  it("shows the dual Offence / Defence legend when dual mode is selected", () => {
+    render(<NodePowerControl power={controlState({ stat: DUAL_POWER_SELECTION })} />);
+    const legend = screen.getByRole("list", { name: "Power legend" });
+    expect(
+      within(legend)
+        .getAllByRole("listitem")
+        .map((item) => item.textContent),
+    ).toStrictEqual(["Offence", "Both", "Defence"]);
   });
 
   it("switches the per-point mode and toggles the power report", () => {
@@ -242,6 +254,28 @@ describe("node power requests", () => {
     expect(failed).toBe("game data is not loaded");
     expect([power.current.error, power.current.loading]).toStrictEqual(["", false]);
     expect(hidden.result.current.control).toBeUndefined();
+  });
+
+  it("loads both offence and defence stats in dual mode and toggles with togglePower", async () => {
+    const compute = vi
+      .fn<Compute>()
+      .mockResolvedValueOnce({ ...result(1, 50), stat: "combined_dps" })
+      .mockResolvedValueOnce({ ...result(2, 80), stat: "ehp" });
+    const { result: power } = renderHook(() =>
+      useNodePower({ allocMode: 0, compute, enabled: true, revision: "r1" }),
+    );
+    await act(async () => {
+      power.current.togglePower?.();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(power.current.selection).toBe(DUAL_POWER_SELECTION);
+    expect(power.current.colors.get(1)).toBe(DUAL_POWER_COLORS.offence);
+    expect(power.current.colors.get(2)).toBe(DUAL_POWER_COLORS.defence);
+    act(() => {
+      power.current.togglePower?.();
+    });
+    expect(power.current.selection).toBeUndefined();
   });
 });
 

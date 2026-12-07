@@ -10,7 +10,7 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import type { Art, TreeSprites } from "./sprite-art";
+import type { Art, TreeSprites } from "../sprite-art";
 import {
   artSize,
   drawArt,
@@ -19,11 +19,11 @@ import {
   scaleSize,
   spriteArt,
   uiImage,
-} from "./sprite-art";
+} from "../sprite-art";
 import { drawPoe1ClassArt, drawPoe2ClassArt } from "./class-art";
 import type { BackgroundState } from "./class-art";
-import type { TreeGroupBackgroundView } from "../../backend/types";
-import { project } from "../../tree/tree-geometry";
+import type { TreeGroupBackgroundView } from "../../../backend/types";
+import { project } from "../../../tree/tree-geometry";
 
 /** Upstream `PoE` 1 draws the tile at `width * 1.33 * 2.5` tree units. */
 const TILE_SCALE = 3.325;

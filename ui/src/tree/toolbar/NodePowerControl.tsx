@@ -4,15 +4,20 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
+import { DUAL_POWER_COLORS, POWER_COLORS } from "../draw/node-power";
 import type { JSX } from "react";
-import { POWER_COLORS } from "../draw/node-power";
 import type { PowerMode } from "../draw/node-power";
 import type { PowerStat } from "../../backend/types";
 
+/** Active heatmap selection: a single stat or the dual Offence / Defence channel blend. */
+type PowerSelection = PowerStat | "offence_defence";
+
+const DUAL_POWER_SELECTION = "offence_defence" as const;
+
 /** The heatmap stat, its request state, and the action that selects another stat. */
 interface NodePowerState {
-  readonly stat: PowerStat | undefined;
-  readonly onStat: (stat: PowerStat | undefined) => void;
+  readonly stat: PowerSelection | undefined;
+  readonly onStat: (stat: PowerSelection | undefined) => void;
   readonly loading: boolean;
   readonly error: string;
   /** Whether the rings score the total delta or the delta per passive point. */
@@ -25,7 +30,8 @@ interface NodePowerState {
 
 const OFF = "off";
 
-const STAT_OPTIONS: readonly { readonly value: PowerStat; readonly label: string }[] = [
+const STAT_OPTIONS: readonly { readonly value: PowerSelection; readonly label: string }[] = [
+  { label: "Offence / Defence", value: DUAL_POWER_SELECTION },
   { label: "DPS", value: "dps" },
   { label: "Combined DPS", value: "combined_dps" },
   { label: "Full DPS", value: "full_dps" },
@@ -34,11 +40,26 @@ const STAT_OPTIONS: readonly { readonly value: PowerStat; readonly label: string
   { label: "EHP", value: "ehp" },
 ];
 
-const LEGEND = [
+const SINGLE_LEGEND = [
   { label: "Negative", style: { background: POWER_COLORS.negative } },
   { label: "Zero", style: { background: POWER_COLORS.neutral } },
   { label: "Positive", style: { background: POWER_COLORS.positive } },
 ] as const;
+
+const DUAL_LEGEND = [
+  { label: "Offence", style: { background: DUAL_POWER_COLORS.offence } },
+  { label: "Both", style: { background: DUAL_POWER_COLORS.both } },
+  { label: "Defence", style: { background: DUAL_POWER_COLORS.defence } },
+] as const;
+
+function legendEntries(
+  stat: PowerSelection,
+): readonly { readonly label: string; readonly style: { readonly background: string } }[] {
+  if (stat === DUAL_POWER_SELECTION) {
+    return DUAL_LEGEND;
+  }
+  return SINGLE_LEGEND;
+}
 
 function modeOf(perPoint: boolean): PowerMode {
   if (perPoint) {
@@ -94,7 +115,7 @@ function NodePowerControl({ power }: { readonly power: NodePowerState }): JSX.El
       </button>
       {stat !== undefined && (
         <ul className="power-legend" aria-label="Power legend">
-          {LEGEND.map((entry) => (
+          {legendEntries(stat).map((entry) => (
             <li key={entry.label}>
               <span className="power-swatch" style={entry.style} />
               {entry.label}
@@ -116,5 +137,5 @@ function NodePowerControl({ power }: { readonly power: NodePowerState }): JSX.El
   );
 }
 
-export { NodePowerControl };
-export type { NodePowerState };
+export { DUAL_POWER_SELECTION, NodePowerControl };
+export type { NodePowerState, PowerSelection };
