@@ -139,6 +139,8 @@ function App({ client }: AppProps): JSX.Element {
             toggles={workbench.edits}
             onInspectStat={inspectStat}
             inspectedStat={sidebarStat}
+            getStatBreakdown={workbench.getStatBreakdown}
+            buildRevision={workbench.buildRevision}
           />
           <main className="workspace">
             {renderTabBar(tab, setTab)}

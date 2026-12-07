@@ -14,7 +14,7 @@ import type { NodePowerDetail } from "./PowerDetails";
 import { OilRecipeChips } from "../../assets/ui-art/OilRecipeChips";
 import { PassiveTooltipHeader } from "../../assets/ui-art/PassiveTooltipHeader";
 import { PowerDetails } from "./PowerDetails";
-import { StatDeltaList } from "../../stats/StatDeltaList";
+import { StatDiffSection } from "../../shared/StatDiffSection";
 import { TimelessDetails } from "./TimelessDetails";
 import { clampTooltipPosition } from "../tree-geometry";
 
@@ -123,15 +123,17 @@ function renderMasterySection(
   );
 }
 
+/** The allocation stat diff. Ctrl+D hides it. */
 function renderPreviewSection(preview: NodeDiffPreview | undefined): JSX.Element | undefined {
-  if (preview === undefined || preview.deltas.length === 0) {
+  if (preview === undefined) {
     return undefined;
   }
   return (
-    <div className="tree-diff">
-      <div className="muted">{actionLabel(preview.allocated)}:</div>
-      <StatDeltaList deltas={preview.deltas} />
-    </div>
+    <StatDiffSection
+      heading={actionLabel(preview.allocated)}
+      deltas={preview.deltas}
+      className="tree-diff"
+    />
   );
 }
 

@@ -88,6 +88,18 @@ function poolPreviewSlots(
   return [...empty, ...filled].slice(FIRST, MAX_COMPARE_SLOTS);
 }
 
+/**
+ * Slot that Ctrl+click equips an unequipped pool item into: the first slot of
+ * {@link poolPreviewSlots}, so an empty slot of the active weapon set comes first. `undefined` for
+ * an equipped item or when no shown slot accepts it.
+ */
+function quickEquipSlot(item: BuildItemView, ctx: PreviewSlotContext): string | undefined {
+  if (item.equipped_slot !== null) {
+    return undefined;
+  }
+  return poolPreviewSlots(item, ctx)[FIRST];
+}
+
 /** Slots that the row's `Equip to…` selector offers for a pool item. */
 function rowEquipSlots(
   item: BuildItemView,
@@ -183,6 +195,7 @@ export {
   matchesPoolFilter,
   poolPreviewSlots,
   poolSlotsForGame,
+  quickEquipSlot,
   rowEquipSlots,
 };
-export type { PoolFilter };
+export type { PoolFilter, PreviewSlotContext };

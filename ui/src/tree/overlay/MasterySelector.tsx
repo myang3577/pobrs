@@ -14,6 +14,7 @@ import type { NodeDiffPreview, TreeNodeView } from "../../backend/types";
 import { useEffect, useRef, useState } from "react";
 import type { JSX } from "react";
 import { StatDeltaList } from "../../stats/StatDeltaList";
+import { useShownDiff } from "../../shared/diff-visibility";
 import { withKeys } from "../../tabs/with-keys";
 
 const PREVIEW_DEBOUNCE_MS = 80;
@@ -188,7 +189,7 @@ function isHandledByDialog(event: KeyboardEvent): boolean {
   return origin.closest('[role="dialog"]') !== null;
 }
 
-/** Effect picker for a selected allocated mastery passive node. */
+/** Effect picker for a selected allocated mastery passive node. Ctrl+D hides the hover diff. */
 function MasterySelector({
   node,
   activeEffectId,
@@ -199,12 +200,14 @@ function MasterySelector({
 }: MasterySelectorProps): JSX.Element {
   const onCloseRef = useRef(onClose);
   const [hoveredEffectId, setHoveredEffectId] = useState<number>();
-  const preview = useMasteryHoverPreview({
-    activeEffectId,
-    hoveredEffectId,
-    nodeId: node.id,
-    onPreviewEffect: previewEffect,
-  });
+  const preview = useShownDiff(
+    useMasteryHoverPreview({
+      activeEffectId,
+      hoveredEffectId,
+      nodeId: node.id,
+      onPreviewEffect: previewEffect,
+    }),
+  );
 
   useEffect(() => {
     onCloseRef.current = onClose;

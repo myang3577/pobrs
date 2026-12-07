@@ -1,16 +1,9 @@
-import type { Game, ItemView } from "../../../backend/types";
 import { ItemList } from "../ItemList";
 import type { JSX } from "react";
 import { PaperDoll } from "./PaperDoll";
+import type { PaperDollProps } from "./PaperDoll";
 
-interface EquippedItemNavigatorProps {
-  readonly game: Game;
-  readonly items: readonly ItemView[];
-  readonly selected: ItemView | undefined;
-  /** Whether weapon set II is active. */
-  readonly useSecondWeaponSet: boolean;
-  readonly onSelect: (slot: string) => void;
-  readonly onToggleFlask: (slot: string) => Promise<boolean>;
+interface EquippedItemNavigatorProps extends PaperDollProps {
   readonly onUnequip: (slot: string) => Promise<boolean>;
 }
 
@@ -32,6 +25,7 @@ function EquippedItemNavigator({
         selected={selected}
         useSecondWeaponSet={useSecondWeaponSet}
         onSelect={onSelect}
+        onToggleFlask={onToggleFlask}
       />
       <ItemList
         game={game}

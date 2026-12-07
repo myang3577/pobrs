@@ -68,6 +68,7 @@ function renderDoll(): ReturnType<typeof vi.fn<(slot: string) => void>> {
       selected={undefined}
       useSecondWeaponSet={false}
       onSelect={onSelect}
+      onToggleFlask={vi.fn<(slot: string) => Promise<boolean>>()}
     />,
   );
   return onSelect;

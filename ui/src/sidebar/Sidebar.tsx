@@ -7,17 +7,17 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import type { BuildView, Game } from "../backend/types";
+import type { BuildView, Game, IpcClient } from "../backend/types";
+import { SIDEBAR_SECTIONS, emptySidebarMessage } from "./sidebar-sections";
+import { useMemo, useRef } from "react";
 import type { BaselineStats } from "../stats/stat-delta";
-import { GAME_LABELS } from "../shared/game-labels";
 import type { JSX } from "react";
 import { PersistentBuffs } from "./PersistentBuffs";
-import { SIDEBAR_SECTIONS } from "./sidebar-sections";
+import { SidebarBreakdownPopover } from "./SidebarBreakdownPopover";
 import { StatRows } from "../stats/StatRows";
 import type { StatSelection } from "../stats/StatRows";
 import { isToggleableConsumableSlot } from "../header/game-metadata";
 import { mergedStats } from "../stats/merged-stats";
-import { useMemo } from "react";
 import { visibleRows } from "../stats/stat-row";
 
 /** The build edits behind the sidebar toggles. */
@@ -38,7 +38,13 @@ interface SidebarProps {
   readonly onInspectStat?: ((stat: string) => void) | undefined;
   /** Stat whose breakdown is open. */
   readonly inspectedStat?: string | undefined;
+  /** Loads the breakdown summary of a hovered stat. Without it, a hover shows no popover. */
+  readonly getStatBreakdown?: IpcClient["getStatBreakdown"] | undefined;
+  /** Changes with each build update. Cached hover breakdowns of older revisions are stale. */
+  readonly buildRevision?: number | undefined;
 }
+
+const INITIAL_REVISION = 0;
 
 const NO_STATS: ReadonlySet<string> = new Set();
 
@@ -72,13 +78,6 @@ function useSidebarSelection(
   );
 }
 
-function emptyMessage(game: Game, build: BuildView | undefined): string {
-  if (build === undefined) {
-    return `No ${GAME_LABELS[game]} build imported.`;
-  }
-  return "Load game data for this game to calculate stats.";
-}
-
 function consumablesLabel(game: Game): string {
   if (game === "poe2") {
     return "Active Flasks & Charms";
@@ -86,7 +85,10 @@ function consumablesLabel(game: Game): string {
   return "Active Flasks";
 }
 
-/** PoB-style stat sidebar with optional active flask and charm toggles when equipped. */
+/**
+ * PoB-style stat sidebar with optional active flask and charm toggles when equipped. A hover or
+ * focus on a breakdown stat shows a summary popover.
+ */
 function Sidebar({
   game,
   build,
@@ -94,7 +96,10 @@ function Sidebar({
   toggles,
   onInspectStat,
   inspectedStat,
+  getStatBreakdown,
+  buildRevision = INITIAL_REVISION,
 }: SidebarProps): JSX.Element {
+  const sidebarRef = useRef<HTMLElement>(null);
   const selection = useSidebarSelection(build, onInspectStat, inspectedStat);
   const stats = mergedStats(build ?? { non_finite_stats: {}, stats: {} });
   const activeGame = build?.game ?? game;
@@ -107,8 +112,8 @@ function Sidebar({
     rows: visibleRows(group.rows, game, stats),
   })).filter(({ rows }) => rows.length > 0);
   return (
-    <aside aria-label="Build stats" className="sidebar">
-      {groups.length === 0 && <p className="muted">{emptyMessage(game, build)}</p>}
+    <aside ref={sidebarRef} aria-label="Build stats" className="sidebar">
+      {groups.length === 0 && <p className="muted">{emptySidebarMessage(game, build)}</p>}
       {consumables.length > 0 && (
         <section aria-label={consumablesHeading} className="stat-group">
           <h3>{consumablesHeading}</h3>
@@ -144,6 +149,13 @@ function Sidebar({
           <StatRows rows={rows} stats={stats} baseline={baseline} selection={selection} compact />
         </section>
       ))}
+      {getStatBreakdown !== undefined && (
+        <SidebarBreakdownPopover
+          sidebarRef={sidebarRef}
+          getStatBreakdown={getStatBreakdown}
+          buildRevision={buildRevision}
+        />
+      )}
     </aside>
   );
 }

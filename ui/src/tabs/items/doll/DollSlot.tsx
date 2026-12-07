@@ -14,6 +14,8 @@ interface DollSlotProps {
   /** The equipped item. An empty slot shows as a dashed button that selects the slot. */
   readonly item: ItemView | undefined;
   readonly selected: boolean;
+  /** Whether the item is a disabled flask or charm. The slot shows dimmed then. */
+  readonly inactive?: boolean | undefined;
   readonly style: CSSProperties;
   readonly onSelect: (slot: string) => void;
   /** Called on hover or keyboard focus. */
@@ -22,11 +24,19 @@ interface DollSlotProps {
   readonly onPreviewEnd: () => void;
 }
 
+function inactiveClass(inactive: boolean): string {
+  if (inactive) {
+    return " doll-slot-inactive";
+  }
+  return "";
+}
+
 /** A slot of the equipment grid: a button colored by item rarity, or an empty slot button. */
 function DollSlot({
   slot,
   item,
   selected,
+  inactive = false,
   style,
   onSelect,
   onPreview,
@@ -55,7 +65,7 @@ function DollSlot({
   return (
     <button
       type="button"
-      className={`doll-slot ${rarityClass}`}
+      className={`doll-slot ${rarityClass}${inactiveClass(inactive)}`}
       style={style}
       aria-label={`${slot}: ${item.title}`}
       aria-pressed={selected}

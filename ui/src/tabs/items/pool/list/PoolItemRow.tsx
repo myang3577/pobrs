@@ -4,16 +4,18 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import type { BuildItemView } from "../../../backend/types";
-import type { JSX } from "react";
+import type { JSX, MouseEvent } from "react";
+import type { BuildItemView } from "../../../../backend/types";
 import { PoolRowActions } from "./PoolRowActions";
 import type { PoolRowActionsProps } from "./PoolRowActions";
-import { PreviewButton } from "../card/PreviewButton";
+import { PreviewButton } from "../../card/PreviewButton";
 
 const EMPTY_LENGTH = 0;
 
 interface PoolItemRowProps extends PoolRowActionsProps {
   readonly socketedIds: ReadonlySet<number>;
+  /** Slot that Ctrl/Cmd+click on the item equips it into. `undefined` disables quick-equip. */
+  readonly quickEquipSlot?: string | undefined;
   readonly onHover?: ((item: BuildItemView) => void) | undefined;
   readonly onHoverEnd?: (() => void) | undefined;
 }
@@ -38,27 +40,50 @@ function setsBadgeOf(item: BuildItemView): string | undefined {
   return undefined;
 }
 
-/** One item or jewel row in the pool with equip, duplicate, hover preview, and delete actions. */
-function PoolItemRow({
-  item,
-  slots,
-  abyssalSlots,
-  canEdit,
-  confirming,
-  socketedIds,
-  onHover,
-  onHoverEnd,
-  onEdit,
-  onEquipToSlot,
-  onDuplicate,
-  onRequestDelete,
-  onConfirmDelete,
-  onCancelDelete,
-}: PoolItemRowProps): JSX.Element {
+function isQuickEquipClick(event: MouseEvent): boolean {
+  return event.ctrlKey || event.metaKey;
+}
+
+/** The quick-equip slot while the row can equip. */
+function enabledQuickEquipSlot(props: PoolItemRowProps): string | undefined {
+  if (props.onEquipToSlot === undefined || !props.canEdit) {
+    return undefined;
+  }
+  return props.quickEquipSlot;
+}
+
+function quickEquipHint(slot: string | undefined): string | undefined {
+  if (slot === undefined) {
+    return undefined;
+  }
+  return `Ctrl+click to quick-equip into ${slot}`;
+}
+
+/**
+ * One item or jewel row in the pool with equip, Ctrl/Cmd+click quick-equip, duplicate, hover
+ * preview, and delete actions.
+ */
+function PoolItemRow(props: PoolItemRowProps): JSX.Element {
+  const { item, slots, abyssalSlots, canEdit, confirming, socketedIds, onHover, onHoverEnd } =
+    props;
+  const { onEdit, onEquipToSlot, onDuplicate, onRequestDelete } = props;
+  const { onConfirmDelete, onCancelDelete } = props;
   const setsBadge = setsBadgeOf(item);
+  const quickSlot = enabledQuickEquipSlot(props);
   return (
     <li className="item-pool-row">
-      <div className="item-pool-info">
+      <div
+        className="item-pool-info"
+        title={quickEquipHint(quickSlot)}
+        onClickCapture={(event) => {
+          // A Ctrl/Cmd+click equips the item instead of opening the editor.
+          if (quickSlot !== undefined && isQuickEquipClick(event)) {
+            event.preventDefault();
+            event.stopPropagation();
+            onEquipToSlot?.(item.id, quickSlot);
+          }
+        }}
+      >
         <PreviewButton
           label={item.title}
           copyText={item.raw}

@@ -11,14 +11,14 @@ import type {
   Game,
   TreeJewelSocketView,
 } from "../../../backend/types";
+import type { PoolFilter, PoolSort, PreviewEquipFn } from "./use-pool-actions";
 import { AddPoolItemForm } from "./AddPoolItemForm";
 import { CardLayout } from "../card/CardLayout";
 import type { ItemEditContext } from "../ItemControls";
 import type { JSX } from "react";
-import type { PoolFilter } from "./use-pool-actions";
 import { PoolItemEditor } from "./PoolItemEditor";
-import { PoolItemRow } from "./PoolItemRow";
-import type { PreviewEquipFn } from "./use-item-diff-preview";
+import { PoolItemRow } from "./list/PoolItemRow";
+import { PoolListToolbar } from "./list/PoolListToolbar";
 import { useExclusiveEdit } from "../editor-tools/item-edit-lock";
 import { usePoolView } from "./use-pool-actions";
 import { useState } from "react";
@@ -84,16 +84,27 @@ function wrapRowAction<Args extends readonly unknown[]>(
   };
 }
 
-/** Unequipped item and tree jewel pool with equip, duplicate, craft/edit, and hover preview. */
+/** Deletes the items. The build edit queue runs the deletes in order. */
+async function deleteItems(
+  itemIds: readonly number[],
+  onDeleteItem: (itemId: number) => Promise<boolean>,
+): Promise<boolean> {
+  const results = await Promise.all(itemIds.map(async (itemId) => onDeleteItem(itemId)));
+  return results.every(Boolean);
+}
+
+/**
+ * Unequipped item and tree jewel pool with sort, `Delete Unused`, equip, Ctrl+click quick-equip,
+ * duplicate, craft/edit, and hover preview.
+ */
 function ItemPool(props: ItemPoolProps): JSX.Element {
   const [filter, setFilter] = useState<PoolFilter>("unequipped");
+  const [sort, setSort] = useState<PoolSort>("default");
   const [craftOpen, setCraftOpen] = useState(false);
   const [affixOpen, setAffixOpen] = useState(false);
   const { runExclusive, saving: busy } = useExclusiveEdit();
-  const { abyssalSlots, actions, hoverDiffs, slots, socketedIds, visible } = usePoolView(
-    props,
-    filter,
-  );
+  const view = usePoolView(props, { filter, sort });
+  const { abyssalSlots, actions, hoverDiffs, slots, socketedIds, unusedIds } = view;
 
   return (
     <section aria-label="Item and jewel pool" className="item-pool">
@@ -113,6 +124,15 @@ function ItemPool(props: ItemPoolProps): JSX.Element {
             </button>
           ))}
         </div>
+        <PoolListToolbar
+          sort={sort}
+          unusedCount={unusedIds.length}
+          canEdit={props.canEdit && !busy}
+          onSortChange={setSort}
+          onDeleteUnused={() => {
+            void runExclusive(async () => deleteItems(unusedIds, props.onDeleteItem));
+          }}
+        />
       </div>
       <AddPoolItemForm
         clusterCrafter={props.clusterCrafter}
@@ -122,16 +142,17 @@ function ItemPool(props: ItemPoolProps): JSX.Element {
         disabled={!props.canEdit}
         onAddItem={props.onAddItem}
       />
-      {visible.length === EMPTY_LENGTH && <p className="muted">No matching items in pool.</p>}
+      {view.visible.length === EMPTY_LENGTH && <p className="muted">No matching items in pool.</p>}
       <CardLayout
         raw={previewWhenIdle(actions.editingItem, actions.hoveredItem)}
         diffs={hoverDiffs}
       >
         <ul className="item-pool-list" aria-label="Pool items">
-          {visible.map((item) => (
+          {view.visible.map((item) => (
             <PoolItemRow
               key={item.id}
               item={item}
+              quickEquipSlot={view.quickEquipSlotOf(item)}
               slots={slots}
               abyssalSlots={abyssalSlots}
               canEdit={props.canEdit && !busy}

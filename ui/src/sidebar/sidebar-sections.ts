@@ -1,5 +1,6 @@
+import type { BuildView, Game, StatMap } from "../backend/types";
+import { GAME_LABELS } from "../shared/game-labels";
 import { STAT } from "../stats/stat-catalog";
-import type { StatMap } from "../backend/types";
 import type { StatRow } from "../stats/stat-row";
 
 interface SidebarSection {
@@ -213,4 +214,12 @@ const SIDEBAR_SECTIONS: readonly SidebarSection[] = [
   },
 ];
 
-export { SIDEBAR_SECTIONS, skillSpeedLabel };
+/** Sidebar text when it has no stat to show. */
+function emptySidebarMessage(game: Game, build: BuildView | undefined): string {
+  if (build === undefined) {
+    return `No ${GAME_LABELS[game]} build imported.`;
+  }
+  return "Load game data for this game to calculate stats.";
+}
+
+export { SIDEBAR_SECTIONS, emptySidebarMessage, skillSpeedLabel };
