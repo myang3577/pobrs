@@ -2,8 +2,17 @@
 /* oxlint-disable eslint/max-params */
 
 import type { Point, Size, ViewTransform } from "../../tree-geometry";
-import type { TreeArcView } from "../../../backend/types";
+import type { TreeArcView, TreeNodeView } from "../../../backend/types";
 import { project } from "../../tree-geometry";
+
+/**
+ * Whether an edge crosses between the main tree and an ascendancy, or between two ascendancies.
+ * Matches upstream `PassiveTree.lua`, which leaves ascendancies visually disconnected from the
+ * main tree even when a logical graph edge exists (class starts or cross-tree notable jumps).
+ */
+function isCrossAscendancyEdge(from: TreeNodeView, to: TreeNodeView): boolean {
+  return from.ascendancy !== to.ascendancy || from.ascendancy_name !== to.ascendancy_name;
+}
 
 /** Edges are stroked up to this wide, so an edge on the border still shows. */
 const STROKE_MARGIN = 3;
@@ -52,4 +61,4 @@ function isEdgeVisible(
   );
 }
 
-export { isEdgeVisible };
+export { isCrossAscendancyEdge, isEdgeVisible };

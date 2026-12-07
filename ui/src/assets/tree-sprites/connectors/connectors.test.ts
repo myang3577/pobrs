@@ -6,7 +6,12 @@
 
 // Tree nodes outside an ascendancy have a null ascendancy name, as the IPC payload has.
 
-import type { GameAssetManifest, TreeArcView, TreeGraphView } from "../../../backend/types";
+import type {
+  GameAssetManifest,
+  TreeArcView,
+  TreeGraphView,
+  TreeNodeView,
+} from "../../../backend/types";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { arcSegments, drawConnectorSprite, orbitRotationForSegment } from "./connector-draw";
 import {
@@ -77,10 +82,16 @@ function poe2ConnectorManifest(): GameAssetManifest {
 
 interface ConnectorScene {
   readonly allocated?: readonly number[];
+  readonly extraEdges?: readonly (readonly [number, number])[];
+  readonly extraNodes?: readonly TreeNodeView[];
   readonly path?: readonly number[];
   readonly refund?: readonly number[];
   readonly weaponSet1?: readonly number[];
   readonly pending?: ReadonlySet<string>;
+}
+
+function ascendancyNode(id: number, name: string, x: number): TreeNodeView {
+  return treeNode(id, { ascendancy: true, ascendancy_name: name, x, y: 0 });
 }
 
 function drawConnectorScene(scene: ConnectorScene): ReturnType<typeof recordingCanvas> {
@@ -89,13 +100,11 @@ function drawConnectorScene(scene: ConnectorScene): ReturnType<typeof recordingC
     treeNode(1, { x: 0, y: -162 }),
     treeNode(2, { x: 162, y: 0 }),
     treeNode(3, { x: 320, y: 0 }),
+    ...(scene.extraNodes ?? []),
   ];
   const graph: TreeGraphView = {
     arcs: [{ from: 1, radius: 162, to: 2, x: 0, y: 0 }],
-    edges: [
-      [1, 2],
-      [2, 3],
-    ],
+    edges: [[1, 2], [2, 3], ...(scene.extraEdges ?? [])],
     nodes,
     version: "t",
   };
@@ -263,5 +272,23 @@ describe("tree edge sprite pass and stroke fallback", () => {
     expect(pendingPreview.images.filter((call) => call.src === "tree/line-3.png")).toHaveLength(0);
     expect(weaponCanvas.images.filter((call) => call.src === "tree/line-3.png")).toHaveLength(1);
     expect(refundCanvas.images.filter((call) => call.src === "tree/line-3.png")).toHaveLength(1);
+  });
+
+  it("skips drawing cross-ascendancy edges while still drawing intra-ascendancy edges", () => {
+    const canvas = drawConnectorScene({
+      allocated: [1, 10, 11],
+      extraEdges: [
+        [1, 10],
+        [10, 11],
+        [11, 12],
+      ],
+      extraNodes: [
+        { ...ascendancyNode(10, "Juggernaut", 500), kind: "start" },
+        ascendancyNode(11, "Juggernaut", 620),
+        ascendancyNode(12, "Berserker", 700),
+      ],
+    });
+    // Draws main-tree edges (1-2, 2-3) and intra-ascendancy (10-11), but skips (1-10) and (11-12).
+    expect(canvas.images.filter((call) => call.src === "tree/line-3.png")).toHaveLength(3);
   });
 });
