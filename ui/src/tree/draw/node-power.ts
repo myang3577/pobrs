@@ -25,6 +25,17 @@ const POWER_COLORS = {
   positive: "#3fd07a",
 } as const;
 
+/** Peak channel colors of the dual Offence / Defence heatmap, matching upstream RED/BLUE theme. */
+const DUAL_POWER_COLORS = {
+  both: "rgb(255, 128, 255)",
+  defence: "rgb(0, 64, 255)",
+  offence: "rgb(255, 64, 0)",
+} as const;
+
+const DUAL_CHANNEL_BOOST = 1.5;
+const DUAL_MIX_THRESHOLD = 0.5;
+const MAX_RGB_CHANNEL = 255;
+
 const NEGATIVE: Rgb = [229, 72, 77];
 const NEUTRAL: Rgb = [184, 190, 201];
 const POSITIVE: Rgb = [63, 208, 122];
@@ -90,6 +101,82 @@ function powerColors(
   const colors = new Map<number, string>();
   for (const [id, score] of scores) {
     const color = powerColor(score, maxAbs);
+    if (color !== undefined) {
+      colors.set(id, color);
+    }
+  }
+  return colors;
+}
+
+function dualChannel(score: number, maxScore: number): number {
+  if (score <= 0 || maxScore <= 0) {
+    return 0;
+  }
+  return Math.min(1, Math.sqrt((score / maxScore) * DUAL_CHANNEL_BOOST));
+}
+
+function formatDualRgb(red: number, blue: number): string {
+  const green =
+    (Math.max(red - DUAL_MIX_THRESHOLD, 0) + Math.max(blue - DUAL_MIX_THRESHOLD, 0)) / 2;
+  return `rgb(${Math.round(red * MAX_RGB_CHANNEL)}, ${Math.round(green * MAX_RGB_CHANNEL)}, ${Math.round(blue * MAX_RGB_CHANNEL)})`;
+}
+
+/**
+ * Dual-channel Offence (red) / Defence (blue) heatmap color following upstream PoB's RED/BLUE
+ * formula. Pure offence glows red, pure defence glows blue, and combined gains glow magenta.
+ */
+function dualPowerColor(
+  offence: number,
+  defence: number,
+  max: { readonly offence: number; readonly defence: number },
+): string | undefined {
+  if (
+    !Number.isFinite(offence) ||
+    !Number.isFinite(defence) ||
+    !Number.isFinite(max.offence) ||
+    !Number.isFinite(max.defence)
+  ) {
+    return undefined;
+  }
+  const red = dualChannel(offence, max.offence);
+  const blue = dualChannel(defence, max.defence);
+  if (red === 0 && blue === 0) {
+    return undefined;
+  }
+  return formatDualRgb(red, blue);
+}
+
+function positiveScoreMap(
+  result: NodePowerResult | undefined,
+  mode: PowerMode,
+): { readonly max: number; readonly scores: ReadonlyMap<number, number> } {
+  const scores = new Map<number, number>();
+  let max = 0;
+  for (const entry of result?.entries ?? []) {
+    const score = powerScore(entry, mode);
+    if (Number.isFinite(score) && score > 0) {
+      scores.set(entry.node_id, score);
+      if (score > max) {
+        max = score;
+      }
+    }
+  }
+  return { max, scores };
+}
+
+/** Dual Offence (red) / Defence (blue) ring colors for every candidate with a positive gain. */
+function dualPowerColors(
+  offence: NodePowerResult | undefined,
+  defence: NodePowerResult | undefined,
+  mode: PowerMode,
+): ReadonlyMap<number, string> {
+  const off = positiveScoreMap(offence, mode);
+  const def = positiveScoreMap(defence, mode);
+  const nodeIds = new Set([...off.scores.keys(), ...def.scores.keys()]);
+  const colors = new Map<number, string>();
+  const max = { defence: def.max, offence: off.max };
+  for (const id of nodeIds) {
+    const color = dualPowerColor(off.scores.get(id) ?? 0, def.scores.get(id) ?? 0, max);
     if (color !== undefined) {
       colors.set(id, color);
     }
@@ -183,10 +270,13 @@ function drawPowerFocus(ctx: CanvasRenderingContext2D, state: PowerDrawState): v
 }
 
 export {
+  DUAL_POWER_COLORS,
   FOCUS_COLOR,
   POWER_COLORS,
   drawPowerFocus,
   drawPowerRings,
+  dualPowerColor,
+  dualPowerColors,
   powerColor,
   powerColors,
   powerScore,

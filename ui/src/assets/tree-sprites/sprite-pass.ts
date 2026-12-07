@@ -19,7 +19,7 @@ import { TAU } from "./sprite-art";
 import type { TreeAnnotationIndex } from "../../tree/draw/annotations";
 import type { TreeSprites } from "./sprite-art";
 import type { WeaponSetNodes } from "../../tree/draw/weapon-sets";
-import { drawTreeBackground } from "./backgrounds";
+import { drawTreeBackground } from "./backgrounds/backgrounds";
 import { nodeArtInput } from "./node-pass";
 
 /** The part of the tree draw state that the sprite layers read. */

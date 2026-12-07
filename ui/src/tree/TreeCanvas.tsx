@@ -14,7 +14,7 @@ import type {
   TreeGraphView,
   TreeJewelSocketView,
 } from "../backend/types";
-import type { JSX, KeyboardEvent, RefObject } from "react";
+import type { JSX, RefObject } from "react";
 import {
   MAIN_WEAPON_SET,
   useAllocMode,
@@ -23,13 +23,13 @@ import {
   useSocketPopover,
   useTreePreviewAndPower,
 } from "./path/use-tree-path";
-import { TREE_KEY_HELP, handleTreeKey, useTreeView } from "./toolbar/use-tree-view";
-import { useCallback, useRef } from "react";
+import { TREE_KEY_HELP, useTreeShortcuts, useTreeView } from "./toolbar/use-tree-view";
 import { useTreeDrawing, useTreeHitOptions } from "./use-tree-drawing";
 import type { TreeDrawing } from "./use-tree-drawing";
 import { TreeOverlay } from "./overlay/TreeOverlay";
 import { TreeToolbar } from "./toolbar/TreeToolbar";
 import { useCanvasSize } from "./use-canvas-size";
+import { useRef } from "react";
 import { useTreePointer } from "./use-tree-pointer";
 import { useTreeSearch } from "./use-tree-search";
 
@@ -215,26 +215,25 @@ function TreeCanvas(props: TreeCanvasProps): JSX.Element {
   const state = useTreeInteraction(props, stageRef, canvasRef);
   const { controls, mastery, report, search, socketPopover } = state;
   useCanvasDrawing(canvasRef, props, state);
-  const handleKeyDown = useCallback(
-    (event: KeyboardEvent<HTMLCanvasElement>) => {
-      handleTreeKey(event, {
-        onEscape: () => {
-          search.handleClear();
-          mastery.handleCloseMastery();
-          socketPopover.handleClose();
-          report.clearFocus();
-        },
-        onFocusSearch: () => {
-          searchRef.current?.focus();
-        },
-        onPan: controls.handlePan,
-        onReset: controls.handleReset,
-        onZoomIn: controls.handleZoomIn,
-        onZoomOut: controls.handleZoomOut,
-      });
+  const handleKeyDown = useTreeShortcuts({
+    hoveredNode: state.pointer.hover?.node,
+    masteryEffects: props.masteryEffects ?? EMPTY_MASTERY_EFFECTS,
+    onEscape: () => {
+      search.handleClear();
+      mastery.handleCloseMastery();
+      socketPopover.handleClose();
+      report.clearFocus();
     },
-    [controls, mastery, report, search, socketPopover],
-  );
+    onFocusSearch: () => {
+      searchRef.current?.focus();
+    },
+    onPan: controls.handlePan,
+    onReset: controls.handleReset,
+    onTogglePower: state.power.togglePower,
+    onZoomIn: controls.handleZoomIn,
+    onZoomOut: controls.handleZoomOut,
+    timeless: props.annotations?.timeless,
+  });
   return (
     <div className="tree-tab">
       <TreeToolbar

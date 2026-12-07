@@ -1,5 +1,5 @@
 // Tree nodes outside an ascendancy have a null ascendancy name, as the IPC payload has.
-/* oxlint-disable unicorn/no-null */
+/* oxlint-disable eslint/max-lines, unicorn/no-null */
 
 // Indexes, zero, one, and geometry or format values read clearer as literals.
 /* oxlint-disable eslint/no-magic-numbers */
@@ -277,5 +277,41 @@ describe("structured tree node search", () => {
   it("needs a context for allocation state and timeless jewel changes", () => {
     expect(ids("is:allocated")).toStrictEqual([]);
     expect(ids("strength")).toStrictEqual([]);
+  });
+
+  it("matches exact double-quoted phrases and negated quoted phrases", () => {
+    const sample = [
+      node(1, "Heart of Oak", ["+10% to maximum Life", "Regenerate 1% of Life per second"]),
+      node(2, "Split Words", ["+10% to maximum Armour", "+20 to Life"]),
+      node(3, "Fire Walker", ["30% increased Fire Damage"]),
+    ];
+    function matchIds(query: string): number[] {
+      return findMatchingNodes(sample, query).map((match) => match.id);
+    }
+    expect(matchIds('"maximum life"')).toStrictEqual([1]);
+    expect(matchIds('-"maximum life" life')).toStrictEqual([2]);
+    expect(matchIds('name:"heart of oak", stat:"fire damage"')).toStrictEqual([1, 3]);
+    expect(matchIds('""')).toStrictEqual([]);
+  });
+
+  it("matches oil:, emotion:, and distilled: anoint and instill recipes", () => {
+    const anointed: readonly TreeNodeView[] = [
+      { ...node(1, "Whispers of Doom", []), kind: "notable", recipe: ["GoldenOil", "GoldenOil"] },
+      { ...node(2, "Beef", []), kind: "notable", recipe: ["SepiaOil", "AmberOil", "AmberOil"] },
+      {
+        ...node(3, "Honed Instincts", []),
+        kind: "notable",
+        recipe: ["Paranoia", "DistilledGreed"],
+      },
+      node(4, "Travel", []),
+    ];
+    function matchIds(query: string): number[] {
+      return findMatchingNodes(anointed, query).map((match) => match.id);
+    }
+    expect(matchIds("oil:golden")).toStrictEqual([1]);
+    expect(matchIds('oil:"golden oil"')).toStrictEqual([1]);
+    expect(matchIds("oil:sepia oil:amber")).toStrictEqual([2]);
+    expect(matchIds("emotion:paranoia distilled:greed")).toStrictEqual([3]);
+    expect(matchIds("-oil:golden is:notable")).toStrictEqual([2, 3]);
   });
 });

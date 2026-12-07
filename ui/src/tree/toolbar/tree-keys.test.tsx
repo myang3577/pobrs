@@ -1,22 +1,34 @@
 // Test bodies read as one sequence of user steps.
 /* oxlint-disable eslint/max-statements */
 
-// Pan distances of zero read clearer as literals.
-/* oxlint-disable eslint/no-magic-numbers */
+// Pan distances of zero and null ascendancy names mirror IPC payloads.
+/* oxlint-disable eslint/no-magic-numbers, unicorn/no-null */
 
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import { PAN_STEP, handleTreeKey } from "./tree-keys";
-import { describe, expect, it } from "vitest";
+import { PAN_STEP, formatPassiveNodeText, handleDocumentTreeKey, handleTreeKey } from "./tree-keys";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, screen } from "@testing-library/react";
 import { nodePoint, openTab, renderLoadedPoe1 } from "../../testing/test-support";
 import type { KeyboardEvent } from "react";
 import type { TreeKeyActions } from "./tree-keys";
+import type { TreeNodeView } from "../../backend/types";
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
 /** Actions that log their name and arguments. */
-function loggedActions(log: string[]): TreeKeyActions {
+function loggedActions(log: string[], hasHoveredNode = true): TreeKeyActions {
   return {
+    onCopyHoveredNode: () => {
+      if (!hasHoveredNode) {
+        return false;
+      }
+      log.push("copy");
+      return true;
+    },
     onEscape: () => {
       log.push("escape");
     },
@@ -28,6 +40,9 @@ function loggedActions(log: string[]): TreeKeyActions {
     },
     onReset: () => {
       log.push("reset");
+    },
+    onTogglePower: () => {
+      log.push("power");
     },
     onZoomIn: () => {
       log.push("in");
@@ -60,10 +75,24 @@ function press(key: string, actions: TreeKeyActions, init: object = {}): boolean
 }
 
 describe("tree key mapping", () => {
-  it("maps arrows, zoom, reset, search, and Escape keys to their actions", () => {
+  it("maps arrows, zoom, PageUp/PageDown, P, reset, search, and Escape keys to their actions", () => {
     const log: string[] = [];
     const actions = loggedActions(log);
-    const keys = ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "+", "=", "-", "0", "/"];
+    const keys = [
+      "ArrowLeft",
+      "ArrowRight",
+      "ArrowUp",
+      "ArrowDown",
+      "+",
+      "=",
+      "-",
+      "PageUp",
+      "PageDown",
+      "p",
+      "P",
+      "0",
+      "/",
+    ];
     const prevented = [...keys, "Escape"].map((key) => press(key, actions));
 
     expect(prevented.every(Boolean)).toBe(true);
@@ -75,10 +104,59 @@ describe("tree key mapping", () => {
       "in",
       "in",
       "out",
+      "in",
+      "out",
+      "power",
+      "power",
       "reset",
       "search",
       "escape",
     ]);
+  });
+
+  it("handles Ctrl+C and Cmd+C when hovering a node and passes through otherwise", () => {
+    const log: string[] = [];
+    const withHover = loggedActions(log, true);
+    const noHover = loggedActions(log, false);
+    const results = [
+      press("c", withHover, { ctrlKey: true }),
+      press("C", withHover, { metaKey: true }),
+      press("c", noHover, { ctrlKey: true }),
+      press("c", withHover, { ctrlKey: true, shiftKey: true }),
+    ];
+
+    expect(results).toStrictEqual([true, true, false, false]);
+    expect(log).toStrictEqual(["copy", "copy"]);
+  });
+
+  it("ignores document shortcuts inside text inputs and formats passive node text", () => {
+    const log: string[] = [];
+    const actions = loggedActions(log);
+    const input = document.createElement("input");
+    const inputEvent = new KeyboardEvent("keydown", { cancelable: true, key: "p" });
+    Object.defineProperty(inputEvent, "target", { value: input });
+    handleDocumentTreeKey(inputEvent, actions);
+    const bodyEvent = new KeyboardEvent("keydown", { cancelable: true, key: "p" });
+    Object.defineProperty(bodyEvent, "target", { value: document.body });
+    handleDocumentTreeKey(bodyEvent, actions);
+
+    const sample: TreeNodeView = {
+      ascendancy: false,
+      ascendancy_name: null,
+      id: 10,
+      kind: "notable",
+      mastery_effects: [],
+      name: "Heart of Oak",
+      recipe: ["SepiaOil", "AmberOil"],
+      reminder_text: ["(Life regeneration applies continuously)"],
+      stats: ["+10% to maximum Life"],
+      x: 0,
+      y: 0,
+    };
+    expect(log).toStrictEqual(["power"]);
+    expect(formatPassiveNodeText(sample)).toBe(
+      "Heart of Oak\n+10% to maximum Life\nRecipe: SepiaOil, AmberOil\n(Life regeneration applies continuously)",
+    );
   });
 
   it("ignores other keys, modified keys, and keys from other elements", () => {
@@ -157,5 +235,29 @@ describe("tree canvas keyboard navigation", () => {
 
     expect(document.activeElement).toBe(canvas);
     expect(screen.queryByRole("complementary", { name: /Mastery effects/u })).toBeNull();
+  });
+
+  it("toggles node power with P and copies hovered node text with Ctrl+C", async () => {
+    const writeText = vi.fn<(text: string) => Promise<void>>().mockResolvedValue();
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: { writeText },
+    });
+    await renderLoadedPoe1();
+    openTab("Tree");
+    const canvas = await screen.findByLabelText("Passive tree");
+    const powerSelect = screen.getByLabelText<HTMLSelectElement>("Power");
+    const point = await nodePoint("keystone");
+
+    canvas.focus();
+    fireEvent.keyDown(canvas, { key: "p" });
+    expect(powerSelect.value).toBe("offence_defence");
+    fireEvent.keyDown(canvas, { key: "p" });
+    expect(powerSelect.value).toBe("off");
+
+    fireEvent.mouseMove(canvas, point);
+    await screen.findByRole("tooltip");
+    fireEvent.keyDown(canvas, { ctrlKey: true, key: "c" });
+    expect(writeText.mock.calls).toStrictEqual([["keystone 6\nkeystone stat line"]]);
   });
 });

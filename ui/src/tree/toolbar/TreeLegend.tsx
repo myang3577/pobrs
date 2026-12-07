@@ -3,6 +3,7 @@
 
 import { ANNOTATION_COLORS, allocatedByItemColor } from "../draw/annotations";
 import { COLORS, KIND_COLORS } from "../draw/tree-draw";
+import { DUAL_POWER_COLORS } from "../draw/node-power";
 import type { Game } from "../../backend/types";
 import type { JSX } from "react";
 import { WEAPON_SET_COLORS } from "../draw/weapon-sets";
@@ -22,6 +23,12 @@ const LINE_SWATCHES: readonly LineSwatch[] = [
   lineSwatch("Weapon set 1", WEAPON_SET_COLORS[1].edge),
   lineSwatch("Weapon set 2", WEAPON_SET_COLORS[2].edge),
   lineSwatch("Path preview", COLORS.path),
+];
+
+const DUAL_POWER_SWATCHES: readonly LineSwatch[] = [
+  lineSwatch("Offence (red)", DUAL_POWER_COLORS.offence),
+  lineSwatch("Defence (blue)", DUAL_POWER_COLORS.defence),
+  lineSwatch("Offence + Defence", DUAL_POWER_COLORS.both),
 ];
 
 interface ShapeSwatch {
@@ -98,12 +105,26 @@ function annotationSwatches(game: Game): readonly ShapeSwatch[] {
   ];
 }
 
+function lineSwatches(dualPower: boolean): readonly LineSwatch[] {
+  if (dualPower) {
+    return [...LINE_SWATCHES, ...DUAL_POWER_SWATCHES];
+  }
+  return LINE_SWATCHES;
+}
+
 /** Compact key of the colors, node shapes, and annotation halos that the passive tree uses. */
-function TreeLegend({ game }: { readonly game: Game }): JSX.Element {
+function TreeLegend({
+  dualPower = false,
+  game,
+}: {
+  readonly dualPower?: boolean | undefined;
+  readonly game: Game;
+}): JSX.Element {
+  const lines = lineSwatches(dualPower);
   const shapes = [...SHAPE_SWATCHES, ...annotationSwatches(game)];
   return (
     <ul aria-label="Tree legend" className="tree-legend">
-      {LINE_SWATCHES.map(({ color, label, style }) => (
+      {lines.map(({ color, label, style }) => (
         <li key={label}>
           <span className="legend-swatch" data-color={color} style={style} />
           {label}

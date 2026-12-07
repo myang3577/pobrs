@@ -1,5 +1,5 @@
 // Indexes, zero, one, and geometry or format values read clearer as literals.
-/* oxlint-disable eslint/no-magic-numbers */
+/* oxlint-disable eslint/no-magic-numbers, eslint/no-ternary */
 
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
@@ -25,6 +25,7 @@ interface Subject {
   /** Whether the node is a cluster jewel node or a mounted cluster child socket. */
   readonly cluster: boolean;
   readonly names: readonly string[];
+  readonly recipes: readonly string[];
   readonly stats: readonly string[];
 }
 
@@ -38,18 +39,19 @@ interface Term {
 }
 
 /**
- * Commas, then regex words that can hold spaces and commas, then plain words. A regex word ends
- * at its closing `/` and optional flags, before a space, a comma, or the end, so `/a/b` stays one
- * plain word.
+ * Commas, then quoted phrases or regex words (optionally negated and field-prefixed), then plain
+ * words. A regex word ends at its closing `/` and optional flags before a space, comma, or end.
  */
-const TOKEN = /,|[-!]?(?:[a-z]+:)?\/(?:\\.|[^\\/])+\/[gimsu]*(?=$|[\s,])|[^\s,]+/giu;
+const TOKEN =
+  /,|[-!]?(?:[a-z]+:)?(?:"(?:\\.|[^"\\])*"|\/(?:\\.|[^\\/])+\/[gimsu]*(?=$|[\s,]))|[^\s,]+/giu;
+const QUOTED_LITERAL = /^"(?<phrase>(?:\\.|[^"\\])*)"$/su;
 const REGEX_LITERAL = /^\/(?<pattern>.+)\/(?<flags>[gimsu]*)$/isu;
 /** Longest regex pattern. A longer one matches as text, which limits slow backtracking. */
 const MAX_PATTERN_LENGTH = 128;
 /** Regex syntax tokens for detecting nested quantifiers without backtracking. */
 const PATTERN_TOKEN =
   /\\.|\[(?:\\.|[^\\\]])*\]|\(\??|\)(?<after>[+*?]|\{\d+(?:,\d*)?\})?|[+*?]|\{\d+(?:,\d*)?\}/gu;
-const FIELD_PREFIX = /^(?<field>is|name|stat):(?<value>.*)$/isu;
+const FIELD_PREFIX = /^(?<field>distilled|emotion|is|name|oil|stat):(?<value>.*)$/isu;
 /** A leading `-` or `!` negates a word that has more after it. */
 const NEGATION = /^[-!](?=.)/su;
 
@@ -77,10 +79,7 @@ function isRepeatingQuantifier(quantifier: string | undefined): boolean {
     return true;
   }
   const [min, max] = quantifier.slice(1, -1).split(",");
-  if (max === undefined) {
-    return Number(min) > 1;
-  }
-  return max === "" || Number(max) > 1;
+  return max === undefined ? Number(min) > 1 : max === "" || Number(max) > 1;
 }
 
 function markGroupQuantified(stack: boolean[]): void {
@@ -146,12 +145,7 @@ function compileRegex(pattern: string, flags: string): RegExp | undefined {
   return undefined;
 }
 
-/** A `/pattern/flags` regex that ignores case, or a literal match when invalid, long, or unsafe. */
-function lineTest(value: string): LineTest {
-  const { pattern, flags = "" } = REGEX_LITERAL.exec(value)?.groups ?? {};
-  if (pattern === undefined) {
-    return literalTest(value);
-  }
+function regexLineTest(pattern: string, flags: string): LineTest {
   if (pattern.length > MAX_PATTERN_LENGTH || hasNestedQuantifier(pattern)) {
     return literalTest(pattern);
   }
@@ -162,9 +156,36 @@ function lineTest(value: string): LineTest {
   return (line) => regex.test(line);
 }
 
+/** A quoted phrase, `/pattern/flags` regex, or literal substring matcher. */
+function lineTest(value: string): LineTest | undefined {
+  const { phrase } = QUOTED_LITERAL.exec(value)?.groups ?? {};
+  if (phrase !== undefined) {
+    const unquoted = phrase.replaceAll(/\\(?<escaped>.)/gu, "$<escaped>");
+    if (unquoted === "") {
+      return undefined;
+    }
+    return literalTest(unquoted);
+  }
+  const { pattern, flags = "" } = REGEX_LITERAL.exec(value)?.groups ?? {};
+  if (pattern === undefined) {
+    return literalTest(value);
+  }
+  return regexLineTest(pattern, flags);
+}
+
 /** A test that any name or stat line passes. */
 function anyLine(test: LineTest): SubjectTest {
   return (subject) => subject.names.some(test) || subject.stats.some(test);
+}
+
+function fieldLinesTest(kind: string, test: LineTest): SubjectTest {
+  if (kind === "name") {
+    return (subject) => subject.names.some(test);
+  }
+  if (kind === "oil" || kind === "emotion" || kind === "distilled") {
+    return (subject) => subject.recipes.some(test);
+  }
+  return (subject) => subject.stats.some(test);
 }
 
 /** The test of `field:value`. `undefined` for a prefix without a value. */
@@ -174,32 +195,28 @@ function fieldTest(field: string, value: string, word: string): SubjectTest | un
   }
   const kind = field.toLowerCase();
   if (kind === "is") {
-    // An unknown flag matches its text, like a plain word.
     return FLAGS.get(value.toLowerCase()) ?? anyLine(literalTest(word));
   }
   const test = lineTest(value);
-  if (kind === "name") {
-    return (subject) => subject.names.some(test);
+  if (test === undefined) {
+    return undefined;
   }
-  return (subject) => subject.stats.some(test);
+  return fieldLinesTest(kind, test);
 }
 
-/** The test of a word without its negation. `undefined` for a prefix without a value. */
 function wordTest(word: string): SubjectTest | undefined {
   const { field, value } = FIELD_PREFIX.exec(word)?.groups ?? {};
-  if (field === undefined || value === undefined) {
-    return anyLine(lineTest(word));
+  if (field !== undefined && value !== undefined) {
+    return fieldTest(field, value, word);
   }
-  return fieldTest(field, value, word);
+  const test = lineTest(word);
+  return test === undefined ? undefined : anyLine(test);
 }
 
 function parseTerm(word: string): Term | undefined {
   const body = word.replace(NEGATION, "");
   const test = wordTest(body);
-  if (test === undefined) {
-    return undefined;
-  }
-  return { negate: body !== word, test };
+  return test === undefined ? undefined : { negate: body !== word, test };
 }
 
 /** Alternatives of a query. Commas separate them. Terms of one alternative must all match. */
@@ -222,7 +239,6 @@ function lower(lines: readonly string[]): string[] {
   return lines.map((line) => line.toLowerCase());
 }
 
-/** The tree data stats of a node. Stats that a timeless jewel replaced no longer exist. */
 function treeStats(
   node: TreeNodeView,
   timeless: TimelessNodeAnnotation | undefined,
@@ -233,29 +249,31 @@ function treeStats(
   return node.stats;
 }
 
+function recipeLines(recipe: readonly string[] | undefined): string[] {
+  return (recipe ?? []).flatMap((entry) => [
+    entry.toLowerCase(),
+    entry.replaceAll(/(?<prev>[a-z])(?<next>[A-Z])/gu, "$<prev> $<next>").toLowerCase(),
+  ]);
+}
+
 function subjectOf(node: TreeNodeView, context: SearchContext): Subject {
   const timeless = context.timeless?.get(node.id);
-  const names = [node.name];
-  if (timeless !== undefined) {
-    names.push(timeless.display_name);
-  }
+  const names = timeless === undefined ? [node.name] : [node.name, timeless.display_name];
   const masteryStats = node.mastery_effects.flatMap((effect) => effect.stats);
   return {
     allocated: context.allocated?.has(node.id) ?? false,
     cluster: node.id >= CLUSTER_NODE_ID_MIN || (context.clusterSockets?.has(node.id) ?? false),
     names: lower(names),
     node,
+    recipes: recipeLines(node.recipe),
     stats: lower([...treeStats(node, timeless), ...masteryStats, ...(timeless?.stats ?? [])]),
   };
 }
 
 /**
- * The nodes that match every term of at least one comma-separated alternative, in node order.
- * Text matching ignores case. A term is a word that the name, stat, mastery effect, or timeless
- * jewel lines contain; a `/pattern/` regex with optional flags (invalid ones match as text);
- * `name:word` or `stat:word` for one field; `is:notable`, `is:keystone`, `is:mastery`,
- * `is:socket`, `is:small`, `is:cluster`, `is:allocated`, or `is:unallocated`; or any of these
- * after `-` or `!`, which matches the nodes that the term rejects.
+ * Nodes matching every term of at least one comma-separated alternative, in node order. Supports
+ * words, `"quoted phrases"`, `/pattern/` regexes, `name:`, `stat:`, `oil:` / `emotion:` /
+ * `distilled:`, `is:` flags, and `-` / `!` negation.
  */
 function findMatchingNodes(
   nodes: readonly TreeNodeView[],

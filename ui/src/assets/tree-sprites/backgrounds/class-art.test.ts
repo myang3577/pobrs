@@ -8,8 +8,8 @@ import {
   poe2Sprites,
   recordingCanvas,
   treeNode,
-} from "./sprite-fixtures";
-import type { GameAssetManifest } from "../../backend/types";
+} from "../sprite-fixtures";
+import type { GameAssetManifest } from "../../../backend/types";
 import { drawPoe2ClassArt } from "./class-art";
 
 const SIZE = { height: 600, width: 800 };

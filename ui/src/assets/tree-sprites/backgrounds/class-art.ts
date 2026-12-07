@@ -2,9 +2,9 @@
 /* oxlint-disable eslint/max-params, eslint/no-magic-numbers, eslint/no-ternary */
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import type { Art, Canvas, TreeSprites } from "./sprite-art";
-import type { Point, Size } from "../../tree/tree-geometry";
-import type { TreeClassBackgroundView, TreeGraphView, TreeNodeView } from "../../backend/types";
+import type { Art, Canvas, TreeSprites } from "../sprite-art";
+import type { Point, Size } from "../../../tree/tree-geometry";
+import type { TreeClassBackgroundView, TreeGraphView, TreeNodeView } from "../../../backend/types";
 import {
   artSize,
   drawArtAt,
@@ -13,10 +13,10 @@ import {
   scaleSize,
   spriteArt,
   uiImage,
-} from "./sprite-art";
-import { activeAscendancies } from "../../tree/draw/ascendancy-labels";
-import { poe1AscendancyArt } from "./poe1-node-art";
-import { project } from "../../tree/tree-geometry";
+} from "../sprite-art";
+import { activeAscendancies } from "../../../tree/draw/ascendancy-labels";
+import { poe1AscendancyArt } from "../poe1-node-art";
+import { project } from "../../../tree/tree-geometry";
 
 /** What the background art depends on. */
 interface BackgroundState extends Canvas {

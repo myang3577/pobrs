@@ -4,7 +4,9 @@
 
 import { describe, expect, it } from "vitest";
 import { fireEvent, render, screen, within } from "@testing-library/react";
+import { DUAL_POWER_SELECTION } from "./NodePowerControl";
 import type { Game } from "../../backend/types";
+import type { NodePowerState } from "./NodePowerControl";
 import { TreeToolbar } from "./TreeToolbar";
 import { createElement } from "react";
 
@@ -12,7 +14,7 @@ function noop(): void {
   // The tests do not use the handlers.
 }
 
-function renderToolbar(game?: Game): void {
+function renderToolbar(game?: Game, power?: NodePowerState): void {
   render(
     createElement(TreeToolbar, {
       allocated: [],
@@ -27,6 +29,7 @@ function renderToolbar(game?: Game): void {
       onReset: noop,
       onZoomIn: noop,
       onZoomOut: noop,
+      power,
       query: "",
     }),
   );
@@ -75,5 +78,25 @@ describe("tree legend", () => {
 
     fireEvent.click(toggle);
     expect(screen.getByRole("list", { name: "Tree legend" })).toBeInstanceOf(HTMLElement);
+  });
+
+  it("shows Offence (red) and Defence (blue) swatches when dual node power is active", () => {
+    renderToolbar("poe1", {
+      error: "",
+      loading: false,
+      mode: "total",
+      onMode: noop,
+      onReport: noop,
+      onStat: noop,
+      reportOpen: false,
+      stat: DUAL_POWER_SELECTION,
+    });
+    const legend = screen.getByRole("list", { name: "Tree legend" });
+    const labels = within(legend)
+      .getAllByRole("listitem")
+      .map((item) => item.textContent);
+    expect(labels).toContain("Offence (red)");
+    expect(labels).toContain("Defence (blue)");
+    expect(labels).toContain("Offence + Defence");
   });
 });

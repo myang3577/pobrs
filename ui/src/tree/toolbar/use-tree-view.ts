@@ -94,4 +94,4 @@ function useTreeView(
 }
 
 export { useTreeView };
-export { TREE_KEY_HELP, handleTreeKey } from "./tree-keys";
+export { TREE_KEY_HELP, useTreeShortcuts } from "./tree-keys";

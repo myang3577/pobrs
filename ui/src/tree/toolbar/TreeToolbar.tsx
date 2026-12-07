@@ -8,10 +8,10 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
 import type { AllocMode, AllocationCounts, Game, TreeNodeView } from "../../backend/types";
+import { DUAL_POWER_SELECTION, NodePowerControl } from "./NodePowerControl";
 import type { JSX, KeyboardEvent, RefObject } from "react";
 import { useMemo, useState } from "react";
 import { AllocModeToggle } from "./AllocModeToggle";
-import { NodePowerControl } from "./NodePowerControl";
 import type { NodePowerState } from "./NodePowerControl";
 import { PointSummary } from "./PointSummary";
 import { TreeLegend } from "./TreeLegend";
@@ -44,10 +44,11 @@ interface TreeToolbarProps {
 }
 
 const SEARCH_HELP =
-  "Words must all match; commas separate alternatives. -word or !word excludes, /regex/ " +
-  "matches a pattern, name: and stat: limit the field, and is:notable, is:keystone, " +
-  "is:mastery, is:socket, is:small, is:cluster, is:allocated, or is:unallocated filter the " +
-  "node. Enter selects the next match and Shift+Enter the previous one.";
+  'Words must all match; commas separate alternatives. "quoted phrases" match exact text, ' +
+  "-word or !word excludes, /regex/ matches a pattern, name:, stat:, oil:, and emotion: limit " +
+  "the field, and is:notable, is:keystone, is:mastery, is:socket, is:small, is:cluster, " +
+  "is:allocated, or is:unallocated filter the node. Enter selects the next match and Shift+Enter " +
+  "the previous one.";
 
 /** Enter selects the next match and Shift+Enter the previous one. */
 function handleSearchKey(
@@ -150,7 +151,9 @@ function TreeToolbar(props: TreeToolbarProps): JSX.Element {
           {query.trim() !== "" && ` · ${matchCount} matches`}
         </span>
       </div>
-      {legendOpen && <TreeLegend game={props.game ?? "poe1"} />}
+      {legendOpen && (
+        <TreeLegend dualPower={power?.stat === DUAL_POWER_SELECTION} game={props.game ?? "poe1"} />
+      )}
     </>
   );
 }

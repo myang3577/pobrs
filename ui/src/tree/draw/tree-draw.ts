@@ -3,16 +3,9 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
 import { FRAME_COLORS, paintNodeFrame } from "./node-frames";
-import { NODE_RADIUS, arcIndex, arcKey, arcSweep, isOffscreen, project } from "../tree-geometry";
-import {
-  NO_WEAPON_SETS,
-  WEAPON_SET_COLORS,
-  edgeWeaponSet,
-  weaponSetOf,
-  weaponSetStyle,
-} from "./weapon-sets";
-import type { Point, ViewTransform } from "../tree-geometry";
-import type { TreeArcView, TreeNodeKind, TreeNodeView } from "../../backend/types";
+import { NODE_RADIUS, isOffscreen, project } from "../tree-geometry";
+import { NO_WEAPON_SETS, weaponSetOf, weaponSetStyle } from "./weapon-sets";
+import type { TreeNodeKind, TreeNodeView } from "../../backend/types";
 import { activeAscendancies, ascendancyLabels, drawAscendancyLabels } from "./ascendancy-labels";
 import {
   beginTreeFrame,
@@ -23,10 +16,11 @@ import { drawPowerFocus, drawPowerRings } from "./node-power";
 import { drawRefundNodes, drawSpecCompare } from "./refund";
 import type { AnnotationDrawState } from "./annotations";
 import type { NodeStyle } from "./node-frames";
+import type { Point } from "../tree-geometry";
 import type { SpecCompareOverlay } from "./refund";
 import type { SpritePassState } from "../../assets/tree-sprites/sprite-pass";
 import { drawAnnotations } from "./annotations";
-import { isEdgeVisible } from "./edge-cull";
+import { drawTreeEdges } from "../../assets/tree-sprites/connectors/connector-pass";
 
 const COLORS = {
   allocatedEdge: "#e8b84a",
@@ -68,116 +62,6 @@ interface DrawState extends AnnotationDrawState, SpritePassState {
   readonly power?: ReadonlyMap<number, string> | undefined;
   /** The node that a power report row focused. */
   readonly focusedId?: number | undefined;
-}
-
-/** Adds the edge as a straight line, or as an arc of the orbit when `arc` is set. */
-function addSegment(
-  path: Path2D,
-  ends: { readonly from: Point; readonly to: Point },
-  arc: TreeArcView | undefined,
-  view: ViewTransform,
-): void {
-  const { from, to } = ends;
-  path.moveTo(from.x, from.y);
-  if (arc === undefined) {
-    path.lineTo(to.x, to.y);
-    return;
-  }
-  const center = project(view, arc);
-  const sweep = arcSweep(center, from, to);
-  path.arc(
-    center.x,
-    center.y,
-    arc.radius * view.scale,
-    sweep.startAngle,
-    sweep.endAngle,
-    sweep.anticlockwise,
-  );
-}
-
-interface EdgePaths {
-  readonly lit: Path2D;
-  readonly plain: Path2D;
-  readonly preview: Path2D;
-  readonly set1: Path2D;
-  readonly set2: Path2D;
-}
-
-/** The edge that joins the path to the allocated nodes. Other edges of the start do not count. */
-function joinsPathStart(state: DrawState, from: number, to: number): boolean {
-  const { allocated, pathStart } = state;
-  return (
-    pathStart !== undefined &&
-    ((from === pathStart && allocated.has(to)) || (to === pathStart && allocated.has(from)))
-  );
-}
-
-function edgeKind(state: DrawState, from: number, to: number, joined: boolean): keyof EdgePaths {
-  if (
-    (state.path.has(from) && state.path.has(to)) ||
-    (!joined && joinsPathStart(state, from, to))
-  ) {
-    return "preview";
-  }
-  if (state.allocated.has(from) && state.allocated.has(to)) {
-    const set = edgeWeaponSet(state.weaponSets ?? NO_WEAPON_SETS, from, to);
-    if (set === undefined) {
-      return "lit";
-    }
-    return `set${set}`;
-  }
-  return "plain";
-}
-
-/** Adds the edge to the paths. Returns whether the path preview has joined the allocation. */
-function addEdge(
-  paths: EdgePaths,
-  state: DrawState,
-  arcs: ReadonlyMap<number, TreeArcView>,
-  edge: readonly [number, number],
-  joined: boolean,
-): boolean {
-  const [from, to] = edge;
-  const start = state.nodeById.get(from);
-  const end = state.nodeById.get(to);
-  if (start === undefined || end === undefined) {
-    return joined;
-  }
-  const ends = { from: project(state.view, start), to: project(state.view, end) };
-  const arc = arcs.get(arcKey(from, to));
-  // An edge off the canvas still counts for the join, as the edges after it depend on it.
-  if (isEdgeVisible(ends, arc, state.view, state.size)) {
-    addSegment(paths[edgeKind(state, from, to, joined)], ends, arc, state.view);
-  }
-  return joined || joinsPathStart(state, from, to);
-}
-
-/** Splits the edges into the ones of the path preview, between allocated nodes, and the rest. */
-function collectEdges(state: DrawState): EdgePaths {
-  const paths = {
-    lit: new Path2D(),
-    plain: new Path2D(),
-    preview: new Path2D(),
-    set1: new Path2D(),
-    set2: new Path2D(),
-  };
-  const arcs = arcIndex(state.graph);
-  let joined = false;
-  for (const edge of state.graph.edges) {
-    joined = addEdge(paths, state, arcs, edge, joined);
-  }
-  return paths;
-}
-
-function strokePath(
-  ctx: CanvasRenderingContext2D,
-  path: Path2D,
-  color: string,
-  width: number,
-): void {
-  ctx.lineWidth = width;
-  ctx.strokeStyle = color;
-  ctx.stroke(path);
 }
 
 function ring(ctx: CanvasRenderingContext2D, center: Point, radius: number, color: string): void {
@@ -265,12 +149,7 @@ function drawNode(ctx: CanvasRenderingContext2D, state: DrawState, node: TreeNod
 
 /** Draws the edges, then the jewel rings under the nodes. */
 function drawBackdrop(ctx: CanvasRenderingContext2D, state: DrawState): void {
-  const edges = collectEdges(state);
-  strokePath(ctx, edges.plain, COLORS.edge, 1);
-  strokePath(ctx, edges.lit, COLORS.allocatedEdge, 2.5);
-  strokePath(ctx, edges.set1, WEAPON_SET_COLORS[1].edge, 2.5);
-  strokePath(ctx, edges.set2, WEAPON_SET_COLORS[2].edge, 2.5);
-  strokePath(ctx, edges.preview, COLORS.path, 3);
+  drawTreeEdges(ctx, state, COLORS);
   const active = activeAscendancies(state.allocated, state.nodeById);
   drawAscendancyLabels(ctx, ascendancyLabels(state.graph.nodes, active), state.view, state.size);
   drawJewelLayer(ctx, state);
