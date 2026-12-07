@@ -5,10 +5,10 @@
 /* oxlint-disable react-perf/jsx-no-new-array-as-prop, react-perf/jsx-no-new-function-as-prop */
 /* oxlint-disable react-perf/jsx-no-new-object-as-prop */
 
-import type { BuildView } from "./backend/types";
 import { CalcsTab } from "./tabs/CalcsTab";
 import type { CalcsTabProps } from "./tabs/CalcsTab";
 import { ConfigTab } from "./tabs/config/ConfigTab";
+import { DiffVisibilityProvider } from "./shared/DiffVisibilityContext";
 import { ImportTab } from "./tabs/import/ImportTab";
 import { ItemsTab } from "./tabs/ItemsTab";
 import type { JSX } from "react";
@@ -17,13 +17,16 @@ import { SkillsTab } from "./tabs/SkillsTab";
 import { TreeTab } from "./tree/TreeTab";
 import type { Workbench } from "./state/use-workbench";
 
+/** An imported build. */
+type Build = NonNullable<Workbench["build"]>;
+
 const TABS = ["Import", "Tree", "Skills", "Items", "Calcs", "Config", "Notes"] as const;
 type Tab = (typeof TABS)[number];
 
 interface WorkspaceProps {
   readonly tab: Tab;
   /** The build of the active game. */
-  readonly build: BuildView | undefined;
+  readonly build: Build | undefined;
   /** Stats of the pinned comparison baseline. */
   readonly baseline?: CalcsTabProps["baseline"];
   readonly workbench: Workbench;
@@ -46,9 +49,7 @@ function isGameLoaded({ status }: Workbench): boolean {
  * The tree annotations of a build that the engine evaluated. Without them, the tree draws jewel
  * rings from the jewel text.
  */
-function evaluatedTreeAnnotations(
-  build: BuildView | undefined,
-): BuildView["tree_annotations"] | undefined {
+function evaluatedTreeAnnotations(build: Build | undefined): Build["tree_annotations"] | undefined {
   if (build?.evaluated !== true) {
     return undefined;
   }
@@ -194,9 +195,9 @@ const PANELS: Readonly<Record<Tab, (props: WorkspaceProps) => JSX.Element>> = {
   ),
 };
 
-/** The panel of the selected tab. */
+/** The panel of the selected tab. Ctrl or Cmd+D hides the stat diffs of its hover previews. */
 function Workspace(props: WorkspaceProps): JSX.Element {
-  return PANELS[props.tab](props);
+  return <DiffVisibilityProvider>{PANELS[props.tab](props)}</DiffVisibilityProvider>;
 }
 
 export { TABS, Workspace };

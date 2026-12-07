@@ -38,12 +38,20 @@ const POE2_ITEMS = withIds([
   item("Weapon 2 Swap", "RARE", "Swap Focus"),
 ]);
 
-function renderDoll(options: {
+interface DollOptions {
   readonly game?: Game;
   readonly items?: readonly ItemView[];
   readonly selected?: ItemView | undefined;
   readonly useSecondWeaponSet?: boolean;
-}): Mock<(slot: string) => void> {
+  readonly onToggleFlask?: (slot: string) => Promise<boolean>;
+}
+
+const POE2_INACTIVE_CHARM = withIds([
+  item("Flask 1", "MAGIC", "Ultimate Life Flask"),
+  { ...item("Charm 1", "MAGIC", "Thawing Charm"), active: false },
+]);
+
+function renderDoll(options: DollOptions): Mock<(slot: string) => void> {
   const onSelect = vi.fn<(slot: string) => void>();
   render(
     <PaperDoll
@@ -52,9 +60,17 @@ function renderDoll(options: {
       selected={options.selected}
       useSecondWeaponSet={options.useSecondWeaponSet ?? false}
       onSelect={onSelect}
+      onToggleFlask={options.onToggleFlask ?? vi.fn<(slot: string) => Promise<boolean>>()}
     />,
   );
   return onSelect;
+}
+
+function checkboxLabelsIn(groupName: string): readonly string[] {
+  const group = screen.getByRole("group", { name: groupName });
+  return within(group)
+    .queryAllByRole("checkbox")
+    .map((box) => box.getAttribute("aria-label") ?? "");
 }
 
 function buttonLabelsIn(groupName: string): readonly string[] {
@@ -158,5 +174,43 @@ describe(PaperDoll, () => {
     expect(within(screen.getByRole("tooltip")).getByText("Death's Hand")).toBeDefined();
     fireEvent.blur(weapon);
     expect(screen.queryByRole("tooltip")).toBeNull();
+  });
+});
+
+describe("paper doll flask and charm toggles", () => {
+  it("shows active checkboxes on equipped PoE 1 flasks and no other slots", () => {
+    renderDoll({ game: "poe1" });
+    expect(checkboxLabelsIn("Flasks")).toStrictEqual(["Activate Flask 1"]);
+    expect(checkboxLabelsIn("Equipment")).toStrictEqual(["Activate Flask 1"]);
+    expect(checkboxLabelsIn("Other slots")).toStrictEqual([]);
+  });
+
+  it("shows active checkboxes on equipped PoE 2 flasks and charms", () => {
+    renderDoll({ game: "poe2", items: POE2_ITEMS });
+    expect(checkboxLabelsIn("Flasks and charms")).toStrictEqual([
+      "Activate Flask 1",
+      "Activate Charm 1",
+    ]);
+  });
+
+  it("toggles a flask from its checkbox without selecting the slot", () => {
+    const onToggleFlask = vi.fn<(slot: string) => Promise<boolean>>().mockResolvedValue(true);
+    const onSelect = renderDoll({ onToggleFlask });
+    const toggle = screen.getByRole<HTMLInputElement>("checkbox", { name: "Activate Flask 1" });
+    expect(toggle.checked).toBe(true);
+    fireEvent.click(toggle);
+    expect(onToggleFlask).toHaveBeenCalledWith("Flask 1");
+    expect(onSelect).not.toHaveBeenCalled();
+  });
+
+  it("dims inactive flasks and charms and keeps active ones bright", () => {
+    renderDoll({ game: "poe2", items: POE2_INACTIVE_CHARM });
+    const charm = screen.getByRole("button", { name: "Charm 1: Thawing Charm" });
+    const flask = screen.getByRole("button", { name: "Flask 1: Ultimate Life Flask" });
+    expect(charm.className).toContain("doll-slot-inactive");
+    expect(flask.className).not.toContain("doll-slot-inactive");
+    expect(
+      screen.getByRole<HTMLInputElement>("checkbox", { name: "Activate Charm 1" }).checked,
+    ).toBe(false);
   });
 });

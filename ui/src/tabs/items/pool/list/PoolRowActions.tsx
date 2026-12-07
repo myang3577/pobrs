@@ -4,10 +4,10 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import type { BuildItemView } from "../../../backend/types";
-import { CopyButton } from "../../../header/CopyButton";
+import type { BuildItemView } from "../../../../backend/types";
+import { CopyButton } from "../../../../header/CopyButton";
 import type { JSX } from "react";
-import { rowEquipSlots } from "./pool-slot";
+import { rowEquipSlots } from "../pool-slot";
 
 const EMPTY_LENGTH = 0;
 

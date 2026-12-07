@@ -21,8 +21,10 @@ import {
   useHoveredItemCleanup,
 } from "../card/clipboard/item-clipboard";
 import { AbyssalSocketChips } from "./AbyssalSocketChips";
+import { ConsumableToggle } from "./ConsumableToggle";
 import { DollSlot } from "./DollSlot";
 import { ItemCard } from "../card/ItemCard";
+import { isToggleableConsumableSlot } from "../../../header/game-metadata";
 import { useState } from "react";
 
 interface PaperDollProps {
@@ -32,14 +34,16 @@ interface PaperDollProps {
   /** Whether weapon set II is active. The swap weapons show in the weapon cells then. */
   readonly useSecondWeaponSet: boolean;
   readonly onSelect: (slot: string) => void;
+  /** Toggles an equipped flask or charm. */
+  readonly onToggleFlask: (slot: string) => Promise<boolean>;
 }
 
 const NO_STYLE: CSSProperties = {};
 const NO_SOCKETS: readonly string[] = [];
 
-/** A slot with abyssal sockets leaves its grid position to the wrapping cell. */
-function ownStyle(style: CSSProperties, sockets: readonly string[]): CSSProperties {
-  if (sockets.length > 0) {
+/** A slot with abyssal sockets or an active checkbox leaves its grid position to its cell. */
+function ownStyle(style: CSSProperties, wrapped: boolean): CSSProperties {
+  if (wrapped) {
     return NO_STYLE;
   }
   return style;
@@ -70,8 +74,8 @@ function useDollPreview(): {
 
 /**
  * Game-aware equipment grid like the PoB item tab: weapons, armour, and jewellery in place,
- * abyssal socket sub-slots, standby weapon swap slots, and game-specific flasks/charms. Hover or
- * focus shows the item card.
+ * abyssal socket sub-slots, standby weapon swap slots, and game-specific flasks/charms with active
+ * checkboxes. Hover or focus shows the item card.
  */
 function PaperDoll({
   game,
@@ -79,6 +83,7 @@ function PaperDoll({
   selected,
   useSecondWeaponSet,
   onSelect,
+  onToggleFlask,
 }: PaperDollProps): JSX.Element {
   const { preview, handlePreview, handlePreviewEnd } = useDollPreview();
   const bySlot = new Map(items.map((item) => [item.slot, item]));
@@ -92,33 +97,41 @@ function PaperDoll({
   function renderSlot(slot: string, style: CSSProperties): JSX.Element {
     const item = bySlot.get(slot);
     const sockets = abyssalSockets.get(slot) ?? NO_SOCKETS;
+    const toggleable = item !== undefined && isToggleableConsumableSlot(game, slot);
+    const wrapped = toggleable || sockets.length > 0;
     const dollSlot = (
       <DollSlot
         key={slot}
         slot={slot}
         item={item}
         selected={item !== undefined && item === selected}
-        style={ownStyle(style, sockets)}
+        inactive={toggleable && !item.active}
+        style={ownStyle(style, wrapped)}
         onSelect={onSelect}
         onPreview={handlePreview}
         onPreviewEnd={handlePreviewEnd}
       />
     );
-    if (sockets.length === 0) {
+    if (!wrapped) {
       return dollSlot;
     }
     return (
       <div key={slot} className="doll-cell" style={style}>
         {dollSlot}
-        <AbyssalSocketChips
-          parent={slot}
-          sockets={sockets}
-          bySlot={bySlot}
-          selected={selected}
-          onSelect={onSelect}
-          onPreview={handlePreview}
-          onPreviewEnd={handlePreviewEnd}
-        />
+        {toggleable && (
+          <ConsumableToggle slot={slot} active={item.active} onToggle={onToggleFlask} />
+        )}
+        {sockets.length > 0 && (
+          <AbyssalSocketChips
+            parent={slot}
+            sockets={sockets}
+            bySlot={bySlot}
+            selected={selected}
+            onSelect={onSelect}
+            onPreview={handlePreview}
+            onPreviewEnd={handlePreviewEnd}
+          />
+        )}
       </div>
     );
   }
@@ -150,3 +163,4 @@ function PaperDoll({
 }
 
 export { PaperDoll };
+export type { PaperDollProps };

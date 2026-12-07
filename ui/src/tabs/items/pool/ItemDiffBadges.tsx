@@ -1,6 +1,7 @@
 import type { ItemSlotDiff } from "../card/slot-diff";
 import type { JSX } from "react";
 import { StatDeltaList } from "../../../stats/StatDeltaList";
+import { useShowDiffs } from "../../../shared/diff-visibility";
 
 const ZERO = 0;
 
@@ -9,10 +10,14 @@ interface ItemDiffBadgesProps {
   readonly diffs: readonly ItemSlotDiff[];
 }
 
-/** Compact stat-diff preview badges shown for item hover/select and edit previews. */
+/**
+ * Compact stat-diff preview badges shown for item hover/select and edit previews. Hidden while
+ * Ctrl+D hides diffs.
+ */
 function ItemDiffBadges({ diffs }: ItemDiffBadgesProps): JSX.Element | undefined {
+  const showDiffs = useShowDiffs();
   const shown = diffs.filter((diff) => diff.deltas.length > ZERO);
-  if (shown.length === ZERO) {
+  if (!showDiffs || shown.length === ZERO) {
     return undefined;
   }
   return (
