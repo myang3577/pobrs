@@ -63,6 +63,19 @@ function refreshBaseLayer(layer: BaseLayer, frame: TreeFrame): void {
 }
 
 /**
+ * Copies the offscreen backing store 1:1 in device pixels so fractional CSS sizes do not resample.
+ */
+function blitBaseLayer(
+  ctx: CanvasRenderingContext2D,
+  canvas: HTMLCanvasElement,
+  ratio: number,
+): void {
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.drawImage(canvas, 0, 0);
+  ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+}
+
+/**
  * Draws a frame of the tree. With a base layer, the base draws again only when it changed, and the
  * frame copies it, then draws the hover, path, refund, search, and focus marks above it. Without a
  * base layer, the whole tree draws. The context transform must map CSS pixels to the canvas.
@@ -72,13 +85,16 @@ function drawTreeFrame(
   layer: BaseLayer | undefined,
   frame: TreeFrame,
 ): void {
+  const { size } = frame.state;
+  if (size.width <= 0 || size.height <= 0) {
+    return;
+  }
   if (layer === undefined) {
     drawTree(ctx, frame.state);
     return;
   }
   refreshBaseLayer(layer, frame);
-  const { size } = frame.state;
-  ctx.drawImage(layer.canvas, 0, 0, size.width, size.height);
+  blitBaseLayer(ctx, layer.canvas, frame.ratio);
   drawTreeOverlay(ctx, frame.state);
 }
 

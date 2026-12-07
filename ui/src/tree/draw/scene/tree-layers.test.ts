@@ -140,6 +140,22 @@ describe(drawTreeFrame, () => {
     });
     expect([count(canvas, POWER_COLOR), count(canvas, COLORS.hover)]).toStrictEqual([1, 1]);
   });
+
+  it("skips drawing when the canvas size is empty", () => {
+    const canvas = installFakeCanvas();
+    const layer = {
+      canvas: document.createElement("canvas"),
+      ctx: canvas.context,
+      drawn: undefined,
+      ratio: 0,
+    };
+    drawTreeFrame(canvas.context, layer, {
+      base: {},
+      ratio: 2,
+      state: stateOf({ hoverId: 2, size: { height: 0, width: 0 } }),
+    });
+    expect([canvas.rings.length, layer.drawn]).toStrictEqual([0, undefined]);
+  });
 });
 
 describe(resizeBackingStore, () => {
