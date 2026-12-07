@@ -98,6 +98,39 @@ function evictGameEntries(state: CacheState, game: Game, nextVersion: string): v
   }
 }
 
+interface PendingSheet {
+  readonly entry: SheetEntry;
+  readonly key: string;
+  readonly owner: Map<string, SheetEntry>;
+}
+
+function isActiveEntry(state: CacheState, pending: PendingSheet): boolean {
+  return pending.owner === state.entries && state.entries.get(pending.key) === pending.entry;
+}
+
+function markEntryReady(state: CacheState, pending: PendingSheet): void {
+  if (!isActiveEntry(state, pending)) {
+    return;
+  }
+  pending.entry.status = "ready";
+  notifyCache(state);
+}
+
+async function handleSheetLoad(state: CacheState, pending: PendingSheet): Promise<void> {
+  if (!isActiveEntry(state, pending)) {
+    return;
+  }
+  if (typeof pending.entry.image.decode === "function") {
+    try {
+      // Pre-decode off the main thread when supported to reduce first-draw decode stalls.
+      await pending.entry.image.decode();
+    } catch {
+      // Pre-decode is best-effort; drawImage can still render a loaded image.
+    }
+  }
+  markEntryReady(state, pending);
+}
+
 function startSheetLoad(state: CacheState, key: string, url: string): SheetEntry | undefined {
   if (typeof Image === "undefined") {
     return undefined;
@@ -106,10 +139,7 @@ function startSheetLoad(state: CacheState, key: string, url: string): SheetEntry
   const entry: SheetEntry = { image: new Image(), status: "loading" };
   entry.image.decoding = "async";
   entry.image.addEventListener("load", () => {
-    entry.status = "ready";
-    if (owner === state.entries && state.entries.get(key) === entry) {
-      notifyCache(state);
-    }
+    void handleSheetLoad(state, { entry, key, owner });
   });
   entry.image.addEventListener("error", () => {
     // A failed sheet stays failed for this version so the draw loop does not spin.
