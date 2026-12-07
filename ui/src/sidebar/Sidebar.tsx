@@ -141,7 +141,7 @@ function Sidebar({
       {groups.map(({ group, rows }) => (
         <section key={group.title} aria-label={group.title} className="stat-group">
           <h3>{group.title}</h3>
-          <StatRows rows={rows} stats={stats} baseline={baseline} selection={selection} />
+          <StatRows rows={rows} stats={stats} baseline={baseline} selection={selection} compact />
         </section>
       ))}
     </aside>

@@ -39,10 +39,14 @@ describe("sidebar sections", () => {
       "Survivability",
     ]);
     expect(values).toMatchObject({
+      "Chaos Max Hit": "8,500",
+      "Cold Max Hit": "14.0K",
+      "Fire Max Hit": "14.0K",
       "Ignite DPS": "3,200.0",
       Life: "4,210 (3,800 unreserved)",
+      "Lightning Max Hit": "14.0K",
       Mana: "780 (480 unreserved)",
-      "Max Hit": "9,800 / 14,000 / 14,000 / 14,000 / 8,500",
+      "Phys Max Hit": "9,800",
       "Spell Block Chance": "20%",
     });
     expect(values).not.toHaveProperty("Bleed DPS");
@@ -76,7 +80,7 @@ describe("sidebar sections", () => {
     );
 
     expect(values).not.toHaveProperty("Total EHP");
-    expect(values).toHaveProperty("Max Hit");
+    expect(values).toHaveProperty("Phys Max Hit");
   });
 });
 
