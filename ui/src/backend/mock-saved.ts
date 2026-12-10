@@ -69,6 +69,14 @@ function withFlags(history: MockHistory, build: BuildView): BuildView {
   });
 }
 
+/** Whether `build` is an unsaved and unedited copy of `template`. */
+function isUntouchedCopy(history: MockHistory, build: BuildView, template: BuildView): boolean {
+  const key = buildContentKey(build);
+  return (
+    history.activeName === null && key === history.cleanKey && key === buildContentKey(template)
+  );
+}
+
 function pushBounded(stack: BuildView[], build: BuildView): void {
   stack.push(build);
   if (stack.length > HISTORY_LIMIT) {
@@ -158,6 +166,7 @@ export {
   clearHistory,
   createHistory,
   deleteSavedBuild,
+  isUntouchedCopy,
   markClean,
   recordEdit,
   saveBuild,

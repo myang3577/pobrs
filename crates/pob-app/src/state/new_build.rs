@@ -109,4 +109,19 @@ impl AppState {
         self.replace_build(doc, summary);
         Ok(())
     }
+
+    /// Re-initializes the active build when it is still the untouched default blank build created
+    /// before game data for `game` was loaded, so it picks up the loaded tree version and class
+    /// start node.
+    pub fn refresh_blank_build(&mut self, game: Game) {
+        if self.bundle(game).is_none() || self.is_dirty() || self.build_name.is_some() {
+            return;
+        }
+        let is_unloaded_blank = self
+            .active_build()
+            .is_some_and(|doc| *doc == blank_build(game, None));
+        if is_unloaded_blank {
+            let _ = self.new_build(game);
+        }
+    }
 }

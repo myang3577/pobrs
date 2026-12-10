@@ -241,38 +241,18 @@ function customModLines(): string {
   return screen.getByLabelText<HTMLTextAreaElement>("Custom modifier lines").value;
 }
 
-/** Types a custom modifier draft, then switches to PoE 2, which has no build, and back. */
-async function typeDraftAndSwitchGames(draft: string): Promise<void> {
-  fireEvent.change(screen.getByLabelText("Custom modifier lines"), { target: { value: draft } });
-  switchGame("PoE 2");
-  await vi.waitFor(() => {
-    expect(screen.queryByLabelText("Custom modifier lines")).toBeNull();
-  });
-  switchGame("PoE 1");
-  await screen.findByLabelText("Custom modifier lines");
-}
-
 describe("custom modifier draft across a game switch", () => {
-  it("hides the draft of an unmodified PoE 1 build in PoE 2 and keeps it", async () => {
+  it("drops the draft when the game switch replaces the build", async () => {
     await openConfig();
-    await typeDraftAndSwitchGames("+5 to Strength");
-    expect(customModLines()).toBe("+5 to Strength");
-    expect(screen.getByText("Unsaved draft")).toBeInstanceOf(HTMLElement);
-  });
-
-  it("keeps the draft of applied PoE 1 modifiers through PoE 2", async () => {
-    const client = await openConfig();
     fireEvent.change(screen.getByLabelText("Custom modifier lines"), {
-      target: { value: CUSTOM_MODS },
+      target: { value: "+5 to Strength" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Apply modifiers" }));
-    await vi.waitFor(async () => {
-      const build = await currentBuild(client);
-      expect(build.custom_mod_blocks).toHaveLength(1);
-    });
-    const draft = `${CUSTOM_MODS}\n+5 to Strength`;
-    await typeDraftAndSwitchGames(draft);
-    expect(customModLines()).toBe(draft);
-    expect(screen.getByText("Unsaved draft")).toBeInstanceOf(HTMLElement);
+    switchGame("PoE 2");
+    await screen.findByText("Warrior · Lv 1");
+    switchGame("PoE 1");
+    await screen.findByText("Marauder · Lv 1");
+
+    expect(customModLines()).toBe("");
+    expect(screen.queryByText("Unsaved draft")).toBeNull();
   });
 });

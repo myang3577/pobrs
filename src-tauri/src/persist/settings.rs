@@ -175,8 +175,13 @@ impl DesktopState {
     }
 
     pub(crate) fn switch_game(&self, game: Game) -> Result<DesktopStatus, String> {
-        let status = self.lock()?.switch_game(game);
-        Ok(self.desktop_status(status))
+        let mut state = self.lock()?;
+        if state.active_build().is_none_or(|doc| doc.game != game) {
+            state.new_build(game).map_err(|err| err.to_string())?;
+        } else {
+            state.switch_game(game);
+        }
+        Ok(self.desktop_status(state.status()))
     }
 
     fn load_bundle_into_session(&self, game: Game, dir: &Path) -> Result<AppStatus, String> {
@@ -185,6 +190,7 @@ impl DesktopState {
         let status = {
             let mut state = self.lock()?;
             state.load_bundle(bundle);
+            state.refresh_blank_build(game);
             state.status()
         };
         self.assets.set_data_dir(game, dir);

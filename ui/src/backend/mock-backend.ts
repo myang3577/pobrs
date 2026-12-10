@@ -28,6 +28,7 @@ import {
   clearHistory,
   createHistory,
   deleteSavedBuild,
+  isUntouchedCopy,
   markClean,
   recordEdit,
   saveBuild,
@@ -147,10 +148,11 @@ function loadInto(state: MockState, game: Game, dir: string): AppStatus {
   state.loaded.add(game);
   state.dirs.set(game, dir.trim());
   if (state.build?.game === game) {
-    const next = demoBuild(game, true);
-    clearHistory(state.history);
-    markClean(state.history, next, state.history.activeName);
-    state.build = withFlags(state.history, next);
+    // The startup blank build picks up the class start of the loaded tree.
+    const next = isUntouchedCopy(state.history, state.build, blankBuild(game, false))
+      ? blankBuild(game, true)
+      : demoBuild(game, true);
+    startBuild(state, next, state.history.activeName);
   }
   return statusOf(state);
 }
@@ -213,6 +215,7 @@ function createMockClient(): IpcClient {
     history: createHistory(),
     loaded: new Set(),
   };
+  startBuild(state, blankBuild("poe1", false));
   function edit(fn: (build: BuildView) => BuildView): BuildView {
     return applyEdit(state, fn);
   }
@@ -286,7 +289,9 @@ function createMockClient(): IpcClient {
     loadGameData: async (game, dir) => loadInto(state, game, dir),
     ...createSavedMockCommands(state),
     switchGame: async (game) => {
-      state.activeGame = game;
+      if (state.build?.game !== game) {
+        startBuild(state, blankBuild(game, state.loaded.has(game)));
+      }
       return statusOf(state);
     },
   };

@@ -97,13 +97,42 @@ describe("workbench", () => {
     expect(screen.getByText("Life").closest(".stat-row")?.textContent).toContain("4,210");
   });
 
-  it("hides the build of the other game", async () => {
+  it("starts a blank build of the other game on a game switch", async () => {
     await renderApp();
     await importBuild(POE1_XML);
     fireEvent.click(screen.getByRole("button", { name: "PoE 2" }));
-    await expect(screen.findByText("No PoE 2 build imported.")).resolves.toBeInstanceOf(
-      HTMLElement,
-    );
+    await expect(screen.findByText("Warrior · Lv 1")).resolves.toBeInstanceOf(HTMLElement);
+  });
+
+  it("guards a game switch when the build is dirty", async () => {
+    const client = await renderApp();
+    await importBuild(POE1_XML);
+    openTab("Notes");
+    fireEvent.change(screen.getByLabelText("Build notes"), { target: { value: "Edited" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save notes" }));
+    await screen.findByText("Unsaved changes");
+    const switchGame = vi.spyOn(client, "switchGame");
+
+    fireEvent.click(screen.getByRole("button", { name: "PoE 2" }));
+    const dialog = await screen.findByRole("dialog", { name: "Discard unsaved changes?" });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    expect(switchGame).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: "PoE 2" }));
+    const again = await screen.findByRole("dialog", { name: "Discard unsaved changes?" });
+    fireEvent.click(within(again).getByRole("button", { name: "Discard changes" }));
+    await screen.findByText("Warrior · Lv 1");
+    expect(switchGame).toHaveBeenCalledExactlyOnceWith("poe2");
+  });
+
+  it("opens on the Tree tab when game data is loaded", async () => {
+    const client = createMockClient();
+    await client.loadGameData("poe1", "/data");
+    render(createElement(App, { client }));
+    const tree = await screen.findByRole("tab", { name: "Tree" });
+    await vi.waitFor(() => {
+      expect(tree.getAttribute("aria-selected")).toBe("true");
+    });
   });
 
   it("switches between all tabs", async () => {

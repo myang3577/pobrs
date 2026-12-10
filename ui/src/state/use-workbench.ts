@@ -234,7 +234,7 @@ function useActions(
       handleSwitchGame: async (game: Game) => {
         await run(async () => {
           await client.switchGame(game);
-          return { notice: "" };
+          return { notice: "", replacesBuild: true, treeGame: game };
         });
       },
       savedBuilds,

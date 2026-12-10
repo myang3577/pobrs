@@ -153,11 +153,6 @@ describe("interactive editing", () => {
 
   it("exports the active build as a share code and XML", async () => {
     await renderApp();
-    openTab("Import");
-    expect(
-      screen.getByRole<HTMLButtonElement>("button", { name: "Generate Share Code" }).disabled,
-    ).toBe(true);
-
     await importBuild(POE1_XML);
     fireEvent.click(screen.getByRole("button", { name: "Generate Share Code" }));
     const code = await screen.findByLabelText<HTMLTextAreaElement>("Share code");

@@ -53,9 +53,9 @@ async function raiseLifeWithOakBandit(): Promise<void> {
 }
 
 describe("baseline comparison", () => {
-  it("offers Pin Baseline only for an open build", async () => {
+  it("offers Pin Baseline for the startup build and an imported build", async () => {
     await renderApp();
-    expect(screen.queryByRole("button", { name: "Pin Baseline" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Pin Baseline" })).toBeInstanceOf(HTMLElement);
 
     await importBuild(POE1_XML);
     expect(screen.getByRole("button", { name: "Pin Baseline" })).toBeInstanceOf(HTMLElement);
@@ -137,7 +137,7 @@ describe("baseline comparison", () => {
     click("Pin Baseline");
 
     click("PoE 2");
-    await screen.findByText("No PoE 2 build imported.");
+    await screen.findByText("Warrior · Lv 1");
     click("PoE 1");
 
     await screen.findByRole("button", { name: "Pin Baseline" });
