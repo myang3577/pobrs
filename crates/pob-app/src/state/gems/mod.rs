@@ -4,6 +4,8 @@ mod choices;
 mod edits;
 #[cfg(test)]
 pub(in crate::state) mod edits_tests;
+#[cfg(test)]
+mod gem_state_tests;
 mod groups;
 #[cfg(test)]
 mod groups_tests;

@@ -12,8 +12,6 @@ pub(super) mod presence;
 mod scalar;
 mod stats;
 mod supports;
-#[cfg(test)]
-mod supports_tests;
 mod thorns;
 pub(super) mod totems;
 
@@ -39,8 +37,8 @@ pub use legacy_groups::apply_adopted_group_target;
 pub(super) use legacy_groups::with_adopted_legacy_groups;
 pub use stats::gem_instance_stats;
 pub(super) use stats::instance_stats;
-pub use supports::compatible_support_skill_ids;
 use supports::support_gem_bonuses;
+pub use supports::{compatible_support_skill_ids, gem_states};
 pub(super) use supports::{
     gem_level, instance_level, link_supports, with_global_quality, without_granted_corruption,
 };

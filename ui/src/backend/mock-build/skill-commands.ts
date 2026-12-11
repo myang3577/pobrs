@@ -206,6 +206,7 @@ function mockGemTooltip(loaded: ReadonlySet<Game>, request: GemTooltipRequest): 
     max_level: 20,
     quality: request.quality,
     requirements: mockRequirements(gem, request.level),
+    state: null,
     effects: [mockEffect(gem, request)],
   };
 }

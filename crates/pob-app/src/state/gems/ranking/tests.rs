@@ -1,7 +1,7 @@
 use pob_core::Game;
 use serde_json::{Value, json};
 
-use super::super::edits_tests::{active_gem, eval_stat, skill_xml, spell_skill};
+use super::super::edits_tests::{active_gem, eval_stat, skill_xml, spell_skill, support_skill};
 use super::MAX_GEM_WORKERS;
 use crate::state::EVAL_CACHE_CAPACITY;
 use crate::tests::bundle;
@@ -10,11 +10,8 @@ use crate::{AppError, AppState, GameBundle, GemPick, GemRankStat, GemRankingResu
 type Failure = Box<dyn std::error::Error>;
 
 /// Support with `more` percent more damage for skills of type `require`.
-fn support_skill(id: &str, require: &str, more: f64) -> Value {
-    let mut skill = spell_skill(id, 0.0, &[], &json!([]));
-    skill["is_support"] = json!(true);
-    skill["skill_types"] = json!([]);
-    skill["require_skill_types"] = json!([require]);
+fn more_damage_support(id: &str, require: &str, more: f64) -> Value {
+    let mut skill = support_skill(id, require);
     let more_damage = json!({"name": "Damage", "mod_type": "MORE", "value": null, "flags": 0,
                              "keyword_flags": 0, "tags": []});
     let stat_set = &mut skill["stat_sets"][0];
@@ -59,7 +56,7 @@ fn ranking_bundle_with(
         gem["is_support"] = json!(true);
         gem["natural_max_level"] = json!(5);
         gems.push(gem);
-        skills.push(support_skill(&id, require, more));
+        skills.push(more_damage_support(&id, require, more));
     }
     if let Some(awakened) = skills.iter_mut().find(|s| s["id"] == "AwakenedAddedFire") {
         awakened["plus_version_of"] = json!("AddedFire");
@@ -400,7 +397,7 @@ fn ranks_and_caches_supports_for_poe2_legacy_groups() -> Result<(), Failure> {
         gem["is_support"] = json!(true);
         gem["natural_max_level"] = json!(max_level);
         gems.push(gem);
-        let mut skill = support_skill(name, require, more);
+        let mut skill = more_damage_support(name, require, more);
         skill["add_skill_types"] = json!(add.as_slice());
         skills.push(skill);
     }

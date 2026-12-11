@@ -258,11 +258,8 @@ function createSkillCommands(invoke: Invoke, edit: EditCommand): SkillCommands {
   return {
     duplicateSkillGroup: async (groupIndex: number) =>
       edit("duplicate_skill_group", { groupIndex }),
-    getGemTooltip: async ({ game, gemId, level, nameSpec, quality, skillId }) =>
-      parseGemTooltip(
-        await invoke("get_gem_tooltip", { game, gemId, level, nameSpec, quality, skillId }),
-        "get_gem_tooltip",
-      ),
+    getGemTooltip: async (request) =>
+      parseGemTooltip(await invoke("get_gem_tooltip", { request }), "get_gem_tooltip"),
     listMonsters: async (game, library) =>
       parseMonsterOptions(await invoke("list_monsters", { game, library }), "list_monsters"),
     moveSkillGroup: async (fromIndex: number, toIndex: number) =>

@@ -3,8 +3,8 @@ use std::fmt::Write;
 use pob_core::build_xml::{BuildDocument, GemSpec};
 use pob_core::mod_db::ModValue;
 
-use super::supports::{add_corruption_mods, support_candidates};
-use super::{SkillSetup, without_granted_corruption};
+use super::{add_corruption_mods, support_candidates, without_granted_corruption};
+use crate::calc::skill::SkillSetup;
 use crate::calc::skill::instance_stats;
 
 fn gem(corrupted: bool, corrupt_level: i32) -> GemSpec {

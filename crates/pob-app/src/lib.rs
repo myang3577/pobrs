@@ -28,6 +28,7 @@ pub use pob_core::compare::{
     SkillGroupDiff, StatDelta as BuildStatDelta, TreeSpecDiff, WeaponSetDiff, compare_builds,
     compare_tree_specs,
 };
+pub use pob_core::gem_state::{GemBonus, GemBonusSource, GemState, InactiveGem};
 pub use pob_core::item_variant::VariantOption;
 pub use pob_core::skill_choices::{MinionChoices, MinionOption, MinionSource, SkillChoices};
 pub use pob_core::tree_annotations::{

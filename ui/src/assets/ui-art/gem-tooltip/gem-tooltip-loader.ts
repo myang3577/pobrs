@@ -3,8 +3,8 @@
 // Tauri IPC arguments use null for Rust `Option::None`.
 /* oxlint-disable unicorn/no-null */
 
-import type { GemTooltip, GemTooltipRequest } from "../../../backend/types/gems";
-import { createContext, useContext, useEffect, useState } from "react";
+import type { GemSocket, GemTooltip, GemTooltipRequest } from "../../../backend/types/gems";
+import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import type { Game } from "../../../backend/types";
 import { errorMessage } from "../../../backend/ipc";
 
@@ -32,11 +32,13 @@ interface GemTooltipTarget {
   readonly skillId?: string | null | undefined;
   readonly level: number;
   readonly quality: number;
+  /** The gem in the active build, for its bonuses. Absent for a gem that is in no group. */
+  readonly socket?: GemSocket | undefined;
 }
 
 function requestKey(request: GemTooltipRequest): string {
-  const { game, gemId, level, nameSpec, quality, skillId } = request;
-  return JSON.stringify([game, nameSpec, gemId, skillId, level, quality]);
+  const { game, gemId, level, nameSpec, quality, skillId, socket } = request;
+  return JSON.stringify([game, nameSpec, gemId, skillId, level, quality, socket]);
 }
 
 /** Wraps `fetch` with a bounded cache of the successful responses. */
@@ -75,7 +77,19 @@ function tooltipRequest(game: Game, target: GemTooltipTarget): GemTooltipRequest
     nameSpec,
     quality,
     skillId: target.skillId ?? null,
+    socket: target.socket ?? null,
   };
+}
+
+/** The gem at the position, when it has one. */
+function socketAt(
+  groupIndex: number | undefined,
+  gemIndex: number | undefined,
+): GemSocket | undefined {
+  if (groupIndex === undefined || gemIndex === undefined) {
+    return undefined;
+  }
+  return { gem_index: gemIndex, group_index: groupIndex };
 }
 
 /** Loads `request` and reports the ready or error state. */
@@ -115,20 +129,32 @@ function currentState(
  */
 function useGemTooltip(game: Game, target: GemTooltipTarget): GemTooltipState {
   const loader = useContext(GemTooltipContext);
-  const request = tooltipRequest(game, target);
-  const { gemId, level, nameSpec, quality, skillId } = request;
+  const { gemId, level, nameSpec, quality, skillId } = target;
+  const groupIndex = target.socket?.group_index;
+  const gemIndex = target.socket?.gem_index;
+  const request = useMemo(
+    () =>
+      tooltipRequest(game, {
+        gemId,
+        level,
+        nameSpec,
+        quality,
+        skillId,
+        socket: socketAt(groupIndex, gemIndex),
+      }),
+    [game, gemId, gemIndex, groupIndex, level, nameSpec, quality, skillId],
+  );
   const [entry, setEntry] = useState<KeyedState>();
 
   useEffect(() => {
     let active = true;
-    const pending = tooltipRequest(game, { gemId, level, nameSpec, quality, skillId });
     const timer = globalThis.setTimeout(() => {
-      if (loader === undefined || loader.cached(pending) !== undefined) {
+      if (loader === undefined || loader.cached(request) !== undefined) {
         return;
       }
-      void loadInto(loader, pending, (state) => {
+      void loadInto(loader, request, (state) => {
         if (active) {
-          setEntry({ key: requestKey(pending), state });
+          setEntry({ key: requestKey(request), state });
         }
       });
     }, TOOLTIP_DEBOUNCE_MS);
@@ -136,7 +162,7 @@ function useGemTooltip(game: Game, target: GemTooltipTarget): GemTooltipState {
       active = false;
       globalThis.clearTimeout(timer);
     };
-  }, [game, gemId, level, loader, nameSpec, quality, skillId]);
+  }, [loader, request]);
 
   return currentState(loader, request, entry);
 }

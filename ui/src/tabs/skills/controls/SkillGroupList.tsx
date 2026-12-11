@@ -49,7 +49,7 @@ function SkillGroupList({
   return (
     <GemTooltipProvider
       getGemTooltip={getGemTooltip}
-      revision={`${assetRevision}:${String(loaded)}`}
+      revision={`${assetRevision}:${String(loaded)}:${ranker.buildRevision}`}
     >
       <SkillGroupPasteControl canEdit={build !== undefined} onPaste={edits.handlePasteSkillGroup} />
       {groups.length === 0 && <p className="muted">No skills.</p>}

@@ -1,5 +1,5 @@
 // Inline handlers and props are idiomatic React. Memoizing each one adds code, not speed.
-/* oxlint-disable react-perf/jsx-no-new-function-as-prop */
+/* oxlint-disable react-perf/jsx-no-new-object-as-prop, react-perf/jsx-no-new-function-as-prop */
 
 import type { Game, GemView, UpdateGemInput } from "../../../backend/types";
 import { GemCalcFields } from "./GemCalcFields";
@@ -113,6 +113,7 @@ function GemRow({
           skillId={skillId}
           level={level}
           quality={quality}
+          socket={{ gem_index: gemIndex, group_index: groupIndex }}
         />
       )}
     </li>

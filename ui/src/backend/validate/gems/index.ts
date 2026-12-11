@@ -32,6 +32,7 @@ import {
   parseStringArray,
 } from "../primitives";
 import type { JsonObject } from "../primitives";
+import { parseGemState } from "./state";
 
 const RANK_STATS: ReadonlySet<string> = new Set<GemRankStat>([
   "average_hit",
@@ -173,6 +174,7 @@ function parseGemTooltip(value: unknown, command: string): GemTooltip {
       str: expectCount(requirements, "str", command),
     },
     skill_id: expectString(obj, "skill_id", command),
+    state: parseGemState(obj["state"], command),
     tags: parseStringArray(obj, "tags", command),
   };
 }

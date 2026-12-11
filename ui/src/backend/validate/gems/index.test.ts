@@ -119,11 +119,12 @@ const TOOLTIP = {
   quality: 20,
   requirements: { dex: 0, int: 155, level: 70, str: 0 },
   skill_id: "ArcPlayer",
+  state: null,
   tags: ["lightning", "spell"],
 };
 
 describe("gem tooltip IPC", () => {
-  it("sends the camelCase arguments of get_gem_tooltip and reads the tooltip", async () => {
+  it("sends the camelCase request of get_gem_tooltip and reads the tooltip", async () => {
     const invoke = installInvoke(TOOLTIP);
     const request = {
       game: "poe2",
@@ -132,9 +133,10 @@ describe("gem tooltip IPC", () => {
       nameSpec: "Arc",
       quality: 20,
       skillId: "ArcPlayer",
+      socket: null,
     } as const;
     await expect(createIpcClient().getGemTooltip(request)).resolves.toStrictEqual(TOOLTIP);
-    expect(invoke).toHaveBeenCalledExactlyOnceWith("get_gem_tooltip", request);
+    expect(invoke).toHaveBeenCalledExactlyOnceWith("get_gem_tooltip", { request });
   });
 
   it.each([

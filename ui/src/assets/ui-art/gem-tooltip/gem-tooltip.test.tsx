@@ -24,6 +24,7 @@ const ARC: GemTooltip = {
   quality: 20,
   requirements: { dex: 0, int: 155, level: 70, str: 0 },
   skill_id: "ArcPlayer",
+  state: null,
   tags: ["spell", "lightning"],
 };
 
@@ -60,6 +61,7 @@ describe("gem hover tooltip", () => {
       nameSpec: "Arc",
       quality: 20,
       skillId: "ArcPlayer",
+      socket: null,
     });
   });
 

@@ -1,5 +1,9 @@
 //! Support gem linking, level/quality bonuses, and gem stat-set matching (`CalcActiveSkill.lua`).
 
+mod gem_states;
+#[cfg(test)]
+mod tests;
+
 use std::collections::BTreeSet;
 
 use pob_core::build_xml::{BuildDocument, GemSpec, SkillGroup};
@@ -8,6 +12,7 @@ use pob_data_gen::constants::{Poe2Constants, StatModTemplate};
 use pob_data_gen::game_data::{GameDataBundle, GemDef, SkillDef};
 use serde_json::Value;
 
+pub use self::gem_states::gem_states;
 use super::super::stat_map;
 use super::{
     MinionUse, SkillSetup, active_skill_set, gem_def, gem_skill, group_active_skills,

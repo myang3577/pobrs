@@ -8,9 +8,31 @@ use pob_app::{
     GemOption, GemPick, GemRankStat, GemRankingResult, GemTooltip, MonsterLibrary, MonsterOption,
 };
 use pob_core::Game;
+use serde::Deserialize;
 use tauri::State;
 
 use crate::{DesktopState, run_blocking};
+
+/// Position of a gem in the active skill set.
+#[derive(Debug, Clone, Copy, Deserialize)]
+pub(crate) struct GemSocket {
+    group_index: usize,
+    gem_index: usize,
+}
+
+/// The gem to show in a tooltip.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct GemTooltipRequest {
+    game: Game,
+    name_spec: String,
+    gem_id: Option<String>,
+    skill_id: Option<String>,
+    level: u32,
+    quality: u32,
+    /// The gem in the active build, for its bonuses.
+    socket: Option<GemSocket>,
+}
 
 impl DesktopState {
     /// Lists the gems of a game. The list is empty when no data is loaded.
@@ -37,6 +59,13 @@ impl DesktopState {
     ) -> Result<GemTooltip, String> {
         self.lock()?
             .gem_tooltip(game, pick, level, quality)
+            .map_err(|err| err.to_string())
+    }
+
+    /// Returns the hover tooltip data of a gem of the active build.
+    pub(crate) fn socketed_gem_tooltip(&self, socket: GemSocket) -> Result<GemTooltip, String> {
+        self.lock()?
+            .socketed_gem_tooltip(socket.group_index, socket.gem_index)
             .map_err(|err| err.to_string())
     }
 
@@ -88,21 +117,19 @@ pub(crate) async fn list_monsters(
 
 #[tauri::command]
 pub(crate) async fn get_gem_tooltip(
-    game: Game,
-    name_spec: String,
-    gem_id: Option<String>,
-    skill_id: Option<String>,
-    level: u32,
-    quality: u32,
+    request: GemTooltipRequest,
     state: State<'_, DesktopState>,
 ) -> Result<GemTooltip, String> {
     run_blocking(state, move |desktop| {
+        if let Some(socket) = request.socket {
+            return desktop.socketed_gem_tooltip(socket);
+        }
         let pick = GemPick {
-            name: &name_spec,
-            gem_id: gem_id.as_deref(),
-            skill_id: skill_id.as_deref(),
+            name: &request.name_spec,
+            gem_id: request.gem_id.as_deref(),
+            skill_id: request.skill_id.as_deref(),
         };
-        desktop.gem_tooltip(game, &pick, level, quality)
+        desktop.gem_tooltip(request.game, &pick, request.level, request.quality)
     })
     .await
 }
