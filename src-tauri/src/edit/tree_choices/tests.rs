@@ -158,6 +158,15 @@ fn the_view_shows_the_classes_and_the_bloodline() -> TestResult {
          <Spec classId=\"1\" nodes=\"1\"/></Tree></PathOfBuilding>",
     )?;
     let graph = state.tree_viewport_data(Game::Poe1)?.ok_or("no tree")?;
+    let starts: Vec<_> = graph
+        .nodes
+        .iter()
+        .filter_map(|node| match &node.choice {
+            Some(NodeChoice::Class { class_name }) => Some((node.id, class_name.as_str())),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(starts, [(1, "Marauder")]);
     assert_eq!(
         serde_json::to_value(&graph.ascendancies)?,
         json!([

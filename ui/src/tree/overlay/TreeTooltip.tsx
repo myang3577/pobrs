@@ -205,7 +205,7 @@ function useTooltipSize(tipRef: RefObject<HTMLDivElement | null>, props: TreeToo
 
 /** How the user changes the choice of the node. */
 function nodeChoiceTip(node: TreeNodeView): string | undefined {
-  if (node.choice === undefined) {
+  if (node.choice === undefined || node.choice.kind === "class") {
     return undefined;
   }
   if (node.choice.kind === "attribute") {

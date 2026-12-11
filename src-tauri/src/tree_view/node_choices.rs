@@ -1,18 +1,24 @@
 //! The choices that passive nodes offer besides a mastery effect or a jewel.
 
 use pob_app::{GameBundle, is_attribute_node, node_tattoos};
+use pob_core::Game;
 use pob_data_gen::game_data::TattooDef;
-use pob_data_gen::tree::PassiveTreeData;
+use pob_data_gen::tree::{PassiveTreeData, TreeClass};
 use serde::Serialize;
 
 use super::TreeGraphView;
 
 /// A choice that a passive node offers.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum NodeChoice {
     /// The attribute that the node gives (`PoE` 2).
     Attribute,
+    /// The class that starts at the node (`PoE` 1).
+    Class {
+        /// Display name.
+        class_name: String,
+    },
     /// A tattoo or a runegraft (`PoE` 1).
     Tattoo {
         /// Position of the tattoos that the node accepts in [`TreeGraphView::tattoo_groups`].
@@ -41,6 +47,16 @@ impl From<&TattooDef> for TattooView {
     }
 }
 
+/// The `PoE` 1 class that starts at `node_id`. `PoE` 2 classes share start nodes.
+fn starting_class(tree: &PassiveTreeData, node_id: u32) -> Option<&TreeClass> {
+    if tree.game != Game::Poe1 {
+        return None;
+    }
+    tree.classes
+        .iter()
+        .find(|class| class.start_node == Some(node_id))
+}
+
 /// Adds the choices of the nodes of `tree` to its `graph`.
 pub(super) fn add_node_choices(
     graph: &mut TreeGraphView,
@@ -53,6 +69,12 @@ pub(super) fn add_node_choices(
         };
         if is_attribute_node(node) {
             view.choice = Some(NodeChoice::Attribute);
+            continue;
+        }
+        if let Some(class) = starting_class(tree, node.id) {
+            view.choice = Some(NodeChoice::Class {
+                class_name: class.name.clone(),
+            });
             continue;
         }
         let tattoos: Vec<TattooView> = node_tattoos(&bundle.data.tattoos, tree, node)

@@ -9,7 +9,7 @@ import type {
   PassiveAttribute,
 } from "../../backend/types";
 import type { AttributeChoices } from "./attributes/use-attribute-choice";
-import type { ClassChoices } from "./ascendancy-click";
+import type { ClassChoices } from "./class-click";
 import type { TattooChoices } from "./use-tattoo-choice";
 
 const NONE = 0;

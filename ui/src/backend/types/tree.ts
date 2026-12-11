@@ -5,11 +5,12 @@ import type { BuildView, NodeDiffPreview } from "./index";
 type TreeNodeKind = "normal" | "notable" | "keystone" | "mastery" | "socket" | "start";
 
 /**
- * A choice that a node offers: the attribute that a `PoE` 2 node gives, or a `PoE` 1 tattoo of one
- * of the groups of the tree.
+ * A choice that a node offers: the attribute that a `PoE` 2 node gives, the class of a `PoE` 1
+ * class start, or a `PoE` 1 tattoo of one of the groups of the tree.
  */
 type NodeChoice =
   | { readonly kind: "attribute" }
+  | { readonly class_name: string; readonly kind: "class" }
   | { readonly group: number; readonly kind: "tattoo" };
 
 /** An ascendancy of a class, or a `PoE` 1 bloodline. */

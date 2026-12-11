@@ -1,4 +1,5 @@
-// Props, DOM nodes, and events are mutable types that the rule rejects.
+// Null values mirror Rust Option<String> IPC parameters.
+/* oxlint-disable unicorn/no-null */
 
 import type {
   AscendancyView,
@@ -35,10 +36,16 @@ function isSelected(tree: TreeGraphView, clicked: ClassAscendancy, choices: Clas
   );
 }
 
-/**
- * Selects the ascendancy or bloodline of an unallocated node, with its class, as in upstream
- * `PassiveTreeView.lua`. Returns `false` when the build already has it.
- */
+/** Selects the class of a `PoE` 1 class start. */
+function selectStartClass({ choice }: TreeNodeView, choices: ClassChoices): boolean {
+  if (choice?.kind !== "class" || choice.class_name === choices.className) {
+    return false;
+  }
+  choices.onChangeClass({ ascendancyName: null, className: choice.class_name, nodeId: null });
+  return true;
+}
+
+/** Selects the ascendancy of an ascendancy node, with its class, or the bloodline of its node. */
 function selectAscendancyOf(
   node: TreeNodeView,
   tree: TreeGraphView,
@@ -60,5 +67,13 @@ function selectAscendancyOf(
   return false;
 }
 
-export { selectAscendancyOf };
+/**
+ * Selects the class, ascendancy, or bloodline of an unallocated node, as in upstream
+ * `PassiveTreeView.lua`. Returns `false` when the build already has it.
+ */
+function selectClassOf(node: TreeNodeView, tree: TreeGraphView, choices: ClassChoices): boolean {
+  return selectStartClass(node, choices) || selectAscendancyOf(node, tree, choices);
+}
+
+export { selectClassOf };
 export type { ClassChoices };
