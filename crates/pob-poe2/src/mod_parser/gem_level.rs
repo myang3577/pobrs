@@ -1,9 +1,10 @@
 //! Parser for `+/-N to Level of all [<group>] Skills` modifier lines.
 
-use pob_core::mod_db::{EvalConfig, KeywordFlags, Mod, ModTag, ModType, SkillNameTag};
+use pob_core::mod_db::{EvalConfig, KeywordFlags, Mod, ModTag, ModType};
 use pob_data_gen::game_data::GemDef;
 
-use super::ParseResult;
+use super::tables::skill_names::SKILLS;
+use super::tags::{condition, skill_type};
 use crate::calc::skill_type_id;
 
 /// Pseudo skill type of a gem that requires an attribute, for `with a <Attribute> requirement`.
@@ -27,8 +28,14 @@ pub(crate) fn with_gem_types(mut cfg: EvalConfig, gem: Option<&GemDef>) -> EvalC
     for keyword in gem.tags.iter().filter_map(|tag| level_keyword(tag)) {
         cfg.keyword_flags |= keyword;
     }
-    for name in gem.tags.iter().filter_map(|tag| level_skill_type(tag)) {
-        cfg.skill_types.insert(skill_type_id(name));
+    for tag in &gem.tags {
+        if let Some(name) = level_skill_type(tag) {
+            cfg.skill_types.insert(skill_type_id(name));
+        }
+        cfg.skill_types.insert(tag_type(tag));
+        if matches!(tag.as_str(), "fire" | "cold" | "lightning") {
+            cfg.skill_types.insert(tag_type("elemental"));
+        }
     }
     let weights = [
         (gem.req_str, "strength"),
@@ -68,38 +75,92 @@ fn level_skill_type(word: &str) -> Option<&'static str> {
     })
 }
 
+/// Pseudo skill type of a gem that has the gem tag `tag`.
+fn tag_type(tag: &str) -> u32 {
+    skill_type_id(&format!("GemTag:{tag}"))
+}
+
+/// Gem tags without a keyword or a skill type, and the group of the elements.
+const GEM_TAGS: &[&str] = &[
+    "ammunition",
+    "aura",
+    "banner",
+    "bear",
+    "buff",
+    "chaining",
+    "channelling",
+    "command",
+    "companion",
+    "curse",
+    "detonator",
+    "duration",
+    "elemental",
+    "grenade",
+    "hazard",
+    "herald",
+    "invocation",
+    "lineage",
+    "mark",
+    "meta",
+    "nova",
+    "orb",
+    "payoff",
+    "persistent",
+    "plant",
+    "remnant",
+    "shapeshift",
+    "slam",
+    "stages",
+    "storm",
+    "strike",
+    "sustained",
+    "totem",
+    "travel",
+    "trigger",
+    "warcry",
+    "wind",
+    "wolf",
+    "wyvern",
+];
+
 /// Applies keyword flags, `SkillType` tags, or a `SkillName` tag to a `GemLevel` modifier.
 fn apply_gem_level_group(gem_level: &mut Mod, group: &str) {
-    let mut kw_flags = KeywordFlags::NONE;
-    let mut kw_count = 0usize;
-    let mut skill_types = Vec::new();
-    for word in group.split_whitespace() {
-        if let Some(kw) = level_keyword(word) {
-            kw_flags |= kw;
-            kw_count += 1;
-        } else if let Some(st) = level_skill_type(word) {
-            skill_types.push(st);
+    let mut keywords = Vec::new();
+    let mut tags = Vec::new();
+    for word in group.split_whitespace().filter(|_| !is_skill_name(group)) {
+        if let Some(keyword) = level_keyword(word) {
+            keywords.push(keyword);
+        } else if let Some(name) = level_skill_type(word) {
+            tags.push(skill_type(name));
+        } else if word == "corrupted" {
+            tags.push(condition("GemCorrupted"));
+        } else if GEM_TAGS.contains(&word) {
+            tags.push(ModTag::SkillType {
+                skill_type: tag_type(word),
+                neg: false,
+            });
         } else {
-            gem_level.tags.push(ModTag::SkillName(SkillNameTag {
-                skill_names: vec![group.to_owned()],
-                ..SkillNameTag::default()
-            }));
+            gem_level.tags.push(ModTag::skill_name(&[group]));
             return;
         }
     }
-    if kw_count == 1 {
-        gem_level.keyword_flags = kw_flags;
-    } else if kw_count > 1 {
-        gem_level.tags.push(ModTag::KeywordFlagAnd {
-            keyword_flags: kw_flags,
-        });
+    match keywords.as_slice() {
+        [] => {}
+        [keyword] => gem_level.keyword_flags = *keyword,
+        _ => gem_level.tags.push(ModTag::KeywordFlagAnd {
+            keyword_flags: keywords.into_iter().fold(KeywordFlags::NONE, |a, b| a | b),
+        }),
     }
-    for st in skill_types {
-        gem_level.tags.push(ModTag::SkillType {
-            skill_type: skill_type_id(st),
-            neg: false,
-        });
+    gem_level.tags.extend(tags);
+    if is_skill_name(group) {
+        gem_level.tags.push(ModTag::skill_name(&[group]));
     }
+}
+
+fn is_skill_name(group: &str) -> bool {
+    SKILLS
+        .iter()
+        .any(|(name, _)| name.eq_ignore_ascii_case(group))
 }
 
 /// Splits a trailing `with a[n] <Attribute> requirement` from the group text.
@@ -119,38 +180,31 @@ fn split_requirement(rest: &str) -> (&str, Option<&'static str>) {
     }
 }
 
-/// Parses `+/-N to Level of all [<group>] Skills` into a `GemLevel` mod.
-pub(super) fn parse_gem_level_line(lower: &str) -> Option<ParseResult> {
-    let sign = if lower.starts_with('-') { -1.0 } else { 1.0 };
-    let rest = lower
-        .strip_prefix('+')
-        .or_else(|| lower.strip_prefix('-'))?;
-    let (number, rest) = rest.split_once(" to level of all ")?;
+/// Parses `+/-N to Level of all [<group>] Skills` and `+/-N% to Quality of all Skills`.
+pub(super) fn parse_gem_property(line: &str) -> Option<Vec<Mod>> {
+    let signed = line.starts_with(['+', '-']);
+    let (number, rest) = line.split_once(' ').filter(|_| signed)?;
+    let number = number.trim_end_matches('%').parse::<f64>().ok()?;
+    if rest == "to quality of all skills" {
+        return Some(vec![Mod::number("ActiveGemQuality", ModType::Base, number)]);
+    }
+    let rest = rest.strip_prefix("to level of all ")?;
     let (rest, requirement) = split_requirement(rest);
-    let group = if matches!(rest, "skills" | "skill") {
-        ""
-    } else {
-        rest.strip_suffix(" skills")
-            .or_else(|| rest.strip_suffix(" skill"))?
-    };
-    let number: f64 = number.parse::<f64>().ok().filter(|n| n.is_finite())? * sign;
+    let rest = rest.strip_suffix(" gems").unwrap_or(rest);
+    let rest = rest.strip_suffix('s').unwrap_or(rest);
+    let group = rest.strip_suffix("skill")?.trim_end();
     let mut gem_level = Mod::number("GemLevel", ModType::Base, number);
     apply_gem_level_group(&mut gem_level, group);
     if let Some(name) = requirement {
-        gem_level.tags.push(ModTag::SkillType {
-            skill_type: skill_type_id(name),
-            neg: false,
-        });
+        gem_level.tags.push(skill_type(name));
     }
-    Some(ParseResult {
-        mods: vec![gem_level],
-        unparsed_remainder: None,
-    })
+    Some(vec![gem_level])
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use pob_core::mod_db::{ModDB, ModStore};
 
     fn gem(req_str: u32, req_dex: u32, req_int: u32) -> Result<GemDef, String> {
         gem_with_tags(req_str, req_dex, req_int, &[])
@@ -185,6 +239,23 @@ mod tests {
                 .skill_types
                 .is_empty()
         );
+        Ok(())
+    }
+
+    #[test]
+    fn level_groups_match_gems_by_their_tags() -> Result<(), String> {
+        let cold = gem_with_tags(0, 0, 0, &["cold", "herald"])?;
+        let cfg = with_gem_types(EvalConfig::default(), Some(&cold));
+        let level = |line: &str| {
+            let mods = parse_gem_property(line).unwrap_or_default();
+            let db = ModDB::new();
+            let kept = mods.iter().filter(|m| db.eval_mod(m, &cfg).is_some());
+            kept.filter_map(|m| m.value.as_number()).sum::<f64>()
+        };
+        assert_eq!(level("+2 to level of all elemental skills"), 2.0);
+        assert_eq!(level("+1 to level of all herald skill gems"), 1.0);
+        assert_eq!(level("+3 to level of all mark skills"), 0.0);
+        assert_eq!(level("+3 to level of all spell totem skills"), 0.0);
         Ok(())
     }
 

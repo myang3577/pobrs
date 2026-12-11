@@ -93,7 +93,7 @@ fn ordinary_block_applies_to_blockable_spell_hits_and_cap() -> Result<(), String
         &none,
         "",
         "",
-        &custom_mods("+20% to Block chance&#10;+10% to chance to Block Spell Damage"),
+        &custom_mods("+20% to Block chance&#10;+10% Spell Block Chance"),
     )?;
     assert_eq!(with_spell.number("EffectiveSpellBlockChance"), Some(30.0));
     assert_eq!(with_spell.number("EffectiveAverageBlockChance"), Some(25.0));

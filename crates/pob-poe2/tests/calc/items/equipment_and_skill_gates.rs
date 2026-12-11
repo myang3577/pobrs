@@ -116,7 +116,7 @@ fn honours_active_flag_for_flask_and_charm() -> Result<(), String> {
             "<Items activeItemSet=\"1\">\
              <Item id=\"1\">Rarity: NORMAL\nPlate Belt\nHas 2 Charm Slots</Item>\
              <Item id=\"2\">Rarity: NORMAL\nThawing Charm</Item>\
-             <Item id=\"3\">Rarity: UNIQUE\nTest Flask\nUltimate Life Flask\nQuality: 0\nEffect is not removed when Unreserved Life is Filled\n+10% to Fire Resistance during effect</Item>\
+             <Item id=\"3\">Rarity: UNIQUE\nTest Flask\nUltimate Life Flask\nQuality: 0\nLife Flask Effects are not removed when Unreserved Life is Filled\n+10% to Fire Resistance during effect</Item>\
              <ItemSet id=\"1\">\
              <Slot name=\"Belt\" itemId=\"1\"/>\
              <Slot name=\"Charm 1\" itemId=\"2\" active=\"{act}\"/>\

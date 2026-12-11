@@ -190,6 +190,20 @@ pub(super) fn build_env(
     items::finalize_bonded_items(&mut env, deferred_bonded, data);
     config::apply_config(&mut env, constants);
     tree::apply_pending_keystones(&mut env, tree_data);
+    let hands_empty = active_item_set(doc).is_none_or(|set| {
+        !set.slots.iter().any(|slot| {
+            slot.item_id != 0
+                && items::slot_in_use(&slot.name, set.use_second_weapon_set)
+                && matches!(
+                    slot.name.as_str(),
+                    "Weapon 1" | "Weapon 2" | "Weapon 1 Swap" | "Weapon 2 Swap"
+                )
+                && doc.items.iter().any(|item| item.id == slot.item_id)
+        })
+    });
+    if hands_empty && env.applied_keystones.contains("Hollow Palm Technique") {
+        env.db.state.set_condition("HollowPalm", true);
+    }
     apply_gem_info(&mut env, doc, data);
     items::apply_quiver_bonus(&mut env);
     env

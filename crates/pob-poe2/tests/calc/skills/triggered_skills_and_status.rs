@@ -218,8 +218,11 @@ fn lose_wordings_parse_as_negative_base_values() {
         lose("Lose 10% of maximum Mana"),
         ("Mana".to_owned(), Some(-10.0))
     );
-    // Per-second loss is degeneration upstream, not a plain base value.
-    assert!(!parse_mod("Lose 5% of Life per second").is_complete());
+    // Per-second loss is degeneration, not a plain base value.
+    assert_eq!(
+        lose("Lose 5% of Life per second"),
+        ("LifeDegenPercent".to_owned(), Some(5.0))
+    );
 }
 
 #[test]
