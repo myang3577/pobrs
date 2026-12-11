@@ -235,6 +235,29 @@ fn linked_supports_add_skill_types_before_the_check() -> Result<(), String> {
 }
 
 #[test]
+fn a_type_that_a_support_adds_can_exclude_another_support() -> Result<(), String> {
+    // Arc supports Spark until Ballista makes it a totem skill.
+    let data = compatibility_data()?;
+    let mut gems = ["Spark", "ArcSupport", "BallistaSupport"].map(|name| GemSpec {
+        name_spec: name.to_owned(),
+        skill_id: Some(name.to_owned()),
+        ..gem(false, 0)
+    });
+    let linked = |gems: &[GemSpec]| -> Vec<String> {
+        let mut types = ["Spell".to_owned()].into();
+        let spark = &data.skills[1];
+        super::link_supports(gems, &data, spark, &mut types)
+            .into_iter()
+            .map(|(support, _)| support.id.clone())
+            .collect()
+    };
+    assert_eq!(linked(&gems), ["BallistaSupport"]);
+    gems[2].enabled = false;
+    assert_eq!(linked(&gems), ["ArcSupport"]);
+    Ok(())
+}
+
+#[test]
 fn minion_skills_match_requirements_and_summon_exclusions() -> Result<(), String> {
     // The skeleton attack meets the melee requirement, which Clumsy does not match with minion
     // skill types. The summoning skill has the `Minion` type, which Brute excludes.

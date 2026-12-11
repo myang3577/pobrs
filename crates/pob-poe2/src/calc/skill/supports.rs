@@ -118,7 +118,8 @@ pub(super) fn link_minion_supports<'a>(
     candidates
 }
 
-/// Links compatible supports from `group_gems` to `skill` in a fixpoint loop and updates `types`.
+/// Links compatible supports from `group_gems` to `skill`. A fixpoint loop adds the types of the
+/// supports to `types` first (`CalcActiveSkill.lua:187-237`).
 pub(in crate::calc) fn link_supports<'a>(
     group_gems: &'a [GemSpec],
     data: &'a GameDataBundle,
@@ -140,11 +141,10 @@ pub(in crate::calc) fn link_supports<'a>(
             break;
         }
     }
-    candidates
-        .into_iter()
-        .zip(added)
-        .filter_map(|(pair, ok)| ok.then_some(pair))
-        .collect()
+    // The types that a support adds can exclude a support that matched before them.
+    let mut linked = candidates;
+    linked.retain(|(support, _)| can_support(support, types, &skill.minion_skill_types));
+    linked
 }
 
 fn gem_matches_tag(tag_name: &str, active_gem: Option<&GemDef>, active_skill: &SkillDef) -> bool {
