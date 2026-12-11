@@ -11,13 +11,13 @@ use super::super::output::CalcOutput;
 use super::super::setup::Env;
 use super::super::skill::{SkillSetup, totems};
 use super::HandResult;
+use super::ailments::non_damaging::{NonDamagingAilments, eval_shock_and_chill};
+use super::ailments::threshold::{IGNITE_THRESHOLD, threshold_ailment_chances};
 use super::ailments::{
     AilmentEnv, BLEED_SPEC, DOT_DPS_CAP, DamagingAilmentOut, IGNITE_SPEC, POISON_SPEC,
     calc_damaging_ailment, flat_ailment_chances, mod_mult, resolve_dmg_type,
-    threshold_ailment_chances,
 };
 use super::extra::{SkillDot, generic_skill_dot};
-use super::non_damaging::{NonDamagingAilments, eval_shock_and_chill};
 
 /// Aggregated offence output of one skill (used for both main skill output and `FullDPS`).
 #[derive(Debug, Clone, Default)]
@@ -57,6 +57,8 @@ pub(super) struct DotPassInputs<'a> {
     pub show_average: bool,
     pub average_damage: f64,
     pub total_dps: f64,
+    /// Hits per second before the hit chance.
+    pub hit_speed: f64,
     pub cull_mult: f64,
     /// Culling strike threshold in percent (`CullPercent`).
     pub cull_percent: f64,
@@ -79,6 +81,7 @@ fn emit_damaging_ailment(o: &mut CalcOutput, name: &str, d: &DamagingAilmentOut)
     o.set(&format!("{name}EffMult"), d.eff_mult);
     o.set(&format!("{name}DPS"), d.dps);
     o.set(&format!("{name}Damage"), d.damage);
+    o.set(&format!("{name}UnmitigatedDamage"), d.unmitigated_damage);
     if d.can_stack {
         o.set(&format!("Total{name}DPS"), d.dps);
     }
@@ -192,15 +195,7 @@ fn collect_pass_ailments(
     let pcfg = &pass.cfg;
     let (b_hit, b_crit) = flat_ailment_chances(ctx.env, ctx.db, pcfg, "Bleed", ctx.is_hit);
     let (p_hit, p_crit) = flat_ailment_chances(ctx.env, ctx.db, pcfg, "Poison", ctx.is_hit);
-    let ignite_mult = ctx.env.game_const("IgniteChanceMultiplier", 20.0);
-    let (ignite_hit, ignite_crit) = threshold_ailment_chances(
-        ctx,
-        pcfg,
-        &pass.hits,
-        "Ignite",
-        IGNITE_SPEC.scales_from,
-        ignite_mult,
-    );
+    let (ignite_hit, ignite_crit) = threshold_ailment_chances(ctx, pass, &IGNITE_THRESHOLD);
     let pass_div = if combines_hits || pass_count <= 1 {
         1.0
     } else {
@@ -416,6 +411,7 @@ pub(super) fn calculate_ailments_and_dots(
         debuff_dur_mult,
         is_hit: inputs.cfg.flags.contains(ModFlags::HIT),
         ailment_mode_crit: inputs.env.config.text("ailmentMode") == Some("CRIT"),
+        hit_speed: inputs.hit_speed,
         summoned_totems: totems::active_count(inputs.env, inputs.setup, inputs.db, inputs.cfg),
     };
     let mut acc = CollectedAilments::default();

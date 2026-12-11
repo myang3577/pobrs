@@ -121,6 +121,7 @@ pub(in crate::calc::offence) fn evaluate_skill(
         show_average,
         average_damage: comb.average_damage,
         total_dps: comb.total_dps,
+        hit_speed: comb.hit_speed.unwrap_or(comb.speed),
         cull_mult,
         cull_percent,
     };

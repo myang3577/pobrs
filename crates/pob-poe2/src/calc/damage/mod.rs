@@ -320,6 +320,18 @@ pub(super) struct HitPass {
     pub can_deal: [bool; 5],
 }
 
+impl HitPass {
+    /// Enemy mitigation of a damage type on a hit that is not critical (`EffMult`). A type without
+    /// damage has none.
+    pub(super) fn effective_mult(&self, index: usize) -> f64 {
+        if self.stored_hit_avg[index] == 0.0 {
+            1.0
+        } else {
+            self.normal_mult[index]
+        }
+    }
+}
+
 /// Modifier names of a damage type: `Damage`, `<Type>Damage`, and `ElementalDamage`.
 pub(super) fn damage_names(index: usize) -> Vec<String> {
     let mut names = vec!["Damage".to_owned(), format!("{}Damage", TYPES[index])];

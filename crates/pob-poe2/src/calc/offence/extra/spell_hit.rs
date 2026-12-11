@@ -3,6 +3,7 @@
 use pob_core::mod_db::{ModStore, ModType};
 
 use super::ExtraOffenceInput;
+use crate::calc::damage::TYPES;
 use crate::calc::offence::accuracy::enemy_block_chance;
 use crate::calc::output::CalcOutput;
 
@@ -76,4 +77,14 @@ pub(super) fn record_spell_hit_scaling(inp: &ExtraOffenceInput<'_>, out: &mut Ca
         "enemyBlockChance",
         enemy_block_chance(inp.env, db, cfg, false),
     );
+}
+
+/// Writes the mitigation of each damage type that the hit deals (`<Type>EffMult`).
+pub(super) fn record_effective_mults(inp: &ExtraOffenceInput<'_>, out: &mut CalcOutput) {
+    let hits = &inp.passes[0].hits;
+    for (index, kind) in TYPES.iter().enumerate() {
+        if hits.stored_hit_avg[index] != 0.0 {
+            out.set(&format!("{kind}EffMult"), hits.effective_mult(index));
+        }
+    }
 }

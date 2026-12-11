@@ -13,7 +13,6 @@ pub(super) use full_dps::skill_setup_and_level;
 mod hands;
 mod hit;
 mod mechanics;
-mod non_damaging;
 mod outputs;
 mod skill_cfg;
 mod skill_stats;
