@@ -1,0 +1,33 @@
+// E2E tests use Playwright's test/expect API with mutable page handles.
+/* oxlint-disable eslint/max-statements, vitest/prefer-importing-vitest-globals */
+
+// Playwright page fixtures are mutable browser handles.
+/* oxlint-disable typescript/prefer-readonly-parameter-types */
+
+import { expect, test } from "@playwright/test";
+import { openLoadedPoe2Build } from "./support";
+
+test("raises spectres and selects the spectre and its skill", async ({ page }) => {
+  await openLoadedPoe2Build(page);
+  const choices = page.getByRole("group", { name: "Main skill choices" });
+  await choices.getByLabel("Main skill stat set").selectOption("Explosion");
+  await choices.getByLabel("Main skill stages").fill("3");
+  await choices.getByLabel("Main skill stages").press("Enter");
+
+  await choices.getByRole("button", { name: "Manage Spectres..." }).click();
+  const library = page.getByRole("dialog", { name: "Spectre Library" });
+  await library.getByRole("button", { name: "Add Cinder Wolf" }).click();
+  await library.getByRole("checkbox", { name: "Show All" }).check();
+  await library.getByRole("searchbox", { name: "Search monsters" }).fill("stalker");
+  await library.getByRole("button", { name: "Add Bone Stalker" }).click();
+  await expect(library.getByRole("list", { name: "Monsters in build" })).toContainText(
+    "Bone Stalker",
+  );
+  await library.getByRole("button", { name: "Save" }).click();
+  await expect(library).toBeHidden();
+
+  await choices.getByLabel("Main skill minion", { exact: true }).selectOption("Cinder Wolf");
+  await choices.getByLabel("Main skill minion skill").selectOption("Fire Breath");
+  await expect(choices.getByLabel("Main skill stages")).toHaveValue("3");
+  await expect(choices.getByLabel("Main skill stat set")).toHaveValue("2");
+});
