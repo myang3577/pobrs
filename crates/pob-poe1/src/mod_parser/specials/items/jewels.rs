@@ -10,6 +10,11 @@ use crate::mod_parser::tag::{actor, cond, enemy_cond, mult, mults_at_least, not_
 use crate::mod_parser::text::title;
 
 pub(super) static JEWELS: &[Special] = &[
+    // The radius jewels add these. Without an entry, the line would grant a skill.
+    (
+        "grants all bonuses of unallocated %a+ passive skills in radius",
+        |_| Vec::new(),
+    ),
     (
         "passives? ?s?k?i?l?l?s? in radius of ([%a%s']+) can be allocated without being connected to your tree",
         |c| {
