@@ -1,3 +1,0 @@
-poe1/mods/#% increased Double Strike Critical Strike Chance
-poe1/mods/#% increased Viper Strike Critical Strike Chance
-poe1/mods/+#% to Off Hand Critical Strike Multiplier per # Maximum Energy Shield on Shield

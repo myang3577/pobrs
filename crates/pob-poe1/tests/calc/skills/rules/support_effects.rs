@@ -162,3 +162,34 @@ fn constriction_prevents_the_other_supports() -> TestResult {
     assert_close(hit(&["Brutality", "SupportConstriction"])?, hit(&[])?);
     Ok(())
 }
+
+#[test]
+fn a_support_can_change_the_requirements_of_the_gem() -> TestResult {
+    let mut bundle = data()?;
+    add_skill(
+        &mut bundle,
+        &SkillSpec::support(
+            "Taxes",
+            &[],
+            "taxes",
+            [100.0, 100.0],
+            "GlobalAttributeRequirements",
+            "MORE",
+        ),
+    )?;
+    for gem in &mut bundle.gems {
+        if gem.name == "TestStrike" {
+            gem.req_str = 100;
+        }
+    }
+    for skill in &mut bundle.skills {
+        if skill.id == "TestStrike" {
+            skill.levels[0].level_requirement = 70;
+        }
+    }
+    let required = |gems: &[&str]| supported(&bundle, gems).map(|out| out.stat("ReqStr"));
+    let plain = required(&[])?;
+    assert!(plain > 0.0);
+    assert_close(required(&["Taxes"])?, plain * 2.0);
+    Ok(())
+}

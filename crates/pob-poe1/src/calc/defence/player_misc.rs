@@ -103,16 +103,30 @@ fn collect_requirements<'a>(env: &'a Env<'_>) -> Vec<Requirement<'a>> {
     list
 }
 
-/// Supports of a group that can change the attribute requirements of its gems. Only imbued supports
-/// and supports of items do this.
+/// Supports of a group that can change the attribute requirements of its gems.
 fn requirement_supports<'a>(env: &Env<'a>, group: &SkillGroup) -> Vec<GemEffect<'a>> {
     let has_extra = || !env.db.list(&["ExtraSupport"], &cfg_in(group)).is_empty();
-    if group.source.is_some() || !(group.imbued_support.is_some() || has_extra()) {
+    let has_gem = || {
+        let gems = group.gems.iter().filter(|spec| spec.enabled);
+        gems.filter_map(|spec| env.data.skill_for_gem(gems::resolve_gem(env.data, spec)?))
+            .any(changes_requirements)
+    };
+    if group.source.is_some() || !(group.imbued_support.is_some() || has_gem() || has_extra()) {
         return Vec::new();
     }
     let mut supports = gems::group_supports(env.socketing(), group);
     supports.retain(|support| requirement_mod(env, support).is_some());
     supports
+}
+
+/// Whether a support has a modifier of the attribute requirements.
+fn changes_requirements(skill: &SkillDef) -> bool {
+    let mut maps = skill.stat_sets.iter().flat_map(|set| set.stat_map.values());
+    skill.is_support
+        && maps.any(|map| {
+            let mut mods = map.mods.iter();
+            mods.any(|m| m.name == "GlobalAttributeRequirements")
+        })
 }
 
 fn cfg_in(group: &SkillGroup) -> EvalConfig {

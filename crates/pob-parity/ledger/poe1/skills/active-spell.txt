@@ -1,41 +1,4 @@
 poe1/skills/active/Dash
-poe1/skills/active/Divine Blast
-poe1/skills/active/Divine Blast of Radiance
-poe1/skills/active/Divine Blast of Radiance part 2
-poe1/skills/active/Divine Blast part 2
-poe1/skills/active/Glacial Shield Swipe
-poe1/skills/active/Kinetic Blast
-poe1/skills/active/Kinetic Blast of Clustering
-poe1/skills/active/Kinetic Blast of Clustering part 2
-poe1/skills/active/Kinetic Blast part 2
-poe1/skills/active/Kinetic Bolt
-poe1/skills/active/Kinetic Bolt of Fragmentation
-poe1/skills/active/Kinetic Fusillade
-poe1/skills/active/Kinetic Fusillade of Detonation
-poe1/skills/active/Kinetic Fusillade of Detonation part 2
-poe1/skills/active/Kinetic Fusillade part 2
-poe1/skills/active/Kinetic Rain
-poe1/skills/active/Kinetic Rain of Impact
-poe1/skills/active/Power Siphon
-poe1/skills/active/Power Siphon of the Archmage
 poe1/skills/active/Quickstep
-poe1/skills/active/Shield Charge
-poe1/skills/active/Shield Crush
-poe1/skills/active/Shield Crush of the Chieftain
-poe1/skills/active/Shield Crush of the Chieftain part 2
-poe1/skills/active/Shield Crush part 2
-poe1/skills/active/Shield of Light
-poe1/skills/active/Somatic Shell
-poe1/skills/active/Somatic Shell part 2
-poe1/skills/active/Spectral Shield Throw
-poe1/skills/active/Spectral Shield Throw of Shattering
-poe1/skills/active/Spectral Shield Throw of Shattering part 2
-poe1/skills/active/Spectral Shield Throw of Trarthus
-poe1/skills/active/Spectral Shield Throw of Trarthus part 2
-poe1/skills/active/Spectral Shield Throw part 2
 poe1/skills/active/Temporal Rift
-poe1/skills/active/Vaal Dominating Blow of Inspiring
-poe1/skills/active/Vaal Domination
-poe1/skills/active/Vaal Power Siphon
-poe1/skills/active/Vaal Power Siphon of the Archmage
 poe1/skills/active/Vaal Summon Skeletons of Mages

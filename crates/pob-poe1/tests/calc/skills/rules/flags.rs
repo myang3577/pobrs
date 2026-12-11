@@ -72,7 +72,7 @@ fn shield_attacks_use_the_attack_time_of_the_gem_and_need_a_shield() -> TestResu
     };
     let armed = run("Weapon 2", "Buckler")?;
     assert_eq!(armed.stat("Speed"), 2.0);
-    assert_eq!(armed.stat("PhysicalMinBase"), 100.0);
+    assert_eq!(armed.stat("OffHand.PhysicalMinBase"), 100.0);
     assert_eq!(armed.stat("PreEffectiveCritChance"), 5.0);
     let unarmed = run("Weapon 1", "Rusted Sword")?;
     assert_eq!(unarmed.stat("CombinedDPS"), 0.0);

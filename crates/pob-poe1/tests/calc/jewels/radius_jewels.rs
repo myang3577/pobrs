@@ -242,7 +242,9 @@ fn threshold_jewel_needs_the_attribute_in_the_radius() -> TestResult {
             skill: true,
             ..Scenario::default()
         };
-        Ok(scenario.run_with(&bundle)?.stat("DoubleDamageChance"))
+        Ok(scenario
+            .run_with(&bundle)?
+            .stat("MainHand.DoubleDamageChance"))
     };
     // The allocated and the other nodes in the large radius have 48 Strength.
     assert_eq!(chance("Large")?, 20.0);

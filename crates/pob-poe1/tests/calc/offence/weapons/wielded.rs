@@ -477,7 +477,7 @@ fn attack_speed_can_depend_on_the_accuracy_of_the_weapon() -> TestResult {
         )
     };
     let base = attack(&[])?;
-    let steps = (base.stat("Accuracy") / 50.0).floor();
+    let steps = (base.stat("MainHand.Accuracy") / 50.0).floor();
     assert!(steps >= 2.0);
     let faster = attack(&["10% increased Attack Speed per 50 Accuracy Rating"])?;
     let expected = base.stat("Speed") * (1.0 + steps / 10.0);

@@ -298,8 +298,8 @@ fn consecrated_ground_gives_regeneration_accuracy_and_curse_protection() -> Test
     assert_eq!(on.stat("LifeRegen"), 5.0);
     assert_eq!(off.stat("LifeRegen"), 0.0);
     // floor(20 * 1.5) = 30% increased accuracy: floor(28 * 1.3).
-    assert_eq!(off.stat("Accuracy"), 28.0);
-    assert_eq!(on.stat("Accuracy"), 36.0);
+    assert_eq!(off.stat("MainHand.Accuracy"), 28.0);
+    assert_eq!(on.stat("MainHand.Accuracy"), 36.0);
     // -50 * 1.5 = -75% effect of curses on the player.
     assert_eq!(on.stat("CurseEffectOnSelf"), 25.0);
     assert_eq!(off.stat("CurseEffectOnSelf"), 100.0);
@@ -372,10 +372,13 @@ fn force_enable_curse_application_keeps_item_curse_enabled_under_disabled_spells
     };
     // Added Fire grants 10-20 (15 avg) fire hit damage.
     // Socketed curse spell is disabled by Gruthkul's Pelt -> enemy 50% res -> 7.5 fire hit.
-    assert_close(run_curse(&socketed, "")?.stat("FireHitAverage"), 7.5);
+    assert_close(
+        run_curse(&socketed, "")?.stat("MainHand.FireHitAverage"),
+        7.5,
+    );
     // Item-granted curse stays enabled under `ForceEnableCurseApplication` -> 25% res -> 11.25.
     assert_close(
-        run_curse("", "Curse Enemies with TestCurse on Hit")?.stat("FireHitAverage"),
+        run_curse("", "Curse Enemies with TestCurse on Hit")?.stat("MainHand.FireHitAverage"),
         11.25,
     );
     Ok(())

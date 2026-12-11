@@ -1,2 +1,0 @@
-poe1/tree/mastery/Attacks have 100% Arcane Might while wielding a Wand
-poe1/tree/mastery/Intimidate Enemies for 4 seconds on Block while holding a Shield

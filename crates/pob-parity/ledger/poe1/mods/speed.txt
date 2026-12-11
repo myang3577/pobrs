@@ -1,5 +1,0 @@
-poe1/mods/#% increased Double Strike Attack Speed
-poe1/mods/#% increased Elemental Hit Attack Speed
-poe1/mods/#% increased Power Siphon Attack Speed
-poe1/mods/#% increased Shield Crush Attack Speed
-poe1/mods/#% increased Whirling Blades Attack Speed

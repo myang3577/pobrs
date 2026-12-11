@@ -1,6 +1,0 @@
-poe1/mods/#% increased Charged Dash Damage
-poe1/mods/#% increased Flicker Strike Damage per Frenzy Charge
-poe1/mods/#% increased Shield Charge Attack Speed
-poe1/mods/#% increased Shield Charge Damage
-poe1/mods/+# to Level of all Shield Charge Gems
-poe1/mods/Viper Strike and Pestilent Strike deal #% increased Attack Damage per Frenzy Charge

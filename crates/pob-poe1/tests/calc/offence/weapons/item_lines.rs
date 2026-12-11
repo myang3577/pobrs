@@ -48,7 +48,7 @@ fn weapon_that_counts_as_dual_wielding_attacks_with_both_hands() -> TestResult {
     let both = attack(&[&lines[..], &[line]].concat(), &["Hits can't be Evaded"])?;
     let added = 100.0 / 2.0;
     assert!(both.stat("AverageDamage") > single.stat("AverageDamage") + added);
-    assert!(both.stat("Accuracy") > single.stat("Accuracy"));
+    assert!(both.stat("MainHand.Accuracy") > single.stat("MainHand.Accuracy"));
     Ok(())
 }
 

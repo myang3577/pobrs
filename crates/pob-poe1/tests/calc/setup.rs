@@ -231,7 +231,7 @@ fn a_keystone_from_several_sources_applies_once() -> TestResult {
                 config,
                 ..Spec::default()
             };
-            Ok(run(&spec, &[START_NODE, AVATAR])?.stat("FireHitAverage"))
+            Ok(run(&spec, &[START_NODE, AVATAR])?.stat("MainHand.FireHitAverage"))
         };
     let granted = r#"<Input name="conditionHaveVulconus" boolean="true"/>"#;
     let resist = r#"<Input name="enemyFireResist" number="0"/>"#;

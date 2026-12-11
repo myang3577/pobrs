@@ -35,8 +35,8 @@ fn linked_support_gems_scale_main_skill_damage() -> TestResult {
     let out = run(&linked, &[START_NODE])?;
     // 30 percent more damage, and the physical hit rounds to whole numbers.
     let expected: f64 = 16.0 * 1.3;
-    assert!(out.stat("PhysicalHitAverage") > plain.stat("PhysicalHitAverage"));
-    assert!((out.stat("PhysicalHitAverage") - expected.round()).abs() <= 1.0);
+    assert!(out.stat("MainHand.PhysicalHitAverage") > plain.stat("MainHand.PhysicalHitAverage"));
+    assert!((out.stat("MainHand.PhysicalHitAverage") - expected.round()).abs() <= 1.0);
     Ok(())
 }
 
@@ -52,7 +52,7 @@ fn added_damage_from_a_support_uses_the_added_damage_multiplier() -> TestResult 
     };
     let out = run(&spec, &[START_NODE])?;
     // 10 to 20 added fire damage at the default effectiveness of 1.
-    assert_eq!(out.stat("FireHitAverage"), 15.0);
+    assert_eq!(out.stat("MainHand.FireHitAverage"), 15.0);
     Ok(())
 }
 
@@ -78,8 +78,8 @@ fn physical_converts_to_fire_and_enemy_resistance_and_penetration_apply() -> Tes
     let out = run(&spec, &[START_NODE, node])?;
     // The sword has 10 to 20 physical damage, and 6 percent increased from Strength: 16. Half
     // becomes fire. The enemy has 50 percent fire resistance, reduced by 20 percent penetration.
-    assert_eq!(out.stat("PhysicalHitAverage"), 8.0);
-    assert!((out.stat("FireHitAverage") - 8.0 * 0.7).abs() < 1e-9);
+    assert_eq!(out.stat("MainHand.PhysicalHitAverage"), 8.0);
+    assert!((out.stat("MainHand.FireHitAverage") - 8.0 * 0.7).abs() < 1e-9);
     Ok(())
 }
 
@@ -121,10 +121,10 @@ fn inevitable_judgement_and_higher_cold_resistance_apply_per_hit() -> TestResult
     };
     let out = run(&spec, nodes)?;
     for (key, ratio) in [
-        ("FireHitAverage", 1.2),
-        ("ColdHitAverage", 1.0),
-        ("FireCritAverage", 2.0),
-        ("ColdCritAverage", 2.0),
+        ("MainHand.FireHitAverage", 1.2),
+        ("MainHand.ColdHitAverage", 1.0),
+        ("MainHand.FireCritAverage", 2.0),
+        ("MainHand.ColdCritAverage", 2.0),
     ] {
         assert_ratio(out.stat(key), base.stat(key), ratio);
     }
@@ -167,12 +167,12 @@ fn the_taming_scales_elemental_hits_and_ignite_per_enemy_ailment() -> TestResult
         },
         nodes,
     )?;
-    for key in ["FireHitAverage", "IgniteDPS"] {
+    for key in ["MainHand.FireHitAverage", "IgniteDPS"] {
         assert_ratio(affected.stat(key), plain.stat(key), 1.8);
     }
     assert_eq!(
-        affected.stat("PhysicalHitAverage"),
-        plain.stat("PhysicalHitAverage")
+        affected.stat("MainHand.PhysicalHitAverage"),
+        plain.stat("MainHand.PhysicalHitAverage")
     );
     Ok(())
 }
@@ -277,8 +277,8 @@ fn weapon_accuracy_only_applies_to_that_hand() -> TestResult {
         };
         run(&spec, &[START_NODE])
     };
-    let plain = run(&off)?.stat("Accuracy");
-    assert_eq!(run(&main)?.stat("Accuracy"), plain + 100.0);
+    let plain = run(&off)?.stat("MainHand.Accuracy");
+    assert_eq!(run(&main)?.stat("MainHand.Accuracy"), plain + 100.0);
     Ok(())
 }
 
@@ -405,8 +405,8 @@ fn iron_will_with_crown_of_eyes_does_not_double_dip_strength_melee_damage() -> T
     assert_eq!(base.stat("Str"), 100.0);
     assert_eq!(combined.stat("Str"), 100.0);
     assert_ratio(
-        combined.stat("PhysicalHitAverage"),
-        base.stat("PhysicalHitAverage"),
+        combined.stat("MainHand.PhysicalHitAverage"),
+        base.stat("MainHand.PhysicalHitAverage"),
         1.30 / 1.20,
     );
     Ok(())

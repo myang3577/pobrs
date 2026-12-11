@@ -221,8 +221,10 @@ fn calculate_enabled_skill(
         let off_hand = passes.hands.as_ref().map(|(_, off)| off);
         hit::mod_queries::run(queries, env, (&db, &cfg), off_hand);
     }
+    let both_weapons = passes.hands.is_some();
     let summary = finish_skill_ailments(env, primary, mirage.as_ref(), passes, out, breakdown);
     skill_misc::self_hit::calculate(skill, &db, out);
+    weapon_stats::keep_for_weapons(skill, both_weapons, out);
     (total_dps, summary, mirage)
 }
 
@@ -393,6 +395,8 @@ fn run_ailments(
     hit::misc::calculate(env, off.skill, &off.db, &off_hand.cfg, &mut off.out);
     let breakdown = breakdown.filter(|b| b.components.is_empty());
     let off_ailments = ailments::run_hand(env, &mut off_hand, hits, &mut off.out, breakdown);
+    weapon_stats::record_own("MainHand", &main_out, out);
+    weapon_stats::record_own("OffHand", &off.out, out);
     let show_average = dot::show_average(main.skill, main.db, &main.cfg, out);
     let ignites_stack = main.db.flag(&["IgniteCanStack"], &main.cfg);
     dot::combine_hands(

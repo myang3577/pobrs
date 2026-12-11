@@ -1,7 +1,0 @@
-poe1/mods/All Damage from Lightning Strike and Frost Blades Hits can Ignite
-poe1/mods/Always inflict Scorch, Brittle and Sapped with Elemental Hit and Wild Strike Hits
-poe1/mods/Double Strike has a #% chance to deal Double Damage to Bleeding Enemies
-poe1/mods/Elemental Hit has +#% chance to Freeze, Shock and Ignite
-poe1/mods/Glacial Hammer has +#% chance to Freeze
-poe1/mods/Your Lightning Damage can Freeze
-poe1/mods/Your Lightning Damage can Freeze but not Shock

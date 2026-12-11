@@ -1,8 +1,5 @@
-poe1/mods/#% increased Reave Radius
 poe1/mods/Attacks against you always Hit
 poe1/mods/Attacks cannot Hit you
-poe1/mods/Attacks have #% Arcane Might
-poe1/mods/Attacks have #% Arcane Might while wielding a Wand
 poe1/mods/Excommunicate Enemies on Melee Hit for # seconds
 poe1/mods/Lone Messenger
 poe1/mods/Unwavering Stance
