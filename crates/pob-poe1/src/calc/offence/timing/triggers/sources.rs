@@ -1,9 +1,10 @@
 //! The skills that can trigger another skill, and their outputs (`findTriggerSkill`).
 
+use std::rc::Rc;
+
 use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModFlags, ModStore, ModValue};
 
 use super::super::super::skill::MainSkill;
-use super::super::super::skill_misc::enabled_skills;
 use super::super::super::{SkillUse, calculate_skill_with, seed_offence_pools};
 use super::TriggerContext;
 use super::rotation::Package;
@@ -16,20 +17,6 @@ pub(in super::super::super) struct Candidate<'e> {
     pub(in super::super::super) skill: MainSkill<'e>,
     pub(in super::super::super) db: ModDB<'e>,
     pub(in super::super::super) cfg: EvalConfig,
-}
-
-/// The enabled skills of the player, in the order of the socket groups.
-pub(in super::super::super) fn candidates<'e>(
-    env: &'e Env<'_>,
-    player_db: &'e dyn ModStore,
-) -> Vec<Candidate<'e>> {
-    enabled_skills(env)
-        .map(|(skill, _)| {
-            let db = skill.mod_db_with_parent(env, player_db);
-            let cfg = skill.config();
-            Candidate { skill, db, cfg }
-        })
-        .collect()
 }
 
 impl Candidate<'_> {
@@ -130,7 +117,7 @@ pub(super) fn granted_trigger(env: &Env<'_>, skill: &MainSkill<'_>) -> Option<Gr
 pub(super) struct Source<'c, 'e> {
     pub(super) candidate: &'c Candidate<'e>,
     /// Outputs of the skill. Empty for a skill that the rule does not search.
-    pub(super) out: Poe1CalcOutput,
+    pub(super) out: Rc<Poe1CalcOutput>,
 }
 
 /// How a rule compares the skills that can trigger.
@@ -159,13 +146,8 @@ impl Preference {
     }
 }
 
-impl<'e> TriggerContext<'e, '_> {
-    /// Calculates a skill that can trigger this one.
-    pub(super) fn evaluate(&self, skill: &MainSkill<'_>, pools: &Poe1CalcOutput) -> Poe1CalcOutput {
-        self.evaluate_with(skill, &[], pools)
-    }
-
-    /// Like [`Self::evaluate`], with more modifiers.
+impl<'e, 'p> TriggerContext<'e, 'p> {
+    /// Calculates a skill that can trigger this one, with more modifiers.
     pub(super) fn evaluate_with(
         &self,
         skill: &MainSkill<'_>,
@@ -179,21 +161,19 @@ impl<'e> TriggerContext<'e, '_> {
             waiting: self.waiting + 1,
             ..SkillUse::default()
         };
-        calculate_skill_with(self.env, self.player_db, skill, usage, &mut out, None);
+        calculate_skill_with(self.env, self.player, skill, usage, &mut out, None);
         out
     }
 
     /// Finds the best of the skills that can trigger this one.
-    pub(super) fn find_source<'c>(
+    pub(super) fn find_source(
         &self,
-        candidates: &'c [Candidate<'e>],
         accepts: &dyn Fn(&Candidate<'_>) -> bool,
         preference: Preference,
         minimum_cost: Option<(&str, f64)>,
-        pools: &Poe1CalcOutput,
-    ) -> Option<(Source<'c, 'e>, f64)> {
-        let mut best: Option<(Source<'c, 'e>, f64)> = None;
-        for candidate in candidates {
+    ) -> Option<(Source<'e, 'p>, f64)> {
+        let mut best: Option<(Source<'e, 'p>, f64)> = None;
+        for (index, candidate) in self.candidates().iter().enumerate() {
             if is_same_skill(&candidate.skill, self.skill)
                 || candidate.has_type("OtherThingUsesSkill")
                 || candidate.is_triggered(self.env)
@@ -201,7 +181,7 @@ impl<'e> TriggerContext<'e, '_> {
             {
                 continue;
             }
-            let out = self.evaluate(&candidate.skill, pools);
+            let out = self.player.outputs((index, candidate), self.waiting + 1);
             let pays = minimum_cost.is_none_or(|(name, minimum)| out.stat(name) >= minimum);
             if pays && preference.accepts(&out, best.as_ref().map(|(_, rate)| *rate)) {
                 let rate = super::super::hit_rate(&out);

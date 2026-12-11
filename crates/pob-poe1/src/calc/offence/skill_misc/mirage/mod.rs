@@ -12,6 +12,7 @@ pub(in super::super) use self::warriors::{is_mirage_skill, use_skill};
 use super::super::ailments::AilmentSummary;
 use super::super::dot::DOT_DPS_CAP;
 use super::super::skill::MainSkill;
+use super::super::skill::player::Player;
 use super::super::{SkillUse, calculate_skill_with, seed_offence_pools};
 use super::enabled_skills;
 use crate::calc::modlib::skill_data_flag;
@@ -82,7 +83,7 @@ fn mirages(env: &Env<'_>, db: &dyn ModStore, cfg: &EvalConfig) -> Option<Mirages
 /// Evaluates the mirages that use the skill besides the player (`CalcMirages.lua:67-119,287`).
 pub(in super::super) fn calculate(
     env: &Env<'_>,
-    player_db: &dyn ModStore,
+    player: &Player<'_>,
     skill: &MainSkill<'_>,
     db: &dyn ModStore,
     cfg: &EvalConfig,
@@ -105,7 +106,7 @@ pub(in super::super) fn calculate(
         ..SkillUse::default()
     };
     let (total_dps, summary, _) =
-        calculate_skill_with(env, player_db, &copy, usage, &mut mirage_out, None);
+        calculate_skill_with(env, player, &copy, usage, &mut mirage_out, None);
     Some(MirageSummary {
         count: mirages.count,
         total_dps,

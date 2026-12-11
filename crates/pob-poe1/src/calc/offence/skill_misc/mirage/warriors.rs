@@ -1,13 +1,16 @@
 //! Mirages that use the best attack of the player: Reflection of The Saviour, and Tawhoa's
 //! Chosen (`CalcMirages.lua:120-285`).
 
+use std::rc::Rc;
+
 use pob_core::mod_db::{EvalConfig, Mod, ModFlags, ModStore, ModType, ModValue};
 
 use super::super::super::skill::MainSkill;
+use super::super::super::skill::player::Player;
 use super::super::super::timing::tick_round;
-use super::super::super::timing::triggers::sources::{Candidate, candidates, is_same_skill};
+use super::super::super::timing::triggers::sources::{Candidate, is_same_skill};
 use super::super::super::timing::triggers::{own_cooldown, rotation};
-use super::super::super::{SkillResult, SkillUse, calculate_skill_with, seed_offence_pools};
+use super::super::super::{SkillResult, SkillUse, calculate_skill_with};
 use crate::calc::modlib::{modifier, skill_data};
 use crate::calc::output::Poe1CalcOutput;
 use crate::calc::setup::Env;
@@ -42,19 +45,15 @@ fn is_slam_or_strike(env: &Env<'_>, candidate: &Candidate<'_>) -> bool {
 /// Calculates the attack that the mirages use. Returns `None` without one.
 pub(in super::super::super) fn use_skill(
     env: &Env<'_>,
-    player_db: &dyn ModStore,
+    player: &Player<'_>,
     skill: &MainSkill<'_>,
     waiting: u32,
     out: &mut Poe1CalcOutput,
 ) -> Option<SkillResult> {
     let reflection = skill.skill.name == REFLECTION;
-    let usage = SkillUse {
-        waiting: waiting + 1,
-        ..SkillUse::default()
-    };
-    let skills = candidates(env, player_db);
-    let mut best: Option<(&Candidate<'_>, Poe1CalcOutput)> = None;
-    for candidate in &skills {
+    let waiting = waiting + 1;
+    let mut best: Option<(&Candidate<'_>, Rc<Poe1CalcOutput>)> = None;
+    for (index, candidate) in player.candidates().iter().enumerate() {
         let usable = if reflection {
             is_one_handed_sword_attack(candidate)
         } else {
@@ -63,9 +62,7 @@ pub(in super::super::super) fn use_skill(
         if !usable || is_same_skill(&candidate.skill, skill) {
             continue;
         }
-        let mut used = Poe1CalcOutput::default();
-        seed_offence_pools(&mut used, out);
-        calculate_skill_with(env, player_db, &candidate.skill, usage, &mut used, None);
+        let used = player.outputs((index, candidate), waiting);
         let crits = !reflection || used.stat("CritChance") > 0.0;
         let dps = used.stat("TotalDPS");
         if crits
@@ -77,24 +74,22 @@ pub(in super::super::super) fn use_skill(
         }
     }
     let (candidate, used) = best?;
-    let db = skill.mod_db_with_parent(env, player_db);
+    let db = skill.mod_db_with_parent(env, player.db);
     let cfg = skill.config();
     let copy = candidate.skill.mirage_copy(env);
     let mods = if reflection {
         reflection_mods(env, &db, &cfg)
     } else {
-        let trigger = chosen_trigger(env, player_db, skill, (&copy, &db, &cfg), &used);
+        let trigger = chosen_trigger(env, player.db, skill, (&copy, &db, &cfg), &used);
         trigger.record(out);
         trigger.mods(&db, &cfg)
     };
     let usage = SkillUse {
         extra_mods: &mods,
         mirage: true,
-        ..usage
+        waiting,
     };
-    Some(calculate_skill_with(
-        env, player_db, &copy, usage, out, None,
-    ))
+    Some(calculate_skill_with(env, player, &copy, usage, out, None))
 }
 
 fn damage(db: &dyn ModStore, cfg: &EvalConfig, name: &str, source: &str) -> Mod {

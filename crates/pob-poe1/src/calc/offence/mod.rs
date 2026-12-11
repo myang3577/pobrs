@@ -26,6 +26,7 @@ pub(super) use self::dot::DOT_DPS_CAP;
 use self::hit::breakdown::{SkillStage, capture_skill};
 use self::hit::hands::{self, Passes};
 use self::hit::hit_pass::SERVER_TICK_RATE;
+use self::skill::player::Player;
 use self::skill::{MainSkill, SkillActor};
 pub(in crate::calc) use self::skill_misc::{active_brands, totems_summoned};
 use self::timing::Timing;
@@ -109,11 +110,11 @@ struct SkillUse<'m> {
 
 fn calculate_skill(
     env: &Env<'_>,
-    player_db: &dyn ModStore,
+    player: &Player<'_>,
     skill: &MainSkill<'_>,
     out: &mut Poe1CalcOutput,
 ) -> SkillResult {
-    calculate_skill_with(env, player_db, skill, SkillUse::default(), out, None)
+    calculate_skill_with(env, player, skill, SkillUse::default(), out, None)
 }
 
 /// The store that offence adds dynamic modifiers to. Minion skills keep one store, since
@@ -154,19 +155,19 @@ fn record_gem(skill: &MainSkill<'_>, out: &mut Poe1CalcOutput) {
 
 fn calculate_skill_with(
     env: &Env<'_>,
-    player_db: &dyn ModStore,
+    player: &Player<'_>,
     skill: &MainSkill<'_>,
     usage: SkillUse<'_>,
     out: &mut Poe1CalcOutput,
     breakdown: Option<&mut pob_core::breakdown::StatBreakdown>,
 ) -> SkillResult {
     if !usage.mirage && skill_misc::mirage::is_mirage_skill(skill) {
-        let dps = skill_misc::mirage::use_skill(env, player_db, skill, usage.waiting, out);
+        let dps = skill_misc::mirage::use_skill(env, player, skill, usage.waiting, out);
         return dps.unwrap_or_default();
     }
     record_gem(skill, out);
     if skill.enabled {
-        calculate_enabled_skill(env, player_db, skill, usage, out, breakdown)
+        calculate_enabled_skill(env, player, skill, usage, out, breakdown)
     } else {
         SkillResult::default()
     }
@@ -174,7 +175,7 @@ fn calculate_skill_with(
 
 fn calculate_enabled_skill(
     env: &Env<'_>,
-    player_db: &dyn ModStore,
+    player: &Player<'_>,
     skill: &MainSkill<'_>,
     usage: SkillUse<'_>,
     out: &mut Poe1CalcOutput,
@@ -186,17 +187,17 @@ fn calculate_enabled_skill(
     // Mirror upstream `skillModList = new("ModList", baseSkillModList)` (`CalcPerform.lua:1320`)
     // so dynamic offence `MORE` modifiers (such as repeat bonuses) round separately from base
     // gem/support `MORE` modifiers.
-    let mut base_db = skill.mod_db_with_parent(env, player_db);
+    let mut base_db = skill.mod_db_with_parent(env, player.db);
     if usage.mirage || only_mirages {
         base_db.state.set_condition("usedByMirage", true);
     }
-    let mut db = offence_db(skill, &base_db, player_db);
+    let mut db = offence_db(skill, &base_db, player.db);
     db.state.actors.insert("enemy".to_owned(), &env.enemy_db);
     let mut cfg = skill.config();
     cfg.distance = Some(skill.skill_distance(env));
     let mut mods = usage.extra_mods.to_vec();
     if only_mirages {
-        let used = (player_db, skill);
+        let used = (player, skill);
         mods.extend(skill_misc::mirage::exclusive_mods(
             env, used, &db, &cfg, out,
         ));
@@ -206,10 +207,9 @@ fn calculate_enabled_skill(
     let mirage = if usage.mirage {
         None
     } else {
-        skill_misc::mirage::calculate(env, player_db, skill, &db, &cfg, out)
+        skill_misc::mirage::calculate(env, player, skill, &db, &cfg, out)
     };
-    let Some(trigger_mods) = trigger_mods((env, player_db), skill, (&db, &mut cfg), usage, out)
-    else {
+    let Some(trigger_mods) = trigger_mods((env, player), skill, (&db, &mut cfg), usage, out) else {
         return SkillResult::default();
     };
     db.add_list(&trigger_mods);
@@ -226,7 +226,7 @@ fn calculate_enabled_skill(
         };
     let off_hand = skill.off_hand_pass(env);
     let off_base_db = off_hand.as_ref().map(|s| {
-        let mut off_db = s.mod_db_with_parent(env, player_db);
+        let mut off_db = s.mod_db_with_parent(env, player.db);
         off_db.add_list(&mods);
         off_db
     });
@@ -247,7 +247,7 @@ fn calculate_enabled_skill(
 
 /// Modifiers of a skill that something triggers. `None` for a skill that cannot be used.
 fn trigger_mods<'e>(
-    (env, player_db): (&'e Env<'_>, &'e dyn ModStore),
+    (env, player): (&'e Env<'_>, &'e Player<'_>),
     skill: &'e MainSkill<'_>,
     (db, cfg): (&'e ModDB<'e>, &mut EvalConfig),
     usage: SkillUse<'_>,
@@ -258,7 +258,7 @@ fn trigger_mods<'e>(
     }
     let trigger = timing::triggers::TriggerContext {
         env,
-        player_db,
+        player,
         skill,
         db,
         cfg,
@@ -385,7 +385,7 @@ pub(super) fn breakdown(
     } else if let Some(skill) = MainSkill::resolve(env) {
         calculate_skill_with(
             env,
-            &env.db,
+            &Player::new(env, &env.db, out),
             &skill,
             SkillUse::default(),
             out,
@@ -435,7 +435,7 @@ pub(super) fn calculate(env: &Env<'_>, out: &mut Poe1CalcOutput) {
     out.set("FullDotDPS", 0.0);
     let main_skill = MainSkill::resolve(env);
     if let Some(ref skill) = main_skill {
-        calculate_skill(env, &env.db, skill, out);
+        calculate_skill(env, &Player::new(env, &env.db, out), skill, out);
     }
     // Upstream sets it inside the `activeSkillList` loop (`Calcs.lua:419-425`), which always
     // includes Default Attack even on gemless builds; only `true` is kept.

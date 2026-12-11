@@ -1,5 +1,7 @@
 //! The trigger rate of a rule (`defaultTriggerHandler`).
 
+use std::rc::Rc;
+
 use super::rotation::{self, Package};
 use super::sources::{Candidate, Preference, Source, granted_trigger};
 use super::{SERVER_TICK_RATE, Trigger, TriggerContext, added_cast_time, own_cooldown};
@@ -145,7 +147,7 @@ pub(super) fn calculate(
     out: &mut Poe1CalcOutput,
 ) -> Option<Trigger> {
     let candidates = match (&rule.triggered_by, &rule.shares) {
-        (TriggeredBy::Itself, None) => Vec::new(),
+        (TriggeredBy::Itself, None) => &[],
         _ => ctx.candidates(),
     };
     let packages: Vec<Package> = rule.shares.as_ref().map_or_default(|shares| {
@@ -155,7 +157,7 @@ pub(super) fn calculate(
     if rule.shares.is_some() && packages.is_empty() {
         return None;
     }
-    let (source, rate) = find_source(ctx, &rule, &candidates, out)?;
+    let (source, rate) = find_source(ctx, &rule)?;
     if ctx.skill.stored_uses().is_some_and(|uses| uses > 1) {
         rule.traits.push(Trait::IgnoreTickRate);
     }
@@ -166,7 +168,7 @@ pub(super) fn calculate(
     let cooldowns = cooldowns(ctx, &rule, source.as_ref(), out);
     set_cap(&rule, &cooldowns, out);
     let rate = if matches!(rule.limit, Some(RateRule::DoomBlast)) {
-        doom_blast_rate(ctx, &candidates, source.as_ref(), rate, out)
+        doom_blast_rate(ctx, source.as_ref(), rate)
     } else {
         rate
     };
@@ -186,17 +188,15 @@ pub(super) fn calculate(
 }
 
 /// The skill that triggers, with its rate. `None` without one, when the rule needs one.
-fn find_source<'c, 'e>(
-    ctx: &TriggerContext<'e, '_>,
+fn find_source<'e, 'p>(
+    ctx: &TriggerContext<'e, 'p>,
     rule: &Rule<'_>,
-    candidates: &'c [Candidate<'e>],
-    out: &Poe1CalcOutput,
-) -> Option<(Option<Source<'c, 'e>>, Option<f64>)> {
+) -> Option<(Option<Source<'e, 'p>>, Option<f64>)> {
     match &rule.triggered_by {
         TriggeredBy::Itself => Some((None, None)),
         TriggeredBy::Named(name, rate) => {
-            let candidate = candidates.iter().find(|c| c.is_named(name))?;
-            let out = Poe1CalcOutput::default();
+            let candidate = ctx.candidates().iter().find(|c| c.is_named(name))?;
+            let out = Rc::default();
             Some((Some(Source { candidate, out }), Some(*rate)))
         }
         TriggeredBy::Skill(accepts) => {
@@ -204,13 +204,7 @@ fn find_source<'c, 'e>(
                 !rule.has(Trait::SourceWeapon) || uses_granting_weapon(ctx, candidate)
             };
             let accepts = |c: &Candidate<'_>| accepts(c) && attacks_with_weapon(c);
-            let found = ctx.find_source(
-                candidates,
-                &accepts,
-                rule.preference,
-                rule.minimum_cost,
-                out,
-            );
+            let found = ctx.find_source(&accepts, rule.preference, rule.minimum_cost);
             match found {
                 Some((source, rate)) => Some((Some(source), Some(rate))),
                 // Other events can trigger the skills that share a global trigger.
@@ -410,10 +404,8 @@ fn set_cap(rule: &Rule<'_>, cooldowns: &Cooldowns, out: &mut Poe1CalcOutput) {
 /// Rate at which hexes end or overlap, for Doom Blast.
 fn doom_blast_rate(
     ctx: &TriggerContext<'_, '_>,
-    candidates: &[Candidate<'_>],
     source: Option<&Source<'_, '_>>,
     rate: Option<f64>,
-    out: &Poe1CalcOutput,
 ) -> Option<f64> {
     let rate = rate?;
     match ctx.env.config.text("doomBlastSource") {
@@ -423,7 +415,7 @@ fn doom_blast_rate(
         }
         Some("hexblast") => {
             let hexblast = |c: &Candidate<'_>| c.is_named("Hexblast");
-            let found = ctx.find_source(candidates, &hexblast, Preference::Fastest, None, out);
+            let found = ctx.find_source(&hexblast, Preference::Fastest, None);
             Some(found.map_or(rate, |(_, hexblast)| 1.0 / (1.0 / rate + 1.0 / hexblast)))
         }
         _ => Some(rate),
@@ -552,7 +544,7 @@ impl TriggerContext<'_, '_> {
             waiting: super::MAX_WAITING,
             ..*self
         };
-        ctx.evaluate(ctx.skill, pools)
+        ctx.evaluate_with(ctx.skill, &[], pools)
     }
 
     /// Whether an action of the player has the condition.

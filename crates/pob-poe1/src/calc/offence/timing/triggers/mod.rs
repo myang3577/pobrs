@@ -17,6 +17,7 @@ use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModType, ModValue};
 use self::handlers::Handler;
 use self::sources::Candidate;
 use super::super::skill::MainSkill;
+use super::super::skill::player::Player;
 use super::SERVER_TICK_RATE;
 use crate::calc::modlib::{self, skill_data_flag, skill_data_num};
 use crate::calc::output::Poe1CalcOutput;
@@ -67,12 +68,11 @@ fn triggered_damage(db: &dyn ModStore, cfg: &EvalConfig) -> Vec<Mod> {
 
 /// What the trigger calculation of a skill reads.
 #[derive(Clone, Copy)]
-pub(in super::super) struct TriggerContext<'e, 'a> {
-    pub(in super::super) env: &'e Env<'a>,
-    /// Modifiers of the player.
-    pub(in super::super) player_db: &'e dyn ModStore,
+pub(in super::super) struct TriggerContext<'e, 'p> {
+    pub(in super::super) env: &'e Env<'e>,
+    pub(in super::super) player: &'e Player<'p>,
     /// The skill.
-    pub(in super::super) skill: &'e MainSkill<'a>,
+    pub(in super::super) skill: &'e MainSkill<'e>,
     /// Modifiers of the skill.
     pub(in super::super) db: &'e ModDB<'e>,
     pub(in super::super) cfg: &'e EvalConfig,
@@ -80,7 +80,7 @@ pub(in super::super) struct TriggerContext<'e, 'a> {
     pub(in super::super) waiting: u32,
 }
 
-impl<'e> TriggerContext<'e, '_> {
+impl<'e, 'p> TriggerContext<'e, 'p> {
     /// Calculates the trigger of the skill, and sets its outputs. Returns `None` when the player
     /// uses the skill.
     pub(in super::super) fn resolve(&self, out: &mut Poe1CalcOutput) -> Option<Trigger> {
@@ -133,8 +133,8 @@ impl<'e> TriggerContext<'e, '_> {
     }
 
     /// The skills of the player, with this skill.
-    fn candidates(&self) -> Vec<Candidate<'e>> {
-        sources::candidates(self.env, self.player_db)
+    fn candidates(&self) -> &'e [Candidate<'p>] {
+        self.player.candidates()
     }
 
     /// Whether the player has Triggerbots that trigger the skill a second time.

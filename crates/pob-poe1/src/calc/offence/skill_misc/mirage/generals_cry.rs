@@ -3,6 +3,7 @@
 use pob_core::mod_db::{EvalConfig, Mod, ModStore, ModType, ModValue};
 
 use super::super::super::skill::MainSkill;
+use super::super::super::skill::player::Player;
 use super::super::super::timing::calc_cooldown;
 use super::super::super::{SkillUse, calculate_skill_with, seed_offence_pools};
 use super::super::enabled_skills;
@@ -33,7 +34,7 @@ pub(in super::super::super) fn is_only_used_by_mirages(skill: &MainSkill<'_>) ->
 /// Modifiers of an attack that the mirages use instead of the player.
 pub(in super::super::super) fn exclusive_mods(
     env: &Env<'_>,
-    (player_db, skill): (&dyn ModStore, &MainSkill<'_>),
+    (player, skill): (&Player<'_>, &MainSkill<'_>),
     db: &dyn ModStore,
     cfg: &EvalConfig,
     pools: &Poe1CalcOutput,
@@ -58,7 +59,7 @@ pub(in super::super::super) fn exclusive_mods(
         mods.push(skill_data("hitTimeOverride", ModValue::Number(1.0)));
     }
     let cooldown = calc_cooldown(&warcry, &warcry_db, &warcry_cfg).unwrap_or(1.0);
-    let cooldown = cooldown.max(attack_time(env, player_db, skill, pools));
+    let cooldown = cooldown.max(attack_time(env, player, skill, pools));
     mods.push(
         Mod::number("DPS", ModType::More, (1.0 / cooldown - 1.0) * 100.0)
             .with_source("General's Cry Cooldown"),
@@ -80,7 +81,7 @@ fn renamed(mut m: Mod, name: &str) -> Mod {
 /// Time of one use of the attack by the player.
 fn attack_time(
     env: &Env<'_>,
-    player_db: &dyn ModStore,
+    player: &Player<'_>,
     skill: &MainSkill<'_>,
     pools: &Poe1CalcOutput,
 ) -> f64 {
@@ -90,7 +91,7 @@ fn attack_time(
         mirage: true,
         ..SkillUse::default()
     };
-    calculate_skill_with(env, player_db, skill, usage, &mut out, None);
+    calculate_skill_with(env, player, skill, usage, &mut out, None);
     let hit_time = out.stats.get("HitTime").copied();
     hit_time.unwrap_or_else(|| out.stat("Time"))
 }
