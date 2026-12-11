@@ -42,3 +42,15 @@ pub struct RareTemplateDef {
     /// Item text, ready to parse.
     pub raw: String,
 }
+
+/// A modifier of a unique item and the Foulborn modifier that it can become.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct FoulbornModDef {
+    /// Name of the unique item.
+    pub unique: String,
+    /// Lines of the normal modifier.
+    pub original: Vec<String>,
+    /// Lines of the Foulborn modifier.
+    pub mutated: Vec<String>,
+}

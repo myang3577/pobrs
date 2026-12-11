@@ -95,7 +95,34 @@ for _, raw in ipairs(data.rares) do
 end
 assert(#rares > 0, "upstream has no rare item templates")
 
+-- The Foulborn modifier that each modifier of a unique can become (`Item.lua`, `mutatedLines`).
+local foulborn = {}
+for title, map in pairs(data.foulbornMap or {}) do
+	-- Upstream does not offer this one, because it changes the radius of the jewel.
+	if title ~= "Might of the Meek" then
+		for original_id, mutated_id in pairs(map) do
+			local original = assert(data.itemMods.ItemExclusive[original_id], original_id)
+			local mutated = assert(data.itemMods.Foulborn[mutated_id], mutated_id)
+			local entry = { unique = title, id = mutated_id, original = {}, mutated = {} }
+			for index, line in ipairs(original) do
+				entry.original[index] = line
+			end
+			for index, line in ipairs(mutated) do
+				entry.mutated[index] = line
+			end
+			foulborn[#foulborn + 1] = entry
+		end
+	end
+end
+table.sort(foulborn, function(a, b)
+	return a.unique .. "\0" .. a.id < b.unique .. "\0" .. b.id
+end)
+for _, entry in ipairs(foulborn) do
+	entry.id = nil
+end
+
 local file = assert(io.open(out_path, "w"))
-file:write(json.encode({ uniques = uniques, rares = rares }, { keyorder = { "name", "base_name", "item_type", "raw" } }), "\n")
+local templates = { uniques = uniques, rares = rares, foulborn = foulborn }
+file:write(json.encode(templates, { keyorder = { "name", "base_name", "item_type", "raw" } }), "\n")
 file:close()
 io.stderr:write(string.format("uniques=%d without_base=%d rares=%d\n", #uniques, skipped, #rares))

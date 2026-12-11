@@ -4,7 +4,7 @@
 // Props carry readonly craft state.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import type { ItemCraftPatch, ItemCraftState } from "../../../../backend/types";
+import type { ItemCraftPatch, ItemCraftState } from "../../../../../backend/types";
 import type { JSX } from "react";
 
 const INFLUENCES: readonly string[] = [

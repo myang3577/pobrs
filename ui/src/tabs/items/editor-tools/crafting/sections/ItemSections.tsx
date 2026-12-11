@@ -1,27 +1,28 @@
 // Props carry readonly craft state.
 
-import type { Game, ItemCraftPatch, ItemCraftState } from "../../../../backend/types";
+import type { Game, ItemCraftPatch, ItemCraftState } from "../../../../../backend/types";
 import { CatalystSection } from "./CatalystSection";
+import { ClusterSection } from "./ClusterSection";
+import { FoulbornSection } from "./FoulbornSection";
 import { InfluenceSection } from "./InfluenceSection";
 import type { JSX } from "react";
 import { SocketSection } from "./SocketSection";
 
-interface CatalystInfluenceControlsProps {
+interface ItemSectionsProps {
   readonly game: Game;
   readonly craftState: ItemCraftState;
   readonly disabled: boolean;
   readonly onPatch: (patch: ItemCraftPatch) => Promise<boolean>;
 }
 
-/** Catalyst, `PoE` 1 Influences/Synthesised, and Sockets controls. */
-function CatalystInfluenceControls({
-  game,
-  craftState,
-  disabled,
-  onPatch,
-}: CatalystInfluenceControlsProps): JSX.Element {
+/** The crafting sections that only some items have. */
+function ItemSections({ game, craftState, disabled, onPatch }: ItemSectionsProps): JSX.Element {
   return (
     <>
+      <FoulbornSection mods={craftState.foulborn} disabled={disabled} onPatch={onPatch} />
+      {craftState.cluster !== null && (
+        <ClusterSection cluster={craftState.cluster} disabled={disabled} onPatch={onPatch} />
+      )}
       {craftState.can_catalyst && (
         <CatalystSection
           game={game}
@@ -40,4 +41,4 @@ function CatalystInfluenceControls({
   );
 }
 
-export { CatalystInfluenceControls };
+export { ItemSections };

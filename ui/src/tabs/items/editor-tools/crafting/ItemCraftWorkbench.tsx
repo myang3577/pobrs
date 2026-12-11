@@ -17,9 +17,9 @@ import { AnointPicker } from "./anoint/AnointPicker";
 import type { AnointRanking } from "./anoint/anoint-rank-settings";
 import type { AvailableAffixesFn } from "./affix/AffixPicker";
 import { BaseSwapPicker } from "./BaseSwapPicker";
-import { CatalystInfluenceControls } from "./CatalystInfluenceControls";
 import { CustomModBuilder } from "./CustomModBuilder";
 import { IdentityFlagsSection } from "./IdentityFlagsSection";
+import { ItemSections } from "./sections/ItemSections";
 import type { JSX } from "react";
 import { treeNotablesOf } from "./anoint/tree-notables";
 
@@ -129,7 +129,7 @@ function ItemCraftWorkbench({
               onChange={async (slot, notable) => applyPatch({ anoint: { notable, slot } })}
             />
           )}
-          <CatalystInfluenceControls
+          <ItemSections
             game={game}
             craftState={craftState}
             disabled={disabled}

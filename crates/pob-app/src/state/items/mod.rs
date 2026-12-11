@@ -26,8 +26,9 @@ pub(in crate::state) use craft::rewrite_item_anoint;
 pub use craft::{
     AffixGroupOption, AffixQuery, AffixTierOption, AnointPatch, ApplyAffixRequest,
     ClusterJewelAffixPool, ClusterJewelCatalog, ClusterJewelCraftSpec, ClusterJewelNotableOption,
-    DEFAULT_AFFIX_GROUP_LIMIT, ItemAffixPool, ItemCraftPatch, ItemCraftState, TaggedModLine,
-    item_craft_state, item_craft_state_with_data,
+    ClusterPatch, ClusterSkillOption, ClusterState, DEFAULT_AFFIX_GROUP_LIMIT, FoulbornMod,
+    FoulbornPatch, ItemAffixPool, ItemCraftPatch, ItemCraftState, TaggedModLine, item_craft_state,
+    item_craft_state_with_data,
 };
 pub use item_ranking::ItemRankingSnapshot;
 pub use pool::{

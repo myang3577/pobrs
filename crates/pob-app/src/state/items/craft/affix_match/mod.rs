@@ -8,6 +8,9 @@ use pob_poe2::item::ModLine;
 
 use super::TaggedModLine;
 
+#[cfg(test)]
+mod tests;
+
 /// Matched affix counts and active mutual-exclusion groups on an item.
 pub(super) struct ExistingModSummary {
     /// Matched explicit, crafted, or fractured prefix count.

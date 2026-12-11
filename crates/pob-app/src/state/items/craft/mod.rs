@@ -2,14 +2,13 @@
 
 mod affix_apply;
 mod affix_match;
-#[cfg(test)]
-mod affix_match_tests;
 mod affix_pool;
 #[cfg(test)]
 mod affix_tests;
 mod anoint;
 mod catalyst;
 mod cluster;
+mod foulborn;
 pub(in crate::state) mod identity;
 mod properties;
 mod source;
@@ -25,11 +24,13 @@ pub use affix_pool::{
 pub(super) use cluster::validate_cluster_destination_socket;
 pub use cluster::{
     ClusterJewelAffixPool, ClusterJewelCatalog, ClusterJewelCraftSpec, ClusterJewelNotableOption,
+    ClusterPatch, ClusterSkillOption, ClusterState,
 };
 
 pub use anoint::AnointPatch;
 pub(in crate::state) use anoint::rewrite_item_anoint;
 use anoint::{checked_notable, enchant_limit, item_can_anoint};
+pub use foulborn::{FoulbornMod, FoulbornPatch};
 use pob_core::Game;
 use pob_core::build_xml::RawItem;
 use pob_data_gen::game_data::GameDataBundle;
@@ -73,6 +74,10 @@ pub struct ItemCraftPatch {
     pub mirrored: Option<bool>,
     /// Anoint to set or clear.
     pub anoint: Option<AnointPatch>,
+    /// Modifier of a unique item to swap with its Foulborn form.
+    pub foulborn: Option<FoulbornPatch>,
+    /// Enchantments of a cluster jewel.
+    pub cluster: Option<ClusterPatch>,
     /// Catalyst for a jewellery item or a `PoE` 2 jewel. An explicit null clears the catalyst and
     /// its quality.
     #[serde(
@@ -135,6 +140,10 @@ pub struct ItemCraftState {
     pub sockets: String,
     /// Number of anoints (`PoE` 1) or instilled modifiers (`PoE` 2) that this item can have.
     pub anoint_slots: usize,
+    /// Modifiers of a unique item that have a Foulborn form.
+    pub foulborn: Vec<FoulbornMod>,
+    /// Enchantments of a cluster jewel that can be crafted.
+    pub cluster: Option<ClusterState>,
     /// Whether this item can receive a catalyst.
     pub can_catalyst: bool,
     /// Whether this item can receive `PoE` 1 influences or synthesis.
@@ -281,6 +290,12 @@ fn apply_patch(
     validate_game(game, patch)?;
     editor.edit_identity(patch)?;
     editor.edit_properties(game, patch, data)?;
+    if let Some(foulborn) = patch.foulborn {
+        editor.set_foulborn(foulborn, data)?;
+    }
+    if let Some(cluster) = &patch.cluster {
+        editor.set_cluster(cluster, data)?;
+    }
     let notable = checked_notable(game, editor, patch, data, tree)?;
     editor.edit_mods(game, patch, notable)
 }

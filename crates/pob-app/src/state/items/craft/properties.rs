@@ -1,11 +1,15 @@
 //! Item identity, properties, and validation for structured crafting.
 
+use std::ops::Range;
+
 use pob_core::Game;
+use pob_core::build_xml::RawItem;
 use pob_data_gen::game_data::GameDataBundle;
 use pob_poe1::item::{ItemInfluence, ParsedItem};
 use pob_poe2::item::{CATALYSTS, Item, ItemState};
 
 use super::super::is_variant_line;
+use super::super::reader::ItemReader;
 use super::identity::{Identity, variant_base_lines};
 use super::text::CraftText;
 use super::{ItemCraftPatch, ItemCraftState, TaggedModLine, compute_capabilities, invalid};
@@ -23,6 +27,16 @@ const INFLUENCES: [&str; 8] = [
 ];
 
 const SYNTHESISED: &str = "Synthesised Item";
+
+/// The lines of one modifier in the item text.
+#[derive(Clone)]
+pub(super) struct Source {
+    pub(super) lines: Range<usize>,
+    pub(super) implicit: bool,
+    pub(super) roll_id: Option<u32>,
+    /// Whether the selected variant has the line. Read for `PoE` 1 only.
+    pub(super) active: bool,
+}
 
 #[expect(clippy::struct_excessive_bools, reason = "independent item flags")]
 pub(super) struct ParsedProperties {
@@ -140,6 +154,8 @@ impl ParsedProperties {
             synthesised: game == Game::Poe1 && (self.synthesised || identity.synthesised_prefix),
             sockets,
             anoint_slots: capabilities.anoint_slots,
+            foulborn: Vec::new(),
+            cluster: None,
             can_catalyst: capabilities.can_catalyst,
             can_influence: capabilities.can_influence,
             can_socket: capabilities.can_socket,
@@ -208,6 +224,8 @@ pub(super) fn is_property(line: &str) -> bool {
                 | "Prefixes"
                 | "Suffixes"
                 | "Talisman Tier"
+                | "Cluster Jewel Skill"
+                | "Cluster Jewel Node Count"
                 | "Synthesised Item"
                 | "Allow Duplicate Variants"
                 | "Limited to"
@@ -356,4 +374,46 @@ fn checked_sockets(game: Game, sockets: &str, jewels: u32) -> Result<String, App
         .split_ascii_whitespace()
         .collect::<Vec<_>>()
         .join(" "))
+}
+
+/// Reads the properties and the modifier lines of an item.
+pub(super) fn parsed_sources(
+    raw: &RawItem,
+    reader: &ItemReader<'_>,
+) -> (ParsedProperties, Vec<Source>) {
+    match reader.game() {
+        Game::Poe1 => {
+            let (parsed, sources) = ParsedItem::craft_sources(raw, reader.poe1_options());
+            let active: Vec<_> = parsed
+                .explicit_mods
+                .iter()
+                .filter(|line| parsed.mod_line_active(&line.tags))
+                .map(|line| line.raw.trim())
+                .collect();
+            let texts: Vec<_> = raw.text.lines().map(str::trim).collect();
+            let sources = sources
+                .into_iter()
+                .map(|(line, implicit, id)| Source {
+                    lines: line..line + 1,
+                    implicit,
+                    roll_id: Some(id),
+                    active: texts.get(line).is_some_and(|text| active.contains(text)),
+                })
+                .collect();
+            (ParsedProperties::poe1(parsed), sources)
+        }
+        Game::Poe2 => {
+            let (parsed, sources) = Item::craft_sources(raw);
+            let sources = sources
+                .into_iter()
+                .map(|source| Source {
+                    lines: source.lines,
+                    implicit: source.implicit,
+                    roll_id: source.roll_id,
+                    active: true,
+                })
+                .collect();
+            (ParsedProperties::poe2(parsed, reader.data()), sources)
+        }
+    }
 }

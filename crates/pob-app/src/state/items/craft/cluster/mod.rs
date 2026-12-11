@@ -1,6 +1,9 @@
 //! `PoE` 1 Cluster Jewel catalog, rollable affix queries, and canonical item crafting.
 
 #[cfg(test)]
+mod enchant_tests;
+mod enchants;
+#[cfg(test)]
 mod tests;
 
 use std::collections::HashSet;
@@ -14,6 +17,8 @@ use pob_data_gen::tree::{NodeKind, PassiveTreeData};
 use pob_poe1::calc::{cluster_subgraphs, expansion_socket_max_size, is_child_expansion_socket};
 use serde::{Deserialize, Serialize};
 
+pub use self::enchants::{ClusterPatch, ClusterSkillOption, ClusterState};
+use self::enchants::{available_skills, cluster_enchants};
 use super::affix_pool::{AffixGroupOption, EffectiveItemTags, affix_spawn_weight, group_affixes};
 use super::{checked_text, invalid};
 use crate::state::edit::{active_spec_mut, not_found};
@@ -332,14 +337,7 @@ fn build_cluster_item_text(
         Some(raw) if !raw.trim().is_empty() => checked_text(raw)?,
         _ => DEFAULT_CLUSTER_NAME,
     };
-    let mut enchants = vec![format!("Adds {} Passive Skills", spec.passive_count)];
-    match sockets {
-        0 => {}
-        1 => enchants.push("1 Added Passive Skill is a Jewel Socket".to_owned()),
-        n => enchants.push(format!("{n} Added Passive Skills are Jewel Sockets")),
-    }
-    enchants.extend(skill.enchant.iter().cloned());
-
+    let enchants = cluster_enchants(spec.passive_count, sockets, skill);
     let mut lines = vec![
         "Rarity: RARE".to_owned(),
         name.to_owned(),
@@ -371,15 +369,7 @@ impl AppState {
             .iter()
             .cloned()
             .map(|mut jewel| {
-                jewel
-                    .skills
-                    .retain(|skill| !UNAVAILABLE_CLUSTER_SKILLS.contains(&skill.id.as_str()));
-                jewel.skills.sort_by(|a, b| {
-                    a.name
-                        .to_ascii_lowercase()
-                        .cmp(&b.name.to_ascii_lowercase())
-                        .then_with(|| a.id.cmp(&b.id))
-                });
+                jewel.skills = available_skills(&jewel).into_iter().cloned().collect();
                 jewel
             })
             .collect();

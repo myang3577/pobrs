@@ -117,6 +117,24 @@ interface TaggedModLine {
   readonly text: string;
 }
 
+/** A modifier of a unique item that has a Foulborn form. */
+interface FoulbornMod {
+  readonly original: string;
+  readonly mutated: string;
+  /** Whether the item has the Foulborn modifier. */
+  readonly active: boolean;
+}
+
+/** The enchantments of a cluster jewel. */
+interface ItemClusterState {
+  readonly passive_count: number;
+  readonly min_passives: number;
+  readonly max_passives: number;
+  /** Enchantment skill, if the item has one of `skills`. */
+  readonly skill_id: string | null;
+  readonly skills: readonly { readonly id: string; readonly name: string }[];
+}
+
 /** Current item properties and modifiers for the structured crafting editor. */
 interface ItemCraftState {
   readonly rarity: string;
@@ -137,6 +155,9 @@ interface ItemCraftState {
   readonly sockets: string;
   /** Number of anoints that the item can have. */
   readonly anoint_slots: number;
+  readonly foulborn: readonly FoulbornMod[];
+  /** Enchantments of a cluster jewel that can be crafted. */
+  readonly cluster: ItemClusterState | null;
   readonly can_catalyst: boolean;
   readonly can_influence: boolean;
   readonly can_socket: boolean;
@@ -154,6 +175,8 @@ interface ItemCraftPatch {
   readonly twice_corrupted?: boolean;
   readonly mirrored?: boolean;
   readonly anoint?: { readonly slot: number; readonly notable: string | null };
+  readonly foulborn?: { readonly index: number; readonly active: boolean };
+  readonly cluster?: { readonly skill_id: string; readonly passive_count: number };
   readonly catalyst?: string | null;
   readonly catalyst_quality?: number;
   readonly influences?: readonly string[];
@@ -241,6 +264,8 @@ interface JewelItemView {
 type VariantSlot = "base" | "primary" | "version" | { readonly alt: number };
 
 export type {
+  FoulbornMod,
+  ItemClusterState,
   RareItemOption,
   ItemCardContent,
   ItemCardLine,

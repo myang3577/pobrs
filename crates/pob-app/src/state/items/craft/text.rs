@@ -5,13 +5,12 @@ use std::ops::Range;
 use pob_core::Game;
 use pob_core::build_xml::RawItem;
 use pob_data_gen::game_data::GameDataBundle;
-use pob_poe1::item::ParsedItem;
-use pob_poe2::item::{Item, LineFlag, parse_mod_line};
+use pob_poe2::item::{LineFlag, parse_mod_line};
 
 use super::super::reader::ItemReader;
 use super::anoint::anointed_node;
 use super::identity::Identity;
-use super::properties::{ParsedProperties, is_property};
+use super::properties::{Source, is_property, parsed_sources};
 use super::{ItemCraftPatch, ItemCraftState, TaggedModLine, checked_text, invalid};
 use crate::AppError;
 
@@ -19,13 +18,6 @@ const IMPLICIT_HEADER: &str = concat!("Implicit", "s:");
 /// An advanced copy header that sets no modifier flags or tags in the item parsers.
 const NEUTRAL_HEADER: &str = "{ Modifier }";
 const SEPARATOR: &str = "--------";
-
-#[derive(Clone)]
-struct Source {
-    lines: Range<usize>,
-    implicit: bool,
-    roll_id: Option<u32>,
-}
 
 struct TextLine {
     text: String,
@@ -80,13 +72,16 @@ impl CraftText {
             .collect();
         let properties = parsed.state(game, &identity, &raw.text, mods, anoints, data);
         let next_source_index = lines.len();
-        Self {
+        let mut editor = Self {
             lines,
             sources,
             next_source_index,
             identity,
             properties,
-        }
+        };
+        editor.properties.foulborn = editor.foulborn_mods(data);
+        editor.properties.cluster = editor.cluster_state(data);
+        editor
     }
 
     pub(super) fn text_at(&self, index: usize) -> &str {
@@ -124,7 +119,7 @@ impl CraftText {
     }
 
     pub(super) fn insert_identity(&mut self, index: usize, text: String) {
-        self.insert(index, text);
+        self.insert_line(index, text);
         self.identity.body += 1;
     }
 
@@ -141,6 +136,18 @@ impl CraftText {
         })
     }
 
+    /// The current positions of the modifiers of the selected variant.
+    pub(super) fn active_lines(&self) -> impl Iterator<Item = usize> {
+        self.sources
+            .iter()
+            .filter(|source| source.active)
+            .filter_map(|source| self.index_of_original(source.lines.start))
+    }
+
+    pub(super) fn remove_line(&mut self, index: usize) {
+        self.lines.remove(index);
+    }
+
     fn index_of_original(&self, index: usize) -> Option<usize> {
         self.lines
             .iter()
@@ -154,7 +161,7 @@ impl CraftText {
             .min()
     }
 
-    fn insert(&mut self, index: usize, text: String) {
+    pub(super) fn insert_line(&mut self, index: usize, text: String) {
         self.lines.insert(
             index,
             TextLine {
@@ -180,7 +187,7 @@ impl CraftText {
         }
         let position = existing.unwrap_or(start);
         for (offset, text) in replacements.into_iter().enumerate() {
-            self.insert(position + offset, text);
+            self.insert_line(position + offset, text);
         }
     }
 
@@ -326,7 +333,7 @@ impl CraftText {
         let mut position = self.mod_position(implicit);
         if self.under_header(position) {
             // The header resets the flags and tags of the previous group.
-            self.insert(position, NEUTRAL_HEADER.to_owned());
+            self.insert_line(position, NEUTRAL_HEADER.to_owned());
             position += 1;
         }
         let index = self.next_source_index;
@@ -342,6 +349,7 @@ impl CraftText {
             lines: index..index + 1,
             implicit,
             roll_id: None,
+            active: true,
         });
     }
 
@@ -393,7 +401,7 @@ impl CraftText {
                     position -= 1;
                 }
             }
-            self.insert(position, text);
+            self.insert_line(position, text);
         }
     }
 
@@ -455,35 +463,6 @@ impl CraftText {
             range.id = id;
             true
         });
-    }
-}
-
-fn parsed_sources(raw: &RawItem, reader: &ItemReader<'_>) -> (ParsedProperties, Vec<Source>) {
-    match reader.game() {
-        Game::Poe1 => {
-            let (parsed, sources) = ParsedItem::craft_sources(raw, reader.poe1_options());
-            let sources = sources
-                .into_iter()
-                .map(|(line, implicit, id)| Source {
-                    lines: line..line + 1,
-                    implicit,
-                    roll_id: Some(id),
-                })
-                .collect();
-            (ParsedProperties::poe1(parsed), sources)
-        }
-        Game::Poe2 => {
-            let (parsed, sources) = Item::craft_sources(raw);
-            let sources = sources
-                .into_iter()
-                .map(|source| Source {
-                    lines: source.lines,
-                    implicit: source.implicit,
-                    roll_id: source.roll_id,
-                })
-                .collect();
-            (ParsedProperties::poe2(parsed, reader.data()), sources)
-        }
     }
 }
 

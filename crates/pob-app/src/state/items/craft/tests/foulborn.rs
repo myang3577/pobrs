@@ -1,0 +1,102 @@
+//! Foulborn modifiers of unique items.
+
+use pob_core::Game;
+use serde_json::json;
+
+use super::{TestResult, apply, craft_build, raw};
+use crate::state::items::FoulbornPatch;
+use crate::{AppState, ItemCraftState, item_craft_state_with_data};
+
+const ITEM: &str = "Rarity: UNIQUE\nVoll's Devotion\nAgate Amulet\nVariant: Old\nVariant: Current\n\
+    Selected Variant: 2\nImplicits: 0\n+30 to maximum Life\n\
+    {variant:1}60% reduced Endurance Charge Duration\n\
+    {variant:2}{range:0.5}(30-40)% reduced Endurance Charge Duration\n\
+    Gain an Endurance Charge\nwhen you lose it";
+
+fn build() -> Result<AppState, Box<dyn std::error::Error>> {
+    let mut state = craft_build(Game::Poe1, ITEM)?;
+    let mut bundle = state.bundle(Game::Poe1).cloned().ok_or("no bundle")?;
+    bundle.data.foulborn = serde_json::from_value(json!([
+        { "unique": "Voll's Devotion",
+          "original": ["(20-25)% reduced Endurance Charge Duration"],
+          "mutated": ["Lose all Power Charges on reaching the maximum", "Second line"] },
+        { "unique": "Voll's Devotion",
+          "original": ["Gain an Endurance Charge", "when you lose it"],
+          "mutated": ["One line"] },
+        { "unique": "Other Amulet",
+          "original": ["+30 to maximum Life"], "mutated": ["+60 to maximum Life"] },
+    ]))?;
+    state.load_bundle(bundle);
+    Ok(state)
+}
+
+fn craft(state: &AppState) -> Result<ItemCraftState, Box<dyn std::error::Error>> {
+    let data = &state.bundle(Game::Poe1).ok_or("no bundle")?.data;
+    Ok(item_craft_state_with_data(
+        Game::Poe1,
+        raw(state)?,
+        Some(data),
+    ))
+}
+
+fn active(state: &AppState) -> Result<Vec<bool>, Box<dyn std::error::Error>> {
+    Ok(craft(state)?
+        .foulborn
+        .iter()
+        .map(|entry| entry.active)
+        .collect())
+}
+
+#[test]
+fn a_foulborn_modifier_replaces_the_modifier_of_the_variant_and_renames_the_item() -> TestResult {
+    let mut state = build()?;
+    assert_eq!(active(&state)?, [false, false]);
+    let set = |state: &mut AppState, index, active| {
+        apply(state, |p| {
+            p.foulborn = Some(FoulbornPatch { index, active });
+        })
+    };
+
+    set(&mut state, 0, true)?;
+    let text = &raw(&state)?.text;
+    assert!(
+        text.contains("\nFoulborn Voll's Devotion\nAgate Amulet\n"),
+        "{text}"
+    );
+    assert!(
+        text.contains(
+            "{variant:2}{mutated}Lose all Power Charges on reaching the maximum\n\
+             {variant:2}{mutated}Second line\n"
+        ),
+        "{text}"
+    );
+    assert!(text.contains("{variant:1}60% reduced"), "{text}");
+    assert_eq!(active(&state)?, [true, false]);
+
+    set(&mut state, 1, true)?;
+    let text = &raw(&state)?.text;
+    assert!(text.contains("\n{mutated}One line"), "{text}");
+    assert!(!text.contains("when you lose it"), "{text}");
+
+    set(&mut state, 0, false)?;
+    set(&mut state, 1, false)?;
+    let text = &raw(&state)?.text;
+    assert!(text.contains("\nVoll's Devotion\nAgate Amulet\n"), "{text}");
+    assert!(
+        text.contains("{variant:2}(20-25)% reduced Endurance Charge Duration\n"),
+        "{text}"
+    );
+    assert!(!text.contains("{mutated}"), "{text}");
+    assert_eq!(active(&state)?, [false, false]);
+    assert!(set(&mut state, 2, true).is_err());
+    Ok(())
+}
+
+#[test]
+fn a_rare_item_has_no_foulborn_modifiers() -> TestResult {
+    let mut state = build()?;
+    let rare = raw(&state)?.text.replace("Rarity: UNIQUE", "Rarity: RARE");
+    state.update_item_text("Amulet", &rare)?;
+    assert_eq!(craft(&state)?.foulborn, []);
+    Ok(())
+}

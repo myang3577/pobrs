@@ -4,7 +4,7 @@
 // Props carry readonly craft state.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import type { Game, ItemCraftPatch, ItemCraftState } from "../../../../backend/types";
+import type { Game, ItemCraftPatch, ItemCraftState } from "../../../../../backend/types";
 import type { JSX } from "react";
 import { useState } from "react";
 

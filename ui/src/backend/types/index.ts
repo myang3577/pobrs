@@ -567,6 +567,8 @@ export type {
   ItemCraftState,
   ItemRollableMod,
   ItemView,
+  FoulbornMod,
+  ItemClusterState,
   JewelItemView,
   ModLineTag,
   RareItemOption,
