@@ -30,7 +30,7 @@ local function gem_level(gem)
 	return math.min(gem.naturalMaxLevel or LEVEL, LEVEL)
 end
 
---- Highest base of a weapon type that upstream lists.
+--- Highest base of a weapon type that upstream lists. PoE 2 keys its bases by ID.
 local function weapon_bases()
 	local best = {}
 	local names = {}
@@ -42,7 +42,7 @@ local function weapon_bases()
 		local base = data.itemBases[name]
 		local level = base.req and base.req.level or 0
 		if base.weapon and not base.hidden and (not best[base.type] or level > best[base.type].level) then
-			best[base.type] = { name = name, level = level }
+			best[base.type] = { name = base.name or name, level = level }
 		end
 	end
 	return best
@@ -52,18 +52,16 @@ end
 function gems.weapons()
 	local weapons = {}
 	for type, base in pairs(weapon_bases()) do
-		local info = data.weaponTypeInfo[type]
-		weapons[type] = {
-			raw = table.concat({
-				"Rarity: RARE",
-				"Matrix Weapon",
-				base.name,
-				"Quality: 20",
-				"Implicits: 0",
-				"Adds 20 to 40 Physical Damage",
-			}, "\n"),
-			two_handed = not info.oneHand,
-		}
+		local raw = table.concat({
+			"Rarity: RARE",
+			"Matrix Weapon",
+			base.name,
+			"Quality: 20",
+			"Implicits: 0",
+			"Adds 20 to 40 Physical Damage",
+		}, "\n")
+		assert(new("Item"):Item(raw).base.type == type, "the item has another type: " .. type)
+		weapons[type] = { raw = raw, two_handed = not data.weaponTypeInfo[type].oneHand }
 	end
 	return weapons
 end

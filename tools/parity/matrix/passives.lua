@@ -40,7 +40,14 @@ local function allocation(spec, node)
 	local ids = path_ids(node)
 	local without = spec_xml(spec, ids)
 	ids[#ids + 1] = node.id
-	return { xml = spec_xml(spec, ids), without = without, distance = #ids, lines = node.sd }
+	return {
+		xml = spec_xml(spec, ids),
+		without = without,
+		class = spec.curClassName,
+		ascendancy = spec.curAscendClassName,
+		distance = #ids,
+		lines = node.sd,
+	}
 end
 
 local function class_ids(spec)
@@ -86,6 +93,8 @@ local function add_masteries(spec, best)
 				add_shortest(best, "mastery/" .. table.concat(effect.stats, " / "):gsub("\n", " "), {
 					xml = spec_xml(spec, ids, string.format("{%d,%d}", node.id, effect.effect)),
 					without = without,
+					class = spec.curClassName,
+					ascendancy = spec.curAscendClassName,
 					distance = #ids,
 					lines = effect.stats,
 				})
@@ -102,7 +111,7 @@ local function add_ascendancy(spec, best, ascendancy)
 	end
 end
 
---- Returns the passives in ID order: `{ id, xml, without, gates }`.
+--- Returns the passives in ID order: `{ id, xml, without, class, ascendancy, gates }`.
 function passives.all()
 	local spec = build.spec
 	local best = {}
@@ -129,6 +138,8 @@ function passives.all()
 			id = id,
 			xml = entry.xml,
 			without = entry.without,
+			class = entry.class,
+			ascendancy = entry.ascendancy,
 			gates = mod_lines.gates(entry.lines or {}),
 		}
 	end

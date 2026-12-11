@@ -466,17 +466,28 @@ function cases.new(game, bases, catalog, slot_ids)
 		return append(item_cases("bases", catalog.bases), item_cases("bases", catalog.runes))
 	end
 
+	--- `Build` element with the class of a tree case.
+	local function build_element(entry)
+		local element = bases[bases.names[1]].regions.Build
+		local names = { className = entry.class, ascendClassName = entry.ascendancy }
+		return (element:gsub('(%w+)="[^"]*"', function(name)
+			return names[name] and string.format('%s="%s"', name, names[name])
+		end))
+	end
+
 	function self.tree()
 		local list = {}
 		for _, entry in ipairs(catalog.passives) do
+			local set = { Build = build_element(entry), Tree = entry.xml }
+			local control = { Tree = entry.without }
 			list[#list + 1] = {
 				id = id("tree", entry.id),
 				stages = {
 					each_base(function()
-						return { set = { Tree = entry.xml }, control = { Tree = entry.without } }
+						return { set = set, control = control }
 					end),
-					gated_placements(entry.gates, { Tree = entry.xml }, { Tree = entry.without }),
-					mechanic_placements({ Tree = entry.xml }, { Tree = entry.without }),
+					gated_placements(entry.gates, set, control),
+					mechanic_placements(set, control),
 				},
 			}
 		end
