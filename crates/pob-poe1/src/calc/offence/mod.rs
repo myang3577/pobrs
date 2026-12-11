@@ -160,8 +160,9 @@ fn summon_rate(out: &Poe1CalcOutput) -> f64 {
     timing::hit_rate(out) * out.stat("SummonedMinionsPerCast")
 }
 
+/// Records the level and the quality of the gem of a skill of the player.
 fn record_gem(skill: &MainSkill<'_>, out: &mut Poe1CalcOutput) {
-    if !skill.is_default_attack {
+    if skill.actor == SkillActor::Player && !skill.is_default_attack {
         let (level, quality) = skill.gem_level_and_quality();
         out.set_flag("GemHasLevel", true);
         out.set("GemLevel", f64::from(level));
