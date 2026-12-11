@@ -5,8 +5,8 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
 import {
-  clickCenteredNode,
   equipCustomItem,
+  expectCenteredNode,
   expectHeader,
   expectSidebarStat,
   isCanvasPainted,
@@ -109,7 +109,8 @@ test("chooses and switches the attribute of a PoE 2 attribute node", async ({ pa
 
   // A held key switches the allocated node without a question.
   await page.keyboard.down("d");
-  await clickCenteredNode(page.getByLabel("Passive tree"), "Strength");
+  const canvas = page.getByLabel("Passive tree");
+  await canvas.click({ position: await expectCenteredNode(canvas, "Strength") });
   await page.keyboard.up("d");
   await expectSidebarStat(page, "Strength", "220");
 

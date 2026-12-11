@@ -149,9 +149,17 @@ async function expectCenteredNode(
   return position;
 }
 
-/** Clicks the node at the center of the tree canvas once it shows the tooltip of `name`. */
-async function clickCenteredNode(canvas: Locator, name: string): Promise<void> {
-  await canvas.click({ position: await expectCenteredNode(canvas, name) });
+/** Searches for a tree node and centers the first match. Returns its position on the canvas. */
+async function centerTreeNode(
+  page: Page,
+  query: string,
+  tooltipName: string,
+): Promise<{ readonly x: number; readonly y: number }> {
+  const canvas = page.getByLabel("Passive tree");
+  await expect(canvas).toBeVisible();
+  await page.getByPlaceholder("Search nodes...").fill(query);
+  await page.getByRole("button", { name: "Next" }).click();
+  return expectCenteredNode(canvas, tooltipName);
 }
 
 /** Searches for a tree node, focuses the first match, and clicks it on the canvas. */
@@ -160,11 +168,8 @@ async function searchAndClickTreeNode(
   query: string,
   tooltipName: string,
 ): Promise<void> {
-  const canvas = page.getByLabel("Passive tree");
-  await expect(canvas).toBeVisible();
-  await page.getByPlaceholder("Search nodes...").fill(query);
-  await page.getByRole("button", { name: "Next" }).click();
-  await clickCenteredNode(canvas, tooltipName);
+  const position = await centerTreeNode(page, query, tooltipName);
+  await page.getByLabel("Passive tree").click({ position });
 }
 
 /** `text` with its regex metacharacters escaped, so names match literally. */
@@ -266,7 +271,7 @@ async function readText(locator: Locator): Promise<string> {
 export {
   SAMPLE_POE2_XML,
   WORKSPACE_TABS,
-  clickCenteredNode,
+  centerTreeNode,
   discardToNewBuild,
   equipCustomItem,
   expectHeader,
