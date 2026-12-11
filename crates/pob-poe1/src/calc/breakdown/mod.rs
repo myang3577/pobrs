@@ -1,5 +1,6 @@
 //! Opt-in breakdown of a player or main skill stat.
 
+use pob_core::CalcMode;
 use pob_core::breakdown::StatBreakdown;
 use pob_core::build_xml::BuildDocument;
 
@@ -63,7 +64,7 @@ pub const SUPPORTED_BREAKDOWN_STATS: &[&str] = &[
     "EnergyShieldRecharge",
 ];
 
-/// Calculates the modifier breakdown for a supported `mainOutput` stat.
+/// Calculates the modifier breakdown for a supported `mainOutput` stat in `mode`.
 ///
 /// Returns `Ok(None)` for an unsupported stat or an absent numeric output.
 ///
@@ -73,12 +74,13 @@ pub const SUPPORTED_BREAKDOWN_STATS: &[&str] = &[
 pub fn stat_breakdown(
     build: &BuildDocument,
     data: &Poe1GameData<'_>,
+    mode: CalcMode,
     stat_key: &str,
 ) -> Result<Option<StatBreakdown>, CalcError> {
     if !SUPPORTED_BREAKDOWN_STATS.contains(&stat_key) {
         return Ok(None);
     }
-    let mut env = setup::build_env(build, data.tree, data.data, data.constants)?;
+    let mut env = setup::build_env(build, data, mode)?;
     let mut out = Poe1CalcOutput::default();
     let mut breakdown = StatBreakdown::new(stat_key);
     if offence::is_offence(stat_key) {

@@ -3,9 +3,11 @@
 mod minion_casts;
 mod minion_warcries;
 mod reservation;
+mod usable;
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use pob_core::CalcMode;
 use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, StoreState};
 use pob_data_gen::constants::Poe1Constants;
 
@@ -25,6 +27,8 @@ use crate::calc::modlib::{scale_mod_with, skill_data_flag};
 use crate::calc::output::Poe1CalcOutput;
 use crate::calc::setup::Env;
 use reservation::reserved_by;
+pub(in crate::calc) use reservation::reserved_percent;
+pub(in crate::calc) use usable::{lacks_required_item, skill_disabled};
 
 /// True without a condition, or when the skill sets `Condition:<name>`.
 fn condition_holds(skill_db: &ModDB<'_>, cfg: &EvalConfig, cond: Option<&str>) -> bool {
@@ -37,6 +41,7 @@ fn scale_buff_mod(mut m: Mod, scale: f64, state: &StoreState) -> Mod {
 }
 
 struct BuffPass {
+    mode: CalcMode,
     merged: BTreeMap<String, Vec<Mod>>,
     /// Keys of `merged` whose skill has `thisIsNotABuff`; they do not count for `BuffOnSelf`.
     not_buff: BTreeSet<String>,
@@ -63,6 +68,7 @@ impl BuffPass {
         let cfg = EvalConfig::default();
         let auras_affect_enemies = env.db.flag(&["AurasAffectEnemies"], &cfg);
         Self {
+            mode: env.mode,
             merged: BTreeMap::new(),
             not_buff: BTreeSet::new(),
             global_db: Vec::new(),
@@ -79,6 +85,15 @@ impl BuffPass {
             active_mine_count: 0.0,
             totem_auras: TotemAuras::new(env),
             minion_buffs: MinionBuffs::new(env),
+        }
+    }
+
+    /// Whether the calculation mode includes the effects of the type `effect_type`.
+    fn mode_applies(&self, effect_type: &str) -> bool {
+        match effect_type {
+            "Aura" | "Buff" | "Guard" | "Warcry" => self.mode.buffs(),
+            "Curse" | "Debuff" | "AuraDebuff" => self.mode.effective(),
+            _ => false,
         }
     }
 
@@ -175,10 +190,8 @@ impl BuffPass {
             self.global_db.push(m);
             return;
         }
-        if !matches!(
-            meta.effect_type.as_str(),
-            "Aura" | "Buff" | "Guard" | "Warcry" | "Curse" | "Debuff" | "AuraDebuff"
-        ) || !condition_holds(skill_db, cfg, meta.effect_cond.as_deref())
+        if !(is_mark(active, meta) || self.mode_applies(&meta.effect_type))
+            || !condition_holds(skill_db, cfg, meta.effect_cond.as_deref())
         {
             return;
         }
@@ -226,6 +239,12 @@ impl BuffPass {
     }
 }
 
+/// Whether the effect is that of a mark, which upstream applies in every calculation mode
+/// (`CalcPerform.lua:2760`).
+fn is_mark(active: &GemEffect<'_>, meta: &GlobalEffectMeta) -> bool {
+    meta.effect_type == "Curse" && active.skill.skill_types.iter().any(|name| name == "Mark")
+}
+
 fn record_skill_category(
     types: &BTreeSet<String>,
     skill_name: &str,
@@ -268,32 +287,6 @@ fn apply_global_skill_effects(
             pass.push_entry(active, player_db, skill_db, cfg, m, &extra_meta);
         }
     }
-}
-
-/// True when `DisableSkill` disables the skill (`CalcActiveSkill.lua:540-544`). Curses that an
-/// item grants stay enabled under `ForceEnableCurseApplication`.
-pub(in crate::calc) fn skill_disabled(
-    db: &dyn ModStore,
-    cfg: &EvalConfig,
-    from_item: bool,
-    types: &BTreeSet<String>,
-) -> bool {
-    let curse_application = from_item
-        && types.contains("AppliesCurse")
-        && db.flag(&["ForceEnableCurseApplication"], &EvalConfig::default());
-    db.flag(&["DisableSkill"], cfg) && !(db.flag(&["EnableSkill"], cfg) || curse_application)
-}
-
-/// True when a skill of these types needs a shield or a staff and the character has none.
-pub(in crate::calc) fn lacks_required_item(env: &Env<'_>, types: &BTreeSet<String>) -> bool {
-    [
-        ("RequiresShield", "Weapon 2", "Shield"),
-        ("RequiresStaff", "Weapon 1", "Staff"),
-    ]
-    .iter()
-    .any(|(name, slot, kind)| {
-        types.contains(*name) && env.item(slot).is_none_or(|item| item.item_type != *kind)
-    })
 }
 
 /// Buff modifiers of one active skill that reserves `reserved`.
@@ -376,7 +369,9 @@ fn skill_effects(
     for (m, meta) in setup.support_globals {
         pass.push_entry(&active, &env.db, skill_db, &cfg, m, &meta);
     }
-    pass.add_rallying_damage(env, &active, skill_db, &cfg);
+    if env.mode.buffs() {
+        pass.add_rallying_damage(env, &active, skill_db, &cfg);
+    }
     let source = CurseSource {
         types: &effective_types,
         skill_db,
@@ -406,7 +401,7 @@ pub(in crate::calc) fn apply(
             .then_some(a.skill.name.as_str())
         })
         .collect();
-    if !active_heralds.is_empty() {
+    if env.mode.buffs() && !active_heralds.is_empty() {
         env.db.state.set_condition("AffectedByHerald", true);
         env.db.state.set_multiplier(
             "Herald",
@@ -416,7 +411,7 @@ pub(in crate::calc) fn apply(
     // Curse effect on the enemy must be known before the curses are scaled.
     super::apply_enemy_modifiers(env);
     let guardian = Guardian::find(env);
-    if let Some(guardian) = &guardian {
+    if let Some(guardian) = guardian.as_ref().filter(|_| env.mode.effective()) {
         guardian.apply_enemy_modifiers(env);
     }
     let skills: Vec<_> = groups
@@ -438,7 +433,7 @@ pub(in crate::calc) fn apply(
     minion_casts::add_spectre_mods(env, &mut pass);
     commit_buff_pass(env, pass, out);
     super::apply_extra_auras(env);
-    if let Some(guardian) = &guardian {
+    if let Some(guardian) = guardian.as_ref().filter(|_| env.mode.buffs()) {
         guardian.apply_extra_auras(env);
     }
     super::named::apply_named_buffs(env, out);
@@ -472,7 +467,7 @@ fn commit_buff_pass(env: &mut Env<'_>, mut pass: BuffPass, out: &mut Poe1CalcOut
     if pass.skill_meta.has_bonechill {
         out.set_flag("HasBonechill", true);
     }
-    if !pass.auras_self.is_empty() {
+    if env.mode.buffs() && !pass.auras_self.is_empty() {
         let count = f64::from(u32::try_from(pass.auras_self.len()).unwrap_or(u32::MAX));
         env.db.state.set_multiplier("AuraAffectingSelf", count);
     }

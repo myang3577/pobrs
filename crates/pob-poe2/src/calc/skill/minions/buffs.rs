@@ -203,6 +203,7 @@ pub(in crate::calc) fn list_entry_mod(
         return None;
     }
     let mut inner = decode_list_mod(outer.get("mod")?)?;
+    inner.source = inner.source.or_else(|| entry.source.clone());
     if !entry.tags.is_empty() {
         entry.value = inner.value;
         inner.value = db.eval_mod(&entry, cfg)?;
@@ -223,12 +224,7 @@ pub(in crate::calc) fn inner_mods(env: &Env, name: &str, keeps: impl Fn(&Mod) ->
     db.tabulate(Some(ModType::List), &[name], &cfg)
         .into_iter()
         .filter(|entry| keeps(&entry.source_mod))
-        .filter_map(|entry| {
-            let source = entry.source_mod.source.clone();
-            let mut inner = list_entry_mod(&db, entry.source_mod, &cfg, "")?;
-            inner.source = inner.source.or(source);
-            Some(inner)
-        })
+        .filter_map(|entry| list_entry_mod(&db, entry.source_mod, &cfg, ""))
         .collect()
 }
 

@@ -5,8 +5,8 @@ use pob_core::mod_db::{EvalConfig, ModStore, ModType};
 use pob_data_gen::game_data::GameDataBundle;
 use pob_data_gen::tree::PassiveTreeData;
 
-use crate::calc::tests::{constants, game_data, ranger_tree};
-use crate::calc::{Poe2GameData, buffs, calculate_build, setup, with_changed_gems};
+use crate::calc::tests::{constants, game_data, ranger_tree, test_env};
+use crate::calc::{Poe2GameData, buffs, calculate_build, with_changed_gems};
 
 #[test]
 fn tree_granted_virtuous_barrier_scales_with_motes() -> Result<(), String> {
@@ -64,7 +64,7 @@ fn shapeshifted_condition_is_set_before_buff_effects() -> Result<(), String> {
 /// is an additional `<Skill>` in the build.
 fn barrier_life_inc(extra_group: &str) -> Result<f64, String> {
     let (tree, data, doc) = barrier_build(extra_group, "Attack", "")?;
-    let mut env = setup::build_env(&doc, &tree, &data, &constants()?);
+    let mut env = test_env(&doc, &tree, &data)?;
     // Three base motes, and the Dexterity-only gem adds two Dexterity motes.
     assert_eq!(
         env.db.state.multipliers.get("StrengthMoteSkillCount"),

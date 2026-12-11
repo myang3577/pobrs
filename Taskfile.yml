@@ -81,6 +81,9 @@ tasks:
       - task: export:poe1:constants
         vars:
           POB1_DIR: "{{.POB1_DIR}}"
+      - task: export:poe1:display
+        vars:
+          POB1_DIR: "{{.POB1_DIR}}"
       - task: export:poe1:tree
         vars:
           POB1_DIR: "{{.POB1_DIR}}"
@@ -91,6 +94,9 @@ tasks:
         vars:
           POB1_DIR: "{{.POB1_DIR}}"
       - task: export:poe2:constants
+        vars:
+          POB2_DIR: "{{.POB2_DIR}}"
+      - task: export:poe2:display
         vars:
           POB2_DIR: "{{.POB2_DIR}}"
       - task: export:poe2:tree
@@ -107,6 +113,11 @@ tasks:
     internal: true
     cmds:
       - ./tools/data-gen/export_constants.sh poe1 "{{.POB1_DIR}}" src-tauri/resources/data
+
+  export:poe1:display:
+    internal: true
+    cmds:
+      - ./tools/data-gen/export_display.sh poe1 "{{.POB1_DIR}}" src-tauri/resources/data
 
   export:poe1:tree:
     internal: true
@@ -127,6 +138,11 @@ tasks:
     internal: true
     cmds:
       - ./tools/data-gen/export_constants.sh poe2 "{{.POB2_DIR}}" src-tauri/resources/data
+
+  export:poe2:display:
+    internal: true
+    cmds:
+      - ./tools/data-gen/export_display.sh poe2 "{{.POB2_DIR}}" src-tauri/resources/data
 
   export:poe2:tree:
     internal: true

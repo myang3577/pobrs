@@ -8,7 +8,7 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
 import { describe, expect, it } from "vitest";
-import { formatStatDelta, statDelta } from "./stat-delta";
+import { formatStatDelta, plainStat, statDelta } from "./stat-delta";
 
 describe(formatStatDelta, () => {
   it("shows a signed change with its percentage", () => {
@@ -53,23 +53,25 @@ describe(statDelta, () => {
   const stats = { Life: 110, Mana: 50, Missing: null, New: 7 };
 
   it("compares a stat with the baseline, and a missing baseline value counts as zero", () => {
-    expect(statDelta(stats, { Life: 100, Mana: 50 }, "Life")?.text).toBe("+10 (+10%)");
-    expect(statDelta(stats, { Life: 100, Mana: 50 }, "New")?.text).toBe("+7");
+    expect(statDelta(stats, { Life: 100, Mana: 50 }, plainStat("Life"))?.text).toBe("+10 (+10%)");
+    expect(statDelta(stats, { Life: 100, Mana: 50 }, plainStat("New"))?.text).toBe("+7");
   });
 
   it("has nothing to show without a baseline, a change, or a finite value", () => {
-    expect(statDelta(stats, undefined, "Life")).toBeUndefined();
-    expect(statDelta(stats, { Life: 100, Mana: 50 }, "Mana")).toBeUndefined();
-    expect(statDelta(stats, { Life: 100 }, "Unknown")).toBeUndefined();
+    expect(statDelta(stats, undefined, plainStat("Life"))).toBeUndefined();
+    expect(statDelta(stats, { Life: 100, Mana: 50 }, plainStat("Mana"))).toBeUndefined();
+    expect(statDelta(stats, { Life: 100 }, plainStat("Unknown"))).toBeUndefined();
     const infinite = { TotalEHP: Number.POSITIVE_INFINITY };
-    expect(statDelta(infinite, infinite, "TotalEHP")).toBeUndefined();
-    expect(statDelta({ Missing: null }, {}, "Missing")).toBeUndefined();
+    expect(statDelta(infinite, infinite, plainStat("TotalEHP"))).toBeUndefined();
+    expect(statDelta({ Missing: null }, {}, plainStat("Missing"))).toBeUndefined();
   });
 
   it("has nothing to show when a non-finite stat stays the same", () => {
-    expect(statDelta({ Stat: Number.NaN }, { Stat: Number.NaN }, "Stat")).toBeUndefined();
-    expect(statDelta({ Stat: null }, { Stat: Number.NaN }, "Stat")).toBeUndefined();
-    expect(statDelta({ Stat: -Infinity }, { Stat: -Infinity }, "Stat")).toBeUndefined();
+    expect(
+      statDelta({ Stat: Number.NaN }, { Stat: Number.NaN }, plainStat("Stat")),
+    ).toBeUndefined();
+    expect(statDelta({ Stat: null }, { Stat: Number.NaN }, plainStat("Stat"))).toBeUndefined();
+    expect(statDelta({ Stat: -Infinity }, { Stat: -Infinity }, plainStat("Stat"))).toBeUndefined();
   });
 
   const INF = Number.POSITIVE_INFINITY;
@@ -89,7 +91,7 @@ describe(statDelta, () => {
   ])(
     "marks a move from $previous to $current as a neutral transition",
     ({ current, previous, text }) => {
-      expect(statDelta({ Stat: current }, { Stat: previous }, "Stat")).toStrictEqual({
+      expect(statDelta({ Stat: current }, { Stat: previous }, plainStat("Stat"))).toStrictEqual({
         direction: "neutral",
         text,
       });

@@ -1,5 +1,6 @@
 //! Breakdown sources and their agreement with the main calculation.
 
+use pob_core::CalcMode;
 use pob_core::build_xml::BuildDocument;
 use pob_core::mod_db::ModType;
 use pob_poe1::calc::{
@@ -39,7 +40,7 @@ fn check_supported_stats(
     out: &Poe1CalcOutput,
 ) -> TestResult {
     for &key in SUPPORTED_BREAKDOWN_STATS {
-        let detail = stat_breakdown(build, input, key)?;
+        let detail = stat_breakdown(build, input, CalcMode::Effective, key)?;
         if matches!(
             key,
             "IgniteDPS"
@@ -128,7 +129,7 @@ fn breakdown_reports_active_tree_item_config_and_skill_modifiers() -> TestResult
         ("FireResist", [30.0, 18.0, 40.0]),
         ("TotalDPS", [12.0, 7.0, 5.0]),
     ] {
-        let breakdown = stat_breakdown(&build, &input, key)?.ok_or(key)?;
+        let breakdown = stat_breakdown(&build, &input, CalcMode::Effective, key)?.ok_or(key)?;
         assert_eq!(Some(&breakdown.final_value), out.stats.get(key), "{key}");
         for (source, value) in ["Tree:Might", "Item:", "Config:Custom"]
             .into_iter()
@@ -160,7 +161,7 @@ fn breakdown_reports_active_tree_item_config_and_skill_modifiers() -> TestResult
             );
         }
     }
-    assert!(stat_breakdown(&build, &input, "Invalid")?.is_none());
+    assert!(stat_breakdown(&build, &input, CalcMode::Effective, "Invalid")?.is_none());
     Ok(())
 }
 
@@ -195,7 +196,8 @@ fn iron_reflexes_scales_native_armour_and_converted_evasion_separately() -> Test
         constants: &constants,
     };
     let out = calculate_build(&document, &tree, &data, &constants)?;
-    let armour = stat_breakdown(&document, &input, "Armour")?.ok_or("missing Armour")?;
+    let armour = stat_breakdown(&document, &input, CalcMode::Effective, "Armour")?
+        .ok_or("missing Armour")?;
     assert_eq!(armour.base_total, 215.0);
     assert_eq!(armour.inc_total, 0.0);
     assert_eq!(armour.more_mult, 1.0);
@@ -212,7 +214,8 @@ fn iron_reflexes_scales_native_armour_and_converted_evasion_separately() -> Test
             .iter()
             .any(|row| row.mod_name == "Evasion" && row.mod_type == ModType::Inc && !row.primary)
     );
-    let evasion = stat_breakdown(&document, &input, "Evasion")?.ok_or("missing Evasion")?;
+    let evasion = stat_breakdown(&document, &input, CalcMode::Effective, "Evasion")?
+        .ok_or("missing Evasion")?;
     assert_eq!(
         (evasion.base_total, evasion.inc_total, evasion.more_mult),
         (0.0, 0.0, 1.0)
@@ -248,7 +251,8 @@ fn chaos_inoculation_overrides_life_and_missing_spec_is_an_error() -> TestResult
         data: &data,
         constants: &constants,
     };
-    let life = stat_breakdown(&document, &input, "Life")?.ok_or("missing Life")?;
+    let life =
+        stat_breakdown(&document, &input, CalcMode::Effective, "Life")?.ok_or("missing Life")?;
     assert_eq!(life.final_value, 1.0);
     assert_eq!(life.override_value, Some(1.0));
     assert_eq!(life.base_total, 0.0);
@@ -259,7 +263,7 @@ fn chaos_inoculation_overrides_life_and_missing_spec_is_an_error() -> TestResult
     );
     document.specs.clear();
     assert_eq!(
-        stat_breakdown(&document, &input, "Life"),
+        stat_breakdown(&document, &input, CalcMode::Effective, "Life"),
         Err(pob_poe1::calc::CalcError::NoTreeSpec)
     );
     Ok(())
@@ -291,7 +295,8 @@ fn dual_wielded_speed_totals_use_the_main_hand() -> TestResult {
         data: &data,
         constants: &constants,
     };
-    let detail = stat_breakdown(&document, &input, "Speed")?.ok_or("missing Speed")?;
+    let detail =
+        stat_breakdown(&document, &input, CalcMode::Effective, "Speed")?.ok_or("missing Speed")?;
     let rate = |source: &str, primary| {
         detail
             .entries

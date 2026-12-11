@@ -1,8 +1,11 @@
 //! Numeric modifier contributors to calculated stats.
 
+mod full_dps;
+
+pub use self::full_dps::{FullDpsPart, FullDpsSkillRow};
+
 use serde::{Deserialize, Serialize};
 
-use crate::build_xml::SkillGroup;
 use crate::mod_db::{EvalConfig, ModStore, ModType};
 
 /// Modifier contributors and the calculated value of one output stat.
@@ -55,100 +58,6 @@ pub struct BreakdownComponent {
     /// Context for interpreting the value.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub detail: Option<String>,
-}
-
-/// Contribution of a skill and its actors to Full DPS.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
-pub struct FullDpsSkillRow {
-    /// Zero-based index in the input active skill set.
-    pub group_index: usize,
-    /// User label, or the name of the first active skill in the group.
-    pub group_label: String,
-    /// Name of the contributing skill.
-    pub skill_name: String,
-    /// Skill count used in the calculation.
-    pub count: f64,
-    /// Counted hit and impale DPS before culling.
-    pub hit_dps: f64,
-    /// Counted damage over time after the global cap and before culling.
-    pub dot_dps: f64,
-    /// Hit and damage over time DPS with the Full DPS culling multiplier.
-    pub combined_dps: f64,
-    /// Percentage of Full DPS contributed by this skill.
-    pub share_percent: f64,
-}
-
-impl FullDpsSkillRow {
-    /// Starts a row for one skill in an input socket group.
-    #[must_use]
-    pub fn new(group_index: usize, group_label: &str, skill_name: &str, count: f64) -> Self {
-        Self {
-            group_index,
-            group_label: group_label.to_owned(),
-            skill_name: skill_name.to_owned(),
-            count,
-            hit_dps: 0.0,
-            dot_dps: 0.0,
-            combined_dps: 0.0,
-            share_percent: 0.0,
-        }
-    }
-
-    /// Returns the group label used by the rows for a socket group.
-    #[must_use]
-    pub fn group_label<'a>(group: &'a SkillGroup, first_skill: &'a str) -> &'a str {
-        group
-            .label
-            .as_deref()
-            .filter(|label| !label.is_empty())
-            .unwrap_or(first_skill)
-    }
-
-    /// Keeps the strongest contribution of a non-stacking effect and its row index.
-    pub fn track_best_dot(best: &mut (f64, usize), value: f64, row_index: usize) {
-        if value > best.0 {
-            *best = (value, row_index);
-        }
-    }
-
-    /// Credits non-stacking effects once, applies the `DoT` cap, and sets shares.
-    pub fn finish(
-        rows: &mut [Self],
-        best_dot: &[(f64, usize)],
-        full_dot: f64,
-        cull: f64,
-        full_dps: f64,
-    ) {
-        for &(dps, index) in best_dot {
-            if let Some(row) = rows.get_mut(index) {
-                row.dot_dps += dps;
-            }
-        }
-        let uncapped_dot: f64 = rows.iter().map(|row| row.dot_dps).sum();
-        let dot_scale = if uncapped_dot.is_finite()
-            && full_dot.is_finite()
-            && full_dot >= 0.0
-            && uncapped_dot > full_dot
-            && uncapped_dot > 0.0
-        {
-            full_dot / uncapped_dot
-        } else {
-            1.0
-        };
-        for row in rows {
-            row.dot_dps = finite_or_zero(row.dot_dps * dot_scale);
-            row.combined_dps = finite_or_zero((row.hit_dps + row.dot_dps) * cull);
-            row.share_percent = if full_dps.is_finite() && full_dps > 0.0 {
-                finite_or_zero(row.combined_dps / full_dps * 100.0)
-            } else {
-                0.0
-            };
-        }
-    }
-}
-
-fn finite_or_zero(value: f64) -> f64 {
-    if value.is_finite() { value } else { 0.0 }
 }
 
 /// One evaluated numeric modifier or inherent base value.

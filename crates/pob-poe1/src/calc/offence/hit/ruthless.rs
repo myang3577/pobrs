@@ -27,13 +27,14 @@ impl RuthlessBlows {
     ) -> Self {
         let sum = |name: &str| db.sum(ModType::Base, &[name], cfg);
         let max_count = sum("RuthlessBlowMaxCount");
-        let chance = if max_count <= 0.0 || db.get_condition("usedByMirage", cfg) {
-            0.0
-        } else if shows_maximum(env) {
-            100.0
-        } else {
-            round(100.0 / max_count)
-        };
+        let chance =
+            if !env.mode.combat() || max_count <= 0.0 || db.get_condition("usedByMirage", cfg) {
+                0.0
+            } else if shows_maximum(env) {
+                100.0
+            } else {
+                round(100.0 / max_count)
+            };
         Self {
             max_count,
             chance,

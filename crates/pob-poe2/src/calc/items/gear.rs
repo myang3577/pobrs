@@ -64,6 +64,8 @@ pub(in crate::calc) struct FlaskInputs {
 /// Unscaled attribute requirements of one equipped item slot (`Item.lua:2876-2894`).
 #[derive(Debug, Clone, PartialEq)]
 pub(in crate::calc) struct ItemRequirement {
+    /// Name of the item.
+    pub name: String,
     /// Slot name without any `" Swap"` suffix.
     pub slot: String,
     /// True when the item base is a weapon.
@@ -186,8 +188,24 @@ pub(super) fn round_to(value: f64, places: i32) -> f64 {
     (value * scale).round() / scale
 }
 
+/// The name of the item that gives modifiers with `source`. The name of a rare or unique item does
+/// not have the name of its base.
+fn item_name(source: &str, base: &BaseItemDef) -> String {
+    let name = source.strip_prefix("Item:").unwrap_or(source);
+    if name.contains(&base.name) {
+        name.to_owned()
+    } else {
+        format!("{name}, {}", base.name)
+    }
+}
+
 /// Computes local item attribute requirements (`Item.lua:2876-2894`).
-pub(super) fn item_requirement(slot: &str, base: &BaseItemDef, l: &Locals) -> ItemRequirement {
+pub(super) fn item_requirement(
+    name: &str,
+    slot: &str,
+    base: &BaseItemDef,
+    l: &Locals,
+) -> ItemRequirement {
     let clean_slot = slot.strip_suffix(" Swap").unwrap_or(slot).to_owned();
     let is_weapon = base.weapon.is_some();
     let is_melee_weapon = is_weapon
@@ -241,6 +259,7 @@ pub(super) fn item_requirement(slot: &str, base: &BaseItemDef, l: &Locals) -> It
         )
     };
     ItemRequirement {
+        name: name.to_owned(),
         slot: clean_slot,
         is_weapon,
         is_melee_weapon,
@@ -340,7 +359,7 @@ pub(super) fn record_base_equipment(
     quality: f64,
     hand_condition: Option<&'static str>,
 ) {
-    let req = item_requirement(slot, base, locals);
+    let req = item_requirement(&item_name(source, base), slot, base, locals);
     if req.str_req > 0.0 || req.dex_req > 0.0 || req.int_req > 0.0 {
         env.gear.item_reqs.push(req);
     }

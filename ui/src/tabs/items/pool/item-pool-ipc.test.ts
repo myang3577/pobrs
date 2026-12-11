@@ -51,11 +51,18 @@ describe("item diff preview and pool CRUD IPC validators and mock backend", () =
 
   it("validates ItemDiffPreview payloads", () => {
     const preview = parseItemDiffPreview(
-      { deltas: [{ after: 150, before: 100, delta: 50, stat: "Life" }], slot: "Belt" },
+      {
+        deltas: [
+          { after: 150, before: 100, delta: 50, improved: true, line: "+50 Life", stat: "Life" },
+        ],
+        slot: "Belt",
+      },
       "preview_equip_item",
     );
     expect(preview).toStrictEqual({
-      deltas: [{ after: 150, before: 100, delta: 50, stat: "Life" }],
+      deltas: [
+        { after: 150, before: 100, delta: 50, improved: true, line: "+50 Life", stat: "Life" },
+      ],
       slot: "Belt",
     });
     expect(() => parseItemDiffPreview({ deltas: [], slot: 123 }, "preview_equip_item")).toThrow(

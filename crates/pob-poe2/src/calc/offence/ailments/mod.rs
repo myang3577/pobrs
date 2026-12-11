@@ -227,7 +227,7 @@ pub(super) fn ailment_source_damage(
     (hit_min, hit_max, crit_min, crit_max)
 }
 
-fn dot_cfg_for(cfg: &EvalConfig, ailment: &str, dmg_idx: usize) -> EvalConfig {
+pub(super) fn dot_cfg_for(cfg: &EvalConfig, ailment: &str, dmg_idx: usize) -> EvalConfig {
     let mut dot_cfg = cfg.clone();
     let melee_bit = if cfg.flags.contains(ModFlags::MELEE) {
         ModFlags::MELEE_HIT
@@ -250,6 +250,9 @@ fn dot_cfg_for(cfg: &EvalConfig, ailment: &str, dmg_idx: usize) -> EvalConfig {
 }
 
 pub(super) fn enemy_dot_eff_mult(enemy: &Enemy<'_>, cfg: &EvalConfig, dmg_idx: usize) -> f64 {
+    if !enemy.mitigates {
+        return 1.0;
+    }
     let kind = TYPES[dmg_idx];
     let resist = if dmg_idx == 0 {
         enemy

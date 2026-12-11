@@ -1,12 +1,13 @@
 //! Minimal environment for unit tests of single calculation stages.
 
+use pob_core::CalcMode;
 use pob_core::build_xml::BuildDocument;
 use pob_data_gen::constants::Poe1Constants;
 use pob_data_gen::game_data::GameDataBundle;
 use pob_data_gen::tree::PassiveTreeData;
 
 use super::{Env, build_env};
-use crate::calc::CalcError;
+use crate::calc::{CalcError, Poe1GameData};
 
 /// The input of a calculation: a level 1 Marauder without gear, skills, or game data.
 pub(in crate::calc) struct EmptyInputs {
@@ -19,7 +20,12 @@ pub(in crate::calc) struct EmptyInputs {
 impl EmptyInputs {
     /// Builds the environment of the inputs.
     pub(in crate::calc) fn env(&self) -> Result<Env<'_>, CalcError> {
-        build_env(&self.doc, &self.tree, &self.data, &self.constants)
+        let data = Poe1GameData {
+            tree: &self.tree,
+            data: &self.data,
+            constants: &self.constants,
+        };
+        build_env(&self.doc, &data, CalcMode::Effective)
     }
 }
 

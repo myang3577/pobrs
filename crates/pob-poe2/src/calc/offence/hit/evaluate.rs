@@ -2,7 +2,7 @@
 
 use pob_core::breakdown::StatBreakdown;
 use pob_core::build_xml::BuildDocument;
-use pob_core::mod_db::{Mod, ModStore, ModType};
+use pob_core::mod_db::{Mod, ModQueries, ModStore, ModType};
 use pob_data_gen::constants::Poe2Constants;
 use pob_data_gen::game_data::GameDataBundle;
 
@@ -18,7 +18,7 @@ use super::super::{
     average_flags, build_enemy, costs, hands, is_dual_wield, is_trap_or_mine, outputs,
     prepare_skill_setup, skill_cfg, skill_disabled, unarmed_weapon,
 };
-use super::{breakdown, leech};
+use super::{breakdown, leech, mod_queries, skill_state};
 use crate::calc::items::Weapon;
 use crate::calc::output::CalcOutput;
 use crate::calc::setup::Env;
@@ -26,10 +26,12 @@ use crate::calc::skill::{self, MainSkill, SkillSetup};
 
 /// What the evaluation of a skill writes, and the trigger that it applies.
 #[derive(Default)]
-pub(in crate::calc::offence) struct SkillEvaluation<'a> {
+pub(in crate::calc::offence) struct SkillEvaluation<'a, 'q> {
     pub stats: Option<&'a mut CalcOutput>,
     pub breakdown: Option<(&'a BuildDocument, &'a mut StatBreakdown)>,
     pub trigger: Option<&'a TriggerEffect>,
+    /// Queries of the modifiers of the skill.
+    pub queries: Option<&'a mut ModQueries<'q>>,
 }
 
 fn double_hits_when_dual_wielding(setup: &SkillSetup) -> bool {
@@ -50,7 +52,8 @@ pub(in crate::calc::offence) fn evaluate_skill(
         stats: out,
         breakdown,
         trigger,
-    }: SkillEvaluation<'_>,
+        queries,
+    }: SkillEvaluation<'_, '_>,
 ) -> (SkillSummary, u32) {
     let unarmed = unarmed_weapon(env, constants);
     let main_weapon = env.gear.weapon.as_ref().unwrap_or(&unarmed);
@@ -109,6 +112,7 @@ pub(in crate::calc::offence) fn evaluate_skill(
             stats: out,
             breakdown,
             trigger,
+            queries,
         },
     );
     (summary, level)
@@ -124,7 +128,8 @@ fn evaluate_passes(
         stats: mut out,
         mut breakdown,
         trigger,
-    }: SkillEvaluation<'_>,
+        queries,
+    }: SkillEvaluation<'_, '_>,
 ) -> SkillSummary {
     let passes = build_hand_passes(ctx, main_weapon, is_attack, dual_wield, shield_attack);
     let (combines_hits, show_average) = average_flags(ctx.main, ctx.setup, &passes[0]);
@@ -188,14 +193,25 @@ fn evaluate_passes(
     };
     let summary =
         calculate_ailments_and_dots(&dot_inputs, out.as_deref_mut(), breakdown.map(|(_, b)| b));
-    if let Some(out) = out.filter(|_| dual_wield) {
-        for stat in AVERAGED_HAND_STATS {
-            if out.number(stat).is_none() {
-                out.set(stat, 0.0);
-            }
+    if let Some(out) = out {
+        if dual_wield {
+            set_missing_hand_stats(out);
         }
+        out.skill =
+            skill_state::skill_state(ctx, &passes, (is_attack, shield_attack, show_average), out);
+    }
+    if let Some(queries) = queries {
+        mod_queries::run(queries, ctx, &passes);
     }
     summary
+}
+
+fn set_missing_hand_stats(out: &mut CalcOutput) {
+    for stat in AVERAGED_HAND_STATS {
+        if out.number(stat).is_none() {
+            out.set(stat, 0.0);
+        }
+    }
 }
 
 /// Stats that are 0 when neither of two hands has them, because they are the average of both
@@ -223,6 +239,7 @@ fn record_unusable_skill(
     breakdown: Option<(&BuildDocument, &mut StatBreakdown)>,
 ) {
     if let Some(o) = out {
+        o.skill = skill_state::disabled();
         o.set("CombinedDPS", 0.0);
         if main.has_source() {
             o.set_flag("GemHasLevel", true);

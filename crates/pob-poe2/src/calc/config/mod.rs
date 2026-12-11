@@ -45,11 +45,6 @@ fn normalize_boss_tier(raw: &str) -> &str {
 
 /// Applies the config inputs (options, enemy defaults, and charges).
 pub(super) fn apply_config(env: &mut Env, mods: &ConfigMods, constants: &Poe2Constants) {
-    // The main calculation mode is in combat and effective (`CalcSetup.lua:109-110`).
-    for condition in ["Combat", "Effective"] {
-        env.db.state.set_condition(condition, true);
-        env.enemy_db.state.set_condition(condition, true);
-    }
     effects::apply(env, mods);
     enemy::apply_enemy_config(env, constants);
     charges::calculate_early(env);
@@ -63,17 +58,22 @@ pub(super) fn apply_consumable_buffs(env: &mut Env) {
             .sum(ModType::Inc, &["LootRarity"], &EvalConfig::default());
     flasks::apply_alchemists_genius(env);
     mageblood::apply_mageblood(env);
+    if !env.mode.combat() {
+        return;
+    }
     flasks::apply_active_flasks_buffs(env);
     flasks::apply_active_charms(env);
 }
 
 /// Applies buff and enemy debuff effects after passive, item, custom, and persistent skill mods.
 pub(super) fn apply_buff_effects(env: &mut Env, skill_mods: &[Mod], skill_cfg: &EvalConfig) {
-    apply_onslaught(env);
-    apply_unholy_might(env);
-    combat_buffs::apply(env);
-    apply_rage(env);
-    flasks::apply_active_flasks_recovery(env);
+    if env.mode.combat() {
+        apply_onslaught(env);
+        apply_unholy_might(env);
+        combat_buffs::apply(env);
+        apply_rage(env);
+        flasks::apply_active_flasks_recovery(env);
+    }
     enemy::apply_enemy_debuffs(env, skill_mods, skill_cfg);
 }
 
@@ -189,6 +189,21 @@ fn apply_unholy_might(env: &mut Env) {
             .with_source("Unholy Might")
             .with_tag(ModTag::multiplier("UnholyMightMagnitude")),
     ]);
+}
+
+/// Copies mana regeneration modifiers before buffs are applied (`CalcPerform.lua:2026`). Flask
+/// buffs come first (`:1858`).
+pub(super) fn apply_mana_regen_to_rage(env: &mut Env) {
+    let cfg = EvalConfig::default();
+    if !env.db.flag(&["ManaRegenAppliesToRageRegen"], &cfg) {
+        return;
+    }
+    let mods = env.db.tabulate(Some(ModType::Inc), &["ManaRegen"], &cfg);
+    for entry in mods {
+        let mut modifier = entry.source_mod;
+        "RageRegen".clone_into(&mut modifier.name);
+        env.db.add_mod(modifier);
+    }
 }
 
 fn apply_rage(env: &mut Env) {

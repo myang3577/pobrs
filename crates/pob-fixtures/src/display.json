@@ -1,0 +1,411 @@
+{
+  "upstream_commit": "test",
+  "sidebar": [
+    {
+      "stat": {
+        "stat": "AverageDamage",
+        "label": "Average Damage",
+        "fmt": ".1f",
+        "flag": "attack",
+        "comp_percent": true
+      }
+    },
+    {
+      "stat": {
+        "stat": "TotalDPS",
+        "label": "Hit DPS",
+        "fmt": ".1f",
+        "flag": "notAverage",
+        "comp_percent": true
+      }
+    },
+    {
+      "stat": {
+        "stat": "ManaCost",
+        "label": "Mana Cost",
+        "fmt": "d",
+        "color": "MANA",
+        "lower_is_better": true,
+        "cond_func": {
+          "function": "function(v,o) return o.ManaHasCost end"
+        }
+      }
+    },
+    "gap",
+    {
+      "stat": {
+        "stat": "Str",
+        "label": "Strength",
+        "fmt": "d",
+        "color": "STRENGTH"
+      }
+    },
+    {
+      "stat": {
+        "stat": "ReqStr",
+        "label": "Strength Required",
+        "fmt": "d",
+        "lower_is_better": true,
+        "cond_func": {
+          "function": "function(v,o) return v > o.Str end"
+        },
+        "warn_func": {
+          "function": "function(v,o) return \"You do not meet the Strength requirement of \" .. o.ReqStrItem.sourceItem.name end"
+        }
+      }
+    },
+    "gap",
+    {
+      "stat": {
+        "stat": "MainHand",
+        "child_stat": "Accuracy",
+        "label": "MH Accuracy",
+        "fmt": "d",
+        "warn_color": true,
+        "warn_func": {
+          "function": "function(v,o) return v < o.Life and \"You do not have enough Accuracy\" end"
+        }
+      }
+    },
+    "gap",
+    {
+      "stat": {
+        "stat": "TotalEHP",
+        "label": "Effective Hit Pool",
+        "fmt": ".0f",
+        "suffix": "Guard",
+        "suffix_cond_func": {
+          "function": "function(v,o) return o.GuardSkillActive end"
+        }
+      }
+    },
+    {
+      "stat": {
+        "stat": "Life",
+        "label": "Total Life",
+        "fmt": "d",
+        "color": "LIFE",
+        "comp_percent": true
+      }
+    },
+    "gap",
+    {
+      "stat": {
+        "stat": "FireResist",
+        "label": "Fire Resistance",
+        "fmt": "d%%",
+        "color": "FIRE",
+        "over_cap_stat": "FireResistOverCap",
+        "cond_func": {
+          "function": "function() return true end"
+        }
+      }
+    },
+    {
+      "comparison": {
+        "stat": "FireResistOverCap",
+        "label": "Fire Res. Over Max",
+        "fmt": "d%%"
+      }
+    },
+    {
+      "comparison": {
+        "stat": "CombinedDPS",
+        "label": "Combined DPS",
+        "fmt": ".1f"
+      }
+    },
+    {
+      "comparison": {
+        "stat": "BleedDPS",
+        "label": "Bleed DPS",
+        "fmt": ".1f"
+      }
+    },
+    {
+      "comparison": {
+        "stat": "IgniteDPS",
+        "label": "Ignite DPS",
+        "fmt": ".1f"
+      }
+    },
+    {
+      "comparison": {
+        "stat": "PoisonDPS",
+        "label": "Poison DPS",
+        "fmt": ".1f"
+      }
+    },
+    {
+      "comparison": {
+        "stat": "TotalDotDPS",
+        "label": "Total DoT DPS",
+        "fmt": ".1f"
+      }
+    },
+    {
+      "comparison": {
+        "stat": "EnergyShield",
+        "label": "Energy Shield",
+        "fmt": "d"
+      }
+    },
+    {
+      "comparison": {
+        "stat": "Ward",
+        "label": "Ward",
+        "fmt": "d"
+      }
+    },
+    {
+      "comparison": {
+        "stat": "Mana",
+        "label": "Total Mana",
+        "fmt": "d"
+      }
+    },
+    {
+      "comparison": {
+        "stat": "Spirit",
+        "label": "Total Spirit",
+        "fmt": "d"
+      }
+    },
+    {
+      "comparison": {
+        "stat": "Armour",
+        "label": "Armour",
+        "fmt": "d"
+      }
+    },
+    {
+      "comparison": {
+        "stat": "Evasion",
+        "label": "Evasion rating",
+        "fmt": "d"
+      }
+    },
+    {
+      "comparison": {
+        "stat": "Dex",
+        "label": "Dexterity",
+        "fmt": "d"
+      }
+    },
+    {
+      "comparison": {
+        "stat": "Int",
+        "label": "Intelligence",
+        "fmt": "d"
+      }
+    },
+    {
+      "comparison": {
+        "stat": "ColdResist",
+        "label": "Cold Resistance",
+        "fmt": "d%%"
+      }
+    },
+    {
+      "comparison": {
+        "stat": "LightningResist",
+        "label": "Lightning Resistance",
+        "fmt": "d%%"
+      }
+    },
+    {
+      "comparison": {
+        "stat": "ChaosResist",
+        "label": "Chaos Resistance",
+        "fmt": "d%%"
+      }
+    },
+    {
+      "comparison": {
+        "stat": "BlockChance",
+        "label": "Block Chance",
+        "fmt": "d%%"
+      }
+    },
+    {
+      "note": {
+        "label": "Chaos Resistance",
+        "val": "Immune",
+        "label_stat": "ChaosResist",
+        "color": "CHAOS",
+        "cond_func": {
+          "function": "function(o) return o.ChaosInoculation end"
+        }
+      }
+    },
+    "gap",
+    {
+      "stat": {
+        "stat": "EffectiveMovementSpeedMod",
+        "label": "Movement Speed Modifier",
+        "fmt": "+d%%",
+        "scale": "modifier",
+        "cond_func": {
+          "function": "function() return true end"
+        }
+      }
+    },
+    "gap",
+    {
+      "stat": {
+        "stat": "FullDPS",
+        "label": "Full DPS",
+        "fmt": ".1f",
+        "color": "CURRENCY"
+      }
+    },
+    "gap",
+    {
+      "stat": {
+        "stat": "SkillDPS",
+        "label": "Skill DPS",
+        "cond_func": {
+          "function": "function() return true end"
+        }
+      }
+    }
+  ],
+  "minion_sidebar": [
+    {
+      "stat": {
+        "stat": "Life",
+        "label": "Total Life",
+        "fmt": ".1f",
+        "color": "LIFE"
+      }
+    },
+    {
+      "stat": {
+        "stat": "ImpaleDPS",
+        "label": "Impale DPS",
+        "fmt": ".1f",
+        "flag": "impale"
+      }
+    }
+  ],
+  "calc_sections": [
+    {
+      "id": "HitDamage",
+      "width": 3,
+      "group": 1,
+      "color": "OFFENCE",
+      "sub_sections": [
+        {
+          "label": "Skill Hit Damage",
+          "default_collapsed": false,
+          "flag": "hit",
+          "rows": [
+            {
+              "cells": [
+                {
+                  "format": "All Types:",
+                  "entries": []
+                },
+                {
+                  "format": "{color:FIRE}Fire:",
+                  "entries": []
+                }
+              ]
+            },
+            {
+              "label": "Total Increased",
+              "cells": [
+                {
+                  "format": "{0:mod:1}%",
+                  "entries": [
+                    {
+                      "mod_name": ["Damage"],
+                      "mod_type": "INC",
+                      "cfg": "skill"
+                    }
+                  ]
+                },
+                {
+                  "entries": []
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "Life",
+      "width": 1,
+      "group": 2,
+      "color": "LIFE",
+      "sub_sections": [
+        {
+          "label": "Life",
+          "default_collapsed": false,
+          "extra": "{0:output:LifeUnreserved}/{0:output:Life}",
+          "rows": [
+            {
+              "label": "Inc. from Tree",
+              "cells": [
+                {
+                  "format": "{0:mod:1}%",
+                  "entries": [
+                    {
+                      "mod_name": ["Life"],
+                      "mod_type": "INC",
+                      "mod_source": "Tree"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "label": "Total",
+              "cells": [
+                {
+                  "format": "{0:output:Life}",
+                  "entries": [
+                    {
+                      "breakdown": "Life"
+                    },
+                    {
+                      "label": "Modifiers",
+                      "mod_name": ["Life"]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "label": "Recoverable",
+              "have_output": "LifeRecoverable",
+              "cells": [
+                {
+                  "format": "{0:output:LifeRecoverable}",
+                  "entries": []
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "label": "Details",
+          "default_collapsed": true,
+          "rows": [
+            {
+              "label": "Regen",
+              "color": "LIFE",
+              "cells": [
+                {
+                  "format": "{1:output:LifeRegenRecovery}",
+                  "entries": []
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

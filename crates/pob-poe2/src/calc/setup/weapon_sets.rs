@@ -4,12 +4,13 @@
 use std::borrow::Cow;
 use std::cell::OnceCell;
 
+use pob_core::CalcMode;
 use pob_core::build_xml::{BuildDocument, ItemSet, SkillGroup, SkillWeaponSets};
 use serde::{Deserialize, Serialize};
 
 use super::{Env, active_item_set, build_env};
 use crate::calc::skill::{self, MainSkill};
-use crate::calc::{Poe2GameData, offence};
+use crate::calc::{Performed, Poe2GameData, offence, perform};
 
 /// Source of the group of a weapon's default attack.
 pub(in crate::calc) const DEFAULT_ATTACK_SOURCE: &str = "Default Attack";
@@ -145,14 +146,16 @@ fn use_set(doc: &mut BuildDocument, set: WeaponSet) {
 struct SetEnvs<'a> {
     doc: &'a BuildDocument,
     game: Poe2GameData<'a>,
+    mode: CalcMode,
     envs: [OnceCell<Env<'static>>; 2],
 }
 
 impl<'a> SetEnvs<'a> {
-    fn new(doc: &'a BuildDocument, game: Poe2GameData<'a>) -> Self {
+    fn new(doc: &'a BuildDocument, game: Poe2GameData<'a>, mode: CalcMode) -> Self {
         Self {
             doc,
             game,
+            mode,
             envs: [OnceCell::new(), OnceCell::new()],
         }
     }
@@ -162,7 +165,7 @@ impl<'a> SetEnvs<'a> {
         if WeaponSet::of_items(self.doc) != set {
             use_set(doc.to_mut(), set);
         }
-        build_env(&doc, self.game.tree, self.game.data, self.game.constants)
+        build_env(&doc, self.game, self.mode)
     }
 
     fn get(&self, set: WeaponSet) -> &Env<'static> {
@@ -249,7 +252,7 @@ pub fn skill_group_weapon_sets(
     let granted = skill::with_item_groups(doc, game.data);
     let stored = groups(doc);
     let doc = granted.as_ref().map_or(doc, |granted| &granted.doc);
-    let envs = SetEnvs::new(doc, game);
+    let envs = SetEnvs::new(doc, game, CalcMode::Effective);
     stored
         .iter()
         .enumerate()
@@ -268,9 +271,10 @@ pub fn skill_group_weapon_sets(
 pub(in crate::calc) fn resolve<'a>(
     doc: &'a BuildDocument,
     game: Poe2GameData<'a>,
+    mode: CalcMode,
 ) -> (Cow<'a, BuildDocument>, Env<'static>) {
     let items = WeaponSet::of_items(doc);
-    let mut envs = SetEnvs::new(doc, game);
+    let mut envs = SetEnvs::new(doc, game, mode);
     let main_index = skill::main_group_index(doc);
     let main_set = |choices: &[SkillWeaponSets]| {
         main_index
@@ -323,6 +327,7 @@ pub(in crate::calc) fn with_main_skill(
     doc: &BuildDocument,
     (group_index, skill_index): (usize, usize),
     game: Poe2GameData<'_>,
+    mode: CalcMode,
 ) -> (BuildDocument, Env<'static>) {
     let mut main = doc.clone();
     let items = WeaponSet::of_items(doc);
@@ -335,11 +340,39 @@ pub(in crate::calc) fn with_main_skill(
         let set = selected(stored_choice(group), items);
         use_set(&mut main, set);
     }
-    let mut envs = SetEnvs::new(&main, game);
+    let mut envs = SetEnvs::new(&main, game, mode);
     let set = WeaponSet::of_items(&main);
     let mut env = envs.take(set);
     if other_set_affects(&main) {
         env.other_set = Some(Box::new(envs.take(set.other())));
     }
     (main, env)
+}
+
+/// Calculates the skills of the weapon set that the main skill does not use.
+#[derive(Clone, Copy)]
+pub(in crate::calc) struct OtherWeaponSet<'a> {
+    /// The build that [`resolve`] gives.
+    pub(in crate::calc) doc: &'a BuildDocument,
+    pub(in crate::calc) game: Poe2GameData<'a>,
+    pub(in crate::calc) mode: CalcMode,
+}
+
+impl OtherWeaponSet<'_> {
+    /// Calculates the build with a skill as its main skill, in the weapon set of that skill
+    /// (`getSocketGroupOverride`).
+    pub(in crate::calc) fn perform(
+        &self,
+        group_index: usize,
+        skill_index: usize,
+    ) -> Performed<'static> {
+        let (doc, env) =
+            with_main_skill(self.doc, (group_index, skill_index), self.game, self.mode);
+        let Performed { doc, env, output } = perform(&doc, env, self.game, None);
+        Performed {
+            doc: Cow::Owned(doc.into_owned()),
+            env,
+            output,
+        }
+    }
 }

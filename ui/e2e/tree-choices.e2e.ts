@@ -65,7 +65,7 @@ test("selects a bloodline and an automatic level", async ({ page }) => {
   const canvas = page.getByLabel("Passive tree");
   await canvas.click({ position: await centerTreeNode(page, "normal 5", "normal 5") });
   await expect(page.getByLabel("Character level")).toHaveValue("5");
-  await expectSidebarStat(page, "Life", "3,200");
+  await expectSidebarStat(page, "Total Life", "3,200");
 });
 
 test("reorders tree specs and asks before a delete", async ({ page }) => {

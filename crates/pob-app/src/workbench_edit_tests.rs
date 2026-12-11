@@ -385,10 +385,11 @@ fn set_build_header_updates_poe2_internal_ids_and_syncs_fallback_bandit() -> Tes
 }
 
 #[test]
-fn diff_outputs_skips_infinite_or_one_sided_total_ehp() {
+fn diff_outputs_skips_one_sided_total_ehp() -> TestResult {
+    let display = pob_fixtures::display(Game::Poe1)?;
     let mut before = UnifiedCalcOutput::poe1_stats([("Life", 1000.0), ("TotalEHP", 50_000.0)]);
     let mut after = UnifiedCalcOutput::poe1_stats([("Life", 1100.0)]);
-    let diff = evaluate::diff_outputs(2, true, Vec::new(), &before, &after);
+    let diff = evaluate::diff_outputs(2, true, Vec::new(), &display, (&before, &after));
     assert!(diff.deltas.iter().any(|d| d.stat == "Life"));
     assert!(
         !diff.deltas.iter().any(|d| d.stat == "TotalEHP"),
@@ -396,18 +397,24 @@ fn diff_outputs_skips_infinite_or_one_sided_total_ehp() {
     );
 
     after.stats.insert("TotalEHP".to_owned(), f64::INFINITY);
-    let diff_inf = evaluate::diff_outputs(2, true, Vec::new(), &before, &after);
-    assert!(!diff_inf.deltas.iter().any(|d| d.stat == "TotalEHP"));
+    let diff_inf = evaluate::diff_outputs(2, true, Vec::new(), &display, (&before, &after));
+    assert!(
+        diff_inf
+            .deltas
+            .iter()
+            .any(|d| d.stat == "TotalEHP" && d.after == f64::INFINITY)
+    );
 
     before.stats.insert("TotalEHP".to_owned(), 40_000.0);
     after.stats.insert("TotalEHP".to_owned(), 50_000.0);
-    let diff_finite = evaluate::diff_outputs(2, true, Vec::new(), &before, &after);
+    let diff_finite = evaluate::diff_outputs(2, true, Vec::new(), &display, (&before, &after));
     assert!(
         diff_finite
             .deltas
             .iter()
             .any(|d| d.stat == "TotalEHP" && (d.delta - 10_000.0).abs() < 1e-6)
     );
+    Ok(())
 }
 
 #[test]

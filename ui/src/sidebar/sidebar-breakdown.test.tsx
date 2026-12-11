@@ -72,7 +72,7 @@ function renderSidebar(result?: StatBreakdown): SidebarSetup {
 
 function lifeButton(): HTMLElement {
   const sidebar = screen.getByRole("complementary", { name: "Build stats" });
-  return within(sidebar).getByRole("button", { name: "Life" });
+  return within(sidebar).getByRole("button", { name: "Total Life" });
 }
 
 async function settle(ms: number): Promise<void> {

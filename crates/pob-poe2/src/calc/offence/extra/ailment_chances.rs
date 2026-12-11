@@ -24,7 +24,7 @@ fn set_chances(out: &mut CalcOutput, ailment: &str, chances: (f64, f64), crit_on
     out.set(&format!("{ailment}ChanceOnCrit"), on_crit);
 }
 
-pub(super) fn record_spell_ailments_and_stun(inp: &ExtraOffenceInput<'_>, out: &mut CalcOutput) {
+pub(super) fn record_spell_ailments(inp: &ExtraOffenceInput<'_>, out: &mut CalcOutput) {
     let pass = &inp.passes[0];
     let cfg = &pass.cfg;
     let crit_only = inp.env.config.text("ailmentMode") == Some("CRIT");
@@ -78,7 +78,6 @@ pub(super) fn record_spell_ailments_and_stun(inp: &ExtraOffenceInput<'_>, out: &
     record_chill(inp, pass, enemy_threshold, crit_only, out);
     out.set("FreezeChanceOnHit", 0.0);
     out.set("FreezeChanceOnCrit", 0.0);
-    record_stun(inp, pass, out);
 }
 
 fn record_knockback(inp: &ExtraOffenceInput<'_>, pass: &HandResult, out: &mut CalcOutput) {
@@ -153,7 +152,8 @@ fn record_chill(
     set_chances(out, "Chill", (chill_chance, chill_chance), crit_only);
 }
 
-fn record_stun(inp: &ExtraOffenceInput<'_>, pass: &HandResult, out: &mut CalcOutput) {
+/// Writes the stun threshold and the stun duration of the enemy.
+pub(super) fn record_stun(inp: &ExtraOffenceInput<'_>, pass: &HandResult, out: &mut CalcOutput) {
     let (db, cfg) = (inp.db, &pass.cfg);
     let stun_red = -db.sum(ModType::Inc, &["EnemyStunThreshold"], cfg);
     let stun_thresh_mod = if stun_red > 75.0 {

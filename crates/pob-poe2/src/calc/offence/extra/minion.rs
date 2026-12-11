@@ -1,6 +1,7 @@
 //! Calculation of a minion (`CalcPerform.lua:3586-3593`). It uses the calculations of the player.
 
 use pob_core::build_xml::BuildDocument;
+use pob_core::mod_db::ModQueries;
 use pob_data_gen::constants::Poe2Constants;
 use pob_data_gen::game_data::GameDataBundle;
 
@@ -19,6 +20,7 @@ pub(in crate::calc::offence) fn calculate_minion(
     constants: &Poe2Constants,
     with_hit_pool: bool,
     out: &mut CalcOutput,
+    queries: Option<&mut ModQueries<'_>>,
 ) -> SkillSummary {
     let env = &mut minion.env;
     config::calculate_charges(env, &pob_core::mod_db::EvalConfig::default(), out, false);
@@ -42,6 +44,7 @@ pub(in crate::calc::offence) fn calculate_minion(
         action_speed,
         SkillEvaluation {
             stats: Some(out),
+            queries,
             ..SkillEvaluation::default()
         },
     );

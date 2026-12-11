@@ -2,10 +2,12 @@
 
 import type {
   ConfigChoice,
+  ConfigKind,
   ConfigOption,
   ConfigOptionKind,
   ConfigScalar,
   ConfigSection,
+  ConfigView,
 } from "../types/config";
 import {
   expectArray,
@@ -73,6 +75,22 @@ function parseConfigOption(value: unknown, command: string): ConfigOption {
   };
 }
 
+function parseConfigKind(value: unknown, command: string): ConfigKind {
+  if (value === "bool" || value === "number" || value === "text") {
+    return value;
+  }
+  throw invalidResponse(command, "expected config 'kind' to be 'bool', 'number', or 'text'");
+}
+
+function parseConfigView(value: unknown, command: string, index: number): ConfigView {
+  const obj = expectRecord(value, command, `config[${index}]`);
+  return {
+    kind: parseConfigKind(obj["kind"], command),
+    name: expectString(obj, "name", command),
+    value: expectString(obj, "value", command),
+  };
+}
+
 /** Validates the `list_config_options` IPC response. */
 function parseConfigSections(value: unknown, command: string): readonly ConfigSection[] {
   if (!Array.isArray(value)) {
@@ -89,4 +107,4 @@ function parseConfigSections(value: unknown, command: string): readonly ConfigSe
   });
 }
 
-export { parseConfigSections };
+export { parseConfigSections, parseConfigView };

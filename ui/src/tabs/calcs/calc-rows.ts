@@ -5,7 +5,7 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
 import type { BaselineStats, StatDelta } from "../../stats/stat-delta";
-import { formatStatDelta, statDelta } from "../../stats/stat-delta";
+import { formatStatDelta, plainStat, statDelta } from "../../stats/stat-delta";
 import type { BuildView } from "../../backend/types";
 import { mergedStats } from "../../stats/merged-stats";
 import { nonFiniteText } from "../../stats/format";
@@ -101,10 +101,10 @@ function calcRows(
   }
   return [
     ...Object.entries(build.stats).map(([name, value]) =>
-      numberRow(name, value, statDelta(stats, baseline, name)),
+      numberRow(name, value, statDelta(stats, baseline, plainStat(name))),
     ),
     ...Object.keys(build.non_finite_stats).map((name) =>
-      nonFiniteRow(name, stats[name] ?? Number.NaN, statDelta(stats, baseline, name)),
+      nonFiniteRow(name, stats[name] ?? Number.NaN, statDelta(stats, baseline, plainStat(name))),
     ),
     ...removed,
     ...Object.entries(build.flags).map(([name, value]) => flagRow(name, value)),

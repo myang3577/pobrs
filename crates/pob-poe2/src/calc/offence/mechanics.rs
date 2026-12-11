@@ -327,6 +327,7 @@ pub(super) fn build_enemy<'a>(env: &'a Env<'a>, constants: &Poe2Constants) -> En
     Enemy {
         db: &env.enemy_db,
         config: &env.config,
+        mitigates: env.mode.effective(),
         armour,
         physical_cap: constants.monster.maximum_physical_damage_reduction,
         neg_armour_bonus_cap: env.misc.neg_armour_dmg_bonus_cap,

@@ -6,9 +6,9 @@ pub(super) mod survivability;
 
 use std::fmt;
 
-use pob_core::Game;
 use pob_core::breakdown::StatBreakdown;
 use pob_core::build_xml::BuildDocument;
+use pob_core::{CalcMode, CalcRequest, Game};
 
 use super::{Poe2GameData, calculate_with, setup};
 
@@ -87,7 +87,7 @@ impl fmt::Display for CalcError {
 
 impl std::error::Error for CalcError {}
 
-/// Calculates the modifier breakdown of a supported `PoE` 2 `mainOutput` stat.
+/// Calculates the modifier breakdown of a supported `PoE` 2 `mainOutput` stat in `mode`.
 ///
 /// Returns `Ok(None)` for an unsupported stat or an absent numeric output.
 ///
@@ -97,6 +97,7 @@ impl std::error::Error for CalcError {}
 pub fn stat_breakdown(
     build: &BuildDocument,
     data: &Poe2GameData<'_>,
+    mode: CalcMode,
     stat_key: &str,
 ) -> Result<Option<StatBreakdown>, CalcError> {
     if !SUPPORTED_BREAKDOWN_STATS.contains(&stat_key) {
@@ -109,7 +110,11 @@ pub fn stat_breakdown(
         return Err(CalcError::UnknownClass);
     }
     let mut breakdown = StatBreakdown::new(stat_key);
-    let result = calculate_with(build, *data, Some(&mut breakdown), None);
+    let request = CalcRequest {
+        mode,
+        ..CalcRequest::default()
+    };
+    let result = calculate_with(build, *data, Some(&mut breakdown), &request);
     offence::capture_output(&mut breakdown, &result.output);
     Ok(result
         .output

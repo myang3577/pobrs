@@ -107,7 +107,7 @@ pub(super) fn attack_hit_chance(
     .max(0.0);
     let cannot_be_evaded = always_hits
         || db.flag(&["CannotBeEvaded"], cfg)
-        || env.enemy_db.flag(&["CannotEvade"], &enemy_cfg);
+        || env.mode.effective() && env.enemy_db.flag(&["CannotEvade"], &enemy_cfg);
     let hit_mod =
         (1.0 + db.sum(ModType::Inc, &["HitChance"], cfg) / 100.0) * db.more(&["HitChance"], cfg);
     let acc_hit = if cannot_be_evaded {

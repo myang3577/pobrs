@@ -2,6 +2,8 @@
 
 use super::{ZERO_RESIST, dot_bundle, dot_group};
 use crate::calc::fixtures::{START_NODE, eval_main};
+use pob_core::CalcMode;
+
 use crate::{Node, Spec, TestResult, build_xml, tree};
 
 #[test]
@@ -171,7 +173,8 @@ fn full_dps_rows_keep_group_indices_and_apply_count_and_cull() -> TestResult {
         data: &data,
         constants: &constants,
     };
-    let breakdown = stat_breakdown(&build, &input, "FullDPS")?.ok_or("FullDPS")?;
+    let breakdown =
+        stat_breakdown(&build, &input, CalcMode::Effective, "FullDPS")?.ok_or("FullDPS")?;
     let values: Vec<_> = breakdown
         .components
         .iter()

@@ -181,6 +181,12 @@ pub(super) fn calculate(
         skill_rate(ctx, &rule, &cooldowns, (effective, chance), packages)
     };
     out.set("SkillTriggerRate", triggered);
+    for (flag, kind) in [
+        ("globalTrigger", Trait::Global),
+        ("skipEffectiveRate", Trait::NeverTriggered),
+    ] {
+        out.skill.set_flag(flag, rule.has(kind));
+    }
     let cfg = source
         .as_ref()
         .map_or(ctx.cfg, |source| &source.candidate.cfg);

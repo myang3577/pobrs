@@ -22,18 +22,19 @@ mod tree;
 
 use std::borrow::Cow;
 
+use pob_core::CalcRequest;
 use pob_core::breakdown::StatBreakdown;
 use pob_core::build_xml::BuildDocument;
-use pob_core::mod_db::{EvalConfig, ModStore, ModType};
+use pob_core::mod_db::{EvalConfig, ModQueries, ModStore, ModType};
 use pob_data_gen::constants::Poe2Constants;
-use pob_data_gen::game_data::{ConfigUsage, GameDataBundle};
+use pob_data_gen::game_data::GameDataBundle;
 use pob_data_gen::tree::PassiveTreeData;
 
 pub use breakdown::{CalcError, SUPPORTED_BREAKDOWN_STATS, stat_breakdown};
 pub use items::{compatible_runes, find_base, resolved_runes, rune_influences};
 pub use output::{CalcOutput, CalcResult, GroupSpiritReservation};
 pub use setup::gem_stat_requirement;
-use setup::weapon_sets;
+use setup::weapon_sets::{self, OtherWeaponSet};
 pub use setup::weapon_sets::{FixedWeaponSets, GroupWeaponSets, skill_group_weapon_sets};
 pub(crate) use skill::skill_type_id;
 pub use skill::{
@@ -72,31 +73,30 @@ pub fn calculate_build(
         data,
         constants,
     };
-    calculate_with(doc, game, None, None)
+    calculate_request(doc, &game, &CalcRequest::default())
 }
 
-/// Calculates like [`calculate_build`], and tells how the build uses the config options.
+/// Calculates a build, and gives what `request` asks for.
 #[must_use]
-pub fn calculate_build_with_config(
+pub fn calculate_request(
     doc: &BuildDocument,
-    game: Poe2GameData<'_>,
-) -> (CalcResult, ConfigUsage) {
-    let mut usage = ConfigUsage::default();
-    let result = calculate_with(doc, game, None, Some(&mut usage));
-    (result, usage)
+    data: &Poe2GameData<'_>,
+    request: &CalcRequest<'_>,
+) -> CalcResult {
+    calculate_with(doc, *data, None, request)
 }
 
 fn calculate_with(
     doc: &BuildDocument,
     game: Poe2GameData<'_>,
     mut breakdown: Option<&mut StatBreakdown>,
-    config_usage: Option<&mut ConfigUsage>,
+    request: &CalcRequest<'_>,
 ) -> CalcResult {
     // Adoption removes the merged granted groups, so the gem requirements must count the result.
     let group_count = skill::active_skill_set(doc).map_or(0, |set| set.groups.len());
     let granted = skill::with_item_groups(doc, game.data);
     let doc = granted.as_ref().map_or(doc, |granted| &granted.doc);
-    let (resolved, env) = weapon_sets::resolve(doc, game);
+    let (resolved, env) = weapon_sets::resolve(doc, game, request.mode);
     let Performed {
         doc,
         env,
@@ -105,19 +105,26 @@ fn calculate_with(
     let other_set = OtherWeaponSet {
         doc: &resolved,
         game,
+        mode: request.mode,
     };
-    offence::calculate(&env, &doc, other_set, &mut out, breakdown);
+    let mut queries = ModQueries::new(request);
+    offence::calculate(&env, &doc, other_set, &mut out, breakdown, &mut queries);
     if let Some(granted) = &granted {
         granted.align_reservations(&mut out.group_spirit_reservations);
         granted.align_full_dps_rows(&mut out.full_dps_skills);
     }
     out.group_spirit_reservations.truncate(group_count);
-    if let Some(usage) = config_usage {
-        *usage = config::usage::of_build(&env, &doc, game, &out);
+    if request.lists_unpayable_skills {
+        offence::list_unpayable_skills(&env, &doc, game, &mut out);
     }
+    let config_usage = request
+        .config_usage
+        .then(|| config::usage::of_build(&env, &doc, game, &out));
     CalcResult {
         output: out,
         warnings: env.warnings,
+        mods: queries.finish(),
+        config_usage,
     }
 }
 
@@ -127,29 +134,6 @@ struct Performed<'a> {
     doc: Cow<'a, BuildDocument>,
     env: setup::Env<'static>,
     output: CalcOutput,
-}
-
-/// Calculates the skills of the weapon set that the main skill does not use.
-#[derive(Clone, Copy)]
-struct OtherWeaponSet<'a> {
-    /// The build that [`weapon_sets::resolve`] gives.
-    doc: &'a BuildDocument,
-    game: Poe2GameData<'a>,
-}
-
-impl OtherWeaponSet<'_> {
-    /// Calculates the build with a skill as its main skill, in the weapon set of that skill
-    /// (`getSocketGroupOverride`).
-    fn perform(&self, group_index: usize, skill_index: usize) -> Performed<'static> {
-        let (doc, env) =
-            weapon_sets::with_main_skill(self.doc, (group_index, skill_index), self.game);
-        let Performed { doc, env, output } = perform(&doc, env, self.game, None);
-        Performed {
-            doc: Cow::Owned(doc.into_owned()),
-            env,
-            output,
-        }
-    }
 }
 
 /// Returns `doc` with the gems that the modifiers of `env` change.
@@ -201,8 +185,10 @@ fn perform<'a>(
     offence::apply_main_skill_form(&mut env, doc, data, constants);
     ehp::apply_proximity_conditions(&mut env);
     config::apply_consumable_buffs(&mut env);
-    apply_mana_regen_to_rage(&mut env);
-    config::apply_consecrated_ground(&mut env);
+    config::apply_mana_regen_to_rage(&mut env);
+    if env.mode.combat() {
+        config::apply_consecrated_ground(&mut env);
+    }
     skill::minions::apply_umbral_souls(&mut env, doc, data, constants);
     buffs::apply_buffs(&mut env, doc, data, constants);
     buffs::apply_extra_auras(&mut env);
@@ -220,7 +206,9 @@ fn perform<'a>(
         out.set(name, *limit);
     }
     offence::apply_main_skill_hit_conditions(&mut env, doc, data, constants, &mut out);
-    env.warcries = offence::warcries(&env, doc, data, constants);
+    if env.mode.buffs() {
+        env.warcries = offence::warcries(&env, doc, data, constants);
+    }
     config::calculate_charges(&mut env, &skill_cfg, &mut out, false);
     defence::calculate(
         &mut env,
@@ -251,24 +239,10 @@ fn perform<'a>(
     }
 }
 
-/// Copies mana regeneration modifiers before buffs are applied (`CalcPerform.lua:2026`). Flask
-/// buffs come first (`:1858`).
-fn apply_mana_regen_to_rage(env: &mut setup::Env) {
-    let cfg = EvalConfig::default();
-    if !env.db.flag(&["ManaRegenAppliesToRageRegen"], &cfg) {
-        return;
-    }
-    let mods = env.db.tabulate(Some(ModType::Inc), &["ManaRegen"], &cfg);
-    for entry in mods {
-        let mut modifier = entry.source_mod;
-        "RageRegen".clone_into(&mut modifier.name);
-        env.db.add_mod(modifier);
-    }
-}
-
 #[cfg(test)]
 mod tests {
-    use super::setup;
+    use super::{Poe2GameData, setup};
+    use pob_core::CalcMode;
     use pob_core::build_xml::BuildDocument;
     use pob_core::mod_db::{EvalConfig, ModStore, ModType, ModValue};
     use pob_data_gen::constants::Poe2Constants;
@@ -277,6 +251,20 @@ mod tests {
 
     pub(in crate::calc) fn constants() -> Result<Poe2Constants, String> {
         pob_fixtures::poe2_constants().map_err(|e| e.to_string())
+    }
+
+    pub(in crate::calc) fn test_env(
+        doc: &BuildDocument,
+        tree: &PassiveTreeData,
+        data: &GameDataBundle,
+    ) -> Result<setup::Env<'static>, String> {
+        let constants = &constants()?;
+        let game = Poe2GameData {
+            tree,
+            data,
+            constants,
+        };
+        Ok(setup::build_env(doc, game, CalcMode::Effective))
     }
 
     /// Game data without gems, bases, or skills.
@@ -324,7 +312,7 @@ mod tests {
             <Items activeItemSet=\"1\"><Item id=\"1\">Rarity: UNIQUE\nGrand Spectrum\nRuby</Item><ItemSet id=\"1\"/></Items>\
             <Skills></Skills><Config activeConfigSet=\"1\"><ConfigSet id=\"1\"></ConfigSet></Config></PathOfBuilding2>";
         let doc = BuildDocument::parse(xml).map_err(|e| e.to_string())?;
-        let env = setup::build_env(&doc, &tree, &data, &constants()?);
+        let env = test_env(&doc, &tree, &data)?;
         let cfg = EvalConfig::default();
         assert_eq!(
             env.db
@@ -361,7 +349,7 @@ mod tests {
             <Skills><Skill mainActiveSkill=\"1\" enabled=\"true\"><Gem nameSpec=\"Tot\" skillId=\"Tot\" level=\"1\" enabled=\"true\"/></Skill></Skills>\
             <Config activeConfigSet=\"1\"><ConfigSet id=\"1\"></ConfigSet></Config></PathOfBuilding2>";
         let doc = BuildDocument::parse(xml).map_err(|e| e.to_string())?;
-        let mut env = setup::build_env(&doc, &tree, &data, &constants()?);
+        let mut env = test_env(&doc, &tree, &data)?;
         let mut out = super::CalcOutput::default();
         super::offence::apply_main_skill_hit_conditions(
             &mut env,
@@ -385,7 +373,7 @@ mod tests {
         let xml = "<PathOfBuilding2><Build level=\"1\" className=\"Ranger\" mainSocketGroup=\"1\"/>\
             <Tree activeSpec=\"1\"><Spec classId=\"2\" nodes=\"6\"/></Tree></PathOfBuilding2>";
         let doc = BuildDocument::parse(xml).map_err(|e| e.to_string())?;
-        let mut env = setup::build_env(&doc, &tree, &data, &constants()?);
+        let mut env = test_env(&doc, &tree, &data)?;
         let armour_inc = |env: &setup::Env| {
             env.db
                 .sum(ModType::Inc, &["Armour"], &EvalConfig::default())
@@ -438,7 +426,7 @@ mod tests {
             <Gem nameSpec=\"Totem\" skillId=\"Totem\" level=\"1\" enabled=\"true\"/></Skill></Skills>\
             <Config activeConfigSet=\"1\"><ConfigSet id=\"1\"></ConfigSet></Config></PathOfBuilding2>";
         let doc = BuildDocument::parse(xml).map_err(|e| e.to_string())?;
-        let mut env = setup::build_env(&doc, &tree, &data, &constants()?);
+        let mut env = test_env(&doc, &tree, &data)?;
         let mut out = super::CalcOutput::default();
         out.set("Spirit", 100.0);
         super::defence::reservation::calculate(&mut env, &doc, &data, &constants()?, &mut out);

@@ -137,7 +137,7 @@ fn minion_env<'a>(
     db.state.actors.insert("parent".to_owned(), &env.db);
     db.state.actors.insert("player".to_owned(), &env.db);
     db.state.set_multiplier("Level", f64::from(level));
-    db.state.set_condition("Combat", true);
+    env.mode.set_conditions(&mut db.state);
     db.add_list(&base::base_mods(env, kind, summon, level, constants));
     let mut gear = items.map_or_default(|worn| {
         db.add_db(&worn.db);
@@ -177,6 +177,7 @@ fn minion_env<'a>(
         db,
         enemy_db: enemy_copy(env),
         is_minion: true,
+        mode: env.mode,
         level,
         enemy_level: env.enemy_level,
         config: env.config.clone(),

@@ -2,7 +2,9 @@
 
 use std::collections::BTreeMap;
 
-use pob_core::{FullDpsSkillRow, MINION_STAT_PREFIX};
+use pob_core::mod_db::ModQueryResult;
+use pob_core::{FullDpsPart, FullDpsSkillRow, MINION_STAT_PREFIX, SkillState};
+use pob_data_gen::game_data::ConfigUsage;
 
 use serde::{Deserialize, Serialize};
 
@@ -35,6 +37,12 @@ pub struct CalcOutput {
     pub group_spirit_reservations: Vec<GroupSpiritReservation>,
     /// Contributions from skills included in Full DPS.
     pub full_dps_skills: Vec<FullDpsSkillRow>,
+    /// Parts of Full DPS with a DPS above zero.
+    pub full_dps_parts: Vec<FullDpsPart>,
+    /// State of the main skill of the player.
+    pub skill: SkillState,
+    /// State of the skill of the minion of the main skill.
+    pub minion_skill: SkillState,
 }
 
 impl CalcOutput {
@@ -65,9 +73,16 @@ impl CalcOutput {
         }
     }
 
+    /// Sets a numeric stat that can be infinite, such as the chaos damage that an immune character
+    /// can take.
+    pub fn set_unbounded(&mut self, name: &str, value: f64) {
+        pob_core::set_unbounded_stat(&mut self.numbers, name, value);
+    }
+
     /// Adds the stats of the minion of the main skill, with the prefix of minion stats.
     pub fn add_minion(&mut self, minion: &Self) {
         let key = |name: &String| format!("{MINION_STAT_PREFIX}{name}");
+        self.minion_skill.clone_from(&minion.skill);
         self.numbers.extend(
             minion
                 .numbers
@@ -114,4 +129,8 @@ pub struct CalcResult {
     pub output: CalcOutput,
     /// Messages about input that the calculation could not use.
     pub warnings: Vec<String>,
+    /// Modifiers of the queries, in the order of the queries.
+    pub mods: Vec<ModQueryResult>,
+    /// How the build uses the config options, if the request asks for it.
+    pub config_usage: Option<ConfigUsage>,
 }

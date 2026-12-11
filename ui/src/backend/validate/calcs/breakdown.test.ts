@@ -3,9 +3,9 @@
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { parseCalcsInspectView, parseOptionalStatBreakdown } from "./breakdown";
-import { createIpcClient } from "../ipc";
-import { demoBuild } from "../mock-demo";
-import { parseBuildView } from "./build-view";
+import { createIpcClient } from "../../ipc";
+import { demoBuild } from "../../mock-demo";
+import { parseBuildView } from "../build-view";
 
 const BREAKDOWN = {
   base_total: 0,
@@ -30,9 +30,34 @@ const ROW = {
 };
 
 const INSPECTION = {
+  cell_breakdown: {
+    label: "Total",
+    parts: [{ label: "Modifiers", mods: BREAKDOWN.entries, stat: undefined }],
+  },
   flags: { ChaosInoculation: false },
   full_dps_skills: [ROW],
+  has_minion: false,
   non_finite_stats: { TotalEHP: "inf" },
+  sections: [
+    {
+      id: "Life",
+      sub_sections: [
+        {
+          collapsed: false,
+          extra: [],
+          label: "Life",
+          rows: [
+            {
+              cells: [{ id: "1.0.0.0", text: [{ color: "LIFE", text: "4,321" }] }],
+              color: null,
+              label: "Total",
+            },
+          ],
+        },
+      ],
+      width: 1,
+    },
+  ],
   stats: { TotalDPS: 2000 },
   strings: { MainSkillName: "Fireball" },
   warnings: ["unknown mod"],
@@ -54,11 +79,13 @@ describe("calcs IPC", () => {
 
     await client.getStatBreakdown("Life");
     await client.getStatBreakdown("FullDPS", { group_index: 1, skill_part: 2 });
-    await expect(client.inspectCalcs({ group_index: 1 })).resolves.toStrictEqual(INSPECTION);
+    await expect(client.inspectCalcs({ group_index: 1 }, "1.0.0.0")).resolves.toStrictEqual(
+      INSPECTION,
+    );
     expect(invoke.mock.calls).toStrictEqual([
       ["get_stat_breakdown", { stat: "Life", target: undefined }],
       ["get_stat_breakdown", { stat: "FullDPS", target: { group_index: 1, skill_part: 2 } }],
-      ["inspect_calcs", { target: { group_index: 1 } }],
+      ["inspect_calcs", { cell: "1.0.0.0", target: { group_index: 1 } }],
     ]);
   });
 });

@@ -36,7 +36,7 @@ fn runic_ward_increases_the_number_of_damaging_hits_survived() -> Result<(), Str
 }
 
 #[test]
-fn calc_output_filters_non_finite_and_ci_omits_chaos_dot_ehp() -> Result<(), String> {
+fn calc_output_filters_non_finite_and_ci_has_infinite_chaos_dot_ehp() -> Result<(), String> {
     let mut out = CalcOutput::default();
     out.set("Finite", 42.0);
     out.set("NanVal", f64::NAN);
@@ -54,16 +54,16 @@ fn calc_output_filters_non_finite_and_ci_omits_chaos_dot_ehp() -> Result<(), Str
     out.set("Finite", f64::NAN);
     assert_eq!(out.number("Finite"), None);
 
-    // CI sets ChaosTakenDotMult = 0 -> ChaosDotEHP must be omitted, all outputs finite.
+    // CI sets ChaosTakenDotMult = 0 -> ChaosDotEHP is infinite, as upstream shows it.
     let ci = eval_with_mods(&["Maximum Life becomes 1, Immune to Chaos Damage"], "")?;
     assert_eq!(num(&ci, "ChaosTakenDotMult")?, 0.0);
-    assert_eq!(ci.number("ChaosDotEHP"), None);
-    assert!(ci.numbers.values().all(|v| v.is_finite()));
+    assert_eq!(ci.number("ChaosDotEHP"), Some(f64::INFINITY));
+    assert!(!ci.numbers.values().any(|v| v.is_nan()));
     Ok(())
 }
 
 #[test]
-fn unguarded_divisors_and_cull_stay_finite() -> Result<(), String> {
+fn unguarded_divisors_and_cull_give_numbers() -> Result<(), String> {
     let empty = json!([]);
     let tag = buff_tag("ZeroDivBuff");
     let def_mods = json!([
@@ -113,7 +113,7 @@ fn unguarded_divisors_and_cull_stay_finite() -> Result<(), String> {
         ),
         "",
     )?;
-    assert!(out.numbers.values().all(|v| v.is_finite()));
+    assert!(!out.numbers.values().any(|v| v.is_nan()));
     assert_eq!(out.number("WeaponSwapSpeed"), None);
     assert_eq!(out.number("DebuffExpirationModifier"), None);
     assert_eq!(out.number("SelfBlindDuration"), None);
@@ -131,7 +131,7 @@ fn unguarded_divisors_and_cull_stay_finite() -> Result<(), String> {
     assert_eq!(out.number("LifeHitPool"), None);
     assert_eq!(out.number("sharedMoMHitPool"), None);
     assert_eq!(out.number("PhysicalTotalHitPool"), None);
-    assert_eq!(out.number("PhysicalMaximumHitTaken"), None);
+    assert_eq!(out.number("PhysicalMaximumHitTaken"), Some(f64::INFINITY));
 
     // With positive cast speed and -100% CostEfficiency, both ManaCost and ManaPerSecondCost omit.
     let zero_eff_mods = json!([mod_json("CostEfficiency", "INC", &json!(-100.0), &empty)]);

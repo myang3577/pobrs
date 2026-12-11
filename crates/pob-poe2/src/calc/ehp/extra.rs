@@ -328,8 +328,23 @@ struct ReqCtx {
     ignore_req: bool,
 }
 
-fn max_item_req(env: &mut Env, out: &mut CalcOutput, idx: usize, attr: &str, ctx: &ReqCtx) -> f64 {
-    let mut max_req = 0.0_f64;
+/// The highest requirement of an attribute, and the source of it: an item, a gem, or all of the
+/// support gems.
+#[derive(Default)]
+struct MaxRequirement {
+    value: f64,
+    source: &'static str,
+    name: String,
+}
+
+fn max_item_req(
+    env: &mut Env,
+    out: &mut CalcOutput,
+    idx: usize,
+    attr: &str,
+    ctx: &ReqCtx,
+) -> MaxRequirement {
+    let mut max_req = MaxRequirement::default();
     for item in &env.gear.item_reqs {
         let raw = [item.str_req, item.dex_req, item.int_req][idx];
         if raw <= 0.0 {
@@ -344,15 +359,25 @@ fn max_item_req(env: &mut Env, out: &mut CalcOutput, idx: usize, attr: &str, ctx
         let slot_key = format!("{attr}RequirementsOn{}", item.slot);
         out.set(&slot_key, req);
         env.db.state.set_stat(&slot_key, req);
-        let thresh = req_threshold(max_req, ctx, item.is_melee_weapon, attr);
+        let thresh = req_threshold(max_req.value, ctx, item.is_melee_weapon, attr);
         if req > thresh {
-            max_req = req;
+            max_req = MaxRequirement {
+                value: req,
+                source: "Item",
+                name: item.name.clone(),
+            };
         }
     }
     max_req
 }
 
-fn max_gem_req(env: &Env, mut max_req: f64, idx: usize, attr: &str, ctx: &ReqCtx) -> f64 {
+fn max_gem_req(
+    env: &Env,
+    mut max_req: MaxRequirement,
+    idx: usize,
+    attr: &str,
+    ctx: &ReqCtx,
+) -> MaxRequirement {
     for gem in &env.gem_reqs {
         let raw = [gem.str_req, gem.dex_req, gem.int_req][idx];
         if raw <= 0.0 {
@@ -362,11 +387,15 @@ fn max_gem_req(env: &Env, mut max_req: f64, idx: usize, attr: &str, ctx: &ReqCtx
         let base_thresh = if ctx.highest_sat {
             ctx.highest_attr
         } else {
-            max_req
+            max_req.value
         };
         let thresh = req_threshold(base_thresh, ctx, gem.is_melee, attr);
         if req > thresh {
-            max_req = req;
+            max_req = MaxRequirement {
+                value: req,
+                source: "Gem",
+                name: gem.name.clone(),
+            };
         }
     }
     max_req
@@ -382,14 +411,31 @@ fn req_threshold(base: f64, ctx: &ReqCtx, is_melee: bool, attr: &str) -> f64 {
 
 fn resolve_attr_req(env: &mut Env, out: &mut CalcOutput, idx: usize, attr: &str, ctx: &ReqCtx) {
     let item_max = max_item_req(env, out, idx, attr, ctx);
-    let max_req = max_gem_req(env, item_max, idx, attr, ctx).max(env.support_gem_reqs[idx].floor());
-    let final_req = if ctx.ignore_req { 0.0 } else { max_req };
+    let mut max_req = max_gem_req(env, item_max, idx, attr, ctx);
+    let supports = env.support_gem_reqs[idx].floor();
+    if supports > max_req.value {
+        max_req = MaxRequirement {
+            value: supports,
+            source: "Support Gems",
+            name: String::new(),
+        };
+    }
+    let final_req = if ctx.ignore_req { 0.0 } else { max_req.value };
     let str_key = format!("Req{attr}String");
     if final_req <= 0.0 {
         out.set(&str_key, 0.0);
         return;
     }
     out.set(&format!("Req{attr}"), final_req);
+    out.set_text(&format!("Req{attr}Item.source"), max_req.source);
+    let name_key = match max_req.source {
+        "Item" => Some("sourceItem.name"),
+        "Gem" => Some("sourceGem.nameSpec"),
+        _ => None,
+    };
+    if let Some(key) = name_key {
+        out.set_text(&format!("Req{attr}Item.{key}"), &max_req.name);
+    }
     if final_req > out.number(attr).unwrap_or(0.0) {
         out.set_text(&str_key, &format!("^xDD0022{final_req}"));
     } else {

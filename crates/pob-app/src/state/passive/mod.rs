@@ -358,8 +358,8 @@ impl AppState {
             node_id,
             toggled.allocated,
             toggled.removed,
-            &before,
-            &after,
+            &bundle.display,
+            (&before, &after),
         ))
     }
 
@@ -429,7 +429,13 @@ impl AppState {
             active_spec_mut(&mut preview_doc).ok_or_else(|| not_found("passive tree spec"))?;
         apply_nodes_allocation(spec, Some(tree), node_ids, self.allocation_mode(weapon_set))?;
         let after = evaluate_build(&preview_doc, bundle)?;
-        Ok(diff_outputs(target, true, Vec::new(), &before, &after))
+        Ok(diff_outputs(
+            target,
+            true,
+            Vec::new(),
+            &bundle.display,
+            (&before, &after),
+        ))
     }
 
     /// Sets or clears the active mastery effect of an allocated mastery node in the active spec.
@@ -498,7 +504,13 @@ impl AppState {
         apply_mastery_effect(spec, node_id, Some(effect_id));
         let before = self.evaluate_cached_output(doc, bundle)?;
         let after = evaluate_build(&preview_doc, bundle)?;
-        Ok(diff_outputs(node_id, true, Vec::new(), &before, &after))
+        Ok(diff_outputs(
+            node_id,
+            true,
+            Vec::new(),
+            &bundle.display,
+            (&before, &after),
+        ))
     }
 
     /// Unallocates every node of the active spec except the class and ascendancy start nodes and
