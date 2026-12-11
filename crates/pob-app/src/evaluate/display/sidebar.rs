@@ -324,27 +324,27 @@ impl<'a> ActorSidebar<'a> {
         })
     }
 
-    /// The skills in Full DPS, with the strongest first.
+    /// The parts of Full DPS, with the strongest first.
     fn skill_rows(&self) -> Vec<SidebarRow> {
         let places = usize::from(self.strip_zeros);
         let Ok(format) = NumberFormat::try_from(format!(".{places}f")) else {
             return Vec::new();
         };
-        let mut skills: Vec<_> = self.actor.calculation().full_dps_skills.iter().collect();
-        skills.sort_by(|a, b| b.combined_dps.total_cmp(&a.combined_dps));
-        skills
+        let mut parts: Vec<_> = self.actor.calculation().full_dps_parts.iter().collect();
+        parts.sort_by(|a, b| b.dps.total_cmp(&a.dps));
+        parts
             .into_iter()
             .enumerate()
-            .map(|(index, skill)| SidebarRow {
+            .map(|(index, part)| SidebarRow {
                 key: format!("SkillDPS:{index}"),
-                label: if (skill.count - 1.0).abs() < f64::EPSILON {
-                    skill.skill_name.clone()
+                label: if (part.count - 1.0).abs() < f64::EPSILON {
+                    part.name.clone()
                 } else {
-                    format!("{}x {}", skill.count, skill.skill_name)
+                    format!("{}x {}", part.count, part.name)
                 },
                 color: Some("CUSTOM".to_owned()),
-                text: format.format(skill.combined_dps, self.strip_zeros),
-                note: None,
+                text: format.format(part.dps, self.strip_zeros),
+                note: part.source.as_ref().map(|source| format!("from {source}")),
                 negative: false,
                 breakdown: self.breakdown("FullDPS"),
                 scale: 1.0,

@@ -59,6 +59,13 @@ pub(in crate::calc) struct PendingFlaskRecoveries {
     tinctures: PendingTinctures,
 }
 
+impl PendingFlaskRecoveries {
+    /// Highest number of active tinctures.
+    pub(in crate::calc) const fn tincture_limit(&self) -> f64 {
+        self.tinctures.limit
+    }
+}
+
 struct PendingFlask {
     base_name: String,
     clean_base: String,
@@ -419,7 +426,7 @@ pub(in crate::calc) fn apply(
     let mut tinctures = PendingTinctures {
         effect_inc: db.sum(ModType::Inc, &["TinctureEffect"], &player_cfg),
         magic_effect_inc: db.sum(ModType::Inc, &["MagicTinctureEffect"], &player_cfg),
-        limit: 1.0 + db.sum(ModType::Base, &["TinctureLimit"], &default_cfg),
+        limit: db.sum(ModType::Base, &["TinctureLimit"], &default_cfg),
         items: active_tinctures.into_iter().map(|(_, item)| item).collect(),
     };
     let charge_gen = snapshot_charge_gen(db, pending.len(), &default_cfg);

@@ -14,7 +14,7 @@ pub mod skill_state;
 pub mod tree_annotations;
 pub mod tree_url;
 
-pub use breakdown::{BreakdownComponent, BreakdownUnit, FullDpsSkillRow};
+pub use breakdown::{BreakdownComponent, BreakdownUnit, FullDpsPart, FullDpsSkillRow};
 pub use calc_mode::{CalcMode, CalcRequest};
 pub use skill_state::{SkillState, set_unbounded_stat};
 pub use tree_url::{DecodedTreeUrl, TreeUrlError, decode_tree_url, encode_tree_url};

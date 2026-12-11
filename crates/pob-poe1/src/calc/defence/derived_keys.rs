@@ -102,6 +102,11 @@ fn flasks(env: &Env<'_>, out: &mut Poe1CalcOutput) {
     out.set("ManaFlaskChargeGen", charge_gen.mana);
     out.set("UtilityFlaskChargeGen", charge_gen.utility);
     out.set("FlaskChargeOnCritChance", charge_gen.on_crit_chance);
+    out.set(
+        "TinctureEffect",
+        sum(env, ModType::Inc, &["TinctureEffect"], &player_cfg()),
+    );
+    out.set("TinctureLimit", env.flask_recoveries.tincture_limit());
 }
 
 /// `enemySkillTime` and `EHPSurvivalTime` (`CalcDefence.lua:2993`). Needs `TotalNumberOfHits`.

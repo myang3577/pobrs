@@ -79,6 +79,7 @@ pub(super) fn seed(db: &mut ModDB<'_>, attributes: [u32; 3], level: u32, config:
     add(db, "CritChanceCap", ModType::Base, 100.0, None);
     add(db, "ProjectileCount", ModType::Base, 1.0, None);
     add(db, "ActiveTotemLimit", ModType::Base, 1.0, None);
+    add(db, "TinctureLimit", ModType::Base, 1.0, None);
     add(db, "BleedStacksMax", ModType::Base, 1.0, None);
     add(db, "ImpaleStacksMax", ModType::Base, 5.0, None);
     seed_leech_caps(db);

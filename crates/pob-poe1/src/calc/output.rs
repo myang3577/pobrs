@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 
-use pob_core::{FullDpsSkillRow, SkillState};
+use pob_core::{FullDpsPart, FullDpsSkillRow, SkillState};
 
 /// Output of one calculation, keyed like upstream `mainOutput`.
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -15,6 +15,8 @@ pub struct Poe1CalcOutput {
     pub text: BTreeMap<String, String>,
     /// Contributions from skills included in Full DPS.
     pub full_dps_skills: Vec<FullDpsSkillRow>,
+    /// Parts of Full DPS with a DPS above zero.
+    pub full_dps_parts: Vec<FullDpsPart>,
     /// State of the main skill of the player.
     pub skill: SkillState,
     /// State of the skill of the minion of the main skill.

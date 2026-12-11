@@ -1,7 +1,7 @@
 //! `FullDPS` aggregation across enabled skill groups (`CalcOffence.lua`).
 
-use pob_core::FullDpsSkillRow;
 use pob_core::build_xml::{BuildDocument, GemSpec, SkillGroup};
+use pob_core::{FullDpsPart, FullDpsSkillRow};
 
 use super::super::OtherWeaponSet;
 use super::super::output::CalcOutput;
@@ -13,18 +13,32 @@ use super::extra::calculate_minion;
 use super::triggers::TriggerContext;
 use super::{SkillEvaluation, evaluate_skill};
 
+/// Names of the effects of [`FullDpsTotals::best_dot`].
+const BEST_DOTS: [&str; 6] = [
+    "Best Bleed DPS",
+    "Best Ignite DPS",
+    "Best Burning Ground DPS",
+    "Best Poison DPS",
+    "Best Caustic Ground DPS",
+    "Best Corr. Blood DPS",
+];
+
 /// Damage totals across the skills of the Full DPS groups.
 #[derive(Default)]
 struct FullDpsTotals {
     hit_dps: f64,
     best_dot: [(f64, usize); 6],
     rows: Vec<FullDpsSkillRow>,
+    parts: Vec<FullDpsPart>,
     dot: f64,
     cull: f64,
 }
 
 impl FullDpsTotals {
-    fn add(&mut self, mut row: FullDpsSkillRow, summary: &SkillSummary) {
+    /// Adds the damage of the skill `name`, or of its minion.
+    fn add(&mut self, name: &str, mut row: FullDpsSkillRow, summary: &SkillSummary) {
+        self.parts
+            .push(FullDpsPart::skill(name, row.count, summary.total_dps));
         row.hit_dps = summary.total_dps * row.count;
         row.dot_dps = if summary.dot_can_stack {
             summary.total_dot * row.count
@@ -54,6 +68,13 @@ impl FullDpsTotals {
         let full_dot = (self.dot + bleed + ignite + burning + poison + caustic + corrupting_blood)
             .min(dot_cap);
         let full_dps = (self.hit_dps + full_dot) * self.cull;
+        let culling = full_dps * (1.0 - 1.0 / self.cull);
+        out.full_dps_parts = FullDpsPart::list(
+            std::mem::take(&mut self.parts),
+            (&BEST_DOTS, &self.best_dot),
+            &self.rows,
+            &[("Full DoT DPS", self.dot), ("Full Culling DPS", culling)],
+        );
         FullDpsSkillRow::finish(
             &mut self.rows,
             &self.best_dot,
@@ -197,7 +218,7 @@ impl GroupEvaluation<'_> {
         let slot = rows.group.slot.as_deref();
         let minion = self.minion(main, slot);
         if let Some((name, summary)) = &minion {
-            totals.add(rows.row(name, main.gem), summary);
+            totals.add(&main.skill.name, rows.row(name, main.gem), summary);
         }
         let mut summary = self.evaluate(main, slot);
         if main.skill.id.starts_with("TriggeredCorruptingCry") {
@@ -209,7 +230,8 @@ impl GroupEvaluation<'_> {
         if minion.is_some() && !summary.deals_damage() {
             totals.cull = totals.cull.max(summary.cull_multiplier);
         } else {
-            totals.add(rows.row(&main.skill.name, main.gem), &summary);
+            let name = &main.skill.name;
+            totals.add(name, rows.row(name, main.gem), &summary);
         }
     }
 

@@ -1,4 +1,4 @@
-use pob_core::{FullDpsSkillRow, Game};
+use pob_core::{FullDpsPart, Game};
 
 use super::{SidebarRow, SidebarView, sidebar_view};
 use crate::{AllocationCounts, UnifiedCalcOutput, WeaponSetPointCounts};
@@ -163,15 +163,20 @@ fn a_minion_has_its_own_sections_and_skill_flags() -> TestResult {
 
 #[test]
 fn skills_in_full_dps_show_with_the_strongest_first() -> TestResult {
-    let mut output = UnifiedCalcOutput::poe1_stats([("FullDPS", 300.0)]);
-    for (name, count, dps) in [("Arc", 1.0, 100.0), ("Ball", 2.0, 200.0)] {
-        let mut row = FullDpsSkillRow::new(0, "Group", name, count);
-        row.combined_dps = dps;
-        output.full_dps_skills.push(row);
-    }
+    let mut output = UnifiedCalcOutput::poe1_stats([("FullDPS", 350.0)]);
+    output.full_dps_parts = vec![
+        FullDpsPart::skill("Arc", 1.0, 100.0),
+        FullDpsPart::skill("Ball", 2.0, 100.0),
+        FullDpsPart::effect("Best Ignite DPS", 50.0, Some("Arc")),
+    ];
     assert_eq!(
         texts(&view(Game::Poe1, &output)?),
-        pairs(&[("Full DPS", "300"), ("2x Ball", "200"), ("Arc", "100")])
+        pairs(&[
+            ("Full DPS", "350"),
+            ("2x Ball", "200"),
+            ("Arc", "100"),
+            ("Best Ignite DPS", "50 (from Arc)"),
+        ])
     );
     Ok(())
 }

@@ -15,7 +15,7 @@ use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::thread;
 
-use pob_core::breakdown::{FullDpsSkillRow, StatBreakdown};
+use pob_core::breakdown::{FullDpsPart, FullDpsSkillRow, StatBreakdown};
 use pob_core::build_xml::{BuildDocument, TreeSpec};
 use pob_core::mod_db::ModQueryResult;
 use pob_core::tree_annotations::PassiveTreeAnnotations;
@@ -59,6 +59,9 @@ pub struct UnifiedCalcOutput {
     /// Contributions of the skills included in Full DPS, with finite values only.
     #[serde(default)]
     pub full_dps_skills: Vec<FullDpsSkillRow>,
+    /// Parts of Full DPS with a finite DPS above zero.
+    #[serde(default)]
+    pub full_dps_parts: Vec<FullDpsPart>,
     /// State of the main skill of the player.
     #[serde(default)]
     pub skill: SkillState,
@@ -104,6 +107,7 @@ impl UnifiedCalcOutput {
             warnings: Vec::new(),
             group_spirit_reservations: None,
             full_dps_skills: Vec::new(),
+            full_dps_parts: Vec::new(),
             skill: SkillState::default(),
             minion_skill: SkillState::default(),
         }
@@ -262,6 +266,7 @@ fn evaluate_request(
                 warnings: Vec::new(),
                 group_spirit_reservations: None,
                 full_dps_skills: finite_full_dps_rows(out.full_dps_skills),
+                full_dps_parts: finite_full_dps_parts(out.full_dps_parts),
                 skill: out.skill,
                 minion_skill: out.minion_skill,
             };
@@ -282,6 +287,7 @@ fn evaluate_request(
                 warnings: result.warnings,
                 group_spirit_reservations: Some(result.output.group_spirit_reservations),
                 full_dps_skills: finite_full_dps_rows(result.output.full_dps_skills),
+                full_dps_parts: finite_full_dps_parts(result.output.full_dps_parts),
                 skill: result.output.skill,
                 minion_skill: result.output.minion_skill,
             };
@@ -423,6 +429,12 @@ fn finite_full_dps_rows(mut rows: Vec<FullDpsSkillRow>) -> Vec<FullDpsSkillRow> 
         .all(|value| value.is_finite())
     });
     rows
+}
+
+/// Keeps the Full DPS parts whose values are finite.
+fn finite_full_dps_parts(mut parts: Vec<FullDpsPart>) -> Vec<FullDpsPart> {
+    parts.retain(|part| part.dps.is_finite() && part.count.is_finite());
+    parts
 }
 
 /// Worker threads that one evaluation request uses on this host: the hardware parallelism, at
