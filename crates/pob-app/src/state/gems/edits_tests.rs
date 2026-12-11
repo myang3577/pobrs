@@ -296,7 +296,9 @@ fn main_active_skill_and_slot_update_calculations_and_export_xml() -> TestResult
     assert!(exported.contains(r#"mainActiveSkill="2""#), "{exported}");
     assert!(exported.contains(r#"groupCount="2""#), "{exported}");
 
-    // Moving to Weapon 1 Swap excludes the group from active Full DPS until weapon swap toggles.
+    // The main group counts in Full DPS in either weapon set (`CalcSetup.lua:1825`).
+    let full_dps = eval_stat(&state, "FullDPS")?;
+    assert!(full_dps > 0.0);
     state.update_skill_group(
         0,
         SkillGroupUpdate {
@@ -304,7 +306,11 @@ fn main_active_skill_and_slot_update_calculations_and_export_xml() -> TestResult
             ..SkillGroupUpdate::default()
         },
     )?;
-    assert!(eval_stat(&state, "FullDPS")?.abs() < 1e-6);
+    assert_eq!(
+        doc(&state)?.skill_sets[0].groups[0].slot.as_deref(),
+        Some("Weapon 1 Swap")
+    );
+    assert!((eval_stat(&state, "FullDPS")? - full_dps).abs() < 1e-6);
 
     state.undo()?;
     assert_eq!(
