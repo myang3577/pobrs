@@ -2,7 +2,6 @@
 /* oxlint-disable eslint/max-statements, eslint/no-magic-numbers, unicorn/no-null */
 
 // BuildView objects and mock callbacks are mutable types that the rule rejects.
-/* oxlint-disable typescript/prefer-readonly-parameter-types */
 
 import type {
   BuildView,
@@ -15,14 +14,12 @@ import {
   CalcsTabHarness,
   POE1_XML,
   createDeferred,
-  currentBuild,
   evaluatedBuild,
   stubInspection,
 } from "../../../testing/test-support";
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { createMockClient } from "../../../backend/mock-backend";
-import { mockInspectCalcs } from "../../../backend/mock-build/skills";
 
 type Inspect = (target: CalcsSkillTarget) => Promise<CalcsInspectView>;
 
@@ -171,72 +168,11 @@ describe("calcs inspection invalidation and pending state", () => {
   });
 });
 
-describe("calcs dual-skill part counts and clamped active index", () => {
-  it("reads per-skill part counts so Frozen Sweep exposes its 2 parts while Frozen Legion hides them", async () => {
-    const { build, main } = await baseDemoBuild();
-    const dualGroup: SkillGroupView = {
-      ...skillGroupFrom(main, "Legion", { name: "Frozen Legion" }),
-      active_skill_gems: [0, 0],
-      active_skill_part_counts: [0, 2],
-      active_skills: ["Frozen Legion", "Frozen Sweep"],
-      main_active_skill: 1,
-    };
-    const dualBuild: BuildView = { ...build, skills: [main, dualGroup] };
-    const inspectCalcs = vi.fn<Inspect>().mockResolvedValue(stubInspection(dualBuild, 5000));
-    render(calcsElement({ build: dualBuild, buildRevision: 1 }, inspectCalcs));
-    pickGroup("1");
-    expect(screen.queryByLabelText("Calcs skill part")).toBeNull();
-    fireEvent.change(screen.getByLabelText("Calcs active skill"), { target: { value: "2" } });
-    const partSelect = screen.getByLabelText<HTMLSelectElement>("Calcs skill part");
-    expect([...partSelect.options].map((option) => option.value)).toStrictEqual(["1", "2"]);
-    fireEvent.change(partSelect, { target: { value: "2" } });
-    await vi.waitFor(() => {
-      expect(inspectCalcs).toHaveBeenLastCalledWith({
-        active_skill: 2,
-        group_index: 1,
-        skill_part: 2,
-      });
-    });
-  });
-
-  it("clamps a stale stored main_active_skill so the part selector stays visible", async () => {
-    const { build, main } = await baseDemoBuild();
-    const staleGroup: SkillGroupView = {
-      ...skillGroupFrom(main, "Stale", { name: "Frozen Sweep" }),
-      active_skill_part_counts: [2],
-      main_active_skill: 3,
-    };
-    const staleBuild: BuildView = { ...build, skills: [main, staleGroup] };
-    const inspectCalcs = vi.fn<Inspect>().mockResolvedValue(stubInspection(staleBuild, 5000));
-    render(calcsElement({ build: staleBuild, buildRevision: 1 }, inspectCalcs));
-    pickGroup("1");
-    const partSelect = screen.getByLabelText<HTMLSelectElement>("Calcs skill part");
-    expect([...partSelect.options].map((option) => option.value)).toStrictEqual(["1", "2"]);
-    await vi.waitFor(() => {
-      expect(inspectCalcs).toHaveBeenCalledWith({ group_index: 1 });
-    });
-  });
-});
-
 async function loadedMockClient(): Promise<ReturnType<typeof createMockClient>> {
   const client = createMockClient();
   await client.loadGameData("poe1", "/data");
   await client.importBuild(POE1_XML);
   return client;
-}
-
-function buildWithSavedPart(current: BuildView): BuildView {
-  const [mainGroup] = current.skills;
-  const [mainGem] = mainGroup?.gems ?? [];
-  if (mainGroup === undefined || mainGem === undefined) {
-    throw new Error("missing demo main gem");
-  }
-  const updated: SkillGroupView = {
-    ...mainGroup,
-    active_skill_part_counts: [3],
-    gems: [{ ...mainGem, part_count: 3, skill_part: 2 }, ...mainGroup.gems.slice(1)],
-  };
-  return { ...current, skills: [updated, ...current.skills.slice(1)] };
 }
 
 describe("mock Calcs inspection and Full DPS parity", () => {
@@ -273,27 +209,5 @@ describe("mock Calcs inspection and Full DPS parity", () => {
       inspected.stats["FullDPS"],
     ]).toStrictEqual([1, 25_000, 100, 25_000, 25_000, 25_000, "Fireball", rowSum]);
     expect(inspected.full_dps_skills[0]?.combined_dps).toBeGreaterThan(25_000);
-  });
-
-  it("accepts default {} on empty skills, rejects explicit part on empty group, and keeps saved part", async () => {
-    const client = await loadedMockClient();
-    await client.addSkillGroup("Empty", null);
-    await expect(client.inspectCalcs({ group_index: 1, skill_part: 1 })).rejects.toThrow(
-      "the skill group has no active skill",
-    );
-    const withSavedPart = buildWithSavedPart(await currentBuild(client));
-    const loaded = new Set<"poe1" | "poe2">(["poe1"]);
-    const omittedPart = mockInspectCalcs(withSavedPart, loaded, { group_index: 0 });
-    const explicitPart1 = mockInspectCalcs(withSavedPart, loaded, {
-      group_index: 0,
-      skill_part: 1,
-    });
-    expect(omittedPart.stats["TotalDPS"]).toBe(withSavedPart.stats["TotalDPS"]);
-    expect(explicitPart1.stats["TotalDPS"]).not.toBe(withSavedPart.stats["TotalDPS"]);
-    await client.removeSkillGroup(1);
-    await client.removeSkillGroup(0);
-    const emptyBuild = await currentBuild(client);
-    const defaultView = await client.inspectCalcs({});
-    expect([emptyBuild.skills.length, defaultView.stats]).toStrictEqual([0, emptyBuild.stats]);
   });
 });

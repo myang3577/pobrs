@@ -12,6 +12,7 @@ import {
   statLines,
   tagsLine,
 } from "./gem-tooltip-format";
+import { inactiveReason, levelLines, qualityLines } from "./gem-state-format";
 import type { GemTooltipState } from "./gem-tooltip-loader";
 import type { JSX } from "react";
 import { withKeys } from "../../../tabs/with-keys";
@@ -54,14 +55,17 @@ function EffectSection({ effect, titled }: EffectSectionProps): JSX.Element {
 
 function GemTooltipDetails({ tooltip }: { readonly tooltip: GemTooltip }): JSX.Element {
   const requirements = requirementsLine(tooltip.requirements);
+  const reason = inactiveReason(tooltip);
   const titled = tooltip.effects.length > 1;
   return (
     <>
       {tooltip.tags.length > 0 && <p className="gem-tooltip-tags">{tagsLine(tooltip.tags)}</p>}
-      <p className="gem-tooltip-level">
-        Level: {tooltip.level} / {tooltip.max_level}
-      </p>
-      {tooltip.quality > 0 && <p className="gem-tooltip-level">Quality: +{tooltip.quality}%</p>}
+      {reason !== undefined && <p className="badge warn">{reason}</p>}
+      {[...levelLines(tooltip), ...qualityLines(tooltip)].map((line) => (
+        <p key={line} className="gem-tooltip-level">
+          {line}
+        </p>
+      ))}
       {requirements !== undefined && <p className="gem-tooltip-req">{requirements}</p>}
       {withKeys(tooltip.effects, (effect) => effect.skill_id).map(({ key, item }) => (
         <EffectSection key={key} effect={item} titled={titled} />

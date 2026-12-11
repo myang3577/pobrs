@@ -1,6 +1,7 @@
 //! Weapons that a skill attacks with (`getWeaponFlags` and the weapon rules of
 //! `CalcActiveSkill.lua`).
 
+use super::super::super::buffs::auras;
 use super::super::super::setup::Env;
 use super::super::super::weapon::{self, WeaponData};
 use super::MainSkill;
@@ -32,6 +33,13 @@ impl MainSkill<'_> {
     fn off_hand_weapon<'e>(env: &'e Env<'_>) -> Option<&'e WeaponData> {
         env.off_hand_weapon()
             .filter(|weapon| weapon::type_info(&weapon.item_type).is_some())
+    }
+
+    /// False when the equipped items cannot use the skill, which disables it upstream.
+    pub(super) fn equipment_usable(&self, env: &Env<'_>) -> bool {
+        !auras::lacks_required_item(env, &self.skill_types)
+            && (!self.has_flag("shieldAttack") || has_shield(env))
+            && self.weapons_usable(env)
     }
 
     /// False when a wielded weapon cannot use the skill, which disables it upstream. A dual

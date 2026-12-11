@@ -4,7 +4,7 @@ use serde_json::json;
 use super::super::cluster_tests::{CLUSTER_XML, cluster_bundle};
 use super::super::tests::{TestResult, test_bundle, test_class, test_node};
 use super::types::read_resolved;
-use super::{MAX_POWER_CANDIDATES, MAX_POWER_PATH_POINTS, MAX_POWER_WORKERS, finite_stat};
+use super::{MAX_POWER_CANDIDATES, MAX_POWER_PATH_POINTS, MAX_POWER_WORKERS};
 use crate::{AppState, GameBundle, NodePowerResult, PowerStat, UnifiedCalcOutput, evaluate_build};
 
 /// First node of a chain from the start that ends with a notable past the path limit.
@@ -109,10 +109,10 @@ fn missing_and_non_finite_stats_have_no_value() {
         ("TotalDPS", 12.5),
         ("FireMaximumHitTaken", 800.0),
     ]);
-    assert_eq!(finite_stat(&output, "TotalEHP"), None);
-    assert_eq!(finite_stat(&output, "Life"), None);
-    assert_eq!(finite_stat(&output, "EnergyShield"), None);
-    assert_eq!(finite_stat(&output, "TotalDPS"), Some(12.5));
+    assert_eq!(output.stat_with_minion("TotalEHP"), None);
+    assert_eq!(output.stat_with_minion("Life"), None);
+    assert_eq!(output.stat_with_minion("EnergyShield"), None);
+    assert_eq!(output.stat_with_minion("TotalDPS"), Some(12.5));
     assert_eq!(
         PowerStat::resolve_all(&output),
         [

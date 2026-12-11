@@ -58,7 +58,7 @@ function ImbuedSupportField({
   const [typed, setTyped] = useState<string>();
   const value = typed ?? imbuedSupport ?? "";
   const listId = `imbued-support-gems-${groupIndex}`;
-  const supports = gems.items.filter((gem) => gem.is_support);
+  const supports = gems.items.filter((gem) => gem.can_imbue);
 
   async function apply(next: string | null): Promise<void> {
     const ok = await onSetImbuedSupport(groupIndex, next);

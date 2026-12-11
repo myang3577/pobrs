@@ -4,7 +4,8 @@
 use std::collections::BTreeMap;
 
 use pob_app::{
-    AppError, CalcSectionView, CalcsSkillTarget, CellBreakdownView, FullDpsSkillRow, StatBreakdown,
+    AppError, CalcSectionView, CalcsSkillTarget, CellBreakdownView, FullDpsSkillRow, SkillChoices,
+    StatBreakdown,
 };
 use serde::Serialize;
 use tauri::State;
@@ -25,6 +26,8 @@ pub(crate) struct CalcsInspectView {
     pub(crate) strings: BTreeMap<String, String>,
     /// Contributions of the skills included in Full DPS.
     pub(crate) full_dps_skills: Vec<FullDpsSkillRow>,
+    /// Choices of the skill, when a gem grants it.
+    pub(crate) skill_choices: Option<SkillChoices>,
     /// Messages about input that the calculation could not use.
     pub(crate) warnings: Vec<String>,
     /// Sections of the actor that the tab shows.
@@ -74,6 +77,7 @@ impl DesktopState {
             flags: out.flags,
             strings: out.strings,
             full_dps_skills: out.full_dps_skills,
+            skill_choices: out.skill_choices,
             warnings: out.warnings,
             sections: view.sections,
             has_minion: view.has_minion,

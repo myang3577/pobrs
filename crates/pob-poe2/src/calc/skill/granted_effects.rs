@@ -134,7 +134,8 @@ pub(in crate::calc) fn supported_skill<'a>(
 
 /// Upstream `hasGlobalEffect` (`Data.lua:72-82`): a base modifier or a skill stat map entry of
 /// the effect has a `GlobalEffect` tag.
-fn has_global_effect(effect: &SkillDef) -> bool {
+#[must_use]
+pub fn has_global_effect(effect: &SkillDef) -> bool {
     effect.stat_sets.iter().any(|set| {
         set.base_mods
             .iter()

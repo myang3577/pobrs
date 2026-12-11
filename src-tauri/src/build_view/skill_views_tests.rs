@@ -37,7 +37,7 @@ fn gem_entry(
 ) -> serde_json::Value {
     json!({
         "id": id, "name": name, "granted_effect_id": granted,
-        "secondary_granted_effect_id": secondary, "additional_granted_effect_ids": [], "granted_effect_display_order": [],
+        "secondary_granted_effect_id": secondary, "additional_granted_effect_ids": [], "granted_effect_display_order": [], "listing": "listed",
         "is_support": is_support, "natural_max_level": 20,
         "req_str": 0, "req_dex": 0, "req_int": 100, "tags": []
     })

@@ -11,7 +11,7 @@ import { supportedBreakdownStatsForGame, withSidebar } from "./mock-build/stats"
 import { TREE_VERSIONS } from "./mock-build/passive/demo-tree";
 import { classesForGame } from "../header/game-metadata";
 import { compatibleSlotsForItem } from "../header/item-slots";
-import { demoSkillGroups } from "./mock-build/skill-groups";
+import { demoSkills } from "./mock-build/gems/choices";
 import { mockVisibleOptions } from "./mock-build/config/options";
 import { recalculate } from "./mock-stats";
 
@@ -190,7 +190,7 @@ function demoBuild(game: Game, evaluated: boolean): BuildView {
     notes: "Demo build notes.\nPassive points: 120",
     pantheon_major: null,
     pantheon_minor: null,
-    skills: demoSkillGroups(game, evaluated),
+    ...demoSkills(game, evaluated),
     full_dps_skills: [],
     non_finite_stats: {},
     stats: evaluated ? stats : {},
@@ -221,6 +221,7 @@ function blankBuild(game: Game, evaluated: boolean): BuildView {
     level_auto: true,
     mastery_effects: {},
     notes: "",
+    skill_choices: null,
     skills: [],
     // The demo anoint is on an amulet, and a blank build has no items.
     tree_annotations: {
