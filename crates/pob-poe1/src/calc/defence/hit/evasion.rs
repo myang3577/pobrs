@@ -73,13 +73,16 @@ pub(super) fn evade_chances(
         }
         (chance, chance, chance)
     } else {
-        rated_chances(env, out, detail)
+        let (evade, melee, projectile) = rated_chances(env, out, detail);
+        let split = (melee - projectile).abs() >= f64::EPSILON;
+        let shown = if split { "splitEvade" } else { "noSplitEvade" };
+        out.set_flag(shown, true);
+        (if split { evade } else { melee }, melee, projectile)
     };
     out.set("MeleeEvadeChance", melee);
     out.set("ProjectileEvadeChance", projectile);
-    let split = (melee - projectile).abs() >= f64::EPSILON;
-    let shown = if split { "splitEvade" } else { "noSplitEvade" };
-    out.set_flag(shown, true);
-    out.set("EvadeChance", if split { evade } else { melee });
-    out.set("AverageEvadeChance", (melee + projectile) / 4.0);
+    out.set("EvadeChance", evade);
+    if env.enemy.damage_type != "DamageOverTime" {
+        out.set("AverageEvadeChance", (melee + projectile) / 4.0);
+    }
 }

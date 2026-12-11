@@ -7,7 +7,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use pob_core::mod_db::{EvalConfig, Mod, ModStore, ModType, ModValue};
 
 use super::same_mod_params;
-use crate::calc::modlib::{scale_mod_in_place, skill_data_flag};
+use crate::calc::modlib::{scale_mod_with, skill_data_flag};
 use crate::calc::output::Poe1CalcOutput;
 use crate::calc::setup::{Env, set_enemy_condition};
 
@@ -113,7 +113,7 @@ impl CursePass {
             + env.enemy_db.sum(ModType::Inc, &on_self, &global);
         let more = skill_db.more(&["CurseEffect"], cfg) * env.enemy_db.more(&on_self, &global);
         let mut m = m.clone();
-        scale_mod_in_place(&mut m, (1.0 + inc / 100.0) * more);
+        scale_mod_with(&mut m, (1.0 + inc / 100.0) * more, &env.db.state);
         let curse = self.minion_curses.iter_mut().find(|c| c.name == name);
         if let Some(curse) = curse {
             curse.mods.push(m);
@@ -160,7 +160,7 @@ impl CursePass {
                 continue;
             }
             for m in &mut mods {
-                scale_mod_in_place(m, scale);
+                scale_mod_with(m, scale, &env.db.state);
             }
             let priority = priority(&name, src);
             self.curses.push(Curse {

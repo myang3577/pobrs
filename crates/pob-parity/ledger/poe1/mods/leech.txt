@@ -1,4 +1,0 @@
-poe1/mods/#% of Chaos Damage Leeched as Life
-poe1/mods/#% of Chaos Damage Leeched as Life during Effect
-poe1/mods/While a Pinnacle Atlas Boss is in your Presence, #% of Chaos Damage Leeched as Life
-poe1/mods/While a Unique Enemy is in your Presence, #% of Chaos Damage Leeched as Life

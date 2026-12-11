@@ -26,18 +26,18 @@ fn speed(
     action: f64,
     totem_action: Option<f64>,
     timing: &timing::Timing,
-) -> (f64, f64) {
+) -> (f64, Option<f64>) {
     let (cooldown, repeats) = (timing.cooldown, timing.repeats);
     if skill_data_flag(db, cfg, "fixedCastTime") {
         let time = skill.skill.cast_time.unwrap_or(1.0);
-        return (1.0 / time, 1.0 / time);
+        return (1.0 / time, None);
     }
     let inc = db.sum(ModType::Inc, &["Speed"], cfg);
     let more = db.more(&["Speed"], cfg);
     let rate = round((1.0 + inc / 100.0) * more * 100.0) / 100.0;
     let base_time = skill.base_time(db, cfg);
     if base_time <= 0.0 {
-        return (0.0, 0.0);
+        return (0.0, None);
     }
     let raw_rate = if skill.has_type("Warcry") {
         1.0 / timing::warcry::cast_time(db, cfg, action)
@@ -61,7 +61,7 @@ fn speed(
     if !skill.has_type("Channel") {
         final_speed = final_speed.min(SERVER_TICK_RATE * repeats);
     }
-    (final_speed, cast_rate)
+    (final_speed, Some(cast_rate))
 }
 
 /// Uses per second of an attack that alternates between both hands.
@@ -366,8 +366,13 @@ fn record_speed(
         (speed, time)
     } else {
         let (speed, rate) = speed(db, skill, cfg, action_speed, totem_action, timing);
-        timing::totems::apply_fire_once(skill, db, cfg, rate, out);
-        cast_rate = Some(rate);
+        if let Some(rate) = rate {
+            timing::totems::apply_fire_once(skill, db, cfg, rate, out);
+        }
+        if let Some(totem) = totem_action {
+            out.set("TotemActionSpeed", totem);
+        }
+        cast_rate = rate;
         (speed, if speed == 0.0 { 0.0 } else { 1.0 / speed })
     };
     out.set("Speed", skill_speed);

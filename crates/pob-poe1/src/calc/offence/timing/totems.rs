@@ -98,7 +98,6 @@ pub(in super::super) fn calculate(
             .db
             .sum(ModType::Inc, &["TotemActionSpeed"], &EvalConfig::default())
             / 100.0;
-    out.set("TotemActionSpeed", totem_action_speed);
     Some(totem_action_speed)
 }
 

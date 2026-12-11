@@ -7,7 +7,7 @@ use pob_core::mod_db::{EvalConfig, Mod, ModStore, ModTag, ModType};
 use super::super::gems::{GemEffect, GlobalEffectMeta};
 use super::super::merge_mods;
 use super::modifiers::resolve_player_tags;
-use crate::calc::modlib::{scale_mod_in_place, skill_data_num};
+use crate::calc::modlib::{scale_mod_with, skill_data_num};
 use crate::calc::setup::Env;
 
 const ENEMY_AURA_EFFECT: [&str; 2] = ["AuraEffect", "BuffEffect"];
@@ -69,17 +69,15 @@ impl DebuffPass {
         name: &str,
         mut m: Mod,
         meta: &GlobalEffectMeta,
-        skill_db: &dyn ModStore,
+        (player_db, skill_db): (&dyn ModStore, &dyn ModStore),
         cfg: &EvalConfig,
     ) {
         let (stacks, has_stack_source) = stack_count(skill_db, cfg, meta);
         if stacks <= 0.0 {
             return;
         }
-        scale_mod_in_place(
-            &mut m,
-            effect_scale(skill_db, cfg, &meta.effect_type) * stacks,
-        );
+        let scale = effect_scale(skill_db, cfg, &meta.effect_type) * stacks;
+        scale_mod_with(&mut m, scale, player_db.state());
         self.names.insert(name.replace(' ', ""));
         let mut mods = vec![m];
         if has_stack_source {
@@ -122,7 +120,7 @@ impl DebuffPass {
         if !unscalable {
             let inc = skill_db.sum(ModType::Inc, &ENEMY_AURA_EFFECT, cfg);
             let scale = (1.0 + inc / 100.0) * skill_db.more(&ENEMY_AURA_EFFECT, cfg);
-            scale_mod_in_place(&mut m, scale);
+            scale_mod_with(&mut m, scale, player_db.state());
         }
         merge_mods(&mut self.merged, name.to_owned(), vec![m]);
     }

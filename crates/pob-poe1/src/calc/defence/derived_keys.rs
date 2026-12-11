@@ -111,6 +111,9 @@ fn flasks(env: &Env<'_>, out: &mut Poe1CalcOutput) {
 
 /// `enemySkillTime` and `EHPSurvivalTime` (`CalcDefence.lua:2993`). Needs `TotalNumberOfHits`.
 pub(super) fn survival_time(env: &Env<'_>, out: &mut Poe1CalcOutput) {
+    if env.enemy.damage_type == "DamageOverTime" {
+        return;
+    }
     let cfg = cfg();
     let speed = env.enemy.skill_time_ms;
     let speed_inc = env.enemy_db.sum(ModType::Inc, &["Speed"], &cfg);

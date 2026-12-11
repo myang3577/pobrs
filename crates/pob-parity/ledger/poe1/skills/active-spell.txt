@@ -1,4 +1,2 @@
-poe1/skills/active/Dash
-poe1/skills/active/Quickstep
-poe1/skills/active/Temporal Rift
+# upstream error: its Full DPS uses the minion of the other skill of the gem
 poe1/skills/active/Vaal Summon Skeletons of Mages

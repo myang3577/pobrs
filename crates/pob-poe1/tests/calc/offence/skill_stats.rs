@@ -476,3 +476,23 @@ fn a_skill_with_critical_strike_chance_counts_as_having_crit_in_the_past_8_secon
     assert_eq!(never, plain);
     Ok(())
 }
+
+#[test]
+fn critical_strikes_without_damage_do_not_freeze() -> TestResult {
+    let freezes = |lines: &'static [&'static str]| -> Result<bool, Box<dyn std::error::Error>> {
+        let spec = Spec {
+            gear: &rusted_sword(),
+            skill: true,
+            nodes: &[2],
+            ..Spec::default()
+        };
+        let out = run(&spec, &[START_NODE, Node(2, "Lines", "normal", lines)])?;
+        Ok(out.stats.contains_key("FreezeDurationMod"))
+    };
+    assert!(freezes(&["Adds 100 to 100 Cold Damage"])?);
+    assert!(!freezes(&[
+        "Adds 100 to 100 Cold Damage",
+        "Critical Strikes deal no Damage",
+    ])?);
+    Ok(())
+}

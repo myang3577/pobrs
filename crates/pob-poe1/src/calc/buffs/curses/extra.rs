@@ -2,13 +2,13 @@
 
 use std::collections::BTreeMap;
 
-use pob_core::mod_db::{EvalConfig, Mod, ModStore, ModType, ModValue};
+use pob_core::mod_db::{EvalConfig, Mod, ModStore, ModType, ModValue, StoreState};
 
 use super::{CURSE_PRIORITY, Curse, CursePass, table_value};
 use crate::calc::buffs::gems::level_stats;
 use crate::calc::buffs::stat_map::stat_map_entries;
 use crate::calc::buffs::supports::granted_effect;
-use crate::calc::modlib::scale_mod_in_place;
+use crate::calc::modlib::scale_mod_with;
 use crate::calc::setup::Env;
 use crate::calc::setup::granted_skills::entry_skill;
 
@@ -90,7 +90,7 @@ pub(in crate::calc::buffs) fn collect(env: &mut Env<'_>, pass: &mut CursePass) {
             let scale = (1.0 + inc / 100.0) * env.enemy_db.more(&["CurseEffectOnSelf"], &cfg);
             pass.curses.push(Curse {
                 priority: table_value(&CURSE_PRIORITY, &curse.name),
-                mods: scaled(curse.mods, scale),
+                mods: scaled(curse.mods, scale, &env.db.state),
                 name: curse.name,
                 is_mark: false,
                 ignore_hex_limit: false,
@@ -121,14 +121,28 @@ fn curse_player(env: &mut Env<'_>, curse: ExtraCurse) {
     let inc = inc + env.db.sum(ModType::Inc, &["CurseEffectOnSelf"], &cfg);
     let more = more * env.db.more(&["CurseEffectOnSelf"], &cfg);
     let scale = ((1.0 + inc / 100.0) * more).max(0.0);
-    for m in scaled(curse.mods, scale) {
+    for m in scaled(curse.mods, scale, &env.db.state) {
         env.db.add_mod(m);
     }
 }
 
-fn scaled(mut mods: Vec<Mod>, scale: f64) -> Vec<Mod> {
+fn scaled(mut mods: Vec<Mod>, scale: f64, state: &StoreState<'_>) -> Vec<Mod> {
     for m in &mut mods {
-        scale_mod_in_place(m, scale);
+        scale_mod_with(m, scale, state);
     }
     mods
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_effect_of_a_curse_keeps_the_places_of_precise_modifiers() {
+        let mut state = StoreState::default();
+        state.set_high_precision_mod("SelfCritChance", ModType::Base, 2);
+        let mods = vec![Mod::number("SelfCritChance", ModType::Base, 1.5)];
+        let mods = scaled(mods, 1.5, &state);
+        assert_eq!(mods[0].value, ModValue::Number(2.25));
+    }
 }

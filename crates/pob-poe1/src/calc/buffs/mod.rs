@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 
 use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModTag, ModType, ModValue};
 
-use crate::calc::modlib::scale_mod_in_place;
+use crate::calc::modlib::scale_mod_with;
 use crate::calc::output::Poe1CalcOutput;
 use crate::calc::setup::Env;
 
@@ -225,7 +225,7 @@ pub(super) fn apply_extra_auras(env: &mut Env<'_>) {
         if only_allies {
             continue;
         }
-        scale_mod_in_place(&mut inner, scale);
+        scale_mod_with(&mut inner, scale, &env.db.state);
         added.push(inner);
         if !not_buff {
             buff_count += 1.0;

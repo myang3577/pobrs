@@ -74,3 +74,21 @@ fn attacks_of_different_kinds_can_have_their_own_evade_chance() -> TestResult {
     assert_eq!(split.flags.get("splitEvade"), Some(&true));
     Ok(())
 }
+
+#[test]
+fn a_fixed_evade_chance_does_not_depend_on_the_type_of_attack() -> TestResult {
+    let out = stats(&["Cannot Evade Enemy Attacks"], &[])?;
+    assert_eq!(out.stat("EvadeChance"), 0.0);
+    assert!(!out.flags.contains_key("noSplitEvade"));
+    Ok(())
+}
+
+#[test]
+fn an_enemy_that_deals_damage_over_time_does_not_hit() -> TestResult {
+    let config = r#"<Input name="enemyDamageType" string="DamageOverTime"/>"#;
+    let out = stats(&[], &[config])?;
+    for stat in ["AverageEvadeChance", "enemySkillTime", "EHPSurvivalTime"] {
+        assert!(!out.stats.contains_key(stat), "{stat}");
+    }
+    Ok(())
+}

@@ -172,7 +172,10 @@ pub(super) fn max_hit_for_type(
     if part_min.is_infinite() {
         return f64::INFINITY;
     }
-    let enemy_mult = info[from_idx].enemy_damage_mult.max(f64::EPSILON);
+    let enemy_mult = info[from_idx].enemy_damage_mult;
+    if enemy_mult <= 0.0 {
+        return f64::INFINITY;
+    }
     let final_hit = if use_smoothing {
         smooth_max_hit(part_min, from_idx, shift_table, info, spec, dr_max)
     } else {

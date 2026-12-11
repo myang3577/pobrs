@@ -204,7 +204,8 @@ impl BuffPass {
             return;
         }
         if matches!(meta.effect_type.as_str(), "Debuff" | "AuraDebuff") {
-            self.debuffs.add(buff_name, m, meta, skill_db, cfg);
+            let stores = (player_db.as_dyn(), skill_db.as_dyn());
+            self.debuffs.add(buff_name, m, meta, stores, cfg);
             return;
         }
         if meta.effect_type == "Warcry" {

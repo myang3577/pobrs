@@ -17,7 +17,7 @@ use super::{
 use crate::calc::buffs::auras::skill_disabled;
 use crate::calc::buffs::{buff_effect_scale, decode_aura_entry};
 use crate::calc::gear::{self, SlotItem};
-use crate::calc::modlib::scale_mod_in_place;
+use crate::calc::modlib::scale_mod_with;
 use crate::calc::offence::skill::group_active_skills;
 use crate::calc::setup::{Env, socket_color_mods};
 use crate::item::ParsedItem;
@@ -190,7 +190,7 @@ impl Guardian {
             let scale = buff_effect_scale(env);
             for (m, _) in &auras {
                 let mut m = m.clone();
-                scale_mod_in_place(&mut m, scale);
+                scale_mod_with(&mut m, scale, &env.db.state);
                 env.db.add_mod(m);
             }
         }
