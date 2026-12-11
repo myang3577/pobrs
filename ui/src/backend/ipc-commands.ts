@@ -9,6 +9,7 @@ import type {
   ClusterJewelCraftSpec,
   IpcClient,
   ItemCraftPatch,
+  NodeDiffPreview,
   PickRequest,
   PowerStat,
   RankAnointsInput,
@@ -27,6 +28,7 @@ import {
 } from "./validate/build-view";
 import { parseTimelessFinderCatalog, parseTimelessSeedSearchResult } from "./validate/timeless";
 import type { SkillCommands } from "./types/gems";
+import type { TreeChoiceCommands } from "./types/tree";
 import { parseGemTooltip } from "./validate/gems";
 import { parseTreeSpecDiff } from "./validate/compare";
 
@@ -44,13 +46,23 @@ type PassiveCommands = Pick<
   | "exportActiveTreeUrl"
   | "findTimelessSeeds"
   | "importTreeUrl"
-  | "previewMasteryEffect"
+  | "moveTreeSpec"
   | "previewNodeToggle"
   | "previewNodesAllocation"
   | "rankAnoints"
   | "resetTree"
   | "timelessFinderCatalog"
   | "togglePassiveNode"
+>;
+
+type TreeChoiceIpcCommands = Pick<
+  IpcClient,
+  | "changeClass"
+  | "previewMasteryEffect"
+  | "setMasteryEffect"
+  | "setSecondaryAscendancy"
+  | "setTreeJewel"
+  | keyof TreeChoiceCommands
 >;
 
 function createPassiveCommands(invoke: Invoke, edit: EditCommand): PassiveCommands {
@@ -75,12 +87,8 @@ function createPassiveCommands(invoke: Invoke, edit: EditCommand): PassiveComman
         await invoke("find_timeless_seeds", { request }),
         "find_timeless_seeds",
       ),
-    importTreeUrl: async (url: string) => edit("import_tree_url", { url }),
-    previewMasteryEffect: async (nodeId: number, effectId: number) =>
-      parseNodeDiffPreview(
-        await invoke("preview_mastery_effect", { effectId, nodeId }),
-        "preview_mastery_effect",
-      ),
+    importTreeUrl: async (url: string, title: string) => edit("import_tree_url", { title, url }),
+    moveTreeSpec: async (from: number, to: number) => edit("move_tree_spec", { from, to }),
     previewNodeToggle: async (nodeId: number, weaponSet: AllocMode) =>
       parseNodeDiffPreview(
         await invoke("preview_node_toggle", { nodeId, weaponSet }),
@@ -104,6 +112,45 @@ function createPassiveCommands(invoke: Invoke, edit: EditCommand): PassiveComman
       ),
     togglePassiveNode: async (nodeId: number, weaponSet: AllocMode) =>
       edit("toggle_passive_node", { nodeId, weaponSet }),
+  };
+}
+
+type TreeChoicePayload = Readonly<Record<string, unknown>> & { readonly kind: string };
+
+/** The choices on passive tree nodes. */
+function createTreeChoiceCommands(invoke: Invoke, edit: EditCommand): TreeChoiceIpcCommands {
+  async function choose(choice: TreeChoicePayload): Promise<BuildView> {
+    return edit("make_tree_choice", { choice });
+  }
+  async function preview(choice: TreeChoicePayload): Promise<NodeDiffPreview> {
+    return parseNodeDiffPreview(
+      await invoke("preview_tree_choice", { choice }),
+      "preview_tree_choice",
+    );
+  }
+  return {
+    changeClass: async ({ ascendancyName, className, connect, nodeId }) =>
+      choose({
+        ascendancy_name: ascendancyName,
+        class_name: className,
+        connect,
+        kind: "class",
+        node_id: nodeId,
+      }),
+    previewMasteryEffect: async (nodeId, effectId) =>
+      preview({ effect_id: effectId, kind: "mastery", node_id: nodeId }),
+    previewNodeTattoo: async (nodeId, name) => preview({ kind: "tattoo", name, node_id: nodeId }),
+    removeAllTattoos: async () => choose({ kind: "remove_all_tattoos" }),
+    setMasteryEffect: async (nodeId, effectId) =>
+      choose({ effect_id: effectId, kind: "mastery", node_id: nodeId }),
+    setNodeAttribute: async (nodeId, attribute) =>
+      choose({ attribute, kind: "node_attribute", node_id: nodeId }),
+    setNodeTattoo: async (nodeId, name) => choose({ kind: "tattoo", name, node_id: nodeId }),
+    setPathAttribute: async (attribute) => choose({ attribute, kind: "path_attribute" }),
+    setSecondaryAscendancy: async (id, nodeId) =>
+      choose({ id, kind: "secondary_ascendancy", node_id: nodeId }),
+    setTreeJewel: async (nodeId, itemId) =>
+      choose({ item_id: itemId, kind: "jewel", node_id: nodeId }),
   };
 }
 
@@ -221,5 +268,11 @@ function createSkillCommands(invoke: Invoke, edit: EditCommand): SkillCommands {
   };
 }
 
-export { createItemCommands, createPassiveCommands, createSkillCommands, invokeDialog };
+export {
+  createItemCommands,
+  createPassiveCommands,
+  createSkillCommands,
+  createTreeChoiceCommands,
+  invokeDialog,
+};
 export type { Invoke };

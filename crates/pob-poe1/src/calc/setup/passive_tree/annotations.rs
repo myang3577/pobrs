@@ -2,20 +2,24 @@
 //! radii.
 
 use std::cell::OnceCell;
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashSet};
 
-use pob_core::build_xml::BuildDocument;
-use pob_core::tree_annotations::{AnointedNode, JewelRadiusHighlight, PassiveTreeAnnotations};
+use pob_core::build_xml::{BuildDocument, TreeSpec};
+use pob_core::mod_db::Mod;
+use pob_core::tree_annotations::{
+    AnointedNode, ClassStartPath, JewelRadiusHighlight, PassiveTreeAnnotations,
+};
 use pob_data_gen::game_data::GameDataBundle;
-use pob_data_gen::tree::PassiveTreeData;
+use pob_data_gen::tree::{NodeKind, PassiveTreeData};
 
-use super::super::items::usable_items;
+use super::super::items::{split_personality_sockets, usable_items};
 use super::super::{active_spec, find_class};
 use super::radius_geometry::{TreeGeometry, jewel_ring};
 use super::timeless::Conquests;
-use crate::calc::cluster::class_start_id;
+use crate::calc::cluster::{class_start_id, path_to_class_start, subgraph_links};
 use crate::calc::config::Config;
 use crate::calc::error::CalcError;
+use crate::calc::gear::SlotItem;
 use crate::calc::{cluster, gear};
 use crate::item::ParsedItem;
 
@@ -60,12 +64,51 @@ pub fn passive_tree_annotations(
     Ok(PassiveTreeAnnotations {
         anointed_nodes,
         timeless_nodes: conquests.annotations(data, tree, spec),
+        class_start_paths: class_start
+            .map_or_default(|start| class_start_paths(tree, spec, start, &items)),
         jewel_radii: jewel_radii(
             &jewels,
             tree,
             geometry.get_or_init(|| TreeGeometry::new(tree)),
         ),
     })
+}
+
+/// Paths from the allocated jewel sockets of `spec` to the class start `start`, by socket id.
+fn class_start_paths(
+    tree: &PassiveTreeData,
+    spec: &TreeSpec,
+    start: u32,
+    items: &[(SlotItem, ParsedItem, Vec<Mod>)],
+) -> Vec<ClassStartPath> {
+    let allocated: HashSet<u32> = spec.nodes.iter().copied().collect();
+    let links = subgraph_links(items);
+    let scaled = split_personality_sockets(items);
+    let sockets: BTreeSet<u32> = spec
+        .nodes
+        .iter()
+        .copied()
+        .filter(|id| {
+            let is_tree_socket = tree
+                .node(*id)
+                .is_some_and(|node| node.kind == NodeKind::JewelSocket);
+            is_tree_socket || spec.sockets.contains_key(id)
+        })
+        .collect();
+    sockets
+        .into_iter()
+        .filter_map(|socket_id| {
+            let mut nodes = path_to_class_start(tree, &links, &allocated, start, socket_id)?;
+            let distance = u32::try_from(nodes.len() - 1).ok()?;
+            nodes.push(start);
+            Some(ClassStartPath {
+                socket_id,
+                distance,
+                scales_jewel: scaled.contains(&socket_id),
+                nodes,
+            })
+        })
+        .collect()
 }
 
 /// Radius rings of the `jewels` in allocated sockets that have a radius. The jewels come in

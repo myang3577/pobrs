@@ -9,6 +9,7 @@ const COMMAND = "get_build_view";
 
 const ANNOTATIONS = {
   anointed_nodes: [{ name: "Heavy Buffer", node_id: 15, source: "Glyph Charm" }],
+  class_start_paths: [{ distance: 2, nodes: [10, 12, 14, 1], scales_jewel: true, socket_id: 10 }],
   jewel_radii: [
     {
       affected_nodes: [11, 15],

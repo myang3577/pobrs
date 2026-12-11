@@ -19,6 +19,8 @@ mod edit;
 mod export_tests;
 mod gems;
 mod header;
+#[cfg(test)]
+mod header_tests;
 mod history;
 mod items;
 mod jewels;
@@ -54,14 +56,15 @@ pub use jewels::{
 };
 pub(crate) use passive::is_start_node;
 pub use passive::{
-    AnointRankEntry, AnointRankResult, AnointRankingBatch, AnointRankingSnapshot, NodePowerBatch,
-    NodePowerEntry, NodePowerResult, NodePowerSnapshot, PowerStat, anoint_ranking_workers,
-    node_power_workers, rank_anoints,
+    AnointRankEntry, AnointRankResult, AnointRankingBatch, AnointRankingSnapshot, ClassChange,
+    NodePowerBatch, NodePowerEntry, NodePowerResult, NodePowerSnapshot, PassiveAttribute,
+    PowerStat, accepts_tattoos, anoint_ranking_workers, is_attribute_node, node_power_workers,
+    node_tattoos, rank_anoints,
 };
 use passive::{AnointRankingCache, NodePowerCache};
 pub use sets::{LoadoutSelection, SetKind, set_display_title};
 
-use crate::evaluate::active_spec;
+use crate::evaluate::{active_spec, evaluate_with_auto_level};
 use crate::{
     AllocationCounts, AppError, BuildSummary, GameBundle, UnifiedCalcOutput, allocation_counts,
     evaluate_build, import_build_input,
@@ -117,6 +120,8 @@ pub struct AppState {
     /// Count of active build and game data changes. A node power or support ranking result of
     /// an older revision is stale.
     revision: u64,
+    /// Attribute of newly allocated `PoE` 2 attribute nodes.
+    path_attribute: PassiveAttribute,
     node_power_cache: NodePowerCache,
     anoint_ranking_cache: AnointRankingCache,
     support_ranking_cache: SupportRankingCache,
@@ -201,6 +206,7 @@ impl AppState {
             history: History::new(),
             build_generation: 0,
             revision: 0,
+            path_attribute: PassiveAttribute::Strength,
             node_power_cache: NodePowerCache::new(),
             anoint_ranking_cache: AnointRankingCache::new(),
             support_ranking_cache: SupportRankingCache::new(),
@@ -356,10 +362,10 @@ impl AppState {
     /// Returns an error if the input cannot be imported or calculated. The active build and game
     /// stay unchanged in that case.
     pub fn import_build(&mut self, input: &str) -> Result<BuildImport, AppError> {
-        let doc = import_build_input(input)?;
+        let mut doc = import_build_input(input)?;
         let output = self
             .bundle(doc.game)
-            .map(|bundle| evaluate_build(&doc, bundle))
+            .map(|bundle| evaluate_with_auto_level(&mut doc, bundle))
             .transpose()?;
         let summary = BuildSummary::from_document(&doc);
         self.replace_build(doc, summary.clone());
@@ -377,6 +383,7 @@ impl AppState {
         self.history.clear();
         self.history.mark_clean(&doc);
         self.build = Some((doc, summary));
+        self.path_attribute = PassiveAttribute::default();
         self.build_generation = self.build_generation.wrapping_add(1);
         self.invalidate_eval_caches();
     }

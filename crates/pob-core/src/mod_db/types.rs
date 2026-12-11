@@ -116,6 +116,14 @@ pub struct Mod {
 }
 
 impl Mod {
+    /// Creates a number modifier of source `Base` that applies while the actor has `condition`.
+    #[must_use]
+    pub fn while_condition(name: &str, mod_type: ModType, value: f64, condition: &str) -> Self {
+        Self::number(name, mod_type, value)
+            .with_source("Base")
+            .with_tag(ModTag::condition(condition))
+    }
+
     /// Creates a modifier with no flags, source, or tags.
     #[must_use]
     pub fn new(name: &str, mod_type: ModType, value: ModValue) -> Self {

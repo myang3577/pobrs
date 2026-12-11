@@ -36,6 +36,10 @@ const BY_ID = new Map(NODES.map((entry) => [entry.id, entry]));
 
 const ANNOTATIONS: PassiveTreeAnnotations = {
   anointed_nodes: [{ name: "Node 2", node_id: 2, source: "Glyph Charm" }],
+  class_start_paths: [
+    { distance: 1, nodes: [1, 2, 3], scales_jewel: true, socket_id: 1 },
+    { distance: 4, nodes: [8, 9], scales_jewel: false, socket_id: 8 },
+  ],
   jewel_radii: [
     {
       affected_nodes: [3],
@@ -91,6 +95,12 @@ describe(indexAnnotations, () => {
     expect(index.radiusNodes.get(1)).toStrictEqual([3]);
     expect(indexAnnotations()).toBe(NO_ANNOTATIONS);
   });
+
+  it("looks up the socket distances and the Split Personality path", () => {
+    const index = indexAnnotations(ANNOTATIONS);
+    expect(index.startDistance.get(8)).toBe(4);
+    expect([...index.classStartNodes]).toStrictEqual([1, 2, 3]);
+  });
 });
 
 describe(drawAnnotations, () => {
@@ -103,6 +113,10 @@ describe(drawAnnotations, () => {
 
   it("draws a teal halo on a PoE 2 instilled node", () => {
     expect(ringsIn(draw("poe2"), ANNOTATION_COLORS.instilled)).toStrictEqual([300]);
+  });
+
+  it("rings the nodes between a Split Personality socket and the class start", () => {
+    expect(ringsIn(draw("poe1"), ANNOTATION_COLORS.classStartPath)).toStrictEqual([200, 300, 400]);
   });
 
   it("marks a node that a timeless jewel changes", () => {

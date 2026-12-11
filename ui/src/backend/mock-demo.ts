@@ -4,27 +4,16 @@
 // Indexes, zero, one, and geometry or format values read clearer as literals.
 /* oxlint-disable eslint/no-magic-numbers */
 
-// Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
-/* oxlint-disable typescript/prefer-readonly-parameter-types */
-
-import { BLANK_SETS, DEMO_SETS } from "./mock-build/sets";
-import type {
-  BuildView,
-  Game,
-  MasteryEffectView,
-  StatMap,
-  TreeGraphView,
-  TreeNodeKind,
-} from "./types";
+import { BLANK_SETS, DEMO_SETS, EMPTY_TREE_COUNTS } from "./mock-build/sets";
+import type { BuildView, Game, StatMap } from "./types";
 import { parseMockItemControls, parseMockItemCraftState } from "./mock-build/item-controls";
-import { EMPTY_TREE_COUNTS } from "./mock-build/sets/snapshots";
+import { TREE_VERSIONS } from "./mock-build/passive/demo-tree";
+import { classesForGame } from "../header/game-metadata";
 import { compatibleSlotsForItem } from "../header/item-slots";
 import { demoSkillGroups } from "./mock-build/skill-groups";
 import { mockVisibleOptions } from "./mock-build/config/options";
 import { recalculate } from "./mock-stats";
 import { supportedBreakdownStatsForGame } from "./mock-build/breakdown";
-
-const TREE_VERSIONS: Readonly<Record<Game, string>> = { poe1: "3_30", poe2: "0_5" };
 
 const BASE_STATS: StatMap = {
   AccuracyHitChance: 95,
@@ -72,18 +61,6 @@ const GAME_STATS: Readonly<Record<Game, StatMap>> = {
   poe2: { DeflectChance: 12, SpellSuppressionChance: 0, Spirit: 100, SpiritUnreserved: 40 },
 };
 
-const TREE_KINDS: readonly TreeNodeKind[] = [
-  "start",
-  "normal",
-  "normal",
-  "notable",
-  "normal",
-  "keystone",
-  "normal",
-  "socket",
-  "mastery",
-];
-
 const CLASSES: Readonly<Record<Game, readonly [string, string]>> = {
   poe1: ["Marauder", "Juggernaut"],
   poe2: ["Sorceress", "Stormweaver"],
@@ -108,46 +85,6 @@ const DEMO_JEWELS: BuildView["jewel_items"] = [
     title: "Doom Glint — Crimson Jewel",
   },
 ];
-
-const DEMO_MASTERY_EFFECTS: readonly MasteryEffectView[] = [
-  { id: 901, stats: ["+50 to maximum Life"] },
-  { id: 902, stats: ["+30 to Strength"] },
-];
-
-/** A small ring of nodes. The real tree has thousands. */
-function demoTree(game: Game): TreeGraphView {
-  const nodes = TREE_KINDS.map((kind, index) => {
-    const angle = (index / TREE_KINDS.length) * Math.PI * 2;
-    return {
-      // The last node stands in for an ascendancy node.
-      ascendancy: index === TREE_KINDS.length - 1,
-      ascendancy_name: index === TREE_KINDS.length - 1 ? "Juggernaut" : null,
-      id: index + 1,
-      kind,
-      mastery_effects: game === "poe1" && kind === "mastery" ? DEMO_MASTERY_EFFECTS : [],
-      name: `${kind} ${index + 1}`,
-      stats: [`${kind} stat line`],
-      x: Math.round(Math.cos(angle) * 400),
-      y: Math.round(Math.sin(angle) * 400),
-    };
-  });
-  const edges = nodes.map((node, index): readonly [number, number] => [
-    node.id,
-    nodes[(index + 1) % nodes.length]?.id ?? node.id,
-  ]);
-  // The ring is one orbit around the origin. The ascendancy node joins by straight lines.
-  const ringNodes = new Set(nodes.filter((node) => !node.ascendancy).map((node) => node.id));
-  const arcs = edges
-    .filter(([from, to]) => ringNodes.has(from) && ringNodes.has(to))
-    .map(([from, to]) => ({
-      from: Math.min(from, to),
-      radius: 400,
-      to: Math.max(from, to),
-      x: 0,
-      y: 0,
-    }));
-  return { arcs, edges, nodes, version: TREE_VERSIONS[game] };
-}
 
 function demoAllItems(game: Game): BuildView["all_items"] {
   const ringRaw = "Rarity: RARE\nDoom Bite\nSteel Ring\n+10 to Strength";
@@ -189,7 +126,7 @@ function demoAllItems(game: Game): BuildView["all_items"] {
 function demoTreeAnnotations(game: Game, evaluated: boolean): BuildView["tree_annotations"] {
   const source = game === "poe1" ? "Glyph Charm, Onyx Amulet" : "Glyph Charm";
   const anointed = evaluated ? [{ node_id: 4, name: "notable 4", source }] : [];
-  return { anointed_nodes: anointed, timeless_nodes: [], jewel_radii: [] };
+  return { anointed_nodes: anointed, class_start_paths: [], timeless_nodes: [], jewel_radii: [] };
 }
 
 function demoBuild(game: Game, evaluated: boolean): BuildView {
@@ -242,9 +179,14 @@ function demoBuild(game: Game, evaluated: boolean): BuildView {
         ),
       },
     ],
+    connected_classes: [className],
     level: 90,
+    level_auto: false,
+    secondary_ascendancy: 0,
     main_socket_group: 1,
     mastery_effects: {},
+    node_overrides: [],
+    path_attribute: "strength",
     notes: "Demo build notes.\nPassive points: 120",
     pantheon_major: null,
     pantheon_minor: null,
@@ -274,16 +216,24 @@ function blankBuild(game: Game, evaluated: boolean): BuildView {
     all_items: [],
     items: [],
     jewel_items: [],
+    connected_classes: classesForGame(game).map((entry) => entry.name),
     level: 1,
+    level_auto: true,
     mastery_effects: {},
     notes: "",
     skills: [],
     // The demo anoint is on an amulet, and a blank build has no items.
-    tree_annotations: { anointed_nodes: [], jewel_radii: [], timeless_nodes: [] },
+    tree_annotations: {
+      anointed_nodes: [],
+      class_start_paths: [],
+      jewel_radii: [],
+      timeless_nodes: [],
+    },
     ...BLANK_SETS,
   };
   return recalculate(blank, { ...BASE_STATS, ...GAME_STATS[game] });
 }
 
-export { BASE_STATS, GAME_STATS, TREE_VERSIONS, blankBuild, demoBuild, demoTree };
+export { BASE_STATS, GAME_STATS, blankBuild, demoBuild };
+export { TREE_VERSIONS, demoTree } from "./mock-build/passive/demo-tree";
 export { mockConfigOptions } from "./mock-build/config/options";

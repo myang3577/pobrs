@@ -215,7 +215,8 @@ fn poe2_tree_url_import_and_export_refresh_spirit_and_class() -> TestResult {
         nodes: vec![21],
         ..TreeSpec::default()
     };
-    let output = state.import_tree_url(&encode_tree_url(&monk)?)?;
+    state.import_tree_url(&encode_tree_url(&monk)?, "Monk".to_owned())?;
+    let output = state.evaluate_active_build()?.ok_or("no output")?;
     let doc = state.active_build().ok_or("missing build")?;
     assert_eq!(doc.meta.class_name.as_deref(), Some("Monk"));
     assert_eq!(doc.meta.ascend_class_name.as_deref(), Some("Invoker"));

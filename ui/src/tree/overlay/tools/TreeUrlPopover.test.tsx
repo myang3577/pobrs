@@ -13,7 +13,7 @@ async function resolveImportOk(): Promise<undefined> {
 }
 
 async function openPopover(
-  onImportUrl: (url: string) => Promise<string | undefined>,
+  onImportUrl: (url: string, title: string) => Promise<string | undefined>,
 ): Promise<void> {
   const onExportUrl = vi.fn<() => Promise<string>>().mockResolvedValue(SAMPLE_URL);
   render(<TreeUrlPopover buildRevision={1} onExportUrl={onExportUrl} onImportUrl={onImportUrl} />);
@@ -40,6 +40,7 @@ async function clickCopy(): Promise<void> {
 }
 
 async function submitImport(url: string): Promise<void> {
+  fireEvent.change(screen.getByLabelText("New tree name"), { target: { value: " Plan " } });
   fireEvent.change(screen.getByLabelText("Import tree URL"), { target: { value: url } });
   await act(async () => {
     fireEvent.click(screen.getByRole("button", { name: "Import" }));
@@ -52,7 +53,7 @@ describe(TreeUrlPopover, () => {
     const writeText = vi.fn<(text: string) => Promise<void>>().mockResolvedValue();
     stubClipboard(writeText);
     const onImportUrl = vi
-      .fn<(url: string) => Promise<string | undefined>>()
+      .fn<(url: string, title: string) => Promise<string | undefined>>()
       .mockImplementation(resolveImportOk);
 
     await openPopover(onImportUrl);
@@ -64,25 +65,29 @@ describe(TreeUrlPopover, () => {
 
   it("imports a valid passive tree URL and shows status", async () => {
     const onImportUrl = vi
-      .fn<(url: string) => Promise<string | undefined>>()
+      .fn<(url: string, title: string) => Promise<string | undefined>>()
       .mockImplementation(resolveImportOk);
 
     await openPopover(onImportUrl);
     await submitImport(SAMPLE_URL);
 
-    expect(onImportUrl).toHaveBeenCalledWith(SAMPLE_URL);
-    expect(screen.getByRole("status").textContent).toContain("Imported passive tree URL.");
+    expect(onImportUrl).toHaveBeenCalledWith(SAMPLE_URL, "Plan");
+    expect(screen.getByRole("status").textContent).toContain(
+      "Imported passive tree URL as a new tree spec.",
+    );
   });
 
   it("displays an inline error on empty or invalid tree URL import", async () => {
     const onImportUrl = vi
-      .fn<(url: string) => Promise<string | undefined>>()
+      .fn<(url: string, title: string) => Promise<string | undefined>>()
       .mockResolvedValue("invalid passive skill tree URL");
 
     await openPopover(onImportUrl);
 
     fireEvent.click(screen.getByRole("button", { name: "Import" }));
-    expect(screen.getByRole("alert").textContent).toContain("Enter a passive skill tree URL.");
+    expect(screen.getByRole("alert").textContent).toContain(
+      "Enter a name and a passive skill tree URL.",
+    );
     expect(onImportUrl).not.toHaveBeenCalled();
 
     await submitImport("https://example.com/bad");
@@ -94,7 +99,7 @@ describe(TreeUrlPopover, () => {
       .fn<(text: string) => Promise<void>>()
       .mockRejectedValue(new Error("denied"));
     stubClipboard(writeText);
-    await openPopover(vi.fn<(url: string) => Promise<string | undefined>>());
+    await openPopover(vi.fn<(url: string, title: string) => Promise<string | undefined>>());
 
     await clickCopy();
     expect(writeText).toHaveBeenCalledWith(SAMPLE_URL);
@@ -113,7 +118,7 @@ describe(TreeUrlPopover, () => {
       .fn<() => Promise<string>>()
       .mockResolvedValueOnce(SAMPLE_URL)
       .mockReturnValueOnce(refetch.promise);
-    const onImportUrl = vi.fn<(url: string) => Promise<string | undefined>>();
+    const onImportUrl = vi.fn<(url: string, title: string) => Promise<string | undefined>>();
     const { rerender } = render(
       <TreeUrlPopover buildRevision={1} onExportUrl={onExportUrl} onImportUrl={onImportUrl} />,
     );

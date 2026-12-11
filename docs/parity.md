@@ -294,3 +294,20 @@ this way:
 
 Legacy version 0 to 4 URLs with an odd trailing byte decode like upstream
 `AllocateDecodedNodes`: the last byte is ignored.
+
+## Passive Tree Choice Divergences
+
+The choices on the passive tree follow upstream `PassiveTreeView.lua`, `TreeTab.lua`, and
+`PassiveSpec.lua`, except for these differences:
+
+- **Attribute preview**: A hover preview and the node power of a path use the attribute that the
+  allocation gives to its `PoE` 2 attribute nodes. Upstream calculates these nodes without an
+  attribute.
+- **Promoted path**: When a main tree path promotes allocated weapon set nodes, its attribute nodes
+  keep their attribute. Upstream gives them the last chosen attribute.
+- **Connect Path**: The path goes to the largest group of nodes that hangs together without the old
+  class start. Upstream goes to the nearest node, and can lose almost the whole tree.
+- **Class start**: A click on a `PoE` 1 class start selects its class. Upstream has no click there.
+- **Unnamed tattoo**: The `TattooPassives.lua` entry without a name is not exported.
+- **Tree URL version**: A tree URL with a version that is not loaded is an error, and a URL without
+  a version uses the version of the active tree spec. Upstream uses the latest version for both.

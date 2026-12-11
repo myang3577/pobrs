@@ -4,24 +4,19 @@ use pob_core::mod_db::{
     EvalConfig, Mod, ModDB, ModFlags, ModStore, ModTag, ModType, ModValue, MultiplierTag,
 };
 
-fn while_condition(name: &str, kind: ModType, value: f64, condition: &str) -> Mod {
-    Mod::number(name, kind, value)
-        .with_source("Base")
-        .with_tag(ModTag::condition(condition))
-}
-
 /// Adds the effects of the conditions of an actor.
 pub(in crate::calc) fn add_effects(db: &mut ModDB<'_>) {
     db.add_list(&[
-        while_condition("MovementSpeed", ModType::Inc, -30.0, "Maimed"),
-        while_condition("Evasion", ModType::Inc, -15.0, "Maimed"),
-        while_condition("MovementSpeed", ModType::Inc, -30.0, "Hindered"),
-        while_condition("DamageTaken", ModType::Inc, 10.0, "Intimidated"),
-        while_condition("Damage", ModType::Inc, -10.0, "Intimidated"),
-        while_condition("DamageTaken", ModType::Inc, 10.0, "Unnerved").with_flags(ModFlags::SPELL),
-        while_condition("Damage", ModType::More, -10.0, "Debilitated"),
-        while_condition("PhysicalDamageReduction", ModType::Base, -15.0, "Crushed"),
-        while_condition("HeavyStunBuildup", ModType::More, 50.0, "Dazed"),
+        Mod::while_condition("MovementSpeed", ModType::Inc, -30.0, "Maimed"),
+        Mod::while_condition("Evasion", ModType::Inc, -15.0, "Maimed"),
+        Mod::while_condition("MovementSpeed", ModType::Inc, -30.0, "Hindered"),
+        Mod::while_condition("DamageTaken", ModType::Inc, 10.0, "Intimidated"),
+        Mod::while_condition("Damage", ModType::Inc, -10.0, "Intimidated"),
+        Mod::while_condition("DamageTaken", ModType::Inc, 10.0, "Unnerved")
+            .with_flags(ModFlags::SPELL),
+        Mod::while_condition("Damage", ModType::More, -10.0, "Debilitated"),
+        Mod::while_condition("PhysicalDamageReduction", ModType::Base, -15.0, "Crushed"),
+        Mod::while_condition("HeavyStunBuildup", ModType::More, 50.0, "Dazed"),
         Mod::flag("Blind")
             .with_source("Base")
             .with_tag(ModTag::condition("Blinded")),

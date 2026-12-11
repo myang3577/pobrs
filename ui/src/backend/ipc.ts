@@ -28,6 +28,7 @@ import {
   createItemCommands,
   createPassiveCommands,
   createSkillCommands,
+  createTreeChoiceCommands,
   invokeDialog,
 } from "./ipc-commands";
 import {
@@ -103,6 +104,7 @@ function createEditCommands(invoke: Invoke): EditCommands {
     ...createItemCommands(invoke, edit),
     ...createPassiveCommands(invoke, edit),
     ...createSkillCommands(invoke, edit),
+    ...createTreeChoiceCommands(invoke, edit),
     addGem: async (input: AddGemInput) => edit("add_gem", { ...input }),
     addSkillGroup: async (label: string | null, slot: string | null) =>
       edit("add_skill_group", { label, slot }),
@@ -150,12 +152,8 @@ function createEditCommands(invoke: Invoke): EditCommands {
       edit("set_imbued_support", { groupIndex, imbuedSupport }),
     setMainSocketGroup: async (mainSocketGroup: number) =>
       edit("set_main_socket_group", { mainSocketGroup }),
-    setMasteryEffect: async (nodeId: number, effectId: number | null) =>
-      edit("set_mastery_effect", { effectId, nodeId }),
     setSkillGroupFullDps: async (groupIndex: number, includeInFullDps: boolean) =>
       edit("set_skill_group_full_dps", { groupIndex, includeInFullDps }),
-    setTreeJewel: async (nodeId: number, itemId: number | null) =>
-      edit("set_tree_jewel", { itemId, nodeId }),
     setWeaponSwap: async (useSecondWeaponSet: boolean) =>
       edit("set_weapon_swap", { useSecondWeaponSet }),
     switchLoadout: async (selection: LoadoutSelection) => edit("switch_loadout", { selection }),

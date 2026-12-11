@@ -389,10 +389,7 @@ pub(super) fn resolve_class<'a>(
             .iter()
             .find(|class| class.name.eq_ignore_ascii_case(name))
     });
-    by_name.or_else(|| {
-        let id = spec?.class_id?;
-        tree_data.classes.iter().find(|class| class.id == id)
-    })
+    by_name.or_else(|| tree::spec_class(tree_data, spec?))
 }
 
 /// Creates a `Base` mod with the `Base` source.

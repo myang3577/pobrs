@@ -6,6 +6,15 @@ use pob_data_gen::constants::Poe2Constants;
 
 use super::super::setup::Env;
 
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    reason = "The level is in the range of `u32`."
+)]
+fn whole_level(level: f64) -> u32 {
+    level.round().clamp(1.0, f64::from(u32::MAX)) as u32
+}
+
 /// Level of a Pinnacle or Uber boss without a config value.
 pub(in crate::calc) const PINNACLE_LEVEL: u32 = 82;
 
@@ -16,11 +25,6 @@ pub(super) fn apply_enemy_config(env: &mut Env, constants: &Poe2Constants) {
         .unwrap_or("Pinnacle")
         .to_owned();
     let max_enemy = env.misc.max_enemy_level;
-    #[expect(
-        clippy::cast_possible_truncation,
-        clippy::cast_sign_loss,
-        reason = "Level clamped."
-    )]
     // The tier sets the default level, and a lower level does not lower the defences of the boss
     // (`ConfigTab:UpdateLevel`).
     let is_pinnacle = matches!(boss.as_str(), "Pinnacle" | "Uber");
@@ -33,7 +37,7 @@ pub(super) fn apply_enemy_config(env: &mut Env, constants: &Poe2Constants) {
         .config
         .number("enemyLevel")
         .filter(|level| *level > 0.0)
-        .map_or(default_level, |level| (level.round() as u32).max(1))
+        .map_or(default_level, whole_level)
         .min(max_enemy);
     let defence_level = if is_pinnacle {
         enemy_level.max(PINNACLE_LEVEL)

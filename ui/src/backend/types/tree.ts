@@ -1,6 +1,41 @@
 // Tauri payloads serialize Rust Option::None as JSON null.
 
+import type { BuildView, NodeDiffPreview } from "./index";
+
 type TreeNodeKind = "normal" | "notable" | "keystone" | "mastery" | "socket" | "start";
+
+/**
+ * A choice that a node offers: the attribute that a `PoE` 2 node gives, the class of a `PoE` 1
+ * class start, or a `PoE` 1 tattoo of one of the groups of the tree.
+ */
+type NodeChoice =
+  | { readonly kind: "attribute" }
+  | { readonly class_name: string; readonly kind: "class" }
+  | { readonly group: number; readonly kind: "tattoo" };
+
+/** An ascendancy of a class, or a `PoE` 1 bloodline. */
+type AscendancyView = {
+  /** The `ascendancy_name` of its nodes. */
+  readonly node_name: string;
+  readonly name: string;
+} & (
+  | { readonly kind: "class"; readonly class_name: string }
+  | {
+      readonly kind: "bloodline";
+      /** Secondary ascendancy ID. */
+      readonly id: number;
+      /** Whether players cannot get it any more. */
+      readonly legacy: boolean;
+    }
+);
+
+/** A `PoE` 1 tattoo or runegraft. */
+interface TattooView {
+  readonly name: string;
+  readonly stats: readonly string[];
+  /** Whether players cannot get it any more. */
+  readonly legacy: boolean;
+}
 
 /** A mastery effect offered by a mastery passive node. */
 interface MasteryEffectView {
@@ -36,6 +71,10 @@ interface TreeNodeView {
   readonly reminder_text?: readonly string[] | undefined;
   /** Optional flavour lines shown in golden italic text on the passive tooltip. */
   readonly flavour_text?: readonly string[] | undefined;
+  /** A choice that the node offers besides a mastery effect or a jewel. */
+  readonly choice?: NodeChoice | undefined;
+  /** Set by the UI when a choice of the user replaces the text and art of the node. */
+  readonly replaced?: boolean | undefined;
   /** Whether a `PoE` 2 node has an Oracle unlock constraint (selects Oracle header art). */
   readonly unlock_constraint?: boolean | undefined;
 }
@@ -92,6 +131,10 @@ interface TreeGraphView {
   readonly group_backgrounds?: readonly TreeGroupBackgroundView[];
   /** Positioned class and ascendancy backgrounds (`PoE` 2). Absent when empty. */
   readonly class_backgrounds?: readonly TreeClassBackgroundView[];
+  /** Ascendancies and bloodlines that the user can select. */
+  readonly ascendancies?: readonly AscendancyView[];
+  /** The lists of tattoos that nodes accept (`PoE` 1). Absent when empty. */
+  readonly tattoo_groups?: readonly (readonly TattooView[])[];
 }
 
 /** Stat that the passive tree power heatmap compares. */
@@ -173,18 +216,49 @@ interface WeaponSetCounts {
   readonly max: number;
 }
 
+/** The attribute that a `PoE` 2 attribute node gives. */
+type PassiveAttribute = "dexterity" | "intelligence" | "strength";
+
+/** The text and art that a node shows instead of its own after a choice of the user. */
+interface NodeOverrideView {
+  readonly node_id: number;
+  readonly name: string;
+  readonly icon: string | null;
+  readonly active_effect_image: string | null;
+  readonly stats: readonly string[];
+}
+
+/** The choice commands of the passive tree. Each one returns the updated build view. */
+interface TreeChoiceCommands {
+  /** Sets the attribute that newly allocated `PoE` 2 attribute nodes give. */
+  setPathAttribute: (attribute: PassiveAttribute) => Promise<BuildView>;
+  /** Puts a tattoo or runegraft on a `PoE` 1 node, or removes it with `null`. */
+  setNodeTattoo: (nodeId: number, name: string | null) => Promise<BuildView>;
+  /** The stat change of `setNodeTattoo`. */
+  previewNodeTattoo: (nodeId: number, name: string) => Promise<NodeDiffPreview>;
+  /** Removes every tattoo and runegraft of the active tree spec. */
+  removeAllTattoos: () => Promise<BuildView>;
+  /** Sets the attribute of an allocated `PoE` 2 attribute node. */
+  setNodeAttribute: (nodeId: number, attribute: PassiveAttribute) => Promise<BuildView>;
+}
+
 export type {
   AllocMode,
   AllocationCounts,
   AnointRankEntry,
   AnointRankResult,
+  AscendancyView,
   ClusterGraphView,
   MasteryEffectView,
+  NodeOverrideView,
   NodePowerEntry,
   NodePowerResult,
+  PassiveAttribute,
   PowerStat,
   RankAnointsInput,
+  TattooView,
   TreeArcView,
+  TreeChoiceCommands,
   TreeClassBackgroundView,
   TreeGraphView,
   TreeGroupBackgroundView,
@@ -192,3 +266,4 @@ export type {
   TreeNodeView,
   WeaponSetCounts,
 };
+export type { PassiveTreeAnnotations } from "../tree-annotations";
