@@ -1,13 +1,12 @@
 //! Named buffs, reservation efficiency, and global-effect stat maps.
 
-use pob_data_gen::game_data::QualityStatDef;
 use pob_poe1::calc::calculate_build;
 use serde_json::{Value, json};
 
 use crate::{Node, Spec, TestResult, build_xml, data, run, tree};
 
 use crate::calc::fixtures::{
-    START_NODE, SkillSpec, add_skill, enable_determination_stat_map, eval_bundle, eval_groups,
+    START_NODE, SkillSpec, add_determination_quality, add_skill, eval_bundle, eval_groups,
     mapping_entry,
 };
 
@@ -34,17 +33,7 @@ fn reservation_efficiency_of_zero_or_negative_100_does_not_divide_by_zero() -> T
 #[test]
 fn active_non_global_stat_map_and_support_global_effect() -> TestResult {
     let mut bundle = data()?;
-    enable_determination_stat_map(&mut bundle)?;
-    let det = bundle
-        .skills
-        .iter_mut()
-        .find(|s| s.id == "Determination")
-        .ok_or("missing Determination")?;
-    det.quality_stats.push(QualityStatDef {
-        stat: "aura_effect_+%".to_owned(),
-        per_quality: 2.5,
-        stat_set_indexes: Vec::new(),
-    });
+    add_determination_quality(&mut bundle, "aura_effect_+%", 2.5)?;
     let mut surge = SkillSpec::support(
         "SurgeSup",
         &["Spell"],

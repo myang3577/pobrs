@@ -1,7 +1,7 @@
 //! Shared fixtures for the `PoE` 1 calculation tests: skill bundles, stat maps, and runners.
 
 use pob_data_gen::constants::{Poe1Constants, SkillStatMapping};
-use pob_data_gen::game_data::GameDataBundle;
+use pob_data_gen::game_data::{GameDataBundle, QualityStatDef};
 use pob_poe1::calc::{Poe1CalcOutput, calculate_build};
 use serde_json::{Value, json};
 use std::fmt::Write;
@@ -172,22 +172,22 @@ pub(in crate::calc) fn eval_bundle(
     )?)
 }
 
-pub(in crate::calc) fn enable_determination_stat_map(bundle: &mut GameDataBundle) -> TestResult {
+/// Adds a quality stat to Determination.
+pub(in crate::calc) fn add_determination_quality(
+    bundle: &mut GameDataBundle,
+    stat: &str,
+    per_quality: f64,
+) -> TestResult {
     let det = bundle
         .skills
         .iter_mut()
         .find(|s| s.id == "Determination")
         .ok_or("missing Determination")?;
-    det.stat_sets[0].stat_map.insert(
-        "base_physical_damage_reduction_rating".to_owned(),
-        mapping_entry(
-            "Armour",
-            "BASE",
-            &Value::Null,
-            0,
-            &json!([{"type": "GlobalEffect", "effectType": "Aura"}]),
-        )?,
-    );
+    det.quality_stats.push(QualityStatDef {
+        stat: stat.to_owned(),
+        per_quality,
+        stat_set_indexes: Vec::new(),
+    });
     Ok(())
 }
 

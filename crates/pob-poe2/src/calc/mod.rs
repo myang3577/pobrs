@@ -171,10 +171,13 @@ mod tests {
 
     /// Game data without gems, bases, or skills.
     fn empty_data() -> Result<GameDataBundle, String> {
-        serde_json::from_str(
-            r#"{"minions": {}, "uniques": [], "item_affixes": [], "legion": {"nodes": [], "additions": [], "abyss_notable_names": {}}, "game":"poe2","upstream_commit":"t","gems":[],"bases":[],"skills":[]}"#,
-        )
-        .map_err(|e| e.to_string())
+        game_data(r#"{"game":"poe2","upstream_commit":"t"}"#)
+    }
+
+    /// Game data with the tables of `json`.
+    fn game_data(json: &str) -> Result<GameDataBundle, String> {
+        let tables = serde_json::from_str(json).map_err(|e| e.to_string())?;
+        serde_json::from_value(pob_fixtures::complete_game_data(tables)).map_err(|e| e.to_string())
     }
 
     /// Tree with a Ranger start node (id 5) and, for each stat line, a node with id 6 + index.
@@ -239,10 +242,9 @@ mod tests {
     fn totem_skill_sets_the_enemy_totems_summoned_multiplier() -> Result<(), String> {
         let tree = ranger_tree(&[])?;
         let skill = r#"{"quality_stats": [], "alt_quality_stats": [], "id":"Tot","name":"Tot","is_support":false,"cast_time":1.0,"base_effectiveness":null,"incremental_effectiveness":null,"damage_effectiveness":null,"skill_types":["Spell"],"require_skill_types":[],"add_skill_types":[],"exclude_skill_types":[],"levels":[{"stat_interpolation": [], "level":1,"level_requirement":1,"cost":{},"reservation":{}}],"stat_sets":[{"label":null,"base_flags":["spell","totem"],"stat_keys":[],"constant_stats":[],"stat_map":{},"base_mods":[{"name":"ActiveTotemLimit","mod_type":"BASE","value":2.0,"flags":0,"keyword_flags":0,"tags":[]}],"levels":[{"level":1,"actor_level":1.0,"stat_interpolation":[],"values":[]}]}]}"#;
-        let data: GameDataBundle = serde_json::from_str(&format!(
-            r#"{{"minions": {{}}, "uniques": [], "item_affixes": [], "legion": {{"nodes": [], "additions": [], "abyss_notable_names": {{}}}}, "game":"poe2","upstream_commit":"t","gems":[],"bases":[],"skills":[{skill}]}}"#
-        ))
-        .map_err(|e| e.to_string())?;
+        let data = game_data(&format!(
+            r#"{{"game":"poe2","upstream_commit":"t","gems":[],"bases":[],"skills":[{skill}]}}"#
+        ))?;
         let xml = "<PathOfBuilding2><Build level=\"1\" className=\"Ranger\" mainSocketGroup=\"1\"/>\
             <Tree activeSpec=\"1\"><Spec classId=\"2\" nodes=\"\"/></Tree><Items activeItemSet=\"1\"><ItemSet id=\"1\"/></Items>\
             <Skills><Skill mainActiveSkill=\"1\" enabled=\"true\"><Gem nameSpec=\"Tot\" skillId=\"Tot\" level=\"1\" enabled=\"true\"/></Skill></Skills>\
@@ -355,13 +357,12 @@ mod tests {
             .replace("MAIN_TYPE", main_type);
         // Support gem that doubles the buff effect of the skills it links to.
         let support = r#"{"quality_stats": [], "alt_quality_stats": [], "id":"Boost","name":"Boost","is_support":true,"cast_time":null,"base_effectiveness":null,"incremental_effectiveness":null,"damage_effectiveness":null,"skill_types":[],"require_skill_types":[],"add_skill_types":[],"exclude_skill_types":[],"levels":[{"stat_interpolation": [], "level":1,"level_requirement":0,"cost":{},"reservation":{}}],"stat_sets":[{"label":null,"base_flags":[],"stat_keys":[],"base_mods":[{"name":"BuffEffect","mod_type":"INC","value":100.0,"flags":0,"keyword_flags":0,"tags":[]}],"constant_stats":[],"stat_map":{},"levels":[{"level":1,"actor_level":1.0,"stat_interpolation":[],"values":[]}]}]}"#;
-        let data: GameDataBundle = serde_json::from_str(&format!(
-            r#"{{"minions": {{}}, "uniques": [], "item_affixes": [], "legion": {{"nodes": [], "additions": [], "abyss_notable_names": {{}}}}, "game":"poe2","upstream_commit":"t","gems":[{},{},{}],"bases":[],"skills":[{barrier},{shot},{support}]}}"#,
+        let data = game_data(&format!(
+            r#"{{"game":"poe2","upstream_commit":"t","gems":[{},{},{}],"bases":[],"skills":[{barrier},{shot},{support}]}}"#,
             gem("Barrier", "Virtuous Barrier", 0),
             gem("Shot", "Shot", 100),
             gem("Boost", "Boost", 0).replace("\"is_support\":false", "\"is_support\":true"),
-        ))
-        .map_err(|e| e.to_string())?;
+        ))?;
         let xml = format!(
             "<PathOfBuilding2><Build level=\"1\" className=\"Ranger\" mainSocketGroup=\"1\"/>\
             <Tree activeSpec=\"1\"><Spec classId=\"2\" nodes=\"6\"/></Tree><Items activeItemSet=\"1\"><ItemSet id=\"1\"/></Items>\
@@ -418,13 +419,12 @@ mod tests {
         );
         let curse = skill("Chains", r#""AppliesCurse""#, "", "");
         let totem_curse = skill("Totem", r#""AppliesCurse","SummonsTotem""#, "", "");
-        let data: GameDataBundle = serde_json::from_str(&format!(
-            r#"{{"minions": {{}}, "uniques": [], "item_affixes": [], "legion": {{"nodes": [], "additions": [], "abyss_notable_names": {{}}}}, "game":"poe2","upstream_commit":"t","gems":[{},{},{}],"bases":[],"skills":[{blasphemy},{curse},{totem_curse},{support}]}}"#,
+        let data = game_data(&format!(
+            r#"{{"game":"poe2","upstream_commit":"t","gems":[{},{},{}],"bases":[],"skills":[{blasphemy},{curse},{totem_curse},{support}]}}"#,
             gem("Blasphemy", r#""SupportBlasphemy""#),
             gem("Chains", ""),
             gem("Totem", ""),
-        ))
-        .map_err(|e| e.to_string())?;
+        ))?;
         let xml = "<PathOfBuilding2><Build level=\"1\" className=\"Ranger\" mainSocketGroup=\"1\"/>\
             <Tree activeSpec=\"1\"><Spec classId=\"2\" nodes=\"\"/></Tree><Items activeItemSet=\"1\"><ItemSet id=\"1\"/></Items>\
             <Skills><Skill mainActiveSkill=\"1\" enabled=\"true\"><Gem nameSpec=\"Blasphemy\" skillId=\"Blasphemy\" level=\"1\" enabled=\"true\"/>\

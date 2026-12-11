@@ -4,14 +4,11 @@ use serde_json::{Value, json};
 
 use crate::{Node, Spec, TestResult, data};
 
-use crate::calc::fixtures::{
-    START_NODE, SkillSpec, add_skill, enable_determination_stat_map, eval_bundle, eval_groups,
-};
+use crate::calc::fixtures::{START_NODE, SkillSpec, add_skill, eval_bundle, eval_groups};
 
 #[test]
 fn support_requirements_use_rpn_and_require_all_terms() -> TestResult {
     let mut bundle = data()?;
-    enable_determination_stat_map(&mut bundle)?;
     let testaurasupport = bundle
         .skills
         .iter_mut()

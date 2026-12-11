@@ -1,14 +1,13 @@
 //! Equipment: flasks, tinctures, rings, jewels, gloves, and item pools.
 
-use pob_data_gen::game_data::{GameDataBundle, QualityStatDef};
+use pob_data_gen::game_data::GameDataBundle;
 use pob_poe1::calc::{Poe1CalcOutput, calculate_build};
 use serde_json::{Value, json};
 
 use crate::{Gear, Node, Spec, TestResult, base_json, build_xml, data, item, run, tree};
 
 use crate::calc::fixtures::{
-    START_NODE, SkillSpec, add_skill, enable_determination_stat_map, eval_bundle,
-    run_with_extra_bases,
+    START_NODE, SkillSpec, add_determination_quality, add_skill, eval_bundle, run_with_extra_bases,
 };
 
 #[test]
@@ -351,17 +350,7 @@ fn tinctures_scale_mods_in_slot_order_and_require_mana_burn() -> TestResult {
 
 fn gloves_bundle() -> Result<GameDataBundle, Box<dyn std::error::Error>> {
     let mut bundle = data()?;
-    enable_determination_stat_map(&mut bundle)?;
-    let det = bundle
-        .skills
-        .iter_mut()
-        .find(|skill| skill.id == "Determination")
-        .ok_or("missing Determination")?;
-    det.quality_stats.push(QualityStatDef {
-        stat: "aura_effect_+%".to_owned(),
-        per_quality: 2.5,
-        stat_set_indexes: Vec::new(),
-    });
+    add_determination_quality(&mut bundle, "aura_effect_+%", 2.5)?;
     bundle.bases.push(serde_json::from_value(base_json(
         "Test Gloves",
         "Gloves",

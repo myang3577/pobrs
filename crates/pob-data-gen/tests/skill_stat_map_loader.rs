@@ -45,13 +45,14 @@ const SKILLS: &str = r#"{
      "stat_sets": [{"base_flags": [], "stat_map": {}, "label": "Only set", "base_effectiveness": 1.0,
                     "incremental_effectiveness": 0.5, "stat_keys": [],
                     "constant_stats": [], "levels": []}]}
-  ],
-  "minions": {}, "uniques": [], "item_affixes": [], "legion": {"nodes": [], "additions": [], "abyss_notable_names": {}}
+  ]
 }
 "#;
 
 fn load(json: &str) -> Result<GameDataBundle, String> {
-    serde_json::from_str::<GameDataBundle>(json).map_err(|err| format!("bad bundle: {err}"))
+    let tables = serde_json::from_str(json).map_err(|err| format!("bad JSON: {err}"))?;
+    serde_json::from_value(pob_fixtures::complete_game_data(tables))
+        .map_err(|err| format!("bad bundle: {err}"))
 }
 
 #[test]

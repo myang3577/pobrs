@@ -66,15 +66,13 @@ fn rejects_unterminated_table() {
 
 #[test]
 fn only_some_bundles_have_runes() -> Result<(), String> {
-    let without = r#"{"minions": {}, "uniques": [], "item_affixes": [], "legion": {"nodes": [], "additions": [], "abyss_notable_names": {}}, "game":"poe2","upstream_commit":"t","bases":[],"gems":[],"skills":[]}"#;
-    let bundle: GameDataBundle = serde_json::from_str(without).map_err(|e| e.to_string())?;
+    let mut tables = serde_json::json!({"game": "poe2", "upstream_commit": "t"});
+    let without = pob_fixtures::complete_game_data(tables.clone());
+    let bundle: GameDataBundle = serde_json::from_value(without).map_err(|e| e.to_string())?;
     assert_eq!(bundle.runes, [] as [RuneDef; 0]);
-    let runes = parse_mod_runes(MOD_RUNES)?;
-    let json = pob_fixtures::complete_game_data(serde_json::json!({
-        "game": "poe2", "upstream_commit": "t", "bases": [], "gems": [], "skills": [],
-        "runes": runes,
-    }));
-    let bundle: GameDataBundle = serde_json::from_value(json).map_err(|e| e.to_string())?;
+    tables["runes"] = serde_json::json!(parse_mod_runes(MOD_RUNES)?);
+    let with = pob_fixtures::complete_game_data(tables);
+    let bundle: GameDataBundle = serde_json::from_value(with).map_err(|e| e.to_string())?;
     assert_eq!(bundle.runes.len(), 2);
     Ok(())
 }

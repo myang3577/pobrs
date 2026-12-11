@@ -73,19 +73,21 @@ fn item_and_tree_gems_skip_the_corruption_mods() -> Result<(), String> {
 
 #[test]
 fn alt_quality_stats_join_the_quality_stats_of_the_skill() -> Result<(), String> {
-    let data: pob_data_gen::game_data::GameDataBundle = serde_json::from_str(
-        r#"{"minions": {}, "uniques": [], "item_affixes": [], "legion": {"nodes": [], "additions": [], "abyss_notable_names": {}}, "game":"poe2","upstream_commit":"t","gems":[],"bases":[],"skills":[
-        {"id":"ClusterGrenade","name":"Cluster Grenade","is_support":false,"levels":[],
-         "skill_types":[],"require_skill_types":[],"add_skill_types":[],
-         "exclude_skill_types":[],
-         "quality_stats":[{"stat":"base_stat","per_quality":0.5,"stat_set_indexes":[]}],
-         "alt_quality_stats":[{"stat":"skill_detonation_time_+%","per_quality":-2,
-                               "stat_set_indexes":[]}],
-         "stat_sets":[{"base_flags": [], "stat_map": {}, "label":null,"base_effectiveness":null,
-                       "incremental_effectiveness":null,"stat_keys":[],
-                       "constant_stats":[],"levels":[]}]}]}"#,
-    )
-    .map_err(|e| e.to_string())?;
+    let data: pob_data_gen::game_data::GameDataBundle =
+        serde_json::from_value(pob_fixtures::complete_game_data(serde_json::json!({
+            "game": "poe2", "upstream_commit": "t",
+            "skills": [{"id": "ClusterGrenade", "name": "Cluster Grenade", "is_support": false,
+                "levels": [], "skill_types": [], "require_skill_types": [],
+                "add_skill_types": [], "exclude_skill_types": [],
+                "quality_stats": [{"stat": "base_stat", "per_quality": 0.5,
+                                   "stat_set_indexes": []}],
+                "alt_quality_stats": [{"stat": "skill_detonation_time_+%", "per_quality": -2,
+                                       "stat_set_indexes": []}],
+                "stat_sets": [{"base_flags": [], "stat_map": {}, "label": null,
+                    "base_effectiveness": null, "incremental_effectiveness": null,
+                    "stat_keys": [], "constant_stats": [], "levels": []}]}],
+        })))
+        .map_err(|e| e.to_string())?;
     let skill = &data.skills[0];
     let stats = |include_alt_quality: bool| {
         instance_stats(skill, &skill.stat_sets[0], 1, 20, include_alt_quality, 1.0)

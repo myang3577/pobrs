@@ -184,6 +184,9 @@ impl TryFrom<RawGameDataBundle> for GameDataBundle {
             raw.item_affixes.iter().map(|affix| affix.id.as_str()),
         )?;
         check_skills(&raw.skills)?;
+        if raw.legion.nodes.is_empty() {
+            return Err("no Legion passives".to_owned());
+        }
         check_references(&raw.gems, &skill_index)?;
         let gem_name_index = index_first_names(&raw.gems);
         Ok(Self {
@@ -215,9 +218,9 @@ impl GameDataBundle {
     /// # Errors
     ///
     /// Returns a message if the file cannot be read, is not valid bundle JSON, has duplicate
-    /// bases, gem ids, or skill ids, has a skill without stat sets or with duplicate levels, or
-    /// has a gem that grants an unknown skill. Also returns a message if a `PoE` 1 bundle lacks
-    /// its timeless jewel node index or lookup tables.
+    /// bases, gem ids, or skill ids, has a skill without stat sets or with duplicate levels, has a
+    /// gem that grants an unknown skill, or has no Legion passives. Also returns a message if a
+    /// `PoE` 1 bundle lacks its timeless jewel node index or lookup tables.
     pub fn from_path(path: &Path) -> Result<Self, String> {
         let bytes =
             fs::read(path).map_err(|err| format!("failed to read {}: {err}", path.display()))?;

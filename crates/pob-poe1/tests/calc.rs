@@ -156,14 +156,19 @@ fn stat_set(stat: &str, values: [f64; 2]) -> Value {
             "levels": [level(1, values[0]), level(2, values[1])]}])
 }
 
-/// Determination: 100 (level 1) or 120 (level 2) armour, reserves 50 percent of mana.
+/// Determination: an aura of 100 (level 1) or 120 (level 2) armour. It reserves 50 percent of mana.
 fn aura_skill() -> Value {
+    let stat = "base_physical_damage_reduction_rating";
+    let mut stat_sets = stat_set(stat, [100.0, 120.0]);
+    let mut mapping = stat_map("Armour", "BASE", &Value::Null);
+    mapping["mods"][0]["tags"] = json!([{"type": "GlobalEffect", "effectType": "Aura"}]);
+    stat_sets[0]["stat_map"] = json!({ stat: mapping });
     json!({"quality_stats": [], "alt_quality_stats": [], "id": "Determination", "name": "Determination", "is_support": false,
            "cast_time": 0, "base_effectiveness": null, "incremental_effectiveness": null,
            "damage_effectiveness": null, "skill_types": ["Aura", "HasReservation", "Spell"],
            "require_skill_types": [], "add_skill_types": [], "exclude_skill_types": [],
            "levels": skill_levels(&json!({"reservation": {"manaReservationPercent": 50}})),
-           "stat_sets": stat_set("base_physical_damage_reduction_rating", [100.0, 120.0])})
+           "stat_sets": stat_sets})
 }
 
 /// `TestAuraSupport`: 50 percent increased aura effect and a 30 percent more mana multiplier.

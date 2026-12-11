@@ -7,7 +7,6 @@ use pob_core::Game;
 use pob_data_gen::game_data::{AffixSource, AffixType, GameDataBundle};
 
 const FIXTURE: &str = r#"{
-  "minions": {}, "uniques": [], "item_affixes": [], "legion": {"nodes": [], "additions": [], "abyss_notable_names": {}},
   "game": "poe1",
   "upstream_commit": "abc123",
   "bases": [
@@ -61,8 +60,10 @@ const FIXTURE: &str = r#"{
   ]
 }"#;
 
+/// Loads `json` with the tables that it lacks.
 fn load(json: &str) -> Result<GameDataBundle, String> {
-    serde_json::from_str(json).map_err(|err| err.to_string())
+    let tables = serde_json::from_str(json).map_err(|err| err.to_string())?;
+    serde_json::from_value(pob_fixtures::complete_game_data(tables)).map_err(|err| err.to_string())
 }
 
 fn load_err(json: &str) -> String {
@@ -221,20 +222,23 @@ fn rejects_malformed_fields() {
 }
 
 #[test]
-fn from_path_reports_read_and_parse_errors() {
+fn from_path_reports_read_and_parse_errors() -> Result<(), Box<dyn std::error::Error>> {
     let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR"));
     let good = dir.join("game-data-loader-good.json");
-    assert!(fs::write(&good, FIXTURE.replace("\"poe1\"", "\"poe2\"")).is_ok());
+    let mut tables: serde_json::Value = serde_json::from_str(FIXTURE)?;
+    tables["game"] = serde_json::json!("poe2");
+    let data = pob_fixtures::complete_game_data(tables);
+    fs::write(&good, data.to_string())?;
     assert!(GameDataBundle::from_path(&good).is_ok());
 
     let bad = dir.join("game-data-loader-bad.json");
     assert!(fs::write(&bad, "{").is_ok());
     assert!(GameDataBundle::from_path(&bad).is_err());
     assert!(GameDataBundle::from_path(&dir.join("missing.json")).is_err());
+    Ok(())
 }
 
 const EXPORTER_FIELDS_FIXTURE: &str = r#"{
-  "minions": {}, "uniques": [], "item_affixes": [], "legion": {"nodes": [], "additions": [], "abyss_notable_names": {}},
   "game": "poe2",
   "upstream_commit": "def456",
   "bases": [
@@ -333,7 +337,6 @@ fn loads_additional_granted_effects_and_base_fields() {
 #[test]
 fn loads_item_affixes_cluster_jewels_and_rejects_duplicate_affix_ids() -> Result<(), String> {
     let json = r#"{
-      "minions": {}, "uniques": [], "legion": {"nodes": [], "additions": [], "abyss_notable_names": {}},
       "game": "poe1",
       "upstream_commit": "abc123",
       "bases": [],
@@ -377,7 +380,6 @@ fn loads_item_affixes_cluster_jewels_and_rejects_duplicate_affix_ids() -> Result
     );
 
     let dup_json = r#"{
-      "minions": {}, "uniques": [], "legion": {"nodes": [], "additions": [], "abyss_notable_names": {}},
       "game": "poe1", "upstream_commit": "abc", "bases": [], "gems": [], "skills": [],
       "item_affixes": [
         {"id": "Dup", "affix_type": "prefix", "source": "explicit", "affix_name": "",
@@ -395,7 +397,6 @@ fn loads_item_affixes_cluster_jewels_and_rejects_duplicate_affix_ids() -> Result
 #[test]
 fn loads_poe2_timelost_jewel_radius_affixes() -> Result<(), String> {
     let json = r#"{
-      "minions": {}, "uniques": [], "legion": {"nodes": [], "additions": [], "abyss_notable_names": {}},
       "game": "poe2",
       "upstream_commit": "def456",
       "bases": [],

@@ -97,12 +97,22 @@ pub fn poe2_constants_with(overrides: Value) -> Result<Poe2Constants, serde_json
     load_constants(Game::Poe2, overrides)
 }
 
-/// Adds an empty table to the game data JSON `tables` for each table that it lacks.
+/// Adds a table to the game data JSON `tables` for each table that it lacks: the Legion table with
+/// one passive, and the other tables empty.
 #[must_use]
 pub fn complete_game_data(tables: Value) -> Value {
     let mut data = json!({
         "bases": [], "gems": [], "skills": [], "minions": {}, "uniques": [], "item_affixes": [],
-        "legion": {"nodes": [], "additions": [], "abyss_notable_names": {}},
+        "legion": {
+            "nodes": [{"id": "vaal_keystone_1", "name": "Divine Flesh",
+                "stat_lines": ["All Damage taken bypasses Energy Shield",
+                    "50% of Elemental Damage taken as Chaos Damage",
+                    "+5% to maximum Chaos Resistance"],
+                "sorted_stats": ["keystone_divine_flesh"],
+                "stats": [{"key": "keystone_divine_flesh", "index": 1, "min": 1, "max": 1,
+                    "fmt": "d"}]}],
+            "additions": [], "abyss_notable_names": {},
+        },
     });
     if let (Value::Object(data), Value::Object(tables)) = (&mut data, tables) {
         data.extend(tables);

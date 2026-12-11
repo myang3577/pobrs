@@ -3,13 +3,12 @@
 
 use pob_core::build_xml::NodeOverride;
 use pob_data_gen::constants::SkillStatMapping;
-use pob_data_gen::game_data::QualityStatDef;
 use pob_poe1::calc::calculate_build;
 use serde_json::json;
 
 use crate::{Gear, Node, Spec, TestResult, build_xml, constants, data, item, run, tree};
 
-use crate::calc::fixtures::{START_NODE, eval_bundle};
+use crate::calc::fixtures::{START_NODE, add_determination_quality, eval_bundle};
 
 fn stat_mapping(
     name: &str,
@@ -147,22 +146,6 @@ fn per_skill_stat_map_overrides_global_and_drives_buffs_and_supports() -> TestRe
     );
     brutality.stat_sets[0].levels[0].values = vec![50.0];
 
-    // Give Determination a per-skill `stat_map` entry with `GlobalEffect` (works even without
-    // global constants).
-    let det = bundle
-        .skills
-        .iter_mut()
-        .find(|s| s.id == "Determination")
-        .ok_or("missing Determination")?;
-    det.stat_sets[0].stat_map.insert(
-        "base_physical_damage_reduction_rating".to_owned(),
-        stat_mapping(
-            "Armour",
-            "BASE",
-            &json!([{"type": "GlobalEffect", "effectType": "Aura"}]),
-        )?,
-    );
-
     let gear = [Gear {
         slot: "Weapon 1",
         text: item("Rusted Sword", &["Quality: 0"]),
@@ -189,16 +172,7 @@ fn per_skill_stat_map_overrides_global_and_drives_buffs_and_supports() -> TestRe
 #[test]
 fn gem_quality_stats_truncate_toward_zero_and_scale_skill() -> TestResult {
     let mut bundle = data()?;
-    let det = bundle
-        .skills
-        .iter_mut()
-        .find(|s| s.id == "Determination")
-        .ok_or("missing Determination")?;
-    det.quality_stats.push(QualityStatDef {
-        stat: "base_physical_damage_reduction_rating".to_owned(),
-        per_quality: 1.5,
-        stat_set_indexes: Vec::new(),
-    });
+    add_determination_quality(&mut bundle, "base_physical_damage_reduction_rating", 1.5)?;
     let spec = Spec {
         groups: r#"<Skill enabled="true" slot=""><Gem nameSpec="Determination" skillId="Determination" level="1" quality="21" enabled="true" count="1"/></Skill>"#,
         ..Spec::default()

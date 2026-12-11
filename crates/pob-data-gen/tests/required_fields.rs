@@ -35,7 +35,8 @@ fn game_data() -> Value {
         "cluster_jewels": [{"base_name": "Small Cluster Jewel", "size": "Small", "min_nodes": 2,
             "max_nodes": 3, "max_notables": 1, "max_sockets": 0,
             "skills": [{"id": "id", "name": "Name", "tag": "tag", "stats": [], "enchant": []}]}],
-        "legion": {"nodes": [], "additions": [], "abyss_notable_names": {}},
+        "legion": {"nodes": [{"id": "node", "name": "Node", "stat_lines": [], "sorted_stats": [],
+            "stats": []}], "additions": [], "abyss_notable_names": {}},
         "timeless_index": {"size": 0, "size_notable": 0, "nodes": [], "local_to_global": []},
     })
 }
@@ -130,6 +131,20 @@ fn game_data_without_an_exported_field_does_not_load() -> TestResult {
             ),
         ],
     )
+}
+
+#[test]
+fn game_data_without_legion_passives_does_not_load() -> TestResult {
+    for game in ["poe1", "poe2"] {
+        let mut data = game_data();
+        data["game"] = json!(game);
+        serde_json::from_value::<GameDataBundle>(data.clone())?;
+        data["legion"]["nodes"] = json!([]);
+        let err = serde_json::from_value::<GameDataBundle>(data).err();
+        let err = err.map_or_default(|err| err.to_string());
+        assert!(err.contains("no Legion passives"), "{game}: {err}");
+    }
+    Ok(())
 }
 
 #[test]

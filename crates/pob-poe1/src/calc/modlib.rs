@@ -42,12 +42,6 @@ pub(super) fn support_cost_multiplier(value: f64) -> f64 {
 /// Decimal places kept when a fractional value is scaled (`data.defaultHighPrecision`).
 const DEFAULT_HIGH_PRECISION: i32 = 1;
 
-/// Scales a modifier value by an effect multiplier (`ModStore:ScaleAddMod`). Whole values stay
-/// whole.
-pub(super) fn scale_value(value: f64, scale: f64) -> f64 {
-    scale_number(value, scale, None)
-}
-
 /// Scales one number. A high-precision value, or a fractional one, is floored to its places.
 fn scale_number(value: f64, scale: f64, places: Option<i32>) -> f64 {
     if (scale - 1.0).abs() < f64::EPSILON {

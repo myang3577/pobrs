@@ -79,19 +79,6 @@ pub(in crate::calc::buffs) fn build_skill_buff_setup<'a>(
     }
 }
 
-/// True when a skill emits an implicit self-buff entry in the aura pass.
-pub(in crate::calc::buffs) fn is_synthetic_buff(
-    gem: &GemEffect<'_>,
-    types: &BTreeSet<String>,
-) -> bool {
-    let id = &gem.skill.id;
-    !id.starts_with("Vaal")
-        && !id.starts_with("Azmeri")
-        && (types.contains("Aura")
-            || types.contains("Herald")
-            || gem.skill.name == "Tempest Shield")
-}
-
 /// Evaluation config for a skill during the buff and reservation pass.
 pub(in crate::calc::buffs) fn skill_cfg(
     gem: &GemEffect<'_>,

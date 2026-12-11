@@ -6,8 +6,7 @@ use serde_json::json;
 use crate::{Gear, Node, Spec, TestResult, base_json, data};
 
 use crate::calc::fixtures::{
-    START_NODE, SkillSpec, add_skill, enable_determination_stat_map, eval, eval_bundle, group,
-    set_skill_data, with_skills,
+    START_NODE, SkillSpec, add_skill, eval, eval_bundle, group, set_skill_data, with_skills,
 };
 
 const DETERMINATION: &str = "<Skill enabled=\"true\" slot=\"\"><Gem nameSpec=\"Determination\" \
@@ -15,8 +14,7 @@ const DETERMINATION: &str = "<Skill enabled=\"true\" slot=\"\"><Gem nameSpec=\"D
 
 #[test]
 fn self_applied_aura_counts_as_a_buff_on_you() -> TestResult {
-    let mut bundle = data()?;
-    enable_determination_stat_map(&mut bundle)?;
+    let bundle = data()?;
     let node = Node(
         2,
         "PerBuff",
@@ -100,7 +98,6 @@ fn vaal_skill_without_global_effect_stays_active_when_global_is_off() -> TestRes
 #[test]
 fn aura_conditioned_flask_recovery_applies_after_auras() -> TestResult {
     let mut bundle = data()?;
-    enable_determination_stat_map(&mut bundle)?;
     let mut flask = base_json(
         "Test Life Flask",
         "Flask",
