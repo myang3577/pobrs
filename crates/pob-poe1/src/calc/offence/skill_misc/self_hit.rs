@@ -69,20 +69,28 @@ fn taken_multiplier(db: &dyn ModStore, out: &Poe1CalcOutput, kind: &str, damage:
         let value = stats.get(stat).or_else(|| stats.get(base));
         value.copied().unwrap_or(0.0)
     };
-    let resist = when_hit(&format!("{kind}ResistWhenHit"), &format!("{kind}Resist"));
-    let reduction = when_hit(
-        &format!("Base{kind}DamageReductionWhenHit"),
-        &format!("Base{kind}DamageReduction"),
-    );
+    let flag = |name: String| db.flag(&[&name], &global);
+    let resist = if flag(format!("SelfIgnore{kind}Resistance")) {
+        0.0
+    } else {
+        when_hit(&format!("{kind}ResistWhenHit"), &format!("{kind}Resist"))
+    };
+    let reduction = if flag(format!("SelfIgnoreBase{kind}DamageReduction")) {
+        0.0
+    } else {
+        when_hit(
+            &format!("Base{kind}DamageReductionWhenHit"),
+            &format!("Base{kind}DamageReduction"),
+        )
+    };
     let resisted = 1.0 - resist / 100.0;
     let cap = out.stat("DamageReductionMax");
-    let applies = db
-        .sum(
-            ModType::Base,
-            &[&format!("ArmourAppliesTo{kind}DamageTaken")],
-            &global,
-        )
-        .min(100.0);
+    let applies = if flag(format!("ArmourDoesNotApplyTo{kind}DamageTaken")) {
+        0.0
+    } else {
+        let name = format!("ArmourAppliesTo{kind}DamageTaken");
+        db.sum(ModType::Base, &[&name], &global).min(100.0)
+    };
     let armour = out.stat("Armour") * applies / 100.0 * (1.0 + out.stat("ArmourDefense"));
     let from_armour = if armour > 0.0 && damage > 0.0 {
         round(armour / (armour + damage * resisted * 5.0) * 100.0).min(cap)
@@ -99,23 +107,53 @@ mod tests {
 
     use super::{Poe1CalcOutput, calculate};
 
-    #[test]
-    fn trauma_damage_uses_the_physical_mitigation_of_the_player() {
+    /// Damage that a player with one Trauma stack and these modifiers takes.
+    fn self_hit(mods: &[(&str, f64)], flags: &[&str], stats: &[(&str, f64)]) -> f64 {
         let mut db = ModDB::new();
-        db.add_mod(Mod::flag("HasTrauma"));
-        for (name, value) in [
-            ("TraumaSelfDamageTakenLife", 100.0),
-            ("Multiplier:TraumaStacks", 2.0),
-            ("PhysicalDamageTakenAsFire", 50.0),
-        ] {
-            db.add_mod(Mod::number(name, ModType::Base, value));
+        for name in ["HasTrauma"].iter().chain(flags) {
+            db.add_mod(Mod::flag(name));
+        }
+        for (name, value) in mods {
+            db.add_mod(Mod::number(name, ModType::Base, *value));
         }
         let mut out = Poe1CalcOutput::default();
         out.set("DamageReductionMax", 90.0);
-        out.set("BasePhysicalDamageReduction", 20.0);
-        out.set("FireResist", 75.0);
+        for (name, value) in stats {
+            out.set(name, *value);
+        }
         calculate(&db, &mut out);
+        out.stat("SelfHitDamage")
+    }
+
+    #[test]
+    fn trauma_damage_uses_the_physical_mitigation_of_the_player() {
+        let mods = [
+            ("TraumaSelfDamageTakenLife", 100.0),
+            ("Multiplier:TraumaStacks", 2.0),
+            ("PhysicalDamageTakenAsFire", 50.0),
+        ];
+        let stats = [("BasePhysicalDamageReduction", 20.0), ("FireResist", 75.0)];
         // Half of 200 damage is physical and takes 20% less. The other half is fire.
-        assert!((out.stat("SelfHitDamage") - (80.0 + 25.0)).abs() < 1e-9);
+        assert!((self_hit(&mods, &[], &stats) - (80.0 + 25.0)).abs() < 1e-9);
+        let ignored = [
+            "SelfIgnoreBasePhysicalDamageReduction",
+            "SelfIgnoreFireResistance",
+        ];
+        assert!((self_hit(&mods, &ignored, &stats) - 200.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn trauma_damage_ignores_armour_that_does_not_apply_to_physical_damage() {
+        let mods = [
+            ("TraumaSelfDamageTakenLife", 200.0),
+            ("ArmourAppliesToPhysicalDamageTaken", 100.0),
+            ("ArmourAppliesToFireDamageTaken", 100.0),
+        ];
+        // 2000 armour reduces 200 damage by 2000 / (2000 + 5 * 200) = 67%.
+        let stats = [("Armour", 2000.0)];
+        assert!((self_hit(&mods, &[], &stats) - 66.0).abs() < 1e-9);
+        // Transcendence
+        let flags = ["ArmourDoesNotApplyToPhysicalDamageTaken"];
+        assert!((self_hit(&mods, &flags, &stats) - 200.0).abs() < 1e-9);
     }
 }
