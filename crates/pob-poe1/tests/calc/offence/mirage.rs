@@ -280,7 +280,7 @@ fn generals_cry_attacks_once_for_each_cooldown_with_all_mirages() -> TestResult 
         level.cooldown = Some(3.0);
     }
     cry.base_mods.push(serde_json::from_value(json!({
-        "name": "GeneralsCryDoubleMaxCount", "mod_type": "BASE", "value": 5.0, "flags": 0,
+        "name": "GeneralsCryDoubleMaxCount", "mod_type": "BASE", "value": 4.0, "flags": 0,
         "keyword_flags": 0, "tags": [],
     }))?);
     let gems = ["TestStrike", "GeneralsCrySupport", "TestCry"]
@@ -292,7 +292,7 @@ fn generals_cry_attacks_once_for_each_cooldown_with_all_mirages() -> TestResult 
     for slots in [&["Weapon 1"][..], &["Weapon 1", "Weapon 2"]] {
         let out = eval_with_swords(slots, &groups, &bundle)?;
         assert_close(out.stat("HitSpeed"), 1.0);
-        assert_close(out.stat("TotalDPS"), out.stat("AverageDamage") * 5.0 * uses);
+        assert_close(out.stat("TotalDPS"), out.stat("AverageDamage") * 4.0 * uses);
     }
     Ok(())
 }
