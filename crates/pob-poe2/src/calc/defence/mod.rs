@@ -95,6 +95,32 @@ pub(super) fn calculate(
     data: &GameDataBundle,
     constants: &Poe2Constants,
     out: &mut CalcOutput,
+    breakdown: Option<&mut pob_core::breakdown::StatBreakdown>,
+) {
+    let reserve = |env: &mut Env, out: &mut CalcOutput| {
+        reservation::calculate(env, doc, data, constants, out);
+    };
+    calculate_actor(env, doc, reserve, out, breakdown);
+}
+
+/// Runs the setup stage of a minion. The skills of a minion do not reserve.
+pub(super) fn calculate_minion(env: &mut Env, doc: &BuildDocument, out: &mut CalcOutput) {
+    calculate_actor(env, doc, reservation::calculate_minion, out, None);
+}
+
+/// Maximum life of a minion.
+pub(super) fn life(env: &mut Env) -> f64 {
+    let mut out = CalcOutput::default();
+    attributes(env, &mut out, None);
+    pools(env, &mut out, None);
+    out.number("Life").unwrap_or(0.0)
+}
+
+fn calculate_actor(
+    env: &mut Env,
+    doc: &BuildDocument,
+    reserve: impl FnOnce(&mut Env, &mut CalcOutput),
+    out: &mut CalcOutput,
     mut breakdown: Option<&mut pob_core::breakdown::StatBreakdown>,
 ) {
     attributes(env, out, breakdown.as_deref_mut());
@@ -110,7 +136,7 @@ pub(super) fn calculate(
     let converted = conversion::convert(env);
     pools(env, out, breakdown.as_deref_mut());
     // Upstream reserves right after the pools, so that `Low<Pool>` applies to later stages.
-    reservation::calculate(env, doc, data, constants, out);
+    reserve(env, out);
     resistances(env, out, breakdown.as_deref_mut());
     for (name, value) in &out.numbers {
         if name.contains("Resist") || name.contains("Reserved") {
@@ -256,9 +282,10 @@ fn pools(
         out.set("Life", 1.0);
         env.db.state.set_condition("FullLife", true);
     }
-    // Without any base Spirit the pool stays 0 instead of the minimum of 1, unless an
+    // Without any base Spirit the pool of the player stays 0 instead of the minimum of 1, unless an
     // `OVERRIDE` sets it.
-    if env.db.sum(ModType::Base, &["Spirit"], &cfg()) == 0.0
+    if !env.is_minion
+        && env.db.sum(ModType::Base, &["Spirit"], &cfg()) == 0.0
         && env.db.override_val(&["Spirit"], &cfg()).is_none()
     {
         out.set("Spirit", 0.0);

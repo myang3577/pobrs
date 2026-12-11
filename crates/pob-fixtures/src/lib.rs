@@ -129,7 +129,7 @@ pub fn poe2_constants_with(overrides: Value) -> Result<Poe2Constants, serde_json
 
 /// Adds a table to the game data JSON `tables` for each table that it lacks: the Legion table with
 /// one passive, the `PoE` 1 tattoos with one entry, and the other tables empty. Also completes the
-/// gems and the skills.
+/// gems, the skills, and the minions.
 #[must_use]
 pub fn complete_game_data(tables: Value) -> Value {
     let mut data = json!({
@@ -160,6 +160,11 @@ pub fn complete_game_data(tables: Value) -> Value {
     for skill in data["skills"].as_array_mut().into_iter().flatten() {
         *skill = complete_skill(skill.take());
     }
+    if data["game"] == "poe2" {
+        for minion in data["minions"].as_object_mut().into_iter().flatten() {
+            complete_minion(minion.1);
+        }
+    }
     data
 }
 
@@ -167,6 +172,13 @@ pub fn complete_game_data(tables: Value) -> Value {
 fn add_defaults(object: &mut Value, defaults: Value) {
     let given = std::mem::replace(object, defaults);
     merge(object, given);
+}
+
+/// Adds to the `PoE` 2 minion JSON `minion` the stats of a spectre and of a companion.
+fn complete_minion(minion: &mut Value) {
+    let defaults = json!({"spectre_reservation": 0, "companion": {"fire_resist": 0,
+        "cold_resist": 0, "lightning_resist": 0, "chaos_resist": 0, "reservation": 0}});
+    add_defaults(minion, defaults);
 }
 
 /// Adds the fields that the skill JSON `skill` lacks, with the values of a skill that does not use
@@ -179,7 +191,8 @@ pub fn complete_skill(mut skill: Value) -> Value {
         add_defaults(level, defaults);
     }
     let defaults = json!({"add_flags": [], "weapon_types": [], "minion_skill_types": [],
-        "ignore_minion_types": false, "cannot_be_supported": false, "parts": [], "side_bar": "show"});
+        "ignore_minion_types": false, "cannot_be_supported": false, "parts": [], "side_bar": "show",
+        "gem_families": [], "minion_uses": [], "minion_item_source": "player"});
     add_defaults(&mut skill, defaults);
     skill
 }

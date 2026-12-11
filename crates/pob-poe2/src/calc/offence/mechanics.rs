@@ -123,7 +123,7 @@ pub(super) fn apply_crossbow_ammo_mods(
         skill::BuildOptions {
             collect_globals: false,
             include_alt_quality,
-            summon_types: None,
+            minion: None,
             granted_by_support: false,
         },
     );
@@ -161,9 +161,12 @@ pub(super) fn skill_cooldown(
     level_def: Option<&SkillLevelDef>,
     tick_rate: f64,
 ) -> Option<Cooldown> {
-    let base_skill_cd = level_def
-        .and_then(|l| l.cooldown)
-        .or_else(|| setup.data.get("cooldown").copied());
+    // The `SkillData` of the skill replaces the cooldown of its level.
+    let base_skill_cd = setup
+        .data
+        .get("cooldown")
+        .copied()
+        .or_else(|| level_def.and_then(|l| l.cooldown));
     let added = db.sum(ModType::Base, &["CooldownRecovery"], cfg);
     let cd_override = match db.override_val(&["CooldownRecovery"], cfg) {
         Some(ModValue::Number(n)) => Some(n),
@@ -262,7 +265,12 @@ pub(super) fn base_damage(
         .unwrap_or(1.0);
     let mut base = [(0.0, 0.0); 5];
     for (index, kind) in TYPES.iter().enumerate() {
-        let (low, high) = inherent_damage(setup, attack, weapon, index);
+        let (mut low, mut high) = inherent_damage(setup, attack, weapon, index);
+        if *kind == "Fire" {
+            let explosion = life_explosion_damage(db, cfg, setup);
+            low += explosion;
+            high += explosion;
+        }
         let added = [format!("Added{kind}Damage"), "AddedDamage".to_owned()];
         let added = [added[0].as_str(), added[1].as_str()];
         let added_scale = (1.0 + db.sum(ModType::Inc, &added, cfg) / 100.0) * db.more(&added, cfg);
@@ -274,6 +282,15 @@ pub(super) fn base_damage(
         );
     }
     base
+}
+
+/// Fire damage of a minion that explodes: a share of its life (`FireBonusMin` of Minion
+/// Instability).
+fn life_explosion_damage(db: &dyn ModStore, cfg: &EvalConfig, setup: &SkillSetup) -> f64 {
+    setup
+        .data
+        .get("selfFireExplosionLifeMultiplier")
+        .map_or(0.0, |share| share * db.get_stat("Life", cfg))
 }
 
 pub(super) fn inherent_damage(
@@ -340,9 +357,10 @@ pub(super) fn speed(input: &SpeedInput<'_>, db: &dyn ModStore, cfg: &EvalConfig)
         return 0.0;
     }
     let total_time = base_time / factor + fixed_time;
-    if total_time <= 0.0 {
+    if total_time < 0.0 {
         return 0.0;
     }
+    // Some monsters have no attack time. Only the server tick and the cooldown limit their speed.
     let mut spd = 1.0 / total_time;
     if input.self_cast {
         spd *= input.action_speed;

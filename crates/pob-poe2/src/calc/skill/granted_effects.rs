@@ -106,7 +106,7 @@ pub(super) fn active_skills<'a>(
                         gem: Some(gem),
                         default_level: 1,
                         group_gems: gems,
-                        summon_types: None,
+                        minion: None,
                         granted_by_support,
                     };
                     (index, main)
@@ -126,7 +126,7 @@ pub(in crate::calc) fn supported_skill<'a>(
         .filter(|main| !main.granted_by_support)
         .find(|main| {
             let mut types = main.skill.skill_types.iter().cloned().collect();
-            link_supports(main.group_gems, data, &mut types)
+            link_supports(main.group_gems, data, main.skill, &mut types)
                 .iter()
                 .any(|(_, gem)| std::ptr::eq(*gem, support_gem))
         })

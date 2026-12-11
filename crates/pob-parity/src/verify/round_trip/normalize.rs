@@ -74,7 +74,11 @@ const RULES: &[(&str, &[(&str, Rule)])] = &[
             ("level", Optional("")),
             ("quality", Optional("")),
             ("skillPart", Optional("")),
+            ("skillMinion", Optional("")),
+            ("skillMinionCalcs", Optional("")),
             ("skillMinionItemSet", Optional("")),
+            ("skillMinionSkill", Optional("")),
+            ("skillMinionSkillCalcs", Optional("")),
             ("skillMineCount", Optional("")),
             ("skillStageCount", Optional("")),
         ],
@@ -121,6 +125,14 @@ const OPTIONAL_WHEN_EMPTY: &[&str] = &[
 const KEYED: &[(&str, &str)] = &[
     ("Tree/Spec/Sockets/Socket", "nodeId"),
     ("Skills/SkillSet/Skill/Gem/StatSetIndex", "grantedEffect"),
+    (
+        "Skills/SkillSet/Skill/Gem/MinionSkillIndexLookup",
+        "grantedEffect",
+    ),
+    (
+        "Skills/SkillSet/Skill/Gem/MinionSkillIndexLookupCalcs",
+        "grantedEffect",
+    ),
 ];
 
 /// Normal form of an element.

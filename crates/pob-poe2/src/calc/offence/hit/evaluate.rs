@@ -73,8 +73,7 @@ pub(in crate::calc::offence) fn evaluate_skill(
     costs::publish_costs(&mut base_db, &mh_cfg, cost_def.map(|l| &l.cost));
     let is_attack = is_weapon_attack(&mh_cfg);
     let shield_attack = is_attack && setup.skill_flags.contains("shieldAttack");
-    let used_by_player = main.summon_types.is_none();
-    if used_by_player && weapon_disabled(main.skill, &setup, env) {
+    if main.minion.is_none() && weapon_disabled(main.skill, &setup, env) {
         record_unusable_skill(main, out, breakdown);
         return (SkillSummary::default(), level);
     }
@@ -120,7 +119,7 @@ fn evaluate_passes(
     }: SkillEvaluation<'_>,
 ) -> SkillSummary {
     let passes = build_hand_passes(ctx, main_weapon, is_attack, dual_wield, shield_attack);
-    let (combines_hits, show_average) = average_flags(ctx.main.skill, ctx.setup, &passes[0]);
+    let (combines_hits, show_average) = average_flags(ctx.main, ctx.setup, &passes[0]);
     if let Some((doc, breakdown)) = breakdown.as_mut() {
         breakdown::capture(
             breakdown,

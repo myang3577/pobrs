@@ -5,11 +5,11 @@ use pob_data_gen::game_data::SkillLevelDef;
 
 use super::accuracy::{AttackAccuracy, HitChanceResult, attack_hit_chance, enemy_block_chance};
 use super::burst::{dps_multiplier, repeats};
+use super::extra::has_no_use_time;
 use super::extra::{
     ExertedAttacks, HitTiming, HitTimingInput, exerted_attacks, hit_rate, hit_timing,
     shield_weapon, warcry_cast_time,
 };
-use super::has_no_use_time;
 use super::hit::crit::{crit_store, eval_crit};
 use super::hit::hit_damage::evaluate_hit_damage;
 use super::mechanics::{

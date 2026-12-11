@@ -182,6 +182,7 @@ fn perform<'a>(
     ehp::apply_proximity_conditions(&mut env);
     config::apply_consumable_buffs(&mut env);
     apply_mana_regen_to_rage(&mut env);
+    skill::minions::apply_umbral_souls(&mut env, doc, data, constants);
     buffs::apply_buffs(&mut env, doc, tree_data, data, constants);
     buffs::apply_extra_auras(&mut env);
     if offence::main_skill_is_totem(&env, doc, data, constants) {

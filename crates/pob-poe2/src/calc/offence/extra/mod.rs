@@ -16,8 +16,11 @@ mod spell_hit;
 mod warcry;
 mod weapon;
 
-pub(super) use hit_time::{HitTiming, HitTimingInput, hit_rate, hit_timing};
-pub(super) use minion::minion_actor;
+pub(super) use hit_time::{
+    HitTiming, HitTimingInput, has_fixed_hit_time, has_fixed_use_time, has_no_use_time,
+    has_normal_speed, hit_rate, hit_timing,
+};
+pub(super) use minion::calculate_minion;
 pub(super) use skill_dot::{SkillDot, generic_skill_dot};
 pub(super) use skill_functions::{apply_corpse_explosion, apply_skill_functions};
 pub(super) use speed_conversions::{
