@@ -1,6 +1,6 @@
 //! Class base stats, level scaling, attribute bonuses, passive tree, and bandit rewards.
 
-use crate::calc::fixtures::START_NODE;
+use crate::calc::fixtures::{START_NODE, run_with_extra_bases};
 use crate::{Gear, Node, Spec, TestResult, item, run};
 
 const TEMPLE: Node = Node(2, "Strong", "normal", &["+100 to Strength"]);
@@ -231,7 +231,7 @@ fn a_keystone_from_several_sources_applies_once() -> TestResult {
                 config,
                 ..Spec::default()
             };
-            Ok(run(&spec, &[START_NODE, AVATAR])?.stat("FireHitAverage"))
+            Ok(run(&spec, &[START_NODE, AVATAR])?.stat("MainHand.FireHitAverage"))
         };
     let granted = r#"<Input name="conditionHaveVulconus" boolean="true"/>"#;
     let resist = r#"<Input name="enemyFireResist" number="0"/>"#;
@@ -263,6 +263,46 @@ fn lines_for_a_boss_in_your_presence_need_the_boss() -> TestResult {
         let resist = with(&[&boss, presence])?.stat("FireResist");
         assert_eq!(resist, plain + bonus, "{boss}");
     }
+    Ok(())
+}
+
+/// Life of a character with an allocated `line` and one item, which gives 100 life.
+fn item_life(
+    slot: &'static str,
+    base: (&str, &str),
+    line: &'static [&'static str],
+) -> Result<f64, Box<dyn std::error::Error>> {
+    let gear = [
+        Gear {
+            slot: "Weapon 1",
+            text: item("Test Bow", &[]),
+        },
+        Gear {
+            slot,
+            text: item(base.0, &["+100 to maximum Life"]),
+        },
+    ];
+    let spec = Spec {
+        gear: &gear,
+        nodes: &[2],
+        ..Spec::default()
+    };
+    let nodes = [START_NODE, Node(2, "Line", "normal", line)];
+    run_with_extra_bases(&spec, &nodes, &[base, ("Test Bow", "Bow")]).map(|out| out.stat("Life"))
+}
+
+#[test]
+fn bonuses_from_equipment_scale() -> TestResult {
+    let more = |slot, base, line: &'static [&'static str]| {
+        let scaled = item_life(slot, base, line)?;
+        item_life(slot, base, &[]).map(|plain| scaled - plain)
+    };
+    let gloves = &["20% increased bonuses gained from Equipped Gloves"];
+    assert_eq!(more("Gloves", ("Test Gloves", "Gloves"), gloves)?, 20.0);
+    let boots = &["20% reduced bonuses gained from Equipped Boots"];
+    assert_eq!(more("Boots", ("Test Boots", "Boots"), boots)?, -20.0);
+    let quiver = &["20% increased bonuses gained from Equipped Quiver"];
+    assert_eq!(more("Weapon 2", ("Test Quiver", "Quiver"), quiver)?, 20.0);
     Ok(())
 }
 

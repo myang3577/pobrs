@@ -26,7 +26,7 @@ pub(super) fn set_sustainable(func: &mut SkillFunc<'_, '_>) {
         "EarthquakeAltX" => {
             let ticks = (duration * 10.0).floor();
             func.add("Multiplier:100msEarthquakeDuration", ModType::Base, ticks);
-            timing::update_area(func.skill, func.db, func.cfg, func.out);
+            timing::update_area(func.env, func.skill, func.db, func.cfg, func.out);
             return;
         }
         _ => return,
@@ -35,7 +35,7 @@ pub(super) fn set_sustainable(func: &mut SkillFunc<'_, '_>) {
     let multiplier = format!("Multiplier:{name}StageAfterFirst");
     func.add(&multiplier, ModType::Base, stages);
     if id == "PenanceBrandAltX" {
-        timing::update_area(func.skill, func.db, func.cfg, func.out);
+        timing::update_area(func.env, func.skill, func.db, func.cfg, func.out);
     }
 }
 

@@ -125,15 +125,17 @@ pub(super) fn dot_damage_taken(env: &Env<'_>, cfg: &EvalConfig, kind: &str) -> f
     (1.0 + inc / 100.0) * more
 }
 
-/// Enemy resistance from modifiers, such as Scorch (`ElementalResist`) and curses.
-fn enemy_resist_modifiers(env: &Env<'_>, cfg: &EvalConfig, kind: &str) -> f64 {
+/// Enemy resistance from modifiers, such as Scorch (`ElementalResist`) and curses, and the scale
+/// of the total resistance.
+fn enemy_resist_modifiers(env: &Env<'_>, cfg: &EvalConfig, kind: &str) -> (f64, f64) {
     let own = format!("{kind}Resist");
-    if ELEMENTAL.contains(&kind) {
-        env.enemy_db
-            .sum(ModType::Base, &[&own, "ElementalResist"], cfg)
+    let names: &[&str] = if ELEMENTAL.contains(&kind) {
+        &[&own, "ElementalResist"]
     } else {
-        env.enemy_db.sum(ModType::Base, &[&own], cfg)
-    }
+        &[&own]
+    };
+    let added = env.enemy_db.sum(ModType::Base, names, cfg);
+    (added, modlib::modifier(&env.enemy_db, cfg, names).max(0.0))
 }
 
 /// Enemy resistance after overrides, player resistance substitution, and curses.

@@ -13,6 +13,7 @@ mod traps;
 
 use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModTag, ModType};
 
+pub(super) use self::brands::attached as attached_brands;
 pub(super) use self::supports::unleash;
 use super::hit::ruthless::RuthlessBlows;
 use super::skill::MainSkill;
@@ -136,8 +137,10 @@ impl SkillFunc<'_, '_> {
 
 /// Runs the `preSkillTypeFunc` of the skill.
 pub(super) fn pre_skill_type(func: &mut SkillFunc<'_, '_>) {
-    if func.id() == "RageVortex" {
-        scaling::rage_vortex(func);
+    match func.id() {
+        "RageVortex" => scaling::rage_vortex(func),
+        "Cyclone" | "CycloneAltX" | "VaalCyclone" => scaling::melee_range(func),
+        _ => {}
     }
     if skill_data_flag(func.db, func.cfg, "arrowSpeedAppliesToAreaOfEffect") {
         scaling::arrow_speed_to_area(func);
@@ -166,6 +169,7 @@ pub(super) fn pre_damage(func: &mut SkillFunc<'_, '_>) {
     let ruthless = RuthlessBlows::new(func.env, func.db, func.cfg).dps_share(func.env);
     func.scale_dps(ruthless);
     stages::set_sustainable(func);
+    base_damage::sacrificial_zeal(func);
     base_damage::sacrifice_life(func);
     base_damage::explode_corpse(func);
 }

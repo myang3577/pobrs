@@ -4,15 +4,14 @@ use std::collections::BTreeMap;
 
 use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModTag, ModType, ModValue};
 
-use crate::calc::modlib::scale_mod_in_place;
+use crate::calc::modlib::scale_mod_with;
 use crate::calc::output::Poe1CalcOutput;
 use crate::calc::setup::Env;
 
 mod ailment_sources;
 pub(super) mod auras;
 pub(super) mod curses;
-mod debuffs;
-pub(super) mod enemy_ailments;
+pub(super) mod enemy;
 pub(super) mod flasks;
 pub(super) mod gems;
 mod named;
@@ -84,32 +83,16 @@ fn player_store<'a>(env: &'a Env<'_>) -> ModDB<'a> {
     player
 }
 
-/// Adds the `EnemyModifier` modifiers of the player to the enemy (`applyEnemyModifiers`). A
-/// second call adds only the modifiers whose conditions were not met before.
-pub(super) fn apply_enemy_modifiers(env: &mut Env<'_>) {
-    let names = ["EnemyModifier"];
-    let found = player_store(env).tabulate(Some(ModType::List), &names, &EvalConfig::default());
-    let mut applied = env.applied_enemy_modifiers.clone();
-    for entry in found {
-        if let Some(at) = applied.iter().position(|m| *m == entry.source_mod) {
-            applied.swap_remove(at);
-        } else if let Some((m, _, _)) = decode_aura_entry(&entry.value) {
-            env.enemy_db.add_mod(m);
-            env.applied_enemy_modifiers.push(entry.source_mod);
-        }
-    }
-}
-
 /// Applies the effects on the enemy that depend on buffs and on the ailments of skills, in the
 /// order of `CalcPerform.lua:3603-3775`.
 pub(super) fn apply_enemy_effects(env: &mut Env<'_>, out: &mut Poe1CalcOutput) {
     if env.mode.combat() {
         apply_covered_effects(env);
     }
-    apply_enemy_modifiers(env);
-    enemy_ailments::apply(env, out);
+    enemy::modifiers::apply(env);
+    enemy::ailments::apply(env, out);
     if env.mode.combat() {
-        apply_malediction(env);
+        named::apply_enemy_states(&mut env.enemy_db);
     }
     apply_exposures(env);
     named::consecrated_ground_on_enemy(env);
@@ -124,7 +107,7 @@ pub(super) fn apply_minion_effects(env: &mut Env<'_>, out: &mut Poe1CalcOutput) 
     if env.mode.combat() {
         apply_covered_effects(env);
     }
-    apply_enemy_modifiers(env);
+    enemy::modifiers::apply(env);
 }
 
 /// Covered in Ash and Covered in Frost (`CalcPerform.lua:965-972`).
@@ -144,19 +127,6 @@ fn apply_covered_effects(env: &mut Env<'_>) {
                 Mod::number(damage_taken, ModType::Inc, effect.min(20.0)).with_source(source),
             );
         }
-    }
-}
-
-/// Malediction makes the enemy deal less and take more damage (`CalcPerform.lua:973`).
-fn apply_malediction(env: &mut Env<'_>) {
-    if env
-        .enemy_db
-        .flag(&["HasMalediction"], &EvalConfig::default())
-    {
-        env.enemy_db
-            .add_mod(Mod::number("DamageTaken", ModType::Inc, 10.0).with_source("Malediction"));
-        env.enemy_db
-            .add_mod(Mod::number("Damage", ModType::Inc, -10.0).with_source("Malediction"));
     }
 }
 
@@ -241,16 +211,21 @@ fn buff_effect_scale(env: &Env<'_>) -> f64 {
 pub(super) fn apply_extra_auras(env: &mut Env<'_>) {
     let cfg = EvalConfig::default();
     let scale = buff_effect_scale(env);
+    let allies = !env.db.flag(&["SelfAurasCannotAffectAllies"], &cfg)
+        && crate::calc::offence::main_skill_is_totem(env);
     let mut added = Vec::new();
     let mut buff_count = 0.0;
-    for val in env.db.list(&["ExtraAura"], &cfg) {
+    for val in player_store(env).list(&["ExtraAura"], &cfg) {
         let Some((mut inner, only_allies, not_buff)) = decode_aura_entry(&val) else {
             continue;
         };
+        if allies {
+            added.extend(totem_mod(&inner));
+        }
         if only_allies {
             continue;
         }
-        scale_mod_in_place(&mut inner, scale);
+        scale_mod_with(&mut inner, scale, &env.db.state);
         added.push(inner);
         if !not_buff {
             buff_count += 1.0;
@@ -269,6 +244,19 @@ pub(super) fn apply_extra_auras(env: &mut Env<'_>) {
             .unwrap_or(0.0);
         env.db.state.set_multiplier("BuffOnSelf", prev + buff_count);
     }
+}
+
+/// The modifier that an aura of the player gives to its totems (`CalcPerform.lua:3537`).
+fn totem_mod(m: &Mod) -> Option<Mod> {
+    if matches!(m.name.as_str(), "Speed" | "CritMultiplier" | "CritChance") {
+        return None;
+    }
+    let mut totem = m.clone();
+    totem.name = match m.name.strip_prefix("Condition:") {
+        Some(condition) => format!("Condition:Totem{condition}"),
+        None => format!("Totem{}", m.name),
+    };
+    Some(totem)
 }
 
 /// Collects `ExtraAuraEffect` modifiers that apply to an active aura matching `cfg`.

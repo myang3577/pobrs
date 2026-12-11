@@ -109,14 +109,19 @@ fn calc_fortification(env: &mut Env<'_>, out: &mut Poe1CalcOutput) {
     out.set("MaximumFortification", max_stacks);
     out.set("MinimumFortification", min_stacks);
     out.set("RemovableFortification", stacks - min_stacks);
-    out.set("FortificationStacks", stacks);
-    out.set(
-        "FortificationStacksOver20",
-        (stacks - 20.0).max(0.0).min(max_stacks - 20.0),
-    );
+    let over_20 = (stacks - 20.0).max(0.0).min(max_stacks - 20.0);
+    for (name, value) in [
+        ("FortificationStacks", stacks),
+        ("FortificationStacksOver20", over_20),
+    ] {
+        out.set(name, value);
+        env.db.state.set_stat(name, value);
+    }
     out.set("FortifyDuration", dur_base * (1.0 + dur_inc / 100.0));
     if env.db.flag(&["Condition:NoFortificationMitigation"], &c) {
-        out.set("FortificationEffect", 0.0);
+        // Upstream shows the number as text.
+        out.text
+            .insert("FortificationEffect".to_owned(), "0".to_owned());
     } else {
         out.set("FortificationEffect", stacks);
         env.db.add_mod(

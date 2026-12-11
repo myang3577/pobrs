@@ -22,6 +22,7 @@ mod flags;
 mod gem_states;
 pub(in crate::calc) mod minions;
 pub(super) mod player;
+pub(super) mod transfers;
 mod weapons;
 
 pub use active_list::group_active_skill_entries;
@@ -275,7 +276,7 @@ impl<'a> MainSkill<'a> {
     }
 
     /// Like [`Self::resolve_group_all`], for the skills that `accepts` selects.
-    pub(super) fn resolve_group_where(
+    pub(in crate::calc) fn resolve_group_where(
         env: &Env<'a>,
         group: &'a SkillGroup,
         accepts: impl Fn(&SkillDef) -> bool,
@@ -331,8 +332,10 @@ impl<'a> MainSkill<'a> {
             add_gem_stat_mods(&mut db, support, env.constants);
             gems::add_support_level_mods(&mut db, support);
         }
-        add_gem_stat_mods(&mut db, &self.effect, env.constants);
         let cfg = self.config();
+        let mut stats = gems::level_stats(&self.effect, env.constants);
+        gems::add_extra_stats(&mut stats, &db, &cfg);
+        add_stat_mods(&mut db, self.skill, &stats, env.constants);
         modlib::add_extra_skill_mods(&mut db, &cfg);
         gems::add_mine_modifiers(&mut db, &self.skill_types, self.effect.skill_mine_count);
         gems::add_stage_modifiers(&mut db, self.skill, &cfg, self.effect.skill_stage_count);
@@ -433,8 +436,17 @@ fn add_gem_stat_mods(
     constants: &pob_data_gen::constants::Poe1Constants,
 ) {
     let stats = gems::level_stats(gem, constants);
-    let source = format!("Skill:{}", gem.skill.name);
-    for m in gems::stat_map_mods(gem.skill, &stats, constants, &source) {
+    add_stat_mods(db, gem.skill, &stats, constants);
+}
+
+fn add_stat_mods(
+    db: &mut ModDB<'_>,
+    skill: &SkillDef,
+    stats: &std::collections::BTreeMap<String, f64>,
+    constants: &pob_data_gen::constants::Poe1Constants,
+) {
+    let source = format!("Skill:{}", skill.name);
+    for m in gems::stat_map_mods(skill, stats, constants, &source) {
         db.add_mod(m);
     }
 }

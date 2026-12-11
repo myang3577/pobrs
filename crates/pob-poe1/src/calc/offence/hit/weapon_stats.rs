@@ -6,28 +6,58 @@ use crate::calc::output::Poe1CalcOutput;
 
 const DAMAGE_TYPES: [&str; 5] = ["Physical", "Lightning", "Cold", "Fire", "Chaos"];
 
+const AILMENTS: [&str; 9] = [
+    "Bleed", "Poison", "Ignite", "Chill", "Freeze", "Shock", "Scorch", "Brittle", "Sap",
+];
+
 /// Stats of a weapon that the output of an attack has too, combined.
 const COMBINED_STATS: &[&str] = &[
-    "Accuracy",
     "AccuracyHitChance",
     "AverageDamage",
     "AverageHit",
     "CritChance",
     "CritMultiplier",
-    "EnemyStunDuration",
-    "EnemyStunThresholdMod",
     "HitChance",
     "ImpaleChance",
     "ImpaleModifier",
     "ImpaleStoredDamage",
-    "KnockbackChance",
-    "KnockbackDistance",
     "Speed",
     "enemyBlockChance",
 ];
 
 /// Stats that an attack has for its weapons only.
-fn weapon_stats() -> impl Iterator<Item = String> {
+const WEAPON_STATS: [&str; 10] = [
+    "Accuracy",
+    "CritEffect",
+    "DoubleDamageChance",
+    "DoubleDamageEffect",
+    "EnemyStunDuration",
+    "EnemyStunThresholdMod",
+    "ImpaleChanceOnCrit",
+    "KnockbackChance",
+    "KnockbackDistance",
+    "ScaledDamageEffect",
+];
+
+/// Stats of each damage type that an attack has for its weapons only.
+const TYPE_STATS: [&str; 4] = ["MinBase", "MaxBase", "HitAverage", "CritAverage"];
+
+/// Stats of each ailment that an attack has for its weapons only.
+const AILMENT_STATS: [&str; 2] = ["ChanceOnHit", "ChanceOnCrit"];
+
+/// Whether an attack has the stat `name` for its weapons only.
+fn is_weapon_stat(name: &str) -> bool {
+    let is_of = |kinds: &[&str], stats: &[&str]| {
+        let rest = kinds.iter().find_map(|kind| name.strip_prefix(kind));
+        rest.is_some_and(|stat| stats.contains(&stat))
+    };
+    WEAPON_STATS.contains(&name)
+        || is_of(&DAMAGE_TYPES, &TYPE_STATS)
+        || is_of(&AILMENTS, &AILMENT_STATS)
+}
+
+/// Stats of the damage that the other stages of an attack do not read.
+fn damage_stats() -> impl Iterator<Item = String> {
     ["TotalMin", "TotalMax"]
         .into_iter()
         .map(str::to_owned)
@@ -36,6 +66,43 @@ fn weapon_stats() -> impl Iterator<Item = String> {
                 .iter()
                 .flat_map(|kind| ["Min", "Max", "EffMult"].map(|stat| format!("{kind}{stat}"))),
         )
+}
+
+/// Records the stats that an attack has for the weapon `name` only.
+pub(in crate::calc::offence) fn record_own(
+    name: &str,
+    hit: &Poe1CalcOutput,
+    out: &mut Poe1CalcOutput,
+) {
+    let own = hit.stats.iter().filter(|(stat, _)| is_weapon_stat(stat));
+    out.stats
+        .extend(own.map(|(stat, value)| (format!("{name}.{stat}"), *value)));
+}
+
+/// Removes the stats that an attack has for its weapons only from the stats of the attack. The
+/// weapons of a dual wielded attack have them already.
+pub(in crate::calc::offence) fn keep_for_weapons(
+    skill: &MainSkill<'_>,
+    both_weapons: bool,
+    out: &mut Poe1CalcOutput,
+) {
+    if !skill.is_attack() {
+        return;
+    }
+    if !both_weapons {
+        let attack = out.clone();
+        record_own(single_weapon(skill), &attack, out);
+    }
+    out.stats.retain(|stat, _| !is_weapon_stat(stat));
+}
+
+/// Output name of the weapon of an attack with one weapon.
+fn single_weapon(skill: &MainSkill<'_>) -> &'static str {
+    if skill.has_flag("shieldAttack") {
+        "OffHand"
+    } else {
+        "MainHand"
+    }
 }
 
 /// Records the stats of each weapon of an attack in `out`. A single weapon has the stats of the
@@ -51,8 +118,7 @@ pub(in crate::calc::offence) fn record(
     let single = out.clone();
     match &passes.hands {
         Some((main, off)) => record_weapons(&[("MainHand", main), ("OffHand", &off.out)], out),
-        None if skill.has_flag("shieldAttack") => record_weapons(&[("OffHand", &single)], out),
-        None => record_weapons(&[("MainHand", &single)], out),
+        None => record_weapons(&[(single_weapon(skill), &single)], out),
     }
 }
 
@@ -65,15 +131,12 @@ fn record_weapons(weapons: &[(&str, &Poe1CalcOutput)], out: &mut Poe1CalcOutput)
             let value = hit.stats.get(*stat).or_else(|| out.stats.get(*stat));
             recorded.extend(value.map(|&value| (format!("{name}.{stat}"), value)));
         }
-        for stat in weapon_stats() {
+        for stat in damage_stats() {
             let value = hit.stats.get(&stat);
             recorded.extend(value.map(|&value| (format!("{name}.{stat}"), value)));
         }
-        let crit = hit.stat("CritChance") / 100.0;
-        let effect = 1.0 - crit + crit * hit.stat("CritMultiplier");
-        recorded.push((format!("{name}.CritEffect"), effect));
     }
-    for stat in weapon_stats() {
+    for stat in damage_stats() {
         out.stats.remove(&stat);
     }
     out.stats.extend(recorded);
@@ -93,13 +156,39 @@ mod tests {
         let mut out = Poe1CalcOutput::default();
         out.set("Speed", 3.0);
         out.set("TotalMin", 10.0);
-        out.set("EnemyStunDuration", 0.35);
+        out.set("HitChance", 90.0);
         record_weapons(&[("MainHand", &main), ("OffHand", &off)], &mut out);
         assert_eq!(out.stat("MainHand.Speed"), 2.0);
         assert_eq!(out.stat("OffHand.Speed"), 4.0);
         assert_eq!(out.stat("Speed"), 3.0);
         assert_eq!(out.stat("MainHand.TotalMin"), 10.0);
-        assert_eq!(out.stat("OffHand.EnemyStunDuration"), 0.35);
+        assert_eq!(out.stat("OffHand.HitChance"), 90.0);
         assert!(!out.stats.contains_key("TotalMin"));
+    }
+
+    #[test]
+    fn stats_of_the_hits_are_stats_of_a_weapon() {
+        for stat in [
+            "Accuracy",
+            "FireMinBase",
+            "ChaosCritAverage",
+            "BleedChanceOnHit",
+        ] {
+            assert!(is_weapon_stat(stat), "{stat}");
+        }
+        for stat in ["CritChance", "BleedChance", "FireMin", "MainHand.Accuracy"] {
+            assert!(!is_weapon_stat(stat), "{stat}");
+        }
+    }
+
+    #[test]
+    fn each_weapon_keeps_its_own_stats() {
+        let mut hit = Poe1CalcOutput::default();
+        hit.set("Accuracy", 364.0);
+        hit.set("CritChance", 5.0);
+        let mut out = Poe1CalcOutput::default();
+        record_own("OffHand", &hit, &mut out);
+        assert_eq!(out.stat("OffHand.Accuracy"), 364.0);
+        assert!(!out.stats.contains_key("OffHand.CritChance"));
     }
 }

@@ -73,8 +73,8 @@ fn ailments_and_impale_compute_ignite_bleed_poison_impale_and_combined_dps() -> 
     // Base weapon: 100 phys + 100 fire, 1.5 aps, Resolute Technique (100% hit, 0% crit).
     // Strength grants +6% increased Melee Physical Damage -> PhysicalHitAverage = 106,
     // while DoT ailments (ModFlags::DOT | ModFlags::AILMENT) scale off base 100 physical.
-    let phys_avg = out.stat("PhysicalHitAverage");
-    let fire_avg = out.stat("FireHitAverage");
+    let phys_avg = out.stat("MainHand.PhysicalHitAverage");
+    let fire_avg = out.stat("MainHand.FireHitAverage");
     assert_eq!(phys_avg, 106.0);
     assert_eq!(fire_avg, 100.0);
     assert_eq!(out.stat("Speed"), 1.5);
@@ -512,13 +512,13 @@ fn ailment_without_any_chance_sets_no_duration_or_effect() -> TestResult {
 #[test]
 fn only_critical_strikes_inflict_ailments_when_non_critical_strikes_cannot() -> TestResult {
     let base = eval_fire_sword_ignite(&["20% chance to Ignite"])?;
-    assert_eq!(base.stat("IgniteChanceOnHit"), 20.0);
+    assert_eq!(base.stat("MainHand.IgniteChanceOnHit"), 20.0);
     let only_crit = eval_fire_sword_ignite(&[
         "20% chance to Ignite",
         "Non-Critical Strikes cannot inflict Ailments",
     ])?;
-    assert_eq!(only_crit.stat("IgniteChanceOnHit"), 0.0);
-    assert_eq!(only_crit.stat("IgniteChanceOnCrit"), 100.0);
-    assert_eq!(only_crit.stat("ShockChanceOnHit"), 0.0);
+    assert_eq!(only_crit.stat("MainHand.IgniteChanceOnHit"), 0.0);
+    assert_eq!(only_crit.stat("MainHand.IgniteChanceOnCrit"), 100.0);
+    assert_eq!(only_crit.stat("MainHand.ShockChanceOnHit"), 0.0);
     Ok(())
 }

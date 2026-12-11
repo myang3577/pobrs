@@ -35,17 +35,17 @@ fn without_affix() -> Output {
 
 #[test]
 fn the_enemy_avoids_elemental_ailments() -> TestResult {
-    assert_eq!(without_affix()?.stat("ChillChanceOnHit"), 100.0);
+    assert_eq!(without_affix()?.stat("MainHand.ChillChanceOnHit"), 100.0);
     let out = in_map("MapSuffix1", "of Insulation")?;
-    assert_close(out.stat("ChillChanceOnHit"), 30.0);
+    assert_close(out.stat("MainHand.ChillChanceOnHit"), 30.0);
     Ok(())
 }
 
 #[test]
 fn only_critical_strikes_inflict_ailments_in_the_crit_mode() -> TestResult {
     let out = attack(&[r#"<Input name="ailmentMode" string="CRIT"/>"#])?;
-    assert_eq!(out.stat("ChillChanceOnHit"), 0.0);
-    assert_eq!(out.stat("ChillChanceOnCrit"), 100.0);
+    assert_eq!(out.stat("MainHand.ChillChanceOnHit"), 0.0);
+    assert_eq!(out.stat("MainHand.ChillChanceOnCrit"), 100.0);
     Ok(())
 }
 

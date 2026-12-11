@@ -189,3 +189,16 @@ fn petrified_blood_ceils_cumulative_prevention_after_each_drain_step() -> TestRe
     );
     Ok(())
 }
+
+#[test]
+fn vaal_arctic_armour_weakens_the_first_hits() -> TestResult {
+    let plain = with_mods(&[], &[])?;
+    let mods = [
+        ("VaalArcticArmourMitigation", "MORE", json!(-50)),
+        ("VaalArcticArmourMaxHits", "BASE", json!(3)),
+    ];
+    let out = with_mods(&mods, &[])?;
+    let ratio = out.stat("FireMaximumHitTaken") / plain.stat("FireMaximumHitTaken");
+    assert!((ratio - 2.0).abs() < 0.05, "{ratio}");
+    Ok(())
+}

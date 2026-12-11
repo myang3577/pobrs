@@ -162,7 +162,7 @@ fn timing_and_hit_stats() -> TestResult {
     assert!((out.stat("Time") - 1.0 / out.stat("Speed")).abs() < 1e-9);
     let crit = out.stat("CritChance") / 100.0;
     let effect = 1.0 - crit + crit * out.stat("CritMultiplier");
-    assert!((out.stat("CritEffect") - effect).abs() < 1e-9);
+    assert!((out.stat("MainHand.CritEffect") - effect).abs() < 1e-9);
     assert_eq!(out.stat("PreEffectiveCritChance"), 5.0);
     assert_eq!(out.stat("AverageBurstHits"), 1.0);
     assert_eq!(out.stat("AverageBurstDamage"), out.stat("AverageDamage"));
@@ -284,7 +284,7 @@ fn leech_on_critical_strike_only_counts_the_critical_pass() -> TestResult {
     assert!(crit > 0.0);
     assert_close(
         out.stat("LifeLeech"),
-        out.stat("PhysicalCritAverage") * 0.02 * crit,
+        out.stat("MainHand.PhysicalCritAverage") * 0.02 * crit,
     );
     Ok(())
 }
@@ -307,8 +307,8 @@ fn totems_only_leech_life_to_the_player() -> TestResult {
     assert_eq!(out.stat("ManaOnHit"), 0.0);
     assert_eq!(out.stat("LifeOnKill"), 0.0);
     let crit = out.stat("CritChance") / 100.0;
-    let average =
-        out.stat("PhysicalCritAverage") * crit + out.stat("PhysicalHitAverage") * (1.0 - crit);
+    let average = out.stat("MainHand.PhysicalCritAverage") * crit
+        + out.stat("MainHand.PhysicalHitAverage") * (1.0 - crit);
     // Only the totem leech applies, and not the 2% of the attacker.
     assert_close(out.stat("LifeLeech"), average * 0.05);
     Ok(())

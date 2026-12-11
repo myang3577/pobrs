@@ -93,9 +93,12 @@ pub fn stat_breakdown(
     } else {
         super::defence::calculate_with(&mut env, &mut out, Some(&mut breakdown));
     }
-    Ok(out
-        .stats
-        .get(stat_key)
+    // An attack has some stats for its weapons only.
+    let mut values = ["", "MainHand.", "OffHand."]
+        .into_iter()
+        .filter_map(|hand| out.stats.get(&format!("{hand}{stat_key}")));
+    Ok(values
+        .next()
         .copied()
         .filter(|value| value.is_finite())
         .map(|value| {

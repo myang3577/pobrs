@@ -249,6 +249,24 @@ fn seed_charges(db: &mut ModDB<'_>) {
     add(db, "MaximumRage", ModType::Base, 30.0, None);
     add(db, "MaximumFortification", ModType::Base, 20.0, None);
     add(db, "Multiplier:IntensityLimit", ModType::Base, 3.0, None);
+    for (name, value) in [
+        ("PerBrutalTripleDamageChance", 3.0),
+        ("PerAfflictionAilmentDamage", 8.0),
+        ("PerAfflictionNonDamageEffect", 8.0),
+        ("PerAbsorptionElementalEnergyShieldRecoup", 12.0),
+    ] {
+        add(db, name, ModType::Base, value, None);
+    }
+    for element in ["Cold", "Lightning"] {
+        let gain = format!("PhysicalDamageGainAs{element}");
+        add(
+            db,
+            &gain,
+            ModType::Base,
+            4.0,
+            Some(per_charge("BrineCharge")),
+        );
+    }
     add(db, "TrapThrowCount", ModType::Base, 1.0, None);
     add(db, "MineThrowCount", ModType::Base, 1.0, None);
     add(db, "ActiveBrandLimit", ModType::Base, 3.0, None);

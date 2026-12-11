@@ -64,11 +64,11 @@ fn lightning_luck_only_changes_non_critical_damage_rolls() -> TestResult {
     };
     let plain = calc(&[])?;
     let lucky = calc(&[2])?;
-    assert_eq!(plain.stat("LightningHitAverage"), 60.0);
-    assert_eq!(lucky.stat("LightningHitAverage"), 70.0);
+    assert_eq!(plain.stat("MainHand.LightningHitAverage"), 60.0);
+    assert_eq!(lucky.stat("MainHand.LightningHitAverage"), 70.0);
     assert_eq!(
-        plain.stat("LightningCritAverage"),
-        lucky.stat("LightningCritAverage")
+        plain.stat("MainHand.LightningCritAverage"),
+        lucky.stat("MainHand.LightningCritAverage")
     );
     Ok(())
 }
@@ -163,7 +163,7 @@ fn weapon_flags_do_not_leak_to_spells_and_cover_1h_unarmed() -> TestResult {
         },
         &nodes,
     )?;
-    assert_eq!(sword_out.stat("PhysicalHitAverage"), 206.0);
+    assert_eq!(sword_out.stat("MainHand.PhysicalHitAverage"), 206.0);
 
     let unarmed_out = eval_main(
         &bundle,
@@ -176,7 +176,7 @@ fn weapon_flags_do_not_leak_to_spells_and_cover_1h_unarmed() -> TestResult {
         &nodes,
     )?;
     // Marauder unarmed: 2..8 * 2.06 = round(4.12)..round(16.48) = 4..16 -> avg 10.0.
-    assert_eq!(unarmed_out.stat("PhysicalHitAverage"), 10.0);
+    assert_eq!(unarmed_out.stat("MainHand.PhysicalHitAverage"), 10.0);
     Ok(())
 }
 
@@ -460,16 +460,39 @@ fn a_skill_with_critical_strike_chance_counts_as_having_crit_in_the_past_8_secon
     let hit = |mods: &str| -> Result<(f64, f64), Box<dyn std::error::Error>> {
         let input = format!(r#"<Input name="customMods" string="{mods}"/>"#);
         let out = sword_attack(&[&input])?;
-        Ok((out.stat("CritChance"), out.stat("PhysicalHitAverage")))
+        Ok((
+            out.stat("CritChance"),
+            out.stat("MainHand.PhysicalHitAverage"),
+        ))
     };
     let conditional =
         "100% increased Physical Damage if you've dealt a Critical Strike in the past 8 seconds";
-    let plain = sword_attack(&[])?.stat("PhysicalHitAverage");
+    let plain = sword_attack(&[])?.stat("MainHand.PhysicalHitAverage");
     let (chance, boosted) = hit(conditional)?;
     assert!(chance > 0.0);
     assert!(boosted > plain * 1.5);
     let (chance, never) = hit(&format!("Never deal Critical Strikes&#10;{conditional}"))?;
     assert_eq!(chance, 0.0);
     assert_eq!(never, plain);
+    Ok(())
+}
+
+#[test]
+fn critical_strikes_without_damage_do_not_freeze() -> TestResult {
+    let freezes = |lines: &'static [&'static str]| -> Result<bool, Box<dyn std::error::Error>> {
+        let spec = Spec {
+            gear: &rusted_sword(),
+            skill: true,
+            nodes: &[2],
+            ..Spec::default()
+        };
+        let out = run(&spec, &[START_NODE, Node(2, "Lines", "normal", lines)])?;
+        Ok(out.stats.contains_key("FreezeDurationMod"))
+    };
+    assert!(freezes(&["Adds 100 to 100 Cold Damage"])?);
+    assert!(!freezes(&[
+        "Adds 100 to 100 Cold Damage",
+        "Critical Strikes deal no Damage",
+    ])?);
     Ok(())
 }

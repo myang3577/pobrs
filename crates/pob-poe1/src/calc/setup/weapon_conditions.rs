@@ -13,7 +13,8 @@ pub(in crate::calc) fn apply(db: &mut ModDB<'_>, gear: &[SlotItem]) {
     db.state.set_condition("UsingShield", shield);
     db.state.set_condition("OffHandIsEmpty", off.is_none());
     db.state.set_condition("Unarmed", main.is_none());
-    let off_weapon = off.and_then(|item| item.weapon.as_ref());
+    let both_hands = slot("Weapon 1").and_then(|item| item.off_weapon.as_ref());
+    let off_weapon = both_hands.or_else(|| off.and_then(|item| item.weapon.as_ref()));
     for weapon in [main, off_weapon].into_iter().flatten() {
         set_type_conditions(db, weapon);
     }
@@ -100,8 +101,10 @@ mod tests {
                 attack_speed_inc: 0.0,
                 crit_chance: 5.0,
                 range: None,
+                range_bonus: 0.0,
                 counts_as_all_1h,
             }),
+            off_weapon: None,
             abyssal_sockets: 0,
             sockets: Vec::new(),
             req: [0.0; 3],

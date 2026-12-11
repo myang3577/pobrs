@@ -93,6 +93,7 @@ impl MinionCast<'_> {
             (self.minion_db, &global)
         };
         MinionBuff {
+            cfg: EvalConfig::default(),
             name: name.to_owned(),
             aura,
             unscalable: meta.unscalable,

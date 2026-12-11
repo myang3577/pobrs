@@ -88,6 +88,25 @@ pub(super) fn add_strength(db: &mut ModDB<'_>, env: &Env<'_>) {
     }
 }
 
+/// Adds the share of the resistances that the player gives to its minions.
+pub(super) fn add_resistances(db: &mut ModDB<'_>, env: &Env<'_>) {
+    let global = EvalConfig::default();
+    for entry in env
+        .db
+        .tabulate(Some(ModType::Base), &["ResistanceAddedToMinions"], &global)
+    {
+        let Some(share) = entry.value.as_number() else {
+            continue;
+        };
+        for kind in ["Fire", "Cold", "Lightning", "Chaos"] {
+            let name = format!("{kind}Resist");
+            let own = env.db.state.stats.get(&name).copied().unwrap_or(0.0);
+            let added = (own * share / 100.0).floor();
+            db.add_mod(Mod::number(&name, ModType::Base, added).with_source("Player"));
+        }
+    }
+}
+
 /// Minion attacks always hit unless the minion uses the accuracy of the player.
 fn accuracy(env: &Env<'_>) -> Mod {
     let global = EvalConfig::default();
@@ -193,6 +212,7 @@ pub(super) fn own_weapon(kind: &MinionKind<'_>, level: u32, env: &Env<'_>) -> We
         attack_speed_inc: 0.0,
         crit_chance: ATTACK_CRIT_CHANCE,
         range: def.attack_range,
+        range_bonus: 0.0,
         counts_as_all_1h: false,
     };
     weapon.damage[0] = (

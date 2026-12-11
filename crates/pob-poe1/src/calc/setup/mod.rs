@@ -32,7 +32,7 @@ use pob_data_gen::game_data::{ConfigMods, GameDataBundle};
 use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeClass, TreeNode};
 
 use super::Poe1GameData;
-use super::buffs::enemy_ailments::SkillAilments;
+use super::buffs::enemy::ailments::SkillAilments;
 use super::buffs::flasks;
 use super::buffs::gems::guardian::GuardianEffects;
 use super::buffs::gems::minion_buffs::MinionBuff;
@@ -41,6 +41,7 @@ use super::config::Config;
 use super::constants;
 use super::enemy::{self, Enemy};
 use super::error::CalcError;
+use super::gear::weapon::WeaponData;
 use super::gear::{self, SlotItem};
 use crate::item::ItemBases;
 use crate::item::ParsedItem;
@@ -56,6 +57,10 @@ pub use passive_tree::{
 };
 
 pub(super) use full_dps_store::FullDpsPlayerStore;
+pub(super) use items::is_for_sockets;
+
+/// Keystone that gives the bonuses of the shield to the minions.
+pub(super) const NECROMANTIC_AEGIS: &str = "Necromantic Aegis";
 
 /// Everything the calculation stages read.
 pub(super) struct Env<'a> {
@@ -68,6 +73,8 @@ pub(super) struct Env<'a> {
     pub(super) enemy_level: u32,
     pub(super) enemy: Enemy,
     pub(super) class_id: u32,
+    /// Strength, dexterity, and intelligence of the class.
+    pub(super) class_attributes: [f64; 3],
     pub(super) gear: Vec<SlotItem>,
     /// Effects that the calculation includes.
     pub(super) mode: CalcMode,
@@ -102,6 +109,14 @@ impl Env<'_> {
     /// Returns the item in a slot.
     pub(super) fn item(&self, slot: &str) -> Option<&SlotItem> {
         self.gear.iter().find(|item| item.slot == slot)
+    }
+
+    /// The weapon in the off hand, or the main hand weapon that counts as dual wielding.
+    pub(super) fn off_hand_weapon(&self) -> Option<&WeaponData> {
+        let both_hands = self
+            .item("Weapon 1")
+            .and_then(|item| item.off_weapon.as_ref());
+        both_hands.or_else(|| self.item("Weapon 2")?.weapon.as_ref())
     }
 
     /// Returns a two-layer player modifier view for the Full DPS (`CALCULATOR`) pass.
@@ -266,6 +281,25 @@ fn add_tree_multipliers(db: &mut ModDB<'_>, tree: &PassiveTreeData, spec: &TreeS
     }
 }
 
+/// Sets the conditions of the class starts that the allocated nodes connect to.
+fn add_class_start_conditions(db: &mut ModDB<'_>, tree: &PassiveTreeData, spec: &TreeSpec) {
+    for class in &tree.classes {
+        let Some(start) = cluster::class_start_id(tree, class) else {
+            continue;
+        };
+        let connected = spec
+            .nodes
+            .iter()
+            .filter_map(|id| tree.node(*id))
+            .filter(|node| node.kind == NodeKind::Normal)
+            .any(|node| node.out_edges.contains(&start) || node.in_edges.contains(&start));
+        if connected {
+            let condition = format!("ConnectedTo{}Start", class.name);
+            db.state.set_condition(&condition, true);
+        }
+    }
+}
+
 /// Adds the custom modifiers of the config set (`ConfigTab:BuildModList`). Lines that the parser
 /// cannot fully read are ignored.
 fn add_custom_mods(db: &mut ModDB<'_>, config: &Config) {
@@ -319,12 +353,14 @@ fn add_infinite_warcry_power(db: &mut ModDB<'_>) {
     }
 }
 
-/// Increased effect of corrupted magic jewels (`Adorned`) from all equipped items.
-fn adorned_jewel_effect(item_entries: &[(SlotItem, ParsedItem, Vec<Mod>)]) -> f64 {
-    item_entries
+/// Scales the modifiers of the equipped items that other items and passives strengthen.
+fn scale_bonuses(db: &ModDB<'_>, item_entries: &mut [(SlotItem, ParsedItem, Vec<Mod>)]) {
+    let adorned_inc = item_entries
         .iter()
         .filter_map(|(_, _, mods)| setup_items::jewel_data(mods, "corruptedMagicJewelIncEffect"))
-        .sum()
+        .sum();
+    gear::apply_jewel_scaling(db, item_entries, adorned_inc);
+    gear::apply_bonus_effects(db, item_entries);
 }
 
 /// Builds the setup-cached player modifier prefix (`CalcSetup.lua:602-699`): base constants,
@@ -367,14 +403,12 @@ fn build_cached_player_db(
         .player
         .iter()
         .for_each(|m| cached.add_mod(m.clone()));
-    for m in &config_mods.enemy {
-        if let Some(condition) = m.name.strip_prefix("Condition:") {
-            let mut own = m.clone();
-            own.name = format!("Condition:Enemy{condition}");
-            cached.add_mod(own);
-        }
-        enemy_db.add_mod(m.clone());
-    }
+    let on_enemy = |m: &&Mod| !config_effects::reads_player(m);
+    config_effects::add_enemy_config(
+        &mut cached,
+        enemy_db,
+        config_mods.enemy.iter().filter(on_enemy),
+    );
     cached
 }
 
@@ -412,9 +446,11 @@ fn add_equipment(
     db: &mut ModDB<'_>,
     data: &GameDataBundle,
     mut item_entries: Vec<(SlotItem, ParsedItem, Vec<Mod>)>,
+    keystones: &[String],
 ) -> (Vec<SlotItem>, Vec<GrantedSkill>) {
     setup_items::record_item_metadata(db, &item_entries);
     let granted_skills = granted_skills::collect(db, data, &item_entries);
+    setup_items::give_shield_to_minions(keystones, &mut item_entries);
     setup_items::mirror_kalandras_touch(&mut item_entries);
     let mut items = Vec::with_capacity(item_entries.len());
     for (slot_item, _, mods) in item_entries {
@@ -425,6 +461,21 @@ fn add_equipment(
     }
     weapon_conditions::apply(db, &items);
     (items, granted_skills)
+}
+
+/// Player modifiers that start with those of `cached`, and take their state.
+fn player_db<'a>(cached: &mut ModDB<'a>) -> ModDB<'a> {
+    let mut db = ModDB::new();
+    db.state = std::mem::take(&mut cached.state);
+    db.add_db(cached);
+    db
+}
+
+/// Adds the masteries, and the multipliers and conditions of the allocated passives.
+fn add_tree_effects(db: &mut ModDB<'_>, tree: &PassiveTreeData, spec: &TreeSpec) {
+    add_masteries(db, tree, spec);
+    add_tree_multipliers(db, tree, spec);
+    add_class_start_conditions(db, tree, spec);
 }
 
 /// Builds the player environment from the active tree spec, item set, and config set. `own_doc`
@@ -458,9 +509,7 @@ pub(super) fn build_env<'a>(
         constants,
         &mut enemy_db,
     );
-    let mut db = ModDB::new();
-    db.state = std::mem::take(&mut cached_db.state);
-    db.add_db(&cached_db);
+    let mut db = player_db(&mut cached_db);
     let options = gear::item_bases(data);
     let (mut item_entries, disabled) = usable_items(doc, spec, tree, data, &options, &config);
     let node_index = OnceCell::new();
@@ -482,20 +531,21 @@ pub(super) fn build_env<'a>(
         &geometry,
     )?;
     add_nodes(&mut db, tree, spec, radius, &conquests, data);
-    add_masteries(&mut db, tree, spec);
-    add_tree_multipliers(&mut db, tree, spec);
-    let adorned_inc = adorned_jewel_effect(&item_entries);
-    gear::apply_jewel_scaling(&db, &mut item_entries, adorned_inc);
+    add_tree_effects(&mut db, tree, spec);
+    scale_bonuses(&db, &mut item_entries);
     setup_items::apply_split_personality(&db, tree, spec, class, &mut item_entries);
     cluster::apply(&mut db, &node_index, tree, spec, &item_entries, &granted);
     setup_items::record_gem_game_ids(&mut db, data);
-    let (items, granted_skills) = add_equipment(&mut db, data, item_entries);
-    sockets::apply(&mut db, doc, data, &config, &items);
     let allocated = keystones::allocated(tree, data, spec, &conquests);
-    let keystones = keystones::merge(&mut db, tree, data, allocated);
+    let (items, granted_skills) = add_equipment(&mut db, data, item_entries, &allocated);
+    sockets::apply(&mut db, doc, data, &config, &items);
+    let keystones = keystones::add(&mut db, tree, data, allocated);
+    config_effects::add_conditional_enemy_config(&mut db, &mut enemy_db, &resolved.mods);
     let enemy_level = enemy::level(&config, level, constants);
     add_infinite_warcry_power(&mut db);
+    condition_effects::add_alchemists_genius(&mut db);
     let flask_recoveries = flasks::apply(&mut db, doc, data, &options, &disabled, mode);
+    let keystones = keystones::merge(&mut db, tree, data, keystones);
     let enemy = set_up_enemy(
         (&mut db, &mut enemy_db),
         &mut config,
@@ -511,6 +561,7 @@ pub(super) fn build_env<'a>(
         enemy_level,
         enemy,
         class_id: class.id,
+        class_attributes: [class.base_str, class.base_dex, class.base_int].map(f64::from),
         gear: items,
         mode,
         doc,

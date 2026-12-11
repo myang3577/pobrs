@@ -1,8 +1,0 @@
-poe1/mods/+#% to all maximum Elemental Resistances if Equipped Helmet, Body Armour, Gloves, and Boots all have Armour
-poe1/mods/Enemies Drenched by Hydrosphere have Cold and Lightning Exposure, applying -#% to Resistances
-poe1/mods/Enemies within # metres have #% increased Fire and Cold Resistances
-poe1/mods/Maximum Energy Shield is increased by Chaos Resistance
-poe1/mods/Templar: Damage Penetrates #% Elemental Resistances
-poe1/mods/When an Enemy Hit deals Elemental Damage to you, their Resistance to those Elements becomes zero for # seconds
-poe1/mods/You and Allies within # metres have +#% to Elemental Resistances
-poe1/mods/Your Hits treat Cold Resistance as #% higher than actual value

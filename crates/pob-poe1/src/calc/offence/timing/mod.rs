@@ -295,7 +295,7 @@ pub(super) fn calculate(
         apply_repeat_damage_mods(env, db, cfg, repeats);
     }
     duration::calculate(env, skill, db, cfg, out);
-    area::calculate(skill, db, cfg, out);
+    area::calculate(env, skill, db, cfg, out);
     if skill.has_type("Hex") || skill.has_type("Mark") {
         out.set("CurseEffectMod", modifier(db, cfg, &["CurseEffect"]));
     }

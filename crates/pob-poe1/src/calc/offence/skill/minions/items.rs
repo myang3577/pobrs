@@ -10,7 +10,7 @@ use super::kind::MinionKind;
 use crate::calc::buffs::gems::guardian::{active_item_set, item_name, item_set, set_items};
 use crate::calc::gear::SlotItem;
 use crate::calc::modlib::{scale_mod_with, skill_data_flag};
-use crate::calc::setup::Env;
+use crate::calc::setup::{Env, NECROMANTIC_AEGIS, is_for_sockets};
 use crate::calc::weapon::WeaponData;
 
 /// Minion type that uses The Iron Mass.
@@ -45,6 +45,9 @@ impl MinionItems {
         if has("minionUseBowAndQuiver") {
             items.use_bow_and_quiver(env);
         }
+        if env.keystones.iter().any(|name| name == NECROMANTIC_AEGIS) {
+            items.use_shield(env);
+        }
         let iron_mass = kind.id == IRON_MASS_MINION && wields(env, IRON_MASS);
         if has("minionUseMainHandWeapon") || iron_mass {
             items.use_main_hand(env);
@@ -59,6 +62,27 @@ impl MinionItems {
     fn use_main_hand(&mut self, env: &Env<'_>) {
         if let Some(weapon) = weapons::main_hand(env) {
             self.weapon = weapon;
+        }
+    }
+
+    /// Gets the bonuses of the shield of the player (Necromantic Aegis).
+    fn use_shield(&mut self, env: &Env<'_>) {
+        let set = active_item_set(env.doc).into_iter();
+        for (mut item, mods) in set.flat_map(|set| set_items(env, set, ["Weapon 2"])) {
+            if item.item_type == "Shield" {
+                // The shield does not change the conditions of the hands of the minion.
+                "Weapon 3".clone_into(&mut item.slot);
+                self.gear.push(item);
+                self.mods
+                    .extend(mods.into_iter().filter(|m| !is_for_sockets(m)));
+            }
+        }
+        let replace = env
+            .db
+            .override_val(&["ReplaceShieldBlock"], &EvalConfig::default());
+        if let Some(block) = replace.and_then(|value| value.as_number()) {
+            self.mods
+                .push(Mod::number("ReplaceShieldBlock", ModType::Override, block));
         }
     }
 

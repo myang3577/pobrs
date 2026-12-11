@@ -170,6 +170,7 @@ pub(in crate::calc::offence) fn calculate(
     }
 }
 
+/// Whether the hits that inflict the ailment deal damage.
 fn ailment_source_damage(
     db: &dyn ModStore,
     cfg: &EvalConfig,
@@ -177,6 +178,10 @@ fn ailment_source_damage(
     associated: &str,
     out: &Poe1CalcOutput,
 ) -> bool {
+    let crit = out.stat("CritChance") / 100.0;
+    let chance = |stat: &str| out.stat(&format!("{ailment}{stat}"));
+    let from_hit = chance("ChanceOnHit") * (1.0 - crit);
+    let from_crit = chance("ChanceOnCrit") * crit;
     let mut total = 0.0;
     for kind in DAMAGE_TYPES {
         if db.flag(&[&format!("DealNo{kind}"), "DealNoDamage"], cfg) {
@@ -188,8 +193,8 @@ fn ailment_source_damage(
             db.flag(&[&format!("{kind}Can{ailment}")], cfg)
         };
         if allowed {
-            total +=
-                out.stat(&format!("{kind}HitAverage")) + out.stat(&format!("{kind}CritAverage"));
+            total += out.stat(&format!("{kind}HitAverage")) * from_hit
+                + out.stat(&format!("{kind}CritAverage")) * from_crit;
         }
     }
     total > 0.0
@@ -280,10 +285,25 @@ fn ailment_hit_crit(
             .enemy_db
             .sum(ModType::Base, &[&self_chance], &EvalConfig::default())
     };
+    let ignites_scorch =
+        ailment == "Scorch" && env.db.flag(&["IgniteCanScorch"], &EvalConfig::default());
+    let chance = if ignites_scorch {
+        let ignite = db.sum(ModType::Base, &["EnemyIgniteChance"], cfg)
+            + env
+                .enemy_db
+                .sum(ModType::Base, &["SelfIgniteChance"], &EvalConfig::default());
+        chance + ignite * elemental_share(env, "Ignite")
+    } else {
+        chance
+    };
     let on_hit = (chance * share).min(100.0);
     let fixed = db.flag(&[&format!("CritsDontAlways{ailment}")], cfg)
         || (is_alt && !db.flag(&["CritAlwaysAltAilments"], cfg));
-    let on_crit = if fixed { on_hit } else { 100.0 };
+    let on_crit = if fixed && !ignites_scorch {
+        on_hit
+    } else {
+        100.0
+    };
     let rest = final_share(env, ailment);
     (on_hit * rest, on_crit * rest)
 }
@@ -388,7 +408,6 @@ pub(in crate::calc::offence) fn read_chances(
     skill: &MainSkill<'_>,
     db: &dyn ModStore,
     cfg: &EvalConfig,
-    crit_chance: f64,
     out: &mut Poe1CalcOutput,
 ) -> Chances {
     let can_hit = cfg.flags.contains(ModFlags::HIT);
@@ -460,10 +479,6 @@ pub(in crate::calc::offence) fn read_chances(
     out.set("ChaosPoisonChance", chaos_poison);
     out.set("IgniteChanceOnHit", ignite_hit);
     out.set("IgniteChanceOnCrit", ignite_crit);
-    let cc = crit_chance / 100.0;
-    if skill.is_attack() {
-        out.set("BleedChance", bleed_hit * (1.0 - cc) + bleed_crit * cc);
-    }
     out.set("ImpaleChance", impale_hit);
     out.set("ImpaleChanceOnCrit", impale_crit);
     Chances {

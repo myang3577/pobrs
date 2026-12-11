@@ -3,23 +3,31 @@
 
 use pob_core::mod_db::{ModFlags, ModType};
 
-/// Line, destination, type, flags, counted attribute, and factor of the `getPerStat` jewels.
+/// Line, destination, type, flags, counted attributes, and factor of the `getPerStat` jewels.
 pub(super) type PerStatRow = (
     &'static str,
     &'static str,
     ModType,
     ModFlags,
-    &'static str,
+    &'static [&'static str],
     f64,
 );
 
 pub(super) const PER_STAT_ALLOCATED: &[PerStatRow] = &[
     (
+        "dexterity and intelligence from passives in radius count towards strength melee damage bonus",
+        "DexIntToMeleeBonus",
+        ModType::Base,
+        ModFlags::NONE,
+        &["Dex", "Int"],
+        1.0,
+    ),
+    (
         "adds 1 to maximum life per 3 intelligence in radius",
         "Life",
         ModType::Base,
         ModFlags::NONE,
-        "Int",
+        &["Int"],
         1.0 / 3.0,
     ),
     (
@@ -27,7 +35,7 @@ pub(super) const PER_STAT_ALLOCATED: &[PerStatRow] = &[
         "Life",
         ModType::Base,
         ModFlags::NONE,
-        "Int",
+        &["Int"],
         1.0 / 3.0,
     ),
     (
@@ -35,7 +43,7 @@ pub(super) const PER_STAT_ALLOCATED: &[PerStatRow] = &[
         "Evasion",
         ModType::Inc,
         ModFlags::NONE,
-        "Dex",
+        &["Dex"],
         1.0 / 3.0,
     ),
     (
@@ -43,7 +51,7 @@ pub(super) const PER_STAT_ALLOCATED: &[PerStatRow] = &[
         "PhysicalDamage",
         ModType::Inc,
         ModFlags::CLAW,
-        "Dex",
+        &["Dex"],
         1.0 / 3.0,
     ),
     (
@@ -51,7 +59,7 @@ pub(super) const PER_STAT_ALLOCATED: &[PerStatRow] = &[
         "PhysicalDamage",
         ModType::Inc,
         ModFlags::UNARMED,
-        "Dex",
+        &["Dex"],
         1.0 / 3.0,
     ),
     (
@@ -59,7 +67,7 @@ pub(super) const PER_STAT_ALLOCATED: &[PerStatRow] = &[
         "TotemLife",
         ModType::Inc,
         ModFlags::NONE,
-        "Str",
+        &["Str"],
         0.3,
     ),
     (
@@ -67,7 +75,7 @@ pub(super) const PER_STAT_ALLOCATED: &[PerStatRow] = &[
         "TotemLife",
         ModType::Inc,
         ModFlags::NONE,
-        "Str",
+        &["Str"],
         0.3,
     ),
     (
@@ -75,7 +83,7 @@ pub(super) const PER_STAT_ALLOCATED: &[PerStatRow] = &[
         "LightningMax",
         ModType::Base,
         ModFlags::ATTACK,
-        "Dex",
+        &["Dex"],
         1.0,
     ),
     (
@@ -83,7 +91,7 @@ pub(super) const PER_STAT_ALLOCATED: &[PerStatRow] = &[
         "ChaosDamage",
         ModType::Inc,
         ModFlags::NONE,
-        "Int",
+        &["Int"],
         0.5,
     ),
     (
@@ -91,7 +99,7 @@ pub(super) const PER_STAT_ALLOCATED: &[PerStatRow] = &[
         "Str",
         ModType::Base,
         ModFlags::NONE,
-        "Str",
+        &["Str"],
         -1.0,
     ),
     (
@@ -99,7 +107,7 @@ pub(super) const PER_STAT_ALLOCATED: &[PerStatRow] = &[
         "PhysicalDamageReduction",
         ModType::Base,
         ModFlags::NONE,
-        "Str",
+        &["Str"],
         0.1,
     ),
     (
@@ -107,7 +115,7 @@ pub(super) const PER_STAT_ALLOCATED: &[PerStatRow] = &[
         "LifeRecoveryRate",
         ModType::Inc,
         ModFlags::NONE,
-        "Str",
+        &["Str"],
         0.2,
     ),
     (
@@ -115,7 +123,7 @@ pub(super) const PER_STAT_ALLOCATED: &[PerStatRow] = &[
         "LifeRecoveryRate",
         ModType::Inc,
         ModFlags::NONE,
-        "Str",
+        &["Str"],
         0.3,
     ),
     (
@@ -123,7 +131,7 @@ pub(super) const PER_STAT_ALLOCATED: &[PerStatRow] = &[
         "Int",
         ModType::Base,
         ModFlags::NONE,
-        "Int",
+        &["Int"],
         -1.0,
     ),
     (
@@ -131,7 +139,7 @@ pub(super) const PER_STAT_ALLOCATED: &[PerStatRow] = &[
         "EnergyShieldRegenPercent",
         ModType::Base,
         ModFlags::NONE,
-        "Int",
+        &["Int"],
         0.04,
     ),
     (
@@ -139,7 +147,7 @@ pub(super) const PER_STAT_ALLOCATED: &[PerStatRow] = &[
         "EnergyShieldRegenPercent",
         ModType::Base,
         ModFlags::NONE,
-        "Int",
+        &["Int"],
         0.04,
     ),
     (
@@ -147,7 +155,7 @@ pub(super) const PER_STAT_ALLOCATED: &[PerStatRow] = &[
         "ManaRecoveryRate",
         ModType::Inc,
         ModFlags::NONE,
-        "Int",
+        &["Int"],
         0.2,
     ),
     (
@@ -155,7 +163,7 @@ pub(super) const PER_STAT_ALLOCATED: &[PerStatRow] = &[
         "ManaRecoveryRate",
         ModType::Inc,
         ModFlags::NONE,
-        "Int",
+        &["Int"],
         0.3,
     ),
     (
@@ -163,7 +171,7 @@ pub(super) const PER_STAT_ALLOCATED: &[PerStatRow] = &[
         "Dex",
         ModType::Base,
         ModFlags::NONE,
-        "Dex",
+        &["Dex"],
         -1.0,
     ),
     (
@@ -171,7 +179,7 @@ pub(super) const PER_STAT_ALLOCATED: &[PerStatRow] = &[
         "MovementSpeed",
         ModType::Inc,
         ModFlags::NONE,
-        "Dex",
+        &["Dex"],
         0.2,
     ),
     (
@@ -179,7 +187,7 @@ pub(super) const PER_STAT_ALLOCATED: &[PerStatRow] = &[
         "MovementSpeed",
         ModType::Inc,
         ModFlags::NONE,
-        "Dex",
+        &["Dex"],
         0.3,
     ),
 ];
@@ -190,7 +198,7 @@ pub(super) const PER_STAT_UNALLOCATED: &[PerStatRow] = &[
         "CritMultiplier",
         ModType::Base,
         ModFlags::NONE,
-        "Str",
+        &["Str"],
         0.5,
     ),
     (
@@ -198,7 +206,7 @@ pub(super) const PER_STAT_UNALLOCATED: &[PerStatRow] = &[
         "CritMultiplier",
         ModType::Base,
         ModFlags::NONE,
-        "Str",
+        &["Str"],
         0.7,
     ),
     (
@@ -206,7 +214,7 @@ pub(super) const PER_STAT_UNALLOCATED: &[PerStatRow] = &[
         "LifeRecoveryRate",
         ModType::Inc,
         ModFlags::NONE,
-        "Str",
+        &["Str"],
         -0.2,
     ),
     (
@@ -214,7 +222,7 @@ pub(super) const PER_STAT_UNALLOCATED: &[PerStatRow] = &[
         "Mana",
         ModType::Base,
         ModFlags::NONE,
-        "Dex",
+        &["Dex"],
         1.5,
     ),
     (
@@ -222,7 +230,7 @@ pub(super) const PER_STAT_UNALLOCATED: &[PerStatRow] = &[
         "Accuracy",
         ModType::Base,
         ModFlags::NONE,
-        "Int",
+        &["Int"],
         10.0,
     ),
     (
@@ -230,7 +238,7 @@ pub(super) const PER_STAT_UNALLOCATED: &[PerStatRow] = &[
         "Accuracy",
         ModType::Base,
         ModFlags::NONE,
-        "Int",
+        &["Int"],
         12.5,
     ),
     (
@@ -238,7 +246,7 @@ pub(super) const PER_STAT_UNALLOCATED: &[PerStatRow] = &[
         "ManaRecoveryRate",
         ModType::Inc,
         ModFlags::NONE,
-        "Int",
+        &["Int"],
         -0.2,
     ),
     (
@@ -246,7 +254,7 @@ pub(super) const PER_STAT_UNALLOCATED: &[PerStatRow] = &[
         "DotMultiplier",
         ModType::Base,
         ModFlags::NONE,
-        "Int",
+        &["Int"],
         0.3,
     ),
     (
@@ -254,7 +262,7 @@ pub(super) const PER_STAT_UNALLOCATED: &[PerStatRow] = &[
         "MovementSpeed",
         ModType::Inc,
         ModFlags::NONE,
-        "Dex",
+        &["Dex"],
         -0.2,
     ),
     (
@@ -262,7 +270,7 @@ pub(super) const PER_STAT_UNALLOCATED: &[PerStatRow] = &[
         "Accuracy",
         ModType::Base,
         ModFlags::NONE,
-        "Dex",
+        &["Dex"],
         12.5,
     ),
 ];

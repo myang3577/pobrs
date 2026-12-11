@@ -177,8 +177,8 @@ pub(super) fn reserved_percents(reserved: [Reserved; 2], max_pools: [f64; 2]) ->
         if pool <= 0.0 {
             return 0.0;
         }
-        let percent = reserved.percent + reserved.flat / pool * 100.0;
-        percent.floor().min(100.0)
+        let amount = reserved.flat + (pool * reserved.percent / 100.0).ceil();
+        (amount / pool * 100.0).floor().min(100.0)
     })
 }
 
@@ -274,5 +274,21 @@ pub(super) fn grant_reserved_auras(env: &mut Env<'_>, out: &Poe1CalcOutput) {
             env.db
                 .add_mod(wrap_aura_mod(aura, "ExtraAura", false, Vec::new()));
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn reserved_amount_rounds_up_before_its_percentage() {
+        let mana = Reserved {
+            percent: 34.95,
+            ..Reserved::default()
+        };
+        // 34.95% of 20 mana is 7 mana, which is 35%.
+        let [percent, _] = reserved_percents([mana, Reserved::default()], [20.0, 0.0]);
+        assert!((percent - 35.0).abs() < 1e-9);
     }
 }

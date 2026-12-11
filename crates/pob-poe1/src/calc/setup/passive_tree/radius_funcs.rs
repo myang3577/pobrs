@@ -1,11 +1,13 @@
-//! Radius jewel lines (`jewelOtherFuncs`, `jewelSelfFuncs`, and `jewelSelfUnallocFuncs` in
-//! `ModParser.lua`). Threshold jewels are not supported.
+//! Radius jewel lines (`jewelOtherFuncs`, `jewelSelfFuncs`, `jewelSelfUnallocFuncs`, and
+//! `jewelThresholdFuncs` in `ModParser.lua`).
 
-use pob_core::mod_db::{Mod, ModFlags, ModType};
+use pob_core::mod_db::{Mod, ModFlags, ModType, ModValue};
 use pob_data_gen::tree::NodeKind;
 
 use super::radius_resist;
 use super::radius_tables::{PER_STAT_ALLOCATED, PER_STAT_UNALLOCATED, PerStatRow};
+use crate::calc::buffs::decode_aura_entry;
+use crate::mod_parser::parse_line;
 
 /// When a radius function runs (`type` of the `JewelFunc` entry).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -16,6 +18,8 @@ pub(super) enum Kind {
     SelfAllocated,
     /// Counts the unallocated nodes in radius.
     SelfUnallocated,
+    /// Counts all nodes in radius.
+    Threshold,
 }
 
 /// Radius function of one jewel line.
@@ -32,6 +36,8 @@ pub(super) enum Func {
     },
     /// Adds modifiers to the jewel per attribute of the nodes in radius (`getPerStat`).
     PerStat(PerStat),
+    /// Adds modifiers to the jewel if the nodes in radius have enough of the attributes.
+    Threshold { attributes: String, mods: Vec<Mod> },
     /// Grants the modifiers of the unallocated nodes of one kind in radius.
     UnallocatedBonuses(NodeKind),
     /// Adds `PassiveSkillEffect` INC to the non-keystone nodes in radius, or only to tattoos.
@@ -56,7 +62,7 @@ pub(super) struct PerStat {
     pub(super) dest: &'static str,
     pub(super) mod_type: ModType,
     pub(super) flags: ModFlags,
-    pub(super) stat: &'static str,
+    pub(super) stats: &'static [&'static str],
     pub(super) factor: f64,
     pub(super) unallocated: bool,
 }
@@ -67,6 +73,7 @@ impl Func {
         match self {
             Self::PerStat(per) if !per.unallocated => Kind::SelfAllocated,
             Self::PerStat(_) | Self::UnallocatedBonuses(_) => Kind::SelfUnallocated,
+            Self::Threshold { .. } => Kind::Threshold,
             Self::Grant { .. }
             | Self::Convert(_)
             | Self::GrantNothing { .. }
@@ -285,18 +292,38 @@ fn parse_per_stat(line: &str) -> Option<Func> {
     let find = |rows: &[PerStatRow], unallocated| {
         rows.iter()
             .find(|row| row.0 == line)
-            .map(|&(_, dest, mod_type, flags, stat, factor)| {
+            .map(|&(_, dest, mod_type, flags, stats, factor)| {
                 Func::PerStat(PerStat {
                     dest,
                     mod_type,
                     flags,
-                    stat,
+                    stats,
                     factor,
                     unallocated,
                 })
             })
     };
     find(PER_STAT_ALLOCATED, false).or_else(|| find(PER_STAT_UNALLOCATED, true))
+}
+
+fn parse_threshold(line: &str) -> Option<Func> {
+    if !line.contains("in radius") {
+        return None;
+    }
+    let mut counted = None;
+    let mut mods = Vec::new();
+    for m in parse_line(line).mods {
+        if m.name == "JewelThreshold"
+            && let ModValue::ListEntry(entry) = &m.value
+            && let Some(ModValue::Text(attributes)) = entry.get("attributes")
+            && let Some((inner, _, _)) = decode_aura_entry(&m.value)
+        {
+            counted = Some(attributes.clone());
+            mods.push(inner);
+        }
+    }
+    let attributes = counted?;
+    Some(Func::Threshold { attributes, mods })
 }
 
 /// Parses one jewel line into a radius function, or `None` for any other line.
@@ -324,4 +351,5 @@ pub(super) fn parse(line: &str) -> Option<Func> {
         .or_else(|| parse_passive_effect(line))
         .or_else(|| radius_resist::parse(line))
         .or_else(|| parse_per_stat(line))
+        .or_else(|| parse_threshold(line))
 }

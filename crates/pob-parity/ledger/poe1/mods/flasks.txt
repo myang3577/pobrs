@@ -1,5 +1,0 @@
-poe1/mods/#% chance to gain Alchemist's Genius when you use a Flask
-poe1/mods/Flasks you Use apply to your Raised Zombies and Spectres
-poe1/mods/Gain Alchemist's Genius when you use a Flask
-poe1/mods/Tinctures applied to you have #% increased Effect while affected by no Flasks
-poe1/mods/Your Minions use your Flasks when summoned

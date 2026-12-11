@@ -129,3 +129,21 @@ fn non_inc_tincture_effect_mod_stays_global_instead_of_local() -> TestResult {
     assert_eq!(out.stat("Armour"), 100.0);
     Ok(())
 }
+
+#[test]
+fn tincture_effect_without_flasks_ignores_the_active_flasks() -> TestResult {
+    let gear = [Gear {
+        slot: "Flask 1",
+        text: item("Granite Flask", &[]),
+    }];
+    let spec = Spec {
+        gear: &gear,
+        nodes: &[2],
+        ..Spec::default()
+    };
+    let line = &["Tinctures applied to you have 30% increased Effect while affected by no Flasks"];
+    let node = Node(2, "Tincture", "notable", line);
+    let out = eval_bundle(&spec, &[START_NODE, node], &tincture_bundle()?)?;
+    assert_eq!(out.stat("TinctureEffect"), 30.0);
+    Ok(())
+}

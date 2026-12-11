@@ -8,7 +8,7 @@ use std::fmt::Write;
 
 use crate::{
     Gear, Node, START, Spec, TestResult, aura_gem, base_json, build_xml, constants, data, item,
-    stat_set, tree,
+    run, stat_set, tree,
 };
 
 /// A `Rusted Sword` in the main hand that deals 15 physical damage.
@@ -512,3 +512,16 @@ pub(in crate::calc) const ENERGY_SHIELD: Node =
 pub(in crate::calc) use super::skill_fixtures::{
     bundle_with_types, make_gem_def, test_attack_skill,
 };
+
+/// Stats of a character with the passive `lines` and the options `config`.
+pub(in crate::calc) fn stats(
+    lines: &'static [&'static str],
+    config: &[&str],
+) -> Result<Poe1CalcOutput, Box<dyn std::error::Error>> {
+    let spec = Spec {
+        nodes: &[2],
+        config,
+        ..Spec::default()
+    };
+    run(&spec, &[START_NODE, Node(2, "Lines", "normal", lines)])
+}

@@ -8,20 +8,20 @@ use pob_data_gen::game_data::SkillDef;
 
 use super::SERVER_TICK_RATE;
 use super::skill::MainSkill;
+use super::skill_funcs::attached_brands;
 use crate::calc::buffs::gems;
 use crate::calc::modlib::{modifier, set_skill_data, skill_data_flag, skill_data_num, value};
 use crate::calc::output::Poe1CalcOutput;
 use crate::calc::setup::Env;
 
+mod corpse;
 pub(super) mod full_dps;
 pub(super) mod mirage;
 mod pacts;
-mod self_hit;
+pub(super) mod self_hit;
 pub(super) mod skill_state;
-mod wand_damage;
 
 pub(super) use pacts::apply_pacts;
-pub(super) use wand_damage::wand_damage;
 
 pub(super) fn enabled_skills<'a, 'e>(
     env: &'e Env<'a>,
@@ -54,20 +54,33 @@ pub(super) fn stored_cooldown_uses(
         + db.sum(ModType::Base, &["AdditionalCooldownUses"], cfg)
 }
 
-/// The `ActiveBrand` multiplier: the configured number of active Brands, capped by the largest
-/// Brand limit of the Brand skills (`CalcPerform.lua:1397`). `None` without a Brand skill.
-pub(in crate::calc) fn active_brands(env: &Env<'_>) -> Option<f64> {
-    let configured = env.config.input_number("ActiveBrands").unwrap_or(0.0);
-    enabled_skills(env)
-        .filter(|(skill, _)| skill.has_type("Brand"))
+/// Numbers of Brands.
+pub(in crate::calc) struct BrandCounts {
+    /// The `ActiveBrand` multiplier: the configured number of active Brands, capped by the largest
+    /// Brand limit of the Brand skills (`CalcPerform.lua:1397`).
+    pub(in crate::calc) active: f64,
+    /// Brands attached to the enemy: the largest number of the Brand skills.
+    pub(in crate::calc) attached: f64,
+}
+
+/// The numbers of Brands. `None` without a Brand skill.
+pub(in crate::calc) fn count_brands(env: &Env<'_>) -> Option<BrandCounts> {
+    let configured = |name: &str| env.config.input_number(name).unwrap_or(0.0);
+    let active = configured("ActiveBrands");
+    let attached = configured("BrandsAttachedToEnemy");
+    enabled_skills_where(env, |skill| skill.skill_types.iter().any(|t| t == "Brand"))
         .map(|(skill, _)| {
-            let limit =
-                skill
-                    .mod_db(env)
-                    .sum(ModType::Base, &["ActiveBrandLimit"], &skill.config());
-            configured.min(limit)
+            let (db, cfg) = (skill.mod_db(env), skill.config());
+            let limit = db.sum(ModType::Base, &["ActiveBrandLimit"], &cfg);
+            BrandCounts {
+                active: active.min(limit),
+                attached: attached_brands(attached, &db, &cfg),
+            }
         })
-        .reduce(f64::max)
+        .reduce(|a, b| BrandCounts {
+            active: a.active.max(b.active),
+            attached: a.attached.max(b.attached),
+        })
 }
 
 /// The `ActiveTotemLimit` and `TotemsSummoned` outputs, set when any active skill summons a
@@ -375,7 +388,11 @@ fn calc_aura_and_reservation(
     }
 }
 
-fn weapon_range_for(skill: &MainSkill<'_>, db: &dyn ModStore, cfg: &EvalConfig) -> f64 {
+pub(in crate::calc::offence) fn weapon_range_for(
+    skill: &MainSkill<'_>,
+    db: &dyn ModStore,
+    cfg: &EvalConfig,
+) -> f64 {
     match skill.weapon.as_ref().and_then(|w| w.range) {
         Some(r) => {
             r + db.sum(ModType::Base, &["MeleeWeaponRange"], cfg)
@@ -442,7 +459,7 @@ pub(super) fn calculate(
     if skill.summons_minions(env) {
         set_minions_per_cast(db, cfg, out);
     }
-    self_hit::calculate(db, out);
+    corpse::calculate(env, skill, db, cfg, out);
     out.set("ReservationDpsMultiplier", 1.0);
     out.set("ReservationDPS", 0.0);
     for key in ["LifeFlaskRecovery", "LifeFlaskCharges"] {

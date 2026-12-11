@@ -58,7 +58,7 @@ fn a_support_can_read_the_removable_fortification() -> TestResult {
             groups: &group(&["TestStrike", "Consume"]),
             ..Spec::default()
         };
-        Ok(eval_bundle(&spec, &[START_NODE], &bundle)?.stat("PhysicalHitAverage"))
+        Ok(eval_bundle(&spec, &[START_NODE], &bundle)?.stat("MainHand.PhysicalHitAverage"))
     };
     let fortified = r#"<Input name="buffFortification" boolean="true"/>"#;
     assert!(hit(&[fortified])? > hit(&[])? * 2.0);
