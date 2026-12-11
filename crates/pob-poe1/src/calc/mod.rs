@@ -42,6 +42,7 @@ pub use setup::{
     timeless_jewel_kind, timeless_jewel_kinds, timeless_radius_nodes, timeless_radius_nodes_with,
 };
 
+use std::cell::OnceCell;
 use std::collections::BTreeMap;
 
 use pob_core::CalcRequest;
@@ -69,6 +70,7 @@ pub fn gem_instance_stats(
         skill_mine_count: None,
         skill_stage_count: None,
         actor_level: None,
+        tags: &[],
     };
     buffs::gems::level_stats(&gem, constants)
 }
@@ -125,7 +127,8 @@ pub fn calculate_request(
     data: &Poe1GameData<'_>,
     request: &CalcRequest<'_>,
 ) -> Result<CalcResponse, CalcError> {
-    let mut env = setup::build_env(doc, data, request.mode)?;
+    let own_doc = OnceCell::new();
+    let mut env = setup::build_env(doc, &own_doc, data, request.mode)?;
     let mut output = Poe1CalcOutput::default();
     defence::calculate(&mut env, &mut output);
     let mut queries = ModQueries::new(request);

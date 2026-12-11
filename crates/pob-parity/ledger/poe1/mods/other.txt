@@ -14,10 +14,6 @@ poe1/mods/Attacks have #% Arcane Might while wielding a Wand
 poe1/mods/Attacks with this weapon inflict Hallowing Flame on Hit
 poe1/mods/Battlemage
 poe1/mods/Bitter Frost
-poe1/mods/Can't use Amulets
-poe1/mods/Can't use Belts
-poe1/mods/Can't use Helmets
-poe1/mods/Can't use other Rings
 poe1/mods/Counts as Dual Wielding
 poe1/mods/Duelist: +# to Melee Strike Range
 poe1/mods/Excommunicate Enemies on Melee Hit for # seconds
@@ -29,5 +25,4 @@ poe1/mods/Roiling Tempest
 poe1/mods/Supreme Ego
 poe1/mods/Unearth Spawns corpses with +# Level
 poe1/mods/Unwavering Stance
-poe1/mods/Uses both hand slots
 poe1/mods/Voracious Flame

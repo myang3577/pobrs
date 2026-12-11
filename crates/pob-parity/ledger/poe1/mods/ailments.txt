@@ -19,7 +19,6 @@ poe1/mods/Drops Burning Ground while moving, dealing # Fire Damage per second fo
 poe1/mods/Elemental Hit has +#% chance to Freeze, Shock and Ignite
 poe1/mods/Fire Skills have #% chance to Poison on Hit
 poe1/mods/Glacial Hammer has +#% chance to Freeze
-poe1/mods/Grants Level # Scorching Ray
 poe1/mods/Hits that would Ignite instead Scorch
 poe1/mods/Increases and reductions to Maximum Mana also apply to Shock Effect at #% of their value
 poe1/mods/Melee Attacks Poison on Hit

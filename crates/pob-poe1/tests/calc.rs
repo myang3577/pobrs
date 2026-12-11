@@ -16,7 +16,9 @@ mod calc {
         mod auras;
         mod curses;
         mod debuffs;
+        mod flasks;
         mod named_buffs;
+        mod reservation;
         mod self_buffs;
         mod self_debuffs;
         mod shrines;
@@ -66,15 +68,20 @@ mod calc {
     mod skills {
         mod cooldown;
         mod gem_levels;
-        mod imbued_supports;
+        mod granted_skills;
         mod main_skill;
         mod pacts;
         mod rules;
         mod skill_parts;
         mod skill_types;
-        mod slot_supports;
+        mod sockets;
         mod soul_eater;
-        mod support_compatibility;
+        mod supports {
+            mod compatibility;
+            mod imbued;
+            mod slot;
+            mod stats;
+        }
         mod trigger_sources;
         mod triggers;
         mod weapon_swap;

@@ -1,11 +1,12 @@
 //! Small player outputs of `CalcDefence.lua` and `CalcPerform.lua`: attribute and pool
 //! comparisons, ailment maximums, thresholds, attribute requirements, and limits.
 
+use pob_core::build_xml::SkillGroup;
 use pob_core::mod_db::{EvalConfig, ModStore, ModType};
 use pob_data_gen::game_data::{GemDef, SkillDef};
 
 use super::super::buffs::curses;
-use super::super::buffs::gems::{slot_in_active_set, use_second_weapon_set};
+use super::super::buffs::gems::{self, GemEffect, slot_in_active_set, use_second_weapon_set};
 use super::super::modlib::modifier;
 use super::super::output::Poe1CalcOutput;
 use super::super::setup::Env;
@@ -76,21 +77,67 @@ fn collect_requirements<'a>(env: &'a Env<'_>) -> Vec<Requirement<'a>> {
         {
             continue;
         }
-        for spec in group.gems.iter().filter(|g| g.enabled) {
-            let Some(gem) = crate::calc::buffs::gems::resolve_gem(env.data, spec) else {
+        // Granted skills have no requirements.
+        let gems = group.gems.iter().filter(|_| group.source.is_none());
+        let supports = requirement_supports(env, group);
+        for spec in gems.filter(|g| g.enabled) {
+            let Some(gem) = gems::resolve_gem(env.data, spec) else {
                 continue;
             };
             let Some(skill) = env.data.skill_for_gem(gem) else {
                 continue;
             };
+            let more = requirement_more(env, &supports, skill);
+            let own = gem_req_triple(gem, skill, spec.level.unwrap_or(1));
             list.push(Requirement {
-                attributes: gem_req_triple(gem, skill, spec.level.unwrap_or(1)),
+                attributes: own.map(|requirement| requirement * more),
                 name: &spec.name_spec,
                 is_gem: true,
             });
         }
     }
     list
+}
+
+/// Supports of a group that can change the attribute requirements of its gems. Only imbued supports
+/// and supports of items do this.
+fn requirement_supports<'a>(env: &Env<'a>, group: &SkillGroup) -> Vec<GemEffect<'a>> {
+    let has_extra = || !env.db.list(&["ExtraSupport"], &cfg_in(group)).is_empty();
+    if group.source.is_some() || !(group.imbued_support.is_some() || has_extra()) {
+        return Vec::new();
+    }
+    let mut supports = gems::group_supports(env.socketing(), group);
+    supports.retain(|support| requirement_mod(env, support).is_some());
+    supports
+}
+
+fn cfg_in(group: &SkillGroup) -> EvalConfig {
+    EvalConfig {
+        slot_name: gems::gem_slot(group),
+        ..EvalConfig::default()
+    }
+}
+
+/// The `GlobalAttributeRequirements MORE` percentage of a support.
+fn requirement_mod(env: &Env<'_>, support: &GemEffect<'_>) -> Option<f64> {
+    let stats = gems::level_stats(support, env.constants);
+    let mods = gems::stat_map_mods(support.skill, &stats, env.constants, "");
+    let mut mods = mods.into_iter();
+    mods.find(|m| m.name == "GlobalAttributeRequirements")?
+        .value
+        .as_number()
+}
+
+/// Factor of the attribute requirements of an active skill gem.
+fn requirement_more(env: &Env<'_>, supports: &[GemEffect<'_>], skill: &SkillDef) -> f64 {
+    if skill.is_support {
+        return 1.0;
+    }
+    let (linked, _) = gems::link_supports(supports, skill, &env.gear);
+    let mods = linked
+        .iter()
+        .filter_map(|support| requirement_mod(env, support));
+    mods.map(|more| 1.0 + more / 100.0).product()
 }
 
 /// The highest requirement of an attribute, and its source.

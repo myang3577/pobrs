@@ -50,7 +50,9 @@ impl MainSkill<'_> {
             return true;
         }
         let dual_wield_only = self.has_type("DualWieldOnly");
-        let main_hand = match self.weapon.as_ref() {
+        // Weapons that a skill disables still decide which skills are usable.
+        let wielded = env.item("Weapon 1").and_then(|item| item.weapon.as_ref());
+        let main_hand = match wielded.or(self.weapon.as_ref()) {
             Some(weapon) if !dual_wield_only || weapon::type_info(&weapon.item_type).is_some() => {
                 self.accepts(weapon)
             }

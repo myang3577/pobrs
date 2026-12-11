@@ -104,6 +104,8 @@ fn calc_fortification(env: &mut Env<'_>, out: &mut Poe1CalcOutput) {
         .min(max_stacks);
     let (dur_inc, dur_override) = super::super::offence::main_skill_fortify_duration(env);
     let dur_base = dur_override.unwrap_or(BASE_FORTIFY_DURATION);
+    let removable = stacks - min_stacks;
+    env.db.state.set_stat("RemovableFortification", removable);
     out.set("MaximumFortification", max_stacks);
     out.set("MinimumFortification", min_stacks);
     out.set("RemovableFortification", stacks - min_stacks);

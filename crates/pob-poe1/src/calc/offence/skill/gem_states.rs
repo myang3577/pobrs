@@ -1,5 +1,7 @@
 //! The level and the quality of the gems of a socket group, and why a gem does nothing.
 
+use std::cell::OnceCell;
+
 use pob_core::CalcMode;
 use pob_core::build_xml::{BuildDocument, GemSpec, SkillGroup};
 use pob_core::skills::gem_state::{GemBonusSource, GemState, InactiveGem, gem_bonuses};
@@ -7,7 +9,6 @@ use pob_data_gen::game_data::SkillDef;
 
 use super::super::super::Poe1GameData;
 use super::super::super::buffs::gems::{self, GemEffect};
-use super::super::super::buffs::socket_quality;
 use super::super::super::error::CalcError;
 use super::super::super::setup::{self, Env};
 use super::{MainSkill, active_list, build_active_skill};
@@ -23,9 +24,12 @@ pub fn gem_states(
     game: Poe1GameData<'_>,
     group_index: usize,
 ) -> Result<Vec<GemState>, CalcError> {
-    let env = setup::build_env(doc, &game, CalcMode::Effective)?;
-    let set = gems::active_skill_set(doc);
-    let Some(group) = set.and_then(|set| set.groups.get(group_index)) else {
+    let own_doc = OnceCell::new();
+    let env = setup::build_env(doc, &own_doc, &game, CalcMode::Effective)?;
+    let group_of = |doc| gems::active_skill_set(doc)?.groups.get(group_index);
+    // The calculation has no gems in a group that nothing grants any more.
+    let group = group_of(env.doc).filter(|group| !group.gems.is_empty());
+    let Some(group) = group.or_else(|| group_of(doc)) else {
         return Ok(Vec::new());
     };
     let gems = GroupGems::new(&env, group);
@@ -42,13 +46,13 @@ struct GroupGems<'e, 'a> {
     actives: Vec<(&'a GemSpec, MainSkill<'a>)>,
     /// The support effects that can apply.
     supports: Vec<GemEffect<'a>>,
-    /// The active skills that items grant in the slot of the group.
-    granted: Vec<&'a SkillDef>,
+    /// The supports of each active skill that items grant in the slot of the group.
+    granted: Vec<Vec<GemEffect<'a>>>,
 }
 
 impl<'e, 'a> GroupGems<'e, 'a> {
     fn new(env: &'e Env<'a>, group: &'a SkillGroup) -> Self {
-        let supports = gems::group_supports(env.doc, env.data, &env.db, group);
+        let supports = gems::group_supports(env.socketing(), group);
         let actives = active_list::group_active_skills(env.data, group)
             .into_iter()
             .map(|(spec, skill)| (spec, build_active_skill(env, group, spec, skill, &supports)))
@@ -58,8 +62,12 @@ impl<'e, 'a> GroupGems<'e, 'a> {
             .flat_map(|set| &set.groups)
             .filter(|other| other.source.is_some() && other.slot.is_some())
             .filter(|other| !std::ptr::eq(*other, group) && other.slot == group.slot)
-            .flat_map(|other| active_list::group_active_skills(env.data, other))
-            .map(|(_, skill)| skill)
+            .flat_map(|other| {
+                let supports = gems::group_supports(env.socketing(), other);
+                active_list::group_active_skills(env.data, other)
+                    .into_iter()
+                    .map(move |(_, skill)| gems::link_supports(&supports, skill, &env.gear).0)
+            })
             .collect();
         Self {
             env,
@@ -92,16 +100,9 @@ impl<'e, 'a> GroupGems<'e, 'a> {
                 inactive,
             };
         };
-        let slot = self.group.slot.as_deref().map(gems::effective_slot);
-        let slot = slot.as_deref();
-        let db = &self.env.db;
-        let tags = gems::gem_tags(self.env.data, spec);
-        let item_level = gems::gem_level(db, skill, tags, slot, own_level);
-        let item_quality = gems::quality_bonus(db, skill, tags, slot);
-        let socket_quality =
-            socket_quality::bonus(self.env.doc, self.env.data, db, self.group, index);
-        let without_supports = own_quality + item_quality + socket_quality;
-        let (level, quality) = active.map_or((item_level, without_supports), |main| {
+        let socketing = self.env.socketing();
+        let values = socketing.gem_values((self.group, index), skill);
+        let (level, quality) = active.map_or((values.level, values.quality()), |main| {
             (main.effect.level, main.effect.quality)
         });
         let difference = |value: u32, base: u32| i64::from(value) - i64::from(base);
@@ -109,15 +110,21 @@ impl<'e, 'a> GroupGems<'e, 'a> {
             level,
             quality,
             level_bonuses: gem_bonuses(&[
-                (GemBonusSource::Modifiers, difference(item_level, own_level)),
-                (GemBonusSource::Supports, difference(level, item_level)),
+                (
+                    GemBonusSource::Modifiers,
+                    difference(values.level, own_level),
+                ),
+                (GemBonusSource::Supports, difference(level, values.level)),
             ]),
             quality_bonuses: gem_bonuses(&[
-                (GemBonusSource::Modifiers, i64::from(item_quality)),
-                (GemBonusSource::Socket, i64::from(socket_quality)),
+                (
+                    GemBonusSource::Modifiers,
+                    i64::from(values.modifier_quality),
+                ),
+                (GemBonusSource::Socket, i64::from(values.socket_quality)),
                 (
                     GemBonusSource::Supports,
-                    difference(quality, without_supports),
+                    difference(quality, values.quality()),
                 ),
             ]),
             inactive,
@@ -168,10 +175,10 @@ impl<'e, 'a> GroupGems<'e, 'a> {
             .actives
             .iter()
             .any(|(_, main)| main.supports.iter().any(|effect| gives(effect.skill)))
-            || self.granted.iter().any(|skill| {
-                let linked = gems::link_supports(&self.supports, skill, &self.env.gear).0;
-                linked.iter().any(|effect| gives(effect.skill))
-            });
+            || self
+                .granted
+                .iter()
+                .any(|linked| linked.iter().any(|effect| gives(effect.skill)));
         let has_skill = !self.actives.is_empty() || !self.granted.is_empty();
         (has_skill && !applies).then_some(InactiveGem::CannotApply)
     }

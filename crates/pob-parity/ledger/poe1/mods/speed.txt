@@ -1,4 +1,3 @@
-poe1/mods/#% increased Attack Speed per # Accuracy Rating
 poe1/mods/#% increased Double Strike Attack Speed
 poe1/mods/#% increased Elemental Hit Attack Speed
 poe1/mods/#% increased Power Siphon Attack Speed

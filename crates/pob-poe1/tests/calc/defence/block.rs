@@ -265,3 +265,21 @@ fn staff_spell_block_recovery_requires_staff_and_raises_ehp_hits() -> TestResult
     );
     Ok(())
 }
+
+#[test]
+fn a_shield_can_have_no_chance_to_block() -> TestResult {
+    let block = |line: &str| {
+        let gear = [Gear {
+            slot: "Weapon 2",
+            text: item("Buckler", &["Quality: 0", line]),
+        }];
+        let spec = Spec {
+            gear: &gear,
+            ..Spec::default()
+        };
+        run(&spec, &[START_NODE]).map(|out| out.stat("BlockChance"))
+    };
+    assert_eq!(block("")?, 20.0);
+    assert_eq!(block("No Chance to Block")?, 0.0);
+    Ok(())
+}

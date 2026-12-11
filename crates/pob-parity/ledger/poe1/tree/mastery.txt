@@ -26,4 +26,3 @@ poe1/tree/mastery/Poisons you inflict deal Damage 20% Faster
 poe1/tree/mastery/Poisons you inflict on non-Poisoned Enemies deal 300% increased Damage
 poe1/tree/mastery/Recover 3% of Life on Killing a Poisoned Enemy
 poe1/tree/mastery/You can Cast 2 additional Brands
-poe1/tree/mastery/You take 40% reduced Extra Damage from Critical Strikes by Cursed Enemies

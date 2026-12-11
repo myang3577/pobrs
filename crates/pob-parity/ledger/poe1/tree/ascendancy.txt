@@ -4,25 +4,15 @@ poe1/tree/ascendancy/Assassin/Infused Toxins
 poe1/tree/ascendancy/Assassin/Toxic Delivery
 poe1/tree/ascendancy/Champion/Master of Metal
 poe1/tree/ascendancy/Chieftain/Ramako, Sun's Light
-poe1/tree/ascendancy/Farrul/Huntleader
 poe1/tree/ascendancy/Guardian/Marshal of Divinity
-poe1/tree/ascendancy/Guardian/Radiant Crusade
-poe1/tree/ascendancy/Guardian/Radiant Faith
-poe1/tree/ascendancy/Guardian/Unwavering Crusade
-poe1/tree/ascendancy/Guardian/Unwavering Faith
 poe1/tree/ascendancy/Inquisitor/Instruments of Justice
 poe1/tree/ascendancy/Inquisitor/Instruments of Virtue
 poe1/tree/ascendancy/Inquisitor/Instruments of Zeal
-poe1/tree/ascendancy/Juggernaut/Undeniable
-poe1/tree/ascendancy/KingInTheMists/Beetle's Price
-poe1/tree/ascendancy/KingInTheMists/Serpent's Price
-poe1/tree/ascendancy/Lycia/Farewell to Flesh
 poe1/tree/ascendancy/Necromancer/Commander of Darkness
 poe1/tree/ascendancy/Occultist/Vile Bastion
 poe1/tree/ascendancy/Reliquarian/Foulborn Tremor Rod
 poe1/tree/ascendancy/Reliquarian/Shade of Solaris
 poe1/tree/ascendancy/Reliquarian/The Scales of Justice
-poe1/tree/ascendancy/Reliquarian/United in Dream
 poe1/tree/ascendancy/Saboteur/Chain Reaction
 poe1/tree/ascendancy/Saboteur/Demolitions Specialist
 poe1/tree/ascendancy/Slayer/Overwhelm

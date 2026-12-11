@@ -25,6 +25,7 @@ pub use tools::{
     DEFAULT_ITEM_AFFIX_QUALITY, apply_range, apply_value_scalar, is_mod_line_scalable,
     is_zero_value_line,
 };
+pub(crate) use types::default_socket_color;
 pub use types::{
     ItemAffix, ItemInfluence, ItemModLine, ItemModTags, ItemRarity, ItemSocketGroup, ParsedItem,
     SocketColor,

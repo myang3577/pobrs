@@ -45,8 +45,6 @@ poe1/mods/Flamethrower Trap has #% increased Skill Effect Duration
 poe1/mods/Flamethrower, Seismic and Lightning Spire Trap have #% increased Cooldown Recovery Rate
 poe1/mods/Flamethrower, Seismic and Lightning Spire Trap have -# Cooldown Use
 poe1/mods/Flamethrower, Seismic and Lightning Spire Trap have -# Cooldown Uses
-poe1/mods/Grants Level # Decoy Totem
-poe1/mods/Grants Level # Wintertide Brand
 poe1/mods/Ice Trap Damage Penetrates #% Cold Resistance
 poe1/mods/Ice Trap and Lightning Trap Damage Penetrates #% of Enemy Elemental Resistances
 poe1/mods/Icicle Mine deals #% increased Damage

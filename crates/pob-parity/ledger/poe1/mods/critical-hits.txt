@@ -1,5 +1,3 @@
-poe1/mods/#% chance to Trigger Level # Summon Spectral Wolf on Critical Strike with this Weapon
-poe1/mods/#% increased Attack Critical Strike Chance per # Accuracy Rating
 poe1/mods/#% increased Double Strike Critical Strike Chance
 poe1/mods/#% increased Viper Strike Critical Strike Chance
 poe1/mods/+#% to Critical Strike Multiplier with Cold Skills
@@ -11,7 +9,5 @@ poe1/mods/Maximum Critical Strike Chance is #%
 poe1/mods/Shadow: +#% to Critical Strike Chance
 poe1/mods/Spell Skills cannot deal Critical Strikes except on final Repeat
 poe1/mods/This Weapon's Critical Strike Chance is #%
-poe1/mods/Trigger Level # Summon Spectral Tiger on Critical Strike
-poe1/mods/Trigger Level # Summon Spectral Wolf on Critical Strike with Cleave or Reave
 poe1/mods/You have Perfect Agony if you've dealt a Critical Strike recently
 poe1/mods/You take #% increased Extra Damage from Critical Strikes

@@ -11,7 +11,7 @@ fn gem_property(
     db: &dyn ModStore,
     skill: &SkillDef,
     tags: &[String],
-    slot: Option<&str>,
+    cfg: &EvalConfig,
     key: &str,
 ) -> i32 {
     let has_type = |word: &str| {
@@ -61,12 +61,8 @@ fn gem_property(
             || is_base_name(keyword)
             || keyword.split_whitespace().all(word_matches)
     };
-    let cfg = EvalConfig {
-        slot_name: slot.map(str::to_owned),
-        ..EvalConfig::default()
-    };
     let total: f64 = db
-        .list(&["GemProperty"], &cfg)
+        .list(&["GemProperty"], cfg)
         .iter()
         .filter_map(|value| match value {
             ModValue::ListEntry(entry) => Some(entry),
@@ -84,10 +80,10 @@ pub(in crate::calc) fn gem_level(
     db: &dyn ModStore,
     skill: &SkillDef,
     tags: &[String],
-    slot: Option<&str>,
+    cfg: &EvalConfig,
     base: u32,
 ) -> u32 {
-    base.saturating_add_signed(gem_property(db, skill, tags, slot, "level"))
+    base.saturating_add_signed(gem_property(db, skill, tags, cfg, "level"))
         .max(1)
 }
 
@@ -96,9 +92,9 @@ pub(in crate::calc) fn quality_bonus(
     db: &dyn ModStore,
     skill: &SkillDef,
     tags: &[String],
-    slot: Option<&str>,
+    cfg: &EvalConfig,
 ) -> u32 {
-    u32::try_from(gem_property(db, skill, tags, slot, "quality")).unwrap_or(0)
+    u32::try_from(gem_property(db, skill, tags, cfg, "quality")).unwrap_or(0)
 }
 
 #[expect(
