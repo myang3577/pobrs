@@ -69,6 +69,29 @@ passive trees (`TimelessJewelData` and 40+ historical tree versions).
   only small synthetic fixtures for unit and smoke tests.
 - **Pinned upstream commits**: Record exact upstream commit SHAs in `docs/upstream-pins.toml`.
 
+## Build Files
+
+`pobrs` reads and writes the build XML of upstream PoB. A build that `pobrs` loads and saves keeps
+all of its data, also the data that `pobrs` does not use.
+
+- **Model and the rest**: `pob_core::build_xml` has a type for each element that `pobrs` uses. Each
+  type has an `unmodelled` field with the attributes and child elements that the reader did not
+  read. `pob-app` writes them back on the same element. Comments and the blank space between
+  elements are not data.
+- **Edits**: Unmodelled data is part of its element. A delete removes it, a copy copies it, and an
+  undo restores it. A pasted skill group is a new group, so it has none.
+- **Not kept**: `CALCULATED_RESULTS` lists the results of an upstream calculation that are stale
+  after an edit: `<PlayerStat>`, `<MinionStat>`, `<FullDPSSkill>`, `<Buffs>`, and the
+  `<ExportedBuffs>` of `<Party>`. Upstream does not read them when it loads a build. `pobrs` writes
+  its own `<PlayerStat>` elements. The reader also drops a config value with a `number` that is not
+  a number, as upstream does.
+- **Passive tree URL**: A save writes the `<URL>` of each spec from its nodes. When the URL format
+  cannot hold the spec, the save keeps the loaded URL if it has the same nodes.
+- **Saved builds**: A save replaces only the saved build of the active build. A name that another
+  saved build has is an error, as in upstream.
+
+`pob-parity verify` checks this for each corpus build. See [Parity Verification](parity.md).
+
 ## Implementation Status
 
 Implemented:

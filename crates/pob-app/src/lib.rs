@@ -17,6 +17,7 @@ pub use evaluate::{
     allocation_counts, evaluate_build, evaluate_calcs_target, passive_tree_annotations,
     stat_breakdown, stat_breakdown_for_target, supported_breakdown_stats,
 };
+pub use export::export_xml;
 pub use import::{BuildSummary, import_build_input};
 pub use pob_core::breakdown::{
     BreakdownComponent, BreakdownEntry, BreakdownUnit, FullDpsSkillRow, StatBreakdown,

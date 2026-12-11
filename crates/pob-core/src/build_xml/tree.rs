@@ -1,60 +1,78 @@
 //! Reader for `<Spec>` passive tree elements.
 
-use roxmltree::Node;
-
-use super::BuildXmlError;
-use super::attrs::{child, elements, id_list, invalid, own_text, parse, required, text};
-use super::{AttributeOverride, NodeOverride, TreeSpec};
+use super::reader::Reader;
+use super::unmodelled::{Unmodelled, part_key};
+use super::{AttributeOverride, BuildXmlError, NodeOverride, TreeSpec};
 
 /// Reads all `<Spec>` children of a `<Tree>` element.
-pub(super) fn read_specs(tree: Node<'_, '_>) -> Result<Vec<TreeSpec>, BuildXmlError> {
-    elements(tree)
-        .filter(|n| n.has_tag_name("Spec"))
-        .map(read_spec)
-        .collect()
+pub(super) fn read_specs(tree: &mut Reader<'_, '_>) -> Result<Vec<TreeSpec>, BuildXmlError> {
+    tree.children("Spec").into_iter().map(read_spec).collect()
 }
 
-fn read_spec(node: Node<'_, '_>) -> Result<TreeSpec, BuildXmlError> {
+fn read_spec(mut node: Reader<'_, '_>) -> Result<TreeSpec, BuildXmlError> {
     let mut spec = TreeSpec {
-        title: text(node, "title"),
-        tree_version: text(node, "treeVersion"),
-        class_id: parse(node, "classId")?,
-        ascend_class_id: parse(node, "ascendClassId")?,
-        secondary_ascend_class_id: parse(node, "secondaryAscendClassId")?.unwrap_or(0),
-        class_internal_id: parse(node, "classInternalId")?,
-        ascendancy_internal_id: text(node, "ascendancyInternalId"),
-        nodes: id_list(node, "nodes")?,
-        mastery_effects: mastery_effects(node)?,
+        title: node.text("title"),
+        tree_version: node.text("treeVersion"),
+        class_id: node.parse("classId")?,
+        ascend_class_id: node.parse("ascendClassId")?,
+        secondary_ascend_class_id: node.parse("secondaryAscendClassId")?.unwrap_or(0),
+        class_internal_id: node.parse("classInternalId")?,
+        ascendancy_internal_id: node.text("ascendancyInternalId"),
+        nodes: node.id_list("nodes")?,
+        mastery_effects: mastery_effects(&mut node)?,
         ..TreeSpec::default()
     };
-    if let Some(url) = child(node, "URL") {
-        let url = own_text(url).trim().to_owned();
-        spec.url = (!url.is_empty()).then_some(url);
+    let mut parts = Unmodelled::default();
+    if let Some(url) = node.child("URL") {
+        let text = url.own_text().trim().to_owned();
+        spec.url = (!text.is_empty()).then_some(text);
+        parts.add_part("URL", url.unmodelled()?);
     }
-    if let Some(sockets) = child(node, "Sockets") {
-        for socket in elements(sockets).filter(|n| n.has_tag_name("Socket")) {
-            let node_id: u32 = required(socket, "nodeId")?;
-            spec.sockets.insert(node_id, required(socket, "itemId")?);
+    if let Some(sockets) = node.child("Sockets") {
+        parts.add_part("Sockets", read_sockets(sockets, &mut spec)?);
+    }
+    if let Some(overrides) = node.child("Overrides") {
+        parts.add_part("Overrides", read_overrides(overrides, &mut spec)?);
+    }
+    for mut set in node.children_where(|n| weapon_set_number(n.tag_name().name()).is_some()) {
+        if let Some(number) = weapon_set_number(set.name()) {
+            spec.weapon_sets.insert(number, set.id_list("nodes")?);
+            parts.add_part(set.name(), set.unmodelled()?);
         }
     }
-    if let Some(overrides) = child(node, "Overrides") {
-        read_overrides(overrides, &mut spec)?;
-    }
-    for set in elements(node) {
-        let number = set.tag_name().name().strip_prefix("WeaponSet");
-        if let Some(number) = number.and_then(|n| n.parse::<u32>().ok()) {
-            spec.weapon_sets.insert(number, id_list(set, "nodes")?);
-        }
-    }
+    spec.unmodelled = Unmodelled {
+        parts: parts.parts,
+        ..node.unmodelled()?
+    };
     Ok(spec)
 }
 
+pub(super) fn weapon_set_number(name: &str) -> Option<u32> {
+    name.strip_prefix("WeaponSet")?.parse().ok()
+}
+
+fn read_sockets(
+    mut sockets: Reader<'_, '_>,
+    spec: &mut TreeSpec,
+) -> Result<Unmodelled, BuildXmlError> {
+    let mut parts = Unmodelled::default();
+    for mut socket in sockets.children("Socket") {
+        let node_id: u32 = socket.required("nodeId")?;
+        spec.sockets.insert(node_id, socket.required("itemId")?);
+        parts.add_part(part_key("Socket", node_id), socket.unmodelled()?);
+    }
+    Ok(Unmodelled {
+        parts: parts.parts,
+        ..sockets.unmodelled()?
+    })
+}
+
 /// Parses `{node,effect},{node,effect}` into pairs.
-fn mastery_effects(node: Node<'_, '_>) -> Result<Vec<(u32, u32)>, BuildXmlError> {
+fn mastery_effects(node: &mut Reader<'_, '_>) -> Result<Vec<(u32, u32)>, BuildXmlError> {
     let Some(value) = node.attribute("masteryEffects") else {
         return Ok(Vec::new());
     };
-    let fail = || invalid(node, "masteryEffects", value);
+    let fail = || node.invalid("masteryEffects", value);
     value
         .split('}')
         .map(|part| {
@@ -74,28 +92,33 @@ fn mastery_effects(node: Node<'_, '_>) -> Result<Vec<(u32, u32)>, BuildXmlError>
         .collect()
 }
 
-fn read_overrides(overrides: Node<'_, '_>, spec: &mut TreeSpec) -> Result<(), BuildXmlError> {
-    for node in elements(overrides) {
-        match node.tag_name().name() {
-            "Override" => spec.overrides.push(NodeOverride {
-                node_id: required(node, "nodeId")?,
-                name: text(node, "dn"),
-                icon: text(node, "icon"),
-                active_effect_image: text(node, "activeEffectImage"),
-                lines: own_text(node)
-                    .lines()
-                    .map(str::trim)
-                    .filter(|line| !line.is_empty())
-                    .map(str::to_owned)
-                    .collect(),
-            }),
-            "AttributeOverride" => spec.attribute_overrides.push(AttributeOverride {
-                str_nodes: id_list(node, "strNodes")?,
-                dex_nodes: id_list(node, "dexNodes")?,
-                int_nodes: id_list(node, "intNodes")?,
-            }),
-            _ => {}
-        }
+fn read_overrides(
+    mut overrides: Reader<'_, '_>,
+    spec: &mut TreeSpec,
+) -> Result<Unmodelled, BuildXmlError> {
+    for mut node in overrides.children("Override") {
+        spec.overrides.push(NodeOverride {
+            node_id: node.required("nodeId")?,
+            name: node.text("dn"),
+            icon: node.text("icon"),
+            active_effect_image: node.text("activeEffectImage"),
+            lines: node
+                .own_text()
+                .lines()
+                .map(str::trim)
+                .filter(|line| !line.is_empty())
+                .map(str::to_owned)
+                .collect(),
+            unmodelled: node.unmodelled()?,
+        });
     }
-    Ok(())
+    for mut node in overrides.children("AttributeOverride") {
+        spec.attribute_overrides.push(AttributeOverride {
+            str_nodes: node.id_list("strNodes")?,
+            dex_nodes: node.id_list("dexNodes")?,
+            int_nodes: node.id_list("intNodes")?,
+            unmodelled: node.unmodelled()?,
+        });
+    }
+    overrides.unmodelled()
 }

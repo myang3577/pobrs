@@ -3,6 +3,7 @@
 mod build_diff;
 mod markdown;
 mod report;
+mod round_trip;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -35,7 +36,8 @@ pub struct VerifyOptions {
 
 /// Verifies the real and synthetic corpus builds of both games.
 ///
-/// Builds that fail to parse, calculate, or load their golden file are recorded in the report.
+/// Builds that fail to parse, calculate, load their golden file, or keep their data on a save are
+/// recorded in the report.
 ///
 /// # Errors
 ///
@@ -131,6 +133,7 @@ fn verify_build(
 ) -> Result<BuildTally, Failure> {
     let golden = GoldenSnapshot::from_path(golden_path).map_err(|e| (FailureStage::Golden, e))?;
     let (actual, warnings) = evaluate_output(build_path, bundle)?;
+    round_trip::check_build(build_path, bundle).map_err(|e| (FailureStage::RoundTrip, e))?;
     Ok(compare_output(&golden, &actual, warnings.len()))
 }
 

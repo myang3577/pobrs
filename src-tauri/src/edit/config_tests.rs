@@ -1,6 +1,6 @@
 //! Tests for desktop config input and custom modifier block commands.
 
-use pob_core::build_xml::CustomModifierBlock;
+use pob_core::build_xml::{CustomModifierBlock, Unmodelled};
 use serde_json::json;
 
 use crate::DesktopState;
@@ -143,6 +143,7 @@ fn build_view_converts_legacy_custom_mods_and_preserves_multi_block_edits() -> T
         title: title.to_owned(),
         enabled,
         text: text.to_owned(),
+        unmodelled: Unmodelled::default(),
     };
     let updated = multi_state.set_custom_modifier_blocks(vec![
         make_block("A", true, "+10 to Strength"),

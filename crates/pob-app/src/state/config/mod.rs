@@ -5,7 +5,7 @@ mod remove;
 #[cfg(test)]
 mod tests;
 
-use pob_core::build_xml::{BuildDocument, ConfigInput, ConfigSet};
+use pob_core::build_xml::{BuildDocument, ConfigInput, ConfigSet, Unmodelled};
 
 use super::AppState;
 use crate::AppError;
@@ -32,6 +32,7 @@ pub(super) fn active_config_set_mut(doc: &mut BuildDocument) -> &mut ConfigSet {
             inputs: Vec::new(),
             placeholders: Vec::new(),
             custom_modifier_blocks: Vec::new(),
+            unmodelled: Unmodelled::default(),
         });
     }
     let index = doc

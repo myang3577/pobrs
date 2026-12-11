@@ -257,8 +257,8 @@ fn group_label(group: &SkillGroup, index: usize) -> String {
         .map_or_else(|| format!("Group {index}"), str::to_owned)
 }
 
-/// Group fields that affect calculations, so every field except `label` and `gems`. The full
-/// destructure makes a new `SkillGroup` field a compile error here.
+/// Group fields that affect calculations, so every field except `label`, `gems`, and `unmodelled`.
+/// The full destructure makes a new `SkillGroup` field a compile error here.
 fn group_settings(group: &SkillGroup) -> impl PartialEq + '_ {
     let SkillGroup {
         slot,
@@ -270,6 +270,7 @@ fn group_settings(group: &SkillGroup) -> impl PartialEq + '_ {
         include_in_full_dps,
         group_count,
         gems: _,
+        unmodelled: _,
     } = group;
     (
         slot,

@@ -1,7 +1,7 @@
 //! Unit tests for config input removal and multi-block custom modifiers.
 
 use pob_core::Game;
-use pob_core::build_xml::{BuildDocument, ConfigInput, CustomModifierBlock};
+use pob_core::build_xml::{BuildDocument, ConfigInput, CustomModifierBlock, Unmodelled};
 
 use crate::edit_tests::{doc, state_with};
 use crate::{AppError, AppState, evaluate_build};
@@ -23,6 +23,7 @@ fn mod_block(title: &str, enabled: bool, text: &str) -> CustomModifierBlock {
         title: title.to_owned(),
         enabled,
         text: text.to_owned(),
+        unmodelled: Unmodelled::default(),
     }
 }
 

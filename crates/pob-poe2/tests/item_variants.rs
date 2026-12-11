@@ -123,14 +123,8 @@ fn alternate_variants_activate_lines() {
 fn raw_item(text: &str) -> RawItem {
     RawItem {
         id: 1,
-        variant: None,
-        variant_alt: None,
-        variant_alt2: None,
-        variant_alt3: None,
-        variant_alt4: None,
-        variant_alt5: None,
         text: text.to_owned(),
-        mod_ranges: Vec::new(),
+        ..RawItem::default()
     }
 }
 

@@ -2311,6 +2311,7 @@ dependencies = [
  "pob-fixtures",
  "pob-poe1",
  "pob-poe2",
+ "roxmltree",
  "serde",
  "serde_json",
 ]
@@ -2359,6 +2360,7 @@ dependencies = [
  "pob-core",
  "pob-data-gen",
  "pob-fixtures",
+ "roxmltree",
  "serde",
  "serde_json",
 ]
