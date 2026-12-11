@@ -25,9 +25,11 @@ pub(super) fn kind_scores(matrix: &Matrix, run: &MatrixRun) -> Vec<KindScore> {
         })
         .collect();
     for (case, outcome) in matrix.cases.iter().zip(&run.outcomes) {
-        let Some(score) = scores.get_mut(case.kind()) else {
-            continue;
-        };
+        let kind = case.kind();
+        let score = scores.entry(kind).or_insert_with(|| KindScore {
+            kind: kind.to_owned(),
+            ..KindScore::default()
+        });
         match outcome {
             Outcome::Pass => score.passed += 1,
             Outcome::Uncompared => score.uncompared += 1,

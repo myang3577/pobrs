@@ -95,20 +95,19 @@ fn take_missing_tables(mismatches: &mut Vec<StatMismatch>) -> BTreeSet<&'static 
     missing
 }
 
-/// Compares a base with the regions of `set` replaced. `changes` has the upstream values that are
-/// not those of the base.
+/// Compares a build file with upstream. `base` has the upstream values of the base, and `changes`
+/// the upstream values that are not those of the base.
 fn compare(
-    base: &BaseBuild,
-    set: &BTreeMap<String, String>,
+    xml: Result<String, String>,
+    base: &BTreeMap<String, StatValue>,
     changes: &BTreeMap<String, Option<StatValue>>,
     bundle: &GameBundle,
 ) -> Result<Comparison, String> {
-    let xml = render(&base.text, set)?;
+    let xml = xml?;
     let actual = catch_unwind(AssertUnwindSafe(|| evaluate_xml(&xml, bundle)))
         .map_err(|payload| panic_message(&*payload))?
         .map_err(|(_, message)| message)?;
     let same_as_base = base
-        .output
         .iter()
         .filter(|(key, _)| !changes.contains_key(*key))
         .map(|(key, value)| (key, Some(value)));
@@ -129,7 +128,8 @@ fn compare(
 
 /// Returns why a base does not match upstream.
 fn base_failure(name: &str, base: &BaseBuild, bundle: &GameBundle) -> Option<String> {
-    match compare(base, &BTreeMap::new(), &BTreeMap::new(), bundle) {
+    let xml = render(&base.text, &BTreeMap::new());
+    match compare(xml, &base.output, &BTreeMap::new(), bundle) {
         Err(message) => Some(format!("{name}: {message}")),
         Ok(comparison) => {
             let keys: Vec<_> = comparison
@@ -167,7 +167,12 @@ pub(super) fn run(matrix: &Matrix, bundle: &GameBundle) -> MatrixRun {
         .flatten()
         .collect();
     let comparisons = parallel(&matrix.cases, |case| {
-        compare(&matrix.bases[&case.base], &case.set, &case.output, bundle)
+        compare(
+            matrix.render(case),
+            matrix.base_output(case),
+            &case.output,
+            bundle,
+        )
     });
     let missing: BTreeSet<_> = comparisons
         .iter()

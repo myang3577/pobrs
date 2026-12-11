@@ -21,17 +21,20 @@ fn plural(count: usize, one: &str, many: &str) -> String {
 pub(super) fn success(report: &VerifyReport, time: Duration) -> String {
     let builds: usize = report.games.iter().map(|game| game.build_count).sum();
     let scores = report.matrix.iter().flat_map(|matrix| &matrix.kinds);
-    let (mut cases, mut passed) = (0, 0);
+    // Cases and passing cases of the matrix, then of the variations.
+    let mut counts = [(0, 0); 2];
     for score in scores {
-        cases += score.cases();
-        passed += score.passed;
+        let count = &mut counts[usize::from(score.is_variation())];
+        count.0 += score.cases();
+        count.1 += score.passed;
     }
+    let [(cases, passed), (variations, variations_passed)] = counts;
     let sum = |count: fn(&MatrixReport) -> usize| report.matrix.iter().map(count).sum::<usize>();
     let with_reason = sum(|matrix| matrix.ledger.with_reason);
     let without_reason = sum(|matrix| matrix.ledger.without_reason);
     format!(
-        "Parity check passed in {:.1} s: {builds} builds and {passed} of {cases} matrix cases \
-         match upstream.\n\
+        "Parity check passed in {:.1} s: {builds} builds, {passed} of {cases} matrix cases, and \
+         {variations_passed} of {variations} variations match upstream.\n\
          Ledger: {}, {with_reason} with a reason and {without_reason} without.\n",
         time.as_secs_f64(),
         plural(with_reason + without_reason, "known gap", "known gaps"),

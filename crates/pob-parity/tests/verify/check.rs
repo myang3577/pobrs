@@ -86,7 +86,10 @@ fn a_check_that_passes_prints_the_counts() -> TestResult {
     let outcome = fixture.check()?;
     assert!(outcome.success, "{}", outcome.text);
     let text = &outcome.text;
-    assert!(text.contains("4 builds and 2 of 2 matrix cases"), "{text}");
+    assert!(
+        text.contains("4 builds, 2 of 2 matrix cases, and 2 of 2 variations"),
+        "{text}"
+    );
     assert!(text.contains("Ledger: 0 known gaps"), "{text}");
     assert_eq!(text.lines().count(), 2, "{text}");
     Ok(())
