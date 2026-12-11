@@ -20,6 +20,8 @@ pub struct RuneSlotMods {
     /// Whether the rune can go in a rune slot of the character (`canSocketInChakraSlots`). No
     /// rune that is bound to its socket (`isSocketBound`) can.
     pub can_socket_in_chakra_slots: bool,
+    /// Level that an item with the rune requires.
+    pub req_level: u32,
 }
 
 /// A rune or soul core and its modifier lines per item type.
@@ -89,6 +91,7 @@ fn rune_line(runes: &mut [RuneDef], line: &str) -> Result<Scope, String> {
             can_socket_in_unique_items: false,
             can_socket_in_jewellery: false,
             can_socket_in_chakra_slots: false,
+            req_level: 0,
         });
         return Ok(Scope::Slot);
     }
@@ -111,6 +114,9 @@ fn slot_line(runes: &mut [RuneDef], line: &str) -> Result<Scope, String> {
         slot.can_socket_in_jewellery = is_true(value);
     } else if let Some(value) = line.strip_prefix("canSocketInChakraSlots = ") {
         slot.can_socket_in_chakra_slots = is_true(value);
+    } else if let Some(value) = line.strip_prefix("levelReq = ") {
+        let level = value.trim_end_matches(',');
+        slot.req_level = level.parse().map_err(|_| format!("bad levelReq {value}"))?;
     } else if line.starts_with("bonded = {") {
         return Ok(Scope::Bonded);
     } else if line.starts_with('}') {

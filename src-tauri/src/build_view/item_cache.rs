@@ -7,10 +7,12 @@ use std::sync::{Arc, Weak};
 use pob_app::{GameBundle, ItemControlsMeta, ItemCraftState, ItemReader, is_jewel_text};
 use pob_core::Game;
 use pob_core::build_xml::{BuildDocument, RawItem};
+use pob_core::item_card::ItemCard;
 
 use super::item_views::item_title;
 
-/// View metadata of one item. It depends only on the item, the game, and the game data.
+/// View metadata of one item. It depends only on the item, the game, the character level, and the
+/// game data.
 #[derive(Debug, PartialEq)]
 pub(crate) struct ItemMeta {
     /// Name and base lines of the item, without the `Rarity:` line.
@@ -23,38 +25,50 @@ pub(crate) struct ItemMeta {
     pub(crate) controls: ItemControlsMeta,
     /// Structured crafting state parsed from the item text.
     pub(crate) craft_state: ItemCraftState,
+    /// Computed content of the item card. `None` when no game data is loaded.
+    pub(crate) card: Option<ItemCard>,
 }
 
 impl ItemMeta {
-    fn read(reader: &ItemReader<'_>, raw: &RawItem) -> Self {
+    fn read(
+        reader: &ItemReader<'_>,
+        raw: &RawItem,
+        bundle: Option<&GameBundle>,
+        level: u32,
+    ) -> Self {
         Self {
             title: item_title(&raw.text),
             is_jewel: is_jewel_text(&raw.text),
             compatible_slots: reader.compatible_slots(raw),
             controls: reader.controls(raw),
             craft_state: reader.craft_state(raw),
+            card: bundle.and_then(|bundle| reader.card(raw, &bundle.constants, level)),
         }
     }
 }
 
-/// The game and game data that the cached metadata was read with. The weak reference keeps the
-/// bundle allocation, so a later bundle cannot get the same address while the cache holds it.
+/// The game, character level, and game data that the cached metadata was read with. The weak
+/// reference keeps the bundle allocation, so a later bundle cannot get the same address while the
+/// cache holds it.
 #[derive(Debug)]
 struct Source {
     game: Game,
+    level: u32,
     bundle: Option<Weak<GameBundle>>,
 }
 
 impl Source {
-    fn new(game: Game, bundle: Option<&Arc<GameBundle>>) -> Self {
+    fn new(doc: &BuildDocument, bundle: Option<&Arc<GameBundle>>) -> Self {
         Self {
-            game,
+            game: doc.game,
+            level: doc.meta.level,
             bundle: bundle.map(Arc::downgrade),
         }
     }
 
-    fn matches(&self, game: Game, bundle: Option<&Arc<GameBundle>>) -> bool {
-        self.game == game
+    fn matches(&self, doc: &BuildDocument, bundle: Option<&Arc<GameBundle>>) -> bool {
+        self.game == doc.game
+            && self.level == doc.meta.level
             && match (&self.bundle, bundle) {
                 (None, None) => true,
                 (Some(cached), Some(bundle)) => cached.as_ptr() == Arc::as_ptr(bundle),
@@ -82,10 +96,10 @@ impl ItemViewCache {
         if !self
             .source
             .as_ref()
-            .is_some_and(|source| source.matches(doc.game, bundle))
+            .is_some_and(|source| source.matches(doc, bundle))
         {
             self.entries.clear();
-            self.source = Some(Source::new(doc.game, bundle));
+            self.source = Some(Source::new(doc, bundle));
         }
         let data = bundle.map(|bundle| &bundle.data);
         // Building the reader builds the `PoE` 1 base table, so build it only on a cache miss.
@@ -106,7 +120,15 @@ impl ItemViewCache {
                     .filter(|(cached, _)| cached == item)
                     .unwrap_or_else(|| {
                         let reader = reader.get_or_insert_with(|| ItemReader::new(doc.game, data));
-                        (item.clone(), Arc::new(ItemMeta::read(reader, item)))
+                        (
+                            item.clone(),
+                            Arc::new(ItemMeta::read(
+                                reader,
+                                item,
+                                bundle.map(Arc::as_ref),
+                                doc.meta.level,
+                            )),
+                        )
                     });
                 let meta = Arc::clone(&entry.1);
                 kept.insert(item.id, entry);

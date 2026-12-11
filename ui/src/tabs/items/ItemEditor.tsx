@@ -86,7 +86,7 @@ function ItemEditor({
 
   if (draft === undefined) {
     return (
-      <CardLayout raw={item.raw} base={item.craft_state}>
+      <CardLayout raw={item.raw} base={item.craft_state} itemId={item.id}>
         <div className="item-editor">
           {controls !== undefined && controlHandlers !== undefined && (
             <ItemControls

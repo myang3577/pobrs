@@ -31,6 +31,7 @@ const VALID_BUILD_VIEW = {
   full_dps_skills: [],
   game: "poe1",
   is_dirty: false,
+  item_cards: {},
   item_sets: [{ id: 1, title: "Default" }],
   items: [],
   jewel_items: [{ id: 3, raw: "Rarity: RARE\nBrood Eye\nCobalt Jewel", title: "Brood Eye" }],

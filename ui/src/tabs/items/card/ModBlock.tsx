@@ -13,6 +13,16 @@ interface ModBlockProps {
   readonly label: string;
 }
 
+function modClassName({ disabled, kind, supported }: ItemMod): string {
+  if (disabled) {
+    return "item-mod item-mod-disabled";
+  }
+  if (!supported) {
+    return "item-mod item-mod-unsupported";
+  }
+  return `item-mod item-mod-${kind}`;
+}
+
 /** One block of mod lines, colored by kind. Nothing shows for an empty list. */
 function ModBlock({ mods, label }: ModBlockProps): JSX.Element | undefined {
   if (mods.length === 0) {
@@ -21,8 +31,9 @@ function ModBlock({ mods, label }: ModBlockProps): JSX.Element | undefined {
   return (
     <ul className="item-card-block" aria-label={label}>
       {withKeys(mods, (mod) => mod.text).map(({ item, key }) => (
-        <li key={key} className={`item-mod item-mod-${item.kind}`}>
+        <li key={key} className={modClassName(item)}>
           {item.text}
+          {!item.supported && <span className="item-mod-note"> (not supported)</span>}
         </li>
       ))}
     </ul>

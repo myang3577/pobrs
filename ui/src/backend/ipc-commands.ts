@@ -30,6 +30,7 @@ import { parseTimelessFinderCatalog, parseTimelessSeedSearchResult } from "./val
 import type { SkillCommands } from "./types/gems";
 import type { TreeChoiceCommands } from "./types/tree";
 import { parseGemTooltip } from "./validate/gems";
+import { parseItemCard } from "./validate/item-craft/card";
 import { parseTreeSpecDiff } from "./validate/compare";
 
 type Invoke = (command: string, args?: Record<string, unknown>) => Promise<unknown>;
@@ -186,6 +187,7 @@ type ItemCommands = Pick<
   | "duplicatePoolItem"
   | "equipCustomItem"
   | "equipPoolItem"
+  | "itemCard"
   | "previewEquipItem"
   | "previewUpdateItemText"
   | "setCharacterRune"
@@ -224,6 +226,8 @@ function createItemCommands(invoke: Invoke, edit: EditCommand): ItemCommands {
       edit("equip_custom_item", { rawText, slot }),
     equipPoolItem: async (itemId: number, slot: string) =>
       edit("equip_pool_item", { itemId, slot }),
+    itemCard: async (rawText: string) =>
+      parseItemCard(await invoke("item_card", { rawText }), "item_card"),
     previewEquipItem: async (slot: string, rawText: string) =>
       parseItemDiffPreview(
         await invoke("preview_equip_item", { rawText, slot }),

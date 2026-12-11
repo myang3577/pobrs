@@ -13,7 +13,7 @@ fn rune(name: &str, slot: &str, kind: &str, unique: bool, jewellery: bool) -> Va
     json!({
         "name": name,
         "slots": [{ "bonded": [], "slot": slot, "kind": kind, "lines": [],
-                    "can_socket_in_unique_items": unique, "can_socket_in_jewellery": jewellery, "can_socket_in_chakra_slots": true }]
+                    "can_socket_in_unique_items": unique, "can_socket_in_jewellery": jewellery, "can_socket_in_chakra_slots": true, "req_level": 1 }]
     })
 }
 
@@ -171,7 +171,7 @@ fn runes_on_the_character_need_the_modifier_and_a_slot_of_their_type() -> Result
     let slot_mods = |slot: &str, line: &str, chakra: bool| {
         json!({ "bonded": ["+100% to Fire Resistance"], "slot": slot, "kind": "Rune",
             "lines": [line], "can_socket_in_unique_items": true, "can_socket_in_jewellery": true,
-            "can_socket_in_chakra_slots": chakra })
+            "can_socket_in_chakra_slots": chakra, "req_level": 1 })
     };
     let fire_line = "+10% to Fire Resistance";
     let runes = [

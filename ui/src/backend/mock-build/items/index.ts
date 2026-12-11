@@ -373,6 +373,7 @@ type ItemMockCommands = ReturnType<typeof createItemControlMockCommands> &
     | "duplicatePoolItem"
     | "equipCustomItem"
     | "equipPoolItem"
+    | "itemCard"
     | "rankUniquesForSlot"
     | "setCharacterRune"
     | "toggleFlask"
@@ -430,6 +431,9 @@ function createItemMockCommands(
     equipCustomItem: async (slot, rawText) =>
       edit((build) => equipCustomItem(build, slot, rawText)),
     equipPoolItem: async (itemId, slot) => edit((build) => equipPoolItem(build, itemId, slot)),
+    itemCard: async () => {
+      throw new Error("the demo does not compute item cards");
+    },
     rankUniquesForSlot: async (input) => {
       const { baseStats, build, tree } = ranking.loadedContext();
       return mockRankUniquesForSlot(

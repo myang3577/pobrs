@@ -2,6 +2,8 @@
 
 use pob_core::Game;
 use pob_core::build_xml::RawItem;
+use pob_core::item_card::ItemCard;
+use pob_data_gen::constants::GameConstants;
 use pob_data_gen::game_data::GameDataBundle;
 use pob_poe1::item::ItemBases;
 
@@ -9,7 +11,10 @@ use super::controls::{
     ItemControlsMeta, poe1_controls_meta, poe1_parse_options, poe2_controls_meta,
 };
 use super::craft::{ItemCraftState, craft_state_of};
+use super::new_raw_item;
 use super::pool::compatible_item_slots;
+use crate::AppError;
+use crate::state::AppState;
 
 /// Reads the metadata of items of one game. It builds the `PoE` 1 item base table once, so
 /// reading many items does not build it again for each item.
@@ -67,9 +72,45 @@ impl<'a> ItemReader<'a> {
         craft_state_of(raw, self)
     }
 
+    /// Computed card content of `raw` for a character of `level`. `None` when the constants are
+    /// not of the game of the reader or no game data is loaded.
+    #[must_use]
+    pub fn card(&self, raw: &RawItem, constants: &GameConstants, level: u32) -> Option<ItemCard> {
+        let data = self.data?;
+        match (self.game, constants) {
+            (Game::Poe1, GameConstants::Poe1(_)) => {
+                Some(pob_poe1::calc::item_card(raw, data, &self.poe1_options))
+            }
+            (Game::Poe2, GameConstants::Poe2(constants)) => {
+                Some(pob_poe2::calc::item_card(raw, data, constants, level))
+            }
+            _ => None,
+        }
+    }
+
     /// Equipment slots that can accept `raw`.
     #[must_use]
     pub fn compatible_slots(&self, raw: &RawItem) -> Vec<String> {
         compatible_item_slots(self.game, raw, self.data)
+    }
+}
+
+impl AppState {
+    /// Computed card content of item text for the active build.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if no build is active or the data of its game is not loaded.
+    pub fn item_card(&self, raw_text: &str) -> Result<ItemCard, AppError> {
+        let doc = self.active_build_ref()?;
+        let not_loaded = || AppError::BundleNotLoaded(doc.game);
+        let bundle = self.bundle(doc.game).ok_or_else(not_loaded)?;
+        ItemReader::new(doc.game, Some(&bundle.data))
+            .card(
+                &new_raw_item(0, raw_text),
+                &bundle.constants,
+                doc.meta.level,
+            )
+            .ok_or_else(not_loaded)
     }
 }

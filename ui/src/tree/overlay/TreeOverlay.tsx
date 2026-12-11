@@ -128,11 +128,11 @@ function hoveredPower(
   return { baseline: power.baseline_value, entry, stat: power.stat };
 }
 
-function hoveredSocketedJewelRaw(
+function hoveredSocketedJewel(
   hover: Hover | undefined,
   jewelSockets: readonly TreeJewelSocketView[] | undefined,
   jewelItems: readonly JewelItemView[] | undefined,
-): string | undefined {
+): JewelItemView | undefined {
   if (hover?.node.kind !== "socket" || jewelSockets === undefined || jewelItems === undefined) {
     return undefined;
   }
@@ -140,7 +140,7 @@ function hoveredSocketedJewelRaw(
   if (socket === undefined || socket.item_id === null) {
     return undefined;
   }
-  return jewelItems.find((item) => item.id === socket.item_id)?.raw;
+  return jewelItems.find((item) => item.id === socket.item_id);
 }
 
 function isHoveredAllocatedSocket(
@@ -199,7 +199,7 @@ function TreeOverlay({
           containerSize={containerSize}
           pathLength={pathLength}
           preview={preview}
-          socketedJewelRaw={hoveredSocketedJewelRaw(hover, jewelSockets, jewelItems)}
+          socketedJewel={hoveredSocketedJewel(hover, jewelSockets, jewelItems)}
           isAllocatedSocket={isHoveredAllocatedSocket(hover, jewelSockets)}
           canEditJewel={onSetTreeJewel !== undefined}
           anointed={annotations?.anointed.get(hover.node.id)}

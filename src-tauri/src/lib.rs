@@ -249,6 +249,7 @@ fn command_handler() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'sta
         edit::update_item_text,
         edit::unequip_slot,
         edit::toggle_flask,
+        edit::items::item_card,
         edit::items::preview_equip_item,
         edit::items::preview_update_item_text,
         edit::items::add_item,

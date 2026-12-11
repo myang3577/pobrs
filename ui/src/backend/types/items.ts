@@ -154,6 +154,34 @@ interface ItemView {
   readonly craft_state: ItemCraftState;
 }
 
+/** A computed weapon or armour value of an item. */
+interface ItemCardProperty {
+  readonly label: string;
+  readonly value: string;
+  /** Whether the modifiers or the quality of the item change the value of its base. */
+  readonly modified: boolean;
+}
+
+/** A modifier line of an item. */
+interface ItemCardLine {
+  readonly section: "enchant" | "explicit" | "implicit";
+  readonly kind: "crafted" | "enchant" | "explicit" | "fractured" | "implicit" | "rune";
+  /** Text with the rolled values. */
+  readonly text: string;
+  /** Text with the ranges of the values. */
+  readonly range_text: string;
+  /** Whether the calculation reads the whole line. */
+  readonly supported: boolean;
+  readonly disabled: boolean;
+}
+
+/** Content of an item card that the backend computes. */
+interface ItemCardContent {
+  readonly properties: readonly ItemCardProperty[];
+  readonly requirements: readonly string[];
+  readonly lines: readonly ItemCardLine[];
+}
+
 /** Any item in the build, equipped in an active slot or stored in the unequipped pool. */
 interface BuildItemView {
   readonly id: number;
@@ -227,6 +255,8 @@ interface RankUniquesInput {
 }
 
 export type {
+  ItemCardContent,
+  ItemCardLine,
   CharacterRuneOption,
   CharacterRuneSlot,
   AltVariantControl,

@@ -4,12 +4,13 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use pob_app::{
-    AllocationCounts, AppError, CharacterRuneSlot, FullDpsSkillRow, GameBundle,
+    AllocationCounts, AppError, CharacterRuneSlot, FullDpsSkillRow, GameBundle, GroupWeaponSets,
     PassiveTreeAnnotations, UnifiedCalcOutput, active_spec, character_rune_slots,
     passive_tree_annotations, skill_group_weapon_sets, supported_breakdown_stats,
 };
 use pob_core::Game;
 use pob_core::build_xml::{BuildDocument, TreeSpec};
+use pob_core::item_card::ItemCard;
 use pob_data_gen::game_data::GameDataBundle;
 use pob_data_gen::tree::PassiveTreeData;
 use serde::Serialize;
@@ -22,7 +23,7 @@ use self::config_views::{
     active_config_text, config_placeholders_view, config_view, custom_mod_blocks_view,
 };
 pub(crate) use self::item_cache::ItemViewCache;
-use self::item_views::{BuildItemView, ItemView, all_items, item_title, items_view};
+use self::item_views::{BuildItemView, ItemView, all_items, item_cards, item_title, items_view};
 use self::jewel_views::{JewelItemView, TreeJewelSocketView, jewel_items, jewel_sockets};
 use self::override_views::{NodeOverrideView, node_overrides};
 pub use self::session_view::SessionView;
@@ -94,6 +95,8 @@ pub struct BuildView {
     pub items: Vec<ItemView>,
     /// All items in the build (equipped and unequipped), in build order.
     pub all_items: Vec<BuildItemView>,
+    /// Computed content of the card of each item, by item ID. Empty when no game data is loaded.
+    pub item_cards: BTreeMap<u32, ItemCard>,
     /// Rune slots of the character. Empty when the build has none.
     pub character_runes: Vec<CharacterRuneSlot>,
     /// Config inputs.
@@ -216,6 +219,15 @@ pub(crate) fn split_stats(
     (finite, non_finite)
 }
 
+/// The weapon sets that the skill groups use. `None` when no game data is loaded.
+fn group_weapon_sets(
+    doc: &BuildDocument,
+    bundle: Option<&Arc<GameBundle>>,
+) -> Result<Option<Vec<GroupWeaponSets>>, AppError> {
+    let sets = bundle.map(|bundle| skill_group_weapon_sets(doc, bundle));
+    Ok(sets.transpose()?.flatten())
+}
+
 /// The rune slots of a character that has them.
 fn character_runes(
     doc: &BuildDocument,
@@ -267,10 +279,7 @@ pub(crate) fn build_view(
             out.config_usage.unwrap_or_default(),
         )
     });
-    let weapon_sets = bundle
-        .map(|bundle| skill_group_weapon_sets(doc, bundle))
-        .transpose()?
-        .flatten();
+    let weapon_sets = group_weapon_sets(doc, bundle)?;
     Ok(BuildView {
         game: doc.game,
         class_name: doc.meta.class_name.clone(),
@@ -310,6 +319,7 @@ pub(crate) fn build_view(
         skills: skills_view(doc, data, group_spirit.as_deref(), weapon_sets.as_deref()),
         items: items_view(doc, &item_metas),
         all_items: all_items(doc, &item_metas),
+        item_cards: item_cards(doc, &item_metas),
         config: config_view(doc),
         config_placeholders: config_placeholders_view(doc, &config_usage.enemy_defaults),
         visible_config_options: config_usage.visible_options,

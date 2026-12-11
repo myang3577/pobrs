@@ -134,7 +134,7 @@ describe("socket jewel tooltip and Shift/Ctrl tooltip hiding", () => {
           hover: { ...SOCKET_HOVER, point: { x: 40, y: 200 } },
           pathLength: 0,
           preview: undefined,
-          socketedJewelRaw: JEWEL_RAW,
+          socketedJewel: { id: 1, raw: JEWEL_RAW, title: "Jewel" },
         }),
       );
       const tip = screen.getByRole("tooltip");

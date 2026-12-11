@@ -120,6 +120,7 @@ fn parses_socket_rules_of_each_slot() -> Result<(), String> {
     assert!(desert.can_socket_in_unique_items);
     assert!(!desert.can_socket_in_jewellery);
     assert!(desert.can_socket_in_chakra_slots);
+    assert_eq!(desert.req_level, 15);
     assert_eq!(desert.bonded, vec!["30% increased Ignite Magnitude"]);
     // Slots without the keys do not allow either.
     let plain = &parse_mod_runes(MOD_RUNES)?[0].slots[0];

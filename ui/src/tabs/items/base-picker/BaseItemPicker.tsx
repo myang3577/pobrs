@@ -135,7 +135,7 @@ function BaseItemPicker({
       {bases.items.length > 0 && matches.length === 0 && (
         <p className="muted">No matching bases.</p>
       )}
-      <CardLayout raw={preview.raw} diffs={preview.diffs}>
+      <CardLayout raw={preview.raw} diffs={preview.diffs} ranges>
         <ul className="base-item-list" aria-label="Base items">
           {matches.slice(0, MAX_SHOWN).map((base) => {
             const template = itemTemplate(base, rarity);

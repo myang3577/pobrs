@@ -7,6 +7,7 @@ mod affixes_tests;
 mod tests;
 
 use pob_app::{ItemCraftPatch, ItemDiffPreview, VariantSlot};
+use pob_core::item_card::ItemCard;
 use tauri::State;
 
 use crate::{BuildView, DesktopState, run_blocking};
@@ -29,6 +30,12 @@ impl DesktopState {
     ) -> Result<ItemDiffPreview, String> {
         self.lock()?
             .preview_update_item_text(slot, raw_text)
+            .map_err(|err| err.to_string())
+    }
+
+    pub(crate) fn item_card(&self, raw_text: &str) -> Result<ItemCard, String> {
+        self.lock()?
+            .item_card(raw_text)
             .map_err(|err| err.to_string())
     }
 
@@ -102,6 +109,14 @@ impl DesktopState {
     pub(crate) fn duplicate_pool_item(&self, item_id: u32) -> Result<BuildView, String> {
         self.edit(|state| state.duplicate_pool_item(item_id))
     }
+}
+
+#[tauri::command]
+pub(crate) async fn item_card(
+    raw_text: String,
+    state: State<'_, DesktopState>,
+) -> Result<ItemCard, String> {
+    run_blocking(state, move |desktop| desktop.item_card(&raw_text)).await
 }
 
 #[tauri::command]

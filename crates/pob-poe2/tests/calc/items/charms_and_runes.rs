@@ -124,7 +124,7 @@ pub(crate) fn energy_shield_armour() -> Value {
 pub(crate) fn rune_data(bases: &Value, extra_runes: &[Value]) -> Value {
     let mut runes = vec![json!({
         "name": "Perfect Mind Rune",
-        "slots": [{ "can_socket_in_unique_items": true, "can_socket_in_jewellery": true, "can_socket_in_chakra_slots": true, "slot": "wand", "kind": "Rune", "lines": ["+10% to Fire Resistance"],
+        "slots": [{ "can_socket_in_unique_items": true, "can_socket_in_jewellery": true, "can_socket_in_chakra_slots": true, "req_level": 1, "slot": "wand", "kind": "Rune", "lines": ["+10% to Fire Resistance"],
                     "bonded": ["5% increased maximum Mana"] }]
     })];
     runes.extend_from_slice(extra_runes);
@@ -220,7 +220,7 @@ fn rune_catalog_matches_broad_specific_and_overridden_slots() -> Result<(), Stri
     ];
     let runes = slots.map(|slot| {
         json!({
-            "name": slot, "slots": [{ "can_socket_in_unique_items": true, "can_socket_in_jewellery": true, "can_socket_in_chakra_slots": true, "slot": slot, "kind": "Rune", "lines": [], "bonded": [] }]
+            "name": slot, "slots": [{ "can_socket_in_unique_items": true, "can_socket_in_jewellery": true, "can_socket_in_chakra_slots": true, "req_level": 1, "slot": slot, "kind": "Rune", "lines": [], "bonded": [] }]
         })
     });
     let bases = json!([sword, body, focus, buckler, wand]);
@@ -294,7 +294,7 @@ fn stone_threshold(percent: u32, es: u32, socketed: bool) -> Result<(f64, f64), 
         format!("Gain additional Stun Threshold equal to {percent}% of maximum Energy Shield");
     let stone = json!({
         "name": "Test Stone Rune",
-        "slots": [{ "can_socket_in_unique_items": true, "can_socket_in_jewellery": true, "can_socket_in_chakra_slots": true, "slot": "wand", "kind": "Rune", "bonded": [], "lines": [line] }]
+        "slots": [{ "can_socket_in_unique_items": true, "can_socket_in_jewellery": true, "can_socket_in_chakra_slots": true, "req_level": 1, "slot": "wand", "kind": "Rune", "bonded": [], "lines": [line] }]
     });
     let (rune_lines, runes) = if socketed {
         (

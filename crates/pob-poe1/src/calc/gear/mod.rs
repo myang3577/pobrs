@@ -1,5 +1,6 @@
 //! Equipped items: local defences and weapon data, plus global modifiers.
 
+mod card;
 mod equipped;
 pub(super) mod weapon;
 mod weapon_slots;
@@ -10,6 +11,7 @@ use pob_core::build_xml::RawItem;
 use pob_core::mod_db::{Mod, ModDB, ModTag, ModType, ModValue};
 use pob_data_gen::game_data::{ArmourStats, BaseItemDef, GameDataBundle};
 
+pub use self::card::item_card;
 pub(super) use self::equipped::{equipped_parsed, flasks, socketed_jewels, wielded};
 use self::weapon::WeaponData;
 use super::buffs::same_mod_params;

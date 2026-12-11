@@ -1748,6 +1748,23 @@ button.danger {
   color: #d02020;
 }
 
+.item-mod-unsupported {
+  color: var(--stat-negative);
+}
+
+.item-mod-disabled {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
+.item-mod-note {
+  font-size: 0.72rem;
+}
+
+.item-card-base-value {
+  color: var(--text);
+}
+
 .item-card-preview {
   flex: 0 0 auto;
   align-self: flex-start;

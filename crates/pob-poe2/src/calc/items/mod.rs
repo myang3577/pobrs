@@ -3,6 +3,7 @@
 mod base;
 mod bonus_effect;
 mod breakdown;
+mod card;
 mod consumables;
 mod gear;
 mod item_counts;
@@ -17,6 +18,7 @@ mod worn;
 pub use base::find_base;
 pub(super) use bonus_effect::apply as apply_bonus_effects;
 pub(super) use breakdown::breakdown_item_source;
+pub use card::item_card;
 pub(super) use consumables::{ActiveConsumable, ConsumableKind, ConsumableRarity};
 use consumables::{record_active_consumable, record_flask};
 pub(super) use gear::{FlaskInputs, Gear, SlotDefence, WEAPON_DAMAGE, Weapon};
@@ -286,18 +288,26 @@ fn apply_item(
     data: &GameDataBundle,
 ) -> Option<DeferredBondedItem> {
     let item = read_item(raw, data);
+    let mirrored = opposite_ring(slot, set, doc)
+        .filter(|_| item.name.contains("Kalandra's Touch"))
+        .map(|raw| read_item(raw, data))
+        .filter(|other| !other.name.contains("Kalandra's Touch"));
+    apply_read_item(env, slot, item, mirrored.as_ref(), data)
+}
+
+/// Adds the mods of one item. `source_item` is the ring whose mods Kalandra's Touch reflects.
+fn apply_read_item(
+    env: &mut Env,
+    slot: &str,
+    item: Item,
+    source_item: Option<&Item>,
+    data: &GameDataBundle,
+) -> Option<DeferredBondedItem> {
     resist_modifiers::count_item(env, &item);
     let is_kalandra = item.name.contains("Kalandra's Touch");
-    let source_item = if is_kalandra {
-        opposite_ring(slot, set, doc)
-            .map(|raw| read_item(raw, data))
-            .filter(|other| !other.name.contains("Kalandra's Touch"))
-    } else {
-        None
-    };
     let base = find_base(data, &item);
     item_counts::count_item(env, &item, base, slot.trim_end_matches(" Swap"));
-    let filled_source = source_item.as_ref().unwrap_or(&item);
+    let filled_source = source_item.unwrap_or(&item);
     let filled = filled_source
         .runes
         .iter()
@@ -329,7 +339,7 @@ fn apply_item(
     let mut locals = Locals::default();
     let mut bonded_lines = Vec::new();
     if is_kalandra {
-        if let Some(other) = &source_item {
+        if let Some(other) = source_item {
             let other_base = find_base(data, other).map(|b| (b, data));
             apply_item_lines(env, &ctx, other_base, other, &mut locals, &mut bonded_lines);
         }

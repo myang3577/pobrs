@@ -42,6 +42,7 @@ use crate::item::ParsedItem;
 use crate::mod_parser::{parse_line, parse_stats_strings};
 use items as setup_items;
 use items::usable_items;
+pub(super) use passive_tree::is_jewel_line;
 use passive_tree::{Conquests, RadiusJewels};
 pub use passive_tree::{
     TimelessConqueror, TimelessJewelKind, TimelessModRef, TimelessNodeChange, TimelessScanError,

@@ -1,0 +1,125 @@
+//! The computed content of an item card (`ItemsTabClass:AddItemTooltip`).
+
+use pob_core::build_xml::RawItem;
+use pob_core::item_card::{
+    ArmourCard, CardLine, CardLineKind, CardProperty, CardSection, ItemCard, WeaponCard,
+    is_zero_line, requirement_texts,
+};
+use pob_data_gen::game_data::{BaseItemDef, GameDataBundle};
+
+use super::{SlotItem, process};
+use crate::calc::cluster;
+use crate::calc::setup::is_jewel_line;
+use crate::item::{ItemBases, ItemModLine, ParsedItem};
+use crate::mod_parser::parse_line;
+
+/// Attributes that each class starts with.
+const CLASS_ATTRIBUTE: f64 = 14.0;
+
+/// Computes the card of `raw`. `bases` is the base table of `data`.
+#[must_use]
+pub fn item_card(raw: &RawItem, data: &GameDataBundle, bases: &ItemBases) -> ItemCard {
+    // A weapon in the main hand has local values.
+    let (item, parsed, _) = process("Weapon 1", raw, data, bases);
+    let base = parsed
+        .base_name
+        .as_deref()
+        .and_then(|name| data.base_by_name(name));
+    let level = parsed.level_req.or_else(|| base.map(|base| base.req_level));
+    ItemCard {
+        properties: base.map_or_default(|base| properties(&item, base)),
+        requirements: requirement_texts(level.unwrap_or(0), item.req, CLASS_ATTRIBUTE),
+        lines: lines(&parsed),
+    }
+}
+
+fn properties(item: &SlotItem, base: &BaseItemDef) -> Vec<CardProperty> {
+    if let (Some(weapon), Some(base)) = (&item.weapon, &base.weapon) {
+        let [physical, lightning, cold, fire, chaos] = weapon.damage;
+        return WeaponCard {
+            physical,
+            elemental: [fire, cold, lightning],
+            chaos,
+            attack_rate: weapon.attack_rate,
+            base_attack_rate: base.attack_rate_base,
+            crit_chance: weapon.crit_chance,
+            base_crit_chance: base.crit_chance_base,
+            crit_label: "Critical Strike Chance",
+            reload_time: None,
+            range: weapon.range.unwrap_or(base.range),
+        }
+        .properties();
+    }
+    if let (Some(defences), Some(base)) = (&item.defences, &base.armour) {
+        return ArmourCard {
+            block: (defences.block, base.block_chance),
+            armour: (defences.armour, base.armour_max),
+            evasion: (defences.evasion, base.evasion_max),
+            energy_shield: (defences.energy_shield, base.energy_shield_max),
+            ward: (defences.ward, base.ward_max),
+            ward_label: "Ward",
+        }
+        .properties();
+    }
+    Vec::new()
+}
+
+fn lines(item: &ParsedItem) -> Vec<CardLine> {
+    let mut out = Vec::new();
+    for (section, list) in [
+        (CardSection::Enchant, &item.enchants),
+        (CardSection::Enchant, &item.scourge_mods),
+        (CardSection::Implicit, &item.implicit_mods),
+        (CardSection::Explicit, &item.explicit_mods),
+        (CardSection::Explicit, &item.crucible_mods),
+    ] {
+        for line in list {
+            let shown = CardLine {
+                section,
+                kind: kind(line, section),
+                text: item.mod_line_value(line),
+                range_text: line.text.clone(),
+                supported: true,
+                disabled: line.tags.disabled,
+            };
+            let count = item.mod_line_variant_count(&line.tags);
+            out.extend(std::iter::repeat_n(shown, count));
+        }
+    }
+    mark_unsupported(item, &mut out);
+    out.retain(|line| !is_zero_line(&line.text));
+    out
+}
+
+fn kind(line: &ItemModLine, section: CardSection) -> CardLineKind {
+    if line.tags.fractured {
+        return CardLineKind::Fractured;
+    }
+    if line.tags.crafted {
+        return CardLineKind::Crafted;
+    }
+    match section {
+        CardSection::Enchant => CardLineKind::Enchant,
+        CardSection::Implicit => CardLineKind::Implicit,
+        CardSection::Explicit => CardLineKind::Explicit,
+    }
+}
+
+/// Marks the lines that the calculation does not read. A modifier can use two lines
+/// (`Item.lua:1199-1216`).
+fn mark_unsupported(item: &ParsedItem, lines: &mut [CardLine]) {
+    let is_cluster = cluster::is_cluster_jewel(item);
+    let alone = |text: &str| {
+        parse_line(text).is_complete()
+            || (is_cluster && cluster::is_descriptor_line(text))
+            || is_jewel_line(text)
+    };
+    let mut next_is_read = false;
+    for index in 0..lines.len() {
+        let read = std::mem::take(&mut next_is_read) || alone(&lines[index].text);
+        if !read && let Some(next) = lines.get(index + 1) {
+            next_is_read = alone(&format!("{} {}", lines[index].text, next.text));
+        }
+        lines[index].supported = read || next_is_read;
+    }
+}

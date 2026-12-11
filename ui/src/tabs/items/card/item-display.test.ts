@@ -45,7 +45,7 @@ describe(parseItemDisplay, () => {
 
   it("keeps properties and requirements and hides internal lines", () => {
     const item = parseItemDisplay(RARE);
-    expect(item.properties).toStrictEqual([
+    expect(item.properties.map(({ label, value }) => ({ label, value }))).toStrictEqual([
       { label: "Item Level", value: "84" },
       { label: "Quality", value: "+20%" },
     ]);
@@ -161,7 +161,7 @@ describe(parseItemDisplay, () => {
     expect(item.influences).toStrictEqual(["Shaper", "Elder", "Searing Exarch", "Synthesised"]);
     expect(item.catalyst).toBe("Fertile (+20%)");
     expect(item.runes).toStrictEqual(["Iron Rune", "Desert Rune"]);
-    expect(item.properties).toStrictEqual([
+    expect(item.properties.map(({ label, value }) => ({ label, value }))).toStrictEqual([
       { label: "Spirit", value: "100" },
       { label: "Charm Slots", value: "2" },
       { label: "Limited to", value: "1" },

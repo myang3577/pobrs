@@ -36,6 +36,7 @@ import type {
   BaseItemOption,
   BuildItemView,
   CharacterRuneSlot,
+  ItemCardContent,
   ItemCraftPatch,
   ItemView,
   JewelItemView,
@@ -239,6 +240,8 @@ interface BuildView {
   readonly items: readonly ItemView[];
   /** All items in the build (equipped and unequipped), in build order. */
   readonly all_items: readonly BuildItemView[];
+  /** Computed content of the card of each item, by item ID. */
+  readonly item_cards: Readonly<Record<string, ItemCardContent>>;
   /** Rune slots of the character. Empty when the build has none. */
   readonly character_runes: readonly CharacterRuneSlot[];
   readonly config: readonly ConfigView[];
@@ -415,6 +418,8 @@ interface IpcClient extends TopicCommands {
   equipCustomItem: (slot: string, rawText: string) => Promise<BuildView>;
   updateItemText: (slot: string, rawText: string) => Promise<BuildView>;
   unequipSlot: (slot: string) => Promise<BuildView>;
+  /** Computed card content of item text. */
+  itemCard: (rawText: string) => Promise<ItemCardContent>;
   /** Non-mutating headline stat diff preview for equipping `rawText` into `slot`. */
   previewEquipItem: (slot: string, rawText: string) => Promise<ItemDiffPreview>;
   /** Non-mutating headline stat diff preview for updating the equipped item in `slot` in place. */
@@ -541,6 +546,8 @@ export type {
   BuildItemView,
   CharacterRuneOption,
   CharacterRuneSlot,
+  ItemCardContent,
+  ItemCardLine,
   ItemControlsMeta,
   ItemCraftPatch,
   ItemCraftState,

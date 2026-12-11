@@ -14,6 +14,7 @@ mod timeless_scan;
 
 pub use annotations::passive_tree_annotations;
 pub(super) use radius::RadiusJewels;
+pub(in crate::calc) use radius::is_jewel_line;
 pub use radius_geometry::TreeGeometry;
 pub(super) use timeless::Conquests;
 pub use timeless_catalog::{

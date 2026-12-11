@@ -28,6 +28,7 @@ type WorkbenchQueries = Pick<
   | "getGemTooltip"
   | "getStatBreakdown"
   | "inspectCalcs"
+  | "itemCard"
   | "listBaseItems"
   | "listConfigOptions"
   | "listGems"
@@ -90,6 +91,7 @@ function createQueries(client: IpcClient): WorkbenchQueries {
     getGemTooltip: async (...args) => client.getGemTooltip(...args),
     getStatBreakdown: async (...args) => client.getStatBreakdown(...args),
     inspectCalcs: async (...args) => client.inspectCalcs(...args),
+    itemCard: async (...args) => client.itemCard(...args),
     listBaseItems: async (...args) => client.listBaseItems(...args),
     listConfigOptions: async (...args) => client.listConfigOptions(...args),
     listGems: async (...args) => client.listGems(...args),

@@ -1,9 +1,11 @@
 //! Equipped and pool item views for the desktop UI, including variant, roll, and rune metadata.
 
+use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use pob_app::{ItemControlsMeta, ItemCraftState};
 use pob_core::build_xml::BuildDocument;
+use pob_core::item_card::ItemCard;
 use serde::Serialize;
 
 use super::active_by_id;
@@ -85,6 +87,16 @@ pub(super) fn items_view(doc: &BuildDocument, metas: &[Arc<ItemMeta>]) -> Vec<It
                 craft_state: meta.craft_state.clone(),
             })
         })
+        .collect()
+}
+
+/// The computed content of the card of each item, by item ID. Empty when no game data is loaded.
+/// `metas` holds the metadata of each item of `doc`, in item order.
+pub(super) fn item_cards(doc: &BuildDocument, metas: &[Arc<ItemMeta>]) -> BTreeMap<u32, ItemCard> {
+    doc.items
+        .iter()
+        .zip(metas)
+        .filter_map(|(item, meta)| Some((item.id, meta.card.clone()?)))
         .collect()
 }
 

@@ -23,6 +23,7 @@ import {
   parseStringArray,
 } from "./primitives";
 import { parseAltVariantControl, parseItemCraftState, parseVariantOption } from "./item-craft";
+import { parseItemCards } from "./item-craft/card";
 
 function parseRuneSlot(value: unknown, command: string, field: string): RuneSlotOption {
   const obj = expectRecord(value, command, field);
@@ -162,9 +163,10 @@ function parseCharacterRunes(
 function parseEquipment(
   build: Readonly<Record<string, unknown>>,
   command: string,
-): Pick<BuildView, "character_runes" | "items"> {
+): Pick<BuildView, "character_runes" | "item_cards" | "items"> {
   return {
     character_runes: parseCharacterRunes(build, command),
+    item_cards: parseItemCards(build["item_cards"], command),
     items: expectArray(build, "items", command).map((entry, index) =>
       parseItemView(entry, command, index),
     ),

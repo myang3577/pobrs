@@ -179,7 +179,12 @@ function ItemPool(props: ItemPoolProps): JSX.Element {
         onAddItem={props.onAddItem}
       />
       {view.visible.length === EMPTY_LENGTH && <p className="muted">No matching items in pool.</p>}
-      <CardLayout raw={previewed?.raw} base={previewed?.craft_state} diffs={hoverDiffs}>
+      <CardLayout
+        raw={previewed?.raw}
+        base={previewed?.craft_state}
+        itemId={previewed?.id}
+        diffs={hoverDiffs}
+      >
         <ul className="item-pool-list" aria-label="Pool items">
           {view.visible.map((item) => (
             <PoolItemRow
