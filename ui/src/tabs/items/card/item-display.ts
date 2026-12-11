@@ -477,14 +477,7 @@ function withVariantBase(header: Header, base: ResolvedBase | undefined): Header
   };
 }
 
-/**
- * Parses raw item text. Both the PoB item text and the game copy style work: a separator line
- * starts a new block, and a mod can end with a `(crafted)` style marker or start with
- * `{crafted}` style tags. `base` is the base of the item when the backend knows the text.
- */
-function parseItemDisplay(raw: string, base?: ResolvedBase): ItemDisplay {
-  const header = withVariantBase(parseHeader(raw), base);
-  const { artRarity, baseType, rarity, name, body } = header;
+function parseItemDraft(header: Header): Draft {
   const draft: Draft = {
     catalystName: undefined,
     catalystQuality: undefined,
@@ -499,10 +492,29 @@ function parseItemDisplay(raw: string, base?: ResolvedBase): ItemDisplay {
     selection: newVariantSelection(),
     specialBadges: [],
   };
-  addTitleBadges(draft, name, baseType);
-  for (const line of body) {
+  addTitleBadges(draft, header.name, header.baseType);
+  for (const line of header.body) {
     addLine(draft, line);
   }
+  return draft;
+}
+
+/** Modifier text of all variants, for searches in the item catalog. */
+function itemModifierText(raw: string): string {
+  return parseItemDraft(parseHeader(raw))
+    .mods.map((mod) => mod.text)
+    .join("\n");
+}
+
+/**
+ * Parses raw item text. Both the PoB item text and the game copy style work: a separator line
+ * starts a new block, and a mod can end with a `(crafted)` style marker or start with
+ * `{crafted}` style tags. `base` is the base of the item when the backend knows the text.
+ */
+function parseItemDisplay(raw: string, base?: ResolvedBase): ItemDisplay {
+  const header = withVariantBase(parseHeader(raw), base);
+  const { artRarity, baseType, rarity, name } = header;
+  const draft = parseItemDraft(header);
   const mods = shownLines(draft.selection, draft.mods);
   return {
     artRarity: resolvedArtRarity(artRarity, draft.isFoil),
@@ -528,5 +540,5 @@ function itemRarity(raw: string): ItemRarity {
   return parseHeader(raw).rarity;
 }
 
-export { itemRarity, parseItemDisplay };
+export { itemModifierText, itemRarity, parseItemDisplay };
 export type { ItemDisplay, ItemMod, ItemProperty, ResolvedBase };

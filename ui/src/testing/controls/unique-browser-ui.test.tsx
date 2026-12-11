@@ -188,6 +188,26 @@ describe("unique item browser", () => {
     ]);
   });
 
+  it.each([
+    ["PoE 1", POE1_XML, "Goldrim (Leather Cap, Helmet)"],
+    ["PoE 2", POE2_XML, "Goldrim (Felt Cap, Helmet)"],
+  ] as const)("finds a modifier on headerless Goldrim in %s", async (game, xml, label) => {
+    await renderApp();
+    await loadData(game);
+    await importBuild(xml);
+    openTab("Items");
+    fireEvent.click(screen.getByRole("button", { name: "Browse Uniques" }));
+    await within(await screen.findByRole("list", { name: "Unique items" })).findByText(label);
+
+    search("all Elemental Resistances");
+    choose("Unique search mode", "names");
+    expect(uniqueButtons()).toStrictEqual([]);
+    choose("Unique search mode", "modifiers");
+    expect(uniqueButtons()).toStrictEqual([label]);
+    search("Goldrim");
+    expect(uniqueButtons()).toStrictEqual([]);
+  });
+
   it("sorts by a stat, shows its changes, and supports direct Equip", async () => {
     const client = await openBrowser();
     const rankSpy = vi.spyOn(client, "rankItems");

@@ -2,6 +2,7 @@
 
 import type { Game, UniqueItemOption } from "../../../backend/types";
 import { catalogItemMatchesSlot } from "./unique-items";
+import { itemModifierText } from "../card/item-display";
 
 type SearchMode = "anywhere" | "modifiers" | "names";
 type RequirementFilter = "any" | "attributes" | "level" | "useable";
@@ -99,18 +100,12 @@ const INITIAL_FILTERS: UniqueFilters = {
   targetSlot: "",
 };
 
-/** The modifier lines of item text. */
-function modifierText(raw: string): string {
-  const [, modifiers = ""] = raw.split(/^Implicits: \d+$/mu);
-  return modifiers;
-}
-
 function searchedText(item: UniqueItemOption, mode: SearchMode): string {
   if (mode === "names") {
     return `${item.name}, ${item.base_name}`;
   }
   if (mode === "modifiers") {
-    return modifierText(item.raw);
+    return itemModifierText(item.raw);
   }
   return `${item.name}, ${item.base_name}, ${item.item_type}\n${item.raw}`;
 }

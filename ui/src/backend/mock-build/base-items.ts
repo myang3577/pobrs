@@ -113,6 +113,12 @@ function unique(spec: UniqueSpec, lines: readonly string[]): UniqueItemOption {
 }
 
 const POE1_UNIQUES: readonly UniqueItemOption[] = [
+  unique({ name: "Goldrim", base: "Leather Cap", type: "Helmet" }, [
+    "+(30-50) to Evasion Rating",
+    "+10% to Item Rarity",
+    "+(30-40)% to all Elemental Resistances",
+    "Reflects 4 Physical Damage to Melee Attackers",
+  ]),
   unique({ name: "Mageblood", base: "Heavy Belt", type: "Belt" }, [
     "Implicits: 1",
     "(20-30)% increased Stun Duration on Enemies",
@@ -147,6 +153,11 @@ const POE1_UNIQUES: readonly UniqueItemOption[] = [
 ];
 
 const POE2_UNIQUES: readonly UniqueItemOption[] = [
+  unique({ name: "Goldrim", base: "Felt Cap", type: "Helmet" }, [
+    "+(30-50) to Evasion Rating",
+    "10% increased Rarity of Items found",
+    "+(25-35)% to all Elemental Resistances",
+  ]),
   unique({ name: "Ingenuity", base: "Heavy Belt", type: "Belt" }, [
     "Implicits: 1",
     "(20-30)% increased Stun Threshold",
