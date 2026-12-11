@@ -1,29 +1,20 @@
-// Inline handlers are idiomatic React; list caps and null payloads mirror IPC.
+// Inline handlers are idiomatic React; list caps read clearer as literals.
 /* oxlint-disable eslint/no-magic-numbers, react-perf/jsx-no-new-function-as-prop */
-/* oxlint-disable unicorn/no-null */
 
 // Props carry readonly unique option arrays.
 
-import type { Game, UniqueItemOption, UniqueRankEntry } from "../../../backend/types";
-import {
-  effectiveUniqueSlot,
-  filterUniques,
-  inferUniqueRankSlot,
-  isEquipSlot,
-  uniqueTypesOf,
-} from "./unique-items";
-import { useMemo, useState } from "react";
+import type { Game, UniqueItemOption } from "../../../backend/types";
 import { CardLayout } from "../card/CardLayout";
-import type { GameList } from "../../use-game-list";
+import type { CharacterLimits } from "./unique-filters";
+import { INITIAL_FILTERS } from "./unique-filters";
 import type { JSX } from "react";
 import { PickerNotice } from "../PickerNotice";
-import type { RankUniquesFn } from "./use-unique-ranking";
 import { UniqueFilterBar } from "./UniqueFilterBar";
-import type { UniqueFilterState } from "./UniqueFilterBar";
 import { UniquePickerRow } from "./UniquePickerRow";
-import type { UniqueRowData } from "./UniquePickerRow";
+import { effectiveUniqueSlot } from "./unique-items";
+import { useState } from "react";
 import { useTextComparisons } from "../card/computed/use-item-comparisons";
-import { useUniqueRanking } from "./use-unique-ranking";
+import { useUniqueList } from "./use-unique-list";
 
 const MAX_SHOWN = 100;
 
@@ -31,120 +22,79 @@ interface UniquePickerActions {
   readonly onPick: (rawText: string, slot: string | null) => void;
   readonly onDirectEquip?: ((slot: string, rawText: string) => Promise<boolean>) | undefined;
   readonly onAddToPool?: ((rawText: string) => Promise<boolean>) | undefined;
-  readonly onRankUniques?: RankUniquesFn | undefined;
 }
 
 interface UniqueItemPickerProps extends UniquePickerActions {
-  readonly buildRevision: number;
   readonly game: Game;
-  readonly uniques: GameList<UniqueItemOption>;
+  /** The uniques, or the templates of rare items. */
+  readonly noun: "Rare" | "Unique";
+  readonly list: Parameters<typeof PickerNotice<UniqueItemOption>>[0]["list"];
+  readonly character: CharacterLimits;
 }
 
-function toRankedRows(entries: readonly UniqueRankEntry[], slot: string): readonly UniqueRowData[] {
-  return entries.map((entry) => ({
-    base_lines: entry.base_lines,
-    base_name: entry.base_name,
-    default_slot: slot,
-    delta: entry.delta,
-    item_type: entry.item_type,
-    name: entry.name,
-    raw: entry.raw,
-    relative_delta: entry.relative_delta,
-  }));
-}
-
-function displayedRowsOf(
-  rankEnabled: boolean,
-  ranked: { readonly entries: readonly UniqueRankEntry[]; readonly slot: string } | undefined,
-  matches: readonly UniqueItemOption[],
-): readonly UniqueRowData[] {
-  if (rankEnabled && ranked !== undefined) {
-    return toRankedRows(ranked.entries, ranked.slot);
+function sortStatus(sorting: boolean, error: string): JSX.Element | undefined {
+  if (error !== "") {
+    return (
+      <p className="error" role="alert">
+        {error}
+      </p>
+    );
   }
-  return matches;
-}
-
-/** The slot that the user chose. `null` compares each slot that the unique fits. */
-function comparedSlot(game: Game, targetSlot: string): string | null {
-  if (isEquipSlot(game, targetSlot)) {
-    return targetSlot;
+  if (!sorting) {
+    return undefined;
   }
-  return null;
+  return (
+    <p className="muted" role="status">
+      Sorting...
+    </p>
+  );
 }
-
-const INITIAL_FILTER: UniqueFilterState = {
-  itemType: "",
-  query: "",
-  rankEnabled: false,
-  rankStat: "combined_dps",
-  targetSlot: "",
-};
 
 /**
- * Searchable unique browser with target-slot override, direct Equip / + Pool / Copy actions,
- * multi-slot hover stat-diff preview, and opt-in stat-impact ranking.
+ * Item database with the filters and sort stats of PoB, direct Equip / + Pool / Copy actions, and
+ * the stat changes of the previewed item.
  */
 function UniqueItemPicker({
-  buildRevision,
   game,
-  uniques,
+  noun,
+  list,
+  character,
   onPick,
   onDirectEquip,
   onAddToPool,
-  onRankUniques,
 }: UniqueItemPickerProps): JSX.Element {
-  const [filter, setFilter] = useState<UniqueFilterState>(INITIAL_FILTER);
-  const [preview, setPreview] = useState<UniqueRowData>();
-  const itemTypes = useMemo(() => uniqueTypesOf(uniques.items), [uniques]);
-  const matches = useMemo(
-    () =>
-      filterUniques(uniques.items, {
-        game,
-        itemType: filter.itemType,
-        query: filter.query,
-        slot: filter.targetSlot,
-      }),
-    [filter.itemType, filter.query, filter.targetSlot, game, uniques],
-  );
-  const rankSlot = inferUniqueRankSlot(game, filter.targetSlot, matches);
-  const ranking = useUniqueRanking(onRankUniques, {
-    buildRevision,
-    enabled: filter.rankEnabled,
-    itemType: filter.itemType,
-    query: filter.query,
-    slot: rankSlot,
-    stat: filter.rankStat,
-  });
-  const rows = displayedRowsOf(filter.rankEnabled, ranking.result, matches);
-  const diffs = useTextComparisons(preview?.raw, comparedSlot(game, filter.targetSlot));
-
+  const [filters, setFilters] = useState(INITIAL_FILTERS);
+  const [sortStat, setSortStat] = useState("");
+  const [preview, setPreview] = useState<UniqueItemOption>();
+  const view = useUniqueList({ character, filters, game, items: list.items, sortStat });
+  const { rows } = view;
+  const diffs = useTextComparisons(preview?.raw, view.slot);
   return (
     <div className="base-item-picker">
       <UniqueFilterBar
         game={game}
-        filter={filter}
-        itemTypes={itemTypes}
-        rankable={onRankUniques !== undefined}
-        hasRankSlot={rankSlot !== undefined}
-        rankingLoading={ranking.loading}
-        rankingError={ranking.error}
-        rankingTruncated={ranking.result?.truncated ?? false}
-        rankingEvaluated={ranking.result?.entries.length ?? 0}
-        rankingTotalCandidates={ranking.result?.total_candidates ?? 0}
-        onFilterChange={setFilter}
+        noun={noun}
+        filters={filters}
+        itemTypes={view.itemTypes}
+        leagues={view.leagues}
+        sortStat={sortStat}
+        onFiltersChange={setFilters}
+        onSortStatChange={setSortStat}
       />
-      <PickerNotice list={uniques} noun="unique items" />
-      {uniques.items.length > 0 && rows.length === 0 && !ranking.loading && (
-        <p className="muted">No matching uniques.</p>
+      <PickerNotice list={list} noun={`${noun.toLowerCase()} items`} />
+      {sortStatus(view.sorting, view.sortError)}
+      {list.items.length > 0 && rows.length === 0 && (
+        <p className="muted">No {noun.toLowerCase()} items match the filters.</p>
       )}
-      <CardLayout raw={preview?.raw} base={preview} diffs={diffs} ranges>
-        <ul className="base-item-list" aria-label="Unique items">
+      <CardLayout raw={preview?.raw} base={preview} diffs={diffs} ranges={noun === "Unique"}>
+        <ul className="base-item-list" aria-label={`${noun} items`}>
           {rows.slice(0, MAX_SHOWN).map((row) => {
-            const equipSlot = effectiveUniqueSlot(game, filter.targetSlot, row.default_slot);
+            const equipSlot = effectiveUniqueSlot(game, filters.targetSlot, row.default_slot);
             return (
               <UniquePickerRow
                 key={row.raw}
                 row={row}
+                change={view.changes.get(row.raw) ?? undefined}
                 equipSlot={equipSlot}
                 onPick={() => {
                   onPick(row.raw, equipSlot);
@@ -161,7 +111,7 @@ function UniqueItemPicker({
       </CardLayout>
       {rows.length > MAX_SHOWN && (
         <p className="muted">
-          Showing {MAX_SHOWN} of {rows.length} uniques. Refine the search.
+          Showing {MAX_SHOWN} of {rows.length} items. Refine the search.
         </p>
       )}
     </div>

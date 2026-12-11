@@ -2,20 +2,8 @@
 /* oxlint-disable eslint/no-magic-numbers, eslint/sort-keys, unicorn/no-null */
 
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
-/* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import type {
-  BaseItemOption,
-  BuildView,
-  Game,
-  ItemRankStat,
-  RankUniquesInput,
-  StatMap,
-  UniqueItemOption,
-  UniqueRankEntry,
-  UniqueRankingResult,
-} from "../types";
-import { slotsForGame } from "../../header/game-metadata";
+import type { BaseItemOption, Game, RareItemOption, UniqueItemOption } from "../types";
 
 /** Equipment slot of each item type. It mirrors the Rust mapping for the sample types. */
 const SLOT_OF_TYPE: Readonly<Record<string, string>> = {
@@ -100,6 +88,9 @@ interface UniqueSpec {
   readonly name: string;
   readonly base: string;
   readonly type: string;
+  readonly league?: string;
+  readonly level?: number;
+  readonly source?: string;
 }
 
 function unique(spec: UniqueSpec, lines: readonly string[]): UniqueItemOption {
@@ -110,6 +101,12 @@ function unique(spec: UniqueSpec, lines: readonly string[]): UniqueItemOption {
     item_type: spec.type,
     default_slot: SLOT_OF_TYPE[spec.type] ?? null,
     raw: ["Rarity: UNIQUE", spec.name, spec.base, ...lines].join("\n"),
+    league: spec.league ?? null,
+    source: spec.source ?? null,
+    req_level: spec.level ?? 0,
+    req_str: 0,
+    req_dex: 0,
+    req_int: 0,
   };
 }
 
@@ -120,7 +117,7 @@ const POE1_UNIQUES: readonly UniqueItemOption[] = [
     "Magic Utility Flasks applied to you have (40-60)% increased Effect",
     "Magic Utility Flasks cannot be used",
   ]),
-  unique({ name: "Headhunter", base: "Leather Belt", type: "Belt" }, [
+  unique({ name: "Headhunter", base: "Leather Belt", type: "Belt", level: 40 }, [
     "Implicits: 1",
     "+(25-40) to maximum Life",
     "+(40-55) to Strength",
@@ -137,11 +134,11 @@ const POE1_UNIQUES: readonly UniqueItemOption[] = [
     "Implicits: 0",
     "Reflects your other Ring",
   ]),
-  unique({ name: "Tabula Rasa", base: "Simple Robe", type: "Body Armour" }, [
-    "Implicits: 0",
-    "Has 6 White Sockets",
-  ]),
-  unique({ name: "Brutal Restraint", base: "Timeless Jewel", type: "Jewel" }, [
+  unique(
+    { name: "Tabula Rasa", base: "Simple Robe", type: "Body Armour", source: "Vendor Recipe" },
+    ["Implicits: 0", "Has 6 White Sockets"],
+  ),
+  unique({ name: "Brutal Restraint", base: "Timeless Jewel", type: "Jewel", league: "Legion" }, [
     "Limited to: 1",
     "Commanded leadership over (10000-18000) warriors under Asenath",
   ]),
@@ -190,96 +187,19 @@ function mockUniques(game: Game): readonly UniqueItemOption[] {
   );
 }
 
-const RANK_STAT_KEYS: Readonly<Record<ItemRankStat, readonly string[]>> = {
-  combined_dps: ["CombinedDPS", "TotalDPS"],
-  ehp: ["TotalEHP"],
-  es: ["EnergyShield"],
-  full_dps: ["FullDPS"],
-  life: ["Life"],
-};
+const MOCK_RARES: readonly RareItemOption[] = [
+  {
+    base_name: "Leather Belt",
+    default_slot: "Belt",
+    item_type: "Belt",
+    name: "Life Belt",
+    raw: "Rarity: RARE\nLife Belt\nLeather Belt\nImplicits: 0\n+60 to maximum Life",
+  },
+];
 
-function slotMatchesUnique(slot: string, entry: UniqueItemOption): boolean {
-  const normalized = slot.replace(/ Swap$/u, "");
-  if (normalized.startsWith("Ring ")) {
-    return entry.item_type === "Ring";
-  }
-  if (normalized.startsWith("Flask ")) {
-    return entry.item_type === "Flask";
-  }
-  if (normalized.startsWith("Charm ")) {
-    return entry.item_type === "Charm";
-  }
-  if (normalized === "Weapon 1" || normalized === "Weapon 2") {
-    return entry.default_slot === "Weapon 1" || entry.default_slot === "Weapon 2";
-  }
-  return entry.item_type === normalized;
+/** Sample templates of rare items. */
+function mockRares(): readonly RareItemOption[] {
+  return MOCK_RARES;
 }
 
-function readRankStat(stats: StatMap, stat: ItemRankStat): number {
-  for (const key of RANK_STAT_KEYS[stat]) {
-    const value = stats[key];
-    if (typeof value === "number" && Number.isFinite(value)) {
-      return value;
-    }
-  }
-  return 0;
-}
-
-function relativeDeltaOf(delta: number, baseline: number): number {
-  if (baseline > 0) {
-    return delta / baseline;
-  }
-  return 0;
-}
-
-/** Deterministic mock unique ranking for `rankUniquesForSlot`. */
-function mockRankUniquesForSlot(
-  build: BuildView,
-  input: RankUniquesInput,
-  evaluateRaw: (slot: string, raw: string) => StatMap,
-): UniqueRankingResult {
-  const slot = input.slot.trim();
-  if (!slotsForGame(build.game).includes(slot)) {
-    throw new Error(`invalid ${build.game} item slot '${slot}'`);
-  }
-  const needle = (input.query ?? "").trim().toLowerCase();
-  const typeFilter = (input.itemType ?? "").trim();
-  const baseline = readRankStat(build.stats, input.stat);
-  const matched = mockUniques(build.game).filter(
-    (entry) =>
-      slotMatchesUnique(slot, entry) &&
-      (typeFilter === "" || entry.item_type === typeFilter) &&
-      (needle === "" ||
-        entry.name.toLowerCase().includes(needle) ||
-        entry.base_name.toLowerCase().includes(needle) ||
-        entry.item_type.toLowerCase().includes(needle) ||
-        entry.raw.toLowerCase().includes(needle)),
-  );
-  const totalCandidates = matched.length;
-  const entries: UniqueRankEntry[] = matched
-    .slice(0, 128)
-    .map((entry) => {
-      const after = readRankStat(evaluateRaw(slot, entry.raw), input.stat);
-      const delta = after - baseline;
-      return {
-        base_lines: entry.base_lines,
-        base_name: entry.base_name,
-        delta,
-        item_type: entry.item_type,
-        name: entry.name,
-        raw: entry.raw,
-        relative_delta: relativeDeltaOf(delta, baseline),
-      };
-    })
-    .toSorted((left, right) => right.delta - left.delta || left.name.localeCompare(right.name));
-  return {
-    baseline_value: baseline,
-    entries,
-    slot,
-    stat: input.stat,
-    total_candidates: totalCandidates,
-    truncated: totalCandidates > 128,
-  };
-}
-
-export { mockBaseItems, mockRankUniquesForSlot, mockUniques };
+export { mockBaseItems, mockRares, mockUniques };

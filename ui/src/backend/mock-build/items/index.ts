@@ -35,7 +35,6 @@ import { compatibleSlotsForItem } from "../../../header/item-slots";
 import { createItemControlMockCommands } from "./control-edits";
 import { forgetPoolItem } from "../sets";
 import { isToggleableConsumableSlot } from "../../../header/game-metadata";
-import { mockRankUniquesForSlot } from "../base-items";
 import { socketedJewelTexts } from "../jewels";
 
 function upsertBy<TEntry>(
@@ -374,7 +373,6 @@ type ItemMockCommands = ReturnType<typeof createItemControlMockCommands> &
     | "equipCustomItem"
     | "equipPoolItem"
     | "itemCard"
-    | "rankUniquesForSlot"
     | "setCharacterRune"
     | "toggleFlask"
     | "unequipSlot"
@@ -433,15 +431,6 @@ function createItemMockCommands(
     equipPoolItem: async (itemId, slot) => edit((build) => equipPoolItem(build, itemId, slot)),
     itemCard: async () => {
       throw new Error("the demo does not compute item cards");
-    },
-    rankUniquesForSlot: async (input) => {
-      const { baseStats, build, tree } = ranking.loadedContext();
-      return mockRankUniquesForSlot(
-        build,
-        input,
-        (slot, raw) =>
-          ranking.recalculate(equipCustomItem(build, slot, raw), baseStats, tree).stats,
-      );
     },
     setCharacterRune: async (slot, runeName) =>
       edit((build) => setCharacterRune(build, slot, runeName)),

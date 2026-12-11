@@ -74,7 +74,7 @@ test("filters BaseItemPicker, adds to pool, and equips a created base item", asy
   await expect(pool).toContainText("Opal Ring");
 });
 
-test("filters UniqueBrowser, previews target-slot hover diff, ranks, and equips or pools", async ({
+test("filters UniqueBrowser, previews target-slot hover diff, sorts, and equips or pools", async ({
   page,
 }) => {
   await openBuildOnTab(page, "Items");
@@ -99,9 +99,8 @@ test("filters UniqueBrowser, previews target-slot hover diff, ranks, and equips 
   );
 
   await page.getByLabel("Unique target slot").selectOption("Belt");
-  await page.getByLabel("Rank uniques by impact").check();
-  await page.getByLabel("Unique rank stat").selectOption("life");
-  await expect(list.getByLabel("Unique impact delta").first()).toBeVisible();
+  await page.getByLabel("Unique sort stat").selectOption("Life");
+  await expect(list.getByLabel("Change of the sort stat").first()).toBeVisible();
   await list
     .getByRole("button", { name: /^Equip .* to Belt$/u })
     .first()

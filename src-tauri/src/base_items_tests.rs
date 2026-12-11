@@ -66,16 +66,18 @@ fn lists_sorted_uniques_of_the_requested_game() -> TestResult {
     let mut bundle = test_bundle_internal(Game::Poe1)?;
     bundle.data.uniques = serde_json::from_value(json!([
         {"name": "Taste of Hate", "base_name": "Sapphire Ring", "item_type": "Ring",
-         "raw": "Rarity: UNIQUE\nTaste of Hate\nSapphire Ring"},
+         "raw": "Rarity: UNIQUE\nTaste of Hate\nSapphire Ring",
+         "league": null, "source": null, "req_level": 0, "req_str": 0, "req_dex": 0, "req_int": 0},
         {"name": "Headhunter", "base_name": "Leather Belt", "item_type": "Belt",
-         "raw": "Rarity: UNIQUE\nHeadhunter\nLeather Belt"},
+         "raw": "Rarity: UNIQUE\nHeadhunter\nLeather Belt",
+         "league": null, "source": null, "req_level": 0, "req_str": 0, "req_dex": 0, "req_int": 0},
     ]))?;
     state.lock()?.load_bundle(bundle);
 
     let uniques = state.list_uniques(Game::Poe1)?;
     let names: Vec<_> = uniques
         .iter()
-        .map(|u| (u.name.as_str(), u.default_slot.as_deref()))
+        .map(|u| (u.item.name.as_str(), u.default_slot.as_deref()))
         .collect();
     assert_eq!(
         names,
@@ -84,49 +86,28 @@ fn lists_sorted_uniques_of_the_requested_game() -> TestResult {
             ("Taste of Hate", Some("Ring 1"))
         ]
     );
-    assert!(uniques[0].raw.starts_with("Rarity: UNIQUE\n"));
+    assert!(uniques[0].item.raw.starts_with("Rarity: UNIQUE\n"));
     assert_eq!(state.list_uniques(Game::Poe2)?, []);
     Ok(())
 }
 
 #[test]
-fn ranks_uniques_for_slot_by_stat_impact_with_filters() -> TestResult {
+fn ranks_items_by_the_change_of_a_stat() -> TestResult {
     let state = test_state();
     state.import_build(
         "<PathOfBuilding><Build level=\"50\" className=\"Marauder\" mainSocketGroup=\"1\"/>\
          <Tree activeSpec=\"1\"><Spec classId=\"1\" nodes=\"1\"/></Tree></PathOfBuilding>",
     )?;
-    let mut bundle = test_bundle_internal(Game::Poe1)?;
-    bundle.data.uniques = serde_json::from_value(json!([
-        {"name": "Small Life Belt", "base_name": "Leather Belt", "item_type": "Belt",
-         "raw": "Rarity: UNIQUE\nSmall Life Belt\nLeather Belt\nImplicits: 0\n+20 to maximum Life"},
-        {"name": "Big Life Belt", "base_name": "Leather Belt", "item_type": "Belt",
-         "raw": "Rarity: UNIQUE\nBig Life Belt\nLeather Belt\nImplicits: 0\n+100 to maximum Life"},
-        {"name": "Some Ring", "base_name": "Steel Ring", "item_type": "Ring",
-         "raw": "Rarity: UNIQUE\nSome Ring\nSteel Ring\nImplicits: 0\n+200 to maximum Life"}
-    ]))?;
-    state.lock()?.load_bundle(bundle);
-
-    let ranked = state.rank_uniques_for_slot("Belt", pob_app::ItemRankStat::Life, None, None)?;
-    assert_eq!(ranked.slot, "Belt");
-    assert_eq!(ranked.stat, pob_app::ItemRankStat::Life);
-    let names: Vec<_> = ranked.entries.iter().map(|e| e.name.as_str()).collect();
-    assert_eq!(names, ["Big Life Belt", "Small Life Belt"]);
-    assert!(ranked.entries[0].delta > ranked.entries[1].delta);
-
-    let filtered = state.rank_uniques_for_slot(
-        "Belt",
-        pob_app::ItemRankStat::Life,
-        Some("Belt"),
-        Some("small"),
-    )?;
-    assert_eq!(filtered.entries.len(), 1);
-    assert_eq!(filtered.entries[0].name, "Small Life Belt");
-
-    assert!(
-        state
-            .rank_uniques_for_slot("NotASlot", pob_app::ItemRankStat::Life, None, None)
-            .is_err()
+    state.lock()?.load_bundle(test_bundle_internal(Game::Poe1)?);
+    let belt = |life: u32| format!("Rarity: UNIQUE\nBelt\nLeather Belt\n+{life} to maximum Life");
+    let texts = vec![belt(20), belt(100)];
+    assert_eq!(
+        state.rank_items("Life", texts.clone(), None)?,
+        [Some(20.0), Some(100.0)]
+    );
+    assert_eq!(
+        state.rank_items("Life", texts, Some("Ring 1"))?,
+        [None, None]
     );
     Ok(())
 }

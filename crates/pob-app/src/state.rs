@@ -28,7 +28,9 @@ mod new_build;
 mod passive;
 mod sets;
 
-pub use base_items::{BaseItemOption, RuneOption, RuneSlotOption, UniqueItemOption};
+pub use base_items::{
+    BaseItemOption, RareItemOption, RuneOption, RuneSlotOption, UniqueItemOption,
+};
 pub use config::{ConfigChoiceView, ConfigOptionView, ConfigSectionView, CustomModifierInput};
 use gems::SupportRankingCache;
 pub use gems::{
@@ -45,10 +47,9 @@ pub use items::{
     CharacterRuneOption, CharacterRuneSlot, ClusterJewelAffixPool, ClusterJewelCatalog,
     ClusterJewelCraftSpec, ClusterJewelNotableOption, ComparedItem, DEFAULT_AFFIX_GROUP_LIMIT,
     ItemAffixPool, ItemChange, ItemComparison, ItemComparisonSnapshot, ItemControlsMeta,
-    ItemCraftPatch, ItemCraftState, ItemRankStat, ItemReader, ItemRollableMod,
-    MAX_UNIQUE_RANK_CANDIDATES, TaggedModLine, UniqueRankEntry, UniqueRankingResult,
-    UniqueRankingSnapshot, VariantSlot, character_rune_slots, compatible_item_slots,
-    item_controls_meta, item_craft_state, item_craft_state_with_data,
+    ItemCraftPatch, ItemCraftState, ItemRankingSnapshot, ItemReader, ItemRollableMod,
+    TaggedModLine, VariantSlot, character_rune_slots, compatible_item_slots, item_controls_meta,
+    item_craft_state, item_craft_state_with_data,
 };
 pub use jewels::{
     ApplyTimelessSeedRequest, TimelessConquerorOption, TimelessFinderCatalog,

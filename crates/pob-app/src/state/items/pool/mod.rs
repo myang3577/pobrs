@@ -10,9 +10,9 @@ mod tests;
 use pob_core::build_xml::{BuildDocument, RawItem};
 
 pub use self::compare::{ComparedItem, ItemChange, ItemComparison, ItemComparisonSnapshot};
+use self::slots::checked_slot;
 pub use self::slots::compatible_item_slots;
 use self::slots::validate_pool_item_slot;
-pub(super) use self::slots::{checked_slot, slot_accepts_unique};
 use super::controls::find_item_ref;
 use super::{
     apply_item_text_update, assign_item_slot, equip_item_in_doc, new_raw_item, next_item_id,

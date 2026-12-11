@@ -2,7 +2,7 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
 // Indexes, zero, one, and geometry or format values read clearer as literals.
-/* oxlint-disable eslint/max-statements, eslint/no-magic-numbers, unicorn/no-null */
+/* oxlint-disable eslint/max-statements, eslint/no-magic-numbers */
 
 import {
   POE1_XML,
@@ -13,8 +13,8 @@ import {
   openTab,
   renderApp,
 } from "../test-support";
-import { act, fireEvent, screen, within } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { fireEvent, screen, within } from "@testing-library/react";
 import type { IpcClient } from "../../backend/types";
 import { mockUniques } from "../../backend/mock-build/base-items";
 
@@ -36,6 +36,10 @@ function pickerLayout(): HTMLElement {
 async function equippedText(client: IpcClient, slot: string): Promise<string | undefined> {
   const build = await currentBuild(client);
   return build.items.find((entry) => entry.slot === slot)?.raw;
+}
+
+function choose(label: string, value: string): void {
+  fireEvent.change(screen.getByLabelText(label), { target: { value } });
 }
 
 function search(text: string): void {
@@ -60,10 +64,6 @@ function firstElement(elements: readonly HTMLElement[]): HTMLElement {
   return first;
 }
 
-afterEach(() => {
-  vi.useRealTimers();
-});
-
 describe("unique item browser", () => {
   it("lists all uniques of the game with base and type", async () => {
     await openBrowser();
@@ -80,7 +80,7 @@ describe("unique item browser", () => {
     search("gain its modifiers");
     expect(uniqueButtons()).toStrictEqual(["Headhunter (Leather Belt, Belt)"]);
     search("zzz");
-    expect(screen.getByText("No matching uniques.")).toBeDefined();
+    expect(screen.getByText("No unique items match the filters.")).toBeDefined();
   });
 
   it("filters by item type", async () => {
@@ -162,68 +162,76 @@ describe("unique item browser", () => {
     });
   });
 
-  it("ranks uniques by impact for a target slot and supports direct Equip", async () => {
+  it("filters by type group, league, and source", async () => {
+    await openBrowser();
+    choose("Unique item type", "Jewellery");
+    expect(uniqueButtons()).toHaveLength(4);
+    choose("Unique item type", "");
+    choose("Unique league", "Legion");
+    expect(uniqueButtons()).toStrictEqual(["Brutal Restraint (Timeless Jewel, Jewel)"]);
+    choose("Unique league", "");
+    choose("Unique source", "vendor");
+    expect(uniqueButtons()).toStrictEqual(["Tabula Rasa (Simple Robe, Body Armour)"]);
+  });
+
+  it("searches names or modifiers only, and for one of several texts", async () => {
+    await openBrowser();
+    search("ring");
+    choose("Unique search mode", "names");
+    expect(uniqueButtons()).toStrictEqual(["Kalandra's Touch (Ring, Ring)"]);
+    search("white sockets|all attributes");
+    expect(uniqueButtons()).toStrictEqual([]);
+    choose("Unique search mode", "modifiers");
+    expect(uniqueButtons()).toStrictEqual([
+      "Astramentis (Stellar Amulet, Amulet)",
+      "Tabula Rasa (Simple Robe, Body Armour)",
+    ]);
+  });
+
+  it("sorts by a stat, shows its changes, and supports direct Equip", async () => {
     const client = await openBrowser();
+    const rankSpy = vi.spyOn(client, "rankItems");
     fireEvent.change(screen.getByLabelText("Unique target slot"), { target: { value: "Belt" } });
-    fireEvent.click(screen.getByLabelText("Rank uniques by impact"));
-    fireEvent.change(screen.getByLabelText("Unique rank stat"), { target: { value: "life" } });
-    const deltas = await within(uniques()).findAllByLabelText("Unique impact delta");
-    expect(deltas.length).toBeGreaterThan(0);
+    fireEvent.change(screen.getByLabelText("Unique sort stat"), { target: { value: "Str" } });
+    await within(uniques()).findAllByLabelText("Change of the sort stat");
+    expect(uniqueButtons()).toStrictEqual([
+      "Headhunter (Leather Belt, Belt)",
+      "Mageblood (Heavy Belt, Belt)",
+    ]);
+    expect(rankSpy.mock.lastCall?.[0]).toBe("Str");
+    expect(rankSpy.mock.lastCall?.[2]).toBe("Belt");
 
     const firstEquip = firstElement(
       within(uniques()).getAllByRole("button", { name: /^Equip .+ to Belt$/u }),
     );
-    expect(firstEquip).toBeInstanceOf(HTMLButtonElement);
     fireEvent.click(firstEquip);
     await vi.waitFor(async () => {
-      await expect(equippedText(client, "Belt")).resolves.toMatch(/^Rarity: UNIQUE/u);
+      await expect(equippedText(client, "Belt")).resolves.toMatch(/^Rarity: UNIQUE\nHeadhunter/u);
     });
   });
-});
 
-describe("unique ranking truncation and query debounce", () => {
-  it("shows truncation notice when ranking is capped and debounces query typing", async () => {
+  it("ranks in steps and stops when the filter changes", async () => {
     const client = await openBrowser();
-    const rankSpy = vi.spyOn(client, "rankUniquesForSlot").mockResolvedValue({
-      baseline_value: 1000,
-      entries: [
-        {
-          base_lines: [],
-          base_name: "Leather Belt",
-          delta: 80,
-          item_type: "Belt",
-          name: "Headhunter",
-          raw: "Rarity: UNIQUE\nHeadhunter\nLeather Belt\n+80 to maximum Life",
-          relative_delta: 0.08,
-        },
-      ],
-      slot: "Belt",
-      stat: "combined_dps",
-      total_candidates: 200,
-      truncated: true,
-    });
+    const rankSpy = vi.spyOn(client, "rankItems").mockRejectedValueOnce(new Error("no data"));
+    fireEvent.change(screen.getByLabelText("Unique sort stat"), { target: { value: "Life" } });
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toBe("no data");
+    fireEvent.change(screen.getByLabelText("Unique sort stat"), { target: { value: "Dex" } });
+    await within(uniques()).findAllByLabelText("Change of the sort stat");
+    expect(screen.queryByText("Sorting...")).toBeNull();
+    const ranked = rankSpy.mock.calls.map(([stat]) => stat);
+    expect(ranked).toStrictEqual(["Life", "Dex"]);
+  });
 
-    fireEvent.change(screen.getByLabelText("Unique target slot"), { target: { value: "Belt" } });
-    fireEvent.click(screen.getByLabelText("Rank uniques by impact"));
-    await screen.findByText("Ranked top 1 of 200 matching uniques. Refine search to rank others.");
-    expect(rankSpy.mock.calls.map(([arg]) => arg.query)).toStrictEqual([null]);
-
-    vi.useFakeTimers();
-    const searchInput = screen.getByLabelText("Search unique items");
-    fireEvent.change(searchInput, { target: { value: "h" } });
-    fireEvent.change(searchInput, { target: { value: "he" } });
-    fireEvent.change(searchInput, { target: { value: "head" } });
-    expect(rankSpy.mock.calls.map(([arg]) => arg.query)).toStrictEqual([null]);
-
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(250);
-    });
-    expect(rankSpy.mock.calls.map(([arg]) => arg.query)).toStrictEqual([null, "head"]);
-    expect(rankSpy).toHaveBeenLastCalledWith({
-      itemType: null,
-      query: "head",
-      slot: "Belt",
-      stat: "combined_dps",
+  it("lists the templates of rare items without the filters of uniques", async () => {
+    const client = await openBrowser();
+    fireEvent.click(screen.getByRole("button", { name: "Browse Rare Templates" }));
+    const rares = await screen.findByRole("list", { name: "Rare items" });
+    await within(rares).findByRole("button", { name: /^Life Belt/u });
+    expect(screen.queryByLabelText("Unique league")).toBeNull();
+    fireEvent.click(within(rares).getByRole("button", { name: "Equip Life Belt to Belt" }));
+    await vi.waitFor(async () => {
+      await expect(equippedText(client, "Belt")).resolves.toMatch(/^Rarity: RARE\nLife Belt/u);
     });
   });
 });

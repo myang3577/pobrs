@@ -40,11 +40,10 @@ import type {
   ItemCraftPatch,
   ItemView,
   JewelItemView,
-  RankUniquesInput,
+  RareItemOption,
   RuneOption,
   TreeJewelSocketView,
   UniqueItemOption,
-  UniqueRankingResult,
   VariantSlot,
 } from "./items";
 import type {
@@ -355,9 +354,15 @@ interface IpcClient extends TopicCommands {
   /** The visible base items of the game, sorted by type, required level, and name. */
   listBaseItems: (game: Game) => Promise<readonly BaseItemOption[]>;
   /** The unique items of the game, sorted by name. Empty when its data is not loaded. */
+  /** Lists the templates of rare items of a game. */
+  listRares: (game: Game) => Promise<readonly RareItemOption[]>;
   listUniques: (game: Game) => Promise<readonly UniqueItemOption[]>;
-  /** Ranks catalog uniques by stat impact when equipped in a target slot. */
-  rankUniquesForSlot: (input: RankUniquesInput) => Promise<UniqueRankingResult>;
+  /** The best change of `stat` for each item text, in each slot that it fits or only in `slot`. */
+  rankItems: (
+    stat: string,
+    texts: readonly string[],
+    slot: string | null,
+  ) => Promise<readonly (number | null)[]>;
   /** The `PoE` 2 runes and soul cores, sorted by name. Empty for `PoE` 1 or unloaded data. */
   /** Lists the config options of a game. The list is empty when no data is loaded. */
   listConfigOptions: (game: Game) => Promise<readonly ConfigSection[]>;
@@ -560,19 +565,16 @@ export type {
   ItemControlsMeta,
   ItemCraftPatch,
   ItemCraftState,
-  ItemRankStat,
   ItemRollableMod,
   ItemView,
   JewelItemView,
   ModLineTag,
-  RankUniquesInput,
+  RareItemOption,
   RuneOption,
   RuneSlotOption,
   TaggedModLine,
   TreeJewelSocketView,
   UniqueItemOption,
-  UniqueRankEntry,
-  UniqueRankingResult,
   VariantOption,
   VariantSlot,
 } from "./items";

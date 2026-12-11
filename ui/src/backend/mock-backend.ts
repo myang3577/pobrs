@@ -31,7 +31,7 @@ import {
   setHeader,
   withClassState,
 } from "./mock-edits";
-import { compareItem, previewItemDiff, recalculate } from "./mock-stats";
+import { compareItem, previewItemDiff, rankItems, recalculate } from "./mock-stats";
 import {
   copySetSnapshots,
   createSetMockCommands,
@@ -221,6 +221,8 @@ function createMockClient(): IpcClient {
     newBuild: async (game) => startBuild(state, blankBuild(game, state.loaded.has(game))),
     compareItem: async (item, slot) =>
       runPreview((ctx) => compareItem(ctx.build, { item, slot }, ctx)),
+    rankItems: async (stat, texts, slot) =>
+      runPreview((ctx) => rankItems(ctx.build, { slot, stat, texts }, ctx)),
     previewEquipItem: async (slot, rawText) =>
       runPreview((ctx) => previewItemDiff(ctx.build, { mode: "equip", rawText, slot }, ctx)),
     previewUpdateItemText: async (slot, rawText) =>

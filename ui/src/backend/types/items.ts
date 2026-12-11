@@ -15,6 +15,15 @@ interface BaseItemOption {
   readonly lines: readonly string[];
 }
 
+/** A template of a rare item. `raw` is the item text, ready to equip. */
+interface RareItemOption {
+  readonly name: string;
+  readonly base_name: string;
+  readonly item_type: string;
+  readonly default_slot: string | null;
+  readonly raw: string;
+}
+
 /** A unique item that the unique browser offers. `raw` is the item text, ready to equip. */
 interface UniqueItemOption {
   readonly name: string;
@@ -24,6 +33,14 @@ interface UniqueItemOption {
   readonly item_type: string;
   readonly default_slot: string | null;
   readonly raw: string;
+  /** Leagues that have the item, separated by commas. `null` when every league has it. */
+  readonly league: string | null;
+  /** Where the item comes from. */
+  readonly source: string | null;
+  readonly req_level: number;
+  readonly req_str: number;
+  readonly req_dex: number;
+  readonly req_int: number;
 }
 
 /** Modifier lines that one `PoE` 2 rune or soul core grants in one item type slot. */
@@ -221,40 +238,8 @@ interface JewelItemView {
 /** Variant selector targeted by `set_item_variant_slot`. */
 type VariantSlot = "base" | "primary" | "version" | { readonly alt: number };
 
-/** Stat compared when ranking catalog uniques for a slot. */
-type ItemRankStat = "combined_dps" | "ehp" | "es" | "full_dps" | "life";
-
-/** Stat change from equipping one catalog unique into a slot. */
-interface UniqueRankEntry {
-  readonly name: string;
-  readonly base_name: string;
-  /** The lines that give the base of a variant, when the variants have different bases. */
-  readonly base_lines: readonly string[];
-  readonly item_type: string;
-  readonly raw: string;
-  readonly delta: number;
-  readonly relative_delta: number;
-}
-
-/** Unique item ranking for one equipment slot and stat. */
-interface UniqueRankingResult {
-  readonly slot: string;
-  readonly stat: ItemRankStat;
-  readonly baseline_value: number;
-  readonly total_candidates: number;
-  readonly truncated: boolean;
-  readonly entries: readonly UniqueRankEntry[];
-}
-
-/** Parameters for `rankUniquesForSlot`. */
-interface RankUniquesInput {
-  readonly slot: string;
-  readonly stat: ItemRankStat;
-  readonly itemType?: string | null;
-  readonly query?: string | null;
-}
-
 export type {
+  RareItemOption,
   ItemCardContent,
   ItemCardLine,
   CharacterRuneOption,
@@ -265,19 +250,15 @@ export type {
   ItemControlsMeta,
   ItemCraftPatch,
   ItemCraftState,
-  ItemRankStat,
   ItemRollableMod,
   ItemView,
   JewelItemView,
   ModLineTag,
-  RankUniquesInput,
   RuneOption,
   RuneSlotOption,
   TaggedModLine,
   TreeJewelSocketView,
   UniqueItemOption,
-  UniqueRankEntry,
-  UniqueRankingResult,
   VariantOption,
   VariantSlot,
 };

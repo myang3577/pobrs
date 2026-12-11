@@ -317,6 +317,33 @@ function compareItem(
   return compareMockItem(build, query, (input) => previewItemDiff(build, input, context).deltas);
 }
 
+/** The highest change. An item that fits no slot has a null change. */
+function bestChange(changes: readonly number[]): number | null {
+  if (changes.length === 0) {
+    // oxlint-disable-next-line unicorn/no-null -- Rust sends a missing change as null.
+    return null;
+  }
+  return Math.max(...changes);
+}
+
+/** The demo ranking of items by the change of a stat in their best slot. */
+function rankItems(
+  build: BuildView,
+  query: {
+    readonly slot: string | null;
+    readonly stat: string;
+    readonly texts: readonly string[];
+  },
+  context: PreviewContext,
+): readonly (number | null)[] {
+  return query.texts.map((text) => {
+    const changes = compareItem(build, { item: { text }, slot: query.slot }, context).map(
+      ({ deltas }) => Number(deltas.find((delta) => delta.stat === query.stat)?.delta ?? 0),
+    );
+    return bestChange(changes);
+  });
+}
+
 function previewNodeDiff(
   build: BuildView,
   nodeId: number,
@@ -379,6 +406,7 @@ function previewMasteryEffect(
 }
 
 export {
+  rankItems,
   compareItem,
   previewChoice,
   previewItemDiff,

@@ -4,12 +4,18 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import type { BaseItemOption, Game, ItemView, UniqueItemOption } from "../../backend/types";
+import type {
+  BaseItemOption,
+  Game,
+  ItemView,
+  RareItemOption,
+  UniqueItemOption,
+} from "../../backend/types";
 import { BaseItemPicker } from "./base-picker/BaseItemPicker";
+import type { CharacterLimits } from "./uniques/unique-filters";
 import { ItemDiffBadges } from "./pool/ItemDiffBadges";
 import type { JSX } from "react";
 import type { PreviewEquipFn } from "./pool/use-item-diff-preview";
-import type { RankUniquesFn } from "./uniques/use-unique-ranking";
 import { SlotSelect } from "./SlotSelect";
 import { UniqueBrowser } from "./uniques/UniqueBrowser";
 import { useEquipFormState } from "./editor-tools/equip-form-state";
@@ -29,7 +35,8 @@ interface EquipCustomItemFormProps {
   readonly onAddToPool?: ((rawText: string) => Promise<boolean>) | undefined;
   readonly onEquipped: (slot: string) => void;
   readonly onPreviewEquip: PreviewEquipFn | undefined;
-  readonly onRankUniques?: RankUniquesFn | undefined;
+  readonly listRares: (game: Game) => Promise<readonly RareItemOption[]>;
+  readonly character: CharacterLimits;
 }
 
 function whenEditable<TValue>(canEdit: boolean, value: TValue | undefined): TValue | undefined {
@@ -105,7 +112,7 @@ function useCustomFormView(props: EquipCustomItemFormProps): FormView {
  * text anywhere on the Items tab outside a text field fills it in.
  */
 function EquipCustomItemForm(props: EquipCustomItemFormProps): JSX.Element {
-  const { buildRevision, canEdit, game, listUniques, loaded, onRankUniques } = props;
+  const { canEdit, character, game, listRares, listUniques, loaded } = props;
   const view = useCustomFormView(props);
 
   return (
@@ -145,15 +152,15 @@ function EquipCustomItemForm(props: EquipCustomItemFormProps): JSX.Element {
         />
       )}
       <UniqueBrowser
-        buildRevision={buildRevision}
         game={game}
+        character={character}
+        listRares={listRares}
         loaded={loaded}
         listUniques={listUniques}
         disabled={!canEdit}
         onPick={view.form.handlePick}
         onDirectEquip={view.handleDirectEquip}
         onAddToPool={view.handleAddToPool}
-        onRankUniques={whenEditable(canEdit, onRankUniques)}
       />
       <label>
         Paste item text

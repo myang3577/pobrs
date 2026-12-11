@@ -83,8 +83,9 @@ enum Place {
     Socket(u32),
 }
 
+/// A change that a comparison calculates.
 #[derive(Debug, Clone)]
-struct Candidate {
+pub(in crate::state::items) struct Candidate {
     change: ItemChange,
     place: Place,
     label: String,
@@ -104,29 +105,56 @@ impl AppState {
         item: &ComparedItem,
         slot: Option<&str>,
     ) -> Result<ItemComparisonSnapshot, AppError> {
-        let mut doc = self.active_build_ref()?.clone();
+        let doc = self.active_build_ref()?.clone();
         let bundle = self
             .bundle_shared(doc.game)
             .ok_or(AppError::BundleNotLoaded(doc.game))?;
-        let item_id = match item {
-            ComparedItem::Id(id) if doc.items.iter().any(|item| item.id == *id) => *id,
-            ComparedItem::Id(id) => return Err(not_found(format_args!("item {id}"))),
-            ComparedItem::Text(text) => {
-                let id = next_item_id(&doc);
-                doc.items.push(new_raw_item(id, text));
-                id
+        let slot = slot.map(str::to_owned);
+        match item {
+            ComparedItem::Id(id) if doc.items.iter().any(|item| item.id == *id) => {
+                Ok(ItemComparisonSnapshot {
+                    doc,
+                    bundle,
+                    item_id: *id,
+                    slot,
+                })
             }
-        };
-        Ok(ItemComparisonSnapshot {
-            doc,
-            bundle,
-            item_id,
-            slot: slot.map(str::to_owned),
-        })
+            ComparedItem::Id(id) => Err(not_found(format_args!("item {id}"))),
+            ComparedItem::Text(text) => {
+                Ok(ItemComparisonSnapshot::of_text(doc, bundle, text, slot))
+            }
+        }
     }
 }
 
 impl ItemComparisonSnapshot {
+    /// A comparison of the item `text`, which the build does not have.
+    pub(in crate::state::items) fn of_text(
+        mut doc: BuildDocument,
+        bundle: Arc<GameBundle>,
+        text: &str,
+        slot: Option<String>,
+    ) -> Self {
+        let item_id = next_item_id(&doc);
+        doc.items.push(new_raw_item(item_id, text));
+        Self {
+            doc,
+            bundle,
+            item_id,
+            slot,
+        }
+    }
+
+    /// Calculates the build after a change of the item.
+    pub(in crate::state::items) fn evaluate(
+        &self,
+        candidate: &Candidate,
+    ) -> Option<UnifiedCalcOutput> {
+        let mut doc = self.doc.clone();
+        candidate.apply(&mut doc, self.item_id);
+        evaluate_build(&doc, &self.bundle).ok()
+    }
+
     /// Calculates the stat changes, with the most useful place first.
     ///
     /// # Errors
@@ -139,12 +167,7 @@ impl ItemComparisonSnapshot {
             &candidates,
             available_workers(MAX_WORKERS),
             || (),
-            |(), candidate| {
-                let mut doc = self.doc.clone();
-                candidate.apply(&mut doc, self.item_id);
-                let output = evaluate_build(&doc, &self.bundle).ok()?;
-                Some((candidate, output))
-            },
+            |(), candidate| Some((candidate, self.evaluate(candidate)?)),
         );
         results.sort_by(|(a, out_a), (b, out_b)| {
             let rank = |candidate: &Candidate| {
@@ -189,7 +212,10 @@ impl ItemComparisonSnapshot {
         resolve_base(&raw_base_name(text), &self.bundle.data)
     }
 
-    fn candidates(&self, baseline: &UnifiedCalcOutput) -> Vec<Candidate> {
+    pub(in crate::state::items) fn candidates(
+        &self,
+        baseline: &UnifiedCalcOutput,
+    ) -> Vec<Candidate> {
         let text = self.text();
         let data = Some(&self.bundle.data);
         let kind = resolve_item_type(self.doc.game, &raw_base_name(text), None, text, data);
@@ -289,6 +315,7 @@ impl ItemComparisonSnapshot {
         accepted
             .into_iter()
             .filter(|slot| self.fits_beside_main_hand(slot))
+            .filter(|slot| !slot.contains(" Jewel Socket ") || !is_unique(&item.text))
             .map(str::to_owned)
             .collect()
     }

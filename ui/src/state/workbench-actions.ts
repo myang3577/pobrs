@@ -34,12 +34,13 @@ type WorkbenchQueries = Pick<
   | "listConfigOptions"
   | "listGems"
   | "listRunes"
+  | "listRares"
   | "listUniques"
   | "pickPath"
   | "previewMasteryEffect"
   | "rankAnoints"
+  | "rankItems"
   | "rankSupportGems"
-  | "rankUniquesForSlot"
   | "timelessFinderCatalog"
 >;
 
@@ -97,14 +98,15 @@ function createQueries(client: IpcClient): WorkbenchQueries {
     listBaseItems: async (...args) => client.listBaseItems(...args),
     listConfigOptions: async (...args) => client.listConfigOptions(...args),
     listGems: async (...args) => client.listGems(...args),
+    listRares: async (...args) => client.listRares(...args),
     listRunes: async (...args) => client.listRunes(...args),
     listSharedItems: async () => client.listSharedItems(),
     listUniques: async (...args) => client.listUniques(...args),
     pickPath: async (...args) => client.pickPath(...args),
     previewMasteryEffect: async (...args) => client.previewMasteryEffect(...args),
     rankAnoints: async (...args) => client.rankAnoints(...args),
+    rankItems: async (...args) => client.rankItems(...args),
     rankSupportGems: async (...args) => client.rankSupportGems(...args),
-    rankUniquesForSlot: async (...args) => client.rankUniquesForSlot(...args),
     shareItem: async (...args) => client.shareItem(...args),
     timelessFinderCatalog: async (...args) => client.timelessFinderCatalog(...args),
   };

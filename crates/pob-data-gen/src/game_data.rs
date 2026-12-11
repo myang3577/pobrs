@@ -48,7 +48,7 @@ pub use timeless_abyss::{
 };
 pub use timeless_legion::{LegionLut, legion_seed_range};
 pub use timeless_lut::TimelessLuts;
-pub use uniques::UniqueItemDef;
+pub use uniques::{RareTemplateDef, UniqueItemDef};
 
 /// Wire format. Converted to [`GameDataBundle`], which adds lookup indexes.
 #[derive(Deserialize)]
@@ -63,6 +63,7 @@ struct RawGameDataBundle {
     #[serde(default)]
     runes: Vec<RuneDef>,
     uniques: Vec<UniqueItemDef>,
+    rares: Vec<RareTemplateDef>,
     item_affixes: Vec<ItemAffixDef>,
     config_options: Vec<ConfigSection>,
     boss_skills: BTreeMap<String, BossSkillDef>,
@@ -100,6 +101,8 @@ pub struct GameDataBundle {
     pub runes: Vec<RuneDef>,
     /// Unique items as item text.
     pub uniques: Vec<UniqueItemDef>,
+    /// Templates of rare items.
+    pub rares: Vec<RareTemplateDef>,
     /// Rollable and craftable item affixes.
     pub item_affixes: Vec<ItemAffixDef>,
     /// Configuration sections and controls, in upstream order.
@@ -253,6 +256,7 @@ impl TryFrom<RawGameDataBundle> for GameDataBundle {
             minions: raw.minions,
             runes: raw.runes,
             uniques: raw.uniques,
+            rares: raw.rares,
             item_affixes: raw.item_affixes,
             config_options: raw.config_options,
             boss_skills: raw.boss_skills,

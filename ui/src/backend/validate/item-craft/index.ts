@@ -1,14 +1,6 @@
 // Tauri IPC payloads serialize Rust `Option::None` as JSON null.
 
-import type {
-  AltVariantControl,
-  ItemCraftState,
-  ItemRankStat,
-  TaggedModLine,
-  UniqueRankEntry,
-  UniqueRankingResult,
-  VariantOption,
-} from "../../types";
+import type { AltVariantControl, ItemCraftState, TaggedModLine, VariantOption } from "../../types";
 import {
   expectArray,
   expectBoolean,
@@ -17,21 +9,8 @@ import {
   expectNumber,
   expectRecord,
   expectString,
-  invalidResponse,
   parseStringArray,
 } from "../primitives";
-
-const ITEM_RANK_STATS: ReadonlySet<string> = new Set<ItemRankStat>([
-  "combined_dps",
-  "ehp",
-  "es",
-  "full_dps",
-  "life",
-]);
-
-function isItemRankStat(value: unknown): value is ItemRankStat {
-  return typeof value === "string" && ITEM_RANK_STATS.has(value);
-}
 
 /** Validates a named item variant option (`{ id, label }`). */
 function parseVariantOption(value: unknown, command: string, field: string): VariantOption {
@@ -90,41 +69,4 @@ function parseItemCraftState(value: unknown, command: string, field: string): It
   };
 }
 
-function parseUniqueRankEntry(value: unknown, command: string, index: number): UniqueRankEntry {
-  const obj = expectRecord(value, command, `entries[${index}]`);
-  return {
-    base_lines: parseStringArray(obj, "base_lines", command),
-    base_name: expectString(obj, "base_name", command),
-    delta: expectNumber(obj, "delta", command),
-    item_type: expectString(obj, "item_type", command),
-    name: expectString(obj, "name", command),
-    raw: expectString(obj, "raw", command),
-    relative_delta: expectNumber(obj, "relative_delta", command),
-  };
-}
-
-/** Validates the response of `rank_uniques_for_slot`. */
-function parseUniqueRankingResult(value: unknown, command: string): UniqueRankingResult {
-  const obj = expectRecord(value, command, "response");
-  const { stat } = obj;
-  if (!isItemRankStat(stat)) {
-    throw invalidResponse(command, "expected 'stat' to be an item rank stat");
-  }
-  return {
-    baseline_value: expectNumber(obj, "baseline_value", command),
-    entries: expectArray(obj, "entries", command).map((entry, idx) =>
-      parseUniqueRankEntry(entry, command, idx),
-    ),
-    slot: expectString(obj, "slot", command),
-    stat,
-    total_candidates: expectNumber(obj, "total_candidates", command),
-    truncated: expectBoolean(obj, "truncated", command),
-  };
-}
-
-export {
-  parseAltVariantControl,
-  parseItemCraftState,
-  parseUniqueRankingResult,
-  parseVariantOption,
-};
+export { parseAltVariantControl, parseItemCraftState, parseVariantOption };

@@ -16,7 +16,7 @@ import {
 } from "../../../../skills/ranking/format-rank";
 import { useEffect, useState } from "react";
 import { errorMessage } from "../../../../../backend/ipc";
-import { useDebouncedValue } from "../../../uniques/use-unique-ranking";
+import { useDebouncedValue } from "../../../../../shared/use-debounced-value";
 
 const MAX_ANOINT_RESULTS = 25;
 const RANK_DEBOUNCE_MS = 200;

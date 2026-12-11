@@ -13,11 +13,12 @@ function ItemCardsProvider({
   children,
   compareItem,
   itemCard,
+  rankItems,
   revision,
 }: ItemCardsProviderProps): JSX.Element {
   const source = useMemo(
-    () => ({ cards, compareItem, itemCard, revision }),
-    [cards, compareItem, itemCard, revision],
+    () => ({ cards, compareItem, itemCard, rankItems, revision }),
+    [cards, compareItem, itemCard, rankItems, revision],
   );
   return <ItemCards.Provider value={source}>{children}</ItemCards.Provider>;
 }

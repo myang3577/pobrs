@@ -104,7 +104,7 @@ const PANELS: Readonly<Record<Tab, (props: WorkspaceProps) => JSX.Element>> = {
       listRunes={workbench.listRunes}
       listUniques={workbench.listUniques}
       rankAnoints={workbench.rankAnoints}
-      rankUniquesForSlot={workbench.rankUniquesForSlot}
+      listRares={workbench.listRares}
     />
   ),
   Notes: ({ build, workbench }) => (

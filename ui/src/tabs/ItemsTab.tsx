@@ -19,8 +19,7 @@ import { useItemsTabState } from "./use-items-tab";
 
 /** Equipped items of the active item set, unequipped item/jewel pool, and stat-diff previews. */
 function ItemsTab(props: ItemsTabProps): JSX.Element {
-  const { build, buildRevision, edits, listBaseItems, listUniques, loaded, rankUniquesForSlot } =
-    props;
+  const { build, buildRevision, edits, listBaseItems, listUniques, loaded } = props;
   const view = useItemsTabState(props);
   return (
     <EquipmentSlots.Provider value={view.equipmentSlots}>
@@ -38,7 +37,8 @@ function ItemsTab(props: ItemsTabProps): JSX.Element {
           onAddToPool={edits.handleAddItem}
           onEquipped={view.handleSelectSlot}
           onPreviewEquip={edits.handlePreviewEquipItem}
-          onRankUniques={rankUniquesForSlot}
+          listRares={props.listRares}
+          character={view.character}
         />
         {view.items.length === 0 && <p className="muted">No items equipped.</p>}
         <div className="items-panel">

@@ -13,6 +13,11 @@ interface ItemCardSource {
     item: ComparedItem,
     slot: string | null,
   ) => Promise<readonly ItemComparison[]>;
+  readonly rankItems: (
+    stat: string,
+    texts: readonly string[],
+    slot: string | null,
+  ) => Promise<readonly (number | null)[]>;
   /** Changes when the build changes. */
   readonly revision: number;
 }

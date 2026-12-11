@@ -17,7 +17,6 @@ import type {
   IpcClient,
   LoadoutSelection,
   RankSupportGemsInput,
-  RankUniquesInput,
   SetBuildHeaderInput,
   SetCharacterChoicesInput,
   SetKind,
@@ -46,13 +45,13 @@ import {
   parseGemOptions,
   parseUniqueItemOptions,
 } from "./validate/primitives";
+import { parseRanking, parseRareItems } from "./validate/item-craft/item-lists";
 import type { Invoke } from "./ipc-commands";
 import { createBuildFileCommands } from "./build-files/commands";
 import { createMockClient } from "./mock-backend";
 import { parseGameAssetManifest } from "./validate/assets";
 import { parseRuneOptions } from "./validate/items";
 import { parseSupportRankingResult } from "./validate/gems";
-import { parseUniqueRankingResult } from "./validate/item-craft";
 
 interface TauriGlobal {
   readonly __TAURI_INTERNALS__?: { readonly invoke: Invoke };
@@ -79,10 +78,11 @@ type EditCommands = Omit<
   | "listConfigOptions"
   | "listGems"
   | "listRunes"
+  | "listRares"
   | "listUniques"
   | "loadGameData"
   | "rankSupportGems"
-  | "rankUniquesForSlot"
+  | "rankItems"
   | "switchGame"
 >;
 
@@ -180,21 +180,20 @@ function createTauriClient(invoke: Invoke): IpcClient {
       parseConfigSections(await invoke("list_config_options", { game }), "list_config_options"),
     listGems: async (game: Game) =>
       parseGemOptions(await invoke("list_gems", { game }), "list_gems"),
+    listRares: async (game: Game) =>
+      parseRareItems(await invoke("list_rares", { game }), "list_rares"),
     listRunes: async (game: Game) =>
       parseRuneOptions(await invoke("list_runes", { game }), "list_runes"),
     listUniques: async (game: Game) =>
       parseUniqueItemOptions(await invoke("list_uniques", { game }), "list_uniques"),
     loadGameData: async (game: Game, dir: string) =>
       parseAppStatus(await invoke("load_game_data", { dir, game }), "load_game_data"),
+    rankItems: async (stat: string, texts: readonly string[], slot: string | null) =>
+      parseRanking(await invoke("rank_items", { slot, stat, texts }), "rank_items"),
     rankSupportGems: async ({ groupIndex, level, quality, stat }: RankSupportGemsInput) =>
       parseSupportRankingResult(
         await invoke("rank_support_gems", { groupIndex, level, quality, stat }),
         "rank_support_gems",
-      ),
-    rankUniquesForSlot: async ({ itemType, query, slot, stat }: RankUniquesInput) =>
-      parseUniqueRankingResult(
-        await invoke("rank_uniques_for_slot", { itemType, query, slot, stat }),
-        "rank_uniques_for_slot",
       ),
     switchGame: async (game: Game) =>
       parseAppStatus(await invoke("switch_game", { game }), "switch_game"),

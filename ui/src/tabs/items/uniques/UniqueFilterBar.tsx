@@ -4,106 +4,130 @@
 // Props carry readonly arrays and DOM event handlers.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import type { Game, ItemRankStat } from "../../../backend/types";
+import type { FilterOption, UniqueFilters } from "./unique-filters";
+import { REQUIREMENTS, SEARCH_MODES, SOURCES } from "./unique-filters";
+import { FilterSelect } from "./FilterSelect";
+import type { Game } from "../../../backend/types";
 import type { JSX } from "react";
+import { SORT_OPTIONS } from "./sort-stats";
 import { TypeSelect } from "../TypeSelect";
-import { UniqueRankBar } from "./UniqueRankBar";
 import { useEquipmentSlots } from "../doll/slots/equipment-slots";
-
-interface UniqueFilterState {
-  readonly query: string;
-  readonly itemType: string;
-  readonly targetSlot: string;
-  readonly rankEnabled: boolean;
-  readonly rankStat: ItemRankStat;
-}
 
 interface UniqueFilterBarProps {
   readonly game: Game;
-  readonly filter: UniqueFilterState;
+  /** `Unique` or `Rare`, which starts the accessible names. */
+  readonly noun: "Rare" | "Unique";
+  readonly filters: UniqueFilters;
   readonly itemTypes: readonly string[];
-  readonly rankable: boolean;
-  readonly hasRankSlot: boolean;
-  readonly rankingLoading: boolean;
-  readonly rankingError: string;
-  readonly rankingTruncated: boolean;
-  readonly rankingEvaluated: number;
-  readonly rankingTotalCandidates: number;
-  readonly onFilterChange: (filter: UniqueFilterState) => void;
+  readonly leagues: readonly string[];
+  /** The stat that sorts the items. An empty text sorts them by name. */
+  readonly sortStat: string;
+  readonly onFiltersChange: (filters: UniqueFilters) => void;
+  readonly onSortStatChange: (stat: string) => void;
 }
 
-/** Search input, item type filter, target slot selector, and optional impact ranking bar. */
+const ANY_LEAGUE = [{ label: "Any league", value: "" }];
+const JEWEL_SLOT = [{ label: "Jewel", value: "Jewel" }];
+const AUTO_SLOT = [{ label: "Target slot: Auto", value: "" }];
+
+function namedOptions(
+  first: readonly FilterOption<string>[],
+  values: readonly string[],
+  last: readonly FilterOption<string>[] = [],
+): readonly FilterOption<string>[] {
+  return [...first, ...values.map((value) => ({ label: value, value })), ...last];
+}
+
+/** Search, filter, and sort controls of the item database. Rare templates have fewer filters. */
 function UniqueFilterBar({
   game,
-  filter,
+  noun,
+  filters,
   itemTypes,
-  rankable,
-  hasRankSlot,
-  rankingLoading,
-  rankingError,
-  rankingTruncated,
-  rankingEvaluated,
-  rankingTotalCandidates,
-  onFilterChange,
+  leagues,
+  sortStat,
+  onFiltersChange,
+  onSortStatChange,
 }: UniqueFilterBarProps): JSX.Element {
   const slots = useEquipmentSlots(game);
+  function change(next: Partial<UniqueFilters>): void {
+    onFiltersChange({ ...filters, ...next });
+  }
   return (
     <>
       <div className="form-row">
         <input
           type="search"
-          aria-label="Search unique items"
-          placeholder="Search name, base, type, or mod..."
-          value={filter.query}
+          aria-label={`Search ${noun.toLowerCase()} items`}
+          placeholder="Search name, base, or modifiers..."
+          value={filters.query}
           onChange={(event) => {
-            onFilterChange({ ...filter, query: event.target.value });
+            change({ query: event.target.value });
+          }}
+        />
+        <FilterSelect
+          label={`${noun} search mode`}
+          options={SEARCH_MODES}
+          value={filters.searchMode}
+          onChange={(searchMode) => {
+            change({ searchMode });
           }}
         />
         <TypeSelect
-          label="Unique item type"
+          label={`${noun} item type`}
           types={itemTypes}
-          value={filter.itemType}
+          value={filters.itemType}
           onChange={(itemType) => {
-            onFilterChange({ ...filter, itemType });
+            change({ itemType });
           }}
         />
-        <select
-          aria-label="Unique target slot"
-          value={filter.targetSlot}
-          onChange={(event) => {
-            onFilterChange({ ...filter, targetSlot: event.target.value });
+        <FilterSelect
+          label={`${noun} target slot`}
+          options={namedOptions(AUTO_SLOT, slots, JEWEL_SLOT)}
+          value={filters.targetSlot}
+          onChange={(targetSlot) => {
+            change({ targetSlot });
           }}
-        >
-          <option value="">Target slot: Auto</option>
-          {slots.map((slot) => (
-            <option key={slot} value={slot}>
-              {slot}
-            </option>
-          ))}
-          <option value="Jewel">Jewel</option>
-        </select>
+        />
       </div>
-      {rankable && (
-        <UniqueRankBar
-          enabled={filter.rankEnabled}
-          stat={filter.rankStat}
-          hasRankSlot={hasRankSlot}
-          loading={rankingLoading}
-          error={rankingError}
-          truncated={rankingTruncated}
-          evaluatedCount={rankingEvaluated}
-          totalCandidates={rankingTotalCandidates}
-          onToggle={(rankEnabled) => {
-            onFilterChange({ ...filter, rankEnabled });
-          }}
-          onStatChange={(rankStat) => {
-            onFilterChange({ ...filter, rankStat });
-          }}
+      <div className="form-row">
+        <FilterSelect
+          label={`${noun} sort stat`}
+          options={SORT_OPTIONS[game]}
+          value={sortStat}
+          onChange={onSortStatChange}
         />
-      )}
+        {noun === "Unique" && (
+          <>
+            <FilterSelect
+              label="Unique league"
+              options={namedOptions(ANY_LEAGUE, leagues)}
+              value={filters.league}
+              onChange={(league) => {
+                change({ league });
+              }}
+            />
+            <FilterSelect
+              label="Unique requirements"
+              options={REQUIREMENTS}
+              value={filters.requirement}
+              onChange={(requirement) => {
+                change({ requirement });
+              }}
+            />
+            <FilterSelect
+              label="Unique source"
+              options={SOURCES}
+              value={filters.source}
+              onChange={(source) => {
+                change({ source });
+              }}
+            />
+          </>
+        )}
+      </div>
     </>
   );
 }
 
 export { UniqueFilterBar };
-export type { UniqueFilterState };

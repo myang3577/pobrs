@@ -220,8 +220,14 @@ function parseUniqueItemOptions(value: unknown, command: string): readonly Uniqu
     base_name: expectString(obj, "base_name", command),
     default_slot: expectNullableString(obj, "default_slot", command),
     item_type: expectString(obj, "item_type", command),
+    league: expectNullableString(obj, "league", command),
     name: expectString(obj, "name", command),
     raw: expectString(obj, "raw", command),
+    req_dex: expectNumber(obj, "req_dex", command),
+    req_int: expectNumber(obj, "req_int", command),
+    req_level: expectNumber(obj, "req_level", command),
+    req_str: expectNumber(obj, "req_str", command),
+    source: expectNullableString(obj, "source", command),
   }));
 }
 

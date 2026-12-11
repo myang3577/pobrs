@@ -66,6 +66,7 @@ function renderCard(
       cards={cards}
       compareItem={vi.fn<ItemCardSource["compareItem"]>()}
       itemCard={itemCard}
+      rankItems={vi.fn<ItemCardSource["rankItems"]>()}
       revision={1}
     >
       <ItemCard raw={RAW} itemId={7} ranges={ranges} />

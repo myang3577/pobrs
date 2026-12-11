@@ -7,7 +7,7 @@ import type { Workbench } from "./state/use-workbench";
 
 interface WorkspaceProvidersProps {
   readonly build: BuildView | undefined;
-  readonly queries: Pick<Workbench, "buildRevision" | "compareItem" | "itemCard">;
+  readonly queries: Pick<Workbench, "buildRevision" | "compareItem" | "itemCard" | "rankItems">;
   readonly children: ReactNode;
 }
 
@@ -21,6 +21,7 @@ function WorkspaceProviders({ build, children, queries }: WorkspaceProvidersProp
         cards={build?.item_cards ?? NO_CARDS}
         compareItem={queries.compareItem}
         itemCard={queries.itemCard}
+        rankItems={queries.rankItems}
         revision={queries.buildRevision}
       >
         {children}

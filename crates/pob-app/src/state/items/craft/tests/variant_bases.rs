@@ -75,7 +75,8 @@ fn the_unique_browser_gets_the_base_lines() -> TestResult {
     let mut bundle = state.bundle(Game::Poe1).cloned().ok_or("missing bundle")?;
     let text = format!("Rarity: UNIQUE\nBloodgrip\nMarble Amulet\n{BASES}{VARIANTS}Implicits: 0");
     bundle.data.uniques = serde_json::from_value(json!([
-        {"name": "Bloodgrip", "base_name": "Marble Amulet", "item_type": "Amulet", "raw": text}
+        {"name": "Bloodgrip", "base_name": "Marble Amulet", "item_type": "Amulet", "raw": text,
+         "league": null, "source": null, "req_level": 0, "req_str": 0, "req_dex": 0, "req_int": 0}
     ]))?;
     state.load_bundle(bundle);
     let uniques = state.list_uniques(Game::Poe1);

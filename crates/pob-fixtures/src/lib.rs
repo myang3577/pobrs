@@ -214,7 +214,7 @@ pub fn display(game: Game) -> Result<DisplayData, serde_json::Error> {
 pub fn complete_game_data(tables: Value) -> Value {
     let game = tables["game"].as_str().unwrap_or_default();
     let mut data = json!({
-        "bases": [], "gems": [], "skills": [], "minions": {}, "uniques": [], "item_affixes": [],
+        "bases": [], "gems": [], "skills": [], "minions": {}, "uniques": [], "rares": [], "item_affixes": [],
         "config_options": config_options(game),
         "boss_skills": boss_skills(),
         "mod_scalability": {},

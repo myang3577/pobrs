@@ -1,8 +1,11 @@
 //! Unit tests for non-mutating item equip previews and unequipped item/jewel pool CRUD.
 
 use pob_core::Game;
+use pob_data_gen::game_data::GameDataBundle;
+use serde_json::json;
 
 use crate::edit_tests::{doc, state_with};
+use crate::state::items::new_raw_item;
 use crate::{AppError, AppState, compatible_item_slots};
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
@@ -465,5 +468,39 @@ fn equip_pool_item_rejects_incompatible_slots_and_reports_compatible_slots() -> 
     ));
     poe2.equip_pool_item(sceptre_id, "Weapon 2")?;
     poe2.equip_pool_item(qstaff_id, "Weapon 1")?;
+    Ok(())
+}
+
+#[test]
+fn limbs_and_viscera_fit_the_slot_of_their_base() -> TestResult {
+    let base = |name: &str, item_type: &str, sub_type: Option<&str>, tags: &[&str]| {
+        json!({ "name": name, "item_type": item_type, "sub_type": sub_type, "tags": tags,
+            "req_level": 0, "req_str": 0, "req_dex": 0, "req_int": 0, "hidden": false,
+            "implicit_mod_types": [] })
+    };
+    let data = |game: Game, base: serde_json::Value| {
+        serde_json::from_value(pob_fixtures::complete_game_data(json!({
+            "game": game, "upstream_commit": "test", "bases": [base]
+        })))
+    };
+    let slots = |game, name: &str, data: &GameDataBundle| {
+        let item = new_raw_item(1, &format!("Rarity: NORMAL\n{name}"));
+        compatible_item_slots(game, &item, Some(data))
+    };
+    let arm = base(
+        "Guarding Arm",
+        "Transcendent Limb",
+        Some("Transcendent Arm"),
+        &[],
+    );
+    assert_eq!(
+        slots(Game::Poe2, "Guarding Arm", &data(Game::Poe2, arm)?),
+        ["Arm 1", "Arm 2"]
+    );
+    let head = base("Severed Rhoa Head", "Viscera", None, &["viscera_head"]);
+    assert_eq!(
+        slots(Game::Poe1, "Severed Rhoa Head", &data(Game::Poe1, head)?),
+        ["Head"]
+    );
     Ok(())
 }
