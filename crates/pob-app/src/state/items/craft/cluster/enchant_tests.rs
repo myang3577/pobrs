@@ -14,6 +14,7 @@ fn medium_cluster() -> Result<AppState, Box<dyn std::error::Error>> {
          {enchant}Adds 4 Passive Skills\n{enchant}1 Added Passive Skill is a Jewel Socket\n\
          {enchant}Added Small Passive Skills grant: 10% increased Area Damage\n\
          Corrupted Blood cannot be inflicted on you\n\
+         Added Small Passive Skills grant: below the implicits\n\
          1 Added Passive Skill is Assert Dominance",
     )?;
     let mut bundle = state.bundle(Game::Poe1).cloned().ok_or("no bundle")?;

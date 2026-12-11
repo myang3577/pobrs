@@ -10,6 +10,7 @@ use crate::state::items::craft::invalid;
 use crate::state::items::craft::text::CraftText;
 
 const SKILL_PROPERTY: &str = "Cluster Jewel Skill:";
+const GRANT_PREFIX: &str = "Added Small Passive Skills grant:";
 const COUNT_PROPERTY: &str = "Cluster Jewel Node Count:";
 
 /// The enchantments of a cluster jewel.
@@ -78,7 +79,7 @@ fn is_enchant(text: &str) -> bool {
     parsed.has(LineFlag::Enchant)
         || parsed.has(LineFlag::Crafted)
         || parsed.line.starts_with("Adds ")
-        || parsed.line.starts_with("Added Small Passive Skills ")
+        || parsed.line.starts_with(GRANT_PREFIX)
         || parsed.line.ends_with(" a Jewel Socket")
         || parsed.line.ends_with(" are Jewel Sockets")
 }
@@ -176,6 +177,20 @@ impl CraftText {
             ],
         );
         self.remove_implicits(is_enchant);
+        // Upstream counts an enchantment of two lines as one implicit, so the second line of it is
+        // below the implicits.
+        let rest: Vec<_> = self
+            .source_lines()
+            .filter(|(index, _)| {
+                parse_mod_line(self.text_at(*index))
+                    .line
+                    .starts_with(GRANT_PREFIX)
+            })
+            .map(|(_, lines)| lines)
+            .collect();
+        for lines in rest {
+            self.remove_source(&lines);
+        }
         for line in cluster_enchants(count, jewel.max_sockets, skill) {
             self.insert_mod(format!("{{enchant}}{line}"), true);
         }
