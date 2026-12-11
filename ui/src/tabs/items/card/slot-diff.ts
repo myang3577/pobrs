@@ -3,8 +3,7 @@
 // ReadonlyMap is a built-in read-only collection; oxlint's parameter rule still flags it.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import type { Game, ItemDiffPreview, StatDelta } from "../../../backend/types";
-import { slotsForGame } from "../../../header/game-metadata";
+import type { ItemDiffPreview, StatDelta } from "../../../backend/types";
 
 /** One stat-diff section of an item tooltip, such as `Equip in Ring 2 (replacing Ruby Ring)`. */
 interface ItemSlotDiff {
@@ -70,11 +69,6 @@ function isInactiveWeaponSlot(slot: string, useSecondWeaponSet = false): boolean
   return slot.endsWith(" Swap");
 }
 
-/** Slots that PoB hides by default: the inactive weapon set and the optional third ring. */
-function isOptionalCompareSlot(slot: string, useSecondWeaponSet = false): boolean {
-  return isInactiveWeaponSlot(slot, useSecondWeaponSet) || slot === "Ring 3";
-}
-
 function activeDefaultSlot(defaultSlot: string, useSecondWeaponSet: boolean): string {
   if (useSecondWeaponSet && (defaultSlot === "Weapon 1" || defaultSlot === "Weapon 2")) {
     return `${defaultSlot} Swap`;
@@ -85,7 +79,8 @@ function activeDefaultSlot(defaultSlot: string, useSecondWeaponSet: boolean): st
 interface CompareSlotsQuery {
   readonly accepts: (slot: string) => boolean;
   readonly defaultSlot: string | null;
-  readonly game: Game;
+  /** Slots that the build can use. */
+  readonly slots: readonly string[];
   readonly useSecondWeaponSet?: boolean | undefined;
 }
 
@@ -100,11 +95,11 @@ function pickerCompareSlots(query: CompareSlotsQuery): readonly string[] {
   const useSwap = query.useSecondWeaponSet ?? false;
   const primary = activeDefaultSlot(query.defaultSlot, useSwap);
   const family = slotFamily(primary);
-  const siblings = slotsForGame(query.game).filter(
+  const siblings = query.slots.filter(
     (slot) =>
       slot !== primary &&
       slotFamily(slot) === family &&
-      !isOptionalCompareSlot(slot, useSwap) &&
+      !isInactiveWeaponSlot(slot, useSwap) &&
       query.accepts(slot),
   );
   return [primary, ...siblings].slice(FIRST, MAX_COMPARE_SLOTS);
@@ -121,7 +116,6 @@ export {
   equippedTitlesBySlot,
   hasDiffs,
   isInactiveWeaponSlot,
-  isOptionalCompareSlot,
   pickerCompareSlots,
 };
 export { useShownDiff } from "../../../shared/diff-visibility";

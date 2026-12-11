@@ -67,6 +67,7 @@ interface FormView {
     readonly game: Game;
     readonly items: readonly ItemView[] | undefined;
     readonly onPreviewEquip: PreviewEquipFn | undefined;
+    readonly slots: readonly string[];
     readonly useSecondWeaponSet: boolean;
   };
   readonly bases: ReturnType<typeof useGameList<BaseItemOption>>;
@@ -97,15 +98,17 @@ function useCustomFormView(props: EquipCustomItemFormProps): FormView {
     revision: buildRevision,
     slots: [form.effectiveSlot],
   });
+  const { slots } = form;
   const baseDiffPreview = useMemo(
     () => ({
       buildRevision,
       game,
       items,
       onPreviewEquip: handlePreviewEquip,
+      slots,
       useSecondWeaponSet,
     }),
-    [buildRevision, game, handlePreviewEquip, items, useSecondWeaponSet],
+    [buildRevision, game, handlePreviewEquip, items, slots, useSecondWeaponSet],
   );
   return {
     baseDiffPreview,

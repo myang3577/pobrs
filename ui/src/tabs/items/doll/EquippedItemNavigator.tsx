@@ -10,6 +10,7 @@ interface EquippedItemNavigatorProps extends PaperDollProps {
 /** Paper doll and slot list that select an equipped item of the active item set. */
 function EquippedItemNavigator({
   game,
+  slots,
   items,
   selected,
   useSecondWeaponSet,
@@ -21,6 +22,7 @@ function EquippedItemNavigator({
     <div className="items-side">
       <PaperDoll
         game={game}
+        slots={slots}
         items={items}
         selected={selected}
         useSecondWeaponSet={useSecondWeaponSet}

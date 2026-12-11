@@ -2325,7 +2325,7 @@ button.danger {
   min-height: 44px;
 }
 
-.doll-abyssal-sockets {
+.doll-gear-sockets {
   position: absolute;
   right: 2px;
   bottom: 2px;
@@ -2333,7 +2333,7 @@ button.danger {
   gap: 2px;
 }
 
-.doll-abyssal-socket {
+.doll-gear-socket {
   width: 14px;
   height: 14px;
   padding: 0;
@@ -2343,19 +2343,19 @@ button.danger {
   line-height: 1;
 }
 
-.doll-abyssal-socket-empty {
+.doll-gear-socket-empty {
   background: transparent;
   border-style: dashed;
   color: var(--muted, #888);
 }
 
-.doll-abyssal-socket-filled {
+.doll-gear-socket-filled {
   background: #3d4f66;
   border-color: var(--accent);
   color: var(--accent);
 }
 
-.doll-abyssal-socket[aria-pressed="true"] {
+.doll-gear-socket[aria-pressed="true"] {
   outline: 1px solid var(--accent);
 }
 

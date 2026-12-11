@@ -27,7 +27,12 @@ pub(super) fn usable_items(
     let allow_ring3 = tree_allows_third_ring(tree, spec);
     let entries = gear::equipped_parsed(doc, spec, options, ignore_jewel_limits)
         .into_iter()
-        .filter(|(slot, _, _)| allow_ring3 || slot != "Ring 3")
+        .filter(|(slot, _, _)| match slot.as_str() {
+            "Ring 3" => allow_ring3,
+            "Graft 1" | "Graft 2" => tree.tree_version.contains("3_27"),
+            "Head" | "Body" | "Arm" | "Leg" => tree.tree_version.contains("3_30"),
+            _ => true,
+        })
         .map(|(slot, raw_id, parsed)| gear::process_parsed(&slot, raw_id, parsed, data))
         .collect();
     gear::filter_abyssal(entries)

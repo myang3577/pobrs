@@ -209,12 +209,13 @@ describe("item diff previews, swap slots, and jewel/item pool", () => {
     });
   });
 
-  it("offers Weapon 1/2 Swap and Ring 3 slots in PoE 2", async () => {
+  it("offers the Weapon 1/2 Swap and limb slots in PoE 2, and Ring 3 only if a modifier gives it", async () => {
     await openItemsTab("PoE 2");
     const slots = slotOptionValues();
     expect(slots).toContain("Weapon 1 Swap");
     expect(slots).toContain("Weapon 2 Swap");
-    expect(slots).toContain("Ring 3");
+    expect(slots).toContain("Leg 2");
+    expect(slots).not.toContain("Ring 3");
   });
 
   it("uses Unequipped filter label, confirms in-use deletes, and clears editing state", async () => {

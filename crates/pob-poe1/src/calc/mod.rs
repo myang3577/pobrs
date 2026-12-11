@@ -44,6 +44,7 @@ pub use setup::{
 use std::collections::BTreeMap;
 
 use pob_core::build_xml::BuildDocument;
+use pob_core::mod_db::{EvalConfig, ModStore};
 use pob_data_gen::constants::Poe1Constants;
 use pob_data_gen::game_data::{GameDataBundle, SkillDef};
 use pob_data_gen::tree::PassiveTreeData;
@@ -121,5 +122,8 @@ fn calculate<'a>(
     let mut out = Poe1CalcOutput::default();
     defence::calculate(&mut env, &mut out);
     offence::calculate(&env, &mut out);
+    if env.db.flag(&["AdditionalRingSlot"], &EvalConfig::default()) {
+        out.set_flag("AdditionalRingSlot", true);
+    }
     Ok((env, out))
 }

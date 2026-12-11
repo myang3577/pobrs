@@ -14,8 +14,8 @@ import {
 import { ItemPool } from "./ItemPool";
 import { compatibleSlotsForItem } from "../../../header/item-slots";
 import { createDeferred } from "../../../testing/test-support";
+import { equipmentSlots } from "../doll/equipment-slots";
 import { poolPreviewSlots } from "./pool-slot";
-import { slotsForGame } from "../../../header/game-metadata";
 
 interface PoolItemSpec {
   readonly game: Game;
@@ -83,7 +83,7 @@ function renderPool(
 
 describe("pool slot filtering, PoE 2 preview slots, and row guards", () => {
   it("compares PoE 2 Sceptre, Quarterstaff, Talisman, and both rings with free rings first", () => {
-    const slots = slotsForGame("poe2");
+    const slots = equipmentSlots("poe2", { flags: {}, tree_version: "0_5" });
     const sceptre = makePoolItem({
       game: "poe2",
       id: 1,

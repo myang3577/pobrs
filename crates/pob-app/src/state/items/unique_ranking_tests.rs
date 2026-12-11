@@ -116,7 +116,8 @@ fn poe2_limb_slot_accepts_transcendent_limb_uniques() -> TestResult {
     )?;
     let mut bundle = bundle(Game::Poe2)?;
     bundle.data.uniques = vec![
-        unique("Vaal Arm", "Transcendent Limb", "Gilded Limb", 60),
+        unique("Vaal Arm", "Transcendent Limb", "Guarding Arm", 60),
+        unique("Vaal Leg", "Transcendent Limb", "Striding Leg", 80),
         unique("Wrong Ring", "Ring", "Gold Ring", 100),
     ];
     state.load_bundle(bundle);

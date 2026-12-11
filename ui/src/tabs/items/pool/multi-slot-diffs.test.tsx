@@ -7,7 +7,6 @@
 import type {
   BaseItemOption,
   BuildItemView,
-  Game,
   IpcClient,
   TreeJewelSocketView,
 } from "../../../backend/types";
@@ -79,34 +78,52 @@ function sectionHeadings(diff: HTMLElement): readonly (string | null)[] {
 }
 
 const POOL_ITEMS: readonly BuildItemView[] = [STYGIAN, SOCKETED_EYE, EYE_JEWEL];
+const POE1_SLOTS = [
+  "Weapon 1",
+  "Weapon 2",
+  "Weapon 1 Swap",
+  "Weapon 2 Swap",
+  "Ring 1",
+  "Ring 2",
+  "Flask 1",
+  "Flask 2",
+  "Flask 3",
+  "Flask 4",
+  "Flask 5",
+];
 const NO_SOCKETS: readonly TreeJewelSocketView[] = [];
 
 describe("multi-slot hover stat diffs", () => {
   it("compares catalog items against every shown slot of the same family", () => {
-    const game: Game = "poe1";
+    const target = { game: "poe1", slots: POE1_SLOTS, useSecondWeaponSet: false } as const;
     expect([
-      baseCompareSlots(game, base("Opal Ring", "Ring", "Ring 1")),
-      baseCompareSlots(game, base("Jewelled Foil", "One Hand Sword", "Weapon 1")),
-      baseCompareSlots(game, base("Vaal Axe", "Two Hand Axe", "Weapon 1")),
-      baseCompareSlots(game, base("Divine Life Flask", "Flask", "Flask 1")),
-      baseCompareSlots(game, base("Cobalt Jewel", "Jewel", null)),
+      baseCompareSlots(target, base("Opal Ring", "Ring", "Ring 1")),
+      baseCompareSlots(target, base("Jewelled Foil", "One Hand Sword", "Weapon 1")),
+      baseCompareSlots(target, base("Vaal Axe", "Two Hand Axe", "Weapon 1")),
+      baseCompareSlots(target, base("Divine Life Flask", "Flask", "Flask 1")),
+      baseCompareSlots(target, base("Cobalt Jewel", "Jewel", null)),
+      baseCompareSlots(
+        { ...target, slots: [...POE1_SLOTS, "Ring 3"] },
+        base("Opal Ring", "Ring", "Ring 1"),
+      ),
     ]).toStrictEqual([
       ["Ring 1", "Ring 2"],
       ["Weapon 1", "Weapon 2"],
       ["Weapon 1"],
       ["Flask 1", "Flask 2", "Flask 3", "Flask 4", "Flask 5"],
       [],
+      ["Ring 1", "Ring 2", "Ring 3"],
     ]);
   });
 
   it("uses the unique target slot override as the only comparison slot", () => {
     const ring = { base_name: "Gold Ring", default_slot: "Ring 1", item_type: "Ring" };
-    expect([
-      uniqueCompareSlots("poe1", "", ring),
-      uniqueCompareSlots("poe1", "Ring 1", ring),
-      uniqueCompareSlots("poe1", "Ring 2", ring),
-      uniqueCompareSlots("poe1", "Jewel", ring),
-    ]).toStrictEqual([["Ring 1", "Ring 2"], ["Ring 1"], ["Ring 2"], []]);
+    const target = { slots: POE1_SLOTS, useSecondWeaponSet: false };
+    expect(
+      ["", "Ring 1", "Ring 2", "Jewel"].map((targetSlot) =>
+        uniqueCompareSlots("poe1", { ...target, targetSlot }, ring),
+      ),
+    ).toStrictEqual([["Ring 1", "Ring 2"], ["Ring 1"], ["Ring 2"], []]);
   });
 
   it("compares active swap weapon slots when Weapon Set II is selected", () => {
@@ -116,6 +133,7 @@ describe("multi-slot hover stat diffs", () => {
       default_slot: "Weapon 1",
       item_type: "One Hand Sword",
     };
+    const target = { slots: POE1_SLOTS, useSecondWeaponSet: true };
     const poolSword = poolItem("Rarity: RARE\nDoom Edge\nJewelled Foil\n+20 to Strength", null, 9);
     const poolSlots = poolPreviewSlots(poolSword, {
       game: "poe1",
@@ -124,8 +142,8 @@ describe("multi-slot hover stat diffs", () => {
       useSecondWeaponSet: true,
     });
     expect([
-      baseCompareSlots("poe1", swordBase, true),
-      uniqueCompareSlots("poe1", { targetSlot: "", useSecondWeaponSet: true }, swordUnique),
+      baseCompareSlots({ ...target, game: "poe1" }, swordBase),
+      uniqueCompareSlots("poe1", { ...target, targetSlot: "" }, swordUnique),
       poolSlots,
     ]).toStrictEqual([
       ["Weapon 1 Swap", "Weapon 2 Swap"],
@@ -151,10 +169,10 @@ describe("multi-slot hover stat diffs", () => {
 
   it("compares abyss jewels against gear abyssal sockets with empty sockets first", () => {
     const ctx = {
-      abyssalSlots: ["Belt Abyssal Socket 1", "Belt Abyssal Socket 2"],
       game: "poe1" as const,
       occupiedSlots: new Set(["Belt", "Belt Abyssal Socket 1"]),
       slots: ["Belt"],
+      socketSlots: ["Belt Abyssal Socket 1", "Belt Abyssal Socket 2"],
     };
     expect([
       poolPreviewSlots(EYE_JEWEL, ctx),

@@ -8,7 +8,6 @@ import {
   effectiveUniqueSlot,
   filterUniques,
   inferUniqueRankSlot,
-  uniqueCompareSlots,
   uniqueTypesOf,
 } from "./unique-items";
 import { useMemo, useState } from "react";
@@ -16,13 +15,13 @@ import { CardLayout } from "../card/CardLayout";
 import type { GameList } from "../../use-game-list";
 import type { JSX } from "react";
 import { PickerNotice } from "../PickerNotice";
-import type { PreviewEquipFn } from "../pool/use-item-diff-preview";
+import type { PreviewEquipFn } from "./use-unique-diffs";
 import type { RankUniquesFn } from "./use-unique-ranking";
 import { UniqueFilterBar } from "./UniqueFilterBar";
 import type { UniqueFilterState } from "./UniqueFilterBar";
 import { UniquePickerRow } from "./UniquePickerRow";
 import type { UniqueRowData } from "./UniquePickerRow";
-import { useItemDiffSections } from "../pool/use-item-diff-preview";
+import { useUniqueDiffs } from "./use-unique-diffs";
 import { useUniqueRanking } from "./use-unique-ranking";
 
 const MAX_SHOWN = 100;
@@ -114,11 +113,12 @@ function UniqueItemPicker({
     stat: filter.rankStat,
   });
   const rows = displayedRowsOf(filter.rankEnabled, ranking.result, matches);
-  const diffs = useItemDiffSections(onPreviewEquip, {
+  const diffs = useUniqueDiffs(onPreviewEquip, preview, {
+    buildRevision,
+    game,
     items,
-    rawText: preview?.raw,
-    revision: buildRevision,
-    slots: uniqueCompareSlots(game, { targetSlot: filter.targetSlot, useSecondWeaponSet }, preview),
+    targetSlot: filter.targetSlot,
+    useSecondWeaponSet,
   });
 
   return (

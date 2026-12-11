@@ -75,12 +75,12 @@ describe("base item creator", () => {
     expect(screen.queryByRole("status")).toBeNull();
   });
 
-  it("offers the graft slots of PoE 1", async () => {
+  it("offers the Wickerman slots of the tree and no slots of another tree", async () => {
     await openCreator();
     const options = within(screen.getByLabelText("Item slot")).getAllByRole("option");
-    expect(options.map((option) => option.textContent)).toStrictEqual(
-      expect.arrayContaining(["Graft 1", "Graft 2"]),
-    );
+    const slots = options.map((option) => option.textContent);
+    expect(slots).toStrictEqual(expect.arrayContaining(["Head", "Body", "Arm", "Leg"]));
+    expect(slots).not.toContain("Graft 1");
   });
 
   it("equips the created item into the default slot", async () => {

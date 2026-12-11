@@ -73,6 +73,7 @@ const CORE_SLOTS: readonly string[] = [
   "Amulet",
   "Ring 1",
   "Ring 2",
+  "Ring 3",
 ];
 
 const POE1_SLOTS: readonly string[] = [
@@ -85,20 +86,27 @@ const POE1_SLOTS: readonly string[] = [
   "Flask 5",
   "Graft 1",
   "Graft 2",
+  "Head",
+  "Body",
+  "Arm",
+  "Leg",
 ];
 
 const POE2_SLOTS: readonly string[] = [
   ...CORE_SLOTS,
-  "Ring 3",
   "Belt",
   "Charm 1",
   "Charm 2",
   "Charm 3",
   "Flask 1",
   "Flask 2",
+  "Arm 1",
+  "Arm 2",
+  "Leg 1",
+  "Leg 2",
 ];
 
-const SOCKETABLE_SLOTS: readonly string[] = [...CORE_SLOTS, "Ring 3", "Belt"];
+const SOCKETABLE_SLOTS: readonly string[] = [...CORE_SLOTS, "Belt"];
 
 function classesForGame(game: Game): readonly ClassMetadata[] {
   if (game === "poe2") {
@@ -112,6 +120,7 @@ function ascendanciesForClass(game: Game, className: string): readonly string[] 
   return entry?.ascendancies ?? [];
 }
 
+/** All equipment slots of `game`, also those that only some builds can use. */
 function slotsForGame(game: Game): readonly string[] {
   if (game === "poe2") {
     return POE2_SLOTS;
@@ -119,7 +128,7 @@ function slotsForGame(game: Game): readonly string[] {
   return POE1_SLOTS;
 }
 
-/** Equipment slots that can hold socketed skill groups (excludes flasks, charms, and grafts). */
+/** Equipment slots that can hold socketed skill groups. */
 function socketableSlots(): readonly string[] {
   return SOCKETABLE_SLOTS;
 }

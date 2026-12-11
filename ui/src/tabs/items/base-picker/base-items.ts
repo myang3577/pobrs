@@ -58,16 +58,19 @@ function baseSwapPatch(base: BaseItemOption): ItemCraftPatch {
 
 /** Slots to compare for a hovered base: its active default slot and matching sibling slots. */
 function baseCompareSlots(
-  game: Game,
+  target: {
+    readonly game: Game;
+    readonly slots: readonly string[];
+    readonly useSecondWeaponSet: boolean;
+  },
   base: BaseItemOption,
-  useSecondWeaponSet = false,
 ): readonly string[] {
   const item = { base_name: base.name, item_type: base.item_type };
   return pickerCompareSlots({
-    accepts: (slot) => catalogItemMatchesSlot(game, slot, item),
+    accepts: (slot) => catalogItemMatchesSlot(target.game, slot, item),
     defaultSlot: base.default_slot,
-    game,
-    useSecondWeaponSet,
+    slots: target.slots,
+    useSecondWeaponSet: target.useSecondWeaponSet,
   });
 }
 

@@ -1,9 +1,9 @@
 // Socket counts and item IDs read clearer as literals.
 /* oxlint-disable eslint/no-magic-numbers */
 
-import { abyssalSocketCountOf, abyssalSocketsByParent } from "./abyssal-sockets";
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, within } from "@testing-library/react";
+import { gearSocketCountOf, gearSocketsByParent } from "./gear-sockets";
 import type { ItemView } from "../../../backend/types";
 import { PaperDoll } from "./PaperDoll";
 import { parseMockItemCraftState } from "../../../backend/mock-build/item-controls";
@@ -24,6 +24,7 @@ function equipped(slot: string, raw: string, id: number): ItemView {
   };
 }
 
+const GEAR_SLOTS = ["Helmet", "Gloves", "Belt"];
 const ITEMS: readonly ItemView[] = [
   equipped("Belt", STYGIAN_RAW, 1),
   equipped("Belt Abyssal Socket 1", EYE_RAW, 2),
@@ -64,6 +65,7 @@ function renderDoll(): ReturnType<typeof vi.fn<(slot: string) => void>> {
   render(
     <PaperDoll
       game="poe1"
+      slots={GEAR_SLOTS}
       items={ITEMS}
       selected={undefined}
       useSecondWeaponSet={false}
@@ -74,7 +76,7 @@ function renderDoll(): ReturnType<typeof vi.fn<(slot: string) => void>> {
   return onSelect;
 }
 
-describe("abyssal socket sub-slots", () => {
+describe("gear socket sub-slots", () => {
   it("counts abyssal sockets from modifiers and A sockets", () => {
     expect(
       [
@@ -84,7 +86,7 @@ describe("abyssal socket sub-slots", () => {
         "Rarity: RARE\nPlain Cord\nLeather Belt",
         "Rarity: RARE\nOdd\nVaal Regalia\nHas 9 Abyssal Sockets",
         "Rarity: RARE\nLowercase\nHubris Circlet\nSockets: B-a",
-      ].map((raw) => abyssalSocketCountOf(raw)),
+      ].map((raw) => gearSocketCountOf("poe1", raw)),
     ).toStrictEqual([1, 2, 1, 0, 6, 0]);
   });
 
@@ -99,22 +101,34 @@ describe("abyssal socket sub-slots", () => {
     ].join("\n");
 
     expect([
-      abyssalSocketCountOf(lightpoacherVariant(1)),
-      abyssalSocketCountOf(lightpoacherVariant(2)),
-      abyssalSocketCountOf(wraithlordVariant(1)),
-      abyssalSocketCountOf(wraithlordVariant(3)),
-      abyssalSocketCountOf(additive),
+      gearSocketCountOf("poe1", lightpoacherVariant(1)),
+      gearSocketCountOf("poe1", lightpoacherVariant(2)),
+      gearSocketCountOf("poe1", wraithlordVariant(1)),
+      gearSocketCountOf("poe1", wraithlordVariant(3)),
+      gearSocketCountOf("poe1", additive),
     ]).toStrictEqual([1, 2, 0, 4, 2]);
   });
 
   it("lists PoE 1 socket slots from item text and from equipped abyss jewels only", () => {
-    const sockets = abyssalSocketsByParent("poe1", ITEMS);
+    const sockets = gearSocketsByParent("poe1", ITEMS);
     expect(Object.fromEntries(sockets)).toStrictEqual({
       Belt: ["Belt Abyssal Socket 1"],
       Gloves: ["Gloves Abyssal Socket 1", "Gloves Abyssal Socket 2"],
       Helmet: ["Helmet Abyssal Socket 1"],
     });
-    expect(abyssalSocketsByParent("poe2", ITEMS).size).toBe(0);
+  });
+
+  it("lists PoE 2 jewel socket slots from the sockets line, also on rings", () => {
+    const ring = equipped(
+      "Ring 1",
+      "Rarity: UNIQUE\nGrip of Kulemak\nAbyssal Signet\nSockets: J",
+      1,
+    );
+    const body = equipped("Body Armour", "Rarity: RARE\nDusk\nSacred Vestments\nSockets: S J J", 2);
+    expect(Object.fromEntries(gearSocketsByParent("poe2", [ring, body]))).toStrictEqual({
+      "Body Armour": ["Body Armour Jewel Socket 1", "Body Armour Jewel Socket 2"],
+      "Ring 1": ["Ring 1 Jewel Socket 1"],
+    });
   });
 
   it("renders filled and empty socket chips that select their slot", () => {
@@ -135,7 +149,7 @@ describe("abyssal socket sub-slots", () => {
   it("shows the socketed jewel card on hover and marks the chip as filled", () => {
     renderDoll();
     const chip = screen.getByRole("button", { name: /^Belt Abyssal Socket 1: Grim Eye/u });
-    expect(chip.className).toContain("doll-abyssal-socket-filled");
+    expect(chip.className).toContain("doll-gear-socket-filled");
     fireEvent.mouseEnter(chip);
     expect(within(screen.getByRole("tooltip")).getByText("Grim Eye")).toBeDefined();
     fireEvent.mouseLeave(chip);

@@ -8,7 +8,7 @@ import type { Game, ItemRankStat } from "../../../backend/types";
 import type { JSX } from "react";
 import { TypeSelect } from "../TypeSelect";
 import { UniqueRankBar } from "./UniqueRankBar";
-import { slotsForGame } from "../../../header/game-metadata";
+import { useEquipmentSlots } from "../doll/equipment-slots";
 
 interface UniqueFilterState {
   readonly query: string;
@@ -46,7 +46,7 @@ function UniqueFilterBar({
   rankingTotalCandidates,
   onFilterChange,
 }: UniqueFilterBarProps): JSX.Element {
-  const slots = slotsForGame(game);
+  const slots = useEquipmentSlots(game);
   return (
     <>
       <div className="form-row">

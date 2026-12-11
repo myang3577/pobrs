@@ -43,6 +43,8 @@ interface BaseDiffPreview {
   readonly game: Game;
   readonly items?: readonly ItemView[] | undefined;
   readonly onPreviewEquip: PreviewEquipFn | undefined;
+  /** Slots that the build can use. */
+  readonly slots: readonly string[];
   readonly useSecondWeaponSet?: boolean | undefined;
 }
 
@@ -58,7 +60,14 @@ function useBasePreview(
   const raw = previewed && itemTemplate(previewed, rarity);
   let slots: readonly string[] = [];
   if (previewed !== undefined && diffPreview !== undefined) {
-    slots = baseCompareSlots(diffPreview.game, previewed, diffPreview.useSecondWeaponSet ?? false);
+    slots = baseCompareSlots(
+      {
+        game: diffPreview.game,
+        slots: diffPreview.slots,
+        useSecondWeaponSet: diffPreview.useSecondWeaponSet ?? false,
+      },
+      previewed,
+    );
   }
   const diffs = useItemDiffSections(diffPreview?.onPreviewEquip, {
     items: diffPreview?.items,

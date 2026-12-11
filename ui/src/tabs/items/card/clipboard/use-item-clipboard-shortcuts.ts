@@ -15,7 +15,7 @@ import {
 import { useEffect, useEffectEvent, useState } from "react";
 import type { Game } from "../../../../backend/types";
 import { compatibleSlotsForItem } from "../../../../header/item-slots";
-import { isOptionalCompareSlot } from "../slot-diff";
+import { isInactiveWeaponSlot } from "../slot-diff";
 import { parseItemDisplay } from "../item-display";
 import { slotsForGame } from "../../../../header/game-metadata";
 
@@ -41,7 +41,7 @@ function pastedItemSlot(game: Game, raw: string): string | null {
   if (compatible.length === slotsForGame(game).length) {
     return null;
   }
-  return compatible.find((slot) => !isOptionalCompareSlot(slot)) ?? null;
+  return compatible.find((slot) => !isInactiveWeaponSlot(slot)) ?? null;
 }
 
 function isCopyKey(event: KeyboardEvent): boolean {

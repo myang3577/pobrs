@@ -106,6 +106,7 @@ fn calculate_with(
         game,
     };
     offence::calculate(&env, &doc, other_set, &mut out, breakdown);
+    items::record_slot_flags(&env, &mut out);
     if let Some(adopted) = &adopted {
         adopted.align_reservations(&mut out.group_spirit_reservations);
         adopted.align_full_dps_rows(&mut out.full_dps_skills);

@@ -5,8 +5,18 @@ use pob_core::mod_db::{EvalConfig, ModStore};
 use pob_data_gen::game_data::{BaseItemDef, GameDataBundle};
 
 use super::find_base;
+use crate::calc::output::CalcOutput;
 use crate::calc::setup::{Env, active_item_set};
 use crate::item::{Item, Rarity};
+
+/// Records which of the slots that a modifier gives the build has.
+pub(in crate::calc) fn record_slot_flags(env: &Env, out: &mut CalcOutput) {
+    for name in ["AdditionalRingSlot", "SocketRunesOnCharacter"] {
+        if env.db.flag(&[name], &EvalConfig::default()) {
+            out.set_flag(name, true);
+        }
+    }
+}
 
 /// Returns whether a slot counts for the active weapon set.
 pub(in crate::calc) fn slot_in_use(name: &str, second_set: bool) -> bool {

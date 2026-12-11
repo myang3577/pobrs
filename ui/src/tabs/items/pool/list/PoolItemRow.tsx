@@ -68,7 +68,7 @@ function quickEquipHint(slot: string | undefined): string | undefined {
  * preview, and delete actions.
  */
 function PoolItemRow(props: PoolItemRowProps): JSX.Element {
-  const { item, slots, abyssalSlots, canEdit, confirming, socketedIds, onHover, onHoverEnd } =
+  const { item, game, slots, socketSlots, canEdit, confirming, socketedIds, onHover, onHoverEnd } =
     props;
   const { onEdit, onEquipToSlot, onDuplicate, onRequestDelete, onShare } = props;
   const { onConfirmDelete, onCancelDelete } = props;
@@ -107,8 +107,9 @@ function PoolItemRow(props: PoolItemRowProps): JSX.Element {
       </div>
       <PoolRowActions
         item={item}
+        game={game}
         slots={slots}
-        abyssalSlots={abyssalSlots}
+        socketSlots={socketSlots}
         canEdit={canEdit}
         confirming={confirming}
         onEdit={onEdit}

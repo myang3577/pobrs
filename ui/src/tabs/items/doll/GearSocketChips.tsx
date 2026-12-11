@@ -4,13 +4,14 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import type { ItemView } from "../../../backend/types";
+import type { Game, ItemView } from "../../../backend/types";
+import { gearSocketsLabel, parseGearSocketSlot } from "./gear-sockets";
 import type { JSX } from "react";
-import { parseAbyssalSocketSlot } from "./abyssal-sockets";
 
-interface AbyssalSocketChipsProps {
+interface GearSocketChipsProps {
+  readonly game: Game;
   readonly parent: string;
-  /** Abyssal socket slot names of `parent`, in socket order. */
+  /** Socket slot names of `parent`, in socket order. */
   readonly sockets: readonly string[];
   readonly bySlot: ReadonlyMap<string, ItemView>;
   readonly selected: ItemView | undefined;
@@ -21,16 +22,17 @@ interface AbyssalSocketChipsProps {
 
 function chipClassName(filled: boolean): string {
   if (filled) {
-    return "doll-abyssal-socket doll-abyssal-socket-filled";
+    return "doll-gear-socket doll-gear-socket-filled";
   }
-  return "doll-abyssal-socket doll-abyssal-socket-empty";
+  return "doll-gear-socket doll-gear-socket-empty";
 }
 
 /**
- * Abyssal socket sub-slots of a gear slot. A filled socket shows its jewel card on hover, and a
+ * Jewel socket sub-slots of a gear slot. A filled socket shows its jewel card on hover, and a
  * click selects the socket slot.
  */
-function AbyssalSocketChips({
+function GearSocketChips({
+  game,
   parent,
   sockets,
   bySlot,
@@ -38,12 +40,12 @@ function AbyssalSocketChips({
   onSelect,
   onPreview,
   onPreviewEnd,
-}: AbyssalSocketChipsProps): JSX.Element {
+}: GearSocketChipsProps): JSX.Element {
   return (
-    <div className="doll-abyssal-sockets" role="group" aria-label={`${parent} abyssal sockets`}>
+    <div className="doll-gear-sockets" role="group" aria-label={gearSocketsLabel(parent, game)}>
       {sockets.map((slot) => {
         const item = bySlot.get(slot);
-        const index = parseAbyssalSocketSlot(slot)?.index;
+        const index = parseGearSocketSlot(slot)?.index;
         function preview(): void {
           if (item !== undefined) {
             onPreview(item);
@@ -72,4 +74,4 @@ function AbyssalSocketChips({
   );
 }
 
-export { AbyssalSocketChips };
+export { GearSocketChips };

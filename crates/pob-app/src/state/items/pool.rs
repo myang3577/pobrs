@@ -2,7 +2,7 @@
 
 use pob_core::Game;
 use pob_core::build_xml::{BuildDocument, RawItem};
-use pob_data_gen::game_data::{GameDataBundle, UniqueItemDef};
+use pob_data_gen::game_data::{BaseItemDef, GameDataBundle, UniqueItemDef};
 
 use super::controls::find_item_ref;
 use super::craft::identity::{
@@ -46,7 +46,10 @@ fn gear_slot(game: Game, slot: &str) -> bool {
             | "Ring 2"
             | "Ring 3"
     ) || match game {
-        Game::Poe1 => matches!(slot, "Graft 1" | "Graft 2"),
+        Game::Poe1 => matches!(
+            slot,
+            "Graft 1" | "Graft 2" | "Head" | "Body" | "Arm" | "Leg"
+        ),
         Game::Poe2 => matches!(slot, "Arm 1" | "Arm 2" | "Leg 1" | "Leg 2"),
     }
 }
@@ -64,7 +67,7 @@ pub(super) fn checked_slot(game: Game, slot: &str) -> Result<&str, AppError> {
     )))
 }
 
-const POE1_EQUIP_SLOTS: [&str; 19] = [
+const POE1_EQUIP_SLOTS: [&str; 24] = [
     "Weapon 1",
     "Weapon 2",
     "Weapon 1 Swap",
@@ -76,6 +79,7 @@ const POE1_EQUIP_SLOTS: [&str; 19] = [
     "Amulet",
     "Ring 1",
     "Ring 2",
+    "Ring 3",
     "Belt",
     "Flask 1",
     "Flask 2",
@@ -84,9 +88,13 @@ const POE1_EQUIP_SLOTS: [&str; 19] = [
     "Flask 5",
     "Graft 1",
     "Graft 2",
+    "Head",
+    "Body",
+    "Arm",
+    "Leg",
 ];
 
-const POE2_EQUIP_SLOTS: [&str; 18] = [
+const POE2_EQUIP_SLOTS: [&str; 22] = [
     "Weapon 1",
     "Weapon 2",
     "Weapon 1 Swap",
@@ -105,6 +113,10 @@ const POE2_EQUIP_SLOTS: [&str; 18] = [
     "Charm 3",
     "Flask 1",
     "Flask 2",
+    "Arm 1",
+    "Arm 2",
+    "Leg 1",
+    "Leg 2",
 ];
 
 fn slot_accepts_poe2_flask(slot: &str, base_name: &str, strict: bool) -> bool {
@@ -134,6 +146,7 @@ fn slot_accepts_type(
     slot: &str,
     item_type: &str,
     base_name: &str,
+    base: Option<&BaseItemDef>,
     strict_poe2_flask: bool,
 ) -> bool {
     if socket_parent(game, slot).is_some() {
@@ -149,8 +162,11 @@ fn slot_accepts_type(
         }
         "Ring 1" | "Ring 2" | "Ring 3" => item_type == "Ring",
         "Graft 1" | "Graft 2" => game == Game::Poe1 && item_type == "Graft",
-        "Arm 1" | "Arm 2" | "Leg 1" | "Leg 2" if game == Game::Poe2 => {
-            item_type == "Transcendent Limb"
+        "Arm 1" | "Arm 2" => limb_matches(item_type, base, base_name, "Arm"),
+        "Leg 1" | "Leg 2" => limb_matches(item_type, base, base_name, "Leg"),
+        "Head" | "Body" | "Arm" | "Leg" if item_type == "Viscera" => {
+            let tag = format!("viscera_{}", slot.to_ascii_lowercase());
+            base.is_some_and(|base| base.tags.contains(&tag))
         }
         "Flask 1" | "Flask 2" if game == Game::Poe2 => {
             item_type == "Flask" && slot_accepts_poe2_flask(slot, base_name, strict_poe2_flask)
@@ -161,11 +177,29 @@ fn slot_accepts_type(
     }
 }
 
-pub(super) fn slot_accepts_unique(game: Game, slot: &str, item: &UniqueItemDef) -> bool {
+fn limb_matches(item_type: &str, base: Option<&BaseItemDef>, name: &str, part: &str) -> bool {
+    item_type == "Transcendent Limb"
+        && base.map_or_else(
+            || name.ends_with(part),
+            |base| {
+                base.sub_type
+                    .as_deref()
+                    .is_some_and(|kind| kind.ends_with(part))
+            },
+        )
+}
+
+pub(super) fn slot_accepts_unique(
+    game: Game,
+    slot: &str,
+    item: &UniqueItemDef,
+    data: &GameDataBundle,
+) -> bool {
     if socket_parent(game, slot).is_some() && game == Game::Poe2 {
         return false;
     }
-    slot_accepts_type(game, slot, &item.item_type, &item.base_name, true)
+    let base = resolve_base(&item.base_name, data);
+    slot_accepts_type(game, slot, &item.item_type, &item.base_name, base, true)
 }
 
 /// Returns the valid equipment slots for `raw` in `game`, ordered like the UI slot list.
@@ -187,13 +221,12 @@ pub fn compatible_item_slots(
     let Some(item_type) = resolve_item_type(game, &base_name, item_class, &raw.text, data) else {
         return slots.iter().map(|&slot| slot.to_owned()).collect();
     };
-    let resolved_base = data
-        .and_then(|bundle| resolve_base(&base_name, bundle))
-        .map_or(base_name.as_str(), |base| base.name.as_str());
+    let base = data.and_then(|bundle| resolve_base(&base_name, bundle));
+    let resolved_base = base.map_or(base_name.as_str(), |base| base.name.as_str());
     slots
         .iter()
         .copied()
-        .filter(|&slot| slot_accepts_type(game, slot, &item_type, resolved_base, false))
+        .filter(|&slot| slot_accepts_type(game, slot, &item_type, resolved_base, base, false))
         .map(str::to_owned)
         .collect()
 }
@@ -209,10 +242,9 @@ fn validate_pool_item_slot(
     let Some(item_type) = resolve_item_type(game, &base_name, item_class, &raw.text, data) else {
         return Ok(());
     };
-    let resolved_base = data
-        .and_then(|bundle| resolve_base(&base_name, bundle))
-        .map_or(base_name.as_str(), |base| base.name.as_str());
-    if !slot_accepts_type(game, slot, &item_type, resolved_base, false) {
+    let base = data.and_then(|bundle| resolve_base(&base_name, bundle));
+    let resolved_base = base.map_or(base_name.as_str(), |base| base.name.as_str());
+    if !slot_accepts_type(game, slot, &item_type, resolved_base, base, false) {
         return Err(AppError::InvalidInput(format!(
             "cannot equip {item_type} into slot '{slot}'"
         )));

@@ -21,6 +21,8 @@ import type {
 } from "../backend/types";
 import type { SharedItemQueries, SharedItems } from "./items/pool/shared/use-shared-items";
 import type { BuildEdits } from "../state/use-build-edits";
+import { equipmentSlots } from "./items/doll/equipment-slots";
+import { parseGearSocketSlot } from "./items/doll/gear-sockets";
 import { useAnointRankSettings } from "./items/editor-tools/crafting/anoint/anoint-rank-settings";
 import { useGameList } from "./use-game-list";
 import { useSharedItems } from "./items/pool/shared/use-shared-items";
@@ -54,17 +56,24 @@ interface ItemsTabProps {
 function selectedSlotState(
   build: BuildView | undefined,
   slot: string,
+  game: Game,
 ): {
+  readonly equipmentSlots: readonly string[];
   readonly allItems: BuildView["all_items"];
   readonly items: BuildView["items"];
   readonly selected: BuildView["items"][number] | undefined;
   readonly selectedBuildItem: BuildView["all_items"][number] | undefined;
 } {
-  const items = build?.items ?? [];
+  const slots = equipmentSlots(game, build);
+  // An item in a slot that the build cannot use stays in the build, and the list of all items shows
+  // It.
+  const items = (build?.items ?? []).filter((item) =>
+    slots.includes(parseGearSocketSlot(item.slot)?.parent ?? item.slot),
+  );
   const allItems = build?.all_items ?? [];
   const selected = items.find((item) => item.slot === slot) ?? items[0];
   const selectedBuildItem = allItems.find((entry) => entry.id === selected?.id);
-  return { allItems, items, selected, selectedBuildItem };
+  return { allItems, equipmentSlots: slots, items, selected, selectedBuildItem };
 }
 
 function clusterCrafterProps(
@@ -98,6 +107,7 @@ interface ItemsTabState {
   readonly anointRankSettings: ReturnType<typeof useAnointRankSettings>;
   readonly clusterCrafter: ReturnType<typeof clusterCrafterProps>;
   readonly craftOpen: boolean;
+  readonly equipmentSlots: readonly string[];
   readonly items: BuildView["items"];
   readonly runes: readonly RuneOption[];
   readonly selected: BuildView["items"][number] | undefined;
@@ -116,7 +126,7 @@ function useItemsTabState(props: ItemsTabProps): ItemsTabState {
   const [affixOpen, setAffixOpen] = useState(false);
   const anointRankSettings = useAnointRankSettings();
   const shared = useSharedItems(props.sharedItems, props.build?.game);
-  const selection = selectedSlotState(props.build, slot);
+  const selection = selectedSlotState(props.build, slot, activeGame);
   const clusterCrafter = clusterCrafterProps(
     props.clusterJewelCatalog,
     props.clusterJewelAffixes,

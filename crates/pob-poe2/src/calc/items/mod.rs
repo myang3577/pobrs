@@ -29,7 +29,7 @@ use pob_data_gen::game_data::{BaseItemDef, GameDataBundle};
 use runes::RuneScaling;
 pub use runes::{compatible_runes, resolved_runes, rune_influences};
 use slots::valid_off_hand;
-pub(super) use slots::{hands_empty, item_socketed_jewel, slot_in_use};
+pub(super) use slots::{hands_empty, item_socketed_jewel, record_slot_flags, slot_in_use};
 use std::collections::BTreeMap;
 pub(super) use worn::worn_items;
 

@@ -151,7 +151,7 @@ impl UniqueRankingSnapshot {
             .uniques
             .iter()
             .filter(|unique| {
-                slot_accepts_unique(self.doc.game, &self.slot, unique)
+                slot_accepts_unique(self.doc.game, &self.slot, unique, &self.bundle.data)
                     && self
                         .item_type
                         .as_ref()
