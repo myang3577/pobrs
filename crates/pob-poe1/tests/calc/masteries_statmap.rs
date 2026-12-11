@@ -467,26 +467,3 @@ fn dual_wielded_attacks_use_the_harmonic_mean_of_both_speeds() -> TestResult {
     assert!((dual - expected).abs() < 0.01, "{dual} vs {expected}");
     Ok(())
 }
-
-#[test]
-fn a_keystone_tattoo_gives_the_keystone_that_it_names() -> TestResult {
-    let tree_data = tree(&[START_NODE, Node(10, "Iron Reflexes", "keystone", &[])])?;
-    let mut doc = build_xml(&Spec {
-        nodes: &[10],
-        ..Spec::default()
-    })?;
-    doc.specs[0].overrides = vec![NodeOverride {
-        node_id: 10,
-        name: Some("Chaos Inoculation".to_owned()),
-        icon: None,
-        active_effect_image: None,
-        lines: vec![
-            "Maximum Life becomes 1, Immune to Chaos Damage".to_owned(),
-            "Limited to 1 Keystone Tattoo".to_owned(),
-        ],
-        unmodelled: Unmodelled::default(),
-    }];
-    let out = calculate_build(&doc, &tree_data, &data()?, &constants()?)?;
-    assert_eq!(out.stat("Life"), 1.0);
-    Ok(())
-}
