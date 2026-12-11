@@ -278,6 +278,7 @@ export {
   expectNullableString,
   expectNumber,
   expectRecord,
+  expectRecords,
   expectString,
   invalidResponse,
   parseBaseItemOptions,

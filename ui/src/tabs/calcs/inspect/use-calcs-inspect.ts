@@ -73,6 +73,7 @@ function withInspection(build: BuildView, view: CalcsInspectView): BuildView {
     flags: view.flags,
     full_dps_skills: view.full_dps_skills,
     non_finite_stats: view.non_finite_stats,
+    skill_choices: view.skill_choices,
     stats: view.stats,
     strings: view.strings,
     warnings: view.warnings,

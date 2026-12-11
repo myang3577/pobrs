@@ -1,6 +1,9 @@
 // Test fixtures and sequential interaction steps read clearer inline.
 /* oxlint-disable eslint/max-statements, eslint/no-magic-numbers */
 
+// Null values mirror Rust.
+/* oxlint-disable unicorn/no-null */
+
 // BuildView objects and mock callbacks are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
@@ -21,6 +24,7 @@ import {
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { GetStatBreakdown } from "../use-stat-breakdown";
+import type { SkillChoices } from "../../../backend/types/skill-choices";
 import { createMockClient } from "../../../backend/mock-backend";
 
 type Inspect = (target: CalcsSkillTarget) => Promise<CalcsInspectView>;
@@ -52,6 +56,7 @@ function inspection(build: BuildView, totalDps: number): CalcsInspectView {
     flags: build.flags,
     full_dps_skills: [],
     non_finite_stats: {},
+    skill_choices: null,
     stats: { ...build.stats, TotalDPS: totalDps },
     strings: build.strings,
     warnings: [],
@@ -130,9 +135,20 @@ describe("calcs skill bar", () => {
     expect(inspectCalcs).toHaveBeenCalledExactlyOnceWith({ group_index: 1 });
   });
 
-  it("selects the active skill and the skill part of the inspected group", async () => {
+  it("selects the active skill and the choices of the inspected group", async () => {
     const build = await twoGroupBuild();
-    const inspectCalcs = vi.fn<Inspect>().mockResolvedValue(inspection(build, 500));
+    const choices: SkillChoices = {
+      mines: null,
+      minion: null,
+      part: 1,
+      parts: ["Arrow", "Explosion", "Burning Ground"],
+      stages: null,
+      stat_set: 1,
+      stat_sets: [],
+    };
+    const inspectCalcs = vi
+      .fn<Inspect>()
+      .mockResolvedValue({ ...inspection(build, 500), skill_choices: choices });
     renderCalcs(build, inspectCalcs);
 
     selectGroup("1");
@@ -142,8 +158,8 @@ describe("calcs skill bar", () => {
       "Fireball",
     ]);
     fireEvent.change(active, { target: { value: "2" } });
-    const part = screen.getByLabelText<HTMLSelectElement>("Calcs skill part");
-    expect([...part.options].map((option) => option.value)).toStrictEqual(["1", "2", "3"]);
+    const part = await screen.findByLabelText<HTMLSelectElement>("Calcs skill part");
+    expect([...part.options].map((option) => option.textContent)).toStrictEqual(choices.parts);
     fireEvent.change(part, { target: { value: "3" } });
 
     await vi.waitFor(() => {

@@ -106,6 +106,7 @@ function makeSkillGroup(overrides: Partial<SkillGroupView> = {}): SkillGroupView
     active_skills: ["Blasphemy"],
     enabled: true,
     gems: [],
+    granted_by: null,
     group_count: null,
     imbued_support: null,
     include_in_full_dps: false,

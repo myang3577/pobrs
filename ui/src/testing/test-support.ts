@@ -1,9 +1,12 @@
 // Helpers shared by the workbench tests.
 
+// Null values mirror Rust.
+/* oxlint-disable unicorn/no-null */
+
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import type { BuildView, CalcsInspectView, Game, IpcClient } from "../backend/types";
+import type { BuildView, CalcsInspectView, Game, GemView, IpcClient } from "../backend/types";
 import { createElement, useState } from "react";
 import { expect, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
@@ -209,12 +212,32 @@ function stubRanker(game: Game): SupportRanker {
   return { buildRevision: 0, game, rank: createMockClient().rankSupportGems };
 }
 
+/** An enabled active gem at level 20. */
+function plainGem(nameSpec: string): GemView {
+  return {
+    corruption: null,
+    count: 1,
+    enabled: true,
+    is_granted: false,
+    is_support: false,
+    level: 20,
+    name_spec: nameSpec,
+    part_count: 0,
+    quality: 0,
+    skill_mine_count: null,
+    skill_part: null,
+    skill_stage_count: null,
+    vaal_skills: [],
+  };
+}
+
 /** A stubbed Calcs inspection response with an overridden `TotalDPS`. */
 function stubInspection(build: BuildView, totalDps: number): CalcsInspectView {
   return {
     flags: build.flags,
     full_dps_skills: build.full_dps_skills,
     non_finite_stats: build.non_finite_stats,
+    skill_choices: build.skill_choices,
     stats: { ...build.stats, TotalDPS: totalDps },
     strings: build.strings,
     warnings: build.warnings,
@@ -236,6 +259,7 @@ export {
   loadData,
   nodePoint,
   openTab,
+  plainGem,
   renderApp,
   renderLoadedPoe1,
   statValues,

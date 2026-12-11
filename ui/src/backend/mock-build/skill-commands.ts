@@ -34,6 +34,7 @@ import {
 } from "../mock-edits";
 import { buildForTarget, mockInspectCalcs } from "./skills";
 import { mockActiveSkills, mockWeaponSets, updateGroup } from "./skill-groups";
+import { mockMonsters, setMonsterLibrary, updateSkillChoices } from "./gems/choices";
 import { demoStatBreakdown } from "./breakdown";
 import { findMockGem } from "./gems";
 
@@ -217,6 +218,7 @@ type SkillMockCommands = Pick<
   | "getGemTooltip"
   | "getStatBreakdown"
   | "inspectCalcs"
+  | "listMonsters"
   | "moveSkillGroup"
   | "pasteSkillGroup"
   | "removeGem"
@@ -224,10 +226,12 @@ type SkillMockCommands = Pick<
   | "setGemSkillPart"
   | "setImbuedSupport"
   | "setMainSocketGroup"
+  | "setMonsterLibrary"
   | "setSkillGroupFullDps"
   | "toggleGem"
   | "toggleSkillGroup"
   | "updateGem"
+  | "updateMainSkillChoices"
   | "updateSkillGroup"
 >;
 
@@ -255,6 +259,7 @@ function createSkillMockCommands(
     duplicateSkillGroup: async (groupIndex) =>
       edit((build) => duplicateSkillGroup(build, groupIndex)),
     getGemTooltip: async (request) => mockGemTooltip(loaded, request),
+    listMonsters: async (game, library) => (loaded.has(game) ? mockMonsters(library) : []),
     moveSkillGroup: async (fromIndex, toIndex) =>
       edit((build) => moveSkillGroup(build, fromIndex, toIndex)),
     pasteSkillGroup: async (paste) => edit((build) => pasteSkillGroup(build, paste)),
@@ -267,12 +272,15 @@ function createSkillMockCommands(
       edit((build) => setImbuedSupport(build, groupIndex, imbuedSupport)),
     setMainSocketGroup: async (mainSocketGroup) =>
       edit((build) => setMainSocketGroup(build, mainSocketGroup)),
+    setMonsterLibrary: async (library, ids) =>
+      edit((build) => setMonsterLibrary(build, library, ids)),
     setSkillGroupFullDps: async (groupIndex, includeInFullDps) =>
       edit((build) => setSkillGroupFullDps(build, groupIndex, includeInFullDps)),
     toggleGem: async (groupIndex, gemIndex) =>
       edit((build) => toggleGem(build, groupIndex, gemIndex)),
     toggleSkillGroup: async (groupIndex) => edit((build) => toggleGroup(build, groupIndex)),
     updateGem: async (input) => edit((build) => updateGem(build, input)),
+    updateMainSkillChoices: async (choices) => edit((build) => updateSkillChoices(build, choices)),
     updateSkillGroup: async (input) => edit((build) => updateSkillGroup(build, input)),
   };
 }

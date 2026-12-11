@@ -8,12 +8,12 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { parseGemTooltip, parseSupportRankingResult } from "./gems";
-import type { BuildView } from "../types";
-import { POE1_XML } from "../../testing/test-support";
-import { createIpcClient } from "../ipc";
-import { createMockClient } from "../mock-backend";
-import { parseBuildView } from "./build-view";
+import { parseGemTooltip, parseSupportRankingResult } from ".";
+import type { BuildView } from "../../types";
+import { POE1_XML } from "../../../testing/test-support";
+import { createIpcClient } from "../../ipc";
+import { createMockClient } from "../../mock-backend";
+import { parseBuildView } from "../build-view";
 
 const COMMAND = "rank_support_gems";
 const ENTRY = {

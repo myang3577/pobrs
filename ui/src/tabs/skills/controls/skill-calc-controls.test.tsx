@@ -27,8 +27,10 @@ import { stubRanker } from "../../../testing/test-support";
 
 function makeGem(name: string, overrides: Partial<GemView> = {}): GemView {
   return {
+    corruption: null,
     count: 1,
     enabled: true,
+    is_granted: false,
     is_support: false,
     level: 20,
     name_spec: name,
@@ -37,6 +39,7 @@ function makeGem(name: string, overrides: Partial<GemView> = {}): GemView {
     skill_mine_count: null,
     skill_part: null,
     skill_stage_count: null,
+    vaal_skills: [],
     ...overrides,
   };
 }
@@ -52,6 +55,7 @@ function makeGroup(overrides: Partial<SkillGroupView> = {}): SkillGroupView {
       makeGem("Arc"),
       makeGem("Added Fire Damage Support", { is_support: true }),
     ],
+    granted_by: null,
     group_count: null,
     imbued_support: null,
     include_in_full_dps: false,

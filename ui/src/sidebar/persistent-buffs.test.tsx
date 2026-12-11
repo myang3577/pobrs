@@ -17,8 +17,10 @@ import { createElement } from "react";
 
 function gem(name: string, isSupport = false): GemView {
   return {
+    corruption: null,
     count: 1,
     enabled: true,
+    is_granted: false,
     is_support: isSupport,
     level: 20,
     name_spec: name,
@@ -27,6 +29,7 @@ function gem(name: string, isSupport = false): GemView {
     skill_mine_count: null,
     skill_part: null,
     skill_stage_count: null,
+    vaal_skills: [],
   };
 }
 
@@ -37,6 +40,7 @@ function group(gems: readonly GemView[], patch: Partial<SkillGroupView> = {}): S
     active_skills: [],
     enabled: true,
     gems,
+    granted_by: null,
     group_count: null,
     imbued_support: null,
     include_in_full_dps: false,

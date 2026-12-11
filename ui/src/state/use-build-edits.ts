@@ -20,6 +20,7 @@ import type {
   UpdateSkillGroupInput,
 } from "../backend/types";
 import type { ExportEntry, ItemEditRunners, ItemEdits } from "./item-edits";
+import type { MonsterLibrary, SkillChoicesUpdate } from "../backend/types/skill-choices";
 import { createItemEdits, currentExport, useApplyBuild } from "./item-edits";
 import { useCallback, useMemo, useRef, useState } from "react";
 import type { MutationQueue } from "./mutation-queue";
@@ -73,6 +74,11 @@ interface BuildEdits extends ItemEdits, TreeChoiceEdits {
   readonly handleSetCharacterChoices: (input: SetCharacterChoicesInput) => Promise<boolean>;
   readonly handleSetMainSocketGroup: (mainSocketGroup: number) => Promise<boolean>;
   readonly handleSetMasteryEffect: (nodeId: number, effectId: number | null) => Promise<boolean>;
+  readonly handleSetMonsterLibrary: (
+    library: MonsterLibrary,
+    ids: readonly string[],
+  ) => Promise<boolean>;
+  readonly handleUpdateMainSkillChoices: (choices: SkillChoicesUpdate) => Promise<boolean>;
   readonly handleSetTreeJewel: (nodeId: number, itemId: number | null) => Promise<boolean>;
   readonly handleSetSkillGroupFullDps: (
     groupIndex: number,
@@ -262,6 +268,8 @@ function useBuildEdits(context: BuildEditsContext): BuildEdits {
         edit(async () => client.setMainSocketGroup(mainSocketGroup)),
       handleSetMasteryEffect: async (nodeId, effectId) =>
         edit(async () => client.setMasteryEffect(nodeId, effectId)),
+      handleSetMonsterLibrary: async (library, ids) =>
+        edit(async () => client.setMonsterLibrary(library, ids)),
       handleSetSkillGroupFullDps: async (groupIndex, includeInFullDps) =>
         edit(async () => client.setSkillGroupFullDps(groupIndex, includeInFullDps)),
       handleSetTreeJewel: async (nodeId, itemId) =>
@@ -276,6 +284,8 @@ function useBuildEdits(context: BuildEditsContext): BuildEdits {
         edit(async () => client.togglePassiveNode(nodeId, weaponSet)),
       handleUndo: async () => edit(async () => client.undoBuild()),
       handleUpdateGem: async (input) => edit(async () => client.updateGem(input)),
+      handleUpdateMainSkillChoices: async (choices) =>
+        edit(async () => client.updateMainSkillChoices(choices)),
       handleUpdateSkillGroup: async (input) => edit(async () => client.updateSkillGroup(input)),
     }),
     [client, edit, editBatch, editWithError, exportBuild, exported],

@@ -33,7 +33,7 @@ function calcsTargetKey(target: CalcsSkillTarget | undefined): string {
   if (target === undefined) {
     return "main";
   }
-  return `${target.group_index ?? ""}:${target.active_skill ?? ""}:${target.skill_part ?? ""}`;
+  return JSON.stringify(target, Object.keys(target).toSorted());
 }
 
 function sameStrings(left: readonly string[], right: readonly string[]): boolean {

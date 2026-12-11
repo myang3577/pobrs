@@ -5,16 +5,19 @@
 
 import type {
   FixedWeaponSets,
+  GemCorruption,
   GemCost,
   GemEffectTooltip,
   GemReservation,
   GemStatSet,
   GemStatValue,
   GemTooltip,
+  GroupSource,
   GroupWeaponSets,
   SkillWeaponSets,
-} from "../types/gems";
-import type { SupportRankEntry, SupportRankStat, SupportRankingResult } from "../types";
+  VaalSkill,
+} from "../../types/gems";
+import type { SupportRankEntry, SupportRankStat, SupportRankingResult } from "../../types";
 import {
   expectArray,
   expectBoolean,
@@ -27,8 +30,8 @@ import {
   invalidResponse,
   parseGemColor,
   parseStringArray,
-} from "./primitives";
-import type { JsonObject } from "./primitives";
+} from "../primitives";
+import type { JsonObject } from "../primitives";
 
 const RANK_STATS: ReadonlySet<string> = new Set<SupportRankStat>([
   "combined_dps",
@@ -200,4 +203,45 @@ function parseGroupWeaponSets(value: unknown, command: string): GroupWeaponSets 
   };
 }
 
-export { parseGemTooltip, parseGroupWeaponSets, parseSupportRankingResult };
+const CORRUPTIONS: readonly GemCorruption[] = ["corrupted", "level_down", "level_up", "none"];
+
+/** Validates the corruption of a gem. `null` for a gem that cannot have one. */
+function parseGemCorruption(value: unknown, command: string): GemCorruption | null {
+  if (value === null) {
+    return null;
+  }
+  const corruption = CORRUPTIONS.find((entry) => entry === value);
+  if (corruption === undefined) {
+    throw invalidResponse(command, "expected 'corruption' to be a gem corruption or null");
+  }
+  return corruption;
+}
+
+/** Validates the skills of a Vaal gem. */
+function parseVaalSkills(obj: JsonObject, command: string): readonly VaalSkill[] {
+  return parseRecords(obj, { command, key: "vaal_skills" }, (skill) => ({
+    enabled: expectBoolean(skill, "enabled", command),
+    name: expectString(skill, "name", command),
+  }));
+}
+
+/** Validates what grants a skill group. `null` for a group of the user. */
+function parseGroupSource(value: unknown, command: string): GroupSource | null {
+  if (value === null) {
+    return null;
+  }
+  const obj = expectRecord(value, command, "granted_by");
+  return {
+    in_use: expectBoolean(obj, "in_use", command),
+    name: expectString(obj, "name", command),
+  };
+}
+
+export {
+  parseGemCorruption,
+  parseGemTooltip,
+  parseGroupSource,
+  parseGroupWeaponSets,
+  parseSupportRankingResult,
+  parseVaalSkills,
+};

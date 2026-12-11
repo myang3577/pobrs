@@ -21,6 +21,7 @@ function group(slot: string | null, imbuedSupport: string | null): SkillGroupVie
     active_skills: [],
     enabled: true,
     gems: [],
+    granted_by: null,
     group_count: null,
     imbued_support: imbuedSupport,
     include_in_full_dps: false,

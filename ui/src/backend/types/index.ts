@@ -4,13 +4,17 @@
 import type {
   AddGemInput,
   GemColor,
+  GemCorruption,
   GemOption,
+  GroupSource,
   GroupWeaponSets,
   RankSupportGemsInput,
+  SkillChoices,
   SkillCommands,
   SupportRankingResult,
   UpdateGemInput,
   UpdateSkillGroupInput,
+  VaalSkill,
 } from "./gems";
 import type {
   AffixQuery,
@@ -151,6 +155,12 @@ interface GemView {
   readonly skill_id?: string | null | undefined;
   /** Attribute color. Absent without loaded game data or for an item-granted skill. */
   readonly color?: GemColor | undefined;
+  /** The skills of a Vaal gem. Empty for other gems. */
+  readonly vaal_skills: readonly VaalSkill[];
+  /** Corruption of an active PoE 2 gem. `null` for other gems. */
+  readonly corruption: GemCorruption | null;
+  /** Whether an item or a passive grants the gem, so the user cannot change it. */
+  readonly is_granted: boolean;
 }
 
 interface SkillGroupView {
@@ -162,6 +172,8 @@ interface SkillGroupView {
   readonly imbued_support: string | null;
   /** Source of a generated group, for example `Item:10:Name`. Null for user groups. */
   readonly source: string | null;
+  /** The item or the passive that grants the group. `null` for user groups. */
+  readonly granted_by: GroupSource | null;
   /** Socket-group skill count override (`groupCount`). `null` uses per-gem count. */
   readonly group_count: number | null;
   /** 1-based index of the main active skill in the group. */
@@ -255,6 +267,12 @@ interface BuildView {
   readonly supported_breakdown_stats: readonly string[];
   /** Contributions of the skills included in Full DPS. */
   readonly full_dps_skills: readonly FullDpsSkillRow[];
+  /** Choices of the main skill. `null` when no gem grants it or there is no game data. */
+  readonly skill_choices: SkillChoices | null;
+  /** Minion types of the spectres of the build. */
+  readonly spectres: readonly string[];
+  /** Minion types of the tamed beasts of the build. PoE 2 only. */
+  readonly beast_companions: readonly string[];
   readonly skills: readonly SkillGroupView[];
   readonly items: readonly ItemView[];
   /** All items in the build (equipped and unequipped), in build order. */

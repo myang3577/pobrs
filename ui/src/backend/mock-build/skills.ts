@@ -178,6 +178,7 @@ function inspectViewOf(build: BuildView): CalcsInspectView {
     flags: build.flags,
     full_dps_skills: build.full_dps_skills,
     non_finite_stats: build.non_finite_stats,
+    skill_choices: build.skill_choices,
     stats: build.stats,
     strings: build.strings,
     warnings: build.warnings,

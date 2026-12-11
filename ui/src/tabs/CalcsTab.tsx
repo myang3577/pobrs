@@ -56,6 +56,7 @@ function CalcsTab({
         <CalcsSkillBar
           skills={build.skills}
           target={inspected.target}
+          choices={inspected.build?.skill_choices}
           status={inspected.status}
           error={inspected.error}
           onChange={setTarget}

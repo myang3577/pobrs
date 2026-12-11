@@ -2,6 +2,7 @@
 // Rust commands.
 
 import type { BuildView, Game } from "./index";
+import type { MonsterLibrary, MonsterOption, SkillChoicesUpdate } from "./skill-choices";
 
 /** Attribute color of a gem. `none` means no single highest requirement. */
 type GemColor = "dex" | "int" | "none" | "str";
@@ -153,6 +154,22 @@ interface GroupWeaponSets {
   readonly fixed: FixedWeaponSets | null;
 }
 
+/** A skill of a Vaal gem, which the user can disable. */
+interface VaalSkill {
+  readonly name: string;
+  readonly enabled: boolean;
+}
+
+/** Corruption of a PoE 2 gem. */
+type GemCorruption = "corrupted" | "level_down" | "level_up" | "none";
+
+/** The item or the passive that grants a skill group. */
+interface GroupSource {
+  readonly name: string;
+  /** Whether the build still has the item or the passive in use. */
+  readonly in_use: boolean;
+}
+
 /** Parameters for `addGem`. */
 interface AddGemInput {
   readonly groupIndex: number;
@@ -174,6 +191,9 @@ interface UpdateGemInput {
   readonly count?: number;
   readonly skillMineCount?: number | null;
   readonly skillStageCount?: number | null;
+  readonly enableGlobal1?: boolean;
+  readonly enableGlobal2?: boolean;
+  readonly corruption?: GemCorruption;
 }
 
 /** Parameters for `updateSkillGroup`. At least one editable field must be provided. */
@@ -207,9 +227,18 @@ interface SkillGroupPaste {
   readonly gems: readonly SkillGroupPasteGem[];
 }
 
-/** Gem tooltip and skill group order commands. Each edit is one undo entry. */
+/**
+ * Gem tooltip, skill choice, monster library, and skill group order commands. Each edit is one
+ * undo entry.
+ */
 interface SkillCommands {
   getGemTooltip: (request: GemTooltipRequest) => Promise<GemTooltip>;
+  /** Changes the choices of the main skill. */
+  updateMainSkillChoices: (choices: SkillChoicesUpdate) => Promise<BuildView>;
+  /** The monsters that a library offers, sorted by name. Empty when the data is not loaded. */
+  listMonsters: (game: Game, library: MonsterLibrary) => Promise<readonly MonsterOption[]>;
+  /** Replaces the monsters of a library of the build. */
+  setMonsterLibrary: (library: MonsterLibrary, ids: readonly string[]) => Promise<BuildView>;
   /** Moves a group by 0-based index. `toIndex` is the index after the move. */
   moveSkillGroup: (fromIndex: number, toIndex: number) => Promise<BuildView>;
   /** Inserts a copy of the group at `groupIndex + 1`. */
@@ -222,6 +251,7 @@ export type {
   AddGemInput,
   FixedWeaponSets,
   GemColor,
+  GemCorruption,
   GemCost,
   GemEffectTooltip,
   GemOption,
@@ -231,6 +261,7 @@ export type {
   GemStatValue,
   GemTooltip,
   GemTooltipRequest,
+  GroupSource,
   GroupWeaponSets,
   RankSupportGemsInput,
   SkillCommands,
@@ -242,4 +273,6 @@ export type {
   SupportRankingResult,
   UpdateGemInput,
   UpdateSkillGroupInput,
+  VaalSkill,
 };
+export type { SkillChoices } from "./skill-choices";

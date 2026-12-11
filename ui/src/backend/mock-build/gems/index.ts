@@ -13,7 +13,7 @@ import type {
   SupportRankEntry,
   SupportRankStat,
   SupportRankingResult,
-} from "../types";
+} from "../../types";
 
 function active(name: string, color: GemColor, tags: readonly string[]): GemOption {
   return {

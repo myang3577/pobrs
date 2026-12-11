@@ -38,6 +38,7 @@ type WorkbenchQueries = Pick<
   | "inspectCalcs"
   | "listBaseItems"
   | "listGems"
+  | "listMonsters"
   | "listRunes"
   | "listUniques"
   | "pickPath"
@@ -168,6 +169,7 @@ function createQueries(client: IpcClient): WorkbenchQueries {
     inspectCalcs: async (...args) => client.inspectCalcs(...args),
     listBaseItems: async (...args) => client.listBaseItems(...args),
     listGems: async (...args) => client.listGems(...args),
+    listMonsters: async (...args) => client.listMonsters(...args),
     listRunes: async (...args) => client.listRunes(...args),
     listUniques: async (...args) => client.listUniques(...args),
     pickPath: async (...args) => client.pickPath(...args),

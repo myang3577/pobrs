@@ -19,8 +19,10 @@ import { GemRow } from "./GemRow";
 import { setGemSkillPart } from "../../backend/mock-edits";
 
 const TORNADO: GemView = {
+  corruption: null,
   count: 1,
   enabled: true,
+  is_granted: false,
   is_support: false,
   level: 20,
   name_spec: "Tornado Shot",
@@ -29,6 +31,7 @@ const TORNADO: GemView = {
   skill_mine_count: null,
   skill_part: null,
   skill_stage_count: null,
+  vaal_skills: [],
 };
 
 function renderRow(gem: Readonly<GemView>): ReturnType<typeof vi.fn<() => Promise<boolean>>> {

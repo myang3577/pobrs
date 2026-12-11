@@ -2560,6 +2560,15 @@ button.danger {
   min-width: 0;
 }
 
+.skill-choices {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.monster-details {
+  display: block;
+}
+
 .tree-toolbar .node-power {
   align-items: center;
 }

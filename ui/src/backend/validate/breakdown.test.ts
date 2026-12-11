@@ -33,6 +33,7 @@ const INSPECTION = {
   flags: { ChaosInoculation: false },
   full_dps_skills: [ROW],
   non_finite_stats: { TotalEHP: "inf" },
+  skill_choices: null,
   stats: { TotalDPS: 2000 },
   strings: { MainSkillName: "Fireball" },
   warnings: ["unknown mod"],

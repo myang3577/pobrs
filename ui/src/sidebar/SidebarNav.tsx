@@ -1,11 +1,13 @@
 // Inline handlers and props are idiomatic React. Memoizing each one adds code, not speed.
 /* oxlint-disable react-perf/jsx-no-new-function-as-prop */
 
+import type { BuildView, IpcClient } from "../backend/types";
 import { TAB_LABELS, TAB_ROWS } from "../shared/workspace-tabs";
 import type { BaselineComparison } from "../state/use-baseline-comparison";
 import { BaselineControls } from "../header/baseline/BaselineControls";
-import type { BuildView } from "../backend/types";
+import type { BuildEdits } from "../state/use-build-edits";
 import type { JSX } from "react";
+import { MainSkillChoices } from "../shared/skill-choices/MainSkillChoices";
 import { MainSkillSelect } from "./MainSkillSelect";
 import type { SavedBuilds } from "../state/use-saved-builds";
 import type { Tab } from "../Workspace";
@@ -18,6 +20,8 @@ interface SidebarNavProps {
   readonly onSetMainSocketGroup: (mainSocketGroup: number) => void;
   readonly comparison: BaselineComparison;
   readonly savedBuilds: SavedBuilds;
+  readonly edits: BuildEdits;
+  readonly listMonsters: IpcClient["listMonsters"];
 }
 
 /**
@@ -31,6 +35,8 @@ function SidebarNav({
   onSetMainSocketGroup,
   comparison,
   savedBuilds,
+  edits,
+  listMonsters,
 }: SidebarNavProps): JSX.Element {
   return (
     <nav className="sidebar-nav" aria-label="Build navigation">
@@ -56,6 +62,7 @@ function SidebarNav({
       {build !== undefined && (
         <>
           <MainSkillSelect build={build} onSelect={onSetMainSocketGroup} />
+          <MainSkillChoices build={build} edits={edits} listMonsters={listMonsters} />
           <div className="sidebar-compare">
             <BaselineControls build={build} comparison={comparison} savedBuilds={savedBuilds} />
           </div>

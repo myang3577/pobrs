@@ -75,8 +75,10 @@ const ARC_OPTION: GemOption = {
 };
 const ARC_LIST = { error: "", items: [ARC_OPTION], status: "ready" } as const;
 const ARC_GEM_VIEW: GemView = {
+  corruption: null,
   count: 1,
   enabled: true,
+  is_granted: false,
   is_support: false,
   level: 20,
   name_spec: "Arc",
@@ -86,6 +88,7 @@ const ARC_GEM_VIEW: GemView = {
   skill_mine_count: null,
   skill_part: null,
   skill_stage_count: null,
+  vaal_skills: [],
 };
 
 const POE2_RANKER = {

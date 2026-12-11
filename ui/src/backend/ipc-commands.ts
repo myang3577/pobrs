@@ -30,6 +30,7 @@ import { parseTimelessFinderCatalog, parseTimelessSeedSearchResult } from "./val
 import type { SkillCommands } from "./types/gems";
 import type { TreeChoiceCommands } from "./types/tree";
 import { parseGemTooltip } from "./validate/gems";
+import { parseMonsterOptions } from "./validate/gems/choices";
 import { parseTreeSpecDiff } from "./validate/compare";
 
 type Invoke = (command: string, args?: Record<string, unknown>) => Promise<unknown>;
@@ -252,7 +253,7 @@ function createItemCommands(invoke: Invoke, edit: EditCommand): ItemCommands {
   };
 }
 
-/** The gem tooltip and skill group order commands. */
+/** The gem tooltip, skill choice, monster library, and skill group order commands. */
 function createSkillCommands(invoke: Invoke, edit: EditCommand): SkillCommands {
   return {
     duplicateSkillGroup: async (groupIndex: number) =>
@@ -262,9 +263,13 @@ function createSkillCommands(invoke: Invoke, edit: EditCommand): SkillCommands {
         await invoke("get_gem_tooltip", { game, gemId, level, nameSpec, quality, skillId }),
         "get_gem_tooltip",
       ),
+    listMonsters: async (game, library) =>
+      parseMonsterOptions(await invoke("list_monsters", { game, library }), "list_monsters"),
     moveSkillGroup: async (fromIndex: number, toIndex: number) =>
       edit("move_skill_group", { fromIndex, toIndex }),
     pasteSkillGroup: async (paste) => edit("paste_skill_group", { paste }),
+    setMonsterLibrary: async (library, ids) => edit("set_monster_library", { ids, library }),
+    updateMainSkillChoices: async (choices) => edit("update_main_skill_choices", { choices }),
   };
 }
 

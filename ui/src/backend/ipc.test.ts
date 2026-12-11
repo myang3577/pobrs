@@ -40,24 +40,9 @@ const VALID_IMPORT = {
   evaluated: false,
   game: "poe1",
   level: 90,
+  spectres: [],
   stats: {},
   warnings: [],
-};
-
-const VALID_SKILL_GROUP = {
-  active_skill_gems: [],
-  active_skill_part_counts: [],
-  active_skills: [],
-  enabled: true,
-  gems: [],
-  group_count: null,
-  imbued_support: null,
-  include_in_full_dps: false,
-  is_persistent_buff: false,
-  label: null,
-  main_active_skill: 1,
-  slot: null,
-  source: null,
 };
 
 const VALID_BUILD_VIEW = {
@@ -71,6 +56,7 @@ const VALID_BUILD_VIEW = {
   allocation_counts: { ascendancy: 0, points: 0, total: 1 },
   ascend_class_name: null,
   bandit: null,
+  beast_companions: [],
   can_redo: false,
   can_undo: true,
   class_name: "Marauder",
@@ -98,8 +84,10 @@ const VALID_BUILD_VIEW = {
   pantheon_minor: null,
   path_attribute: "strength",
   secondary_ascendancy: 0,
+  skill_choices: null,
   skill_sets: [{ id: 1, title: "Default" }],
   skills: [],
+  spectres: [],
   stats: { Life: 100 },
   strings: {},
   supported_breakdown_stats: ["Life"],
@@ -209,10 +197,6 @@ function installInvoke(): MockInvoke {
   invoke.mockImplementation(async (command) => responseFor(command));
   Object.assign(globalThis, { __TAURI_INTERNALS__: { invoke } });
   return invoke;
-}
-
-function viewWithGem(gem: Readonly<Record<string, unknown>>): unknown {
-  return { ...VALID_BUILD_VIEW, skills: [{ ...VALID_SKILL_GROUP, gems: [gem] }] };
 }
 
 describe("ipc client", () => {
@@ -515,36 +499,6 @@ describe("ipc client", () => {
 
     invoke.mockResolvedValueOnce({ ...VALID_BUILD_VIEW, weapon_set1_nodes: ["x"] });
     await expect(client.getBuildView()).rejects.toThrow("weapon_set1_nodes[0]");
-  });
-
-  it("reads the skill part fields of a gem and rejects bad ones", async () => {
-    const invoke = vi.fn<InvokeFn>();
-    Object.assign(globalThis, { __TAURI_INTERNALS__: { invoke } });
-    const client = createIpcClient();
-    const gem = {
-      count: 1,
-      enabled: true,
-      is_support: false,
-      level: 20,
-      name_spec: "Tornado Shot",
-      part_count: 3,
-      quality: 0,
-      skill_mine_count: null,
-      skill_part: 2,
-      skill_stage_count: null,
-    };
-    invoke.mockResolvedValueOnce(viewWithGem(gem));
-    const view = await client.getBuildView();
-    const read = view?.skills[0]?.gems[0];
-    expect([read?.skill_part, read?.part_count]).toStrictEqual([2, 3]);
-    invoke.mockResolvedValueOnce(viewWithGem({ ...gem, skill_part: null }));
-    const cleared = await client.getBuildView();
-    expect(cleared?.skills[0]?.gems[0]?.skill_part).toBeNull();
-
-    invoke.mockResolvedValueOnce(viewWithGem({ ...gem, part_count: "3" }));
-    await expect(client.getBuildView()).rejects.toThrow("part_count");
-    invoke.mockResolvedValueOnce(viewWithGem({ ...gem, skill_part: "2" }));
-    await expect(client.getBuildView()).rejects.toThrow("skill_part");
   });
 
   it("falls back to the mock outside Tauri", async () => {

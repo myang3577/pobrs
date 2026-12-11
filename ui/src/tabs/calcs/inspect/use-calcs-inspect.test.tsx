@@ -2,7 +2,6 @@
 /* oxlint-disable eslint/max-statements, eslint/no-magic-numbers, unicorn/no-null */
 
 // BuildView objects and mock callbacks are mutable types that the rule rejects.
-/* oxlint-disable typescript/prefer-readonly-parameter-types */
 
 import type {
   BuildView,
@@ -166,53 +165,6 @@ describe("calcs inspection invalidation and pending state", () => {
       expect(screen.getByRole("region", { name: "Skill Offence card" }).textContent).toContain(
         "8,888.0",
       );
-    });
-  });
-});
-
-describe("calcs dual-skill part counts and clamped active index", () => {
-  it("reads per-skill part counts so Frozen Sweep exposes its 2 parts while Frozen Legion hides them", async () => {
-    const { build, main } = await baseDemoBuild();
-    const dualGroup: SkillGroupView = {
-      ...skillGroupFrom(main, "Legion", { name: "Frozen Legion" }),
-      active_skill_gems: [0, 0],
-      active_skill_part_counts: [0, 2],
-      active_skills: ["Frozen Legion", "Frozen Sweep"],
-      main_active_skill: 1,
-    };
-    const dualBuild: BuildView = { ...build, skills: [main, dualGroup] };
-    const inspectCalcs = vi.fn<Inspect>().mockResolvedValue(stubInspection(dualBuild, 5000));
-    render(calcsElement({ build: dualBuild, buildRevision: 1 }, inspectCalcs));
-    pickGroup("1");
-    expect(screen.queryByLabelText("Calcs skill part")).toBeNull();
-    fireEvent.change(screen.getByLabelText("Calcs active skill"), { target: { value: "2" } });
-    const partSelect = screen.getByLabelText<HTMLSelectElement>("Calcs skill part");
-    expect([...partSelect.options].map((option) => option.value)).toStrictEqual(["1", "2"]);
-    fireEvent.change(partSelect, { target: { value: "2" } });
-    await vi.waitFor(() => {
-      expect(inspectCalcs).toHaveBeenLastCalledWith({
-        active_skill: 2,
-        group_index: 1,
-        skill_part: 2,
-      });
-    });
-  });
-
-  it("clamps a stale stored main_active_skill so the part selector stays visible", async () => {
-    const { build, main } = await baseDemoBuild();
-    const staleGroup: SkillGroupView = {
-      ...skillGroupFrom(main, "Stale", { name: "Frozen Sweep" }),
-      active_skill_part_counts: [2],
-      main_active_skill: 3,
-    };
-    const staleBuild: BuildView = { ...build, skills: [main, staleGroup] };
-    const inspectCalcs = vi.fn<Inspect>().mockResolvedValue(stubInspection(staleBuild, 5000));
-    render(calcsElement({ build: staleBuild, buildRevision: 1 }, inspectCalcs));
-    pickGroup("1");
-    const partSelect = screen.getByLabelText<HTMLSelectElement>("Calcs skill part");
-    expect([...partSelect.options].map((option) => option.value)).toStrictEqual(["1", "2"]);
-    await vi.waitFor(() => {
-      expect(inspectCalcs).toHaveBeenCalledWith({ group_index: 1 });
     });
   });
 });
