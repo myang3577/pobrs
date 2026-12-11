@@ -69,10 +69,9 @@ impl DesktopState {
     }
 
     fn import_build(&self, input: &str) -> Result<BuildImportSummary, String> {
-        let import = self
-            .lock()?
-            .import_build(input)
-            .map_err(|err| err.to_string())?;
+        let mut state = self.lock()?;
+        let import = state.import_build(input).map_err(|err| err.to_string())?;
+        self.remember_last_build(&state);
         Ok(import.into())
     }
 
@@ -187,6 +186,7 @@ fn desktop_builder() -> tauri::Builder<tauri::Wry> {
         // Only `tauri.release.conf.json` makes the bundle active.
         let release = app.config().bundle.active;
         state.restore_data_dirs(&bundled_data::dir(release, || app.path().resource_dir()));
+        state.reopen_last_build();
         app.manage(state);
         Ok(())
     })

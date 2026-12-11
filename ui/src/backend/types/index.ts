@@ -41,7 +41,7 @@ import type {
   FullDpsSkillRow,
 } from "./calcs";
 import type { GemColor, GemOption, RankSupportGemsInput, SupportRankingResult } from "./gems";
-import type { LoadoutSelection, TreeSpecDiff } from "./compare";
+import type { LoadoutSelection, NamedLoadout, TreeSpecDiff } from "./compare";
 import type { GameAssetManifest } from "./assets";
 import type { PassiveTreeAnnotations } from "../tree-annotations";
 import type { TopicCommands } from "./commands";
@@ -77,6 +77,8 @@ interface AppStatus {
   readonly poe2_data_dir: string | null;
   /** Data directories that did not load at startup. */
   readonly restore_errors: readonly RestoreError[];
+  /** Why the build of the last launch did not open. `null` when it opened or there was none. */
+  readonly last_build_error: string | null;
 }
 
 /** Game data that did not load at startup. */
@@ -276,6 +278,7 @@ interface BuildView {
   readonly skill_sets: readonly NamedSetSummary[];
   readonly active_skill_set: number;
   readonly config_sets: readonly NamedSetSummary[];
+  readonly loadouts: readonly NamedLoadout[];
   readonly active_config_set: number;
   readonly active_build_name: string | null;
   readonly can_undo: boolean;
@@ -545,6 +548,7 @@ export type {
   ItemSlotDiff,
   LoadoutSelection,
   MasteryChange,
+  NamedLoadout,
   SkillGroupDiff,
   TreeSpecDiff,
   WeaponSetDiff,

@@ -6,6 +6,7 @@
 
 import { copySetSnapshots, getSetSnapshots } from "../mock-build/sets";
 import type { BuildView } from "../types";
+import { loadoutsOf } from "../mock-build/sets/metadata";
 
 const HISTORY_LIMIT = 50;
 
@@ -16,6 +17,7 @@ function buildContentKey(build: BuildView): string {
     can_redo: _redo,
     can_undo: _undo,
     is_dirty: _dirty,
+    loadouts: _loadouts,
     path_attribute: _attribute,
     ...content
   } = build;
@@ -62,6 +64,7 @@ function withFlags(history: MockHistory, build: BuildView): BuildView {
     can_redo: history.redo.length > 0,
     can_undo: history.undo.length > 0,
     is_dirty: buildContentKey(build) !== history.cleanKey,
+    loadouts: loadoutsOf(build),
   });
 }
 

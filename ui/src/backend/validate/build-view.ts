@@ -38,6 +38,7 @@ import { parseFullDpsSkillRows, parseNonFiniteStats } from "./breakdown";
 import { parseTreeChoices, parseTreeFields } from "./tree";
 import { parseAllocationCounts } from "./tree/allocation-counts";
 import { parseItemView } from "./items";
+import { parseLoadouts } from "./compare/loadouts";
 
 function parseGameInfo(value: unknown, command: string, field: string): GameInfo {
   const obj = expectRecord(value, command, field);
@@ -79,6 +80,7 @@ function parseAppStatus(value: unknown, command: string): AppStatus {
   return {
     active_build: parseBuildSummary(obj["active_build"], command),
     active_game: parseGameValue(obj["active_game"], command, "active_game"),
+    last_build_error: expectNullableString(obj, "last_build_error", command),
     loaded_games: loadedGames,
     poe1: parseGameInfo(obj["poe1"], command, "poe1"),
     poe1_data_dir: expectNullableString(obj, "poe1_data_dir", command),
@@ -241,6 +243,7 @@ function parseBuildView(value: unknown, command: string): BuildView {
       parseItemView(entry, command, idx),
     ),
     level: expectNumber(obj, "level", command),
+    loadouts: parseLoadouts(obj, command),
     main_socket_group: expectNumber(obj, "main_socket_group", command),
     mastery_effects: parseNumberMap(obj, "mastery_effects", command),
     non_finite_stats: parseNonFiniteStats(obj, command),

@@ -47,7 +47,10 @@ impl DesktopState {
             None => self.builds.save_new(path, &snapshot.xml),
         }
         .map_err(|err| err.to_string())?;
-        self.lock()?.mark_saved_snapshot(&path, &snapshot);
+        let mut state = self.lock()?;
+        state.mark_saved_snapshot(&path, &snapshot);
+        self.remember_last_build(&state);
+        drop(state);
         self.list_saved_builds()
     }
 
@@ -63,6 +66,7 @@ impl DesktopState {
         let mut state = self.lock()?;
         let import = state.import_build(&xml).map_err(|err| err.to_string())?;
         state.mark_saved(name);
+        self.remember_last_build(&state);
         self.view_with_output(&state, import.output)
             .map_err(|err| err.to_string())
     }
@@ -174,7 +178,10 @@ impl DesktopState {
             SavedKind::Folder => self.builds.rename_folder(from, to),
         }
         .map_err(|err| err.to_string())?;
-        self.lock()?.rename_saved(kind, from, &to);
+        let mut state = self.lock()?;
+        state.rename_saved(kind, from, &to);
+        self.remember_last_build(&state);
+        drop(state);
         self.list_saved_builds()
     }
 
@@ -207,7 +214,10 @@ impl DesktopState {
             SavedKind::Folder => self.builds.delete_folder(path),
         }
         .map_err(|err| err.to_string())?;
-        self.lock()?.forget_saved(kind, path);
+        let mut state = self.lock()?;
+        state.forget_saved(kind, path);
+        self.remember_last_build(&state);
+        drop(state);
         self.list_saved_builds()
     }
 }

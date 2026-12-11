@@ -57,7 +57,11 @@ impl DesktopState {
     }
 
     pub(crate) fn new_build(&self, game: Game) -> Result<BuildView, String> {
-        self.edit(|state| state.new_build(game))
+        self.edit(|state| {
+            state.new_build(game)?;
+            self.remember_last_build(state);
+            Ok(())
+        })
     }
 
     pub(crate) fn set_build_header(

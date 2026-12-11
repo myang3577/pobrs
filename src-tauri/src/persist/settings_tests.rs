@@ -3,6 +3,7 @@
 use std::path::PathBuf;
 use std::time::{SystemTime, UNIX_EPOCH};
 
+use pob_app::SavedKind;
 use pob_core::Game;
 use pob_data_gen::default_tree_version;
 
@@ -365,5 +366,70 @@ fn data_load_refreshes_only_the_untouched_startup_build() -> TestResult {
     let kept = edited.build_view()?.ok_or("missing view")?;
     assert_eq!(kept.notes, "keep me");
     assert!(kept.session.is_dirty);
+    Ok(())
+}
+
+const BUILD: &str = "<PathOfBuilding><Build level=\"30\" className=\"Marauder\"/></PathOfBuilding>";
+
+/// The saved name and the level of the active build, and the error, after a launch.
+fn relaunch(dir: &TempDir) -> Result<(Option<String>, u32, Option<String>), String> {
+    let state = dir.state();
+    state.reopen_last_build();
+    let view = state.build_view()?.ok_or("missing view")?;
+    Ok((
+        view.session.active_build_name,
+        view.level,
+        state.status()?.last_build_error,
+    ))
+}
+
+#[test]
+fn a_launch_opens_the_saved_build_of_the_last_launch() -> TestResult {
+    let dir = TempDir::new("last_build")?;
+    let new_build = (None, 1, None);
+    assert_eq!(relaunch(&dir)?, new_build);
+
+    let state = dir.state();
+    state.import_build(BUILD)?;
+    assert_eq!(relaunch(&dir)?, new_build, "the build is not saved");
+    state.save_build("Alpha")?;
+    state.update_notes("unsaved".to_owned())?;
+    let alpha = (Some("Alpha".to_owned()), 30, None);
+    assert_eq!(relaunch(&dir)?, alpha);
+
+    state.create_saved_folder("F")?;
+    state.rename_saved(SavedKind::Build, "Alpha", "F/Alpha")?;
+    state.rename_saved(SavedKind::Folder, "F", "G")?;
+    assert_eq!(relaunch(&dir)?.0.as_deref(), Some("G/Alpha"));
+
+    state.new_build(Game::Poe1)?;
+    assert_eq!(relaunch(&dir)?, new_build);
+    state.load_saved_build("G/Alpha")?;
+    assert_eq!(relaunch(&dir)?.0.as_deref(), Some("G/Alpha"));
+    state.switch_game(Game::Poe2)?;
+    assert_eq!(relaunch(&dir)?, new_build);
+    Ok(())
+}
+
+#[test]
+fn a_last_build_that_does_not_open_is_an_error_and_starts_a_new_build() -> TestResult {
+    let dir = TempDir::new("last_build_error")?;
+    let state = dir.state();
+    state.import_build(BUILD)?;
+    state.save_build("Alpha")?;
+    let file = dir.0.join("builds").join("Alpha.xml");
+    std::fs::write(&file, "not a build")?;
+    let (name, level, error) = relaunch(&dir)?;
+    assert_eq!((name, level), (None, 1));
+    assert!(error.is_some_and(|err| err.starts_with("The last build did not open")));
+
+    std::fs::remove_file(&file)?;
+    let (name, _, error) = relaunch(&dir)?;
+    assert_eq!(name, None);
+    assert!(error.is_some_and(|err| err.contains("'Alpha' not found")));
+
+    state.delete_saved(SavedKind::Build, "Alpha").err();
+    state.new_build(Game::Poe1)?;
+    assert_eq!(relaunch(&dir)?, (None, 1, None));
     Ok(())
 }

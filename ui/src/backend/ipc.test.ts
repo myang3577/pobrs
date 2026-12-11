@@ -28,6 +28,7 @@ type MockInvoke = Mock<InvokeFn>;
 const VALID_STATUS = {
   active_build: null,
   active_game: "poe1",
+  last_build_error: null,
   loaded_games: [],
   poe1: { game: "poe1", target_tree_version: "3_30", upstream_repo: "pob1" },
   poe2: { game: "poe2", target_tree_version: "0_5", upstream_repo: "pob2" },
@@ -90,6 +91,7 @@ const VALID_BUILD_VIEW = {
   jewel_sockets: [{ item_id: null, item_title: null, node_id: 7, node_name: "Jewel Socket" }],
   level: 90,
   level_auto: false,
+  loadouts: [{ config_set: 1, item_set: 1, name: "Default", skill_set: 1, tree_spec: 1 }],
   main_socket_group: 1,
   mastery_effects: {},
   node_overrides: [],
