@@ -160,6 +160,23 @@ fn delete_equipped_item_clears_slot_and_validates_errors() -> TestResult {
     Ok(())
 }
 
+#[test]
+fn several_items_are_deleted_as_one_undo_step() -> TestResult {
+    let mut state = state_with(POOL_BUILD_XML)?;
+    let added = state.add_item("Rarity: NORMAL\nIron Ring")?;
+
+    assert!(state.delete_items(&[added, 99]).is_err());
+    assert_eq!(doc(&state)?.items.len(), 2);
+
+    state.delete_items(&[1, added])?;
+    assert_eq!(doc(&state)?.items, [] as [pob_core::build_xml::RawItem; 0]);
+    assert_eq!(doc(&state)?.item_sets[0].slots[0].item_id, 0);
+
+    state.undo()?;
+    assert_eq!(doc(&state)?.items.len(), 2);
+    Ok(())
+}
+
 fn single_item_xml(slot: &str, active: bool, body: &str) -> String {
     format!(
         r#"<PathOfBuilding>

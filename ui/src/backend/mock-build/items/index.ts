@@ -369,6 +369,7 @@ type ItemMockCommands = ReturnType<typeof createItemControlMockCommands> &
     | "clusterJewelCatalog"
     | "craftClusterJewel"
     | "deleteItem"
+    | "deleteItems"
     | "duplicatePoolItem"
     | "equipCustomItem"
     | "equipPoolItem"
@@ -388,6 +389,10 @@ function setCharacterRune(build: BuildView, slot: string, rune: string | null): 
     return { ...entry, rune };
   });
   return { ...build, character_runes };
+}
+
+function deletePoolItem(build: BuildView, itemId: number): BuildView {
+  return forgetPoolItem(build, deleteItem(build, itemId), itemId);
 }
 
 function requirePoe1Loaded(ranking: ItemRankContext): Game {
@@ -423,8 +428,15 @@ function createItemMockCommands(
       requirePoe1Loaded(ranking);
       return edit((build) => mockCraftClusterJewel(build, spec));
     },
-    deleteItem: async (itemId) =>
-      edit((build) => forgetPoolItem(build, deleteItem(build, itemId), itemId)),
+    deleteItem: async (itemId) => edit((build) => deletePoolItem(build, itemId)),
+    deleteItems: async (itemIds) =>
+      edit((build) => {
+        let next = build;
+        for (const itemId of itemIds) {
+          next = deletePoolItem(next, itemId);
+        }
+        return next;
+      }),
     duplicatePoolItem: async (itemId) => edit((build) => duplicatePoolItem(build, itemId)),
     equipCustomItem: async (slot, rawText) =>
       edit((build) => equipCustomItem(build, slot, rawText)),

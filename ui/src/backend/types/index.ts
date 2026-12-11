@@ -454,6 +454,7 @@ interface IpcClient extends TopicCommands {
   updateItemById: (itemId: number, rawText: string) => Promise<BuildView>;
   /** Deletes a build item by ID, clearing any slot or jewel socket references. */
   deleteItem: (itemId: number) => Promise<BuildView>;
+  deleteItems: (itemIds: readonly number[]) => Promise<BuildView>;
   /** Sockets a `PoE` 2 rune into `socketIndex` of `itemId`, or clears the socket with `null`. */
   setItemRune: (itemId: number, socketIndex: number, runeName: string | null) => Promise<BuildView>;
   /** Puts a rune in a rune slot of the character, or empties the slot with `null`. */

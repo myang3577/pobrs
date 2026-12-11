@@ -11,7 +11,7 @@ import type {
   Game,
   TreeJewelSocketView,
 } from "../../../backend/types";
-import type { PoolFilter, PoolSort } from "./use-pool-actions";
+import type { PoolFilter, PoolSort, SetNames } from "./use-pool-actions";
 import { AddPoolItemForm } from "./AddPoolItemForm";
 import { CardLayout } from "../card/CardLayout";
 import type { ItemEditContext } from "../ItemControls";
@@ -40,6 +40,8 @@ interface ItemPoolProps extends Omit<
   readonly game: Game;
   readonly allItems: readonly BuildItemView[];
   readonly jewelSockets: readonly TreeJewelSocketView[];
+  /** The item sets and tree specs of the build, for their names. */
+  readonly sets: SetNames;
   readonly useSecondWeaponSet?: boolean | undefined;
   readonly canEdit: boolean;
   readonly clusterCrafter?:
@@ -57,7 +59,7 @@ interface ItemPoolProps extends Omit<
   readonly onAddItem: (rawText: string) => Promise<boolean>;
   readonly onUpdateItemById: (itemId: number, rawText: string) => Promise<boolean>;
   readonly onDeleteItem: (itemId: number) => Promise<boolean>;
-  readonly onDeleteItems?: ((itemIds: readonly number[]) => Promise<boolean>) | undefined;
+  readonly onDeleteItems: (itemIds: readonly number[]) => Promise<boolean>;
   readonly onEquipPoolItem?: ((itemId: number, slot: string) => Promise<boolean>) | undefined;
   readonly onDuplicatePoolItem?: ((itemId: number) => Promise<boolean>) | undefined;
   readonly onShareItem?: ((itemId: number) => void) | undefined;
@@ -85,36 +87,6 @@ function wrapRowAction<Args extends readonly unknown[]>(
   };
 }
 
-/** Deletes the items sequentially and stops on the first failure. */
-async function deleteItems(
-  itemIds: readonly number[],
-  onDeleteItem: (itemId: number) => Promise<boolean>,
-): Promise<boolean> {
-  for (const itemId of itemIds) {
-    try {
-      // Deletes must run one at a time so an early failure halts the rest.
-      // oxlint-disable-next-line eslint/no-await-in-loop
-      if (!(await onDeleteItem(itemId))) {
-        return false;
-      }
-    } catch {
-      return false;
-    }
-  }
-  return true;
-}
-
-function deleteUnusedAction(
-  itemIds: readonly number[],
-  onDeleteItems: ItemPoolProps["onDeleteItems"],
-  onDeleteItem: ItemPoolProps["onDeleteItem"],
-): () => Promise<boolean> {
-  if (onDeleteItems !== undefined) {
-    return async () => onDeleteItems(itemIds);
-  }
-  return async () => deleteItems(itemIds, onDeleteItem);
-}
-
 function renderFilterButtons(
   filter: PoolFilter,
   onFilterChange: (filter: PoolFilter) => void,
@@ -138,7 +110,7 @@ function renderFilterButtons(
 }
 
 /**
- * Unequipped item and tree jewel pool with sort, `Delete Unused`, equip, Ctrl+click quick-equip,
+ * Unequipped item and tree jewel pool with sort, bulk delete, equip, Ctrl+click quick-equip,
  * duplicate, craft/edit, and hover preview.
  */
 function ItemPool(props: ItemPoolProps): JSX.Element {
@@ -158,14 +130,12 @@ function ItemPool(props: ItemPoolProps): JSX.Element {
         {renderFilterButtons(filter, setFilter)}
         <PoolListToolbar
           sort={sort}
-          confirmKey={unusedIds.join(",")}
-          unusedCount={unusedIds.length}
+          allIds={view.allIds}
+          unusedIds={unusedIds}
           canEdit={props.canEdit && !busy}
           onSortChange={setSort}
-          onDeleteUnused={() => {
-            void runExclusive(
-              deleteUnusedAction(unusedIds, props.onDeleteItems, props.onDeleteItem),
-            );
+          onDelete={(ids) => {
+            void runExclusive(async () => props.onDeleteItems(ids));
           }}
         />
       </div>
@@ -196,6 +166,7 @@ function ItemPool(props: ItemPoolProps): JSX.Element {
               canEdit={props.canEdit && !busy}
               confirming={actions.confirmDeleteId === item.id}
               socketedIds={socketedIds}
+              sets={props.sets}
               onHover={actions.handleHover}
               onHoverEnd={actions.handleHoverEnd}
               onEdit={actions.handleEdit}

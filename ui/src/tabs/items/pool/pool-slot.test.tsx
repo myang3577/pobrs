@@ -11,10 +11,10 @@ import {
   parseMockItemControls,
   parseMockItemCraftState,
 } from "../../../backend/mock-build/item-controls";
-import { ItemPool } from "./ItemPool";
 import { compatibleSlotsForItem } from "../../../header/item-slots";
 import { createDeferred } from "../../../testing/test-support";
 import { equipmentSlots } from "../doll/slots/equipment-slots";
+import { poolElement } from "./pool-fixture";
 import { poolPreviewSlots } from "./pool-slot";
 
 interface PoolItemSpec {
@@ -67,17 +67,13 @@ function renderPool(
   onDuplicate = vi.fn<(itemId: number) => Promise<boolean>>().mockResolvedValue(true),
 ): ReturnType<typeof render> {
   return render(
-    <ItemPool
-      game="poe1"
-      allItems={SAMPLE_POOL_ITEMS}
-      jewelSockets={EMPTY_SOCKETS}
-      canEdit={canEdit}
-      onAddItem={vi.fn<() => Promise<boolean>>().mockResolvedValue(true)}
-      onUpdateItemById={vi.fn<() => Promise<boolean>>().mockResolvedValue(true)}
-      onDeleteItem={vi.fn<() => Promise<boolean>>().mockResolvedValue(true)}
-      onEquipPoolItem={vi.fn<() => Promise<boolean>>().mockResolvedValue(true)}
-      onDuplicatePoolItem={onDuplicate}
-    />,
+    poolElement({
+      allItems: SAMPLE_POOL_ITEMS,
+      canEdit,
+      jewelSockets: EMPTY_SOCKETS,
+      onDuplicatePoolItem: onDuplicate,
+      onEquipPoolItem: vi.fn<() => Promise<boolean>>().mockResolvedValue(true),
+    }),
   );
 }
 

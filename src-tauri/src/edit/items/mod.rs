@@ -68,6 +68,10 @@ impl DesktopState {
         self.edit(|state| state.delete_item(item_id))
     }
 
+    pub(crate) fn delete_items(&self, item_ids: &[u32]) -> Result<BuildView, String> {
+        self.edit(|state| state.delete_items(item_ids))
+    }
+
     pub(crate) fn set_item_rune(
         &self,
         item_id: u32,
@@ -194,6 +198,14 @@ pub(crate) async fn delete_item(
     state: State<'_, DesktopState>,
 ) -> Result<BuildView, String> {
     run_blocking(state, move |desktop| desktop.delete_item(item_id)).await
+}
+
+#[tauri::command]
+pub(crate) async fn delete_items(
+    item_ids: Vec<u32>,
+    state: State<'_, DesktopState>,
+) -> Result<BuildView, String> {
+    run_blocking(state, move |desktop| desktop.delete_items(&item_ids)).await
 }
 
 #[tauri::command]

@@ -96,6 +96,17 @@ describe("item diff preview and pool CRUD IPC validators and mock backend", () =
     ]);
   });
 
+  it("deletes several items with one command", async () => {
+    const invoke = vi
+      .fn<(cmd: string, args?: Record<string, unknown>) => Promise<unknown>>()
+      .mockResolvedValue(demoBuild("poe1", true));
+    Object.assign(globalThis, { __TAURI_INTERNALS__: { invoke } });
+
+    await createIpcClient().deleteItems([11, 12]);
+
+    expect(invoke.mock.calls).toStrictEqual([["delete_items", { itemIds: [11, 12] }]]);
+  });
+
   it("previews equip diffs without mutating state or undo history in the mock backend", async () => {
     const client = createMockClient();
     await client.loadGameData("poe1", "/data");

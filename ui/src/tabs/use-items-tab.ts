@@ -22,6 +22,8 @@ import type { SharedItemQueries, SharedItems } from "./items/pool/shared/use-sha
 import { useMemo, useState } from "react";
 import type { BuildEdits } from "../state/use-build-edits";
 import type { CharacterLimits } from "./items/uniques/unique-filters";
+import { NO_SETS } from "./items/pool/list/set-names";
+import type { SetNames } from "./items/pool/list/set-names";
 import { equipmentSlots } from "./items/doll/slots/equipment-slots";
 import { parseGearSocketSlot } from "./items/doll/slots/gear-sockets";
 import { useAnointRankSettings } from "./items/editor-tools/crafting/anoint/anoint-rank-settings";
@@ -133,6 +135,7 @@ interface ItemsTabState {
   readonly selected: BuildView["items"][number] | undefined;
   readonly selectedBuildItem: BuildView["all_items"][number] | undefined;
   readonly selectedSlot: string;
+  readonly setNames: SetNames;
   readonly handleAffixOpenChange: (open: boolean) => void;
   readonly handleCraftOpenChange: (open: boolean) => void;
   readonly handleSelectSlot: (slot: string) => void;
@@ -184,6 +187,7 @@ function useItemsTabState(props: ItemsTabProps): ItemsTabState {
     handleCraftOpenChange: setCraftOpen,
     handleSelectSlot: setSlot,
     runes: runes.items,
+    setNames: props.build ?? NO_SETS,
     shared,
   };
 }

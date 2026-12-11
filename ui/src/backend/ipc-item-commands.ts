@@ -27,6 +27,7 @@ type ItemCommands = Pick<
   | "clusterJewelCatalog"
   | "craftClusterJewel"
   | "deleteItem"
+  | "deleteItems"
   | "duplicatePoolItem"
   | "equipCustomItem"
   | "equipPoolItem"
@@ -67,6 +68,7 @@ function createItemCommands(invoke: Invoke, edit: EditCommand): ItemCommands {
       parseItemComparisons(await invoke("compare_item", { item, slot }), "compare_item"),
     craftClusterJewel: async (spec: ClusterJewelCraftSpec) => edit("craft_cluster_jewel", { spec }),
     deleteItem: async (itemId: number) => edit("delete_item", { itemId }),
+    deleteItems: async (itemIds: readonly number[]) => edit("delete_items", { itemIds }),
     duplicatePoolItem: async (itemId: number) => edit("duplicate_pool_item", { itemId }),
     equipCustomItem: async (slot: string, rawText: string) =>
       edit("equip_custom_item", { rawText, slot }),

@@ -62,6 +62,7 @@ function ItemsTab(props: ItemsTabProps): JSX.Element {
           loaded={loaded}
           allItems={view.allItems}
           jewelSockets={build?.jewel_sockets ?? []}
+          sets={view.setNames}
           useSecondWeaponSet={build?.use_second_weapon_set ?? false}
           tree={props.tree}
           listBaseItems={listBaseItems}

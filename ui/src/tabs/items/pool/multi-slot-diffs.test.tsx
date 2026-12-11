@@ -13,7 +13,7 @@ import {
   parseMockItemControls,
   parseMockItemCraftState,
 } from "../../../backend/mock-build/item-controls";
-import { ItemPool } from "./ItemPool";
+import { poolElement } from "./pool-fixture";
 import { poolPreviewSlots } from "./pool-slot";
 
 function poolItem(raw: string, equippedSlot: string | null, id: number): BuildItemView {
@@ -118,16 +118,12 @@ describe("multi-slot hover stat diffs", () => {
 
   it("offers the abyssal sockets of equipped gear in the abyss jewel equip selector", () => {
     render(
-      <ItemPool
-        game="poe1"
-        allItems={POOL_ITEMS}
-        jewelSockets={NO_SOCKETS}
-        canEdit
-        onAddItem={vi.fn<() => Promise<boolean>>().mockResolvedValue(true)}
-        onUpdateItemById={vi.fn<() => Promise<boolean>>().mockResolvedValue(true)}
-        onDeleteItem={vi.fn<() => Promise<boolean>>().mockResolvedValue(true)}
-        onEquipPoolItem={vi.fn<() => Promise<boolean>>().mockResolvedValue(true)}
-      />,
+      poolElement({
+        allItems: POOL_ITEMS,
+        canEdit: true,
+        jewelSockets: NO_SOCKETS,
+        onEquipPoolItem: vi.fn<() => Promise<boolean>>().mockResolvedValue(true),
+      }),
     );
     const select = screen.getByLabelText<HTMLSelectElement>(
       "Equip Grim Eye — Murderous Eye Jewel to slot",

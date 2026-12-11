@@ -223,7 +223,7 @@ describe("item diff previews, swap slots, and jewel/item pool", () => {
     );
 
     fireEvent.click(within(poolSection).getByRole("button", { name: "All Items" }));
-    expect(within(poolSection).getByText("Sets: 1")).toBeInstanceOf(HTMLElement);
+    expect(within(poolSection).getByText("Sets: Default")).toBeInstanceOf(HTMLElement);
 
     fireEvent.click(
       within(poolSection).getByRole("button", { name: "Edit Doom Bite — Steel Ring" }),

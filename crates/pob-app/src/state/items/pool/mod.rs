@@ -185,24 +185,34 @@ impl AppState {
     ///
     /// Returns an error if no build is imported or no item has `item_id`.
     pub fn delete_item(&mut self, item_id: u32) -> Result<(), AppError> {
+        self.delete_items(&[item_id])
+    }
+
+    /// Deletes items as one undo step. The item sets and tree specs lose them too.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if no build is active or an item is missing. Then no item is deleted.
+    pub fn delete_items(&mut self, item_ids: &[u32]) -> Result<(), AppError> {
         self.recorded(|state| {
             let doc = state.active_build_mut()?;
-            let index = doc
-                .items
+            if let Some(missing) = item_ids
                 .iter()
-                .position(|item| item.id == item_id)
-                .ok_or_else(|| not_found(format_args!("item {item_id}")))?;
-            doc.items.remove(index);
+                .find(|id| !doc.items.iter().any(|item| item.id == **id))
+            {
+                return Err(not_found(format_args!("item {missing}")));
+            }
+            doc.items.retain(|item| !item_ids.contains(&item.id));
             for set in &mut doc.item_sets {
                 for slot in &mut set.slots {
-                    if slot.item_id == item_id {
+                    if item_ids.contains(&slot.item_id) {
                         slot.item_id = 0;
                         slot.active = false;
                     }
                 }
             }
             for spec in &mut doc.specs {
-                spec.sockets.retain(|_, socketed| *socketed != item_id);
+                spec.sockets.retain(|_, id| !item_ids.contains(id));
             }
             Ok(())
         })

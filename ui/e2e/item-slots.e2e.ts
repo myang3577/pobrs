@@ -40,3 +40,25 @@ test("shows the stat changes of a worn item and the slots of the tree", async ({
   await expect(page.getByRole("button", { name: "Head: empty" })).toBeVisible();
   await expect(page.getByRole("button", { name: /^Graft 1/u })).toBeHidden();
 });
+
+test("adds a rare template and deletes all items after a question", async ({ page }) => {
+  await openBuildOnTab(page, "Items");
+  const pool = page.getByRole("region", { name: "Item and jewel pool" });
+  await page.getByRole("button", { name: "Browse Rare Templates" }).click();
+  const rares = page.getByRole("list", { name: "Rare items" });
+  await rares
+    .getByRole("button", { name: /^Add .* to item pool$/u })
+    .first()
+    .click();
+  await expect(pool.getByRole("button", { name: "Delete All (4)" })).toBeVisible();
+
+  await pool.getByRole("button", { name: "All Items" }).click();
+  await expect(pool.getByText("Sets: Default")).toBeVisible();
+  await pool.getByRole("button", { name: "Delete All (4)" }).click();
+  await pool.getByRole("button", { name: "Delete all items in this build?" }).click();
+  await expect(pool.getByText("No matching items in pool.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Ring 1: empty" })).toBeVisible();
+
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(page.getByRole("button", { name: "Ring 1: Doom Bite — Steel Ring" })).toBeVisible();
+});

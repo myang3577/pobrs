@@ -149,6 +149,8 @@ function usePoolView(
 ): {
   readonly socketSlots: readonly string[];
   readonly actions: PoolActions;
+  /** IDs of all items of the build. */
+  readonly allIds: readonly number[];
   readonly hoverDiffs: ReturnType<typeof useItemComparisons>;
   /** Slot that Ctrl+click equips an unequipped item into. */
   readonly quickEquipSlotOf: (item: BuildItemView) => string | undefined;
@@ -177,6 +179,7 @@ function usePoolView(
   const hoverDiffs = useItemComparisons(comparedItem(canEdit, actions.hoveredItem));
   return {
     actions,
+    allIds: allItems.map((item) => item.id),
     hoverDiffs,
     quickEquipSlotOf: (item) => quickEquipSlot(item, slotContext),
     slots,
@@ -190,3 +193,4 @@ function usePoolView(
 export { usePoolView };
 export type { PoolFilter } from "./pool-slot";
 export type { PoolSort } from "./list/pool-order";
+export type { SetNames } from "./list/set-names";

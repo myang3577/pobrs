@@ -14,10 +14,10 @@ import type {
 import { useCallback, useEffect, useRef } from "react";
 
 type EditFn = (action: () => Promise<BuildView>) => Promise<boolean>;
-type EditWithErrorFn = (action: () => Promise<BuildView>) => Promise<string | undefined>;
 type RunBatchFn = (
   action: (apply: (next: BuildView) => void) => Promise<boolean>,
 ) => Promise<boolean>;
+type EditWithErrorFn = (action: () => Promise<BuildView>) => Promise<string | undefined>;
 
 interface ItemEditRunners {
   readonly edit: EditFn;
@@ -79,20 +79,6 @@ interface ItemEdits {
   readonly handleUpdateItemText: (slot: string, rawText: string) => Promise<boolean>;
 }
 
-async function deleteItemsSequentially(
-  client: IpcClient,
-  itemIds: readonly number[],
-  apply: (next: BuildView) => void,
-): Promise<boolean> {
-  for (const itemId of itemIds) {
-    // Deletes run sequentially inside one queued batch so an early failure halts the rest.
-    // oxlint-disable-next-line eslint/no-await-in-loop
-    const next = await client.deleteItem(itemId);
-    apply(next);
-  }
-  return true;
-}
-
 /** Item equip, pool, preview, variant, roll, rune, and crafting edit handlers. */
 function createItemEdits(client: IpcClient, runners: ItemEditRunners): ItemEdits {
   const { edit, editBatch, editWithError } = runners;
@@ -105,7 +91,11 @@ function createItemEdits(client: IpcClient, runners: ItemEditRunners): ItemEdits
       editWithError(async () => client.craftClusterJewel(spec)),
     handleDeleteItem: async (itemId) => edit(async () => client.deleteItem(itemId)),
     handleDeleteItems: async (itemIds) =>
-      editBatch(async (apply) => deleteItemsSequentially(client, itemIds, apply)),
+      // A batch does not run after another build replaced the build of the IDs.
+      editBatch(async (apply) => {
+        apply(await client.deleteItems(itemIds));
+        return true;
+      }),
     handleDuplicatePoolItem: async (itemId) => edit(async () => client.duplicatePoolItem(itemId)),
     handleEquipCustomItem: async (slot, rawText) =>
       edit(async () => client.equipCustomItem(slot, rawText)),
