@@ -15,11 +15,6 @@ poe1/tree/mastery/60% increased Damage with Claws against Enemies that are on Lo
 poe1/tree/mastery/Defend with 120% of Armour against Projectile Attacks / 5% more chance to Evade Melee Attacks
 poe1/tree/mastery/Dexterity's Accuracy Bonus instead grants +3 to Accuracy Rating per Dexterity
 poe1/tree/mastery/Gain 25 Life per Enemy Hit with Main Hand Claw Attacks / Gain 25 Mana per Enemy Hit with Off Hand Claw Attacks
-poe1/tree/mastery/Minions Hits have 50% chance to ignore Enemy Physical Damage Reduction
-poe1/tree/mastery/Minions Leech 1% of Damage as Life
-poe1/tree/mastery/Minions Penetrate 8% of Cursed Enemies' Elemental Resistances
-poe1/tree/mastery/Minions have +8% to all maximum Elemental Resistances
-poe1/tree/mastery/Minions have 15% reduced Life Recovery rate / Minions have 30% increased maximum Life
 poe1/tree/mastery/Off Hand Accuracy is equal to Main Hand Accuracy while wielding a Sword
 poe1/tree/mastery/Poisons you inflict deal Damage 20% Faster
 poe1/tree/mastery/Poisons you inflict on non-Poisoned Enemies deal 300% increased Damage
