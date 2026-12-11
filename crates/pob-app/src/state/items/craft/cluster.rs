@@ -151,7 +151,7 @@ fn rollable_cluster_affixes<'a>(
     jewel: &ClusterJewelDef,
     skill: &ClusterJewelSkillDef,
 ) -> Vec<(&'a ItemAffixDef, u32)> {
-    let tags = EffectiveItemTags::from_tags(cluster_tags(jewel, skill));
+    let tags = EffectiveItemTags::from_tags(Game::Poe1, cluster_tags(jewel, skill));
     data.item_affixes
         .iter()
         .filter(|affix| {

@@ -1,7 +1,7 @@
 -- Encodes item affix pools (`ModExplicit`, `ModMaster`, `ModJewel*`, `ModFlask`, `ModCharm`)
 -- and PoE 1 cluster jewel definitions (`ClusterJewels.lua`) as JSON fragments for the game data
 -- bundle, and the value rules of modifier lines (`ModScalability.lua`). Returns a function
--- `(game, src, codec, array) -> affixes_json, clusters_json, counts, scalability_json`.
+-- `(game, src, codec, array, craft_sources) -> affixes_json, clusters_json, counts, scalability_json`.
 
 local AFFIX_TYPES = {
 	Prefix = "prefix",
@@ -9,6 +9,9 @@ local AFFIX_TYPES = {
 	Corrupted = "corrupted",
 	Implicit = "implicit",
 	Enchant = "enchant",
+	Exarch = "exarch",
+	Eater = "eater",
+	Synthesis = "synthesis",
 }
 
 local POE1_MOD_SOURCES = {
@@ -73,7 +76,7 @@ end
 -- Mirrors PoE 2 `Modules/Data.lua`: Time-Lost jewel radius mods store only the granted stat and
 -- rely on load-time prefixing by `nodeType`.
 local function jewel_radius_prefix(game, source, key, mod)
-	if game ~= "poe2" or source ~= "jewel" or type(key) ~= "string" then
+	if game ~= "poe2" or (source ~= "jewel" and source ~= "emotion") or type(key) ~= "string" then
 		return nil
 	end
 	if not key:find("JewelRadius", 1, true) and not key:find("AbyssModRadiusJewel", 1, true) then
@@ -122,7 +125,9 @@ local function encode_affix(game, source, key, id, mod, codec, array)
 	local weight_keys = mod.weightKey or {}
 	local weight_vals = mod.weightVal or {}
 	local keep_elevated = game == "poe1" and source == "explicit" and is_elevated_affix(mod) and #weight_keys > 0
-	if #allowed_types == 0 and not has_positive_weight(weight_vals) and not keep_elevated then
+	-- A modifier without types and weights fits every item of its source.
+	local rollable = #weight_keys == 0 or has_positive_weight(weight_vals) or keep_elevated
+	if #allowed_types == 0 and not rollable then
 		return nil
 	end
 	local mult_keys = mod.weightMultiplierKey or {}
@@ -131,7 +136,8 @@ local function encode_affix(game, source, key, id, mod, codec, array)
 	return encode_obj({
 		{ "id", str(id) },
 		{ "affix_type", str(affix_type) },
-		{ "source", str(source) },
+		-- Jewel pools also hold the corruption implicits of jewels.
+		{ "source", str(affix_type == "corrupted" and "corrupted" or source) },
 		{ "affix_name", str(mod.affix or "") },
 		{ "lines", array(lines, str) },
 		{ "level", num(mod.level or 1) },
@@ -145,7 +151,7 @@ local function encode_affix(game, source, key, id, mod, codec, array)
 	}, str)
 end
 
-local function export_affixes(game, src, codec, array)
+local function export_affixes(game, src, codec, array, craft_sources)
 	local specs = game == "poe1" and POE1_MOD_SOURCES or POE2_MOD_SOURCES
 	local encoded = {}
 	local seen_ids = {}
@@ -169,6 +175,14 @@ local function export_affixes(game, src, codec, array)
 					encoded[#encoded + 1] = entry
 				end
 			end
+		end
+	end
+	for _, entry in ipairs(craft_sources(game, src)) do
+		local id = seen_ids[entry.id] and (entry.source .. ":" .. entry.id) or entry.id
+		local affix = encode_affix(game, entry.source, entry.key or entry.id, id, entry.mod, codec, array)
+		if affix then
+			seen_ids[id] = true
+			encoded[#encoded + 1] = affix
 		end
 	end
 	return "[\n" .. table.concat(encoded, ",\n") .. "\n]", #encoded
@@ -235,8 +249,8 @@ local function export_mod_scalability(src, codec, array)
 	return "{\n" .. table.concat(encoded, ",\n") .. "\n}"
 end
 
-return function(game, src, codec, array)
-	local affixes_json, affix_count = export_affixes(game, src, codec, array)
+return function(game, src, codec, array, craft_sources)
+	local affixes_json, affix_count = export_affixes(game, src, codec, array, craft_sources)
 	local clusters_json, cluster_count = nil, 0
 	if game == "poe1" then
 		clusters_json, cluster_count = export_cluster_jewels(src, codec, array)

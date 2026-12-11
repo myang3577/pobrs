@@ -13,6 +13,8 @@ mod cluster;
 mod cluster_tests;
 pub(super) mod identity;
 mod properties;
+mod source;
+mod special;
 #[cfg(test)]
 mod tests;
 mod text;

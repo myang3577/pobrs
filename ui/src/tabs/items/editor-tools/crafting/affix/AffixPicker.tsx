@@ -8,11 +8,10 @@ import type {
   AffixSource,
   AffixType,
   ApplyAffixRequest,
-  Game,
   ItemAffixPool,
   ItemCraftState,
 } from "../../../../../backend/types";
-import { affixCraftLockReason, useAffixPool } from "./use-affix-pool";
+import { affixCraftLockReason, canFracture, useAffixPool } from "./use-affix-pool";
 import { AffixFilterBar } from "./AffixFilterBar";
 import { AffixGroupRow } from "./AffixGroupRow";
 import { AffixPoolSummary } from "./AffixPoolSummary";
@@ -20,7 +19,6 @@ import type { JSX } from "react";
 import { useState } from "react";
 
 interface AffixPickerProps {
-  readonly game: Game;
   readonly loaded: boolean;
   readonly buildRevision: number;
   readonly itemId: number;
@@ -50,7 +48,7 @@ function buildApplyRequest(
   source: AffixSource,
   fractured: boolean,
 ): ApplyAffixRequest {
-  if (fractured && source !== "master") {
+  if (fractured && canFracture(source)) {
     return { affix_id: tierId, tag: "fractured" };
   }
   return { affix_id: tierId };
@@ -72,7 +70,7 @@ function renderAffixGroupList(input: {
 }): JSX.Element {
   const { disabled, onAdd, pool, rarity } = input;
   if (pool.groups.length === 0) {
-    return <p className="muted">No matching affixes.</p>;
+    return <p className="muted">No matching affixes. Try another source.</p>;
   }
   const activeGroups = new Set(pool.active_groups);
   return (
@@ -94,9 +92,8 @@ function renderAffixGroupList(input: {
   );
 }
 
-/** Structured Prefix, Suffix, and Crafting Bench affix pool picker inside `ItemCraftWorkbench`. */
+/** Modifier picker by crafting source inside `ItemCraftWorkbench`. */
 function AffixPicker({
-  game,
   loaded,
   buildRevision,
   itemId,
@@ -114,7 +111,6 @@ function AffixPicker({
     availableItemAffixes,
     buildRevision,
     enabled: open && lockReason === undefined,
-    game,
     itemId,
   });
 

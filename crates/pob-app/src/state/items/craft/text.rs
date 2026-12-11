@@ -306,6 +306,33 @@ impl CraftText {
         changed
     }
 
+    fn implicit_sources(&self) -> impl Iterator<Item = (&Source, &str)> {
+        self.sources
+            .iter()
+            .filter(|source| source.implicit)
+            .filter_map(|source| {
+                let index = self.index_of_original(source.lines.start)?;
+                Some((source, self.text_at(index)))
+            })
+    }
+
+    /// Item text of the lines that the implicit header counts.
+    pub(super) fn implicit_texts(&self) -> impl Iterator<Item = &str> {
+        self.implicit_sources().map(|(_, text)| text)
+    }
+
+    /// Removes the lines that the implicit header counts and that `is_target` accepts.
+    pub(super) fn remove_implicits(&mut self, is_target: impl Fn(&str) -> bool) {
+        let targets: Vec<_> = self
+            .implicit_sources()
+            .filter(|(_, text)| is_target(text))
+            .map(|(source, _)| source.lines.clone())
+            .collect();
+        for lines in targets {
+            self.remove_source(&lines);
+        }
+    }
+
     pub(super) fn insert_mod(&mut self, text: String, implicit: bool) {
         let mut position = self.mod_position(implicit);
         if self.under_header(position) {

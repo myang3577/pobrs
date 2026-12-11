@@ -99,6 +99,7 @@ const SAMPLE_POOL: ItemAffixPool = {
   max_prefixes: 3,
   max_suffixes: 3,
   prefix_count: 0,
+  sources: ["explicit", "master"],
   suffix_count: 1,
   total_groups: 3,
   truncated: false,
@@ -130,7 +131,6 @@ function renderPicker(
   function buildElement(craft?: Partial<ItemCraftState>): ReturnType<typeof AffixPicker> {
     return (
       <AffixPicker
-        game="poe1"
         loaded
         buildRevision={1}
         itemId={1}

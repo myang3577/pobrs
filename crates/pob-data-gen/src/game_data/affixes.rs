@@ -16,6 +16,12 @@ pub enum AffixType {
     Implicit,
     /// Enchantment modifier.
     Enchant,
+    /// Searing Exarch implicit modifier.
+    Exarch,
+    /// Eater of Worlds implicit modifier.
+    Eater,
+    /// Implicit modifier of a synthesised item.
+    Synthesis,
 }
 
 /// Upstream modifier table an affix originates from.
@@ -36,6 +42,30 @@ pub enum AffixSource {
     Flask,
     /// Charm modifiers (`ModCharm.lua` in `PoE` 2).
     Charm,
+    /// Essence modifiers (`Essence.lua`).
+    Essence,
+    /// Corruption implicit modifiers (`PoE` 1) or enchantments (`PoE` 2).
+    Corrupted,
+    /// Searing Exarch and Eater of Worlds implicit modifiers (`ModEldritch.lua` in `PoE` 1).
+    Eldritch,
+    /// Veiled modifiers (`ModVeiled.lua` in `PoE` 1).
+    Veiled,
+    /// Aspect skills (`BeastCraft.lua` in `PoE` 1).
+    Beastcraft,
+    /// Modifiers that only drop in the Azurite Mine (`DelveDropOnly.lua` in `PoE` 1).
+    Delve,
+    /// Modifiers that only drop in the Temple of Atzoatl (`IncursionDropOnly.lua` in `PoE` 1).
+    Incursion,
+    /// Necropolis modifiers (`ModNecropolis.lua` in `PoE` 1).
+    Necropolis,
+    /// Implicit modifiers of synthesised items (`ModSynthesis.lua` in `PoE` 1).
+    Synthesis,
+    /// Enchantments (`Enchantment*.lua` in `PoE` 1).
+    Enchantment,
+    /// Well of Souls modifiers (`ModVeiled.lua` in `PoE` 2).
+    Desecrated,
+    /// Liquid Emotion modifiers (`LiquidEmotions.lua` in `PoE` 2).
+    Emotion,
 }
 
 /// One tier of a rollable or craftable item affix.
@@ -67,7 +97,8 @@ pub struct ItemAffixDef {
     /// Percent weight multipliers corresponding positionally to [`Self::weight_multiplier_keys`].
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub weight_multiplier_vals: Vec<u32>,
-    /// Item classes allowed for crafting-bench modifiers (`ModMaster.lua`).
+    /// Item types that allow the modifier, for sources without spawn weights: an item type, a
+    /// `<type>: <sub type>` pair, or a base name.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub allowed_types: Vec<String>,
 }
