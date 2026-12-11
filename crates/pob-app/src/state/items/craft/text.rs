@@ -29,6 +29,7 @@ pub(super) struct CraftText {
     sources: Vec<Source>,
     next_source_index: usize,
     pub(super) identity: Identity,
+    pub(super) enchant_limit: usize,
     pub(super) properties: ItemCraftState,
 }
 
@@ -70,6 +71,7 @@ impl CraftText {
             .filter_map(|line| anointed_node(&line.text))
             .map(str::to_owned)
             .collect();
+        let enchant_limit = parsed.enchant_limit;
         let properties = parsed.state(game, &identity, &raw.text, mods, anoints, data);
         let next_source_index = lines.len();
         let mut editor = Self {
@@ -77,6 +79,7 @@ impl CraftText {
             sources,
             next_source_index,
             identity,
+            enchant_limit,
             properties,
         };
         editor.properties.foulborn = editor.foulborn_mods(data);

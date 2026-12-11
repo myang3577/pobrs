@@ -1,6 +1,7 @@
 //! Item crafting edits: properties, identity, modifiers, and advanced copy headers.
 
 mod advanced_copy;
+mod anoint;
 mod foulborn;
 mod identity;
 mod round_trip;

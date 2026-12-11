@@ -10,7 +10,8 @@ use pob_poe2::item::{CATALYSTS, Item, ItemState};
 
 use super::super::is_variant_line;
 use super::super::reader::ItemReader;
-use super::identity::{Identity, variant_base_lines};
+use super::anoint::{enchant_limit, instill_limit, item_can_anoint};
+use super::identity::{Identity, item_class_from_text, variant_base_lines};
 use super::text::CraftText;
 use super::{ItemCraftPatch, ItemCraftState, TaggedModLine, compute_capabilities, invalid};
 use crate::AppError;
@@ -42,6 +43,7 @@ pub(super) struct Source {
 pub(super) struct ParsedProperties {
     pub(super) rarity: String,
     pub(super) base_name: Option<String>,
+    pub(super) enchant_limit: usize,
     quality: Option<u32>,
     corrupted: bool,
     twice_corrupted: bool,
@@ -55,6 +57,18 @@ pub(super) struct ParsedProperties {
 
 impl ParsedProperties {
     pub(super) fn poe1(item: ParsedItem) -> Self {
+        let enchant_limit = enchant_limit(
+            [
+                &item.enchants,
+                &item.implicit_mods,
+                &item.explicit_mods,
+                &item.scourge_mods,
+                &item.crucible_mods,
+            ]
+            .into_iter()
+            .flatten()
+            .map(|line| line.text.as_str()),
+        );
         let catalyst = item
             .catalyst
             .and_then(|id| id.checked_sub(1))
@@ -71,6 +85,7 @@ impl ParsedProperties {
         Self {
             rarity: format!("{:?}", item.rarity).to_ascii_uppercase(),
             base_name: item.base_name,
+            enchant_limit,
             quality: item.quality.and_then(|quality| u32::try_from(quality).ok()),
             corrupted: item.corrupted,
             twice_corrupted: false,
@@ -92,6 +107,7 @@ impl ParsedProperties {
     )]
     pub(super) fn poe2(item: Item, data: Option<&GameDataBundle>) -> Self {
         let catalyst = item.catalyst.map(|id| CATALYSTS[id]);
+        let enchant_limit = instill_limit(&item);
         let quality = item
             .quality
             .filter(|&quality| (0.0..=f64::from(u32::MAX)).contains(&quality))
@@ -103,6 +119,7 @@ impl ParsedProperties {
         Self {
             rarity: format!("{:?}", item.rarity).to_ascii_uppercase(),
             base_name,
+            enchant_limit,
             quality,
             corrupted: item.states.contains(&ItemState::Corrupted),
             twice_corrupted: item.states.contains(&ItemState::DoubleCorrupted),
@@ -138,6 +155,16 @@ impl ParsedProperties {
             format_socket_counts(self.rune_sockets, 0)
         };
         let capabilities = compute_capabilities(game, &identity.base, text, &sockets, &mods, data);
+        let can_anoint = item_can_anoint(
+            game,
+            &identity.base,
+            item_class_from_text(text),
+            text,
+            &mods,
+            data,
+            false,
+        );
+        let anoint_slots = if can_anoint { self.enchant_limit } else { 0 };
         ItemCraftState {
             rarity: self.rarity,
             name: identity.name.clone(),
@@ -153,7 +180,7 @@ impl ParsedProperties {
             influences: self.influences,
             synthesised: game == Game::Poe1 && (self.synthesised || identity.synthesised_prefix),
             sockets,
-            anoint_slots: capabilities.anoint_slots,
+            anoint_slots,
             foulborn: Vec::new(),
             cluster: None,
             can_catalyst: capabilities.can_catalyst,

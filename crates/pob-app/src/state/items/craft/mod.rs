@@ -28,8 +28,8 @@ pub use cluster::{
 };
 
 pub use anoint::AnointPatch;
+use anoint::checked_notable;
 pub(in crate::state) use anoint::rewrite_item_anoint;
-use anoint::{checked_notable, enchant_limit, item_can_anoint};
 pub use foulborn::{FoulbornMod, FoulbornPatch};
 use pob_core::Game;
 use pob_core::build_xml::RawItem;
@@ -156,7 +156,6 @@ pub struct ItemCraftState {
 
 /// Capabilities derived from an item's base, class, and modifier lines.
 pub(super) struct CraftCapabilities {
-    pub(super) anoint_slots: usize,
     pub(super) can_catalyst: bool,
     pub(super) can_influence: bool,
     pub(super) can_socket: bool,
@@ -210,12 +209,6 @@ pub(super) fn compute_capabilities(
     let item_class = item_class_from_text(raw_text);
     let base = data.and_then(|bundle| resolve_base(base_name, bundle));
     let item_type = resolve_item_type(game, base_name, item_class, raw_text, data);
-    let anoint_slots = if item_can_anoint(game, base_name, item_class, raw_text, mods, data, false)
-    {
-        enchant_limit(mods)
-    } else {
-        0
-    };
     let can_catalyst = match game {
         Game::Poe1 => matches!(item_type.as_deref(), Some("Ring" | "Amulet" | "Belt")),
         Game::Poe2 => takes_poe2_catalyst(item_type.as_deref(), raw_text),
@@ -227,7 +220,6 @@ pub(super) fn compute_capabilities(
         );
     let can_socket = item_can_socket(base_name, sockets, item_type.as_deref(), base, mods);
     CraftCapabilities {
-        anoint_slots,
         can_catalyst,
         can_influence,
         can_socket,

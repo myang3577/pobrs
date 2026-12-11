@@ -10,7 +10,7 @@ use super::identity::{resolve_base, resolve_item_type};
 use super::text::CraftText;
 use super::{ItemCraftPatch, TaggedModLine, checked_text, contains_word, invalid};
 use crate::AppError;
-use pob_poe2::item::parse_mod_line;
+use pob_poe2::item::{Item, LineFlag, parse_mod_line};
 
 /// A change of one anoint of an item.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -77,7 +77,7 @@ pub(super) fn item_can_anoint(
 }
 
 /// Number of enchantments that the modifiers of an item allow (`Item.lua:1232-1242`).
-pub(super) fn enchant_limit(mods: &[TaggedModLine]) -> usize {
+pub(super) fn enchant_limit<'a>(lines: impl Iterator<Item = &'a str>) -> usize {
     let limit = |text: &str| match text.to_ascii_lowercase().as_str() {
         "can have a second enchantment modifier"
         | "can have 1 additional enchantment modifiers" => 2,
@@ -85,7 +85,28 @@ pub(super) fn enchant_limit(mods: &[TaggedModLine]) -> usize {
         "can have 3 additional enchantment modifiers" => 4,
         _ => 1,
     };
-    mods.iter().map(|line| limit(&line.text)).max().unwrap_or(1)
+    lines.map(limit).max().unwrap_or(1)
+}
+
+/// Number of instills that the selected item variant allows (`Item.lua:1286-1295`).
+pub(super) fn instill_limit(item: &Item) -> usize {
+    [
+        &item.enchant_lines,
+        &item.implicit_lines,
+        &item.explicit_lines,
+    ]
+    .into_iter()
+    .flatten()
+    .filter(|line| !line.has(LineFlag::Disabled) && item.is_line_active(line))
+    .map(|line| match line.line.to_ascii_lowercase().as_str() {
+        "can have 1 additional instilled modifier"
+        | "can have an additional instilled modifier" => 2,
+        "can have 2 additional instilled modifiers" => 3,
+        "can have 3 additional instilled modifiers" => 4,
+        _ => 1,
+    })
+    .max()
+    .unwrap_or(1)
 }
 
 pub(super) fn anointed_node(text: &str) -> Option<&str> {
@@ -164,7 +185,7 @@ pub(super) fn checked_notable<'a>(
         data,
         patch.base_name.is_some(),
     );
-    if !can_anoint || anoint.slot >= enchant_limit(mods) {
+    if !can_anoint || anoint.slot >= editor.enchant_limit {
         return Err(invalid(format!(
             "this item has no anoint {}",
             anoint.slot + 1
