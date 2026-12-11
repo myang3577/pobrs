@@ -1,7 +1,9 @@
 //! Damage taken, resistance, ailment, and mine modifiers, plus skill-specific aura modifiers.
 
 use pob_core::mod_db::ModType::{Base, Flag, Inc, List, More};
-use pob_core::mod_db::{KeywordFlags, Mod, ModFlags, ModTag, ModValue, MultiplierTag};
+use pob_core::mod_db::{
+    KeywordFlags, Mod, ModFlags, ModTag, ModValue, MultiplierTag, SkillNameTag,
+};
 
 use crate::support::{assert_mod, parse_complete};
 
@@ -281,6 +283,14 @@ fn mines_detonated_recently_multiplier_with_total_limit() {
     }
 }
 
+fn skill(name: &str) -> ModTag {
+    ModTag::SkillName(SkillNameTag {
+        skill_names: vec![name.to_owned()],
+        include_transfigured: true,
+        ..SkillNameTag::default()
+    })
+}
+
 #[test]
 fn skill_specific_mana_reservation_efficiency() {
     let inc = assert_mod(
@@ -289,7 +299,7 @@ fn skill_specific_mana_reservation_efficiency() {
         Inc,
         32.0,
     );
-    assert_eq!(inc.tags, [ModTag::skill_name(&["hatred"])]);
+    assert_eq!(inc.tags, [skill("Hatred")]);
 
     let red = assert_mod(
         "Herald of Agony has 80% reduced Mana Reservation Efficiency",
@@ -297,7 +307,7 @@ fn skill_specific_mana_reservation_efficiency() {
         Inc,
         -80.0,
     );
-    assert_eq!(red.tags, [ModTag::skill_name(&["herald of agony"])]);
+    assert_eq!(red.tags, [skill("Herald of Agony")]);
 }
 
 #[test]
@@ -320,21 +330,21 @@ fn zealotry_critical_strike_elemental_penetration() {
 #[test]
 fn enemies_ignited_or_chilled_have_reduced_elemental_resistances()
 -> Result<(), Box<dyn std::error::Error>> {
-    let inner = parse_single_enemy_mod(
+    let afflicted = ModTag::ActorConditionList {
+        actor: "enemy".to_owned(),
+        var_list: vec!["Ignited".to_owned(), "Chilled".to_owned()],
+        neg: false,
+    };
+    let inner = parse_enemy_mod(
         "Enemies Ignited or Chilled by you have -5% to Elemental Resistances",
+        &[afflicted],
     )?;
     assert_eq!(
         (inner.name.as_str(), inner.mod_type),
         ("ElementalResist", Base)
     );
     assert_eq!(inner.value.as_number(), Some(-5.0));
-    assert_eq!(
-        inner.tags,
-        [ModTag::ConditionList {
-            var_list: vec!["Ignited".to_owned(), "Chilled".to_owned()],
-            neg: false,
-        }]
-    );
+    assert_eq!(inner.tags, []);
     Ok(())
 }
 

@@ -285,22 +285,33 @@ pub(super) fn apply_named_buffs(env: &mut Env<'_>, out: &mut Poe1CalcOutput) {
     apply_consecrated_ground(env);
 }
 
-/// Applies player and enemy Consecrated Ground effects (`CalcPerform.lua:820,3243,3773`).
-fn apply_consecrated_ground(env: &mut Env<'_>) {
+fn consecrated_ground_effect(env: &Env<'_>) -> f64 {
+    let names = ["ConsecratedGroundEffect"];
+    1.0 + env.db.sum(ModType::Inc, &names, &EvalConfig::default()) / 100.0
+}
+
+/// Consecrated Ground under the enemy (`CalcPerform.lua:3773`).
+pub(super) fn consecrated_ground_on_enemy(env: &mut Env<'_>) {
     let cfg = EvalConfig::default();
-    let effect = 1.0 + env.db.sum(ModType::Inc, &["ConsecratedGroundEffect"], &cfg) / 100.0;
-    let source = "Consecrated Ground";
-    if env.enemy_db.get_condition("OnConsecratedGround", &cfg) {
-        let taken = env
-            .enemy_db
-            .sum(ModType::Inc, &["DamageTakenConsecratedGround"], &cfg);
-        env.enemy_db.add_mod(
-            Mod::number("DamageTaken", ModType::Inc, (taken * effect).floor()).with_source(source),
-        );
+    if !env.enemy_db.get_condition("OnConsecratedGround", &cfg) {
+        return;
     }
+    let taken = env
+        .enemy_db
+        .sum(ModType::Inc, &["DamageTakenConsecratedGround"], &cfg);
+    let taken = (taken * consecrated_ground_effect(env)).floor();
+    env.enemy_db
+        .add_mod(Mod::number("DamageTaken", ModType::Inc, taken).with_source("Consecrated Ground"));
+}
+
+/// Consecrated Ground under the player (`CalcPerform.lua:820,3243`).
+fn apply_consecrated_ground(env: &mut Env<'_>) {
     if !has_condition(env, "OnConsecratedGround") {
         return;
     }
+    let cfg = EvalConfig::default();
+    let effect = consecrated_ground_effect(env);
+    let source = "Consecrated Ground";
     let accuracy = env
         .db
         .sum(ModType::Inc, &["ConsecratedGroundAlsoAccuracy"], &cfg);

@@ -50,10 +50,10 @@ pub(in super::super) fn calculate(
     action_speed: f64,
     out: &mut Poe1CalcOutput,
 ) -> Option<f64> {
-    if !skill.has_type("SummonsTotem") {
+    if !skill.has_flag("totem") {
         return None;
     }
-    let is_ballista = skill.has_base_flag("ballista");
+    let is_ballista = skill.has_flag("ballista");
     let time_stat = if is_ballista {
         "BallistaPlacementTime"
     } else {
@@ -101,7 +101,7 @@ pub(in super::super) fn apply_fire_once(
     speed: f64,
     out: &mut Poe1CalcOutput,
 ) {
-    if skill.has_type("SummonsTotem") && skill_data_flag(db, cfg, "totemFireOnce") && speed > 0.0 {
+    if skill.has_flag("totem") && skill_data_flag(db, cfg, "totemFireOnce") && speed > 0.0 {
         let hit_time = 1.0 / speed + out.stat("TotemPlacementTime");
         if hit_time > 0.0 {
             out.set("HitTime", hit_time);

@@ -1,0 +1,101 @@
+//! Effects of support gems that change how a skill is used.
+
+use pob_data_gen::game_data::GameDataBundle;
+use serde_json::{Value, json};
+
+use super::{base_mod, bundle_with, calculate};
+use crate::TestResult;
+use crate::calc::fixtures::{START_NODE, assert_close, eval_bundle, rusted_sword};
+use crate::{Spec, data};
+
+/// The test attack with the modifiers of a support.
+fn attack_with(mods: &[Value]) -> Result<GameDataBundle, Box<dyn std::error::Error>> {
+    let mut bundle = data()?;
+    let strike = bundle
+        .skills
+        .iter_mut()
+        .find(|skill| skill.id == "TestStrike")
+        .ok_or("missing TestStrike")?;
+    strike.base_mods = serde_json::from_value(json!(mods))?;
+    Ok(bundle)
+}
+
+fn attack_stat(
+    bundle: &GameDataBundle,
+    stat: &str,
+    config: &[&str],
+) -> Result<f64, Box<dyn std::error::Error>> {
+    let gear = rusted_sword();
+    let spec = Spec {
+        gear: &gear,
+        skill: true,
+        config,
+        ..Spec::default()
+    };
+    Ok(eval_bundle(&spec, &[START_NODE], bundle)?.stat(stat))
+}
+
+#[test]
+fn one_of_three_hits_is_a_ruthless_blow() -> TestResult {
+    let bundle = attack_with(&[
+        base_mod("RuthlessBlowMaxCount", "BASE", &json!(3)),
+        base_mod("RuthlessBlowHitMultiplier", "BASE", &json!(100)),
+    ])?;
+    let plain = attack_stat(&data()?, "TotalDPS", &[])?;
+    let average = attack_stat(&bundle, "TotalDPS", &[])?;
+    assert!((average / plain - 1.33).abs() < 1e-6);
+    // The config can show only the ruthless blows, which are a third of the hits.
+    let maximum = [r#"<Input name="ruthlessSupportMode" string="MAX"/>"#];
+    let only = attack_stat(&bundle, "TotalDPS", &maximum)?;
+    assert!((only / plain - 2.0 / 3.0).abs() < 1e-6);
+    Ok(())
+}
+
+#[test]
+fn momentum_uses_the_average_stacks_unless_the_config_has_a_number() -> TestResult {
+    let mut speed = base_mod("Speed", "INC", &json!(5));
+    speed["tags"] = json!([{ "type": "Multiplier", "var": "MomentumStacks" }]);
+    let bundle = attack_with(&[
+        base_mod("SupportedByMomentum", "FLAG", &json!(true)),
+        base_mod("MomentumStacksMax", "BASE", &json!(9)),
+        base_mod("MomentumStacksExtra", "BASE", &json!(1)),
+        speed,
+    ])?;
+    // (9 + 1) / 2 stacks give 25% increased speed.
+    assert_close(attack_stat(&bundle, "Speed", &[])?, 1.5 * 1.25);
+    let stacks = [r#"<Input name="MomentumStacks" number="2"/>"#];
+    assert_close(attack_stat(&bundle, "Speed", &stacks)?, 1.5 * 1.1);
+    Ok(())
+}
+
+#[test]
+fn unleash_repeats_the_spell_with_its_seals() -> TestResult {
+    let bundle = bundle_with("SealSpell", |skill| {
+        skill["skill_types"] = json!(["Spell", "Damage", "CanRapidFire"]);
+        skill["base_mods"] = json!([
+            base_mod("HasSeals", "FLAG", &json!(true)),
+            base_mod("SealGainFrequency", "BASE", &json!(2)),
+            base_mod("SealCount", "BASE", &json!(3)),
+            base_mod("SealRepeatPenalty", "MORE", &json!(-50)),
+        ]);
+    })?;
+    let out = calculate(&bundle, "SealSpell", 1)?;
+    assert_eq!(out.stat("AverageBurstHits"), 3.0);
+    assert_close(out.stat("TimeMaxSeals"), 6.0);
+    assert_close(out.stat("AverageBurstDamage"), 10.0 + 2.0 * 5.0);
+    assert_close(out.stat("TotalDPS"), 10.0 * (1.0 + 0.5 / 1.1 * 0.5));
+    Ok(())
+}
+
+#[test]
+fn the_last_repeat_can_have_double_damage_chance() -> TestResult {
+    let bundle = bundle_with("EchoSpell", |skill| {
+        skill["base_mods"] = json!([
+            base_mod("RepeatCount", "BASE", &json!(1)),
+            base_mod("RepeatFinalDoubleDamageChance", "BASE", &json!(20)),
+        ]);
+    })?;
+    let out = calculate(&bundle, "EchoSpell", 1)?;
+    assert_close(out.stat("DoubleDamageChance"), 10.0);
+    Ok(())
+}

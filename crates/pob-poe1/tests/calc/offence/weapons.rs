@@ -6,9 +6,31 @@ use serde_json::json;
 use crate::{Gear, Spec, TestResult, build_xml, constants, data, item, run, tree};
 
 use crate::calc::fixtures::{
-    START_NODE, SkillSpec, add_skill, assert_close, bundle_with_types, check_near, eval_bundle,
-    test_attack_skill,
+    START_NODE, assert_close, bundle_with_types, check_near, eval_bundle, test_attack_skill,
 };
+
+#[test]
+fn damage_in_one_hand_is_local_to_the_weapon_in_that_hand() -> TestResult {
+    let average = |lines: &[&str]| -> Result<f64, Box<dyn std::error::Error>> {
+        let gear = [Gear {
+            slot: "Weapon 1",
+            text: item("Rusted Sword", lines),
+        }];
+        let spec = Spec {
+            gear: &gear,
+            skill: true,
+            ..Spec::default()
+        };
+        Ok(run(&spec, &[START_NODE])?.stat("AverageDamage"))
+    };
+    let increased = "100% increased Physical Damage";
+    let local = average(&["Adds 100 to 100 Physical Damage", increased])?;
+    let main_hand = average(&["Adds 100 to 100 Physical Damage in Main Hand", increased])?;
+    assert_eq!(main_hand, local);
+    let off_hand = average(&["Adds 100 to 100 Physical Damage in Off Hand", increased])?;
+    assert_eq!(off_hand, average(&[increased])?);
+    Ok(())
+}
 
 #[test]
 fn dual_wield_burst_damage_uses_the_off_hand_average() -> TestResult {
@@ -60,6 +82,7 @@ fn bow_mastery_converts_projectile_speed_to_bow_hit_damage() -> TestResult {
         .find(|s| s.id == "TestStrike")
         .ok_or("missing attack")?;
     shot.skill_types.retain(|kind| kind != "Melee");
+    shot.stat_sets[0].base_flags.retain(|flag| flag != "melee");
     let mut bow = bundle
         .bases
         .iter()
@@ -268,6 +291,14 @@ fn bundle_with_claw(
         if skill["id"] == "TestStrike" {
             let types = skill["skill_types"].as_array_mut().ok_or("skill_types")?;
             types.extend(extra_types.iter().map(|name| json!(name)));
+            let flags = skill["stat_sets"][0]["base_flags"]
+                .as_array_mut()
+                .ok_or("base_flags")?;
+            flags.extend(
+                crate::skill_flags(extra_types)
+                    .iter()
+                    .map(|name| json!(name)),
+            );
         }
     }
     Ok(serde_json::from_value(bundle_val)?)
@@ -398,96 +429,6 @@ fn weapon_range_takes_minimum_across_dual_wielded_hands() -> TestResult {
     // min(100, 11, 9) + 2 = 11.
     check_near(out.stat("WeaponRange"), 11.0);
     check_near(out.stat("WeaponRangeMetre"), 1.1);
-    Ok(())
-}
-
-/// A buff skill that sets `DisableWeapons`, as Manifested Dancing Dervishes do.
-fn weapon_disabler_bundle()
--> Result<pob_data_gen::game_data::GameDataBundle, Box<dyn std::error::Error>> {
-    let mut bundle = data()?;
-    add_skill(
-        &mut bundle,
-        &SkillSpec {
-            id: "WeaponDisabler",
-            is_support: false,
-            types: &["Buff", "Spell"],
-            req: &[],
-            add: &[],
-            excl: &[],
-            stat_key: "disable_weapons_stat",
-            vals: [1.0, 1.0],
-            mod_name: "DisableWeapons",
-            mod_type: "FLAG",
-            mod_val: json!(true),
-            kw_flags: 0,
-            tags: json!([{"type": "GlobalEffect", "effectType": "Buff"}]),
-        },
-    )?;
-    Ok(bundle)
-}
-
-#[test]
-fn disable_weapons_buff_switches_attacks_to_the_unarmed_base() -> TestResult {
-    let bundle = weapon_disabler_bundle()?;
-    let consts = constants()?;
-    let gear = [Gear {
-        slot: "Weapon 1",
-        text: item("Rusted Sword", &["Quality: 0", "Physical Damage: 15"]),
-    }];
-    let disabler = "<Skill enabled=\"true\" slot=\"\"><Gem nameSpec=\"WeaponDisabler\" \
-                    level=\"1\" quality=\"0\" enabled=\"true\" count=\"1\"/></Skill>";
-    let eval = |groups: &str| {
-        crate::calc::fixtures::eval_main(
-            &bundle,
-            &consts,
-            &Spec {
-                gear: &gear,
-                skill: true,
-                groups,
-                ..Spec::default()
-            },
-            &[START_NODE],
-        )
-    };
-    let armed = eval("")?;
-    assert_eq!(armed.stat("PreEffectiveCritChance"), 5.0);
-    // Unarmed attacks have no base critical strike chance and the class unarmed attack rate.
-    let unarmed = eval(disabler)?;
-    assert_eq!(unarmed.stat("PreEffectiveCritChance"), 0.0);
-    assert_eq!(unarmed.stat("Speed"), 1.2);
-    Ok(())
-}
-
-#[test]
-fn disable_weapons_buff_sets_unarmed_and_unencumbered_conditions() -> TestResult {
-    let bundle = weapon_disabler_bundle()?;
-    let consts = constants()?;
-    let disabler = "<Skill enabled=\"true\" slot=\"\"><Gem nameSpec=\"WeaponDisabler\" \
-                    level=\"1\" quality=\"0\" enabled=\"true\" count=\"1\"/></Skill>";
-    let damage = |lines: &'static [&'static str]| {
-        let node = crate::Node(2, "Bare", "notable", lines);
-        crate::calc::fixtures::eval_main(
-            &bundle,
-            &consts,
-            &Spec {
-                skill: true,
-                groups: disabler,
-                nodes: &[2],
-                ..Spec::default()
-            },
-            &[START_NODE, node],
-        )
-        .map(|out| out.stat("AverageDamage"))
-    };
-    let plain = damage(&[])?;
-    assert_eq!(
-        damage(&["100% increased Damage while Unarmed"])?,
-        plain * 2.0
-    );
-    assert_eq!(
-        damage(&["100% increased Damage while Unencumbered"])?,
-        plain * 2.0
-    );
     Ok(())
 }
 

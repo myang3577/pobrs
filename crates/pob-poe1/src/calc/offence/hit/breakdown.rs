@@ -9,6 +9,7 @@ use super::super::damage::{self, DamageCalc, TYPE_FLAGS};
 use super::super::skill::MainSkill;
 use super::hit_pass::HitAccuracy;
 use crate::calc::breakdown::item_source;
+use crate::calc::modlib::skill_data_num;
 use crate::calc::output::Poe1CalcOutput;
 use crate::calc::setup::Env;
 use crate::calc::weapon::DAMAGE_TYPES;
@@ -116,10 +117,10 @@ fn speed(
     cfg: &EvalConfig,
 ) {
     let primary = b.stat_key == "Speed" && !skill.is_off_hand();
-    if skill.has_type("RemoteMined") {
+    if skill.has_flag("mine") {
         mine_speed(b, db, cfg, primary);
     } else {
-        let time = skill.base_time(env);
+        let time = skill.base_time(db, cfg);
         if time > 0.0 {
             let source = skill_source(env, skill);
             if primary {
@@ -137,7 +138,7 @@ fn speed(
         );
     }
     b.add_scaling_entries(db, &["CooldownRecovery"], cfg);
-    if !skill.is_ground_skill() && !skill.has_type("Triggered") || skill.has_type("RemoteMined") {
+    if !skill.is_ground_skill() && !skill.has_type("Triggered") || skill.has_flag("mine") {
         let global = EvalConfig::default();
         for name in ["TemporalChainsActionSpeed", "ActionSpeed"] {
             b.add_entries(&env.db, ModType::Inc, &[name], &global);
@@ -202,11 +203,7 @@ fn crit_chance(
     let primary = b.stat_key == "CritChance" && !skill.is_off_hand();
     let enemy_cfg = EvalConfig::default();
     if primary {
-        b.add_base(
-            "CritChance",
-            skill.base_crit(env),
-            &skill_source(env, skill),
-        );
+        b.add_base("CritChance", skill.base_crit(), &skill_source(env, skill));
         b.add_query(db, ModType::Override, &["CritChance"], cfg);
     } else {
         b.add_entries(db, ModType::Override, &["CritChance"], cfg);
@@ -322,16 +319,10 @@ fn capture_base_damage(
     let mult = skill
         .level
         .and_then(|level| level.base_multiplier)
+        .or_else(|| skill_data_num(db, cfg, "baseMultiplier"))
         .unwrap_or(1.0);
     for (index, name) in DAMAGE_TYPES.iter().enumerate() {
-        let (min, max) = if skill.is_attack() {
-            skill
-                .weapon
-                .as_ref()
-                .map_or((0.0, 0.0), |w| w.damage[index])
-        } else {
-            damage::spell_base(skill, env, name)
-        };
+        let (min, max) = damage::source_range(skill, db, cfg, index);
         let inherent = f64::midpoint(min, max) * mult;
         b.add_base_entry(&format!("{name}Damage"), inherent, &source);
         if !skill.is_off_hand() {

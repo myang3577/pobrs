@@ -94,7 +94,7 @@ fn named_buffs_onslaught_flag_and_arcane_surge_damage() -> TestResult {
         &SkillSpec::spell(
             "BuffCarrier",
             "spell_minimum_base_fire_damage",
-            [100.0, 100.0],
+            [200.0, 200.0],
             "FireMin",
         ),
     )?;
@@ -102,7 +102,7 @@ fn named_buffs_onslaught_flag_and_arcane_surge_damage() -> TestResult {
     let ss = &mut carrier.stat_sets[0];
     ss.stat_keys.push("grant_onslaught".to_owned());
     ss.levels[0].stat_interpolation = vec![1, 1];
-    ss.levels[0].values = vec![100.0, 1.0];
+    ss.levels[0].values = vec![200.0, 1.0];
     let global_db = json!([{"type": "GlobalEffect", "effectType": "GlobalDB"}]);
     ss.stat_map.insert(
         "grant_onslaught".to_owned(),

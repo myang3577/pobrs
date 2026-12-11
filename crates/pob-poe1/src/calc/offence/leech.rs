@@ -5,7 +5,7 @@ use pob_core::mod_db::{EvalConfig, ModStore, ModType};
 use super::skill::MainSkill;
 use super::timing;
 use crate::calc::{
-    modlib::modifier,
+    modlib::{modifier, skill_data_num},
     output::Poe1CalcOutput,
     setup::Env,
     weapon::{DAMAGE_TYPES, is_elemental},
@@ -156,6 +156,8 @@ impl Leech<'_> {
             if self.blocked(&cfg, r) {
                 continue;
             }
+            let per_use = format!("{}LeechPerUse", r.name.to_lowercase());
+            totals[i] = skill_data_num(self.db, &self.cfg, &per_use).unwrap_or(0.0);
             for kind in DAMAGE_TYPES {
                 let percent = self.percent(&cfg, r, kind);
                 if percent > 0.0 {
@@ -274,7 +276,7 @@ fn hand_stats(env: &Env<'_>, hand: &Hand<'_>, out: &Poe1CalcOutput) -> Poe1CalcO
     };
     let hit_rate = hit.stat("HitChance") / 100.0
         * timing::hit_rate(out)
-        * timing::dps_multiplier(hand.skill, hand.db, hand.cfg);
+        * timing::dps_multiplier(hand.db, hand.cfg);
     let (mut amounts, ghost_life) = leech.leech_per_use();
     let mut stats = Poe1CalcOutput::default();
     let mut instant = [0.0; 3];
@@ -363,6 +365,15 @@ pub(super) fn calculate(
     }
     out.stats.extend(stats.stats);
     finish(main.db, &mut rates, out);
+}
+
+/// Sets the recovery from leech and on hit for each hit of a skill that shows its average damage.
+pub(super) fn set_gain_per_hit(out: &mut Poe1CalcOutput) {
+    for r in &RESOURCES {
+        let n = r.name;
+        let gain = out.stat(&format!("{n}LeechPerHit")) + out.stat(&format!("{n}OnHit"));
+        out.set(&format!("{n}LeechGainPerHit"), gain);
+    }
 }
 
 /// Applies Immortal Ambition and the instant-only life leech, then sets the final leech rates.

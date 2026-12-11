@@ -1,8 +1,8 @@
-//! Equipment condition lines: magic rings and socket colour quality.
+//! Equipment lines: magic rings, socket colour, and grants per item quality.
 
 use pob_core::mod_db::{ModTag, ModType};
 
-use crate::support::single;
+use crate::support::{assert_mod, single};
 
 #[test]
 fn magic_ring_crit_line_needs_a_magic_ring_in_the_left_slot() {
@@ -27,4 +27,32 @@ fn ring_slot_prefix_limits_the_line_to_that_ring() {
     let right = single("Right ring slot: +250 to maximum Mana");
     assert_eq!(right.name, "Mana");
     assert!(right.tags.contains(&ModTag::SlotNumber { num: 2 }));
+}
+
+#[test]
+fn attribute_grants_per_quality_scale_with_item_quality() {
+    for (stat, name) in [
+        ("Strength", "Str"),
+        ("Dexterity", "Dex"),
+        ("Intelligence", "Int"),
+        ("maximum Life", "Life"),
+        ("maximum Mana", "Mana"),
+    ] {
+        let line = format!("Grants +1 to {stat} per 2% Quality");
+        let m = assert_mod(&line, name, ModType::Base, 1.0);
+        assert!(m.tags.iter().any(|t| matches!(
+            t,
+            ModTag::Multiplier(tag) if tag.var == "QualityOn{SlotName}" && tag.div == Some(2.0)
+        )));
+    }
+}
+
+#[test]
+fn resistance_grants_per_quality_scale_with_item_quality() {
+    assert_mod(
+        "Grants +2% to Fire Resistance per 4% Quality",
+        "FireResist",
+        ModType::Base,
+        2.0,
+    );
 }

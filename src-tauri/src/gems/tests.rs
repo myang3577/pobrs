@@ -79,14 +79,14 @@ pub(crate) fn skill(id: &str, damage: f64, support_more: Option<f64>) -> serde_j
     let stat_set = json!({"base_flags": [], "stat_keys": keys, "stat_map": stat_map, "constant_stats": [],
                           "levels": [{"stat_interpolation": [], "level": 1, "values": values}], "label": null,
                           "base_effectiveness": null, "incremental_effectiveness": null});
-    json!({
+    pob_fixtures::complete_skill(json!({
         "quality_stats": [], "alt_quality_stats": [],
-        "id": id, "name": id, "is_support": is_support, "cast_time": 1.0, "part_count": 0,
+        "id": id, "name": id, "is_support": is_support, "cast_time": 1.0,
         "skill_types": if is_support { json!([]) } else { json!(["Spell", "Damage", "Hit"]) },
         "require_skill_types": if is_support { json!(["Spell"]) } else { json!([]) },
         "base_mods": [], "exclude_skill_types": [], "add_skill_types": [],
         "levels": [level], "stat_sets": [stat_set],
-    })
+    }))
 }
 
 pub(crate) fn ranking_gem(name: &str, is_support: bool) -> serde_json::Value {

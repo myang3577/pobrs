@@ -160,8 +160,22 @@ pub(super) fn extra_skill_mods(skill_db: &dyn ModStore, cfg: &EvalConfig) -> Vec
         .collect()
 }
 
+/// Stat name that holds a skill data value that the calculation set.
+fn skill_data_stat(key: &str) -> String {
+    format!("SkillData:{key}")
+}
+
+/// Sets a skill data value (`activeSkill.skillData[key] = value`). It replaces the `SkillData`
+/// entries. A flag is `1` or `0`.
+pub(super) fn set_skill_data(skill_db: &mut ModDB<'_>, key: &str, value: f64) {
+    skill_db.state.set_stat(&skill_data_stat(key), value);
+}
+
 /// Values of the `SkillData` entries for `key` in `skill_db`, in order.
 fn skill_data_values(skill_db: &dyn ModStore, cfg: &EvalConfig, key: &str) -> Vec<ModValue> {
+    if let Some(&value) = skill_db.state().stats.get(&skill_data_stat(key)) {
+        return vec![ModValue::Number(value)];
+    }
     skill_db
         .list(&["SkillData"], cfg)
         .iter()
@@ -179,7 +193,7 @@ fn skill_data_values(skill_db: &dyn ModStore, cfg: &EvalConfig, key: &str) -> Ve
 pub(super) fn skill_data_flag(skill_db: &dyn ModStore, cfg: &EvalConfig, key: &str) -> bool {
     skill_data_values(skill_db, cfg, key)
         .last()
-        .is_some_and(ModValue::is_truthy)
+        .is_some_and(|value| value.is_truthy() && value.as_number() != Some(0.0))
 }
 
 /// Returns the last numeric `SkillData` entry matching `key` in `skill_db`.
@@ -187,6 +201,21 @@ pub(super) fn skill_data_num(skill_db: &dyn ModStore, cfg: &EvalConfig, key: &st
     skill_data_values(skill_db, cfg, key)
         .iter()
         .filter_map(ModValue::as_number)
+        .next_back()
+}
+
+/// Returns the last text `SkillData` entry matching `key` in `skill_db`.
+pub(super) fn skill_data_text(
+    skill_db: &dyn ModStore,
+    cfg: &EvalConfig,
+    key: &str,
+) -> Option<String> {
+    skill_data_values(skill_db, cfg, key)
+        .into_iter()
+        .filter_map(|value| match value {
+            ModValue::Text(text) => Some(text),
+            _ => None,
+        })
         .next_back()
 }
 

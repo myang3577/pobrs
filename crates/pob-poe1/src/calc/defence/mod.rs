@@ -22,7 +22,7 @@ use pob_core::mod_db::{EvalConfig, Mod, ModFlags, ModStore, ModType};
 use pob_core::breakdown::StatBreakdown;
 
 use super::breakdown::{DefenceStage, defence as breakdown};
-use super::buffs::{auras, enemy_ailments, gems, reservation};
+use super::buffs::{auras, gems, reservation};
 use super::modlib::{self, round};
 use super::output::Poe1CalcOutput;
 use super::setup::Env;
@@ -210,16 +210,17 @@ pub(super) fn calculate_with(
     if let Some(brands) = super::offence::active_brands(env) {
         env.db.state.set_multiplier("ActiveBrand", brands);
     }
+    super::shrines::apply(env);
+    charges::calculate(env, out, false);
     if let Some((limit, summoned)) = super::offence::totems_summoned(env) {
         out.set("ActiveTotemLimit", limit);
         out.set("TotemsSummoned", summoned);
+        env.db.state.set_stat("ActiveTotemLimit", limit);
         env.db.state.set_stat("TotemsSummoned", summoned);
         env.enemy_db
             .state
             .set_multiplier("TotemsSummoned", summoned);
     }
-    super::shrines::apply(env);
-    charges::calculate(env, out, false);
     primary::armour_es_to_life(env);
     attributes(env, out, &mut capture);
     life_and_mana(env, out);
@@ -232,8 +233,8 @@ pub(super) fn calculate_with(
     life_and_mana(env, out);
     // Auras and the final life and mana can change charge limits and conditions.
     charges::calculate(env, out, true);
-    enemy_ailments::apply(env, out);
     recoup_degen::fortify_and_rage(env, out);
+    super::buffs::apply_enemy_effects(env, out);
     reservation::output_reservation(env, reserved, out);
     super::buffs::flasks::apply_tinctures(
         &mut env.db,
@@ -255,6 +256,14 @@ pub(super) fn calculate_with(
         breakdown::capture_output(b, out);
     }
     player_misc::calculate(env, out);
+    for stat in [
+        "LowestAttribute",
+        "LowestOfArmourAndEvasion",
+        "LowestOfMaximumLifeAndMaximumMana",
+        "MaximumLifeManaDifference",
+    ] {
+        env.db.state.set_stat(stat, out.stat(stat));
+    }
     derived_keys::calculate(env, out);
     derived_keys::survival_time(env, out);
     recoup_degen::calculate(env, out);
