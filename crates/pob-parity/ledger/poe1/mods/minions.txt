@@ -63,6 +63,11 @@ poe1/mods/Grants Level # Summon Stone Golem
 poe1/mods/Half of your Strength is added to your Minions
 poe1/mods/Ice Golems deal #% increased Damage
 poe1/mods/Lightning Golems deal #% increased Damage
+poe1/mods/Maximum number of Raised Zombies is Doubled
+poe1/mods/Maximum number of Summoned Golems is Doubled
+poe1/mods/Maximum number of Summoned Raging Spirits is #
+poe1/mods/Maximum number of Summoned Raging Spirits is Doubled
+poe1/mods/Maximum number of Summoned Skeletons is Doubled
 poe1/mods/Minion Critical Strikes do not deal extra Damage
 poe1/mods/Minions Hits have #% chance to ignore Enemy Physical Damage Reduction
 poe1/mods/Minions Leech #% of Damage as Life
@@ -72,6 +77,7 @@ poe1/mods/Minions Recover #% of their Life when they Block
 poe1/mods/Minions Regenerate # Life per second
 poe1/mods/Minions Regenerate #% of Life per second
 poe1/mods/Minions can hear the whispers for # seconds after they deal a Critical Strike
+poe1/mods/Minions convert #% of Fire Damage to Chaos Damage
 poe1/mods/Minions convert #% of Physical Damage to Chaos Damage
 poe1/mods/Minions convert #% of Physical Damage to Cold Damage
 poe1/mods/Minions convert #% of Physical Damage to Fire Damage
@@ -191,3 +197,4 @@ poe1/mods/While a Unique Enemy is in your Presence, #% increased Effect of the B
 poe1/mods/While a Unique Enemy is in your Presence, Minions deal #% increased Damage
 poe1/mods/While a Unique Enemy is in your Presence, Minions have #% increased Movement Speed
 poe1/mods/While a Unique Enemy is in your Presence, Minions have #% increased maximum Life
+poe1/mods/Your Minions have no Armour or Maximum Energy Shield

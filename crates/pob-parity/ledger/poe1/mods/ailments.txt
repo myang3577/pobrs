@@ -12,6 +12,7 @@ poe1/mods/#% reduced Duration of Ailments inflicted on you per Fortification
 poe1/mods/+# to Armour while Frozen
 poe1/mods/+#% to Chaos Resistance per Poison on you
 poe1/mods/All Damage inflicts Poison against Enemies affected by at least # Grasping Vines
+poe1/mods/Arrows that Pierce have #% chance to inflict Bleeding
 poe1/mods/Attacks with One Handed Melee Weapons deal #% increased Damage with Ailments
 poe1/mods/Attacks with One Handed Weapons deal #% increased Damage with Ailments
 poe1/mods/Cannot be Chilled while Burning

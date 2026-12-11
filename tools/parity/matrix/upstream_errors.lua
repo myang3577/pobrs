@@ -1,6 +1,12 @@
 -- Cases that stop upstream with an error in Lua, by game. They are not in the matrix.
 return {
-	poe1 = {},
+	poe1 = {
+		"poe1/mods/Attribute Requirements can be satisfied by #% of Omniscience",
+		"poe1/mods/Socketed Support Gems can also Support Skills from Equipped Body Armour",
+		"poe1/mods/Socketed Support Gems can also Support Skills from your Main Hand",
+		"poe1/mods/Your Maximum Endurance Charges is equal to your Maximum Frenzy Charges",
+		"poe1/mods/Your Maximum Frenzy Charges is equal to your Maximum Power Charges",
+	},
 	poe2 = {
 		"poe2/mods/Dexterity from Passives in Radius is Transformed to Intelligence",
 		"poe2/mods/Dexterity from Passives in Radius is Transformed to Strength",
