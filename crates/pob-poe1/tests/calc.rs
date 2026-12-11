@@ -45,6 +45,7 @@ mod calc {
         mod costs_leech;
         mod cull;
         mod damage;
+        mod disabled_weapons;
         mod life_cost;
         mod mines;
         mod minions;

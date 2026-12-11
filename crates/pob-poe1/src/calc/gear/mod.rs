@@ -2,6 +2,7 @@
 
 mod equipped;
 pub(super) mod weapon;
+mod weapon_slots;
 
 use std::collections::HashMap;
 
@@ -15,9 +16,7 @@ use super::buffs::same_mod_params;
 use super::cluster;
 use super::modlib::{self, round};
 use super::setup::slot_mods;
-use crate::item::{
-    DEFAULT_ITEM_AFFIX_QUALITY, ItemBases, ItemRarity, ParsedItem, RangeInput, apply_range,
-};
+use crate::item::{ItemBases, ItemRarity, ParsedItem};
 use crate::mod_parser::{JoinMode, parse_tagged_lines};
 
 /// Defences granted by one armour piece after local modifiers.
@@ -59,15 +58,7 @@ fn active_item_entries(item: &ParsedItem) -> Vec<(String, bool)> {
         if line.tags.disabled || !item.mod_line_active(&line.tags) {
             continue;
         }
-        let range = line.tags.range.unwrap_or(DEFAULT_ITEM_AFFIX_QUALITY);
-        let scalar = line.tags.value_scalar.unwrap_or(1.0);
-        let text = apply_range(
-            &line.text,
-            RangeInput::One(range),
-            scalar,
-            line.tags.corrupted_range,
-        );
-        out.push((text, line.tags.unscalable));
+        out.push((item.mod_line_value(line), line.tags.unscalable));
     }
     out
 }
@@ -367,7 +358,7 @@ pub(super) fn process_parsed(
     let mods = slot_mods::keep_slot_number(
         slot,
         base_def.is_some_and(|def| def.weapon.is_some()),
-        slot_mods::fill_socketed_in(slot, item_mods_for(&parsed, &source)),
+        slot_mods::fill_slot(slot, item_mods_for(&parsed, &source)),
     );
     let (local_req, mods): (Vec<_>, Vec<_>) = mods.into_iter().partition(is_local_req);
     let req = item_requirements(&parsed, &local_req);

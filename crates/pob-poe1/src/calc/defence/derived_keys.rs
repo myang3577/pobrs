@@ -92,7 +92,6 @@ fn loot(env: &Env<'_>, out: &mut Poe1CalcOutput) {
 
 /// Flask effect and charge generation (`CalcPerform.lua:1642`).
 fn flasks(env: &Env<'_>, out: &mut Poe1CalcOutput) {
-    let cfg = cfg();
     let charge_gen = env.flask_recoveries.charge_gen;
     out.set(
         "FlaskEffect",
@@ -102,10 +101,7 @@ fn flasks(env: &Env<'_>, out: &mut Poe1CalcOutput) {
     out.set("LifeFlaskChargeGen", charge_gen.life);
     out.set("ManaFlaskChargeGen", charge_gen.mana);
     out.set("UtilityFlaskChargeGen", charge_gen.utility);
-    out.set(
-        "FlaskChargeOnCritChance",
-        sum(env, ModType::Base, &["FlaskChargeOnCritChance"], &cfg).min(100.0),
-    );
+    out.set("FlaskChargeOnCritChance", charge_gen.on_crit_chance);
 }
 
 /// `enemySkillTime` and `EHPSurvivalTime` (`CalcDefence.lua:2993`). Needs `TotalNumberOfHits`.

@@ -8,7 +8,7 @@ use super::super::super::buffs::gems;
 use super::super::super::setup::Env;
 use super::super::super::weapon::{self, WeaponData};
 use super::{MainSkill, SkillActor};
-use crate::mod_parser::spec::{WEAPON_1H, WEAPON_2H, WEAPON_MELEE, WEAPON_RANGED};
+use crate::mod_parser::weapons::{WEAPON_1H, WEAPON_2H, WEAPON_MELEE, WEAPON_RANGED};
 
 const DEFAULT_MELEE_DISTANCE: f64 = 15.0;
 const DEFAULT_PROJECTILE_DISTANCE: f64 = 40.0;
@@ -151,7 +151,7 @@ impl MainSkill<'_> {
         };
         let class_bits = if one_hand { WEAPON_1H } else { WEAPON_2H }
             | if melee { WEAPON_MELEE } else { WEAPON_RANGED };
-        flag | ModFlags::WEAPON | ModFlags::from_bits(class_bits)
+        flag | ModFlags::WEAPON | class_bits
     }
 
     fn mod_flags(&self) -> ModFlags {

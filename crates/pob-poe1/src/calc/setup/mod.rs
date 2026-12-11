@@ -7,6 +7,7 @@ mod config_mods_tests;
 mod enemy_config;
 mod full_dps_store;
 mod items;
+mod keystones;
 mod passive_tree;
 mod skill_config;
 pub(super) mod slot_mods;
@@ -22,7 +23,7 @@ use std::rc::Rc;
 
 use pob_core::Game;
 use pob_core::build_xml::{BuildDocument, NodeOverride, TreeSpec};
-use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModTag, ModType, StoreState};
+use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModTag, ModType, ModValue, StoreState};
 use pob_data_gen::constants::{Poe1Constants, register_high_precision_mods};
 use pob_data_gen::game_data::GameDataBundle;
 use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeClass, TreeNode};
@@ -38,7 +39,7 @@ use super::error::CalcError;
 use super::gear::{self, SlotItem};
 use crate::item::ItemBases;
 use crate::item::ParsedItem;
-use crate::mod_parser::{parse_keystone, parse_line, parse_stats_strings};
+use crate::mod_parser::{parse_line, parse_stats_strings};
 use items as setup_items;
 use items::usable_items;
 use passive_tree::{Conquests, RadiusJewels};
@@ -71,10 +72,14 @@ pub(super) struct Env<'a> {
     pub(super) constants: &'a Poe1Constants,
     /// Facts about the active skills that the enemy ailments read.
     pub(super) skill_ailments: SkillAilments,
+    /// `EnemyModifier` modifiers of the player that the enemy has (`appliedEnemyModifiers`).
+    pub(super) applied_enemy_modifiers: Vec<Mod>,
     /// Active life and mana flasks applied after buffs and auras (`CalcPerform.lua:3219`).
     pub(super) flask_recoveries: flasks::PendingFlaskRecoveries,
     /// Buffs and auras of the player's skills that affect minions (`minionBuffs`).
     pub(super) minion_buffs: Vec<MinionBuff>,
+    /// Names of the keystones that the player has (`keystonesAdded`).
+    pub(super) keystones: Vec<String>,
 }
 
 impl Env<'_> {
@@ -122,11 +127,6 @@ fn node_mods(node: &TreeNode, replaced: Option<&NodeOverride>) -> Vec<Mod> {
     if let Some(over) = replaced {
         // Tattoos replace the node text.
         return parse_stats_strings(&over.lines, &source);
-    }
-    if node.kind == NodeKind::Keystone
-        && let Some(result) = parse_keystone(&node.name)
-    {
-        return result.with_source(&source).mods;
     }
     if matches!(node.kind, NodeKind::ClassStart | NodeKind::AscendancyStart) {
         return Vec::new();
@@ -327,30 +327,10 @@ fn apply_config_buff_flags(db: &mut ModDB<'_>, config: &Config) {
     }
 }
 
-/// Adds the modifiers of keystones that config checks grant (`mergeKeystones`). A keystone that
-/// the tree already allocates is applied once (`env.keystonesAdded`).
-fn add_granted_keystones(
-    db: &mut ModDB<'_>,
-    config: &Config,
-    tree: &PassiveTreeData,
-    spec: &TreeSpec,
-    conquests: &Conquests,
-    data: &GameDataBundle,
-) {
-    let allocated = |keystone: &str| {
-        spec.nodes
-            .iter()
-            .filter_map(|id| tree.node(*id))
-            .any(|node| {
-                node.kind == NodeKind::Keystone && conquests.effective_name(data, node) == keystone
-            })
-    };
-    for keystone in config.granted_keystones().filter(|name| !allocated(name)) {
-        let mods = parse_keystone(keystone).map(|result| result.with_source("Config").mods);
-        mods.unwrap_or_default()
-            .into_iter()
-            .for_each(|m| db.add_mod(m));
-    }
+/// Sets a condition of the enemy, also for player queries that have no link to the enemy.
+fn set_enemy_condition(db: &mut ModDB<'_>, enemy_db: &mut ModDB<'_>, condition: &str) {
+    enemy_db.state.set_condition(condition, true);
+    db.state.set_condition(&format!("Enemy{condition}"), true);
 }
 
 fn apply_config(db: &mut ModDB<'_>, enemy_db: &mut ModDB<'_>, config: &Config) {
@@ -371,17 +351,16 @@ fn apply_config(db: &mut ModDB<'_>, enemy_db: &mut ModDB<'_>, config: &Config) {
         db.add_mod(Mod::flag("Condition:SkillCritRecently").with_source("Config"));
     }
     // Boss configurations count as unique enemies (`ConfigOptions.lua:2151,2185,2218`).
-    if matches!(
-        config.text("enemyIsBoss").unwrap_or("Pinnacle"),
-        "Boss" | "Pinnacle" | "Uber"
-    ) {
-        enemy_db.state.set_condition("RareOrUnique", true);
+    let boss = config.text("enemyIsBoss").unwrap_or("Pinnacle");
+    if matches!(boss, "Boss" | "Pinnacle" | "Uber") {
+        set_enemy_condition(db, enemy_db, "RareOrUnique");
+    }
+    if matches!(boss, "Pinnacle" | "Uber") {
+        set_enemy_condition(db, enemy_db, "PinnacleBoss");
     }
     // A rare or unique target satisfies `while a Rare or Unique Enemy is Nearby` as well.
     if enemy_db.get_condition("RareOrUnique", &EvalConfig::default()) {
-        enemy_db
-            .state
-            .set_condition("NearbyRareOrUniqueEnemy", true);
+        set_enemy_condition(db, enemy_db, "NearbyRareOrUniqueEnemy");
     }
     // Calculations run in combat mode (`CalcSetup.lua:133`).
     db.state.set_condition("Combat", true);
@@ -414,9 +393,7 @@ fn add_pinnacle_boss(db: &mut ModDB<'_>, config: &Config) {
 fn adorned_jewel_effect(item_entries: &[(SlotItem, ParsedItem, Vec<Mod>)]) -> f64 {
     item_entries
         .iter()
-        .flat_map(|(_, _, mods)| mods)
-        .filter(|m| m.name == "CorruptedMagicJewelEffect" && m.mod_type == ModType::Inc)
-        .filter_map(|m| m.value.as_number())
+        .filter_map(|(_, _, mods)| setup_items::jewel_data(mods, "corruptedMagicJewelIncEffect"))
         .sum()
 }
 
@@ -497,7 +474,10 @@ pub(super) fn build_env<'a>(
         &geometry,
     )?;
     add_nodes(&mut db, tree, spec, radius, &conquests, data);
-    add_granted_keystones(&mut db, &config, tree, spec, &conquests, data);
+    for keystone in config.granted_keystones() {
+        let granted = Mod::new("Keystone", ModType::List, ModValue::from(keystone));
+        db.add_mod(granted.with_source("Config"));
+    }
     add_masteries(&mut db, tree, spec);
     add_tree_multipliers(&mut db, tree, spec);
     let adorned_inc = adorned_jewel_effect(&item_entries);
@@ -516,6 +496,8 @@ pub(super) fn build_env<'a>(
         items.push(slot_item);
     }
     weapon_conditions::apply(&mut db, &items);
+    let allocated = keystones::allocated(tree, data, spec, &conquests);
+    let keystones = keystones::merge(&mut db, tree, data, allocated);
     let enemy_level = enemy::level(&config, level, constants);
     add_pinnacle_boss(&mut db, &config);
     config_mods::add_infinite_warcry_power(&mut db);
@@ -536,7 +518,9 @@ pub(super) fn build_env<'a>(
         guardian_item_mods: RefCell::default(),
         constants,
         skill_ailments: SkillAilments::default(),
+        applied_enemy_modifiers: Vec::new(),
         flask_recoveries,
         minion_buffs: Vec::new(),
+        keystones,
     })
 }

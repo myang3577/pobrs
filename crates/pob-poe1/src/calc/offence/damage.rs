@@ -29,10 +29,17 @@ pub(super) fn prepare_hit(
     out: &mut Poe1CalcOutput,
 ) {
     skill_misc::apply_pacts(env, skill, db, cfg, out);
-    // Skill modifiers (e.g. Arc `PerStat("ChainRemaining")`) read chain stats before hit damage.
-    if out.stats.contains_key("ChainMax") {
-        for stat in ["ChainMax", "Chain", "ChainRemaining"] {
-            db.state.stats.insert(stat.to_owned(), out.stat(stat));
+    // Skill modifiers (e.g. Arc `PerStat("ChainRemaining")`) read these before hit damage.
+    for stat in [
+        "ChainMax",
+        "Chain",
+        "ChainRemaining",
+        "PierceCount",
+        "PiercedCount",
+        "ProjectileCount",
+    ] {
+        if out.stats.contains_key(stat) {
+            db.state.set_stat(stat, out.stat(stat));
         }
     }
     crit::apply_pulse_damage(db, skill, cfg, crit);

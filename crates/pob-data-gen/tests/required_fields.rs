@@ -35,9 +35,13 @@ fn game_data() -> Value {
         "item_affixes": [{"id": "affix", "affix_type": "prefix", "source": "explicit",
             "affix_name": "", "lines": [], "level": 1, "group": "", "mod_tags": [],
             "weight_keys": [], "weight_vals": []}],
+        "mod_scalability": {},
         "cluster_jewels": [{"base_name": "Small Cluster Jewel", "size": "Small", "min_nodes": 2,
             "max_nodes": 3, "max_notables": 1, "max_sockets": 0,
             "skills": [{"id": "id", "name": "Name", "tag": "tag", "stats": [], "enchant": []}]}],
+        "tattoos": [{"name": "Tattoo", "icon": "icon.png", "active_effect_image": "bg.png",
+            "stats": [], "target_type": "Keystone", "target_value": "", "min_connected": 0,
+            "legacy": false}],
         "legion": {"nodes": [{"id": "node", "name": "Node", "stat_lines": [], "sorted_stats": [],
             "stats": []}], "additions": [], "abyss_notable_names": {}},
         "timeless_index": {"size": 0, "size_notable": 0, "nodes": [], "local_to_global": []},
@@ -86,7 +90,16 @@ fn game_data_without_an_exported_field_does_not_load() -> TestResult {
         &game_data(),
         |json| serde_json::from_value::<GameDataBundle>(json).map(drop),
         &[
-            ("", &["minions", "uniques", "item_affixes", "legion"]),
+            (
+                "",
+                &[
+                    "minions",
+                    "uniques",
+                    "item_affixes",
+                    "mod_scalability",
+                    "legion",
+                ],
+            ),
             ("/bases/0", &["implicit_mod_types"]),
             ("/gems/0", &["additional_granted_effect_ids"]),
             (
@@ -147,6 +160,18 @@ fn game_data_without_an_exported_field_does_not_load() -> TestResult {
             ),
             ("/cluster_jewels/0", &["skills"]),
             ("/cluster_jewels/0/skills/0", &["stats", "enchant"]),
+            (
+                "/tattoos/0",
+                &[
+                    "icon",
+                    "active_effect_image",
+                    "stats",
+                    "target_type",
+                    "target_value",
+                    "min_connected",
+                    "legacy",
+                ],
+            ),
             ("/legion", &["nodes", "additions", "abyss_notable_names"]),
             (
                 "/timeless_index",

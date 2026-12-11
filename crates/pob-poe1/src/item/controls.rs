@@ -32,6 +32,8 @@ pub struct RollableModLine {
 pub struct ItemControlMeta {
     /// Available primary variant options.
     pub variant_options: Vec<VariantOption>,
+    /// Available versions. The selection is in `variant_selection`.
+    pub version_options: Vec<VariantOption>,
     /// Effective primary selection after parsing XML attributes and item text.
     pub selected_variant: Option<u32>,
     /// Enabled alternate selections, from `Has Alt Variant` to `Has Alt Variant Five`.
@@ -113,6 +115,7 @@ impl ParsedItem {
             .collect();
         ItemControlMeta {
             variant_options: VariantOption::list(&self.variant_list),
+            version_options: VariantOption::list(&self.version_list),
             selected_variant: self.selected_variant,
             has_alt_variant: self.has_alt_variant,
             allow_duplicate_variants: self.allow_duplicate_variants,

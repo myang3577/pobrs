@@ -22,7 +22,7 @@ pub use types::{AnointRankEntry, AnointRankResult, AnointRankingBatch};
 use types::{AnointRankSlots, anoint_deltas, matches_query, normalized_query, sort_entries};
 pub(in crate::state) use types::{AnointRankingCache, AnointRankingCacheKey};
 
-use super::node_power_types::{
+use super::node_power::types::{
     PowerStat, PowerValues, ResolvedBaselines, normalize_zero, read_resolved,
 };
 use super::spec_and_tree;

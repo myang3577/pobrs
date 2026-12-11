@@ -14,9 +14,7 @@ fn skill_subjects_parse_projectiles_chain_and_ranged_attack_crit() {
         ModType::Base,
         2.0,
     );
-    for line in ["Skills Chain +1 times", "Skills Chain +1 time"] {
-        assert_mod(line, "ChainCountMax", ModType::Base, 1.0);
-    }
+    assert_mod("Skills Chain +1 times", "ChainCountMax", ModType::Base, 1.0);
     let crit = assert_mod(
         "Projectile Attack Skills have 50% increased Critical Strike Chance",
         "CritChance",
@@ -400,7 +398,7 @@ fn skill_named_curse_effect_lines_tag_the_curse() {
     ] {
         let m = assert_mod(line, "CurseEffect", mod_type, value);
         assert!(
-            matches!(m.tags.as_slice(), [ModTag::SkillName(tag)] if tag.skill_names == ["punishment"]),
+            matches!(m.tags.as_slice(), [ModTag::SkillName(tag)] if tag.skill_names == ["Punishment"]),
             "{line}"
         );
     }

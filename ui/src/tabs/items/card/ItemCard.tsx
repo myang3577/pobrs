@@ -15,6 +15,7 @@ import type { ItemSlotDiff } from "./slot-diff";
 import type { JSX } from "react";
 import { ModBlock } from "./ModBlock";
 import { RaritySeparator } from "../../../assets/ui-art/RaritySeparator";
+import type { ResolvedBase } from "./item-display";
 import { ThreeSliceHeader } from "../../../assets/ui-art/ThreeSliceHeader";
 import { parseItemDisplay } from "./item-display";
 import { useAssetManifest } from "../../../assets/ui-art/resolvers/asset-context-state";
@@ -24,6 +25,8 @@ import { withKeys } from "../../with-keys";
 interface ItemCardProps {
   /** Raw item text. */
   readonly raw: string;
+  /** Resolved base of the item, when the backend knows the item. */
+  readonly base?: ResolvedBase | undefined;
   /** Accessible name of the card. */
   readonly label?: string;
   /** Optional stat diff sections shown when previewing an equip or edit. */
@@ -119,9 +122,9 @@ function renderFlagsSection(
 }
 
 /** A PoB style item card: rarity colored header, influences, catalyst, stats, runes, and mods. */
-function ItemCard({ raw, label = "Item card", diffs }: ItemCardProps): JSX.Element {
+function ItemCard({ raw, base, label = "Item card", diffs }: ItemCardProps): JSX.Element {
   const assets = useAssetManifest();
-  const item = useMemo(() => parseItemDisplay(raw), [raw]);
+  const item = useMemo(() => parseItemDisplay(raw, base), [raw, base]);
   const art = useMemo(
     () => resolveItemHeaderArt(assets.manifest, { isRunic: item.isRunic, rarity: item.artRarity }),
     [assets.manifest, item.artRarity, item.isRunic],

@@ -5,11 +5,9 @@ import type {
   AffixQuery,
   AffixSource,
   AffixType,
-  Game,
   ItemAffixPool,
 } from "../../../../../backend/types";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { FALLBACK_SOURCES } from "./affix-format";
 import { errorMessage } from "../../../../../backend/ipc";
 
 type AvailableAffixesFn = (itemId: number, query?: AffixQuery) => Promise<ItemAffixPool>;
@@ -17,21 +15,6 @@ type AffixTypeFilter = "" | Extract<AffixType, "prefix" | "suffix">;
 type AffixSourceFilter = "" | AffixSource;
 
 const DEFAULT_DEBOUNCE_MS = 150;
-
-function collectPoolSources(
-  game: Game,
-  pool: ItemAffixPool,
-  previous: readonly AffixSource[],
-): readonly AffixSource[] {
-  const seen = new Set<AffixSource>(previous);
-  for (const group of pool.groups) {
-    seen.add(group.source);
-  }
-  if (seen.size === 0) {
-    return FALLBACK_SOURCES[game];
-  }
-  return [...seen];
-}
 
 function buildAffixQuery(
   affixType: AffixTypeFilter,
@@ -81,7 +64,6 @@ interface UseAffixPoolOptions {
   readonly availableItemAffixes: AvailableAffixesFn | undefined;
   readonly buildRevision: number;
   readonly enabled: boolean;
-  readonly game: Game;
   readonly itemId: number;
 }
 
@@ -101,14 +83,11 @@ interface AffixPoolState {
 
 interface FetchInput {
   readonly availableItemAffixes: AvailableAffixesFn;
-  readonly game: Game;
   readonly isCurrent: () => boolean;
-  readonly isUnfiltered: boolean;
   readonly itemId: number;
   readonly onError: (message: string) => void;
   readonly onLoading: (loading: boolean) => void;
   readonly onPool: (pool: ItemAffixPool) => void;
-  readonly onSources: (updater: (prev: readonly AffixSource[]) => readonly AffixSource[]) => void;
   readonly query: AffixQuery;
 }
 
@@ -117,9 +96,6 @@ function applyFetchedPool(input: FetchInput, next: ItemAffixPool): void {
     return;
   }
   input.onPool(next);
-  if (input.isUnfiltered) {
-    input.onSources((prev) => collectPoolSources(input.game, next, prev));
-  }
 }
 
 async function runAffixFetch(input: FetchInput): Promise<void> {
@@ -144,7 +120,6 @@ interface QueryDeps {
   readonly buildRevision: number;
   readonly debouncedSearch: string;
   readonly enabled: boolean;
-  readonly game: Game;
   readonly itemId: number;
   readonly refreshTick: number;
   readonly source: AffixSourceFilter;
@@ -157,7 +132,6 @@ function useAffixPoolLoader(deps: QueryDeps): {
   readonly pool: ItemAffixPool | undefined;
 } {
   const [pool, setPool] = useState<ItemAffixPool>();
-  const [sources, setSources] = useState<readonly AffixSource[]>(FALLBACK_SOURCES[deps.game]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const requestIdRef = useRef(0);
@@ -172,18 +146,13 @@ function useAffixPoolLoader(deps: QueryDeps): {
     const requestId = requestIdRef.current;
     let cancelled = false;
     const query = buildAffixQuery(deps.affixType, deps.source, deps.debouncedSearch);
-    const isUnfiltered =
-      deps.source === "" && deps.affixType === "" && deps.debouncedSearch.trim() === "";
     void runAffixFetch({
       availableItemAffixes: deps.availableItemAffixes,
-      game: deps.game,
       isCurrent: () => !cancelled && requestId === requestIdRef.current,
-      isUnfiltered,
       itemId: deps.itemId,
       onError: setError,
       onLoading: setLoading,
       onPool: setPool,
-      onSources: setSources,
       query,
     });
     return (): void => {
@@ -195,13 +164,12 @@ function useAffixPoolLoader(deps: QueryDeps): {
     deps.buildRevision,
     deps.debouncedSearch,
     deps.enabled,
-    deps.game,
     deps.itemId,
     deps.refreshTick,
     deps.source,
   ]);
 
-  return { availableSources: sources, error, loading, pool };
+  return { availableSources: pool?.sources ?? [], error, loading, pool };
 }
 
 /** Fetches filtered item affix pools with debounced search and stale-response cancellation. */
@@ -209,7 +177,6 @@ function useAffixPool({
   availableItemAffixes,
   buildRevision,
   enabled,
-  game,
   itemId,
 }: UseAffixPoolOptions): AffixPoolState {
   const [affixType, setAffixType] = useState<AffixTypeFilter>("");
@@ -226,7 +193,6 @@ function useAffixPool({
     buildRevision,
     debouncedSearch,
     enabled,
-    game,
     itemId,
     refreshTick,
     source,
@@ -249,6 +215,7 @@ export {
   affixCraftLockReason,
   affixSlotLabel,
   affixSourceLabel,
+  canFracture,
   formatTierLabel,
 } from "./affix-format";
 export type { AffixSourceFilter, AffixTypeFilter, AvailableAffixesFn };

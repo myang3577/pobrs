@@ -1,9 +1,9 @@
 //! Active build session flags exposed flat on [`crate::BuildView`].
 
-use pob_app::AppState;
+use pob_app::{AppState, PassiveAttribute};
 use serde::Serialize;
 
-/// Undo/redo, unsaved-change, and saved-name state of the active build.
+/// Undo/redo, unsaved-change, saved-name, attribute choice, and class state of the active build.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 pub struct SessionView {
     /// Whether an edit can be undone.
@@ -14,6 +14,10 @@ pub struct SessionView {
     pub is_dirty: bool,
     /// Saved build name when loaded from or saved to the saved-builds store.
     pub active_build_name: Option<String>,
+    /// Attribute that newly allocated attribute nodes give (`PoE` 2).
+    pub path_attribute: PassiveAttribute,
+    /// Classes that the user can select without the loss of allocated nodes.
+    pub connected_classes: Vec<String>,
 }
 
 impl SessionView {
@@ -25,6 +29,8 @@ impl SessionView {
             can_redo: state.can_redo(),
             is_dirty: state.is_dirty(),
             active_build_name: state.active_build_name().map(str::to_owned),
+            path_attribute: state.path_attribute(),
+            connected_classes: state.connected_classes().unwrap_or_default(),
         }
     }
 }

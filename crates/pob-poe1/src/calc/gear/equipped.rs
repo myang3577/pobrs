@@ -5,7 +5,8 @@ use std::collections::HashMap;
 use pob_core::build_xml::{BuildDocument, RawItem, SlotAssignment, TreeSpec};
 use pob_data_gen::game_data::GameDataBundle;
 
-use super::{SlotItem, item_bases, process};
+use super::weapon_slots::without_invalid_off_hand;
+use super::{SlotItem, item_bases, process_parsed};
 use crate::calc::buffs::gems::{slot_in_active_set, use_second_weapon_set};
 use crate::item::{ItemBases, ParsedItem};
 
@@ -21,20 +22,20 @@ fn active_slots(doc: &BuildDocument) -> &[SlotAssignment] {
 
 /// Items that count towards the calculation, parsed once: the active item set, plus jewels in
 /// allocated tree sockets. Weapons of the inactive weapon set are skipped, and the swap weapons
-/// take the main slot names when the second set is active (`CalcSetup.lua:854-859`). Returns the
-/// slot name, raw item id, and parsed item.
+/// take the main slot names when the second set is active (`CalcSetup.lua:854-859`). An off-hand
+/// item that the main hand does not allow is skipped. Returns the slot name, raw item id, and
+/// parsed item.
 pub(in crate::calc) fn equipped_parsed(
     doc: &BuildDocument,
     spec: &TreeSpec,
     options: &ItemBases,
     ignore_jewel_limits: bool,
 ) -> Vec<(String, u32, ParsedItem)> {
-    let worn =
-        worn_slots(doc).map(|(name, raw)| (name, raw.id, ParsedItem::from_raw_item(raw, options)));
+    let worn = parse_worn(worn_slots(doc), options);
     let jewels = tree_jewels(doc, spec, options, ignore_jewel_limits)
         .into_iter()
         .map(|(socket, id, parsed)| (format!("Jewel {socket}"), id, parsed));
-    worn.chain(jewels).collect()
+    worn.into_iter().chain(jewels).collect()
 }
 
 /// Items of the active weapon set.
@@ -46,10 +47,22 @@ pub(in crate::calc) fn wielded(doc: &BuildDocument, data: &GameDataBundle) -> Ve
         return Vec::new();
     }
     let options = item_bases(data);
-    weapons
+    parse_worn(weapons, &options)
         .into_iter()
-        .map(|(slot, raw)| process(&slot, raw, data, &options).0)
+        .map(|(slot, id, parsed)| process_parsed(&slot, id, parsed, data).0)
         .collect()
+}
+
+/// Parses worn items, without an off-hand item that the main hand does not allow.
+fn parse_worn<'a>(
+    worn: impl IntoIterator<Item = (String, &'a RawItem)>,
+    options: &ItemBases,
+) -> Vec<(String, u32, ParsedItem)> {
+    let parsed = worn
+        .into_iter()
+        .map(|(slot, raw)| (slot, raw.id, ParsedItem::from_raw_item(raw, options)))
+        .collect();
+    without_invalid_off_hand(parsed, options)
 }
 
 /// Slot names and items of the active item set and weapon set.

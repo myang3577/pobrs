@@ -28,7 +28,7 @@ use pob_data_gen::game_data::GameDataBundle;
 use pob_data_gen::tree::PassiveTreeData;
 
 pub use breakdown::{CalcError, SUPPORTED_BREAKDOWN_STATS, stat_breakdown};
-pub use items::{compatible_runes, find_base, resolved_runes};
+pub use items::{compatible_runes, find_base, resolved_runes, rune_influences};
 pub use output::{CalcOutput, CalcResult, GroupSpiritReservation};
 pub use setup::gem_stat_requirement;
 pub(crate) use skill::skill_type_id;
@@ -36,7 +36,7 @@ pub use skill::{
     apply_adopted_group_target, compatible_support_skill_ids, gem_instance_stats,
     group_active_skill_names,
 };
-pub use tree::passive_tree_annotations;
+pub use tree::{passive_tree_annotations, spec_class};
 
 /// Highest character level `PoB` calculates.
 const MAX_LEVEL: u32 = 100;

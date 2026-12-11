@@ -51,10 +51,18 @@ const CONTROLS: ItemControlsMeta = {
     { id: 1, label: "Fire" },
     { id: 2, label: "Cold" },
   ],
+  version: {
+    options: [
+      { id: 1, label: "Pre 3.16.0" },
+      { id: 2, label: "Current" },
+    ],
+    selected: 2,
+    slot: 0,
+  },
 };
 
 describe(VariantControl, () => {
-  it("renders interactive primary, alt 1-5, and PoE 2 base variant dropdowns", () => {
+  it("renders interactive version, primary, alt 1-5, and PoE 2 base variant dropdowns", () => {
     const onSetVariant = vi
       .fn<(itemId: number, variant: number) => Promise<boolean>>()
       .mockResolvedValue(true);
@@ -80,6 +88,8 @@ describe(VariantControl, () => {
     expect(onSetVariantSlot).toHaveBeenCalledWith(7, { alt: 2 }, 1);
     fireEvent.change(screen.getByLabelText("Base item variant"), { target: { value: "2" } });
     expect(onSetVariantSlot).toHaveBeenCalledWith(7, "base", 2);
+    fireEvent.change(screen.getByLabelText("Item version"), { target: { value: "1" } });
+    expect(onSetVariantSlot).toHaveBeenCalledWith(7, "version", 1);
   });
 });
 
@@ -150,5 +160,16 @@ describe("mock backend item controls and undo", () => {
     expect(findItem(baseSwitched, itemId).controls.base_variant?.selected).toBe(2);
     const undone = await client.undoBuild();
     expect(findItem(undone, itemId).controls.base_variant?.selected).toBe(1);
+  });
+
+  it("switches the item version", async () => {
+    const { client, itemId } = await mockClientWithControlItem();
+    const versioned = await client.updateItemById(
+      itemId,
+      "Rarity: UNIQUE\nEber\nHat\nVersion: Pre 3.5.0\nVersion: Current\nImplicits: 0",
+    );
+    expect(findItem(versioned, itemId).controls.version?.selected).toBe(2);
+    const switched = await client.setItemVariantSlot(itemId, "version", 1);
+    expect(findItem(switched, itemId).controls.version?.selected).toBe(1);
   });
 });

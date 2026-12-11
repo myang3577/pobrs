@@ -36,10 +36,10 @@ special_lines! {
         ],
         "spells you cast yourself gain added physical damage equal to (%d+)%% of life cost, if life cost is not higher than the maximum you could spend" => [
             base("PhysicalMin", 1.0)
-                .with_tag(percent_stat("LifeCost", c.num(1)).floored())
+                .with_tag(percent_stat("LifeCost", c.num(1)).floor())
                 .with_tag(stat_at_least_stat("LifeUnreserved", "LifeCost")),
             base("PhysicalMax", 1.0)
-                .with_tag(percent_stat("LifeCost", c.num(1)).floored())
+                .with_tag(percent_stat("LifeCost", c.num(1)).floor())
                 .with_tag(stat_at_least_stat("LifeUnreserved", "LifeCost")),
         ],
         "gain maximum life instead of maximum energy shield from equipped armour items" => [

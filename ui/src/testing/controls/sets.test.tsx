@@ -30,6 +30,9 @@ function optionTexts(label: string): string[] {
 
 async function deleteActiveAndExpect(label: string, expectedCount: number): Promise<void> {
   fireEvent.click(screen.getByRole("button", { name: `Delete ${label}` }));
+  if (label === "Tree Spec") {
+    fireEvent.click(screen.getByRole("button", { name: "Confirm delete Tree Spec" }));
+  }
   await vi.waitFor(() => {
     expect(optionTexts(label)).toHaveLength(expectedCount);
   });
@@ -43,6 +46,10 @@ async function createThirdSet(tab: string, label: string): Promise<IpcClient> {
   });
   expect(select(label).value).toBe("3");
   return client;
+}
+
+function moveButton(direction: "down" | "up"): HTMLButtonElement {
+  return screen.getByRole("button", { name: `Move Tree Spec ${direction}` });
 }
 
 describe("set selectors", () => {
@@ -116,6 +123,34 @@ describe("set selectors", () => {
       ).toBe(false);
     },
   );
+
+  it("cancels the delete of a tree spec", async () => {
+    await openWithBuild("Tree");
+    fireEvent.click(screen.getByRole("button", { name: "Delete Tree Spec" }));
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("button", { name: "Confirm delete Tree Spec" })).toBeNull();
+    expect(optionTexts("Tree Spec")).toHaveLength(2);
+  });
+
+  it("moves the active tree spec and keeps its nodes", async () => {
+    const client = await createThirdSet("Tree", "Tree Spec");
+    expect(moveButton("down").disabled).toBe(true);
+    const before = await currentBuild(client);
+
+    fireEvent.click(screen.getByRole("button", { name: "Move Tree Spec up" }));
+    await vi.waitFor(() => {
+      expect(optionTexts("Tree Spec")).toStrictEqual(["Default", "Tree 3", "Tree 2"]);
+    });
+    expect(moveButton("down").disabled).toBe(false);
+    const after = await currentBuild(client);
+    expect(after.allocated_nodes).toStrictEqual(before.allocated_nodes);
+
+    fireEvent.change(select("Tree Spec"), { target: { value: "1" } });
+    await vi.waitFor(async () => {
+      const first = await currentBuild(client);
+      expect(first.allocated_nodes).toStrictEqual([1, 2, 3, 4]);
+    });
+  });
 
   it("toggles the weapon set of the active item set", async () => {
     const client = await openWithBuild("Items");

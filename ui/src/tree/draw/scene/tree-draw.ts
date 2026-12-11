@@ -4,6 +4,7 @@
 
 import { FRAME_COLORS, paintNodeFrame } from "../node-frames";
 import { NODE_RADIUS, isOffscreen, project } from "../../tree-geometry";
+import { NO_ANNOTATIONS, drawAnnotations, drawClassStartPath } from "../annotations";
 import { NO_WEAPON_SETS, weaponSetOf, weaponSetStyle } from "../weapon-sets";
 import type { TreeNodeKind, TreeNodeView } from "../../../backend/types";
 import { activeAscendancies, ascendancyLabels, drawAscendancyLabels } from "../ascendancy-labels";
@@ -19,7 +20,7 @@ import type { NodeStyle } from "../node-frames";
 import type { Point } from "../../tree-geometry";
 import type { SpecCompareOverlay } from "../refund";
 import type { SpritePassState } from "../../../assets/tree-sprites/sprite-pass";
-import { drawAnnotations } from "../annotations";
+
 import { drawTreeEdges } from "../../../assets/tree-sprites/connectors/connector-pass";
 
 const COLORS = {
@@ -150,6 +151,7 @@ function drawNode(ctx: CanvasRenderingContext2D, state: DrawState, node: TreeNod
 /** Draws the edges, then the jewel rings under the nodes. */
 function drawBackdrop(ctx: CanvasRenderingContext2D, state: DrawState): void {
   drawTreeEdges(ctx, state, COLORS);
+  drawClassStartPath(ctx, state, (state.annotations ?? NO_ANNOTATIONS).classStartNodes);
   const active = activeAscendancies(state.allocated, state.nodeById);
   drawAscendancyLabels(ctx, ascendancyLabels(state.graph.nodes, active), state.view, state.size);
   drawJewelLayer(ctx, state);

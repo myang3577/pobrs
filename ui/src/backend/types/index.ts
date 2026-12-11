@@ -14,9 +14,12 @@ import type {
   AllocationCounts,
   AnointRankResult,
   ClusterGraphView,
+  NodeOverrideView,
   NodePowerResult,
+  PassiveAttribute,
   PowerStat,
   RankAnointsInput,
+  TreeChoiceCommands,
   TreeGraphView,
 } from "./tree";
 import type {
@@ -46,6 +49,7 @@ import type {
   SkillCommands,
   SupportRankingResult,
 } from "./gems";
+import type { CharacterCommands } from "./character";
 import type { GameAssetManifest } from "./assets";
 import type { PassiveTreeAnnotations } from "../tree-annotations";
 import type { TimelessCommands } from "./timeless";
@@ -221,7 +225,13 @@ interface BuildView {
   readonly game: Game;
   readonly class_name: string | null;
   readonly ascend_class_name: string | null;
+  /** `PoE` 1 bloodline ID of the active tree spec. `0` for none. */
+  readonly secondary_ascendancy: number;
+  /** Classes that the user can select without the loss of allocated nodes. */
+  readonly connected_classes: readonly string[];
   readonly level: number;
+  /** Whether the level follows the allocated points. */
+  readonly level_auto: boolean;
   readonly bandit: string | null;
   /** Major pantheon god ID. `null` or `"None"` when none is chosen. `PoE` 1 only. */
   readonly pantheon_major: string | null;
@@ -249,6 +259,10 @@ interface BuildView {
   readonly allocated_nodes: readonly number[];
   readonly allocation_counts: AllocationCounts;
   readonly mastery_effects: Readonly<Record<string, number>>;
+  /** Nodes of the active tree spec that show a choice of the user instead of their own text. */
+  readonly node_overrides: readonly NodeOverrideView[];
+  /** The attribute that newly allocated `PoE` 2 attribute nodes give. */
+  readonly path_attribute: PassiveAttribute;
   /** Nodes allocated for weapon set 1 of the active tree spec. `PoE` 2 only. */
   readonly weapon_set1_nodes: readonly number[];
   /** Nodes allocated for weapon set 2 of the active tree spec. `PoE` 2 only. */
@@ -312,21 +326,6 @@ interface ItemDiffPreview {
   readonly deltas: readonly StatDelta[];
 }
 
-/** Parameters for `setBuildHeader`. */
-interface SetBuildHeaderInput {
-  readonly level: number;
-  readonly className: string;
-  readonly ascendancyName: string | null;
-  readonly bandit: string | null;
-}
-
-/** Parameters for `setCharacterChoices`. Omitted fields stay unchanged; `"None"` or `""` clears. */
-interface SetCharacterChoicesInput {
-  readonly bandit?: string;
-  readonly pantheonMajor?: string;
-  readonly pantheonMinor?: string;
-}
-
 /** Parameters for `addGem`. */
 interface AddGemInput {
   readonly groupIndex: number;
@@ -374,7 +373,7 @@ interface PickRequest {
 }
 
 /** Typed client for the Tauri commands. */
-interface IpcClient extends TimelessCommands, SkillCommands {
+interface IpcClient extends TimelessCommands, SkillCommands, TreeChoiceCommands, CharacterCommands {
   /** `true` for the in-memory demo backend, which does not run the Rust engine. */
   readonly isMock: boolean;
   getAppStatus: () => Promise<AppStatus>;
@@ -426,17 +425,16 @@ interface IpcClient extends TimelessCommands, SkillCommands {
   rankAnoints: (input: RankAnointsInput) => Promise<AnointRankResult>;
   /** Encodes the active passive tree spec into an official passive skill tree URL. */
   exportActiveTreeUrl: () => Promise<string>;
-  /** Replaces the active passive tree spec from an official passive skill tree URL. */
-  importTreeUrl: (url: string) => Promise<BuildView>;
+  /** Adds a tree spec from an official passive skill tree URL and makes it the active one. */
+  importTreeUrl: (url: string, title: string) => Promise<BuildView>;
+  /** Moves a tree spec between two 1-based positions. */
+  moveTreeSpec: (from: number, to: number) => Promise<BuildView>;
   /** Compares two passive tree specs of the active build by 1-based position. */
   compareTreeSpecs: (baseSpecIndex: number, targetSpecIndex: number) => Promise<TreeSpecDiff>;
   /** The stat change of adding each compatible support gem to a skill group. */
   rankSupportGems: (input: RankSupportGemsInput) => Promise<SupportRankingResult>;
   /** Replaces the active build with a clean level 1 build of the game. */
   newBuild: (game: Game) => Promise<BuildView>;
-  setBuildHeader: (input: SetBuildHeaderInput) => Promise<BuildView>;
-  /** Sets the `PoE` 1 bandit and pantheon gods in one undoable edit. */
-  setCharacterChoices: (input: SetCharacterChoicesInput) => Promise<BuildView>;
   setMainSocketGroup: (mainSocketGroup: number) => Promise<BuildView>;
   /** Selects the active tree spec by its 1-based position. */
   setActiveSpec: (specIndex: number) => Promise<BuildView>;
@@ -555,8 +553,6 @@ export type {
   NonFiniteKind,
   PickRequest,
   RestoreError,
-  SetBuildHeaderInput,
-  SetCharacterChoicesInput,
   SetKind,
   SkillGroupView,
   StatBreakdown,
@@ -617,18 +613,23 @@ export type {
   VariantOption,
   VariantSlot,
 } from "./items";
+export type { ClassChangeInput, SetBuildHeaderInput, SetCharacterChoicesInput } from "./character";
 export type { ExtraTreeImage, GameAssetManifest, SpriteRect } from "./assets";
 export type {
   AllocMode,
   AllocationCounts,
   AnointRankEntry,
   AnointRankResult,
+  AscendancyView,
   ClusterGraphView,
   MasteryEffectView,
+  NodeOverrideView,
   NodePowerEntry,
   NodePowerResult,
+  PassiveAttribute,
   PowerStat,
   RankAnointsInput,
+  TattooView,
   TreeArcView,
   TreeClassBackgroundView,
   TreeGraphView,

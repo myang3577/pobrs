@@ -32,11 +32,30 @@ interface JewelRadiusHighlight {
   readonly affected_nodes: readonly number[];
 }
 
+/** The shortest allocated path from a `PoE` 1 jewel socket to the class start. */
+interface ClassStartPath {
+  readonly socket_id: number;
+  /** Count of the allocated passives between the socket and the class start. */
+  readonly distance: number;
+  /** Whether the jewel in the socket scales with the distance (Split Personality). */
+  readonly scales_jewel: boolean;
+  /** Ids of the nodes of the path, with the socket and the class start. */
+  readonly nodes: readonly number[];
+}
+
 /** Item and jewel annotations of the active passive tree. Empty without game data. */
 interface PassiveTreeAnnotations {
   readonly anointed_nodes: readonly AnointedNode[];
   readonly timeless_nodes: readonly TimelessNodeAnnotation[];
   readonly jewel_radii: readonly JewelRadiusHighlight[];
+  /** `PoE` 1 only. */
+  readonly class_start_paths: readonly ClassStartPath[];
 }
 
-export type { AnointedNode, JewelRadiusHighlight, PassiveTreeAnnotations, TimelessNodeAnnotation };
+export type {
+  AnointedNode,
+  ClassStartPath,
+  JewelRadiusHighlight,
+  PassiveTreeAnnotations,
+  TimelessNodeAnnotation,
+};

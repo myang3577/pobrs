@@ -8,6 +8,7 @@ use pob_app::GemPick;
 
 use crate::ConfigValuePayload;
 use crate::build_view::ConfigKind;
+use crate::edit::tree_choices::TreeChoice;
 use crate::tests::{loaded_state, test_bundle_internal};
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
@@ -16,9 +17,9 @@ type TestResult = Result<(), Box<dyn std::error::Error>>;
 fn desktop_header_and_main_skill_edits_return_updated_view() -> TestResult {
     let state = loaded_state()?;
     let view = state.set_build_header(
-        85,
+        Some(85),
         "Marauder",
-        Some("Berserker".to_owned()),
+        Some("Berserker"),
         Some("Oak".to_owned()),
     )?;
     assert_eq!(view.level, 85);
@@ -70,7 +71,7 @@ fn desktop_item_and_node_preview_commands_work() -> TestResult {
 #[test]
 fn desktop_set_build_header_rejects_unknown_class_without_bricking_build() -> TestResult {
     let state = loaded_state()?;
-    let err = state.set_build_header(90, "NotAClass", None, None);
+    let err = state.set_build_header(Some(90), "NotAClass", None, None);
     assert!(err.is_err());
 
     let view = state.build_view()?.ok_or("missing build view")?;
@@ -353,7 +354,10 @@ fn desktop_mastery_effect_and_cluster_counts_update_view_and_undo() -> TestResul
         .copied()
         .ok_or("missing cluster Life")?;
 
-    let with_effect = state.set_mastery_effect(4, Some(101))?;
+    let with_effect = state.make_tree_choice(&TreeChoice::Mastery {
+        node_id: 4,
+        effect_id: Some(101),
+    })?;
     assert_eq!(with_effect.mastery_effects.get(&4), Some(&101));
     let life_after = with_effect
         .stats

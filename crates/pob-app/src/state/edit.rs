@@ -1,5 +1,7 @@
 //! Edits of the active build and its export.
 
+use std::sync::Arc;
+
 use pob_core::Game;
 use pob_core::build_xml::{BuildDocument, GemSpec, SkillGroup, SkillSet, TreeSpec, Unmodelled};
 use pob_core::codec::encode_share_code;
@@ -186,6 +188,13 @@ impl AppState {
             .as_mut()
             .map(|(doc, _)| doc)
             .ok_or(AppError::NoActiveBuild)
+    }
+
+    /// The loaded game data of the active build.
+    pub(super) fn active_bundle(&self) -> Result<Arc<GameBundle>, AppError> {
+        let game = self.active_build_ref()?.game;
+        self.bundle_shared(game)
+            .ok_or(AppError::BundleNotLoaded(game))
     }
 
     pub(super) fn active_build_ref(&self) -> Result<&BuildDocument, AppError> {

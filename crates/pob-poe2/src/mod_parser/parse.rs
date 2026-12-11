@@ -2,13 +2,14 @@
 //! name, the flags, and the tags of its modifiers.
 
 use pob_core::mod_db::{KeywordFlags, Mod, ModFlags, ModTag, ModType, ModValue};
+use pob_core::mod_parser::forms::Form as SharedForm;
 
 use super::ParseResult;
 use super::modifiers::{allies_aura, aura, capitalize, enemy, minion, own_aura_mod, skill_mod};
 use super::scan::{Captures, squash};
 use super::scope::{Scope, Target, names};
 use super::skill_names::{take_skill_name, take_skill_prefix};
-use super::tables::forms::{Damage, Form};
+use super::tables::forms::Form;
 use super::tables::{self, CONDITIONS, FLAG_TYPES, FLAGS, FORMS, NAMES, PENETRATION, PREFIXES};
 use super::tables::{RESOURCES, SUFFIXES};
 use super::tags::{TagFields, condition, global_limit, multiplier, skill_type};
@@ -136,10 +137,12 @@ enum Name {
 /// Reads the modifier name that `form` needs.
 fn take_name(form: Form, line: &mut String) -> Name {
     let own = match form {
-        Form::Penetration => PENETRATION.take(line).map(|(name, _)| names(&[name])),
-        Form::BaseCost => take_resource(line, "CostNoMult"),
-        Form::TotalCost => take_resource(line, "Cost"),
-        Form::Flag => match FLAG_TYPES.take(line) {
+        Form::Shared(SharedForm::Penetration) => {
+            PENETRATION.take(line).map(|(name, _)| names(&[name]))
+        }
+        Form::Shared(SharedForm::BaseCost) => take_resource(line, "CostNoMult"),
+        Form::Shared(SharedForm::TotalCost) => take_resource(line, "Cost"),
+        Form::Shared(SharedForm::Flag) => match FLAG_TYPES.take(line) {
             Some((name, _)) => Some(names(&[name])),
             None => return Name::Invalid,
         },
@@ -166,40 +169,56 @@ fn resource_names(resources: &[&str], suffix: &str) -> Scope {
 }
 
 fn form_stats(form: Form, captures: &Captures, name: Scope, line: &mut String) -> Stats {
-    let value = captures.num(1);
-    let hand = || Scope::default().tag(condition("{Hand}Attack"));
+    let thorns = (ModFlags::THORNS, KeywordFlags::NONE);
     let mut stats = match form {
-        Form::Increased => Stats::named(name, ModType::Inc, value),
-        Form::Reduced => Stats::named(name, ModType::Inc, -value),
-        Form::More => Stats::named(name, ModType::More, value),
-        Form::Less => Stats::named(name, ModType::More, -value),
-        Form::Lose | Form::Removes => Stats::named(name, ModType::Base, -value),
-        Form::Override => Stats::named(name, ModType::Override, value),
-        Form::Base
-        | Form::Gain
-        | Form::Grants
-        | Form::GrantsGlobal
-        | Form::Chance
-        | Form::Penetration
-        | Form::BaseCost
-        | Form::TotalCost => Stats::named(name, ModType::Base, value),
-        Form::Flag => flag_stats(name),
-        Form::RegenFlat => resource_stats(captures, "Regen", None),
-        Form::RegenPercent => resource_stats(captures, "Regen", Some("Percent")),
-        Form::DegenFlat => resource_stats(captures, "Degen", None),
-        Form::DegenPercent => resource_stats(captures, "Degen", Some("Percent")),
-        Form::Degen => degen_stats(captures),
-        Form::Damage(kind) => damage_stats(captures, kind),
-        Form::Doubled => doubled_stats(name),
+        Form::Shared(form) => shared_form_stats(form, captures, name),
+        Form::GrantsGlobal | Form::Chance => Stats::named(name, ModType::Base, captures.num(1)),
+        Form::Thorns => damage_stats(captures.text(3), added_range(captures), thorns),
+        Form::ThornsOfOne => Stats {
+            scope: Scope::default().flags(ModFlags::THORNS),
+            ..damage_stats(captures.text(1), (1.0, 1.0), thorns)
+        },
         Form::Immune => immune_stats(line),
     };
     match form {
-        Form::Grants | Form::Removes => stats.extra = hand(),
-        Form::Base | Form::Gain | Form::Lose | Form::GrantsGlobal => {}
+        Form::Shared(SharedForm::Grants | SharedForm::Removes) => {
+            stats.extra = Scope::default().tag(condition("{Hand}Attack"));
+        }
+        Form::Shared(SharedForm::Base | SharedForm::Gain | SharedForm::Lose)
+        | Form::GrantsGlobal => {}
         _ => return stats,
     }
     stats.suffix = SUFFIXES.take(line).map(|(suffix, _)| suffix);
     stats
+}
+
+fn shared_form_stats(form: SharedForm, captures: &Captures, name: Scope) -> Stats {
+    let value = captures.num(1);
+    match form {
+        SharedForm::Increased => Stats::named(name, ModType::Inc, value),
+        SharedForm::Reduced => Stats::named(name, ModType::Inc, -value),
+        SharedForm::More => Stats::named(name, ModType::More, value),
+        SharedForm::Less => Stats::named(name, ModType::More, -value),
+        SharedForm::Lose | SharedForm::Removes => Stats::named(name, ModType::Base, -value),
+        SharedForm::Override => Stats::named(name, ModType::Override, value),
+        SharedForm::Base
+        | SharedForm::Gain
+        | SharedForm::Grants
+        | SharedForm::Penetration
+        | SharedForm::BaseCost
+        | SharedForm::TotalCost => Stats::named(name, ModType::Base, value),
+        SharedForm::Flag => flag_stats(name),
+        SharedForm::RegenFlat => resource_stats(captures, "Regen", None),
+        SharedForm::RegenPercent => resource_stats(captures, "Regen", Some("Percent")),
+        SharedForm::DegenFlat => resource_stats(captures, "Degen", None),
+        SharedForm::DegenPercent => resource_stats(captures, "Degen", Some("Percent")),
+        SharedForm::Degen => degen_stats(captures),
+        SharedForm::Damage(damage) => {
+            let flags = (ModFlags::NONE, damage.keyword_flags());
+            damage_stats(captures.text(3), added_range(captures), flags)
+        }
+        SharedForm::Doubled => doubled_stats(name),
+    }
 }
 
 fn flag_stats(name: Scope) -> Stats {
@@ -249,31 +268,25 @@ fn degen_stats(captures: &Captures) -> Stats {
     }
 }
 
-fn damage_stats(captures: &Captures, damage: Damage) -> Stats {
-    let (word, min, max) = match damage {
-        Damage::ThornsOfOne => (captures.text(1), 1.0, 1.0),
-        _ => (captures.text(3), captures.num(1), captures.num(2)),
-    };
+/// The minimum and the maximum of added damage.
+fn added_range(captures: &Captures) -> (f64, f64) {
+    (captures.num(1), captures.num(2))
+}
+
+/// Added damage of the type `word`. A line that has no phrase for flags gets `default_flags`.
+fn damage_stats(
+    word: &str,
+    (min, max): (f64, f64),
+    default_flags: (ModFlags, KeywordFlags),
+) -> Stats {
     let Some(kind) = damage_type(word) else {
         return Stats::default();
-    };
-    let default_flags = match damage {
-        Damage::Hits => (ModFlags::NONE, KeywordFlags::NONE),
-        Damage::Attacks => (ModFlags::NONE, KeywordFlags::ATTACK),
-        Damage::Spells => (ModFlags::NONE, KeywordFlags::SPELL),
-        Damage::AttacksAndSpells => (ModFlags::NONE, KeywordFlags::ATTACK | KeywordFlags::SPELL),
-        Damage::Thorns | Damage::ThornsOfOne => (ModFlags::THORNS, KeywordFlags::NONE),
-    };
-    let scope = match damage {
-        Damage::ThornsOfOne => Scope::default().flags(ModFlags::THORNS),
-        _ => Scope::default(),
     };
     Stats {
         entries: vec![
             (format!("{kind}Min"), ModType::Base, min.into()),
             (format!("{kind}Max"), ModType::Base, max.into()),
         ],
-        scope,
         default_flags,
         ..Stats::default()
     }

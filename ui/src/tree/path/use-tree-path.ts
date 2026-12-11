@@ -209,5 +209,4 @@ function useTreePreviewAndPower(options: TreePreviewAndPowerOptions): {
 
 export { countUnallocatedNodes, useAllocMode, useNodePath, useTreePreviewAndPower };
 export { MAIN_WEAPON_SET } from "../../backend/ipc";
-export { useMasterySelection } from "../overlay/use-mastery-selection";
 export { useSocketPopover } from "../overlay/tools/use-socket-popover";

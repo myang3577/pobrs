@@ -95,17 +95,50 @@ describe(AffixPicker, () => {
     );
   });
 
-  it("gates affix pool crafting on Unique, Corrupted, and Mirrored items", () => {
-    const { availableItemAffixes, rerenderCraft } = renderPicker({ craft: { rarity: "UNIQUE" } });
-    expect(screen.queryByRole("button", { name: "Add Affix" })).toBeNull();
-    expect(screen.getByRole("status").textContent).toMatch(/Unique items/u);
-
-    rerenderCraft({ corrupted: true });
-    expect(screen.getByRole("status").textContent).toMatch(/Corrupted items/u);
+  it("gates affix crafting on Mirrored items only", () => {
+    const { availableItemAffixes, rerenderCraft } = renderPicker({
+      craft: { corrupted: true, rarity: "UNIQUE" },
+    });
+    expect(screen.getByRole("button", { name: "Add Affix" })).toBeDefined();
 
     rerenderCraft({ mirrored: true });
+    expect(screen.queryByRole("button", { name: "Add Affix" })).toBeNull();
     expect(screen.getByRole("status").textContent).toMatch(/Mirrored items/u);
     expect(availableItemAffixes).not.toHaveBeenCalled();
+  });
+
+  it("lists the modifiers of a chosen source", async () => {
+    const corruption: ItemAffixPool = {
+      ...SAMPLE_POOL,
+      groups: [
+        {
+          affix_type: "corrupted",
+          display_label: "Culling Strike",
+          // The group of an explicit modifier on the item does not block a corruption.
+          group: "Strength",
+          mod_tags: [],
+          source: "corrupted",
+          tiers: [
+            { affix_name: "", id: "Vaal1", level: 1, lines: ["Culling Strike"], weight: 1000 },
+          ],
+        },
+      ],
+      sources: ["explicit", "corrupted"],
+    };
+    const fetchMock = vi
+      .fn<(itemId: number, query?: AffixQuery) => Promise<ItemAffixPool>>()
+      .mockResolvedValue(corruption);
+    const { onApplyAffix } = renderPicker({ availableItemAffixes: fetchMock, open: true });
+    await screen.findByRole("list", { name: "Available affixes" });
+
+    fireEvent.change(screen.getByLabelText("Affix source"), { target: { value: "corrupted" } });
+    await vi.waitFor(() => {
+      expect(fetchMock).toHaveBeenLastCalledWith(1, { source: "corrupted" });
+    });
+    expect(screen.queryByRole("checkbox", { name: "Fractured" })).toBeNull();
+    expect(screen.queryByText("On item")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Add Culling Strike" }));
+    expect(onApplyAffix).toHaveBeenCalledWith(1, { affix_id: "Vaal1" });
   });
 
   it("disables Add for active groups and full slots while allowing Normal items to promote", async () => {

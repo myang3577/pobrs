@@ -17,6 +17,7 @@ type TreeSpecHandlers = Pick<SetSelectorProps, "active" | "sets"> & {
   readonly handleDuplicate: SetSelectorProps["onDuplicate"];
   readonly handleRename: SetSelectorProps["onRename"];
   readonly handleDelete: SetSelectorProps["onDelete"];
+  readonly handleMove: NonNullable<SetSelectorProps["onMove"]>;
 };
 
 interface TreeSpecBarProps {
@@ -28,7 +29,9 @@ interface TreeSpecBarProps {
   readonly buildRevision: number;
   readonly compare?: SpecCompareState | undefined;
   readonly exportActiveTreeUrl?: (() => Promise<string>) | undefined;
-  readonly onImportTreeUrl?: ((url: string) => Promise<string | undefined>) | undefined;
+  readonly onImportTreeUrl?:
+    | ((url: string, title: string) => Promise<string | undefined>)
+    | undefined;
 }
 
 /** Top bar combining Tree Spec CRUD, spec comparison selector, and Tree URL import/export. */
@@ -62,6 +65,8 @@ function TreeSpecBar({
           onDuplicate={specs.handleDuplicate}
           onRename={specs.handleRename}
           onDelete={specs.handleDelete}
+          onMove={specs.handleMove}
+          confirmDelete
         />
       )}
       {specs !== undefined && compare !== undefined && (

@@ -13,7 +13,7 @@ use super::modline::{
 };
 use super::scan::has_range_pair;
 use super::store::ModSource;
-use super::text::{non_blank_lines, sanitise_text};
+use super::text::{non_blank_lines, sanitise_text, spec_to_u32};
 use super::tools::DEFAULT_ITEM_AFFIX_QUALITY;
 use super::types::{ItemInfluence, ItemModTags, ItemRarity, ParsedItem};
 
@@ -103,7 +103,15 @@ impl<'a> Parser<'a> {
 
     fn new(raw: &str, options: &'a ItemBases, mut item: ParsedItem) -> Self {
         item.rarity = ItemRarity::Unique;
+        item.mod_scalability = options.mod_scalability.clone();
         let lines = non_blank_lines(&sanitise_text(raw));
+        // Upstream writes the selection before the base lines. The unique texts have it after them.
+        if let Some(variant) = lines
+            .iter()
+            .find_map(|line| spec_to_u32(line.strip_prefix("Selected Variant:")?.trim()))
+        {
+            item.selected_variant = Some(variant);
+        }
         Self {
             options,
             item,
