@@ -75,6 +75,34 @@ const COOLDOWN_BYPASS: [(&str, Skill, bool); 4] = [
     ("VigilantStrikeBypassCD", ("Vigilant Strike", false), true),
 ];
 
+/// Inputs that set a multiplier, the condition that the multiplier needs, and the highest value.
+const MULTIPLIERS: [(&str, &str, Option<&str>, f64); 4] = [
+    (
+        "MomentumStacks",
+        "Multiplier:MomentumStacks",
+        Some("Combat"),
+        f64::INFINITY,
+    ),
+    (
+        "traumaStacks",
+        "Multiplier:TraumaStacks",
+        Some("Combat"),
+        f64::INFINITY,
+    ),
+    (
+        "sacrificedRageCount",
+        "Multiplier:RageSacrificedStacks",
+        None,
+        f64::INFINITY,
+    ),
+    (
+        "multiplierWoCExpiredDuration",
+        "Multiplier:WoCDurationExpired",
+        Some("Effective"),
+        100.0,
+    ),
+];
+
 fn skill_tag((name, include_transfigured): Skill) -> ModTag {
     ModTag::SkillName(SkillNameTag {
         skill_names: vec![name.to_owned()],
@@ -107,16 +135,40 @@ pub(super) fn apply(db: &mut ModDB<'_>, config: &Config) {
             );
         }
     }
-    for input in ["MomentumStacks", "TraumaStacks"] {
-        if let Some(stacks) = config.count(input) {
-            db.add_mod(
-                Mod::number(&format!("Multiplier:{input}"), ModType::Base, stacks)
-                    .with_source("Config")
-                    .with_tag(ModTag::condition("Combat")),
-            );
+    for (input, multiplier, condition, highest) in MULTIPLIERS {
+        if let Some(count) = config.count(input) {
+            let mut multiplier = Mod::number(multiplier, ModType::Base, count.min(highest));
+            multiplier.tags.extend(condition.map(ModTag::condition));
+            db.add_mod(multiplier.with_source("Config"));
         }
     }
+    if config.flag("waitForMaxSeals") {
+        db.add_mod(
+            Mod::flag("UseMaxUnleash")
+                .with_source("Config")
+                .with_tag(ModTag::condition("Combat")),
+        );
+    }
+    add_totems(db, config);
     add_enemy_radius(db, config);
+}
+
+/// Adds the number of summoned totems.
+fn add_totems(db: &mut ModDB<'_>, config: &Config) {
+    let Some(count) = config.count("TotemsSummoned") else {
+        return;
+    };
+    let mut mods = vec![Mod::number("TotemsSummoned", ModType::Override, count)];
+    if count >= 1.0 {
+        mods.push(Mod::flag("Condition:HaveTotem"));
+    }
+    for added in mods {
+        db.add_mod(
+            added
+                .with_source("Config")
+                .with_tag(ModTag::condition("Combat")),
+        );
+    }
 }
 
 fn add_enemy_radius(db: &mut ModDB<'_>, config: &Config) {

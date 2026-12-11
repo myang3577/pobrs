@@ -1,6 +1,7 @@
 //! Rules of single skills, skill flags, and support effects.
 
 mod base_damage;
+mod config_options;
 mod damage_over_time;
 mod explosive_arrow;
 mod flags;
@@ -59,7 +60,7 @@ pub(super) fn part_group(id: &str, part: u32) -> String {
 
 /// Calculates a part of the skill against an enemy that only resists cold damage, by 50%.
 pub(super) fn calculate(bundle: &GameDataBundle, id: &str, part: u32) -> CalcResult {
-    calculate_with(bundle, id, part, &[])
+    evaluate(bundle, id, part, &[], "")
 }
 
 /// Like [`calculate`], with the modifiers of an allocated passive.
@@ -69,6 +70,26 @@ pub(super) fn calculate_with(
     part: u32,
     lines: &'static [&'static str],
 ) -> CalcResult {
+    evaluate(bundle, id, part, lines, "")
+}
+
+/// Like [`calculate`], with config inputs.
+pub(super) fn calculate_configured(
+    bundle: &GameDataBundle,
+    id: &str,
+    part: u32,
+    inputs: &str,
+) -> CalcResult {
+    evaluate(bundle, id, part, &[], inputs)
+}
+
+fn evaluate(
+    bundle: &GameDataBundle,
+    id: &str,
+    part: u32,
+    lines: &'static [&'static str],
+    inputs: &str,
+) -> CalcResult {
     let spec = Spec {
         nodes: &[2],
         groups: &part_group(id, part),
@@ -76,6 +97,7 @@ pub(super) fn calculate_with(
             r#"<Input name="enemyFireResist" number="0"/>"#,
             r#"<Input name="enemyChaosResist" number="0"/>"#,
             r#"<Input name="enemyColdResist" number="50"/>"#,
+            inputs,
         ],
         ..Spec::default()
     };

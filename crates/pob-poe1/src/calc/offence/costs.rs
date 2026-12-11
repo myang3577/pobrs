@@ -3,7 +3,7 @@
 use pob_core::mod_db::{EvalConfig, ModStore, ModType};
 
 use super::skill::MainSkill;
-use crate::calc::modlib::{modifier, round};
+use crate::calc::modlib::{modifier, round, skill_data_num};
 use crate::calc::output::Poe1CalcOutput;
 
 /// A cost resource of `costs.order`.
@@ -302,6 +302,20 @@ fn per_second_speed(
     rate / repeats
 }
 
+/// Time between two uses of a spell that waits for all its seals (`CalcOffence.lua`,
+/// "full unleash").
+fn full_unleash_time(skill: &MainSkill<'_>, db: &dyn ModStore, cfg: &EvalConfig) -> Option<f64> {
+    let placed = ["trap", "mine", "totem"]
+        .iter()
+        .any(|flag| skill.has_flag(flag));
+    let global = EvalConfig::default();
+    let waits = db.flag(&["HasSeals"], &global) && db.flag(&["UseMaxUnleash"], &global);
+    if placed || !waits {
+        return None;
+    }
+    skill_data_num(db, cfg, "hitTimeOverride")
+}
+
 fn refund_multiplier(db: &dyn ModStore, cfg: &EvalConfig, resource: &str) -> f64 {
     if resource == "Mana" && db.flag(&["Every2UseManaCostRefund"], cfg) {
         0.5
@@ -324,7 +338,10 @@ pub(super) fn per_second(
         return;
     }
     let shield_protects = db.flag(&["EnergyShieldProtectsMana"], &EvalConfig::default());
-    let use_speed = per_second_speed(skill, speed, cooldown, repeats, out);
+    let use_speed = match full_unleash_time(skill, db, cfg) {
+        Some(seconds) if repeats > 0.0 => seconds / repeats,
+        _ => per_second_speed(skill, speed, cooldown, repeats, out),
+    };
     for r in ORDER.iter().filter(|r| r.upfront) {
         let cost = out.stat(&format!("{}Cost", r.key));
         let has_per_second = flag_of(out, &format!("{}PerSecondHasCost", r.key));
@@ -375,7 +392,7 @@ pub(super) fn set_warnings(
             continue;
         }
         let res_key = format!("{raw_pool}ReservedPercent");
-        let reserved_add = crate::calc::modlib::skill_data_num(&db, &cfg, &res_key)
+        let reserved_add = skill_data_num(&db, &cfg, &res_key)
             .map_or(0.0, |pct| (out.stat(raw_pool) * pct / 100.0).ceil());
         if total_pool + reserved_add < cost {
             out.set_flag(warn_key, true);

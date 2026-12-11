@@ -176,7 +176,7 @@ fn forbidden_rite(func: &mut SkillFunc<'_, '_>, with_life: bool) {
 fn manabond(func: &mut SkillFunc<'_, '_>) {
     let missing = func
         .data_opt("ManabondMissingUnreservedManaPercentage")
-        .unwrap_or(100.0);
+        .map_or(100.0, |missing| missing.clamp(0.0, 100.0));
     let gained = func.data("ManabondMissingManaGainPercent") / 100.0;
     let added = (gained * missing / 100.0 * func.player_pool("ManaUnreserved")).floor();
     for bound in ["LightningMin", "LightningMax"] {
