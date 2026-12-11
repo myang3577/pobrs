@@ -144,8 +144,9 @@ pub(super) fn calculate_with(
         &env.flask_recoveries,
         out.stat("ManaUnreserved"),
     );
-    primary::calculate(env, out, &mut capture);
+    primary::slot_outputs(env, out);
     secondary::blocking(env, out, &mut capture);
+    primary::calculate(env, out, &mut capture);
     // The `CanGain` conditions and recovery stats must exist before the later stages read them.
     recovery::calculate(env, out, breakdown.as_deref_mut());
     if let Some(b) = breakdown.as_deref_mut() {
@@ -194,8 +195,9 @@ pub(super) fn calculate_minion(env: &mut Env<'_>, with_hit_pool: bool, out: &mut
     super::buffs::apply_minion_effects(env, out);
     // The skills of a minion do not reserve.
     reservation::output_reservation(env, [reservation::Reserved::default(); 2], out);
-    primary::calculate(env, out, &mut capture);
+    primary::slot_outputs(env, out);
     secondary::blocking(env, out, &mut capture);
+    primary::calculate(env, out, &mut capture);
     recovery::calculate(env, out, None);
     secondary::misc(env, out);
     avoidance::calculate(env, out);

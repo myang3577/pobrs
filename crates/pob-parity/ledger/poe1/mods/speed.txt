@@ -1,2 +1,1 @@
-poe1/mods/#% increased Attack Speed per # Accuracy Rating
 poe1/mods/#% increased Unearth Cast Speed

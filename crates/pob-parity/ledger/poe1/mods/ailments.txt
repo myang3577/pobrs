@@ -3,4 +3,3 @@ poe1/mods/Drops Burning Ground while moving, dealing # Fire Damage per second fo
 poe1/mods/Grants Level # Scorching Ray
 poe1/mods/Hits that would Ignite instead Scorch
 poe1/mods/Increases and reductions to Maximum Mana also apply to Shock Effect at #% of their value
-poe1/mods/Take # Fire Damage when you Ignite an Enemy

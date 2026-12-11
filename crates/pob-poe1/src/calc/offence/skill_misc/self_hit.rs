@@ -1,21 +1,120 @@
 //! Damage that a skill deals to the player (`SelfHitDamage`).
 
-use pob_core::mod_db::{EvalConfig, ModStore, ModType};
+use pob_core::mod_db::{EvalConfig, ModStore, ModType, ModValue};
 
+use super::super::skill::MainSkill;
 use crate::calc::modlib::round;
 use crate::calc::output::Poe1CalcOutput;
 use crate::calc::weapon::{DAMAGE_TYPES, is_elemental};
 
-/// Sets the damage that the Trauma stacks of the skill deal to the player.
-pub(super) fn calculate(db: &dyn ModStore, out: &mut Poe1CalcOutput) {
+/// A modifier that makes the player take damage.
+struct SelfHit {
+    /// Type of the damage, for example `Fire`.
+    kind: String,
+    /// Damage, or a share of another stat in percent.
+    value: f64,
+}
+
+/// The modifiers `name` of the skill. The damage of two items with the modifier adds up.
+fn self_hit(db: &dyn ModStore, name: &str, key: &str) -> Option<SelfHit> {
+    db.list(&[name], &EvalConfig::default())
+        .into_iter()
+        .filter_map(|value| {
+            let ModValue::ListEntry(entry) = value else {
+                return None;
+            };
+            let ModValue::Text(kind) = entry.get("damageType")? else {
+                return None;
+            };
+            Some(SelfHit {
+                kind: kind.clone(),
+                value: entry.get(key)?.as_number()?,
+            })
+        })
+        .reduce(|total, hit| SelfHit {
+            value: total.value + hit.value,
+            kind: hit.kind,
+        })
+}
+
+/// Sets the damage that the skill deals to the player.
+pub(in crate::calc::offence) fn calculate(
+    skill: &MainSkill<'_>,
+    db: &dyn ModStore,
+    out: &mut Poe1CalcOutput,
+) {
+    let hits = [
+        trauma(db),
+        heartbound_loop(skill, db, out),
+        storm_secret(skill, db),
+        eye_of_innocence(db, out),
+        echoes_of_creation(db, out),
+        scolds_bridle(db, out),
+        self_hit(db, "EnmitysEmbraceSelfDamage", "baseDamage"),
+    ];
+    let taken = hits
+        .into_iter()
+        .flatten()
+        .map(|hit| {
+            let first = hit.kind.get(..1).unwrap_or_default().to_uppercase();
+            let kind = format!("{first}{}", hit.kind.get(1..).unwrap_or_default());
+            taken_from_hit(db, out, &kind, hit.value)
+        })
+        .reduce(|total, taken| total + taken);
+    if let Some(taken) = taken {
+        out.set("SelfHitDamage", taken);
+    }
+}
+
+fn trauma(db: &dyn ModStore) -> Option<SelfHit> {
     let global = EvalConfig::default();
     if !db.flag(&["HasTrauma"], &global) {
-        return;
+        return None;
     }
     let sum = |name: &str| db.sum(ModType::Base, &[name], &global);
-    let damage = sum("TraumaSelfDamageTakenLife") * sum("Multiplier:TraumaStacks").max(1.0);
-    let taken = taken_from_hit(db, out, "Physical", damage);
-    out.set("SelfHitDamage", taken);
+    Some(SelfHit {
+        kind: "Physical".to_owned(),
+        value: sum("TraumaSelfDamageTakenLife") * sum("Multiplier:TraumaStacks").max(1.0),
+    })
+}
+
+fn heartbound_loop(
+    skill: &MainSkill<'_>,
+    db: &dyn ModStore,
+    out: &Poe1CalcOutput,
+) -> Option<SelfHit> {
+    let mut hit = self_hit(db, "HeartboundLoopSelfDamage", "baseDamage")?;
+    hit.value *= out.stat("SummonedMinionsPerCast");
+    (skill.skill.name == "Summon Skeletons").then_some(hit)
+}
+
+fn storm_secret(skill: &MainSkill<'_>, db: &dyn ModStore) -> Option<SelfHit> {
+    let hit = self_hit(db, "StormSecretSelfDamage", "baseDamage")?;
+    (skill.skill.name == "Herald of Thunder").then_some(hit)
+}
+
+fn eye_of_innocence(db: &dyn ModStore, out: &Poe1CalcOutput) -> Option<SelfHit> {
+    let hit = self_hit(db, "EyeOfInnocenceSelfDamage", "baseDamage")?;
+    (out.stat("IgniteDPS") > 0.0).then_some(hit)
+}
+
+fn echoes_of_creation(db: &dyn ModStore, out: &Poe1CalcOutput) -> Option<SelfHit> {
+    let mut hit = self_hit(db, "EchoesOfCreationSelfDamage", "dmgMult")?;
+    let global = EvalConfig::default();
+    let warcries = if db.flag(&["Condition:WarcryMaxHit"], &global) {
+        db.sum(ModType::Base, &["Multiplier:ExertingWarcryCount"], &global)
+    } else {
+        out.stat("GlobalWarcryUptimeRatio") / 100.0
+    };
+    hit.value *= out.stat("Life") / 100.0 * warcries;
+    Some(hit)
+}
+
+fn scolds_bridle(db: &dyn ModStore, out: &Poe1CalcOutput) -> Option<SelfHit> {
+    let mut hit = self_hit(db, "ScoldsBridleSelfDamage", "dmgMult")?;
+    let cost = out.stat("ManaCost");
+    hit.value *= cost / 100.0;
+    (cost > 0.0).then_some(hit)
 }
 
 /// Damage taken from a hit of one type, some of which is taken as other types
@@ -105,7 +204,7 @@ fn taken_multiplier(db: &dyn ModStore, out: &Poe1CalcOutput, kind: &str, damage:
 mod tests {
     use pob_core::mod_db::{Mod, ModDB, ModStore, ModType};
 
-    use super::{Poe1CalcOutput, calculate};
+    use super::{Poe1CalcOutput, taken_from_hit, trauma};
 
     /// Damage that a player with one Trauma stack and these modifiers takes.
     fn self_hit(mods: &[(&str, f64)], flags: &[&str], stats: &[(&str, f64)]) -> f64 {
@@ -121,8 +220,7 @@ mod tests {
         for (name, value) in stats {
             out.set(name, *value);
         }
-        calculate(&db, &mut out);
-        out.stat("SelfHitDamage")
+        trauma(&db).map_or(0.0, |hit| taken_from_hit(&db, &out, &hit.kind, hit.value))
     }
 
     #[test]

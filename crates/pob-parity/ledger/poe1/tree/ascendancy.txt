@@ -6,7 +6,6 @@ poe1/tree/ascendancy/Guardian/Radiant Crusade
 poe1/tree/ascendancy/Guardian/Radiant Faith
 poe1/tree/ascendancy/Guardian/Unwavering Crusade
 poe1/tree/ascendancy/Guardian/Unwavering Faith
-poe1/tree/ascendancy/Juggernaut/Undeniable
 poe1/tree/ascendancy/KingInTheMists/Beetle's Price
 poe1/tree/ascendancy/KingInTheMists/Serpent's Price
 poe1/tree/ascendancy/Lycia/Farewell to Flesh

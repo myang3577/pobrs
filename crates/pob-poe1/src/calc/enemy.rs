@@ -275,11 +275,11 @@ impl Enemy {
         kind: &str,
         floor: f64,
         fixed: Option<f64>,
-        extra: f64,
+        (extra, scale): (f64, f64),
     ) -> f64 {
         let i = Self::index(kind);
         fixed
-            .unwrap_or(self.resist[i] + extra)
+            .unwrap_or((self.resist[i] + extra) * scale)
             .min(self.max_resist[i])
             .max(floor)
     }
@@ -320,7 +320,7 @@ mod tests {
         assert_eq!(level(&config, 60, &constants), 60);
         let enemy = Enemy::from_config(&config, 60, &constants);
         assert!(enemy.damage("Fire").abs() < f64::EPSILON);
-        assert!(enemy.resist_with("Fire", 0.0, None, 0.0).abs() < f64::EPSILON);
+        assert!(enemy.resist_with("Fire", 0.0, None, (0.0, 1.0)).abs() < f64::EPSILON);
         Ok(())
     }
 }

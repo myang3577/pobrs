@@ -1,9 +1,6 @@
-poe1/mods/# to # Added Attack Lightning Damage per # Accuracy Rating
 poe1/mods/#% chance to deal Double Damage if you've cast Vulnerability in the past # seconds
 poe1/mods/#% increased Unearth Damage
 poe1/mods/#% reduced Lightning Damage
 poe1/mods/Gain #% of Physical Damage as a Random Element if you've cast Elemental Weakness in the past # seconds
 poe1/mods/Hits against you Overwhelm #% of Physical Damage Reduction
 poe1/mods/Hits have #% chance to ignore Enemy Physical Damage Reduction while you have Sacrificial Zeal
-poe1/mods/Take # Fire Damage when you Use a Skill
-poe1/mods/Your Skills deal you #% of Mana Spent on Upfront Skill Mana Costs as Physical Damage

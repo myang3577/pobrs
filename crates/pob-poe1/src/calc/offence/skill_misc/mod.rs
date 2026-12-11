@@ -17,7 +17,7 @@ use crate::calc::setup::Env;
 pub(super) mod full_dps;
 pub(super) mod mirage;
 mod pacts;
-mod self_hit;
+pub(super) mod self_hit;
 
 pub(super) use pacts::apply_pacts;
 
@@ -457,7 +457,6 @@ pub(super) fn calculate(
     if skill.summons_minions(env) {
         set_minions_per_cast(db, cfg, out);
     }
-    self_hit::calculate(db, out);
     out.set("ReservationDpsMultiplier", 1.0);
     out.set("ReservationDPS", 0.0);
     for key in ["LifeFlaskRecovery", "LifeFlaskCharges"] {

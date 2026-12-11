@@ -221,9 +221,13 @@ pub(in crate::calc::offence) fn hit_pass<'a>(
     run_skill_func(skill_funcs::pre_skill_type, env, skill, db, cfg, out);
     let timing = timing::calculate(env, skill, db, cfg, out);
     skill_misc::calc_projectiles_and_chains(env, skill, db, cfg, out);
+    damage::share_projectile_stats(db, out);
     run_skill_func(skill_funcs::before_speed, env, skill, db, cfg, out);
     let totem_action = timing::totems::calculate(env, skill, db, cfg, action_speed, out);
     let accuracy = hit(db, skill, env, cfg, out);
+    if skill.is_attack() {
+        db.state.set_stat("Accuracy", out.stat("Accuracy"));
+    }
     let rates = TraumaRates {
         base_time: skill.base_time(db, cfg),
         action_speed,

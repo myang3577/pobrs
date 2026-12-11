@@ -199,6 +199,7 @@ fn calculate_enabled_skill(
     let primary = (skill, &db, &cfg);
     let total_dps = finish_hits(env, primary, &passes, out);
     let summary = finish_skill_ailments(env, primary, mirage.as_ref(), passes, out, breakdown);
+    skill_misc::self_hit::calculate(skill, &db, out);
     (total_dps, summary, mirage)
 }
 
