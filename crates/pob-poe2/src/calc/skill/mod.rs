@@ -73,7 +73,7 @@ impl MainSkill<'_> {
     /// attacks come from the `Default Attack` socket group (`CalcSetup.lua:1848`); only the
     /// unarmed fallback has no source (`CalcSetup.lua:2450`).
     pub(super) fn has_source(&self) -> bool {
-        self.gem.is_some() || self.skill.id != DEFAULT_ATTACK
+        self.minion.is_none() && (self.gem.is_some() || self.skill.id != DEFAULT_ATTACK)
     }
 }
 

@@ -86,6 +86,8 @@ pub(super) struct Env<'a> {
     pub warcries: Warcries,
     /// Highest limit of each minion type that an enabled skill summons.
     pub minion_limits: BTreeMap<String, f64>,
+    /// Whether the actor is a minion.
+    pub is_minion: bool,
     /// Minion types of the spectres and of the tamed beasts of the build.
     pub raised_minions: RaisedMinions,
     /// Buffs that the skills of the player give to a minion.
@@ -121,6 +123,7 @@ impl Env<'_> {
             support_gem_reqs: [0.0; 3],
             warcries: Warcries::default(),
             minion_limits: BTreeMap::new(),
+            is_minion: false,
             raised_minions: RaisedMinions::default(),
             minion_buffs: Vec::new(),
             warnings: Vec::new(),

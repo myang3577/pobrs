@@ -99,6 +99,8 @@ pub(super) fn apply_buff_effects(env: &mut Env, skill_mods: &[Mod], skill_cfg: &
 pub(super) fn apply_minion_effects(env: &mut Env) {
     apply_onslaught(env);
     apply_unholy_might(env);
+    apply_rage(env);
+    enemy_modifiers::add_enemy_modifiers(env);
 }
 
 /// Config keys of the quest rewards with a choice of rewards (`QuestRewards.lua` entries with
@@ -255,6 +257,7 @@ fn apply_conditions(env: &mut Env) {
             !rest.starts_with("Nearby")
                 && !rest.starts_with("Enemy")
                 && rest != "Rage"
+                && rest != "MinionRage"
                 && !matches!(
                     rest.as_str(),
                     "BleedsOnEnemy" | "PoisonOnEnemy" | "IgniteOnEnemy"
@@ -470,13 +473,17 @@ fn apply_rage(env: &mut Env) {
         .db
         .sum(ModType::Base, &["MinimumRage"], &cfg)
         .min(max_stacks);
-    let config_rage = env.config.number("multiplierRage").unwrap_or_else(|| {
-        if env.config.flag("useRage") == Some(true) {
-            max_stacks
-        } else {
-            0.0
-        }
-    });
+    let config_rage = if env.is_minion {
+        env.config.number("multiplierMinionRage").unwrap_or(0.0)
+    } else {
+        env.config.number("multiplierRage").unwrap_or_else(|| {
+            if env.config.flag("useRage") == Some(true) {
+                max_stacks
+            } else {
+                0.0
+            }
+        })
+    };
     let floor = if min_stacks > 0.0 { min_stacks } else { 0.0 };
     let stacks = config_rage.min(max_stacks).max(floor);
     let rage_effect = if let Some(ModValue::Number(n)) = env.db.override_val(&["RageEffect"], &cfg)

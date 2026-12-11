@@ -4,9 +4,8 @@ use pob_core::mod_db::{EvalConfig, Mod, ModStore, ModTag, ModType, ModValue};
 
 use super::super::setup::Env;
 
-/// Adds the `EnemyModifier` entries of the player to the enemy, and the Blind penalty of the enemy
-/// (`CalcPerform.lua:744-754`). The penalty scales with the `BlindEffect` of the enemy.
-pub(in crate::calc) fn apply_enemy_modifiers(env: &mut Env) {
+/// Adds the `EnemyModifier` entries of the actor to its enemy (`CalcPerform.lua:632-645`).
+pub(super) fn add_enemy_modifiers(env: &mut Env) {
     let cfg = EvalConfig::default();
     let entries = env
         .db
@@ -35,6 +34,12 @@ pub(in crate::calc) fn apply_enemy_modifiers(env: &mut Env) {
         }
         env.enemy_db.add_mod(enemy_mod);
     }
+}
+
+/// Adds the `EnemyModifier` entries of the player to the enemy, and the Blind penalty of the enemy
+/// (`CalcPerform.lua:744-754`). The penalty scales with the `BlindEffect` of the enemy.
+pub(in crate::calc) fn apply_enemy_modifiers(env: &mut Env) {
+    add_enemy_modifiers(env);
     // `CalcSetup.lua:87`: the Blind flag follows the Blinded condition, set by config or modifiers.
     env.enemy_db.add_mod(
         Mod::flag("Blind")
@@ -48,6 +53,7 @@ pub(in crate::calc) fn apply_enemy_modifiers(env: &mut Env) {
         env.enemy_db
             .add_mod(Mod::number("BlindEffect", ModType::Override, value).with_source("Config"));
     }
+    let cfg = EvalConfig::default();
     let blocked = env
         .enemy_db
         .flag(&["CannotBeBlinded", "IgnoreBlindHitChance"], &cfg);

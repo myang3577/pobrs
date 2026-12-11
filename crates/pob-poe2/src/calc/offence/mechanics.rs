@@ -122,9 +122,12 @@ pub(super) fn skill_cooldown(
     level_def: Option<&SkillLevelDef>,
     tick_rate: f64,
 ) -> Option<Cooldown> {
-    let base_skill_cd = level_def
-        .and_then(|l| l.cooldown)
-        .or_else(|| setup.data.get("cooldown").copied());
+    // The `SkillData` of the skill replaces the cooldown of its level.
+    let base_skill_cd = setup
+        .data
+        .get("cooldown")
+        .copied()
+        .or_else(|| level_def.and_then(|l| l.cooldown));
     let added = db.sum(ModType::Base, &["CooldownRecovery"], cfg);
     let cd_override = match db.override_val(&["CooldownRecovery"], cfg) {
         Some(ModValue::Number(n)) => Some(n),
@@ -299,9 +302,10 @@ pub(super) fn speed(input: &SpeedInput<'_>, db: &dyn ModStore, cfg: &EvalConfig)
         return 0.0;
     }
     let total_time = base_time / factor + fixed_time;
-    if total_time <= 0.0 {
+    if total_time < 0.0 {
         return 0.0;
     }
+    // Some monsters have no attack time. Only the server tick and the cooldown limit their speed.
     let mut spd = 1.0 / total_time;
     if input.self_cast {
         spd *= input.action_speed;

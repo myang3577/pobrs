@@ -23,13 +23,15 @@ use crate::calc::{defence, ehp};
 #[cfg(test)]
 pub(in crate::calc) use buffs::list_entry_mod;
 pub(in crate::calc) use buffs::{MinionBuff, minion_modifiers};
-pub(in crate::calc) use kind::{MinionKind, RaisedMinions, minion_kind};
+pub(in crate::calc) use kind::{MinionKind, Origin, RaisedMinions, minion_kind};
 use kind::{MinionSkill, minion_skill};
 
 /// A minion and the skill that it uses.
 pub(in crate::calc) struct Minion<'a> {
     pub env: Env<'a>,
     pub kind: MinionKind<'a>,
+    /// How many of the minions can be active. `None` for a minion without a limit.
+    pub limit: Option<f64>,
     skill: MinionSkill<'a>,
     summon: &'a SkillDef,
     summon_types: BTreeSet<String>,
@@ -49,9 +51,13 @@ impl<'a> Minion<'a> {
     ) -> Option<Self> {
         let kind = minion_kind(env, summon.skill, choice, data)?;
         let resolved = resolve_skill(env, summon, slot, data, constants);
+        if resolved.disabled {
+            return None;
+        }
         let skill = minion_skill(&kind, summon.skill, &resolved.setup, choice, data)?;
         let mut minion = Self {
             env: minion_env(env, &kind, summon.skill, &resolved, constants),
+            limit: active_limit(env, &kind, &resolved),
             kind,
             skill,
             summon: summon.skill,
@@ -104,6 +110,21 @@ fn skill_level(skill: &SkillDef, minion_level: u32) -> u32 {
         .map_or(1, |level| level.level)
 }
 
+/// How many minions of `kind` can be active (`CalcOffence.lua:1565-1567`).
+fn active_limit(env: &Env, kind: &MinionKind<'_>, resolved: &ResolvedSkill) -> Option<f64> {
+    let name = kind.def.limit.as_deref()?;
+    let mut db = env.with_enemy();
+    db.add_list(&resolved.setup.mods);
+    let limit = env
+        .db
+        .override_val(&[name], &EvalConfig::default())
+        .and_then(|value| value.as_number())
+        .unwrap_or_else(|| {
+            db.combine(&[name], &resolved.cfg) + db.combine(&["ActiveMinionLimit"], &resolved.cfg)
+        });
+    Some(limit.floor())
+}
+
 /// Actor of a minion of `kind` that the skill `summon` of the player `env` summons.
 fn minion_env<'a>(
     env: &'a Env<'a>,
@@ -129,6 +150,7 @@ fn minion_env<'a>(
     Env {
         db,
         enemy_db: enemy_copy(env),
+        is_minion: true,
         level,
         enemy_level: env.enemy_level,
         config: env.config.clone(),

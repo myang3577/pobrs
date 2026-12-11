@@ -3,7 +3,7 @@
 
 use pob_core::mod_db::{EvalConfig, ModStore, ModTag, ModType, ModValue};
 
-use super::{cfg, modifier, number};
+use super::{cfg, modifier};
 use crate::calc::config::shock_stack_count;
 use crate::calc::output::CalcOutput;
 use crate::calc::setup::Env;
@@ -49,7 +49,7 @@ fn on_block_and_suppress(env: &Env, out: &mut CalcOutput) {
     }
 }
 
-fn darkness_and_spec(env: &Env, out: &mut CalcOutput) {
+fn darkness_and_tribute(env: &Env, out: &mut CalcOutput) {
     let darkness = sum(env, "Darkness") * (1.0 + inc(env, "Darkness") / 100.0);
     let reserved = sum(env, "ReservedDarkness").min(darkness);
     out.set("Darkness", darkness);
@@ -58,6 +58,9 @@ fn darkness_and_spec(env: &Env, out: &mut CalcOutput) {
 
     out.set("Devotion", sum(env, "Devotion"));
     out.set("Tribute", sum(env, "Tribute"));
+}
+
+fn passive_spec(env: &Env, out: &mut CalcOutput) {
     out.set("ExtraPoints", sum(env, "ExtraPoints"));
     out.set("WeaponSetPassivePoints", sum(env, "WeaponSetPassivePoints"));
     out.set(
@@ -227,6 +230,9 @@ fn reqs_warcry_and_ailment_state(env: &Env, out: &mut CalcOutput) {
 
 /// Emits weapon base stats and item/gem attribute requirements before defence calculation.
 pub(in crate::calc) fn emit_pre_defence_gear(env: &mut Env, out: &mut CalcOutput) {
+    if env.is_minion {
+        return;
+    }
     emit_weapon_base_stats(env, out);
     emit_requirements(env, out);
 }
@@ -385,8 +391,11 @@ fn resolve_attr_req(env: &mut Env, out: &mut CalcOutput, idx: usize, attr: &str,
 /// Emits extra defensive, spec, charm/flask, requirement, warcry, and ailment cap stats.
 pub(super) fn emit_extra(env: &Env, out: &mut CalcOutput) {
     on_block_and_suppress(env, out);
-    darkness_and_spec(env, out);
+    darkness_and_tribute(env, out);
+    if env.is_minion {
+        return;
+    }
+    passive_spec(env, out);
     flasks_charms_and_loot(env, out);
     reqs_warcry_and_ailment_state(env, out);
-    let _ = number(out, "Life");
 }

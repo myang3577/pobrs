@@ -10,6 +10,7 @@ use pob_data_gen::game_data::{GameDataBundle, SkillDef, SkillLevelDef};
 use crate::calc::buffs::{build_skill_for_group, granted_effects, skill_cfg};
 use crate::calc::output::{CalcOutput, GroupSpiritReservation};
 use crate::calc::setup::Env;
+use crate::calc::skill::minions::{Origin, minion_kind};
 use crate::calc::skill::{self, SkillSetup};
 
 /// Reservation pools. The index of a pool is the index into the arrays below.
@@ -190,6 +191,15 @@ fn effect_reserved(
     let mut skill_db = ModDB::with_parent(&env.db);
     skill_db.add_list(&setup.mods);
     let mut bases = pool_bases(&setup, lvl);
+    if let Some(minion) = minion_kind(env, effect, Some(&gem.minion), data) {
+        match minion.origin {
+            Origin::Summoned => {}
+            Origin::Spectre => bases[SPIRIT].flat = minion.def.spectre_reservation.unwrap_or(0.0),
+            Origin::Beast => {
+                bases[SPIRIT].percent = minion.def.companion.map_or(0.0, |beast| beast.reservation);
+            }
+        }
+    }
     if setup.types.contains("IsBlasphemy") {
         add_blasphemy_reservation(&mut bases, &setup, effect, group_gems, data);
     }

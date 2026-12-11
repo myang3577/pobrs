@@ -55,6 +55,7 @@ const SKILL_WEAPONS: &[(&str, &[&str])] = &[
     ("BarragePlayer", &["Bow", "Spear"]),
     ("IceTippedArrowsPlayer", &["Bow", "Spear"]),
     ("ToxicDomainPlayer", &["Bow", "Crossbow", "Spear"]),
+    ("ManifestWeaponPlayer", MELEE),
     ("ChargedStaffPlayer", &["Staff"]),
     ("MantraOfDestructionPlayer", &["Staff"]),
     ("StaggeringPalmPlayer", &["Staff"]),

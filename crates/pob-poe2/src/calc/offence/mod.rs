@@ -129,6 +129,8 @@ pub(super) struct ResolvedSkill {
     /// Effective level of the skill.
     pub level: u32,
     pub cfg: EvalConfig,
+    /// Whether the player cannot use the skill with its weapon.
+    pub disabled: bool,
 }
 
 /// Resolves the active skill `main` of the player.
@@ -150,7 +152,13 @@ pub(super) fn resolve_skill(
         Some("MainHandAttack"),
         group_slot.map(str::to_owned),
     );
-    ResolvedSkill { setup, level, cfg }
+    let disabled = extra::weapon_disabled(&main.skill.id, &setup.types, env);
+    ResolvedSkill {
+        setup,
+        level,
+        cfg,
+        disabled,
+    }
 }
 
 /// Adds the `DPS` more modifier for the repeats of a sequential projectile skill, such as one
@@ -498,6 +506,9 @@ pub(super) fn calculate(
             minion.apply_buffs(env);
             calculate_minion(&mut minion, doc, data, constants, true, &mut minion_out);
             out.add_minion(&minion_out);
+            if let Some(limit) = minion.limit {
+                out.set("ActiveMinionLimit", limit);
+            }
         }
         if env.db.flag(&["EternalLife"], &EvalConfig::default()) {
             let main_cost = (!is_blasphemy_triggered(&main, data))

@@ -166,6 +166,24 @@ fn record_minion_revival(
     );
 }
 
+/// Emits how many minions one use of a minion skill summons (`CalcOffence.lua:1568-1571`).
+fn record_summoned_minions(
+    env: &Env,
+    db: &dyn ModStore,
+    cfg: &EvalConfig,
+    setup: &SkillSetup,
+    out: &mut CalcOutput,
+) {
+    if !env.is_minion && !setup.skill_flags.contains("minion") {
+        return;
+    }
+    let count = db.combine(&["MinionPerCastCount"], cfg).floor();
+    out.set(
+        "SummonedMinionsPerCast",
+        if count == 0.0 { 1.0 } else { count },
+    );
+}
+
 /// Emits the skill stats that depend only on the skill modifiers.
 pub(super) fn record(
     env: &Env,
@@ -209,6 +227,7 @@ pub(super) fn record(
     record_effect_mods(db, cfg, setup, out);
     let revival_base = env.misc.minion_revival_time_base;
     record_minion_revival(db, cfg, revival_base, out);
+    record_summoned_minions(env, db, cfg, setup, out);
     let tick = env.misc.server_tick_rate;
     let debuff_mult = 1.0
         / calc_mod(&env.enemy_db, cfg, &["BuffExpireFaster"])
