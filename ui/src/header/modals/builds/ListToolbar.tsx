@@ -7,9 +7,10 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import { SORT_LABELS, SORT_MODES, joinPath } from "./list-rules";
+import { SORT_LABELS, SORT_MODES, hasSeparator, joinPath } from "./list-rules";
 import type { JSX } from "react";
 import type { ListQuery } from "./list-rules";
+import { NameHint } from "./NameHint";
 import { useState } from "react";
 
 interface ListToolbarProps {
@@ -59,6 +60,7 @@ function ListToolbar(props: ListToolbarProps): JSX.Element {
   const { query, busy, onChange, onNewFolder } = props;
   const [folderName, setFolderName] = useState("");
   const trimmed = folderName.trim();
+  const separated = hasSeparator(trimmed);
   return (
     <div className="builds-toolbar">
       {renderFolderPath(props)}
@@ -82,9 +84,10 @@ function ListToolbar(props: ListToolbarProps): JSX.Element {
             setFolderName(event.target.value);
           }}
         />
-        <button type="submit" disabled={busy || trimmed === ""}>
+        <button type="submit" disabled={busy || trimmed === "" || separated}>
           Create folder
         </button>
+        {separated && <NameHint />}
       </form>
       <input
         type="search"

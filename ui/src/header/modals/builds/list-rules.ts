@@ -45,6 +45,11 @@ function nameOf(path: string): string {
   return path.slice(path.lastIndexOf("/") + 1);
 }
 
+/** Whether a name has the separator of paths. The user chooses the folder with the folder list. */
+function hasSeparator(name: string): boolean {
+  return name.includes("/");
+}
+
 /** The path of `name` in `folder`. */
 function joinPath(folder: string, name: string): string {
   if (folder === "") {
@@ -234,6 +239,7 @@ export {
   characterText,
   compareNatural,
   folderOf,
+  hasSeparator,
   joinPath,
   nameOf,
   visibleRows,

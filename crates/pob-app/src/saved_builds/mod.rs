@@ -240,9 +240,15 @@ impl SavedBuildsStore {
         Ok(path.text)
     }
 
-    /// Returns an error if `to` is inside `from`. Upstream refuses this too.
-    fn require_outside(from: &StorePath, to: &StorePath) -> Result<(), AppError> {
-        if to == from || to.is_inside(from) {
+    /// Returns an error if the new entry `target` is inside the folder `source`. Upstream refuses
+    /// this too. A file system that ignores case, such as those of macOS and Windows, has more than
+    /// one text for a folder, so this compares the real directories, not the paths.
+    fn require_outside(source: &Path, target: &Path, name: &str) -> Result<(), AppError> {
+        let is_inside = |source: &Path, target: &Path| -> Result<bool, Error> {
+            let parent = target.parent().unwrap_or(target);
+            Ok(fs::canonicalize(parent)?.starts_with(fs::canonicalize(source)?))
+        };
+        if is_inside(source, target).map_err(|err| storage_error("check", name, &err))? {
             return Err(AppError::InvalidInput(
                 "a folder cannot go into itself".to_owned(),
             ));
@@ -262,9 +268,9 @@ impl SavedBuildsStore {
         if from == to {
             return Ok(to.text);
         }
-        Self::require_outside(&from, &to)?;
         self.require_parents(&to)?;
         let target = self.dir.join(to.folder_dir());
+        Self::require_outside(&source, &target, &from.text)?;
         let target = if is_case_change(&source, &target) {
             target
         } else {
@@ -283,8 +289,8 @@ impl SavedBuildsStore {
     pub fn copy_folder(&self, from: &str, to: &str) -> Result<String, AppError> {
         let (from, to) = (StorePath::folder(from)?, StorePath::new_folder(to)?);
         let source = self.existing_folder(&from)?;
-        Self::require_outside(&from, &to)?;
         let target = self.new_entry(&to, to.folder_dir())?;
+        Self::require_outside(&source, &target, &from.text)?;
         copy_dir(&source, &target).map_err(|err| storage_error("copy", &from.text, &err))?;
         Ok(to.text)
     }

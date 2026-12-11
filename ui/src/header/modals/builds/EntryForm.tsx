@@ -4,9 +4,10 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
+import { hasSeparator, joinPath } from "./list-rules";
 import { useEffect, useRef, useState } from "react";
 import type { JSX } from "react";
-import { joinPath } from "./list-rules";
+import { NameHint } from "./NameHint";
 
 interface EntryFormProps {
   /** Text of the submit button, for example `Rename`. */
@@ -40,6 +41,7 @@ function EntryForm({
     nameRef.current?.select();
   }, []);
   const path = joinPath(folder, name.trim());
+  const separated = hasSeparator(name);
   const unchanged = path === joinPath(initialFolder, initialName);
   return (
     <form
@@ -77,12 +79,13 @@ function EntryForm({
           ))}
         </select>
       </label>
-      <button type="submit" disabled={busy || unchanged || name.trim() === ""}>
+      <button type="submit" disabled={busy || unchanged || separated || name.trim() === ""}>
         {label}
       </button>
       <button type="button" onClick={onCancel}>
         Cancel
       </button>
+      {separated && <NameHint />}
     </form>
   );
 }

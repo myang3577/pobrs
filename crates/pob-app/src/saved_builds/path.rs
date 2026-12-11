@@ -124,11 +124,4 @@ impl StorePath {
     pub(super) fn folder_dir(&self) -> PathBuf {
         PathBuf::from(&self.text)
     }
-
-    /// Returns true if this path is inside the folder `folder`.
-    pub(super) fn is_inside(&self, folder: &Self) -> bool {
-        self.text
-            .strip_prefix(&folder.text)
-            .is_some_and(|rest| rest.starts_with('/'))
-    }
 }

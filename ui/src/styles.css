@@ -1176,12 +1176,18 @@ td {
 
 .builds-save {
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-end;
   gap: 0.5rem;
 }
 
 .builds-save label {
   flex: 1;
+}
+
+.builds-save [role="note"] {
+  flex-basis: 100%;
+  margin: 0;
 }
 
 .builds-list {

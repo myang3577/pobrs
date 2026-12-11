@@ -136,6 +136,50 @@ describe("saved build folders", () => {
   });
 });
 
+interface Control {
+  readonly field: string;
+  readonly button: string;
+}
+
+/** The hint and the state of the button after the user types `name`. */
+function typed(scope: HTMLElement, control: Control, name: string): unknown {
+  const { field, button } = control;
+  fill(scope, field, name);
+  return {
+    disabled: within(scope).getByRole<HTMLButtonElement>("button", { name: button }).disabled,
+    hint: within(scope).queryByRole("note")?.textContent,
+  };
+}
+
+const BLOCKED = { disabled: true, hint: "A name cannot contain /. Choose the folder in the list." };
+const ALLOWED = { disabled: false, hint: undefined };
+
+describe("a name with the separator of paths", () => {
+  it("cannot be saved or made a folder", async () => {
+    const { client, dialog } = await openWithBuild();
+    expect(typed(dialog, { button: "Save As", field: "Build name" }, "foo/b")).toStrictEqual(
+      BLOCKED,
+    );
+    expect(typed(dialog, { button: "Save As", field: "Build name" }, "foo")).toStrictEqual(ALLOWED);
+    expect(
+      typed(dialog, { button: "Create folder", field: "New folder name" }, "a/b"),
+    ).toStrictEqual(BLOCKED);
+    expect(
+      typed(dialog, { button: "Create folder", field: "New folder name" }, "ab"),
+    ).toStrictEqual(ALLOWED);
+    await expectPaths(client, ["A"]);
+  });
+
+  it.each(["Rename", "Copy"])("cannot be the new name of %s", async (action) => {
+    const { client, dialog } = await openWithBuild();
+    await click(dialog, `${action} A`);
+    const form = await within(dialog).findByRole("form", { name: `${action} A` });
+    expect(typed(form, { button: action, field: "New name" }, "foo/b")).toStrictEqual(BLOCKED);
+    expect(typed(form, { button: action, field: "New name" }, "foo")).toStrictEqual(ALLOWED);
+    await expectPaths(client, ["A"]);
+  });
+});
+
 describe("rename and copy of saved builds", () => {
   it("the active build follows a rename, and a copy does not change it", async () => {
     const { client, dialog } = await openWithBuild();

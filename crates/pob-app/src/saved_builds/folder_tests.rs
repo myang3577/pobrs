@@ -171,6 +171,30 @@ fn renames_copies_and_deletes_folders() -> TestResult {
 }
 
 #[test]
+fn a_folder_cannot_go_into_itself_with_the_case_of_another_name() -> TestResult {
+    let dir = TempDir::new("folder_case_inside")?;
+    let store = store_with_folders(&dir)?;
+    // A file system that ignores case has the folder `A` also as `a`.
+    let ignores_case = store.dir().join("a").is_dir();
+    for inside in ["a/x", "a/B/x"] {
+        let copied = store.copy_folder("A", inside);
+        let renamed = store.rename_folder("A", inside);
+        for result in [copied, renamed] {
+            assert!(result.is_err(), "{inside}");
+            if ignores_case {
+                assert!(
+                    matches!(&result, Err(AppError::InvalidInput(message)) if message.contains("itself")),
+                    "{inside}: {result:?}"
+                );
+            }
+        }
+    }
+    assert_eq!(folder_paths(&store)?, ["A", "A/B"]);
+    assert_eq!(build_paths(&store)?, ["A/B/deep", "top"]);
+    Ok(())
+}
+
+#[test]
 fn folder_paths_cannot_leave_the_builds_directory() -> TestResult {
     let dir = TempDir::new("folder_escape")?;
     let store = store_with_folders(&dir)?;

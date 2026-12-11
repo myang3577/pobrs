@@ -5,6 +5,8 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
 import type { JSX } from "react";
+import { NameHint } from "./NameHint";
+import { hasSeparator } from "./list-rules";
 import { useState } from "react";
 
 interface SaveFormProps {
@@ -20,6 +22,7 @@ interface SaveFormProps {
 function SaveForm({ initialName, isSaveAs, disabled, onSave }: SaveFormProps): JSX.Element {
   const [name, setName] = useState(initialName);
   const trimmed = name.trim();
+  const separated = hasSeparator(trimmed);
   async function submit(): Promise<void> {
     if (await onSave(trimmed)) {
       setName(trimmed);
@@ -43,10 +46,11 @@ function SaveForm({ initialName, isSaveAs, disabled, onSave }: SaveFormProps): J
           }}
         />
       </label>
-      <button type="submit" disabled={disabled || trimmed === ""}>
+      <button type="submit" disabled={disabled || trimmed === "" || separated}>
         {isSaveAs(trimmed) && "Save As"}
         {!isSaveAs(trimmed) && "Save"}
       </button>
+      {separated && <NameHint />}
     </form>
   );
 }
