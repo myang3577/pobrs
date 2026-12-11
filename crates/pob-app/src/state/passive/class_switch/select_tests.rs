@@ -111,6 +111,44 @@ fn a_connected_class_change_keeps_the_nodes_and_allocates_the_path() -> TestResu
     Ok(())
 }
 
+/// Marauder start 1 has a branch 2 - 3, which is near the Witch start 20, and a larger branch
+/// 4 - 5 - 6, which is one node further from it.
+#[test]
+fn a_connected_class_change_keeps_the_largest_branch() -> TestResult {
+    let mut state = AppState::new();
+    state.load_bundle(test_bundle(
+        Game::Poe1,
+        "test",
+        &[
+            test_class(1, "Marauder", 1, &[]),
+            test_class(3, "Witch", 20, &[]),
+        ],
+        &json!([]),
+        &[
+            test_node(1, "Marauder Start", "class_start", &[2, 4], &[]),
+            test_node(2, "A", "normal", &[1, 3], &[]),
+            test_node(3, "B", "normal", &[2, 8], &[]),
+            test_node(4, "C", "normal", &[1, 5], &[]),
+            test_node(5, "D", "normal", &[4, 6], &[]),
+            test_node(6, "E", "normal", &[5, 7], &[]),
+            test_node(7, "F", "normal", &[6, 9], &[]),
+            test_node(8, "G", "normal", &[3, 20], &[]),
+            test_node(9, "H", "normal", &[7, 20], &[]),
+            test_node(20, "Witch Start", "class_start", &[8, 9], &[]),
+        ],
+    )?);
+    state.import_build(
+        "<PathOfBuilding><Build level=\"50\" className=\"Marauder\"/><Tree activeSpec=\"1\">\
+         <Spec classId=\"1\" nodes=\"1,2,3,4,5,6\"/></Tree></PathOfBuilding>",
+    )?;
+    state.change_class(&ClassChange {
+        connect: true,
+        ..WITCH
+    })?;
+    assert_eq!(sorted_nodes(&state)?, [4, 5, 6, 7, 9, 20]);
+    Ok(())
+}
+
 #[test]
 fn an_invalid_class_change_leaves_the_build() -> TestResult {
     let mut state = jugg_state()?;

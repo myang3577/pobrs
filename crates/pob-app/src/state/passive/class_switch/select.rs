@@ -4,10 +4,12 @@ use std::collections::{HashMap, HashSet, VecDeque};
 
 use pob_core::build_xml::TreeSpec;
 use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeNode};
+use pob_poe1::calc::ClusterSubgraphs;
 
-use super::{class_start_node, push_unique, spec_class};
+use super::{class_start_node, is_start_node, push_unique, spec_class};
 use crate::evaluate::{active_spec, allocation_counts};
 use crate::state::edit::{active_spec_mut, not_found};
+use crate::state::passive::cluster::{cluster_subgraphs_for, neighbors_with_clusters};
 use crate::state::passive::{apply_nodes_allocation, forget_node_choices};
 use crate::{AppError, AppState};
 
@@ -83,14 +85,44 @@ fn linked_nodes(tree: &PassiveTreeData, spec: &TreeSpec) -> HashSet<u32> {
         .collect()
 }
 
-/// Nodes of the shortest path from the start of `class_name` to the linked nodes of `spec`,
-/// without the start (upstream `PassiveSpec:ConnectToClass`).
+/// The largest group of linked nodes that hangs together without the start of the class of
+/// `spec`, which a class change removes.
+fn largest_linked_group(
+    tree: &PassiveTreeData,
+    subgraphs: Option<&ClusterSubgraphs>,
+    spec: &TreeSpec,
+) -> HashSet<u32> {
+    let allocated: Vec<u32> = spec
+        .nodes
+        .iter()
+        .copied()
+        .filter(|&id| !is_start_node(tree, id))
+        .collect();
+    let mut ungrouped = linked_nodes(tree, spec);
+    let mut largest = HashSet::new();
+    while let Some(id) = ungrouped.iter().min().copied() {
+        let nodes = tree.validate_allocated_from_roots_with(&[id], &allocated, |id| {
+            neighbors_with_clusters(tree, subgraphs, id)
+        });
+        let group: HashSet<u32> = nodes.into_iter().collect();
+        ungrouped.retain(|id| !group.contains(id));
+        if group.len() > largest.len() {
+            largest = group;
+        }
+    }
+    largest
+}
+
+/// Nodes of the shortest path from the start of `class_name` to the nodes of `spec`, without the
+/// start (upstream `PassiveSpec:ConnectToClass`). Upstream stops at the first linked node, which
+/// can be on a small branch. The path goes to the largest group, so that most nodes stay.
 fn connecting_path(
     tree: &PassiveTreeData,
+    subgraphs: Option<&ClusterSubgraphs>,
     spec: &TreeSpec,
     class_name: &str,
 ) -> Result<Vec<u32>, AppError> {
-    let linked = linked_nodes(tree, spec);
+    let group = largest_linked_group(tree, subgraphs, spec);
     let start = tree
         .classes
         .iter()
@@ -98,7 +130,7 @@ fn connecting_path(
         .and_then(|class| class.start_node)
         .ok_or_else(|| AppError::InvalidInput(format!("unknown class '{class_name}'")))?;
     let path =
-        shortest_path(tree, start, |id| linked.contains(&id), is_path_node).ok_or_else(|| {
+        shortest_path(tree, start, |id| group.contains(&id), is_path_node).ok_or_else(|| {
             AppError::InvalidInput(format!(
                 "no path connects the tree to the {class_name} start"
             ))
@@ -158,8 +190,12 @@ impl AppState {
     pub fn change_class(&mut self, change: &ClassChange<'_>) -> Result<(), AppError> {
         self.recorded(|state| {
             if change.connect {
+                let subgraphs = match (state.active_build(), state.active_tree()?) {
+                    (Some(doc), Some(tree)) => cluster_subgraphs_for(doc, tree),
+                    _ => None,
+                };
                 state.allocate_on_main_tree(|tree, spec| {
-                    connecting_path(tree, spec, change.class_name)
+                    connecting_path(tree, subgraphs.as_ref(), spec, change.class_name)
                 })?;
             }
             state.select_class(change.class_name, change.ascendancy_name)?;
