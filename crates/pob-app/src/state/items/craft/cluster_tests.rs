@@ -434,7 +434,7 @@ fn craft_cluster_jewel_validates_destination_socket_compatibility() -> TestResul
         Some(&large_id)
     );
     assert_eq!(
-        cluster_subgraphs(doc, state.active_tree().ok_or("missing tree")?)
+        cluster_subgraphs(doc, state.active_tree()?.ok_or("missing tree")?)
             .nodes
             .len(),
         8
@@ -464,7 +464,7 @@ fn craft_cluster_jewel_validates_destination_socket_compatibility() -> TestResul
         Some(&medium_id)
     );
     assert_eq!(
-        cluster_subgraphs(doc, state.active_tree().ok_or("missing tree")?)
+        cluster_subgraphs(doc, state.active_tree()?.ok_or("missing tree")?)
             .nodes
             .len(),
         13

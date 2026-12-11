@@ -292,7 +292,7 @@ fn catalog_lists_types_sockets_and_searchable_mods() -> TestResult {
     // Child expansion socket 29712 and Primalist Charm socket 99 are excluded; socket 10 picks the
     // nearest keystone (22, Iron Grip), while fixed sockets keep upstream area names even when a
     // keystone (10661, Iron Reflexes) sits inside Large radius of socket 54127.
-    let tree = state.active_tree().ok_or("missing tree")?;
+    let tree = state.active_tree()?.ok_or("missing tree")?;
     assert!(
         timeless_radius_nodes_with(&TreeGeometry::new(tree), tree, 54127).contains(&10661),
         "Iron Reflexes must be inside socket 54127 Large radius"
@@ -411,7 +411,7 @@ fn applied_top_seed_conquers_the_matched_notable() -> TestResult {
             .map(|(a, b)| a - b),
         Some(23.0)
     );
-    let annotations = passive_tree_annotations(doc, &bundle);
+    let annotations = passive_tree_annotations(doc, &bundle)?;
     let conquered = annotations
         .timeless_nodes
         .iter()

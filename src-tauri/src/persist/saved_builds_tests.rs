@@ -4,6 +4,7 @@ use std::path::PathBuf;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use pob_core::Game;
+use pob_data_gen::default_tree_version;
 
 use crate::DesktopState;
 use crate::tests::test_bundle_internal;
@@ -116,6 +117,48 @@ fn evaluate_saved_build_is_read_only_and_checks_bundle_and_name() -> TestResult 
         cross_game,
         Err("SavedPoe2 is a PoE 2 build. Switch game to compare.".to_owned())
     );
+    Ok(())
+}
+
+fn unknown_tree_error() -> String {
+    format!(
+        "Path of Exile 1 passive tree 3_10 is not available (available: {})",
+        default_tree_version(Game::Poe1)
+    )
+}
+
+#[test]
+fn saved_build_of_an_unknown_tree_version_is_an_error_and_keeps_the_active_build() -> TestResult {
+    let dir = TempDir::new("unknown_tree")?;
+    let state = DesktopState::new(dir.0.join("builds"), dir.0.join("settings.json"));
+    state.import_build(&BUILD_B.replace("<Spec ", "<Spec treeVersion=\"3_10\" "))?;
+    state.save_build("Old")?;
+    state.import_build(BUILD_A)?;
+    state.lock()?.load_bundle(test_bundle_internal(Game::Poe1)?);
+
+    let error = unknown_tree_error();
+    assert_eq!(state.evaluate_saved_build("Old"), Err(error.clone()));
+    assert_eq!(state.compare_saved_build("Old"), Err(error.clone()));
+    assert_eq!(state.load_saved_build("Old"), Err(error.clone()));
+
+    let active = state.build_view()?.ok_or("missing view")?;
+    assert_eq!(active.notes, "Build A");
+    assert!(active.evaluated);
+    Ok(())
+}
+
+#[test]
+fn open_build_of_an_unknown_tree_version_is_an_error_after_the_data_loads() -> TestResult {
+    let dir = TempDir::new("unknown_open_tree")?;
+    let state = DesktopState::new(dir.0.join("builds"), dir.0.join("settings.json"));
+    state.import_build(&BUILD_B.replace("<Spec ", "<Spec treeVersion=\"3_10\" "))?;
+    state.lock()?.load_bundle(test_bundle_internal(Game::Poe1)?);
+
+    let error = unknown_tree_error();
+    assert_eq!(state.build_view(), Err(error.clone()));
+    assert_eq!(state.tree_viewport_data(Game::Poe1), Err(error.clone()));
+    let exported = state.export_build()?;
+    assert!(exported.xml.contains("treeVersion=\"3_10\""));
     Ok(())
 }
 

@@ -5,9 +5,7 @@ pub mod item;
 pub mod mod_parser;
 
 use pob_core::{Game, GameInfo};
-
-/// Target passive skill tree version for `PoE` 1 bring-up.
-pub const TARGET_TREE_VERSION: &str = "3_30";
+use pob_data_gen::default_tree_version;
 
 /// Upstream reference repository for `PoE` 1.
 pub const UPSTREAM_REPO: &str = "PathOfBuildingCommunity/PathOfBuilding";
@@ -28,7 +26,7 @@ impl Poe1Engine {
     pub fn info(&self) -> GameInfo {
         GameInfo {
             game: Game::Poe1,
-            target_tree_version: TARGET_TREE_VERSION.to_owned(),
+            target_tree_version: default_tree_version(Game::Poe1).to_owned(),
             upstream_repo: UPSTREAM_REPO.to_owned(),
         }
     }
@@ -43,6 +41,5 @@ mod tests {
         let engine = Poe1Engine::new();
         let info = engine.info();
         assert_eq!(info.game, Game::Poe1);
-        assert_eq!(info.target_tree_version, "3_30");
     }
 }

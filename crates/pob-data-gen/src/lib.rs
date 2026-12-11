@@ -20,9 +20,28 @@ pub const fn default_tree_version(game: Game) -> &'static str {
 mod tests {
     use super::*;
 
+    const PINS: &str = include_str!("../../../docs/upstream-pins.toml");
+
+    /// The value of `key` in the pins section of `game`.
+    fn pin(game: Game, key: &str) -> Option<&'static str> {
+        let header = format!("[{game}]");
+        PINS.lines()
+            .skip_while(|line| *line != header)
+            .skip(1)
+            .take_while(|line| !line.starts_with('['))
+            .find_map(|line| line.strip_prefix(key)?.trim_start().strip_prefix('='))
+            .map(str::trim)
+    }
+
     #[test]
-    fn resolves_default_tree_versions() {
-        assert_eq!(default_tree_version(Game::Poe1), "3_30");
-        assert_eq!(default_tree_version(Game::Poe2), "0_5");
+    fn default_tree_versions_match_the_upstream_pins() {
+        for game in [Game::Poe1, Game::Poe2] {
+            let quoted = format!("\"{}\"", default_tree_version(game));
+            assert_eq!(pin(game, "target_tree"), Some(quoted.as_str()));
+            assert!(
+                pin(game, "trees").is_some_and(|trees| trees.contains(&quoted)),
+                "{game} exports its target tree"
+            );
+        }
     }
 }

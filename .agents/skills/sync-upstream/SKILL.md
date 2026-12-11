@@ -53,19 +53,17 @@ compiled game data (`src-tauri/resources/data/`), and never merge a pull request
 ### 2. Update upstream checkouts and pins
 
 1. Check out the target SHA(s) in `../PathOfBuilding` and `../PathOfBuilding-PoE2`.
-2. Update `commit` (and `target_tree` if bumped) in `docs/upstream-pins.toml`.
-3. If `target_tree` changed, update every default tree version reference:
-   - `crates/pob-poe1/src/lib.rs` (`TARGET_TREE_VERSION`) or `crates/pob-poe2/src/lib.rs`
-     (`TARGET_TREE_VERSION`)
-   - `tools/data-gen/export_tree.sh` (`DEFAULT_VERSION`) and
-     `tools/data-gen/export_assets.sh` (`DEFAULT_VERSION`)
+2. Update `commit` in `docs/upstream-pins.toml`.
+3. For a tree version bump, set `target_tree` and add the version to `trees` in
+   `docs/upstream-pins.toml`. `trees` must have every tree version that a `../pobrs-parity` build
+   uses. A build of another version does not load. Then update:
+   - `crates/pob-data-gen/src/lib.rs` (`default_tree_version`; a test compares it with the pins)
    - `ui/src/backend/mock-demo.ts` (`TREE_VERSIONS`) and matching unit test assertions
-   - `AGENTS.md` (target passive tree note)
 
 ### 3. Re-export game data and verify exporters
 
-1. Export constants, target passive trees, game data, affixes, timeless LUTs, and visual assets
-   (`assets/<game>/manifest.json` and PNG/atlas sheets) into the ignored local directory
+1. Export constants, all passive trees in `trees`, game data, affixes, timeless LUTs, and visual
+   assets (`assets/<game>/manifest.json` and PNG/atlas sheets) into the ignored local directory
    `src-tauri/resources/data` (pass absolute paths when working inside an isolated worktree under
    `~/agent-worktrees/pobrs/`):
 
@@ -75,16 +73,10 @@ compiled game data (`src-tauri/resources/data/`), and never merge a pull request
      POB2_DIR=<path-to-PathOfBuilding-PoE2>
    ```
 
-2. If older passive trees are still used by builds in `../pobrs-parity`, export those versions too:
-
-   ```sh
-   ./tools/data-gen/export_tree.sh <poe1|poe2> <pob_repo> src-tauri/resources/data <tree_version>
-   ```
-
-3. Compare the entry counts of the new bundles (bases, uniques, gems, skills, affixes, and runes)
+2. Compare the entry counts of the new bundles (bases, uniques, gems, skills, affixes, and runes)
    with the pinned bundles. An upstream schema change can drop entries without an exporter error.
    Explain every decrease before you continue.
-4. If any Lua exporter (`tools/data-gen/export_*.lua`) or Rust loader (`crates/pob-data-gen`) fails
+3. If any Lua exporter (`tools/data-gen/export_*.lua`) or Rust loader (`crates/pob-data-gen`) fails
    due to upstream schema changes, update the exporter and `pob-data-gen` first and add unit tests.
 
 ### 4. Port upstream Lua calculation and parser changes

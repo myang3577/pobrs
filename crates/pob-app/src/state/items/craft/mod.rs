@@ -424,7 +424,7 @@ impl AppState {
             let game = doc.game;
             let data = state.bundle(game).map(|bundle| &bundle.data);
             let mut editor = CraftText::new(game, raw, data);
-            apply_patch(game, &mut editor, &patch, data, state.active_tree())?;
+            apply_patch(game, &mut editor, &patch, data, state.active_tree()?)?;
             let updated = editor.finish(game, raw, data);
             let changed_base = patch.base_name.is_some();
             let unsocket = changed_base && !is_jewel_text(&updated.text);

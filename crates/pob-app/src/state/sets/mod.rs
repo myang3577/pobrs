@@ -253,8 +253,7 @@ fn new_tree_spec(
     let class_id = current.and_then(|spec| spec.class_id);
     let ascend_class_id = current.and_then(|spec| spec.ascend_class_id);
     let nodes = bundle.map_or_else(Vec::new, |b| {
-        let tree = b.tree_for_version(tree_version.as_deref());
-        spec_start_nodes(tree, class_id, ascend_class_id)
+        spec_start_nodes(&b.tree, class_id, ascend_class_id)
     });
     TreeSpec {
         title: trim_non_empty(title),
@@ -329,11 +328,10 @@ fn spec_class_names(tree: &PassiveTreeData, spec: &TreeSpec) -> Option<(String, 
 
 fn sync_active_spec_names(state: &mut AppState) -> Result<(), AppError> {
     let doc = &state.build.as_ref().ok_or(AppError::NoActiveBuild)?.0;
-    let names = active_spec(doc).and_then(|spec| {
-        state.bundle(doc.game).and_then(|bundle| {
-            spec_class_names(bundle.tree_for_version(spec.tree_version.as_deref()), spec)
-        })
-    });
+    let names = match (active_spec(doc), state.active_tree()?) {
+        (Some(spec), Some(tree)) => spec_class_names(tree, spec),
+        _ => None,
+    };
     let (doc, summary) = state.build.as_mut().ok_or(AppError::NoActiveBuild)?;
     if let Some((class_name, ascend_class_name)) = names {
         doc.meta.class_name = Some(class_name);
@@ -362,7 +360,8 @@ impl AppState {
     ///
     /// # Errors
     ///
-    /// Returns an error if no build is imported or the position is out of range.
+    /// Returns an error if no build is imported, the position is out of range, or the tree version
+    /// of the spec is not loaded. The build stays unchanged.
     pub fn set_active_spec(&mut self, spec_index: u32) -> Result<(), AppError> {
         self.recorded(|state| {
             let doc = &mut state.build.as_mut().ok_or(AppError::NoActiveBuild)?.0;

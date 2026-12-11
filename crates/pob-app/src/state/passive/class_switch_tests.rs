@@ -229,7 +229,7 @@ fn class_switch_prunes_mounted_cluster_nodes_while_ascendancy_switch_keeps_them(
 
     let entrance = *cluster_subgraphs(
         state.active_build().ok_or("missing")?,
-        state.active_tree().ok_or("missing")?,
+        state.active_tree()?.ok_or("missing")?,
     )
     .links
     .get(&2491)

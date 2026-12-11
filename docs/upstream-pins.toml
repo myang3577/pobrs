@@ -1,15 +1,18 @@
 # Pinned upstream commits used for data compilation and parity verification.
 # Update these intentionally when syncing game patches or refreshing golden snapshots.
+# `target_tree` is the passive tree of new builds. `trees` lists every exported passive tree.
 
 [poe1]
 repo = "PathOfBuildingCommunity/PathOfBuilding"
 commit = "55021d35f0c4c60a34a5abc3408966fe219a4174"
 target_tree = "3_30"
+trees = ["3_28", "3_29", "3_30"]
 
 [poe2]
 repo = "PathOfBuildingCommunity/PathOfBuilding-PoE2"
 commit = "b2daddb68760058a2011ce7d49307ce256b8f713"
 target_tree = "0_5"
+trees = ["0_3", "0_4", "0_5"]
 
 [parity]
 repo = "myang3577/pobrs-parity"

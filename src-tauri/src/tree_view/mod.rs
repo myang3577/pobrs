@@ -413,9 +413,12 @@ impl DesktopState {
                 doc.specs.get(index).or_else(|| doc.specs.first())
             })
             .and_then(|spec| spec.tree_version.as_deref());
-        Ok(state
+        let tree = state
             .bundle(game)
-            .map(|bundle| tree_graph_view(bundle.tree_for_version(spec_version))))
+            .map(|bundle| bundle.tree_for_version(spec_version))
+            .transpose()
+            .map_err(|err| err.to_string())?;
+        Ok(tree.map(tree_graph_view))
     }
 }
 

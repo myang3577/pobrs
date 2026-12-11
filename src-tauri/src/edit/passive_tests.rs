@@ -9,6 +9,7 @@ use pob_app::{
     TimelessModFilter, TimelessSeedSearchRequest,
 };
 use pob_core::Game;
+use pob_data_gen::default_tree_version;
 use pob_data_gen::game_data::{
     LegionData, LegionNodeDef, TimelessIndex, TimelessLuts, TimelessNodeIndex,
 };
@@ -39,7 +40,7 @@ fn tree_viewport_data_positions_nodes_and_skips_proxy_nodes() -> TestResult {
         .tree_viewport_data(Game::Poe1)?
         .ok_or("missing tree graph")?;
 
-    assert_eq!(graph.version, "test");
+    assert_eq!(graph.version, default_tree_version(Game::Poe1));
     let ids: Vec<u32> = graph.nodes.iter().map(|n| n.id).collect();
     assert_eq!(ids, vec![1, 2]);
     assert_eq!(graph.edges, vec![[1, 2]]);
@@ -321,7 +322,7 @@ fn timeless_desktop(
     let desktop = test_state();
     desktop.import_build(
         "<PathOfBuilding><Build level=\"90\" className=\"Marauder\"/>\
-         <Tree activeSpec=\"1\"><Spec treeVersion=\"test\" classId=\"1\" nodes=\"1,2,5\"/>\
+         <Tree activeSpec=\"1\"><Spec classId=\"1\" nodes=\"1,2,5\"/>\
          </Tree></PathOfBuilding>",
     )?;
     desktop.lock()?.load_bundle(bundle);

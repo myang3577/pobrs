@@ -14,7 +14,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use persist::settings::{DesktopStatus, SettingsStore};
 use persist::{build_files, close_guard, saved_builds};
-use pob_app::{AppState, SavedBuildsStore, UnifiedCalcOutput};
+use pob_app::{AppError, AppState, SavedBuildsStore, UnifiedCalcOutput};
 use pob_core::Game;
 use tauri::{Manager, State};
 
@@ -81,23 +81,23 @@ impl DesktopState {
         &self,
         state: &AppState,
         output: Option<UnifiedCalcOutput>,
-    ) -> Option<BuildView> {
-        let doc = state.active_build()?;
-        let counts = state.allocation_counts(output.as_ref());
+    ) -> Result<BuildView, AppError> {
+        let doc = state.active_build().ok_or(AppError::NoActiveBuild)?;
+        let counts = state.allocation_counts(output.as_ref())?;
         // Each cache entry is checked against its item before use, so a poisoned cache is valid.
         let mut item_views = self
             .item_views
             .lock()
             .unwrap_or_else(PoisonError::into_inner);
-        Some(build_view::build_view(
+        build_view::build_view(
             doc,
-            state.active_tree(),
+            state.active_tree()?,
             state.bundle_shared(doc.game).as_ref(),
             output,
             counts,
             SessionView::of(state),
             &mut item_views,
-        ))
+        )
     }
 
     /// Calculates the active build, if the game data is loaded, and builds its UI view. `state`
@@ -109,7 +109,9 @@ impl DesktopState {
         let output = state
             .evaluate_active_build()
             .map_err(|err| err.to_string())?;
-        Ok(self.view_with_output(state, output))
+        self.view_with_output(state, output)
+            .map(Some)
+            .map_err(|err| err.to_string())
     }
 
     fn build_view(&self) -> Result<Option<BuildView>, String> {
@@ -325,6 +327,7 @@ mod tests {
     use serde_json::json;
 
     use pob_app::GameBundle;
+    use pob_data_gen::default_tree_version;
 
     use super::*;
 
@@ -347,7 +350,8 @@ mod tests {
         game: Game,
     ) -> Result<GameBundle, Box<dyn std::error::Error>> {
         let tree: pob_data_gen::tree::PassiveTreeData = serde_json::from_value(json!({
-            "game": game, "tree_version": "test", "upstream_commit": "test",
+            "game": game, "tree_version": default_tree_version(game),
+            "upstream_commit": "test",
             "classes": [{"id": 1, "name": "Marauder", "base_str": 20, "base_dex": 10,
                          "base_int": 10, "start_node": 1, "ascendancies": [
                              {"id": "Juggernaut", "name": "Juggernaut"},
@@ -379,7 +383,7 @@ mod tests {
             constants: None,
             data,
             game,
-            trees: BTreeMap::from([("test".to_owned(), tree.clone())]),
+            trees: BTreeMap::from([(tree.tree_version.clone(), tree.clone())]),
             tree,
         })
     }

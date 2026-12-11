@@ -127,7 +127,7 @@ impl AppState {
             let holds_jewel =
                 active_spec(doc).is_some_and(|spec| spec.sockets.contains_key(&node_id));
             if item_id.is_some() || !holds_jewel {
-                validate_socket_node(doc, state.active_tree(), node_id)?;
+                validate_socket_node(doc, state.active_tree()?, node_id)?;
             }
             if let Some(id) = item_id {
                 let item = doc

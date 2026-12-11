@@ -4,8 +4,8 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use pob_app::{
-    AllocationCounts, FullDpsSkillRow, GameBundle, PassiveTreeAnnotations, UnifiedCalcOutput,
-    active_spec, passive_tree_annotations, supported_breakdown_stats,
+    AllocationCounts, AppError, FullDpsSkillRow, GameBundle, PassiveTreeAnnotations,
+    UnifiedCalcOutput, active_spec, passive_tree_annotations, supported_breakdown_stats,
 };
 use pob_core::Game;
 use pob_core::build_xml::{BuildDocument, TreeSpec};
@@ -201,7 +201,10 @@ pub(crate) fn split_stats(
 /// Builds the UI view of a build. `output` is `None` when the build was not calculated. `tree` and
 /// `bundle` are `None` when the game data is not loaded. `item_cache` keeps the item metadata for
 /// the next view.
-#[must_use]
+///
+/// # Errors
+///
+/// Returns an error if `bundle` does not have the passive tree version of the active spec.
 pub(crate) fn build_view(
     doc: &BuildDocument,
     tree: Option<&PassiveTreeData>,
@@ -210,7 +213,7 @@ pub(crate) fn build_view(
     allocation_counts: AllocationCounts,
     session: SessionView,
     item_cache: &mut ItemViewCache,
-) -> BuildView {
+) -> Result<BuildView, AppError> {
     let evaluated = output.is_some();
     let data = bundle.map(|bundle| &bundle.data);
     let item_metas = item_cache.item_metas(doc, bundle);
@@ -227,7 +230,7 @@ pub(crate) fn build_view(
                 out.full_dps_skills,
             )
         });
-    BuildView {
+    Ok(BuildView {
         game: doc.game,
         class_name: doc.meta.class_name.clone(),
         ascend_class_name: doc.meta.ascend_class_name.clone(),
@@ -274,10 +277,13 @@ pub(crate) fn build_view(
         jewel_sockets: jewel_sockets(doc, tree),
         jewel_items: jewel_items(doc),
         cluster_graph: cluster_graph_view(doc, tree),
-        tree_annotations: bundle.map_or_default(|bundle| passive_tree_annotations(doc, bundle)),
+        tree_annotations: bundle
+            .map(|bundle| passive_tree_annotations(doc, bundle))
+            .transpose()?
+            .unwrap_or_default(),
         sets: set_views(doc),
         session,
-    }
+    })
 }
 
 #[cfg(test)]
@@ -312,7 +318,7 @@ mod tests {
             AllocationCounts::default(),
             SessionView::default(),
             &mut ItemViewCache::default(),
-        );
+        )?;
         assert_eq!(view.stats, BTreeMap::from([("Life".to_owned(), 100.0)]));
         assert_eq!(
             view.non_finite_stats,
@@ -349,7 +355,7 @@ mod tests {
              </PathOfBuilding>",
         )?;
         let version = |doc: &BuildDocument| {
-            build_view(
+            let view = build_view(
                 doc,
                 None,
                 None,
@@ -357,14 +363,14 @@ mod tests {
                 AllocationCounts::default(),
                 SessionView::default(),
                 &mut ItemViewCache::default(),
-            )
-            .tree_version
+            )?;
+            Ok::<_, AppError>(view.tree_version)
         };
-        assert_eq!(version(&doc).as_deref(), Some("3_30"));
+        assert_eq!(version(&doc)?.as_deref(), Some("3_30"));
         doc.active_spec = 1;
-        assert_eq!(version(&doc).as_deref(), Some("3_29"));
+        assert_eq!(version(&doc)?.as_deref(), Some("3_29"));
         doc.active_spec = 3;
-        assert_eq!(version(&doc), None);
+        assert_eq!(version(&doc)?, None);
         let json = serde_json::to_value(build_view(
             &doc,
             None,
@@ -373,7 +379,7 @@ mod tests {
             AllocationCounts::default(),
             SessionView::default(),
             &mut ItemViewCache::default(),
-        ))?;
+        )?)?;
         assert!(json["tree_version"].is_null());
         Ok(())
     }
@@ -395,7 +401,7 @@ mod tests {
             AllocationCounts::default(),
             SessionView::default(),
             &mut ItemViewCache::default(),
-        );
+        )?;
         assert_eq!(view.weapon_set1_nodes, [2, 3]);
         assert_eq!(view.weapon_set2_nodes, [4]);
         let json = serde_json::to_value(&view)?;
@@ -411,7 +417,7 @@ mod tests {
             AllocationCounts::default(),
             SessionView::default(),
             &mut ItemViewCache::default(),
-        );
+        )?;
         assert!(view.weapon_set1_nodes.is_empty() && view.weapon_set2_nodes.is_empty());
         Ok(())
     }
