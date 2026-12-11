@@ -20,6 +20,7 @@ import { treeFromNotables } from "./anoint/tree-notables-fixture";
 function makeCraftState(overrides: Partial<ItemCraftState> = {}): ItemCraftState {
   return {
     anoint: null,
+    base_lines: [],
     base_name: "Steel Ring",
     can_anoint: false,
     can_catalyst: true,

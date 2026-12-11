@@ -19,6 +19,8 @@ interface BaseItemOption {
 interface UniqueItemOption {
   readonly name: string;
   readonly base_name: string;
+  /** The lines that give the base of a variant, when the variants have different bases. */
+  readonly base_lines: readonly string[];
   readonly item_type: string;
   readonly default_slot: string | null;
   readonly raw: string;
@@ -90,6 +92,8 @@ interface ItemCraftState {
   readonly rarity: string;
   readonly name: string;
   readonly base_name: string;
+  /** The lines that give the base of a variant, when the variants have different bases. */
+  readonly base_lines: readonly string[];
   readonly quality: number | null;
   readonly corrupted: boolean;
   readonly twice_corrupted: boolean;
@@ -183,6 +187,8 @@ type ItemRankStat = "combined_dps" | "ehp" | "es" | "full_dps" | "life";
 interface UniqueRankEntry {
   readonly name: string;
   readonly base_name: string;
+  /** The lines that give the base of a variant, when the variants have different bases. */
+  readonly base_lines: readonly string[];
   readonly item_type: string;
   readonly raw: string;
   readonly delta: number;

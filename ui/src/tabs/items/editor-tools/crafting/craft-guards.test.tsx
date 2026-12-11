@@ -40,6 +40,7 @@ const EMPTY_CONTROLS: ItemControlsMeta = {
 function craftOf(overrides: Partial<ItemCraftState> = {}): ItemCraftState {
   return {
     anoint: null,
+    base_lines: [],
     base_name: "Steel Ring",
     can_anoint: false,
     can_catalyst: true,

@@ -11,7 +11,7 @@ mod catalyst;
 mod cluster;
 #[cfg(test)]
 mod cluster_tests;
-pub(super) mod identity;
+pub(in crate::state) mod identity;
 mod properties;
 mod source;
 mod special;
@@ -110,8 +110,11 @@ pub struct ItemCraftState {
     pub rarity: String,
     /// Rare or unique item title, or displayed name for normal and magic items.
     pub name: String,
-    /// Item base name.
+    /// Item base name. The selected variant can set the base.
     pub base_name: String,
+    /// The lines of the item text that give the base of a variant, when the variants have different
+    /// bases.
+    pub base_lines: Vec<String>,
     /// Item quality, if present.
     pub quality: Option<u32>,
     /// Whether the item is corrupted.

@@ -6,7 +6,7 @@ use pob_poe1::item::{ItemInfluence, ParsedItem};
 use pob_poe2::item::{CATALYSTS, Item, ItemState};
 
 use super::super::is_variant_line;
-use super::identity::Identity;
+use super::identity::{Identity, variant_base_lines};
 use super::text::CraftText;
 use super::{ItemCraftPatch, ItemCraftState, TaggedModLine, compute_capabilities, invalid};
 use crate::AppError;
@@ -82,14 +82,10 @@ impl ParsedProperties {
             .quality
             .filter(|&quality| (0.0..=f64::from(u32::MAX)).contains(&quality))
             .map(|quality| quality.round() as u32);
-        let base_name = item.base_name.or_else(|| {
-            data?
-                .bases
-                .iter()
-                .filter(|base| item.name.contains(&base.name))
-                .max_by_key(|base| base.name.len())
-                .map(|base| base.name.clone())
-        });
+        let base_name = data
+            .and_then(|data| pob_poe2::calc::find_base(data, &item))
+            .map(|base| base.name.clone())
+            .or(item.base_name);
         Self {
             rarity: format!("{:?}", item.rarity).to_ascii_uppercase(),
             base_name,
@@ -132,6 +128,7 @@ impl ParsedProperties {
             rarity: self.rarity,
             name: identity.name.clone(),
             base_name: identity.base.clone(),
+            base_lines: data.map_or_default(|data| variant_base_lines(text, data)),
             quality: self.quality,
             corrupted: self.corrupted,
             twice_corrupted: self.twice_corrupted,

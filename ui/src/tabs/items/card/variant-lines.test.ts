@@ -1,20 +1,28 @@
 // Counts of parsed lines read clearer as literals.
 
 import { describe, expect, it } from "vitest";
+import type { ResolvedBase } from "./item-display";
 import { parseItemDisplay } from "./item-display";
 
-function display(lines: readonly string[]): {
+function display(
+  lines: readonly string[],
+  base?: ResolvedBase,
+): {
   readonly base: string | undefined;
   readonly mods: readonly string[];
 } {
-  const item = parseItemDisplay(["Rarity: UNIQUE", "Title", ...lines].join("\n"));
+  const item = parseItemDisplay(["Rarity: UNIQUE", "Title", ...lines].join("\n"), base);
   return { base: item.baseType, mods: item.explicits.map((mod) => mod.text) };
 }
 
+const EMBLEM_BASE: ResolvedBase = {
+  base_lines: ["{variant:1}Topaz Ring", "{variant:2}Prismatic Ring"],
+  base_name: "Topaz Ring",
+};
+
 const EMBLEM = [
   "Prismatic Ring",
-  "{variant:1}Topaz Ring",
-  "{variant:2}Prismatic Ring",
+  ...EMBLEM_BASE.base_lines,
   "Variant: Topaz Ring",
   "Variant: Prismatic Ring",
   "Variant: Endurance",
@@ -28,10 +36,14 @@ const EMBLEM = [
   "{variant:4}5% increased Evasion Rating per Frenzy Charge",
 ];
 
+const BLOODGRIP_BASES = ["{variant:1}Coral Amulet", "{variant:2}Marble Amulet"];
+
+const BLOODGRIP_VARIANTS = ["Variant: Pre 3.0.0", "Variant: Current", "Selected Variant: 1"];
+
 describe("unique item variants on the item card", () => {
   it("shows the mods of the primary and alternate variants", () => {
     expect(
-      display([...EMBLEM, "Selected Variant: 1", "Selected Alt Variant: 3"]).mods,
+      display([...EMBLEM, "Selected Variant: 1", "Selected Alt Variant: 3"], EMBLEM_BASE).mods,
     ).toStrictEqual([
       "+20 to Intelligence",
       "5% increased Armour per Endurance Charge",
@@ -45,9 +57,26 @@ describe("unique item variants on the item card", () => {
     ).toContain("5% increased Evasion Rating per Frenzy Charge");
   });
 
-  it("shows the base of the selected variant", () => {
-    expect(display([...EMBLEM, "Selected Variant: 1"]).base).toBe("Topaz Ring");
-    expect(display([...EMBLEM, "Selected Variant: 2"]).base).toBe("Prismatic Ring");
+  it.each([
+    ["the unique browser", ["Marble Amulet", ...BLOODGRIP_BASES, ...BLOODGRIP_VARIANTS]],
+    ["a saved upstream build", ["Marble Amulet", ...BLOODGRIP_VARIANTS, ...BLOODGRIP_BASES]],
+    ["a property edit", ["Marble Amulet", "Corrupted", ...BLOODGRIP_BASES, ...BLOODGRIP_VARIANTS]],
+  ])(
+    "shows the resolved base and no base line for the text of %s",
+    (_source, lines: readonly string[]) => {
+      const base = { base_lines: BLOODGRIP_BASES, base_name: "Coral Amulet" };
+      expect(display([...lines, "+50 to maximum Life"], base)).toStrictEqual({
+        base: "Coral Amulet",
+        mods: ["+50 to maximum Life"],
+      });
+    },
+  );
+
+  it("keeps the base of a draft that is the text of another item", () => {
+    expect(display(["Iron Ring", "+5 to Strength"], EMBLEM_BASE)).toStrictEqual({
+      base: "Iron Ring",
+      mods: ["+5 to Strength"],
+    });
   });
 
   it("shows the selected version and the variant of each group", () => {

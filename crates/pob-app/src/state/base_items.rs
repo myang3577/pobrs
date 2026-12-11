@@ -4,6 +4,7 @@ use pob_data_gen::game_data::{BaseItemDef, GameDataBundle, RuneDef, RuneSlotMods
 use serde::{Deserialize, Serialize};
 
 use super::AppState;
+use super::items::variant_base_lines;
 use pob_core::Game;
 
 /// A base item that a user can pick to start a new item.
@@ -37,6 +38,8 @@ pub struct UniqueItemOption {
     pub name: String,
     /// Base item name, for example `Leather Belt`.
     pub base_name: String,
+    /// The lines of `raw` that give the base of a variant, when the variants have different bases.
+    pub base_lines: Vec<String>,
     /// Item class of the base, for example `Belt`.
     pub item_type: String,
     /// Primary equipment slot of the item class. Absent for items that have no equipment slot.
@@ -186,10 +189,11 @@ impl BaseItemOption {
 }
 
 impl UniqueItemOption {
-    fn from_def(def: &UniqueItemDef) -> Self {
+    fn from_def(def: &UniqueItemDef, data: &GameDataBundle) -> Self {
         Self {
             name: def.name.clone(),
             base_name: def.base_name.clone(),
+            base_lines: variant_base_lines(&def.raw, data),
             item_type: def.item_type.clone(),
             default_slot: default_slot(&def.item_type).map(str::to_owned),
             raw: def.raw.clone(),
@@ -249,7 +253,7 @@ impl AppState {
             .data
             .uniques
             .iter()
-            .map(UniqueItemOption::from_def)
+            .map(|def| UniqueItemOption::from_def(def, &bundle.data))
             .collect();
         options.sort_by(|a, b| (&a.name, &a.base_name).cmp(&(&b.name, &b.base_name)));
         options

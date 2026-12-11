@@ -309,6 +309,7 @@ const POOL_ITEM: BuildItemView = {
   controls: makeControls(),
   craft_state: {
     anoint: null,
+    base_lines: [],
     base_name: "Expert Hexer's Robe",
     can_anoint: false,
     can_catalyst: false,

@@ -106,6 +106,7 @@ function unique(spec: UniqueSpec, lines: readonly string[]): UniqueItemOption {
   return {
     name: spec.name,
     base_name: spec.base,
+    base_lines: [],
     item_type: spec.type,
     default_slot: SLOT_OF_TYPE[spec.type] ?? null,
     raw: ["Rarity: UNIQUE", spec.name, spec.base, ...lines].join("\n"),
@@ -261,6 +262,7 @@ function mockRankUniquesForSlot(
       const after = readRankStat(evaluateRaw(slot, entry.raw), input.stat);
       const delta = after - baseline;
       return {
+        base_lines: entry.base_lines,
         base_name: entry.base_name,
         delta,
         item_type: entry.item_type,

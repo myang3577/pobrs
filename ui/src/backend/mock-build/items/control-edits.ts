@@ -461,6 +461,7 @@ function updateMockItemCraft(build: BuildView, itemId: number, patch: ItemCraftP
   const nextState: BuildItemView["craft_state"] = {
     ...nextCaps,
     anoint: resolveNullableField(patch.anoint, prev.anoint),
+    base_lines: prev.base_lines,
     base_name: patch.base_name ?? prev.base_name,
     catalyst,
     catalyst_quality: resolveCatalystQuality(

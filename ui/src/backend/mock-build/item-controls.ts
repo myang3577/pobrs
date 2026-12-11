@@ -513,6 +513,7 @@ function parseMockItemCraftState(game: Game, raw: string): ItemCraftState {
     ...parsePoe1CraftFields(game, body, baseName),
     ...itemCapabilitiesOf({ baseName, game, raw, sockets }),
     anoint: parseAnointFromMods(mods),
+    base_lines: [],
     base_name: baseName,
     corrupted: twiceCorrupted || body.includes("Corrupted"),
     mirrored: body.includes("Mirrored"),

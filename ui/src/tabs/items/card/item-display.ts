@@ -8,6 +8,7 @@
 
 import type { VariantSelection, VariantTags } from "./variant-lines";
 import { addVariantSpec, newVariantSelection, shownLines, variantTagsOf } from "./variant-lines";
+import type { ItemCraftState } from "../../../backend/types";
 
 type ItemRarity = "MAGIC" | "NORMAL" | "RARE" | "UNIQUE";
 
@@ -387,22 +388,16 @@ function addLine(draft: Draft, raw: string): void {
   }
 }
 
+/** The base of an item as the backend resolves it, with the base lines of the variants. */
+type ResolvedBase = Pick<ItemCraftState, "base_lines" | "base_name">;
+
 interface Header {
   readonly artRarity: ItemArtRarity;
   readonly rarity: ItemRarity;
   readonly name: string;
   readonly baseType: string | undefined;
-  /** The base lines of the variants, when they have different bases. */
-  readonly variantBases: readonly string[];
   /** The lines after the name and base lines. */
   readonly body: readonly string[];
-}
-
-/** Splits the base lines of the variants from the rest of the lines. */
-function splitVariantBases(lines: readonly string[]): Pick<Header, "body" | "variantBases"> {
-  const found = lines.findIndex((line) => !/^\{(?:variant|version):/u.test(line.trim()));
-  const count = Math.max(0, found);
-  return { body: lines.slice(count), variantBases: lines.slice(0, count) };
 }
 
 /** Splits the rarity line and the name lines from the rest of the text. */
@@ -421,9 +416,9 @@ function parseHeader(raw: string): Header {
   return {
     artRarity,
     baseType: baseType || undefined,
+    body: afterRarity.slice(nameCount).map((line) => line.trim()),
     name,
     rarity,
-    ...splitVariantBases(afterRarity.slice(nameCount)),
   };
 }
 
@@ -454,23 +449,30 @@ function resolvedArtRarity(artRarity: ItemArtRarity, isFoil: boolean): ItemArtRa
   return artRarity;
 }
 
-/** The base of the selected variant. */
-function variantBase(header: Header, selection: VariantSelection): string | undefined {
-  const bases = header.variantBases.map((line) => {
-    const tags = TAGS.exec(line.trim())?.[0] ?? "";
-    return { base: line.trim().slice(tags.length), tags: variantTagsOf(tags) };
-  });
-  return shownLines(selection, bases).at(0)?.base ?? header.baseType;
+/**
+ * Applies the resolved base of an item whose variants have different bases. A draft without the
+ * base lines is the text of another item.
+ */
+function withVariantBase(header: Header, base: ResolvedBase | undefined): Header {
+  const baseLines = base?.base_lines ?? [];
+  if (baseLines.length === 0 || !baseLines.every((line) => header.body.includes(line))) {
+    return header;
+  }
+  return {
+    ...header,
+    baseType: base?.base_name,
+    body: header.body.filter((line) => !baseLines.includes(line)),
+  };
 }
 
 /**
  * Parses raw item text. Both the PoB item text and the game copy style work: a separator line
  * starts a new block, and a mod can end with a `(crafted)` style marker or start with
- * `{crafted}` style tags.
+ * `{crafted}` style tags. `base` is the base of the item when the backend knows the text.
  */
-function parseItemDisplay(raw: string): ItemDisplay {
-  const header = parseHeader(raw);
-  const { artRarity, rarity, name, body } = header;
+function parseItemDisplay(raw: string, base?: ResolvedBase): ItemDisplay {
+  const header = withVariantBase(parseHeader(raw), base);
+  const { artRarity, baseType, rarity, name, body } = header;
   const draft: Draft = {
     catalystName: undefined,
     catalystQuality: undefined,
@@ -485,11 +487,10 @@ function parseItemDisplay(raw: string): ItemDisplay {
     selection: newVariantSelection(),
     specialBadges: [],
   };
-  addTitleBadges(draft, name, header.baseType);
+  addTitleBadges(draft, name, baseType);
   for (const line of body) {
     addLine(draft, line);
   }
-  const baseType = variantBase(header, draft.selection);
   const mods = shownLines(draft.selection, draft.mods);
   return {
     artRarity: resolvedArtRarity(artRarity, draft.isFoil),
@@ -516,4 +517,4 @@ function itemRarity(raw: string): ItemRarity {
 }
 
 export { itemRarity, parseItemDisplay };
-export type { ItemMod };
+export type { ItemMod, ResolvedBase };

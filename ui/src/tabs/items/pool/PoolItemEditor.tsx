@@ -85,7 +85,7 @@ function PoolItemEditor({
   }
 
   return (
-    <CardLayout raw={draft}>
+    <CardLayout raw={draft} base={item.craft_state}>
       <div className="item-editor">
         {controlHandlers !== undefined && (
           <ItemControls
