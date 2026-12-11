@@ -4,17 +4,16 @@
 // Tauri payloads use null for Option::None.
 /* oxlint-disable unicorn/no-null */
 
-import type { AppStatus, BuildSummary, BuildView, ExportedBuild, Game } from "../backend/types";
+import type { AppStatus, BuildView, ExportedBuild, Game } from "../backend/types";
 import { GAMES, GAME_LABELS } from "../shared/game-labels";
 import type { BuildEdits } from "../state/use-build-edits";
 import { BuildHeaderControls } from "./BuildHeaderControls";
 import { BuildsModal } from "./modals/BuildsModal";
 import { ExportModal } from "./modals/ExportModal";
 import { HeaderActions } from "./HeaderActions";
-import type { HeaderActionsProps } from "./HeaderActions";
 import type { JSX } from "react";
 import type { SavedBuilds } from "../state/use-saved-builds";
-import { statusBadge } from "../shared/status-badge";
+import { ShortcutsHelp } from "./ShortcutsHelp";
 import { useState } from "react";
 
 interface HeaderProps {
@@ -24,8 +23,8 @@ interface HeaderProps {
   readonly build: BuildView | undefined;
   readonly edits: BuildEdits;
   readonly savedBuilds: SavedBuilds;
-  readonly comparison: HeaderActionsProps["comparison"];
   readonly onSwitchGame: (game: Game) => void;
+  /** Opens the Import/Export tab, where game data loads. */
   readonly onOpenImport: () => void;
   /** Starts a clean build of the active game. */
   readonly onNewBuild: () => void;
@@ -33,36 +32,45 @@ interface HeaderProps {
   readonly onGuardedLoad: (name: string) => void;
 }
 
-/** Build badge text, or an empty string when the build is of another game. */
-function buildBadge(
-  build: BuildView | undefined,
-  summary: BuildSummary | null | undefined,
-  game: Game,
-): string {
-  const source = build ?? summary;
-  if (source?.game !== game) {
-    return "";
-  }
-  const name = [source.class_name, source.ascend_class_name].filter(Boolean).join(" / ");
-  return `${name || "Unknown class"} · Lv ${source.level}`;
+/** The PoE 1 and PoE 2 buttons. Only a click on the other game switches. */
+function gameSwitcher(game: Game, onSwitchGame: (game: Game) => void): JSX.Element {
+  return (
+    <div role="group" aria-label="Game switcher" className="game-switcher">
+      {GAMES.map((candidate) => (
+        <button
+          key={candidate}
+          type="button"
+          aria-pressed={game === candidate}
+          onClick={() => {
+            if (candidate !== game) {
+              onSwitchGame(candidate);
+            }
+          }}
+        >
+          {GAME_LABELS[candidate]}
+        </button>
+      ))}
+    </div>
+  );
 }
 
-/** Title, game switcher, build badge, inline character editors, data status, and actions. */
+/**
+ * The one-row top bar, like upstream `Build.lua`: game switcher, build file actions, build name,
+ * character controls, export, and help. A warning shows only when the game data is not loaded.
+ */
 function Header({
   status,
   isMock,
   build,
   edits,
   savedBuilds,
-  comparison,
   onSwitchGame,
   onOpenImport,
   onNewBuild,
   onGuardedLoad,
 }: HeaderProps): JSX.Element {
   const game = status?.active_game ?? "poe1";
-  const data = statusBadge(status?.loaded_games.includes(game) ?? false, "Loaded", "Not Loaded");
-  const badge = buildBadge(build, status?.active_build, game);
+  const missingData = status !== undefined && !status.loaded_games.includes(game);
   // The modal keeps its own export, so a later edit cannot unmount it or open it again.
   const [modalExport, setModalExport] = useState<ExportedBuild>();
   const [buildsOpen, setBuildsOpen] = useState(false);
@@ -71,58 +79,50 @@ function Header({
   }
   return (
     <header className="app-header">
-      <div className="header-row">
-        <h1>pobrs</h1>
-        <div role="group" aria-label="Game switcher" className="game-switcher">
-          {GAMES.map((candidate) => (
-            <button
-              key={candidate}
-              type="button"
-              aria-pressed={game === candidate}
-              onClick={() => {
-                if (candidate !== game) {
-                  onSwitchGame(candidate);
-                }
-              }}
-            >
-              {GAME_LABELS[candidate]}
-            </button>
-          ))}
-        </div>
-        {isMock && (
-          <span
-            className="badge warn mock-badge"
-            title="Demo data in the browser. The desktop app (task dev:desktop) uses the real Rust calculations and passive trees."
-          >
-            Mock Data
-          </span>
+      {gameSwitcher(game, onSwitchGame)}
+      {isMock && (
+        <span
+          className="badge warn mock-badge"
+          title="Demo data in the browser. The desktop app (task dev:desktop) uses the real Rust calculations and passive trees."
+        >
+          Mock Data
+        </span>
+      )}
+      <HeaderActions
+        build={build}
+        edits={edits}
+        savedBuilds={savedBuilds}
+        onNewBuild={onNewBuild}
+        onOpenBuilds={() => {
+          setBuildsOpen(true);
+        }}
+      />
+      {build !== undefined && (
+        <span className="badge build-name">{build.active_build_name ?? "Untitled"}</span>
+      )}
+      {build?.is_dirty === true && (
+        <span className="badge warn" role="status">
+          Unsaved changes
+        </span>
+      )}
+      {build !== undefined && <BuildHeaderControls build={build} edits={edits} />}
+      <div className="header-end">
+        {missingData && (
+          <button type="button" className="badge warn data-status" onClick={onOpenImport}>
+            Game data: Not Loaded
+          </button>
         )}
-        {build !== undefined && (
-          <span className="badge build-name">{build.active_build_name ?? "Untitled"}</span>
-        )}
-        {build?.is_dirty === true && (
-          <span className="badge warn" role="status">
-            Unsaved changes
-          </span>
-        )}
-        {badge !== "" && <span className="badge build-badge">{badge}</span>}
-        <span className={`badge data-status ${data.className}`}>Game data: {data.label}</span>
-        <HeaderActions
-          build={build}
-          edits={edits}
-          savedBuilds={savedBuilds}
-          comparison={comparison}
-          onNewBuild={onNewBuild}
-          onOpenBuilds={() => {
-            setBuildsOpen(true);
-          }}
-          onOpenImport={onOpenImport}
-          onOpenExport={() => {
+        <button
+          type="button"
+          disabled={build === undefined}
+          onClick={() => {
             void openExport();
           }}
-        />
+        >
+          Export
+        </button>
+        <ShortcutsHelp />
       </div>
-      {build !== undefined && <BuildHeaderControls build={build} edits={edits} />}
       {modalExport !== undefined && (
         <ExportModal
           exported={modalExport}

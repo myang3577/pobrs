@@ -176,8 +176,12 @@ test("allocates a Jewel Socket, slots a regular jewel, and slots a radius jewel"
   await expect(pool).toContainText("Lioneye's Fall");
 
   await openTab(page, "Tree");
+  const jewelMenu = page.getByText(/^Jewels \(\d+\)$/u);
+  await jewelMenu.click();
   await expect(page.getByText(/Allocate a jewel socket/u)).toBeVisible();
+  await jewelMenu.click();
   await searchAndClickTreeNode(page, "socket", "socket 8");
+  await jewelMenu.click();
 
   const socketSelect = page.getByRole("combobox", { name: /^Jewel in socket \d+ #\d+$/u });
   await expect(socketSelect).toBeVisible();
@@ -266,6 +270,7 @@ test("finds a Timeless Jewel seed, sockets it, and undoes the edit", async ({ pa
   await openBuildOnTab(page, "Tree");
   await searchAndClickTreeNode(page, "socket", "socket 8");
   await saveBuildAs(page, "Timeless finder test");
+  await page.getByText(/^Jewels \(\d+\)$/u).click();
   const socket = page.getByRole("combobox", { name: /^Jewel in socket /u });
   await expect(socket).toHaveValue("");
   await expect(page.getByText("Unsaved changes")).toBeHidden();
@@ -303,6 +308,7 @@ test("finds a Timeless Jewel seed, sockets it, and undoes the edit", async ({ pa
   await expect(pool).not.toContainText("Lethal Pride");
   await expect(page.getByText("Unsaved changes")).toBeHidden();
   await openTab(page, "Tree");
+  await page.getByText(/^Jewels \(\d+\)$/u).click();
   await expect(socket).toHaveValue("");
 });
 

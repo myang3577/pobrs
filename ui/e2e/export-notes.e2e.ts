@@ -7,6 +7,7 @@
 import {
   discardToNewBuild,
   equipCustomItem,
+  expectHeader,
   expectSidebarStat,
   openLoadedBuild,
   openLoadedPoe2Build,
@@ -65,7 +66,8 @@ test("round-trips edited build state through share code export and re-import", a
   const level = page.getByLabel("Character level");
   await level.fill("96");
   await level.press("Enter");
-  await page.getByLabel("Bandit").selectOption("Oak");
+  await openTab(page, "Config");
+  await page.getByLabel("Bandit quest").selectOption("Oak");
 
   await openTab(page, "Items");
   await equipCustomItem(
@@ -88,7 +90,7 @@ test("round-trips edited build state through share code export and re-import", a
   await discardToNewBuild(page);
 
   await submitImportText(page, shareCode);
-  await expect(page.getByText("Marauder / Juggernaut · Lv 96")).toBeVisible();
+  await expectHeader(page, { ascendancy: "Juggernaut", className: "Marauder", level: 96 });
   await expectSidebarStat(page, "Life", "4,372");
 
   await openTab(page, "Config");
@@ -112,7 +114,7 @@ test("round-trips an edited PoE 2 build through share code export and re-import"
   await openLoadedPoe2Build(page);
   await page.getByLabel("Character class").selectOption("Monk");
   await page.getByLabel("Ascendancy").selectOption("Invoker");
-  await expect(page.getByText("Monk / Invoker · Lv 90")).toBeVisible();
+  await expectHeader(page, { ascendancy: "Invoker", className: "Monk", level: 90 });
 
   await openTab(page, "Notes");
   await page.getByLabel("Build notes").fill("PoE 2 round-trip notes");
@@ -121,10 +123,10 @@ test("round-trips an edited PoE 2 build through share code export and re-import"
   const shareCode = await generateShareCode(page);
   await page.getByRole("button", { name: "New Build" }).click();
   await page.getByRole("button", { name: "Discard changes" }).click();
-  await expect(page.getByText("Monk / Invoker · Lv 90")).toBeHidden();
+  await expectHeader(page, { className: "Warrior", level: 1 });
 
   await submitImportText(page, shareCode);
-  await expect(page.getByText("Monk / Invoker · Lv 90")).toBeVisible();
+  await expectHeader(page, { ascendancy: "Invoker", className: "Monk", level: 90 });
   await expect(page.getByRole("button", { exact: true, name: "PoE 2" })).toHaveAttribute(
     "aria-pressed",
     "true",
@@ -148,7 +150,7 @@ test("shows clear error banners on invalid share code and malformed XML", async 
   await expect(page.getByRole("alert")).toContainText("invalid build XML");
 
   // Active build remains intact after failed imports.
-  await expect(page.getByText("Marauder / Juggernaut · Lv 90")).toBeVisible();
+  await expectHeader(page, { ascendancy: "Juggernaut", className: "Marauder", level: 90 });
 });
 
 test("edits Notes, saves them, persists across tabs, and supports Undo/Redo", async ({ page }) => {

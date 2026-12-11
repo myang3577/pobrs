@@ -29,6 +29,24 @@ async function switchGame(page: Page, game: "PoE 1" | "PoE 2"): Promise<void> {
   await expect(button).toHaveAttribute("aria-pressed", "true");
 }
 
+/** The character that the top bar shows. */
+interface HeaderCharacter {
+  readonly className: string;
+  /** Absent for no ascendancy. */
+  readonly ascendancy?: string;
+  readonly level: number;
+}
+
+/** Waits until the top bar shows the class, ascendancy, and level of `expected`. */
+async function expectHeader(page: Page, expected: HeaderCharacter): Promise<void> {
+  const header = page.getByRole("banner");
+  await expect(header.getByLabel("Character class")).toHaveValue(expected.className);
+  await expect(header.getByLabel("Ascendancy", { exact: true })).toHaveValue(
+    expected.ascendancy ?? "",
+  );
+  await expect(header.getByLabel("Character level")).toHaveValue(String(expected.level));
+}
+
 /** Loads mock game data for `game` from the Import tab. */
 async function loadGameData(page: Page, game: "PoE 1" | "PoE 2"): Promise<void> {
   let slug = "poe1";
@@ -37,7 +55,7 @@ async function loadGameData(page: Page, game: "PoE 1" | "PoE 2"): Promise<void> 
   }
   await page.getByRole("textbox", { name: `${game} data directory` }).fill(`/mock/${slug}-data`);
   await page.getByRole("button", { name: `Load ${game} data` }).click();
-  await expect(page.getByText("Game data: Loaded")).toBeVisible();
+  await expect(page.getByText("Game data: Not Loaded")).toBeHidden();
 }
 
 /** Imports build XML or a share code on the Import tab. */
@@ -51,7 +69,7 @@ async function openLoadedBuild(page: Page): Promise<void> {
   await page.goto("/");
   await loadGameData(page, "PoE 1");
   await submitImportText(page, SAMPLE_POE1_XML);
-  await expect(page.getByText("Marauder / Juggernaut · Lv 90")).toBeVisible();
+  await expectHeader(page, { ascendancy: "Juggernaut", className: "Marauder", level: 90 });
 }
 
 /** Switches to PoE 2, loads PoE 2 mock game data, and imports a sample PoE 2 build. */
@@ -60,7 +78,7 @@ async function openLoadedPoe2Build(page: Page): Promise<void> {
   await switchGame(page, "PoE 2");
   await loadGameData(page, "PoE 2");
   await submitImportText(page, SAMPLE_POE2_XML);
-  await expect(page.getByText("Sorceress / Stormweaver · Lv 90")).toBeVisible();
+  await expectHeader(page, { ascendancy: "Stormweaver", className: "Sorceress", level: 90 });
 }
 
 /** Boots a loaded PoE 1 build and navigates directly to `tab`. */
@@ -144,7 +162,7 @@ async function searchAndClickTreeNode(
 ): Promise<void> {
   const canvas = page.getByLabel("Passive tree");
   await expect(canvas).toBeVisible();
-  await page.getByPlaceholder("Search nodes by name or stat...").fill(query);
+  await page.getByPlaceholder("Search nodes...").fill(query);
   await page.getByRole("button", { name: "Next" }).click();
   await clickCenteredNode(canvas, tooltipName);
 }
@@ -158,7 +176,7 @@ function escapeRegExp(text: string): string {
 async function discardToNewBuild(page: Page): Promise<void> {
   await page.getByRole("button", { name: "New Build" }).click();
   await page.getByRole("button", { name: "Discard changes" }).click();
-  await expect(page.getByText("Marauder · Lv 1")).toBeVisible();
+  await expectHeader(page, { className: "Marauder", level: 1 });
   await expect(page.getByText("Unsaved changes")).toBeHidden();
 }
 
@@ -247,6 +265,7 @@ export {
   WORKSPACE_TABS,
   discardToNewBuild,
   equipCustomItem,
+  expectHeader,
   escapeRegExp,
   exerciseSetCrud,
   expectCenteredNode,

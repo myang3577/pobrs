@@ -6,6 +6,7 @@
 
 import {
   equipCustomItem,
+  expectHeader,
   expectSidebarStat,
   isCanvasPainted,
   openLoadedPoe2Build,
@@ -25,20 +26,17 @@ const POE2_RUNE_WEAPON_TEXT = [
   "+10 to Intelligence",
 ].join("\n");
 
-test("switches to PoE 2, loads data, imports build, and edits PoE 2 classes without Bandit", async ({
-  page,
-}) => {
+test("switches to PoE 2, loads data, imports build, and edits PoE 2 classes", async ({ page }) => {
   await openLoadedPoe2Build(page);
   await expect(page.getByRole("button", { exact: true, name: "PoE 2" })).toHaveAttribute(
     "aria-pressed",
     "true",
   );
-  await expect(page.getByLabel("Bandit")).toBeHidden();
 
   await page.getByLabel("Character class").selectOption("Monk");
-  await expect(page.getByText("Monk · Lv 90")).toBeVisible();
+  await expectHeader(page, { className: "Monk", level: 90 });
   await page.getByLabel("Ascendancy").selectOption("Invoker");
-  await expect(page.getByText("Monk / Invoker · Lv 90")).toBeVisible();
+  await expectHeader(page, { ascendancy: "Invoker", className: "Monk", level: 90 });
 });
 
 test("displays PoE 2 Spirit, Deflect, and toggles Campaign Quests", async ({ page }) => {

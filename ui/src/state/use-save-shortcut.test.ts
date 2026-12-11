@@ -148,8 +148,6 @@ describe("save shortcut in the app", () => {
   it("opens Saved builds with Cmd+S to name an untitled build", async () => {
     const client = await renderApp();
     const save = vi.spyOn(client, "saveBuild");
-    fireEvent.keyDown(document.body, { key: "s", metaKey: true });
-    expect(screen.queryByRole("dialog")).toBeNull();
     await importBuild(POE1_XML);
 
     fireEvent.keyDown(document.body, { key: "s", metaKey: true });

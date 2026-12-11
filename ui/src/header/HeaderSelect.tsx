@@ -13,6 +13,8 @@ interface HeaderOption {
 
 interface HeaderSelectProps {
   readonly label: string;
+  /** Hides the label on screen. Screen readers still read it. */
+  readonly hideLabel?: boolean;
   readonly ariaLabel: string;
   readonly value: string;
   readonly disabled?: boolean;
@@ -20,9 +22,17 @@ interface HeaderSelectProps {
   readonly onChange: (nextValue: string) => void;
 }
 
+function labelClass(hidden: boolean): string | undefined {
+  if (hidden) {
+    return "visually-hidden";
+  }
+  return undefined;
+}
+
 /** Labeled select control in the header bar. */
 function HeaderSelect({
   label,
+  hideLabel = false,
   ariaLabel,
   value,
   disabled,
@@ -31,7 +41,7 @@ function HeaderSelect({
 }: HeaderSelectProps): JSX.Element {
   return (
     <label className="header-field">
-      <span>{label}</span>
+      <span className={labelClass(hideLabel)}>{label}</span>
       <select
         aria-label={ariaLabel}
         disabled={disabled}

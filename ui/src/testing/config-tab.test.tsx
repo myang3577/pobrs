@@ -8,6 +8,7 @@ import {
   POE1_XML,
   POE2_XML,
   currentBuild,
+  findHeader,
   importBuild,
   loadData,
   openTab,
@@ -248,9 +249,9 @@ describe("custom modifier draft across a game switch", () => {
       target: { value: "+5 to Strength" },
     });
     switchGame("PoE 2");
-    await screen.findByText("Warrior · Lv 1");
+    await findHeader({ className: "Warrior", level: 1 });
     switchGame("PoE 1");
-    await screen.findByText("Marauder · Lv 1");
+    await findHeader({ className: "Marauder", level: 1 });
 
     expect(customModLines()).toBe("");
     expect(screen.queryByText("Unsaved draft")).toBeNull();

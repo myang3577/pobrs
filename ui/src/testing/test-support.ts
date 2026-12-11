@@ -5,6 +5,7 @@
 
 import type { BuildView, CalcsInspectView, Game, IpcClient } from "../backend/types";
 import { createElement, useState } from "react";
+import { expect, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { App } from "../App";
 import { CalcsTab } from "../tabs/CalcsTab";
@@ -73,7 +74,7 @@ function openTab(name: string): void {
 }
 
 function submitImport(input: string): void {
-  openTab("Import");
+  openTab("Import/Export");
   fireEvent.change(screen.getByLabelText("Build share code or XML"), { target: { value: input } });
   fireEvent.click(screen.getByRole("button", { name: "Import" }));
 }
@@ -84,7 +85,7 @@ async function importBuild(xml: string): Promise<void> {
 }
 
 async function loadData(label: string): Promise<void> {
-  openTab("Import");
+  openTab("Import/Export");
   fireEvent.change(screen.getByLabelText(`${label} data directory`), {
     target: { value: "/data" },
   });
@@ -107,6 +108,36 @@ async function currentBuild(client: IpcClient): Promise<BuildView> {
     throw new Error("no build is imported");
   }
   return build;
+}
+
+function selectedValue(label: string): string {
+  return screen.getByLabelText<HTMLSelectElement>(label).value;
+}
+
+/** The character that the top bar shows. */
+interface HeaderCharacter {
+  readonly className: string;
+  /** Empty or absent for no ascendancy. */
+  readonly ascendancy?: string;
+  readonly level: number;
+}
+
+/**
+ * Waits until the top bar shows the class, ascendancy, and level of `expected`. The level field
+ * shows its draft until the edit is saved, so after a level edit wait for the saved build first.
+ */
+async function findHeader(expected: HeaderCharacter): Promise<void> {
+  await vi.waitFor(() => {
+    expect({
+      ascendancy: selectedValue("Ascendancy"),
+      className: selectedValue("Character class"),
+      level: screen.getByLabelText<HTMLInputElement>("Character level").value,
+    }).toStrictEqual({
+      ascendancy: expected.ascendancy ?? "",
+      className: expected.className,
+      level: String(expected.level),
+    });
+  });
 }
 
 /** The notes of the active build. */
@@ -199,6 +230,7 @@ export {
   currentBuild,
   currentNotes,
   evaluatedBuild,
+  findHeader,
   importBuild,
   inspectorStatNames,
   loadData,

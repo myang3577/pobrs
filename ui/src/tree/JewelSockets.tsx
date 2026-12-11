@@ -54,8 +54,8 @@ function itemIdOf(value: string): number | null {
   return Number(value);
 }
 
-/** One select per allocated jewel socket of the active tree spec. */
-function JewelSockets({ sockets, items, onSetJewel }: JewelSocketsProps): JSX.Element {
+/** One select per allocated jewel socket, or a hint when the tree has none allocated. */
+function socketList({ sockets, items, onSetJewel }: JewelSocketsProps): JSX.Element {
   if (sockets.length === 0) {
     return <p className="muted">Allocate a jewel socket on the tree to socket a jewel.</p>;
   }
@@ -87,6 +87,16 @@ function JewelSockets({ sockets, items, onSetJewel }: JewelSocketsProps): JSX.El
         </label>
       ))}
     </section>
+  );
+}
+
+/** The jewel socket selects of the active tree spec, in a menu of the tree bar. */
+function JewelSockets(props: JewelSocketsProps): JSX.Element {
+  return (
+    <details className="tree-jewels">
+      <summary>Jewels ({props.sockets.length})</summary>
+      <div className="tree-jewels-panel">{socketList(props)}</div>
+    </details>
   );
 }
 

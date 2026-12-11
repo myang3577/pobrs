@@ -225,7 +225,7 @@ describe("unsaved notes draft", () => {
   it("drops the draft when an import replaces the build", async () => {
     await renderLoadedPoe1();
     const original = typeNotesDraft("Plan C");
-    openTab("Import");
+    openTab("Import/Export");
     await importBuild(POE1_XML);
 
     openTab("Notes");

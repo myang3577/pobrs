@@ -123,7 +123,7 @@ describe("passive tree mastery effect selector", () => {
     // Open again, then import a build allocating mastery 9: buildGeneration closes it.
     await clickCanvasPoint(canvas, masteryPoint);
 
-    openTab("Import");
+    openTab("Import/Export");
     await importBuild(
       '<PathOfBuilding><Build level="80" className="Marauder"/><Tree activeSpec="1"><Spec classId="1" nodes="1,2,3,5,9"/></Tree></PathOfBuilding>',
     );

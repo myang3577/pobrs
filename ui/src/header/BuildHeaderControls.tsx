@@ -9,7 +9,7 @@
 
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 
-import { POE1_BANDITS, ascendanciesForClass, classesForGame } from "./game-metadata";
+import { ascendanciesForClass, classesForGame } from "./game-metadata";
 import type { BuildEdits } from "../state/use-build-edits";
 import type { BuildView } from "../backend/types";
 import { ClassPortrait } from "../assets/ui-art/ClassPortrait";
@@ -17,6 +17,7 @@ import { ConfigNumberInput } from "../tabs/config/ConfigNumberInput";
 import { HeaderSelect } from "./HeaderSelect";
 import type { JSX } from "react";
 import { LoadoutButton } from "./modals/loadout/LoadoutButton";
+import { PointSummary } from "../tree/toolbar/PointSummary";
 
 interface BuildHeaderControlsProps {
   readonly build: BuildView;
@@ -37,28 +38,8 @@ function normalizedBanditValue(bandit: string | null): string {
   return "None";
 }
 
-function skillOptionLabel(group: BuildView["skills"][number], index: number): string {
-  const title = group.label ?? group.gems[0]?.name_spec ?? `Group ${index + 1}`;
-  if (group.slot !== null && group.slot !== "") {
-    return `${title} (${group.slot})`;
-  }
-  return title;
-}
-
 function toOptions(values: readonly string[]): readonly { value: string; label: string }[] {
   return values.map((entry) => ({ label: entry, value: entry }));
-}
-
-function mainSkillOptions(
-  skills: BuildView["skills"],
-): readonly { value: string; label: string }[] {
-  if (skills.length === 0) {
-    return [{ label: "None", value: "" }];
-  }
-  return skills.map((group, index) => ({
-    label: skillOptionLabel(group, index),
-    value: String(index + 1),
-  }));
 }
 
 function nullableValue(raw: string): string | null {
@@ -75,14 +56,7 @@ function nullableBandit(raw: string): string | null {
   return raw;
 }
 
-function mainSkillValue(skills: BuildView["skills"], mainSocketGroup: number): string {
-  if (skills.length === 0) {
-    return "";
-  }
-  return String(mainSocketGroup);
-}
-
-/** Inline Level, Class, Ascendancy, PoE 1 Bandit, and Main Skill selectors. */
+/** Class portrait, point counts, Level, Class, and Ascendancy selectors, and loadouts. */
 function BuildHeaderControls({ build, edits }: BuildHeaderControlsProps): JSX.Element {
   const baseClasses = classesForGame(build.game).map((entry) => entry.name);
   const currentClass = build.class_name ?? baseClasses[0] ?? "";
@@ -98,6 +72,11 @@ function BuildHeaderControls({ build, edits }: BuildHeaderControlsProps): JSX.El
   return (
     <div className="header-editors" role="group" aria-label="Build header controls">
       <ClassPortrait ascendClassName={build.ascend_class_name} className={currentClass} />
+      <PointSummary
+        counts={build.allocation_counts}
+        weaponSet1={build.weapon_set1_nodes.length}
+        weaponSet2={build.weapon_set2_nodes.length}
+      />
       <div className="header-field">
         <span className="muted">Lv</span>
         <ConfigNumberInput
@@ -120,6 +99,7 @@ function BuildHeaderControls({ build, edits }: BuildHeaderControlsProps): JSX.El
       </div>
       <HeaderSelect
         label="Class"
+        hideLabel
         ariaLabel="Character class"
         value={currentClass}
         options={classOptions}
@@ -134,6 +114,7 @@ function BuildHeaderControls({ build, edits }: BuildHeaderControlsProps): JSX.El
       />
       <HeaderSelect
         label="Ascendancy"
+        hideLabel
         ariaLabel="Ascendancy"
         value={build.ascend_class_name ?? ""}
         options={ascendancyOptions}
@@ -144,32 +125,6 @@ function BuildHeaderControls({ build, edits }: BuildHeaderControlsProps): JSX.El
             className: currentClass,
             level: build.level,
           });
-        }}
-      />
-      {build.game === "poe1" && (
-        <HeaderSelect
-          label="Bandit"
-          ariaLabel="Bandit"
-          value={normalizedBanditValue(build.bandit)}
-          options={toOptions(POE1_BANDITS)}
-          onChange={(nextBandit) => {
-            void edits.handleSetBuildHeader({
-              ascendancyName: build.ascend_class_name,
-              bandit: nullableBandit(nextBandit),
-              className: currentClass,
-              level: build.level,
-            });
-          }}
-        />
-      )}
-      <HeaderSelect
-        label="Main Skill"
-        ariaLabel="Main skill"
-        disabled={build.skills.length === 0}
-        value={mainSkillValue(build.skills, build.main_socket_group)}
-        options={mainSkillOptions(build.skills)}
-        onChange={(nextGroup) => {
-          void edits.handleSetMainSocketGroup(Number(nextGroup));
         }}
       />
       <LoadoutButton build={build} onApply={edits.handleSwitchLoadout} />

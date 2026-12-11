@@ -101,7 +101,7 @@ function pressNext(canvas: FakeCanvas): string {
 describe("tree search bar", () => {
   it("shows the match count and highlights the matches", () => {
     const canvas = renderTree();
-    const search = screen.getByPlaceholderText("Search nodes by name or stat...");
+    const search = screen.getByPlaceholderText("Search nodes...");
     expect(ringsOf(canvas, COLORS.match)).toHaveLength(0);
 
     fireEvent.change(search, { target: { value: "life" } });

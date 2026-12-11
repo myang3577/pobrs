@@ -14,7 +14,7 @@ import type {
   TreeGraphView,
   TreeJewelSocketView,
 } from "../backend/types";
-import type { JSX, RefObject } from "react";
+import type { JSX, ReactNode, RefObject } from "react";
 import {
   MAIN_WEAPON_SET,
   useAllocMode,
@@ -75,6 +75,8 @@ interface TreeCanvasProps {
     | undefined;
   readonly computeNodePower?: IpcClient["computeNodePower"] | undefined;
   readonly specCompare?: TreeDrawing["specCompare"] | undefined;
+  /** Controls of the tab at the start of the bar under the tree. */
+  readonly toolbarExtras?: ReactNode;
 }
 
 interface TreeInteraction {
@@ -236,28 +238,6 @@ function TreeCanvas(props: TreeCanvasProps): JSX.Element {
   });
   return (
     <div className="tree-tab">
-      <TreeToolbar
-        game={props.game}
-        allocMode={state.allocMode}
-        onAllocMode={state.handleAllocMode}
-        query={search.query}
-        searchInputRef={searchRef}
-        power={state.power.control}
-        nodes={props.tree.nodes}
-        allocated={props.allocated}
-        allocationCounts={props.allocationCounts}
-        weaponSet1Nodes={props.weaponSet1Nodes}
-        weaponSet2Nodes={props.weaponSet2Nodes}
-        matchCount={search.matches.size}
-        onQuery={search.handleQuery}
-        onClear={search.handleClear}
-        onNext={search.handleNext}
-        onPrev={search.handlePrev}
-        onReset={controls.handleReset}
-        onFitAllocated={controls.handleFitAllocated}
-        onZoomIn={controls.handleZoomIn}
-        onZoomOut={controls.handleZoomOut}
-      />
       <div ref={stageRef} className="tree-stage">
         <canvas
           ref={canvasRef}
@@ -290,6 +270,27 @@ function TreeCanvas(props: TreeCanvasProps): JSX.Element {
           onCloseSocketPopover={socketPopover.handleClose}
         />
       </div>
+      <TreeToolbar
+        extras={props.toolbarExtras}
+        game={props.game}
+        allocMode={state.allocMode}
+        onAllocMode={state.handleAllocMode}
+        query={search.query}
+        searchInputRef={searchRef}
+        power={state.power.control}
+        nodes={props.tree.nodes}
+        allocated={props.allocated}
+        allocationCounts={props.allocationCounts}
+        matchCount={search.matches.size}
+        onQuery={search.handleQuery}
+        onClear={search.handleClear}
+        onNext={search.handleNext}
+        onPrev={search.handlePrev}
+        onReset={controls.handleReset}
+        onFitAllocated={controls.handleFitAllocated}
+        onZoomIn={controls.handleZoomIn}
+        onZoomOut={controls.handleZoomOut}
+      />
     </div>
   );
 }
