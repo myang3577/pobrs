@@ -343,6 +343,8 @@ fn apply_global_mod(
 ) {
     let applies = match gm.effect_type.as_str() {
         "Buff" | "Aura" => env.mode.buffs(),
+        // Upstream applies marks in every mode (`CalcPerform.lua:2558`).
+        "Curse" if types.contains("Mark") => true,
         _ => env.mode.effective(),
     };
     if !applies || !meets_effect_condition(env, &gm, cfg) {

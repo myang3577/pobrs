@@ -3,6 +3,7 @@
 mod minion_casts;
 mod minion_warcries;
 mod reservation;
+mod usable;
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -27,6 +28,7 @@ use crate::calc::output::Poe1CalcOutput;
 use crate::calc::setup::Env;
 use reservation::reserved_by;
 pub(in crate::calc) use reservation::reserved_percent;
+pub(in crate::calc) use usable::{lacks_required_item, skill_disabled};
 
 /// True without a condition, or when the skill sets `Condition:<name>`.
 fn condition_holds(skill_db: &ModDB<'_>, cfg: &EvalConfig, cond: Option<&str>) -> bool {
@@ -188,7 +190,7 @@ impl BuffPass {
             self.global_db.push(m);
             return;
         }
-        if !self.mode_applies(&meta.effect_type)
+        if !(is_mark(active, meta) || self.mode_applies(&meta.effect_type))
             || !condition_holds(skill_db, cfg, meta.effect_cond.as_deref())
         {
             return;
@@ -237,6 +239,12 @@ impl BuffPass {
     }
 }
 
+/// Whether the effect is that of a mark, which upstream applies in every calculation mode
+/// (`CalcPerform.lua:2760`).
+fn is_mark(active: &GemEffect<'_>, meta: &GlobalEffectMeta) -> bool {
+    meta.effect_type == "Curse" && active.skill.skill_types.iter().any(|name| name == "Mark")
+}
+
 fn record_skill_category(
     types: &BTreeSet<String>,
     skill_name: &str,
@@ -279,32 +287,6 @@ fn apply_global_skill_effects(
             pass.push_entry(active, player_db, skill_db, cfg, m, &extra_meta);
         }
     }
-}
-
-/// True when `DisableSkill` disables the skill (`CalcActiveSkill.lua:540-544`). Curses that an
-/// item grants stay enabled under `ForceEnableCurseApplication`.
-pub(in crate::calc) fn skill_disabled(
-    db: &dyn ModStore,
-    cfg: &EvalConfig,
-    from_item: bool,
-    types: &BTreeSet<String>,
-) -> bool {
-    let curse_application = from_item
-        && types.contains("AppliesCurse")
-        && db.flag(&["ForceEnableCurseApplication"], &EvalConfig::default());
-    db.flag(&["DisableSkill"], cfg) && !(db.flag(&["EnableSkill"], cfg) || curse_application)
-}
-
-/// True when a skill of these types needs a shield or a staff and the character has none.
-pub(in crate::calc) fn lacks_required_item(env: &Env<'_>, types: &BTreeSet<String>) -> bool {
-    [
-        ("RequiresShield", "Weapon 2", "Shield"),
-        ("RequiresStaff", "Weapon 1", "Staff"),
-    ]
-    .iter()
-    .any(|(name, slot, kind)| {
-        types.contains(*name) && env.item(slot).is_none_or(|item| item.item_type != *kind)
-    })
 }
 
 /// Buff modifiers of one active skill that reserves `reserved`.

@@ -5,6 +5,7 @@ mod modes;
 
 use pob_core::CalcRequest;
 use pob_core::mod_db::{ModQuery, ModType};
+use pob_data_gen::game_data::GameDataBundle;
 use pob_poe1::calc::{CalcResponse, Poe1GameData, calculate_request};
 
 use crate::{Node, Spec, build_xml, constants, data, tree};
@@ -26,9 +27,18 @@ fn calculate(
     nodes: &[Node],
     request: &CalcRequest<'_>,
 ) -> Result<CalcResponse, Box<dyn std::error::Error>> {
+    calculate_with(&data()?, spec, nodes, request)
+}
+
+fn calculate_with(
+    data: &GameDataBundle,
+    spec: &Spec<'_>,
+    nodes: &[Node],
+    request: &CalcRequest<'_>,
+) -> Result<CalcResponse, Box<dyn std::error::Error>> {
     let game = Poe1GameData {
         tree: &tree(nodes)?,
-        data: &data()?,
+        data: &serde_json::from_value(serde_json::to_value(data)?)?,
         constants: &constants()?,
     };
     Ok(calculate_request(&build_xml(spec)?, &game, request)?)
