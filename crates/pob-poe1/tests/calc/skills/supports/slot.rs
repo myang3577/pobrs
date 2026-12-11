@@ -1,10 +1,13 @@
 //! Supports of the other groups in the slot of an item-granted skill, and the totem limit.
 
+use pob_data_gen::game_data::{GameDataBundle, SupportedSkills};
 use serde_json::Value;
 
 use crate::{Gear, Spec, TestResult, data, item, run};
 
-use crate::calc::fixtures::{START_NODE, SkillSpec, add_skill, eval_groups, spell_group};
+use crate::calc::fixtures::{
+    START_NODE, SkillSpec, add_skill, eval_bundle, eval_groups, spell_group,
+};
 
 type Res<T> = Result<T, Box<dyn std::error::Error>>;
 
@@ -17,6 +20,11 @@ fn group(attrs: &str, name: &str) -> String {
 
 /// Armour with `lines` on the weapon.
 fn armour(lines: &[&str], groups: &str) -> Res<f64> {
+    armour_in(&data()?, lines, groups)
+}
+
+/// Armour with `lines` on the weapon and the game data `bundle`.
+fn armour_in(bundle: &GameDataBundle, lines: &[&str], groups: &str) -> Res<f64> {
     let gear = [Gear {
         slot: "Weapon 1",
         text: item("Rusted Sword", lines),
@@ -26,7 +34,7 @@ fn armour(lines: &[&str], groups: &str) -> Res<f64> {
         groups,
         ..Spec::default()
     };
-    Ok(run(&spec, &[START_NODE])?.stat("Armour"))
+    Ok(eval_bundle(&spec, &[START_NODE], bundle)?.stat("Armour"))
 }
 
 #[test]
@@ -42,6 +50,30 @@ fn item_granted_skill_takes_supports_of_other_groups_in_its_slot() -> TestResult
     // A skill gem group, not granted by an item, only uses its own supports.
     let own = group(slot, "Determination");
     assert_eq!(armour(&[], &format!("{own}{support}"))?, 100.0);
+    Ok(())
+}
+
+#[test]
+fn a_support_of_gems_does_not_support_a_granted_skill() -> TestResult {
+    let mut bundle = data()?;
+    let mut supports = bundle.skills.iter_mut();
+    let support = supports.find(|skill| skill.id == "TestAuraSupport");
+    support.ok_or("no support")?.supported_skills = SupportedSkills::Gems;
+    let slot = "slot=\"Weapon 1\"";
+    let support = group(slot, "TestAuraSupport");
+    let granted = ["Grants Level 1 Determination"];
+    assert_eq!(armour_in(&bundle, &granted, &support)?, 100.0);
+    let gems = support.replace(
+        "<Gem ",
+        "<Gem nameSpec=\"Determination\" \
+        skillId=\"Determination\" level=\"1\" quality=\"0\" enabled=\"true\" count=\"1\"/><Gem ",
+    );
+    assert_eq!(armour_in(&bundle, &[], &gems)?, 150.0);
+    let item_support = "Socketed Gems are Supported by Level 1 TestAuraSupport";
+    assert_eq!(
+        armour_in(&bundle, &[item_support], &group(slot, "Determination"))?,
+        150.0
+    );
     Ok(())
 }
 

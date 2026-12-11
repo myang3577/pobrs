@@ -5,7 +5,7 @@ use std::collections::BTreeSet;
 
 use pob_core::build_xml::{BuildDocument, SkillGroup};
 use pob_core::mod_db::{EvalConfig, ModDB, ModStore, ModValue};
-use pob_data_gen::game_data::{GameDataBundle, GemDef, SkillDef};
+use pob_data_gen::game_data::{GameDataBundle, GemDef, SkillDef, SupportedSkills};
 
 use super::gems::{
     GemEffect, Socketing, active_skill_set, can_support, effective_slot, gem_tags,
@@ -170,6 +170,12 @@ fn group_no_supports(granted: &[GrantedSkill], group: &SkillGroup) -> bool {
         || granted_skills::of_group(granted, group).is_some_and(|skill| skill.no_supports)
 }
 
+/// True when `support` supports the kind of skill in `group`. Granted skills are not gems
+/// (`CalcTools.lua:90`).
+fn supports_kind(support: &SkillDef, group: &SkillGroup) -> bool {
+    group.source.is_none() || support.supported_skills == SupportedSkills::Any
+}
+
 /// Support effects that apply to the skills of a socket group. A skill granted by an item also
 /// takes the supports of every other enabled group in the same slot, unless it has `noSupports`
 /// (`CalcSetup.lua:1882-1901`).
@@ -177,16 +183,17 @@ pub(in crate::calc) fn group_supports<'a>(
     socketing: Socketing<'a, '_>,
     group: &SkillGroup,
 ) -> Vec<GemEffect<'a>> {
-    let Socketing {
-        doc,
-        data,
-        db,
-        granted,
-        ..
-    } = socketing;
-    if group_no_supports(granted, group) {
+    if group_no_supports(socketing.granted, group) {
         return Vec::new();
     }
+    let mut list = slot_supports(socketing, group);
+    list.retain(|effect| supports_kind(effect.skill, group));
+    list
+}
+
+/// Support effects of a group and, for a granted skill, of the other groups in its slot.
+fn slot_supports<'a>(socketing: Socketing<'a, '_>, group: &SkillGroup) -> Vec<GemEffect<'a>> {
+    let Socketing { doc, data, db, .. } = socketing;
     let mut list = Vec::new();
     let extra = extra_supports(db, data, group);
     for effect in extra.into_iter().chain(own_supports(socketing, group)) {
@@ -290,6 +297,7 @@ pub fn compatible_support_skill_ids(
         .gems
         .iter()
         .filter(|gem| gem.is_support)
+        .filter(|gem| gem_support_skills(data, gem).all(|support| supports_kind(support, group)))
         .filter(|gem| is_compatible_support_gem(data, gem, &socketed, &actives, &gear))
         .map(|gem| gem.granted_effect_id.as_str())
         .collect();
