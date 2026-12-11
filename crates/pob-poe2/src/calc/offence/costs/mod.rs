@@ -1,6 +1,7 @@
 //! Skill costs of the main skill (`CalcOffence.lua:2194-2400` and `6183-6220`).
 
 mod eternal_life;
+mod warnings;
 
 use std::collections::BTreeMap;
 
@@ -9,6 +10,7 @@ use pob_core::mod_db::{EvalConfig, ModDB, ModStore, ModType, ModValue};
 use crate::calc::output::CalcOutput;
 
 pub(super) use eternal_life::record_eternal_life_warning;
+pub(in crate::calc) use warnings::list_unpayable_skills;
 
 /// One cost of `costs.order`: name, resource type, upfront flag, and percent flag.
 struct Kind {
@@ -423,54 +425,5 @@ pub(super) fn calculate(input: &CostInput, out: &mut CalcOutput) {
         0.0
     };
     out.set("ManaCostPayablePool", unreserved + shield);
-    record_cost_warnings(out, shield);
-}
-
-/// Sets `<Resource>CostWarning` when the cost of the main skill is more than its pool. A missing
-/// pool counts as 0 (`Calcs.lua:535-560`). `shield` is the energy shield that pays mana costs.
-fn record_cost_warnings(out: &mut CalcOutput, shield: f64) {
-    for (resource, pool) in [
-        ("Life", "LifeUnreserved"),
-        ("Mana", "ManaUnreserved"),
-        ("ES", "EnergyShield"),
-        ("Rage", "Rage"),
-        ("Ward", "Ward"),
-    ] {
-        let cost = out.number(&format!("{resource}Cost")).unwrap_or(0.0);
-        let extra = if resource == "Mana" { shield } else { 0.0 };
-        if out.number(pool).unwrap_or(0.0) + extra < cost {
-            out.set_flag(&format!("{resource}CostWarning"), true);
-        }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::record_cost_warnings;
-    use crate::calc::output::CalcOutput;
-
-    #[test]
-    fn cost_more_than_the_pool_warns_also_without_the_pool_output() {
-        let mut out = CalcOutput::default();
-        out.set("RageCost", 10.0);
-        out.set("WardCost", 10.0);
-        out.set("Ward", 10.0);
-        record_cost_warnings(&mut out, 0.0);
-        assert_eq!(out.flag("RageCostWarning"), Some(true));
-        assert_eq!(out.flag("WardCostWarning"), None);
-    }
-
-    #[test]
-    fn reserved_mana_and_the_paying_energy_shield_change_the_mana_warning() {
-        let warning = |shield: f64| {
-            let mut out = CalcOutput::default();
-            out.set("ManaCost", 80.0);
-            out.set("Mana", 100.0);
-            out.set("ManaUnreserved", 60.0);
-            record_cost_warnings(&mut out, shield);
-            out.flag("ManaCostWarning")
-        };
-        assert_eq!(warning(0.0), Some(true));
-        assert_eq!(warning(20.0), None);
-    }
+    warnings::record_main_skill(out, shield);
 }

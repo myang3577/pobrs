@@ -3,8 +3,10 @@
 use pob_core::mod_db::{EvalConfig, ModStore, ModType};
 
 use super::skill::MainSkill;
+use super::skill_misc::enabled_skills;
 use crate::calc::modlib::{modifier, round, skill_data_num};
 use crate::calc::output::Poe1CalcOutput;
+use crate::calc::setup::Env;
 
 /// A cost resource of `costs.order`.
 struct Resource {
@@ -363,39 +365,81 @@ pub(super) fn per_second(
     }
 }
 
-/// Sets `{Life,Mana,Rage,ES}CostWarning` when the skill's upfront cost exceeds its payable pool
-/// (`Calcs.lua:425-443`).
-pub(super) fn set_warnings(
-    env: &crate::calc::setup::Env<'_>,
-    skill: &MainSkill<'_>,
-    es_protects_mana: bool,
-    out: &mut Poe1CalcOutput,
-) {
-    let db = skill.mod_db(env);
-    let cfg = skill.config();
-    for (pool, raw_pool, cost_key, warn_key) in [
-        ("LifeUnreserved", "Life", "LifeCost", "LifeCostWarning"),
-        ("ManaUnreserved", "Mana", "ManaCost", "ManaCostWarning"),
-        ("Rage", "Rage", "RageCost", "RageCostWarning"),
-        ("EnergyShield", "EnergyShield", "ESCost", "ESCostWarning"),
-    ] {
-        let Some(&cost) = out.stats.get(cost_key) else {
-            continue;
-        };
-        let extra = if es_protects_mana && cost_key == "ManaCost" {
-            out.stat("EnergyShield")
-        } else {
-            0.0
-        };
-        let total_pool = extra + out.stat(pool);
-        if total_pool >= cost {
-            continue;
-        }
-        let res_key = format!("{raw_pool}ReservedPercent");
-        let reserved_add = skill_data_num(&db, &cfg, &res_key)
-            .map_or(0.0, |pct| (out.stat(raw_pool) * pct / 100.0).ceil());
-        if total_pool + reserved_add < cost {
-            out.set_flag(warn_key, true);
+/// Energy shield that pays mana costs.
+fn paying_shield(out: &Poe1CalcOutput) -> f64 {
+    if flag_of(out, "EnergyShieldProtectsMana") {
+        out.stat("EnergyShield")
+    } else {
+        0.0
+    }
+}
+
+/// Sets `{Life,Mana,Rage,ES}CostWarning` when the cost of the main skill is more than the pool that
+/// pays it (`Calcs.lua:425-443`).
+pub(super) fn set_warnings(env: &Env<'_>, skill: &MainSkill<'_>, out: &mut Poe1CalcOutput) {
+    for cost in unpayable_costs((skill, env), out, out) {
+        out.set_flag(&format!("{cost}Warning"), true);
+    }
+}
+
+/// Sets the lists of the skills that cost more than the pools that pay them
+/// (`Calcs.lua:425-455`).
+pub(in crate::calc) fn list_unpayable_skills(env: &Env<'_>, out: &mut Poe1CalcOutput) {
+    for (skill, _) in enabled_skills(env) {
+        let mut costs = Poe1CalcOutput::default();
+        calculate(&skill, &skill.mod_db(env), &skill.config(), &mut costs);
+        let flat = unpayable_costs((&skill, env), out, &costs)
+            .into_iter()
+            .map(|cost| format!("{cost}WarningList"));
+        let percent = ["Life", "Mana"]
+            .into_iter()
+            .filter(|pool| {
+                let cost = costs.stat(&format!("{pool}PercentCost"));
+                out.stat(&format!("{pool}UnreservedPercent")) < cost
+            })
+            .map(|pool| format!("{pool}PercentCostPercentCostWarningList"));
+        for list in flat.chain(percent).collect::<Vec<_>>() {
+            let names = out.text.entry(list).or_default();
+            if !names.is_empty() {
+                names.push_str(", ");
+            }
+            names.push_str(&skill.skill.name);
         }
     }
+}
+
+/// The names of the `costs` of a skill that are more than the pools in `out`.
+fn unpayable_costs(
+    (skill, env): (&MainSkill<'_>, &Env<'_>),
+    out: &Poe1CalcOutput,
+    costs: &Poe1CalcOutput,
+) -> Vec<&'static str> {
+    let shield = paying_shield(out);
+    let is_unpayable = |pool: &str, cost_key: &str| {
+        let Some(&cost) = costs.stats.get(cost_key) else {
+            return false;
+        };
+        let extra = if cost_key == "ManaCost" { shield } else { 0.0 };
+        let total = extra + out.stat(pool);
+        if total >= cost {
+            return false;
+        }
+        let pool = pool.trim_end_matches("Unreserved");
+        let reserved = skill_data_num(
+            &skill.mod_db(env),
+            &skill.config(),
+            &format!("{pool}ReservedPercent"),
+        );
+        let reserved = reserved.map_or(0.0, |percent| (out.stat(pool) * percent / 100.0).ceil());
+        total + reserved < cost
+    };
+    [
+        ("LifeUnreserved", "LifeCost"),
+        ("ManaUnreserved", "ManaCost"),
+        ("Rage", "RageCost"),
+        ("EnergyShield", "ESCost"),
+    ]
+    .into_iter()
+    .filter_map(|(pool, cost)| is_unpayable(pool, cost).then_some(cost))
+    .collect()
 }

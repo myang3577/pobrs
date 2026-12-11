@@ -1,14 +1,14 @@
 //! The Calcs tab: the sections of a calculation and the breakdowns of their cells.
 
-use pob_core::CalcMode;
 use pob_core::breakdown::{BreakdownEntry, StatBreakdown};
 use pob_core::build_xml::BuildDocument;
 use pob_core::mod_db::{ModQuery, ModQueryResult};
+use pob_core::{CalcMode, CalcRequest};
 use serde::Serialize;
 
 use super::display::{CalcSectionView, CalcSections, CellBreakdown, calc_sections};
 use super::{
-    CalcsSkillTarget, UnifiedCalcOutput, evaluate_with_mods, stat_breakdown_in_mode, targeted_doc,
+    CalcsSkillTarget, UnifiedCalcOutput, evaluate_request, stat_breakdown_in_mode, targeted_doc,
 };
 use crate::{AppError, GameBundle};
 
@@ -61,7 +61,12 @@ impl<'a> Calculation<'a> {
         let mut queries: Vec<_> = bundle.display.mod_queries().collect();
         let mut seen = std::collections::HashSet::new();
         queries.retain(|query| seen.insert(*query));
-        let (output, mods) = evaluate_with_mods(doc, bundle, target.mode, &queries)?;
+        let request = CalcRequest {
+            mode: target.mode,
+            queries: &queries,
+            ..CalcRequest::default()
+        };
+        let (output, mods) = evaluate_request(doc, bundle, &request)?;
         Ok(Self {
             output,
             queries,

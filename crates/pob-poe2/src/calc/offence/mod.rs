@@ -27,6 +27,7 @@ use crate::mod_parser::with_gem_types;
 
 pub(super) use self::ailments::DamagingAilmentOut;
 use self::burst::{apply_repeats, apply_seals};
+pub(in crate::calc) use self::costs::list_unpayable_skills;
 pub(super) use self::extra::ancestral_boost::base_mods as ancestral_boost_mods;
 use self::extra::calculate_minion;
 pub(super) use self::extra::weapon_disabled;

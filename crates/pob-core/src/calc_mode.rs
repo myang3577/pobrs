@@ -1,8 +1,8 @@
-//! Effects that a calculation includes (upstream `buffMode`).
+//! What a calculation includes, and what it gives besides the outputs.
 
 use serde::{Deserialize, Serialize};
 
-use crate::mod_db::StoreState;
+use crate::mod_db::{ModQuery, StoreState};
 
 /// Effects that a calculation includes. Each mode adds to the mode before it.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -17,6 +17,18 @@ pub enum CalcMode {
     /// Adds the effects on the enemy and of the enemy.
     #[default]
     Effective,
+}
+
+/// What a calculation includes, and what it gives besides the outputs.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct CalcRequest<'a> {
+    /// Effects that the calculation includes.
+    pub mode: CalcMode,
+    /// Queries of the modifiers of the main skill.
+    pub queries: &'a [&'a ModQuery],
+    /// Whether to list every skill that costs more than the pool that pays it. The list needs the
+    /// costs of all skills, which makes the calculation slower.
+    pub lists_unpayable_skills: bool,
 }
 
 impl CalcMode {

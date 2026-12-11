@@ -42,9 +42,9 @@ pub use setup::{
 
 use std::collections::BTreeMap;
 
-use pob_core::CalcMode;
+use pob_core::CalcRequest;
 use pob_core::build_xml::BuildDocument;
-use pob_core::mod_db::{ModQuery, ModQueryResult};
+use pob_core::mod_db::ModQueryResult;
 use pob_data_gen::constants::Poe1Constants;
 use pob_data_gen::game_data::{GameDataBundle, SkillDef};
 use pob_data_gen::tree::PassiveTreeData;
@@ -99,28 +99,30 @@ pub fn calculate_build(
         data,
         constants,
     };
-    calculate_with_mods(doc, &data, CalcMode::Effective, &[]).map(|(out, _)| out)
+    calculate_request(doc, &data, &CalcRequest::default()).map(|(out, _)| out)
 }
 
-/// Calculates a build in `mode`, and reads the modifiers of `queries`.
+/// Calculates a build, and returns the results of the queries of `request`.
 ///
 /// # Errors
 ///
 /// Returns the errors of [`calculate_build`].
-pub fn calculate_with_mods(
+pub fn calculate_request(
     doc: &BuildDocument,
     data: &Poe1GameData<'_>,
-    mode: CalcMode,
-    queries: &[&ModQuery],
+    request: &CalcRequest<'_>,
 ) -> Result<(Poe1CalcOutput, Vec<ModQueryResult>), CalcError> {
-    let mut env = setup::build_env(doc, data, mode)?;
+    let mut env = setup::build_env(doc, data, request.mode)?;
     let mut out = Poe1CalcOutput::default();
     defence::calculate(&mut env, &mut out);
     offence::calculate(&env, &mut out);
-    let query_results = if queries.is_empty() {
+    if request.lists_unpayable_skills {
+        offence::list_unpayable_skills(&env, &mut out);
+    }
+    let query_results = if request.queries.is_empty() {
         Vec::new()
     } else {
-        offence::hit::mod_queries::run(&env, &out, queries)
+        offence::hit::mod_queries::run(&env, &out, request.queries)
     };
     Ok((out, query_results))
 }

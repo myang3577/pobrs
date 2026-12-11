@@ -1,12 +1,13 @@
 use pob_core::{FullDpsSkillRow, Game};
 
 use super::{SidebarRow, SidebarView, sidebar_view};
-use crate::UnifiedCalcOutput;
+use crate::{AllocationCounts, UnifiedCalcOutput, WeaponSetPointCounts};
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
 fn view(game: Game, output: &UnifiedCalcOutput) -> Result<SidebarView, serde_json::Error> {
-    Ok(sidebar_view(&pob_fixtures::display(game)?, output))
+    let points = AllocationCounts::default();
+    Ok(sidebar_view(&pob_fixtures::display(game)?, output, &points))
 }
 
 fn rows(view: &SidebarView) -> impl Iterator<Item = &SidebarRow> {
@@ -171,6 +172,38 @@ fn skills_in_full_dps_show_with_the_strongest_first() -> TestResult {
     assert_eq!(
         texts(&view(Game::Poe1, &output)?),
         pairs(&[("Full DPS", "300"), ("2x Ball", "200"), ("Arc", "100")])
+    );
+    Ok(())
+}
+
+#[test]
+fn points_over_the_budget_give_warnings() -> TestResult {
+    let warnings = |points: &AllocationCounts| {
+        let display = pob_fixtures::display(Game::Poe2)?;
+        let output = UnifiedCalcOutput::empty(Game::Poe2);
+        Ok::<_, serde_json::Error>(sidebar_view(&display, &output, points).warnings)
+    };
+    let points = |set1, set2| AllocationCounts {
+        budget_points: 124,
+        max_points: 123,
+        weapon_sets: Some(WeaponSetPointCounts {
+            set1,
+            set2,
+            max: 24,
+        }),
+        ..AllocationCounts::default()
+    };
+    assert_eq!(
+        warnings(&points(24, 24))?,
+        ["You have too many passive points allocated"]
+    );
+    assert_eq!(
+        warnings(&points(26, 20))?.last().map(String::as_str),
+        Some("You have allocated 2 too many weapon set 1 passives")
+    );
+    assert_eq!(
+        warnings(&points(20, 23))?.last().map(String::as_str),
+        Some("You have 3 Weapon set 1 passives available")
     );
     Ok(())
 }

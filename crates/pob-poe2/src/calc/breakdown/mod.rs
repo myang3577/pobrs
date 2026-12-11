@@ -8,7 +8,7 @@ use std::fmt;
 
 use pob_core::breakdown::StatBreakdown;
 use pob_core::build_xml::BuildDocument;
-use pob_core::{CalcMode, Game};
+use pob_core::{CalcMode, CalcRequest, Game};
 
 use super::{Poe2GameData, calculate_with, setup};
 
@@ -110,7 +110,11 @@ pub fn stat_breakdown(
         return Err(CalcError::UnknownClass);
     }
     let mut breakdown = StatBreakdown::new(stat_key);
-    let result = calculate_with(build, (*data, mode), Some(&mut breakdown), &[]);
+    let request = CalcRequest {
+        mode,
+        ..CalcRequest::default()
+    };
+    let result = calculate_with(build, *data, Some(&mut breakdown), &request);
     offence::capture_output(&mut breakdown, &result.output);
     Ok(result
         .output

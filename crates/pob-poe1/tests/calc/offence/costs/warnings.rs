@@ -1,7 +1,10 @@
 //! Cost warnings when the main skill costs more than the pool can pay (`Calcs.lua:425-443`).
 
+use pob_core::CalcRequest;
+use pob_poe1::calc::{Poe1GameData, calculate_request};
+
 use crate::calc::fixtures::{ENERGY_SHIELD, START_NODE, eval_main, rusted_sword};
-use crate::{Node, Spec, TestResult, constants, data};
+use crate::{Node, Spec, TestResult, build_xml, constants, data, tree};
 
 const ELDRITCH_BATTERY: Node = Node(
     3,
@@ -68,5 +71,37 @@ fn eldritch_battery_adds_energy_shield_to_the_mana_pool() -> TestResult {
     let with = strike_with_nodes(cost, &[2, 3])?;
     assert_eq!(with.flags.get("EnergyShieldProtectsMana"), Some(&true));
     assert_eq!(with.flags.get("ManaCostWarning"), None);
+    Ok(())
+}
+
+#[test]
+fn every_skill_with_a_high_cost_is_in_the_list() -> TestResult {
+    let mut bundle = data()?;
+    for skill in &mut bundle.skills {
+        for level in &mut skill.levels {
+            level.cost.insert("Mana".to_owned(), 10_000.0);
+        }
+    }
+    let gear = rusted_sword();
+    let group = r#"<Skill enabled="true" mainActiveSkill="1"><Gem nameSpec="Test Strike" skillId="TestStrike" level="1" quality="0" enabled="true"/></Skill>"#;
+    let spec = Spec {
+        gear: &gear,
+        skill: true,
+        groups: group,
+        ..Spec::default()
+    };
+    let bundle = serde_json::from_value(serde_json::to_value(bundle)?)?;
+    let game = Poe1GameData {
+        tree: &tree(&[START_NODE])?,
+        data: &bundle,
+        constants: &constants()?,
+    };
+    let request = CalcRequest {
+        lists_unpayable_skills: true,
+        ..CalcRequest::default()
+    };
+    let (out, _) = calculate_request(&build_xml(&spec)?, &game, &request)?;
+    let list = out.text.get("ManaCostWarningList").map(String::as_str);
+    assert_eq!(list, Some("TestStrike, TestStrike"));
     Ok(())
 }

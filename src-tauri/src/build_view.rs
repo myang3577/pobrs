@@ -228,7 +228,7 @@ pub(crate) fn build_view(
     let evaluated = output.is_some();
     let data = bundle.map(|bundle| &bundle.data);
     let sidebar = match (&output, bundle) {
-        (Some(output), Some(bundle)) => sidebar_view(&bundle.display, output),
+        (Some(output), Some(bundle)) => sidebar_view(&bundle.display, output, &allocation_counts),
         _ => SidebarView::default(),
     };
     let item_metas = item_cache.item_metas(doc, bundle);

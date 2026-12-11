@@ -156,6 +156,11 @@ fn weapon_stats_and_requirements() -> Result<(), String> {
     assert_eq!(num(&out, "StrRequirementsOnBoots")?, 50.0);
     assert_eq!(num(&out, "ReqStr")?, 50.0);
     assert_eq!(out.text("ReqStrString"), Some("^xDD002250"));
+    assert_eq!(out.text("ReqStrItem.source"), Some("Item"));
+    assert_eq!(
+        out.text("ReqStrItem.sourceItem.name"),
+        Some("Req Boots, Iron Greaves")
+    );
     Ok(())
 }
 

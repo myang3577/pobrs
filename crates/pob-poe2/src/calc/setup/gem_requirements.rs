@@ -9,6 +9,7 @@ use crate::calc::skill;
 /// Attribute requirement entry of one active skill gem (`requirementsTableGems`).
 #[derive(Debug, Clone, PartialEq)]
 pub(in crate::calc) struct GemRequirement {
+    pub name: String,
     pub str_req: f64,
     pub dex_req: f64,
     pub int_req: f64,
@@ -48,6 +49,7 @@ pub(super) fn collect_gem_req(env: &mut Env, gem: &GemSpec, def: &GemDef, sk: Op
     let int_req = gem_stat_requirement(lvl_req, def.req_int, false);
     if str_req > 0.0 || dex_req > 0.0 || int_req > 0.0 {
         env.gem_reqs.push(GemRequirement {
+            name: gem.name_spec.clone(),
             str_req,
             dex_req,
             int_req,

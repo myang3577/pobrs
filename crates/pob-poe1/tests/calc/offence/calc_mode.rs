@@ -1,7 +1,7 @@
 //! Calculation modes of the Calcs tab.
 
-use pob_core::CalcMode;
-use pob_poe1::calc::{Poe1CalcOutput, Poe1GameData, calculate_with_mods};
+use pob_core::{CalcMode, CalcRequest};
+use pob_poe1::calc::{Poe1CalcOutput, Poe1GameData, calculate_request};
 
 use crate::calc::dot::{dot_bundle, dot_group};
 use crate::calc::fixtures::START_NODE;
@@ -24,7 +24,11 @@ fn in_mode(mode: CalcMode) -> Result<Poe1CalcOutput, Box<dyn std::error::Error>>
         data: &data,
         constants: &constants,
     };
-    Ok(calculate_with_mods(&build, &game, mode, &[])?.0)
+    let request = CalcRequest {
+        mode,
+        ..CalcRequest::default()
+    };
+    Ok(calculate_request(&build, &game, &request)?.0)
 }
 
 #[test]

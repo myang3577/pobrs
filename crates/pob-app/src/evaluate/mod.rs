@@ -17,9 +17,9 @@ use std::thread;
 
 use pob_core::breakdown::{FullDpsSkillRow, StatBreakdown};
 use pob_core::build_xml::{BuildDocument, TreeSpec};
-use pob_core::mod_db::{ModQuery, ModQueryResult};
+use pob_core::mod_db::ModQueryResult;
 use pob_core::tree_annotations::PassiveTreeAnnotations;
-use pob_core::{CalcMode, Game, SkillState};
+use pob_core::{CalcMode, CalcRequest, Game, SkillState};
 use pob_data_gen::constants::GameConstants;
 use pob_data_gen::display::DisplayData;
 use pob_data_gen::tree::PassiveTreeData;
@@ -222,15 +222,26 @@ pub fn evaluate_build(
     doc: &BuildDocument,
     bundle: &GameBundle,
 ) -> Result<UnifiedCalcOutput, AppError> {
-    evaluate_with_mods(doc, bundle, CalcMode::Effective, &[]).map(|(output, _)| output)
+    evaluate_request(doc, bundle, &CalcRequest::default()).map(|(output, _)| output)
 }
 
-/// Calculates a build in `mode`, and reads the modifiers of `queries`.
-fn evaluate_with_mods(
+/// Calculates a build as [`evaluate_build`] does, with the warnings that the sidebar shows.
+pub(crate) fn evaluate_for_sidebar(
     doc: &BuildDocument,
     bundle: &GameBundle,
-    mode: CalcMode,
-    queries: &[&ModQuery],
+) -> Result<UnifiedCalcOutput, AppError> {
+    let request = CalcRequest {
+        lists_unpayable_skills: true,
+        ..CalcRequest::default()
+    };
+    evaluate_request(doc, bundle, &request).map(|(output, _)| output)
+}
+
+/// Calculates a build, and returns the results of the queries of `request`.
+fn evaluate_request(
+    doc: &BuildDocument,
+    bundle: &GameBundle,
+    request: &CalcRequest<'_>,
 ) -> Result<(UnifiedCalcOutput, Vec<ModQueryResult>), AppError> {
     let tree = resolve_eval_tree(doc, bundle)?;
     let data = &bundle.data;
@@ -241,7 +252,7 @@ fn evaluate_with_mods(
                 data,
                 constants,
             };
-            let (out, results) = pob_poe1::calc::calculate_with_mods(doc, &data, mode, queries)
+            let (out, results) = pob_poe1::calc::calculate_request(doc, &data, request)
                 .map_err(|err| AppError::Calc(err.to_string()))?;
             let output = UnifiedCalcOutput {
                 game: Game::Poe1,
@@ -262,7 +273,7 @@ fn evaluate_with_mods(
                 data,
                 constants,
             };
-            let result = pob_poe2::calc::calculate_with_mods(doc, &data, mode, queries);
+            let result = pob_poe2::calc::calculate_request(doc, &data, request);
             let output = UnifiedCalcOutput {
                 game: Game::Poe2,
                 stats: result.output.numbers,

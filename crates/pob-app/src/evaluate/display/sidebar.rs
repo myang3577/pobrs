@@ -9,7 +9,7 @@ use serde::Serialize;
 
 use super::actor::Actor;
 use super::breakdowns::supported_breakdown;
-use crate::evaluate::UnifiedCalcOutput;
+use crate::evaluate::{AllocationCounts, UnifiedCalcOutput};
 
 /// The stat that starts a section of the sidebar, and the title of the section. Upstream has gaps
 /// and no titles. A gap without a title here stays a gap.
@@ -101,9 +101,13 @@ pub struct SidebarRow {
     pub lower_is_better: bool,
 }
 
-/// Returns the sidebar of a calculation.
+/// Returns the sidebar of a calculation of a build with the point counts `points`.
 #[must_use]
-pub fn sidebar_view(data: &DisplayData, output: &UnifiedCalcOutput) -> SidebarView {
+pub fn sidebar_view(
+    data: &DisplayData,
+    output: &UnifiedCalcOutput,
+    points: &AllocationCounts,
+) -> SidebarView {
     let mut view = SidebarView {
         skill_disabled: output.skill.has_flag("disable"),
         ..SidebarView::default()
@@ -115,6 +119,7 @@ pub fn sidebar_view(data: &DisplayData, output: &UnifiedCalcOutput) -> SidebarVi
     let player = Actor::player(output);
     view.player = ActorSidebar::new(data.game, player).sections(&data.sidebar);
     add_warnings(&mut view.warnings, &data.sidebar, &player);
+    view.warnings.extend(points.warnings());
     view
 }
 

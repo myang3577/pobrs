@@ -22,10 +22,10 @@ mod tree;
 
 use std::borrow::Cow;
 
-use pob_core::CalcMode;
+use pob_core::CalcRequest;
 use pob_core::breakdown::StatBreakdown;
 use pob_core::build_xml::BuildDocument;
-use pob_core::mod_db::{EvalConfig, ModQuery, ModStore, ModType};
+use pob_core::mod_db::{EvalConfig, ModStore, ModType};
 use pob_data_gen::constants::Poe2Constants;
 use pob_data_gen::game_data::GameDataBundle;
 use pob_data_gen::tree::PassiveTreeData;
@@ -73,30 +73,29 @@ pub fn calculate_build(
         data,
         constants,
     };
-    calculate_with_mods(doc, &game, CalcMode::Effective, &[])
+    calculate_request(doc, &game, &CalcRequest::default())
 }
 
-/// Calculates a build in `mode`, and reads the modifiers of `queries`.
+/// Calculates a build, and returns the results of the queries of `request`.
 #[must_use]
-pub fn calculate_with_mods(
+pub fn calculate_request(
     doc: &BuildDocument,
     data: &Poe2GameData<'_>,
-    mode: CalcMode,
-    queries: &[&ModQuery],
+    request: &CalcRequest<'_>,
 ) -> CalcResult {
-    calculate_with(doc, (*data, mode), None, queries)
+    calculate_with(doc, *data, None, request)
 }
 
 fn calculate_with(
     doc: &BuildDocument,
-    (game, mode): (Poe2GameData<'_>, CalcMode),
+    game: Poe2GameData<'_>,
     mut breakdown: Option<&mut StatBreakdown>,
-    queries: &[&ModQuery],
+    request: &CalcRequest<'_>,
 ) -> CalcResult {
     // Adoption removes the merged granted groups, so the gem requirements must count the result.
     let adopted = skill::with_adopted_legacy_groups(doc, game.data);
     let doc = adopted.as_ref().map_or(doc, |adopted| &adopted.doc);
-    let (resolved, env) = weapon_sets::resolve(doc, game, mode);
+    let (resolved, env) = weapon_sets::resolve(doc, game, request.mode);
     let Performed {
         doc,
         env,
@@ -105,17 +104,20 @@ fn calculate_with(
     let other_set = OtherWeaponSet {
         doc: &resolved,
         game,
-        mode,
+        mode: request.mode,
     };
     offence::calculate(&env, &doc, other_set, &mut out, breakdown);
     if let Some(adopted) = &adopted {
         adopted.align_reservations(&mut out.group_spirit_reservations);
         adopted.align_full_dps_rows(&mut out.full_dps_skills);
     }
-    let query_results = if queries.is_empty() {
+    if request.lists_unpayable_skills {
+        offence::list_unpayable_skills(&env, &doc, game, &mut out);
+    }
+    let query_results = if request.queries.is_empty() {
         Vec::new()
     } else {
-        offence::hit::mod_queries::run(&env, &doc, game, queries)
+        offence::hit::mod_queries::run(&env, &doc, game, request.queries)
     };
     CalcResult {
         output: out,

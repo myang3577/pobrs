@@ -22,6 +22,7 @@ use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModType};
 
 use self::ailments::AilmentSummary;
 pub(super) use self::ailments::dot_cfg_for;
+pub(in crate::calc) use self::costs::list_unpayable_skills;
 pub(super) use self::dot::DOT_DPS_CAP;
 use self::hit::breakdown::{SkillStage, capture_skill};
 use self::hit::hands::{self, Passes};
@@ -457,8 +458,8 @@ pub(super) fn calculate(env: &Env<'_>, out: &mut Poe1CalcOutput) {
     if es_protects_mana {
         out.set_flag("EnergyShieldProtectsMana", true);
     }
-    if let Some(ref skill) = main_skill {
-        costs::set_warnings(env, skill, es_protects_mana, out);
+    if let Some(skill) = &main_skill {
+        costs::set_warnings(env, skill, out);
     }
     skill_misc::full_dps::calculate(env, out);
 }

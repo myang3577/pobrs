@@ -61,6 +61,45 @@ pub struct AllocationCounts {
     pub weapon_sets: Option<WeaponSetPointCounts>,
 }
 
+impl AllocationCounts {
+    /// Warnings about points that are over their budgets, and about weapon set points that are
+    /// left (upstream `Build:EstimatePlayerProgress`). There is no warning about ascendancy
+    /// points, because the count includes nodes that cost no point.
+    pub(super) fn warnings(&self) -> Vec<String> {
+        let mut warnings = Vec::new();
+        if self.budget_points > usize::try_from(self.max_points).unwrap_or(usize::MAX) {
+            warnings.push("You have too many passive points allocated".to_owned());
+        }
+        if let Some(sets) = &self.weapon_sets {
+            warnings.extend(sets.warnings());
+        }
+        warnings
+    }
+}
+
+impl WeaponSetPointCounts {
+    fn warnings(&self) -> Vec<String> {
+        let max = usize::try_from(self.max).unwrap_or(usize::MAX);
+        let counts = [(1, self.set1), (2, self.set2)];
+        let over: Vec<_> = counts
+            .into_iter()
+            .filter(|(_, points)| *points > max)
+            .map(|(set, points)| {
+                let count = points - max;
+                format!("You have allocated {count} too many weapon set {set} passives")
+            })
+            .collect();
+        let left = self.set1.abs_diff(self.set2);
+        if !over.is_empty() || left == 0 {
+            return over;
+        }
+        let set = if self.set1 < self.set2 { 1 } else { 2 };
+        vec![format!(
+            "You have {left} Weapon set {set} passives available"
+        )]
+    }
+}
+
 /// A whole, nonnegative point stat of `output`. Zero when the stat is missing.
 #[expect(
     clippy::cast_possible_truncation,
