@@ -22,6 +22,10 @@ pub enum AffixType {
     Eater,
     /// Implicit modifier of a synthesised item.
     Synthesis,
+    /// Beneficial Scourge modifier.
+    ScourgeUpside,
+    /// Harmful Scourge modifier.
+    ScourgeDownside,
 }
 
 /// Upstream modifier table an affix originates from.
@@ -46,6 +50,10 @@ pub enum AffixSource {
     Essence,
     /// Corruption implicit modifiers (`PoE` 1) or enchantments (`PoE` 2).
     Corrupted,
+    /// Corruption modifiers of the unique helmet Glimpse of Chaos.
+    GlimpseOfChaos,
+    /// Scourge modifiers (`ModScourge.lua` in `PoE` 1).
+    Scourge,
     /// Searing Exarch and Eater of Worlds implicit modifiers (`ModEldritch.lua` in `PoE` 1).
     Eldritch,
     /// Veiled modifiers (`ModVeiled.lua` in `PoE` 1).
@@ -64,6 +72,8 @@ pub enum AffixSource {
     Enchantment,
     /// Well of Souls modifiers (`ModVeiled.lua` in `PoE` 2).
     Desecrated,
+    /// Modifiers that influence runes allow (`ModItem.lua` in `PoE` 2).
+    RuneInfluenced,
     /// Liquid Emotion modifiers (`LiquidEmotions.lua` in `PoE` 2).
     Emotion,
 }

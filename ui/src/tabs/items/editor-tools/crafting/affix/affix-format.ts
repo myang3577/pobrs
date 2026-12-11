@@ -22,10 +22,13 @@ const SOURCE_LABELS: Readonly<Record<AffixSource, string>> = {
   essence: "Essence",
   explicit: "Explicit",
   flask: "Flask",
+  glimpse_of_chaos: "Glimpse of Chaos",
   incursion: "Incursion",
   jewel: "Jewel",
   master: "Bench Craft",
   necropolis: "Necropolis",
+  rune_influenced: "Rune-Influenced",
+  scourge: "Scourge",
   synthesis: "Synthesis Implicit",
   veiled: "Veiled",
 };
@@ -37,6 +40,8 @@ const TYPE_LABELS: Readonly<Record<AffixType, string>> = {
   exarch: "Searing Exarch",
   implicit: "Implicit",
   prefix: "Prefix",
+  scourge_downside: "Scourge Downside",
+  scourge_upside: "Scourge Upside",
   suffix: "Suffix",
   synthesis: "Synthesis",
 };
@@ -46,6 +51,8 @@ const IMPLICIT_SOURCES: ReadonlySet<AffixSource> = new Set([
   "corrupted",
   "eldritch",
   "enchantment",
+  "glimpse_of_chaos",
+  "scourge",
   "synthesis",
 ]);
 

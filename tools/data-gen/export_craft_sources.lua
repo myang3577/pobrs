@@ -1,6 +1,6 @@
 -- Modifier lists of the crafting sources that upstream offers besides the item affix pools:
--- essences, corruption, eldritch implicits, veiled, delve, and incursion modifiers, enchantments,
--- and the PoE 2 equivalents. Returns a function `(game, src) -> list` of
+-- essences, corruption, Scourge, eldritch implicits, veiled, delve, and incursion modifiers,
+-- enchantments, and the PoE 2 equivalents. Returns a function `(game, src) -> list` of
 -- `{ source = string, id = string, mod = table }` entries. Each `mod` has the fields of an
 -- upstream item modifier.
 
@@ -143,6 +143,14 @@ local function add_enchantments(list, src)
 	end
 end
 
+-- The corruption modifiers of the unique helmet Glimpse of Chaos, which upstream offers for all
+-- helmets.
+local function add_glimpse_of_chaos(list, mods, is_special)
+	add_all(list, "glimpse_of_chaos", mods, function(mod, id)
+		return is_special(mod, id) and restricted(mod, { "Helmet" }, { type = "Corrupted" }) or nil
+	end)
+end
+
 local function add_drop_only(list, source, categories, mods)
 	add_all(list, source, categories, function(entry, id)
 		return restricted(assert(mods[id], "unknown modifier " .. id), entry.categories)
@@ -156,6 +164,10 @@ local function poe1_sources(src)
 		return mod
 	end
 	add_all(list, "corrupted", load(src, "ModCorrupted"), same)
+	add_glimpse_of_chaos(list, load(src, "ModItemExclusive"), function(_, id)
+		return id:find("^UniqueSpecialCorruption")
+	end)
+	add_all(list, "scourge", load(src, "ModScourge"), same)
 	add_all(list, "eldritch", load(src, "ModEldritch"), function(mod)
 		-- The variants for a Unique Enemy or a Pinnacle Boss belong to the group of the modifier.
 		return with(mod, { group = mod.group:gsub("PinnaclePresence", ""):gsub("UniquePresence", "") })
@@ -208,8 +220,12 @@ end
 local function poe2_sources(src)
 	local list = {}
 	local item, exclusive = load(src, "ModItem"), load(src, "ModItemExclusive")
-	add_all(list, "corrupted", load(src, "ModCorrupted"), function(mod)
+	local corrupted = load(src, "ModCorrupted")
+	add_all(list, "corrupted", corrupted, function(mod)
 		return mod.type == "Corrupted" and mod or nil
+	end)
+	add_glimpse_of_chaos(list, corrupted, function(mod)
+		return mod.type == "SpecialCorrupted"
 	end)
 	add_essences(list, load(src, "Essence"), function(id)
 		return item[id] or exclusive[id]

@@ -33,16 +33,18 @@ fn base_pools(game: Game, base: &BaseItemDef) -> &'static [AffixSource] {
 fn extra_sources(game: Game, base: &BaseItemDef) -> &'static [AffixSource] {
     use AffixSource::{
         Beastcraft, Corrupted, Delve, Desecrated, Eldritch, Emotion, Enchantment, Essence,
-        Incursion, Necropolis, Veiled,
+        GlimpseOfChaos, Incursion, Necropolis, RuneInfluenced, Scourge, Veiled,
     };
     match (game, base.item_type.as_str()) {
-        (Game::Poe1, "Tincture" | "Graft") => &[],
+        (Game::Poe1, "Tincture" | "Graft" | "Viscera") => &[],
         (Game::Poe1, "Flask") => &[Enchantment],
         (_, "Jewel") if game == Game::Poe1 => &[Corrupted],
         (Game::Poe1, "Helmet" | "Body Armour" | "Gloves" | "Boots") => &[
             Essence,
             Eldritch,
             Corrupted,
+            GlimpseOfChaos,
+            Scourge,
             Enchantment,
             Veiled,
             Delve,
@@ -53,19 +55,28 @@ fn extra_sources(game: Game, base: &BaseItemDef) -> &'static [AffixSource] {
         (Game::Poe1, _) => &[
             Essence,
             Corrupted,
+            Scourge,
             Enchantment,
             Veiled,
             Delve,
             Incursion,
             Beastcraft,
         ],
-        (Game::Poe2, _) => &[Essence, Desecrated, Corrupted, Emotion],
+        (Game::Poe2, _) => &[
+            Essence,
+            Desecrated,
+            RuneInfluenced,
+            Corrupted,
+            GlimpseOfChaos,
+            Emotion,
+        ],
     }
 }
 
 /// Sources whose modifiers a unique item takes.
 fn fits_unique(source: AffixSource) -> bool {
-    matches!(source, AffixSource::Corrupted | AffixSource::Enchantment)
+    use AffixSource::{Corrupted, Enchantment, GlimpseOfChaos, Scourge};
+    matches!(source, Corrupted | GlimpseOfChaos | Scourge | Enchantment)
 }
 
 /// Returns the sources of an item of `base`, with the affix pools first.

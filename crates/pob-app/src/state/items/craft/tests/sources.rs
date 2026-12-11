@@ -8,13 +8,13 @@ use super::{TestResult, craft_build, raw};
 use crate::state::items::craft::affix_tests::load_affix_data;
 use crate::{AffixQuery, AffixSource, AppError, AppState, ApplyAffixRequest};
 
-fn base(name: &str, item_type: &str, sub_type: Option<&str>, tags: &[&str]) -> Value {
+pub(super) fn base(name: &str, item_type: &str, sub_type: Option<&str>, tags: &[&str]) -> Value {
     json!({"name": name, "item_type": item_type, "sub_type": sub_type, "tags": tags,
         "implicit_mod_types": [], "req_level": 1, "req_str": 0, "req_dex": 0, "req_int": 0,
         "hidden": false})
 }
 
-fn affix(id: &str, source: &str, affix_type: &str, line: &str, fields: &Value) -> Value {
+pub(super) fn affix(id: &str, source: &str, affix_type: &str, line: &str, fields: &Value) -> Value {
     let mut affix = json!({"id": id, "source": source, "affix_type": affix_type, "group": id,
         "affix_name": "Name", "lines": [line], "level": 1, "mod_tags": [], "weight_keys": [],
         "weight_vals": []});
@@ -24,11 +24,11 @@ fn affix(id: &str, source: &str, affix_type: &str, line: &str, fields: &Value) -
     affix
 }
 
-fn types(names: &[&str]) -> Value {
+pub(super) fn types(names: &[&str]) -> Value {
     json!({"allowed_types": names, "mod_tags": ["life"]})
 }
 
-fn weights(tag: &str) -> Value {
+pub(super) fn weights(tag: &str) -> Value {
     json!({"weight_keys": [tag, "default"], "weight_vals": [1, 0], "mod_tags": ["attack"]})
 }
 
@@ -152,7 +152,7 @@ fn poe1_state(text: &str) -> Result<AppState, Box<dyn std::error::Error>> {
 
 const GLOVES: &str = "Rarity: RARE\nDoom Grip\nIron Gauntlets\nImplicits: 1\n+3 to Strength";
 
-fn add(state: &mut AppState, id: &str) -> Result<(), AppError> {
+pub(super) fn add(state: &mut AppState, id: &str) -> Result<(), AppError> {
     state.apply_item_affix(
         1,
         &ApplyAffixRequest {
@@ -162,12 +162,12 @@ fn add(state: &mut AppState, id: &str) -> Result<(), AppError> {
     )
 }
 
-fn sources(state: &AppState) -> Result<Vec<AffixSource>, AppError> {
+pub(super) fn sources(state: &AppState) -> Result<Vec<AffixSource>, AppError> {
     let pool = state.available_item_affixes(1, &AffixQuery::default())?;
     Ok(pool.sources)
 }
 
-fn ids(state: &AppState, source: AffixSource) -> Result<Vec<String>, AppError> {
+pub(super) fn ids(state: &AppState, source: AffixSource) -> Result<Vec<String>, AppError> {
     let query = AffixQuery {
         source: Some(source),
         ..AffixQuery::default()

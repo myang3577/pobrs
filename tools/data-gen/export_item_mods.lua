@@ -12,6 +12,14 @@ local AFFIX_TYPES = {
 	Exarch = "exarch",
 	Eater = "eater",
 	Synthesis = "synthesis",
+	ScourgeUpside = "scourge_upside",
+	ScourgeDownside = "scourge_downside",
+}
+
+-- The keys of `data.runeInfluences` in PoE 2 `Modules/Data.lua`, which needs the whole application.
+-- Only an item with an influence rune rolls their modifiers.
+local RUNE_INFLUENCES = {
+	chronomancy = true, marksman = true, decay = true, berserking = true, destruction = true, soul = true,
 }
 
 local POE1_MOD_SOURCES = {
@@ -69,6 +77,15 @@ end
 
 local function is_elevated_affix(mod)
 	return type(mod.affix) == "string" and mod.affix:find("Elevated", 1, true) ~= nil
+end
+
+local function is_rune_influenced(mod)
+	for i, key in ipairs(mod.weightKey or {}) do
+		if RUNE_INFLUENCES[key] and mod.weightVal[i] > 0 then
+			return true
+		end
+	end
+	return false
 end
 
 local function is_delve_affix(mod)
@@ -136,14 +153,19 @@ local function encode_affix(game, source, key, id, mod, codec, array)
 	if #allowed_types == 0 and not rollable then
 		return nil
 	end
+	if affix_type == "corrupted" and source ~= "glimpse_of_chaos" then
+		-- Jewel pools also hold the corruption implicits of jewels.
+		source = "corrupted"
+	elseif game == "poe2" and source == "explicit" and is_rune_influenced(mod) then
+		source = "rune_influenced"
+	end
 	local mult_keys = mod.weightMultiplierKey or {}
 	local mult_vals = mod.weightMultiplierVal or {}
 	local str, num = codec.str, codec.num
 	return encode_obj({
 		{ "id", str(id) },
 		{ "affix_type", str(affix_type) },
-		-- Jewel pools also hold the corruption implicits of jewels.
-		{ "source", str(affix_type == "corrupted" and "corrupted" or source) },
+		{ "source", str(source) },
 		{ "affix_name", str(mod.affix or "") },
 		{ "lines", array(lines, str) },
 		{ "level", num(mod.level or 1) },

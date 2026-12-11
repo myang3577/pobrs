@@ -80,6 +80,8 @@ const AFFIX_TYPES: ReadonlySet<string> = new Set<AffixType>([
   "exarch",
   "implicit",
   "prefix",
+  "scourge_downside",
+  "scourge_upside",
   "suffix",
   "synthesis",
 ]);
@@ -98,10 +100,13 @@ const AFFIX_SOURCES: ReadonlySet<string> = new Set<AffixSource>([
   "essence",
   "explicit",
   "flask",
+  "glimpse_of_chaos",
   "incursion",
   "jewel",
   "master",
   "necropolis",
+  "rune_influenced",
+  "scourge",
   "synthesis",
   "veiled",
 ]);

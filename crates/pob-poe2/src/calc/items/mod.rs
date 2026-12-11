@@ -24,7 +24,7 @@ use pob_core::build_xml::{BuildDocument, ItemSet, RawItem};
 use pob_core::mod_db::{EvalConfig, Mod, ModStore, ModTag, ModType, ModValue};
 use pob_data_gen::game_data::{BaseItemDef, GameDataBundle};
 use runes::RuneScaling;
-pub use runes::{compatible_runes, resolved_runes};
+pub use runes::{compatible_runes, resolved_runes, rune_influences};
 use slots::valid_off_hand;
 pub(super) use slots::{item_socketed_jewel, slot_in_use};
 use std::collections::BTreeMap;

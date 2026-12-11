@@ -8,6 +8,8 @@ type AffixType =
   | "exarch"
   | "implicit"
   | "prefix"
+  | "scourge_downside"
+  | "scourge_upside"
   | "suffix"
   | "synthesis";
 
@@ -26,10 +28,13 @@ type AffixSource =
   | "essence"
   | "explicit"
   | "flask"
+  | "glimpse_of_chaos"
   | "incursion"
   | "jewel"
   | "master"
   | "necropolis"
+  | "rune_influenced"
+  | "scourge"
   | "synthesis"
   | "veiled";
 

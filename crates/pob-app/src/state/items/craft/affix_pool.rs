@@ -4,6 +4,8 @@ use std::collections::{BTreeMap, HashSet};
 
 use pob_core::Game;
 use pob_data_gen::game_data::{AffixSource, AffixType, BaseItemDef, GameDataBundle, ItemAffixDef};
+use pob_poe2::calc::rune_influences;
+use pob_poe2::item::parse_item;
 use serde::{Deserialize, Serialize};
 
 use super::super::controls::find_item_ref;
@@ -206,7 +208,10 @@ pub(super) fn effective_item_tags(
     let mut all: HashSet<String> = base.tags.iter().cloned().collect();
     all.insert("default".to_owned());
     let mut tags = EffectiveItemTags::from_tags(game, all);
-    if game != Game::Poe1 {
+    if game == Game::Poe2 {
+        let influences = rune_influences(&parse_item(raw_text), base);
+        tags.all
+            .extend(influences.iter().map(|&tag| tag.to_owned()));
         return tags;
     }
     insert_influence_tags(base, &craft.influences, &mut tags);

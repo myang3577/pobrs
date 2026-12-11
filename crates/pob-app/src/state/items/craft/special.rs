@@ -1,5 +1,7 @@
 //! Crafts that change the implicit modifiers or the enchantments of an item.
 
+use std::collections::HashSet;
+
 use pob_core::Game;
 use pob_data_gen::game_data::{AffixType, GameDataBundle, ItemAffixDef};
 use pob_poe2::item::{LineFlag, ModLine, parse_mod_line};
@@ -10,8 +12,10 @@ use super::text::CraftText;
 use super::{ItemCraftPatch, invalid};
 use crate::AppError;
 
-/// Most corruption modifiers of an item. A double corruption gives two.
-const MAX_CORRUPTIONS: usize = 2;
+/// The line of an item that can have more corruption modifiers than two.
+const MODIFIABLE: &str = "Can be modified while Corrupted";
+
+const SCOURGE: &str = "{scourge}";
 
 const ELDRITCH_INFLUENCES: [&str; 2] = ["Searing Exarch", "Eater of Worlds"];
 
@@ -23,20 +27,59 @@ fn is_anoint(line: &ModLine) -> bool {
     line.line.starts_with("Allocates ")
 }
 
+fn is_modifiable(line: &ModLine) -> bool {
+    line.line.eq_ignore_ascii_case(MODIFIABLE)
+}
+
+/// True for the lines that the first corruption replaces: the implicit modifiers in `PoE` 1, and
+/// the corruption enchantments in `PoE` 2.
+fn is_corruption_target(game: Game, text: &str, line: &ModLine) -> bool {
+    match game {
+        Game::Poe1 => !is_enchant(line) && !is_modifiable(line) && !text.contains(SCOURGE),
+        Game::Poe2 => line.has(LineFlag::Enchant) && !is_anoint(line),
+    }
+}
+
+/// Returns an error when `affix` is one modifier too many, or when its group is on the item.
+fn check_room(
+    affix: &ItemAffixDef,
+    groups: &HashSet<&str>,
+    count: usize,
+    max: usize,
+    kind: &str,
+) -> Result<(), AppError> {
+    let group = affix_group_key(affix);
+    if groups.contains(group) {
+        return Err(invalid(format!(
+            "the item already has a {kind} modifier in group '{group}'"
+        )));
+    }
+    if count >= max {
+        return Err(invalid(format!(
+            "the item already has {max} {kind} modifiers"
+        )));
+    }
+    Ok(())
+}
+
 impl CraftText {
-    /// Adds an affix that is not a prefix or a suffix. `corruptions` are the corruption modifiers
-    /// of the base.
+    /// Adds an affix that is not a prefix or a suffix. `rivals` are the modifiers of the same type
+    /// that the base can have.
     pub(super) fn insert_special(
         &mut self,
         game: Game,
         affix: &ItemAffixDef,
-        corruptions: &[&ItemAffixDef],
+        rivals: &[&ItemAffixDef],
         data: Option<&GameDataBundle>,
     ) -> Result<(), AppError> {
         let flag = match affix.affix_type {
             AffixType::Corrupted => {
-                self.prepare_corruption(game, affix, corruptions, data)?;
+                self.prepare_corruption(game, affix, rivals, data)?;
                 if game == Game::Poe2 { "{enchant}" } else { "" }
+            }
+            AffixType::ScourgeUpside | AffixType::ScourgeDownside => {
+                self.prepare_scourge(game, affix, rivals, data)?;
+                SCOURGE
             }
             AffixType::Exarch => {
                 self.prepare_eldritch(game, "{exarch}", ELDRITCH_INFLUENCES[0], data)?;
@@ -64,36 +107,64 @@ impl CraftText {
         Ok(())
     }
 
-    /// Corrupts the item. The first corruption replaces the implicit modifiers in `PoE` 1 and the
-    /// corruption enchantments in `PoE` 2.
+    /// Corrupts the item. The first corruption modifier replaces the implicit modifiers in `PoE` 1
+    /// and the corruption enchantments in `PoE` 2.
     fn prepare_corruption(
         &mut self,
         game: Game,
         affix: &ItemAffixDef,
-        corruptions: &[&ItemAffixDef],
+        rivals: &[&ItemAffixDef],
         data: Option<&GameDataBundle>,
     ) -> Result<(), AppError> {
-        let is_target = |line: &ModLine| match game {
-            Game::Poe1 => !is_enchant(line),
-            Game::Poe2 => line.has(LineFlag::Enchant) && !is_anoint(line),
+        let lines = if self.properties.corrupted {
+            self.implicit_lines(|text, line| is_corruption_target(game, text, line))
+        } else {
+            Vec::new()
         };
+        let groups = groups_of_lines(&lines, rivals);
+        if groups.is_empty() {
+            self.remove_implicit_lines(|text, line| is_corruption_target(game, text, line));
+            return self.corrupt(game, data);
+        }
+        let max = self.max_corruptions(game);
+        check_room(affix, &groups, lines.len(), max, "corruption")
+    }
+
+    /// Most corruption modifiers of the item. A double corruption gives two.
+    fn max_corruptions(&self, game: Game) -> usize {
+        let has_line = |text: &str| is_modifiable(&parse_mod_line(text));
+        match game {
+            Game::Poe2 if self.properties.name == "Glimpse of Chaos" => 8,
+            Game::Poe1 if self.implicit_texts().any(has_line) => 4,
+            Game::Poe1 if self.current_text().lines().any(has_line) => 5,
+            Game::Poe1 | Game::Poe2 => 2,
+        }
+    }
+
+    /// Corrupts the item, and checks the limits of its Scourge modifiers.
+    fn prepare_scourge(
+        &mut self,
+        game: Game,
+        affix: &ItemAffixDef,
+        rivals: &[&ItemAffixDef],
+        data: Option<&GameDataBundle>,
+    ) -> Result<(), AppError> {
+        let lines = self.implicit_lines(|text, _| text.contains(SCOURGE));
+        let groups = groups_of_lines(&lines, rivals);
+        let unique = matches!(self.properties.rarity.as_str(), "UNIQUE" | "RELIC");
+        let max = if affix.affix_type == AffixType::ScourgeUpside || unique {
+            2
+        } else {
+            1
+        };
+        check_room(affix, &groups, groups.len(), max, "Scourge")?;
+        self.corrupt(game, data)
+    }
+
+    fn corrupt(&mut self, game: Game, data: Option<&GameDataBundle>) -> Result<(), AppError> {
         if self.properties.corrupted {
-            let mut lines = self.implicit_lines();
-            lines.retain(is_target);
-            if lines.len() >= MAX_CORRUPTIONS {
-                return Err(invalid(format!(
-                    "the item already has {MAX_CORRUPTIONS} corruption modifiers"
-                )));
-            }
-            let group = affix_group_key(affix);
-            if groups_of_lines(&lines, corruptions).contains(group) {
-                return Err(invalid(format!(
-                    "the item already has a corruption modifier in group '{group}'"
-                )));
-            }
             return Ok(());
         }
-        self.remove_implicit_lines(|_, line| is_target(line));
         let patch = ItemCraftPatch {
             corrupted: Some(true),
             ..ItemCraftPatch::default()
@@ -140,11 +211,12 @@ impl CraftText {
         }
     }
 
-    /// The lines before the explicit modifiers, without runes.
-    fn implicit_lines(&self) -> Vec<ModLine> {
+    /// The lines before the explicit modifiers that `is_target` accepts, without runes.
+    fn implicit_lines(&self, is_target: impl Fn(&str, &ModLine) -> bool) -> Vec<ModLine> {
         self.implicit_texts()
-            .map(parse_mod_line)
-            .filter(|line| !line.has(LineFlag::Rune))
+            .map(|text| (text, parse_mod_line(text)))
+            .filter(|(text, line)| !line.has(LineFlag::Rune) && is_target(text, line))
+            .map(|(_, line)| line)
             .collect()
     }
 

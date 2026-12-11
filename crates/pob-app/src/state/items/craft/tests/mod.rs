@@ -5,6 +5,7 @@ mod identity;
 mod round_trip;
 mod shared_bases;
 mod sources;
+mod special_sources;
 
 use pob_core::Game;
 use pob_core::build_xml::RawItem;
