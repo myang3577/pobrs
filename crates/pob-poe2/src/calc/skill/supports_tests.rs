@@ -80,7 +80,15 @@ fn alt_quality_stats_join_the_quality_stats_of_the_skill() -> Result<(), String>
         .map_err(|e| e.to_string())?;
     let skill = &data.skills[0];
     let stats = |include_alt_quality: bool| {
-        instance_stats(skill, &skill.stat_sets[0], 1, 20, include_alt_quality, 1.0)
+        instance_stats(
+            skill,
+            &skill.stat_sets[0],
+            1,
+            20,
+            include_alt_quality,
+            1.0,
+            None,
+        )
     };
     let plain = stats(false);
     assert_eq!(plain.get("skill_detonation_time_+%"), None);
@@ -102,7 +110,7 @@ fn compatibility_data() -> Result<pob_data_gen::game_data::GameDataBundle, Strin
         &'static [&'static str],
         &'static [&'static str],
     );
-    let rows: [Row; 10] = [
+    let rows: [Row; 11] = [
         ("Strike", false, &["Attack", "Melee"], &[], &[], &[]),
         ("Spark", false, &["Spell"], &[], &[], &[]),
         (
@@ -134,6 +142,7 @@ fn compatibility_data() -> Result<pob_data_gen::game_data::GameDataBundle, Strin
             &[],
         ),
         ("BoneSupport", true, &[], &["Melee"], &[], &[]),
+        ("ClumsySupport", true, &[], &["Melee"], &[], &["Attack"]),
     ];
     let mut skills = Vec::new();
     let mut gems = Vec::new();
@@ -151,6 +160,10 @@ fn compatibility_data() -> Result<pob_data_gen::game_data::GameDataBundle, Strin
         skill["is_support"] = is_support.into();
         if id == "SkeletonArmy" {
             skill["minion_list"] = serde_json::json!(["Skeleton"]);
+            skill["minion_skill_types"] = serde_json::json!(["Attack", "Melee"]);
+        }
+        if id == "ClumsySupport" {
+            skill["ignore_minion_types"] = serde_json::json!(true);
         }
         if id != "SkeletonHit" {
             gems.push(serde_json::json!({
@@ -223,8 +236,8 @@ fn linked_supports_add_skill_types_before_the_check() -> Result<(), String> {
 
 #[test]
 fn minion_skills_match_requirements_and_summon_exclusions() -> Result<(), String> {
-    // The skeleton attack meets the melee requirement. The summoning skill has the `Minion`
-    // type, which Brute excludes.
+    // The skeleton attack meets the melee requirement, which Clumsy does not match with minion
+    // skill types. The summoning skill has the `Minion` type, which Brute excludes.
     assert_eq!(compatible_with(&["SkeletonArmy"], 0)?, ["BoneSupport"]);
     Ok(())
 }

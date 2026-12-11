@@ -9,7 +9,7 @@ use pob_data_gen::constants::{Poe2Constants, SkillStatMapping, StatModTemplate};
 use pob_data_gen::game_data::StatSetDef;
 use serde_json::Value;
 
-use super::skill::{GlobalMod, SkillSetup};
+use super::skill::{EffectScope, GlobalMod, SkillSetup};
 use tags::{build_tags_for, flag_field};
 pub(super) use tags::{names, text};
 
@@ -18,7 +18,7 @@ struct GlobalEffectInfo {
     effect_name: String,
     effect_cond: Option<String>,
     unscalable: bool,
-    apply_not_player: bool,
+    scope: EffectScope,
     remnant: bool,
 }
 
@@ -31,14 +31,17 @@ fn extract_global_effect(template: &StatModTemplate, owner: &str) -> Option<Glob
     let effect_name = text(tag, "effectName").unwrap_or(owner).to_owned();
     let effect_cond = text(tag, "effectCond").map(str::to_owned);
     let unscalable = flag_field(tag, "unscalable");
-    let apply_not_player = flag_field(tag, "applyNotPlayer");
+    let scope = EffectScope {
+        not_player: flag_field(tag, "applyNotPlayer"),
+        minions: flag_field(tag, "applyMinions"),
+    };
     let remnant = flag_field(tag, "remnant");
     Some(GlobalEffectInfo {
         effect_type,
         effect_name,
         effect_cond,
         unscalable,
-        apply_not_player,
+        scope,
         remnant,
     })
 }
@@ -138,7 +141,7 @@ impl Sink<'_> {
             effect_type: info.effect_type,
             effect_name: info.effect_name,
             effect_cond: info.effect_cond,
-            apply_not_player: info.apply_not_player,
+            scope: info.scope,
             remnant: info.remnant,
             from_active_skill: self.is_active_skill,
             modifier,
@@ -155,6 +158,11 @@ impl Sink<'_> {
             match template.name.as_str() {
                 "SkillData" => return self.add_skill_data(template, value),
                 "SupportedGemProperty" => return,
+                "ExtraMinionSkill" => {
+                    let id = template.value.get("skillId").and_then(Value::as_str);
+                    self.setup.extra_minion_skills.extend(id.map(str::to_owned));
+                    return;
+                }
                 "MinionModifier" | "TriggeredSkillMod" => {
                     return self.add_nested_template(template, value, global);
                 }

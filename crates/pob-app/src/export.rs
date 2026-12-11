@@ -4,8 +4,8 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use pob_core::Game;
 use pob_core::build_xml::{
-    BuildDocument, BuildMeta, ConfigInput, ConfigSet, GemSpec, ItemSet, RawItem, SkillGroup,
-    SkillSet, TreeSpec, part_key,
+    BuildDocument, BuildMeta, ConfigInput, ConfigSet, GemSpec, ItemSet, MinionChoice,
+    MinionChoiceNames, RawItem, SkillGroup, SkillSet, TreeSpec, part_key,
 };
 use pob_core::tree_url::{TreeUrlError, decode_tree_url, encode_tree_url_excluding};
 use pob_data_gen::tree::PassiveTreeData;
@@ -242,12 +242,18 @@ fn build_element(meta: &BuildMeta) -> Element {
         .attr_opt("pantheonMinorGod", meta.pantheon_minor_god.as_ref())
         .attr("characterLevelAutoMode", meta.character_level_auto_mode)
         .attr_opt("viewMode", meta.view_mode.as_ref())
+        .children(minion_types("Spectre", &meta.spectres))
+        .children(minion_types("BeastCompanion", &meta.beast_companions))
         .children(meta.player_stats.iter().map(|(stat, value)| {
             Element::new("PlayerStat")
                 .attr("stat", stat)
                 .attr("value", value)
         }))
         .unmodelled(&meta.unmodelled)
+}
+
+fn minion_types(name: &str, ids: &[String]) -> impl Iterator<Item = Element> {
+    ids.iter().map(move |id| Element::new(name).attr("id", id))
 }
 
 fn tree_element(doc: &BuildDocument) -> Element {
@@ -365,6 +371,7 @@ fn group_element(group: &SkillGroup) -> Element {
 }
 
 fn gem_element(gem: &GemSpec) -> Element {
+    let [main, calcs] = gem.minion_choices();
     Element::new("Gem")
         .attr("nameSpec", &gem.name_spec)
         .attr_opt("skillId", gem.skill_id.as_ref())
@@ -383,6 +390,10 @@ fn gem_element(gem: &GemSpec) -> Element {
         .attr("enableGlobal1", gem.enable_global1)
         .attr("enableGlobal2", gem.enable_global2)
         .attr_opt("skillPart", gem.skill_part.as_ref())
+        .attr_opt(main.0.minion, main.1.minion.as_ref())
+        .attr_opt(main.0.skill, main.1.skill.as_ref())
+        .attr_opt(calcs.0.minion, calcs.1.minion.as_ref())
+        .attr_opt(calcs.0.skill, calcs.1.skill.as_ref())
         .attr_opt("skillMinionItemSet", gem.skill_minion_item_set.as_ref())
         .attr_opt("skillMineCount", gem.skill_mine_count.as_ref())
         .attr_opt("skillStageCount", gem.skill_stage_count.as_ref())
@@ -392,7 +403,25 @@ fn gem_element(gem: &GemSpec) -> Element {
                 .attr("index", idx)
                 .unmodelled_part(&gem.unmodelled, &part_key("StatSetIndex", ge))
         }))
+        .children(minion_stat_sets(gem, main))
+        .children(minion_stat_sets(gem, calcs))
         .unmodelled(&gem.unmodelled)
+}
+
+fn minion_stat_sets<'a>(
+    gem: &'a GemSpec,
+    (names, choice): (MinionChoiceNames, &'a MinionChoice),
+) -> impl Iterator<Item = Element> + 'a {
+    choice.stat_sets.iter().map(move |(effect, indexes)| {
+        Element::new(names.stat_sets)
+            .attr("grantedEffect", effect)
+            .children(indexes.iter().map(|(skill, set)| {
+                Element::new("MinionSkillIndexMap")
+                    .attr("skillIndex", skill)
+                    .attr("statSetIndex", set)
+            }))
+            .unmodelled_part(&gem.unmodelled, &part_key(names.stat_sets, effect))
+    })
 }
 
 fn items_element(doc: &BuildDocument) -> Element {

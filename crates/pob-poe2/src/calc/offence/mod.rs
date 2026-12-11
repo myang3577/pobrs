@@ -9,7 +9,6 @@ mod costs;
 mod dot;
 mod extra;
 mod full_dps;
-pub(super) use full_dps::skill_setup_and_level;
 mod hands;
 mod hit;
 mod mechanics;
@@ -27,6 +26,7 @@ use pob_data_gen::game_data::GameDataBundle;
 use crate::mod_parser::with_gem_types;
 
 pub(super) use self::ailments::DamagingAilmentOut;
+use self::extra::calculate_minion;
 pub(super) use self::extra::{Warcries, warcries};
 use self::extra::{
     apply_cast_speed_to_projectile_speed, apply_channel_hit_time, apply_corrupted_cry_mods,
@@ -41,6 +41,7 @@ use self::triggers::TriggerContext;
 use super::items::Weapon;
 use super::output::CalcOutput;
 use super::setup::Env;
+use super::skill::minions::Minion;
 use super::skill::{self, MainSkill, SkillSetup};
 
 fn prepare_skill_setup<'a>(
@@ -120,6 +121,36 @@ fn prepare_skill_setup<'a>(
         level_bonus + setup.support_level_bonus,
     );
     (base_db, setup, level)
+}
+
+/// A skill of the player, without a trigger.
+pub(super) struct ResolvedSkill {
+    pub setup: SkillSetup,
+    /// Effective level of the skill.
+    pub level: u32,
+    pub cfg: EvalConfig,
+}
+
+/// Resolves the active skill `main` of the player.
+pub(super) fn resolve_skill(
+    env: &Env,
+    main: &MainSkill<'_>,
+    group_slot: Option<&str>,
+    data: &GameDataBundle,
+    constants: &Poe2Constants,
+) -> ResolvedSkill {
+    let unarmed = unarmed_weapon(env, constants);
+    let weapon = env.gear.weapon.as_ref().unwrap_or(&unarmed);
+    let (_, setup, level) = prepare_skill_setup(env, main, weapon, group_slot, data, constants);
+    let cfg = skill_cfg(
+        env,
+        main.skill,
+        &setup,
+        Some(weapon),
+        Some("MainHandAttack"),
+        group_slot.map(str::to_owned),
+    );
+    ResolvedSkill { setup, level, cfg }
 }
 
 /// Adds the `DPS` more modifier for the repeats of a sequential projectile skill, such as one
@@ -257,25 +288,9 @@ fn main_skill_setup(
     constants: &Poe2Constants,
 ) -> Option<(SkillSetup, EvalConfig)> {
     let main = resolve_main_skill(env, doc, data)?;
-    let unarmed = unarmed_weapon(env, constants);
-    let weapon = env.gear.weapon.as_ref().unwrap_or(&unarmed);
-    let (_, setup, _) = prepare_skill_setup(
-        env,
-        &main,
-        weapon,
-        main_group_slot(doc, &main),
-        data,
-        constants,
-    );
-    let cfg = skill_cfg(
-        env,
-        main.skill,
-        &setup,
-        Some(weapon),
-        Some("MainHandAttack"),
-        main_group_slot(doc, &main).map(str::to_owned),
-    );
-    Some((setup, cfg))
+    let slot = main_group_slot(doc, &main);
+    let resolved = resolve_skill(env, &main, slot, data, constants);
+    Some((resolved.setup, resolved.cfg))
 }
 
 /// Whether any enabled active skill of the build is a totem skill (`CalcPerform.lua:1281-1303`).
@@ -321,7 +336,16 @@ pub(super) fn apply_main_skill_hit_conditions(
         return;
     };
     let setup = skill::build(&main, data, constants, 0.0, env.gemling_quality());
-    let flags = resolve_skill_flags(&setup, env.gear.weapon.as_ref());
+    apply_use_conditions(env, &setup);
+    if any_active_skill_is_totem(env, doc, data, constants) {
+        publish_totems_summoned(env, &main, data, constants, out);
+    }
+}
+
+/// Sets the conditions that the use of a skill with `setup` gives its user
+/// (`CalcPerform.lua:378-383` and `418`).
+fn apply_use_conditions(env: &mut Env, setup: &SkillSetup) {
+    let flags = resolve_skill_flags(setup, env.gear.weapon.as_ref());
     let has = |flag: &str| flags.contains(flag);
     // Only `skillData.triggered` counts. The `Triggered` skill type, which meta supports add,
     // does not (`CalcPerform.lua:378`). Non-minion on-death skills get the value at `:1417`.
@@ -344,8 +368,18 @@ pub(super) fn apply_main_skill_hit_conditions(
             env.db.state.set_condition("HitSpellRecently", true);
         }
     }
-    if any_active_skill_is_totem(env, doc, data, constants) {
-        publish_totems_summoned(env, &main, data, constants, out);
+}
+
+/// Sets the conditions that its skill gives a minion.
+pub(super) fn apply_minion_skill_conditions(env: &mut Env, setup: &SkillSetup) {
+    apply_use_conditions(env, setup);
+    let state = &mut env.db.state;
+    // Every skill of a minion is a minion skill (`CalcActiveSkill.lua:1194`).
+    if !setup.skill_flags.contains("duration") {
+        state.set_condition("UsedMinionSkillRecently", true);
+    }
+    if setup.types.contains("Movement") {
+        state.set_condition("UsedMovementSkillRecently", true);
     }
 }
 
@@ -388,7 +422,7 @@ fn publish_totems_summoned(
 /// `EternalLifeWarning` (`Calcs.lua:543`).
 fn is_blasphemy_triggered(skill: &MainSkill<'_>, data: &GameDataBundle) -> bool {
     let mut types = skill.skill.skill_types.iter().cloned().collect();
-    skill::link_supports(skill.group_gems, data, &mut types)
+    skill::link_supports(skill.group_gems, data, skill.skill, &mut types)
         .iter()
         .any(|(support, _)| support.id == "SupportBlasphemyPlayer")
 }
@@ -435,6 +469,8 @@ pub(super) fn calculate(
     let full_dps_requested = breakdown.as_ref().is_none_or(|b| b.stat_key == "FullDPS");
     if let Some(main) = resolve_main_skill(env, doc, data) {
         let slot = main_group_slot(doc, &main);
+        let choice = main.gem.map(|gem| &gem.minion);
+        let minion = Minion::new(env, &main, choice, slot, data, constants);
         let trigger = TriggerContext {
             env,
             doc,
@@ -457,6 +493,12 @@ pub(super) fn calculate(
                 trigger: trigger.as_ref(),
             },
         );
+        if let Some(mut minion) = minion {
+            let mut minion_out = CalcOutput::default();
+            minion.apply_buffs(env);
+            calculate_minion(&mut minion, doc, data, constants, true, &mut minion_out);
+            out.add_minion(&minion_out);
+        }
         if env.db.flag(&["EternalLife"], &EvalConfig::default()) {
             let main_cost = (!is_blasphemy_triggered(&main, data))
                 .then(|| out.number("LifeCost"))

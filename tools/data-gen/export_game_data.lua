@@ -453,6 +453,8 @@ local function encode_skill(id, skill)
 		{ "plus_version_of", skill.plusVersionOf and str(skill.plusVersionOf) or nil },
 		{ "part_count", skill.parts and tostring(#skill.parts) or nil },
 		{ "minion_list", skill.minionList and array(skill.minionList, str) or nil },
+		{ "minion_skill_types", skill.minionSkillTypes and skill_type_set(skill.minionSkillTypes) or nil },
+		{ "ignore_minion_types", skill.ignoreMinionTypes and "true" or nil },
 	})
 end
 
@@ -470,6 +472,17 @@ end
 
 -- Minions ----------------------------------------------------------------------------------
 
+-- PoE 2 tames monsters as companions, which have their own resistances and reservation.
+local function encode_companion(minion)
+	return obj({
+		{ "fire_resist", num(minion.companionFireResist) },
+		{ "cold_resist", num(minion.companionColdResist) },
+		{ "lightning_resist", num(minion.companionLightningResist) },
+		{ "chaos_resist", num(minion.companionChaosResist) },
+		{ "reservation", num(minion.companionReservation) },
+	})
+end
+
 local function encode_minion(minion)
 	local mod_list = codec.encode_mod_list(minion.modList)
 	return obj({
@@ -485,17 +498,30 @@ local function encode_minion(minion)
 		{ "damage", num(minion.damage or 1) },
 		{ "damage_spread", num(minion.damageSpread or 0) },
 		{ "attack_time", num(minion.attackTime or 1) },
+		{ "attack_range", opt(minion.attackRange, num) },
+		{ "weapon_type", opt(minion.weaponType1, str) },
 		{ "base_damage_ignores_attack_speed", minion.baseDamageIgnoresAttackSpeed and "true" or "false" },
 		{ "crit_chance", opt(minion.critChance, num) },
 		{ "hostile", minion.hostile and "true" or "false" },
 		{ "limit", opt(minion.limit, str) },
+		{ "spectre_reservation", opt(minion.spectreReservation, num) },
+		{ "companion", minion.companionReservation and encode_companion(minion) or nil },
 		{ "skill_list", array(minion.skillList or {}, str) },
 		{ "mod_list", mod_list },
 	})
 end
 
+-- Like upstream `Data.lua`, a spectre is a minion with the spectre limit, and it replaces a minion
+-- with the same id. The PoE 1 engine does not read spectres yet.
 local function load_minions()
-	return dofile(src .. "/Data/Minions.lua")(codec.make_mod, codec.make_flag)
+	local minions = dofile(src .. "/Data/Minions.lua")(codec.make_mod, codec.make_flag)
+	if game == "poe2" then
+		for id, spectre in pairs(dofile(src .. "/Data/Spectres.lua")(codec.make_mod, codec.make_flag)) do
+			spectre.limit = "ActiveSpectreLimit"
+			minions[id] = spectre
+		end
+	end
+	return minions
 end
 
 -- Output -----------------------------------------------------------------------------------

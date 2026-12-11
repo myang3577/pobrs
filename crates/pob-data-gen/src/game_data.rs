@@ -25,7 +25,7 @@ use serde::{Deserialize, Serialize};
 pub use affixes::{AffixSource, AffixType, ItemAffixDef};
 pub use cluster_jewels::{ClusterJewelDef, ClusterJewelSkillDef};
 pub use items::{ArmourStats, BaseItemDef, FlaskStats, TinctureStats, WeaponStats};
-pub use minions::MinionDef;
+pub use minions::{CompanionDef, MinionDef};
 pub use runes::{RuneDef, RuneSlotMods, parse_mod_runes};
 pub use skills::{
     ConstantStat, GemDef, QualityStatDef, SkillDef, SkillLevelDef, StatLevelDef, StatSetDef,

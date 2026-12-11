@@ -191,9 +191,10 @@ impl<'a> TriggerContext<'a> {
     ) -> Option<TriggerEffect> {
         let skill = triggered.main;
         let mut types = skill.skill.skill_types.iter().cloned().collect();
-        let (source, meta_gem) = skill::link_supports(skill.group_gems, self.data, &mut types)
-            .into_iter()
-            .find_map(|(support, gem)| Some((energy_source(&support.id)?, gem)))?;
+        let (source, meta_gem) =
+            skill::link_supports(skill.group_gems, self.data, skill.skill, &mut types)
+                .into_iter()
+                .find_map(|(support, gem)| Some((energy_source(&support.id)?, gem)))?;
         let prepared = self.prepare(skill, triggered.slot);
         if prepared.data("energyPerCastTimeMs") == 0.0 {
             return None;

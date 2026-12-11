@@ -143,7 +143,7 @@ fn add_blasphemy_reservation(
         .filter(|other| other.id != effect.id && !other.is_support)
         .filter(|other| {
             let mut types: BTreeSet<String> = other.skill_types.iter().cloned().collect();
-            skill::link_supports(group_gems, data, &mut types)
+            skill::link_supports(group_gems, data, other, &mut types)
                 .iter()
                 .any(|(support, gem)| {
                     support.id != effect.id
@@ -274,6 +274,15 @@ pub(in crate::calc) fn calculate(
     out: &mut CalcOutput,
 ) {
     let total = reserve_groups(env, doc, data, constants, out);
+    record_reserved(env, &total, out);
+}
+
+/// Sets the outputs of [`calculate`] for a minion, whose skills do not reserve.
+pub(super) fn calculate_minion(env: &mut Env, out: &mut CalcOutput) {
+    record_reserved(env, &Reserved::default(), out);
+}
+
+fn record_reserved(env: &mut Env, total: &Reserved, out: &mut CalcOutput) {
     let cfg = EvalConfig::default();
     let threshold = env.misc.low_pool_threshold;
     for (i, pool) in POOLS.iter().enumerate() {

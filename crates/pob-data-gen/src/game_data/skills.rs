@@ -145,7 +145,7 @@ pub struct QualityStatDef {
 }
 
 /// A granted effect: an active skill or a support.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct SkillDef {
     /// Upstream granted effect id. Unique in a bundle.
     pub id: String,
@@ -194,6 +194,21 @@ pub struct SkillDef {
     /// Upstream `minionList`: ids of the minion types that the skill summons.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub minion_list: Vec<String>,
+    /// Upstream `minionSkillTypes`: sorted skill types of the skills that the minions use. A
+    /// support can match these types instead of the types of the skill.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub minion_skill_types: Vec<String>,
+    /// Upstream `ignoreMinionTypes`: the support does not match [`SkillDef::minion_skill_types`].
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub ignore_minion_types: bool,
+}
+
+#[expect(
+    clippy::trivially_copy_pass_by_ref,
+    reason = "the serde `skip_serializing_if` predicate takes a reference"
+)]
+fn is_false(value: &bool) -> bool {
+    !*value
 }
 
 #[expect(

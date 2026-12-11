@@ -7,26 +7,12 @@ use pob_data_gen::game_data::GameDataBundle;
 
 use super::super::output::CalcOutput;
 use super::super::setup::Env;
-use super::super::skill::{self, MainSkill, SkillSetup};
+use super::super::skill::minions::Minion;
+use super::super::skill::{self, MainSkill};
 use super::dot::SkillSummary;
-use super::extra::minion_actor;
-use super::mechanics::unarmed_weapon;
+use super::extra::calculate_minion;
 use super::triggers::TriggerContext;
-use super::{SkillEvaluation, evaluate_skill, prepare_skill_setup};
-
-/// Setup and effective level of an active skill, as [`compute_full_dps`] evaluates it.
-pub(in crate::calc) fn skill_setup_and_level(
-    env: &Env,
-    main: &MainSkill<'_>,
-    group_slot: Option<&str>,
-    data: &GameDataBundle,
-    constants: &Poe2Constants,
-) -> (SkillSetup, u32) {
-    let unarmed = unarmed_weapon(env, constants);
-    let weapon = env.gear.weapon.as_ref().unwrap_or(&unarmed);
-    let (_, setup, level) = prepare_skill_setup(env, main, weapon, group_slot, data, constants);
-    (setup, level)
-}
+use super::{SkillEvaluation, evaluate_skill};
 
 /// Damage totals across the skills of the Full DPS groups.
 #[derive(Default)]
@@ -148,50 +134,74 @@ impl GroupEvaluation<'_> {
         };
         let label = FullDpsSkillRow::group_label(group, &first.skill.name);
         let slot = group.slot.as_deref();
-        let row_for = |main: &MainSkill<'_>, gem: Option<&GemSpec>| {
+        let row_for = |name: &str, gem: Option<&GemSpec>| {
             let count = group
                 .group_count
                 .unwrap_or_else(|| gem.map_or(1, |gem| gem.count.max(1)));
-            FullDpsSkillRow::new(index, label, &main.skill.name, f64::from(count))
+            FullDpsSkillRow::new(index, label, name, f64::from(count))
         };
         let mut seen_granted: Vec<(&GemSpec, &str)> = Vec::new();
         for entry in skills {
+            if let Some((name, summary)) = self.minion(&entry, entry.gem, slot) {
+                totals.add(row_for(&name, entry.gem), &summary);
+            }
             let (summary, level) = self.evaluate(&entry, entry.gem, slot);
-            totals.add(row_for(&entry, entry.gem), &summary);
+            totals.add(row_for(&entry.skill.name, entry.gem), &summary);
             for granted in granted_skills(&entry, level, self.triggers.data) {
                 let id = granted.main.skill.id.as_str();
+                let gem = granted.support_gem;
                 if seen_granted
                     .iter()
-                    .any(|(gem, seen)| std::ptr::eq(*gem, granted.support_gem) && *seen == id)
+                    .any(|(seen_gem, seen)| std::ptr::eq(*seen_gem, gem) && *seen == id)
                 {
                     continue;
                 }
-                seen_granted.push((granted.support_gem, id));
-                if let Some(summary) = self.granted_summary(&granted, slot) {
-                    totals.add(row_for(&granted.main, Some(granted.support_gem)), &summary);
+                seen_granted.push((gem, id));
+                if let Some((name, summary)) = self.minion(&granted.main, Some(gem), slot) {
+                    totals.add(row_for(&name, Some(gem)), &summary);
+                } else if granted.main.skill.minion_list.is_empty() {
+                    let summary = self.granted_summary(&granted, slot);
+                    totals.add(row_for(&granted.main.skill.name, Some(gem)), &summary);
                 }
             }
         }
     }
 
-    fn granted_summary(
+    /// Name and damage of the minion that a skill of `gem` summons (`Calcs.lua:364-382`).
+    fn minion(
         &self,
-        granted: &GrantedSkill<'_>,
+        main: &MainSkill<'_>,
+        gem: Option<&GemSpec>,
         slot: Option<&str>,
-    ) -> Option<SkillSummary> {
+    ) -> Option<(String, SkillSummary)> {
+        let ctx = &self.triggers;
+        let choice = gem.map(|gem| &gem.minion);
+        let mut minion = Minion::new(ctx.env, main, choice, slot, ctx.data, ctx.constants)?;
+        minion.apply_buffs(ctx.env);
+        let mut out = CalcOutput::default();
+        let mut summary = calculate_minion(
+            &mut minion,
+            ctx.doc,
+            ctx.data,
+            ctx.constants,
+            false,
+            &mut out,
+        );
+        // Upstream adds minion `TotalDot` with `dotScale = 1`.
+        summary.dot_can_stack = false;
+        Some((minion.label(), summary))
+    }
+
+    fn granted_summary(&self, granted: &GrantedSkill<'_>, slot: Option<&str>) -> SkillSummary {
         let main = &granted.main;
-        if !main.skill.minion_list.is_empty() {
-            let ctx = &self.triggers;
-            return minion_summary(ctx.env, main, slot, ctx.data, ctx.constants);
-        }
         let (summary, _) = self.evaluate(main, Some(granted.support_gem), slot);
         if main.skill.id.starts_with("TriggeredCorruptingCry") {
-            return Some(SkillSummary {
+            return SkillSummary {
                 corrupting_blood_dps: summary.corrupting_blood_dps,
                 ..SkillSummary::default()
-            });
+            };
         }
-        Some(summary)
+        summary
     }
 }
 
@@ -199,39 +209,6 @@ impl GroupEvaluation<'_> {
 struct GrantedSkill<'a> {
     main: MainSkill<'a>,
     support_gem: &'a GemSpec,
-}
-
-/// Offence summary of the minion that a support-granted skill summons. The minion uses its first
-/// skill linked with compatible supports from the socket group at the minion level of the granted
-/// skill (`CalcActiveSkill.lua:1180`, `Calcs.lua:362-373`).
-fn minion_summary(
-    env: &Env,
-    granted: &MainSkill<'_>,
-    slot: Option<&str>,
-    data: &GameDataBundle,
-    constants: &Poe2Constants,
-) -> Option<SkillSummary> {
-    let (setup, level) = skill_setup_and_level(env, granted, slot, data, constants);
-    let actor = minion_actor(env, granted.skill, &setup, level, data, constants)?;
-    let minion_skill = MainSkill {
-        skill: actor.skill,
-        gem: None,
-        default_level: 1,
-        group_gems: granted.group_gems,
-        summon_types: Some(&setup.types),
-    };
-    let (mut summary, _) = evaluate_skill(
-        &actor.env,
-        &minion_skill,
-        None,
-        data,
-        constants,
-        1.0,
-        SkillEvaluation::default(),
-    );
-    // Upstream adds minion `TotalDot` with `dotScale = 1` (`Calcs.lua:372`).
-    summary.dot_can_stack = false;
-    Some(summary)
 }
 
 /// Active skills that the linked supports of a skill grant, for example the Corrupted Cry of
@@ -244,7 +221,7 @@ fn granted_skills<'a>(
     data: &'a GameDataBundle,
 ) -> Vec<GrantedSkill<'a>> {
     let mut types = main.skill.skill_types.iter().cloned().collect();
-    let supports = skill::link_supports(main.group_gems, data, &mut types);
+    let supports = skill::link_supports(main.group_gems, data, main.skill, &mut types);
     let group_gems = main.group_gems;
     supports
         .into_iter()
@@ -262,7 +239,7 @@ fn granted_skills<'a>(
                 gem: None,
                 group_gems,
                 default_level: level,
-                summon_types: None,
+                minion: None,
             },
             support_gem,
         })

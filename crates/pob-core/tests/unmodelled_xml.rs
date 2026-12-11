@@ -31,7 +31,7 @@ fn names(elements: &[XmlElement]) -> Vec<&str> {
 fn keeps_unread_attributes_and_elements_on_their_element() -> TestResult {
     let doc = parse(
         r#"<Skills activeSkillSet="1" sortGemsByDPS="true"><SkillSet id="1"><Skill enabled="true" set1="false">
-            <Gem nameSpec="Spark" skillMinion="Zombie"><StatSetIndex grantedEffect="A" index="1" note="x"/>
+            <Gem nameSpec="Spark" pvpOnly="Zombie"><StatSetIndex grantedEffect="A" index="1" note="x"/>
               <StatSetCalcsIndex grantedEffect="A" index="2"/></Gem>
             <Gem nameSpec="Arc"/></Skill></SkillSet></Skills>
         <Calcs><Input name="skill_number" number="2"/></Calcs>
@@ -40,7 +40,7 @@ fn keeps_unread_attributes_and_elements_on_their_element() -> TestResult {
     let group = &doc.skill_sets[0].groups[0];
     assert_eq!(attributes(&group.unmodelled), [("set1", "false")]);
     let gem = &group.gems[0].unmodelled;
-    assert_eq!(attributes(gem), [("skillMinion", "Zombie")]);
+    assert_eq!(attributes(gem), [("pvpOnly", "Zombie")]);
     assert_eq!(names(&gem.children), ["StatSetCalcsIndex"]);
     assert_eq!(
         attributes(&gem.parts[&part_key("StatSetIndex", "A")]),
@@ -125,11 +125,11 @@ fn drops_calculated_results() -> TestResult {
     let doc = BuildDocument::parse(
         r#"<PathOfBuilding2><Build level="1"><PlayerStat stat="Life" value="1"/>
             <MinionStat stat="Life" value="1"/><FullDPSSkill stat="Arc" value="1"/><Buffs buffList=""/>
-            <Spectre id="a"/></Build>
+            <TimelessData/></Build>
         <Party><ExportedBuffs name="Aura">x</ExportedBuffs><ImportedBuffs name="Aura">y</ImportedBuffs></Party>
         </PathOfBuilding2>"#,
     )?;
-    assert_eq!(names(&doc.meta.unmodelled.children), ["Spectre"]);
+    assert_eq!(names(&doc.meta.unmodelled.children), ["TimelessData"]);
     let party = &doc.unmodelled.children[0];
     assert!(matches!(
         party.content.as_slice(),

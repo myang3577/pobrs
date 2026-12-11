@@ -73,9 +73,8 @@ pub(in crate::calc::offence) fn evaluate_skill(
     let is_attack = mh_cfg.flags.contains(ModFlags::ATTACK);
     let shield_attack = is_attack && setup.skill_flags.contains("shieldAttack");
     let requires_shield = setup.types.contains("RequiresShield") || shield_attack;
-    // Only skills that a minion uses are exempt (`activeSkill.summonSkill`), and `pobrs` only
-    // calculates player skills.
-    if requires_shield && !env.gear.has_shield {
+    // Skills that a minion uses are exempt (`activeSkill.summonSkill`).
+    if requires_shield && !env.gear.has_shield && main.minion.is_none() {
         record_unusable_skill(out, breakdown);
         return (SkillSummary::default(), level);
     }

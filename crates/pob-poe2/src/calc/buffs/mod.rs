@@ -3,6 +3,7 @@
 mod granted_effects;
 mod modifier_scaling;
 mod other_weapon_set;
+mod tree_groups;
 mod wither;
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -18,9 +19,11 @@ use crate::mod_parser::with_gem_types;
 pub(super) use granted_effects::granted_effects;
 pub(in crate::calc) use modifier_scaling::{merge_mod, scale_in, scale_one};
 
+use self::tree_groups::tree_granted_groups;
 use super::config;
 use super::offence;
 use super::setup::Env;
+use super::skill::minions::{MinionBuff, minion_kind};
 use super::skill::presence;
 use super::skill::{self, GlobalMod, totems};
 
@@ -37,6 +40,8 @@ struct BuffCollector {
     minions: presence::MinionLimits,
     exposure_effect: BTreeMap<(String, String), f64>,
     totem_auras: BTreeMap<String, Vec<Mod>>,
+    /// Buffs of minions.
+    minion_buffs: Vec<MinionBuff>,
     /// Highest effect of one Withered stack. 0 when no skill inflicts Withered.
     wither_effect: f64,
 }
@@ -113,73 +118,6 @@ fn collect_group_gems(
     }
 }
 
-/// Socket groups of the skills that allocated passive nodes grant (`Grants Skill: <name>`),
-/// such as the Gemling Legionnaire's Virtuous Barrier, and the sources of the `Tree:<node id>`
-/// groups they replace.
-///
-/// Like `CalcSetup.lua:1880-1965`, a skill that already has a `Tree:<node id>` socket group in
-/// the active skill set keeps the `enabled` state and the linked gems of that group. Only the
-/// first gem is regenerated: it gets the level from the character level, no quality, and is
-/// enabled, whatever the XML stores.
-fn tree_granted_groups(
-    env: &Env,
-    doc: &BuildDocument,
-    tree: &PassiveTreeData,
-    data: &GameDataBundle,
-) -> (Vec<SkillGroup>, BTreeSet<String>) {
-    let groups = skill::active_skill_set(doc).map_or(&[][..], |set| set.groups.as_slice());
-    let mut replaced = BTreeSet::new();
-    let granted = env
-        .allocated_nodes
-        .iter()
-        .filter_map(|id| tree.node(*id).map(|node| (*id, node)))
-        .flat_map(|(id, node)| node.stats.iter().map(move |line| (id, line)))
-        .filter_map(|(id, line)| Some((id, line.strip_prefix("Grants Skill: ")?)))
-        .filter_map(|(id, name)| Some((id, data.gem_by_name(name)?)))
-        .filter_map(|(id, gem)| {
-            let source = format!("Tree:{id}");
-            let existing = groups.iter().find(|group| {
-                group.source.as_deref() == Some(source.as_str())
-                    && group.gems.first().is_some_and(|first| {
-                        first.skill_id.as_deref() == Some(gem.granted_effect_id.as_str())
-                    })
-            });
-            if let Some(group) = existing {
-                replaced.insert(source.clone());
-                if !group.enabled {
-                    return None;
-                }
-            }
-            let level =
-                skill::granted_skill_level(data.skill_by_id(&gem.granted_effect_id)?, env.level);
-            let regenerated = GemSpec {
-                name_spec: gem.name.clone(),
-                skill_id: Some(gem.granted_effect_id.clone()),
-                gem_id: Some(gem.id.clone()),
-                level: Some(level),
-                quality: Some(0),
-                enabled: true,
-                count: 1,
-                enable_global1: true,
-                enable_global2: true,
-                ..GemSpec::default()
-            };
-            let mut group = existing.cloned().unwrap_or_else(|| SkillGroup {
-                enabled: true,
-                source: Some(source),
-                main_active_skill: 1,
-                ..SkillGroup::default()
-            });
-            match group.gems.first_mut() {
-                Some(first) => *first = regenerated,
-                None => group.gems.push(regenerated),
-            }
-            Some(group)
-        })
-        .collect();
-    (granted, replaced)
-}
-
 pub(super) fn build_skill_for_group(
     env: &Env,
     effect: &SkillDef,
@@ -222,7 +160,7 @@ fn build_skill_in_envs(
 ) -> (skill::SkillSetup, f64) {
     let env = envs.apply;
     let mut base_types: BTreeSet<String> = effect.skill_types.iter().cloned().collect();
-    let _ = skill::link_supports(group_gems, data, &mut base_types);
+    let _ = skill::link_supports(group_gems, data, effect, &mut base_types);
     let base_cfg = skill_cfg(effect, &base_types);
     let level_cfg = with_gem_types(base_cfg, skill::gem_def(data, gem));
     let level_bonus = envs.level.db.sum(ModType::Base, &["GemLevel"], &level_cfg);
@@ -236,7 +174,7 @@ fn build_skill_in_envs(
         skill::BuildOptions {
             collect_globals,
             include_alt_quality: env.gemling_quality(),
-            summon_types: None,
+            minion: None,
         },
     );
     setup.apply_scalars(&env.db);
@@ -256,7 +194,7 @@ struct BuffSkip {
 impl BuffSkip {
     /// Whether the player does not get the buff or aura.
     fn skips(&self, gm: &GlobalMod) -> bool {
-        gm.apply_not_player
+        gm.scope.not_player
             || (gm.effect_type == "Buff" && gm.from_active_skill && self.buff_not_player)
             || (gm.effect_type == "Aura" && self.aura_cannot_affect_self)
             || (gm.remnant && self.remnants_affect_allies)
@@ -272,16 +210,13 @@ fn collect_skill(
     constants: &Poe2Constants,
     collector: &mut BuffCollector,
 ) {
-    let (setup, _) = build_skill_in_envs(envs, effect, gem, group_gems, data, constants, true);
+    let (mut setup, _) = build_skill_in_envs(envs, effect, gem, group_gems, data, constants, true);
     let env = envs.apply;
     let cfg = skill_cfg(effect, &setup.types);
     let mut skill_db = ModDB::with_parent(&env.db);
     skill_db.add_list(&setup.mods);
-    let minion = effect
-        .minion_list
-        .first()
-        .and_then(|id| data.minions.get(id));
-    if let Some(limit) = minion.and_then(|minion| minion.limit.as_deref()) {
+    let minion = minion_kind(env, effect, Some(&gem.minion), data);
+    if let Some(limit) = minion.and_then(|minion| minion.def.limit.as_deref()) {
         presence::collect_minion_limits(&env.db, limit, &skill_db, &cfg, &mut collector.minions);
     }
     config::record_config_exposure_effect(
@@ -290,7 +225,9 @@ fn collect_skill(
         &cfg,
         &mut collector.exposure_effect,
     );
-    if let Some(wither) = wither::effect(env, effect, &setup, &skill_db) {
+    if let Some(wither) =
+        wither::effect(env, minion.map(|minion| minion.id), &setup, &skill_db, &cfg)
+    {
         collector.wither_effect = collector.wither_effect.max(wither);
     }
     if setup.global_mods.is_empty() {
@@ -307,8 +244,11 @@ fn collect_skill(
             .is_some_and(|v| *v != 0.0),
         remnants_affect_allies: skill_db.flag(&["RemnantsAffectAllies"], &cfg),
     };
-    for gm in setup.global_mods {
+    for gm in std::mem::take(&mut setup.global_mods) {
         config::record_exposure_effect(&setup.mods, &gm.modifier, &mut collector.exposure_effect);
+        collector
+            .minion_buffs
+            .extend(minion_buff(env, &skill_db, &cfg, &setup, &gm));
         apply_global_mod(env, &skill_db, &cfg, &setup.types, gm, &skip, collector);
     }
 }
@@ -369,6 +309,27 @@ fn apply_enemy_debuff(
     merge_mod(entry, scaled);
 }
 
+fn meets_effect_condition(env: &Env, gm: &GlobalMod, cfg: &EvalConfig) -> bool {
+    gm.effect_cond.as_deref().is_none_or(|cond| {
+        config::has_condition(env, cond, cfg)
+            || env.enemy_db.state.conditions.get(cond) == Some(&true)
+            || env.enemy_db.flag(&[&format!("Condition:{cond}")], cfg)
+    })
+}
+
+/// The buff that minions get from a global modifier.
+fn minion_buff(
+    env: &Env,
+    skill_db: &ModDB<'_>,
+    cfg: &EvalConfig,
+    setup: &skill::SkillSetup,
+    gm: &GlobalMod,
+) -> Option<MinionBuff> {
+    (matches!(gm.effect_type.as_str(), "Buff" | "Aura") && meets_effect_condition(env, gm, cfg))
+        .then(|| MinionBuff::new(env, skill_db, cfg, setup, gm))
+        .flatten()
+}
+
 fn apply_global_mod(
     env: &Env,
     skill_db: &ModDB<'_>,
@@ -378,18 +339,13 @@ fn apply_global_mod(
     skip: &BuffSkip,
     collector: &mut BuffCollector,
 ) {
-    let cond_ok = gm.effect_cond.as_deref().is_none_or(|cond| {
-        config::has_condition(env, cond, cfg)
-            || env.enemy_db.state.conditions.get(cond) == Some(&true)
-            || env.enemy_db.flag(&[&format!("Condition:{cond}")], cfg)
-    });
-    if !cond_ok {
+    if !meets_effect_condition(env, &gm, cfg) {
         return;
     }
     match gm.effect_type.as_str() {
         "Buff" | "Aura" => {
             // The totem copy does not depend on `auraCannotAffectSelf` (`CalcPerform.lua:2349`).
-            if gm.effect_type == "Aura" && !gm.apply_not_player {
+            if gm.effect_type == "Aura" && !gm.scope.not_player {
                 let dest = collector
                     .totem_auras
                     .entry(gm.effect_name.clone())
@@ -459,6 +415,7 @@ fn buff_multiplier(skill_db: &ModDB<'_>, cfg: &EvalConfig, gm: &GlobalMod) -> f6
 
 fn commit_buffs(env: &mut Env, collector: BuffCollector) {
     env.skill_exposure_effect = collector.exposure_effect;
+    env.minion_buffs = collector.minion_buffs;
     presence::apply_minion_limits(env, collector.minions);
     wither::commit(env, collector.wither_effect);
     for mods in collector.by_name.into_values() {

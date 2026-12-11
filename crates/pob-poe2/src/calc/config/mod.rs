@@ -95,6 +95,12 @@ pub(super) fn apply_buff_effects(env: &mut Env, skill_mods: &[Mod], skill_cfg: &
     enemy::apply_enemy_debuffs(env, skill_mods, skill_cfg);
 }
 
+/// Applies buff effects of a minion (`doActorMisc`).
+pub(super) fn apply_minion_effects(env: &mut Env) {
+    apply_onslaught(env);
+    apply_unholy_might(env);
+}
+
 /// Config keys of the quest rewards with a choice of rewards (`QuestRewards.lua` entries with
 /// `Options`). Upstream builds each key as `"quest" .. Description .. Area .. Info`
 /// (`ConfigOptions.lua:72`). Inputs of older builds such as `questAct3NormalThe Venom Crypts`

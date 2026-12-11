@@ -307,9 +307,14 @@ impl TriggerContext<'_> {
             return false;
         };
         let mut types = source.main.skill.skill_types.iter().cloned().collect();
-        skill::link_supports(source.main.group_gems, self.data, &mut types)
-            .iter()
-            .any(|(_, support_gem)| std::ptr::eq(*support_gem, gem))
+        skill::link_supports(
+            source.main.group_gems,
+            self.data,
+            source.main.skill,
+            &mut types,
+        )
+        .iter()
+        .any(|(_, support_gem)| std::ptr::eq(*support_gem, gem))
     }
 
     /// Share of the triggers that use the selected effect of Elemental Expression.

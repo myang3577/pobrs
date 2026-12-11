@@ -91,7 +91,7 @@ pub(super) fn apply_crossbow_ammo_mods(
             skill::BuildOptions {
                 collect_globals: false,
                 include_alt_quality,
-                summon_types: None,
+                minion: None,
             },
         );
         for m in ammo_setup.mods {
