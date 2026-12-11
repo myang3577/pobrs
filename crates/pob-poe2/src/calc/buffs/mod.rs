@@ -342,7 +342,7 @@ fn apply_global_mod(
             if skip.skips(&gm) {
                 return;
             }
-            let mult = buff_multiplier(skill_db, cfg, &gm);
+            let mult = buff_multiplier(env, skill_db, cfg, &gm);
             let scaled = scale_one(env, gm.modifier, mult);
             let entry = collector.by_name.entry(gm.effect_name.clone()).or_default();
             merge_mod(entry, scaled);
@@ -366,9 +366,11 @@ pub(super) fn skill_cfg(skill: &SkillDef, types: &BTreeSet<String>) -> EvalConfi
     }
 }
 
-fn buff_multiplier(skill_db: &ModDB<'_>, cfg: &EvalConfig, gm: &GlobalMod) -> f64 {
-    let effect_key = format!("{}Effect", gm.effect_name.replace(' ', ""));
-    let (inc, more) = if gm.effect_type == "Aura" {
+fn buff_multiplier(env: &Env, skill_db: &ModDB<'_>, cfg: &EvalConfig, gm: &GlobalMod) -> f64 {
+    let magnitude = |db: &ModDB<'_>, cfg: &EvalConfig| {
+        (1.0 + db.sum(ModType::Inc, &["Magnitude"], cfg) / 100.0) * db.more(&["Magnitude"], cfg)
+    };
+    if gm.effect_type == "Aura" {
         let names = [
             "AuraEffect",
             "BuffEffect",
@@ -377,26 +379,26 @@ fn buff_multiplier(skill_db: &ModDB<'_>, cfg: &EvalConfig, gm: &GlobalMod) -> f6
             "AuraBuffEffect",
             "SkillAuraEffectOnSelf",
         ];
-        (
-            skill_db.sum(ModType::Inc, &names, cfg),
-            skill_db.more(&names, cfg),
-        )
+        let inc = skill_db.sum(ModType::Inc, &names, cfg);
+        let more = skill_db.more(&names, cfg);
+        return ((1.0 + inc / 100.0) * more * magnitude(skill_db, cfg)).max(0.0);
+    }
+    // Only the buff of the active skill reads the modifiers of the skill. The buff of a support
+    // reads those of the player, without a skill (`CalcPerform.lua:2205-2212`).
+    let none = EvalConfig::default();
+    let (store, cfg) = if gm.from_active_skill {
+        (skill_db, cfg)
     } else {
-        let inc_names = [
-            "BuffEffect",
-            "BuffEffectOnSelf",
-            "BuffEffectOnPlayer",
-            effect_key.as_str(),
-        ];
-        let more_names = ["BuffEffect", "BuffEffectOnSelf"];
-        (
-            skill_db.sum(ModType::Inc, &inc_names, cfg),
-            skill_db.more(&more_names, cfg),
-        )
+        (&env.db, &none)
     };
-    let mag = (1.0 + skill_db.sum(ModType::Inc, &["Magnitude"], cfg) / 100.0)
-        * skill_db.more(&["Magnitude"], cfg);
-    ((1.0 + inc / 100.0) * more * mag).max(0.0)
+    let effect_key = format!("{}Effect", gm.effect_name.replace(' ', ""));
+    let inc = store.sum(
+        ModType::Inc,
+        &["BuffEffect", "BuffEffectOnSelf", "BuffEffectOnPlayer"],
+        cfg,
+    ) + skill_db.sum(ModType::Inc, &[effect_key.as_str()], cfg);
+    let more = store.more(&["BuffEffect", "BuffEffectOnSelf"], cfg);
+    ((1.0 + inc / 100.0) * more * magnitude(store, cfg)).max(0.0)
 }
 
 fn commit_buffs(env: &mut Env, collector: BuffCollector) {

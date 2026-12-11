@@ -1,11 +1,11 @@
-//! Energy shield absorption, support mana multipliers, and main buff skills.
+//! Energy shield absorption, support mana multipliers, main buff skills, and the effect of buffs.
 
 use serde_json::json;
 
 use crate::common::builders::{
     buff_tag, eval_fixture, mod_json, num, stat_buff_skill, tree_and_constants,
 };
-use crate::common::{fire_spell, gem_slot};
+use crate::common::{eval_simple, fire_spell, gem_slot, skill_with_stat_map};
 
 const ES_MOD: &str = r#"<CustomModifierBlock title="T" enabled="true">+2000 to maximum Energy Shield</CustomModifierBlock>"#;
 
@@ -285,5 +285,54 @@ fn extra_damage_buff_with_a_mana_cost_threshold_needs_a_mana_cost() -> Result<()
     };
     assert_eq!(lightning(0.0)?, 0.0);
     assert_eq!(lightning(20.0)?, 50.0);
+    Ok(())
+}
+
+/// Stat map entry that gives one modifier `name` with `tags`.
+fn stat_entry(name: &str, tags: &serde_json::Value) -> serde_json::Value {
+    json!({
+        "mods": [mod_json(name, "INC", &serde_json::Value::Null, tags)],
+        "groups": [], "div": null, "mult": null, "value": null, "base": null, "skill_flag": null
+    })
+}
+
+/// Accuracy of a build whose buff skill has 50% increased buff effect and its own 10% increased
+/// Accuracy buff. `supported` adds a support whose buff gives 30% increased Accuracy.
+fn accuracy_with_buffs(supported: bool) -> Result<f64, String> {
+    let buff = skill_with_stat_map(
+        "Buffy",
+        Some(1.0),
+        &["Buff", "Persistent"],
+        &["spell"],
+        &json!([{ "key": "buff_effect", "value": 50.0 }, { "key": "own_buff", "value": 10.0 }]),
+        &json!({
+            "buff_effect": stat_entry("BuffEffect", &json!([])),
+            "own_buff": stat_entry("Accuracy", &buff_tag("Buffy")),
+        }),
+    );
+    let mut support = support_skill("Prec", "Prec", 0.0);
+    support["stat_sets"][0]["constant_stats"] = json!([{ "key": "precision", "value": 30.0 }]);
+    support["stat_sets"][0]["stat_map"] =
+        json!({ "precision": stat_entry("Accuracy", &buff_tag("Precision I")) });
+    let support_gem = if supported {
+        r#"<Gem nameSpec="Prec" skillId="Prec" level="1" enabled="true"/>"#
+    } else {
+        ""
+    };
+    let skills_xml = format!(
+        r#"{}<Skill enabled="true"><Gem nameSpec="Buffy" skillId="Buffy" level="1" enabled="true"/>{support_gem}</Skill>"#,
+        gem_slot("Bolt", false)
+    );
+    let skills = json!([fire_spell("Bolt", 1.0, 1.0), buff, support]);
+    let config = r#"<Input name="customMods" string="+1000 to Accuracy Rating"/>"#;
+    num(&eval_simple(&skills, &skills_xml, config)?, "Accuracy")
+}
+
+#[test]
+fn only_the_buff_of_the_active_skill_reads_the_buff_effect_of_the_skill() -> Result<(), String> {
+    // The 10% of the skill's own buff becomes 15%. The 30% of the support's buff stays 30%: it
+    // reads the modifiers of the player (`CalcPerform.lua:2205-2212`).
+    let ratio = accuracy_with_buffs(true)? / accuracy_with_buffs(false)?;
+    assert!((ratio - 1.45 / 1.15).abs() < 0.002, "ratio {ratio}");
     Ok(())
 }
