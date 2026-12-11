@@ -1,9 +1,6 @@
 ---
 version: "3"
 
-dotenv:
-  - ".env"
-
 tasks:
   default:
     desc: List available tasks
@@ -16,20 +13,13 @@ tasks:
     desc: Fetch Cargo and frontend dependencies, then install the repoctl pre-commit hook
     cmds:
       - task: install:deps
-        vars:
-          CLI_ARGS: "{{.CLI_ARGS}}"
       - task: hooks:install
 
   install:deps:
-    desc: Fetch Cargo and UI deps without changing Git hooks (extra Cargo args after --)
+    desc: Fetch Cargo and UI deps without changing Git hooks
     cmds:
-      - cargo fetch {{.CLI_ARGS}}
+      - cargo fetch --locked
       - pnpm --dir ui install --frozen-lockfile
-
-  run:
-    desc: Run the pob-parity CLI (pass args after --)
-    cmds:
-      - cargo run -p pob-parity -- {{.CLI_ARGS}}
 
   dev:ui:
     desc: Start the React/Vite UI development server
@@ -61,31 +51,25 @@ tasks:
 
   export:data:
     desc: Export pinned PoE 1 and PoE 2 game data and visual assets into src-tauri/resources/data
-    vars:
-      POB1_DIR: '{{.POB1_DIR | default "../PathOfBuilding"}}'
-      POB2_DIR: '{{.POB2_DIR | default "../PathOfBuilding-PoE2"}}'
-      OUT_DIR: '{{.OUT_DIR | default "src-tauri/resources/data"}}'
+    requires:
+      vars: [POB1_DIR, POB2_DIR]
     cmds:
       - task: export:prep
         vars:
           POB1_DIR: "{{.POB1_DIR}}"
-          OUT_DIR: "{{.OUT_DIR}}"
       - task: export:all
         vars:
           POB1_DIR: "{{.POB1_DIR}}"
           POB2_DIR: "{{.POB2_DIR}}"
-          OUT_DIR: "{{.OUT_DIR}}"
 
   export:prep:
     desc: Build pob-data-gen once and ensure the parity Docker image exists before export
     internal: true
     cmds:
-      - mkdir -p "{{.OUT_DIR}}/assets"
+      - mkdir -p src-tauri/resources/data/assets
+      - cargo build --quiet --release --locked -p pob-data-gen
       - |
-        cargo build --quiet --release --locked \
-          --target-dir "${CARGO_TARGET_DIR:-target}" -p pob-data-gen
-      - |
-        IMAGE="${POBRS_PARITY_IMAGE:-pobrs-lua-parity:latest}"
+        IMAGE="pobrs-lua-parity:latest"
         if ! docker image inspect "$IMAGE" >/dev/null 2>&1; then
           docker build -t "$IMAGE" -f "{{.POB1_DIR}}/Dockerfile" "{{.POB1_DIR}}"
         fi
@@ -97,75 +81,67 @@ tasks:
       - task: export:poe1:constants
         vars:
           POB1_DIR: "{{.POB1_DIR}}"
-          OUT_DIR: "{{.OUT_DIR}}"
       - task: export:poe1:tree
         vars:
           POB1_DIR: "{{.POB1_DIR}}"
-          OUT_DIR: "{{.OUT_DIR}}"
       - task: export:poe1:game-data
         vars:
           POB1_DIR: "{{.POB1_DIR}}"
-          OUT_DIR: "{{.OUT_DIR}}"
       - task: export:poe1:assets
         vars:
           POB1_DIR: "{{.POB1_DIR}}"
-          OUT_DIR: "{{.OUT_DIR}}"
       - task: export:poe2:constants
         vars:
           POB2_DIR: "{{.POB2_DIR}}"
-          OUT_DIR: "{{.OUT_DIR}}"
       - task: export:poe2:tree
         vars:
           POB2_DIR: "{{.POB2_DIR}}"
-          OUT_DIR: "{{.OUT_DIR}}"
       - task: export:poe2:game-data
         vars:
           POB2_DIR: "{{.POB2_DIR}}"
-          OUT_DIR: "{{.OUT_DIR}}"
       - task: export:poe2:assets
         vars:
           POB2_DIR: "{{.POB2_DIR}}"
-          OUT_DIR: "{{.OUT_DIR}}"
 
   export:poe1:constants:
     internal: true
     cmds:
-      - ./tools/data-gen/export_constants.sh poe1 "{{.POB1_DIR}}" "{{.OUT_DIR}}"
+      - ./tools/data-gen/export_constants.sh poe1 "{{.POB1_DIR}}" src-tauri/resources/data
 
   export:poe1:tree:
     internal: true
     cmds:
-      - ./tools/data-gen/export_tree.sh poe1 "{{.POB1_DIR}}" "{{.OUT_DIR}}"
+      - ./tools/data-gen/export_tree.sh poe1 "{{.POB1_DIR}}" src-tauri/resources/data
 
   export:poe1:game-data:
     internal: true
     cmds:
-      - ./tools/data-gen/export_game_data.sh --prebuilt poe1 "{{.POB1_DIR}}" "{{.OUT_DIR}}"
+      - ./tools/data-gen/export_game_data.sh poe1 "{{.POB1_DIR}}" src-tauri/resources/data
 
   export:poe1:assets:
     internal: true
     cmds:
-      - ./tools/data-gen/export_assets.sh --prebuilt poe1 "{{.POB1_DIR}}" "{{.OUT_DIR}}"
+      - ./tools/data-gen/export_assets.sh poe1 "{{.POB1_DIR}}" src-tauri/resources/data
 
   export:poe2:constants:
     internal: true
     cmds:
-      - ./tools/data-gen/export_constants.sh poe2 "{{.POB2_DIR}}" "{{.OUT_DIR}}"
+      - ./tools/data-gen/export_constants.sh poe2 "{{.POB2_DIR}}" src-tauri/resources/data
 
   export:poe2:tree:
     internal: true
     cmds:
-      - ./tools/data-gen/export_tree.sh poe2 "{{.POB2_DIR}}" "{{.OUT_DIR}}"
+      - ./tools/data-gen/export_tree.sh poe2 "{{.POB2_DIR}}" src-tauri/resources/data
 
   export:poe2:game-data:
     internal: true
     cmds:
-      - ./tools/data-gen/export_game_data.sh --prebuilt poe2 "{{.POB2_DIR}}" "{{.OUT_DIR}}"
+      - ./tools/data-gen/export_game_data.sh poe2 "{{.POB2_DIR}}" src-tauri/resources/data
 
   export:poe2:assets:
     internal: true
     cmds:
-      - ./tools/data-gen/export_assets.sh --prebuilt poe2 "{{.POB2_DIR}}" "{{.OUT_DIR}}"
+      - ./tools/data-gen/export_assets.sh poe2 "{{.POB2_DIR}}" src-tauri/resources/data
 
   clean:
     desc: Remove Cargo and frontend build artifacts
@@ -180,19 +156,17 @@ tasks:
       - repoctl check
 
   test:
-    desc: Run frontend and Rust workspace tests (extra Cargo args after --)
+    desc: Run frontend and Rust workspace tests
     cmds:
       - task: build:ui
       - task: test:run
-        vars:
-          CLI_ARGS: "{{.CLI_ARGS}}"
 
   test:run:
     desc: Run frontend and Rust workspace tests without rebuilding the UI
     internal: true
     cmds:
       - pnpm --dir ui test
-      - cargo test --workspace --locked {{.CLI_ARGS}}
+      - cargo test --workspace --locked
 
   test:e2e:
     desc: Run Playwright smoke tests against the built UI (mock backend)

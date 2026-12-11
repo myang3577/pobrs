@@ -62,7 +62,7 @@ jobs:
           restore-keys: |
             pnpm-${{ runner.os }}-
       - name: Install project dependencies
-        run: task install:deps -- --locked
+        run: task install:deps
       - name: Build UI bundle once for Tauri codegen, checks, and tests
         run: task build:ui
       - name: Check repository with repoctl

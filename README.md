@@ -54,7 +54,6 @@ Anoint / Instill speedups compare parallel `pobrs` workers against single-thread
 ```bash
 mise install
 task install
-task run
 ```
 
 ## Desktop app and UI
@@ -71,7 +70,6 @@ From repo root:
 
 ```bash
 task install    # fetch Cargo dependencies and install the staged pre-commit hook
-task run        # run the binary (pass args after --)
 task build      # build the release binary
 task test       # run Rust and Vitest tests
 task test:e2e   # run Playwright end-to-end tests against the mock backend

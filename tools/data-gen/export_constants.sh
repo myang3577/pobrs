@@ -4,22 +4,16 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
-PINS_FILE="$REPO_ROOT/docs/upstream-pins.toml"
-IMAGE="${POBRS_PARITY_IMAGE:-pobrs-lua-parity:latest}"
-
-ALLOW_UNPINNED=0
-if [[ "${1:-}" == "--allow-unpinned" ]]; then
-  ALLOW_UNPINNED=1
-  shift
-fi
+# shellcheck source-path=SCRIPTDIR
+source "$SCRIPT_DIR/pins.sh"
+IMAGE="pobrs-lua-parity:latest"
 
 GAME="${1:-}"
 POB_REPO_RAW="${2:-}"
 OUT_DIR_RAW="${3:-}"
 
 if [[ -z "$GAME" || -z "$POB_REPO_RAW" || -z "$OUT_DIR_RAW" ]]; then
-  echo "Usage: $0 [--allow-unpinned] <poe1|poe2> <pob_repo_path> <out_dir>" >&2
+  echo "Usage: $0 <poe1|poe2> <pob_repo_path> <out_dir>" >&2
   exit 2
 fi
 
@@ -34,23 +28,7 @@ esac
 POB_REPO="$(cd "$POB_REPO_RAW" && pwd)"
 COMMIT="$(git -C "$POB_REPO" rev-parse HEAD)"
 
-if [[ "$ALLOW_UNPINNED" -eq 0 ]]; then
-  if [[ -n "$(git -C "$POB_REPO" status --porcelain)" ]]; then
-    echo "ERROR: $POB_REPO has uncommitted changes (pass --allow-unpinned to override)" >&2
-    exit 1
-  fi
-  if [[ -f "$PINS_FILE" ]]; then
-    pinned="$(awk -v sec="[$GAME]" '
-      $0 == sec { in_sec = 1; next }
-      /^\[/ { in_sec = 0 }
-      in_sec && /^commit = / { gsub(/"/, "", $3); print $3; exit }
-    ' "$PINS_FILE")"
-    if [[ -n "$pinned" && "$COMMIT" != "$pinned" ]]; then
-      echo "ERROR: $POB_REPO HEAD ($COMMIT) does not match pin ($pinned) in $PINS_FILE" >&2
-      exit 1
-    fi
-  fi
-fi
+check_pinned_checkout "$GAME" "$POB_REPO"
 
 if ! docker image inspect "$IMAGE" >/dev/null 2>&1; then
   echo "Building Docker image $IMAGE from $POB_REPO/Dockerfile..." >&2

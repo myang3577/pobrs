@@ -34,7 +34,7 @@ correctness and parity before claiming a speedup.
    visual invariants (for example, always keep passive tree node sprites visible at all zoom
    levels).
 4. **Re-measure and verify**: Capture before/after numbers on the same workload, then run
-   `task lint`, `task test`, and `CI=1 task test:e2e`.
+   `task lint`, `task test`, and `task test:e2e`.
 
 ## Pillars
 
@@ -52,23 +52,23 @@ Measure each development loop separately:
 3. **Test and lint loops**:
    - `pnpm --dir ui test` — check the Vitest summary line for `environment` (`jsdom` creation cost),
      `transform`, `import`, and `tests` shares.
-   - `CI=1 task test:e2e` — check Playwright wall time and worker utilization.
+   - `task test:e2e` — check Playwright wall time and worker utilization.
    - `cargo test --workspace --locked` (cold debug vs. warm incremental).
    - `task lint` (builds `ui/dist` then runs `repoctl check`) — note slowest static checks (`clippy`,
      `jscpd`, `oxlint`, `tsc`, `knip`).
 
 ### 2. Data Export (`export`)
 
-1. Benchmark `task export:data` into a temporary `OUT_DIR` (for example `/tmp/pobrs-prof-export`)
-   and remove the directory afterward.
+1. Benchmark `task export:data`. It writes to `src-tauri/resources/data`. To keep an existing
+   export, move that directory aside first and restore it afterward.
 2. Measure both:
    - First run after a workspace build (catches Cargo feature-unification recompiles between
      `--workspace` and `-p pob-data-gen`).
    - Second consecutive warm run (measures steady-state parallel export time).
-3. Time each of the 8 `tools/data-gen/export_*.sh` scripts individually (`--prebuilt` for
-   `game-data` and `assets`) to find the critical-path straggler.
-4. Record `export_hash` from `<OUT_DIR>/assets/{poe1,poe2}/manifest.json`. Any export optimization
-   must keep both hashes byte-for-byte identical.
+3. Time each of the 8 `tools/data-gen/export_*.sh` scripts individually (build
+   `pob-data-gen --release` first) to find the critical-path straggler.
+4. Record `export_hash` from `src-tauri/resources/data/assets/{poe1,poe2}/manifest.json`. Any
+   export optimization must keep both hashes byte-for-byte identical.
 
 ### 3. Rust Backend and Desktop IPC (`backend`)
 

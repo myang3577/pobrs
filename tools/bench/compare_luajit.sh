@@ -11,7 +11,7 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 PINS_FILE="$REPO_ROOT/docs/upstream-pins.toml"
-IMAGE="${POBRS_PARITY_IMAGE:-pobrs-lua-parity:latest}"
+IMAGE="pobrs-lua-parity:latest"
 USAGE="Usage: $0 --corpus <pobrs-parity> --data <data_dir> --pob1 <PathOfBuilding> \\
   --pob2 <PathOfBuilding-PoE2> "
 
