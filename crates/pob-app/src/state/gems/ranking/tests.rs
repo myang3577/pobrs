@@ -393,6 +393,7 @@ fn ranks_and_caches_supports_for_poe2_legacy_groups() -> Result<(), Failure> {
         "spell_minimum_base_fire_damage": skill_data("FireMin"),
         "spell_maximum_base_fire_damage": skill_data("FireMax"),
     });
+    spark["origin"] = json!("item");
     let mut gems = vec![active_gem("Spark", "Spark")];
     let mut skills = vec![spark];
     for (name, require, more, max_level, add) in [

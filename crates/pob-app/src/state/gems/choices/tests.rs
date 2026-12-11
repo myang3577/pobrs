@@ -45,7 +45,8 @@ const BUILD: &str = r#"<PathOfBuilding2><Build level="80" className="Sorceress" 
 <Tree activeSpec="1"><Spec classId="1" treeVersion="0_5" nodes="1"/></Tree>
 <Items activeItemSet="1"><Item id="7">Rarity: RARE
 Cold Crown
-Iron Crown</Item><ItemSet id="1"><Slot name="Helmet" itemId="7"/></ItemSet><ItemSet id="4" title="Guard"/></Items>
+Iron Crown
+Grants Skill: Level 1 Wolves</Item><ItemSet id="1"><Slot name="Helmet" itemId="7"/></ItemSet><ItemSet id="4" title="Guard"/></Items>
 <Skills activeSkillSet="1"><SkillSet id="1">
 <Skill enabled="true"><Gem nameSpec="Spectre" skillId="SpectrePlayer" level="1"/></Skill>
 <Skill enabled="true"><Gem nameSpec="Wolves" skillId="WolvesPlayer" level="1"/></Skill>
@@ -61,10 +62,15 @@ fn loaded_state() -> Result<AppState, Box<dyn std::error::Error>> {
         "game": "poe2", "upstream_commit": "test",
         "skills": [
             skill("SpectrePlayer", "Spectre: {0}", &json!({})),
-            skill("WolvesPlayer", "Wolves", &json!({"minion_list": ["Wolf", "Bear"]})),
+            skill("WolvesPlayer", "Wolves", &json!({"minion_list": ["Wolf", "Bear"], "origin": "item",
+                "levels": [{"level": 1, "level_requirement": 0, "stat_interpolation": [],
+                    "cost": {}, "reservation": {}}]})),
             skill("Bite", "Bite", &json!({})),
             skill("Roar", "Roar", &json!({})),
         ],
+        "gems": [{"id": "SkillGemWolves", "name": "Wolves", "granted_effect_id": "WolvesPlayer",
+            "additional_granted_effect_ids": [], "tags": [], "req_str": 0, "req_dex": 0,
+            "req_int": 0, "natural_max_level": 1, "is_support": false}],
         "minions": {"Wolf": minion("Wolf", None), "Bear": minion("Bear", None),
             "Ghost": minion("Ghost", Some("Undead")), "Boar": minion("Boar", Some("Beast"))},
     })))?;

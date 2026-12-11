@@ -14,7 +14,7 @@ mod tree_tests;
 use pob_core::FullDpsSkillRow;
 use pob_core::build_xml::{BuildDocument, GemSpec, SkillGroup, SkillWeaponSets};
 use pob_core::mod_db::{EvalConfig, ModStore};
-use pob_data_gen::game_data::GameDataBundle;
+use pob_data_gen::game_data::{GameDataBundle, SkillOrigin};
 
 pub use self::adoption::{AdoptingGroup, adopting_group};
 use self::item_skills::{ItemSkill, SlotItems};
@@ -139,8 +139,12 @@ impl ItemGroups {
     }
 
     /// Index of the plain group whose first gem is `skill` at the same level, or at the
-    /// normalized level when the exact level does not match.
+    /// normalized level when the exact level does not match. A gem that the user can socket is not
+    /// the skill of the item.
     fn legacy_group_of(&self, skill: &ItemSkill<'_>) -> Option<usize> {
+        if skill.skill.origin != SkillOrigin::Item {
+            return None;
+        }
         let highest = skill.skill.levels.iter().map(|l| l.level).max();
         let normalized =
             highest.map_or(skill.level, |highest| skill.level.clamp(1, highest.max(1)));

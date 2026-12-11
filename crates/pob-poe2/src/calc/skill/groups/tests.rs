@@ -3,7 +3,7 @@
 use pob_core::FullDpsSkillRow;
 use pob_core::build_xml::{BuildDocument, GemSpec};
 use pob_core::mod_db::{Mod, ModStore, ModType};
-use pob_data_gen::game_data::GameDataBundle;
+use pob_data_gen::game_data::{GameDataBundle, SkillOrigin};
 
 use super::{ItemGroups, adopting_group, with_item_groups, with_usable_item_levels};
 use crate::calc::setup::Env;
@@ -45,7 +45,7 @@ pub(super) fn skill_entry(id: &str, name: &str, highest: u32) -> serde_json::Val
         .collect();
     serde_json::json!({
         "quality_stats": [], "alt_quality_stats": [],
-        "id": id, "name": name, "is_support": false,
+        "id": id, "name": name, "is_support": false, "origin": "item",
         "cast_time": null, "base_effectiveness": null,
         "incremental_effectiveness": null, "damage_effectiveness": null,
         "skill_types": [], "require_skill_types": [], "add_skill_types": [],
@@ -180,6 +180,32 @@ fn groups_with_another_level_are_not_adopted() -> Result<(), String> {
     let groups = item_groups(&doc, &data(20)?);
     let merged = groups.is_some_and(|groups| groups.map_group_index(1) != Some((1, false)));
     assert!(!merged);
+    Ok(())
+}
+
+#[test]
+fn gem_of_the_user_is_not_the_skill_of_the_item() -> Result<(), String> {
+    let mut bundle = data(20)?;
+    bundle.skills[0].origin = SkillOrigin::Gem;
+    let xml = BUILD.replacen(
+        "level=\"14\" quality=\"7\"",
+        "level=\"14\" quality=\"20\"",
+        1,
+    );
+    let granted = item_groups(&parse(&xml)?, &bundle);
+    // The granted group of the build stays, and so does the group of the gem.
+    let merged = granted.is_some_and(|groups| groups.map_group_index(1) != Some((1, false)));
+    assert!(!merged);
+
+    let doc = build_with_item(
+        "Grants Skill: Level 14 Sigil",
+        r#"<Skill><Gem skillId="SigilOfPowerPlayer" level="14" quality="20"/></Skill>"#,
+    )?;
+    let granted = item_groups(&doc, &bundle).ok_or("no group")?;
+    let groups = &granted.doc.skill_sets[0].groups;
+    let qualities: Vec<_> = groups.iter().map(|group| group.gems[0].quality).collect();
+    assert_eq!(qualities, [Some(20), Some(0)]);
+    assert!(groups[0].source.is_none());
     Ok(())
 }
 

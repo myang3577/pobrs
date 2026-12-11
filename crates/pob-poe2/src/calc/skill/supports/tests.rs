@@ -2,6 +2,7 @@ use std::fmt::Write;
 
 use pob_core::build_xml::{BuildDocument, GemSpec};
 use pob_core::mod_db::ModValue;
+use pob_data_gen::game_data::SkillOrigin;
 
 use super::{add_corruption_mods, support_candidates, without_granted_corruption};
 use crate::calc::skill::SkillSetup;
@@ -331,7 +332,9 @@ fn socketed_supports_and_missing_groups_are_excluded() -> Result<(), String> {
 #[test]
 fn legacy_item_group_uses_plain_group_supports_without_offering_disabled_duplicates()
 -> Result<(), String> {
-    let data = compatibility_data()?;
+    let mut data = compatibility_data()?;
+    let spark = data.skills.iter_mut().find(|skill| skill.id == "Spark");
+    spark.ok_or("no Spark")?.origin = SkillOrigin::Item;
     let xml = r#"<PathOfBuilding2><Build level="1" className="Ranger" mainSocketGroup="3"/>
         <Skills>
         <Skill enabled="true" source="Item:1:Staff" slot="Weapon 1">
