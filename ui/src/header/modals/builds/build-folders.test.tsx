@@ -5,7 +5,7 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
 import { POE1_XML, currentBuild, importBuild, renderApp } from "../../../testing/test-support";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, screen, within } from "@testing-library/react";
 import { openBuilds, saveAs } from "./test-helpers";
 import type { IpcClient } from "../../../backend/types";
@@ -53,6 +53,14 @@ async function expectPaths(
   });
 }
 
+function presetKey(path: string): string {
+  return `pobrs.loadoutPresets.poe1.saved.${path}`;
+}
+
+function presetKeys(): readonly string[] {
+  return Object.keys(localStorage);
+}
+
 /** Opens Saved builds with the saved build `A`, which is active. */
 async function openWithBuild(): Promise<{ client: IpcClient; dialog: HTMLElement }> {
   const client = await renderApp();
@@ -62,6 +70,10 @@ async function openWithBuild(): Promise<{ client: IpcClient; dialog: HTMLElement
   await within(dialog).findByText("(active)");
   return { client, dialog };
 }
+
+afterEach(() => {
+  localStorage.clear();
+});
 
 describe("saved build folders", () => {
   it("creates a folder, opens it, and saves a build in it", async () => {
@@ -136,6 +148,23 @@ describe("rename and copy of saved builds", () => {
     await expectPaths(client, ["B", "C"]);
     const copied = await currentBuild(client);
     expect(copied.active_build_name).toBe("B");
+  });
+
+  it("keeps the loadout presets of a renamed build and of a renamed folder", async () => {
+    const { client, dialog } = await openWithBuild();
+    const presets = '[{"config_set":1,"item_set":1,"name":"Boss","skill_set":1,"tree_spec":1}]';
+    localStorage.setItem(presetKey("A"), presets);
+    await submitForm(dialog, "Rename A", { name: "B" });
+    await expectPaths(client, ["B"]);
+    await newFolder(dialog, "Old");
+    await submitForm(dialog, "Rename B", { folder: "Old" });
+    await expectPaths(client, ["Old/B"], ["Old"]);
+    await submitForm(dialog, "Rename folder Old", { name: "New" });
+    await expectPaths(client, ["New/B"], ["New"]);
+    await vi.waitFor(() => {
+      expect(presetKeys()).toStrictEqual([presetKey("New/B")]);
+    });
+    expect(localStorage.getItem(presetKey("New/B"))).toBe(presets);
   });
 
   it("does not replace another build and keeps the form open", async () => {

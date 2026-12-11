@@ -13,6 +13,7 @@ import type {
   SavedKind,
 } from "../../backend/types";
 import { useMemo, useState } from "react";
+import { movePresets } from "../../header/modals/loadout/move-presets";
 
 /** The builds saved on this computer. The path of a build is, for example, `Folder/My build`. */
 interface SavedBuilds {
@@ -86,8 +87,14 @@ function useSavedBuilds(
       loadWithBanner: async (name) => run(loadAction(client, name)),
       remove: async (kind, path) =>
         change(async () => client.deleteSaved(kind, path), `Deleted "${path}".`),
-      rename: async (kind, from, to) =>
-        change(async () => client.renameSaved(kind, from, to), `Renamed "${from}" to "${to}".`),
+      rename: async (kind, from, to) => {
+        const renamed = await change(
+          async () => client.renameSaved(kind, from, to),
+          `Renamed "${from}" to "${to}".`,
+        );
+        movePresets(kind, from, to);
+        return renamed;
+      },
       save: async (path) => change(async () => client.saveBuild(path), `Saved build "${path}".`),
       saveWithBanner: async (path) => {
         let saved = false;
