@@ -74,7 +74,7 @@ fn write_corpus_at(root: &Path, data: &Path, game: Game) -> TestResult {
     write_json(&root.join("golden/b_broken.json"), &snapshot("b_broken"))
 }
 
-/// A temporary corpus and data directory with the real builds of both games.
+/// A temporary corpus and data directory with real and synthetic builds of both games.
 fn both_games_fixture(
     name: &str,
 ) -> Result<(TempDir, PathBuf, PathBuf), Box<dyn std::error::Error>> {
@@ -83,12 +83,17 @@ fn both_games_fixture(
     for game in [Game::Poe1, Game::Poe2] {
         write_data(&data, game)?;
         write_corpus(&corpus, &data, game)?;
-        fs::create_dir_all(corpus.join("synthetic").join(game.as_str()).join("builds"))?;
+        // Keep only the good build, so the synthetic section has no failures.
+        let synthetic = corpus.join("synthetic").join(game.as_str());
+        write_corpus_at(&synthetic, &data, game)?;
+        fs::remove_file(synthetic.join("builds/b_broken.xml"))?;
+        fs::remove_file(synthetic.join("builds/c_no_golden.xml"))?;
+        fs::remove_file(synthetic.join("golden/b_broken.json"))?;
     }
     Ok((dir, corpus, data))
 }
 
-fn options(corpus: &Path, data: &Path, _games: &[Game]) -> VerifyOptions {
+fn options(corpus: &Path, data: &Path) -> VerifyOptions {
     VerifyOptions {
         corpus: corpus.to_path_buf(),
         data: data.to_path_buf(),
@@ -98,7 +103,7 @@ fn options(corpus: &Path, data: &Path, _games: &[Game]) -> VerifyOptions {
 #[test]
 fn verifies_both_games() -> TestResult {
     let (_dir, corpus, data) = both_games_fixture("both")?;
-    let report = verify_corpus(&options(&corpus, &data, &[Game::Poe1, Game::Poe2]))?;
+    let report = verify_corpus(&options(&corpus, &data))?;
 
     assert_eq!(report.games.len(), 4);
     assert!(!report.is_clean());
@@ -144,11 +149,7 @@ fn verifies_both_games() -> TestResult {
     assert!(markdown.contains("| Mana | 1 |"));
     assert_eq!(
         markdown,
-        render_markdown(&verify_corpus(&options(
-            &corpus,
-            &data,
-            &[Game::Poe1, Game::Poe2]
-        ))?)
+        render_markdown(&verify_corpus(&options(&corpus, &data))?)
     );
     Ok(())
 }
@@ -156,7 +157,7 @@ fn verifies_both_games() -> TestResult {
 #[test]
 fn reports_missing_game_data() -> TestResult {
     let dir = TempDir::new("missing")?;
-    let err = verify_corpus(&options(&dir.0, &dir.0, &[Game::Poe2]));
+    let err = verify_corpus(&options(&dir.0, &dir.0));
     assert!(
         err.is_err_and(
             |message| message.contains("game-data-poe1") || message.contains("tree-poe1")
@@ -166,18 +167,9 @@ fn reports_missing_game_data() -> TestResult {
 }
 
 #[test]
-fn include_synthetic_adds_sections_for_generated_builds() -> TestResult {
-    let (_dir, corpus, data) = both_games_fixture("synthetic")?;
-    for game in [Game::Poe1, Game::Poe2] {
-        // Keep only the good build, so the synthetic section has no failures.
-        let synthetic = corpus.join("synthetic").join(game.as_str());
-        write_corpus_at(&synthetic, &data, game)?;
-        fs::remove_file(synthetic.join("builds/b_broken.xml"))?;
-        fs::remove_file(synthetic.join("builds/c_no_golden.xml"))?;
-    }
-    let games = [Game::Poe1, Game::Poe2];
-
-    let report = verify_corpus(&options(&corpus, &data, &games))?;
+fn reports_real_and_synthetic_sections() -> TestResult {
+    let (_dir, corpus, data) = both_games_fixture("sections")?;
+    let report = verify_corpus(&options(&corpus, &data))?;
     let sections: Vec<_> = report
         .games
         .iter()
@@ -199,6 +191,65 @@ fn include_synthetic_adds_sections_for_generated_builds() -> TestResult {
     Ok(())
 }
 
+/// The sections of the fixture: the corpus directory of each one.
+fn section_roots(corpus: &Path) -> Vec<PathBuf> {
+    let mut roots = Vec::new();
+    for game in [Game::Poe1, Game::Poe2] {
+        roots.push(corpus.join(game.as_str()));
+        roots.push(corpus.join("synthetic").join(game.as_str()));
+    }
+    roots
+}
+
+#[test]
+fn fails_when_a_section_has_no_build() -> TestResult {
+    for index in 0..4 {
+        let (_dir, corpus, data) = both_games_fixture("empty")?;
+        let root = &section_roots(&corpus)[index];
+        for entry in fs::read_dir(root.join("builds"))? {
+            fs::remove_file(entry?.path())?;
+        }
+        let err = verify_corpus(&options(&corpus, &data))
+            .err()
+            .ok_or("verify passed")?;
+        assert!(err.contains("no .xml builds"), "{err}");
+        assert!(
+            err.contains(&root.join("builds").display().to_string()),
+            "{err}"
+        );
+    }
+    Ok(())
+}
+
+#[test]
+fn fails_when_a_golden_file_has_no_build() -> TestResult {
+    let (_dir, corpus, data) = both_games_fixture("orphan")?;
+    let root = corpus.join("synthetic").join("poe2");
+    fs::remove_file(root.join("builds/a_good.xml"))?;
+    // Another build keeps the section from being empty.
+    fs::write(root.join("builds/d_other.xml"), build_xml(Game::Poe2))?;
+    let err = verify_corpus(&options(&corpus, &data))
+        .err()
+        .ok_or("verify passed")?;
+    assert!(err.contains("golden files without a build"), "{err}");
+    assert!(err.contains("a_good.json"), "{err}");
+    assert!(!err.contains("b_broken.json"), "{err}");
+    Ok(())
+}
+
+#[test]
+fn fails_when_the_build_directory_is_unreadable() -> TestResult {
+    let (_dir, corpus, data) = both_games_fixture("unreadable")?;
+    let builds = corpus.join("poe1/builds");
+    fs::remove_dir_all(&builds)?;
+    fs::write(&builds, "not a directory")?;
+    let err = verify_corpus(&options(&corpus, &data))
+        .err()
+        .ok_or("verify passed")?;
+    assert!(err.contains(&builds.display().to_string()), "{err}");
+    Ok(())
+}
+
 fn args(list: &[&str]) -> Vec<OsString> {
     list.iter().map(OsString::from).collect()
 }
@@ -210,14 +261,15 @@ fn cli_fails_on_mismatches_and_accepts_clean_builds() -> TestResult {
         let root = corpus.join(game.as_str());
         fs::remove_file(root.join("builds/b_broken.xml"))?;
         fs::remove_file(root.join("builds/c_no_golden.xml"))?;
+        fs::remove_file(root.join("golden/b_broken.json"))?;
     }
     let (corpus_arg, data_arg) = (corpus.to_string_lossy(), data.to_string_lossy());
     let base = ["verify", "--corpus", &corpus_arg, "--data", &data_arg];
     let outcome = cli::run(&args(&base))?;
     assert!(!outcome.success);
     assert!(outcome.text.contains("poe1-synthetic"));
-    for game in [Game::Poe1, Game::Poe2] {
-        let path = corpus.join(game.as_str()).join("golden/a_good.json");
+    for root in section_roots(&corpus) {
+        let path = root.join("golden/a_good.json");
         let mut snapshot: Value = serde_json::from_str(&fs::read_to_string(&path)?)?;
         let output = snapshot["output"].as_object_mut().ok_or("missing output")?;
         output.remove("Mana");

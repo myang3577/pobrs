@@ -65,6 +65,8 @@ Every `pob-parity verify` run emits:
 - Stat match rate (`matched_keys / total_golden_keys`) and key coverage rate.
 - Top mismatching stat keys across the corpus to guide the next engineering task.
 
+`verify` also fails when a section has no build, or when a golden file has no build.
+
 ## Current Status
 
 Scores of the 91-build corpus in `pobrs-parity` at `0e2a0e1`. The match rate is

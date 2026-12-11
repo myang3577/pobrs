@@ -64,29 +64,59 @@ fn verify_game(
         CorpusKind::Synthetic => options.corpus.join("synthetic").join(bundle.game.as_str()),
     };
     let mut report = GameVerifyReport::new(bundle.game, kind);
-    for path in list_builds(&game_dir.join("builds"))? {
-        let build_id = path
-            .file_stem()
-            .map_or_else(String::new, |s| s.to_string_lossy().into_owned());
-        let golden_path = game_dir.join("golden").join(format!("{build_id}.json"));
-        match verify_build(&path, &golden_path, bundle) {
+    let builds = list_builds(&game_dir.join("builds"))?;
+    let golden_dir = game_dir.join("golden");
+    for path in &builds {
+        let build_id = file_stem(path);
+        let golden_path = golden_dir.join(format!("{build_id}.json"));
+        match verify_build(path, &golden_path, bundle) {
             Ok(tally) => report.add_build(build_id, &tally),
             Err(failure) => report.add_failure(build_id, failure),
         }
+    }
+    // A golden file without a build means the build was lost or renamed. A build without a golden
+    // file fails above.
+    let build_ids: BTreeSet<String> = builds.iter().map(|path| file_stem(path)).collect();
+    let orphans: Vec<String> = list_files(&golden_dir, "json")?
+        .iter()
+        .filter(|path| !build_ids.contains(&file_stem(path)))
+        .map(|path| path.display().to_string())
+        .collect();
+    if !orphans.is_empty() {
+        return Err(format!(
+            "golden files without a build in {}: {}",
+            game_dir.join("builds").display(),
+            orphans.join(", ")
+        ));
     }
     report.finish();
     Ok(report)
 }
 
-/// Lists the `.xml` files of a directory in name order.
+fn file_stem(path: &Path) -> String {
+    path.file_stem()
+        .map_or_else(String::new, |s| s.to_string_lossy().into_owned())
+}
+
+/// Lists the `.xml` files of a directory in name order. A directory without builds is an error.
 pub(crate) fn list_builds(dir: &Path) -> Result<Vec<PathBuf>, String> {
-    let entries =
-        fs::read_dir(dir).map_err(|err| format!("failed to read {}: {err}", dir.display()))?;
-    let mut paths: Vec<PathBuf> = entries
-        .filter_map(Result::ok)
-        .map(|entry| entry.path())
-        .filter(|path| path.extension().is_some_and(|ext| ext == "xml"))
-        .collect();
+    let paths = list_files(dir, "xml")?;
+    if paths.is_empty() {
+        return Err(format!("no .xml builds in {}", dir.display()));
+    }
+    Ok(paths)
+}
+
+/// Lists the files of a directory with an extension in name order.
+fn list_files(dir: &Path, extension: &str) -> Result<Vec<PathBuf>, String> {
+    let read_error = |err: std::io::Error| format!("failed to read {}: {err}", dir.display());
+    let mut paths = Vec::new();
+    for entry in fs::read_dir(dir).map_err(read_error)? {
+        let path = entry.map_err(read_error)?.path();
+        if path.extension().is_some_and(|ext| ext == extension) {
+            paths.push(path);
+        }
+    }
     paths.sort();
     Ok(paths)
 }

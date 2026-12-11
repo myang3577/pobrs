@@ -3,7 +3,6 @@
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
-use pob_app::PowerStat;
 use pob_core::Game;
 
 use crate::bench::{BenchOptions, run_bench};
@@ -88,13 +87,7 @@ pub fn run(args: &[OsString]) -> Result<CliOutcome, String> {
                 run_bench(&BenchOptions {
                     corpus: path("--corpus"),
                     data: path("--data"),
-                    games: vec![game],
-                    iterations: 5,
-                    sweep_nodes: 50,
-                    include_synthetic: false,
-                    node_power: true,
-                    interactive: true,
-                    power_stat: PowerStat::Dps,
+                    game,
                 })?,
                 true,
             )
