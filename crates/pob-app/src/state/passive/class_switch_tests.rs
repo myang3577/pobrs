@@ -268,7 +268,7 @@ fn import_marauder_url(
         mastery_effects,
         ..TreeSpec::default()
     };
-    state.import_tree_url(&encode_tree_url(Game::Poe1, &spec, None)?)?;
+    state.import_tree_url(&encode_tree_url(&spec)?)?;
     Ok(active_spec(state.active_build().ok_or("missing build")?)
         .ok_or("spec")?
         .clone())
@@ -381,7 +381,7 @@ fn poe2_tree_url_import_clears_secondary_ascendancy() -> TestResult {
         nodes: vec![2],
         ..TreeSpec::default()
     };
-    state.import_tree_url(&encode_tree_url(Game::Poe2, &url_spec, None)?)?;
+    state.import_tree_url(&encode_tree_url(&url_spec)?)?;
 
     let spec = active_spec(state.active_build().ok_or("missing build")?).ok_or("spec")?;
     assert_eq!(spec.secondary_ascend_class_id, 0);
@@ -401,16 +401,12 @@ fn tree_url_import_updates_class_clears_weapon_sets_undoes_and_evaluates() -> Te
          <WeaponSet1 nodes=\"2\"/></Spec></Tree></PathOfBuilding>",
     )?;
     let initial_int = initial.output.and_then(|out| out.stat("Int"));
-    let url = encode_tree_url(
-        Game::Poe1,
-        &TreeSpec {
-            class_id: Some(3),
-            ascend_class_id: Some(1),
-            nodes: vec![21],
-            ..TreeSpec::default()
-        },
-        None,
-    )?;
+    let url = encode_tree_url(&TreeSpec {
+        class_id: Some(3),
+        ascend_class_id: Some(1),
+        nodes: vec![21],
+        ..TreeSpec::default()
+    })?;
 
     let output = state.import_tree_url(&url)?;
     assert!(state.is_dirty());
@@ -466,7 +462,7 @@ fn tree_url_import_rejects_invalid_input_and_missing_game_data() -> TestResult {
             ..TreeSpec::default()
         };
         assert!(matches!(
-            state.import_tree_url(&encode_tree_url(Game::Poe1, &spec, None)?),
+            state.import_tree_url(&encode_tree_url(&spec)?),
             Err(AppError::InvalidInput(_))
         ));
     }

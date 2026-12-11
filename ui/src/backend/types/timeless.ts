@@ -42,17 +42,16 @@ interface TimelessFinderCatalog {
 
 interface TimelessModFilter {
   readonly mod_id: string;
-  readonly weight?: number;
-  readonly min_count?: number;
+  readonly weight: number;
+  readonly min_count: number;
 }
 
 interface TimelessSeedSearchRequest {
   readonly jewel_type: number;
   readonly socket_node_id: number;
-  readonly conqueror?: string | null;
+  readonly conqueror: string;
   readonly filters: readonly TimelessModFilter[];
-  readonly allocated_only?: boolean;
-  readonly max_results?: number;
+  readonly allocated_only: boolean;
 }
 
 interface TimelessMatchedNode {
@@ -86,7 +85,7 @@ interface ApplyTimelessSeedRequest {
   readonly socket_node_id: number;
   readonly seed: number;
   readonly conqueror: string;
-  readonly replace_existing?: boolean;
+  readonly replace_existing: boolean;
 }
 
 interface TimelessCommands {

@@ -60,9 +60,7 @@ impl AppState {
         let context = self.finder_context()?;
         let kind = jewel_kind(request.jewel_type)?;
         validate_socket(context.tree, request.socket_node_id)?;
-        if let Some(conqueror) = &request.conqueror {
-            validate_conqueror(kind, conqueror)?;
-        }
+        validate_conqueror(kind, &request.conqueror)?;
         if request.filters.is_empty() {
             return Err(AppError::InvalidInput(
                 "a timeless jewel search needs at least one filter".to_owned(),
@@ -86,8 +84,7 @@ impl AppState {
         let bundle = self
             .bundle_shared(context.doc.game)
             .ok_or(AppError::BundleNotLoaded(context.doc.game))?;
-        let mut request = request.clone();
-        request.max_results = request.max_results.clamp(1, MAX_RESULTS);
+        let request = request.clone();
         Ok(TimelessSeedSearchSnapshot {
             doc: context.doc.clone(),
             bundle,
@@ -160,7 +157,7 @@ impl TimelessSeedSearchSnapshot {
         );
         let total_matches = scores.len();
         scores.sort_by(compare_scores);
-        scores.truncate(request.max_results);
+        scores.truncate(MAX_RESULTS);
         let results = scores
             .into_iter()
             .map(|score| seed_match(&scan, tree, spec, &request.filters, &score))

@@ -4,7 +4,8 @@ use pob_core::build_xml::{ModRange, RawItem};
 use pob_core::item_variant::{VariantOption, VariantSelection};
 use serde::{Deserialize, Serialize};
 
-use super::parse::{ParseOptions, Parser};
+use super::bases::ItemBases;
+use super::parse::Parser;
 use super::scan::has_range_pair;
 use super::spec::CATALYST_LIST;
 use super::store::Target;
@@ -131,7 +132,7 @@ impl ParsedItem {
     /// Each source contains the zero-based text line, whether it is counted by the
     /// implicit header, and its one-based legacy roll ID.
     #[must_use]
-    pub fn craft_sources(raw: &RawItem, options: &ParseOptions) -> (Self, Vec<(usize, bool, u32)>) {
+    pub fn craft_sources(raw: &RawItem, options: &ItemBases) -> (Self, Vec<(usize, bool, u32)>) {
         let mut parser = Parser::from_raw_item(raw, options);
         parser.mod_sources = Some(Vec::new());
         parser.run();

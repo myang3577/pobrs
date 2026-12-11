@@ -76,6 +76,14 @@ fn measure_search(
     let catalog = state
         .timeless_finder_catalog(jewel_type)
         .map_err(|err| err.to_string())?;
+    let conqueror = catalog
+        .jewel_types
+        .iter()
+        .find(|entry| entry.id == jewel_type)
+        .and_then(|entry| entry.conquerors.first())
+        .ok_or_else(|| format!("{jewel} catalog has no conqueror"))?
+        .name
+        .clone();
     let entry = catalog
         .searchable_mods
         .into_iter()
@@ -84,14 +92,13 @@ fn measure_search(
     let request = TimelessSeedSearchRequest {
         jewel_type,
         socket_node_id: socket,
-        conqueror: None,
+        conqueror,
         filters: vec![TimelessModFilter {
             mod_id: entry.id,
             weight: 1.0,
             min_count: 1,
         }],
         allocated_only: false,
-        max_results: 50,
     };
     let mut matches = 0;
     let mut run = || {

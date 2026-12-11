@@ -216,15 +216,15 @@ describe("affix pool and cluster jewel validators and Tauri IPC", () => {
     );
     await client.applyItemAffix(1, { affix_id: "IncreasedLife9", tag: "fractured" });
 
-    const omittedSockets = {
+    const zeroSockets = {
       base_name: "Large Cluster Jewel",
+      extra_affix_ids: [],
+      item_level: 84,
+      notables: [],
       passive_count: 8,
       skill_id: "affliction_physical_damage",
+      sockets: 0,
     };
-    const nullSockets = { ...omittedSockets, sockets: null };
-    const zeroSockets = { ...omittedSockets, sockets: 0 };
-    await client.craftClusterJewel(omittedSockets);
-    await client.craftClusterJewel(nullSockets);
     await client.craftClusterJewel(zeroSockets);
 
     expect([pool.base_name, catalog.jewels.length, clusterPool.notables[0]?.name]).toStrictEqual([
@@ -245,8 +245,6 @@ describe("affix pool and cluster jewel validators and Tauri IPC", () => {
       itemId: 1,
       request: { affix_id: "IncreasedLife9", tag: "fractured" },
     });
-    expect(invoke).toHaveBeenCalledWith("craft_cluster_jewel", { spec: omittedSockets });
-    expect(invoke).toHaveBeenCalledWith("craft_cluster_jewel", { spec: nullSockets });
     expect(invoke).toHaveBeenCalledWith("craft_cluster_jewel", { spec: zeroSockets });
   });
 });

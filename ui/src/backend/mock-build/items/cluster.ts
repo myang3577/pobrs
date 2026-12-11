@@ -22,7 +22,6 @@ import {
 import { addItem } from "../item-pool";
 import { isCompatibleClusterSocket } from "../../../tree/path/cluster-sockets";
 
-const DEFAULT_CLUSTER_ITEM_LEVEL = 84;
 const DEFAULT_CLUSTER_NAME = "Crafted Cluster Jewel";
 const MAX_CLUSTER_PREFIXES = 2;
 const MAX_CLUSTER_SUFFIXES = 2;
@@ -244,17 +243,13 @@ function validateClusterCounts(
       `${jewel.base_name} requires ${jewel.min_nodes}..=${jewel.max_nodes} passive skills (got ${passiveCount})`,
     );
   }
-  const sockets = requireUnsignedInt(spec.sockets ?? jewel.max_sockets, "sockets", MAX_U8);
+  const sockets = requireUnsignedInt(spec.sockets, "sockets", MAX_U8);
   if (sockets > jewel.max_sockets) {
     throw new Error(
       `${jewel.base_name} allows at most ${jewel.max_sockets} jewel sockets (got ${sockets})`,
     );
   }
-  const itemLevel = requireUnsignedInt(
-    spec.item_level ?? DEFAULT_CLUSTER_ITEM_LEVEL,
-    "item_level",
-    MAX_U16,
-  );
+  const itemLevel = requireUnsignedInt(spec.item_level, "item_level", MAX_U16);
   return { itemLevel, sockets };
 }
 
@@ -294,8 +289,8 @@ function resolveAllClusterAffixes(input: {
   const { itemLevel, jewel, skill, spec } = input;
   const pool = mockClusterJewelAffixes("poe1", jewel.base_name, skill.id);
   const affixes = [
-    ...resolveNotables(spec.notables ?? [], pool.notables, jewel.max_notables),
-    ...resolveExtraAffixes(spec.extra_affix_ids ?? []),
+    ...resolveNotables(spec.notables, pool.notables, jewel.max_notables),
+    ...resolveExtraAffixes(spec.extra_affix_ids),
   ];
   validateBudget(affixes, itemLevel);
   return affixes;

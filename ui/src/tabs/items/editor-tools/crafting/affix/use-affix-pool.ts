@@ -80,7 +80,6 @@ function useDebouncedValue(value: string, delayMs: number): string {
 interface UseAffixPoolOptions {
   readonly availableItemAffixes: AvailableAffixesFn | undefined;
   readonly buildRevision: number;
-  readonly debounceMs?: number | undefined;
   readonly enabled: boolean;
   readonly game: Game;
   readonly itemId: number;
@@ -209,7 +208,6 @@ function useAffixPoolLoader(deps: QueryDeps): {
 function useAffixPool({
   availableItemAffixes,
   buildRevision,
-  debounceMs = DEFAULT_DEBOUNCE_MS,
   enabled,
   game,
   itemId,
@@ -218,7 +216,7 @@ function useAffixPool({
   const [source, setSource] = useState<AffixSourceFilter>("");
   const [search, setSearch] = useState("");
   const [refreshTick, setRefreshTick] = useState(0);
-  const debouncedSearch = useDebouncedValue(search, debounceMs);
+  const debouncedSearch = useDebouncedValue(search, DEFAULT_DEBOUNCE_MS);
   const refresh = useCallback(() => {
     setRefreshTick((count) => count + 1);
   }, []);

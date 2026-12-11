@@ -8,15 +8,10 @@ const DEFAULT_GEM_ICON_SIZE = 20;
 interface GemIconProps {
   readonly nameSpec: string;
   readonly skillId?: string | undefined;
-  readonly size?: number | undefined;
 }
 
 /** Renders a PoE 2 gem icon tile (`aria-hidden="true"`), or nothing when unavailable. */
-function GemIcon({
-  nameSpec,
-  skillId,
-  size = DEFAULT_GEM_ICON_SIZE,
-}: GemIconProps): JSX.Element | undefined {
+function GemIcon({ nameSpec, skillId }: GemIconProps): JSX.Element | undefined {
   const assets = useAssetManifest();
   const rect = resolveGemIcon(assets.manifest, nameSpec, skillId);
   if (rect === undefined) {
@@ -25,9 +20,20 @@ function GemIcon({
   const frameUrl = resolveUiIconUrl(assets, "skillpanelskilliconframe");
   return (
     <span className="gem-art-tile" aria-hidden="true">
-      <SpriteIcon game={assets.game} rect={rect} width={size} className="gem-art-sprite" />
+      <SpriteIcon
+        game={assets.game}
+        rect={rect}
+        width={DEFAULT_GEM_ICON_SIZE}
+        className="gem-art-sprite"
+      />
       {frameUrl !== undefined && (
-        <img className="gem-art-frame" src={frameUrl} width={size} height={size} alt="" />
+        <img
+          className="gem-art-frame"
+          src={frameUrl}
+          width={DEFAULT_GEM_ICON_SIZE}
+          height={DEFAULT_GEM_ICON_SIZE}
+          alt=""
+        />
       )}
     </span>
   );

@@ -4,7 +4,7 @@ use pob_core::Game;
 use pob_core::build_xml::{BuildDocument, RawItem};
 use pob_core::item_variant::{VariantOption, VariantSelection};
 use pob_data_gen::game_data::GameDataBundle;
-use pob_poe1::item::{ItemBases, ParseOptions, ParsedItem};
+use pob_poe1::item::{ItemBases, ParsedItem};
 use pob_poe2::calc::{compatible_runes, resolved_runes};
 use pob_poe2::item::Item as Poe2Item;
 use serde::{Deserialize, Serialize};
@@ -135,14 +135,11 @@ fn rollable_mod(
     }
 }
 
-pub(super) fn poe1_parse_options(data: Option<&GameDataBundle>) -> ParseOptions {
-    ParseOptions {
-        bases: data.map_or_else(ItemBases::new, ItemBases::from_bundle),
-        ..ParseOptions::default()
-    }
+pub(super) fn poe1_parse_options(data: Option<&GameDataBundle>) -> ItemBases {
+    data.map_or_else(ItemBases::new, ItemBases::from_bundle)
 }
 
-pub(super) fn poe1_controls_meta(raw: &RawItem, options: &ParseOptions) -> ItemControlsMeta {
+pub(super) fn poe1_controls_meta(raw: &RawItem, options: &ItemBases) -> ItemControlsMeta {
     let parsed = ParsedItem::from_raw_item(raw, options);
     let meta = parsed.control_meta();
     let rollable_mods = meta
@@ -430,8 +427,7 @@ impl AppState {
                 VariantSlot::Alt(slot) if meta.uses_variant_groups => {
                     let groups = match doc.game {
                         Game::Poe1 => {
-                            ParsedItem::from_raw_item(raw, &ParseOptions::default())
-                                .variant_selection
+                            ParsedItem::from_raw_item(raw, &ItemBases::default()).variant_selection
                         }
                         Game::Poe2 => Poe2Item::from_raw_item(raw).variant_selection,
                     };
@@ -472,7 +468,7 @@ impl AppState {
             let options = (game == Game::Poe1).then(|| poe1_parse_options(data));
             let meta = match game {
                 Game::Poe1 => {
-                    poe1_controls_meta(raw, options.as_ref().unwrap_or(&ParseOptions::default()))
+                    poe1_controls_meta(raw, options.as_ref().unwrap_or(&ItemBases::default()))
                 }
                 Game::Poe2 => poe2_controls_meta(raw, data),
             };

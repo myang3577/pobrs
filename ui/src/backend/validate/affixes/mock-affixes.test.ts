@@ -81,6 +81,8 @@ describe("mock affix pool and cluster jewel backend", () => {
 
     const crafted = await client.craftClusterJewel({
       base_name: "Large Cluster Jewel",
+      extra_affix_ids: [],
+      item_level: 84,
       notables: ["Force Multiplier"],
       passive_count: 8,
       skill_id: "affliction_physical_damage",
@@ -95,26 +97,25 @@ describe("mock affix pool and cluster jewel backend", () => {
     await expect(client.clusterJewelCatalog()).rejects.toThrow(/Path of Exile 1/u);
   });
 
-  it("defaults omitted/null sockets, validates ints and item_level, and checks socket size", async () => {
+  it("validates sockets and item_level, and checks socket size", async () => {
     const client = await loadedPoe1Mock();
 
-    const omitted = await client.craftClusterJewel({
+    const full = await client.craftClusterJewel({
       base_name: "Large Cluster Jewel",
+      extra_affix_ids: [],
+      item_level: 84,
+      notables: [],
       passive_count: 8,
       skill_id: "affliction_physical_damage",
+      sockets: 2,
     });
-    expect(omitted.all_items.at(-1)?.raw).toContain("2 Added Passive Skills are Jewel Sockets");
-
-    const nulled = await client.craftClusterJewel({
-      base_name: "Large Cluster Jewel",
-      passive_count: 8,
-      skill_id: "affliction_physical_damage",
-      sockets: null,
-    });
-    expect(nulled.all_items.at(-1)?.raw).toContain("2 Added Passive Skills are Jewel Sockets");
+    expect(full.all_items.at(-1)?.raw).toContain("2 Added Passive Skills are Jewel Sockets");
 
     const zeroed = await client.craftClusterJewel({
       base_name: "Large Cluster Jewel",
+      extra_affix_ids: [],
+      item_level: 84,
+      notables: [],
       passive_count: 8,
       skill_id: "affliction_physical_damage",
       sockets: 0,
@@ -124,13 +125,20 @@ describe("mock affix pool and cluster jewel backend", () => {
     await expect(
       client.craftClusterJewel({
         base_name: "Large Cluster Jewel",
+        extra_affix_ids: [],
+        item_level: 84,
+        notables: [],
         passive_count: 8.5,
         skill_id: "affliction_physical_damage",
+        sockets: 2,
       }),
     ).rejects.toThrow(/passive_count/u);
     await expect(
       client.craftClusterJewel({
         base_name: "Large Cluster Jewel",
+        extra_affix_ids: [],
+        item_level: 84,
+        notables: [],
         passive_count: 8,
         skill_id: "affliction_physical_damage",
         sockets: 1.5,
@@ -139,10 +147,12 @@ describe("mock affix pool and cluster jewel backend", () => {
     await expect(
       client.craftClusterJewel({
         base_name: "Large Cluster Jewel",
+        extra_affix_ids: [],
         item_level: 10,
         notables: ["Force Multiplier"],
         passive_count: 8,
         skill_id: "affliction_physical_damage",
+        sockets: 2,
       }),
     ).rejects.toThrow(/requires item level/u);
 
@@ -158,23 +168,35 @@ describe("mock affix pool and cluster jewel backend", () => {
       mockCraftClusterJewel(build, {
         base_name: "Large Cluster Jewel",
         equip_socket_node_id: 36_634,
+        extra_affix_ids: [],
+        item_level: 84,
+        notables: [],
         passive_count: 8,
         skill_id: "affliction_physical_damage",
+        sockets: 2,
       }),
     ).toThrow(/cannot hold a Large Cluster Jewel/u);
     expect(() =>
       mockCraftClusterJewel(build, {
         base_name: "Large Cluster Jewel",
         equip_socket_node_id: 10_532,
+        extra_affix_ids: [],
+        item_level: 84,
+        notables: [],
         passive_count: 8,
         skill_id: "affliction_physical_damage",
+        sockets: 2,
       }),
     ).toThrow(/cannot hold a Large Cluster Jewel/u);
     const socketed = mockCraftClusterJewel(build, {
       base_name: "Large Cluster Jewel",
       equip_socket_node_id: 2491,
+      extra_affix_ids: [],
+      item_level: 84,
+      notables: [],
       passive_count: 8,
       skill_id: "affliction_physical_damage",
+      sockets: 2,
     });
     expect(socketed.jewel_sockets.find((entry) => entry.node_id === 2491)?.item_id).not.toBeNull();
   });

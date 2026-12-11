@@ -138,8 +138,8 @@ fn large_cluster_spec(equip_socket_node_id: Option<u32>) -> ClusterJewelCraftSpe
         skill_id: "affliction_physical_damage".to_owned(),
         notables: Vec::new(),
         extra_affix_ids: Vec::new(),
-        sockets: Some(2),
-        item_level: None,
+        sockets: 2,
+        item_level: 84,
         name: None,
         equip_socket_node_id,
     }
@@ -197,8 +197,8 @@ fn craft_cluster_jewel_sockets_expands_subgraph_grants_stats_and_undoes() -> Tes
             "AfflictionJewelSmallPassivesEffect2".to_owned(),
             "AfflictionJewelSmallPassivesGrantLife3".to_owned(),
         ],
-        sockets: Some(2),
-        item_level: Some(84),
+        sockets: 2,
+        item_level: 84,
         name: Some("Bramble Glimmer".to_owned()),
         equip_socket_node_id: Some(2491),
     })?;
@@ -289,7 +289,7 @@ fn craft_cluster_jewel_validates_bounds_sockets_and_affix_budget() -> TestResult
         base_name: "Small Cluster Jewel".to_owned(),
         passive_count: 2,
         skill_id: "affliction_maximum_life".to_owned(),
-        sockets: Some(1),
+        sockets: 1,
         ..base_spec.clone()
     };
     assert!(matches!(
@@ -315,7 +315,7 @@ fn craft_cluster_jewel_validates_bounds_sockets_and_affix_budget() -> TestResult
 
     // Affix required level exceeding item_level is rejected for both notables and extra affixes.
     let mut low_ilvl_notable = base_spec.clone();
-    low_ilvl_notable.item_level = Some(60);
+    low_ilvl_notable.item_level = 60;
     low_ilvl_notable.notables = vec!["Grim Oath".to_owned()];
     assert!(matches!(
         state.craft_cluster_jewel(&low_ilvl_notable),
@@ -323,7 +323,7 @@ fn craft_cluster_jewel_validates_bounds_sockets_and_affix_budget() -> TestResult
     ));
 
     let mut low_ilvl_extra = base_spec;
-    low_ilvl_extra.item_level = Some(75);
+    low_ilvl_extra.item_level = 75;
     low_ilvl_extra.extra_affix_ids = vec!["AfflictionJewelSmallPassivesGrantLife3".to_owned()];
     assert!(matches!(
         state.craft_cluster_jewel(&low_ilvl_extra),
@@ -333,22 +333,42 @@ fn craft_cluster_jewel_validates_bounds_sockets_and_affix_budget() -> TestResult
 }
 
 #[test]
-fn craft_cluster_jewel_defaults_sockets_to_canonical_max_sockets() -> TestResult {
+fn cluster_craft_requires_fields() -> TestResult {
+    let spec = serde_json::to_value(large_cluster_spec(None))?;
+    for field in ["notables", "extra_affix_ids", "sockets", "item_level"] {
+        let mut missing = spec.clone();
+        missing
+            .as_object_mut()
+            .ok_or("not an object")?
+            .remove(field);
+        assert!(
+            serde_json::from_value::<ClusterJewelCraftSpec>(missing).is_err(),
+            "{field}"
+        );
+    }
+    Ok(())
+}
+
+#[test]
+fn craft_cluster_jewel_uses_required_sockets() -> TestResult {
     let mut state = state_with_cluster_tree()?;
     let small_spec: ClusterJewelCraftSpec = serde_json::from_value(json!({
         "base_name": "Small Cluster Jewel",
         "passive_count": 3,
-        "skill_id": "affliction_maximum_life"
+        "skill_id": "affliction_maximum_life",
+        "notables": [], "extra_affix_ids": [], "sockets": 0, "item_level": 84
     }))?;
     let medium_spec: ClusterJewelCraftSpec = serde_json::from_value(json!({
         "base_name": "Medium Cluster Jewel",
         "passive_count": 5,
-        "skill_id": "affliction_area_damage"
+        "skill_id": "affliction_area_damage",
+        "notables": [], "extra_affix_ids": [], "sockets": 1, "item_level": 84
     }))?;
     let large_spec: ClusterJewelCraftSpec = serde_json::from_value(json!({
         "base_name": "Large Cluster Jewel",
         "passive_count": 8,
-        "skill_id": "affliction_physical_damage"
+        "skill_id": "affliction_physical_damage",
+        "notables": [], "extra_affix_ids": [], "sockets": 2, "item_level": 84
     }))?;
 
     let small_id = state.craft_cluster_jewel(&small_spec)?;
@@ -416,7 +436,7 @@ fn craft_cluster_jewel_validates_destination_socket_compatibility() -> TestResul
         base_name: "Medium Cluster Jewel".to_owned(),
         passive_count: 5,
         skill_id: "affliction_area_damage".to_owned(),
-        sockets: Some(1),
+        sockets: 1,
         equip_socket_node_id: Some(10532),
         ..large_cluster_spec(None)
     };

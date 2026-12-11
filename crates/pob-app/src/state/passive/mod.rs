@@ -498,7 +498,7 @@ impl AppState {
         let tree = self
             .bundle(doc.game)
             .map(|bundle| bundle.tree_for_version(spec.tree_version.as_deref()));
-        Ok(crate::export::encode_spec_url(doc.game, spec, tree)?)
+        Ok(crate::export::encode_spec_url(spec, tree)?)
     }
 
     /// Unallocates every node of the active spec except the class and ascendancy start nodes and
@@ -569,7 +569,7 @@ impl AppState {
             // Cluster jewels mount only on allocated sockets, so use the updated regular nodes.
             let subgraphs = cluster_subgraphs_for(doc, tree);
             let spec = active_spec_mut(doc).ok_or_else(|| not_found("passive tree spec"))?;
-            finish_decoded_spec_update(game, spec, &decoded, tree, subgraphs.as_ref());
+            finish_decoded_spec_update(spec, &decoded, tree, subgraphs.as_ref());
             *summary = BuildSummary::from_document(doc);
             evaluate_build(state.active_build_ref()?, &bundle)
         })?;

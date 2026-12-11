@@ -1,8 +1,6 @@
 //! Property lines (`TestItemParse_spec.lua`: Rarity through Influence).
 
-use pob_poe1::item::{
-    ItemInfluence, ItemRarity, ItemSocketGroup, ParseOptions, ParsedItem, SocketColor,
-};
+use pob_poe1::item::{ItemInfluence, ItemRarity, ItemSocketGroup, ParsedItem, SocketColor};
 
 use pob_poe1::item::SocketColor::{A, B, G, R, W};
 
@@ -398,14 +396,6 @@ fn base_data_sets_requirements_sockets_and_quality() {
     // Socketed gems inflate in-game requirements. The base values win.
     let item = ParsedItem::parse_with(&raw("Sockets: R-R\nStr: 99", "Plate Vest"), &options);
     assert_eq!(item.str_req, 20);
-    let pasted = ParseOptions {
-        high_quality: true,
-        ..options
-    };
-    assert_eq!(
-        ParsedItem::parse_with(&raw("", "Plate Vest"), &pasted).quality,
-        Some(20)
-    );
 }
 
 #[test]

@@ -16,7 +16,7 @@ use super::timeless::Conquests;
 use crate::calc::cluster::class_start_id;
 use crate::calc::config::Config;
 use crate::calc::{cluster, gear};
-use crate::item::{ParseOptions, ParsedItem};
+use crate::item::ParsedItem;
 
 /// Returns the annotations of the active passive tree of a `PoE` 1 build.
 ///
@@ -31,10 +31,7 @@ pub fn passive_tree_annotations(
     let Some(spec) = active_spec(doc) else {
         return PassiveTreeAnnotations::default();
     };
-    let options = ParseOptions {
-        bases: gear::item_bases(data),
-        ..ParseOptions::default()
-    };
+    let options = gear::item_bases(data);
     let ignore_jewel_limits = Config::from_document(doc).flag("ignoreJewelLimits");
     let items = usable_items(doc, spec, tree, data, &options, ignore_jewel_limits);
     let class = find_class(tree, spec, doc).ok();
