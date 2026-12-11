@@ -2,6 +2,7 @@
 
 mod adoption;
 mod item_skills;
+mod slot_supports;
 #[cfg(test)]
 mod slot_tests;
 #[cfg(test)]
@@ -18,6 +19,7 @@ use pob_data_gen::game_data::{GameDataBundle, SkillOrigin};
 
 pub use self::adoption::{AdoptingGroup, adopting_group};
 use self::item_skills::{ItemSkill, SlotItems};
+use self::slot_supports::SlotSupports;
 pub(in crate::calc) use self::thorns::without_unused_thorns;
 pub(in crate::calc) use self::tree::with_tree_groups;
 use super::{gem_skill, granted_skill_level};
@@ -96,8 +98,9 @@ impl ItemGroups {
         &mut self.doc.skill_sets[self.set_index].groups
     }
 
-    /// Adds the group of `skill`, or updates the group that the build has for it.
-    fn grant(&mut self, skill: &ItemSkill<'_>) {
+    /// Adds the group of `skill`, or updates the group that the build has for it. Returns the
+    /// index of the group.
+    fn grant(&mut self, skill: &ItemSkill<'_>) -> usize {
         let index = match (self.group_of(skill), self.legacy_group_of(skill)) {
             (Some(own), Some(legacy)) => {
                 self.merge(own, legacy);
@@ -118,6 +121,7 @@ impl ItemGroups {
         };
         self.granted[index] = true;
         skill.update(&mut self.groups_mut()[index]);
+        index
     }
 
     /// Index of the group that the build has for `skill`. An item can grant a skill twice.
@@ -311,10 +315,16 @@ pub(in crate::calc) fn with_item_groups(
     if skills.is_empty() && !groups.iter().any(is_item_group) {
         return None;
     }
+    let mut slot_supports = SlotSupports::of_groups(groups, data);
     let mut result = ItemGroups::new(doc, set_index);
     for skill in &skills {
-        result.grant(skill);
+        let index = result.grant(skill);
+        if !skill.is_default_attack() {
+            let original = result.original_indices[index].map(|original| &groups[original]);
+            slot_supports.add_to(skill, &mut result.groups_mut()[index], original);
+        }
     }
+    slot_supports.clear_slots(result.groups_mut());
     result.remove_stale();
     (result.groups() != groups).then_some(result)
 }

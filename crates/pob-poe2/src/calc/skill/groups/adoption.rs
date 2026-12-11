@@ -34,14 +34,21 @@ pub fn adopting_group(
     let index = adopted.original_indices[merged_index]?;
     let group = adopted.doc.skill_sets[set_index].groups[merged_index].clone();
     let own_count = groups[index].gems.len();
+    // The merge appends copies of the gems of the granted group and of the groups in its slot.
+    let original = |gem: &GemSpec| {
+        let find = |index: usize| {
+            let found = groups[index].gems.iter().position(|other| other == gem);
+            found.map(|position| (index, position))
+        };
+        find(granted_index).or_else(|| (0..groups.len()).find_map(find))
+    };
     let gems: Vec<_> = (0..group.gems.len())
         .map(|gem| {
             if gem < own_count {
-                return Some((index, gem));
+                Some((index, gem))
+            } else {
+                original(&group.gems[gem])
             }
-            // The merge appends copies of the gems of the granted group.
-            let source = granted.gems.iter().position(|g| *g == group.gems[gem])?;
-            Some((granted_index, source))
         })
         .collect::<Option<_>>()?;
     let stand_in = |(position, gem): (usize, &GemSpec)| {

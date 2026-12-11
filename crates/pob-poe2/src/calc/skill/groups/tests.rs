@@ -32,7 +32,7 @@ Grants Skill: Level {level} Sigil</Item>
     BuildDocument::parse(&xml.replace("</PathOfBuilding2>", &items)).map_err(|e| e.to_string())
 }
 
-fn parse(xml: &str) -> Result<BuildDocument, String> {
+pub(super) fn parse(xml: &str) -> Result<BuildDocument, String> {
     parse_with_level(xml, 14)
 }
 
@@ -209,7 +209,7 @@ fn gem_of_the_user_is_not_the_skill_of_the_item() -> Result<(), String> {
     Ok(())
 }
 
-fn multi_skill_data() -> Result<GameDataBundle, String> {
+pub(super) fn multi_skill_data() -> Result<GameDataBundle, String> {
     serde_json::from_value(pob_fixtures::complete_game_data(serde_json::json!({
         "game": "poe2", "upstream_commit": "t", "gems": [sigil_gem()], "bases": [],
         "skills": [
