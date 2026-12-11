@@ -234,9 +234,10 @@ pub(in crate::calc) fn output_reservation(
         );
         let unreserved = max - reserved;
         out.set(&format!("{pool}Unreserved"), unreserved);
-        env.db
-            .state
-            .set_stat(&format!("{pool}Unreserved"), unreserved);
+        env.db.state.set_stat(
+            &format!("{pool}Unreserved"),
+            stat_of_unreserved(pool, max, unreserved),
+        );
         out.set(
             &format!("{pool}UnreservedPercent"),
             unreserved / max * 100.0,
@@ -244,6 +245,16 @@ pub(in crate::calc) fn output_reservation(
         if unreserved / max <= low_pool_threshold(env, pool, &cfg) {
             env.db.state.set_condition(&format!("Low{pool}"), true);
         }
+    }
+}
+
+/// The unreserved `pool` that modifiers read. Modifiers read negative unreserved mana as 0, and
+/// an undefined one as all the mana (`ModStore:GetStat`).
+fn stat_of_unreserved(pool: &str, max: f64, unreserved: f64) -> f64 {
+    match pool {
+        "Mana" if unreserved.is_nan() => max,
+        "Mana" => unreserved.max(0.0),
+        _ => unreserved,
     }
 }
 

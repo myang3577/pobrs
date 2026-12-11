@@ -111,3 +111,16 @@ fn a_buff_can_let_wither_affect_the_player() -> TestResult {
     assert_eq!(taken(&group(&["Aspect"]))?, 1.9);
     Ok(())
 }
+
+#[test]
+fn modifiers_read_negative_unreserved_mana_as_zero() -> TestResult {
+    let mut bundle = data()?;
+    reserve(&mut bundle, "Determination", "mana", 150.0);
+    let line = &["+1 to Armour per 1 Unreserved Maximum Mana"];
+    let nodes = [START_NODE, Node(2, "Unreserved", "notable", line)];
+    let out = eval(&bundle, &group(&["Determination"]), &nodes, &[])?;
+    // Determination reserves 71 of 47 mana.
+    assert_eq!(out.stat("ManaUnreserved"), -24.0);
+    assert_eq!(out.stat("Armour"), 100.0);
+    Ok(())
+}
