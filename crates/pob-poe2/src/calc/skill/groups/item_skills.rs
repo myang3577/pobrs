@@ -3,8 +3,11 @@
 use pob_core::build_xml::{BuildDocument, RawItem};
 use pob_data_gen::game_data::{GameDataBundle, SkillDef};
 
-use crate::calc::items::enabled_lines;
+use crate::calc::items::{enabled_lines, find_base};
 use crate::calc::setup::active_item_set;
+use crate::calc::setup::weapon_sets::DEFAULT_ATTACK_SOURCE;
+use crate::calc::skill::default_attack::{default_attack_level, weapon_attack_ids};
+use crate::item::Item;
 
 /// Slots in the order in which upstream reads the skills of their items.
 const SLOTS: [&str; 18] = [
@@ -28,6 +31,9 @@ const SLOTS: [&str; 18] = [
     "Flask 2",
 ];
 
+/// Weapon slots of each weapon set.
+const WEAPON_SLOTS: [[&str; 2]; 2] = [["Weapon 1", "Weapon 2"], ["Weapon 1 Swap", "Weapon 2 Swap"]];
+
 /// A skill that an item grants.
 pub(super) struct ItemSkill<'a> {
     pub skill: &'a SkillDef,
@@ -37,6 +43,13 @@ pub(super) struct ItemSkill<'a> {
     pub slot: &'a str,
     /// Whether supports can support the skill.
     pub supports: bool,
+}
+
+impl ItemSkill<'_> {
+    /// Whether the skill is the default attack of a weapon, which every build with the weapon has.
+    pub(super) fn is_default_attack(&self) -> bool {
+        self.source == DEFAULT_ATTACK_SOURCE
+    }
 }
 
 /// What a modifier line says about a granted skill.
@@ -155,15 +168,51 @@ fn can_grant_skills(item: &RawItem) -> bool {
     .any(|start| text.contains(start))
 }
 
+fn item_in<'a>(doc: &'a BuildDocument, slot: &str) -> Option<&'a RawItem> {
+    let set = active_item_set(doc)?;
+    let entry = set.slots.iter().find(|entry| entry.name == slot)?;
+    doc.items.iter().find(|item| item.id == entry.item_id)
+}
+
+/// Kind of the weapon in `slot` (`getCharacterMeleeSkillClass`).
+fn weapon_kind<'a>(doc: &BuildDocument, data: &'a GameDataBundle, slot: &str) -> Option<&'a str> {
+    let base = find_base(data, &Item::from_raw_item(item_in(doc, slot)?))?;
+    if base.tags.iter().any(|tag| tag == "buckler") {
+        Some("Buckler")
+    } else {
+        base.weapon.as_ref().map(|_| base.item_type.as_str())
+    }
+}
+
+/// The default attacks of the weapons of both weapon sets (`CalcSetup.lua:1896-1913`).
+pub(super) fn default_attacks<'a>(
+    doc: &BuildDocument,
+    data: &'a GameDataBundle,
+) -> Vec<ItemSkill<'a>> {
+    let mut skills = Vec::new();
+    for [main, off] in WEAPON_SLOTS {
+        let kinds = [main, off].map(|slot| weapon_kind(doc, data, slot));
+        let attacks = weapon_attack_ids(kinds[0], kinds[1]);
+        skills.extend(
+            attacks
+                .filter_map(|id| data.skill_by_id(id))
+                .map(|skill| ItemSkill {
+                    skill,
+                    level: default_attack_level(skill, doc.meta.level),
+                    source: DEFAULT_ATTACK_SOURCE.to_owned(),
+                    slot: main,
+                    supports: true,
+                }),
+        );
+    }
+    skills
+}
+
 /// The skills that the items of the active item set grant, of both weapon sets.
 pub(super) fn item_skills<'a>(doc: &BuildDocument, data: &'a GameDataBundle) -> Vec<ItemSkill<'a>> {
     let mut skills = Vec::new();
     for slot in SLOTS {
-        let item = active_item_set(doc)
-            .and_then(|set| set.slots.iter().find(|entry| entry.name == slot))
-            .and_then(|entry| doc.items.iter().find(|item| item.id == entry.item_id))
-            .filter(|item| can_grant_skills(item));
-        let Some(item) = item else {
+        let Some(item) = item_in(doc, slot).filter(|item| can_grant_skills(item)) else {
             continue;
         };
         for (skill, level, supports) in skills_of_lines(&enabled_lines(item, data), data) {

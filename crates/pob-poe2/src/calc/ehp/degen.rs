@@ -1,4 +1,5 @@
-//! Damage over time from the enemy, and the net recovery with it (`CalcDefence.lua:3987-4222`).
+//! Damage over time that the player takes, and the net recovery with it
+//! (`CalcDefence.lua:3839-4222`).
 
 use pob_core::mod_db::{ModStore, ModType};
 
@@ -113,34 +114,86 @@ fn drains(env: &Env, out: &CalcOutput, degen: &[f64; TYPE_COUNT]) -> (f64, f64, 
     total
 }
 
-/// Sets the damage over time from the enemy, whose damage of each type is `damages`, and the net
-/// recovery.
+/// Damage over time that the player takes of each type, from damage of the types of `base`.
+/// `None` for a type without damage.
+fn taken_damage(
+    env: &Env,
+    out: &CalcOutput,
+    base: &[f64; TYPE_COUNT],
+) -> [Option<f64>; TYPE_COUNT] {
+    let mut taken = [None; TYPE_COUNT];
+    for (source, value) in base.iter().enumerate().filter(|(_, value)| **value > 0.0) {
+        for (target, share) in taken_as(env, source).into_iter().enumerate() {
+            if share > 0.0 {
+                let mult = number(out, &format!("{}TakenDotMult", TYPE_NAMES[target]));
+                *taken[target].get_or_insert(0.0) += value * share * mult;
+            }
+        }
+    }
+    taken
+}
+
+/// Records `<Type><suffix>` of `taken`. Returns the damage of each type.
+fn record_types(
+    out: &mut CalcOutput,
+    taken: [Option<f64>; TYPE_COUNT],
+    suffix: &str,
+) -> [f64; TYPE_COUNT] {
+    for (name, value) in TYPE_NAMES.iter().zip(taken) {
+        if let Some(value) = value {
+            out.set(&format!("{name}{suffix}"), value);
+        }
+    }
+    taken.map(|value| value.unwrap_or(0.0))
+}
+
+/// Sets the damage over time from the modifiers of the player, and the net recovery with it.
+/// Returns the damage of each type.
+fn build_degen(env: &Env, out: &mut CalcOutput) -> [f64; TYPE_COUNT] {
+    let base = TYPE_NAMES.map(|name| {
+        let name = format!("{name}Degen");
+        env.db.sum(ModType::Base, &[&name], &cfg())
+    });
+    let taken = taken_damage(env, out, &base);
+    let degen = record_types(out, taken, "BuildDegen");
+    let total: f64 = degen.iter().sum();
+    if total == 0.0 {
+        return degen;
+    }
+    out.set("TotalBuildDegen", total);
+    let (life, mana, shield) = drains(env, out, &degen);
+    let mut net = 0.0;
+    for (resource, drain) in [
+        ("Life", life),
+        ("Mana", mana),
+        ("EnergyShield", shield),
+        ("Ward", 0.0),
+    ] {
+        let regen = number(out, &format!("{resource}RegenRecovery")) - drain;
+        out.set(&format!("Net{resource}Regen"), regen);
+        net += regen;
+    }
+    out.set("TotalNetRegen", net);
+    degen
+}
+
+/// Sets the damage over time from the modifiers of the player and from the enemy, whose damage of
+/// each type is `damages`, and the net recovery.
 pub(super) fn calculate(env: &Env, damages: &[f64; TYPE_COUNT], out: &mut CalcOutput) {
     let over_time = env.config.text("enemyDamageType") == Some("DamageOverTime");
+    let of_build = build_degen(env, out);
     let base = if over_time {
         *damages
     } else {
         ailment_damage(env, out)
     };
-    let mut degen = [0.0; TYPE_COUNT];
-    let mut takes = [false; TYPE_COUNT];
-    for (source, value) in base.iter().enumerate().filter(|(_, value)| **value > 0.0) {
-        for (target, share) in taken_as(env, source).into_iter().enumerate() {
-            if share > 0.0 {
-                let mult = number(out, &format!("{}TakenDotMult", TYPE_NAMES[target]));
-                degen[target] += value * share * mult;
-                takes[target] = true;
-            }
-        }
-    }
-    for idx in (0..TYPE_COUNT).filter(|idx| takes[*idx]) {
-        out.set(&format!("{}EnemyDegen", TYPE_NAMES[idx]), degen[idx]);
-    }
-    let total: f64 = degen.iter().sum();
-    if total == 0.0 {
+    let taken = taken_damage(env, out, &base);
+    let of_enemy = record_types(out, taken, "EnemyDegen");
+    if of_enemy.iter().sum::<f64>() == 0.0 {
         return;
     }
-    out.set("TotalDegen", total);
+    let degen: [f64; TYPE_COUNT] = std::array::from_fn(|idx| of_build[idx] + of_enemy[idx]);
+    out.set("TotalDegen", degen.iter().sum());
     let (life, mana, shield) = drains(env, out, &degen);
     let life = number(out, "LifeRegenRecovery") + number(out, "LifeRecoupRecoveryAvg")
         - life

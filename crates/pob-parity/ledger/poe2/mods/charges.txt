@@ -1,2 +1,1 @@
 poe2/mods/Quarterstaff Skills that consume Power Charges count as consuming an additional Power Charge
-poe2/mods/Take # Chaos damage per second per Endurance Charge

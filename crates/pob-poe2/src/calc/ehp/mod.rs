@@ -2,8 +2,8 @@
 
 mod avoidance;
 mod damage_chance;
+mod degen;
 mod enemy_defaults;
-mod enemy_degen;
 mod extra;
 mod hitpool;
 mod life_loss;
@@ -141,15 +141,19 @@ pub(super) struct Mitigation {
     pub max_reduction: f64,
     pub total_dr: f64,
     pub overwhelm: f64,
+    /// Flat damage taken of the type.
+    pub flat: f64,
 }
 
 impl Mitigation {
-    pub(super) fn mult_for_raw(self, raw_damage: f64) -> f64 {
+    /// Damage taken from `raw_damage` of the type (`calcs.takenHitFromDamage`).
+    pub(super) fn damage_taken(self, raw_damage: f64) -> f64 {
         let total_reduct = (armour_reduction_fractional(self.applied_armour, raw_damage)
             + self.flat_reduction)
             .min(self.max_reduction);
         let dr = (total_reduct - self.overwhelm).clamp(0.0, self.max_reduction);
-        self.resist_mult * (1.0 - dr / 100.0) * self.taken
+        let reduced = raw_damage * self.resist_mult * (1.0 - dr / 100.0);
+        ((reduced + self.flat).max(0.0) * self.taken).round()
     }
 }
 
@@ -273,6 +277,7 @@ fn mitigation_of(
         max_reduction,
         total_dr,
         overwhelm: ovw,
+        flat: taken::taken_flat(env, name),
     }
 }
 
@@ -322,6 +327,7 @@ pub(super) fn calculate(
         max_reduction: 90.0,
         total_dr: 0.0,
         overwhelm: 0.0,
+        flat: 0.0,
     }; TYPE_COUNT];
     for dst in 0..TYPE_COUNT {
         let m = mitigation_of(env, out, dst, converted[dst], overwhelm, deflect_multi);
@@ -347,7 +353,7 @@ pub(super) fn calculate(
         &taken_hits,
         (configured_not_hit, effective_deflect_multi, total_damage),
     );
-    enemy_degen::calculate(env, &damages, out);
+    degen::calculate(env, &damages, out);
 }
 
 fn enemy_accuracy(env: &Env, constants: &Poe2Constants) -> f64 {

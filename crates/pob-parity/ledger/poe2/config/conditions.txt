@@ -1,5 +1,4 @@
 poe2/config/conditionBleedAggravated
-poe2/config/conditionKilledLast3Seconds
 poe2/config/conditionKilledUniqueEnemy
 poe2/config/conditionUnravelling=Fire
 poe2/config/conditionUnravelling=Lightning

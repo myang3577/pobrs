@@ -9,16 +9,17 @@ mod tree;
 mod tree_tests;
 
 use pob_core::FullDpsSkillRow;
-use pob_core::build_xml::{BuildDocument, GemSpec, SkillGroup};
+use pob_core::build_xml::{BuildDocument, GemSpec, SkillGroup, SkillWeaponSets};
 use pob_core::mod_db::{EvalConfig, ModStore};
 use pob_data_gen::game_data::GameDataBundle;
 
-use self::item_skills::{ItemSkill, item_skills};
+use self::item_skills::{ItemSkill, default_attacks, item_skills};
 pub(in crate::calc) use self::thorns::without_unused_thorns;
 pub(in crate::calc) use self::tree::with_tree_groups;
 use super::granted_effects::active_skills;
 use super::{gem_skill, granted_skill_level};
 use crate::calc::output::GroupSpiritReservation;
+use crate::calc::setup::weapon_sets::DEFAULT_ATTACK_SOURCE;
 use crate::calc::setup::{Env, gem_stat_requirement};
 
 /// A build with the socket groups of the skills that its items grant.
@@ -100,6 +101,7 @@ impl ItemGroups {
                 legacy - usize::from(own < legacy)
             }
             (Some(index), None) | (None, Some(index)) => index,
+            (None, None) if skill.is_default_attack() => return,
             (None, None) => {
                 self.groups_mut().push(SkillGroup {
                     enabled: true,
@@ -142,10 +144,16 @@ impl ItemGroups {
         (0..self.groups().len()).find(|&index| {
             let group = &self.groups()[index];
             let level = group.gems.first().and_then(|gem| gem.level);
+            let matches = if skill.is_default_attack() {
+                let sets = group.weapon_sets;
+                sets == SkillWeaponSets::Both || sets == skill.weapon_sets()
+            } else {
+                level == Some(skill.level) || level == Some(normalized)
+            };
             group.source.is_none()
                 && !self.granted[index]
                 && skill.is_first_gem_of(group)
-                && (level == Some(skill.level) || level == Some(normalized))
+                && matches
         })
     }
 
@@ -185,12 +193,7 @@ impl ItemGroups {
     /// Removes the groups of items that no longer grant their skill.
     fn remove_stale(&mut self) {
         for index in (0..self.groups().len()).rev() {
-            let group = &self.groups()[index];
-            let of_item = group
-                .source
-                .as_deref()
-                .is_some_and(|s| s.starts_with("Item:"));
-            if of_item && !self.granted[index] {
+            if is_item_group(&self.groups()[index]) && !self.granted[index] {
                 self.remove(index, None);
             }
         }
@@ -208,6 +211,15 @@ impl ItemSkill<'_> {
         source.is_some_and(|source| source.starts_with(&self.source))
     }
 
+    /// The weapon set of the slot of the skill.
+    fn weapon_sets(&self) -> SkillWeaponSets {
+        if self.slot.ends_with("Swap") {
+            SkillWeaponSets::Set2
+        } else {
+            SkillWeaponSets::Set1
+        }
+    }
+
     /// Makes the skill the first gem of `group`.
     fn update(&self, group: &mut SkillGroup) {
         if !self.is_source_of(group) {
@@ -219,6 +231,14 @@ impl ItemSkill<'_> {
             group.gems.truncate(1);
         }
     }
+}
+
+/// Whether an item or the default attack of a weapon adds `group`.
+fn is_item_group(group: &SkillGroup) -> bool {
+    group
+        .source
+        .as_deref()
+        .is_some_and(|source| source.starts_with("Item:") || source == DEFAULT_ATTACK_SOURCE)
 }
 
 /// Makes the skill `skill_id` the first gem of `group`, with the settings of a granted skill.
@@ -272,15 +292,15 @@ pub(in crate::calc) fn with_item_groups(
     data: &GameDataBundle,
 ) -> Option<ItemGroups> {
     let set_index = active_set_index(doc)?;
-    let skills = item_skills(doc, data);
     let groups = &doc.skill_sets[set_index].groups;
-    let has_item_group = groups.iter().any(|group| {
-        group
-            .source
-            .as_deref()
-            .is_some_and(|s| s.starts_with("Item:"))
-    });
-    if skills.is_empty() && !has_item_group {
+    let mut skills = item_skills(doc, data);
+    // A build without a group for a default attack behaves the same.
+    skills.extend(
+        default_attacks(doc, data)
+            .into_iter()
+            .filter(|attack| groups.iter().any(|group| attack.is_first_gem_of(group))),
+    );
+    if skills.is_empty() && !groups.iter().any(is_item_group) {
         return None;
     }
     let mut result = ItemGroups::new(doc, set_index);

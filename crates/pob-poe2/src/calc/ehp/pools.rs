@@ -87,6 +87,9 @@ fn solve_part_max_hit(
     src_max_reduction: f64,
 ) -> (f64, bool) {
     let dr_kept = 1.0 - mit.total_dr / 100.0;
+    if convert_mult <= 0.0 && mit.flat.max(0.0) * mit.taken >= pool {
+        return (0.0, false);
+    }
     if mit.taken <= 0.0 || mit.resist_mult <= 0.0 || convert_mult <= 0.0 {
         return (f64::INFINITY, false);
     }
@@ -95,12 +98,12 @@ fn solve_part_max_hit(
             return (f64::INFINITY, false);
         }
         return (
-            (pool / convert_mult / (mit.resist_mult * dr_kept) / mit.taken).max(0.0),
+            (pool / convert_mult / (mit.resist_mult * dr_kept) - mit.flat).max(0.0) / mit.taken,
             false,
         );
     }
     let one_minus_flat_plus_ovw = 1.0 - mit.flat_reduction / 100.0 + mit.overwhelm / 100.0;
-    let hp_term = pool / mit.taken / (convert_mult * mit.resist_mult);
+    let hp_term = (pool / mit.taken - mit.flat) / (convert_mult * mit.resist_mult);
     let quad_a = ARMOUR_RATIO * convert_mult * one_minus_flat_plus_ovw;
     let quad_b = mit.applied_armour * (one_minus_flat_plus_ovw - 1.0)
         - hp_term * ARMOUR_RATIO * convert_mult;
@@ -111,7 +114,8 @@ fn solve_part_max_hit(
         let disc = (quad_b * quad_b - 4.0 * quad_a * quad_c).max(0.0).sqrt();
         (disc - quad_b) / (2.0 * quad_a)
     };
-    let no_dr_max_hit = pool / convert_mult / mit.resist_mult / mit.taken;
+    let no_dr_max_hit =
+        pool / convert_mult / mit.resist_mult / mit.taken * (1.0 - mit.flat * mit.taken / pool);
     let max_dr_kept = 1.0 - (src_max_reduction - mit.overwhelm) / 100.0;
     let max_dr_max_hit = if max_dr_kept > 0.0 {
         no_dr_max_hit / max_dr_kept
@@ -151,9 +155,8 @@ fn smoothing_step(
 ) -> (f64, f64) {
     let mut taken = [0.0; TYPE_COUNT];
     for (dst, &share) in ctx.shares.iter().enumerate() {
-        if share > 0.0 {
-            let conv = incoming * share;
-            taken[dst] = (conv * ctx.mits[dst].mult_for_raw(conv)).round();
+        if share > 0.0 || ctx.mits[dst].flat != 0.0 {
+            taken[dst] = ctx.mits[dst].damage_taken(incoming * share);
         }
     }
     let mut state = HitState::new(ctx.pools);
@@ -234,7 +237,7 @@ pub(super) fn max_hit_for_type(
     let mut part_min = f64::INFINITY;
     let mut use_smoothing = false;
     for (dst, &share) in shares.iter().enumerate() {
-        if share > 0.0 {
+        if share > 0.0 || mits[dst].flat != 0.0 {
             // An omitted TotalHitPool indicates an infinite hit pool (e.g. 100% LifeLossPrevented).
             let Some(total_hit_pool) = out.number(&format!("{}TotalHitPool", TYPE_NAMES[dst]))
             else {

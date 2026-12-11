@@ -2,5 +2,4 @@ poe2/mods/#% increased Damage with Crossbows for each type of Ammunition fired i
 poe2/mods/Adds # to # Lightning Damage to Spells while Unarmed
 poe2/mods/Attacks with this Weapon gain #% of Physical damage as Extra damage of each Element
 poe2/mods/No Physical Damage
-poe2/mods/You take # Chaos Damage per second for # seconds on Kill
 poe2/mods/Your Hits inflict Decay, dealing # Chaos Damage per second for # seconds

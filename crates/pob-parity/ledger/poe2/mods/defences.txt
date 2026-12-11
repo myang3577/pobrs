@@ -1,12 +1,4 @@
-poe2/mods/# Chaos Damage taken per second
 poe2/mods/#% increased Armour, Evasion and Energy Shield while wielding a Quarterstaff
 poe2/mods/#% increased Spell Damage taken when on Low Mana
-poe2/mods/#% of Maximum Life taken as Chaos Damage per second
-poe2/mods/+# Physical Damage taken from Attack Hits
-poe2/mods/-# Chaos Damage taken
-poe2/mods/-# Fire Damage taken from Hits
-poe2/mods/-# Physical Damage taken from Attack Hits
-poe2/mods/-# Physical Damage taken from Hits
-poe2/mods/-# Physical damage taken from Projectile Attacks
 poe2/mods/Can't use Body Armour
 poe2/mods/Grants Skill: Sorcery Ward

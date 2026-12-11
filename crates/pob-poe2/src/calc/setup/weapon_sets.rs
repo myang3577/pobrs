@@ -12,7 +12,7 @@ use crate::calc::skill::{self, MainSkill};
 use crate::calc::{Poe2GameData, offence};
 
 /// Source of the group of a weapon's default attack.
-const DEFAULT_ATTACK_SOURCE: &str = "Default Attack";
+pub(in crate::calc) const DEFAULT_ATTACK_SOURCE: &str = "Default Attack";
 
 /// One of the two weapon sets.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

@@ -1,3 +1,0 @@
-poe2/skills/active/Spear Stab (PlayerDefaultSpear)
-poe2/skills/active/Spear Throw
-poe2/skills/active/Spear Throw stat set 2
