@@ -32,6 +32,7 @@ fn minion_data(increased_damage: f64) -> Value {
         }),
     );
     summon["minion_list"] = json!(["TestZapper"]);
+    summon["minion_skill_types"] = json!(["Attack", "Melee"]);
     let zap = skill_def(
         "TestZap",
         Some(1.0),
@@ -50,7 +51,7 @@ fn minion_data(increased_damage: f64) -> Value {
         "skills": [fire_spell("CastTest", 10.0, 10.0), support, summon, zap],
         "gems": gems,
         "minions": { "TestZapper": {
-            "fire_resist": 0, "cold_resist": 0, "lightning_resist": 0, "chaos_resist": 0, "hostile": false, "monster_tags": [],
+            "fire_resist": 0, "cold_resist": 0, "lightning_resist": 0, "chaos_resist": 0, "hostile": false,
             "name": "Test Zapper", "life": 1.0, "damage": 2.0, "damage_spread": 0.5,
             "attack_time": 1.0, "base_damage_ignores_attack_speed": true,
             "skill_list": ["TestZap"]

@@ -3,7 +3,7 @@ use std::fmt::Write;
 use pob_core::build_xml::{BuildDocument, GemSpec};
 use pob_core::mod_db::ModValue;
 
-use super::supports::add_corruption_mods;
+use super::supports::{add_corruption_mods, support_candidates};
 use super::{SkillSetup, without_granted_corruption};
 use crate::calc::skill::instance_stats;
 
@@ -80,7 +80,15 @@ fn alt_quality_stats_join_the_quality_stats_of_the_skill() -> Result<(), String>
         .map_err(|e| e.to_string())?;
     let skill = &data.skills[0];
     let stats = |include_alt_quality: bool| {
-        instance_stats(skill, &skill.stat_sets[0], 1, 20, include_alt_quality, 1.0)
+        instance_stats(
+            skill,
+            &skill.stat_sets[0],
+            1,
+            20,
+            include_alt_quality,
+            1.0,
+            None,
+        )
     };
     let plain = stats(false);
     assert_eq!(plain.get("skill_detonation_time_+%"), None);
@@ -102,7 +110,7 @@ fn compatibility_data() -> Result<pob_data_gen::game_data::GameDataBundle, Strin
         &'static [&'static str],
         &'static [&'static str],
     );
-    let rows: [Row; 10] = [
+    let rows: [Row; 11] = [
         ("Strike", false, &["Attack", "Melee"], &[], &[], &[]),
         ("Spark", false, &["Spell"], &[], &[], &[]),
         (
@@ -134,6 +142,7 @@ fn compatibility_data() -> Result<pob_data_gen::game_data::GameDataBundle, Strin
             &[],
         ),
         ("BoneSupport", true, &[], &["Melee"], &[], &[]),
+        ("ClumsySupport", true, &[], &["Melee"], &[], &["Attack"]),
     ];
     let mut skills = Vec::new();
     let mut gems = Vec::new();
@@ -151,6 +160,10 @@ fn compatibility_data() -> Result<pob_data_gen::game_data::GameDataBundle, Strin
         skill["is_support"] = is_support.into();
         if id == "SkeletonArmy" {
             skill["minion_list"] = serde_json::json!(["Skeleton"]);
+            skill["minion_skill_types"] = serde_json::json!(["Attack", "Melee"]);
+        }
+        if id == "ClumsySupport" {
+            skill["ignore_minion_types"] = serde_json::json!(true);
         }
         if id != "SkeletonHit" {
             gems.push(serde_json::json!({
@@ -164,7 +177,7 @@ fn compatibility_data() -> Result<pob_data_gen::game_data::GameDataBundle, Strin
     }
     serde_json::from_value(pob_fixtures::complete_game_data(serde_json::json!({
         "game": "poe2", "upstream_commit": "t", "bases": [], "gems": gems, "skills": skills,
-        "minions": {"Skeleton": {"fire_resist": 0, "cold_resist": 0, "lightning_resist": 0, "chaos_resist": 0, "damage_spread": 0, "base_damage_ignores_attack_speed": false, "hostile": false, "monster_tags": [], "name": "Skeleton", "life": 1.0, "damage": 1.0,
+        "minions": {"Skeleton": {"fire_resist": 0, "cold_resist": 0, "lightning_resist": 0, "chaos_resist": 0, "damage_spread": 0, "base_damage_ignores_attack_speed": false, "hostile": false, "name": "Skeleton", "life": 1.0, "damage": 1.0,
                                  "attack_time": 1.0, "skill_list": ["SkeletonHit"]}},
     })))
     .map_err(|e| e.to_string())
@@ -222,9 +235,83 @@ fn linked_supports_add_skill_types_before_the_check() -> Result<(), String> {
 }
 
 #[test]
+fn a_type_that_a_support_adds_can_exclude_another_support() -> Result<(), String> {
+    // Arc supports Spark until Ballista makes it a totem skill.
+    let data = compatibility_data()?;
+    let mut gems = ["Spark", "ArcSupport", "BallistaSupport"].map(|name| GemSpec {
+        name_spec: name.to_owned(),
+        skill_id: Some(name.to_owned()),
+        ..gem(false, 0)
+    });
+    let linked = |gems: &[GemSpec]| -> Vec<String> {
+        let mut types = ["Spell".to_owned()].into();
+        let spark = &data.skills[1];
+        super::link_supports(gems, &data, spark, &mut types)
+            .into_iter()
+            .map(|(support, _)| support.id.clone())
+            .collect()
+    };
+    assert_eq!(linked(&gems), ["BallistaSupport"]);
+    gems[2].enabled = false;
+    assert_eq!(linked(&gems), ["ArcSupport"]);
+    Ok(())
+}
+
+#[test]
+fn one_support_of_a_family_applies_to_a_group() -> Result<(), String> {
+    let mut data = compatibility_data()?;
+    for skill in &mut data.skills {
+        skill.gem_families = match skill.id.as_str() {
+            "ArcSupport" => vec!["Arc".to_owned()],
+            "BoneSupport" => vec!["Bone".to_owned()],
+            "BruteSupport" => vec!["Arc".to_owned(), "Bone".to_owned()],
+            _ => Vec::new(),
+        };
+    }
+    let linked = |supports: &[(&str, u32)]| -> Vec<(String, Option<u32>)> {
+        let gems: Vec<GemSpec> = supports
+            .iter()
+            .map(|(name, level)| GemSpec {
+                skill_id: Some((*name).to_owned()),
+                level: Some(*level),
+                ..gem(false, 0)
+            })
+            .collect();
+        support_candidates(&gems, &data)
+            .into_iter()
+            .map(|(support, gem)| (support.id.clone(), gem.level))
+            .collect()
+    };
+    let expected = |supports: &[(&str, u32)]| -> Vec<(String, Option<u32>)> {
+        let entry = |(id, level): &(&str, u32)| ((*id).to_owned(), Some(*level));
+        supports.iter().map(entry).collect()
+    };
+    // The later support of a family replaces the earlier one, whatever its level is.
+    let later = [
+        ("BallistaSupport", 1),
+        ("ArcSupport", 9),
+        ("BruteSupport", 1),
+    ];
+    assert_eq!(
+        linked(&later),
+        expected(&[("BallistaSupport", 1), ("BruteSupport", 1)])
+    );
+    // A support that replaces two supports applies twice.
+    let both = [("ArcSupport", 1), ("BoneSupport", 1), ("BruteSupport", 1)];
+    assert_eq!(
+        linked(&both),
+        expected(&[("BruteSupport", 1), ("BruteSupport", 1)])
+    );
+    // Of equal supports, the one with the highest level applies.
+    let equal = [("ArcSupport", 1), ("ArcSupport", 3), ("ArcSupport", 2)];
+    assert_eq!(linked(&equal), expected(&[("ArcSupport", 3)]));
+    Ok(())
+}
+
+#[test]
 fn minion_skills_match_requirements_and_summon_exclusions() -> Result<(), String> {
-    // The skeleton attack meets the melee requirement. The summoning skill has the `Minion`
-    // type, which Brute excludes.
+    // The skeleton attack meets the melee requirement, which Clumsy does not match with minion
+    // skill types. The summoning skill has the `Minion` type, which Brute excludes.
     assert_eq!(compatible_with(&["SkeletonArmy"], 0)?, ["BoneSupport"]);
     Ok(())
 }

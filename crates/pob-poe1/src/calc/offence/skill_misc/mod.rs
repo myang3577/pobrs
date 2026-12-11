@@ -422,6 +422,12 @@ fn calculate_burst(
     out.set_flag("ShowBurst", hits > 1.0);
 }
 
+fn set_minions_per_cast(db: &dyn ModStore, cfg: &EvalConfig, out: &mut Poe1CalcOutput) {
+    let count = value(db, cfg, "MinionPerCastCount").floor();
+    let count = if count == 0.0 { 1.0 } else { count };
+    out.set("SummonedMinionsPerCast", count);
+}
+
 /// Sets burst, warcry, projectile/range, aura/reservation, duration, and limit stats.
 pub(super) fn calculate(
     env: &Env<'_>,
@@ -433,11 +439,7 @@ pub(super) fn calculate(
 ) {
     calculate_burst(skill, db, cfg, last_average, out);
     if skill.summons_minions(env) {
-        let count = value(db, cfg, "MinionPerCastCount").floor();
-        out.set(
-            "SummonedMinionsPerCast",
-            if count == 0.0 { 1.0 } else { count },
-        );
+        set_minions_per_cast(db, cfg, out);
     }
     self_hit::calculate(db, out);
     out.set("ReservationDpsMultiplier", 1.0);

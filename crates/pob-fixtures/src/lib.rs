@@ -129,7 +129,7 @@ pub fn poe2_constants_with(overrides: Value) -> Result<Poe2Constants, serde_json
 
 /// Adds a table to the game data JSON `tables` for each table that it lacks: the Legion table with
 /// one passive, the `PoE` 1 tattoos with one entry, and the other tables empty. Also completes the
-/// skills and the minions.
+/// gems, the skills, and the minions.
 #[must_use]
 pub fn complete_game_data(tables: Value) -> Value {
     let mut data = json!({
@@ -154,34 +154,51 @@ pub fn complete_game_data(tables: Value) -> Value {
     if let (Value::Object(data), Value::Object(tables)) = (&mut data, tables) {
         data.extend(tables);
     }
+    for gem in data["gems"].as_array_mut().into_iter().flatten() {
+        add_defaults(gem, json!({"granted_effect_display_order": []}));
+    }
     for skill in data["skills"].as_array_mut().into_iter().flatten() {
         *skill = complete_skill(skill.take());
     }
+    let is_poe2 = data["game"] == "poe2";
     for (_, minion) in data["minions"].as_object_mut().into_iter().flatten() {
-        let given = std::mem::replace(minion, json!({"monster_tags": []}));
-        merge(minion, given);
+        complete_minion(minion, is_poe2);
     }
     data
+}
+
+/// Adds the fields of `defaults` that `object` lacks.
+fn add_defaults(object: &mut Value, defaults: Value) {
+    let given = std::mem::replace(object, defaults);
+    merge(object, given);
+}
+
+/// Adds the tags of a monster to the minion JSON `minion`, and in `PoE` 2 the stats of a spectre
+/// and of a companion.
+fn complete_minion(minion: &mut Value, is_poe2: bool) {
+    add_defaults(minion, json!({"monster_tags": []}));
+    if !is_poe2 {
+        return;
+    }
+    let defaults = json!({"spectre_reservation": 0, "companion": {"fire_resist": 0,
+        "cold_resist": 0, "lightning_resist": 0, "chaos_resist": 0, "reservation": 0}});
+    add_defaults(minion, defaults);
 }
 
 /// Adds the fields that the skill JSON `skill` lacks, with the values of a skill that does not use
 /// them.
 #[must_use]
 pub fn complete_skill(mut skill: Value) -> Value {
-    let add = |object: &mut Value, defaults: Value| {
-        let given = std::mem::replace(object, defaults);
-        merge(object, given);
-    };
     let levels = skill.get_mut("levels").and_then(Value::as_array_mut);
     for level in levels.into_iter().flatten() {
         let defaults = json!({"vaal_stored_uses": null, "soul_prevention_duration": null});
-        add(level, defaults);
+        add_defaults(level, defaults);
     }
     let defaults = json!({"add_flags": [], "weapon_types": [], "minion_skill_types": [],
-        "ignore_minion_types": false, "cannot_be_supported": false, "parts": [],
-        "minion_uses": [], "minion_item_source": "player", "add_minion_list": [],
-        "supported_actor": "any"});
-    add(&mut skill, defaults);
+        "ignore_minion_types": false, "cannot_be_supported": false, "parts": [], "side_bar": "show",
+        "gem_families": [], "minion_uses": [], "minion_item_source": "player",
+        "add_minion_list": [], "supported_actor": "any"});
+    add_defaults(&mut skill, defaults);
     skill
 }
 

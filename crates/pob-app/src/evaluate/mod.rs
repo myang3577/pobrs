@@ -6,6 +6,7 @@ mod allocation_tests;
 mod auto_level;
 #[cfg(test)]
 mod tree_version_tests;
+mod weapon_sets;
 
 use std::borrow::Cow;
 use std::collections::BTreeMap;
@@ -23,6 +24,7 @@ use serde::{Deserialize, Serialize};
 
 pub use allocation::{AllocationCounts, WeaponSetPointCounts, allocation_counts};
 pub(crate) use auto_level::evaluate_with_auto_level;
+pub use weapon_sets::{FixedWeaponSets, GroupWeaponSets, skill_group_weapon_sets};
 
 use crate::{AppError, GameBundle, group_active_skill_options};
 

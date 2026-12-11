@@ -194,3 +194,18 @@ fn duplicate_totem_auras_do_not_stack() -> Result<(), String> {
     assert_eq!(totem - totem_base, 20.0);
     Ok(())
 }
+
+#[test]
+fn auras_for_allies_also_affect_the_totems_of_the_main_skill() -> Result<(), String> {
+    let resist = |line: &str| -> Result<f64, String> {
+        let config = format!(r#"<Input name="customMods" string="{line}"/>"#);
+        let slot = gem_slot("TotemSkill", false);
+        let skills = json!([totem_skill(2.0)]);
+        let out = eval_build(&skills, &json!([]), "", &slot, &config)?;
+        num(&out, "TotemFireResistTotal")
+    };
+    let aura = "You and Allies in your Presence have +10% to all Elemental Resistances";
+    assert_eq!(resist(aura)? - resist("")?, 10.0);
+    assert_eq!(resist("+10% to all Elemental Resistances")?, resist("")?);
+    Ok(())
+}

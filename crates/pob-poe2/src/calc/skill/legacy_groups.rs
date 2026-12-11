@@ -4,6 +4,7 @@ use pob_core::FullDpsSkillRow;
 use pob_core::build_xml::{BuildDocument, GemSpec, SkillGroup};
 use pob_data_gen::game_data::GameDataBundle;
 
+use super::granted_effects::active_skills;
 use crate::calc::output::GroupSpiritReservation;
 
 pub(in crate::calc) struct AdoptedLegacyGroups {
@@ -14,7 +15,7 @@ pub(in crate::calc) struct AdoptedLegacyGroups {
 
 impl AdoptedLegacyGroups {
     /// Returns the resulting index and whether this group merged into another group.
-    pub(super) fn map_group_index(&self, original_index: usize) -> (usize, bool) {
+    pub(in crate::calc) fn map_group_index(&self, original_index: usize) -> (usize, bool) {
         let index = self.group_indices[original_index];
         (index, self.original_indices[index] != original_index)
     }
@@ -167,50 +168,40 @@ fn same_granted_gem(existing: &GemSpec, gem: &GemSpec) -> bool {
         || (gem.gem_id.is_none() && gem.skill_id.is_none() && existing.name_spec == gem.name_spec)
 }
 
-fn is_enabled_active_gem(gem: &GemSpec, data: &GameDataBundle) -> bool {
-    gem.enabled && super::gem_skill(data, gem).is_some_and(|skill| !skill.is_support)
-}
-
-/// Gem index selected by `group.main_active_skill`, matching `find_main_skill` clamping.
-fn selected_active_gem_index(group: &SkillGroup, data: &GameDataBundle) -> Option<usize> {
-    let active_indices: Vec<usize> = group
-        .gems
-        .iter()
-        .enumerate()
-        .filter_map(|(index, gem)| is_enabled_active_gem(gem, data).then_some(index))
+/// Gem index and id of the active skill that `group.main_active_skill` selects, matching the
+/// `find_main_skill` clamping.
+fn selected_active_skill<'a>(
+    group: &'a SkillGroup,
+    data: &'a GameDataBundle,
+) -> Option<(usize, &'a str)> {
+    let actives: Vec<(usize, &str)> = active_skills(&group.gems, data)
+        .map(|(index, main)| (index, main.skill.id.as_str()))
         .collect();
-    if active_indices.is_empty() {
-        return None;
-    }
     let pick = usize::try_from(group.main_active_skill)
         .ok()
         .unwrap_or(1)
         .saturating_sub(1)
-        .min(active_indices.len() - 1);
-    Some(active_indices[pick])
+        .min(actives.len().checked_sub(1)?);
+    Some(actives[pick])
 }
 
-/// 1-based active-skill position of `gem_index` in `group`.
+/// 1-based position of the active skill that the gem at `gem_index` grants.
 fn active_skill_position(
     group: &SkillGroup,
-    gem_index: usize,
+    (gem_index, skill_id): (usize, &str),
     data: &GameDataBundle,
 ) -> Option<u32> {
-    let position = group
-        .gems
-        .iter()
-        .enumerate()
-        .filter(|(_, gem)| is_enabled_active_gem(gem, data))
-        .position(|(index, _)| index == gem_index)?;
+    let position = active_skills(&group.gems, data)
+        .position(|(index, main)| index == gem_index && main.skill.id == skill_id)?;
     u32::try_from(position + 1).ok()
 }
 
-/// Selects the gem of `granted` at `selected_index` in the merged group `legacy`. Returns the
-/// index of that gem in `legacy`.
+/// Selects the active skill `skill_id` of the gem of `granted` at `selected_index` in the merged
+/// group `legacy`. Returns the index of that gem in `legacy`.
 fn preserve_granted_selection(
     legacy: &mut SkillGroup,
     granted: &SkillGroup,
-    selected_index: usize,
+    (selected_index, skill_id): (usize, &str),
     data: &GameDataBundle,
 ) -> Option<usize> {
     let source_gem = granted.gems.get(selected_index)?;
@@ -227,7 +218,7 @@ fn preserve_granted_selection(
     if source_gem.skill_part.is_some() {
         dest_gem.skill_part = source_gem.skill_part;
     }
-    if let Some(position) = active_skill_position(legacy, dest_index, data) {
+    if let Some(position) = active_skill_position(legacy, (dest_index, skill_id), data) {
         legacy.main_active_skill = position;
     }
     Some(dest_index)
@@ -275,7 +266,7 @@ pub fn apply_adopted_group_target(doc: &mut BuildDocument, data: &GameDataBundle
     let legacy_index = adopted.original_indices[merged_index];
     let granted = &doc.skill_sets[set_index].groups[target];
     let mut merged = adopted.doc.skill_sets[set_index].groups[merged_index].clone();
-    let Some(dest_index) = selected_active_gem_index(granted, data)
+    let Some(dest_index) = selected_active_skill(granted, data)
         .and_then(|selected| preserve_granted_selection(&mut merged, granted, selected, data))
     else {
         return;

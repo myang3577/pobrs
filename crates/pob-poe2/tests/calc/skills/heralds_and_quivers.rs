@@ -16,14 +16,16 @@ fn base(name: &str, item_type: &str) -> Value {
 }
 
 fn herald() -> Value {
-    skill_with_stat_map(
+    let mut herald = skill_with_stat_map(
         "HeraldOfThunderPlayer",
         None,
         &["Buff", "Attack", "Herald", "Area", "Lightning"],
         &["attack", "area"],
         &json!([{ "key": "radius_stat", "value": 20.0 }]),
         &json!({ "radius_stat": map_entry("SkillData", "LIST", Some("radius"), 0) }),
-    )
+    );
+    herald["weapon_types"] = json!(["Bow", "Spear"]);
+    herald
 }
 
 fn herald_radius(weapon_base: &str, item_type: &str) -> Result<Option<f64>, String> {

@@ -1,8 +1,10 @@
 //! Character setup (`CalcSetup.lua` upstream): class, level, base constants, and active sets.
 
+pub(super) mod weapon_sets;
+
 use std::collections::{BTreeMap, BTreeSet};
 
-use pob_core::build_xml::{BuildDocument, ConfigSet, ItemSet};
+use pob_core::build_xml::{BuildDocument, ConfigSet, ItemSet, SkillGroup};
 use pob_core::mod_db::{
     EvalConfig, Mod, ModDB, ModFlags, ModStore, ModTag, ModType, MultiplierTag, PercentStatTag,
 };
@@ -16,6 +18,7 @@ use super::config::ConfigView;
 use super::items::{self, Gear};
 use super::offence::Warcries;
 use super::skill;
+use super::skill::minions::{MinionBuff, RaisedMinions};
 use super::{MAX_LEVEL, config, tree};
 use crate::mod_parser::{ParseResult, parse_mod_with_source};
 
@@ -85,6 +88,12 @@ pub(super) struct Env<'a> {
     pub warcries: Warcries,
     /// Highest limit of each minion type that an enabled skill summons.
     pub minion_limits: BTreeMap<String, f64>,
+    /// Whether the actor is a minion.
+    pub is_minion: bool,
+    /// Minion types of the spectres and of the tamed beasts of the build.
+    pub raised_minions: RaisedMinions,
+    /// Buffs that the skills of the player give to a minion.
+    pub minion_buffs: Vec<MinionBuff>,
     /// Messages about unusable input.
     pub warnings: Vec<String>,
     /// Passive tree class id, which selects the unarmed weapon data.
@@ -96,6 +105,8 @@ pub(super) struct Env<'a> {
     pub(super) misc: Poe2MiscConstants,
     /// `data.gameConstants` constants.
     pub(super) game_constants: Poe2GameConstants,
+    /// The environment of the other weapon set, when a skill group uses that set.
+    pub(super) other_set: Option<Box<Env<'static>>>,
 }
 
 impl Env<'_> {
@@ -116,12 +127,24 @@ impl Env<'_> {
             support_gem_reqs: [0.0; 3],
             warcries: Warcries::default(),
             minion_limits: BTreeMap::new(),
+            is_minion: false,
+            raised_minions: RaisedMinions::default(),
+            minion_buffs: Vec::new(),
             warnings: Vec::new(),
             class_id: None,
             loot_rarity_inc: 0.0,
             misc: constants.misc,
             game_constants: constants.game_constants,
+            other_set: None,
         }
+    }
+
+    /// The environment of the weapon set that `group` uses.
+    pub(super) fn of_group(&self, doc: &BuildDocument, group: &SkillGroup) -> &Env<'_> {
+        self.other_set
+            .as_deref()
+            .filter(|_| !weapon_sets::in_use(doc, group))
+            .unwrap_or(self)
     }
 
     /// Returns a child `ModDB` that resolves `actor = "enemy"` against `self.enemy_db`.
@@ -174,6 +197,7 @@ pub(super) fn build_env(
         level,
         enemy_level: level.min(85),
         config: view,
+        raised_minions: RaisedMinions::new(&doc.meta),
         ..Env::new(constants)
     };
     register_high_precision_mods(&constants.high_precision_mods, &mut env.db.state);
@@ -184,6 +208,9 @@ pub(super) fn build_env(
             .push("class not found in the passive tree".to_owned());
     }
     seed_base(&mut env, class, constants);
+    let second_set = active_item_set(doc).is_some_and(|set| set.use_second_weapon_set);
+    let weapon_set = format!("Condition:WeaponSet{}", if second_set { 2 } else { 1 });
+    env.db.add_mod(Mod::flag(&weapon_set));
     tree::apply_tree(&mut env, doc, tree_data, data);
     // The items read the flags of these modifiers.
     config::apply_custom_mods(&mut env);
@@ -198,7 +225,7 @@ pub(super) fn build_env(
         env.db.state.set_condition("HollowPalm", true);
     }
     apply_gem_info(&mut env, doc, data);
-    items::apply_quiver_bonus(&mut env);
+    items::apply_bonus_effects(&mut env);
     env
 }
 
@@ -251,7 +278,7 @@ fn collect_gem_req(
 fn record_group_gems(
     env: &mut Env,
     data: &GameDataBundle,
-    group: &pob_core::build_xml::SkillGroup,
+    group: &SkillGroup,
     counts: &mut [u32; 3],
     motes: &mut [u32; 3],
 ) {
@@ -294,9 +321,8 @@ fn fired_skill_types(doc: &BuildDocument, data: &GameDataBundle) -> [f64; 2] {
     let main_idx = usize::try_from(doc.meta.main_socket_group)
         .ok()
         .and_then(|v| v.checked_sub(1));
-    let active = skill::active_groups(doc);
     for (idx, group) in set.groups.iter().enumerate() {
-        if Some(idx) != main_idx && !active.iter().any(|g| std::ptr::eq(*g, group)) {
+        if Some(idx) != main_idx && !group.enabled {
             continue;
         }
         for entry in skill::group_active_skills(group, data) {
@@ -406,17 +432,10 @@ fn per_level(name: &str, value: f64, offset: f64) -> Mod {
     }))
 }
 
-/// Presence and surrounded radii and the trap and mine limits of a new character.
-fn radius_and_limit_mods(env: &Env, constants: &Poe2Constants) -> Vec<Mod> {
+/// Trap and mine limits of a new character.
+fn trap_and_mine_limit_mods(constants: &Poe2Constants) -> Vec<Mod> {
     let character = &constants.character;
     vec![
-        base("PresenceRadius", character.base_presence_radius),
-        base("SurroundedRadius", env.misc.surrounded_radius_base),
-        base(
-            "SurroundedMinimum",
-            env.game_constants
-                .base_required_enemies_to_be_considered_surrounded,
-        ),
         base("ActiveTrapLimit", character.base_number_of_traps_allowed),
         base(
             "ActiveMineLimit",
@@ -482,36 +501,15 @@ fn tailwind_mods() -> Vec<Mod> {
     ]
 }
 
-/// Seeds the database with the constants of a new character (`calcs.initModDB` and
-/// `calcs.buildOutput` upstream).
-fn seed_base(env: &mut Env, class: Option<&TreeClass>, constants: &Poe2Constants) {
-    let level = f64::from(env.level);
-    env.db.state.set_multiplier("Level", level);
-    let (str_, dex, int) = class.map_or((0, 0, 0), |c| (c.base_str, c.base_dex, c.base_int));
-    let penalty = env
-        .config
-        .number("resistancePenalty")
-        .unwrap_or(DEFAULT_RESIST_PENALTY);
+/// Constants that the player and the minions have (`calcs.initModDB` upstream).
+pub(super) fn actor_base_mods(env: &Env, constants: &Poe2Constants) -> Vec<Mod> {
     let character = &constants.character;
     let mut mods = vec![
-        base("Str", f64::from(str_)),
-        base("Dex", f64::from(dex)),
-        base("Int", f64::from(int)),
-        per_level("Life", LIFE_PER_LEVEL, LIFE_BASE),
-        per_level("Mana", MANA_PER_LEVEL, MANA_BASE),
-        base("Spirit", 0.0),
-        base("Evasion", BASE_EVASION),
-        per_level("Accuracy", ACCURACY_PER_LEVEL, -ACCURACY_PER_LEVEL),
-        base("CritMultiplier", BASE_CRIT_BONUS),
         base("CritChanceCap", CRIT_CHANCE_CAP),
-        base("ChaosResist", 0.0),
         base("BaseBlockChanceMax", BASE_MAX_BLOCK),
         base("BaseSpellBlockChanceMax", BASE_MAX_BLOCK),
-        base("EnemyCurseLimit", 1.0),
-        base("EnemyMarkLimit", 1.0),
         base("ShockStacksMax", 1.0),
         base("ChillStacksMax", 1.0),
-        base("CharmLimit", 0.0),
         base("ChargeDuration", 15.0),
         base("InspirationChargesMax", 5.0),
         base("BloodChargesMax", 5.0),
@@ -525,20 +523,59 @@ fn seed_base(env: &mut Env, class: Option<&TreeClass>, constants: &Poe2Constants
         base("EnduranceChargesMax", character.max_endurance_charges),
         base("MaximumRage", env.game_constants.base_maximum_rage),
         base("WarcryCastTime", 0.8),
-        base(
-            "WardRegenPercent",
-            env.game_constants.base_ward_regeneration_percent_per_minute / 60.0,
-        ),
         Mod::flag("ColdCannotHeavyStun").with_source("Base"),
         Mod::flag("Onslaught")
             .with_source("Base")
             .with_tag(ModTag::condition("Onslaught")),
-        Mod::number("MovementSpeed", ModType::Inc, 50.0)
-            .with_source("Base")
-            .with_tag(ModTag::condition("Sprinting")),
         Mod::flag("UnholyMight")
             .with_source("Base")
             .with_tag(ModTag::condition("UnholyMight")),
+        base("PresenceRadius", character.base_presence_radius),
+        base("SurroundedRadius", env.misc.surrounded_radius_base),
+        base(
+            "SurroundedMinimum",
+            env.game_constants
+                .base_required_enemies_to_be_considered_surrounded,
+        ),
+    ];
+    for kind in ["Fire", "Cold", "Lightning", "Chaos"] {
+        mods.push(base(&format!("{kind}ResistMax"), BASE_MAX_RESIST));
+        mods.push(base(&format!("Totem{kind}ResistMax"), BASE_MAX_RESIST));
+    }
+    mods
+}
+
+/// Seeds the database with the constants of a new character (`calcs.initModDB` and
+/// `calcs.buildOutput` upstream).
+fn seed_base(env: &mut Env, class: Option<&TreeClass>, constants: &Poe2Constants) {
+    let level = f64::from(env.level);
+    env.db.state.set_multiplier("Level", level);
+    let (str_, dex, int) = class.map_or((0, 0, 0), |c| (c.base_str, c.base_dex, c.base_int));
+    let penalty = env
+        .config
+        .number("resistancePenalty")
+        .unwrap_or(DEFAULT_RESIST_PENALTY);
+    let mut mods = vec![
+        base("Str", f64::from(str_)),
+        base("Dex", f64::from(dex)),
+        base("Int", f64::from(int)),
+        per_level("Life", LIFE_PER_LEVEL, LIFE_BASE),
+        per_level("Mana", MANA_PER_LEVEL, MANA_BASE),
+        base("Spirit", 0.0),
+        base("Evasion", BASE_EVASION),
+        per_level("Accuracy", ACCURACY_PER_LEVEL, -ACCURACY_PER_LEVEL),
+        base("CritMultiplier", BASE_CRIT_BONUS),
+        base("ChaosResist", 0.0),
+        base("EnemyCurseLimit", 1.0),
+        base("EnemyMarkLimit", 1.0),
+        base("CharmLimit", 0.0),
+        base(
+            "WardRegenPercent",
+            env.game_constants.base_ward_regeneration_percent_per_minute / 60.0,
+        ),
+        Mod::number("MovementSpeed", ModType::Inc, 50.0)
+            .with_source("Base")
+            .with_tag(ModTag::condition("Sprinting")),
         base("ManaRegen", MANA_REGEN_BASE)
             .with_tag(ModTag::PerStat(pob_core::mod_db::PerStatTag {
                 stat: "Mana".to_owned(),
@@ -547,15 +584,13 @@ fn seed_base(env: &mut Env, class: Option<&TreeClass>, constants: &Poe2Constants
             }))
             .with_tag(ModTag::not_condition("NoInherentManaRegen")),
     ];
-    mods.extend(radius_and_limit_mods(env, constants));
+    mods.extend(actor_base_mods(env, constants));
+    mods.extend(trap_and_mine_limit_mods(constants));
     mods.extend(tailwind_mods());
+    mods.extend(super::offence::ancestral_boost_mods());
     mods.extend(combat_constant_mods(constants));
     for element in ["Fire", "Cold", "Lightning"] {
         mods.push(base(&format!("{element}Resist"), penalty));
-    }
-    for kind in ["Fire", "Cold", "Lightning", "Chaos"] {
-        mods.push(base(&format!("{kind}ResistMax"), BASE_MAX_RESIST));
-        mods.push(base(&format!("Totem{kind}ResistMax"), BASE_MAX_RESIST));
     }
     env.db.add_list(&mods);
 }

@@ -84,7 +84,7 @@ impl<'a> Minion<'a> {
         set_weapon_conditions(&mut db, &items);
         let mut weapon = items.weapon;
         inherit_crit_chance(env, &db, &mut weapon);
-        let skills = summon.minion_skills(env, &kind, source);
+        let skills = MainSkill::minion_skills(env, &kind, source);
         let uses = |skill| summon.used_by_minion(env, skill, &kind, source, level, weapon.clone());
         let skill = uses(summon.chosen_minion_skill(&skills)?);
         let casts = skills

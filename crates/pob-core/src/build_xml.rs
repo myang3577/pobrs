@@ -247,6 +247,44 @@ pub struct SkillSet {
     pub unmodelled: Unmodelled,
 }
 
+/// The weapon sets that a skill group uses (`set1` and `set2`). `PoE` 2 only.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SkillWeaponSets {
+    /// The weapon set that the item set selects.
+    #[default]
+    Both,
+    /// Weapon set 1.
+    Set1,
+    /// Weapon set 2.
+    Set2,
+}
+
+impl SkillWeaponSets {
+    /// Returns the choice of `set1` and `set2`. A group always uses at least one set, so neither
+    /// set is the same as both.
+    #[must_use]
+    pub const fn from_flags(set1: bool, set2: bool) -> Self {
+        match (set1, set2) {
+            (true, false) => Self::Set1,
+            (false, true) => Self::Set2,
+            _ => Self::Both,
+        }
+    }
+
+    /// Returns whether the group can use weapon set 1.
+    #[must_use]
+    pub const fn set1(self) -> bool {
+        !matches!(self, Self::Set2)
+    }
+
+    /// Returns whether the group can use weapon set 2.
+    #[must_use]
+    pub const fn set2(self) -> bool {
+        !matches!(self, Self::Set1)
+    }
+}
+
 /// A `<Skill>` socket group.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SkillGroup {
@@ -268,6 +306,8 @@ pub struct SkillGroup {
     /// Socket-group skill count override (`groupCount`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub group_count: Option<u32>,
+    /// Weapon sets that the group uses. `PoE` 2 only.
+    pub weapon_sets: SkillWeaponSets,
     /// Gems in file order.
     pub gems: Vec<GemSpec>,
     /// XML data of the element that the model does not read.
@@ -372,7 +412,7 @@ pub struct ModRange {
 }
 
 /// An `<ItemSet>`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ItemSet {
     /// Item set ID.
     pub id: u32,

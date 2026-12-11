@@ -4,6 +4,21 @@ use serde::{Deserialize, Serialize};
 
 use crate::constants::StatModTemplate;
 
+/// Stats of a monster that a player tames as a companion (`PoE` 2).
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct CompanionDef {
+    /// Base fire resistance.
+    pub fire_resist: f64,
+    /// Base cold resistance.
+    pub cold_resist: f64,
+    /// Base lightning resistance.
+    pub lightning_resist: f64,
+    /// Base chaos resistance.
+    pub chaos_resist: f64,
+    /// Reserved Spirit in percent.
+    pub reservation: f64,
+}
+
 /// Base stats of one minion type. Multipliers apply to the monster tables of the minion level.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct MinionDef {
@@ -60,6 +75,12 @@ pub struct MinionDef {
     pub damage_fixup: Option<f64>,
     /// Tags of the monster that rules read, for example `beast` (`PoE` 1).
     pub monster_tags: Vec<String>,
+    /// Flat Spirit that the minion reserves as a spectre (`PoE` 2).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub spectre_reservation: Option<f64>,
+    /// Stats of the minion as a companion. `None` in `PoE` 1.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub companion: Option<CompanionDef>,
     /// Granted effect ids of the minion skills.
     pub skill_list: Vec<String>,
     /// Fixed modifiers of the minion.

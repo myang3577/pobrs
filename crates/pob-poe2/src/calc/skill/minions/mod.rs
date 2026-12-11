@@ -1,0 +1,232 @@
+//! Minions that active skills summon (`CalcActiveSkill.lua:928-1211` and
+//! `CalcPerform.lua:1117-1251`). A minion is an actor with its own modifiers and weapon, which the
+//! calculations of the player also calculate.
+
+mod base;
+mod buffs;
+mod items;
+mod kind;
+#[cfg(test)]
+mod tests;
+mod umbral_well;
+
+use std::collections::BTreeSet;
+
+use pob_core::build_xml::{BuildDocument, GemSpec};
+use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModType};
+use pob_data_gen::constants::{Poe2Constants, register_high_precision_mods};
+use pob_data_gen::game_data::{GameDataBundle, SkillDef};
+
+use super::{MainSkill, MinionUse, enabled_groups, group_active_skills};
+use crate::calc::offence::{ResolvedSkill, apply_minion_skill_conditions, resolve_skill};
+use crate::calc::setup::Env;
+use crate::calc::{config, defence, ehp};
+#[cfg(test)]
+pub(in crate::calc) use buffs::list_entry_mod;
+pub(in crate::calc) use buffs::{MinionBuff, inner_mods, listed_mods, minion_modifiers};
+pub(in crate::calc) use kind::{MinionKind, Origin, RaisedMinions, minion_kind};
+use kind::{MinionSkill, minion_skill};
+pub(in crate::calc) use umbral_well::apply_umbral_souls;
+
+/// A minion and the skill that it uses.
+pub(in crate::calc) struct Minion<'a> {
+    pub env: Env<'a>,
+    pub kind: MinionKind<'a>,
+    /// How many of the minions can be active. `None` for a minion without a limit.
+    pub limit: Option<f64>,
+    skill: MinionSkill<'a>,
+    summon: &'a SkillDef,
+    summon_types: BTreeSet<String>,
+    group_gems: &'a [GemSpec],
+}
+
+impl<'a> Minion<'a> {
+    /// The minion that the skill `summon` of the player `env` summons. `gem` selects the minion,
+    /// its skill, and its items. `None` when the skill summons no known minion.
+    pub(in crate::calc) fn new(
+        env: &'a Env<'a>,
+        summon: &MainSkill<'a>,
+        gem: Option<&GemSpec>,
+        slot: Option<&str>,
+        doc: &BuildDocument,
+        data: &'a GameDataBundle,
+        constants: &Poe2Constants,
+    ) -> Option<Self> {
+        let choice = gem.map(|gem| &gem.minion);
+        let kind = minion_kind(env, summon.skill, choice, data)?;
+        let resolved = resolve_skill(env, summon, slot, data, constants);
+        if resolved.disabled {
+            return None;
+        }
+        let skill = minion_skill(&kind, summon.skill, &resolved.setup, choice, data)?;
+        let items = items::minion_items(summon.skill, gem, doc, data, constants);
+        let mut minion = Self {
+            env: minion_env(env, &kind, summon.skill, &resolved, items, constants),
+            limit: active_limit(env, &kind, &resolved),
+            kind,
+            skill,
+            summon: summon.skill,
+            summon_types: resolved.setup.types,
+            group_gems: summon.group_gems,
+        };
+        let setup = super::build(&minion.main_skill(), data, constants, 0.0, false);
+        apply_minion_skill_conditions(&mut minion.env, &setup);
+        super::apply_form(&mut minion.env, &setup.types);
+        ehp::apply_proximity_conditions(&mut minion.env);
+        Some(minion)
+    }
+
+    /// Gives the minion the buffs and the auras of the player `env`.
+    pub(in crate::calc) fn apply_buffs(&mut self, env: &Env) {
+        buffs::apply_buffs(env, &mut self.env.db);
+        buffs::apply_extra_auras(env, self.kind.id, &mut self.env.db);
+        buffs::apply_main_hand_damage(env, &mut self.env.db);
+    }
+
+    /// The skill that the minion uses.
+    pub(in crate::calc) fn main_skill(&self) -> MainSkill<'_> {
+        MainSkill {
+            skill: self.skill.skill,
+            gem: None,
+            default_level: self.skill.skill.level_for_minion(self.env.level),
+            group_gems: self.group_gems,
+            minion: Some(MinionUse {
+                summon: self.summon,
+                summon_types: &self.summon_types,
+                level: self.env.level,
+                stat_set_index: self.skill.stat_set_index,
+            }),
+            granted_by_support: false,
+        }
+    }
+
+    /// Display name of the minion and its skill.
+    pub(in crate::calc) fn label(&self) -> String {
+        format!("{}: {}", self.kind.def.name, self.skill.skill.name)
+    }
+}
+
+/// How many minions of `kind` can be active (`CalcOffence.lua:1565-1567`).
+fn active_limit(env: &Env, kind: &MinionKind<'_>, resolved: &ResolvedSkill) -> Option<f64> {
+    let name = kind.def.limit.as_deref()?;
+    let mut db = env.with_enemy();
+    db.add_list(&resolved.setup.mods);
+    let limit = env
+        .db
+        .override_val(&[name], &EvalConfig::default())
+        .and_then(|value| value.as_number())
+        .unwrap_or_else(|| {
+            db.combine(&[name], &resolved.cfg) + db.combine(&["ActiveMinionLimit"], &resolved.cfg)
+        });
+    Some(limit.floor())
+}
+
+/// Actor of a minion of `kind` that the skill `summon` of the player `env` summons.
+fn minion_env<'a>(
+    env: &'a Env<'a>,
+    kind: &MinionKind<'_>,
+    summon: &SkillDef,
+    resolved: &ResolvedSkill,
+    items: Option<Env<'static>>,
+    constants: &Poe2Constants,
+) -> Env<'a> {
+    let level = base::minion_level(env, &resolved.setup, resolved.level, constants);
+    let mut db = ModDB::new();
+    register_high_precision_mods(&constants.high_precision_mods, &mut db.state);
+    db.state.actors.insert("parent".to_owned(), &env.db);
+    db.state.actors.insert("player".to_owned(), &env.db);
+    db.state.set_multiplier("Level", f64::from(level));
+    db.state.set_condition("Combat", true);
+    db.add_list(&base::base_mods(env, kind, summon, level, constants));
+    let mut gear = items.map_or_default(|worn| {
+        db.add_db(&worn.db);
+        worn.gear
+    });
+    if gear.weapon.is_some() {
+        db.state.set_condition("UsingMartialWeapon", true);
+    }
+    let weapon = gear
+        .weapon
+        .get_or_insert_with(|| base::minion_weapon(kind, level, constants));
+    for condition in base::weapon_conditions(&weapon.kind) {
+        db.state.set_condition(&condition, true);
+    }
+    db.add_list(&minion_modifiers(
+        env,
+        kind.id,
+        &resolved.setup,
+        &resolved.cfg,
+    ));
+    db.add_list(&config::minion_conditions(&env.config));
+    if umbral_well::soul_effect(env, kind, resolved).is_some() {
+        db.add_mod(Mod::flag("DealNoDamage").with_source("Umbral Well"));
+    }
+    if db.flag(&["Gigantic"], &EvalConfig::default()) {
+        db.add_list(
+            &["Life", "Damage"]
+                .map(|name| Mod::number(name, ModType::More, 20.0).with_source("Gigantic")),
+        );
+    }
+    Env {
+        db,
+        enemy_db: enemy_copy(env),
+        is_minion: true,
+        level,
+        enemy_level: env.enemy_level,
+        config: env.config.clone(),
+        gear,
+        ..Env::new(constants)
+    }
+}
+
+/// Copies the enemy modifiers and state, which the minion fights as well.
+fn enemy_copy(env: &Env) -> ModDB<'static> {
+    let mut db = ModDB::new();
+    db.add_db(&env.enemy_db);
+    db.state
+        .conditions
+        .clone_from(&env.enemy_db.state.conditions);
+    db.state
+        .multipliers
+        .clone_from(&env.enemy_db.state.multipliers);
+    db.state.stats.clone_from(&env.enemy_db.state.stats);
+    db
+}
+
+/// Adds `TotalCompanionLife`: the life of the damageable companions, which take a part of the
+/// hits before the player (`CalcPerform.lua:3391-3438`).
+pub(in crate::calc) fn add_companion_life(
+    env: &mut Env,
+    doc: &BuildDocument,
+    data: &GameDataBundle,
+    constants: &Poe2Constants,
+) {
+    let cfg = EvalConfig::default();
+    let names = [
+        "TakenFromCompanionBeforeYou",
+        "TakenFromCompanionBeforeYouFromDeflected",
+    ];
+    if !env.db.has_mod(ModType::Base, &names, &cfg)
+        || env.db.override_val(&["TotalCompanionLife"], &cfg).is_some()
+    {
+        return;
+    }
+    let mut total = 0.0;
+    for group in enabled_groups(doc) {
+        let env = env.of_group(doc, group);
+        for entry in group_active_skills(group, data) {
+            let slot = group.slot.as_deref();
+            let minion = Minion::new(env, &entry, entry.gem, slot, doc, data, constants);
+            let Some(mut minion) = minion else {
+                continue;
+            };
+            if minion.summon_types.contains("Companion")
+                && !minion.summon_types.contains("MinionsAreUndamagable")
+            {
+                total += defence::life(&mut minion.env);
+            }
+        }
+    }
+    env.db
+        .add_mod(Mod::number("TotalCompanionLife", ModType::Base, total).with_source("Companions"));
+}

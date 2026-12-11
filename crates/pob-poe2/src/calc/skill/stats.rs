@@ -74,14 +74,18 @@ fn interpolated_stat_value(
     level_def: Option<&StatLevelDef>,
     index: usize,
     level: u32,
-    own_actor: f64,
+    (own_actor, minion_level): (f64, Option<f64>),
     effectiveness_base: f64,
 ) -> f64 {
     let raw = level_def
         .and_then(|l| l.values.get(index).copied())
         .unwrap_or(1.0);
     let kind = level_def.and_then(|l| l.stat_interpolation.get(index).copied());
-    let actor = level_def.and_then(|l| l.actor_level).unwrap_or(own_actor);
+    let row_actor = level_def.and_then(|l| l.actor_level).unwrap_or(own_actor);
+    // The level of a minion replaces the actor level of a stat set with few levels.
+    let actor = minion_level
+        .filter(|_| set.levels.len() < 5)
+        .unwrap_or(row_actor);
     match kind {
         Some(3) => effectiveness_value(set, actor, raw, effectiveness_base),
         Some(2) => linear_value(skill, set, index, level, actor),
@@ -90,6 +94,7 @@ fn interpolated_stat_value(
 }
 
 /// Stat values of a skill instance at `level` and `quality` (`calcLib.buildSkillInstanceStats`).
+/// `minion_level` is the level of the minion that uses the skill.
 pub(in crate::calc) fn instance_stats(
     skill: &SkillDef,
     set: &StatSetDef,
@@ -97,6 +102,7 @@ pub(in crate::calc) fn instance_stats(
     quality: u32,
     include_alt_quality: bool,
     effectiveness_base: f64,
+    minion_level: Option<f64>,
 ) -> BTreeMap<String, f64> {
     let mut stats = BTreeMap::new();
     add_quality_stats(skill, quality, include_alt_quality, &mut stats);
@@ -113,7 +119,7 @@ pub(in crate::calc) fn instance_stats(
             level_def,
             index,
             level,
-            own_actor,
+            (own_actor, minion_level),
             effectiveness_base,
         );
         *stats.entry(key.clone()).or_insert(0.0) += value;
@@ -135,5 +141,5 @@ pub fn gem_instance_stats(
     constants: &Poe2Constants,
 ) -> BTreeMap<String, f64> {
     let base = constants.game_constants.skill_damage_base_effectiveness;
-    instance_stats(skill, set, level, quality, false, base)
+    instance_stats(skill, set, level, quality, false, base, None)
 }

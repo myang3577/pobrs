@@ -69,10 +69,9 @@ impl<'a> MainSkill<'a> {
             .copied()
     }
 
-    /// The skills of the minion `kind`. `summon_db` and `cfg` belong to this skill, which summons
-    /// the minion.
+    /// The skills of the minion `kind`. `summon_db` and `cfg` belong to the skill that summons the
+    /// minion.
     pub(super) fn minion_skills(
-        &self,
         env: &Env<'a>,
         kind: &MinionKind<'a>,
         (summon_db, cfg): (&dyn ModStore, &EvalConfig),
@@ -115,7 +114,7 @@ impl<'a> MainSkill<'a> {
         };
         let added = supports.iter().flat_map(|s| &s.skill.add_skill_types);
         let skill_types = skill.skill_types.iter().chain(added).cloned().collect();
-        let level = skill_level(skill, minion_level);
+        let level = skill.level_for_minion(minion_level);
         let mut main = MainSkill {
             skill,
             level: None,
@@ -179,17 +178,6 @@ fn extra_skills(summon_db: &dyn ModStore, cfg: &EvalConfig) -> Vec<String> {
             _ => None,
         })
         .collect()
-}
-
-/// Level of a skill of a minion of level `minion_level`: the last one that the minion meets the
-/// requirement of.
-fn skill_level(skill: &SkillDef, minion_level: u32) -> u32 {
-    skill
-        .levels
-        .iter()
-        .take_while(|level| level.level_requirement <= minion_level)
-        .last()
-        .map_or(1, |level| level.level)
 }
 
 /// Some monsters attack faster and deal less damage (`CalcActiveSkill.lua:532-537`).

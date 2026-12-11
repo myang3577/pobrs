@@ -95,7 +95,7 @@ fn spell_totem_limit(
     }
     let set = totem.stat_sets.first()?;
     let quality = gem.quality.unwrap_or(0);
-    let limit = instance_stats(totem, set, level, quality, include_alt_quality, 1.0)
+    let limit = instance_stats(totem, set, level, quality, include_alt_quality, 1.0, None)
         .remove("base_number_of_totems_allowed")?;
     let source = format!("Skill:{}", totem.id);
     Some(Mod::number("ActiveTotemLimit", ModType::Base, limit).with_source(&source))
@@ -123,7 +123,7 @@ pub(in crate::calc) fn totem_monster(
         )
     } else {
         let mut types: BTreeSet<String> = main.skill.skill_types.iter().cloned().collect();
-        link_supports(main.group_gems, data, &mut types)
+        link_supports(main.group_gems, data, main.skill, &mut types)
             .into_iter()
             .find(|(support, _)| support.add_skill_types.iter().any(|t| t == "UsedByTotem"))
             .map_or((None, None, None), |(support, gem)| {
@@ -132,7 +132,7 @@ pub(in crate::calc) fn totem_monster(
                 // group.
                 let source = gem_skill(data, gem).unwrap_or(support);
                 let mut types: BTreeSet<String> = source.skill_types.iter().cloned().collect();
-                link_supports(main.group_gems, data, &mut types);
+                link_supports(main.group_gems, data, source, &mut types);
                 let cfg = with_gem_types(skill_cfg(source, &types), gem_def(data, gem));
                 let level = gem_level(
                     support,

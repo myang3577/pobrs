@@ -20,49 +20,45 @@ struct DurationSpec {
     debuff_key: &'static str,
 }
 
-fn duration_output(
+const PRIMARY_DURATION: DurationSpec = DurationSpec {
+    out_key: "Duration",
+    base_key: "duration",
+    stat_name: "PrimaryDuration",
+    debuff_key: "debuff",
+};
+
+/// The duration of a skill before it rounds up to the server tick. 0 for a skill without one.
+fn unrounded_duration(
+    env: &Env,
     db: &dyn ModStore,
     setup: &SkillSetup,
     cfg: &EvalConfig,
     spec: DurationSpec,
-    debuff_mult: f64,
-    tick: f64,
-) -> Option<f64> {
+) -> f64 {
     let base = setup.data.get(spec.base_key).copied().unwrap_or(0.0)
         + db.sum(ModType::Base, &["Duration", spec.stat_name], cfg);
-    if base <= 0.0 {
-        return None;
+    let is_set = |key: &str| setup.data.get(key).is_some_and(|value| *value != 0.0);
+    let mut names = vec!["Duration", spec.stat_name, "DamagingAilmentDuration"];
+    if is_set("mineDurationAppliesToSkill") {
+        names.push("MineDuration");
     }
-    let mine = setup
-        .data
-        .get("mineDurationAppliesToSkill")
-        .copied()
-        .unwrap_or(0.0)
-        != 0.0;
-    let dur_mod = if mine {
-        calc_mod(
-            db,
-            cfg,
-            &[
-                "Duration",
-                spec.stat_name,
-                "DamagingAilmentDuration",
-                "MineDuration",
-            ],
-        )
+    let duration = base * calc_mod(db, cfg, &names).max(0.0);
+    if is_set(spec.debuff_key) {
+        let expiration = calc_mod(&env.enemy_db, cfg, &["BuffExpireFaster"]);
+        duration / expiration.max(env.misc.buff_expiration_slow_cap)
     } else {
-        calc_mod(
-            db,
-            cfg,
-            &["Duration", spec.stat_name, "DamagingAilmentDuration"],
-        )
+        duration
     }
-    .max(0.0);
-    let mut dur = base * dur_mod;
-    if setup.data.get(spec.debuff_key).copied().unwrap_or(0.0) != 0.0 {
-        dur *= debuff_mult;
-    }
-    Some((dur * tick).ceil() / tick)
+}
+
+/// `calcSkillDuration`: the primary duration of a skill.
+pub(super) fn primary_duration(
+    env: &Env,
+    db: &dyn ModStore,
+    setup: &SkillSetup,
+    cfg: &EvalConfig,
+) -> f64 {
+    unrounded_duration(env, db, setup, cfg, PRIMARY_DURATION)
 }
 
 /// Writes the uptime of a duration in percent of the cooldown (`CalcOffence.lua:2294`).
@@ -166,6 +162,24 @@ fn record_minion_revival(
     );
 }
 
+/// Emits how many minions one use of a minion skill summons (`CalcOffence.lua:1568-1571`).
+fn record_summoned_minions(
+    env: &Env,
+    db: &dyn ModStore,
+    cfg: &EvalConfig,
+    setup: &SkillSetup,
+    out: &mut CalcOutput,
+) {
+    if !env.is_minion && !setup.skill_flags.contains("minion") {
+        return;
+    }
+    let count = db.combine(&["MinionPerCastCount"], cfg).floor();
+    out.set(
+        "SummonedMinionsPerCast",
+        if count == 0.0 { 1.0 } else { count },
+    );
+}
+
 /// Emits the skill stats that depend only on the skill modifiers.
 pub(super) fn record(
     env: &Env,
@@ -209,17 +223,10 @@ pub(super) fn record(
     record_effect_mods(db, cfg, setup, out);
     let revival_base = env.misc.minion_revival_time_base;
     record_minion_revival(db, cfg, revival_base, out);
+    record_summoned_minions(env, db, cfg, setup, out);
     let tick = env.misc.server_tick_rate;
-    let debuff_mult = 1.0
-        / calc_mod(&env.enemy_db, cfg, &["BuffExpireFaster"])
-            .max(env.misc.buff_expiration_slow_cap);
     for spec in [
-        DurationSpec {
-            out_key: "Duration",
-            base_key: "duration",
-            stat_name: "PrimaryDuration",
-            debuff_key: "debuff",
-        },
+        PRIMARY_DURATION,
         DurationSpec {
             out_key: "DurationSecondary",
             base_key: "durationSecondary",
@@ -236,7 +243,9 @@ pub(super) fn record(
         if spec.out_key == "Duration" && has_permanent_minion(db, setup, cfg) {
             continue;
         }
-        if let Some(dur) = duration_output(db, setup, cfg, spec, debuff_mult, tick) {
+        let dur = unrounded_duration(env, db, setup, cfg, spec);
+        if dur > 0.0 {
+            let dur = (dur * tick).ceil() / tick;
             out.set(spec.out_key, dur);
             record_uptime(db, setup, cfg, (spec.out_key, dur), out);
         }

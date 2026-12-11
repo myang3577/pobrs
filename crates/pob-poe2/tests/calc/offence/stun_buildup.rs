@@ -1,24 +1,31 @@
-//! Heavy stun buildup of hits against a dazed enemy.
+//! Heavy stun buildup of hits, and the buildup that replaces it.
 
 use crate::common::{eval_build, gem_slot, skill_def};
-use serde_json::json;
+use crate::skills::skill_base_mods::base_mod;
+use serde_json::{Value, json};
 
 const DAZED: &str = r#"<Input name="conditionEnemyDazed" boolean="true"/>"#;
 
 fn heavy_stun_buildup(config: &str) -> Result<f64, String> {
-    let skill = skill_def(
+    buildup("HeavyStun", &[], config)
+}
+
+/// Average buildup of `ailment` from a hit with `mods`.
+fn buildup(ailment: &str, mods: &[Value], config: &str) -> Result<f64, String> {
+    let mut skill = skill_def(
         "SlamTest",
         Some(1.0),
         &["Attack", "Melee"],
         &["attack", "melee", "hit"],
         &json!([{ "key": "min_phys", "value": 100.0 }, { "key": "max_phys", "value": 100.0 }]),
     );
+    skill["stat_sets"][0]["base_mods"] = json!(mods);
     let skills = json!([skill]);
     let no_bases = json!([]);
     let slot = gem_slot("SlamTest", false);
     let out = eval_build(&skills, &no_bases, "", &slot, config)?;
-    out.number("HeavyStunBuildupAvg")
-        .ok_or_else(|| "missing HeavyStunBuildupAvg output".to_owned())
+    out.number(&format!("{ailment}BuildupAvg"))
+        .ok_or_else(|| format!("missing {ailment} buildup output"))
 }
 
 #[test]
@@ -59,5 +66,46 @@ fn zero_enemy_distance_uses_the_default_distance() -> Result<(), String> {
         (nearby - default * 1.3).abs() < 1e-9,
         "{nearby} vs {default}"
     );
+    Ok(())
+}
+
+fn flag(name: &str) -> Value {
+    json!({ "name": name, "mod_type": "FLAG", "value": true, "flags": 0, "keyword_flags": 0,
+            "tags": [] })
+}
+
+#[test]
+fn pin_buildup_takes_the_heavy_stun_modifiers_that_it_replaces() -> Result<(), String> {
+    let pin = |replaces: bool, stun_mods: &[Value]| {
+        let mut mods = vec![flag("PhysicalCanPin")];
+        if replaces {
+            mods.push(flag("PinBuildupInsteadOfHeavyStunBuildup"));
+        }
+        mods.extend_from_slice(stun_mods);
+        buildup("Pin", &mods, "")
+    };
+    let increased = [base_mod("EnemyHeavyStunBuildup", "INC", 50.0)];
+    let plain = pin(true, &[])?;
+    assert!(plain > 0.0);
+    let scaled = pin(true, &increased)?;
+    assert!((scaled / plain - 1.5).abs() < 1e-9, "{scaled} {plain}");
+    let more = [base_mod("EnemyHeavyStunBuildup", "MORE", -100.0)];
+    assert_eq!(pin(true, &more)?, 0.0);
+    // Other pins keep their own modifiers.
+    let unchanged = pin(false, &increased)?;
+    assert!((unchanged - plain).abs() < 1e-9);
+    Ok(())
+}
+
+#[test]
+fn ruthless_blow_adds_its_average_to_heavy_stun_buildup() -> Result<(), String> {
+    let plain = buildup("HeavyStun", &[], "")?;
+    let ruthless = [
+        base_mod("RuthlessBlowMaxCount", "BASE", 3.0),
+        base_mod("RuthlessBlowStunMultiplier", "BASE", 300.0),
+    ];
+    // One hit of three, which upstream rounds to 33%, has 300% more buildup.
+    let average = buildup("HeavyStun", &ruthless, "")?;
+    assert!((average / plain - 1.99).abs() < 1e-9, "{average} {plain}");
     Ok(())
 }
