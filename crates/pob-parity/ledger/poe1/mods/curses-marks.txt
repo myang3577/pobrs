@@ -17,7 +17,6 @@ poe1/mods/Curse Enemies with Punishment on Hit
 poe1/mods/Curse Enemies with Temporal Chains on Hit
 poe1/mods/Curse Enemies with Vulnerability on Block
 poe1/mods/Curse Enemies with Vulnerability on Hit
-poe1/mods/Enemies near corpses affected by your Curses are Blinded
 poe1/mods/Grants Level # Assassin's Mark
 poe1/mods/Grants Level # Despair Curse Aura during Effect
 poe1/mods/Grants Level # Penance Mark

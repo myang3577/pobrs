@@ -1,6 +1,3 @@
-poe1/mods/#% increased Area of Effect if you've Killed at least # Enemies Recently
-poe1/mods/#% increased Area of Effect per Enemy killed recently, up to #%
-poe1/mods/#% increased Elemental Damage per Sextant affecting the area
 poe1/mods/#% increased Firestorm explosion Area of Effect
 poe1/mods/#% reduced Essence Drain and Soulrend Projectile Speed
 poe1/mods/Arrow Dancing

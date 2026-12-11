@@ -1,14 +1,11 @@
 poe1/mods/#% chance to Trigger Level # Summon Raging Spirit on Kill
 poe1/mods/#% increased Attack and Cast Speed per Summoned Raging Spirit
-poe1/mods/#% more Damage taken if a Non-Vaal Guard Buff was lost Recently
 poe1/mods/+# to Level of all Summon Raging Spirit Gems
 poe1/mods/Auras from your Skills can only affect you
-poe1/mods/Auras from your Skills which affect Allies also affect Enemies
 poe1/mods/Blink Arrow and Blink Arrow Clones have #% increased Attack Speed
 poe1/mods/Blink Arrow and Blink Arrow Clones have #% increased Damage
 poe1/mods/Blink Arrow and Mirror Arrow have #% increased Cooldown Recovery Rate
 poe1/mods/Blink Arrow has #% increased Cooldown Recovery Rate
-poe1/mods/Enemies in your Link Beams cannot apply Elemental Ailments
 poe1/mods/Grants Armour equal to #% of your Reserved Mana to you and Allies within # metres
 poe1/mods/Grants Level # Frostblink
 poe1/mods/Grants Level # Herald of Agony
@@ -35,5 +32,4 @@ poe1/mods/While a Pinnacle Atlas Boss is in your Presence, Herald of Agony has #
 poe1/mods/While a Pinnacle Atlas Boss is in your Presence, Herald of Purity has #% increased Buff Effect
 poe1/mods/While a Unique Enemy is in your Presence, Herald of Agony has #% increased Buff Effect
 poe1/mods/While a Unique Enemy is in your Presence, Herald of Purity has #% increased Buff Effect
-poe1/mods/You have Onslaught if you've changed Stance Recently
 poe1/mods/Your Aura Buffs do not affect allies

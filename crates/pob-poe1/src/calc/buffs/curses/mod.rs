@@ -108,6 +108,9 @@ impl CursePass {
         }
         let scale = curse_scale(env, src, is_mark);
         for (name, mut mods) in building {
+            if !is_mark && is_self_only(env, &name) {
+                continue;
+            }
             for m in &mut mods {
                 scale_mod_in_place(m, scale);
             }
@@ -122,6 +125,12 @@ impl CursePass {
             });
         }
     }
+}
+
+/// Whether the player casts the curse `name` on themself for Balance of Terror, and not on enemies.
+fn is_self_only(env: &Env<'_>, name: &str) -> bool {
+    let option = format!("balanceOfTerrorSelfCast{}", name.replace(' ', ""));
+    env.config.flag(&option)
 }
 
 /// Effect multiplier of a curse (`CurseEffect` and `CurseEffectOnSelf` of the enemy).
