@@ -5,6 +5,8 @@ use std::collections::BTreeSet;
 use pob_data_gen::game_data::SkillDef;
 
 use super::GemEffect;
+use crate::calc::gear::SlotItem;
+use crate::calc::weapon::ONE_HANDED_MELEE;
 
 /// Evaluates a type expression in reverse Polish notation (`doesTypeExpressionMatch`).
 fn eval_type_expr(expr: &[String], has_type: impl Fn(&String) -> bool) -> bool {
@@ -34,25 +36,46 @@ fn eval_type_expr(expr: &[String], has_type: impl Fn(&String) -> bool) -> bool {
 
 /// True when the weapons of a support match those of the skill. A support for one weapon type does
 /// not support a skill without a weapon type.
-fn weapon_types_match(support: &SkillDef, active: &SkillDef, types: &BTreeSet<String>) -> bool {
+fn weapon_types_match(
+    support: &SkillDef,
+    active: &SkillDef,
+    types: &BTreeSet<String>,
+    gear: &[SlotItem],
+) -> bool {
     if support.weapon_types.is_empty() {
         return true;
     }
-    if active.weapon_types.is_empty() {
+    let wielded = || {
+        gear.iter()
+            .filter(|item| matches!(item.slot.as_str(), "Weapon 1" | "Weapon 2"))
+            .filter_map(|item| item.weapon.as_ref())
+    };
+    let granted_by_support = types.contains("SkillGrantedBySupport");
+    let active_types: Vec<&str> = if active.weapon_types.is_empty() && granted_by_support {
         // Skills that supports grant have no weapon types of their own.
-        return types.contains("SkillGrantedBySupport");
+        wielded().map(|weapon| weapon.item_type.as_str()).collect()
+    } else {
+        active.weapon_types.iter().map(String::as_str).collect()
+    };
+    if active_types.is_empty() {
+        return false;
     }
-    let matches = |name: &String| active.weapon_types.contains(name);
-    support.weapon_types.iter().any(matches)
+    let all_one_handed = wielded().any(|weapon| weapon.counts_as_all_1h);
+    support.weapon_types.iter().any(|name| {
+        let name = name.as_str();
+        active_types.contains(&name) || (all_one_handed && ONE_HANDED_MELEE.contains(&name))
+    })
 }
 
-/// True when `support` supports the skill `active` that has the skill types `types`.
+/// True when `support` supports the skill `active` that has the skill types `types`, for a
+/// character with the items `gear`.
 pub(in crate::calc) fn can_support(
     support: &SkillDef,
     active: &SkillDef,
     types: &BTreeSet<String>,
+    gear: &[SlotItem],
 ) -> bool {
-    if active.cannot_be_supported || !weapon_types_match(support, active, types) {
+    if active.cannot_be_supported || !weapon_types_match(support, active, types, gear) {
         return false;
     }
     let excluded = !support.exclude_skill_types.is_empty()
@@ -72,11 +95,12 @@ pub(in crate::calc) fn can_support(
 pub(in crate::calc) fn link_supports<'a>(
     candidates: &[GemEffect<'a>],
     active: &SkillDef,
+    gear: &[SlotItem],
 ) -> (Vec<GemEffect<'a>>, BTreeSet<String>) {
     let mut types: BTreeSet<String> = active.skill_types.iter().cloned().collect();
     let mut seen = vec![false; candidates.len()];
     while candidates.iter().enumerate().any(|(i, s)| {
-        if seen[i] || !can_support(s.skill, active, &types) {
+        if seen[i] || !can_support(s.skill, active, &types, gear) {
             return false;
         }
         seen[i] = true;
@@ -85,7 +109,7 @@ pub(in crate::calc) fn link_supports<'a>(
     }) {}
     let linked = candidates
         .iter()
-        .filter(|s| can_support(s.skill, active, &types))
+        .filter(|s| can_support(s.skill, active, &types, gear))
         .cloned()
         .collect();
     (linked, types)

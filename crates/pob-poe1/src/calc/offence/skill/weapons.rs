@@ -11,15 +11,6 @@ const UNARMED_MAX: [f64; 7] = [6.0, 8.0, 5.0, 5.0, 6.0, 6.0, 5.0];
 const UNARMED_MIN: f64 = 2.0;
 const UNARMED_RATE: f64 = 1.2;
 
-/// Weapon types that `countsAsAll1H` weapons count as.
-const ONE_HANDED_MELEE: [&str; 5] = [
-    "Claw",
-    "Dagger",
-    "One Handed Axe",
-    "One Handed Mace",
-    "One Handed Sword",
-];
-
 impl MainSkill<'_> {
     /// True when the skill and each of its supports can use the weapon (`getWeaponFlags`).
     fn accepts(&self, weapon: &WeaponData) -> bool {
@@ -33,7 +24,7 @@ impl MainSkill<'_> {
                     || (weapon.counts_as_all_1h
                         && types
                             .iter()
-                            .any(|name| ONE_HANDED_MELEE.contains(&name.as_str())))
+                            .any(|name| weapon::ONE_HANDED_MELEE.contains(&name.as_str())))
             })
     }
 

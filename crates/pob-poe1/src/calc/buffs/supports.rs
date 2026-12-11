@@ -13,6 +13,7 @@ use super::gems::{
     use_second_weapon_set,
 };
 use super::socket_quality;
+use crate::calc::gear::{self, SlotItem};
 
 /// A support granted by an item or an imbued support: no quality and global effects on.
 fn granted_effect(skill: &SkillDef, level: u32) -> GemEffect<'_> {
@@ -278,7 +279,8 @@ pub fn compatible_support_skill_ids(
         return Vec::new();
     }
     let linked = group_supports(doc, data, &db, group);
-    let actives = active_skill_types(data, group, &linked);
+    let gear = gear::wielded(doc, data);
+    let actives = active_skill_types(data, group, &linked, &gear);
     if actives.is_empty() {
         return Vec::new();
     }
@@ -287,7 +289,7 @@ pub fn compatible_support_skill_ids(
         .gems
         .iter()
         .filter(|gem| gem.is_support)
-        .filter(|gem| is_compatible_support_gem(data, gem, &socketed, &actives))
+        .filter(|gem| is_compatible_support_gem(data, gem, &socketed, &actives, &gear))
         .map(|gem| gem.granted_effect_id.as_str())
         .collect();
     ids.sort_unstable();
@@ -318,6 +320,7 @@ fn is_compatible_support_gem(
     gem: &GemDef,
     socketed: &[&SkillDef],
     actives: &[(&SkillDef, BTreeSet<String>)],
+    gear: &[SlotItem],
 ) -> bool {
     let mut fits = false;
     for skill in gem_support_skills(data, gem) {
@@ -326,7 +329,7 @@ fn is_compatible_support_gem(
         }
         if actives
             .iter()
-            .any(|(active, types)| can_support(skill, active, types))
+            .any(|(active, types)| can_support(skill, active, types, gear))
         {
             fits = true;
         }
@@ -351,10 +354,11 @@ fn active_skill_types<'a>(
     data: &'a GameDataBundle,
     group: &SkillGroup,
     linked: &[GemEffect<'_>],
+    gear: &[SlotItem],
 ) -> Vec<(&'a SkillDef, BTreeSet<String>)> {
     enabled_active_skills(data, group)
         .into_iter()
-        .map(|skill| (skill, link_supports(linked, skill).1))
+        .map(|skill| (skill, link_supports(linked, skill, gear).1))
         .collect()
 }
 

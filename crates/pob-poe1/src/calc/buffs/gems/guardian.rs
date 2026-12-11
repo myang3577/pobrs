@@ -46,7 +46,7 @@ fn usable(env: &Env<'_>, group: &SkillGroup, spec: &GemSpec, skill: &SkillDef) -
         return false;
     }
     let supports = group_supports(env.doc, env.data, &env.db, group);
-    let types = link_supports(&supports, skill).1;
+    let types = link_supports(&supports, skill, &env.gear).1;
     let slot = group.slot.as_deref().map(effective_slot);
     let cfg = skill_type_cfg(skill, gem_skill_part(skill, spec), &types, slot.as_deref());
     !skill_disabled(&env.db, &cfg, group.source.is_some(), &types)

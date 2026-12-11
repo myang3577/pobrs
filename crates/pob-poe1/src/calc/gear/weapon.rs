@@ -33,6 +33,15 @@ pub(in crate::calc) struct WeaponData {
     pub(in crate::calc) counts_as_all_1h: bool,
 }
 
+/// Weapon types that `countsAsAll1H` weapons count as.
+pub(in crate::calc) const ONE_HANDED_MELEE: [&str; 5] = [
+    "Claw",
+    "Dagger",
+    "One Handed Axe",
+    "One Handed Mace",
+    "One Handed Sword",
+];
+
 /// Weapon type flag, two-handedness, and melee use of a base item type (`weaponTypeInfo`).
 pub(in crate::calc) fn type_info(item_type: &str) -> Option<(ModFlags, bool, bool)> {
     let (flag, one_hand, melee) = match item_type {

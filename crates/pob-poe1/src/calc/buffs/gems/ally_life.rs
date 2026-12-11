@@ -128,7 +128,7 @@ fn eval_minion_limit(
     {
         return over.floor();
     }
-    let (linked, types) = link_supports(&group.supports, active.skill);
+    let (linked, types) = link_supports(&group.supports, active.skill, &env.gear);
     let cfg = skill_cfg(active, &types, group.slot.as_deref());
     let setup = build_skill_buff_setup(env, active, &linked, &types, &cfg, env.constants);
     (modlib::value(&setup.skill_db, &cfg, limit_stat)
@@ -143,7 +143,7 @@ fn count_active_minions(
     counts: &mut BTreeMap<String, MinionCounts>,
     out: &mut Poe1CalcOutput,
 ) -> bool {
-    let (_, types) = link_supports(&group.supports, active.skill);
+    let (_, types) = link_supports(&group.supports, active.skill, &env.gear);
     let damageable = types.contains("CreatesMinion") && !types.contains("MinionsAreUndamagable");
     let is_vaal = types.contains("Vaal");
     let is_perm = active
@@ -424,7 +424,7 @@ fn collect_skill_ally_pools(
     additions: &mut Vec<Mod>,
 ) {
     let constants = env.constants;
-    let (linked, types) = link_supports(&group.supports, active.skill);
+    let (linked, types) = link_supports(&group.supports, active.skill, &env.gear);
     if types.contains("MinionsAreUndamagable") {
         return;
     }

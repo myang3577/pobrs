@@ -94,7 +94,7 @@ fn build_active_skill<'a>(
     let gem_quality = spec.quality.unwrap_or(0)
         + gems::quality_bonus(&env.db, skill, tags, slot)
         + socket_quality;
-    let (supports, skill_types) = gems::link_supports(candidates, skill);
+    let (supports, skill_types) = gems::link_supports(candidates, skill, &env.gear);
     let mut main = MainSkill {
         skill,
         level: None,
@@ -176,7 +176,7 @@ impl<'a> MainSkill<'a> {
     /// The `Melee` default attack at level 1 that upstream uses without a main skill.
     fn default_attack(env: &Env<'a>) -> Option<Self> {
         let skill = env.data.skill_by_id("Melee")?;
-        let (supports, skill_types) = gems::link_supports(&[], skill);
+        let (supports, skill_types) = gems::link_supports(&[], skill, &env.gear);
         let mut main = MainSkill {
             skill,
             level: None,

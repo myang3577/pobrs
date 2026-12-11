@@ -8,6 +8,7 @@ mod flags;
 mod gem_variants;
 mod hit_time;
 mod support_effects;
+mod weapon_supports;
 
 use pob_data_gen::game_data::GameDataBundle;
 use pob_poe1::calc::Poe1CalcOutput;

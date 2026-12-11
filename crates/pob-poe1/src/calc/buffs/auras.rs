@@ -295,7 +295,7 @@ fn skill_effects(
     pass: &mut BuffPass,
 ) -> [Reserved; 2] {
     let (supports, slot) = (&group.supports, group.slot.as_deref());
-    let (linked, effective_types) = gems::link_supports(supports, active.skill);
+    let (linked, effective_types) = gems::link_supports(supports, active.skill, &env.gear);
     let cfg = skill_cfg(active, &effective_types, slot);
     let mut setup = build_skill_buff_setup(env, active, &linked, &effective_types, &cfg, constants);
     // Disabled skills neither reserve nor grant buffs (`CalcActiveSkill.lua:541`).
@@ -389,7 +389,7 @@ pub(in crate::calc) fn apply(
         .iter()
         .flat_map(|g| g.actives.iter().map(move |a| (a, g)))
         .filter_map(|(a, group)| {
-            let types = gems::link_supports(&group.supports, a.skill).1;
+            let types = gems::link_supports(&group.supports, a.skill, &env.gear).1;
             let cfg = skill_cfg(a, &types, group.slot.as_deref());
             (types.contains("Herald") && !skill_disabled(&env.db, &cfg, group.from_source, &types))
                 .then_some(a.skill.name.as_str())
