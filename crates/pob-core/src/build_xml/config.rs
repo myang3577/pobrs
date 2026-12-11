@@ -1,174 +1,123 @@
 //! Reader for `<Config>` sets.
 
-use roxmltree::Node;
+use super::reader::Reader;
+use super::unmodelled::{Unmodelled, part_key};
+use super::{BuildXmlError, ConfigInput, ConfigSet, CustomModifierBlock};
 
-use super::BuildXmlError;
-use super::attrs::{elements, finite, own_text, parse_or, required, text};
-use super::{ConfigInput, ConfigSet, CustomModifierBlock};
+/// Config section values: active config set ID and config sets.
+pub(super) type ConfigSection = (u32, Vec<ConfigSet>);
 
 /// Reads a `<Config>` element.
 ///
 /// Legacy files put `<Input>` elements directly under `<Config>`. They become config set 1.
-pub(super) fn read_config(config: Node<'_, '_>) -> Result<(u32, Vec<ConfigSet>), BuildXmlError> {
-    let active = parse_or(config, "activeConfigSet", 1)?;
-    let mut sets = elements(config)
-        .filter(|n| n.has_tag_name("ConfigSet"))
-        .map(|set| read_set(set, parse_or(set, "id", 1)?))
-        .collect::<Result<Vec<_>, BuildXmlError>>()?;
-    let legacy = read_set(config, 1)?;
-    if sets.is_empty()
-        && !(legacy.inputs.is_empty()
+pub(super) fn read_config(config: &mut Reader<'_, '_>) -> Result<ConfigSection, BuildXmlError> {
+    let active = config.parse_or("activeConfigSet", 1)?;
+    let mut sets = Vec::new();
+    for mut set in config.children("ConfigSet") {
+        let id = set.parse_or("id", 1)?;
+        let mut read = read_set(&mut set, id)?;
+        let parts = std::mem::take(&mut read.unmodelled.parts);
+        read.unmodelled = Unmodelled {
+            parts,
+            ..set.unmodelled()?
+        };
+        sets.push(read);
+    }
+    if sets.is_empty() {
+        let legacy = read_set(config, 1)?;
+        if !(legacy.inputs.is_empty()
             && legacy.placeholders.is_empty()
             && legacy.custom_modifier_blocks.is_empty())
-    {
-        sets.push(legacy);
+        {
+            sets.push(legacy);
+        }
     }
     Ok((active, sets))
 }
 
-fn read_set(node: Node<'_, '_>, id: u32) -> Result<ConfigSet, BuildXmlError> {
-    let mut set = ConfigSet {
+/// Reads the title and values of a set. Its `unmodelled` has only the parts of the values.
+fn read_set(node: &mut Reader<'_, '_>, id: u32) -> Result<ConfigSet, BuildXmlError> {
+    let mut unmodelled = Unmodelled::default();
+    let title = node.text("title");
+    let inputs = read_values(
+        node,
+        "Input",
+        &["number", "string", "boolean"],
+        &mut unmodelled,
+    )?;
+    let placeholders = read_values(node, "Placeholder", &["number", "string"], &mut unmodelled)?;
+    let mut custom_modifier_blocks = Vec::new();
+    for mut block in node.children("CustomModifierBlock") {
+        custom_modifier_blocks.push(CustomModifierBlock {
+            title: block.attribute("title").unwrap_or("Default").to_owned(),
+            enabled: block.flag("enabled", true),
+            text: block.own_text(),
+            unmodelled: block.unmodelled()?,
+        });
+    }
+    Ok(ConfigSet {
         id,
-        title: text(node, "title"),
-        inputs: Vec::new(),
-        placeholders: Vec::new(),
-        custom_modifier_blocks: Vec::new(),
+        title,
+        inputs,
+        placeholders,
+        custom_modifier_blocks,
+        unmodelled,
+    })
+}
+
+/// Reads the elements named `element` that have one of the attributes `value_types`.
+///
+/// An element with none of these attributes is not a value, as in upstream.
+fn read_values(
+    set: &mut Reader<'_, '_>,
+    element: &str,
+    value_types: &[&str],
+    unmodelled: &mut Unmodelled,
+) -> Result<Vec<ConfigInput>, BuildXmlError> {
+    let mut values = Vec::new();
+    let is_value = |node: roxmltree::Node<'_, '_>| {
+        node.has_tag_name(element) && value_types.iter().any(|name| node.has_attribute(*name))
     };
-    for entry in elements(node) {
-        match entry.tag_name().name() {
-            "Input" => set.inputs.extend(read_input(entry, true)?),
-            "Placeholder" => set.placeholders.extend(read_input(entry, false)?),
-            "CustomModifierBlock" => set.custom_modifier_blocks.push(CustomModifierBlock {
-                title: entry.attribute("title").unwrap_or("Default").to_owned(),
-                enabled: entry.attribute("enabled").is_none_or(|v| v == "true"),
-                text: own_text(entry),
-            }),
-            _ => {}
+    for mut node in set.children_where(is_value) {
+        if let Some(value) = read_value(&mut node)? {
+            unmodelled.add_part(part_key(element, value.name()), node.unmodelled()?);
+            values.push(value);
         }
     }
-    Ok(set)
+    Ok(values)
 }
 
 /// Reads an `<Input>` or `<Placeholder>`. Upstream checks `number`, `string`, then `boolean`.
 ///
-/// An element with none of these attributes is ignored, as upstream does after it shows an error.
 /// A `number` that is not a number (such as `nil`) is ignored, as upstream `tonumber` gives nil.
-/// An explicit `NaN` or infinity is still an error. A `<Placeholder>` has no `boolean` attribute
-/// upstream, so it ignores one.
-fn read_input(
-    node: Node<'_, '_>,
-    allow_boolean: bool,
-) -> Result<Option<ConfigInput>, BuildXmlError> {
-    let known = ["number", "string", "boolean"]
-        .iter()
-        .filter(|name| allow_boolean || **name != "boolean")
-        .any(|name| node.has_attribute(*name));
-    if !known {
-        return Ok(None);
-    }
-    let name: String = required(node, "name")?;
-    let input = if let Some(value) = node.attribute("number") {
-        let Some(value) = number_value(node, value)? else {
-            return Ok(None);
-        };
-        ConfigInput::Number { name, value }
-    } else if let Some(attr) = node.attribute_node("string") {
-        ConfigInput::Text {
-            name,
-            value: preserve_attr_newlines(node, attr),
+/// An explicit `NaN` or infinity is still an error.
+fn read_value(node: &mut Reader<'_, '_>) -> Result<Option<ConfigInput>, BuildXmlError> {
+    let name: String = node.required("name")?;
+    let number = node.attribute("number");
+    let string = node.raw_text("string");
+    let boolean = node.attribute("boolean");
+    let value = match (number, string) {
+        (Some(number), _) => {
+            let Some(value) = number_value(node, number)? else {
+                return Ok(None);
+            };
+            ConfigInput::Number { name, value }
         }
-    } else {
-        ConfigInput::Bool {
+        (None, Some(value)) => ConfigInput::Text { name, value },
+        (None, None) => ConfigInput::Bool {
             name,
-            value: node.attribute("boolean") == Some("true"),
-        }
+            value: boolean == Some("true"),
+        },
     };
-    Ok(Some(input))
+    Ok(Some(value))
 }
 
 /// Parses a `number` attribute. Returns `None` for text that is not a number.
-fn number_value(node: Node<'_, '_>, value: &str) -> Result<Option<f64>, BuildXmlError> {
+fn number_value(node: &Reader<'_, '_>, value: &str) -> Result<Option<f64>, BuildXmlError> {
     if value.trim().parse::<f64>().is_err() {
         return Ok(None);
     }
-    finite(node, "number", value).map(Some)
-}
-
-/// Reads an attribute while preserving raw literal line breaks written by `PoB`'s Lua XML writer.
-///
-/// XML 1.0 §3.3.3 normalizes literal `\n`/`\r` inside attribute values to spaces, which collapses
-/// multi-line legacy `customMods` and quest strings. When the raw slice contains no line break,
-/// `roxmltree`'s decoded value is returned directly.
-fn preserve_attr_newlines(node: Node<'_, '_>, attr: roxmltree::Attribute<'_, '_>) -> String {
-    let raw = node
-        .document()
-        .input_text()
-        .get(attr.range_value())
-        .unwrap_or_default();
-    if !raw.contains(['\n', '\r']) {
-        return attr.value().to_owned();
-    }
-    unescape_xml_attr(raw)
-}
-
-fn unescape_xml_attr(raw: &str) -> String {
-    let mut out = String::with_capacity(raw.len());
-    let mut chars = raw.chars().peekable();
-    while let Some(ch) = chars.next() {
-        if ch == '\r' {
-            if chars.peek() == Some(&'\n') {
-                chars.next();
-            }
-            out.push('\n');
-        } else if ch == '&' {
-            decode_entity(&mut chars, &mut out);
-        } else {
-            out.push(ch);
-        }
-    }
-    out
-}
-
-fn decode_entity(chars: &mut std::iter::Peekable<std::str::Chars<'_>>, out: &mut String) {
-    let mut ent = String::new();
-    let mut closed = false;
-    for next in chars.by_ref() {
-        if next == ';' {
-            closed = true;
-            break;
-        }
-        ent.push(next);
-    }
-    if !closed {
-        out.push('&');
-        out.push_str(&ent);
-        return;
-    }
-    let decoded = match ent.as_str() {
-        "amp" => Some('&'),
-        "lt" => Some('<'),
-        "gt" => Some('>'),
-        "quot" => Some('"'),
-        "apos" => Some('\''),
-        s => decode_char_ref(s),
-    };
-    if let Some(ch) = decoded {
-        out.push(ch);
-    } else {
-        out.push('&');
-        out.push_str(&ent);
-        out.push(';');
-    }
-}
-
-fn decode_char_ref(ent: &str) -> Option<char> {
-    let rest = ent.strip_prefix('#')?;
-    let code = if let Some(hex) = rest.strip_prefix('x').or_else(|| rest.strip_prefix('X')) {
-        u32::from_str_radix(hex, 16).ok()?
-    } else {
-        rest.parse::<u32>().ok()?
-    };
-    char::from_u32(code)
+    node.finite("number", value).map(Some)
 }
 
 #[cfg(test)]

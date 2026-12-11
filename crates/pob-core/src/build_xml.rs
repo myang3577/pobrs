@@ -5,19 +5,22 @@
 //! `<PathOfBuilding2>` is `PoE` 2. The `targetVersion` attribute is kept as data. `PoB` uses
 //! `3_0` for `PoE` 1 and `0_x` for `PoE` 2, but the root tag is the authority.
 
-mod attrs;
+mod attr_text;
 mod config;
 mod items;
+mod reader;
 mod skills;
 mod tree;
+mod unmodelled;
 
 use std::collections::BTreeMap;
 use std::fmt;
 
-use roxmltree::Node;
 use serde::{Deserialize, Serialize};
 
-use self::attrs::{child, elements, flag, parse, parse_or, required, text};
+pub use self::attr_text::attribute_text;
+use self::reader::Reader;
+pub use self::unmodelled::{CALCULATED_RESULTS, Unmodelled, XmlContent, XmlElement, part_key};
 use crate::Game;
 
 /// Maximum number of XML nodes. It protects against node bombs. Real builds use well under 100,000.
@@ -51,6 +54,8 @@ pub enum BuildXmlError {
         /// The rejected value.
         value: String,
     },
+    /// Elements that the model does not read are nested too deep.
+    TooDeep,
 }
 
 impl fmt::Display for BuildXmlError {
@@ -73,6 +78,7 @@ impl fmt::Display for BuildXmlError {
                 f,
                 "element '{element}' has invalid '{attribute}' value '{value}'"
             ),
+            Self::TooDeep => f.write_str("build XML elements are nested too deep"),
         }
     }
 }
@@ -115,6 +121,10 @@ pub struct BuildDocument {
     pub config_sets: Vec<ConfigSet>,
     /// Text of `<Notes>`. `None` when absent or blank.
     pub notes: Option<String>,
+    /// XML data of the root element that the model does not read. Its parts are the sections
+    /// `Tree`, `Skills`, `Items`, `Config`, and `Notes`.
+    #[serde(default, skip_serializing_if = "Unmodelled::is_empty")]
+    pub unmodelled: Unmodelled,
 }
 
 /// Attributes and stats of the `<Build>` element.
@@ -142,6 +152,9 @@ pub struct BuildMeta {
     pub view_mode: Option<String>,
     /// Saved `<PlayerStat stat value>` pairs.
     pub player_stats: BTreeMap<String, String>,
+    /// XML data of the element that the model does not read.
+    #[serde(default, skip_serializing_if = "Unmodelled::is_empty")]
+    pub unmodelled: Unmodelled,
 }
 
 /// One passive tree `<Spec>`.
@@ -175,6 +188,9 @@ pub struct TreeSpec {
     pub weapon_sets: BTreeMap<u32, Vec<u32>>,
     /// Legacy passive tree URL from `<URL>`.
     pub url: Option<String>,
+    /// XML data of the element that the model does not read.
+    #[serde(default, skip_serializing_if = "Unmodelled::is_empty")]
+    pub unmodelled: Unmodelled,
 }
 
 /// An `<Override>` that replaces a passive node, for example a tattoo.
@@ -190,6 +206,9 @@ pub struct NodeOverride {
     pub active_effect_image: Option<String>,
     /// Modifier lines from the element text.
     pub lines: Vec<String>,
+    /// XML data of the element that the model does not read.
+    #[serde(default, skip_serializing_if = "Unmodelled::is_empty")]
+    pub unmodelled: Unmodelled,
 }
 
 /// An `<AttributeOverride>` that sets the attribute of small attribute nodes.
@@ -201,6 +220,9 @@ pub struct AttributeOverride {
     pub dex_nodes: Vec<u32>,
     /// Nodes switched to Intelligence.
     pub int_nodes: Vec<u32>,
+    /// XML data of the element that the model does not read.
+    #[serde(default, skip_serializing_if = "Unmodelled::is_empty")]
+    pub unmodelled: Unmodelled,
 }
 
 /// A `<SkillSet>`.
@@ -212,6 +234,9 @@ pub struct SkillSet {
     pub title: Option<String>,
     /// Skill groups in file order.
     pub groups: Vec<SkillGroup>,
+    /// XML data of the element that the model does not read.
+    #[serde(default, skip_serializing_if = "Unmodelled::is_empty")]
+    pub unmodelled: Unmodelled,
 }
 
 /// A `<Skill>` socket group.
@@ -237,6 +262,9 @@ pub struct SkillGroup {
     pub group_count: Option<u32>,
     /// Gems in file order.
     pub gems: Vec<GemSpec>,
+    /// XML data of the element that the model does not read.
+    #[serde(default, skip_serializing_if = "Unmodelled::is_empty")]
+    pub unmodelled: Unmodelled,
 }
 
 /// A `<Gem>` in a skill group.
@@ -289,10 +317,13 @@ pub struct GemSpec {
     /// Selected 1-based stat set index by granted effect ID (`<StatSetIndex>`). `PoE` 2 only.
     #[serde(default)]
     pub stat_set_indexes: BTreeMap<String, u32>,
+    /// XML data of the element that the model does not read.
+    #[serde(default, skip_serializing_if = "Unmodelled::is_empty")]
+    pub unmodelled: Unmodelled,
 }
 
 /// An `<Item>` with its raw item text.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct RawItem {
     /// Item ID, referenced by slot assignments and sockets.
     pub id: u32,
@@ -312,6 +343,9 @@ pub struct RawItem {
     pub text: String,
     /// Legacy `<ModRange>` values.
     pub mod_ranges: Vec<ModRange>,
+    /// XML data of the element that the model does not read.
+    #[serde(default, skip_serializing_if = "Unmodelled::is_empty")]
+    pub unmodelled: Unmodelled,
 }
 
 /// A `<ModRange>` roll value for a modifier line.
@@ -334,6 +368,9 @@ pub struct ItemSet {
     pub use_second_weapon_set: bool,
     /// Slot assignments in file order.
     pub slots: Vec<SlotAssignment>,
+    /// XML data of the element that the model does not read.
+    #[serde(default, skip_serializing_if = "Unmodelled::is_empty")]
+    pub unmodelled: Unmodelled,
 }
 
 /// A `<Slot>` assignment in an item set.
@@ -345,6 +382,9 @@ pub struct SlotAssignment {
     pub item_id: u32,
     /// Whether the slot is active (for example, a swap slot).
     pub active: bool,
+    /// XML data of the element that the model does not read.
+    #[serde(default, skip_serializing_if = "Unmodelled::is_empty")]
+    pub unmodelled: Unmodelled,
 }
 
 /// A `<ConfigSet>`.
@@ -360,6 +400,9 @@ pub struct ConfigSet {
     pub placeholders: Vec<ConfigInput>,
     /// Saved `<CustomModifierBlock>` groups in file order.
     pub custom_modifier_blocks: Vec<CustomModifierBlock>,
+    /// XML data of the element that the model does not read.
+    #[serde(default, skip_serializing_if = "Unmodelled::is_empty")]
+    pub unmodelled: Unmodelled,
 }
 
 impl ConfigSet {
@@ -407,6 +450,9 @@ pub struct CustomModifierBlock {
     pub enabled: bool,
     /// Modifier lines, separated by newlines.
     pub text: String,
+    /// XML data of the element that the model does not read.
+    #[serde(default, skip_serializing_if = "Unmodelled::is_empty")]
+    pub unmodelled: Unmodelled,
 }
 
 /// A typed config value from an `<Input>` or `<Placeholder>`.
@@ -477,50 +523,87 @@ impl BuildDocument {
             "PathOfBuilding2" => Game::Poe2,
             other => return Err(BuildXmlError::UnexpectedRoot(other.to_owned())),
         };
-        let build = child(root, "Build").ok_or(BuildXmlError::MissingElement("Build"))?;
-        let (active_spec, specs) = match child(root, "Tree") {
-            Some(tree) => (parse_or(tree, "activeSpec", 1)?, tree::read_specs(tree)?),
-            None => (1, Vec::new()),
-        };
-        let (active_skill_set, skill_sets) = match child(root, "Skills") {
-            Some(skills) => skills::read_skills(skills)?,
-            None => (1, Vec::new()),
-        };
-        let (active_item_set, items, item_sets) = match child(root, "Items") {
-            Some(node) => items::read_items(node)?,
-            None => (1, Vec::new(), Vec::new()),
-        };
-        let (active_config_set, config_sets) = match child(root, "Config") {
-            Some(node) => config::read_config(node)?,
-            None => (1, Vec::new()),
-        };
-        Ok(Self {
-            game,
-            meta: read_meta(build, game)?,
-            active_spec,
-            specs,
-            active_skill_set,
-            skill_sets,
-            active_item_set,
-            items,
-            item_sets,
-            active_config_set,
-            config_sets,
-            notes: read_notes(root),
-        })
+        read_document(Reader::new(root), game)
     }
 }
 
-fn read_meta(build: Node<'_, '_>, game: Game) -> Result<BuildMeta, BuildXmlError> {
-    let main_socket_group = match parse(build, "mainSkillIndex")? {
-        Some(index) => index,
-        None => parse_or(build, "mainSocketGroup", 1)?,
+fn read_document(mut root: Reader<'_, '_>, game: Game) -> Result<BuildDocument, BuildXmlError> {
+    let build = root
+        .child("Build")
+        .ok_or(BuildXmlError::MissingElement("Build"))?;
+    let meta = read_meta(build, game)?;
+    let mut parts = Unmodelled::default();
+    let (active_spec, specs) = match root.child("Tree") {
+        Some(mut node) => {
+            let section = (
+                node.parse_or("activeSpec", 1)?,
+                tree::read_specs(&mut node)?,
+            );
+            parts.add_part("Tree", node.unmodelled()?);
+            section
+        }
+        None => (1, Vec::new()),
     };
+    let (active_skill_set, skill_sets) = match root.child("Skills") {
+        Some(mut node) => {
+            let section = skills::read_skills(&mut node)?;
+            parts.add_part("Skills", node.unmodelled()?);
+            section
+        }
+        None => (1, Vec::new()),
+    };
+    let (active_item_set, items, item_sets) = match root.child("Items") {
+        Some(mut node) => {
+            let section = items::read_items(&mut node)?;
+            parts.add_part("Items", node.unmodelled()?);
+            section
+        }
+        None => (1, Vec::new(), Vec::new()),
+    };
+    let (active_config_set, config_sets) = match root.child("Config") {
+        Some(mut node) => {
+            let section = config::read_config(&mut node)?;
+            parts.add_part("Config", node.unmodelled()?);
+            section
+        }
+        None => (1, Vec::new()),
+    };
+    let notes = match root.child("Notes") {
+        Some(node) => {
+            let text = node.own_text();
+            parts.add_part("Notes", node.unmodelled()?);
+            (!text.trim().is_empty()).then_some(text)
+        }
+        None => None,
+    };
+    Ok(BuildDocument {
+        game,
+        meta,
+        active_spec,
+        specs,
+        active_skill_set,
+        skill_sets,
+        active_item_set,
+        items,
+        item_sets,
+        active_config_set,
+        config_sets,
+        notes,
+        unmodelled: Unmodelled {
+            parts: parts.parts,
+            ..root.unmodelled()?
+        },
+    })
+}
+
+fn read_meta(mut build: Reader<'_, '_>, game: Game) -> Result<BuildMeta, BuildXmlError> {
+    let legacy_main_group = build.parse("mainSkillIndex")?;
+    let main_group = build.parse("mainSocketGroup")?;
     let mut player_stats = BTreeMap::new();
-    for stat in elements(build).filter(|n| n.has_tag_name("PlayerStat")) {
-        player_stats.insert(required(stat, "stat")?, required(stat, "value")?);
+    for mut stat in build.children("PlayerStat") {
+        player_stats.insert(stat.required("stat")?, stat.required("value")?);
     }
-    let level = parse_or(build, "level", 1)?;
+    let level = build.parse_or("level", 1)?;
     Ok(BuildMeta {
         // Only upstream `PoB` 2 clamps the level while loading (`Build.lua`).
         level: if game == Game::Poe2 {
@@ -528,20 +611,16 @@ fn read_meta(build: Node<'_, '_>, game: Game) -> Result<BuildMeta, BuildXmlError
         } else {
             level
         },
-        target_version: text(build, "targetVersion"),
-        class_name: text(build, "className"),
-        ascend_class_name: text(build, "ascendClassName"),
-        main_socket_group,
-        bandit: text(build, "bandit"),
-        pantheon_major_god: text(build, "pantheonMajorGod"),
-        pantheon_minor_god: text(build, "pantheonMinorGod"),
-        character_level_auto_mode: flag(build, "characterLevelAutoMode", false),
-        view_mode: text(build, "viewMode"),
+        target_version: build.text("targetVersion"),
+        class_name: build.text("className"),
+        ascend_class_name: build.text("ascendClassName"),
+        main_socket_group: legacy_main_group.or(main_group).unwrap_or(1),
+        bandit: build.text("bandit"),
+        pantheon_major_god: build.text("pantheonMajorGod"),
+        pantheon_minor_god: build.text("pantheonMinorGod"),
+        character_level_auto_mode: build.flag("characterLevelAutoMode", false),
+        view_mode: build.text("viewMode"),
         player_stats,
+        unmodelled: build.unmodelled()?,
     })
-}
-
-fn read_notes(root: Node<'_, '_>) -> Option<String> {
-    let notes = attrs::own_text(child(root, "Notes")?);
-    (!notes.trim().is_empty()).then_some(notes)
 }

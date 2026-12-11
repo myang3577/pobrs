@@ -6,6 +6,7 @@ use std::collections::BTreeMap;
 use pob_core::Game;
 use pob_core::build_xml::{
     BuildDocument, BuildMeta, ConfigInput, ConfigSet, GemSpec, SkillGroup, SkillSet, TreeSpec,
+    Unmodelled,
 };
 use pob_data_gen::constants::{SkillStatMapping, StatModTemplate};
 use pob_data_gen::game_data::{
@@ -318,22 +319,13 @@ fn gem_entry(skill_id: &str, quality: u32) -> GemSpec {
     GemSpec {
         name_spec: skill_id.to_owned(),
         skill_id: Some(skill_id.to_owned()),
-        gem_id: None,
-        variant_id: None,
         level: Some(1),
-        corrupt_level: 0,
-        corrupted: false,
         quality: Some(quality),
-        quality_id: None,
         enabled: true,
         count: 1,
         enable_global1: true,
         enable_global2: true,
-        skill_part: None,
-        skill_minion_item_set: None,
-        skill_mine_count: None,
-        skill_stage_count: None,
-        stat_set_indexes: BTreeMap::new(),
+        ..GemSpec::default()
     }
 }
 
@@ -348,6 +340,7 @@ fn skill_group(skill_id: &str, quality: u32) -> SkillGroup {
         include_in_full_dps: false,
         group_count: None,
         gems: vec![gem_entry(skill_id, quality)],
+        unmodelled: Unmodelled::default(),
     }
 }
 
@@ -378,6 +371,7 @@ fn run(groups: Vec<SkillGroup>, inputs: Vec<ConfigInput>) -> Result<CalcOutput, 
             character_level_auto_mode: false,
             view_mode: None,
             player_stats: BTreeMap::new(),
+            unmodelled: Unmodelled::default(),
         },
         active_spec: 1,
         specs: vec![TreeSpec {
@@ -390,6 +384,7 @@ fn run(groups: Vec<SkillGroup>, inputs: Vec<ConfigInput>) -> Result<CalcOutput, 
             id: 1,
             title: None,
             groups,
+            unmodelled: Unmodelled::default(),
         }],
         items: Vec::new(),
         active_item_set: 1,
@@ -401,8 +396,10 @@ fn run(groups: Vec<SkillGroup>, inputs: Vec<ConfigInput>) -> Result<CalcOutput, 
             inputs: all_inputs,
             placeholders: Vec::new(),
             custom_modifier_blocks: Vec::new(),
+            unmodelled: Unmodelled::default(),
         }],
         notes: None,
+        unmodelled: Unmodelled::default(),
     };
 
     Ok(calculate_build(&doc, &tree, &game_data()?, &constants).output)

@@ -80,6 +80,30 @@ fn save_and_load_update_active_build_name_and_dirty_state() -> TestResult {
 }
 
 #[test]
+fn save_does_not_replace_another_saved_build() -> TestResult {
+    let dir = TempDir::new("overwrite")?;
+    let state = DesktopState::new(dir.0.join("builds"), dir.0.join("settings.json"));
+    state.import_build(BUILD_A)?;
+    state.save_build("Alpha")?;
+    state.import_build(BUILD_B)?;
+    let error = state.save_build(" Alpha ").err().ok_or("overwrote Alpha")?;
+    assert!(error.contains("'Alpha' already exists"), "{error}");
+
+    // The failed save does not give the name to the active build.
+    let active = state.build_view()?.ok_or("missing view")?;
+    assert_eq!(active.session.active_build_name, None);
+    state.save_build("Beta")?;
+    assert!(state.save_build("Alpha").is_err());
+    assert_eq!(state.load_saved_build("Alpha")?.notes, "Build A");
+
+    // The active build replaces its own saved build.
+    state.update_notes("Edited".to_owned())?;
+    state.save_build("Alpha")?;
+    assert_eq!(state.load_saved_build("Alpha")?.notes, "Edited");
+    Ok(())
+}
+
+#[test]
 fn evaluate_saved_build_is_read_only_and_checks_bundle_and_name() -> TestResult {
     let dir = TempDir::new("compare")?;
     let state = DesktopState::new(dir.0.join("builds"), dir.0.join("settings.json"));
