@@ -1,33 +1,17 @@
 //! `FullDPS` aggregation across enabled skill groups (`CalcOffence.lua`).
 
 use pob_core::FullDpsSkillRow;
-use pob_core::build_xml::{BuildDocument, SkillGroup};
-use pob_data_gen::constants::Poe2Constants;
-use pob_data_gen::game_data::GameDataBundle;
+use pob_core::build_xml::{BuildDocument, GemSpec, SkillGroup};
 
 use super::super::OtherWeaponSet;
 use super::super::output::CalcOutput;
 use super::super::setup::Env;
-use super::super::skill::{self, MainSkill, SkillSetup};
+use super::super::skill::minions::Minion;
+use super::super::skill::{self, MainSkill};
 use super::dot::SkillSummary;
-use super::extra::minion_actor;
-use super::mechanics::unarmed_weapon;
+use super::extra::calculate_minion;
 use super::triggers::TriggerContext;
-use super::{SkillEvaluation, evaluate_skill, prepare_skill_setup};
-
-/// Setup and effective level of an active skill, as [`compute_full_dps`] evaluates it.
-pub(in crate::calc) fn skill_setup_and_level(
-    env: &Env,
-    main: &MainSkill<'_>,
-    group_slot: Option<&str>,
-    data: &GameDataBundle,
-    constants: &Poe2Constants,
-) -> (SkillSetup, u32) {
-    let unarmed = unarmed_weapon(env, constants);
-    let weapon = env.gear.weapon.as_ref().unwrap_or(&unarmed);
-    let (_, setup, level) = prepare_skill_setup(env, main, weapon, group_slot, data, constants);
-    (setup, level)
-}
+use super::{SkillEvaluation, evaluate_skill};
 
 /// Damage totals across the skills of the Full DPS groups.
 #[derive(Default)]
@@ -114,6 +98,24 @@ pub(super) fn compute_full_dps(
     totals.finish(env, out);
 }
 
+/// Full DPS rows of a socket group.
+struct GroupRows<'a> {
+    index: usize,
+    label: &'a str,
+    group: &'a SkillGroup,
+}
+
+impl GroupRows<'_> {
+    /// A row for a skill of `gem`.
+    fn row(&self, name: &str, gem: Option<&GemSpec>) -> FullDpsSkillRow {
+        let count = self
+            .group
+            .group_count
+            .unwrap_or_else(|| gem.map_or(1, |gem| gem.count.max(1)));
+        FullDpsSkillRow::new(self.index, self.label, name, f64::from(count))
+    }
+}
+
 struct GroupEvaluation<'a> {
     triggers: TriggerContext<'a>,
     other_set: OtherWeaponSet<'a>,
@@ -150,36 +152,32 @@ impl GroupEvaluation<'_> {
         let Some(first) = skills.peek() else {
             return;
         };
-        let label = FullDpsSkillRow::group_label(group, &first.skill.name);
-        let slot = group.slot.as_deref();
-        let row_for = |main: &MainSkill<'_>| {
-            let count = group
-                .group_count
-                .unwrap_or_else(|| main.gem.map_or(1, |gem| gem.count.max(1)));
-            FullDpsSkillRow::new(index, label, &main.skill.name, f64::from(count))
+        let rows = GroupRows {
+            index,
+            label: FullDpsSkillRow::group_label(group, &first.skill.name),
+            group,
         };
         for (skill_index, entry) in skills.enumerate() {
-            let summary = if in_use {
-                self.summary(&entry, slot)
+            if in_use {
+                self.add_skill(totals, &rows, &entry);
             } else {
-                self.other_set_summary(index, skill_index, slot)
-            };
-            if let Some(summary) = summary {
-                totals.add(row_for(&entry), &summary);
+                self.add_other_set_skill(totals, &rows, skill_index);
             }
         }
     }
 
-    /// Damage of a skill of the other weapon set (`Calcs.lua:317-327`).
-    fn other_set_summary(
+    /// Adds a skill of the other weapon set (`Calcs.lua:317-327`).
+    fn add_other_set_skill(
         &self,
-        group_index: usize,
+        totals: &mut FullDpsTotals,
+        rows: &GroupRows<'_>,
         skill_index: usize,
-        slot: Option<&str>,
-    ) -> Option<SkillSummary> {
-        let performed = self.other_set.perform(group_index, skill_index);
+    ) {
+        let performed = self.other_set.perform(rows.index, skill_index);
         let data = self.triggers.data;
-        let main = skill::find_main_skill(&performed.doc, data)?;
+        let Some(main) = skill::find_main_skill(&performed.doc, data) else {
+            return;
+        };
         let evaluation = GroupEvaluation {
             triggers: TriggerContext {
                 env: &performed.env,
@@ -191,55 +189,54 @@ impl GroupEvaluation<'_> {
             },
             other_set: self.other_set,
         };
-        evaluation.summary(&main, slot)
+        evaluation.add_skill(totals, rows, &main);
     }
 
-    fn summary(&self, main: &MainSkill<'_>, slot: Option<&str>) -> Option<SkillSummary> {
-        if main.granted_by_support && !main.skill.minion_list.is_empty() {
-            let ctx = &self.triggers;
-            return minion_summary(ctx.env, main, slot, ctx.data, ctx.constants);
+    /// Adds a skill of a group and its minion.
+    fn add_skill(&self, totals: &mut FullDpsTotals, rows: &GroupRows<'_>, main: &MainSkill<'_>) {
+        let slot = rows.group.slot.as_deref();
+        let minion = self.minion(main, slot);
+        if let Some((name, summary)) = &minion {
+            totals.add(rows.row(name, main.gem), summary);
         }
-        let summary = self.evaluate(main, slot);
+        let mut summary = self.evaluate(main, slot);
         if main.skill.id.starts_with("TriggeredCorruptingCry") {
-            return Some(SkillSummary {
+            summary = SkillSummary {
                 corrupting_blood_dps: summary.corrupting_blood_dps,
                 ..SkillSummary::default()
-            });
+            };
         }
-        Some(summary)
+        if minion.is_some() && !summary.deals_damage() {
+            totals.cull = totals.cull.max(summary.cull_multiplier);
+        } else {
+            totals.add(rows.row(&main.skill.name, main.gem), &summary);
+        }
     }
-}
 
-/// Offence summary of the minion that a support-granted skill summons. The minion uses its first
-/// skill linked with compatible supports from the socket group at the minion level of the granted
-/// skill (`CalcActiveSkill.lua:1180`, `Calcs.lua:362-373`).
-fn minion_summary(
-    env: &Env,
-    granted: &MainSkill<'_>,
-    slot: Option<&str>,
-    data: &GameDataBundle,
-    constants: &Poe2Constants,
-) -> Option<SkillSummary> {
-    let (setup, level) = skill_setup_and_level(env, granted, slot, data, constants);
-    let actor = minion_actor(env, granted.skill, &setup, level, data, constants)?;
-    let minion_skill = MainSkill {
-        skill: actor.skill,
-        gem: None,
-        default_level: 1,
-        group_gems: granted.group_gems,
-        summon_types: Some(&setup.types),
-        granted_by_support: false,
-    };
-    let (mut summary, _) = evaluate_skill(
-        &actor.env,
-        &minion_skill,
-        None,
-        data,
-        constants,
-        1.0,
-        SkillEvaluation::default(),
-    );
-    // Upstream adds minion `TotalDot` with `dotScale = 1` (`Calcs.lua:372`).
-    summary.dot_can_stack = false;
-    Some(summary)
+    /// Name and damage of the minion that a skill summons (`Calcs.lua:364-382`).
+    fn minion(&self, main: &MainSkill<'_>, slot: Option<&str>) -> Option<(String, SkillSummary)> {
+        let ctx = &self.triggers;
+        let mut minion = Minion::new(
+            ctx.env,
+            main,
+            main.gem,
+            slot,
+            ctx.doc,
+            ctx.data,
+            ctx.constants,
+        )?;
+        minion.apply_buffs(ctx.env);
+        let mut out = CalcOutput::default();
+        let mut summary = calculate_minion(
+            &mut minion,
+            ctx.doc,
+            ctx.data,
+            ctx.constants,
+            false,
+            &mut out,
+        );
+        // Upstream adds minion `TotalDot` with `dotScale = 1`.
+        summary.dot_can_stack = false;
+        Some((minion.label(), summary))
+    }
 }

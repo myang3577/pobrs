@@ -32,6 +32,7 @@ fn minion_data(increased_damage: f64) -> Value {
         }),
     );
     summon["minion_list"] = json!(["TestZapper"]);
+    summon["minion_skill_types"] = json!(["Attack", "Melee"]);
     let zap = skill_def(
         "TestZap",
         Some(1.0),

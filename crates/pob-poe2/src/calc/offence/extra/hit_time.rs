@@ -1,6 +1,8 @@
 //! Time between hits of skills with a fixed hit time or a channelled hit time
 //! (`CalcOffence.lua:3133-3158` and `3247-3263`).
 
+use pob_data_gen::game_data::SkillDef;
+
 use crate::calc::skill::SkillSetup;
 
 /// The time between hits and the hit rate of a skill (`output.HitTime` and `output.HitSpeed`).
@@ -82,11 +84,39 @@ pub(in crate::calc::offence) fn hit_rate(
     })
 }
 
+/// Whether a fixed time replaces the use time of the skill, also when it is triggered.
+pub(in crate::calc::offence) fn has_fixed_use_time(setup: &SkillSetup) -> bool {
+    ["timeOverride", "fixedCastTime"]
+        .iter()
+        .any(|name| setup.data.get(*name).is_some_and(|v| *v != 0.0))
+}
+
+/// Whether the skill has no use time, so it has no speed (`CalcOffence.lua:2998`).
+pub(in crate::calc::offence) fn has_no_use_time(skill: &SkillDef, setup: &SkillSetup) -> bool {
+    let flag = |name: &str| setup.data.get(name).is_some_and(|v| *v != 0.0);
+    skill.cast_time == Some(0.0) && !flag("castTimeOverride") && !flag("triggered")
+}
+
+/// Whether the skill takes its speed from the normal attack or cast time. A fixed time override,
+/// a fixed cast time, and a trigger time or rate replace it (`CalcOffence.lua:2850-2868`).
+pub(in crate::calc::offence) fn has_normal_speed(skill: &SkillDef, setup: &SkillSetup) -> bool {
+    let flag = |name: &str| setup.data.get(name).is_some_and(|v| *v != 0.0);
+    !(has_no_use_time(skill, setup)
+        || has_fixed_use_time(setup)
+        || flag("triggered") && (flag("triggerTime") || flag("triggerRate")))
+}
+
+/// Whether a fixed time between hits replaces the time of the skill.
+pub(in crate::calc::offence) fn has_fixed_hit_time(setup: &SkillSetup) -> bool {
+    let flag = |name: &str| setup.data.get(name).is_some_and(|v| *v != 0.0);
+    flag("hitTimeOverride") || flag("maxHitRatePerEnemy")
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{HitTiming, HitTimingInput, hit_rate, hit_timing};
-
-    use crate::calc::skill::SkillSetup;
+    use super::{
+        HitTiming, HitTimingInput, SkillDef, SkillSetup, has_normal_speed, hit_rate, hit_timing,
+    };
 
     fn setup(entries: &[(&str, f64)]) -> SkillSetup {
         let mut setup = SkillSetup::default();
@@ -162,5 +192,39 @@ mod tests {
         );
         let spell_speed = hit_timing(&skill, &input(None, false, false)).map_or(0.0, |t| t.speed);
         assert!((spell_speed - 200.0).abs() < 1e-9, "{spell_speed}");
+    }
+
+    fn skill(cast_time: f64) -> Result<SkillDef, String> {
+        serde_json::from_value(pob_fixtures::complete_skill(serde_json::json!({
+            "id": "Test", "name": "Test", "is_support": false, "cast_time": cast_time,
+            "base_effectiveness": null, "incremental_effectiveness": null,
+            "damage_effectiveness": null, "skill_types": [], "require_skill_types": [],
+            "add_skill_types": [], "exclude_skill_types": [], "levels": [],
+            "quality_stats": [], "alt_quality_stats": [], "stat_sets": []
+        })))
+        .map_err(|e| e.to_string())
+    }
+
+    #[test]
+    fn only_skills_without_another_use_time_have_the_normal_speed() -> Result<(), String> {
+        let normal = skill(1.0)?;
+        assert!(has_normal_speed(&normal, &setup(&[])));
+        assert!(has_normal_speed(&normal, &setup(&[("triggered", 1.0)])));
+        for other_speed in [
+            &[("timeOverride", 1.0)][..],
+            &[("fixedCastTime", 1.0)],
+            &[("triggered", 1.0), ("triggerRate", 2.0)],
+            &[("triggered", 1.0), ("triggerTime", 2.0)],
+        ] {
+            assert!(!has_normal_speed(&normal, &setup(other_speed)));
+        }
+        let instant = skill(0.0)?;
+        assert!(!has_normal_speed(&instant, &setup(&[])));
+        assert!(has_normal_speed(
+            &instant,
+            &setup(&[("castTimeOverride", 1.0)])
+        ));
+        assert!(has_normal_speed(&instant, &setup(&[("triggered", 1.0)])));
+        Ok(())
     }
 }

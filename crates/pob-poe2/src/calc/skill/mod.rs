@@ -54,10 +54,23 @@ pub(super) struct MainSkill<'a> {
     pub default_level: u32,
     /// Gems of the socket group, which can link supports. Empty for the default attack.
     pub group_gems: &'a [GemSpec],
-    /// Types of the summoning skill when this skill belongs to a minion.
-    pub summon_types: Option<&'a BTreeSet<String>>,
+    /// The minion that uses the skill. `None` for a skill that the player uses.
+    pub minion: Option<MinionUse<'a>>,
     /// Whether `gem` is a support gem that grants the skill.
     pub granted_by_support: bool,
+}
+
+/// How a minion uses a skill.
+#[derive(Debug, Clone, Copy)]
+pub(in crate::calc) struct MinionUse<'a> {
+    /// The skill that summons the minion.
+    pub summon: &'a SkillDef,
+    /// Skill types of `summon`, including the types that its supports add.
+    pub summon_types: &'a BTreeSet<String>,
+    /// Level of the minion.
+    pub level: u32,
+    /// Index of the stat set of the skill.
+    pub stat_set_index: usize,
 }
 
 impl MainSkill<'_> {
@@ -65,7 +78,7 @@ impl MainSkill<'_> {
     /// attacks come from the `Default Attack` socket group (`CalcSetup.lua:1848`); only the
     /// unarmed fallback has no source (`CalcSetup.lua:2450`).
     pub(super) fn has_source(&self) -> bool {
-        self.gem.is_some() || self.skill.id != DEFAULT_ATTACK
+        self.minion.is_none() && (self.gem.is_some() || self.skill.id != DEFAULT_ATTACK)
     }
 }
 
@@ -126,6 +139,8 @@ pub(super) struct SkillSetup {
     pub scaled_mods: Vec<(usize, String)>,
     /// Modifiers that `MinionModifier` stats give to the minions of the skill.
     pub minion_mods: Vec<Mod>,
+    /// Skills that `ExtraMinionSkill` stats give to the minions of the skill.
+    pub extra_minion_skills: Vec<String>,
 }
 
 /// One converted modifier tagged with a `GlobalEffect`.
@@ -137,8 +152,8 @@ pub(super) struct GlobalMod {
     pub effect_name: String,
     /// Optional condition required on the player for this buff to apply (`effectCond`).
     pub effect_cond: Option<String>,
-    /// True when `GlobalEffect` sets `applyNotPlayer = true` (`CalcActiveSkill.lua:1094`).
-    pub apply_not_player: bool,
+    /// Actors that the effect applies to.
+    pub scope: EffectScope,
     /// True when a Remnant gives the modifier (`remnant = true`).
     pub remnant: bool,
     /// True when the modifier came from the active skill rather than a linked support.
@@ -147,6 +162,15 @@ pub(super) struct GlobalMod {
     pub modifier: Mod,
     /// Name of the `scalar` multiplier that scales the modifier value, if any.
     pub scalar: Option<String>,
+}
+
+/// Actors that a global effect applies to (`CalcActiveSkill.lua:1094`).
+#[derive(Debug, Clone, Copy)]
+pub(super) struct EffectScope {
+    /// The player does not get the effect (`applyNotPlayer`).
+    pub not_player: bool,
+    /// Minions get the effect (`applyMinions`).
+    pub minions: bool,
 }
 
 /// Deterministic 32-bit FNV-1a id for a `PoE` 2 skill type name.
@@ -329,23 +353,27 @@ pub(in crate::calc) struct BuildOptions<'a> {
     pub collect_globals: bool,
     /// Apply the alternate quality stats (`GemlingQuality`).
     pub include_alt_quality: bool,
-    /// Types that govern support compatibility for a minion's skill.
-    pub summon_types: Option<&'a BTreeSet<String>>,
+    /// The minion that uses the skill.
+    pub minion: Option<MinionUse<'a>>,
     /// The gem is a support gem that grants the skill, so supports do not change its level.
     pub granted_by_support: bool,
 }
 
 fn merge_entry_stat_sets(
     entry_skill: &SkillDef,
-    entry_gem: Option<&GemSpec>,
     entry_level: u32,
     entry_quality: u32,
     is_active_skill: bool,
     ctx: &EntryMergeCtx<'_>,
     setup: &mut SkillSetup,
 ) {
-    let primary_idx = selected_stat_set_index(entry_skill, entry_gem);
     let source = format!("Skill:{}", entry_skill.id);
+    let primary_idx = setup.stat_set_index;
+    let actor_level = ctx
+        .options
+        .minion
+        .filter(|_| is_active_skill)
+        .map(|minion| f64::from(minion.level));
     let mut sink = Sink {
         owner_name: ctx.owner_name,
         source: &source,
@@ -365,6 +393,7 @@ fn merge_entry_stat_sets(
             entry_quality,
             ctx.options.include_alt_quality,
             ctx.base,
+            actor_level,
         );
         stat_map::merge_stats(set, &stats, ctx.constants, &mut sink);
         stat_map::merge_base_mods(set, &mut sink);
@@ -440,7 +469,10 @@ pub(super) fn build_skill(
     env_level_bonus: f64,
     options: BuildOptions<'_>,
 ) -> SkillSetup {
-    let active_set_idx = selected_stat_set_index(skill, gem);
+    let active_set_idx = options.minion.map_or_else(
+        || selected_stat_set_index(skill, gem),
+        |minion| minion.stat_set_index,
+    );
     let mut setup = SkillSetup {
         types: skill.skill_types.iter().cloned().collect(),
         stat_set_index: active_set_idx,
@@ -452,16 +484,16 @@ pub(super) fn build_skill(
             .extend(active_set.base_flags.iter().cloned());
     }
     let base = constants.game_constants.skill_damage_base_effectiveness;
-    let linked = if let Some(types) = options.summon_types {
-        supports::link_minion_supports(group_gems, data, types, &mut setup.types)
+    let linked = if let Some(minion) = &options.minion {
+        supports::link_minion_supports(group_gems, data, minion, &mut setup.types)
     } else {
-        link_supports(group_gems, data, &mut setup.types)
+        link_supports(group_gems, data, skill, &mut setup.types)
     };
     for (support, _) in &linked {
         setup.supports.push(support.name.clone());
     }
     // Totem supports add the `totem` flag together with the `UsedByTotem` type (`addFlags`).
-    if setup.types.contains("UsedByTotem") {
+    if options.minion.is_none() && setup.types.contains("UsedByTotem") {
         setup.skill_flags.insert("totem".to_owned());
     }
     let (supp_lvl, supp_qual) = if options.granted_by_support {
@@ -470,7 +502,7 @@ pub(super) fn build_skill(
         let first = granted_effects::first_granted_effect(data, gem, skill);
         let mut types = first.skill_types.iter().cloned().collect();
         let first_linked =
-            (first.id != skill.id).then(|| link_supports(group_gems, data, &mut types));
+            (first.id != skill.id).then(|| link_supports(group_gems, data, first, &mut types));
         support_gem_bonuses(
             first_linked.as_ref().unwrap_or(&linked),
             first,
@@ -492,17 +524,11 @@ pub(super) fn build_skill(
     if let Some(lvl) = level_def(skill, level) {
         add_reservation_multiplier(skill, lvl, &mut setup);
     }
-    let mut all = vec![(skill, gem, level, quality, true)];
+    let mut all = vec![(skill, level, quality, true)];
     for (support, support_gem) in &linked {
         let sup_level = gem_level(support, Some(support_gem), 0.0);
         add_support_level_mods(support, sup_level, &mut setup);
-        all.push((
-            *support,
-            Some(*support_gem),
-            sup_level,
-            support_gem.quality.unwrap_or(0),
-            false,
-        ));
+        all.push((*support, sup_level, support_gem.quality.unwrap_or(0), false));
     }
     if let Some(lvl) = level_def(skill, level) {
         set_stored_uses(lvl, &mut setup);
@@ -514,10 +540,9 @@ pub(super) fn build_skill(
         constants,
         options,
     };
-    for (entry_skill, entry_gem, entry_level, entry_quality, is_active) in all {
+    for (entry_skill, entry_level, entry_quality, is_active) in all {
         merge_entry_stat_sets(
             entry_skill,
-            entry_gem,
             entry_level,
             entry_quality,
             is_active,
@@ -546,7 +571,7 @@ pub(super) fn build(
         BuildOptions {
             collect_globals: false,
             include_alt_quality,
-            summon_types: main.summon_types,
+            minion: main.minion,
             granted_by_support: main.granted_by_support,
         },
     )

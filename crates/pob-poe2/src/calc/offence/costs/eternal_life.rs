@@ -13,7 +13,7 @@ use crate::calc::{OtherWeaponSet, Poe2GameData};
 /// `EternalLifeWarning` (`Calcs.lua:543`).
 fn is_blasphemy_triggered(skill: &MainSkill<'_>, data: &GameDataBundle) -> bool {
     let mut types = skill.skill.skill_types.iter().cloned().collect();
-    skill::link_supports(skill.group_gems, data, &mut types)
+    skill::link_supports(skill.group_gems, data, skill.skill, &mut types)
         .iter()
         .any(|(support, _)| support.id == "SupportBlasphemyPlayer")
 }

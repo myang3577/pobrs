@@ -188,12 +188,12 @@ pub(super) fn apply_seals(
 /// The `DPS` multiplier of a hand: skill data, `DPS` more modifiers, seals, grenades that
 /// activate twice (`CalcOffence.lua:1281-1311`), and hazards that rearm (`:1785`).
 pub(super) fn dps_multiplier(ctx: &PassContext<'_>, cfg: &EvalConfig) -> f64 {
-    // Skills with a fixed hit time get no seal bonus (`CalcOffence.lua:1301`).
+    // Skills with a fixed hit time get no seal bonus (`CalcOffence.lua:1301`). Minions get none.
     let seal_more = ctx
         .main
         .skill
         .cast_time
-        .filter(|_| !ctx.setup.data.contains_key("hitTimeOverride"))
+        .filter(|_| !ctx.env.is_minion && !ctx.setup.data.contains_key("hitTimeOverride"))
         .and_then(|time| seal_dps_more(ctx.db, cfg, time))
         .map_or(1.0, |percent| 1.0 + percent / 100.0);
     // Grenades that activate twice deal their damage again (`CalcOffence.lua:1281`).

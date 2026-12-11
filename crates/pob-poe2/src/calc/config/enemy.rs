@@ -281,7 +281,7 @@ fn apply_withered(env: &mut Env, cfg: &EvalConfig) {
     );
 }
 
-fn apply_armour_break(env: &mut Env, cfg: &EvalConfig) {
+pub(super) fn apply_armour_break(env: &mut Env, cfg: &EvalConfig) {
     if env.enemy_db.state.conditions.get("ArmourFullyBroken") != Some(&true) {
         return;
     }

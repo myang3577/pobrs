@@ -1,10 +1,48 @@
 //! Minions in the presence of the player, and the effects that count them (`CalcPerform.lua:1351`).
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModTag, ModType, ModValue};
 
 use crate::calc::setup::Env;
+
+/// What the enabled skills that summon minions give the player.
+#[derive(Debug, Default)]
+pub(in crate::calc) struct SummonedMinions {
+    limits: MinionLimits,
+    /// Ids of the skills that summon persistent minions.
+    persistent: BTreeSet<String>,
+    has_companion: bool,
+}
+
+impl SummonedMinions {
+    /// Records a skill with the skill types `types` (`CalcPerform.lua:1462-1480`).
+    pub(in crate::calc) fn add(&mut self, skill_id: &str, types: &BTreeSet<String>) {
+        if types.contains("Minion") && types.contains("Persistent") {
+            self.persistent.insert(skill_id.to_owned());
+        }
+        self.has_companion |= types.contains("CreatesCompanion");
+    }
+
+    /// Minion limits of the skills.
+    pub(in crate::calc) fn limits(&mut self) -> &mut MinionLimits {
+        &mut self.limits
+    }
+
+    /// Applies the counts of the minions to the player.
+    pub(in crate::calc) fn apply(self, env: &mut Env) {
+        let types = u32::try_from(self.persistent.len()).map_or(f64::MAX, f64::from);
+        let state = &mut env.db.state;
+        state.set_multiplier("PersistentMinionTypes", types);
+        if self.has_companion {
+            state.set_condition("HaveCompanion", true);
+        }
+        if self.limits.counted.len() == 1 {
+            state.set_condition("OnlyMinion", true);
+        }
+        apply_minion_limits(env, self.limits);
+    }
+}
 
 /// Limits of the minion types that enabled skills summon.
 #[derive(Debug, Default)]
@@ -50,7 +88,7 @@ fn combat_mod(name: &str, mod_type: ModType, value: f64) -> Mod {
 /// Counts each minion type once for the minions in the presence of the player. The
 /// `multiplierSummonedMinion` and `multiplierMinionsInPresence` options override the counts
 /// (`ConfigOptions.lua:1041-1045`).
-pub(in crate::calc) fn apply_minion_limits(env: &mut Env, limits: MinionLimits) {
+fn apply_minion_limits(env: &mut Env, limits: MinionLimits) {
     env.minion_limits = limits.output;
     for limit in limits.counted.into_values() {
         env.db.add_list(&[

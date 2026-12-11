@@ -3,10 +3,8 @@
 
 use std::collections::BTreeMap;
 
-use pob_core::Game;
 use pob_core::build_xml::{
-    BuildDocument, BuildMeta, ConfigInput, ConfigSet, GemSpec, SkillGroup, SkillSet, TreeSpec,
-    Unmodelled,
+    BuildDocument, ConfigInput, ConfigSet, GemSpec, SkillGroup, SkillSet, Unmodelled,
 };
 use pob_data_gen::constants::{SkillStatMapping, StatModTemplate};
 use pob_data_gen::game_data::{
@@ -361,50 +359,25 @@ fn run(groups: Vec<SkillGroup>, inputs: Vec<ConfigInput>) -> Result<CalcOutput, 
     ];
     all_inputs.extend(inputs);
 
-    let doc = BuildDocument {
-        game: Game::Poe2,
-        meta: BuildMeta {
-            level: 1,
-            target_version: None,
-            class_name: Some("Sorceress".to_owned()),
-            ascend_class_name: None,
-            main_socket_group: 1,
-            bandit: None,
-            pantheon_major_god: None,
-            pantheon_minor_god: None,
-            character_level_auto_mode: false,
-            view_mode: None,
-            player_stats: BTreeMap::new(),
-            unmodelled: Unmodelled::default(),
-        },
-        active_spec: 1,
-        specs: vec![TreeSpec {
-            class_id: Some(7),
-            nodes: vec![1],
-            ..TreeSpec::default()
-        }],
-        active_skill_set: 1,
-        skill_sets: vec![SkillSet {
-            id: 1,
-            title: None,
-            groups,
-            unmodelled: Unmodelled::default(),
-        }],
-        items: Vec::new(),
-        active_item_set: 1,
-        item_sets: Vec::new(),
-        active_config_set: 1,
-        config_sets: vec![ConfigSet {
-            id: 1,
-            title: None,
-            inputs: all_inputs,
-            placeholders: Vec::new(),
-            custom_modifier_blocks: Vec::new(),
-            unmodelled: Unmodelled::default(),
-        }],
-        notes: None,
+    let mut doc = BuildDocument::parse(
+        r#"<PathOfBuilding2><Build level="1" className="Sorceress"/>
+            <Tree activeSpec="1"><Spec classId="7" nodes="1"/></Tree></PathOfBuilding2>"#,
+    )
+    .map_err(|e| e.to_string())?;
+    doc.skill_sets = vec![SkillSet {
+        id: 1,
+        title: None,
+        groups,
         unmodelled: Unmodelled::default(),
-    };
+    }];
+    doc.config_sets = vec![ConfigSet {
+        id: 1,
+        title: None,
+        inputs: all_inputs,
+        placeholders: Vec::new(),
+        custom_modifier_blocks: Vec::new(),
+        unmodelled: Unmodelled::default(),
+    }];
 
     Ok(calculate_build(&doc, &tree, &game_data()?, &constants).output)
 }

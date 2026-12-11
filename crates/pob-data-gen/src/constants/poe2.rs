@@ -129,6 +129,10 @@ pub struct Poe2MiscConstants {
     pub ignite_duration_base: f64,
     /// Base minion revival time in seconds.
     pub minion_revival_time_base: f64,
+    /// Base stun duration of minions in seconds.
+    pub minion_base_stun_duration: f64,
+    /// Damage multiplier of spectres and tamed beasts.
+    pub spectre_beast_damage_fixup: f64,
     /// Number of passes of the maximum hit search.
     #[serde(rename = "maxHitSmoothingPasses")]
     pub max_hit_smoothing_passes: f64,
@@ -228,6 +232,12 @@ pub struct Poe2MonsterConstants {
     /// Highest physical damage reduction in percent.
     #[serde(rename = "maximum_physical_damage_reduction_%")]
     pub maximum_physical_damage_reduction: f64,
+    /// Stun multiplier of physical hits in percent.
+    #[serde(rename = "physical_hit_damage_stun_multiplier_+%_final_from_ot")]
+    pub physical_hit_damage_stun_multiplier: f64,
+    /// Stun multiplier of melee hits in percent.
+    #[serde(rename = "melee_hit_damage_stun_multiplier_+%_final_from_ot")]
+    pub melee_hit_damage_stun_multiplier: f64,
 }
 
 /// Monster values by level.

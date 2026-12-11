@@ -51,8 +51,21 @@ fn build_with_every_element() -> String {
     );
     let gem = element(
         "Gem",
-        r#"nameSpec="Spark""#,
-        &element("StatSetIndex", r#"grantedEffect="A" index="1""#, ""),
+        r#"nameSpec="Spark" skillMinion="M" skillMinionSkill="2" skillMinionCalcs="N" skillMinionSkillCalcs="3""#,
+        &[
+            element("StatSetIndex", r#"grantedEffect="A" index="1""#, ""),
+            element(
+                "MinionSkillIndexLookup",
+                r#"grantedEffect="A""#,
+                r#"<MinionSkillIndexMap skillIndex="2" statSetIndex="1"/>"#,
+            ),
+            element(
+                "MinionSkillIndexLookupCalcs",
+                r#"grantedEffect="A""#,
+                r#"<MinionSkillIndexMap skillIndex="3" statSetIndex="2"/>"#,
+            ),
+        ]
+        .concat(),
     );
     let skills = element(
         "Skills",
@@ -132,8 +145,8 @@ fn every_element_keeps_its_unknown_data_once() -> TestResult {
     let xml = build_with_every_element();
     let (attributes, elements) = unknown_data(&xml)?;
     assert_eq!(attributes, elements);
-    assert_eq!(attributes.iter().collect::<BTreeSet<_>>().len(), 27);
-    assert_eq!(attributes.len(), 27);
+    assert_eq!(attributes.iter().collect::<BTreeSet<_>>().len(), 29);
+    assert_eq!(attributes.len(), 29);
 
     let state = state_with(&xml)?;
     let saved = state.export_build_xml()?;
@@ -166,7 +179,7 @@ fn keeps_unknown_sections_text_and_attribute_line_breaks() -> TestResult {
 }
 
 const TWO_GROUPS: &str = r#"<PathOfBuilding><Build level="1"/><Skills><SkillSet id="1" x="set">
-    <Skill enabled="true" x="first"><Gem nameSpec="Arc" skillMinion="Zombie"/><Gem nameSpec="Spark" x="spark"/></Skill>
+    <Skill enabled="true" x="first"><Gem nameSpec="Arc" pvpOnly="Zombie"/><Gem nameSpec="Spark" x="spark"/></Skill>
     <Skill enabled="true" x="second"/></SkillSet></Skills>
     <Items><Item id="1" x="item">Rarity: NORMAL
 Short Bow</Item><ItemSet id="1"><Slot name="Weapon 1" itemId="1" note="my bow"/></ItemSet></Items>
@@ -183,7 +196,7 @@ fn a_deleted_element_loses_its_data_and_an_undo_restores_it() -> TestResult {
     let mut state = state_with(TWO_GROUPS)?;
     let original = state.export_build_xml()?;
     state.remove_gem(0, 0)?;
-    assert_eq!(saved_count(&state, "skillMinion=")?, 0);
+    assert_eq!(saved_count(&state, "pvpOnly=")?, 0);
     assert_eq!(saved_count(&state, "x=\"spark\"")?, 1);
     state.remove_skill_group(0)?;
     assert_eq!(saved_count(&state, "x=\"spark\"")?, 0);
@@ -213,7 +226,7 @@ fn a_copy_has_the_data_of_the_original() -> TestResult {
     let mut state = state_with(TWO_GROUPS)?;
     state.duplicate_skill_group(0)?;
     assert_eq!(saved_count(&state, "x=\"first\"")?, 2);
-    assert_eq!(saved_count(&state, "skillMinion=\"Zombie\"")?, 2);
+    assert_eq!(saved_count(&state, "pvpOnly=\"Zombie\"")?, 2);
     state.duplicate_pool_item(1)?;
     assert_eq!(saved_count(&state, "x=\"item\"")?, 2);
     state.duplicate_set(SetKind::SkillSet, 1, None, true)?;

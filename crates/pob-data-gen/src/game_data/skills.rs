@@ -208,17 +208,19 @@ pub struct SkillDef {
     /// (for example an Awakened support) replaces when both apply to a group.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub plus_version_of: Option<String>,
+    /// Upstream `gemFamily` (`PoE` 2 supports): only one support of a family applies to a group.
+    pub gem_families: Vec<String>,
     /// Upstream `addFlags` (`PoE 1` supports): sorted skill flags that the support adds to the
     /// supported skill, for example `mine`.
     pub add_flags: Vec<String>,
     /// Upstream `weaponTypes`: sorted item types of the weapons that can use the skill, or that the
     /// support needs. `"None"` is an unarmed hand. Empty for no limit.
     pub weapon_types: Vec<String>,
-    /// Upstream `minionSkillTypes` (`PoE 1`): sorted skill types of the skills that the minions of
-    /// the skill use.
+    /// Upstream `minionSkillTypes`: sorted skill types of the skills that the minions of the skill
+    /// use.
     pub minion_skill_types: Vec<String>,
-    /// Upstream `ignoreMinionTypes` (`PoE 1` supports): true when the skill types of the minions
-    /// of a skill do not let the support support the skill.
+    /// Upstream `ignoreMinionTypes` (supports): true when the skill types of the minions of a skill
+    /// do not let the support support the skill.
     pub ignore_minion_types: bool,
     /// Upstream `cannotBeSupported` (`PoE 1`): true when no support can support the skill.
     pub cannot_be_supported: bool,
@@ -230,6 +232,21 @@ pub struct SkillDef {
     /// Upstream `minionList`: ids of the minion types that the skill summons.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub minion_list: Vec<String>,
+    /// Upstream `minionUses`: sorted names of the slots whose items the minions of the skill use.
+    pub minion_uses: Vec<String>,
+    /// Upstream `minionHasItemSet`: where the items of [`SkillDef::minion_uses`] come from.
+    pub minion_item_source: MinionItemSource,
+}
+
+/// Where the items that the minions of a skill use come from.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum MinionItemSource {
+    /// The items of the player.
+    #[default]
+    Player,
+    /// The item set that the gem selects.
+    ItemSet,
 }
 
 impl SkillDef {

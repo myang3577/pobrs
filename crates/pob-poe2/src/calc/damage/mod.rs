@@ -6,8 +6,10 @@ use pob_core::mod_db::{EvalConfig, ModDB, ModFlags, ModStore, ModType, ModValue}
 use crate::calc::config::ConfigView;
 
 mod mitigation;
+mod random;
 
 use mitigation::mitigation;
+use random::random_element_mods;
 
 /// Damage types in conversion order.
 pub(super) const TYPES: [&str; 5] = ["Physical", "Lightning", "Cold", "Fire", "Chaos"];
@@ -163,20 +165,8 @@ fn conversion(db: &dyn ModStore, cfg: &EvalConfig) -> Tables {
     tables
 }
 
-/// Share of `DamageGainAsRandom` that goes to element `to` for the `physMode` config value
-/// (`CalcOffence.lua:1337-1353`). `Average` splits it in thirds over fire, cold, and lightning.
-fn random_gain_share(db: &dyn ModStore, cfg: &EvalConfig, phys_mode: &str, to: usize) -> f64 {
-    let value = match (phys_mode, TYPES[to]) {
-        ("FIRE", "Fire") | ("COLD", "Cold") | ("LIGHTNING", "Lightning") => 1.0,
-        ("AVERAGE", "Fire" | "Cold" | "Lightning") => 1.0 / 3.0,
-        _ => 0.0,
-    };
-    let gain = db.sum(ModType::Base, &["DamageGainAsRandom"], cfg);
-    if gain > 0.0 { value * gain } else { 0.0 }
-}
-
 /// Share of damage of `from` that is also gained as `to` (`gainTable`).
-fn gain_share(db: &dyn ModStore, cfg: &EvalConfig, phys_mode: &str, from: usize, to: usize) -> f64 {
+fn gain_share(db: &dyn ModStore, cfg: &EvalConfig, from: usize, to: usize) -> f64 {
     let (source, target) = (TYPES[from], TYPES[to]);
     let mut names = vec![
         format!("DamageAs{target}"),
@@ -198,20 +188,22 @@ fn gain_share(db: &dyn ModStore, cfg: &EvalConfig, phys_mode: &str, from: usize,
         names.push(format!("NonChaosDamageGainAs{target}"));
         skill.push(format!("SkillNonChaosDamageGainAs{target}"));
     }
-    let random = random_gain_share(db, cfg, phys_mode, to);
-    let global = (db.sum(ModType::Base, &as_strs(&names), cfg) + random).max(0.0);
+    let global = db.sum(ModType::Base, &as_strs(&names), cfg).max(0.0);
     (global + sum_names(db, cfg, &skill)) / 100.0
 }
 
 /// Builds the conversion and gain tables of a skill.
 pub(super) fn tables(db: &dyn ModStore, cfg: &EvalConfig, phys_mode: &str) -> Tables {
+    let mut store = ModDB::with_parent(db);
+    store.add_list(&random_element_mods(db, cfg, phys_mode));
+    let db = &store;
     let mut tables = conversion(db, cfg);
     // Damage gained as another type is gained as cold instead (`CalcOffence.lua:4119`).
     let only_cold = db.flag(&["DamageGainIsOnlyCold"], cfg);
     for (from, row) in tables.gain.iter_mut().enumerate() {
         *row = [0.0; 5];
         for to in 0..5 {
-            let share = gain_share(db, cfg, phys_mode, from, to);
+            let share = gain_share(db, cfg, from, to);
             let target = if only_cold { COLD } else { to };
             row[target] += share;
         }

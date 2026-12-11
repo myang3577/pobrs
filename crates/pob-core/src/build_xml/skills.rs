@@ -2,6 +2,7 @@
 
 use std::collections::BTreeMap;
 
+use super::minion::MinionChoiceNames;
 use super::reader::Reader;
 use super::unmodelled::{Unmodelled, part_key};
 use super::{BuildXmlError, GemSpec, SkillGroup, SkillSet, SkillWeaponSets};
@@ -90,7 +91,9 @@ fn integral_i32(value: &str) -> Option<i32> {
 }
 
 fn read_gem(mut node: Reader<'_, '_>) -> Result<GemSpec, BuildXmlError> {
-    let (stat_set_indexes, parts) = read_stat_set_indexes(&mut node)?;
+    let (stat_set_indexes, mut parts) = read_stat_set_indexes(&mut node)?;
+    let minion = MinionChoiceNames::MAIN.read(&mut node, &mut parts)?;
+    let minion_calcs = MinionChoiceNames::CALCS.read(&mut node, &mut parts)?;
     Ok(GemSpec {
         name_spec: node.text("nameSpec").unwrap_or_default(),
         skill_id: node.text("skillId"),
@@ -110,6 +113,8 @@ fn read_gem(mut node: Reader<'_, '_>) -> Result<GemSpec, BuildXmlError> {
         enable_global1: node.flag("enableGlobal1", true),
         enable_global2: node.flag("enableGlobal2", false),
         skill_part: node.parse("skillPart")?,
+        minion,
+        minion_calcs,
         skill_minion_item_set: node.parse("skillMinionItemSet")?,
         skill_mine_count: node.parse("skillMineCount")?,
         skill_stage_count: node.parse("skillStageCount")?,

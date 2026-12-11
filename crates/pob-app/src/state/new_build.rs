@@ -64,6 +64,8 @@ fn blank_build(game: Game, bundle: Option<&GameBundle>) -> BuildDocument {
             pantheon_minor_god: None,
             character_level_auto_mode: true,
             view_mode: None,
+            spectres: Vec::new(),
+            beast_companions: Vec::new(),
             player_stats: std::collections::BTreeMap::new(),
             unmodelled: Unmodelled::default(),
         },

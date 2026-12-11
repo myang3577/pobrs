@@ -10,6 +10,7 @@ use pob_data_gen::game_data::{GameDataBundle, SkillDef, SkillLevelDef};
 use crate::calc::buffs::{build_group_skill, skill_cfg};
 use crate::calc::output::{CalcOutput, GroupSpiritReservation};
 use crate::calc::setup::{Env, weapon_sets};
+use crate::calc::skill::minions::{Origin, minion_kind};
 use crate::calc::skill::{self, MainSkill, SkillSetup};
 
 /// Reservation pools. The index of a pool is the index into the arrays below.
@@ -143,7 +144,7 @@ fn add_blasphemy_reservation(
         .filter(|other| other.id != effect.id && !other.is_support)
         .filter(|other| {
             let mut types: BTreeSet<String> = other.skill_types.iter().cloned().collect();
-            skill::link_supports(group_gems, data, &mut types)
+            skill::link_supports(group_gems, data, other, &mut types)
                 .iter()
                 .any(|(support, gem)| {
                     support.id != effect.id
@@ -159,6 +160,25 @@ fn add_blasphemy_reservation(
             .copied()
             .unwrap_or(0.0);
         base.flat += per_curse * curses;
+    }
+}
+
+/// Replaces the Spirit that a spectre or a companion reserves with the one of its monster.
+fn set_monster_spirit(
+    spirit: &mut PoolBase,
+    env: &Env,
+    main: &MainSkill<'_>,
+    data: &GameDataBundle,
+) {
+    let choice = main.gem.map(|gem| &gem.minion);
+    let Some(minion) = minion_kind(env, main.skill, choice, data) else {
+        return;
+    };
+    let def = minion.def;
+    match (minion.origin, def.spectre_reservation, &def.companion) {
+        (Origin::Spectre, Some(flat), _) => spirit.flat = flat,
+        (Origin::Beast, _, Some(beast)) => spirit.percent = beast.reservation,
+        _ => {}
     }
 }
 
@@ -193,6 +213,7 @@ fn effect_reserved(
     let mut skill_db = ModDB::with_parent(&env.db);
     skill_db.add_list(&setup.mods);
     let mut bases = pool_bases(&setup, lvl);
+    set_monster_spirit(&mut bases[SPIRIT], env, main, data);
     if setup.types.contains("IsBlasphemy") {
         add_blasphemy_reservation(&mut bases, &setup, effect, &group.gems, data);
     }
@@ -283,6 +304,15 @@ pub(in crate::calc) fn calculate(
     out: &mut CalcOutput,
 ) {
     let total = reserve_groups(env, doc, data, constants, out);
+    record_reserved(env, &total, out);
+}
+
+/// Sets the outputs of [`calculate`] for a minion, whose skills do not reserve.
+pub(super) fn calculate_minion(env: &mut Env, out: &mut CalcOutput) {
+    record_reserved(env, &Reserved::default(), out);
+}
+
+fn record_reserved(env: &mut Env, total: &Reserved, out: &mut CalcOutput) {
     let cfg = EvalConfig::default();
     let threshold = env.misc.low_pool_threshold;
     for (i, pool) in POOLS.iter().enumerate() {
