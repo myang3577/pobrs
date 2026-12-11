@@ -315,5 +315,5 @@ The choices on the passive tree follow upstream `PassiveTreeView.lua`, `TreeTab.
   keep their attribute. Upstream gives them the last chosen attribute.
 - **Class start**: A click on a `PoE` 1 class start selects its class. Upstream has no click there.
 - **Unnamed tattoo**: The `TattooPassives.lua` entry without a name is not exported.
-- **Tree URL version**: A tree URL with a version that is not loaded is an error. Upstream uses the
-  latest version when the version of the URL is out of range.
+- **Tree URL version**: A tree URL with a version that is not loaded is an error, and a URL without
+  a version uses the version of the active tree spec. Upstream uses the latest version for both.

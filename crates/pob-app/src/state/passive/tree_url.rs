@@ -2,7 +2,7 @@
 
 use pob_core::Game;
 use pob_core::build_xml::TreeSpec;
-use pob_core::tree_url::{DecodedTreeUrl, decode_tree_url};
+use pob_core::tree_url::{DecodedTreeUrl, TREE_URL_PREFIX, decode_tree_url};
 use pob_data_gen::tree::{NodeKind, PassiveTreeData};
 
 use super::class_switch::start_nodes;
@@ -100,8 +100,15 @@ fn url_version(url: &str) -> Option<String> {
     Some(format!("{major}_{minor}"))
 }
 
+/// `url` with the tree version, such as `.../passive-skill-tree/3.30.0/...` for `3_30`.
+fn url_with_version(url: &str, version: &str) -> String {
+    let prefix = format!("{TREE_URL_PREFIX}{}.0/", version.replace('_', "."));
+    url.replacen(TREE_URL_PREFIX, &prefix, 1)
+}
+
 impl AppState {
-    /// Encodes the active passive tree spec into an official passive skill tree URL.
+    /// Encodes the active passive tree spec into an official passive skill tree URL. As in
+    /// upstream, only a `PoE` 1 URL has the tree version.
     ///
     /// # Errors
     ///
@@ -114,11 +121,18 @@ impl AppState {
             .bundle(doc.game)
             .map(|bundle| bundle.tree_for_version(spec.tree_version.as_deref()))
             .transpose()?;
-        Ok(crate::export::encode_spec_url(spec, tree)?)
+        let url = crate::export::encode_spec_url(spec, tree)?;
+        let version = tree.map_or(spec.tree_version.as_deref(), |tree| {
+            Some(tree.tree_version.as_str())
+        });
+        Ok(match (doc.game, version) {
+            (Game::Poe1, Some(version)) => url_with_version(&url, version),
+            _ => url,
+        })
     }
 
     /// Adds a tree spec from an official passive skill tree URL and makes it the active one. The
-    /// spec has the tree version in the URL, or the target version.
+    /// spec has the tree version in the URL, or the version of the previous active spec.
     ///
     /// # Errors
     ///
@@ -130,10 +144,11 @@ impl AppState {
             let bundle = state.active_bundle()?;
             let title = require_title(title)?;
             let decoded = decode_tree_url(bundle.game, url)?;
-            let tree = match url_version(url) {
-                Some(version) => bundle.tree_for_version(Some(&version))?,
-                None => &bundle.tree,
-            };
+            let version = url_version(url).or_else(|| {
+                let spec = active_spec(state.active_build()?)?;
+                spec.tree_version.clone()
+            });
+            let tree = bundle.tree_for_version(version.as_deref())?;
             check_class(&decoded, tree)?;
             push_tree_spec(state, spec_of(&decoded, tree, title), true)?;
             Ok(())

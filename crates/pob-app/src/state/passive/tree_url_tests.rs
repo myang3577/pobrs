@@ -7,7 +7,9 @@ use serde_json::json;
 
 use super::class_switch::tests::{MARAUDER_JUGG_XML, migration_bundle};
 use super::cluster_tests::{CLUSTER_XML, cluster_bundle, mounted_entrance};
-use super::tests::{TestResult, asc_node, test_bundle_with_masteries, test_class, test_node};
+use super::tests::{
+    TestResult, asc_node, test_bundle, test_bundle_with_masteries, test_class, test_node,
+};
 use crate::evaluate::active_spec;
 use crate::{AppError, AppState};
 
@@ -134,6 +136,52 @@ fn tree_url_import_adds_a_spec_of_the_tree_version_in_the_url() -> TestResult {
     state.undo()?;
     state.undo()?;
     assert_eq!(state.active_build(), Some(&before));
+    Ok(())
+}
+
+/// The target tree does not have node 3, so an import into it loses the node.
+#[test]
+fn tree_url_round_trip_keeps_an_older_tree() -> TestResult {
+    for (game, root, old, target) in [
+        (Game::Poe1, "PathOfBuilding", "3_29", "3_30"),
+        (Game::Poe2, "PathOfBuilding2", "0_4", "0_5"),
+    ] {
+        let class = test_class(1, "Witch", 1, &[]);
+        let start = test_node(1, "Start", "class_start", &[2], &[]);
+        let small = test_node(2, "Small", "normal", &[], &[]);
+        let mut old_nodes = vec![start.clone(), small.clone()];
+        old_nodes.push(test_node(3, "Old", "normal", &[2], &[]));
+        let bundle_of = |version, nodes: &[_]| {
+            test_bundle(
+                game,
+                version,
+                std::slice::from_ref(&class),
+                &json!([]),
+                nodes,
+            )
+        };
+        let mut bundle = bundle_of(target, &[start, small])?;
+        bundle.trees.extend(bundle_of(old, &old_nodes)?.trees);
+        let mut state = AppState::new();
+        state.load_bundle(bundle);
+        state.import_build(&format!(
+            "<{root}><Build level=\"9\" className=\"Witch\"/><Tree activeSpec=\"1\">\
+             <Spec treeVersion=\"{old}\" classId=\"1\" nodes=\"1,2,3\"/></Tree></{root}>"
+        ))?;
+
+        let url = state.export_active_tree_url()?;
+        assert_eq!(
+            url.contains("/passive-skill-tree/3.29.0/"),
+            game == Game::Poe1
+        );
+        let unversioned = url.replace("3.29.0/", "");
+        for url in [url, unversioned] {
+            state.import_tree_url(&url, title())?;
+            let spec = active_spec(state.active_build().ok_or("missing build")?).ok_or("spec")?;
+            assert_eq!(spec.tree_version.as_deref(), Some(old), "{url}");
+            assert_eq!(spec.nodes, [1, 2, 3], "{url}");
+        }
+    }
     Ok(())
 }
 
