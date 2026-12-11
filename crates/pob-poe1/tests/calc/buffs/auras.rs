@@ -65,6 +65,43 @@ fn aura_grants_armour_and_reserves_mana() -> TestResult {
 }
 
 #[test]
+fn reservation_sets_low_mana_before_buffs_read_it() -> TestResult {
+    let run_line = |groups: &'static str, lines: &'static [&'static str]| {
+        let node = Node(2, "Low Mana", "notable", lines);
+        run(&aura_spec(groups, &[2]), &[START_NODE, node])
+    };
+    let onslaught = &["You have Onslaught while not on Low Mana"];
+    let speed = |groups| run_line(groups, onslaught).map(|out| out.stat("MovementSpeedMod"));
+    assert_eq!(speed(DISABLED)?, 1.2);
+    assert_eq!(speed(DETERMINATION)?, 1.0);
+    let effect = &["25% increased effect of non-curse auras from your skills while on Low Mana"];
+    assert_eq!(run_line(DETERMINATION, effect)?.stat("Armour"), 125.0);
+    Ok(())
+}
+
+#[test]
+fn low_and_full_life_apply_before_buffs_read_them() -> TestResult {
+    const CHAOS_INOCULATION: &str = "Maximum Life becomes 1, Immune to Chaos Damage";
+    const BLOOD_MAGIC: &str = "Skills Reserve Life instead of Mana";
+    let speed = |lines: &'static [&'static str]| {
+        let node = Node(2, "Life", "notable", lines);
+        run(&aura_spec(DETERMINATION, &[2]), &[START_NODE, node])
+            .map(|out| out.stat("MovementSpeedMod"))
+    };
+    assert_eq!(speed(&["You have Onslaught while on Low Life"])?, 1.0);
+    assert_eq!(
+        speed(&["You have Onslaught while on Low Life", BLOOD_MAGIC])?,
+        1.2
+    );
+    assert_eq!(speed(&["You have Onslaught while on Full Life"])?, 1.0);
+    assert_eq!(
+        speed(&["You have Onslaught while on Full Life", CHAOS_INOCULATION])?,
+        1.2
+    );
+    Ok(())
+}
+
+#[test]
 fn disabled_group_has_no_effect() -> TestResult {
     let out = run(&aura_spec(DISABLED, &[]), &[START_NODE])?;
     assert_eq!(out.stat("Armour"), 0.0);
