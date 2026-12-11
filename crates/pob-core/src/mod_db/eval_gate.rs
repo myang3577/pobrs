@@ -34,6 +34,24 @@ pub(crate) fn actor_condition(
     matched != neg
 }
 
+/// Checks `ActorConditionList`: any listed condition holds on the actor, inverted by `neg`.
+pub(crate) fn actor_conditions(
+    ctx: &dyn ModStore,
+    actor: &str,
+    vars: &[String],
+    neg: bool,
+    cfg: &EvalConfig,
+) -> bool {
+    let matched = query::find_actor(ctx, actor).map_or_else(
+        || cfg.actor.as_deref() == Some(actor),
+        |target| {
+            vars.iter()
+                .any(|var| query::get_condition(target, var, cfg, false))
+        },
+    );
+    matched != neg
+}
+
 /// Checks `StatThreshold`.
 pub(crate) fn stat_threshold(ctx: &dyn ModStore, tag: &StatThresholdTag, cfg: &EvalConfig) -> bool {
     let stat = query::get_stat(ctx, &tag.stat, cfg);
