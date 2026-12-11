@@ -87,16 +87,16 @@ function parseAltVariantsField(
   );
 }
 
-function parseBaseVariantField(
+function parseSelectorField(
   obj: Readonly<Record<string, unknown>>,
-  command: string,
-  field: string,
+  key: "base_variant" | "version",
+  context: { readonly command: string; readonly field: string },
 ): AltVariantControl | null {
-  const raw = obj["base_variant"];
+  const raw = obj[key];
   if (raw === undefined || raw === null) {
     return null;
   }
-  return parseAltVariantControl(raw, command, `${field}.base_variant`);
+  return parseAltVariantControl(raw, context.command, `${context.field}.${key}`);
 }
 
 /** Validates `BuildItemView.controls` metadata at the IPC boundary. */
@@ -104,7 +104,7 @@ function parseItemControlsMeta(value: unknown, command: string, field: string): 
   const obj = expectRecord(value, command, field);
   return {
     alt_variants: parseAltVariantsField(obj, command, field),
-    base_variant: parseBaseVariantField(obj, command, field),
+    base_variant: parseSelectorField(obj, "base_variant", { command, field }),
     compatible_runes: parseStringArray(obj, "compatible_runes", command),
     has_alt_variants: expectBoolean(obj, "has_alt_variants", command),
     has_base_variants: expectBoolean(obj, "has_base_variants", command),
@@ -118,6 +118,7 @@ function parseItemControlsMeta(value: unknown, command: string, field: string): 
     variant_options: expectArray(obj, "variant_options", command).map((entry, idx) =>
       parseVariantOption(entry, command, `${field}.variant_options[${idx}]`),
     ),
+    version: parseSelectorField(obj, "version", { command, field }),
   };
 }
 

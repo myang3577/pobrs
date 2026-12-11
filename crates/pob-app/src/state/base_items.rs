@@ -4,6 +4,7 @@ use pob_data_gen::game_data::{BaseItemDef, GameDataBundle, RuneDef, RuneSlotMods
 use serde::{Deserialize, Serialize};
 
 use super::AppState;
+use super::items::variant_base_lines;
 use pob_core::Game;
 
 /// A base item that a user can pick to start a new item.
@@ -25,6 +26,9 @@ pub struct BaseItemOption {
     /// Primary equipment slot of the item class. Absent for items that have no equipment slot,
     /// such as jewels.
     pub default_slot: Option<String>,
+    /// Item text lines of a new item, after the base name: `PoE` 2 sockets and jewel radius, and
+    /// the implicit modifiers.
+    pub lines: Vec<String>,
 }
 
 /// A unique item that a user can pick to equip.
@@ -34,6 +38,8 @@ pub struct UniqueItemOption {
     pub name: String,
     /// Base item name, for example `Leather Belt`.
     pub base_name: String,
+    /// The lines of `raw` that give the base of a variant, when the variants have different bases.
+    pub base_lines: Vec<String>,
     /// Item class of the base, for example `Belt`.
     pub item_type: String,
     /// Primary equipment slot of the item class. Absent for items that have no equipment slot.
@@ -123,6 +129,43 @@ fn distinction(
     format!("#{}", position.map_or(1, |index| index + 1))
 }
 
+/// Number of rune sockets of a new item. Only armour and martial or caster weapons have them.
+fn rune_sockets(game: Game, base: &BaseItemDef) -> usize {
+    let takes_runes = base.weapon.is_some()
+        || base.armour.is_some()
+        || base
+            .tags
+            .iter()
+            .any(|tag| matches!(tag.as_str(), "wand" | "staff" | "sceptre"));
+    let limit = base
+        .socket_limit
+        .filter(|_| game == Game::Poe2 && takes_runes);
+    limit.map_or(0, |limit| limit as usize)
+}
+
+/// Item text lines of a new item of `base` (`CraftItem` in `ItemsTab.lua`).
+fn new_item_lines(game: Game, base: &BaseItemDef) -> Vec<String> {
+    let mut lines = Vec::new();
+    let sockets = rune_sockets(game, base);
+    if sockets > 0 {
+        lines.push(format!("Sockets: {}", vec!["S"; sockets].join(" ")));
+    }
+    if game == Game::Poe2 && base.sub_type.as_deref() == Some("Radius") {
+        lines.push("Radius: Small".to_owned());
+    }
+    let implicits: Vec<&str> = base.implicit.iter().flat_map(|text| text.lines()).collect();
+    lines.push(format!("{}: {}", concat!("Implicit", "s"), implicits.len()));
+    for (index, line) in implicits.into_iter().enumerate() {
+        let tags = base
+            .implicit_mod_types
+            .get(index)
+            .filter(|tags| !tags.is_empty())
+            .map(|tags| format!("{{tags:{}}}", tags.join(",")));
+        lines.push(format!("{}{line}", tags.unwrap_or_default()));
+    }
+    lines
+}
+
 impl BaseItemOption {
     fn from_def(def: &BaseItemDef, data: &GameDataBundle) -> Self {
         let same_name: Vec<_> = data.bases_by_name(&def.name).collect();
@@ -140,15 +183,17 @@ impl BaseItemOption {
             sub_type: def.sub_type.clone(),
             req_level: def.req_level,
             default_slot: default_slot(&def.item_type).map(str::to_owned),
+            lines: new_item_lines(data.game, def),
         }
     }
 }
 
 impl UniqueItemOption {
-    fn from_def(def: &UniqueItemDef) -> Self {
+    fn from_def(def: &UniqueItemDef, data: &GameDataBundle) -> Self {
         Self {
             name: def.name.clone(),
             base_name: def.base_name.clone(),
+            base_lines: variant_base_lines(&def.raw, data),
             item_type: def.item_type.clone(),
             default_slot: default_slot(&def.item_type).map(str::to_owned),
             raw: def.raw.clone(),
@@ -208,7 +253,7 @@ impl AppState {
             .data
             .uniques
             .iter()
-            .map(UniqueItemOption::from_def)
+            .map(|def| UniqueItemOption::from_def(def, &bundle.data))
             .collect();
         options.sort_by(|a, b| (&a.name, &a.base_name).cmp(&(&b.name, &b.base_name)));
         options
@@ -280,6 +325,39 @@ mod tests {
                 ("Steel Ring", Some("Ring 1")),
             ]
         );
+        Ok(())
+    }
+
+    #[test]
+    fn a_new_item_has_the_lines_of_its_base() -> TestResult {
+        let mut amulet = base("Gold Amulet", "Amulet", 8);
+        amulet["implicit"] = json!("(12-20)% increased Rarity\n+5 to Spirit");
+        amulet["implicit_mod_types"] = json!([["drop"], []]);
+        let mut mace = base("Wooden Club", "One Hand Mace", 1);
+        mace["socket_limit"] = json!(2);
+        mace["tags"] = json!(["wand"]);
+        let mut jewel = base("Time-Lost Ruby", "Jewel", 1);
+        jewel["sub_type"] = json!("Radius");
+        let mut data = serde_json::to_value(&bundle(Game::Poe2)?.data)?;
+        data["bases"] = json!([amulet, mace, jewel]);
+        let data: GameDataBundle = serde_json::from_value(data)?;
+        let lines = |name: &str| {
+            data.base_by_name(name)
+                .map_or_default(|def| new_item_lines(Game::Poe2, def))
+        };
+        assert_eq!(
+            lines("Gold Amulet"),
+            [
+                concat!("Implicit", "s: 2"),
+                "{tags:drop}(12-20)% increased Rarity",
+                "+5 to Spirit"
+            ]
+        );
+        assert_eq!(
+            lines("Wooden Club"),
+            ["Sockets: S S", concat!("Implicit", "s: 0")]
+        );
+        assert_eq!(lines("Time-Lost Ruby")[0], "Radius: Small");
         Ok(())
     }
 

@@ -38,7 +38,7 @@ fn normalize_boss_tier(raw: &str) -> &str {
     }
 }
 
-/// Applies the config inputs (options, custom mods, and enemy defaults).
+/// Applies the config inputs (options, enemy defaults, and charges).
 pub(super) fn apply_config(env: &mut Env, mods: &ConfigMods, constants: &Poe2Constants) {
     // The main calculation mode is in combat and effective (`CalcSetup.lua:109-110`).
     for condition in ["Combat", "Effective"] {
@@ -46,7 +46,6 @@ pub(super) fn apply_config(env: &mut Env, mods: &ConfigMods, constants: &Poe2Con
         env.enemy_db.state.set_condition(condition, true);
     }
     effects::apply(env, mods);
-    apply_custom_mods(env);
     enemy::apply_enemy_config(env, constants);
     charges::calculate_early(env);
 }
@@ -73,7 +72,8 @@ pub(super) fn apply_buff_effects(env: &mut Env, skill_mods: &[Mod], skill_cfg: &
     enemy::apply_enemy_debuffs(env, skill_mods, skill_cfg);
 }
 
-fn apply_custom_mods(env: &mut Env) {
+/// Adds the modifiers that the user writes in the config.
+pub(super) fn apply_custom_mods(env: &mut Env) {
     let Some(text) = env.config.strings.get("customMods").cloned() else {
         return;
     };

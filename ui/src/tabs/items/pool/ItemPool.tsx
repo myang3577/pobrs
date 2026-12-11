@@ -66,11 +66,11 @@ interface ItemPoolProps extends Omit<
 function previewWhenIdle(
   editing: BuildItemView | undefined,
   hovered: BuildItemView | undefined,
-): string | undefined {
+): BuildItemView | undefined {
   if (editing !== undefined) {
     return undefined;
   }
-  return hovered?.raw;
+  return hovered;
 }
 
 function wrapRowAction<Args extends readonly unknown[]>(
@@ -115,6 +115,28 @@ function deleteUnusedAction(
   return async () => deleteItems(itemIds, onDeleteItem);
 }
 
+function renderFilterButtons(
+  filter: PoolFilter,
+  onFilterChange: (filter: PoolFilter) => void,
+): JSX.Element {
+  return (
+    <div className="form-row" role="group" aria-label="Filter item pool">
+      {FILTER_OPTIONS.map((option) => (
+        <button
+          key={option.id}
+          type="button"
+          aria-pressed={filter === option.id}
+          onClick={() => {
+            onFilterChange(option.id);
+          }}
+        >
+          {option.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 /**
  * Unequipped item and tree jewel pool with sort, `Delete Unused`, equip, Ctrl+click quick-equip,
  * duplicate, craft/edit, and hover preview.
@@ -127,25 +149,13 @@ function ItemPool(props: ItemPoolProps): JSX.Element {
   const { runExclusive, saving: busy } = useExclusiveEdit();
   const view = usePoolView(props, { filter, sort });
   const { abyssalSlots, actions, hoverDiffs, slots, socketedIds, unusedIds } = view;
+  const previewed = previewWhenIdle(actions.editingItem, actions.hoveredItem);
 
   return (
     <section aria-label="Item and jewel pool" className="item-pool">
       <div className="item-pool-header">
         <h2>Item &amp; Jewel Pool</h2>
-        <div className="form-row" role="group" aria-label="Filter item pool">
-          {FILTER_OPTIONS.map((option) => (
-            <button
-              key={option.id}
-              type="button"
-              aria-pressed={filter === option.id}
-              onClick={() => {
-                setFilter(option.id);
-              }}
-            >
-              {option.label}
-            </button>
-          ))}
-        </div>
+        {renderFilterButtons(filter, setFilter)}
         <PoolListToolbar
           sort={sort}
           confirmKey={unusedIds.join(",")}
@@ -168,10 +178,7 @@ function ItemPool(props: ItemPoolProps): JSX.Element {
         onAddItem={props.onAddItem}
       />
       {view.visible.length === EMPTY_LENGTH && <p className="muted">No matching items in pool.</p>}
-      <CardLayout
-        raw={previewWhenIdle(actions.editingItem, actions.hoveredItem)}
-        diffs={hoverDiffs}
-      >
+      <CardLayout raw={previewed?.raw} base={previewed?.craft_state} diffs={hoverDiffs}>
         <ul className="item-pool-list" aria-label="Pool items">
           {view.visible.map((item) => (
             <PoolItemRow

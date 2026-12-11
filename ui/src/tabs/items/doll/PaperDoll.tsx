@@ -155,7 +155,7 @@ function PaperDoll({
       )}
       {preview !== undefined && (
         <div className="doll-tooltip" role="tooltip">
-          <ItemCard raw={preview.raw} label="Item tooltip" />
+          <ItemCard raw={preview.raw} base={preview.craft_state} label="Item tooltip" />
         </div>
       )}
     </div>

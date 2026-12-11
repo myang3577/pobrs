@@ -163,6 +163,7 @@ pub fn complete_game_data(tables: Value) -> Value {
     let mut data = json!({
         "bases": [], "gems": [], "skills": [], "minions": {}, "uniques": [], "item_affixes": [],
         "config_options": config_options(game),
+        "mod_scalability": {},
         "legion": {
             "nodes": [{"id": "vaal_keystone_1", "name": "Divine Flesh",
                 "stat_lines": ["All Damage taken bypasses Energy Shield",

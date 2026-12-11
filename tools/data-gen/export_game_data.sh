@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Export a normalized GameDataBundle JSON file (base items, gems, skills) from a pinned PoB repo
-# via Docker. The unique item table is merged in from Data/Uniques. For poe2, the rune and soul
+# via Docker. A second run loads the whole application and exports the unique item table. For poe2, the rune and soul
 # core table is merged in from Data/ModRunes.lua. For poe1, the Legion and Abyss timeless jewel
 # lookup tables are written to <out_dir>/timeless.
 set -euo pipefail
@@ -48,6 +48,26 @@ mkdir -p "$OUT_DIR_RAW"
 OUT_DIR="$(cd "$OUT_DIR_RAW" && pwd)"
 OUT_NAME="game-data-${GAME}.json"
 
+UNIQUES_DIR="$(mktemp -d)"
+trap 'rm -rf "$UNIQUES_DIR"' EXIT
+
+docker run --rm \
+  --network none \
+  -u "$(id -u):$(id -g)" \
+  -v "$POB_REPO:/pob:ro" \
+  -v "$SCRIPT_DIR:/tools:ro" \
+  -v "$UNIQUES_DIR:/out:rw" \
+  -w /pob/src \
+  -e "CI=true" \
+  -e "LUA_PATH=/pob/runtime/lua/?.lua;/pob/runtime/lua/?/init.lua;./?.lua;;" \
+  -e "UNIQUES_OUT=/out/uniques.json" \
+  "$IMAGE" \
+  luajit /tools/export_uniques.lua >"$UNIQUES_DIR/log.txt" ||
+  {
+    cat "$UNIQUES_DIR/log.txt" >&2
+    exit 1
+  }
+
 docker run --rm \
   --network none \
   -u "$(id -u):$(id -g)" \
@@ -78,10 +98,10 @@ if [[ "$GAME" == "poe1" ]]; then
   done
 fi
 
-# The Lua exporter does not emit runes or uniques, so re-merge them on every export.
+# export_game_data.lua does not emit runes or uniques, so merge them on every export.
 if [[ "$GAME" == "poe2" ]]; then
   "$DATA_GEN_BIN" merge-runes "$OUT_DIR/$OUT_NAME" "$POB_REPO/src/Data/ModRunes.lua"
 fi
-"$DATA_GEN_BIN" merge-uniques "$OUT_DIR/$OUT_NAME" "$POB_REPO/src/Data/Uniques"
+"$DATA_GEN_BIN" merge-uniques "$OUT_DIR/$OUT_NAME" "$UNIQUES_DIR/uniques.json"
 
 echo "Wrote $OUT_DIR/$OUT_NAME" >&2

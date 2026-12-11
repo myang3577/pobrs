@@ -134,7 +134,6 @@ function ItemCraftWorkbench({
           />
           {availableItemAffixes !== undefined && onApplyAffix !== undefined && (
             <AffixPicker
-              game={game}
               loaded={loaded}
               buildRevision={buildRevision ?? INITIAL_REVISION}
               itemId={itemId}

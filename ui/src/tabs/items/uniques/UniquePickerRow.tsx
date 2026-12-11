@@ -11,6 +11,7 @@ import { PreviewButton } from "../card/PreviewButton";
 
 interface UniqueRowData {
   readonly name: string;
+  readonly base_lines: readonly string[];
   readonly base_name: string;
   readonly item_type: string;
   readonly default_slot: string | null;

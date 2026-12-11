@@ -14,10 +14,10 @@ const POE1_SOCKET_PRESETS: readonly { readonly label: string; readonly sockets: 
   { label: "Clear", sockets: "" },
 ];
 
-const POE2_RUNE_SOCKET_COUNTS: readonly number[] = [0, 1, 2, 3];
+const POE2_MAX_RUNE_SOCKETS = 6;
 
 function poe2SocketCountOf(sockets: string): number {
-  return Math.min(3, (sockets.toUpperCase().match(/S/gu) ?? []).length);
+  return Math.min(POE2_MAX_RUNE_SOCKETS, (sockets.toUpperCase().match(/S/gu) ?? []).length);
 }
 
 interface SocketSectionProps {
@@ -27,7 +27,7 @@ interface SocketSectionProps {
   readonly onPatch: (patch: ItemCraftPatch) => Promise<boolean>;
 }
 
-/** `PoE` 1 socket layout editor with presets, or `PoE` 2 `0..=3` rune socket selector. */
+/** `PoE` 1 socket layout editor with presets, or `PoE` 2 `0..=6` rune socket selector. */
 function SocketSection({ game, craftState, disabled, onPatch }: SocketSectionProps): JSX.Element {
   const [socketsDraft, setSocketsDraft] = useState(craftState.sockets);
   const [tracked, setTracked] = useState(craftState.sockets);
@@ -67,12 +67,12 @@ function SocketSection({ game, craftState, disabled, onPatch }: SocketSectionPro
             disabled={disabled}
             onChange={(event) => {
               const count = Math.trunc(Number(event.target.value));
-              if (Number.isFinite(count) && count >= 0 && count <= 3) {
+              if (Number.isFinite(count) && count >= 0 && count <= POE2_MAX_RUNE_SOCKETS) {
                 void onPatch({ sockets: Array.from({ length: count }, () => "S").join(" ") });
               }
             }}
           >
-            {POE2_RUNE_SOCKET_COUNTS.map((count) => (
+            {Array.from({ length: POE2_MAX_RUNE_SOCKETS + 1 }, (_unused, count) => (
               <option key={count} value={String(count)}>
                 {count}
               </option>

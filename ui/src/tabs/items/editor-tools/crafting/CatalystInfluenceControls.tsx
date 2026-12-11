@@ -13,7 +13,7 @@ interface CatalystInfluenceControlsProps {
   readonly onPatch: (patch: ItemCraftPatch) => Promise<boolean>;
 }
 
-/** `PoE` 1 Catalysts, Influences/Synthesised, and `PoE` 1/`PoE` 2 Sockets controls. */
+/** Catalyst, `PoE` 1 Influences/Synthesised, and Sockets controls. */
 function CatalystInfluenceControls({
   game,
   craftState,
@@ -22,8 +22,13 @@ function CatalystInfluenceControls({
 }: CatalystInfluenceControlsProps): JSX.Element {
   return (
     <>
-      {game === "poe1" && craftState.can_catalyst && (
-        <CatalystSection craftState={craftState} disabled={disabled} onPatch={onPatch} />
+      {craftState.can_catalyst && (
+        <CatalystSection
+          game={game}
+          craftState={craftState}
+          disabled={disabled}
+          onPatch={onPatch}
+        />
       )}
       {game === "poe1" && craftState.can_influence && (
         <InfluenceSection craftState={craftState} disabled={disabled} onPatch={onPatch} />
