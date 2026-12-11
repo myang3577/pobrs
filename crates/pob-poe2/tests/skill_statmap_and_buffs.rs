@@ -16,7 +16,9 @@ use pob_poe2::calc::{CalcOutput, calculate_build_with_constants};
 use serde_json::{Value, json};
 
 const TEST_TREE_JSON: &str = r#"{
+  "mastery_effects": {},
   "nodes": [{
+    "mastery_effect_ids": [],
     "id": 1, "name": "Start", "kind": "class_start", "ascendancy_name": null,
     "class_start_index": null, "group_id": null, "orbit": null, "orbit_index": null,
     "out_edges": [], "in_edges": [], "stats": [], "grant_passive_points": 0
@@ -316,13 +318,13 @@ fn game_data() -> Result<GameDataBundle, String> {
         aura_support_skill(),
         attack_strike_skill(),
     ];
-    let bundle = json!({
+    let bundle = pob_fixtures::complete_game_data(json!({
         "game": "poe2",
         "upstream_commit": "test",
         "bases": [],
         "gems": [],
         "skills": skills
-    });
+    }));
     serde_json::from_value(bundle).map_err(|e| e.to_string())
 }
 

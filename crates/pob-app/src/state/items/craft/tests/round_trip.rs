@@ -251,6 +251,7 @@ fn craft_removal_indexes_match_metadata_with_loaded_flask_bases() -> TestResult 
     load_bases(
         &mut state,
         json!([{
+            "implicit_mod_types": [],
             "name": "Granite Flask", "item_type": "Flask", "req_level": 1,
             "req_str": 0, "req_dex": 0, "req_int": 0, "hidden": false, "tags": ["flask"],
             "flask": {"life": 0, "mana": 0, "duration": 5, "charges_used": 1, "charges_max": 5,

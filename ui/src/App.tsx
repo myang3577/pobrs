@@ -42,7 +42,7 @@ const RESET_STEP = 1;
 
 /**
  * The tab to open at startup. The passive tree, unless the active game has no game data: then
- * the Import tab, which loads data and shows why remembered data did not load.
+ * the Import tab, which loads data and shows why data did not load.
  */
 function startupTab(status: AppStatus): Tab {
   if (status.loaded_games.includes(status.active_game)) {

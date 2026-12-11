@@ -17,6 +17,7 @@ fn poe2_rune_bundle() -> Result<GameBundle, Box<dyn std::error::Error>> {
     let mut game_bundle = bundle(Game::Poe2)?;
     game_bundle.data.bases = serde_json::from_value(json!([
         {
+            "implicit_mod_types": [],
             "name": "Expert Hexer's Robe",
             "item_type": "Body Armour",
             "sub_type": "Energy Shield",
@@ -29,6 +30,7 @@ fn poe2_rune_bundle() -> Result<GameBundle, Box<dyn std::error::Error>> {
             "armour": {"armour_min": 0, "armour_max": 0, "evasion_min": 0, "evasion_max": 0, "energy_shield_min": 100, "energy_shield_max": 120, "ward_min": 0, "ward_max": 0, "block_chance": 0.0, "movement_penalty": 0.0}
         },
         {
+            "implicit_mod_types": [],
             "name": "Broad Greataxe",
             "item_type": "Two Handed Axe",
             "sub_type": null,
@@ -45,20 +47,20 @@ fn poe2_rune_bundle() -> Result<GameBundle, Box<dyn std::error::Error>> {
         {
             "name": "Desert Rune",
             "slots": [
-                {"slot": "armour", "kind": "Rune", "lines": ["+12% to Fire Resistance"], "bonded": []},
-                {"slot": "weapon", "kind": "Rune", "lines": ["Adds 7 to 11 Fire Damage"], "bonded": []}
+                {"can_socket_in_unique_items": true, "can_socket_in_jewellery": true, "slot": "armour", "kind": "Rune", "lines": ["+12% to Fire Resistance"], "bonded": []},
+                {"can_socket_in_unique_items": true, "can_socket_in_jewellery": true, "slot": "weapon", "kind": "Rune", "lines": ["Adds 7 to 11 Fire Damage"], "bonded": []}
             ]
         },
         {
             "name": "Storm Rune",
             "slots": [
-                {"slot": "armour", "kind": "Rune", "lines": ["+12% to Lightning Resistance"], "bonded": []}
+                {"can_socket_in_unique_items": true, "can_socket_in_jewellery": true, "slot": "armour", "kind": "Rune", "lines": ["+12% to Lightning Resistance"], "bonded": []}
             ]
         },
         {
             "name": "Iron Rune",
             "slots": [
-                {"slot": "weapon", "kind": "Rune", "lines": ["20% increased Physical Damage"], "bonded": []}
+                {"can_socket_in_unique_items": true, "can_socket_in_jewellery": true, "slot": "weapon", "kind": "Rune", "lines": ["20% increased Physical Damage"], "bonded": []}
             ]
         }
     ]))?;

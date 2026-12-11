@@ -14,15 +14,16 @@ use serde_json::{Value, json};
 /// Runs a one-node Sorceress build with `config` inputs and `items` XML.
 fn run(items: &str, config: &str) -> Result<CalcOutput, String> {
     let tree: PassiveTreeData = serde_json::from_value(json!({
+        "mastery_effects": {},
         "game": "poe2", "tree_version": "0_5", "upstream_commit": "t", "groups": [],
-        "nodes": [{ "id": 1, "name": "R", "kind": "normal", "stats": [], "in_edges": [],
+        "nodes": [{ "mastery_effect_ids": [], "id": 1, "name": "R", "kind": "normal", "stats": [], "in_edges": [],
             "out_edges": [], "grant_passive_points": 0 }],
         "classes": [sorceress_class()]
     }))
     .map_err(|e| e.to_string())?;
-    let data: GameDataBundle = serde_json::from_value(json!({
+    let data: GameDataBundle = serde_json::from_value(pob_fixtures::complete_game_data(json!({
         "game": "poe2", "upstream_commit": "t", "bases": [], "gems": [], "skills": []
-    }))
+    })))
     .map_err(|e| e.to_string())?;
     let constants: GameConstantsBundle = serde_json::from_value(json!({
         "game": "poe2", "upstream_commit": "t", "character_constants": {},

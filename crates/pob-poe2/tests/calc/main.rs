@@ -22,12 +22,14 @@ use serde_json::json;
 fn tree() -> Result<PassiveTreeData, String> {
     let node = |id: u32, name: &str, stats: &[&str]| {
         json!({
+            "mastery_effect_ids": [],
             "id": id, "name": name, "kind": "normal", "ascendancy_name": null,
             "class_start_index": null, "group_id": null, "orbit": null, "orbit_index": null,
             "out_edges": [], "in_edges": [], "stats": stats, "grant_passive_points": 0
         })
     };
     let bundle = json!({
+        "mastery_effects": {},
         "game": "poe2", "tree_version": "0_5", "upstream_commit": "test",
         "classes": [{
             "id": 7, "name": "Sorceress", "base_str": 7, "base_dex": 7, "base_int": 15,
@@ -63,6 +65,7 @@ fn tree() -> Result<PassiveTreeData, String> {
 /// Notable that becomes another node for a Sorceress or a Druid (`PassiveSpec.lua:1518`).
 fn switchable_node() -> serde_json::Value {
     json!({
+        "mastery_effect_ids": [],
         "id": 13, "name": "Deadly Swarm", "kind": "notable", "ascendancy_name": null,
         "class_start_index": null, "group_id": null, "orbit": null, "orbit_index": null,
         "out_edges": [], "in_edges": [], "stats": ["+10 to maximum Life"],
@@ -77,9 +80,10 @@ fn switchable_node() -> serde_json::Value {
 
 /// Game data with one body armour base and no gems.
 fn data() -> Result<GameDataBundle, String> {
-    let bundle = json!({
+    let bundle = pob_fixtures::complete_game_data(json!({
         "game": "poe2", "upstream_commit": "test",
         "bases": [{
+            "implicit_mod_types": [],
             "name": "Test Robe", "item_type": "Body Armour", "tags": [], "req_level": 1,
             "req_str": 0, "req_dex": 0, "req_int": 0, "hidden": false,
             "armour": {
@@ -89,7 +93,7 @@ fn data() -> Result<GameDataBundle, String> {
             }
         }],
         "gems": [], "skills": []
-    });
+    }));
     serde_json::from_value(bundle).map_err(|e| e.to_string())
 }
 

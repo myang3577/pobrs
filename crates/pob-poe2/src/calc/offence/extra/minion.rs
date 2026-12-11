@@ -179,6 +179,7 @@ mod tests {
         table[19] = 50.39;
         let constants = constants_with_damage_table(&table)?;
         let minion: MinionDef = serde_json::from_value(json!({
+            "fire_resist": 0, "cold_resist": 0, "lightning_resist": 0, "chaos_resist": 0, "hostile": false, "skill_list": [],
             "name": "Living Lightning",
             "life": 1.0,
             "damage": 0.35,
@@ -193,32 +194,35 @@ mod tests {
     }
 
     fn minion_data(extra_mods: &serde_json::Value) -> Result<GameDataBundle, String> {
-        serde_json::from_value(json!({
+        serde_json::from_value(pob_fixtures::complete_game_data(json!({
             "game": "poe2",
             "upstream_commit": "t",
             "gems": [],
             "bases": [],
             "skills": [
                 {
+                    "quality_stats": [], "alt_quality_stats": [],
                     "id": "SummonTest", "name": "SummonTest", "is_support": false,
                     "skill_types": [], "require_skill_types": [], "add_skill_types": [],
-                    "exclude_skill_types": [], "levels": [], "stat_sets": [{"stat_keys": [], "constant_stats": [], "levels": []}],
+                    "exclude_skill_types": [], "levels": [], "stat_sets": [{"base_flags": [], "stat_map": {}, "stat_keys": [], "constant_stats": [], "levels": []}],
                     "minion_list": ["MinionTest"]
                 },
                 {
+                    "quality_stats": [], "alt_quality_stats": [],
                     "id": "MinionHit", "name": "MinionHit", "is_support": false,
                     "skill_types": ["Attack"], "require_skill_types": [], "add_skill_types": [],
-                    "exclude_skill_types": [], "levels": [], "stat_sets": [{"stat_keys": [], "constant_stats": [], "levels": []}]
+                    "exclude_skill_types": [], "levels": [], "stat_sets": [{"base_flags": [], "stat_map": {}, "stat_keys": [], "constant_stats": [], "levels": []}]
                 }
             ],
             "minions": {
                 "MinionTest": {
+                    "fire_resist": 0, "cold_resist": 0, "lightning_resist": 0, "chaos_resist": 0, "damage_spread": 0, "base_damage_ignores_attack_speed": false, "hostile": false,
                     "name": "MinionTest", "life": 1.0, "damage": 1.0, "attack_time": 1.0,
                     "skill_list": ["MinionHit"],
                     "mod_list": extra_mods
                 }
             }
-        }))
+        })))
         .map_err(|e| e.to_string())
     }
 

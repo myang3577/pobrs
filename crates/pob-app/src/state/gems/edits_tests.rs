@@ -19,6 +19,7 @@ pub(in crate::state) fn spell_skill(
     let mut types = vec!["Spell", "Damage", "Hit"];
     types.extend_from_slice(extra_types);
     json!({
+        "quality_stats": [], "alt_quality_stats": [],
         "id": id,
         "name": id,
         "is_support": false,
@@ -37,17 +38,19 @@ pub(in crate::state) fn spell_skill(
             "attack_speed_multiplier": null,
             "cooldown": null,
             "stored_uses": null,
+            "stat_interpolation": [],
             "cost": {},
             "reservation": {},
         }],
         "stat_sets": [{
+            "stat_map": {},
             "label": null,
             "base_flags": ["spell"],
             "base_effectiveness": null,
             "incremental_effectiveness": null,
             "stat_keys": ["spell_minimum_base_fire_damage", "spell_maximum_base_fire_damage"],
             "constant_stats": [],
-            "levels": [{"level": 1, "values": [damage, damage]}],
+            "levels": [{"stat_interpolation": [], "level": 1, "values": [damage, damage]}],
         }],
         "part_count": 0,
     })
@@ -55,6 +58,7 @@ pub(in crate::state) fn spell_skill(
 
 pub(in crate::state) fn active_gem(name: &str, skill_id: &str) -> serde_json::Value {
     json!({
+        "additional_granted_effect_ids": [],
         "id": format!("Gems/{name}"),
         "name": name,
         "granted_effect_id": skill_id,
@@ -99,7 +103,7 @@ fn calc_state(groups: &str) -> Result<AppState, Box<dyn std::error::Error>> {
         {"name": "Damage", "mod_type": "MORE", "value": 100.0, "flags": 0, "keyword_flags": 0,
          "tags": [{"type": "Multiplier", "var": "StageSpellStageAfterFirst"}]}
     ]);
-    game_bundle.data = serde_json::from_value(json!({
+    game_bundle.data = serde_json::from_value(pob_fixtures::complete_game_data(json!({
         "game": "poe1",
         "upstream_commit": "test",
         "bases": [],
@@ -115,7 +119,7 @@ fn calc_state(groups: &str) -> Result<AppState, Box<dyn std::error::Error>> {
             spell_skill("MineSpell", 100.0, &["RemoteMined"], &mine_mods),
             spell_skill("StageSpell", 100.0, &[], &stage_mods),
         ],
-    }))?;
+    })))?;
     let mut state = state_with(&skill_xml(groups, true))?;
     state.load_bundle(game_bundle);
     Ok(state)

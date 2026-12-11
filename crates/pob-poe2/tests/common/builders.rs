@@ -20,7 +20,7 @@ pub(crate) fn num(out: &CalcOutput, name: &str) -> Result<f64, String> {
 pub(crate) fn tree_and_constants(
     stat_entries: &[(&str, Value)],
 ) -> Result<(PassiveTreeData, GameConstantsBundle), String> {
-    let tree_json = r#"{"game":"poe2","tree_version":"0_5","upstream_commit":"t","groups":[],"nodes":[{"id":1,"name":"R","kind":"normal","stats":[],"in_edges":[],"out_edges":[],"grant_passive_points":0}],"classes":[{"id":7,"name":"Sorceress","start_node":1,"ascendancies":[],"base_str":7,"base_dex":7,"base_int":15}]}"#;
+    let tree_json = r#"{"mastery_effects": {}, "game":"poe2","tree_version":"0_5","upstream_commit":"t","groups":[],"nodes":[{"mastery_effect_ids": [], "id":1,"name":"R","kind":"normal","stats":[],"in_edges":[],"out_edges":[],"grant_passive_points":0}],"classes":[{"id":7,"name":"Sorceress","start_node":1,"ascendancies":[],"base_str":7,"base_dex":7,"base_int":15}]}"#;
     let tree: PassiveTreeData = serde_json::from_str(tree_json).map_err(|e| e.to_string())?;
     let mut constants = standard_constants()?;
     for (key, mods) in stat_entries {
@@ -46,10 +46,10 @@ pub(crate) fn eval_fixture(
     config_xml: &str,
 ) -> Result<CalcOutput, String> {
     let (gems, bases, skills) = bundle;
-    let data: GameDataBundle = serde_json::from_value(json!({
+    let data: GameDataBundle = serde_json::from_value(pob_fixtures::complete_game_data(json!({
         "game": "poe2", "upstream_commit": "t",
         "gems": gems, "bases": bases, "skills": skills
-    }))
+    })))
     .map_err(|e| e.to_string())?;
     let xml = format!(
         "<PathOfBuilding2><Build level=\"90\" className=\"Sorceress\" mainSocketGroup=\"1\"/>\
@@ -94,6 +94,7 @@ pub(crate) fn weapon_base(
         weapon["reload_time_base"] = json!(rt);
     }
     json!({
+        "implicit_mod_types": [],
         "name": name, "item_type": item_type, "tags": [],
         "req_level": 1, "req_str": 0, "req_dex": 0, "req_int": 0, "hidden": false,
         "weapon": weapon
@@ -133,6 +134,7 @@ pub(crate) fn sorceress_class() -> Value {
 /// A life flask item base.
 pub(crate) fn life_flask() -> Value {
     json!({
+        "implicit_mod_types": [],
         "name": "Ultimate Life Flask", "item_type": "Flask", "sub_type": "Life", "tags": [],
         "req_level": 60, "req_str": 0, "req_dex": 0, "req_int": 0, "hidden": false,
         "flask": { "life": 920.0, "mana": 0.0, "duration": 3.0, "charges_used": 10.0,

@@ -191,7 +191,7 @@ mod tests {
     /// Game data without gems, bases, or skills.
     fn empty_data() -> Result<GameDataBundle, String> {
         serde_json::from_str(
-            r#"{"game":"poe2","upstream_commit":"t","gems":[],"bases":[],"skills":[]}"#,
+            r#"{"minions": {}, "uniques": [], "item_affixes": [], "legion": {"nodes": [], "additions": [], "abyss_notable_names": {}}, "game":"poe2","upstream_commit":"t","gems":[],"bases":[],"skills":[]}"#,
         )
         .map_err(|e| e.to_string())
     }
@@ -199,16 +199,17 @@ mod tests {
     /// Tree with a Ranger start node (id 5) and, for each stat line, a node with id 6 + index.
     fn ranger_tree(node_stats: &[&str]) -> Result<PassiveTreeData, String> {
         let mut nodes = vec![
-            serde_json::json!({ "id": 5, "name": "Start", "kind": "normal",
+            serde_json::json!({ "mastery_effect_ids": [], "id": 5, "name": "Start", "kind": "normal",
             "stats": [], "in_edges": [], "out_edges": [], "grant_passive_points": 0 }),
         ];
         for (index, stat) in node_stats.iter().enumerate() {
             nodes.push(
-                serde_json::json!({ "id": 6 + index, "name": "Node", "kind": "notable",
+                serde_json::json!({ "mastery_effect_ids": [], "id": 6 + index, "name": "Node", "kind": "notable",
                 "stats": [stat], "in_edges": [], "out_edges": [], "grant_passive_points": 0 }),
             );
         }
         serde_json::from_value(serde_json::json!({
+            "mastery_effects": {},
             "game": "poe2", "tree_version": "0_5", "upstream_commit": "t", "groups": [],
             "nodes": nodes,
             "classes": [{ "id": 2, "name": "Ranger", "start_node": 5, "ascendancies": [],
@@ -220,7 +221,7 @@ mod tests {
     #[test]
     fn grand_spectrum_adds_minion_modifier_copy() -> Result<(), String> {
         let tree: PassiveTreeData = serde_json::from_str(
-            r#"{"game":"poe2","tree_version":"0_5","upstream_commit":"t","groups":[],"nodes":[{"id":1,"name":"R","kind":"normal","stats":[],"in_edges":[],"out_edges":[],"grant_passive_points":0},{"id":10,"name":"Jewel Socket","kind":"jewel_socket","stats":[],"in_edges":[],"out_edges":[],"grant_passive_points":0}],"classes":[{"id":7,"name":"Sorceress","start_node":1,"ascendancies":[],"base_str":7,"base_dex":7,"base_int":15}]}"#,
+            r#"{"mastery_effects": {}, "game":"poe2","tree_version":"0_5","upstream_commit":"t","groups":[],"nodes":[{"mastery_effect_ids": [], "id":1,"name":"R","kind":"normal","stats":[],"in_edges":[],"out_edges":[],"grant_passive_points":0},{"mastery_effect_ids": [], "id":10,"name":"Jewel Socket","kind":"jewel_socket","stats":[],"in_edges":[],"out_edges":[],"grant_passive_points":0}],"classes":[{"id":7,"name":"Sorceress","start_node":1,"ascendancies":[],"base_str":7,"base_dex":7,"base_int":15}]}"#,
         )
         .map_err(|e| e.to_string())?;
         let data: GameDataBundle = empty_data()?;
@@ -256,9 +257,9 @@ mod tests {
     #[test]
     fn totem_skill_sets_the_enemy_totems_summoned_multiplier() -> Result<(), String> {
         let tree = ranger_tree(&[])?;
-        let skill = r#"{"id":"Tot","name":"Tot","is_support":false,"cast_time":1.0,"base_effectiveness":null,"incremental_effectiveness":null,"damage_effectiveness":null,"skill_types":["Spell"],"require_skill_types":[],"add_skill_types":[],"exclude_skill_types":[],"levels":[{"level":1,"level_requirement":1,"cost":{},"reservation":{}}],"stat_sets":[{"label":null,"base_flags":["spell","totem"],"stat_keys":[],"constant_stats":[],"stat_map":{},"base_mods":[{"name":"ActiveTotemLimit","mod_type":"BASE","value":2.0,"flags":0,"keyword_flags":0,"tags":[]}],"levels":[{"level":1,"actor_level":1.0,"stat_interpolation":[],"values":[]}]}]}"#;
+        let skill = r#"{"quality_stats": [], "alt_quality_stats": [], "id":"Tot","name":"Tot","is_support":false,"cast_time":1.0,"base_effectiveness":null,"incremental_effectiveness":null,"damage_effectiveness":null,"skill_types":["Spell"],"require_skill_types":[],"add_skill_types":[],"exclude_skill_types":[],"levels":[{"stat_interpolation": [], "level":1,"level_requirement":1,"cost":{},"reservation":{}}],"stat_sets":[{"label":null,"base_flags":["spell","totem"],"stat_keys":[],"constant_stats":[],"stat_map":{},"base_mods":[{"name":"ActiveTotemLimit","mod_type":"BASE","value":2.0,"flags":0,"keyword_flags":0,"tags":[]}],"levels":[{"level":1,"actor_level":1.0,"stat_interpolation":[],"values":[]}]}]}"#;
         let data: GameDataBundle = serde_json::from_str(&format!(
-            r#"{{"game":"poe2","upstream_commit":"t","gems":[],"bases":[],"skills":[{skill}]}}"#
+            r#"{{"minions": {{}}, "uniques": [], "item_affixes": [], "legion": {{"nodes": [], "additions": [], "abyss_notable_names": {{}}}}, "game":"poe2","upstream_commit":"t","gems":[],"bases":[],"skills":[{skill}]}}"#
         ))
         .map_err(|e| e.to_string())?;
         let xml = "<PathOfBuilding2><Build level=\"1\" className=\"Ranger\" mainSocketGroup=\"1\"/>\
@@ -362,13 +363,13 @@ mod tests {
                 r#"{{"id":"G/{id}","name":"{name}","granted_effect_id":"{id}","is_support":false,"natural_max_level":20,"req_str":0,"req_dex":{req_dex},"req_int":0,"additional_granted_effect_ids":[],"secondary_granted_effect_id":null,"tags":[]}}"#
             )
         };
-        let barrier = r#"{"id":"Barrier","name":"Virtuous Barrier","is_support":false,"cast_time":0.0,"base_effectiveness":null,"incremental_effectiveness":null,"damage_effectiveness":null,"skill_types":["Buff"],"require_skill_types":[],"add_skill_types":[],"exclude_skill_types":[],"levels":[{"level":1,"level_requirement":0,"cost":{},"reservation":{}}],"stat_sets":[{"label":null,"base_flags":[],"stat_keys":[],"base_mods":[{"name":"BuffEffect","mod_type":"INC","value":100.0,"flags":0,"keyword_flags":0,"tags":[{"type":"Condition","var":"Shapeshifted"}]}],"constant_stats":[{"key":"gem_barrier_red_grants_maximum_life_+%","value":2}],"stat_map":{"gem_barrier_red_grants_maximum_life_+%":{"base":null,"div":null,"groups":[],"mult":null,"skill_flag":null,"value":null,"mods":[{"name":"Life","mod_type":"INC","value":null,"flags":0,"keyword_flags":0,"tags":[{"type":"Multiplier","var":"StrengthMoteSkillCount"},{"type":"GlobalEffect","effectType":"Buff"}]}]}},"levels":[{"level":1,"actor_level":1.0,"stat_interpolation":[],"values":[]}]}]}"#;
-        let shot = r#"{"id":"Shot","name":"Shot","is_support":false,"cast_time":1.0,"base_effectiveness":null,"incremental_effectiveness":null,"damage_effectiveness":null,"skill_types":["MAIN_TYPE"],"require_skill_types":[],"add_skill_types":[],"exclude_skill_types":[],"levels":[{"level":1,"level_requirement":1,"cost":{},"reservation":{}}],"stat_sets":[{"label":null,"base_flags":[],"stat_keys":[],"constant_stats":[],"stat_map":{},"levels":[{"level":1,"actor_level":1.0,"stat_interpolation":[],"values":[]}]}]}"#
+        let barrier = r#"{"quality_stats": [], "alt_quality_stats": [], "id":"Barrier","name":"Virtuous Barrier","is_support":false,"cast_time":0.0,"base_effectiveness":null,"incremental_effectiveness":null,"damage_effectiveness":null,"skill_types":["Buff"],"require_skill_types":[],"add_skill_types":[],"exclude_skill_types":[],"levels":[{"stat_interpolation": [], "level":1,"level_requirement":0,"cost":{},"reservation":{}}],"stat_sets":[{"label":null,"base_flags":[],"stat_keys":[],"base_mods":[{"name":"BuffEffect","mod_type":"INC","value":100.0,"flags":0,"keyword_flags":0,"tags":[{"type":"Condition","var":"Shapeshifted"}]}],"constant_stats":[{"key":"gem_barrier_red_grants_maximum_life_+%","value":2}],"stat_map":{"gem_barrier_red_grants_maximum_life_+%":{"base":null,"div":null,"groups":[],"mult":null,"skill_flag":null,"value":null,"mods":[{"name":"Life","mod_type":"INC","value":null,"flags":0,"keyword_flags":0,"tags":[{"type":"Multiplier","var":"StrengthMoteSkillCount"},{"type":"GlobalEffect","effectType":"Buff"}]}]}},"levels":[{"level":1,"actor_level":1.0,"stat_interpolation":[],"values":[]}]}]}"#;
+        let shot = r#"{"quality_stats": [], "alt_quality_stats": [], "id":"Shot","name":"Shot","is_support":false,"cast_time":1.0,"base_effectiveness":null,"incremental_effectiveness":null,"damage_effectiveness":null,"skill_types":["MAIN_TYPE"],"require_skill_types":[],"add_skill_types":[],"exclude_skill_types":[],"levels":[{"stat_interpolation": [], "level":1,"level_requirement":1,"cost":{},"reservation":{}}],"stat_sets":[{"label":null,"base_flags":[],"stat_keys":[],"constant_stats":[],"stat_map":{},"levels":[{"level":1,"actor_level":1.0,"stat_interpolation":[],"values":[]}]}]}"#
             .replace("MAIN_TYPE", main_type);
         // Support gem that doubles the buff effect of the skills it links to.
-        let support = r#"{"id":"Boost","name":"Boost","is_support":true,"cast_time":null,"base_effectiveness":null,"incremental_effectiveness":null,"damage_effectiveness":null,"skill_types":[],"require_skill_types":[],"add_skill_types":[],"exclude_skill_types":[],"levels":[{"level":1,"level_requirement":0,"cost":{},"reservation":{}}],"stat_sets":[{"label":null,"base_flags":[],"stat_keys":[],"base_mods":[{"name":"BuffEffect","mod_type":"INC","value":100.0,"flags":0,"keyword_flags":0,"tags":[]}],"constant_stats":[],"stat_map":{},"levels":[{"level":1,"actor_level":1.0,"stat_interpolation":[],"values":[]}]}]}"#;
+        let support = r#"{"quality_stats": [], "alt_quality_stats": [], "id":"Boost","name":"Boost","is_support":true,"cast_time":null,"base_effectiveness":null,"incremental_effectiveness":null,"damage_effectiveness":null,"skill_types":[],"require_skill_types":[],"add_skill_types":[],"exclude_skill_types":[],"levels":[{"stat_interpolation": [], "level":1,"level_requirement":0,"cost":{},"reservation":{}}],"stat_sets":[{"label":null,"base_flags":[],"stat_keys":[],"base_mods":[{"name":"BuffEffect","mod_type":"INC","value":100.0,"flags":0,"keyword_flags":0,"tags":[]}],"constant_stats":[],"stat_map":{},"levels":[{"level":1,"actor_level":1.0,"stat_interpolation":[],"values":[]}]}]}"#;
         let data: GameDataBundle = serde_json::from_str(&format!(
-            r#"{{"game":"poe2","upstream_commit":"t","gems":[{},{},{}],"bases":[],"skills":[{barrier},{shot},{support}]}}"#,
+            r#"{{"minions": {{}}, "uniques": [], "item_affixes": [], "legion": {{"nodes": [], "additions": [], "abyss_notable_names": {{}}}}, "game":"poe2","upstream_commit":"t","gems":[{},{},{}],"bases":[],"skills":[{barrier},{shot},{support}]}}"#,
             gem("Barrier", "Virtuous Barrier", 0),
             gem("Shot", "Shot", 100),
             gem("Boost", "Boost", 0).replace("\"is_support\":false", "\"is_support\":true"),
@@ -411,7 +412,7 @@ mod tests {
         let tree = ranger_tree(&[])?;
         let skill = |id: &str, types: &str, stat_map: &str, constants: &str| {
             format!(
-                r#"{{"id":"{id}","name":"{id}","is_support":false,"cast_time":1.0,"base_effectiveness":null,"incremental_effectiveness":null,"damage_effectiveness":null,"skill_types":[{types}],"require_skill_types":[],"add_skill_types":[],"exclude_skill_types":[],"levels":[{{"level":1,"level_requirement":1,"cost":{{}},"reservation":{{}}}}],"stat_sets":[{{"label":null,"base_flags":[],"stat_keys":[],"constant_stats":[{constants}],"stat_map":{{{stat_map}}},"levels":[{{"level":1,"actor_level":1.0,"stat_interpolation":[],"values":[]}}]}}]}}"#
+                r#"{{"quality_stats": [], "alt_quality_stats": [], "id":"{id}","name":"{id}","is_support":false,"cast_time":1.0,"base_effectiveness":null,"incremental_effectiveness":null,"damage_effectiveness":null,"skill_types":[{types}],"require_skill_types":[],"add_skill_types":[],"exclude_skill_types":[],"levels":[{{"stat_interpolation": [], "level":1,"level_requirement":1,"cost":{{}},"reservation":{{}}}}],"stat_sets":[{{"label":null,"base_flags":[],"stat_keys":[],"constant_stats":[{constants}],"stat_map":{{{stat_map}}},"levels":[{{"level":1,"actor_level":1.0,"stat_interpolation":[],"values":[]}}]}}]}}"#
             )
         };
         let gem = |id: &str, extra: &str| {
@@ -420,7 +421,7 @@ mod tests {
             )
         };
         // The Blasphemy support needs `AppliesCurse` and excludes totems (`act_int.lua:1066`).
-        let support = r#"{"id":"SupportBlasphemy","name":"SupportBlasphemy","is_support":true,"cast_time":1.0,"base_effectiveness":null,"incremental_effectiveness":null,"damage_effectiveness":null,"skill_types":[],"require_skill_types":["AppliesCurse"],"add_skill_types":[],"exclude_skill_types":["SummonsTotem"],"levels":[{"level":1,"level_requirement":1,"cost":{},"reservation":{}}],"stat_sets":[{"label":null,"base_flags":[],"stat_keys":[],"constant_stats":[],"stat_map":{},"levels":[{"level":1,"actor_level":1.0,"stat_interpolation":[],"values":[]}]}]}"#;
+        let support = r#"{"quality_stats": [], "alt_quality_stats": [], "id":"SupportBlasphemy","name":"SupportBlasphemy","is_support":true,"cast_time":1.0,"base_effectiveness":null,"incremental_effectiveness":null,"damage_effectiveness":null,"skill_types":[],"require_skill_types":["AppliesCurse"],"add_skill_types":[],"exclude_skill_types":["SummonsTotem"],"levels":[{"stat_interpolation": [], "level":1,"level_requirement":1,"cost":{},"reservation":{}}],"stat_sets":[{"label":null,"base_flags":[],"stat_keys":[],"constant_stats":[],"stat_map":{},"levels":[{"level":1,"actor_level":1.0,"stat_interpolation":[],"values":[]}]}]}"#;
         let per_curse = r#""blasphemy_base_spirit_reservation_per_socketed_curse":{"base":null,"div":null,"groups":[],"mult":null,"skill_flag":null,"value":null,"mods":[{"name":"SkillData","mod_type":"LIST","value":{"key":"blasphemyReservationFlatSpirit"},"flags":0,"keyword_flags":0,"tags":[]}]}"#;
         let blasphemy = skill(
             "Blasphemy",
@@ -431,7 +432,7 @@ mod tests {
         let curse = skill("Chains", r#""AppliesCurse""#, "", "");
         let totem_curse = skill("Totem", r#""AppliesCurse","SummonsTotem""#, "", "");
         let data: GameDataBundle = serde_json::from_str(&format!(
-            r#"{{"game":"poe2","upstream_commit":"t","gems":[{},{},{}],"bases":[],"skills":[{blasphemy},{curse},{totem_curse},{support}]}}"#,
+            r#"{{"minions": {{}}, "uniques": [], "item_affixes": [], "legion": {{"nodes": [], "additions": [], "abyss_notable_names": {{}}}}, "game":"poe2","upstream_commit":"t","gems":[{},{},{}],"bases":[],"skills":[{blasphemy},{curse},{totem_curse},{support}]}}"#,
             gem("Blasphemy", r#""SupportBlasphemy""#),
             gem("Chains", ""),
             gem("Totem", ""),

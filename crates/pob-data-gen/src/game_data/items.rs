@@ -112,7 +112,6 @@ pub struct BaseItemDef {
     /// Implicit modifier text. Lines are separated by `\n`.
     pub implicit: Option<String>,
     /// Mod tags of each implicit line, used by catalyst scaling. One list per implicit line.
-    #[serde(default)]
     pub implicit_mod_types: Vec<Vec<String>>,
     /// Spirit the base grants (`PoE 2` sceptres).
     #[serde(default)]

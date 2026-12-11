@@ -27,7 +27,7 @@ fn annotation_bundle(game: Game, class: &str) -> Result<GameBundle, Box<dyn std:
     let nodes: Vec<Value> = NODES
         .iter()
         .map(|&(id, name, kind, _, _)| {
-            json!({"id": id, "name": name, "kind": kind, "ascendancy_name": null,
+            json!({"mastery_effect_ids": [], "id": id, "name": name, "kind": kind, "ascendancy_name": null,
                    "class_start_index": null, "group_id": id, "orbit": 0, "orbit_index": 0,
                    "out_edges": [], "in_edges": [], "stats": [], "grant_passive_points": 0})
         })
@@ -39,6 +39,7 @@ fn annotation_bundle(game: Game, class: &str) -> Result<GameBundle, Box<dyn std:
     bundle_with_tree(
         game,
         json!({
+            "mastery_effects": {},
             "game": game, "tree_version": version, "upstream_commit": "test",
             "classes": [{"id": 1, "name": class, "base_str": 20, "base_dex": 10, "base_int": 10,
                          "start_node": 1, "ascendancies": []}],

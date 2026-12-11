@@ -10,6 +10,7 @@ type TestResult = Result<(), Box<dyn std::error::Error>>;
 
 /// Type 7 maps local id 3 to global id 400. Type 11 maps local id 1 to global id 5.
 const BUNDLE: &str = r#"{
+  "minions": {}, "uniques": [], "item_affixes": [],
   "game": "poe1", "upstream_commit": "test", "bases": [], "gems": [], "skills": [],
   "legion": {
     "nodes": [{"id": "abyss_murderous_keystone", "name": "Keystone", "stat_lines": [],

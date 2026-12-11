@@ -12,10 +12,8 @@ pub struct ClusterJewelSkillDef {
     /// Spawn-weight tag checked against `ModJewelCluster.lua`.
     pub tag: String,
     /// Small-passive stat lines granted by this skill.
-    #[serde(default)]
     pub stats: Vec<String>,
     /// Canonical enchantment lines written onto the item text.
-    #[serde(default)]
     pub enchant: Vec<String>,
 }
 
@@ -35,6 +33,5 @@ pub struct ClusterJewelDef {
     /// Maximum number of jewel sockets craftable on this size.
     pub max_sockets: u8,
     /// Enchantment skills available for this cluster jewel size.
-    #[serde(default)]
     pub skills: Vec<ClusterJewelSkillDef>,
 }

@@ -1,7 +1,7 @@
 //! Runtime reader of the timeless jewel lookup tables (`Modules/DataLegionLookUpTableHelper.lua`).
 //!
 //! The tables are large binary files. They stay next to the game data bundle in a `timeless`
-//! directory and load on first use. Without the directory, every lookup finds nothing.
+//! directory and load on first use. Only `PoE` 1 has tables.
 
 use std::collections::HashMap;
 use std::fs;
@@ -13,7 +13,7 @@ use std::time::SystemTime;
 use flate2::read::ZlibDecoder;
 
 use super::timeless::TimelessIndex;
-use super::timeless_abyss::{AbyssLut, AbyssModifications, AbyssTable, abyss_table_name};
+use super::timeless_abyss::{AbyssLut, AbyssModifications, AbyssTable, ZORATH, abyss_table_name};
 
 /// Glorious Vanity: the only table with data for every passive and variable entry sizes.
 const GLORIOUS_VANITY: u8 = 1;
@@ -157,6 +157,32 @@ impl TimelessLuts {
             return false;
         };
         dir.join(format!("{name}.bin")).is_file() || !compressed_pieces(dir, name).is_empty()
+    }
+
+    /// Returns the file name stem of every lookup table.
+    pub fn table_names() -> impl Iterator<Item = &'static str> {
+        (GLORIOUS_VANITY..=ZORATH).filter_map(table_name)
+    }
+
+    /// Checks that the files of every lookup table exist. It does not read them.
+    ///
+    /// # Errors
+    ///
+    /// Returns a message that names the missing tables and their directory.
+    pub fn check_tables(&self) -> Result<(), String> {
+        let missing: Vec<&str> = (GLORIOUS_VANITY..=ZORATH)
+            .filter(|jewel_type| !self.has_table(*jewel_type))
+            .filter_map(table_name)
+            .collect();
+        if missing.is_empty() {
+            return Ok(());
+        }
+        let dir = self.dir.as_deref().unwrap_or(Path::new(""));
+        Err(format!(
+            "missing timeless jewel tables in {}: {}",
+            dir.display(),
+            missing.join(", ")
+        ))
     }
 
     /// Loads the lookup table of a jewel type unless it is loaded. Returns whether the table is

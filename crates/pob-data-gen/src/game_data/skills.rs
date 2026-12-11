@@ -19,7 +19,6 @@ pub struct GemDef {
     pub secondary_granted_effect_id: Option<String>,
     /// Ids of further [`SkillDef`]s the gem grants (`PoE 2` `additionalGrantedEffectId1..n`), in
     /// upstream order.
-    #[serde(default)]
     pub additional_granted_effect_ids: Vec<String>,
     /// Sorted gem tags.
     pub tags: Vec<String>,
@@ -64,7 +63,6 @@ pub struct SkillLevelDef {
     pub mana_multiplier: Option<f64>,
     /// Interpolation type of each stat value (`PoE 1`: the level row holds the stat values).
     /// Upstream `CalcTools` interpolates types `2` and `3` between levels.
-    #[serde(default)]
     pub stat_interpolation: Vec<u8>,
     /// Costs by upstream resource name, for example `Mana`.
     pub cost: BTreeMap<String, f64>,
@@ -98,7 +96,6 @@ pub struct StatLevelDef {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub base_multiplier: Option<f64>,
     /// Interpolation type of each value, in the same order as [`StatLevelDef::values`].
-    #[serde(default)]
     pub stat_interpolation: Vec<u8>,
     /// Values for [`StatSetDef::stat_keys`], in the same order. Has one value per key: upstream
     /// `calcLib.buildSkillInstanceStats` uses `1` for a key that has no value in the level row.
@@ -119,7 +116,6 @@ pub struct StatSetDef {
     #[serde(default)]
     pub damage_incremental_effectiveness: Option<f64>,
     /// Sorted base skill flags (`baseFlags`), for example `"spell"` or `"attack"`.
-    #[serde(default)]
     pub base_flags: Vec<String>,
     /// Keys of the level dependent stats.
     pub stat_keys: Vec<String>,
@@ -129,7 +125,6 @@ pub struct StatSetDef {
     pub levels: Vec<StatLevelDef>,
     /// Skill-local `statMap`. Its entries replace the global `skill_stat_map` entries of the same
     /// stat id. `PoE 1` keeps it on the skill, `PoE 2` on each stat set.
-    #[serde(default)]
     pub stat_map: BTreeMap<String, SkillStatMapping>,
     /// Upstream `baseMods` of the stat set (`PoE 2`): fixed modifiers added to the skill. Empty
     /// for `PoE 1`, which keeps them on [`SkillDef::base_mods`].
@@ -146,7 +141,6 @@ pub struct QualityStatDef {
     pub per_quality: f64,
     /// Upstream `statSetIndexes` (`PoE 2`, 0-based): the stat sets the stat applies to. Empty if
     /// upstream does not restrict the stat.
-    #[serde(default)]
     pub stat_set_indexes: Vec<u32>,
 }
 
@@ -178,11 +172,9 @@ pub struct SkillDef {
     /// Per-level data, sorted by level.
     pub levels: Vec<SkillLevelDef>,
     /// Stats that gem quality adds, in upstream order.
-    #[serde(default)]
     pub quality_stats: Vec<QualityStatDef>,
     /// Upstream `altQualityStats` (`PoE 2`): the stats that quality adds instead of or besides
     /// [`SkillDef::quality_stats`] when the build has `GemlingQuality`.
-    #[serde(default)]
     pub alt_quality_stats: Vec<QualityStatDef>,
     /// Stat sets of the skill. Never empty.
     pub stat_sets: Vec<StatSetDef>,

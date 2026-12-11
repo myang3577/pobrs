@@ -31,16 +31,17 @@ fn tree() -> Result<PassiveTreeData, String> {
     let mut nodes: Vec<_> = NODES
         .iter()
         .map(|&(id, name, kind, _)| {
-            json!({"id": id, "name": name, "kind": kind, "stats": [], "in_edges": [],
+            json!({"mastery_effect_ids": [], "id": id, "name": name, "kind": kind, "stats": [], "in_edges": [],
                    "out_edges": [], "grant_passive_points": 0, "group_id": id, "orbit": 0,
                    "orbit_index": 0})
         })
         .collect();
     nodes.push(
-        json!({"id": UNPLACED_SOCKET, "name": "Unplaced Socket", "kind": "jewel_socket",
+        json!({"mastery_effect_ids": [], "id": UNPLACED_SOCKET, "name": "Unplaced Socket", "kind": "jewel_socket",
                       "stats": [], "in_edges": [], "out_edges": [], "grant_passive_points": 0}),
     );
     serde_json::from_value(json!({
+        "mastery_effects": {},
         "game": "poe2", "tree_version": "0_5", "upstream_commit": "t", "groups": groups,
         "nodes": nodes, "classes": [sorceress_class()]
     }))
@@ -61,9 +62,9 @@ fn annotate(spec: &str, items: &str) -> Result<PassiveTreeAnnotations, String> {
          <Skills/><Config activeConfigSet=\"1\"><ConfigSet id=\"1\"/></Config></PathOfBuilding2>"
     );
     let doc = BuildDocument::parse(&xml).map_err(|e| e.to_string())?;
-    let data: GameDataBundle = serde_json::from_value(
+    let data: GameDataBundle = serde_json::from_value(pob_fixtures::complete_game_data(
         json!({"game": "poe2", "upstream_commit": "t", "gems": [], "bases": [], "skills": []}),
-    )
+    ))
     .map_err(|e| e.to_string())?;
     Ok(passive_tree_annotations(&doc, &tree()?, &data))
 }

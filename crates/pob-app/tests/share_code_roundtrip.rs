@@ -18,6 +18,7 @@ fn node_entry(
     stats: &[&str],
 ) -> serde_json::Value {
     json!({
+        "mastery_effect_ids": [],
         "id": id,
         "name": name,
         "kind": kind,
@@ -39,6 +40,7 @@ fn minimal_bundle(game: Game) -> Result<GameBundle, Box<dyn std::error::Error>> 
         Game::Poe2 => ("0_5", "Sorceress", "Stormweaver", "+20 to Intelligence"),
     };
     let tree_json = json!({
+        "mastery_effects": {},
         "game": game,
         "tree_version": version,
         "upstream_commit": "test",
@@ -60,9 +62,9 @@ fn minimal_bundle(game: Game) -> Result<GameBundle, Box<dyn std::error::Error>> 
     let tree: PassiveTreeData = serde_json::from_value(tree_json)?;
     Ok(GameBundle {
         trees: BTreeMap::from([(version.to_owned(), tree.clone())]),
-        data: serde_json::from_value(json!({
+        data: serde_json::from_value(pob_fixtures::complete_game_data(json!({
             "game": game, "upstream_commit": "test", "bases": [], "gems": [], "skills": []
-        }))?,
+        })))?,
         constants: None,
         game,
         tree,

@@ -47,14 +47,11 @@ impl LegionNodeDef {
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct LegionData {
     /// Substitute passives, including the conquered keystones.
-    #[serde(default)]
     pub nodes: Vec<LegionNodeDef>,
     /// Additional stats that a jewel gives to a passive.
-    #[serde(default)]
     pub additions: Vec<LegionNodeDef>,
     /// Display names of the Abyss notable additions by their first stat id
     /// (`AbyssNotableNames.lua`). Only `PoE` 1 has them.
-    #[serde(default)]
     pub abyss_notable_names: BTreeMap<String, String>,
 }
 
@@ -101,16 +98,12 @@ pub struct TimelessNodeIndex {
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct TimelessIndex {
     /// Number of indexed passives.
-    #[serde(default)]
     pub size: u32,
     /// Highest index of a notable. Jewels other than Glorious Vanity only change notables.
-    #[serde(default)]
     pub size_notable: u32,
     /// All indexed passives.
-    #[serde(default)]
     pub nodes: Vec<TimelessNodeIndex>,
     /// For the jewel types 1 to 11, pairs of local and global substitute ids.
-    #[serde(default)]
     pub local_to_global: Vec<Vec<[u32; 2]>>,
 }
 

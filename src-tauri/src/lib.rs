@@ -158,14 +158,13 @@ async fn get_build_view(state: State<'_, DesktopState>) -> Result<Option<BuildVi
     run_blocking(state, DesktopState::build_view).await
 }
 
-fn bundled_data_dirs(resource_dir: Option<PathBuf>) -> Vec<PathBuf> {
-    let mut dirs = Vec::new();
-    if let Some(base) = resource_dir {
-        dirs.push(base.join("data"));
-        dirs.push(base.join("resources/data"));
-    }
-    dirs.push(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("resources/data"));
-    dirs
+/// The game data directory that ships with the app. In development, `cargo run` sets
+/// `CARGO_MANIFEST_DIR`, and the app uses the exported data of the source checkout.
+fn bundled_data_dir(resource_dir: &Path) -> PathBuf {
+    std::env::var_os("CARGO_MANIFEST_DIR").map_or_else(
+        || resource_dir.join("data"),
+        |source_dir| Path::new(&source_dir).join("resources/data"),
+    )
 }
 
 fn desktop_builder() -> tauri::Builder<tauri::Wry> {
@@ -193,8 +192,7 @@ fn desktop_builder() -> tauri::Builder<tauri::Wry> {
     builder.setup(|app| {
         let data_dir = app.path().app_data_dir()?;
         let state = DesktopState::new(data_dir.join("builds"), data_dir.join("settings.json"));
-        let bundled = bundled_data_dirs(app.path().resource_dir().ok());
-        state.restore_data_dirs(&bundled);
+        state.restore_data_dirs(&bundled_data_dir(&app.path().resource_dir()?));
         app.manage(state);
         Ok(())
     })
@@ -350,6 +348,7 @@ mod tests {
         game: Game,
     ) -> Result<GameBundle, Box<dyn std::error::Error>> {
         let tree: pob_data_gen::tree::PassiveTreeData = serde_json::from_value(json!({
+            "mastery_effects": {},
             "game": game, "tree_version": default_tree_version(game),
             "upstream_commit": "test",
             "classes": [{"id": 1, "name": "Marauder", "base_str": 20, "base_dex": 10,
@@ -359,26 +358,27 @@ mod tests {
                          ]}],
             "groups": [{"id": 7, "x": 100.0, "y": 200.0, "orbits": [0, 1], "nodes": [1, 2]}],
             "nodes": [
-                {"id": 1, "name": "Start", "kind": "class_start", "ascendancy_name": null,
+                {"mastery_effect_ids": [], "id": 1, "name": "Start", "kind": "class_start", "ascendancy_name": null,
                  "class_start_index": null, "group_id": 7, "orbit": 0, "orbit_index": 0,
                  "out_edges": [2], "in_edges": [], "stats": [], "grant_passive_points": 0},
-                {"id": 2, "name": "Brute", "kind": "notable", "ascendancy_name": null,
+                {"mastery_effect_ids": [], "id": 2, "name": "Brute", "kind": "notable", "ascendancy_name": null,
                  "class_start_index": null, "group_id": 7, "orbit": 1, "orbit_index": 0,
                  "out_edges": [3], "in_edges": [1], "stats": ["+10 to Strength"],
                  "grant_passive_points": 0},
-                {"id": 5, "name": "Small Jewel Socket", "kind": "jewel_socket",
+                {"mastery_effect_ids": [], "id": 5, "name": "Small Jewel Socket", "kind": "jewel_socket",
                  "ascendancy_name": null, "class_start_index": null, "group_id": null,
                  "orbit": null, "orbit_index": null, "out_edges": [], "in_edges": [],
                  "stats": [], "grant_passive_points": 0},
-                {"id": 3, "name": "Proxy", "kind": "normal", "ascendancy_name": null,
+                {"mastery_effect_ids": [], "id": 3, "name": "Proxy", "kind": "normal", "ascendancy_name": null,
                  "class_start_index": null, "group_id": null, "orbit": null,
                  "orbit_index": null, "out_edges": [], "in_edges": [2], "stats": [],
                  "grant_passive_points": 0}
             ]
         }))?;
-        let data = serde_json::from_value(json!({
+        let data = serde_json::from_value(pob_fixtures::complete_game_data(json!({
+            "timeless_index": {"size": 0, "size_notable": 0, "local_to_global": [], "nodes": [{"id": 1, "index": 0, "size": 0}]},
             "bases": [], "gems": [], "skills": [], "upstream_commit": "test", "game": game
-        }))?;
+        })))?;
         Ok(GameBundle {
             constants: None,
             data,

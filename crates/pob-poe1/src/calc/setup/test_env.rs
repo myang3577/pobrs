@@ -23,16 +23,17 @@ pub(in crate::calc) fn empty_inputs()
     )?;
     let tree = serde_json::from_str(
         r#"{
+            "mastery_effects": {},
             "game":"poe1",
             "tree_version":"3_30",
             "upstream_commit":"",
             "classes":[{"id":0,"name":"Marauder","base_str":32,"base_dex":14,"base_int":14,"start_node":1,"ascendancies":[]}],
             "groups":[],
-            "nodes":[{"id":1,"name":"Marauder","kind":"class_start","out_edges":[],"in_edges":[],"stats":[],"grant_passive_points":0}]
+            "nodes":[{"mastery_effect_ids": [], "id":1,"name":"Marauder","kind":"class_start","out_edges":[],"in_edges":[],"stats":[],"grant_passive_points":0}]
         }"#,
     )?;
     let data = serde_json::from_str(
-        r#"{"game":"poe1","upstream_commit":"","bases":[],"gems":[],"skills":[]}"#,
+        r#"{"minions": {}, "uniques": [], "item_affixes": [], "legion": {"nodes": [], "additions": [], "abyss_notable_names": {}}, "game":"poe1","upstream_commit":"","bases":[],"gems":[],"skills":[]}"#,
     )?;
     Ok((doc, tree, data))
 }

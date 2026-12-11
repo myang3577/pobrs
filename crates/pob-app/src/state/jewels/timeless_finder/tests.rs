@@ -135,7 +135,7 @@ pub(super) fn finder_state(name: &str) -> Result<AppState, Box<dyn std::error::E
     let nodes: Vec<Value> = NODES
         .iter()
         .map(|&(id, name, kind, asc, _, _, stats)| {
-            json!({"id": id, "name": name, "kind": kind, "ascendancy_name": asc,
+            json!({"mastery_effect_ids": [], "id": id, "name": name, "kind": kind, "ascendancy_name": asc,
                    "class_start_index": null, "group_id": id, "orbit": 0, "orbit_index": 0,
                    "out_edges": [], "in_edges": [],
                    "stats": if stats.is_empty() { vec![] } else { vec![stats] },
@@ -152,7 +152,7 @@ pub(super) fn finder_state(name: &str) -> Result<AppState, Box<dyn std::error::E
             "game": "poe1", "tree_version": "3_30", "upstream_commit": "test",
             "classes": [{"id": 1, "name": "Marauder", "base_str": 32, "base_dex": 14,
                          "base_int": 14, "start_node": 1, "ascendancies": []}],
-            "groups": groups, "nodes": nodes,
+            "groups": groups, "nodes": nodes, "mastery_effects": {},
         }),
     )?;
     bundle.data.legion = LegionData {

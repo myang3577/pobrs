@@ -92,6 +92,7 @@ const START: u32 = 1;
 
 fn node_json(node: &Node) -> Value {
     json!({
+        "mastery_effect_ids": [],
         "id": node.0, "name": node.1, "kind": node.2, "ascendancy_name": null,
         "class_start_index": null, "group_id": null, "orbit": null, "orbit_index": null,
         "out_edges": [], "in_edges": [], "stats": node.3, "grant_passive_points": 0
@@ -105,6 +106,7 @@ fn tree(nodes: &[Node]) -> Result<PassiveTreeData, serde_json::Error> {
                "start_node": START, "ascendancies": []})
     };
     let value = json!({
+        "mastery_effects": {},
         "game": "poe1", "tree_version": "3_30", "upstream_commit": "test",
         "classes": [class(1, "Marauder", 32, 14, 14), class(3, "Witch", 14, 14, 32)],
         "groups": [],
@@ -115,6 +117,7 @@ fn tree(nodes: &[Node]) -> Result<PassiveTreeData, serde_json::Error> {
 
 fn base_json(name: &str, item_type: &str, armour: &Value, weapon: &Value) -> Value {
     json!({
+        "implicit_mod_types": [],
         "name": name, "base_id": null, "item_type": item_type, "sub_type": null,
         "socket_limit": null, "tags": [], "implicit": null, "req_level": 1, "req_str": 0,
         "req_dex": 0, "req_int": 0, "hidden": false, "weapon": weapon, "armour": armour,
@@ -123,7 +126,7 @@ fn base_json(name: &str, item_type: &str, armour: &Value, weapon: &Value) -> Val
 }
 
 fn aura_gem(name: &str, is_support: bool) -> Value {
-    json!({"id": format!("Gem{name}"), "name": name, "granted_effect_id": name,
+    json!({"additional_granted_effect_ids": [], "id": format!("Gem{name}"), "name": name, "granted_effect_id": name,
            "secondary_granted_effect_id": null, "tags": [], "req_str": 0, "req_dex": 0,
            "req_int": 0, "natural_max_level": 20, "is_support": is_support})
 }
@@ -131,6 +134,7 @@ fn aura_gem(name: &str, is_support: bool) -> Value {
 fn skill_levels(extra: &Value) -> Value {
     let level = |n: u32| {
         let mut value = json!({
+            "stat_interpolation": [],
             "level": n, "level_requirement": 1, "crit_chance": null,
             "damage_effectiveness": null, "base_multiplier": null,
             "attack_speed_multiplier": null, "cooldown": null, "stored_uses": null,
@@ -146,14 +150,14 @@ fn skill_levels(extra: &Value) -> Value {
 
 fn stat_set(stat: &str, values: [f64; 2]) -> Value {
     let level = |n: u32, value: f64| json!({"level": n, "actor_level": null, "stat_interpolation": [1], "values": [value]});
-    json!([{"label": null, "base_effectiveness": null, "incremental_effectiveness": null,
+    json!([{"base_flags": [], "stat_map": {}, "label": null, "base_effectiveness": null, "incremental_effectiveness": null,
             "stat_keys": [stat], "constant_stats": [],
             "levels": [level(1, values[0]), level(2, values[1])]}])
 }
 
 /// Determination: 100 (level 1) or 120 (level 2) armour, reserves 50 percent of mana.
 fn aura_skill() -> Value {
-    json!({"id": "Determination", "name": "Determination", "is_support": false,
+    json!({"quality_stats": [], "alt_quality_stats": [], "id": "Determination", "name": "Determination", "is_support": false,
            "cast_time": 0, "base_effectiveness": null, "incremental_effectiveness": null,
            "damage_effectiveness": null, "skill_types": ["Aura", "HasReservation", "Spell"],
            "require_skill_types": [], "add_skill_types": [], "exclude_skill_types": [],
@@ -163,7 +167,7 @@ fn aura_skill() -> Value {
 
 /// `TestAuraSupport`: 50 percent increased aura effect and a 30 percent more mana multiplier.
 fn support_skill() -> Value {
-    json!({"id": "TestAuraSupport", "name": "TestAuraSupport", "is_support": true, "cast_time": null,
+    json!({"quality_stats": [], "alt_quality_stats": [], "id": "TestAuraSupport", "name": "TestAuraSupport", "is_support": true, "cast_time": null,
            "base_effectiveness": null, "incremental_effectiveness": null,
            "damage_effectiveness": null, "skill_types": [], "require_skill_types": ["Aura"],
            "add_skill_types": [], "exclude_skill_types": [],
@@ -227,7 +231,7 @@ fn attack_support(name: &str, stat: &str, values: &[f64; 2]) -> Value {
             level["values"] = json!([values[0], values[0] * 2.0]);
         }
     }
-    json!({"id": name, "name": name, "is_support": true, "cast_time": null,
+    json!({"quality_stats": [], "alt_quality_stats": [], "id": name, "name": name, "is_support": true, "cast_time": null,
            "base_effectiveness": null, "incremental_effectiveness": null,
            "damage_effectiveness": null, "skill_types": [], "require_skill_types": ["Attack"],
            "add_skill_types": [], "exclude_skill_types": [],
@@ -247,6 +251,7 @@ fn data() -> Result<GameDataBundle, serde_json::Error> {
         "crit_chance_base": 5.0, "attack_rate_base": 1.5, "range": 11, "reload_time_base": null
     });
     let level = json!({
+        "stat_interpolation": [],
         "level": 1, "level_requirement": 1, "crit_chance": null, "damage_effectiveness": null,
         "base_multiplier": 1.0, "attack_speed_multiplier": null, "cooldown": null,
         "stored_uses": null, "cost": {}, "reservation": {}
@@ -254,7 +259,7 @@ fn data() -> Result<GameDataBundle, serde_json::Error> {
     let mut flask = base_json("Granite Flask", "Flask", &Value::Null, &Value::Null);
     flask["flask"] = json!({"life": 0, "mana": 0, "duration": 6, "charges_used": 30,
                             "charges_max": 60, "buff": ["+1500 to Armour"]});
-    let value = json!({
+    let value = pob_fixtures::complete_game_data(json!({
         "game": "poe1", "upstream_commit": "test",
         "bases": [
             flask,
@@ -273,21 +278,21 @@ fn data() -> Result<GameDataBundle, serde_json::Error> {
             aura_gem("AwakenedTestAuraSupport", true),
             aura_gem("Brutality", true),
             aura_gem("Added Fire", true),
-            {"id": "Metadata/Items/Gems/SkillGemTestStrike", "name": "TestStrike",
+            {"additional_granted_effect_ids": [], "id": "Metadata/Items/Gems/SkillGemTestStrike", "name": "TestStrike",
                   "granted_effect_id": "TestStrike", "secondary_granted_effect_id": null,
                   "tags": [], "req_str": 0, "req_dex": 0, "req_int": 0,
                   "natural_max_level": 20, "is_support": false}],
         "skills": [aura_skill(), support_skill(), awakened_support_skill(),
             attack_support("Brutality", "support_more_damage", &[30.0, 30.0]),
-            attack_support("Added Fire", "attack_minimum_added_fire_damage", &[10.0, 10.0]), {"id": "TestStrike", "name": "TestStrike", "is_support": false, "cast_time": 1,
+            attack_support("Added Fire", "attack_minimum_added_fire_damage", &[10.0, 10.0]), {"quality_stats": [], "alt_quality_stats": [], "id": "TestStrike", "name": "TestStrike", "is_support": false, "cast_time": 1,
                     "base_effectiveness": null, "incremental_effectiveness": null,
                     "damage_effectiveness": null, "skill_types": ["Attack", "Melee"],
                     "require_skill_types": [], "add_skill_types": [], "exclude_skill_types": [],
                     "levels": [level],
-                    "stat_sets": [{"label": null, "base_effectiveness": null,
+                    "stat_sets": [{"base_flags": [], "stat_map": {}, "label": null, "base_effectiveness": null,
                                    "incremental_effectiveness": null, "stat_keys": [],
                                    "constant_stats": [], "levels": []}]}],
-    });
+    }));
     serde_json::from_value(value)
 }
 

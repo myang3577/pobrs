@@ -265,7 +265,7 @@ fn disable_skill_and_enable_skill_gate_main_skill_full_dps_and_minion_full_dps()
     let mut summon_skill = make_spell_skill("SummonGate", "Fire");
     summon_skill["skill_types"] = json!(["Spell", "Minion", "CreatesMinion"]);
     summon_skill["minion_list"] = json!(["GateMinion"]);
-    summon_skill["stat_sets"] = json!([{"stat_keys": [], "constant_stats": [], "levels": []}]);
+    summon_skill["stat_sets"] = json!([{"base_flags": [], "stat_map": {}, "stat_keys": [], "constant_stats": [], "levels": []}]);
     bundle
         .gems
         .push(serde_json::from_value(make_gem_def("SummonGate", false))?);
@@ -273,6 +273,7 @@ fn disable_skill_and_enable_skill_gate_main_skill_full_dps_and_minion_full_dps()
     let mut val = serde_json::to_value(&bundle)?;
     val["minions"] = json!({
         "GateMinion": {
+            "fire_resist": 0, "cold_resist": 0, "lightning_resist": 0, "chaos_resist": 0, "base_damage_ignores_attack_speed": false, "hostile": false,
             "name": "Gate Minion", "life": 1.0, "damage": 1.0, "damage_spread": 0.0,
             "attack_time": 1.0, "skill_list": ["TestStrike"], "mod_list": []
         }

@@ -38,7 +38,7 @@ fn tree() -> Result<PassiveTreeData, String> {
         ] {
             node.insert(key.to_owned(), Value::Null);
         }
-        for key in ["out_edges", "in_edges"] {
+        for key in ["out_edges", "in_edges", "mastery_effect_ids"] {
             node.insert(key.to_owned(), json!([]));
         }
         node.insert("grant_passive_points".to_owned(), json!(0));
@@ -51,6 +51,7 @@ fn tree() -> Result<PassiveTreeData, String> {
         "base_str": 7, "base_dex": 7, "base_int": 15
     });
     let bundle = json!({
+        "mastery_effects": {},
         "game": "poe2", "tree_version": "0_5", "upstream_commit": "test",
         "classes": [class], "groups": [], "nodes": nodes
     });
@@ -70,29 +71,32 @@ fn data() -> Result<GameDataBundle, String> {
     });
     let base = |name: &str, kind: &str, key: &str, stats: Value| {
         json!({
+            "implicit_mod_types": [],
             "name": name, "item_type": kind, "tags": [], "req_level": 1, "req_str": 0,
             "req_dex": 0, "req_int": 0, "hidden": false, key: stats
         })
     };
     let punch = json!({
+        "quality_stats": [], "alt_quality_stats": [],
         "stat_sets": [{
+            "base_flags": [], "stat_map": {},
             "label": null, "base_effectiveness": null, "incremental_effectiveness": null,
             "stat_keys": [], "constant_stats": [],
             "levels": [{ "level": 1, "actor_level": 1.0, "stat_interpolation": [], "values": [] }]
         }],
-        "levels": [{ "level": 1, "level_requirement": 0, "cost": {}, "reservation": {} }],
+        "levels": [{ "stat_interpolation": [], "level": 1, "level_requirement": 0, "cost": {}, "reservation": {} }],
         "skill_types": ["Attack", "Melee"], "cast_time": 1.0, "is_support": false,
         "id": "MeleeUnarmedPlayer", "name": "Punch", "base_effectiveness": null,
         "incremental_effectiveness": null, "damage_effectiveness": null,
         "exclude_skill_types": [], "add_skill_types": [], "require_skill_types": []
     });
-    let bundle = json!({
+    let bundle = pob_fixtures::complete_game_data(json!({
         "game": "poe2", "upstream_commit": "test", "gems": [], "skills": [punch],
         "bases": [
             base("Test Robe", "Body Armour", "armour", armour),
             base("Test Bow", "Bow", "weapon", weapon),
         ]
-    });
+    }));
     serde_json::from_value(bundle).map_err(|e| e.to_string())
 }
 

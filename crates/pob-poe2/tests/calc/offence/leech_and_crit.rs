@@ -37,11 +37,12 @@ fn instant_es_leech_clamp_and_pre_crit_mult() -> Result<(), String> {
     ]);
     let (tree, constants) = tree_and_constants(&[("leech_and_crit", mods)])?;
     let spell = json!({
+        "quality_stats": [], "alt_quality_stats": [],
         "id": "LeechSpell", "name": "LeechSpell", "is_support": false, "cast_time": 1.0,
         "base_effectiveness": null, "incremental_effectiveness": null, "damage_effectiveness": null,
         "skill_types": ["Spell", "Damage", "Physical"], "require_skill_types": [],
         "add_skill_types": [], "exclude_skill_types": [],
-        "levels": [{ "level": 1, "level_requirement": 1, "crit_chance": 50.0, "cost": {}, "reservation": {} }],
+        "levels": [{ "stat_interpolation": [], "level": 1, "level_requirement": 1, "crit_chance": 50.0, "cost": {}, "reservation": {} }],
         "stat_sets": [{
             "label": null, "base_flags": ["spell", "hit"], "stat_keys": [],
             "constant_stats": [
@@ -179,13 +180,14 @@ fn buff_gem_level_hit_gating_enemy_resv_and_level_clamp() -> Result<(), String> 
 
     // Active Buff skill (Warcry) with level 15 between [1, 20] clamps via level_def.
     let warcry = json!({
+        "quality_stats": [], "alt_quality_stats": [],
         "id": "TestCry", "name": "TestCry", "is_support": false, "cast_time": 0.5,
         "base_effectiveness": null, "incremental_effectiveness": null, "damage_effectiveness": null,
         "skill_types": ["Buff", "Warcry", "Area"], "require_skill_types": [],
         "add_skill_types": [], "exclude_skill_types": [],
         "levels": [
-            { "level": 1, "level_requirement": 1, "cost": { "Mana": 15.0 }, "reservation": {} },
-            { "level": 20, "level_requirement": 70, "cost": { "Mana": 30.0 }, "reservation": {} }
+            { "stat_interpolation": [], "level": 1, "level_requirement": 1, "cost": { "Mana": 15.0 }, "reservation": {} },
+            { "stat_interpolation": [], "level": 20, "level_requirement": 70, "cost": { "Mana": 30.0 }, "reservation": {} }
         ],
         "stat_sets": [{
             "label": null, "base_flags": ["spell"], "stat_keys": [],
@@ -209,6 +211,7 @@ fn buff_gem_level_hit_gating_enemy_resv_and_level_clamp() -> Result<(), String> 
         &json!({ "enemy_resv_spell": constants.skill_stat_map["enemy_resv_spell"] }),
     );
     let gems = json!([{
+        "additional_granted_effect_ids": [],
         "id": "G_Cry", "name": "TestCry", "granted_effect_id": "TestCry",
         "secondary_granted_effect_id": null, "tags": [],
         "req_str": 0, "req_dex": 0, "req_int": 0,

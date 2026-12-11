@@ -17,26 +17,29 @@ fn simple_tree() -> Result<PassiveTreeData, String> {
 }
 
 fn empty_data() -> Result<GameDataBundle, String> {
-    serde_json::from_value(json!({
+    serde_json::from_value(pob_fixtures::complete_game_data(json!({
         "game": "poe2", "upstream_commit": "t",
         "gems": [],
         "bases": [
             {
+                "implicit_mod_types": [],
                 "name": "Iron Greaves", "item_type": "Boots", "tags": [],
                 "req_level": 1, "req_str": 50, "req_dex": 0, "req_int": 0, "hidden": false,
                 "armour": { "armour_min": 100, "armour_max": 100, "evasion_min": 0, "evasion_max": 0, "energy_shield_min": 0, "energy_shield_max": 0, "ward_min": 0, "ward_max": 0, "movement_penalty": 0.0, "block_chance": 0.0 }
             },
             {
+                "implicit_mod_types": [],
                 "name": "Shortbow", "item_type": "Bow", "tags": [],
                 "req_level": 1, "req_str": 0, "req_dex": 30, "req_int": 0, "hidden": false,
                 "weapon": { "phys_min": 10, "phys_max": 20, "fire_min": 0, "fire_max": 0, "cold_min": 0, "cold_max": 0, "lightning_min": 0, "lightning_max": 0, "chaos_min": 0, "chaos_max": 0, "crit_chance_base": 5.0, "attack_rate_base": 1.2, "range": 120.0 }
             }
         ],
         "skills": [{
+            "quality_stats": [], "alt_quality_stats": [],
             "id": "TestSpell", "name": "Test Spell", "is_support": false, "cast_time": 1.0,
             "skill_types": ["Spell", "Damage", "Hit", "Fire"],
             "require_skill_types": [], "add_skill_types": [], "exclude_skill_types": [],
-            "levels": [{"level": 1, "level_requirement": 1, "cost": {"Mana": 20.0}, "reservation": {}}],
+            "levels": [{"stat_interpolation": [], "level": 1, "level_requirement": 1, "cost": {"Mana": 20.0}, "reservation": {}}],
             "stat_sets": [{
                 "base_flags": ["spell", "hit"],
                 "stat_keys": [],
@@ -45,7 +48,7 @@ fn empty_data() -> Result<GameDataBundle, String> {
                 "stat_map": {}
             }]
         }]
-    }))
+    })))
     .map_err(|e| e.to_string())
 }
 
@@ -101,10 +104,11 @@ fn quest_multiline_rune_bonded_and_blood_magic() -> Result<(), String> {
     );
 
     let tree_json = json!({
+        "mastery_effects": {},
         "game": "poe2", "tree_version": "0_5", "upstream_commit": "t", "groups": [],
         "nodes": [
-            {"id": 1, "name": "Start", "kind": "normal", "stats": [], "in_edges": [], "out_edges": [], "grant_passive_points": 0},
-            {"id": 2, "name": "Blood Magic", "kind": "keystone", "stats": ["Removes all Mana", "Skill Mana Costs Converted to Life Costs"], "in_edges": [], "out_edges": [], "grant_passive_points": 0}
+            {"mastery_effect_ids": [], "id": 1, "name": "Start", "kind": "normal", "stats": [], "in_edges": [], "out_edges": [], "grant_passive_points": 0},
+            {"mastery_effect_ids": [], "id": 2, "name": "Blood Magic", "kind": "keystone", "stats": ["Removes all Mana", "Skill Mana Costs Converted to Life Costs"], "in_edges": [], "out_edges": [], "grant_passive_points": 0}
         ],
         "classes": [{"id": 1, "name": "Warrior", "start_node": 1, "ascendancies": [], "base_str": 15, "base_dex": 7, "base_int": 7}]
     });
@@ -186,10 +190,11 @@ fn rakiata_invert_res_and_parser_mods() -> Result<(), String> {
         m.div = Some(100.0);
     }
     let skill_normal = json!({
+        "quality_stats": [], "alt_quality_stats": [],
         "id": "FireSpell", "name": "Fire Spell", "is_support": false, "cast_time": 1.0,
         "skill_types": ["Spell", "Damage", "Hit", "Fire"],
         "require_skill_types": [], "add_skill_types": [], "exclude_skill_types": [],
-        "levels": [{"level": 1, "level_requirement": 1, "cost": {}, "reservation": {}}],
+        "levels": [{"stat_interpolation": [], "level": 1, "level_requirement": 1, "cost": {}, "reservation": {}}],
         "stat_sets": [{
             "base_flags": ["spell", "hit"],
             "stat_keys": [],

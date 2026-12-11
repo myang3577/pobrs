@@ -47,6 +47,7 @@ fn minion_constants() -> Result<GameConstantsBundle, Box<dyn std::error::Error>>
 fn minion_data() -> Result<GameDataBundle, Box<dyn std::error::Error>> {
     let mut val = serde_json::to_value(data()?)?;
     val["bases"].as_array_mut().ok_or("bases")?.push(json!({
+        "implicit_mod_types": [],
         "name": "Crimson Jewel", "base_id": null, "item_type": "Jewel", "sub_type": null,
         "socket_limit": null, "tags": [], "implicit": null, "req_level": 1, "req_str": 0,
         "req_dex": 0, "req_int": 0, "hidden": false, "weapon": null, "armour": null,
@@ -54,28 +55,32 @@ fn minion_data() -> Result<GameDataBundle, Box<dyn std::error::Error>> {
     }));
     val["minions"] = json!({
         "TestMinion": {
+            "fire_resist": 0, "cold_resist": 0, "lightning_resist": 0, "chaos_resist": 0, "base_damage_ignores_attack_speed": false, "hostile": false,
             "name": "Test Minion", "life": 2.0, "damage": 1.0, "damage_spread": 0.0,
             "attack_time": 1.0, "skill_list": ["MinionStrike"], "mod_list": []
         }
     });
     let skills = val["skills"].as_array_mut().ok_or("skills")?;
     skills.push(json!({
+        "quality_stats": [], "alt_quality_stats": [],
         "id": "MinionStrike", "name": "MinionStrike", "is_support": false, "cast_time": 1.0,
         "skill_types": ["Attack", "Melee"],
         "require_skill_types": [], "add_skill_types": [], "exclude_skill_types": [],
-        "levels": [{"level": 1, "level_requirement": 1, "base_multiplier": 1.0,
+        "levels": [{"stat_interpolation": [], "level": 1, "level_requirement": 1, "base_multiplier": 1.0,
                     "cost": {}, "reservation": {}}],
-        "stat_sets": [{"stat_keys": [], "constant_stats": [], "levels": []}]
+        "stat_sets": [{"base_flags": [], "stat_map": {}, "stat_keys": [], "constant_stats": [], "levels": []}]
     }));
     skills.push(json!({
+        "quality_stats": [], "alt_quality_stats": [],
         "id": "SummonTestMinion", "name": "SummonTestMinion", "is_support": false,
         "cast_time": 0.75, "skill_types": ["Spell", "Minion", "CreatesMinion"],
         "minion_list": ["TestMinion"],
         "require_skill_types": [], "add_skill_types": [], "exclude_skill_types": [],
-        "levels": [{"level": 1, "level_requirement": 1, "cost": {}, "reservation": {}}],
-        "stat_sets": [{"stat_keys": [], "constant_stats": [], "levels": []}]
+        "levels": [{"stat_interpolation": [], "level": 1, "level_requirement": 1, "cost": {}, "reservation": {}}],
+        "stat_sets": [{"base_flags": [], "stat_map": {}, "stat_keys": [], "constant_stats": [], "levels": []}]
     }));
     val["gems"].as_array_mut().ok_or("gems")?.push(json!({
+        "additional_granted_effect_ids": [],
         "id": "GemSummonTestMinion", "name": "SummonTestMinion",
         "granted_effect_id": "SummonTestMinion", "secondary_granted_effect_id": null,
         "tags": ["minion", "spell"], "req_str": 0, "req_dex": 0, "req_int": 0,

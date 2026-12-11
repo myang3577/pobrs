@@ -117,6 +117,7 @@ mod tests {
 
     fn test_node(id: u32, name: &str, kind: &str, orbit: Option<u32>, out: &[u32]) -> Value {
         json!({
+            "mastery_effect_ids": [],
             "id": id, "name": name, "kind": kind, "ascendancy_name": null,
             "class_start_index": null, "group_id": 7, "orbit": orbit,
             "orbit_index": orbit.map(|_| 0), "out_edges": out, "in_edges": [],
@@ -127,6 +128,7 @@ mod tests {
     #[test]
     fn emits_positioned_cluster_nodes_and_edges_for_poe1_and_empty_for_poe2() -> TestResult {
         let tree: PassiveTreeData = serde_json::from_value(json!({
+            "mastery_effects": {},
             "game": "poe1", "tree_version": "3_30", "upstream_commit": "test",
             "classes": [{"id": 1, "name": "Marauder", "base_str": 20, "base_dex": 10,
                          "base_int": 10, "start_node": 1, "ascendancies": []}],
@@ -135,6 +137,7 @@ mod tests {
                 test_node(1, "Start", "class_start", Some(0), &[2491]),
                 test_node(2491, "Large Socket", "jewel_socket", Some(1), &[]),
                 json!({
+                    "mastery_effect_ids": [],
                     "id": 10532, "name": "Medium Socket", "kind": "jewel_socket",
                     "ascendancy_name": null, "class_start_index": null, "group_id": 7,
                     "orbit": 2, "orbit_index": 0, "out_edges": [], "in_edges": [],
@@ -142,6 +145,7 @@ mod tests {
                     "icon": "Art/2DArt/SkillIcons/passives/jewel.png"
                 }),
                 json!({
+                    "mastery_effect_ids": [],
                     "id": 40001, "name": "Feed the Fury", "kind": "notable",
                     "ascendancy_name": null, "class_start_index": null, "group_id": null,
                     "orbit": null, "orbit_index": null, "out_edges": [], "in_edges": [],

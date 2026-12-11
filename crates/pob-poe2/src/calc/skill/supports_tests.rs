@@ -74,14 +74,14 @@ fn item_and_tree_gems_skip_the_corruption_mods() -> Result<(), String> {
 #[test]
 fn alt_quality_stats_join_the_quality_stats_of_the_skill() -> Result<(), String> {
     let data: pob_data_gen::game_data::GameDataBundle = serde_json::from_str(
-        r#"{"game":"poe2","upstream_commit":"t","gems":[],"bases":[],"skills":[
+        r#"{"minions": {}, "uniques": [], "item_affixes": [], "legion": {"nodes": [], "additions": [], "abyss_notable_names": {}}, "game":"poe2","upstream_commit":"t","gems":[],"bases":[],"skills":[
         {"id":"ClusterGrenade","name":"Cluster Grenade","is_support":false,"levels":[],
          "skill_types":[],"require_skill_types":[],"add_skill_types":[],
          "exclude_skill_types":[],
          "quality_stats":[{"stat":"base_stat","per_quality":0.5,"stat_set_indexes":[]}],
          "alt_quality_stats":[{"stat":"skill_detonation_time_+%","per_quality":-2,
                                "stat_set_indexes":[]}],
-         "stat_sets":[{"label":null,"base_effectiveness":null,
+         "stat_sets":[{"base_flags": [], "stat_map": {}, "label":null,"base_effectiveness":null,
                        "incremental_effectiveness":null,"stat_keys":[],
                        "constant_stats":[],"levels":[]}]}]}"#,
     )
@@ -147,9 +147,10 @@ fn compatibility_data() -> Result<pob_data_gen::game_data::GameDataBundle, Strin
     let mut gems = Vec::new();
     for (id, is_support, types, require, add, exclude) in rows {
         let mut skill = serde_json::json!({
+            "quality_stats": [], "alt_quality_stats": [],
             "levels": [], "skill_types": types, "require_skill_types": require,
             "add_skill_types": add, "exclude_skill_types": exclude,
-            "stat_sets": [{"label": null, "base_effectiveness": null,
+            "stat_sets": [{"base_flags": [], "stat_map": {}, "label": null, "base_effectiveness": null,
                            "incremental_effectiveness": null, "stat_keys": [],
                            "constant_stats": [], "levels": []}],
         });
@@ -161,6 +162,7 @@ fn compatibility_data() -> Result<pob_data_gen::game_data::GameDataBundle, Strin
         }
         if id != "SkeletonHit" {
             gems.push(serde_json::json!({
+                "additional_granted_effect_ids": [],
                 "id": format!("Metadata/{id}"), "name": id, "granted_effect_id": id,
                 "secondary_granted_effect_id": null, "tags": [], "req_str": 0, "req_dex": 0,
                 "req_int": 0, "natural_max_level": 20, "is_support": is_support,
@@ -168,11 +170,11 @@ fn compatibility_data() -> Result<pob_data_gen::game_data::GameDataBundle, Strin
         }
         skills.push(skill);
     }
-    serde_json::from_value(serde_json::json!({
+    serde_json::from_value(pob_fixtures::complete_game_data(serde_json::json!({
         "game": "poe2", "upstream_commit": "t", "bases": [], "gems": gems, "skills": skills,
-        "minions": {"Skeleton": {"name": "Skeleton", "life": 1.0, "damage": 1.0,
+        "minions": {"Skeleton": {"fire_resist": 0, "cold_resist": 0, "lightning_resist": 0, "chaos_resist": 0, "damage_spread": 0, "base_damage_ignores_attack_speed": false, "hostile": false, "name": "Skeleton", "life": 1.0, "damage": 1.0,
                                  "attack_time": 1.0, "skill_list": ["SkeletonHit"]}},
-    }))
+    })))
     .map_err(|e| e.to_string())
 }
 

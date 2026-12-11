@@ -35,7 +35,6 @@ pub struct GroupBackground {
     /// Upstream background image key (for example `PSGroupBackground3`).
     pub image: String,
     /// True when the sprite represents half of a symmetric background that is mirrored.
-    #[serde(default)]
     pub is_half_image: bool,
 }
 
@@ -148,7 +147,6 @@ pub struct TreeNode {
     pub grant_passive_points: u32,
     /// Ids of the effects a mastery node offers, in upstream order. Look the stats up with
     /// [`PassiveTreeData::mastery_effect_stats`]. Empty for other nodes and for `PoE 2`.
-    #[serde(default)]
     pub mastery_effect_ids: Vec<u32>,
     /// `PoE 1` Ascendant choice node (`isMultipleChoiceOption`). Items can grant it by name
     /// (`PassiveTree.lua:624-626`).
@@ -205,7 +203,6 @@ struct RawPassiveTreeData {
     alternate_ascendancies: Vec<TreeAlternateAscendancy>,
     groups: Vec<TreeGroup>,
     nodes: Vec<TreeNode>,
-    #[serde(default)]
     mastery_effects: BTreeMap<u32, Vec<String>>,
 }
 
@@ -231,7 +228,6 @@ pub struct PassiveTreeData {
     pub nodes: Vec<TreeNode>,
     /// Stat lines of each mastery effect by effect id. Effect ids are unique in a tree, and several
     /// mastery nodes can offer the same effect. Empty for `PoE 2` and for older bundles.
-    #[serde(default)]
     pub mastery_effects: BTreeMap<u32, Vec<String>>,
     #[serde(skip)]
     index: HashMap<u32, usize>,

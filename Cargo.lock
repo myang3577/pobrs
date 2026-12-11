@@ -2308,6 +2308,7 @@ version = "0.1.0"
 dependencies = [
  "pob-core",
  "pob-data-gen",
+ "pob-fixtures",
  "pob-poe1",
  "pob-poe2",
  "serde",
@@ -2333,8 +2334,18 @@ dependencies = [
  "flate2",
  "png",
  "pob-core",
+ "pob-fixtures",
  "ruzstd",
  "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "pob-fixtures"
+version = "0.1.0"
+dependencies = [
+ "pob-core",
+ "pob-data-gen",
  "serde_json",
 ]
 
@@ -2345,6 +2356,7 @@ dependencies = [
  "pob-app",
  "pob-core",
  "pob-data-gen",
+ "pob-fixtures",
  "serde",
  "serde_json",
 ]
@@ -2355,6 +2367,7 @@ version = "0.1.0"
 dependencies = [
  "pob-core",
  "pob-data-gen",
+ "pob-fixtures",
  "serde",
  "serde_json",
 ]
@@ -2365,6 +2378,7 @@ version = "0.1.0"
 dependencies = [
  "pob-core",
  "pob-data-gen",
+ "pob-fixtures",
  "serde",
  "serde_json",
 ]
@@ -2376,6 +2390,7 @@ dependencies = [
  "pob-app",
  "pob-core",
  "pob-data-gen",
+ "pob-fixtures",
  "serde",
  "serde_json",
  "tauri",

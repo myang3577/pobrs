@@ -79,7 +79,7 @@ interface AppStatus {
   /** The data directory that an earlier launch loaded successfully, if any. */
   readonly poe1_data_dir: string | null;
   readonly poe2_data_dir: string | null;
-  /** Remembered data directories that did not load at startup. */
+  /** Data directories that did not load at startup. */
   readonly restore_errors: readonly RestoreError[];
 }
 

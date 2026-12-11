@@ -86,12 +86,13 @@ fn eval_xml(
     cap: f64,
 ) -> Result<CalcOutput, String> {
     let tree: pob_data_gen::tree::PassiveTreeData = serde_json::from_str(
-        r#"{"game":"poe2","tree_version":"0_5","upstream_commit":"t","groups":[],"nodes":[{"id":1,"name":"R","kind":"normal","stats":[],"in_edges":[],"out_edges":[],"grant_passive_points":0}],"classes":[{"id":7,"name":"Sorceress","start_node":1,"ascendancies":[],"base_str":7,"base_dex":7,"base_int":15}]}"#,
+        r#"{"mastery_effects": {}, "game":"poe2","tree_version":"0_5","upstream_commit":"t","groups":[],"nodes":[{"mastery_effect_ids": [], "id":1,"name":"R","kind":"normal","stats":[],"in_edges":[],"out_edges":[],"grant_passive_points":0}],"classes":[{"id":7,"name":"Sorceress","start_node":1,"ascendancies":[],"base_str":7,"base_dex":7,"base_int":15}]}"#,
     ).map_err(|e| e.to_string())?;
-    let data: pob_data_gen::game_data::GameDataBundle = serde_json::from_value(json!({
-        "game": "poe2", "upstream_commit": "t", "gems": [], "bases": bases, "skills": skills
-    }))
-    .map_err(|e| e.to_string())?;
+    let data: pob_data_gen::game_data::GameDataBundle =
+        serde_json::from_value(pob_fixtures::complete_game_data(json!({
+            "game": "poe2", "upstream_commit": "t", "gems": [], "bases": bases, "skills": skills
+        })))
+        .map_err(|e| e.to_string())?;
     let xml = format!(
         "<PathOfBuilding2><Build level=\"1\" className=\"Sorceress\" mainSocketGroup=\"1\"/><Tree activeSpec=\"1\"><Spec classId=\"7\" nodes=\"\"/></Tree>{items_xml}<Skills>{skill_xml}</Skills><Config activeConfigSet=\"1\"><ConfigSet id=\"1\">{cfg_xml}</ConfigSet></Config></PathOfBuilding2>"
     );
@@ -119,10 +120,11 @@ fn mk_skill_map(
         .map(|(k, v)| json!({ "key": k, "value": v }))
         .collect();
     json!({
+        "quality_stats": [], "alt_quality_stats": [],
         "id": id, "name": id, "is_support": false, "cast_time": cast,
         "base_effectiveness": null, "incremental_effectiveness": null, "damage_effectiveness": null,
         "skill_types": types, "require_skill_types": [], "add_skill_types": [], "exclude_skill_types": [],
-        "levels": [{ "level": 1, "level_requirement": 1, "cost": {}, "reservation": {} }],
+        "levels": [{ "stat_interpolation": [], "level": 1, "level_requirement": 1, "cost": {}, "reservation": {} }],
         "stat_sets": [{ "label": null, "base_flags": flags, "stat_keys": [], "constant_stats": cs, "stat_map": stat_map, "levels": [{ "level": 1, "actor_level": 1.0, "stat_interpolation": [], "values": [] }] }]
     })
 }
@@ -184,7 +186,7 @@ fn mk_weapon(
     if let Some(rt) = reload {
         w["reload_time_base"] = json!(rt);
     }
-    json!({ "name": name, "item_type": kind, "tags": [], "req_level": 1, "req_str": 0, "req_dex": 0, "req_int": 0, "hidden": false, "weapon": w })
+    json!({ "implicit_mod_types": [], "name": name, "item_type": kind, "tags": [], "req_level": 1, "req_str": 0, "req_dex": 0, "req_int": 0, "hidden": false, "weapon": w })
 }
 
 #[test]

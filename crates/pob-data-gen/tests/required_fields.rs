@@ -1,0 +1,146 @@
+//! Every field that the exporters always write is required: a bundle without it does not load.
+
+use pob_data_gen::game_data::GameDataBundle;
+use pob_data_gen::tree::PassiveTreeData;
+use serde_json::{Value, json};
+
+type TestResult = Result<(), Box<dyn std::error::Error>>;
+
+fn game_data() -> Value {
+    let level = json!({"level": 1, "level_requirement": 1, "stat_interpolation": [], "cost": {},
+        "reservation": {}});
+    let stat_set = json!({"base_flags": [], "stat_keys": [], "constant_stats": [], "stat_map": {},
+        "levels": [{"level": 1, "stat_interpolation": [], "values": []}]});
+    json!({
+        "game": "poe1", "upstream_commit": "test",
+        "bases": [{"name": "Ring", "item_type": "Ring", "tags": [], "implicit_mod_types": [],
+            "req_level": 0, "req_str": 0, "req_dex": 0, "req_int": 0, "hidden": false}],
+        "gems": [{"id": "gem", "name": "Gem", "granted_effect_id": "skill", "tags": [],
+            "additional_granted_effect_ids": [], "req_str": 0, "req_dex": 0, "req_int": 0,
+            "natural_max_level": 20, "is_support": false}],
+        "skills": [{"id": "skill", "name": "Skill", "is_support": false, "skill_types": [],
+            "require_skill_types": [], "add_skill_types": [], "exclude_skill_types": [],
+            "levels": [level], "stat_sets": [stat_set], "alt_quality_stats": [],
+            "quality_stats": [{"stat": "s", "per_quality": 1, "stat_set_indexes": []}]}],
+        "minions": {"minion": {"name": "Minion", "life": 1, "damage": 1, "attack_time": 1,
+            "fire_resist": 0, "cold_resist": 0, "lightning_resist": 0, "chaos_resist": 0,
+            "damage_spread": 0, "base_damage_ignores_attack_speed": false, "hostile": false,
+            "skill_list": []}},
+        "runes": [{"name": "Rune", "slots": [{"slot": "boots", "kind": "Rune", "lines": [],
+            "bonded": [], "can_socket_in_unique_items": true, "can_socket_in_jewellery": true}]}],
+        "uniques": [],
+        "item_affixes": [{"id": "affix", "affix_type": "prefix", "source": "explicit",
+            "affix_name": "", "lines": [], "level": 1, "group": "", "mod_tags": [],
+            "weight_keys": [], "weight_vals": []}],
+        "cluster_jewels": [{"base_name": "Small Cluster Jewel", "size": "Small", "min_nodes": 2,
+            "max_nodes": 3, "max_notables": 1, "max_sockets": 0,
+            "skills": [{"id": "id", "name": "Name", "tag": "tag", "stats": [], "enchant": []}]}],
+        "legion": {"nodes": [], "additions": [], "abyss_notable_names": {}},
+        "timeless_index": {"size": 0, "size_notable": 0, "nodes": [], "local_to_global": []},
+    })
+}
+
+fn tree() -> Value {
+    json!({
+        "game": "poe1", "tree_version": "3_30", "upstream_commit": "test", "classes": [],
+        "groups": [{"id": 1, "x": 0, "y": 0, "orbits": [], "nodes": [],
+            "background": {"image": "image", "is_half_image": false}}],
+        "nodes": [{"id": 1, "name": "Node", "kind": "normal", "out_edges": [], "in_edges": [],
+            "stats": [], "grant_passive_points": 0, "mastery_effect_ids": []}],
+        "mastery_effects": {},
+    })
+}
+
+/// Checks that `load` fails without each of `fields` in the object at `pointer`.
+fn assert_required(
+    complete: &Value,
+    load: impl Fn(Value) -> Result<(), serde_json::Error>,
+    cases: &[(&str, &[&str])],
+) -> TestResult {
+    load(complete.clone())?;
+    for (pointer, fields) in cases {
+        for field in *fields {
+            let mut partial = complete.clone();
+            partial
+                .pointer_mut(pointer)
+                .and_then(Value::as_object_mut)
+                .and_then(|object| object.remove(*field))
+                .ok_or_else(|| format!("the fixture has no {pointer}/{field}"))?;
+            let message = load(partial).err().map(|err| err.to_string());
+            assert!(
+                message.as_ref().is_some_and(|m| m.contains(*field)),
+                "{pointer}/{field}: {message:?}"
+            );
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn game_data_without_an_exported_field_does_not_load() -> TestResult {
+    assert_required(
+        &game_data(),
+        |json| serde_json::from_value::<GameDataBundle>(json).map(drop),
+        &[
+            ("", &["minions", "uniques", "item_affixes", "legion"]),
+            ("/bases/0", &["implicit_mod_types"]),
+            ("/gems/0", &["additional_granted_effect_ids"]),
+            ("/skills/0", &["quality_stats", "alt_quality_stats"]),
+            ("/skills/0/levels/0", &["stat_interpolation"]),
+            ("/skills/0/quality_stats/0", &["stat_set_indexes"]),
+            ("/skills/0/stat_sets/0", &["base_flags", "stat_map"]),
+            ("/skills/0/stat_sets/0/levels/0", &["stat_interpolation"]),
+            (
+                "/minions/minion",
+                &[
+                    "fire_resist",
+                    "cold_resist",
+                    "lightning_resist",
+                    "chaos_resist",
+                    "damage_spread",
+                    "base_damage_ignores_attack_speed",
+                    "hostile",
+                    "skill_list",
+                ],
+            ),
+            (
+                "/runes/0/slots/0",
+                &[
+                    "bonded",
+                    "can_socket_in_unique_items",
+                    "can_socket_in_jewellery",
+                ],
+            ),
+            (
+                "/item_affixes/0",
+                &[
+                    "affix_name",
+                    "group",
+                    "mod_tags",
+                    "weight_keys",
+                    "weight_vals",
+                ],
+            ),
+            ("/cluster_jewels/0", &["skills"]),
+            ("/cluster_jewels/0/skills/0", &["stats", "enchant"]),
+            ("/legion", &["nodes", "additions", "abyss_notable_names"]),
+            (
+                "/timeless_index",
+                &["size", "size_notable", "nodes", "local_to_global"],
+            ),
+        ],
+    )
+}
+
+#[test]
+fn tree_without_an_exported_field_does_not_load() -> TestResult {
+    assert_required(
+        &tree(),
+        |json| serde_json::from_value::<PassiveTreeData>(json).map(drop),
+        &[
+            ("", &["mastery_effects"]),
+            ("/groups/0/background", &["is_half_image"]),
+            ("/nodes/0", &["mastery_effect_ids"]),
+        ],
+    )
+}

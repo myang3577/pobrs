@@ -124,6 +124,7 @@ fn number_of_hits_to_die_accelerates_and_caps_at_max_damage() -> Result<(), Stri
 #[test]
 fn hit_chance_zero_acc_accuracy_output_and_spell_enemy_block() -> Result<(), String> {
     let bases = json!([{
+        "implicit_mod_types": [],
         "name": "Sword", "item_type": "One Hand Sword", "tags": [],
         "req_level": 1, "req_str": 0, "req_dex": 0, "req_int": 0, "hidden": false,
         "weapon": {
@@ -180,12 +181,14 @@ Sword</Item><ItemSet id="1"><Slot name="Weapon 1" itemId="1"/></ItemSet></Items>
 #[test]
 fn interpolated_stat_value_uses_actor_level_regardless_of_levels_len() -> Result<(), String> {
     let skills = json!([{
+        "quality_stats": [], "alt_quality_stats": [],
         "id": "ShortLevelsSpell", "name": "ShortLevelsSpell", "is_support": false, "cast_time": 1.0,
         "base_effectiveness": null, "incremental_effectiveness": null, "damage_effectiveness": null,
         "skill_types": ["Spell", "Damage", "Fire"], "require_skill_types": [],
         "add_skill_types": [], "exclude_skill_types": [],
-        "levels": [{ "level": 1, "level_requirement": 1, "cost": {}, "reservation": {} }],
+        "levels": [{ "stat_interpolation": [], "level": 1, "level_requirement": 1, "cost": {}, "reservation": {} }],
         "stat_sets": [{
+            "stat_map": {},
             "label": null, "base_effectiveness": 1.0,
             "incremental_effectiveness": 0.1, "damage_incremental_effectiveness": 0.0,
             "base_flags": ["spell", "hit"], "stat_keys": ["min_fire", "max_fire"],

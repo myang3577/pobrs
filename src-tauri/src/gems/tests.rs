@@ -10,6 +10,7 @@ type TestResult = Result<(), Box<dyn std::error::Error>>;
 
 fn gem(name: &str, is_support: bool, req_int: u32) -> serde_json::Value {
     json!({
+        "additional_granted_effect_ids": [],
         "id": format!("Gems/{name}"), "name": name, "granted_effect_id": format!("{name}Id"),
         "tags": [], "req_str": 0, "req_dex": 0, "req_int": req_int,
         "natural_max_level": 20, "is_support": is_support,
@@ -71,14 +72,15 @@ pub(crate) fn skill(id: &str, damage: f64, support_more: Option<f64>) -> serde_j
         },
     );
     let is_support = support_more.is_some();
-    let level = json!({"cost": {}, "reservation": {}, "level": 1, "level_requirement": 1,
+    let level = json!({"stat_interpolation": [], "cost": {}, "reservation": {}, "level": 1, "level_requirement": 1,
                        "cooldown": null, "stored_uses": null, "crit_chance": 0.0,
                        "base_multiplier": null, "attack_speed_multiplier": null,
                        "damage_effectiveness": 1.0});
-    let stat_set = json!({"stat_keys": keys, "stat_map": stat_map, "constant_stats": [],
-                          "levels": [{"level": 1, "values": values}], "label": null,
+    let stat_set = json!({"base_flags": [], "stat_keys": keys, "stat_map": stat_map, "constant_stats": [],
+                          "levels": [{"stat_interpolation": [], "level": 1, "values": values}], "label": null,
                           "base_effectiveness": null, "incremental_effectiveness": null});
     json!({
+        "quality_stats": [], "alt_quality_stats": [],
         "id": id, "name": id, "is_support": is_support, "cast_time": 1.0, "part_count": 0,
         "skill_types": if is_support { json!([]) } else { json!(["Spell", "Damage", "Hit"]) },
         "require_skill_types": if is_support { json!(["Spell"]) } else { json!([]) },
@@ -118,9 +120,9 @@ pub(crate) fn spell_state(
     );
     let state = test_state();
     let mut bundle = test_bundle_internal(Game::Poe1)?;
-    bundle.data = serde_json::from_value(json!({
+    bundle.data = serde_json::from_value(pob_fixtures::complete_game_data(json!({
         "game": "poe1", "upstream_commit": "test", "bases": [], "gems": gems, "skills": skills,
-    }))?;
+    })))?;
     state.lock()?.load_bundle(bundle);
     state.import_build(&xml)?;
     Ok(state)
@@ -267,11 +269,11 @@ fn gem_tooltip_and_gem_view_color_come_from_the_game_data() -> TestResult {
     assert!(state.gem_tooltip(Game::Poe1, &pick, 1, 0).is_err());
 
     let mut bundle = test_bundle_internal(Game::Poe1)?;
-    bundle.data = serde_json::from_value(json!({
+    bundle.data = serde_json::from_value(pob_fixtures::complete_game_data(json!({
         "game": "poe1", "upstream_commit": "test", "bases": [],
         "gems": [ranking_gem("Fireball", false)],
         "skills": [skill("Fireball", 10.0, None)],
-    }))?;
+    })))?;
     state.lock()?.load_bundle(bundle);
     let tooltip = state.gem_tooltip(Game::Poe1, &pick, 1, 20)?;
     assert_eq!(

@@ -9,10 +9,11 @@ use pob_poe2::calc::{
 use pob_poe2::item::parse_item;
 use serde_json::{Value, json};
 
-const TREE: &str = r#"{"game":"poe2","tree_version":"0_5","upstream_commit":"t","groups":[],"nodes":[{"id":1,"name":"R","kind":"normal","stats":[],"in_edges":[],"out_edges":[],"grant_passive_points":0}],"classes":[{"id":7,"name":"Sorceress","start_node":1,"ascendancies":[],"base_str":7,"base_dex":7,"base_int":15}]}"#;
+const TREE: &str = r#"{"mastery_effects": {}, "game":"poe2","tree_version":"0_5","upstream_commit":"t","groups":[],"nodes":[{"mastery_effect_ids": [], "id":1,"name":"R","kind":"normal","stats":[],"in_edges":[],"out_edges":[],"grant_passive_points":0}],"classes":[{"id":7,"name":"Sorceress","start_node":1,"ascendancies":[],"base_str":7,"base_dex":7,"base_int":15}]}"#;
 
 fn silver_charm() -> Value {
     json!({
+        "implicit_mod_types": [],
         "name": "Silver Charm", "item_type": "Charm", "tags": [], "req_level": 12,
         "req_str": 0, "req_dex": 0, "req_int": 0, "hidden": false,
         "charm": { "life": 0.0, "mana": 0.0, "duration": 4.0, "charges_used": 20.0,
@@ -21,7 +22,7 @@ fn silver_charm() -> Value {
 }
 
 fn belt() -> Value {
-    json!({ "name": "Plate Belt", "item_type": "Belt", "tags": [], "req_level": 1,
+    json!({ "implicit_mod_types": [], "name": "Plate Belt", "item_type": "Belt", "tags": [], "req_level": 1,
             "req_str": 0, "req_dex": 0, "req_int": 0, "hidden": false })
 }
 
@@ -109,6 +110,7 @@ fn summon_skill_still_needs_a_shield() -> Result<(), String> {
 /// An item base without weapon or armour stats.
 pub(crate) fn plain_base(name: &str, item_type: &str, tags: &[&str]) -> Value {
     json!({
+        "implicit_mod_types": [],
         "name": name, "item_type": item_type, "tags": tags,
         "req_level": 1, "req_str": 0, "req_dex": 0, "req_int": 0, "hidden": false
     })
@@ -124,14 +126,14 @@ pub(crate) fn energy_shield_armour() -> Value {
 pub(crate) fn rune_data(bases: &Value, extra_runes: &[Value]) -> Value {
     let mut runes = vec![json!({
         "name": "Perfect Mind Rune",
-        "slots": [{ "slot": "wand", "kind": "Rune", "lines": ["+10% to Fire Resistance"],
+        "slots": [{ "can_socket_in_unique_items": true, "can_socket_in_jewellery": true, "slot": "wand", "kind": "Rune", "lines": ["+10% to Fire Resistance"],
                     "bonded": ["5% increased maximum Mana"] }]
     })];
     runes.extend_from_slice(extra_runes);
-    json!({
+    pob_fixtures::complete_game_data(json!({
         "game": "poe2", "upstream_commit": "t", "gems": [], "skills": [], "bases": bases,
         "runes": runes
-    })
+    }))
 }
 
 fn eval_wand(item_text: &str) -> Result<CalcOutput, String> {
@@ -140,7 +142,7 @@ fn eval_wand(item_text: &str) -> Result<CalcOutput, String> {
 
 /// Evaluates a build with one wand in `Weapon 1`. `extra_runes` join the rune table.
 pub(crate) fn eval_wand_with(item_text: &str, extra_runes: &[Value]) -> Result<CalcOutput, String> {
-    let bases = json!([{ "name": "Withered Wand", "item_type": "Wand", "tags": ["wand"],
+    let bases = json!([{ "implicit_mod_types": [], "name": "Withered Wand", "item_type": "Wand", "tags": ["wand"],
         "req_level": 1, "req_str": 0, "req_dex": 0, "req_int": 0, "hidden": false }]);
     let data = serde_json::from_value(rune_data(&bases, extra_runes)).map_err(|e| e.to_string())?;
     let tree = serde_json::from_str(TREE).map_err(|e| e.to_string())?;
@@ -165,7 +167,7 @@ fn wand_text(runes: &str, rune_lines: &str) -> String {
 
 #[test]
 fn rune_metadata_resolves_empty_explicit_and_inferred_sockets() -> Result<(), String> {
-    let wand = json!({ "name": "Withered Wand", "item_type": "Wand", "tags": ["wand"],
+    let wand = json!({ "implicit_mod_types": [], "name": "Withered Wand", "item_type": "Wand", "tags": ["wand"],
         "req_level": 1, "req_str": 0, "req_dex": 0, "req_int": 0, "hidden": false });
     let data = serde_json::from_value(rune_data(&json!([wand]), &[])).map_err(|e| e.to_string())?;
     let sockets = |runes, lines| resolved_runes(&parse_item(&wand_text(runes, lines)), &data);
@@ -209,7 +211,7 @@ fn rune_catalog_matches_broad_specific_and_overridden_slots() -> Result<(), Stri
     ];
     let runes = slots.map(|slot| {
         json!({
-            "name": slot, "slots": [{ "slot": slot, "kind": "Rune", "lines": [], "bonded": [] }]
+            "name": slot, "slots": [{ "can_socket_in_unique_items": true, "can_socket_in_jewellery": true, "slot": slot, "kind": "Rune", "lines": [], "bonded": [] }]
         })
     });
     let bases = json!([sword, body, focus, buckler, wand]);
@@ -283,7 +285,7 @@ fn stone_threshold(percent: u32, es: u32, socketed: bool) -> Result<(f64, f64), 
         format!("Gain additional Stun Threshold equal to {percent}% of maximum Energy Shield");
     let stone = json!({
         "name": "Test Stone Rune",
-        "slots": [{ "slot": "wand", "kind": "Rune", "bonded": [], "lines": [line] }]
+        "slots": [{ "can_socket_in_unique_items": true, "can_socket_in_jewellery": true, "slot": "wand", "kind": "Rune", "bonded": [], "lines": [line] }]
     });
     let (rune_lines, runes) = if socketed {
         (

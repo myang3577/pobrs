@@ -44,18 +44,17 @@ struct RawGameDataBundle {
     bases: Vec<BaseItemDef>,
     gems: Vec<GemDef>,
     skills: Vec<SkillDef>,
-    #[serde(default)]
     minions: BTreeMap<String, MinionDef>,
+    /// Only `PoE` 2 has runes.
     #[serde(default)]
     runes: Vec<RuneDef>,
-    #[serde(default)]
     uniques: Vec<UniqueItemDef>,
-    #[serde(default)]
     item_affixes: Vec<ItemAffixDef>,
+    /// Only `PoE` 1 has cluster jewels.
     #[serde(default)]
     cluster_jewels: Vec<ClusterJewelDef>,
-    #[serde(default)]
     legion: LegionData,
+    /// Only `PoE` 1 has the timeless jewel lookup tables.
     #[serde(default)]
     timeless_index: TimelessIndex,
 }
@@ -74,26 +73,21 @@ pub struct GameDataBundle {
     pub gems: Vec<GemDef>,
     /// All granted effects.
     pub skills: Vec<SkillDef>,
-    /// Minion types by upstream id. Empty when the bundle has no minion data.
-    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    /// Minion types by upstream id.
     pub minions: BTreeMap<String, MinionDef>,
-    /// Runes and soul cores with their modifier lines. Empty when the bundle has no rune data.
-    #[serde(default)]
+    /// Runes and soul cores with their modifier lines. Only `PoE` 2 has them.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
     pub runes: Vec<RuneDef>,
-    /// Unique items as item text. Empty when the bundle has no unique data.
-    #[serde(default)]
+    /// Unique items as item text.
     pub uniques: Vec<UniqueItemDef>,
-    /// Rollable and craftable item affixes. Empty when the bundle has no affix data.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    /// Rollable and craftable item affixes.
     pub item_affixes: Vec<ItemAffixDef>,
-    /// `PoE` 1 cluster jewel definitions. Empty for `PoE` 2 or when omitted.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    /// Cluster jewel definitions. Only `PoE` 1 has them.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
     pub cluster_jewels: Vec<ClusterJewelDef>,
-    /// Timeless jewel passives. Empty when the bundle has no Legion data.
-    #[serde(default)]
+    /// Timeless jewel passives.
     pub legion: LegionData,
-    /// Passive positions in the timeless jewel lookup tables.
-    #[serde(default)]
+    /// Passive positions in the timeless jewel lookup tables. Only `PoE` 1 has them.
     pub timeless_index: TimelessIndex,
     /// Lookup tables of the timeless jewels. Set by [`GameDataBundle::from_path`] from the
     /// `timeless` directory next to the bundle file.
@@ -222,14 +216,19 @@ impl GameDataBundle {
     ///
     /// Returns a message if the file cannot be read, is not valid bundle JSON, has duplicate
     /// bases, gem ids, or skill ids, has a skill without stat sets or with duplicate levels, or
-    /// has a gem that grants an unknown skill.
+    /// has a gem that grants an unknown skill. Also returns a message if a `PoE` 1 bundle lacks
+    /// its timeless jewel node index or lookup tables.
     pub fn from_path(path: &Path) -> Result<Self, String> {
         let bytes =
             fs::read(path).map_err(|err| format!("failed to read {}: {err}", path.display()))?;
         let mut bundle: Self = serde_json::from_slice(&bytes)
             .map_err(|err| format!("invalid game data in {}: {err}", path.display()))?;
-        if let Some(dir) = path.parent() {
-            bundle.timeless = TimelessLuts::new(dir.join("timeless"));
+        if bundle.game == Game::Poe1 {
+            if bundle.timeless_index.nodes.is_empty() {
+                return Err(format!("no timeless_index in {}", path.display()));
+            }
+            bundle.timeless = TimelessLuts::new(path.with_file_name("timeless"));
+            bundle.timeless.check_tables()?;
         }
         Ok(bundle)
     }

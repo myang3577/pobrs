@@ -245,6 +245,7 @@ fn cluster_and_adorned_use_scale_add_list_precision() -> TestResult {
 /// A Marauder tree with the given nodes.
 fn marauder_tree(nodes: &Value) -> Result<pob_data_gen::tree::PassiveTreeData, serde_json::Error> {
     serde_json::from_value(json!({
+        "mastery_effects": {},
         "game": "poe1", "tree_version": "3_30", "upstream_commit": "test",
         "classes": [{"id": 1, "name": "Marauder", "base_str": 32, "base_dex": 14, "base_int": 14,
                      "start_node": START, "ascendancies": []}],
@@ -275,25 +276,25 @@ fn cluster_multiline_stats_and_ascendancy_collision() -> TestResult {
         &Value::Null,
     ))?);
     let tree_data = marauder_tree(&json!([
-        {"id": START, "name": "Marauder", "kind": "class_start", "ascendancy_name": null,
+        {"mastery_effect_ids": [], "id": START, "name": "Marauder", "kind": "class_start", "ascendancy_name": null,
          "class_start_index": null, "group_id": null, "orbit": null, "orbit_index": null,
          "out_edges": [], "in_edges": [], "stats": [], "grant_passive_points": 0},
-        {"id": 7960, "name": "Outer Socket", "kind": "jewel_socket", "ascendancy_name": null,
+        {"mastery_effect_ids": [], "id": 7960, "name": "Outer Socket", "kind": "jewel_socket", "ascendancy_name": null,
          "class_start_index": null, "group_id": null, "orbit": null, "orbit_index": null,
          "out_edges": [], "in_edges": [], "stats": [], "grant_passive_points": 0},
-        {"id": 20, "name": "Flesh Socket", "kind": "jewel_socket", "ascendancy_name": null,
+        {"mastery_effect_ids": [], "id": 20, "name": "Flesh Socket", "kind": "jewel_socket", "ascendancy_name": null,
          "class_start_index": null, "group_id": null, "orbit": null, "orbit_index": null,
          "out_edges": [], "in_edges": [], "stats": [], "grant_passive_points": 0},
-        {"id": 21, "name": "Flame Socket", "kind": "jewel_socket", "ascendancy_name": null,
+        {"mastery_effect_ids": [], "id": 21, "name": "Flame Socket", "kind": "jewel_socket", "ascendancy_name": null,
          "class_start_index": null, "group_id": null, "orbit": null, "orbit_index": null,
          "out_edges": [], "in_edges": [], "stats": [], "grant_passive_points": 0},
-        {"id": 3000, "name": "Sanctuary", "kind": "notable", "ascendancy_name": "Inquisitor",
+        {"mastery_effect_ids": [], "id": 3000, "name": "Sanctuary", "kind": "notable", "ascendancy_name": "Inquisitor",
          "class_start_index": null, "group_id": null, "orbit": null, "orbit_index": null,
          "out_edges": [], "in_edges": [], "stats": ["+50 to Intelligence"], "grant_passive_points": 0},
-        {"id": 3001, "name": "Sanctuary", "kind": "notable", "ascendancy_name": null,
+        {"mastery_effect_ids": [], "id": 3001, "name": "Sanctuary", "kind": "notable", "ascendancy_name": null,
          "class_start_index": null, "group_id": 1, "orbit": null, "orbit_index": null,
          "out_edges": [], "in_edges": [], "stats": ["+20 to Strength"], "grant_passive_points": 0},
-        {"id": 3002, "name": "Lone Messenger", "kind": "keystone", "ascendancy_name": null,
+        {"mastery_effect_ids": [], "id": 3002, "name": "Lone Messenger", "kind": "keystone", "ascendancy_name": null,
          "class_start_index": null, "group_id": null, "orbit": null, "orbit_index": null,
          "out_edges": [], "in_edges": [],
          "stats": ["+10 to\nDexterity\n+15 to Armour"], "grant_passive_points": 0}
@@ -352,7 +353,7 @@ fn forbidden_pair_allocates_ascendant_choice_node() -> TestResult {
         &Value::Null,
     ))?);
     let node = |id: u32, name: &str, kind: &str, ascendancy: Value, stats: &[&str]| {
-        json!({"id": id, "name": name, "kind": kind, "ascendancy_name": ascendancy,
+        json!({"mastery_effect_ids": [], "id": id, "name": name, "kind": kind, "ascendancy_name": ascendancy,
                "class_start_index": null, "group_id": null, "orbit": null, "orbit_index": null,
                "out_edges": [], "in_edges": [], "stats": stats, "grant_passive_points": 0})
     };

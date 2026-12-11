@@ -1,7 +1,7 @@
 //! Main skill selection, flask and charm gates, cooldowns, and ring rules.
 
 use crate::common::builders::{life_flask, num, tree_and_constants};
-use crate::common::{eval_build, gem_slot, skill_def};
+use crate::common::{eval_build, gem_slot, shield_bases, skill_def};
 use pob_core::build_xml::BuildDocument;
 use pob_core::mod_db::{ModType, ModValue};
 use pob_data_gen::{game_data::GameDataBundle, tree::PassiveTreeData};
@@ -11,11 +11,13 @@ use serde_json::{Value, json};
 
 fn sorceress_tree(extra_nodes: &[Value], base_attr: (u32, u32, u32)) -> Value {
     let mut nodes = vec![json!({
+        "mastery_effect_ids": [],
         "id": 1, "name": "R", "kind": "normal", "stats": [],
         "in_edges": [], "out_edges": [], "grant_passive_points": 0
     })];
     nodes.extend(extra_nodes.iter().cloned());
     json!({
+        "mastery_effects": {},
         "game": "poe2",
         "tree_version": "0_5",
         "upstream_commit": "t",
@@ -30,6 +32,7 @@ fn sorceress_tree(extra_nodes: &[Value], base_attr: (u32, u32, u32)) -> Value {
 
 pub(crate) fn plain_base(name: &str, item_type: &str) -> Value {
     json!({
+        "implicit_mod_types": [],
         "name": name, "item_type": item_type, "tags": [],
         "req_level": 1, "req_str": 0, "req_dex": 0, "req_int": 0, "hidden": false
     })
@@ -61,14 +64,10 @@ fn custom_tree_and_data(
 > {
     let tree: PassiveTreeData =
         serde_json::from_value(tree_json.clone()).map_err(|e| e.to_string())?;
-    let mut data_map = serde_json::Map::new();
-    data_map.insert("game".into(), json!("poe2"));
-    data_map.insert("upstream_commit".into(), json!("t"));
-    data_map.insert("gems".into(), json!([]));
-    data_map.insert("bases".into(), bases_json.clone());
-    data_map.insert("skills".into(), skills_json.clone());
-    let data: GameDataBundle =
-        serde_json::from_value(Value::Object(data_map)).map_err(|e| e.to_string())?;
+    let data: GameDataBundle = serde_json::from_value(pob_fixtures::complete_game_data(json!({
+        "game": "poe2", "upstream_commit": "t", "bases": bases_json, "skills": skills_json
+    })))
+    .map_err(|e| e.to_string())?;
     let (_, constants) = tree_and_constants(stat_map)?;
     Ok((tree, data, constants))
 }
@@ -104,6 +103,7 @@ fn find_main_skill_clamps_after_removing_active_gem() -> Result<(), String> {
 fn honours_active_flag_for_flask_and_charm() -> Result<(), String> {
     let bases = json!([
         {
+            "implicit_mod_types": [],
             "name": "Thawing Charm", "item_type": "Charm", "tags": [], "req_level": 12, "req_str": 0, "req_dex": 0, "req_int": 0, "hidden": false,
             "charm": { "life": 0.0, "mana": 0.0, "duration": 3.0, "charges_used": 40.0, "charges_max": 40.0, "buff": ["Immune to Freeze"] }
         },
@@ -149,11 +149,12 @@ fn cooldown_chance_not_consume_and_effective_cooldown() -> Result<(), String> {
 
     let empty: std::collections::BTreeMap<String, f64> = std::collections::BTreeMap::new();
     let cd_skill = json!({
+        "quality_stats": [], "alt_quality_stats": [],
         "id": "CdSpell", "name": "CdSpell", "is_support": false, "cast_time": 1.0,
         "base_effectiveness": null, "incremental_effectiveness": null, "damage_effectiveness": null,
         "skill_types": ["Spell", "Damage", "Fire", "Cooldown"],
         "require_skill_types": [], "add_skill_types": [], "exclude_skill_types": [],
-        "levels": [{ "level": 1, "level_requirement": 1, "cooldown": 4.0, "cost": empty, "reservation": empty }],
+        "levels": [{ "stat_interpolation": [], "level": 1, "level_requirement": 1, "cooldown": 4.0, "cost": empty, "reservation": empty }],
         "stat_sets": [{
             "label": null, "base_flags": ["spell", "hit"], "stat_keys": [],
             "constant_stats": [{ "key": "min_fire", "value": 100.0 }, { "key": "max_fire", "value": 100.0 }],
@@ -185,6 +186,7 @@ fn cooldown_chance_not_consume_and_effective_cooldown() -> Result<(), String> {
 #[test]
 fn apply_allocates_deduplicates_tree_and_kalandra_ring() -> Result<(), String> {
     let notable = json!({
+        "mastery_effect_ids": [],
         "id": 10, "name": "Strong Notable", "kind": "notable",
         "stats": ["+20 to Strength"], "in_edges": [], "out_edges": [], "grant_passive_points": 0
     });
@@ -244,6 +246,7 @@ fn kalandras_touch_without_valid_opposite_ring_ignores_own_mods() -> Result<(), 
 #[test]
 fn keystones_merged_after_buff_effects() -> Result<(), String> {
     let keystone = json!({
+        "mastery_effect_ids": [],
         "id": 99, "name": "Eldritch Battery", "kind": "keystone",
         "stats": ["+55 to Strength"], "in_edges": [], "out_edges": [], "grant_passive_points": 0
     });
@@ -273,11 +276,9 @@ fn shield_skill_disabled_without_shield() -> Result<(), String> {
         &json!([{ "key": "min_phys", "value": 100.0 }, { "key": "max_phys", "value": 100.0 }]),
     );
     let bases = json!([
+        shield_bases()[0],
         {
-            "name": "Tower Shield", "item_type": "Shield", "tags": [], "req_level": 1, "req_str": 0, "req_dex": 0, "req_int": 0, "hidden": false,
-            "armour": { "armour_min": 50.0, "armour_max": 50.0, "evasion_min": 0.0, "evasion_max": 0.0, "energy_shield_min": 0.0, "energy_shield_max": 0.0, "ward_min": 0.0, "ward_max": 0.0, "block_chance": 26.0, "movement_penalty": 0.0 }
-        },
-        {
+            "implicit_mod_types": [],
             "name": "Crude Bow", "item_type": "Bow", "tags": [], "req_level": 1, "req_str": 0, "req_dex": 0, "req_int": 0, "hidden": false,
             "weapon": { "phys_min": 10.0, "phys_max": 20.0, "fire_min": 0.0, "fire_max": 0.0, "cold_min": 0.0, "cold_max": 0.0, "lightning_min": 0.0, "lightning_max": 0.0, "chaos_min": 0.0, "chaos_max": 0.0, "crit_chance_base": 5.0, "attack_rate_base": 1.2, "range": 120.0 }
         }
@@ -302,6 +303,7 @@ fn shield_skill_disabled_without_shield() -> Result<(), String> {
 #[test]
 fn can_use_bonded_checks_tree_nodes_only() -> Result<(), String> {
     let bonded_node = json!({
+        "mastery_effect_ids": [],
         "id": 50, "name": "Bonded Node", "kind": "notable",
         "stats": ["Gain the benefits of Bonded modifiers on Runes and Idols"],
         "in_edges": [], "out_edges": [], "grant_passive_points": 0

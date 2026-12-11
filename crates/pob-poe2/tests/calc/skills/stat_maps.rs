@@ -62,6 +62,7 @@ fn run_build(
     )];
     nodes.extend(extra_nodes);
     let tree: PassiveTreeData = serde_json::from_value(json!({
+        "mastery_effects": {},
         "game": "poe2",
         "upstream_commit": "test",
         "tree_version": "0_5",
@@ -93,13 +94,13 @@ fn run_build(
         high_precision_mods: Vec::new(),
         skill_stat_map,
     };
-    let data: GameDataBundle = serde_json::from_value(json!({
+    let data: GameDataBundle = serde_json::from_value(pob_fixtures::complete_game_data(json!({
         "game": "poe2",
         "upstream_commit": "test",
         "bases": [],
         "gems": gems,
         "skills": skills,
-    }))
+    })))
     .map_err(|e| e.to_string())?;
     let doc = BuildDocument::parse(xml).map_err(|e| e.to_string())?;
     Ok(calculate_build_with_constants(&doc, &tree, &data, &constants).output)

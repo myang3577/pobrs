@@ -11,6 +11,7 @@ fn gem_level_of(corrupt_level: i32, level: u32) -> Result<f64, String> {
     skill["levels"] = json!(
         (1..=20)
             .map(|n| json!({
+                "stat_interpolation": [],
                 "level": n, "level_requirement": 1, "cost": {}, "reservation": {}
             }))
             .collect::<Vec<_>>()
@@ -73,16 +74,16 @@ fn defence_gain_accepts_only_the_upstream_targets() {
 /// Builds a one-socket tree: a jewel socket (node 2) next to two small nodes, one of them far
 /// outside every radius, and a Time-Lost style jewel in the socket.
 fn radius_build(jewel_lines: &str, radius: &str) -> Result<pob_poe2::calc::CalcOutput, String> {
-    let tree_json = r#"{"game":"poe2","tree_version":"0_5","upstream_commit":"t",
+    let tree_json = r#"{"mastery_effects": {}, "game":"poe2","tree_version":"0_5","upstream_commit":"t",
         "groups":[
           {"id":1,"x":0.0,"y":0.0,"orbits":[0],"nodes":[1,2]},
           {"id":2,"x":100.0,"y":0.0,"orbits":[0],"nodes":[3]},
           {"id":3,"x":5000.0,"y":0.0,"orbits":[0],"nodes":[4]}],
         "nodes":[
-          {"id":1,"name":"R","kind":"class_start","stats":[],"in_edges":[],"out_edges":[],"grant_passive_points":0,"group_id":1,"orbit":0,"orbit_index":0},
-          {"id":2,"name":"Jewel Socket","kind":"jewel_socket","stats":[],"in_edges":[],"out_edges":[],"grant_passive_points":0,"group_id":1,"orbit":0,"orbit_index":0},
-          {"id":3,"name":"Near","kind":"normal","stats":["+10 to Strength"],"in_edges":[],"out_edges":[],"grant_passive_points":0,"group_id":2,"orbit":0,"orbit_index":0},
-          {"id":4,"name":"Far","kind":"normal","stats":["+10 to Strength"],"in_edges":[],"out_edges":[],"grant_passive_points":0,"group_id":3,"orbit":0,"orbit_index":0}],
+          {"mastery_effect_ids": [], "id":1,"name":"R","kind":"class_start","stats":[],"in_edges":[],"out_edges":[],"grant_passive_points":0,"group_id":1,"orbit":0,"orbit_index":0},
+          {"mastery_effect_ids": [], "id":2,"name":"Jewel Socket","kind":"jewel_socket","stats":[],"in_edges":[],"out_edges":[],"grant_passive_points":0,"group_id":1,"orbit":0,"orbit_index":0},
+          {"mastery_effect_ids": [], "id":3,"name":"Near","kind":"normal","stats":["+10 to Strength"],"in_edges":[],"out_edges":[],"grant_passive_points":0,"group_id":2,"orbit":0,"orbit_index":0},
+          {"mastery_effect_ids": [], "id":4,"name":"Far","kind":"normal","stats":["+10 to Strength"],"in_edges":[],"out_edges":[],"grant_passive_points":0,"group_id":3,"orbit":0,"orbit_index":0}],
         "classes":[{"id":7,"name":"Sorceress","start_node":1,"ascendancies":[],"base_str":7,"base_dex":7,"base_int":15}]}"#;
     let tree: pob_data_gen::tree::PassiveTreeData =
         serde_json::from_str(tree_json).map_err(|e| e.to_string())?;

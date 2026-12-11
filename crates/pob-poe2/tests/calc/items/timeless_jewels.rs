@@ -43,13 +43,14 @@ fn tree() -> Result<PassiveTreeData, serde_json::Error> {
             };
             (
                 json!({"id": id, "x": x, "y": 0.0, "orbits": [0], "nodes": [id]}),
-                json!({"id": id, "name": name, "kind": kind, "stats": stats, "in_edges": [],
+                json!({"mastery_effect_ids": [], "id": id, "name": name, "kind": kind, "stats": stats, "in_edges": [],
                        "out_edges": [], "grant_passive_points": 0, "group_id": id, "orbit": 0,
                        "orbit_index": 0, "ascendancy_name": (id == 7).then_some("Stormweaver")}),
             )
         })
         .unzip();
     serde_json::from_value(json!({
+        "mastery_effects": {},
         "game": "poe2", "tree_version": "0_5", "upstream_commit": "t", "groups": groups,
         "nodes": nodes, "classes": [sorceress_class()]
     }))
@@ -75,14 +76,13 @@ fn data(with_legion: bool) -> Result<GameDataBundle, serde_json::Error> {
         legion_node("abyss_small_tribute", "Tribute", &["+5 to Tribute"]),
     ];
     let legion = if with_legion {
-        json!({"nodes": nodes})
+        json!({"nodes": nodes, "additions": [], "abyss_notable_names": {}})
     } else {
-        json!({})
+        json!({"nodes": [], "additions": [], "abyss_notable_names": {}})
     };
-    serde_json::from_value(
-        json!({"game": "poe2", "upstream_commit": "t", "gems": [], "bases": [],
-                                  "skills": [], "legion": legion}),
-    )
+    serde_json::from_value(pob_fixtures::complete_game_data(
+        json!({"game": "poe2", "upstream_commit": "t", "legion": legion}),
+    ))
 }
 
 /// Build with every passive allocated and the jewels in `(socket, text)` pairs.

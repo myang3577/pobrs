@@ -213,11 +213,13 @@ fn hybrid_percent_cost_crossbow_reload_and_eb_upfront() -> Result<(), String> {
     ]);
     let (tree, constants) = tree_and_constants(&[("hybrid_and_eb", mods)])?;
     let spell = json!({
+        "quality_stats": [], "alt_quality_stats": [],
         "id": "CostSpell", "name": "CostSpell", "is_support": false, "cast_time": 0.5,
         "base_effectiveness": null, "incremental_effectiveness": null, "damage_effectiveness": null,
         "skill_types": ["Spell", "Damage"], "require_skill_types": [],
         "add_skill_types": [], "exclude_skill_types": [],
         "levels": [{
+            "stat_interpolation": [],
             "level": 1, "level_requirement": 1,
             "cost": { "Mana": 40.0, "ManaPercent": 10.0, "ES": 10.0 },
             "reservation": {}
@@ -230,11 +232,12 @@ fn hybrid_percent_cost_crossbow_reload_and_eb_upfront() -> Result<(), String> {
         }]
     });
     let crossbow_skill = json!({
+        "quality_stats": [], "alt_quality_stats": [],
         "id": "BoltShot", "name": "BoltShot", "is_support": false, "cast_time": 0.5,
         "base_effectiveness": null, "incremental_effectiveness": null, "damage_effectiveness": null,
         "skill_types": ["Attack", "CrossbowSkill", "Projectile"], "require_skill_types": [],
         "add_skill_types": [], "exclude_skill_types": [],
-        "levels": [{ "level": 1, "level_requirement": 1, "cost": { "Mana": 20.0 }, "reservation": {} }],
+        "levels": [{ "stat_interpolation": [], "level": 1, "level_requirement": 1, "cost": { "Mana": 20.0 }, "reservation": {} }],
         "stat_sets": [{
             "label": null, "base_flags": ["attack", "hit", "projectile"], "stat_keys": [],
             "constant_stats": [{ "key": "bolts", "value": 4.0 }],

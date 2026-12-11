@@ -107,12 +107,12 @@ fn mirage_gem_bonus_bundle()
         .find(|s| s.id == "TestStrike")
         .ok_or("missing TestStrike")?;
     strike.levels = serde_json::from_value(json!([
-        {"level": 1, "level_requirement": 1, "base_multiplier": 1.0, "cost": {}, "reservation": {}},
-        {"level": 2, "level_requirement": 2, "base_multiplier": 2.0, "cost": {}, "reservation": {}},
-        {"level": 3, "level_requirement": 3, "base_multiplier": 3.0, "cost": {}, "reservation": {}}
+        {"stat_interpolation": [], "level": 1, "level_requirement": 1, "base_multiplier": 1.0, "cost": {}, "reservation": {}},
+        {"stat_interpolation": [], "level": 2, "level_requirement": 2, "base_multiplier": 2.0, "cost": {}, "reservation": {}},
+        {"stat_interpolation": [], "level": 3, "level_requirement": 3, "base_multiplier": 3.0, "cost": {}, "reservation": {}}
     ]))?;
     strike.quality_stats = serde_json::from_value(json!([
-        {"stat": "mirage_test_qual_dmg", "per_quality": 1.0}
+        {"stat_set_indexes": [], "stat": "mirage_test_qual_dmg", "per_quality": 1.0}
     ]))?;
     strike.stat_sets[0].stat_map.insert(
         "mirage_test_qual_dmg".to_owned(),

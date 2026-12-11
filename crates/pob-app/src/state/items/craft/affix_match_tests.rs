@@ -9,7 +9,7 @@ use crate::{AffixQuery, AppError};
 
 fn sacrificial_garb_bases() -> Value {
     json!([
-        {"name": "Sacrificial Garb", "base_id": null, "item_type": "Body Armour",
+        {"implicit_mod_types": [], "name": "Sacrificial Garb", "base_id": null, "item_type": "Body Armour",
          "sub_type": "Armour/Evasion/Energy Shield", "socket_limit": 6,
          "tags": ["str_dex_int_armour", "str_int_armour", "body_armour", "armour", "default"],
          "implicit": "+1 to Level of all Vaal Skill Gems",
@@ -159,7 +159,7 @@ fn advanced_copy_respects_value_ranges_and_header_boundaries() -> TestResult {
 #[test]
 fn corrupted_rare_poe1_abyss_jewel_allows_three_prefixes_and_three_suffixes() -> TestResult {
     let bases = json!([
-        {"name": "Searching Eye Jewel", "base_id": null, "item_type": "Jewel",
+        {"implicit_mod_types": [], "name": "Searching Eye Jewel", "base_id": null, "item_type": "Jewel",
          "sub_type": "Abyss", "socket_limit": null,
          "tags": ["abyss_jewel", "abyss_jewel_ranged", "default"],
          "implicit": null, "req_level": 0, "req_str": 0, "req_dex": 0, "req_int": 0,

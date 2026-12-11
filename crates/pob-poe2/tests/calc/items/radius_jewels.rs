@@ -17,14 +17,15 @@ fn calc(
 ) -> Result<pob_poe2::calc::CalcResult, String> {
     let mut groups = vec![json!({"id":1,"x":0.0,"y":0.0,"orbits":[0],"nodes":[1,2]})];
     let mut tree_nodes = vec![
-        json!({"id":1,"name":"R","kind":"class_start","stats":[],"in_edges":[],"out_edges":[],"grant_passive_points":0,"group_id":1,"orbit":0,"orbit_index":0}),
-        json!({"id":2,"name":"Jewel Socket","kind":"jewel_socket","stats":[],"in_edges":[],"out_edges":[],"grant_passive_points":0,"group_id":1,"orbit":0,"orbit_index":0}),
+        json!({"mastery_effect_ids": [], "id":1,"name":"R","kind":"class_start","stats":[],"in_edges":[],"out_edges":[],"grant_passive_points":0,"group_id":1,"orbit":0,"orbit_index":0}),
+        json!({"mastery_effect_ids": [], "id":2,"name":"Jewel Socket","kind":"jewel_socket","stats":[],"in_edges":[],"out_edges":[],"grant_passive_points":0,"group_id":1,"orbit":0,"orbit_index":0}),
     ];
     for &(id, name, kind, stat, x) in nodes {
         groups.push(json!({"id":id,"x":x,"y":0.0,"orbits":[0],"nodes":[id]}));
-        tree_nodes.push(json!({"id":id,"name":name,"kind":kind,"stats":[stat],"in_edges":[],"out_edges":[],"grant_passive_points":0,"group_id":id,"orbit":0,"orbit_index":0}));
+        tree_nodes.push(json!({"mastery_effect_ids": [], "id":id,"name":name,"kind":kind,"stats":[stat],"in_edges":[],"out_edges":[],"grant_passive_points":0,"group_id":id,"orbit":0,"orbit_index":0}));
     }
     let tree: pob_data_gen::tree::PassiveTreeData = serde_json::from_value(json!({
+        "mastery_effects": {},
         "game":"poe2","tree_version":"0_5","upstream_commit":"t","groups":groups,"nodes":tree_nodes,
         "classes":[sorceress_class()]
     }))
@@ -205,6 +206,7 @@ fn baryanic_leylines_upgrades_only_non_unique_time_lost_jewel_radius() -> Result
 
     // Small base reaches 1200 (1000 * 1.2); +40% reaches 1680 (1400 * 1.2).
     let tree: pob_data_gen::tree::PassiveTreeData = serde_json::from_value(json!({
+        "mastery_effects": {},
         "game":"poe2","tree_version":"0_5","upstream_commit":"t",
         "groups":[
             {"id":1,"x":0.0,"y":0.0,"orbits":[0],"nodes":[1,2]},
@@ -212,18 +214,18 @@ fn baryanic_leylines_upgrades_only_non_unique_time_lost_jewel_radius() -> Result
             {"id":4,"x":4000.0,"y":0.0,"orbits":[0],"nodes":[4]}
         ],
         "nodes":[
-            {"id":1,"name":"R","kind":"class_start","stats":[],"in_edges":[],"out_edges":[],"grant_passive_points":0,"group_id":1,"orbit":0,"orbit_index":0},
-            {"id":2,"name":"Jewel Socket","kind":"jewel_socket","stats":[],"in_edges":[],"out_edges":[],"grant_passive_points":0,"group_id":1,"orbit":0,"orbit_index":0},
-            {"id":3,"name":"Far","kind":"normal","stats":["+10 to Dexterity"],"in_edges":[],"out_edges":[],"grant_passive_points":0,"group_id":3,"orbit":0,"orbit_index":0},
-            {"id":4,"name":"Baryanic Leylines","kind":"notable","ascendancy_name":"Disciple of Varashta","stats":["Non-Unique Time-Lost Jewels have 40% increased radius"],"in_edges":[],"out_edges":[],"grant_passive_points":0,"group_id":4,"orbit":0,"orbit_index":0}
+            {"mastery_effect_ids": [], "id":1,"name":"R","kind":"class_start","stats":[],"in_edges":[],"out_edges":[],"grant_passive_points":0,"group_id":1,"orbit":0,"orbit_index":0},
+            {"mastery_effect_ids": [], "id":2,"name":"Jewel Socket","kind":"jewel_socket","stats":[],"in_edges":[],"out_edges":[],"grant_passive_points":0,"group_id":1,"orbit":0,"orbit_index":0},
+            {"mastery_effect_ids": [], "id":3,"name":"Far","kind":"normal","stats":["+10 to Dexterity"],"in_edges":[],"out_edges":[],"grant_passive_points":0,"group_id":3,"orbit":0,"orbit_index":0},
+            {"mastery_effect_ids": [], "id":4,"name":"Baryanic Leylines","kind":"notable","ascendancy_name":"Disciple of Varashta","stats":["Non-Unique Time-Lost Jewels have 40% increased radius"],"in_edges":[],"out_edges":[],"grant_passive_points":0,"group_id":4,"orbit":0,"orbit_index":0}
         ],
         "classes":[sorceress_class()]
     }))
     .map_err(|e| e.to_string())?;
-    let data: pob_data_gen::game_data::GameDataBundle = serde_json::from_value(json!({
+    let data: pob_data_gen::game_data::GameDataBundle = serde_json::from_value(pob_fixtures::complete_game_data(json!({
         "game":"poe2","upstream_commit":"t","gems":[],"skills":[],"uniques":[],
-        "bases":[{"name":"Time-Lost Emerald","item_type":"Jewel","sub_type":"Radius","req_level":0,"req_str":0,"req_dex":0,"req_int":0,"hidden":false,"tags":["jewel","radius_jewel"]}]
-    }))
+        "bases":[{"implicit_mod_types": [], "name":"Time-Lost Emerald","item_type":"Jewel","sub_type":"Radius","req_level":0,"req_str":0,"req_dex":0,"req_int":0,"hidden":false,"tags":["jewel","radius_jewel"]}]
+    })))
     .map_err(|e| e.to_string())?;
 
     let eval_case = |nodes_csv: &str, rarity: &str| -> Result<(f64, f64, Vec<u32>), String> {

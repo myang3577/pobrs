@@ -94,10 +94,10 @@ fn record_stun_guards_negative_100_recovery() -> Result<(), String> {
     let empty = json!([]);
     let (tree, constants) = tree_and_constants(&[])?;
     let skill = hit_spell_def();
-    let data: GameDataBundle = serde_json::from_value(json!({
+    let data: GameDataBundle = serde_json::from_value(pob_fixtures::complete_game_data(json!({
         "game": "poe2", "upstream_commit": "t",
         "gems": empty, "bases": empty, "skills": [skill]
-    }))
+    })))
     .map_err(|e| e.to_string())?;
     for recov in [-100.0_f64, -150.0_f64] {
         let xml = format!(
@@ -287,25 +287,25 @@ fn total_ehp_aligns_with_configured_damage_chance() -> Result<(), String> {
 #[test]
 fn bonded_item_order_and_anoint() -> Result<(), String> {
     let tree_json = json!({
+        "mastery_effects": {},
         "game": "poe2", "tree_version": "0_5", "upstream_commit": "t", "groups": [],
         "nodes": [
-            {"id": 1, "name": "R", "kind": "normal", "stats": [], "in_edges": [], "out_edges": [], "grant_passive_points": 0},
-            {"id": 2, "name": "Bonded Precision", "kind": "notable", "stats": ["Gain the benefits of Bonded modifiers on Runes and Idols"], "in_edges": [], "out_edges": [], "grant_passive_points": 0}
+            {"mastery_effect_ids": [], "id": 1, "name": "R", "kind": "normal", "stats": [], "in_edges": [], "out_edges": [], "grant_passive_points": 0},
+            {"mastery_effect_ids": [], "id": 2, "name": "Bonded Precision", "kind": "notable", "stats": ["Gain the benefits of Bonded modifiers on Runes and Idols"], "in_edges": [], "out_edges": [], "grant_passive_points": 0}
         ],
         "classes": [{"id": 7, "name": "Sorceress", "start_node": 1, "ascendancies": [], "base_str": 7, "base_dex": 7, "base_int": 15}]
     });
     let tree: PassiveTreeData = serde_json::from_value(tree_json).map_err(|e| e.to_string())?;
     let constants = standard_constants()?;
-    let data: GameDataBundle = serde_json::from_value(json!({
+    let data: GameDataBundle = serde_json::from_value(pob_fixtures::complete_game_data(json!({
         "game": "poe2", "upstream_commit": "t",
-        "gems": [],
         "bases": [{
-            "name": "Iron Greaves", "item_type": "Boots", "tags": [],
+            "name": "Iron Greaves", "implicit_mod_types": [], "item_type": "Boots", "tags": [],
             "req_level": 1, "req_str": 0, "req_dex": 0, "req_int": 0, "hidden": false,
             "armour": { "armour_min": 100, "armour_max": 100, "evasion_min": 0, "evasion_max": 0, "energy_shield_min": 0, "energy_shield_max": 0, "ward_min": 0, "ward_max": 0, "movement_penalty": 0.0, "block_chance": 0.0 }
         }],
         "skills": []
-    }))
+    })))
     .map_err(|e| e.to_string())?;
 
     // Boots slot comes BEFORE Amulet slot; Amulet allocates Bonded Precision later.

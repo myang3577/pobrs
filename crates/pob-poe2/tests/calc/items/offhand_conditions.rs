@@ -10,6 +10,7 @@ const FOCUS_ITEMS: &str = "<Items activeItemSet=\"1\"><Item id=\"1\">Rarity: NOR
 
 fn focus_bases() -> Value {
     json!([{
+        "implicit_mod_types": [],
         "name": "Test Focus", "item_type": "Focus", "tags": [], "req_level": 1,
         "req_str": 0, "req_dex": 0, "req_int": 0, "hidden": false,
         "armour": {

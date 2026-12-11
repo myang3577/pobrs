@@ -57,6 +57,7 @@ pub(super) const ASCENDANCY_NODE: u32 = 22;
 pub(super) fn tree() -> Result<PassiveTreeData, serde_json::Error> {
     let node = |&(id, kind, _, stats): &NodeDef| -> Value {
         json!({
+            "mastery_effect_ids": [],
             "id": id,
             "name": if id == NGAMAHU { "Ngamahu, Flame's Advance".to_owned() } else { format!("Node {id}") },
             "kind": kind,
@@ -67,6 +68,7 @@ pub(super) fn tree() -> Result<PassiveTreeData, serde_json::Error> {
     };
     let group = |&(id, _, (x, y), _): &NodeDef| json!({"id": id, "x": x, "y": y, "orbits": [0], "nodes": [id]});
     serde_json::from_value(json!({
+        "mastery_effects": {},
         "game": "poe1", "tree_version": "3_30", "upstream_commit": "test",
         "classes": [{"id": 1, "name": "Marauder", "base_str": 32, "base_dex": 14, "base_int": 14,
                      "start_node": 1, "ascendancies": []}],

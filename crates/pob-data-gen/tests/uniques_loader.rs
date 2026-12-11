@@ -31,10 +31,12 @@ Implicits: 0
 fn bases() -> Result<Vec<BaseItemDef>, serde_json::Error> {
     serde_json::from_value(json!([
         {
+            "implicit_mod_types": [],
             "name": "Ezomyte Burgonet", "item_type": "Helmet", "tags": [], "req_level": 1,
             "req_str": 0, "req_dex": 0, "req_int": 0, "hidden": false,
         },
         {
+            "implicit_mod_types": [],
             "name": "Gold Ring", "item_type": "Ring", "tags": [], "req_level": 1,
             "req_str": 0, "req_dex": 0, "req_int": 0, "hidden": false,
         },
@@ -90,18 +92,11 @@ fn parses_lua_files_of_a_directory_and_special_race_file() -> Result<(), Box<dyn
 }
 
 #[test]
-fn bundle_without_uniques_deserializes_with_an_empty_table() -> Result<(), serde_json::Error> {
-    let bundle: GameDataBundle = serde_json::from_value(json!({
-        "game": "poe1", "upstream_commit": "abc", "bases": [], "gems": [], "skills": [],
-    }))?;
-    assert_eq!(
-        bundle.uniques,
-        [] as [pob_data_gen::game_data::UniqueItemDef; 0]
-    );
-    let with: GameDataBundle = serde_json::from_value(json!({
+fn bundle_holds_its_uniques() -> Result<(), serde_json::Error> {
+    let with: GameDataBundle = serde_json::from_value(pob_fixtures::complete_game_data(json!({
         "game": "poe1", "upstream_commit": "abc", "bases": [], "gems": [], "skills": [],
         "uniques": [{"name": "A", "base_name": "B", "item_type": "Ring", "raw": "Rarity: UNIQUE\nA\nB"}],
-    }))?;
+    })))?;
     assert_eq!(with.uniques.len(), 1);
     Ok(())
 }

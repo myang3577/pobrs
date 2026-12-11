@@ -9,8 +9,10 @@ use flate2::write::ZlibEncoder;
 use pob_data_gen::game_data::GameDataBundle;
 
 const BUNDLE: &str = r#"{
+  "minions": {}, "uniques": [], "item_affixes": [],
   "game": "poe1", "upstream_commit": "test", "bases": [], "gems": [], "skills": [],
   "legion": {
+    "abyss_notable_names": {},
     "nodes": [{"id": "karui_keystone_1", "name": "Strength of Blood", "stat_lines": ["a"],
                "sorted_stats": [], "stats": []}],
     "additions": []
@@ -28,6 +30,28 @@ fn temp_dir(name: &str) -> Result<PathBuf, std::io::Error> {
     Ok(dir)
 }
 
+#[test]
+fn poe1_bundle_needs_its_timeless_tables() -> Result<(), Box<dyn std::error::Error>> {
+    let (_, dir) = load("required")?;
+    let bundle = dir.with_file_name("game-data-poe1.json");
+    fs::remove_file(dir.join("LethalPride.bin"))?;
+    fs::remove_file(dir.join("AbyssZorath.bin"))?;
+    let err = GameDataBundle::from_path(&bundle).err().unwrap_or_default();
+    assert!(err.contains("missing timeless jewel tables"), "{err}");
+    assert!(err.ends_with(": LethalPride, AbyssZorath"), "{err}");
+
+    pob_fixtures::write_timeless_tables(dir.parent().ok_or("no parent")?)?;
+    fs::write(&bundle, BUNDLE.replace("timeless_index", "unknown"))?;
+    let err = GameDataBundle::from_path(&bundle).err().unwrap_or_default();
+    assert!(err.contains("no timeless_index"), "{err}");
+
+    // `PoE` 2 has no lookup tables.
+    fs::write(&bundle, BUNDLE.replace("poe1", "poe2"))?;
+    fs::remove_dir_all(&dir)?;
+    assert!(GameDataBundle::from_path(&bundle).is_ok());
+    Ok(())
+}
+
 fn compress(bytes: &[u8]) -> Result<Vec<u8>, std::io::Error> {
     let mut encoder = ZlibEncoder::new(Vec::new(), Compression::default());
     encoder.write_all(bytes)?;
@@ -37,24 +61,9 @@ fn compress(bytes: &[u8]) -> Result<Vec<u8>, std::io::Error> {
 fn load(name: &str) -> Result<(GameDataBundle, PathBuf), Box<dyn std::error::Error>> {
     let dir = temp_dir(name)?;
     fs::write(dir.join("game-data-poe1.json"), BUNDLE)?;
+    pob_fixtures::write_timeless_tables(&dir)?;
     let bundle = GameDataBundle::from_path(&dir.join("game-data-poe1.json"))?;
     Ok((bundle, dir.join("timeless")))
-}
-
-#[test]
-fn bundle_without_legion_tables_loads() -> Result<(), Box<dyn std::error::Error>> {
-    let json = r#"{"game": "poe1", "upstream_commit": "t", "bases": [], "gems": [], "skills": []}"#;
-    let bundle: GameDataBundle = serde_json::from_str(json)?;
-    assert_eq!(
-        bundle.legion.nodes,
-        [] as [pob_data_gen::game_data::LegionNodeDef; 0]
-    );
-    assert_eq!(
-        bundle.timeless_index.nodes,
-        [] as [pob_data_gen::game_data::TimelessNodeIndex; 0]
-    );
-    assert_eq!(bundle.timeless_lookup(2, 10000, 6), [] as [u32; 0]);
-    Ok(())
 }
 
 #[test]
@@ -69,7 +78,7 @@ fn reads_legion_tables_and_global_ids() -> Result<(), Box<dyn std::error::Error>
     );
     assert_eq!(bundle.timeless_index.global_id(2, 0), 337);
     assert_eq!(bundle.timeless_index.global_id(2, 5), 5);
-    // A missing `timeless` directory finds nothing.
+    // An empty table finds nothing.
     assert_eq!(bundle.timeless_lookup(2, 10000, 6), [] as [u32; 0]);
     Ok(())
 }

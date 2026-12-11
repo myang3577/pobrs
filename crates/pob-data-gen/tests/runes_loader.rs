@@ -65,15 +65,15 @@ fn rejects_unterminated_table() {
 }
 
 #[test]
-fn bundle_without_runes_table_still_loads() -> Result<(), String> {
-    let old = r#"{"game":"poe2","upstream_commit":"t","bases":[],"gems":[],"skills":[]}"#;
-    let bundle: GameDataBundle = serde_json::from_str(old).map_err(|e| e.to_string())?;
+fn only_some_bundles_have_runes() -> Result<(), String> {
+    let without = r#"{"minions": {}, "uniques": [], "item_affixes": [], "legion": {"nodes": [], "additions": [], "abyss_notable_names": {}}, "game":"poe2","upstream_commit":"t","bases":[],"gems":[],"skills":[]}"#;
+    let bundle: GameDataBundle = serde_json::from_str(without).map_err(|e| e.to_string())?;
     assert_eq!(bundle.runes, [] as [RuneDef; 0]);
     let runes = parse_mod_runes(MOD_RUNES)?;
-    let json = serde_json::json!({
+    let json = pob_fixtures::complete_game_data(serde_json::json!({
         "game": "poe2", "upstream_commit": "t", "bases": [], "gems": [], "skills": [],
         "runes": runes,
-    });
+    }));
     let bundle: GameDataBundle = serde_json::from_value(json).map_err(|e| e.to_string())?;
     assert_eq!(bundle.runes.len(), 2);
     Ok(())
@@ -130,11 +130,7 @@ fn parses_socket_rules_of_each_slot() -> Result<(), String> {
 }
 
 #[test]
-fn slots_without_socket_rules_read_as_allowed() -> Result<(), String> {
-    let old = r#"{"name":"Desert Rune","slots":[{"slot":"weapon","kind":"Rune","lines":[]}]}"#;
-    let rune: RuneDef = serde_json::from_str(old).map_err(|e| e.to_string())?;
-    assert!(rune.slots[0].can_socket_in_unique_items);
-    assert!(rune.slots[0].can_socket_in_jewellery);
+fn runes_survive_a_serde_round_trip() -> Result<(), String> {
     let parsed = parse_mod_runes(MOD_RUNES)?;
     let json = serde_json::to_string(&parsed).map_err(|e| e.to_string())?;
     let back: Vec<RuneDef> = serde_json::from_str(&json).map_err(|e| e.to_string())?;

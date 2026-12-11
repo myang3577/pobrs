@@ -6,11 +6,12 @@ use serde_json::Value;
 const NO_BASE_MODS: &str = r#"{
   "game": "poe1", "upstream_commit": "abc123", "bases": [], "gems": [],
   "skills": [{
+    "quality_stats": [], "alt_quality_stats": [],
     "id": "Plain", "name": "Plain", "is_support": false, "levels": [], "skill_types": [],
     "require_skill_types": [], "exclude_skill_types": [], "add_skill_types": [],
     "damage_effectiveness": null, "cast_time": null, "incremental_effectiveness": null,
     "base_effectiveness": null,
-    "stat_sets": [{"label": null, "base_effectiveness": null, "incremental_effectiveness": null,
+    "stat_sets": [{"base_flags": [], "stat_map": {}, "label": null, "base_effectiveness": null, "incremental_effectiveness": null,
                    "stat_keys": [], "constant_stats": [], "levels": []}]
   }]
 }"#;
@@ -19,6 +20,7 @@ const NO_BASE_MODS: &str = r#"{
 const WITH_BASE_MODS: &str = r#"{
   "game": "poe2", "upstream_commit": "def456", "bases": [], "gems": [],
   "skills": [{
+    "quality_stats": [], "alt_quality_stats": [],
     "id": "BloodRage", "name": "Blood Rage", "is_support": false, "levels": [],
     "skill_types": [], "require_skill_types": [], "exclude_skill_types": [],
     "add_skill_types": [], "damage_effectiveness": null, "cast_time": null,
@@ -30,6 +32,7 @@ const WITH_BASE_MODS: &str = r#"{
        "tags": [{"type": "GlobalEffect", "effectType": "Aura"}]}
     ],
     "stat_sets": [{
+      "base_flags": [], "stat_map": {},
       "label": null, "base_effectiveness": null, "incremental_effectiveness": null,
       "stat_keys": [], "constant_stats": [], "levels": [],
       "base_mods": [
@@ -45,7 +48,9 @@ const WITH_BASE_MODS: &str = r#"{
 }"#;
 
 fn only_skill(json: &str) -> Option<SkillDef> {
-    let bundle = serde_json::from_str::<GameDataBundle>(json).ok()?;
+    let tables = serde_json::from_str(json).ok()?;
+    let data = pob_fixtures::complete_game_data(tables);
+    let bundle = serde_json::from_value::<GameDataBundle>(data).ok()?;
     bundle.skills.into_iter().next()
 }
 

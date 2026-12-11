@@ -19,11 +19,12 @@ const SKILLS: &str = r#"{
        {"stat": "skill_detonation_time_+%", "per_quality": -2, "stat_set_indexes": []}
      ],
      "stat_sets": [{
+       "base_flags": [],
        "label": null, "base_effectiveness": null, "incremental_effectiveness": null,
        "stat_keys": ["armour_stat", "flag_stat"], "constant_stats": [],
-       "levels": [{"level": 1, "actor_level": null, "base_multiplier": 1.5,
+       "levels": [{"stat_interpolation": [], "level": 1, "actor_level": null, "base_multiplier": 1.5,
                    "values": [40, 1]},
-                  {"level": 2, "actor_level": null, "values": [41, 1]}],
+                  {"stat_interpolation": [], "level": 2, "actor_level": null, "values": [41, 1]}],
        "stat_map": {
          "armour_stat": {
            "mods": [{"name": "Armour", "mod_type": "MORE", "value": null, "flags": 0,
@@ -37,14 +38,15 @@ const SKILLS: &str = r#"{
          }
        }
      }]},
-    {"id": "Plain", "name": "Plain", "is_support": true, "levels": [], "skill_types": [],
+    {"quality_stats": [], "alt_quality_stats": [], "id": "Plain", "name": "Plain", "is_support": true, "levels": [], "skill_types": [],
      "require_skill_types": [], "exclude_skill_types": [], "add_skill_types": [],
      "damage_effectiveness": null, "cast_time": null, "incremental_effectiveness": null,
      "base_effectiveness": null,
-     "stat_sets": [{"label": "Only set", "base_effectiveness": 1.0,
+     "stat_sets": [{"base_flags": [], "stat_map": {}, "label": "Only set", "base_effectiveness": 1.0,
                     "incremental_effectiveness": 0.5, "stat_keys": [],
                     "constant_stats": [], "levels": []}]}
-  ]
+  ],
+  "minions": {}, "uniques": [], "item_affixes": [], "legion": {"nodes": [], "additions": [], "abyss_notable_names": {}}
 }
 "#;
 
@@ -84,7 +86,7 @@ fn loads_stat_level_base_multiplier_and_defaults_it_to_none() -> Result<(), Stri
 }
 
 #[test]
-fn loads_alt_quality_stats_and_defaults_them_to_empty() {
+fn loads_alt_quality_stats() {
     let Ok(data) = load(SKILLS) else {
         return;
     };
@@ -123,36 +125,6 @@ fn loads_skill_local_stat_map_with_shared_mapping_schema() {
     assert!((armour.scaled_value(40.0) - 31.0).abs() < 1e-9);
     let flag = map.get("flag_stat").map(|m| m.skill_flag.as_deref());
     assert_eq!(flag, Some(Some("hit")));
-}
-
-#[test]
-fn skills_without_new_fields_load_with_empty_defaults() {
-    let Ok(data) = load(SKILLS) else {
-        return;
-    };
-    let Some(plain) = data.skills.iter().find(|s| s.id == "Plain") else {
-        return;
-    };
-    assert_eq!(
-        plain.quality_stats,
-        [] as [pob_data_gen::game_data::QualityStatDef; 0]
-    );
-    assert!(plain.stat_sets.iter().all(|set| set.stat_map.is_empty()));
-
-    let legacy = SKILLS
-        .replace(r#""quality_stats": ["#, r#""unused_quality_stats": ["#)
-        .replace(r#""stat_map": {"#, r#""unused_stat_map": {"#);
-    let Ok(legacy) = load(&legacy) else {
-        return;
-    };
-    let Some(skill) = legacy.skills.iter().find(|s| s.id == "Determination") else {
-        return;
-    };
-    assert_eq!(
-        skill.quality_stats,
-        [] as [pob_data_gen::game_data::QualityStatDef; 0]
-    );
-    assert!(skill.stat_sets[0].stat_map.is_empty());
 }
 
 #[test]

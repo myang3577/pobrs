@@ -28,8 +28,12 @@ fn skill_json(id: &str, name: &str, is_support: bool) -> serde_json::Value {
             "incremental_effectiveness": null,
             "constant_stats": [],
             "stat_keys": [],
+            "base_flags": [],
+            "stat_map": {},
             "levels": []
-        }]
+        }],
+        "quality_stats": [],
+        "alt_quality_stats": []
     })
 }
 
@@ -54,7 +58,7 @@ fn poe2_skill_bundle() -> Result<GameBundle, Box<dyn std::error::Error>> {
     let (skill, gem) = (skill_json, gem_json);
     let mut multi_gem = gem("GemMulti", "Multi", "SparkPlayer", false);
     multi_gem["additional_granted_effect_ids"] = json!(["ArcPlayer"]);
-    bundle.data = serde_json::from_value(json!({
+    bundle.data = serde_json::from_value(pob_fixtures::complete_game_data(json!({
         "game": Game::Poe2,
         "upstream_commit": "test",
         "bases": [],
@@ -69,7 +73,7 @@ fn poe2_skill_bundle() -> Result<GameBundle, Box<dyn std::error::Error>> {
             skill("ArcPlayer", "Arc", false),
             skill("ArcaneSurgePlayer", "Arcane Surge", true)
         ]
-    }))?;
+    })))?;
     Ok(bundle)
 }
 
@@ -247,13 +251,13 @@ fn add_gem_resolves_same_name_active_and_support_gems_by_id() -> TestResult {
     let mut bundle = crate::tests::bundle(Game::Poe2)?;
     let gem =
         |id: &str, skill_id: &str, is_support: bool| gem_json(id, "Unleash", skill_id, is_support);
-    bundle.data = serde_json::from_value(json!({
+    bundle.data = serde_json::from_value(pob_fixtures::complete_game_data(json!({
         "game": Game::Poe2, "upstream_commit": "test", "bases": [],
         "gems": [gem("GemUnleash", "UnleashPlayer", false),
                  gem("GemSupportUnleash", "SupportUnleashPlayer", true)],
         "skills": [skill_json("UnleashPlayer", "Unleash", false),
                    skill_json("SupportUnleashPlayer", "Unleash", true)]
-    }))?;
+    })))?;
     let mut state = state_with(xml)?;
     state.load_bundle(bundle);
     let ids = |state: &crate::AppState| -> Result<Vec<_>, Box<dyn std::error::Error>> {

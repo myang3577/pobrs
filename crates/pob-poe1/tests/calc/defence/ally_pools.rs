@@ -51,12 +51,44 @@ fn minion_skill(
     stat_set: &serde_json::Value,
 ) -> serde_json::Value {
     json!({
+        "quality_stats": [], "alt_quality_stats": [],
         "id": id, "name": name, "is_support": false, "cast_time": 0.75,
         "skill_types": skill_types, "minion_list": [minion],
         "require_skill_types": [], "add_skill_types": [], "exclude_skill_types": [],
-        "levels": [{"level": level, "level_requirement": level_req, "cost": {}, "reservation": {}}],
+        "levels": [{"stat_interpolation": [], "level": level, "level_requirement": level_req, "cost": {}, "reservation": {}}],
         "stat_sets": [stat_set]
     })
+}
+
+fn stone_golem_skill() -> serde_json::Value {
+    minion_skill(
+        "SummonStoneGolemSafeguarding",
+        "Summon Stone Golem of Safeguarding",
+        "SummonedStoneGolem",
+        &["CreatesMinion", "Golem", "Minion", "Spell"],
+        20,
+        72,
+        &json!({
+            "base_flags": [],
+            "stat_keys": [],
+            "constant_stats": [
+                {"key": "base_number_of_golems_allowed", "value": 1.0},
+                {"key": "stone_golem_melee_redirect", "value": 20.0}
+            ],
+            "stat_map": {
+                "stone_golem_melee_redirect": {
+                    "mods": [{
+                        "name": "takenFromStoneGolemBeforeYou", "mod_type": "BASE", "value": null,
+                        "flags": 0, "keyword_flags": 0,
+                        "tags": [{"type": "GlobalEffect", "effectType": "Buff", "unscalable": true}]
+                    }],
+                    "groups": [], "div": null, "mult": null, "value": null,
+                    "base": null, "skill_flag": null
+                }
+            },
+            "levels": [{"level": 20, "stat_interpolation": [], "values": []}]
+        }),
+    )
 }
 
 fn push_ally_skills(skills: &mut Vec<serde_json::Value>) {
@@ -69,18 +101,21 @@ fn push_ally_skills(skills: &mut Vec<serde_json::Value>) {
         1,
         72,
         &json!({
+            "base_flags": [], "stat_map": {},
             "stat_keys": ["active_skill_minion_life_+%_final"],
             "constant_stats": [],
             "levels": [{"level": 1, "stat_interpolation": [1], "values": [40.0]}]
         }),
     ));
     skills.push(json!({
+        "alt_quality_stats": [],
         "id": "SupportCompanionship", "name": "Companionship", "is_support": true,
         "skill_types": [], "require_skill_types": ["CreatesMinion"],
         "add_skill_types": [], "exclude_skill_types": ["MinionsAreUndamagable"],
-        "quality_stats": [{"stat": "minion_maximum_life_+%", "per_quality": 1.0}],
-        "levels": [{"level": 1, "level_requirement": 72, "cost": {}, "reservation": {}}],
+        "quality_stats": [{"stat_set_indexes": [], "stat": "minion_maximum_life_+%", "per_quality": 1.0}],
+        "levels": [{"stat_interpolation": [], "level": 1, "level_requirement": 72, "cost": {}, "reservation": {}}],
         "stat_sets": [{
+            "base_flags": [],
             "stat_keys": [],
             "constant_stats": [{
                 "key": "damage_removed_from_minions_before_life_or_es_%_if_only_one_minion",
@@ -111,6 +146,7 @@ fn push_ally_skills(skills: &mut Vec<serde_json::Value>) {
         20,
         12,
         &json!({
+            "base_flags": [], "stat_map": {},
             "stat_keys": [],
             "constant_stats": [{"key": "minion_actor_level_is_user_level_up_to_maximum", "value": 85.0}],
             "levels": [{"level": 20, "stat_interpolation": [], "values": []}]
@@ -124,56 +160,35 @@ fn push_ally_skills(skills: &mut Vec<serde_json::Value>) {
         20,
         72,
         &json!({
+            "base_flags": [], "stat_map": {},
             "stat_keys": [],
             "constant_stats": [{"key": "number_of_void_spawns_allowed", "value": 3.0}],
             "levels": [{"level": 20, "stat_interpolation": [], "values": []}]
         }),
     ));
-    skills.push(minion_skill(
-        "SummonStoneGolemSafeguarding",
-        "Summon Stone Golem of Safeguarding",
-        "SummonedStoneGolem",
-        &["CreatesMinion", "Golem", "Minion", "Spell"],
-        20,
-        72,
-        &json!({
-            "stat_keys": [],
-            "constant_stats": [
-                {"key": "base_number_of_golems_allowed", "value": 1.0},
-                {"key": "stone_golem_melee_redirect", "value": 20.0}
-            ],
-            "stat_map": {
-                "stone_golem_melee_redirect": {
-                    "mods": [{
-                        "name": "takenFromStoneGolemBeforeYou", "mod_type": "BASE", "value": null,
-                        "flags": 0, "keyword_flags": 0,
-                        "tags": [{"type": "GlobalEffect", "effectType": "Buff", "unscalable": true}]
-                    }],
-                    "groups": [], "div": null, "mult": null, "value": null,
-                    "base": null, "skill_flag": null
-                }
-            },
-            "levels": [{"level": 20, "stat_interpolation": [], "values": []}]
-        }),
-    ));
+    skills.push(stone_golem_skill());
 }
 
 fn ally_data() -> Result<GameDataBundle, Box<dyn std::error::Error>> {
     let mut val = serde_json::to_value(data()?)?;
     val["minions"] = json!({
         "AnimatedArmour": {
+            "fire_resist": 0, "cold_resist": 0, "lightning_resist": 0, "chaos_resist": 0, "damage_spread": 0, "base_damage_ignores_attack_speed": false, "hostile": false, "skill_list": [],
             "name": "Animated Guardian", "life": 5.0, "damage": 0.0, "attack_time": 1.0,
             "mod_list": []
         },
         "GuardianSentinel": {
+            "fire_resist": 0, "cold_resist": 0, "lightning_resist": 0, "chaos_resist": 0, "damage_spread": 0, "base_damage_ignores_attack_speed": false, "hostile": false, "skill_list": [],
             "name": "Sentinel of Radiance", "life": 12.0, "damage": 20.0, "attack_time": 0.83,
             "mod_list": []
         },
         "VoidSpawn": {
+            "fire_resist": 0, "cold_resist": 0, "lightning_resist": 0, "chaos_resist": 0, "damage_spread": 0, "base_damage_ignores_attack_speed": false, "hostile": false, "skill_list": [],
             "name": "Void Spawn", "life": 3.0, "damage": 10.0, "attack_time": 1.0,
             "mod_list": []
         },
         "SummonedStoneGolem": {
+            "fire_resist": 0, "cold_resist": 0, "lightning_resist": 0, "chaos_resist": 0, "damage_spread": 0, "base_damage_ignores_attack_speed": false, "hostile": false, "skill_list": [],
             "name": "Stone Golem", "life": 4.0, "damage": 10.0, "attack_time": 1.0,
             "mod_list": []
         }

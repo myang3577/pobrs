@@ -10,7 +10,7 @@ use pob_core::Game;
 use pob_data_gen::assets::export::{replace_file_atomic, summarize_manifest};
 use pob_data_gen::assets::{ExportAssetsConfig, GameAssetManifest, export_assets};
 use pob_data_gen::constants::GameConstantsBundle;
-use pob_data_gen::game_data::{GameDataBundle, parse_mod_runes, parse_uniques_dir};
+use pob_data_gen::game_data::{BaseItemDef, GameDataBundle, parse_mod_runes, parse_uniques_dir};
 use pob_data_gen::tree::{NodeKind, PassiveTreeData};
 use serde_json::json;
 
@@ -163,7 +163,7 @@ fn inspect_tree(path: &Path, out: &mut impl Write) -> Result<(), String> {
     write_json(&summary, out)
 }
 
-/// Replaces one top-level table of a game data file, then validates the file.
+/// Replaces one top-level table of a game data file.
 fn replace_table(data_path: &Path, key: &str, table: &impl serde::Serialize) -> Result<(), String> {
     let bytes = fs::read(data_path)
         .map_err(|err| format!("failed to read {}: {err}", data_path.display()))?;
@@ -178,8 +178,7 @@ fn replace_table(data_path: &Path, key: &str, table: &impl serde::Serialize) -> 
     );
     let text = serde_json::to_string(&data)
         .map_err(|err| format!("failed to serialize game data: {err}"))?;
-    replace_file_atomic(data_path, &text)?;
-    GameDataBundle::from_path(data_path).map(|_| ())
+    replace_file_atomic(data_path, &text)
 }
 
 /// Replaces the `runes` table of a game data file with the runes of `ModRunes.lua`.
@@ -189,9 +188,19 @@ fn merge_runes(data_path: &Path, runes_path: &Path) -> Result<(), String> {
     replace_table(data_path, "runes", &parse_mod_runes(&lua)?)
 }
 
+/// The part of a game data file that the uniques refer to. The file is not yet complete.
+#[derive(serde::Deserialize)]
+struct UniqueBases {
+    bases: Vec<BaseItemDef>,
+}
+
 /// Replaces the `uniques` table of a game data file with the uniques of a `Data/Uniques` directory.
+/// This completes the file, so it then validates the whole file.
 fn merge_uniques(data_path: &Path, uniques_dir: &Path) -> Result<usize, String> {
-    let bases = GameDataBundle::from_path(data_path)?.bases;
+    let bytes = fs::read(data_path)
+        .map_err(|err| format!("failed to read {}: {err}", data_path.display()))?;
+    let UniqueBases { bases } = serde_json::from_slice(&bytes)
+        .map_err(|err| format!("invalid bases in {}: {err}", data_path.display()))?;
     let uniques = parse_uniques_dir(uniques_dir, &bases)?;
     if uniques.is_empty() {
         return Err(format!(
@@ -200,6 +209,7 @@ fn merge_uniques(data_path: &Path, uniques_dir: &Path) -> Result<usize, String> 
         ));
     }
     replace_table(data_path, "uniques", &uniques)?;
+    GameDataBundle::from_path(data_path)?;
     Ok(uniques.len())
 }
 
@@ -285,11 +295,7 @@ mod tests {
         fs::write(
             &target,
             serde_json::to_string(&json!({
-                "game": "poe1",
-                "upstream_commit": "test",
-                "bases": [],
-                "gems": [],
-                "skills": []
+                "game": "poe1"
             }))?,
         )?;
         let mut perms = fs::metadata(&target)?.permissions();

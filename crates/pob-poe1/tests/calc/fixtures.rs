@@ -125,6 +125,7 @@ pub(in crate::calc) fn add_skill(bundle: &mut GameDataBundle, spec: &SkillSpec<'
     stat_sets[0]["stat_map"] = json!({ spec.stat_key: mapping });
     let levels = crate::skill_levels(&json!({"crit_chance": 6.0}));
     let skill_json = json!({
+        "quality_stats": [], "alt_quality_stats": [],
         "id": spec.id,
         "name": spec.id,
         "is_support": spec.is_support,
@@ -250,16 +251,18 @@ pub(in crate::calc) fn eval_main(
 /// A support for spells that adds one stat with the value 100.
 pub(in crate::calc) fn make_spell_support(id: &str, stat_key: &str) -> Value {
     json!({
+        "quality_stats": [], "alt_quality_stats": [],
         "id": id, "name": id, "is_support": true, "cast_time": null,
         "base_effectiveness": null, "incremental_effectiveness": null, "damage_effectiveness": null,
         "skill_types": [], "require_skill_types": ["Spell"], "add_skill_types": [],
         "exclude_skill_types": [],
         "levels": [
-            {"level": 1, "level_requirement": 1, "crit_chance": null, "damage_effectiveness": null,
+            {"stat_interpolation": [], "level": 1, "level_requirement": 1, "crit_chance": null, "damage_effectiveness": null,
              "base_multiplier": null, "attack_speed_multiplier": null, "cooldown": null,
              "stored_uses": null, "cost": {}, "reservation": {}}
         ],
         "stat_sets": [{
+            "base_flags": [], "stat_map": {},
             "label": null, "base_effectiveness": null, "incremental_effectiveness": null,
             "stat_keys": [stat_key], "constant_stats": [],
             "levels": [{"level": 1, "actor_level": null, "stat_interpolation": [1],
@@ -270,6 +273,7 @@ pub(in crate::calc) fn make_spell_support(id: &str, stat_key: &str) -> Value {
 
 pub(in crate::calc) fn make_spell_skill(id: &str, elem_type: &str) -> Value {
     json!({
+        "quality_stats": [], "alt_quality_stats": [],
         "id": id,
         "name": id,
         "is_support": false,
@@ -282,16 +286,17 @@ pub(in crate::calc) fn make_spell_skill(id: &str, elem_type: &str) -> Value {
         "add_skill_types": [],
         "exclude_skill_types": [],
         "levels": [
-            {"level": 1, "level_requirement": 1, "crit_chance": 0.0,
+            {"stat_interpolation": [], "level": 1, "level_requirement": 1, "crit_chance": 0.0,
              "damage_effectiveness": 1.0, "base_multiplier": null,
              "attack_speed_multiplier": null, "cooldown": null,
              "stored_uses": null, "cost": {}, "reservation": {}},
-            {"level": 2, "level_requirement": 4, "crit_chance": 0.0,
+            {"stat_interpolation": [], "level": 2, "level_requirement": 4, "crit_chance": 0.0,
              "damage_effectiveness": 1.0, "base_multiplier": null,
              "attack_speed_multiplier": null, "cooldown": null,
              "stored_uses": null, "cost": {}, "reservation": {}}
         ],
         "stat_sets": [{
+            "stat_map": {},
             "label": null,
             "base_flags": ["spell"],
             "base_effectiveness": null,

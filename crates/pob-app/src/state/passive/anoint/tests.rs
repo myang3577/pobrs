@@ -30,13 +30,15 @@ fn spell_data(
             "spell_maximum_base_fire_damage": skill_data("FireMax"),
         });
     }
-    Ok(serde_json::from_value(json!({
-        "game": game,
-        "upstream_commit": "test",
-        "bases": [],
-        "gems": [active_gem("Firebolt", "Firebolt")],
-        "skills": [skill]
-    }))?)
+    Ok(serde_json::from_value(pob_fixtures::complete_game_data(
+        json!({
+            "game": game,
+            "upstream_commit": "test",
+            "bases": [],
+            "gems": [active_gem("Firebolt", "Firebolt")],
+            "skills": [skill]
+        }),
+    ))?)
 }
 
 fn anoint_bundle(game: Game, with_recipes: bool) -> Result<GameBundle, Box<dyn std::error::Error>> {

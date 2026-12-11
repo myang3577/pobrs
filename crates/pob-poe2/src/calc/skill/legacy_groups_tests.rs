@@ -19,11 +19,12 @@ const BUILD: &str = r#"<PathOfBuilding2><Build level="80" mainSocketGroup="2"/><
 fn skill_entry(id: &str, name: &str, highest: u32) -> serde_json::Value {
     let levels: Vec<_> = (1..=highest)
         .map(|level| {
-            serde_json::json!({ "level": level, "level_requirement": 1,
+            serde_json::json!({ "stat_interpolation": [], "level": level, "level_requirement": 1,
                 "cost": {}, "reservation": {} })
         })
         .collect();
     serde_json::json!({
+        "quality_stats": [], "alt_quality_stats": [],
         "id": id, "name": name, "is_support": false,
         "cast_time": null, "base_effectiveness": null,
         "incremental_effectiveness": null, "damage_effectiveness": null,
@@ -40,10 +41,10 @@ fn skill_entry(id: &str, name: &str, highest: u32) -> serde_json::Value {
 
 /// Game data with one skill that defines levels 1 to `highest`.
 fn data(highest: u32) -> Result<GameDataBundle, String> {
-    serde_json::from_value(serde_json::json!({
+    serde_json::from_value(pob_fixtures::complete_game_data(serde_json::json!({
         "game": "poe2", "upstream_commit": "t", "gems": [], "bases": [],
         "skills": [skill_entry("SigilOfPowerPlayer", "Sigil", highest)]
-    }))
+    })))
     .map_err(|e| e.to_string())
 }
 
@@ -149,14 +150,14 @@ fn groups_with_another_level_are_not_adopted() -> Result<(), String> {
 }
 
 fn multi_skill_data() -> Result<GameDataBundle, String> {
-    serde_json::from_value(serde_json::json!({
+    serde_json::from_value(pob_fixtures::complete_game_data(serde_json::json!({
         "game": "poe2", "upstream_commit": "t", "gems": [], "bases": [],
         "skills": [
             skill_entry("SigilOfPowerPlayer", "Sigil", 20),
             skill_entry("LegacyExtra", "Legacy Extra", 20),
             skill_entry("GrantedExtra", "Granted Extra", 20),
         ]
-    }))
+    })))
     .map_err(|e| e.to_string())
 }
 
