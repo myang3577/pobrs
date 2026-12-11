@@ -35,9 +35,7 @@ pub(in crate::calc) fn add_dot_spell(
         .chain(std::iter::repeat_n(1.0, extra_keys.len()))
         .collect();
     let mut sets = stat_set(stat_key, [6000.0, 6000.0]);
-    if types.contains(&"Spell") {
-        sets[0]["base_flags"] = json!(["spell"]);
-    }
+    sets[0]["base_flags"] = json!(crate::skill_flags(types));
     sets[0]["stat_keys"] = json!(keys);
     sets[0]["levels"][0]["stat_interpolation"] = json!(vec![1u8; keys.len()]);
     sets[0]["levels"][0]["values"] = json!(vals);

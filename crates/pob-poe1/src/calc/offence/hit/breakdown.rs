@@ -116,7 +116,7 @@ fn speed(
     cfg: &EvalConfig,
 ) {
     let primary = b.stat_key == "Speed" && !skill.is_off_hand();
-    if skill.has_type("RemoteMined") {
+    if skill.has_flag("mine") {
         mine_speed(b, db, cfg, primary);
     } else {
         let time = skill.base_time(env);
@@ -137,7 +137,7 @@ fn speed(
         );
     }
     b.add_scaling_entries(db, &["CooldownRecovery"], cfg);
-    if !skill.is_ground_skill() && !skill.has_type("Triggered") || skill.has_type("RemoteMined") {
+    if !skill.is_ground_skill() && !skill.has_type("Triggered") || skill.has_flag("mine") {
         let global = EvalConfig::default();
         for name in ["TemporalChainsActionSpeed", "ActionSpeed"] {
             b.add_entries(&env.db, ModType::Inc, &[name], &global);

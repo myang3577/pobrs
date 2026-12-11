@@ -132,6 +132,24 @@ fn aura_gem(name: &str, is_support: bool) -> Value {
            "req_int": 0, "natural_max_level": 20, "is_support": is_support})
 }
 
+/// Skill flags that upstream skills with these skill types have.
+fn skill_flags(types: &[&str]) -> Vec<&'static str> {
+    [
+        ("Attack", "attack"),
+        ("Spell", "spell"),
+        ("Melee", "melee"),
+        ("Projectile", "projectile"),
+        ("Area", "area"),
+        ("Chains", "chaining"),
+        ("SummonsTotem", "totem"),
+        ("Trapped", "trap"),
+        ("RemoteMined", "mine"),
+    ]
+    .into_iter()
+    .filter_map(|(name, flag)| types.contains(&name).then_some(flag))
+    .collect()
+}
+
 fn skill_levels(extra: &Value) -> Value {
     let level = |n: u32| {
         let mut value = json!({
@@ -296,7 +314,7 @@ fn data() -> Result<GameDataBundle, serde_json::Error> {
                     "damage_effectiveness": null, "skill_types": ["Attack", "Melee"],
                     "require_skill_types": [], "add_skill_types": [], "exclude_skill_types": [],
                     "levels": [level],
-                    "stat_sets": [{"base_flags": [], "stat_map": {}, "label": null, "base_effectiveness": null,
+                    "stat_sets": [{"base_flags": ["attack", "melee"], "stat_map": {}, "label": null, "base_effectiveness": null,
                                    "incremental_effectiveness": null, "stat_keys": [],
                                    "constant_stats": [], "levels": []}]}],
     }));

@@ -28,7 +28,8 @@ pub use items::{ArmourStats, BaseItemDef, FlaskStats, TinctureStats, WeaponStats
 pub use minions::MinionDef;
 pub use runes::{RuneDef, RuneSlotMods, parse_mod_runes};
 pub use skills::{
-    ConstantStat, GemDef, QualityStatDef, SkillDef, SkillLevelDef, StatLevelDef, StatSetDef,
+    ConstantStat, GemDef, QualityStatDef, SkillDef, SkillLevelDef, SkillPartDef, StatLevelDef,
+    StatSetDef,
 };
 pub use timeless::{LegionData, LegionNodeDef, LegionStat, TimelessIndex, TimelessNodeIndex};
 pub use timeless_abyss::{

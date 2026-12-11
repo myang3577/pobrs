@@ -104,7 +104,13 @@ pub(in crate::calc::buffs) fn skill_type_cfg(
     };
     EvalConfig {
         keyword_flags: skill_keywords(types, base_kw),
-        skill_name: Some(skill.name.clone()),
+        skill_name: Some(
+            skill
+                .name
+                .strip_prefix("Vaal ")
+                .unwrap_or(&skill.name)
+                .to_owned(),
+        ),
         skill_id: Some(skill.id.clone()),
         skill_part,
         skill_types: type_ids_of(types),

@@ -411,7 +411,7 @@ pub(super) fn main_skill_supported_by(env: &Env<'_>, support_id: &str) -> bool {
 
 /// Whether the selected skill is used by a totem.
 pub(super) fn main_skill_is_totem(env: &Env<'_>) -> bool {
-    MainSkill::resolve(env).is_some_and(|main| main.has_type("SummonsTotem"))
+    MainSkill::resolve(env).is_some_and(|main| main.has_flag("totem"))
 }
 
 /// Conditions that the main skill implies in combat, such as `AttackedRecently`.

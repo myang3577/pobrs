@@ -1,6 +1,6 @@
 //! Skill definitions that the calculation tests add to the game data bundle.
 
-use pob_data_gen::game_data::GameDataBundle;
+use pob_data_gen::game_data::{GameDataBundle, SkillDef};
 use serde_json::{Value, json};
 
 use crate::data;
@@ -32,7 +32,7 @@ pub(in crate::calc) fn test_attack_skill(
             "stored_uses": null, "cost": {}, "reservation": {}
         }],
         "stat_sets": [{
-            "base_flags": [],
+            "base_flags": crate::skill_flags(types),
             "label": null,
             "base_effectiveness": null,
             "incremental_effectiveness": null,
@@ -65,15 +65,24 @@ pub(in crate::calc) fn make_gem_def(id: &str, is_support: bool) -> Value {
     })
 }
 
+/// Adds skill types, and the skill flags that skills of these types have, to a skill.
+pub(in crate::calc) fn add_skill_types(skill: &mut SkillDef, types: &[&str]) {
+    skill
+        .skill_types
+        .extend(types.iter().map(|name| (*name).to_owned()));
+    if let Some(set) = skill.stat_sets.first_mut() {
+        let flags = crate::skill_flags(types);
+        set.base_flags.extend(flags.into_iter().map(str::to_owned));
+    }
+}
+
 /// Bundle where the test attack skill has the given extra skill types.
 pub(in crate::calc) fn bundle_with_types(
     types: &[&str],
 ) -> Result<GameDataBundle, Box<dyn std::error::Error>> {
     let mut bundle = data()?;
     for skill in bundle.skills.iter_mut().filter(|s| s.id == "TestStrike") {
-        skill
-            .skill_types
-            .extend(types.iter().map(|t| (*t).to_owned()));
+        add_skill_types(skill, types);
     }
     Ok(bundle)
 }

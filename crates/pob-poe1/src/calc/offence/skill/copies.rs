@@ -35,6 +35,7 @@ impl<'a> MainSkill<'a> {
             level: None,
             weapon: Some(weapon),
             skill_types,
+            flags: BTreeSet::new(),
             slot: None,
             group: None,
             gem_keywords: BTreeSet::new(),
@@ -55,6 +56,7 @@ impl<'a> MainSkill<'a> {
             own_level_quality: (level, 0),
             supports,
         };
+        main.resolve_flags(env);
         main.level = main.effect.level_def();
         main
     }

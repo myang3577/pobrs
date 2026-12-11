@@ -97,9 +97,10 @@ fn add_bow_attack(value: &mut Value, id: &str, extra_types: &[&str], cost: f64, 
     let mut skill = base;
     skill["id"] = json!(id);
     skill["name"] = json!(id);
-    let mut types = vec![json!("Attack"), json!("Projectile"), json!("RangedAttack")];
-    types.extend(extra_types.iter().map(|t| json!(t)));
+    let mut types = vec!["Attack", "Projectile", "RangedAttack"];
+    types.extend(extra_types);
     skill["skill_types"] = json!(types);
+    skill["stat_sets"][0]["base_flags"] = json!(crate::skill_flags(&types));
     skill["levels"][0]["cost"] = json!({"Mana": cost});
     skill["levels"][0]["attack_speed_multiplier"] = json!(speed);
     let mut gem = json!({"additional_granted_effect_ids": [], "id": format!("Metadata/Items/Gems/{id}"), "name": id,

@@ -433,7 +433,7 @@ pub(super) fn show_average(
     let has_cooldown = skill_data_num(db, cfg, "trapCooldown").is_some()
         || skill.level.and_then(|l| l.cooldown).is_some()
         || skill_data_num(db, cfg, "cooldown").is_some();
-    if (skill.has_type("Trapped") || skill.has_type("RemoteMined")) && !has_cooldown {
+    if (skill.has_flag("trap") || skill.has_flag("mine")) && !has_cooldown {
         return false;
     }
     skill_data_flag(db, cfg, "showAverage")

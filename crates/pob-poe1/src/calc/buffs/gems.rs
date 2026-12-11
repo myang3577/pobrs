@@ -40,7 +40,7 @@ pub(in crate::calc) struct GemEffect<'a> {
 
 /// Selected part of a multi-part skill. Upstream leaves single-part skills unset.
 pub(in crate::calc) fn gem_skill_part(skill: &SkillDef, spec: &GemSpec) -> Option<u32> {
-    (skill.part_count > 1).then(|| spec.skill_part.unwrap_or(1).clamp(1, skill.part_count))
+    (skill.part_count() > 1).then(|| spec.skill_part.unwrap_or(1).clamp(1, skill.part_count()))
 }
 
 /// Adds `Multiplier:ActiveMineCount` when a mine skill has a positive active mine count
@@ -114,12 +114,9 @@ pub(in crate::calc) fn type_ids_of(types: &BTreeSet<String>) -> BTreeSet<u32> {
     types.iter().filter_map(|t| skill_type_id(t)).collect()
 }
 
-/// Maps active skill types onto `KeywordFlags`, preserving `initial` bits.
-pub(in crate::calc) fn skill_keywords(
-    types: &BTreeSet<String>,
-    mut keywords: KeywordFlags,
-) -> KeywordFlags {
-    const TYPE_KEYWORDS: [(&str, KeywordFlags); 17] = [
+/// Keyword flags that skill types give (`CalcActiveSkill.lua`, "Build skill keyword flag set").
+pub(in crate::calc) fn type_keywords(types: &BTreeSet<String>) -> KeywordFlags {
+    const TYPE_KEYWORDS: [(&str, KeywordFlags); 10] = [
         ("Physical", KeywordFlags::PHYSICAL),
         ("Fire", KeywordFlags::FIRE),
         ("Cold", KeywordFlags::COLD),
@@ -130,6 +127,19 @@ pub(in crate::calc) fn skill_keywords(
         ("Warcry", KeywordFlags::WARCRY),
         ("Movement", KeywordFlags::MOVEMENT),
         ("Vaal", KeywordFlags::VAAL),
+    ];
+    TYPE_KEYWORDS
+        .into_iter()
+        .filter(|(name, _)| types.contains(*name))
+        .fold(KeywordFlags::NONE, |all, (_, keyword)| all | keyword)
+}
+
+/// Maps active skill types onto `KeywordFlags`, preserving `initial` bits.
+pub(in crate::calc) fn skill_keywords(
+    types: &BTreeSet<String>,
+    initial: KeywordFlags,
+) -> KeywordFlags {
+    const FLAG_KEYWORDS: [(&str, KeywordFlags); 7] = [
         ("Minion", KeywordFlags::MINION),
         ("Brand", KeywordFlags::BRAND),
         ("Totem", KeywordFlags::TOTEM),
@@ -139,12 +149,12 @@ pub(in crate::calc) fn skill_keywords(
         ("Damage", KeywordFlags::HIT),
     ];
     let is_attack = types.contains("Attack");
-    for (name, kw) in TYPE_KEYWORDS {
-        if (name != "Damage" || !is_attack) && types.contains(name) {
-            keywords |= kw;
-        }
-    }
-    keywords
+    FLAG_KEYWORDS
+        .into_iter()
+        .filter(|(name, _)| (*name != "Damage" || !is_attack) && types.contains(*name))
+        .fold(initial | type_keywords(types), |all, (_, keyword)| {
+            all | keyword
+        })
 }
 
 /// An enabled socket group: active skills and the supports linked to them.

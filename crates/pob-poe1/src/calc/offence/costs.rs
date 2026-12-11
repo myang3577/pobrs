@@ -262,7 +262,7 @@ fn per_second_speed(
     repeats: f64,
     out: &Poe1CalcOutput,
 ) -> f64 {
-    if skill.has_type("Trapped") || skill.has_type("RemoteMined") {
+    if skill.has_flag("trap") || skill.has_flag("mine") {
         let trap_or_mine_cd = out
             .stats
             .get("TrapCooldown")
@@ -281,7 +281,7 @@ fn per_second_speed(
             return throw_speed;
         }
     }
-    if skill.has_type("SummonsTotem") {
+    if skill.has_flag("totem") {
         if repeats <= 0.0 {
             return 0.0;
         }

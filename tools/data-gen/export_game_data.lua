@@ -278,6 +278,8 @@ local function encode_skill_level(level, row)
 		{ "attack_time", row.attackTime ~= nil and num(row.attackTime) or nil },
 		{ "cooldown", opt(row.cooldown, num) },
 		{ "stored_uses", opt(row.storedUses, num) },
+		{ "vaal_stored_uses", row.vaalStoredUses and num(row.vaalStoredUses) or nil },
+		{ "soul_prevention_duration", row.soulPreventionDuration and num(row.soulPreventionDuration) or nil },
 		{ "mana_multiplier", opt(row.manaMultiplier, num) },
 		{ "stat_interpolation", array(row.statInterpolation or {}, num) },
 		{ "cost", number_map(row.cost) },
@@ -425,6 +427,17 @@ local function encode_quality_stat(entry)
 	})
 end
 
+-- A part sets or clears skill flags. Its other fields describe the part.
+local function encode_skill_part(part)
+	local flags = {}
+	for _, key in ipairs(sorted_keys(part, function(_, value)
+		return type(value) == "boolean"
+	end)) do
+		flags[#flags + 1] = { key, tostring(part[key]) }
+	end
+	return obj({ { "name", str(part.name) }, { "flags", obj(flags) } })
+end
+
 local function encode_skill(id, skill)
 	local first_level = (skill.levels or {})[level_numbers(skill.levels or {})[1]] or {}
 	return obj({
@@ -451,7 +464,8 @@ local function encode_skill(id, skill)
 		{ "stat_sets", encode_stat_sets(skill) },
 		{ "base_mods", base_mods_json(skill) },
 		{ "plus_version_of", skill.plusVersionOf and str(skill.plusVersionOf) or nil },
-		{ "part_count", skill.parts and tostring(#skill.parts) or nil },
+		{ "add_flags", skill.addFlags and array(true_keys(skill.addFlags), str) or nil },
+		{ "parts", skill.parts and array(skill.parts, encode_skill_part) or nil },
 		{ "minion_list", skill.minionList and array(skill.minionList, str) or nil },
 	})
 end

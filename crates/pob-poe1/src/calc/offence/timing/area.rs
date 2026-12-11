@@ -121,8 +121,8 @@ pub(super) fn calculate(
 ) {
     let radius_base = skill_data_num(db, cfg, "radius");
     // Aura mines need the area modifier for their aura radius (`CalcOffence.lua:1191`).
-    let aura_mine = skill.has_type("RemoteMined") && skill.has_type("Aura");
-    if !(skill.has_type("Area") || radius_base.is_some() || aura_mine) {
+    let aura_mine = skill.has_flag("mine") && skill.has_type("Aura");
+    if !(skill.has_flag("area") || radius_base.is_some() || aura_mine) {
         return;
     }
     let inc = 1.0 + db.sum(ModType::Inc, &["AreaOfEffect", "AreaOfEffectPrimary"], cfg) / 100.0;

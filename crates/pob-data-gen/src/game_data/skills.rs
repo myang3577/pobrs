@@ -57,6 +57,12 @@ pub struct SkillLevelDef {
     pub cooldown: Option<f64>,
     /// Number of uses the skill stores while on cooldown.
     pub stored_uses: Option<u32>,
+    /// Stored uses of a Vaal skill.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub vaal_stored_uses: Option<u32>,
+    /// Soul gain prevention time of a Vaal skill, in seconds.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub soul_prevention_duration: Option<f64>,
     /// Support gem cost multiplier in percent over 100. Upstream turns it into
     /// `SupportManaMultiplier`.
     #[serde(default)]
@@ -145,7 +151,7 @@ pub struct QualityStatDef {
 }
 
 /// A granted effect: an active skill or a support.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct SkillDef {
     /// Upstream granted effect id. Unique in a bundle.
     pub id: String,
@@ -187,19 +193,32 @@ pub struct SkillDef {
     /// (for example an Awakened support) replaces when both apply to a group.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub plus_version_of: Option<String>,
-    /// Number of upstream `parts` (`PoE 1` multi-part skills such as Tornado). Zero when the skill
-    /// has no `parts` table.
-    #[serde(default, skip_serializing_if = "is_zero")]
-    pub part_count: u32,
+    /// Upstream `addFlags` (`PoE 1` supports): sorted skill flags that the support adds to the
+    /// supported skill, for example `mine`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub add_flags: Vec<String>,
+    /// Upstream `parts` (`PoE 1` multi-part skills such as Tornado). Empty when the skill has no
+    /// `parts` table.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub parts: Vec<SkillPartDef>,
     /// Upstream `minionList`: ids of the minion types that the skill summons.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub minion_list: Vec<String>,
 }
 
-#[expect(
-    clippy::trivially_copy_pass_by_ref,
-    reason = "the serde `skip_serializing_if` predicate takes a reference"
-)]
-fn is_zero(value: &u32) -> bool {
-    *value == 0
+impl SkillDef {
+    /// Number of parts of a multi-part skill.
+    #[must_use]
+    pub fn part_count(&self) -> u32 {
+        u32::try_from(self.parts.len()).unwrap_or(u32::MAX)
+    }
+}
+
+/// A part of a multi-part skill.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SkillPartDef {
+    /// Display name.
+    pub name: String,
+    /// Skill flags that the part sets or clears, for example `area`.
+    pub flags: BTreeMap<String, bool>,
 }

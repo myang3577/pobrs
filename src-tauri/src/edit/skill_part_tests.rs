@@ -13,7 +13,7 @@ fn state_with_parts() -> Result<crate::DesktopState, Box<dyn std::error::Error>>
     let state = loaded_state()?;
     let mut bundle = test_bundle_internal(Game::Poe1)?;
     let mut skill = skill_of("Cleave", false);
-    skill["part_count"] = json!(3);
+    skill["parts"] = json!(vec![json!({ "name": "", "flags": {} }); 3]);
     bundle.data = serde_json::from_value(pob_fixtures::complete_game_data(json!({
         "bases": [], "upstream_commit": "test", "game": "poe1",
         "gems": [gem_of("Cleave", false)],

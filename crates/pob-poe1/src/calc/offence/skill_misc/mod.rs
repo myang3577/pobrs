@@ -60,7 +60,7 @@ pub(in crate::calc) fn active_brands(env: &Env<'_>) -> Option<f64> {
 /// totem (`CalcPerform.lua:1410`). The limit is the one of the main skill. `None` without a
 /// totem skill.
 pub(in crate::calc) fn totems_summoned(env: &Env<'_>) -> Option<(f64, f64)> {
-    let has_totem = enabled_skills(env).any(|(skill, _)| skill.has_type("SummonsTotem"));
+    let has_totem = enabled_skills(env).any(|(skill, _)| skill.has_flag("totem"));
     if !has_totem {
         return None;
     }
@@ -81,9 +81,9 @@ pub(in crate::calc) fn totems_summoned(env: &Env<'_>) -> Option<(f64, f64)> {
 /// Conditions that the main skill implies while in combat (`CalcPerform.lua:359-398`).
 pub(super) fn recent_conditions(skill: &MainSkill<'_>) -> Vec<&'static str> {
     let has = |name: &str| skill.has_type(name);
-    let (trap, mine, totem) = (has("Trapped"), has("RemoteMined"), has("SummonsTotem"));
-    let (spell, attack) = (has("Spell"), skill.is_attack());
-    let hit = attack || has("Damage") || has("Projectile");
+    let flag = |name: &str| skill.has_flag(name);
+    let (trap, mine, totem) = (flag("trap"), flag("mine"), flag("totem"));
+    let (spell, attack, hit) = (flag("spell"), flag("attack"), flag("hit"));
     let ground = skill.is_ground_skill();
     let used = skill.trigger_support().is_none() && !ground;
     let conditions = [
@@ -91,7 +91,7 @@ pub(super) fn recent_conditions(skill: &MainSkill<'_>) -> Vec<&'static str> {
         (used && !attack && spell, "CastSpellRecently"),
         (used && has("Movement"), "UsedMovementSkillRecently"),
         (
-            used && skill.has_base_flag("minion") && !skill.has_base_flag("permanentMinion"),
+            used && skill.has_flag("minion") && !skill.has_flag("permanentMinion"),
             "UsedMinionSkillRecently",
         ),
         (used && has("Vaal"), "UsedVaalSkillRecently"),
@@ -123,7 +123,7 @@ fn proj_delta(db: &dyn ModStore, cfg: &EvalConfig) -> f64 {
 
 /// `skillFlags.chaining`: chaining skills and projectile skills.
 pub(super) fn is_chaining(skill: &MainSkill<'_>) -> bool {
-    skill.has_type("Chains") || skill.has_base_flag("chaining") || skill.is_projectile()
+    skill.has_flag("chaining")
 }
 
 /// Maximum chains of a chaining skill, or `None` when the skill cannot chain

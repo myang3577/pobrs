@@ -65,7 +65,7 @@ fn minion_data() -> Result<GameDataBundle, Box<dyn std::error::Error>> {
         "require_skill_types": [], "add_skill_types": [], "exclude_skill_types": [],
         "levels": [{"stat_interpolation": [], "level": 1, "level_requirement": 1, "base_multiplier": 1.0,
                     "cost": {}, "reservation": {}}],
-        "stat_sets": [{"base_flags": [], "stat_map": {}, "stat_keys": [], "constant_stats": [], "levels": []}]
+        "stat_sets": [{"base_flags": ["attack", "melee"], "stat_map": {}, "stat_keys": [], "constant_stats": [], "levels": []}]
     }));
     skills.push(json!({
         "quality_stats": [], "alt_quality_stats": [],

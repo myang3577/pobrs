@@ -119,9 +119,7 @@ pub(in crate::calc) fn add_skill(bundle: &mut GameDataBundle, spec: &SkillSpec<'
         &spec.tags,
     )?;
     let mut stat_sets = stat_set(spec.stat_key, spec.vals);
-    if spec.types.contains(&"Spell") && !spec.types.contains(&"Attack") {
-        stat_sets[0]["base_flags"] = json!(["spell"]);
-    }
+    stat_sets[0]["base_flags"] = json!(crate::skill_flags(spec.types));
     stat_sets[0]["stat_map"] = json!({ spec.stat_key: mapping });
     let levels = crate::skill_levels(&json!({"crit_chance": 6.0}));
     let skill_json = json!({
@@ -136,6 +134,7 @@ pub(in crate::calc) fn add_skill(bundle: &mut GameDataBundle, spec: &SkillSpec<'
         "skill_types": spec.types,
         "require_skill_types": spec.req,
         "add_skill_types": spec.add,
+        "add_flags": crate::skill_flags(spec.add),
         "exclude_skill_types": spec.excl,
         "levels": levels,
         "stat_sets": stat_sets,

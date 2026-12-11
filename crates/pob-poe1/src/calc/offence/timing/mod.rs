@@ -354,7 +354,7 @@ pub(super) fn mine_time(
     cooldown: Option<f64>,
     out: &mut Poe1CalcOutput,
 ) -> Option<f64> {
-    if !skill.has_type("RemoteMined") {
+    if !skill.has_flag("mine") {
         return None;
     }
     let mut base_speed = 1.0 / db.sum(ModType::Base, &["MineLayingTime"], cfg);

@@ -386,7 +386,7 @@ fn is_excluded_source(cand: &MainSkill<'_>, db: &dyn ModStore, cfg: &EvalConfig)
         || skill_data_flag(db, cfg, "triggered")
         || skill_data_flag(db, cfg, "triggeredByManaforged")
         || skill_data_flag(db, cfg, "triggeredByUnique")
-        || cand.has_type("SummonsTotem")
+        || cand.has_flag("totem")
         || cand.has_type("OtherThingUsesSkill")
 }
 

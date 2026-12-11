@@ -60,6 +60,7 @@ fn bow_mastery_converts_projectile_speed_to_bow_hit_damage() -> TestResult {
         .find(|s| s.id == "TestStrike")
         .ok_or("missing attack")?;
     shot.skill_types.retain(|kind| kind != "Melee");
+    shot.stat_sets[0].base_flags.retain(|flag| flag != "melee");
     let mut bow = bundle
         .bases
         .iter()
@@ -262,6 +263,14 @@ fn bundle_with_claw(
         if skill["id"] == "TestStrike" {
             let types = skill["skill_types"].as_array_mut().ok_or("skill_types")?;
             types.extend(extra_types.iter().map(|name| json!(name)));
+            let flags = skill["stat_sets"][0]["base_flags"]
+                .as_array_mut()
+                .ok_or("base_flags")?;
+            flags.extend(
+                crate::skill_flags(extra_types)
+                    .iter()
+                    .map(|name| json!(name)),
+            );
         }
     }
     Ok(serde_json::from_value(bundle_val)?)
