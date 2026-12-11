@@ -191,7 +191,7 @@ fn collect_skill(
 ) {
     let (mut setup, _) = build_skill(envs.skill, main, data, constants, true);
     let effect = main.skill;
-    if offence::weapon_disabled(effect, &setup, envs.skill) {
+    if offence::skill_disabled(effect, &setup, envs.skill) {
         return;
     }
     let env = envs.apply;

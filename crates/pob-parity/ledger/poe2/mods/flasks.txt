@@ -1,2 +1,0 @@
-poe2/mods/#% chance to gain Alchemist's Genius when you use a Flask
-poe2/mods/Gain Alchemist's Genius when you use a Flask

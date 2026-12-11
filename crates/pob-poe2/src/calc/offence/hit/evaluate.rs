@@ -15,7 +15,7 @@ use super::super::skill_cfg::{is_fake_hit, is_weapon_attack};
 use super::super::triggers::{SourceHits, TriggerEffect};
 use super::super::{
     average_flags, build_enemy, costs, hands, is_dual_wield, is_trap_or_mine, outputs,
-    prepare_skill_setup, skill_cfg, unarmed_weapon, weapon_disabled,
+    prepare_skill_setup, skill_cfg, skill_disabled, unarmed_weapon,
 };
 use super::{breakdown, leech};
 use crate::calc::items::Weapon;
@@ -75,7 +75,7 @@ pub(in crate::calc::offence) fn evaluate_skill(
     publish_projectiles(&mut base_db, &mh_cfg, &setup, env);
     let is_attack = is_weapon_attack(&mh_cfg);
     let shield_attack = is_attack && setup.skill_flags.contains("shieldAttack");
-    if main.minion.is_none() && weapon_disabled(main.skill, &setup, env) {
+    if main.minion.is_none() && skill_disabled(main.skill, &setup, env) {
         record_unusable_skill(main, out, breakdown);
         return (SkillSummary::default(), level);
     }

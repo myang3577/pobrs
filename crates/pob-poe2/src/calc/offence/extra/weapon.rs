@@ -2,6 +2,7 @@
 
 use pob_core::mod_db::{EvalConfig, ModStore};
 
+use crate::calc::buffs::skill_cfg;
 use crate::calc::items::Weapon;
 use crate::calc::setup::Env;
 use crate::calc::skill::SkillSetup;
@@ -64,6 +65,14 @@ pub(in crate::calc) fn weapon_disabled(skill: &SkillDef, setup: &SkillSetup, env
         }
         None => has_type("DualWieldOnly"),
     }
+}
+
+/// Whether the player cannot use the skill: its weapons do not fit, or a modifier disables the
+/// skill (`CalcActiveSkill.lua:726`).
+pub(in crate::calc) fn skill_disabled(skill: &SkillDef, setup: &SkillSetup, env: &Env) -> bool {
+    let cfg = skill_cfg(skill, &setup.types);
+    let flag = |name: &str| env.db.flag(&[name], &cfg);
+    weapon_disabled(skill, setup, env) || flag("DisableSkill") && !flag("EnableSkill")
 }
 
 /// Attack rate of a shield attack without a level `attackTime`.

@@ -1,2 +1,1 @@
 poe2/mods/Counts as Dual Wielding
-poe2/mods/Your Spells are disabled

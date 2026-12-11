@@ -176,7 +176,7 @@ fn flask_effect_mod(flask: &ActiveConsumable, effect_inc: f64, effect_inc_magic:
 /// Adds the effects of Alchemist's Genius on flasks (`CalcPerform.lua:1306`).
 pub(super) fn apply_alchemists_genius(env: &mut Env) {
     let cfg = EvalConfig::default();
-    if !env.db.flag(&["AlchemistsGenius"], &cfg) {
+    if !super::has_condition(env, "AlchemistsGenius", &cfg) {
         return;
     }
     let effect = 1.0 + env.db.sum(ModType::Inc, &["BuffEffectOnSelf"], &cfg) / 100.0;

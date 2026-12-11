@@ -51,7 +51,7 @@ fn visible_options(
     }
     buffs::visit_skills(env, doc, data, &mut |env, _, main| {
         let (setup, _) = buffs::build_group_skill(env, main, data, constants);
-        if !offence::weapon_disabled(main.skill, &setup, env) {
+        if !offence::skill_disabled(main.skill, &setup, env) {
             visibility.record_skill(&config_skill(&setup));
         }
     });
