@@ -3,10 +3,11 @@
 
 use std::collections::BTreeMap;
 
-use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModType, ModValue};
+use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModTag, ModType, ModValue};
 
-use super::super::{GlobalMod, SkillSetup};
+use super::super::{GlobalMod, SkillSetup, skill_type_id};
 use crate::calc::buffs::{merge_mod, scale_in};
+use crate::calc::items::WEAPON_DAMAGE;
 use crate::calc::setup::Env;
 
 /// Minions that get a buff.
@@ -156,6 +157,33 @@ pub(super) fn apply_extra_auras(player: &Env, minion_id: &str, db: &mut ModDB<'_
         .filter_map(|entry| list_entry_mod(&aura_db, entry.source_mod, &cfg, minion_id))
         .collect();
     db.scale_add_list(&auras, (1.0 + inc / 100.0) * more);
+}
+
+/// Adds the share of the main hand weapon damage of `player` that its minions gain
+/// (`CalcOffence.lua:963-977`).
+pub(super) fn apply_main_hand_damage(player: &Env, db: &mut ModDB<'_>) {
+    let cfg = EvalConfig::default();
+    if !db.flag(&["GainMainHandDmgFromParent"], &cfg) {
+        return;
+    }
+    let Some(weapon) = &player.gear.weapon else {
+        return;
+    };
+    let name = "Multiplier:MainHandDamageToAllies";
+    let share = player.db.sum(ModType::Base, &[name], &cfg) / 100.0;
+    for (kind, (min, max)) in WEAPON_DAMAGE.iter().zip(&weapon.damage) {
+        for (bound, damage) in [("Min", min), ("Max", max)] {
+            let value = (damage * share).ceil();
+            db.add_mod(
+                Mod::number(&format!("{kind}{bound}"), ModType::Base, value)
+                    .with_source("Main Hand Damage To Allies")
+                    .with_tag(ModTag::SkillType {
+                        skill_type: skill_type_id("Attack"),
+                        neg: false,
+                    }),
+            );
+        }
+    }
 }
 
 /// Extracts the modifier a player list entry gives to the minion and applies outer tags

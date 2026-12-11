@@ -45,6 +45,38 @@ pub(super) fn minion_level(
     level.clamp(1.0, 100.0) as u32
 }
 
+/// Conditions that the weapon of a minion with the weapon type `weapon` gives
+/// (`CalcPerform.lua:337-380` and `data.weaponTypeInfo`).
+pub(super) fn weapon_conditions(weapon: &str) -> Vec<String> {
+    if weapon == "None" {
+        return ["OffHandIsEmpty", "Unarmed", "Unencumbered"]
+            .map(str::to_owned)
+            .to_vec();
+    }
+    let name = weapon
+        .strip_prefix("One Hand ")
+        .or_else(|| weapon.strip_prefix("Two Hand "))
+        .unwrap_or(weapon);
+    let two_handed = weapon.starts_with("Two Hand ")
+        || matches!(
+            weapon,
+            "Bow" | "Crossbow" | "Staff" | "Warstaff" | "Talisman"
+        );
+    let mut conditions = vec!["OffHandIsEmpty".to_owned(), format!("Using{name}")];
+    if !matches!(weapon, "Bow" | "Crossbow" | "Wand") {
+        conditions.push("UsingMeleeWeapon".to_owned());
+    }
+    conditions.push(
+        if two_handed {
+            "UsingTwoHandedWeapon"
+        } else {
+            "UsingOneHandedWeapon"
+        }
+        .to_owned(),
+    );
+    conditions
+}
+
 /// Rounds half away from zero to two decimals, as `PoB` `round(value, 2)` does.
 fn round_2(value: f64) -> f64 {
     (value * 100.0).round() / 100.0

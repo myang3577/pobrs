@@ -37,7 +37,7 @@ struct BuffCollector {
     curses: BTreeMap<String, Vec<Mod>>,
     marks: BTreeMap<String, Vec<Mod>>,
     debuffs: BTreeMap<String, Vec<Mod>>,
-    minions: presence::MinionLimits,
+    minions: presence::SummonedMinions,
     exposure_effect: BTreeMap<(String, String), f64>,
     totem_auras: BTreeMap<String, Vec<Mod>>,
     /// Buffs of minions.
@@ -216,8 +216,15 @@ fn collect_skill(
     let mut skill_db = ModDB::with_parent(&env.db);
     skill_db.add_list(&setup.mods);
     let minion = minion_kind(env, effect, Some(&gem.minion), data);
+    collector.minions.add(&effect.id, &setup.types);
     if let Some(limit) = minion.and_then(|minion| minion.def.limit.as_deref()) {
-        presence::collect_minion_limits(&env.db, limit, &skill_db, &cfg, &mut collector.minions);
+        presence::collect_minion_limits(
+            &env.db,
+            limit,
+            &skill_db,
+            &cfg,
+            collector.minions.limits(),
+        );
     }
     config::record_config_exposure_effect(
         &setup.mods,
@@ -416,7 +423,7 @@ fn buff_multiplier(skill_db: &ModDB<'_>, cfg: &EvalConfig, gm: &GlobalMod) -> f6
 fn commit_buffs(env: &mut Env, collector: BuffCollector) {
     env.skill_exposure_effect = collector.exposure_effect;
     env.minion_buffs = collector.minion_buffs;
-    presence::apply_minion_limits(env, collector.minions);
+    collector.minions.apply(env);
     wither::commit(env, collector.wither_effect);
     for mods in collector.by_name.into_values() {
         env.db.add_list(&mods);

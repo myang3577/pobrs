@@ -19,7 +19,7 @@ use super::{MainSkill, MinionUse, active_groups, group_active_skills};
 use crate::calc::items::Gear;
 use crate::calc::offence::{ResolvedSkill, apply_minion_skill_conditions, resolve_skill};
 use crate::calc::setup::Env;
-use crate::calc::{defence, ehp};
+use crate::calc::{config, defence, ehp};
 #[cfg(test)]
 pub(in crate::calc) use buffs::list_entry_mod;
 pub(in crate::calc) use buffs::{MinionBuff, minion_modifiers};
@@ -75,6 +75,7 @@ impl<'a> Minion<'a> {
     pub(in crate::calc) fn apply_buffs(&mut self, env: &Env) {
         buffs::apply_buffs(env, &mut self.env.db);
         buffs::apply_extra_auras(env, self.kind.id, &mut self.env.db);
+        buffs::apply_main_hand_damage(env, &mut self.env.db);
     }
 
     /// The skill that the minion uses.
@@ -140,6 +141,10 @@ fn minion_env<'a>(
     db.state.actors.insert("player".to_owned(), &env.db);
     db.state.set_multiplier("Level", f64::from(level));
     db.state.set_condition("Combat", true);
+    let weapon = base::minion_weapon(kind, level, constants);
+    for condition in base::weapon_conditions(&weapon.kind) {
+        db.state.set_condition(&condition, true);
+    }
     db.add_list(&base::base_mods(env, kind, summon, level, constants));
     db.add_list(&minion_modifiers(
         env,
@@ -147,6 +152,13 @@ fn minion_env<'a>(
         &resolved.setup,
         &resolved.cfg,
     ));
+    db.add_list(&config::minion_conditions(&env.config));
+    if db.flag(&["Gigantic"], &EvalConfig::default()) {
+        db.add_list(
+            &["Life", "Damage"]
+                .map(|name| Mod::number(name, ModType::More, 20.0).with_source("Gigantic")),
+        );
+    }
     Env {
         db,
         enemy_db: enemy_copy(env),
@@ -155,7 +167,7 @@ fn minion_env<'a>(
         enemy_level: env.enemy_level,
         config: env.config.clone(),
         gear: Gear {
-            weapon: Some(base::minion_weapon(kind, level, constants)),
+            weapon: Some(weapon),
             ..Gear::default()
         },
         ..Env::new(constants)

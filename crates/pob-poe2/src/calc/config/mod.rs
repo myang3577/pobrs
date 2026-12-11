@@ -9,6 +9,7 @@ mod exposure;
 mod flasks;
 mod implied_conditions;
 mod mageblood;
+mod minions;
 #[cfg(test)]
 mod placeholder_tests;
 mod self_slows;
@@ -22,6 +23,7 @@ pub(in crate::calc) use self::enemy::DEFAULT_ENEMY_DISTANCE;
 pub(super) use self::enemy::shock_stack_count;
 pub(super) use self::enemy_modifiers::apply_enemy_modifiers;
 pub(super) use self::exposure::{record_config_exposure_effect, record_exposure_effect};
+pub(super) use self::minions::{apply_minion_effects, minion_conditions};
 pub(in crate::calc) use self::view::ConfigView;
 use super::setup::Env;
 
@@ -93,14 +95,6 @@ pub(super) fn apply_buff_effects(env: &mut Env, skill_mods: &[Mod], skill_cfg: &
     apply_rage(env);
     flasks::apply_active_flasks_recovery(env);
     enemy::apply_enemy_debuffs(env, skill_mods, skill_cfg);
-}
-
-/// Applies buff effects of a minion (`doActorMisc`).
-pub(super) fn apply_minion_effects(env: &mut Env) {
-    apply_onslaught(env);
-    apply_unholy_might(env);
-    apply_rage(env);
-    enemy_modifiers::add_enemy_modifiers(env);
 }
 
 /// Config keys of the quest rewards with a choice of rewards (`QuestRewards.lua` entries with
