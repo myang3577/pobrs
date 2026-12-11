@@ -38,6 +38,8 @@ const SLOT_OF_TYPE: Readonly<Record<string, string>> = {
 function base(name: string, itemType: string, reqLevel: number): BaseItemOption {
   return {
     name,
+    label: name,
+    base_type_id: null,
     item_type: itemType,
     sub_type: null,
     req_level: reqLevel,

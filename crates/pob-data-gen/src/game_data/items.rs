@@ -94,9 +94,9 @@ pub struct TinctureStats {
 /// A base item type, for example `Rusted Sword`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct BaseItemDef {
-    /// Base name. Unique in a bundle.
+    /// Base name. Several `PoE 2` bases can share a name.
     pub name: String,
-    /// Upstream metadata path (`PoE 1` only).
+    /// Upstream metadata path. Unique in a bundle.
     pub base_id: Option<String>,
     /// Item class, for example `One Handed Sword`.
     pub item_type: String,
@@ -143,4 +143,13 @@ pub struct BaseItemDef {
     pub charm: Option<FlaskStats>,
     /// Tincture statistics (`PoE 1`).
     pub tincture: Option<TinctureStats>,
+}
+
+impl BaseItemDef {
+    /// Returns `true` when this base comes before `other` as the default of a shared name. Visible
+    /// bases come first, then the lowest required level, then the lowest id.
+    pub(super) fn is_default_over(&self, other: &Self) -> bool {
+        let order = |base: &Self| (base.hidden, base.req_level.max(1));
+        (order(self), &self.base_id) < (order(other), &other.base_id)
+    }
 }

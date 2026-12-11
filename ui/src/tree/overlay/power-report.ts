@@ -43,12 +43,17 @@ interface PowerReportRow {
 }
 
 const POWER_STAT_LABELS: Readonly<Record<PowerStat, string>> = {
+  chaos_max_hit: "Chaos Max Hit",
+  cold_max_hit: "Cold Max Hit",
   combined_dps: "Combined DPS",
   dps: "DPS",
   ehp: "EHP",
   es: "ES",
+  fire_max_hit: "Fire Max Hit",
   full_dps: "Full DPS",
   life: "Life",
+  lightning_max_hit: "Lightning Max Hit",
+  physical_max_hit: "Physical Max Hit",
 };
 
 const SORT_LABELS: Readonly<Record<PowerReportSort, string>> = {

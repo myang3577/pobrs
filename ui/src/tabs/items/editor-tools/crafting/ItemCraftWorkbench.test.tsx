@@ -14,6 +14,7 @@ import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { AnointOption } from "./anoint/tree-notables";
 import { ItemCraftWorkbench } from "./ItemCraftWorkbench";
+import { ringBase } from "../../base-picker/base-item-fixture";
 import { treeNotablesOf } from "./anoint/tree-notables";
 
 function makeCraftState(overrides: Partial<ItemCraftState> = {}): ItemCraftState {
@@ -45,10 +46,7 @@ const SAMPLE_NOTABLES: readonly AnointOption[] = [
   { id: 11, name: "Beef", stats: ["+30 to Strength"] },
 ];
 
-const SAMPLE_BASES: readonly BaseItemOption[] = [
-  { default_slot: "Ring 1", item_type: "Ring", name: "Opal Ring", req_level: 80, sub_type: null },
-  { default_slot: "Ring 1", item_type: "Ring", name: "Steel Ring", req_level: 80, sub_type: null },
-];
+const SAMPLE_BASES: readonly BaseItemOption[] = [ringBase("Opal Ring"), ringBase("Steel Ring")];
 
 type CraftMock = ReturnType<
   typeof vi.fn<(itemId: number, patch: ItemCraftPatch) => Promise<boolean>>

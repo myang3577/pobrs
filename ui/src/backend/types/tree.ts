@@ -95,7 +95,18 @@ interface TreeGraphView {
 }
 
 /** Stat that the passive tree power heatmap compares. */
-type PowerStat = "dps" | "combined_dps" | "full_dps" | "life" | "es" | "ehp";
+type PowerStat =
+  | "dps"
+  | "combined_dps"
+  | "full_dps"
+  | "life"
+  | "es"
+  | "ehp"
+  | "physical_max_hit"
+  | "lightning_max_hit"
+  | "cold_max_hit"
+  | "fire_max_hit"
+  | "chaos_max_hit";
 
 /** Stat change of allocating one candidate node and the path to it. */
 interface NodePowerEntry {

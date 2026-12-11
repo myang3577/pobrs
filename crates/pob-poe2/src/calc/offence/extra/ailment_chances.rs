@@ -5,27 +5,13 @@ use pob_core::mod_db::{EvalConfig, ModFlags, ModStore, ModType};
 use super::ExtraOffenceInput;
 use crate::calc::damage::TYPES;
 use crate::calc::offence::HandResult;
+use crate::calc::offence::ailments::threshold::{
+    IGNITE_THRESHOLD, SHOCK_THRESHOLD, ThresholdAilment, threshold_ailment_chances,
+};
 use crate::calc::offence::ailments::{
     AilmentEnv, buildup_more_and_hit_override, can_do_ailment, flat_ailment_chances, mod_mult,
-    threshold_ailment_chances,
 };
 use crate::calc::output::CalcOutput;
-
-/// Threshold ailments with the damage types they scale from and the default chance multiplier.
-const THRESHOLD_AILMENTS: [(&str, [bool; 5], &str, f64); 2] = [
-    (
-        "Ignite",
-        [false, false, false, true, false],
-        "IgniteChanceMultiplier",
-        20.0,
-    ),
-    (
-        "Shock",
-        [false, true, false, false, false],
-        "ShockChanceMultiplier",
-        25.0,
-    ),
-];
 
 /// Writes the chance on hit and on crit of an ailment. Crit-only mode zeroes the hit chance.
 fn set_chances(out: &mut CalcOutput, ailment: &str, chances: (f64, f64), crit_only: bool) {
@@ -67,6 +53,7 @@ pub(super) fn record_spell_ailments_and_stun(inp: &ExtraOffenceInput<'_>, out: &
         debuff_dur_mult: 1.0,
         is_hit: cfg.flags.contains(ModFlags::HIT),
         ailment_mode_crit: crit_only,
+        hit_speed: inp.comb.hit_speed.unwrap_or(inp.comb.speed),
         summoned_totems: None,
     };
 
@@ -74,12 +61,10 @@ pub(super) fn record_spell_ailments_and_stun(inp: &ExtraOffenceInput<'_>, out: &
         let chances = flat_ailment_chances(inp.env, inp.db, cfg, ailment, ailment_env.is_hit);
         set_chances(out, ailment, chances, crit_only);
     }
-    for (ailment, scales_from, const_key, default_mult) in THRESHOLD_AILMENTS {
-        let mult = inp.env.game_const(const_key, default_mult);
-        let chances =
-            threshold_ailment_chances(&ailment_env, cfg, &pass.hits, ailment, scales_from, mult);
-        set_chances(out, ailment, chances, crit_only);
-        record_ailment_source_damage(inp, pass, ailment, scales_from, out);
+    for ailment in [&IGNITE_THRESHOLD, &SHOCK_THRESHOLD] {
+        let chances = threshold_ailment_chances(&ailment_env, pass, ailment);
+        set_chances(out, ailment.name, chances, crit_only);
+        record_ailment_source_damage(inp, pass, ailment, out);
     }
     record_chill(inp, pass, enemy_threshold, crit_only, out);
     out.set("FreezeChanceOnHit", 0.0);
@@ -110,16 +95,16 @@ fn record_knockback(inp: &ExtraOffenceInput<'_>, pass: &HandResult, out: &mut Ca
 fn record_ailment_source_damage(
     inp: &ExtraOffenceInput<'_>,
     pass: &HandResult,
-    ailment: &str,
-    scales_from: [bool; 5],
+    spec: &ThresholdAilment,
     out: &mut CalcOutput,
 ) {
-    let (db, cfg) = (inp.db, &pass.cfg);
+    let (db, cfg, ailment) = (inp.db, &pass.cfg, spec.name);
     for (idx, kind) in TYPES.iter().enumerate() {
-        if !can_do_ailment(db, cfg, pass.hits.can_deal, ailment, idx, scales_from) {
+        if !can_do_ailment(db, cfg, pass.hits.can_deal, ailment, idx, spec.scales_from) {
             continue;
         }
         let (more, ov_hit) = buildup_more_and_hit_override(db, cfg, ailment, kind);
+        let more = more * spec.mitigation(&pass.hits, idx);
         let hit_min = ov_hit.unwrap_or(pass.hits.stored_hit_min[idx]);
         let hit_max = ov_hit.unwrap_or(pass.hits.stored_hit_max[idx]);
         out.set(&format!("{ailment}{kind}Min"), hit_min * more);

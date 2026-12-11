@@ -1,7 +1,9 @@
 //! Active skill and support gems (`CalcActiveSkill.lua` and `CalcTools.lua` upstream): stat
 //! interpolation, per-skill and shared `SkillStatMap` templates, quality stats, and support links.
 
+mod default_attack;
 mod forms;
+mod item_triggers;
 mod legacy_groups;
 #[cfg(test)]
 mod legacy_groups_tests;
@@ -26,7 +28,10 @@ use pob_data_gen::game_data::{
 use super::items;
 use super::setup::active_item_set;
 use super::stat_map::{self, Sink};
+use default_attack::DEFAULT_ATTACK;
+pub(super) use default_attack::{default_attack, granted_skill_level, weapon_default_attacks};
 pub(super) use forms::apply_form;
+pub(super) use item_triggers::with_item_triggered_skills;
 pub use legacy_groups::apply_adopted_group_target;
 pub(super) use legacy_groups::with_adopted_legacy_groups;
 pub use stats::gem_instance_stats;
@@ -87,71 +92,6 @@ pub(super) fn keyword_flags_for_types(types: &BTreeSet<String>) -> KeywordFlags 
     keywords
 }
 
-/// Skill that a build without an active skill uses (`MeleeUnarmedPlayer` upstream).
-const DEFAULT_ATTACK: &str = "MeleeUnarmedPlayer";
-
-fn default_attack_id(weapon_kind: Option<&str>, offhand_kind: Option<&str>) -> &'static str {
-    let mace_offhand = matches!(offhand_kind, Some("One Hand Mace" | "Two Hand Mace"));
-    match weapon_kind {
-        Some("Bow") => "MeleeBowPlayer",
-        Some("Crossbow") => "MeleeCrossbowPlayer",
-        Some("Staff") => "MeleeQuarterstaffPlayer",
-        Some("Spear") => match offhand_kind {
-            Some(k) if k.contains("Buckler") => "MeleeSpearOffHandPlayer",
-            _ => "MeleeSpearPlayer",
-        },
-        Some("One Hand Mace") => {
-            if mace_offhand {
-                "MeleeMaceMacePlayer"
-            } else {
-                "Melee1HMacePlayer"
-            }
-        }
-        Some("Two Hand Mace") => {
-            if mace_offhand {
-                "MeleeMaceMacePlayer"
-            } else {
-                "Melee2HMacePlayer"
-            }
-        }
-        _ => DEFAULT_ATTACK,
-    }
-}
-
-pub(super) fn granted_skill_level(skill: &SkillDef, char_level: u32) -> u32 {
-    skill
-        .levels
-        .iter()
-        .filter(|l| l.level <= 20 && l.level_requirement <= char_level)
-        .map(|l| l.level)
-        .max()
-        .or_else(|| skill.levels.iter().map(|l| l.level).min())
-        .unwrap_or(1)
-}
-
-/// Returns the default attack for the equipped weapon pair (`CharacterMeleeSkills` upstream).
-pub(super) fn default_attack<'a>(
-    data: &'a GameDataBundle,
-    weapon_kind: Option<&str>,
-    offhand_kind: Option<&str>,
-    char_level: u32,
-) -> Option<MainSkill<'a>> {
-    let id = default_attack_id(weapon_kind, offhand_kind);
-    let (skill, default_level) =
-        if let Some(s) = data.skill_by_id(id).filter(|_| id != DEFAULT_ATTACK) {
-            (s, granted_skill_level(s, char_level))
-        } else {
-            (data.skill_by_id(DEFAULT_ATTACK)?, 1)
-        };
-    Some(MainSkill {
-        skill,
-        gem: None,
-        default_level,
-        group_gems: &[],
-        summon_types: None,
-    })
-}
-
 /// Modifiers and data that an active skill and its supports add.
 #[derive(Debug, Default)]
 pub(super) struct SkillSetup {
@@ -194,6 +134,8 @@ pub(super) struct GlobalMod {
     pub effect_cond: Option<String>,
     /// True when `GlobalEffect` sets `applyNotPlayer = true` (`CalcActiveSkill.lua:1094`).
     pub apply_not_player: bool,
+    /// True when a Remnant gives the modifier (`remnant = true`).
+    pub remnant: bool,
     /// True when the modifier came from the active skill rather than a linked support.
     pub from_active_skill: bool,
     /// Converted modifier (including `ModTag::Unscalable` when `unscalable` is true).

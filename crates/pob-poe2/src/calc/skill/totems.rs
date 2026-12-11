@@ -1,15 +1,16 @@
 //! Totem limit, placement, and modifier outputs of the main skill (`CalcOffence.lua:1918`).
 
+use pob_core::build_xml::GemSpec;
 use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModType, ModValue};
 
 use crate::calc::output::CalcOutput;
 use crate::calc::setup::Env;
 
-use super::{MainSkill, SkillSetup, gem_def, gem_level, gem_skill, link_supports};
+use super::{MainSkill, SkillSetup, gem_def, gem_level, gem_skill, instance_stats, link_supports};
 use crate::calc::buffs::{merge_mod, scale_in, skill_cfg};
 use crate::mod_parser::with_gem_types;
 use pob_data_gen::constants::GameConstantsBundle;
-use pob_data_gen::game_data::GameDataBundle;
+use pob_data_gen::game_data::{GameDataBundle, SkillDef};
 use std::collections::BTreeSet;
 
 /// `calcLib.mod` of one stat: increased and more modifiers as one factor.
@@ -23,7 +24,7 @@ pub(in crate::calc) fn active_limit(db: &dyn ModStore, cfg: &EvalConfig) -> f64 
     let names = ["ActiveTotemLimit", "ActiveBallistaLimit"];
     match db.override_val(&names, cfg) {
         Some(ModValue::Number(n)) => n,
-        _ => db.sum(ModType::Base, &names, cfg),
+        _ => db.sum(ModType::Base, &names, cfg) * stat_factor(db, cfg, "ActiveTotemLimit"),
     }
 }
 
@@ -54,13 +55,11 @@ pub(in crate::calc) fn publish_summoned(
     setup: &SkillSetup,
     db: &mut ModDB<'_>,
     cfg: &EvalConfig,
-) -> bool {
-    let is_totem = setup.skill_flags.contains("totem");
-    if is_totem {
+) {
+    if setup.skill_flags.contains("totem") {
         let summoned = summoned(env, db, cfg);
         db.state.set_stat("TotemsSummoned", summoned);
     }
-    is_totem
 }
 
 /// Upstream `skillTotemId` 15 (`act_str.lua:406`): the only totem type with a life multiplier
@@ -76,6 +75,30 @@ pub(in crate::calc) struct TotemMonster {
     pub level: f64,
     /// `data.totemLifeMult` of the totem type.
     pub life_mult: f64,
+    /// Totem limit that the gem that makes the skill a totem skill adds.
+    pub limit: Option<Mod>,
+}
+
+/// Meta gem whose own stats set the totem limit of the spells that it supports.
+const SPELL_TOTEM: &str = "SummonMetaTotemSpellTotemPlayer";
+
+/// Totem limit that the Spell Totem meta gem adds to a supported skill
+/// (`CalcActiveSkill.lua:745-752`).
+fn spell_totem_limit(
+    totem: &SkillDef,
+    gem: &GemSpec,
+    level: u32,
+    include_alt_quality: bool,
+) -> Option<Mod> {
+    if totem.id != SPELL_TOTEM {
+        return None;
+    }
+    let set = totem.stat_sets.first()?;
+    let quality = gem.quality.unwrap_or(0);
+    let limit = instance_stats(totem, set, level, quality, include_alt_quality, 1.0)
+        .remove("base_number_of_totems_allowed")?;
+    let source = format!("Skill:{}", totem.id);
+    Some(Mod::number("ActiveTotemLimit", ModType::Base, limit).with_source(&source))
 }
 
 /// Finds the totem monster of a totem skill. The gem that makes the skill a totem skill, with the
@@ -87,18 +110,23 @@ pub(in crate::calc) fn totem_monster(
     constants: Option<&GameConstantsBundle>,
     db: &ModDB<'_>,
     item_levels: f64,
+    include_alt_quality: bool,
 ) -> TotemMonster {
     let own = ["SummonsTotem", "UsedByTotem"]
         .iter()
         .any(|kind| main.skill.skill_types.iter().any(|t| t == kind));
-    let (level, base) = if own {
-        (Some(gem_level(main.skill, main.gem, item_levels)), None)
+    let (level, base, limit) = if own {
+        (
+            Some(gem_level(main.skill, main.gem, item_levels)),
+            None,
+            None,
+        )
     } else {
         let mut types: BTreeSet<String> = main.skill.skill_types.iter().cloned().collect();
         link_supports(main.group_gems, data, &mut types)
             .into_iter()
             .find(|(support, _)| support.add_skill_types.iter().any(|t| t == "UsedByTotem"))
-            .map_or((None, None), |(support, gem)| {
+            .map_or((None, None, None), |(support, gem)| {
                 // The support belongs to a meta gem, which takes the gem levels of items. The
                 // types that the other supports add count as well, as for any skill of the
                 // group.
@@ -111,7 +139,8 @@ pub(in crate::calc) fn totem_monster(
                     Some(gem),
                     db.sum(ModType::Base, &["GemLevel"], &cfg),
                 );
-                (Some(level), Some(source.id.as_str()))
+                let limit = spell_totem_limit(source, gem, level, include_alt_quality);
+                (Some(level), Some(source.id.as_str()), limit)
             })
     };
     let is_ancestral_warrior =
@@ -125,6 +154,7 @@ pub(in crate::calc) fn totem_monster(
         } else {
             1.0
         },
+        limit,
     }
 }
 

@@ -1,14 +1,17 @@
 //! Equipped items (`CalcSetup.lua` item loop and `Item.lua` `BuildModList` upstream).
 
+mod base;
 mod breakdown;
 mod consumables;
 mod gear;
 mod lines;
 mod local_mods;
+mod resist_modifiers;
 mod rune_infer;
 mod runes;
 mod slots;
 
+pub use base::find_base;
 pub(super) use breakdown::breakdown_item_source;
 pub(super) use consumables::{ActiveConsumable, ConsumableKind, ConsumableRarity};
 use consumables::{record_active_consumable, record_flask};
@@ -201,18 +204,6 @@ fn read_item(raw: &RawItem) -> Item {
     Item::from_raw_item(raw)
 }
 
-/// Finds the base of an item. A magic item has no base name, so the longest base name that its
-/// name contains wins.
-pub(super) fn find_base<'a>(data: &'a GameDataBundle, item: &Item) -> Option<&'a BaseItemDef> {
-    if let Some(base) = item.base_name.as_deref().and_then(|n| data.base_by_name(n)) {
-        return Some(base);
-    }
-    data.bases
-        .iter()
-        .filter(|base| item.name.contains(&base.name))
-        .max_by_key(|base| base.name.len())
-}
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum SpiritSource {
     None,
@@ -276,6 +267,7 @@ fn apply_item(
     data: &GameDataBundle,
 ) -> Option<DeferredBondedItem> {
     let item = read_item(raw);
+    resist_modifiers::count_item(env, &item);
     let is_kalandra = item.name.contains("Kalandra's Touch");
     let source_item = if is_kalandra {
         opposite_ring(slot, set, doc)

@@ -5,7 +5,8 @@ use pob_core::breakdown::StatBreakdown;
 use pob_core::build_xml::BuildDocument;
 use pob_core::mod_db::{EvalConfig, ModFlags, ModStore, ModType};
 
-use super::super::hands::{HandResult, PassContext, crit_store, damage_store, shield_weapon};
+use super::super::extra::shield_weapon;
+use super::super::hands::{HandResult, PassContext, crit_store, damage_store};
 use super::super::mechanics::{inherent_damage, is_self_cast};
 use crate::calc::damage::{self, TYPES};
 use crate::calc::items::{self, Weapon};
@@ -212,8 +213,8 @@ fn capture_crit(
         }
         for kind in [ModType::Base, ModType::Inc, ModType::More] {
             add(b, &db, kind, &["CritChance"], cfg, primary);
-            add(b, enemy, kind, &["SelfCritChance"], cfg, primary);
         }
+        add_enemy_crit_chance(b, enemy, cfg, primary);
         let base_applies = fixed.is_some_and(|n| (n - 100.0).abs() >= f64::EPSILON)
             && db
                 .override_val(&["CritChanceBase"], cfg)
@@ -248,6 +249,24 @@ fn capture_crit(
         for kind in [ModType::Base, ModType::Inc] {
             b.add_entries(enemy, kind, &["SelfCritMultiplier"], &EvalConfig::default());
         }
+    }
+}
+
+/// Adds the `SelfCritChance` of the enemy. Its base modifiers, such as Critical Weakness, add after
+/// the scaling.
+fn add_enemy_crit_chance(
+    b: &mut StatBreakdown,
+    enemy: &dyn ModStore,
+    cfg: &EvalConfig,
+    primary: bool,
+) {
+    let names = &["SelfCritChance"];
+    add(b, enemy, ModType::Base, names, cfg, false);
+    for kind in [ModType::Inc, ModType::More] {
+        add(b, enemy, kind, names, cfg, primary);
+    }
+    if primary {
+        b.post_scaling_total = enemy.sum(ModType::Base, names, cfg);
     }
 }
 

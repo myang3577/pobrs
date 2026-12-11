@@ -19,6 +19,7 @@ struct GlobalEffectInfo {
     effect_cond: Option<String>,
     unscalable: bool,
     apply_not_player: bool,
+    remnant: bool,
 }
 
 fn extract_global_effect(template: &StatModTemplate, owner: &str) -> Option<GlobalEffectInfo> {
@@ -31,12 +32,14 @@ fn extract_global_effect(template: &StatModTemplate, owner: &str) -> Option<Glob
     let effect_cond = text(tag, "effectCond").map(str::to_owned);
     let unscalable = flag_field(tag, "unscalable");
     let apply_not_player = flag_field(tag, "applyNotPlayer");
+    let remnant = flag_field(tag, "remnant");
     Some(GlobalEffectInfo {
         effect_type,
         effect_name,
         effect_cond,
         unscalable,
         apply_not_player,
+        remnant,
     })
 }
 
@@ -136,6 +139,7 @@ impl Sink<'_> {
             effect_name: info.effect_name,
             effect_cond: info.effect_cond,
             apply_not_player: info.apply_not_player,
+            remnant: info.remnant,
             from_active_skill: self.is_active_skill,
             modifier,
             scalar,
@@ -151,7 +155,9 @@ impl Sink<'_> {
             match template.name.as_str() {
                 "SkillData" => return self.add_skill_data(template, value),
                 "SupportedGemProperty" => return,
-                "MinionModifier" => return self.add_minion_template(template, value, global),
+                "MinionModifier" | "TriggeredSkillMod" => {
+                    return self.add_nested_template(template, value, global);
+                }
                 _ => {}
             }
         }
@@ -187,8 +193,9 @@ impl Sink<'_> {
         self.setup.mods.push(m);
     }
 
-    /// Converts a `MinionModifier` list entry (`CalcPerform.lua` `addMinionModifiers`).
-    fn add_minion_template(
+    /// Converts a list entry that holds a modifier for the minions of the skill
+    /// (`CalcPerform.lua` `addMinionModifiers`) or for the skills that it triggers.
+    fn add_nested_template(
         &mut self,
         template: &StatModTemplate,
         value: f64,
@@ -235,7 +242,11 @@ impl Sink<'_> {
                 template,
                 outer_tags,
             );
-            self.setup.minion_mods.push(m);
+            if template.name == "MinionModifier" {
+                self.setup.minion_mods.push(m);
+            } else {
+                self.setup.mods.push(m);
+            }
         }
     }
 

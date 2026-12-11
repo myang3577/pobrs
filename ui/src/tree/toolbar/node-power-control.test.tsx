@@ -82,7 +82,7 @@ function controlState(overrides: Partial<NodePowerState>): NodePowerState {
 }
 
 describe("node power selector", () => {
-  it("selects Off, Offence / Defence, DPS, Combined DPS, Full DPS, Life, ES, and EHP", () => {
+  it("selects Off, Offence / Defence, and each power stat", () => {
     const onStat = vi.fn<(stat: PowerSelection | undefined) => void>();
     render(<NodePowerControl power={controlState({ onStat })} />);
     const select = screen.getByLabelText<HTMLSelectElement>("Power");
@@ -100,6 +100,11 @@ describe("node power selector", () => {
       "Life",
       "ES",
       "EHP",
+      "Physical Max Hit",
+      "Lightning Max Hit",
+      "Cold Max Hit",
+      "Fire Max Hit",
+      "Chaos Max Hit",
     ]);
     expect(onStat.mock.calls).toStrictEqual([[DUAL_POWER_SELECTION], ["ehp"], [undefined]]);
     expect(screen.queryByRole("list", { name: "Power legend" })).toBeNull();

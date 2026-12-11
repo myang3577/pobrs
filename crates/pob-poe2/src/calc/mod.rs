@@ -28,7 +28,7 @@ use pob_data_gen::game_data::GameDataBundle;
 use pob_data_gen::tree::PassiveTreeData;
 
 pub use breakdown::{CalcError, SUPPORTED_BREAKDOWN_STATS, stat_breakdown};
-pub use items::{compatible_runes, resolved_runes};
+pub use items::{compatible_runes, find_base, resolved_runes};
 pub use output::{CalcOutput, CalcResult, GroupSpiritReservation};
 pub use setup::gem_stat_requirement;
 pub(crate) use skill::skill_type_id;
@@ -105,6 +105,8 @@ fn calculate_with(
     let doc = boosted.as_ref().unwrap_or(doc);
     let uncorrupted = skill::without_granted_corruption(doc);
     let doc = uncorrupted.as_ref().unwrap_or(doc);
+    let triggered = skill::with_item_triggered_skills(doc, data);
+    let doc = triggered.as_ref().unwrap_or(doc);
     // The `Shapeshifted` condition must exist before buff effects and gem levels read it
     // (`CalcPerform.lua:1869` before `2048`).
     offence::apply_main_skill_form(&mut env, doc, data, constants);

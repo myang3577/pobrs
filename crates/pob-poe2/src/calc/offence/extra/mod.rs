@@ -25,7 +25,7 @@ pub(super) use warcry::{
     ExertedAttacks, apply_corrupted_cry_mods, exerted_attacks, warcry_cast_time,
 };
 pub(in crate::calc) use warcry::{Warcries, warcries};
-pub(super) use weapon::weapon_disabled;
+pub(super) use weapon::{shield_weapon, weapon_disabled};
 
 use pob_core::mod_db::{EvalConfig, ModDB, ModStore, ModType};
 use pob_data_gen::constants::GameConstantsBundle;
@@ -89,6 +89,7 @@ pub(super) fn record(inp: &ExtraOffenceInput<'_>, out: &mut CalcOutput) {
     projectiles::record_projectile_and_chaining(inp, out);
     projectiles::record_movement_while_using(inp, out);
     buildup::record_buildups(inp, out);
+    buildup::record_freeze_duration(inp, out);
     if !inp.is_attack {
         spell_hit::record_spell_hit_scaling(inp, out);
         ailment_chances::record_spell_ailments_and_stun(inp, out);

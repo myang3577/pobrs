@@ -191,11 +191,12 @@ local function nested_string_array(val)
 	end)
 end
 
-local function encode_base(name, base)
+local function encode_base(key, base)
 	local req = base.req or {}
 	return obj({
-		{ "name", str(name) },
-		{ "base_id", opt(base.baseId, str) },
+		-- PoE 2 keys bases by id because names are not unique. PoE 1 keys them by name.
+		{ "name", str(base.name or key) },
+		{ "base_id", opt(base.name and key or base.baseId, str) },
 		{ "item_type", str(base.type) },
 		{ "sub_type", opt(base.subType, str) },
 		{ "socket_limit", opt(base.socketLimit, num) },
@@ -487,6 +488,7 @@ local function encode_minion(minion)
 		{ "base_damage_ignores_attack_speed", minion.baseDamageIgnoresAttackSpeed and "true" or "false" },
 		{ "crit_chance", opt(minion.critChance, num) },
 		{ "hostile", minion.hostile and "true" or "false" },
+		{ "limit", opt(minion.limit, str) },
 		{ "skill_list", array(minion.skillList or {}, str) },
 		{ "mod_list", mod_list },
 	})

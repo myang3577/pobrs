@@ -1,7 +1,9 @@
 //! Lines with fixed wording that name their own mods (`specialModList` upstream).
 
+mod ailment_and_life;
 mod extra;
 mod minion;
+mod wither;
 
 use std::collections::BTreeMap;
 
@@ -44,6 +46,10 @@ enum Special {
 
 /// Fixed wordings, in lower case.
 static SPECIALS: &[(&str, Special)] = &[
+    (
+        "your totem limit is doubled",
+        Special::MoreAndFlags(&[("ActiveTotemLimit", 100.0)], &[]),
+    ),
     (
         "ignore warcry cooldowns",
         Special::OverrideSkillType("CooldownRecovery", "Warcry"),
@@ -182,6 +188,12 @@ static SPECIALS: &[(&str, Special)] = &[
         Special::Base(&["LifeOnBlock"]),
     ),
     ("cannot leech mana", Special::Flags(&["CannotLeechMana"])),
+    ("cannot gain life", Special::Flags(&["CannotGainLife"])),
+    ("cannot gain mana", Special::Flags(&["CannotGainMana"])),
+    (
+        "cannot gain energy shield",
+        Special::Flags(&["CannotGainEnergyShield"]),
+    ),
     (
         "increases and reductions to projectile speed also apply to damage with bows",
         Special::Flags(&["ProjectileSpeedAppliesToBowDamage"]),
@@ -232,6 +244,17 @@ static SPECIALS: &[(&str, Special)] = &[
     (
         "energy shield does not recharge",
         Special::Flags(&["NoEnergyShieldRecharge"]),
+    ),
+    (
+        "life recharges instead of energy shield",
+        Special::Flags(&[
+            "EnergyShieldRechargeAppliesToLife",
+            "NoEnergyShieldRecharge",
+        ]),
+    ),
+    (
+        "life recharges",
+        Special::Flags(&["EnergyShieldRechargeAppliesToLife"]),
     ),
     (
         "cannot have energy shield",
@@ -406,6 +429,7 @@ pub(super) fn parse_extra_special(lower: &str) -> Option<ParseResult> {
     super::defence::parse_bloodbarrier(lower)
         .or_else(|| super::defence::parse_taken_as(lower))
         .or_else(|| super::tables::ignite_sources::parse_presence_ignite(lower))
+        .or_else(|| wither::parse_wither(lower))
         .or_else(|| extra::parse_real_build_line(lower))
 }
 

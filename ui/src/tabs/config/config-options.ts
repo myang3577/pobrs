@@ -167,6 +167,16 @@ const CONFIG_OPTIONS: readonly ConfigOption[] = [
   ]),
   intOpt("Player", BOTH_GAMES, ["conditionStationary", "Seconds Stationary"]),
   boolOpt("Player", BOTH_GAMES, ["conditionMoving", "Are you always moving?"]),
+  // Energy of meta skills
+  intOpt("Player", POE2_ONLY, ["monsterPower", "Monster Power"]),
+  {
+    games: POE2_ONLY,
+    group: "Player",
+    kind: "number",
+    label: "Charm Charges used per second",
+    min: NON_NEGATIVE,
+    name: "multiplierCharmChargesUsedPerSecond",
+  },
   // Misc (signed integer)
   signedIntOpt("Misc", BOTH_GAMES, ["resistancePenalty", "Resistance penalty"]),
 ];

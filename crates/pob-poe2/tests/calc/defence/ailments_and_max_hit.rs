@@ -84,12 +84,20 @@ fn ailment_roll_average_shifts_toward_max_when_overstacked() -> Result<(), Strin
             { "key": "ailment_dur_inc", "value": 150.0 }
         ]),
     )]);
-    // Hit avg 200 -> 40% ignite, dur 10s -> 4.0 stacks -> roll_avg = 4/5 = 0.8 -> 260 -> 52 DPS.
+    // Hit avg 200 -> 40% Flammability per hit, and 8 hits in 8s -> 100% ignite.
+    // Dur 10s -> 10 stacks -> roll_avg = 10/11 -> 281.8 -> 56.4 DPS.
     let cfg = r#"<Input name="enemyFireResist" number="0"/><Input name="enemyArmour" number="0"/>"#;
     let out = eval_simple(&skills, &gem_slot("WideIgnite", false), cfg)?;
-    assert_eq!(out.number("IgniteRollAverage"), Some(80.0));
+    let roll_average = out.number("IgniteRollAverage").ok_or("no roll average")?;
+    assert!(
+        (roll_average - 1000.0 / 11.0).abs() < 1e-6,
+        "{roll_average}"
+    );
     let ignite_dps = out.number("IgniteDPS").ok_or("no IgniteDPS")?;
-    assert!((ignite_dps - 52.0).abs() < 1e-6, "ignite_dps={ignite_dps}");
+    assert!(
+        (ignite_dps - 620.0 / 11.0).abs() < 1e-6,
+        "ignite_dps={ignite_dps}"
+    );
     Ok(())
 }
 

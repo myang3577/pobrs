@@ -72,6 +72,21 @@ describe("power candidate paths", () => {
     expect(powerCandidatePaths({ ...request, weaponSet: 0 })).toStrictEqual([]);
   });
 
+  it("does not cross an unallocated keystone in Set 1", () => {
+    // 1 (start) - 2 (keystone) - 3 (notable).
+    const graph = tree(
+      [node(1, "start"), node(2, "keystone"), node(3, "notable")],
+      [
+        [1, 2],
+        [2, 3],
+      ],
+    );
+    const request = mainRequest(graph);
+
+    expect(powerCandidatePaths({ ...request, weaponSet: 1 })).toStrictEqual([[2]]);
+    expect(powerCandidatePaths(request)).toStrictEqual([[2], [2, 3]]);
+  });
+
   it("keeps the nearest candidates up to the candidate limit", () => {
     // 1 (start) - 2 - 3 (notable), and 256 notables next to the start.
     const near = range(1000, 256);

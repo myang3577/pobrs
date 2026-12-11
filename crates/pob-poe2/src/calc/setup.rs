@@ -82,7 +82,7 @@ pub(super) struct Env<'a> {
     /// The enabled warcries that exert the attacks of the main skill.
     pub warcries: Warcries,
     /// Highest limit of each minion type that an enabled skill summons.
-    pub minion_limits: BTreeMap<&'static str, f64>,
+    pub minion_limits: BTreeMap<String, f64>,
     /// Messages about unusable input.
     pub warnings: Vec<String>,
     /// Passive tree class id, which selects the unarmed weapon data.
@@ -132,7 +132,7 @@ impl Env<'_> {
 
     /// Adds a parse result, or reports the line when it is not fully read.
     pub(super) fn add_parsed(&mut self, result: &ParseResult, line: &str) {
-        if result.is_complete() {
+        if result.unparsed_remainder.is_none() {
             self.db.add_list(&result.mods);
         } else {
             let message = format!("unparsed modifier line: {line}");
@@ -537,12 +537,6 @@ fn seed_base(env: &mut Env, class: Option<&TreeClass>, constants: Option<&GameCo
         ),
         base("MaximumRage", max_rage),
         base("WarcryCastTime", 0.8),
-        base("MaxLifeLeechRate", 20.0),
-        base("MaxManaLeechRate", 20.0),
-        base("MaxEnergyShieldLeechRate", 10.0),
-        base("MaxLifeLeechInstance", 10.0),
-        base("MaxManaLeechInstance", 10.0),
-        base("MaxEnergyShieldLeechInstance", 10.0),
         base(
             "WardRegenPercent",
             constants

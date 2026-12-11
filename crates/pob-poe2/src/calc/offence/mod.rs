@@ -13,10 +13,10 @@ pub(super) use full_dps::skill_setup_and_level;
 mod hands;
 mod hit;
 mod mechanics;
-mod non_damaging;
 mod outputs;
 mod skill_cfg;
 mod skill_stats;
+mod triggers;
 
 use pob_core::breakdown::StatBreakdown;
 use pob_core::build_xml::{BuildDocument, GemSpec};
@@ -34,9 +34,10 @@ use self::extra::{
 };
 use self::full_dps::compute_full_dps;
 use self::hands::{CombinedHandStats, HandResult, PassContext};
-use self::hit::evaluate::{SkillEvaluationOutput, evaluate_skill};
+use self::hit::evaluate::{SkillEvaluation, evaluate_skill};
 use self::mechanics::{apply_crossbow_ammo_mods, build_enemy, unarmed_weapon};
 use self::skill_cfg::{is_ranged_weapon, resolve_skill_flags, skill_cfg};
+use self::triggers::TriggerContext;
 use super::items::Weapon;
 use super::output::CalcOutput;
 use super::setup::Env;
@@ -82,13 +83,22 @@ fn prepare_skill_setup<'a>(
     };
     let mut setup = skill::build(main, data, constants, level_bonus, env.gemling_quality());
     if setup.skill_flags.contains("totem") {
-        let totem = skill::totems::totem_monster(main, data, constants, &base_db, level_bonus);
+        let totem = skill::totems::totem_monster(
+            main,
+            data,
+            constants,
+            &base_db,
+            level_bonus,
+            env.gemling_quality(),
+        );
+        setup.mods.extend(totem.limit);
         setup.data.insert("totemLevel".to_owned(), totem.level);
         setup
             .data
             .insert("totemLifeMult".to_owned(), totem.life_mult);
     }
     setup.apply_scalars(&base_db);
+    setup.apply_skill_data(&base_db, &base_cfg);
     apply_channel_hit_time(&main.skill.id, &mut setup);
     let _ = setup.stat_set_index;
     base_db.add_list(&setup.mods);
@@ -145,12 +155,18 @@ fn is_trap_or_mine(setup: &SkillSetup) -> bool {
         || setup.types.contains("Mine")
 }
 
+/// Whether a fixed time replaces the use time of the skill, also when it is triggered.
+fn has_fixed_use_time(setup: &SkillSetup) -> bool {
+    ["timeOverride", "fixedCastTime"]
+        .iter()
+        .any(|name| setup.data.get(*name).is_some_and(|v| *v != 0.0))
+}
+
 /// Whether the skill takes its speed from the normal attack or cast time. A fixed time override,
 /// a fixed cast time, and a trigger time or rate replace it (`CalcOffence.lua:2850-2868`).
 fn has_normal_speed(setup: &SkillSetup) -> bool {
     let flag = |name: &str| setup.data.get(name).is_some_and(|v| *v != 0.0);
-    !(flag("timeOverride")
-        || flag("fixedCastTime")
+    !(has_fixed_use_time(setup)
         || flag("triggered") && (flag("triggerTime") || flag("triggerRate")))
 }
 
@@ -325,7 +341,7 @@ pub(super) fn apply_main_skill_hit_conditions(
             env.db.state.set_condition("Channelling", true);
         }
     }
-    if has("hit") && !has("trap") && !has("mine") && !has("totem") {
+    if has("hit") && !has("fakeHit") && !has("trap") && !has("mine") && !has("totem") {
         env.db.state.set_condition("HitRecently", true);
         if has("spell") {
             env.db.state.set_condition("HitSpellRecently", true);
@@ -401,9 +417,9 @@ fn other_life_costs<'a>(
         })
         .filter_map(move |(skill, slot)| {
             let mut scratch = CalcOutput::default();
-            let stats = SkillEvaluationOutput {
+            let stats = SkillEvaluation {
                 stats: Some(&mut scratch),
-                breakdown: None,
+                ..SkillEvaluation::default()
             };
             evaluate_skill(env, &skill, slot, data, constants, action_speed, stats);
             scratch.number("LifeCost")
@@ -421,16 +437,27 @@ pub(super) fn calculate(
     let action_speed = out.number("ActionSpeedMod").unwrap_or(1.0);
     let full_dps_requested = breakdown.as_ref().is_none_or(|b| b.stat_key == "FullDPS");
     if let Some(main) = resolve_main_skill(env, doc, data) {
-        evaluate_skill(
+        let slot = main_group_slot(doc, &main);
+        let trigger = TriggerContext {
             env,
-            &main,
-            main_group_slot(doc, &main),
+            doc,
             data,
             constants,
             action_speed,
-            SkillEvaluationOutput {
+            defence: out,
+        }
+        .resolve(&main, main.gem, slot);
+        evaluate_skill(
+            env,
+            &main,
+            slot,
+            data,
+            constants,
+            action_speed,
+            SkillEvaluation {
                 stats: Some(out),
                 breakdown: breakdown.map(|b| (doc, b)),
+                trigger: trigger.as_ref(),
             },
         );
         if env.db.flag(&["EternalLife"], &EvalConfig::default()) {

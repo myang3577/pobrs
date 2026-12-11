@@ -8,9 +8,9 @@ target_tree = "3_30"
 
 [poe2]
 repo = "PathOfBuildingCommunity/PathOfBuilding-PoE2"
-commit = "97b8e1d340ec2a498ac15818885033a1c6370236"
+commit = "b2daddb68760058a2011ce7d49307ce256b8f713"
 target_tree = "0_5"
 
 [parity]
 repo = "myang3577/pobrs-parity"
-commit = "d51f00074292ae959c4f3889984d88e7a7258802"
+commit = "0e2a0e1a74303befecf1ff8352868d5d8db4f9af"

@@ -22,6 +22,16 @@ pub enum PowerStat {
     Es,
     /// Total effective hit pool (`TotalEHP`).
     Ehp,
+    /// Maximum physical hit taken (`PhysicalMaximumHitTaken`).
+    PhysicalMaxHit,
+    /// Maximum lightning hit taken (`LightningMaximumHitTaken`).
+    LightningMaxHit,
+    /// Maximum cold hit taken (`ColdMaximumHitTaken`).
+    ColdMaxHit,
+    /// Maximum fire hit taken (`FireMaximumHitTaken`).
+    FireMaxHit,
+    /// Maximum chaos hit taken (`ChaosMaximumHitTaken`).
+    ChaosMaxHit,
 }
 
 impl PowerStat {
@@ -35,6 +45,11 @@ impl PowerStat {
             Self::Life => "Life",
             Self::Es => "EnergyShield",
             Self::Ehp => "TotalEHP",
+            Self::PhysicalMaxHit => "PhysicalMaximumHitTaken",
+            Self::LightningMaxHit => "LightningMaximumHitTaken",
+            Self::ColdMaxHit => "ColdMaximumHitTaken",
+            Self::FireMaxHit => "FireMaximumHitTaken",
+            Self::ChaosMaxHit => "ChaosMaximumHitTaken",
         }
     }
 
@@ -46,6 +61,11 @@ impl PowerStat {
         Self::Life,
         Self::Es,
         Self::Ehp,
+        Self::PhysicalMaxHit,
+        Self::LightningMaxHit,
+        Self::ColdMaxHit,
+        Self::FireMaxHit,
+        Self::ChaosMaxHit,
     ];
 
     /// Position of the stat in `PowerStat::ALL`.
@@ -57,6 +77,11 @@ impl PowerStat {
             Self::Life => 3,
             Self::Es => 4,
             Self::Ehp => 5,
+            Self::PhysicalMaxHit => 6,
+            Self::LightningMaxHit => 7,
+            Self::ColdMaxHit => 8,
+            Self::FireMaxHit => 9,
+            Self::ChaosMaxHit => 10,
         }
     }
 
@@ -93,7 +118,7 @@ pub(super) fn normalize_zero(value: f64) -> f64 {
 }
 
 /// Number of stats in `PowerStat::ALL`.
-const POWER_STAT_COUNT: usize = 6;
+const POWER_STAT_COUNT: usize = 11;
 
 /// Finite value of each stat, in `PowerStat::ALL` order.
 pub(super) type PowerValues = [Option<f64>; POWER_STAT_COUNT];

@@ -129,6 +129,7 @@ const PROPERTY_KEYS = new Set([
 // Lines that PoB keeps in the item text but the game does not show.
 const HIDDEN_KEYS = new Set([
   "ArmourBasePercentile",
+  "Base Type Id",
   "Base Variant",
   "Cluster Jewel Node Count",
   "Cluster Jewel Skill",

@@ -10,7 +10,7 @@ use super::affix_match::{
 use super::affix_pool::{
     affix_spawn_weight, allowed_sources_for_base, effective_item_tags, rollable_affix_candidates,
 };
-use super::identity::resolve_base;
+use super::identity::resolve_item_base;
 use super::text::CraftText;
 use super::{ItemCraftPatch, TaggedModLine, invalid};
 use crate::{AppError, AppState};
@@ -113,12 +113,13 @@ impl AppState {
             let tag = resolved_tag(affix, request.tag.as_deref())?;
 
             let mut editor = CraftText::new(game, raw, Some(data));
-            let base = resolve_base(&editor.properties.base_name, data).ok_or_else(|| {
-                invalid(format!(
-                    "unknown base item '{}' for affix application",
-                    editor.properties.base_name
-                ))
-            })?;
+            let base = resolve_item_base(game, &raw.text, &editor.properties.base_name, data)
+                .ok_or_else(|| {
+                    invalid(format!(
+                        "unknown base item '{}' for affix application",
+                        editor.properties.base_name
+                    ))
+                })?;
             let sources = allowed_sources_for_base(game, base);
             let tags = effective_item_tags(game, base, &editor.properties, &raw.text, data);
             if !sources.contains(&affix.source)

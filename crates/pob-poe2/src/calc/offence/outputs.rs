@@ -2,6 +2,7 @@
 
 use pob_core::mod_db::{ModDB, ModStore, ModType};
 
+use super::triggers::trigger_rate;
 use super::{
     CombinedHandStats, HandResult, burst, costs, extra, hit::stats as hit_stats, skill_stats,
 };
@@ -29,7 +30,7 @@ fn record_hand_outputs(
     db: &ModDB<'_>,
     passes: &[HandResult],
     comb: &CombinedHandStats,
-    is_attack: bool,
+    uses_cast_time: bool,
 ) {
     o.set("HitChance", comb.hit_chance);
     o.set("AccuracyHitChance", comb.acc_hit_chance);
@@ -56,7 +57,7 @@ fn record_hand_outputs(
         "Accuracy",
         db.combine(&["Accuracy"], &passes[0].cfg).floor().max(0.0),
     );
-    if !is_attack {
+    if uses_cast_time {
         o.set("CastRate", comb.cast_rate);
     }
     o.set("CritChance", comb.crit_chance);
@@ -131,6 +132,22 @@ pub(super) struct SkillOutputs<'a> {
     pub show_average: bool,
 }
 
+impl SkillOutputs<'_> {
+    pub(super) fn hit_stats(&self) -> hit_stats::HitStatsInput<'_> {
+        hit_stats::HitStatsInput {
+            env: self.env,
+            db: self.db,
+            setup: self.setup,
+            constants: self.constants,
+            passes: self.passes,
+            comb: self.comb,
+            is_attack: self.is_attack,
+            combines_hits: self.combines_hits,
+            show_average: self.show_average,
+        }
+    }
+}
+
 /// Writes every output of the main skill that comes before the ailment and `DoT` stats.
 /// Gem level and quality of the main skill (`CalcPerform.lua:3652`). Upstream needs a source
 /// gem instance, which the unarmed fallback attack does not have.
@@ -159,7 +176,8 @@ fn record_channel_stats(inp: &SkillOutputs<'_>, o: &mut CalcOutput) {
 pub(super) fn record(inp: &SkillOutputs<'_>, o: &mut CalcOutput) {
     record_gem_stats(inp, o);
     record_channel_stats(inp, o);
-    record_hand_outputs(o, inp.db, inp.passes, inp.comb, inp.is_attack);
+    let uses_cast_time = !inp.is_attack && trigger_rate(inp.setup).is_none();
+    record_hand_outputs(o, inp.db, inp.passes, inp.comb, uses_cast_time);
     record_cooldown_uses_and_detonation(inp, o);
     record_burst_and_costs(
         o,
@@ -170,19 +188,7 @@ pub(super) fn record(inp: &SkillOutputs<'_>, o: &mut CalcOutput) {
         inp.comb,
         inp.main.skill.cast_time,
     );
-    hit_stats::record(
-        &hit_stats::HitStatsInput {
-            env: inp.env,
-            db: inp.db,
-            setup: inp.setup,
-            passes: inp.passes,
-            comb: inp.comb,
-            is_attack: inp.is_attack,
-            combines_hits: inp.combines_hits,
-            show_average: inp.show_average,
-        },
-        o,
-    );
+    hit_stats::record(&inp.hit_stats(), o);
     skill_stats::record(inp.env, inp.db, &inp.passes[0].cfg, inp.setup, o);
     inp.passes[0].exerted.record(o);
     extra::record(

@@ -100,7 +100,7 @@ pub struct GameDataBundle {
     #[serde(skip)]
     pub timeless: TimelessLuts,
     #[serde(skip)]
-    base_index: HashMap<String, usize>,
+    base_index: HashMap<String, Vec<usize>>,
     #[serde(skip)]
     gem_name_index: HashMap<String, usize>,
     #[serde(skip)]
@@ -121,6 +121,24 @@ fn index_unique<'a>(
         if index.insert(key.to_owned(), position).is_some() {
             return Err(format!("duplicate {kind} {key}"));
         }
+    }
+    Ok(index)
+}
+
+/// Maps each base name to the positions of its bases, with the default base first. Returns an error
+/// when two bases share the name and the id, or share only the name in `PoE 1`.
+fn index_bases(game: Game, bases: &[BaseItemDef]) -> Result<HashMap<String, Vec<usize>>, String> {
+    let mut index: HashMap<String, Vec<usize>> = HashMap::with_capacity(bases.len());
+    for (position, base) in bases.iter().enumerate() {
+        let same_name = index.entry(base.name.clone()).or_default();
+        if same_name
+            .iter()
+            .any(|&other| game == Game::Poe1 || bases[other].base_id == base.base_id)
+        {
+            return Err(format!("duplicate base item {}", base.name));
+        }
+        let at = same_name.partition_point(|&other| bases[other].is_default_over(base));
+        same_name.insert(at, position);
     }
     Ok(index)
 }
@@ -164,7 +182,7 @@ impl TryFrom<RawGameDataBundle> for GameDataBundle {
     type Error = String;
 
     fn try_from(raw: RawGameDataBundle) -> Result<Self, Self::Error> {
-        let base_index = index_unique("base item", raw.bases.iter().map(|b| b.name.as_str()))?;
+        let base_index = index_bases(raw.game, &raw.bases)?;
         let gem_id_index = index_unique("gem id", raw.gems.iter().map(|g| g.id.as_str()))?;
         let skill_index = index_unique("skill id", raw.skills.iter().map(|s| s.id.as_str()))?;
         let affix_index = index_unique(
@@ -202,8 +220,8 @@ impl GameDataBundle {
     ///
     /// # Errors
     ///
-    /// Returns a message if the file cannot be read, is not valid bundle JSON, has duplicate base
-    /// names, gem ids, or skill ids, has a skill without stat sets or with duplicate levels, or
+    /// Returns a message if the file cannot be read, is not valid bundle JSON, has duplicate
+    /// bases, gem ids, or skill ids, has a skill without stat sets or with duplicate levels, or
     /// has a gem that grants an unknown skill.
     pub fn from_path(path: &Path) -> Result<Self, String> {
         let bytes =
@@ -282,10 +300,29 @@ impl GameDataBundle {
             .abyss_lookup(&self.timeless_index, jewel_type, seed, socket, path)
     }
 
-    /// Returns the base item with the given name.
+    /// Returns the bases with the given name, with the default base first.
+    pub fn bases_by_name(&self, name: &str) -> impl Iterator<Item = &BaseItemDef> {
+        self.base_index
+            .get(name)
+            .into_iter()
+            .flatten()
+            .filter_map(|&i| self.bases.get(i))
+    }
+
+    /// Returns the default base item with the given name.
     #[must_use]
     pub fn base_by_name(&self, name: &str) -> Option<&BaseItemDef> {
-        self.base_index.get(name).and_then(|&i| self.bases.get(i))
+        self.bases_by_name(name).next()
+    }
+
+    /// Returns the longest base name that `text` contains.
+    #[must_use]
+    pub fn longest_base_name_in(&self, text: &str) -> Option<&str> {
+        self.bases
+            .iter()
+            .map(|base| base.name.as_str())
+            .filter(|name| text.contains(name))
+            .max_by_key(|name| name.len())
     }
 
     /// Returns the gem with the given display name.

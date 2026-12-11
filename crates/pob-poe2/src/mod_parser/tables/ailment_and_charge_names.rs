@@ -1,7 +1,7 @@
 //! Name phrases of the magnitude and duration of ailments (`ModParser.lua:790`, `810`,
 //! `818-851`), and of flask and charm charges (`ModParser.lua:946-964`).
 
-use super::tables::NameEntry;
+use super::NameEntry;
 use pob_core::mod_db::{KeywordFlags, ModFlags};
 
 const fn names(names: &'static [&'static str]) -> NameEntry {
@@ -11,6 +11,15 @@ const fn names(names: &'static [&'static str]) -> NameEntry {
         keyword_flags: KeywordFlags::NONE,
     }
 }
+
+/// `AilmentMagnitude` of the ailments that deal damage.
+const DAMAGING_MAGNITUDE: NameEntry = NameEntry {
+    names: &["AilmentMagnitude"],
+    flags: ModFlags::NONE,
+    keyword_flags: KeywordFlags::from_bits(
+        KeywordFlags::POISON.bits() | KeywordFlags::BLEED.bits() | KeywordFlags::IGNITE.bits(),
+    ),
+};
 
 const SHOCK: &[&str] = &["EnemyShockMagnitude"];
 const CHILL: &[&str] = &["EnemyChillMagnitude"];
@@ -25,7 +34,7 @@ const FREEZE_CHANCE: &[&str] = &["EnemyFreezeChance"];
 const IGNITE_CHANCE: &[&str] = &["EnemyIgniteChance"];
 
 /// Magnitude and duration phrases. The lines for the enemy apply to the enemy you hit.
-pub(super) static AILMENT_NAMES: &[(&str, NameEntry)] = &[
+pub(in crate::mod_parser) static AILMENT_NAMES: &[(&str, NameEntry)] = &[
     ("shock duration", names(&["EnemyShockDuration"])),
     (
         "duration of shocks you inflict",
@@ -93,6 +102,11 @@ pub(super) static AILMENT_NAMES: &[(&str, NameEntry)] = &[
     ("effect of lightning ailments", names(SHOCK)),
     ("magnitude of chill", names(CHILL)),
     ("magnitude of chill you inflict", names(CHILL)),
+    ("magnitude of damaging ailments", DAMAGING_MAGNITUDE),
+    (
+        "magnitude of damaging ailments you inflict",
+        DAMAGING_MAGNITUDE,
+    ),
     ("chill effect", names(CHILL)),
     ("effect of cold ailments", names(CHILL)),
     ("effect of non-damaging ailments", names(NON_DAMAGING)),
@@ -107,7 +121,7 @@ pub(super) static AILMENT_NAMES: &[(&str, NameEntry)] = &[
 ];
 
 /// Charge phrases. "charges gained" must stay apart from the maximum "charges".
-pub(super) static FLASK_CHARGE_NAMES: &[(&str, NameEntry)] = &[
+pub(in crate::mod_parser) static FLASK_CHARGE_NAMES: &[(&str, NameEntry)] = &[
     ("charges", names(&["FlaskCharges"])),
     ("extra charges", names(&["FlaskCharges"])),
     ("maximum charges", names(&["FlaskCharges"])),

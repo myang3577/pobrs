@@ -2,7 +2,10 @@
 
 use std::collections::BTreeSet;
 
+use crate::calc::items::Weapon;
 use crate::calc::setup::Env;
+use crate::calc::skill::SkillSetup;
+use pob_data_gen::game_data::SkillLevelDef;
 
 /// Weapon types of the skills that accept every martial weapon (no unarmed, wand, or sceptre).
 const MARTIAL: &[&str] = &[
@@ -80,4 +83,50 @@ pub(in crate::calc::offence) fn weapon_disabled(
     };
     let kind = env.gear.weapon.as_ref().map_or("None", |w| w.kind.as_str());
     !allowed.contains(&kind)
+}
+
+/// Attack rate of a shield attack without a level `attackTime`.
+const DEFAULT_SHIELD_ATTACK_RATE: f64 = 1.2;
+
+pub(in crate::calc::offence) fn shield_weapon(
+    setup: &SkillSetup,
+    level_def: Option<&SkillLevelDef>,
+    skill_crit_chance: Option<f64>,
+) -> Weapon {
+    let damage = ["Physical", "Fire", "Cold", "Lightning", "Chaos"]
+        .into_iter()
+        .map(|kind| {
+            let min = setup
+                .data
+                .get(&format!("setOffHand{kind}Min"))
+                .copied()
+                .unwrap_or(0.0);
+            let max = setup
+                .data
+                .get(&format!("setOffHand{kind}Max"))
+                .copied()
+                .unwrap_or(0.0);
+            (min, max)
+        })
+        .collect();
+    let crit_chance = setup
+        .data
+        .get("setOffHandBaseCritChance")
+        .copied()
+        .or_else(|| setup.data.get("CritChance").copied())
+        .or(skill_crit_chance)
+        .unwrap_or(0.0);
+    let attack_rate = level_def
+        .and_then(|l| l.attack_time)
+        .filter(|ms| *ms > 0.0)
+        .map_or(DEFAULT_SHIELD_ATTACK_RATE, |ms| 1000.0 / ms);
+    Weapon {
+        kind: "None".to_owned(),
+        damage,
+        crit_chance,
+        attack_rate,
+        range: 0.0,
+        reload_time: None,
+        accuracy: 0.0,
+    }
 }

@@ -115,7 +115,7 @@ function ItemCraftWorkbench({
               currentBase={craftState.base_name}
               disabled={disabled}
               listBaseItems={listBaseItems}
-              onSelectBase={async (baseName) => applyPatch({ base_name: baseName })}
+              onSelectBase={applyPatch}
             />
           )}
           {craftState.can_anoint && (

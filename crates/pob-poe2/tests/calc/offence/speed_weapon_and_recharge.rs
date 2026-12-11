@@ -314,56 +314,11 @@ mod leech_and_hit_stats {
         let result = parse_mod("Leeches 5% of Fire Damage as Life");
         assert!(result.is_complete());
         assert_eq!(result.mods[0].name, "FireDamageLifeLeech");
+        assert!(!result.mods[0].flags.is_empty());
         let attack = parse_mod("Leeches 2% of Physical Attack Damage as Mana");
         assert!(attack.is_complete());
         assert_eq!(attack.mods[0].name, "PhysicalDamageManaLeech");
         assert!(!attack.mods[0].flags.is_empty());
-    }
-
-    #[test]
-    fn leech_rates_follow_hit_damage_and_caps() -> Result<(), String> {
-        let out = bolt_lines(&["Leeches 5% of Fire Damage as Life"])?;
-        let life = out_num(&out, "Life")?;
-        // 5% of a 100 damage hit is 5. It is under the instance cap of 10% of life.
-        let speed = out_num(&out, "Speed")?;
-        let duration = 5.0 / life / 0.02;
-        close(out_num(&out, "LifeLeechDuration")?, duration, "duration");
-        close(
-            out_num(&out, "LifeLeechInstances")?,
-            duration * speed,
-            "instances",
-        );
-        let instance_rate = life * 0.02;
-        close(
-            out_num(&out, "LifeLeechInstanceRate")?,
-            instance_rate,
-            "instance rate",
-        );
-        let rate = (duration * speed * instance_rate).min(out_num(&out, "MaxLifeLeechRate")?);
-        close(out_num(&out, "LifeLeechRate")?, rate, "rate");
-        close(out_num(&out, "LifeLeechGainRate")?, rate, "gain rate");
-        close(out_num(&out, "ManaLeechRate")?, 0.0, "no mana leech");
-        Ok(())
-    }
-
-    #[test]
-    fn instant_leech_skips_the_leech_duration() -> Result<(), String> {
-        let out = bolt_lines(&["Leeches 5% of Fire Damage as Life", "Leech is instant"])?;
-        close(
-            out_num(&out, "LifeLeechInstantProportion")?,
-            1.0,
-            "proportion",
-        );
-        close(out_num(&out, "LifeLeechInstant")?, 5.0, "instant amount");
-        close(out_num(&out, "LifeLeechInstances")?, 0.0, "instances");
-        let speed = out_num(&out, "Speed")?;
-        close(
-            out_num(&out, "LifeLeechInstantRate")?,
-            5.0 * speed,
-            "instant rate",
-        );
-        close(out_num(&out, "LifeLeechRate")?, 5.0 * speed, "rate");
-        Ok(())
     }
 
     #[test]

@@ -136,6 +136,10 @@ pub struct Item {
     pub name: String,
     /// Base type name. `None` for a magic item, whose base needs game data.
     pub base_name: Option<String>,
+    /// Upstream id of the base, from a `Base Type Id:` line.
+    pub base_id: Option<String>,
+    /// Upstream base ids by base variant id, from `Base Type Id: <variant>=<id>` lines.
+    pub variant_base_ids: BTreeMap<u32, String>,
     /// Text after `Item Class:`.
     pub item_class: Option<String>,
     /// Quality in percent.
@@ -207,6 +211,16 @@ impl Item {
     #[must_use]
     pub fn is(&self, state: ItemState) -> bool {
         self.states.contains(&state)
+    }
+
+    /// Returns the base id that the item text names, for a base name that several bases share.
+    #[must_use]
+    pub fn saved_base_id(&self) -> Option<&str> {
+        self.base_id.as_deref().or_else(|| {
+            self.selected_base
+                .and_then(|variant| self.variant_base_ids.get(&variant))
+                .map(String::as_str)
+        })
     }
 
     /// Returns the lines that the selected variant shows. The order is enchant, rune,

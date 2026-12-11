@@ -276,7 +276,8 @@ mod tests {
         assert_eq!(next_stat(PowerStat::FullDps), PowerStat::Life);
         assert_eq!(next_stat(PowerStat::Life), PowerStat::Es);
         assert_eq!(next_stat(PowerStat::Es), PowerStat::Ehp);
-        assert_eq!(next_stat(PowerStat::Ehp), PowerStat::Dps);
+        assert_eq!(next_stat(PowerStat::Ehp), PowerStat::PhysicalMaxHit);
+        assert_eq!(next_stat(PowerStat::ChaosMaxHit), PowerStat::Dps);
     }
 
     #[test]

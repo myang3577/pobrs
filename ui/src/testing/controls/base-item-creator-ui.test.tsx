@@ -6,12 +6,13 @@
 
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 
-import type { BaseItemOption, IpcClient } from "../../backend/types";
 import { POE1_XML, currentBuild, importBuild, loadData, openTab, renderApp } from "../test-support";
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, screen, within } from "@testing-library/react";
+import type { IpcClient } from "../../backend/types";
 import { itemTemplate } from "../../tabs/items/base-picker/base-items";
 import { mockBaseItems } from "../../backend/mock-build/base-items";
+import { ringBase } from "../../tabs/items/base-picker/base-item-fixture";
 
 function bases(): HTMLElement {
   return screen.getByRole("list", { name: "Base items" });
@@ -121,13 +122,7 @@ describe("base item creator", () => {
 });
 
 describe("item template", () => {
-  const ring: BaseItemOption = {
-    default_slot: "Ring 1",
-    item_type: "Ring",
-    name: "Steel Ring",
-    req_level: 1,
-    sub_type: null,
-  };
+  const ring = ringBase("Steel Ring");
 
   it.each([
     ["Rare", "Rarity: RARE\nNew Item\nSteel Ring\nQuality: 20"],
@@ -135,6 +130,12 @@ describe("item template", () => {
     ["Normal", "Rarity: NORMAL\nSteel Ring\nQuality: 20"],
   ] as const)("writes a %s item", (rarity, text) => {
     expect(itemTemplate(ring, rarity)).toBe(text);
+  });
+
+  it("names the base id of a base that shares its name", () => {
+    expect(itemTemplate({ ...ring, base_type_id: "Rings/Steel2" }, "Normal")).toBe(
+      "Rarity: NORMAL\nSteel Ring\nBase Type Id: Rings/Steel2\nQuality: 20",
+    );
   });
 
   it("leaves out quality for items without a slot", () => {

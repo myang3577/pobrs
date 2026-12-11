@@ -1,6 +1,6 @@
 //! Base item and unique item lists for the item creator.
 
-use pob_data_gen::game_data::{BaseItemDef, RuneDef, RuneSlotMods, UniqueItemDef};
+use pob_data_gen::game_data::{BaseItemDef, GameDataBundle, RuneDef, RuneSlotMods, UniqueItemDef};
 use serde::{Deserialize, Serialize};
 
 use super::AppState;
@@ -11,6 +11,11 @@ use pob_core::Game;
 pub struct BaseItemOption {
     /// Base name, for example `Steel Ring`.
     pub name: String,
+    /// Name to show. It is unique: `Shrine Sceptre (Purity of Fire)` when several bases share
+    /// the name.
+    pub label: String,
+    /// Upstream id of a base that shares its name with another base.
+    pub base_type_id: Option<String>,
     /// Item class, for example `Ring` or `One Handed Sword`.
     pub item_type: String,
     /// Item sub type, for example `Armour`.
@@ -83,10 +88,54 @@ fn default_slot(item_type: &str) -> Option<&'static str> {
     Some(slot)
 }
 
+/// Returns text that tells `base` apart from the other `visible` bases with its name: an implicit
+/// line, the required level, or the position in `same_name`.
+fn distinction(
+    base: &BaseItemDef,
+    visible: &[&&BaseItemDef],
+    same_name: &[&BaseItemDef],
+) -> String {
+    let others = || visible.iter().filter(|other| other.base_id != base.base_id);
+    let implicit = |base: &BaseItemDef, index: usize| {
+        let text = base.implicit.as_deref().unwrap_or_default();
+        text.lines().nth(index).map(str::to_owned)
+    };
+    let own_line = base
+        .implicit
+        .iter()
+        .flat_map(|text| text.lines())
+        .enumerate()
+        .find(|&(index, line)| {
+            others().all(|other| implicit(other, index).as_deref() != Some(line))
+        });
+    if let Some((_, line)) = own_line {
+        let skill = line
+            .strip_prefix("Grants Skill: Level (")
+            .and_then(|rest| rest.split_once(") "));
+        return skill.map_or(line, |(_, name)| name).to_owned();
+    }
+    if others().all(|other| other.req_level != base.req_level) {
+        return format!("Level {}", base.req_level.max(1));
+    }
+    let position = same_name
+        .iter()
+        .position(|other| other.base_id == base.base_id);
+    format!("#{}", position.map_or(1, |index| index + 1))
+}
+
 impl BaseItemOption {
-    fn from_def(def: &BaseItemDef) -> Self {
+    fn from_def(def: &BaseItemDef, data: &GameDataBundle) -> Self {
+        let same_name: Vec<_> = data.bases_by_name(&def.name).collect();
+        let visible: Vec<_> = same_name.iter().filter(|base| !base.hidden).collect();
+        let label = if visible.len() > 1 {
+            format!("{} ({})", def.name, distinction(def, &visible, &same_name))
+        } else {
+            def.name.clone()
+        };
         Self {
             name: def.name.clone(),
+            label,
+            base_type_id: def.base_id.clone().filter(|_| same_name.len() > 1),
             item_type: def.item_type.clone(),
             sub_type: def.sub_type.clone(),
             req_level: def.req_level,
@@ -140,10 +189,10 @@ impl AppState {
             .bases
             .iter()
             .filter(|def| !def.hidden)
-            .map(BaseItemOption::from_def)
+            .map(|def| BaseItemOption::from_def(def, &bundle.data))
             .collect();
         options.sort_by(|a, b| {
-            (&a.item_type, a.req_level, &a.name).cmp(&(&b.item_type, b.req_level, &b.name))
+            (&a.item_type, a.req_level, &a.label).cmp(&(&b.item_type, b.req_level, &b.label))
         });
         options
     }
@@ -187,6 +236,7 @@ mod tests {
     use serde_json::json;
 
     use super::*;
+    use crate::GameBundle;
     use crate::tests::bundle;
 
     type TestResult = Result<(), Box<dyn std::error::Error>>;
@@ -227,6 +277,60 @@ mod tests {
                 ("Sapphire", None),
                 ("Coral Ring", Some("Ring 1")),
                 ("Steel Ring", Some("Ring 1")),
+            ]
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn bases_that_share_a_name_get_distinct_labels() -> TestResult {
+        let shared = |id: &str, name: &str, level: u32, implicit: Option<&str>| {
+            let mut value = base(name, "Ring", level);
+            value["base_id"] = json!(id);
+            value["implicit"] = json!(implicit);
+            value
+        };
+        let game_bundle = bundle(Game::Poe2)?;
+        let mut data = serde_json::to_value(&game_bundle.data)?;
+        data["bases"] = json!([
+            shared(
+                "a",
+                "Sceptre",
+                26,
+                Some("Grants Skill: Level (1-20) Purity of Fire")
+            ),
+            shared(
+                "b",
+                "Sceptre",
+                26,
+                Some("Grants Skill: Level (1-20) Purity of Ice")
+            ),
+            shared("c", "Garb", 45, None),
+            shared("d", "Garb", 51, None),
+            shared("e", "Mail", 65, None),
+            shared("f", "Mail", 65, None),
+            shared("g", "Plain", 70, None),
+        ]);
+        let mut state = AppState::default();
+        state.load_bundle(GameBundle {
+            data: serde_json::from_value(data)?,
+            ..game_bundle
+        });
+        let options = state.list_base_items(Game::Poe2);
+        let summary: Vec<_> = options
+            .iter()
+            .map(|o| (o.label.as_str(), o.base_type_id.as_deref()))
+            .collect();
+        assert_eq!(
+            summary,
+            [
+                ("Sceptre (Purity of Fire)", Some("a")),
+                ("Sceptre (Purity of Ice)", Some("b")),
+                ("Garb (Level 45)", Some("c")),
+                ("Garb (Level 51)", Some("d")),
+                ("Mail (#1)", Some("e")),
+                ("Mail (#2)", Some("f")),
+                ("Plain", None),
             ]
         );
         Ok(())

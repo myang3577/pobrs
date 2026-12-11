@@ -16,6 +16,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createIpcClient, errorMessage } from "./ipc";
 import type { Mock } from "vitest";
+import { ringBase } from "../tabs/items/base-picker/base-item-fixture";
 
 afterEach(() => {
   Reflect.deleteProperty(globalThis, "__TAURI_INTERNALS__");
@@ -121,9 +122,7 @@ const VALID_TREE = {
   version: "3_30",
 };
 
-const VALID_BASES = [
-  { default_slot: "Ring 1", item_type: "Ring", name: "Steel Ring", req_level: 1, sub_type: null },
-];
+const VALID_BASES = [ringBase("Steel Ring")];
 const VALID_UNIQUES = [
   {
     base_name: "Leather Belt",

@@ -11,7 +11,8 @@ use super::super::skill::{self, MainSkill, SkillSetup};
 use super::dot::SkillSummary;
 use super::extra::minion_actor;
 use super::mechanics::unarmed_weapon;
-use super::{SkillEvaluationOutput, evaluate_skill, prepare_skill_setup};
+use super::triggers::TriggerContext;
+use super::{SkillEvaluation, evaluate_skill, prepare_skill_setup};
 
 /// Setup and effective level of an active skill, as [`compute_full_dps`] evaluates it.
 pub(in crate::calc) fn skill_setup_and_level(
@@ -95,10 +96,14 @@ pub(super) fn compute_full_dps(
         ..FullDpsTotals::default()
     };
     let evaluation = GroupEvaluation {
-        env,
-        data,
-        constants,
-        action_speed,
+        triggers: TriggerContext {
+            env,
+            doc,
+            data,
+            constants,
+            action_speed,
+            defence: out,
+        },
     };
     for (index, (group, active)) in skill::groups_with_activity(doc).enumerate() {
         if active && group.include_in_full_dps {
@@ -109,27 +114,35 @@ pub(super) fn compute_full_dps(
 }
 
 struct GroupEvaluation<'a> {
-    env: &'a Env<'a>,
-    data: &'a GameDataBundle,
-    constants: Option<&'a GameConstantsBundle>,
-    action_speed: f64,
+    triggers: TriggerContext<'a>,
 }
 
 impl GroupEvaluation<'_> {
-    fn evaluate(&self, main: &MainSkill<'_>, slot: Option<&str>) -> (SkillSummary, u32) {
+    /// Evaluates a skill that `gem` grants.
+    fn evaluate(
+        &self,
+        main: &MainSkill<'_>,
+        gem: Option<&GemSpec>,
+        slot: Option<&str>,
+    ) -> (SkillSummary, u32) {
+        let ctx = &self.triggers;
+        let trigger = ctx.resolve(main, gem, slot);
         evaluate_skill(
-            self.env,
+            ctx.env,
             main,
             slot,
-            self.data,
-            self.constants,
-            self.action_speed,
-            SkillEvaluationOutput::default(),
+            ctx.data,
+            ctx.constants,
+            ctx.action_speed,
+            SkillEvaluation {
+                trigger: trigger.as_ref(),
+                ..SkillEvaluation::default()
+            },
         )
     }
 
     fn add_group(&self, totals: &mut FullDpsTotals, index: usize, group: &SkillGroup) {
-        let mut skills = skill::group_active_skills(group, self.data).peekable();
+        let mut skills = skill::group_active_skills(group, self.triggers.data).peekable();
         let Some(first) = skills.peek() else {
             return;
         };
@@ -143,9 +156,9 @@ impl GroupEvaluation<'_> {
         };
         let mut seen_granted: Vec<(&GemSpec, &str)> = Vec::new();
         for entry in skills {
-            let (summary, level) = self.evaluate(&entry, slot);
+            let (summary, level) = self.evaluate(&entry, entry.gem, slot);
             totals.add(row_for(&entry, entry.gem), &summary);
-            for granted in granted_skills(&entry, level, self.data) {
+            for granted in granted_skills(&entry, level, self.triggers.data) {
                 let id = granted.main.skill.id.as_str();
                 if seen_granted
                     .iter()
@@ -154,18 +167,24 @@ impl GroupEvaluation<'_> {
                     continue;
                 }
                 seen_granted.push((granted.support_gem, id));
-                if let Some(summary) = self.granted_summary(&granted.main, slot) {
+                if let Some(summary) = self.granted_summary(&granted, slot) {
                     totals.add(row_for(&granted.main, Some(granted.support_gem)), &summary);
                 }
             }
         }
     }
 
-    fn granted_summary(&self, main: &MainSkill<'_>, slot: Option<&str>) -> Option<SkillSummary> {
+    fn granted_summary(
+        &self,
+        granted: &GrantedSkill<'_>,
+        slot: Option<&str>,
+    ) -> Option<SkillSummary> {
+        let main = &granted.main;
         if !main.skill.minion_list.is_empty() {
-            return minion_summary(self.env, main, slot, self.data, self.constants);
+            let ctx = &self.triggers;
+            return minion_summary(ctx.env, main, slot, ctx.data, ctx.constants);
         }
-        let (summary, _) = self.evaluate(main, slot);
+        let (summary, _) = self.evaluate(main, Some(granted.support_gem), slot);
         if main.skill.id.starts_with("TriggeredCorruptingCry") {
             return Some(SkillSummary {
                 corrupting_blood_dps: summary.corrupting_blood_dps,
@@ -209,7 +228,7 @@ fn minion_summary(
         data,
         Some(constants),
         1.0,
-        SkillEvaluationOutput::default(),
+        SkillEvaluation::default(),
     );
     // Upstream adds minion `TotalDot` with `dotScale = 1` (`Calcs.lua:372`).
     summary.dot_can_stack = false;

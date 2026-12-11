@@ -320,6 +320,46 @@ pub(super) struct HitPass {
     pub can_deal: [bool; 5],
 }
 
+/// Mitigated damage of one type in one hit.
+#[derive(Debug, Clone, Copy, Default)]
+pub(super) struct MitigatedDamage {
+    pub min: f64,
+    pub max: f64,
+    pub average: f64,
+}
+
+impl HitPass {
+    /// Mitigated damage of one type in a non-crit hit.
+    pub(super) fn mitigated_hit(&self, index: usize) -> MitigatedDamage {
+        let mult = self.normal_mult[index];
+        MitigatedDamage {
+            min: self.stored_hit_min[index] * mult,
+            max: self.stored_hit_max[index] * mult,
+            average: self.stored_hit_avg[index] * mult,
+        }
+    }
+
+    /// Mitigated damage of one type in a crit hit.
+    pub(super) fn mitigated_crit(&self, index: usize) -> MitigatedDamage {
+        let mult = self.crit_mult[index];
+        MitigatedDamage {
+            min: self.stored_crit_min[index] * mult,
+            max: self.stored_crit_max[index] * mult,
+            average: self.stored_crit_avg[index] * mult,
+        }
+    }
+
+    /// Enemy mitigation of a damage type on a hit that is not critical (`EffMult`). A type without
+    /// damage has none.
+    pub(super) fn effective_mult(&self, index: usize) -> f64 {
+        if self.stored_hit_avg[index] == 0.0 {
+            1.0
+        } else {
+            self.normal_mult[index]
+        }
+    }
+}
+
 /// Modifier names of a damage type: `Damage`, `<Type>Damage`, and `ElementalDamage`.
 pub(super) fn damage_names(index: usize) -> Vec<String> {
     let mut names = vec!["Damage".to_owned(), format!("{}Damage", TYPES[index])];

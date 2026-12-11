@@ -4,13 +4,14 @@
 //! Special lines, skill names, per-stat tags, and most conditions are not ported yet. A line the
 //! parser cannot fully read returns the unread text in [`ParseResult::unparsed_remainder`].
 
-mod ailment_and_charge_names;
 mod cache;
 mod condition_tables;
 mod cost;
 mod defence;
 mod forms;
 mod gem_level;
+mod leech;
+mod meta_skills;
 mod on_kill;
 mod projectiles;
 mod scan;
@@ -23,7 +24,6 @@ use pob_core::mod_db::{
     KeywordFlags, Mod, ModFlags, ModTag, ModType, PerStatTag, StatThresholdTag,
 };
 
-use ailment_and_charge_names::{AILMENT_NAMES, FLASK_CHARGE_NAMES};
 pub use cache::parse_shared;
 use condition_tables::{CONDITIONS, ENEMY_CONDITIONS};
 use forms::{Form, Parsed, parse_form, parse_minion_prefix};
@@ -31,6 +31,7 @@ use gem_level::parse_gem_level_line;
 pub(crate) use gem_level::with_gem_types;
 use scan::{scan, scan_tables, squash};
 use special::parse_special_line;
+use tables::ailment_and_charge_names::{AILMENT_NAMES, FLASK_CHARGE_NAMES};
 use tables::{KEYSTONES, KEYWORDS, NAMES, NameEntry, PER_STAT, SLOTS, WEAPON_MOD_FLAGS};
 
 /// Result of parsing one modifier line.
@@ -173,7 +174,9 @@ fn parse_special(lower: &str) -> Option<ParseResult> {
     if let Some(result) = parse_gem_level_line(lower) {
         return Some(result);
     }
-    if let Some(result) = parse_special_line(lower) {
+    if let Some(result) =
+        meta_skills::parse_meta_skill_wording(lower).or_else(|| parse_special_line(lower))
+    {
         return Some(result);
     }
     if lower == "cannot use charms" {
@@ -448,8 +451,28 @@ fn take_per_stat(line: &str) -> Option<(Vec<ModTag>, String)> {
     ))
 }
 
+/// Reads `per equipped item with a <type> resistance modifier`.
+fn take_per_resist_item(line: &str) -> Option<(ModTag, String)> {
+    let (head, rest) = line.split_once(" per equipped item with a ")?;
+    let (word, tail) = rest.split_once(" resistance modifier")?;
+    let kind = match word {
+        "fire" => "Fire",
+        "cold" => "Cold",
+        "lightning" => "Lightning",
+        "chaos" => "Chaos",
+        _ => return None,
+    };
+    Some((
+        ModTag::multiplier(&format!("{kind}ResistModItem")),
+        format!("{head} {tail}"),
+    ))
+}
+
 /// Reads multiplier-based `per ...` phrases such as `per socketed grand spectrum`.
 fn take_per_multiplier(line: &str) -> Option<(ModTag, String)> {
+    if let Some(found) = take_per_resist_item(line) {
+        return Some(found);
+    }
     for phrase in [" per socketed grand spectrum", " per grand spectrum"] {
         if let Some(start) = line.find(phrase) {
             let tail = line.get(start + phrase.len()..).unwrap_or_default();

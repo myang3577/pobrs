@@ -1,0 +1,66 @@
+//! Breakdown of the critical hit chance.
+
+use pob_core::breakdown::StatBreakdown;
+use pob_poe2::calc::Poe2GameData;
+use serde_json::json;
+
+use crate::breakdown::{TestResult, data_with_skill, required_breakdown, set_skill};
+use crate::common::builders::mapped_skill;
+use crate::{build, tree};
+
+/// Crit chance breakdown of a spell with a 5% base crit chance and 50% increased crit chance.
+fn crit_breakdown(
+    inputs: &str,
+    custom_mods: &str,
+) -> Result<StatBreakdown, Box<dyn std::error::Error>> {
+    let tree = tree()?;
+    let mut skill = mapped_skill(
+        "PracticeSpell",
+        Some(1.0),
+        &["Spell"],
+        &["spell", "hit"],
+        &json!([]),
+        &json!({}),
+    );
+    skill["levels"][0]["crit_chance"] = json!(5.0);
+    let data = data_with_skill(skill)?;
+    let config = format!(
+        r#"{inputs}<Input name="customMods" string="{custom_mods}&#10;50% increased Critical Hit Chance"/>"#
+    );
+    let mut doc = build(1, "1", "", "", &config)?;
+    set_skill(&mut doc, "PracticeSpell", false)?;
+    let input = Poe2GameData {
+        tree: &tree,
+        data: &data,
+        constants: None,
+    };
+    required_breakdown(&doc, &input, "CritChance")
+}
+
+#[test]
+fn critical_chance_uses_the_base_override_before_scaling() -> TestResult {
+    let crit = crit_breakdown("", "Base Critical Hit Chance for Spells is 20%")?;
+    assert_eq!(crit.base_total, 20.0);
+    assert_eq!(crit.inc_total, 50.0);
+    assert_eq!(crit.override_value, None);
+    assert_eq!(crit.final_value, 30.0);
+    assert!(crit.entries.iter().any(|row| row.primary
+        && row.source == "Config:Custom"
+        && row.mod_name == "CritChanceBase"));
+    Ok(())
+}
+
+#[test]
+fn critical_weakness_adds_after_scaling() -> TestResult {
+    let weak = r#"<Input name="conditionEnemyCriticalWeakness" boolean="true"/>"#;
+    let crit = crit_breakdown(weak, "")?;
+    assert_eq!((crit.base_total, crit.inc_total), (5.0, 50.0));
+    assert_eq!(crit.post_scaling_total, 10.0);
+    assert_eq!(crit.final_value, 17.5);
+    assert!(
+        crit.entries
+            .iter()
+            .any(|row| !row.primary && row.source == "Critical Weakness")
+    );
+    Ok(())
+}

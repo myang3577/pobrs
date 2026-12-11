@@ -43,6 +43,11 @@ pub(super) static CONDITIONS: &[(&str, &str, bool)] = &[
     ("while shapeshifted", "Shapeshifted", false),
     ("while channelling", "Channelling", false),
     (
+        "if you haven't dodge rolled recently",
+        "DodgeRolledRecently",
+        true,
+    ),
+    (
         "if you've dodge rolled recently",
         "DodgeRolledRecently",
         false,

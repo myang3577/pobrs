@@ -4,11 +4,11 @@
 // Props carry readonly base item arrays.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import type { BaseItemOption, Game } from "../../../../backend/types";
+import type { BaseItemOption, Game, ItemCraftPatch } from "../../../../backend/types";
+import { baseSwapPatch, filterBases } from "../../base-picker/base-items";
 import { useMemo, useState } from "react";
 import type { JSX } from "react";
 import { PickerNotice } from "../../PickerNotice";
-import { filterBases } from "../../base-picker/base-items";
 import { useGameList } from "../../../use-game-list";
 
 const MAX_BASE_RESULTS = 25;
@@ -19,7 +19,8 @@ interface BaseSwapPickerProps {
   readonly currentBase: string;
   readonly disabled: boolean;
   readonly listBaseItems: (game: Game) => Promise<readonly BaseItemOption[]>;
-  readonly onSelectBase: (baseName: string) => Promise<boolean>;
+  /** Called with the crafting update that swaps the item to the chosen base. */
+  readonly onSelectBase: (patch: ItemCraftPatch) => Promise<boolean>;
 }
 
 /** Searchable base-type swap picker backed by `listBaseItems`. */
@@ -39,8 +40,8 @@ function BaseSwapPicker({
     [bases.items, query],
   );
 
-  async function pickBase(name: string): Promise<void> {
-    if (await onSelectBase(name)) {
+  async function pickBase(base: BaseItemOption): Promise<void> {
+    if (await onSelectBase(baseSwapPatch(base))) {
       setOpen(false);
       setQuery("");
     }
@@ -81,16 +82,16 @@ function BaseSwapPicker({
           {matches.length > 0 && (
             <ul className="craft-picker-list" aria-label="Base swap options">
               {matches.map((base) => (
-                <li key={base.name}>
+                <li key={base.label}>
                   <button
                     type="button"
                     className="craft-picker-option"
-                    disabled={disabled || base.name === currentBase}
+                    disabled={disabled || (base.base_type_id === null && base.name === currentBase)}
                     onClick={() => {
-                      void pickBase(base.name);
+                      void pickBase(base);
                     }}
                   >
-                    <strong>{base.name}</strong>
+                    <strong>{base.label}</strong>
                     <span className="muted"> ({base.item_type})</span>
                   </button>
                 </li>

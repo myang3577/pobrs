@@ -1,11 +1,14 @@
 //! `PoE` 2 damaging and non-damaging ailments (`CalcOffence.lua` upstream).
 
+pub(super) mod non_damaging;
+pub(super) mod threshold;
+
 use pob_core::mod_db::{EvalConfig, KeywordFlags, ModFlags, ModStore, ModType, ModValue};
 
-use super::super::damage::{Enemy, HitPass, TYPES, is_elemental};
-use super::super::setup::Env;
 use super::HandResult;
 use super::hands::ailment_hit_rate;
+use crate::calc::damage::{Enemy, HitPass, TYPES, is_elemental};
+use crate::calc::setup::Env;
 
 /// Default `DoT` DPS cap (`data.misc.DotDpsCap`).
 pub(super) const DOT_DPS_CAP: f64 = 35_791_394.0;
@@ -66,6 +69,8 @@ pub(in crate::calc) struct DamagingAilmentOut {
     pub eff_mult: f64,
     pub magnitude_effect: f64,
     pub can_stack: bool,
+    /// Damage before mitigation of one application (`<Ailment>UnmitigatedDamage`).
+    pub unmitigated_damage: f64,
     pub ground_dps: f64,
     pub base_dps: f64,
     pub effect_mod: f64,
@@ -83,6 +88,8 @@ pub(super) struct AilmentEnv<'a> {
     pub debuff_dur_mult: f64,
     pub is_hit: bool,
     pub ailment_mode_crit: bool,
+    /// Hits per second of the skill before the hit chance (`globalOutput.HitSpeed` or `Speed`).
+    pub hit_speed: f64,
     /// Number of summoned totems when the skill is a totem skill; each totem applies the ailment.
     pub summoned_totems: Option<f64>,
 }
@@ -188,6 +195,7 @@ pub(super) fn buildup_more_and_hit_override(
     )
 }
 
+/// Minimum and maximum hit and crit damage that an ailment scales from, before enemy mitigation.
 pub(super) fn ailment_source_damage(
     db: &dyn ModStore,
     cfg: &EvalConfig,
@@ -211,36 +219,6 @@ pub(super) fn ailment_source_damage(
         }
     }
     (hit_min, hit_max, crit_min, crit_max)
-}
-
-pub(super) fn threshold_ailment_chances(
-    ctx: &AilmentEnv<'_>,
-    cfg: &EvalConfig,
-    hits: &HitPass,
-    ailment: &str,
-    scales_from: [bool; 5],
-    chance_mult: f64,
-) -> (f64, f64) {
-    if !ctx.is_hit || ctx.db.flag(&[&format!("Cannot{ailment}")], cfg) || ctx.enemy_threshold <= 0.0
-    {
-        return (0.0, 0.0);
-    }
-    let (hit_min, hit_max, crit_min, crit_max) =
-        ailment_source_damage(ctx.db, cfg, hits, ailment, scales_from);
-    let hit_avg = f64::midpoint(hit_min, hit_max);
-    let crit_avg = f64::midpoint(crit_min, crit_max);
-    let c_name = format!("Enemy{ailment}Chance");
-    let e_name = format!("Self{ailment}Chance");
-    let base = ctx.db.sum(ModType::Base, &[&c_name, "AilmentChance"], cfg)
-        + ctx.env.enemy_db.sum(ModType::Base, &[&e_name], cfg);
-    let inc = ctx.db.sum(ModType::Inc, &[&c_name, "AilmentChance"], cfg)
-        + ctx.env.enemy_db.sum(ModType::Inc, &[&e_name], cfg);
-    let more =
-        ctx.db.more(&[&c_name, "AilmentChance"], cfg) * ctx.env.enemy_db.more(&[&e_name], cfg);
-    let scale = (1.0 + inc / 100.0) * more;
-    let calc =
-        |avg: f64| ((avg / ctx.enemy_threshold * chance_mult + base) * scale).clamp(0.0, 100.0);
-    (calc(hit_avg), calc(crit_avg))
 }
 
 fn dot_cfg_for(cfg: &EvalConfig, ailment: &str, dmg_idx: usize) -> EvalConfig {
@@ -376,6 +354,50 @@ fn ailment_ground_dps(
     }
 }
 
+/// Number of active stacks of an ailment. The configured number of stacks replaces it.
+fn ailment_stacks(
+    ctx: &AilmentEnv<'_>,
+    pass: &HandResult,
+    ailment: &str,
+    chance_per_hit: f64,
+    duration: f64,
+) -> f64 {
+    let mut stacks = (pass.hit_chance / 100.0) * (chance_per_hit / 100.0) * pass.dps_multiplier;
+    let rate = ailment_hit_rate(pass);
+    if rate > 0.0 {
+        stacks *= duration * rate;
+        if let Some(totems) = ctx.summoned_totems {
+            stacks *= totems;
+        }
+    }
+    let cfg_stacks = ctx.env.enemy_db.sum(
+        ModType::Base,
+        &[&format!("Multiplier:{ailment}Stacks")],
+        &EvalConfig::default(),
+    );
+    if cfg_stacks > 0.0 {
+        stacks = cfg_stacks;
+    }
+    stacks
+}
+
+/// Average source damage of one application of an ailment, unlike the damage that favours the
+/// strongest of overlapping ailments.
+fn application_damage(
+    (hit_min, hit_max, crit_min, crit_max): (f64, f64, f64, f64),
+    (chance_on_hit, chance_on_crit): (f64, f64),
+    crit_chance: f64,
+) -> f64 {
+    let crit = crit_chance / 100.0;
+    let (from_hit, from_crit) = (chance_on_hit * (1.0 - crit), chance_on_crit * crit);
+    let total = from_hit + from_crit;
+    if total <= 0.0 {
+        return 0.0;
+    }
+    (f64::midpoint(hit_min, hit_max) * from_hit + f64::midpoint(crit_min, crit_max) * from_crit)
+        / total
+}
+
 pub(super) fn calc_damaging_ailment(
     ctx: &AilmentEnv<'_>,
     pass: &HandResult,
@@ -400,22 +422,7 @@ pub(super) fn calc_damaging_ailment(
 
     let crit_frac = pass.crit_chance / 100.0;
     let chance_per_hit = on_hit * (1.0 - crit_frac) + chance_on_crit * crit_frac;
-    let mut stacks = (pass.hit_chance / 100.0) * (chance_per_hit / 100.0) * pass.dps_multiplier;
-    let rate = ailment_hit_rate(pass);
-    if rate > 0.0 {
-        stacks *= duration * rate;
-        if let Some(totems) = ctx.summoned_totems {
-            stacks *= totems;
-        }
-    }
-    let cfg_stacks = ctx.env.enemy_db.sum(
-        ModType::Base,
-        &[&format!("Multiplier:{ailment}Stacks")],
-        &EvalConfig::default(),
-    );
-    if cfg_stacks > 0.0 {
-        stacks = cfg_stacks;
-    }
+    let stacks = ailment_stacks(ctx, pass, ailment, chance_per_hit, duration);
     let stack_potential = stacks / max_stacks;
     let roll_avg = if stack_potential > 1.0 {
         (stacks - (max_stacks - 1.0) / 2.0) / (stacks + 1.0)
@@ -423,8 +430,8 @@ pub(super) fn calc_damaging_ailment(
         0.5
     };
     let ailment_crit = 100.0 * (1.0 - (1.0 - crit_frac).powf(stack_potential.max(1.0)));
-    let (hit_min, hit_max, crit_min, crit_max) =
-        ailment_source_damage(ctx.db, cfg, &pass.hits, ailment, spec.scales_from);
+    let source = ailment_source_damage(ctx.db, cfg, &pass.hits, ailment, spec.scales_from);
+    let (hit_min, hit_max, crit_min, crit_max) = source;
     let c_hit = on_hit * (1.0 - ailment_crit / 100.0);
     let c_crit = chance_on_crit * (ailment_crit / 100.0);
     let denom = c_hit + c_crit;
@@ -436,7 +443,8 @@ pub(super) fn calc_damaging_ailment(
     let crit_avg = crit_min + (crit_max - crit_min) * roll_avg;
     let base_dmg = (hit_avg * c_hit + crit_avg * c_crit) / denom * source_mult;
     let mag_eff = mod_mult(ctx.db, &dot_cfg, &["AilmentMagnitude"]);
-    let base_val = base_dmg * ctx.env.misc(spec.percent_key, spec.default_percent) * mag_eff;
+    let percent_base = ctx.env.misc(spec.percent_key, spec.default_percent) * mag_eff;
+    let base_val = base_dmg * percent_base;
     if base_val <= 0.0 {
         return None;
     }
@@ -470,6 +478,12 @@ pub(super) fn calc_damaging_ailment(
         eff_mult,
         magnitude_effect: mag_eff,
         can_stack,
+        unmitigated_damage: application_damage(source, (on_hit, chance_on_crit), pass.crit_chance)
+            * source_mult
+            * percent_base
+            * effect_mod
+            * rate_mod
+            * duration,
         ground_dps,
         base_dps: base_val,
         effect_mod,

@@ -3,6 +3,10 @@
 /** A base item that the item creator offers. `default_slot` is null for items without a slot. */
 interface BaseItemOption {
   readonly name: string;
+  /** Name to show. It is unique, also when several bases share `name`. */
+  readonly label: string;
+  /** Upstream id of a base that shares its name with another base. */
+  readonly base_type_id: string | null;
   readonly item_type: string;
   readonly sub_type: string | null;
   readonly req_level: number;
@@ -105,6 +109,7 @@ interface ItemCraftPatch {
   readonly rarity?: string;
   readonly name?: string;
   readonly base_name?: string;
+  readonly base_type_id?: string;
   readonly quality?: number;
   readonly corrupted?: boolean;
   readonly twice_corrupted?: boolean;

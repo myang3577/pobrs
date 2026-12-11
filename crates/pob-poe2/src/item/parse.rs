@@ -292,6 +292,14 @@ impl<'a> Parser<'a, '_> {
                 item.base_variants.push(value.to_owned());
                 item.selected_base.get_or_insert(1);
             }
+            "Base Type Id" => match value.split_once('=') {
+                Some((variant, id)) => {
+                    if let Some(variant) = spec_to_id(variant) {
+                        item.variant_base_ids.insert(variant, id.to_owned());
+                    }
+                }
+                None => item.base_id = Some(value.to_owned()),
+            },
             "Selected Variant" => item.selected_variant = spec_number(value).map(to_u32),
             "Selected Version" => item.variant_selection.selected_version = spec_to_id(value),
             "Selected Base Variant" => item.selected_base = spec_to_id(value),

@@ -35,7 +35,7 @@ interface BaseItemPickerProps extends Pick<PickerRowActionsProps, "onAddToPool" 
 
 function describe(base: BaseItemOption): string {
   const detail = [base.item_type, base.sub_type].filter((part) => part !== null).join(", ");
-  return `${base.name} (${detail}, level ${base.req_level})`;
+  return `${base.label} (${detail}, level ${base.req_level})`;
 }
 
 interface BaseDiffPreview {
@@ -131,7 +131,7 @@ function BaseItemPicker({
           {matches.slice(0, MAX_SHOWN).map((base) => {
             const template = itemTemplate(base, rarity);
             return (
-              <li key={base.name} className="picker-row">
+              <li key={base.label} className="picker-row">
                 <PreviewButton
                   label={describe(base)}
                   copyText={template}
@@ -143,7 +143,7 @@ function BaseItemPicker({
                   }}
                 />
                 <PickerRowActions
-                  itemName={base.name}
+                  itemName={base.label}
                   equipSlot={base.default_slot}
                   rawText={template}
                   onDirectEquip={onDirectEquip}

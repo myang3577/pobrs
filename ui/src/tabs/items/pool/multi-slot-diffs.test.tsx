@@ -26,8 +26,10 @@ import { uniqueCompareSlots } from "../uniques/unique-items";
 
 function base(name: string, itemType: string, defaultSlot: string | null): BaseItemOption {
   return {
+    base_type_id: null,
     default_slot: defaultSlot,
     item_type: itemType,
+    label: name,
     name,
     req_level: 1,
     sub_type: null,

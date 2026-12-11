@@ -1,6 +1,7 @@
 //! Phrase tables for `PoE` 2 modifier names, flags, and conditions (`modNameList`,
 //! `modFlagList`, and `modTagList` upstream).
 
+pub(super) mod ailment_and_charge_names;
 pub(super) mod ignite_sources;
 
 use pob_core::mod_db::{KeywordFlags, ModFlags};
@@ -218,76 +219,12 @@ pub(super) static NAMES: &[(&str, NameEntry)] = &[
         n(&["Speed", "WarcrySpeed", "TotemPlacementSpeed"]),
     ),
     ("totem placement speed", n(&["TotemPlacementSpeed"])),
-    ("life leeched per second", n(&["LifeLeechRate"])),
-    ("mana leeched per second", n(&["ManaLeechRate"])),
+    ("amount of mana leeched", n(&["ManaLeechAmount"])),
+    ("amount of life leeched", n(&["LifeLeechAmount"])),
     (
-        "total recovery per second from life leech",
-        n(&["LifeLeechRate"]),
+        "amount of energy shield leeched",
+        n(&["EnergyShieldLeechAmount"]),
     ),
-    ("recovery per second from life leech", n(&["LifeLeechRate"])),
-    (
-        "total recovery per second from energy shield leech",
-        n(&["EnergyShieldLeechRate"]),
-    ),
-    (
-        "recovery per second from energy shield leech",
-        n(&["EnergyShieldLeechRate"]),
-    ),
-    (
-        "total recovery per second from mana leech",
-        n(&["ManaLeechRate"]),
-    ),
-    ("recovery per second from mana leech", n(&["ManaLeechRate"])),
-    (
-        "total recovery per second from life, mana, or energy shield leech",
-        n(&["LifeLeechRate", "ManaLeechRate", "EnergyShieldLeechRate"]),
-    ),
-    (
-        "maximum recovery per life leech",
-        n(&["MaxLifeLeechInstance"]),
-    ),
-    (
-        "maximum recovery per energy shield leech",
-        n(&["MaxEnergyShieldLeechInstance"]),
-    ),
-    (
-        "maximum recovery per mana leech",
-        n(&["MaxManaLeechInstance"]),
-    ),
-    (
-        "maximum total recovery per second from life leech",
-        n(&["MaxLifeLeechRate"]),
-    ),
-    (
-        "maximum total life recovery per second from leech",
-        n(&["MaxLifeLeechRate"]),
-    ),
-    (
-        "maximum total recovery per second from energy shield leech",
-        n(&["MaxEnergyShieldLeechRate"]),
-    ),
-    (
-        "maximum total energy shield recovery per second from leech",
-        n(&["MaxEnergyShieldLeechRate"]),
-    ),
-    (
-        "maximum total recovery per second from mana leech",
-        n(&["MaxManaLeechRate"]),
-    ),
-    (
-        "maximum total mana recovery per second from leech",
-        n(&["MaxManaLeechRate"]),
-    ),
-    (
-        "maximum total life, mana and energy shield recovery per second from leech",
-        n(&[
-            "MaxLifeLeechRate",
-            "MaxManaLeechRate",
-            "MaxEnergyShieldLeechRate",
-        ]),
-    ),
-    ("amount of mana leeched", n(&["MaxManaLeechRate"])),
-    ("amount of life leeched", n(&["MaxLifeLeechRate"])),
     (
         "warcry speed",
         NameEntry {
@@ -306,6 +243,8 @@ pub(super) static NAMES: &[(&str, NameEntry)] = &[
         },
     ),
     ("totem duration", n(&["TotemDuration"])),
+    ("metres to dodge roll distance", n(&["DodgeRollDistance"])),
+    ("metre to dodge roll distance", n(&["DodgeRollDistance"])),
     (
         "maximum number of summoned totems",
         n(&["ActiveTotemLimit"]),
@@ -489,6 +428,10 @@ pub(super) static NAMES: &[(&str, NameEntry)] = &[
         },
     ),
     ("cooldown recovery rate", n(&["CooldownRecovery"])),
+    (
+        "slowing potency of debuffs on you",
+        n(&["SlowEffectOnSelf"]),
+    ),
     ("light radius", n(&["LightRadius"])),
     ("electrocute buildup", n(&["EnemyElectrocuteBuildup"])),
     ("stun buildup", n(&["EnemyHeavyStunBuildup"])),

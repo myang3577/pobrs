@@ -65,6 +65,9 @@ const POE2_BREAKDOWN_STATS: readonly string[] = [
   ...SHARED_BREAKDOWN_STATS,
   "Spirit",
   "DeflectChance",
+  "LifeLeechGainRate",
+  "ManaLeechGainRate",
+  "EnergyShieldLeechGainRate",
 ];
 
 /** Returns the supported breakdown stat keys for the game, matching the Rust engines. */

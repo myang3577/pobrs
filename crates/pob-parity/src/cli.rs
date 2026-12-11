@@ -260,9 +260,14 @@ fn parse_power_stat(text: &str) -> Result<PowerStat, String> {
         "life" => Ok(PowerStat::Life),
         "es" => Ok(PowerStat::Es),
         "ehp" => Ok(PowerStat::Ehp),
+        "physical_max_hit" => Ok(PowerStat::PhysicalMaxHit),
+        "lightning_max_hit" => Ok(PowerStat::LightningMaxHit),
+        "cold_max_hit" => Ok(PowerStat::ColdMaxHit),
+        "fire_max_hit" => Ok(PowerStat::FireMaxHit),
+        "chaos_max_hit" => Ok(PowerStat::ChaosMaxHit),
         _ => Err(format!(
             "invalid --power-stat value '{text}': expected dps, combined_dps, full_dps, life, \
-             es, or ehp"
+             es, ehp, or a <type>_max_hit"
         )),
     }
 }
@@ -374,6 +379,7 @@ mod tests {
             ("life", PowerStat::Life),
             ("es", PowerStat::Es),
             ("ehp", PowerStat::Ehp),
+            ("fire_max_hit", PowerStat::FireMaxHit),
         ] {
             let options = parse_bench_args(&args(&[
                 "--corpus",

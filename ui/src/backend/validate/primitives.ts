@@ -203,8 +203,10 @@ function expectRecords(
 
 function parseBaseItemOptions(value: unknown, command: string): readonly BaseItemOption[] {
   return expectRecords(value, command, "base item").map((obj) => ({
+    base_type_id: expectNullableString(obj, "base_type_id", command),
     default_slot: expectNullableString(obj, "default_slot", command),
     item_type: expectString(obj, "item_type", command),
+    label: expectString(obj, "label", command),
     name: expectString(obj, "name", command),
     req_level: expectNumber(obj, "req_level", command),
     sub_type: expectNullableString(obj, "sub_type", command),

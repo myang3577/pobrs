@@ -375,9 +375,10 @@ fn per_second_costs(
     }
 }
 
-/// Publishes the upfront life cost of the skill as the `LifeCost` stat. Upstream reads the cost
-/// before the damage, so `StatThreshold` tags on `LifeCost` see it (`CalcOffence.lua:2249`).
-pub(super) fn publish_life_cost(
+/// Publishes the upfront life and mana costs of the skill as the `LifeCost` and `ManaCost` stats.
+/// Upstream reads the costs before the damage, so `StatThreshold` tags see them
+/// (`CalcOffence.lua:2249`).
+pub(super) fn publish_costs(
     db: &mut ModDB<'_>,
     cfg: &EvalConfig,
     gem_cost: Option<&BTreeMap<String, f64>>,
@@ -392,8 +393,9 @@ pub(super) fn publish_life_cost(
         totem: false,
     };
     calculate(&input, &mut scratch);
-    let life_cost = scratch.number("LifeCost").unwrap_or(0.0);
-    db.state.set_stat("LifeCost", life_cost);
+    for stat in ["LifeCost", "ManaCost"] {
+        db.state.set_stat(stat, scratch.number(stat).unwrap_or(0.0));
+    }
 }
 
 /// Sets the cost outputs of the main skill.

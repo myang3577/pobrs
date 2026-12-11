@@ -5,7 +5,9 @@ use std::fmt::Write as _;
 use serde_json::{Value, json};
 
 use crate::common::builders::{num, weapon_base};
-use crate::common::{eval_build, eval_build_with_gems, fire_spell, gem_slot, skill_def};
+use crate::common::{
+    eval_build, eval_build_with_data, eval_build_with_gems, fire_spell, gem_slot, skill_def,
+};
 use crate::skills::skill_base_mods::base_mod;
 
 const NO_RESIST: &str =
@@ -60,26 +62,6 @@ fn main_skill_reports_gem_level_and_quality() -> Result<(), String> {
 }
 
 #[test]
-fn minion_skill_without_limit_modifier_has_zero_limit() -> Result<(), String> {
-    let wolves = skill_def(
-        "WolfPackPlayer",
-        Some(1.0),
-        &["Spell"],
-        &["spell"],
-        &json!([]),
-    );
-    let out = eval_build(
-        &json!([wolves]),
-        &json!([]),
-        "",
-        &gem_slot("WolfPackPlayer", false),
-        "",
-    )?;
-    assert_eq!(out.number("WolfLimit"), Some(0.0));
-    Ok(())
-}
-
-#[test]
 fn low_life_caps_recoverable_life() -> Result<(), String> {
     let low = r#"<Input name="conditionLowLife" boolean="true"/>"#;
     let capped = eval_build(&json!([]), &json!([]), "", "", low)?;
@@ -90,28 +72,6 @@ fn low_life_caps_recoverable_life() -> Result<(), String> {
     let without_constants = crate::run(&crate::build(1, "1", "", "", low)?)?;
     assert_eq!(without_constants.flag("CappingLife"), Some(true));
     assert!(without_constants.number("LifeRecoverable").is_some());
-    Ok(())
-}
-
-#[test]
-fn living_lightning_skill_reports_its_minion_limit() -> Result<(), String> {
-    let mut skill = skill_def(
-        "LivingLightningTest",
-        Some(1.0),
-        &["Spell"],
-        &["spell"],
-        &json!([]),
-    );
-    skill["stat_sets"][0]["base_mods"] =
-        json!([base_mod("ActiveLivingLightningLimit", "BASE", 3.0)]);
-    let out = eval_build(
-        &json!([skill]),
-        &json!([]),
-        "",
-        &gem_slot("LivingLightningTest", false),
-        "",
-    )?;
-    assert_eq!(out.number("ActiveLivingLightningLimit"), Some(3.0));
     Ok(())
 }
 
@@ -157,6 +117,40 @@ fn unarmed_fallback_attack_has_no_gem_level() -> Result<(), String> {
     Ok(())
 }
 
+/// Minion data with the one type `TestMinion`, whose number `limit` limits.
+fn minions(limit: Option<&str>) -> Value {
+    json!({ "TestMinion": {
+        "name": "Test Minion", "life": 1.0, "damage": 1.0, "attack_time": 1.0, "limit": limit
+    } })
+}
+
+/// Skill that summons `TestMinion`.
+fn summoner(id: &str, types: &[&str], mods: &[Value]) -> Value {
+    let mut skill = skill_with_mods(id, types, mods);
+    skill["minion_list"] = json!(["TestMinion"]);
+    skill
+}
+
+/// `WolfLimit` of a summon with `mods`, whose minion has the limit stat `limit`.
+fn wolf_limit(limit: Option<&str>, mods: &[Value]) -> Result<Option<f64>, String> {
+    let data = json!({
+        "skills": [summoner("Summon", &["Spell", "Minion"], mods)],
+        "minions": minions(limit)
+    });
+    let out = eval_build_with_data(&data, "", &gem_slot("Summon", false), "")?;
+    Ok(out.number("WolfLimit"))
+}
+
+#[test]
+fn a_summon_reports_the_limit_of_its_minion_type() -> Result<(), String> {
+    let modifier = [base_mod("WolfLimit", "BASE", 4.0)];
+    assert_eq!(wolf_limit(Some("WolfLimit"), &modifier)?, Some(4.0));
+    assert_eq!(wolf_limit(Some("WolfLimit"), &[])?, Some(0.0));
+    assert_eq!(wolf_limit(Some("ActiveSkeletonLimit"), &modifier)?, None);
+    assert_eq!(wolf_limit(None, &modifier)?, None);
+    Ok(())
+}
+
 /// Average hit of a spell with 10% increased damage per summoned minion, in a group with the
 /// Living Lightning support gem. `has_global_effect` adds a `GlobalEffect` modifier to the summon.
 fn living_lightning_hit(
@@ -173,7 +167,7 @@ fn living_lightning_hit(
         buff["tags"] = json!([{ "type": "GlobalEffect", "effectType": "Buff" }]);
         summon_mods.push(buff);
     }
-    let lightning = skill_with_mods(
+    let lightning = summoner(
         "TriggeredLivingLightningPlayer",
         &["Spell", "Minion", "Triggered"],
         &summon_mods,
@@ -193,14 +187,11 @@ fn living_lightning_hit(
         ("Bolt", ""),
         ("SupportLivingLightningPlayer", enable_global2),
     ]);
-    let out = eval_build_with_gems(
-        &skills,
-        &json!([living_lightning]),
-        &json!([]),
-        "",
-        &slots,
-        NO_RESIST,
-    )?;
+    let data = json!({
+        "skills": skills, "gems": [living_lightning],
+        "minions": minions(Some("ActiveLivingLightningLimit"))
+    });
+    let out = eval_build_with_data(&data, "", &slots, NO_RESIST)?;
     Ok((
         num(&out, "AverageHit")?,
         out.number("ActiveLivingLightningLimit"),
@@ -234,36 +225,6 @@ fn global_effect_toggle_disables_an_effect_with_a_global_effect() -> Result<(), 
     }
     let enabled = living_lightning_hit(r#" enableGlobal2="true""#, true)?;
     assert_eq!(enabled, (150.0, Some(5.0)));
-    Ok(())
-}
-
-#[test]
-fn raging_spirit_skill_reports_its_minion_limit() -> Result<(), String> {
-    let spirits = skill_with_mods(
-        "RagingSpiritTest",
-        &["Spell", "Minion"],
-        &[base_mod("ActiveRagingSpiritLimit", "BASE", 4.0)],
-    );
-    let out = eval_build(
-        &json!([spirits]),
-        &json!([]),
-        "",
-        &gem_slot("RagingSpiritTest", false),
-        "",
-    )?;
-    assert_eq!(out.number("ActiveRagingSpiritLimit"), Some(4.0));
-    Ok(())
-}
-
-#[test]
-fn only_wolf_summons_report_a_wolf_limit_without_a_modifier() -> Result<(), String> {
-    let wolf_limit = |id: &str| -> Result<Option<f64>, String> {
-        let skill = skill_def(id, Some(1.0), &["Spell"], &["spell"], &json!([]));
-        let out = eval_build(&json!([skill]), &json!([]), "", &gem_slot(id, false), "")?;
-        Ok(out.number("WolfLimit"))
-    };
-    assert_eq!(wolf_limit("WolfPounceSummonWolfPlayer")?, Some(0.0));
-    assert_eq!(wolf_limit("NotAWolfSkill")?, None);
     Ok(())
 }
 

@@ -194,6 +194,7 @@ pub(super) fn is_property(line: &str) -> bool {
                 | "Catalyst"
                 | "CatalystQuality"
                 | "Unique ID"
+                | "Base Type Id"
                 | "Unidentified"
                 | "League"
                 | "Source"
@@ -271,6 +272,15 @@ impl CraftText {
             self.set_properties(
                 |line| matches!(line, "Twice Corrupted" | "Corrupted"),
                 corrupted.then(|| line.to_owned()),
+            );
+        }
+        if patch.base_name.is_some() {
+            self.set_properties(
+                |line| same_line_field(line, "Base Type Id"),
+                patch
+                    .base_type_id
+                    .as_ref()
+                    .map(|id| format!("Base Type Id: {id}")),
             );
         }
         let header_rewritten = patch.base_name.is_some() || patch.rarity.is_some();
