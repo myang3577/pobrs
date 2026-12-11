@@ -139,7 +139,7 @@ fn support_that_grants_a_skill_grants_it_once_for_a_group() -> Result<(), String
 #[test]
 fn hidden_effect_of_a_gem_is_not_an_active_skill() -> Result<(), String> {
     let mut hidden = spell("Hidden", &[], &[]);
-    hidden["hide_from_side_bar"] = json!(true);
+    hidden["side_bar"] = json!("hide");
     let skills = [
         leveled_spell("First", &[]),
         support("Support", "Spell"),

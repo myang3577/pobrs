@@ -194,25 +194,11 @@ fn active_skill(
     SkillDef {
         id: id.to_owned(),
         name: name.to_owned(),
-        is_support: false,
         cast_time: Some(1.0),
-        base_effectiveness: None,
-        incremental_effectiveness: None,
-        damage_effectiveness: None,
         skill_types: types.iter().map(|s| (*s).to_owned()).collect(),
-        weapon_types: Vec::new(),
-        hide_from_side_bar: false,
-        require_skill_types: Vec::new(),
-        add_skill_types: Vec::new(),
-        exclude_skill_types: Vec::new(),
         levels,
-        quality_stats: Vec::new(),
-        alt_quality_stats: Vec::new(),
         stat_sets,
-        base_mods: Vec::new(),
-        plus_version_of: None,
-        part_count: 0,
-        minion_list: Vec::new(),
+        ..SkillDef::default()
     }
 }
 

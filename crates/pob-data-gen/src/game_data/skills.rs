@@ -61,6 +61,12 @@ pub struct SkillLevelDef {
     pub cooldown: Option<f64>,
     /// Number of uses the skill stores while on cooldown.
     pub stored_uses: Option<u32>,
+    /// Stored uses of a Vaal skill.
+    #[serde(deserialize_with = "Option::deserialize")]
+    pub vaal_stored_uses: Option<u32>,
+    /// Soul gain prevention time of a Vaal skill, in seconds.
+    #[serde(deserialize_with = "Option::deserialize")]
+    pub soul_prevention_duration: Option<f64>,
     /// Support gem cost multiplier in percent over 100. Upstream turns it into
     /// `SupportManaMultiplier`.
     #[serde(default)]
@@ -148,8 +154,19 @@ pub struct QualityStatDef {
     pub stat_set_indexes: Vec<u32>,
 }
 
+/// Whether an effect can be an active skill of its socket group (upstream `hideFromSideBar`).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SideBar {
+    /// The effect is an active skill.
+    #[default]
+    Show,
+    /// The effect is not an active skill (`PoE 2`).
+    Hide,
+}
+
 /// A granted effect: an active skill or a support.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct SkillDef {
     /// Upstream granted effect id. Unique in a bundle.
     pub id: String,
@@ -191,24 +208,43 @@ pub struct SkillDef {
     /// (for example an Awakened support) replaces when both apply to a group.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub plus_version_of: Option<String>,
-    /// Number of upstream `parts` (`PoE 1` multi-part skills such as Tornado). Zero when the skill
-    /// has no `parts` table.
-    #[serde(default, skip_serializing_if = "is_zero")]
-    pub part_count: u32,
-    /// Upstream `weaponTypes` of an active skill, sorted: the weapon types that can use the skill.
-    /// `"None"` is an unarmed hand. Empty for a skill that works with every weapon.
+    /// Upstream `addFlags` (`PoE 1` supports): sorted skill flags that the support adds to the
+    /// supported skill, for example `mine`.
+    pub add_flags: Vec<String>,
+    /// Upstream `weaponTypes`: sorted item types of the weapons that can use the skill, or that the
+    /// support needs. `"None"` is an unarmed hand. Empty for no limit.
     pub weapon_types: Vec<String>,
-    /// Upstream `hideFromSideBar` (`PoE 2`): the effect is not an active skill of its socket group.
-    pub hide_from_side_bar: bool,
+    /// Upstream `minionSkillTypes` (`PoE 1`): sorted skill types of the skills that the minions of
+    /// the skill use.
+    pub minion_skill_types: Vec<String>,
+    /// Upstream `ignoreMinionTypes` (`PoE 1` supports): true when the skill types of the minions
+    /// of a skill do not let the support support the skill.
+    pub ignore_minion_types: bool,
+    /// Upstream `cannotBeSupported` (`PoE 1`): true when no support can support the skill.
+    pub cannot_be_supported: bool,
+    /// Upstream `parts` (`PoE 1` multi-part skills such as Tornado). Empty when the skill has no
+    /// `parts` table.
+    pub parts: Vec<SkillPartDef>,
+    /// Whether the effect can be an active skill of its socket group.
+    pub side_bar: SideBar,
     /// Upstream `minionList`: ids of the minion types that the skill summons.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub minion_list: Vec<String>,
 }
 
-#[expect(
-    clippy::trivially_copy_pass_by_ref,
-    reason = "the serde `skip_serializing_if` predicate takes a reference"
-)]
-fn is_zero(value: &u32) -> bool {
-    *value == 0
+impl SkillDef {
+    /// Number of parts of a multi-part skill.
+    #[must_use]
+    pub fn part_count(&self) -> u32 {
+        u32::try_from(self.parts.len()).unwrap_or(u32::MAX)
+    }
+}
+
+/// A part of a multi-part skill.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SkillPartDef {
+    /// Display name.
+    pub name: String,
+    /// Skill flags that the part sets or clears, for example `area`.
+    pub flags: BTreeMap<String, bool>,
 }

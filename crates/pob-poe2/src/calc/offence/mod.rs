@@ -485,13 +485,13 @@ mod tests {
     }
 
     fn skill(cast_time: f64) -> Result<SkillDef, String> {
-        serde_json::from_value(serde_json::json!({
+        serde_json::from_value(pob_fixtures::complete_skill(serde_json::json!({
             "id": "Test", "name": "Test", "is_support": false, "cast_time": cast_time,
             "base_effectiveness": null, "incremental_effectiveness": null,
             "damage_effectiveness": null, "skill_types": [], "require_skill_types": [],
             "add_skill_types": [], "exclude_skill_types": [], "levels": [],
-            "quality_stats": [], "alt_quality_stats": [], "weapon_types": [], "hide_from_side_bar": false, "stat_sets": []
-        }))
+            "quality_stats": [], "alt_quality_stats": [], "stat_sets": []
+        })))
         .map_err(|e| e.to_string())
     }
 

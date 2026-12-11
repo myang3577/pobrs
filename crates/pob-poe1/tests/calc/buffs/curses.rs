@@ -123,7 +123,7 @@ fn snipers_mark_increases_projectile_hit_damage() -> TestResult {
                 .iter_mut()
                 .find(|s| s.id == "PlainSpell")
                 .ok_or("missing spell")?;
-            spell.skill_types.push("Projectile".to_owned());
+            crate::calc::skill_fixtures::add_skill_types(spell, &["Projectile"]);
         }
         let plain = eval_groups(SPELL, &bundle)?;
         let with_mark = eval_groups(&marked, &bundle)?;

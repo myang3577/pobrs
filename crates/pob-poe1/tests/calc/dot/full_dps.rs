@@ -119,9 +119,12 @@ fn full_dps_rounds_cached_and_runtime_more_multipliers_separately() -> TestResul
     // Base 100 DPS, 7 Frenzy Charges (28% MORE in setup-cached layer) and 20%/10%/22% MORE in tree:
     // MAIN rounds all player MORE together: round2(1.28 * 1.20 * 1.10 * 1.22) = 2.06 -> 206.0.
     // Full DPS splits cached vs runtime: round2(1.20 * 1.10 * 1.22) * 1.28 = 1.61 * 1.28 = 2.0608.
-    assert!((out.stat("CombinedDPS") - 206.0).abs() < 1e-6);
-    assert!((out.stat("FullDotDPS") - 206.08).abs() < 1e-6);
-    assert!((out.stat("FullDPS") - 206.08).abs() < 1e-6);
+
+    // Frenzy Charges also add cast speed, which scales damage over time that stacks.
+    let rate = out.stat("Speed") * out.stat("Duration");
+    assert!((out.stat("CombinedDPS") / rate - 206.0).abs() < 1e-6);
+    assert!((out.stat("FullDotDPS") / rate - 206.08).abs() < 1e-6);
+    assert!((out.stat("FullDPS") / rate - 206.08).abs() < 1e-6);
     Ok(())
 }
 

@@ -1,7 +1,7 @@
 //! The effects that a gem grants, and the active skills of a socket group.
 
 use pob_core::build_xml::GemSpec;
-use pob_data_gen::game_data::{GameDataBundle, GemDef, SkillDef};
+use pob_data_gen::game_data::{GameDataBundle, GemDef, SideBar, SkillDef};
 
 use super::{MainSkill, gem_def, gem_skill, link_supports};
 
@@ -98,7 +98,7 @@ pub(super) fn active_skills<'a>(
             granted_effects(data, gem)
                 .into_iter()
                 .filter(|(effect, enabled)| {
-                    *enabled && !effect.is_support && !effect.hide_from_side_bar
+                    *enabled && !effect.is_support && effect.side_bar == SideBar::Show
                 })
                 .map(move |(skill, _)| {
                     let main = MainSkill {

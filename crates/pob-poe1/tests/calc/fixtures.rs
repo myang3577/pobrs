@@ -119,13 +119,11 @@ pub(in crate::calc) fn add_skill(bundle: &mut GameDataBundle, spec: &SkillSpec<'
         &spec.tags,
     )?;
     let mut stat_sets = stat_set(spec.stat_key, spec.vals);
-    if spec.types.contains(&"Spell") && !spec.types.contains(&"Attack") {
-        stat_sets[0]["base_flags"] = json!(["spell"]);
-    }
+    stat_sets[0]["base_flags"] = json!(crate::skill_flags(spec.types));
     stat_sets[0]["stat_map"] = json!({ spec.stat_key: mapping });
     let levels = crate::skill_levels(&json!({"crit_chance": 6.0}));
-    let skill_json = json!({
-        "quality_stats": [], "alt_quality_stats": [], "weapon_types": [], "hide_from_side_bar": false,
+    let skill_json = pob_fixtures::complete_skill(json!({
+        "quality_stats": [], "alt_quality_stats": [],
         "id": spec.id,
         "name": spec.id,
         "is_support": spec.is_support,
@@ -136,10 +134,11 @@ pub(in crate::calc) fn add_skill(bundle: &mut GameDataBundle, spec: &SkillSpec<'
         "skill_types": spec.types,
         "require_skill_types": spec.req,
         "add_skill_types": spec.add,
+        "add_flags": crate::skill_flags(spec.add),
         "exclude_skill_types": spec.excl,
         "levels": levels,
         "stat_sets": stat_sets,
-    });
+    }));
     let mut gem = aura_gem(spec.id, spec.is_support);
     gem["name"] = json!(spec.id);
     bundle.gems.push(serde_json::from_value(gem)?);
@@ -243,8 +242,8 @@ pub(in crate::calc) fn eval_main(
 
 /// A support for spells that adds one stat with the value 100.
 pub(in crate::calc) fn make_spell_support(id: &str, stat_key: &str) -> Value {
-    json!({
-        "quality_stats": [], "alt_quality_stats": [], "weapon_types": [], "hide_from_side_bar": false,
+    pob_fixtures::complete_skill(json!({
+        "quality_stats": [], "alt_quality_stats": [],
         "id": id, "name": id, "is_support": true, "cast_time": null,
         "base_effectiveness": null, "incremental_effectiveness": null, "damage_effectiveness": null,
         "skill_types": [], "require_skill_types": ["Spell"], "add_skill_types": [],
@@ -261,12 +260,12 @@ pub(in crate::calc) fn make_spell_support(id: &str, stat_key: &str) -> Value {
             "levels": [{"level": 1, "actor_level": null, "stat_interpolation": [1],
                         "values": [100.0]}]
         }]
-    })
+    }))
 }
 
 pub(in crate::calc) fn make_spell_skill(id: &str, elem_type: &str) -> Value {
-    json!({
-        "quality_stats": [], "alt_quality_stats": [], "weapon_types": [], "hide_from_side_bar": false,
+    pob_fixtures::complete_skill(json!({
+        "quality_stats": [], "alt_quality_stats": [],
         "id": id,
         "name": id,
         "is_support": false,
@@ -303,7 +302,7 @@ pub(in crate::calc) fn make_spell_skill(id: &str, elem_type: &str) -> Value {
                  "values": [25.0, 25.0]}
             ]
         }]
-    })
+    }))
 }
 
 pub(in crate::calc) fn assert_close(actual: f64, expected: f64) {

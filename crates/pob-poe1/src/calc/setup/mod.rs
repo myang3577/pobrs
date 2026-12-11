@@ -9,6 +9,7 @@ mod full_dps_store;
 mod items;
 mod keystones;
 mod passive_tree;
+mod skill_config;
 pub(super) mod slot_mods;
 #[cfg(test)]
 pub(super) mod test_env;
@@ -372,6 +373,7 @@ fn apply_config(db: &mut ModDB<'_>, enemy_db: &mut ModDB<'_>, config: &Config) {
     enemy_config::add_covered_in_effects(db, config);
     enemy_config::add_enemy_multipliers(enemy_db, config);
     config_mods::apply(db, enemy_db, config);
+    skill_config::apply(db, config);
     match config.text("repeatMode").unwrap_or("AVERAGE") {
         "FINAL" | "FINAL_DPS" => db.state.set_condition("alwaysFinalRepeat", true),
         "NONE" => {}

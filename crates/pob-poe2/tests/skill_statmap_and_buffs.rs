@@ -92,30 +92,19 @@ fn make_skill(
         name: name.to_owned(),
         is_support,
         cast_time: (!is_support).then_some(1.0),
-        base_effectiveness: None,
-        incremental_effectiveness: None,
-        damage_effectiveness: None,
         skill_types: skill_types.iter().map(|s| (*s).to_owned()).collect(),
         require_skill_types: require_skill_types
             .iter()
             .map(|s| (*s).to_owned())
             .collect(),
-        add_skill_types: Vec::new(),
-        exclude_skill_types: Vec::new(),
         levels: vec![SkillLevelDef {
             level: 1,
             level_requirement: 1,
             ..SkillLevelDef::default()
         }],
         quality_stats,
-        alt_quality_stats: Vec::new(),
         stat_sets,
-        base_mods: Vec::new(),
-        plus_version_of: None,
-        part_count: 0,
-        minion_list: Vec::new(),
-        weapon_types: Vec::new(),
-        hide_from_side_bar: false,
+        ..SkillDef::default()
     }
 }
 

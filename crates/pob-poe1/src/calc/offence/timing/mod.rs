@@ -2,12 +2,16 @@
 //! `DurationMod`, `AreaOfEffect*`, `Totem*`, and `SkillTriggerRate`.
 
 mod area;
+mod duration;
 pub(super) mod totems;
+pub(super) mod trauma;
 mod triggers;
 
 use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModType};
 
 use self::area::{area_mod, calc_radius};
+pub(super) use self::area::{calculate as update_area, tertiary_radii};
+pub(super) use self::duration::raw_duration;
 pub(super) use self::triggers::trigger_rate;
 use super::SERVER_TICK_RATE;
 use super::skill::MainSkill;
@@ -38,13 +42,12 @@ pub(super) fn hit_rate(out: &Poe1CalcOutput) -> f64 {
         .unwrap_or_else(|| out.stat("Speed"))
 }
 
-/// Final `skillData.dpsMultiplier` (`CalcOffence.lua:2521`): the skill's own multiplier (or the
-/// hit time override's stage count) times the "DPS" modifiers. Hits, leech, culling, and ailments
+/// Final `skillData.dpsMultiplier` (`CalcOffence.lua:2521`): the multiplier of the skill times the
+/// "DPS" modifiers. Hits, leech, culling, and ailments
 /// all use this value.
-pub(super) fn dps_multiplier(skill: &MainSkill<'_>, db: &dyn ModStore, cfg: &EvalConfig) -> f64 {
+pub(super) fn dps_multiplier(db: &dyn ModStore, cfg: &EvalConfig) -> f64 {
     let base = skill_data_num(db, cfg, "dpsMultiplier").unwrap_or(1.0);
-    let stages = hit_time_override(skill, db, cfg).map_or(1.0, |over| over.stages);
-    base * stages * (1.0 + db.sum(ModType::Inc, &["DPS"], cfg) / 100.0) * db.more(&["DPS"], cfg)
+    base * (1.0 + db.sum(ModType::Inc, &["DPS"], cfg) / 100.0) * db.more(&["DPS"], cfg)
 }
 
 fn can_repeat(skill: &MainSkill<'_>, db: &dyn ModStore, cfg: &EvalConfig) -> bool {
@@ -60,34 +63,13 @@ fn can_repeat(skill: &MainSkill<'_>, db: &dyn ModStore, cfg: &EvalConfig) -> boo
         && !EXCLUDE.iter().any(|t| skill.has_type(t))
 }
 
-fn calc_duration(env: &Env<'_>, db: &dyn ModStore, cfg: &EvalConfig, out: &mut Poe1CalcOutput) {
-    let duration_mod = modifier(db, cfg, &["Duration", "PrimaryDuration"]).max(0.0);
-    out.set("DurationMod", duration_mod);
-    let duration_base = skill_data_num(db, cfg, "duration").unwrap_or(0.0)
-        + db.sum(ModType::Base, &["Duration", "PrimaryDuration"], cfg);
-    if duration_base <= 0.0 {
-        return;
-    }
-    let debuff = skill_data_flag(db, cfg, "debuff");
-    let debuff_mult = if debuff {
-        debuff_duration_mult(env, cfg)
-    } else {
-        1.0
-    };
-    let dur = duration_base * duration_mod * debuff_mult;
-    out.set(
-        "Duration",
-        (dur * SERVER_TICK_RATE).ceil() / SERVER_TICK_RATE,
-    );
-}
-
 pub(super) fn raw_cooldown(
     skill: &MainSkill<'_>,
     db: &dyn ModStore,
     cfg: &EvalConfig,
 ) -> Option<f64> {
     let added = db.sum(ModType::Base, &["CooldownRecovery"], cfg);
-    let base = skill.level.and_then(|l| l.cooldown);
+    let base = skill_data_num(db, cfg, "cooldown").or_else(|| skill.level?.cooldown);
     if base.is_none() && added == 0.0 {
         return None;
     }
@@ -243,17 +225,42 @@ fn apply_repeat_damage_mods(env: &Env<'_>, db: &mut ModDB<'_>, cfg: &EvalConfig,
         &mut added,
     );
     collect_repeat_indexed(db, cfg, mode, repeats, more_total, &mut added);
-    let per_repeat = if mode == "AVERAGE" {
-        (repeats - 1.0) / 2.0
+    if db.flag(&["FinalRepeatSumsDamage"], cfg) {
+        let sum = (100.0 * repeats + more_total) / (1.0 + more_total / 100.0) - 100.0;
+        added.push(Mod::number("Damage", ModType::More, sum).with_source("Final repeat"));
+    }
+    let (on_final, per_repeat) = if mode == "AVERAGE" {
+        (1.0 / repeats, (repeats - 1.0) / 2.0)
     } else {
-        repeats - 1.0
+        (1.0, repeats - 1.0)
     };
-    for entry in db.tabulate(Some(ModType::Inc), &["RepeatPerRepeatAreaOfEffect"], cfg) {
-        let mut area = entry.source_mod;
-        "AreaOfEffect".clone_into(&mut area.name);
-        if let pob_core::mod_db::ModValue::Number(value) = &mut area.value {
-            *value *= per_repeat;
-            added.push(area);
+    for (name, target, mod_type, scale) in [
+        (
+            "RepeatFinalAreaOfEffect",
+            "AreaOfEffect",
+            ModType::Inc,
+            on_final,
+        ),
+        (
+            "RepeatPerRepeatAreaOfEffect",
+            "AreaOfEffect",
+            ModType::Inc,
+            per_repeat,
+        ),
+        (
+            "RepeatFinalDoubleDamageChance",
+            "DoubleDamageChance",
+            ModType::Base,
+            on_final,
+        ),
+    ] {
+        for entry in db.tabulate(Some(mod_type), &[name], cfg) {
+            let mut repeat = entry.source_mod;
+            target.clone_into(&mut repeat.name);
+            if let pob_core::mod_db::ModValue::Number(value) = &mut repeat.value {
+                *value *= scale;
+                added.push(repeat);
+            }
         }
     }
     for m in added {
@@ -279,14 +286,7 @@ pub(super) fn calculate(
         out.set("RepeatCount", repeats);
         apply_repeat_damage_mods(env, db, cfg, repeats);
     }
-    calc_duration(env, db, cfg, out);
-    if cfg.skill_part == Some(2)
-        && matches!(skill.skill.id.as_str(), "Spark" | "SparkAltX" | "SparkAltY")
-    {
-        let hits = 1.0 + (out.stat("Duration") / 0.66).floor();
-        db.add_mod(Mod::number("DPS", ModType::More, (hits - 1.0) * 100.0));
-        out.set("SkillDPSMultiplier", hits);
-    }
+    duration::calculate(env, skill, db, cfg, out);
     area::calculate(skill, db, cfg, out);
     if skill.has_type("Hex") || skill.has_type("Mark") {
         out.set("CurseEffectMod", modifier(db, cfg, &["CurseEffect"]));
@@ -303,40 +303,42 @@ pub(super) fn calculate(
         );
         out.set("StoredUses", f64::from(base_uses) + additional);
     }
+    duration::set_uptimes(skill, db, cfg, out);
     Timing { repeats, cooldown }
 }
 
-/// Skill id of Tornado of Elemental Turbulence.
-const TORNADO_SKILL_ID: &str = "TornadoAltY";
-
-/// Fixed hit time and stage count of a skill whose `preDamageFunc` sets `hitTimeOverride`
-/// (`act_dex.lua` Tornado of Elemental Turbulence: `damageInterval` and one hit per tornado).
-pub(super) struct HitTimeOverride {
-    pub(super) hit_time: f64,
-    pub(super) stages: f64,
-}
-
-/// Returns the hit time override of the main skill. `CalcActiveSkill.lua:686` uses the maximum
-/// stage count when the gem has no stage count, which is the only case the build XML parser
-/// exposes.
-pub(super) fn hit_time_override(
+/// Sets `HitTime` and `HitSpeed` of a skill that does not hit once for each use
+/// (`CalcOffence.lua`, `hitTimeOverride` and `hitTimeMultiplier`).
+pub(super) fn set_hit_time(
     skill: &MainSkill<'_>,
     db: &dyn ModStore,
     cfg: &EvalConfig,
-) -> Option<HitTimeOverride> {
-    if skill.skill.id != TORNADO_SKILL_ID {
-        return None;
+    out: &mut Poe1CalcOutput,
+) {
+    if skill_data_flag(db, cfg, "triggeredOnDeath") {
+        return;
     }
-    let hit_time = skill_data_num(db, cfg, "damageInterval").filter(|time| *time > 0.0)?;
-    let stages = db.sum(
-        ModType::Base,
-        &["Multiplier:TornadoofElementalTurbulenceMaxStages"],
-        cfg,
-    );
-    Some(HitTimeOverride {
-        hit_time,
-        stages: stages.max(1.0),
-    })
+    let cooldown = out.stats.get("Cooldown").copied().unwrap_or(0.0);
+    let (time, interval) = if let Some(time) = skill_data_num(db, cfg, "hitTimeOverride") {
+        (time, time)
+    } else if let Some(multiplier) = skill_data_num(db, cfg, "hitTimeMultiplier") {
+        let time = out.stat("Time") * multiplier;
+        let interval = if skill_data_flag(db, cfg, "triggered") {
+            time.max(cooldown)
+        } else {
+            time + cooldown
+        };
+        (time, interval)
+    } else {
+        return;
+    };
+    out.set("HitTime", time);
+    out.set("HitSpeed", 1.0 / interval);
+    let brand =
+        skill.has_type("Brand") && !db.flag(&["UnlimitedBrandDuration"], &EvalConfig::default());
+    if brand && skill_data_num(db, cfg, "hitTimeOverride").is_some() {
+        out.set("BrandTicks", (out.stat("Duration") / time).floor());
+    }
 }
 
 const DETONATION_RADIUS_BASE: f64 = 60.0;
@@ -354,7 +356,7 @@ pub(super) fn mine_time(
     cooldown: Option<f64>,
     out: &mut Poe1CalcOutput,
 ) -> Option<f64> {
-    if !skill.has_type("RemoteMined") {
+    if !skill.has_flag("mine") {
         return None;
     }
     let mut base_speed = 1.0 / db.sum(ModType::Base, &["MineLayingTime"], cfg);

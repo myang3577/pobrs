@@ -15,7 +15,7 @@ type TestResult = Result<(), Box<dyn std::error::Error>>;
 
 fn skill_entry(id: &str, name: &str, is_support: bool) -> serde_json::Value {
     json!({
-        "quality_stats": [], "alt_quality_stats": [], "weapon_types": [], "hide_from_side_bar": false,
+        "quality_stats": [], "alt_quality_stats": [],
         "id": id, "name": name, "is_support": is_support, "cast_time": 0.7,
         "base_effectiveness": null, "incremental_effectiveness": null,
         "damage_effectiveness": null, "skill_types": [], "require_skill_types": [],
