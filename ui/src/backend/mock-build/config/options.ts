@@ -115,6 +115,7 @@ const POE2_SECTIONS: readonly ConfigSection[] = [
   {
     name: "For Effective DPS",
     options: [
+      check("conditionEnemyArmourBroken", "Is enemy Armour Broken?"),
       mockOption(
         { kind: "count", label: "Distance to enemy:", name: "enemyDistance" },
         { placeholder: 20 },

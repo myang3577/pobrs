@@ -55,13 +55,13 @@ test("displays PoE 2 Spirit, Deflect, and toggles Campaign Quests", async ({ pag
   await expect(defenceCard).toContainText("Deflect Chance");
 
   await openTab(page, "Config");
-  const quests = page.getByRole("group", { name: "Campaign quests" });
+  const quests = page.getByRole("group").filter({ hasText: "Quest Rewards" });
   await expect(quests).toBeVisible();
-  const beira = quests.getByRole("checkbox", { name: /Beira/u });
+  const beira = quests.getByRole("checkbox", { name: "Act 1: Clearfell" });
   await expect(beira).toBeChecked();
   await beira.uncheck();
   await expect(beira).not.toBeChecked();
-  await expect(page.getByLabel("Enemy Armour is Broken")).toBeVisible();
+  await expect(page.getByLabel("Is enemy Armour Broken?")).toBeVisible();
 });
 
 test("allocates Main, Weapon Set 1, and Weapon Set 2 passives on Canvas 2D", async ({ page }) => {
