@@ -204,6 +204,7 @@ pub(super) fn parse_gem_property(line: &str) -> Option<Vec<Mod>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use pob_core::mod_db::{ModDB, ModStore};
 
     fn gem(req_str: u32, req_dex: u32, req_int: u32) -> Result<GemDef, String> {
         gem_with_tags(req_str, req_dex, req_int, &[])
@@ -238,6 +239,23 @@ mod tests {
                 .skill_types
                 .is_empty()
         );
+        Ok(())
+    }
+
+    #[test]
+    fn level_groups_match_gems_by_their_tags() -> Result<(), String> {
+        let cold = gem_with_tags(0, 0, 0, &["cold", "herald"])?;
+        let cfg = with_gem_types(EvalConfig::default(), Some(&cold));
+        let level = |line: &str| {
+            let mods = parse_gem_property(line).unwrap_or_default();
+            let db = ModDB::new();
+            let kept = mods.iter().filter(|m| db.eval_mod(m, &cfg).is_some());
+            kept.filter_map(|m| m.value.as_number()).sum::<f64>()
+        };
+        assert_eq!(level("+2 to level of all elemental skills"), 2.0);
+        assert_eq!(level("+1 to level of all herald skill gems"), 1.0);
+        assert_eq!(level("+3 to level of all mark skills"), 0.0);
+        assert_eq!(level("+3 to level of all spell totem skills"), 0.0);
         Ok(())
     }
 

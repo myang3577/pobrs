@@ -149,3 +149,23 @@ fn is_local_weapon(m: &Mod, lower_text: &str) -> bool {
                 .any(|kind| m.name == format!("Local{kind}Damage")));
     is_damage_add || is_phys_inc || is_speed || is_reload_speed || is_crit || is_local_inc
 }
+
+#[cfg(test)]
+mod tests {
+    use super::is_local_weapon;
+    use crate::mod_parser::parse_mod;
+
+    #[test]
+    fn only_plain_added_damage_is_local_to_a_weapon() {
+        let local = |line: &str| {
+            let mods = parse_mod(line).mods;
+            !mods.is_empty()
+                && mods
+                    .iter()
+                    .all(|m| is_local_weapon(m, &line.to_lowercase()))
+        };
+        assert!(local("Adds 4 to 8 Physical Damage"));
+        assert!(!local("Adds 4 to 8 Physical Damage to Attacks"));
+        assert!(!local("4 to 8 Physical Thorns damage"));
+    }
+}
