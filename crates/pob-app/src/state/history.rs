@@ -3,7 +3,8 @@
 use pob_core::build_xml::BuildDocument;
 
 use super::AppState;
-use crate::{AppError, BuildSummary};
+use crate::evaluate::evaluate_with_auto_level;
+use crate::{AppError, BuildSummary, UnifiedCalcOutput};
 
 /// Maximum number of snapshots in each stack.
 const HISTORY_LIMIT: usize = 50;
@@ -68,9 +69,13 @@ impl AppState {
                     if let Some((edited, _)) = &mut self.build {
                         edited.discard_orphaned_unmodelled();
                     }
+                    let output = self.follow_points();
                     push_bounded(&mut self.history.undo, doc);
                     self.history.redo.clear();
                     self.invalidate_eval_caches();
+                    if let Some(output) = output {
+                        self.store_active_output(&output);
+                    }
                 }
                 Ok(value)
             }
@@ -79,6 +84,20 @@ impl AppState {
                 Err(err)
             }
         }
+    }
+
+    /// Updates the level of a build whose level follows the allocated points. Returns the
+    /// calculation of the build when this needed one.
+    fn follow_points(&mut self) -> Option<UnifiedCalcOutput> {
+        let game = self
+            .active_build()
+            .filter(|doc| doc.meta.character_level_auto_mode)?
+            .game;
+        let bundle = self.bundle_shared(game)?;
+        let (doc, summary) = self.build.as_mut()?;
+        let output = evaluate_with_auto_level(doc, &bundle).ok()?;
+        *summary = BuildSummary::from_document(doc);
+        Some(output)
     }
 
     /// Returns whether an edit can be undone.

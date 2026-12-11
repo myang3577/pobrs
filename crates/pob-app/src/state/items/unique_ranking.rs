@@ -7,7 +7,7 @@ use pob_data_gen::game_data::UniqueItemDef;
 use serde::{Deserialize, Serialize};
 
 use super::pool::{checked_slot, slot_accepts_unique};
-use super::{assign_item_slot, new_raw_item, next_item_id};
+use super::{assign_item_slot, new_raw_item, next_item_id, variant_base_lines};
 use crate::evaluate::{available_workers, evaluate_parallel};
 use crate::{AppError, AppState, GameBundle, evaluate_build};
 
@@ -51,6 +51,8 @@ pub struct UniqueRankEntry {
     pub name: String,
     /// Name of the item's base.
     pub base_name: String,
+    /// The lines of `raw` that give the base of a variant, when the variants have different bases.
+    pub base_lines: Vec<String>,
     /// Item type of the base.
     pub item_type: String,
     /// Raw item text suitable for equipping.
@@ -244,6 +246,7 @@ impl UniqueRankingSnapshot {
                     UniqueRankEntry {
                         name: unique.name.clone(),
                         base_name: unique.base_name.clone(),
+                        base_lines: variant_base_lines(&unique.raw, &self.bundle.data),
                         item_type: unique.item_type.clone(),
                         raw: unique.raw.clone(),
                         delta,

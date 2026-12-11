@@ -191,6 +191,7 @@ function treeLines(tree: TreeSpecDiff): readonly string[] {
     ...tree.changed_masteries.map(
       (change) => `Mastery ${change.node_id}: effect ${change.from_effect} → ${change.to_effect}`,
     ),
+    ...tree.changed_overrides.map((node) => `Node ${node}: other attribute or tattoo`),
     ...tree.weapon_set_diffs.map(
       (set) =>
         `Weapon set ${set.set_number}: +${set.added_nodes.length} / -${set.removed_nodes.length}`,

@@ -59,7 +59,7 @@ describe("base item creator", () => {
     fireEvent.click(within(bases()).getByRole("button", { name: /^Steel Ring/u }));
 
     expect(screen.getByLabelText<HTMLTextAreaElement>("Custom item text").value).toBe(
-      "Rarity: MAGIC\nSteel Ring\nQuality: 20",
+      "Rarity: MAGIC\nSteel Ring\nQuality: 20\nImplicits: 0",
     );
     expect(screen.getByLabelText<HTMLSelectElement>("Item slot").value).toBe("Ring 1");
   });
@@ -92,7 +92,7 @@ describe("base item creator", () => {
     await vi.waitFor(async () => {
       const build = await currentBuild(client);
       const item = build.items.find((entry) => entry.slot === "Body Armour");
-      expect(item?.raw).toBe("Rarity: RARE\nNew Item\nAstral Plate\nQuality: 20");
+      expect(item?.raw).toBe("Rarity: RARE\nNew Item\nAstral Plate\nQuality: 20\nImplicits: 0");
     });
   });
 
@@ -122,25 +122,28 @@ describe("base item creator", () => {
 });
 
 describe("item template", () => {
-  const ring = ringBase("Steel Ring");
+  const ring = ringBase("Steel Ring", {
+    lines: ["Implicits: 1", "Adds (1-4) to (5-9) Physical Damage to Attacks"],
+  });
+  const implicit = "Implicits: 1\nAdds (1-4) to (5-9) Physical Damage to Attacks";
 
   it.each([
-    ["Rare", "Rarity: RARE\nNew Item\nSteel Ring\nQuality: 20"],
-    ["Magic", "Rarity: MAGIC\nSteel Ring\nQuality: 20"],
-    ["Normal", "Rarity: NORMAL\nSteel Ring\nQuality: 20"],
+    ["Rare", `Rarity: RARE\nNew Item\nSteel Ring\nQuality: 20\n${implicit}`],
+    ["Magic", `Rarity: MAGIC\nSteel Ring\nQuality: 20\n${implicit}`],
+    ["Normal", `Rarity: NORMAL\nSteel Ring\nQuality: 20\n${implicit}`],
   ] as const)("writes a %s item", (rarity, text) => {
     expect(itemTemplate(ring, rarity)).toBe(text);
   });
 
   it("names the base id of a base that shares its name", () => {
     expect(itemTemplate({ ...ring, base_type_id: "Rings/Steel2" }, "Normal")).toBe(
-      "Rarity: NORMAL\nSteel Ring\nBase Type Id: Rings/Steel2\nQuality: 20",
+      `Rarity: NORMAL\nSteel Ring\nBase Type Id: Rings/Steel2\nQuality: 20\n${implicit}`,
     );
   });
 
   it("leaves out quality for items without a slot", () => {
     expect(itemTemplate({ ...ring, default_slot: null }, "Normal")).toBe(
-      "Rarity: NORMAL\nSteel Ring",
+      `Rarity: NORMAL\nSteel Ring\n${implicit}`,
     );
   });
 });

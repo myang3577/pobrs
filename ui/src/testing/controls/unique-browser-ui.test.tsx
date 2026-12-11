@@ -188,6 +188,7 @@ describe("unique ranking truncation and query debounce", () => {
       baseline_value: 1000,
       entries: [
         {
+          base_lines: [],
           base_name: "Leather Belt",
           delta: 80,
           item_type: "Belt",

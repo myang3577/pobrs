@@ -6,7 +6,7 @@
 
 import type { Point, ViewTransform } from "../../../tree/tree-geometry";
 import type { TreeArcView, TreeNodeView } from "../../../backend/types";
-import { arcIndex, arcKey, arcSweep, project } from "../../../tree/tree-geometry";
+import { arcIndex, arcKey, project } from "../../../tree/tree-geometry";
 import { isCrossAscendancyEdge, isEdgeVisible } from "../../../tree/draw/edges/edge-cull";
 import { joinsPathStart, mustStrokeEdge, overlayKind } from "./edge-routing";
 import type { ConnectorState } from "./connector-art";
@@ -14,6 +14,7 @@ import type { EdgeDrawState } from "./edge-routing";
 import type { TreeEdge } from "../../../tree/draw/edges/edge-index";
 import type { TreeSprites } from "../sprite-art";
 import { WEAPON_SET_COLORS } from "../../../tree/draw/weapon-sets";
+import { addSegment } from "./connector-segment";
 import { connectorState } from "./connector-art";
 import { drawConnectorSprite } from "./connector-draw";
 import { edgesTouching } from "../../../tree/draw/edges/edge-index";
@@ -53,31 +54,6 @@ interface VisibleEdge {
   readonly to: TreeNodeView;
   readonly ends: { readonly from: Point; readonly to: Point };
   readonly arc: TreeArcView | undefined;
-}
-
-/** Adds the edge as a straight line, or as an arc of the orbit when `arc` is set. */
-function addSegment(
-  path: Path2D,
-  ends: { readonly from: Point; readonly to: Point },
-  arc: TreeArcView | undefined,
-  view: ViewTransform,
-): void {
-  const { from, to } = ends;
-  path.moveTo(from.x, from.y);
-  if (arc === undefined) {
-    path.lineTo(to.x, to.y);
-    return;
-  }
-  const center = project(view, arc);
-  const sweep = arcSweep(center, from, to);
-  path.arc(
-    center.x,
-    center.y,
-    arc.radius * view.scale,
-    sweep.startAngle,
-    sweep.endAngle,
-    sweep.anticlockwise,
-  );
 }
 
 function fallbackPathFor(buckets: EdgeBuckets, state: ConnectorState): Path2D {

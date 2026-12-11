@@ -70,6 +70,7 @@ pub(super) fn rewrite_selected_variant_lines(text: &str, variant: u32) -> String
 pub(super) fn rewrite_alt_selection(item: &mut RawItem, slot: VariantSlot, id: u32, group: bool) {
     let (key, declaration, number) = match slot {
         VariantSlot::Base => ("Selected Base Variant", "Base Variant:", 0),
+        VariantSlot::Version => ("Selected Version", "Version:", 0),
         VariantSlot::Alt(number) => {
             let selectors = [
                 ("Selected Alt Variant", &mut item.variant_alt),

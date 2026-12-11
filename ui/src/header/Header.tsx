@@ -4,10 +4,10 @@
 // Tauri payloads use null for Option::None.
 /* oxlint-disable unicorn/no-null */
 
-import type { AppStatus, BuildView, ExportedBuild, Game } from "../backend/types";
+import type { AppStatus, BuildView, ExportedBuild, Game, TreeGraphView } from "../backend/types";
 import { GAMES, GAME_LABELS } from "../shared/game-labels";
 import type { BuildEdits } from "../state/use-build-edits";
-import { BuildHeaderControls } from "./BuildHeaderControls";
+import { BuildHeaderControls } from "./character/BuildHeaderControls";
 import { BuildsModal } from "./modals/BuildsModal";
 import { ExportModal } from "./modals/ExportModal";
 import { HeaderActions } from "./HeaderActions";
@@ -21,6 +21,8 @@ interface HeaderProps {
   /** `true` when the app runs on the demo backend and not on the Rust engine. */
   readonly isMock: boolean;
   readonly build: BuildView | undefined;
+  /** Ascendancies and bloodlines of the active tree. */
+  readonly ascendancies?: TreeGraphView["ascendancies"];
   readonly edits: BuildEdits;
   readonly savedBuilds: SavedBuilds;
   readonly onSwitchGame: (game: Game) => void;
@@ -79,6 +81,7 @@ function Header({
   status,
   isMock,
   build,
+  ascendancies,
   edits,
   savedBuilds,
   onSwitchGame,
@@ -115,7 +118,9 @@ function Header({
         }}
       />
       {build !== undefined && buildNameBadge(build)}
-      {build !== undefined && <BuildHeaderControls build={build} edits={edits} />}
+      {build !== undefined && (
+        <BuildHeaderControls build={build} edits={edits} ascendancies={ascendancies} />
+      )}
       <div className="header-end">
         {missingData && (
           <button type="button" className="badge warn data-status" onClick={onOpenImport}>

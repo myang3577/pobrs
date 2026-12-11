@@ -28,10 +28,23 @@ pub fn find_base<'a>(data: &'a GameDataBundle, item: &Item) -> Option<&'a BaseIt
 fn base_name<'a>(data: &'a GameDataBundle, item: &'a Item) -> Option<&'a str> {
     let known = |name: &&str| data.base_by_name(name).is_some();
     let written = item.base_name.as_deref();
-    written
-        .filter(known)
+    variant_bases(item)
+        .find(known)
+        .or_else(|| written.filter(known))
         .or_else(|| written.and_then(without_suffix).filter(known))
         .or_else(|| data.longest_base_name_in(&item.name))
+}
+
+/// The active lines that belong to some variants only. A unique whose variants have different bases
+/// has the base of each variant in such a line.
+fn variant_bases(item: &Item) -> impl Iterator<Item = &str> {
+    item.implicit_lines
+        .iter()
+        .chain(&item.explicit_lines)
+        .filter(|line| {
+            (line.variants.is_some() || line.versions.is_some()) && item.is_line_active(line)
+        })
+        .map(|line| line.line.as_str())
 }
 
 /// Removes the suffix of a base name such as `Shrine Sceptre (Purity of Fire)`. Older builds save

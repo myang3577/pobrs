@@ -1,27 +1,12 @@
 //! Port of the range and value-scalar helpers in `ItemTools.lua`.
 //!
-//! The `data.modScalability` table path of `itemLib.applyRange` is not ported because that table
-//! is generated data. All results use the upstream fallback path.
+//! The `data.modScalability` table path of `itemLib.applyRange` is in
+//! [`pob_core::mod_scalability`].
+
+use pob_core::mod_scalability::Roll;
 
 use super::scan::{lua_tostring, push_next_char, replace_ranges, rewrite_with, scan_number};
-
-/// Roll position input for [`apply_range`].
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub enum RangeInput<'a> {
-    /// One roll position used for every range in the line.
-    One(f64),
-    /// One roll position per range. Missing entries use 0.5.
-    Each(&'a [f64]),
-}
-
-impl RangeInput<'_> {
-    fn at(self, index: usize) -> f64 {
-        match self {
-            Self::One(value) => value,
-            Self::Each(values) => values.get(index).copied().unwrap_or(0.5),
-        }
-    }
-}
+use super::types::{ItemModLine, ParsedItem};
 
 /// Default roll position for lines without a stored range (`main.defaultItemAffixQuality`).
 pub const DEFAULT_ITEM_AFFIX_QUALITY: f64 = 0.5;
@@ -123,14 +108,33 @@ fn has_nonzero_to_range(line: &str) -> bool {
     })
 }
 
-/// Applies a roll position (0 to 1) to ranged text such as `+(10-20) to maximum Life`.
+impl ParsedItem {
+    /// The text of a modifier line with its ranges resolved and its values scaled.
+    #[must_use]
+    pub fn mod_line_value(&self, line: &ItemModLine) -> String {
+        let roll = line.tags.range.unwrap_or(DEFAULT_ITEM_AFFIX_QUALITY);
+        let scalar = line.tags.value_scalar.unwrap_or(1.0);
+        let base_scalar = line.tags.corrupted_range;
+        self.mod_scalability
+            .apply_range(
+                &line.text,
+                Roll::One(roll),
+                scalar,
+                base_scalar.unwrap_or(1.0),
+            )
+            .unwrap_or_else(|| apply_range(&line.text, Roll::One(roll), scalar, base_scalar))
+    }
+}
+
+/// Applies a roll position (0 to 1) to ranged text such as `+(10-20) to maximum Life`, for a line
+/// that the `modScalability` table does not have.
 ///
 /// `value_scalar` is the item-wide multiplier (catalyst quality). `base_value_scalar` is the
 /// corrupted multiplier (`corruptedRange`).
 #[must_use]
 pub fn apply_range(
     line: &str,
-    range: RangeInput<'_>,
+    range: Roll<'_>,
     value_scalar: f64,
     base_value_scalar: Option<f64>,
 ) -> String {
@@ -194,7 +198,7 @@ fn has_leading_number(line: &str) -> bool {
 }
 
 /// Resolves every range to a rounded value. Returns the new text and the range count.
-fn resolve_ranges(line: &str, range: RangeInput<'_>, precision: Option<u32>) -> (String, usize) {
+fn resolve_ranges(line: &str, range: Roll<'_>, precision: Option<u32>) -> (String, usize) {
     let mut count = 0;
     let power = 10_f64.powi(i32::try_from(precision.unwrap_or(0)).unwrap_or(0));
     let replaced = replace_ranges(line, |token, index| {
@@ -287,7 +291,7 @@ fn scale_integers(line: &str, numbers: usize, scale: impl Fn(&str) -> String) ->
 
 /// Returns true when the line text changes with the corrupted multiplier (`isModLineScalable`).
 #[must_use]
-pub fn is_mod_line_scalable(line: &str, range: RangeInput<'_>, value_scalar: f64) -> bool {
+pub fn is_mod_line_scalable(line: &str, range: Roll<'_>, value_scalar: f64) -> bool {
     apply_range(line, range, value_scalar, Some(1.0))
         != apply_range(line, range, value_scalar, Some(2.0))
 }

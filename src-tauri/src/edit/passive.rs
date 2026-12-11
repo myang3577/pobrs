@@ -29,16 +29,6 @@ impl DesktopState {
             .map_err(|err| err.to_string())
     }
 
-    pub(crate) fn preview_mastery_effect(
-        &self,
-        node_id: u32,
-        effect_id: u32,
-    ) -> Result<NodeDiffPreview, String> {
-        self.lock()?
-            .preview_mastery_effect(node_id, effect_id)
-            .map_err(|err| err.to_string())
-    }
-
     pub(crate) fn allocate_passive_nodes(
         &self,
         node_ids: &[u32],
@@ -81,14 +71,6 @@ impl DesktopState {
         Ok(batch.into_result(stat))
     }
 
-    pub(crate) fn set_mastery_effect(
-        &self,
-        node_id: u32,
-        effect_id: Option<u32>,
-    ) -> Result<BuildView, String> {
-        self.edit(|state| state.set_mastery_effect(node_id, effect_id))
-    }
-
     pub(crate) fn reset_tree(&self) -> Result<BuildView, String> {
         self.edit(pob_app::AppState::reset_tree)
     }
@@ -125,11 +107,8 @@ impl DesktopState {
             .map_err(|err| err.to_string())
     }
 
-    pub(crate) fn import_tree_url(&self, url: &str) -> Result<BuildView, String> {
-        let mut state = self.lock()?;
-        let output = state.import_tree_url(url).map_err(|err| err.to_string())?;
-        self.view_with_output(&state, Some(output))
-            .map_err(|err| err.to_string())
+    pub(crate) fn import_tree_url(&self, url: &str, title: String) -> Result<BuildView, String> {
+        self.edit(|state| state.import_tree_url(url, title))
     }
 
     pub(crate) fn compare_tree_specs(
@@ -201,18 +180,6 @@ pub(crate) async fn preview_node_toggle(
 }
 
 #[tauri::command]
-pub(crate) async fn preview_mastery_effect(
-    node_id: u32,
-    effect_id: u32,
-    state: State<'_, DesktopState>,
-) -> Result<NodeDiffPreview, String> {
-    run_blocking(state, move |desktop| {
-        desktop.preview_mastery_effect(node_id, effect_id)
-    })
-    .await
-}
-
-#[tauri::command]
 pub(crate) async fn allocate_passive_nodes(
     node_ids: Vec<u32>,
     weapon_set: u32,
@@ -249,18 +216,6 @@ pub(crate) async fn compute_node_power(
 }
 
 #[tauri::command]
-pub(crate) async fn set_mastery_effect(
-    node_id: u32,
-    effect_id: Option<u32>,
-    state: State<'_, DesktopState>,
-) -> Result<BuildView, String> {
-    run_blocking(state, move |desktop| {
-        desktop.set_mastery_effect(node_id, effect_id)
-    })
-    .await
-}
-
-#[tauri::command]
 pub(crate) async fn reset_tree(state: State<'_, DesktopState>) -> Result<BuildView, String> {
     run_blocking(state, DesktopState::reset_tree).await
 }
@@ -287,9 +242,10 @@ pub(crate) async fn export_active_tree_url(
 #[tauri::command]
 pub(crate) async fn import_tree_url(
     url: String,
+    title: String,
     state: State<'_, DesktopState>,
 ) -> Result<BuildView, String> {
-    run_blocking(state, move |desktop| desktop.import_tree_url(&url)).await
+    run_blocking(state, move |desktop| desktop.import_tree_url(&url, title)).await
 }
 
 #[tauri::command]

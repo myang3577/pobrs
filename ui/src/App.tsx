@@ -113,6 +113,7 @@ function App({ client }: AppProps): JSX.Element {
           status={workbench.status}
           isMock={workbench.isMock}
           build={build}
+          ascendancies={workbench.tree?.ascendancies}
           edits={workbench.edits}
           savedBuilds={workbench.savedBuilds}
           onSwitchGame={(next) => {

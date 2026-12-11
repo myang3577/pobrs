@@ -5,34 +5,67 @@ import type {
   AffixSource,
   AffixTierOption,
   AffixType,
-  Game,
   ItemCraftState,
 } from "../../../../../backend/types";
 
 const SOURCE_LABELS: Readonly<Record<AffixSource, string>> = {
   abyss_jewel: "Abyss Jewel",
+  beastcraft: "Beastcraft",
   charm: "Charm",
   cluster_jewel: "Cluster Jewel",
+  corrupted: "Corruption",
+  delve: "Delve",
+  desecrated: "Desecrated",
+  eldritch: "Eldritch Implicit",
+  emotion: "Liquid Emotion",
+  enchantment: "Enchantment",
+  essence: "Essence",
   explicit: "Explicit",
   flask: "Flask",
+  glimpse_of_chaos: "Glimpse of Chaos",
+  incursion: "Incursion",
   jewel: "Jewel",
   master: "Bench Craft",
+  necropolis: "Necropolis",
+  rune_influenced: "Rune-Influenced",
+  scourge: "Scourge",
+  synthesis: "Synthesis Implicit",
+  veiled: "Veiled",
 };
 
-const FALLBACK_SOURCES: Readonly<Record<Game, readonly AffixSource[]>> = {
-  poe1: ["explicit", "master"],
-  poe2: ["explicit"],
+const TYPE_LABELS: Readonly<Record<AffixType, string>> = {
+  corrupted: "Corrupted",
+  eater: "Eater of Worlds",
+  enchant: "Enchant",
+  exarch: "Searing Exarch",
+  implicit: "Implicit",
+  prefix: "Prefix",
+  scourge_downside: "Scourge Downside",
+  scourge_upside: "Scourge Upside",
+  suffix: "Suffix",
+  synthesis: "Synthesis",
 };
+
+/** Sources of implicit modifiers and enchantments, which cannot be fractured. */
+const IMPLICIT_SOURCES: ReadonlySet<AffixSource> = new Set([
+  "corrupted",
+  "eldritch",
+  "enchantment",
+  "glimpse_of_chaos",
+  "scourge",
+  "synthesis",
+]);
+
+function canFracture(source: AffixSource): boolean {
+  return source !== "master" && !IMPLICIT_SOURCES.has(source);
+}
 
 function affixSourceLabel(source: AffixSource): string {
   return SOURCE_LABELS[source];
 }
 
 function affixSlotLabel(affixType: AffixType): string {
-  if (affixType === "suffix") {
-    return "Suffix";
-  }
-  return "Prefix";
+  return TYPE_LABELS[affixType];
 }
 
 function formatTierLabel(tier: AffixTierOption, index: number): string {
@@ -49,23 +82,10 @@ function affixCraftLockReason(craftState: ItemCraftState, loaded: boolean): stri
   if (!loaded) {
     return "Load game data to browse item affixes.";
   }
-  const rarity = craftState.rarity.toUpperCase();
-  if (rarity === "UNIQUE" || rarity === "RELIC") {
-    return "Affix pool crafting is unavailable on Unique items.";
-  }
   if (craftState.mirrored) {
     return "Affix pool crafting is unavailable on Mirrored items.";
-  }
-  if (craftState.corrupted || craftState.twice_corrupted) {
-    return "Affix pool crafting is unavailable on Corrupted items.";
   }
   return undefined;
 }
 
-export {
-  FALLBACK_SOURCES,
-  affixCraftLockReason,
-  affixSlotLabel,
-  affixSourceLabel,
-  formatTierLabel,
-};
+export { canFracture, affixCraftLockReason, affixSlotLabel, affixSourceLabel, formatTierLabel };

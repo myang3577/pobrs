@@ -24,6 +24,7 @@ const RING: ItemView = {
   active: true,
   craft_state: {
     anoint: null,
+    base_lines: [],
     base_name: "Steel Ring",
     can_anoint: false,
     can_catalyst: true,

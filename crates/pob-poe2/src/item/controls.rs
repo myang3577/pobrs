@@ -25,6 +25,8 @@ pub struct RollableModLine {
 pub struct ItemControlMeta {
     /// Available primary variant options.
     pub variant_options: Vec<VariantOption>,
+    /// Available versions. The selection is in `variant_selection`.
+    pub version_options: Vec<VariantOption>,
     /// Effective primary selection after parsing XML attributes and item text.
     pub selected_variant: Option<u32>,
     /// Available base variant options.
@@ -88,6 +90,7 @@ impl Item {
             .collect();
         ItemControlMeta {
             variant_options: VariantOption::list(&self.variants),
+            version_options: VariantOption::list(&self.versions),
             selected_variant: self.selected_variant,
             base_variant_options: VariantOption::list(&self.base_variants),
             selected_base: self.selected_base,

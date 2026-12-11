@@ -22,7 +22,7 @@ import {
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import type { IpcClient } from "../../backend/types";
-import { JewelSockets } from "../../tree/JewelSockets";
+import { JewelSockets } from "../../tree/overlay/tools/JewelSockets";
 import { createElement } from "react";
 import { createMockClient } from "../../backend/mock-backend";
 

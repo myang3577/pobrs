@@ -6,6 +6,8 @@ pub mod codec;
 pub mod compare;
 pub mod item_variant;
 pub mod mod_db;
+pub mod mod_magnitude;
+pub mod mod_scalability;
 pub mod skill_state;
 pub mod tree_annotations;
 pub mod tree_url;
