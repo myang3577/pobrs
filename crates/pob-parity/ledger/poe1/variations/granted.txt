@@ -3,45 +3,15 @@ poe1/variations/granted/2vz5a2ZMyfcl/Flame Wall
 poe1/variations/granted/2vz5a2ZMyfcl/Flammability
 poe1/variations/granted/2vz5a2ZMyfcl/Steelskin
 poe1/variations/granted/2vz5a2ZMyfcl/Summon Sentinel of Radiance
-poe1/variations/granted/8kdqvrLk_OEi/On Kill Monster Explosion
-poe1/variations/granted/FYMDI56vOBXC/Flame Surge
 poe1/variations/granted/JZyvthjUn70B/Convocation
 poe1/variations/granted/JZyvthjUn70B/Steelskin
-poe1/variations/granted/fwuxkRpGKa69/On Kill Monster Explosion
 poe1/variations/granted/kOXu-99xHr7w/Steelskin
 poe1/variations/granted/mFd6odfh1yun/Convocation
 poe1/variations/granted/mFd6odfh1yun/Immortal Call
-poe1/variations/granted/mFd6odfh1yun/On Kill Monster Explosion
 poe1/variations/granted/mFd6odfh1yun/Withering Step
-poe1/variations/granted/mods/#% chance to Trigger Level # Animate Guardian's Weapon when Animated Weapon Kills an Enemy/Animate Guardian's Weapon
-poe1/variations/granted/mods/Grants Level # Blood Sacrament/Blood Sacrament
 poe1/variations/granted/mods/Grants Level # Penance Mark/Penance Mark
-poe1/variations/granted/mods/Trigger Level # Shield Shatter when you Block/Shield Shatter
-poe1/variations/granted/tree/ascendancy/Chieftain/Life Regeneration, Melee Damage/On Kill Monster Explosion
 poe1/variations/granted/tree/ascendancy/Elementalist/Bastion of Elements/Primal Aegis
-poe1/variations/granted/uniques/Al Dhih/On Kill Monster Explosion
-poe1/variations/granted/uniques/Arakaali's Fang/Raise Spiders
-poe1/variations/granted/uniques/Asenath's Gentle Touch/On Kill Monster Explosion
-poe1/variations/granted/uniques/Atziri's Rule/Flames of Judgement
-poe1/variations/granted/uniques/Atziri's Rule/Storm of Judgement
-poe1/variations/granted/uniques/Beacon of Madness/On Kill Monster Explosion
-poe1/variations/granted/uniques/Duskblight/Stalking Pustule
-poe1/variations/granted/uniques/Eber's Unification/Void Gaze
-poe1/variations/granted/uniques/Haemophilia/On Kill Monster Explosion
-poe1/variations/granted/uniques/Hand of the Lords/Will of the Lords
-poe1/variations/granted/uniques/Lightpoacher/Spirit Burst
-poe1/variations/granted/uniques/Limbsplit/Gore Shockwave
-poe1/variations/granted/uniques/Lioneye's Paws/Rain of Arrows
-poe1/variations/granted/uniques/Moonbender's Wing/Lightning Warp
-poe1/variations/granted/uniques/Ngamahu's Flame/Molten Burst
-poe1/variations/granted/uniques/Relic of the Pact/Blood Sacrament
-poe1/variations/granted/uniques/Replica Lioneye's Paws/Toxic Rain
 poe1/variations/granted/uniques/Saqawal's Talons/Aspect of the Avian
-poe1/variations/granted/uniques/Soulwrest/Triggered Summon Phantasm
 poe1/variations/granted/uniques/Tawhoa's Felling/Tawhoa's Chosen
 poe1/variations/granted/uniques/The Bane of Hope/Tears of Rot
-poe1/variations/granted/uniques/The Broken Elegy/Ceaseless Flesh
 poe1/variations/granted/uniques/The Flame of Hope/Cinders
-poe1/variations/granted/uniques/The Hidden Blade/Unseen Strike
-poe1/variations/granted/uniques/The Whispering Ice/Icestorm
-poe1/variations/granted/uniques/Witchhunter's Judgment/Brandsurge
