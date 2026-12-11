@@ -407,3 +407,41 @@ fn a_skill_that_never_triggers_does_not_ignite() -> TestResult {
     assert_close(never.stat("CombinedDPS"), 0.0);
     Ok(())
 }
+
+#[test]
+fn a_skill_that_triggers_on_death_adds_one_poison_to_full_dps() -> TestResult {
+    let keys = ["triggered", "triggeredOnDeath", "showAverage"];
+    let bundle = linked_spell_bundle("Cast on Death", &keys)?;
+    let links = ["LinkedSpell", "SupportLinkedTrigger"];
+    let in_full_dps =
+        |gems: &[&str]| group("", gems).replace("<Skill ", r#"<Skill includeInFullDPS="true" "#);
+    let (spell, attack) = (in_full_dps(&links), in_full_dps(&["TestStrike"]));
+    let stats: &[&str] = &["100% chance to Poison on Hit", "All Damage can Poison"];
+    let nodes = [START_NODE, Node(2, "Poison", "notable", stats)];
+    let evaluate = |groups: &str| {
+        let spec = Spec {
+            groups,
+            nodes: &[2],
+            ..Spec::default()
+        };
+        eval_bundle(&spec, &nodes, &bundle)
+    };
+    let alone = evaluate(&spell)?;
+    let poison = alone.stat("PoisonDPS");
+    assert!(poison > 1.0);
+    assert!(alone.stat("PoisonStacks") < 0.01);
+    assert_close(alone.stat("TotalPoisonDPS"), poison);
+    assert!(alone.stat("FullDPS") > poison);
+    assert_close(
+        alone.stat("WithPoisonDPS"),
+        alone.stat("AverageDamage") + alone.stat("PoisonDamage"),
+    );
+    let both = evaluate(&format!("{spell}{attack}"))?;
+    let attack = evaluate(&attack)?;
+    // Poisons of several skills add up.
+    assert_close(
+        both.stat("FullDPS"),
+        attack.stat("FullDPS") + alone.stat("FullDPS"),
+    );
+    Ok(())
+}

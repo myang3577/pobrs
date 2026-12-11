@@ -47,6 +47,8 @@ pub(super) struct HitState<'a> {
     pub(super) on_death: bool,
     /// DPS multiplier of the skill, which `speed` includes.
     pub(super) dps_multiplier: f64,
+    /// The skill shows the damage of one use instead of its DPS.
+    pub(super) show_average: bool,
     table: &'a ConversionTable,
     base: [(f64, f64); 5],
 }
@@ -336,6 +338,7 @@ pub(super) fn calculate(
         quantity: quantity_multiplier(db, cfg, out),
         on_death: skill_data_flag(db, cfg, "triggeredOnDeath"),
         dps_multiplier,
+        show_average: show_avg,
         exerted: timing::warcry::ailment_multiplier(db, out),
         table: &table,
         base,

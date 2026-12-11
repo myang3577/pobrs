@@ -283,7 +283,7 @@ pub(super) fn finalize_combined_dps(
     } else {
         (total_dps, total_dps + impale_dps + total_dot_dps)
     };
-    let poison_avg = out.stat("PoisonDamage") * out.stat("PoisonStacks").max(1.0);
+    let poison_avg = out.stat("PoisonDamage");
     let mut combined_avg = base_dps;
     if show_avg {
         combined_avg +=

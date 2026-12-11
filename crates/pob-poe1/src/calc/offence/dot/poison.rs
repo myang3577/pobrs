@@ -183,7 +183,8 @@ pub(in crate::calc::offence) fn calc_poison(
         b.add_ailment_dps_components((base_dps, effect_mod, rate_mod, eff_mult, 1.0), DOT_DPS_CAP);
     }
     let single_dps = (base_dps * effect_mod * rate_mod * eff_mult).min(DOT_DPS_CAP);
-    let total_dps = (single_dps * stacks * state.quantity).min(DOT_DPS_CAP);
+    let active = if state.show_average { 1.0 } else { stacks };
+    let total_dps = (single_dps * active * state.quantity).min(DOT_DPS_CAP);
     out.set("PoisonDPS", single_dps);
     out.set("PoisonDamage", single_dps * duration);
     out.set("PoisonStacks", stacks);
