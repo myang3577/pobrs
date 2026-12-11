@@ -19,10 +19,10 @@ import { treeFromNotables } from "./anoint/tree-notables-fixture";
 
 function makeCraftState(overrides: Partial<ItemCraftState> = {}): ItemCraftState {
   return {
-    anoint: null,
+    anoint_slots: 0,
+    anoints: [],
     base_lines: [],
     base_name: "Steel Ring",
-    can_anoint: false,
     can_catalyst: true,
     can_influence: true,
     can_socket: true,
@@ -118,7 +118,7 @@ describe(ItemCraftWorkbench, () => {
       .fn<(game: Game) => Promise<readonly BaseItemOption[]>>()
       .mockResolvedValue(SAMPLE_BASES);
     const onUpdateCraft = renderWorkbench({
-      craft: { anoint: "Beef", base_name: "Onyx Amulet", can_anoint: true },
+      craft: { anoint_slots: 1, anoints: ["Beef"], base_name: "Onyx Amulet" },
       listBaseItems,
       open: true,
     });
@@ -138,10 +138,10 @@ describe(ItemCraftWorkbench, () => {
       fireEvent.click(screen.getByRole("button", { name: /Charisma/u }));
       await Promise.resolve();
     });
-    expect(onUpdateCraft).toHaveBeenCalledWith(7, { anoint: "Charisma" });
+    expect(onUpdateCraft).toHaveBeenCalledWith(7, { anoint: { notable: "Charisma", slot: 0 } });
 
     fireEvent.click(screen.getByRole("button", { name: "Clear anoint" }));
-    expect(onUpdateCraft).toHaveBeenCalledWith(7, { anoint: null });
+    expect(onUpdateCraft).toHaveBeenCalledWith(7, { anoint: { notable: null, slot: 0 } });
   });
 
   it("edits PoE 1 catalysts, influences, synthesised, and sockets presets", () => {

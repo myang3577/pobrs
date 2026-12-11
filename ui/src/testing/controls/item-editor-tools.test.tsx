@@ -23,10 +23,10 @@ const RING_RAW = "Rarity: RARE\nDoom Bite\nSteel Ring\n+10 to Strength";
 const RING: ItemView = {
   active: true,
   craft_state: {
-    anoint: null,
+    anoint_slots: 0,
+    anoints: [],
     base_lines: [],
     base_name: "Steel Ring",
-    can_anoint: false,
     can_catalyst: true,
     can_influence: true,
     can_socket: false,

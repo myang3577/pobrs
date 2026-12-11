@@ -309,10 +309,10 @@ const POOL_ITEM: BuildItemView = {
   compatible_slots: ["Body Armour"],
   controls: makeControls(),
   craft_state: {
-    anoint: null,
+    anoint_slots: 0,
+    anoints: [],
     base_lines: [],
     base_name: "Expert Hexer's Robe",
-    can_anoint: false,
     can_catalyst: false,
     can_influence: false,
     can_socket: true,

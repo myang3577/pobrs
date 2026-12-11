@@ -9,6 +9,7 @@ use pob_poe1::item::ParsedItem;
 use pob_poe2::item::{Item, LineFlag, parse_mod_line};
 
 use super::super::reader::ItemReader;
+use super::anoint::anointed_node;
 use super::identity::Identity;
 use super::properties::{ParsedProperties, is_property};
 use super::{ItemCraftPatch, ItemCraftState, TaggedModLine, checked_text, invalid};
@@ -72,11 +73,12 @@ impl CraftText {
             .iter()
             .filter_map(|source| mod_at(&lines, source))
             .collect::<Vec<_>>();
-        let anoint = mods
+        let anoints = mods
             .iter()
-            .find_map(|line| anointed_node(&line.text))
-            .map(str::to_owned);
-        let properties = parsed.state(game, &identity, &raw.text, mods, anoint, data);
+            .filter_map(|line| anointed_node(&line.text))
+            .map(str::to_owned)
+            .collect();
+        let properties = parsed.state(game, &identity, &raw.text, mods, anoints, data);
         let next_source_index = lines.len();
         Self {
             lines,
@@ -117,7 +119,7 @@ impl CraftText {
         u32::try_from(count).unwrap_or(0)
     }
 
-    pub(super) fn replace_identity(&mut self, index: usize, text: String) {
+    pub(super) fn replace_line(&mut self, index: usize, text: String) {
         self.lines[index].text = text;
     }
 
@@ -129,6 +131,14 @@ impl CraftText {
     pub(super) fn remove_identity(&mut self, index: usize) {
         self.lines.remove(index);
         self.identity.body -= 1;
+    }
+
+    /// The current index and the original lines of each modifier.
+    pub(super) fn source_lines(&self) -> impl Iterator<Item = (usize, Range<usize>)> {
+        self.sources.iter().filter_map(|source| {
+            let index = self.index_of_original(source.lines.start)?;
+            Some((index, source.lines.clone()))
+        })
     }
 
     fn index_of_original(&self, index: usize) -> Option<usize> {
@@ -189,7 +199,10 @@ impl CraftText {
                 .ok_or_else(|| invalid(format!("modifier index {index} is out of range")))?;
             self.remove_source(&source.lines.clone());
         }
-        let anoint_changed = patch.anoint.is_some() && self.replace_anoint(game, anoint);
+        let anoint_changed = patch
+            .anoint
+            .as_ref()
+            .is_some_and(|patch| self.replace_anoint(game, patch.slot, anoint));
         if let Some(line) = &patch.add_mod {
             let (text, implicit) = checked_mod(line)?;
             self.insert_mod(text, implicit);
@@ -212,7 +225,7 @@ impl CraftText {
         self.update_implicit_header(count);
     }
 
-    fn remove_source(&mut self, range: &Range<usize>) {
+    pub(super) fn remove_source(&mut self, range: &Range<usize>) {
         let first = self
             .lines
             .iter()
@@ -280,30 +293,6 @@ impl CraftText {
     /// True when the `PoE` 1 parser applies an advanced copy header to a line at `position`.
     fn under_header(&self, position: usize) -> bool {
         self.header_above(position).is_some()
-    }
-
-    fn replace_anoint(&mut self, game: Game, notable: Option<&str>) -> bool {
-        let mut changed = false;
-        for source in self.sources.clone() {
-            let Some(index) = self.index_of_original(source.lines.start) else {
-                continue;
-            };
-            let line = parse_mod_line(self.text_at(index));
-            if anointed_node(&line.line).is_some() {
-                self.remove_source(&source.lines);
-                changed = true;
-            }
-        }
-        if let Some(notable) = notable {
-            let tag = if game == Game::Poe1 {
-                "crafted"
-            } else {
-                "enchant"
-            };
-            self.insert_mod(format!("{{{tag}}}Allocates {notable}"), true);
-            changed = true;
-        }
-        changed
     }
 
     fn implicit_sources(&self) -> impl Iterator<Item = (&Source, &str)> {
@@ -523,12 +512,6 @@ fn mod_at(lines: &[TextLine], source: &Source) -> Option<TaggedModLine> {
         line.text.push_str(extra.text.trim());
     }
     Some(line)
-}
-
-fn anointed_node(text: &str) -> Option<&str> {
-    let (verb, name) = text.split_once(' ')?;
-    (verb.eq_ignore_ascii_case("Allocates") && !name.to_ascii_lowercase().contains(" if "))
-        .then_some(name.trim())
 }
 
 fn checked_mod(line: &TaggedModLine) -> Result<(String, bool), AppError> {

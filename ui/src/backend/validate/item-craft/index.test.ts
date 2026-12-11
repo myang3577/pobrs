@@ -19,10 +19,10 @@ afterEach(() => {
 describe("item craft validators and item ranking IPC", () => {
   it("validates ItemCraftState payloads", () => {
     const craft = {
-      anoint: "Beef",
+      anoint_slots: 0,
+      anoints: ["Beef"],
       base_lines: [],
       base_name: "Steel Ring",
-      can_anoint: false,
       can_catalyst: true,
       can_influence: true,
       can_socket: false,

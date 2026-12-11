@@ -267,7 +267,10 @@ fn replacing_existing_amulet_anoint_computes_net_delta_and_matches_craft() -> Te
             state.update_item_craft(
                 1,
                 ItemCraftPatch {
-                    anoint: Some(Some(entry.name.clone())),
+                    anoint: Some(crate::AnointPatch {
+                        slot: 0,
+                        notable: Some(entry.name.clone()),
+                    }),
                     ..ItemCraftPatch::default()
                 },
             )?;

@@ -452,16 +452,11 @@ function parseQualityValue(lines: readonly string[]): number | null {
   return Number(match[0]);
 }
 
-function parseAnointFromMods(mods: readonly TaggedModLine[]): string | null {
-  for (const mod of mods) {
-    if (/^Allocates\s+/iu.test(mod.text) && !mod.text.toLowerCase().includes(" if ")) {
-      const target = mod.text.slice("Allocates ".length).trim();
-      if (target !== "") {
-        return target;
-      }
-    }
-  }
-  return null;
+function parseAnoints(mods: readonly TaggedModLine[]): readonly string[] {
+  return mods
+    .map((mod) => mod.text)
+    .filter((text) => /^Allocates\s+/iu.test(text) && !text.toLowerCase().includes(" if "))
+    .map((text) => text.slice("Allocates ".length).trim());
 }
 
 function parseCatalystFields(
@@ -512,7 +507,7 @@ function parseMockItemCraftState(game: Game, raw: string): ItemCraftState {
   return {
     ...parsePoe1CraftFields(game, body, baseName),
     ...itemCapabilitiesOf({ baseName, game, raw, sockets }),
-    anoint: parseAnointFromMods(mods),
+    anoints: parseAnoints(mods),
     base_lines: [],
     base_name: baseName,
     corrupted: twiceCorrupted || body.includes("Corrupted"),
@@ -534,4 +529,5 @@ export {
   mockRunes,
   parseMockItemControls,
   parseMockItemCraftState,
+  parseAnoints,
 };

@@ -128,13 +128,15 @@ interface ItemCraftState {
   readonly corrupted: boolean;
   readonly twice_corrupted: boolean;
   readonly mirrored: boolean;
-  readonly anoint: string | null;
+  /** Notables that the anoints allocate. */
+  readonly anoints: readonly string[];
   readonly catalyst: string | null;
   readonly catalyst_quality: number | null;
   readonly influences: readonly string[];
   readonly synthesised: boolean;
   readonly sockets: string;
-  readonly can_anoint: boolean;
+  /** Number of anoints that the item can have. */
+  readonly anoint_slots: number;
   readonly can_catalyst: boolean;
   readonly can_influence: boolean;
   readonly can_socket: boolean;
@@ -151,7 +153,7 @@ interface ItemCraftPatch {
   readonly corrupted?: boolean;
   readonly twice_corrupted?: boolean;
   readonly mirrored?: boolean;
-  readonly anoint?: string | null;
+  readonly anoint?: { readonly slot: number; readonly notable: string | null };
   readonly catalyst?: string | null;
   readonly catalyst_quality?: number;
   readonly influences?: readonly string[];

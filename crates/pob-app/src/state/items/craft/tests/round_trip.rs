@@ -3,9 +3,9 @@
 use pob_core::Game;
 use serde_json::json;
 
-use super::{TestResult, apply, assert_anoint, craft_build, life, load_bases, raw, tag};
+use super::{TestResult, anoint, apply, assert_anoint, craft_build, life, load_bases, raw, tag};
 use crate::edit_tests::doc;
-use crate::{AppError, ItemCraftPatch, item_craft_state};
+use crate::{AnointPatch, AppError, AppState, ItemCraftPatch, item_craft_state};
 
 #[test]
 fn poe1_craft_round_trip_updates_equipped_item_and_anoint() -> TestResult {
@@ -24,7 +24,7 @@ fn poe1_craft_round_trip_updates_equipped_item_and_anoint() -> TestResult {
             quality: Some(30),
             corrupted: Some(true),
             mirrored: Some(true),
-            anoint: Some(Some("heavy buffer".into())),
+            anoint: Some(anoint(Some("heavy buffer"))),
             catalyst: Some(Some("fertile".into())),
             catalyst_quality: Some(20),
             influences: Some(vec!["Elder".into(), "Eater of Worlds".into()]),
@@ -45,7 +45,10 @@ fn poe1_craft_round_trip_updates_equipped_item_and_anoint() -> TestResult {
     assert_eq!(metadata.catalyst_quality, Some(20));
     assert_eq!(metadata.influences, ["Elder", "Eater of Worlds"]);
     assert_eq!(metadata.sockets, "R-G-B W A");
-    assert_eq!(metadata.anoint.as_deref(), Some("Heavy Buffer"));
+    assert_eq!(
+        metadata.anoints.first().map(String::as_str),
+        Some("Heavy Buffer")
+    );
     assert!(updated.text.contains("Implicits: 3"));
     assert!(updated.text.contains("Note: Keep this"));
     assert_eq!(updated.mod_ranges[0].id, 4);
@@ -61,7 +64,7 @@ fn poe1_craft_round_trip_updates_equipped_item_and_anoint() -> TestResult {
     state.update_item_craft(
         1,
         ItemCraftPatch {
-            anoint: Some(None),
+            anoint: Some(anoint(None)),
             catalyst: Some(None),
             influences: Some(Vec::new()),
             synthesised: Some(false),
@@ -98,7 +101,7 @@ fn poe2_craft_sets_sockets_and_instills_and_clears_flags() -> TestResult {
             twice_corrupted: Some(true),
             mirrored: Some(true),
             sockets: Some("s s s".into()),
-            anoint: Some(Some("Heavy Buffer".into())),
+            anoint: Some(anoint(Some("Heavy Buffer"))),
             add_mod: Some(tag("crafted", "+5 to Strength")),
             ..ItemCraftPatch::default()
         },
@@ -129,7 +132,7 @@ fn poe2_craft_sets_sockets_and_instills_and_clears_flags() -> TestResult {
         ItemCraftPatch {
             corrupted: Some(false),
             mirrored: Some(false),
-            anoint: Some(None),
+            anoint: Some(anoint(None)),
             remove_mod_index: Some(crafted),
             add_mod: Some(tag("explicit", "+5 to Dexterity")),
             ..ItemCraftPatch::default()
@@ -158,7 +161,7 @@ fn craft_adds_and_removes_first_mods_of_pool_item() -> TestResult {
     state.update_item_craft(
         id,
         ItemCraftPatch {
-            anoint: Some(Some("Heavy Buffer".into())),
+            anoint: Some(anoint(Some("Heavy Buffer"))),
             add_mod: Some(tag("explicit", "+15 to Dexterity")),
             ..ItemCraftPatch::default()
         },
@@ -191,7 +194,7 @@ fn craft_rejects_invalid_patches_without_recording_edits() -> TestResult {
             ..ItemCraftPatch::default()
         },
         ItemCraftPatch {
-            anoint: Some(Some("Unknown Node".into())),
+            anoint: Some(anoint(Some("Unknown Node"))),
             ..ItemCraftPatch::default()
         },
         ItemCraftPatch {
@@ -229,14 +232,21 @@ fn craft_rejects_invalid_patches_without_recording_edits() -> TestResult {
 #[test]
 fn crafting_patch_json_distinguishes_omitted_and_null_fields() -> TestResult {
     let omitted: ItemCraftPatch = serde_json::from_value(json!({}))?;
-    let clear: ItemCraftPatch = serde_json::from_value(json!({"anoint": null, "catalyst": null}))?;
+    let clear: ItemCraftPatch =
+        serde_json::from_value(json!({"anoint": {"slot": 1, "notable": null}, "catalyst": null}))?;
     assert_eq!(omitted.anoint, None);
     assert_eq!(omitted.catalyst, None);
-    assert_eq!(clear.anoint, Some(None));
-    assert_eq!(clear.catalyst, Some(None));
-    assert_eq!(serde_json::to_value(omitted)?.get("anoint"), None);
     assert_eq!(
-        serde_json::to_value(clear)?.get("anoint"),
+        clear.anoint,
+        Some(AnointPatch {
+            slot: 1,
+            notable: None
+        })
+    );
+    assert_eq!(clear.catalyst, Some(None));
+    assert_eq!(serde_json::to_value(omitted)?.get("catalyst"), None);
+    assert_eq!(
+        serde_json::to_value(clear)?.get("catalyst"),
         Some(&serde_json::Value::Null)
     );
     Ok(())
@@ -274,10 +284,10 @@ fn craft_removal_indexes_match_metadata_with_loaded_flask_bases() -> TestResult 
 fn assert_anoint_rejected(game: Game, items: &[&str]) -> TestResult {
     for text in items {
         let mut state = craft_build(game, text)?;
-        assert!(!item_craft_state(game, raw(&state)?).can_anoint);
+        assert_eq!(item_craft_state(game, raw(&state)?).anoint_slots, 0);
         assert!(matches!(
             apply(&mut state, |p| {
-                p.anoint = Some(Some("Heavy Buffer".into()));
+                p.anoint = Some(anoint(Some("Heavy Buffer")));
             }),
             Err(AppError::InvalidInput(_))
         ));
@@ -302,11 +312,14 @@ fn anoints_and_capabilities_are_limited_by_item_type_in_both_games() -> TestResu
         Game::Poe1,
         "Rarity: RARE\nLegacy Band\nSteel Ring\nImplicits: 1\n{crafted}Allocates Heavy Buffer",
     )?;
-    assert!(!item_craft_state(Game::Poe1, raw(&imported_ring)?).can_anoint);
-    apply(&mut imported_ring, |p| p.anoint = Some(None))?;
     assert_eq!(
-        item_craft_state(Game::Poe1, raw(&imported_ring)?).anoint,
-        None
+        item_craft_state(Game::Poe1, raw(&imported_ring)?).anoint_slots,
+        0
+    );
+    apply(&mut imported_ring, |p| p.anoint = Some(anoint(None)))?;
+    assert_eq!(
+        item_craft_state(Game::Poe1, raw(&imported_ring)?).anoints,
+        Vec::<String>::new()
     );
 
     // Blight unique body armour with "This item can be anointed by Cassia" allows anointing.
@@ -314,14 +327,18 @@ fn anoints_and_capabilities_are_limited_by_item_type_in_both_games() -> TestResu
         Game::Poe1,
         "Rarity: UNIQUE\nSporeguard\nSaint's Hauberk\nImplicits: 0\nThis item can be anointed by Cassia",
     )?;
-    assert!(item_craft_state(Game::Poe1, raw(&blight_body)?).can_anoint);
+    assert_eq!(
+        item_craft_state(Game::Poe1, raw(&blight_body)?).anoint_slots,
+        1
+    );
     apply(&mut blight_body, |p| {
-        p.anoint = Some(Some("Heavy Buffer".into()));
+        p.anoint = Some(anoint(Some("Heavy Buffer")));
     })?;
     assert_eq!(
         item_craft_state(Game::Poe1, raw(&blight_body)?)
-            .anoint
-            .as_deref(),
+            .anoints
+            .first()
+            .map(String::as_str),
         Some("Heavy Buffer")
     );
 
@@ -337,10 +354,15 @@ fn anoints_and_capabilities_are_limited_by_item_type_in_both_games() -> TestResu
         Game::Poe2,
         "Rarity: UNIQUE\nRaven Crown\nGreathelm\nImplicits: 0\nRaven-Touched",
     )?;
-    assert!(item_craft_state(Game::Poe2, raw(&raven)?).can_anoint);
-    apply(&mut raven, |p| p.anoint = Some(Some("Heavy Buffer".into())))?;
+    assert_eq!(item_craft_state(Game::Poe2, raw(&raven)?).anoint_slots, 1);
+    apply(&mut raven, |p| {
+        p.anoint = Some(anoint(Some("Heavy Buffer")));
+    })?;
     assert_eq!(
-        item_craft_state(Game::Poe2, raw(&raven)?).anoint.as_deref(),
+        item_craft_state(Game::Poe2, raw(&raven)?)
+            .anoints
+            .first()
+            .map(String::as_str),
         Some("Heavy Buffer")
     );
 
@@ -351,7 +373,7 @@ fn anoints_and_capabilities_are_limited_by_item_type_in_both_games() -> TestResu
     )?;
     let jewel_state = item_craft_state(Game::Poe1, raw(&jewel)?);
     assert!(
-        !jewel_state.can_anoint
+        jewel_state.anoint_slots == 0
             && !jewel_state.can_catalyst
             && !jewel_state.can_influence
             && !jewel_state.can_socket
@@ -362,7 +384,7 @@ fn anoints_and_capabilities_are_limited_by_item_type_in_both_games() -> TestResu
     )?;
     let ring_state = item_craft_state(Game::Poe1, raw(&ring)?);
     assert!(
-        !ring_state.can_anoint
+        ring_state.anoint_slots == 0
             && ring_state.can_catalyst
             && ring_state.can_influence
             && !ring_state.can_socket
@@ -373,10 +395,46 @@ fn anoints_and_capabilities_are_limited_by_item_type_in_both_games() -> TestResu
     )?;
     let body_state = item_craft_state(Game::Poe1, raw(&body)?);
     assert!(
-        !body_state.can_anoint
+        body_state.anoint_slots == 0
             && !body_state.can_catalyst
             && body_state.can_influence
             && body_state.can_socket
     );
+    Ok(())
+}
+
+#[test]
+fn an_item_can_have_several_anoints() -> TestResult {
+    let mut state = craft_build(
+        Game::Poe1,
+        "Rarity: UNIQUE\nStranglegasp\nOnyx Amulet\nImplicits: 1\n{crafted}Allocates Heavy Buffer\n\
+         Can have 3 additional Enchantment Modifiers",
+    )?;
+    let set = |state: &mut AppState, slot, notable: Option<&str>| {
+        let notable = notable.map(str::to_owned);
+        apply(state, |p| p.anoint = Some(AnointPatch { slot, notable }))
+    };
+    set(&mut state, 1, Some("Heavy Buffer"))?;
+    let craft = item_craft_state(Game::Poe1, raw(&state)?);
+    assert_eq!(craft.anoint_slots, 4);
+    assert_eq!(craft.anoints, ["Heavy Buffer", "Heavy Buffer"]);
+
+    // Another anoint of the same slot replaces the line, and the other one stays.
+    state.update_item_text(
+        "Amulet",
+        &raw(&state)?.text.replacen("Heavy Buffer", "Beef", 1),
+    )?;
+    set(&mut state, 1, Some("Heavy Buffer"))?;
+    assert_eq!(
+        item_craft_state(Game::Poe1, raw(&state)?).anoints,
+        ["Beef", "Heavy Buffer"]
+    );
+    set(&mut state, 0, None)?;
+    assert_eq!(
+        item_craft_state(Game::Poe1, raw(&state)?).anoints,
+        ["Heavy Buffer"]
+    );
+    assert!(raw(&state)?.text.contains("Implicits: 1\n"));
+    assert!(set(&mut state, 4, Some("Heavy Buffer")).is_err());
     Ok(())
 }

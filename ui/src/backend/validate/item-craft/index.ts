@@ -45,10 +45,10 @@ function parseTaggedModLine(value: unknown, command: string, field: string): Tag
 function parseItemCraftState(value: unknown, command: string, field: string): ItemCraftState {
   const obj = expectRecord(value, command, field);
   return {
-    anoint: expectNullableString(obj, "anoint", command),
+    anoint_slots: expectNumber(obj, "anoint_slots", command),
+    anoints: parseStringArray(obj, "anoints", command),
     base_lines: parseStringArray(obj, "base_lines", command),
     base_name: expectString(obj, "base_name", command),
-    can_anoint: expectBoolean(obj, "can_anoint", command),
     can_catalyst: expectBoolean(obj, "can_catalyst", command),
     can_influence: expectBoolean(obj, "can_influence", command),
     can_socket: expectBoolean(obj, "can_socket", command),

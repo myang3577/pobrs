@@ -48,8 +48,8 @@ pub use saved_builds::{
 };
 pub use state::{
     ActiveSkillOption, AffixGroupOption, AffixQuery, AffixTierOption, AltVariantControl,
-    AnointRankEntry, AnointRankResult, AnointRankingBatch, AnointRankingSnapshot, AppState,
-    AppStatus, ApplyAffixRequest, ApplyTimelessSeedRequest, BaseItemOption, BuildImport,
+    AnointPatch, AnointRankEntry, AnointRankResult, AnointRankingBatch, AnointRankingSnapshot,
+    AppState, AppStatus, ApplyAffixRequest, ApplyTimelessSeedRequest, BaseItemOption, BuildImport,
     CharacterRuneOption, CharacterRuneSlot, ClassChange, ClusterJewelAffixPool,
     ClusterJewelCatalog, ClusterJewelCraftSpec, ClusterJewelNotableOption, ComparedItem,
     ConfigChoiceView, ConfigOptionView, ConfigSectionView, CustomModifierInput,

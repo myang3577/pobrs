@@ -11,6 +11,7 @@ import { useMemo, useState } from "react";
 import type { AnointOption } from "./tree-notables";
 import { AnointRankControls } from "./AnointRankControls";
 import type { AnointRanking } from "./anoint-rank-settings";
+import { AnointSlots } from "./AnointSlots";
 import { DEFAULT_ANOINT_RANK_SETTINGS } from "./anoint-rank-settings";
 import type { JSX } from "react";
 import { ManualAnointList } from "./ManualAnointList";
@@ -26,13 +27,16 @@ const SEARCH_PLACEHOLDERS: Readonly<Record<Game, string>> = {
 
 interface AnointPickerProps {
   readonly game: Game;
-  readonly anoint: string | null;
+  /** Notables that the anoints allocate. */
+  readonly anoints: readonly string[];
+  /** Number of anoints that the item can have. */
+  readonly slotCount: number;
   readonly notables: readonly AnointOption[];
   readonly buildRevision?: number | undefined;
   /** Impact ranking. `undefined` when the backend cannot rank this item. */
   readonly anointRanking?: AnointRanking | undefined;
   readonly disabled: boolean;
-  readonly onChange: (notable: string | null) => Promise<boolean>;
+  readonly onChange: (slot: number, notable: string | null) => Promise<boolean>;
 }
 
 function matchesManualQuery(node: AnointOption, needle: string): boolean {
@@ -68,18 +72,50 @@ function hasNoMatchingNotables(options: {
   return options.query.trim() !== "" && options.manualCount === 0;
 }
 
+/** The ranking replaces the first anoint, so only that one has it. */
+function rankingOfSlot(
+  slot: number,
+  ranking: AnointRanking | undefined,
+): AnointRanking | undefined {
+  if (slot === 0) {
+    return ranking;
+  }
+  return undefined;
+}
+
+/** The anoint that the picker sets, up to `lastSlot`, and its ranking. */
+function useAnointSlot(
+  lastSlot: number,
+  firstRanking: AnointRanking | undefined,
+): {
+  readonly anointRanking: AnointRanking | undefined;
+  readonly settings: AnointRanking["settings"];
+  readonly setChosenSlot: (slot: number) => void;
+  readonly slot: number;
+} {
+  const [chosenSlot, setChosenSlot] = useState(0);
+  const slot = Math.min(chosenSlot, lastSlot);
+  const anointRanking = rankingOfSlot(slot, firstRanking);
+  const settings = anointRanking?.settings ?? DEFAULT_ANOINT_RANK_SETTINGS;
+  return { anointRanking, setChosenSlot, settings, slot };
+}
+
 /** Searchable notable picker for item Anoint / Instill (`Allocates <Notable>`). */
 function AnointPicker({
   game,
-  anoint,
+  anoints,
+  slotCount,
   notables,
   buildRevision = 0,
-  anointRanking,
+  anointRanking: firstRanking,
   disabled,
   onChange,
 }: AnointPickerProps): JSX.Element {
   const [query, setQuery] = useState("");
-  const settings = anointRanking?.settings ?? DEFAULT_ANOINT_RANK_SETTINGS;
+  const { anointRanking, settings, setChosenSlot, slot } = useAnointSlot(
+    Math.min(anoints.length, slotCount - 1),
+    firstRanking,
+  );
   const ranking = useAnointRanking(anointRanking?.rank, {
     buildRevision,
     enabled: settings.enabled,
@@ -89,7 +125,7 @@ function AnointPicker({
   const matches = useMemo(() => filterManualNotables(notables, query), [notables, query]);
 
   async function selectNotable(name: string): Promise<void> {
-    if (await onChange(name)) {
+    if (await onChange(slot, name)) {
       setQuery("");
     }
   }
@@ -107,22 +143,16 @@ function AnointPicker({
 
   return (
     <div className="craft-subsection" aria-label="Anoint notable">
-      <div className="craft-row">
-        <span className="craft-label">Anoint</span>
-        <span className="craft-current">{anoint ?? "None"}</span>
-        {anoint !== null && (
-          <button
-            type="button"
-            disabled={disabled}
-            aria-label="Clear anoint"
-            onClick={() => {
-              void onChange(null);
-            }}
-          >
-            Clear
-          </button>
-        )}
-      </div>
+      <AnointSlots
+        anoints={anoints}
+        slotCount={slotCount}
+        slot={slot}
+        disabled={disabled}
+        onChoose={setChosenSlot}
+        onClear={(cleared) => {
+          void onChange(cleared, null);
+        }}
+      />
       {!canBrowse && (
         <p className="muted item-control-hint">Load game data to search passive tree notables.</p>
       )}

@@ -230,7 +230,7 @@ fn annotated_node_ids(doc: &BuildDocument, bundle: &GameBundle) -> Result<HashSe
 fn prepare_target(doc: &BuildDocument, bundle: &GameBundle) -> Result<AnointTarget, AppError> {
     if let Some(item_index) = active_amulet_index(doc) {
         let raw = &doc.items[item_index];
-        let current_anoint = item_craft_state(doc.game, raw).anoint;
+        let current_anoint = item_craft_state(doc.game, raw).anoints.into_iter().next();
         let stripped = rewrite_item_anoint(doc.game, raw, Some(&bundle.data), None);
         let mut stripped_doc = doc.clone();
         stripped_doc.items[item_index] = stripped;

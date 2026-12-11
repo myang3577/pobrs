@@ -5,7 +5,7 @@ use pob_data_gen::tree::NodeKind;
 use pob_poe1::calc::cluster_subgraphs;
 use serde_json::{Value, json};
 
-use super::tests::TestResult;
+use super::super::tests::TestResult;
 use crate::evaluate::active_spec;
 use crate::state::passive::cluster_tests::{CLUSTER_XML, cluster_bundle, mounted_entrance};
 use crate::{

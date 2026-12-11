@@ -1,5 +1,8 @@
 //! `PoE` 1 Cluster Jewel catalog, rollable affix queries, and canonical item crafting.
 
+#[cfg(test)]
+mod tests;
+
 use std::collections::HashSet;
 
 use pob_core::Game;
@@ -11,10 +14,10 @@ use pob_data_gen::tree::{NodeKind, PassiveTreeData};
 use pob_poe1::calc::{cluster_subgraphs, expansion_socket_max_size, is_child_expansion_socket};
 use serde::{Deserialize, Serialize};
 
-use super::super::{new_raw_item, next_item_id};
 use super::affix_pool::{AffixGroupOption, EffectiveItemTags, affix_spawn_weight, group_affixes};
 use super::{checked_text, invalid};
 use crate::state::edit::{active_spec_mut, not_found};
+use crate::state::items::{new_raw_item, next_item_id};
 use crate::state::jewels::validate_socket_node;
 use crate::{AppError, AppState};
 

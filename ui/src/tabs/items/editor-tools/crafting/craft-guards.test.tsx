@@ -39,10 +39,10 @@ const EMPTY_CONTROLS: ItemControlsMeta = {
 
 function craftOf(overrides: Partial<ItemCraftState> = {}): ItemCraftState {
   return {
-    anoint: null,
+    anoint_slots: 0,
+    anoints: [],
     base_lines: [],
     base_name: "Steel Ring",
-    can_anoint: false,
     can_catalyst: true,
     can_influence: true,
     can_socket: true,
@@ -91,16 +91,16 @@ function presentLabels(): readonly string[] {
 describe("itemCraftWorkbench capability gates and rejected-edit reverts", () => {
   it("gates Anoint, Catalyst, Influence, and Socket controls by item capabilities", () => {
     const body = renderWorkbench({
+      anoint_slots: 0,
       base_name: "Astral Plate",
-      can_anoint: false,
       can_catalyst: false,
     });
     expect(presentLabels()).toStrictEqual(["Influence controls", "Socket controls"]);
     body.unmount();
 
     const jewel = renderWorkbench({
+      anoint_slots: 0,
       base_name: "Cobalt Jewel",
-      can_anoint: false,
       can_catalyst: false,
       can_influence: false,
       can_socket: false,
@@ -109,8 +109,8 @@ describe("itemCraftWorkbench capability gates and rejected-edit reverts", () => 
     jewel.unmount();
 
     renderWorkbench({
+      anoint_slots: 1,
       base_name: "Onyx Amulet",
-      can_anoint: true,
       can_catalyst: true,
       can_influence: true,
       can_socket: false,

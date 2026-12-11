@@ -46,6 +46,8 @@ interface ItemCraftWorkbenchProps {
 
 const INITIAL_REVISION = 0;
 
+const NO_ANOINTS = 0;
+
 function anointRankingWhenLoaded(
   loaded: boolean,
   anointRanking: AnointRanking | undefined,
@@ -115,15 +117,16 @@ function ItemCraftWorkbench({
               onSelectBase={applyPatch}
             />
           )}
-          {craftState.can_anoint && (
+          {craftState.anoint_slots !== NO_ANOINTS && (
             <AnointPicker
               game={game}
-              anoint={craftState.anoint}
+              anoints={craftState.anoints}
+              slotCount={craftState.anoint_slots}
               notables={resolvedNotables}
               buildRevision={buildRevision}
               anointRanking={anointRankingWhenLoaded(loaded, anointRanking)}
               disabled={disabled}
-              onChange={async (notable) => applyPatch({ anoint: notable })}
+              onChange={async (slot, notable) => applyPatch({ anoint: { notable, slot } })}
             />
           )}
           <CatalystInfluenceControls
