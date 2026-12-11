@@ -2,9 +2,10 @@
 
 use serde_json::{Value, json};
 
-use super::eval_skill;
+use super::{NO_BOSS, eval_skill};
 use crate::common::builders::num;
-use crate::common::{fire_spell, map_entry, skill_with_stat_map};
+use crate::common::{eval_build_with_data, fire_spell, map_entry, skill_with_stat_map};
+use crate::skills::minions::summoned::minion_data;
 
 /// A fire spell with 100 damage and 10% critical hit chance.
 fn crit_spell() -> Value {
@@ -52,6 +53,37 @@ fn enemy_can_have_the_resistance_of_the_player() -> Result<(), String> {
     let out = eval_skill(&spell(&json!({})), &mods, "")?;
     assert_eq!(num(&out, "LightningResist")?, 50.0);
     assert_eq!(num(&out, "AverageHit")?, 50.0);
+    Ok(())
+}
+
+#[test]
+fn minions_hit_the_enemy_with_the_resistance_of_the_player() -> Result<(), String> {
+    let mut data = minion_data();
+    let bite = skill_with_stat_map(
+        "Bite",
+        Some(1.0),
+        &["Spell", "Damage", "Lightning"],
+        &["spell", "hit"],
+        &json!([{ "key": "min_lightning", "value": 100 }, { "key": "max_lightning", "value": 100 }]),
+        &json!({}),
+    );
+    for skill in data["skills"].as_array_mut().ok_or("no skills")? {
+        if skill["id"] == "Bite" {
+            *skill = bite.clone();
+        }
+    }
+    let group = r#"<Skill mainActiveSkill="1" enabled="true">
+        <Gem nameSpec="SummonTest" skillId="SummonTest" level="1" enabled="true"/></Skill>"#;
+    let hit = |lines: &[&str]| {
+        let mods = lines.join("&#10;");
+        let config = format!(r#"{NO_BOSS}<Input name="customMods" string="{mods}"/>"#);
+        let out = eval_build_with_data(&data, "", group, &config)?;
+        num(&out, "Minion.LightningHitAverage")
+    };
+    let resist = "+100% to Lightning Resistance";
+    assert_eq!(hit(&[resist])?, 100.0);
+    let equal = "Enemies in your Presence have Lightning Resistance equal to yours";
+    assert_eq!(hit(&[resist, equal])?, 50.0);
     Ok(())
 }
 

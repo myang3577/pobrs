@@ -324,6 +324,9 @@ pub(super) fn build_enemy<'a>(env: &'a Env<'a>, constants: &Poe2Constants) -> En
         Some(ModValue::Number(n)) => n,
         _ => env.enemy_db.combine(&["Armour"], &cfg).max(0.0),
     };
+    // Only a minion has another actor as the player (`CalcOffence.lua:833`).
+    let player = env.db.state.actors.get("player");
+    let player = player.copied().unwrap_or_else(|| env.db.as_dyn());
     Enemy {
         db: &env.enemy_db,
         config: &env.config,
@@ -334,8 +337,8 @@ pub(super) fn build_enemy<'a>(env: &'a Env<'a>, constants: &Poe2Constants) -> En
         max_resist_base: env.misc.enemy_max_resist,
         resists_of_player: TYPES.map(|kind| {
             let flag = format!("Enemy{kind}ResistEqualToYours");
-            let resist = env.db.state.stats.get(&format!("{kind}Resist"));
-            resist.copied().filter(|_| env.db.flag(&[&flag], &cfg))
+            let resist = player.state().stats.get(&format!("{kind}Resist"));
+            resist.copied().filter(|_| player.flag(&[&flag], &cfg))
         }),
     }
 }

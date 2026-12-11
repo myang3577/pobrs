@@ -176,7 +176,8 @@ fn merged_group_output(slot: &str, granted: usize) -> Result<CalcOutput, String>
 
 /// Like [`merged_group_output`], after the groups `first`.
 fn granted_groups_output(first: &str, slot: &str, granted: usize) -> Result<CalcOutput, String> {
-    let skill = reserving_skill(&[], &json!({ "spiritReservationFlat": 12.0 }));
+    let mut skill = reserving_skill(&[], &json!({ "spiritReservationFlat": 12.0 }));
+    skill["origin"] = json!("item");
     let group = skill_block(1, None);
     let generated = group.replacen(
         "<Skill ",
