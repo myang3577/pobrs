@@ -94,7 +94,7 @@ pub(in crate::calc) fn record_config_exposure_effect(
         let stat = format!("{element}Exposure");
         let chance = format!("{stat}Chance");
         if !skill_db.has_mod(ModType::Base, &[&chance], cfg)
-            && !skill_db.flag(&["InflictExposure"], cfg)
+            && !skill_db.has_mod(ModType::Flag, &["InflictExposure"], cfg)
         {
             continue;
         }

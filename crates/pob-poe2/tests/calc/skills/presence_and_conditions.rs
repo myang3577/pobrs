@@ -119,43 +119,38 @@ fn channelling_raises_stun_threshold() -> Result<(), String> {
     Ok(())
 }
 
-/// A skill with a fire exposure chance and increased fire exposure effect (`SkillStatMap.lua`).
-fn exposure_skill(chance: bool) -> Value {
-    let plain = json!({
-        "mods": [mod_json("FireExposureEffect", "INC", &Value::Null, &json!([]))],
-        "groups": [], "div": null, "mult": null, "value": null, "base": null, "skill_flag": null
-    });
-    let chance_map = json!({
-        "mods": [mod_json("FireExposureChance", "BASE", &Value::Null, &json!([]))],
-        "groups": [], "div": null, "mult": null, "value": null, "base": null, "skill_flag": null
-    });
-    let mut stats = vec![
-        json!({ "key": "min_fire", "value": 100.0 }),
-        json!({ "key": "max_fire", "value": 100.0 }),
-        json!({ "key": "fire_exposure_effect", "value": 50.0 }),
-    ];
-    let mut map = json!({ "fire_exposure_effect": plain });
-    if chance {
-        stats.push(json!({ "key": "fire_exposure_chance", "value": 100.0 }));
-        map["fire_exposure_chance"] = chance_map;
-    }
+/// A skill with increased fire exposure effect and the modifier `source` (`SkillStatMap.lua`).
+fn exposure_skill(source: &Value) -> Value {
+    let entry = |modifier: &Value| {
+        let unset = Value::Null;
+        json!({
+            "mods": [modifier], "groups": [], "div": unset, "mult": unset, "value": unset,
+            "base": unset, "skill_flag": unset
+        })
+    };
+    let effect = mod_json("FireExposureEffect", "INC", &Value::Null, &json!([]));
     skill_with_stat_map(
         "ExposureBolt",
         Some(1.0),
         &["Spell", "Damage", "Fire"],
         &["spell", "hit"],
-        &json!(stats),
-        &map,
+        &json!([
+            { "key": "fire_exposure_effect", "value": 50.0 },
+            { "key": "exposure_source", "value": 100.0 },
+            { "key": "min_fire", "value": 100.0 },
+            { "key": "max_fire", "value": 100.0 }
+        ]),
+        &json!({ "fire_exposure_effect": entry(&effect), "exposure_source": entry(source) }),
     )
 }
 
-fn config_exposure_hit(chance: bool) -> Result<f64, String> {
+fn config_exposure_hit(source: &Value) -> Result<f64, String> {
     let config = format!(
         r#"{}<Input name="enemyFireResist" number="50"/><Input name="conditionEnemyFireExposure" boolean="true"/>"#,
         r#"<Input name="enemyIsBoss" string="None"/>"#
     );
     let out = eval_simple(
-        &json!([exposure_skill(chance)]),
+        &json!([exposure_skill(source)]),
         &gem_slot("ExposureBolt", false),
         &config,
     )?;
@@ -165,10 +160,25 @@ fn config_exposure_hit(chance: bool) -> Result<f64, String> {
 #[test]
 fn config_exposure_uses_the_exposure_effect_of_skills_that_can_apply_it() -> Result<(), String> {
     // The configured exposure needs a skill that can apply it.
-    let plain = config_exposure_hit(false)?;
+    let unrelated = mod_json("ColdExposureChance", "BASE", &Value::Null, &json!([]));
+    let plain = config_exposure_hit(&unrelated)?;
     assert!((plain - 50.0).abs() < 1e-6, "{plain}");
     // 50% increased exposure effect makes the exposure 30%, so 50% resistance becomes 20%.
-    let scaled = config_exposure_hit(true)?;
+    let chance = mod_json("FireExposureChance", "BASE", &Value::Null, &json!([]));
+    let scaled = config_exposure_hit(&chance)?;
     assert!((scaled - 80.0).abs() < 1e-6, "{scaled}");
+    Ok(())
+}
+
+#[test]
+fn config_exposure_ignores_the_conditions_of_the_skill_that_inflicts_it() -> Result<(), String> {
+    for tags in [
+        json!([{ "type": "Condition", "var": "CritInPast8Sec" }, { "type": "Condition", "var": "ColdHasDamage" }]),
+        json!([{ "type": "ActorCondition", "actor": "enemy", "var": "Shocked" }]),
+    ] {
+        let flag = mod_json("InflictExposure", "FLAG", &json!(true), &tags);
+        let hit = config_exposure_hit(&flag)?;
+        assert!((hit - 80.0).abs() < 1e-6, "{tags}: {hit}");
+    }
     Ok(())
 }
