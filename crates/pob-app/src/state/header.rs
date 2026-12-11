@@ -11,8 +11,8 @@ use super::passive::{OldClassState, cluster_subgraphs_for, migrate_class_nodes};
 use crate::evaluate::active_spec;
 use crate::{AppError, BuildSummary};
 
-fn normalize_ascendancy(value: Option<String>) -> Option<String> {
-    trim_non_empty(value).filter(|name| name != "None")
+fn normalize_ascendancy(value: Option<&str>) -> Option<String> {
+    trim_non_empty(value.map(str::to_owned)).filter(|name| name != "None")
 }
 
 fn normalize_bandit(game: Game, value: Option<String>) -> Result<Option<String>, AppError> {
@@ -100,7 +100,59 @@ fn apply_header_spec_ids(
 }
 
 impl AppState {
+    /// Selects a class and ascendancy inside a recorded edit. Moves the start nodes and prunes
+    /// the nodes that lose their link. Without loaded game data the names are not checked.
+    pub(super) fn select_class(
+        &mut self,
+        class_name: &str,
+        ascendancy_name: Option<&str>,
+    ) -> Result<(), AppError> {
+        let trimmed_class = class_name.trim();
+        if trimmed_class.is_empty() {
+            return Err(AppError::InvalidInput("class name is empty".to_owned()));
+        }
+        let doc_ref = self.active_build_ref()?;
+        let game = doc_ref.game;
+        let ascendancy = normalize_ascendancy(ascendancy_name);
+        let spec_version = active_spec(doc_ref)
+            .and_then(|s| s.tree_version.as_deref())
+            .map(str::to_owned);
+        let bundle = self.bundle_shared(game);
+        let tree = bundle
+            .as_ref()
+            .map(|b| b.tree_for_version(spec_version.as_deref()))
+            .transpose()?;
+        let resolved = tree
+            .map(|t| resolve_header_class(t, trimmed_class, ascendancy.as_deref()))
+            .transpose()?;
+        let old_class = tree.map(|t| OldClassState::capture(doc_ref, t));
+        let subgraphs = tree.and_then(|t| cluster_subgraphs_for(doc_ref, t));
+
+        let (doc, summary) = self.build.as_mut().ok_or(AppError::NoActiveBuild)?;
+        let canon_class = resolved
+            .as_ref()
+            .map_or_else(|| trimmed_class.to_owned(), |r| r.class_name.clone());
+        let canon_asc = resolved
+            .as_ref()
+            .map_or(ascendancy, |r| r.ascendancy_name.clone());
+        let class_changed = doc.meta.class_name.as_deref() != Some(canon_class.as_str());
+        let asc_changed = doc.meta.ascend_class_name != canon_asc;
+
+        doc.meta.class_name = Some(canon_class);
+        doc.meta.ascend_class_name = canon_asc;
+        if let Some(spec) = active_spec_mut(doc) {
+            apply_header_spec_ids(spec, game, resolved.as_ref(), class_changed, asc_changed);
+            if let (Some(t), Some(old)) = (tree, old_class.as_ref()) {
+                migrate_class_nodes(spec, t, subgraphs.as_ref(), old, class_changed, asc_changed);
+            }
+        }
+        *summary = BuildSummary::from_document(doc);
+        Ok(())
+    }
+
     /// Updates character level, class, ascendancy, and `PoE` 1 bandit choice.
+    ///
+    /// Without `level`, the level follows the allocated points (`characterLevelAutoMode`).
     ///
     /// # Errors
     ///
@@ -109,65 +161,21 @@ impl AppState {
     /// for the class, or `bandit` is invalid.
     pub fn set_build_header(
         &mut self,
-        level: u32,
+        level: Option<u32>,
         class_name: &str,
-        ascendancy_name: Option<String>,
+        ascendancy_name: Option<&str>,
         bandit: Option<String>,
     ) -> Result<(), AppError> {
         self.recorded(|state| {
-            let trimmed_class = class_name.trim();
-            if trimmed_class.is_empty() {
-                return Err(AppError::InvalidInput("class name is empty".to_owned()));
-            }
-            let doc_ref = state.active_build_ref()?;
-            let game = doc_ref.game;
-            let ascendancy = normalize_ascendancy(ascendancy_name);
+            let game = state.active_build_ref()?.game;
             let bandit_val = normalize_bandit(game, bandit)?;
-            let spec_version = active_spec(doc_ref)
-                .and_then(|s| s.tree_version.as_deref())
-                .map(str::to_owned);
-            let bundle = match game {
-                Game::Poe1 => state.poe1_bundle.as_ref(),
-                Game::Poe2 => state.poe2_bundle.as_ref(),
-            };
-            let tree = bundle
-                .map(|b| b.tree_for_version(spec_version.as_deref()))
-                .transpose()?;
-            let resolved = tree
-                .map(|t| resolve_header_class(t, trimmed_class, ascendancy.as_deref()))
-                .transpose()?;
-            let old_class = tree.map(|t| OldClassState::capture(doc_ref, t));
-            let subgraphs = tree.and_then(|t| cluster_subgraphs_for(doc_ref, t));
-
+            state.select_class(class_name, ascendancy_name)?;
             let (doc, summary) = state.build.as_mut().ok_or(AppError::NoActiveBuild)?;
-            let canon_class = resolved
-                .as_ref()
-                .map_or_else(|| trimmed_class.to_owned(), |r| r.class_name.clone());
-            let canon_asc = resolved
-                .as_ref()
-                .map_or(ascendancy, |r| r.ascendancy_name.clone());
-            let class_changed = doc.meta.class_name.as_deref() != Some(canon_class.as_str());
-            let asc_changed = doc.meta.ascend_class_name != canon_asc;
-
-            doc.meta.level = level.clamp(1, 100);
-            doc.meta.class_name = Some(canon_class);
-            doc.meta.ascend_class_name = canon_asc;
-            doc.meta.bandit.clone_from(&bandit_val);
-            if let Some(spec) = active_spec_mut(doc) {
-                apply_header_spec_ids(spec, game, resolved.as_ref(), class_changed, asc_changed);
-                if (class_changed || asc_changed)
-                    && let (Some(t), Some(old)) = (tree, old_class.as_ref())
-                {
-                    migrate_class_nodes(
-                        spec,
-                        t,
-                        subgraphs.as_ref(),
-                        old,
-                        class_changed,
-                        asc_changed,
-                    );
-                }
+            doc.meta.character_level_auto_mode = level.is_none();
+            if let Some(level) = level {
+                doc.meta.level = level.clamp(1, 100);
             }
+            doc.meta.bandit.clone_from(&bandit_val);
             if game == Game::Poe1 {
                 sync_text_config(doc, "bandit", bandit_val.as_deref());
             }

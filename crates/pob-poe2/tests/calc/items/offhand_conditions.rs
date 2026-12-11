@@ -1,5 +1,6 @@
-//! `UsingShield` and `UsingFocus` set by the item in the off-hand slot.
+//! Item in the off-hand slot: the conditions that it sets, and the main hand that it needs.
 
+use super::equipment_and_skill_gates::plain_base;
 use crate::common::{SHIELD_ITEMS, eval_build, shield_bases};
 use serde_json::{Value, json};
 
@@ -41,5 +42,33 @@ fn offhand_item_type_gates_shield_and_focus_conditioned_modifiers() -> Result<()
         2.0 * shield_gain,
         "a focus enables only the Focus line"
     );
+    Ok(())
+}
+
+/// Mana of a build with a bow and, in the off hand, a wand of `+100 to maximum Mana`.
+fn bow_and_wand_mana(wand_slot: &str, config: &str) -> Result<f64, String> {
+    let items = format!(
+        "<Items activeItemSet=\"1\"><Item id=\"1\">Rarity: NORMAL\nTest Bow</Item>\
+         <Item id=\"2\">Rarity: RARE\nDoom Song\nTest Wand\nImplicits: 0\n\
+         +100 to maximum Mana</Item><ItemSet id=\"1\"><Slot name=\"Weapon 1\" itemId=\"1\"/>\
+         {wand_slot}</ItemSet></Items>"
+    );
+    let bases = json!([
+        plain_base("Test Bow", "Bow"),
+        plain_base("Test Wand", "Wand")
+    ]);
+    let config = format!("<Input name=\"customMods\" string=\"{config}\"/>");
+    let out = eval_build(&json!([]), &bases, &items, "", &config)?;
+    out.number("Mana").ok_or_else(|| "missing Mana".to_owned())
+}
+
+#[test]
+fn a_wand_beside_a_bow_needs_arcane_archery() -> Result<(), String> {
+    const WAND: &str = r#"<Slot name="Weapon 2" itemId="2"/>"#;
+    const ARCANE_ARCHERY: &str = "You can equip a Wand while wielding a Bow";
+    let bow_only = bow_and_wand_mana("", "")?;
+    assert_eq!(bow_and_wand_mana(WAND, "")?, bow_only);
+    let gain = bow_and_wand_mana(WAND, ARCANE_ARCHERY)? - bow_only;
+    assert!(gain >= 100.0, "{gain}");
     Ok(())
 }

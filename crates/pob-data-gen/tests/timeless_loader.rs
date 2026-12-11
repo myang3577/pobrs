@@ -7,7 +7,7 @@ use pob_data_gen::game_data::GameDataBundle;
 use pob_fixtures::write_timeless_table;
 
 const BUNDLE: &str = r#"{
-  "minions": {}, "uniques": [], "item_affixes": [],
+  "minions": {}, "uniques": [], "item_affixes": [], "mod_scalability": {},
   "game": "poe1", "upstream_commit": "test", "bases": [], "gems": [], "skills": [],
   "legion": {
     "abyss_notable_names": {},
@@ -15,6 +15,9 @@ const BUNDLE: &str = r#"{
                "sorted_stats": [], "stats": []}],
     "additions": []
   },
+  "tattoos": [{"name": "Acrobatics", "icon": "icon.png", "active_effect_image": "effect.png",
+               "stats": [], "target_type": "Keystone", "target_value": "", "min_connected": 0,
+               "legacy": false}],
   "timeless_index": {
     "size": 2, "size_notable": 1,
     "nodes": [{"id": 6, "index": 0, "size": 2}, {"id": 529, "index": 1, "size": 3}],
@@ -47,10 +50,23 @@ fn poe1_bundle_needs_its_timeless_tables() -> Result<(), Box<dyn std::error::Err
     let err = GameDataBundle::from_path(&bundle).err().unwrap_or_default();
     assert!(err.contains("no timeless_index"), "{err}");
 
-    // `PoE` 2 has no lookup tables.
-    fs::write(&bundle, BUNDLE.replace("poe1", "poe2"))?;
+    // `PoE` 2 has no lookup tables and no tattoos.
+    fs::write(
+        &bundle,
+        BUNDLE.replace("poe1", "poe2").replace("tattoos", "unknown"),
+    )?;
     fs::remove_dir_all(&dir)?;
     assert!(GameDataBundle::from_path(&bundle).is_ok());
+    Ok(())
+}
+
+#[test]
+fn poe1_bundle_needs_its_tattoos() -> Result<(), Box<dyn std::error::Error>> {
+    let (_, dir) = load("tattoos")?;
+    let bundle = dir.with_file_name("game-data-poe1.json");
+    fs::write(&bundle, BUNDLE.replace("tattoos", "unknown"))?;
+    let err = GameDataBundle::from_path(&bundle).err().unwrap_or_default();
+    assert!(err.contains("no tattoos in"), "{err}");
     Ok(())
 }
 

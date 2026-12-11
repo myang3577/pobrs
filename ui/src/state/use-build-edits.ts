@@ -24,10 +24,12 @@ import { createItemEdits, currentExport, useApplyBuild } from "./item-edits";
 import { useCallback, useMemo, useRef, useState } from "react";
 import type { MutationQueue } from "./mutation-queue";
 import type { SkillGroupPaste } from "../backend/types/gems";
+import type { TreeChoiceEdits } from "../tree/choices/tree-choice-edits";
+import { createTreeChoiceEdits } from "../tree/choices/tree-choice-edits";
 import { errorMessage } from "../backend/ipc";
 
 /** Edits of the active build and its export. Each edit updates the whole workbench. */
-interface BuildEdits extends ItemEdits {
+interface BuildEdits extends ItemEdits, TreeChoiceEdits {
   readonly handleAllocateNodes: (
     nodeIds: readonly number[],
     weaponSet: AllocMode,
@@ -53,7 +55,8 @@ interface BuildEdits extends ItemEdits {
   readonly handleDuplicateSkillGroup: (groupIndex: number) => Promise<boolean>;
   readonly handleMoveSkillGroup: (fromIndex: number, toIndex: number) => Promise<boolean>;
   readonly handlePasteSkillGroup: (paste: SkillGroupPaste) => Promise<boolean>;
-  readonly handleImportTreeUrl: (url: string) => Promise<string | undefined>;
+  readonly handleImportTreeUrl: (url: string, title: string) => Promise<string | undefined>;
+  readonly handleMoveTreeSpec: (from: number, to: number) => Promise<boolean>;
   readonly handlePreviewNode: (nodeId: number, weaponSet: AllocMode) => Promise<NodeDiffPreview>;
   readonly handleRemoveGem: (groupIndex: number, gemIndex: number) => Promise<boolean>;
   readonly handleRemoveSkillGroup: (groupIndex: number) => Promise<boolean>;
@@ -206,6 +209,7 @@ function useBuildEdits(context: BuildEditsContext): BuildEdits {
   return useMemo(
     () => ({
       ...createItemEdits(client, { edit, editBatch, editWithError }),
+      ...createTreeChoiceEdits(client, edit),
       exportBuild,
       exported,
       handleAddGem: async (input) => edit(async () => client.addGem(input)),
@@ -222,8 +226,10 @@ function useBuildEdits(context: BuildEditsContext): BuildEdits {
       handleDuplicateSkillGroup: async (index) =>
         edit(async () => client.duplicateSkillGroup(index)),
       handleExport: async () => (await exportBuild()) !== undefined,
-      handleImportTreeUrl: async (url) => editWithError(async () => client.importTreeUrl(url)),
+      handleImportTreeUrl: async (url, title) =>
+        editWithError(async () => client.importTreeUrl(url, title)),
       handleMoveSkillGroup: async (from, to) => edit(async () => client.moveSkillGroup(from, to)),
+      handleMoveTreeSpec: async (from, to) => edit(async () => client.moveTreeSpec(from, to)),
       handlePasteSkillGroup: async (paste) => edit(async () => client.pasteSkillGroup(paste)),
       handlePreviewNode: async (nodeId, weaponSet) => client.previewNodeToggle(nodeId, weaponSet),
       handlePreviewNodes: async (nodeIds, weaponSet) =>

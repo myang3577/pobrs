@@ -62,12 +62,11 @@ const DEFAULT_QUESTS: &[(&str, &str)] = &[
     ("questInterlude 3Kriar VillageLythara", "+40 to Spirit"),
 ];
 
-/// Applies the config inputs (quests, custom mods, conditions, enemy defaults, and charges).
+/// Applies the config inputs (quests, conditions, enemy defaults, and charges).
 pub(super) fn apply_config(env: &mut Env, constants: &Poe2Constants) {
     // The main calculation mode is always in combat (`CalcSetup.lua:112`, `:937`).
     env.db.state.set_condition("Combat", true);
     apply_quests(env);
-    apply_custom_mods(env);
     apply_conditions(env);
     enemy::apply_enemy_config(env, constants);
     charges::add_config_mods(env);
@@ -128,7 +127,8 @@ fn apply_quests(env: &mut Env) {
     }
 }
 
-fn apply_custom_mods(env: &mut Env) {
+/// Adds the modifiers that the user writes in the config.
+pub(super) fn apply_custom_mods(env: &mut Env) {
     let Some(text) = env.config.strings.get("customMods").cloned() else {
         return;
     };

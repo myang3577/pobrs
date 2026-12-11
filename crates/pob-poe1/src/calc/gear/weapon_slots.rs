@@ -1,0 +1,72 @@
+//! Off-hand items that the main hand allows (`ItemsTabClass:IsItemValidForSlot`). Upstream
+//! unequips the other ones when it loads a build.
+
+use crate::item::{ItemBases, ParsedItem};
+
+/// Weapon types that take one hand (`data.weaponTypeInfo`).
+fn one_handed(item_type: &str) -> bool {
+    item_type.contains("One Handed") || matches!(item_type, "Claw" | "Dagger" | "Wand" | "Sceptre")
+}
+
+fn valid_off_hand(main_type: Option<&str>, off_type: &str) -> bool {
+    match main_type {
+        None => off_type == "Shield" || one_handed(off_type),
+        Some("Bow") => off_type == "Quiver",
+        Some(main) => {
+            one_handed(main)
+                && (off_type == "Shield"
+                    || (one_handed(off_type) && (main == "Wand") == (off_type == "Wand")))
+        }
+    }
+}
+
+/// Removes the `Weapon 2` item when the `Weapon 1` item does not allow it. An item with an unknown
+/// base stays.
+pub(super) fn without_invalid_off_hand(
+    mut worn: Vec<(String, u32, ParsedItem)>,
+    options: &ItemBases,
+) -> Vec<(String, u32, ParsedItem)> {
+    let item_type = |slot: &str| {
+        let (_, _, item) = worn.iter().find(|(name, _, _)| name == slot)?;
+        let base = item.base_name.as_deref().and_then(|name| options.get(name));
+        Some(base.map(|base| base.item_type.as_str()))
+    };
+    let main_type = item_type("Weapon 1");
+    let valid = match (main_type, item_type("Weapon 2")) {
+        (Some(None), _) | (_, None | Some(None)) => true,
+        (main, Some(Some(off_type))) => valid_off_hand(main.flatten(), off_type),
+    };
+    if !valid {
+        worn.retain(|(name, _, _)| name != "Weapon 2");
+    }
+    worn
+}
+
+#[cfg(test)]
+mod tests {
+    use super::valid_off_hand;
+
+    #[test]
+    fn a_quiver_needs_a_bow() {
+        assert!(valid_off_hand(Some("Bow"), "Quiver"));
+        for main in [None, Some("Wand"), Some("Staff")] {
+            assert!(!valid_off_hand(main, "Quiver"), "{main:?}");
+        }
+        assert!(!valid_off_hand(Some("Bow"), "Shield"));
+    }
+
+    #[test]
+    fn a_two_handed_weapon_allows_no_off_hand() {
+        assert!(!valid_off_hand(Some("Two Handed Axe"), "Shield"));
+        assert!(!valid_off_hand(Some("Staff"), "Claw"));
+    }
+
+    #[test]
+    fn a_wand_pairs_only_with_a_wand() {
+        assert!(valid_off_hand(Some("Wand"), "Wand"));
+        assert!(!valid_off_hand(Some("Wand"), "Dagger"));
+        assert!(!valid_off_hand(Some("One Handed Sword"), "Wand"));
+        assert!(valid_off_hand(Some("One Handed Sword"), "Dagger"));
+        assert!(valid_off_hand(None, "Shield"));
+    }
+}

@@ -359,6 +359,17 @@ pub(super) fn jewel_data(mods: &[Mod], key: &str) -> Option<f64> {
     entry.get("value")?.as_number()
 }
 
+/// Socket ids of the jewels whose effect scales with the distance to the class start.
+pub(super) fn split_personality_sockets(
+    entries: &[(SlotItem, ParsedItem, Vec<Mod>)],
+) -> HashSet<u32> {
+    entries
+        .iter()
+        .filter(|(_, _, mods)| jewel_data(mods, "jewelIncEffectFromClassStart").is_some())
+        .filter_map(|(item, _, _)| item.slot.strip_prefix("Jewel ")?.parse().ok())
+        .collect()
+}
+
 pub(super) fn apply_split_personality(
     db: &ModDB<'_>,
     tree: &PassiveTreeData,

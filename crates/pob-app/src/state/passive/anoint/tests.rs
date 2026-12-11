@@ -1,7 +1,7 @@
 use pob_core::Game;
 use serde_json::{Value, json};
 
-use super::super::node_power_types::PowerStat;
+use super::super::node_power::types::PowerStat;
 use super::super::tests::{TestResult, asc_node, test_bundle, test_class, test_node};
 use super::{MAX_ANOINT_WORKERS, rank_anoints};
 use crate::state::gems::edits_tests::{active_gem, spell_skill};

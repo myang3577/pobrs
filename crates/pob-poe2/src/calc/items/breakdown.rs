@@ -2,7 +2,8 @@
 
 use pob_core::build_xml::BuildDocument;
 
-use super::{active_item_set, read_item, slot_in_use};
+use super::{active_item_set, slot_in_use};
+use crate::item::Item;
 
 pub(in crate::calc) fn breakdown_item_source(doc: &BuildDocument, slot: &str) -> String {
     let item = active_item_set(doc).and_then(|set| {
@@ -11,7 +12,10 @@ pub(in crate::calc) fn breakdown_item_source(doc: &BuildDocument, slot: &str) ->
             None => slot_in_use(name, set.use_second_weapon_set) && name == slot,
         };
         let id = set.slots.iter().find(|entry| matches(&entry.name))?.item_id;
-        doc.items.iter().find(|raw| raw.id == id).map(read_item)
+        doc.items
+            .iter()
+            .find(|raw| raw.id == id)
+            .map(Item::from_raw_item)
     });
     item.map_or_else(
         || format!("Item:{slot}"),

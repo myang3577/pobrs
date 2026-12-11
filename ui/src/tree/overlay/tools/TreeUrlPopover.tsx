@@ -6,12 +6,48 @@
 
 import { useExportedTreeUrl, useTreeUrlImport } from "./use-tree-url";
 import type { JSX } from "react";
+import type { TreeUrlImportState } from "./use-tree-url";
 import { useState } from "react";
 
 interface TreeUrlPopoverProps {
   readonly buildRevision: number;
   readonly onExportUrl: () => Promise<string>;
-  readonly onImportUrl: (url: string) => Promise<string | undefined>;
+  readonly onImportUrl: (url: string, title: string) => Promise<string | undefined>;
+}
+
+/** The name and URL of a new tree spec. */
+function renderImportRow(importer: TreeUrlImportState, onImport: () => void): JSX.Element {
+  return (
+    <div className="tree-url-row">
+      <label className="tree-url-field">
+        New tree name
+        <input
+          type="text"
+          value={importer.title}
+          disabled={importer.importing}
+          onChange={(event) => {
+            importer.setTitle(event.target.value);
+          }}
+        />
+      </label>
+      <label className="tree-url-field">
+        Import URL
+        <input
+          type="text"
+          aria-label="Import tree URL"
+          placeholder="Paste pathofexile.com/passive-skill-tree/... URL"
+          value={importer.input}
+          disabled={importer.importing}
+          onChange={(event) => {
+            importer.setInput(event.target.value);
+          }}
+        />
+      </label>
+      <button type="button" disabled={importer.importing} onClick={onImport}>
+        Import
+      </button>
+    </div>
+  );
 }
 
 /** Compact popover for exporting and importing official passive skill tree URLs. */
@@ -76,30 +112,9 @@ function TreeUrlPopover({
               {exported.copyError}
             </p>
           )}
-          <div className="tree-url-row">
-            <label className="tree-url-field">
-              Import URL
-              <input
-                type="text"
-                aria-label="Import tree URL"
-                placeholder="Paste pathofexile.com/passive-skill-tree/... URL"
-                value={importer.input}
-                disabled={importer.importing}
-                onChange={(event) => {
-                  importer.setInput(event.target.value);
-                }}
-              />
-            </label>
-            <button
-              type="button"
-              disabled={importer.importing}
-              onClick={() => {
-                void handleImportClick();
-              }}
-            >
-              Import
-            </button>
-          </div>
+          {renderImportRow(importer, () => {
+            void handleImportClick();
+          })}
           {importer.error !== "" && (
             <p className="error" role="alert">
               {importer.error}

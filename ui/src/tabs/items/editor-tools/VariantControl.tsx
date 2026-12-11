@@ -64,11 +64,43 @@ function altSelectorsOf(props: VariantControlProps): readonly VariantSelectSpec[
     });
 }
 
-function collectSelectors(props: VariantControlProps): readonly VariantSelectSpec[] {
-  const { controls, disabled, itemId, onSetVariant, onSetVariantSlot } = props;
-  const rows: VariantSelectSpec[] = [];
-  if (!controls.uses_variant_groups && controls.variant_options.length > 0) {
-    rows.push({
+interface SlotSelector {
+  readonly slot: "base" | "version";
+  readonly label: string;
+  readonly ariaLabel: string;
+  readonly control: AltVariantControl | null;
+}
+
+function slotSelectorOf(
+  props: VariantControlProps,
+  { ariaLabel, control, label, slot }: SlotSelector,
+): readonly VariantSelectSpec[] {
+  if (control === null || control.options.length === 0) {
+    return [];
+  }
+  const { disabled, itemId, onSetVariantSlot } = props;
+  return [
+    {
+      ariaLabel,
+      disabled: disabled || onSetVariantSlot === undefined,
+      key: slot,
+      label,
+      onSelect: (next) => {
+        void onSetVariantSlot?.(itemId, slot, next);
+      },
+      options: control.options,
+      selected: control.selected,
+    },
+  ];
+}
+
+function primarySelectorOf(props: VariantControlProps): readonly VariantSelectSpec[] {
+  const { controls, disabled, itemId, onSetVariant } = props;
+  if (controls.uses_variant_groups || controls.variant_options.length === 0) {
+    return [];
+  }
+  return [
+    {
       ariaLabel: "Primary item variant",
       disabled,
       key: "primary",
@@ -78,43 +110,38 @@ function collectSelectors(props: VariantControlProps): readonly VariantSelectSpe
       },
       options: controls.variant_options,
       selected: controls.selected_variant,
-    });
-  }
-  rows.push(...altSelectorsOf(props));
-  if (controls.base_variant !== null && controls.base_variant.options.length > 0) {
-    rows.push({
-      ariaLabel: "Base item variant",
-      disabled: disabled || onSetVariantSlot === undefined,
-      key: "base",
-      label: "Base Variant",
-      onSelect: (next) => {
-        void onSetVariantSlot?.(itemId, "base", next);
-      },
-      options: controls.base_variant.options,
-      selected: controls.base_variant.selected,
-    });
-  }
-  return rows;
+    },
+  ];
 }
 
-/** Primary, alternate (1..5), grouped, and `PoE` 2 base item variant selectors. */
+function collectSelectors(props: VariantControlProps): readonly VariantSelectSpec[] {
+  const { base_variant: base, version } = props.controls;
+  return [
+    ...slotSelectorOf(props, {
+      ariaLabel: "Item version",
+      control: version,
+      label: "Version",
+      slot: "version",
+    }),
+    ...primarySelectorOf(props),
+    ...altSelectorsOf(props),
+    ...slotSelectorOf(props, {
+      ariaLabel: "Base item variant",
+      control: base,
+      label: "Base Variant",
+      slot: "base",
+    }),
+  ];
+}
+
+/** Version, primary, alternate (1..5), grouped, and `PoE` 2 base item variant selectors. */
 function VariantControl(props: VariantControlProps): JSX.Element | undefined {
   const selectors = collectSelectors(props);
-  const showGroupedFallback = props.controls.uses_variant_groups && selectors.length === 0;
-  if (selectors.length === 0 && !showGroupedFallback) {
+  if (selectors.length === 0) {
     return undefined;
   }
   return (
     <div className="item-control-section" aria-label="Item variants">
-      {showGroupedFallback && (
-        <>
-          <div className="item-control-title">Variant</div>
-          <p className="muted item-control-hint">
-            Uses versioned or grouped variants. Edit the raw item text to change version or group
-            selections.
-          </p>
-        </>
-      )}
       {selectors.map((spec) => (
         <label key={spec.key} className="item-control-row">
           <span>{spec.label}</span>

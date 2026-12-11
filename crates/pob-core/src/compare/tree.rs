@@ -62,7 +62,39 @@ fn weapon_set_diffs(
         .collect()
 }
 
-/// Compares the allocations, masteries, weapon sets, and class of two tree specs.
+/// What the user put on each node of `spec`: an attribute, a tattoo, or a runegraft.
+fn override_map(spec: &TreeSpec) -> BTreeMap<u32, &str> {
+    let attributes = spec.attribute_overrides.iter().flat_map(|entry| {
+        [
+            (&entry.str_nodes, "Strength"),
+            (&entry.dex_nodes, "Dexterity"),
+            (&entry.int_nodes, "Intelligence"),
+        ]
+    });
+    let tattoos = spec
+        .overrides
+        .iter()
+        .map(|entry| (entry.node_id, entry.name.as_deref().unwrap_or_default()));
+    attributes
+        .flat_map(|(nodes, name)| nodes.iter().map(move |&id| (id, name)))
+        .chain(tattoos)
+        .collect()
+}
+
+fn changed_overrides(base: &TreeSpec, target: &TreeSpec) -> Vec<u32> {
+    let (base_map, target_map) = (override_map(base), override_map(target));
+    let both: BTreeSet<u32> = base
+        .nodes
+        .iter()
+        .copied()
+        .filter(|id| target.nodes.contains(id))
+        .collect();
+    both.into_iter()
+        .filter(|id| base_map.get(id) != target_map.get(id))
+        .collect()
+}
+
+/// Compares the allocations, masteries, node overrides, weapon sets, and class of two tree specs.
 ///
 /// The result lists what `target` adds to and removes from `base`. Node order and duplicate
 /// node IDs in the specs do not change the result.
@@ -73,6 +105,7 @@ pub fn compare_tree_specs(base: &TreeSpec, target: &TreeSpec) -> TreeSpecDiff {
         added_nodes,
         removed_nodes,
         shared_node_count,
+        changed_overrides: changed_overrides(base, target),
         weapon_set_diffs: weapon_set_diffs(&base.weapon_sets, &target.weapon_sets),
         class_changed: base.class_id != target.class_id,
         ascendancy_changed: base.ascend_class_id.unwrap_or(0)

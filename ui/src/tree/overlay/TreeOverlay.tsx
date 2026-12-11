@@ -204,6 +204,7 @@ function TreeOverlay({
           canEditJewel={onSetTreeJewel !== undefined}
           anointed={annotations?.anointed.get(hover.node.id)}
           timeless={annotations?.timeless.get(hover.node.id)}
+          startDistance={annotations?.startDistance.get(hover.node.id)}
           masteryEffectStats={hoveredMasteryStats(hover, masteryEffects)}
           takenMasteryEffectIds={takenOtherMasteryIds(hover, masteryEffects)}
           power={hoveredPower(hover, power)}
