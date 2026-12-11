@@ -173,7 +173,16 @@ pob-parity write-ledger --corpus <pobrs-parity> --data <dir> --ledger crates/pob
 
 ### Limits
 
-@@LIMITS@@
+The matrix does not catch these gaps:
+
+- A change in the `no-effect` files. No base build has the state that the change needs, such as a
+  socketed gem for its support. An effect that only `pobrs` has is not found either.
+- A line that upstream does not parse and `pobrs` does.
+- Two changes that interact, other numbers of the same wording, and the variants of a unique that are
+  not its current variant.
+- A second gap behind the first one. A case has only one result, so a case on a skill that does not
+  match fails for every line.
+- Values outside `mainOutput`, such as the breakdowns of the Calcs tab, tooltips, and the interface.
 
 ### Scores
 

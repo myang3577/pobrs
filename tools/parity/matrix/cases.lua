@@ -9,10 +9,7 @@ local LINE_ITEMS = {
 	{ base = "melee", slot = "Weapon 1" },
 	{ base = "bow", slot = "Weapon 1" },
 	{ base = "spell", slot = "Weapon 1" },
-	{ base = "melee", slot = "Weapon 2" },
-	{ base = "bow", slot = "Weapon 2" },
 	{ base = "melee", slot = "Flask 1" },
-	{ base = "melee", slot = "Charm 1" },
 	{ base = "melee", slot = "Jewel 1" },
 }
 
