@@ -1,3 +1,2 @@
-poe2/mods/+# to Level of all Infernal Cry Skills
 poe2/mods/Cannot use Warcries
 poe2/mods/Ignore Warcry Cooldowns

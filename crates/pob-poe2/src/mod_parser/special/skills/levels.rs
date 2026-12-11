@@ -69,6 +69,8 @@ special_lines! {
         "grants skill: spear throw" => [],
         "trigger (.+) on melee critical hit" => { trigger_on_crit(c.text(1)) },
         "trigger (.+) on critical hit with spells" => { trigger_on_crit(c.text(1)) },
+        // The item grants the skill.
+        "curse enemies with (%D+) on %a+" => [],
         "trigger (.+) skill on .+" => [],
         "trigger (.+) every [%d%.]+ metres travelled" => [],
         "socketed projectile spells have %+([%d%.]+) seconds to cooldown" => [

@@ -1,4 +1,1 @@
-poe2/skills/active/Cast on Melee Kill
-poe2/skills/active/Cast on Melee Stun
 poe2/skills/active/Demon Form
-poe2/skills/active/Pinnacle of Power

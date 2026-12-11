@@ -28,7 +28,7 @@ use pob_core::mod_db::{EvalConfig, Mod, ModStore, ModTag, ModType, ModValue};
 use pob_data_gen::game_data::{BaseItemDef, GameDataBundle};
 use runes::RuneScaling;
 pub use runes::{compatible_runes, resolved_runes, rune_influences};
-use slots::valid_off_hand;
+use slots::{disabled_slots, item_slot, valid_off_hand};
 pub(super) use slots::{hands_empty, item_socketed_jewel, slot_in_use};
 use std::collections::BTreeMap;
 pub(super) use worn::worn_items;
@@ -102,8 +102,9 @@ pub(super) fn apply_items(
     // slot and change the bonuses from a focus.
     env.gear.focus_bonus = bonus_effect::increased(env, "Focus");
     let third_ring = env.db.flag(&["AdditionalRingSlot"], &EvalConfig::default());
+    let disabled = disabled_slots(env, doc, set, data);
     for slot in set.slots.iter().filter(|s| s.item_id != 0) {
-        if slot.name == "Ring 3" && !third_ring {
+        if slot.name == "Ring 3" && !third_ring || disabled.contains(item_slot(&slot.name)) {
             continue;
         }
         record_consumable_slot(env, doc, data, &slot.name, slot.item_id, slot.active);

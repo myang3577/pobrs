@@ -320,7 +320,12 @@ pub(in crate::calc) fn gem_level(skill: &SkillDef, gem: Option<&GemSpec>, bonus:
     )]
     let wanted = wanted.clamp(1.0, 40.0).round() as u32;
     let highest = skill.levels.iter().map(|l| l.level).max().unwrap_or(1);
-    wanted.min(highest).max(1)
+    let level = wanted.min(highest).max(1);
+    // A skill without the level, such as one with only level 20, has its first level.
+    match skill.levels.first() {
+        Some(first) if first.level > level => first.level,
+        _ => level,
+    }
 }
 
 /// Returns a copy of `doc` where the gems of item, tree, and default attack socket groups are not

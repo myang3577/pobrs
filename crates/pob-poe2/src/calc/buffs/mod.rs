@@ -1,12 +1,14 @@
 //! Persistent Spirit buffs, heralds, auras, and active-skill self-buffs (`CalcPerform.lua`).
 
+mod curses;
 mod extra_auras;
 mod modifier_scaling;
+mod purple_flames;
 mod wither;
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use pob_core::build_xml::BuildDocument;
+use pob_core::build_xml::{BuildDocument, SkillGroup};
 use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModType};
 use pob_data_gen::constants::Poe2Constants;
 use pob_data_gen::game_data::{GameDataBundle, SkillDef};
@@ -15,7 +17,9 @@ use crate::mod_parser::with_gem_types;
 
 pub(super) use extra_auras::{apply_extra_auras, apply_extra_auras_to_totems};
 pub(in crate::calc) use modifier_scaling::{merge_mod, scale_in, scale_one};
+pub(in crate::calc) use purple_flames::chaos_gain_per_flame;
 
+use self::curses::{Curse, CurseSource};
 use super::config;
 use super::offence;
 use super::setup::Env;
@@ -30,8 +34,7 @@ struct BuffCollector {
     heralds: BTreeSet<String>,
     auras: BTreeSet<String>,
     affected: BTreeSet<String>,
-    curses: BTreeMap<String, Vec<Mod>>,
-    marks: BTreeMap<String, Vec<Mod>>,
+    curses: Vec<Curse>,
     debuffs: BTreeMap<String, Vec<Mod>>,
     minions: presence::SummonedMinions,
     exposure_effect: BTreeMap<(String, String), f64>,
@@ -50,12 +53,12 @@ pub(super) fn apply_buffs(
     constants: &Poe2Constants,
 ) {
     let mut collector = BuffCollector::default();
-    visit_skills(env, doc, data, &mut |skill_env, main| {
+    visit_skills(env, doc, data, &mut |skill_env, group, main| {
         let envs = BuffEnvs {
             apply: env,
             skill: skill_env,
         };
-        collect_skill(envs, main, data, constants, &mut collector);
+        collect_skill(envs, (group, main), data, constants, &mut collector);
     });
     let main_is_totem = offence::main_skill_is_totem(env, doc, data, constants);
     if main_is_totem
@@ -79,12 +82,12 @@ pub(super) fn visit_skills(
     env: &Env,
     doc: &BuildDocument,
     data: &GameDataBundle,
-    visit: &mut dyn FnMut(&Env, &MainSkill<'_>),
+    visit: &mut dyn FnMut(&Env, &SkillGroup, &MainSkill<'_>),
 ) {
     for group in skill::enabled_groups(doc) {
         let env = env.of_group(doc, group);
         for main in skill::group_active_skills(group, data) {
-            visit(env, &main);
+            visit(env, group, &main);
         }
     }
 }
@@ -181,7 +184,7 @@ impl BuffSkip {
 
 fn collect_skill(
     envs: BuffEnvs<'_>,
-    main: &MainSkill<'_>,
+    (group, main): (&SkillGroup, &MainSkill<'_>),
     data: &GameDataBundle,
     constants: &Poe2Constants,
     collector: &mut BuffCollector,
@@ -217,6 +220,8 @@ fn collect_skill(
     {
         collector.wither_effect = collector.wither_effect.max(wither);
     }
+    let flames = purple_flames::buff(effect, &setup.types, &skill_db, &cfg);
+    setup.global_mods.extend(flames);
     if setup.global_mods.is_empty() {
         return;
     }
@@ -231,6 +236,15 @@ fn collect_skill(
             .is_some_and(|v| *v != 0.0),
         remnants_affect_allies: skill_db.flag(&["RemnantsAffectAllies"], &cfg),
     };
+    let source = CurseSource {
+        env,
+        group,
+        skill_db: &skill_db,
+        cfg: &cfg,
+        types: &setup.types,
+        data,
+    };
+    collector.curses.extend(source.curses(&setup.global_mods));
     for gm in std::mem::take(&mut setup.global_mods) {
         config::record_exposure_effect(&setup.mods, &gm.modifier, &mut collector.exposure_effect);
         collector
@@ -238,29 +252,6 @@ fn collect_skill(
             .extend(minion_buff(env, &skill_db, &cfg, &setup, &gm));
         apply_global_mod(env, &skill_db, &cfg, &setup.types, gm, &skip, collector);
     }
-}
-
-fn apply_curse_global(
-    env: &Env,
-    skill_db: &ModDB<'_>,
-    cfg: &EvalConfig,
-    types: &BTreeSet<String>,
-    gm: GlobalMod,
-    collector: &mut BuffCollector,
-) {
-    let is_mark = types.contains("Mark");
-    let is_aura = types.contains("Aura");
-    if is_aura && env.db.flag(&["SelfAurasOnlyAffectYou"], cfg) {
-        return;
-    }
-    let mult = config::curses::curse_multiplier(env, skill_db, cfg, is_mark, is_aura);
-    let scaled = config::curses::scale_curse_mod(env, gm.modifier, mult);
-    let map = if is_mark {
-        &mut collector.marks
-    } else {
-        &mut collector.curses
-    };
-    merge_mod(map.entry(gm.effect_name).or_default(), scaled);
 }
 
 /// Scales a debuff that affects the enemy. An aura debuff also scales with the aura effect and
@@ -351,7 +342,6 @@ fn apply_global_mod(
                 collector.auras.insert(gm.effect_name);
             }
         }
-        "Curse" => apply_curse_global(env, skill_db, cfg, types, gm, collector),
         "Debuff" | "AuraDebuff" => apply_enemy_debuff(env, skill_db, cfg, gm, collector),
         _ => {}
     }
@@ -431,45 +421,5 @@ fn commit_buffs(env: &mut Env, collector: BuffCollector) {
     for mods in collector.debuffs.into_values() {
         env.enemy_db.add_list(&mods);
     }
-    let cfg = EvalConfig::default();
-    let hexproof =
-        env.enemy_db.flag(&["Hexproof"], &cfg) && !env.db.flag(&["CursesIgnoreHexproof"], &cfg);
-    #[expect(
-        clippy::cast_possible_truncation,
-        clippy::cast_sign_loss,
-        reason = "Curse limit is small."
-    )]
-    let curse_limit = if hexproof {
-        0
-    } else if env.db.flag(&["CurseLimitIsMaximumPowerCharges"], &cfg) {
-        env.db.combine(&["PowerChargesMax"], &cfg).max(0.0) as usize
-    } else {
-        env.db
-            .sum(ModType::Base, &["EnemyCurseLimit"], &cfg)
-            .max(0.0) as usize
-    };
-    #[expect(
-        clippy::cast_possible_truncation,
-        clippy::cast_sign_loss,
-        reason = "Mark limit is small."
-    )]
-    let mark_limit = env
-        .db
-        .sum(ModType::Base, &["EnemyMarkLimit"], &cfg)
-        .max(0.0) as usize;
-    let applied_curses: Vec<_> = collector.curses.into_values().take(curse_limit).collect();
-    let applied_marks: Vec<_> = collector.marks.into_values().take(mark_limit).collect();
-    #[expect(clippy::cast_precision_loss, reason = "Curse count is small.")]
-    let curse_count = applied_curses.len() as f64;
-    env.db.state.set_multiplier("CurseOnEnemy", curse_count);
-    if !applied_curses.is_empty() || !applied_marks.is_empty() {
-        env.enemy_db.state.set_condition("Cursed", true);
-        if !applied_marks.is_empty() {
-            env.enemy_db.state.set_condition("Marked", true);
-        }
-        for mut mods in applied_curses.into_iter().chain(applied_marks) {
-            presence::resolve_player_multipliers(env, &mut mods);
-            env.enemy_db.add_list(&mods);
-        }
-    }
+    curses::commit(env, collector.curses);
 }
