@@ -1,12 +1,5 @@
 poe2/variations/granted/B-iYfZBN_50L/Living Lightning
-poe2/variations/granted/RPEDNm2Cy5Vy/Ancestral Cry
-poe2/variations/granted/RPEDNm2Cy5Vy/Elemental Weakness
-poe2/variations/granted/RPEDNm2Cy5Vy/Meteors
 poe2/variations/granted/RPEDNm2Cy5Vy/On Kill Monster Explosion
-poe2/variations/granted/RPEDNm2Cy5Vy/Predator's Mark
-poe2/variations/granted/RPEDNm2Cy5Vy/Summon Wolf
-poe2/variations/granted/RPEDNm2Cy5Vy/Volcanic Eruption
-poe2/variations/granted/RPEDNm2Cy5Vy/Volcanic Steps
 poe2/variations/granted/S4dRTgQGATwB/Raise Shield
 poe2/variations/granted/_H6Mh7y49_md/Thorns
 poe2/variations/granted/as6dah_NbMuq/Living Lightning

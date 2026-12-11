@@ -286,9 +286,6 @@ pub(super) fn max_hit_for_type(
     final_hit.is_finite().then_some(final_hit)
 }
 
-/// Life below this value is a rounding remainder of the pool depletion.
-const LIFE_ROUNDING_LIMIT: f64 = 1e-9;
-
 struct HitParams<'a> {
     pools: &'a PoolInfo,
     mom: [f64; TYPE_COUNT],
@@ -332,14 +329,6 @@ fn finalize_hits(
     }
 }
 
-/// Life that only rounding leaves behind is no survivor. The rounding differs from the upstream
-/// rounding by single units in the last place, which would decide the hit count.
-fn discard_rounding_remainder(state: &mut HitState) {
-    if state.life < LIFE_ROUNDING_LIMIT {
-        state.life = state.life.min(0.0);
-    }
-}
-
 fn simulate_hit(
     state: &mut HitState,
     params: &HitParams<'_>,
@@ -350,7 +339,6 @@ fn simulate_hit(
         state.gain(params.pools, gain, hit_count - 1.0, hit_count);
     }
     let outcome = reduce_pools_one_hit(state, params.pools, taken, &params.mom, &params.bypass);
-    discard_rounding_remainder(state);
     if let Some(gain) = params.gain_on_hit.filter(|_| state.life > 0.0) {
         state.gain(params.pools, gain, 1.0, 1.0);
     }
@@ -476,4 +464,42 @@ fn hits_to_die(
     };
     let mut iterations = 0;
     hits_to_die_rec(&params, taken, 1.0, &mut iterations, totals)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Buffers, CalcOutput, HitParams, LifeLossRule, PoolInfo, hits_to_die_rec};
+
+    #[test]
+    fn a_rounding_remainder_of_life_takes_one_more_hit() {
+        // Life loss prevention leaves a rounding remainder of life after the hit that should kill.
+        // Upstream takes one more hit, so it counts 12 hits, not 7.56 (`CalcDefence.lua:2105`).
+        let pools = PoolInfo {
+            life: 3874.0,
+            mana: 502.0,
+            shield: 279.0,
+            ward: 0.0,
+            chaos_double: 2.0,
+            eternal_life: false,
+            life_loss: Some(LifeLossRule {
+                max_life: 3874.0,
+                prevented: 20.0,
+                prevented_below_half: 0.0,
+                below_half_param: 0.0,
+            }),
+            buffers: Buffers::new(&CalcOutput::default()),
+        };
+        let params = HitParams {
+            pools: &pools,
+            mom: [0.0; 5],
+            bypass: [0.0; 5],
+            max_damage: 1e8,
+            max_iterations: 50,
+            speed_up: 4.0,
+            gain_on_hit: None,
+        };
+        let taken = [371.650_45, 65.723_448, 65.723_448, 63.376_182, 97.802_75];
+        let hits = hits_to_die_rec(&params, &taken, 1.0, &mut 0, None);
+        assert_eq!(hits, 12.0);
+    }
 }

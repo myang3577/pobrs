@@ -33,7 +33,7 @@ pub(super) use warcry::{
 };
 pub(in crate::calc) use warcry::{Warcries, warcries};
 pub(super) use weapon::shield_weapon;
-pub(in crate::calc) use weapon::{skill_disabled, weapon_disabled};
+pub(in crate::calc) use weapon::{disable_setup, skill_disabled, weapon_disabled};
 
 use pob_core::mod_db::{EvalConfig, ModDB, ModStore, ModType};
 use pob_data_gen::constants::Poe2Constants;

@@ -83,3 +83,47 @@ fn non_weapon_attack_deals_its_own_damage() -> Result<(), String> {
     assert_eq!(num(&out, "AccuracyHitChance")?, 100.0);
     Ok(())
 }
+
+/// Calculates an unarmed build whose main skill is `skill`, with custom modifier `lines` and a
+/// chilled enemy.
+fn eval_chilled(skill: &Value, lines: &[&str]) -> Result<CalcOutput, String> {
+    let config = format!(
+        r#"<Input name="customMods" string="{}"/><Input name="conditionEnemyChilled" boolean="true"/>"#,
+        lines.join("&#10;")
+    );
+    eval_build(
+        &json!([skill]),
+        &json!([]),
+        "",
+        &gem_slot("AttackTest", false),
+        &config,
+    )
+}
+
+#[test]
+fn a_disabled_skill_gives_no_modifier_and_no_condition() -> Result<(), String> {
+    let lines = [
+        "+100 to Evasion Rating",
+        "100% increased Evasion Rating if you've Hit an Enemy Recently",
+    ];
+    let chill = |weapon_types: &[&str]| -> Result<(f64, f64), String> {
+        let mut skill = attack(weapon_types);
+        skill["stat_sets"][0]["base_flags"] = json!(["attack", "melee", "hit"]);
+        skill["stat_sets"][0]["base_mods"] = json!([{
+            "name": "EnemyChillMagnitude", "mod_type": "INC", "value": 50.0, "flags": 0,
+            "keyword_flags": 0, "tags": []
+        }]);
+        let out = eval_chilled(&skill, &lines)?;
+        Ok((num(&out, "CurrentChill")?, num(&out, "Evasion")?))
+    };
+    let (usable_chill, usable_evasion) = chill(&[])?;
+    assert_eq!(usable_chill, 45.0);
+    // Without a mace the skill is disabled: the chill of the enemy is the base 30%, and the player
+    // has not hit recently (`CalcActiveSkill.lua:731`).
+    let (disabled_chill, disabled_evasion) = chill(&["One Hand Mace"])?;
+    assert_eq!(disabled_chill, 30.0);
+    assert!(disabled_evasion < usable_evasion);
+    let without_hit = eval_chilled(&attack(&["One Hand Mace"]), &lines[..1])?;
+    assert_eq!(disabled_evasion, num(&without_hit, "Evasion")?);
+    Ok(())
+}
