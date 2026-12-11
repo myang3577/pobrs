@@ -1,90 +1,12 @@
 //! Minion Full DPS: weapon damage, parent inheritance, charges, Onslaught, buffs/auras,
 //! `Global` extra skill mods, accuracy scaling, `StrengthAddedToMinions`, and Grand Spectrum.
 
-use pob_data_gen::constants::{MonsterTable, Poe1Constants, Poe1MonsterConstants};
 use pob_data_gen::game_data::GameDataBundle;
-use pob_poe1::calc::Poe1CalcOutput;
 use serde_json::{Value, json};
 
-use crate::calc::fixtures::{
-    START_NODE, SkillSpec, add_skill, assert_close, eval_main, rusted_sword,
-};
-use crate::{Gear, Node, Spec, TestResult, constants, data, item};
-
-const SUMMON_GROUP: &str = "<Skill enabled=\"true\" includeInFullDPS=\"true\" mainActiveSkill=\"1\" \
-     slot=\"\"><Gem nameSpec=\"SummonTestMinion\" skillId=\"SummonTestMinion\" level=\"1\" \
-     quality=\"0\" enabled=\"true\" count=\"1\"/></Skill>";
-
-const ZERO_ENEMY_MITIGATION: [&str; 2] = [
-    r#"<Input name="enemyArmour" number="0"/>"#,
-    r#"<Input name="enemyPhysicalReduction" number="0"/>"#,
-];
-
-fn minion_constants() -> Result<Poe1Constants, Box<dyn std::error::Error>> {
-    let mut consts = constants()?;
-    let flat = MonsterTable::try_from(vec![100.0])?;
-    consts.monster_tables.ally_damage = flat.clone();
-    consts.monster_tables.ally_life = flat.clone();
-    consts.monster_tables.armour = flat.clone();
-    consts.monster_tables.evasion = flat;
-    consts.monster = Poe1MonsterConstants {
-        base_critical_strike_multiplier: 130.0,
-        critical_ailment_dot_multiplier: 0.0,
-        critical_strike_chance_per_power_charge: 200.0,
-        base_attack_speed_per_frenzy_charge: 15.0,
-        base_cast_speed_per_frenzy_charge: 15.0,
-        damage_final_per_frenzy_charge: 4.0,
-        physical_damage_reduction_per_endurance_charge: 15.0,
-        elemental_damage_reduction_per_endurance_charge: 15.0,
-        base_max_fortification: 20.0,
-    };
-    Ok(consts)
-}
-
-fn minion_data() -> Result<GameDataBundle, Box<dyn std::error::Error>> {
-    let mut val = serde_json::to_value(data()?)?;
-    val["bases"].as_array_mut().ok_or("bases")?.push(json!({
-        "implicit_mod_types": [],
-        "name": "Crimson Jewel", "base_id": null, "item_type": "Jewel", "sub_type": null,
-        "socket_limit": null, "tags": [], "implicit": null, "req_level": 1, "req_str": 0,
-        "req_dex": 0, "req_int": 0, "hidden": false, "weapon": null, "armour": null,
-        "flask": null, "charm": null, "tincture": null
-    }));
-    val["minions"] = json!({
-        "TestMinion": {
-            "fire_resist": 0, "cold_resist": 0, "lightning_resist": 0, "chaos_resist": 0, "base_damage_ignores_attack_speed": false, "hostile": false, "monster_tags": [],
-            "name": "Test Minion", "life": 2.0, "damage": 1.0, "damage_spread": 0.0,
-            "attack_time": 1.0, "skill_list": ["MinionStrike"], "mod_list": []
-        }
-    });
-    let skills = val["skills"].as_array_mut().ok_or("skills")?;
-    skills.push(pob_fixtures::complete_skill(json!({
-        "quality_stats": [], "alt_quality_stats": [],
-        "id": "MinionStrike", "name": "MinionStrike", "is_support": false, "cast_time": 1.0,
-        "skill_types": ["Attack", "Melee"],
-        "require_skill_types": [], "add_skill_types": [], "exclude_skill_types": [],
-        "levels": [{"stat_interpolation": [], "level": 1, "level_requirement": 1, "base_multiplier": 1.0,
-                    "cost": {}, "reservation": {}}],
-        "stat_sets": [{"base_flags": ["attack", "melee"], "stat_map": {}, "stat_keys": [], "constant_stats": [], "levels": []}]
-    })));
-    skills.push(pob_fixtures::complete_skill(json!({
-        "quality_stats": [], "alt_quality_stats": [],
-        "id": "SummonTestMinion", "name": "SummonTestMinion", "is_support": false,
-        "cast_time": 0.75, "skill_types": ["Spell", "Minion", "CreatesMinion"],
-        "minion_list": ["TestMinion"],
-        "require_skill_types": [], "add_skill_types": [], "exclude_skill_types": [],
-        "levels": [{"stat_interpolation": [], "level": 1, "level_requirement": 1, "cost": {}, "reservation": {}}],
-        "stat_sets": [{"base_flags": [], "stat_map": {}, "stat_keys": [], "constant_stats": [], "levels": []}]
-    })));
-    val["gems"].as_array_mut().ok_or("gems")?.push(json!({
-        "additional_granted_effect_ids": [], "granted_effect_display_order": [],
-        "id": "GemSummonTestMinion", "name": "SummonTestMinion",
-        "granted_effect_id": "SummonTestMinion", "secondary_granted_effect_id": null,
-        "tags": ["minion", "spell"], "req_str": 0, "req_dex": 0, "req_int": 0,
-        "natural_max_level": 20, "is_support": false
-    }));
-    Ok(serde_json::from_value(val)?)
-}
+use super::fixtures::{SUMMON_GROUP, ZERO_ENEMY_MITIGATION, eval_minion, minion_data};
+use crate::calc::fixtures::{START_NODE, SkillSpec, add_skill, assert_close, rusted_sword};
+use crate::{Gear, Node, Spec, TestResult, item};
 
 fn push_minion_base_mod(bundle: &mut GameDataBundle, mod_json: &Value) -> TestResult {
     let summon = bundle
@@ -115,14 +37,6 @@ fn add_player_mod(
             ..SkillSpec::spell(id, &format!("stat_{id}"), [1.0, 1.0], mod_name)
         },
     )
-}
-
-fn eval_minion(
-    bundle: &GameDataBundle,
-    spec: &Spec<'_>,
-    nodes: &[Node],
-) -> Result<Poe1CalcOutput, Box<dyn std::error::Error>> {
-    eval_main(bundle, &minion_constants()?, spec, nodes)
 }
 
 #[test]

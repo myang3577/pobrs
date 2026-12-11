@@ -199,3 +199,37 @@ fn trap_and_mine_skill_types_give_trap_and_mine_keywords() {
     assert!(skill_keywords(&types("Trapped"), KeywordFlags::NONE).contains(KeywordFlags::TRAP));
     assert!(skill_keywords(&types("RemoteMined"), KeywordFlags::NONE).contains(KeywordFlags::MINE));
 }
+
+#[test]
+fn the_level_of_a_minion_selects_the_value_between_two_skill_levels()
+-> Result<(), Box<dyn std::error::Error>> {
+    let level = |level: u32, requirement: u32| {
+        json!({"level": level, "level_requirement": requirement, "stat_interpolation": [],
+            "cost": {}, "reservation": {}, "vaal_stored_uses": null,
+            "soul_prevention_duration": null})
+    };
+    let values = |level: u32, value: f64| json!({"level": level, "stat_interpolation": [2], "values": [value]});
+    let mut def = skill(&json!([]));
+    def.levels = serde_json::from_value(json!([level(1, 1), level(2, 11)]))?;
+    def.stat_sets = serde_json::from_value(json!([{"base_flags": [], "stat_map": {},
+        "stat_keys": ["damage"], "constant_stats": [],
+        "levels": [values(1, 10.0), values(2, 30.0)]}]))?;
+    let constants = pob_fixtures::poe1_constants()?;
+    let damage = |minion_level: u32| {
+        let gem = GemEffect {
+            skill: &def,
+            level: def.level_for_minion(minion_level),
+            quality: 0,
+            enable_global: true,
+            skill_part: None,
+            skill_mine_count: None,
+            skill_stage_count: None,
+            actor_level: Some(minion_level),
+        };
+        level_stats(&gem, &constants)["damage"]
+    };
+    assert_eq!(damage(1), 10.0);
+    assert_eq!(damage(6), 20.0);
+    assert_eq!(damage(11), 30.0);
+    Ok(())
+}
