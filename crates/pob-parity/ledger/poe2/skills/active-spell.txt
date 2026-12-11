@@ -4,7 +4,6 @@ poe2/skills/active/Conductive Runes
 poe2/skills/active/Elemental Surge
 poe2/skills/active/Elemental Surge stat set 2
 poe2/skills/active/Elemental Surge stat set 3
-poe2/skills/active/Galvanic Field stat set 2
 poe2/skills/active/Gemini Surge
 poe2/skills/active/Gemini Surge stat set 2
 poe2/skills/active/Ice Fragments
@@ -15,4 +14,3 @@ poe2/skills/active/Ritual Sacrifice
 poe2/skills/active/Savage Fury skill 2
 poe2/skills/active/Temporal Rift
 poe2/skills/active/Trail of Caltrops skill 2
-poe2/skills/active/Valako's Charge

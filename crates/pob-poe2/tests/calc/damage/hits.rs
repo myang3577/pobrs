@@ -124,6 +124,18 @@ fn only_a_skill_that_hits_has_a_hit_damage_multiplier() -> Result<(), String> {
 }
 
 #[test]
+fn ignited_enemy_is_also_burning() -> Result<(), String> {
+    let mods = ["50% increased Damage with Hits against Burning Enemies"];
+    let hit = |config: &str| num(&eval_skill(&crit_spell(), &mods, config)?, "FireHitAverage");
+    assert_eq!(hit("")?, 100.0);
+    assert_eq!(
+        hit(r#"<Input name="conditionEnemyIgnited" boolean="true"/>"#)?,
+        150.0
+    );
+    Ok(())
+}
+
+#[test]
 fn knockback_on_hit_has_a_distance() -> Result<(), String> {
     let out = eval_skill(&crit_spell(), &["Knocks Enemies Back on Hit"], "")?;
     assert_eq!(num(&out, "KnockbackChance")?, 100.0);

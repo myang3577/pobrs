@@ -134,7 +134,12 @@ pub(super) fn evasion(
     let split = (melee - projectile).abs() > f64::EPSILON
         && (melee - spell).abs() > f64::EPSILON
         && (melee - spell_projectile).abs() > f64::EPSILON;
-    if split {
+    let c = cfg();
+    let fixed = env.db.flag(&["CannotEvade", "AlwaysEvade"], &c)
+        || env.enemy_db.flag(&["CannotBeEvaded"], &c);
+    if fixed {
+        out.set("EvadeChance", base_evade);
+    } else if split {
         out.set_flag("splitEvade", true);
         out.set("EvadeChance", base_evade);
     } else {

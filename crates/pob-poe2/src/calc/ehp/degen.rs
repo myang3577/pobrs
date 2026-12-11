@@ -44,7 +44,7 @@ fn ailment_damage(env: &Env, out: &CalcOutput) -> [f64; TYPE_COUNT] {
     let crit_chance = number(out, "EnemyCritChance");
     let crit_effect =
         1.0 + crit_chance / 100.0 * 0.5 * (1.0 - number(out, "CritExtraDamageReduction") / 100.0);
-    let scale = crit_effect / number(out, "EnemyCritEffect");
+    let scale = crit_effect / out.number("EnemyCritEffect").unwrap_or(1.0);
     let taken = |types: &[usize]| -> f64 {
         types
             .iter()

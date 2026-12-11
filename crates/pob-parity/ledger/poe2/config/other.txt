@@ -1,2 +1,0 @@
-poe2/config/presetBossSkills=Cortex Ground Degen
-poe2/config/presetBossSkills=Shaper Beam

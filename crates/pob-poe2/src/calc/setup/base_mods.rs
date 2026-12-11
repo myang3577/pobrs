@@ -1,13 +1,14 @@
 //! Constants of a new character (`calcs.initModDB` and `calcs.buildOutput` upstream).
 
 use pob_core::mod_db::{
-    KeywordFlags, Mod, ModFlags, ModStore, ModTag, ModType, MultiplierTag, MultiplierThresholdTag,
-    PerStatTag, PercentStatTag,
+    KeywordFlags, Mod, ModFlags, ModStore, ModTag, ModType, MultiplierTag, PerStatTag,
+    PercentStatTag,
 };
 use pob_data_gen::constants::Poe2Constants;
 use pob_data_gen::tree::TreeClass;
 
 use super::Env;
+use crate::calc::config::condition_effects::implied_conditions;
 use crate::calc::offence;
 
 /// Life per character level (`life_per_level`).
@@ -172,16 +173,6 @@ pub(in crate::calc) fn actor_base_mods(env: &Env, constants: &Poe2Constants) -> 
         Mod::flag("Condition:CanSprint")
             .with_source("Base")
             .with_tag(ModTag::not_condition("CannotSprint")),
-        Mod::flag("Condition:Burning")
-            .with_source("Base")
-            .with_tag(ModTag::condition("Ignited")),
-        Mod::flag("Condition:Poisoned")
-            .with_source("Base")
-            .with_tag(ModTag::MultiplierThreshold(MultiplierThresholdTag {
-                var: "PoisonStack".to_owned(),
-                threshold: Some(1.0),
-                ..MultiplierThresholdTag::default()
-            })),
         Mod::flag("Onslaught")
             .with_source("Base")
             .with_tag(ModTag::condition("Onslaught")),
@@ -196,6 +187,7 @@ pub(in crate::calc) fn actor_base_mods(env: &Env, constants: &Poe2Constants) -> 
                 .base_required_enemies_to_be_considered_surrounded,
         ),
     ];
+    mods.extend(implied_conditions());
     for kind in ["Fire", "Cold", "Lightning", "Chaos"] {
         mods.push(base(&format!("{kind}ResistMax"), BASE_MAX_RESIST));
         mods.push(base(&format!("Totem{kind}ResistMax"), BASE_MAX_RESIST));

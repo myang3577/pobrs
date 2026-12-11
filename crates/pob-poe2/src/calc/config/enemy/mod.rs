@@ -103,6 +103,8 @@ fn seed_enemy_base(env: &mut Env, constants: &Poe2Constants, boss: &str) {
     env.enemy_db
         .add_mod(Mod::number("Accuracy", ModType::Base, acc).with_source("Base"));
     super::condition_effects::add_effects(&mut env.enemy_db);
+    let implied = super::condition_effects::implied_conditions();
+    env.enemy_db.add_list(&implied);
     seed_boss_presets(env, boss);
     let (elemental, chaos) = default_resists(boss);
     for (input, stat, default) in [

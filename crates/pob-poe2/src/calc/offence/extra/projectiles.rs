@@ -57,8 +57,7 @@ pub(in crate::calc::offence) fn publish_projectiles(
 
 pub(super) fn record_projectile_and_chaining(inp: &ProjectileInput<'_>, out: &mut CalcOutput) {
     let is_proj = inp.setup.skill_flags.contains("projectile");
-    let is_chain =
-        inp.setup.skill_flags.contains("chaining") || is_proj || inp.setup.types.contains("Chains");
+    let is_chain = inp.setup.skill_flags.contains("chaining") || is_proj;
     if is_chain {
         record_chaining(inp, is_proj, out);
     }

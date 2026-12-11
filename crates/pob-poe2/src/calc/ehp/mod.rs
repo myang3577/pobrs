@@ -82,6 +82,11 @@ fn armour_reduction_fractional(armour: f64, raw: f64) -> f64 {
     armour / (armour + raw * ARMOUR_RATIO) * 100.0
 }
 
+/// Whether the enemy only deals damage over time, and has no hits.
+fn damage_over_time(env: &Env) -> bool {
+    env.config.text("enemyDamageType") == Some("DamageOverTime")
+}
+
 fn enemy_crit(env: &Env, configured_evade: f64, out: &mut CalcOutput) -> f64 {
     let c = cfg();
     let crit_extra_red = env
@@ -128,8 +133,10 @@ fn enemy_crit(env: &Env, configured_evade: f64, out: &mut CalcOutput) -> f64 {
     let enemy_crit_damage = (crit_dmg_base * crit_dmg_inc).max(0.0);
     let crit_effect =
         1.0 + crit_chance / 100.0 * (enemy_crit_damage / 100.0) * (1.0 - crit_extra_red / 100.0);
-    out.set("EnemyCritChance", crit_chance);
-    out.set("EnemyCritEffect", crit_effect);
+    if !damage_over_time(env) {
+        out.set("EnemyCritChance", crit_chance);
+        out.set("EnemyCritEffect", crit_effect);
+    }
     crit_effect
 }
 
@@ -439,7 +446,9 @@ fn record_ehp(
         out.set("NumberOfDamagingHits", dmg_hits);
     }
     let dmg_info = configured_damage_chance(env, out, effective_deflect_multi);
-    out.set("ConfiguredDamageChance", dmg_info.configured_damage_chance);
+    if !damage_over_time(env) {
+        out.set("ConfiguredDamageChance", dmg_info.configured_damage_chance);
+    }
     let mitigated_taken: [f64; TYPE_COUNT] =
         std::array::from_fn(|i| taken_hits[i] * dmg_info.per_type_mult[i]);
     let track_recoup = number(out, "anyRecoup") > 0.0;

@@ -350,6 +350,13 @@ fn radii_ele_taken_as_pen_dot_zealot_and_recoup() -> Result<(), String> {
     for name in ["Physical", "Lightning", "Cold", "Fire", "Chaos"] {
         assert_eq!(num(&dot_out, &format!("{name}EnemyDamage"))?, 0.0);
     }
+    for name in [
+        "EnemyCritChance",
+        "EnemyCritEffect",
+        "ConfiguredDamageChance",
+    ] {
+        assert!(out.number(name).is_some() && dot_out.number(name).is_none());
+    }
     Ok(())
 }
 
