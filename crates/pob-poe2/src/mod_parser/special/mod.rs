@@ -1,525 +1,101 @@
-//! Lines with fixed wording that name their own mods (`specialModList` upstream).
+//! Whole lines that name their own modifiers (`specialModList` upstream).
 
-mod ailment_and_life;
-mod extra;
-mod minion;
-mod wither;
+mod ailments;
+mod ascendancies;
+pub(super) mod captured;
+mod conversion;
+mod crit;
+mod defences;
+mod effects;
+mod explosions;
+mod flasks;
+mod general;
+mod item_text;
+mod items;
+mod jewels;
+mod keystones;
+mod leech_rules;
+mod masteries;
+mod minions;
+mod projectiles;
+mod recovery;
+mod skill_bonuses;
+mod skills;
+mod stun_and_culling;
+mod traps_and_totems;
 
-use std::collections::BTreeMap;
+use std::sync::LazyLock;
 
-use pob_core::mod_db::{Mod, ModFlags, ModTag, ModType, ModValue};
+use pob_core::mod_db::Mod;
 
-use super::ParseResult;
-use crate::calc::skill_type_id;
+use super::keystones::parse_keystone;
+use super::scan::{Captures, Keys, Table};
+use super::skill_names::parse_skill_line;
+use super::{ParseResult, gem_level};
 
-/// Mods of a line with a fixed wording. `#` in a template stands for a number.
-enum Special {
-    /// One `Base` mod per name, valued with the number of the line.
-    Base(&'static [&'static str]),
-    /// One `Base` mod per name, valued with `-number`.
-    NegBase(&'static [&'static str]),
-    /// One `Inc` mod per name, valued with the number of the line.
-    Increased(&'static [&'static str]),
-    /// One `Inc` mod per name, valued with `-number`.
-    Reduced(&'static [&'static str]),
-    /// One `Max` mod with a fixed value.
-    Maximum(&'static str, f64),
-    /// One `Base` mod per name, with a fixed value.
-    Fixed(&'static [(&'static str, f64)]),
-    /// An `Override` mod with a fixed value, and optional flags.
-    Override(&'static str, f64, &'static [&'static str]),
-    /// An `Override` mod valued with the number of the line.
-    OverrideValue(&'static str),
-    /// An `Override` mod valued with the number and gated on a `SkillType`.
-    OverrideSkillType(&'static str, &'static str),
-    /// A `SkillData` `List` entry (key) valued with the number and gated on a `SkillType`.
-    SkillDataSkillType(&'static str, &'static str),
-    /// Flags only.
-    Flags(&'static [&'static str]),
-    /// A flag gated on a `SkillType`.
-    FlagSkillType(&'static str, &'static str),
-    /// Fixed `More` mods and flags.
-    MoreAndFlags(&'static [(&'static str, f64)], &'static [&'static str]),
-    /// One `More` mod per name, valued with the number of the line.
-    More(&'static [&'static str]),
-}
+/// Makes the modifiers of a whole line. `None` means that the line is not valid.
+pub(super) type Special = fn(&Captures) -> Option<Vec<Mod>>;
 
-/// Fixed wordings, in lower case.
-static SPECIALS: &[(&str, Special)] = &[
-    (
-        "your totem limit is doubled",
-        Special::MoreAndFlags(&[("ActiveTotemLimit", 100.0)], &[]),
-    ),
-    (
-        "ignore warcry cooldowns",
-        Special::OverrideSkillType("CooldownRecovery", "Warcry"),
-    ),
-    (
-        "convert #% of maximum energy shield to maximum mana",
-        Special::Base(&["EnergyShieldConvertToMana"]),
-    ),
-    (
-        "converts all energy shield to mana",
-        Special::Fixed(&[("EnergyShieldConvertToMana", 100.0)]),
-    ),
-    (
-        "#% of maximum life converted to energy shield",
-        Special::Base(&["LifeConvertToEnergyShield"]),
-    ),
-    (
-        "convert all armour to evasion rating",
-        Special::Fixed(&[("ArmourConvertToEvasion", 100.0)]),
-    ),
-    (
-        "converts all evasion rating to armour",
-        Special::Fixed(&[("EvasionConvertToArmour", 100.0)]),
-    ),
-    ("removes all mana", Special::Override("Mana", 0.0, &[])),
-    ("you have no mana", Special::Override("Mana", 0.0, &[])),
-    ("you have no spirit", Special::Override("Spirit", 0.0, &[])),
-    (
-        "no inherent mana regeneration",
-        Special::Flags(&["Condition:NoInherentManaRegen"]),
-    ),
-    (
-        "your life cannot change while you have energy shield",
-        Special::Flags(&["EternalLife"]),
-    ),
-    (
-        "maximum block chance is #%",
-        Special::OverrideValue("BlockChanceMax"),
-    ),
-    (
-        "you take #% of damage from blocked hits",
-        Special::Base(&["BlockEffect"]),
-    ),
-    (
-        "skill mana costs converted to life costs",
-        Special::Fixed(&[("HybridManaAndLifeCost_Life", 100.0)]),
-    ),
-    (
-        "all mage's legacies have #% increased effect per duplicate mage's legacy you have",
-        Special::Increased(&["MagesLegacyEffect"]),
-    ),
-    (
-        "non-unique time-lost jewels have #% increased radius",
-        Special::Increased(&["NonUniqueTimeLostJewelRadius"]),
-    ),
-    (
-        "removes all mana. spend life instead of mana for skills",
-        Special::Override("Mana", 0.0, &["CostLifeInsteadOfMana"]),
-    ),
-    // `ModCache.lua:8574` overrides Life. The keystone's other line sets `ChaosInoculation`.
-    ("maximum life is 1", Special::Override("Life", 1.0, &[])),
-    (
-        "gain no inherent bonus from strength",
-        Special::Flags(&["NoStrBonusToLife"]),
-    ),
-    (
-        "gain no inherent bonus from intelligence",
-        Special::Flags(&["NoIntBonusToMana"]),
-    ),
-    ("onslaught", Special::Flags(&["Condition:Onslaught"])),
-    (
-        "gain the benefits of bonded modifiers on runes and idols",
-        Special::Flags(&["CanUseBonded"]),
-    ),
-    (
-        "gem quality grants socketed skills an additional effect",
-        Special::Flags(&["GemlingQuality"]),
-    ),
-    (
-        "maximum life becomes 1, immune to chaos damage",
-        Special::MoreAndFlags(&[("ChaosDamageTaken", -100.0)], &["ChaosInoculation"]),
-    ),
-    (
-        "immune to chaos damage",
-        Special::MoreAndFlags(&[("ChaosDamageTaken", -100.0)], &["ChaosInoculation"]),
-    ),
-    (
-        "immune to chaos damage and bleeding",
-        Special::MoreAndFlags(
-            &[("ChaosDamageTaken", -100.0)],
-            &["ChaosInoculation", "BleedImmune"],
-        ),
-    ),
-    (
-        "all damage is taken from mana before life",
-        Special::Fixed(&[("DamageTakenFromManaBeforeLife", 100.0)]),
-    ),
-    (
-        "inherent life granted by strength is halved",
-        Special::Flags(&["HalvesLifeFromStrength"]),
-    ),
-    (
-        "has +# to evasion rating per player level",
-        Special::Base(&["EvasionPerLevel"]),
-    ),
-    (
-        "has +# to maximum energy shield per player level",
-        Special::Base(&["EnergyShieldPerLevel"]),
-    ),
-    (
-        "has #% increased elemental damage",
-        Special::Increased(&["LocalElementalDamage"]),
-    ),
-    (
-        "action speed cannot be modified to below base value",
-        Special::Maximum("MinimumActionSpeed", 100.0),
-    ),
-    (
-        "cannot be slowed to below base speed",
-        Special::Maximum("MinimumActionSpeed", 100.0),
-    ),
-    (
-        "your speed is unaffected by slows",
-        Special::Flags(&["UnaffectedBySlows"]),
-    ),
-    (
-        "cannot recover life other than from leech",
-        Special::Flags(&["CannotRecoverLifeOutsideLeech", "NoLifeRegen"]),
-    ),
-    ("cannot be stunned", Special::Flags(&["StunImmune"])),
-    ("cannot be light stunned", Special::Flags(&["StunImmune"])),
-    ("culling strike", Special::Flags(&["CanCull"])),
-    ("cannot leech life", Special::Flags(&["CannotLeechLife"])),
-    (
-        "# life gained when you block",
-        Special::Base(&["LifeOnBlock"]),
-    ),
-    ("cannot leech mana", Special::Flags(&["CannotLeechMana"])),
-    ("cannot gain life", Special::Flags(&["CannotGainLife"])),
-    ("cannot gain mana", Special::Flags(&["CannotGainMana"])),
-    (
-        "cannot gain energy shield",
-        Special::Flags(&["CannotGainEnergyShield"]),
-    ),
-    (
-        "increases and reductions to projectile speed also apply to damage with bows",
-        Special::Flags(&["ProjectileSpeedAppliesToBowDamage"]),
-    ),
-    ("immune to hinder", Special::Flags(&["HinderImmune"])),
-    ("you cannot be hindered", Special::Flags(&["HinderImmune"])),
-    ("immune to maim", Special::Flags(&["MaimImmune"])),
-    ("you cannot be maimed", Special::Flags(&["MaimImmune"])),
-    (
-        "cannot be knocked back",
-        Special::Flags(&["KnockbackImmune"]),
-    ),
-    (
-        "corrupted blood cannot be inflicted on you",
-        Special::Flags(&["CorruptedBloodImmune"]),
-    ),
-    ("immune to exposure", Special::Flags(&["ExposureImmune"])),
-    ("immune to freeze", Special::Flags(&["FreezeImmune"])),
-    ("immune to chill", Special::Flags(&["ChillImmune"])),
-    ("immune to ignite", Special::Flags(&["IgniteImmune"])),
-    ("immune to shock", Special::Flags(&["ShockImmune"])),
-    ("immune to poison", Special::Flags(&["PoisonImmune"])),
-    ("immune to bleeding", Special::Flags(&["BleedImmune"])),
-    (
-        "you are immune to bleeding",
-        Special::Flags(&["BleedImmune"]),
-    ),
-    (
-        "effect is not removed when unreserved life is filled",
-        Special::Flags(&["LifeFlaskEffectNotRemoved"]),
-    ),
-    (
-        "life flask effects are not removed when unreserved life is filled",
-        Special::Flags(&["LifeFlaskEffectNotRemoved"]),
-    ),
-    (
-        "effect is not removed when unreserved mana is filled",
-        Special::Flags(&["ManaFlaskEffectNotRemoved"]),
-    ),
-    (
-        "ignore all movement penalties from armour",
-        Special::Flags(&["Condition:IgnoreMovementPenalties"]),
-    ),
-    (
-        "cannot recharge energy shield",
-        Special::Flags(&["NoEnergyShieldRecharge"]),
-    ),
-    (
-        "energy shield does not recharge",
-        Special::Flags(&["NoEnergyShieldRecharge"]),
-    ),
-    (
-        "life recharges instead of energy shield",
-        Special::Flags(&[
-            "EnergyShieldRechargeAppliesToLife",
-            "NoEnergyShieldRecharge",
-        ]),
-    ),
-    (
-        "life recharges",
-        Special::Flags(&["EnergyShieldRechargeAppliesToLife"]),
-    ),
-    (
-        "cannot have energy shield",
-        Special::Flags(&["CannotHaveES"]),
-    ),
-    (
-        "enemy critical hit chance against you is unlucky",
-        Special::Flags(&["EnemyUnluckyCrit"]),
-    ),
-    (
-        "hits have #% increased critical hit chance against you",
-        Special::Increased(&["EnemyCritChance"]),
-    ),
-    (
-        "hits have #% reduced critical hit chance against you",
-        Special::Reduced(&["EnemyCritChance"]),
-    ),
-    (
-        "hits against you have #% reduced critical damage bonus",
-        Special::Reduced(&["EnemyHitCritMultiplier"]),
-    ),
-    (
-        "hits against you have #% increased critical damage bonus",
-        Special::Increased(&["EnemyHitCritMultiplier"]),
-    ),
-    (
-        "hits against you have no critical damage bonus",
-        Special::Fixed(&[("ReduceCritExtraDamage", 100.0)]),
-    ),
-    (
-        "you take #% reduced extra damage from critical hits",
-        Special::Base(&["ReduceCritExtraDamage"]),
-    ),
-    (
-        "you take #% increased extra damage from critical hits",
-        Special::NegBase(&["ReduceCritExtraDamage"]),
-    ),
-    (
-        "take no extra damage from critical hits",
-        Special::Fixed(&[("ReduceCritExtraDamage", 100.0)]),
-    ),
-    (
-        "your critical damage bonus is #%",
-        Special::OverrideValue("CritMultiplier"),
-    ),
-    (
-        "base critical hit chance for spells is #%",
-        Special::OverrideSkillType("CritChanceBase", "Spell"),
-    ),
-    (
-        "mana reservation of herald skills is always #%",
-        Special::SkillDataSkillType("ManaReservationPercentForced", "Herald"),
-    ),
-    (
-        "#% increased bonuses gained from equipped quiver",
-        Special::Increased(&["EffectOfBonusesFromQuiver"]),
-    ),
-    (
-        "bifurcates critical hits",
-        Special::Flags(&["BifurcateCrit"]),
-    ),
-    (
-        "inevitable critical hits",
-        Special::Flags(&["InevitableCriticalHits"]),
-    ),
-    (
-        "chance to hit with attacks can exceed 100%",
-        Special::FlagSkillType("Condition:HitChanceCanExceed100", "Attack"),
-    ),
-    (
-        "gain deflection rating equal to #% of evasion rating",
-        Special::Base(&["EvasionGainAsDeflection"]),
-    ),
-    (
-        "gain deflection rating equal to #% of armour",
-        Special::Base(&["ArmourGainAsDeflection"]),
-    ),
-    (
-        "gain #% of maximum life as extra maximum runic ward",
-        Special::Base(&["LifeGainAsWard"]),
-    ),
-    (
-        "chance to deflect is lucky",
-        Special::Flags(&["DeflectIsLucky"]),
-    ),
-    (
-        "prevent #% of damage from deflected hits",
-        Special::Base(&["DeflectEffect"]),
-    ),
-    (
-        "has no attribute requirements",
-        Special::Flags(&["NoAttributeRequirements"]),
-    ),
-    (
-        "ignore attribute requirements",
-        Special::Flags(&["IgnoreAttributeRequirements"]),
-    ),
-    (
-        "attribute requirements of gems can be satisfied by your highest attribute",
-        Special::Flags(&["GemAttributeRequirementsSatisfiedByHighestAttribute"]),
-    ),
-    (
-        "equipment and skill gems have #% reduced attribute requirements",
-        Special::Reduced(&["GlobalAttributeRequirements"]),
-    ),
-    (
-        "equipment and skill gems have #% increased attribute requirements",
-        Special::Increased(&["GlobalAttributeRequirements"]),
-    ),
-    (
-        "skill gems have #% more attribute requirements",
-        Special::More(&["GlobalGemAttributeRequirements"]),
-    ),
-    (
-        "skill gems have no attribute requirements",
-        Special::MoreAndFlags(&[("GlobalGemAttributeRequirements", -100.0)], &[]),
-    ),
-    (
-        "triple attribute requirements of martial weapons",
-        Special::MoreAndFlags(&[("GlobalWeaponAttributeRequirements", 200.0)], &[]),
-    ),
-    (
-        "strength can satisfy other attribute requirements of melee weapons and melee skills",
-        Special::Flags(&["StrengthSatisfiesMeleeWeaponsAndSkills"]),
-    ),
-];
-
-/// Reads the number of `line` for a `template` with one `#`. A template without `#` gives 0.
-fn match_template(line: &str, template: &str) -> Option<f64> {
-    let Some((head, tail)) = template.split_once('#') else {
-        return (line == template).then_some(0.0);
-    };
-    let number = line.strip_prefix(head)?.strip_suffix(tail)?;
-    number.strip_prefix('+').unwrap_or(number).parse().ok()
-}
-
-/// Parses `#% of <src> damage [from hits ]taken as <dst> damage` and excess-hit-to-crit lines.
-pub(super) fn parse_extra_special(lower: &str) -> Option<ParseResult> {
-    if let Some(num) = match_template(
-        lower,
-        "gain additional critical hit chance equal to #% of excess chance to hit with attacks",
-    ) {
-        return Some(ParseResult {
-            mods: vec![
-                Mod::number("CritChance", ModType::Base, 0.01 * num)
-                    .with_flags(ModFlags::NONE)
-                    .with_tag(ModTag::multiplier("ExcessHitChance"))
-                    .with_tag(ModTag::SkillType {
-                        skill_type: skill_type_id("Attack"),
-                        neg: false,
-                    }),
-            ],
-            unparsed_remainder: None,
-        });
-    }
-    if let Some(flask) = lower.strip_prefix("legacy of ")
-        && !flask.is_empty()
-        && flask.chars().all(|c| c.is_ascii_alphabetic())
-    {
-        let mut chars = flask.chars();
-        let name = chars
-            .next()
-            .map_or_default(|c| c.to_uppercase().chain(chars).collect::<String>());
-        return Some(ParseResult {
-            mods: vec![
-                Mod::number(&format!("LegacyOf{name}"), ModType::Base, 1.0),
-                Mod::flag("MagebloodEquipped"),
-            ],
-            unparsed_remainder: None,
-        });
-    }
-    super::defence::parse_bloodbarrier(lower)
-        .or_else(|| super::defence::parse_taken_as(lower))
-        .or_else(|| super::tables::ignite_sources::parse_presence_ignite(lower))
-        .or_else(|| wither::parse_wither(lower))
-        .or_else(|| extra::parse_real_build_line(lower))
-}
-
-pub(super) fn damage_type_name(word: &str) -> Option<&'static str> {
-    match word {
-        "physical" => Some("Physical"),
-        "fire" => Some("Fire"),
-        "cold" => Some("Cold"),
-        "lightning" => Some("Lightning"),
-        "chaos" => Some("Chaos"),
-        _ => None,
-    }
-}
-
-/// Parses a line with a fixed wording. Returns `None` for other lines.
-pub(super) fn parse_special_line(lower: &str) -> Option<ParseResult> {
-    if let Some(res) = parse_extra_special(lower) {
-        return Some(res);
-    }
-    let (special, number) = SPECIALS
-        .iter()
-        .find_map(|(template, special)| Some((special, match_template(lower, template)?)))?;
-    let mods = match special {
-        Special::Base(names) => names
-            .iter()
-            .map(|name| Mod::number(name, ModType::Base, number))
-            .collect(),
-        Special::NegBase(names) => names
-            .iter()
-            .map(|name| Mod::number(name, ModType::Base, -number))
-            .collect(),
-        Special::Increased(names) => names
-            .iter()
-            .map(|name| Mod::number(name, ModType::Inc, number))
-            .collect(),
-        Special::Reduced(names) => names
-            .iter()
-            .map(|name| Mod::number(name, ModType::Inc, -number))
-            .collect(),
-        Special::Maximum(name, value) => vec![Mod::number(name, ModType::Max, *value)],
-        Special::Fixed(list) => list
-            .iter()
-            .map(|(name, value)| Mod::number(name, ModType::Base, *value))
-            .collect(),
-        Special::Override(name, value, flags) => {
-            let mut mods = vec![Mod::number(name, ModType::Override, *value)];
-            mods.extend(flags.iter().map(|flag| Mod::flag(flag)));
-            mods
-        }
-        Special::OverrideValue(name) => vec![Mod::number(name, ModType::Override, number)],
-        Special::OverrideSkillType(name, st) => vec![
-            Mod::number(name, ModType::Override, number).with_tag(ModTag::SkillType {
-                skill_type: skill_type_id(st),
-                neg: false,
-            }),
+static LINES: LazyLock<Table<Special>> = LazyLock::new(|| {
+    Table::new(
+        Keys::WholeLine,
+        &[
+            ailments::BLEEDING_AND_POISON,
+            ailments::ELEMENTAL,
+            ascendancies::AMAZON_TO_GUARDIAN,
+            ascendancies::HIEROPHANT_TO_ORACLE,
+            conversion::CONVERSION,
+            crit::CRIT,
+            defences::ARMOUR_AND_BLOCK,
+            defences::DAMAGE_TAKEN,
+            effects::BUFFS,
+            effects::DEBUFFS,
+            explosions::EXPLOSIONS,
+            flasks::FLASKS,
+            general::CONDITIONAL,
+            general::RULES,
+            item_text::ITEM_TEXT,
+            items::ITEMS,
+            jewels::JEWELS,
+            keystones::KEYSTONES,
+            leech_rules::LEECH_RULES,
+            masteries::MASTERIES,
+            minions::MINIONS,
+            projectiles::PROJECTILES,
+            recovery::RECOVERY,
+            skill_bonuses::SKILL_BONUSES,
+            skills::SKILLS,
+            stun_and_culling::STUN_AND_CULLING,
+            traps_and_totems::TRAPS_AND_TOTEMS,
         ],
-        Special::SkillDataSkillType(key, st) => {
-            let entry = BTreeMap::from([
-                ("key".to_owned(), ModValue::Text((*key).to_owned())),
-                ("value".to_owned(), ModValue::Number(number)),
-            ]);
-            vec![
-                Mod::new("SkillData", ModType::List, ModValue::ListEntry(entry)).with_tag(
-                    ModTag::SkillType {
-                        skill_type: skill_type_id(st),
-                        neg: false,
-                    },
-                ),
-            ]
-        }
-        Special::Flags(flags) => flags.iter().map(|flag| Mod::flag(flag)).collect(),
-        Special::FlagSkillType(flag, st) => vec![Mod::flag(flag).with_tag(ModTag::SkillType {
-            skill_type: skill_type_id(st),
-            neg: false,
-        })],
-        Special::MoreAndFlags(more, flags) => {
-            let mut mods: Vec<Mod> = more
-                .iter()
-                .map(|(name, value)| Mod::number(name, ModType::More, *value))
-                .collect();
-            mods.extend(flags.iter().map(|flag| Mod::flag(flag)));
-            mods
-        }
-        Special::More(names) => names
-            .iter()
-            .map(|name| Mod::number(name, ModType::More, number))
-            .collect(),
-    };
-    Some(ParseResult {
-        mods,
-        unparsed_remainder: None,
-    })
+    )
+});
+
+/// Parses a whole line. Returns `None` for a line that has no special wording.
+pub(super) fn parse_special(line: &str) -> Option<ParseResult> {
+    if is_radius_jewel_line(line) {
+        return Some(ParseResult::unparsed(line));
+    }
+    let named = gem_level::parse_gem_property(line)
+        .or_else(|| parse_keystone(line))
+        .or_else(|| parse_skill_line(line));
+    if let Some(mods) = named {
+        return Some(ParseResult::complete(mods));
+    }
+    let (special, captures) = LINES.whole_line(line)?;
+    Some(special(&captures).map_or_else(|| ParseResult::unparsed(line), ParseResult::complete))
+}
+
+/// A line that changes the passive skills in the radius of a jewel (`jewelFuncList` upstream). The
+/// passive tree code reads it.
+fn is_radius_jewel_line(line: &str) -> bool {
+    let grants = line.contains(" passive skills in radius also grant ")
+        || line.contains("conquered ") && line.contains(" passive skills also grant ");
+    let changes = line.contains(" in radius")
+        && (line.contains(" transformed to ")
+            || line.contains(" effect of ")
+            || line.contains(" also grant ")
+            || line.contains(" per ")
+            || line.ends_with(" grant nothing"));
+    grants || changes
 }

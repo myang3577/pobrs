@@ -1,0 +1,72 @@
+//! Damage taken.
+
+use crate::mod_parser::scope::names;
+
+phrases! {
+    /// Damage taken.
+    pub(in crate::mod_parser) static DAMAGE_TAKEN |c| {
+        "damage taken" => names(&["DamageTaken"]),
+        "damage taken when hit" => names(&["DamageTakenWhenHit"]),
+        "damage taken from hits" => names(&["DamageTakenWhenHit"]),
+        "damage over time taken" => names(&["DamageTakenOverTime"]),
+        "damage taken from damage over time" => names(&["DamageTakenOverTime"]),
+        "attack damage taken" => names(&["AttackDamageTaken"]),
+        "spell damage taken" => names(&["SpellDamageTaken"]),
+        "physical damage taken" => names(&["PhysicalDamageTaken"]),
+        "physical damage from hits taken" => names(&["PhysicalDamageFromHitsTaken"]),
+        "physical damage taken when hit" => names(&["PhysicalDamageTakenWhenHit"]),
+        "physical damage taken from hits" => names(&["PhysicalDamageTakenWhenHit"]),
+        "physical damage taken from attacks" => names(&["PhysicalDamageTakenFromAttacks"]),
+        "physical damage taken from attack hits" => names(&["PhysicalDamageTakenFromAttacks"]),
+        "physical damage taken from projectile attacks" =>
+            names(&["PhysicalDamageTakenFromProjectileAttacks"]),
+        "physical damage taken from projectile attack hits" =>
+            names(&["PhysicalDamageTakenFromProjectileAttacks"]),
+        "fire, cold and lightning damage taken from spell hits" =>
+            names(&["FireDamageTakenFromSpells", "ColdDamageTakenFromSpells", "LightningDamageTakenFromSpells"]),
+        "physical damage taken over time" => names(&["PhysicalDamageTakenOverTime"]),
+        "physical damage over time taken" => names(&["PhysicalDamageTakenOverTime"]),
+        "physical damage over time damage taken" => names(&["PhysicalDamageTakenOverTime"]),
+        "reflected physical damage taken" => names(&["PhysicalReflectedDamageTaken"]),
+        "lightning damage taken" => names(&["LightningDamageTaken"]),
+        "lightning damage from hits taken" => names(&["LightningDamageFromHitsTaken"]),
+        "lightning damage taken when hit" => names(&["LightningDamageTakenWhenHit"]),
+        "lightning damage taken from attacks" => names(&["LightningDamageTakenFromAttacks"]),
+        "lightning damage taken from attack hits" => names(&["LightningDamageTakenFromAttacks"]),
+        "lightning damage taken over time" => names(&["LightningDamageTakenOverTime"]),
+        "cold damage taken" => names(&["ColdDamageTaken"]),
+        "cold damage from hits taken" => names(&["ColdDamageFromHitsTaken"]),
+        "cold damage taken when hit" => names(&["ColdDamageTakenWhenHit"]),
+        "cold damage taken from hits" => names(&["ColdDamageTakenWhenHit"]),
+        "cold damage taken from attacks" => names(&["ColdDamageTakenFromAttacks"]),
+        "cold damage taken from attack hits" => names(&["ColdDamageTakenFromAttacks"]),
+        "cold damage taken over time" => names(&["ColdDamageTakenOverTime"]),
+        "fire damage taken" => names(&["FireDamageTaken"]),
+        "fire damage from hits taken" => names(&["FireDamageFromHitsTaken"]),
+        "fire damage taken when hit" => names(&["FireDamageTakenWhenHit"]),
+        "fire damage taken from hits" => names(&["FireDamageTakenWhenHit"]),
+        "fire damage taken from attacks" => names(&["FireDamageTakenFromAttacks"]),
+        "fire damage taken from attack hits" => names(&["FireDamageTakenFromAttacks"]),
+        "fire damage taken over time" => names(&["FireDamageTakenOverTime"]),
+        "chaos damage taken" => names(&["ChaosDamageTaken"]),
+        "chaos damage from hits taken" => names(&["ChaosDamageFromHitsTaken"]),
+        "chaos damage taken when hit" => names(&["ChaosDamageTakenWhenHit"]),
+        "chaos damage taken from hits" => names(&["ChaosDamageTakenWhenHit"]),
+        "chaos damage taken from attacks" => names(&["ChaosDamageTakenFromAttacks"]),
+        "chaos damage taken from attack hits" => names(&["ChaosDamageTakenFromAttacks"]),
+        "chaos damage taken over time" => names(&["ChaosDamageTakenOverTime"]),
+        "chaos damage over time taken" => names(&["ChaosDamageTakenOverTime"]),
+        "elemental damage taken" => names(&["ElementalDamageTaken"]),
+        "elemental damage from hits taken" => names(&["ElementalDamageFromHitsTaken"]),
+        "elemental damage taken when hit" => names(&["ElementalDamageTakenWhenHit"]),
+        "elemental damage taken from hits" => names(&["ElementalDamageTakenWhenHit"]),
+        "elemental damage taken over time" => names(&["ElementalDamageTakenOverTime"]),
+        "cold and lightning damage taken" => names(&["ColdDamageTaken", "LightningDamageTaken"]),
+        "fire and lightning damage taken" => names(&["FireDamageTaken", "LightningDamageTaken"]),
+        "fire and cold damage taken" => names(&["FireDamageTaken", "ColdDamageTaken"]),
+        "physical and chaos damage taken" => names(&["PhysicalDamageTaken", "ChaosDamageTaken"]),
+        "reflected elemental damage taken" => names(&["ElementalReflectedDamageTaken"]),
+        "armour also applies to elemental damage" =>
+            names(&["ArmourAppliesToFireDamageTaken", "ArmourAppliesToColdDamageTaken", "ArmourAppliesToLightningDamageTaken"]),
+    }
+}
