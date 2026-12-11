@@ -232,6 +232,14 @@ was `pobbin_vqrRJJWMme4D` on tree `0_5`.
 | `pob-parity`    |        8.2 |
 | `pobrs-desktop` |       22.3 |
 
+## Minion Stats
+
+Upstream keeps the stats of the minion of the main skill in the `Minion` table of `mainOutput`.
+`pobrs` writes them with the prefix `Minion.`, for example `Minion.TotalDPS`. The PoE 2 engine does
+this for the minions of skills, spectres, and companions. The golden files have only the scalar
+keys of `mainOutput`, so `verify` does not compare these stats. It compares `FullDPS`, which
+includes the minions.
+
 ## PoE 2 Golden Capture
 
 `tools/parity/capture.lua` loads all builds of its input directory in one LuaJIT process. Upstream
@@ -259,6 +267,31 @@ crafting editor write in-game text that reads back the same way.
 - **Advanced copy headers**: The editor writes `{ Modifier }` before a new modifier that would
   otherwise follow a `{ ... }` group. This header sets no flags or tags, so the new line does not
   get the crafted, fractured, implicit, or tag values of the group above it.
+
+## PoE 1 Mod Parser Divergences
+
+The PoE 1 mod parser has the tables and the scan order of upstream `ModParser.lua`. A line gives
+the modifiers of upstream `parseMod`, with these differences:
+
+- **Inner modifiers**: A modifier inside another one, such as in `EnemyModifier`, is JSON text in
+  the field `mod`. `SocketProperty` and `GroupProperty` also use this field.
+- **Skill names**: `ExtraSkill`, `ExtraSupport`, and `ExtraCurse` hold the skill name of the line,
+  not a skill id. A tag for a skill that the line names is a `SkillName` tag, not a `SkillId` tag.
+  The parser does not check that the skill exists.
+- **Secondary skills**: An `ExtraSupport` line gives one modifier. Upstream adds a second one for
+  the `secondaryGrantedEffect` of the gem.
+- **Gem keywords**: The `keywordList` of a `GemProperty` is one text with spaces between the words.
+- **Global limits**: A `globalLimit` is a `GlobalLimit` tag of its own. A `Global` tag is a
+  `GlobalEffect` tag with the type `Global`.
+- **Negated skill types**: A negated `skillTypeList` is one negated `SkillType` tag for each type.
+- **Disabled slots**: `CanNotUseItem` is a list entry with the slot name. Upstream has a
+  `DisablesItem` tag.
+- **Display modifiers**: `DUMMY` modifiers, which only show a note, are left out.
+- **Parentheses**: A range such as `(1-3)` becomes its average, and other text in parentheses is
+  removed.
+
+Other modules read these lines from the item text, so the parser does not support them: radius
+jewels, timeless jewels, and the notables, keystones, and small passives of cluster jewels.
 
 ## PoE 2 Modifier Parser
 

@@ -90,7 +90,7 @@ fn support_requirements_use_rpn_exclude_not_and_fixpoint_add_skill_types() -> Te
     let mut bolt = SkillSpec::spell(
         "CostBolt",
         "spell_minimum_base_fire_damage",
-        [100.0, 100.0],
+        [200.0, 200.0],
         "FireMin",
     );
     bolt.types = &["Spell", "Damage", "HasReservation"];
@@ -183,7 +183,7 @@ fn awakened_support_gem_property_uses_active_skill_and_aura_keywords() -> TestRe
     );
     bolt.types = &["Spell", "Fire", "Damage"];
     add_skill(&mut bundle, &bolt)?;
-    push_level_3(bundle.skills.last_mut().ok_or("missing FireBolt")?, 200.0)?;
+    push_level_3(bundle.skills.last_mut().ok_or("missing FireBolt")?, 400.0)?;
 
     let spec = Spec {
         groups: r#"<Skill enabled="true" mainActiveSkill="1" slot="">
@@ -223,7 +223,7 @@ fn support_mana_multiplier_mod_and_main_skill_max_level_fallback() -> TestResult
         &SkillSpec::spell(
             "CappedSpell",
             "spell_minimum_base_fire_damage",
-            [50.0, 80.0],
+            [50.0, 160.0],
             "FireMin",
         ),
     )?;

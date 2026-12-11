@@ -150,7 +150,12 @@ describe("skill group order and tree reset IPC", () => {
   it("sends the command names and argument names of the Rust commands", async () => {
     const invoke = installInvoke(await mockView());
     const client = createIpcClient();
-    const paste = { enabled: true, gems: [], include_in_full_dps: false };
+    const paste = {
+      enabled: true,
+      gems: [],
+      include_in_full_dps: false,
+      weapon_sets: "both",
+    } as const;
     await client.moveSkillGroup(0, 2);
     await client.duplicateSkillGroup(1);
     await client.pasteSkillGroup(paste);

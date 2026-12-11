@@ -130,13 +130,13 @@ fn damage_names_carry_mode_flags() {
     assert_eq!(attack.flags, ModFlags::ATTACK);
     let dot = assert_mod("20% increased Damage over Time", "Damage", INC, 20.0);
     assert_eq!(dot.flags, ModFlags::DOT);
-    let fire_dot = assert_mod(
-        "20% increased Fire Damage over Time",
-        "FireDamage",
+    let cold_dot = assert_mod(
+        "20% increased Cold Damage over Time",
+        "ColdDamage",
         INC,
         20.0,
     );
-    assert_eq!(fire_dot.flags, ModFlags::DOT);
+    assert_eq!(cold_dot.keyword_flags, KeywordFlags::COLD_DOT);
 }
 
 #[test]

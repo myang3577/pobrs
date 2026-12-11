@@ -1,67 +1,20 @@
 //! Core keystone stat lines.
 
 use pob_core::mod_db::{EvalConfig, ModDB, ModFlags, ModStore};
-use pob_poe1::mod_parser::{KEYSTONE_STATS, parse_keystone, parse_mod};
 
-fn keystone_db(name: &str) -> ModDB<'static> {
-    let result = parse_keystone(name).unwrap_or_default();
-    assert!(
-        result.is_complete(),
-        "keystone {name}: {:?}",
-        result.unparsed_remainder
-    );
-    let mut db = ModDB::new();
-    db.add_list(&result.mods);
-    db
-}
+use crate::support::{keystone_db, names};
 
 fn has_flag(db: &ModDB<'_>, flag: &str) -> bool {
     db.flag(&[flag], &EvalConfig::default())
 }
 
 #[test]
-fn every_core_keystone_parses_completely() {
-    let expected = [
-        "Chaos Inoculation",
-        "Resolute Technique",
-        "Mind Over Matter",
-        "Eldritch Battery",
-        "Iron Reflexes",
-        "Acrobatics",
-        "Point Blank",
-        "Elemental Overload",
-        "Ancestral Bond",
-        "Avatar of Fire",
-        "Blood Magic",
-        "Zealot's Oath",
-        "Ghost Reaver",
-        "Eternal Youth",
-        "Vaal Pact",
-        "Pain Attunement",
-        "Unwavering Stance",
-        "Divine Shield",
-        "Lethe Shade",
-        "Iron Will",
-        "Crimson Dance",
-    ];
-    for name in expected {
-        let result = parse_keystone(name);
-        assert!(result.is_some(), "missing keystone {name}");
-        assert_eq!(KEYSTONE_STATS.iter().filter(|(n, _)| *n == name).count(), 1);
-    }
-    assert!(parse_keystone("Phase Acrobatics").is_none());
-}
-
-#[test]
-fn cached_keystone_parse_matches_uncached_line_parses() {
-    for (name, lines) in KEYSTONE_STATS {
-        let uncached: Vec<_> = lines.iter().flat_map(|line| parse_mod(line).mods).collect();
-        // The second call reads every line from the parse cache.
-        for _ in 0..2 {
-            let cached = parse_keystone(name).unwrap_or_default();
-            assert_eq!(cached.mods, uncached, "keystone {name}");
-        }
-    }
+fn a_keystone_name_grants_the_keystone() {
+    assert_eq!(
+        names("Iron Reflexes"),
+        ["Keystone", "Condition:HaveIronReflexes"]
+    );
+    assert_eq!(names("Lone Messenger"), ["Keystone"]);
 }
 
 #[test]

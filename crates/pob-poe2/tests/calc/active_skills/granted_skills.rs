@@ -1,0 +1,158 @@
+//! The skills that a gem grants besides its own: they are active skills of the socket group and
+//! count in Full DPS.
+
+use super::{gem, spell};
+use crate::common::builders::num;
+use crate::common::{eval_build_with_gems, map_entry, skill_def};
+use pob_poe2::calc::CalcOutput;
+use serde_json::{Value, json};
+
+/// A spell whose damage is 10 at level 1 and 30 at level 2.
+fn leveled_spell(id: &str, types: &[&str]) -> Value {
+    let mut skill = spell(id, types, &[]);
+    let level = |level: u32| {
+        json!({ "level": level, "level_requirement": 0, "stat_interpolation": [], "cost": {},
+                "reservation": {} })
+    };
+    skill["levels"] = json!([level(1), level(2)]);
+    let set = &mut skill["stat_sets"][0];
+    set["constant_stats"] = json!([]);
+    set["stat_keys"] = json!(["min_fire", "max_fire"]);
+    set["levels"] = json!([
+        { "level": 1, "actor_level": 1.0, "stat_interpolation": [1, 1], "values": [10.0, 10.0] },
+        { "level": 2, "actor_level": 1.0, "stat_interpolation": [1, 1], "values": [30.0, 30.0] }
+    ]);
+    skill
+}
+
+/// Calculates a group with `gems`, which are pairs of an id and other attributes.
+fn eval_group(
+    skills: &[Value],
+    gem_defs: &[Value],
+    gems: &[(&str, &str)],
+    main_active_skill: u32,
+) -> Result<CalcOutput, String> {
+    let gems: Vec<String> = gems
+        .iter()
+        .map(|(id, attributes)| {
+            format!(
+                r#"<Gem nameSpec="{id}" skillId="{id}" gemId="G/{id}" enabled="true" {attributes}/>"#
+            )
+        })
+        .collect();
+    let gems = gems.concat();
+    eval_build_with_gems(
+        &json!(skills),
+        &json!(gem_defs),
+        &json!([]),
+        "",
+        &format!(
+            r#"<Skill mainActiveSkill="{main_active_skill}" enabled="true" includeInFullDPS="true">{gems}</Skill>"#
+        ),
+        "",
+    )
+}
+
+/// Hit DPS of the skills in Full DPS, as a factor of the DPS of the main skill.
+fn hit_dps_factors(out: &CalcOutput) -> Result<Vec<f64>, String> {
+    let main = num(out, "TotalDPS")?;
+    let rows = &out.full_dps_skills;
+    Ok(rows
+        .iter()
+        .map(|row| (row.hit_dps / main * 1e9).round() / 1e9)
+        .collect())
+}
+
+const LEVEL_1: &str = r#"level="1""#;
+
+#[test]
+fn second_skill_of_a_gem_counts_in_full_dps_and_can_be_the_main_skill() -> Result<(), String> {
+    let skills = [spell("First", &[], &[]), leveled_spell("Second", &[])];
+    let defs = [gem(&["First", "Second"], false)];
+    let first = eval_group(&skills, &defs, &[("First", r#"level="2""#)], 1)?;
+    let second = eval_group(&skills, &defs, &[("First", r#"level="2""#)], 2)?;
+    // The second skill has the level of the gem.
+    assert_eq!(hit_dps_factors(&first)?, [1.0, 3.0]);
+    let ratio = num(&second, "TotalDPS")? / num(&first, "TotalDPS")?;
+    assert!((ratio - 3.0).abs() < 1e-9, "{ratio}");
+    Ok(())
+}
+
+#[test]
+fn global_effect_of_the_second_skill_needs_the_second_toggle() -> Result<(), String> {
+    let mut buffed = leveled_spell("Second", &[]);
+    let mut entry = map_entry("Damage", "INC", None, 0);
+    entry["mods"][0]["tags"] = json!([{ "type": "GlobalEffect", "effectType": "Buff" }]);
+    buffed["stat_sets"][0]["stat_map"] = json!({ "buff": entry });
+    let skills = [spell("First", &[], &[]), buffed];
+    let defs = [gem(&["First", "Second"], false)];
+    let on = r#"level="1" enableGlobal2="true""#;
+    let off = r#"level="1" enableGlobal2="false""#;
+    let enabled = eval_group(&skills, &defs, &[("First", on)], 1)?;
+    let disabled = eval_group(&skills, &defs, &[("First", off)], 1)?;
+    assert_eq!(hit_dps_factors(&disabled)?, [1.0]);
+    assert_eq!(hit_dps_factors(&enabled)?, [1.0, 1.0]);
+    Ok(())
+}
+
+fn support(id: &str, required_type: &str) -> Value {
+    let mut support = skill_def(id, None, &[], &[], &json!([]));
+    support["is_support"] = json!(true);
+    support["require_skill_types"] = json!([required_type]);
+    support
+}
+
+#[test]
+fn skill_of_a_support_inherits_the_level_of_the_supported_skill() -> Result<(), String> {
+    let granted = leveled_spell("Granted", &["SkillGrantedBySupport"]);
+    let defs = [gem(&["Support", "Granted"], true)];
+    let group = [("First", r#"level="2""#), ("Support", LEVEL_1)];
+    let factors = |required_type: &str| -> Result<Vec<f64>, String> {
+        let skills = [
+            leveled_spell("First", &[]),
+            support("Support", required_type),
+            granted.clone(),
+        ];
+        hit_dps_factors(&eval_group(&skills, &defs, &group, 1)?)
+    };
+    assert_eq!(factors("Spell")?, [1.0, 1.0]);
+    // A support that supports no skill still grants its skill, at the level of its gem.
+    assert_eq!(factors("Attack")?, [1.0, 0.333_333_333]);
+    Ok(())
+}
+
+#[test]
+fn support_that_grants_a_skill_grants_it_once_for_a_group() -> Result<(), String> {
+    let skills = [
+        spell("First", &[], &[]),
+        spell("Other", &[], &[]),
+        support("Support", "Spell"),
+        spell("Granted", &["SkillGrantedBySupport"], &[]),
+    ];
+    let defs = [gem(&["Support", "Granted"], true)];
+    let group = [("First", LEVEL_1), ("Other", LEVEL_1), ("Support", LEVEL_1)];
+    let out = eval_group(&skills, &defs, &group, 1)?;
+    assert_eq!(hit_dps_factors(&out)?, [1.0, 1.0, 1.0]);
+    Ok(())
+}
+
+#[test]
+fn hidden_effect_of_a_gem_is_not_an_active_skill() -> Result<(), String> {
+    let mut hidden = spell("Hidden", &[], &[]);
+    hidden["side_bar"] = json!("hide");
+    let skills = [
+        leveled_spell("First", &[]),
+        support("Support", "Spell"),
+        hidden,
+        spell("Granted", &["SkillGrantedBySupport"], &[]),
+    ];
+    let defs = [gem(&["Support", "Hidden", "Granted"], true)];
+    let group = [("First", r#"level="2""#), ("Support", LEVEL_1)];
+    let first = eval_group(&skills, &defs, &group, 1)?;
+    assert_eq!(hit_dps_factors(&first)?, [1.0, 0.333_333_333]);
+    // The third effect of the gem is the second active skill of the group.
+    let second = eval_group(&skills, &defs, &group, 2)?;
+    let ratio = num(&second, "TotalDPS")? / num(&first, "TotalDPS")?;
+    assert!((ratio - 1.0 / 3.0).abs() < 1e-9, "{ratio}");
+    Ok(())
+}

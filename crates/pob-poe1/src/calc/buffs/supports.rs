@@ -8,11 +8,12 @@ use pob_core::mod_db::{EvalConfig, ModDB, ModStore, ModType, ModValue};
 use pob_data_gen::game_data::{GameDataBundle, GemDef, SkillDef};
 
 use super::gems::{
-    GemEffect, active_skill_set, can_support_types, effective_slot, gem_level, gem_tags,
+    GemEffect, active_skill_set, can_support, effective_slot, gem_level, gem_tags,
     has_global_effect, link_supports, quality_bonus, resolve_gem_skills, slot_in_active_set,
     use_second_weapon_set,
 };
 use super::socket_quality;
+use crate::calc::gear::{self, SlotItem};
 
 /// A support granted by an item or an imbued support: no quality and global effects on.
 fn granted_effect(skill: &SkillDef, level: u32) -> GemEffect<'_> {
@@ -61,19 +62,30 @@ fn extra_supports<'a>(
                 )
         })
         .filter_map(|entry| {
+            let level = entry.get("level")?.as_number()?.max(1.0).round() as u32;
+            if let Some(ModValue::Text(id)) = entry.get("skillId") {
+                let skill = support_by_id(data, id)?;
+                return Some(vec![granted_effect(skill, level)]);
+            }
             let Some(ModValue::Text(name)) = entry.get("name") else {
                 return None;
             };
-            let level = entry.get("level")?.as_number()?.max(1.0).round() as u32;
             let gem = data.gem_by_name(name).or_else(|| {
                 data.gems
                     .iter()
                     .find(|g| g.is_support && g.name.eq_ignore_ascii_case(name))
             })?;
-            let skill = data.skill_for_gem(gem)?;
-            skill.is_support.then(|| granted_effect(skill, level))
+            let skills = gem_support_skills(data, gem);
+            Some(skills.map(|skill| granted_effect(skill, level)).collect())
         })
+        .flatten()
         .collect()
+}
+
+/// The support effect with the id, or the support version of the skill with the id.
+fn support_by_id<'a>(data: &'a GameDataBundle, id: &str) -> Option<&'a SkillDef> {
+    let effect = data.skill_by_id(id).filter(|skill| skill.is_support);
+    effect.or_else(|| data.skill_by_id(&format!("Support{id}")))
 }
 
 /// Gem name without a trailing " Support", in lower case.
@@ -258,11 +270,10 @@ fn own_supports<'a>(
 /// Skill ids of the support gems that can support a skill of socket group `group_index` of the
 /// active skill set and are not in the group yet, sorted and without duplicates.
 ///
-/// A support qualifies when it can support an active skill of the group, or a skill of a minion
-/// that an active skill summons, with the skill types after the enabled supports of the group
-/// are linked. Supports that the group has enabled, and the base or `plusVersionOf` (Awakened)
-/// counterparts of them, are excluded. The list is empty when the group does not exist, has no
-/// enabled active skill, or takes no supports.
+/// A support qualifies when it can support an active skill of the group, with the skill types after
+/// the enabled supports of the group are linked. Supports that the group has enabled, and the base
+/// or `plusVersionOf` (Awakened) counterparts of them, are excluded. The list is empty when the
+/// group does not exist, has no enabled active skill, or takes no supports.
 #[must_use]
 pub fn compatible_support_skill_ids(
     doc: &BuildDocument,
@@ -279,8 +290,9 @@ pub fn compatible_support_skill_ids(
         return Vec::new();
     }
     let linked = group_supports(doc, data, &db, group);
-    let type_sets = supported_type_sets(data, group, &linked);
-    if type_sets.is_empty() {
+    let gear = gear::wielded(doc, data);
+    let actives = active_skill_types(data, group, &linked, &gear);
+    if actives.is_empty() {
         return Vec::new();
     }
     let socketed = socketed_supports(data, group);
@@ -288,7 +300,7 @@ pub fn compatible_support_skill_ids(
         .gems
         .iter()
         .filter(|gem| gem.is_support)
-        .filter(|gem| is_compatible_support_gem(data, gem, &socketed, &type_sets))
+        .filter(|gem| is_compatible_support_gem(data, gem, &socketed, &actives, &gear))
         .map(|gem| gem.granted_effect_id.as_str())
         .collect();
     ids.sort_unstable();
@@ -312,22 +324,23 @@ fn gem_support_skills<'a>(
     .filter(|skill| skill.is_support)
 }
 
-/// True when `gem` grants at least one support skill that fits `type_sets` and none of its
+/// True when `gem` grants at least one support skill that fits `actives` and none of its
 /// support skills collides with `socketed`.
 fn is_compatible_support_gem(
     data: &GameDataBundle,
     gem: &GemDef,
     socketed: &[&SkillDef],
-    type_sets: &[BTreeSet<String>],
+    actives: &[(&SkillDef, BTreeSet<String>)],
+    gear: &[SlotItem],
 ) -> bool {
     let mut fits = false;
     for skill in gem_support_skills(data, gem) {
         if collides_with_any(skill, socketed) {
             return false;
         }
-        if type_sets
+        if actives
             .iter()
-            .any(|types| can_support_types(skill, types))
+            .any(|(active, types)| can_support(skill, active, types, gear))
         {
             fits = true;
         }
@@ -347,25 +360,16 @@ fn enabled_active_skills<'a>(data: &'a GameDataBundle, group: &SkillGroup) -> Ve
         .collect()
 }
 
-/// Effective skill types of each active skill of a group and of each skill of the minions that
-/// they summon, after `linked` supports add their types.
-fn supported_type_sets(
-    data: &GameDataBundle,
+/// Each active skill of a group with its skill types after `linked` supports add their types.
+fn active_skill_types<'a>(
+    data: &'a GameDataBundle,
     group: &SkillGroup,
     linked: &[GemEffect<'_>],
-) -> Vec<BTreeSet<String>> {
-    let actives = enabled_active_skills(data, group);
-    let minion_skills = actives
-        .iter()
-        .flat_map(|skill| &skill.minion_list)
-        .filter_map(|id| data.minions.get(id))
-        .flat_map(|minion| &minion.skill_list)
-        .filter_map(|id| data.skill_by_id(id));
-    actives
-        .iter()
-        .copied()
-        .chain(minion_skills)
-        .map(|skill| link_supports(linked, skill).1)
+    gear: &[SlotItem],
+) -> Vec<(&'a SkillDef, BTreeSet<String>)> {
+    enabled_active_skills(data, group)
+        .into_iter()
+        .map(|skill| (skill, link_supports(linked, skill, gear).1))
         .collect()
 }
 

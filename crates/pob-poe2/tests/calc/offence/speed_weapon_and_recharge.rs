@@ -95,7 +95,7 @@ fn data() -> Result<GameDataBundle, String> {
     let punch = json!({
         "quality_stats": [], "alt_quality_stats": [],
         "stat_sets": [{
-            "base_flags": [], "stat_map": {},
+            "base_flags": ["attack", "melee"], "stat_map": {},
             "label": null, "base_effectiveness": null, "incremental_effectiveness": null,
             "stat_keys": [], "constant_stats": [],
             "levels": [{ "level": 1, "actor_level": 1.0, "stat_interpolation": [], "values": [] }]

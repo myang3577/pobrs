@@ -1,0 +1,85 @@
+//! Skills that only some weapon types can use, and attacks without a weapon.
+
+use super::eval_skill;
+use crate::common::builders::{DUAL_MACE_ITEMS, num, weapon_base};
+use crate::common::{eval_build, gem_slot, skill_def};
+use pob_poe2::calc::CalcOutput;
+use serde_json::{Value, json};
+
+fn attack(weapon_types: &[&str]) -> Value {
+    let types = ["Attack", "Melee"];
+    let mut skill = skill_def(
+        "AttackTest",
+        Some(1.0),
+        &types,
+        &["attack", "melee"],
+        &json!([]),
+    );
+    skill["weapon_types"] = json!(weapon_types);
+    skill
+}
+
+/// Attacks with a main hand of `kinds[0]` and an off hand of `kinds[1]`.
+fn eval_dual(skill: &Value, kinds: [&str; 2]) -> Result<CalcOutput, String> {
+    eval_build(
+        &json!([skill]),
+        &json!([
+            weapon_base("Slow Mace", kinds[0], 10.0, 5.0, 1.0, None),
+            weapon_base("Fast Mace", kinds[1], 10.0, 5.0, 2.0, None)
+        ]),
+        DUAL_MACE_ITEMS,
+        &gem_slot("AttackTest", false),
+        "",
+    )
+}
+
+fn is_disabled(out: &CalcOutput) -> bool {
+    out.number("CombinedDPS") == Some(0.0) && out.number("AverageDamage").is_none()
+}
+
+#[test]
+fn both_weapons_need_a_type_that_the_skill_accepts() -> Result<(), String> {
+    let skill = attack(&["One Hand Mace"]);
+    let maces = eval_dual(&skill, ["One Hand Mace", "One Hand Mace"])?;
+    assert!(num(&maces, "CombinedDPS")? > 0.0);
+    let off_hand = eval_dual(&skill, ["One Hand Mace", "One Hand Sword"])?;
+    assert!(is_disabled(&off_hand));
+    assert_eq!(num(&off_hand, "GemLevel")?, 1.0);
+    assert!(is_disabled(&eval_dual(
+        &skill,
+        ["One Hand Sword", "One Hand Mace"]
+    )?));
+    Ok(())
+}
+
+#[test]
+fn unarmed_attack_needs_the_unarmed_type() -> Result<(), String> {
+    assert!(is_disabled(&eval_skill(&attack(&["One Hand Mace"]))?));
+    assert!(!is_disabled(&eval_skill(&attack(&["None", "Staff"]))?));
+    assert!(!is_disabled(&eval_skill(&attack(&[]))?));
+    Ok(())
+}
+
+#[test]
+fn non_weapon_attack_deals_its_own_damage() -> Result<(), String> {
+    let stats = json!([{ "key": "min_phys", "value": 50.0 }, { "key": "max_phys", "value": 70.0 }]);
+    let flags = ["nonWeaponAttack", "hit"];
+    let mut skill = skill_def(
+        "BlastTest",
+        Some(1.0),
+        &["Attack", "Damage"],
+        &flags,
+        &stats,
+    );
+    skill["stat_sets"][0]["base_mods"] = json!([{
+        "name": "Damage", "mod_type": "INC", "value": 100.0, "flags": 1, "keyword_flags": 0,
+        "tags": []
+    }]);
+    let out = eval_skill(&skill)?;
+    assert_eq!(num(&out, "PhysicalMinBase")?, 50.0);
+    assert_eq!(num(&out, "PhysicalMaxBase")?, 70.0);
+    // Attack modifiers apply, and it cannot miss.
+    assert_eq!(num(&out, "PhysicalStoredHitMin")?, 100.0);
+    assert_eq!(num(&out, "AccuracyHitChance")?, 100.0);
+    Ok(())
+}

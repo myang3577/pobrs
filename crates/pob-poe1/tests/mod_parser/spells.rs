@@ -54,7 +54,9 @@ fn life_cost_damage_needs_the_cost_to_be_affordable() {
         )));
         assert!(m.tags.iter().any(|t| matches!(
             t,
-            ModTag::StatThreshold(tag) if tag.stat == "LifeUnreservedAfterCost" && !tag.upper
+            ModTag::StatThreshold(tag) if tag.stat == "LifeUnreserved"
+                && tag.threshold_stat.as_deref() == Some("LifeCost")
+                && !tag.upper
         )));
     }
 }
@@ -109,13 +111,10 @@ fn item_trigger_forms_do_not_inherit_supports() {
         "Cast Fireball on Hit",
         "Casts Fireball on Hit",
         "Attack with Fireball on Hit",
-        "Attacks with Fireball on Hit",
         "Cast Fireball when Hit",
         "Attack with Fireball when Hit",
-        "Attacks with Fireball when Hit",
         "Cast Fireball when your Skills or Minions Kill",
         "Attack with Fireball when you take a Critical Strike",
-        "Attacks with Fireball when you take a Critical Strike",
     ] {
         let m = super::support::single(line);
         assert_eq!(m.name, "ExtraSkill", "{line}");

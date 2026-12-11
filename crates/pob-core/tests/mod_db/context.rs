@@ -92,10 +92,15 @@ fn global_effect_tag_does_not_gate() {
     ));
 }
 
-#[test]
-fn actor_condition_reads_other_actor() {
+fn frozen_enemy() -> ModDB<'static> {
     let mut enemy = ModDB::new();
     enemy.state.set_condition("Frozen", true);
+    enemy
+}
+
+#[test]
+fn actor_condition_reads_other_actor() {
+    let enemy = frozen_enemy();
     let mut player = ModDB::new();
     player.state.actors.insert("enemy".into(), &enemy);
     let on_enemy = ModTag::ActorCondition {
@@ -114,6 +119,76 @@ fn actor_condition_reads_other_actor() {
         player.sum(ModType::Base, &["Dmg"], &EvalConfig::default()),
         6.0
     ));
+}
+
+#[test]
+fn list_tags_accept_any_member() {
+    let enemy = frozen_enemy();
+    let mut player = ModDB::new();
+    player.state.actors.insert("enemy".into(), &enemy);
+    for neg in [false, true] {
+        let name = |text: &str| {
+            if neg {
+                format!("No{text}")
+            } else {
+                text.into()
+            }
+        };
+        let on_enemy = ModTag::ActorConditionList {
+            actor: "enemy".into(),
+            var_list: vec!["Chilled".into(), "Frozen".into()],
+            neg,
+        };
+        let types = ModTag::SkillTypeList {
+            skill_types: vec![2, 3],
+            neg,
+        };
+        let slots = ModTag::SlotNameList {
+            slot_names: vec!["Helmet".into(), "Boots".into()],
+            neg,
+        };
+        player.add_mod(base(&name("Enemy"), 1.0).with_tag(on_enemy));
+        player.add_mod(base(&name("Type"), 1.0).with_tag(types));
+        player.add_mod(base(&name("Slot"), 1.0).with_tag(slots));
+    }
+    let sum = |name: &str, cfg: &EvalConfig| player.sum(ModType::Base, &[name], cfg);
+    let matching = EvalConfig {
+        skill_types: [1, 3].into_iter().collect(),
+        slot_name: Some("Boots".into()),
+        ..EvalConfig::default()
+    };
+    let other = EvalConfig {
+        skill_types: [1].into_iter().collect(),
+        slot_name: Some("Gloves".into()),
+        ..EvalConfig::default()
+    };
+    assert!(close(sum("Enemy", &matching), 1.0));
+    assert!(close(sum("NoEnemy", &matching), 0.0));
+    for kind in ["Type", "Slot"] {
+        assert!(close(sum(kind, &matching), 1.0));
+        assert!(close(sum(kind, &other), 0.0));
+        assert!(close(sum(&format!("No{kind}"), &matching), 0.0));
+        assert!(close(sum(&format!("No{kind}"), &other), 1.0));
+    }
+}
+
+#[test]
+fn a_store_without_a_link_to_the_actor_reads_its_own_condition() {
+    let tag = ModTag::ActorCondition {
+        actor: Some("enemy".into()),
+        var: Some("Frozen".into()),
+        neg: false,
+    };
+    let mut db = db_with(&[base("Dmg", 5.0).with_tag(tag)]);
+    let sum = |db: &ModDB<'_>| db.sum(ModType::Base, &["Dmg"], &EvalConfig::default());
+    assert!(close(sum(&db), 0.0));
+    db.state.set_condition("EnemyFrozen", true);
+    assert!(close(sum(&db), 5.0));
+    // The linked actor decides.
+    let enemy = ModDB::new();
+    let mut linked = ModDB::with_parent(&db);
+    linked.state.actors.insert("enemy".into(), &enemy);
+    assert!(close(sum(&linked), 0.0));
 }
 
 #[test]

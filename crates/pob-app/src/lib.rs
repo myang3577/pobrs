@@ -12,10 +12,11 @@ mod state;
 pub use bundle::GameBundle;
 pub use error::AppError;
 pub use evaluate::{
-    AllocationCounts, CalcsSkillTarget, GroupSpiritReservation, ItemDiffPreview, NodeDiffPreview,
-    StatDelta, UnifiedCalcOutput, WeaponSetPointCounts, active_spec, active_spec_index,
-    allocation_counts, evaluate_build, evaluate_calcs_target, passive_tree_annotations,
-    stat_breakdown, stat_breakdown_for_target, supported_breakdown_stats,
+    AllocationCounts, CalcsSkillTarget, FixedWeaponSets, GroupSpiritReservation, GroupWeaponSets,
+    ItemDiffPreview, NodeDiffPreview, StatDelta, UnifiedCalcOutput, WeaponSetPointCounts,
+    active_spec, active_spec_index, allocation_counts, evaluate_build, evaluate_calcs_target,
+    passive_tree_annotations, skill_group_weapon_sets, stat_breakdown, stat_breakdown_for_target,
+    supported_breakdown_stats,
 };
 pub use export::export_xml;
 pub use import::{BuildLink, BuildSummary, find_build_link, import_build_input, is_build_site_url};

@@ -20,6 +20,8 @@ mod skill;
 mod stat_map;
 mod tree;
 
+use std::borrow::Cow;
+
 use pob_core::breakdown::StatBreakdown;
 use pob_core::build_xml::BuildDocument;
 use pob_core::mod_db::{EvalConfig, ModStore, ModType};
@@ -31,6 +33,8 @@ pub use breakdown::{CalcError, SUPPORTED_BREAKDOWN_STATS, stat_breakdown};
 pub use items::{compatible_runes, find_base, resolved_runes, rune_influences};
 pub use output::{CalcOutput, CalcResult, GroupSpiritReservation};
 pub use setup::gem_stat_requirement;
+use setup::weapon_sets;
+pub use setup::weapon_sets::{FixedWeaponSets, GroupWeaponSets, skill_group_weapon_sets};
 pub(crate) use skill::skill_type_id;
 pub use skill::{
     apply_adopted_group_target, compatible_support_skill_ids, gem_instance_stats,
@@ -63,43 +67,132 @@ pub fn calculate_build(
     data: &GameDataBundle,
     constants: &Poe2Constants,
 ) -> CalcResult {
-    calculate_with(doc, tree, data, constants, None)
+    let game = Poe2GameData {
+        tree,
+        data,
+        constants,
+    };
+    calculate_with(doc, game, None)
 }
 
 fn calculate_with(
     doc: &BuildDocument,
-    tree: &PassiveTreeData,
-    data: &GameDataBundle,
-    constants: &Poe2Constants,
+    game: Poe2GameData<'_>,
     mut breakdown: Option<&mut StatBreakdown>,
 ) -> CalcResult {
     // Adoption removes the merged granted groups, so the gem requirements must count the result.
-    let adopted = skill::with_adopted_legacy_groups(doc, data);
+    let adopted = skill::with_adopted_legacy_groups(doc, game.data);
     let doc = adopted.as_ref().map_or(doc, |adopted| &adopted.doc);
-    let mut env = setup::build_env(doc, tree, data, constants);
+    let (resolved, env) = weapon_sets::resolve(doc, game);
+    let Performed {
+        doc,
+        env,
+        output: mut out,
+    } = perform(&resolved, env, game, breakdown.as_deref_mut());
+    let other_set = OtherWeaponSet {
+        doc: &resolved,
+        game,
+    };
+    offence::calculate(&env, &doc, other_set, &mut out, breakdown);
+    if let Some(adopted) = &adopted {
+        adopted.align_reservations(&mut out.group_spirit_reservations);
+        adopted.align_full_dps_rows(&mut out.full_dps_skills);
+    }
+    CalcResult {
+        output: out,
+        warnings: env.warnings,
+    }
+}
+
+/// A build whose modifiers, buffs, and defences are calculated.
+struct Performed<'a> {
+    /// The build with the gems that its modifiers change.
+    doc: Cow<'a, BuildDocument>,
+    env: setup::Env<'static>,
+    output: CalcOutput,
+}
+
+/// Calculates the skills of the weapon set that the main skill does not use.
+#[derive(Clone, Copy)]
+struct OtherWeaponSet<'a> {
+    /// The build that [`weapon_sets::resolve`] gives.
+    doc: &'a BuildDocument,
+    game: Poe2GameData<'a>,
+}
+
+impl OtherWeaponSet<'_> {
+    /// Calculates the build with a skill as its main skill, in the weapon set of that skill
+    /// (`getSocketGroupOverride`).
+    fn perform(&self, group_index: usize, skill_index: usize) -> Performed<'static> {
+        let (doc, env) =
+            weapon_sets::with_main_skill(self.doc, (group_index, skill_index), self.game);
+        let Performed { doc, env, output } = perform(&doc, env, self.game, None);
+        Performed {
+            doc: Cow::Owned(doc.into_owned()),
+            env,
+            output,
+        }
+    }
+}
+
+/// Returns `doc` with the gems that the modifiers of `env` change.
+fn with_changed_gems<'a>(
+    doc: &'a BuildDocument,
+    env: &setup::Env<'_>,
+    game: Poe2GameData<'_>,
+) -> Cow<'a, BuildDocument> {
     // Adoption resets the gem quality, so the global quality bonus must come after it.
     let quality = env
         .db
         .sum(ModType::Base, &["ActiveGemQuality"], &EvalConfig::default());
-    let boosted = skill::with_global_quality(doc, quality);
-    let doc = boosted.as_ref().unwrap_or(doc);
-    let uncorrupted = skill::without_granted_corruption(doc);
-    let doc = uncorrupted.as_ref().unwrap_or(doc);
-    let triggered = skill::with_item_triggered_skills(doc, data);
-    let doc = triggered.as_ref().unwrap_or(doc);
+    let mut result = Cow::Borrowed(doc);
+    if let Some(changed) = skill::with_global_quality(&result, quality) {
+        result = Cow::Owned(changed);
+    }
+    if let Some(changed) = skill::without_granted_corruption(&result) {
+        result = Cow::Owned(changed);
+    }
+    if let Some(changed) = skill::with_item_triggered_skills(&result, game.data) {
+        result = Cow::Owned(changed);
+    }
+    if let Some(changed) = skill::without_unused_thorns(&result, &env.db, game.data, game.constants)
+    {
+        result = Cow::Owned(changed);
+    }
+    result
+}
+
+/// Calculates everything but the offence of `doc`, whose base modifiers `env` has.
+fn perform<'a>(
+    doc: &'a BuildDocument,
+    mut env: setup::Env<'static>,
+    game: Poe2GameData<'_>,
+    mut breakdown: Option<&mut StatBreakdown>,
+) -> Performed<'a> {
+    let Poe2GameData {
+        tree: tree_data,
+        data,
+        constants,
+    } = game;
+    let changed = with_changed_gems(doc, &env, game);
+    let doc = changed.as_ref();
     // The `Shapeshifted` condition must exist before buff effects and gem levels read it
     // (`CalcPerform.lua:1869` before `2048`).
     offence::apply_main_skill_form(&mut env, doc, data, constants);
     ehp::apply_proximity_conditions(&mut env);
     config::apply_consumable_buffs(&mut env);
     apply_mana_regen_to_rage(&mut env);
-    buffs::apply_buffs(&mut env, doc, tree, data, constants);
+    skill::minions::apply_umbral_souls(&mut env, doc, data, constants);
+    buffs::apply_buffs(&mut env, doc, tree_data, data, constants);
     buffs::apply_extra_auras(&mut env);
+    if offence::main_skill_is_totem(&env, doc, data, constants) {
+        buffs::apply_extra_auras_to_totems(&mut env);
+    }
     let (skill_mods, skill_cfg) = offence::main_skill_mods(&env, doc, data, constants);
     // The enemy modifiers include the exposure that the buff effects read (`CalcPerform.lua:3457`).
     config::apply_enemy_modifiers(&mut env);
     config::apply_buff_effects(&mut env, &skill_mods, &skill_cfg);
-    tree::apply_pending_keystones(&mut env, tree);
+    tree::apply_pending_keystones(&mut env, tree_data);
     let mut out = CalcOutput::default();
     for (name, limit) in &env.minion_limits {
         out.set(name, *limit);
@@ -115,9 +208,6 @@ fn calculate_with(
         &mut out,
         breakdown.as_deref_mut(),
     );
-    if let Some(adopted) = &adopted {
-        adopted.align_reservations(&mut out.group_spirit_reservations);
-    }
     config::calculate_charges(&mut env, &mut out, true);
     skill::minions::add_companion_life(&mut env, doc, data, constants);
     ehp::calculate_recovery(&env, &mut out);
@@ -128,17 +218,14 @@ fn calculate_with(
     ehp::calculate_life_recoverable(&env, &mut out);
     ehp::emit_misc_defence(&env, &mut out);
     ehp::calculate(&env, constants, &mut out, breakdown.as_deref_mut());
-    if let Some(b) = breakdown.as_deref_mut() {
+    if let Some(b) = breakdown {
         breakdown::defence::capture_deflection(b, &env);
         breakdown::defence::capture_output(b, &out);
     }
-    offence::calculate(&env, doc, data, constants, &mut out, breakdown);
-    if let Some(adopted) = &adopted {
-        adopted.align_full_dps_rows(&mut out.full_dps_skills);
-    }
-    CalcResult {
+    Performed {
+        doc: changed,
+        env,
         output: out,
-        warnings: env.warnings,
     }
 }
 

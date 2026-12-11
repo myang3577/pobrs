@@ -49,7 +49,7 @@ pub fn group_active_skill_entries(
             } else {
                 skill.name.clone()
             };
-            (gem_index, name, skill.part_count)
+            (gem_index, name, skill.part_count())
         })
         .collect()
 }

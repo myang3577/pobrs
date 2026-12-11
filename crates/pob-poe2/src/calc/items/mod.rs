@@ -1,6 +1,7 @@
 //! Equipped items (`CalcSetup.lua` item loop and `Item.lua` `BuildModList` upstream).
 
 mod base;
+mod bonus_effect;
 mod breakdown;
 mod consumables;
 mod gear;
@@ -12,8 +13,10 @@ mod rune_infer;
 mod runes;
 mod slot_tags;
 mod slots;
+mod worn;
 
 pub use base::find_base;
+pub(super) use bonus_effect::apply as apply_bonus_effects;
 pub(super) use breakdown::breakdown_item_source;
 pub(super) use consumables::{ActiveConsumable, ConsumableKind, ConsumableRarity};
 use consumables::{record_active_consumable, record_flask};
@@ -28,6 +31,7 @@ pub use runes::{compatible_runes, resolved_runes, rune_influences};
 use slots::valid_off_hand;
 pub(super) use slots::{hands_empty, item_socketed_jewel, slot_in_use};
 use std::collections::BTreeMap;
+pub(super) use worn::worn_items;
 
 use self::lines::parse_per_socket;
 use super::setup::{Env, active_item_set};
@@ -90,7 +94,14 @@ pub(super) fn apply_items(
             .count(),
     )
     .unwrap_or(0);
+    // At this point, all modifiers come from passive skills. Only they can give the third ring
+    // slot and change the bonuses from a focus.
+    env.gear.focus_bonus = bonus_effect::increased(env, "Focus");
+    let third_ring = env.db.flag(&["AdditionalRingSlot"], &EvalConfig::default());
     for slot in set.slots.iter().filter(|s| s.item_id != 0) {
+        if slot.name == "Ring 3" && !third_ring {
+            continue;
+        }
         record_consumable_slot(env, doc, data, &slot.name, slot.item_id, slot.active);
         if let Some(jewel) = item_socketed_jewel(doc, set, slot) {
             apply_jewel(env, doc, data, jewel);
@@ -218,12 +229,10 @@ enum SpiritSource {
     Base,
 }
 
-/// What an item is held as, for weapon-local mods and the quiver bonus.
+/// What an item is held as, for weapon-local mods.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Held {
     Weapon,
-    /// A quiver in the `Weapon 2` slot (`EffectOfBonusesFromQuiver`).
-    Quiver,
     Other,
 }
 
@@ -237,6 +246,8 @@ struct ItemContext {
     held: Held,
     spirit_source: SpiritSource,
     hand_condition: Option<&'static str>,
+    /// Name of the `EffectOfBonusesFrom<name>` modifier that changes the bonuses of the item.
+    bonus: Option<&'static str>,
 }
 
 impl ItemContext {
@@ -308,15 +319,12 @@ fn apply_item(
             .is_some_and(|a| a.block_chance > 0.0),
         held: if base.is_some_and(|b| b.weapon.is_some()) {
             Held::Weapon
-        } else if matches!(slot, "Weapon 2" | "Weapon 2 Swap")
-            && base.is_some_and(|b| b.item_type == "Quiver")
-        {
-            Held::Quiver
         } else {
             Held::Other
         },
         spirit_source,
         hand_condition: hand_condition_for_slot(slot),
+        bonus: base.and_then(|b| bonus_effect::bonus_name(slot, &b.item_type)),
     };
     let mut locals = Locals::default();
     let mut bonded_lines = Vec::new();
@@ -451,23 +459,10 @@ fn route_weapon_or_global(
     {
         m.tags.push(ModTag::condition(cond));
     }
-    if ctx.held == Held::Quiver {
-        env.gear.quiver_mods.push(m.clone());
+    if let Some(name) = ctx.bonus {
+        env.gear.bonus_mods.entry(name).or_default().push(m.clone());
     }
     env.db.add_mod(m);
-}
-
-/// Adds the quiver modifiers again, scaled by `EffectOfBonusesFromQuiver`.
-pub(super) fn apply_quiver_bonus(env: &mut Env) {
-    let effect = env.db.sum(
-        ModType::Inc,
-        &["EffectOfBonusesFromQuiver"],
-        &EvalConfig::default(),
-    );
-    if effect != 0.0 {
-        let mods = std::mem::take(&mut env.gear.quiver_mods);
-        env.db.scale_add_list(&mods, effect / 100.0);
-    }
 }
 
 fn strip_bonded(text: &str) -> Option<&str> {

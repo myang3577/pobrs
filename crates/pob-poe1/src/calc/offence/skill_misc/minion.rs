@@ -14,6 +14,7 @@ use pob_data_gen::game_data::MinionDef;
 use super::super::ailments::AilmentSummary;
 use super::super::calculate_skill;
 use super::super::skill::MainSkill;
+use super::super::skill::player::Player;
 use crate::calc::buffs::enemy_ailments::SkillAilments;
 use crate::calc::buffs::flasks::PendingFlaskRecoveries;
 use crate::calc::buffs::gems::ally_life::{collect_minion_modifiers, minion_level};
@@ -105,7 +106,8 @@ pub(in super::super) fn calculate(
     let minion_env = actor_env(env, db);
     let mut out = Poe1CalcOutput::default();
     out.set("ActionSpeedMod", action_speed(&minion_env.db));
-    let (total_dps, summary, _) = calculate_skill(&minion_env, &minion_env.db, &skill, &mut out);
+    let actor = Player::new(&minion_env, &minion_env.db, &out);
+    let (total_dps, summary, _) = calculate_skill(&minion_env, &actor, &skill, &mut out);
     Some((total_dps, summary))
 }
 
@@ -408,6 +410,7 @@ fn minion_weapon(
         item_type: "None".to_owned(),
         damage: [(0.0, 0.0); 5],
         attack_rate: 1.0 / minion.attack_time,
+        attack_speed_inc: 0.0,
         crit_chance: 5.0,
         range: None,
         counts_as_all_1h: false,
@@ -466,7 +469,9 @@ fn actor_env<'e>(env: &'e Env<'_>, db: ModDB<'e>) -> Env<'e> {
         guardian_item_mods: RefCell::default(),
         constants: env.constants,
         skill_ailments: SkillAilments::default(),
+        applied_enemy_modifiers: Vec::new(),
         flask_recoveries: PendingFlaskRecoveries::default(),
         minion_buffs: Vec::new(),
+        keystones: Vec::new(),
     }
 }

@@ -433,7 +433,13 @@ fn stun_durations(env: &Env, out: &mut CalcOutput, immune: bool) {
         (0.0, 0.0)
     } else {
         let tick = env.misc.server_tick_rate;
-        let base = env.misc.stun_base_duration;
+        let base = if env.is_minion {
+            let own = env.db.override_val(&["StunDuration"], &cfg());
+            own.and_then(|value| value.as_number())
+                .unwrap_or(env.misc.minion_base_stun_duration)
+        } else {
+            env.misc.stun_base_duration
+        };
         let inc = |names: &[&str]| 1.0 + env.db.sum(ModType::Inc, names, &cfg()) / 100.0;
         let duration = inc(&["StunDuration"]);
         let ticks = |recovery: f64| {

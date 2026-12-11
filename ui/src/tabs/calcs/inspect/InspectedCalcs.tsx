@@ -3,7 +3,7 @@
 
 import type { BaselineStats } from "../../../stats/stat-delta";
 import type { BuildView } from "../../../backend/types";
-import { CalcCards } from "../CalcCards";
+import { CalcCards } from "../cards/CalcCards";
 import { FullDpsSkillsTable } from "./FullDpsSkillsTable";
 import type { JSX } from "react";
 import { StatInspector } from "../StatInspector";

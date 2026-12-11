@@ -6,7 +6,7 @@ use roxmltree::Node;
 use serde::{Deserialize, Serialize};
 
 use super::tree::weapon_set_number;
-use super::{BuildDocument, BuildXmlError, ConfigInput, attribute_text};
+use super::{BuildDocument, BuildXmlError, ConfigInput, MinionChoiceNames, attribute_text};
 
 /// Calculated results that a save does not write back, as `(parent, element)` names.
 ///
@@ -111,6 +111,14 @@ impl BuildDocument {
             let indexes = &gem.stat_set_indexes;
             gem.unmodelled
                 .retain_parts("StatSetIndex", |effect| indexes.contains_key(effect));
+            for (names, choice) in [
+                (MinionChoiceNames::MAIN, &gem.minion),
+                (MinionChoiceNames::CALCS, &gem.minion_calcs),
+            ] {
+                gem.unmodelled.retain_parts(names.stat_sets, |effect| {
+                    choice.stat_sets.contains_key(effect)
+                });
+            }
         }
         for item in &mut self.items {
             let ranges: HashSet<String> = item

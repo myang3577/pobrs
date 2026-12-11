@@ -2,8 +2,8 @@
 
 use std::collections::BTreeSet;
 
-use pob_app::{AppState, SetKind};
-use pob_core::build_xml::BuildDocument;
+use pob_app::{AppState, SetKind, SkillGroupUpdate};
+use pob_core::build_xml::{BuildDocument, SkillWeaponSets};
 use pob_core::tree_url::decode_tree_url;
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
@@ -51,8 +51,21 @@ fn build_with_every_element() -> String {
     );
     let gem = element(
         "Gem",
-        r#"nameSpec="Spark""#,
-        &element("StatSetIndex", r#"grantedEffect="A" index="1""#, ""),
+        r#"nameSpec="Spark" skillMinion="M" skillMinionSkill="2" skillMinionCalcs="N" skillMinionSkillCalcs="3""#,
+        &[
+            element("StatSetIndex", r#"grantedEffect="A" index="1""#, ""),
+            element(
+                "MinionSkillIndexLookup",
+                r#"grantedEffect="A""#,
+                r#"<MinionSkillIndexMap skillIndex="2" statSetIndex="1"/>"#,
+            ),
+            element(
+                "MinionSkillIndexLookupCalcs",
+                r#"grantedEffect="A""#,
+                r#"<MinionSkillIndexMap skillIndex="3" statSetIndex="2"/>"#,
+            ),
+        ]
+        .concat(),
     );
     let skills = element(
         "Skills",
@@ -132,8 +145,8 @@ fn every_element_keeps_its_unknown_data_once() -> TestResult {
     let xml = build_with_every_element();
     let (attributes, elements) = unknown_data(&xml)?;
     assert_eq!(attributes, elements);
-    assert_eq!(attributes.iter().collect::<BTreeSet<_>>().len(), 27);
-    assert_eq!(attributes.len(), 27);
+    assert_eq!(attributes.iter().collect::<BTreeSet<_>>().len(), 29);
+    assert_eq!(attributes.len(), 29);
 
     let state = state_with(&xml)?;
     let saved = state.export_build_xml()?;
@@ -166,7 +179,7 @@ fn keeps_unknown_sections_text_and_attribute_line_breaks() -> TestResult {
 }
 
 const TWO_GROUPS: &str = r#"<PathOfBuilding><Build level="1"/><Skills><SkillSet id="1" x="set">
-    <Skill enabled="true" x="first"><Gem nameSpec="Arc" skillMinion="Zombie"/><Gem nameSpec="Spark" x="spark"/></Skill>
+    <Skill enabled="true" x="first"><Gem nameSpec="Arc" pvpOnly="Zombie"/><Gem nameSpec="Spark" x="spark"/></Skill>
     <Skill enabled="true" x="second"/></SkillSet></Skills>
     <Items><Item id="1" x="item">Rarity: NORMAL
 Short Bow</Item><ItemSet id="1"><Slot name="Weapon 1" itemId="1" note="my bow"/></ItemSet></Items>
@@ -183,7 +196,7 @@ fn a_deleted_element_loses_its_data_and_an_undo_restores_it() -> TestResult {
     let mut state = state_with(TWO_GROUPS)?;
     let original = state.export_build_xml()?;
     state.remove_gem(0, 0)?;
-    assert_eq!(saved_count(&state, "skillMinion=")?, 0);
+    assert_eq!(saved_count(&state, "pvpOnly=")?, 0);
     assert_eq!(saved_count(&state, "x=\"spark\"")?, 1);
     state.remove_skill_group(0)?;
     assert_eq!(saved_count(&state, "x=\"spark\"")?, 0);
@@ -213,7 +226,7 @@ fn a_copy_has_the_data_of_the_original() -> TestResult {
     let mut state = state_with(TWO_GROUPS)?;
     state.duplicate_skill_group(0)?;
     assert_eq!(saved_count(&state, "x=\"first\"")?, 2);
-    assert_eq!(saved_count(&state, "skillMinion=\"Zombie\"")?, 2);
+    assert_eq!(saved_count(&state, "pvpOnly=\"Zombie\"")?, 2);
     state.duplicate_pool_item(1)?;
     assert_eq!(saved_count(&state, "x=\"item\"")?, 2);
     state.duplicate_set(SetKind::SkillSet, 1, None, true)?;
@@ -250,6 +263,41 @@ fn the_second_weapon_set_of_the_items_section_follows_the_active_item_set() -> T
     state.set_weapon_swap(true)?;
     assert_eq!(saved_count(&state, "useSecondWeaponSet=\"true\"")?, 2);
     assert_eq!(saved_count(&state, "useSecondWeaponSet=\"false\"")?, 0);
+    Ok(())
+}
+
+#[test]
+fn a_poe2_skill_group_saves_its_weapon_sets() -> TestResult {
+    use SkillWeaponSets::{Both, Set1, Set2};
+    let groups = r#"<Skill set1="false" set2="true"/><Skill set1="true" set2="false"/><Skill/>
+        <Skill set1="false" set2="false"/>"#;
+    let xml = |root: &str| {
+        format!("<{root}><Build/><Skills><SkillSet id=\"1\">{groups}</SkillSet></Skills></{root}>")
+    };
+    let mut state = state_with(&xml("PathOfBuilding2"))?;
+    let saved_sets = |state: &AppState| -> Result<Vec<_>, Box<dyn std::error::Error>> {
+        let doc = BuildDocument::parse(&state.export_build_xml()?)?;
+        let groups = &doc.skill_sets[0].groups;
+        Ok(groups.iter().map(|group| group.weapon_sets).collect())
+    };
+    // A group without a set uses both, like upstream.
+    assert_eq!(saved_sets(&state)?, [Set2, Set1, Both, Both]);
+    assert_eq!(saved_count(&state, "set1=\"false\" set2=\"true\"")?, 1);
+    state.update_skill_group(
+        0,
+        SkillGroupUpdate {
+            weapon_sets: Some(Both),
+            ..SkillGroupUpdate::default()
+        },
+    )?;
+    assert_eq!(saved_sets(&state)?, [Both, Set1, Both, Both]);
+    assert_eq!(saved_count(&state, "set1=\"true\" set2=\"true\"")?, 3);
+    state.undo()?;
+    assert_eq!(saved_sets(&state)?, [Set2, Set1, Both, Both]);
+    assert_eq!(
+        saved_count(&state_with(&xml("PathOfBuilding"))?, "set1=")?,
+        0
+    );
     Ok(())
 }
 

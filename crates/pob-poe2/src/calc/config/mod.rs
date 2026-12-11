@@ -9,6 +9,7 @@ mod exposure;
 mod flasks;
 mod implied_conditions;
 mod mageblood;
+mod minions;
 #[cfg(test)]
 mod placeholder_tests;
 mod self_slows;
@@ -22,6 +23,7 @@ pub(in crate::calc) use self::enemy::DEFAULT_ENEMY_DISTANCE;
 pub(super) use self::enemy::shock_stack_count;
 pub(super) use self::enemy_modifiers::apply_enemy_modifiers;
 pub(super) use self::exposure::{record_config_exposure_effect, record_exposure_effect};
+pub(super) use self::minions::{apply_minion_effects, minion_conditions};
 pub(in crate::calc) use self::view::ConfigView;
 use super::setup::Env;
 
@@ -232,6 +234,7 @@ fn apply_conditions(env: &mut Env) {
             !rest.starts_with("Nearby")
                 && !rest.starts_with("Enemy")
                 && rest != "Rage"
+                && rest != "MinionRage"
                 && !matches!(
                     rest.as_str(),
                     "BleedsOnEnemy" | "PoisonOnEnemy" | "IgniteOnEnemy"
@@ -459,13 +462,17 @@ fn apply_rage(env: &mut Env) {
         .db
         .sum(ModType::Base, &["MinimumRage"], &cfg)
         .min(max_stacks);
-    let config_rage = env.config.number("multiplierRage").unwrap_or_else(|| {
-        if env.config.flag("useRage") == Some(true) {
-            max_stacks
-        } else {
-            0.0
-        }
-    });
+    let config_rage = if env.is_minion {
+        env.config.number("multiplierMinionRage").unwrap_or(0.0)
+    } else {
+        env.config.number("multiplierRage").unwrap_or_else(|| {
+            if env.config.flag("useRage") == Some(true) {
+                max_stacks
+            } else {
+                0.0
+            }
+        })
+    };
     let floor = if min_stacks > 0.0 { min_stacks } else { 0.0 };
     let stacks = config_rage.min(max_stacks).max(floor);
     let rage_effect = if let Some(ModValue::Number(n)) = env.db.override_val(&["RageEffect"], &cfg)

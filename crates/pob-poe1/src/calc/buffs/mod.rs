@@ -5,6 +5,7 @@ use std::collections::BTreeMap;
 use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModTag, ModType, ModValue};
 
 use crate::calc::modlib::scale_mod_in_place;
+use crate::calc::output::Poe1CalcOutput;
 use crate::calc::setup::Env;
 
 mod ailment_sources;
@@ -74,46 +75,69 @@ pub(in crate::calc) fn decode_aura_entry(val: &ModValue) -> Option<(Mod, bool, b
     Some((inner, only_allies, not_buff))
 }
 
-/// Adds the `EnemyModifier` modifiers of the player to the enemy (`CalcPerform.lua`).
-pub(super) fn apply_enemy_modifiers(env: &mut Env<'_>) {
-    let cfg = EvalConfig::default();
-    // Enemy conditions such as `Ignited` gate the modifiers, so the player store sees the enemy.
+/// The player store with the enemy, for tags that read enemy conditions such as `Ignited`.
+fn player_store<'a>(env: &'a Env<'_>) -> ModDB<'a> {
     let mut player = ModDB::with_parent(&env.db);
     player
         .state
         .actors
         .insert("enemy".to_owned(), &env.enemy_db);
-    let mods: Vec<Mod> = player
-        .list(&["EnemyModifier"], &cfg)
-        .iter()
-        .filter_map(|val| decode_aura_entry(val).map(|(m, _, _)| m))
-        .collect();
-    let effects: Vec<(f64, &str, &str)> = [
+    player
+}
+
+/// Adds the `EnemyModifier` modifiers of the player to the enemy (`applyEnemyModifiers`). A
+/// second call adds only the modifiers whose conditions were not met before.
+pub(super) fn apply_enemy_modifiers(env: &mut Env<'_>) {
+    let names = ["EnemyModifier"];
+    let found = player_store(env).tabulate(Some(ModType::List), &names, &EvalConfig::default());
+    let mut applied = env.applied_enemy_modifiers.clone();
+    for entry in found {
+        if let Some(at) = applied.iter().position(|m| *m == entry.source_mod) {
+            applied.swap_remove(at);
+        } else if let Some((m, _, _)) = decode_aura_entry(&entry.value) {
+            env.enemy_db.add_mod(m);
+            env.applied_enemy_modifiers.push(entry.source_mod);
+        }
+    }
+}
+
+/// Applies the effects on the enemy that depend on buffs and on the ailments of skills, in the
+/// order of `CalcPerform.lua:3603-3775`.
+pub(super) fn apply_enemy_effects(env: &mut Env<'_>, out: &mut Poe1CalcOutput) {
+    apply_covered_effects(env);
+    apply_enemy_modifiers(env);
+    enemy_ailments::apply(env, out);
+    apply_malediction(env);
+    apply_exposures(env);
+    named::consecrated_ground_on_enemy(env);
+}
+
+/// Covered in Ash and Covered in Frost (`CalcPerform.lua:965-972`).
+fn apply_covered_effects(env: &mut Env<'_>) {
+    let cfg = EvalConfig::default();
+    for (effect, damage_taken, source) in [
         ("CoveredInAshEffect", "FireDamageTaken", "Covered in Ash"),
         (
             "CoveredInFrostEffect",
             "ColdDamageTaken",
             "Covered in Frost",
         ),
-    ]
-    .into_iter()
-    .map(|(effect, damage_taken, source)| {
-        let effect = player.sum(ModType::Base, &[effect], &cfg);
-        (effect, damage_taken, source)
-    })
-    .collect();
-    for m in mods {
-        env.enemy_db.add_mod(m);
-    }
-    for (effect, damage_taken, source) in effects {
+    ] {
+        let effect = player_store(env).sum(ModType::Base, &[effect], &cfg);
         if effect > 0.0 {
             env.enemy_db.add_mod(
                 Mod::number(damage_taken, ModType::Inc, effect.min(20.0)).with_source(source),
             );
         }
     }
-    // Malediction makes the enemy deal less and take more damage (`CalcPerform.lua:973`).
-    if env.enemy_db.flag(&["HasMalediction"], &cfg) {
+}
+
+/// Malediction makes the enemy deal less and take more damage (`CalcPerform.lua:973`).
+fn apply_malediction(env: &mut Env<'_>) {
+    if env
+        .enemy_db
+        .flag(&["HasMalediction"], &EvalConfig::default())
+    {
         env.enemy_db
             .add_mod(Mod::number("DamageTaken", ModType::Inc, 10.0).with_source("Malediction"));
         env.enemy_db
@@ -123,7 +147,7 @@ pub(super) fn apply_enemy_modifiers(env: &mut Env<'_>) {
 
 /// Lowers enemy resistances by the strongest (most negative) exposure of each element
 /// (`CalcPerform.lua:3739`).
-pub(super) fn apply_exposures(env: &mut Env<'_>) {
+fn apply_exposures(env: &mut Env<'_>) {
     let cfg = EvalConfig::default();
     for element in ["Fire", "Cold", "Lightning"] {
         let hit_by = format!("HitBy{element}Damage");

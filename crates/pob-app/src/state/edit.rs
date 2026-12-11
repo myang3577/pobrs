@@ -3,7 +3,9 @@
 use std::sync::Arc;
 
 use pob_core::Game;
-use pob_core::build_xml::{BuildDocument, GemSpec, SkillGroup, SkillSet, TreeSpec, Unmodelled};
+use pob_core::build_xml::{
+    BuildDocument, GemSpec, SkillGroup, SkillSet, SkillWeaponSets, TreeSpec, Unmodelled,
+};
 use pob_core::codec::encode_share_code;
 
 use super::AppState;
@@ -245,6 +247,7 @@ impl AppState {
                 main_active_skill: 1,
                 include_in_full_dps: false,
                 group_count: None,
+                weapon_sets: SkillWeaponSets::Both,
                 gems: Vec::new(),
                 unmodelled: Unmodelled::default(),
             });

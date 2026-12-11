@@ -17,8 +17,8 @@ fn armour_is_increased_by_overcapped_resistance() {
     let result = parse_mod("Armour is increased by Overcapped Fire Resistance");
     assert!(result.is_complete());
     let m = &result.mods[0];
-    assert_eq!((m.name.as_str(), m.mod_type), ("Armour", ModType::Inc));
-    assert!(matches!(&m.tags[0], ModTag::PerStat(tag) if tag.stat == "FireResistOverCap"));
+    assert_eq!(m.name, "ArmourIncreasedByOvercappedFireRes");
+    assert_eq!(m.mod_type, ModType::Flag);
 }
 
 #[test]
@@ -54,8 +54,12 @@ fn aura_and_flask_effect_lines() {
 fn oracle_diagnosed_item_and_ascendancy_lines() {
     let overcap_mana = parse_mod("Mana is increased by 50% of Overcapped Lightning Resistance");
     assert!(overcap_mana.is_complete());
-    assert_eq!(overcap_mana.mods[0].name, "Mana");
-    assert_eq!(overcap_mana.mods[0].value.as_number(), Some(0.5));
+    assert_eq!(
+        overcap_mana.mods[0].name,
+        "ManaIncreasedByOvercappedLightningRes"
+    );
+    assert_eq!(overcap_mana.mods[1].name, "Mana");
+    assert_eq!(overcap_mana.mods[1].value.as_number(), Some(0.5));
 
     let skill_aura = parse_mod("Determination has 19% increased Aura Effect");
     assert!(skill_aura.is_complete());
@@ -81,7 +85,7 @@ fn oracle_diagnosed_item_and_ascendancy_lines() {
 
     let rt = parse_mod("Resolute Technique");
     assert!(rt.is_complete());
-    assert!(rt.mods.iter().any(|m| m.name == "CannotBeEvaded"));
+    assert!(rt.mods.iter().any(|m| m.name == "Keystone"));
 }
 
 #[test]
@@ -115,7 +119,13 @@ fn real_build_mod_parser_rules_and_uncapped_res() {
 
     let pt = parse_mod("40% more Attack Damage if Accuracy Rating is higher than Maximum Life");
     assert!(pt.is_complete());
-    assert!(pt.mods.iter().any(|m| m.name == "PreciseTechnique"));
+    for (m, hand) in pt.mods.iter().zip(["MainHand", "OffHand"]) {
+        let tags = [
+            ModTag::condition(&format!("{hand}AccRatingHigherThanMaxLife")),
+            ModTag::condition(&format!("{hand}Attack")),
+        ];
+        assert_eq!((m.name.as_str(), &m.tags[..]), ("Damage", &tags[..]));
+    }
 
     let mb =
         parse_mod("Leftmost 4 Magic Utility Flasks constantly apply their Flask Effects to you");

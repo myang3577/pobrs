@@ -183,10 +183,18 @@ fn convert_threshold(tag: &StatTag) -> Option<ModTag> {
 fn convert_skill_tag(tag: &StatTag) -> Option<ModTag> {
     match tag.tag_type.as_str() {
         "SkillType" => {
-            let name = str_field(tag, "skillType")?;
+            let neg = bool_field(tag, "neg");
+            let Some(name) = str_field(tag, "skillType") else {
+                let names = str_list(tag, "skillTypeList");
+                let skill_types = names.iter().filter_map(|name| skill_type_id(name));
+                return Some(ModTag::SkillTypeList {
+                    skill_types: skill_types.collect(),
+                    neg,
+                });
+            };
             Some(ModTag::SkillType {
                 skill_type: skill_type_id(&name)?,
-                neg: bool_field(tag, "neg"),
+                neg,
             })
         }
         "SkillName" => {
@@ -204,6 +212,9 @@ fn convert_skill_tag(tag: &StatTag) -> Option<ModTag> {
                 include_transfigured: bool_field(tag, "includeTransfigured"),
             }))
         }
+        "SkillId" => Some(ModTag::SkillId {
+            skill_id: str_field(tag, "skillId")?,
+        }),
         "SkillPart" => {
             let mut skill_parts: Vec<u32> = tag
                 .fields
@@ -264,7 +275,13 @@ fn convert_tag(tag: &StatTag) -> Option<ModTag> {
         "PerStat" => convert_per_stat(tag),
         "PercentStat" => convert_percent_stat(tag),
         "StatThreshold" | "MultiplierThreshold" => convert_threshold(tag),
-        "SkillType" | "SkillName" | "SkillPart" => convert_skill_tag(tag),
+        "SkillType" | "SkillName" | "SkillPart" | "SkillId" => convert_skill_tag(tag),
+        "DistanceRamp" => Some(ModTag::DistanceRamp {
+            ramp: serde_json::from_value(tag.fields.get("ramp")?.clone()).ok()?,
+        }),
+        "MeleeProximity" => Some(ModTag::MeleeProximity {
+            max_factor: tag.fields.get("ramp")?.get(0)?.as_f64()?,
+        }),
         _ => None,
     }
 }

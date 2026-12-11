@@ -1,0 +1,97 @@
+//! Skills that disable the weapons of the character (`DisableWeapons`).
+
+use serde_json::json;
+
+use crate::{Gear, Node, Spec, TestResult, constants, data, item};
+
+use crate::calc::fixtures::{START_NODE, SkillSpec, add_skill, eval_main};
+
+/// A buff skill that sets `DisableWeapons`, as Manifested Dancing Dervishes do.
+fn weapon_disabler_bundle()
+-> Result<pob_data_gen::game_data::GameDataBundle, Box<dyn std::error::Error>> {
+    let mut bundle = data()?;
+    add_skill(
+        &mut bundle,
+        &SkillSpec {
+            id: "WeaponDisabler",
+            is_support: false,
+            types: &["Buff", "Spell"],
+            req: &[],
+            add: &[],
+            excl: &[],
+            stat_key: "disable_weapons_stat",
+            vals: [1.0, 1.0],
+            mod_name: "DisableWeapons",
+            mod_type: "FLAG",
+            mod_val: json!(true),
+            kw_flags: 0,
+            tags: json!([{"type": "GlobalEffect", "effectType": "Buff"}]),
+        },
+    )?;
+    Ok(bundle)
+}
+
+#[test]
+fn disable_weapons_buff_switches_attacks_to_the_unarmed_base() -> TestResult {
+    let bundle = weapon_disabler_bundle()?;
+    let consts = constants()?;
+    let gear = [Gear {
+        slot: "Weapon 1",
+        text: item("Rusted Sword", &["Quality: 0", "Physical Damage: 15"]),
+    }];
+    let disabler = "<Skill enabled=\"true\" slot=\"\"><Gem nameSpec=\"WeaponDisabler\" \
+                    level=\"1\" quality=\"0\" enabled=\"true\" count=\"1\"/></Skill>";
+    let eval = |groups: &str| {
+        eval_main(
+            &bundle,
+            &consts,
+            &Spec {
+                gear: &gear,
+                skill: true,
+                groups,
+                ..Spec::default()
+            },
+            &[START_NODE],
+        )
+    };
+    let armed = eval("")?;
+    assert_eq!(armed.stat("PreEffectiveCritChance"), 5.0);
+    // Unarmed attacks have no base critical strike chance and the class unarmed attack rate.
+    let unarmed = eval(disabler)?;
+    assert_eq!(unarmed.stat("PreEffectiveCritChance"), 0.0);
+    assert_eq!(unarmed.stat("Speed"), 1.2);
+    Ok(())
+}
+
+#[test]
+fn disable_weapons_buff_sets_unarmed_and_unencumbered_conditions() -> TestResult {
+    let bundle = weapon_disabler_bundle()?;
+    let consts = constants()?;
+    let disabler = "<Skill enabled=\"true\" slot=\"\"><Gem nameSpec=\"WeaponDisabler\" \
+                    level=\"1\" quality=\"0\" enabled=\"true\" count=\"1\"/></Skill>";
+    let damage = |lines: &'static [&'static str]| {
+        let node = Node(2, "Bare", "notable", lines);
+        eval_main(
+            &bundle,
+            &consts,
+            &Spec {
+                skill: true,
+                groups: disabler,
+                nodes: &[2],
+                ..Spec::default()
+            },
+            &[START_NODE, node],
+        )
+        .map(|out| out.stat("AverageDamage"))
+    };
+    let plain = damage(&[])?;
+    assert_eq!(
+        damage(&["100% increased Damage while Unarmed"])?,
+        plain * 2.0
+    );
+    assert_eq!(
+        damage(&["100% increased Damage while you are Unencumbered"])?,
+        plain * 2.0
+    );
+    Ok(())
+}

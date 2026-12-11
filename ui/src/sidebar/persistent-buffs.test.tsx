@@ -48,6 +48,7 @@ function group(gems: readonly GemView[], patch: Partial<SkillGroupView> = {}): S
     spirit_reservation_active: null,
     spirit_reserved_flat: null,
     spirit_reserved_percent: null,
+    weapon_sets: null,
     ...patch,
   };
 }

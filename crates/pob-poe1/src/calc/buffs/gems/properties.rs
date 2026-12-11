@@ -22,7 +22,7 @@ fn gem_property(
     };
     let has_tag = |word: &str| tags.iter().any(|tag| tag.eq_ignore_ascii_case(word));
     let word_matches = |word: &str| match word {
-        "skill" => !skill.is_support,
+        "skill" | "grants_active_skill" => !skill.is_support,
         "support" => skill.is_support,
         "aoe" => has_tag("area"),
         "non-exceptional" => !has_tag("exceptional"),
@@ -103,11 +103,10 @@ pub(in crate::calc) fn quality_bonus(
 
 #[expect(
     clippy::cast_possible_truncation,
-    clippy::cast_sign_loss,
-    reason = "support level/quality bonuses are small non-negative integers"
+    reason = "support level/quality bonuses are small integers"
 )]
-/// Extra active gem level or quality from linked support `SupportedGemProperty` modifiers.
-pub(in crate::calc) fn support_gem_bonus(db: &dyn ModStore, cfg: &EvalConfig, key: &str) -> u32 {
+/// Added active gem level or quality from linked support `SupportedGemProperty` modifiers.
+pub(in crate::calc) fn support_gem_bonus(db: &dyn ModStore, cfg: &EvalConfig, key: &str) -> i32 {
     let total: f64 = db
         .list(&["SupportedGemProperty"], cfg)
         .iter()
@@ -121,5 +120,5 @@ pub(in crate::calc) fn support_gem_bonus(db: &dyn ModStore, cfg: &EvalConfig, ke
         )
         .filter_map(|e| e.get("value")?.as_number())
         .sum();
-    total.max(0.0).round() as u32
+    total.round() as i32
 }

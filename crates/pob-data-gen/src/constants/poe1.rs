@@ -90,6 +90,12 @@ pub struct Poe1MiscConstants {
     pub energy_shield_recharge_delay: f64,
     /// Base ward recharge delay in seconds.
     pub ward_recharge_delay: f64,
+    /// Base trigger radius of a trap.
+    pub trap_trigger_radius_base: f64,
+    /// Base detonation radius of a mine.
+    pub mine_detonation_radius_base: f64,
+    /// Base radius of the aura of a mine.
+    pub mine_aura_radius_base: f64,
 }
 
 /// Entries of upstream `data.gameConstants` that scale skill damage by level.
@@ -138,6 +144,9 @@ pub struct Poe1MonsterTables {
     /// Hit damage.
     #[serde(rename = "monsterDamageTable")]
     pub damage: MonsterTable,
+    /// Life.
+    #[serde(rename = "monsterLifeTable")]
+    pub life: MonsterTable,
     /// Armour.
     #[serde(rename = "monsterArmourTable")]
     pub armour: MonsterTable,

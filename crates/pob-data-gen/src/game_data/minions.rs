@@ -1,8 +1,23 @@
-//! Minion definitions from upstream `Data/Minions.lua`.
+//! Minion definitions from upstream `Data/Minions.lua` and `Data/Spectres.lua`.
 
 use serde::{Deserialize, Serialize};
 
 use crate::constants::StatModTemplate;
+
+/// Stats of a monster that a player tames as a companion (`PoE` 2).
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct CompanionDef {
+    /// Base fire resistance.
+    pub fire_resist: f64,
+    /// Base cold resistance.
+    pub cold_resist: f64,
+    /// Base lightning resistance.
+    pub lightning_resist: f64,
+    /// Base chaos resistance.
+    pub chaos_resist: f64,
+    /// Reserved Spirit in percent.
+    pub reservation: f64,
+}
 
 /// Base stats of one minion type. Multipliers apply to the monster tables of the minion level.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -34,6 +49,12 @@ pub struct MinionDef {
     pub damage_spread: f64,
     /// Base attack time in seconds.
     pub attack_time: f64,
+    /// Range of the attacks.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub attack_range: Option<f64>,
+    /// Type of the main hand weapon, for example `Bow`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub weapon_type: Option<String>,
     /// True when the base damage does not scale with the attack time.
     pub base_damage_ignores_attack_speed: bool,
     /// Base critical hit chance.
@@ -44,6 +65,12 @@ pub struct MinionDef {
     /// Stat that limits the number of these minions, for example `ActiveSkeletonLimit`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub limit: Option<String>,
+    /// Flat Spirit that the minion reserves as a spectre (`PoE` 2).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub spectre_reservation: Option<f64>,
+    /// Stats of the minion as a companion. `None` in `PoE` 1.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub companion: Option<CompanionDef>,
     /// Granted effect ids of the minion skills.
     pub skill_list: Vec<String>,
     /// Fixed modifiers of the minion.

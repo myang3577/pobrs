@@ -1,8 +1,8 @@
 //! Skill group and gem view types for the desktop UI.
 
 use pob_app::{
-    GroupSpiritReservation, gem_is_persistent_buff, gem_is_support, gem_part_count, gem_skill,
-    gem_spec_color, group_active_skill_options,
+    GroupSpiritReservation, GroupWeaponSets, gem_is_persistent_buff, gem_is_support,
+    gem_part_count, gem_skill, gem_spec_color, group_active_skill_options,
 };
 use pob_core::Game;
 use pob_core::build_xml::{BuildDocument, GemSpec, SkillGroup};
@@ -81,6 +81,9 @@ pub struct SkillGroupView {
     /// Whether this group actively reserves Spirit in the calculation (`PoE` 2 only; `None` for
     /// `PoE` 1 or unevaluated builds).
     pub spirit_reservation_active: Option<bool>,
+    /// Weapon sets of the group (`PoE` 2 only; `None` for `PoE` 1 or when the game data is not
+    /// loaded).
+    pub weapon_sets: Option<GroupWeaponSets>,
     /// Whether an enabled gem of the group grants an aura, herald, banner, stance, guard,
     /// reserving, or Spirit buff skill, from the game data. It does not depend on
     /// [`Self::enabled`], so a disabled buff group stays listed as a buff. `false` when the game
@@ -114,6 +117,7 @@ fn skill_group_view(
     group: &SkillGroup,
     data: Option<&GameDataBundle>,
     spirit: Option<&GroupSpiritReservation>,
+    weapon_sets: Option<GroupWeaponSets>,
 ) -> SkillGroupView {
     let (spirit_reserved_flat, spirit_reserved_percent, spirit_reservation_active) =
         if game == Game::Poe2 {
@@ -144,6 +148,7 @@ fn skill_group_view(
         spirit_reserved_flat,
         spirit_reserved_percent,
         spirit_reservation_active,
+        weapon_sets,
         is_persistent_buff: data.is_some_and(|data| {
             group
                 .gems
@@ -158,6 +163,7 @@ pub(super) fn skills_view(
     doc: &BuildDocument,
     data: Option<&GameDataBundle>,
     spirit: Option<&[GroupSpiritReservation]>,
+    weapon_sets: Option<&[GroupWeaponSets]>,
 ) -> Vec<SkillGroupView> {
     active_by_id(&doc.skill_sets, doc.active_skill_set, |set| set.id).map_or_default(|set| {
         set.groups
@@ -165,7 +171,8 @@ pub(super) fn skills_view(
             .enumerate()
             .map(|(index, group)| {
                 let row = spirit.and_then(|rows| rows.iter().find(|r| r.group_index == index));
-                skill_group_view(doc.game, group, data, row)
+                let sets = weapon_sets.and_then(|rows| rows.get(index).copied());
+                skill_group_view(doc.game, group, data, row, sets)
             })
             .collect()
     })

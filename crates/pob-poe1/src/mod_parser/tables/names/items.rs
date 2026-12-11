@@ -1,0 +1,142 @@
+//! Flasks, tinctures, and other names.
+
+use super::{NameEntry, name};
+
+pub(super) static ITEMS_NAMES: &[NameEntry] = &[
+    // Misc modifiers
+    name("movement speed", &["MovementSpeed"]),
+    name(
+        "attack, cast and movement speed",
+        &["Speed", "MovementSpeed"],
+    ),
+    name("action speed", &["ActionSpeed"]),
+    name("light radius", &["LightRadius"]),
+    name("rarity of items found", &["LootRarity"]),
+    name("item rarity", &["LootRarity"]),
+    name("rarity of items dropped", &["LootRarity"]),
+    name("quantity of items found", &["LootQuantity"]),
+    name("quantity of items dropped", &["LootQuantity"]),
+    name("item quantity", &["LootQuantity"]),
+    name("strength requirement", &["StrRequirement"]),
+    name("dexterity requirement", &["DexRequirement"]),
+    name("intelligence requirement", &["IntRequirement"]),
+    name("omni requirement", &["OmniRequirement"]),
+    name(
+        "strength and intelligence requirement",
+        &["StrRequirement", "IntRequirement"],
+    ),
+    name(
+        "attribute requirements",
+        &["StrRequirement", "DexRequirement", "IntRequirement"],
+    ),
+    name("effect of socketed jewels", &["SocketedJewelEffect"]),
+    name("effect of socketed abyss jewels", &["SocketedJewelEffect"]),
+    name("to inflict fire exposure on hit", &["FireExposureChance"]),
+    name("to apply fire exposure on hit", &["FireExposureChance"]),
+    name("to inflict cold exposure on hit", &["ColdExposureChance"]),
+    name("to apply cold exposure on hit", &["ColdExposureChance"]),
+    name(
+        "to inflict lightning exposure on hit",
+        &["LightningExposureChance"],
+    ),
+    name(
+        "to apply lightning exposure on hit",
+        &["LightningExposureChance"],
+    ),
+    name(
+        "to ignore enemy physical damage reduction",
+        &["ChanceToIgnoreEnemyPhysicalDamageReduction"],
+    ),
+    // Flask and Tincture modifiers
+    name("effect", &["LocalEffect"]),
+    name("effect of flasks", &["FlaskEffect"]),
+    name("effect of iron flasks", &["IronFlaskEffect"]),
+    name("effect of tinctures", &["TinctureEffect"]),
+    name("amount recovered", &["FlaskRecovery"]),
+    name("life recovered", &["FlaskRecovery"]),
+    name("life recovery from flasks used", &["FlaskLifeRecovery"]),
+    name("recovery", &["FlaskLifeRecoveryLowLife"]),
+    name("mana recovered", &["FlaskRecovery"]),
+    name("life recovery from flasks", &["FlaskLifeRecovery"]),
+    name("mana recovery from flasks", &["FlaskManaRecovery"]),
+    name(
+        "life and mana recovery from flasks",
+        &["FlaskLifeRecovery", "FlaskManaRecovery"],
+    ),
+    name("flask effect duration", &["FlaskDuration"]),
+    name("recovery speed", &["FlaskRecoveryRate"]),
+    name("recovery rate", &["FlaskRecoveryRate"]),
+    name("flask recovery rate", &["FlaskRecoveryRate"]),
+    name("flask recovery speed", &["FlaskRecoveryRate"]),
+    name("flask life recovery rate", &["FlaskLifeRecoveryRate"]),
+    name("flask mana recovery rate", &["FlaskManaRecoveryRate"]),
+    name("extra charges", &["FlaskCharges"]),
+    name("maximum charges", &["FlaskCharges"]),
+    name("charges used", &["FlaskChargesUsed"]),
+    name("charges per use", &["FlaskChargesUsed"]),
+    name("flask charges used", &["FlaskChargesUsed"]),
+    name("flask charges gained", &["FlaskChargesGained"]),
+    name("charge recovery", &["FlaskChargeRecovery"]),
+    name(
+        "for flasks you use to not consume charges",
+        &["FlaskChanceNotConsumeCharges"],
+    ),
+    name(
+        "for tinctures to not inflict mana burn",
+        &["TincturesNotInflictManaBurn"],
+    ),
+    name("mana burn rate", &["TinctureManaBurnRate"]),
+    name("impales you inflict last", &["ImpaleStacksMax"]),
+    // Buffs
+    name("adrenaline", &["Condition:Adrenaline"]),
+    name("elusive", &["Condition:CanBeElusive"]),
+    name("onslaught", &["Condition:Onslaught"]),
+    name("rampage", &["Condition:Rampage"]),
+    name("soul eater", &["Condition:CanHaveSoulEater"]),
+    name("phasing", &["Condition:Phasing"]),
+    name("arcane surge", &["Condition:ArcaneSurge"]),
+    name(
+        "unholy might",
+        &["Condition:UnholyMight", "Condition:CanWither"],
+    ),
+    name("chaotic might", &["Condition:ChaoticMight"]),
+    name(
+        "lesser brutal shrine buff",
+        &["Condition:LesserBrutalShrine"],
+    ),
+    name(
+        "lesser massive shrine buff",
+        &["Condition:LesserMassiveShrine"],
+    ),
+    name(
+        "acceleration shrine buff",
+        &["Condition:AccelerationShrine"],
+    ),
+    name("brutal shrine buff", &["Condition:BrutalShrine"]),
+    name("diamond shrine buff", &["Condition:DiamondShrine"]),
+    name("echoing shrine buff", &["Condition:EchoingShrine"]),
+    name("gloom shrine buff", &["Condition:GloomShrine"]),
+    name(
+        "greater freezing shrine buff",
+        &["Condition:GreaterFreezingShrine"],
+    ),
+    name(
+        "greater shocking shrine buff",
+        &["Condition:GreaterShockingShrine"],
+    ),
+    name(
+        "greater skeletal shrine buff",
+        &["Condition:GreaterSkeletalShrine"],
+    ),
+    name(
+        "impenetrable shrine buff",
+        &["Condition:ImpenetrableShrine"],
+    ),
+    name("massive shrine buff", &["Condition:MassiveShrine"]),
+    name(
+        "replenishing shrine buff",
+        &["Condition:ReplenishingShrine"],
+    ),
+    name("resistance shrine buff", &["Condition:ResistanceShrine"]),
+    name("resonating shrine buff", &["Condition:ResonatingShrine"]),
+];

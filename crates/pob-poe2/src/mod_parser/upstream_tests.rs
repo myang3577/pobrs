@@ -7,7 +7,7 @@ use pob_core::mod_db::{Mod, ModTag, ModValue};
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
 
-use super::parse_mod;
+use super::{parse_mod, parse_uncached};
 use crate::calc::skill_type_id;
 
 #[derive(Deserialize)]
@@ -179,5 +179,19 @@ fn sample_lines_parse_as_upstream() -> Result<(), serde_json::Error> {
         }
     }
     assert!(failures.is_empty(), "{}", failures.join("\n"));
+    Ok(())
+}
+
+#[test]
+fn a_character_of_several_bytes_at_any_position_does_not_panic() -> Result<(), serde_json::Error> {
+    let samples: Vec<Sample> = serde_json::from_str(include_str!("upstream_sample.json"))?;
+    for Sample { line, .. } in samples {
+        for (at, next) in line.char_indices() {
+            let (head, tail) = line.split_at(at);
+            let _ = parse_uncached(&format!("{head}•{tail}"));
+            let _ = parse_uncached(&format!("{head}é{}", &tail[next.len_utf8()..]));
+        }
+        let _ = parse_uncached(&format!("{line}•"));
+    }
     Ok(())
 }

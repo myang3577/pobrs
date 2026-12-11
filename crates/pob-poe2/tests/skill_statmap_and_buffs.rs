@@ -3,10 +3,8 @@
 
 use std::collections::BTreeMap;
 
-use pob_core::Game;
 use pob_core::build_xml::{
-    BuildDocument, BuildMeta, ConfigInput, ConfigSet, GemSpec, SkillGroup, SkillSet, TreeSpec,
-    Unmodelled,
+    BuildDocument, ConfigInput, ConfigSet, GemSpec, SkillGroup, SkillSet, Unmodelled,
 };
 use pob_data_gen::constants::{SkillStatMapping, StatModTemplate};
 use pob_data_gen::game_data::{
@@ -92,28 +90,19 @@ fn make_skill(
         name: name.to_owned(),
         is_support,
         cast_time: (!is_support).then_some(1.0),
-        base_effectiveness: None,
-        incremental_effectiveness: None,
-        damage_effectiveness: None,
         skill_types: skill_types.iter().map(|s| (*s).to_owned()).collect(),
         require_skill_types: require_skill_types
             .iter()
             .map(|s| (*s).to_owned())
             .collect(),
-        add_skill_types: Vec::new(),
-        exclude_skill_types: Vec::new(),
         levels: vec![SkillLevelDef {
             level: 1,
             level_requirement: 1,
             ..SkillLevelDef::default()
         }],
         quality_stats,
-        alt_quality_stats: Vec::new(),
         stat_sets,
-        base_mods: Vec::new(),
-        plus_version_of: None,
-        part_count: 0,
-        minion_list: Vec::new(),
+        ..SkillDef::default()
     }
 }
 
@@ -289,7 +278,10 @@ fn attack_strike_skill() -> SkillDef {
         &["Attack", "Melee"],
         &[],
         Vec::new(),
-        vec![plain_stat_set(None, Vec::new(), BTreeMap::new())],
+        vec![StatSetDef {
+            base_flags: vec!["attack".to_owned(), "melee".to_owned()],
+            ..plain_stat_set(None, Vec::new(), BTreeMap::new())
+        }],
     )
 }
 
@@ -340,6 +332,7 @@ fn gem_entry(skill_id: &str, quality: u32) -> GemSpec {
 
 fn skill_group(skill_id: &str, quality: u32) -> SkillGroup {
     SkillGroup {
+        weapon_sets: pob_core::build_xml::SkillWeaponSets::Both,
         slot: None,
         enabled: true,
         label: None,
@@ -366,50 +359,25 @@ fn run(groups: Vec<SkillGroup>, inputs: Vec<ConfigInput>) -> Result<CalcOutput, 
     ];
     all_inputs.extend(inputs);
 
-    let doc = BuildDocument {
-        game: Game::Poe2,
-        meta: BuildMeta {
-            level: 1,
-            target_version: None,
-            class_name: Some("Sorceress".to_owned()),
-            ascend_class_name: None,
-            main_socket_group: 1,
-            bandit: None,
-            pantheon_major_god: None,
-            pantheon_minor_god: None,
-            character_level_auto_mode: false,
-            view_mode: None,
-            player_stats: BTreeMap::new(),
-            unmodelled: Unmodelled::default(),
-        },
-        active_spec: 1,
-        specs: vec![TreeSpec {
-            class_id: Some(7),
-            nodes: vec![1],
-            ..TreeSpec::default()
-        }],
-        active_skill_set: 1,
-        skill_sets: vec![SkillSet {
-            id: 1,
-            title: None,
-            groups,
-            unmodelled: Unmodelled::default(),
-        }],
-        items: Vec::new(),
-        active_item_set: 1,
-        item_sets: Vec::new(),
-        active_config_set: 1,
-        config_sets: vec![ConfigSet {
-            id: 1,
-            title: None,
-            inputs: all_inputs,
-            placeholders: Vec::new(),
-            custom_modifier_blocks: Vec::new(),
-            unmodelled: Unmodelled::default(),
-        }],
-        notes: None,
+    let mut doc = BuildDocument::parse(
+        r#"<PathOfBuilding2><Build level="1" className="Sorceress"/>
+            <Tree activeSpec="1"><Spec classId="7" nodes="1"/></Tree></PathOfBuilding2>"#,
+    )
+    .map_err(|e| e.to_string())?;
+    doc.skill_sets = vec![SkillSet {
+        id: 1,
+        title: None,
+        groups,
         unmodelled: Unmodelled::default(),
-    };
+    }];
+    doc.config_sets = vec![ConfigSet {
+        id: 1,
+        title: None,
+        inputs: all_inputs,
+        placeholders: Vec::new(),
+        custom_modifier_blocks: Vec::new(),
+        unmodelled: Unmodelled::default(),
+    }];
 
     Ok(calculate_build(&doc, &tree, &game_data()?, &constants).output)
 }

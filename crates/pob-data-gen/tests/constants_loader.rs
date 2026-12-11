@@ -153,6 +153,34 @@ fn skill_stat_mapping_holds_mod_templates() -> TestResult {
 }
 
 #[test]
+fn skill_type_tags_need_a_skill_type() -> TestResult {
+    let load = |fields: &Value| {
+        let mut tag = fields.clone();
+        tag["type"] = json!("SkillType");
+        mapping(json!({
+            "mods": [{"name": "Damage", "mod_type": "INC", "value": null, "flags": 0,
+                      "keyword_flags": 0, "tags": [tag]}],
+            "groups": [], "div": null, "mult": null, "value": null, "base": null,
+            "skill_flag": null
+        }))
+    };
+    load(&json!({"skillType": "Spell"}))?;
+    load(&json!({"skillTypeList": ["Spell", "RangedAttack"], "neg": true}))?;
+    for malformed in [
+        json!({"neg": true}),
+        json!({"skillType": ""}),
+        json!({"skillType": 2}),
+        json!({"skillTypeList": []}),
+        json!({"skillTypeList": ["Spell", null]}),
+    ] {
+        let message = load(&malformed).err().map_or_default(|e| e.to_string());
+        let expected = format!("a SkillType tag has no valid skill type: {malformed}");
+        assert!(message.contains(&expected), "{malformed}: {message}");
+    }
+    Ok(())
+}
+
+#[test]
 fn skill_stat_groups_and_scalars() -> TestResult {
     let grouped = mapping(json!({
         "mods": [{"name": "Condition:AncestrallyBoosted", "mod_type": "FLAG", "value": true,

@@ -126,6 +126,7 @@ pub(super) fn seed(db: &mut ModDB<'_>, attributes: [u32; 3], level: u32, config:
         None,
     );
     seed_dual_wield(db);
+    seed_malignant_madness(db);
     db.add_mod(
         moving_enemy_bleed_damage()
             .with_tag(ModTag::not_condition("NoExtraBleedDamageToMovingEnemy")),
@@ -140,6 +141,17 @@ pub(super) fn seed(db: &mut ModDB<'_>, attributes: [u32; 3], level: u32, config:
             .with_source(SOURCE)
             .with_tag(ModTag::not_condition("PrideMaxEffect")),
     );
+}
+
+/// Malignant Madness of the character (`CalcSetup.lua:86`).
+fn seed_malignant_madness(db: &mut ModDB<'_>) {
+    for (name, mod_type) in [("Damage", ModType::More), ("ActionSpeed", ModType::Inc)] {
+        db.add_mod(
+            Mod::number(name, mod_type, -10.0)
+                .with_source(SOURCE)
+                .with_tag(ModTag::condition("MalignantMadness")),
+        );
+    }
 }
 
 /// Bleeding deals more damage to a moving enemy (`CalcSetup.lua`, `CalcPerform.lua:1233`).
@@ -202,7 +214,10 @@ fn seed_charges(db: &mut ModDB<'_>) {
     add(db, "MaximumRage", ModType::Base, 30.0, None);
     add(db, "MaximumFortification", ModType::Base, 20.0, None);
     add(db, "Multiplier:IntensityLimit", ModType::Base, 3.0, None);
+    add(db, "TrapThrowingTime", ModType::Base, 0.6, None);
+    add(db, "TrapThrowCount", ModType::Base, 1.0, None);
     add(db, "MineLayingTime", ModType::Base, 0.3, None);
+    add(db, "WarcryCastTime", ModType::Base, 0.8, None);
     add(db, "MineThrowCount", ModType::Base, 1.0, None);
     add(db, "TotemPlacementTime", ModType::Base, 0.6, None);
     add(db, "BallistaPlacementTime", ModType::Base, 0.5, None);

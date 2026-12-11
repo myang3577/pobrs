@@ -15,6 +15,15 @@ fn projectile_base(db: &ModDB<'_>, cfg: &EvalConfig) -> f64 {
         + db.sum(ModType::Base, &["SurpassingProjectileChance"], cfg) / 100.0
 }
 
+/// Number of projectiles of a skill (`output.ProjectileCount`).
+pub(super) fn projectile_count(db: &ModDB<'_>, cfg: &EvalConfig) -> f64 {
+    if db.flag(&["NoAdditionalProjectiles"], cfg) {
+        1.0
+    } else {
+        projectile_base(db, cfg) * db.more(&["ProjectileCount"], cfg)
+    }
+}
+
 pub(super) fn record_projectile_and_chaining(inp: &ExtraOffenceInput<'_>, out: &mut CalcOutput) {
     let is_proj = inp.setup.skill_flags.contains("projectile");
     let is_chain =
@@ -61,12 +70,7 @@ fn record_chaining(inp: &ExtraOffenceInput<'_>, is_proj: bool, out: &mut CalcOut
 fn record_projectile_counts(inp: &ExtraOffenceInput<'_>, out: &mut CalcOutput) {
     let db = inp.db;
     let cfg = &inp.passes[0].cfg;
-    let proj_count = if db.flag(&["NoAdditionalProjectiles"], cfg) {
-        1.0
-    } else {
-        projectile_base(db, cfg) * db.more(&["ProjectileCount"], cfg)
-    };
-    out.set("ProjectileCount", proj_count);
+    out.set("ProjectileCount", projectile_count(db, cfg));
     out.set(
         "ProjectileSpeedMod",
         mod_mult_full(db, cfg, &["ProjectileSpeed"]),

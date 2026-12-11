@@ -154,6 +154,40 @@ pub(super) fn enemy_resistance(env: &Env<'_>, cfg: &EvalConfig, kind: &str) -> f
         .resist_with(kind, floor, fixed, enemy_resist_modifiers(env, cfg, kind))
 }
 
+/// Damage type whose resistance applies to a hit of type `kind`, and that resistance. Some skills
+/// use the highest or the lowest resistance of the enemy (`CalcOffence.lua`, "Find the lowest
+/// resist of all the elements").
+fn resisted_by<'k>(
+    env: &Env<'_>,
+    db: &dyn ModStore,
+    cfg: &EvalConfig,
+    kind: &'k str,
+) -> (&'k str, f64) {
+    let own = (kind, enemy_resistance(env, cfg, kind));
+    let chaos = kind == "Chaos";
+    let highest = chaos && db.flag(&["ChaosDamageUsesHighestResistance"], cfg);
+    let lowest = if chaos {
+        db.flag(&["ChaosDamageUsesLowestResistance"], cfg)
+    } else {
+        db.flag(&["ElementalDamageUsesLowestResistance"], cfg)
+    };
+    if !highest && !lowest {
+        return own;
+    }
+    ELEMENTAL
+        .into_iter()
+        .filter(|element| *element != kind && resist_use(db, cfg, element) > 0.0)
+        .map(|element| (element, enemy_resistance(env, cfg, element)))
+        .fold(own, |best, next| {
+            let better = if highest {
+                best.1 < next.1
+            } else {
+                best.1 > next.1
+            };
+            if better { next } else { best }
+        })
+}
+
 /// Damage multiplier of the enemy defences for a hit of `average` damage of one type.
 pub(super) fn multiplier(
     env: &Env<'_>,
@@ -167,7 +201,7 @@ pub(super) fn multiplier(
             * env.enemy.damage_taken_mult
             * damage_taken(env, cfg, kind);
     }
-    let resist = enemy_resistance(env, cfg, kind);
+    let (element, resist) = resisted_by(env, db, cfg, kind);
     let invert_chance = if ELEMENTAL.contains(&kind) {
         db.sum(
             ModType::Base,
@@ -189,7 +223,7 @@ pub(super) fn multiplier(
     } else {
         -resist
     };
-    let pen = penetration(db, cfg, kind);
+    let pen = penetration(db, cfg, element);
     let use_res = resist_use(db, cfg, kind);
     let effective = if ELEMENTAL.contains(&kind) && db.flag(&["CannotElePenIgnore"], cfg) {
         if invert_chance > 0.0 {
