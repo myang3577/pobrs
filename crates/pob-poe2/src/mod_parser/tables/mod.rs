@@ -10,6 +10,8 @@ mod words;
 
 use std::sync::LazyLock;
 
+use pob_core::mod_parser::words as shared_words;
+
 use super::scan::{Captures, Keys, Table};
 use super::scope::Scope;
 use forms::Form;
@@ -20,7 +22,7 @@ pub(super) type Phrase = fn(&Captures) -> Scope;
 
 /// Modifier forms (`formList` upstream).
 pub(super) static FORMS: LazyLock<Table<Form>> =
-    LazyLock::new(|| Table::new(Keys::Patterns, &[forms::FORMS]));
+    LazyLock::new(|| Table::new(Keys::Patterns, &[&forms::all()]));
 
 /// Modifier names (`modNameList` upstream).
 pub(super) static NAMES: LazyLock<Table<Phrase>> = LazyLock::new(|| {
@@ -65,11 +67,11 @@ pub(super) static CONDITIONS: LazyLock<Table<Phrase>> = LazyLock::new(|| {
 
 /// Text after the modifier name that changes the name (`suffixTypes` upstream).
 pub(super) static SUFFIXES: LazyLock<Table<&'static str>> =
-    LazyLock::new(|| Table::new(Keys::Plain, &[words::SUFFIXES]));
+    LazyLock::new(|| Table::new(Keys::Plain, &[shared_words::SUFFIXES, words::SUFFIXES]));
 
 /// Names of penetration modifiers (`penTypes` upstream).
 pub(super) static PENETRATION: LazyLock<Table<&'static str>> =
-    LazyLock::new(|| Table::new(Keys::Plain, &[words::PENETRATION]));
+    LazyLock::new(|| Table::new(Keys::Plain, &[shared_words::PENETRATION]));
 
 /// Names of the modifiers of `FLAG` forms (`flagTypes` upstream).
 pub(super) static FLAG_TYPES: LazyLock<Table<&'static str>> =

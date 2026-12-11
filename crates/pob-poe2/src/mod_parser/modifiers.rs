@@ -3,31 +3,7 @@
 use std::collections::BTreeMap;
 
 use pob_core::mod_db::{Mod, ModTag, ModType, ModValue};
-
-pub(super) fn base(name: &str, value: f64) -> Mod {
-    Mod::number(name, ModType::Base, value)
-}
-
-pub(super) fn inc(name: &str, value: f64) -> Mod {
-    Mod::number(name, ModType::Inc, value)
-}
-
-pub(super) fn more(name: &str, value: f64) -> Mod {
-    Mod::number(name, ModType::More, value)
-}
-
-/// A modifier that replaces the value of `name`.
-pub(super) fn set(name: &str, value: f64) -> Mod {
-    Mod::number(name, ModType::Override, value)
-}
-
-pub(super) fn max(name: &str, value: f64) -> Mod {
-    Mod::number(name, ModType::Max, value)
-}
-
-pub(super) fn flag(name: &str) -> Mod {
-    Mod::flag(name)
-}
+pub(super) use pob_core::mod_parser::modifiers::{base, flag, inc, max, more, over as set};
 
 pub(super) fn list(name: &str, value: ModValue) -> Mod {
     Mod::new(name, ModType::List, value)

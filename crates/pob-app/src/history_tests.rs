@@ -21,7 +21,7 @@ fn undoes_and_redoes_several_edits() -> TestResult {
     assert!(!state.can_undo() && !state.can_redo());
 
     state.toggle_passive_node(2, 0)?;
-    state.set_build_header(40, "Sorceress", None, None)?;
+    state.set_build_header(Some(40), "Sorceress", None, None)?;
     state.update_notes("note".to_owned())?;
     assert!(state.can_undo());
 
@@ -68,7 +68,7 @@ fn a_failed_edit_keeps_build_and_history() -> TestResult {
     assert!(state.can_redo());
 
     assert!(state.allocate_passive_nodes(&[1, 99], 0).is_err());
-    assert!(state.set_build_header(5, "", None, None).is_err());
+    assert!(state.set_build_header(Some(5), "", None, None).is_err());
     assert!(state.toggle_skill_group(3).is_err());
     assert!(state.set_config_number("x".to_owned(), f64::NAN).is_err());
     assert_eq!(nodes(&state)?, vec![1]);
@@ -154,7 +154,7 @@ fn an_edit_that_changes_nothing_is_not_recorded() -> TestResult {
     let mut state = state_with(BUILD)?;
     state.allocate_passive_nodes(&[1], 0)?;
     state.allocate_passive_nodes(&[], 0)?;
-    state.set_build_header(10, "Sorceress", None, None)?;
+    state.set_build_header(Some(10), "Sorceress", None, None)?;
     assert!(!state.can_undo());
 
     state.toggle_passive_node(2, 0)?;

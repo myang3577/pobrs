@@ -20,6 +20,7 @@ describe("item craft and unique ranking validators and Tauri IPC", () => {
   it("validates ItemCraftState and UniqueRankingResult payloads", () => {
     const craft = {
       anoint: "Beef",
+      base_lines: [],
       base_name: "Steel Ring",
       can_anoint: false,
       can_catalyst: true,
@@ -47,6 +48,7 @@ describe("item craft and unique ranking validators and Tauri IPC", () => {
       baseline_value: 4000,
       entries: [
         {
+          base_lines: [],
           base_name: "Leather Belt",
           delta: 80,
           item_type: "Belt",

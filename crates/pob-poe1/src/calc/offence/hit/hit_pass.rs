@@ -160,17 +160,6 @@ pub(in crate::calc::offence) fn hit_pass(
     out.set("Time", time);
     timing::totems::apply_fire_once(skill, db, cfg, cast_rate, out);
     costs::calculate(skill, db, cfg, out);
-    // Cost-based added damage (`PercentStat` on `LifeCost`) and Manaforged Arrows (`ManaCost`)
-    // read these from the skill store.
-    let life_cost = out.stat("LifeCost");
-    db.state.stats.insert("LifeCost".to_owned(), life_cost);
-    db.state
-        .stats
-        .insert("ManaCost".to_owned(), out.stat("ManaCost"));
-    db.state.stats.insert(
-        "LifeUnreservedAfterCost".to_owned(),
-        out.stat("LifeUnreserved") - life_cost,
-    );
     let shield_protects = env
         .db
         .flag(&["EnergyShieldProtectsMana"], &EvalConfig::default());
@@ -183,6 +172,15 @@ pub(in crate::calc::offence) fn hit_pass(
                 0.0
             },
     );
+    // Added damage that depends on the cost, and Manaforged Arrows, read these.
+    for stat in [
+        "LifeCost",
+        "LifeUnreserved",
+        "ManaCost",
+        "ManaCostPayablePool",
+    ] {
+        db.state.set_stat(stat, out.stat(stat));
+    }
     let trigger = timing::trigger_rate(env, skill, db, cfg, timing.cooldown, out);
     let skill_speed = trigger.unwrap_or(skill_speed);
     if !skill.is_attack() {

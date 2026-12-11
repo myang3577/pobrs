@@ -87,7 +87,8 @@ compiled game data (`src-tauri/resources/data/`), and never merge a pull request
    `CalcDefence.lua`, `CalcActiveSkill.lua`, `ModParser.lua`, `Item.lua`, `PassiveSpec.lua`,
    `DataLegionLookUpTableHelper.lua`, `DataAbyssJewelLookUpTableHelper.lua`).
 2. Port mechanic, formula, or parser updates into `crates/pob-poe1`, `crates/pob-poe2`, or
-   `crates/pob-core` (only for game-neutral primitives).
+   `crates/pob-core` (only for game-neutral primitives). Add new PoE 1 active skill gems to
+   `crates/pob-poe1/src/mod_parser/skills.txt`.
 3. Add domain-named regression tests (`offence/`, `defence/`, `skills/`, `jewels/`, `mod_parser/`)
    covering each changed rule.
 4. Parity only verifies mechanics that a corpus build or an effect matrix case uses. For each changed

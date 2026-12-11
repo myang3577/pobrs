@@ -262,6 +262,7 @@ function skillArt(manifest: GameAssetManifest, input: NodeArtInput): NodeArt {
   const activity = input.allocated ? "Active" : "Inactive";
   return {
     clipIcon: true,
+    effect: refIn(manifest, "tattooActiveEffect", node.active_effect_image),
     frame: skillFrame(manifest, input),
     icon: refIn(manifest, `${node.kind}${activity}`, node.icon),
   };

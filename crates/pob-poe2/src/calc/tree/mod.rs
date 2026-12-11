@@ -1,6 +1,7 @@
 //! Passive tree allocation (`PassiveSpec.lua` upstream).
 
 mod annotations;
+mod class;
 mod geometry;
 mod radius;
 mod timeless;
@@ -14,6 +15,7 @@ use pob_data_gen::game_data::GameDataBundle;
 use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeNode};
 
 pub use annotations::passive_tree_annotations;
+pub use class::spec_class;
 use radius::RadiusJewels;
 pub(super) use radius::RadiusLine;
 use timeless::over_limit_sockets;
@@ -89,7 +91,7 @@ pub(super) fn apply_tree(
     }
     for (socket, item_id) in &spec.sockets {
         if active_sockets.contains(socket) {
-            apply_jewel(env, doc, *item_id);
+            apply_jewel(env, doc, data, *item_id);
         }
     }
 }

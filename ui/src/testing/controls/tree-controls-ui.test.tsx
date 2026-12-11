@@ -182,6 +182,7 @@ describe("tree annotations", () => {
         tree: TREE,
         treeAnnotations: {
           anointed_nodes: [{ name: "Node 2", node_id: 2, source: "Glyph Charm" }],
+          class_start_paths: [],
           jewel_radii: [],
           timeless_nodes: [],
         },
@@ -197,6 +198,7 @@ describe("tree annotations", () => {
     expect(build.evaluated).toBe(true);
     expect(build.tree_annotations).toStrictEqual({
       anointed_nodes: [],
+      class_start_paths: [],
       jewel_radii: [],
       timeless_nodes: [],
     });

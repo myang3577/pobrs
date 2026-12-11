@@ -1,6 +1,7 @@
 //! Equipped items: local defences and weapon data, plus global modifiers.
 
 pub(super) mod weapon;
+mod weapon_slots;
 
 use std::collections::HashMap;
 
@@ -14,9 +15,7 @@ use super::buffs::same_mod_params;
 use super::cluster;
 use super::modlib::{self, round};
 use super::setup::slot_mods;
-use crate::item::{
-    DEFAULT_ITEM_AFFIX_QUALITY, ItemBases, ItemRarity, ParsedItem, RangeInput, apply_range,
-};
+use crate::item::{ItemBases, ItemRarity, ParsedItem};
 use crate::mod_parser::{JoinMode, parse_tagged_lines};
 
 /// Defences granted by one armour piece after local modifiers.
@@ -57,8 +56,9 @@ fn active_slots(doc: &BuildDocument) -> &[SlotAssignment] {
 
 /// Items that count towards the calculation, parsed once: the active item set, plus jewels in
 /// allocated tree sockets. Weapons of the inactive weapon set are skipped, and the swap weapons
-/// take the main slot names when the second set is active (`CalcSetup.lua:854-859`). Returns the
-/// slot name, raw item id, and parsed item.
+/// take the main slot names when the second set is active (`CalcSetup.lua:854-859`). An off-hand
+/// item that the main hand does not allow is skipped. Returns the slot name, raw item id, and
+/// parsed item.
 pub(super) fn equipped_parsed(
     doc: &BuildDocument,
     spec: &TreeSpec,
@@ -66,7 +66,7 @@ pub(super) fn equipped_parsed(
     ignore_jewel_limits: bool,
 ) -> Vec<(String, u32, ParsedItem)> {
     let use_second = use_second_weapon_set(doc);
-    let worn = active_slots(doc)
+    let worn: Vec<_> = active_slots(doc)
         .iter()
         .filter(|slot| counts_slot(&slot.name) && slot_in_active_set(Some(&slot.name), use_second))
         .filter_map(|slot| {
@@ -77,11 +77,13 @@ pub(super) fn equipped_parsed(
             };
             let raw = find_item(doc, slot.item_id)?;
             Some((name, raw.id, ParsedItem::from_raw_item(raw, options)))
-        });
+        })
+        .collect();
+    let worn = weapon_slots::without_invalid_off_hand(worn, options);
     let jewels = tree_jewels(doc, spec, options, ignore_jewel_limits)
         .into_iter()
         .map(|(socket, id, parsed)| (format!("Jewel {socket}"), id, parsed));
-    worn.chain(jewels).collect()
+    worn.into_iter().chain(jewels).collect()
 }
 
 fn find_item(doc: &BuildDocument, id: u32) -> Option<&RawItem> {
@@ -168,15 +170,7 @@ fn active_item_entries(item: &ParsedItem) -> Vec<(String, bool)> {
         if line.tags.disabled || !item.mod_line_active(&line.tags) {
             continue;
         }
-        let range = line.tags.range.unwrap_or(DEFAULT_ITEM_AFFIX_QUALITY);
-        let scalar = line.tags.value_scalar.unwrap_or(1.0);
-        let text = apply_range(
-            &line.text,
-            RangeInput::One(range),
-            scalar,
-            line.tags.corrupted_range,
-        );
-        out.push((text, line.tags.unscalable));
+        out.push((item.mod_line_value(line), line.tags.unscalable));
     }
     out
 }
@@ -489,7 +483,7 @@ pub(super) fn process_parsed(
     let mods = slot_mods::keep_slot_number(
         slot,
         base_def.is_some_and(|def| def.weapon.is_some()),
-        slot_mods::fill_socketed_in(slot, item_mods_for(&parsed, &source)),
+        slot_mods::fill_slot(slot, item_mods_for(&parsed, &source)),
     );
     let (local_req, mods): (Vec<_>, Vec<_>) = mods.into_iter().partition(is_local_req);
     let req = item_requirements(&parsed, &local_req);

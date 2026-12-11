@@ -189,30 +189,30 @@ special_lines! {
         ],
         "arc and crackling lance gains added cold damage equal to (%d+)%% of mana cost, if mana cost is not higher than the maximum you could spend" => [
             base("ColdMin", 1.0)
-                .with_tag(percent_stat("ManaCost", c.num(1)).floored())
+                .with_tag(percent_stat("ManaCost", c.num(1)).floor())
                 .with_tag(stat_at_least_stat("ManaCostPayablePool", "ManaCost"))
                 .with_tag(ModTag::skill_name(&["Arc", "Crackling Lance"])),
             base("ColdMax", 1.0)
-                .with_tag(percent_stat("ManaCost", c.num(1)).floored())
+                .with_tag(percent_stat("ManaCost", c.num(1)).floor())
                 .with_tag(stat_at_least_stat("ManaCostPayablePool", "ManaCost"))
                 .with_tag(ModTag::skill_name(&["Arc", "Crackling Lance"])),
         ],
         "forbidden rite and dark pact gains added chaos damage equal to (%d+)%% of mana cost, if mana cost is not higher than the maximum you could spend" => [
             base("ChaosMin", 1.0)
-                .with_tag(percent_stat("ManaCost", c.num(1)).floored())
+                .with_tag(percent_stat("ManaCost", c.num(1)).floor())
                 .with_tag(stat_at_least_stat("ManaCostPayablePool", "ManaCost"))
                 .with_tag(ModTag::skill_name(&["Forbidden Rite", "Dark Bargain"])),
             base("ChaosMax", 1.0)
-                .with_tag(percent_stat("ManaCost", c.num(1)).floored())
+                .with_tag(percent_stat("ManaCost", c.num(1)).floor())
                 .with_tag(stat_at_least_stat("ManaCostPayablePool", "ManaCost"))
                 .with_tag(ModTag::skill_name(&["Forbidden Rite", "Dark Bargain"])),
         ],
         "skills gain added chaos damage equal to (%d+)%% of mana cost, if mana cost is not higher than the maximum you could spend" => [
             base("ChaosMin", 1.0)
-                .with_tag(percent_stat("ManaCost", c.num(1)).floored())
+                .with_tag(percent_stat("ManaCost", c.num(1)).floor())
                 .with_tag(stat_at_least_stat("ManaCostPayablePool", "ManaCost")),
             base("ChaosMax", 1.0)
-                .with_tag(percent_stat("ManaCost", c.num(1)).floored())
+                .with_tag(percent_stat("ManaCost", c.num(1)).floor())
                 .with_tag(stat_at_least_stat("ManaCostPayablePool", "ManaCost")),
         ],
         "herald of thunder's storms hit enemies with (%d+)%% increased frequency" => [
@@ -290,13 +290,13 @@ special_lines! {
         "non%-channelling spells cost an additional (%d+)%% of your maximum life" => [
             base("LifeCostBase", 1.0)
                 .with_keyword_flags(KeywordFlags::SPELL)
-                .with_tag(percent_stat("Life", c.num(1)).floored())
+                .with_tag(percent_stat("Life", c.num(1)).floor())
                 .with_tag(skill_type("Channel").negated()),
         ],
         "attacks cost an additional (%d+)%% of your maximum mana" => [
             base("ManaCostBase", 1.0)
                 .with_keyword_flags(KeywordFlags::ATTACK)
-                .with_tag(percent_stat("Mana", c.num(1)).floored()),
+                .with_tag(percent_stat("Mana", c.num(1)).floor()),
         ],
         "(%d+)%% increased cost of arc and crackling lance" => [
             inc("Cost", c.num(1)).with_tag(ModTag::skill_name(&["Arc", "Crackling Lance"])),

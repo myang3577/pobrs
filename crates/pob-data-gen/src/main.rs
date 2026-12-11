@@ -11,7 +11,7 @@ use pob_core::Game;
 use pob_data_gen::assets::export::{replace_file_atomic, summarize_manifest};
 use pob_data_gen::assets::{ExportAssetsConfig, GameAssetManifest, export_assets};
 use pob_data_gen::constants::{GameConstants, SkillStatMapping};
-use pob_data_gen::game_data::{BaseItemDef, GameDataBundle, parse_mod_runes, parse_uniques_dir};
+use pob_data_gen::game_data::{GameDataBundle, UniqueItemDef, parse_mod_runes};
 use pob_data_gen::tree::{NodeKind, PassiveTreeData};
 use serde_json::json;
 
@@ -206,26 +206,32 @@ fn merge_runes(data_path: &Path, runes_path: &Path) -> Result<(), String> {
     replace_table(data_path, "runes", &parse_mod_runes(&lua)?)
 }
 
-/// The part of a game data file that the uniques refer to. The file is not yet complete.
-#[derive(serde::Deserialize)]
-struct UniqueBases {
-    bases: Vec<BaseItemDef>,
+/// Checks that the text of each unique has its name as the title and its base below it.
+fn check_unique_texts(uniques: &[UniqueItemDef]) -> Result<(), String> {
+    for unique in uniques {
+        let mut header = unique.raw.lines().skip(1);
+        let (title, base) = (header.next(), header.next());
+        if title != Some(unique.name.as_str()) || base != Some(unique.base_name.as_str()) {
+            return Err(format!(
+                "the text of unique '{}' ({}) starts with title {title:?} and base {base:?}",
+                unique.name, unique.base_name
+            ));
+        }
+    }
+    Ok(())
 }
 
-/// Replaces the `uniques` table of a game data file with the uniques of a `Data/Uniques` directory.
+/// Replaces the `uniques` table of a game data file with the uniques of `export_uniques.lua`.
 /// This completes the file, so it then validates the whole file.
-fn merge_uniques(data_path: &Path, uniques_dir: &Path) -> Result<usize, String> {
-    let bytes = fs::read(data_path)
-        .map_err(|err| format!("failed to read {}: {err}", data_path.display()))?;
-    let UniqueBases { bases } = serde_json::from_slice(&bytes)
-        .map_err(|err| format!("invalid bases in {}: {err}", data_path.display()))?;
-    let uniques = parse_uniques_dir(uniques_dir, &bases)?;
+fn merge_uniques(data_path: &Path, uniques_path: &Path) -> Result<usize, String> {
+    let bytes = fs::read(uniques_path)
+        .map_err(|err| format!("failed to read {}: {err}", uniques_path.display()))?;
+    let uniques: Vec<UniqueItemDef> = serde_json::from_slice(&bytes)
+        .map_err(|err| format!("invalid uniques in {}: {err}", uniques_path.display()))?;
     if uniques.is_empty() {
-        return Err(format!(
-            "no unique in {} has a known base",
-            uniques_dir.display()
-        ));
+        return Err(format!("no unique in {}", uniques_path.display()));
     }
+    check_unique_texts(&uniques)?;
     replace_table(data_path, "uniques", &uniques)?;
     GameDataBundle::from_path(data_path)?;
     Ok(uniques.len())
@@ -273,8 +279,8 @@ fn run_cli(args: &[String], out: &mut impl Write) -> Result<(), String> {
         [cmd, data, runes] if cmd == "merge-runes" => {
             merge_runes(Path::new(data), Path::new(runes))
         }
-        [cmd, data, dir] if cmd == "merge-uniques" => {
-            let count = merge_uniques(Path::new(data), Path::new(dir))?;
+        [cmd, data, uniques] if cmd == "merge-uniques" => {
+            let count = merge_uniques(Path::new(data), Path::new(uniques))?;
             write_json(&json!({ "unique_count": count }), out)
         }
         [cmd, game, pob_src, raw_json, out_dir] if cmd == "export-assets" => {
@@ -284,7 +290,7 @@ fn run_cli(args: &[String], out: &mut impl Write) -> Result<(), String> {
             "usage: pob-data-gen inspect-tree <tree.json> | inspect-game-data \
                   <game-data.json> | inspect-constants <constants.json> | inspect-assets \
                   <manifest.json> | merge-runes <game-data.json> <ModRunes.lua> | merge-uniques \
-                  <game-data.json> <uniques-dir> | export-assets <poe1|poe2> <pob-src> \
+                  <game-data.json> <uniques.json> | export-assets <poe1|poe2> <pob-src> \
                   <raw-assets.json> <out-assets-dir>"
                 .to_owned(),
         ),
@@ -327,5 +333,25 @@ mod tests {
         assert!(fs::read_to_string(&target)?.contains("\"uniques\":[]"));
         let _ = fs::remove_dir_all(&dir);
         Ok(())
+    }
+
+    #[test]
+    fn unique_text_must_start_with_its_title_and_base() {
+        let unique = |raw: &str| UniqueItemDef {
+            name: "That Which Was Taken".to_owned(),
+            base_name: "Crimson Jewel".to_owned(),
+            item_type: "Jewel".to_owned(),
+            raw: raw.to_owned(),
+        };
+        let good = unique("Rarity: UNIQUE\nThat Which Was Taken\nCrimson Jewel\nLimited to: 1");
+        let wrong_title =
+            unique("Rarity: UNIQUE\nItem Class: Jewels\nCrimson Jewel\nThat Which Was Taken");
+        let wrong_base = unique("Rarity: UNIQUE\nThat Which Was Taken\nLimited to: 1");
+        assert_eq!(check_unique_texts(std::slice::from_ref(&good)), Ok(()));
+        assert!(
+            check_unique_texts(&[good.clone(), wrong_title])
+                .is_err_and(|error| error.contains("Item Class: Jewels"))
+        );
+        assert!(check_unique_texts(&[good, wrong_base]).is_err());
     }
 }

@@ -7,7 +7,7 @@
 import type { StatMap, TreeGraphView, TreeNodeKind, TreeNodeView } from "../../backend/types";
 import { demoBuild, demoTree } from "../../backend/mock-demo";
 import { describe, expect, it } from "vitest";
-import { mockNodePower } from "../../backend/mock-edits";
+import { mockNodePower } from "../../backend/mock-build/passive";
 import { powerCandidatePaths } from "./power-candidates";
 
 function node(id: number, kind: TreeNodeKind): TreeNodeView {

@@ -203,11 +203,33 @@ function switchLoadout(build: BuildView, selection: LoadoutSelection): BuildView
   return next;
 }
 
+/** Moves a tree spec. The specs have positions as IDs, so their snapshots move with them. */
+function moveTreeSpec(build: BuildView, from: number, to: number): BuildView {
+  const order = build.tree_specs.map((spec) => spec.id);
+  requireSet("tree spec", build.tree_specs, from);
+  requireSet("tree spec", build.tree_specs, to);
+  order.splice(to - 1, 0, ...order.splice(from - 1, 1));
+  const snapshots = getSetSnapshots(build);
+  const moved = order.flatMap((id, index) => {
+    const snapshot = snapshots.tree_spec[id];
+    return snapshot === undefined ? [] : [[index + 1, snapshot] as const];
+  });
+  return commitSetUpdate(build, "tree_spec", {
+    nextActive: order.indexOf(build.active_spec) + 1,
+    nextSets: order.map((id, index) => ({
+      id: index + 1,
+      title: build.tree_specs[id - 1]?.title ?? "",
+    })),
+    snapshots: { ...snapshots, tree_spec: Object.fromEntries(moved) },
+  });
+}
+
 type SetMockCommands = Pick<
   IpcClient,
   | "createSet"
   | "deleteSet"
   | "duplicateSet"
+  | "moveTreeSpec"
   | "renameSet"
   | "setActiveConfigSet"
   | "setActiveItemSet"
@@ -225,6 +247,7 @@ function createSetMockCommands(
       edit((build) => createSet(build, { activate, kind, title })),
     deleteSet: async (kind, setId) => edit((build) => deleteSet(build, kind, setId)),
     duplicateSet: async (input) => edit((build) => duplicateSet(build, input)),
+    moveTreeSpec: async (from, to) => edit((build) => moveTreeSpec(build, from, to)),
     renameSet: async (kind, setId, title) =>
       edit((build) => renameSet(build, { kind, setId, title })),
     setActiveConfigSet: async (setId) =>
@@ -239,9 +262,8 @@ function createSetMockCommands(
   };
 }
 
-export { createSetMockCommands };
-export { diffBuilds } from "./compare";
-export { createTreeToolsMockCommands } from "./tree-tools";
+export { createSet, createSetMockCommands };
+export { diffBuilds, mockCompareTreeSpecs } from "./compare";
 export { createTimelessMockCommands } from "./timeless";
 export { BLANK_SETS, DEMO_SETS } from "./metadata";
 export { attachSetSnapshots, copySetSnapshots, getSetSnapshots } from "./snapshots";

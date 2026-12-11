@@ -4,6 +4,7 @@ use std::collections::{BTreeMap, HashSet};
 
 use pob_core::Game;
 use pob_data_gen::game_data::{AffixSource, AffixType, BaseItemDef, ItemAffixDef};
+use pob_poe2::item::ModLine;
 
 use super::TaggedModLine;
 
@@ -142,6 +143,29 @@ fn ranges_fit(line_ranges: &[(f64, f64)], candidate_ranges: &[(f64, f64)]) -> bo
             .iter()
             .zip(candidate_ranges)
             .all(|(&(lo, hi), &(c_lo, c_hi))| lo >= c_lo - EPS && hi <= c_hi + EPS)
+}
+
+/// Returns the groups of the `candidates` whose lines are all in `lines`.
+pub(super) fn groups_of_lines<'a>(
+    lines: &[ModLine],
+    candidates: &[&'a ItemAffixDef],
+) -> HashSet<&'a str> {
+    let lines: Vec<_> = lines
+        .iter()
+        .map(|line| parse_mod_pattern(&line.line))
+        .collect();
+    candidates
+        .iter()
+        .filter(|affix| {
+            affix.lines.iter().all(|text| {
+                let candidate = parse_mod_pattern(text);
+                lines
+                    .iter()
+                    .any(|line| line_matches(line, &candidate, true))
+            })
+        })
+        .map(|affix| affix_group_key(affix))
+        .collect()
 }
 
 fn line_matches(line: &ParsedPattern, candidate: &ParsedPattern, check_ranges: bool) -> bool {

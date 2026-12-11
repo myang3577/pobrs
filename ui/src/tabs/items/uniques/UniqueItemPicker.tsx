@@ -45,6 +45,7 @@ interface UniqueItemPickerProps extends UniquePickerActions {
 
 function toRankedRows(entries: readonly UniqueRankEntry[], slot: string): readonly UniqueRowData[] {
   return entries.map((entry) => ({
+    base_lines: entry.base_lines,
     base_name: entry.base_name,
     default_slot: slot,
     delta: entry.delta,
@@ -139,7 +140,7 @@ function UniqueItemPicker({
       {uniques.items.length > 0 && rows.length === 0 && !ranking.loading && (
         <p className="muted">No matching uniques.</p>
       )}
-      <CardLayout raw={preview?.raw} diffs={diffs}>
+      <CardLayout raw={preview?.raw} base={preview} diffs={diffs}>
         <ul className="base-item-list" aria-label="Unique items">
           {rows.slice(0, MAX_SHOWN).map((row) => {
             const equipSlot = effectiveUniqueSlot(game, filter.targetSlot, row.default_slot);

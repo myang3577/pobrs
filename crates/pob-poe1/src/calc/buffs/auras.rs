@@ -16,7 +16,9 @@ use super::gems::guardian::Guardian;
 use super::gems::minion_buffs::MinionBuffs;
 use super::gems::{self, GemEffect, GemGroup, GlobalEffectMeta};
 use super::merge_mods;
-use super::reservation::{Reserved, compute_skill_reservation, output_reservation};
+use super::reservation::{
+    Reserved, add_reserved, output_reservation, set_reserved_stats, skill_reservation,
+};
 use crate::calc::modlib::{scale_mod_with, skill_data_flag};
 use crate::calc::output::Poe1CalcOutput;
 use crate::calc::setup::Env;
@@ -274,35 +276,53 @@ pub(in crate::calc) fn skill_disabled(
     db.flag(&["DisableSkill"], cfg) && !(db.flag(&["EnableSkill"], cfg) || curse_application)
 }
 
-/// Buff modifiers and reservation of one active skill.
-fn skill_effects(
+/// Reservation of one active skill.
+fn reserved_by(
     env: &Env<'_>,
     active: &GemEffect<'_>,
     group: &GemGroup<'_>,
     constants: &Poe1Constants,
-    pass: &mut BuffPass,
 ) -> [Reserved; 2] {
+    let (linked, types) = gems::link_supports(&group.supports, active.skill);
+    if !types.contains("HasReservation") {
+        return [Reserved::default(); 2];
+    }
+    let cfg = skill_cfg(active, &types, group.slot.as_deref());
+    let setup = build_skill_buff_setup(env, active, &linked, &types, &cfg, constants);
+    // Disabled skills neither reserve nor grant buffs (`CalcActiveSkill.lua:541`).
+    if skill_disabled(&setup.skill_db, &cfg, group.from_source, &types) {
+        return [Reserved::default(); 2];
+    }
+    skill_reservation(&setup, &types, &cfg)
+}
+
+/// Buff modifiers of one active skill that reserves `reserved`.
+fn skill_effects(
+    env: &Env<'_>,
+    active: &GemEffect<'_>,
+    group: &GemGroup<'_>,
+    reserved: [Reserved; 2],
+    constants: &Poe1Constants,
+    pass: &mut BuffPass,
+) {
     let (supports, slot) = (&group.supports, group.slot.as_deref());
     let (linked, effective_types) = gems::link_supports(supports, active.skill);
     let cfg = skill_cfg(active, &effective_types, slot);
     let mut setup = build_skill_buff_setup(env, active, &linked, &effective_types, &cfg, constants);
-    // Disabled skills neither reserve nor grant buffs (`CalcActiveSkill.lua:541`).
     if skill_disabled(&setup.skill_db, &cfg, group.from_source, &effective_types) {
-        return [Reserved::default(); 2];
+        return;
     }
     if let Some(mines) = setup.active_mine_count {
         pass.active_mine_count = pass.active_mine_count.max(mines);
     }
     let active = setup.active;
     let skill_db = &mut setup.skill_db;
-    let stats = &setup.stats;
     pass.debuffs
         .collect_combustion(&effective_types, &linked, skill_db, &cfg);
     let cannot_affect_self = skill_data_flag(skill_db, &cfg, "auraCannotAffectSelf");
     pass.aura_cannot_affect_self = cannot_affect_self;
     let max_pools = ["Mana", "Life"].map(|k| env.db.state.stats.get(k).copied().unwrap_or(0.0));
-    let skill_reserved =
-        compute_skill_reservation(skill_db, &active, &effective_types, &cfg, stats, max_pools);
+    set_reserved_stats(skill_db, reserved, max_pools);
     pass.skill_meta
         .record(&env.db, &effective_types, skill_db, &cfg);
     ailment_sources::collect(
@@ -359,7 +379,6 @@ fn skill_effects(
         from_source: group.from_source,
     };
     pass.curses.finish_skill(env, &source);
-    skill_reserved
 }
 
 /// Applies the buffs of enabled groups and returns the computed pool reservations.
@@ -369,8 +388,6 @@ pub(in crate::calc) fn apply(
     constants: &Poe1Constants,
     out: &mut Poe1CalcOutput,
 ) -> [Reserved; 2] {
-    let mut totals = [Reserved::default(); 2];
-    let mut pass = BuffPass::new(env);
     let active_heralds: BTreeSet<&str> = groups
         .iter()
         .flat_map(|g| g.actives.iter().map(move |a| (a, g)))
@@ -394,15 +411,20 @@ pub(in crate::calc) fn apply(
     if let Some(guardian) = &guardian {
         guardian.apply_enemy_modifiers(env);
     }
-    for group in groups {
-        for active in &group.actives {
-            let reserved = skill_effects(env, active, group, constants, &mut pass);
-            for (total, add) in totals.iter_mut().zip(reserved) {
-                total.flat += add.flat;
-                total.percent += add.percent;
-                total.uncancellable_percent += add.uncancellable_percent;
-            }
-        }
+    let skills: Vec<_> = groups
+        .iter()
+        .flat_map(|group| group.actives.iter().map(move |active| (group, active)))
+        .collect();
+    // Buffs depend on conditions that the reservation sets (`CalcPerform.lua:2181`).
+    let reserved: Vec<_> = skills
+        .iter()
+        .map(|(group, active)| reserved_by(env, active, group, constants))
+        .collect();
+    let totals = reserved.iter().fold(Default::default(), add_reserved);
+    output_reservation(env, totals, out);
+    let mut pass = BuffPass::new(env);
+    for ((group, active), reserved) in skills.into_iter().zip(reserved) {
+        skill_effects(env, active, group, reserved, constants, &mut pass);
     }
     commit_buff_pass(env, pass, out);
     super::apply_extra_auras(env);
@@ -410,8 +432,6 @@ pub(in crate::calc) fn apply(
         guardian.apply_extra_auras(env);
     }
     super::named::apply_named_buffs(env, out);
-    super::apply_exposures(env);
-    output_reservation(env, totals, out);
     totals
 }
 

@@ -8,11 +8,10 @@ import type {
   AffixSource,
   AffixType,
   ApplyAffixRequest,
-  Game,
   ItemAffixPool,
   ItemCraftState,
 } from "../../../../../backend/types";
-import { affixCraftLockReason, useAffixPool } from "./use-affix-pool";
+import { affixCraftLockReason, canFracture, useAffixPool } from "./use-affix-pool";
 import { AffixFilterBar } from "./AffixFilterBar";
 import { AffixGroupRow } from "./AffixGroupRow";
 import { AffixPoolSummary } from "./AffixPoolSummary";
@@ -20,7 +19,6 @@ import type { JSX } from "react";
 import { useState } from "react";
 
 interface AffixPickerProps {
-  readonly game: Game;
   readonly loaded: boolean;
   readonly buildRevision: number;
   readonly itemId: number;
@@ -30,6 +28,10 @@ interface AffixPickerProps {
   readonly onOpenChange?: ((open: boolean) => void) | undefined;
   readonly availableItemAffixes: (itemId: number, query?: AffixQuery) => Promise<ItemAffixPool>;
   readonly onApplyAffix: (itemId: number, request: ApplyAffixRequest) => Promise<boolean>;
+}
+
+function isSlotAffix(affixType: AffixType): boolean {
+  return affixType === "prefix" || affixType === "suffix";
 }
 
 function isAffixSlotFull(affixType: AffixType, pool: ItemAffixPool, rarity: string): boolean {
@@ -50,7 +52,7 @@ function buildApplyRequest(
   source: AffixSource,
   fractured: boolean,
 ): ApplyAffixRequest {
-  if (fractured && source !== "master") {
+  if (fractured && canFracture(source)) {
     return { affix_id: tierId, tag: "fractured" };
   }
   return { affix_id: tierId };
@@ -72,13 +74,13 @@ function renderAffixGroupList(input: {
 }): JSX.Element {
   const { disabled, onAdd, pool, rarity } = input;
   if (pool.groups.length === 0) {
-    return <p className="muted">No matching affixes.</p>;
+    return <p className="muted">No matching affixes. Try another source.</p>;
   }
   const activeGroups = new Set(pool.active_groups);
   return (
     <ul className="affix-group-list" aria-label="Available affixes">
       {pool.groups.map((group) => {
-        const isActive = activeGroups.has(group.group);
+        const isActive = isSlotAffix(group.affix_type) && activeGroups.has(group.group);
         return (
           <AffixGroupRow
             key={`${group.affix_type}:${group.source}:${group.group}`}
@@ -94,9 +96,8 @@ function renderAffixGroupList(input: {
   );
 }
 
-/** Structured Prefix, Suffix, and Crafting Bench affix pool picker inside `ItemCraftWorkbench`. */
+/** Modifier picker by crafting source inside `ItemCraftWorkbench`. */
 function AffixPicker({
-  game,
   loaded,
   buildRevision,
   itemId,
@@ -114,7 +115,6 @@ function AffixPicker({
     availableItemAffixes,
     buildRevision,
     enabled: open && lockReason === undefined,
-    game,
     itemId,
   });
 

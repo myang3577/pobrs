@@ -179,6 +179,11 @@ function canSocketItem(input: ItemCapabilitiesInput, itemType: string | undefine
   );
 }
 
+const CATALYST_TYPES: Readonly<Record<Game, readonly string[]>> = {
+  poe1: ["Ring", "Amulet", "Belt"],
+  poe2: ["Ring", "Amulet", "Jewel"],
+};
+
 /** Mirrors Rust item craft capability flags for mock-mode items. */
 function itemCapabilitiesOf(input: ItemCapabilitiesInput): ItemCraftCapabilities {
   const { baseName, game, raw } = input;
@@ -187,8 +192,7 @@ function itemCapabilitiesOf(input: ItemCapabilitiesInput): ItemCraftCapabilities
   const itemType = inferItemTypeForGame(game, `${baseName} ${firstLine}`, isJewel);
   return {
     can_anoint: canAnointItem(input, itemType),
-    can_catalyst:
-      game === "poe1" && (itemType === "Ring" || itemType === "Amulet" || itemType === "Belt"),
+    can_catalyst: itemType !== undefined && CATALYST_TYPES[game].includes(itemType),
     can_influence: game === "poe1" && !NO_INFLUENCE_TYPES.has(itemType ?? ""),
     can_socket: canSocketItem(input, itemType),
   };

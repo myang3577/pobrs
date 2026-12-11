@@ -317,14 +317,6 @@ was `pobbin_vqrRJJWMme4D` on tree `0_5`.
 | `pob-parity`    |        8.2 |
 | `pobrs-desktop` |       22.3 |
 
-## Known Gaps
-
-- **Generated uniques**: `pob-data-gen` reads `Data/Uniques/*.lua` and
-  `Data/Uniques/Special/race.lua`. It does not read `Special/Generated.lua` or `Special/New.lua`.
-  Upstream builds the uniques of these files in code, for example Watcher's Eye, Forbidden Flame and
-  Forbidden Flesh, and Impossible Escape. The unique browser does not list them. A unique whose base
-  item is not in the data bundle is skipped, like upstream `Main.lua` does.
-
 ## PoE 2 Golden Capture
 
 `tools/parity/capture.lua` loads all builds of its input directory in one LuaJIT process. Upstream
@@ -352,6 +344,31 @@ crafting editor write in-game text that reads back the same way.
 - **Advanced copy headers**: The editor writes `{ Modifier }` before a new modifier that would
   otherwise follow a `{ ... }` group. This header sets no flags or tags, so the new line does not
   get the crafted, fractured, implicit, or tag values of the group above it.
+
+## PoE 1 Mod Parser Divergences
+
+The PoE 1 mod parser has the tables and the scan order of upstream `ModParser.lua`. A line gives
+the modifiers of upstream `parseMod`, with these differences:
+
+- **Inner modifiers**: A modifier inside another one, such as in `EnemyModifier`, is JSON text in
+  the field `mod`. `SocketProperty` and `GroupProperty` also use this field.
+- **Skill names**: `ExtraSkill`, `ExtraSupport`, and `ExtraCurse` hold the skill name of the line,
+  not a skill id. A tag for a skill that the line names is a `SkillName` tag, not a `SkillId` tag.
+  The parser does not check that the skill exists.
+- **Secondary skills**: An `ExtraSupport` line gives one modifier. Upstream adds a second one for
+  the `secondaryGrantedEffect` of the gem.
+- **Gem keywords**: The `keywordList` of a `GemProperty` is one text with spaces between the words.
+- **Global limits**: A `globalLimit` is a `GlobalLimit` tag of its own. A `Global` tag is a
+  `GlobalEffect` tag with the type `Global`.
+- **Negated skill types**: A negated `skillTypeList` is one negated `SkillType` tag for each type.
+- **Disabled slots**: `CanNotUseItem` is a list entry with the slot name. Upstream has a
+  `DisablesItem` tag.
+- **Display modifiers**: `DUMMY` modifiers, which only show a note, are left out.
+- **Parentheses**: A range such as `(1-3)` becomes its average, and other text in parentheses is
+  removed.
+
+Other modules read these lines from the item text, so the parser does not support them: radius
+jewels, timeless jewels, and the notables, keystones, and small passives of cluster jewels.
 
 ## PoE 2 Modifier Parser
 
@@ -387,3 +404,20 @@ this way:
 
 Legacy version 0 to 4 URLs with an odd trailing byte decode like upstream
 `AllocateDecodedNodes`: the last byte is ignored.
+
+## Passive Tree Choice Divergences
+
+The choices on the passive tree follow upstream `PassiveTreeView.lua`, `TreeTab.lua`, and
+`PassiveSpec.lua`, except for these differences:
+
+- **Attribute preview**: A hover preview and the node power of a path use the attribute that the
+  allocation gives to its `PoE` 2 attribute nodes. Upstream calculates these nodes without an
+  attribute.
+- **Promoted path**: When a main tree path promotes allocated weapon set nodes, its attribute nodes
+  keep their attribute. Upstream gives them the last chosen attribute.
+- **Connect Path**: The path goes to the largest group of nodes that hangs together without the old
+  class start. Upstream goes to the nearest node, and can lose almost the whole tree.
+- **Class start**: A click on a `PoE` 1 class start selects its class. Upstream has no click there.
+- **Unnamed tattoo**: The `TattooPassives.lua` entry without a name is not exported.
+- **Tree URL version**: A tree URL with a version that is not loaded is an error, and a URL without
+  a version uses the version of the active tree spec. Upstream uses the latest version for both.

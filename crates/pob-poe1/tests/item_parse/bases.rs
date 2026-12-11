@@ -139,3 +139,14 @@ fn mod_range_ids_count_buff_lines_first() {
     assert_eq!(item.explicit_mods[0].tags.range, Some(0.25));
     assert_eq!(item.explicit_mods[1].tags.range, Some(0.75));
 }
+
+#[test]
+fn variant_selects_the_base() {
+    let text = "Rarity: UNIQUE\nPrecursor's Emblem\nPrismatic Ring\n{variant:1}Topaz Ring\n\
+                {variant:2}Prismatic Ring\nVariant: Topaz Ring\nVariant: Prismatic Ring";
+    let options = options(&[def("Topaz Ring", "Ring"), def("Prismatic Ring", "Ring")]);
+    let base = |text: &str| ParsedItem::parse_with(text, &options).base_name;
+    assert_eq!(base(text).as_deref(), Some("Prismatic Ring"));
+    let selected = format!("{text}\nSelected Variant: 1");
+    assert_eq!(base(&selected).as_deref(), Some("Topaz Ring"));
+}

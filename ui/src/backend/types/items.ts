@@ -11,12 +11,16 @@ interface BaseItemOption {
   readonly sub_type: string | null;
   readonly req_level: number;
   readonly default_slot: string | null;
+  /** Item text lines of a new item after the base name, such as the implicit modifiers. */
+  readonly lines: readonly string[];
 }
 
 /** A unique item that the unique browser offers. `raw` is the item text, ready to equip. */
 interface UniqueItemOption {
   readonly name: string;
   readonly base_name: string;
+  /** The lines that give the base of a variant, when the variants have different bases. */
+  readonly base_lines: readonly string[];
   readonly item_type: string;
   readonly default_slot: string | null;
   readonly raw: string;
@@ -51,7 +55,7 @@ interface ItemRollableMod {
   readonly range_from_value: boolean;
 }
 
-/** One alternate (1..5) or `PoE` 2 base (0) variant selector. */
+/** One alternate (1..5), or `PoE` 2 base or item version (0) selector. */
 interface AltVariantControl {
   readonly slot: number;
   readonly selected: number | null;
@@ -67,6 +71,7 @@ interface ItemControlsMeta {
   readonly has_base_variants: boolean;
   readonly alt_variants: readonly AltVariantControl[];
   readonly base_variant: AltVariantControl | null;
+  readonly version: AltVariantControl | null;
   readonly rollable_mods: readonly ItemRollableMod[];
   readonly rune_sockets: number;
   readonly runes: readonly (string | null)[];
@@ -87,6 +92,8 @@ interface ItemCraftState {
   readonly rarity: string;
   readonly name: string;
   readonly base_name: string;
+  /** The lines that give the base of a variant, when the variants have different bases. */
+  readonly base_lines: readonly string[];
   readonly quality: number | null;
   readonly corrupted: boolean;
   readonly twice_corrupted: boolean;
@@ -171,7 +178,7 @@ interface JewelItemView {
 }
 
 /** Variant selector targeted by `set_item_variant_slot`. */
-type VariantSlot = "base" | "primary" | { readonly alt: number };
+type VariantSlot = "base" | "primary" | "version" | { readonly alt: number };
 
 /** Stat compared when ranking catalog uniques for a slot. */
 type ItemRankStat = "combined_dps" | "ehp" | "es" | "full_dps" | "life";
@@ -180,6 +187,8 @@ type ItemRankStat = "combined_dps" | "ehp" | "es" | "full_dps" | "life";
 interface UniqueRankEntry {
   readonly name: string;
   readonly base_name: string;
+  /** The lines that give the base of a variant, when the variants have different bases. */
+  readonly base_lines: readonly string[];
   readonly item_type: string;
   readonly raw: string;
   readonly delta: number;

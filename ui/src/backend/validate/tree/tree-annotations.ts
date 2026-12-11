@@ -2,6 +2,7 @@
 
 import type {
   AnointedNode,
+  ClassStartPath,
   JewelRadiusHighlight,
   PassiveTreeAnnotations,
   TimelessNodeAnnotation,
@@ -60,6 +61,16 @@ function parseJewelRadius(value: unknown, command: string, field: string): Jewel
   };
 }
 
+function parseClassStartPath(value: unknown, command: string, field: string): ClassStartPath {
+  const obj = expectRecord(value, command, field);
+  return {
+    distance: expectNumber(obj, "distance", command),
+    nodes: parseNumberArray(obj, "nodes", command),
+    scales_jewel: expectBoolean(obj, "scales_jewel", command),
+    socket_id: expectNumber(obj, "socket_id", command),
+  };
+}
+
 /** The `tree_annotations` field of a build view. */
 function parseTreeAnnotations(
   obj: Readonly<Record<string, unknown>>,
@@ -69,6 +80,9 @@ function parseTreeAnnotations(
   return {
     anointed_nodes: expectArray(annotations, "anointed_nodes", command).map((entry, index) =>
       parseAnointedNode(entry, command, `tree_annotations.anointed_nodes[${index}]`),
+    ),
+    class_start_paths: expectArray(annotations, "class_start_paths", command).map((entry, index) =>
+      parseClassStartPath(entry, command, `tree_annotations.class_start_paths[${index}]`),
     ),
     jewel_radii: expectArray(annotations, "jewel_radii", command).map((entry, index) =>
       parseJewelRadius(entry, command, `tree_annotations.jewel_radii[${index}]`),
