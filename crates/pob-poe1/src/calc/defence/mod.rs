@@ -216,6 +216,7 @@ pub(super) fn calculate_with(
     if let Some((limit, summoned)) = super::offence::totems_summoned(env) {
         out.set("ActiveTotemLimit", limit);
         out.set("TotemsSummoned", summoned);
+        env.db.state.set_stat("ActiveTotemLimit", limit);
         env.db.state.set_stat("TotemsSummoned", summoned);
         env.enemy_db
             .state

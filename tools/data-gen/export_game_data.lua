@@ -261,6 +261,25 @@ local function encode_gem(id, gem)
 	})
 end
 
+-- Mirrors `Data.lua`: a Vaal gem also exists with each transfigured version of its base skill.
+local function add_transfigured_vaal_gems(gems, skills)
+	local added = {}
+	for id, gem in pairs(gems) do
+		for _, alt in ipairs({ "AltX", "AltY" }) do
+			local skill = gem.vaalGem and skills[gem.secondaryGrantedEffectId .. alt]
+			if skill then
+				local variant = copyTable(gem)
+				variant.name = "Vaal " .. skill.baseTypeName
+				variant.secondaryGrantedEffectId = gem.secondaryGrantedEffectId .. alt
+				added[id .. alt] = variant
+			end
+		end
+	end
+	for id, gem in pairs(added) do
+		gems[id] = gem
+	end
+end
+
 -- Granted effects --------------------------------------------------------------------------
 
 local function level_numbers(levels)
@@ -542,6 +561,7 @@ end
 local bases = load_bases()
 local gems = dofile(src .. "/Data/Gems.lua")
 local skills = load_skills()
+add_transfigured_vaal_gems(gems, skills)
 local minions = load_minions()
 
 local file = assert(io.open(out_path, "w"))

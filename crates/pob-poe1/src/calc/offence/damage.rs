@@ -89,7 +89,11 @@ pub(super) fn base_range(
 ) -> (f64, f64) {
     let kind = DAMAGE_TYPES[index];
     let (min, max) = source_range(skill, db, cfg, index);
-    let multiplier = skill.level.and_then(|l| l.base_multiplier).unwrap_or(1.0);
+    let multiplier = skill
+        .level
+        .and_then(|l| l.base_multiplier)
+        .or_else(|| skill_data_num(db, cfg, "baseMultiplier"))
+        .unwrap_or(1.0);
     let effectiveness = skill
         .level
         .and_then(|l| l.damage_effectiveness)

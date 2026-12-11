@@ -61,6 +61,7 @@ mod calc {
         mod imbued_supports;
         mod main_skill;
         mod pacts;
+        mod rules;
         mod skill_parts;
         mod skill_types;
         mod slot_supports;

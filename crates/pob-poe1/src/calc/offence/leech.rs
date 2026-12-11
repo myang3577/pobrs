@@ -5,7 +5,7 @@ use pob_core::mod_db::{EvalConfig, ModStore, ModType};
 use super::skill::MainSkill;
 use super::timing;
 use crate::calc::{
-    modlib::modifier,
+    modlib::{modifier, skill_data_num},
     output::Poe1CalcOutput,
     setup::Env,
     weapon::{DAMAGE_TYPES, is_elemental},
@@ -156,6 +156,8 @@ impl Leech<'_> {
             if self.blocked(&cfg, r) {
                 continue;
             }
+            let per_use = format!("{}LeechPerUse", r.name.to_lowercase());
+            totals[i] = skill_data_num(self.db, &self.cfg, &per_use).unwrap_or(0.0);
             for kind in DAMAGE_TYPES {
                 let percent = self.percent(&cfg, r, kind);
                 if percent > 0.0 {

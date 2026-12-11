@@ -274,6 +274,18 @@ pub(in crate::calc) fn skill_disabled(
     db.flag(&["DisableSkill"], cfg) && !(db.flag(&["EnableSkill"], cfg) || curse_application)
 }
 
+/// True when a skill of these types needs a shield or a staff and the character has none.
+pub(in crate::calc) fn lacks_required_item(env: &Env<'_>, types: &BTreeSet<String>) -> bool {
+    [
+        ("RequiresShield", "Weapon 2", "Shield"),
+        ("RequiresStaff", "Weapon 1", "Staff"),
+    ]
+    .iter()
+    .any(|(name, slot, kind)| {
+        types.contains(*name) && env.item(slot).is_none_or(|item| item.item_type != *kind)
+    })
+}
+
 /// Buff modifiers and reservation of one active skill.
 fn skill_effects(
     env: &Env<'_>,
@@ -287,7 +299,9 @@ fn skill_effects(
     let cfg = skill_cfg(active, &effective_types, slot);
     let mut setup = build_skill_buff_setup(env, active, &linked, &effective_types, &cfg, constants);
     // Disabled skills neither reserve nor grant buffs (`CalcActiveSkill.lua:541`).
-    if skill_disabled(&setup.skill_db, &cfg, group.from_source, &effective_types) {
+    if skill_disabled(&setup.skill_db, &cfg, group.from_source, &effective_types)
+        || lacks_required_item(env, &effective_types)
+    {
         return [Reserved::default(); 2];
     }
     if let Some(mines) = setup.active_mine_count {

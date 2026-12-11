@@ -225,6 +225,10 @@ fn apply_repeat_damage_mods(env: &Env<'_>, db: &mut ModDB<'_>, cfg: &EvalConfig,
         &mut added,
     );
     collect_repeat_indexed(db, cfg, mode, repeats, more_total, &mut added);
+    if db.flag(&["FinalRepeatSumsDamage"], cfg) {
+        let sum = (100.0 * repeats + more_total) / (1.0 + more_total / 100.0) - 100.0;
+        added.push(Mod::number("Damage", ModType::More, sum).with_source("Final repeat"));
+    }
     let (on_final, per_repeat) = if mode == "AVERAGE" {
         (1.0 / repeats, (repeats - 1.0) / 2.0)
     } else {

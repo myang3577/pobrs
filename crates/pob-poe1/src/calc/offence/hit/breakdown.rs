@@ -9,6 +9,7 @@ use super::super::damage::{self, DamageCalc, TYPE_FLAGS};
 use super::super::skill::MainSkill;
 use super::hit_pass::HitAccuracy;
 use crate::calc::breakdown::item_source;
+use crate::calc::modlib::skill_data_num;
 use crate::calc::output::Poe1CalcOutput;
 use crate::calc::setup::Env;
 use crate::calc::weapon::DAMAGE_TYPES;
@@ -318,6 +319,7 @@ fn capture_base_damage(
     let mult = skill
         .level
         .and_then(|level| level.base_multiplier)
+        .or_else(|| skill_data_num(db, cfg, "baseMultiplier"))
         .unwrap_or(1.0);
     for (index, name) in DAMAGE_TYPES.iter().enumerate() {
         let (min, max) = damage::source_range(skill, db, cfg, index);

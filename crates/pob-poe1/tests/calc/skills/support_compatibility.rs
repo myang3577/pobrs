@@ -21,6 +21,15 @@ fn effect(id: &str, is_support: bool, lists: [&[&str]; 4]) -> Value {
                           "constant_stats": [], "levels": []}]})
 }
 
+/// Gem that grants a skill.
+fn gem_of(skill: &Value) -> Value {
+    json!({"additional_granted_effect_ids": [], "id": format!("Gem{}", skill["id"].as_str().unwrap_or_default()),
+           "name": skill["id"], "granted_effect_id": skill["id"],
+           "secondary_granted_effect_id": null, "tags": [], "req_str": 0,
+           "req_dex": 0, "req_int": 0, "natural_max_level": 20,
+           "is_support": skill["is_support"]})
+}
+
 /// A support gem of the test data: `(id, require, add, exclude)`.
 type Support = (
     &'static str,
@@ -73,13 +82,7 @@ fn data() -> Result<GameDataBundle, serde_json::Error> {
     let gems: Vec<Value> = skills
         .iter()
         .filter(|skill| skill["id"] != "ZombieSlam")
-        .map(|skill| {
-            json!({"additional_granted_effect_ids": [], "id": format!("Gem{}", skill["id"].as_str().unwrap_or_default()),
-                   "name": skill["id"], "granted_effect_id": skill["id"],
-                   "secondary_granted_effect_id": null, "tags": [], "req_str": 0,
-                   "req_dex": 0, "req_int": 0, "natural_max_level": 20,
-                   "is_support": skill["is_support"]})
-        })
+        .map(gem_of)
         .collect();
     serde_json::from_value(pob_fixtures::complete_game_data(json!({
         "game": "poe1", "upstream_commit": "test", "bases": [], "gems": gems, "skills": skills,
@@ -311,5 +314,26 @@ fn dual_effect_supports_exclude_secondary_and_awakened_collisions() -> TestResul
         dual_compatible(&bundle, "RaiseZombie,GuardiansBlessing")?,
         none
     );
+    Ok(())
+}
+
+#[test]
+fn a_support_for_a_weapon_type_needs_a_skill_that_uses_the_weapon() -> TestResult {
+    let supports = |weapon_types: &[&str]| {
+        let mut shot = effect("Shot", false, [&["Attack"], &[], &[], &[]]);
+        shot["weapon_types"] = json!(weapon_types);
+        let mut wisps = effect("Wisps", true, [&[], &["Attack"], &[], &[]]);
+        wisps["weapon_types"] = json!(["Wand"]);
+        let gems = [gem_of(&shot), gem_of(&wisps)];
+        let data: GameDataBundle =
+            serde_json::from_value(pob_fixtures::complete_game_data(json!({
+                "game": "poe1", "upstream_commit": "test", "gems": gems, "skills": [shot, wisps]
+            })))?;
+        let doc = build(&["Shot"])?;
+        Ok::<_, Box<dyn std::error::Error>>(compatible_support_skill_ids(&doc, 0, &data))
+    };
+    assert_eq!(supports(&["Bow", "Wand"])?, ["Wisps"]);
+    assert_eq!(supports(&["Bow"])?, [] as [&str; 0]);
+    assert_eq!(supports(&[])?, [] as [&str; 0]);
     Ok(())
 }

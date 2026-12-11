@@ -61,3 +61,38 @@ fn sustainable(db: &ModDB<'_>, cfg: &EvalConfig, rates: &TraumaRates, hit_chance
     }
     stacks
 }
+
+#[cfg(test)]
+mod tests {
+    use super::{EvalConfig, Mod, ModDB, ModStore, ModType, Poe1CalcOutput, TraumaRates, apply};
+
+    /// Sustainable Trauma of an attack that gains Trauma for `duration` seconds.
+    fn trauma(duration: f64, dual_wield: bool) -> f64 {
+        let mut db = ModDB::new();
+        db.add_mod(Mod::flag("HasTrauma"));
+        db.add_mod(Mod::number("TraumaDuration", ModType::Base, duration));
+        let rates = TraumaRates {
+            base_time: 1.0 / 1.275,
+            action_speed: 1.0,
+            repeats: 1.0,
+            dual_wield,
+        };
+        let mut out = Poe1CalcOutput::default();
+        out.set("HitChance", 23.0);
+        apply(&mut db, &EvalConfig::default(), &rates, &mut out);
+        let stacks = db.sum(
+            ModType::Base,
+            &["Multiplier:TraumaStacks"],
+            &EvalConfig::default(),
+        );
+        assert_eq!(stacks, out.stat("SustainableTrauma"));
+        stacks
+    }
+
+    #[test]
+    fn trauma_stacks_are_the_hits_in_the_trauma_duration() {
+        // Upstream gives 1.349 for Boneshatter at 1.275 attacks per second and 23% hit chance.
+        assert!((trauma(4.6, false) - 1.349).abs() < 1e-3);
+        assert!((trauma(4.6, true) - 1.349 / 2.0).abs() < 1e-3);
+    }
+}

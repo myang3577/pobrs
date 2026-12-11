@@ -12,7 +12,7 @@ use super::super::buffs::socket_quality;
 use super::super::modlib::{self, skill_data_num};
 use super::super::setup::Env;
 use super::super::weapon::WeaponData;
-use weapons::main_hand;
+use weapons::{has_shield, main_hand};
 
 mod active_list;
 mod copies;
@@ -130,7 +130,9 @@ fn build_active_skill<'a>(
         main.use_shield();
     }
     let disabled = auras::skill_disabled(&env.db, &cfg, group.source.is_some(), &main.skill_types);
-    main.enabled = !disabled && main.has_required_item(env) && main.weapons_usable(env);
+    let lacks_item = auras::lacks_required_item(env, &main.skill_types)
+        || (main.has_flag("shieldAttack") && !has_shield(env));
+    main.enabled = !disabled && !lacks_item && main.weapons_usable(env);
     main
 }
 

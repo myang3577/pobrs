@@ -238,13 +238,28 @@ fn find_gem_by_effect<'a>(
     })
 }
 
+/// The transfigured version of the gem `id` that the variant id names. Builds store the id of the
+/// base gem for both.
+fn transfigured_gem<'a>(
+    data: &'a GameDataBundle,
+    id: &str,
+    variant_id: Option<&str>,
+) -> Option<&'a GemDef> {
+    let suffix = ["AltX", "AltY"]
+        .into_iter()
+        .find(|suffix| variant_id.is_some_and(|variant| variant.ends_with(suffix)))?;
+    data.gem_by_id(&format!("{id}{suffix}"))
+}
+
 /// Resolves the [`GemDef`] for a build gem, honoring variant/skill overrides when `gem_id`
 /// points to a shared or legacy base gem (`SkillsTab.lua:462-486`, `CalcSetup.lua:19-30`).
 pub(in crate::calc) fn resolve_gem<'a>(
     data: &'a GameDataBundle,
     spec: &GemSpec,
 ) -> Option<&'a GemDef> {
-    let by_id = spec.gem_id.as_deref().and_then(|id| data.gem_by_id(id));
+    let by_id = spec.gem_id.as_deref().and_then(|id| {
+        transfigured_gem(data, id, spec.variant_id.as_deref()).or_else(|| data.gem_by_id(id))
+    });
     if let Some(gem) = by_id
         && gem_matches_spec(gem, spec)
     {

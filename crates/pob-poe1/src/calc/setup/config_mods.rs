@@ -159,7 +159,7 @@ fn add_skill_multipliers(db: &mut ModDB<'_>, config: &Config) {
         ),
     ] {
         let count = if input == "sigilOfPowerStages" {
-            config.number(input)
+            config.number(input).or(Some(1.0))
         } else {
             config.input_number(input)
         };
