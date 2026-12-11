@@ -47,15 +47,15 @@ interface CalcsInspectController extends CalcsInspectState {
 
 interface InspectionQuery {
   readonly key: string;
+  readonly skillKey: string;
   readonly targetKey: string;
   readonly target: CalcsSkillTarget;
   readonly cell: string | undefined;
 }
 
-interface LoadedInspection {
-  readonly key: string;
-  readonly cell: string | undefined;
-  readonly targetKey: string;
+interface LoadedInspection extends InspectionQuery {
+  /** Whether the skill has a minion, as of the last view. */
+  readonly hasMinion: boolean;
   readonly view: CalcsInspectView | undefined;
   readonly error: string | undefined;
 }
@@ -72,27 +72,22 @@ async function requestView(
   return inspectCalcs(target, cell);
 }
 
+type InspectionResult = Pick<LoadedInspection, "error" | "view">;
+
 async function loadInspection(
   inspectCalcs: InspectCalcs,
   query: InspectionQuery,
-): Promise<LoadedInspection> {
+): Promise<InspectionResult> {
   try {
-    return {
-      cell: query.cell,
-      error: undefined,
-      key: query.key,
-      targetKey: query.targetKey,
-      view: await requestView(inspectCalcs, query),
-    };
+    return { error: undefined, view: await requestView(inspectCalcs, query) };
   } catch (error) {
-    return {
-      cell: query.cell,
-      error: errorMessage(error),
-      key: query.key,
-      targetKey: query.targetKey,
-      view: undefined,
-    };
+    return { error: errorMessage(error), view: undefined };
   }
+}
+
+/** Whether the skill of `query` has a minion, as of the last view of that skill. */
+function knownMinion(query: InspectionQuery, loaded: LoadedInspection | undefined): boolean {
+  return loaded?.skillKey === query.skillKey && loaded.hasMinion;
 }
 
 function withInspection(build: BuildView, view: CalcsInspectView): BuildView {
@@ -127,8 +122,14 @@ function buildInspectionQuery(
     return undefined;
   }
   const target = queryTarget(selected, options);
-  const targetKey = `${calcsTargetKey(selected)}:${options.mode}:${options.showMinion}`;
-  return { cell, key: `${targetKey}@${buildRevision}#${cell ?? ""}`, target, targetKey };
+  const targetKey = calcsTargetKey(target);
+  return {
+    cell,
+    key: `${targetKey}@${buildRevision}#${cell ?? ""}`,
+    skillKey: calcsTargetKey(selected),
+    target,
+    targetKey,
+  };
 }
 
 const NO_SECTIONS: readonly CalcSectionView[] = [];
@@ -152,7 +153,14 @@ function pendingState(
   query: InspectionQuery,
   loaded: LoadedInspection | undefined,
 ): CalcsInspectState {
-  const base = { ...NOT_LOADED, build: undefined, error: undefined, status: "loading" } as const;
+  const hasMinion = knownMinion(query, loaded);
+  const base = {
+    ...NOT_LOADED,
+    build: undefined,
+    error: undefined,
+    hasMinion,
+    status: "loading",
+  } as const;
   if (loaded?.view !== undefined && loaded.targetKey === query.targetKey) {
     const state = { ...base, ...loadedState(build, loaded.view) };
     if (loaded.cell === query.cell) {
@@ -179,7 +187,8 @@ function deriveState(
     return pendingState(build, query, loaded);
   }
   if (loaded.view === undefined) {
-    return { ...NOT_LOADED, build: undefined, error: loaded.error, status: "error" };
+    const { error, hasMinion } = loaded;
+    return { ...NOT_LOADED, build: undefined, error, hasMinion, status: "error" };
   }
   return { ...loadedState(build, loaded.view), error: undefined, status: "ready" };
 }
@@ -197,7 +206,11 @@ function useInspectionFetch(
       }
       const result = await loadInspection(inspectCalcs, query);
       if (current) {
-        setLoaded(result);
+        setLoaded((last) => ({
+          ...query,
+          ...result,
+          hasMinion: result.view?.has_minion ?? knownMinion(query, last),
+        }));
       }
     }
     void load();

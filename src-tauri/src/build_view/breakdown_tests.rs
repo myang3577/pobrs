@@ -133,6 +133,26 @@ fn inspect_calcs_of_another_group_keeps_the_build_unchanged() -> TestResult {
 }
 
 #[test]
+fn the_breakdown_of_a_stat_has_the_calculation_mode() -> TestResult {
+    let state = two_spell_state()?;
+    state
+        .lock()?
+        .set_config_number("enemyFireResist".to_owned(), 50.0)?;
+    let total_dps = |mode| {
+        let target = CalcsSkillTarget { mode, ..MAIN };
+        let breakdown = state
+            .stat_breakdown("TotalDPS", &target)?
+            .ok_or("missing TotalDPS breakdown")?;
+        let view = state.inspect_calcs(&target, None)?;
+        assert_eq!(Some(&breakdown.final_value), view.stats.get("TotalDPS"));
+        Ok::<_, Box<dyn std::error::Error>>(breakdown.final_value)
+    };
+    // Only Effective DPS includes the resistance of the enemy.
+    assert!(total_dps(CalcMode::Effective)? < total_dps(CalcMode::Unbuffed)?);
+    Ok(())
+}
+
+#[test]
 fn full_dps_skill_rows_reach_the_build_view_and_inspection() -> TestResult {
     let state = two_spell_state()?;
     let view = state.build_view()?.ok_or("missing build view")?;
