@@ -1,10 +1,12 @@
 //! Character setup (`CalcSetup.lua` upstream): class, level, base constants, and active sets.
 
 mod base_mods;
+mod gem_requirements;
 pub(super) mod weapon_sets;
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use pob_core::CalcMode;
 use pob_core::build_xml::{BuildDocument, ItemSet, SkillGroup};
 use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore};
 use pob_data_gen::constants::{
@@ -15,22 +17,15 @@ use pob_data_gen::tree::{PassiveTreeData, TreeClass};
 
 pub(super) use self::base_mods::actor_base_mods;
 use self::base_mods::seed_base;
+pub use self::gem_requirements::gem_stat_requirement;
+use self::gem_requirements::{GemRequirement, collect_gem_req, count_support_color};
 use super::config::ConfigView;
 use super::items::{self, Gear};
 use super::offence::Warcries;
 use super::skill;
 use super::skill::minions::{MinionBuff, RaisedMinions};
-use super::{MAX_LEVEL, config, tree};
+use super::{MAX_LEVEL, Poe2GameData, config, tree};
 use crate::mod_parser::{ParseResult, parse_mod_with_source};
-
-/// Attribute requirement entry of one active skill gem (`requirementsTableGems`).
-#[derive(Debug, Clone, PartialEq)]
-pub(super) struct GemRequirement {
-    pub str_req: f64,
-    pub dex_req: f64,
-    pub int_req: f64,
-    pub is_melee: bool,
-}
 
 /// The state that the calculation steps share.
 #[derive(Debug)]
@@ -43,6 +38,8 @@ pub(super) struct Env<'a> {
     pub level: u32,
     /// Effective enemy level (`1..=85`).
     pub enemy_level: u32,
+    /// Effects that the calculation includes.
+    pub mode: CalcMode,
     /// Config inputs of the active config set.
     pub config: ConfigView,
     /// Enemy modifiers of config options that depend on the conditions of the player after buffs.
@@ -95,6 +92,7 @@ impl Env<'_> {
             enemy_db: ModDB::new(),
             level: 0,
             enemy_level: 0,
+            mode: CalcMode::default(),
             config: ConfigView::default(),
             deferred_enemy_mods: Vec::new(),
             gear: Gear::default(),
@@ -165,10 +163,14 @@ impl Env<'_> {
 /// Builds the environment of the active setup of `doc`.
 pub(super) fn build_env(
     doc: &BuildDocument,
-    tree_data: &PassiveTreeData,
-    data: &GameDataBundle,
-    constants: &Poe2Constants,
+    game: Poe2GameData<'_>,
+    mode: CalcMode,
 ) -> Env<'static> {
+    let Poe2GameData {
+        tree: tree_data,
+        data,
+        constants,
+    } = game;
     let level = doc.meta.level.clamp(1, MAX_LEVEL);
     let resolved = data.resolved_config(doc.active_config(), |set| {
         config::effects::mods(set, &data.config_options)
@@ -179,10 +181,13 @@ pub(super) fn build_env(
         level,
         enemy_level: level.min(85),
         config: view,
+        mode,
         raised_minions: RaisedMinions::new(&doc.meta),
         ..Env::new(constants)
     };
     register_high_precision_mods(&constants.high_precision_mods, &mut env.db.state);
+    mode.set_conditions(&mut env.db.state);
+    mode.set_conditions(&mut env.enemy_db.state);
     let class = resolve_class(doc, tree_data);
     env.class_id = class.map(|c| c.id);
     if class.is_none() {
@@ -212,52 +217,6 @@ pub(super) fn build_env(
     apply_gem_info(&mut env, doc, data);
     items::apply_bonus_effects(&mut env);
     env
-}
-
-/// `calcLib.getGemStatRequirement`: gem attribute requirement for a level requirement and weight.
-#[must_use]
-pub fn gem_stat_requirement(level_req: u32, multi: u32, is_support: bool) -> f64 {
-    if multi == 0 || is_support {
-        return 0.0;
-    }
-    let req = ((5.0 + (f64::from(level_req) - 3.0) * 1.7) * (f64::from(multi) / 100.0).powf(0.9))
-        .round()
-        + 4.0;
-    if req < 8.0 { 0.0 } else { req }
-}
-
-fn count_support_color(def: &GemDef, counts: &mut [u32; 3]) {
-    if def.req_str > 0 && def.req_str >= def.req_dex && def.req_str >= def.req_int {
-        counts[0] += 1;
-    } else if def.req_dex > 0 && def.req_dex >= def.req_int {
-        counts[1] += 1;
-    } else if def.req_int > 0 {
-        counts[2] += 1;
-    }
-}
-
-fn collect_gem_req(
-    env: &mut Env,
-    gem: &pob_core::build_xml::GemSpec,
-    def: &GemDef,
-    sk: Option<&pob_data_gen::game_data::SkillDef>,
-) {
-    let lvl_req = sk
-        .and_then(|s| skill::level_def(s, gem.level.unwrap_or(1)))
-        .map_or(1, |l| l.level_requirement);
-    let is_melee = def.tags.iter().any(|t| t == "melee")
-        || sk.is_some_and(|s| s.skill_types.iter().any(|t| t == "Melee"));
-    let str_req = gem_stat_requirement(lvl_req, def.req_str, false);
-    let dex_req = gem_stat_requirement(lvl_req, def.req_dex, false);
-    let int_req = gem_stat_requirement(lvl_req, def.req_int, false);
-    if str_req > 0.0 || dex_req > 0.0 || int_req > 0.0 {
-        env.gem_reqs.push(GemRequirement {
-            str_req,
-            dex_req,
-            int_req,
-            is_melee,
-        });
-    }
 }
 
 fn record_group_gems(

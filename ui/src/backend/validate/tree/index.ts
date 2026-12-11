@@ -25,6 +25,7 @@ import {
   parseStringArray,
 } from "../primitives";
 import { parseEdge, parseTreeNodeView } from "./graph";
+import { expectStatNumber } from "../calcs/stat-number";
 import { parseItemControlsMeta } from "../items";
 import { parseItemCraftState } from "../item-craft";
 import { parseTreeAnnotations } from "./tree-annotations";
@@ -34,9 +35,11 @@ type JsonObject = Readonly<Record<string, unknown>>;
 function parseStatDelta(value: unknown, command: string, index: number): StatDelta {
   const obj = expectRecord(value, command, `deltas[${index}]`);
   return {
-    after: expectNumber(obj, "after", command),
-    before: expectNumber(obj, "before", command),
-    delta: expectNumber(obj, "delta", command),
+    after: expectStatNumber(obj, "after", command),
+    before: expectStatNumber(obj, "before", command),
+    delta: expectStatNumber(obj, "delta", command),
+    improved: expectBoolean(obj, "improved", command),
+    line: expectString(obj, "line", command),
     stat: expectString(obj, "stat", command),
   };
 }

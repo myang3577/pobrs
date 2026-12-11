@@ -1,25 +1,13 @@
+// Props are readonly at the interface level.
+/* oxlint-disable typescript/prefer-readonly-parameter-types */
+
 import type { JSX } from "react";
 import type { StatDelta } from "../backend/types";
-import { statLabel } from "./stat-label";
+import { withKeys } from "../tabs/with-keys";
 
-const PERCENT_SCALE = 100;
-const ZERO = 0;
-
-const DELTA_FORMAT = new Intl.NumberFormat("en-US", {
-  maximumFractionDigits: 1,
-  signDisplay: "exceptZero",
-});
-
-function formatDelta(entry: StatDelta): string {
-  if (entry.stat === "MovementSpeedMod") {
-    return `${DELTA_FORMAT.format(entry.delta * PERCENT_SCALE)}%`;
-  }
-  return DELTA_FORMAT.format(entry.delta);
-}
-
-function deltaClassName(delta: number, itemClassName: string | undefined): string {
+function deltaClassName(improved: boolean, itemClassName: string | undefined): string {
   let signClass = "diff-neg";
-  if (delta > ZERO) {
+  if (improved) {
     signClass = "diff-pos";
   }
   if (itemClassName === undefined || itemClassName === "") {
@@ -36,19 +24,24 @@ interface StatDeltaListProps {
   readonly itemClassName?: string | undefined;
 }
 
-/** Shared stat-delta formatter and list for passive tree tooltips and item diff previews. */
+/** Shared stat-delta list for passive tree tooltips and item diff previews. */
 function StatDeltaList({
   deltas,
   variant = "rows",
   listClassName,
   itemClassName,
 }: StatDeltaListProps): JSX.Element {
+  const rows = withKeys(deltas, (entry) => entry.stat).map(({ item, key }) => ({
+    className: deltaClassName(item.improved, itemClassName),
+    key,
+    line: item.line,
+  }));
   if (variant === "list") {
     return (
       <ul className={listClassName}>
-        {deltas.map((entry) => (
-          <li key={entry.stat} className={deltaClassName(entry.delta, itemClassName)}>
-            {formatDelta(entry)} {statLabel(entry.stat)}
+        {rows.map(({ className, key, line }) => (
+          <li key={key} className={className}>
+            {line}
           </li>
         ))}
       </ul>
@@ -56,9 +49,9 @@ function StatDeltaList({
   }
   return (
     <>
-      {deltas.map((entry) => (
-        <div key={entry.stat} className={deltaClassName(entry.delta, itemClassName)}>
-          {formatDelta(entry)} {statLabel(entry.stat)}
+      {rows.map(({ className, key, line }) => (
+        <div key={key} className={className}>
+          {line}
         </div>
       ))}
     </>

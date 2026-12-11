@@ -18,7 +18,16 @@ type PreviewDeferred = ReturnType<typeof createDeferred<ItemDiffPreview>>;
 
 function previewOf(slot: string, lifeDelta: number): ItemDiffPreview {
   return {
-    deltas: [{ after: 100 + lifeDelta, before: 100, delta: lifeDelta, stat: "Life" }],
+    deltas: [
+      {
+        after: 100 + lifeDelta,
+        before: 100,
+        delta: lifeDelta,
+        improved: lifeDelta > 0,
+        line: `${lifeDelta} Life`,
+        stat: "Life",
+      },
+    ],
     slot,
   };
 }

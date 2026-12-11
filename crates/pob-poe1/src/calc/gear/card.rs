@@ -1,7 +1,7 @@
 //! The computed content of an item card (`ItemsTabClass:AddItemTooltip`).
 
 use pob_core::build_xml::RawItem;
-use pob_core::item_card::{
+use pob_core::item::card::{
     ArmourCard, CardLine, CardLineKind, CardProperty, CardSection, ItemCard, WeaponCard,
     is_zero_line, requirement_texts,
 };

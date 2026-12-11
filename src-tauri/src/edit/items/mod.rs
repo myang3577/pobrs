@@ -7,7 +7,7 @@ mod affixes_tests;
 mod tests;
 
 use pob_app::{ComparedItem, ItemComparison, ItemCraftPatch, ItemDiffPreview, VariantSlot};
-use pob_core::item_card::ItemCard;
+use pob_core::item::card::ItemCard;
 use tauri::State;
 
 use crate::{BuildView, DesktopState, run_blocking};

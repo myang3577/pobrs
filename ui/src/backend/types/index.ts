@@ -48,10 +48,11 @@ import type {
   VariantSlot,
 } from "./items";
 import type {
-  BreakdownComponent,
   CalcsInspectView,
   CalcsSkillTarget,
   FullDpsSkillRow,
+  SidebarView,
+  StatBreakdown,
 } from "./calcs";
 import type { ConfigSection, ConfigValue, ConfigView, CustomModBlockView } from "./config";
 import type { LoadoutSelection, NamedLoadout, TreeSpecDiff } from "./compare";
@@ -107,31 +108,8 @@ type StatMap = Readonly<Record<string, number | null>>;
 /** The kind of a stat that is not finite. The IPC names it, as JSON has no form for it. */
 type NonFiniteKind = "-inf" | "inf" | "nan";
 
-/** Kind of numeric modifier in a stat breakdown, matching Rust `ModType`. */
-type BreakdownModType = "BASE" | "FLAG" | "INC" | "LIST" | "MAX" | "MIN" | "MORE" | "OVERRIDE";
-
-/** One evaluated modifier contributor or inherent base value in a stat breakdown. */
-interface BreakdownEntry {
-  readonly mod_name: string;
-  readonly mod_type: BreakdownModType;
-  readonly value: number;
-  readonly source: string;
-  readonly primary: boolean;
-}
-
-/** Modifier contributors and calculated totals for one output stat. */
-interface StatBreakdown {
-  readonly stat_key: string;
-  readonly final_value: number;
-  readonly base_total: number;
-  readonly inc_total: number;
-  readonly more_mult: number;
-  readonly post_scaling_total: number;
-  readonly override_value: number | null;
-  readonly entries: readonly BreakdownEntry[];
-  /** Inputs and intermediate values of a composite stat formula. */
-  readonly components?: readonly BreakdownComponent[];
-}
+/** A finite number, or the kind of the value that JSON has no number for. */
+type StatNumber = NonFiniteKind | number;
 
 interface GemView {
   readonly name_spec: string;
@@ -234,6 +212,8 @@ interface BuildView {
   readonly strings: Readonly<Record<string, string>>;
   /** Calculated output stat keys that support modifier breakdowns for this game. */
   readonly supported_breakdown_stats: readonly string[];
+  /** Rows of the stat sidebar. */
+  readonly sidebar: SidebarView;
   /** Contributions of the skills included in Full DPS. */
   readonly full_dps_skills: readonly FullDpsSkillRow[];
   readonly skills: readonly SkillGroupView[];
@@ -300,7 +280,6 @@ interface BuildImportSummary {
   readonly warnings: readonly string[];
 }
 
-/** Stat delta for one headline stat when previewing a passive node toggle. */
 /** The item of a comparison: an item of the build, or the text of another item. */
 type ComparedItem = { readonly id: number } | { readonly text: string };
 
@@ -314,11 +293,16 @@ interface ItemComparison {
   readonly deltas: readonly StatDelta[];
 }
 
+/** Stat delta for one headline stat when previewing a passive node toggle. */
 interface StatDelta {
   readonly stat: string;
-  readonly before: number;
-  readonly after: number;
-  readonly delta: number;
+  readonly before: StatNumber;
+  readonly after: StatNumber;
+  readonly delta: StatNumber;
+  /** The change as text, for example `+33 Total Life (+0.8%)`. */
+  readonly line: string;
+  /** Whether the change is an improvement. */
+  readonly improved: boolean;
 }
 
 /** Non-mutating stat preview for toggling one passive node. */
@@ -364,7 +348,7 @@ interface IpcClient extends TopicCommands {
    */
   getStatBreakdown: (stat: string, target?: CalcsSkillTarget) => Promise<StatBreakdown | undefined>;
   /** Calculates the build with the main skill of `target` without changing the build. */
-  inspectCalcs: (target: CalcsSkillTarget) => Promise<CalcsInspectView>;
+  inspectCalcs: (target: CalcsSkillTarget, cell?: string) => Promise<CalcsInspectView>;
   getTreeViewportData: (game: Game) => Promise<TreeGraphView | undefined>;
   /** Visual asset manifest for `game`, or `undefined` when unloaded or absent. */
   getGameAssetManifest: (game: Game) => Promise<GameAssetManifest | undefined>;
@@ -498,8 +482,6 @@ interface IpcClient extends TopicCommands {
 
 export type {
   AppStatus,
-  BreakdownEntry,
-  BreakdownModType,
   BuildImportSummary,
   BuildSummary,
   BuildView,
@@ -517,11 +499,11 @@ export type {
   RestoreError,
   SetKind,
   SkillGroupView,
-  StatBreakdown,
   ComparedItem,
   ItemComparison,
   StatDelta,
   StatMap,
+  StatNumber,
 };
 export type {
   BuildDiff,
@@ -540,12 +522,22 @@ export type {
 } from "./compare";
 export type {
   BreakdownComponent,
+  BreakdownEntry,
+  BreakdownModType,
   BreakdownUnit,
+  CalcCellView,
+  CalcMode,
+  CalcRowView,
+  CalcSectionView,
   CalcsInspectView,
   CalcsSkillTarget,
+  CellBreakdown,
+  CellBreakdownPart,
   FullDpsSkillRow,
+  StatBreakdown,
+  TextSpan,
 } from "./calcs";
-export type { ConfigKind, ConfigValue, ConfigView, CustomModBlockView } from "./config";
+export type { ConfigValue, CustomModBlockView } from "./config";
 export type {
   AddGemInput,
   GemColor,

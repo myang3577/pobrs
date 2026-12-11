@@ -17,6 +17,7 @@ pub(super) mod full_dps;
 pub(super) mod mirage;
 mod pacts;
 mod self_hit;
+pub(super) mod skill_state;
 mod wand_damage;
 
 pub(super) use pacts::apply_pacts;

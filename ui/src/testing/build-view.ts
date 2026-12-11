@@ -47,6 +47,7 @@ const VALID_BUILD_VIEW = {
   pantheon_minor: null,
   path_attribute: "strength",
   secondary_ascendancy: 0,
+  sidebar: { minion: [], player: [], skill_disabled: false, warnings: [] },
   skill_sets: [{ id: 1, title: "Default" }],
   skills: [],
   stats: { Life: 100 },

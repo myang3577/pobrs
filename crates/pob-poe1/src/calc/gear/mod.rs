@@ -35,6 +35,7 @@ pub(super) struct ItemDefences {
 #[derive(Debug, Clone, PartialEq)]
 pub(super) struct SlotItem {
     pub(super) slot: String,
+    pub(super) name: String,
     pub(super) item_type: String,
     pub(super) defences: Option<ItemDefences>,
     pub(super) weapon: Option<WeaponData>,
@@ -369,6 +370,7 @@ pub(super) fn process_parsed(
     let is_shield = item_type == "Shield";
     let mut slot_item = SlotItem {
         slot: slot.to_owned(),
+        name: parsed.name.clone(),
         item_type: item_type.clone(),
         defences: None,
         weapon: None,

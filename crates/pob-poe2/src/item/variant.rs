@@ -1,6 +1,6 @@
 //! Variant, version, base variant, and variant group selection (`CheckModLineVariant`).
 //!
-//! The group tables live in [`pob_core::item_variant`].
+//! The group tables live in [`pob_core::item::variant`].
 
 use super::{Item, ModLine};
 

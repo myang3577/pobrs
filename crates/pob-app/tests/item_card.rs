@@ -3,7 +3,7 @@
 use pob_app::ItemReader;
 use pob_core::Game;
 use pob_core::build_xml::RawItem;
-use pob_core::item_card::ItemCard;
+use pob_core::item::card::ItemCard;
 use pob_data_gen::game_data::GameDataBundle;
 use serde_json::{Value, json};
 

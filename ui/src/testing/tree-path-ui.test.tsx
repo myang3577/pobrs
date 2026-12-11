@@ -43,7 +43,7 @@ const TREE: TreeGraphView = {
 
 const PREVIEW: NodeDiffPreview = {
   allocated: true,
-  deltas: [{ after: 130, before: 100, delta: 30, stat: "Life" }],
+  deltas: [{ after: 130, before: 100, delta: 30, improved: true, line: "+30 Life", stat: "Life" }],
   node_id: 3,
   removed_nodes: [],
 };
@@ -217,7 +217,9 @@ describe("tree path allocation", () => {
     const { canvas, previewNode } = renderTree("poe1", [1, 2, 3]);
     previewNode.mockResolvedValue({
       allocated: false,
-      deltas: [{ after: 100, before: 130, delta: -30, stat: "Life" }],
+      deltas: [
+        { after: 100, before: 130, delta: -30, improved: false, line: "-30 Life", stat: "Life" },
+      ],
       node_id: 2,
       removed_nodes: [2, 3],
     });

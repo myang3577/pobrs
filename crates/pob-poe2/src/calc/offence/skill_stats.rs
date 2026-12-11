@@ -43,7 +43,7 @@ fn unrounded_duration(
         names.push("MineDuration");
     }
     let duration = base * calc_mod(db, cfg, &names).max(0.0);
-    if is_set(spec.debuff_key) {
+    if is_set(spec.debuff_key) && env.mode.effective() {
         let expiration = calc_mod(&env.enemy_db, cfg, &["BuffExpireFaster"]);
         duration / expiration.max(env.misc.buff_expiration_slow_cap)
     } else {

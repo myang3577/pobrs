@@ -14,6 +14,7 @@ import type {
   SkillGroupView,
   StatMap,
 } from "../types";
+import { mockCalcSections, mockCellBreakdown } from "./stats";
 
 const INSPECTED_OFFENCE_STATS: readonly string[] = [
   "AverageDamage",
@@ -175,9 +176,12 @@ function mockFullDpsSkills(
 
 function inspectViewOf(build: BuildView): CalcsInspectView {
   return {
+    cell_breakdown: undefined,
     flags: build.flags,
     full_dps_skills: build.full_dps_skills,
+    has_minion: false,
     non_finite_stats: build.non_finite_stats,
+    sections: mockCalcSections(build, build.stats),
     stats: build.stats,
     strings: build.strings,
     warnings: build.warnings,
@@ -195,6 +199,7 @@ function inspectResolved(build: BuildView, resolved: ResolvedTarget): CalcsInspe
   return {
     ...inspectViewOf(build),
     full_dps_skills: fullDpsSkills,
+    sections: mockCalcSections(build, stats),
     stats: { ...stats, FullDPS: fullDpsTotal(fullDpsSkills) },
     strings,
   };
@@ -218,6 +223,18 @@ function mockInspectCalcs(
   return inspectResolved(build, resolveTarget(build, target));
 }
 
+/** Adds the breakdown of `cell` to a mock calculation of `build`. */
+function withCellBreakdown(
+  build: BuildView | undefined,
+  view: CalcsInspectView,
+  cell: string | undefined,
+): CalcsInspectView {
+  if (build === undefined || cell === undefined) {
+    return view;
+  }
+  return { ...view, cell_breakdown: mockCellBreakdown({ ...build, ...view }, cell) };
+}
+
 /** The build with the stats of `target`, for breakdowns of another skill. */
 function buildForTarget(
   build: BuildView | undefined,
@@ -230,4 +247,12 @@ function buildForTarget(
   return { ...build, ...mockInspectCalcs(build, loaded, target) };
 }
 
-export { buildForTarget, fullDpsTotal, mainSkillName, mockFullDpsSkills, mockInspectCalcs };
+export {
+  buildForTarget,
+  fullDpsTotal,
+  mainSkillName,
+  mockFullDpsSkills,
+  mockInspectCalcs,
+  withCellBreakdown,
+};
+export { mockCalcSections } from "./stats";

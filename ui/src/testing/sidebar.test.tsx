@@ -1,10 +1,9 @@
-// Non-finite stats arrive as `null` over IPC.
+// DOM queries give null for a missing element.
 /* oxlint-disable unicorn/no-null */
 
 import {
   POE1_XML,
   POE2_XML,
-  capState,
   currentBuild,
   evaluatedBuild,
   openConfigTab,
@@ -24,6 +23,10 @@ function renderSidebar(build: BuildView): HTMLElement {
   return screen.getByRole("complementary", { name: "Build stats" });
 }
 
+function sidebarRegion(): HTMLElement {
+  return screen.getByRole("complementary", { name: "Build stats" });
+}
+
 describe("sidebar sections", () => {
   it("groups PoE 1 stats into PoB sections", async () => {
     const sidebar = renderSidebar(await evaluatedBuild(POE1_XML));
@@ -35,34 +38,38 @@ describe("sidebar sections", () => {
     expect(titles).toStrictEqual([
       "Offence",
       "Attributes",
-      "Defence & Pools",
-      "Resistances",
       "Survivability",
+      "Pools",
+      "Defences",
+      "Resistances",
+      "Full DPS",
     ]);
     expect(values).toMatchObject({
       "Chaos Max Hit": "8,500",
-      "Cold Max Hit": "14.0K",
-      "Fire Max Hit": "14.0K",
-      "Ignite DPS": "3,200.0",
-      Life: "4,210 (3,800 unreserved)",
-      "Lightning Max Hit": "14.0K",
-      Mana: "780 (480 unreserved)",
+      "Cold Max Hit": "14,000",
+      "Fire Max Hit": "14,000",
+      "Ignite DPS": "3,200",
+      "Lightning Max Hit": "14,000",
       "Phys Max Hit": "9,800",
       "Spell Block Chance": "20%",
+      "Total Life": "4,210",
+      "Total Mana": "780",
+      "Unreserved Life": "3,800",
+      "Unreserved Mana": "480",
     });
     expect(values).not.toHaveProperty("Bleed DPS");
-    expect(values).not.toHaveProperty("Spirit");
+    expect(values).not.toHaveProperty("Total Spirit");
   });
 
   it("shows Spirit and Deflection for PoE 2 only", async () => {
     const values = statValues(renderSidebar(await evaluatedBuild(POE2_XML)));
 
-    expect(values).toMatchObject({ "Deflect Chance": "12%", Spirit: "100 (40 unreserved)" });
+    expect(values).toMatchObject({ "Deflect Chance": "12%", "Total Spirit": "100" });
     expect(values).not.toHaveProperty("Spell Block Chance");
     expect(values).not.toHaveProperty("Ignite DPS");
   });
 
-  it("formats resistance overcap and marks capped resistances", async () => {
+  it("shows the overcap of a resistance", async () => {
     const sidebar = renderSidebar(await evaluatedBuild(POE1_XML));
 
     expect(statValues(sidebar)).toMatchObject({
@@ -70,52 +77,30 @@ describe("sidebar sections", () => {
       "Cold Resistance": "75%",
       "Fire Resistance": "75% (+12%)",
     });
-    expect(capState(sidebar, "Fire Resistance")).toBe("capped");
-    expect(capState(sidebar, "Chaos Resistance")).toBe("uncapped");
-  });
-
-  it("hides Total EHP when it is not finite", async () => {
-    const build = await evaluatedBuild(POE1_XML);
-    const values = statValues(
-      renderSidebar({ ...build, stats: { ...build.stats, TotalEHP: null } }),
-    );
-
-    expect(values).not.toHaveProperty("Total EHP");
-    expect(values).toHaveProperty("Phys Max Hit");
   });
 });
 
 describe("sidebar non-finite stats", () => {
-  it("keeps a stat that went from 50,000 to infinite, with its transition badge", async () => {
+  it("shows the transition of a stat that went from 50,000 to infinite", async () => {
     const build = await evaluatedBuild(POE1_XML);
     const pinned = snapshotStats({ ...build, non_finite_stats: {}, stats: { TotalEHP: 50_000 } });
     const { TotalEHP: _finite, ...rest } = build.stats;
-    const infinite: BuildView = { ...build, non_finite_stats: { TotalEHP: "inf" }, stats: rest };
-    render(createElement(Sidebar, { baseline: pinned, build: infinite, game: build.game }));
-    const sidebar = screen.getByRole("complementary", { name: "Build stats" });
-
-    expect(statValues(sidebar)["Total EHP"]).toBe("∞50,000 → ∞");
-  });
-
-  it("shows the kind of each non-finite stat", async () => {
-    const build = await evaluatedBuild(POE1_XML);
-    const { TotalEHP: _a, Life: _b, Mana: _c, ...rest } = build.stats;
-    const mixed: BuildView = {
+    const rows = build.sidebar.player.flatMap(({ blocks }) => blocks.flat());
+    const pool = rows
+      .filter(({ key }) => key === "TotalEHP")
+      .map((row) => Object.assign(structuredClone(row), { text: "∞" }));
+    const sidebar = { ...build.sidebar, player: [{ blocks: [pool], title: "Survivability" }] };
+    const infinite: BuildView = {
       ...build,
-      non_finite_stats: { Life: "-inf", Mana: "nan", TotalEHP: "inf" },
+      non_finite_stats: { TotalEHP: "inf" },
+      sidebar,
       stats: rest,
     };
-    const values = statValues(renderSidebar(mixed));
+    render(createElement(Sidebar, { baseline: pinned, build: infinite, game: build.game }));
 
-    expect(values["Total EHP"]).toBe("∞");
-    expect(values["Life"]).toMatch(/^-∞/u);
-    expect(values["Mana"]).toMatch(/^NaN/u);
+    expect(statValues(sidebarRegion())["Effective Hit Pool"]).toBe("∞50,000 → ∞");
   });
 });
-
-function sidebarRegion(): HTMLElement {
-  return screen.getByRole("complementary", { name: "Build stats" });
-}
 
 function selectedTab(): string | null {
   return screen.getByRole("tab", { selected: true }).textContent;
@@ -172,10 +157,10 @@ describe("sidebar stat breakdown navigation", () => {
     await renderLoadedPoe1();
     openTab("Tree");
 
-    fireEvent.click(sidebarButton("Life"));
+    fireEvent.click(sidebarButton("Total Life"));
     expect(selectedTab()).toBe("Calcs");
     await expect(breakdownTitle()).resolves.toBe("Life");
-    expect(sidebarButton("Life").getAttribute("aria-pressed")).toBe("true");
+    expect(sidebarButton("Total Life").getAttribute("aria-pressed")).toBe("true");
     fireEvent.click(sidebarButton("Armour"));
     await expect(breakdownTitle()).resolves.toBe("Armour");
   });
@@ -196,12 +181,12 @@ describe("sidebar stat breakdown navigation", () => {
     const picker = screen.getByLabelText<HTMLSelectElement>("Calcs skill group");
     fireEvent.change(picker, { target: { value: "1" } });
     await vi.waitFor(() => {
-      const card = screen.getByRole("region", { name: "Skill Offence card" });
-      expect(card.textContent).not.toContain("125,430.5");
+      const section = screen.getByRole("region", { name: "Skill Hit Damage" });
+      expect(section.textContent).not.toContain("125,430.5");
     });
 
     const spy = vi.spyOn(client, "getStatBreakdown");
-    fireEvent.click(sidebarButton("Total DPS"));
+    fireEvent.click(sidebarButton("Hit DPS"));
 
     expect(picker.value).toBe("main");
     await expect(breakdownTitle()).resolves.toBe("Total DPS (TotalDPS)");

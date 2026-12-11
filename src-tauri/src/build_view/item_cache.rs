@@ -7,7 +7,7 @@ use std::sync::{Arc, Weak};
 use pob_app::{GameBundle, ItemControlsMeta, ItemCraftState, ItemReader, is_jewel_text};
 use pob_core::Game;
 use pob_core::build_xml::{BuildDocument, RawItem};
-use pob_core::item_card::ItemCard;
+use pob_core::item::card::ItemCard;
 
 use super::item_views::item_title;
 

@@ -11,10 +11,14 @@ use crate::calc::setup::Env;
 
 fn effective_block_chance(env: &Env, base_chance: f64, block_type: &str) -> f64 {
     let c = cfg();
-    let reduced = env.enemy_db.sum(ModType::Base, &["reduceEnemyBlock"], &c);
-    let mut eff = (base_chance - reduced).max(0.0);
-    let is_lucky = env.db.flag(&[&format!("{block_type}IsLucky")], &c);
-    let is_unlucky = env.db.flag(&[&format!("{block_type}IsUnlucky")], &c);
+    let effective = env.mode.effective();
+    let mut eff = base_chance;
+    if effective {
+        let reduced = env.enemy_db.sum(ModType::Base, &["reduceEnemyBlock"], &c);
+        eff = (base_chance - reduced).max(0.0);
+    }
+    let is_lucky = effective && env.db.flag(&[&format!("{block_type}IsLucky")], &c);
+    let is_unlucky = effective && env.db.flag(&[&format!("{block_type}IsUnlucky")], &c);
     let worst_of = crate::calc::ehp::unlucky_worst_of(env);
     let mut luck =
         (if is_lucky { 2.0 } else { 1.0 }) / (if is_unlucky { 2.0 } else { 1.0 }) / worst_of;

@@ -5,7 +5,7 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
 import type { CalcsSkillTarget, GemView, SkillGroupView } from "../../../backend/types";
-import type { JSX } from "react";
+import type { JSX, ReactNode } from "react";
 import { withKeys } from "../../with-keys";
 
 interface CalcsSkillBarProps {
@@ -16,6 +16,8 @@ interface CalcsSkillBarProps {
   readonly error: string | undefined;
   /** Selects a skill. Without a target, the tab shows the main skill. */
   readonly onChange: (target?: CalcsSkillTarget) => void;
+  /** Other controls of the calculation. */
+  readonly children?: ReactNode;
 }
 
 /** The group that the bar inspects, with its position in the active skill set. */
@@ -233,6 +235,7 @@ function CalcsSkillBar(props: CalcsSkillBarProps): JSX.Element {
         </select>
       </label>
       {inspected !== undefined && renderTargetSelects(inspected)}
+      {props.children}
       {renderStatus(props.status, props.error)}
     </div>
   );

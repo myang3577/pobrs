@@ -1,7 +1,7 @@
 //! Tests for the desktop stat breakdown command and `BuildView.supported_breakdown_stats`.
 
 use pob_app::CalcsSkillTarget;
-use pob_core::Game;
+use pob_core::{CalcMode, Game};
 use serde_json::json;
 
 use crate::DesktopState;
@@ -15,6 +15,8 @@ const MAIN: CalcsSkillTarget = CalcsSkillTarget {
     group_index: None,
     active_skill: None,
     skill_part: None,
+    show_minion: false,
+    mode: CalcMode::Effective,
 };
 
 fn assert_game_breakdown(
@@ -109,14 +111,14 @@ fn inspect_calcs_of_another_group_keeps_the_build_unchanged() -> TestResult {
         .copied()
         .ok_or("missing TotalDPS")?;
 
-    let inspected = state.inspect_calcs(&group_target(1))?;
+    let inspected = state.inspect_calcs(&group_target(1), None)?;
     let other_dps = inspected
         .stats
         .get("TotalDPS")
         .copied()
         .ok_or("missing TotalDPS")?;
     assert!(other_dps > main_dps, "{other_dps} <= {main_dps}");
-    assert_eq!(state.inspect_calcs(&MAIN)?.stats, before.stats);
+    assert_eq!(state.inspect_calcs(&MAIN, None)?.stats, before.stats);
 
     let breakdown = state
         .stat_breakdown("TotalDPS", &group_target(1))?
@@ -127,6 +129,26 @@ fn inspect_calcs_of_another_group_keeps_the_build_unchanged() -> TestResult {
     assert_eq!(after.main_socket_group, 1);
     assert_eq!(after.stats, before.stats);
     assert!(!state.is_dirty());
+    Ok(())
+}
+
+#[test]
+fn the_breakdown_of_a_stat_has_the_calculation_mode() -> TestResult {
+    let state = two_spell_state()?;
+    state
+        .lock()?
+        .set_config_number("enemyFireResist".to_owned(), 50.0)?;
+    let total_dps = |mode| {
+        let target = CalcsSkillTarget { mode, ..MAIN };
+        let breakdown = state
+            .stat_breakdown("TotalDPS", &target)?
+            .ok_or("missing TotalDPS breakdown")?;
+        let view = state.inspect_calcs(&target, None)?;
+        assert_eq!(Some(&breakdown.final_value), view.stats.get("TotalDPS"));
+        Ok::<_, Box<dyn std::error::Error>>(breakdown.final_value)
+    };
+    // Only Effective DPS includes the resistance of the enemy.
+    assert!(total_dps(CalcMode::Effective)? < total_dps(CalcMode::Unbuffed)?);
     Ok(())
 }
 
@@ -159,7 +181,7 @@ fn full_dps_skill_rows_reach_the_build_view_and_inspection() -> TestResult {
     assert_eq!(json["full_dps_skills"][1]["skill_name"], "Blaze");
     assert_eq!(json["skills"][1]["active_skill_gems"], json!([0]));
     assert_eq!(
-        state.inspect_calcs(&group_target(1))?.full_dps_skills,
+        state.inspect_calcs(&group_target(1), None)?.full_dps_skills,
         view.full_dps_skills
     );
     Ok(())
@@ -180,17 +202,17 @@ fn inspect_calcs_rejects_targets_that_do_not_exist() -> TestResult {
         },
     ];
     for target in invalid {
-        assert!(state.inspect_calcs(&target).is_err(), "{target:?}");
+        assert!(state.inspect_calcs(&target, None).is_err(), "{target:?}");
     }
     let single_part = CalcsSkillTarget {
         active_skill: Some(1),
         skill_part: Some(1),
         ..group_target(1)
     };
-    assert!(state.inspect_calcs(&single_part).is_ok());
+    assert!(state.inspect_calcs(&single_part, None).is_ok());
     assert!(!state.is_dirty());
 
-    assert!(test_state().inspect_calcs(&MAIN).is_err());
+    assert!(test_state().inspect_calcs(&MAIN, None).is_err());
     Ok(())
 }
 
@@ -243,8 +265,10 @@ fn dual_skill_gem_exposes_and_validates_per_skill_part_counts() -> TestResult {
         group_index: Some(0),
         active_skill: Some(2),
         skill_part: Some(2),
+        show_minion: false,
+        mode: CalcMode::Effective,
     };
-    assert!(state.inspect_calcs(&secondary_part_2).is_ok());
+    assert!(state.inspect_calcs(&secondary_part_2, None).is_ok());
     assert!(
         state
             .stat_breakdown("TotalDPS", &secondary_part_2)?
@@ -255,15 +279,19 @@ fn dual_skill_gem_exposes_and_validates_per_skill_part_counts() -> TestResult {
         group_index: Some(0),
         active_skill: Some(1),
         skill_part: Some(2),
+        show_minion: false,
+        mode: CalcMode::Effective,
     };
     let secondary_part_3 = CalcsSkillTarget {
         group_index: Some(0),
         active_skill: Some(2),
         skill_part: Some(3),
+        show_minion: false,
+        mode: CalcMode::Effective,
     };
-    assert!(state.inspect_calcs(&primary_part_2).is_err());
+    assert!(state.inspect_calcs(&primary_part_2, None).is_err());
     assert!(state.stat_breakdown("TotalDPS", &primary_part_2).is_err());
-    assert!(state.inspect_calcs(&secondary_part_3).is_err());
+    assert!(state.inspect_calcs(&secondary_part_3, None).is_err());
     Ok(())
 }
 
@@ -276,29 +304,37 @@ fn partial_target_clamps_stale_stored_indexes_while_explicit_overrides_stay_stri
         group_index: None,
         active_skill: None,
         skill_part: Some(2),
+        show_minion: false,
+        mode: CalcMode::Effective,
     };
-    assert!(state.inspect_calcs(&part_only).is_ok());
+    assert!(state.inspect_calcs(&part_only, None).is_ok());
     assert!(state.stat_breakdown("TotalDPS", &part_only)?.is_some());
 
     let group_and_part = CalcsSkillTarget {
         group_index: Some(0),
         active_skill: None,
         skill_part: Some(2),
+        show_minion: false,
+        mode: CalcMode::Effective,
     };
-    assert!(state.inspect_calcs(&group_and_part).is_ok());
+    assert!(state.inspect_calcs(&group_and_part, None).is_ok());
 
     let explicit_bad_group = CalcsSkillTarget {
         group_index: Some(4),
         active_skill: None,
         skill_part: Some(2),
+        show_minion: false,
+        mode: CalcMode::Effective,
     };
     let explicit_bad_active = CalcsSkillTarget {
         group_index: Some(0),
         active_skill: Some(4),
         skill_part: Some(2),
+        show_minion: false,
+        mode: CalcMode::Effective,
     };
-    assert!(state.inspect_calcs(&explicit_bad_group).is_err());
-    assert!(state.inspect_calcs(&explicit_bad_active).is_err());
+    assert!(state.inspect_calcs(&explicit_bad_group, None).is_err());
+    assert!(state.inspect_calcs(&explicit_bad_active, None).is_err());
     Ok(())
 }
 
@@ -361,9 +397,11 @@ fn poe2_adopted_granted_group_preserves_explicit_active_skill_and_part_target() 
         group_index: Some(1),
         active_skill: Some(2),
         skill_part: Some(2),
+        show_minion: false,
+        mode: CalcMode::Effective,
     };
     let inspected_dps = state
-        .inspect_calcs(&target)?
+        .inspect_calcs(&target, None)?
         .stats
         .get("TotalDPS")
         .copied()

@@ -1,7 +1,7 @@
 //! Variant and mod roll metadata in the parser's saved item order.
 
 use pob_core::build_xml::{ModRange, RawItem};
-use pob_core::item_variant::{VariantOption, VariantSelection};
+use pob_core::item::variant::{VariantOption, VariantSelection};
 use serde::{Deserialize, Serialize};
 
 use super::bases::ItemBases;

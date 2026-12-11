@@ -1,5 +1,6 @@
 //! Breakdown sources and calculated values for a build with an equipped weapon.
 
+use pob_core::CalcMode;
 use pob_core::breakdown::StatBreakdown;
 use pob_core::build_xml::BuildDocument;
 use pob_core::mod_db::ModType;
@@ -103,7 +104,7 @@ Implicits: 0
     let result = calculate_build(&doc, &tree, &data, &constants);
     for &key in SUPPORTED_BREAKDOWN_STATS {
         if matches!(key, "IgniteDPS" | "BleedDPS" | "PoisonDPS" | "LifeRecharge") {
-            let detail = stat_breakdown(&doc, &input, key)?;
+            let detail = stat_breakdown(&doc, &input, CalcMode::Effective, key)?;
             assert_eq!(
                 result.output.number(key),
                 detail.map(|b| b.final_value),
@@ -174,7 +175,8 @@ pub(crate) fn required_breakdown(
     data: &Poe2GameData<'_>,
     key: &str,
 ) -> Result<StatBreakdown, Box<dyn std::error::Error>> {
-    stat_breakdown(doc, data, key)?.ok_or_else(|| format!("missing {key}").into())
+    stat_breakdown(doc, data, CalcMode::Effective, key)?
+        .ok_or_else(|| format!("missing {key}").into())
 }
 
 pub(crate) fn data_with_skill(skill: Value) -> Result<GameDataBundle, Box<dyn std::error::Error>> {
@@ -310,11 +312,14 @@ fn cannot_have_energy_shield_explains_zero_and_invalid_class_is_an_error() -> Te
                 && row.source == "Cannot have Energy Shield"
                 && row.primary)
     );
-    assert_eq!(stat_breakdown(&doc, &input, "Unsupported"), Ok(None));
+    assert_eq!(
+        stat_breakdown(&doc, &input, CalcMode::Effective, "Unsupported"),
+        Ok(None)
+    );
     doc.meta.class_name = None;
     doc.specs.clear();
     assert_eq!(
-        stat_breakdown(&doc, &input, "EnergyShield"),
+        stat_breakdown(&doc, &input, CalcMode::Effective, "EnergyShield"),
         Err(CalcError::UnknownClass)
     );
     Ok(())

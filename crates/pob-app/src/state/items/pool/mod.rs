@@ -18,7 +18,7 @@ use super::{
     apply_item_text_update, assign_item_slot, equip_item_in_doc, new_raw_item, next_item_id,
     update_equipped_item_in_doc, validate_item_text, validate_slot_and_text,
 };
-use crate::evaluate::diff_stat_deltas;
+use crate::evaluate::stat_deltas;
 use crate::state::AppState;
 use crate::state::edit::not_found;
 use crate::state::jewels::is_jewel_text;
@@ -42,7 +42,7 @@ impl AppState {
         let after = evaluate_build(&preview_doc, bundle)?;
         Ok(ItemDiffPreview {
             slot: trimmed_slot.to_owned(),
-            deltas: diff_stat_deltas(&before, &after),
+            deltas: stat_deltas(&bundle.display, &before, &after),
         })
     }
 

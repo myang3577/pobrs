@@ -78,7 +78,7 @@ describe("item diff previews, swap slots, and jewel/item pool", () => {
     const diffBox = await screen.findByLabelText("Item stat diff preview");
     expect(diffBox.textContent).toContain("Equip in Belt");
     expect(diffBox.textContent).toContain("+48 Strength");
-    expect(diffBox.textContent).toContain("+33 Life");
+    expect(diffBox.textContent).toContain("+33 Total Life");
   });
 
   it("shows no equipment slots when hovering a unique jewel", async () => {
@@ -260,7 +260,7 @@ describe("item diff previews, swap slots, and jewel/item pool", () => {
     fireEvent.mouseEnter(beltPreviewBtn);
     const diffBox = await within(poolSection).findByLabelText("Item stat diff preview");
     expect(diffBox.textContent).toContain("Equip in Belt");
-    expect(diffBox.textContent).toContain("+60 Life");
+    expect(diffBox.textContent).toContain("+60 Total Life");
 
     fireEvent.click(
       within(poolSection).getByRole("button", { name: "Duplicate Titan Cord — Leather Belt" }),

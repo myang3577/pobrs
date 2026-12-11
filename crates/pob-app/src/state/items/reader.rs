@@ -2,7 +2,7 @@
 
 use pob_core::Game;
 use pob_core::build_xml::RawItem;
-use pob_core::item_card::ItemCard;
+use pob_core::item::card::ItemCard;
 use pob_data_gen::constants::GameConstants;
 use pob_data_gen::game_data::GameDataBundle;
 use pob_poe1::item::ItemBases;

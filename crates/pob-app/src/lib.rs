@@ -11,14 +11,17 @@ mod state;
 pub use bundle::GameBundle;
 pub use error::AppError;
 pub use evaluate::{
-    AllocationCounts, CalcsSkillTarget, FixedWeaponSets, GroupSpiritReservation, GroupWeaponSets,
-    ItemDiffPreview, NodeDiffPreview, StatDelta, UnifiedCalcOutput, WeaponSetPointCounts,
-    active_spec, active_spec_index, allocation_counts, evaluate_build, evaluate_build_with_config,
-    evaluate_calcs_target, passive_tree_annotations, skill_group_weapon_sets, stat_breakdown,
-    stat_breakdown_for_target, supported_breakdown_stats,
+    AllocationCounts, CalcCellView, CalcRowView, CalcSectionView, CalcSubSectionView,
+    CalcsSkillTarget, CalcsView, CellBreakdownPart, CellBreakdownView, FixedWeaponSets,
+    GroupSpiritReservation, GroupWeaponSets, ItemDiffPreview, NodeDiffPreview, SidebarRow,
+    SidebarSection, SidebarView, StatDelta, TextSpan, UnifiedCalcOutput, WeaponSetPointCounts,
+    active_spec, active_spec_index, allocation_counts, calcs_view, evaluate_build,
+    evaluate_shown_build, passive_tree_annotations, sidebar_view, skill_group_weapon_sets,
+    stat_breakdown, stat_breakdown_for_target, supported_breakdown_stats,
 };
 pub use export::export_xml;
 pub use import::{BuildLink, BuildSummary, find_build_link, import_build_input, is_build_site_url};
+pub use pob_core::SkillState;
 pub use pob_core::breakdown::{
     BreakdownComponent, BreakdownEntry, BreakdownUnit, FullDpsSkillRow, StatBreakdown,
 };
@@ -27,7 +30,7 @@ pub use pob_core::compare::{
     SkillGroupDiff, StatDelta as BuildStatDelta, TreeSpecDiff, WeaponSetDiff, compare_builds,
     compare_tree_specs,
 };
-pub use pob_core::item_variant::VariantOption;
+pub use pob_core::item::variant::VariantOption;
 pub use pob_core::tree_annotations::{
     AnointedNode, JewelRadiusHighlight, PassiveTreeAnnotations, TimelessNodeAnnotation,
 };

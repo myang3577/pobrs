@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use pob_core::mod_scalability::ModScalability;
 use serde::{Deserialize, Serialize};
 
-use pob_core::item_variant::VariantSelection;
+use pob_core::item::variant::VariantSelection;
 
 /// Item rarity. `Relic` is a foil unique.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]

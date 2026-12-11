@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use pob_app::{ItemControlsMeta, ItemCraftState};
 use pob_core::build_xml::BuildDocument;
-use pob_core::item_card::ItemCard;
+use pob_core::item::card::ItemCard;
 use serde::Serialize;
 
 use super::active_by_id;

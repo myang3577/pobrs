@@ -7,13 +7,13 @@
 import { BLANK_SETS, DEMO_SETS, EMPTY_TREE_COUNTS } from "./mock-build/sets";
 import type { BuildView, Game, StatMap } from "./types";
 import { parseMockItemControls, parseMockItemCraftState } from "./mock-build/item-controls";
+import { supportedBreakdownStatsForGame, withSidebar } from "./mock-build/stats";
 import { TREE_VERSIONS } from "./mock-build/passive/demo-tree";
 import { classesForGame } from "../header/game-metadata";
 import { compatibleSlotsForItem } from "../header/item-slots";
 import { demoSkillGroups } from "./mock-build/skill-groups";
 import { mockVisibleOptions } from "./mock-build/config/options";
 import { recalculate } from "./mock-stats";
-import { supportedBreakdownStatsForGame } from "./mock-build/breakdown";
 
 const BASE_STATS: StatMap = {
   AccuracyHitChance: 95,
@@ -132,7 +132,7 @@ function demoTreeAnnotations(game: Game, evaluated: boolean): BuildView["tree_an
 function demoBuild(game: Game, evaluated: boolean): BuildView {
   const [className, ascendClassName] = CLASSES[game];
   const stats = { ...BASE_STATS, ...GAME_STATS[game] };
-  return {
+  return withSidebar({
     active_build_name: null,
     allocated_nodes: [1, 2, 3, 4],
     allocation_counts: {
@@ -202,7 +202,7 @@ function demoBuild(game: Game, evaluated: boolean): BuildView {
     weapon_set1_nodes: [],
     weapon_set2_nodes: [],
     ...DEMO_SETS,
-  };
+  });
 }
 
 /** A level 1 build of the starting class with only the class start node. */

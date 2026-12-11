@@ -246,6 +246,8 @@ pub(super) struct Enemy<'a> {
     pub db: &'a ModDB<'static>,
     /// Active build configuration (for configured resist max cap checks).
     pub config: &'a ConfigView,
+    /// Whether the enemy mitigates the damage.
+    pub mitigates: bool,
     /// Effective enemy armour.
     pub armour: f64,
     /// Highest physical damage reduction.

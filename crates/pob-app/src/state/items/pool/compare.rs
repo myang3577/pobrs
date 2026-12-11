@@ -11,7 +11,7 @@ use pob_data_gen::tree::NodeKind;
 use serde::{Deserialize, Serialize};
 
 use super::slots::{accepted_slots, equip_slots, fits_main_hand};
-use crate::evaluate::{available_workers, diff_stat_deltas, evaluate_parallel};
+use crate::evaluate::{available_workers, evaluate_parallel, stat_deltas};
 use crate::state::AppState;
 use crate::state::edit::{active_spec_mut, not_found};
 use crate::state::items::craft::identity::{raw_base_name, resolve_base, resolve_item_type};
@@ -172,7 +172,7 @@ impl ItemComparisonSnapshot {
                 change: candidate.change,
                 slot: candidate.label.clone(),
                 replaced: self.replaced_name(candidate),
-                deltas: diff_stat_deltas(&baseline, &output),
+                deltas: stat_deltas(&self.bundle.display, &baseline, &output),
             })
             .collect())
     }

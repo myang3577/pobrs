@@ -2,7 +2,7 @@
 
 use std::ops::Range;
 
-use pob_core::item_variant::parse_group_selection;
+use pob_core::item::variant::parse_group_selection;
 
 use crate::mod_parser::parse_shared;
 

@@ -3,12 +3,12 @@
 
 import type { JewelItemView, NodeDiffPreview, TreeJewelSocketView } from "../../../backend/types";
 import { act, fireEvent, render, screen } from "@testing-library/react";
+import { createDeferred, statChange } from "../../../testing/test-support";
 import { describe, expect, it, vi } from "vitest";
 import type { JSX } from "react";
 import { MasterySelector } from "../MasterySelector";
 import { TreeOverlay } from "../TreeOverlay";
 import { TreeTooltip } from "../TreeTooltip";
-import { createDeferred } from "../../../testing/test-support";
 import { createElement } from "react";
 
 const SOCKET_HOVER = {
@@ -209,7 +209,7 @@ function masteryElement(activeEffectId: number | undefined, previewEffect: Previ
 function lifePreview(before: number, after: number): NodeDiffPreview {
   return {
     allocated: true,
-    deltas: [{ after, before, delta: after - before, stat: "Life" }],
+    deltas: [statChange("Life", before, after)],
     node_id: 50,
     removed_nodes: [],
   };
@@ -246,20 +246,20 @@ describe("mastery option hover stat-diff preview", () => {
       await act(async () => {
         fast.resolve({
           allocated: true,
-          deltas: [{ after: 250, before: 220, delta: 30, stat: "Str" }],
+          deltas: [statChange("Str", 220, 250)],
           node_id: 50,
           removed_nodes: [],
         });
         await fast.promise;
       });
-      expect(screen.getByText(/\+30 Strength/u)).toBeInstanceOf(HTMLElement);
+      expect(screen.getByText(/\+30 Str/u)).toBeInstanceOf(HTMLElement);
 
       await act(async () => {
         slow.resolve(lifePreview(4220, 4270));
         await slow.promise;
       });
       expect(screen.queryByText(/\+50 Life/u)).toBeNull();
-      expect(screen.getByText(/\+30 Strength/u)).toBeInstanceOf(HTMLElement);
+      expect(screen.getByText(/\+30 Str/u)).toBeInstanceOf(HTMLElement);
     } finally {
       vi.useRealTimers();
     }
