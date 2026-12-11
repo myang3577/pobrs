@@ -1,0 +1,9 @@
+poe2/tree/ascendancy/Chronomancer/Buff Expiry Rate
+poe2/tree/ascendancy/Infernalist/Minion Life
+poe2/tree/ascendancy/Lich/Curse Area
+poe2/tree/ascendancy/Spirit Walker/Companion Life and Area
+poe2/tree/ascendancy/Spirit Walker/Shared Companion Damage
+poe2/tree/ascendancy/Tactician/Banner Area
+poe2/tree/ascendancy/Tactician/Minion Damage
+poe2/tree/ascendancy/Warbringer/Warcaller's Bellow
+poe2/tree/ascendancy/Warbringer/Warcry Speed

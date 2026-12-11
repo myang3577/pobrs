@@ -1,9 +1,4 @@
-poe2/config/ChillStacks
-poe2/config/TotalSpectreLife
-poe2/config/TotalTotemLife
-poe2/config/ailmentMode=CRIT
 poe2/config/bannerPlanted
-poe2/config/buffAlchemistsGenius
 poe2/config/configMistRavenCount
 poe2/config/demonFormStacks
 poe2/config/minionBuffOnslaught
@@ -11,6 +6,4 @@ poe2/config/minionbuffChaoticMight
 poe2/config/minionbuffUnholyMight
 poe2/config/onLeyline
 poe2/config/presetBossSkills=Cortex Ground Degen
-poe2/config/presetBossSkills=Maven Memory Game
 poe2/config/presetBossSkills=Shaper Beam
-poe2/config/purpleFlameStacks

@@ -1,0 +1,1 @@
+poe2/skills/active/Mace Strike (PlayerDefaultMaceMace)

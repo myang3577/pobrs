@@ -1,0 +1,180 @@
+poe2/skills/active/Abyssal Apparition
+poe2/skills/active/Alchemist's Boon
+poe2/skills/active/Align Fate
+poe2/skills/active/Ancestral Spirits
+poe2/skills/active/Animus Exchange
+poe2/skills/active/Animus Splinters
+poe2/skills/active/Apocalypse
+poe2/skills/active/Archmage
+poe2/skills/active/Attrition
+poe2/skills/active/Azmerian Swarms
+poe2/skills/active/Azmerian Wolf
+poe2/skills/active/Azmerian Wolf skill 2
+poe2/skills/active/Barkskin
+poe2/skills/active/Barrier Invocation
+poe2/skills/active/Berserk
+poe2/skills/active/Black Powder Blitz
+poe2/skills/active/Black Powder Blitz skill 2
+poe2/skills/active/Blasphemy
+poe2/skills/active/Blink
+poe2/skills/active/Blink skill 2
+poe2/skills/active/Blood Boil
+poe2/skills/active/Bloodhound's Mark
+poe2/skills/active/Bone Offering
+poe2/skills/active/Cackling Companions
+poe2/skills/active/Called Shots
+poe2/skills/active/Cast on Block
+poe2/skills/active/Cast on Charm Use
+poe2/skills/active/Cast on Critical
+poe2/skills/active/Cast on Dodge
+poe2/skills/active/Cast on Elemental Ailment
+poe2/skills/active/Cast on Melee Kill
+poe2/skills/active/Cast on Melee Stun
+poe2/skills/active/Cast on Minion Death
+poe2/skills/active/Chaotic Surge
+poe2/skills/active/Charge Regulation
+poe2/skills/active/Combat Frenzy
+poe2/skills/active/Conductive Runes
+poe2/skills/active/Consecrate
+poe2/skills/active/Contagion
+poe2/skills/active/Convalescence
+poe2/skills/active/Convalescence skill 2
+poe2/skills/active/Curse on Block
+poe2/skills/active/Dark Effigy
+poe2/skills/active/Defiance Banner
+poe2/skills/active/Defiance Banner skill 2
+poe2/skills/active/Demon Form
+poe2/skills/active/Despair
+poe2/skills/active/Discipline
+poe2/skills/active/Dread Banner
+poe2/skills/active/Dread Banner skill 2
+poe2/skills/active/Elemental Conflux
+poe2/skills/active/Elemental Invocation
+poe2/skills/active/Elemental Surge
+poe2/skills/active/Elemental Surge stat set 2
+poe2/skills/active/Elemental Surge stat set 3
+poe2/skills/active/Elemental Weakness
+poe2/skills/active/Encase in Jade
+poe2/skills/active/Enfeeble
+poe2/skills/active/Eternal March
+poe2/skills/active/Eternal Rage
+poe2/skills/active/Explosive Transmutation
+poe2/skills/active/Feast of Flesh
+poe2/skills/active/Fire Spell on Hit
+poe2/skills/active/Freezing Mark
+poe2/skills/active/Future-Past
+poe2/skills/active/Galvanic Field stat set 2
+poe2/skills/active/Gemini Surge
+poe2/skills/active/Gemini Surge stat set 2
+poe2/skills/active/Ghost Dance
+poe2/skills/active/Grim Feast
+poe2/skills/active/Grim Feast skill 2
+poe2/skills/active/Heart of Ice
+poe2/skills/active/Hollow Shell
+poe2/skills/active/Ice Fragments
+poe2/skills/active/Impurity
+poe2/skills/active/Inevitable Agony
+poe2/skills/active/Infernal Cry
+poe2/skills/active/Into the Breach
+poe2/skills/active/Iron Ward
+poe2/skills/active/Kelari's Malediction
+poe2/skills/active/Kelari's Malediction skill 2
+poe2/skills/active/Kelari, the Tainted Sands
+poe2/skills/active/Kelari, the Tainted Sands skill 2
+poe2/skills/active/Leylines
+poe2/skills/active/Life Remnants
+poe2/skills/active/Lingering Illusion
+poe2/skills/active/Lingering Illusion skill 2
+poe2/skills/active/Magma Barrier
+poe2/skills/active/Malice
+poe2/skills/active/Mana Drain
+poe2/skills/active/Mana Remnants
+poe2/skills/active/Mana Tempest
+poe2/skills/active/Meditate
+poe2/skills/active/Mirror of Refraction
+poe2/skills/active/Mist Raven
+poe2/skills/active/Mist Raven skill 2
+poe2/skills/active/Molten Shower
+poe2/skills/active/Navira, the Last Mirage
+poe2/skills/active/Navira, the Last Mirage skill 2
+poe2/skills/active/Overwhelming Presence
+poe2/skills/active/Pain Offering
+poe2/skills/active/Pinnacle of Power
+poe2/skills/active/Plague Bearer
+poe2/skills/active/Powered by Verisium
+poe2/skills/active/Primal Bounty
+poe2/skills/active/Profane Ritual
+poe2/skills/active/Purity of Fire
+poe2/skills/active/Purity of Ice
+poe2/skills/active/Purity of Lightning
+poe2/skills/active/Raging Spirits
+poe2/skills/active/Raise Zombie
+poe2/skills/active/Ravenous Swarm
+poe2/skills/active/Reaper's Invocation
+poe2/skills/active/Refutation
+poe2/skills/active/Remnants of Kalguur
+poe2/skills/active/Repulsion
+poe2/skills/active/Rhoa Mount
+poe2/skills/active/Righteous Descent
+poe2/skills/active/Righteous Descent stat set 2
+poe2/skills/active/Rite of Restoration
+poe2/skills/active/Ritual Sacrifice
+poe2/skills/active/Runic Reprieve
+poe2/skills/active/Ruzhan, the Blazing Sword
+poe2/skills/active/Ruzhan, the Blazing Sword skill 2
+poe2/skills/active/Sacrifice
+poe2/skills/active/Sanguine Revelry
+poe2/skills/active/Savage Fury
+poe2/skills/active/Savage Fury skill 2
+poe2/skills/active/Scavenged Plating
+poe2/skills/active/Sigil of Power
+poe2/skills/active/Siphon Elements
+poe2/skills/active/Skeletal Arsonist
+poe2/skills/active/Skeletal Brute
+poe2/skills/active/Skeletal Cleric
+poe2/skills/active/Skeletal Frost Mage
+poe2/skills/active/Skeletal Reaver
+poe2/skills/active/Skeletal Sniper
+poe2/skills/active/Skeletal Storm Mage
+poe2/skills/active/Skeletal Warrior
+poe2/skills/active/Sniper's Mark
+poe2/skills/active/Sorcery Ward
+poe2/skills/active/Soul Offering
+poe2/skills/active/Spell Totem
+poe2/skills/active/Spellslinger
+poe2/skills/active/Spiraling Conspiracy
+poe2/skills/active/Spiraling Conspiracy skill 2
+poe2/skills/active/Spirit Vessel
+poe2/skills/active/Summon Infernal Hound
+poe2/skills/active/Summon Spectre
+poe2/skills/active/Supporting Fire
+poe2/skills/active/Tame Beast
+poe2/skills/active/Tamed Companion
+poe2/skills/active/Temporal Chains
+poe2/skills/active/Temporal Rift
+poe2/skills/active/The Stars Answer
+poe2/skills/active/Thundergod's Wrath
+poe2/skills/active/Time Freeze
+poe2/skills/active/Time Snap
+poe2/skills/active/Time of Need
+poe2/skills/active/Tornado
+poe2/skills/active/Trail of Caltrops
+poe2/skills/active/Trail of Caltrops skill 2
+poe2/skills/active/Trinity
+poe2/skills/active/Triskelion Cascade
+poe2/skills/active/Unbound Avatar
+poe2/skills/active/Unleash (Unleash)
+poe2/skills/active/Valako's Charge
+poe2/skills/active/Verisium Manifestations
+poe2/skills/active/Verisium Manifestations skill 2
+poe2/skills/active/Virtuous Barrier
+poe2/skills/active/Voltaic Mark
+poe2/skills/active/Vulnerability
+poe2/skills/active/War Banner
+poe2/skills/active/War Banner skill 2
+poe2/skills/active/Wardbound Minions
+poe2/skills/active/Wild Protector
+poe2/skills/active/Wildwood's Gifts
+poe2/skills/active/Wither
+poe2/skills/active/Withering Presence
+poe2/skills/active/Wolf Pack

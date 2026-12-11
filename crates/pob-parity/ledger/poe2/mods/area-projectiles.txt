@@ -1,0 +1,2 @@
+poe2/mods/#% increased Area of Effect while you have Arcane Surge
+poe2/mods/Nova Spells have #% less Area of Effect

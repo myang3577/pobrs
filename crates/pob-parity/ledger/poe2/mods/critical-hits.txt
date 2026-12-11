@@ -1,0 +1,3 @@
+poe2/mods/Allies in your Presence have #% increased Critical Damage Bonus
+poe2/mods/Allies in your Presence have #% increased Critical Hit Chance
+poe2/mods/Nearby Allies have +#% to Critical Damage Bonus
