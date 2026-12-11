@@ -20,17 +20,18 @@ import type {
   UpdateSkillGroupInput,
 } from "../backend/types";
 import type { ExportEntry, ItemEditRunners, ItemEdits } from "./item-edits";
-import type { MonsterLibrary, SkillChoicesUpdate } from "../backend/types/skill-choices";
 import { createItemEdits, currentExport, useApplyBuild } from "./item-edits";
 import { useCallback, useMemo, useRef, useState } from "react";
 import type { MutationQueue } from "./mutation-queue";
+import type { SkillChoiceEdits } from "../shared/skill-choices/skill-choice-edits";
 import type { SkillGroupPaste } from "../backend/types/gems";
 import type { TreeChoiceEdits } from "../tree/choices/tree-choice-edits";
+import { createSkillChoiceEdits } from "../shared/skill-choices/skill-choice-edits";
 import { createTreeChoiceEdits } from "../tree/choices/tree-choice-edits";
 import { errorMessage } from "../backend/ipc";
 
 /** Edits of the active build and its export. Each edit updates the whole workbench. */
-interface BuildEdits extends ItemEdits, TreeChoiceEdits {
+interface BuildEdits extends ItemEdits, SkillChoiceEdits, TreeChoiceEdits {
   readonly handleAllocateNodes: (
     nodeIds: readonly number[],
     weaponSet: AllocMode,
@@ -74,11 +75,6 @@ interface BuildEdits extends ItemEdits, TreeChoiceEdits {
   readonly handleSetCharacterChoices: (input: SetCharacterChoicesInput) => Promise<boolean>;
   readonly handleSetMainSocketGroup: (mainSocketGroup: number) => Promise<boolean>;
   readonly handleSetMasteryEffect: (nodeId: number, effectId: number | null) => Promise<boolean>;
-  readonly handleSetMonsterLibrary: (
-    library: MonsterLibrary,
-    ids: readonly string[],
-  ) => Promise<boolean>;
-  readonly handleUpdateMainSkillChoices: (choices: SkillChoicesUpdate) => Promise<boolean>;
   readonly handleSetTreeJewel: (nodeId: number, itemId: number | null) => Promise<boolean>;
   readonly handleSetSkillGroupFullDps: (
     groupIndex: number,
@@ -101,7 +97,8 @@ interface BuildEdits extends ItemEdits, TreeChoiceEdits {
   readonly handleSetConfig: (name: string, value: ConfigValue) => Promise<boolean>;
   readonly handleRemoveConfig: (name: string) => Promise<boolean>;
   readonly handleSetCustomModBlocks: (blocks: readonly CustomModBlockView[]) => Promise<boolean>;
-  readonly handleSaveNotes: (notes: string) => Promise<boolean>;
+  /** Saves the notes that `read` returns when the edits before it are done. */
+  readonly handleSaveNotes: (read: () => string) => Promise<boolean>;
   readonly handleExport: () => Promise<boolean>;
   /** Exports the build. Resolves to the export, or `undefined` when it failed. */
   readonly exportBuild: () => Promise<ExportedBuild | undefined>;
@@ -215,6 +212,7 @@ function useBuildEdits(context: BuildEditsContext): BuildEdits {
   return useMemo(
     () => ({
       ...createItemEdits(client, { edit, editBatch, editWithError }),
+      ...createSkillChoiceEdits(client, edit),
       ...createTreeChoiceEdits(client, edit),
       exportBuild,
       exported,
@@ -249,7 +247,12 @@ function useBuildEdits(context: BuildEditsContext): BuildEdits {
       handleRenameSet: async (kind, setId, title) =>
         edit(async () => client.renameSet(kind, setId, title)),
       handleResetTree: async () => edit(async () => client.resetTree()),
-      handleSaveNotes: async (notes) => edit(async () => client.updateNotes(notes)),
+      // The notes of a build that a load replaced first must not go to the new build.
+      handleSaveNotes: async (read) =>
+        editBatch(async (apply) => {
+          apply(await client.updateNotes(read()));
+          return true;
+        }),
       handleSetActiveConfigSet: async (setId) => edit(async () => client.setActiveConfigSet(setId)),
       handleSetActiveItemSet: async (setId) => edit(async () => client.setActiveItemSet(setId)),
       handleSetActiveSkillSet: async (setId) => edit(async () => client.setActiveSkillSet(setId)),
@@ -268,8 +271,6 @@ function useBuildEdits(context: BuildEditsContext): BuildEdits {
         edit(async () => client.setMainSocketGroup(mainSocketGroup)),
       handleSetMasteryEffect: async (nodeId, effectId) =>
         edit(async () => client.setMasteryEffect(nodeId, effectId)),
-      handleSetMonsterLibrary: async (library, ids) =>
-        edit(async () => client.setMonsterLibrary(library, ids)),
       handleSetSkillGroupFullDps: async (groupIndex, includeInFullDps) =>
         edit(async () => client.setSkillGroupFullDps(groupIndex, includeInFullDps)),
       handleSetTreeJewel: async (nodeId, itemId) =>
@@ -284,8 +285,6 @@ function useBuildEdits(context: BuildEditsContext): BuildEdits {
         edit(async () => client.togglePassiveNode(nodeId, weaponSet)),
       handleUndo: async () => edit(async () => client.undoBuild()),
       handleUpdateGem: async (input) => edit(async () => client.updateGem(input)),
-      handleUpdateMainSkillChoices: async (choices) =>
-        edit(async () => client.updateMainSkillChoices(choices)),
       handleUpdateSkillGroup: async (input) => edit(async () => client.updateSkillGroup(input)),
     }),
     [client, edit, editBatch, editWithError, exportBuild, exported],

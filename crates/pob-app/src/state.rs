@@ -65,12 +65,12 @@ pub use passive::{
     node_tattoos, rank_anoints,
 };
 use passive::{AnointRankingCache, NodePowerCache};
-pub use sets::{LoadoutSelection, SetKind, set_display_title};
+pub use sets::{LoadoutSelection, NamedLoadout, SetKind, named_loadouts, set_display_title};
 
 use crate::evaluate::{active_spec, evaluate_with_auto_level};
 use crate::{
-    AllocationCounts, AppError, BuildSummary, GameBundle, UnifiedCalcOutput, allocation_counts,
-    evaluate_build, import_build_input,
+    AllocationCounts, AppError, BuildSummary, GameBundle, SavedKind, UnifiedCalcOutput,
+    allocation_counts, evaluate_build, import_build_input,
 };
 
 /// Snapshot of application status exposed to the desktop UI and CLI tools.
@@ -315,10 +315,28 @@ impl AppState {
         true
     }
 
-    /// Removes the saved name `name` from the active build after its saved copy is deleted. The
-    /// active build then has no clean state and is dirty.
-    pub fn forget_saved_name(&mut self, name: &str) {
-        if self.build_name.as_deref() == Some(name) {
+    /// Returns the part of the saved path of the active build after `path`. `None` when a change
+    /// of the entry at `path` does not change the saved build.
+    fn saved_path_after(&self, kind: SavedKind, path: &str) -> Option<String> {
+        let rest = self.build_name.as_deref()?.strip_prefix(path)?;
+        let is_changed = match kind {
+            SavedKind::Build => rest.is_empty(),
+            SavedKind::Folder => rest.starts_with('/'),
+        };
+        is_changed.then(|| rest.to_owned())
+    }
+
+    /// Follows the rename of a saved build or folder. The dirty state does not change.
+    pub fn rename_saved(&mut self, kind: SavedKind, from: &str, to: &str) {
+        if let Some(rest) = self.saved_path_after(kind, from) {
+            self.build_name = Some(format!("{to}{rest}"));
+        }
+    }
+
+    /// Removes the saved name from the active build after its saved build or folder is deleted.
+    /// The active build then has no clean state and is dirty.
+    pub fn forget_saved(&mut self, kind: SavedKind, path: &str) {
+        if self.saved_path_after(kind, path).is_some() {
             self.build_name = None;
             self.history.clear_clean();
         }

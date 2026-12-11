@@ -2,10 +2,11 @@
 /* oxlint-disable react-perf/jsx-no-new-array-as-prop, react-perf/jsx-no-new-function-as-prop */
 
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
-/* oxlint-disable typescript/prefer-readonly-parameter-types */
 
 import type { AppStatus, BuildView, ExportedBuild, Game, PickRequest } from "../../backend/types";
 import { GAMES, GAME_LABELS } from "../../shared/game-labels";
+import { BuildInputForm } from "./BuildInputForm";
+import type { BuildInputFormProps } from "./BuildInputForm";
 import { DataDirForm } from "./DataDirForm";
 import { ExportSection } from "./ExportSection";
 import type { JSX } from "react";
@@ -29,14 +30,16 @@ interface ImportTabProps {
   readonly notice: string;
   readonly exported: ExportedBuild | undefined;
   readonly files: ImportFiles;
+  readonly links: BuildInputFormProps["links"];
   readonly onExport: () => Promise<boolean>;
   readonly onImport: (input: string) => void;
   readonly onLoadData: (game: Game, dir: string) => Promise<void>;
 }
 
 interface ImportFileActions {
-  /** Message of the last failed file dialog. Empty when none failed. */
+  /** Message of the last failed file dialog or link. Empty when none failed. */
   readonly pickError: string;
+  readonly setPickError: (message: string) => void;
   /** Hides the dialog error, so it does not stay next to the result of a later action. */
   readonly clearPickError: () => void;
   /** Opens a native dialog. A failure shows an error and resolves to `undefined`. */
@@ -83,7 +86,14 @@ function useImportFiles(files: ImportFiles, buildKey: string): ImportFileActions
   function clearPickError(): void {
     setPickError("");
   }
-  return { clearPickError, handleOpenXmlFile, handleSaveXmlFile, pickError, pickPath };
+  return {
+    clearPickError,
+    handleOpenXmlFile,
+    handleSaveXmlFile,
+    pickError,
+    pickPath,
+    setPickError,
+  };
 }
 
 /** Build import and game data loading. */
@@ -95,13 +105,19 @@ function ImportTab({
   notice,
   exported,
   files,
+  links,
   onExport,
   onImport,
   onLoadData,
 }: ImportTabProps): JSX.Element {
-  const [input, setInput] = useState("");
-  const { clearPickError, pickError, pickPath, handleOpenXmlFile, handleSaveXmlFile } =
-    useImportFiles(files, `${buildGeneration}:${status?.active_game ?? ""}`);
+  const {
+    clearPickError,
+    pickError,
+    pickPath,
+    handleOpenXmlFile,
+    handleSaveXmlFile,
+    setPickError,
+  } = useImportFiles(files, `${buildGeneration}:${status?.active_game ?? ""}`);
 
   return (
     <section aria-label="Import/Export" className="tab-panel">
@@ -122,38 +138,13 @@ function ImportTab({
       )}
       <WarningList warnings={build?.warnings ?? []} />
       <h2>Import build</h2>
-      <form
-        onSubmit={(event) => {
-          event.preventDefault();
-          clearPickError();
-          onImport(input);
-        }}
-      >
-        <label>
-          Build share code or XML
-          <textarea
-            rows={8}
-            value={input}
-            placeholder="Paste a PoB share code or <PathOfBuilding> XML"
-            onChange={(event) => {
-              setInput(event.target.value);
-            }}
-          />
-        </label>
-        <div className="import-actions">
-          <button type="submit" disabled={input.trim() === ""}>
-            Import
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              void handleOpenXmlFile();
-            }}
-          >
-            Open XML file…
-          </button>
-        </div>
-      </form>
+      <BuildInputForm
+        links={links}
+        onClearError={clearPickError}
+        onError={setPickError}
+        onImport={onImport}
+        onOpenXmlFile={handleOpenXmlFile}
+      />
       <ExportSection
         hasBuild={build !== undefined}
         exported={exported}

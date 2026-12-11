@@ -3,7 +3,7 @@
 // Call counts of zero read clearer as literals.
 /* oxlint-disable eslint/max-statements, eslint/no-magic-numbers */
 
-import { POE1_XML, importBuild, openTab, renderApp } from "../testing/test-support";
+import { POE1_XML, importBuild, openTab, renderApp } from "../../testing/test-support";
 import { act, fireEvent, renderHook, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { useUnsavedGuard } from "./use-unsaved-guard";
@@ -79,8 +79,8 @@ async function findActiveGame(game: "PoE 1" | "PoE 2"): Promise<HTMLElement> {
   return screen.findByRole("button", { name: game, pressed: true });
 }
 
-async function answerDialog(answer: "Cancel" | "Discard changes"): Promise<void> {
-  const dialog = await screen.findByRole("dialog", { name: "Discard unsaved changes?" });
+async function answerDialog(answer: "Cancel" | "Don't Save"): Promise<void> {
+  const dialog = await screen.findByRole("dialog", { name: "Save changes" });
   fireEvent.click(within(dialog).getByRole("button", { name: answer }));
 }
 
@@ -110,7 +110,7 @@ describe("game switch guard", () => {
     await expect(findActiveGame("PoE 2")).resolves.toBeInstanceOf(HTMLElement);
   });
 
-  it("keeps a notes draft of another tab when the user cancels", async () => {
+  it("keeps the notes of another tab when the user cancels", async () => {
     await renderApp();
     openTab("Notes");
     typeInto("Build notes", "Draft");
@@ -126,7 +126,7 @@ describe("game switch guard", () => {
     openTab("Config");
     typeInto("Custom modifier lines", "+5 to Strength");
     switchGame("PoE 2");
-    await answerDialog("Discard changes");
+    await answerDialog("Don't Save");
     await findActiveGame("PoE 2");
     switchGame("PoE 1");
     await findActiveGame("PoE 1");

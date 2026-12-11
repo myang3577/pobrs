@@ -6,32 +6,24 @@
 
 import { BASE_STATS, GAME_STATS, demoBuild, demoTree } from "../mock-demo";
 import type {
-  BuildImportSummary,
+  BuildFileCommands,
   BuildView,
   ExportedBuild,
   Game,
   GameAssetManifest,
   GemRankingResult,
   IpcClient,
-  PickRequest,
   RankGemsInput,
 } from "../types";
-import {
-  attachSetSnapshots,
-  copySetSnapshots,
-  diffBuilds,
-  getSetSnapshots,
-  parseSetSnapshots,
-} from "./sets";
+import { attachSetSnapshots, copySetSnapshots, getSetSnapshots, parseSetSnapshots } from "./sets";
 import { mockBaseItems, mockUniques } from "./base-items";
 import { mockGemRanking, mockGems } from "./gems";
-import { GAME_LABELS } from "../../shared/game-labels";
-import type { MockHistory } from "../mock-saved";
+import type { BuildFileMockContext } from "../build-files/mock-commands";
 import type { SetSnapshots } from "./sets";
+import { createBuildFileMockCommands } from "../build-files/mock-commands";
 import { mockRunes } from "./item-controls";
 import { parseBuildView } from "../validate/build-view";
 import { recalculate } from "../mock-stats";
-import { savedBuild } from "../mock-saved";
 
 const MOCK_PAYLOAD_PREFIX = "<!--pobrs-mock:";
 const MOCK_PAYLOAD_PATTERN = /<!--pobrs-mock:(?<data>[A-Za-z0-9+/=]+)-->/u;
@@ -181,60 +173,17 @@ function importMockBuild(input: string, loaded: ReadonlySet<Game>): BuildView {
 
 type NativeMockCommands = Pick<
   IpcClient,
-  | "compareSavedBuild"
-  | "evaluateSavedBuild"
-  | "exportBuildFile"
+  | keyof BuildFileCommands
   | "getGameAssetManifest"
-  | "importBuildFile"
   | "listBaseItems"
   | "listGems"
   | "listRunes"
   | "listUniques"
-  | "pickPath"
   | "rankGems"
 >;
 
-interface NativeMockContext {
-  /** The game of the active build, or the active game when no build is imported. */
+interface NativeMockContext extends BuildFileMockContext {
   readonly activeGame: () => Game;
-  readonly history: MockHistory;
-  readonly loaded: ReadonlySet<Game>;
-  readonly requireBuild: () => BuildView;
-  readonly importBuild: (input: string) => BuildImportSummary;
-}
-
-function mockPickPath(request: PickRequest): string {
-  if (request.kind === "directory") {
-    return request.title.includes("PoE 2") ? "/mock/poe2-data" : "/mock/poe1-data";
-  }
-  if (request.kind === "open-xml") {
-    return "/mock/build.xml";
-  }
-  return "/mock/export.xml";
-}
-
-function evaluateSaved(context: NativeMockContext, name: string): BuildView {
-  const saved = savedBuild(context.history, name);
-  if (saved.game !== context.activeGame()) {
-    throw new Error(`${name} is a ${GAME_LABELS[saved.game]} build. Switch game to compare.`);
-  }
-  if (!context.loaded.has(saved.game)) {
-    throw new Error(`load ${GAME_LABELS[saved.game]} game data to compare`);
-  }
-  const evaluated = saved.evaluated
-    ? saved
-    : recalculate(
-        { ...saved, evaluated: true },
-        { ...BASE_STATS, ...GAME_STATS[saved.game] },
-        demoTree(saved.game),
-      );
-  return {
-    ...evaluated,
-    active_build_name: null,
-    can_redo: false,
-    can_undo: false,
-    is_dirty: false,
-  };
 }
 
 function rankGems(context: NativeMockContext, input: RankGemsInput): GemRankingResult {
@@ -249,30 +198,12 @@ const NO_ASSET_MANIFEST: GameAssetManifest | undefined = undefined;
 
 function createNativeMockCommands(context: NativeMockContext): NativeMockCommands {
   return {
-    compareSavedBuild: async (name: string) => {
-      const active = context.requireBuild();
-      return diffBuilds(active, evaluateSaved(context, name));
-    },
-    evaluateSavedBuild: async (name: string) => evaluateSaved(context, name),
-    exportBuildFile: async (path: string) => {
-      context.requireBuild();
-      if (path.trim() === "") {
-        throw new Error("export path is empty");
-      }
-    },
+    ...createBuildFileMockCommands(context),
     getGameAssetManifest: async () => NO_ASSET_MANIFEST,
-    importBuildFile: async (path: string) => {
-      if (path.trim() === "") {
-        throw new Error("import path is empty");
-      }
-      const xml = path.toLowerCase().includes("poe2") ? "<PathOfBuilding2/>" : "<PathOfBuilding/>";
-      return context.importBuild(xml);
-    },
     listBaseItems: async (game: Game) => (context.loaded.has(game) ? mockBaseItems(game) : []),
     listGems: async (game: Game) => (context.loaded.has(game) ? mockGems(game) : []),
     listRunes: async (game: Game) => (context.loaded.has(game) ? mockRunes(game) : []),
     listUniques: async (game: Game) => (context.loaded.has(game) ? mockUniques(game) : []),
-    pickPath: async (request: PickRequest) => mockPickPath(request),
     rankGems: async (input: RankGemsInput) => rankGems(context, input),
   };
 }

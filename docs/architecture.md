@@ -90,8 +90,17 @@ all of its data, also the data that `pobrs` does not use.
   a number, as upstream does.
 - **Passive tree URL**: A save writes the `<URL>` of each spec from its nodes. When the URL format
   cannot hold the spec, the save keeps the loaded URL if it has the same nodes.
-- **Saved builds**: A save replaces only the saved build of the active build. A name that another
-  saved build has is an error, as in upstream.
+- **Saved builds**: `SavedBuildsStore` keeps one XML file for each build, in folders below the builds
+  directory. A save replaces only the saved build of the active build. A save, rename, or copy to a
+  path that exists is an error, as in upstream. No operation leaves the directory or follows a
+  symlink in it. The app opens the last saved build again at launch.
+- **Shared items**: `SharedItemsStore` keeps one file for each game. It is a build that has only
+  items, so a shared item keeps all of its data.
+- **Build site links**: `pob_app::find_build_link` has the sites of upstream `BuildSiteTools.lua`. The
+  desktop app downloads a build only after the user confirms the address. Each request, also after a
+  redirect, must go to an HTTPS address of these sites.
+- **Loadouts**: `named_loadouts` finds the sets with the same title or the same `{tag}`, as upstream
+  does. The presets of the loadout dialog are extra, and stay on the computer.
 
 `pob-parity verify` checks this for each corpus build. See [Parity Verification](parity.md).
 

@@ -9,7 +9,7 @@ use crate::{BuildView, DesktopState, run_blocking};
 /// Makes the handler of the given commands and of the commands for gems and skill groups.
 macro_rules! with_skill_commands {
     ($($command:tt)*) => {
-        tauri::generate_handler![
+        with_build_file_commands![
             $($command)*
             gems::list_gems,
             gems::list_monsters,
@@ -21,7 +21,7 @@ macro_rules! with_skill_commands {
             edit::skills::update_skill_group,
             edit::skills::move_skill_group,
             edit::skills::duplicate_skill_group,
-            edit::skills::paste_skill_group
+            edit::skills::paste_skill_group,
         ]
     };
 }

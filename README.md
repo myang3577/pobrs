@@ -6,8 +6,8 @@ Unified Rust and Tauri desktop rewrite of Path of Building for Path of Exile 1 a
 
 `pobrs` is one Tauri desktop app for both games. It switches between PoE 1 and PoE 2 in place.
 
-- Import and export of builds (share codes and XML), with undo and redo, saved builds, and
-  baseline comparison against a second build.
+- Import and export of builds (share codes, links to build sites, and XML), with undo and redo,
+  saved builds in folders, and baseline comparison against a second build.
 - Passive tree view with orbital arcs, PoE 2 weapon-set paths, PoE 1 cluster jewel subgraphs,
   jewel radius rings, and masteries. A node power heatmap shows the DPS, Life, ES, or EHP change
   of each reachable notable and keystone. Anoint and timeless jewel annotations show on the tree.

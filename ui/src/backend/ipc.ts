@@ -7,6 +7,7 @@
 import type {
   AddGemInput,
   AllocMode,
+  BuildFileCommands,
   BuildView,
   CalcsSkillTarget,
   ConfigValue,
@@ -15,7 +16,6 @@ import type {
   Game,
   IpcClient,
   LoadoutSelection,
-  PickRequest,
   RankGemsInput,
   RankUniquesInput,
   SetBuildHeaderInput,
@@ -29,7 +29,6 @@ import {
   createPassiveCommands,
   createSkillCommands,
   createTreeChoiceCommands,
-  invokeDialog,
 } from "./ipc-commands";
 import {
   parseAppStatus,
@@ -40,7 +39,6 @@ import {
   parseOptionalBuildView,
   parseOptionalStatBreakdown,
   parseOptionalTreeGraphView,
-  parseSavedBuildNames,
 } from "./validate/build-view";
 import {
   parseBaseItemOptions,
@@ -48,8 +46,8 @@ import {
   parseUniqueItemOptions,
 } from "./validate/primitives";
 import type { Invoke } from "./ipc-commands";
+import { createBuildFileCommands } from "./build-files/commands";
 import { createMockClient } from "./mock-backend";
-import { parseBuildDiff } from "./validate/compare";
 import { parseGameAssetManifest } from "./validate/assets";
 import { parseGemRankingResult } from "./validate/gems";
 import { parseRuneOptions } from "./validate/items";
@@ -67,6 +65,7 @@ function tauriInvoke(): Invoke | undefined {
 
 type EditCommands = Omit<
   IpcClient,
+  | keyof BuildFileCommands
   | "getAppStatus"
   | "getBuildView"
   | "getGameAssetManifest"
@@ -92,12 +91,6 @@ function createEditCommands(invoke: Invoke): EditCommands {
   async function edit(command: string, args: Record<string, unknown>): Promise<BuildView> {
     return parseBuildView(await invoke(command, args), command);
   }
-  async function savedNames(
-    command: string,
-    args: Record<string, unknown>,
-  ): Promise<readonly string[]> {
-    return parseSavedBuildNames(await invoke(command, args), command);
-  }
   return {
     ...createItemCommands(invoke, edit),
     ...createPassiveCommands(invoke, edit),
@@ -106,25 +99,12 @@ function createEditCommands(invoke: Invoke): EditCommands {
     addGem: async (input: AddGemInput) => edit("add_gem", { ...input }),
     addSkillGroup: async (label: string | null, slot: string | null) =>
       edit("add_skill_group", { label, slot }),
-    compareSavedBuild: async (name: string) =>
-      parseBuildDiff(await invoke("compare_saved_build", { name }), "compare_saved_build"),
     createSet: async (kind: SetKind, title: string | null, activate: boolean) =>
       edit("create_set", { activate, kind, title }),
-    deleteSavedBuild: async (name: string) => savedNames("delete_saved_build", { name }),
     deleteSet: async (kind: SetKind, setId: number) => edit("delete_set", { kind, setId }),
     duplicateSet: async (input: DuplicateSetInput) => edit("duplicate_set", { ...input }),
-    evaluateSavedBuild: async (name: string) => edit("evaluate_saved_build", { name }),
     exportBuild: async () => parseExportedBuild(await invoke("export_build"), "export_build"),
-    exportBuildFile: async (path: string) => {
-      await invoke("export_build_file", { path });
-    },
-    importBuildFile: async (path: string) =>
-      parseBuildImportSummary(await invoke("import_build_file", { path }), "import_build_file"),
-    listSavedBuilds: async () =>
-      parseSavedBuildNames(await invoke("list_saved_builds"), "list_saved_builds"),
-    loadSavedBuild: async (name: string) => edit("load_saved_build", { name }),
     newBuild: async (game: Game) => edit("new_build", { game }),
-    pickPath: async (request: PickRequest) => invokeDialog(invoke, request),
     redoBuild: async () => edit("redo_build", {}),
     removeConfigInput: async (name: string) => edit("remove_config_input", { name }),
     removeGem: async (groupIndex: number, gemIndex: number) =>
@@ -132,7 +112,6 @@ function createEditCommands(invoke: Invoke): EditCommands {
     removeSkillGroup: async (groupIndex: number) => edit("remove_skill_group", { groupIndex }),
     renameSet: async (kind: SetKind, setId: number, title: string) =>
       edit("rename_set", { kind, setId, title }),
-    saveBuild: async (name: string) => savedNames("save_build", { name }),
     setActiveConfigSet: async (setId: number) => edit("set_active_config_set", { setId }),
     setActiveItemSet: async (setId: number) => edit("set_active_item_set", { setId }),
     setActiveSkillSet: async (setId: number) => edit("set_active_skill_set", { setId }),
@@ -215,6 +194,7 @@ function createTauriClient(invoke: Invoke): IpcClient {
       ),
     switchGame: async (game: Game) =>
       parseAppStatus(await invoke("switch_game", { game }), "switch_game"),
+    ...createBuildFileCommands(invoke),
     ...createEditCommands(invoke),
   };
 }

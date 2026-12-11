@@ -274,7 +274,7 @@ describe("config tab quest choices and drafts", () => {
       target: { value: "+8 to Strength" },
     });
     fireEvent.click(screen.getByRole("button", { name: "New Build" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Discard changes" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Don't Save" }));
     await vi.waitFor(() => {
       expect(screen.getByLabelText<HTMLTextAreaElement>("Custom modifier lines").value).toBe("");
     });

@@ -2,17 +2,22 @@
 /* oxlint-disable react-perf/jsx-no-new-function-as-prop */
 
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
-/* oxlint-disable typescript/prefer-readonly-parameter-types, unicorn/no-null */
+/* oxlint-disable typescript/prefer-readonly-parameter-types */
 
 import type { AppStatus, BuildView, Game, IpcClient } from "./backend/types";
-import { hasUnsavedWork, useUnsavedGuard } from "./state/use-unsaved-guard";
+import {
+  hasUnsavedChanges,
+  hasUnsavedText,
+  hasUnsavedWork,
+  useUnsavedGuard,
+} from "./state/saved-builds/use-unsaved-guard";
 import { useCallback, useState } from "react";
 import { AppSidebar } from "./sidebar/AppSidebar";
 import { AssetManifestProvider } from "./assets/ui-art/AssetManifestProvider";
-import { DiscardChangesModal } from "./header/modals/DiscardChangesModal";
 import { Header } from "./header/Header";
 import type { JSX } from "react";
 import type { Tab } from "./Workspace";
+import { UnsavedChanges } from "./header/modals/UnsavedChanges";
 import { Workspace } from "./Workspace";
 import { useBaselineComparison } from "./state/use-baseline-comparison";
 import { useWorkbench } from "./state/use-workbench";
@@ -101,6 +106,15 @@ function App({ client }: AppProps): JSX.Element {
   const guard = useUnsavedGuard(workbench.build?.is_dirty ?? false);
   const { calcsStat, calcsTargetReset, inspectStat, selectCalcsStat, setTab, sidebarStat, tab } =
     useWorkspaceTab(workbench.status);
+  /** Runs an action that replaces the build, after the question about unsaved changes. */
+  function replaceBuild(action: () => Promise<void>): void {
+    guard.request(() => {
+      void action();
+    }, hasUnsavedText(workbench));
+  }
+  function guardedLoad(name: string): void {
+    replaceBuild(async () => workbench.savedBuilds.loadWithBanner(name));
+  }
 
   return (
     <AssetManifestProvider
@@ -128,15 +142,10 @@ function App({ client }: AppProps): JSX.Element {
             setTab("Import");
           }}
           onNewBuild={() => {
-            guard.request(() => {
-              void workbench.handleNewBuild(game);
-            });
+            replaceBuild(async () => workbench.handleNewBuild(game));
           }}
-          onGuardedLoad={(name) => {
-            guard.request(() => {
-              void workbench.savedBuilds.loadWithBanner(name);
-            });
-          }}
+          hasUnsavedChanges={() => hasUnsavedChanges(workbench)}
+          onGuardedLoad={guardedLoad}
         />
         <div className="app-body">
           <AppSidebar
@@ -163,29 +172,15 @@ function App({ client }: AppProps): JSX.Element {
               calcsTargetReset={calcsTargetReset}
               onCalcsStatChange={selectCalcsStat}
               onImport={(input) => {
-                guard.request(() => {
-                  void workbench.handleImport(input);
-                });
+                replaceBuild(async () => workbench.handleImport(input));
               }}
               onImportFile={(path) => {
-                guard.request(() => {
-                  void workbench.handleImportFile(path);
-                });
+                replaceBuild(async () => workbench.handleImportFile(path));
               }}
             />
           </main>
         </div>
-        {guard.pending !== undefined && (
-          <DiscardChangesModal
-            activeBuildName={workbench.build?.active_build_name ?? null}
-            onConfirm={() => {
-              guard.confirm();
-            }}
-            onCancel={() => {
-              guard.cancel();
-            }}
-          />
-        )}
+        <UnsavedChanges guard={guard} workbench={workbench} onGuardedLoad={guardedLoad} />
       </div>
     </AssetManifestProvider>
   );

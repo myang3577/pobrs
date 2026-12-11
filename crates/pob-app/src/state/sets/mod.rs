@@ -15,10 +15,12 @@ use crate::{AppError, BuildSummary, GameBundle};
 mod loadout;
 #[cfg(test)]
 mod loadout_tests;
+mod named_loadouts;
 #[cfg(test)]
 mod tests;
 
 pub use loadout::LoadoutSelection;
+pub use named_loadouts::{NamedLoadout, named_loadouts};
 
 /// Which set collection of a build a set-management operation targets.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

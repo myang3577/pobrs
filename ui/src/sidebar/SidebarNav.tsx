@@ -9,7 +9,7 @@ import type { BuildEdits } from "../state/use-build-edits";
 import type { JSX } from "react";
 import { MainSkillChoices } from "../shared/skill-choices/MainSkillChoices";
 import { MainSkillSelect } from "./MainSkillSelect";
-import type { SavedBuilds } from "../state/use-saved-builds";
+import type { SavedBuilds } from "../state/saved-builds/use-saved-builds";
 import type { Tab } from "../Workspace";
 
 interface SidebarNavProps {

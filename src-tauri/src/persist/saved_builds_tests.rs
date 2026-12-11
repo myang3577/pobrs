@@ -3,6 +3,7 @@
 use std::path::PathBuf;
 use std::time::{SystemTime, UNIX_EPOCH};
 
+use pob_app::{SavedBuildList, SavedKind};
 use pob_core::Game;
 use pob_data_gen::default_tree_version;
 
@@ -41,6 +42,11 @@ impl Drop for TempDir {
     fn drop(&mut self) {
         let _ = std::fs::remove_dir_all(&self.0);
     }
+}
+
+/// The paths of the builds in the list.
+fn paths(list: &SavedBuildList) -> Vec<&str> {
+    list.builds.iter().map(|b| b.path.as_str()).collect()
 }
 
 #[test]
@@ -187,21 +193,6 @@ fn open_build_of_an_unknown_tree_version_is_an_error_after_the_data_loads() -> T
 }
 
 #[test]
-fn evaluate_saved_build_trims_the_name() -> TestResult {
-    let dir = TempDir::new("compare_trim")?;
-    let state = DesktopState::new(dir.0.join("builds"), dir.0.join("settings.json"));
-    state.import_build(POE2_BUILD)?;
-    state.save_build("SavedPoe2")?;
-    state.import_build(BUILD_A)?;
-
-    assert_eq!(
-        state.evaluate_saved_build("  SavedPoe2\t"),
-        Err("SavedPoe2 is a PoE 2 build. Switch game to compare.".to_owned())
-    );
-    Ok(())
-}
-
-#[test]
 fn deleting_the_active_saved_build_makes_the_build_unsaved() -> TestResult {
     let dir = TempDir::new("delete_active")?;
     let state = DesktopState::new(dir.0.join("builds"), dir.0.join("settings.json"));
@@ -209,16 +200,69 @@ fn deleting_the_active_saved_build_makes_the_build_unsaved() -> TestResult {
     state.save_build("Alpha")?;
     state.save_build("Beta")?;
 
-    assert_eq!(state.delete_saved_build("Alpha")?, vec!["Beta".to_owned()]);
+    assert_eq!(
+        paths(&state.delete_saved(SavedKind::Build, "Alpha")?),
+        ["Beta"]
+    );
     let kept = state.build_view()?.ok_or("missing view")?;
     assert_eq!(kept.session.active_build_name.as_deref(), Some("Beta"));
     assert!(!kept.session.is_dirty);
 
-    assert_eq!(state.delete_saved_build("Beta")?, Vec::<String>::new());
+    state.delete_saved(SavedKind::Build, "Beta")?;
     let view = state.build_view()?.ok_or("missing view")?;
     assert_eq!(view.session.active_build_name, None);
     assert!(view.session.is_dirty);
     assert!(state.is_dirty());
+    Ok(())
+}
+
+#[test]
+fn saves_the_active_build_at_its_own_path() -> TestResult {
+    let dir = TempDir::new("save_active")?;
+    let state = DesktopState::new(dir.0.join("builds"), dir.0.join("settings.json"));
+    state.import_build(BUILD_A)?;
+    assert_eq!(state.save_active_build(), Ok(false));
+    assert_eq!(state.list_saved_builds()?, SavedBuildList::default());
+
+    state.save_build("Alpha")?;
+    state.update_notes("Edited".to_owned())?;
+    assert_eq!(state.save_active_build(), Ok(true));
+    assert!(!state.is_dirty());
+    assert_eq!(state.load_saved_build("Alpha")?.notes, "Edited");
+    Ok(())
+}
+
+#[test]
+fn the_active_build_follows_the_renames_of_its_saved_build() -> TestResult {
+    let dir = TempDir::new("rename_active")?;
+    let state = DesktopState::new(dir.0.join("builds"), dir.0.join("settings.json"));
+    let active = || -> Result<(Option<String>, bool), String> {
+        let session = state.build_view()?.ok_or("missing view")?.session;
+        Ok((session.active_build_name, session.is_dirty))
+    };
+    let named = |name: &str, dirty| (Some(name.to_owned()), dirty);
+    state.import_build(BUILD_A)?;
+    state.save_build("Alpha")?;
+    state.create_saved_folder("F")?;
+    state.rename_saved(SavedKind::Build, "Alpha", "F/Beta")?;
+    assert_eq!(active()?, named("F/Beta", false));
+    state.update_notes("Edited".to_owned())?;
+    state.rename_saved(SavedKind::Folder, "F", "G")?;
+    assert_eq!(active()?, named("G/Beta", true));
+
+    // A copy or another build with a similar path does not change the active build.
+    state.copy_saved(SavedKind::Build, "G/Beta", "G")?;
+    state.copy_saved(SavedKind::Folder, "G", "Copy")?;
+    state.rename_saved(SavedKind::Build, "G", "H")?;
+    state.delete_saved(SavedKind::Build, "H")?;
+    assert_eq!(active()?, named("G/Beta", true));
+    let list = state.save_build("G/Beta")?;
+    assert_eq!(paths(&list), ["Copy/Beta", "G/Beta"]);
+    assert_eq!(active()?, named("G/Beta", false));
+
+    state.delete_saved(SavedKind::Folder, "G")?;
+    assert_eq!(active()?, (None, true));
+    assert!(state.rename_saved(SavedKind::Build, "G/Beta", "X").is_err());
     Ok(())
 }
 
@@ -228,11 +272,11 @@ fn saved_names_are_trimmed_for_the_active_build() -> TestResult {
     let state = DesktopState::new(dir.0.join("builds"), dir.0.join("settings.json"));
     state.import_build(BUILD_A)?;
 
-    assert_eq!(state.save_build(" Alpha ")?, vec!["Alpha".to_owned()]);
+    assert_eq!(paths(&state.save_build(" Alpha ")?), ["Alpha"]);
     let saved = state.build_view()?.ok_or("missing view")?;
     assert_eq!(saved.session.active_build_name.as_deref(), Some("Alpha"));
 
-    assert_eq!(state.delete_saved_build("Alpha")?, Vec::<String>::new());
+    state.delete_saved(SavedKind::Build, "Alpha")?;
     let view = state.build_view()?.ok_or("missing view")?;
     assert_eq!(view.session.active_build_name, None);
     assert!(view.session.is_dirty);
@@ -283,7 +327,7 @@ fn compare_saved_build_diffs_against_the_active_build_without_changing_it() -> T
     state.import_build(BUILD_A)?;
     state.update_notes("Unsaved edit".to_owned())?;
 
-    let diff = state.compare_saved_build(" SavedB ")?;
+    let diff = state.compare_saved_build("SavedB")?;
     assert!(diff.same_game);
     assert_eq!((diff.level_base, diff.level_target), (30, 45));
     assert_eq!(diff.tree.removed_nodes, vec![2]);

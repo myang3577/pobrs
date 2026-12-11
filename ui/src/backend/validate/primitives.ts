@@ -260,17 +260,6 @@ function parseOptionalPath(value: unknown, command: string): string | undefined 
   return value;
 }
 
-/** Validates an array of saved build names returned by saved-builds commands. */
-function parseSavedBuildNames(value: unknown, command: string): readonly string[] {
-  if (
-    !Array.isArray(value) ||
-    !value.every((entry): entry is string => typeof entry === "string")
-  ) {
-    throw invalidResponse(command, "expected an array of build names");
-  }
-  return value;
-}
-
 export {
   expectArray,
   expectBoolean,
@@ -291,7 +280,6 @@ export {
   parseNumberArray,
   parseNumberMap,
   parseOptionalPath,
-  parseSavedBuildNames,
   parseStatMap,
   parseStringArray,
   parseStringMap,
