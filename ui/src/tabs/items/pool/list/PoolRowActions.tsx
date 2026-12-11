@@ -21,12 +21,34 @@ interface PoolRowActionsProps {
   readonly onEdit: (itemId: number) => void;
   readonly onEquipToSlot?: ((itemId: number, slot: string) => void) | undefined;
   readonly onDuplicate?: ((itemId: number) => void) | undefined;
+  /** Adds a copy of the item to the items that all builds share. */
+  readonly onShare?: ((itemId: number) => void) | undefined;
   readonly onRequestDelete: (item: BuildItemView) => void;
   readonly onConfirmDelete: (itemId: number) => void;
   readonly onCancelDelete: () => void;
 }
 
-/** Equip-to-slot, Duplicate, Copy, Edit, and Delete controls for one item pool row. */
+function renderShare(
+  item: BuildItemView,
+  onShare: PoolRowActionsProps["onShare"],
+): JSX.Element | undefined {
+  if (onShare === undefined) {
+    return undefined;
+  }
+  return (
+    <button
+      type="button"
+      aria-label={`Share ${item.title} with all builds`}
+      onClick={() => {
+        onShare(item.id);
+      }}
+    >
+      Share
+    </button>
+  );
+}
+
+/** Equip-to-slot, Duplicate, Share, Copy, Edit, and Delete controls for one item pool row. */
 function PoolRowActions({
   item,
   slots,
@@ -36,6 +58,7 @@ function PoolRowActions({
   onEdit,
   onEquipToSlot,
   onDuplicate,
+  onShare,
   onRequestDelete,
   onConfirmDelete,
   onCancelDelete,
@@ -74,6 +97,7 @@ function PoolRowActions({
           Duplicate
         </button>
       )}
+      {renderShare(item, onShare)}
       <CopyButton label={`${item.title} item text`} text={item.raw} />
       <button
         type="button"

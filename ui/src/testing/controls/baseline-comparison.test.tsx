@@ -138,7 +138,7 @@ describe("baseline comparison", () => {
     click("Pin Baseline");
 
     click("PoE 2");
-    click("Discard changes");
+    click("Don't Save");
     await findHeader({ className: "Warrior", level: 1 });
     click("PoE 1");
 

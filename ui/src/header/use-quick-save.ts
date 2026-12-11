@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import type { BuildView } from "../backend/types";
-import type { SavedBuilds } from "../state/use-saved-builds";
+import type { SavedBuilds } from "../state/saved-builds/use-saved-builds";
 import { useSaveShortcut } from "../state/use-save-shortcut";
 
 /** How long the header shows the quick-save confirmation. */
@@ -42,13 +42,13 @@ function saveActionOf(
 
 /**
  * The Ctrl or Cmd+S shortcut: save a named build under its name, or open Saved builds to name
- * it. Returns the confirmation to show after a save, so the shortcut gives feedback on every tab.
+ * it. Returns the save action, and the confirmation to show after a save.
  */
 function useQuickSave(
   build: BuildView | undefined,
   savedBuilds: SavedBuilds,
   onOpenBuilds: () => void,
-): string {
+): { readonly notice: string; readonly save: () => Promise<void> } {
   const [notice, showNotice] = useTransientNotice();
   const name = build?.active_build_name;
   const { saveWithBanner } = savedBuilds;
@@ -62,7 +62,7 @@ function useQuickSave(
     }
   }, [name, onOpenBuilds, saveWithBanner, showNotice]);
   useSaveShortcut(saveActionOf(build, save));
-  return notice;
+  return { notice, save };
 }
 
 export { useQuickSave };

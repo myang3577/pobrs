@@ -2,26 +2,32 @@
 
 use std::sync::atomic::AtomicU64;
 
+use super::files::write_atomically_with_counter;
 use super::*;
 use crate::tests::TempDir;
 
-type TestResult = Result<(), Box<dyn std::error::Error>>;
+pub(super) type TestResult = Result<(), Box<dyn std::error::Error>>;
+
+/// The paths of the saved builds.
+pub(super) fn build_paths(store: &SavedBuildsStore) -> Result<Vec<String>, AppError> {
+    Ok(store.list()?.builds.into_iter().map(|b| b.path).collect())
+}
 
 #[test]
 fn saves_lists_loads_and_deletes_builds() -> TestResult {
     let dir = TempDir::new("saved_builds")?;
     let store = SavedBuildsStore::new(dir.0.join("builds"));
-    assert_eq!(store.list()?, Vec::<String>::new());
+    assert_eq!(store.list()?, SavedBuildList::default());
 
     store.save("Zeta build", "<A/>")?;
-    store.save("  alpha ", "<B/>")?;
+    assert_eq!(store.save_new("  alpha ", "<B/>")?, "alpha");
     store.save("Zeta build", "<C/>")?;
-    assert_eq!(store.list()?, vec!["Zeta build", "alpha"]);
+    assert_eq!(build_paths(&store)?, ["Zeta build", "alpha"]);
     assert_eq!(store.load("Zeta build")?, "<C/>");
     assert_eq!(store.load("alpha")?, "<B/>");
 
     store.delete("alpha")?;
-    assert_eq!(store.list()?, vec!["Zeta build"]);
+    assert_eq!(build_paths(&store)?, ["Zeta build"]);
     assert!(matches!(store.load("alpha"), Err(AppError::Storage(_))));
     assert!(matches!(store.delete("alpha"), Err(AppError::Storage(_))));
     Ok(())
@@ -50,11 +56,14 @@ fn rejects_names_that_can_leave_the_directory() -> TestResult {
         "",
         "   ",
         "../evil",
-        "a/b",
+        "a/../../evil",
+        "/evil",
+        "a//b",
+        "a/",
         "a\\b",
+        ".",
         "..",
-        "a..b",
-        ".hidden",
+        "./evil",
         "nul\0byte",
         "tab\tname",
         "new\nline",
@@ -80,10 +89,10 @@ fn list_ignores_other_files() -> TestResult {
     let dir = TempDir::new("saved_builds_other")?;
     let store = SavedBuildsStore::new(&dir.0);
     store.save("mine", "<A/>")?;
-    std::fs::write(dir.0.join("notes.txt"), "x")?;
-    std::fs::write(dir.0.join(".hidden.xml"), "x")?;
-    std::fs::create_dir(dir.0.join("folder.xml"))?;
-    assert_eq!(store.list()?, vec!["mine"]);
+    fs::write(dir.0.join("notes.txt"), "x")?;
+    fs::write(dir.0.join("no-extension"), "x")?;
+    fs::create_dir(dir.0.join("folder.xml"))?;
+    assert_eq!(build_paths(&store)?, ["mine"]);
     Ok(())
 }
 
@@ -94,7 +103,7 @@ fn overwrite_is_atomic_and_leaves_no_temporary_files() -> TestResult {
     store.save("mine", "<A/>")?;
     store.save("mine", "<B/>")?;
     assert_eq!(store.load("mine")?, "<B/>");
-    let files: Vec<_> = std::fs::read_dir(&dir.0)?
+    let files: Vec<_> = fs::read_dir(&dir.0)?
         .map(|entry| entry.map(|e| e.file_name()))
         .collect::<Result<_, _>>()?;
     assert_eq!(files, vec![std::ffi::OsString::from("mine.xml")]);
@@ -107,15 +116,15 @@ fn failed_save_keeps_the_old_build_and_removes_the_temporary_file() -> TestResul
     let store = SavedBuildsStore::new(&dir.0);
     store.save("mine", "<A/>")?;
     // A directory at the target path makes the final rename fail.
-    std::fs::create_dir(dir.0.join("blocked.xml"))?;
+    fs::create_dir(dir.0.join("blocked.xml"))?;
     assert!(matches!(
         store.save("blocked", "<B/>"),
         Err(AppError::Storage(_))
     ));
     assert_eq!(store.load("mine")?, "<A/>");
-    let leftovers = std::fs::read_dir(&dir.0)?
+    let leftovers = fs::read_dir(&dir.0)?
         .filter_map(Result::ok)
-        .filter(|e| e.file_name().to_string_lossy().starts_with(".tmp"))
+        .filter(|e| e.file_name().to_string_lossy().ends_with(".tmp"))
         .count();
     assert_eq!(leftovers, 0);
     Ok(())
@@ -126,18 +135,18 @@ fn failed_save_keeps_the_old_build_and_removes_the_temporary_file() -> TestResul
 fn symlinks_are_not_listed_loaded_or_followed_by_save() -> TestResult {
     let dir = TempDir::new("saved_builds_symlink")?;
     let outside = dir.0.join("outside.txt");
-    std::fs::write(&outside, "secret")?;
+    fs::write(&outside, "secret")?;
     let store_dir = dir.0.join("builds");
     let store = SavedBuildsStore::new(&store_dir);
     store.save("real", "<A/>")?;
     std::os::unix::fs::symlink(&outside, store_dir.join("link.xml"))?;
 
-    assert_eq!(store.list()?, vec!["real"]);
+    assert_eq!(build_paths(&store)?, ["real"]);
     assert!(matches!(store.load("link"), Err(AppError::Storage(_))));
     assert!(matches!(store.delete("link"), Err(AppError::Storage(_))));
     assert!(store_dir.join("link.xml").symlink_metadata().is_ok());
     store.save("link", "<B/>")?;
-    assert_eq!(std::fs::read_to_string(&outside)?, "secret");
+    assert_eq!(fs::read_to_string(&outside)?, "secret");
     assert_eq!(store.load("link")?, "<B/>");
     Ok(())
 }
@@ -147,27 +156,27 @@ fn retries_already_exists_without_deleting_preexisting_temp_files() -> TestResul
     let dir = TempDir::new("saved_builds_tmp_collision")?;
     let store = SavedBuildsStore::new(&dir.0);
     let pid = std::process::id();
-    let stale = dir.0.join(format!(".tmp-{pid}-0.xml"));
-    std::fs::write(&stale, "keep-me")?;
+    let stale = dir.0.join(format!(".pobrs-{pid}-0.tmp"));
+    fs::write(&stale, "keep-me")?;
 
     let counter = AtomicU64::new(0);
-    store.write_atomically_with_counter(&dir.0.join("mine.xml"), "<A/>", &counter)?;
+    write_atomically_with_counter(&dir.0.join("mine.xml"), b"<A/>", &counter)?;
     assert_eq!(store.load("mine")?, "<A/>");
-    assert_eq!(std::fs::read_to_string(&stale)?, "keep-me");
+    assert_eq!(fs::read_to_string(&stale)?, "keep-me");
 
     let exhausted_counter = AtomicU64::new(100);
     for idx in 100..116 {
-        std::fs::write(dir.0.join(format!(".tmp-{pid}-{idx}.xml")), "existing")?;
+        fs::write(dir.0.join(format!(".pobrs-{pid}-{idx}.tmp")), "existing")?;
     }
     let Err(err) =
-        store.write_atomically_with_counter(&dir.0.join("other.xml"), "<B/>", &exhausted_counter)
+        write_atomically_with_counter(&dir.0.join("other.xml"), b"<B/>", &exhausted_counter)
     else {
         return Err("exhausted attempts should fail".into());
     };
-    assert_eq!(err.kind(), std::io::ErrorKind::AlreadyExists);
+    assert_eq!(err.kind(), ErrorKind::AlreadyExists);
     for idx in 100..116 {
         assert_eq!(
-            std::fs::read_to_string(dir.0.join(format!(".tmp-{pid}-{idx}.xml")))?,
+            fs::read_to_string(dir.0.join(format!(".pobrs-{pid}-{idx}.tmp")))?,
             "existing"
         );
     }

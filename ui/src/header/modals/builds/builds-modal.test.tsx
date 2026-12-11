@@ -1,22 +1,23 @@
 // Test bodies read as one sequence of user steps.
 /* oxlint-disable eslint/max-statements */
 
-import { POE1_XML, importBuild, renderApp } from "../../testing/test-support";
+import { POE1_XML, importBuild, renderApp } from "../../../testing/test-support";
 import { describe, expect, it, vi } from "vitest";
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
-
-async function openSavedBuilds(): Promise<HTMLElement> {
-  fireEvent.click(screen.getByRole("button", { name: "Builds" }));
-  return screen.findByRole("dialog", { name: "Saved builds" });
-}
+import { fireEvent, waitFor, within } from "@testing-library/react";
+import { openBuilds } from "./test-helpers";
 
 function button(dialog: HTMLElement, name: string): HTMLButtonElement {
   return within(dialog).getByRole<HTMLButtonElement>("button", { name });
 }
 
+/** The button of the save form. It says Save As for another name than the active one. */
+function saveButton(dialog: HTMLElement): HTMLElement {
+  return within(dialog).getByRole("button", { name: /^Save/u });
+}
+
 async function saveNamed(dialog: HTMLElement, name: string): Promise<void> {
   fireEvent.change(within(dialog).getByLabelText("Build name"), { target: { value: name } });
-  fireEvent.click(button(dialog, "Save"));
+  fireEvent.click(saveButton(dialog));
   await within(dialog).findByRole("button", { name: `Delete ${name}` });
 }
 
@@ -24,7 +25,7 @@ async function saveNamed(dialog: HTMLElement, name: string): Promise<void> {
 async function openTwoSaved(): Promise<HTMLElement> {
   await renderApp();
   await importBuild(POE1_XML);
-  const dialog = await openSavedBuilds();
+  const dialog = await openBuilds();
   await saveNamed(dialog, "A");
   await saveNamed(dialog, "B");
   return dialog;
@@ -54,7 +55,7 @@ describe("saved build delete confirmation", () => {
 
     fireEvent.click(button(dialog, "Delete C"));
     fireEvent.click(button(dialog, "Close"));
-    const reopened = await openSavedBuilds();
+    const reopened = await openBuilds();
     await within(reopened).findByRole("button", { name: "Delete C" });
     expect(within(reopened).queryByRole("button", { name: "Confirm delete C" })).toBeNull();
   });
@@ -63,7 +64,7 @@ describe("saved build delete confirmation", () => {
     const client = await renderApp();
     await importBuild(POE1_XML);
     const save = vi.spyOn(client, "saveBuild");
-    const dialog = await openSavedBuilds();
+    const dialog = await openBuilds();
     const name = within(dialog).getByLabelText("Build name");
     fireEvent.change(name, { target: { value: "D" } });
     fireEvent.submit(name);
@@ -79,13 +80,13 @@ describe("saving under a name that is taken", () => {
     const dialog = await openTwoSaved();
     const name = within(dialog).getByLabelText("Build name");
     fireEvent.change(name, { target: { value: "A" } });
-    fireEvent.click(button(dialog, "Save"));
+    fireEvent.click(saveButton(dialog));
     const alert = await within(dialog).findByRole("alert");
-    expect(alert.textContent).toContain("A saved build named 'A' already exists.");
-    expect(within(dialog).getByText("(active)").parentElement?.textContent).toContain("B");
+    expect(alert.textContent).toContain("'A' already exists.");
+    expect(within(dialog).getByText("(active)").closest("li")?.textContent).toContain("B");
 
     fireEvent.change(name, { target: { value: "B" } });
-    fireEvent.click(button(dialog, "Save"));
+    fireEvent.click(saveButton(dialog));
     await waitFor(() => {
       expect(within(dialog).queryByRole("alert")).toBeNull();
     });

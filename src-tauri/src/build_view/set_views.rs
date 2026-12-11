@@ -1,5 +1,6 @@
 //! Lists of the tree specs, item sets, skill sets, and config sets of a build.
 
+use pob_app::{NamedLoadout, named_loadouts};
 use pob_core::build_xml::BuildDocument;
 use serde::Serialize;
 
@@ -33,6 +34,8 @@ pub struct SetViews {
     pub config_sets: Vec<NamedSetSummary>,
     /// ID of the active config set.
     pub active_config_set: u32,
+    /// Loadouts that the titles of the sets define.
+    pub loadouts: Vec<NamedLoadout>,
 }
 
 fn summary(id: u32, title: Option<&str>, kind: &str) -> NamedSetSummary {
@@ -81,5 +84,6 @@ pub(crate) fn set_views(doc: &BuildDocument) -> SetViews {
         item_sets,
         skill_sets,
         config_sets,
+        loadouts: named_loadouts(doc),
     }
 }

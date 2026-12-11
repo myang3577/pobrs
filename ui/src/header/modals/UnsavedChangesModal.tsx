@@ -4,32 +4,47 @@
 import type { JSX } from "react";
 import { Modal } from "./Modal";
 
-interface DiscardChangesModalProps {
+interface UnsavedChangesModalProps {
   /** Active saved build name, or `null` when untitled. */
   readonly activeBuildName: string | null;
-  readonly onConfirm: () => void;
+  /** Whether a save runs. */
+  readonly busy: boolean;
+  readonly onSave: () => void;
+  readonly onDiscard: () => void;
   readonly onCancel: () => void;
 }
 
-/** Confirmation dialog shown before discarding unsaved build edits. */
-function DiscardChangesModal({
+/** The question before an action that replaces a build with unsaved changes, as in upstream. */
+function UnsavedChangesModal({
   activeBuildName,
-  onConfirm,
+  busy,
+  onSave,
+  onDiscard,
   onCancel,
-}: DiscardChangesModalProps): JSX.Element {
+}: UnsavedChangesModalProps): JSX.Element {
   const label = activeBuildName ?? "Untitled";
   return (
-    <Modal title="Discard unsaved changes?" onClose={onCancel}>
-      <p>&ldquo;{label}&rdquo; has unsaved changes. Discard them and continue?</p>
+    <Modal title="Save changes" onClose={onCancel}>
+      <p>&ldquo;{label}&rdquo; has unsaved changes. Do you want to save them?</p>
       <div className="modal-actions">
         <button
           type="button"
-          className="danger"
+          disabled={busy}
           onClick={() => {
-            onConfirm();
+            onSave();
           }}
         >
-          Discard changes
+          Save
+        </button>
+        <button
+          type="button"
+          className="danger"
+          disabled={busy}
+          onClick={() => {
+            onDiscard();
+          }}
+        >
+          Don&apos;t Save
         </button>
         <button
           type="button"
@@ -44,4 +59,4 @@ function DiscardChangesModal({
   );
 }
 
-export { DiscardChangesModal };
+export { UnsavedChangesModal };

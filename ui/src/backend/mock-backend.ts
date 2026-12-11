@@ -11,22 +11,17 @@ import {
   demoBuild,
   demoTree,
 } from "./mock-demo";
-import type { Direction, MockHistory } from "./mock-saved";
+import type { Direction, MockHistory } from "./build-files/mock-history";
 import {
   buildContentKey,
   clearHistory,
   createHistory,
-  deleteSavedBuild,
   isUntouchedCopy,
   markClean,
   recordEdit,
-  saveBuild,
-  savedBuild,
-  savedNames,
   stepHistory,
-  validSavedName,
   withFlags,
-} from "./mock-saved";
+} from "./build-files/mock-history";
 import {
   changeClass,
   removeConfig,
@@ -126,6 +121,7 @@ function statusOf(state: MockState): AppStatus {
     poe1_data_dir: state.dirs.get("poe1") ?? null,
     poe2_data_dir: state.dirs.get("poe2") ?? null,
     restore_errors: [],
+    last_build_error: null,
     poe1: { game: "poe1", target_tree_version: TREE_VERSIONS.poe1, upstream_repo: UPSTREAM.poe1 },
     poe2: { game: "poe2", target_tree_version: TREE_VERSIONS.poe2, upstream_repo: UPSTREAM.poe2 },
   };
@@ -169,39 +165,6 @@ function loadedPreviewContext(state: MockState): {
   };
 }
 
-function createSavedMockCommands(
-  state: MockState,
-): Pick<
-  IpcClient,
-  | "deleteSavedBuild"
-  | "listSavedBuilds"
-  | "loadSavedBuild"
-  | "redoBuild"
-  | "saveBuild"
-  | "undoBuild"
-> {
-  return {
-    deleteSavedBuild: async (name) => {
-      const names = deleteSavedBuild(state.history, name);
-      if (state.build !== undefined) {
-        state.build = withFlags(state.history, state.build);
-      }
-      return names;
-    },
-    listSavedBuilds: async () => savedNames(state.history),
-    loadSavedBuild: async (name) =>
-      startBuild(state, savedBuild(state.history, name), validSavedName(name)),
-    redoBuild: async () => stepBuild(state, "redo"),
-    saveBuild: async (name) => {
-      const build = requireBuild(state);
-      const names = saveBuild(state.history, build, name);
-      state.build = withFlags(state.history, build);
-      return names;
-    },
-    undoBuild: async () => stepBuild(state, "undo"),
-  };
-}
-
 /** In-memory backend for a plain browser and tests. Rust owns the real XML and share code codec. */
 function createMockClient(): IpcClient {
   const state: MockState = {
@@ -235,10 +198,15 @@ function createMockClient(): IpcClient {
     }),
     ...createNativeMockCommands({
       activeGame: () => state.build?.game ?? state.activeGame,
+      edit,
       history: state.history,
       importBuild: (input) => importInto(state, input),
       loaded: state.loaded,
+      refreshBuild: () => {
+        state.build &&= withFlags(state.history, state.build);
+      },
       requireBuild: treeTools.requireBuild,
+      startBuild: (build, path) => startBuild(state, build, path),
     }),
     ...createSetMockCommands(edit),
     ...createSkillMockCommands(edit, { build: () => state.build, loaded: state.loaded }),
@@ -269,7 +237,8 @@ function createMockClient(): IpcClient {
     setCustomModBlocks: async (blocks) => edit((build) => setCustomModBlocks(build, blocks)),
     updateNotes: async (notes) => edit((build) => ({ ...build, notes })),
     loadGameData: async (game, dir) => loadInto(state, game, dir),
-    ...createSavedMockCommands(state),
+    redoBuild: async () => stepBuild(state, "redo"),
+    undoBuild: async () => stepBuild(state, "undo"),
     switchGame: async (game) => {
       if (state.build?.game !== game) {
         startBuild(state, blankBuild(game, state.loaded.has(game)));

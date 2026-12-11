@@ -15,6 +15,8 @@ pub(super) struct History {
     undo: Vec<BuildDocument>,
     redo: Vec<BuildDocument>,
     clean: Option<BuildDocument>,
+    /// Whether the last edit changed the notes, so the next change of the notes is the same edit.
+    editing_notes: bool,
 }
 
 impl History {
@@ -23,16 +25,35 @@ impl History {
             undo: Vec::new(),
             redo: Vec::new(),
             clean: None,
+            editing_notes: false,
         }
     }
 
     pub(super) fn clear(&mut self) {
         self.undo.clear();
         self.redo.clear();
+        self.editing_notes = false;
     }
 
     pub(super) fn mark_clean(&mut self, doc: &BuildDocument) {
         self.clean = Some(doc.clone());
+        self.editing_notes = false;
+    }
+
+    /// Records the build from before an edit.
+    fn record(&mut self, before: BuildDocument) {
+        push_bounded(&mut self.undo, before);
+        self.redo.clear();
+        self.editing_notes = false;
+    }
+
+    /// Records the build from before a change of its notes. The changes of the notes between two
+    /// other edits are one edit.
+    pub(super) fn record_notes(&mut self, before: &BuildDocument) {
+        if !self.editing_notes {
+            self.record(before.clone());
+            self.editing_notes = true;
+        }
     }
 
     pub(super) fn clear_clean(&mut self) {
@@ -70,8 +91,7 @@ impl AppState {
                         edited.discard_orphaned_unmodelled();
                     }
                     let output = self.follow_points();
-                    push_bounded(&mut self.history.undo, doc);
-                    self.history.redo.clear();
+                    self.history.record(doc);
                     self.invalidate_eval_caches();
                     if let Some(output) = output {
                         self.store_active_output(&output);
@@ -143,6 +163,7 @@ impl AppState {
             .pop()
             .ok_or_else(|| AppError::InvalidInput(format!("nothing to {what}")))?;
         push_bounded(to, std::mem::replace(current, snapshot));
+        self.history.editing_notes = false;
         *summary = BuildSummary::from_document(current);
         self.invalidate_eval_caches();
         Ok(())

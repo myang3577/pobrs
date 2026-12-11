@@ -4,7 +4,7 @@ use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
-use pob_app::{AppStatus, GameBundle};
+use pob_app::{AppState, AppStatus, GameBundle};
 use pob_core::Game;
 use serde::{Deserialize, Serialize};
 
@@ -16,6 +16,8 @@ use crate::DesktopState;
 pub(crate) struct Settings {
     poe1_data_dir: Option<String>,
     poe2_data_dir: Option<String>,
+    /// Path of the saved build that was open last. `None` when the last build had no saved build.
+    last_build: Option<String>,
 }
 
 impl Settings {
@@ -51,6 +53,8 @@ pub(crate) struct SettingsStore {
     path: PathBuf,
     current: Arc<Mutex<Settings>>,
     restore_errors: Arc<Mutex<Vec<RestoreError>>>,
+    /// Why the last build did not open at startup.
+    last_build_error: Arc<Mutex<Option<String>>>,
 }
 
 /// Writes `bytes` to `path` and flushes them to disk, so a rename over another file never exposes
@@ -90,6 +94,7 @@ impl SettingsStore {
             path,
             current: Arc::new(Mutex::new(current)),
             restore_errors: Arc::default(),
+            last_build_error: Arc::default(),
         }
     }
 
@@ -113,28 +118,37 @@ impl SettingsStore {
         }
     }
 
-    /// Remembers the data directory of `game`. It writes the settings file only when the value
-    /// changes.
-    pub(crate) fn remember_data_dir(&self, game: Game, dir: &Path) -> io::Result<()> {
-        let dir = std::path::absolute(dir)?;
-        let dir = dir
-            .to_str()
-            .ok_or_else(|| io::Error::other("data directory is not valid UTF-8"))?;
+    /// Changes the settings. It writes the settings file only when a value changes.
+    fn update(&self, change: impl FnOnce(&mut Settings)) -> io::Result<()> {
         let mut settings = self
             .current
             .lock()
             .map_err(|_| io::Error::other("settings lock poisoned"))?;
-        if settings.data_dir(game) == Some(dir) {
+        let mut updated = settings.clone();
+        change(&mut updated);
+        if *settings == updated {
             return Ok(());
         }
-        let mut updated = settings.clone();
-        *updated.data_dir_mut(game) = Some(dir.to_owned());
         if let Some(parent) = self.path.parent() {
             std::fs::create_dir_all(parent)?;
         }
         write_atomic(&self.path, &serde_json::to_vec_pretty(&updated)?)?;
         *settings = updated;
         Ok(())
+    }
+
+    /// Remembers the data directory of `game`.
+    pub(crate) fn remember_data_dir(&self, game: Game, dir: &Path) -> io::Result<()> {
+        let dir = std::path::absolute(dir)?;
+        let dir = dir
+            .to_str()
+            .ok_or_else(|| io::Error::other("data directory is not valid UTF-8"))?;
+        self.update(|settings| *settings.data_dir_mut(game) = Some(dir.to_owned()))
+    }
+
+    /// Remembers the saved build that is open.
+    fn remember_last_build(&self, path: Option<&str>) -> io::Result<()> {
+        self.update(|settings| settings.last_build = path.map(str::to_owned))
     }
 }
 
@@ -150,6 +164,8 @@ pub(crate) struct DesktopStatus {
     pub(crate) poe2_data_dir: Option<String>,
     /// Data directories that did not load at startup.
     pub(crate) restore_errors: Vec<RestoreError>,
+    /// Why the last build did not open at startup.
+    pub(crate) last_build_error: Option<String>,
 }
 
 impl DesktopStatus {
@@ -160,6 +176,10 @@ impl DesktopStatus {
             poe1_data_dir: settings.data_dir(Game::Poe1).map(str::to_owned),
             poe2_data_dir: settings.data_dir(Game::Poe2).map(str::to_owned),
             restore_errors: store.restore_errors(),
+            last_build_error: store
+                .last_build_error
+                .lock()
+                .map_or_default(|error| error.clone()),
         }
     }
 }
@@ -178,10 +198,32 @@ impl DesktopState {
         let mut state = self.lock()?;
         if state.active_build().is_none_or(|doc| doc.game != game) {
             state.new_build(game).map_err(|err| err.to_string())?;
+            self.remember_last_build(&state);
         } else {
             state.switch_game(game);
         }
         Ok(self.desktop_status(state.status()))
+    }
+
+    /// Remembers the saved build of the active build for the next launch. `state` is the locked
+    /// session of `self`. A settings file that cannot be written must not fail the action.
+    pub(crate) fn remember_last_build(&self, state: &AppState) {
+        self.settings
+            .remember_last_build(state.active_build_name())
+            .ok();
+    }
+
+    /// Opens the saved build that was open at the end of the last launch, as upstream does. A
+    /// build that does not open is recorded, and the app starts with a new build.
+    pub(crate) fn reopen_last_build(&self) {
+        let Some(path) = self.settings.snapshot().last_build else {
+            return;
+        };
+        if let Err(message) = self.load_saved_build(&path)
+            && let Ok(mut error) = self.settings.last_build_error.lock()
+        {
+            *error = Some(format!("The last build did not open: {message}"));
+        }
     }
 
     fn load_bundle_into_session(&self, game: Game, dir: &Path) -> Result<AppStatus, String> {

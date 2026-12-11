@@ -1,0 +1,160 @@
+// The backend queries and the build-replacing actions that the workbench passes to its parts.
+
+// Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
+/* oxlint-disable typescript/prefer-readonly-parameter-types */
+
+import type { BuildImportSummary, Game, IpcClient } from "../backend/types";
+import type { Banners } from "./use-banners";
+import { GAME_LABELS } from "../shared/game-labels";
+import type { SavedBuilds } from "./saved-builds/use-saved-builds";
+import { useMemo } from "react";
+import { useSavedBuilds } from "./saved-builds/use-saved-builds";
+
+type WorkbenchQueries = Pick<
+  IpcClient,
+  | "availableItemAffixes"
+  | "closeApp"
+  | "deleteSharedItem"
+  | "listSharedItems"
+  | "shareItem"
+  | "clusterJewelAffixes"
+  | "clusterJewelCatalog"
+  | "compareTreeSpecs"
+  | "computeNodePower"
+  | "downloadBuildLink"
+  | "exportActiveTreeUrl"
+  | "findBuildLink"
+  | "findTimelessSeeds"
+  | "getGemTooltip"
+  | "getStatBreakdown"
+  | "inspectCalcs"
+  | "listBaseItems"
+  | "listGems"
+  | "listRunes"
+  | "listUniques"
+  | "pickPath"
+  | "previewMasteryEffect"
+  | "rankAnoints"
+  | "rankSupportGems"
+  | "rankUniquesForSlot"
+  | "timelessFinderCatalog"
+>;
+
+interface WorkbenchActions extends WorkbenchQueries {
+  readonly savedBuilds: SavedBuilds;
+  readonly handleSwitchGame: (game: Game) => Promise<void>;
+  readonly handleImport: (input: string) => Promise<void>;
+  readonly handleImportFile: (path: string) => Promise<void>;
+  readonly handleExportFile: (path: string) => Promise<void>;
+  readonly handleNewBuild: (game: Game) => Promise<void>;
+  readonly handleLoadData: (game: Game, dir: string) => Promise<void>;
+}
+
+function evaluationText(evaluated: boolean): string {
+  if (evaluated) {
+    return "calculated";
+  }
+  return "not calculated: load game data";
+}
+
+function importOutcome(summary: BuildImportSummary): {
+  readonly importsBuild: true;
+  readonly notice: string;
+  readonly replacesBuild: true;
+  readonly treeGame: Game;
+} {
+  const name = summary.ascend_class_name ?? summary.class_name ?? "build";
+  const state = evaluationText(summary.evaluated);
+  return {
+    importsBuild: true,
+    notice: `Imported ${GAME_LABELS[summary.game]} ${name}, level ${summary.level} (${state}).`,
+    replacesBuild: true,
+    treeGame: summary.game,
+  };
+}
+
+function createQueries(client: IpcClient): WorkbenchQueries {
+  return {
+    availableItemAffixes: async (...args) => client.availableItemAffixes(...args),
+    closeApp: async () => client.closeApp(),
+    clusterJewelAffixes: async (...args) => client.clusterJewelAffixes(...args),
+    clusterJewelCatalog: async () => client.clusterJewelCatalog(),
+    compareTreeSpecs: async (...args) => client.compareTreeSpecs(...args),
+    computeNodePower: async (...args) => client.computeNodePower(...args),
+    deleteSharedItem: async (...args) => client.deleteSharedItem(...args),
+    downloadBuildLink: async (...args) => client.downloadBuildLink(...args),
+    exportActiveTreeUrl: async () => client.exportActiveTreeUrl(),
+    findBuildLink: async (...args) => client.findBuildLink(...args),
+    findTimelessSeeds: async (...args) => client.findTimelessSeeds(...args),
+    getGemTooltip: async (...args) => client.getGemTooltip(...args),
+    getStatBreakdown: async (...args) => client.getStatBreakdown(...args),
+    inspectCalcs: async (...args) => client.inspectCalcs(...args),
+    listBaseItems: async (...args) => client.listBaseItems(...args),
+    listGems: async (...args) => client.listGems(...args),
+    listRunes: async (...args) => client.listRunes(...args),
+    listSharedItems: async () => client.listSharedItems(),
+    listUniques: async (...args) => client.listUniques(...args),
+    pickPath: async (...args) => client.pickPath(...args),
+    previewMasteryEffect: async (...args) => client.previewMasteryEffect(...args),
+    rankAnoints: async (...args) => client.rankAnoints(...args),
+    rankSupportGems: async (...args) => client.rankSupportGems(...args),
+    rankUniquesForSlot: async (...args) => client.rankUniquesForSlot(...args),
+    shareItem: async (...args) => client.shareItem(...args),
+    timelessFinderCatalog: async (...args) => client.timelessFinderCatalog(...args),
+  };
+}
+
+function useActions(
+  client: IpcClient,
+  banners: Pick<Banners, "run" | "runOrThrow">,
+  invalidateAssets: (game: Game) => void,
+): WorkbenchActions {
+  const { run } = banners;
+  const savedBuilds = useSavedBuilds(client, banners);
+  return useMemo(
+    () => ({
+      ...createQueries(client),
+      handleExportFile: async (path: string) => {
+        await run(async () => {
+          await client.exportBuildFile(path);
+          return { notice: `Exported build XML to "${path}".` };
+        });
+      },
+      handleImport: async (input: string) => {
+        await run(async () => importOutcome(await client.importBuild(input)));
+      },
+      handleImportFile: async (path: string) => {
+        await run(async () => importOutcome(await client.importBuildFile(path)));
+      },
+      handleLoadData: async (game: Game, dir: string) => {
+        await run(async () => {
+          await client.loadGameData(game, dir);
+          invalidateAssets(game);
+          return { notice: `Loaded ${GAME_LABELS[game]} game data.`, treeGame: game };
+        });
+      },
+      handleNewBuild: async (game: Game) => {
+        await run(async () => {
+          const view = await client.newBuild(game);
+          return {
+            build: view,
+            notice: `Started a new ${GAME_LABELS[game]} build.`,
+            replacesBuild: true,
+            treeGame: game,
+          };
+        });
+      },
+      handleSwitchGame: async (game: Game) => {
+        await run(async () => {
+          await client.switchGame(game);
+          return { notice: "", replacesBuild: true, treeGame: game };
+        });
+      },
+      savedBuilds,
+    }),
+    [client, invalidateAssets, run, savedBuilds],
+  );
+}
+
+export { useActions };
+export type { WorkbenchActions };

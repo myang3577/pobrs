@@ -79,7 +79,7 @@ fn unchanged_builds_keep_the_power_cache() -> TestResult {
     state.mark_saved("saved");
     let snapshot = state.save_snapshot()?;
     assert!(state.mark_saved_snapshot("saved", &snapshot));
-    state.forget_saved_name("saved");
+    state.forget_saved(crate::SavedKind::Build, "saved");
 
     assert!(is_cached(&mut state)?);
     Ok(())

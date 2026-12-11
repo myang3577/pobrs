@@ -75,7 +75,7 @@ describe("workbench items, skills, header, and tree polish", () => {
     expect(edited.level).toBe(95);
 
     submitImport(POE2_XML);
-    fireEvent.click(await screen.findByRole("button", { name: "Discard changes" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Don't Save" }));
     await screen.findByRole("button", { name: "PoE 2", pressed: true });
     fireEvent.change(screen.getByLabelText("Character class"), { target: { value: "Monk" } });
     fireEvent.click(await screen.findByRole("button", { name: "Continue" }));
