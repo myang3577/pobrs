@@ -1,6 +1,7 @@
 // Tauri IPC payloads serialize Rust `Option::None` as JSON null.
 
 import type {
+  AscendancyView,
   MasteryEffectView,
   TattooView,
   TreeArcView,
@@ -241,6 +242,40 @@ function parseTattooGroups(obj: JsonObject, command: string): Pick<TreeGraphView
   };
 }
 
+function parseAscendancy(value: unknown, command: string): AscendancyView {
+  const obj = expectRecord(value, command, "ascendancy");
+  const names = {
+    name: expectString(obj, "name", command),
+    node_name: expectString(obj, "node_name", command),
+  };
+  if (obj["kind"] === "class") {
+    return { ...names, class_name: expectString(obj, "class_name", command), kind: "class" };
+  }
+  return {
+    ...names,
+    id: expectNumber(obj, "id", command),
+    kind: "bloodline",
+    legacy: expectBoolean(obj, "legacy", command),
+  };
+}
+
+/** The choices that the tree offers: ascendancies and tattoos. */
+function parseTreeChoiceLists(
+  obj: JsonObject,
+  command: string,
+): Pick<TreeGraphView, "ascendancies" | "tattoo_groups"> {
+  const tattoos = parseTattooGroups(obj, command);
+  if (obj["ascendancies"] === undefined) {
+    return tattoos;
+  }
+  return {
+    ...tattoos,
+    ascendancies: expectArray(obj, "ascendancies", command).map((entry) =>
+      parseAscendancy(entry, command),
+    ),
+  };
+}
+
 function parseOptionalTreeGraphView(value: unknown, command: string): TreeGraphView | undefined {
   if (value === null || value === undefined) {
     return undefined;
@@ -258,7 +293,7 @@ function parseOptionalTreeGraphView(value: unknown, command: string): TreeGraphV
       parseTreeNodeView(node, command, idx),
     ),
     version: expectString(obj, "version", command),
-    ...parseTattooGroups(obj, command),
+    ...parseTreeChoiceLists(obj, command),
   };
 }
 

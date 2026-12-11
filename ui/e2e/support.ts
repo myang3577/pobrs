@@ -189,6 +189,9 @@ async function renameActiveSet(page: Page, label: string, renameTo: string): Pro
 /** Deletes the active set and checks that the set count returns to 2. */
 async function deleteActiveSet(page: Page, label: string, sets: Locator): Promise<void> {
   await page.getByRole("button", { name: `Delete ${label}` }).click();
+  if (label === "Tree Spec") {
+    await page.getByRole("button", { name: "Confirm delete Tree Spec" }).click();
+  }
   await expect(sets.locator("option")).toHaveCount(2);
   await expect(sets).toHaveValue("2");
 }

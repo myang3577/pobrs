@@ -1,9 +1,9 @@
 // Inline handlers and props are idiomatic React. Memoizing each one adds code, not speed.
 /* oxlint-disable react-perf/jsx-no-new-function-as-prop */
 
-import { ChoicePanel } from "./ChoicePanel";
+import { ChoicePanel } from "../ChoicePanel";
 import type { JSX } from "react";
-import type { PassiveAttribute } from "../../backend/types";
+import type { PassiveAttribute } from "../../../backend/types";
 
 const ATTRIBUTES: readonly { readonly label: string; readonly value: PassiveAttribute }[] = [
   { label: "Strength", value: "strength" },

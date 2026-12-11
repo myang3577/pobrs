@@ -47,6 +47,8 @@ interface TreeTooltipProps {
   readonly anointed?: AnointedNode | undefined;
   /** The change of a timeless jewel in range. */
   readonly timeless?: TimelessNodeAnnotation | undefined;
+  /** The distance of an allocated socket to the class start. */
+  readonly startDistance?: number | undefined;
   /** The power heatmap entry of a candidate node. */
   readonly power?: NodePowerDetail | undefined;
 }
@@ -121,6 +123,13 @@ function renderMasterySection(
       ))}
     </div>
   );
+}
+
+function renderStartDistance(distance: number | undefined): JSX.Element | undefined {
+  if (distance === undefined || distance === 0) {
+    return undefined;
+  }
+  return <div className="tree-path-length">Distance to start: {distance}</div>;
 }
 
 /** The allocation stat diff. Ctrl+D hides it. */
@@ -226,6 +235,7 @@ function renderNodeBody(props: TreeTooltipProps): JSX.Element {
         renderMasterySection(masteryEffectStats, hover.node.mastery_effects, takenMasteryEffectIds)}
       {renderTextSection(hover.node.reminder_text, "tree-tooltip-reminder")}
       {renderTextSection(hover.node.flavour_text, "tree-tooltip-flavour")}
+      {renderStartDistance(props.startDistance)}
       {pathLength > 0 && <div className="tree-path-length">{pathLabel(pathLength)}</div>}
       {power !== undefined && <PowerDetails power={power} />}
       {renderPreviewSection(preview)}
@@ -259,6 +269,7 @@ function TreeTooltip(props: TreeTooltipProps): JSX.Element {
         </div>
         <div className="tree-tooltip-body">
           {timeless !== undefined && <TimelessDetails change={timeless} />}
+          {renderStartDistance(props.startDistance)}
           {renderPreviewSection(preview)}
           <div className="tree-tooltip-tip">{socketJewelTip(canEditJewel)}</div>
         </div>

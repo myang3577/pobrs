@@ -3,6 +3,7 @@
 import type { BuildView, NodeOverrideView, PassiveAttribute } from "../../types";
 import {
   expectArray,
+  expectBoolean,
   expectNullableString,
   expectNumber,
   expectRecord,
@@ -35,12 +36,18 @@ function parsePassiveAttribute(value: unknown, command: string): PassiveAttribut
 function parseTreeChoices(
   obj: JsonObject,
   command: string,
-): Pick<BuildView, "node_overrides" | "path_attribute"> {
+): Pick<
+  BuildView,
+  "connected_classes" | "level_auto" | "node_overrides" | "path_attribute" | "secondary_ascendancy"
+> {
   return {
+    connected_classes: parseStringArray(obj, "connected_classes", command),
+    level_auto: expectBoolean(obj, "level_auto", command),
     node_overrides: expectArray(obj, "node_overrides", command).map((entry, idx) =>
       parseNodeOverride(entry, command, idx),
     ),
     path_attribute: parsePassiveAttribute(obj["path_attribute"], command),
+    secondary_ascendancy: expectNumber(obj, "secondary_ascendancy", command),
   };
 }
 

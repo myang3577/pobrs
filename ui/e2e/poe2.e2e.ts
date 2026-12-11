@@ -35,6 +35,7 @@ test("switches to PoE 2, loads data, imports build, and edits PoE 2 classes", as
   );
 
   await page.getByLabel("Character class").selectOption("Monk");
+  await page.getByRole("button", { name: "Continue" }).click();
   await expectHeader(page, { className: "Monk", level: 90 });
   await page.getByLabel("Ascendancy").selectOption("Invoker");
   await expectHeader(page, { ascendancy: "Invoker", className: "Monk", level: 90 });

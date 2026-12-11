@@ -9,6 +9,7 @@ import type { BuildView, Game, StatMap } from "./types";
 import { parseMockItemControls, parseMockItemCraftState } from "./mock-build/item-controls";
 import { EMPTY_TREE_COUNTS } from "./mock-build/sets/snapshots";
 import { TREE_VERSIONS } from "./mock-build/passive/demo-tree";
+import { classesForGame } from "../header/game-metadata";
 import { compatibleSlotsForItem } from "../header/item-slots";
 import { demoSkillGroups } from "./mock-build/skill-groups";
 import { recalculate } from "./mock-stats";
@@ -125,7 +126,7 @@ function demoAllItems(game: Game): BuildView["all_items"] {
 function demoTreeAnnotations(game: Game, evaluated: boolean): BuildView["tree_annotations"] {
   const source = game === "poe1" ? "Glyph Charm, Onyx Amulet" : "Glyph Charm";
   const anointed = evaluated ? [{ node_id: 4, name: "notable 4", source }] : [];
-  return { anointed_nodes: anointed, timeless_nodes: [], jewel_radii: [] };
+  return { anointed_nodes: anointed, class_start_paths: [], timeless_nodes: [], jewel_radii: [] };
 }
 
 function demoBuild(game: Game, evaluated: boolean): BuildView {
@@ -176,7 +177,10 @@ function demoBuild(game: Game, evaluated: boolean): BuildView {
         ),
       },
     ],
+    connected_classes: [className],
     level: 90,
+    level_auto: false,
+    secondary_ascendancy: 0,
     main_socket_group: 1,
     mastery_effects: {},
     node_overrides: [],
@@ -210,12 +214,19 @@ function blankBuild(game: Game, evaluated: boolean): BuildView {
     all_items: [],
     items: [],
     jewel_items: [],
+    connected_classes: classesForGame(game).map((entry) => entry.name),
     level: 1,
+    level_auto: true,
     mastery_effects: {},
     notes: "",
     skills: [],
     // The demo anoint is on an amulet, and a blank build has no items.
-    tree_annotations: { anointed_nodes: [], jewel_radii: [], timeless_nodes: [] },
+    tree_annotations: {
+      anointed_nodes: [],
+      class_start_paths: [],
+      jewel_radii: [],
+      timeless_nodes: [],
+    },
     ...BLANK_SETS,
   };
   return recalculate(blank, { ...BASE_STATS, ...GAME_STATS[game] });

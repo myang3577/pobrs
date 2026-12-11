@@ -12,6 +12,22 @@ type NodeChoice =
   | { readonly kind: "attribute" }
   | { readonly group: number; readonly kind: "tattoo" };
 
+/** An ascendancy of a class, or a `PoE` 1 bloodline. */
+type AscendancyView = {
+  /** The `ascendancy_name` of its nodes. */
+  readonly node_name: string;
+  readonly name: string;
+} & (
+  | { readonly kind: "class"; readonly class_name: string }
+  | {
+      readonly kind: "bloodline";
+      /** Secondary ascendancy ID. */
+      readonly id: number;
+      /** Whether players cannot get it any more. */
+      readonly legacy: boolean;
+    }
+);
+
 /** A `PoE` 1 tattoo or runegraft. */
 interface TattooView {
   readonly name: string;
@@ -114,6 +130,8 @@ interface TreeGraphView {
   readonly group_backgrounds?: readonly TreeGroupBackgroundView[];
   /** Positioned class and ascendancy backgrounds (`PoE` 2). Absent when empty. */
   readonly class_backgrounds?: readonly TreeClassBackgroundView[];
+  /** Ascendancies and bloodlines that the user can select. */
+  readonly ascendancies?: readonly AscendancyView[];
   /** The lists of tattoos that nodes accept (`PoE` 1). Absent when empty. */
   readonly tattoo_groups?: readonly (readonly TattooView[])[];
 }
@@ -228,6 +246,7 @@ export type {
   AllocationCounts,
   AnointRankEntry,
   AnointRankResult,
+  AscendancyView,
   ClusterGraphView,
   MasteryEffectView,
   NodeOverrideView,

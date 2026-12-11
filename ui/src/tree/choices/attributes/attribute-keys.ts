@@ -2,8 +2,8 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
 import { useCallback, useEffect, useRef } from "react";
-import type { PassiveAttribute } from "../../backend/types";
-import { isTextEditing } from "../../state/use-history-shortcuts";
+import type { PassiveAttribute } from "../../../backend/types";
+import { isTextEditing } from "../../../state/use-history-shortcuts";
 
 /** The keys that choose an attribute while the user clicks a node, as in upstream. */
 const ATTRIBUTE_KEYS: ReadonlyMap<string, PassiveAttribute> = new Map([

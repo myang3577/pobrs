@@ -34,6 +34,14 @@ const DEMO_MASTERY_EFFECTS: readonly MasteryEffectView[] = [
   { id: 902, stats: ["+30 to Strength"] },
 ];
 
+const DEMO_ASCENDANCIES: NonNullable<TreeGraphView["ascendancies"]> = [
+  { class_name: "Marauder", kind: "class", name: "Juggernaut", node_name: "Juggernaut" },
+  { class_name: "Marauder", kind: "class", name: "Berserker", node_name: "Berserker" },
+  { class_name: "Witch", kind: "class", name: "Occultist", node_name: "Occultist" },
+  { id: 5, kind: "bloodline", legacy: false, name: "Oshabi Bloodline", node_name: "Oshabi" },
+  { id: 1, kind: "bloodline", legacy: true, name: "Warden of the Maji", node_name: "Warden" },
+];
+
 /** The tattoos of the `PoE` 1 demo tree: those of keystones, then the runegrafts. */
 const DEMO_TATTOO_GROUPS: NonNullable<TreeGraphView["tattoo_groups"]> = [
   [
@@ -95,7 +103,10 @@ function demoTree(game: Game): TreeGraphView {
     arcs,
     edges,
     nodes,
-    ...(game === "poe1" && { tattoo_groups: DEMO_TATTOO_GROUPS }),
+    ...(game === "poe1" && {
+      ascendancies: DEMO_ASCENDANCIES,
+      tattoo_groups: DEMO_TATTOO_GROUPS,
+    }),
     version: TREE_VERSIONS[game],
   };
 }

@@ -1,20 +1,29 @@
 // The demo edits mirror the Rust commands, including their error text.
-/* oxlint-disable eslint/no-magic-numbers, unicorn/no-null */
+/* oxlint-disable eslint/no-magic-numbers, eslint/no-ternary, unicorn/no-null */
 
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 
 import type {
   AddGemInput,
   BuildView,
+  ClassChangeInput,
   SetBuildHeaderInput,
   SetCharacterChoicesInput,
   SkillGroupView,
 } from "./types";
-import { POE1_BANDIT_CHOICES, POE1_MAJOR_GODS, POE1_MINOR_GODS } from "../header/game-metadata";
+import {
+  POE1_BANDIT_CHOICES,
+  POE1_MAJOR_GODS,
+  POE1_MINOR_GODS,
+  classesForGame,
+} from "../header/game-metadata";
 import { findMockGem, mockGemPartCount } from "./mock-build/gems";
 import { mockActiveSkills, updateGroup } from "./mock-build/skill-groups";
 import type { ChoiceOption } from "../header/game-metadata";
 import { updateGemAt } from "./mock-build/gem-edits";
+
+/** The demo node that starts every class. */
+const CLASS_START_NODE = 1;
 
 function normalizeBandit(game: BuildView["game"], bandit: string | null): string | null {
   if (game !== "poe1" || bandit === null) {
@@ -41,18 +50,22 @@ function normalizeOptional(value: string | null): string | null {
   return trimmed;
 }
 
+function clampedLevel(level: number): number {
+  return Math.min(100, Math.max(1, Math.round(level)));
+}
+
 function setHeader(build: BuildView, input: SetBuildHeaderInput): BuildView {
   const trimmedClass = input.className.trim();
   if (trimmedClass === "") {
     throw new Error("class name is empty");
   }
-  const clampedLevel = Math.min(100, Math.max(1, Math.round(input.level)));
   return {
     ...build,
     ascend_class_name: normalizeOptional(input.ascendancyName),
     bandit: normalizeBandit(build.game, input.bandit),
     class_name: trimmedClass,
-    level: clampedLevel,
+    level: clampedLevel(input.level ?? build.level),
+    level_auto: input.level === null,
   };
 }
 
@@ -244,7 +257,31 @@ function setGemSkillPart(
   });
 }
 
+/** The classes that keep the allocated nodes, and the level that follows them. */
+function withClassState(build: BuildView): BuildView {
+  const points = build.allocated_nodes.length - 1;
+  const classes = classesForGame(build.game).map((entry) => entry.name);
+  return {
+    ...build,
+    connected_classes: points > 0 ? classes.filter((name) => name === build.class_name) : classes,
+    level: build.level_auto ? points + 1 : build.level,
+  };
+}
+
+/** Changes the class. Without a link to the new class start, the allocated nodes go. */
+function changeClass(build: BuildView, input: ClassChangeInput): BuildView {
+  const linked = input.connect || build.connected_classes.includes(input.className);
+  return {
+    ...build,
+    ...(!linked && { allocated_nodes: [CLASS_START_NODE], mastery_effects: {} }),
+    ascend_class_name: input.ascendancyName,
+    class_name: input.className,
+  };
+}
+
 export {
+  changeClass,
+  withClassState,
   addGem,
   addSkillGroup,
   removeGem,

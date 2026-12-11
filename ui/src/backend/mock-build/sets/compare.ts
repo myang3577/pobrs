@@ -12,81 +12,13 @@ import type {
   BuildStatDelta,
   BuildView,
   ConfigInputDiff,
-  MasteryChange,
   TreeSpecDiff,
-  WeaponSetDiff,
 } from "../../types";
 import { diffItems, kindOf, sortedUnion } from "./compare-items";
 import { getSetSnapshots, readSnapshot } from "./snapshots";
+import type { TreeState } from "./compare-tree";
 import { diffSkills } from "./compare-skills";
-
-interface TreeState {
-  readonly allocated: readonly number[];
-  readonly masteries: BuildView["mastery_effects"];
-  readonly weaponSet1: readonly number[];
-  readonly weaponSet2: readonly number[];
-  readonly className: string | null;
-  readonly ascendClassName: string | null;
-}
-
-function nodeChanges(
-  base: readonly number[],
-  target: readonly number[],
-): {
-  readonly added: readonly number[];
-  readonly removed: readonly number[];
-  readonly shared: number;
-} {
-  const baseSet = new Set(base);
-  const targetSet = new Set(target);
-  return {
-    added: [...targetSet]
-      .filter((node) => !baseSet.has(node))
-      .toSorted((left, right) => left - right),
-    removed: [...baseSet]
-      .filter((node) => !targetSet.has(node))
-      .toSorted((left, right) => left - right),
-    shared: [...baseSet].filter((node) => targetSet.has(node)).length,
-  };
-}
-
-function weaponSetDiffs(base: TreeState, target: TreeState): readonly WeaponSetDiff[] {
-  const sets = [
-    { base: base.weaponSet1, set_number: 1, target: target.weaponSet1 },
-    { base: base.weaponSet2, set_number: 2, target: target.weaponSet2 },
-  ];
-  return sets.flatMap((set) => {
-    const { added, removed } = nodeChanges(set.base, set.target);
-    if (added.length === 0 && removed.length === 0) {
-      return [];
-    }
-    return [{ added_nodes: added, removed_nodes: removed, set_number: set.set_number }];
-  });
-}
-
-function masteryPairs(
-  from: BuildView["mastery_effects"],
-  other: BuildView["mastery_effects"],
-): readonly (readonly [number, number])[] {
-  return Object.entries(from)
-    .filter(([node]) => other[node] === undefined)
-    .map(([node, effect]) => [Number(node), effect] as const)
-    .toSorted(([left], [right]) => left - right);
-}
-
-function changedMasteries(
-  base: BuildView["mastery_effects"],
-  target: BuildView["mastery_effects"],
-): readonly MasteryChange[] {
-  return Object.entries(base)
-    .flatMap(([node, from]) => {
-      const to = target[node];
-      return to === undefined || to === from
-        ? []
-        : [{ from_effect: from, node_id: Number(node), to_effect: to }];
-    })
-    .toSorted((left, right) => left.node_id - right.node_id);
-}
+import { diffTreeState } from "./compare-tree";
 
 function activeTreeState(build: BuildView): TreeState {
   return {
@@ -94,6 +26,7 @@ function activeTreeState(build: BuildView): TreeState {
     ascendClassName: build.ascend_class_name,
     className: build.class_name,
     masteries: build.mastery_effects,
+    overrides: build.node_overrides,
     weaponSet1: build.weapon_set1_nodes,
     weaponSet2: build.weapon_set2_nodes,
   };
@@ -115,23 +48,9 @@ function specStateOf(build: BuildView, specIndex: number): TreeState {
     ascendClassName: build.ascend_class_name,
     className: build.class_name,
     masteries: snap.data.mastery_effects,
+    overrides: snap.data.node_overrides,
     weaponSet1: snap.data.weapon_set1_nodes,
     weaponSet2: snap.data.weapon_set2_nodes,
-  };
-}
-
-function diffTreeState(base: TreeState, target: TreeState): TreeSpecDiff {
-  const { added, removed, shared } = nodeChanges(base.allocated, target.allocated);
-  return {
-    added_masteries: masteryPairs(target.masteries, base.masteries),
-    added_nodes: added,
-    ascendancy_changed: base.ascendClassName !== target.ascendClassName,
-    changed_masteries: changedMasteries(base.masteries, target.masteries),
-    class_changed: base.className !== target.className,
-    removed_masteries: masteryPairs(base.masteries, target.masteries),
-    removed_nodes: removed,
-    shared_node_count: shared,
-    weapon_set_diffs: weaponSetDiffs(base, target),
   };
 }
 

@@ -3,7 +3,8 @@
 
 import type { TreeGraphView, TreeNodeView } from "../../backend/types";
 import type { NodeChoices } from "./tree-choice-edits";
-import { useAttributeChoice } from "./use-attribute-choice";
+import { selectAscendancyOf } from "./ascendancy-click";
+import { useAttributeChoice } from "./attributes/use-attribute-choice";
 import { useMasterySelection } from "../overlay/use-mastery-selection";
 import { useTattooChoice } from "./use-tattoo-choice";
 
@@ -33,7 +34,7 @@ interface NodeChoiceState {
   readonly handleNodeContextMenu: (node: TreeNodeView) => boolean;
 }
 
-/** The choices on passive nodes: masteries, attributes, and tattoos. */
+/** The choices on passive nodes: masteries, attributes, tattoos, and ascendancies. */
 function useNodeChoices(options: NodeChoiceOptions): NodeChoiceState {
   const { allocated, allocatedSet, buildGeneration, choices, hasBuild, pathTo, tree } = options;
   const attribute = useAttributeChoice({
@@ -70,6 +71,16 @@ function useNodeChoices(options: NodeChoiceOptions): NodeChoiceState {
     },
     handleNodeClick: (nodeId) => {
       tattoo.handleClose();
+      const node = tree.nodes.find((entry) => entry.id === nodeId);
+      const classes = choices?.classes;
+      if (
+        classes !== undefined &&
+        node !== undefined &&
+        !allocatedSet.has(nodeId) &&
+        selectAscendancyOf(node, tree, classes)
+      ) {
+        return;
+      }
       mastery.handleCanvasNodeClick(nodeId);
     },
     handleNodeContextMenu: (node) =>

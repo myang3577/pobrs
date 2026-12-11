@@ -14,8 +14,8 @@ import type {
   RankAnointsInput,
   TreeGraphView,
 } from "../../types";
-import { POWER_STAT_KEYS, resetTree, resolveStat } from "../passive";
-import { mockCompareTreeSpecs } from "./compare";
+import { POWER_STAT_KEYS, resetTree, resolveStat } from "./index";
+import { copySetSnapshots, createSet, mockCompareTreeSpecs } from "../sets";
 
 interface MockAnointCandidate {
   readonly node_id: number;
@@ -198,8 +198,8 @@ function parseTreeUrlPayload(token: string): {
   }
 }
 
-/** Deterministic mock official passive skill tree URL import. */
-function mockImportTreeUrl(build: BuildView, url: string, tree: TreeGraphView): BuildView {
+/** The nodes of a mock official passive skill tree URL. */
+function mockTreeUrlNodes(build: BuildView, url: string, tree: TreeGraphView): readonly number[] {
   const payload = parseTreeUrlPayload(extractTreeUrlToken(url));
   if (payload.game !== build.game) {
     throw new Error("passive skill tree URL does not match the active game");
@@ -211,14 +211,7 @@ function mockImportTreeUrl(build: BuildView, url: string, tree: TreeGraphView): 
   if (nodes.length === 0) {
     throw new Error("passive skill tree URL contains no valid nodes");
   }
-  return {
-    ...build,
-    allocated_nodes: nodes,
-    mastery_effects: {},
-    node_overrides: [],
-    weapon_set1_nodes: [],
-    weapon_set2_nodes: [],
-  };
+  return nodes;
 }
 
 type TreeToolsMockCommands = Pick<
@@ -238,9 +231,13 @@ function createTreeToolsMockCommands(context: TreeToolsMockContext): TreeToolsMo
     compareTreeSpecs: async (baseSpecIndex, targetSpecIndex) =>
       mockCompareTreeSpecs(context.requireBuild(), baseSpecIndex, targetSpecIndex),
     exportActiveTreeUrl: async () => mockExportTreeUrl(context.requireBuild()),
-    importTreeUrl: async (url) => {
+    importTreeUrl: async (url, title) => {
       const { tree } = context.loadedContext();
-      return context.edit((build) => mockImportTreeUrl(build, url, tree));
+      return context.edit((build) => {
+        const allocated_nodes = mockTreeUrlNodes(build, url, tree);
+        const added = createSet(build, { activate: true, kind: "tree_spec", title });
+        return copySetSnapshots(added, { ...added, allocated_nodes });
+      });
     },
     rankAnoints: async (input) => mockRankAnoints(context.loadedContext().build, input),
     resetTree: async () => {

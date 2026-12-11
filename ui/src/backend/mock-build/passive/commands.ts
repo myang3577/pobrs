@@ -14,6 +14,7 @@ import {
   setMasteryEffect,
 } from "../../mock-stats";
 import { setNodeAttribute, setNodeTattoo } from "./choices";
+import { createTreeToolsMockCommands } from "./tree-tools";
 import { demoTree } from "./demo-tree";
 import { setTreeJewel } from "../../mock-edits";
 
@@ -47,9 +48,12 @@ interface PassiveMockContext {
 }
 
 /** Creates the mock IPC handlers for allocation, node power, and the choices on nodes. */
-function createPassiveMockCommands(context: PassiveMockContext): PassiveMockCommands {
+function createPassiveMockCommands(
+  context: PassiveMockContext,
+): PassiveMockCommands & ReturnType<typeof createTreeToolsMockCommands> {
   const { edit, keepChoice, loadedContext, requireBuild } = context;
   return {
+    ...createTreeToolsMockCommands(context),
     allocatePassiveNodes: async (nodeIds, weaponSet) =>
       edit((build) => allocateNodes(build, nodeIds, { tree: demoTree(build.game), weaponSet })),
     computeNodePower: async (stat, weaponSet) => {

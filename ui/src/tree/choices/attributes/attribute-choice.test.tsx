@@ -14,11 +14,11 @@ import {
   loadData,
   openTab,
   renderApp,
-} from "../../testing/test-support";
+} from "../../../testing/test-support";
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, screen, within } from "@testing-library/react";
-import type { IpcClient } from "../../backend/types";
-import { fitTransform } from "../tree-geometry";
+import type { IpcClient } from "../../../backend/types";
+import { fitTransform } from "../../tree-geometry";
 
 /** The demo node whose attribute the user chooses. The demo build does not allocate it. */
 const ATTRIBUTE_NODE = 7;

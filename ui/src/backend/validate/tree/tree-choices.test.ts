@@ -14,6 +14,14 @@ const OVERRIDE = {
   stats: ["+5 to Strength"],
 };
 
+const CHOICES = {
+  connected_classes: ["Witch"],
+  level_auto: true,
+  node_overrides: [],
+  path_attribute: "strength",
+  secondary_ascendancy: 5,
+};
+
 afterEach(() => {
   Reflect.deleteProperty(globalThis, "__TAURI_INTERNALS__");
 });
@@ -46,30 +54,62 @@ describe("tree choice commands", () => {
     ]);
   });
 
-  it("previews a mastery effect as a choice", async () => {
+  it("sends the tattoo, class, and bloodline with their kind", async () => {
+    const invoke = installInvoke(await createMockClient().newBuild("poe1"));
+    const client = createIpcClient();
+    await client.setNodeTattoo(8, "Acrobatics");
+    await client.setNodeTattoo(8, null);
+    await client.removeAllTattoos();
+    await client.changeClass({
+      ascendancyName: "Occultist",
+      className: "Witch",
+      connect: true,
+      nodeId: 9,
+    });
+    await client.setSecondaryAscendancy(5, null);
+    expect(invoke.mock.calls).toStrictEqual([
+      ["make_tree_choice", { choice: { kind: "tattoo", name: "Acrobatics", node_id: 8 } }],
+      ["make_tree_choice", { choice: { kind: "tattoo", name: null, node_id: 8 } }],
+      ["make_tree_choice", { choice: { kind: "remove_all_tattoos" } }],
+      [
+        "make_tree_choice",
+        {
+          choice: {
+            ascendancy_name: "Occultist",
+            class_name: "Witch",
+            connect: true,
+            kind: "class",
+            node_id: 9,
+          },
+        },
+      ],
+      ["make_tree_choice", { choice: { id: 5, kind: "secondary_ascendancy", node_id: null } }],
+    ]);
+  });
+
+  it("previews a mastery effect and a tattoo as a choice", async () => {
     const invoke = installInvoke({ allocated: true, deltas: [], node_id: 10, removed_nodes: [] });
     await createIpcClient().previewMasteryEffect(10, 101);
+    await createIpcClient().previewNodeTattoo(10, "Acrobatics");
     expect(invoke.mock.calls).toStrictEqual([
       ["preview_tree_choice", { choice: { effect_id: 101, kind: "mastery", node_id: 10 } }],
+      ["preview_tree_choice", { choice: { kind: "tattoo", name: "Acrobatics", node_id: 10 } }],
     ]);
   });
 });
 
 describe(parseTreeChoices, () => {
   it("reads the node overrides and the path attribute", () => {
-    const view = { node_overrides: [OVERRIDE], path_attribute: "strength" };
+    const view = { ...CHOICES, node_overrides: [OVERRIDE] };
     expect(parseTreeChoices(view, "view")).toStrictEqual(view);
   });
 
   it("rejects an unknown attribute and an override without stats", () => {
-    expect(() => parseTreeChoices({ node_overrides: [], path_attribute: "luck" }, "view")).toThrow(
+    expect(() => parseTreeChoices({ ...CHOICES, path_attribute: "luck" }, "view")).toThrow(
       "path_attribute",
     );
     expect(() =>
-      parseTreeChoices(
-        { node_overrides: [{ ...OVERRIDE, stats: 1 }], path_attribute: "strength" },
-        "view",
-      ),
+      parseTreeChoices({ ...CHOICES, node_overrides: [{ ...OVERRIDE, stats: 1 }] }, "view"),
     ).toThrow("stats");
   });
 });

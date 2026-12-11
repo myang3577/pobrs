@@ -104,6 +104,7 @@ const VALID_SPEC_DIFF = {
   added_nodes: [5, 6],
   ascendancy_changed: false,
   changed_masteries: [{ from_effect: 901, node_id: 9, to_effect: 902 }],
+  changed_overrides: [],
   class_changed: false,
   removed_masteries: [],
   removed_nodes: [3],
@@ -130,14 +131,17 @@ describe("anoint ranking, tree URL, and spec compare IPC", () => {
       "https://www.pathofexile.com/passive-skill-tree/abc",
     );
     await expect(
-      client.importTreeUrl("https://www.pathofexile.com/passive-skill-tree/abc"),
+      client.importTreeUrl("https://www.pathofexile.com/passive-skill-tree/abc", "Plan"),
     ).resolves.toStrictEqual(build);
     await expect(client.compareTreeSpecs(1, 2)).resolves.toStrictEqual(VALID_SPEC_DIFF);
 
     expect(invoke.mock.calls).toStrictEqual([
       ["rank_anoints", { query: "savage", stat: "combined_dps" }],
       ["export_active_tree_url"],
-      ["import_tree_url", { url: "https://www.pathofexile.com/passive-skill-tree/abc" }],
+      [
+        "import_tree_url",
+        { title: "Plan", url: "https://www.pathofexile.com/passive-skill-tree/abc" },
+      ],
       ["compare_tree_specs", { baseSpecIndex: 1, targetSpecIndex: 2 }],
     ]);
   });
@@ -173,8 +177,10 @@ describe("anoint ranking, tree URL, and spec compare IPC", () => {
     const url = await mock.exportActiveTreeUrl();
     expect(url).toContain("pathofexile.com/passive-skill-tree/");
     await mock.togglePassiveNode(4, 0);
-    const imported = await mock.importTreeUrl(url);
+    const imported = await mock.importTreeUrl(url, "Plan");
     expect(imported.allocated_nodes).toStrictEqual([1, 2, 3, 4]);
-    await expect(mock.importTreeUrl("not a url")).rejects.toThrow("invalid passive skill tree URL");
+    await expect(mock.importTreeUrl("not a url", "Plan")).rejects.toThrow(
+      "invalid passive skill tree URL",
+    );
   });
 });

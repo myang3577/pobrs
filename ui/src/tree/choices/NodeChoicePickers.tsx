@@ -1,7 +1,7 @@
 // React state types are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import { AttributePicker } from "./AttributePicker";
+import { AttributePicker } from "./attributes/AttributePicker";
 import type { JSX } from "react";
 import type { NodeChoices } from "./tree-choice-edits";
 import { TattooPicker } from "./TattooPicker";

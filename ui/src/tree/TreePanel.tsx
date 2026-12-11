@@ -6,9 +6,11 @@
 /* oxlint-disable react-perf/jsx-no-new-object-as-prop */
 
 import { nodeChoicesOf, removeTattoosOf } from "./choices/tree-choice-edits";
+import { ClassChangeModal } from "../header/character/ClassChangeModal";
 import type { JSX } from "react";
 import { TreeTab } from "./TreeTab";
 import type { Workbench } from "../state/use-workbench";
+import { useClassChange } from "../header/character/use-class-change";
 
 type Build = NonNullable<Workbench["build"]>;
 
@@ -31,62 +33,67 @@ function evaluatedTreeAnnotations(build: Build | undefined): Build["tree_annotat
 
 /** The Tree tab of the workbench. */
 function TreePanel({ build, workbench }: TreePanelProps): JSX.Element {
+  const classChange = useClassChange(build, workbench.edits.handleChangeClass);
   return (
-    <TreeTab
-      tree={workbench.tree}
-      assetManifest={workbench.assetManifest}
-      assetRevision={workbench.assetRevision}
-      className={build?.class_name}
-      ascendancyName={build?.ascend_class_name}
-      clusterGraph={build?.cluster_graph}
-      game={workbench.status?.active_game ?? "poe1"}
-      specs={{
-        active: build?.active_spec ?? 1,
-        handleCreate: workbench.edits.handleCreateSet,
-        handleDelete: workbench.edits.handleDeleteSet,
-        handleDuplicate: workbench.edits.handleDuplicateSet,
-        handleRename: workbench.edits.handleRenameSet,
-        handleSelect: workbench.edits.handleSetActiveSpec,
-        sets: build?.tree_specs ?? [],
-      }}
-      allocated={build?.allocated_nodes ?? []}
-      allocationCounts={build?.allocation_counts}
-      masteryEffects={build?.mastery_effects}
-      nodeOverrides={build?.node_overrides}
-      nodeChoices={nodeChoicesOf(build, workbench.edits)}
-      weaponSet1Nodes={build?.weapon_set1_nodes}
-      weaponSet2Nodes={build?.weapon_set2_nodes}
-      jewelSockets={build?.jewel_sockets}
-      jewelItems={build?.jewel_items}
-      treeAnnotations={evaluatedTreeAnnotations(build)}
-      onSetTreeJewel={(nodeId, itemId) => {
-        void workbench.edits.handleSetTreeJewel(nodeId, itemId);
-      }}
-      onResetTree={() => {
-        void workbench.edits.handleResetTree();
-      }}
-      onRemoveTattoos={removeTattoosOf(build, workbench.edits)}
-      hasBuild={build !== undefined}
-      buildGeneration={workbench.buildGeneration}
-      buildRevision={workbench.buildRevision}
-      onToggleNode={workbench.edits.handleToggleNode}
-      onAllocatePath={workbench.edits.handleAllocateNodes}
-      onSetMasteryEffect={(nodeId, effectId) => {
-        void workbench.edits.handleSetMasteryEffect(nodeId, effectId);
-      }}
-      previewMasteryEffect={workbench.previewMasteryEffect}
-      onPreviewNode={workbench.edits.handlePreviewNode}
-      onPreviewPath={workbench.edits.handlePreviewNodes}
-      computeNodePower={workbench.computeNodePower}
-      exportActiveTreeUrl={workbench.exportActiveTreeUrl}
-      onImportTreeUrl={workbench.edits.handleImportTreeUrl}
-      compareTreeSpecs={workbench.compareTreeSpecs}
-      timelessFinder={{
-        findTimelessSeeds: workbench.findTimelessSeeds,
-        onApply: workbench.edits.handleApplyTimelessSeed,
-        timelessFinderCatalog: workbench.timelessFinderCatalog,
-      }}
-    />
+    <>
+      <TreeTab
+        tree={workbench.tree}
+        assetManifest={workbench.assetManifest}
+        assetRevision={workbench.assetRevision}
+        className={build?.class_name}
+        ascendancyName={build?.ascend_class_name}
+        clusterGraph={build?.cluster_graph}
+        game={workbench.status?.active_game ?? "poe1"}
+        specs={{
+          active: build?.active_spec ?? 1,
+          handleCreate: workbench.edits.handleCreateSet,
+          handleDelete: workbench.edits.handleDeleteSet,
+          handleDuplicate: workbench.edits.handleDuplicateSet,
+          handleMove: workbench.edits.handleMoveTreeSpec,
+          handleRename: workbench.edits.handleRenameSet,
+          handleSelect: workbench.edits.handleSetActiveSpec,
+          sets: build?.tree_specs ?? [],
+        }}
+        allocated={build?.allocated_nodes ?? []}
+        allocationCounts={build?.allocation_counts}
+        masteryEffects={build?.mastery_effects}
+        nodeOverrides={build?.node_overrides}
+        nodeChoices={nodeChoicesOf(build, workbench.edits, classChange.request)}
+        weaponSet1Nodes={build?.weapon_set1_nodes}
+        weaponSet2Nodes={build?.weapon_set2_nodes}
+        jewelSockets={build?.jewel_sockets}
+        jewelItems={build?.jewel_items}
+        treeAnnotations={evaluatedTreeAnnotations(build)}
+        onSetTreeJewel={(nodeId, itemId) => {
+          void workbench.edits.handleSetTreeJewel(nodeId, itemId);
+        }}
+        onResetTree={() => {
+          void workbench.edits.handleResetTree();
+        }}
+        onRemoveTattoos={removeTattoosOf(build, workbench.edits)}
+        hasBuild={build !== undefined}
+        buildGeneration={workbench.buildGeneration}
+        buildRevision={workbench.buildRevision}
+        onToggleNode={workbench.edits.handleToggleNode}
+        onAllocatePath={workbench.edits.handleAllocateNodes}
+        onSetMasteryEffect={(nodeId, effectId) => {
+          void workbench.edits.handleSetMasteryEffect(nodeId, effectId);
+        }}
+        previewMasteryEffect={workbench.previewMasteryEffect}
+        onPreviewNode={workbench.edits.handlePreviewNode}
+        onPreviewPath={workbench.edits.handlePreviewNodes}
+        computeNodePower={workbench.computeNodePower}
+        exportActiveTreeUrl={workbench.exportActiveTreeUrl}
+        onImportTreeUrl={workbench.edits.handleImportTreeUrl}
+        compareTreeSpecs={workbench.compareTreeSpecs}
+        timelessFinder={{
+          findTimelessSeeds: workbench.findTimelessSeeds,
+          onApply: workbench.edits.handleApplyTimelessSeed,
+          timelessFinderCatalog: workbench.timelessFinderCatalog,
+        }}
+      />
+      <ClassChangeModal flow={classChange} />
+    </>
   );
 }
 

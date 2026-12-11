@@ -4,7 +4,7 @@
 // Short ternaries keep the click rules flat.
 /* oxlint-disable eslint/no-ternary */
 
-import type { PassiveAttribute, TreeNodeView } from "../../backend/types";
+import type { PassiveAttribute, TreeNodeView } from "../../../backend/types";
 import { useCallback, useMemo, useState } from "react";
 import { useHeldAttribute } from "./attribute-keys";
 

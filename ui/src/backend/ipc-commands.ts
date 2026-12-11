@@ -46,6 +46,7 @@ type PassiveCommands = Pick<
   | "exportActiveTreeUrl"
   | "findTimelessSeeds"
   | "importTreeUrl"
+  | "moveTreeSpec"
   | "previewNodeToggle"
   | "previewNodesAllocation"
   | "rankAnoints"
@@ -56,7 +57,12 @@ type PassiveCommands = Pick<
 
 type TreeChoiceIpcCommands = Pick<
   IpcClient,
-  "previewMasteryEffect" | "setMasteryEffect" | "setTreeJewel" | keyof TreeChoiceCommands
+  | "changeClass"
+  | "previewMasteryEffect"
+  | "setMasteryEffect"
+  | "setSecondaryAscendancy"
+  | "setTreeJewel"
+  | keyof TreeChoiceCommands
 >;
 
 function createPassiveCommands(invoke: Invoke, edit: EditCommand): PassiveCommands {
@@ -81,7 +87,8 @@ function createPassiveCommands(invoke: Invoke, edit: EditCommand): PassiveComman
         await invoke("find_timeless_seeds", { request }),
         "find_timeless_seeds",
       ),
-    importTreeUrl: async (url: string) => edit("import_tree_url", { url }),
+    importTreeUrl: async (url: string, title: string) => edit("import_tree_url", { title, url }),
+    moveTreeSpec: async (from: number, to: number) => edit("move_tree_spec", { from, to }),
     previewNodeToggle: async (nodeId: number, weaponSet: AllocMode) =>
       parseNodeDiffPreview(
         await invoke("preview_node_toggle", { nodeId, weaponSet }),
@@ -122,6 +129,14 @@ function createTreeChoiceCommands(invoke: Invoke, edit: EditCommand): TreeChoice
     );
   }
   return {
+    changeClass: async ({ ascendancyName, className, connect, nodeId }) =>
+      choose({
+        ascendancy_name: ascendancyName,
+        class_name: className,
+        connect,
+        kind: "class",
+        node_id: nodeId,
+      }),
     previewMasteryEffect: async (nodeId, effectId) =>
       preview({ effect_id: effectId, kind: "mastery", node_id: nodeId }),
     previewNodeTattoo: async (nodeId, name) => preview({ kind: "tattoo", name, node_id: nodeId }),
@@ -132,6 +147,8 @@ function createTreeChoiceCommands(invoke: Invoke, edit: EditCommand): TreeChoice
       choose({ attribute, kind: "node_attribute", node_id: nodeId }),
     setNodeTattoo: async (nodeId, name) => choose({ kind: "tattoo", name, node_id: nodeId }),
     setPathAttribute: async (attribute) => choose({ attribute, kind: "path_attribute" }),
+    setSecondaryAscendancy: async (id, nodeId) =>
+      choose({ id, kind: "secondary_ascendancy", node_id: nodeId }),
     setTreeJewel: async (nodeId, itemId) =>
       choose({ item_id: itemId, kind: "jewel", node_id: nodeId }),
   };

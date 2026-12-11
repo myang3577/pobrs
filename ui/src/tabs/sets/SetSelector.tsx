@@ -11,6 +11,7 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
 import type { DuplicateSetInput, NamedSetSummary, SetKind } from "../../backend/types";
+import { ConfirmButton } from "../../shared/ConfirmButton";
 import type { JSX } from "react";
 import { SetRenameForm } from "./SetRenameForm";
 import { useState } from "react";
@@ -27,6 +28,41 @@ interface SetSelectorProps {
   readonly onDuplicate: (input: DuplicateSetInput) => Promise<boolean>;
   readonly onRename: (kind: SetKind, setId: number, title: string) => Promise<boolean>;
   readonly onDelete: (kind: SetKind, setId: number) => Promise<boolean>;
+  /** Moves a set between two 1-based positions. Absent when the order is fixed. */
+  readonly onMove?: ((from: number, to: number) => Promise<boolean>) | undefined;
+  /** Whether a delete asks first. */
+  readonly confirmDelete?: boolean | undefined;
+}
+
+/** The buttons that move the active set one position. */
+function renderMoveButtons(
+  { active, label, sets }: Pick<SetSelectorProps, "active" | "label" | "sets">,
+  onMove: NonNullable<SetSelectorProps["onMove"]>,
+): JSX.Element {
+  return (
+    <>
+      <button
+        type="button"
+        aria-label={`Move ${label} up`}
+        disabled={active <= 1}
+        onClick={() => {
+          void onMove(active, active - 1);
+        }}
+      >
+        ↑
+      </button>
+      <button
+        type="button"
+        aria-label={`Move ${label} down`}
+        disabled={active >= sets.length}
+        onClick={() => {
+          void onMove(active, active + 1);
+        }}
+      >
+        ↓
+      </button>
+    </>
+  );
 }
 
 /** Selector and CRUD bar for tree specs or build sets. Hidden when the build has none. */
@@ -40,6 +76,8 @@ function SetSelector({
   onDuplicate,
   onRename,
   onDelete,
+  onMove,
+  confirmDelete = false,
 }: SetSelectorProps): JSX.Element | undefined {
   const [renaming, setRenaming] = useState(false);
 
@@ -108,16 +146,19 @@ function SetSelector({
           >
             Rename
           </button>
-          <button
-            type="button"
-            aria-label={`Delete ${label}`}
+          {onMove !== undefined && renderMoveButtons({ active, label, sets }, onMove)}
+          <ConfirmButton
+            key={`${active}:${activeTitle}`}
+            label="Delete"
+            ariaLabel={`Delete ${label}`}
+            confirmLabel="Confirm Delete?"
+            confirmAriaLabel={`Confirm delete ${label}`}
+            needsConfirm={confirmDelete}
             disabled={sets.length <= 1}
-            onClick={() => {
+            onConfirm={() => {
               void onDelete(kind, active);
             }}
-          >
-            Delete
-          </button>
+          />
         </div>
       )}
     </div>

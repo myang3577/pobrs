@@ -28,21 +28,22 @@ import {
   withFlags,
 } from "./mock-saved";
 import {
-  copySetSnapshots,
-  createSetMockCommands,
-  createTimelessMockCommands,
-  createTreeToolsMockCommands,
-  syncBuildTreeSpecUsage,
-} from "./mock-build/sets";
-import { createNativeMockCommands, exportOf, importMockBuild } from "./mock-build/native";
-import { previewItemDiff, recalculate } from "./mock-stats";
-import {
+  changeClass,
   removeConfig,
   setCharacterChoices,
   setConfig,
   setCustomModBlocks,
   setHeader,
+  withClassState,
 } from "./mock-edits";
+import {
+  copySetSnapshots,
+  createSetMockCommands,
+  createTimelessMockCommands,
+  syncBuildTreeSpecUsage,
+} from "./mock-build/sets";
+import { createNativeMockCommands, exportOf, importMockBuild } from "./mock-build/native";
+import { previewItemDiff, recalculate } from "./mock-stats";
 import { createItemMockCommands } from "./mock-build/items";
 import { createPassiveMockCommands } from "./mock-build/passive/commands";
 import { createSkillMockCommands } from "./mock-build/skill-commands";
@@ -71,7 +72,9 @@ function requireBuild(state: MockState): BuildView {
 function recalculateNext(current: BuildView, edited: BuildView): BuildView {
   const withInherited = copySetSnapshots(current, edited);
   const baseStats = { ...BASE_STATS, ...GAME_STATS[current.game] };
-  const recalculated = recalculate(withInherited, baseStats, demoTree(current.game));
+  const recalculated = withClassState(
+    recalculate(withInherited, baseStats, demoTree(current.game)),
+  );
   return syncBuildTreeSpecUsage(copySetSnapshots(withInherited, recalculated));
 }
 
@@ -243,7 +246,6 @@ function createMockClient(): IpcClient {
         return state.build;
       },
     }),
-    ...createTreeToolsMockCommands(treeTools),
     ...createTimelessMockCommands(treeTools),
     newBuild: async (game) => startBuild(state, blankBuild(game, state.loaded.has(game))),
     previewEquipItem: async (slot, rawText) =>
@@ -257,6 +259,8 @@ function createMockClient(): IpcClient {
     exportBuild: async () => exportOf(requireBuild(state)),
     removeConfigInput: async (name) => edit((build) => removeConfig(build, name)),
     setBuildHeader: async (input) => edit((build) => setHeader(build, input)),
+    changeClass: async (input) => edit((build) => changeClass(build, input)),
+    setSecondaryAscendancy: async (id) => edit((build) => ({ ...build, secondary_ascendancy: id })),
     setCharacterChoices: async (input) => edit((build) => setCharacterChoices(build, input)),
     setConfigInput: async (name, value) => edit((build) => setConfig(build, name, value)),
     setCustomModBlocks: async (blocks) => edit((build) => setCustomModBlocks(build, blocks)),
