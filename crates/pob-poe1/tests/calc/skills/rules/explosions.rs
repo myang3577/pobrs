@@ -146,3 +146,15 @@ fn equal_sources_add_their_chances_in_the_average() -> TestResult {
     assert_close(out.stat("AverageHit"), 20.0);
     Ok(())
 }
+
+#[test]
+fn a_flask_is_a_source_with_the_modifiers_of_its_effect() -> TestResult {
+    let line = "Enemies you Kill during Effect have a 25% chance to Explode, dealing a tenth of their maximum Life as Damage of a Random Element";
+    let gear = [Gear {
+        slot: "Flask 1",
+        text: item("Granite Flask", &[line]),
+    }];
+    let out = explosion_of_gem(2, 1, (TREE_SOURCE, &gear), false)?;
+    assert_close(out.stat("ExplodeChance"), 25.0);
+    Ok(())
+}

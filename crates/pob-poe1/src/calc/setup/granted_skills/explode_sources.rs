@@ -5,9 +5,11 @@
 use pob_core::build_xml::{BuildDocument, TreeSpec};
 use pob_core::mod_db::{EvalConfig, ModDB, ModStore, ModType};
 
+use pob_data_gen::game_data::GameDataBundle;
 use pob_data_gen::tree::PassiveTreeData;
 
 use super::TREE_SOURCE;
+use crate::calc::buffs::flasks;
 use crate::calc::gear;
 use crate::calc::setup::{equipment_slot_available, tree_allows_third_ring};
 use crate::item::{ItemBases, ParsedItem};
@@ -77,7 +79,7 @@ fn ordered_slots() -> impl Iterator<Item = String> {
 pub(in crate::calc) fn explode_sources(
     db: &ModDB<'_>,
     (doc, spec, tree): (&BuildDocument, &TreeSpec, &PassiveTreeData),
-    options: &ItemBases,
+    (data, options): (&GameDataBundle, &ItemBases),
 ) -> Vec<String> {
     let mut sources = of_passives(db);
     let slots = gear::active_slots(doc);
@@ -92,12 +94,26 @@ pub(in crate::calc) fn explode_sources(
         .filter_map(|id| gear::find_item(doc, id))
     {
         let parsed = ParsedItem::from_raw_item(raw, options);
-        let source = gear::item_source(raw.id, &parsed);
+        let source = item_source(raw.id, &parsed, data);
         if can_explode(&parsed, &source) {
             sources.push(source);
         }
     }
     sources
+}
+
+/// Source of the modifiers of an item. Flasks and tinctures have their own sources.
+fn item_source(raw_id: u32, parsed: &ParsedItem, data: &GameDataBundle) -> String {
+    let base = parsed
+        .base_name
+        .as_deref()
+        .and_then(|name| data.base_by_name(name));
+    match base {
+        Some(base) if base.flask.is_some() || base.tincture.is_some() => {
+            flasks::mod_source(parsed, base.tincture.is_some())
+        }
+        _ => gear::item_source(raw_id, parsed),
+    }
 }
 
 /// Sources of the passives that let enemies explode, without repeats.

@@ -164,6 +164,12 @@ fn is_local_mod(m: &Mod, stats: &[(&str, ModType)]) -> bool {
         && stats.contains(&(m.name.as_str(), m.mod_type))
 }
 
+/// Source of the modifiers of a flask or a tincture.
+pub(in crate::calc) fn mod_source(parsed: &ParsedItem, is_tincture: bool) -> String {
+    let kind = if is_tincture { "Tincture" } else { "Flask" };
+    format!("{kind}:{}", parsed.name)
+}
+
 fn collect_flask(
     db: &mut ModDB<'_>,
     raw: &pob_core::build_xml::RawItem,
@@ -192,11 +198,7 @@ fn collect_flask(
     if kind != FlaskKind::Tincture && !clean_base.is_empty() {
         db.state.set_condition(&format!("Have{clean_base}"), true);
     }
-    let source = if kind == FlaskKind::Tincture {
-        format!("Tincture:{}", parsed.name)
-    } else {
-        format!("Flask:{}", parsed.name)
-    };
+    let source = mod_source(&parsed, kind == FlaskKind::Tincture);
     let quality = f64::from(parsed.quality.unwrap_or(0));
     let mods = gear::item_mods_for(&parsed, &source);
     if let Some(flask) = flask_def

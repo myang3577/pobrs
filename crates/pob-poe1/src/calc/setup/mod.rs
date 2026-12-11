@@ -470,7 +470,7 @@ pub(super) fn build_env<'a>(
         data,
         (enemy_level, constants),
     );
-    let explode_sources = explode_sources(&db, (doc, spec, tree), &options);
+    let explode_sources = explode_sources(&db, (doc, spec, tree), (data, &options));
     let doc = granted_skills::doc_with_groups(doc, (&granted_skills, &explode_sources), own_doc);
     Ok(Env {
         db,
