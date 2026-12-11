@@ -32,12 +32,17 @@ fn eval_group(
     gems: &[(&str, &str)],
     main_active_skill: u32,
 ) -> Result<CalcOutput, String> {
+    // Only a gem of the game data has a game ID. Upstream reads no skill of an unknown one.
     let gems: Vec<String> = gems
         .iter()
         .map(|(id, attributes)| {
-            format!(
-                r#"<Gem nameSpec="{id}" skillId="{id}" gemId="G/{id}" enabled="true" {attributes}/>"#
-            )
+            let gem_id = format!("G/{id}");
+            let gem_id = if gem_defs.iter().any(|def| def["id"] == gem_id) {
+                format!(r#"gemId="{gem_id}""#)
+            } else {
+                String::new()
+            };
+            format!(r#"<Gem nameSpec="{id}" skillId="{id}" {gem_id} enabled="true" {attributes}/>"#)
         })
         .collect();
     let gems = gems.concat();
