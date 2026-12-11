@@ -1,5 +1,4 @@
 poe1/mods/#% less Evasion Rating against Melee Attacks
-poe1/mods/Can't use Chest armour
 poe1/mods/Evasion Rating is Doubled against Projectile Attacks
 poe1/mods/Has no Energy Shield
 poe1/mods/Increases and Reductions to your Evasion Rating also apply to your Spell Damage

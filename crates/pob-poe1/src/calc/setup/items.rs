@@ -8,8 +8,9 @@ use pob_core::mod_db::{ItemInfo, Mod, ModDB, ModList, ModStore, ModTag, ModValue
 use pob_data_gen::game_data::{GameDataBundle, GemDef};
 use pob_data_gen::tree::{PassiveTreeData, TreeClass};
 
-use super::tree_allows_third_ring;
+use super::{node_mods, tree_allows_third_ring};
 use crate::calc::cluster::{SubgraphLinks, class_start_id, path_to_class_start, subgraph_links};
+use crate::calc::config::Config;
 use crate::calc::gear::{self, SlotItem};
 use crate::item::{ItemBases, ItemInfluence, ItemRarity, ParsedItem};
 
@@ -21,15 +22,32 @@ pub(super) fn usable_items(
     tree: &PassiveTreeData,
     data: &GameDataBundle,
     options: &ItemBases,
-    ignore_jewel_limits: bool,
+    config: &Config,
 ) -> Vec<(SlotItem, ParsedItem, Vec<Mod>)> {
     let allow_ring3 = tree_allows_third_ring(tree, spec);
-    let entries = gear::equipped_parsed(doc, spec, options, ignore_jewel_limits)
-        .into_iter()
-        .filter(|(slot, _, _)| allow_ring3 || slot != "Ring 3")
-        .map(|(slot, raw_id, parsed)| gear::process_parsed(&slot, raw_id, parsed, data))
-        .collect();
+    let mut entries: Vec<_> =
+        gear::equipped_parsed(doc, spec, options, config.flag("ignoreJewelLimits"))
+            .into_iter()
+            .filter(|(slot, _, _)| allow_ring3 || slot != "Ring 3")
+            .map(|(slot, raw_id, parsed)| gear::process_parsed(&slot, raw_id, parsed, data))
+            .collect();
+    if !config.flag("ignoreItemDisablers") {
+        let disabled = gear::disabled_slots(&entries, &disabling_mods(tree, spec));
+        entries.retain(|(item, _, _)| !disabled.contains(&item.slot));
+    }
     gear::filter_abyssal(entries)
+}
+
+/// The modifiers of the allocated passives that disable items.
+fn disabling_mods(tree: &PassiveTreeData, spec: &TreeSpec) -> Vec<Mod> {
+    let nodes = spec.nodes.iter().filter_map(|id| tree.node(*id));
+    nodes
+        .filter(|node| node.stats.iter().any(|line| line.starts_with("Can't use ")))
+        .flat_map(|node| {
+            let replaced = spec.overrides.iter().find(|over| over.node_id == node.id);
+            node_mods(node, replaced)
+        })
+        .collect()
 }
 
 fn rarity_name(rarity: ItemRarity) -> String {

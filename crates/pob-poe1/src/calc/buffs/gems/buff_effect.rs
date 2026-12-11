@@ -2,7 +2,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use pob_core::mod_db::{EvalConfig, KeywordFlags, Mod, ModDB, ModStore, ModType};
+use pob_core::mod_db::{EvalConfig, KeywordFlags, Mod, ModDB, ModStore, ModType, ModValue};
 use pob_data_gen::constants::Poe1Constants;
 use pob_data_gen::game_data::SkillDef;
 
@@ -10,7 +10,7 @@ use super::{
     GemEffect, GlobalEffectMeta, add_mine_modifiers, add_stage_modifiers, add_support_level_mods,
     level_stats, skill_keywords, stat_map_entries, support_gem_bonus, type_ids_of,
 };
-use crate::calc::buffs::merge_mods;
+use crate::calc::buffs::{merge_mods, same_mod_params};
 use crate::calc::modlib::{self, modifier, scale_mod_in_place, skill_data_flag, skill_data_num};
 use crate::calc::setup::Env;
 
@@ -34,6 +34,41 @@ fn insert_skill_entries(
             globals.push((m, meta));
         } else {
             skill_db.add_mod(m);
+        }
+    }
+}
+
+/// Adds the `ExtraSkillMod` modifiers that the buff of the skill gives to `globals`. They raise
+/// the equal modifiers of the buff.
+fn add_extra_effects(
+    skill_db: &ModDB<'_>,
+    cfg: &EvalConfig,
+    source: &str,
+    globals: &mut Vec<(Mod, GlobalEffectMeta)>,
+) {
+    for mut m in modlib::extra_skill_mods(skill_db, cfg) {
+        let Some((index, effect_type, effect_name)) = modlib::global_effect(&m) else {
+            continue;
+        };
+        let meta = GlobalEffectMeta {
+            effect_type: effect_type.to_owned(),
+            effect_name: (!effect_name.is_empty()).then(|| effect_name.to_owned()),
+            ..GlobalEffectMeta::default()
+        };
+        m.tags.remove(index);
+        m.source.get_or_insert_with(|| source.to_owned());
+        let equal = globals.iter_mut().find(|(own, own_meta)| {
+            matches!(m.mod_type, ModType::Base | ModType::Inc)
+                && own_meta.effect_type == meta.effect_type
+                && own_meta.effect_name == meta.effect_name
+                && same_mod_params(own, &m)
+        });
+        if let Some((own, _)) = equal
+            && let (Some(a), Some(b)) = (own.value.as_number(), m.value.as_number())
+        {
+            own.value = ModValue::Number(a + b);
+        } else {
+            globals.push((m, meta));
         }
     }
 }
@@ -66,6 +101,7 @@ pub(in crate::calc::buffs) fn build_skill_buff_setup<'a>(
     let active_entries = stat_map_entries(active.skill, &stats, constants, &active_source);
     let mut active_globals = Vec::new();
     insert_skill_entries(&mut skill_db, active_entries, &mut active_globals);
+    add_extra_effects(&skill_db, cfg, &active_source, &mut active_globals);
     modlib::add_extra_skill_mods(&mut skill_db, cfg);
     let active_mine_count =
         add_mine_modifiers(&mut skill_db, effective_types, active.skill_mine_count);

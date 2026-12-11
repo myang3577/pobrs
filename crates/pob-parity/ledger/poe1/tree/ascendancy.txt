@@ -11,8 +11,6 @@ poe1/tree/ascendancy/Inquisitor/Instruments of Justice
 poe1/tree/ascendancy/Inquisitor/Instruments of Virtue
 poe1/tree/ascendancy/Inquisitor/Instruments of Zeal
 poe1/tree/ascendancy/Juggernaut/Undeniable
-poe1/tree/ascendancy/KingInTheMists/Beetle's Price
-poe1/tree/ascendancy/KingInTheMists/Serpent's Price
 poe1/tree/ascendancy/Lycia/Farewell to Flesh
 poe1/tree/ascendancy/Necromancer/Commander of Darkness
 poe1/tree/ascendancy/Occultist/Vile Bastion

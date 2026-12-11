@@ -444,8 +444,7 @@ pub(super) fn build_env<'a>(
     db.state = std::mem::take(&mut cached_db.state);
     db.add_db(&cached_db);
     let options = gear::item_bases(data);
-    let ignore_jewel_limits = config.flag("ignoreJewelLimits");
-    let mut item_entries = usable_items(doc, spec, tree, data, &options, ignore_jewel_limits);
+    let mut item_entries = usable_items(doc, spec, tree, data, &options, &config);
     let node_index = OnceCell::new();
     let granted = cluster::granted_nodes(
         &node_index,

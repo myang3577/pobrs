@@ -1,18 +1,12 @@
-poe1/mods/#% chance to Trigger Level # Animate Weapon on Kill
-poe1/mods/#% chance to Trigger Level # Blood Rage when you Kill an Enemy
 poe1/mods/#% increased Firestorm Duration
 poe1/mods/#% increased Puncture Duration
 poe1/mods/#% increased Viper Strike Duration
-poe1/mods/Blood Rage grants additional #% increased Attack Speed
 poe1/mods/Grants Level # Aspect of Arakaali
 poe1/mods/Grants Level # Blood Sacrament
 poe1/mods/Grants Level # Manifest Dancing Dervishes
-poe1/mods/Grants Level # Purity of Ice
 poe1/mods/Grants Level # Vaal Impurity of Fire
 poe1/mods/Grants Level # Vaal Impurity of Ice
 poe1/mods/Grants Level # Vaal Impurity of Lightning
 poe1/mods/Grants Perfect Agony during effect
-poe1/mods/Righteous Fire grants #% increased Spell Damage
-poe1/mods/Steelskin grants #% additional Physical Damage Reduction
 poe1/mods/Triggers Level # Manifest Dancing Dervishes on Rampage
 poe1/mods/Witch: #% increased Skill Effect Duration

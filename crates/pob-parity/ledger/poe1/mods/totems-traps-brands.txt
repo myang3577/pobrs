@@ -3,5 +3,4 @@ poe1/mods/#% of Damage from Hits is taken from your nearest Totem's Life before 
 poe1/mods/Armageddon Brand Damage Penetrates #% of Branded Enemy's Fire Resistance
 poe1/mods/Enemies take #% increased Damage for each of your Brands Attached to them
 poe1/mods/Increases and Reductions to Cast Speed also Apply to Trap Throwing Speed
-poe1/mods/Smoke Mine grants additional #% increased Movement Speed
 poe1/mods/Storm Brand Damage Penetrates #% of Branded Enemy's Lightning Resistance

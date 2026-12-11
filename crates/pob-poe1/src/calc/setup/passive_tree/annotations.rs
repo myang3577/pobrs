@@ -40,8 +40,8 @@ pub fn passive_tree_annotations(
         return Ok(PassiveTreeAnnotations::default());
     };
     let options = gear::item_bases(data);
-    let ignore_jewel_limits = Config::new(doc.active_config()).flag("ignoreJewelLimits");
-    let items = usable_items(doc, spec, tree, data, &options, ignore_jewel_limits);
+    let config = Config::new(doc.active_config());
+    let items = usable_items(doc, spec, tree, data, &options, &config);
     let class = find_class(tree, spec, doc).ok();
     let anointed_nodes = class.map_or_default(|class| {
         let parsed = items.iter().map(|(_, parsed, _)| parsed);

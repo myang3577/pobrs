@@ -1,9 +1,7 @@
 poe1/uniques/Arakaali's Fang
-poe1/uniques/Balefire
 poe1/uniques/Beltimber Blade
 poe1/uniques/Bloodplay
 poe1/uniques/Cadigan's Authority
-poe1/uniques/Clayshaper
 poe1/uniques/Corona Solaris
 poe1/uniques/Disintegrator
 poe1/uniques/Dreamfeather
@@ -17,11 +15,9 @@ poe1/uniques/Martyr of Innocence
 poe1/uniques/Mortem Morsu
 poe1/uniques/Nuro's Harp
 poe1/uniques/Nycta's Lantern
-poe1/uniques/Oni-Goroshi
 poe1/uniques/Oro's Sacrifice
 poe1/uniques/Piscator's Vigil
 poe1/uniques/Relic of the Pact
-poe1/uniques/Replica Blood Thorn
 poe1/uniques/Replica Oro's Sacrifice
 poe1/uniques/Replica Wings of Entropy
 poe1/uniques/Sanguine Gambol
@@ -32,9 +28,6 @@ poe1/uniques/Taproot
 poe1/uniques/The Consuming Dark
 poe1/uniques/The Dancing Dervish
 poe1/uniques/The Dancing Duo
-poe1/uniques/The Goddess Bound
-poe1/uniques/The Goddess Scorned
-poe1/uniques/The Goddess Unleashed
 poe1/uniques/The Scales of Justice
 poe1/uniques/The Tempest
 poe1/uniques/The Wasp Nest
