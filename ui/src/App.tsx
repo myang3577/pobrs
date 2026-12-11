@@ -4,8 +4,9 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types, unicorn/no-null */
 
-import type { BuildView, Game, IpcClient } from "./backend/types";
+import type { AppStatus, BuildView, Game, IpcClient } from "./backend/types";
 import { TABS, Workspace } from "./Workspace";
+import { hasUnsavedWork, useUnsavedGuard } from "./state/use-unsaved-guard";
 import { useCallback, useState } from "react";
 import { AssetManifestProvider } from "./assets/ui-art/AssetManifestProvider";
 import { DiscardChangesModal } from "./header/modals/DiscardChangesModal";
@@ -14,7 +15,6 @@ import type { JSX } from "react";
 import { Sidebar } from "./sidebar/Sidebar";
 import type { Tab } from "./Workspace";
 import { useBaselineComparison } from "./state/use-baseline-comparison";
-import { useUnsavedGuard } from "./state/use-unsaved-guard";
 import { useWorkbench } from "./state/use-workbench";
 
 interface AppProps {
@@ -41,8 +41,19 @@ function shownStat(tab: Tab, stat: string | undefined): string | undefined {
 const INITIAL_RESET = 0;
 const RESET_STEP = 1;
 
+/**
+ * The tab to open at startup. The passive tree, unless the active game has no game data: then
+ * the Import tab, which loads data and shows why remembered data did not load.
+ */
+function startupTab(status: AppStatus): Tab {
+  if (status.loaded_games.includes(status.active_game)) {
+    return "Tree";
+  }
+  return "Import";
+}
+
 /** The selected tab and the stat whose breakdown the Calcs tab shows. */
-function useWorkspaceTab(): {
+function useWorkspaceTab(status: AppStatus | undefined): {
   readonly tab: Tab;
   readonly setTab: (tab: Tab) => void;
   readonly calcsStat: string | undefined;
@@ -55,7 +66,11 @@ function useWorkspaceTab(): {
   /** Stat that the sidebar marks as open. */
   readonly sidebarStat: string | undefined;
 } {
-  const [tab, setTab] = useState<Tab>("Import");
+  const [selectedTab, setSelectedTab] = useState<Tab>();
+  if (selectedTab === undefined && status !== undefined) {
+    setSelectedTab(startupTab(status));
+  }
+  const tab = selectedTab ?? "Tree";
   const [calcsStat, setCalcsStat] = useState<string>();
   const [calcsTargetReset, setCalcsTargetReset] = useState(INITIAL_RESET);
   const selectCalcsStat = useCallback((stat?: string) => {
@@ -64,10 +79,18 @@ function useWorkspaceTab(): {
   const inspectStat = useCallback((stat: string) => {
     setCalcsStat(stat);
     setCalcsTargetReset((count) => count + RESET_STEP);
-    setTab("Calcs");
+    setSelectedTab("Calcs");
   }, []);
   const sidebarStat = shownStat(tab, calcsStat);
-  return { calcsStat, calcsTargetReset, inspectStat, selectCalcsStat, setTab, sidebarStat, tab };
+  return {
+    calcsStat,
+    calcsTargetReset,
+    inspectStat,
+    selectCalcsStat,
+    setTab: setSelectedTab,
+    sidebarStat,
+    tab,
+  };
 }
 
 function renderTabBar(activeTab: Tab, onSelect: (next: Tab) => void): JSX.Element {
@@ -98,7 +121,7 @@ function App({ client }: AppProps): JSX.Element {
   const comparison = useBaselineComparison(game);
   const guard = useUnsavedGuard(workbench.build?.is_dirty ?? false);
   const { calcsStat, calcsTargetReset, inspectStat, selectCalcsStat, setTab, sidebarStat, tab } =
-    useWorkspaceTab();
+    useWorkspaceTab(workbench.status);
 
   return (
     <AssetManifestProvider
@@ -115,7 +138,12 @@ function App({ client }: AppProps): JSX.Element {
           savedBuilds={workbench.savedBuilds}
           comparison={comparison}
           onSwitchGame={(next) => {
-            void workbench.handleSwitchGame(next);
+            if (next === game) {
+              return;
+            }
+            guard.request(() => {
+              void workbench.handleSwitchGame(next);
+            }, hasUnsavedWork(workbench));
           }}
           onOpenImport={() => {
             setTab("Import");

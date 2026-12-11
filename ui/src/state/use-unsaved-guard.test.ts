@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 
 // Call counts of zero read clearer as literals.
-/* oxlint-disable eslint/no-magic-numbers */
+/* oxlint-disable eslint/max-statements, eslint/no-magic-numbers */
 
-import { act, renderHook } from "@testing-library/react";
+import { POE1_XML, importBuild, openTab, renderApp } from "../testing/test-support";
+import { act, fireEvent, renderHook, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { useUnsavedGuard } from "./use-unsaved-guard";
 
@@ -66,5 +67,79 @@ describe("unsaved changes guard", () => {
     });
 
     expect(action.mock.calls).toStrictEqual([[]]);
+  });
+});
+
+function switchGame(game: "PoE 1" | "PoE 2"): void {
+  const switcher = within(screen.getByRole("group", { name: "Game switcher" }));
+  fireEvent.click(switcher.getByRole("button", { name: game }));
+}
+
+async function findActiveGame(game: "PoE 1" | "PoE 2"): Promise<HTMLElement> {
+  return screen.findByRole("button", { name: game, pressed: true });
+}
+
+async function answerDialog(answer: "Cancel" | "Discard changes"): Promise<void> {
+  const dialog = await screen.findByRole("dialog", { name: "Discard unsaved changes?" });
+  fireEvent.click(within(dialog).getByRole("button", { name: answer }));
+}
+
+function typeInto(label: string, value: string): void {
+  fireEvent.change(screen.getByLabelText(label), { target: { value } });
+}
+
+function textOf(label: string): string {
+  return screen.getByLabelText<HTMLTextAreaElement>(label).value;
+}
+
+describe("game switch guard", () => {
+  it("asks before it replaces an imported build without a saved name", async () => {
+    await renderApp();
+    await importBuild(POE1_XML);
+    switchGame("PoE 2");
+    await answerDialog("Cancel");
+    expect(screen.getByLabelText<HTMLInputElement>("Character level").value).toBe("90");
+
+    fireEvent.click(screen.getByRole("button", { name: "Builds" }));
+    const builds = await screen.findByRole("dialog", { name: "Saved builds" });
+    typeInto("Build name", "Imported");
+    fireEvent.click(within(builds).getByRole("button", { name: "Save" }));
+    await within(builds).findByText("(active)");
+    fireEvent.click(within(builds).getByRole("button", { name: "Close" }));
+    switchGame("PoE 2");
+    await expect(findActiveGame("PoE 2")).resolves.toBeInstanceOf(HTMLElement);
+  });
+
+  it("keeps a notes draft of another tab when the user cancels", async () => {
+    await renderApp();
+    openTab("Notes");
+    typeInto("Build notes", "Draft");
+    openTab("Config");
+    switchGame("PoE 2");
+    await answerDialog("Cancel");
+    openTab("Notes");
+    expect(textOf("Build notes")).toBe("Draft");
+  });
+
+  it("drops a custom modifier draft only when the user confirms", async () => {
+    await renderApp();
+    openTab("Config");
+    typeInto("Custom modifier lines", "+5 to Strength");
+    switchGame("PoE 2");
+    await answerDialog("Discard changes");
+    await findActiveGame("PoE 2");
+    switchGame("PoE 1");
+    await findActiveGame("PoE 1");
+    expect(textOf("Custom modifier lines")).toBe("");
+    expect(screen.queryByText("Unsaved draft")).toBeNull();
+  });
+
+  it("does not ask after a draft is typed back to the saved text", async () => {
+    await renderApp();
+    openTab("Config");
+    typeInto("Custom modifier lines", "+5 to Strength");
+    typeInto("Custom modifier lines", "");
+    switchGame("PoE 2");
+    await expect(findActiveGame("PoE 2")).resolves.toBeInstanceOf(HTMLElement);
   });
 });

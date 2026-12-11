@@ -46,12 +46,14 @@ pub(crate) async fn run_blocking<T: Send + 'static>(
 }
 
 impl DesktopState {
-    /// Creates a new desktop state initialized to Path of Exile 1. Saved builds live in
-    /// `builds_dir`. Settings live in the file `settings_path`.
+    /// Creates a new desktop state initialized to Path of Exile 1 with a clean Level 1 build.
+    /// Saved builds live in `builds_dir`. Settings live in the file `settings_path`.
     #[must_use]
     pub fn new(builds_dir: PathBuf, settings_path: PathBuf) -> Self {
+        let mut session = AppState::new();
+        let _ = session.new_build(Game::Poe1);
         Self {
-            session: Arc::default(),
+            session: Arc::new(Mutex::new(session)),
             item_views: Arc::default(),
             builds: SavedBuildsStore::new(builds_dir),
             settings: SettingsStore::open(settings_path),
@@ -432,8 +434,13 @@ mod tests {
     }
 
     #[test]
-    fn build_view_is_none_without_build() {
-        assert_eq!(test_state().build_view(), Ok(None));
+    fn new_state_starts_with_clean_level_one_poe1_build() -> TestResult {
+        let view = test_state().build_view()?.ok_or("missing build view")?;
+        assert_eq!(view.game, Game::Poe1);
+        assert_eq!(view.class_name.as_deref(), Some("Marauder"));
+        assert_eq!(view.level, 1);
+        assert!(!view.session.is_dirty);
+        Ok(())
     }
 
     #[test]
@@ -520,15 +527,20 @@ mod tests {
     }
 
     #[test]
-    fn edits_need_an_active_build() {
-        let state = test_state();
-        assert!(
-            state
-                .toggle_passive_node(1, 0)
-                .is_err_and(|e| e.contains("no build"))
-        );
-        assert!(state.update_notes(String::new()).is_err());
-        assert!(state.export_build().is_err());
+    fn switch_game_starts_a_blank_build_only_for_the_other_game() -> TestResult {
+        let state = loaded_state()?;
+        state.switch_game(Game::Poe1)?;
+        let same = state.build_view()?.ok_or("missing build view")?;
+        assert_eq!((same.game, same.level), (Game::Poe1, 30));
+
+        let status = state.switch_game(Game::Poe2)?;
+        assert_eq!(status.status.active_game, Game::Poe2);
+        let other = state.build_view()?.ok_or("missing build view")?;
+        assert_eq!(other.game, Game::Poe2);
+        assert_eq!(other.class_name.as_deref(), Some("Warrior"));
+        assert_eq!(other.level, 1);
+        assert!(!other.session.is_dirty);
+        Ok(())
     }
 
     #[test]

@@ -336,3 +336,27 @@ fn empty_first_bundled_candidate_falls_through_to_valid_candidate_per_game() -> 
 
     assert_bundled_only_loaded(&state, &temp)
 }
+
+#[test]
+fn data_load_refreshes_only_the_untouched_startup_build() -> TestResult {
+    let temp = TempDir::new("refresh_blank")?;
+    temp.write_game_data(Game::Poe1, "poe1")?;
+    let blank = temp.state();
+    assert_eq!(
+        blank.build_view()?.ok_or("missing view")?.allocated_nodes,
+        Vec::<u32>::new()
+    );
+    blank.load_game_data(Game::Poe1, &temp.0.join("poe1"))?;
+    let refreshed = blank.build_view()?.ok_or("missing view")?;
+    assert_eq!(refreshed.allocated_nodes, vec![1], "class start from data");
+    assert!(refreshed.evaluated);
+    assert!(!refreshed.session.is_dirty);
+
+    let edited = temp.state();
+    edited.update_notes("keep me".to_owned())?;
+    edited.load_game_data(Game::Poe1, &temp.0.join("poe1"))?;
+    let kept = edited.build_view()?.ok_or("missing view")?;
+    assert_eq!(kept.notes, "keep me");
+    assert!(kept.session.is_dirty);
+    Ok(())
+}

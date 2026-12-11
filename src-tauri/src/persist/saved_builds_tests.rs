@@ -208,10 +208,6 @@ fn export_and_import_build_file_round_trip_without_marking_saved() -> TestResult
 fn compare_saved_build_diffs_against_the_active_build_without_changing_it() -> TestResult {
     let dir = TempDir::new("structural_compare")?;
     let state = DesktopState::new(dir.0.join("builds"), dir.0.join("settings.json"));
-    assert_eq!(
-        state.compare_saved_build("SavedB"),
-        Err(pob_app::AppError::NoActiveBuild.to_string())
-    );
     state.import_build(POE2_BUILD)?;
     state.save_build("SavedPoe2")?;
     state.import_build(BUILD_B)?;

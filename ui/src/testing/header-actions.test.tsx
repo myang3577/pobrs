@@ -98,9 +98,9 @@ describe("header new build", () => {
 });
 
 describe("header export modal", () => {
-  it("disables Export without a build", async () => {
+  it("enables Export for the startup build", async () => {
     await renderApp();
-    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Export" }).disabled).toBe(true);
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Export" }).disabled).toBe(false);
   });
 
   it("shows the share code and the XML", async () => {

@@ -179,7 +179,7 @@ describe("undo and redo with dialogs, checkboxes, and game switches", () => {
     });
   });
 
-  it("keep the history when the game switches, and ignore the active game", async () => {
+  it("start a fresh history when the game switches, and ignore the active game", async () => {
     const client = await renderApp();
     await importBuild(POE1_XML);
     await saveNotes("First");
@@ -189,13 +189,14 @@ describe("undo and redo with dialogs, checkboxes, and game switches", () => {
     expect(switchGame).not.toHaveBeenCalled();
 
     fireEvent.click(screen.getByRole("button", { name: "PoE 2" }));
+    const dialog = await screen.findByRole("dialog", { name: "Discard unsaved changes?" });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Discard changes" }));
     await screen.findByRole("button", { name: "PoE 2", pressed: true });
     const switched = await currentBuild(client);
-    expect(switched.can_undo).toBe(true);
-
-    fireEvent.click(screen.getByRole("button", { name: "PoE 1" }));
-    await screen.findByRole("button", { name: "PoE 1", pressed: true });
-    expect(button("Undo").disabled).toBe(false);
+    expect(switched.can_undo).toBe(false);
+    await vi.waitFor(() => {
+      expect(button("Undo").disabled).toBe(true);
+    });
   });
 
   it("reset the unsaved notes when a new build replaces the build", async () => {

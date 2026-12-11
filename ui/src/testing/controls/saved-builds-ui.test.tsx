@@ -123,12 +123,12 @@ describe("saved builds modal", () => {
     expect(within(dialog).getByText("No saved builds.")).toBeInstanceOf(HTMLElement);
   });
 
-  it("disables Save without a build, and closes with Escape", async () => {
+  it("enables Save for the startup build, and closes with Escape", async () => {
     await renderApp();
     const dialog = await openBuilds();
     fireEvent.change(within(dialog).getByLabelText("Build name"), { target: { value: "x" } });
     expect(within(dialog).getByRole<HTMLButtonElement>("button", { name: "Save" }).disabled).toBe(
-      true,
+      false,
     );
 
     fireEvent.keyDown(document, { key: "Escape" });

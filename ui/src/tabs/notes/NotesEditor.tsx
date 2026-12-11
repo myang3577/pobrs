@@ -19,7 +19,12 @@ interface NotesEditorProps {
 
 /** Text area with a Save button. The parent sets a new `key` when the saved notes change. */
 function NotesEditor({ saved, draftSlot, draftScope, onSave }: NotesEditorProps): JSX.Element {
-  const [draft, setDraft] = useKeptDraft(draftSlot, draftScope, () => saved);
+  const [draft, setDraft] = useKeptDraft({
+    initial: () => saved,
+    isSaved: (next) => next === saved,
+    scope: draftScope,
+    slot: draftSlot,
+  });
   const dirty = draft !== saved;
   return (
     <form
