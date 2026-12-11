@@ -1,4 +1,3 @@
-poe1/mods/#% reduced Duration of Ailments inflicted on you per Fortification
 poe1/mods/Cannot be Chilled while Burning
 poe1/mods/Damage over Time Multiplier for Ailments is equal to Critical Strike Multiplier
 poe1/mods/Drops Burning Ground while moving, dealing # Fire Damage per second for # seconds

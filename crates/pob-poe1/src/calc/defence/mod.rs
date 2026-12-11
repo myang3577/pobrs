@@ -1,11 +1,11 @@
 //! Attributes, life, mana, and the primary defences (`CalcPerform` and `CalcDefence`).
 
+mod attributes;
 mod avoidance;
 mod charges;
 mod derived_keys;
 mod ehp_keys;
 mod hit;
-mod max_hit;
 mod player_misc;
 mod pool_drain;
 
@@ -17,7 +17,7 @@ mod recovery;
 mod resistances;
 mod secondary;
 
-use pob_core::mod_db::{EvalConfig, Mod, ModFlags, ModStore, ModType};
+use pob_core::mod_db::{EvalConfig, ModStore, ModType};
 
 use pob_core::breakdown::StatBreakdown;
 
@@ -29,116 +29,12 @@ use super::setup::Env;
 
 pub(super) use primary::primary_breakdown;
 
-const ATTRIBUTES: [&str; 3] = ["Str", "Dex", "Int"];
-
 fn cfg() -> EvalConfig {
     EvalConfig::default()
 }
 
 fn flag(env: &Env<'_>, name: &str) -> bool {
     env.db.flag(&[name], &cfg())
-}
-
-fn add_bonus(env: &mut Env<'_>, m: Mod, source: &str) {
-    env.db.add_mod(m.with_source(source));
-}
-
-/// Sets the conditions that compare attributes (`CalcPerform.lua:439-448`).
-fn attribute_conditions(env: &mut Env<'_>, out: &Poe1CalcOutput) {
-    let (str, dex, int) = (out.stat("Str"), out.stat("Dex"), out.stat("Int"));
-    let state = &mut env.db.state;
-    for (name, higher) in [
-        ("DexHigherThanInt", dex > int),
-        ("StrHigherThanInt", str > int),
-        ("IntHigherThanDex", int > dex),
-        ("StrHigherThanDex", str > dex),
-        ("IntHigherThanStr", int > str),
-        ("DexHigherThanStr", dex > str),
-        ("StrHighestAttribute", str >= dex && str >= int),
-        ("IntHighestAttribute", int >= str && int >= dex),
-        ("DexHighestAttribute", dex >= str && dex >= int),
-    ] {
-        state.set_condition(name, higher);
-    }
-    let mut sorted = [str, dex, int];
-    sorted.sort_by(f64::total_cmp);
-    state.set_condition(
-        "TwoHighestAttributesEqual",
-        (sorted[1] - sorted[2]).abs() < f64::EPSILON,
-    );
-}
-
-/// Calculates attributes and adds their inherent bonuses (`doActorAttribsConditions`).
-fn attributes(
-    env: &mut Env<'_>,
-    out: &mut Poe1CalcOutput,
-    capture: &mut impl FnMut(DefenceStage<'_>, &Env<'_>),
-) {
-    for name in ATTRIBUTES {
-        capture(DefenceStage::Attribute(name), env);
-        let value = round(modlib::value(&env.db, &cfg(), name)).max(0.0);
-        out.set(name, value);
-        env.db.state.set_stat(name, value);
-    }
-    out.set(
-        "TotalAttr",
-        ATTRIBUTES.iter().map(|name| out.stat(name)).sum(),
-    );
-    // Per-devotion modifiers, such as the Militant Faith aura effect, read the stat early.
-    let devotion = env.db.sum(ModType::Base, &["Devotion"], &cfg());
-    out.set("Devotion", devotion);
-    env.db.state.set_stat("Devotion", devotion);
-    attribute_conditions(env, out);
-    if flag(env, "NoAttributeBonuses") {
-        return;
-    }
-    let (str, dex, int) = (out.stat("Str"), out.stat("Dex"), out.stat("Int"));
-    if !flag(env, "NoStrengthAttributeBonuses") {
-        if !flag(env, "NoStrBonusToLife") {
-            add_bonus(
-                env,
-                Mod::number("Life", ModType::Base, (str / 2.0).floor()),
-                "Strength",
-            );
-        }
-        let melee = (str / 5.0).floor();
-        env.db.state.set_stat("StrDmgBonus", melee);
-        add_bonus(
-            env,
-            Mod::number("PhysicalDamage", ModType::Inc, melee).with_flags(ModFlags::MELEE),
-            "Strength",
-        );
-    }
-    if !flag(env, "NoDexterityAttributeBonuses") {
-        add_bonus(
-            env,
-            Mod::number("Accuracy", ModType::Base, dex * 2.0),
-            "Dexterity",
-        );
-        if !flag(env, "NoDexBonusToEvasion") {
-            add_bonus(
-                env,
-                Mod::number("Evasion", ModType::Inc, (dex / 5.0).floor()),
-                "Dexterity",
-            );
-        }
-    }
-    if !flag(env, "NoIntelligenceAttributeBonuses") {
-        if !flag(env, "NoIntBonusToMana") {
-            add_bonus(
-                env,
-                Mod::number("Mana", ModType::Base, (int / 2.0).floor()),
-                "Intelligence",
-            );
-        }
-        if !flag(env, "NoIntBonusToES") {
-            add_bonus(
-                env,
-                Mod::number("EnergyShield", ModType::Inc, (int / 10.0).floor()),
-                "Intelligence",
-            );
-        }
-    }
 }
 
 /// Sets `LowLifePercentage` and `FullLifePercentage` from their `Base` modifiers
@@ -225,7 +121,7 @@ pub(super) fn calculate_with(
             .set_multiplier("TotemsSummoned", summoned);
     }
     primary::armour_es_to_life(env);
-    attributes(env, out, &mut capture);
+    attributes::calculate(env, out, &mut capture);
     life_and_mana(env, out);
     let groups = gems::enabled_groups(env.doc, env.data, &env.db);
     gems::minion_counts::count_summoned_minions(env, &groups, out);
@@ -275,7 +171,7 @@ pub(super) fn calculate_with(
 /// Calculates the attributes of a minion (`CalcPerform.lua:2036`).
 pub(super) fn minion_attributes(env: &mut Env<'_>, out: &mut Poe1CalcOutput) {
     super::shrines::apply(env);
-    attributes(env, out, &mut |_, _| {});
+    attributes::calculate(env, out, &mut |_, _| {});
 }
 
 /// Maximum life of a minion, whose attributes are known.
@@ -311,8 +207,9 @@ pub(super) fn calculate_minion(env: &mut Env<'_>, with_hit_pool: bool, out: &mut
 
 #[cfg(test)]
 mod tests {
-    use super::{Mod, ModStore, ModType, Poe1CalcOutput, StatBreakdown, calculate_with};
+    use super::{ModStore, ModType, Poe1CalcOutput, StatBreakdown, calculate_with};
     use crate::calc::setup::test_env::empty_inputs;
+    use pob_core::mod_db::Mod;
 
     #[test]
     fn composite_defences_keep_overrides_as_intermediate_inputs()

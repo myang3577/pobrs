@@ -261,6 +261,7 @@ fn actor_env<'e>(env: &'e Env<'_>, db: ModDB<'e>, gear: Vec<SlotItem>) -> Env<'e
         enemy_level: env.enemy_level,
         enemy: env.enemy.clone(),
         class_id: env.class_id,
+        class_attributes: env.class_attributes,
         gear,
         doc: env.doc,
         data: env.data,

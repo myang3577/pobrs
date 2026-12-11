@@ -374,7 +374,11 @@ fn calc_aura_and_reservation(
     }
 }
 
-fn weapon_range_for(skill: &MainSkill<'_>, db: &dyn ModStore, cfg: &EvalConfig) -> f64 {
+pub(in crate::calc::offence) fn weapon_range_for(
+    skill: &MainSkill<'_>,
+    db: &dyn ModStore,
+    cfg: &EvalConfig,
+) -> f64 {
     match skill.weapon.as_ref().and_then(|w| w.range) {
         Some(r) => {
             r + db.sum(ModType::Base, &["MeleeWeaponRange"], cfg)

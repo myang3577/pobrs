@@ -3,7 +3,6 @@ poe1/uniques/Eber's Unification
 poe1/uniques/Echoes of Creation
 poe1/uniques/Eye of Malice
 poe1/uniques/Farrul's Bite
-poe1/uniques/Fractal Thoughts
 poe1/uniques/Heretic's Veil
 poe1/uniques/Honourhome
 poe1/uniques/Scold's Bridle

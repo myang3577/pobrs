@@ -6,4 +6,3 @@ poe1/uniques/Kaom's Spirit
 poe1/uniques/Nightgrip
 poe1/uniques/Oskarm
 poe1/uniques/Replica Allelopathy
-poe1/uniques/The Celestial Brace

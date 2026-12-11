@@ -1,11 +1,15 @@
 //! Evade chance, physical damage reduction, maximum hit taken, and Total EHP (`CalcDefence`).
 
-use pob_core::BreakdownUnit::Percent;
+mod evasion;
+mod max_hit;
+mod ward;
+
+use self::evasion::evade_chances;
+use self::max_hit::max_hit_for_type;
 use pob_core::breakdown::StatBreakdown;
 use pob_core::mod_db::{EvalConfig, ModFlags, ModStore, ModType};
 
 use super::ehp_keys::{self, HitRecord, taken_flat_for, taken_mult_for};
-use super::max_hit::max_hit_for_type;
 use super::pool_drain::{EhpFactors, GainWhenHit, ehp_mitigation_factors, number_of_hits_to_die};
 use super::pools::{
     DAMAGE_TYPES, HitTypeInfo, PoolSpec, armour_reduction_f, build_pools, build_shift_table,
@@ -13,65 +17,13 @@ use super::pools::{
 };
 use super::{cfg, flag};
 use crate::calc::breakdown::defence as breakdown;
-use crate::calc::modlib::{hit_chance, modifier, round};
+use crate::calc::modlib::round;
 use crate::calc::output::Poe1CalcOutput;
 use crate::calc::setup::Env;
 
 /// Share of a hit that Impale stores, and the number of stacks that a later hit uses.
 const IMPALE_STORED_BASE: f64 = 0.1;
 const IMPALE_STACKS: f64 = 5.0;
-
-fn evade_chances(env: &Env<'_>, out: &mut Poe1CalcOutput, mut detail: Option<&mut StatBreakdown>) {
-    let accuracy = env
-        .constants
-        .monster_tables
-        .accuracy
-        .at_level(env.enemy_level);
-    let cfg = cfg();
-    let (evade, melee, projectile) = if flag(env, "CannotEvade")
-        || env.enemy_db.flag(&["CannotBeEvaded"], &cfg)
-    {
-        if let Some(b) = detail {
-            b.add_components(&[("Evasion disabled", 0.0, Percent)]);
-        }
-        (0.0, 0.0, 0.0)
-    } else if flag(env, "AlwaysEvade") {
-        if let Some(b) = detail {
-            b.add_components(&[("Always evade", 100.0, Percent)]);
-        }
-        (100.0, 100.0, 100.0)
-    } else {
-        let flat = env.db.sum(ModType::Base, &["EvadeChance"], &cfg);
-        let max = env.constants.misc.evade_chance_cap;
-        let acc = round(
-            (accuracy + env.enemy_db.sum(ModType::Base, &["Accuracy"], &cfg))
-                * modifier(&env.enemy_db, &cfg, &["Accuracy"]),
-        );
-        let enemy_hit = modifier(&env.enemy_db, &cfg, &["HitChance"]);
-        let base = |evasion| 100.0 - (hit_chance(evasion, acc) - flat) * enemy_hit;
-        let mut chance = |stat: &str, extra: &str| {
-            let evasion = round(out.stat("Evasion") * modifier(&env.db, &cfg, &[stat])).max(0.0);
-            let factor = modifier(&env.db, &cfg, &["EvadeChance", extra]);
-            if extra == "MeleeEvadeChance"
-                && let Some(b) = detail.as_deref_mut()
-            {
-                breakdown::capture_evasion(b, env, (evasion, acc, flat, enemy_hit, factor, max));
-            }
-            (base(evasion) * factor).clamp(0.0, max)
-        };
-        (
-            base(out.stat("Evasion")),
-            chance("MeleeEvasion", "MeleeEvadeChance"),
-            chance("ProjectileEvasion", "ProjectileEvadeChance"),
-        )
-    };
-    out.set("MeleeEvadeChance", melee);
-    out.set("ProjectileEvadeChance", projectile);
-    let split = (melee - projectile).abs() >= f64::EPSILON;
-    out.set_flag("noSplitEvade", !split);
-    out.set("EvadeChance", if split { evade } else { melee });
-    out.set("AverageEvadeChance", (melee + projectile) / 4.0);
-}
 
 fn unlucky_roll(val: f64, worst_of: Option<f64>) -> f64 {
     let Some(worst) = worst_of else {
@@ -195,6 +147,19 @@ fn category_taken_mult(ctx: &HitInput<'_>, kind: &str) -> f64 {
     }
 }
 
+/// Armour that applies to hits of one type.
+fn applied_armour(ctx: &HitInput<'_>, kind: &str, out: &Poe1CalcOutput) -> f64 {
+    if let Some(ward) = ward::armour(ctx.env, kind, out) {
+        return ward;
+    }
+    if flag(ctx.env, &format!("ArmourDoesNotApplyTo{kind}DamageTaken")) {
+        return 0.0;
+    }
+    let name = format!("ArmourAppliesTo{kind}DamageTaken");
+    let percent = ctx.env.db.sum(ModType::Base, &[&name], ctx.cfg).min(100.0);
+    (ctx.armour * percent / 100.0) * (1.0 + ctx.armour_def)
+}
+
 fn incoming_hit_for_type(
     ctx: &HitInput<'_>,
     kind: &str,
@@ -227,25 +192,9 @@ fn incoming_hit_for_type(
     } else {
         ehp_keys::enemy_overwhelm(ctx.env, ctx.cfg, kind)
     };
-    let armour_pct = if flag(ctx.env, &format!("ArmourDoesNotApplyTo{kind}DamageTaken")) {
-        0.0
-    } else {
-        ctx.env
-            .db
-            .sum(
-                ModType::Base,
-                &[&format!("ArmourAppliesTo{kind}DamageTaken")],
-                ctx.cfg,
-            )
-            .min(100.0)
-    };
-    let eff_armour = (ctx.armour * armour_pct / 100.0) * (1.0 + ctx.armour_def);
+    let eff_armour = applied_armour(ctx, kind, out);
     let reduction_mult = |damage: f64| {
-        let armour_reduct = if armour_pct > 0.0 {
-            round(armour_reduction_f(eff_armour, damage)).min(ctx.dr_max)
-        } else {
-            0.0
-        };
+        let armour_reduct = round(armour_reduction_f(eff_armour, damage)).min(ctx.dr_max);
         let total_reduct = (armour_reduct + flat_dr).min(ctx.dr_max);
         1.0 - (total_reduct - overwhelm).clamp(0.0, ctx.dr_max) / 100.0
     };

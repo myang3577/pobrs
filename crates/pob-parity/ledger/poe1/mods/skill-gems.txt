@@ -72,4 +72,3 @@ poe1/mods/Triggers Level # Lightning Aegis when Equipped
 poe1/mods/Triggers Level # Manifest Dancing Dervishes on Rampage
 poe1/mods/Triggers Level # Physical Aegis when Equipped
 poe1/mods/Triggers Level # Summon Arbalists when Equipped
-poe1/mods/Witch: #% increased Skill Effect Duration

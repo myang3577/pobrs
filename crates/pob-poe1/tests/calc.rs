@@ -24,6 +24,7 @@ mod calc {
     }
     mod defence {
         mod ally_pools;
+        mod attributes;
         mod block;
         mod boss_skills;
         mod damage_taken;

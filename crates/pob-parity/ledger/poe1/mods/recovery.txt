@@ -1,5 +1,2 @@
-poe1/mods/#% increased Stun and Block Recovery per Fortification
 poe1/mods/Arcane Surge also grants #% increased Life Regeneration Rate to you
 poe1/mods/Regenerate # Rage per second for every # Life Recovery per second from Regeneration
-poe1/mods/Regenerate #% of Life per second per Fortification
-poe1/mods/Witch: #% of Mana Regenerated per second

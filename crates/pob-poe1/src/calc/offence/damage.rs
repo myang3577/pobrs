@@ -86,6 +86,37 @@ pub(super) fn source_range(
     }
 }
 
+/// Type of damage that all added damage of the skill has, instead of its own type.
+fn added_damage_type(db: &dyn ModStore, cfg: &EvalConfig) -> Option<&'static str> {
+    ["Lightning", "Cold"]
+        .into_iter()
+        .find(|kind| db.flag(&[&format!("AllAddedDamageAs{kind}")], cfg))
+}
+
+/// Added damage of one type (`<Type>Min` or `<Type>Max`).
+fn added_damage(db: &dyn ModStore, cfg: &EvalConfig, kind: &str, suffix: &str) -> f64 {
+    let total = |kind: &str| db.sum(ModType::Base, &[&format!("{kind}{suffix}")], cfg);
+    let Some(target) = added_damage_type(db, cfg) else {
+        return total(kind);
+    };
+    // The added damage of Elemental Hit keeps its type.
+    let kept = |kind: &str| -> f64 {
+        db.tabulate(Some(ModType::Base), &[&format!("{kind}{suffix}")], cfg)
+            .iter()
+            .filter(|entry| {
+                let source = entry.source_mod.source.as_deref();
+                source.is_some_and(|source| source.contains("ElementalHit"))
+            })
+            .filter_map(|entry| entry.value.as_number())
+            .sum()
+    };
+    if kind != target {
+        return kept(kind);
+    }
+    let others = DAMAGE_TYPES.iter().filter(|other| **other != target);
+    total(target) + others.map(|other| total(other) - kept(other)).sum::<f64>()
+}
+
 /// Base damage of the skill source and the added damage, for one type (`<Type>MinBase`).
 pub(super) fn base_range(
     env: &Env<'_>,
@@ -108,7 +139,7 @@ pub(super) fn base_range(
         .unwrap_or(1.0);
     let added_mult = modifier(db, cfg, &[&format!("Added{kind}Damage"), "AddedDamage"]);
     let added = |suffix: &str| {
-        let own = db.sum(ModType::Base, &[&format!("{kind}{suffix}")], cfg);
+        let own = added_damage(db, cfg, kind, suffix);
         let from_enemy = env
             .enemy_db
             .sum(ModType::Base, &[&format!("Self{kind}{suffix}")], cfg);

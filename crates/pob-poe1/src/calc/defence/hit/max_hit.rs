@@ -3,8 +3,8 @@
 use pob_core::BreakdownUnit::{Multiplier, Number, Percent};
 use pob_core::breakdown::StatBreakdown;
 
-use super::pool_drain::pool_overkill;
-use super::pools::{HitTypeInfo, PoolSpec, taken_hit_from_damage};
+use super::super::pool_drain::pool_overkill;
+use super::super::pools::{HitTypeInfo, PoolSpec, taken_hit_from_damage};
 use crate::calc::modlib::round;
 
 const MAX_HIT_SMOOTHING_PASSES: usize = 8;
@@ -136,7 +136,7 @@ pub(super) fn max_hit_for_type(
         if *pct > 0.0 || t.taken_flat != 0.0 {
             let (hit, smooth) = solve_part_max_hit(*pct, t, dr_max);
             if let Some(b) = breakdown.as_deref_mut() {
-                let kind = super::pools::DAMAGE_TYPES[to_idx];
+                let kind = super::super::pools::DAMAGE_TYPES[to_idx];
                 b.add_components(&[
                     (&format!("{kind} hit pool"), t.total_hit_pool, Number),
                     (&format!("Damage taken as {kind}"), *pct, Percent),

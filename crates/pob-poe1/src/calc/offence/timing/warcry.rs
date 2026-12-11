@@ -436,7 +436,7 @@ pub(in super::super) fn exert<'a>(
         mods.push(boost);
     }
     if boosts_area || !mods.is_empty() {
-        area::calculate(skill, db, cfg, out);
+        area::calculate(env, skill, db, cfg, out);
     }
     let damage = exerted_damage_mods(env, skill, db, cfg, out);
     for m in &damage {

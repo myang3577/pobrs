@@ -62,6 +62,8 @@ pub(super) struct Env<'a> {
     pub(super) enemy_level: u32,
     pub(super) enemy: Enemy,
     pub(super) class_id: u32,
+    /// Strength, dexterity, and intelligence of the class.
+    pub(super) class_attributes: [f64; 3],
     pub(super) gear: Vec<SlotItem>,
     pub(super) doc: &'a BuildDocument,
     pub(super) data: &'a GameDataBundle,
@@ -251,6 +253,25 @@ fn add_tree_multipliers(db: &mut ModDB<'_>, tree: &PassiveTreeData, spec: &TreeS
             ModType::Base,
             f64::from(u32::try_from(mastery_types.len()).unwrap_or(u32::MAX)),
         ));
+    }
+}
+
+/// Sets the conditions of the class starts that the allocated nodes connect to.
+fn add_class_start_conditions(db: &mut ModDB<'_>, tree: &PassiveTreeData, spec: &TreeSpec) {
+    for class in &tree.classes {
+        let Some(start) = cluster::class_start_id(tree, class) else {
+            continue;
+        };
+        let connected = spec
+            .nodes
+            .iter()
+            .filter_map(|id| tree.node(*id))
+            .filter(|node| node.kind == NodeKind::Normal)
+            .any(|node| node.out_edges.contains(&start) || node.in_edges.contains(&start));
+        if connected {
+            let condition = format!("ConnectedTo{}Start", class.name);
+            db.state.set_condition(&condition, true);
+        }
     }
 }
 
@@ -459,6 +480,7 @@ pub(super) fn build_env<'a>(
     add_nodes(&mut db, tree, spec, radius, &conquests, data);
     add_masteries(&mut db, tree, spec);
     add_tree_multipliers(&mut db, tree, spec);
+    add_class_start_conditions(&mut db, tree, spec);
     let adorned_inc = adorned_jewel_effect(&item_entries);
     gear::apply_jewel_scaling(&db, &mut item_entries, adorned_inc);
     setup_items::apply_split_personality(&db, tree, spec, class, &mut item_entries);
@@ -487,6 +509,7 @@ pub(super) fn build_env<'a>(
         enemy_level,
         enemy,
         class_id: class.id,
+        class_attributes: [class.base_str, class.base_dex, class.base_int].map(f64::from),
         gear: items,
         doc,
         data,
