@@ -102,7 +102,7 @@ fn capture_accuracy(
         Percent,
     )]);
     if b.stat_key == "HitChance" {
-        b.add_base_entry("BlockChance", env.enemy.block, "Enemy");
+        b.add_entries(&env.enemy_db, ModType::Base, &["BlockChance"], cfg);
         b.add_entries(db, ModType::Base, &["reduceEnemyBlock"], cfg);
         b.add_components(&[(&hand("Enemy block chance"), inputs.enemy_block, Percent)]);
     }

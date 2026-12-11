@@ -27,6 +27,7 @@ use self::pools::{
     PoolInfo, max_hit_for_type, mitigated_hits_to_die, number_of_hits_to_die, pools_info,
 };
 pub(super) use self::recovery::calculate as calculate_recovery;
+use super::config::PINNACLE_LEVEL;
 use super::output::CalcOutput;
 use super::setup::Env;
 
@@ -159,7 +160,11 @@ fn enemy_damages(env: &Env, constants: &Poe2Constants) -> ([f64; TYPE_COUNT], f6
         _ => env.misc.pinnacle_boss_dps_mult,
     };
     let chaos_div = if boss == "Uber" { 4.0 } else { 2.5 };
-    let base = constants.monster_tables.damage.at_level(env.enemy_level);
+    let level = match boss {
+        "Pinnacle" | "Uber" => env.enemy_level.max(PINNACLE_LEVEL),
+        _ => env.enemy_level,
+    };
+    let base = constants.monster_tables.damage.at_level(level);
     let default_ele = (base * 1.5 * dps_mult).round();
     let default_chaos = (default_ele / chaos_div).round();
     let mut damages = [0.0; TYPE_COUNT];

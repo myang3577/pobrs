@@ -45,7 +45,6 @@ pub(super) fn level(config: &Config, character_level: u32, constants: &Poe1Const
 pub(super) struct Enemy {
     pub(super) armour: f64,
     pub(super) evasion: f64,
-    pub(super) block: f64,
     /// Hit damage per type in [`DAMAGE_TYPES`] order.
     damage: [f64; 5],
     /// Enemy critical strike chance in percent before player evasion (`enemyCritChance`).
@@ -168,7 +167,6 @@ impl Enemy {
             evasion: config
                 .input_number("enemyEvasion")
                 .unwrap_or(defaults.evasion),
-            block: config.input_number("enemyBlockChance").unwrap_or(0.0),
             damage: preset.map_or_else(
                 || Self::damage_from(config, &defaults),
                 |p| {

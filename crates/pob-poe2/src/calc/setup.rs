@@ -188,6 +188,7 @@ pub(super) fn build_env(
             .push("class not found in the passive tree".to_owned());
     }
     seed_base(&mut env, class, constants);
+    config::condition_effects::add_effects(&mut env.db);
     tree::apply_tree(&mut env, doc, tree_data, data);
     // The items read the flags of these modifiers.
     config::apply_custom_mods(&mut env);

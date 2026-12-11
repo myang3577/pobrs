@@ -6,6 +6,9 @@ use pob_data_gen::constants::Poe2Constants;
 
 use super::super::setup::Env;
 
+/// Level of a Pinnacle or Uber boss without a config value.
+pub(in crate::calc) const PINNACLE_LEVEL: u32 = 82;
+
 pub(super) fn apply_enemy_config(env: &mut Env, constants: &Poe2Constants) {
     let boss = env
         .config
@@ -18,24 +21,27 @@ pub(super) fn apply_enemy_config(env: &mut Env, constants: &Poe2Constants) {
         clippy::cast_sign_loss,
         reason = "Level clamped."
     )]
-    let enemy_level = match boss.as_str() {
-        "Pinnacle" | "Uber" => env
-            .config
-            .number("enemyLevel")
-            .map_or(82, |n| (n.round() as u32).max(82).min(max_enemy)),
-        _ => env.config.number("enemyLevel").map_or_else(
-            || env.level.min(max_enemy),
-            |n| (n.round() as u32).clamp(1, max_enemy),
-        ),
+    // The tier sets the default level, and a lower level does not lower the defences of the boss
+    // (`ConfigTab:UpdateLevel`).
+    let is_pinnacle = matches!(boss.as_str(), "Pinnacle" | "Uber");
+    let default_level = if is_pinnacle {
+        PINNACLE_LEVEL
+    } else {
+        env.level
+    };
+    let enemy_level = env
+        .config
+        .number("enemyLevel")
+        .filter(|level| *level > 0.0)
+        .map_or(default_level, |level| (level.round() as u32).max(1))
+        .min(max_enemy);
+    let defence_level = if is_pinnacle {
+        enemy_level.max(PINNACLE_LEVEL)
+    } else {
+        enemy_level
     };
     env.enemy_level = enemy_level;
-    seed_enemy_base(env, constants, &boss, enemy_level);
-    // `CalcSetup.lua:103` adds it to every actor database; only the enemy one is read.
-    env.enemy_db.add_mod(
-        Mod::number("HeavyStunBuildup", ModType::More, 50.0)
-            .with_source("Base")
-            .with_tag(ModTag::condition("Dazed")),
-    );
+    seed_enemy_base(env, constants, &boss, (enemy_level, defence_level));
 }
 
 fn seed_boss_presets(env: &mut Env, boss: &str) {
@@ -70,21 +76,16 @@ fn seed_boss_presets(env: &mut Env, boss: &str) {
     }
 }
 
-fn seed_enemy_base(env: &mut Env, constants: &Poe2Constants, boss: &str, enemy_level: u32) {
+fn seed_enemy_base(
+    env: &mut Env,
+    constants: &Poe2Constants,
+    boss: &str,
+    (enemy_level, defence_level): (u32, u32),
+) {
     let acc = constants.monster_tables.accuracy.at_level(enemy_level);
-    env.enemy_db.add_list(&[
-        Mod::number("Accuracy", ModType::Base, acc).with_source("Base"),
-        Mod::number("DamageTaken", ModType::Inc, 10.0)
-            .with_source("Base")
-            .with_tag(ModTag::condition("Intimidated")),
-        Mod::number("DamageTaken", ModType::Inc, 10.0)
-            .with_source("Base")
-            .with_flags(ModFlags::SPELL)
-            .with_tag(ModTag::condition("Unnerved")),
-        Mod::number("Evasion", ModType::Inc, -15.0)
-            .with_source("Base")
-            .with_tag(ModTag::condition("Maimed")),
-    ]);
+    env.enemy_db
+        .add_mod(Mod::number("Accuracy", ModType::Base, acc).with_source("Base"));
+    super::condition_effects::add_effects(&mut env.enemy_db);
     seed_boss_presets(env, boss);
     let default_ele = match boss {
         "Boss" => Some(30.0),
@@ -109,7 +110,7 @@ fn seed_enemy_base(env: &mut Env, constants: &Poe2Constants, boss: &str, enemy_l
         env.enemy_db
             .add_mod(Mod::number("ChaosResist", ModType::Base, val).with_source("EnemyConfig"));
     }
-    seed_enemy_defences(env, constants, boss, enemy_level);
+    seed_enemy_defences(env, constants, boss, defence_level);
 }
 
 fn seed_enemy_defences(env: &mut Env, constants: &Poe2Constants, boss: &str, enemy_level: u32) {

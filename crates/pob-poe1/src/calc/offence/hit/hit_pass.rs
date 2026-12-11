@@ -84,10 +84,14 @@ fn hit(
     };
     let hit_mod = evasion.map_or(1.0, |_| modifier(db, cfg, &["HitChance"]));
     let accuracy_chance = evasion.map_or(100.0, |ev| hit_chance(ev, versus) * hit_mod);
+    let block = env.enemy_db.sum(ModType::Base, &["BlockChance"], cfg);
     let enemy_block =
-        (env.enemy.block.min(100.0) - db.sum(ModType::Base, &["reduceEnemyBlock"], cfg)).max(0.0);
+        (block.min(100.0) - db.sum(ModType::Base, &["reduceEnemyBlock"], cfg)).max(0.0);
     if !skill.is_attack() {
         out.set("enemyBlockChance", enemy_block);
+        if enemy_block > 0.0 {
+            out.set_flag("enemyHasSpellBlock", true);
+        }
     }
     out.set("AccuracyHitChance", accuracy_chance);
     out.set("HitChance", accuracy_chance * (1.0 - enemy_block / 100.0));

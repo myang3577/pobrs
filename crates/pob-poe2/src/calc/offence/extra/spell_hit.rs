@@ -72,8 +72,9 @@ pub(super) fn record_spell_hit_scaling(inp: &ExtraOffenceInput<'_>, out: &mut Ca
             .enemy_db
             .sum(ModType::Inc, &["EnergyShieldRegen"], cfg),
     );
-    out.set(
-        "enemyBlockChance",
-        enemy_block_chance(inp.env, db, cfg, false),
-    );
+    let enemy_block = enemy_block_chance(inp.env, db, cfg, false);
+    out.set("enemyBlockChance", enemy_block);
+    if enemy_block > 0.0 {
+        out.set_flag("enemyHasSpellBlock", true);
+    }
 }

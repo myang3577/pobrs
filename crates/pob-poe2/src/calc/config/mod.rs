@@ -3,6 +3,7 @@
 
 mod charges;
 mod combat_buffs;
+pub(super) mod condition_effects;
 pub(super) mod curses;
 pub(super) mod effects;
 mod enemy;
@@ -20,7 +21,7 @@ use pob_data_gen::constants::Poe2Constants;
 use pob_data_gen::game_data::ConfigMods;
 
 pub(super) use self::charges::calculate as calculate_charges;
-pub(super) use self::enemy::shock_stack_count;
+pub(super) use self::enemy::{PINNACLE_LEVEL, shock_stack_count};
 pub(super) use self::enemy_modifiers::apply_enemy_modifiers;
 pub(super) use self::exposure::{record_config_exposure_effect, record_exposure_effect};
 pub(in crate::calc) use self::view::ConfigView;

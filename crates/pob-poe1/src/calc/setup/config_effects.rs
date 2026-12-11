@@ -7,9 +7,8 @@ use crate::calc::buffs::stat_map::template_mod;
 
 /// Options that the engine calculates: the boss presets set their defaults, or other stages read
 /// the input.
-const CALCULATED_OPTIONS: [&str; 8] = [
+const CALCULATED_OPTIONS: [&str; 7] = [
     "enemyArmour",
-    "enemyBlockChance",
     "enemyChaosResist",
     "enemyColdResist",
     "enemyEvasion",
