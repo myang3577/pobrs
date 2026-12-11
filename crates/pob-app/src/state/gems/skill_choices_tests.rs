@@ -1,0 +1,245 @@
+//! Tests for the choices of skills and minions, and for groups that items and passives grant.
+
+use pob_core::Game;
+use serde_json::json;
+
+use super::*;
+use crate::edit_tests::{doc, state_with};
+use crate::tests::bundle;
+use crate::{CalcsSkillTarget, evaluate_calcs_target};
+
+type TestResult = Result<(), Box<dyn std::error::Error>>;
+
+fn skill(id: &str, name: &str, extra: &serde_json::Value) -> serde_json::Value {
+    let stat_set = |label: &str| {
+        json!({"label": label, "base_effectiveness": null, "incremental_effectiveness": null,
+            "stat_keys": [], "constant_stats": [], "stat_map": {}, "levels": [], "base_flags": []})
+    };
+    let mut skill = json!({
+        "id": id, "name": name, "is_support": false, "cast_time": 1.0, "skill_types": ["Minion"],
+        "require_skill_types": [], "add_skill_types": [], "exclude_skill_types": [],
+        "levels": [], "quality_stats": [], "alt_quality_stats": [],
+        "stat_sets": [stat_set("First"), stat_set("Second")],
+    });
+    for (key, value) in extra.as_object().into_iter().flatten() {
+        skill[key] = value.clone();
+    }
+    skill
+}
+
+fn minion(name: &str, category: Option<&str>) -> serde_json::Value {
+    let monster = category.map(|category| {
+        json!({"category": category, "spawn_locations": ["The Den"],
+            "recommended_spectre": true, "recommended_beast": false, "itemised_corpse": false})
+    });
+    json!({"name": name, "life": 1, "damage": 1, "attack_time": 1, "fire_resist": 0,
+        "cold_resist": 0, "lightning_resist": 0, "chaos_resist": 0, "damage_spread": 0,
+        "base_damage_ignores_attack_speed": false, "hostile": false, "spectre_reservation": 50,
+        "companion": {"fire_resist": 30, "cold_resist": 0, "lightning_resist": 0,
+            "chaos_resist": 0, "reservation": 40},
+        "skill_list": ["Bite", "Roar"], "monster": monster})
+}
+
+const BUILD: &str = r#"<PathOfBuilding2><Build level="80" className="Sorceress" mainSocketGroup="1"/>
+<Tree activeSpec="1"><Spec classId="1" treeVersion="0_5" nodes="1"/></Tree>
+<Items activeItemSet="1"><Item id="7">Rarity: RARE
+Cold Crown
+Iron Crown</Item><ItemSet id="1"><Slot name="Helmet" itemId="7"/></ItemSet><ItemSet id="4" title="Guard"/></Items>
+<Skills activeSkillSet="1"><SkillSet id="1">
+<Skill enabled="true"><Gem nameSpec="Spectre" skillId="SpectrePlayer" level="1"/></Skill>
+<Skill enabled="true"><Gem nameSpec="Wolves" skillId="WolvesPlayer" level="1"/></Skill>
+<Skill enabled="true" slot="Helmet" source="Item:7:Cold Crown"><Gem nameSpec="Wolves" skillId="WolvesPlayer" level="1"/></Skill>
+<Skill enabled="true" slot="Ring 1" source="Item:9:Lost Band"><Gem nameSpec="Wolves" skillId="WolvesPlayer" level="1"/></Skill>
+</SkillSet></Skills></PathOfBuilding2>"#;
+
+fn loaded_state() -> Result<AppState, Box<dyn std::error::Error>> {
+    let mut game = bundle(Game::Poe2)?;
+    game.data = serde_json::from_value(pob_fixtures::complete_game_data(json!({
+        "game": "poe2", "upstream_commit": "test",
+        "skills": [
+            skill("SpectrePlayer", "Spectre: {0}", &json!({})),
+            skill("WolvesPlayer", "Wolves", &json!({"minion_list": ["Wolf", "Bear"]})),
+            skill("Bite", "Bite", &json!({})),
+            skill("Roar", "Roar", &json!({})),
+        ],
+        "minions": {"Wolf": minion("Wolf", None), "Bear": minion("Bear", None),
+            "Ghost": minion("Ghost", Some("Undead")), "Boar": minion("Boar", Some("Beast"))},
+    })))?;
+    let mut state = state_with(BUILD)?;
+    state.load_bundle(game);
+    Ok(state)
+}
+
+fn choices(state: &AppState) -> Result<pob_core::skill_choices::SkillChoices, String> {
+    let output = state
+        .evaluate_active_build()
+        .map_err(|err| err.to_string())?;
+    output
+        .and_then(|out| out.skill_choices)
+        .ok_or_else(|| "no choices".to_owned())
+}
+
+#[test]
+fn minion_choices_follow_the_skill_and_its_gem() -> TestResult {
+    let mut state = loaded_state()?;
+    state.set_main_socket_group(2)?;
+    let all = choices(&state)?;
+    assert_eq!(all.stat_sets, ["First", "Second"]);
+    let minion = all.minion.ok_or("no minion")?;
+    let names: Vec<_> = minion.options.iter().map(|o| o.name.as_str()).collect();
+    assert_eq!(names, ["Wolf", "Bear"]);
+    assert_eq!(minion.selected.as_deref(), Some("Wolf"));
+    assert_eq!(minion.skills, ["Bite", "Roar"]);
+    assert_eq!((minion.skill, minion.stat_set), (1, 1));
+
+    state.update_main_skill_choices(&SkillChoicesUpdate {
+        stat_set: Some(2),
+        minion: Some("Bear".to_owned()),
+        minion_skill: Some(2),
+        minion_stat_set: Some(2),
+        ..SkillChoicesUpdate::default()
+    })?;
+    let all = choices(&state)?;
+    assert_eq!(all.stat_set, 2);
+    let minion = all.minion.ok_or("no minion")?;
+    assert_eq!(minion.selected.as_deref(), Some("Bear"));
+    assert_eq!((minion.skill, minion.stat_set), (2, 2));
+    Ok(())
+}
+
+#[test]
+fn choices_that_do_not_exist_are_errors() -> TestResult {
+    let mut state = loaded_state()?;
+    let invalid = [
+        SkillChoicesUpdate {
+            skill_part: Some(2),
+            ..SkillChoicesUpdate::default()
+        },
+        SkillChoicesUpdate {
+            stat_set: Some(3),
+            ..SkillChoicesUpdate::default()
+        },
+        SkillChoicesUpdate {
+            minion: Some("Nobody".to_owned()),
+            ..SkillChoicesUpdate::default()
+        },
+        SkillChoicesUpdate {
+            minion_item_set: Some(9),
+            ..SkillChoicesUpdate::default()
+        },
+        SkillChoicesUpdate {
+            stages: PatchField::Set(1000),
+            ..SkillChoicesUpdate::default()
+        },
+    ];
+    for update in invalid {
+        assert!(
+            state.update_main_skill_choices(&update).is_err(),
+            "{update:?}"
+        );
+    }
+    assert!(!state.is_dirty());
+    Ok(())
+}
+
+#[test]
+fn a_calcs_target_shows_its_choices_and_leaves_the_build() -> TestResult {
+    let state = loaded_state()?;
+    let build = doc(&state)?.clone();
+    let game = state.bundle(Game::Poe2).ok_or("no bundle")?;
+    let target: CalcsSkillTarget =
+        serde_json::from_value(json!({"group_index": 1, "minion": "Bear", "stages": null}))?;
+    assert_eq!(target.choices.stages, PatchField::Clear);
+    let out = evaluate_calcs_target(&build, game, &target)?;
+    let minion = out.skill_choices.and_then(|all| all.minion);
+    let selected = minion.ok_or("no minion")?.selected;
+    assert_eq!(selected.as_deref(), Some("Bear"));
+    assert_eq!(doc(&state)?, &build);
+    Ok(())
+}
+
+#[test]
+fn libraries_list_monsters_and_feed_the_spectre_choices() -> TestResult {
+    let mut state = loaded_state()?;
+    let ids = |library| -> Vec<String> {
+        let monsters = state.list_monsters(Game::Poe2, library);
+        monsters.into_iter().map(|monster| monster.id).collect()
+    };
+    assert_eq!(ids(MonsterLibrary::Spectres), ["Boar", "Ghost"]);
+    assert_eq!(ids(MonsterLibrary::Beasts), ["Boar"]);
+    let boar = &state.list_monsters(Game::Poe2, MonsterLibrary::Beasts)[0];
+    assert_eq!((boar.fire_resist, boar.reservation), (30.0, Some(40.0)));
+    assert!(!boar.recommended);
+
+    let minion = choices(&state)?.minion.ok_or("no minion")?;
+    assert!(minion.options.is_empty() && minion.selected.is_none());
+    let ghosts = ["Ghost", "Boar", "Ghost"].map(str::to_owned).to_vec();
+    state.set_monster_library(MonsterLibrary::Spectres, ghosts)?;
+    assert_eq!(doc(&state)?.meta.spectres, ["Ghost", "Boar"]);
+    let minion = choices(&state)?.minion.ok_or("no minion")?;
+    assert_eq!(minion.selected.as_deref(), Some("Ghost"));
+    for (library, id) in [
+        (MonsterLibrary::Spectres, "Wolf"),
+        (MonsterLibrary::Beasts, "Ghost"),
+    ] {
+        assert!(
+            state
+                .set_monster_library(library, vec![id.to_owned()])
+                .is_err()
+        );
+    }
+    Ok(())
+}
+
+#[test]
+fn a_group_in_use_by_an_item_cannot_be_deleted_or_changed() -> TestResult {
+    let mut state = loaded_state()?;
+    let build = doc(&state)?.clone();
+    let groups = &build.skill_sets[0].groups;
+    assert_eq!(group_source(&build, None, &groups[0]), None);
+    let source = group_source(&build, None, &groups[2]).ok_or("no source")?;
+    assert_eq!((source.name.as_str(), source.in_use), ("Cold Crown", true));
+    let lost = group_source(&build, None, &groups[3]).ok_or("no source")?;
+    assert!(!lost.in_use);
+
+    assert!(state.remove_skill_group(2).is_err());
+    assert!(state.remove_gem(2, 0).is_err());
+    assert!(state.toggle_gem(2, 0).is_err());
+    let level = GemUpdate {
+        level: Some(3),
+        ..GemUpdate::default()
+    };
+    assert!(state.update_gem(2, 0, level).is_err());
+    assert_eq!(doc(&state)?, &build);
+
+    // The user can use the group, and in PoE 2 can add supports to it.
+    state.set_skill_group_full_dps(2, true)?;
+    state.add_gem(2, &GemPick::named("Wolves"), 1, 0)?;
+    state.remove_gem(2, 1)?;
+    state.remove_skill_group(3)?;
+    Ok(())
+}
+
+#[test]
+fn a_gem_corruption_sets_the_level_change() -> TestResult {
+    let mut state = loaded_state()?;
+    for (corruption, expected) in [
+        (GemCorruption::LevelUp, (true, 1)),
+        (GemCorruption::LevelDown, (true, -1)),
+        (GemCorruption::Corrupted, (true, 0)),
+        (GemCorruption::None, (false, 0)),
+    ] {
+        state.update_gem(
+            0,
+            0,
+            GemUpdate {
+                corruption: Some(corruption),
+                ..GemUpdate::default()
+            },
+        )?;
+        let gem = &doc(&state)?.skill_sets[0].groups[0].gems[0];
+        assert_eq!((gem.corrupted, gem.corrupt_level), expected);
+        assert_eq!(GemCorruption::of(gem), corruption);
+    }
+    Ok(())
+}

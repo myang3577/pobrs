@@ -9,6 +9,7 @@ pub mod mod_db;
 pub mod mod_magnitude;
 pub mod mod_parser;
 pub mod mod_scalability;
+pub mod skill_choices;
 pub mod tree_annotations;
 pub mod tree_url;
 

@@ -29,6 +29,7 @@ pub use pob_core::compare::{
     compare_tree_specs,
 };
 pub use pob_core::item_variant::VariantOption;
+pub use pob_core::skill_choices::{MinionChoices, MinionOption, MinionSource, SkillChoices};
 pub use pob_core::tree_annotations::{
     AnointedNode, JewelRadiusHighlight, PassiveTreeAnnotations, TimelessNodeAnnotation,
 };
@@ -46,23 +47,24 @@ pub use state::{
     AnointRankEntry, AnointRankResult, AnointRankingBatch, AnointRankingSnapshot, AppState,
     AppStatus, ApplyAffixRequest, ApplyTimelessSeedRequest, BaseItemOption, BuildImport,
     ClassChange, ClusterJewelAffixPool, ClusterJewelCatalog, ClusterJewelCraftSpec,
-    ClusterJewelNotableOption, CustomModifierInput, DEFAULT_AFFIX_GROUP_LIMIT, GemCost,
-    GemEffectTooltip, GemOption, GemPaste, GemPick, GemRequirements, GemReservation, GemStatSet,
-    GemStatValue, GemTooltip, GemUpdate, ItemAffixPool, ItemControlsMeta, ItemCraftPatch,
-    ItemCraftState, ItemRankStat, ItemReader, ItemRollableMod, LoadoutSelection,
-    MAX_UNIQUE_RANK_CANDIDATES, NodePowerBatch, NodePowerEntry, NodePowerResult, NodePowerSnapshot,
-    PassiveAttribute, PatchField, PowerStat, RuneOption, RuneSlotOption, SaveSnapshot, SetKind,
-    SkillGroupPaste, SkillGroupUpdate, SupportRankEntry, SupportRankStat, SupportRankingBatch,
-    SupportRankingResult, SupportRankingSnapshot, TaggedModLine, TimelessConquerorOption,
-    TimelessFinderCatalog, TimelessJewelTypeOption, TimelessMatchedNode, TimelessModFilter,
-    TimelessModOption, TimelessSeedApplied, TimelessSeedMatch, TimelessSeedSearchRequest,
-    TimelessSeedSearchResult, TimelessSeedSearchSnapshot, TimelessSocketOption, UniqueItemOption,
-    UniqueRankEntry, UniqueRankingResult, UniqueRankingSnapshot, VariantSlot, accepts_tattoos,
+    ClusterJewelNotableOption, CustomModifierInput, DEFAULT_AFFIX_GROUP_LIMIT, GemCorruption,
+    GemCost, GemEffectTooltip, GemOption, GemPaste, GemPick, GemRequirements, GemReservation,
+    GemStatSet, GemStatValue, GemTooltip, GemUpdate, GroupSource, ItemAffixPool, ItemControlsMeta,
+    ItemCraftPatch, ItemCraftState, ItemRankStat, ItemReader, ItemRollableMod, LoadoutSelection,
+    MAX_UNIQUE_RANK_CANDIDATES, MonsterLibrary, MonsterOption, NodePowerBatch, NodePowerEntry,
+    NodePowerResult, NodePowerSnapshot, PassiveAttribute, PatchField, PowerStat, RuneOption,
+    RuneSlotOption, SaveSnapshot, SetKind, SkillChoicesUpdate, SkillGroupPaste, SkillGroupUpdate,
+    SupportRankEntry, SupportRankStat, SupportRankingBatch, SupportRankingResult,
+    SupportRankingSnapshot, TaggedModLine, TimelessConquerorOption, TimelessFinderCatalog,
+    TimelessJewelTypeOption, TimelessMatchedNode, TimelessModFilter, TimelessModOption,
+    TimelessSeedApplied, TimelessSeedMatch, TimelessSeedSearchRequest, TimelessSeedSearchResult,
+    TimelessSeedSearchSnapshot, TimelessSocketOption, UniqueItemOption, UniqueRankEntry,
+    UniqueRankingResult, UniqueRankingSnapshot, VariantSlot, accepts_tattoos,
     anoint_ranking_workers, compatible_item_slots, gem_is_persistent_buff, gem_is_support,
-    gem_part_count, gem_skill, gem_spec_color, group_active_skill_options, group_active_skills,
-    is_attribute_node, is_jewel_text, item_controls_meta, item_craft_state,
+    gem_part_count, gem_skill, gem_spec_color, group_active_skill_options, group_source,
+    is_attribute_node, is_granted_gem, is_jewel_text, item_controls_meta, item_craft_state,
     item_craft_state_with_data, node_power_workers, node_tattoos, rank_anoints, set_display_title,
-    support_ranking_workers,
+    support_ranking_workers, vaal_gem_skills,
 };
 
 #[cfg(test)]

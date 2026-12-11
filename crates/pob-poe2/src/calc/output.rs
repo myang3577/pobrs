@@ -2,6 +2,7 @@
 
 use std::collections::BTreeMap;
 
+use pob_core::skill_choices::SkillChoices;
 use pob_core::{FullDpsSkillRow, MINION_STAT_PREFIX};
 
 use serde::{Deserialize, Serialize};
@@ -35,6 +36,8 @@ pub struct CalcOutput {
     pub group_spirit_reservations: Vec<GroupSpiritReservation>,
     /// Contributions from skills included in Full DPS.
     pub full_dps_skills: Vec<FullDpsSkillRow>,
+    /// Choices of the main skill, when a gem grants it.
+    pub skill_choices: Option<SkillChoices>,
 }
 
 impl CalcOutput {

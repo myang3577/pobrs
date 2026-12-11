@@ -1,15 +1,26 @@
 //! Skill group and gem view types for the desktop UI.
 
 use pob_app::{
-    GroupSpiritReservation, GroupWeaponSets, gem_is_persistent_buff, gem_is_support,
-    gem_part_count, gem_skill, gem_spec_color, group_active_skill_options,
+    GemCorruption, GroupSource, GroupSpiritReservation, GroupWeaponSets, gem_is_persistent_buff,
+    gem_is_support, gem_part_count, gem_skill, gem_spec_color, group_active_skill_options,
+    group_source, is_granted_gem, vaal_gem_skills,
 };
 use pob_core::Game;
-use pob_core::build_xml::{BuildDocument, GemSpec, SkillGroup};
+use pob_core::build_xml::{BuildDocument, SkillGroup};
 use pob_data_gen::game_data::GameDataBundle;
+use pob_data_gen::tree::PassiveTreeData;
 use serde::Serialize;
 
 use super::active_by_id;
+
+/// A skill of a Vaal gem, which the user can disable.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct VaalSkillView {
+    /// Display name.
+    pub name: String,
+    /// Whether the skill is enabled.
+    pub enabled: bool,
+}
 
 /// A gem in a skill group.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -43,6 +54,12 @@ pub struct GemView {
     /// `None` when the game data is not loaded or no gem matches, for example an item skill.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub color: Option<String>,
+    /// The skills of a Vaal gem. Empty for other gems.
+    pub vaal_skills: Vec<VaalSkillView>,
+    /// Corruption of an active gem (`PoE` 2). `None` for other gems.
+    pub corruption: Option<GemCorruption>,
+    /// Whether an item or a passive grants the gem, so the user cannot change it.
+    pub is_granted: bool,
 }
 
 /// A skill group of the active skill set.
@@ -61,6 +78,8 @@ pub struct SkillGroupView {
     /// Source of a generated group, for example `Item:10:Name`. Item groups cannot have an imbued
     /// support.
     pub source: Option<String>,
+    /// The item or the passive that grants the group. `None` for a group of the user.
+    pub granted_by: Option<GroupSource>,
     /// Socket-group skill count override (`groupCount`).
     pub group_count: Option<u32>,
     /// 1-based index of the main active skill in the group.
@@ -91,7 +110,14 @@ pub struct SkillGroupView {
     pub is_persistent_buff: bool,
 }
 
-fn gem_view(gem: &GemSpec, data: Option<&GameDataBundle>) -> GemView {
+fn gem_view(
+    game: Game,
+    (group, index): (&SkillGroup, usize),
+    data: Option<&GameDataBundle>,
+) -> GemView {
+    let gem = &group.gems[index];
+    let is_support = gem_is_support(data, gem);
+    let is_granted = is_granted_gem(game, group, index);
     GemView {
         name_spec: gem.name_spec.clone(),
         level: gem.level,
@@ -102,7 +128,15 @@ fn gem_view(gem: &GemSpec, data: Option<&GameDataBundle>) -> GemView {
         part_count: data.map_or(0, |data| gem_part_count(data, gem)),
         skill_mine_count: gem.skill_mine_count,
         skill_stage_count: gem.skill_stage_count,
-        is_support: gem_is_support(data, gem),
+        is_support,
+        vaal_skills: data
+            .map_or_else(Vec::new, |data| vaal_gem_skills(data, gem))
+            .into_iter()
+            .map(|(name, enabled)| VaalSkillView { name, enabled })
+            .collect(),
+        corruption: (game == Game::Poe2 && !is_support && !is_granted)
+            .then(|| GemCorruption::of(gem)),
+        is_granted,
         skill_id: data
             .and_then(|data| gem_skill(data, gem))
             .map(|skill| skill.id.clone()),
@@ -113,12 +147,13 @@ fn gem_view(gem: &GemSpec, data: Option<&GameDataBundle>) -> GemView {
 }
 
 fn skill_group_view(
-    game: Game,
+    doc: &BuildDocument,
     group: &SkillGroup,
-    data: Option<&GameDataBundle>,
+    (data, tree): (Option<&GameDataBundle>, Option<&PassiveTreeData>),
     spirit: Option<&GroupSpiritReservation>,
     weapon_sets: Option<GroupWeaponSets>,
 ) -> SkillGroupView {
+    let game = doc.game;
     let (spirit_reserved_flat, spirit_reserved_percent, spirit_reservation_active) =
         if game == Game::Poe2 {
             spirit.map_or((None, None, None), |entry| {
@@ -139,12 +174,15 @@ fn skill_group_view(
         label: group.label.clone(),
         imbued_support: group.imbued_support.clone(),
         source: group.source.clone(),
+        granted_by: group_source(doc, tree, group),
         group_count: group.group_count,
         main_active_skill: group.main_active_skill,
         active_skills: options.iter().map(|opt| opt.name.clone()).collect(),
         active_skill_gems: options.iter().map(|opt| opt.gem_index).collect(),
         active_skill_part_counts: options.iter().map(|opt| opt.part_count).collect(),
-        gems: group.gems.iter().map(|gem| gem_view(gem, data)).collect(),
+        gems: (0..group.gems.len())
+            .map(|index| gem_view(game, (group, index), data))
+            .collect(),
         spirit_reserved_flat,
         spirit_reserved_percent,
         spirit_reservation_active,
@@ -161,7 +199,7 @@ fn skill_group_view(
 /// Builds the skill group views of the active skill set, aligned with `PoE` 2 Spirit reservations.
 pub(super) fn skills_view(
     doc: &BuildDocument,
-    data: Option<&GameDataBundle>,
+    data: (Option<&GameDataBundle>, Option<&PassiveTreeData>),
     spirit: Option<&[GroupSpiritReservation]>,
     weapon_sets: Option<&[GroupWeaponSets]>,
 ) -> Vec<SkillGroupView> {
@@ -172,7 +210,7 @@ pub(super) fn skills_view(
             .map(|(index, group)| {
                 let row = spirit.and_then(|rows| rows.iter().find(|r| r.group_index == index));
                 let sets = weapon_sets.and_then(|rows| rows.get(index).copied());
-                skill_group_view(doc.game, group, data, row, sets)
+                skill_group_view(doc, group, data, row, sets)
             })
             .collect()
     })

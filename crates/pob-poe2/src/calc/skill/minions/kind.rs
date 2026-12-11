@@ -38,7 +38,7 @@ pub(in crate::calc) enum Origin {
 }
 
 impl Origin {
-    fn of(skill: &SkillDef) -> Self {
+    pub(in crate::calc) fn of(skill: &SkillDef) -> Self {
         if skill.name.starts_with("Spectre:") {
             Self::Spectre
         } else if skill.name.starts_with("Companion:") {
@@ -62,6 +62,24 @@ pub(in crate::calc) struct MinionKind<'a> {
     pub origin: Origin,
 }
 
+/// The minion types that `skill` can summon.
+pub(in crate::calc) fn minion_kinds<'a>(
+    env: &Env,
+    skill: &SkillDef,
+    data: &'a GameDataBundle,
+) -> Vec<MinionKind<'a>> {
+    let origin = Origin::of(skill);
+    let ids = match origin {
+        Origin::Summoned => &skill.minion_list,
+        Origin::Spectre => &env.raised_minions.spectres,
+        Origin::Beast => &env.raised_minions.beasts,
+    };
+    ids.iter()
+        .filter_map(|id| data.minions.get_key_value(id.as_str()))
+        .map(|(id, def)| MinionKind { id, def, origin })
+        .collect()
+}
+
 /// The minion type that `skill` summons. `choice` selects one, or else the first type counts.
 pub(in crate::calc) fn minion_kind<'a>(
     env: &Env,
@@ -69,16 +87,7 @@ pub(in crate::calc) fn minion_kind<'a>(
     choice: Option<&MinionChoice>,
     data: &'a GameDataBundle,
 ) -> Option<MinionKind<'a>> {
-    let origin = Origin::of(skill);
-    let ids = match origin {
-        Origin::Summoned => &skill.minion_list,
-        Origin::Spectre => &env.raised_minions.spectres,
-        Origin::Beast => &env.raised_minions.beasts,
-    };
-    let mut kinds = ids
-        .iter()
-        .filter_map(|id| data.minions.get_key_value(id.as_str()))
-        .map(|(id, def)| MinionKind { id, def, origin });
+    let mut kinds = minion_kinds(env, skill, data).into_iter();
     let first = kinds.next()?;
     let chosen = choice.and_then(|choice| choice.minion.as_deref());
     if chosen == Some(first.id) {
@@ -91,18 +100,18 @@ pub(in crate::calc) fn minion_kind<'a>(
 #[derive(Debug, Clone, Copy)]
 pub(in crate::calc) struct MinionSkill<'a> {
     pub skill: &'a SkillDef,
+    /// Index of the skill in the skills of the minion.
+    pub index: usize,
     pub stat_set_index: usize,
 }
 
-/// The skill that a minion of `kind` uses. `setup` belongs to `summon`, the skill that summons the
-/// minion, and can give the minion more skills.
-pub(super) fn minion_skill<'a>(
+/// The skills of a minion of `kind`. `setup` belongs to the skill that summons the minion, and can
+/// give the minion more skills.
+pub(in crate::calc) fn minion_skills<'a>(
     kind: &MinionKind<'_>,
-    summon: &SkillDef,
     setup: &SkillSetup,
-    choice: Option<&MinionChoice>,
     data: &'a GameDataBundle,
-) -> Option<MinionSkill<'a>> {
+) -> Vec<&'a SkillDef> {
     let mut skills: Vec<&SkillDef> = kind
         .def
         .skill_list
@@ -111,9 +120,22 @@ pub(super) fn minion_skill<'a>(
         .filter_map(|id| data.skill_by_id(id))
         .collect();
     if skills.is_empty() {
-        skills.push(data.skill_by_id(FALLBACK_SKILL)?);
+        skills.extend(data.skill_by_id(FALLBACK_SKILL));
     }
-    let last = skills.len() - 1;
+    skills
+}
+
+/// The skill that a minion of `kind` uses. `setup` belongs to `summon`, the skill that summons the
+/// minion.
+pub(in crate::calc) fn minion_skill<'a>(
+    kind: &MinionKind<'_>,
+    summon: &SkillDef,
+    setup: &SkillSetup,
+    choice: Option<&MinionChoice>,
+    data: &'a GameDataBundle,
+) -> Option<MinionSkill<'a>> {
+    let skills = minion_skills(kind, setup, data);
+    let last = skills.len().checked_sub(1)?;
     let number = choice.and_then(|choice| choice.skill).unwrap_or(1).max(1);
     let index = usize::try_from(number - 1).map_or(last, |index| index.min(last));
     let skill = skills[index];
@@ -124,6 +146,7 @@ pub(super) fn minion_skill<'a>(
         .filter(|set| *set < skill.stat_sets.len());
     Some(MinionSkill {
         skill,
+        index,
         stat_set_index: stat_set.unwrap_or(0),
     })
 }

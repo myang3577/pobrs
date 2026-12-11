@@ -3,14 +3,19 @@
 //! Each delta matches adding the gem with the same level and quality to the group while the
 //! group is the enabled main socket group.
 
+mod cache;
+#[cfg(test)]
+mod tests;
+
 use std::sync::Arc;
 
 use pob_core::Game;
 use pob_core::build_xml::{BuildDocument, GemSpec};
-use pob_data_gen::game_data::{GameDataBundle, GemDef};
+use pob_data_gen::game_data::{GameDataBundle, GemDef, GemListing};
 use serde::{Deserialize, Serialize};
 
-use super::{GemOption, MAX_FORM_LEVEL};
+pub(in crate::state) use self::cache::SupportRankingCache;
+use super::{MAX_FORM_LEVEL, gem_color};
 use crate::evaluate::{available_workers, evaluate_parallel};
 use crate::state::edit::{active_skill_set_ref, not_found, skill_group_mut};
 use crate::{AppError, AppState, GameBundle, UnifiedCalcOutput, evaluate_build};
@@ -321,6 +326,7 @@ impl SupportRankingSnapshot {
                 data.gems
                     .iter()
                     .find(|gem| gem.is_support && gem.granted_effect_id == *id)
+                    .filter(|gem| gem.listing == GemListing::Listed)
             })
             .map(|gem| Candidate {
                 gem,
@@ -460,15 +466,15 @@ impl SupportRankingSnapshot {
 }
 
 fn entry(candidate: &Candidate<'_>, delta: f64, relative_delta: f64) -> SupportRankEntry {
-    let option = GemOption::from_def(candidate.gem);
+    let gem = candidate.gem;
     SupportRankEntry {
-        gem_id: option.gem_id,
-        skill_id: option.skill_id,
-        name: option.name,
-        color: option.color,
+        gem_id: gem.id.clone(),
+        skill_id: gem.granted_effect_id.clone(),
+        name: gem.name.clone(),
+        color: gem_color(gem).to_owned(),
         level: candidate.spec.level.unwrap_or(1),
         quality: candidate.spec.quality.unwrap_or(0),
-        tags: option.tags,
+        tags: gem.tags.clone(),
         delta,
         relative_delta,
     }

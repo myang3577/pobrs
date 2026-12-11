@@ -6,6 +6,18 @@ use serde::{Deserialize, Serialize};
 
 use crate::constants::{SkillStatMapping, StatModTemplate};
 
+/// Gem lists that offer a gem.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum GemListing {
+    /// Every gem list.
+    Listed,
+    /// The list of imbued supports only (`PoE` 1).
+    Imbued,
+    /// No list: a legacy gem, or a gem that only items or the passive tree grant.
+    Hidden,
+}
+
 /// A gem that grants one or two skills.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct GemDef {
@@ -36,6 +48,8 @@ pub struct GemDef {
     pub natural_max_level: u32,
     /// True for support gems.
     pub is_support: bool,
+    /// Gem lists that offer the gem.
+    pub listing: GemListing,
 }
 
 /// Per-level skill data that does not depend on the stat set.

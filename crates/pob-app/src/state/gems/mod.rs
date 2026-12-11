@@ -1,28 +1,34 @@
 //! Gem list, skill/gem calculation edits, and support gem ranking.
 
+mod choices;
 mod edits;
 #[cfg(test)]
 pub(in crate::state) mod edits_tests;
 mod groups;
 #[cfg(test)]
 mod groups_tests;
-mod support_ranking;
-mod support_ranking_cache;
+mod monsters;
+mod ranking;
 #[cfg(test)]
-mod support_ranking_tests;
+mod skill_choices_tests;
+mod source_groups;
 #[cfg(test)]
 mod tests;
 mod tooltip;
 #[cfg(test)]
 mod tooltip_tests;
 
-pub use edits::{GemUpdate, PatchField, SkillGroupUpdate};
+pub use choices::SkillChoicesUpdate;
+pub(crate) use choices::{main_group_index, update_skill_choices};
+pub use edits::{GemCorruption, GemUpdate, PatchField, SkillGroupUpdate};
 pub use groups::{GemPaste, SkillGroupPaste};
-pub use support_ranking::{
+pub use monsters::{MonsterLibrary, MonsterOption};
+pub(super) use ranking::SupportRankingCache;
+pub use ranking::{
     SupportRankEntry, SupportRankStat, SupportRankingBatch, SupportRankingResult,
     SupportRankingSnapshot, support_ranking_workers,
 };
-pub(super) use support_ranking_cache::SupportRankingCache;
+pub use source_groups::{GroupSource, group_source, is_granted_gem};
 pub use tooltip::{
     GemCost, GemEffectTooltip, GemRequirements, GemReservation, GemStatSet, GemStatValue,
     GemTooltip,
@@ -30,7 +36,7 @@ pub use tooltip::{
 
 use pob_core::Game;
 use pob_core::build_xml::{GemSpec, SkillGroup};
-use pob_data_gen::game_data::{GameDataBundle, GemDef, SkillDef};
+use pob_data_gen::game_data::{GameDataBundle, GemDef, GemListing, SkillDef};
 use serde::{Deserialize, Serialize};
 
 use super::AppState;
@@ -60,6 +66,10 @@ pub struct GemOption {
     pub default_level: u32,
     /// Sorted gem tags.
     pub tags: Vec<String>,
+    /// Whether the gem can be a gem of a skill group.
+    pub can_socket: bool,
+    /// Whether the gem can be the imbued support of a skill group (`PoE` 1).
+    pub can_imbue: bool,
 }
 
 /// The gem that the user picked, by name and optional ids.
@@ -137,8 +147,14 @@ pub fn gem_spec_color(data: &GameDataBundle, gem: &GemSpec) -> Option<&'static s
 }
 
 impl GemOption {
-    fn from_def(def: &GemDef) -> Self {
-        Self {
+    /// The option of a gem. `None` for a gem that no gem list offers.
+    fn new(data: &GameDataBundle, def: &GemDef) -> Option<Self> {
+        let second = def.secondary_granted_effect_id.as_deref();
+        let grants_skill = second
+            .and_then(|id| data.skill_by_id(id))
+            .is_some_and(|skill| !skill.is_support);
+        let is_exceptional = def.tags.iter().any(|tag| tag == "exceptional");
+        (def.listing != GemListing::Hidden).then(|| Self {
             name: def.name.clone(),
             gem_id: def.id.clone(),
             skill_id: def.granted_effect_id.clone(),
@@ -146,7 +162,12 @@ impl GemOption {
             color: gem_color(def).to_owned(),
             default_level: def.natural_max_level.clamp(1, MAX_FORM_LEVEL),
             tags: def.tags.clone(),
-        }
+            can_socket: def.listing == GemListing::Listed,
+            can_imbue: data.game == Game::Poe1
+                && def.is_support
+                && !is_exceptional
+                && !grants_skill,
+        })
     }
 }
 
@@ -172,6 +193,32 @@ pub fn gem_skill<'a>(data: &'a GameDataBundle, gem: &GemSpec) -> Option<&'a Skil
 #[must_use]
 pub fn gem_part_count(data: &GameDataBundle, gem: &GemSpec) -> u32 {
     gem_skill(data, gem).map_or(0, SkillDef::part_count)
+}
+
+/// The active skills that a Vaal gem grants, as the name of each and whether it is enabled. Empty
+/// for other gems.
+#[must_use]
+pub fn vaal_gem_skills(data: &GameDataBundle, gem: &GemSpec) -> Vec<(String, bool)> {
+    let pick = GemPick {
+        name: &gem.name_spec,
+        gem_id: gem.gem_id.as_deref(),
+        skill_id: gem.skill_id.as_deref(),
+    };
+    let Some(def) = picked_gem(data, &pick).filter(|def| def.tags.iter().any(|tag| tag == "vaal"))
+    else {
+        return Vec::new();
+    };
+    let secondary = def.secondary_granted_effect_id.as_ref();
+    [
+        (Some(&def.granted_effect_id), gem.enable_global1),
+        (secondary, gem.enable_global2),
+    ]
+    .into_iter()
+    .filter_map(|(id, enabled)| {
+        let skill = data.skill_by_id(id?)?;
+        (!skill.is_support).then(|| (skill.name.clone(), enabled))
+    })
+    .collect()
 }
 
 /// Whether `gem` is a support gem. Resolves through `data` when loaded (by `skill_id`, `gem_id`,
@@ -246,29 +293,6 @@ pub fn gem_is_persistent_buff(data: &GameDataBundle, gem: &GemSpec) -> bool {
         .any(skill_is_persistent_buff)
 }
 
-/// Returns the display names of the enabled active skills in `group`, in the exact order that the
-/// `game` calculation indexes with `group.main_active_skill`.
-///
-/// When `data` is `None`, falls back to enabled gems whose `name_spec` does not end with
-/// `" Support"`.
-#[must_use]
-pub fn group_active_skills(
-    game: Game,
-    data: Option<&GameDataBundle>,
-    group: &SkillGroup,
-) -> Vec<String> {
-    match (game, data) {
-        (Game::Poe1, Some(data)) => pob_poe1::calc::group_active_skill_names(data, group),
-        (Game::Poe2, Some(data)) => pob_poe2::calc::group_active_skill_names(data, group),
-        (_, None) => group
-            .gems
-            .iter()
-            .filter(|gem| gem.enabled && !gem.name_spec.ends_with(" Support"))
-            .map(|gem| gem.name_spec.clone())
-            .collect(),
-    }
-}
-
 /// One enabled active skill in a socket group, with its granting gem index and own part count.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ActiveSkillOption {
@@ -276,46 +300,25 @@ pub struct ActiveSkillOption {
     pub name: String,
     /// Index in `group.gems` of the gem that grants this active skill.
     pub gem_index: usize,
+    /// Granted effect ID of this active skill. `None` when unloaded.
+    pub skill_id: Option<String>,
     /// Number of parts of this specific granted skill. Zero when single-part or unloaded.
     pub part_count: u32,
 }
 
-fn poe2_active_skill_options(data: &GameDataBundle, group: &SkillGroup) -> Vec<ActiveSkillOption> {
-    let mut single = group.clone();
-    let mut options = Vec::new();
-    for (gem_index, gem) in group.gems.iter().enumerate() {
-        single.gems = vec![gem.clone()];
-        let part_count = gem_part_count(data, gem);
-        for name in pob_poe2::calc::group_active_skill_names(data, &single) {
-            options.push(ActiveSkillOption {
-                name,
-                gem_index,
-                part_count,
-            });
-        }
-    }
-    options
-}
-
 /// Returns the enabled active skills of `group` with their granting gem index and own part count,
 /// in `group.main_active_skill` index order.
+///
+/// When `data` is `None`, falls back to enabled gems whose `name_spec` does not end with
+/// `" Support"`.
 #[must_use]
 pub fn group_active_skill_options(
     game: Game,
     data: Option<&GameDataBundle>,
     group: &SkillGroup,
 ) -> Vec<ActiveSkillOption> {
-    match (game, data) {
-        (Game::Poe1, Some(data)) => pob_poe1::calc::group_active_skill_entries(data, group)
-            .into_iter()
-            .map(|(gem_index, name, part_count)| ActiveSkillOption {
-                name,
-                gem_index,
-                part_count,
-            })
-            .collect(),
-        (Game::Poe2, Some(data)) => poe2_active_skill_options(data, group),
-        (_, None) => group
+    let Some(data) = data else {
+        return group
             .gems
             .iter()
             .enumerate()
@@ -323,23 +326,43 @@ pub fn group_active_skill_options(
             .map(|(gem_index, gem)| ActiveSkillOption {
                 name: gem.name_spec.clone(),
                 gem_index,
+                skill_id: None,
                 part_count: 0,
             })
-            .collect(),
-    }
+            .collect();
+    };
+    let entries = match game {
+        Game::Poe1 => pob_poe1::calc::group_active_skill_entries(data, group),
+        Game::Poe2 => pob_poe2::calc::group_active_skill_entries(data, group),
+    };
+    entries
+        .into_iter()
+        .map(|(gem_index, skill)| ActiveSkillOption {
+            name: if skill.name.is_empty() {
+                group.gems[gem_index].name_spec.clone()
+            } else {
+                skill.name.clone()
+            },
+            gem_index,
+            skill_id: Some(skill.id.clone()),
+            part_count: skill.part_count(),
+        })
+        .collect()
 }
 
 impl AppState {
-    /// Lists the gems of a game, sorted by name, then active before support, then skill id.
-    /// Gems with the same name and kind appear once. The list is empty when no data of the game
-    /// is loaded.
+    /// Lists the gems of a game that its gem lists offer, sorted by name, then active before
+    /// support, then skill id. Gems with the same name and kind appear once. The list is empty
+    /// when no data of the game is loaded.
     #[must_use]
     pub fn list_gems(&self, game: Game) -> Vec<GemOption> {
         let Some(bundle) = self.bundle(game) else {
             return Vec::new();
         };
-        let mut options: Vec<GemOption> =
-            bundle.data.gems.iter().map(GemOption::from_def).collect();
+        let gems = bundle.data.gems.iter();
+        let mut options: Vec<GemOption> = gems
+            .filter_map(|def| GemOption::new(&bundle.data, def))
+            .collect();
         options.sort_by(|a, b| {
             (&a.name, a.is_support, &a.skill_id).cmp(&(&b.name, b.is_support, &b.skill_id))
         });

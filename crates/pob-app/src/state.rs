@@ -32,12 +32,15 @@ pub use base_items::{BaseItemOption, RuneOption, RuneSlotOption, UniqueItemOptio
 pub use config::CustomModifierInput;
 use gems::SupportRankingCache;
 pub use gems::{
-    ActiveSkillOption, GemCost, GemEffectTooltip, GemOption, GemPaste, GemPick, GemRequirements,
-    GemReservation, GemStatSet, GemStatValue, GemTooltip, GemUpdate, PatchField, SkillGroupPaste,
+    ActiveSkillOption, GemCorruption, GemCost, GemEffectTooltip, GemOption, GemPaste, GemPick,
+    GemRequirements, GemReservation, GemStatSet, GemStatValue, GemTooltip, GemUpdate, GroupSource,
+    MonsterLibrary, MonsterOption, PatchField, SkillChoicesUpdate, SkillGroupPaste,
     SkillGroupUpdate, SupportRankEntry, SupportRankStat, SupportRankingBatch, SupportRankingResult,
     SupportRankingSnapshot, gem_is_persistent_buff, gem_is_support, gem_part_count, gem_skill,
-    gem_spec_color, group_active_skill_options, group_active_skills, support_ranking_workers,
+    gem_spec_color, group_active_skill_options, group_source, is_granted_gem,
+    support_ranking_workers, vaal_gem_skills,
 };
+pub(crate) use gems::{main_group_index, update_skill_choices};
 use history::History;
 pub(crate) use items::active_item_set_ref;
 pub use items::{

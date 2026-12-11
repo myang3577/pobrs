@@ -1,6 +1,6 @@
 //! Tests for the desktop stat breakdown command and `BuildView.supported_breakdown_stats`.
 
-use pob_app::CalcsSkillTarget;
+use pob_app::{CalcsSkillTarget, SkillChoicesUpdate};
 use pob_core::Game;
 use serde_json::json;
 
@@ -9,13 +9,6 @@ use crate::gems::tests::{ranking_gem, skill, spell_state};
 use crate::tests::{loaded_state, test_bundle_internal, test_state};
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
-
-/// Target that keeps the main skill of the build.
-const MAIN: CalcsSkillTarget = CalcsSkillTarget {
-    group_index: None,
-    active_skill: None,
-    skill_part: None,
-};
 
 fn assert_game_breakdown(
     state: &DesktopState,
@@ -29,7 +22,7 @@ fn assert_game_breakdown(
     assert!(!supported.iter().any(|s| s == absent_stat));
 
     let breakdown = state
-        .stat_breakdown("Str", &MAIN)?
+        .stat_breakdown("Str", &CalcsSkillTarget::default())?
         .ok_or("missing Str breakdown")?;
     assert_eq!(breakdown.stat_key, "Str");
     assert_eq!(Some(breakdown.final_value), view.stats.get("Str").copied());
@@ -52,12 +45,18 @@ fn assert_game_breakdown(
 #[test]
 fn stat_breakdown_returns_none_without_build_or_bundle() -> TestResult {
     let state = test_state();
-    assert_eq!(state.stat_breakdown("Life", &MAIN)?, None);
+    assert_eq!(
+        state.stat_breakdown("Life", &CalcsSkillTarget::default())?,
+        None
+    );
 
     state.import_build(
         "<PathOfBuilding><Build level=\"1\" className=\"Marauder\"/></PathOfBuilding>",
     )?;
-    assert_eq!(state.stat_breakdown("Life", &MAIN)?, None);
+    assert_eq!(
+        state.stat_breakdown("Life", &CalcsSkillTarget::default())?,
+        None
+    );
     Ok(())
 }
 
@@ -65,7 +64,10 @@ fn stat_breakdown_returns_none_without_build_or_bundle() -> TestResult {
 fn stat_breakdown_reads_poe1_sources_and_reports_supported_stats() -> TestResult {
     let state = loaded_state()?;
     assert_game_breakdown(&state, "SpellBlockChance", "Spirit", true)?;
-    assert_eq!(state.stat_breakdown("NotAStat", &MAIN)?, None);
+    assert_eq!(
+        state.stat_breakdown("NotAStat", &CalcsSkillTarget::default())?,
+        None
+    );
     Ok(())
 }
 
@@ -92,6 +94,13 @@ fn two_spell_state() -> Result<DesktopState, Box<dyn std::error::Error>> {
     )
 }
 
+fn part(number: u32) -> SkillChoicesUpdate {
+    SkillChoicesUpdate {
+        skill_part: Some(number),
+        ..SkillChoicesUpdate::default()
+    }
+}
+
 fn group_target(group_index: usize) -> CalcsSkillTarget {
     CalcsSkillTarget {
         group_index: Some(group_index),
@@ -116,7 +125,10 @@ fn inspect_calcs_of_another_group_keeps_the_build_unchanged() -> TestResult {
         .copied()
         .ok_or("missing TotalDPS")?;
     assert!(other_dps > main_dps, "{other_dps} <= {main_dps}");
-    assert_eq!(state.inspect_calcs(&MAIN)?.stats, before.stats);
+    assert_eq!(
+        state.inspect_calcs(&CalcsSkillTarget::default())?.stats,
+        before.stats
+    );
 
     let breakdown = state
         .stat_breakdown("TotalDPS", &group_target(1))?
@@ -175,7 +187,7 @@ fn inspect_calcs_rejects_targets_that_do_not_exist() -> TestResult {
             ..group_target(0)
         },
         CalcsSkillTarget {
-            skill_part: Some(2),
+            choices: part(2),
             ..group_target(0)
         },
     ];
@@ -184,13 +196,17 @@ fn inspect_calcs_rejects_targets_that_do_not_exist() -> TestResult {
     }
     let single_part = CalcsSkillTarget {
         active_skill: Some(1),
-        skill_part: Some(1),
+        choices: part(1),
         ..group_target(1)
     };
     assert!(state.inspect_calcs(&single_part).is_ok());
     assert!(!state.is_dirty());
 
-    assert!(test_state().inspect_calcs(&MAIN).is_err());
+    assert!(
+        test_state()
+            .inspect_calcs(&CalcsSkillTarget::default())
+            .is_err()
+    );
     Ok(())
 }
 
@@ -242,7 +258,7 @@ fn dual_skill_gem_exposes_and_validates_per_skill_part_counts() -> TestResult {
     let secondary_part_2 = CalcsSkillTarget {
         group_index: Some(0),
         active_skill: Some(2),
-        skill_part: Some(2),
+        choices: part(2),
     };
     assert!(state.inspect_calcs(&secondary_part_2).is_ok());
     assert!(
@@ -254,12 +270,12 @@ fn dual_skill_gem_exposes_and_validates_per_skill_part_counts() -> TestResult {
     let primary_part_2 = CalcsSkillTarget {
         group_index: Some(0),
         active_skill: Some(1),
-        skill_part: Some(2),
+        choices: part(2),
     };
     let secondary_part_3 = CalcsSkillTarget {
         group_index: Some(0),
         active_skill: Some(2),
-        skill_part: Some(3),
+        choices: part(3),
     };
     assert!(state.inspect_calcs(&primary_part_2).is_err());
     assert!(state.stat_breakdown("TotalDPS", &primary_part_2).is_err());
@@ -275,7 +291,7 @@ fn partial_target_clamps_stale_stored_indexes_while_explicit_overrides_stay_stri
     let part_only = CalcsSkillTarget {
         group_index: None,
         active_skill: None,
-        skill_part: Some(2),
+        choices: part(2),
     };
     assert!(state.inspect_calcs(&part_only).is_ok());
     assert!(state.stat_breakdown("TotalDPS", &part_only)?.is_some());
@@ -283,19 +299,19 @@ fn partial_target_clamps_stale_stored_indexes_while_explicit_overrides_stay_stri
     let group_and_part = CalcsSkillTarget {
         group_index: Some(0),
         active_skill: None,
-        skill_part: Some(2),
+        choices: part(2),
     };
     assert!(state.inspect_calcs(&group_and_part).is_ok());
 
     let explicit_bad_group = CalcsSkillTarget {
         group_index: Some(4),
         active_skill: None,
-        skill_part: Some(2),
+        choices: part(2),
     };
     let explicit_bad_active = CalcsSkillTarget {
         group_index: Some(0),
         active_skill: Some(4),
-        skill_part: Some(2),
+        choices: part(2),
     };
     assert!(state.inspect_calcs(&explicit_bad_group).is_err());
     assert!(state.inspect_calcs(&explicit_bad_active).is_err());
@@ -360,7 +376,7 @@ fn poe2_adopted_granted_group_preserves_explicit_active_skill_and_part_target() 
     let target = CalcsSkillTarget {
         group_index: Some(1),
         active_skill: Some(2),
-        skill_part: Some(2),
+        choices: part(2),
     };
     let inspected_dps = state
         .inspect_calcs(&target)?

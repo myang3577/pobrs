@@ -4,7 +4,10 @@
 #[cfg(test)]
 pub(crate) mod tests;
 
-use pob_app::{GemOption, GemPick, GemTooltip, SupportRankStat, SupportRankingResult};
+use pob_app::{
+    GemOption, GemPick, GemTooltip, MonsterLibrary, MonsterOption, SupportRankStat,
+    SupportRankingResult,
+};
 use pob_core::Game;
 use tauri::State;
 
@@ -14,6 +17,15 @@ impl DesktopState {
     /// Lists the gems of a game. The list is empty when no data is loaded.
     pub(crate) fn list_gems(&self, game: Game) -> Result<Vec<GemOption>, String> {
         Ok(self.lock()?.list_gems(game))
+    }
+
+    /// Lists the monsters of a library. The list is empty when no data is loaded.
+    pub(crate) fn list_monsters(
+        &self,
+        game: Game,
+        library: MonsterLibrary,
+    ) -> Result<Vec<MonsterOption>, String> {
+        Ok(self.lock()?.list_monsters(game, library))
     }
 
     /// Returns the hover tooltip data of a gem of `game` at gem `level` and `quality`.
@@ -64,6 +76,15 @@ pub(crate) async fn list_gems(
     state: State<'_, DesktopState>,
 ) -> Result<Vec<GemOption>, String> {
     run_blocking(state, move |desktop| desktop.list_gems(game)).await
+}
+
+#[tauri::command]
+pub(crate) async fn list_monsters(
+    game: Game,
+    library: MonsterLibrary,
+    state: State<'_, DesktopState>,
+) -> Result<Vec<MonsterOption>, String> {
+    run_blocking(state, move |desktop| desktop.list_monsters(game, library)).await
 }
 
 #[tauri::command]

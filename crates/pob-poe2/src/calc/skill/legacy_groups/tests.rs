@@ -4,8 +4,7 @@ use pob_core::FullDpsSkillRow;
 use pob_core::build_xml::BuildDocument;
 use pob_data_gen::game_data::GameDataBundle;
 
-use super::apply_adopted_group_target;
-use super::legacy_groups::with_adopted_legacy_groups;
+use super::{apply_adopted_group_target, with_adopted_legacy_groups};
 
 const BUILD: &str = r#"<PathOfBuilding2><Build level="80" mainSocketGroup="2"/><Skills activeSkillSet="1">
     <SkillSet id="1">

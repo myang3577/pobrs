@@ -1,5 +1,8 @@
 //! Adoption of socket groups that predate item-granted skill groups (`CalcSetup.lua:1880-1960`).
 
+#[cfg(test)]
+mod tests;
+
 use pob_core::FullDpsSkillRow;
 use pob_core::build_xml::{BuildDocument, GemSpec, SkillGroup};
 use pob_data_gen::game_data::GameDataBundle;

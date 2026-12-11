@@ -32,7 +32,7 @@ pub use cluster::{
 };
 pub use defence::gem_stat_requirement;
 pub use error::{CalcError, CalcResult};
-pub use offence::skill::{group_active_skill_entries, group_active_skill_names};
+pub use offence::skill::group_active_skill_entries;
 pub use output::Poe1CalcOutput;
 pub use setup::{
     TimelessConqueror, TimelessJewelKind, TimelessModRef, TimelessNodeChange, TimelessScanError,

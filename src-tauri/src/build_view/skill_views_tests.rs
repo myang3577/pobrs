@@ -37,7 +37,7 @@ fn gem_entry(
 ) -> serde_json::Value {
     json!({
         "id": id, "name": name, "granted_effect_id": granted,
-        "secondary_granted_effect_id": secondary, "additional_granted_effect_ids": [], "granted_effect_display_order": [],
+        "secondary_granted_effect_id": secondary, "additional_granted_effect_ids": [], "granted_effect_display_order": [], "listing": "listed",
         "is_support": is_support, "natural_max_level": 20,
         "req_str": 0, "req_dex": 0, "req_int": 100, "tags": []
     })
@@ -258,11 +258,6 @@ fn skill_views_align_poe2_group_spirit_reservations_and_omit_for_poe1_or_unevalu
     assert_eq!(unevaluated.skills[0].spirit_reservation_active, None);
 
     let output = pob_app::UnifiedCalcOutput {
-        game: Game::Poe2,
-        stats: std::collections::BTreeMap::new(),
-        flags: std::collections::BTreeMap::new(),
-        strings: std::collections::BTreeMap::new(),
-        warnings: Vec::new(),
         group_spirit_reservations: Some(vec![
             pob_app::GroupSpiritReservation {
                 group_index: 0,
@@ -277,7 +272,7 @@ fn skill_views_align_poe2_group_spirit_reservations_and_omit_for_poe1_or_unevalu
                 active: false,
             },
         ]),
-        full_dps_skills: Vec::new(),
+        ..pob_app::UnifiedCalcOutput::empty(Game::Poe2)
     };
     let evaluated = build_view(
         &doc,

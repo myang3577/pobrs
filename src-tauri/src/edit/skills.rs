@@ -1,10 +1,31 @@
 //! Tauri commands that update gem and skill group calculation controls, and that reorder,
 //! duplicate, and paste skill groups.
 
-use pob_app::{GemUpdate, SkillGroupPaste, SkillGroupUpdate};
+use pob_app::{GemUpdate, MonsterLibrary, SkillChoicesUpdate, SkillGroupPaste, SkillGroupUpdate};
 use tauri::State;
 
 use crate::{BuildView, DesktopState, run_blocking};
+
+/// Makes the handler of the given commands and of the commands for gems and skill groups.
+macro_rules! with_skill_commands {
+    ($($command:tt)*) => {
+        tauri::generate_handler![
+            $($command)*
+            gems::list_gems,
+            gems::list_monsters,
+            gems::rank_support_gems,
+            gems::get_gem_tooltip,
+            edit::skills::update_gem,
+            edit::skills::update_main_skill_choices,
+            edit::skills::set_monster_library,
+            edit::skills::update_skill_group,
+            edit::skills::move_skill_group,
+            edit::skills::duplicate_skill_group,
+            edit::skills::paste_skill_group
+        ]
+    };
+}
+pub(crate) use with_skill_commands;
 
 impl DesktopState {
     pub(crate) fn update_gem(
@@ -14,6 +35,21 @@ impl DesktopState {
         patch: GemUpdate,
     ) -> Result<BuildView, String> {
         self.edit(|state| state.update_gem(group_index, gem_index, patch))
+    }
+
+    pub(crate) fn update_main_skill_choices(
+        &self,
+        choices: &SkillChoicesUpdate,
+    ) -> Result<BuildView, String> {
+        self.edit(|state| state.update_main_skill_choices(choices))
+    }
+
+    pub(crate) fn set_monster_library(
+        &self,
+        library: MonsterLibrary,
+        ids: Vec<String>,
+    ) -> Result<BuildView, String> {
+        self.edit(|state| state.set_monster_library(library, ids))
     }
 
     pub(crate) fn update_skill_group(
@@ -50,6 +86,29 @@ pub(crate) async fn update_gem(
 ) -> Result<BuildView, String> {
     run_blocking(state, move |desktop| {
         desktop.update_gem(group_index, gem_index, patch)
+    })
+    .await
+}
+
+#[tauri::command]
+pub(crate) async fn update_main_skill_choices(
+    choices: SkillChoicesUpdate,
+    state: State<'_, DesktopState>,
+) -> Result<BuildView, String> {
+    run_blocking(state, move |desktop| {
+        desktop.update_main_skill_choices(&choices)
+    })
+    .await
+}
+
+#[tauri::command]
+pub(crate) async fn set_monster_library(
+    library: MonsterLibrary,
+    ids: Vec<String>,
+    state: State<'_, DesktopState>,
+) -> Result<BuildView, String> {
+    run_blocking(state, move |desktop| {
+        desktop.set_monster_library(library, ids)
     })
     .await
 }

@@ -1,8 +1,8 @@
 use pob_core::Game;
 use serde_json::{Value, json};
 
-use super::edits_tests::{active_gem, eval_stat, skill_xml, spell_skill};
-use super::support_ranking::{MAX_SUPPORT_WORKERS, read_resolved, stat_deltas};
+use super::super::edits_tests::{active_gem, eval_stat, skill_xml, spell_skill};
+use super::{MAX_SUPPORT_WORKERS, read_resolved, stat_deltas};
 use crate::state::EVAL_CACHE_CAPACITY;
 use crate::tests::bundle;
 use crate::{

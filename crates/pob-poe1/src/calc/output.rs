@@ -3,6 +3,7 @@
 use std::collections::BTreeMap;
 
 use pob_core::FullDpsSkillRow;
+use pob_core::skill_choices::SkillChoices;
 
 /// Output of one calculation, keyed like upstream `mainOutput`.
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -15,6 +16,8 @@ pub struct Poe1CalcOutput {
     pub text: BTreeMap<String, String>,
     /// Contributions from skills included in Full DPS.
     pub full_dps_skills: Vec<FullDpsSkillRow>,
+    /// Choices of the main skill, when a gem grants it.
+    pub skill_choices: Option<SkillChoices>,
 }
 
 impl Poe1CalcOutput {

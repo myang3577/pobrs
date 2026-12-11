@@ -22,7 +22,7 @@ pub(super) use hit_time::{
 };
 pub(super) use minion::calculate_minion;
 pub(super) use skill_dot::{SkillDot, generic_skill_dot};
-pub(super) use skill_functions::{apply_corpse_explosion, apply_skill_functions};
+pub(super) use skill_functions::{apply_corpse_explosion, apply_skill_functions, max_stages};
 pub(super) use speed_conversions::{
     apply_cast_speed_to_projectile_speed, apply_projectile_speed_to_bow_damage,
 };

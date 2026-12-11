@@ -193,7 +193,7 @@ fn desktop_builder() -> tauri::Builder<tauri::Wry> {
 
 /// The handler of every desktop command.
 fn command_handler() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
-    tauri::generate_handler![
+    edit::skills::with_skill_commands![
         get_app_status,
         switch_game,
         import_build,
@@ -207,9 +207,6 @@ fn command_handler() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'sta
         base_items::list_uniques,
         base_items::list_runes,
         base_items::rank_uniques_for_slot,
-        gems::list_gems,
-        gems::rank_support_gems,
-        gems::get_gem_tooltip,
         edit::passive::toggle_passive_node,
         edit::passive::preview_node_toggle,
         edit::passive::allocate_passive_nodes,
@@ -265,11 +262,6 @@ fn command_handler() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'sta
         edit::remove_skill_group,
         edit::add_gem,
         edit::remove_gem,
-        edit::skills::update_gem,
-        edit::skills::update_skill_group,
-        edit::skills::move_skill_group,
-        edit::skills::duplicate_skill_group,
-        edit::skills::paste_skill_group,
         edit::set_skill_group_full_dps,
         edit::set_gem_skill_part,
         edit::set_imbued_support,
@@ -289,7 +281,7 @@ fn command_handler() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'sta
         saved_builds::compare_saved_build,
         saved_builds::delete_saved_build,
         build_files::import_build_file,
-        build_files::export_build_file
+        build_files::export_build_file,
     ]
 }
 

@@ -27,11 +27,11 @@ use serde::{Deserialize, Serialize};
 pub use affixes::{AffixSource, AffixType, ItemAffixDef};
 pub use cluster_jewels::{ClusterJewelDef, ClusterJewelSkillDef};
 pub use items::{ArmourStats, BaseItemDef, FlaskStats, TinctureStats, WeaponStats};
-pub use minions::{CompanionDef, MinionDef};
+pub use minions::{CompanionDef, MinionDef, MonsterCategory, MonsterDef};
 pub use runes::{RuneDef, RuneSlotMods, parse_mod_runes};
 pub use skills::{
-    ConstantStat, GemDef, MinionItemSource, QualityStatDef, SideBar, SkillDef, SkillLevelDef,
-    SkillPartDef, StatLevelDef, StatSetDef,
+    ConstantStat, GemDef, GemListing, MinionItemSource, QualityStatDef, SideBar, SkillDef,
+    SkillLevelDef, SkillPartDef, StatLevelDef, StatSetDef,
 };
 pub use tattoos::TattooDef;
 pub use timeless::{LegionData, LegionNodeDef, LegionStat, TimelessIndex, TimelessNodeIndex};

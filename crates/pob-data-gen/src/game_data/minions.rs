@@ -19,6 +19,38 @@ pub struct CompanionDef {
     pub reservation: f64,
 }
 
+/// Category of a monster that the player can raise or tame.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum MonsterCategory {
+    /// Beasts.
+    Beast,
+    /// Constructs.
+    Construct,
+    /// Demons.
+    Demon,
+    /// Eldritch monsters (`PoE` 1).
+    Eldritch,
+    /// Humanoids.
+    Humanoid,
+    /// Undead.
+    Undead,
+}
+
+/// A monster that the player can raise as a spectre or, if it is a beast, tame as a companion.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MonsterDef {
+    /// Category of the monster.
+    pub category: MonsterCategory,
+    /// Areas that have the monster.
+    pub spawn_locations: Vec<String>,
+    /// True for a monster that upstream recommends as a spectre.
+    pub recommended_spectre: bool,
+    /// True for a monster that upstream recommends as a companion (`PoE` 2).
+    pub recommended_beast: bool,
+    /// True for a corpse that players trade (`PoE` 1).
+    pub itemised_corpse: bool,
+}
+
 /// Base stats of one minion type. Multipliers apply to the monster tables of the minion level.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct MinionDef {
@@ -71,6 +103,9 @@ pub struct MinionDef {
     /// Stats of the minion as a companion. `None` in `PoE` 1.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub companion: Option<CompanionDef>,
+    /// The monster that the player raises or tames. `None` for a minion that a skill names.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub monster: Option<MonsterDef>,
     /// Granted effect ids of the minion skills.
     pub skill_list: Vec<String>,
     /// Fixed modifiers of the minion.

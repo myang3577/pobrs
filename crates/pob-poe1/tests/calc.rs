@@ -132,7 +132,7 @@ fn base_json(name: &str, item_type: &str, armour: &Value, weapon: &Value) -> Val
 }
 
 fn aura_gem(name: &str, is_support: bool) -> Value {
-    json!({"additional_granted_effect_ids": [], "granted_effect_display_order": [], "id": format!("Gem{name}"), "name": name, "granted_effect_id": name,
+    json!({"additional_granted_effect_ids": [], "granted_effect_display_order": [], "listing": "listed", "id": format!("Gem{name}"), "name": name, "granted_effect_id": name,
            "secondary_granted_effect_id": null, "tags": [], "req_str": 0, "req_dex": 0,
            "req_int": 0, "natural_max_level": 20, "is_support": is_support})
 }
@@ -314,7 +314,7 @@ fn data() -> Result<GameDataBundle, serde_json::Error> {
             aura_gem("AwakenedTestAuraSupport", true),
             aura_gem("Brutality", true),
             aura_gem("Added Fire", true),
-            {"additional_granted_effect_ids": [], "granted_effect_display_order": [], "id": "Metadata/Items/Gems/SkillGemTestStrike", "name": "TestStrike",
+            {"additional_granted_effect_ids": [], "granted_effect_display_order": [], "listing": "listed", "id": "Metadata/Items/Gems/SkillGemTestStrike", "name": "TestStrike",
                   "granted_effect_id": "TestStrike", "secondary_granted_effect_id": null,
                   "tags": [], "req_str": 0, "req_dex": 0, "req_int": 0,
                   "natural_max_level": 20, "is_support": false}],

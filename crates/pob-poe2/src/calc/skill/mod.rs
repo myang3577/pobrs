@@ -1,13 +1,12 @@
 //! Active skill and support gems (`CalcActiveSkill.lua` and `CalcTools.lua` upstream): stat
 //! interpolation, per-skill and shared `SkillStatMap` templates, quality stats, and support links.
 
+mod choices;
 mod default_attack;
 mod forms;
 mod granted_effects;
 mod item_triggers;
 mod legacy_groups;
-#[cfg(test)]
-mod legacy_groups_tests;
 pub(super) mod minions;
 pub(super) mod presence;
 mod scalar;
@@ -29,6 +28,7 @@ use pob_data_gen::game_data::{
 
 use super::setup::weapon_sets;
 use super::stat_map::{self, Sink};
+pub(super) use choices::skill_choices;
 use default_attack::DEFAULT_ATTACK;
 pub(super) use default_attack::{default_attack, granted_skill_level, weapon_default_attacks};
 pub(super) use forms::apply_form;
@@ -250,14 +250,15 @@ pub(super) fn group_active_skills<'a>(
     granted_effects::active_skills(&group.gems, data).map(|(_, main)| main)
 }
 
-/// Returns display names of enabled active skills in `group`, in `main_active_skill` index order.
+/// Returns each enabled active skill of `group` with the index of its gem, in `main_active_skill`
+/// index order.
 #[must_use]
-pub fn group_active_skill_names(data: &GameDataBundle, group: &SkillGroup) -> Vec<String> {
-    group_active_skills(group, data)
-        .map(|main| match main.gem {
-            Some(gem) if main.skill.name.is_empty() => gem.name_spec.clone(),
-            _ => main.skill.name.clone(),
-        })
+pub fn group_active_skill_entries<'a>(
+    data: &'a GameDataBundle,
+    group: &'a SkillGroup,
+) -> Vec<(usize, &'a SkillDef)> {
+    granted_effects::active_skills(&group.gems, data)
+        .map(|(gem_index, main)| (gem_index, main.skill))
         .collect()
 }
 

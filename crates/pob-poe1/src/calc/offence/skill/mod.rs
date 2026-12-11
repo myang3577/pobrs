@@ -15,13 +15,14 @@ use super::super::weapon::WeaponData;
 use weapons::{has_shield, main_hand};
 
 mod active_list;
+mod choices;
 mod copies;
 mod flags;
 pub(super) mod player;
 mod weapons;
 
+pub use active_list::group_active_skill_entries;
 pub(in crate::calc) use active_list::group_active_skills;
-pub use active_list::{group_active_skill_entries, group_active_skill_names};
 
 /// The actor that uses a skill.
 #[derive(Clone, Copy, PartialEq, Eq)]

@@ -1,6 +1,6 @@
 //! Bounded cache of support gem rankings for the current build state.
 
-use super::support_ranking::{SupportRankingBatch, SupportRankingCacheKey};
+use super::{SupportRankingBatch, SupportRankingCacheKey};
 use crate::state::EvalCache;
 use crate::{AppError, AppState, SupportRankStat, SupportRankingResult};
 

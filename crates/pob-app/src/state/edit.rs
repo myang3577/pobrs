@@ -259,9 +259,11 @@ impl AppState {
     ///
     /// # Errors
     ///
-    /// Returns an error if no build is imported or the group does not exist.
+    /// Returns an error if no build is imported, the group does not exist, or an item or a passive
+    /// grants it.
     pub fn remove_skill_group(&mut self, group_index: usize) -> Result<(), AppError> {
         self.recorded(|state| {
+            state.check_deletable(group_index)?;
             let doc = state.active_build_mut()?;
             let set = active_skill_set_mut(doc)
                 .filter(|set| group_index < set.groups.len())
@@ -284,8 +286,8 @@ impl AppState {
     ///
     /// # Errors
     ///
-    /// Returns an error if no build is imported, the gem name is empty, or the group does not
-    /// exist.
+    /// Returns an error if no build is imported, the gem name is empty, the group does not exist,
+    /// or an item or a passive grants the group (`PoE` 1).
     pub fn add_gem(
         &mut self,
         group_index: usize,
@@ -298,7 +300,12 @@ impl AppState {
             if trimmed.is_empty() {
                 return Err(AppError::InvalidInput("gem name is empty".to_owned()));
             }
-            let game = state.active_build_ref()?.game;
+            let doc = state.active_build_ref()?;
+            let game = doc.game;
+            let next_gem = active_skill_set_ref(doc)
+                .and_then(|set| set.groups.get(group_index))
+                .map_or(0, |group| group.gems.len());
+            state.check_gem_editable(group_index, next_gem)?;
             let ids = state.resolve_gem(
                 game,
                 &GemPick {
@@ -331,7 +338,8 @@ impl AppState {
     ///
     /// # Errors
     ///
-    /// Returns an error if no build is imported or the skill group or gem does not exist.
+    /// Returns an error if no build is imported, the skill group or gem does not exist, or an item
+    /// or a passive grants the gem.
     pub fn remove_gem(&mut self, group_index: usize, gem_index: usize) -> Result<(), AppError> {
         self.recorded(|state| {
             let doc = state.active_build_ref()?;
@@ -343,6 +351,7 @@ impl AppState {
                     "gem {gem_index} of skill group {group_index}"
                 )));
             }
+            state.check_gem_editable(group_index, gem_index)?;
             let next_main =
                 next_main_active_skill_after_remove(state.bundle(doc.game), group, gem_index);
             let group = skill_group_mut(state.active_build_mut()?, group_index)?;
@@ -386,9 +395,11 @@ impl AppState {
     ///
     /// # Errors
     ///
-    /// Returns an error if no build is imported or the group or gem does not exist.
+    /// Returns an error if no build is imported, the group or gem does not exist, or an item or a
+    /// passive grants the gem.
     pub fn toggle_gem(&mut self, group_index: usize, gem_index: usize) -> Result<bool, AppError> {
         self.recorded(|state| {
+            state.check_gem_editable(group_index, gem_index)?;
             let gem = active_skill_set_mut(state.active_build_mut()?)
                 .and_then(|set| set.groups.get_mut(group_index))
                 .and_then(|group| group.gems.get_mut(gem_index))

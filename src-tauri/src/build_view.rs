@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use pob_app::{
-    AllocationCounts, AppError, FullDpsSkillRow, GameBundle, PassiveTreeAnnotations,
+    AllocationCounts, AppError, FullDpsSkillRow, GameBundle, PassiveTreeAnnotations, SkillChoices,
     UnifiedCalcOutput, active_spec, passive_tree_annotations, skill_group_weapon_sets,
     supported_breakdown_stats,
 };
@@ -85,6 +85,12 @@ pub struct BuildView {
     pub supported_breakdown_stats: Vec<String>,
     /// Contributions of the skills included in Full DPS.
     pub full_dps_skills: Vec<FullDpsSkillRow>,
+    /// Choices of the main skill. `None` when no gem grants it or the build was not calculated.
+    pub skill_choices: Option<SkillChoices>,
+    /// Minion types of the spectres of the build.
+    pub spectres: Vec<String>,
+    /// Minion types of the tamed beasts of the build (`PoE` 2).
+    pub beast_companions: Vec<String>,
     /// Skill groups.
     pub skills: Vec<SkillGroupView>,
     /// Equipped items of the active item set.
@@ -226,19 +232,8 @@ pub(crate) fn build_view(
     let evaluated = output.is_some();
     let data = bundle.map(|bundle| &bundle.data);
     let item_metas = item_cache.item_metas(doc, bundle);
-    let (stats, non_finite_stats, flags, strings, warnings, group_spirit, full_dps_skills) = output
-        .map_or_else(Default::default, |out| {
-            let (stats, non_finite_stats) = split_stats(out.stats);
-            (
-                stats,
-                non_finite_stats,
-                out.flags,
-                out.strings,
-                out.warnings,
-                out.group_spirit_reservations,
-                out.full_dps_skills,
-            )
-        });
+    let output = output.unwrap_or_else(|| UnifiedCalcOutput::empty(doc.game));
+    let (stats, non_finite_stats) = split_stats(output.stats);
     let weapon_sets = bundle
         .map(|bundle| skill_group_weapon_sets(doc, bundle))
         .transpose()?
@@ -268,17 +263,25 @@ pub(crate) fn build_view(
             .or_else(|| active_config_text(doc, "pantheonMinorGod")),
         main_socket_group: doc.meta.main_socket_group,
         evaluated,
-        warnings,
+        warnings: output.warnings,
         stats,
         non_finite_stats,
-        flags,
-        strings,
+        flags: output.flags,
+        strings: output.strings,
         supported_breakdown_stats: supported_breakdown_stats(doc.game)
             .iter()
             .map(|&stat| stat.to_owned())
             .collect(),
-        full_dps_skills,
-        skills: skills_view(doc, data, group_spirit.as_deref(), weapon_sets.as_deref()),
+        full_dps_skills: output.full_dps_skills,
+        skill_choices: output.skill_choices,
+        spectres: doc.meta.spectres.clone(),
+        beast_companions: doc.meta.beast_companions.clone(),
+        skills: skills_view(
+            doc,
+            (data, tree),
+            output.group_spirit_reservations.as_deref(),
+            weapon_sets.as_deref(),
+        ),
         items: items_view(doc, &item_metas),
         all_items: all_items(doc, &item_metas),
         config: config_view(doc),
@@ -314,18 +317,13 @@ mod tests {
             "<PathOfBuilding><Build level=\"1\" className=\"Marauder\"/></PathOfBuilding>",
         )?;
         let output = UnifiedCalcOutput {
-            game: Game::Poe1,
             stats: BTreeMap::from([
                 ("Life".to_owned(), 100.0),
                 ("ChaosDotEHP".to_owned(), f64::INFINITY),
                 ("Down".to_owned(), f64::NEG_INFINITY),
                 ("SelfStunChance".to_owned(), f64::NAN),
             ]),
-            flags: BTreeMap::new(),
-            strings: BTreeMap::new(),
-            warnings: Vec::new(),
-            group_spirit_reservations: None,
-            full_dps_skills: Vec::new(),
+            ..UnifiedCalcOutput::empty(Game::Poe1)
         };
         let view = build_view(
             &doc,

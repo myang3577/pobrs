@@ -34,7 +34,7 @@ pub(super) use self::extra::{Warcries, warcries};
 use self::extra::{
     apply_cast_speed_to_projectile_speed, apply_corpse_explosion, apply_corrupted_cry_mods,
     apply_projectile_speed_to_bow_damage, apply_skill_functions, has_fixed_hit_time,
-    has_fixed_use_time, has_normal_speed,
+    has_fixed_use_time, has_normal_speed, max_stages,
 };
 use self::full_dps::compute_full_dps;
 use self::hands::{CombinedHandStats, HandResult, PassContext};
@@ -169,6 +169,8 @@ pub(super) struct ResolvedSkill {
     pub cfg: EvalConfig,
     /// Whether the player cannot use the skill with its weapon.
     pub disabled: bool,
+    /// Whether the skill has stages.
+    pub has_stages: bool,
 }
 
 /// Resolves the active skill `main` of the player.
@@ -181,7 +183,7 @@ pub(super) fn resolve_skill(
 ) -> ResolvedSkill {
     let unarmed = unarmed_weapon(env, constants);
     let weapon = env.gear.weapon.as_ref().unwrap_or(&unarmed);
-    let (_, setup, level) = prepare_skill_setup(env, main, weapon, group_slot, data, constants);
+    let (db, setup, level) = prepare_skill_setup(env, main, weapon, group_slot, data, constants);
     let cfg = skill_cfg(
         env,
         main.skill,
@@ -190,12 +192,14 @@ pub(super) fn resolve_skill(
         Some("MainHandAttack"),
         group_slot.map(str::to_owned),
     );
+    let has_stages = max_stages(main, &db, &cfg).is_some();
     let disabled = weapon_disabled(main.skill, &setup, env);
     ResolvedSkill {
         setup,
         level,
         cfg,
         disabled,
+        has_stages,
     }
 }
 
@@ -457,6 +461,9 @@ pub(super) fn calculate(
     let full_dps_requested = breakdown.as_ref().is_none_or(|b| b.stat_key == "FullDPS");
     if let Some(main) = resolve_main_skill(env, doc, data) {
         let slot = main_group_slot(doc, &main);
+        if breakdown.is_none() && main.gem.is_some() {
+            out.skill_choices = Some(skill::skill_choices(env, &main, slot, doc, data, constants));
+        }
         let minion = breakdown
             .is_none()
             .then(|| Minion::new(env, &main, main.gem, slot, doc, data, constants))
