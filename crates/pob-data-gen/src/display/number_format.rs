@@ -52,7 +52,8 @@ impl NumberFormat {
 
     fn format_signed(&self, value: f64, strip_zeros: bool, signed: bool) -> String {
         if !value.is_finite() {
-            return format!("{}{}", non_finite_text(value), self.suffix);
+            let sign = if signed && value > 0.0 { "+" } else { "" };
+            return format!("{sign}{}{}", non_finite_text(value), self.suffix);
         }
         let mut digits = match self.places {
             None => format!("{:.0}", value.trunc()),
@@ -144,6 +145,8 @@ mod tests {
         let format = NumberFormat::try_from("d%%".to_owned())?;
         assert_eq!(format.format_change(5.0, true), "+5%");
         assert_eq!(format.format_change(-5.0, true), "-5%");
+        assert_eq!(format.format_change(f64::INFINITY, true), "+∞%");
+        assert_eq!(format.format_change(f64::NEG_INFINITY, true), "-∞%");
         Ok(())
     }
 

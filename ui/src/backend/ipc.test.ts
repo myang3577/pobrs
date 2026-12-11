@@ -343,6 +343,21 @@ describe("ipc client", () => {
     );
   });
 
+  it("accepts infinite values of a preview", async () => {
+    const invoke = vi.fn<InvokeFn>();
+    Object.assign(globalThis, { __TAURI_INTERNALS__: { invoke } });
+    const client = createIpcClient();
+    const delta = { after: "inf", before: 100, delta: "inf", improved: true, line: "", stat: "" };
+
+    invoke.mockResolvedValueOnce({ ...VALID_PREVIEW, deltas: [delta] });
+    const preview = await client.previewNodeToggle(1, 0);
+    expect(preview.deltas).toStrictEqual([delta]);
+    invoke.mockResolvedValueOnce({ ...VALID_PREVIEW, deltas: [{ ...delta, after: "many" }] });
+    await expect(client.previewNodeToggle(1, 0)).rejects.toThrow(
+      "Invalid IPC response for preview_node_toggle: expected 'after' to be a finite number",
+    );
+  });
+
   it("rejects malformed base item payloads", async () => {
     const invoke = vi.fn<InvokeFn>();
     Object.assign(globalThis, { __TAURI_INTERNALS__: { invoke } });

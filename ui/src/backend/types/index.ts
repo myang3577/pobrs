@@ -106,6 +106,9 @@ type StatMap = Readonly<Record<string, number | null>>;
 /** The kind of a stat that is not finite. The IPC names it, as JSON has no form for it. */
 type NonFiniteKind = "-inf" | "inf" | "nan";
 
+/** A finite number, or the kind of the value that JSON has no number for. */
+type StatNumber = NonFiniteKind | number;
+
 interface GemView {
   readonly name_spec: string;
   readonly level: number | null;
@@ -274,9 +277,9 @@ interface BuildImportSummary {
 /** Stat delta for one headline stat when previewing a passive node toggle. */
 interface StatDelta {
   readonly stat: string;
-  readonly before: number;
-  readonly after: number;
-  readonly delta: number;
+  readonly before: StatNumber;
+  readonly after: StatNumber;
+  readonly delta: StatNumber;
   /** The change as text, for example `+33 Total Life (+0.8%)`. */
   readonly line: string;
   /** Whether the change is an improvement. */
@@ -473,6 +476,7 @@ export type {
   SkillGroupView,
   StatDelta,
   StatMap,
+  StatNumber,
 };
 export type {
   BuildDiff,

@@ -7,6 +7,7 @@ mod auto_level;
 mod calcs_tab;
 mod calcs_target;
 mod display;
+mod stat_value;
 #[cfg(test)]
 mod tree_version_tests;
 mod weapon_sets;
@@ -136,10 +137,13 @@ pub struct StatDelta {
     /// Stat name, for example `Life` or `TotalDPS`.
     pub stat: String,
     /// Value before toggling the node.
+    #[serde(with = "stat_value")]
     pub before: f64,
     /// Value after toggling the node.
+    #[serde(with = "stat_value")]
     pub after: f64,
     /// Difference `after - before`.
+    #[serde(with = "stat_value")]
     pub delta: f64,
     /// The change as text, for example `+33 Total Life (+0.8%)`.
     pub line: String,

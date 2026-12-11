@@ -1,7 +1,7 @@
 use pob_core::Game;
 
 use super::stat_deltas;
-use crate::evaluate::UnifiedCalcOutput;
+use crate::evaluate::{StatDelta, UnifiedCalcOutput};
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
@@ -69,5 +69,29 @@ fn the_changes_of_a_minion_come_first() -> TestResult {
             ("-5 Total Life (-50.0%)", false),
         ])
     );
+    Ok(())
+}
+
+#[test]
+fn a_change_to_or_from_an_infinite_value_shows() -> TestResult {
+    let stat = "Life";
+    let change = |before, after| lines(Game::Poe1, [(stat, before)], [(stat, after)]);
+    let infinity = f64::INFINITY;
+    assert_eq!(change(5000.0, infinity)?, want(&[("+∞ Total Life", true)]));
+    assert_eq!(change(infinity, 5000.0)?, want(&[("-∞ Total Life", false)]));
+    assert_eq!(change(infinity, infinity)?, []);
+    Ok(())
+}
+
+#[test]
+fn an_infinite_value_is_text_in_json() -> TestResult {
+    let before = UnifiedCalcOutput::poe1_stats([("Life", 5000.0)]);
+    let after = UnifiedCalcOutput::poe1_stats([("Life", f64::INFINITY)]);
+    let deltas = stat_deltas(&pob_fixtures::display(Game::Poe1)?, &before, &after);
+    let json = serde_json::to_value(&deltas)?;
+    assert_eq!(json[0]["before"], 5000.0);
+    assert_eq!(json[0]["after"], "inf");
+    assert_eq!(json[0]["delta"], "inf");
+    assert_eq!(serde_json::from_value::<Vec<StatDelta>>(json)?, deltas);
     Ok(())
 }

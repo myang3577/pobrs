@@ -67,13 +67,14 @@ impl Comparison<'_> {
                 .as_ref()
                 .is_none_or(|condition| condition.call_stat(value, actor).is_truthy())
         };
-        if delta.abs() <= SMALLEST_CHANGE
-            || !(shows(after, &self.after) || shows(before, &self.before))
-        {
+        // There is no change between infinite values.
+        let is_change = !delta.is_nan() && delta.abs() > SMALLEST_CHANGE;
+        if !is_change || !(shows(after, &self.after) || shows(before, &self.before)) {
             return None;
         }
         let change = format.format_change(delta * stat.scale.factor(), self.game == Game::Poe1);
-        let percent = if stat.comp_percent && before != 0.0 && after != 0.0 {
+        let has_percent = before != 0.0 && after != 0.0 && delta.is_finite();
+        let percent = if stat.comp_percent && has_percent {
             format!(" ({:+.1}%)", after / before * 100.0 - 100.0)
         } else {
             String::new()
@@ -88,8 +89,8 @@ impl Comparison<'_> {
         })
     }
 
-    /// The finite value of a stat. A stat that one calculation lacks is zero there, except
-    /// the hit pool, which has no value when nothing can kill the character.
+    /// The value of a stat. A stat that one calculation lacks is zero there, except the hit pool,
+    /// which has no value when nothing can kill the character.
     fn value(&self, stat: &DisplayStat, actor: &Actor<'_>) -> Option<f64> {
         let (before, after) = (
             self.before.number(&stat.stat),
@@ -99,6 +100,6 @@ impl Comparison<'_> {
         if one_sided && matches!(stat.stat.as_str(), "TotalEHP" | "FullDPS") {
             return None;
         }
-        Some(actor.number(&stat.stat).unwrap_or(0.0)).filter(|value| value.is_finite())
+        Some(actor.number(&stat.stat).unwrap_or(0.0))
     }
 }

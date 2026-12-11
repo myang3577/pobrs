@@ -26,6 +26,7 @@ import {
   parseStringArray,
   parseStringMap,
 } from "../primitives";
+import { isNonFiniteKind } from "./stat-number";
 import { parseSections } from "./sections";
 
 const BREAKDOWN_MOD_TYPES: ReadonlySet<unknown> = new Set([
@@ -67,12 +68,6 @@ function parseBreakdownEntry(value: unknown, command: string, index: number): Br
     source: expectString(obj, "source", command),
     value: expectNumber(obj, "value", command),
   };
-}
-
-const NON_FINITE_KINDS: ReadonlySet<unknown> = new Set(["-inf", "inf", "nan"]);
-
-function isNonFiniteKind(value: unknown): value is NonFiniteKind {
-  return NON_FINITE_KINDS.has(value);
 }
 
 /** An older backend sends no `non_finite_stats`. */
