@@ -50,7 +50,7 @@ docker run --rm \
   -v "$OUT_DIR:/out:rw" \
   -w /pob/src \
   -e "CI=true" \
-  -e "LUA_PATH=/pob/runtime/lua/?.lua;/pob/runtime/lua/?/init.lua;./?.lua;;" \
+  -e "LUA_PATH=/tools/?.lua;/pob/runtime/lua/?.lua;/pob/runtime/lua/?/init.lua;./?.lua;;" \
   -e "POB_GAME=$GAME" \
   -e "POB_COMMIT=$COMMIT" \
   -e "PARITY_IN_DIR=/in" \

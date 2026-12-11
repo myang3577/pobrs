@@ -1,0 +1,7 @@
+poe2/mods/#% more Stun Buildup with Lightning Damage
+poe2/mods/Enemies in your Presence are Intimidated
+poe2/mods/Hits that Heavy Stun Enemies have Culling Strike
+poe2/mods/Knocks Enemies Back on Hit
+poe2/mods/Stun Threshold is based on #% of your Energy Shield instead of Life
+poe2/mods/Stun Threshold is based on Energy Shield instead of Life
+poe2/mods/You are Blind

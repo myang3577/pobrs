@@ -1,0 +1,161 @@
+//! Temporary corpora.
+
+use std::collections::BTreeMap;
+use std::error::Error;
+use std::fs;
+use std::path::{Path, PathBuf};
+
+use pob_app::{GameBundle, evaluate_build, import_build_input};
+use pob_core::Game;
+use ruzstd::encoding::{CompressionLevel, compress_to_vec};
+use serde_json::{Value, json};
+
+use crate::TestResult;
+use crate::common::TempDir;
+
+pub(crate) fn write_json(path: &Path, value: &Value) -> TestResult {
+    fs::create_dir_all(path.parent().ok_or("no parent")?)?;
+    fs::write(path, serde_json::to_string(value)?)?;
+    Ok(())
+}
+
+pub(crate) fn build_xml(game: Game) -> String {
+    let (root, class) = match game {
+        Game::Poe1 => ("PathOfBuilding", "Marauder"),
+        Game::Poe2 => ("PathOfBuilding2", "Sorceress"),
+    };
+    format!(
+        "<{root}><Build level=\"20\" className=\"{class}\" mainSocketGroup=\"1\"/>\
+         <Tree activeSpec=\"1\"><Spec classId=\"1\" nodes=\"\"/></Tree></{root}>"
+    )
+}
+
+/// Writes the minimal game data files of a game.
+pub(crate) fn write_data(dir: &Path, game: Game) -> TestResult {
+    let version = pob_data_gen::default_tree_version(game);
+    let class = json!({"id": 1, "name": if game == Game::Poe1 { "Marauder" } else { "Sorceress" },
+        "base_str": 20, "base_dex": 10, "base_int": 10, "start_node": 1, "ascendancies": []});
+    let node = json!({"mastery_effect_ids": [], "id": 1, "name": "Start", "kind": "normal", "ascendancy_name": null,
+        "class_start_index": null, "group_id": null, "orbit": null, "orbit_index": null,
+        "out_edges": [], "in_edges": [], "stats": [], "grant_passive_points": 0});
+    let tree = json!({"mastery_effects": {}, "game": game, "tree_version": version, "upstream_commit": "test",
+        "classes": [class], "groups": [], "nodes": [node]});
+    write_json(&dir.join(format!("tree-{game}-{version}.json")), &tree)?;
+    let data = pob_fixtures::complete_game_data(json!({"game": game, "upstream_commit": "test",
+        "timeless_index": {"size": 0, "size_notable": 0, "local_to_global": [], "nodes": [{"id": 1, "index": 0, "size": 0}]},
+        "bases": [], "gems": [], "skills": []}));
+    write_json(&dir.join(format!("game-data-{game}.json")), &data)?;
+    pob_fixtures::write_data_files(game, dir)?;
+    Ok(())
+}
+
+/// Writes a corpus with one good build, one broken build, and one build without golden file.
+fn write_corpus(corpus: &Path, data: &Path, game: Game) -> TestResult {
+    write_corpus_at(&corpus.join(game.as_str()), data, game)
+}
+
+fn write_corpus_at(root: &Path, data: &Path, game: Game) -> TestResult {
+    let xml = build_xml(game);
+    let bundle = GameBundle::load_from_dir(game, data)?;
+    let engine = evaluate_build(&import_build_input(&xml)?, &bundle)?;
+    let life = engine.stat("Life").ok_or("engine has no Life")?;
+
+    fs::create_dir_all(root.join("builds"))?;
+    fs::write(root.join("builds/a_good.xml"), &xml)?;
+    fs::write(root.join("builds/b_broken.xml"), "<PathOfBuilding>")?;
+    fs::write(root.join("builds/c_no_golden.xml"), &xml)?;
+    let snapshot = |id: &str| {
+        json!({"build_id": id, "game": game, "upstream_commit": "test", "tree_version": null,
+            "class_name": null, "ascendancy_name": null, "level": 20,
+            "output": {"Life": life, "Mana": engine.stat("Mana").unwrap_or(0.0) + 5.0,
+                       "NotCalculatedYet": 1.0}})
+    };
+    write_json(&root.join("golden/a_good.json"), &snapshot("a_good"))?;
+    write_json(&root.join("golden/b_broken.json"), &snapshot("b_broken"))
+}
+
+/// A temporary directory with real builds, synthetic builds, and a matrix of both games in
+/// `corpus`, game data in `data`, and an empty matrix ledger in `ledger`.
+pub(crate) fn both_games_fixture(
+    name: &str,
+) -> Result<(TempDir, PathBuf, PathBuf), Box<dyn Error>> {
+    let dir = TempDir::new(name)?;
+    let (corpus, data) = (dir.0.join("corpus"), dir.0.join("data"));
+    for game in [Game::Poe1, Game::Poe2] {
+        write_data(&data, game)?;
+        write_corpus(&corpus, &data, game)?;
+        // Keep only the good build, so the synthetic section has no failures.
+        let synthetic = corpus.join("synthetic").join(game.as_str());
+        write_corpus_at(&synthetic, &data, game)?;
+        fs::remove_file(synthetic.join("builds/b_broken.xml"))?;
+        fs::remove_file(synthetic.join("builds/c_no_golden.xml"))?;
+        fs::remove_file(synthetic.join("golden/b_broken.json"))?;
+        write_matrix(&corpus, &data, game)?;
+        fs::create_dir_all(dir.0.join("ledger").join(game.as_str()))?;
+    }
+    Ok((dir, corpus, data))
+}
+
+/// A base build of the matrix.
+fn base_xml(game: Game, modifiers: &str) -> String {
+    let config = format!(
+        "<Config activeConfigSet=\"1\"><ConfigSet id=\"1\"><CustomModifierBlock title=\"A\" \
+         enabled=\"true\">{modifiers}</CustomModifierBlock></ConfigSet></Config>"
+    );
+    build_xml(game).replacen("</PathOfBuilding", &format!("{config}</PathOfBuilding"), 1)
+}
+
+fn output(xml: &str, bundle: &GameBundle) -> Result<BTreeMap<String, Value>, Box<dyn Error>> {
+    let engine = evaluate_build(&import_build_input(xml)?, bundle)?;
+    Ok(engine.to_parity_output())
+}
+
+/// ID of the case that every game of the fixture matrix has.
+pub(crate) fn case_id(game: Game) -> String {
+    format!("{game}/mods/+# to Strength")
+}
+
+pub(crate) fn matrix_dir(corpus: &Path, game: Game) -> PathBuf {
+    corpus.join("matrix").join(game.as_str())
+}
+
+fn write_golden(corpus: &Path, game: Game, kind: &str, text: &str) -> TestResult {
+    let path = matrix_dir(corpus, game).join(format!("golden/{kind}.jsonl.zst"));
+    let bytes = compress_to_vec(text.as_bytes(), CompressionLevel::Uncompressed);
+    fs::write(path, bytes)?;
+    Ok(())
+}
+
+/// Writes the golden file of the `mods` cases.
+pub(crate) fn write_case_golden(corpus: &Path, game: Game, output: &Value) -> TestResult {
+    let line = json!({"id": case_id(game), "output": output}).to_string();
+    write_golden(corpus, game, "mods", &line)
+}
+
+/// Writes a matrix with one base build and one case that passes.
+fn write_matrix(corpus: &Path, data: &Path, game: Game) -> TestResult {
+    let dir = matrix_dir(corpus, game);
+    for name in ["builds", "cases", "golden", "no-effect"] {
+        fs::create_dir_all(dir.join(name))?;
+    }
+    for kind in ["bases", "config", "mods", "skills", "tree", "uniques"] {
+        fs::write(dir.join(format!("cases/{kind}.jsonl")), "")?;
+        fs::write(dir.join(format!("no-effect/{kind}.txt")), "")?;
+        write_golden(corpus, game, kind, "")?;
+    }
+    let bundle = GameBundle::load_from_dir(game, data)?;
+    let region = base_xml(game, "<!--region Modifiers--><!--end-->");
+    fs::write(dir.join("builds/plain.xml"), region)?;
+    let base = output(&base_xml(game, ""), &bundle)?;
+    let golden = json!({"upstream_commit": "test", "output": base});
+    write_json(&dir.join("base-golden/plain.json"), &golden)?;
+    let changed = output(&base_xml(game, "+10 to Strength"), &bundle)?;
+    let delta: BTreeMap<_, _> = changed
+        .into_iter()
+        .filter(|(key, value)| base.get(key) != Some(value))
+        .collect();
+    let case = json!({"id": case_id(game), "base": "plain", "line": "+10 to Strength",
+        "set": {"Modifiers": "+10 to Strength"}});
+    fs::write(dir.join("cases/mods.jsonl"), case.to_string())?;
+    write_case_golden(corpus, game, &json!(delta))
+}

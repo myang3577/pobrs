@@ -1,0 +1,12 @@
+poe1/mods/#% increased Lightning Trap Lightning Ailment Effect
+poe1/mods/#% of Damage from Hits is taken from your nearest Totem's Life before you
+poe1/mods/Armageddon Brand Damage Penetrates #% of Branded Enemy's Fire Resistance
+poe1/mods/Enemies take #% increased Damage for each of your Brands Attached to them
+poe1/mods/Gain Arcane Surge when your Mine is Detonated targeting an Enemy
+poe1/mods/Gain Arcane Surge when your Trap is Triggered by an Enemy
+poe1/mods/Grants Level # Decoy Totem
+poe1/mods/Grants Level # Wintertide Brand
+poe1/mods/Increases and Reductions to Cast Speed also Apply to Trap Throwing Speed
+poe1/mods/Regenerate #% of Life per Second if you've Detonated a Mine Recently
+poe1/mods/Smoke Mine grants additional #% increased Movement Speed
+poe1/mods/Storm Brand Damage Penetrates #% of Branded Enemy's Lightning Resistance
