@@ -114,7 +114,8 @@ describe(AffixPicker, () => {
         {
           affix_type: "corrupted",
           display_label: "Culling Strike",
-          group: "CullingStrike",
+          // The group of an explicit modifier on the item does not block a corruption.
+          group: "Strength",
           mod_tags: [],
           source: "corrupted",
           tiers: [
@@ -135,6 +136,7 @@ describe(AffixPicker, () => {
       expect(fetchMock).toHaveBeenLastCalledWith(1, { source: "corrupted" });
     });
     expect(screen.queryByRole("checkbox", { name: "Fractured" })).toBeNull();
+    expect(screen.queryByText("On item")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Add Culling Strike" }));
     expect(onApplyAffix).toHaveBeenCalledWith(1, { affix_id: "Vaal1" });
   });

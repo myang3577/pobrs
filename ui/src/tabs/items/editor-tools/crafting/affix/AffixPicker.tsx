@@ -30,6 +30,10 @@ interface AffixPickerProps {
   readonly onApplyAffix: (itemId: number, request: ApplyAffixRequest) => Promise<boolean>;
 }
 
+function isSlotAffix(affixType: AffixType): boolean {
+  return affixType === "prefix" || affixType === "suffix";
+}
+
 function isAffixSlotFull(affixType: AffixType, pool: ItemAffixPool, rarity: string): boolean {
   if (rarity.toUpperCase() === "NORMAL") {
     return false;
@@ -76,7 +80,7 @@ function renderAffixGroupList(input: {
   return (
     <ul className="affix-group-list" aria-label="Available affixes">
       {pool.groups.map((group) => {
-        const isActive = activeGroups.has(group.group);
+        const isActive = isSlotAffix(group.affix_type) && activeGroups.has(group.group);
         return (
           <AffixGroupRow
             key={`${group.affix_type}:${group.source}:${group.group}`}

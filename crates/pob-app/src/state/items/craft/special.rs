@@ -5,6 +5,7 @@ use pob_data_gen::game_data::{AffixType, GameDataBundle, ItemAffixDef};
 use pob_poe2::item::{LineFlag, ModLine, parse_mod_line};
 
 use super::affix_apply::affix_line_prefix;
+use super::affix_match::{affix_group_key, groups_of_lines};
 use super::text::CraftText;
 use super::{ItemCraftPatch, invalid};
 use crate::AppError;
@@ -23,16 +24,18 @@ fn is_anoint(line: &ModLine) -> bool {
 }
 
 impl CraftText {
-    /// Adds an affix that is not a prefix or a suffix.
+    /// Adds an affix that is not a prefix or a suffix. `corruptions` are the corruption modifiers
+    /// of the base.
     pub(super) fn insert_special(
         &mut self,
         game: Game,
         affix: &ItemAffixDef,
+        corruptions: &[&ItemAffixDef],
         data: Option<&GameDataBundle>,
     ) -> Result<(), AppError> {
         let flag = match affix.affix_type {
             AffixType::Corrupted => {
-                self.prepare_corruption(game, data)?;
+                self.prepare_corruption(game, affix, corruptions, data)?;
                 if game == Game::Poe2 { "{enchant}" } else { "" }
             }
             AffixType::Exarch => {
@@ -66,6 +69,8 @@ impl CraftText {
     fn prepare_corruption(
         &mut self,
         game: Game,
+        affix: &ItemAffixDef,
+        corruptions: &[&ItemAffixDef],
         data: Option<&GameDataBundle>,
     ) -> Result<(), AppError> {
         let is_target = |line: &ModLine| match game {
@@ -73,15 +78,17 @@ impl CraftText {
             Game::Poe2 => line.has(LineFlag::Enchant) && !is_anoint(line),
         };
         if self.properties.corrupted {
-            if self
-                .implicit_lines()
-                .iter()
-                .filter(|line| is_target(line))
-                .count()
-                >= MAX_CORRUPTIONS
-            {
+            let mut lines = self.implicit_lines();
+            lines.retain(is_target);
+            if lines.len() >= MAX_CORRUPTIONS {
                 return Err(invalid(format!(
                     "the item already has {MAX_CORRUPTIONS} corruption modifiers"
+                )));
+            }
+            let group = affix_group_key(affix);
+            if groups_of_lines(&lines, corruptions).contains(group) {
+                return Err(invalid(format!(
+                    "the item already has a corruption modifier in group '{group}'"
                 )));
             }
             return Ok(());

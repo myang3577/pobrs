@@ -245,6 +245,52 @@ fn corruption_replaces_the_implicit_and_stops_at_two() -> TestResult {
 }
 
 #[test]
+fn a_corruption_group_applies_once_and_an_explicit_affix_does_not_block_it() -> TestResult {
+    let speed = |id, source, affix_type, line| {
+        let mut fields = weights("gloves");
+        fields["group"] = json!("IncreasedAttackSpeed");
+        affix(id, source, affix_type, line, &fields)
+    };
+    let mut state = poe1_state(&format!("{GLOVES}\n9% increased Attack Speed"))?;
+    let affixes = json!([
+        speed(
+            "Explicit",
+            "explicit",
+            "suffix",
+            "(8-10)% increased Attack Speed"
+        ),
+        speed(
+            "Vaal1",
+            "corrupted",
+            "corrupted",
+            "(8-10)% increased Attack Speed"
+        ),
+        speed(
+            "Vaal2",
+            "corrupted",
+            "corrupted",
+            "(11-12)% increased Attack Speed"
+        ),
+        affix(
+            "Vaal3",
+            "corrupted",
+            "corrupted",
+            "Culling Strike",
+            &weights("gloves")
+        ),
+    ]);
+    load_affix_data(&mut state, Game::Poe1, poe1_bases(), affixes)?;
+    assert!(add(&mut state, "Explicit").is_err());
+    add(&mut state, "Vaal1")?;
+    let corrupted = raw(&state)?.text.clone();
+    let error = add(&mut state, "Vaal2").map_err(|error| error.to_string());
+    assert!(error.is_err_and(|error| error.contains("group 'IncreasedAttackSpeed'")));
+    assert_eq!(raw(&state)?.text, corrupted);
+    add(&mut state, "Vaal3")?;
+    Ok(())
+}
+
+#[test]
 fn eldritch_implicits_replace_the_one_of_the_same_influence() -> TestResult {
     let mut state = poe1_state(GLOVES)?;
     for id in ["Exarch1", "Eater1", "Exarch2"] {

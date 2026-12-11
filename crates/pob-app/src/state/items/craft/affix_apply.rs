@@ -157,7 +157,15 @@ impl AppState {
             }
 
             if !matches!(affix.affix_type, AffixType::Prefix | AffixType::Suffix) {
-                editor.insert_special(game, affix, Some(data))?;
+                let corruptions: Vec<_> = data
+                    .item_affixes
+                    .iter()
+                    .filter(|other| {
+                        other.affix_type == AffixType::Corrupted
+                            && affix_spawn_weight(other, Some(base), &tags).is_some()
+                    })
+                    .collect();
+                editor.insert_special(game, affix, &corruptions, Some(data))?;
                 let updated = editor.finish(game, raw, Some(data));
                 *find_item_mut(state, item_id)? = updated;
                 return Ok(());
