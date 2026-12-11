@@ -40,6 +40,8 @@ fn build(game: Game, items: &[(&str, &str)]) -> Result<AppState, Box<dyn std::er
         base("Gold Ring", "Ring"),
         base("Short Bow", "Bow"),
         base("Withered Wand", "Wand"),
+        base("Shortbow", "Bow"),
+        base("Hardwood Targe", "Shield"),
         base("Corsair Sword", "One Handed Sword"),
         base("Serrated Quiver", "Quiver"),
         base("Buckler", "Shield"),
@@ -241,5 +243,64 @@ fn compares_and_ranks_weapons_in_the_set_selected_by_the_main_skill() -> TestRes
         .item_ranking_snapshot("Life", vec![upgrade], Some("Weapon 1"))?
         .compute()?;
     assert_eq!(inactive, [None]);
+    Ok(())
+}
+
+#[test]
+fn poe2_off_hand_uses_the_same_pairing_for_the_selector_equip_and_comparisons() -> TestResult {
+    let mut state = build(
+        Game::Poe2,
+        &[
+            ("Weapon 1", "NORMAL\nShortbow"),
+            ("Weapon 1 Swap", "NORMAL\nWithered Wand"),
+        ],
+    )?;
+    let targe = "RARE\nShield\nHardwood Targe";
+    let raw = format!("Rarity: {targe}");
+    let id = state.add_item(&raw)?;
+    let build = doc(&state)?;
+    let bundle = state.bundle(Game::Poe2);
+    let item = build
+        .items
+        .iter()
+        .find(|item| item.id == id)
+        .ok_or("no shield")?;
+    let slots = ["Weapon 2".to_owned(), "Weapon 2 Swap".to_owned()];
+    assert_eq!(
+        crate::compatible_build_item_slots(build, bundle, item, &slots),
+        ["Weapon 2 Swap"]
+    );
+    assert_eq!(slots_of(&state, targe)?, Vec::<String>::new());
+    assert_eq!(
+        state
+            .item_ranking_snapshot("BlockChance", vec![raw.clone()], None)?
+            .compute()?,
+        [None]
+    );
+    assert!(matches!(
+        state.equip_pool_item(id, "Weapon 2"),
+        Err(AppError::InvalidInput(_))
+    ));
+    assert!(matches!(
+        state.equip_custom_item("Weapon 2", &raw),
+        Err(AppError::InvalidInput(_))
+    ));
+    state.equip_pool_item(id, "Weapon 2 Swap")?;
+    Ok(())
+}
+
+#[test]
+fn arcane_archery_allows_a_wand_in_the_bows_off_hand() -> TestResult {
+    let mut state = build(Game::Poe2, &[("Weapon 1", "NORMAL\nShortbow")])?;
+    let wand = "NORMAL\nWithered Wand";
+    assert_eq!(slots_of(&state, wand)?, ["Weapon 1"]);
+    state.set_custom_modifier_blocks(vec![CustomModifierInput {
+        title: String::new(),
+        text: "You can equip a Wand while wielding a Bow".to_owned(),
+        enabled: true,
+    }])?;
+    let slots = slots_of(&state, wand)?;
+    assert!(slots.iter().any(|slot| slot == "Weapon 2"));
+    state.equip_custom_item("Weapon 2", &format!("Rarity: {wand}"))?;
     Ok(())
 }

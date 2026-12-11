@@ -12,10 +12,9 @@ mod tests;
 use pob_core::build_xml::{BuildDocument, RawItem};
 
 pub use self::compare::{ComparedItem, ItemChange, ItemComparison, ItemComparisonSnapshot};
-pub(super) use self::slots::check_slot_available;
 use self::slots::checked_slot;
-use self::slots::validate_pool_item_slot;
-pub use self::slots::{compatible_item_slots, equipment_slots};
+pub(super) use self::slots::validate_item_slot;
+pub use self::slots::{compatible_build_item_slots, compatible_item_slots, equipment_slots};
 use super::controls::find_item_ref;
 use super::{
     apply_item_text_update, assign_item_slot, equip_item_in_doc, new_raw_item, next_item_id,
@@ -113,10 +112,7 @@ impl AppState {
             let game = doc.game;
             let slot = checked_slot(game, slot)?.to_owned();
             let item = find_item_ref(doc, item_id)?;
-            let bundle = state.bundle(game);
-            check_slot_available(doc, &slot, bundle)?;
-            let data = bundle.map(|bundle| &bundle.data);
-            validate_pool_item_slot(game, &slot, item, data)?;
+            validate_item_slot(doc, &slot, item, state.bundle(game))?;
             let doc = state.active_build_mut()?;
             assign_item_slot(doc, &slot, item_id);
             Ok(())

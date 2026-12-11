@@ -2,12 +2,13 @@
 
 use pob_core::Game;
 use pob_core::build_xml::{BuildDocument, RawItem};
+use pob_data_gen::constants::GameConstants;
 use pob_data_gen::game_data::{BaseItemDef, GameDataBundle};
 
 use crate::state::items::craft::identity::{
     item_class_from_text, raw_base_name, resolve_base, resolve_item_type,
 };
-use crate::state::items::is_toggleable_consumable_slot;
+use crate::state::items::{active_item_set_ref, is_toggleable_consumable_slot};
 use crate::{AppError, GameBundle, UnifiedCalcOutput, active_spec, evaluate_build};
 
 pub(super) fn socket_parent(game: Game, slot: &str) -> Option<&str> {
@@ -237,79 +238,108 @@ pub fn compatible_item_slots(
     data: Option<&GameDataBundle>,
 ) -> Vec<String> {
     let slots = equip_slots(game).iter().copied();
-    accepted_slots(game, raw, data, slots)
+    accepted_slots(game, raw, data, slots, |_, _| None)
         .into_iter()
         .map(str::to_owned)
         .collect()
 }
 
-/// Returns the slots of `slots` that accept `raw`. An item of unknown type fits all of them.
-pub(super) fn accepted_slots<'a>(
+/// Returns the available destinations in this build that accept the item.
+#[must_use]
+pub fn compatible_build_item_slots(
+    doc: &BuildDocument,
+    bundle: Option<&GameBundle>,
+    raw: &RawItem,
+    slots: &[String],
+) -> Vec<String> {
+    accepted_build_slots(doc, bundle, raw, slots.iter().map(String::as_str))
+        .into_iter()
+        .map(str::to_owned)
+        .collect()
+}
+
+pub(super) fn accepted_build_slots<'a>(
+    doc: &BuildDocument,
+    bundle: Option<&GameBundle>,
+    raw: &RawItem,
+    slots: impl Iterator<Item = &'a str>,
+) -> Vec<&'a str> {
+    let data = bundle.map(|bundle| &bundle.data);
+    accepted_slots(doc.game, raw, data, slots, |slot, kind| {
+        if kind.is_some_and(|kind| {
+            !weapon_type(kind) && !matches!(kind, "Shield" | "Quiver" | "Focus")
+        }) {
+            return None;
+        }
+        off_hand_compatible(doc, bundle?, slot, raw)
+    })
+}
+
+fn accepted_slots<'a>(
     game: Game,
     raw: &RawItem,
     data: Option<&GameDataBundle>,
     slots: impl Iterator<Item = &'a str>,
+    build_accepts: impl Fn(&str, Option<&str>) -> Option<bool>,
 ) -> Vec<&'a str> {
     let base_name = raw_base_name(&raw.text);
     let item_class = item_class_from_text(&raw.text);
-    let Some(item_type) = resolve_item_type(game, &base_name, item_class, &raw.text, data) else {
-        return slots.collect();
-    };
+    let item_type = resolve_item_type(game, &base_name, item_class, &raw.text, data);
     let base = data.and_then(|bundle| resolve_base(&base_name, bundle));
     let resolved_base = base.map_or(base_name.as_str(), |base| base.name.as_str());
     slots
-        .filter(|slot| slot_accepts_type(game, slot, &item_type, resolved_base, base))
+        .filter(|slot| {
+            build_accepts(slot, item_type.as_deref()).unwrap_or_else(|| {
+                item_type
+                    .as_deref()
+                    .is_none_or(|kind| slot_accepts_type(game, slot, kind, resolved_base, base))
+            })
+        })
         .collect()
 }
 
-/// Whether an off-hand item goes with the type of the weapon in the main hand
-/// (`ItemsTabClass:IsItemValidForSlot`). Like the calculation, it counts the keystones that allow
-/// more pairs of `PoE` 2 weapons as allocated.
-pub(super) fn fits_main_hand(game: Game, main: Option<&str>, off: &str) -> bool {
-    let one_handed = weapon_type(off) && !two_handed(off);
-    match (game, main) {
-        (_, Some("Bow")) => off == "Quiver",
-        (Game::Poe1, None) => off == "Shield" || one_handed,
-        (Game::Poe1, Some(main)) => {
-            !two_handed(main)
-                && (off == "Shield" || (one_handed && (main == "Wand") == (off == "Wand")))
+fn off_hand_compatible(
+    doc: &BuildDocument,
+    bundle: &GameBundle,
+    slot: &str,
+    raw: &RawItem,
+) -> Option<bool> {
+    let main_slot = match slot {
+        "Weapon 2" => "Weapon 1",
+        "Weapon 2 Swap" => "Weapon 1 Swap",
+        _ => return None,
+    };
+    let data = &bundle.data;
+    match &bundle.constants {
+        GameConstants::Poe1(_) => {
+            let main = active_item_set_ref(doc)
+                .and_then(|set| set.slots.iter().find(|entry| entry.name == main_slot))
+                .and_then(|entry| doc.items.iter().find(|item| item.id == entry.item_id));
+            pob_poe1::calc::equipment_off_hand_compatible(main, raw, data)
         }
-        (Game::Poe2, Some("Talisman")) => off == "Sceptre",
-        (Game::Poe2, Some("Staff")) => off == "Focus",
-        (Game::Poe2, main) => {
-            main.is_none_or(|main| !two_handed(main) || giants_blood(main))
-                && (matches!(off, "Shield" | "Focus" | "Sceptre")
-                    || (one_handed
-                        && !matches!(main, Some("Wand" | "Sceptre"))
-                        && !matches!(off, "Spear" | "Wand"))
-                    || giants_blood(off))
+        GameConstants::Poe2(constants) => {
+            let version = active_spec(doc).and_then(|spec| spec.tree_version.as_deref());
+            let tree = bundle.tree_for_version(version).ok()?;
+            let game = pob_poe2::calc::Poe2GameData {
+                tree,
+                data,
+                constants,
+            };
+            pob_poe2::calc::equipment_off_hand_compatible(doc, slot, raw, game)
         }
     }
 }
 
-/// Weapons that Giant's Blood allows in one hand.
-fn giants_blood(item_type: &str) -> bool {
-    ["Axe", "Mace", "Sword"]
-        .iter()
-        .any(|kind| item_type.ends_with(kind))
-}
-
-pub(super) fn validate_pool_item_slot(
-    game: Game,
+pub(in crate::state::items) fn validate_item_slot(
+    doc: &BuildDocument,
     slot: &str,
     raw: &RawItem,
-    data: Option<&GameDataBundle>,
+    bundle: Option<&GameBundle>,
 ) -> Result<(), AppError> {
-    let base_name = raw_base_name(&raw.text);
-    let item_class = item_class_from_text(&raw.text);
-    let Some(item_type) = resolve_item_type(game, &base_name, item_class, &raw.text, data) else {
-        return Ok(());
-    };
-    let base = data.and_then(|bundle| resolve_base(&base_name, bundle));
-    let resolved_base = base.map_or(base_name.as_str(), |base| base.name.as_str());
-    if !slot_accepts_type(game, slot, &item_type, resolved_base, base) {
+    check_slot_available(doc, slot, bundle)?;
+    if accepted_build_slots(doc, bundle, raw, std::iter::once(slot)).is_empty() {
         return Err(AppError::InvalidInput(format!(
-            "cannot equip {item_type} into slot '{slot}'"
+            "item does not fit slot '{slot}'"
         )));
     }
     Ok(())

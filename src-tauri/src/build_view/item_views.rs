@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use pob_app::{ItemControlsMeta, ItemCraftState};
+use pob_app::{GameBundle, ItemControlsMeta, ItemCraftState, compatible_build_item_slots};
 use pob_core::build_xml::BuildDocument;
 use pob_core::item::card::ItemCard;
 use serde::Serialize;
@@ -46,7 +46,7 @@ pub struct BuildItemView {
     pub used_in_specs: Vec<u32>,
     /// Whether the item is a jewel that can be socketed into a passive tree socket.
     pub is_jewel: bool,
-    /// Equipment slots that can accept this item in the active game. Empty for jewels.
+    /// Available equipment slots that can accept this item in the active build.
     pub compatible_slots: Vec<String>,
     /// Variant, rollable modifier, and `PoE` 2 rune socket metadata for this item.
     pub controls: ItemControlsMeta,
@@ -103,7 +103,12 @@ pub(super) fn item_cards(doc: &BuildDocument, metas: &[Arc<ItemMeta>]) -> BTreeM
 /// Returns all items in the build in file order, marking each item's equipped slot in the active
 /// item set (if any), every item set that references it, and its parsed control metadata.
 /// `metas` holds the metadata of each item of `doc`, in item order.
-pub(super) fn all_items(doc: &BuildDocument, metas: &[Arc<ItemMeta>]) -> Vec<BuildItemView> {
+pub(super) fn all_items(
+    doc: &BuildDocument,
+    metas: &[Arc<ItemMeta>],
+    bundle: Option<&GameBundle>,
+    equipment_slots: &[String],
+) -> Vec<BuildItemView> {
     let active_set = active_by_id(&doc.item_sets, doc.active_item_set, |set| set.id);
     doc.items
         .iter()
@@ -134,7 +139,7 @@ pub(super) fn all_items(doc: &BuildDocument, metas: &[Arc<ItemMeta>]) -> Vec<Bui
                 used_in_sets,
                 used_in_specs,
                 is_jewel: meta.is_jewel,
-                compatible_slots: meta.compatible_slots.clone(),
+                compatible_slots: compatible_build_item_slots(doc, bundle, item, equipment_slots),
                 controls: meta.controls.clone(),
                 craft_state: meta.craft_state.clone(),
             }

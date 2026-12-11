@@ -19,8 +19,6 @@ pub(crate) struct ItemMeta {
     pub(crate) title: String,
     /// Whether the item is a jewel.
     pub(crate) is_jewel: bool,
-    /// Equipment slots that can accept the item.
-    pub(crate) compatible_slots: Vec<String>,
     /// Variant, rollable modifier, and `PoE` 2 rune socket metadata.
     pub(crate) controls: ItemControlsMeta,
     /// Structured crafting state parsed from the item text.
@@ -39,7 +37,6 @@ impl ItemMeta {
         Self {
             title: item_title(&raw.text),
             is_jewel: is_jewel_text(&raw.text),
-            compatible_slots: reader.compatible_slots(raw),
             controls: reader.controls(raw),
             craft_state: reader.craft_state(raw),
             card: bundle.and_then(|bundle| reader.card(raw, &bundle.constants, level)),

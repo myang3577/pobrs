@@ -10,7 +10,7 @@ use pob_data_gen::game_data::BaseItemDef;
 use pob_data_gen::tree::NodeKind;
 use serde::{Deserialize, Serialize};
 
-use super::slots::{accepted_slots, equipment_slots, fits_main_hand};
+use super::slots::{accepted_build_slots, equipment_slots};
 use crate::evaluate::{available_workers, evaluate_parallel, stat_deltas};
 use crate::state::AppState;
 use crate::state::edit::{active_spec_mut, not_found};
@@ -297,18 +297,16 @@ impl ItemComparisonSnapshot {
             .flat_map(|slot| self.jewel_sockets_of(slot))
             .collect();
         candidates.extend(sockets);
-        let accepted = accepted_slots(
-            self.doc.game,
+        accepted_build_slots(
+            &self.doc,
+            Some(&self.bundle),
             item,
-            Some(&self.bundle.data),
             candidates.iter().map(String::as_str),
-        );
-        accepted
-            .into_iter()
-            .filter(|slot| self.fits_beside_main_hand(slot))
-            .filter(|slot| !slot.contains(" Jewel Socket ") || !is_unique(&item.text))
-            .map(str::to_owned)
-            .collect()
+        )
+        .into_iter()
+        .filter(|slot| !slot.contains(" Jewel Socket ") || !is_unique(&item.text))
+        .map(str::to_owned)
+        .collect()
     }
 
     /// Names of the jewel sockets of the item in `slot`.
@@ -331,25 +329,6 @@ impl ItemComparisonSnapshot {
         let set = active_item_set_ref(&self.doc)?;
         let id = set.slots.iter().find(|entry| entry.name == slot)?.item_id;
         self.item(id)
-    }
-
-    /// Whether the weapon in the main hand allows the item in an off-hand slot.
-    fn fits_beside_main_hand(&self, slot: &str) -> bool {
-        let Some(main_slot) = slot
-            .strip_prefix("Weapon 2")
-            .filter(|rest| rest.is_empty() || *rest == " Swap")
-            .map(|rest| format!("Weapon 1{rest}"))
-        else {
-            return true;
-        };
-        let main = self
-            .item_in(&main_slot)
-            .and_then(|item| self.base_of(&item.text));
-        let Some(off) = self.base_of(self.text()) else {
-            return true;
-        };
-        let main = main.map(|base| base.item_type.as_str());
-        fits_main_hand(self.doc.game, main, &off.item_type)
     }
 
     /// Jewel sockets of the passive tree that the jewel fits, with the number that upstream shows.

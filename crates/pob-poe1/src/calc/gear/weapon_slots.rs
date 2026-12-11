@@ -1,6 +1,10 @@
 //! Off-hand items that the main hand allows (`ItemsTabClass:IsItemValidForSlot`). Upstream
 //! unequips the other ones when it loads a build.
 
+use pob_core::build_xml::RawItem;
+use pob_data_gen::game_data::GameDataBundle;
+
+use super::item_bases;
 use crate::item::{ItemBases, ParsedItem};
 
 /// Weapon types that take one hand (`data.weaponTypeInfo`).
@@ -18,6 +22,28 @@ fn valid_off_hand(main_type: Option<&str>, off_type: &str) -> bool {
                     || (one_handed(off_type) && (main == "Wand") == (off_type == "Wand")))
         }
     }
+}
+
+/// Whether the off-hand item fits. Returns `None` when its base is unknown.
+#[must_use]
+pub fn equipment_off_hand_compatible(
+    main: Option<&RawItem>,
+    off: &RawItem,
+    data: &GameDataBundle,
+) -> Option<bool> {
+    let options = item_bases(data);
+    let weapon_type = |raw| {
+        let item = ParsedItem::from_raw_item(raw, &options);
+        item.base_name
+            .as_deref()
+            .and_then(|name| options.get(name))
+            .map(|base| base.item_type.as_str())
+    };
+    let off_type = weapon_type(off)?;
+    Some(match main.map(weapon_type) {
+        Some(None) => true,
+        main => valid_off_hand(main.flatten(), off_type),
+    })
 }
 
 /// Removes the `Weapon 2` item when the `Weapon 1` item does not allow it. An item with an unknown

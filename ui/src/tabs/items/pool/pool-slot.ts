@@ -4,7 +4,6 @@
 import type { BuildItemView, Game, TreeJewelSocketView } from "../../../backend/types";
 import { MAX_COMPARE_SLOTS, isInactiveWeaponSlot } from "../card/slot-diff";
 import { gearSocketsByParent, parseGearSocketSlot } from "../doll/slots/gear-sockets";
-import { compatibleSlotsForItem } from "../../../header/item-slots";
 
 const EMPTY_LENGTH = 0;
 const FIRST = 0;
@@ -20,21 +19,6 @@ interface PreviewSlotContext {
   readonly socketSlots?: readonly string[] | undefined;
   /** Whether Weapon Set II (`Swap`) is currently active. */
   readonly useSecondWeaponSet?: boolean | undefined;
-}
-
-function candidateSlotsOf(item: BuildItemView, ctx: PreviewSlotContext): readonly string[] {
-  if (item.compatible_slots.length > EMPTY_LENGTH) {
-    return item.compatible_slots.filter((slot) => ctx.slots.includes(slot));
-  }
-  if (ctx.game !== undefined) {
-    return compatibleSlotsForItem({
-      baseName: item.craft_state.base_name,
-      game: ctx.game,
-      isJewel: item.is_jewel,
-      raw: item.raw,
-    }).filter((slot) => ctx.slots.includes(slot));
-  }
-  return [];
 }
 
 /** Whether a pool item is a jewel that goes into the sockets of gear. */
@@ -68,7 +52,7 @@ function previewCandidatesOf(item: BuildItemView, ctx: PreviewSlotContext): read
   if (item.is_jewel) {
     return NO_SLOTS;
   }
-  return candidateSlotsOf(item, ctx);
+  return item.compatible_slots.filter((slot) => ctx.slots.includes(slot));
 }
 
 /**

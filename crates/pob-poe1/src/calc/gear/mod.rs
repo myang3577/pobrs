@@ -7,6 +7,7 @@ mod sockets;
 pub(super) mod tables;
 pub(super) mod weapon;
 mod weapon_slots;
+pub use weapon_slots::equipment_off_hand_compatible;
 
 use std::collections::HashMap;
 use std::sync::Arc;

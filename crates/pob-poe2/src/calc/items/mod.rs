@@ -30,7 +30,7 @@ use pob_data_gen::game_data::{BaseItemDef, GameDataBundle};
 use runes::RuneScaling;
 pub use runes::{character as character_runes, compatible_runes, resolved_runes, rune_influences};
 use slots::{disabled_slots, item_slot};
-pub use slots::{equipment_slot_available, weapon_slot_in_use};
+pub use slots::{equipment_off_hand_compatible, equipment_slot_available, weapon_slot_in_use};
 pub(super) use slots::{
     hands_empty, item_socketed_jewel, record_slot_flags, slot_in_use, valid_slot,
 };
