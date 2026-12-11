@@ -369,6 +369,12 @@ fn poe2_adopted_granted_group_preserves_explicit_active_skill_and_part_target() 
         poe2_spell("LegacySpell", 100.0, 0),
         poe2_spell("GrantedSpell", 300.0, 2),
     ]);
+    raw["gems"] = json!([{
+        "id": "Sigil", "name": "Sigil", "granted_effect_id": "Sigil", "is_support": false,
+        "secondary_granted_effect_id": null, "additional_granted_effect_ids": [],
+        "granted_effect_display_order": [], "tags": [], "req_str": 0, "req_dex": 0, "req_int": 0,
+        "natural_max_level": 1
+    }]);
     bundle.data = serde_json::from_value(raw)?;
     let state = test_state();
     state.lock()?.load_bundle(bundle);
@@ -384,7 +390,11 @@ fn poe2_adopted_granted_group_preserves_explicit_active_skill_and_part_target() 
     <Gem skillId="Sigil" nameSpec="Sigil" level="1"/>
     <Gem skillId="GrantedSpell" nameSpec="GrantedSpell" level="1"/>
   </Skill>
-</SkillSet></Skills></PathOfBuilding2>"#,
+</SkillSet></Skills>
+<Items activeItemSet="1"><Item id="1">Rarity: NORMAL
+Staff
+Grants Skill: Level 1 Sigil</Item><ItemSet id="1"><Slot name="Weapon 1" itemId="1"/></ItemSet></Items>
+</PathOfBuilding2>"#,
     )?;
     let main_dps = state
         .build_view()?
