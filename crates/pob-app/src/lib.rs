@@ -17,6 +17,7 @@ pub use evaluate::{
     allocation_counts, evaluate_build, evaluate_calcs_target, passive_tree_annotations,
     stat_breakdown, stat_breakdown_for_target, supported_breakdown_stats,
 };
+pub use export::export_xml;
 pub use import::{BuildSummary, import_build_input};
 pub use pob_core::breakdown::{
     BreakdownComponent, BreakdownEntry, BreakdownUnit, FullDpsSkillRow, StatBreakdown,
@@ -44,8 +45,8 @@ pub use state::{
     AnointRankEntry, AnointRankResult, AnointRankingBatch, AnointRankingSnapshot, AppState,
     AppStatus, ApplyAffixRequest, ApplyTimelessSeedRequest, BaseItemOption, BuildImport,
     ClusterJewelAffixPool, ClusterJewelCatalog, ClusterJewelCraftSpec, ClusterJewelNotableOption,
-    DEFAULT_AFFIX_GROUP_LIMIT, GemCost, GemEffectTooltip, GemOption, GemPaste, GemPick,
-    GemRequirements, GemReservation, GemStatSet, GemStatValue, GemTooltip, GemUpdate,
+    CustomModifierInput, DEFAULT_AFFIX_GROUP_LIMIT, GemCost, GemEffectTooltip, GemOption, GemPaste,
+    GemPick, GemRequirements, GemReservation, GemStatSet, GemStatValue, GemTooltip, GemUpdate,
     ItemAffixPool, ItemControlsMeta, ItemCraftPatch, ItemCraftState, ItemRankStat, ItemReader,
     ItemRollableMod, LoadoutSelection, MAX_UNIQUE_RANK_CANDIDATES, NodePowerBatch, NodePowerEntry,
     NodePowerResult, NodePowerSnapshot, PatchField, PowerStat, RuneOption, RuneSlotOption,

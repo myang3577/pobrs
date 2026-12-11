@@ -1,10 +1,8 @@
 //! Reader for `<Items>` raw items and item sets.
 
-use roxmltree::Node;
-
-use super::BuildXmlError;
-use super::attrs::{elements, flag, own_text, parse, parse_or, required, required_finite, text};
-use super::{ItemSet, ModRange, RawItem, SlotAssignment};
+use super::reader::Reader;
+use super::unmodelled::{Unmodelled, part_key};
+use super::{BuildXmlError, ItemSet, ModRange, RawItem, SlotAssignment};
 
 /// Items section values: active item set ID, items, and item sets.
 pub(super) type ItemsSection = (u32, Vec<RawItem>, Vec<ItemSet>);
@@ -12,66 +10,82 @@ pub(super) type ItemsSection = (u32, Vec<RawItem>, Vec<ItemSet>);
 /// Reads an `<Items>` element.
 ///
 /// Legacy files put `<Slot>` elements directly under `<Items>`. They become item set 1.
-pub(super) fn read_items(items: Node<'_, '_>) -> Result<ItemsSection, BuildXmlError> {
-    let active = parse_or(items, "activeItemSet", 1)?;
-    let raw = elements(items)
-        .filter(|n| n.has_tag_name("Item"))
+pub(super) fn read_items(items: &mut Reader<'_, '_>) -> Result<ItemsSection, BuildXmlError> {
+    let active = items.parse_or("activeItemSet", 1)?;
+    // Upstream writes the value of the active item set here, so the export does too.
+    let use_second_weapon_set = items.flag("useSecondWeaponSet", false);
+    let raw = items
+        .children("Item")
+        .into_iter()
         .map(read_item)
         .collect::<Result<_, _>>()?;
-    let mut sets = elements(items)
-        .filter(|n| n.has_tag_name("ItemSet"))
-        .map(|set| {
+    let mut sets = items
+        .children("ItemSet")
+        .into_iter()
+        .map(|mut set| {
             Ok(ItemSet {
-                id: parse_or(set, "id", 1)?,
-                title: text(set, "title"),
-                use_second_weapon_set: flag(set, "useSecondWeaponSet", false),
-                slots: read_slots(set)?,
+                id: set.parse_or("id", 1)?,
+                title: set.text("title"),
+                use_second_weapon_set: set.flag("useSecondWeaponSet", false),
+                slots: read_slots(&mut set)?,
+                unmodelled: set.unmodelled()?,
             })
         })
         .collect::<Result<Vec<_>, BuildXmlError>>()?;
-    let legacy = read_slots(items)?;
-    if sets.is_empty() && !legacy.is_empty() {
-        sets.push(ItemSet {
-            id: 1,
-            title: None,
-            use_second_weapon_set: flag(items, "useSecondWeaponSet", false),
-            slots: legacy,
-        });
+    if sets.is_empty() {
+        let slots = read_slots(items)?;
+        if !slots.is_empty() {
+            sets.push(ItemSet {
+                id: 1,
+                title: None,
+                use_second_weapon_set,
+                slots,
+                unmodelled: Unmodelled::default(),
+            });
+        }
     }
     Ok((active, raw, sets))
 }
 
-fn read_slots(parent: Node<'_, '_>) -> Result<Vec<SlotAssignment>, BuildXmlError> {
-    elements(parent)
-        .filter(|n| n.has_tag_name("Slot"))
-        .map(|slot| {
+fn read_slots(parent: &mut Reader<'_, '_>) -> Result<Vec<SlotAssignment>, BuildXmlError> {
+    parent
+        .children("Slot")
+        .into_iter()
+        .map(|mut slot| {
             Ok(SlotAssignment {
-                name: required(slot, "name")?,
-                item_id: parse_or(slot, "itemId", 0)?,
-                active: flag(slot, "active", false),
+                name: slot.required("name")?,
+                item_id: slot.parse_or("itemId", 0)?,
+                active: slot.flag("active", false),
+                unmodelled: slot.unmodelled()?,
             })
         })
         .collect()
 }
 
-fn read_item(node: Node<'_, '_>) -> Result<RawItem, BuildXmlError> {
+fn read_item(mut node: Reader<'_, '_>) -> Result<RawItem, BuildXmlError> {
+    let mut parts = Unmodelled::default();
+    let mut mod_ranges = Vec::new();
+    for mut range in node.children("ModRange") {
+        let id = range.required("id")?;
+        mod_ranges.push(ModRange {
+            id,
+            range: range.required_finite("range")?,
+        });
+        parts.add_part(part_key("ModRange", id), range.unmodelled()?);
+    }
     Ok(RawItem {
-        id: required(node, "id")?,
-        variant: parse(node, "variant")?,
-        variant_alt: parse(node, "variantAlt")?,
-        variant_alt2: parse(node, "variantAlt2")?,
-        variant_alt3: parse(node, "variantAlt3")?,
-        variant_alt4: parse(node, "variantAlt4")?,
-        variant_alt5: parse(node, "variantAlt5")?,
-        text: own_text(node).trim().to_owned(),
-        mod_ranges: elements(node)
-            .filter(|n| n.has_tag_name("ModRange"))
-            .map(|range| {
-                Ok(ModRange {
-                    id: required(range, "id")?,
-                    range: required_finite(range, "range")?,
-                })
-            })
-            .collect::<Result<_, BuildXmlError>>()?,
+        id: node.required("id")?,
+        variant: node.parse("variant")?,
+        variant_alt: node.parse("variantAlt")?,
+        variant_alt2: node.parse("variantAlt2")?,
+        variant_alt3: node.parse("variantAlt3")?,
+        variant_alt4: node.parse("variantAlt4")?,
+        variant_alt5: node.parse("variantAlt5")?,
+        text: node.own_text().trim().to_owned(),
+        mod_ranges,
+        unmodelled: Unmodelled {
+            parts: parts.parts,
+            ..node.unmodelled()?
+        },
     })
 }

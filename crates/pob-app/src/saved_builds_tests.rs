@@ -28,6 +28,20 @@ fn saves_lists_loads_and_deletes_builds() -> TestResult {
 }
 
 #[test]
+fn save_new_does_not_replace_a_saved_build() -> TestResult {
+    let dir = TempDir::new("save_new")?;
+    let store = SavedBuildsStore::new(&dir.0);
+    store.save_new("mine", "<A/>")?;
+    let taken = store.save_new(" mine ", "<B/>");
+    assert!(
+        matches!(&taken, Err(AppError::Storage(message)) if message.contains("'mine' already exists")),
+        "{taken:?}"
+    );
+    assert_eq!(store.load("mine")?, "<A/>");
+    Ok(())
+}
+
+#[test]
 fn rejects_names_that_can_leave_the_directory() -> TestResult {
     let dir = TempDir::new("saved_builds_names")?;
     let store = SavedBuildsStore::new(dir.0.join("builds"));

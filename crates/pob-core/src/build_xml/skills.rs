@@ -2,59 +2,78 @@
 
 use std::collections::BTreeMap;
 
-use roxmltree::Node;
+use super::reader::Reader;
+use super::unmodelled::{Unmodelled, part_key};
+use super::{BuildXmlError, GemSpec, SkillGroup, SkillSet};
 
-use super::BuildXmlError;
-use super::attrs::{elements, flag, parse, parse_or, text};
-use super::{GemSpec, SkillGroup, SkillSet};
+/// Skills section values: active skill set ID and skill sets.
+pub(super) type SkillsSection = (u32, Vec<SkillSet>);
 
 /// Reads the skill sets of a `<Skills>` element.
 ///
 /// Legacy files put `<Skill>` elements directly under `<Skills>`. They become skill set 1.
-pub(super) fn read_skills(skills: Node<'_, '_>) -> Result<(u32, Vec<SkillSet>), BuildXmlError> {
-    let active = parse_or(skills, "activeSkillSet", 1)?;
-    let mut sets = elements(skills)
-        .filter(|n| n.has_tag_name("SkillSet"))
-        .map(|set| {
+pub(super) fn read_skills(skills: &mut Reader<'_, '_>) -> Result<SkillsSection, BuildXmlError> {
+    let active = skills.parse_or("activeSkillSet", 1)?;
+    let mut sets = skills
+        .children("SkillSet")
+        .into_iter()
+        .map(|mut set| {
             Ok(SkillSet {
-                id: parse_or(set, "id", 1)?,
-                title: text(set, "title"),
-                groups: read_groups(set)?,
+                id: set.parse_or("id", 1)?,
+                title: set.text("title"),
+                groups: read_groups(&mut set)?,
+                unmodelled: set.unmodelled()?,
             })
         })
         .collect::<Result<Vec<_>, BuildXmlError>>()?;
-    let legacy = read_groups(skills)?;
-    if sets.is_empty() && !legacy.is_empty() {
-        sets.push(SkillSet {
-            id: 1,
-            title: None,
-            groups: legacy,
-        });
+    if sets.is_empty() {
+        let groups = read_groups(skills)?;
+        if !groups.is_empty() {
+            sets.push(SkillSet {
+                id: 1,
+                title: None,
+                groups,
+                unmodelled: Unmodelled::default(),
+            });
+        }
     }
     Ok((active, sets))
 }
 
-fn read_groups(parent: Node<'_, '_>) -> Result<Vec<SkillGroup>, BuildXmlError> {
-    elements(parent)
-        .filter(|n| n.has_tag_name("Skill"))
+/// Reads the skill groups. `PoB` 2 also saves the settings of groups that the build no longer
+/// has, with `removed="true"`. They are not groups of the build.
+fn read_groups(parent: &mut Reader<'_, '_>) -> Result<Vec<SkillGroup>, BuildXmlError> {
+    parent
+        .children_where(|node| {
+            node.has_tag_name("Skill") && node.attribute("removed") != Some("true")
+        })
+        .into_iter()
         .map(read_group)
         .collect()
 }
 
-fn read_group(node: Node<'_, '_>) -> Result<SkillGroup, BuildXmlError> {
+fn read_group(mut node: Reader<'_, '_>) -> Result<SkillGroup, BuildXmlError> {
+    let legacy_enabled = node.flag("active", false);
+    let legacy_skill_part = node.parse("skillPart")?;
+    let mut gems = node
+        .children("Gem")
+        .into_iter()
+        .map(read_gem)
+        .collect::<Result<Vec<_>, _>>()?;
+    if let (Some(part), Some(gem)) = (legacy_skill_part, gems.first_mut()) {
+        gem.skill_part = Some(part);
+    }
     Ok(SkillGroup {
-        slot: text(node, "slot"),
-        enabled: flag(node, "enabled", false) || flag(node, "active", false),
-        label: text(node, "label"),
-        source: text(node, "source"),
-        imbued_support: text(node, "imbuedSupport").filter(|s| !s.is_empty()),
-        main_active_skill: parse_or(node, "mainActiveSkill", 1)?,
-        include_in_full_dps: flag(node, "includeInFullDPS", false),
-        group_count: parse(node, "groupCount")?,
-        gems: elements(node)
-            .filter(|n| n.has_tag_name("Gem"))
-            .map(read_gem)
-            .collect::<Result<_, _>>()?,
+        slot: node.text("slot"),
+        enabled: node.flag("enabled", false) || legacy_enabled,
+        label: node.text("label"),
+        source: node.text("source"),
+        imbued_support: node.text("imbuedSupport").filter(|s| !s.is_empty()),
+        main_active_skill: node.parse_or("mainActiveSkill", 1)?,
+        include_in_full_dps: node.flag("includeInFullDPS", false),
+        group_count: node.parse("groupCount")?,
+        gems,
+        unmodelled: node.unmodelled()?,
     })
 }
 
@@ -69,43 +88,55 @@ fn integral_i32(value: &str) -> Option<i32> {
     (number.is_finite() && number.fract() == 0.0 && in_range).then_some(number as i32)
 }
 
-fn read_gem(node: Node<'_, '_>) -> Result<GemSpec, BuildXmlError> {
+fn read_gem(mut node: Reader<'_, '_>) -> Result<GemSpec, BuildXmlError> {
+    let (stat_set_indexes, parts) = read_stat_set_indexes(&mut node)?;
     Ok(GemSpec {
-        name_spec: text(node, "nameSpec").unwrap_or_default(),
-        skill_id: text(node, "skillId"),
-        gem_id: text(node, "gemId"),
-        variant_id: text(node, "variantId"),
-        level: parse(node, "level")?,
+        name_spec: node.text("nameSpec").unwrap_or_default(),
+        skill_id: node.text("skillId"),
+        gem_id: node.text("gemId"),
+        variant_id: node.text("variantId"),
+        level: node.parse("level")?,
         // Upstream reads `tonumber(corruptLevel) or 0`, so a malformed value is not an error.
-        corrupt_level: text(node, "corruptLevel")
+        corrupt_level: node
+            .text("corruptLevel")
             .and_then(|value| integral_i32(value.trim()))
             .unwrap_or(0),
-        corrupted: flag(node, "corrupted", false),
-        quality: parse(node, "quality")?,
-        quality_id: text(node, "qualityId"),
-        enabled: flag(node, "enabled", true),
-        count: parse_or(node, "count", 1)?,
-        enable_global1: flag(node, "enableGlobal1", true),
-        enable_global2: flag(node, "enableGlobal2", false),
-        skill_part: parse(node, "skillPart")?,
-        skill_minion_item_set: parse(node, "skillMinionItemSet")?,
-        skill_mine_count: parse(node, "skillMineCount")?,
-        skill_stage_count: parse(node, "skillStageCount")?,
-        stat_set_indexes: read_stat_set_indexes(node)?,
+        corrupted: node.flag("corrupted", false),
+        quality: node.parse("quality")?,
+        quality_id: node.text("qualityId"),
+        enabled: node.flag("enabled", true),
+        count: node.parse_or("count", 1)?,
+        enable_global1: node.flag("enableGlobal1", true),
+        enable_global2: node.flag("enableGlobal2", false),
+        skill_part: node.parse("skillPart")?,
+        skill_minion_item_set: node.parse("skillMinionItemSet")?,
+        skill_mine_count: node.parse("skillMineCount")?,
+        skill_stage_count: node.parse("skillStageCount")?,
+        stat_set_indexes,
+        unmodelled: Unmodelled {
+            parts: parts.parts,
+            ..node.unmodelled()?
+        },
     })
 }
 
-fn read_stat_set_indexes(node: Node<'_, '_>) -> Result<BTreeMap<String, u32>, BuildXmlError> {
+fn read_stat_set_indexes(
+    node: &mut Reader<'_, '_>,
+) -> Result<(BTreeMap<String, u32>, Unmodelled), BuildXmlError> {
     let mut indexes = BTreeMap::new();
-    for child in elements(node).filter(|n| n.has_tag_name("StatSetIndex")) {
-        let Some(granted_effect) = text(child, "grantedEffect").filter(|s| !s.is_empty()) else {
-            continue;
-        };
-        if let Some(index) = parse::<u32>(child, "index")? {
+    let mut parts = Unmodelled::default();
+    for mut child in node.children("StatSetIndex") {
+        let granted_effect = child.text("grantedEffect").filter(|s| !s.is_empty());
+        let index = child.parse("index")?;
+        if let (Some(granted_effect), Some(index)) = (granted_effect, index) {
+            parts.add_part(
+                part_key("StatSetIndex", &granted_effect),
+                child.unmodelled()?,
+            );
             indexes.insert(granted_effect, index);
         }
     }
-    Ok(indexes)
+    Ok((indexes, parts))
 }
 
 #[cfg(test)]
