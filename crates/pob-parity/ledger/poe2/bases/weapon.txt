@@ -1,19 +1,16 @@
 poe2/bases/Adept Rune in caster
 poe2/bases/Aldur's Legacy in caster
 poe2/bases/Ancient Rune of the Horde in sceptre
-poe2/bases/Anvil Maul
 poe2/bases/Aromatic Sceptre
 poe2/bases/Astrid's Creativity in caster
 poe2/bases/Bear Idol in sceptre
 poe2/bases/Betrayal of Aldur in caster
-poe2/bases/Blacksmith Maul
 poe2/bases/Boar Idol in sceptre
 poe2/bases/Breath of Aldur in caster
 poe2/bases/Cat Idol in sceptre
 poe2/bases/Chiming Staff
 poe2/bases/Devotional Sceptre
 poe2/bases/Devouring Sceptre
-poe2/bases/Forge Maul
 poe2/bases/Fox Idol in sceptre
 poe2/bases/Greater Adept Rune in caster
 poe2/bases/Greater Resolve Rune in caster
@@ -76,7 +73,6 @@ poe2/bases/Rune of Consistency in caster
 poe2/bases/Rune of Renown in caster
 poe2/bases/Rune of Vitality in caster
 poe2/bases/Rune of the Hunt in sceptre
-poe2/bases/Runeforged Forge Maul
 poe2/bases/Serle's Triumph in caster
 poe2/bases/Shrine Sceptre, FourSceptre6a
 poe2/bases/Shrine Sceptre, FourSceptre6b

@@ -25,14 +25,17 @@ fn game_data() -> Value {
             "add_flags": [], "weapon_types": [], "minion_skill_types": [],
             "ignore_minion_types": false, "cannot_be_supported": false, "side_bar": "show",
             "parts": [{"name": "Part", "flags": {}}],
+            "add_minion_list": [], "supported_actor": "any",
             "quality_stats": [{"stat": "s", "per_quality": 1, "stat_set_indexes": []}]}],
         "minions": {"minion": {"name": "Minion", "life": 1, "damage": 1, "attack_time": 1,
             "fire_resist": 0, "cold_resist": 0, "lightning_resist": 0, "chaos_resist": 0,
             "damage_spread": 0, "base_damage_ignores_attack_speed": false, "hostile": false,
-            "skill_list": []}},
+            "monster_tags": [], "skill_list": []}},
         "runes": [{"name": "Rune", "slots": [{"slot": "boots", "kind": "Rune", "lines": [],
             "bonded": [], "can_socket_in_unique_items": true, "can_socket_in_jewellery": true}]}],
         "uniques": [],
+        "config_options": [],
+        "boss_skills": {},
         "item_affixes": [{"id": "affix", "affix_type": "prefix", "source": "explicit",
             "affix_name": "", "lines": [], "level": 1, "group": "", "mod_tags": [],
             "weight_keys": [], "weight_vals": []}],
@@ -114,6 +117,8 @@ fn gem_or_skill_without_an_exported_field_does_not_load() -> TestResult {
                     "gem_families",
                     "minion_uses",
                     "minion_item_source",
+                    "add_minion_list",
+                    "supported_actor",
                 ],
             ),
             (
@@ -146,6 +151,8 @@ fn game_data_without_an_exported_field_does_not_load() -> TestResult {
                     "item_affixes",
                     "mod_scalability",
                     "legion",
+                    "config_options",
+                    "boss_skills",
                 ],
             ),
             ("/bases/0", &["implicit_mod_types"]),
@@ -159,6 +166,7 @@ fn game_data_without_an_exported_field_does_not_load() -> TestResult {
                     "damage_spread",
                     "base_damage_ignores_attack_speed",
                     "hostile",
+                    "monster_tags",
                     "skill_list",
                 ],
             ),
@@ -252,4 +260,27 @@ fn tree_without_an_exported_field_does_not_load() -> TestResult {
             ("/nodes/0", &["mastery_effect_ids"]),
         ],
     )
+}
+
+#[test]
+fn support_without_its_added_minion_does_not_load() -> TestResult {
+    let mut data = game_data();
+    let minion = data["minions"]["minion"].take();
+    data["minions"] = json!({"SummonedPhantasm": minion});
+    data["skills"][0]["id"] = json!("SupportSummonPhantasm");
+    data["skills"][0]["is_support"] = json!(true);
+    data["skills"][0]["add_minion_list"] = json!(["SummonedPhantasm"]);
+    data["gems"][0]["granted_effect_id"] = json!("SupportSummonPhantasm");
+    data["gems"][0]["is_support"] = json!(true);
+    serde_json::from_value::<GameDataBundle>(data.clone())?;
+
+    data["minions"] = json!({});
+    let message = serde_json::from_value::<GameDataBundle>(data)
+        .err()
+        .map_or_default(|err| err.to_string());
+    assert_eq!(
+        message,
+        "skill SupportSummonPhantasm adds unknown minion SummonedPhantasm"
+    );
+    Ok(())
 }

@@ -260,7 +260,7 @@ fn is_dual_wield(env: &Env, setup: &SkillSetup, main_weapon: &Weapon, is_attack:
 
 /// Calculates main skill offence and `FullDPS` across included skill groups.
 /// Returns the main skill, or the default attack of the equipped weapons.
-fn resolve_main_skill<'a>(
+pub(super) fn resolve_main_skill<'a>(
     env: &Env,
     doc: &'a BuildDocument,
     data: &'a GameDataBundle,
@@ -309,7 +309,7 @@ pub(super) fn main_skill_is_totem(
         .is_some_and(|(setup, _)| setup.skill_flags.contains("totem"))
 }
 
-fn main_skill_setup(
+pub(super) fn main_skill_setup(
     env: &Env,
     doc: &BuildDocument,
     data: &GameDataBundle,

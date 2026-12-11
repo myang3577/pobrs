@@ -13,6 +13,7 @@ pub(super) fn apply(func: &mut SkillFunc<'_, '_>) -> bool {
         "Barrage" | "BarrageAltX" | "BlastRain" | "VaalLightningArrow" if part == 2 => {
             func.set("dpsMultiplier", count);
         }
+        "AzmeriHydraBarrage" => func.set("dpsMultiplier", count),
         "BlazingSalvo" if part == 2 => func.scale_dps(count),
         "IceSpear" | "IceSpearAltX" if matches!(part, 3 | 4) => func.scale_dps(count),
         "LancingSteel" | "LancingSteelAltX" if part == 2 => lancing_steel(func, count),

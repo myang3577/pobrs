@@ -1,9 +1,5 @@
-poe1/mods/#% increased Absolution Cast Speed
-poe1/mods/#% increased Attack Speed if you've changed Stance Recently
 poe1/mods/#% increased Attack Speed per # Accuracy Rating
-poe1/mods/#% increased Movement Speed if you've Cast Dash recently
 poe1/mods/#% increased Unearth Cast Speed
 poe1/mods/Increases and Reductions to Cast Speed apply to Attack Speed
 poe1/mods/Ranger: #% increased Movement Speed
 poe1/mods/Shadow: #% increased Attack and Cast Speed
-poe1/mods/When Hit, gain a random Movement Speed modifier from #% reduced to #% increased, until Hit again

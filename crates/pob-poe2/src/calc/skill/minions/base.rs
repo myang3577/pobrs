@@ -285,7 +285,7 @@ mod tests {
             "fire_resist": 10, "cold_resist": 0, "lightning_resist": 0, "chaos_resist": 0,
             "companion": { "fire_resist": 50, "cold_resist": 0, "lightning_resist": 0,
                            "chaos_resist": 0, "reservation": 30 },
-            "hostile": false, "skill_list": [],
+            "hostile": false, "monster_tags": [], "skill_list": [],
             "name": "Living Lightning", "life": 1.0, "damage": 0.35, "damage_spread": 0.8,
             "attack_time": 2.0, "base_damage_ignores_attack_speed": true
         }))

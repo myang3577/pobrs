@@ -33,7 +33,8 @@
   },
   "game_constants": {
     "SkillDamageBaseEffectiveness": 3.885209,
-    "SkillDamageIncrementalEffectiveness": 0.360246
+    "SkillDamageIncrementalEffectiveness": 0.360246,
+    "EnergyShieldRatioOfLife": 40
   },
   "monster_constants": {
     "base_critical_strike_multiplier": 130,
@@ -50,6 +51,8 @@
     "monsterDamageTable": [0],
     "monsterArmourTable": [0],
     "monsterLifeTable": [100],
+    "monsterLifeTable2": [10],
+    "monsterLifeTable3": [10],
     "monsterEvasionTable": [0],
     "monsterAccuracyTable": [0],
     "monsterAllyLifeTable": [0],

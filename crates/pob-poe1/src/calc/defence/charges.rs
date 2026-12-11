@@ -7,56 +7,6 @@ use super::super::output::Poe1CalcOutput;
 use super::super::setup::Env;
 use super::{cfg, flag};
 
-/// Config flags that become `Use<Name>` flag modifiers (`ConfigOptions.lua` `use*` checks).
-const USE_OPTIONS: [(&str, &str); 8] = [
-    ("usePowerCharges", "UsePowerCharges"),
-    ("useFrenzyCharges", "UseFrenzyCharges"),
-    ("useEnduranceCharges", "UseEnduranceCharges"),
-    ("useBrineCharges", "UseBrineCharges"),
-    ("useSiphoningCharges", "UseSiphoningCharges"),
-    ("useChallengerCharges", "UseChallengerCharges"),
-    ("useBlitzCharges", "UseBlitzCharges"),
-    ("useGhostShrouds", "UseGhostShrouds"),
-];
-
-/// Config counts that become override modifiers. The flag is `true` for `countAllowZero` inputs;
-/// a `count` input of zero is not applied.
-const OVERRIDE_OPTIONS: [(&str, &str, bool); 13] = [
-    ("overridePowerCharges", "PowerCharges", false),
-    ("overrideFrenzyCharges", "FrenzyCharges", false),
-    ("overrideEnduranceCharges", "EnduranceCharges", false),
-    ("overrideBrineCharges", "BrineCharges", false),
-    ("overrideSiphoningCharges", "SiphoningCharges", false),
-    ("overrideChallengerCharges", "ChallengerCharges", false),
-    ("overrideBlitzCharges", "BlitzCharges", false),
-    ("overrideGhostShrouds", "GhostShrouds", false),
-    ("overrideInspirationCharges", "InspirationCharges", true),
-    ("overrideBloodCharges", "BloodCharges", true),
-    ("overrideSpiritCharges", "SpiritCharges", true),
-    ("overrideSpiritInfusion", "SpiritInfusion", true),
-    ("overrideCrabBarriers", "CrabBarriers", true),
-];
-
-/// Adds the config charge flags and overrides. Call once: `calculate` runs more than once.
-pub(super) fn add_config_mods(env: &mut Env<'_>) {
-    let mut mods = Vec::new();
-    for (option, name) in USE_OPTIONS {
-        if env.config.flag(option) {
-            mods.push(Mod::flag(name).with_source("Config"));
-        }
-    }
-    for (option, name, allow_zero) in OVERRIDE_OPTIONS {
-        if let Some(value) = env.config.input_number(option)
-            && (allow_zero || value != 0.0)
-        {
-            mods.push(Mod::number(name, ModType::Override, value).with_source("Config"));
-        }
-    }
-    for m in mods {
-        env.db.add_mod(m);
-    }
-}
-
 struct Charges<'a, 'e> {
     env: &'a Env<'e>,
     out: &'a mut Poe1CalcOutput,
@@ -251,10 +201,12 @@ fn other_counts(c: &mut Charges<'_, '_>) {
         c.set(&plural, used(c, &plural, max));
     }
     let inspiration_max = c.get("InspirationChargesMax");
-    c.set(
-        "InspirationCharges",
-        c.over("InspirationCharges").unwrap_or(inspiration_max),
-    );
+    if !c.env.is_minion {
+        c.set(
+            "InspirationCharges",
+            c.over("InspirationCharges").unwrap_or(inspiration_max),
+        );
+    }
     if c.flag("UseGhostShrouds") {
         c.set("GhostShrouds", c.over("GhostShrouds").unwrap_or(3.0));
     }

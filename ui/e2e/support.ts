@@ -100,7 +100,7 @@ async function saveBuildAs(page: Page, name: string): Promise<void> {
 /** Makes the active PoE 1 build dirty by changing the Bandit quest in Config. */
 async function makeDirtyViaBandit(page: Page, bandit = "Oak"): Promise<void> {
   await openTab(page, "Config");
-  await page.getByLabel("Bandit quest").selectOption(bandit);
+  await page.getByLabel("Bandit quest:").selectOption(bandit);
   await expect(page.getByText("Unsaved changes")).toBeVisible();
 }
 

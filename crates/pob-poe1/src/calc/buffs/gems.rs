@@ -4,14 +4,14 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use pob_core::build_xml::{GemSpec, SkillGroup};
 use pob_core::mod_db::{EvalConfig, KeywordFlags, Mod, ModDB, ModStore, ModType, ModValue};
-use pob_data_gen::constants::{Poe1Constants, Poe1SkillDamage, StatModTemplate};
-use pob_data_gen::game_data::{GameDataBundle, GemDef, SkillDef, SkillLevelDef};
+use pob_data_gen::constants::{Poe1Constants, Poe1GameConstants, StatModTemplate};
+use pob_data_gen::game_data::{GameDataBundle, GemDef, SkillDef, SkillLevelDef, StatSetDef};
 
-pub(in crate::calc) mod ally_life;
 pub(in crate::calc) mod ally_pools;
 pub(in crate::calc) mod buff_effect;
 pub(in crate::calc) mod guardian;
 pub(in crate::calc) mod minion_buffs;
+pub(in crate::calc) mod minion_counts;
 mod properties;
 mod support_rules;
 
@@ -23,6 +23,9 @@ use super::socket_quality;
 pub(in crate::calc) use super::stat_map::{GlobalEffectMeta, stat_map_entries, stat_map_mods};
 pub(in crate::calc) use super::supports::group_supports;
 use crate::calc::modlib::{round, skill_data};
+
+/// `statInterpolation` value that interpolates a stat between two gem levels.
+const LINEAR_INTERPOLATION: u8 = 2;
 
 /// `statInterpolation` value that scales a stat with the damage effectiveness of the gem level.
 const EFFECTIVENESS_INTERPOLATION: u8 = 3;
@@ -37,7 +40,8 @@ pub(in crate::calc) struct GemEffect<'a> {
     pub(in crate::calc) skill_part: Option<u32>,
     pub(in crate::calc) skill_mine_count: Option<u32>,
     pub(in crate::calc) skill_stage_count: Option<u32>,
-    pub(in crate::calc) skill_minion_item_set: Option<u32>,
+    /// Level of the minion that uses the skill. `None` for the player.
+    pub(in crate::calc) actor_level: Option<u32>,
 }
 
 /// Selected part of a multi-part skill. Upstream leaves single-part skills unset.
@@ -175,13 +179,19 @@ pub(in crate::calc) fn skill_keywords(
         })
 }
 
+/// An active skill and the socketed gem that grants it.
+#[derive(Debug, Clone)]
+pub(in crate::calc) struct ActiveGem<'a> {
+    pub(in crate::calc) effect: GemEffect<'a>,
+    pub(in crate::calc) spec: &'a GemSpec,
+}
+
 /// An enabled socket group: active skills and the supports linked to them.
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone)]
 pub(in crate::calc) struct GemGroup<'a> {
     pub(in crate::calc) slot: Option<String>,
-    /// Whether an item or other generated source granted the group.
-    pub(in crate::calc) from_source: bool,
-    pub(in crate::calc) actives: Vec<GemEffect<'a>>,
+    pub(in crate::calc) spec: &'a SkillGroup,
+    pub(in crate::calc) actives: Vec<ActiveGem<'a>>,
     /// Gem names in socket order, including disabled gems. The curse priority reads the socket
     /// of the gem with the name of the curse.
     pub(in crate::calc) gem_names: Vec<String>,
@@ -359,7 +369,7 @@ pub(in crate::calc) fn gem_tags<'a>(data: &'a GameDataBundle, spec: &GemSpec) ->
 
 fn collect_group<'a>(
     doc: &pob_core::build_xml::BuildDocument,
-    group: &SkillGroup,
+    group: &'a SkillGroup,
     data: &'a GameDataBundle,
     db: &dyn ModStore,
 ) -> GemGroup<'a> {
@@ -367,14 +377,15 @@ fn collect_group<'a>(
     let slot = effective.as_deref();
     let mut out = GemGroup {
         slot: effective.clone(),
-        from_source: group.source.is_some(),
-        ..GemGroup::default()
+        spec: group,
+        actives: Vec::new(),
+        gem_names: group
+            .gems
+            .iter()
+            .map(|spec| gem_name(data, spec).to_owned())
+            .collect(),
+        supports: group_supports(doc, data, db, group),
     };
-    out.gem_names = group
-        .gems
-        .iter()
-        .map(|spec| gem_name(data, spec).to_owned())
-        .collect();
     for (index, spec) in group.gems.iter().enumerate().filter(|(_, s)| s.enabled) {
         let socket_quality = socket_quality::bonus(doc, data, db, group, index);
         let tags = gem_tags(data, spec);
@@ -382,21 +393,23 @@ fn collect_group<'a>(
             if skill.is_support || (has_global_effect(skill) && !global_enabled) {
                 continue;
             }
-            out.actives.push(GemEffect {
-                skill,
-                level: gem_level(db, skill, tags, slot, spec.level.unwrap_or(1)),
-                quality: spec.quality.unwrap_or(0)
-                    + quality_bonus(db, skill, tags, slot)
-                    + socket_quality,
-                enable_global: global_enabled,
-                skill_part: gem_skill_part(skill, spec),
-                skill_mine_count: spec.skill_mine_count,
-                skill_stage_count: spec.skill_stage_count,
-                skill_minion_item_set: spec.skill_minion_item_set,
+            out.actives.push(ActiveGem {
+                spec,
+                effect: GemEffect {
+                    skill,
+                    level: gem_level(db, skill, tags, slot, spec.level.unwrap_or(1)),
+                    quality: spec.quality.unwrap_or(0)
+                        + quality_bonus(db, skill, tags, slot)
+                        + socket_quality,
+                    enable_global: global_enabled,
+                    skill_part: gem_skill_part(skill, spec),
+                    skill_mine_count: spec.skill_mine_count,
+                    skill_stage_count: spec.skill_stage_count,
+                    actor_level: None,
+                },
             });
         }
     }
-    out.supports = group_supports(doc, data, db, group);
     out
 }
 
@@ -432,7 +445,7 @@ pub(in crate::calc) fn use_second_weapon_set(doc: &pob_core::build_xml::BuildDoc
 
 /// Collects the enabled groups of the active skill set, including gem level and quality bonuses.
 pub(in crate::calc) fn enabled_groups<'a>(
-    doc: &pob_core::build_xml::BuildDocument,
+    doc: &'a pob_core::build_xml::BuildDocument,
     data: &'a GameDataBundle,
     db: &dyn ModStore,
 ) -> Vec<GemGroup<'a>> {
@@ -445,7 +458,7 @@ pub(in crate::calc) fn enabled_groups<'a>(
         .collect()
 }
 
-fn effectiveness(skill: &SkillDef, actor_level: f64, scale: &Poe1SkillDamage) -> f64 {
+fn effectiveness(skill: &SkillDef, actor_level: f64, scale: &Poe1GameConstants) -> f64 {
     (scale.skill_damage_base_effectiveness
         + scale.skill_damage_incremental_effectiveness * (actor_level - 1.0))
         * skill.base_effectiveness.unwrap_or(1.0)
@@ -469,7 +482,7 @@ fn add_quality_stats(gem: &GemEffect<'_>, stats: &mut BTreeMap<String, f64>) {
 
 fn add_set_level_stats(
     gem: &GemEffect<'_>,
-    set: &pob_data_gen::game_data::StatSetDef,
+    set: &StatSetDef,
     constants: &Poe1Constants,
     stats: &mut BTreeMap<String, f64>,
 ) {
@@ -483,17 +496,47 @@ fn add_set_level_stats(
         return;
     };
     let requirement = gem.level_def().map_or(1, |l| l.level_requirement);
-    let actor = level.actor_level.unwrap_or_else(|| f64::from(requirement));
+    let actor = gem
+        .actor_level
+        .map(f64::from)
+        .or(level.actor_level)
+        .unwrap_or_else(|| f64::from(requirement));
     for (index, key) in set.stat_keys.iter().enumerate() {
         let raw = level.values.get(index).copied().unwrap_or(1.0);
         let kind = level.stat_interpolation.get(index).copied().unwrap_or(1);
-        let value = if kind == EFFECTIVENESS_INTERPOLATION {
-            round(effectiveness(gem.skill, actor, &constants.skill_damage) * raw)
-        } else {
-            raw
+        let value = match kind {
+            EFFECTIVENESS_INTERPOLATION => {
+                round(effectiveness(gem.skill, actor, &constants.game_constants) * raw)
+            }
+            LINEAR_INTERPOLATION => interpolated(gem.skill, set, level.level, index, actor),
+            _ => raw,
         };
         *stats.entry(key.clone()).or_insert(0.0) += value;
     }
+}
+
+/// Value of the stat `index` of `set` between `level` and the next one, at the level `actor` of
+/// the actor.
+fn interpolated(skill: &SkillDef, set: &StatSetDef, level: u32, index: usize, actor: f64) -> f64 {
+    let value = |at: usize| set.levels[at].values.get(index).copied().unwrap_or(1.0);
+    let last = set.levels.len() - 1;
+    let current = set
+        .levels
+        .iter()
+        .position(|l| l.level == level)
+        .unwrap_or(0);
+    let Some(prev) = (current + 1).min(last).checked_sub(1) else {
+        return round(value(current));
+    };
+    let requirement = |at: usize| {
+        let found = skill
+            .levels
+            .iter()
+            .find(|l| l.level == set.levels[at].level);
+        f64::from(found.map_or(1, |l| l.level_requirement))
+    };
+    let (low, high) = (requirement(prev), requirement(prev + 1));
+    round(value(prev) + (value(prev + 1) - value(prev)) * (actor - low) / (high - low))
 }
 
 /// Stat values of a gem level and quality (`calcLib.buildSkillInstanceStats`).

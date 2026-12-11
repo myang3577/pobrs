@@ -1,10 +1,12 @@
 //! Enemy defences and monster tables.
 
+use std::collections::BTreeMap;
+
+use pob_core::mod_db::{Mod, ModType};
 use pob_data_gen::constants::Poe1Constants;
 
 use super::config::Config;
 use super::modlib::round;
-use super::setup::boss_skill::BossSkill;
 use super::weapon::DAMAGE_TYPES;
 
 /// Mean Pinnacle boss armour multiplier from `Data/Bosses.lua` (`PinnacleArmourMean`).
@@ -43,9 +45,8 @@ pub(super) fn level(config: &Config, character_level: u32, constants: &Poe1Const
 /// Defences and attack profile of the enemy, from the config (`enemyDB` of `CalcSetup`).
 #[derive(Debug, Clone, Default)]
 pub(super) struct Enemy {
-    pub(super) armour: f64,
-    pub(super) evasion: f64,
-    pub(super) block: f64,
+    armour: f64,
+    evasion: f64,
     /// Hit damage per type in [`DAMAGE_TYPES`] order.
     damage: [f64; 5],
     /// Enemy critical strike chance in percent before player evasion (`enemyCritChance`).
@@ -58,8 +59,8 @@ pub(super) struct Enemy {
     pub(super) damage_type: String,
     /// Enemy attack or cast time in milliseconds.
     pub(super) skill_time_ms: f64,
-    /// Multiplier to damage taken by the enemy (e.g. `0.3` for Uber Pinnacle Boss).
-    pub(super) damage_taken_mult: f64,
+    /// More damage that the enemy takes in percent (`-70` for an Uber Pinnacle Boss).
+    damage_taken_more: f64,
     resist: [f64; 4],
     max_resist: [f64; 4],
     /// Enemy penetration of player resistances (`enemy<Type>Pen`).
@@ -80,7 +81,7 @@ struct BossDefaults {
     player_pen: [f64; 4],
     armour: f64,
     evasion: f64,
-    damage_taken_mult: f64,
+    damage_taken_more: f64,
 }
 
 impl BossDefaults {
@@ -103,7 +104,7 @@ impl BossDefaults {
                 player_pen: [0.0; 4],
                 armour: base_armour,
                 evasion: base_evasion,
-                damage_taken_mult: 1.0,
+                damage_taken_more: 0.0,
             },
             "Boss" => {
                 let d = round(base_dmg * 1.5 * misc.std_boss_dps_mult);
@@ -113,7 +114,7 @@ impl BossDefaults {
                     player_pen: [0.0; 4],
                     armour: base_armour,
                     evasion: base_evasion,
-                    damage_taken_mult: 1.0,
+                    damage_taken_more: 0.0,
                 }
             }
             "Uber" => {
@@ -125,7 +126,7 @@ impl BossDefaults {
                     player_pen: [pen, pen, pen, 0.0],
                     armour: round(base_armour * UBER_ARMOUR_MEAN / 100.0),
                     evasion: round(base_evasion * UBER_EVASION_MEAN / 100.0),
-                    damage_taken_mult: 0.3,
+                    damage_taken_more: -70.0,
                 }
             }
             _ => {
@@ -137,7 +138,7 @@ impl BossDefaults {
                     player_pen: [pen, pen, pen, 0.0],
                     armour: round(base_armour * PINNACLE_ARMOUR_MEAN / 100.0),
                     evasion: round(base_evasion * PINNACLE_EVASION_MEAN / 100.0),
-                    damage_taken_mult: 1.0,
+                    damage_taken_more: 0.0,
                 }
             }
         }
@@ -145,59 +146,41 @@ impl BossDefaults {
 }
 
 impl Enemy {
-    /// Reads the enemy config values with `PoB` boss placeholder fallbacks.
+    /// Reads the enemy config values. The boss tier gives the defaults: upstream
+    /// resets the placeholders of the build to them (`ConfigOptions.lua`, `enemyIsBoss`).
     pub(super) fn from_config(
         config: &Config,
         enemy_level: u32,
         constants: &Poe1Constants,
-        preset: Option<&BossSkill>,
     ) -> Self {
         let boss_tier = config.text("enemyIsBoss").unwrap_or("Pinnacle");
         let defaults = BossDefaults::from_constants(boss_tier, enemy_level, constants);
-        let crit_chance = config.input_number("enemyCritChance").unwrap_or_else(|| {
-            preset.map_or_else(
-                || config.number("enemyCritChance").unwrap_or(5.0),
-                |p| p.crit_chance,
-            )
-        });
+        let crit_chance = config.input_number("enemyCritChance").unwrap_or(5.0);
         let crit_damage = config
-            .number("enemyCritDamage")
+            .input_number("enemyCritDamage")
             .unwrap_or(constants.monster.base_critical_strike_multiplier - 100.0);
         let mut enemy = Self {
-            armour: config.number("enemyArmour").unwrap_or(defaults.armour),
-            evasion: config.number("enemyEvasion").unwrap_or(defaults.evasion),
-            block: config.number("enemyBlockChance").unwrap_or(0.0),
-            damage: preset.map_or_else(
-                || Self::damage_from(config, &defaults),
-                |p| {
-                    p.damage(
-                        config,
-                        constants.monster_tables.damage.at_level(enemy_level),
-                    )
-                },
-            ),
+            armour: config
+                .input_number("enemyArmour")
+                .unwrap_or(defaults.armour),
+            evasion: config
+                .input_number("enemyEvasion")
+                .unwrap_or(defaults.evasion),
+            damage: Self::damage_from(config, &defaults),
             crit_chance,
             crit_damage,
-            physical_overwhelm: if preset.is_some() {
-                config.input_number("enemyPhysicalOverwhelm").unwrap_or(0.0)
-            } else {
-                config.number("enemyPhysicalOverwhelm").unwrap_or(0.0)
-            },
-            damage_type: preset
-                .map_or_else(
-                    || config.text("enemyDamageType").unwrap_or("Average"),
-                    |p| p.damage_type,
-                )
+            physical_overwhelm: config.input_number("enemyPhysicalOverwhelm").unwrap_or(0.0),
+            damage_type: config
+                .text("enemyDamageType")
+                .unwrap_or("Average")
                 .to_owned(),
-            skill_time_ms: config.input_number("enemySpeed").unwrap_or_else(|| {
-                preset.map_or_else(|| config.number("enemySpeed").unwrap_or(700.0), |p| p.speed)
-            }),
-            damage_taken_mult: defaults.damage_taken_mult * config.delirious().0,
+            skill_time_ms: config.input_number("enemySpeed").unwrap_or(700.0),
+            damage_taken_more: defaults.damage_taken_more,
             ..Self::default()
         };
         for (i, kind) in RESIST_TYPES.iter().enumerate() {
             enemy.resist[i] = config
-                .number(&format!("enemy{kind}Resist"))
+                .input_number(&format!("enemy{kind}Resist"))
                 .unwrap_or(defaults.resist[i]);
             enemy.max_resist[i] = if config.flag("enemyMaxResist") {
                 ENEMY_MAX_RESIST
@@ -208,23 +191,57 @@ impl Enemy {
                     .clamp(ENEMY_MAX_RESIST, MAX_RESIST_CAP)
             };
             let pen_input = format!("enemy{kind}Pen");
-            enemy.player_pen[i] = preset.map_or_else(
-                || config.number(&pen_input).unwrap_or(defaults.player_pen[i]),
-                |p| {
-                    config
-                        .input_number(&pen_input)
-                        .unwrap_or_else(|| p.penetration(kind))
-                },
-            );
+            enemy.player_pen[i] = config
+                .input_number(&pen_input)
+                .unwrap_or(defaults.player_pen[i]);
         }
         enemy
+    }
+
+    /// The numbers of the enemy options, by input name.
+    pub(super) fn option_numbers(&self, level: u32) -> BTreeMap<String, f64> {
+        let mut numbers = BTreeMap::from(
+            [
+                ("enemyLevel", f64::from(level)),
+                ("enemyArmour", self.armour),
+                ("enemyEvasion", self.evasion),
+                ("enemyCritChance", self.crit_chance),
+                ("enemyCritDamage", self.crit_damage),
+                ("enemyPhysicalOverwhelm", self.physical_overwhelm),
+                ("enemySpeed", self.skill_time_ms),
+            ]
+            .map(|(name, value)| (name.to_owned(), value)),
+        );
+        for (kind, value) in DAMAGE_TYPES.iter().zip(self.damage) {
+            numbers.insert(format!("enemy{kind}Damage"), value);
+        }
+        for (i, kind) in RESIST_TYPES.iter().enumerate() {
+            numbers.insert(format!("enemy{kind}Resist"), self.resist[i]);
+            numbers.insert(format!("enemy{kind}Pen"), self.player_pen[i]);
+        }
+        numbers
+    }
+
+    /// The modifiers of the enemy for its defences and the damage that it takes.
+    pub(super) fn mods(&self) -> Vec<Mod> {
+        let mut mods = vec![
+            Mod::number("Armour", ModType::Base, self.armour).with_source("Config"),
+            Mod::number("Evasion", ModType::Base, self.evasion).with_source("Config"),
+        ];
+        if self.damage_taken_more != 0.0 {
+            mods.push(
+                Mod::number("DamageTaken", ModType::More, self.damage_taken_more)
+                    .with_source("Boss"),
+            );
+        }
+        mods
     }
 
     /// The configured hit damage per type, else the damage of the boss tier.
     fn damage_from(config: &Config, defaults: &BossDefaults) -> [f64; 5] {
         let mut damage = defaults.damage;
         for (value, kind) in damage.iter_mut().zip(DAMAGE_TYPES) {
-            if let Some(configured) = config.number(&format!("enemy{kind}Damage")) {
+            if let Some(configured) = config.input_number(&format!("enemy{kind}Damage")) {
                 *value = configured;
             }
         }
@@ -281,10 +298,29 @@ mod tests {
             r#"<PathOfBuilding><Build className="Witch"/><Config>
             <Input name="enemyIsBoss" string="None"/></Config></PathOfBuilding>"#,
         )?;
-        let config = Config::from_document(&doc);
+        let config = Config::new(doc.active_config());
         assert_eq!(level(&config, 100, &constants), 85);
         assert_eq!(level(&config, 60, &constants), 60);
         assert_eq!(level(&Config::default(), 60, &constants), 84);
+        Ok(())
+    }
+
+    #[test]
+    fn saved_placeholders_do_not_replace_the_defaults_of_the_boss_tier()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let constants = pob_fixtures::poe1_constants()?;
+        let doc = BuildDocument::parse(
+            r#"<PathOfBuilding><Build className="Witch"/><Config>
+            <Input name="enemyIsBoss" string="None"/>
+            <Placeholder name="enemyLevel" number="84"/>
+            <Placeholder name="enemyFireDamage" number="2241"/>
+            <Placeholder name="enemyFireResist" number="50"/></Config></PathOfBuilding>"#,
+        )?;
+        let config = Config::new(doc.active_config());
+        assert_eq!(level(&config, 60, &constants), 60);
+        let enemy = Enemy::from_config(&config, 60, &constants);
+        assert!(enemy.damage("Fire").abs() < f64::EPSILON);
+        assert!(enemy.resist_with("Fire", 0.0, None, 0.0).abs() < f64::EPSILON);
         Ok(())
     }
 }

@@ -1,4 +1,3 @@
-poe1/uniques/Death Rush
 poe1/uniques/Enmity's Embrace
 poe1/uniques/Kaom's Sign
 poe1/uniques/Lost Unity

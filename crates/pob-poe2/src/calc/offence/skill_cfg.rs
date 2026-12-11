@@ -3,10 +3,9 @@
 
 use std::collections::BTreeSet;
 
-use pob_core::mod_db::{EvalConfig, KeywordFlags, ModFlags};
+use pob_core::mod_db::{EvalConfig, KeywordFlags, ModFlags, ModStore};
 use pob_data_gen::game_data::SkillDef;
 
-use super::super::config::DEFAULT_ENEMY_DISTANCE;
 use super::super::items::Weapon;
 use super::super::setup::Env;
 use super::super::skill::{self, SkillSetup};
@@ -205,9 +204,8 @@ pub(super) fn skill_cfg(
         base_flags: skill_flags,
         // `CalcActiveSkill.lua:688,702`: the effective mode uses the enemy distance.
         distance: Some(
-            env.config
-                .number("enemyDistance")
-                .unwrap_or(DEFAULT_ENEMY_DISTANCE),
+            env.db
+                .get_multiplier("enemyDistance", &EvalConfig::default()),
         ),
         ..EvalConfig::default()
     };

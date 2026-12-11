@@ -35,6 +35,7 @@ pub use defence::gem_stat_requirement;
 pub use error::{CalcError, CalcResult};
 pub use offence::skill::{gem_states, group_active_skill_entries};
 pub use output::Poe1CalcOutput;
+use pob_data_gen::game_data::ConfigUsage;
 pub use setup::{
     TimelessConqueror, TimelessJewelKind, TimelessModRef, TimelessNodeChange, TimelessScanError,
     TimelessSeedNode, TimelessSeedScan, TreeGeometry, passive_tree_annotations,
@@ -65,7 +66,7 @@ pub fn gem_instance_stats(
         skill_part: None,
         skill_mine_count: None,
         skill_stage_count: None,
-        skill_minion_item_set: None,
+        actor_level: None,
     };
     buffs::gems::level_stats(&gem, constants)
 }
@@ -93,9 +94,33 @@ pub fn calculate_build(
     data: &GameDataBundle,
     constants: &Poe1Constants,
 ) -> CalcResult {
+    calculate(doc, tree, data, constants).map(|(_, out)| out)
+}
+
+/// Calculates like [`calculate_build`], and tells how the build uses the config options.
+///
+/// # Errors
+///
+/// Returns the errors of [`calculate_build`].
+pub fn calculate_build_with_config(
+    doc: &BuildDocument,
+    tree: &PassiveTreeData,
+    data: &GameDataBundle,
+    constants: &Poe1Constants,
+) -> Result<(Poe1CalcOutput, ConfigUsage), CalcError> {
+    let (env, out) = calculate(doc, tree, data, constants)?;
+    Ok((out, config::usage::of_build(&env)))
+}
+
+fn calculate<'a>(
+    doc: &'a BuildDocument,
+    tree: &PassiveTreeData,
+    data: &'a GameDataBundle,
+    constants: &'a Poe1Constants,
+) -> Result<(setup::Env<'a>, Poe1CalcOutput), CalcError> {
     let mut env = setup::build_env(doc, tree, data, constants)?;
     let mut out = Poe1CalcOutput::default();
     defence::calculate(&mut env, &mut out);
     offence::calculate(&env, &mut out);
-    Ok(out)
+    Ok((env, out))
 }

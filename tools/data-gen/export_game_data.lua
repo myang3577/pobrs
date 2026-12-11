@@ -264,6 +264,7 @@ local function encode_gem(id, gem, skill)
 		{ "additional_granted_effect_ids", array(additional_granted_effect_ids(gem), str) },
 		{ "granted_effect_display_order", array(gem.grantedEffectDisplayOrder or {}, num) },
 		{ "tags", array(true_keys(gem.tags), str) },
+		{ "gem_family", opt(gem.gemFamily, str) },
 		{ "req_str", num(gem.reqStr or 0) },
 		{ "req_dex", num(gem.reqDex or 0) },
 		{ "req_int", num(gem.reqInt or 0) },
@@ -506,6 +507,8 @@ local function encode_skill(id, skill)
 		{ "gem_families", array(skill.gemFamily or {}, str) },
 		{ "minion_uses", array(true_keys(skill.minionUses or {}), str) },
 		{ "minion_item_source", str(skill.minionHasItemSet and "item_set" or "player") },
+		{ "add_minion_list", array(skill.addMinionList or {}, str) },
+		{ "supported_actor", str(skill.isTrigger and "player" or "any") },
 	})
 end
 
@@ -522,6 +525,19 @@ local function load_skills()
 end
 
 -- Minions ----------------------------------------------------------------------------------
+
+-- The tags of PoE 1 monsters that upstream rules read.
+local MONSTER_TAGS = { beast = true, construct = true, skeleton = true, spider = true }
+
+local function monster_tags(minion)
+	local tags = {}
+	for _, tag in ipairs(minion.monsterTags or {}) do
+		if MONSTER_TAGS[tag] then
+			tags[#tags + 1] = tag
+		end
+	end
+	return tags
+end
 
 -- PoE 2 tames monsters as companions, which have their own resistances and reservation.
 local function encode_companion(minion)
@@ -569,6 +585,9 @@ local function encode_minion(minion)
 		{ "crit_chance", opt(minion.critChance, num) },
 		{ "hostile", minion.hostile and "true" or "false" },
 		{ "limit", opt(minion.limit, str) },
+		{ "life_scaling", opt(minion.lifeScaling, str) },
+		{ "damage_fixup", opt(minion.damageFixup, num) },
+		{ "monster_tags", array(monster_tags(minion), str) },
 		{ "spectre_reservation", opt(minion.spectreReservation, num) },
 		{ "companion", minion.companionReservation and encode_companion(minion) or nil },
 		{ "monster", is_monster and encode_monster(minion) or nil },
@@ -578,14 +597,12 @@ local function encode_minion(minion)
 end
 
 -- Like upstream `Data.lua`, a spectre is a minion with the spectre limit, and it replaces a minion
--- with the same id. The PoE 1 engine does not read spectres yet.
+-- with the same id.
 local function load_minions()
 	local minions = dofile(src .. "/Data/Minions.lua")(codec.make_mod, codec.make_flag)
-	if game == "poe2" then
-		for id, spectre in pairs(dofile(src .. "/Data/Spectres.lua")(codec.make_mod, codec.make_flag)) do
-			spectre.limit = "ActiveSpectreLimit"
-			minions[id] = spectre
-		end
+	for id, spectre in pairs(dofile(src .. "/Data/Spectres.lua")(codec.make_mod, codec.make_flag)) do
+		spectre.limit = "ActiveSpectreLimit"
+		minions[id] = spectre
 	end
 	return minions
 end
@@ -648,6 +665,8 @@ file:write(',\n"legion":', legion_json)
 if index_json then
 	file:write(',\n"timeless_index":', index_json)
 end
+file:write(',\n"boss_skills":', dofile(script_dir .. "/export_boss_skills.lua")(src, codec))
+file:write(',\n"config_options":', dofile(script_dir .. "/export_config_options.lua")(codec, game, script_dir))
 file:write("\n}\n")
 file:close()
 

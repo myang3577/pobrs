@@ -38,6 +38,8 @@ pub struct GemDef {
     pub granted_effect_display_order: Vec<usize>,
     /// Sorted gem tags.
     pub tags: Vec<String>,
+    /// Support gem family, when upstream assigns one (`PoE` 2).
+    pub gem_family: Option<String>,
     /// Strength requirement weight.
     pub req_str: u32,
     /// Dexterity requirement weight.
@@ -250,6 +252,11 @@ pub struct SkillDef {
     pub minion_uses: Vec<String>,
     /// Upstream `minionHasItemSet`: where the items of [`SkillDef::minion_uses`] come from.
     pub minion_item_source: MinionItemSource,
+    /// Upstream `addMinionList` (`PoE 1` supports): ids of the minion types that the support adds
+    /// to the supported skill.
+    pub add_minion_list: Vec<String>,
+    /// Upstream `isTrigger` (`PoE 1` supports): whose skills the support can support.
+    pub supported_actor: SupportedActor,
 }
 
 /// Where the items that the minions of a skill use come from.
@@ -263,11 +270,33 @@ pub enum MinionItemSource {
     ItemSet,
 }
 
+/// Actors whose skills a support can support.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SupportedActor {
+    /// The player and its minions.
+    #[default]
+    Any,
+    /// The player. The support triggers the skill, which it cannot do for a minion.
+    Player,
+}
+
 impl SkillDef {
     /// Number of parts of a multi-part skill.
     #[must_use]
     pub fn part_count(&self) -> u32 {
         u32::try_from(self.parts.len()).unwrap_or(u32::MAX)
+    }
+
+    /// Level of this skill when a minion of level `minion_level` uses it: the last one that the
+    /// minion meets the requirement of.
+    #[must_use]
+    pub fn level_for_minion(&self, minion_level: u32) -> u32 {
+        self.levels
+            .iter()
+            .take_while(|level| level.level_requirement <= minion_level)
+            .last()
+            .map_or(1, |level| level.level)
     }
 }
 

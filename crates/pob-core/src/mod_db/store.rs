@@ -163,6 +163,11 @@ pub trait ModStore: fmt::Debug {
         query::list(self.as_dyn(), names, cfg)
     }
 
+    /// Returns the entries of the `List` values of `name` whose `key` field is `key`.
+    fn list_entries(&self, name: &str, key: &str, cfg: &EvalConfig) -> Vec<ModValue> {
+        query::list_entries(self.as_dyn(), name, key, cfg)
+    }
+
     /// Returns matching values with their modifiers. `None` matches every type. Zero
     /// values are skipped, except for `Override`.
     fn tabulate(

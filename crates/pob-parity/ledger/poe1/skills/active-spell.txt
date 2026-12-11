@@ -1,13 +1,5 @@
-poe1/skills/active/Absolution
-poe1/skills/active/Absolution of Inspiring
-poe1/skills/active/Animate Guardian
-poe1/skills/active/Animate Guardian of Smiting
-poe1/skills/active/Animate Weapon
-poe1/skills/active/Animate Weapon of Ranged Arms
 poe1/skills/active/Firestorm
 poe1/skills/active/Firestorm part 2
-poe1/skills/active/Herald of Agony
-poe1/skills/active/Herald of Purity
 poe1/skills/active/Lightning Spire Trap of Zapping
 poe1/skills/active/Lightning Spire Trap of Zapping part 2
 poe1/skills/active/Lightning Spire Trap of Zapping part 3
@@ -15,45 +7,9 @@ poe1/skills/active/Lightning Spire Trap of Zapping part 4
 poe1/skills/active/Lightning Spire Trap of Zapping part 5
 poe1/skills/active/Lightning Spire Trap of Zapping part 6
 poe1/skills/active/Pact of Ghorr
-poe1/skills/active/Raise Zombie
-poe1/skills/active/Raise Zombie of Falling
-poe1/skills/active/Raise Zombie of Slamming
-poe1/skills/active/Summon Carrion Golem
-poe1/skills/active/Summon Carrion Golem of Hordes
-poe1/skills/active/Summon Carrion Golem of Scavenging
-poe1/skills/active/Summon Chaos Golem
-poe1/skills/active/Summon Chaos Golem of Hordes
-poe1/skills/active/Summon Chaos Golem of the Maelstrom
-poe1/skills/active/Summon Flame Golem
-poe1/skills/active/Summon Flame Golem of Hordes
-poe1/skills/active/Summon Flame Golem of the Meteor
-poe1/skills/active/Summon Holy Relic
-poe1/skills/active/Summon Holy Relic of Conviction
-poe1/skills/active/Summon Ice Golem
-poe1/skills/active/Summon Ice Golem of Hordes
-poe1/skills/active/Summon Ice Golem of Shattering
-poe1/skills/active/Summon Lightning Golem
-poe1/skills/active/Summon Lightning Golem of Hordes
-poe1/skills/active/Summon Raging Spirit
-poe1/skills/active/Summon Raging Spirit of Enormity
-poe1/skills/active/Summon Reaper
-poe1/skills/active/Summon Reaper of Eviscerating
-poe1/skills/active/Summon Reaper of Revenants
-poe1/skills/active/Summon Skeletons
-poe1/skills/active/Summon Skeletons of Archers
-poe1/skills/active/Summon Skeletons of Mages
-poe1/skills/active/Summon Skitterbots
-poe1/skills/active/Summon Stone Golem
-poe1/skills/active/Summon Stone Golem of Hordes
-poe1/skills/active/Summon Stone Golem of Safeguarding
 poe1/skills/active/Unearth
-poe1/skills/active/Vaal Animate Weapon
-poe1/skills/active/Vaal Animate Weapon of Ranged Arms
-poe1/skills/active/Vaal Animate Weapon of Self Reflection
 poe1/skills/active/Vaal Arctic Armour
 poe1/skills/active/Vaal Firestorm
 poe1/skills/active/Vaal Rejuvenation Totem
-poe1/skills/active/Vaal Summon Skeletons
-poe1/skills/active/Vaal Summon Skeletons of Archers
 poe1/skills/active/Vaal Summon Skeletons of Mages
 poe1/skills/active/Void Sphere

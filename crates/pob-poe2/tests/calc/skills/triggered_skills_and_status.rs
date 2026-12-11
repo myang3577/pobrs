@@ -180,11 +180,8 @@ fn status_immunity_outputs_follow_the_immunity_flags() -> Result<(), String> {
 #[test]
 fn inherent_rage_loss_outputs_follow_the_modifiers() -> Result<(), String> {
     let rage = |lines: &[&str]| -> Result<(f64, f64), String> {
-        let config = format!(
-            r#"<Input name="useRage" boolean="true"/>{}"#,
-            mods_input(lines)
-        );
-        let out = eval_skill(&fire_spell("MainSpell", 1.0, 1.0), &config)?;
+        let lines = [&["Gain 1 Rage on Melee Hit"], lines].concat();
+        let out = eval_skill(&fire_spell("MainSpell", 1.0, 1.0), &mods_input(&lines))?;
         Ok((
             num(&out, "InherentRageLoss")?,
             num(&out, "InherentRageLossDelay")?,

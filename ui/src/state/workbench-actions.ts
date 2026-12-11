@@ -29,6 +29,7 @@ type WorkbenchQueries = Pick<
   | "getStatBreakdown"
   | "inspectCalcs"
   | "listBaseItems"
+  | "listConfigOptions"
   | "listGems"
   | "listMonsters"
   | "listRunes"
@@ -91,6 +92,7 @@ function createQueries(client: IpcClient): WorkbenchQueries {
     getStatBreakdown: async (...args) => client.getStatBreakdown(...args),
     inspectCalcs: async (...args) => client.inspectCalcs(...args),
     listBaseItems: async (...args) => client.listBaseItems(...args),
+    listConfigOptions: async (...args) => client.listConfigOptions(...args),
     listGems: async (...args) => client.listGems(...args),
     listMonsters: async (...args) => client.listMonsters(...args),
     listRunes: async (...args) => client.listRunes(...args),

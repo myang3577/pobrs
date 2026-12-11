@@ -3,11 +3,13 @@
 mod custom_mods;
 #[cfg(test)]
 mod custom_mods_tests;
+mod options;
 mod remove;
 #[cfg(test)]
 mod tests;
 
 pub use custom_mods::CustomModifierInput;
+pub use options::{ConfigChoiceView, ConfigOptionView, ConfigSectionView};
 use pob_core::build_xml::{BuildDocument, ConfigInput, ConfigSet, Unmodelled};
 
 use super::AppState;

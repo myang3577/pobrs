@@ -17,7 +17,9 @@ use self::cluster_view::{ClusterGraphView, cluster_graph_view};
 #[cfg(test)]
 pub(crate) use self::config_views::ConfigKind;
 pub(crate) use self::config_views::{ConfigView, CustomModBlockView};
-use self::config_views::{active_config_text, config_view, custom_mod_blocks_view};
+use self::config_views::{
+    active_config_text, config_placeholders_view, config_view, custom_mod_blocks_view,
+};
 pub(crate) use self::item_cache::ItemViewCache;
 use self::item_views::{BuildItemView, ItemView, all_items, item_title, items_view};
 use self::jewel_views::{JewelItemView, TreeJewelSocketView, jewel_items, jewel_sockets};
@@ -99,6 +101,10 @@ pub struct BuildView {
     pub all_items: Vec<BuildItemView>,
     /// Config inputs.
     pub config: Vec<ConfigView>,
+    /// Numbers that empty config fields stand for.
+    pub config_placeholders: Vec<ConfigView>,
+    /// Ids of the config options that the build uses.
+    pub visible_config_options: Vec<String>,
     /// Custom modifier blocks of the active config set.
     pub custom_mod_blocks: Vec<CustomModBlockView>,
     /// Build notes.
@@ -234,6 +240,7 @@ pub(crate) fn build_view(
     let item_metas = item_cache.item_metas(doc, bundle);
     let output = output.unwrap_or_else(|| UnifiedCalcOutput::empty(doc.game));
     let (stats, non_finite_stats) = split_stats(output.stats);
+    let config_usage = output.config_usage.unwrap_or_default();
     let weapon_sets = bundle
         .map(|bundle| skill_group_weapon_sets(doc, bundle))
         .transpose()?
@@ -285,6 +292,8 @@ pub(crate) fn build_view(
         items: items_view(doc, &item_metas),
         all_items: all_items(doc, &item_metas),
         config: config_view(doc),
+        config_placeholders: config_placeholders_view(doc, &config_usage.enemy_defaults),
+        visible_config_options: config_usage.visible_options,
         custom_mod_blocks: custom_mod_blocks_view(doc),
         notes: doc.notes.clone().unwrap_or_default(),
         tree_version: active_spec(doc).and_then(|spec| spec.tree_version.clone()),

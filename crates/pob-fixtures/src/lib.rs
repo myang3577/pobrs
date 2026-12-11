@@ -22,6 +22,70 @@ const fn constants_json(game: Game) -> &'static str {
     }
 }
 
+/// Returns the config options of `game` that tests use, from the exported game data without labels,
+/// tooltips, and visibility rules. Each line of the fixture is an option without the fields that
+/// have the usual value.
+fn config_options(game: &str) -> Value {
+    let lines = match game {
+        "poe1" => include_str!("config-options-poe1.jsonl"),
+        "poe2" => include_str!("config-options-poe2.jsonl"),
+        _ => "",
+    };
+    let options: Vec<Value> = lines
+        .lines()
+        .map(|line| complete_config_option(serde_json::from_str(line).unwrap_or_default()))
+        .collect();
+    json!([{"name": "Options", "options": options}])
+}
+
+/// Returns the boss skills of `PoE` 1 from the exported game data. Each line of the fixture is one
+/// skill.
+fn boss_skills() -> Value {
+    let skills = include_str!("boss-skills.jsonl").lines();
+    let skills = skills.filter_map(|line| serde_json::from_str::<(String, Value)>(line).ok());
+    Value::Object(skills.collect())
+}
+
+/// Returns `fields` with the other fields that `usual` has.
+fn with_usual(mut usual: Value, fields: Value) -> Value {
+    merge(&mut usual, fields);
+    usual
+}
+
+fn complete_config_option(option: Value) -> Value {
+    let name = &option["name"];
+    let mut option = with_usual(
+        json!({"id": name, "label": name, "kind": "check", "choices": [], "default": null,
+            "heading": null, "placeholder": null, "tooltip": null, "visibility": [], "implies": [],
+            "hide_if_invalid": false, "zero_applies": false, "effects": []}),
+        option,
+    );
+    complete_effects(&mut option["effects"]);
+    for choice in option["choices"].as_array_mut().into_iter().flatten() {
+        *choice = with_usual(
+            json!({"label": "", "tooltip": null, "effects": []}),
+            choice.take(),
+        );
+        complete_effects(&mut choice["effects"]);
+    }
+    option
+}
+
+fn complete_effects(effects: &mut Value) {
+    for effect in effects.as_array_mut().into_iter().flatten() {
+        *effect = with_usual(
+            json!({"enemy": false, "replaces": false, "source": "Config", "amount": null,
+                "requires": null, "modifier": {"mod_type": "FLAG", "value": null, "flags": 0,
+                    "keyword_flags": 0, "tags": []}}),
+            effect.take(),
+        );
+        if let Value::Object(_) = &effect["amount"] {
+            let amount = effect["amount"].take();
+            effect["amount"] = with_usual(json!({"scale": 0, "offset": 0}), amount);
+        }
+    }
+}
+
 /// Returns the skill stat map of the base damage stats of `PoE` 1 skills.
 fn base_damage_stat_map() -> Value {
     let mut map = serde_json::Map::new();
@@ -128,12 +192,15 @@ pub fn poe2_constants_with(overrides: Value) -> Result<Poe2Constants, serde_json
 }
 
 /// Adds a table to the game data JSON `tables` for each table that it lacks: the Legion table with
-/// one passive, the `PoE` 1 tattoos with one entry, and the other tables empty. Also completes the
-/// gems, the skills, and the minions.
+/// one passive, the `PoE` 1 tattoos with one entry, the config options that tests use, and the
+/// other tables empty. Also completes the gems, the skills, and the minions.
 #[must_use]
 pub fn complete_game_data(tables: Value) -> Value {
+    let game = tables["game"].as_str().unwrap_or_default();
     let mut data = json!({
         "bases": [], "gems": [], "skills": [], "minions": {}, "uniques": [], "item_affixes": [],
+        "config_options": config_options(game),
+        "boss_skills": boss_skills(),
         "mod_scalability": {},
         "legion": {
             "nodes": [{"id": "vaal_keystone_1", "name": "Divine Flesh",
@@ -163,10 +230,9 @@ pub fn complete_game_data(tables: Value) -> Value {
     for skill in data["skills"].as_array_mut().into_iter().flatten() {
         *skill = complete_skill(skill.take());
     }
-    if data["game"] == "poe2" {
-        for minion in data["minions"].as_object_mut().into_iter().flatten() {
-            complete_minion(minion.1);
-        }
+    let is_poe2 = data["game"] == "poe2";
+    for (_, minion) in data["minions"].as_object_mut().into_iter().flatten() {
+        complete_minion(minion, is_poe2);
     }
     data
 }
@@ -177,8 +243,13 @@ fn add_defaults(object: &mut Value, defaults: Value) {
     merge(object, given);
 }
 
-/// Adds to the `PoE` 2 minion JSON `minion` the stats of a spectre and of a companion.
-fn complete_minion(minion: &mut Value) {
+/// Adds the tags of a monster to the minion JSON `minion`, and in `PoE` 2 the stats of a spectre
+/// and of a companion.
+fn complete_minion(minion: &mut Value, is_poe2: bool) {
+    add_defaults(minion, json!({"monster_tags": []}));
+    if !is_poe2 {
+        return;
+    }
     let defaults = json!({"spectre_reservation": 0, "companion": {"fire_resist": 0,
         "cold_resist": 0, "lightning_resist": 0, "chaos_resist": 0, "reservation": 0}});
     add_defaults(minion, defaults);
@@ -195,7 +266,8 @@ pub fn complete_skill(mut skill: Value) -> Value {
     }
     let defaults = json!({"add_flags": [], "weapon_types": [], "minion_skill_types": [],
         "ignore_minion_types": false, "cannot_be_supported": false, "parts": [], "side_bar": "show",
-        "gem_families": [], "minion_uses": [], "minion_item_source": "player"});
+        "gem_families": [], "minion_uses": [], "minion_item_source": "player",
+        "add_minion_list": [], "supported_actor": "any"});
     add_defaults(&mut skill, defaults);
     skill
 }

@@ -4,7 +4,7 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types, typescript/require-await */
 
-import { BASE_STATS, GAME_STATS, demoBuild, demoTree } from "../mock-demo";
+import { BASE_STATS, GAME_STATS, demoBuild, demoTree, mockConfigOptions } from "../mock-demo";
 import type {
   BuildFileCommands,
   BuildView,
@@ -176,6 +176,7 @@ type NativeMockCommands = Pick<
   | keyof BuildFileCommands
   | "getGameAssetManifest"
   | "listBaseItems"
+  | "listConfigOptions"
   | "listGems"
   | "listRunes"
   | "listUniques"
@@ -194,16 +195,26 @@ function rankGems(context: NativeMockContext, input: RankGemsInput): GemRankingR
   return mockGemRanking(build, input);
 }
 
+/** The list of a game, or an empty list when its data is not loaded. */
+function listLoaded<TItem>(
+  context: NativeMockContext,
+  game: Game,
+  list: (game: Game) => readonly TItem[],
+): readonly TItem[] {
+  return context.loaded.has(game) ? list(game) : [];
+}
+
 const NO_ASSET_MANIFEST: GameAssetManifest | undefined = undefined;
 
 function createNativeMockCommands(context: NativeMockContext): NativeMockCommands {
   return {
     ...createBuildFileMockCommands(context),
     getGameAssetManifest: async () => NO_ASSET_MANIFEST,
-    listBaseItems: async (game: Game) => (context.loaded.has(game) ? mockBaseItems(game) : []),
-    listGems: async (game: Game) => (context.loaded.has(game) ? mockGems(game) : []),
-    listRunes: async (game: Game) => (context.loaded.has(game) ? mockRunes(game) : []),
-    listUniques: async (game: Game) => (context.loaded.has(game) ? mockUniques(game) : []),
+    listBaseItems: async (game: Game) => listLoaded(context, game, mockBaseItems),
+    listConfigOptions: async (game: Game) => listLoaded(context, game, mockConfigOptions),
+    listGems: async (game: Game) => listLoaded(context, game, mockGems),
+    listRunes: async (game: Game) => listLoaded(context, game, mockRunes),
+    listUniques: async (game: Game) => listLoaded(context, game, mockUniques),
     rankGems: async (input: RankGemsInput) => rankGems(context, input),
   };
 }

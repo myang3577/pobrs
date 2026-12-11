@@ -6,7 +6,7 @@
 //! calculation does not read `ScorchOverride`, so the conversion has no effect today.
 
 use pob_core::build_xml::{BuildDocument, GemSpec, ItemSet, RawItem, SkillGroup};
-use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore};
+use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModType};
 use pob_data_gen::game_data::SkillDef;
 
 use super::buff_effect::skill_type_cfg;
@@ -16,10 +16,11 @@ use super::{
 };
 use crate::calc::buffs::auras::skill_disabled;
 use crate::calc::buffs::{buff_effect_scale, decode_aura_entry};
-use crate::calc::gear;
+use crate::calc::gear::{self, SlotItem};
 use crate::calc::modlib::scale_mod_in_place;
 use crate::calc::offence::skill::group_active_skills;
 use crate::calc::setup::{Env, socket_color_mods};
+use crate::item::ParsedItem;
 
 /// Granted effects that animate the equipment of an item set (`minionList = AnimatedArmour`).
 const GUARDIAN_SKILLS: [&str; 2] = ["AnimateGuardian", "AnimateGuardianAltX"];
@@ -37,6 +38,17 @@ const GUARDIAN_SLOTS: [&str; 6] = [
 /// The modifiers of the items that the active Animate Guardian wears.
 pub(in crate::calc) struct Guardian {
     db: ModDB<'static>,
+}
+
+/// The effects of the items of the Guardian.
+pub(in crate::calc) struct GuardianEffects {
+    pub(in crate::calc) auras: Vec<Mod>,
+    /// Auras that affect the Guardian itself.
+    pub(in crate::calc) own_auras: Vec<Mod>,
+    /// Whether the auras affect the allies of the Guardian.
+    pub(in crate::calc) shares_auras: bool,
+    /// The modifiers that the enemy already has.
+    pub(in crate::calc) enemy_modifiers: Vec<Mod>,
 }
 
 /// True when `skill` is a Guardian that `DisableSkill` does not disable
@@ -95,8 +107,8 @@ fn main_guardian<'a>(env: &Env<'a>, group: &'a SkillGroup) -> Option<&'a GemSpec
     usable(env, group, spec, skill).then_some(spec)
 }
 
-/// The item set of the Guardian, or the first item set when none is selected.
-fn item_set(doc: &BuildDocument, id: Option<u32>) -> Option<&ItemSet> {
+/// The item set `id`, or the first item set when there is no such set.
+pub(in crate::calc) fn item_set(doc: &BuildDocument, id: Option<u32>) -> Option<&ItemSet> {
     id.and_then(|id| doc.item_sets.iter().find(|set| set.id == id))
         .or_else(|| doc.item_sets.first())
 }
@@ -111,29 +123,32 @@ fn slot_item<'a>(doc: &'a BuildDocument, set: &ItemSet, slot: &str) -> Option<&'
     doc.items.iter().find(|item| item.id == assigned.item_id)
 }
 
-/// Collects the item modifiers of the Guardian item set `set_id` (falling back to the first
-/// item set, matching `CalcActiveSkill.lua:779-782`).
-pub(in crate::calc) fn item_set_mods(env: &Env<'_>, set_id: Option<u32>) -> Vec<Mod> {
-    env.guardian_item_mods
-        .borrow_mut()
-        .entry(set_id)
-        .or_insert_with(|| parse_item_set(env, set_id))
-        .clone()
+/// The active item set, or the first one.
+pub(in crate::calc) fn active_item_set(doc: &BuildDocument) -> Option<&ItemSet> {
+    item_set(doc, Some(doc.active_item_set))
 }
 
-fn parse_item_set(env: &Env<'_>, set_id: Option<u32>) -> Vec<Mod> {
-    let Some(set) = item_set(env.doc, set_id) else {
-        return Vec::new();
-    };
-    let mut out = Vec::new();
-    for slot in GUARDIAN_SLOTS {
-        if let Some(raw) = slot_item(env.doc, set, slot) {
-            let (_, parsed, mods) = gear::process(slot, raw, env.data, &env.parse_options);
-            out.extend(mods);
-            out.extend(socket_color_mods(slot, &parsed));
-        }
-    }
-    out
+/// The items of `set` in `slots`, with their modifiers.
+pub(in crate::calc) fn set_items<'s>(
+    env: &Env<'_>,
+    set: &ItemSet,
+    slots: impl IntoIterator<Item = &'s str>,
+) -> Vec<(SlotItem, Vec<Mod>)> {
+    slots
+        .into_iter()
+        .filter_map(|slot| {
+            let raw = slot_item(env.doc, set, slot)?;
+            let (item, parsed, mut mods) = gear::process(slot, raw, env.data, &env.parse_options);
+            mods.extend(socket_color_mods(slot, &parsed));
+            Some((item, mods))
+        })
+        .collect()
+}
+
+/// Full name of the item of `set` in `slot`.
+pub(in crate::calc) fn item_name(env: &Env<'_>, set: &ItemSet, slot: &str) -> Option<String> {
+    let raw = slot_item(env.doc, set, slot)?;
+    Some(ParsedItem::from_raw_item(raw, &env.parse_options).name)
 }
 
 impl Guardian {
@@ -141,7 +156,11 @@ impl Guardian {
     pub(in crate::calc) fn find(env: &Env<'_>) -> Option<Self> {
         let gem = find_gem(env)?;
         let mut db = ModDB::new();
-        db.add_list(&item_set_mods(env, gem.skill_minion_item_set));
+        if let Some(set) = item_set(env.doc, gem.skill_minion_item_set) {
+            for (_, mods) in set_items(env, set, GUARDIAN_SLOTS) {
+                db.add_list(&mods);
+            }
+        }
         Some(Self { db })
     }
 
@@ -154,19 +173,39 @@ impl Guardian {
         }
     }
 
-    /// Adds the `ExtraAura` modifiers of the Guardian items to the player. Auras for allies
-    /// only still affect the player, and they do not count as a buff on the player.
+    /// Adds the `ExtraAura` modifiers of the Guardian items to the player, and keeps them for its
+    /// minions. Auras for allies only still affect the player, and they do not count as a buff on
+    /// the player.
     pub(in crate::calc) fn apply_extra_auras(&self, env: &mut Env<'_>) {
         let cfg = EvalConfig::default();
-        let affects_allies = !self.db.flag(&["SelfAurasCannotAffectAllies"], &cfg);
-        if !affects_allies || env.db.flag(&["AlliesAurasCannotAffectSelf"], &cfg) {
-            return;
-        }
-        for val in self.db.list(&["ExtraAura"], &cfg) {
-            if let Some((mut inner, _, _)) = decode_aura_entry(&val) {
-                scale_mod_in_place(&mut inner, buff_effect_scale(env));
-                env.db.add_mod(inner);
+        let entries = self.db.list(&["ExtraAura"], &cfg);
+        let auras: Vec<(Mod, bool)> = entries
+            .iter()
+            .filter_map(|entry| {
+                decode_aura_entry(entry).map(|(m, only_allies, _)| (m, only_allies))
+            })
+            .collect();
+        let shared = !self.db.flag(&["SelfAurasCannotAffectAllies"], &cfg);
+        if shared && !env.db.flag(&["AlliesAurasCannotAffectSelf"], &cfg) {
+            let scale = buff_effect_scale(env);
+            for (m, _) in &auras {
+                let mut m = m.clone();
+                scale_mod_in_place(&mut m, scale);
+                env.db.add_mod(m);
             }
         }
+        let own = auras.iter().filter(|(_, only_allies)| !only_allies);
+        let enemy_modifiers = self
+            .db
+            .tabulate(Some(ModType::List), &["EnemyModifier"], &cfg)
+            .into_iter()
+            .map(|entry| entry.source_mod)
+            .collect();
+        env.guardian = Some(GuardianEffects {
+            own_auras: own.map(|(m, _)| m.clone()).collect(),
+            auras: auras.into_iter().map(|(m, _)| m).collect(),
+            shares_auras: shared,
+            enemy_modifiers,
+        });
     }
 }

@@ -97,6 +97,16 @@ pub struct MinionDef {
     /// Stat that limits the number of these minions, for example `ActiveSkeletonLimit`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub limit: Option<String>,
+    /// Life table of the monster, if it is not the one of its kind (`PoE` 1): `AltLife1` or
+    /// `AltLife2`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub life_scaling: Option<String>,
+    /// Share of the attack damage that the monster loses, and of attack speed that it gains
+    /// (`PoE` 1).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub damage_fixup: Option<f64>,
+    /// Tags of the monster that rules read, for example `beast` (`PoE` 1).
+    pub monster_tags: Vec<String>,
     /// Flat Spirit that the minion reserves as a spectre (`PoE` 2).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub spectre_reservation: Option<f64>,

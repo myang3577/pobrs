@@ -83,6 +83,11 @@ impl ConfigView {
         self.numbers.get(name).copied()
     }
 
+    /// Sets the value of a number that has no input.
+    pub(super) fn set_default(&mut self, name: &str, value: f64) {
+        self.numbers.entry(name.to_owned()).or_insert(value);
+    }
+
     /// Returns a boolean input. A missing input is `None`.
     pub(in crate::calc) fn flag(&self, name: &str) -> Option<bool> {
         self.bools.get(name).copied()

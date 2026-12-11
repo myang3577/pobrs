@@ -13,7 +13,7 @@ pub(super) use self::skill_dot::{calc_skill_dot, ground_dots};
 use pob_core::mod_db::{EvalConfig, ModStore, ModType};
 
 use super::mitigation;
-use crate::calc::{output::Poe1CalcOutput, setup::Env};
+use crate::calc::{modlib, output::Poe1CalcOutput, setup::Env};
 
 const IMPALE_STORED_BASE: f64 = 0.1;
 pub(in crate::calc) const DOT_DPS_CAP: f64 = 35_791_394.0;
@@ -39,10 +39,10 @@ fn dot_effective_mult_with_taken_cfg(
                 &EvalConfig::default(),
             )
             .clamp(0.0, cap);
-        return (1.0 - pdr / 100.0) * env.enemy.damage_taken_mult * taken;
+        return (1.0 - pdr / 100.0) * taken;
     }
     let resist = mitigation::enemy_resistance(env, resist_cfg, kind);
-    (1.0 - resist / 100.0) * env.enemy.damage_taken_mult * taken
+    (1.0 - resist / 100.0) * taken
 }
 
 pub(super) fn dot_multiplier(
@@ -101,8 +101,10 @@ pub(super) fn calc_impale(
     let resist = if db.flag(&["IgnoreEnemyImpalePhysicalDamageReduction"], cfg) {
         0.0
     } else {
-        let armour_dr =
-            mitigation::armour_reduction(env.enemy.armour.max(0.0), hit_mod * input.stored_hit_avg);
+        let armour_dr = mitigation::armour_reduction(
+            modlib::value(&env.enemy_db, &EvalConfig::default(), "Armour").max(0.0),
+            hit_mod * input.stored_hit_avg,
+        );
         (env.enemy_db.sum(
             ModType::Base,
             &["PhysicalDamageReduction"],

@@ -266,7 +266,12 @@ export { createSet, createSetMockCommands };
 export { diffBuilds, mockCompareTreeSpecs } from "./compare";
 export { createTimelessMockCommands } from "./timeless";
 export { BLANK_SETS, DEMO_SETS } from "./metadata";
-export { attachSetSnapshots, copySetSnapshots, getSetSnapshots } from "./snapshots";
+export {
+  EMPTY_TREE_COUNTS,
+  attachSetSnapshots,
+  copySetSnapshots,
+  getSetSnapshots,
+} from "./snapshots";
 export { forgetPoolItem, syncBuildTreeSpecUsage } from "./pool-sync";
 export { parseSetSnapshots } from "./parse";
 export type { SetSnapshots } from "./snapshots";

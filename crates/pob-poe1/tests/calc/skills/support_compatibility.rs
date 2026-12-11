@@ -86,7 +86,7 @@ fn data() -> Result<GameDataBundle, serde_json::Error> {
         .collect();
     serde_json::from_value(pob_fixtures::complete_game_data(json!({
         "game": "poe1", "upstream_commit": "test", "bases": [], "gems": gems, "skills": skills,
-        "minions": {"Zombie": {"fire_resist": 0, "cold_resist": 0, "lightning_resist": 0, "chaos_resist": 0, "damage_spread": 0, "base_damage_ignores_attack_speed": false, "hostile": false, "name": "Zombie", "life": 1.0, "damage": 1.0, "attack_time": 1.0,
+        "minions": {"Zombie": {"fire_resist": 0, "cold_resist": 0, "lightning_resist": 0, "chaos_resist": 0, "damage_spread": 0, "base_damage_ignores_attack_speed": false, "hostile": false, "monster_tags": [], "name": "Zombie", "life": 1.0, "damage": 1.0, "attack_time": 1.0,
                                "skill_list": ["ZombieSlam"]}}
     })))
 }

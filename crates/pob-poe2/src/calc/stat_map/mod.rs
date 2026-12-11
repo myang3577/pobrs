@@ -1,6 +1,6 @@
 //! Converts `PoE` 2 `SkillStatMap` and per-skill `statMap` templates into `ModDB` modifiers.
 
-mod tags;
+pub(super) mod tags;
 
 use std::collections::{BTreeMap, BTreeSet};
 

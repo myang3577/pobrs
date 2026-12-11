@@ -54,23 +54,13 @@ pub(super) fn apply_buffs(
     constants: &Poe2Constants,
 ) {
     let mut collector = BuffCollector::default();
-    let (granted, replaced) = tree_granted_groups(env, doc, tree, data);
-    // The regenerated gem of a granted group replaces the gem values stored in the group.
-    let stored = skill::enabled_groups(doc).filter(|group| {
-        group
-            .source
-            .as_ref()
-            .is_none_or(|source| !replaced.contains(source))
-    });
-    for group in stored.chain(&granted) {
+    visit_skills(env, doc, tree, data, &mut |skill_env, main| {
         let envs = BuffEnvs {
             apply: env,
-            skill: env.of_group(doc, group),
+            skill: skill_env,
         };
-        for main in skill::group_active_skills(group, data) {
-            collect_skill(envs, &main, data, constants, &mut collector);
-        }
-    }
+        collect_skill(envs, main, data, constants, &mut collector);
+    });
     let main_is_totem = offence::main_skill_is_totem(env, doc, data, constants);
     if main_is_totem
         && !env.db.flag(
@@ -86,6 +76,30 @@ pub(super) fn apply_buffs(
         }
     }
     commit_buffs(env, collector);
+}
+
+/// Visits the active skills of the enabled groups, each with the environment of its weapon set.
+pub(super) fn visit_skills(
+    env: &Env,
+    doc: &BuildDocument,
+    tree: &PassiveTreeData,
+    data: &GameDataBundle,
+    visit: &mut dyn FnMut(&Env, &MainSkill<'_>),
+) {
+    let (granted, replaced) = tree_granted_groups(env, doc, tree, data);
+    // The regenerated gem of a granted group replaces the gem values stored in the group.
+    let stored = skill::enabled_groups(doc).filter(|group| {
+        group
+            .source
+            .as_ref()
+            .is_none_or(|source| !replaced.contains(source))
+    });
+    for group in stored.chain(&granted) {
+        let env = env.of_group(doc, group);
+        for main in skill::group_active_skills(group, data) {
+            visit(env, &main);
+        }
+    }
 }
 
 pub(super) fn build_group_skill(

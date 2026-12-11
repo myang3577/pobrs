@@ -252,8 +252,12 @@ pub(super) fn record_enemy_damage(
     }
     let crit_chance = enemy_crit_chance(env, cfg_evade);
     let crit_red = out.stat("CritExtraDamageReduction");
+    let crit_damage = env.enemy.crit_damage
+        + env
+            .enemy_db
+            .sum(ModType::Base, &["CritMultiplier"], &EvalConfig::default());
     let crit_effect =
-        1.0 + crit_chance / 100.0 * (env.enemy.crit_damage / 100.0) * (1.0 - crit_red / 100.0);
+        1.0 + crit_chance / 100.0 * (crit_damage.max(0.0) / 100.0) * (1.0 - crit_red / 100.0);
     out.set("EnemyCritChance", crit_chance);
     out.set("EnemyCritEffect", crit_effect);
 

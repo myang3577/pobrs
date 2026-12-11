@@ -20,7 +20,7 @@ use pob_data_gen::game_data::{GameDataBundle, SkillDef};
 use super::{MainSkill, MinionUse, enabled_groups, group_active_skills};
 use crate::calc::offence::{ResolvedSkill, apply_minion_skill_conditions, resolve_skill};
 use crate::calc::setup::Env;
-use crate::calc::{config, defence, ehp};
+use crate::calc::{defence, ehp};
 #[cfg(test)]
 pub(in crate::calc) use buffs::list_entry_mod;
 pub(in crate::calc) use buffs::{MinionBuff, inner_mods, listed_mods, minion_modifiers};
@@ -90,7 +90,7 @@ impl<'a> Minion<'a> {
         MainSkill {
             skill: self.skill.skill,
             gem: None,
-            default_level: skill_level(self.skill.skill, self.env.level),
+            default_level: self.skill.skill.level_for_minion(self.env.level),
             group_gems: self.group_gems,
             minion: Some(MinionUse {
                 summon: self.summon,
@@ -106,17 +106,6 @@ impl<'a> Minion<'a> {
     pub(in crate::calc) fn label(&self) -> String {
         format!("{}: {}", self.kind.def.name, self.skill.skill.name)
     }
-}
-
-/// Level of a skill of a minion of level `minion_level`: the last one that the minion meets the
-/// requirement of (`CalcActiveSkill.lua:1177-1185`).
-fn skill_level(skill: &SkillDef, minion_level: u32) -> u32 {
-    skill
-        .levels
-        .iter()
-        .take_while(|level| level.level_requirement <= minion_level)
-        .last()
-        .map_or(1, |level| level.level)
 }
 
 /// How many minions of `kind` can be active (`CalcOffence.lua:1565-1567`).
@@ -170,7 +159,6 @@ fn minion_env<'a>(
         &resolved.setup,
         &resolved.cfg,
     ));
-    db.add_list(&config::minion_conditions(&env.config));
     if umbral_well::soul_effect(env, kind, resolved).is_some() {
         db.add_mod(Mod::flag("DealNoDamage").with_source("Umbral Well"));
     }

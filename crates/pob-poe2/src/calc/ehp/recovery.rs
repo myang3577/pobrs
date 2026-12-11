@@ -70,6 +70,7 @@ fn recovery_cap(env: &Env, out: &mut CalcOutput) {
     let capping =
         (armour_cap && armour < energy_shield) || (evasion_cap && evasion < energy_shield);
     let cap = if capping || low {
+        out.set_flag("CappingES", true);
         let mut cap = match (armour_cap, evasion_cap) {
             (true, true) => armour.min(evasion),
             (true, false) => armour,

@@ -223,6 +223,7 @@ impl MainSkill<'_> {
             skill_types: gems::type_ids_of(&self.skill_types),
             conditions,
             skill_name: Some(name.strip_prefix("Vaal ").unwrap_or(name).to_owned()),
+            summon_skill_name: self.summon_name.clone(),
             skill_id: Some(self.skill.id.clone()),
             slot_name: self.slot.clone(),
             gem_keywords: self.gem_keywords.clone(),
