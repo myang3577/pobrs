@@ -105,6 +105,7 @@ pub(super) fn base_range(
         .level
         .and_then(|l| l.damage_effectiveness)
         .or(skill.skill.damage_effectiveness)
+        .or_else(|| skill_data_num(db, cfg, "damageEffectiveness"))
         .unwrap_or(1.0);
     let added_mult = modifier(db, cfg, &[&format!("Added{kind}Damage"), "AddedDamage"]);
     let added = |suffix: &str| {

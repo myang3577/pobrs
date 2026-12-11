@@ -26,6 +26,7 @@ pub(super) use self::dot::DOT_DPS_CAP;
 use self::hit::breakdown::{SkillStage, capture_skill};
 use self::hit::hands::{self, Passes};
 use self::hit::hit_pass::SERVER_TICK_RATE;
+use self::skill::minions::Minion;
 use self::skill::player::Player;
 use self::skill::{MainSkill, SkillActor};
 pub(in crate::calc) use self::skill_misc::{active_brands, totems_summoned};
@@ -139,6 +140,11 @@ fn offence_db<'b>(
     } else {
         ModDB::with_parent(base_db)
     }
+}
+
+/// Minions that the calculated player skill summons per second (`skillData.summonSpeed`).
+fn summon_rate(out: &Poe1CalcOutput) -> f64 {
+    timing::hit_rate(out) * out.stat("SummonedMinionsPerCast")
 }
 
 fn record_gem(skill: &MainSkill<'_>, out: &mut Poe1CalcOutput) {
@@ -435,7 +441,18 @@ pub(super) fn calculate(env: &Env<'_>, out: &mut Poe1CalcOutput) {
     out.set("FullDotDPS", 0.0);
     let main_skill = MainSkill::resolve(env);
     if let Some(ref skill) = main_skill {
-        calculate_skill(env, &Player::new(env, &env.db, out), skill, out);
+        let player = Player::new(env, &env.db, out);
+        calculate_skill(env, &player, skill, out);
+        if let Some(mut minion) = Minion::new(env, &env.db, skill) {
+            minion.apply_buffs(env);
+            minion.set_summon_rate(summon_rate(out));
+            let limit = minion.limit;
+            let (minion_out, _, _) = minion.calculate(&player, true);
+            out.add_minion(&minion_out);
+            if let Some(limit) = limit {
+                out.set("ActiveMinionLimit", limit);
+            }
+        }
     }
     // Upstream sets it inside the `activeSkillList` loop (`Calcs.lua:419-425`), which always
     // includes Default Attack even on gemless builds; only `true` is kept.

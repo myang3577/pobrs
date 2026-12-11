@@ -1,6 +1,7 @@
 //! Named global buffs applied after skills and flasks (`Onslaught`, `Arcane Surge`, and
 //! `Consecrated Ground`).
 
+mod convergence;
 mod self_debuffs;
 
 use pob_core::mod_db::{EvalConfig, Mod, ModFlags, ModStore, ModTag, ModType, MultiplierTag};
@@ -230,6 +231,7 @@ pub(super) fn apply_named_buffs(env: &mut Env<'_>, out: &mut Poe1CalcOutput) {
             .add_mod(Mod::number("MovementSpeed", ModType::Inc, effect).with_source("Onslaught"));
     }
     tailwind(env, &cfg);
+    convergence::apply(env, &cfg);
     if has_condition(env, "CanHaveSoulEater") {
         soul_eater(env, &cfg);
     }
@@ -304,7 +306,21 @@ pub(super) fn consecrated_ground_on_enemy(env: &mut Env<'_>) {
         .add_mod(Mod::number("DamageTaken", ModType::Inc, taken).with_source("Consecrated Ground"));
 }
 
-/// Consecrated Ground under the player (`CalcPerform.lua:820,3243`).
+/// Consecrated Ground reduces curse effect on the actor (`CalcPerform.lua:3243-3245`).
+pub(super) fn consecrated_ground_curse_effect(env: &mut Env<'_>) {
+    if env
+        .db
+        .get_condition("OnConsecratedGround", &EvalConfig::default())
+    {
+        let amount = -50.0 * consecrated_ground_effect(env);
+        env.db.add_mod(
+            Mod::number("CurseEffectOnSelf", ModType::Inc, amount)
+                .with_source("Consecrated Ground"),
+        );
+    }
+}
+
+/// Consecrated Ground under the actor (`CalcPerform.lua:820-823`).
 fn apply_consecrated_ground(env: &mut Env<'_>) {
     if !has_condition(env, "OnConsecratedGround") {
         return;

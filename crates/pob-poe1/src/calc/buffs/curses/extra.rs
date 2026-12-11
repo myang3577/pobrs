@@ -72,17 +72,7 @@ fn read_curse(env: &Env<'_>, entry: &BTreeMap<String, ModValue>) -> Option<Extra
 /// takes no slot.
 pub(in crate::calc::buffs) fn collect(env: &mut Env<'_>, pass: &mut CursePass) {
     let cfg = EvalConfig::default();
-    if env.db.get_condition("OnConsecratedGround", &cfg) {
-        let effect = env.db.sum(ModType::Inc, &["ConsecratedGroundEffect"], &cfg);
-        env.db.add_mod(
-            Mod::number(
-                "CurseEffectOnSelf",
-                ModType::Inc,
-                -50.0 * (1.0 + effect / 100.0),
-            )
-            .with_source("Consecrated Ground"),
-        );
-    }
+    super::super::named::consecrated_ground_curse_effect(env);
     let curses: Vec<ExtraCurse> = env
         .db
         .list(&["ExtraCurse"], &cfg)

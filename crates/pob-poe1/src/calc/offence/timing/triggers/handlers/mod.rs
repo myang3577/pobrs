@@ -54,6 +54,12 @@ pub(super) fn find<'h>(
     })
 }
 
+/// Finds the rule of the skill of a minion: the attacks of the player trigger the Nova of a Holy
+/// Relic.
+pub(super) fn find_for_minion<'h>(ctx: &TriggerContext<'_, '_>) -> Option<Rule<'h>> {
+    is_named(ctx.skill, "Nova").then(|| Rule::by_skill(|c| c.has_type("Attack")))
+}
+
 /// Name of the item or skill that triggers a skill (`getUniqueItemTriggerName`).
 fn item_name(ctx: &TriggerContext<'_, '_>) -> Option<String> {
     if !is_triggered(ctx) {

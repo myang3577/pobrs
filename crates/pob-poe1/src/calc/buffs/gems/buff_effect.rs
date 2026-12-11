@@ -158,17 +158,10 @@ pub(in crate::calc::buffs) fn buff_scale(
     ((1.0 + inc / 100.0) * store.more(&BUFF_EFFECT[..2], &store_cfg)).max(0.0)
 }
 
-/// Warcry buff multiplier (`CalcPerform.lua:2476-2500`): `BuffEffect`, power bonus
-/// (`floor(min(warcryPower, limit) / div)`), and duration-to-cooldown uptime.
-pub(in crate::calc::buffs) fn warcry_scale(
-    player_db: &ModDB<'_>,
-    skill_db: &ModDB<'_>,
-    active: &GemEffect<'_>,
-    cfg: &EvalConfig,
-    meta: &GlobalEffectMeta,
-) -> f64 {
+/// Power that the warcries of the player have.
+pub(in crate::calc::buffs) fn warcry_power(player_db: &ModDB<'_>) -> f64 {
     let global = EvalConfig::default();
-    let warcry_power = player_db
+    player_db
         .override_val(&["WarcryPower"], &global)
         .and_then(|v| v.as_number())
         .unwrap_or_else(|| {
@@ -176,21 +169,25 @@ pub(in crate::calc::buffs) fn warcry_scale(
             let inc = player_db.sum(ModType::Inc, &["WarcryPower"], &global);
             let min_power = player_db.sum(ModType::Base, &["MinimumWarcryPower"], &global);
             (base * (1.0 + inc / 100.0)).max(min_power)
-        });
-    let power_bonus = match meta.div {
-        Some(div) if div > 0.0 => {
-            let capped = meta.limit.map_or(warcry_power, |lim| warcry_power.min(lim));
-            (capped / div).floor()
-        }
-        _ => 1.0,
-    };
+        })
+}
+
+/// Effect multiplier of a warcry buff on the player, without its power: `BuffEffect` and the
+/// uptime (`CalcPerform.lua:2476-2500`).
+pub(in crate::calc::buffs) fn warcry_scale(
+    player_db: &ModDB<'_>,
+    skill_db: &ModDB<'_>,
+    active: &GemEffect<'_>,
+    cfg: &EvalConfig,
+) -> f64 {
     let uptime = warcry_uptime(player_db, skill_db, active, cfg);
     let inc = skill_db.sum(ModType::Inc, &BUFF_EFFECT, cfg);
     let more = skill_db.more(&BUFF_EFFECT[..2], cfg);
-    ((1.0 + inc / 100.0) * more).max(0.0) * power_bonus * uptime
+    ((1.0 + inc / 100.0) * more).max(0.0) * uptime
 }
 
-fn warcry_uptime(
+/// Share of the time that a warcry buff is active.
+pub(in crate::calc::buffs) fn warcry_uptime(
     player_db: &ModDB<'_>,
     skill_db: &ModDB<'_>,
     active: &GemEffect<'_>,

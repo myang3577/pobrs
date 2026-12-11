@@ -270,7 +270,7 @@ fn disable_skill_and_enable_skill_gate_main_skill_full_dps_and_minion_full_dps()
     let mut val = serde_json::to_value(&bundle)?;
     val["minions"] = json!({
         "GateMinion": {
-            "fire_resist": 0, "cold_resist": 0, "lightning_resist": 0, "chaos_resist": 0, "base_damage_ignores_attack_speed": false, "hostile": false,
+            "fire_resist": 0, "cold_resist": 0, "lightning_resist": 0, "chaos_resist": 0, "base_damage_ignores_attack_speed": false, "hostile": false, "monster_tags": [],
             "name": "Gate Minion", "life": 1.0, "damage": 1.0, "damage_spread": 0.0,
             "attack_time": 1.0, "skill_list": ["TestStrike"], "mod_list": []
         }

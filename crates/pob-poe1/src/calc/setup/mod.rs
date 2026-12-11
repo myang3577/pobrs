@@ -12,12 +12,12 @@ mod passive_tree;
 pub(super) mod slot_mods;
 #[cfg(test)]
 pub(super) mod test_env;
-mod weapon_conditions;
+pub(super) mod weapon_conditions;
 
 pub(super) use items::socket_color_mods;
 
-use std::cell::{OnceCell, RefCell};
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::cell::OnceCell;
+use std::collections::{BTreeMap, HashSet};
 use std::rc::Rc;
 
 use pob_core::Game;
@@ -29,6 +29,7 @@ use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeClass, TreeNode};
 
 use super::buffs::enemy_ailments::SkillAilments;
 use super::buffs::flasks;
+use super::buffs::gems::guardian::GuardianEffects;
 use super::buffs::gems::minion_buffs::MinionBuff;
 use super::cluster;
 use super::config::Config;
@@ -66,8 +67,6 @@ pub(super) struct Env<'a> {
     pub(super) data: &'a GameDataBundle,
     /// Item parser input. The base table is costly to build, so one calculation shares it.
     pub(super) parse_options: Rc<ItemBases>,
-    /// Guardian item modifiers by item set id. Auras and minion life read the same items.
-    pub(super) guardian_item_mods: RefCell<HashMap<Option<u32>, Vec<Mod>>>,
     pub(super) constants: &'a Poe1Constants,
     /// Facts about the active skills that the enemy ailments read.
     pub(super) skill_ailments: SkillAilments,
@@ -77,8 +76,14 @@ pub(super) struct Env<'a> {
     pub(super) flask_recoveries: flasks::PendingFlaskRecoveries,
     /// Buffs and auras of the player's skills that affect minions (`minionBuffs`).
     pub(super) minion_buffs: Vec<MinionBuff>,
+    /// Modifiers that the spectres of the player give to its minions.
+    pub(super) spectre_mods: Vec<Mod>,
+    /// Effects of the items of the Animated Guardian.
+    pub(super) guardian: Option<GuardianEffects>,
     /// Names of the keystones that the player has (`keystonesAdded`).
     pub(super) keystones: Vec<String>,
+    /// Whether the actor is a minion of the player.
+    pub(super) is_minion: bool,
 }
 
 impl Env<'_> {
@@ -387,6 +392,21 @@ pub(super) fn enemy_defaults(env: &Env<'_>) -> BTreeMap<String, f64> {
     Enemy::from_config(&config, env.enemy_level, env.constants).option_numbers(level)
 }
 
+fn add_equipment(
+    db: &mut ModDB<'_>,
+    item_entries: Vec<(SlotItem, ParsedItem, Vec<Mod>)>,
+) -> Vec<SlotItem> {
+    let mut items = Vec::with_capacity(item_entries.len());
+    for (slot_item, _, mods) in item_entries {
+        for m in mods {
+            db.add_mod(m);
+        }
+        items.push(slot_item);
+    }
+    weapon_conditions::apply(db, &items);
+    items
+}
+
 /// Builds the player environment from the active tree spec, item set, and config set.
 pub(super) fn build_env<'a>(
     doc: &'a BuildDocument,
@@ -447,14 +467,7 @@ pub(super) fn build_env<'a>(
     setup_items::record_item_metadata(&mut db, &item_entries);
     setup_items::record_gem_game_ids(&mut db, data);
     setup_items::record_socketed_gems(&mut db, doc, data, &item_entries);
-    let mut items = Vec::with_capacity(item_entries.len());
-    for (slot_item, _, mods) in item_entries {
-        for m in mods {
-            db.add_mod(m);
-        }
-        items.push(slot_item);
-    }
-    weapon_conditions::apply(&mut db, &items);
+    let items = add_equipment(&mut db, item_entries);
     let allocated = keystones::allocated(tree, data, spec, &conquests);
     let keystones = keystones::merge(&mut db, tree, data, allocated);
     let enemy_level = enemy::level(&config, level, constants);
@@ -478,12 +491,14 @@ pub(super) fn build_env<'a>(
         doc,
         data,
         parse_options: Rc::new(options),
-        guardian_item_mods: RefCell::default(),
         constants,
         skill_ailments: SkillAilments::default(),
         applied_enemy_modifiers: Vec::new(),
         flask_recoveries,
         minion_buffs: Vec::new(),
+        spectre_mods: Vec::new(),
+        guardian: None,
         keystones,
+        is_minion: false,
     })
 }

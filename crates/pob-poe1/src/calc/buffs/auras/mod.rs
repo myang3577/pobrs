@@ -1,5 +1,9 @@
 //! Auras, heralds, banners, and skill buffs (`CalcPerform` buff and reservation stages).
 
+mod minion_casts;
+mod minion_warcries;
+mod reservation;
+
 use std::collections::{BTreeMap, BTreeSet};
 
 use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, StoreState};
@@ -16,12 +20,11 @@ use super::gems::guardian::Guardian;
 use super::gems::minion_buffs::MinionBuffs;
 use super::gems::{self, GemEffect, GemGroup, GlobalEffectMeta};
 use super::merge_mods;
-use super::reservation::{
-    Reserved, add_reserved, output_reservation, set_reserved_stats, skill_reservation,
-};
+use super::reservation::{Reserved, add_reserved, output_reservation, set_reserved_stats};
 use crate::calc::modlib::{scale_mod_with, skill_data_flag};
 use crate::calc::output::Poe1CalcOutput;
 use crate::calc::setup::Env;
+use reservation::reserved_by;
 
 /// True without a condition, or when the skill sets `Condition:<name>`.
 fn condition_holds(skill_db: &ModDB<'_>, cfg: &EvalConfig, cond: Option<&str>) -> bool {
@@ -124,7 +127,8 @@ impl BuffPass {
         } else if meta.effect_type == "Aura" {
             aura_scale(skill_db, cfg)
         } else if meta.effect_type == "Warcry" {
-            warcry_scale(player_db, skill_db, active, cfg, meta)
+            warcry_scale(player_db, skill_db, active, cfg)
+                * minion_warcries::power_bonus(player_db, meta)
         } else {
             let from_support = self
                 .support_buffs
@@ -186,6 +190,10 @@ impl BuffPass {
         if matches!(meta.effect_type.as_str(), "Debuff" | "AuraDebuff") {
             self.debuffs.add(buff_name, m, meta, skill_db, cfg);
             return;
+        }
+        if meta.effect_type == "Warcry" {
+            let stores = (player_db, skill_db);
+            self.add_minion_warcry(active, stores, cfg, (&m, meta, buff_name));
         }
         self.minion_buffs
             .add((player_db, skill_db), cfg, (&m, meta, buff_name), &source);
@@ -288,28 +296,6 @@ pub(in crate::calc) fn lacks_required_item(env: &Env<'_>, types: &BTreeSet<Strin
     })
 }
 
-/// Reservation of one active skill.
-fn reserved_by(
-    env: &Env<'_>,
-    active: &GemEffect<'_>,
-    group: &GemGroup<'_>,
-    constants: &Poe1Constants,
-) -> [Reserved; 2] {
-    let (linked, types) = gems::link_supports(&group.supports, active.skill, &env.gear);
-    if !types.contains("HasReservation") {
-        return [Reserved::default(); 2];
-    }
-    let cfg = skill_cfg(active, &types, group.slot.as_deref());
-    let setup = build_skill_buff_setup(env, active, &linked, &types, &cfg, constants);
-    // Disabled skills neither reserve nor grant buffs (`CalcActiveSkill.lua:541`).
-    if skill_disabled(&setup.skill_db, &cfg, group.from_source, &types)
-        || lacks_required_item(env, &types)
-    {
-        return [Reserved::default(); 2];
-    }
-    skill_reservation(&setup, &types, &cfg)
-}
-
 /// Buff modifiers of one active skill that reserves `reserved`.
 fn skill_effects(
     env: &Env<'_>,
@@ -323,8 +309,12 @@ fn skill_effects(
     let (linked, effective_types) = gems::link_supports(supports, active.skill, &env.gear);
     let cfg = skill_cfg(active, &effective_types, slot);
     let mut setup = build_skill_buff_setup(env, active, &linked, &effective_types, &cfg, constants);
-    if skill_disabled(&setup.skill_db, &cfg, group.from_source, &effective_types)
-        || lacks_required_item(env, &effective_types)
+    if skill_disabled(
+        &setup.skill_db,
+        &cfg,
+        group.spec.source.is_some(),
+        &effective_types,
+    ) || lacks_required_item(env, &effective_types)
     {
         return;
     }
@@ -386,13 +376,14 @@ fn skill_effects(
     for (m, meta) in setup.support_globals {
         pass.push_entry(&active, &env.db, skill_db, &cfg, m, &meta);
     }
+    pass.add_rallying_damage(env, &active, skill_db, &cfg);
     let source = CurseSource {
         types: &effective_types,
         skill_db,
         cfg: &cfg,
         slot,
         gem_names: &group.gem_names,
-        from_source: group.from_source,
+        from_source: group.spec.source.is_some(),
     };
     pass.curses.finish_skill(env, &source);
 }
@@ -406,12 +397,13 @@ pub(in crate::calc) fn apply(
 ) -> [Reserved; 2] {
     let active_heralds: BTreeSet<&str> = groups
         .iter()
-        .flat_map(|g| g.actives.iter().map(move |a| (a, g)))
+        .flat_map(|g| g.actives.iter().map(move |a| (&a.effect, g)))
         .filter_map(|(a, group)| {
             let types = gems::link_supports(&group.supports, a.skill, &env.gear).1;
             let cfg = skill_cfg(a, &types, group.slot.as_deref());
-            (types.contains("Herald") && !skill_disabled(&env.db, &cfg, group.from_source, &types))
-                .then_some(a.skill.name.as_str())
+            (types.contains("Herald")
+                && !skill_disabled(&env.db, &cfg, group.spec.source.is_some(), &types))
+            .then_some(a.skill.name.as_str())
         })
         .collect();
     if !active_heralds.is_empty() {
@@ -434,14 +426,16 @@ pub(in crate::calc) fn apply(
     // Buffs depend on conditions that the reservation sets (`CalcPerform.lua:2181`).
     let reserved: Vec<_> = skills
         .iter()
-        .map(|(group, active)| reserved_by(env, active, group, constants))
+        .map(|(group, active)| reserved_by(env, &active.effect, group, constants))
         .collect();
     let totals = reserved.iter().fold(Default::default(), add_reserved);
     output_reservation(env, totals, out);
     let mut pass = BuffPass::new(env);
     for ((group, active), reserved) in skills.into_iter().zip(reserved) {
-        skill_effects(env, active, group, reserved, constants, &mut pass);
+        skill_effects(env, &active.effect, group, reserved, constants, &mut pass);
+        minion_casts::add_skill(env, group, active, &mut pass);
     }
+    minion_casts::add_spectre_mods(env, &mut pass);
     commit_buff_pass(env, pass, out);
     super::apply_extra_auras(env);
     if let Some(guardian) = &guardian {

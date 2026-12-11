@@ -38,6 +38,11 @@ fn ally_constants() -> Result<Poe1Constants, Box<dyn std::error::Error>> {
                   "tags": [], "value": null}],
         "groups": [], "div": null, "mult": null, "value": null, "base": null, "skill_flag": null
     }))?);
+    consts.skill_stat_map.insert("minion_actor_level_is_user_level_up_to_maximum".to_owned(), serde_json::from_value(json!({
+        "mods": [{"name": "SkillData", "mod_type": "LIST", "flags": 0, "keyword_flags": 0, "tags": [],
+                  "value": {"key": "minionLevelIsPlayerLevel", "value": true}}],
+        "groups": [], "div": null, "mult": null, "value": null, "base": null, "skill_flag": null
+    }))?);
     Ok(consts)
 }
 
@@ -107,6 +112,10 @@ fn push_ally_skills(skills: &mut Vec<serde_json::Value>) {
             "levels": [{"level": 1, "stat_interpolation": [1], "values": [40.0]}]
         }),
     ));
+    if let Some(guardian) = skills.last_mut() {
+        guardian["minion_uses"] = json!(["Body Armour"]);
+        guardian["minion_item_source"] = json!("item_set");
+    }
     skills.push(pob_fixtures::complete_skill(json!({
         "alt_quality_stats": [],
         "id": "SupportCompanionship", "name": "Companionship", "is_support": true,
@@ -173,23 +182,23 @@ fn ally_data() -> Result<GameDataBundle, Box<dyn std::error::Error>> {
     let mut val = serde_json::to_value(data()?)?;
     val["minions"] = json!({
         "AnimatedArmour": {
-            "fire_resist": 0, "cold_resist": 0, "lightning_resist": 0, "chaos_resist": 0, "damage_spread": 0, "base_damage_ignores_attack_speed": false, "hostile": false, "skill_list": [],
+            "fire_resist": 0, "cold_resist": 0, "lightning_resist": 0, "chaos_resist": 0, "damage_spread": 0, "base_damage_ignores_attack_speed": false, "hostile": false, "monster_tags": [], "skill_list": ["TestStrike"],
             "name": "Animated Guardian", "life": 5.0, "damage": 0.0, "attack_time": 1.0,
             "mod_list": []
         },
         "GuardianSentinel": {
-            "fire_resist": 0, "cold_resist": 0, "lightning_resist": 0, "chaos_resist": 0, "damage_spread": 0, "base_damage_ignores_attack_speed": false, "hostile": false, "skill_list": [],
+            "fire_resist": 0, "cold_resist": 0, "lightning_resist": 0, "chaos_resist": 0, "damage_spread": 0, "base_damage_ignores_attack_speed": false, "hostile": false, "monster_tags": [], "skill_list": ["TestStrike"],
             "name": "Sentinel of Radiance", "life": 12.0, "damage": 20.0, "attack_time": 0.83,
             "mod_list": []
         },
         "VoidSpawn": {
-            "fire_resist": 0, "cold_resist": 0, "lightning_resist": 0, "chaos_resist": 0, "damage_spread": 0, "base_damage_ignores_attack_speed": false, "hostile": false, "skill_list": [],
-            "name": "Void Spawn", "life": 3.0, "damage": 10.0, "attack_time": 1.0,
+            "fire_resist": 0, "cold_resist": 0, "lightning_resist": 0, "chaos_resist": 0, "damage_spread": 0, "base_damage_ignores_attack_speed": false, "hostile": false, "monster_tags": [], "skill_list": ["TestStrike"],
+            "limit": "ActiveVoidSpawnLimit", "name": "Void Spawn", "life": 3.0, "damage": 10.0, "attack_time": 1.0,
             "mod_list": []
         },
         "SummonedStoneGolem": {
-            "fire_resist": 0, "cold_resist": 0, "lightning_resist": 0, "chaos_resist": 0, "damage_spread": 0, "base_damage_ignores_attack_speed": false, "hostile": false, "skill_list": [],
-            "name": "Stone Golem", "life": 4.0, "damage": 10.0, "attack_time": 1.0,
+            "fire_resist": 0, "cold_resist": 0, "lightning_resist": 0, "chaos_resist": 0, "damage_spread": 0, "base_damage_ignores_attack_speed": false, "hostile": false, "monster_tags": [], "skill_list": ["TestStrike"],
+            "limit": "ActiveGolemLimit", "name": "Stone Golem", "life": 4.0, "damage": 10.0, "attack_time": 1.0,
             "mod_list": []
         }
     });

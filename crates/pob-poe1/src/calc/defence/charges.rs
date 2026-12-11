@@ -201,10 +201,12 @@ fn other_counts(c: &mut Charges<'_, '_>) {
         c.set(&plural, used(c, &plural, max));
     }
     let inspiration_max = c.get("InspirationChargesMax");
-    c.set(
-        "InspirationCharges",
-        c.over("InspirationCharges").unwrap_or(inspiration_max),
-    );
+    if !c.env.is_minion {
+        c.set(
+            "InspirationCharges",
+            c.over("InspirationCharges").unwrap_or(inspiration_max),
+        );
+    }
     if c.flag("UseGhostShrouds") {
         c.set("GhostShrouds", c.over("GhostShrouds").unwrap_or(3.0));
     }

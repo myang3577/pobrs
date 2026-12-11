@@ -41,6 +41,10 @@ impl<'p> Player<'p> {
         }
     }
 
+    pub(in super::super) const fn env(&self) -> &'p Env<'p> {
+        self.env
+    }
+
     /// The enabled skills of the player, in the order of the socket groups.
     pub(in super::super) fn candidates(&self) -> &[Candidate<'p>] {
         self.candidates.get_or_init(|| {

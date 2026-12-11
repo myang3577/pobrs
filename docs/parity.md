@@ -342,10 +342,10 @@ was `pobbin_vqrRJJWMme4D` on tree `0_5`.
 ## Minion Stats
 
 Upstream keeps the stats of the minion of the main skill in the `Minion` table of `mainOutput`.
-`pobrs` writes them with the prefix `Minion.`, for example `Minion.TotalDPS`. The PoE 2 engine does
-this for the minions of skills, spectres, and companions. The golden files have only the scalar
-keys of `mainOutput`, so `verify` does not compare these stats. It compares `FullDPS`, which
-includes the minions.
+`pobrs` writes them with the prefix `Minion.`, for example `Minion.TotalDPS`. Both engines do this
+for the minions of skills and for spectres, and the PoE 2 engine also for companions. The golden
+files have only the scalar keys of `mainOutput`, so `verify` does not compare these stats. It
+compares `FullDPS`, which includes the minions.
 
 ## PoE 2 Golden Capture
 

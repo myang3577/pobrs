@@ -228,7 +228,7 @@ pub(super) fn calculate_with(
     attributes(env, out, &mut capture);
     life_and_mana(env, out);
     let groups = gems::enabled_groups(env.doc, env.data, &env.db);
-    gems::ally_life::count_summoned_minions(env, &groups, out);
+    gems::minion_counts::count_summoned_minions(env, &groups, out);
     let reserved = auras::apply(env, &groups, env.constants, out);
     super::buffs::flasks::apply_recovery(&mut env.db, &env.flask_recoveries);
     resistances::resistances(env, out, &mut capture);
@@ -253,7 +253,7 @@ pub(super) fn calculate_with(
     }
     secondary::misc(env, out);
     avoidance::calculate(env, out);
-    gems::ally_life::apply_ally_life_pools(env, &groups, out);
+    super::offence::skill::minions::add_ally_life(env, out);
     hit::calculate(env, out, breakdown.as_deref_mut());
     if let Some(b) = breakdown {
         breakdown::capture_output(b, out);
@@ -267,6 +267,43 @@ pub(super) fn calculate_with(
     ] {
         env.db.state.set_stat(stat, out.stat(stat));
     }
+    derived_keys::calculate(env, out);
+    derived_keys::survival_time(env, out);
+    recoup_degen::calculate(env, out);
+}
+
+/// Calculates the attributes of a minion (`CalcPerform.lua:2036`).
+pub(super) fn minion_attributes(env: &mut Env<'_>, out: &mut Poe1CalcOutput) {
+    super::shrines::apply(env);
+    attributes(env, out, &mut |_, _| {});
+}
+
+/// Maximum life of a minion, whose attributes are known.
+pub(super) fn minion_life(env: &mut Env<'_>, out: &mut Poe1CalcOutput) -> f64 {
+    life_and_mana(env, out);
+    out.stat("Life")
+}
+
+/// Runs the stages of a minion, whose attributes and buffs are known.
+pub(super) fn calculate_minion(env: &mut Env<'_>, with_hit_pool: bool, out: &mut Poe1CalcOutput) {
+    let mut capture = |_: DefenceStage<'_>, _: &Env<'_>| {};
+    resistances::resistances(env, out, &mut capture);
+    life_and_mana(env, out);
+    charges::calculate(env, out, true);
+    recoup_degen::fortify_and_rage(env, out);
+    super::buffs::apply_minion_effects(env, out);
+    // The skills of a minion do not reserve.
+    reservation::output_reservation(env, [reservation::Reserved::default(); 2], out);
+    primary::calculate(env, out, &mut capture);
+    secondary::blocking(env, out, &mut capture);
+    recovery::calculate(env, out, None);
+    secondary::misc(env, out);
+    avoidance::calculate(env, out);
+    player_misc::calculate_actor(env, out);
+    if !with_hit_pool {
+        return;
+    }
+    hit::calculate(env, out, None);
     derived_keys::calculate(env, out);
     derived_keys::survival_time(env, out);
     recoup_degen::calculate(env, out);

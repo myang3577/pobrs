@@ -1,11 +1,4 @@
 poe1/mods/#% chance to Trigger Level # Summon Raging Spirit on Kill
-poe1/mods/#% increased Attack and Cast Speed per Summoned Raging Spirit
-poe1/mods/+# to Level of all Summon Raging Spirit Gems
-poe1/mods/Auras from your Skills can only affect you
-poe1/mods/Blink Arrow and Blink Arrow Clones have #% increased Attack Speed
-poe1/mods/Blink Arrow and Blink Arrow Clones have #% increased Damage
-poe1/mods/Blink Arrow and Mirror Arrow have #% increased Cooldown Recovery Rate
-poe1/mods/Blink Arrow has #% increased Cooldown Recovery Rate
 poe1/mods/Grants Armour equal to #% of your Reserved Mana to you and Allies within # metres
 poe1/mods/Grants Level # Frostblink
 poe1/mods/Grants Level # Herald of Agony
@@ -15,21 +8,6 @@ poe1/mods/Grants Level # Herald of Purity
 poe1/mods/Grants Level # Herald of Thunder
 poe1/mods/Grants Level # Herald of the Hive
 poe1/mods/Herald Skills have #% more Buff Effect for every #% of Maximum Mana they Reserve
-poe1/mods/Herald of Agony has #% increased Buff Effect
-poe1/mods/Herald of Agony has #% increased Mana Reservation Efficiency
-poe1/mods/Herald of Agony has #% increased Reservation
-poe1/mods/Herald of Agony has #% reduced Mana Reservation Efficiency
-poe1/mods/Herald of Purity has #% increased Buff Effect
-poe1/mods/Herald of Purity has #% increased Mana Reservation Efficiency
-poe1/mods/Herald of Purity has #% increased Reservation
-poe1/mods/Herald of Purity has #% reduced Mana Reservation Efficiency
-poe1/mods/Summon Raging Spirit has #% increased Duration
-poe1/mods/Summon Skitterbots has #% increased Mana Reservation Efficiency
 poe1/mods/Trigger level # Summon Spirit of Kiloava Skill when you Block Damage from a Unique Enemy
 poe1/mods/Trigger level # Summon Spirit of Tawhanuku Skill when Energy Shield Recharge starts while a Unique Enemy is in your Presence
 poe1/mods/Trigger level # Summon Spirit of Utula Skill on taking a Savage Hit from a Unique Enemy
-poe1/mods/While a Pinnacle Atlas Boss is in your Presence, Herald of Agony has #% increased Buff Effect
-poe1/mods/While a Pinnacle Atlas Boss is in your Presence, Herald of Purity has #% increased Buff Effect
-poe1/mods/While a Unique Enemy is in your Presence, Herald of Agony has #% increased Buff Effect
-poe1/mods/While a Unique Enemy is in your Presence, Herald of Purity has #% increased Buff Effect
-poe1/mods/Your Aura Buffs do not affect allies

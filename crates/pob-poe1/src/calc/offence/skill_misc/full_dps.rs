@@ -2,13 +2,14 @@
 //! summoning skills (`Calcs.lua:176-330`).
 
 use pob_core::FullDpsSkillRow;
+use pob_core::mod_db::{EvalConfig, ModStore};
 
 use super::super::ailments::AilmentSummary;
 use super::super::dot::{DOT_DPS_CAP, ground_dots};
 use super::super::skill::MainSkill;
+use super::super::skill::minions::Minion;
 use super::super::skill::player::Player;
-use super::super::{calculate_skill, seed_offence_pools};
-use super::minion;
+use super::super::{calculate_skill, seed_offence_pools, summon_rate};
 use crate::calc::buffs::gems;
 use crate::calc::output::Poe1CalcOutput;
 use crate::calc::setup::Env;
@@ -131,27 +132,24 @@ fn add_skill(
     sums: &mut FullDpsSums,
     out: &Poe1CalcOutput,
 ) {
+    let mut scratch = Poe1CalcOutput::default();
+    seed_offence_pools(&mut scratch, out);
+    let (total_dps, summary, mirage) = calculate_skill(env, player, skill, &mut scratch);
+    let rate = summon_rate(&scratch);
+    let minion = add_minion(env, player, skill, (index, label, count, rate), sums);
+    let count = if minion && counts_once(env, skill) {
+        1.0
+    } else {
+        count
+    };
     let row_index = sums.rows.len();
     sums.rows.push(SkillDamage {
         row: FullDpsSkillRow::new(index, label, &skill.skill.name, count),
         poison: 0.0,
     });
-    let mut scratch = Poe1CalcOutput::default();
-    seed_offence_pools(&mut scratch, out);
-    let (total_dps, summary, mirage) = calculate_skill(env, player, skill, &mut scratch);
     let dot_count = if summary.dot_can_stack { count } else { 1.0 };
     let dots = ground_dots(&scratch);
     sums.add(total_dps, &summary, dots, [count, dot_count], row_index);
-    // Upstream adds the minion `TotalDot` once (`Calcs.lua:207-209`).
-    if let Some((minion_dps, minion_summary)) = minion::calculate(env, player.db, skill) {
-        sums.add(
-            minion_dps,
-            &minion_summary,
-            [0.0; 3],
-            [count, 1.0],
-            row_index,
-        );
-    }
     if let Some(m) = mirage {
         let m_count = m.count * count;
         let m_dot = m.dot_count(&summary, m_count);
@@ -163,6 +161,47 @@ fn add_skill(
             row_index,
         );
     }
+}
+
+/// Adds the minion of `skill`. Returns whether the skill summons one.
+fn add_minion(
+    env: &Env<'_>,
+    player: &Player<'_>,
+    skill: &MainSkill<'_>,
+    (index, label, count, summon_rate): (usize, &str, f64, f64),
+    sums: &mut FullDpsSums,
+) -> bool {
+    let Some(mut minion) = Minion::new(env, player.db, skill) else {
+        return false;
+    };
+    minion.apply_buffs(env);
+    minion.set_summon_rate(summon_rate);
+    let row_index = sums.rows.len();
+    sums.rows.push(SkillDamage {
+        row: FullDpsSkillRow::new(index, label, &minion.label(), count),
+        poison: 0.0,
+    });
+    let (_, total_dps, summary) = minion.calculate(player, false);
+    // Upstream adds the minion `TotalDot` once (`Calcs.lua:207-209`).
+    sums.add(total_dps, &summary, [0.0; 3], [count, 1.0], row_index);
+    true
+}
+
+/// Whether the hits of the summoning skill itself count once for all its minions
+/// (`Calcs.lua:213-219`).
+fn counts_once(env: &Env<'_>, skill: &MainSkill<'_>) -> bool {
+    [
+        ("Absolution", "AbsolutionSkillDamageCountedOnce"),
+        ("Dominating Blow", "DominatingBlowSkillDamageCountedOnce"),
+        ("Holy Strike", "HolyStrikeSkillDamageCountedOnce"),
+    ]
+    .iter()
+    .any(|(name, condition)| {
+        skill.skill.name.contains(name)
+            && env
+                .db
+                .flag(&[&format!("Condition:{condition}")], &EvalConfig::default())
+    })
 }
 
 #[cfg(test)]

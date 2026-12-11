@@ -227,10 +227,9 @@ pub fn complete_game_data(tables: Value) -> Value {
     for skill in data["skills"].as_array_mut().into_iter().flatten() {
         *skill = complete_skill(skill.take());
     }
-    if data["game"] == "poe2" {
-        for minion in data["minions"].as_object_mut().into_iter().flatten() {
-            complete_minion(minion.1);
-        }
+    let is_poe2 = data["game"] == "poe2";
+    for (_, minion) in data["minions"].as_object_mut().into_iter().flatten() {
+        complete_minion(minion, is_poe2);
     }
     data
 }
@@ -241,8 +240,13 @@ fn add_defaults(object: &mut Value, defaults: Value) {
     merge(object, given);
 }
 
-/// Adds to the `PoE` 2 minion JSON `minion` the stats of a spectre and of a companion.
-fn complete_minion(minion: &mut Value) {
+/// Adds the tags of a monster to the minion JSON `minion`, and in `PoE` 2 the stats of a spectre
+/// and of a companion.
+fn complete_minion(minion: &mut Value, is_poe2: bool) {
+    add_defaults(minion, json!({"monster_tags": []}));
+    if !is_poe2 {
+        return;
+    }
     let defaults = json!({"spectre_reservation": 0, "companion": {"fire_resist": 0,
         "cold_resist": 0, "lightning_resist": 0, "chaos_resist": 0, "reservation": 0}});
     add_defaults(minion, defaults);
@@ -259,7 +263,8 @@ pub fn complete_skill(mut skill: Value) -> Value {
     }
     let defaults = json!({"add_flags": [], "weapon_types": [], "minion_skill_types": [],
         "ignore_minion_types": false, "cannot_be_supported": false, "parts": [], "side_bar": "show",
-        "gem_families": [], "minion_uses": [], "minion_item_source": "player"});
+        "gem_families": [], "minion_uses": [], "minion_item_source": "player",
+        "add_minion_list": [], "supported_actor": "any"});
     add_defaults(&mut skill, defaults);
     skill
 }

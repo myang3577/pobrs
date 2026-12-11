@@ -3,7 +3,7 @@
 use std::collections::BTreeSet;
 
 use pob_core::build_xml::{GemSpec, SkillGroup};
-use pob_core::mod_db::{EvalConfig, ModDB, ModStore, ModType};
+use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModType};
 use pob_data_gen::game_data::{ConfigSkill, SkillDef, SkillLevelDef};
 
 use super::super::buffs::auras;
@@ -12,11 +12,13 @@ use super::super::buffs::socket_quality;
 use super::super::modlib::{self, skill_data_num};
 use super::super::setup::Env;
 use super::super::weapon::WeaponData;
-use weapons::{has_shield, main_hand};
+use weapons::has_shield;
+pub(in crate::calc) use weapons::main_hand;
 
 mod active_list;
 mod copies;
 mod flags;
+pub(in crate::calc) mod minions;
 pub(super) mod player;
 mod weapons;
 
@@ -63,6 +65,12 @@ pub(in super::super) struct MainSkill<'a> {
     own_level_quality: (u32, u32),
     /// Support gems of the socket group that can link to the skill.
     supports: Vec<GemEffect<'a>>,
+    /// Gem of the build that grants the skill.
+    gem: Option<&'a GemSpec>,
+    /// Name of the skill that summons the minion that uses the skill.
+    summon_name: Option<String>,
+    /// Modifiers of the skill that the actor gives.
+    actor_mods: Vec<Mod>,
 }
 
 fn group_parts<'a>(
@@ -77,7 +85,7 @@ fn group_parts<'a>(
 fn build_active_skill<'a>(
     env: &Env<'a>,
     group: &'a SkillGroup,
-    spec: &GemSpec,
+    spec: &'a GemSpec,
     skill: &'a SkillDef,
     candidates: &[GemEffect<'a>],
 ) -> MainSkill<'a> {
@@ -117,10 +125,13 @@ fn build_active_skill<'a>(
             skill_part: gems::gem_skill_part(skill, spec),
             skill_mine_count: spec.skill_mine_count,
             skill_stage_count: spec.skill_stage_count,
-            skill_minion_item_set: spec.skill_minion_item_set,
+            actor_level: None,
         },
         own_level_quality: (spec.level.unwrap_or(1), spec.quality.unwrap_or(0)),
         supports,
+        gem: Some(spec),
+        summon_name: None,
+        actor_mods: Vec::new(),
     };
     main.resolve_flags(env);
     let cfg = main.config();
@@ -199,10 +210,13 @@ impl<'a> MainSkill<'a> {
                 skill_part: None,
                 skill_mine_count: None,
                 skill_stage_count: None,
-                skill_minion_item_set: None,
+                actor_level: None,
             },
             own_level_quality: (1, 0),
             supports,
+            gem: None,
+            summon_name: None,
+            actor_mods: Vec::new(),
         };
         main.resolve_flags(env);
         main.level = main.effect.level_def();
@@ -309,6 +323,11 @@ impl<'a> MainSkill<'a> {
         if db.flag(&["Cruelty"], &cfg) {
             let effect = env.config.input_number("overrideCruelty").unwrap_or(40.0);
             db.state.set_multiplier("Cruelty", effect.clamp(0.0, 40.0));
+        }
+        db.add_list(&self.actor_mods);
+        if self.actor == SkillActor::Player {
+            let mods = minions::player_mods(&db, &cfg);
+            db.add_list(&mods);
         }
         db
     }
