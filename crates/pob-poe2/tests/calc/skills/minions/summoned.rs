@@ -1,7 +1,10 @@
 //! Minions that the active skills of a build summon: Full DPS, output stats, and selection.
 
 use crate::common::builders::num;
-use crate::common::{eval_build_with_data, eval_build_with_raised_minions, skill_def};
+use crate::common::{
+    eval_build_with_data, eval_build_with_raised_minions, fire_spell, map_entry, skill_def,
+    skill_with_stat_map,
+};
 use serde_json::{Value, json};
 
 fn minion(name: &str, damage: f64, skills: &[&str]) -> Value {
@@ -111,6 +114,43 @@ fn the_gem_selects_the_minion_and_its_skill() -> Result<(), String> {
         hit(r#"skillMinionCalcs="Strong" skillMinionSkillCalcs="2""#)?,
         10.0
     );
+    Ok(())
+}
+
+#[test]
+fn the_seals_of_a_support_do_not_increase_the_damage_of_a_minion() -> Result<(), String> {
+    // Upstream gives the bonuses of seals to the main skill of the player (`CalcOffence.lua:1454`).
+    let mut seals = skill_with_stat_map(
+        "SealSupport",
+        None,
+        &[],
+        &[],
+        &json!([
+            { "key": "sealed", "value": 1.0 }, { "key": "damage_seal", "value": 1.0 },
+            { "key": "seals", "value": 5.0 }, { "key": "seal_time", "value": 50.0 }
+        ]),
+        &json!({
+            "sealed": map_entry("HasSeals", "FLAG", None, 0),
+            "damage_seal": map_entry("DamageSeal", "FLAG", None, 0),
+            "seals": map_entry("SealCount", "BASE", None, 0),
+            "seal_time": map_entry("SealGainFrequency", "BASE", None, 0),
+        }),
+    );
+    seals["is_support"] = json!(true);
+    let mut data = minion_data();
+    if let Some(skills) = data["skills"].as_array_mut() {
+        skills.push(fire_spell("Spell", 100.0, 100.0));
+        skills.push(seals);
+    }
+    let dps_multiplier = |skill: &str, key: &str| -> Result<f64, String> {
+        let group = format!(
+            r#"<Skill mainActiveSkill="1" enabled="true"><Gem nameSpec="{skill}" skillId="{skill}" level="1" enabled="true"/>
+            <Gem nameSpec="SealSupport" skillId="SealSupport" level="1" enabled="true"/></Skill>"#
+        );
+        num(&eval_build_with_data(&data, "", &group, "")?, key)
+    };
+    assert!(dps_multiplier("Spell", "DpsMultiplier")? > 1.0);
+    assert_eq!(dps_multiplier("SummonTest", "Minion.DpsMultiplier")?, 1.0);
     Ok(())
 }
 

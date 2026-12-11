@@ -191,6 +191,8 @@ fn dps_multiplier(ctx: &PassContext<'_>, cfg: &EvalConfig) -> f64 {
         .main
         .skill
         .cast_time
+        // Upstream gives the bonus to the main skill of the player (`CalcOffence.lua:1457`).
+        .filter(|_| !ctx.env.is_minion)
         .filter(|_| !ctx.setup.data.contains_key("hitTimeOverride"))
         .and_then(|time| burst::seal_dps_more(ctx.db, cfg, time))
         .map_or(1.0, |percent| 1.0 + percent / 100.0);
