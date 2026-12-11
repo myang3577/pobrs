@@ -1,0 +1,9 @@
+poe1/skills/active/Blink Arrow
+poe1/skills/active/Blink Arrow of Bombarding Clones
+poe1/skills/active/Blink Arrow of Prismatic Clones
+poe1/skills/active/Mirror Arrow
+poe1/skills/active/Mirror Arrow of Bombarding Clones
+poe1/skills/active/Mirror Arrow of Prismatic Clones
+poe1/skills/active/Vaal Rain of Arrows
+poe1/skills/active/Vaal Rain of Arrows of Artillery
+poe1/skills/active/Vaal Rain of Arrows of Saturation

@@ -1,0 +1,172 @@
+//! The effect matrix: cases that change one thing in a base build, and the ledger of the cases that
+//! fail.
+
+mod base;
+mod case;
+mod cause;
+mod evaluate;
+mod ledger;
+mod report;
+mod topic;
+
+use std::fmt::Write as _;
+use std::path::Path;
+
+use pob_app::GameBundle;
+use pob_core::Game;
+use serde::{Deserialize, Serialize};
+
+use crate::diff::BuildParityReport;
+use crate::verify::format_diff;
+use case::Matrix;
+use evaluate::{MatrixRun, Outcome};
+
+pub(crate) use report::render_section;
+
+/// Outcome counts of one case kind.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct KindScore {
+    /// Case kind, for example `mods`.
+    pub kind: String,
+    /// Cases in which every value matches.
+    pub passed: usize,
+    /// Cases with a value that differs.
+    pub failed: usize,
+    /// Cases that change only nested values that the engine does not emit.
+    pub uncompared: usize,
+    /// Changes that change no upstream output. They are not cases.
+    pub no_effect: usize,
+}
+
+/// Difference between the failing cases and the ledger.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LedgerReport {
+    /// Failing cases that the ledger does not have.
+    pub new_failures: Vec<String>,
+    /// Ledger entries that pass, or that are not a case.
+    pub stale: Vec<String>,
+}
+
+/// Verification result of the matrix of one game.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MatrixReport {
+    /// Game.
+    pub game: Game,
+    /// Outcome counts by kind.
+    pub kinds: Vec<KindScore>,
+    /// Base builds that do not match upstream, with the keys.
+    pub base_failures: Vec<String>,
+    /// Ledger IDs of the nested tables with a value that the engine does not emit.
+    pub missing_tables: Vec<String>,
+    /// Difference to the ledger.
+    pub ledger: LedgerReport,
+}
+
+impl MatrixReport {
+    /// Returns `true` when the bases match and the ledger has exactly the failing cases.
+    #[must_use]
+    pub const fn is_clean(&self) -> bool {
+        self.base_failures.is_empty()
+            && self.ledger.new_failures.is_empty()
+            && self.ledger.stale.is_empty()
+    }
+}
+
+fn load_and_run(corpus: &Path, bundle: &GameBundle) -> Result<(Matrix, MatrixRun), String> {
+    let matrix = Matrix::load(corpus, bundle.game)?;
+    let run = evaluate::run(&matrix, bundle);
+    Ok((matrix, run))
+}
+
+/// Evaluates the matrix of a game and compares the failing cases with the ledger.
+///
+/// # Errors
+///
+/// Returns a message if a matrix file or a ledger file is missing or invalid.
+pub fn verify_matrix(
+    corpus: &Path,
+    ledger_dir: &Path,
+    bundle: &GameBundle,
+) -> Result<MatrixReport, String> {
+    let entries = ledger::load(ledger_dir, bundle.game)?;
+    let (matrix, run) = load_and_run(corpus, bundle)?;
+    let diff = ledger::compare(&run.failing_ids(&matrix), &entries);
+    Ok(MatrixReport {
+        game: bundle.game,
+        kinds: report::kind_scores(&matrix, &run),
+        base_failures: run.base_failures,
+        missing_tables: run.missing_tables,
+        ledger: diff.into(),
+    })
+}
+
+/// Writes the ledger of a game again. Returns the number of entries.
+///
+/// # Errors
+///
+/// Returns a message if a base build does not match, if a matrix file is missing or invalid, or if
+/// the ledger cannot be written.
+pub fn write_ledger(
+    corpus: &Path,
+    ledger_dir: &Path,
+    bundle: &GameBundle,
+) -> Result<usize, String> {
+    let (matrix, run) = load_and_run(corpus, bundle)?;
+    if let Some(failure) = run.base_failures.first() {
+        return Err(format!("base build does not match: {failure}"));
+    }
+    let failing = run.failing_ids(&matrix);
+    ledger::write(ledger_dir, &matrix, &failing)?;
+    Ok(failing.len())
+}
+
+/// Lists the failing cases of a game by cause.
+///
+/// # Errors
+///
+/// Returns a message if a matrix file is missing or invalid.
+pub fn list_gaps(corpus: &Path, bundle: &GameBundle) -> Result<String, String> {
+    let (matrix, run) = load_and_run(corpus, bundle)?;
+    let causes = cause::group(&matrix, &run.outcomes, bundle);
+    Ok(report::render_gaps(&matrix, causes))
+}
+
+/// Returns `true` for the ID of a matrix case.
+pub(crate) fn is_case_id(id: &str) -> bool {
+    id.split('/')
+        .nth(1)
+        .is_some_and(|kind| case::KINDS.contains(&kind) && id.split('/').count() > 2)
+}
+
+/// Describes one case and lists the keys that differ from upstream.
+///
+/// # Errors
+///
+/// Returns a message if the matrix cannot be loaded or does not have the case.
+pub(crate) fn diff_case(corpus: &Path, id: &str, bundle: &GameBundle) -> Result<String, String> {
+    let mut matrix = Matrix::load(corpus, bundle.game)?;
+    let total_keys = matrix.cases.len();
+    matrix.cases.retain(|case| case.id == id);
+    let Some(case) = matrix.cases.first().cloned() else {
+        return Err(format!("no case {id} in {total_keys} cases"));
+    };
+    let run = evaluate::run(&matrix, bundle);
+    let mut text = format!("base: {}\n", case.base);
+    for (region, value) in &case.set {
+        let _ = writeln!(text, "{region}: {}", value.trim());
+    }
+    let _ = writeln!(text, "{} keys change upstream\n", case.output.len());
+    let result = match &run.outcomes[0] {
+        Outcome::Pass => "every key matches".to_owned(),
+        Outcome::Uncompared => format!("not compared: {}", run.missing_tables.join(", ")),
+        Outcome::Error(message) => message.clone(),
+        Outcome::Differ(mismatches) => format_diff(&BuildParityReport {
+            build_id: id.to_owned(),
+            total_keys: case.output.len(),
+            matched_keys: 0,
+            covered_keys: 0,
+            mismatches: mismatches.clone(),
+        }),
+    };
+    Ok(text + &result)
+}
