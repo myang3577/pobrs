@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { demoBuild, demoTree } from "../mock-demo";
 import { parseAnointRankResult, parseNodePowerResult, parseTreeUrl } from "./node-power";
 import { createIpcClient } from "../ipc";
-import { mockNodePower } from "../mock-edits";
+import { mockNodePower } from "../mock-build/passive";
 import { parseTreeSpecDiff } from "./compare";
 
 const COMMAND = "compute_node_power";

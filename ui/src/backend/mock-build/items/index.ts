@@ -267,7 +267,10 @@ function runeModLines(game: Game, slot: string, raw: string): string[] {
 
 function modLines(build: BuildView, tree?: TreeGraphView): string[] {
   const custom = customModLines(build);
-  const masteryLines = masteryModLines(build, tree);
+  const choiceLines = [
+    ...masteryModLines(build, tree),
+    ...build.node_overrides.flatMap((entry) => entry.stats),
+  ];
   const activeItems = build.items.filter((item) =>
     isSlotActiveForCalc(build, item.slot, item.active),
   );
@@ -280,7 +283,7 @@ function modLines(build: BuildView, tree?: TreeGraphView): string[] {
     ...activeRuneLines,
     ...socketedJewelTexts(build),
     ...custom,
-    ...masteryLines,
+    ...choiceLines,
   ].flatMap((text) => text.split("\n"));
 }
 

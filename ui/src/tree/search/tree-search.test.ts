@@ -9,13 +9,13 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import { COLORS, drawTree } from "./draw/scene/tree-draw";
-import type { TreeGraphView, TreeNodeView } from "../backend/types";
+import { COLORS, drawTree } from "../draw/scene/tree-draw";
+import type { TreeGraphView, TreeNodeView } from "../../backend/types";
 import { act, renderHook } from "@testing-library/react";
-import { centerOn, project } from "./tree-geometry";
+import { centerOn, project } from "../tree-geometry";
 import { describe, expect, it } from "vitest";
 import { findMatchingNodes } from "./tree-search";
-import { installFakeCanvas } from "../testing/fake-canvas";
+import { installFakeCanvas } from "../../testing/fake-canvas";
 import { useTreeSearch } from "./use-tree-search";
 
 function node(id: number, name: string, stats: string[]): TreeNodeView {

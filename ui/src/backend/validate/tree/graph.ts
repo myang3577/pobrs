@@ -70,6 +70,16 @@ function parseOptionalBoolean(obj: JsonObject, key: string, command: string): bo
   return val;
 }
 
+function parseNodeChoice(value: unknown, command: string): Pick<TreeNodeView, "choice"> {
+  if (value === undefined) {
+    return {};
+  }
+  if (value === "attribute") {
+    return { choice: value };
+  }
+  throw invalidResponse(command, "expected 'choice' to be a node choice");
+}
+
 function parseNodeMetadata(obj: JsonObject, command: string): Partial<TreeNodeView> {
   const recipe = parseOptionalStringArray(obj, "recipe", command);
   const reminderText = parseOptionalStringArray(obj, "reminder_text", command);
@@ -97,6 +107,7 @@ function parseTreeNodeView(value: unknown, command: string, index: number): Tree
   const obj = expectRecord(value, command, `nodes[${index}]`);
   return {
     ...parseNodeMetadata(obj, command),
+    ...parseNodeChoice(obj["choice"], command),
     ascendancy: expectBoolean(obj, "ascendancy", command),
     ascendancy_name: expectNullableString(obj, "ascendancy_name", command),
     id: expectNumber(obj, "id", command),

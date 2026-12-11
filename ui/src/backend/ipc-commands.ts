@@ -78,8 +78,10 @@ function createPassiveCommands(invoke: Invoke, edit: EditCommand): PassiveComman
     importTreeUrl: async (url: string) => edit("import_tree_url", { url }),
     previewMasteryEffect: async (nodeId: number, effectId: number) =>
       parseNodeDiffPreview(
-        await invoke("preview_mastery_effect", { effectId, nodeId }),
-        "preview_mastery_effect",
+        await invoke("preview_tree_choice", {
+          choice: { effect_id: effectId, kind: "mastery", node_id: nodeId },
+        }),
+        "preview_tree_choice",
       ),
     previewNodeToggle: async (nodeId: number, weaponSet: AllocMode) =>
       parseNodeDiffPreview(

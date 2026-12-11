@@ -35,9 +35,9 @@ import {
   parseStringMap,
 } from "./primitives";
 import { parseFullDpsSkillRows, parseNonFiniteStats } from "./breakdown";
+import { parseTreeChoices, parseTreeFields } from "./tree";
 import { parseAllocationCounts } from "./tree/allocation-counts";
 import { parseItemView } from "./items";
-import { parseTreeFields } from "./tree";
 
 function parseGameInfo(value: unknown, command: string, field: string): GameInfo {
   const obj = expectRecord(value, command, field);
@@ -258,6 +258,7 @@ function parseBuildView(value: unknown, command: string): BuildView {
     tree_version: expectNullableString(obj, "tree_version", command),
     use_second_weapon_set: expectBoolean(obj, "use_second_weapon_set", command),
     warnings: parseStringArray(obj, "warnings", command),
+    ...parseTreeChoices(obj, command),
     ...parseTreeFields(obj, command),
   };
 }

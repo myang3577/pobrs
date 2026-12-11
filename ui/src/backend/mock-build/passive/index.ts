@@ -12,9 +12,10 @@ import type {
   PowerStat,
   StatMap,
   TreeGraphView,
-} from "../types";
-import { powerCandidatePaths } from "../../tree/path/power-candidates";
-import { unallocateNodeWithSets } from "../mock-prune";
+} from "../../types";
+import { withAttributes, withoutUnallocatedAttributes } from "./choices";
+import { powerCandidatePaths } from "../../../tree/path/power-candidates";
+import { unallocateNodeWithSets } from "../../mock-prune";
 
 interface PassiveEditContext {
   readonly tree?: TreeGraphView | undefined;
@@ -63,6 +64,35 @@ function applyWeaponSetOnAdd(
   return { weapon_set1_nodes: set1, weapon_set2_nodes: [...set2, ...eligible] };
 }
 
+/** Allocates a list of passive nodes in the mock build under `weaponSet`. */
+function allocateNodes(
+  build: BuildView,
+  nodeIds: readonly number[],
+  context: PassiveEditContext,
+): BuildView {
+  const { weaponSet } = context;
+  validateWeaponSet(build.game, weaponSet);
+  const added = nodeIds.filter(
+    (id, index) => !build.allocated_nodes.includes(id) && nodeIds.indexOf(id) === index,
+  );
+  const sets = applyWeaponSetOnAdd(build, {
+    added,
+    allIds: nodeIds,
+    tree: context.tree,
+    weaponSet,
+  });
+  const node_overrides = withAttributes(build, added, {
+    attribute: build.path_attribute,
+    tree: context.tree,
+  });
+  return {
+    ...build,
+    allocated_nodes: [...build.allocated_nodes, ...added],
+    node_overrides,
+    ...sets,
+  };
+}
+
 /** Toggles one passive node in the mock build, applying weapon-set rules and pruning. */
 function toggleNode(
   build: BuildView,
@@ -84,38 +114,12 @@ function toggleNode(
       ...build,
       allocated_nodes,
       mastery_effects,
+      node_overrides: withoutUnallocatedAttributes(build, allocated_nodes, context.tree),
       weapon_set1_nodes: build.weapon_set1_nodes.filter((id) => allocatedSet.has(id)),
       weapon_set2_nodes: build.weapon_set2_nodes.filter((id) => allocatedSet.has(id)),
     };
   }
-  const allocated_nodes = [...build.allocated_nodes, nodeId];
-  const sets = applyWeaponSetOnAdd(build, {
-    added: [nodeId],
-    allIds: [nodeId],
-    tree: context.tree,
-    weaponSet,
-  });
-  return { ...build, allocated_nodes, ...sets };
-}
-
-/** Allocates a list of passive nodes in the mock build under `weaponSet`. */
-function allocateNodes(
-  build: BuildView,
-  nodeIds: readonly number[],
-  context: PassiveEditContext,
-): BuildView {
-  const { weaponSet } = context;
-  validateWeaponSet(build.game, weaponSet);
-  const added = nodeIds.filter(
-    (id, index) => !build.allocated_nodes.includes(id) && nodeIds.indexOf(id) === index,
-  );
-  const sets = applyWeaponSetOnAdd(build, {
-    added,
-    allIds: nodeIds,
-    tree: context.tree,
-    weaponSet,
-  });
-  return { ...build, allocated_nodes: [...build.allocated_nodes, ...added], ...sets };
+  return allocateNodes(build, [nodeId], context);
 }
 
 /**
@@ -234,10 +238,12 @@ function mockNodePower(
 /** Keeps the class start nodes and unallocates the rest, like upstream `PassiveSpec:ResetNodes`. */
 function resetTree(build: BuildView, tree: TreeGraphView): BuildView {
   const starts = new Set(tree.nodes.filter((node) => node.kind === "start").map((node) => node.id));
+  const allocated_nodes = build.allocated_nodes.filter((id) => starts.has(id));
   return {
     ...build,
-    allocated_nodes: build.allocated_nodes.filter((id) => starts.has(id)),
+    allocated_nodes,
     mastery_effects: {},
+    node_overrides: withoutUnallocatedAttributes(build, allocated_nodes, tree),
     weapon_set1_nodes: [],
     weapon_set2_nodes: [],
   };

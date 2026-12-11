@@ -4,9 +4,6 @@
 // Indexes, zero, one, and geometry or format values read clearer as literals.
 /* oxlint-disable eslint/no-magic-numbers */
 
-// Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
-/* oxlint-disable typescript/prefer-readonly-parameter-types */
-
 import { BLANK_SETS, DEMO_SETS } from "./mock-build/sets";
 import type {
   BuildView,
@@ -15,6 +12,7 @@ import type {
   StatMap,
   TreeGraphView,
   TreeNodeKind,
+  TreeNodeView,
 } from "./types";
 import { parseMockItemControls, parseMockItemCraftState } from "./mock-build/item-controls";
 import { EMPTY_TREE_COUNTS } from "./mock-build/sets/snapshots";
@@ -88,6 +86,9 @@ const CLASSES: Readonly<Record<Game, readonly [string, string]>> = {
   poe2: ["Sorceress", "Stormweaver"],
 };
 
+/** The `PoE` 2 demo node whose attribute the user chooses. */
+const DEMO_ATTRIBUTE_NODE = 7;
+
 /** The id of the first node of the demo tree, which has the kind `start`. */
 const CLASS_START_NODE = 1;
 
@@ -115,17 +116,19 @@ const DEMO_MASTERY_EFFECTS: readonly MasteryEffectView[] = [
 
 /** A small ring of nodes. The real tree has thousands. */
 function demoTree(game: Game): TreeGraphView {
-  const nodes = TREE_KINDS.map((kind, index) => {
+  const nodes = TREE_KINDS.map((kind, index): TreeNodeView => {
     const angle = (index / TREE_KINDS.length) * Math.PI * 2;
+    const attribute = game === "poe2" && index + 1 === DEMO_ATTRIBUTE_NODE;
     return {
       // The last node stands in for an ascendancy node.
       ascendancy: index === TREE_KINDS.length - 1,
       ascendancy_name: index === TREE_KINDS.length - 1 ? "Juggernaut" : null,
+      choice: attribute ? "attribute" : undefined,
       id: index + 1,
       kind,
       mastery_effects: game === "poe1" && kind === "mastery" ? DEMO_MASTERY_EFFECTS : [],
-      name: `${kind} ${index + 1}`,
-      stats: [`${kind} stat line`],
+      name: attribute ? "Attribute" : `${kind} ${index + 1}`,
+      stats: [attribute ? "+5 to any Attribute" : `${kind} stat line`],
       x: Math.round(Math.cos(angle) * 400),
       y: Math.round(Math.sin(angle) * 400),
     };
@@ -242,6 +245,8 @@ function demoBuild(game: Game, evaluated: boolean): BuildView {
     level: 90,
     main_socket_group: 1,
     mastery_effects: {},
+    node_overrides: [],
+    path_attribute: "strength",
     notes: "Demo build notes.\nPassive points: 120",
     pantheon_major: null,
     pantheon_minor: null,

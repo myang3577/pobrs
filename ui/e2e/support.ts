@@ -263,6 +263,7 @@ async function readText(locator: Locator): Promise<string> {
 export {
   SAMPLE_POE2_XML,
   WORKSPACE_TABS,
+  clickCenteredNode,
   discardToNewBuild,
   equipCustomItem,
   expectHeader,

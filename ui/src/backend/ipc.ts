@@ -15,6 +15,7 @@ import type {
   Game,
   IpcClient,
   LoadoutSelection,
+  PassiveAttribute,
   PickRequest,
   RankSupportGemsInput,
   RankUniquesInput,
@@ -149,11 +150,21 @@ function createEditCommands(invoke: Invoke): EditCommands {
     setMainSocketGroup: async (mainSocketGroup: number) =>
       edit("set_main_socket_group", { mainSocketGroup }),
     setMasteryEffect: async (nodeId: number, effectId: number | null) =>
-      edit("set_mastery_effect", { effectId, nodeId }),
+      edit("make_tree_choice", {
+        choice: { effect_id: effectId, kind: "mastery", node_id: nodeId },
+      }),
+    setNodeAttribute: async (nodeId: number, attribute: PassiveAttribute) =>
+      edit("make_tree_choice", {
+        choice: { attribute, kind: "node_attribute", node_id: nodeId },
+      }),
+    setPathAttribute: async (attribute: PassiveAttribute) =>
+      edit("make_tree_choice", { choice: { attribute, kind: "path_attribute" } }),
     setSkillGroupFullDps: async (groupIndex: number, includeInFullDps: boolean) =>
       edit("set_skill_group_full_dps", { groupIndex, includeInFullDps }),
     setTreeJewel: async (nodeId: number, itemId: number | null) =>
-      edit("set_tree_jewel", { itemId, nodeId }),
+      edit("make_tree_choice", {
+        choice: { item_id: itemId, kind: "jewel", node_id: nodeId },
+      }),
     setWeaponSwap: async (useSecondWeaponSet: boolean) =>
       edit("set_weapon_swap", { useSecondWeaponSet }),
     switchLoadout: async (selection: LoadoutSelection) => edit("switch_loadout", { selection }),

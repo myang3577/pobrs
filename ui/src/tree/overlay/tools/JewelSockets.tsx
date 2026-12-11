@@ -10,9 +10,9 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import type { JewelItemView, TreeJewelSocketView } from "../backend/types";
+import type { JewelItemView, TreeJewelSocketView } from "../../../backend/types";
 import type { JSX } from "react";
-import { SlotIcon } from "../assets/ui-art/SlotIcon";
+import { SlotIcon } from "../../../assets/ui-art/SlotIcon";
 
 const EMPTY_VALUE = "";
 

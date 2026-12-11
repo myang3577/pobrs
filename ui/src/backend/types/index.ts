@@ -14,9 +14,12 @@ import type {
   AllocationCounts,
   AnointRankResult,
   ClusterGraphView,
+  NodeOverrideView,
   NodePowerResult,
+  PassiveAttribute,
   PowerStat,
   RankAnointsInput,
+  TreeChoiceCommands,
   TreeGraphView,
 } from "./tree";
 import type {
@@ -46,6 +49,7 @@ import type {
   SkillCommands,
   SupportRankingResult,
 } from "./gems";
+import type { SetBuildHeaderInput, SetCharacterChoicesInput } from "./character";
 import type { GameAssetManifest } from "./assets";
 import type { PassiveTreeAnnotations } from "../tree-annotations";
 import type { TimelessCommands } from "./timeless";
@@ -249,6 +253,10 @@ interface BuildView {
   readonly allocated_nodes: readonly number[];
   readonly allocation_counts: AllocationCounts;
   readonly mastery_effects: Readonly<Record<string, number>>;
+  /** Nodes of the active tree spec that show a choice of the user instead of their own text. */
+  readonly node_overrides: readonly NodeOverrideView[];
+  /** The attribute that newly allocated `PoE` 2 attribute nodes give. */
+  readonly path_attribute: PassiveAttribute;
   /** Nodes allocated for weapon set 1 of the active tree spec. `PoE` 2 only. */
   readonly weapon_set1_nodes: readonly number[];
   /** Nodes allocated for weapon set 2 of the active tree spec. `PoE` 2 only. */
@@ -312,21 +320,6 @@ interface ItemDiffPreview {
   readonly deltas: readonly StatDelta[];
 }
 
-/** Parameters for `setBuildHeader`. */
-interface SetBuildHeaderInput {
-  readonly level: number;
-  readonly className: string;
-  readonly ascendancyName: string | null;
-  readonly bandit: string | null;
-}
-
-/** Parameters for `setCharacterChoices`. Omitted fields stay unchanged; `"None"` or `""` clears. */
-interface SetCharacterChoicesInput {
-  readonly bandit?: string;
-  readonly pantheonMajor?: string;
-  readonly pantheonMinor?: string;
-}
-
 /** Parameters for `addGem`. */
 interface AddGemInput {
   readonly groupIndex: number;
@@ -374,7 +367,7 @@ interface PickRequest {
 }
 
 /** Typed client for the Tauri commands. */
-interface IpcClient extends TimelessCommands, SkillCommands {
+interface IpcClient extends TimelessCommands, SkillCommands, TreeChoiceCommands {
   /** `true` for the in-memory demo backend, which does not run the Rust engine. */
   readonly isMock: boolean;
   getAppStatus: () => Promise<AppStatus>;
@@ -555,8 +548,6 @@ export type {
   NonFiniteKind,
   PickRequest,
   RestoreError,
-  SetBuildHeaderInput,
-  SetCharacterChoicesInput,
   SetKind,
   SkillGroupView,
   StatBreakdown,
@@ -617,6 +608,7 @@ export type {
   VariantOption,
   VariantSlot,
 } from "./items";
+export type { SetBuildHeaderInput, SetCharacterChoicesInput } from "./character";
 export type { ExtraTreeImage, GameAssetManifest, SpriteRect } from "./assets";
 export type {
   AllocMode,
@@ -625,8 +617,10 @@ export type {
   AnointRankResult,
   ClusterGraphView,
   MasteryEffectView,
+  NodeOverrideView,
   NodePowerEntry,
   NodePowerResult,
+  PassiveAttribute,
   PowerStat,
   RankAnointsInput,
   TreeArcView,

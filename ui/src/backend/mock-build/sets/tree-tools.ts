@@ -215,6 +215,7 @@ function mockImportTreeUrl(build: BuildView, url: string, tree: TreeGraphView): 
     ...build,
     allocated_nodes: nodes,
     mastery_effects: {},
+    node_overrides: [],
     weapon_set1_nodes: [],
     weapon_set2_nodes: [],
   };

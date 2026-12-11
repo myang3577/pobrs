@@ -90,9 +90,11 @@ const VALID_BUILD_VIEW = {
   level: 90,
   main_socket_group: 1,
   mastery_effects: {},
+  node_overrides: [],
   notes: "",
   pantheon_major: null,
   pantheon_minor: null,
+  path_attribute: "strength",
   skill_sets: [{ id: 1, title: "Default" }],
   skills: [],
   stats: { Life: 100 },
@@ -181,7 +183,7 @@ function responseFor(command: string): unknown {
     case "export_build": {
       return VALID_EXPORT;
     }
-    case "preview_mastery_effect":
+    case "preview_tree_choice":
     case "preview_node_toggle":
     case "preview_nodes_allocation": {
       return VALID_PREVIEW;
@@ -239,9 +241,6 @@ describe("ipc client", () => {
     await client.togglePassiveNode(42, 1);
     await client.previewNodeToggle(42, 1);
     await client.allocatePassiveNodes([7, 8, 42], 2);
-    await client.setMasteryEffect(10, 101);
-    await client.setTreeJewel(7, 3);
-    await client.setTreeJewel(7, null);
     await client.previewNodesAllocation([7, 8, 42], 2);
     await client.newBuild("poe2");
     await client.setBuildHeader({
@@ -289,9 +288,6 @@ describe("ipc client", () => {
       ["toggle_passive_node", { nodeId: 42, weaponSet: 1 }],
       ["preview_node_toggle", { nodeId: 42, weaponSet: 1 }],
       ["allocate_passive_nodes", { nodeIds: [7, 8, 42], weaponSet: 2 }],
-      ["set_mastery_effect", { effectId: 101, nodeId: 10 }],
-      ["set_tree_jewel", { itemId: 3, nodeId: 7 }],
-      ["set_tree_jewel", { itemId: null, nodeId: 7 }],
       ["preview_nodes_allocation", { nodeIds: [7, 8, 42], weaponSet: 2 }],
       ["new_build", { game: "poe2" }],
       [
@@ -332,15 +328,6 @@ describe("ipc client", () => {
       ["save_build", { name: "alpha" }],
       ["load_saved_build", { name: "alpha" }],
       ["delete_saved_build", { name: "alpha" }],
-    ]);
-  });
-
-  it("forwards preview_mastery_effect with camelCase arguments", async () => {
-    const invoke = installInvoke();
-    const client = createIpcClient();
-    await client.previewMasteryEffect(10, 101);
-    expect(invoke.mock.calls).toStrictEqual([
-      ["preview_mastery_effect", { effectId: 101, nodeId: 10 }],
     ]);
   });
 

@@ -257,7 +257,6 @@ export {
   toggleGem,
   toggleGroup,
 };
-export { allocateNodes, mockNodePower, toggleNode } from "./mock-build/passive";
 export { setTreeJewel } from "./mock-build/jewels";
 export { removeConfig, setConfig, setCustomModBlocks } from "./mock-build/config";
 export { setImbuedSupport, updateSkillGroup } from "./mock-build/skill-groups";

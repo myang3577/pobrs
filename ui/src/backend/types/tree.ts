@@ -1,6 +1,11 @@
 // Tauri payloads serialize Rust Option::None as JSON null.
 
+import type { BuildView } from "./index";
+
 type TreeNodeKind = "normal" | "notable" | "keystone" | "mastery" | "socket" | "start";
+
+/** `attribute`: the attribute that a `PoE` 2 node gives. */
+type NodeChoice = "attribute";
 
 /** A mastery effect offered by a mastery passive node. */
 interface MasteryEffectView {
@@ -36,6 +41,8 @@ interface TreeNodeView {
   readonly reminder_text?: readonly string[] | undefined;
   /** Optional flavour lines shown in golden italic text on the passive tooltip. */
   readonly flavour_text?: readonly string[] | undefined;
+  /** A choice that the node offers besides a mastery effect or a jewel. */
+  readonly choice?: NodeChoice | undefined;
   /** Whether a `PoE` 2 node has an Oracle unlock constraint (selects Oracle header art). */
   readonly unlock_constraint?: boolean | undefined;
 }
@@ -173,6 +180,26 @@ interface WeaponSetCounts {
   readonly max: number;
 }
 
+/** The attribute that a `PoE` 2 attribute node gives. */
+type PassiveAttribute = "dexterity" | "intelligence" | "strength";
+
+/** The text and art that a node shows instead of its own after a choice of the user. */
+interface NodeOverrideView {
+  readonly node_id: number;
+  readonly name: string;
+  readonly icon: string | null;
+  readonly active_effect_image: string | null;
+  readonly stats: readonly string[];
+}
+
+/** The choice commands of the passive tree. Each one returns the updated build view. */
+interface TreeChoiceCommands {
+  /** Sets the attribute that newly allocated `PoE` 2 attribute nodes give. */
+  setPathAttribute: (attribute: PassiveAttribute) => Promise<BuildView>;
+  /** Sets the attribute of an allocated `PoE` 2 attribute node. */
+  setNodeAttribute: (nodeId: number, attribute: PassiveAttribute) => Promise<BuildView>;
+}
+
 export type {
   AllocMode,
   AllocationCounts,
@@ -180,11 +207,14 @@ export type {
   AnointRankResult,
   ClusterGraphView,
   MasteryEffectView,
+  NodeOverrideView,
   NodePowerEntry,
   NodePowerResult,
+  PassiveAttribute,
   PowerStat,
   RankAnointsInput,
   TreeArcView,
+  TreeChoiceCommands,
   TreeClassBackgroundView,
   TreeGraphView,
   TreeGroupBackgroundView,

@@ -13,17 +13,6 @@ import {
 } from "./mock-demo";
 import type { Direction, MockHistory } from "./mock-saved";
 import {
-  allocateNodes,
-  mockNodePower,
-  removeConfig,
-  setCharacterChoices,
-  setConfig,
-  setCustomModBlocks,
-  setHeader,
-  setTreeJewel,
-  toggleNode,
-} from "./mock-edits";
-import {
   buildContentKey,
   clearHistory,
   createHistory,
@@ -46,15 +35,16 @@ import {
   syncBuildTreeSpecUsage,
 } from "./mock-build/sets";
 import { createNativeMockCommands, exportOf, importMockBuild } from "./mock-build/native";
+import { previewItemDiff, recalculate } from "./mock-stats";
 import {
-  previewItemDiff,
-  previewMasteryEffect,
-  previewNodeDiff,
-  previewNodesAllocation,
-  recalculate,
-  setMasteryEffect,
-} from "./mock-stats";
+  removeConfig,
+  setCharacterChoices,
+  setConfig,
+  setCustomModBlocks,
+  setHeader,
+} from "./mock-edits";
 import { createItemMockCommands } from "./mock-build/items";
+import { createPassiveMockCommands } from "./mock-build/passive/commands";
 import { createSkillMockCommands } from "./mock-build/skill-commands";
 
 const UPSTREAM: Readonly<Record<Game, string>> = {
@@ -246,22 +236,16 @@ function createMockClient(): IpcClient {
     }),
     ...createSetMockCommands(edit),
     ...createSkillMockCommands(edit, { build: () => state.build, loaded: state.loaded }),
+    ...createPassiveMockCommands({
+      ...treeTools,
+      keepChoice: (build) => {
+        state.build = withFlags(state.history, build);
+        return state.build;
+      },
+    }),
     ...createTreeToolsMockCommands(treeTools),
     ...createTimelessMockCommands(treeTools),
-    allocatePassiveNodes: async (nodeIds, weaponSet) =>
-      edit((build) => allocateNodes(build, nodeIds, { tree: demoTree(build.game), weaponSet })),
     newBuild: async (game) => startBuild(state, blankBuild(game, state.loaded.has(game))),
-    computeNodePower: async (stat, weaponSet) => {
-      const { baseStats, build, tree } = loadedPreviewContext(state);
-      return mockNodePower(build, stat, {
-        evaluate: (path) =>
-          recalculate(allocateNodes(build, path, { tree, weaponSet }), baseStats, tree).stats,
-        tree,
-        weaponSet,
-      });
-    },
-    previewNodesAllocation: async (nodeIds, weaponSet) =>
-      runPreview((ctx) => previewNodesAllocation(ctx.build, nodeIds, { ...ctx, weaponSet })),
     previewEquipItem: async (slot, rawText) =>
       runPreview((ctx) => previewItemDiff(ctx.build, { mode: "equip", rawText, slot }, ctx)),
     previewUpdateItemText: async (slot, rawText) =>
@@ -271,20 +255,11 @@ function createMockClient(): IpcClient {
     getTreeViewportData: async (game) => (state.loaded.has(game) ? demoTree(game) : undefined),
     importBuild: async (input) => importInto(state, input),
     exportBuild: async () => exportOf(requireBuild(state)),
-    previewMasteryEffect: async (nodeId, effectId) =>
-      runPreview((ctx) => previewMasteryEffect(ctx.build, { effectId, nodeId }, ctx)),
-    previewNodeToggle: async (nodeId, weaponSet) =>
-      runPreview((ctx) => previewNodeDiff(ctx.build, nodeId, { ...ctx, weaponSet })),
     removeConfigInput: async (name) => edit((build) => removeConfig(build, name)),
     setBuildHeader: async (input) => edit((build) => setHeader(build, input)),
     setCharacterChoices: async (input) => edit((build) => setCharacterChoices(build, input)),
     setConfigInput: async (name, value) => edit((build) => setConfig(build, name, value)),
     setCustomModBlocks: async (blocks) => edit((build) => setCustomModBlocks(build, blocks)),
-    setMasteryEffect: async (nodeId, effectId) =>
-      edit((build) => setMasteryEffect(build, { effectId, nodeId }, demoTree(build.game))),
-    setTreeJewel: async (nodeId, itemId) => edit((build) => setTreeJewel(build, nodeId, itemId)),
-    togglePassiveNode: async (nodeId, weaponSet) =>
-      edit((build) => toggleNode(build, nodeId, { tree: demoTree(build.game), weaponSet })),
     updateNotes: async (notes) => edit((build) => ({ ...build, notes })),
     loadGameData: async (game, dir) => loadInto(state, game, dir),
     ...createSavedMockCommands(state),

@@ -22,13 +22,14 @@ function isWindowsReserved(name: string): boolean {
   return WINDOWS_RESERVED.test((name.split(".")[0] ?? "").trimEnd());
 }
 
-/** Stable JSON key of a build excluding session flags (`can_undo`, `can_redo`, `is_dirty`). */
+/** Stable JSON key of a build excluding session flags such as `can_undo` and `is_dirty`. */
 function buildContentKey(build: BuildView): string {
   const {
     active_build_name: _name,
     can_redo: _redo,
     can_undo: _undo,
     is_dirty: _dirty,
+    path_attribute: _attribute,
     ...content
   } = build;
   return JSON.stringify({ content, sets: getSetSnapshots(build) });

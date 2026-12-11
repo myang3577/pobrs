@@ -1,8 +1,4 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
-/* oxlint-disable typescript/prefer-readonly-parameter-types, eslint/no-ternary */
-
-// The Reset Tree control is a small local component of the tab.
-/* oxlint-disable react/no-multi-comp */
 
 import type {
   BuildView,
@@ -10,20 +6,19 @@ import type {
   GameAssetManifest,
   JewelItemView,
   NamedSetSummary,
+  NodeOverrideView,
   TreeGraphView,
   TreeJewelSocketView,
 } from "../backend/types";
 import { TreeArtContext, useJewelRadii, useTreeArt } from "../assets/tree-sprites/tree-art";
-import type { TreeSpecBarProps, TreeSpecHandlers } from "./overlay/tools/TreeSpecBar";
 import { clusterSocketIds, mergeClusterGraph } from "./path/merge-cluster-graph";
-import type { CompareTreeSpecsFn } from "./overlay/tools/use-spec-compare";
-import { ConfirmButton } from "../shared/ConfirmButton";
 import type { JSX } from "react";
-import { JewelSockets } from "./JewelSockets";
+import type { TreeBarExtrasProps } from "./overlay/tools/tree-bar-extras";
 import { TreeCanvas } from "./TreeCanvas";
-import type { TreeCanvasProps } from "./TreeCanvas";
-import { TreeSpecBar } from "./overlay/tools/TreeSpecBar";
+import type { TreeCanvasProps } from "./use-tree-interaction";
+import { applyNodeOverrides } from "./choices/node-overrides";
 import { indexAnnotations } from "./draw/annotations";
+import { treeBarExtras } from "./overlay/tools/tree-bar-extras";
 import { useMemo } from "react";
 import { useSpecCompare } from "./overlay/tools/use-spec-compare";
 
@@ -33,10 +28,19 @@ const NO_SPECS: readonly NamedSetSummary[] = [];
 const DEFAULT_SPEC_INDEX = 1;
 const INITIAL_VERSION = 0;
 
-interface TreeTabProps extends Omit<
-  TreeCanvasProps,
-  "annotations" | "clusterSockets" | "tree" | "jewelRadii" | "specCompare"
-> {
+interface TreeTabProps
+  extends
+    Omit<
+      TreeCanvasProps,
+      | "annotations"
+      | "clusterSockets"
+      | "jewelRadii"
+      | "onSetTreeJewel"
+      | "specCompare"
+      | "toolbarExtras"
+      | "tree"
+    >,
+    Omit<TreeBarExtrasProps, "specCompare"> {
   readonly tree: TreeGraphView | undefined;
   /**
    * Item and jewel annotations of the active tree. Absent when the engine did not evaluate the
@@ -45,16 +49,8 @@ interface TreeTabProps extends Omit<
   readonly treeAnnotations?: BuildView["tree_annotations"] | undefined;
   /** Positioned cluster jewel nodes and edges for the active `PoE` 1 build. */
   readonly clusterGraph?: ClusterGraphView | undefined;
-  /** Allocated jewel sockets of the active spec. */
-  readonly jewelSockets?: readonly TreeJewelSocketView[] | undefined;
-  readonly jewelItems?: readonly JewelItemView[] | undefined;
-  readonly onSetTreeJewel?: ((nodeId: number, itemId: number | null) => void) | undefined;
-  /** Tree spec selector in the tree bar. Hidden when omitted. */
-  readonly specs?: TreeSpecHandlers | undefined;
-  readonly exportActiveTreeUrl?: (() => Promise<string>) | undefined;
-  readonly onImportTreeUrl?: ((url: string) => Promise<string | undefined>) | undefined;
-  readonly compareTreeSpecs?: CompareTreeSpecsFn | undefined;
-  readonly timelessFinder?: TreeSpecBarProps["timelessFinder"];
+  /** Nodes that show a choice of the user instead of their own text. */
+  readonly nodeOverrides?: readonly NodeOverrideView[] | undefined;
   /** The visual assets of the game. Nodes draw as sprites with it, as plain shapes without. */
   readonly assetManifest?: GameAssetManifest | undefined;
   /** Increments on data reload so sheet URLs and caches refresh. */
@@ -63,33 +59,6 @@ interface TreeTabProps extends Omit<
   readonly className?: string | null | undefined;
   /** Active build ascendancy name (used to select `PoE` 2 ascendancy center art). */
   readonly ascendancyName?: string | null | undefined;
-  /** Unallocates all nodes except the class starts. Hidden when omitted. */
-  readonly onResetTree?: (() => void) | undefined;
-}
-
-/** The Reset Tree button with its inline confirm step. Undo restores the tree. */
-function ResetTreeControl({ onReset }: { readonly onReset: () => void }): JSX.Element {
-  return (
-    <div className="tree-reset">
-      <ConfirmButton
-        label="Reset Tree"
-        confirmLabel="Confirm Reset?"
-        confirmAriaLabel="Confirm reset tree"
-        hint="Ctrl+Z undoes the reset."
-        onConfirm={onReset}
-      />
-    </div>
-  );
-}
-
-function compareWhenSupported(
-  compareTreeSpecs: CompareTreeSpecsFn | undefined,
-  state: ReturnType<typeof useSpecCompare>,
-): ReturnType<typeof useSpecCompare> | undefined {
-  if (compareTreeSpecs === undefined) {
-    return undefined;
-  }
-  return state;
 }
 
 interface TreeTabView {
@@ -104,7 +73,8 @@ interface TreeTabView {
 }
 
 function useTreeTabView(props: TreeTabProps): TreeTabView {
-  const { clusterGraph, compareTreeSpecs, game, specs, tree, treeAnnotations } = props;
+  const { clusterGraph, compareTreeSpecs, game, nodeOverrides, specs, tree, treeAnnotations } =
+    props;
   const jewelSockets = props.jewelSockets ?? NO_SOCKETS;
   const jewelItems = props.jewelItems ?? NO_JEWELS;
   const clusterSockets = useMemo(() => clusterSocketIds(clusterGraph), [clusterGraph]);
@@ -126,8 +96,8 @@ function useTreeTabView(props: TreeTabProps): TreeTabView {
     if (tree === undefined) {
       return undefined;
     }
-    return mergeClusterGraph(tree, clusterGraph);
-  }, [tree, clusterGraph]);
+    return applyNodeOverrides(mergeClusterGraph(tree, clusterGraph), nodeOverrides);
+  }, [tree, clusterGraph, nodeOverrides]);
   const specCompare = useSpecCompare({
     activeSpec: specs?.active ?? DEFAULT_SPEC_INDEX,
     buildGeneration: props.buildGeneration ?? INITIAL_VERSION,
@@ -148,39 +118,6 @@ function useTreeTabView(props: TreeTabProps): TreeTabView {
   };
 }
 
-/** Tree spec, compare, URL, finder, jewel, and reset controls at the start of the tree bar. */
-function treeBarExtras(props: TreeTabProps, view: TreeTabView): JSX.Element {
-  const { compareTreeSpecs, game, hasBuild, onSetTreeJewel, specs, tree } = props;
-  return (
-    <>
-      <TreeSpecBar
-        specs={specs}
-        hasBuild={hasBuild}
-        buildRevision={props.buildRevision ?? INITIAL_VERSION}
-        compare={compareWhenSupported(compareTreeSpecs, view.specCompare)}
-        exportActiveTreeUrl={props.exportActiveTreeUrl}
-        onImportTreeUrl={props.onImportTreeUrl}
-        finderGame={game}
-        finderScope={`${props.buildGeneration}:${props.buildRevision}`}
-        timelessFinder={tree === undefined ? undefined : props.timelessFinder}
-      />
-      {hasBuild && onSetTreeJewel !== undefined && (
-        <JewelSockets
-          sockets={view.jewelSockets}
-          items={view.jewelItems}
-          onSetJewel={onSetTreeJewel}
-        />
-      )}
-      {hasBuild && tree !== undefined && props.onResetTree !== undefined && (
-        <ResetTreeControl
-          key={`${props.buildGeneration ?? INITIAL_VERSION}:${specs?.active ?? DEFAULT_SPEC_INDEX}`}
-          onReset={props.onResetTree}
-        />
-      )}
-    </>
-  );
-}
-
 /**
  * Interactive passive tree. It fills the tab above one bar of controls, like upstream
  * `TreeTab.lua`. A click allocates the path to a node, or unallocates a node.
@@ -188,7 +125,7 @@ function treeBarExtras(props: TreeTabProps, view: TreeTabView): JSX.Element {
 function TreeTab(props: TreeTabProps): JSX.Element {
   const { game, hasBuild, onSetTreeJewel, tree } = props;
   const view = useTreeTabView(props);
-  const extras = treeBarExtras(props, view);
+  const extras = treeBarExtras({ ...props, specCompare: view.specCompare });
   if (tree === undefined || view.mergedTree === undefined) {
     return (
       <section aria-label="Tree" className="tab-panel tree-panel">
@@ -230,6 +167,7 @@ function TreeTab(props: TreeTabProps): JSX.Element {
           onPreviewPath={props.onPreviewPath}
           computeNodePower={props.computeNodePower}
           specCompare={view.specCompare.overlay}
+          attributeChoices={props.attributeChoices}
           toolbarExtras={extras}
         />
       </TreeArtContext>

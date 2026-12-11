@@ -6,7 +6,7 @@
 
 import { useCallback, useMemo, useState } from "react";
 import type { SearchContext } from "./tree-search";
-import type { TreeNodeView } from "../backend/types";
+import type { TreeNodeView } from "../../backend/types";
 import { findMatchingNodes } from "./tree-search";
 
 interface SearchState {
