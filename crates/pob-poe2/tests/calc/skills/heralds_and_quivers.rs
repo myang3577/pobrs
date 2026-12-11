@@ -1,9 +1,9 @@
-//! Herald weapon needs, support mana multipliers, and quiver bonuses.
+//! Herald weapon needs and counts, support mana multipliers, and quiver bonuses.
 
 use serde_json::{Value, json};
 
 use crate::common::builders::num;
-use crate::common::{eval_build, map_entry, skill_def, skill_with_stat_map};
+use crate::common::{eval_build, fire_spell, gem_slot, map_entry, skill_def, skill_with_stat_map};
 
 const WEAPON: &str = r#""weapon": { "phys_min": 10, "phys_max": 20, "fire_min": 0, "fire_max": 0, "cold_min": 0, "cold_max": 0, "lightning_min": 0, "lightning_max": 0, "chaos_min": 0, "chaos_max": 0, "crit_chance_base": 5.0, "attack_rate_base": 1.2, "range": 120.0 }"#;
 
@@ -49,6 +49,22 @@ fn herald_radius(weapon_base: &str, item_type: &str) -> Result<Option<f64>, Stri
 fn herald_of_thunder_needs_a_compatible_weapon() -> Result<(), String> {
     assert!(herald_radius("Test Bow", "Bow")?.is_some());
     assert_eq!(herald_radius("Test Sceptre", "Sceptre")?, None);
+    Ok(())
+}
+
+#[test]
+fn a_herald_that_the_weapon_disables_still_counts() -> Result<(), String> {
+    // Without a bow or a spear, the herald is disabled. Upstream counts every herald skill
+    // (`CalcPerform.lua:2049`), so the player is affected by a herald.
+    let block = format!(
+        r#"{}<Skill enabled="true"><Gem nameSpec="HeraldOfThunderPlayer" skillId="HeraldOfThunderPlayer" level="1" enabled="true"/></Skill>"#,
+        gem_slot("Bolt", false)
+    );
+    let config =
+        r#"<Input name="customMods" string="12% increased Damage while affected by a Herald"/>"#;
+    let skills = json!([fire_spell("Bolt", 100.0, 100.0), herald()]);
+    let out = eval_build(&skills, &json!([]), "", &block, config)?;
+    assert_eq!(num(&out, "AverageHit")?, 50.0 * 1.12);
     Ok(())
 }
 

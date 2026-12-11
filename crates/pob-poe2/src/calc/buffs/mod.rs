@@ -31,7 +31,11 @@ use super::skill::{self, GlobalMod, MainSkill, totems};
 #[derive(Default)]
 struct BuffCollector {
     by_name: BTreeMap<String, Vec<Mod>>,
+    /// Names of the Herald skills, also of disabled ones (`CalcPerform.lua:2045-2058`).
     heralds: BTreeSet<String>,
+    /// Names of the aura skills that can affect the player, also of disabled ones.
+    self_auras: BTreeSet<String>,
+    /// Auras whose buffs affect the player.
     auras: BTreeSet<String>,
     affected: BTreeSet<String>,
     curses: Vec<Curse>,
@@ -192,10 +196,13 @@ fn collect_skill(
 ) {
     let (mut setup, _) = build_skill(envs.skill, main, data, constants, true);
     let effect = main.skill;
+    let env = envs.apply;
+    if env.mode.buffs() {
+        count_herald_or_aura(effect, &setup, collector);
+    }
     if offence::skill_disabled(effect, &setup, envs.skill) {
         return;
     }
-    let env = envs.apply;
     let cfg = skill_cfg(effect, &setup.types);
     let mut skill_db = ModDB::with_parent(&envs.skill.db);
     skill_db.add_list(&setup.mods);
@@ -226,9 +233,6 @@ fn collect_skill(
     if setup.global_mods.is_empty() {
         return;
     }
-    if env.mode.buffs() && setup.types.contains("Herald") {
-        collector.heralds.insert(effect.name.clone());
-    }
     let skip = BuffSkip {
         buff_not_player: setup.data.get("buffNotPlayer").is_some_and(|v| *v != 0.0),
         aura_cannot_affect_self: setup
@@ -252,6 +256,21 @@ fn collect_skill(
             .minion_buffs
             .extend(minion_buff(env, &skill_db, &cfg, &setup, &gm));
         apply_global_mod(env, &skill_db, &cfg, &setup.types, gm, &skip, collector);
+    }
+}
+
+/// Counts a Herald skill, or an aura skill that can affect the player. Upstream counts every
+/// skill of the build, also a disabled one (`CalcPerform.lua:2045-2058`).
+fn count_herald_or_aura(effect: &SkillDef, setup: &skill::SkillSetup, c: &mut BuffCollector) {
+    let has = |name: &str| setup.types.contains(name);
+    let cannot_affect_self = setup
+        .data
+        .get("auraCannotAffectSelf")
+        .is_some_and(|v| *v != 0.0);
+    if has("Herald") {
+        c.heralds.insert(effect.name.clone());
+    } else if has("Aura") && !has("AuraAffectsEnemies") && !cannot_affect_self {
+        c.self_auras.insert(effect.name.clone());
     }
 }
 
@@ -424,9 +443,11 @@ fn commit_buffs(env: &mut Env, collector: BuffCollector) {
         env.db.state.set_multiplier("Herald", count);
     }
     if !collector.auras.is_empty() {
-        #[expect(clippy::cast_precision_loss, reason = "Aura count is tiny.")]
-        let count = collector.auras.len() as f64;
         env.db.state.set_condition("AffectedByAura", true);
+    }
+    if !collector.self_auras.is_empty() {
+        #[expect(clippy::cast_precision_loss, reason = "Aura count is tiny.")]
+        let count = collector.self_auras.len() as f64;
         env.db.state.set_multiplier("AuraAffectingSelf", count);
     }
     for mods in collector.debuffs.into_values() {
