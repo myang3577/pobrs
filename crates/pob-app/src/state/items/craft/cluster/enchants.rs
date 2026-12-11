@@ -1,5 +1,7 @@
 //! Enchantments of an existing cluster jewel (`ItemsTab.lua`, `CraftClusterJewel`).
 
+use std::ops::Range;
+
 use pob_data_gen::game_data::{ClusterJewelDef, ClusterJewelSkillDef, GameDataBundle};
 use pob_poe2::item::{LineFlag, parse_mod_line};
 use serde::{Deserialize, Serialize};
@@ -107,16 +109,21 @@ impl CraftText {
         })
     }
 
+    /// A two-line enchantment counts as one implicit in upstream item text.
+    fn cluster_grants(&self) -> impl Iterator<Item = (Range<usize>, String)> {
+        self.source_lines().filter_map(|(index, source)| {
+            let line = parse_mod_line(self.text_at(index)).line;
+            line.starts_with(GRANT_PREFIX).then_some((source, line))
+        })
+    }
+
     /// The enchantments of the item, when it is a cluster jewel that is not unique.
     pub(in crate::state::items::craft) fn cluster_state(
         &self,
         data: Option<&GameDataBundle>,
     ) -> Option<ClusterState> {
         let jewel = self.cluster_base(data)?;
-        let enchants: Vec<_> = self
-            .implicit_texts()
-            .map(|text| parse_mod_line(text).line)
-            .collect();
+        let grants: Vec<_> = self.cluster_grants().map(|(_, line)| line).collect();
         let skills = available_skills(jewel);
         let skill = self
             .property(SKILL_PROPERTY)
@@ -126,13 +133,16 @@ impl CraftText {
                     skill
                         .enchant
                         .iter()
-                        .all(|line| enchants.iter().any(|text| text.eq_ignore_ascii_case(line)))
+                        .all(|line| grants.iter().any(|text| text.eq_ignore_ascii_case(line)))
                 })
             });
         let passive_count = self
             .property(COUNT_PROPERTY)
             .and_then(|count| count.parse().ok())
-            .or_else(|| enchants.iter().find_map(|line| added_passives(line)))
+            .or_else(|| {
+                self.implicit_texts()
+                    .find_map(|text| added_passives(&parse_mod_line(text).line))
+            })
             .unwrap_or(jewel.min_nodes);
         Some(ClusterState {
             passive_count: passive_count.clamp(jewel.min_nodes, jewel.max_nodes),
@@ -177,17 +187,7 @@ impl CraftText {
             ],
         );
         self.remove_implicits(is_enchant);
-        // Upstream counts an enchantment of two lines as one implicit, so the second line of it is
-        // below the implicits.
-        let rest: Vec<_> = self
-            .source_lines()
-            .filter(|(index, _)| {
-                parse_mod_line(self.text_at(*index))
-                    .line
-                    .starts_with(GRANT_PREFIX)
-            })
-            .map(|(_, lines)| lines)
-            .collect();
+        let rest: Vec<_> = self.cluster_grants().map(|(source, _)| source).collect();
         for lines in rest {
             self.remove_source(&lines);
         }

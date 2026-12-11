@@ -94,3 +94,42 @@ fn a_unique_cluster_jewel_has_no_enchantment_controls() -> TestResult {
     assert!(cluster_of(&state).is_err());
     Ok(())
 }
+
+#[test]
+fn a_two_line_cluster_enchant_can_be_resized_without_a_skill_property() -> TestResult {
+    let skill = "affliction_axe_and_sword_damage";
+    let axe = "Added Small Passive Skills grant: Axe Attacks deal 12% increased Damage with Hits and Ailments";
+    let sword = "Added Small Passive Skills grant: Sword Attacks deal 12% increased Damage with Hits and Ailments";
+    let mut state = craft_build(
+        Game::Poe1,
+        &format!(
+            "Rarity: RARE\nGale Seed\nLarge Cluster Jewel\nImplicits: 3\n\
+             Adds 8 Passive Skills\n2 Added Passive Skills are Jewel Sockets\n{axe}\n{sword}\n\
+             1 Added Passive Skill is Feed the Fury"
+        ),
+    )?;
+    let mut bundle = state.bundle(Game::Poe1).cloned().ok_or("no bundle")?;
+    bundle.data.cluster_jewels = serde_json::from_value(json!([{
+        "base_name": "Large Cluster Jewel", "size": "Large", "min_nodes": 8, "max_nodes": 12,
+        "max_notables": 3, "max_sockets": 2,
+        "skills": [{"id": skill, "name": "Axe and Sword Damage", "tag": skill, "stats": [],
+                    "enchant": [axe, sword]}]
+    }]))?;
+    state.load_bundle(bundle);
+    let before = cluster_of(&state)?;
+    assert_eq!(before.skill_id.as_deref(), Some(skill));
+    assert_eq!(before.passive_count, 8);
+
+    apply(&mut state, |patch| {
+        patch.cluster = Some(ClusterPatch {
+            skill_id: skill.to_owned(),
+            passive_count: 9,
+        });
+    })?;
+    let text = &raw(&state)?.text;
+    assert_eq!(text.matches(axe).count(), 1);
+    assert_eq!(text.matches(sword).count(), 1);
+    assert!(text.contains("1 Added Passive Skill is Feed the Fury"));
+    assert_eq!(cluster_of(&state)?.passive_count, 9);
+    Ok(())
+}
