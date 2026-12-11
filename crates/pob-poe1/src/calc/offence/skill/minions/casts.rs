@@ -4,6 +4,7 @@
 use std::collections::BTreeSet;
 
 use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModType};
+use pob_data_gen::game_data::SkillDef;
 
 use super::super::MainSkill;
 use super::Minion;
@@ -12,7 +13,7 @@ use crate::calc::buffs::gems::minion_buffs::MinionBuff;
 use crate::calc::buffs::gems::{self, GlobalEffectMeta};
 use crate::calc::buffs::stat_map::convert_static_mods;
 use crate::calc::modlib::skill_data_flag;
-use crate::calc::offence::skill_misc::enabled_skills;
+use crate::calc::offence::skill_misc::enabled_skills_where;
 use crate::calc::setup::Env;
 
 /// The effects of a skill that a minion uses.
@@ -136,9 +137,16 @@ fn global_effects(
         .collect()
 }
 
+/// Whether the skill itself summons minions. The minions that supports add have no effects.
+fn summons(skill: &SkillDef) -> bool {
+    let set = skill.stat_sets.first();
+    !skill.minion_list.is_empty()
+        || set.is_some_and(|set| set.base_flags.iter().any(|flag| flag == "spectre"))
+}
+
 /// Calls `visit` for each skill of the minions of the player that has effects.
 pub(in crate::calc) fn visit_casts(env: &Env<'_>, visit: &mut dyn FnMut(&MinionCast<'_>)) {
-    for (summon, _) in enabled_skills(env) {
+    for (summon, _) in enabled_skills_where(env, summons) {
         let casts = summon.minion_kind(env).is_some_and(|kind| {
             let skills = kind.def.skill_list.iter();
             let mut skills = skills.filter_map(|id| env.data.skill_by_id(id));
@@ -177,7 +185,7 @@ pub(in crate::calc) struct SpectreMods {
 pub(in crate::calc) fn spectre_mods(env: &Env<'_>) -> SpectreMods {
     let mut mods = SpectreMods::default();
     let mut seen = BTreeSet::new();
-    for (summon, _) in enabled_skills(env) {
+    for (summon, _) in enabled_skills_where(env, summons) {
         let kind = summon.minion_kind(env);
         let Some(kind) = kind.filter(|kind| kind.is_spectre && seen.insert(kind.id)) else {
             continue;

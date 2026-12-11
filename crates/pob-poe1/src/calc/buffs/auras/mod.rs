@@ -1,6 +1,7 @@
 //! Auras, heralds, banners, and skill buffs (`CalcPerform` buff and reservation stages).
 
 mod minion_casts;
+mod minion_warcries;
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -126,7 +127,8 @@ impl BuffPass {
         } else if meta.effect_type == "Aura" {
             aura_scale(skill_db, cfg)
         } else if meta.effect_type == "Warcry" {
-            warcry_scale(player_db, skill_db, active, cfg, meta)
+            warcry_scale(player_db, skill_db, active, cfg)
+                * minion_warcries::power_bonus(player_db, meta)
         } else {
             let from_support = self
                 .support_buffs
@@ -188,6 +190,10 @@ impl BuffPass {
         if matches!(meta.effect_type.as_str(), "Debuff" | "AuraDebuff") {
             self.debuffs.add(buff_name, m, meta, skill_db, cfg);
             return;
+        }
+        if meta.effect_type == "Warcry" {
+            let stores = (player_db, skill_db);
+            self.add_minion_warcry(active, stores, cfg, (&m, meta, buff_name));
         }
         self.minion_buffs
             .add((player_db, skill_db), cfg, (&m, meta, buff_name), &source);
@@ -388,6 +394,7 @@ fn skill_effects(
     for (m, meta) in setup.support_globals {
         pass.push_entry(&active, &env.db, skill_db, &cfg, m, &meta);
     }
+    pass.add_rallying_damage(env, &active, skill_db, &cfg);
     let source = CurseSource {
         types: &effective_types,
         skill_db,

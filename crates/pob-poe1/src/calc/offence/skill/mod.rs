@@ -12,7 +12,8 @@ use super::super::buffs::socket_quality;
 use super::super::modlib::{self, skill_data_num};
 use super::super::setup::Env;
 use super::super::weapon::WeaponData;
-use weapons::{has_shield, main_hand};
+use weapons::has_shield;
+pub(in crate::calc) use weapons::main_hand;
 
 mod active_list;
 mod copies;

@@ -28,13 +28,15 @@ pub(super) fn enabled_skills<'a, 'e>(
     enabled_skills_where(env, |_| true)
 }
 
-/// The enabled skills that `accepts` selects. The other skills cost no time.
+/// The enabled skills that `accepts` selects. The other skills cost no time. A minion has no skills
+/// of the build.
 pub(super) fn enabled_skills_where<'a, 'e, F: Fn(&SkillDef) -> bool + Copy>(
     env: &'e Env<'a>,
     accepts: F,
 ) -> impl Iterator<Item = (MainSkill<'a>, u32)> + use<'a, 'e, F> {
     let use_second = gems::use_second_weapon_set(env.doc);
     gems::active_skill_set(env.doc)
+        .filter(|_| !env.is_minion)
         .into_iter()
         .flat_map(|set| &set.groups)
         .filter(move |group| gems::slot_in_active_set(group.slot.as_deref(), use_second))
