@@ -17,7 +17,7 @@ use super::timeless_catalog::{CONQUERORS, JEWEL_KINDS, timeless_jewel_kind};
 use crate::calc::error::CalcError;
 use crate::calc::gear;
 use crate::item::ParsedItem;
-use crate::mod_parser::{parse_keystone, parse_stats_strings};
+use crate::mod_parser::parse_stats_strings;
 
 /// Names of the attribute passives. They change less than other small passives.
 const ATTRIBUTES: [&str; 3] = ["Dexterity", "Intelligence", "Strength"];
@@ -249,11 +249,6 @@ impl Conquests {
             None => base,
             Some((Change::Replace(name, lines), _)) => {
                 let source = format!("Tree:{name}");
-                if node.kind == NodeKind::Keystone
-                    && let Some(result) = parse_keystone(&name)
-                {
-                    return result.with_source(&source).mods;
-                }
                 parse_stats_strings(&lines, &source)
             }
             Some((Change::Add(lines), _)) => {

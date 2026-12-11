@@ -3,7 +3,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use pob_core::build_xml::{GemSpec, SkillGroup};
-use pob_core::mod_db::{EvalConfig, KeywordFlags, Mod, ModDB, ModStore, ModType};
+use pob_core::mod_db::{EvalConfig, KeywordFlags, Mod, ModDB, ModStore, ModType, ModValue};
 use pob_data_gen::constants::{Poe1Constants, Poe1SkillDamage, StatModTemplate};
 use pob_data_gen::game_data::{GameDataBundle, GemDef, SkillDef, SkillLevelDef};
 
@@ -13,14 +13,16 @@ pub(in crate::calc) mod buff_effect;
 pub(in crate::calc) mod guardian;
 pub(in crate::calc) mod minion_buffs;
 mod properties;
+mod support_rules;
 
 pub(in crate::calc) use properties::{gem_level, quality_bonus, support_gem_bonus};
+pub(in crate::calc) use support_rules::{can_support, link_supports};
 
 use super::skill_types::skill_type_id;
 use super::socket_quality;
 pub(in crate::calc) use super::stat_map::{GlobalEffectMeta, stat_map_entries, stat_map_mods};
 pub(in crate::calc) use super::supports::group_supports;
-use crate::calc::modlib::round;
+use crate::calc::modlib::{round, skill_data};
 
 /// `statInterpolation` value that scales a stat with the damage effectiveness of the gem level.
 const EFFECTIVENESS_INTERPOLATION: u8 = 3;
@@ -40,7 +42,7 @@ pub(in crate::calc) struct GemEffect<'a> {
 
 /// Selected part of a multi-part skill. Upstream leaves single-part skills unset.
 pub(in crate::calc) fn gem_skill_part(skill: &SkillDef, spec: &GemSpec) -> Option<u32> {
-    (skill.part_count > 1).then(|| spec.skill_part.unwrap_or(1).clamp(1, skill.part_count))
+    (skill.part_count() > 1).then(|| spec.skill_part.unwrap_or(1).clamp(1, skill.part_count()))
 }
 
 /// Adds `Multiplier:ActiveMineCount` when a mine skill has a positive active mine count
@@ -58,6 +60,9 @@ pub(in crate::calc) fn add_mine_modifiers(
     Some(count)
 }
 
+/// Stages after the first one of the part of Scorching Ray that shows its maximum stages.
+const SCORCHING_RAY_STAGES: f64 = 7.0;
+
 /// Applies stage multipliers (`CalcActiveSkill.lua:682-691`), defaulting to `max_stages` when
 /// no manual stage count is saved.
 pub(in crate::calc) fn add_stage_modifiers(
@@ -67,17 +72,18 @@ pub(in crate::calc) fn add_stage_modifiers(
     stage_count: Option<u32>,
 ) {
     let name = skill.name.replace(' ', "");
-    let max_stages = if cfg.skill_part == Some(2)
-        && matches!(skill.id.as_str(), "ScorchingRay" | "ScorchingRayAltX")
+    if cfg.skill_part == Some(2) && matches!(skill.id.as_str(), "ScorchingRay" | "ScorchingRayAltX")
     {
-        8.0
-    } else {
-        db.sum(
-            ModType::Base,
-            &[&format!("Multiplier:{name}MaxStages")],
-            cfg,
-        )
-    };
+        let stages = SCORCHING_RAY_STAGES;
+        db.state
+            .set_multiplier(&format!("{name}StageAfterFirst"), stages);
+        return;
+    }
+    let max_stages = db.sum(
+        ModType::Base,
+        &[&format!("Multiplier:{name}MaxStages")],
+        cfg,
+    );
     if max_stages > 0.0 {
         let min_stages = 1.0
             + db.sum(
@@ -98,6 +104,12 @@ pub(in crate::calc) fn add_stage_modifiers(
 }
 
 impl<'a> GemEffect<'a> {
+    /// Adds the level and quality that supports give. They can be negative.
+    pub(in crate::calc) fn add_support_bonus(&mut self, level: i32, quality: i32) {
+        self.level = self.level.saturating_add_signed(level).max(1);
+        self.quality = self.quality.saturating_add_signed(quality);
+    }
+
     /// Level data of the gem level, or of the highest level below it.
     pub(in crate::calc) fn level_def(&self) -> Option<&'a SkillLevelDef> {
         let levels = &self.skill.levels;
@@ -114,12 +126,9 @@ pub(in crate::calc) fn type_ids_of(types: &BTreeSet<String>) -> BTreeSet<u32> {
     types.iter().filter_map(|t| skill_type_id(t)).collect()
 }
 
-/// Maps active skill types onto `KeywordFlags`, preserving `initial` bits.
-pub(in crate::calc) fn skill_keywords(
-    types: &BTreeSet<String>,
-    mut keywords: KeywordFlags,
-) -> KeywordFlags {
-    const TYPE_KEYWORDS: [(&str, KeywordFlags); 17] = [
+/// Keyword flags that skill types give (`CalcActiveSkill.lua`, "Build skill keyword flag set").
+pub(in crate::calc) fn type_keywords(types: &BTreeSet<String>) -> KeywordFlags {
+    const TYPE_KEYWORDS: [(&str, KeywordFlags); 10] = [
         ("Physical", KeywordFlags::PHYSICAL),
         ("Fire", KeywordFlags::FIRE),
         ("Cold", KeywordFlags::COLD),
@@ -130,6 +139,19 @@ pub(in crate::calc) fn skill_keywords(
         ("Warcry", KeywordFlags::WARCRY),
         ("Movement", KeywordFlags::MOVEMENT),
         ("Vaal", KeywordFlags::VAAL),
+    ];
+    TYPE_KEYWORDS
+        .into_iter()
+        .filter(|(name, _)| types.contains(*name))
+        .fold(KeywordFlags::NONE, |all, (_, keyword)| all | keyword)
+}
+
+/// Maps active skill types onto `KeywordFlags`, preserving `initial` bits.
+pub(in crate::calc) fn skill_keywords(
+    types: &BTreeSet<String>,
+    initial: KeywordFlags,
+) -> KeywordFlags {
+    const FLAG_KEYWORDS: [(&str, KeywordFlags); 7] = [
         ("Minion", KeywordFlags::MINION),
         ("Brand", KeywordFlags::BRAND),
         ("Totem", KeywordFlags::TOTEM),
@@ -139,12 +161,12 @@ pub(in crate::calc) fn skill_keywords(
         ("Damage", KeywordFlags::HIT),
     ];
     let is_attack = types.contains("Attack");
-    for (name, kw) in TYPE_KEYWORDS {
-        if (name != "Damage" || !is_attack) && types.contains(name) {
-            keywords |= kw;
-        }
-    }
-    keywords
+    FLAG_KEYWORDS
+        .into_iter()
+        .filter(|(name, _)| (*name != "Damage" || !is_attack) && types.contains(*name))
+        .fold(initial | type_keywords(types), |all, (_, keyword)| {
+            all | keyword
+        })
 }
 
 /// An enabled socket group: active skills and the supports linked to them.
@@ -216,13 +238,28 @@ fn find_gem_by_effect<'a>(
     })
 }
 
+/// The transfigured version of the gem `id` that the variant id names. Builds store the id of the
+/// base gem for both.
+fn transfigured_gem<'a>(
+    data: &'a GameDataBundle,
+    id: &str,
+    variant_id: Option<&str>,
+) -> Option<&'a GemDef> {
+    let suffix = ["AltX", "AltY"]
+        .into_iter()
+        .find(|suffix| variant_id.is_some_and(|variant| variant.ends_with(suffix)))?;
+    data.gem_by_id(&format!("{id}{suffix}"))
+}
+
 /// Resolves the [`GemDef`] for a build gem, honoring variant/skill overrides when `gem_id`
 /// points to a shared or legacy base gem (`SkillsTab.lua:462-486`, `CalcSetup.lua:19-30`).
 pub(in crate::calc) fn resolve_gem<'a>(
     data: &'a GameDataBundle,
     spec: &GemSpec,
 ) -> Option<&'a GemDef> {
-    let by_id = spec.gem_id.as_deref().and_then(|id| data.gem_by_id(id));
+    let by_id = spec.gem_id.as_deref().and_then(|id| {
+        transfigured_gem(data, id, spec.variant_id.as_deref()).or_else(|| data.gem_by_id(id))
+    });
     if let Some(gem) = by_id
         && gem_matches_spec(gem, spec)
     {
@@ -245,10 +282,17 @@ pub(in crate::calc) fn resolve_gem<'a>(
     by_id.or(by_name)
 }
 
-/// Adds a support gem's level `mana_multiplier` as a local `SupportManaMultiplier MORE`
-/// modifier (`CalcActiveSkill.lua:558-561`).
-pub(in crate::calc) fn add_support_mana_multiplier(db: &mut ModDB<'_>, support: &GemEffect<'_>) {
-    if let Some(mult) = support.level_def().and_then(|l| l.mana_multiplier) {
+/// Adds the `mana_multiplier` of a support gem level as a local `SupportManaMultiplier MORE`
+/// modifier, and the mana that the level reserves (`CalcActiveSkill.lua:558-565`).
+pub(in crate::calc) fn add_support_level_mods(db: &mut ModDB<'_>, support: &GemEffect<'_>) {
+    const RESERVATION: &str = "manaReservationPercent";
+    let Some(level) = support.level_def() else {
+        return;
+    };
+    if let Some(reserved) = level.reservation.get(RESERVATION) {
+        db.add_mod(skill_data(RESERVATION, ModValue::Number(*reserved)));
+    }
+    if let Some(mult) = level.mana_multiplier {
         db.add_mod(
             Mod::number("SupportManaMultiplier", ModType::More, mult)
                 .with_source(&format!("Skill:{}", support.skill.name)),
@@ -392,63 +436,6 @@ pub(in crate::calc) fn enabled_groups<'a>(
         .filter(|g| g.enabled && slot_in_active_set(g.slot.as_deref(), use_second))
         .map(|group| collect_group(doc, group, data, db))
         .collect()
-}
-
-fn eval_type_expr(expr: &[String], active_types: &BTreeSet<String>) -> bool {
-    let mut stack: Vec<bool> = Vec::with_capacity(expr.len());
-    for token in expr {
-        match token.as_str() {
-            "NOT" => {
-                if let Some(top) = stack.last_mut() {
-                    *top = !*top;
-                }
-            }
-            "AND" | "OR" => {
-                let (Some(rhs), Some(lhs)) = (stack.pop(), stack.pop()) else {
-                    continue;
-                };
-                stack.push(if token == "AND" {
-                    lhs && rhs
-                } else {
-                    lhs || rhs
-                });
-            }
-            skill_type => stack.push(active_types.contains(skill_type)),
-        }
-    }
-    stack.into_iter().any(std::convert::identity)
-}
-
-pub(in crate::calc) fn can_support_types(support: &SkillDef, types: &BTreeSet<String>) -> bool {
-    let excluded = !support.exclude_skill_types.is_empty()
-        && eval_type_expr(&support.exclude_skill_types, types);
-    let required = support.require_skill_types.is_empty()
-        || eval_type_expr(&support.require_skill_types, types);
-    !excluded && required
-}
-
-/// Links compatible supports in a fixpoint loop (`CalcActiveSkill.lua`) and returns the linked
-/// supports together with the active skill's effective `SkillType` set.
-pub(in crate::calc) fn link_supports<'a>(
-    candidates: &[GemEffect<'a>],
-    active: &SkillDef,
-) -> (Vec<GemEffect<'a>>, BTreeSet<String>) {
-    let mut types: BTreeSet<String> = active.skill_types.iter().cloned().collect();
-    let mut seen = vec![false; candidates.len()];
-    while candidates.iter().enumerate().any(|(i, s)| {
-        if seen[i] || !can_support_types(s.skill, &types) {
-            return false;
-        }
-        seen[i] = true;
-        types.extend(s.skill.add_skill_types.iter().cloned());
-        true
-    }) {}
-    let linked = candidates
-        .iter()
-        .filter(|s| can_support_types(s.skill, &types))
-        .cloned()
-        .collect();
-    (linked, types)
 }
 
 fn effectiveness(skill: &SkillDef, actor_level: f64, scale: &Poe1SkillDamage) -> f64 {

@@ -227,7 +227,7 @@ special_lines! {
         "non%-channelling spells cost an additional (%d+)%% of maximum energy shield" => [
             base("ESCostBase", 1.0)
                 .with_keyword_flags(KeywordFlags::SPELL)
-                .with_tag(percent_stat("EnergyShield", c.num(1)).floored())
+                .with_tag(percent_stat("EnergyShield", c.num(1)).floor())
                 .with_tag(skill_type("Channel").negated()),
         ],
         "non%-channelling spells consume a power charge if able to deal (%d+)%% more damage" => [

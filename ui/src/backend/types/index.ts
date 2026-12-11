@@ -2,6 +2,17 @@
 /* oxlint-disable eslint/max-lines */
 
 import type {
+  AddGemInput,
+  GemColor,
+  GemOption,
+  GroupWeaponSets,
+  RankSupportGemsInput,
+  SkillCommands,
+  SupportRankingResult,
+  UpdateGemInput,
+  UpdateSkillGroupInput,
+} from "./gems";
+import type {
   AffixQuery,
   ApplyAffixRequest,
   ClusterJewelAffixPool,
@@ -43,13 +54,6 @@ import type {
   SidebarView,
   StatBreakdown,
 } from "./calcs";
-import type {
-  GemColor,
-  GemOption,
-  RankSupportGemsInput,
-  SkillCommands,
-  SupportRankingResult,
-} from "./gems";
 import type { CharacterCommands } from "./character";
 import type { GameAssetManifest } from "./assets";
 import type { PassiveTreeAnnotations } from "../tree-annotations";
@@ -150,6 +154,8 @@ interface SkillGroupView {
   readonly spirit_reserved_percent: number | null;
   /** Whether this group reserves Spirit (`PoE` 2 only; `null` for `PoE` 1 or unevaluated). */
   readonly spirit_reservation_active: boolean | null;
+  /** Weapon sets (`PoE` 2 only; `null` for `PoE` 1 or without loaded game data). */
+  readonly weapon_sets: GroupWeaponSets | null;
   /**
    * Whether an enabled gem of the group grants an aura, herald, banner, stance, guard, reserving,
    * or Spirit buff skill, from the game data. It does not depend on `enabled`. `false` when the
@@ -307,44 +313,12 @@ interface ItemDiffPreview {
   readonly deltas: readonly StatDelta[];
 }
 
-/** Parameters for `addGem`. */
-interface AddGemInput {
-  readonly groupIndex: number;
-  readonly nameSpec: string;
-  /** Gem id of the picked `GemOption`. An active and a support gem can share a name. */
-  readonly gemId?: string;
-  /** Skill id of the picked `GemOption`. Used when `gemId` is missing or unknown. */
-  readonly skillId?: string;
-  readonly level: number;
-  readonly quality: number;
-}
-
-/** Parameters for `updateGem`. At least one editable field must be provided. */
-interface UpdateGemInput {
-  readonly groupIndex: number;
-  readonly gemIndex: number;
-  readonly level?: number;
-  readonly quality?: number;
-  readonly count?: number;
-  readonly skillMineCount?: number | null;
-  readonly skillStageCount?: number | null;
-}
-
 /** Parameters for `duplicateSet`. */
 interface DuplicateSetInput {
   readonly kind: SetKind;
   readonly setId: number;
   readonly title: string | null;
   readonly activate: boolean;
-}
-
-/** Parameters for `updateSkillGroup`. At least one editable field must be provided. */
-interface UpdateSkillGroupInput {
-  readonly groupIndex: number;
-  readonly label?: string | null;
-  readonly slot?: string | null;
-  readonly groupCount?: number | null;
-  readonly mainActiveSkill?: number;
 }
 
 /** Request for a native OS directory or XML file picker dialog. */
@@ -511,7 +485,6 @@ interface IpcClient extends TimelessCommands, SkillCommands, TreeChoiceCommands,
 }
 
 export type {
-  AddGemInput,
   AppStatus,
   BuildImportSummary,
   BuildSummary,
@@ -536,8 +509,6 @@ export type {
   SkillGroupView,
   StatDelta,
   StatMap,
-  UpdateGemInput,
-  UpdateSkillGroupInput,
 };
 export type {
   BuildDiff,
@@ -571,12 +542,15 @@ export type {
   TextSpan,
 } from "./calcs";
 export type {
+  AddGemInput,
   GemColor,
   GemOption,
   RankSupportGemsInput,
   SupportRankEntry,
   SupportRankStat,
   SupportRankingResult,
+  UpdateGemInput,
+  UpdateSkillGroupInput,
 } from "./gems";
 export type {
   AltVariantControl,

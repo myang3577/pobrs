@@ -7,10 +7,11 @@ use pob_core::mod_db::{EvalConfig, ModDB, ModStore, ModType};
 use pob_data_gen::constants::Poe2Constants;
 use pob_data_gen::game_data::{GameDataBundle, SkillDef, SkillLevelDef};
 
-use crate::calc::buffs::{build_skill_for_group, granted_effects, skill_cfg};
+use crate::calc::buffs::{build_group_skill, skill_cfg};
 use crate::calc::output::{CalcOutput, GroupSpiritReservation};
-use crate::calc::setup::Env;
-use crate::calc::skill::{self, SkillSetup};
+use crate::calc::setup::{Env, weapon_sets};
+use crate::calc::skill::minions::{Origin, minion_kind};
+use crate::calc::skill::{self, MainSkill, SkillSetup};
 
 /// Reservation pools. The index of a pool is the index into the arrays below.
 const POOLS: [&str; 3] = ["Life", "Mana", "Spirit"];
@@ -143,7 +144,7 @@ fn add_blasphemy_reservation(
         .filter(|other| other.id != effect.id && !other.is_support)
         .filter(|other| {
             let mut types: BTreeSet<String> = other.skill_types.iter().cloned().collect();
-            skill::link_supports(group_gems, data, &mut types)
+            skill::link_supports(group_gems, data, other, &mut types)
                 .iter()
                 .any(|(support, gem)| {
                     support.id != effect.id
@@ -162,18 +163,40 @@ fn add_blasphemy_reservation(
     }
 }
 
+/// Replaces the Spirit that a spectre or a companion reserves with the one of its monster.
+fn set_monster_spirit(
+    spirit: &mut PoolBase,
+    env: &Env,
+    main: &MainSkill<'_>,
+    data: &GameDataBundle,
+) {
+    let choice = main.gem.map(|gem| &gem.minion);
+    let Some(minion) = minion_kind(env, main.skill, choice, data) else {
+        return;
+    };
+    let def = minion.def;
+    match (minion.origin, def.spectre_reservation, &def.companion) {
+        (Origin::Spectre, Some(flat), _) => spirit.flat = flat,
+        (Origin::Beast, _, Some(beast)) => spirit.percent = beast.reservation,
+        _ => {}
+    }
+}
+
+/// Reservation of one skill of `group`. `in_use` is whether the group uses the active weapon set:
+/// most skills only reserve in their own set.
 fn effect_reserved(
     env: &Env,
-    effect: &SkillDef,
-    gem: &GemSpec,
-    group: &SkillGroup,
+    main: &MainSkill<'_>,
+    (group, in_use): (&SkillGroup, bool),
     data: &GameDataBundle,
     constants: &Poe2Constants,
 ) -> Reserved {
-    let group_gems = group.gems.as_slice();
-    let (setup, level_bonus) =
-        build_skill_for_group(env, effect, gem, group_gems, data, constants, false);
+    let effect = main.skill;
+    let (setup, level_bonus) = build_group_skill(env, main, data, constants);
     let mut result = Reserved::default();
+    if !in_use && !weapon_sets::reserves_in_all_sets(&setup) {
+        return result;
+    }
     // Ancestral Bond makes every totem skill reserve (`CalcDefence.lua:200`).
     let totem_bond = setup.types.contains("SummonsTotem")
         && env
@@ -184,14 +207,15 @@ fn effect_reserved(
     if !reserves && !totem_bond {
         return result;
     }
-    let level = skill::gem_level(effect, Some(gem), level_bonus + setup.support_level_bonus);
+    let level = skill::gem_level(effect, main.gem, level_bonus + setup.support_level_bonus);
     let lvl = skill::level_def(effect, level);
     let cfg = skill_cfg(effect, &setup.types);
     let mut skill_db = ModDB::with_parent(&env.db);
     skill_db.add_list(&setup.mods);
     let mut bases = pool_bases(&setup, lvl);
+    set_monster_spirit(&mut bases[SPIRIT], env, main, data);
     if setup.types.contains("IsBlasphemy") {
-        add_blasphemy_reservation(&mut bases, &setup, effect, group_gems, data);
+        add_blasphemy_reservation(&mut bases, &setup, effect, &group.gems, data);
     }
     bases[SPIRIT].flat += skill_db.sum(ModType::Base, &["ExtraSpirit"], &cfg);
     let per_spirit = skill_db.sum(ModType::Base, &["LifeReservePercentPerSpirit"], &cfg);
@@ -205,7 +229,8 @@ fn effect_reserved(
     let count = if setup.types.contains("MultipleReservation") || totem_bond {
         let free = skill_db.sum(ModType::Base, &["MinionFreeSpiritCount"], &cfg);
         // `groupCount` overrides the gem count, as in `calcs.getActiveSkillCount`.
-        let skills = f64::from(group.group_count.unwrap_or_else(|| gem.count.max(1)));
+        let gem_count = main.gem.map_or(1, |gem| gem.count.max(1));
+        let skills = f64::from(group.group_count.unwrap_or(gem_count));
         (skills - free).max(0.0)
     } else {
         1.0
@@ -222,16 +247,19 @@ fn effect_reserved(
 fn group_reserved(
     env: &Env,
     group: &SkillGroup,
+    in_use: bool,
     data: &GameDataBundle,
     constants: &Poe2Constants,
 ) -> Reserved {
     let mut total = Reserved::default();
-    for gem in group.gems.iter().filter(|g| g.enabled) {
-        for (effect, enabled) in granted_effects(data, gem) {
-            if enabled && !effect.is_support {
-                total.add(&effect_reserved(env, effect, gem, group, data, constants));
-            }
-        }
+    for main in skill::group_active_skills(group, data) {
+        total.add(&effect_reserved(
+            env,
+            &main,
+            (group, in_use),
+            data,
+            constants,
+        ));
     }
     total
 }
@@ -252,11 +280,13 @@ fn reserve_groups(
                 active,
                 ..GroupSpiritReservation::default()
             };
-            if active {
-                let reserved = group_reserved(env, group, data, constants);
+            if group.enabled {
+                let skill_env = env.of_group(doc, group);
+                let reserved = group_reserved(skill_env, group, active, data, constants);
                 total.add(&reserved);
                 entry.flat = reserved.flat[SPIRIT];
                 entry.percent = reserved.percent[SPIRIT];
+                entry.active = active || entry.flat + entry.percent > 0.0;
             }
             entry
         })
@@ -274,6 +304,15 @@ pub(in crate::calc) fn calculate(
     out: &mut CalcOutput,
 ) {
     let total = reserve_groups(env, doc, data, constants, out);
+    record_reserved(env, &total, out);
+}
+
+/// Sets the outputs of [`calculate`] for a minion, whose skills do not reserve.
+pub(super) fn calculate_minion(env: &mut Env, out: &mut CalcOutput) {
+    record_reserved(env, &Reserved::default(), out);
+}
+
+fn record_reserved(env: &mut Env, total: &Reserved, out: &mut CalcOutput) {
     let cfg = EvalConfig::default();
     let threshold = env.misc.low_pool_threshold;
     for (i, pool) in POOLS.iter().enumerate() {

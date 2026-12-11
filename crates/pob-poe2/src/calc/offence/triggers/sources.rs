@@ -157,7 +157,7 @@ pub(super) fn is_disabled(
     main: &MainSkill<'_>,
     skill: &PreparedSkill<'_>,
 ) -> bool {
-    skill.has_flag("disable") || extra::weapon_disabled(&main.skill.id, &skill.setup.types, ctx.env)
+    skill.has_flag("disable") || extra::weapon_disabled(main.skill, &skill.setup, ctx.env)
 }
 
 impl SourceRule {
@@ -233,11 +233,7 @@ impl<'a> TriggerContext<'a> {
         waiting: &[SkillKey],
     ) -> impl Iterator<Item = Source<'a>> {
         self.active_skills().filter_map(move |(main, slot)| {
-            let instance = SkillInstance {
-                main: &main,
-                gem: main.gem,
-                slot,
-            };
+            let instance = SkillInstance { main: &main, slot };
             if waiting.contains(&instance.key()) {
                 return None;
             }

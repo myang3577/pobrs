@@ -1,17 +1,8 @@
 //! Recovery, leech cap, and on-hit lines.
 
 use pob_core::mod_db::{EvalConfig, KeywordFlags, ModDB, ModFlags, ModStore, ModTag, ModType};
-use pob_poe1::mod_parser::parse_keystone;
 
-use crate::support::{assert_mod, names, parse_complete, single};
-
-fn keystone_db(name: &str) -> ModDB<'static> {
-    let result = parse_keystone(name).unwrap_or_default();
-    assert!(result.is_complete(), "keystone {name}");
-    let mut db = ModDB::new();
-    db.add_list(&result.mods);
-    db
-}
+use crate::support::{assert_mod, keystone_db, names, parse_complete, single};
 
 #[test]
 fn ghost_reaver_doubles_the_energy_shield_leech_cap() {
@@ -23,16 +14,24 @@ fn ghost_reaver_doubles_the_energy_shield_leech_cap() {
 
 #[test]
 fn doubled_es_leech_instance_cap_has_a_shared_limit() {
-    let modifier = assert_mod(
-        "Maximum Recovery per Energy Shield Leech is Doubled",
-        "MaxEnergyShieldLeechInstance",
-        ModType::More,
-        100.0,
+    let mods = parse_complete("Maximum Recovery per Energy Shield Leech is Doubled").mods;
+    assert_eq!(mods.len(), 2);
+    let (double, marker) = (&mods[0], &mods[1]);
+    assert_eq!(
+        (double.name.as_str(), double.mod_type),
+        ("MaxEnergyShieldLeechInstance", ModType::More)
     );
     assert!(matches!(
-        modifier.tags.as_slice(),
-        [ModTag::GlobalLimit { limit: 100.0, .. }]
+        double.tags.as_slice(),
+        [
+            ModTag::Multiplier(_),
+            ModTag::GlobalLimit { limit: 100.0, .. }
+        ]
     ));
+    assert_eq!(
+        marker.name,
+        "Multiplier:MaxEnergyShieldLeechInstanceDoubled"
+    );
 }
 
 #[test]
@@ -194,7 +193,7 @@ fn ground_skill_leech_and_varunastra_lines() {
     assert_eq!(mine.keyword_flags, KeywordFlags::MINE);
     assert_eq!(
         names("Counts as all One Handed Melee Weapon Types"),
-        ["CountAsAllOneHandedMeleeWeapons"]
+        ["WeaponData"]
     );
 }
 
@@ -383,12 +382,14 @@ fn summoned_totem_regeneration_applies_to_you_and_your_totems() {
         assert_eq!(m.name, "LifeRegenPercent");
         assert_eq!(m.mod_type, ModType::Base);
         assert_eq!(m.value.as_number(), Some(0.5));
-        assert!(
-            matches!(&m.tags[..], [ModTag::PerStat(tag)] if tag.stat == "TotemsSummoned"),
-            "tags: {:?}",
-            m.tags
-        );
     }
+    // As upstream, only the modifier of the player scales with the totems.
+    assert!(
+        matches!(&mods[0].tags[..], [ModTag::PerStat(tag)] if tag.stat == "TotemsSummoned"),
+        "tags: {:?}",
+        mods[0].tags
+    );
+    assert_eq!(mods[1].tags, []);
     let flags: Vec<KeywordFlags> = mods.iter().map(|m| m.keyword_flags).collect();
     assert_eq!(flags, [KeywordFlags::NONE, KeywordFlags::TOTEM]);
 }
@@ -403,9 +404,12 @@ fn energy_shield_regeneration_while_a_rare_or_unique_enemy_is_nearby() {
     );
     assert_eq!(
         m.tags,
-        [ModTag::ActorCondition {
-            actor: Some("enemy".to_owned()),
-            var: Some("NearbyRareOrUniqueEnemy".to_owned()),
+        [ModTag::ActorConditionList {
+            actor: "enemy".to_owned(),
+            var_list: vec![
+                "NearbyRareOrUniqueEnemy".to_owned(),
+                "RareOrUnique".to_owned()
+            ],
             neg: false,
         }]
     );

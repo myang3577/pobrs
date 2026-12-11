@@ -42,30 +42,42 @@ pub(in crate::calc) fn hand_conditions(slot: &str, mods: Vec<Mod>) -> Vec<Mod> {
         .collect()
 }
 
-pub(in crate::calc) fn fill_socketed_in(slot: &str, mods: Vec<Mod>) -> Vec<Mod> {
-    mods.into_iter()
-        .map(|mut m| {
-            for tag in &mut m.tags {
-                if let ModTag::SocketedIn(SocketedInTag { slot_name, .. }) = tag
-                    && slot_name.is_none()
-                {
-                    *slot_name = Some(slot.to_owned());
-                } else if let ModTag::Multiplier(mult) = tag
-                    && mult.var.contains("{SlotName}")
-                {
-                    mult.var = mult.var.replace("{SlotName}", slot);
-                }
-            }
-            // Local to the item: `getMatchingSocketQuality` reads it for the gems of this slot.
-            if m.name == "SocketAlwaysMatches" {
-                m.tags.push(ModTag::SlotName {
-                    slot_name: slot.to_owned(),
-                    neg: false,
-                });
-            }
-            m
-        })
-        .collect()
+/// Replaces the placeholders for the slot of the item in `text`.
+fn fill_text(text: &mut String, slot: &str) {
+    if text.contains('{') {
+        let other = if slot.ends_with('2') { "1" } else { "2" };
+        *text = text
+            .replace("{SlotName}", slot)
+            .replace("{OtherSlotNum}", other);
+    }
+}
+
+fn fill_tag(tag: &mut ModTag, slot: &str) {
+    match tag {
+        ModTag::SocketedIn(SocketedInTag { slot_name, .. }) => {
+            slot_name.get_or_insert_with(|| slot.to_owned());
+        }
+        ModTag::Condition { var, .. } => fill_text(var, slot),
+        ModTag::Multiplier(tag) => fill_text(&mut tag.var, slot),
+        ModTag::MultiplierThreshold(tag) => fill_text(&mut tag.var, slot),
+        ModTag::ItemCondition(tag) => fill_text(&mut tag.item_slot, slot),
+        _ => {}
+    }
+}
+
+/// Names the slot of the item in the tags that refer to it (`BuildModListForSlotNum`).
+pub(in crate::calc) fn fill_slot(slot: &str, mut mods: Vec<Mod>) -> Vec<Mod> {
+    for m in &mut mods {
+        m.tags.iter_mut().for_each(|tag| fill_tag(tag, slot));
+        // Local to the item: `getMatchingSocketQuality` reads it for the gems of this slot.
+        if m.name == "SocketAlwaysMatches" {
+            m.tags.push(ModTag::SlotName {
+                slot_name: slot.to_owned(),
+                neg: false,
+            });
+        }
+    }
+    mods
 }
 
 /// Slot number that `BuildModListForSlotNum` builds for an item (`Item.lua:2733-2744`). Only
@@ -96,9 +108,27 @@ pub(in crate::calc) fn keep_slot_number(slot: &str, is_weapon: bool, mods: Vec<M
 
 #[cfg(test)]
 mod tests {
-    use pob_core::mod_db::ModType;
+    use pob_core::mod_db::{ItemConditionTag, ModType};
 
     use super::*;
+
+    #[test]
+    fn tags_name_the_slot_of_the_item() {
+        let other_ring = |item_slot: &str| {
+            ModTag::ItemCondition(ItemConditionTag {
+                item_slot: item_slot.to_owned(),
+                ..ItemConditionTag::default()
+            })
+        };
+        let mods = vec![
+            Mod::flag("Eye").with_tag(ModTag::condition("HaveGhastlyEyeJewelIn{SlotName}")),
+            Mod::flag("Ring").with_tag(other_ring("Ring {OtherSlotNum}")),
+        ];
+        let filled = fill_slot("Ring 2", mods);
+        let expected = ModTag::condition("HaveGhastlyEyeJewelInRing 2");
+        assert_eq!(filled[0].tags, [expected]);
+        assert_eq!(filled[1].tags, [other_ring("Ring 1")]);
+    }
 
     #[test]
     fn slot_number_lines_apply_only_in_their_slot() {

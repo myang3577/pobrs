@@ -1,7 +1,6 @@
 //! Skills that inflict Withered (`CalcPerform.lua:2652-2655`).
 
 use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModType};
-use pob_data_gen::game_data::SkillDef;
 
 use crate::calc::setup::Env;
 use crate::calc::skill::SkillSetup;
@@ -12,18 +11,19 @@ const CAN_WITHER: &str = "Condition:CanWither";
 /// Increased damage over time that one Withered stack of minions gives.
 const BASE_EFFECT: f64 = 5.0;
 
-/// Effect of one Withered stack of a skill, or `None` when the skill cannot inflict Withered.
+/// Effect of one Withered stack of a skill that summons the minion `minion_id`, if any. `None` when
+/// the skill cannot inflict Withered.
 pub(super) fn effect(
     env: &Env,
-    skill: &SkillDef,
+    minion_id: Option<&str>,
     setup: &SkillSetup,
     skill_db: &ModDB<'_>,
+    skill_cfg: &EvalConfig,
 ) -> Option<f64> {
     let cfg = EvalConfig::default();
-    let minion = skill.minion_list.first();
     let minion_withers = || {
-        minion.is_some_and(|id| {
-            minion_modifiers(env, id, setup)
+        minion_id.is_some_and(|id| {
+            minion_modifiers(env, id, setup, skill_cfg)
                 .iter()
                 .any(|modifier| modifier.name == CAN_WITHER)
         })
@@ -31,7 +31,7 @@ pub(super) fn effect(
     if !skill_db.flag(&[CAN_WITHER], &cfg) && !minion_withers() {
         return None;
     }
-    if minion.is_some() {
+    if minion_id.is_some() {
         return Some(BASE_EFFECT);
     }
     let increased = env.db.sum(ModType::Inc, &["WitherEffect"], &cfg);

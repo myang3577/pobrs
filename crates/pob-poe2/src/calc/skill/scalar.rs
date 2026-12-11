@@ -1,6 +1,6 @@
 //! `scalar` stat map values: charge effect multipliers (`CalcActiveSkill.lua:52-67`).
 
-use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModTag, ModType, ModValue};
+use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModType, ModValue};
 
 use super::SkillSetup;
 
@@ -31,24 +31,13 @@ impl SkillSetup {
                 scale_mod(&mut global.modifier, scale);
             }
         }
-        // `SkillData` list values with a `Multiplier` tag (`CalcActiveSkill.lua:916-921`).
-        for (key, name) in std::mem::take(&mut self.scaled_data) {
-            let mut probe = ModDB::with_parent(db);
-            probe.add_mod(
-                Mod::number("SkillDataScale", ModType::Base, 1.0)
-                    .with_tag(ModTag::multiplier(&name)),
-            );
-            let multiplier = probe.sum(ModType::Base, &["SkillDataScale"], &EvalConfig::default());
-            if let Some(value) = self.data.get_mut(&key) {
-                *value *= multiplier;
-            }
-        }
     }
 }
 
 impl SkillSetup {
-    /// Replaces data of the skill with the `SkillData` modifiers that the player gives it
-    /// (`CalcActiveSkill.lua`).
+    /// Replaces data of the skill with the `SkillData` modifiers of `db`: the ones that the player
+    /// gives it, and the ones of the skill that depend on a condition or a multiplier
+    /// (`CalcActiveSkill.lua:913-918`).
     pub(in crate::calc) fn apply_skill_data(&mut self, db: &ModDB<'_>, cfg: &EvalConfig) {
         for value in db.list(&["SkillData"], cfg) {
             if let ModValue::ListEntry(entry) = value

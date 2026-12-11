@@ -4,7 +4,7 @@
 use pob_core::SkillState;
 use pob_core::mod_db::{EvalConfig, ModStore};
 
-use super::super::ailments::show_average;
+use super::super::dot::show_average;
 use super::super::skill::MainSkill;
 use crate::calc::modlib::skill_data_flag;
 use crate::calc::output::Poe1CalcOutput;
@@ -29,6 +29,9 @@ const OUTPUT_FLAGS: &[(&str, &str)] = &[
     ("SapEffectMod", "sap"),
 ];
 
+/// Flags that the calculation of the trigger of the skill sets before the hit.
+const TRIGGER_FLAGS: [&str; 2] = ["globalTrigger", "skipEffectiveRate"];
+
 /// A calculated skill.
 pub(in crate::calc::offence) struct CalculatedSkill<'a> {
     pub env: &'a Env<'a>,
@@ -51,6 +54,11 @@ impl CalculatedSkill<'_> {
     pub(in crate::calc::offence) fn state(&self, out: &Poe1CalcOutput) -> SkillState {
         let mut state = SkillState::default();
         self.set_skill_flags(&mut state);
+        for flag in TRIGGER_FLAGS {
+            if out.skill.has_flag(flag) {
+                state.set_flag(flag, true);
+            }
+        }
         self.set_hand_flags(&mut state);
         let show_average = show_average(self.skill, self.db, self.cfg, out);
         state.set_flag("showAverage", show_average);
@@ -74,36 +82,12 @@ impl CalculatedSkill<'_> {
     /// Flags of the skill itself (`CalcActiveSkill.lua`).
     fn set_skill_flags(&self, state: &mut SkillState) {
         let skill = self.skill;
-        if let Some(set) = skill.skill.stat_sets.first() {
-            state.flags.extend(set.base_flags.iter().cloned());
-        }
-        let added = ["Attack", "Damage", "Projectile"];
-        if added.iter().any(|name| skill.has_type(name)) {
-            state.set_flag("hit", true);
-        }
-        for (name, flag) in [
-            ("SummonsTotem", "totem"),
-            ("Trapped", "trap"),
-            ("RemoteMined", "mine"),
-            ("Brand", "brand"),
-        ] {
-            if skill.has_type(name) {
-                state.set_flag(flag, true);
-            }
-        }
-        if skill.is_attack() && state.has_flag("melee") && state.has_flag("projectile") {
-            let other = if skill.is_melee_weapon() {
-                "projectile"
-            } else {
-                "melee"
-            };
-            state.set_flag(other, false);
-        }
-        if state.has_flag("projectile") && !state.has_flag("melee") {
-            state.set_flag("chaining", true);
-        }
-        state.set_flag("multiPart", skill.skill.part_count > 1);
+        state.flags.clone_from(skill.flags());
+        state.set_flag("multiPart", skill.skill.parts.len() > 1);
         state.set_flag("selfCast", !skill.is_ground_skill());
+        if self.cfg.conditions.get("SkillIsTriggered") == Some(&true) {
+            state.set_flag("triggered", true);
+        }
     }
 
     fn set_hand_flags(&self, state: &mut SkillState) {

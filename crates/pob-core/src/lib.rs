@@ -7,6 +7,7 @@ pub mod compare;
 pub mod item_variant;
 pub mod mod_db;
 pub mod mod_magnitude;
+pub mod mod_parser;
 pub mod mod_scalability;
 pub mod skill_state;
 pub mod tree_annotations;
@@ -20,6 +21,10 @@ use std::fmt;
 use std::str::FromStr;
 
 use serde::{Deserialize, Serialize};
+
+/// Prefix of the output stats of the minion of the main skill, for example `Minion.Life`. Upstream
+/// keeps them in the `Minion` table of the output.
+pub const MINION_STAT_PREFIX: &str = "Minion.";
 
 /// Supported Path of Exile game variants.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]

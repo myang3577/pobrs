@@ -6,14 +6,13 @@ use pob_core::build_xml::BuildDocument;
 use pob_core::mod_db::{
     EvalConfig, ModFlags, ModQuery, ModQueryContext, ModQueryResult, dot_contexts,
 };
-use pob_data_gen::constants::Poe2Constants;
-use pob_data_gen::game_data::GameDataBundle;
 
 use super::super::ailments::dot_cfg_for;
 use super::super::extra::dot_flags;
 use super::super::{
     main_group_slot, prepare_skill_setup, resolve_main_skill, skill_cfg::skill_cfg, unarmed_weapon,
 };
+use crate::calc::Poe2GameData;
 use crate::calc::damage::TYPES;
 use crate::calc::setup::Env;
 
@@ -45,8 +44,9 @@ fn skill_configs(
 pub(in crate::calc) fn run(
     env: &Env,
     doc: &BuildDocument,
-    data: &GameDataBundle,
-    constants: &Poe2Constants,
+    Poe2GameData {
+        data, constants, ..
+    }: Poe2GameData<'_>,
     queries: &[&ModQuery],
 ) -> Vec<ModQueryResult> {
     let Some(main) = resolve_main_skill(env, doc, data) else {

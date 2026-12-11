@@ -1,0 +1,103 @@
+//! Combined damage of hits and damage over time (`CombinedDPS`).
+
+use pob_core::mod_db::{EvalConfig, ModStore};
+
+use super::super::{cull, skill::MainSkill, timing};
+use super::{DOT_DPS_CAP, ground_dots};
+use crate::calc::{modlib::skill_data_flag, output::Poe1CalcOutput};
+
+/// Whether the player uses the skill and waits for its cooldown (`CalcOffence.lua:2460`).
+fn waits_for_cooldown(
+    skill: &MainSkill<'_>,
+    db: &dyn ModStore,
+    cfg: &EvalConfig,
+    out: &Poe1CalcOutput,
+) -> bool {
+    let self_cast = !skill.is_ground_skill() && !skill.has_type("Triggered");
+    self_cast
+        && skill.base_time(db, cfg) > 0.0
+        && timing::triggers::triggered_speed(db, cfg).is_none()
+        && out.stats.contains_key("Cooldown")
+}
+
+/// Whether the skill displays average hit damage instead of DPS (`CalcOffence.lua:1259,2325`).
+pub(in crate::calc::offence) fn show_average(
+    skill: &MainSkill<'_>,
+    db: &dyn ModStore,
+    cfg: &EvalConfig,
+    out: &Poe1CalcOutput,
+) -> bool {
+    if matches!(skill.skill.id.as_str(), "FrozenSweep" | "FrozenSweepAltX") {
+        return false;
+    }
+    let thrown = skill.has_flag("trap") || skill.has_flag("mine");
+    if thrown && !timing::traps::has_cooldown(skill, db, cfg) {
+        return false;
+    }
+    if timing::warcry::exertable(skill) && timing::warcry::max_hit(db) {
+        return true;
+    }
+    if timing::triggers::trigger_rate(db, cfg).is_some() || waits_for_cooldown(skill, db, cfg, out)
+    {
+        return false;
+    }
+    skill_data_flag(db, cfg, "showAverage")
+}
+
+/// Sets `WithBleedDPS`, `WithIgniteDPS`, `WithPoisonDPS`, `TotalDot*`, `CombinedAvg`,
+/// `CullingDPS`, and `CombinedDPS`.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "final offence aggregation passes the computed ailment DPS scalars cleanly"
+)]
+pub(in crate::calc::offence) fn finalize_combined_dps(
+    db: &dyn ModStore,
+    cfg: &EvalConfig,
+    total_dps: f64,
+    bleed_dps: f64,
+    total_poison_dps: f64,
+    ignite_dps: f64,
+    impale_dps: f64,
+    total_dot: f64,
+    hit_speed: f64,
+    show_avg: bool,
+    out: &mut Poe1CalcOutput,
+) -> f64 {
+    let ground: f64 = ground_dots(out).iter().sum();
+    let total_dot_dps =
+        (total_dot + total_poison_dps + ignite_dps + bleed_dps + ground + out.stat("DecayDPS"))
+            .min(DOT_DPS_CAP);
+    let cull = cull::multiplier(db, cfg, out, hit_speed);
+    let base_dps = if show_avg {
+        out.stat("AverageDamage")
+    } else {
+        total_dps
+    };
+    // The average damage of a skill does not include damage over time.
+    let plain_dps = base_dps + impale_dps + if show_avg { 0.0 } else { total_dot_dps };
+    if impale_dps > 0.0 {
+        out.set("WithImpaleDPS", base_dps + impale_dps);
+    }
+    let poison_avg = out.stat("PoisonDamage");
+    let mut combined_avg = base_dps;
+    if show_avg {
+        combined_avg +=
+            poison_avg + out.stat("IgniteDamage") + out.stat("BleedDamage") + impale_dps;
+    }
+
+    for (key, avg_val, dps_val) in [
+        ("WithBleedDPS", out.stat("BleedDamage"), bleed_dps),
+        ("WithIgniteDPS", out.stat("IgniteDamage"), ignite_dps),
+        ("WithPoisonDPS", poison_avg, total_poison_dps),
+    ] {
+        out.set(key, base_dps + if show_avg { avg_val } else { dps_val });
+    }
+    if out.stat("TotalDotInstance") > 0.0 {
+        out.set("WithDotDPS", base_dps + total_dot);
+    }
+    out.set("TotalDotDPS", total_dot_dps);
+    out.set("CombinedAvg", combined_avg);
+    out.set("CullingDPS", plain_dps * (cull - 1.0));
+    out.set("CombinedDPS", plain_dps * cull);
+    cull
+}

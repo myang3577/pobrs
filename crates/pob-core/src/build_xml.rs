@@ -8,6 +8,7 @@
 mod attr_text;
 mod config;
 mod items;
+mod minion;
 mod reader;
 mod skills;
 mod tree;
@@ -19,6 +20,7 @@ use std::fmt;
 use serde::{Deserialize, Serialize};
 
 pub use self::attr_text::attribute_text;
+pub use self::minion::{MinionChoice, MinionChoiceNames};
 use self::reader::Reader;
 pub use self::unmodelled::{CALCULATED_RESULTS, Unmodelled, XmlContent, XmlElement, part_key};
 use crate::Game;
@@ -150,6 +152,12 @@ pub struct BuildMeta {
     pub character_level_auto_mode: bool,
     /// Last UI view (`viewMode`).
     pub view_mode: Option<String>,
+    /// Minion types of the spectres (`<Spectre id>`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub spectres: Vec<String>,
+    /// Minion types of the tamed beasts (`<BeastCompanion id>`). `PoE` 2 only.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub beast_companions: Vec<String>,
     /// Saved `<PlayerStat stat value>` pairs.
     pub player_stats: BTreeMap<String, String>,
     /// XML data of the element that the model does not read.
@@ -239,6 +247,44 @@ pub struct SkillSet {
     pub unmodelled: Unmodelled,
 }
 
+/// The weapon sets that a skill group uses (`set1` and `set2`). `PoE` 2 only.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SkillWeaponSets {
+    /// The weapon set that the item set selects.
+    #[default]
+    Both,
+    /// Weapon set 1.
+    Set1,
+    /// Weapon set 2.
+    Set2,
+}
+
+impl SkillWeaponSets {
+    /// Returns the choice of `set1` and `set2`. A group always uses at least one set, so neither
+    /// set is the same as both.
+    #[must_use]
+    pub const fn from_flags(set1: bool, set2: bool) -> Self {
+        match (set1, set2) {
+            (true, false) => Self::Set1,
+            (false, true) => Self::Set2,
+            _ => Self::Both,
+        }
+    }
+
+    /// Returns whether the group can use weapon set 1.
+    #[must_use]
+    pub const fn set1(self) -> bool {
+        !matches!(self, Self::Set2)
+    }
+
+    /// Returns whether the group can use weapon set 2.
+    #[must_use]
+    pub const fn set2(self) -> bool {
+        !matches!(self, Self::Set1)
+    }
+}
+
 /// A `<Skill>` socket group.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SkillGroup {
@@ -260,6 +306,8 @@ pub struct SkillGroup {
     /// Socket-group skill count override (`groupCount`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub group_count: Option<u32>,
+    /// Weapon sets that the group uses. `PoE` 2 only.
+    pub weapon_sets: SkillWeaponSets,
     /// Gems in file order.
     pub gems: Vec<GemSpec>,
     /// XML data of the element that the model does not read.
@@ -305,7 +353,13 @@ pub struct GemSpec {
     /// Selected part of a multi-part skill (`skillPart`, `PoE` 1).
     #[serde(default)]
     pub skill_part: Option<u32>,
-    /// ID of the item set whose items a minion skill wears (`skillMinionItemSet`, `PoE` 1).
+    /// Minion that the skill summons, and the minion skill that the main output shows.
+    #[serde(default, skip_serializing_if = "MinionChoice::is_empty")]
+    pub minion: MinionChoice,
+    /// The same for the Calcs tab.
+    #[serde(default, skip_serializing_if = "MinionChoice::is_empty")]
+    pub minion_calcs: MinionChoice,
+    /// ID of the item set whose items a minion skill wears (`skillMinionItemSet`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub skill_minion_item_set: Option<u32>,
     /// Active mine count (`skillMineCount`).
@@ -358,7 +412,7 @@ pub struct ModRange {
 }
 
 /// An `<ItemSet>`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ItemSet {
     /// Item set ID.
     pub id: u32,
@@ -620,6 +674,8 @@ fn read_meta(mut build: Reader<'_, '_>, game: Game) -> Result<BuildMeta, BuildXm
         pantheon_minor_god: build.text("pantheonMinorGod"),
         character_level_auto_mode: build.flag("characterLevelAutoMode", false),
         view_mode: build.text("viewMode"),
+        spectres: minion::read_minion_types(&mut build, "Spectre"),
+        beast_companions: minion::read_minion_types(&mut build, "BeastCompanion"),
         player_stats,
         unmodelled: build.unmodelled()?,
     })

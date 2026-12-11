@@ -9,6 +9,7 @@ mod calcs_target;
 mod display;
 #[cfg(test)]
 mod tree_version_tests;
+mod weapon_sets;
 
 use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -35,6 +36,7 @@ pub use display::{
     CalcCellView, CalcRowView, CalcSectionView, CalcSubSectionView, SidebarRow, SidebarSection,
     SidebarView, TextSpan, sidebar_view,
 };
+pub use weapon_sets::{FixedWeaponSets, GroupWeaponSets, skill_group_weapon_sets};
 
 use crate::{AppError, GameBundle};
 

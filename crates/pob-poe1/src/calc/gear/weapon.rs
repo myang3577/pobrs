@@ -1,6 +1,6 @@
 //! Weapon data of an equipped item (`weaponData` in `Item:BuildModList`).
 
-use pob_core::mod_db::{Mod, ModFlags, ModType};
+use pob_core::mod_db::{Mod, ModFlags, ModTag, ModType, ModValue};
 use pob_data_gen::game_data::WeaponStats;
 
 use super::super::modlib::round;
@@ -23,6 +23,8 @@ pub(in crate::calc) struct WeaponData {
     pub(in crate::calc) damage: [(f64, f64); 5],
     /// Attacks per second.
     pub(in crate::calc) attack_rate: f64,
+    /// Increased attack speed of the weapon itself, in percent (`AttackSpeedInc`).
+    pub(in crate::calc) attack_speed_inc: f64,
     /// Critical strike chance in percent.
     pub(in crate::calc) crit_chance: f64,
     /// Base weapon reach (`range`), if present.
@@ -30,6 +32,15 @@ pub(in crate::calc) struct WeaponData {
     /// Whether the weapon counts as every one handed melee weapon type (`countsAsAll1H`).
     pub(in crate::calc) counts_as_all_1h: bool,
 }
+
+/// Weapon types that `countsAsAll1H` weapons count as.
+pub(in crate::calc) const ONE_HANDED_MELEE: [&str; 5] = [
+    "Claw",
+    "Dagger",
+    "One Handed Axe",
+    "One Handed Mace",
+    "One Handed Sword",
+];
 
 /// Weapon type flag, two-handedness, and melee use of a base item type (`weaponTypeInfo`).
 pub(in crate::calc) fn type_info(item_type: &str) -> Option<(ModFlags, bool, bool)> {
@@ -74,12 +85,18 @@ fn local(mods: &[Mod], name: &str, mod_type: ModType, flags: ModFlags) -> f64 {
         .sum()
 }
 
-/// Flag that a weapon sets for itself, as `WeaponData` `countsAsAll1H` upstream.
-pub(in crate::calc) const COUNTS_AS_ALL_1H: &str = "CountAsAllOneHandedMeleeWeapons";
+/// Returns true for the modifier that makes a weapon count as every one-handed melee type.
+fn counts_as_all_1h(m: &Mod) -> bool {
+    let key = match &m.value {
+        ModValue::ListEntry(entry) if m.name == "WeaponData" => entry.get("key"),
+        _ => None,
+    };
+    matches!(key, Some(ModValue::Text(key)) if key == "countsAsAll1H")
+}
 
 /// Returns true for modifiers that only change the weapon itself.
 pub(in crate::calc) fn is_local(m: &Mod) -> bool {
-    if !m.tags.is_empty() || !m.keyword_flags.is_empty() {
+    if !m.keyword_flags.is_empty() {
         return false;
     }
     let damage = DAMAGE_TYPES.iter().any(|t| {
@@ -87,9 +104,14 @@ pub(in crate::calc) fn is_local(m: &Mod) -> bool {
             || m.name == format!("{t}Max")
             || m.name == format!("Local{t}Damage")
     });
+    match m.tags[..] {
+        [] => {}
+        // "Adds 1 to 2 Fire Damage in Main Hand"
+        [ModTag::SlotNumber { .. }] if damage && m.mod_type == ModType::Base => {}
+        _ => return false,
+    }
     match (m.name.as_str(), m.mod_type) {
-        ("LocalElementalDamage", _)
-        | (COUNTS_AS_ALL_1H, ModType::Flag)
+        ("LocalElementalDamage" | "WeaponData", _)
         | ("AlternateQualityWeapon", ModType::Base)
         | (
             "AlternateQualityLocalAttackSpeedPer8Quality"
@@ -173,10 +195,9 @@ pub(in crate::calc) fn build(
         item_type: item_type.to_owned(),
         damage,
         attack_rate,
+        attack_speed_inc: speed_inc,
         crit_chance,
         range: Some(base.range),
-        counts_as_all_1h: mods
-            .iter()
-            .any(|m| m.name == COUNTS_AS_ALL_1H && m.mod_type == ModType::Flag),
+        counts_as_all_1h: mods.iter().any(counts_as_all_1h),
     }
 }

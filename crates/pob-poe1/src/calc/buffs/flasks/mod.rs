@@ -42,6 +42,8 @@ pub(in crate::calc) struct FlaskChargeGen {
     pub(in crate::calc) life: f64,
     pub(in crate::calc) mana: f64,
     pub(in crate::calc) utility: f64,
+    /// Chance to gain a charge on a critical strike. Upstream reads it before flask buffs apply.
+    pub(in crate::calc) on_crit_chance: f64,
 }
 
 /// Pre-buff flask globals, active recovery flasks, and active tinctures
@@ -355,6 +357,7 @@ fn snapshot_charge_gen(
         life: total + base("LifeFlaskChargesGenerated"),
         mana: total + base("ManaFlaskChargesGenerated"),
         utility: total + base("UtilityFlaskChargesGenerated"),
+        on_crit_chance: base("FlaskChargeOnCritChance").min(100.0),
     }
 }
 

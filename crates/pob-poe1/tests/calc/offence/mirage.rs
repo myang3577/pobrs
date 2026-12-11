@@ -1,9 +1,11 @@
 //! Mirage Archer: the mirage copy of the main skill and its share of combined and full DPS.
 
+use pob_data_gen::game_data::{GameDataBundle, SkillLevelDef};
 use serde_json::{Value, json};
 
 use crate::calc::fixtures::{
-    START_NODE, SkillSpec, add_skill, assert_close, run_with_mods, set_skill_data,
+    START_NODE, SkillSpec, add_skill, assert_close, eval_bundle, gem, run_with_mods,
+    set_skill_data, spell_group, ticks,
 };
 use crate::{Gear, Node, Spec, TestResult, data, item};
 
@@ -92,8 +94,7 @@ fn mirage_archers_add_single_stack_poison_dps() -> TestResult {
     Ok(())
 }
 
-fn mirage_gem_bonus_bundle()
--> Result<pob_data_gen::game_data::GameDataBundle, Box<dyn std::error::Error>> {
+fn mirage_gem_bonus_bundle() -> Result<GameDataBundle, Box<dyn std::error::Error>> {
     let mut bundle = data()?;
     set_skill_data(
         &mut bundle,
@@ -106,11 +107,14 @@ fn mirage_gem_bonus_bundle()
         .iter_mut()
         .find(|s| s.id == "TestStrike")
         .ok_or("missing TestStrike")?;
-    strike.levels = serde_json::from_value(json!([
-        {"stat_interpolation": [], "level": 1, "level_requirement": 1, "base_multiplier": 1.0, "cost": {}, "reservation": {}},
-        {"stat_interpolation": [], "level": 2, "level_requirement": 2, "base_multiplier": 2.0, "cost": {}, "reservation": {}},
-        {"stat_interpolation": [], "level": 3, "level_requirement": 3, "base_multiplier": 3.0, "cost": {}, "reservation": {}}
-    ]))?;
+    strike.levels = (1..=3)
+        .map(|level| SkillLevelDef {
+            level,
+            level_requirement: level,
+            base_multiplier: Some(f64::from(level)),
+            ..SkillLevelDef::default()
+        })
+        .collect();
     strike.quality_stats = serde_json::from_value(json!([
         {"stat_set_indexes": [], "stat": "mirage_test_qual_dmg", "per_quality": 1.0}
     ]))?;
@@ -201,5 +205,97 @@ fn mirage_copy_drops_item_gem_bonuses_and_keeps_support_gem_bonuses() -> TestRes
     // Marauder base Str 32 adds +6% melee phys inc -> main: 3.0 * 1.26, mirage: 2.0 * 1.16.
     let expected_ratio = (2.0 * 1.16) / (3.0 * 1.26);
     assert_close(out.stat("MirageDPS") / out.stat("TotalDPS"), expected_ratio);
+    Ok(())
+}
+
+fn eval_with_swords(
+    slots: &[&'static str],
+    groups: &str,
+    bundle: &GameDataBundle,
+) -> Result<pob_poe1::calc::Poe1CalcOutput, Box<dyn std::error::Error>> {
+    let gear: Vec<Gear> = slots
+        .iter()
+        .map(|slot| Gear {
+            slot,
+            text: item("Rusted Sword", &["Quality: 0", "Physical Damage: 100"]),
+        })
+        .collect();
+    let spec = Spec {
+        gear: &gear,
+        groups,
+        ..Spec::default()
+    };
+    eval_bundle(&spec, &[START_NODE], bundle)
+}
+
+#[test]
+fn the_mirage_warriors_of_the_saviour_use_the_best_sword_attack() -> TestResult {
+    let strike = strike(false, &[])?;
+    let mut bundle = data()?;
+    let spec = SkillSpec::spell("TestReflection", "unused_stat", [0.0, 0.0], "Unused");
+    add_skill(&mut bundle, &spec)?;
+    let reflection = bundle
+        .skills
+        .iter_mut()
+        .find(|skill| skill.id == "TestReflection")
+        .ok_or("missing skill")?;
+    "Reflection".clone_into(&mut reflection.name);
+    for (name, value) in [
+        ("SaviourMirageWarriorMaxCount", 2.0),
+        ("SaviourMirageWarriorLessDamage", -25.0),
+    ] {
+        reflection.base_mods.push(serde_json::from_value(json!({
+            "name": name, "mod_type": "BASE", "value": value, "flags": 0,
+            "keyword_flags": 0, "tags": [],
+        }))?);
+    }
+    let groups = format!("{}{GROUP}", spell_group("TestReflection", 1));
+    let out = eval_with_swords(&["Weapon 1"], &groups, &bundle)?;
+    assert_close(out.stat("QuantityMultiplier"), 2.0);
+    assert_close(out.stat("TotalDPS"), strike.stat("TotalDPS") * 0.75 * 2.0);
+    Ok(())
+}
+
+#[test]
+fn generals_cry_attacks_once_for_each_cooldown_with_all_mirages() -> TestResult {
+    let mut bundle = data()?;
+    let cry = SkillSpec {
+        types: &["Warcry"],
+        ..SkillSpec::spell("TestCry", "unused_stat", [0.0, 0.0], "Unused")
+    };
+    add_skill(&mut bundle, &cry)?;
+    let support = SkillSpec::support(
+        "GeneralsCrySupport",
+        &["Attack"],
+        "unused_stat",
+        [0.0, 0.0],
+        "Unused",
+        "BASE",
+    );
+    add_skill(&mut bundle, &support)?;
+    let cry = bundle
+        .skills
+        .iter_mut()
+        .find(|skill| skill.id == "TestCry")
+        .ok_or("missing skill")?;
+    "General's Cry".clone_into(&mut cry.name);
+    for level in &mut cry.levels {
+        level.cooldown = Some(3.0);
+    }
+    cry.base_mods.push(serde_json::from_value(json!({
+        "name": "GeneralsCryDoubleMaxCount", "mod_type": "BASE", "value": 4.0, "flags": 0,
+        "keyword_flags": 0, "tags": [],
+    }))?);
+    let gems = ["TestStrike", "GeneralsCrySupport", "TestCry"]
+        .map(gem)
+        .concat();
+    let groups = format!(r#"<Skill enabled="true" mainActiveSkill="1" slot="">{gems}</Skill>"#);
+    // A "more" modifier rounds to whole percent.
+    let uses = (100.0 / ticks(3.0)).round() / 100.0;
+    for slots in [&["Weapon 1"][..], &["Weapon 1", "Weapon 2"]] {
+        let out = eval_with_swords(slots, &groups, &bundle)?;
+        assert_close(out.stat("HitSpeed"), 1.0);
+        assert_close(out.stat("TotalDPS"), out.stat("AverageDamage") * 4.0 * uses);
+    }
     Ok(())
 }

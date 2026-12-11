@@ -9,7 +9,7 @@ use pob_core::mod_db::{
 
 use super::super::skill::MainSkill;
 use super::super::{dot_cfg_for, offence_db};
-use super::hit_pass::hit_pass;
+use super::hit_pass::{HitPass, hit_pass};
 use crate::calc::modlib::skill_data_flag;
 use crate::calc::output::Poe1CalcOutput;
 use crate::calc::setup::Env;
@@ -63,11 +63,11 @@ pub(in crate::calc) fn run(
     let mut db: ModDB<'_> = offence_db(&skill, &base_db, &env.db);
     db.state.actors.insert("enemy".to_owned(), &env.enemy_db);
     let mut cfg = skill.config();
-    cfg.distance = skill.skill_distance(env);
+    cfg.distance = Some(skill.skill_distance(env));
     // The hit pass adds the modifiers that the calculation of the hit creates.
     hit_pass(
         env,
-        &skill,
+        (&skill, HitPass::Only),
         &mut db,
         &cfg,
         &mut out.clone(),

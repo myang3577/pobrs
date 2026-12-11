@@ -33,7 +33,7 @@ import {
   updateSkillGroup,
 } from "../mock-edits";
 import { buildForTarget, mockInspectCalcs, withCellBreakdown } from "./skills";
-import { mockActiveSkills, updateGroup } from "./skill-groups";
+import { mockActiveSkills, mockWeaponSets, updateGroup } from "./skill-groups";
 import { demoStatBreakdown } from "./stats/breakdown";
 import { findMockGem } from "./gems";
 
@@ -107,6 +107,7 @@ function pasteSkillGroup(build: BuildView, paste: SkillGroupPaste): BuildView {
       enabled: paste.enabled,
       gems,
       include_in_full_dps: paste.include_in_full_dps,
+      weapon_sets: mockWeaponSets(build.game, paste.weapon_sets),
     };
   });
 }

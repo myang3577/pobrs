@@ -105,6 +105,7 @@ describe("skill and gem calc IPC validators and mock backend", () => {
       label: "Boss",
       mainActiveSkill: 2,
       slot: null,
+      weaponSets: "set2",
     });
 
     expect(invoke.mock.calls).toStrictEqual([
@@ -120,7 +121,13 @@ describe("skill and gem calc IPC validators and mock backend", () => {
         "update_skill_group",
         {
           groupIndex: 0,
-          patch: { groupCount: 4, label: "Boss", mainActiveSkill: 2, slot: null },
+          patch: {
+            groupCount: 4,
+            label: "Boss",
+            mainActiveSkill: 2,
+            slot: null,
+            weaponSets: "set2",
+          },
         },
       ],
     ]);

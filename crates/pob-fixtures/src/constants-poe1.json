@@ -26,7 +26,10 @@
     "EvadeChanceCap": 95,
     "EnergyShieldRechargeBase": 0.33333333333333337,
     "EnergyShieldRechargeDelay": 2,
-    "WardRechargeDelay": 2
+    "WardRechargeDelay": 2,
+    "TrapTriggerRadiusBase": 10,
+    "MineDetonationRadiusBase": 60,
+    "MineAuraRadiusBase": 35
   },
   "game_constants": {
     "SkillDamageBaseEffectiveness": 3.885209,
@@ -46,6 +49,7 @@
   "monster_tables": {
     "monsterDamageTable": [0],
     "monsterArmourTable": [0],
+    "monsterLifeTable": [100],
     "monsterEvasionTable": [0],
     "monsterAccuracyTable": [0],
     "monsterAllyLifeTable": [0],

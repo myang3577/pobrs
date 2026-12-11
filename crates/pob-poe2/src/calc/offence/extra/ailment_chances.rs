@@ -6,10 +6,11 @@ use super::ExtraOffenceInput;
 use crate::calc::damage::TYPES;
 use crate::calc::offence::HandResult;
 use crate::calc::offence::ailments::threshold::{
-    IGNITE_THRESHOLD, SHOCK_THRESHOLD, ThresholdAilment, threshold_ailment_chances,
+    IGNITE_THRESHOLD, SHOCK_THRESHOLD, threshold_ailment_chances,
 };
 use crate::calc::offence::ailments::{
-    AilmentEnv, buildup_more_and_hit_override, can_do_ailment, flat_ailment_chances, mod_mult,
+    AilmentEnv, BLEED_SPEC, POISON_SPEC, buildup_more_and_hit_override, can_do_ailment,
+    flat_ailment_chances, mod_mult,
 };
 use crate::calc::output::CalcOutput;
 
@@ -56,16 +57,23 @@ pub(super) fn record_spell_ailments(inp: &ExtraOffenceInput<'_>, out: &mut CalcO
         ailment_mode_crit: crit_only,
         hit_speed: inp.comb.hit_speed.unwrap_or(inp.comb.speed),
         summoned_totems: None,
+        skill_data: &inp.setup.data,
     };
 
-    for ailment in ["Bleed", "Poison"] {
+    for spec in [&BLEED_SPEC, &POISON_SPEC] {
+        let ailment = spec.name;
         let chances = flat_ailment_chances(inp.env, inp.db, cfg, ailment, ailment_env.is_hit);
         set_chances(out, ailment, chances, crit_only);
+        if chances.0 + chances.1 > 0.0 && pass.hits.can_deal[spec.default_dmg_type] {
+            record_ailment_source_damage(inp, pass, (ailment, spec.scales_from), |_| 1.0, out);
+        }
     }
     for ailment in [&IGNITE_THRESHOLD, &SHOCK_THRESHOLD] {
         let chances = threshold_ailment_chances(&ailment_env, pass, ailment);
         set_chances(out, ailment.name, chances, crit_only);
-        record_ailment_source_damage(inp, pass, ailment, out);
+        let source = (ailment.name, ailment.scales_from);
+        let mitigation = |index| ailment.mitigation(&pass.hits, index);
+        record_ailment_source_damage(inp, pass, source, mitigation, out);
     }
     record_chill(inp, pass, enemy_threshold, crit_only, out);
     out.set("FreezeChanceOnHit", 0.0);
@@ -91,20 +99,21 @@ fn record_knockback(inp: &ExtraOffenceInput<'_>, pass: &HandResult, out: &mut Ca
     out.set("KnockbackChance", kb_chance);
 }
 
-/// Minimum and maximum hit damage that can inflict `ailment`, per damage type.
+/// Minimum and maximum hit damage that can inflict an ailment, per damage type.
 fn record_ailment_source_damage(
     inp: &ExtraOffenceInput<'_>,
     pass: &HandResult,
-    spec: &ThresholdAilment,
+    (ailment, scales_from): (&str, [bool; 5]),
+    mitigation: impl Fn(usize) -> f64,
     out: &mut CalcOutput,
 ) {
-    let (db, cfg, ailment) = (inp.db, &pass.cfg, spec.name);
+    let (db, cfg) = (inp.db, &pass.cfg);
     for (idx, kind) in TYPES.iter().enumerate() {
-        if !can_do_ailment(db, cfg, pass.hits.can_deal, ailment, idx, spec.scales_from) {
+        if !can_do_ailment(db, cfg, pass.hits.can_deal, ailment, idx, scales_from) {
             continue;
         }
         let (more, ov_hit) = buildup_more_and_hit_override(db, cfg, ailment, kind);
-        let more = more * spec.mitigation(&pass.hits, idx);
+        let more = more * mitigation(idx);
         let hit_min = ov_hit.unwrap_or(pass.hits.stored_hit_min[idx]);
         let hit_max = ov_hit.unwrap_or(pass.hits.stored_hit_max[idx]);
         out.set(&format!("{ailment}{kind}Min"), hit_min * more);

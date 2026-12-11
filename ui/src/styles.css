@@ -604,6 +604,10 @@ th button {
   gap: 0.5rem;
 }
 
+label.weapon-set-invalid {
+  color: var(--danger);
+}
+
 .group-label-input {
   width: 9rem;
 }

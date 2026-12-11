@@ -27,10 +27,11 @@ use serde::{Deserialize, Serialize};
 pub use affixes::{AffixSource, AffixType, ItemAffixDef};
 pub use cluster_jewels::{ClusterJewelDef, ClusterJewelSkillDef};
 pub use items::{ArmourStats, BaseItemDef, FlaskStats, TinctureStats, WeaponStats};
-pub use minions::MinionDef;
+pub use minions::{CompanionDef, MinionDef};
 pub use runes::{RuneDef, RuneSlotMods, parse_mod_runes};
 pub use skills::{
-    ConstantStat, GemDef, QualityStatDef, SkillDef, SkillLevelDef, StatLevelDef, StatSetDef,
+    ConstantStat, GemDef, MinionItemSource, QualityStatDef, SideBar, SkillDef, SkillLevelDef,
+    SkillPartDef, StatLevelDef, StatSetDef,
 };
 pub use tattoos::TattooDef;
 pub use timeless::{LegionData, LegionNodeDef, LegionStat, TimelessIndex, TimelessNodeIndex};
@@ -186,6 +187,24 @@ fn check_skills(skills: &[SkillDef]) -> Result<(), String> {
     Ok(())
 }
 
+/// Checks that every minion of `PoE` 2 has the stats of a spectre and of a companion.
+fn check_minions(game: Game, minions: &BTreeMap<String, MinionDef>) -> Result<(), String> {
+    if game == Game::Poe1 {
+        return Ok(());
+    }
+    for (id, minion) in minions {
+        for (stat, missing) in [
+            ("spectre_reservation", minion.spectre_reservation.is_none()),
+            ("companion", minion.companion.is_none()),
+        ] {
+            if missing {
+                return Err(format!("minion {id} has no {stat}"));
+            }
+        }
+    }
+    Ok(())
+}
+
 impl TryFrom<RawGameDataBundle> for GameDataBundle {
     type Error = String;
 
@@ -198,6 +217,7 @@ impl TryFrom<RawGameDataBundle> for GameDataBundle {
             raw.item_affixes.iter().map(|affix| affix.id.as_str()),
         )?;
         check_skills(&raw.skills)?;
+        check_minions(raw.game, &raw.minions)?;
         if raw.legion.nodes.is_empty() {
             return Err("no Legion passives".to_owned());
         }
@@ -236,7 +256,8 @@ impl GameDataBundle {
     /// Returns a message if the file cannot be read, is not valid bundle JSON, has duplicate
     /// bases, gem ids, or skill ids, has a skill without stat sets or with duplicate levels, has a
     /// gem that grants an unknown skill, or has no Legion passives. Also returns a message if a
-    /// `PoE` 1 bundle lacks its tattoos, or its timeless jewel node index or lookup tables.
+    /// `PoE` 1 bundle lacks its tattoos, or its timeless jewel node index or lookup tables, or if a
+    /// minion of a `PoE` 2 bundle lacks the stats of a spectre or of a companion.
     pub fn from_path(path: &Path) -> Result<Self, String> {
         let bytes =
             fs::read(path).map_err(|err| format!("failed to read {}: {err}", path.display()))?;

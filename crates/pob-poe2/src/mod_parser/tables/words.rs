@@ -1,56 +1,13 @@
-//! Words of the parser: suffixes, resources, penetration, flags, and keystones.
+//! Words of the parser: suffixes, resources, flags, and keystones.
 
+/// Suffixes that only `PoE` 2 has.
 pub(super) static SUFFIXES: &[(&str, &str)] = &[
     ("as extra physical damage", "GainAsPhysical"),
     ("added as physical damage", "GainAsPhysical"),
     ("gained as extra physical damage", "GainAsPhysical"),
-    ("as extra lightning damage", "GainAsLightning"),
-    ("added as lightning damage", "GainAsLightning"),
-    ("gained as extra lightning damage", "GainAsLightning"),
-    ("as extra cold damage", "GainAsCold"),
-    ("added as cold damage", "GainAsCold"),
-    ("gained as extra cold damage", "GainAsCold"),
-    ("as extra fire damage", "GainAsFire"),
-    ("added as fire damage", "GainAsFire"),
-    ("gained as extra fire damage", "GainAsFire"),
-    ("as extra chaos damage", "GainAsChaos"),
-    ("added as chaos damage", "GainAsChaos"),
-    ("gained as extra chaos damage", "GainAsChaos"),
     ("as extra damage of a random element", "GainAsRandom"),
-    ("converted to lightning", "ConvertToLightning"),
-    ("converted to lightning damage", "ConvertToLightning"),
-    ("converted to cold damage", "ConvertToCold"),
-    ("converted to fire damage", "ConvertToFire"),
-    ("converted to fire", "ConvertToFire"),
-    ("converted to chaos damage", "ConvertToChaos"),
-    ("added as energy shield", "GainAsEnergyShield"),
-    ("as extra maximum energy shield", "GainAsEnergyShield"),
     ("as extra maximum runic ward", "GainAsWard"),
-    ("converted to energy shield", "ConvertToEnergyShield"),
     ("as armour", "GainAsArmour"),
-    ("as extra armour", "GainAsArmour"),
-    ("as physical damage", "AsPhysical"),
-    ("as lightning damage", "AsLightning"),
-    ("as cold damage", "AsCold"),
-    ("as fire damage", "AsFire"),
-    ("as fire", "AsFire"),
-    ("as chaos damage", "AsChaos"),
-    ("leeched as life and mana", "Leech"),
-    ("leeched as life", "LifeLeech"),
-    ("is leeched as life", "LifeLeech"),
-    ("leeched as mana", "ManaLeech"),
-    ("is leeched as mana", "ManaLeech"),
-    ("leeched as energy shield", "EnergyShieldLeech"),
-    ("is leeched as energy shield", "EnergyShieldLeech"),
-];
-
-pub(super) static PENETRATION: &[(&str, &str)] = &[
-    ("lightning resistance", "LightningPenetration"),
-    ("cold resistance", "ColdPenetration"),
-    ("fire resistance", "FirePenetration"),
-    ("elemental resistance", "ElementalPenetration"),
-    ("elemental resistances", "ElementalPenetration"),
-    ("chaos resistance", "ChaosPenetration"),
 ];
 
 pub(super) static FLAG_TYPES: &[(&str, &str)] = &[

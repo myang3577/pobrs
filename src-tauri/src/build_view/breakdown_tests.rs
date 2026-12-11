@@ -204,10 +204,9 @@ fn dual_effect_part_state(
     gem["secondary_granted_effect_id"] = json!("FrozenSweep");
     let mut primary = skill("FrozenLegion", 100.0, None);
     primary["name"] = json!("Frozen Legion");
-    primary["part_count"] = json!(0);
     let mut secondary = skill("FrozenSweep", 200.0, None);
     secondary["name"] = json!("Frozen Sweep");
-    secondary["part_count"] = json!(2);
+    secondary["parts"] = json!(vec![json!({ "name": "", "flags": {} }); 2]);
 
     let xml = format!(
         r#"<PathOfBuilding><Build level="30" className="Marauder" mainSocketGroup="{main_socket_group}"/>
@@ -311,9 +310,9 @@ fn partial_target_clamps_stale_stored_indexes_while_explicit_overrides_stay_stri
     Ok(())
 }
 
-fn poe2_spell(id: &str, damage: f64, part_count: u32) -> serde_json::Value {
+fn poe2_spell(id: &str, damage: f64, part_count: usize) -> serde_json::Value {
     let mut entry = skill(id, damage, None);
-    entry["part_count"] = json!(part_count);
+    entry["parts"] = json!(vec![json!({ "name": "", "flags": {} }); part_count]);
     let data_mod = |key: &str| {
         json!({
             "mods": [{

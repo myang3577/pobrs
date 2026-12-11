@@ -1,5 +1,6 @@
 //! Deterministic synthetic `PoE` 2 builds for the calculation pipeline.
 
+mod active_skills;
 mod breakdown;
 #[path = "../common/mod.rs"]
 mod common;

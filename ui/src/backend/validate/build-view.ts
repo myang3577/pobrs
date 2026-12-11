@@ -37,6 +37,7 @@ import {
 import { parseFullDpsSkillRows, parseNonFiniteStats } from "./calcs/breakdown";
 import { parseTreeChoices, parseTreeFields } from "./tree";
 import { parseAllocationCounts } from "./tree/allocation-counts";
+import { parseGroupWeaponSets } from "./gems";
 import { parseItemView } from "./items";
 import { parseSidebarView } from "./calcs/sidebar";
 
@@ -183,6 +184,7 @@ function parseSkillGroupView(value: unknown, command: string, index: number): Sk
     spirit_reservation_active: expectNullableBoolean(obj, "spirit_reservation_active", command),
     spirit_reserved_flat: expectNullableNumber(obj, "spirit_reserved_flat", command),
     spirit_reserved_percent: expectNullableNumber(obj, "spirit_reserved_percent", command),
+    weapon_sets: parseGroupWeaponSets(obj["weapon_sets"], command),
   };
 }
 

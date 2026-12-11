@@ -105,6 +105,18 @@ pub(crate) fn eval_build_with_data(
     skill_block: &str,
     config_block: &str,
 ) -> Result<pob_poe2::calc::CalcOutput, String> {
+    eval_build_with_raised_minions(data, "", items, skill_block, config_block)
+}
+
+/// Evaluates a build with the child elements `raised` of `<Build>`, which name the spectres and
+/// the tamed beasts.
+pub(crate) fn eval_build_with_raised_minions(
+    data: &Value,
+    raised: &str,
+    items: &str,
+    skill_block: &str,
+    config_block: &str,
+) -> Result<pob_poe2::calc::CalcOutput, String> {
     let tree_json = r#"{"mastery_effects": {}, "game":"poe2","tree_version":"0_5","upstream_commit":"t","groups":[],"nodes":[{"mastery_effect_ids": [], "id":1,"name":"R","kind":"normal","stats":[],"in_edges":[],"out_edges":[],"grant_passive_points":0}],"classes":[{"id":7,"name":"Sorceress","start_node":1,"ascendancies":[],"base_str":7,"base_dex":7,"base_int":15}]}"#;
     let tree: pob_data_gen::tree::PassiveTreeData =
         serde_json::from_str(tree_json).map_err(|e| e.to_string())?;
@@ -115,7 +127,7 @@ pub(crate) fn eval_build_with_data(
         serde_json::from_value(pob_fixtures::complete_game_data(tables))
             .map_err(|e| e.to_string())?;
     let xml = format!(
-        "<PathOfBuilding2><Build level=\"1\" className=\"Sorceress\" mainSocketGroup=\"1\"/>\
+        "<PathOfBuilding2><Build level=\"1\" className=\"Sorceress\" mainSocketGroup=\"1\">{raised}</Build>\
          <Tree activeSpec=\"1\"><Spec classId=\"7\" nodes=\"\"/></Tree>{items}\
          <Skills>{skill_block}</Skills>\
          <Config activeConfigSet=\"1\"><ConfigSet id=\"1\">{config_block}</ConfigSet></Config>\
@@ -158,7 +170,7 @@ pub(crate) fn skill_with_stat_map(
     stat_map: &Value,
 ) -> Value {
     let empty: std::collections::BTreeMap<String, f64> = std::collections::BTreeMap::new();
-    json!({
+    pob_fixtures::complete_skill(json!({
         "quality_stats": [], "alt_quality_stats": [],
         "id": id, "name": id, "is_support": false, "cast_time": cast_time,
         "base_effectiveness": null, "incremental_effectiveness": null, "damage_effectiveness": null,
@@ -170,7 +182,7 @@ pub(crate) fn skill_with_stat_map(
             "constant_stats": constants, "stat_map": stat_map,
             "levels": [{ "level": 1, "actor_level": 1.0, "stat_interpolation": [], "values": [] }]
         }]
-    })
+    }))
 }
 
 pub(crate) fn skill_def(

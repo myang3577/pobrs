@@ -5,6 +5,7 @@ use serde_json::json;
 use crate::{Gear, Node, Spec, TestResult, aura_gem, base_json, constants, data, item, run};
 
 use crate::calc::fixtures::{START_NODE, eval_main, make_spell_skill, rusted_sword};
+use crate::calc::skill_fixtures::add_skill_types;
 
 #[test]
 fn attack_skill_speed_crit_and_damage() -> TestResult {
@@ -410,9 +411,7 @@ fn fire_hit_with(
         .find(|skill| skill.id == "FireHit")
         .ok_or("missing skill")?;
     skill.base_mods = serde_json::from_value(base_mods.clone())?;
-    skill
-        .skill_types
-        .extend(types.iter().map(|t| (*t).to_owned()));
+    add_skill_types(skill, types);
     eval_main(
         &bundle,
         &constants()?,

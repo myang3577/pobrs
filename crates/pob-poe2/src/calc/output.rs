@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 
 use pob_core::mod_db::ModQueryResult;
-use pob_core::{FullDpsSkillRow, SkillState};
+use pob_core::{FullDpsSkillRow, MINION_STAT_PREFIX, SkillState};
 
 use serde::{Deserialize, Serialize};
 
@@ -74,6 +74,26 @@ impl CalcOutput {
     /// can take.
     pub fn set_unbounded(&mut self, name: &str, value: f64) {
         pob_core::set_unbounded_stat(&mut self.numbers, name, value);
+    }
+
+    /// Adds the stats of the minion of the main skill, with the prefix of minion stats.
+    pub fn add_minion(&mut self, minion: &Self) {
+        let key = |name: &String| format!("{MINION_STAT_PREFIX}{name}");
+        self.minion_skill.clone_from(&minion.skill);
+        self.numbers.extend(
+            minion
+                .numbers
+                .iter()
+                .map(|(name, value)| (key(name), *value)),
+        );
+        self.flags
+            .extend(minion.flags.iter().map(|(name, value)| (key(name), *value)));
+        self.strings.extend(
+            minion
+                .strings
+                .iter()
+                .map(|(name, value)| (key(name), value.clone())),
+        );
     }
 
     /// Sets a boolean stat.

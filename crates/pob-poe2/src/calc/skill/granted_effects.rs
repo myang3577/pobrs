@@ -1,0 +1,149 @@
+//! The effects that a gem grants, and the active skills of a socket group.
+
+use pob_core::build_xml::GemSpec;
+use pob_data_gen::game_data::{GameDataBundle, GemDef, SideBar, SkillDef};
+
+use super::{MainSkill, gem_def, gem_skill, link_supports};
+
+/// The gem definition that lists the effects of `gem`. A gem instance without a gem id, such as
+/// one that an item grants, has the definition that grants its skill.
+fn granting_def<'a>(
+    data: &'a GameDataBundle,
+    gem: &GemSpec,
+    primary: &SkillDef,
+) -> Option<&'a GemDef> {
+    gem_def(data, gem)
+        .filter(|def| def.granted_effect_id == primary.id)
+        .or_else(|| {
+            data.gems
+                .iter()
+                .find(|def| def.granted_effect_id == primary.id)
+        })
+}
+
+/// The effects of a gem definition in display order (`Data.lua:1040-1094`).
+fn display_order<'a>(
+    data: &'a GameDataBundle,
+    primary: &'a SkillDef,
+    def: Option<&GemDef>,
+) -> Vec<&'a SkillDef> {
+    let mut effects = vec![primary];
+    let Some(def) = def else {
+        return effects;
+    };
+    let additional = &def.additional_granted_effect_ids;
+    effects.extend(additional.iter().filter_map(|id| data.skill_by_id(id)));
+    let first: Vec<&SkillDef> = def
+        .granted_effect_display_order
+        .iter()
+        .filter_map(|index| effects.get(*index).copied())
+        .collect();
+    effects.retain(|effect| !first.iter().any(|other| std::ptr::eq(*other, *effect)));
+    first.into_iter().chain(effects).collect()
+}
+
+/// The effects that `gem` grants, in display order.
+pub(in crate::calc) fn gem_effects<'a>(
+    data: &'a GameDataBundle,
+    gem: &GemSpec,
+) -> Vec<&'a SkillDef> {
+    gem_skill(data, gem).map_or_else(Vec::new, |primary| {
+        display_order(data, primary, granting_def(data, gem, primary))
+    })
+}
+
+/// The effect that sets which supports change the level and quality of `gem`: the first one that
+/// it grants (`getSourceGemPropertyInfo`).
+pub(super) fn first_granted_effect<'a>(
+    data: &'a GameDataBundle,
+    gem: Option<&GemSpec>,
+    skill: &'a SkillDef,
+) -> &'a SkillDef {
+    let effects = gem.map_or_else(Vec::new, |gem| gem_effects(data, gem));
+    let first = effects.first().copied().filter(|first| !first.is_support);
+    first
+        .filter(|_| effects.iter().any(|effect| effect.id == skill.id))
+        .unwrap_or(skill)
+}
+
+/// The effects that `gem` grants, each with whether it is enabled. The `enableGlobal<index>`
+/// toggle only gates effects with a global effect (`CalcSetup.lua:2321`), and only the first two
+/// effects have one.
+fn granted_effects<'a>(data: &'a GameDataBundle, gem: &GemSpec) -> Vec<(&'a SkillDef, bool)> {
+    gem_effects(data, gem)
+        .into_iter()
+        .enumerate()
+        .map(|(index, effect)| {
+            let toggle = match index {
+                0 => gem.enable_global1,
+                1 => gem.enable_global2,
+                _ => false,
+            };
+            (effect, toggle || !has_global_effect(effect))
+        })
+        .collect()
+}
+
+/// The active skills that the enabled gems of a socket group grant, with the index of the gem:
+/// the skill of each gem, its additional skills, and the skills that support gems grant.
+pub(super) fn active_skills<'a>(
+    gems: &'a [GemSpec],
+    data: &'a GameDataBundle,
+) -> impl Iterator<Item = (usize, MainSkill<'a>)> {
+    gems.iter()
+        .enumerate()
+        .filter(|(_, gem)| gem.enabled)
+        .flat_map(move |(index, gem)| {
+            let granted_by_support = gem_skill(data, gem).is_some_and(|skill| skill.is_support);
+            granted_effects(data, gem)
+                .into_iter()
+                .filter(|(effect, enabled)| {
+                    *enabled && !effect.is_support && effect.side_bar == SideBar::Show
+                })
+                .map(move |(skill, _)| {
+                    let main = MainSkill {
+                        skill,
+                        gem: Some(gem),
+                        default_level: 1,
+                        group_gems: gems,
+                        minion: None,
+                        granted_by_support,
+                    };
+                    (index, main)
+                })
+        })
+}
+
+/// The skill whose level a skill that a support gem grants inherits: the first skill of the socket
+/// group that the support gem supports (`CalcActiveSkill.lua:439-460`).
+pub(in crate::calc) fn supported_skill<'a>(
+    granted: &MainSkill<'a>,
+    data: &'a GameDataBundle,
+) -> Option<MainSkill<'a>> {
+    let support_gem = granted.gem.filter(|_| granted.granted_by_support)?;
+    active_skills(granted.group_gems, data)
+        .map(|(_, main)| main)
+        .filter(|main| !main.granted_by_support)
+        .find(|main| {
+            let mut types = main.skill.skill_types.iter().cloned().collect();
+            link_supports(main.group_gems, data, main.skill, &mut types)
+                .iter()
+                .any(|(_, gem)| std::ptr::eq(*gem, support_gem))
+        })
+}
+
+/// Upstream `hasGlobalEffect` (`Data.lua:72-82`): a base modifier or a skill stat map entry of
+/// the effect has a `GlobalEffect` tag.
+fn has_global_effect(effect: &SkillDef) -> bool {
+    effect.stat_sets.iter().any(|set| {
+        set.base_mods
+            .iter()
+            .chain(set.stat_map.values().flat_map(|mapping| {
+                mapping
+                    .mods
+                    .iter()
+                    .chain(mapping.groups.iter().flat_map(|group| &group.mods))
+            }))
+            .any(|template| template.tags.iter().any(|t| t.tag_type == "GlobalEffect"))
+    })
+}

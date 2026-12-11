@@ -6,7 +6,7 @@ use std::sync::Arc;
 use pob_app::{
     AllocationCounts, AppError, FullDpsSkillRow, GameBundle, PassiveTreeAnnotations, SidebarView,
     UnifiedCalcOutput, active_spec, passive_tree_annotations, sidebar_view,
-    supported_breakdown_stats,
+    skill_group_weapon_sets, supported_breakdown_stats,
 };
 use pob_core::Game;
 use pob_core::build_xml::{BuildDocument, TreeSpec};
@@ -245,6 +245,10 @@ pub(crate) fn build_view(
                 out.full_dps_skills,
             )
         });
+    let weapon_sets = bundle
+        .map(|bundle| skill_group_weapon_sets(doc, bundle))
+        .transpose()?
+        .flatten();
     Ok(BuildView {
         game: doc.game,
         class_name: doc.meta.class_name.clone(),
@@ -281,7 +285,7 @@ pub(crate) fn build_view(
             .collect(),
         full_dps_skills,
         sidebar,
-        skills: skills_view(doc, data, group_spirit.as_deref()),
+        skills: skills_view(doc, data, group_spirit.as_deref(), weapon_sets.as_deref()),
         items: items_view(doc, &item_metas),
         all_items: all_items(doc, &item_metas),
         config: config_view(doc),
