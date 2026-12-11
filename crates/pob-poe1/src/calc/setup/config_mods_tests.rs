@@ -3,17 +3,16 @@
 use pob_core::build_xml::BuildDocument;
 use pob_core::mod_db::{EvalConfig, ModStore};
 
-use super::build_env;
 use super::test_env::empty_inputs;
 
 /// Whether `flag` is set on the player after setup of a build with config `inputs`.
 fn player_flag(inputs: &str, flag: &str) -> Result<bool, Box<dyn std::error::Error>> {
-    let (_, tree, data) = empty_inputs()?;
-    let doc = BuildDocument::parse(&format!(
+    let mut empty = empty_inputs()?;
+    empty.doc = BuildDocument::parse(&format!(
         "<PathOfBuilding><Build className=\"Marauder\"/><Tree><Spec nodes=\"1\"/></Tree>\
          <Config>{inputs}</Config></PathOfBuilding>"
     ))?;
-    let env = build_env(&doc, &tree, &data, None)?;
+    let env = empty.env()?;
     Ok(env.db.flag(&[flag], &EvalConfig::default()))
 }
 

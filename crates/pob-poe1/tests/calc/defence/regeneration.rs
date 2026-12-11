@@ -2,7 +2,7 @@
 
 use serde_json::{Value, json};
 
-use crate::{Gear, Node, START, Spec, TestResult, data, item, run, run_with_constants};
+use crate::{Gear, Node, START, Spec, TestResult, data, item, run};
 
 use crate::calc::fixtures::{
     ENERGY_SHIELD, START_NODE, assert_close, assert_ratio, run_with_mods, with_mods,
@@ -25,7 +25,7 @@ fn energy_shield_recovery_cap_is_clamped_by_energy_shield() -> TestResult {
             "+200 to maximum Energy Shield",
         ],
     );
-    let out = run_with_constants(
+    let out = run(
         &Spec {
             gear: &gear,
             nodes: &[2],
@@ -46,7 +46,7 @@ fn energy_shield_recovery_cap_is_clamped_by_energy_shield() -> TestResult {
             "+200 to maximum Energy Shield",
         ],
     );
-    let capped = run_with_constants(
+    let capped = run(
         &Spec {
             gear: &gear,
             nodes: &[3],
@@ -73,7 +73,7 @@ fn pious_path_skips_transfer_when_source_recovery_rate_is_zero() -> TestResult {
         ],
     );
     // Verify finite ES recoup output when source life recovery rate is 0.
-    let out = run_with_constants(
+    let out = run(
         &Spec {
             nodes: &[2],
             config: &[
@@ -257,7 +257,7 @@ fn eval_node_with_config(
     node: Node,
     config: &[&str],
 ) -> Result<pob_poe1::calc::Poe1CalcOutput, Box<dyn std::error::Error>> {
-    run_with_constants(
+    run(
         &Spec {
             nodes: &[node.0],
             config,

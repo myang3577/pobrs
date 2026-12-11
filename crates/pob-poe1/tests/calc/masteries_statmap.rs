@@ -4,14 +4,12 @@
 use pob_core::build_xml::NodeOverride;
 use pob_data_gen::constants::SkillStatMapping;
 use pob_data_gen::game_data::QualityStatDef;
-use pob_poe1::calc::calculate_build_with_constants;
+use pob_poe1::calc::calculate_build;
 use serde_json::json;
 
-use crate::{
-    Gear, Node, Spec, TestResult, build_xml, constants, data, item, run, run_with_constants, tree,
-};
+use crate::{Gear, Node, Spec, TestResult, build_xml, constants, data, item, run, tree};
 
-use crate::calc::fixtures::START_NODE;
+use crate::calc::fixtures::{START_NODE, eval_bundle};
 
 fn stat_mapping(
     name: &str,
@@ -56,8 +54,8 @@ fn allocated_mastery_effects_apply_and_unallocated_do_not() -> TestResult {
     active_doc.specs[0].mastery_effects = vec![(10, 101)];
     let mut unalloc_doc = build_xml(&Spec::default())?;
     unalloc_doc.specs[0].mastery_effects = vec![(10, 102)];
-    let out_active = calculate_build_with_constants(&active_doc, &tree_data, &data()?, None)?;
-    let out_unalloc = calculate_build_with_constants(&unalloc_doc, &tree_data, &data()?, None)?;
+    let out_active = calculate_build(&active_doc, &tree_data, &data()?, &constants()?)?;
+    let out_unalloc = calculate_build(&unalloc_doc, &tree_data, &data()?, &constants()?)?;
     assert_eq!(out_active.stat("Life"), plain.stat("Life") + 50.0);
     assert_eq!(out_unalloc.stat("Mana"), plain.stat("Mana"));
     Ok(())
@@ -95,7 +93,7 @@ fn overridden_mastery_nodes_drop_their_selected_effect() -> TestResult {
         active_effect_image: None,
         lines: vec!["+7 to maximum Mana".to_owned()],
     }];
-    let out = calculate_build_with_constants(&doc, &tree_data, &data()?, None)?;
+    let out = calculate_build(&doc, &tree_data, &data()?, &constants()?)?;
     assert_eq!(out.stat("Life"), plain.stat("Life"));
     assert!(out.stat("Mana") > plain.stat("Mana"));
     Ok(())
@@ -128,7 +126,7 @@ fn a_runegraft_on_a_mastery_counts_as_its_own_mastery_type() -> TestResult {
         active_effect_image: None,
         lines: vec!["Buffs on you expire 30% slower".to_owned()],
     }];
-    let out = calculate_build_with_constants(&doc, &tree_data, &data()?, None)?;
+    let out = calculate_build(&doc, &tree_data, &data()?, &constants()?)?;
     // `Life Mastery` and `Runegraft Mastery` are two types.
     assert_eq!(out.stat("Mana"), plain.stat("Mana") + 20.0);
     Ok(())
@@ -176,11 +174,11 @@ fn per_skill_stat_map_overrides_global_and_drives_buffs_and_supports() -> TestRe
         groups: r#"<Skill enabled="true" slot=""><Gem nameSpec="Determination" skillId="Determination" level="1" quality="0" enabled="true" count="1"/></Skill>"#,
         ..Spec::default()
     };
-    let out = calculate_build_with_constants(
+    let out = calculate_build(
         &build_xml(&spec)?,
         &tree(&[START_NODE])?,
         &bundle,
-        Some(&constants()?),
+        &constants()?,
     )?;
     assert_eq!(out.stat("Armour"), 100.0);
     // 16 base physical hit * 1.50 (overridden Brutality) = 24.
@@ -205,8 +203,7 @@ fn gem_quality_stats_truncate_toward_zero_and_scale_skill() -> TestResult {
         groups: r#"<Skill enabled="true" slot=""><Gem nameSpec="Determination" skillId="Determination" level="1" quality="21" enabled="true" count="1"/></Skill>"#,
         ..Spec::default()
     };
-    let out =
-        calculate_build_with_constants(&build_xml(&spec)?, &tree(&[START_NODE])?, &bundle, None)?;
+    let out = eval_bundle(&spec, &[START_NODE], &bundle)?;
     // 100 base + trunc(1.5 * 21) = 100 + 31 = 131 Armour.
     assert_eq!(out.stat("Armour"), 131.0);
     Ok(())
@@ -235,7 +232,7 @@ fn overwhelm_negative_evasion_aura_dedup_and_flask_scaling() -> TestResult {
         slot: "Body Armour",
         text: item("Plate Vest", &[]),
     }];
-    let evade_out = run_with_constants(
+    let evade_out = run(
         &Spec {
             gear: &gear,
             config: &[r#"<Input name="customMods" string="200% reduced Evasion Rating"/>"#],
@@ -246,7 +243,7 @@ fn overwhelm_negative_evasion_aura_dedup_and_flask_scaling() -> TestResult {
     assert!(!evade_out.stat("MeleeEvadeChance").is_nan());
     assert!(!evade_out.stat("ProjectileEvadeChance").is_nan());
 
-    let plain_pdr = run_with_constants(
+    let plain_pdr = run(
         &Spec {
             gear: &gear,
             ..Spec::default()
@@ -254,7 +251,7 @@ fn overwhelm_negative_evasion_aura_dedup_and_flask_scaling() -> TestResult {
         &[START_NODE],
     )?
     .stat("PhysicalDamageReduction");
-    let overwhelm_pdr = run_with_constants(
+    let overwhelm_pdr = run(
         &Spec {
             gear: &gear,
             config: &[r#"<Input name="enemyPhysicalOverwhelm" number="5"/>"#],
@@ -277,7 +274,7 @@ fn overwhelm_negative_evasion_aura_dedup_and_flask_scaling() -> TestResult {
         groups: r#"<Skill enabled="true" slot=""><Gem nameSpec="Determination" skillId="Determination" level="1" quality="0" enabled="true" count="1"/><Gem nameSpec="Determination" skillId="Determination" level="2" quality="0" enabled="true" count="1"/></Skill>"#,
         ..Spec::default()
     };
-    let out = run_with_constants(&dup_auras, &[START_NODE, skill_aura])?;
+    let out = run(&dup_auras, &[START_NODE, skill_aura])?;
     // Level 2 Determination (120) wins over level 1 (100); 120 * 1.5 = 180 (not 150 + 180).
     assert_eq!(out.stat("Armour"), 180.0);
 
@@ -358,7 +355,7 @@ fn chieftain_res_conversion_and_melding_and_adorned() -> TestResult {
         ],
         ..Spec::default()
     };
-    let out = calculate_build_with_constants(&build_xml(&spec)?, &tree_data, &data()?, None)?;
+    let out = calculate_build(&build_xml(&spec)?, &tree_data, &data()?, &constants()?)?;
     // Base -60 + 50% of +100 FireRes = -10 Cold/Lightning Res.
     assert_eq!(out.stat("ColdResist"), -10.0);
     assert_eq!(out.stat("LightningResist"), -10.0);
@@ -384,10 +381,11 @@ fn mom_total_pool_applies_to_life_before_adding_energy_shield() -> TestResult {
         ],
     );
     let config = [
+        r#"<Input name="enemyPhysicalDamage" number="0"/>"#,
         r#"<Input name="enemyFireDamage" number="100"/>"#,
         r#"<Input name="enemyCritChance" number="0"/>"#,
     ];
-    let out = run_with_constants(
+    let out = run(
         &Spec {
             nodes: &[40],
             config: &config,
@@ -424,7 +422,7 @@ fn zero_accuracy_against_zero_evasion_does_not_nan() -> TestResult {
         "normal",
         &["100% less Accuracy Rating"],
     );
-    let out = run_with_constants(
+    let out = run(
         &Spec {
             gear: &gear,
             skill: true,
@@ -470,7 +468,7 @@ fn weapon_speed(slots: &[(&'static str, &[&str])]) -> Result<f64, Box<dyn std::e
         skill: true,
         ..Spec::default()
     };
-    Ok(run_with_constants(&spec, &[START_NODE])?.stat("Speed"))
+    Ok(run(&spec, &[START_NODE])?.stat("Speed"))
 }
 
 #[test]

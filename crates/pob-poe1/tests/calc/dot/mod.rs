@@ -1,6 +1,6 @@
 //! Damage over time: skill dot scaling, flags, and shared dot fixtures.
 
-use pob_data_gen::constants::GameConstantsBundle;
+use pob_data_gen::constants::Poe1Constants;
 use pob_data_gen::game_data::GameDataBundle;
 use serde_json::json;
 
@@ -13,7 +13,7 @@ use crate::{Gear, Node, START, Spec, TestResult, aura_gem, constants, data, item
 
 pub(in crate::calc) fn add_dot_spell(
     bundle: &mut GameDataBundle,
-    consts: &mut GameConstantsBundle,
+    consts: &mut Poe1Constants,
     id: &str,
     types: &[&str],
     stat_key: &str,
@@ -73,7 +73,7 @@ pub(in crate::calc) fn dot_group(slot: &str, count: u32) -> String {
 }
 
 pub(in crate::calc) fn dot_bundle()
--> Result<(GameDataBundle, GameConstantsBundle), Box<dyn std::error::Error>> {
+-> Result<(GameDataBundle, Poe1Constants), Box<dyn std::error::Error>> {
     let mut bundle = data()?;
     let mut consts = constants()?;
     consts.skill_stat_map.insert(

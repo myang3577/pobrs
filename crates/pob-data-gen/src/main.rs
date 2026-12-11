@@ -1,5 +1,6 @@
 //! Command-line entry point for `pob-data-gen`.
 
+use std::collections::BTreeMap;
 use std::env;
 use std::fs;
 use std::io::{self, Write};
@@ -9,7 +10,7 @@ use std::process::ExitCode;
 use pob_core::Game;
 use pob_data_gen::assets::export::{replace_file_atomic, summarize_manifest};
 use pob_data_gen::assets::{ExportAssetsConfig, GameAssetManifest, export_assets};
-use pob_data_gen::constants::GameConstantsBundle;
+use pob_data_gen::constants::{GameConstants, SkillStatMapping};
 use pob_data_gen::game_data::{BaseItemDef, GameDataBundle, parse_mod_runes, parse_uniques_dir};
 use pob_data_gen::tree::{NodeKind, PassiveTreeData};
 use serde_json::json;
@@ -118,8 +119,25 @@ fn inspect_game_data(path: &Path, out: &mut impl Write) -> Result<(), String> {
     write_json(&summary, out)
 }
 
+/// The parts of a constants file that the summary counts.
+#[derive(serde::Deserialize)]
+struct ConstantsSummary {
+    game: Game,
+    upstream_commit: String,
+    character_constants: BTreeMap<String, f64>,
+    game_constants: BTreeMap<String, f64>,
+    monster_constants: BTreeMap<String, f64>,
+    monster_tables: BTreeMap<String, Vec<f64>>,
+    skill_stat_map: BTreeMap<String, SkillStatMapping>,
+}
+
+/// Validates a constants file and writes its summary.
 fn inspect_constants(path: &Path, out: &mut impl Write) -> Result<(), String> {
-    let data = GameConstantsBundle::from_path(path)?;
+    let bytes =
+        fs::read(path).map_err(|err| format!("failed to read {}: {err}", path.display()))?;
+    let data: ConstantsSummary = serde_json::from_slice(&bytes)
+        .map_err(|err| format!("invalid constants in {}: {err}", path.display()))?;
+    GameConstants::from_path(data.game, path)?;
     let mods: usize = data.skill_stat_map.values().map(|m| m.mods.len()).sum();
     let group_mods: usize = data
         .skill_stat_map
@@ -127,10 +145,10 @@ fn inspect_constants(path: &Path, out: &mut impl Write) -> Result<(), String> {
         .flat_map(|m| &m.groups)
         .map(|g| g.mods.len())
         .sum();
-    let tables: serde_json::Map<String, serde_json::Value> = data
+    let tables: BTreeMap<&String, usize> = data
         .monster_tables
         .iter()
-        .map(|(name, values)| (name.clone(), json!(values.len())))
+        .map(|(name, values)| (name, values.len()))
         .collect();
     let summary = json!({
         "game": data.game,

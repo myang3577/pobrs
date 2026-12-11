@@ -1,7 +1,7 @@
 //! Named buffs, reservation efficiency, and global-effect stat maps.
 
 use pob_data_gen::game_data::QualityStatDef;
-use pob_poe1::calc::calculate_build_with_constants;
+use pob_poe1::calc::calculate_build;
 use serde_json::{Value, json};
 
 use crate::{Node, Spec, TestResult, build_xml, data, run, tree};
@@ -79,7 +79,6 @@ fn active_non_global_stat_map_and_support_global_effect() -> TestResult {
             <Gem nameSpec="Determination" skillId="Determination" level="1" quality="20" enabled="true" count="1"/>
         </Skill>"#,
         &bundle,
-        true,
     )?;
     assert_eq!(out.stat("Armour"), 150.0);
     assert!((out.stat("Speed") - 1.2).abs() < 1e-6);
@@ -125,7 +124,7 @@ fn named_buffs_onslaught_flag_and_arcane_surge_damage() -> TestResult {
         </Skill>"#,
         ..Spec::default()
     };
-    let out = eval_bundle(&spec, &[START_NODE, arcane_blessing], &bundle, false)?;
+    let out = eval_bundle(&spec, &[START_NODE, arcane_blessing], &bundle)?;
     assert!((out.stat("MovementSpeedMod") - 1.2).abs() < 1e-6);
     assert!((out.stat("Speed") - 1.58).abs() < 1e-6);
     assert!((out.stat("FireHitAverage") - 138.0).abs() < 1e-6);
@@ -175,7 +174,7 @@ fn buff_not_player_skill_does_not_buff_the_player() -> TestResult {
         let groups = r#"<Skill enabled="true" mainActiveSkill="1" slot="">
             <Gem nameSpec="MinionOnlyBuff" skillId="MinionOnlyBuff" level="1" quality="0" enabled="true" count="1"/>
         </Skill>"#;
-        let out = eval_groups(groups, &bundle, true)?;
+        let out = eval_groups(groups, &bundle)?;
         Ok(out.stat("Armour"))
     };
     // `buffNotPlayer` on the active skill keeps its own buff off the player.
@@ -202,7 +201,7 @@ fn armour_with_buff_not_player_skill(
         ..Spec::default()
     };
     let notable = Node(2, "Mistress of Sacrifice", "notable", node_stats);
-    let out = eval_bundle(&spec, &[START_NODE, notable], &bundle, true)?;
+    let out = eval_bundle(&spec, &[START_NODE, notable], &bundle)?;
     Ok(out.stat("Armour"))
 }
 
@@ -253,8 +252,12 @@ fn inactive_weapon_swap_socket_groups_are_excluded() -> TestResult {
         ..Spec::default()
     })?;
     swap_doc.item_sets[0].use_second_weapon_set = true;
-    let swap_out =
-        calculate_build_with_constants(&swap_doc, &tree(&[START_NODE])?, &data()?, None)?;
+    let swap_out = calculate_build(
+        &swap_doc,
+        &tree(&[START_NODE])?,
+        &data()?,
+        &crate::constants()?,
+    )?;
     assert_eq!(swap_out.stat("Armour"), 120.0);
     Ok(())
 }
@@ -354,7 +357,7 @@ fn nightblade_and_skill_effects_add_to_elusive_effect() -> TestResult {
                 "Skills Supported by Nightblade have 100% increased Effect of Elusive",
             ],
         );
-        eval_bundle(&spec, &[START_NODE, node], &bundle, false)
+        eval_bundle(&spec, &[START_NODE, node], &bundle)
     };
     let gem = |id: &str| {
         format!(

@@ -8,7 +8,7 @@ use std::collections::BTreeMap;
 use std::rc::Rc;
 
 use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModFlags, ModStore, ModTag, ModType, StoreState};
-use pob_data_gen::constants::GameConstantsBundle;
+use pob_data_gen::constants::{Poe1Constants, Poe1MonsterConstants};
 use pob_data_gen::game_data::MinionDef;
 
 use super::super::ailments::AilmentSummary;
@@ -77,7 +77,7 @@ pub(in super::super) fn calculate(
 ) -> Option<(f64, AilmentSummary)> {
     let minion_id = summon.skill.minion_list.first()?;
     let minion = env.data.minions.get(minion_id).filter(|m| !m.hostile)?;
-    let constants = env.constants?;
+    let constants = env.constants;
     let skill_def = minion
         .skill_list
         .first()
@@ -121,7 +121,7 @@ fn init_minion_db(
     env: &Env<'_>,
     minion: &MinionDef,
     level: u32,
-    constants: &GameConstantsBundle,
+    constants: &Poe1Constants,
 ) {
     db.state.set_multiplier("Level", f64::from(level));
     // Calculations run in buffed, combat, and effective mode (`CalcSetup.lua:131-133`).
@@ -144,15 +144,15 @@ fn init_minion_db(
                 .with_tag(ModTag::condition(var)),
         );
     }
-    let table = |name: &str| constants.monster_stat_at_level(name, level).unwrap_or(0.0);
-    let life = (table("monsterAllyLifeTable") * minion.life).floor();
+    let tables = &constants.monster_tables;
+    let life = (tables.ally_life.at_level(level) * minion.life).floor();
     add(db, "Life", ModType::Base, life, None);
-    let armour = round(table("monsterArmourTable") * minion.armour.unwrap_or(1.0));
+    let armour = round(tables.armour.at_level(level) * minion.armour.unwrap_or(1.0));
     add(db, "Armour", ModType::Base, armour, None);
-    let evasion = round(table("monsterEvasionTable") * minion.evasion.unwrap_or(1.0));
+    let evasion = round(tables.evasion.at_level(level) * minion.evasion.unwrap_or(1.0));
     add(db, "Evasion", ModType::Base, evasion, None);
     add_accuracy(db, env);
-    add_monster_constants(db, constants);
+    add_monster_constants(db, &constants.monster);
     for (name, value) in [
         ("FireResist", minion.fire_resist),
         ("ColdResist", minion.cold_resist),
@@ -233,21 +233,14 @@ fn apply_minion_attributes(db: &mut ModDB<'_>) {
 }
 
 /// Monster constant modifiers of player minions (`CalcPerform.lua:1219-1233`).
-fn add_monster_constants(db: &mut ModDB<'_>, constants: &GameConstantsBundle) {
-    let monster = |name: &str| {
-        constants
-            .monster_constants
-            .get(name)
-            .copied()
-            .unwrap_or(0.0)
-    };
-    let crit_multi = monster("base_critical_strike_multiplier") - 100.0;
+fn add_monster_constants(db: &mut ModDB<'_>, monster: &Poe1MonsterConstants) {
+    let crit_multi = monster.base_critical_strike_multiplier - 100.0;
     add(db, "CritMultiplier", ModType::Base, crit_multi, None);
-    let crit_dot = monster("critical_ailment_dot_multiplier_+");
+    let crit_dot = monster.critical_ailment_dot_multiplier;
     let on_crit = Some(ModTag::condition("CriticalStrike"));
     add(db, "DotMultiplier", ModType::Base, crit_dot, on_crit);
     let per = |var: &str| Some(ModTag::multiplier(var));
-    let power_crit = monster("critical_strike_chance_+%_per_power_charge");
+    let power_crit = monster.critical_strike_chance_per_power_charge;
     add(
         db,
         "CritChance",
@@ -255,18 +248,21 @@ fn add_monster_constants(db: &mut ModDB<'_>, constants: &GameConstantsBundle) {
         power_crit,
         per("PowerCharge"),
     );
-    for (flags, name) in [
-        (ModFlags::ATTACK, "base_attack_speed_+%_per_frenzy_charge"),
-        (ModFlags::CAST, "base_cast_speed_+%_per_frenzy_charge"),
+    for (flags, speed) in [
+        (
+            ModFlags::ATTACK,
+            monster.base_attack_speed_per_frenzy_charge,
+        ),
+        (ModFlags::CAST, monster.base_cast_speed_per_frenzy_charge),
     ] {
         db.add_mod(
-            Mod::number("Speed", ModType::Inc, monster(name))
+            Mod::number("Speed", ModType::Inc, speed)
                 .with_source(SOURCE)
                 .with_flags(flags)
                 .with_tag(ModTag::multiplier("FrenzyCharge")),
         );
     }
-    let frenzy_more = monster("object_inherent_damage_+%_final_per_frenzy_charge");
+    let frenzy_more = monster.damage_final_per_frenzy_charge;
     add(
         db,
         "Damage",
@@ -274,26 +270,20 @@ fn add_monster_constants(db: &mut ModDB<'_>, constants: &GameConstantsBundle) {
         frenzy_more,
         per("FrenzyCharge"),
     );
-    for (name, key) in [
+    for (name, reduction) in [
         (
             "PhysicalDamageReduction",
-            "physical_damage_reduction_%_per_endurance_charge",
+            monster.physical_damage_reduction_per_endurance_charge,
         ),
         (
             "ElementalDamageReduction",
-            "elemental_damage_reduction_%_per_endurance_charge_if_player_minion",
+            monster.elemental_damage_reduction_per_endurance_charge,
         ),
     ] {
-        add(
-            db,
-            name,
-            ModType::Base,
-            monster(key),
-            per("EnduranceCharge"),
-        );
+        add(db, name, ModType::Base, reduction, per("EnduranceCharge"));
     }
     add(db, "ProjectileCount", ModType::Base, 1.0, None);
-    let fortification = monster("base_max_fortification");
+    let fortification = monster.base_max_fortification;
     add(
         db,
         "MaximumFortification",
@@ -407,11 +397,9 @@ fn minion_weapon(
     db: &ModDB<'_>,
     minion: &MinionDef,
     level: u32,
-    constants: &GameConstantsBundle,
+    constants: &Poe1Constants,
 ) -> WeaponData {
-    let table = constants
-        .monster_stat_at_level("monsterAllyDamageTable", level)
-        .unwrap_or(0.0);
+    let table = constants.monster_tables.ally_damage.at_level(level);
     let mut damage = table * minion.damage;
     if !minion.base_damage_ignores_attack_speed {
         damage *= minion.attack_time;

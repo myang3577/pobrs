@@ -75,10 +75,11 @@ mod calc {
 use std::fmt::Write;
 
 use pob_core::build_xml::BuildDocument;
-use pob_data_gen::constants::GameConstantsBundle;
+use pob_core::mod_db::ModType;
+use pob_data_gen::constants::{HighPrecisionMod, Poe1Constants};
 use pob_data_gen::game_data::GameDataBundle;
 use pob_data_gen::tree::PassiveTreeData;
-use pob_poe1::calc::{Poe1CalcOutput, calculate_build_with_constants};
+use pob_poe1::calc::{Poe1CalcOutput, calculate_build};
 use serde_json::{Value, json};
 
 /// Result type of the tests.
@@ -197,17 +198,10 @@ fn stat_map(name: &str, mod_type: &str, value: &Value) -> Value {
     json!({"skill_flag": null, "base": null, "value": null, "mult": null, "div": null, "groups": [], "mods": [entry]})
 }
 
-/// Game constants with the aura effect stat map and flat monster tables.
-fn constants() -> Result<GameConstantsBundle, serde_json::Error> {
-    let table = |value: f64| vec![value; 100];
-    serde_json::from_value(json!({
-        "game": "poe1", "upstream_commit": "test", "character_constants": {},
-        "game_constants": {}, "monster_constants": {},
-        "monster_tables": {"monsterDamageTable": table(100.0), "monsterAccuracyTable": table(10.0)},
-        "misc_constants": {"MaxEnemyLevel": 85, "BlockChanceCap": 90, "ResistFloor": -200},
-        "high_precision_mods": [{"name": "CritChance", "mod_type": "MORE", "precision": 2},
-                                {"name": "ColdResist", "mod_type": "BASE", "precision": 2},
-                                {"name": "LifeRegenPercent", "mod_type": "BASE", "precision": 2}],
+/// Game constants with the stat map of the test skills and flat monster tables.
+fn constants() -> Result<Poe1Constants, serde_json::Error> {
+    let mut constants = pob_fixtures::poe1_constants_with(json!({
+        "monster_tables": {"monsterDamageTable": [100.0], "monsterAccuracyTable": [10.0]},
         "skill_stat_map": {
             "support_more_damage": stat_map("Damage", "MORE", &json!(null)),
             "attack_minimum_added_fire_damage": stat_map("FireMin", "BASE", &json!(null)),
@@ -217,7 +211,15 @@ fn constants() -> Result<GameConstantsBundle, serde_json::Error> {
                       "keyword_flags": 0, "tags": []}],
             "groups": [], "div": null, "mult": null, "value": null, "base": null,
             "skill_flag": null}},
-    }))
+    }))?;
+    for (name, mod_type) in [("CritChance", ModType::More), ("ColdResist", ModType::Base)] {
+        constants.high_precision_mods.push(HighPrecisionMod {
+            name: name.to_owned(),
+            mod_type,
+            precision: 2,
+        });
+    }
+    Ok(constants)
 }
 
 /// A support gem for attack skills with one stat.
@@ -367,7 +369,10 @@ fn build_xml(spec: &Spec<'_>) -> Result<BuildDocument, Box<dyn std::error::Error
             gear.slot
         )?;
     }
-    let inputs = spec.config.join("");
+    let mut inputs = spec.config.join("");
+    if !inputs.contains("enemyIsBoss") {
+        inputs.push_str("<Input name=\"enemyIsBoss\" string=\"None\"/>");
+    }
     let cleave = if spec.skill {
         "<Skill enabled=\"true\" mainActiveSkill=\"1\" slot=\"Weapon 1\"><Gem nameSpec=\"TestStrike\" \
          level=\"1\" quality=\"0\" enabled=\"true\" count=\"1\"/>{GEMS}</Skill>"
@@ -396,24 +401,10 @@ fn build_xml(spec: &Spec<'_>) -> Result<BuildDocument, Box<dyn std::error::Error
 
 /// Calculates a build against the test tree and game data.
 fn run(spec: &Spec<'_>, nodes: &[Node]) -> Result<Poe1CalcOutput, Box<dyn std::error::Error>> {
-    Ok(calculate_build_with_constants(
+    Ok(calculate_build(
         &build_xml(spec)?,
         &tree(nodes)?,
         &data()?,
-        None,
-    )?)
-}
-
-/// Like [`run`], with the test game constants.
-fn run_with_constants(
-    spec: &Spec<'_>,
-    nodes: &[Node],
-) -> Result<Poe1CalcOutput, Box<dyn std::error::Error>> {
-    let constants = constants()?;
-    Ok(calculate_build_with_constants(
-        &build_xml(spec)?,
-        &tree(nodes)?,
-        &data()?,
-        Some(&constants),
+        &constants()?,
     )?)
 }

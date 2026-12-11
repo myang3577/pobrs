@@ -1,7 +1,7 @@
 //! Equipment: flasks, tinctures, rings, jewels, gloves, and item pools.
 
 use pob_data_gen::game_data::{GameDataBundle, QualityStatDef};
-use pob_poe1::calc::{Poe1CalcOutput, calculate_build_with_constants};
+use pob_poe1::calc::{Poe1CalcOutput, calculate_build};
 use serde_json::{Value, json};
 
 use crate::{Gear, Node, Spec, TestResult, base_json, build_xml, data, item, run, tree};
@@ -107,7 +107,12 @@ fn unscalable_tag_and_corrupted_magic_jewel_mod_merge() -> TestResult {
         tree_xml: r#"<Sockets><Socket nodeId="20" itemId="1"/><Socket nodeId="21" itemId="2"/></Sockets>"#,
         ..Spec::default()
     };
-    let out = calculate_build_with_constants(&build_xml(&spec)?, &tree_data, &data()?, None)?;
+    let out = calculate_build(
+        &build_xml(&spec)?,
+        &tree_data,
+        &data()?,
+        &crate::constants()?,
+    )?;
     // Merged +7 + +7 = +14 Str * 1.5 = 21 (not 10 + 10 = 20). Base Marauder Str 32 -> 53.
     assert_eq!(out.stat("Str"), 53.0);
     // Unscalable Dex on jewel and unscalable Int on flask stay at +10.
@@ -182,7 +187,7 @@ fn stat_map_false_flag_and_negative_life_pool_with_full_mom() -> TestResult {
         </Skill>"#,
         ..Spec::default()
     };
-    let out = eval_bundle(&spec, &[START_NODE, mom_node], &bundle, true)?;
+    let out = eval_bundle(&spec, &[START_NODE, mom_node], &bundle)?;
     assert!(out.stat("Life") > 1.0);
     assert!(out.stat("PhysicalTotalHitPool").is_finite());
     assert!(out.stat("PhysicalTotalHitPool") > 0.0);
@@ -275,7 +280,7 @@ fn tincture_does_not_apply_as_a_flask() -> TestResult {
             gear: &gear,
             ..Spec::default()
         };
-        Ok(eval_bundle(&spec, &[START_NODE], &tincture_bundle()?, true)?.stat("Armour"))
+        Ok(eval_bundle(&spec, &[START_NODE], &tincture_bundle()?)?.stat("Armour"))
     };
     let flask = armour("Granite Flask")?;
     let tincture = armour("Ashbark Tincture")?;
@@ -317,7 +322,7 @@ fn tinctures_scale_mods_in_slot_order_and_require_mana_burn() -> TestResult {
             groups,
             ..Spec::default()
         };
-        eval_bundle(&spec, nodes, bundle, true).map(|out| out.stat("Armour"))
+        eval_bundle(&spec, nodes, bundle).map(|out| out.stat("Armour"))
     };
     let mut bundle = tincture_bundle()?;
     let limit = Node(
@@ -380,7 +385,7 @@ fn determination_armour(mod_line: &str) -> Result<f64, Box<dyn std::error::Error
         groups,
         ..Spec::default()
     };
-    Ok(eval_bundle(&spec, &[START_NODE], &gloves_bundle()?, true)?.stat("Armour"))
+    Ok(eval_bundle(&spec, &[START_NODE], &gloves_bundle()?)?.stat("Armour"))
 }
 
 #[test]
@@ -420,7 +425,7 @@ fn converted_life(title: &str, rarity: &str) -> Result<f64, Box<dyn std::error::
         gear: &gear,
         ..Spec::default()
     };
-    Ok(eval_bundle(&spec, &[START_NODE], &bundle, true)?.stat("Life"))
+    Ok(eval_bundle(&spec, &[START_NODE], &bundle)?.stat("Life"))
 }
 
 #[test]

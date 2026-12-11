@@ -1,0 +1,308 @@
+{
+  "game": "poe2",
+  "upstream_commit": "test",
+  "misc_constants": {
+    "MaxEnemyLevel": 85,
+    "normalEnemyDPSMult": 0.22727272727272727,
+    "stdBossDPSMult": 0.9090909090909091,
+    "pinnacleBossDPSMult": 1.8181818181818181,
+    "uberBossDPSMult": 2.3529411764705883,
+    "pinnacleBossPen": 3,
+    "uberBossPen": 8,
+    "EnemyMaxResist": 75,
+    "NegArmourDmgBonusCap": 100,
+    "ServerTickRate": 30.3030303030303,
+    "SurroundedRadiusBase": 30,
+    "LowPoolThreshold": 0.35,
+    "BlockChanceCap": 90,
+    "DodgeChanceCap": 75,
+    "SuppressionChanceCap": 100,
+    "SuppressionEffect": 50,
+    "AvoidChanceCap": 75,
+    "DamageReductionCap": 90,
+    "DeflectionChanceCap": 95,
+    "DeflectEffect": 40,
+    "TemporalChainsEffectCap": 75,
+    "BuffExpirationSlowCap": 0.25,
+    "EnergyShieldRechargeBase": 0.125,
+    "EnergyShieldRechargeDelay": 4,
+    "AccuracyFalloffStart": 20,
+    "AccuracyFalloffEnd": 90,
+    "MaxAccuracyRangePenalty": 90,
+    "PhysicalStunMult": 1,
+    "MeleeStunMult": 0.33,
+    "StunBaseMult": 200,
+    "MinStunChanceNeeded": 20,
+    "StunBaseDuration": 0.5,
+    "ImpaleStoredDamageBase": 0.1,
+    "DotDpsCap": 35791394,
+    "LeechDmgCap": 40000,
+    "LeechBaseDuration": 1,
+    "BleedPercentBase": 0.15,
+    "BleedDurationBase": 5,
+    "PoisonPercentBase": 0.2,
+    "PoisonDurationBase": 2,
+    "IgnitePercentBase": 0.2,
+    "IgniteDurationBase": 4,
+    "MinionRevivalTimeBase": 7.5,
+    "maxHitSmoothingPasses": 8,
+    "ehpCalcMaxIterationsToCalc": 50,
+    "ehpCalcMaxDamage": 100000000,
+    "ehpCalcSpeedUp": 8
+  },
+  "game_constants": {
+    "SkillDamageBaseEffectiveness": 3.885209,
+    "BaseMaximumRage": 30,
+    "BaseWardRegenerationPercentPerMinute": 300,
+    "BaseRequiredEnemiesToBeConsideredSurrounded": 5,
+    "DefaultMaxEvadeChancePercent": 95,
+    "CullingStrikeNormalThreshold": 35,
+    "CullingStrikeRareThreshold": 10,
+    "CullingStrikeUniqueThreshold": 5,
+    "IgniteChanceMultiplier": 20,
+    "ShockChanceMultiplier": 25,
+    "BaseFlammabilityDuration": 8,
+    "BaseShockMagnitude": 20,
+    "BaseShockDuration": 8,
+    "ChillMaxEffect": 50,
+    "ChillEffectMultiplier": 100,
+    "BaseChillDuration": 8,
+    "FreezeDamageScale": 2.1,
+    "ElectrocuteDamageScale": 1.7,
+    "HeavyStunDamageScale": 0.58,
+    "PinDamageScale": 4.2,
+    "FreezeThresholdModifier": 500,
+    "FreezeModifierDuration": 14,
+    "FreezeDuration": 4
+  },
+  "character_constants": {
+    "base_presence_radius": 40,
+    "base_number_of_traps_allowed": 15,
+    "base_number_of_remote_mines_allowed": 15,
+    "max_power_charges": 3,
+    "max_frenzy_charges": 3,
+    "max_endurance_charges": 3,
+    "physical_hit_damage_stun_multiplier_+%_final_from_ot": 50,
+    "melee_hit_damage_stun_multiplier_+%_final_from_ot": 50,
+    "unarmed_base_critical_strike_chance": 500
+  },
+  "monster_constants": {
+    "base_critical_hit_damage_bonus": 30,
+    "maximum_physical_damage_reduction_%": 75
+  },
+  "monster_tables": {
+    "minionLevelTable": [1],
+    "monsterDamageTable": [353.67],
+    "monsterArmourTable": [0],
+    "monsterEvasionTable": [0],
+    "monsterAccuracyTable": [0],
+    "monsterAilmentThresholdTable": [0],
+    "monsterPoiseThresholdTable": [100],
+    "monsterLeechResistanceTable": [0],
+    "monsterAllyLifeTable": [0],
+    "monsterAllyDamageTable": [0]
+  },
+  "skill_stat_map": {},
+  "high_precision_mods": [
+    {
+      "name": "ChaosDamageEnergyShieldLeech",
+      "mod_type": "BASE",
+      "precision": 2
+    },
+    {
+      "name": "ChaosDamageLifeLeech",
+      "mod_type": "BASE",
+      "precision": 2
+    },
+    {
+      "name": "ChaosDamageManaLeech",
+      "mod_type": "BASE",
+      "precision": 2
+    },
+    {
+      "name": "ColdDamageEnergyShieldLeech",
+      "mod_type": "BASE",
+      "precision": 2
+    },
+    {
+      "name": "ColdDamageLifeLeech",
+      "mod_type": "BASE",
+      "precision": 2
+    },
+    {
+      "name": "ColdDamageManaLeech",
+      "mod_type": "BASE",
+      "precision": 2
+    },
+    {
+      "name": "CritChance",
+      "mod_type": "BASE",
+      "precision": 2
+    },
+    {
+      "name": "DamageEnergyShieldLeech",
+      "mod_type": "BASE",
+      "precision": 2
+    },
+    {
+      "name": "DamageLifeLeech",
+      "mod_type": "BASE",
+      "precision": 2
+    },
+    {
+      "name": "DamageManaLeech",
+      "mod_type": "BASE",
+      "precision": 2
+    },
+    {
+      "name": "ElementalDamageEnergyShieldLeech",
+      "mod_type": "BASE",
+      "precision": 2
+    },
+    {
+      "name": "ElementalDamageLifeLeech",
+      "mod_type": "BASE",
+      "precision": 2
+    },
+    {
+      "name": "ElementalDamageManaLeech",
+      "mod_type": "BASE",
+      "precision": 2
+    },
+    {
+      "name": "EnergyShieldDegen",
+      "mod_type": "BASE",
+      "precision": 1
+    },
+    {
+      "name": "EnergyShieldDegenPercent",
+      "mod_type": "BASE",
+      "precision": 2
+    },
+    {
+      "name": "EnergyShieldRegen",
+      "mod_type": "BASE",
+      "precision": 1
+    },
+    {
+      "name": "EnergyShieldRegenPercent",
+      "mod_type": "BASE",
+      "precision": 2
+    },
+    {
+      "name": "FireDamageEnergyShieldLeech",
+      "mod_type": "BASE",
+      "precision": 2
+    },
+    {
+      "name": "FireDamageLifeLeech",
+      "mod_type": "BASE",
+      "precision": 2
+    },
+    {
+      "name": "FireDamageManaLeech",
+      "mod_type": "BASE",
+      "precision": 2
+    },
+    {
+      "name": "LifeDegen",
+      "mod_type": "BASE",
+      "precision": 1
+    },
+    {
+      "name": "LifeDegenPercent",
+      "mod_type": "BASE",
+      "precision": 2
+    },
+    {
+      "name": "LifeRegen",
+      "mod_type": "BASE",
+      "precision": 1
+    },
+    {
+      "name": "LifeRegenPercent",
+      "mod_type": "BASE",
+      "precision": 2
+    },
+    {
+      "name": "LightningDamageEnergyShieldLeech",
+      "mod_type": "BASE",
+      "precision": 2
+    },
+    {
+      "name": "LightningDamageLifeLeech",
+      "mod_type": "BASE",
+      "precision": 2
+    },
+    {
+      "name": "LightningDamageManaLeech",
+      "mod_type": "BASE",
+      "precision": 2
+    },
+    {
+      "name": "ManaDegen",
+      "mod_type": "BASE",
+      "precision": 1
+    },
+    {
+      "name": "ManaDegenPercent",
+      "mod_type": "BASE",
+      "precision": 2
+    },
+    {
+      "name": "ManaRegen",
+      "mod_type": "BASE",
+      "precision": 1
+    },
+    {
+      "name": "ManaRegenPercent",
+      "mod_type": "BASE",
+      "precision": 2
+    },
+    {
+      "name": "PhysicalDamageEnergyShieldLeech",
+      "mod_type": "BASE",
+      "precision": 2
+    },
+    {
+      "name": "PhysicalDamageLifeLeech",
+      "mod_type": "BASE",
+      "precision": 2
+    },
+    {
+      "name": "PhysicalDamageManaLeech",
+      "mod_type": "BASE",
+      "precision": 2
+    },
+    {
+      "name": "RageRegen",
+      "mod_type": "BASE",
+      "precision": 1
+    },
+    {
+      "name": "ReservationMultiplier",
+      "mod_type": "MORE",
+      "precision": 4
+    },
+    {
+      "name": "SelfCritChance",
+      "mod_type": "BASE",
+      "precision": 2
+    },
+    {
+      "name": "SupportManaMultiplier",
+      "mod_type": "MORE",
+      "precision": 4
+    },
+    {
+      "name": "WardRegen",
+      "mod_type": "BASE",
+      "precision": 1
+    },
+    {
+      "name": "WardRegenPercent",
+      "mod_type": "BASE",
+      "precision": 2
+    }
+  ]
+}

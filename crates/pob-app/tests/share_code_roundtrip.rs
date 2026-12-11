@@ -65,7 +65,7 @@ fn minimal_bundle(game: Game) -> Result<GameBundle, Box<dyn std::error::Error>> 
         data: serde_json::from_value(pob_fixtures::complete_game_data(json!({
             "game": game, "upstream_commit": "test", "bases": [], "gems": [], "skills": []
         })))?,
-        constants: None,
+        constants: pob_fixtures::constants(game)?,
         game,
         tree,
     })

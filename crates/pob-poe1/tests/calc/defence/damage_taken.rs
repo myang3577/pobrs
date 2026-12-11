@@ -2,7 +2,7 @@
 
 use serde_json::json;
 
-use crate::{Node, START, Spec, TestResult, constants, data, run, run_with_constants};
+use crate::{Node, START, Spec, TestResult, constants, data, run};
 
 use crate::calc::ailments::skitterbot_bundle;
 use crate::calc::fixtures::{
@@ -23,7 +23,7 @@ fn penetration_immunity_only_changes_the_named_hit_multipliers() -> TestResult {
         (&["Fire Resistance cannot be Penetrated"], [1.6, 1.8, 1.8]),
         (&["Elemental Resistances cannot be Penetrated"], [1.6; 3]),
     ] {
-        let out = run_with_constants(
+        let out = run(
             &Spec {
                 config: &config,
                 nodes: &[2],
@@ -66,7 +66,6 @@ fn fortify_duration_uses_the_main_skills_linked_modifiers() -> TestResult {
             },
             &[START_NODE],
             bundle,
-            true,
         )
         .map(|out| out.stat("FortifyDuration"))
     };
@@ -92,7 +91,7 @@ fn doubled_energy_shield_leech_does_not_stack() -> TestResult {
         crate::calc::fixtures::ENERGY_SHIELD,
         Node(3, "Leech", "notable", &[DOUBLED, DOUBLED]),
     ];
-    let out = run_with_constants(
+    let out = run(
         &Spec {
             nodes: &[2, 3],
             ..Spec::default()
@@ -178,10 +177,7 @@ fn sirus_meteor_preset_converts_physical_damage_as_spell_damage() -> TestResult 
         r#"<Input name="enemyCritChance" number="0"/>"#,
     ];
     let mut consts = constants()?;
-    consts.monster_tables.insert(
-        "monsterPhysConversionMultiTable".to_owned(),
-        vec![20.0; 100],
-    );
+    consts.monster_tables.phys_conversion_multi = vec![20.0].try_into()?;
     let out = eval_main(
         &data()?,
         &consts,
@@ -212,7 +208,7 @@ fn shaper_of_flames_converts_enemy_damage_only_while_ignited() -> TestResult {
         ("true", 600.0, 1000.0, 1600.0),
     ] {
         let condition = format!(r#"<Input name="conditionEnemyIgnited" boolean="{ignited}"/>"#);
-        let out = run_with_constants(
+        let out = run(
             &Spec {
                 nodes: &[2],
                 config: &[
@@ -255,7 +251,7 @@ fn pyroshock_clasp_converts_enemy_damage_while_skills_shock_the_enemy() -> TestR
             ],
             ..Spec::default()
         };
-        let out = eval_bundle(&spec, &[START_NODE, CLASP], &skitterbot_bundle()?, true)?;
+        let out = eval_bundle(&spec, &[START_NODE, CLASP], &skitterbot_bundle()?)?;
         assert_close(out.stat("PhysicalEnemyDamage"), physical);
         assert_close(out.stat("LightningEnemyDamage"), lightning);
     }
@@ -349,7 +345,7 @@ fn enemy_damage_mults(config: &[&str]) -> Result<[f64; 3], Box<dyn std::error::E
         config,
         ..Spec::default()
     };
-    let out = eval_bundle(&spec, &[START_NODE], &data()?, true)?;
+    let out = eval_bundle(&spec, &[START_NODE], &data()?)?;
     Ok(["Physical", "Fire", "Chaos"].map(|kind| out.stat(&format!("{kind}EnemyDamageMult"))))
 }
 
@@ -410,8 +406,8 @@ fn spell_dodge_chance_max_is_seeded_to_75() -> TestResult {
 #[test]
 fn minimum_fortification_applies_without_fortified_flag() -> TestResult {
     let min_node = Node(2, "MinFort", "notable", &["You have 10 Fortification"]);
-    let plain = run_with_constants(&Spec::default(), &[START_NODE])?;
-    let fort = run_with_constants(
+    let plain = run(&Spec::default(), &[START_NODE])?;
+    let fort = run(
         &Spec {
             nodes: &[2],
             ..Spec::default()
@@ -471,7 +467,7 @@ fn damage_taken_from_blinded_enemies_reads_the_enemy_condition() -> TestResult {
             "notable",
             &["20% reduced Damage taken from Blinded Enemies"],
         );
-        run_with_constants(&spec, &[START_NODE, node])
+        run(&spec, &[START_NODE, node])
     };
     let blinded = run_with_config(&[r#"<Input name="conditionEnemyBlinded" boolean="true"/>"#])?;
     assert_close(blinded.stat("PhysicalTakenHitMult"), 0.8);

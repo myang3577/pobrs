@@ -5,7 +5,7 @@ use serde_json::json;
 use crate::calc::fixtures::{
     START_NODE, SkillSpec, add_skill, assert_ratio, eval_main, spell_group,
 };
-use crate::{Gear, Node, Spec, TestResult, constants, data, item, run_with_constants};
+use crate::{Gear, Node, Spec, TestResult, constants, data, item, run};
 
 fn sword() -> [Gear; 1] {
     [Gear {
@@ -26,13 +26,13 @@ fn linked_support_gems_scale_main_skill_damage() -> TestResult {
         skill: true,
         ..Spec::default()
     };
-    let plain = run_with_constants(&base, &[START_NODE])?;
+    let plain = run(&base, &[START_NODE])?;
     let more = gem("Brutality");
     let linked = Spec {
         gems: &more,
         ..base
     };
-    let out = run_with_constants(&linked, &[START_NODE])?;
+    let out = run(&linked, &[START_NODE])?;
     // 30 percent more damage, and the physical hit rounds to whole numbers.
     let expected: f64 = 16.0 * 1.3;
     assert!(out.stat("PhysicalHitAverage") > plain.stat("PhysicalHitAverage"));
@@ -50,7 +50,7 @@ fn added_damage_from_a_support_uses_the_added_damage_multiplier() -> TestResult 
         gems: &extra,
         ..Spec::default()
     };
-    let out = run_with_constants(&spec, &[START_NODE])?;
+    let out = run(&spec, &[START_NODE])?;
     // 10 to 20 added fire damage at the default effectiveness of 1.
     assert_eq!(out.stat("FireHitAverage"), 15.0);
     Ok(())
@@ -75,7 +75,7 @@ fn physical_converts_to_fire_and_enemy_resistance_and_penetration_apply() -> Tes
         config: &[r#"<Input name="enemyFireResist" number="50"/>"#],
         ..Spec::default()
     };
-    let out = run_with_constants(&spec, &[START_NODE, node])?;
+    let out = run(&spec, &[START_NODE, node])?;
     // The sword has 10 to 20 physical damage, and 6 percent increased from Strength: 16. Half
     // becomes fire. The enemy has 50 percent fire resistance, reduced by 20 percent penetration.
     assert_eq!(out.stat("PhysicalHitAverage"), 8.0);
@@ -114,12 +114,12 @@ fn inevitable_judgement_and_higher_cold_resistance_apply_per_hit() -> TestResult
         ..Spec::default()
     };
     let nodes = &[START_NODE, elements, judgement];
-    let base = run_with_constants(&spec, nodes)?;
+    let base = run(&spec, nodes)?;
     let spec = Spec {
         nodes: &[2, 3],
         ..spec
     };
-    let out = run_with_constants(&spec, nodes)?;
+    let out = run(&spec, nodes)?;
     for (key, ratio) in [
         ("FireHitAverage", 1.2),
         ("ColdHitAverage", 1.0),
@@ -155,12 +155,12 @@ fn the_taming_scales_elemental_hits_and_ignite_per_enemy_ailment() -> TestResult
         ..Spec::default()
     };
     let nodes = &[START_NODE, fire, taming];
-    let plain = run_with_constants(&spec, nodes)?;
+    let plain = run(&spec, nodes)?;
     let config = [
         r#"<Input name="conditionEnemyFrozen" boolean="true"/>"#,
         r#"<Input name="conditionEnemyChilled" boolean="true"/>"#,
     ];
-    let affected = run_with_constants(
+    let affected = run(
         &Spec {
             config: &config,
             ..spec
@@ -225,7 +225,7 @@ fn hit_chance_includes_enemy_block() -> TestResult {
         config: &[r#"<Input name="enemyBlockChance" number="40"/>"#],
         ..Spec::default()
     };
-    let out = run_with_constants(&spec, &[START_NODE])?;
+    let out = run(&spec, &[START_NODE])?;
     assert_eq!(out.stat("AccuracyHitChance"), 100.0);
     assert!((out.stat("HitChance") - 60.0).abs() < 1e-9);
     Ok(())
@@ -245,7 +245,7 @@ fn total_ehp_follows_the_configured_enemy_damage() -> TestResult {
         config: &config,
         ..Spec::default()
     };
-    let out = run_with_constants(&spec, &[START_NODE])?;
+    let out = run(&spec, &[START_NODE])?;
     assert_eq!(out.stat("totalEnemyDamageIn"), 500.0);
     let hits = out.stat("TotalNumberOfHits");
     assert!(hits > 0.0);
@@ -275,7 +275,7 @@ fn weapon_accuracy_only_applies_to_that_hand() -> TestResult {
             skill: true,
             ..Spec::default()
         };
-        run_with_constants(&spec, &[START_NODE])
+        run(&spec, &[START_NODE])
     };
     let plain = run(&off)?.stat("Accuracy");
     assert_eq!(run(&main)?.stat("Accuracy"), plain + 100.0);
@@ -350,10 +350,10 @@ fn energy_shield_protects_mana_flag_on_gemless_builds() -> TestResult {
             ],
         ),
     ];
-    let without_eb = run_with_constants(&Spec::default(), &nodes)?;
+    let without_eb = run(&Spec::default(), &nodes)?;
     assert!(!without_eb.flags.contains_key("EnergyShieldProtectsMana"));
 
-    let with_eb = run_with_constants(
+    let with_eb = run(
         &Spec {
             nodes: &[2],
             ..Spec::default()
@@ -383,7 +383,7 @@ fn iron_will_with_crown_of_eyes_does_not_double_dip_strength_melee_damage() -> T
         Node(4, "Strength Only", "notable", &["+68 to Strength"]),
     ];
     let gear = sword();
-    let base = run_with_constants(
+    let base = run(
         &Spec {
             nodes: &[4],
             gear: &gear,
@@ -393,7 +393,7 @@ fn iron_will_with_crown_of_eyes_does_not_double_dip_strength_melee_damage() -> T
         &nodes,
     )?;
     // 100 Str = +20% melee phys. With Iron Will + 150% Arcane Might: 30% (not 20% + 30%).
-    let combined = run_with_constants(
+    let combined = run(
         &Spec {
             nodes: &[2, 3, 4],
             gear: &gear,
@@ -420,7 +420,7 @@ fn weapon_double_damage_to_chilled_enemies_applies_to_that_hand() -> TestResult 
         text: item("Rusted Sword", &[double_mod]),
     }];
     let chilled = r#"<Input name="conditionEnemyChilled" boolean="true"/>"#;
-    let unchilled = run_with_constants(
+    let unchilled = run(
         &Spec {
             gear: &main_only,
             skill: true,
@@ -428,7 +428,7 @@ fn weapon_double_damage_to_chilled_enemies_applies_to_that_hand() -> TestResult 
         },
         &[START_NODE],
     )?;
-    let vs_chilled = run_with_constants(
+    let vs_chilled = run(
         &Spec {
             gear: &main_only,
             skill: true,
@@ -453,7 +453,7 @@ fn weapon_double_damage_to_chilled_enemies_applies_to_that_hand() -> TestResult 
             text: item("Rusted Sword", &[double_mod]),
         },
     ];
-    let dual_unchilled = run_with_constants(
+    let dual_unchilled = run(
         &Spec {
             gear: &off_hand_only,
             skill: true,
@@ -461,7 +461,7 @@ fn weapon_double_damage_to_chilled_enemies_applies_to_that_hand() -> TestResult 
         },
         &[START_NODE],
     )?;
-    let dual_chilled = run_with_constants(
+    let dual_chilled = run(
         &Spec {
             gear: &off_hand_only,
             skill: true,

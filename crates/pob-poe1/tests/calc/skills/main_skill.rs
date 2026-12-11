@@ -1,9 +1,9 @@
 //! Main skill selection, level fallback, keyword flags, and full DPS.
 
 use pob_core::mod_db::KeywordFlags;
-use pob_data_gen::constants::GameConstantsBundle;
+use pob_data_gen::constants::Poe1Constants;
 use pob_data_gen::game_data::GameDataBundle;
-use pob_poe1::calc::calculate_build_with_constants;
+use pob_poe1::calc::calculate_build;
 use serde_json::json;
 
 use crate::{Gear, Node, Spec, TestResult, build_xml, constants, data, item, tree};
@@ -11,7 +11,7 @@ use crate::{Gear, Node, Spec, TestResult, build_xml, constants, data, item, tree
 use crate::calc::fixtures::{START_NODE, make_gem_def, make_spell_skill, make_spell_support};
 
 fn keyword_test_bundle_and_constants()
--> Result<(GameDataBundle, GameConstantsBundle), Box<dyn std::error::Error>> {
+-> Result<(GameDataBundle, Poe1Constants), Box<dyn std::error::Error>> {
     let mut bundle = data()?;
     for (id, elem) in [("FireBolt", "Fire"), ("ColdBolt", "Cold")] {
         bundle
@@ -65,13 +65,10 @@ fn main_skill_level_fallback_and_elemental_keyword_flags() -> TestResult {
             config: &[r#"<Input name="enemyFireResist" number="0"/>"#],
             ..Spec::default()
         };
-        Ok(calculate_build_with_constants(
-            &build_xml(&spec)?,
-            &tree(&[START_NODE])?,
-            &bundle,
-            Some(&consts),
-        )?
-        .stat("FireHitAverage"))
+        Ok(
+            calculate_build(&build_xml(&spec)?, &tree(&[START_NODE])?, &bundle, &consts)?
+                .stat("FireHitAverage"),
+        )
     };
 
     // ColdBolt lacks KeywordFlags::FIRE: gets level 2 fallback (25) without the 100% MORE bonus.
@@ -108,7 +105,7 @@ fn main_skill_resolves_and_full_dps_counts_multiple_skills() -> TestResult {
                          <Gem nameSpec=\"FireBolt\" level=\"1\" quality=\"0\" enabled=\"true\" count=\"3\"/>\
                          <Gem nameSpec=\"ColdBolt\" level=\"1\" quality=\"0\" enabled=\"true\" count=\"2\"/>\
                          </Skill>";
-    let out = calculate_build_with_constants(
+    let out = calculate_build(
         &build_xml(&Spec {
             gear: &gear,
             nodes: &[2],
@@ -118,7 +115,7 @@ fn main_skill_resolves_and_full_dps_counts_multiple_skills() -> TestResult {
         })?,
         &tree(&nodes)?,
         &bundle,
-        Some(&consts),
+        &consts,
     )?;
     // TestStrike (106 * 1.5 = 159) resolves even when group 1 is disabled.
     assert_eq!(out.stat("TotalDPS"), 159.0);
@@ -136,14 +133,13 @@ fn main_skill_resolves_and_full_dps_counts_multiple_skills() -> TestResult {
         config: &[r#"<Input name="enemyFireResist" number="0"/>"#],
         ..Spec::default()
     })?;
-    let empty_out =
-        calculate_build_with_constants(&empty_doc, &tree(&nodes)?, &bundle, Some(&consts))?;
+    let empty_out = calculate_build(&empty_doc, &tree(&nodes)?, &bundle, &consts)?;
     assert_eq!(empty_out.stat("TotalDPS"), 0.0);
     assert_eq!(empty_out.stat("FullDPS"), 40.0);
 
     let mut oob_doc = empty_doc;
     oob_doc.meta.main_socket_group = 99;
-    let oob_out = calculate_build_with_constants(&oob_doc, &tree(&nodes)?, &bundle, Some(&consts))?;
+    let oob_out = calculate_build(&oob_doc, &tree(&nodes)?, &bundle, &consts)?;
     assert_eq!(oob_out.stat("TotalDPS"), 10.0);
     assert_eq!(oob_out.stat("FullDPS"), 40.0);
     Ok(())
@@ -202,11 +198,11 @@ fn eval_fire_spell_group(
         config: &[r#"<Input name="enemyFireResist" number="0"/>"#],
         ..Spec::default()
     };
-    Ok(calculate_build_with_constants(
+    Ok(calculate_build(
         &build_xml(&spec)?,
         &tree(&[START_NODE])?,
         bundle,
-        Some(&constants()?),
+        &constants()?,
     )?)
 }
 
@@ -279,10 +275,8 @@ fn disable_skill_and_enable_skill_gate_main_skill_full_dps_and_minion_full_dps()
         }
     });
     bundle = serde_json::from_value(val)?;
-    let mut cval = serde_json::to_value(&consts)?;
-    cval["monster_tables"]["monsterAllyDamageTable"] = json!(vec![100.0; 100]);
-    cval["monster_tables"]["monsterAllyLifeTable"] = json!(vec![100.0; 100]);
-    consts = serde_json::from_value(cval)?;
+    consts.monster_tables.ally_damage = vec![100.0].try_into()?;
+    consts.monster_tables.ally_life = vec![100.0].try_into()?;
 
     let nodes = [
         START_NODE,
@@ -306,11 +300,11 @@ fn disable_skill_and_enable_skill_gate_main_skill_full_dps_and_minion_full_dps()
             ],
             ..Spec::default()
         };
-        Ok(calculate_build_with_constants(
+        Ok(calculate_build(
             &build_xml(&spec)?,
             &tree(&nodes)?,
             &bundle,
-            Some(&consts),
+            &consts,
         )?)
     };
 

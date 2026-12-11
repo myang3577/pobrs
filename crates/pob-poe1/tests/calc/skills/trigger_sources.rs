@@ -71,7 +71,7 @@ fn cwdt_output(threshold: f64) -> CalcResult {
         Some(1),
     )?;
     let groups = group("", &["GuardSpell", "SupportDamageTakenTrigger"]);
-    eval_groups(&groups, &bundle, true)
+    eval_groups(&groups, &bundle)
 }
 
 #[test]
@@ -175,7 +175,7 @@ fn manaforged_output(main: &str, trigger_cooldown: f64) -> CalcResult {
         groups: &groups,
         ..Spec::default()
     };
-    eval_bundle(&spec, &[START_NODE], &bundle, true)
+    eval_bundle(&spec, &[START_NODE], &bundle)
 }
 
 #[test]

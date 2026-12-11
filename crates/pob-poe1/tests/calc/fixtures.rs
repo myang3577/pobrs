@@ -1,8 +1,8 @@
 //! Shared fixtures for the `PoE` 1 calculation tests: skill bundles, stat maps, and runners.
 
-use pob_data_gen::constants::{GameConstantsBundle, SkillStatMapping};
+use pob_data_gen::constants::{Poe1Constants, SkillStatMapping};
 use pob_data_gen::game_data::GameDataBundle;
-use pob_poe1::calc::{Poe1CalcOutput, calculate_build_with_constants};
+use pob_poe1::calc::{Poe1CalcOutput, calculate_build};
 use serde_json::{Value, json};
 use std::fmt::Write;
 
@@ -150,32 +150,25 @@ pub(in crate::calc) fn add_skill(bundle: &mut GameDataBundle, spec: &SkillSpec<'
 pub(in crate::calc) fn eval_groups(
     groups: &str,
     bundle: &GameDataBundle,
-    with_consts: bool,
 ) -> Result<Poe1CalcOutput, Box<dyn std::error::Error>> {
     let spec = Spec {
         groups,
         ..Spec::default()
     };
-    eval_bundle(&spec, &[START_NODE], bundle, with_consts)
+    eval_bundle(&spec, &[START_NODE], bundle)
 }
 
 pub(in crate::calc) fn eval_bundle(
     spec: &Spec<'_>,
     nodes: &[Node],
     bundle: &GameDataBundle,
-    with_consts: bool,
 ) -> Result<Poe1CalcOutput, Box<dyn std::error::Error>> {
     let indexed: GameDataBundle = serde_json::from_value(serde_json::to_value(bundle)?)?;
-    let consts = if with_consts {
-        Some(constants()?)
-    } else {
-        None
-    };
-    Ok(calculate_build_with_constants(
+    Ok(calculate_build(
         &build_xml(spec)?,
         &tree(nodes)?,
         &indexed,
-        consts.as_ref(),
+        &constants()?,
     )?)
 }
 
@@ -200,7 +193,7 @@ pub(in crate::calc) fn enable_determination_stat_map(bundle: &mut GameDataBundle
 
 pub(in crate::calc) fn add_flag_aura(
     bundle: &mut GameDataBundle,
-    consts: &mut GameConstantsBundle,
+    consts: &mut Poe1Constants,
     id: &str,
     stat_key: &str,
     mod_name: &str,
@@ -235,16 +228,16 @@ pub(in crate::calc) fn add_flag_aura(
 
 pub(in crate::calc) fn eval_main(
     bundle: &GameDataBundle,
-    consts: &GameConstantsBundle,
+    consts: &Poe1Constants,
     spec: &Spec<'_>,
     nodes: &[Node],
 ) -> Result<Poe1CalcOutput, Box<dyn std::error::Error>> {
     let bundle: GameDataBundle = serde_json::from_value(serde_json::to_value(bundle)?)?;
-    Ok(calculate_build_with_constants(
+    Ok(calculate_build(
         &build_xml(spec)?,
         &tree(nodes)?,
         &bundle,
-        Some(consts),
+        consts,
     )?)
 }
 
@@ -375,7 +368,7 @@ pub(in crate::calc) fn eval(
         config,
         ..Spec::default()
     };
-    eval_bundle(&spec, nodes, bundle, true)
+    eval_bundle(&spec, nodes, bundle)
 }
 
 pub(in crate::calc) fn with_skills(
@@ -450,11 +443,11 @@ pub(in crate::calc) fn run_with_extra_bases(
         list.push(base_json(name, item_type, &Value::Null, &Value::Null));
     }
     let bundle: GameDataBundle = serde_json::from_value(value)?;
-    Ok(calculate_build_with_constants(
+    Ok(calculate_build(
         &build_xml(spec)?,
         &tree(nodes)?,
         &bundle,
-        Some(&constants()?),
+        &constants()?,
     )?)
 }
 

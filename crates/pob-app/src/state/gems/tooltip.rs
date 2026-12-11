@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 
 use pob_core::Game;
-use pob_data_gen::constants::GameConstantsBundle;
+use pob_data_gen::constants::GameConstants;
 use pob_data_gen::game_data::{GameDataBundle, GemDef, SkillDef, SkillLevelDef};
 use serde::{Deserialize, Serialize};
 
@@ -274,26 +274,29 @@ fn stat_values(stats: BTreeMap<String, f64>) -> Vec<GemStatValue> {
 }
 
 fn stat_sets(
-    game: Game,
     skill: &SkillDef,
     level: u32,
     quality: u32,
-    constants: Option<&GameConstantsBundle>,
+    constants: &GameConstants,
 ) -> Vec<GemStatSet> {
-    match game {
-        Game::Poe1 => vec![GemStatSet {
+    match constants {
+        GameConstants::Poe1(constants) => vec![GemStatSet {
             label: None,
             stats: stat_values(pob_poe1::calc::gem_instance_stats(
                 skill, level, quality, constants,
             )),
         }],
-        Game::Poe2 => skill
+        GameConstants::Poe2(constants) => skill
             .stat_sets
             .iter()
             .map(|set| GemStatSet {
                 label: set.label.clone(),
                 stats: stat_values(pob_poe2::calc::gem_instance_stats(
-                    skill, set, level, quality, constants,
+                    skill,
+                    set,
+                    level,
+                    quality,
+                    Some(constants),
                 )),
             })
             .collect(),
@@ -353,13 +356,7 @@ fn effect_tooltip(
             })
             .filter(|stat| stat.value != 0.0)
             .collect(),
-        stat_sets: stat_sets(
-            bundle.game,
-            skill,
-            row_level,
-            quality,
-            bundle.constants.as_ref(),
-        ),
+        stat_sets: stat_sets(skill, row_level, quality, &bundle.constants),
     }
 }
 

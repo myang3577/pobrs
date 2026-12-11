@@ -3,27 +3,19 @@
 use pob_core::breakdown::StatBreakdown;
 use pob_core::mod_db::ModStore;
 
-use super::{cfg, inc_sum, misc_const, more, round, store_flag};
+use super::{cfg, inc_sum, more, round, store_flag};
 use crate::calc::breakdown::survivability as breakdown;
 use crate::calc::output::Poe1CalcOutput;
 use crate::calc::setup::Env;
 
-const RECHARGE_DELAY: f64 = 2.0;
-const ES_RECHARGE_BASE: f64 = 2000.0 / 60.0 / 100.0;
-
-/// Recharge delay shortened by the `faster` modifier. A modifier of -100% or less never ends the
-/// delay, which is infinite and so not set.
-pub(super) fn recharge_delay(
-    env: &Env<'_>,
-    db: &dyn ModStore,
-    constant: &str,
-    faster: &str,
-) -> f64 {
+/// The `base` recharge delay shortened by the `faster` modifier. A modifier of -100% or less never
+/// ends the delay, which is infinite and so not set.
+pub(super) fn recharge_delay(db: &dyn ModStore, base: f64, faster: &str) -> f64 {
     let speed = 1.0 + inc_sum(db, faster) / 100.0;
     if speed <= 0.0 {
         return f64::INFINITY;
     }
-    misc_const(env, constant, RECHARGE_DELAY) / speed
+    base / speed
 }
 
 pub(super) fn energy_shield_recharge(
@@ -49,7 +41,7 @@ pub(super) fn energy_shield_recharge(
     let base = db
         .override_val(&["EnergyShieldRecharge"], &cfg())
         .and_then(|v| v.as_number())
-        .unwrap_or_else(|| misc_const(env, "EnergyShieldRechargeBase", ES_RECHARGE_BASE));
+        .unwrap_or(env.constants.misc.energy_shield_recharge_base);
     let (pool, key) = if to_life {
         (out.stat("Life"), "Life")
     } else {
@@ -63,9 +55,8 @@ pub(super) fn energy_shield_recharge(
     let recharge = pool * base * (1.0 + inc / 100.0) * more;
     out.set(&stat, round(recharge * rate));
     let delay = recharge_delay(
-        env,
         db,
-        "EnergyShieldRechargeDelay",
+        env.constants.misc.energy_shield_recharge_delay,
         "EnergyShieldRechargeFaster",
     );
     out.set("EnergyShieldRechargeDelay", delay);

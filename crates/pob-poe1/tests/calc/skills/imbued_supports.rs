@@ -1,6 +1,6 @@
 //! Socket group `imbuedSupport`: a level 1 support added to the active skills of the group.
 
-use crate::{Gear, Spec, TestResult, item, run_with_constants};
+use crate::{Gear, Spec, TestResult, item, run};
 
 use crate::calc::fixtures::START_NODE;
 
@@ -26,7 +26,7 @@ fn sword() -> [Gear; 1] {
 type Res<T> = Result<T, Box<dyn std::error::Error>>;
 
 fn aura(groups: &str) -> Res<(f64, f64)> {
-    let out = run_with_constants(
+    let out = run(
         &Spec {
             groups,
             ..Spec::default()
@@ -43,7 +43,7 @@ fn hit(groups: &str) -> Res<f64> {
         groups,
         ..Spec::default()
     };
-    Ok(run_with_constants(&spec, &[START_NODE])?.stat("PhysicalHitAverage"))
+    Ok(run(&spec, &[START_NODE])?.stat("PhysicalHitAverage"))
 }
 
 #[test]
@@ -177,7 +177,7 @@ fn extra_support_of_an_item_skips_item_granted_groups() -> TestResult {
             groups,
             ..Spec::default()
         };
-        Ok(run_with_constants(&spec, &[START_NODE])?.stat("Armour"))
+        Ok(run(&spec, &[START_NODE])?.stat("Armour"))
     };
     assert_eq!(run(&group(SLOT, "Determination"))?, 150.0);
     let granted = format!("{SLOT} source=\"Item:Test Item\"");

@@ -2,7 +2,7 @@
 
 use serde_json::json;
 
-use crate::{Gear, Node, Spec, TestResult, constants, data, item, run_with_constants};
+use crate::{Gear, Node, Spec, TestResult, constants, data, item, run};
 
 use crate::calc::fixtures::{START_NODE, add_flag_aura, eval_main};
 
@@ -22,7 +22,7 @@ fn block_is_capped_and_reports_the_overcap() -> TestResult {
         nodes: &[2],
         ..Spec::default()
     };
-    let out = run_with_constants(&spec, &[START_NODE, BLOCK_NODE])?;
+    let out = run(&spec, &[START_NODE, BLOCK_NODE])?;
     assert_eq!(out.stat("BlockChanceMax"), 90.0);
     assert_eq!(out.stat("BlockChance"), 60.0);
     assert_eq!(out.stat("BlockChanceOverCap"), 0.0);
@@ -36,7 +36,7 @@ fn block_is_capped_and_reports_the_overcap() -> TestResult {
         config: &[],
         ..Spec::default()
     };
-    let out = run_with_constants(&shielded, &[START_NODE, BLOCK_NODE])?;
+    let out = run(&shielded, &[START_NODE, BLOCK_NODE])?;
     assert_eq!(out.stat("BlockChance"), 80.0);
     assert_eq!(out.stat("SpellBlockChanceMax"), 75.0);
     Ok(())

@@ -156,7 +156,6 @@ fn ryslatha_charge_generation_snapshots_before_active_life_flask_condition() -> 
         },
         &[START_NODE],
         &bundle,
-        false,
     )?;
     // Active life flask sets `UsingLifeFlask` after flask charge generation is snapshotted, so
     // Soul of Ryslatha's 3/3 = 1.0/s still counts toward `LifeFlaskChargeGen`.

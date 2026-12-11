@@ -4,7 +4,7 @@
 use pob_core::tree_annotations::TimelessNodeAnnotation;
 use pob_data_gen::game_data::GameDataBundle;
 use pob_data_gen::tree::PassiveTreeData;
-use pob_poe1::calc::{Poe1CalcOutput, calculate_build_with_constants, passive_tree_annotations};
+use pob_poe1::calc::{Poe1CalcOutput, calculate_build, passive_tree_annotations};
 
 use crate::TestResult;
 
@@ -48,11 +48,11 @@ fn run(
     tree: &PassiveTreeData,
     data: &GameDataBundle,
 ) -> Result<Poe1CalcOutput, Box<dyn std::error::Error>> {
-    Ok(calculate_build_with_constants(
+    Ok(calculate_build(
         &scenario.doc()?,
         tree,
         data,
-        None,
+        &crate::constants()?,
     )?)
 }
 

@@ -3,7 +3,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModType, StoreState};
-use pob_data_gen::constants::GameConstantsBundle;
+use pob_data_gen::constants::Poe1Constants;
 
 use super::ailment_sources::{self, AilmentSources};
 use super::curses::{self, CursePass, CurseSource};
@@ -298,7 +298,7 @@ fn skill_effects(
     env: &Env<'_>,
     active: &GemEffect<'_>,
     group: &GemGroup<'_>,
-    constants: Option<&GameConstantsBundle>,
+    constants: &Poe1Constants,
     pass: &mut BuffPass,
 ) -> [Reserved; 2] {
     let (supports, slot) = (&group.supports, group.slot.as_deref());
@@ -387,7 +387,7 @@ fn skill_effects(
 pub(in crate::calc) fn apply(
     env: &mut Env<'_>,
     groups: &[GemGroup<'_>],
-    constants: Option<&GameConstantsBundle>,
+    constants: &Poe1Constants,
     out: &mut Poe1CalcOutput,
 ) -> [Reserved; 2] {
     let mut totals = [Reserved::default(); 2];

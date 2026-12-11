@@ -1,15 +1,10 @@
 //! Ignite, shock, chill, impale, and the ailment sources and avoidance.
 
 use pob_data_gen::game_data::GameDataBundle;
-use pob_poe1::calc::{
-    Poe1CalcOutput, Poe1GameData, calculate_build_with_constants, stat_breakdown,
-};
+use pob_poe1::calc::{Poe1CalcOutput, Poe1GameData, calculate_build, stat_breakdown};
 use serde_json::json;
 
-use crate::{
-    Gear, Node, START, Spec, TestResult, build_xml, constants, data, item, run, run_with_constants,
-    tree,
-};
+use crate::{Gear, Node, START, Spec, TestResult, build_xml, constants, data, item, run, tree};
 
 use crate::calc::fixtures::{
     START_NODE, SkillSpec, add_flag_aura, add_skill, aura_spec, eval, eval_bundle, eval_main,
@@ -59,9 +54,9 @@ fn ailments_and_impale_compute_ignite_bleed_poison_impale_and_combined_dps() -> 
     let input = Poe1GameData {
         tree: &tree(&[START_NODE, node])?,
         data: &data()?,
-        constants: Some(&constants),
+        constants: &constants,
     };
-    let out = calculate_build_with_constants(&doc, input.tree, input.data, input.constants)?;
+    let out = calculate_build(&doc, input.tree, input.data, input.constants)?;
     for key in [
         "IgniteDPS",
         "BleedDPS",
@@ -123,7 +118,7 @@ fn eval_fire_sword_ignite(
         ),
     }];
     let node = Node(2, "IgniteTest", "notable", node_stats);
-    run_with_constants(
+    run(
         &Spec {
             gear: &gear,
             skill: true,
@@ -265,7 +260,7 @@ fn shock_config(effect: &str) -> [&'static str; 2] {
 #[test]
 fn configured_shock_is_capped_and_raises_damage_taken_by_the_enemy() -> TestResult {
     let nodes = [START_NODE];
-    let plain = run_with_constants(
+    let plain = run(
         &Spec {
             skill: true,
             ..Spec::default()
@@ -273,7 +268,7 @@ fn configured_shock_is_capped_and_raises_damage_taken_by_the_enemy() -> TestResu
         &nodes,
     )?;
     let config = shock_config("25");
-    let shocked = run_with_constants(
+    let shocked = run(
         &Spec {
             skill: true,
             config: &config,
@@ -287,7 +282,7 @@ fn configured_shock_is_capped_and_raises_damage_taken_by_the_enemy() -> TestResu
     let ratio = shocked.stat("TotalDPS") / plain.stat("TotalDPS");
     assert!((ratio - 1.25).abs() < 1e-9, "ratio {ratio}");
     let capped_config = shock_config("80");
-    let capped = run_with_constants(
+    let capped = run(
         &Spec {
             skill: true,
             config: &capped_config,
@@ -326,7 +321,7 @@ fn ailments(
         ..Spec::default()
     };
     let nodes = [START_NODE, Node(2, "Bots", "notable", stats)];
-    let out = eval_bundle(&spec, &nodes, &skitterbot_bundle()?, true)?;
+    let out = eval_bundle(&spec, &nodes, &skitterbot_bundle()?)?;
     Ok((out.stat("CurrentChill"), out.stat("CurrentShock")))
 }
 
@@ -481,7 +476,7 @@ fn ignite_base_duration_stacks_and_potential_override_follow_modifiers() -> Test
         ],
         ..Spec::default()
     };
-    let out = run_with_constants(&spec, &[START_NODE, node])?;
+    let out = run(&spec, &[START_NODE, node])?;
     assert_eq!(out.stat("IgniteDuration"), 1.0);
     assert_eq!(out.stat("IgniteStacksMax"), 2.0);
     assert_eq!(out.stat("IgniteStackPotential"), 1.5);
@@ -504,7 +499,7 @@ fn ailment_without_any_chance_sets_no_duration_or_effect() -> TestResult {
         nodes: &[2],
         ..Spec::default()
     };
-    let out = run_with_constants(&spec, &[START_NODE, node])?;
+    let out = run(&spec, &[START_NODE, node])?;
     assert_eq!(out.stat("ShockChance"), 0.0);
     // Upstream divides by the zero chance, which makes the damage NaN.
     assert!(!out.stats.contains_key("ShockDuration"));

@@ -150,7 +150,6 @@ fn legacy_gem_id_resolves_variant_for_matching_socket_quality() -> TestResult {
         },
         &[START_NODE],
         &bundle,
-        false,
     )?;
     let vuln_out = crate::calc::fixtures::eval_bundle(
         &Spec {
@@ -160,7 +159,6 @@ fn legacy_gem_id_resolves_variant_for_matching_socket_quality() -> TestResult {
         },
         &[START_NODE],
         &bundle,
-        false,
     )?;
     // Blue socket matches Despair (+10 quality) despite legacy SkillGemVulnerability gemId.
     assert_eq!(despair_out.stat("GemQuality"), 30.0);

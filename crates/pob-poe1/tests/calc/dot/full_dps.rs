@@ -127,7 +127,7 @@ fn full_dps_rounds_cached_and_runtime_more_multipliers_separately() -> TestResul
 
 #[test]
 fn full_dps_rows_keep_group_indices_and_apply_count_and_cull() -> TestResult {
-    use pob_poe1::calc::{Poe1GameData, calculate_build_with_constants, stat_breakdown};
+    use pob_poe1::calc::{Poe1GameData, calculate_build, stat_breakdown};
 
     let cull = Node(
         2,
@@ -150,7 +150,7 @@ fn full_dps_rows_keep_group_indices_and_apply_count_and_cull() -> TestResult {
         config: &ZERO_RESIST,
         ..Spec::default()
     })?;
-    let out = calculate_build_with_constants(&build, &tree, &data, Some(&constants))?;
+    let out = calculate_build(&build, &tree, &data, &constants)?;
     let [first, last] = out.full_dps_skills.as_slice() else {
         return Err("expected both included skills".into());
     };
@@ -166,7 +166,7 @@ fn full_dps_rows_keep_group_indices_and_apply_count_and_cull() -> TestResult {
     let input = Poe1GameData {
         tree: &tree,
         data: &data,
-        constants: Some(&constants),
+        constants: &constants,
     };
     let breakdown = stat_breakdown(&build, &input, "FullDPS")?.ok_or("FullDPS")?;
     let values: Vec<_> = breakdown

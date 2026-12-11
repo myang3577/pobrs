@@ -91,10 +91,7 @@ pub(super) fn apply_damage_conversions(env: &Env<'_>, db: &mut ModDB<'_>, cfg: &
                 .with_source("Strength"),
         );
     }
-    let ratio = env
-        .constants
-        .and_then(|c| c.misc_const("Transfiguration"))
-        .unwrap_or(0.3);
+    let ratio = env.constants.misc.transfiguration;
     for (name, stat, flags) in [
         ("Body", "Life", ModFlags::ATTACK),
         ("Mind", "Mana", ModFlags::default()),

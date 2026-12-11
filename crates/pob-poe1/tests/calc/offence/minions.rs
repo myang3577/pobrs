@@ -1,7 +1,7 @@
 //! Minion Full DPS: weapon damage, parent inheritance, charges, Onslaught, buffs/auras,
 //! `Global` extra skill mods, accuracy scaling, `StrengthAddedToMinions`, and Grand Spectrum.
 
-use pob_data_gen::constants::GameConstantsBundle;
+use pob_data_gen::constants::{MonsterTable, Poe1Constants, Poe1MonsterConstants};
 use pob_data_gen::game_data::GameDataBundle;
 use pob_poe1::calc::Poe1CalcOutput;
 use serde_json::{Value, json};
@@ -20,28 +20,25 @@ const ZERO_ENEMY_MITIGATION: [&str; 2] = [
     r#"<Input name="enemyPhysicalReduction" number="0"/>"#,
 ];
 
-fn minion_constants() -> Result<GameConstantsBundle, Box<dyn std::error::Error>> {
-    let mut val = serde_json::to_value(constants()?)?;
-    for table in [
-        "monsterAllyDamageTable",
-        "monsterAllyLifeTable",
-        "monsterArmourTable",
-        "monsterEvasionTable",
-    ] {
-        val["monster_tables"][table] = json!(vec![100.0; 100]);
-    }
-    val["monster_constants"] = json!({
-        "base_critical_strike_multiplier": 130.0,
-        "critical_ailment_dot_multiplier_+": 0.0,
-        "critical_strike_chance_+%_per_power_charge": 200.0,
-        "base_attack_speed_+%_per_frenzy_charge": 15.0,
-        "base_cast_speed_+%_per_frenzy_charge": 15.0,
-        "object_inherent_damage_+%_final_per_frenzy_charge": 4.0,
-        "physical_damage_reduction_%_per_endurance_charge": 15.0,
-        "elemental_damage_reduction_%_per_endurance_charge_if_player_minion": 15.0,
-        "base_max_fortification": 20.0
-    });
-    Ok(serde_json::from_value(val)?)
+fn minion_constants() -> Result<Poe1Constants, Box<dyn std::error::Error>> {
+    let mut consts = constants()?;
+    let flat = MonsterTable::try_from(vec![100.0])?;
+    consts.monster_tables.ally_damage = flat.clone();
+    consts.monster_tables.ally_life = flat.clone();
+    consts.monster_tables.armour = flat.clone();
+    consts.monster_tables.evasion = flat;
+    consts.monster = Poe1MonsterConstants {
+        base_critical_strike_multiplier: 130.0,
+        critical_ailment_dot_multiplier: 0.0,
+        critical_strike_chance_per_power_charge: 200.0,
+        base_attack_speed_per_frenzy_charge: 15.0,
+        base_cast_speed_per_frenzy_charge: 15.0,
+        damage_final_per_frenzy_charge: 4.0,
+        physical_damage_reduction_per_endurance_charge: 15.0,
+        elemental_damage_reduction_per_endurance_charge: 15.0,
+        base_max_fortification: 20.0,
+    };
+    Ok(consts)
 }
 
 fn minion_data() -> Result<GameDataBundle, Box<dyn std::error::Error>> {

@@ -8,16 +8,7 @@ use crate::calc::modlib::{modifier, round};
 use crate::calc::output::Poe1CalcOutput;
 use crate::calc::setup::Env;
 
-const DAMAGE_REDUCTION_CAP: f64 = 90.0;
 const TEMPORAL_CHAINS_CAP: f64 = 75.0;
-const BLOCK_CHANCE_CAP: f64 = 90.0;
-
-/// Block cap (`data.misc.BlockChanceCap`).
-fn block_cap(env: &Env<'_>) -> f64 {
-    env.constants
-        .and_then(|bundle| bundle.misc_const("BlockChanceCap"))
-        .unwrap_or(BLOCK_CHANCE_CAP)
-}
 
 /// Block chance of attacks and spells with the amount over the cap.
 struct Block {
@@ -193,17 +184,12 @@ fn spell_suppression(env: &Env<'_>, cfg: &EvalConfig, out: &mut Poe1CalcOutput) 
         .override_val(&["SpellSuppressionChance"], cfg)
         .and_then(|v| v.as_number())
         .unwrap_or(base_suppress);
-    let supp_cap = env
-        .constants
-        .and_then(|c| c.misc_const("SuppressionChanceCap"))
-        .unwrap_or(100.0);
+    let misc = &env.constants.misc;
+    let supp_cap = misc.suppression_chance_cap;
     let supp_chance = total_suppress.min(supp_cap);
-    let supp_effect_base = env
-        .constants
-        .and_then(|c| c.misc_const("SuppressionEffect"))
-        .unwrap_or(40.0);
-    let supp_effect =
-        (supp_effect_base + env.db.sum(ModType::Base, &["SpellSuppressionEffect"], cfg)).max(0.0);
+    let supp_effect = (misc.suppression_effect
+        + env.db.sum(ModType::Base, &["SpellSuppressionEffect"], cfg))
+    .max(0.0);
     let unexciting = flag(env, "Unexciting");
     let eff_base = if env.enemy_db.flag(&["CannotBeSuppressed"], cfg) {
         0.0
@@ -227,10 +213,7 @@ fn dodge_and_avoidance(
     base_suppress: f64,
     out: &mut Poe1CalcOutput,
 ) {
-    let dodge_cap = env
-        .constants
-        .and_then(|c| c.misc_const("DodgeChanceCap"))
-        .unwrap_or(75.0);
+    let dodge_cap = env.constants.misc.dodge_chance_cap;
     let atk_dodge = env
         .db
         .sum(ModType::Base, &["AttackDodgeChance"], cfg)
@@ -257,10 +240,7 @@ fn dodge_and_avoidance(
     out.set("SpellDodgeChance", spell_dodge);
     out.set("EffectiveSpellDodgeChance", spell_dodge * dodge_factor);
 
-    let avoid_cap = env
-        .constants
-        .and_then(|c| c.misc_const("AvoidChanceCap"))
-        .unwrap_or(75.0);
+    let avoid_cap = env.constants.misc.avoid_chance_cap;
     let mut specific_type_avoidance = false;
     for kind in ["Physical", "Lightning", "Cold", "Fire", "Chaos"] {
         let val = env
@@ -298,7 +278,7 @@ pub(super) fn blocking(
     capture: &mut impl FnMut(DefenceStage<'_>, &Env<'_>),
 ) {
     let cfg = cfg();
-    let cap = block_cap(env);
+    let cap = env.constants.misc.block_chance_cap;
     let max = env
         .db
         .sum(ModType::Base, &["BlockChanceMax"], &cfg)
@@ -394,11 +374,7 @@ pub(super) fn misc(env: &mut Env<'_>, out: &mut Poe1CalcOutput) {
         .db
         .override_val(&["DamageReductionMax"], &cfg)
         .and_then(|v| v.as_number())
-        .unwrap_or_else(|| {
-            env.constants
-                .and_then(|c| c.misc_const("DamageReductionCap"))
-                .unwrap_or(DAMAGE_REDUCTION_CAP)
-        });
+        .unwrap_or(env.constants.misc.damage_reduction_cap);
     out.set("DamageReductionMax", dr_cap);
     let elemental = sum("ElementalDamageReduction");
     for kind in ["Physical", "Fire", "Cold", "Lightning", "Chaos"] {

@@ -221,7 +221,7 @@ mod tests {
             data: serde_json::from_value(pob_fixtures::complete_game_data(json!({
                 "game": Game::Poe1, "upstream_commit": "test", "bases": [], "gems": [], "skills": []
             })))?,
-            constants: None,
+            constants: pob_fixtures::constants(Game::Poe1)?,
         })
     }
 

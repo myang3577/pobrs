@@ -1,6 +1,6 @@
 //! Charge limits, config flags, and charge-based maximums.
 
-use crate::{Node, Spec, TestResult, run, run_with_constants};
+use crate::{Node, Spec, TestResult, run};
 
 use crate::calc::fixtures::START_NODE;
 
@@ -20,7 +20,7 @@ fn charges_follow_config_flags_overrides_and_limits() -> TestResult {
         r#"<Input name="overridePowerCharges" number="2"/>"#,
         r#"<Input name="useFrenzyCharges" boolean="true"/>"#,
     ];
-    let out = run_with_constants(
+    let out = run(
         &Spec {
             nodes: &[2],
             config: &config,

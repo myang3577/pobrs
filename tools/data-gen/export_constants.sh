@@ -4,6 +4,7 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 # shellcheck source-path=SCRIPTDIR
 source "$SCRIPT_DIR/pins.sh"
 IMAGE="pobrs-lua-parity:latest"
@@ -35,6 +36,12 @@ if ! docker image inspect "$IMAGE" >/dev/null 2>&1; then
   docker build -t "$IMAGE" -f "$POB_REPO/Dockerfile" "$POB_REPO"
 fi
 
+DATA_GEN_BIN="$REPO_ROOT/target/release/pob-data-gen"
+if [[ ! -x "$DATA_GEN_BIN" ]]; then
+  echo "ERROR: $DATA_GEN_BIN not found (build pob-data-gen --release first)" >&2
+  exit 1
+fi
+
 mkdir -p "$OUT_DIR_RAW"
 OUT_DIR="$(cd "$OUT_DIR_RAW" && pwd)"
 OUT_NAME="constants-${GAME}.json"
@@ -51,5 +58,8 @@ docker run --rm \
   -e "CONSTANTS_OUT=/out/$OUT_NAME" \
   "$IMAGE" \
   luajit /tools/export_constants.lua
+
+# The engine does not load a file that lacks a constant, so check the file now.
+"$DATA_GEN_BIN" inspect-constants "$OUT_DIR/$OUT_NAME" >/dev/null
 
 echo "Wrote $OUT_DIR/$OUT_NAME" >&2

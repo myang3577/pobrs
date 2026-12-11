@@ -2,43 +2,43 @@
 //! damage redirection in hit-pool, maximum-hit, and EHP calculations.
 
 use pob_core::build_xml::BuildDocument;
-use pob_data_gen::constants::GameConstantsBundle;
+use pob_data_gen::constants::Poe1Constants;
 use pob_data_gen::game_data::GameDataBundle;
-use pob_poe1::calc::{Poe1CalcOutput, calculate_build_with_constants};
+use pob_poe1::calc::{Poe1CalcOutput, calculate_build};
 use serde_json::json;
 
 use crate::calc::fixtures::START_NODE;
 use crate::{Node, TestResult, constants, data, item, tree};
 
-fn ally_constants() -> Result<GameConstantsBundle, Box<dyn std::error::Error>> {
-    let mut val = serde_json::to_value(constants()?)?;
+fn ally_constants() -> Result<Poe1Constants, Box<dyn std::error::Error>> {
+    let mut consts = constants()?;
     let mut ally_table = vec![100.0; 100];
     ally_table[71] = 1644.0;
     ally_table[84] = 3236.0;
-    val["monster_tables"]["monsterAllyLifeTable"] = json!(ally_table);
-    val["skill_stat_map"]["minion_maximum_life_+%"] = json!({
+    consts.monster_tables.ally_life = ally_table.try_into()?;
+    consts.skill_stat_map.insert("minion_maximum_life_+%".to_owned(), serde_json::from_value(json!({
         "mods": [{"name": "MinionModifier", "mod_type": "LIST", "flags": 0, "keyword_flags": 0,
                   "tags": [], "value": {"mod": {"name": "Life", "mod_type": "INC", "value": null,
                                                 "flags": 0, "keyword_flags": 0, "tags": []}}}],
         "groups": [], "div": null, "mult": null, "value": null, "base": null, "skill_flag": null
-    });
-    val["skill_stat_map"]["active_skill_minion_life_+%_final"] = json!({
+    }))?);
+    consts.skill_stat_map.insert("active_skill_minion_life_+%_final".to_owned(), serde_json::from_value(json!({
         "mods": [{"name": "MinionModifier", "mod_type": "LIST", "flags": 0, "keyword_flags": 0,
                   "tags": [], "value": {"mod": {"name": "Life", "mod_type": "MORE", "value": null,
                                                 "flags": 0, "keyword_flags": 0, "tags": []}}}],
         "groups": [], "div": null, "mult": null, "value": null, "base": null, "skill_flag": null
-    });
-    val["skill_stat_map"]["number_of_void_spawns_allowed"] = json!({
+    }))?);
+    consts.skill_stat_map.insert("number_of_void_spawns_allowed".to_owned(), serde_json::from_value(json!({
         "mods": [{"name": "ActiveVoidSpawnLimit", "mod_type": "BASE", "flags": 0, "keyword_flags": 0,
                   "tags": [], "value": null}],
         "groups": [], "div": null, "mult": null, "value": null, "base": null, "skill_flag": null
-    });
-    val["skill_stat_map"]["base_number_of_golems_allowed"] = json!({
+    }))?);
+    consts.skill_stat_map.insert("base_number_of_golems_allowed".to_owned(), serde_json::from_value(json!({
         "mods": [{"name": "ActiveGolemLimit", "mod_type": "BASE", "flags": 0, "keyword_flags": 0,
                   "tags": [], "value": null}],
         "groups": [], "div": null, "mult": null, "value": null, "base": null, "skill_flag": null
-    });
-    Ok(serde_json::from_value(val)?)
+    }))?);
+    Ok(consts)
 }
 
 fn minion_skill(
@@ -214,11 +214,11 @@ fn run_ally(
          <Config activeConfigSet=\"1\"><ConfigSet id=\"1\">{config_xml}</ConfigSet></Config>\
          </PathOfBuilding>"
     );
-    Ok(calculate_build_with_constants(
+    Ok(calculate_build(
         &BuildDocument::parse(&xml)?,
         &tree(nodes)?,
         &ally_data()?,
-        Some(&ally_constants()?),
+        &ally_constants()?,
     )?)
 }
 
@@ -294,9 +294,11 @@ fn finite_ally_pool_exhausts_instead_of_multiplying_ehp_forever() -> TestResult 
     // Override Sentinel life to 40 so a 100-damage hit redirects 20 per hit and exhausts it in 2
     // hits.
     let small_cfg = "<Input name=\"TotalRadianceSentinelLife\" number=\"40\"/>\
+        <Input name=\"enemyIsBoss\" string=\"None\"/>\
         <Input name=\"enemyPhysicalDamage\" number=\"100\"/>\
         <Input name=\"enemyCritChance\" number=\"0\"/>";
     let large_cfg = "<Input name=\"TotalRadianceSentinelLife\" number=\"50000\"/>\
+        <Input name=\"enemyIsBoss\" string=\"None\"/>\
         <Input name=\"enemyPhysicalDamage\" number=\"100\"/>\
         <Input name=\"enemyCritChance\" number=\"0\"/>";
     let nodes = [START_NODE, radiant];

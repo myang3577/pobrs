@@ -46,7 +46,6 @@ const DOT_IS_AREA_SKILLS: &[&str] = &[
 
 const IMPALE_STORED_BASE: f64 = 0.1;
 pub(in crate::calc) const DOT_DPS_CAP: f64 = 35_791_394.0;
-const PDR_CAP: f64 = 75.0;
 
 pub(super) fn dot_effective_mult(env: &Env<'_>, cfg: &EvalConfig, kind: &str) -> f64 {
     dot_effective_mult_with_taken_cfg(env, cfg, cfg, kind)
@@ -60,10 +59,7 @@ fn dot_effective_mult_with_taken_cfg(
 ) -> f64 {
     let taken = mitigation::dot_damage_taken(env, taken_cfg, kind);
     if kind == "Physical" {
-        let cap = env
-            .constants
-            .and_then(|c| c.misc_const("EnemyPhysicalDamageReductionCap"))
-            .unwrap_or(PDR_CAP);
+        let cap = env.constants.misc.enemy_physical_damage_reduction_cap;
         let pdr = env
             .enemy_db
             .sum(
@@ -130,10 +126,7 @@ pub(super) fn calc_impale(
     let eff_more = (db.more(&["ImpaleEffect"], cfg) * 100.0).round() / 100.0;
     let stored_dmg = IMPALE_STORED_BASE * eff_inc * eff_more;
     let hit_mod = stored_dmg * stacks;
-    let cap = env
-        .constants
-        .and_then(|c| c.misc_const("EnemyPhysicalDamageReductionCap"))
-        .unwrap_or(PDR_CAP);
+    let cap = env.constants.misc.enemy_physical_damage_reduction_cap;
     let resist = if db.flag(&["IgnoreEnemyImpalePhysicalDamageReduction"], cfg) {
         0.0
     } else {

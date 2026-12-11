@@ -41,6 +41,7 @@ fn write_multi_tree_dir(prefix: &str) -> Result<(TempDir, GameBundle), Box<dyn s
             "+40 to Intelligence",
         ))?,
     )?;
+    pob_fixtures::write_data_files(Game::Poe2, &dir.0)?;
     let bundle = GameBundle::load_from_dir(Game::Poe2, &dir.0)?;
     Ok((dir, bundle))
 }

@@ -23,7 +23,7 @@ fn second_granted_effect_is_the_second_active_skill() -> TestResult {
     gem.secondary_granted_effect_id = Some("SecondaryHit".to_owned());
     let dps = |index| -> Result<f64, Box<dyn std::error::Error>> {
         let group = spell_group("PrimaryHit", index);
-        Ok(eval_groups(&group, &bundle, true)?.stat("TotalDPS"))
+        Ok(eval_groups(&group, &bundle)?.stat("TotalDPS"))
     };
     let ratio = dps(2)? / dps(1)?;
     assert!((ratio - 3.0).abs() < 1e-6, "ratio {ratio}");
@@ -49,7 +49,7 @@ fn cooldown_spell_output(
         skill.cast_time = Some(0.0);
         set_skill_data(&mut bundle, name, "showAverage", &json!(true))?;
     }
-    eval_groups(&spell_group(name, 1), &bundle, true)
+    eval_groups(&spell_group(name, 1), &bundle)
 }
 
 #[test]
@@ -153,7 +153,7 @@ const GROUP: &str = r#"<Skill enabled="true" mainActiveSkill="2" slot=""><Gem na
 #[test]
 fn automation_support_triggers_at_the_longer_cooldown() -> TestResult {
     let bundle = automation_bundle(4.0, 100.0)?;
-    let out = eval_groups(GROUP, &bundle, true)?;
+    let out = eval_groups(GROUP, &bundle)?;
     // The support doubles cooldown recovery: 4 / 2 = 2 seconds against 0.6 / 2 = 0.3 seconds.
     assert_global_trigger(&out, ticks(2.0));
     Ok(())
@@ -162,14 +162,14 @@ fn automation_support_triggers_at_the_longer_cooldown() -> TestResult {
 #[test]
 fn automation_trigger_cooldown_applies_when_the_spell_has_none() -> TestResult {
     let bundle = automation_bundle(0.1, 0.0)?;
-    let out = eval_groups(GROUP, &bundle, true)?;
+    let out = eval_groups(GROUP, &bundle)?;
     let action = ticks(0.6);
     assert!((out.stat("SkillTriggerRate") - 1.0 / action).abs() < 1e-9);
     assert!(out.stat("TotalDPS") > 0.0);
     Ok(())
 }
 
-fn add_brand_stat_maps(consts: &mut pob_data_gen::constants::GameConstantsBundle) -> TestResult {
+fn add_brand_stat_maps(consts: &mut pob_data_gen::constants::Poe1Constants) -> TestResult {
     for (stat, mapping) in [
         (
             "base_sigil_repeat_frequency_ms",
@@ -216,7 +216,7 @@ fn add_brand_stat_maps(consts: &mut pob_data_gen::constants::GameConstantsBundle
 fn arcanist_brand_bundle() -> Result<
     (
         pob_data_gen::game_data::GameDataBundle,
-        pob_data_gen::constants::GameConstantsBundle,
+        pob_data_gen::constants::Poe1Constants,
     ),
     Box<dyn std::error::Error>,
 > {

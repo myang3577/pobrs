@@ -8,7 +8,6 @@ use super::super::output::Poe1CalcOutput;
 use super::super::setup::Env;
 use super::cfg;
 use super::pools::{DAMAGE_TYPES, enemy_converted_damage_mult, enemy_damage_mult};
-use crate::calc::enemy;
 
 fn player_cfg() -> EvalConfig {
     EvalConfig {
@@ -157,8 +156,8 @@ mod tests {
     #[test]
     fn survival_time_stays_finite_when_enemy_speed_or_action_speed_reaches_zero()
     -> Result<(), Box<dyn std::error::Error>> {
-        let (doc, tree, data) = test_env::empty_inputs()?;
-        let mut env = test_env::empty_env(&doc, &tree, &data)?;
+        let inputs = test_env::empty_inputs()?;
+        let mut env = inputs.env()?;
         env.enemy_db
             .add_mod(Mod::number("Speed", ModType::Inc, -100.0));
         env.enemy_db
@@ -265,22 +264,21 @@ pub(super) fn record_enemy_damage(
     let mut enemy_dmg = [0.0; 5];
     let mut total_enemy_in = 0.0;
     let cfg = enemy_cfg();
-    let phys_raw = env.enemy.damage("Physical").unwrap_or(0.0)
+    let phys_raw = env.enemy.damage("Physical")
         + (env
             .enemy_db
             .sum(ModType::Base, &["PhysicalMin", "PhysicalMax"], &cfg)
             / 2.0);
     let skill_bonus = 1.0
-        + enemy::table_value(
-            env.constants,
-            "monsterPhysConversionMultiTable",
-            env.enemy_level,
-        )
-        .unwrap_or(0.0)
+        + env
+            .constants
+            .monster_tables
+            .phys_conversion_multi
+            .at_level(env.enemy_level)
             / 100.0;
     let (converted_total, converted) = physical_conversion(&env.enemy_db, skill_bonus);
     for (i, kind) in DAMAGE_TYPES.iter().enumerate() {
-        let raw = env.enemy.damage(kind).unwrap_or(0.0)
+        let raw = env.enemy.damage(kind)
             + env.enemy_db.sum(
                 ModType::Base,
                 &[&format!("{kind}Min"), &format!("{kind}Max")],

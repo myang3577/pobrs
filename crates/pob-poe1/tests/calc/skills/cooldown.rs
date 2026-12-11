@@ -4,7 +4,7 @@ use serde_json::{Value, json};
 
 use pob_poe1::calc::Poe1CalcOutput;
 
-use crate::{Gear, Node, Spec, TestResult, data, run_with_constants};
+use crate::{Gear, Node, Spec, TestResult, data, run};
 
 use crate::calc::fixtures::{
     START_NODE, SkillSpec, add_skill, check_near, eval_bundle, group, rusted_sword, with_skills,
@@ -56,7 +56,6 @@ fn eval_cooldown_skill(
         },
         nodes,
         &bundle,
-        false,
     )?;
     Ok(out.stat("Cooldown"))
 }
@@ -73,7 +72,7 @@ fn speedup_does_not_double_count_recoupable_damage() -> TestResult {
             "10% of Damage Taken Recouped as Life",
         ],
     );
-    let out = run_with_constants(
+    let out = run(
         &Spec {
             nodes: &[2],
             ..Spec::default()
@@ -186,7 +185,6 @@ fn frozen_sweep(
         },
         &[START_NODE, warcry],
         &bundle,
-        true,
     )
 }
 
@@ -249,7 +247,6 @@ fn frozen_sweep_clears_show_average_so_combined_uses_total_dps() -> TestResult {
         },
         &[START_NODE],
         &bundle,
-        true,
     )?;
     check_near(out.stat("CombinedDPS"), out.stat("TotalDPS"));
     check_near(out.stat("CombinedAvg"), out.stat("TotalDPS"));

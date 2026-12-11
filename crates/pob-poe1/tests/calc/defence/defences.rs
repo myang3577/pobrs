@@ -1,6 +1,6 @@
 //! Item defences, resistances, and defensive keystones.
 
-use crate::{Gear, Node, Spec, TestResult, item, run, run_with_constants};
+use crate::{Gear, Node, Spec, TestResult, item, run};
 
 use crate::calc::fixtures::START_NODE;
 
@@ -161,7 +161,7 @@ fn blind_above_the_maximum_effect_leaves_the_minimum_enemy_hit_chance() -> TestR
         ..Spec::default()
     };
     let evade = |lines: &'static [&'static str]| {
-        run_with_constants(&spec, &[START_NODE, Node(2, "Blind", "notable", lines)])
+        run(&spec, &[START_NODE, Node(2, "Blind", "notable", lines)])
             .map(|out| out.stat("MeleeEvadeChance"))
     };
     assert!(evade(&["+500 to Evasion Rating"])? < 95.0);
@@ -227,14 +227,14 @@ fn blood_magic_removes_mana() -> TestResult {
 
 #[test]
 fn against_you_attack_damage_mod_raises_enemy_physical_damage() -> TestResult {
-    let base = run_with_constants(&Spec::default(), &[START_NODE])?;
+    let base = run(&Spec::default(), &[START_NODE])?;
     let mod_node = Node(
         6,
         "EnemyPhys",
         "notable",
         &["Adds 3 to 9 Physical Damage to Attacks against you"],
     );
-    let boosted = run_with_constants(
+    let boosted = run(
         &Spec {
             nodes: &[6],
             ..Spec::default()

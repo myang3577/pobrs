@@ -4,7 +4,7 @@
 use pob_poe1::calc::Poe1CalcOutput;
 use serde_json::json;
 
-use crate::{Gear, Node, Spec, TestResult, item, run_with_constants};
+use crate::{Gear, Node, Spec, TestResult, item, run};
 
 use crate::calc::fixtures::{
     START_NODE, SkillSpec, add_skill, assert_close, eval_bundle, eval_groups,
@@ -29,7 +29,7 @@ fn main_hex_reports_its_curse_effect_modifier() -> TestResult {
         nodes: &[2],
         ..Spec::default()
     };
-    let out = eval_bundle(&spec, &[START_NODE, node], &bundle, true)?;
+    let out = eval_bundle(&spec, &[START_NODE, node], &bundle)?;
     assert_close(out.stat("CurseEffectMod"), 1.25);
     Ok(())
 }
@@ -95,7 +95,7 @@ fn bundle_with_hex_stats(
 fn curse_raises_damage_taken_by_the_enemy() -> TestResult {
     let bundle = bundle_with_hexes(&[("HexA", 25.0)])?;
     let dps = |groups: &str| -> Result<f64, Box<dyn std::error::Error>> {
-        Ok(eval_groups(&format!("{SPELL}{groups}"), &bundle, true)?.stat("TotalDPS"))
+        Ok(eval_groups(&format!("{SPELL}{groups}"), &bundle)?.stat("TotalDPS"))
     };
     let ratio = dps(&hex_group("HexA", ""))? / dps("")?;
     assert!((ratio - 1.25).abs() < 1e-6, "ratio {ratio}");
@@ -125,8 +125,8 @@ fn snipers_mark_increases_projectile_hit_damage() -> TestResult {
                 .ok_or("missing spell")?;
             spell.skill_types.push("Projectile".to_owned());
         }
-        let plain = eval_groups(SPELL, &bundle, true)?;
-        let with_mark = eval_groups(&marked, &bundle, true)?;
+        let plain = eval_groups(SPELL, &bundle)?;
+        let with_mark = eval_groups(&marked, &bundle)?;
         assert_close(
             with_mark.stat("AverageHit") / plain.stat("AverageHit"),
             ratio,
@@ -143,7 +143,7 @@ fn curses_add_the_enemy_self_ailment_chances_to_ailment_chances() -> TestResult 
     ];
     let bundle = bundle_with_hex_stats(&hexes)?;
     // The default curse limit is one, so each hex runs alone.
-    let eval = |id: &str| eval_groups(&format!("{SPELL}{}", hex_group(id, "")), &bundle, true);
+    let eval = |id: &str| eval_groups(&format!("{SPELL}{}", hex_group(id, "")), &bundle);
     let ignite = eval("HexIgnite")?;
     assert_eq!(ignite.stat("IgniteChanceOnHit"), 25.0);
     let poison = eval("HexPoison")?;
@@ -160,9 +160,8 @@ fn the_same_curse_from_two_groups_applies_once() -> TestResult {
         hex_group("HexA", ""),
         hex_group("HexA", "Helmet")
     );
-    let twice = eval_groups(&groups, &bundle, true)?.stat("TotalDPS");
-    let once =
-        eval_groups(&format!("{SPELL}{}", hex_group("HexA", "")), &bundle, true)?.stat("TotalDPS");
+    let twice = eval_groups(&groups, &bundle)?.stat("TotalDPS");
+    let once = eval_groups(&format!("{SPELL}{}", hex_group("HexA", "")), &bundle)?.stat("TotalDPS");
     assert!((twice - once).abs() < 1e-9);
     Ok(())
 }
@@ -170,9 +169,9 @@ fn the_same_curse_from_two_groups_applies_once() -> TestResult {
 #[test]
 fn only_the_curse_limit_of_different_curses_apply() -> TestResult {
     let bundle = bundle_with_hexes(&[("HexA", 25.0), ("HexB", 25.0)])?;
-    let base = eval_groups(SPELL, &bundle, true)?.stat("TotalDPS");
+    let base = eval_groups(SPELL, &bundle)?.stat("TotalDPS");
     let both = format!("{SPELL}{}{}", hex_group("HexA", ""), hex_group("HexB", ""));
-    let out = eval_groups(&both, &bundle, true)?;
+    let out = eval_groups(&both, &bundle)?;
     // One curse by default: the second hex does not stack.
     assert!((out.stat("TotalDPS") / base - 1.25).abs() < 1e-6);
     assert_eq!(out.stat("EnemyCurseLimit"), 1.0);
@@ -182,7 +181,7 @@ fn only_the_curse_limit_of_different_curses_apply() -> TestResult {
 #[test]
 fn a_higher_priority_curse_replaces_a_lower_one_beyond_the_limit() -> TestResult {
     let bundle = bundle_with_hexes(&[("Temporal Chains", 10.0), ("Despair", 25.0)])?;
-    let base = eval_groups(SPELL, &bundle, true)?.stat("TotalDPS");
+    let base = eval_groups(SPELL, &bundle)?.stat("TotalDPS");
     for order in [
         ["Temporal Chains", "Despair"],
         ["Despair", "Temporal Chains"],
@@ -192,7 +191,7 @@ fn a_higher_priority_curse_replaces_a_lower_one_beyond_the_limit() -> TestResult
             hex_group(order[0], ""),
             hex_group(order[1], "")
         );
-        let dps = eval_groups(&groups, &bundle, true)?.stat("TotalDPS");
+        let dps = eval_groups(&groups, &bundle)?.stat("TotalDPS");
         assert!((dps / base - 1.25).abs() < 1e-6, "{order:?}");
     }
     Ok(())
@@ -207,8 +206,7 @@ fn gem(id: &str, enabled: bool) -> String {
 /// Ratio of the damage of the build with the groups to the damage without curses.
 fn hex_ratio(groups: &str, bundle: &pob_data_gen::game_data::GameDataBundle) -> f64 {
     let dps = |text: &str| {
-        eval_groups(&format!("{SPELL}{text}"), bundle, true)
-            .map_or_default(|out| out.stat("TotalDPS"))
+        eval_groups(&format!("{SPELL}{text}"), bundle).map_or_default(|out| out.stat("TotalDPS"))
     };
     dps(groups) / dps("")
 }
@@ -258,7 +256,7 @@ fn eval(
         slot: "Weapon 1",
         text: item("Rusted Sword", &["Quality: 0", "Physical Damage: 15"]),
     }];
-    run_with_constants(
+    run(
         &Spec {
             gear: &gear,
             nodes: &[node.0],
@@ -354,7 +352,6 @@ fn force_enable_curse_application_keeps_item_curse_enabled_under_disabled_spells
             },
             &nodes,
             &bundle,
-            true,
         )
     };
     // Added Fire grants 10-20 (15 avg) fire hit damage.
@@ -395,7 +392,6 @@ fn disabled_herald_clears_affected_by_herald_and_herald_multiplier() -> TestResu
         },
         &nodes,
         &bundle,
-        true,
     )?;
     assert_eq!(active.stat("Armour"), 150.0);
 
@@ -407,7 +403,6 @@ fn disabled_herald_clears_affected_by_herald_and_herald_multiplier() -> TestResu
         },
         &nodes,
         &bundle,
-        true,
     )?;
     assert_eq!(disabled.stat("Armour"), 0.0);
     Ok(())

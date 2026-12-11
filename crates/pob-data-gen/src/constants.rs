@@ -3,6 +3,10 @@
 //! The JSON bundle is produced by `tools/data-gen/export_constants.sh` from pinned upstream `PoB`
 //! data.
 
+mod high_precision;
+mod monster_table;
+mod poe1;
+
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::Path;
@@ -11,6 +15,12 @@ use pob_core::Game;
 use pob_core::mod_db::{ModType, StoreState};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+
+pub use high_precision::{HighPrecisionMod, register_high_precision_mods};
+pub use monster_table::MonsterTable;
+pub use poe1::{
+    Poe1Constants, Poe1MiscConstants, Poe1MonsterConstants, Poe1MonsterTables, Poe1SkillDamage,
+};
 
 /// Tag attached to a [`StatModTemplate`], such as `Condition`, `Multiplier`, or `SkillType`.
 ///
@@ -142,6 +152,50 @@ pub struct GameConstantsBundle {
     /// Entries of upstream `data.highPrecisionMods`, sorted by name and type.
     #[serde(default)]
     pub high_precision_mods: Vec<HighPrecisionModEntry>,
+}
+
+/// The constants of one game.
+#[derive(Debug, Clone, PartialEq)]
+pub enum GameConstants {
+    /// `PoE` 1.
+    Poe1(Box<Poe1Constants>),
+    /// `PoE` 2.
+    Poe2(GameConstantsBundle),
+}
+
+impl GameConstants {
+    /// Loads the constants of `game` from a JSON file.
+    ///
+    /// # Errors
+    ///
+    /// Returns a message if the file cannot be read, lacks a constant, or belongs to another
+    /// game.
+    pub fn from_path(game: Game, path: &Path) -> Result<Self, String> {
+        let bytes =
+            fs::read(path).map_err(|err| format!("failed to read {}: {err}", path.display()))?;
+        let invalid = |err| format!("invalid constants in {}: {err}", path.display());
+        let (constants, actual) = match game {
+            Game::Poe1 => {
+                let constants: Box<Poe1Constants> =
+                    serde_json::from_slice(&bytes).map_err(invalid)?;
+                let actual = constants.game;
+                (Self::Poe1(constants), actual)
+            }
+            Game::Poe2 => {
+                let constants: GameConstantsBundle =
+                    serde_json::from_slice(&bytes).map_err(invalid)?;
+                let actual = constants.game;
+                (Self::Poe2(constants), actual)
+            }
+        };
+        if actual != game {
+            return Err(format!(
+                "{} contains {actual} constants, not {game} constants",
+                path.display()
+            ));
+        }
+        Ok(constants)
+    }
 }
 
 impl GameConstantsBundle {

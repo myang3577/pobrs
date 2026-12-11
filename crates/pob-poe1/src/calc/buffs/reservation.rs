@@ -230,7 +230,5 @@ fn low_pool_threshold(env: &Env<'_>, pool: &str, cfg: &EvalConfig) -> f64 {
     if low > 0.0 {
         return low;
     }
-    env.constants
-        .and_then(|c| c.misc_const("LowPoolThreshold"))
-        .unwrap_or(0.5)
+    env.constants.misc.low_pool_threshold
 }

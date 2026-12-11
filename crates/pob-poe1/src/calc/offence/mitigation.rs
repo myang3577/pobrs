@@ -5,8 +5,6 @@ use pob_core::mod_db::{EvalConfig, KeywordFlags, ModFlags, ModStore, ModType};
 use crate::calc::setup::Env;
 
 const ELEMENTAL: [&str; 3] = ["Lightning", "Cold", "Fire"];
-const RESIST_FLOOR: f64 = -200.0;
-const PHYSICAL_REDUCTION_CAP: f64 = 75.0;
 
 fn base_sum(db: &dyn ModStore, cfg: &EvalConfig, names: &[&str]) -> f64 {
     db.sum(ModType::Base, names, cfg)
@@ -30,10 +28,7 @@ fn physical_resist(env: &Env<'_>, db: &dyn ModStore, cfg: &EvalConfig, average: 
     }
     let armour = env.enemy.armour.max(0.0);
     let raw = average * db.more(&["CalcArmourAsThoughDealing"], cfg);
-    let cap = env
-        .constants
-        .and_then(|bundle| bundle.misc_const("EnemyPhysicalDamageReductionCap"))
-        .unwrap_or(PHYSICAL_REDUCTION_CAP);
+    let cap = env.constants.misc.enemy_physical_damage_reduction_cap;
     let reduction = env.enemy_db.sum(
         ModType::Base,
         &["PhysicalDamageReduction"],
@@ -141,10 +136,7 @@ fn enemy_resist_modifiers(env: &Env<'_>, cfg: &EvalConfig, kind: &str) -> f64 {
 
 /// Enemy resistance after overrides, player resistance substitution, and curses.
 pub(super) fn enemy_resistance(env: &Env<'_>, cfg: &EvalConfig, kind: &str) -> f64 {
-    let floor = env
-        .constants
-        .and_then(|c| c.misc_const("ResistFloor"))
-        .unwrap_or(RESIST_FLOOR);
+    let floor = env.constants.misc.resist_floor;
     let name = format!("{kind}Resist");
     let fixed = env
         .enemy_db

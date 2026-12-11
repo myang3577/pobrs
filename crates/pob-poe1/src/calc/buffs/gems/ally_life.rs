@@ -4,7 +4,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModTag, ModType, ModValue};
-use pob_data_gen::constants::GameConstantsBundle;
+use pob_data_gen::constants::Poe1Constants;
 use pob_data_gen::game_data::MinionDef;
 
 use super::buff_effect::{SkillBuffSetup, build_skill_buff_setup, skill_cfg};
@@ -312,12 +312,10 @@ fn compute_minion_life(
     cfg: &EvalConfig,
     minion_id: &str,
     minion: &MinionDef,
-    constants: &GameConstantsBundle,
+    constants: &Poe1Constants,
 ) -> f64 {
     let level = resolve_minion_level(env, setup, cfg);
-    let table = constants
-        .monster_stat_at_level("monsterAllyLifeTable", level)
-        .unwrap_or(0.0);
+    let table = constants.monster_tables.ally_life.at_level(level);
     let mut minion_db = ModDB::new();
     minion_db.state.set_multiplier("Level", f64::from(level));
     minion_db.add_mod(
@@ -421,11 +419,11 @@ fn collect_skill_ally_pools(
     env: &Env<'_>,
     active: &GemEffect<'_>,
     group: &GemGroup<'_>,
-    constants: &GameConstantsBundle,
     out: &Poe1CalcOutput,
     calculated: &mut BTreeSet<&'static str>,
     additions: &mut Vec<Mod>,
 ) {
+    let constants = env.constants;
     let (linked, types) = link_supports(&group.supports, active.skill);
     if types.contains("MinionsAreUndamagable") {
         return;
@@ -437,7 +435,7 @@ fn collect_skill_ally_pools(
         return;
     };
     let cfg = skill_cfg(active, &types, group.slot.as_deref());
-    let setup = build_skill_buff_setup(env, active, &linked, &types, &cfg, Some(constants));
+    let setup = build_skill_buff_setup(env, active, &linked, &types, &cfg, constants);
     let has_companionship = setup
         .support_globals
         .iter()
@@ -483,22 +481,11 @@ pub(in crate::calc) fn apply_ally_life_pools(
     if env.db.sum(ModType::Base, &ALLY_REDIRECTS, &global) == 0.0 {
         return;
     }
-    let Some(constants) = env.constants else {
-        return;
-    };
     let mut calculated: BTreeSet<&'static str> = BTreeSet::new();
     let mut additions: Vec<Mod> = Vec::new();
     for group in groups {
         for active in &group.actives {
-            collect_skill_ally_pools(
-                env,
-                active,
-                group,
-                constants,
-                out,
-                &mut calculated,
-                &mut additions,
-            );
+            collect_skill_ally_pools(env, active, group, out, &mut calculated, &mut additions);
         }
     }
     for m in additions {

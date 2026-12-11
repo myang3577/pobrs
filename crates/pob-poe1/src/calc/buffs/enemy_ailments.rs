@@ -375,8 +375,8 @@ mod tests {
         bonechill: bool,
         prepare: impl FnOnce(&mut Env<'_>),
     ) -> Result<(f64, Poe1CalcOutput), Box<dyn std::error::Error>> {
-        let (doc, tree, data) = test_env::empty_inputs()?;
-        let mut env = test_env::empty_env(&doc, &tree, &data)?;
+        let inputs = test_env::empty_inputs()?;
+        let mut env = inputs.env()?;
         env.db
             .add_mod(Mod::number("ChillOverride", ModType::Base, 10.0));
         env.enemy_db.add_mod(Mod::flag("Condition:Chilled"));
@@ -392,8 +392,8 @@ mod tests {
     #[test]
     fn frozen_enemy_has_reduced_action_speed() -> Result<(), Box<dyn std::error::Error>> {
         let action_speed = |prepare: fn(&mut Env<'_>)| -> Result<f64, Box<dyn std::error::Error>> {
-            let (doc, tree, data) = test_env::empty_inputs()?;
-            let mut env = test_env::empty_env(&doc, &tree, &data)?;
+            let inputs = test_env::empty_inputs()?;
+            let mut env = inputs.env()?;
             env.skill_ailments.max_sums = vec![BTreeMap::new()];
             prepare(&mut env);
             apply(&mut env, &mut Poe1CalcOutput::default());

@@ -1,8 +1,8 @@
 //! Selected part of a multi-part skill (`skillPart`) and `SkillPart` tag gating.
 
-use pob_data_gen::constants::GameConstantsBundle;
+use pob_data_gen::constants::Poe1Constants;
 use pob_data_gen::game_data::GameDataBundle;
-use pob_poe1::calc::calculate_build_with_constants;
+use pob_poe1::calc::calculate_build;
 use serde_json::{Value, json};
 
 use crate::calc::fixtures::{
@@ -13,7 +13,7 @@ use crate::{Spec, TestResult, build_xml, constants, data, tree};
 
 /// A fire spell with `part_count` parts, and a support with a 100% more damage modifier that
 /// carries the given `SkillPart` tag.
-fn bundle(part_count: u32, tag: &Value) -> Result<(GameDataBundle, GameConstantsBundle), String> {
+fn bundle(part_count: u32, tag: &Value) -> Result<(GameDataBundle, Poe1Constants), String> {
     let err = |e: serde_json::Error| e.to_string();
     let mut bundle = data().map_err(|e| e.to_string())?;
     let mut skill = make_spell_skill("PartBolt", "Fire");
@@ -65,7 +65,7 @@ fn fire_average(part_count: u32, tag: &Value, gem_attrs: &str) -> Result<f64, St
     };
     let doc = build_xml(&spec).map_err(|e| e.to_string())?;
     let tree = tree(&[START_NODE]).map_err(|e| e.to_string())?;
-    calculate_build_with_constants(&doc, &tree, &bundle, Some(&consts))
+    calculate_build(&doc, &tree, &bundle, &consts)
         .map(|out| out.stat("FireHitAverage"))
         .map_err(|e| e.to_string())
 }
@@ -154,8 +154,7 @@ fn eccentric_tendrils_average_normal_and_stronger_pulses() -> TestResult {
     Ok(())
 }
 
-fn concoction_bundle() -> Result<(GameDataBundle, GameConstantsBundle), Box<dyn std::error::Error>>
-{
+fn concoction_bundle() -> Result<(GameDataBundle, Poe1Constants), Box<dyn std::error::Error>> {
     let mut bundle = data()?;
     crate::calc::skill_fixtures::add_divine_life_flask(&mut bundle)?;
     let mut skill = crate::calc::skill_fixtures::test_attack_skill(
@@ -239,11 +238,11 @@ fn concoction_adds_life_flask_chaos_damage_only_on_part_two_with_flask() -> Test
             config: &[r#"<Input name="enemyChaosResist" number="0"/>"#],
             ..Spec::default()
         })?;
-        Ok(calculate_build_with_constants(
+        Ok(calculate_build(
             &doc,
             &tree(&[START_NODE])?,
             &bundle,
-            Some(&consts),
+            &consts,
         )?)
     };
     // Divine Life Flask: 2400 * 1.20 * 1.65 = 4752; 20% = 950.4 added chaos.
@@ -288,7 +287,7 @@ fn concoction_excludes_hybrid_flask_life_recovery() -> TestResult {
         config: &[r#"<Input name="enemyChaosResist" number="0"/>"#],
         ..Spec::default()
     })?;
-    let out = calculate_build_with_constants(&doc, &tree(&[START_NODE])?, &bundle, Some(&consts))?;
+    let out = calculate_build(&doc, &tree(&[START_NODE])?, &bundle, &consts)?;
     assert_close(out.stat("ChaosMinBase"), 100.0);
     assert_close(out.stat("ChaosMaxBase"), 200.0);
     assert_eq!(out.stat("LifeFlaskRecovery"), 0.0);

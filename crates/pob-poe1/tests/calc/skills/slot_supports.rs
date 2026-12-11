@@ -2,7 +2,7 @@
 
 use serde_json::Value;
 
-use crate::{Gear, Spec, TestResult, data, run_with_constants};
+use crate::{Gear, Spec, TestResult, data, run};
 
 use crate::calc::fixtures::{START_NODE, SkillSpec, add_skill, eval_groups, spell_group};
 
@@ -20,7 +20,7 @@ fn armour(groups: &str) -> Res<f64> {
         groups,
         ..Spec::default()
     };
-    Ok(run_with_constants(&spec, &[START_NODE])?.stat("Armour"))
+    Ok(run(&spec, &[START_NODE])?.stat("Armour"))
 }
 
 #[test]
@@ -58,7 +58,7 @@ fn no_supports_item_granted_skill_skips_slot_and_own_supports() -> TestResult {
         text: "Rarity: RARE\nCurse Plate\nPlate Vest\nCurse Enemies with Determination on Hit"
             .to_owned(),
     }];
-    let out = run_with_constants(
+    let out = run(
         &Spec {
             gear: &gear,
             groups: &groups,
@@ -73,7 +73,7 @@ fn no_supports_item_granted_skill_skips_slot_and_own_supports() -> TestResult {
         text: "Rarity: RARE\nCurse Plate\nPlate Vest\nTrigger Level 1 Determination on Hit"
             .to_owned(),
     }];
-    let supported = run_with_constants(
+    let supported = run(
         &Spec {
             gear: &trigger_gear,
             groups: &groups,
@@ -104,7 +104,7 @@ fn totem_skill_outputs_the_totem_limit_of_the_main_skill() -> TestResult {
         tags: serde_json::json!([]),
     };
     add_skill(&mut bundle, &totem)?;
-    let out = eval_groups(&spell_group("TestTotem", 1), &bundle, true)?;
+    let out = eval_groups(&spell_group("TestTotem", 1), &bundle)?;
     assert_eq!(out.stat("ActiveTotemLimit"), 3.0);
     assert_eq!(out.stat("TotemsSummoned"), 3.0);
     Ok(())

@@ -123,15 +123,6 @@ fn anoint_bundle(game: Game, with_recipes: bool) -> Result<GameBundle, Box<dyn s
         &nodes,
     )?;
     bundle.data = spell_data(game)?;
-    bundle.constants = Some(serde_json::from_value(json!({
-        "game": game,
-        "upstream_commit": "test",
-        "character_constants": {},
-        "game_constants": {},
-        "monster_constants": {},
-        "monster_tables": {},
-        "skill_stat_map": {}
-    }))?);
     Ok(bundle)
 }
 

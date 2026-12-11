@@ -380,7 +380,7 @@ mod tests {
             "bases": [], "gems": [], "skills": [], "upstream_commit": "test", "game": game
         })))?;
         Ok(GameBundle {
-            constants: None,
+            constants: pob_fixtures::constants(game)?,
             data,
             game,
             trees: BTreeMap::from([(tree.tree_version.clone(), tree.clone())]),

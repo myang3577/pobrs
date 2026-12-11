@@ -311,7 +311,7 @@ fn one_computation_caches_every_stat() -> Result<(), Failure> {
 #[test]
 fn a_missing_baseline_caches_only_the_requested_stat() -> Result<(), Failure> {
     let mut state = ranking_state(&[])?;
-    // The test data has no game constants, so the build has no `TotalEHP`.
+    // The monsters of the test constants deal no damage, so the build has no finite `TotalEHP`.
     let ehp = state.rank_support_gems(0, SupportRankStat::Ehp, None, None)?;
     assert_eq!(ehp.entries, []);
     assert_eq!(ehp.baseline_value, 0.0);

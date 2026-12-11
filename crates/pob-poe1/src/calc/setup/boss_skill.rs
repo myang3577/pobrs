@@ -1,7 +1,7 @@
 //! Incoming damage profiles from `Data/BossSkills.lua`.
 
 use pob_core::mod_db::{Mod, ModDB, ModStore, ModType};
-use pob_data_gen::constants::GameConstantsBundle;
+use pob_data_gen::constants::Poe1Constants;
 
 use crate::calc::config::Config;
 use crate::calc::enemy::Enemy;
@@ -161,19 +161,14 @@ impl BossSkill {
         }
     }
 
-    /// Resolves the incoming damage per type from the monster damage table `base`.
-    ///
-    /// Without the table, the saved placeholders hold the preset damage.
-    pub(in crate::calc) fn damage(&self, config: &Config, base: Option<f64>) -> [f64; 5] {
+    /// Resolves the incoming damage per type from the monster damage table value `base`.
+    pub(in crate::calc) fn damage(&self, config: &Config, base: f64) -> [f64; 5] {
         let roll = config
             .number("enemyDamageRollRange")
             .unwrap_or(70.0)
             .clamp(0.0, 100.0);
         DAMAGE_TYPES.map(|kind| {
             let name = format!("enemy{kind}Damage");
-            let Some(base) = base else {
-                return config.number(&name).unwrap_or(0.0);
-            };
             config.input_number(&name).unwrap_or_else(|| {
                 self.damage
                     .iter()
@@ -220,13 +215,13 @@ pub(super) fn setup(
     enemy_db: &mut ModDB<'_>,
     config: &Config,
     level: u32,
-    constants: Option<&GameConstantsBundle>,
+    constants: &Poe1Constants,
 ) -> Enemy {
     let preset = BossSkill::from_config(config);
     if let Some(skill) = &preset {
         skill.add_mods(db, enemy_db, config);
     }
-    Enemy::from_config_with_constants(config, level, constants, preset.as_ref())
+    Enemy::from_config(config, level, constants, preset.as_ref())
 }
 
 #[cfg(test)]
@@ -236,7 +231,7 @@ mod tests {
     use super::{BossSkill, Config};
 
     #[test]
-    fn damage_keeps_saved_placeholders_without_the_monster_damage_table()
+    fn damage_comes_from_the_table_and_not_from_the_saved_placeholder()
     -> Result<(), Box<dyn std::error::Error>> {
         let doc = BuildDocument::parse(
             r#"<PathOfBuilding><Build level="90" className="Witch"/><Config><ConfigSet id="1">
@@ -246,9 +241,8 @@ mod tests {
         )?;
         let config = Config::from_document(&doc);
         let skill = BossSkill::from_config(&config).ok_or("missing preset")?;
-        // The saved placeholder wins only when the table is missing; 70% roll gives 2920.
-        assert_eq!(skill.damage(&config, None), [0.0, 5000.0, 0.0, 0.0, 0.0]);
-        let [_, lightning, ..] = skill.damage(&config, Some(100.0));
+        // The default 70% roll gives 2920.
+        let [_, lightning, ..] = skill.damage(&config, 100.0);
         assert!((lightning - 2920.0).abs() < f64::EPSILON);
         Ok(())
     }

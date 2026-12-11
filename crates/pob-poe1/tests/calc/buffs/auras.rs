@@ -1,6 +1,6 @@
 //! Auras, reservation, support gem stat maps, flasks, tattoos, and hit stages.
 
-use crate::{Gear, Node, Spec, TestResult, item, run, run_with_constants};
+use crate::{Gear, Node, Spec, TestResult, item, run};
 
 use crate::calc::fixtures::START_NODE;
 
@@ -194,11 +194,11 @@ fn skill_data_reservation_overrides_the_gem_level_even_with_zero() -> TestResult
             "flags": 0, "keyword_flags": 0, "mod_type": "LIST", "name": "SkillData", "tags": [],
             "value": {"key": "manaReservationPercent", "value": 0}
         }))?);
-    let out =
-        crate::calc::fixtures::eval_bundle(&aura_spec(LINKED, &[]), &[START_NODE], &bundle, false)?;
+    let out = crate::calc::fixtures::eval_bundle(&aura_spec(LINKED, &[]), &[START_NODE], &bundle)?;
     // Eternal Blessing works like this: the support removes the reservation of the aura.
     assert_eq!(out.stat("ManaReserved"), 0.0);
-    assert_eq!(out.stat("Armour"), 100.0);
+    // The support increases the 100 Armour of the aura by 50 percent.
+    assert_eq!(out.stat("Armour"), 150.0);
     Ok(())
 }
 
@@ -211,17 +211,8 @@ fn reservation_efficiency_lowers_reservation() -> TestResult {
 }
 
 #[test]
-fn support_mana_multiplier_applies_without_constants() -> TestResult {
-    let out = run(&aura_spec(LINKED, &[]), &[START_NODE])?;
-    // 65 percent of 47 mana rounds up to 31. Without constants the stat map is not applied.
-    assert_eq!(out.stat("ManaReserved"), 31.0);
-    assert_eq!(out.stat("Armour"), 100.0);
-    Ok(())
-}
-
-#[test]
 fn support_gem_stat_map_scales_aura() -> TestResult {
-    let out = run_with_constants(&aura_spec(LINKED, &[]), &[START_NODE])?;
+    let out = run(&aura_spec(LINKED, &[]), &[START_NODE])?;
     assert_eq!(out.stat("Armour"), 150.0);
     assert_eq!(out.stat("ManaReserved"), 31.0);
     Ok(())
@@ -273,7 +264,7 @@ fn flask_effect_keeps_two_places_of_life_regen_percent() -> TestResult {
         ..Spec::default()
     };
     // 3 * 1.2 keeps its fraction because `LifeRegenPercent` is high precision (`Data.lua:443`).
-    let out = run_with_constants(&spec, &[START_NODE, FLASK_EFFECT])?;
+    let out = run(&spec, &[START_NODE, FLASK_EFFECT])?;
     assert!((out.stat("LifeRegenPercent") - 3.6).abs() < 1e-9);
     Ok(())
 }
@@ -303,7 +294,11 @@ fn vest(base: &'static str) -> Spec<'static> {
 
 #[test]
 fn armour_gives_physical_damage_reduction_against_default_enemy() -> TestResult {
-    let out = run_with_constants(&vest("Plate Vest"), &[START_NODE])?;
+    let spec = Spec {
+        config: &[r#"<Input name="enemyIsBoss" string="Pinnacle"/>"#],
+        ..vest("Plate Vest")
+    };
+    let out = run(&spec, &[START_NODE])?;
     // Enemy hit: round(100 * 1.5 * 8 / 4.4) = 273. Armour 100 gives round(100 / 1465 * 100) = 7.
     assert_eq!(out.stat("PhysicalDamageReduction"), 7.0);
     Ok(())
@@ -311,7 +306,7 @@ fn armour_gives_physical_damage_reduction_against_default_enemy() -> TestResult 
 
 #[test]
 fn maximum_hit_taken_uses_life_pool_and_resistance() -> TestResult {
-    let out = run_with_constants(&Spec::default(), &[START_NODE])?;
+    let out = run(&Spec::default(), &[START_NODE])?;
     // 66 life, resistance penalty of -60 percent: 66 / 1.6 rounds to 41.
     assert_eq!(out.stat("FireMaximumHitTaken"), 41.0);
     assert_eq!(out.stat("ChaosMaximumHitTaken"), 41.0);
@@ -320,7 +315,7 @@ fn maximum_hit_taken_uses_life_pool_and_resistance() -> TestResult {
 
 #[test]
 fn evade_chance_uses_enemy_accuracy() -> TestResult {
-    let out = run_with_constants(&vest("Shagreen Vest"), &[START_NODE])?;
+    let out = run(&vest("Shagreen Vest"), &[START_NODE])?;
     // 117 evasion (100 base + 15, +2 percent) against 10 accuracy: hit chance 46.
     assert_eq!(out.stat("MeleeEvadeChance"), 54.0);
     assert_eq!(out.stat("ProjectileEvadeChance"), 54.0);
@@ -385,7 +380,6 @@ fn warcry_global_effect_scales_by_power_buff_effect_and_uptime() -> TestResult {
         },
         &nodes,
         &bundle,
-        true,
     )?;
     assert_close(avg.stat("LifeRegenPercent"), 6.5);
 
@@ -399,7 +393,6 @@ fn warcry_global_effect_scales_by_power_buff_effect_and_uptime() -> TestResult {
         },
         &nodes,
         &bundle,
-        true,
     )?;
     assert_close(max_hit.stat("LifeRegenPercent"), 13.0);
     Ok(())
@@ -461,7 +454,6 @@ fn forced_mana_reservation_ignores_efficiency_and_blood_magic() -> TestResult {
         },
         &[START_NODE, eff],
         &bundle,
-        true,
     )?;
     // Blood Magic removes mana, so check the forced reservation without Blood Magic too.
     assert_eq!(out.stat("LifeReserved"), 0.0);
@@ -483,7 +475,6 @@ fn forced_mana_reservation_ignores_efficiency_and_blood_magic() -> TestResult {
         },
         &[START_NODE, eff_only],
         &bundle,
-        true,
     )?;
     let mana = out.stat("Mana");
     assert_eq!(out.stat("ManaReserved"), (mana * 0.30).ceil());
