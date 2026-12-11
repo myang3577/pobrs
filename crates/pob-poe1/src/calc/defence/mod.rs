@@ -300,6 +300,7 @@ pub(super) fn calculate_minion(env: &mut Env<'_>, with_hit_pool: bool, out: &mut
     recovery::calculate(env, out, None);
     secondary::misc(env, out);
     avoidance::calculate(env, out);
+    player_misc::calculate_actor(env, out);
     if !with_hit_pool {
         return;
     }

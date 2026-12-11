@@ -100,9 +100,7 @@ fn visit_minion(minion: &Minion<'_>, visit: &mut dyn FnMut(&MinionCast<'_>)) {
     for skill in &minion.casts {
         let db = skill.mod_db_with_parent(env, &env.db);
         let cfg = skill.config();
-        if !skill_data_flag(&db, &cfg, "enable") {
-            continue;
-        }
+        let enabled = skill_data_flag(&db, &cfg, "enable");
         let holds = |condition: Option<&str>| {
             condition.is_none_or(|name| db.flag(&[&format!("Condition:{name}")], &cfg))
         };
@@ -110,7 +108,10 @@ fn visit_minion(minion: &Minion<'_>, visit: &mut dyn FnMut(&MinionCast<'_>)) {
         let effects = global_effects(env, skill, &source)
             .into_iter()
             .filter(|(_, meta)| {
-                holds(meta.mod_cond.as_deref()) && holds(meta.effect_cond.as_deref())
+                let is_debuff = matches!(meta.effect_type.as_str(), "Debuff" | "AuraDebuff");
+                (enabled || is_debuff)
+                    && holds(meta.mod_cond.as_deref())
+                    && holds(meta.effect_cond.as_deref())
             })
             .collect();
         visit(&MinionCast {

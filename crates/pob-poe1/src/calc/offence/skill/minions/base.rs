@@ -13,6 +13,9 @@ use crate::calc::weapon::WeaponData;
 
 const SOURCE: &str = "Base";
 
+/// Attack time of a monster without one, in seconds.
+const SHORTEST_ATTACK_TIME: f64 = 1e-6;
+
 /// Critical strike chance of the attacks of a minion.
 const ATTACK_CRIT_CHANCE: f64 = 5.0;
 
@@ -185,7 +188,8 @@ pub(super) fn own_weapon(kind: &MinionKind<'_>, level: u32, env: &Env<'_>) -> We
     let mut weapon = WeaponData {
         item_type: def.weapon_type.clone().unwrap_or_else(|| "None".to_owned()),
         damage: [(0.0, 0.0); 5],
-        attack_rate: 1.0 / def.attack_time,
+        // Some monsters have no attack time, and attack as often as the server allows.
+        attack_rate: 1.0 / def.attack_time.max(SHORTEST_ATTACK_TIME),
         attack_speed_inc: 0.0,
         crit_chance: ATTACK_CRIT_CHANCE,
         range: def.attack_range,

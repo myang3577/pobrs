@@ -146,11 +146,9 @@ fn attribute_requirements(env: &Env<'_>, out: &mut Poe1CalcOutput) {
     }
 }
 
-/// Sets the stats that only compare or sum earlier stats and modifiers.
-pub(super) fn calculate(env: &Env<'_>, out: &mut Poe1CalcOutput) {
+/// Sets the stats of every actor that only compare or sum earlier stats and modifiers.
+pub(super) fn calculate_actor(env: &Env<'_>, out: &mut Poe1CalcOutput) {
     let cfg = cfg();
-    let db = &env.db;
-    let sum = |name: &str| db.sum(ModType::Base, &[name], &cfg);
     let (life, mana) = (out.stat("Life"), out.stat("Mana"));
     out.set(
         "LowestAttribute",
@@ -162,12 +160,21 @@ pub(super) fn calculate(env: &Env<'_>, out: &mut Poe1CalcOutput) {
     );
     out.set("LowestOfMaximumLifeAndMaximumMana", life.min(mana));
     out.set("MaximumLifeManaDifference", (life - mana).abs());
+    for kind in ["Attack", "Spell"] {
+        let dodge = format!("{kind}DodgeChance");
+        let over = env.db.sum(ModType::Base, &[&dodge], &cfg) - out.stat(&format!("{dodge}Max"));
+        out.set(&format!("{dodge}OverCap"), over.max(0.0));
+    }
+}
+
+/// Sets the stats of the player that only compare or sum earlier stats and modifiers.
+pub(super) fn calculate(env: &Env<'_>, out: &mut Poe1CalcOutput) {
+    calculate_actor(env, out);
+    let cfg = cfg();
+    let db = &env.db;
+    let sum = |name: &str| db.sum(ModType::Base, &[name], &cfg);
     out.set("EnemyCurseLimit", curses::curse_limit(db, out));
     out.set("ExtraPoints", sum("ExtraPoints"));
     out.set("TinctureLimit", 1.0 + sum("TinctureLimit"));
-    for kind in ["Attack", "Spell"] {
-        let over = sum(&format!("{kind}DodgeChance")) - out.stat(&format!("{kind}DodgeChanceMax"));
-        out.set(&format!("{kind}DodgeChanceOverCap"), over.max(0.0));
-    }
     attribute_requirements(env, out);
 }

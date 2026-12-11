@@ -512,7 +512,7 @@ end
 -- Minions ----------------------------------------------------------------------------------
 
 -- The tags of PoE 1 monsters that upstream rules read.
-local MONSTER_TAGS = { beast = true, construct = true }
+local MONSTER_TAGS = { beast = true, construct = true, skeleton = true, spider = true }
 
 local function monster_tags(minion)
 	local tags = {}
