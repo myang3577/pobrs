@@ -341,6 +341,9 @@ pub(super) fn apply_main_skill_form(
     data: &GameDataBundle,
     constants: &Poe2Constants,
 ) {
+    if !env.mode.combat() {
+        return;
+    }
     if let Some(main) = resolve_main_skill(env, doc, data) {
         let setup = skill::build(&main, data, constants, 0.0, env.gemling_quality());
         skill::apply_form(env, &setup.types);
@@ -370,6 +373,9 @@ pub(super) fn apply_main_skill_hit_conditions(
 /// Sets the conditions that the use of a skill with `setup` gives its user
 /// (`CalcPerform.lua:378-383` and `418`).
 fn apply_use_conditions(env: &mut Env, setup: &SkillSetup) {
+    if !env.mode.combat() {
+        return;
+    }
     let flags = resolve_skill_flags(setup, env.gear.weapon.as_ref());
     let has = |flag: &str| flags.contains(flag);
     // Only `skillData.triggered` counts. The `Triggered` skill type, which meta supports add,
@@ -398,6 +404,9 @@ fn apply_use_conditions(env: &mut Env, setup: &SkillSetup) {
 /// Sets the conditions that its skill gives a minion.
 pub(super) fn apply_minion_skill_conditions(env: &mut Env, setup: &SkillSetup) {
     apply_use_conditions(env, setup);
+    if !env.mode.combat() {
+        return;
+    }
     let state = &mut env.db.state;
     // Every skill of a minion is a minion skill (`CalcActiveSkill.lua:1194`).
     if !setup.skill_flags.contains("duration") {

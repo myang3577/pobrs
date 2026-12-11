@@ -106,7 +106,7 @@ fn hit(
     let always_hits = !skill.is_attack()
         || db.flag(&["CannotBeEvaded"], cfg)
         || skill_data_flag(db, cfg, "cannotBeEvaded")
-        || env.enemy_db.flag(&["CannotEvade"], &EvalConfig::default());
+        || env.mode.effective() && env.enemy_db.flag(&["CannotEvade"], &EvalConfig::default());
     let evasion = if always_hits {
         None
     } else {

@@ -1,7 +1,7 @@
 //! Tests for the desktop stat breakdown command and `BuildView.supported_breakdown_stats`.
 
 use pob_app::CalcsSkillTarget;
-use pob_core::Game;
+use pob_core::{CalcMode, Game};
 use serde_json::json;
 
 use crate::DesktopState;
@@ -16,6 +16,7 @@ const MAIN: CalcsSkillTarget = CalcsSkillTarget {
     active_skill: None,
     skill_part: None,
     show_minion: false,
+    mode: CalcMode::Effective,
 };
 
 fn assert_game_breakdown(
@@ -245,6 +246,7 @@ fn dual_skill_gem_exposes_and_validates_per_skill_part_counts() -> TestResult {
         active_skill: Some(2),
         skill_part: Some(2),
         show_minion: false,
+        mode: CalcMode::Effective,
     };
     assert!(state.inspect_calcs(&secondary_part_2, None).is_ok());
     assert!(
@@ -258,12 +260,14 @@ fn dual_skill_gem_exposes_and_validates_per_skill_part_counts() -> TestResult {
         active_skill: Some(1),
         skill_part: Some(2),
         show_minion: false,
+        mode: CalcMode::Effective,
     };
     let secondary_part_3 = CalcsSkillTarget {
         group_index: Some(0),
         active_skill: Some(2),
         skill_part: Some(3),
         show_minion: false,
+        mode: CalcMode::Effective,
     };
     assert!(state.inspect_calcs(&primary_part_2, None).is_err());
     assert!(state.stat_breakdown("TotalDPS", &primary_part_2).is_err());
@@ -281,6 +285,7 @@ fn partial_target_clamps_stale_stored_indexes_while_explicit_overrides_stay_stri
         active_skill: None,
         skill_part: Some(2),
         show_minion: false,
+        mode: CalcMode::Effective,
     };
     assert!(state.inspect_calcs(&part_only, None).is_ok());
     assert!(state.stat_breakdown("TotalDPS", &part_only)?.is_some());
@@ -290,6 +295,7 @@ fn partial_target_clamps_stale_stored_indexes_while_explicit_overrides_stay_stri
         active_skill: None,
         skill_part: Some(2),
         show_minion: false,
+        mode: CalcMode::Effective,
     };
     assert!(state.inspect_calcs(&group_and_part, None).is_ok());
 
@@ -298,12 +304,14 @@ fn partial_target_clamps_stale_stored_indexes_while_explicit_overrides_stay_stri
         active_skill: None,
         skill_part: Some(2),
         show_minion: false,
+        mode: CalcMode::Effective,
     };
     let explicit_bad_active = CalcsSkillTarget {
         group_index: Some(0),
         active_skill: Some(4),
         skill_part: Some(2),
         show_minion: false,
+        mode: CalcMode::Effective,
     };
     assert!(state.inspect_calcs(&explicit_bad_group, None).is_err());
     assert!(state.inspect_calcs(&explicit_bad_active, None).is_err());
@@ -370,6 +378,7 @@ fn poe2_adopted_granted_group_preserves_explicit_active_skill_and_part_target() 
         active_skill: Some(2),
         skill_part: Some(2),
         show_minion: false,
+        mode: CalcMode::Effective,
     };
     let inspected_dps = state
         .inspect_calcs(&target, None)?

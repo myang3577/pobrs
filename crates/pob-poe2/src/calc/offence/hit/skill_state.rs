@@ -78,8 +78,8 @@ pub(super) fn skill_state(
             state.set_flag(flag, true);
         }
     }
-    for mode in ["buffs", "combat", "effective"] {
-        state.set_flag(mode, true);
+    for (flag, set) in ctx.env.mode.skill_flags() {
+        state.set_flag(flag, set);
     }
     for name in DISPLAY_DATA {
         if data_set(name) {

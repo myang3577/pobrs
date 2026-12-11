@@ -275,7 +275,11 @@ pub(in crate::calc::offence) fn exerted_attacks(
     let always_empowered = ctx
         .db
         .flag(&["MaxBoostedUptimeRatio", "MaxEmpoweredUptimeRatio"], cfg);
-    let boosts = ancestral_boosts(ctx, cfg, speed);
+    let boosts = if ctx.env.mode.combat() {
+        ancestral_boosts(ctx, cfg, speed)
+    } else {
+        AncestralBoosts::default()
+    };
     let uptime = if always_empowered {
         100.0
     } else {

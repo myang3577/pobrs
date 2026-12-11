@@ -423,8 +423,14 @@ pub(in crate::calc::offence) fn read_chances(
         poison_crit = poison_hit;
         ignite_crit = ignite_hit;
     }
-    let (impale_hit, impale_crit) =
-        chance_pair(db, "ImpaleChance", &hit_cfg, &crit_cfg, can_hit, 0.0);
+    let (impale_hit, impale_crit) = chance_pair(
+        db,
+        "ImpaleChance",
+        &hit_cfg,
+        &crit_cfg,
+        can_hit && env.mode.effective(),
+        0.0,
+    );
 
     out.set("BleedChanceOnHit", bleed_hit);
     out.set("BleedChanceOnCrit", bleed_crit);

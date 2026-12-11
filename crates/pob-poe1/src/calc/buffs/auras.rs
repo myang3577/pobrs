@@ -2,6 +2,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use pob_core::CalcMode;
 use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, StoreState};
 use pob_data_gen::constants::Poe1Constants;
 
@@ -34,6 +35,7 @@ fn scale_buff_mod(mut m: Mod, scale: f64, state: &StoreState) -> Mod {
 }
 
 struct BuffPass {
+    mode: CalcMode,
     merged: BTreeMap<String, Vec<Mod>>,
     /// Keys of `merged` whose skill has `thisIsNotABuff`; they do not count for `BuffOnSelf`.
     not_buff: BTreeSet<String>,
@@ -60,6 +62,7 @@ impl BuffPass {
         let cfg = EvalConfig::default();
         let auras_affect_enemies = env.db.flag(&["AurasAffectEnemies"], &cfg);
         Self {
+            mode: env.mode,
             merged: BTreeMap::new(),
             not_buff: BTreeSet::new(),
             global_db: Vec::new(),
@@ -171,11 +174,12 @@ impl BuffPass {
             self.global_db.push(m);
             return;
         }
-        if !matches!(
-            meta.effect_type.as_str(),
-            "Aura" | "Buff" | "Guard" | "Warcry" | "Curse" | "Debuff" | "AuraDebuff"
-        ) || !condition_holds(skill_db, cfg, meta.effect_cond.as_deref())
-        {
+        let applies = match meta.effect_type.as_str() {
+            "Aura" | "Buff" | "Guard" | "Warcry" => self.mode.buffs(),
+            "Curse" | "Debuff" | "AuraDebuff" => self.mode.effective(),
+            _ => false,
+        };
+        if !applies || !condition_holds(skill_db, cfg, meta.effect_cond.as_deref()) {
             return;
         }
         let buff_name = meta.effect_name.as_deref().unwrap_or(&active.skill.name);
@@ -414,7 +418,7 @@ pub(in crate::calc) fn apply(
                 .then_some(a.skill.name.as_str())
         })
         .collect();
-    if !active_heralds.is_empty() {
+    if env.mode.buffs() && !active_heralds.is_empty() {
         env.db.state.set_condition("AffectedByHerald", true);
         env.db.state.set_multiplier(
             "Herald",
@@ -424,7 +428,7 @@ pub(in crate::calc) fn apply(
     // Curse effect on the enemy must be known before the curses are scaled.
     super::apply_enemy_modifiers(env);
     let guardian = Guardian::find(env);
-    if let Some(guardian) = &guardian {
+    if let Some(guardian) = guardian.as_ref().filter(|_| env.mode.effective()) {
         guardian.apply_enemy_modifiers(env);
     }
     let skills: Vec<_> = groups
@@ -444,7 +448,7 @@ pub(in crate::calc) fn apply(
     }
     commit_buff_pass(env, pass, out);
     super::apply_extra_auras(env);
-    if let Some(guardian) = &guardian {
+    if let Some(guardian) = guardian.as_ref().filter(|_| env.mode.buffs()) {
         guardian.apply_extra_auras(env);
     }
     super::named::apply_named_buffs(env, out);
@@ -478,7 +482,7 @@ fn commit_buff_pass(env: &mut Env<'_>, mut pass: BuffPass, out: &mut Poe1CalcOut
     if pass.skill_meta.has_bonechill {
         out.set_flag("HasBonechill", true);
     }
-    if !pass.auras_self.is_empty() {
+    if env.mode.buffs() && !pass.auras_self.is_empty() {
         let count = f64::from(u32::try_from(pass.auras_self.len()).unwrap_or(u32::MAX));
         env.db.state.set_multiplier("AuraAffectingSelf", count);
     }

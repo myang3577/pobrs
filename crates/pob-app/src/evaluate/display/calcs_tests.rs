@@ -156,3 +156,19 @@ fn the_breakdown_of_a_cell_has_the_stat_and_the_modifiers() -> TestResult {
     }
     Ok(())
 }
+
+#[test]
+fn the_target_selects_the_calculation_mode() -> TestResult {
+    let doc = BuildDocument::parse(
+        "<PathOfBuilding><Build level=\"10\" className=\"Marauder\" mainSocketGroup=\"1\"/>\
+         <Tree activeSpec=\"1\"><Spec classId=\"1\" nodes=\"\"/></Tree>\
+         <Config><Input name=\"buffFortification\" boolean=\"true\"/></Config></PathOfBuilding>",
+    )?;
+    let bundle = bundle(Game::Poe1)?;
+    for (target, stacks) in [("{}", Some(20.0)), (r#"{"mode":"buffed"}"#, None)] {
+        let target = serde_json::from_str(target)?;
+        let output = calcs_view(&doc, &bundle, &target, None)?.output;
+        assert_eq!(output.stat("FortificationStacks"), stacks);
+    }
+    Ok(())
+}

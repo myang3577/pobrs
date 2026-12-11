@@ -21,13 +21,14 @@ use std::cell::{OnceCell, RefCell};
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
-use pob_core::Game;
 use pob_core::build_xml::{BuildDocument, NodeOverride, TreeSpec};
 use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModTag, ModType, ModValue, StoreState};
+use pob_core::{CalcMode, Game};
 use pob_data_gen::constants::{Poe1Constants, register_high_precision_mods};
 use pob_data_gen::game_data::GameDataBundle;
 use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeClass, TreeNode};
 
+use super::Poe1GameData;
 use super::buffs::enemy_ailments::SkillAilments;
 use super::buffs::flasks;
 use super::buffs::gems::minion_buffs::MinionBuff;
@@ -63,6 +64,8 @@ pub(super) struct Env<'a> {
     pub(super) enemy: enemy::Enemy,
     pub(super) class_id: u32,
     pub(super) gear: Vec<SlotItem>,
+    /// Effects that the calculation includes.
+    pub(super) mode: CalcMode,
     pub(super) doc: &'a BuildDocument,
     pub(super) data: &'a GameDataBundle,
     /// Item parser input. The base table is costly to build, so one calculation shares it.
@@ -362,12 +365,6 @@ fn apply_config(db: &mut ModDB<'_>, enemy_db: &mut ModDB<'_>, config: &Config) {
     if enemy_db.get_condition("RareOrUnique", &EvalConfig::default()) {
         set_enemy_condition(db, enemy_db, "NearbyRareOrUniqueEnemy");
     }
-    // Calculations run in combat mode (`CalcSetup.lua:133`).
-    db.state.set_condition("Combat", true);
-    enemy_db.state.set_condition("Combat", true);
-    // The default buff mode is effective DPS (`CalcSetup.lua:131`).
-    db.state.set_condition("Effective", true);
-    enemy_db.state.set_condition("Effective", true);
     apply_config_buff_flags(db, config);
     config_mods::apply_multipliers(db, enemy_db, config);
     enemy_config::add_covered_in_effects(db, config);
@@ -408,6 +405,10 @@ fn build_cached_player_db(
     enemy_db: &mut ModDB<'_>,
 ) -> ModDB<'static> {
     let mut cached = ModDB::new();
+    cached
+        .state
+        .conditions
+        .clone_from(&enemy_db.state.conditions);
     register_high_precision_mods(&constants.high_precision_mods, &mut cached.state);
     constants::seed(
         &mut cached,
@@ -434,9 +435,12 @@ fn build_cached_player_db(
 /// Builds the player environment from the active tree spec, item set, and config set.
 pub(super) fn build_env<'a>(
     doc: &'a BuildDocument,
-    tree: &PassiveTreeData,
-    data: &'a GameDataBundle,
-    constants: &'a Poe1Constants,
+    &Poe1GameData {
+        tree,
+        data,
+        constants,
+    }: &Poe1GameData<'a>,
+    mode: CalcMode,
 ) -> Result<Env<'a>, CalcError> {
     if doc.game != Game::Poe1 {
         return Err(CalcError::WrongGame);
@@ -446,6 +450,7 @@ pub(super) fn build_env<'a>(
     let level = doc.meta.level.clamp(1, 100);
     let config = Config::from_document(doc);
     let mut enemy_db = ModDB::new();
+    mode.set_conditions(&mut enemy_db.state);
     enemy_config::add_condition_effects(&mut enemy_db);
     let mut cached_db =
         build_cached_player_db(doc, class, level, &config, constants, &mut enemy_db);
@@ -501,7 +506,7 @@ pub(super) fn build_env<'a>(
     let enemy_level = enemy::level(&config, level, constants);
     add_pinnacle_boss(&mut db, &config);
     config_mods::add_infinite_warcry_power(&mut db);
-    let flask_recoveries = flasks::apply(&mut db, doc, data, &options);
+    let flask_recoveries = flasks::apply(&mut db, doc, data, &options, mode);
     let enemy = boss_skill::setup(&mut db, &mut enemy_db, &config, enemy_level, constants);
     Ok(Env {
         db,
@@ -512,6 +517,7 @@ pub(super) fn build_env<'a>(
         enemy,
         class_id: class.id,
         gear: items,
+        mode,
         doc,
         data,
         parse_options: Rc::new(options),

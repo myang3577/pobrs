@@ -2,8 +2,8 @@
 
 use std::borrow::Cow;
 
-use pob_core::Game;
 use pob_core::build_xml::{BuildDocument, SkillGroup};
+use pob_core::{CalcMode, Game};
 use serde::{Deserialize, Serialize};
 
 use crate::{AppError, GameBundle, group_active_skill_options};
@@ -21,6 +21,9 @@ pub struct CalcsSkillTarget {
     /// Shows the minion of the skill in place of the player.
     #[serde(default)]
     pub show_minion: bool,
+    /// Effects that the calculation includes.
+    #[serde(default)]
+    pub mode: CalcMode,
 }
 
 impl CalcsSkillTarget {

@@ -2,6 +2,7 @@
 
 pub mod breakdown;
 pub mod build_xml;
+pub mod calc_mode;
 pub mod codec;
 pub mod compare;
 pub mod item_variant;
@@ -14,6 +15,7 @@ pub mod tree_annotations;
 pub mod tree_url;
 
 pub use breakdown::{BreakdownComponent, BreakdownUnit, FullDpsSkillRow};
+pub use calc_mode::CalcMode;
 pub use skill_state::{SkillState, set_unbounded_stat};
 pub use tree_url::{DecodedTreeUrl, TreeUrlError, decode_tree_url, encode_tree_url};
 

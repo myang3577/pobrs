@@ -219,7 +219,7 @@ fn collect_skill(
     if setup.global_mods.is_empty() {
         return;
     }
-    if setup.types.contains("Herald") {
+    if env.mode.buffs() && setup.types.contains("Herald") {
         collector.heralds.insert(effect.name.clone());
     }
     let skip = BuffSkip {
@@ -311,9 +311,11 @@ fn minion_buff(
     setup: &skill::SkillSetup,
     gm: &GlobalMod,
 ) -> Option<MinionBuff> {
-    (matches!(gm.effect_type.as_str(), "Buff" | "Aura") && meets_effect_condition(env, gm, cfg))
-        .then(|| MinionBuff::new(env, skill_db, cfg, setup, gm))
-        .flatten()
+    (env.mode.buffs()
+        && matches!(gm.effect_type.as_str(), "Buff" | "Aura")
+        && meets_effect_condition(env, gm, cfg))
+    .then(|| MinionBuff::new(env, skill_db, cfg, setup, gm))
+    .flatten()
 }
 
 fn apply_global_mod(
@@ -325,7 +327,11 @@ fn apply_global_mod(
     skip: &BuffSkip,
     collector: &mut BuffCollector,
 ) {
-    if !meets_effect_condition(env, &gm, cfg) {
+    let applies = match gm.effect_type.as_str() {
+        "Buff" | "Aura" => env.mode.buffs(),
+        _ => env.mode.effective(),
+    };
+    if !applies || !meets_effect_condition(env, &gm, cfg) {
         return;
     }
     match gm.effect_type.as_str() {

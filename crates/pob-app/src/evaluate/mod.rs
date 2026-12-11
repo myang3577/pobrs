@@ -19,7 +19,7 @@ use pob_core::breakdown::{FullDpsSkillRow, StatBreakdown};
 use pob_core::build_xml::{BuildDocument, TreeSpec};
 use pob_core::mod_db::{ModQuery, ModQueryResult};
 use pob_core::tree_annotations::PassiveTreeAnnotations;
-use pob_core::{Game, SkillState};
+use pob_core::{CalcMode, Game, SkillState};
 use pob_data_gen::constants::GameConstants;
 use pob_data_gen::display::DisplayData;
 use pob_data_gen::tree::PassiveTreeData;
@@ -222,25 +222,26 @@ pub fn evaluate_build(
     doc: &BuildDocument,
     bundle: &GameBundle,
 ) -> Result<UnifiedCalcOutput, AppError> {
-    evaluate_with_mods(doc, bundle, &[]).map(|(output, _)| output)
+    evaluate_with_mods(doc, bundle, CalcMode::Effective, &[]).map(|(output, _)| output)
 }
 
-/// Calculates a build as [`evaluate_build`] does, and reads the modifiers of `queries`.
+/// Calculates a build in `mode`, and reads the modifiers of `queries`.
 fn evaluate_with_mods(
     doc: &BuildDocument,
     bundle: &GameBundle,
+    mode: CalcMode,
     queries: &[&ModQuery],
 ) -> Result<(UnifiedCalcOutput, Vec<ModQueryResult>), AppError> {
     let tree = resolve_eval_tree(doc, bundle)?;
     let data = &bundle.data;
-    let (mut output, mods) = match &bundle.constants {
+    let (mut output, results) = match &bundle.constants {
         GameConstants::Poe1(constants) => {
             let data = pob_poe1::calc::Poe1GameData {
                 tree,
                 data,
                 constants,
             };
-            let (out, mods) = pob_poe1::calc::calculate_with_mods(doc, &data, queries)
+            let (out, results) = pob_poe1::calc::calculate_with_mods(doc, &data, mode, queries)
                 .map_err(|err| AppError::Calc(err.to_string()))?;
             let output = UnifiedCalcOutput {
                 game: Game::Poe1,
@@ -253,7 +254,7 @@ fn evaluate_with_mods(
                 skill: out.skill,
                 minion_skill: out.minion_skill,
             };
-            (output, mods)
+            (output, results)
         }
         GameConstants::Poe2(constants) => {
             let data = pob_poe2::calc::Poe2GameData {
@@ -261,7 +262,7 @@ fn evaluate_with_mods(
                 data,
                 constants,
             };
-            let result = pob_poe2::calc::calculate_with_mods(doc, &data, queries);
+            let result = pob_poe2::calc::calculate_with_mods(doc, &data, mode, queries);
             let output = UnifiedCalcOutput {
                 game: Game::Poe2,
                 stats: result.output.numbers,
@@ -280,7 +281,7 @@ fn evaluate_with_mods(
     if output.skill.has_flag("attack") {
         output.stats.remove("AverageHit");
     }
-    Ok((output, mods))
+    Ok((output, results))
 }
 
 /// Returns the passive tree annotations of `doc`: nodes that items allocate by name, nodes that
@@ -346,6 +347,16 @@ pub fn stat_breakdown(
     bundle: &GameBundle,
     stat: &str,
 ) -> Result<Option<StatBreakdown>, AppError> {
+    stat_breakdown_in_mode(doc, bundle, CalcMode::Effective, stat)
+}
+
+/// Calculates a breakdown as [`stat_breakdown`] does, in `mode`.
+fn stat_breakdown_in_mode(
+    doc: &BuildDocument,
+    bundle: &GameBundle,
+    mode: CalcMode,
+    stat: &str,
+) -> Result<Option<StatBreakdown>, AppError> {
     let tree = resolve_eval_tree(doc, bundle)?;
     let breakdown = match &bundle.constants {
         GameConstants::Poe1(constants) => {
@@ -354,7 +365,7 @@ pub fn stat_breakdown(
                 data: &bundle.data,
                 constants,
             };
-            pob_poe1::calc::stat_breakdown(doc, &data, stat)
+            pob_poe1::calc::stat_breakdown(doc, &data, mode, stat)
                 .map_err(|err| AppError::Calc(err.to_string()))?
         }
         GameConstants::Poe2(constants) => {
@@ -363,7 +374,7 @@ pub fn stat_breakdown(
                 data: &bundle.data,
                 constants,
             };
-            pob_poe2::calc::stat_breakdown(doc, &data, stat)
+            pob_poe2::calc::stat_breakdown(doc, &data, mode, stat)
                 .map_err(|err| AppError::Calc(err.to_string()))?
         }
     };
@@ -383,7 +394,8 @@ pub fn stat_breakdown_for_target(
     target: &CalcsSkillTarget,
 ) -> Result<Option<StatBreakdown>, AppError> {
     resolve_eval_tree(doc, bundle)?;
-    stat_breakdown(&*targeted_doc(doc, bundle, target)?, bundle, stat)
+    let doc = targeted_doc(doc, bundle, target)?;
+    stat_breakdown_in_mode(&doc, bundle, target.mode, stat)
 }
 
 /// Keeps the Full DPS rows whose values are all finite, as JSON has no form for the others.

@@ -401,9 +401,12 @@ pub(super) fn calculate_ailments_and_dots(
     breakdown: Option<&mut StatBreakdown>,
 ) -> SkillSummary {
     let dot_cap = inputs.env.misc.dot_dps_cap;
-    let debuff_dur_mult = 1.0
-        / mod_mult(&inputs.env.enemy_db, inputs.cfg, &["BuffExpireFaster"])
-            .max(inputs.env.misc.buff_expiration_slow_cap);
+    let debuff_dur_mult = if inputs.env.mode.effective() {
+        1.0 / mod_mult(&inputs.env.enemy_db, inputs.cfg, &["BuffExpireFaster"])
+            .max(inputs.env.misc.buff_expiration_slow_cap)
+    } else {
+        1.0
+    };
     let total_dot = generic_skill_dot(inputs, debuff_dur_mult, &mut out);
 
     let threshold_base = inputs

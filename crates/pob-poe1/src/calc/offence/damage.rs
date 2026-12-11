@@ -196,21 +196,24 @@ pub(super) fn double_triple(
     crit_chance: f64,
     out: &Poe1CalcOutput,
 ) -> (f64, f64) {
+    let enemy_sum = |name: &str| {
+        if env.mode.effective() {
+            env.enemy_db.sum(ModType::Base, &[name], cfg)
+        } else {
+            0.0
+        }
+    };
     let dd_on_crit = db
         .sum(ModType::Base, &["DoubleDamageChanceOnCrit"], cfg)
         .min(100.0);
     let dd_base = db.sum(ModType::Base, &["DoubleDamageChance"], cfg)
-        + env
-            .enemy_db
-            .sum(ModType::Base, &["SelfDoubleDamageChance"], cfg)
+        + enemy_sum("SelfDoubleDamageChance")
         + dd_on_crit * crit_chance / 100.0;
     let td_on_crit = db
         .sum(ModType::Base, &["TripleDamageChanceOnCrit"], cfg)
         .min(100.0);
     let td = (db.sum(ModType::Base, &["TripleDamageChance"], cfg)
-        + env
-            .enemy_db
-            .sum(ModType::Base, &["SelfTripleDamageChance"], cfg)
+        + enemy_sum("SelfTripleDamageChance")
         + td_on_crit * crit_chance / 100.0)
         .clamp(0.0, 100.0);
     let dd = match out.stats.get("IntimidatingUpTimeRatio") {
@@ -258,7 +261,11 @@ fn type_average(
     if raw_avg == 0.0 {
         return (0.0, 0.0, 0.0, 0.0, rolls);
     }
-    let mit = mitigation::multiplier(env, calc.db, calc.cfg, kind, raw_avg);
+    let mit = if env.mode.effective() {
+        mitigation::multiplier(env, calc.db, calc.cfg, kind, raw_avg)
+    } else {
+        1.0
+    };
     (raw_avg * mit, raw_avg, raw_min * mit, raw_max * mit, rolls)
 }
 
@@ -306,7 +313,7 @@ fn record_type(
     out: &mut Poe1CalcOutput,
     (kind, is_crit): (&str, bool),
     (min, max): (f64, f64),
-    (average, raw_average): (f64, f64),
+    (average, unmitigated): (f64, Option<f64>),
 ) {
     if is_crit {
         out.set(&format!("{kind}CritAverage"), average);
@@ -315,8 +322,8 @@ fn record_type(
     out.set(&format!("{kind}HitAverage"), average);
     out.set(&format!("{kind}Min"), min);
     out.set(&format!("{kind}Max"), max);
-    if raw_average != 0.0 {
-        out.set(&format!("{kind}EffMult"), average / raw_average);
+    if let Some(unmitigated) = unmitigated.filter(|value| *value != 0.0) {
+        out.set(&format!("{kind}EffMult"), average / unmitigated);
     }
 }
 
@@ -361,7 +368,13 @@ fn eval_hit_pass(
             }
         }
         let range = (min, max);
-        record_type(out, (kind, crit_mult.is_some()), range, (average, raw_avg));
+        let effective = env.mode.effective().then_some(raw_avg);
+        record_type(
+            out,
+            (kind, crit_mult.is_some()),
+            range,
+            (average, effective),
+        );
         if *kind == "Physical" {
             phys_raw = raw_avg;
         }

@@ -73,8 +73,8 @@ impl CalculatedSkill<'_> {
             state.set_flag("duration", true);
         }
         self.set_pvp_flags(&mut state);
-        for mode in ["buffs", "combat", "effective"] {
-            state.set_flag(mode, true);
+        for (flag, set) in self.env.mode.skill_flags() {
+            state.set_flag(flag, set);
         }
         state
     }

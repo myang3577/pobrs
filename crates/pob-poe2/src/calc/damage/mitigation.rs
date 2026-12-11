@@ -192,6 +192,9 @@ pub(super) fn mitigation(
     can_deal: [bool; 5],
     is_trap_or_mine: bool,
 ) -> f64 {
+    if !enemy.mitigates {
+        return 1.0;
+    }
     let eff_taken = eval_taken_mult(cfg, enemy, index, is_trap_or_mine);
     if index == 0 {
         return physical_mitigation(db, cfg, enemy, average) * eff_taken;

@@ -1,5 +1,6 @@
 //! The Calcs tab: the sections of a calculation and the breakdowns of their cells.
 
+use pob_core::CalcMode;
 use pob_core::breakdown::{BreakdownEntry, StatBreakdown};
 use pob_core::build_xml::BuildDocument;
 use pob_core::mod_db::{ModQuery, ModQueryResult};
@@ -7,7 +8,7 @@ use serde::Serialize;
 
 use super::display::{CalcSectionView, CalcSections, CellBreakdown, calc_sections};
 use super::{
-    CalcsSkillTarget, UnifiedCalcOutput, evaluate_with_mods, stat_breakdown, targeted_doc,
+    CalcsSkillTarget, UnifiedCalcOutput, evaluate_with_mods, stat_breakdown_in_mode, targeted_doc,
 };
 use crate::{AppError, GameBundle};
 
@@ -52,11 +53,15 @@ struct Calculation<'a> {
 }
 
 impl<'a> Calculation<'a> {
-    fn run(doc: &BuildDocument, bundle: &'a GameBundle) -> Result<Self, AppError> {
+    fn run(
+        doc: &BuildDocument,
+        bundle: &'a GameBundle,
+        target: &CalcsSkillTarget,
+    ) -> Result<Self, AppError> {
         let mut queries: Vec<_> = bundle.display.mod_queries().collect();
         let mut seen = std::collections::HashSet::new();
         queries.retain(|query| seen.insert(*query));
-        let (output, mods) = evaluate_with_mods(doc, bundle, &queries)?;
+        let (output, mods) = evaluate_with_mods(doc, bundle, target.mode, &queries)?;
         Ok(Self {
             output,
             queries,
@@ -84,11 +89,11 @@ pub fn calcs_view(
     cell: Option<&str>,
 ) -> Result<CalcsView, AppError> {
     let doc = targeted_doc(doc, bundle, target)?;
-    let calculation = Calculation::run(&doc, bundle)?;
+    let calculation = Calculation::run(&doc, bundle, target)?;
     let sections = calculation.sections(target);
     let breakdown = cell.and_then(|id| sections.cell_breakdown(&bundle.display, id));
     let cell_breakdown = breakdown
-        .map(|breakdown| cell_breakdown_view(&doc, bundle, breakdown))
+        .map(|breakdown| cell_breakdown_view(&doc, bundle, target.mode, breakdown))
         .transpose()?
         .flatten();
     let (has_minion, sections) = (sections.has_minion(), sections.view(&bundle.display));
@@ -104,19 +109,20 @@ pub fn calcs_view(
 fn cell_breakdown_view(
     doc: &BuildDocument,
     bundle: &GameBundle,
+    mode: CalcMode,
     breakdown: CellBreakdown<'_>,
 ) -> Result<Option<CellBreakdownView>, AppError> {
     let mut parts = Vec::new();
     for part in breakdown.parts {
         let stat = match part.stat {
-            Some(stat) => stat_breakdown(doc, bundle, stat)?,
+            Some(stat) => stat_breakdown_in_mode(doc, bundle, mode, stat)?,
             None => None,
         };
-        let mods = part.mods.map(|mods| mods.entries.clone());
+        let entries = part.mods.map(|mods| mods.entries.clone());
         parts.push(CellBreakdownPart {
             label: part.label.map(str::to_owned),
             stat,
-            mods: mods.unwrap_or_default(),
+            mods: entries.unwrap_or_default(),
         });
     }
     parts.retain(|part| part.stat.is_some() || !part.mods.is_empty());

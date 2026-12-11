@@ -3,6 +3,7 @@
 use std::collections::BTreeMap;
 use std::fmt::Write;
 
+use pob_core::CalcMode;
 use pob_core::build_xml::BuildDocument;
 use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModType};
 use pob_data_gen::game_data::GameDataBundle;
@@ -387,6 +388,7 @@ pub(in crate::calc) fn apply(
     doc: &BuildDocument,
     data: &GameDataBundle,
     options: &ItemBases,
+    mode: CalcMode,
 ) -> PendingFlaskRecoveries {
     let mut active_tinctures = Vec::new();
     let mut all_flasks = Vec::new();
@@ -400,7 +402,7 @@ pub(in crate::calc) fn apply(
     }
     active_tinctures.sort_by_key(|(slot, _)| *slot);
     let flags = resolve_active_flasks(db, &all_flasks);
-    let pending: Vec<PendingFlask> = all_flasks
+    let mut pending: Vec<PendingFlask> = all_flasks
         .into_iter()
         .zip(flags)
         .filter_map(|(f, is_active)| is_active.then_some(f))
@@ -414,13 +416,17 @@ pub(in crate::calc) fn apply(
     let magic_utility_inc = db.sum(ModType::Inc, &["MagicUtilityFlaskEffect"], &player_cfg);
     let duration_inc = db.sum(ModType::Inc, &["FlaskDuration"], &default_cfg);
     let total_rate_inc = db.sum(ModType::Inc, &["FlaskRecoveryRate"], &default_cfg);
-    let tinctures = PendingTinctures {
+    let mut tinctures = PendingTinctures {
         effect_inc: db.sum(ModType::Inc, &["TinctureEffect"], &player_cfg),
         magic_effect_inc: db.sum(ModType::Inc, &["MagicTinctureEffect"], &player_cfg),
         limit: 1.0 + db.sum(ModType::Base, &["TinctureLimit"], &default_cfg),
         items: active_tinctures.into_iter().map(|(_, item)| item).collect(),
     };
     let charge_gen = snapshot_charge_gen(db, pending.len(), &default_cfg);
+    if !mode.combat() {
+        pending.clear();
+        tinctures.items.clear();
+    }
     set_active_conditions(db, &pending);
     let mut merged: BTreeMap<String, Vec<Mod>> = BTreeMap::new();
     let mut flasks = Vec::new();

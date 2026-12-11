@@ -103,7 +103,7 @@ fn converted_stun_buildup(inp: &ExtraOffenceInput<'_>, ailment: &str) -> (f64, f
 /// (`CalcOffence.lua:3818-3833`).
 fn ruthless_stun_multiplier(inp: &ExtraOffenceInput<'_>, cfg: &EvalConfig) -> f64 {
     let count = inp.db.sum(ModType::Base, &["RuthlessBlowMaxCount"], cfg);
-    if count <= 0.0 {
+    if count <= 0.0 || !inp.env.mode.combat() {
         return 1.0;
     }
     let multiplier = inp

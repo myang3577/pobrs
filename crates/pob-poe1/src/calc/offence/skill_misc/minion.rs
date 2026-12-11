@@ -126,10 +126,7 @@ fn init_minion_db(
     constants: &Poe1Constants,
 ) {
     db.state.set_multiplier("Level", f64::from(level));
-    // Calculations run in buffed, combat, and effective mode (`CalcSetup.lua:131-133`).
-    for cond in ["Buffed", "Combat", "Effective"] {
-        db.state.set_condition(cond, true);
-    }
+    env.mode.set_conditions(&mut db.state);
     // The repeat mode applies to the skills of every actor.
     for cond in ["averageRepeat", "alwaysFinalRepeat"] {
         if env.db.state.conditions.get(cond) == Some(&true) {
@@ -463,6 +460,7 @@ fn actor_env<'e>(env: &'e Env<'_>, db: ModDB<'e>) -> Env<'e> {
         enemy: env.enemy.clone(),
         class_id: env.class_id,
         gear: Vec::new(),
+        mode: env.mode,
         doc: env.doc,
         data: env.data,
         parse_options: Rc::clone(&env.parse_options),
