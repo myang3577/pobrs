@@ -324,6 +324,12 @@ fn apply_config_buff_flags(db: &mut ModDB<'_>, config: &Config) {
     }
 }
 
+/// Sets a condition of the enemy, also for player queries that have no link to the enemy.
+fn set_enemy_condition(db: &mut ModDB<'_>, enemy_db: &mut ModDB<'_>, condition: &str) {
+    enemy_db.state.set_condition(condition, true);
+    db.state.set_condition(&format!("Enemy{condition}"), true);
+}
+
 fn apply_config(db: &mut ModDB<'_>, enemy_db: &mut ModDB<'_>, config: &Config) {
     for (name, value) in config.conditions() {
         if !value || name == "Stationary" {
@@ -342,17 +348,16 @@ fn apply_config(db: &mut ModDB<'_>, enemy_db: &mut ModDB<'_>, config: &Config) {
         db.add_mod(Mod::flag("Condition:SkillCritRecently").with_source("Config"));
     }
     // Boss configurations count as unique enemies (`ConfigOptions.lua:2151,2185,2218`).
-    if matches!(
-        config.text("enemyIsBoss").unwrap_or("Pinnacle"),
-        "Boss" | "Pinnacle" | "Uber"
-    ) {
-        enemy_db.state.set_condition("RareOrUnique", true);
+    let boss = config.text("enemyIsBoss").unwrap_or("Pinnacle");
+    if matches!(boss, "Boss" | "Pinnacle" | "Uber") {
+        set_enemy_condition(db, enemy_db, "RareOrUnique");
+    }
+    if matches!(boss, "Pinnacle" | "Uber") {
+        set_enemy_condition(db, enemy_db, "PinnacleBoss");
     }
     // A rare or unique target satisfies `while a Rare or Unique Enemy is Nearby` as well.
     if enemy_db.get_condition("RareOrUnique", &EvalConfig::default()) {
-        enemy_db
-            .state
-            .set_condition("NearbyRareOrUniqueEnemy", true);
+        set_enemy_condition(db, enemy_db, "NearbyRareOrUniqueEnemy");
     }
     // Calculations run in combat mode (`CalcSetup.lua:133`).
     db.state.set_condition("Combat", true);

@@ -246,3 +246,22 @@ fn a_keystone_from_several_sources_applies_once() -> TestResult {
     assert_eq!(fire_average(&[2], &[line, granted, resist])?, tree_only);
     Ok(())
 }
+
+#[test]
+fn lines_for_a_boss_in_your_presence_need_the_boss() -> TestResult {
+    let presence = r#"<Input name="customMods" string="While a Pinnacle Atlas Boss is in your Presence, +20% to Fire Resistance"/>"#;
+    let with = |config: &[&str]| {
+        let spec = Spec {
+            config,
+            ..Spec::default()
+        };
+        run(&spec, &[START_NODE])
+    };
+    for (boss, bonus) in [("None", 0.0), ("Boss", 0.0), ("Pinnacle", 20.0)] {
+        let boss = format!(r#"<Input name="enemyIsBoss" string="{boss}"/>"#);
+        let plain = with(&[&boss])?.stat("FireResist");
+        let resist = with(&[&boss, presence])?.stat("FireResist");
+        assert_eq!(resist, plain + bonus, "{boss}");
+    }
+    Ok(())
+}

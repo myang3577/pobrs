@@ -173,6 +173,25 @@ fn list_tags_accept_any_member() {
 }
 
 #[test]
+fn a_store_without_a_link_to_the_actor_reads_its_own_condition() {
+    let tag = ModTag::ActorCondition {
+        actor: Some("enemy".into()),
+        var: Some("Frozen".into()),
+        neg: false,
+    };
+    let mut db = db_with(&[base("Dmg", 5.0).with_tag(tag)]);
+    let sum = |db: &ModDB<'_>| db.sum(ModType::Base, &["Dmg"], &EvalConfig::default());
+    assert!(close(sum(&db), 0.0));
+    db.state.set_condition("EnemyFrozen", true);
+    assert!(close(sum(&db), 5.0));
+    // The linked actor decides.
+    let enemy = ModDB::new();
+    let mut linked = ModDB::with_parent(&db);
+    linked.state.actors.insert("enemy".into(), &enemy);
+    assert!(close(sum(&linked), 0.0));
+}
+
+#[test]
 fn actor_condition_matches_query_actor() {
     let tag = ModTag::ActorCondition {
         actor: Some("enemy".into()),
