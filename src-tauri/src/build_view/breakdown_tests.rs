@@ -1,6 +1,6 @@
 //! Tests for the desktop stat breakdown command and `BuildView.supported_breakdown_stats`.
 
-use pob_app::CalcsSkillTarget;
+use pob_app::{CalcsSkillTarget, SkillChoicesUpdate};
 use pob_core::{CalcMode, Game};
 use serde_json::json;
 
@@ -9,15 +9,6 @@ use crate::gems::tests::{ranking_gem, skill, spell_state};
 use crate::tests::{loaded_state, test_bundle_internal, test_state};
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
-
-/// Target that keeps the main skill of the build.
-const MAIN: CalcsSkillTarget = CalcsSkillTarget {
-    group_index: None,
-    active_skill: None,
-    skill_part: None,
-    show_minion: false,
-    mode: CalcMode::Effective,
-};
 
 fn assert_game_breakdown(
     state: &DesktopState,
@@ -31,7 +22,7 @@ fn assert_game_breakdown(
     assert!(!supported.iter().any(|s| s == absent_stat));
 
     let breakdown = state
-        .stat_breakdown("Str", &MAIN)?
+        .stat_breakdown("Str", &CalcsSkillTarget::default())?
         .ok_or("missing Str breakdown")?;
     assert_eq!(breakdown.stat_key, "Str");
     assert_eq!(Some(breakdown.final_value), view.stats.get("Str").copied());
@@ -54,12 +45,18 @@ fn assert_game_breakdown(
 #[test]
 fn stat_breakdown_returns_none_without_build_or_bundle() -> TestResult {
     let state = test_state();
-    assert_eq!(state.stat_breakdown("Life", &MAIN)?, None);
+    assert_eq!(
+        state.stat_breakdown("Life", &CalcsSkillTarget::default())?,
+        None
+    );
 
     state.import_build(
         "<PathOfBuilding><Build level=\"1\" className=\"Marauder\"/></PathOfBuilding>",
     )?;
-    assert_eq!(state.stat_breakdown("Life", &MAIN)?, None);
+    assert_eq!(
+        state.stat_breakdown("Life", &CalcsSkillTarget::default())?,
+        None
+    );
     Ok(())
 }
 
@@ -67,7 +64,10 @@ fn stat_breakdown_returns_none_without_build_or_bundle() -> TestResult {
 fn stat_breakdown_reads_poe1_sources_and_reports_supported_stats() -> TestResult {
     let state = loaded_state()?;
     assert_game_breakdown(&state, "SpellBlockChance", "Spirit", true)?;
-    assert_eq!(state.stat_breakdown("NotAStat", &MAIN)?, None);
+    assert_eq!(
+        state.stat_breakdown("NotAStat", &CalcsSkillTarget::default())?,
+        None
+    );
     Ok(())
 }
 
@@ -94,6 +94,13 @@ fn two_spell_state() -> Result<DesktopState, Box<dyn std::error::Error>> {
     )
 }
 
+fn part(number: u32) -> SkillChoicesUpdate {
+    SkillChoicesUpdate {
+        skill_part: Some(number),
+        ..SkillChoicesUpdate::default()
+    }
+}
+
 fn group_target(group_index: usize) -> CalcsSkillTarget {
     CalcsSkillTarget {
         group_index: Some(group_index),
@@ -118,7 +125,10 @@ fn inspect_calcs_of_another_group_keeps_the_build_unchanged() -> TestResult {
         .copied()
         .ok_or("missing TotalDPS")?;
     assert!(other_dps > main_dps, "{other_dps} <= {main_dps}");
-    assert_eq!(state.inspect_calcs(&MAIN, None)?.stats, before.stats);
+    assert_eq!(
+        state.inspect_calcs(&group_target(0), None)?.stats,
+        before.stats
+    );
 
     let breakdown = state
         .stat_breakdown("TotalDPS", &group_target(1))?
@@ -139,7 +149,10 @@ fn the_breakdown_of_a_stat_has_the_calculation_mode() -> TestResult {
         .lock()?
         .set_config_number("enemyFireResist".to_owned(), 50.0)?;
     let total_dps = |mode| {
-        let target = CalcsSkillTarget { mode, ..MAIN };
+        let target = CalcsSkillTarget {
+            mode,
+            ..CalcsSkillTarget::default()
+        };
         let breakdown = state
             .stat_breakdown("TotalDPS", &target)?
             .ok_or("missing TotalDPS breakdown")?;
@@ -190,29 +203,19 @@ fn full_dps_skill_rows_reach_the_build_view_and_inspection() -> TestResult {
 #[test]
 fn inspect_calcs_rejects_targets_that_do_not_exist() -> TestResult {
     let state = two_spell_state()?;
-    let invalid = [
-        group_target(2),
-        CalcsSkillTarget {
-            active_skill: Some(2),
-            ..group_target(0)
-        },
-        CalcsSkillTarget {
-            skill_part: Some(2),
-            ..group_target(0)
-        },
-    ];
-    for target in invalid {
-        assert!(state.inspect_calcs(&target, None).is_err(), "{target:?}");
+    assert!(state.inspect_calcs(&group_target(2), None).is_err());
+    for (group_index, active_skill, choices) in [
+        (2, None, part(1)),
+        (0, Some(2), part(1)),
+        (0, None, part(2)),
+    ] {
+        let edit = state.update_calcs_skill_choices(group_index, active_skill, &choices);
+        assert!(edit.is_err(), "{group_index} {active_skill:?} {choices:?}");
     }
-    let single_part = CalcsSkillTarget {
-        active_skill: Some(1),
-        skill_part: Some(1),
-        ..group_target(1)
-    };
-    assert!(state.inspect_calcs(&single_part, None).is_ok());
     assert!(!state.is_dirty());
-
-    assert!(test_state().inspect_calcs(&MAIN, None).is_err());
+    state.update_calcs_skill_choices(1, Some(1), &part(1))?;
+    assert!(state.is_dirty());
+    assert!(test_state().inspect_calcs(&group_target(0), None).is_err());
     Ok(())
 }
 
@@ -261,80 +264,40 @@ fn dual_skill_gem_exposes_and_validates_per_skill_part_counts() -> TestResult {
     assert_eq!(view.skills[0].active_skill_gems, vec![0, 0]);
     assert_eq!(view.skills[0].active_skill_part_counts, vec![0, 2]);
 
-    let secondary_part_2 = CalcsSkillTarget {
-        group_index: Some(0),
-        active_skill: Some(2),
-        skill_part: Some(2),
-        show_minion: false,
-        mode: CalcMode::Effective,
-    };
-    assert!(state.inspect_calcs(&secondary_part_2, None).is_ok());
+    state.update_calcs_skill_choices(0, Some(2), &part(2))?;
     assert!(
         state
-            .stat_breakdown("TotalDPS", &secondary_part_2)?
+            .stat_breakdown("TotalDPS", &group_target(0))?
             .is_some()
     );
+    let inspected = state.inspect_calcs(&group_target(0), None)?.skill_choices;
+    assert_eq!(inspected.map(|choices| choices.part), Some(2));
+    let view = state.build_view()?.ok_or("missing build view")?;
+    let group = &view.skills[0];
+    assert_eq!(
+        (group.main_active_skill, group.main_active_skill_calcs),
+        (1, 2)
+    );
 
-    let primary_part_2 = CalcsSkillTarget {
-        group_index: Some(0),
-        active_skill: Some(1),
-        skill_part: Some(2),
-        show_minion: false,
-        mode: CalcMode::Effective,
-    };
-    let secondary_part_3 = CalcsSkillTarget {
-        group_index: Some(0),
-        active_skill: Some(2),
-        skill_part: Some(3),
-        show_minion: false,
-        mode: CalcMode::Effective,
-    };
-    assert!(state.inspect_calcs(&primary_part_2, None).is_err());
-    assert!(state.stat_breakdown("TotalDPS", &primary_part_2).is_err());
-    assert!(state.inspect_calcs(&secondary_part_3, None).is_err());
+    for (active_skill, choices) in [(1, part(2)), (2, part(3))] {
+        let edit = state.update_calcs_skill_choices(0, Some(active_skill), &choices);
+        assert!(edit.is_err(), "{active_skill} {choices:?}");
+    }
     Ok(())
 }
 
 #[test]
-fn partial_target_clamps_stale_stored_indexes_while_explicit_overrides_stay_strict() -> TestResult {
-    // Stored mainSocketGroup=5 and mainActiveSkill=4 exceed the single group and 2 active skills.
-    // Clamping selects group 0 and active skill 2 (Frozen Sweep, 2 parts).
+fn choices_of_a_stale_active_skill_belong_to_the_last_one() -> TestResult {
+    // The saved main group 5 and active skill 4 are more than the group and its 2 skills.
     let state = dual_effect_part_state(5, 4)?;
-    let part_only = CalcsSkillTarget {
-        group_index: None,
-        active_skill: None,
-        skill_part: Some(2),
-        show_minion: false,
-        mode: CalcMode::Effective,
-    };
-    assert!(state.inspect_calcs(&part_only, None).is_ok());
-    assert!(state.stat_breakdown("TotalDPS", &part_only)?.is_some());
-
-    let group_and_part = CalcsSkillTarget {
-        group_index: Some(0),
-        active_skill: None,
-        skill_part: Some(2),
-        show_minion: false,
-        mode: CalcMode::Effective,
-    };
-    assert!(state.inspect_calcs(&group_and_part, None).is_ok());
-
-    let explicit_bad_group = CalcsSkillTarget {
-        group_index: Some(4),
-        active_skill: None,
-        skill_part: Some(2),
-        show_minion: false,
-        mode: CalcMode::Effective,
-    };
-    let explicit_bad_active = CalcsSkillTarget {
-        group_index: Some(0),
-        active_skill: Some(4),
-        skill_part: Some(2),
-        show_minion: false,
-        mode: CalcMode::Effective,
-    };
-    assert!(state.inspect_calcs(&explicit_bad_group, None).is_err());
-    assert!(state.inspect_calcs(&explicit_bad_active, None).is_err());
+    state.update_main_skill_choices(&part(2))?;
+    assert!(state.update_main_skill_choices(&part(3)).is_err());
+    assert!(state.update_calcs_skill_choices(4, None, &part(1)).is_err());
+    assert!(
+        state
+            .update_calcs_skill_choices(0, Some(4), &part(1))
+            .is_err()
+    );
     Ok(())
 }
 
@@ -359,8 +322,8 @@ fn poe2_spell(id: &str, damage: f64, part_count: usize) -> serde_json::Value {
     entry
 }
 
-#[test]
-fn poe2_adopted_granted_group_preserves_explicit_active_skill_and_part_target() -> TestResult {
+/// State with a plain group that adopts the group of an item. Both have the skill `Sigil`.
+fn adopted_group_state() -> Result<DesktopState, Box<dyn std::error::Error>> {
     let mut bundle = test_bundle_internal(Game::Poe2)?;
     bundle.tree.classes[0].name = "Sorceress".to_owned();
     let mut raw = serde_json::to_value(&bundle.data)?;
@@ -396,6 +359,12 @@ Staff
 Grants Skill: Level 1 Sigil</Item><ItemSet id="1"><Slot name="Weapon 1" itemId="1"/></ItemSet></Items>
 </PathOfBuilding2>"#,
     )?;
+    Ok(state)
+}
+
+#[test]
+fn a_choice_about_an_item_group_changes_the_group_that_adopts_it() -> TestResult {
+    let state = adopted_group_state()?;
     let main_dps = state
         .build_view()?
         .ok_or("missing build view")?
@@ -403,15 +372,13 @@ Grants Skill: Level 1 Sigil</Item><ItemSet id="1"><Slot name="Weapon 1" itemId="
         .get("TotalDPS")
         .copied()
         .ok_or("missing TotalDPS")?;
-    let target = CalcsSkillTarget {
-        group_index: Some(1),
-        active_skill: Some(2),
-        skill_part: Some(2),
-        show_minion: false,
-        mode: CalcMode::Effective,
-    };
+    state.update_calcs_skill_choices(1, Some(2), &part(2))?;
+    let groups = state.build_view()?.ok_or("missing build view")?.skills;
+    let selected = groups.iter().map(|group| group.main_active_skill_calcs);
+    // The adopting group has the granted skill after its own two skills.
+    assert_eq!(selected.collect::<Vec<_>>(), [3, 2]);
     let inspected_dps = state
-        .inspect_calcs(&target, None)?
+        .inspect_calcs(&group_target(1), None)?
         .stats
         .get("TotalDPS")
         .copied()
@@ -420,5 +387,24 @@ Grants Skill: Level 1 Sigil</Item><ItemSet id="1"><Slot name="Weapon 1" itemId="
         inspected_dps > main_dps * 2.0,
         "expected GrantedSpell DPS > 2x LegacySpell DPS, got {inspected_dps} vs {main_dps}"
     );
+    Ok(())
+}
+
+#[test]
+fn the_active_skill_of_an_item_group_changes_the_main_output() -> TestResult {
+    let state = adopted_group_state()?;
+    let dps = |view: crate::BuildView| view.stats.get("TotalDPS").copied();
+    let before = dps(state.build_view()?.ok_or("missing build view")?).ok_or("no TotalDPS")?;
+    let select = |active: u32| {
+        state.update_skill_group(
+            1,
+            pob_app::SkillGroupUpdate {
+                main_active_skill: Some(active),
+                ..pob_app::SkillGroupUpdate::default()
+            },
+        )
+    };
+    assert!(dps(select(2)?).ok_or("no TotalDPS")? > before * 2.0);
+    assert!(select(3).is_err());
     Ok(())
 }

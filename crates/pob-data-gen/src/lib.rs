@@ -3,6 +3,7 @@
 pub mod assets;
 pub mod constants;
 pub mod display;
+pub mod engine_tables;
 pub mod game_data;
 pub mod tree;
 

@@ -72,6 +72,7 @@ From repo root:
 task install    # fetch Cargo dependencies and install the staged pre-commit hook
 task build      # build the release binary
 task test       # run Rust and Vitest tests
+task parity     # compare the engines with upstream on the parity corpus
 task test:e2e   # run Playwright end-to-end tests against the mock backend
 task lint       # repoctl checks
 task format     # repoctl fixes
@@ -82,7 +83,7 @@ task clean      # remove build artifacts
 ## CI overview
 
 - CI: `.github/workflows/ci.yml`
-  - `Check and test` runs `repoctl check`, `task test`, and `task test:e2e`. It runs
+  - `Check and test` runs `repoctl check`, the unit tests, and `task test:e2e`. It runs
     `task build` on pushes to `main` and on manual runs.
 
 ## Repository checks

@@ -267,6 +267,36 @@ fn lines_for_a_boss_in_your_presence_need_the_boss() -> TestResult {
 }
 
 #[test]
+fn an_item_or_a_passive_can_disable_an_item() -> TestResult {
+    let armour = |line: &str, nodes: &[u32], config: &[&str]| {
+        let gear = [
+            Gear {
+                slot: "Weapon 1",
+                text: item("Rusted Sword", &[line]),
+            },
+            Gear {
+                slot: "Body Armour",
+                text: item("Plate Vest", &[]),
+            },
+        ];
+        let spec = Spec {
+            gear: &gear,
+            nodes,
+            config,
+            ..Spec::default()
+        };
+        let node = Node(2, "Bare", "notable", &["Can't use Chest armour"]);
+        run(&spec, &[START_NODE, node]).map(|out| out.stat("Armour"))
+    };
+    assert_eq!(armour("", &[], &[])?, 100.0);
+    assert_eq!(armour("Can't use Chest armour", &[], &[])?, 0.0);
+    assert_eq!(armour("", &[2], &[])?, 0.0);
+    let ignore = r#"<Input name="ignoreItemDisablers" boolean="true"/>"#;
+    assert_eq!(armour("", &[2], &[ignore])?, 100.0);
+    Ok(())
+}
+
+#[test]
 fn the_highest_attribute_requirement_names_its_item() -> TestResult {
     let gear = [Gear {
         slot: "Weapon 1",

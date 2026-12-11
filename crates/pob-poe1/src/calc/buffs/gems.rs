@@ -13,16 +13,18 @@ pub(in crate::calc) mod guardian;
 pub(in crate::calc) mod minion_buffs;
 pub(in crate::calc) mod minion_counts;
 mod properties;
+mod socketed;
 mod support_rules;
 
-pub(in crate::calc) use properties::{gem_level, quality_bonus, support_gem_bonus};
+pub(in crate::calc) use properties::support_gem_bonus;
+pub(in crate::calc) use socketed::{Socketing, count_gem_colors, gem_slot};
 pub(in crate::calc) use support_rules::{can_support, link_supports};
 
 use super::skill_types::skill_type_id;
-use super::socket_quality;
 pub(in crate::calc) use super::stat_map::{GlobalEffectMeta, stat_map_entries, stat_map_mods};
 pub(in crate::calc) use super::supports::group_supports;
 use crate::calc::modlib::{round, skill_data};
+use crate::calc::setup::Env;
 
 /// `statInterpolation` value that interpolates a stat between two gem levels.
 const LINEAR_INTERPOLATION: u8 = 2;
@@ -42,6 +44,8 @@ pub(in crate::calc) struct GemEffect<'a> {
     pub(in crate::calc) skill_stage_count: Option<u32>,
     /// Level of the minion that uses the skill. `None` for the player.
     pub(in crate::calc) actor_level: Option<u32>,
+    /// Tags of the gem. Empty for a skill or a support that is not a gem.
+    pub(in crate::calc) tags: &'a [String],
 }
 
 /// Selected part of a multi-part skill. Upstream leaves single-part skills unset.
@@ -67,6 +71,17 @@ pub(in crate::calc) fn add_mine_modifiers(
 /// Stages after the first one of the part of Scorching Ray that shows its maximum stages.
 const SCORCHING_RAY_STAGES: f64 = 7.0;
 
+/// Highest number of stages of a multi-stage skill.
+pub(in crate::calc) fn max_stages(
+    db: &ModDB<'_>,
+    skill: &SkillDef,
+    cfg: &EvalConfig,
+) -> Option<f64> {
+    let name = format!("Multiplier:{}MaxStages", skill.name.replace(' ', ""));
+    let stages = db.sum(ModType::Base, &[&name], cfg);
+    (stages > 0.0).then_some(stages)
+}
+
 /// Applies stage multipliers (`CalcActiveSkill.lua:682-691`), defaulting to `max_stages` when
 /// no manual stage count is saved.
 pub(in crate::calc) fn add_stage_modifiers(
@@ -83,12 +98,7 @@ pub(in crate::calc) fn add_stage_modifiers(
             .set_multiplier(&format!("{name}StageAfterFirst"), stages);
         return;
     }
-    let max_stages = db.sum(
-        ModType::Base,
-        &[&format!("Multiplier:{name}MaxStages")],
-        cfg,
-    );
-    if max_stages > 0.0 {
+    if let Some(max_stages) = max_stages(db, skill, cfg) {
         let min_stages = 1.0
             + db.sum(
                 ModType::Base,
@@ -183,6 +193,7 @@ pub(in crate::calc) struct ActiveGem<'a> {
 /// An enabled socket group: active skills and the supports linked to them.
 #[derive(Debug, Clone)]
 pub(in crate::calc) struct GemGroup<'a> {
+    /// Slot of the gems. `None` for a skill that an item grants.
     pub(in crate::calc) slot: Option<String>,
     pub(in crate::calc) spec: &'a SkillGroup,
     pub(in crate::calc) actives: Vec<ActiveGem<'a>>,
@@ -194,7 +205,8 @@ pub(in crate::calc) struct GemGroup<'a> {
 
 /// Returns true when a skill has any `GlobalEffect` modifier in its `stat_map` or `base_mods`
 /// (`hasGlobalEffect`, `Data.lua:1048-1062`). Skill types do not count.
-pub(in crate::calc) fn has_global_effect(skill: &SkillDef) -> bool {
+#[must_use]
+pub fn has_global_effect(skill: &SkillDef) -> bool {
     let is_global = |t: &StatModTemplate| t.tags.iter().any(|tag| tag.tag_type == "GlobalEffect");
     skill.base_mods.iter().any(is_global)
         || skill.stat_sets.iter().any(|ss| {
@@ -360,16 +372,10 @@ pub(in crate::calc) fn gem_tags<'a>(data: &'a GameDataBundle, spec: &GemSpec) ->
     resolve_gem(data, spec).map_or(&[], |gem| gem.tags.as_slice())
 }
 
-fn collect_group<'a>(
-    doc: &pob_core::build_xml::BuildDocument,
-    group: &'a SkillGroup,
-    data: &'a GameDataBundle,
-    db: &dyn ModStore,
-) -> GemGroup<'a> {
-    let effective = group.slot.as_deref().map(effective_slot);
-    let slot = effective.as_deref();
+fn collect_group<'a>(socketing: Socketing<'a, '_>, group: &'a SkillGroup) -> GemGroup<'a> {
+    let data = socketing.data;
     let mut out = GemGroup {
-        slot: effective.clone(),
+        slot: gem_slot(group),
         spec: group,
         actives: Vec::new(),
         gem_names: group
@@ -377,28 +383,30 @@ fn collect_group<'a>(
             .iter()
             .map(|spec| gem_name(data, spec).to_owned())
             .collect(),
-        supports: group_supports(doc, data, db, group),
+        supports: group_supports(socketing, group),
     };
     for (index, spec) in group.gems.iter().enumerate().filter(|(_, s)| s.enabled) {
-        let socket_quality = socket_quality::bonus(doc, data, db, group, index);
-        let tags = gem_tags(data, spec);
         for (skill, global_enabled) in resolve_gem_skills(data, spec) {
             if skill.is_support || (has_global_effect(skill) && !global_enabled) {
                 continue;
             }
+            let (level, quality) = socketing.level_and_quality((group, index), skill);
             out.actives.push(ActiveGem {
                 spec,
                 effect: GemEffect {
                     skill,
-                    level: gem_level(db, skill, tags, slot, spec.level.unwrap_or(1)),
-                    quality: spec.quality.unwrap_or(0)
-                        + quality_bonus(db, skill, tags, slot)
-                        + socket_quality,
+                    level,
+                    quality,
                     enable_global: global_enabled,
                     skill_part: gem_skill_part(skill, spec),
                     skill_mine_count: spec.skill_mine_count,
                     skill_stage_count: spec.skill_stage_count,
                     actor_level: None,
+                    tags: if group.source.is_none() {
+                        gem_tags(data, spec)
+                    } else {
+                        &[]
+                    },
                 },
             });
         }
@@ -437,17 +445,14 @@ pub(in crate::calc) fn use_second_weapon_set(doc: &pob_core::build_xml::BuildDoc
 }
 
 /// Collects the enabled groups of the active skill set, including gem level and quality bonuses.
-pub(in crate::calc) fn enabled_groups<'a>(
-    doc: &'a pob_core::build_xml::BuildDocument,
-    data: &'a GameDataBundle,
-    db: &dyn ModStore,
-) -> Vec<GemGroup<'a>> {
+pub(in crate::calc) fn enabled_groups<'a>(env: &Env<'a>) -> Vec<GemGroup<'a>> {
+    let doc = env.doc;
     let use_second = use_second_weapon_set(doc);
     active_skill_set(doc)
         .iter()
         .flat_map(|set| &set.groups)
         .filter(|g| g.enabled && slot_in_active_set(g.slot.as_deref(), use_second))
-        .map(|group| collect_group(doc, group, data, db))
+        .map(|group| collect_group(env.socketing(), group))
         .collect()
 }
 

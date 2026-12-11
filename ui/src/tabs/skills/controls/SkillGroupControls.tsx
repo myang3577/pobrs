@@ -11,6 +11,7 @@ import type { SkillGroupView, UpdateSkillGroupInput } from "../../../backend/typ
 import { useRef, useState } from "react";
 import { ActiveSkillSelect } from "./ActiveSkillSelect";
 import { ConfigNumberInput } from "../../config/ConfigNumberInput";
+import { GroupSourceNote } from "../gem-row/GroupSourceNote";
 import type { JSX } from "react";
 import { SlotSelect } from "../../items/SlotSelect";
 import { WeaponSetControls } from "./weapon-sets/WeaponSetControls";
@@ -77,71 +78,74 @@ function SkillGroupControls({
   }
 
   return (
-    <div className="skill-group-controls">
-      <label className="gem-field">
-        Label{" "}
-        <input
-          type="text"
-          aria-label={`Label of ${groupTitle}`}
-          className="group-label-input"
-          value={labelDraft}
-          placeholder="Optional label"
-          onChange={(event) => {
-            setLabelDraft(event.target.value);
-          }}
-          onBlur={() => {
-            void commitLabel();
-          }}
-          onKeyDown={(event) => {
-            if (event.key === "Enter") {
+    <>
+      <div className="skill-group-controls">
+        <label className="gem-field">
+          Label{" "}
+          <input
+            type="text"
+            aria-label={`Label of ${groupTitle}`}
+            className="group-label-input"
+            value={labelDraft}
+            placeholder="Optional label"
+            onChange={(event) => {
+              setLabelDraft(event.target.value);
+            }}
+            onBlur={() => {
               void commitLabel();
-            }
+            }}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") {
+                void commitLabel();
+              }
+            }}
+          />
+        </label>
+        <SlotSelect
+          label="Slot"
+          ariaLabel={`Slot of ${groupTitle}`}
+          className="gem-field"
+          emptyLabel="None"
+          value={group.slot ?? ""}
+          slots={slots}
+          disabled={group.source !== null}
+          onChange={(nextSlot) => {
+            void onUpdateGroup({ groupIndex, slot: normalizeText(nextSlot) });
           }}
         />
-      </label>
-      <SlotSelect
-        label="Slot"
-        ariaLabel={`Slot of ${groupTitle}`}
-        className="gem-field"
-        emptyLabel="None"
-        value={group.slot ?? ""}
-        slots={slots}
-        disabled={group.source !== null}
-        onChange={(nextSlot) => {
-          void onUpdateGroup({ groupIndex, slot: normalizeText(nextSlot) });
-        }}
-      />
-      {group.weapon_sets !== null && (
-        <WeaponSetControls
-          weaponSets={group.weapon_sets}
+        {group.weapon_sets !== null && (
+          <WeaponSetControls
+            weaponSets={group.weapon_sets}
+            groupTitle={groupTitle}
+            onChange={(weaponSets) => {
+              void onUpdateGroup({ groupIndex, weaponSets });
+            }}
+          />
+        )}
+        <label className="gem-field">
+          Count{" "}
+          <ConfigNumberInput
+            key={`group-count:${groupCountText}`}
+            name={`Group count of ${groupTitle}`}
+            className="gem-number"
+            value={groupCountText}
+            min={GROUP_COUNT_MIN}
+            max={GROUP_COUNT_MAX}
+            integer
+            placeholder="Auto"
+            onCommit={async (next) => onUpdateGroup({ groupCount: next, groupIndex })}
+            onClear={async () => onUpdateGroup({ groupCount: null, groupIndex })}
+          />
+        </label>
+        <ActiveSkillSelect
+          group={group}
+          groupIndex={groupIndex}
           groupTitle={groupTitle}
-          onChange={(weaponSets) => {
-            void onUpdateGroup({ groupIndex, weaponSets });
-          }}
+          onUpdateGroup={onUpdateGroup}
         />
-      )}
-      <label className="gem-field">
-        Count{" "}
-        <ConfigNumberInput
-          key={`group-count:${groupCountText}`}
-          name={`Group count of ${groupTitle}`}
-          className="gem-number"
-          value={groupCountText}
-          min={GROUP_COUNT_MIN}
-          max={GROUP_COUNT_MAX}
-          integer
-          placeholder="Auto"
-          onCommit={async (next) => onUpdateGroup({ groupCount: next, groupIndex })}
-          onClear={async () => onUpdateGroup({ groupCount: null, groupIndex })}
-        />
-      </label>
-      <ActiveSkillSelect
-        group={group}
-        groupIndex={groupIndex}
-        groupTitle={groupTitle}
-        onUpdateGroup={onUpdateGroup}
-      />
-    </div>
+      </div>
+      <GroupSourceNote group={group} />
+    </>
   );
 }
 

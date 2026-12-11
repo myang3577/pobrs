@@ -457,3 +457,30 @@ fn leech_of_both_weapons_adds_up_when_the_skill_hits_with_both_at_once() -> Test
     check_near(double.stat("LifeLeechInstantProportion"), 2.0);
     Ok(())
 }
+
+#[test]
+fn attack_speed_can_depend_on_the_accuracy_of_the_weapon() -> TestResult {
+    let gear = [Gear {
+        slot: "Weapon 1",
+        text: item("Rusted Sword", &["+100 to Accuracy Rating"]),
+    }];
+    let attack = |lines: &'static [&'static str]| {
+        let spec = Spec {
+            gear: &gear,
+            skill: true,
+            nodes: &[2],
+            ..Spec::default()
+        };
+        run(
+            &spec,
+            &[START_NODE, crate::Node(2, "Speed", "notable", lines)],
+        )
+    };
+    let base = attack(&[])?;
+    let steps = (base.stat("Accuracy") / 50.0).floor();
+    assert!(steps >= 2.0);
+    let faster = attack(&["10% increased Attack Speed per 50 Accuracy Rating"])?;
+    let expected = base.stat("Speed") * (1.0 + steps / 10.0);
+    assert!((faster.stat("Speed") - expected).abs() < 1e-9);
+    Ok(())
+}

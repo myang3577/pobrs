@@ -46,6 +46,7 @@ pub(in crate::calc) fn with_tree_groups(
                 enabled: true,
                 source: Some(source),
                 main_active_skill: 1,
+                main_active_skill_calcs: 1,
                 ..SkillGroup::default()
             });
             granted.push(false);

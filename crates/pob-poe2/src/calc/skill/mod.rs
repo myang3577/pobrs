@@ -1,6 +1,7 @@
 //! Active skill and support gems (`CalcActiveSkill.lua` and `CalcTools.lua` upstream): stat
 //! interpolation, per-skill and shared `SkillStatMap` templates, quality stats, and support links.
 
+mod choices;
 mod default_attack;
 mod forms;
 mod granted_effects;
@@ -11,8 +12,6 @@ mod scalar;
 mod stats;
 mod support_colors;
 mod supports;
-#[cfg(test)]
-mod supports_tests;
 pub(super) mod totems;
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -26,20 +25,22 @@ use pob_data_gen::game_data::{
 
 use super::setup::weapon_sets;
 use super::stat_map::{self, Sink};
+pub(super) use choices::skill_choices;
 use default_attack::DEFAULT_ATTACK;
 pub(super) use default_attack::default_attack;
 use default_attack::granted_skill_level;
 pub(super) use forms::apply_form;
+pub use granted_effects::has_global_effect;
 pub(super) use granted_effects::{gem_effects, supported_skill};
-pub use groups::apply_adopted_group_target;
+pub use groups::{AdoptingGroup, adopting_group};
 pub(super) use groups::{
     with_item_groups, with_tree_groups, with_usable_item_levels, without_unused_thorns,
 };
 pub use stats::gem_instance_stats;
 pub(super) use stats::instance_stats;
 pub(super) use support_colors::{support_color, support_color_mods};
-pub use supports::compatible_support_skill_ids;
 use supports::support_gem_bonuses;
+pub use supports::{compatible_support_skill_ids, gem_states};
 pub(super) use supports::{
     gem_level, instance_level, link_supports, with_global_quality, without_granted_corruption,
 };
@@ -255,14 +256,15 @@ pub(super) fn group_active_skills<'a>(
     granted_effects::active_skills(&group.gems, data).map(|(_, main)| main)
 }
 
-/// Returns display names of enabled active skills in `group`, in `main_active_skill` index order.
+/// Returns each enabled active skill of `group` with the index of its gem, in `main_active_skill`
+/// index order.
 #[must_use]
-pub fn group_active_skill_names(data: &GameDataBundle, group: &SkillGroup) -> Vec<String> {
-    group_active_skills(group, data)
-        .map(|main| match main.gem {
-            Some(gem) if main.skill.name.is_empty() => gem.name_spec.clone(),
-            _ => main.skill.name.clone(),
-        })
+pub fn group_active_skill_entries<'a>(
+    data: &'a GameDataBundle,
+    group: &'a SkillGroup,
+) -> Vec<(usize, &'a SkillDef)> {
+    granted_effects::active_skills(&group.gems, data)
+        .map(|(gem_index, main)| (gem_index, main.skill))
         .collect()
 }
 

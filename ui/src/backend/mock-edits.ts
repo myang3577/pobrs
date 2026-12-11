@@ -131,12 +131,14 @@ function addSkillGroup(build: BuildView, label: string | null, slot: string | nu
     active_skills: [],
     enabled: true,
     gems: [],
+    granted_by: null,
     group_count: null,
     imbued_support: null,
     include_in_full_dps: false,
     is_persistent_buff: false,
     label: normalizeOptional(label),
     main_active_skill: 1,
+    main_active_skill_calcs: 1,
     slot: normalizeOptional(slot),
     source: null,
     ...initialPoe2Fields(build),
@@ -171,8 +173,10 @@ function addGem(build: BuildView, input: AddGemInput): BuildView {
       ...group.gems,
       {
         color: known?.color,
+        corruption: null,
         count: 1,
         enabled: true,
+        is_granted: false,
         is_support: isSupport,
         level: Math.min(40, Math.max(1, Math.round(input.level))),
         name_spec: trimmed,
@@ -181,6 +185,7 @@ function addGem(build: BuildView, input: AddGemInput): BuildView {
         skill_mine_count: null,
         skill_part: null,
         skill_stage_count: null,
+        vaal_skills: [],
       },
     ];
     return { ...group, ...mockActiveSkills(gems), gems };

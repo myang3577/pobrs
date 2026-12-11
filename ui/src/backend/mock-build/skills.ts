@@ -1,5 +1,5 @@
-// Mock DPS values and 1-based skill indexes read clearer as literals.
-/* oxlint-disable eslint/no-magic-numbers */
+// Mock DPS values and 1-based skill indexes read clearer as literals, and null mirrors Rust.
+/* oxlint-disable eslint/no-magic-numbers, unicorn/no-null */
 
 // BuildView objects and mock callbacks are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
@@ -10,11 +10,11 @@ import type {
   CalcsSkillTarget,
   FullDpsSkillRow,
   Game,
-  GemView,
   SkillGroupView,
   StatMap,
 } from "../types";
 import { mockCalcSections, mockCellBreakdown } from "./stats";
+import type { CalcsSkillChoicesInput } from "../types/calcs";
 
 const INSPECTED_OFFENCE_STATS: readonly string[] = [
   "AverageDamage",
@@ -26,37 +26,22 @@ const INSPECTED_OFFENCE_STATS: readonly string[] = [
 interface ResolvedTarget {
   readonly groupIndex: number;
   readonly active: number | undefined;
-  readonly part: number;
-  readonly savedPart: number;
   readonly skillName: string | undefined;
 }
 
-function gemAt(group: SkillGroupView, index: number): GemView | undefined {
-  const gemIndex = group.active_skill_gems[index];
-  if (gemIndex === undefined) {
+function resolveMainGroupIndex(build: BuildView): number {
+  return Math.min(Math.max(build.main_socket_group, 1), build.skills.length) - 1;
+}
+
+function clampedSkill(group: SkillGroupView, selected: number): number | undefined {
+  if (group.active_skills.length === 0) {
     return undefined;
   }
-  return group.gems[gemIndex];
-}
-
-function requireInRange(value: number, max: number, what: string): void {
-  if (!Number.isInteger(value) || value < 1 || value > max) {
-    throw new Error(`${what} ${value} is not in 1..=${max}`);
-  }
-}
-
-function resolveMainGroupIndex(build: BuildView): number {
-  if (build.game === "poe1" && build.skills.length > 0) {
-    return Math.min(Math.max(build.main_socket_group, 1), build.skills.length) - 1;
-  }
-  return build.main_socket_group - 1;
+  return Math.min(Math.max(selected, 1), group.active_skills.length);
 }
 
 function clampedActiveSkill(group: SkillGroupView | undefined): number | undefined {
-  if (group === undefined || group.active_skills.length === 0) {
-    return undefined;
-  }
-  return Math.min(Math.max(group.main_active_skill, 1), group.active_skills.length);
+  return group && clampedSkill(group, group.main_active_skill);
 }
 
 function activeSkillName(
@@ -69,52 +54,31 @@ function activeSkillName(
   return group.active_skills[active - 1];
 }
 
-function resolvePart(
-  group: SkillGroupView,
-  active: number | undefined,
-  target: CalcsSkillTarget,
-): { readonly part: number; readonly savedPart: number } {
-  const index = (active ?? 0) - 1;
-  const gem = gemAt(group, index);
-  const savedPart = gem?.skill_part ?? 1;
-  if (target.skill_part === undefined) {
-    return { part: savedPart, savedPart };
-  }
-  const partCount = group.active_skill_part_counts[index];
-  if (active === undefined || gem === undefined || partCount === undefined) {
-    throw new Error("the skill group has no active skill");
-  }
-  requireInRange(target.skill_part, Math.max(partCount, 1), "skill part");
-  return { part: target.skill_part, savedPart };
-}
-
-/** Mirrors the desktop validation of a non-default Calcs skill target. */
-function resolveTarget(build: BuildView, target: CalcsSkillTarget): ResolvedTarget {
-  const groupIndex = target.group_index ?? resolveMainGroupIndex(build);
+function groupAt(build: BuildView, groupIndex: number): SkillGroupView {
   const group = build.skills[groupIndex];
-  if (!Number.isInteger(groupIndex) || group === undefined) {
+  if (group === undefined) {
     throw new Error(`skill group ${groupIndex} is not in 0..${build.skills.length}`);
   }
-  let active = clampedActiveSkill(group);
-  if (target.active_skill !== undefined) {
-    requireInRange(target.active_skill, group.active_skills.length, "active skill");
-    active = target.active_skill;
-  }
-  const { part, savedPart } = resolvePart(group, active, target);
-  return { active, groupIndex, part, savedPart, skillName: activeSkillName(group, active) };
+  return group;
+}
+
+/** Mirrors the desktop validation of a Calcs skill target. */
+function resolveTarget(build: BuildView, groupIndex: number): ResolvedTarget {
+  const group = groupAt(build, groupIndex);
+  const active = clampedSkill(group, group.main_active_skill_calcs);
+  return { active, groupIndex, skillName: activeSkillName(group, active) };
 }
 
 function targetScale(build: BuildView, resolved: ResolvedTarget): number {
   const mainGroupIndex = resolveMainGroupIndex(build);
-  const { active, groupIndex, part, savedPart } = resolved;
+  const { active, groupIndex } = resolved;
   if (
     groupIndex === mainGroupIndex &&
-    active === clampedActiveSkill(build.skills[mainGroupIndex]) &&
-    part === savedPart
+    active === clampedActiveSkill(build.skills[mainGroupIndex])
   ) {
     return 1;
   }
-  return 0.5 + groupIndex * 0.1 + ((active ?? 1) - 1) * 0.1 + (part - 1) * 0.05;
+  return 0.5 + groupIndex * 0.1 + ((active ?? 1) - 1) * 0.1;
 }
 
 function scaledStats(stats: StatMap, scale: number): StatMap {
@@ -182,6 +146,7 @@ function inspectViewOf(build: BuildView): CalcsInspectView {
     has_minion: false,
     non_finite_stats: build.non_finite_stats,
     sections: mockCalcSections(build, build.stats),
+    skill_choices: build.skill_choices,
     stats: build.stats,
     strings: build.strings,
     warnings: build.warnings,
@@ -197,11 +162,17 @@ function inspectResolved(build: BuildView, resolved: ResolvedTarget): CalcsInspe
     strings["MainSkillName"] = resolved.skillName;
   }
   return {
-    ...inspectViewOf(build),
+    cell_breakdown: undefined,
+    flags: build.flags,
     full_dps_skills: fullDpsSkills,
+    has_minion: false,
+    non_finite_stats: build.non_finite_stats,
     sections: mockCalcSections(build, stats),
+    // The mock has only the choices of the main output.
+    skill_choices: null,
     stats: { ...stats, FullDPS: fullDpsTotal(fullDpsSkills) },
     strings,
+    warnings: build.warnings,
   };
 }
 
@@ -217,10 +188,24 @@ function mockInspectCalcs(
   if (!loaded.has(build.game)) {
     throw new Error(`game data for ${build.game} is not loaded`);
   }
-  if (Object.values(target).every((value) => value === undefined)) {
+  if (target.group_index === undefined) {
     return inspectViewOf(build);
   }
-  return inspectResolved(build, resolveTarget(build, target));
+  return inspectResolved(build, resolveTarget(build, target.group_index));
+}
+
+/** Mirrors `update_calcs_skill_choices` for the active skill. */
+function updateCalcsSkillChoices(build: BuildView, input: CalcsSkillChoicesInput): BuildView {
+  const { groupIndex, activeSkill } = input;
+  const group = groupAt(build, groupIndex);
+  if (activeSkill === undefined) {
+    return build;
+  }
+  if (clampedSkill(group, activeSkill) !== activeSkill) {
+    throw new Error(`active skill ${activeSkill} is not in 1..=${group.active_skills.length}`);
+  }
+  const updated = { ...group, main_active_skill_calcs: activeSkill };
+  return { ...build, skills: build.skills.with(groupIndex, updated) };
 }
 
 /** Adds the breakdown of `cell` to a mock calculation of `build`. */
@@ -253,6 +238,7 @@ export {
   mainSkillName,
   mockFullDpsSkills,
   mockInspectCalcs,
+  updateCalcsSkillChoices,
   withCellBreakdown,
 };
 export { mockCalcSections } from "./stats";

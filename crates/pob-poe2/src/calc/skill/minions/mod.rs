@@ -25,8 +25,10 @@ use crate::calc::{defence, ehp};
 pub(in crate::calc) use buffs::{
     MinionBuff, inner_mods, list_entry_mod, listed_mods, minion_modifiers,
 };
-pub(in crate::calc) use kind::{MinionKind, Origin, RaisedMinions, minion_kind};
-use kind::{MinionSkill, minion_skill};
+use kind::MinionSkill;
+pub(in crate::calc) use kind::{
+    MinionKind, Origin, RaisedMinions, minion_kind, minion_kinds, minion_skill, minion_skills,
+};
 pub(in crate::calc) use umbral_well::apply_umbral_souls;
 
 /// A minion and the skill that it uses.

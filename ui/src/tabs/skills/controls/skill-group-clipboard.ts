@@ -7,6 +7,7 @@
 /* oxlint-disable eslint/no-magic-numbers */
 
 import type {
+  GemCorruption,
   SkillGroupPaste,
   SkillGroupPasteGem,
   SkillWeaponSets,
@@ -20,9 +21,9 @@ const MIN_QUALITY = 0;
 const MIN_COUNT = 1;
 const DISABLED = "DISABLED";
 
-/** `Name level/quality [DISABLED] count`, like upstream. PoE 2 can add a corruption suffix. */
+/** `Name level/quality [DISABLED] count [C[+1|-1]]`, like upstream. PoE 2 writes the corruption. */
 const GEM_LINE =
-  /^(?<name>[^\r\n]+?) (?<level>\d+)\/(?<quality>\d+)\s*(?<state>[A-Z]*)\s+(?<count>\d+(?:\.\d+)?)(?:\s|$)/u;
+  /^(?<name>[^\r\n]+?) (?<level>\d+)\/(?<quality>\d+)\s*(?<state>[A-Z]*)\s+(?<count>\d+(?:\.\d+)?)(?:\s*C(?<change>[+-]?\d*))?(?:\s|$)/u;
 const LABEL_LINE = /^Label: (?<value>.+)$/u;
 const SLOT_LINE = /^Slot: (?<value>.+)$/u;
 const WEAPON_SET_LINE = /^Weapon Set: (?<value>.+)$/u;
@@ -35,6 +36,30 @@ function stateText(enabled: boolean): string {
     return "";
   }
   return DISABLED;
+}
+
+const CORRUPTION_TEXTS: Readonly<Record<GemCorruption, string>> = {
+  corrupted: " C",
+  level_down: " C-1",
+  level_up: " C+1",
+  none: "",
+};
+
+const CORRUPTIONS: readonly GemCorruption[] = ["corrupted", "level_down", "level_up", "none"];
+
+/** The corruption of a gem line. `change` is its level change, if the line has a corruption. */
+function lineCorruption(change: string | undefined): GemCorruption {
+  if (change === undefined) {
+    return "none";
+  }
+  const levels = Number(change);
+  if (levels === 0) {
+    return "corrupted";
+  }
+  if (levels > 0) {
+    return "level_up";
+  }
+  return "level_down";
 }
 
 function groupLines(group: SkillGroupView): string[] {
@@ -57,7 +82,8 @@ function formatSkillGroup(group: SkillGroupView): string {
   for (const gem of group.gems) {
     const state = stateText(gem.enabled);
     const level = gem.level ?? MIN_COUNT;
-    lines.push(`${gem.name_spec} ${level}/${gem.quality ?? 0} ${state} ${gem.count}`);
+    const corruption = CORRUPTION_TEXTS[gem.corruption ?? "none"];
+    lines.push(`${gem.name_spec} ${level}/${gem.quality ?? 0} ${state} ${gem.count}${corruption}`);
   }
   return lines.map((line) => `${line}\r\n`).join("");
 }
@@ -96,6 +122,7 @@ function jsonGem(value: unknown): SkillGroupPasteGem | undefined {
     return undefined;
   }
   return {
+    corruption: CORRUPTIONS.find((entry) => entry === value["corruption"]) ?? "none",
     count: normalizeInt(value["count"], MIN_COUNT, MIN_COUNT),
     enabled: value["enabled"] !== false,
     gem_id: stringOrNull(value["gem_id"]),
@@ -134,6 +161,7 @@ function gemLine(line: string): SkillGroupPasteGem | undefined {
     return undefined;
   }
   return {
+    corruption: lineCorruption(groups["change"]),
     count: normalizeInt(Number(groups["count"]), MIN_COUNT, MIN_COUNT),
     enabled: groups["state"] !== DISABLED,
     level: normalizeInt(Number(groups["level"]), DEFAULT_LEVEL, MIN_LEVEL),

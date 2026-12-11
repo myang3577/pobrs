@@ -1568,6 +1568,16 @@ button.danger {
   font-size: 0.85rem;
 }
 
+/* The name of a gem that has no enabled control to focus. */
+.gem-name {
+  margin-left: 0.4rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  cursor: default;
+}
+
 .gem-remove {
   margin-left: 0.35rem;
   padding: 0.1rem 0.45rem;
@@ -1668,7 +1678,7 @@ button.danger {
   margin-top: 0.5rem;
 }
 
-.support-rank-controls {
+.gem-rank-controls {
   align-items: center;
   flex-wrap: wrap;
 }
@@ -2466,6 +2476,7 @@ button.danger {
 }
 
 .skill-group li.warn > label,
+.skill-group li.warn > .gem-name,
 .skill-group li.warn > .gem-fields,
 .skill-group li.warn > .muted,
 .skill-group li.warn > .gem-remove {
@@ -2735,6 +2746,15 @@ button.danger {
 .sidebar-nav .header-field select {
   flex: 1;
   min-width: 0;
+}
+
+.skill-choices {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.monster-details {
+  display: block;
 }
 
 .tree-toolbar .node-power {

@@ -103,7 +103,7 @@ fn legacy_gem_id_resolves_variant_for_matching_socket_quality() -> TestResult {
     let mut bundle = data()?;
     bundle.gems.extend([
         serde_json::from_value(serde_json::json!({
-            "additional_granted_effect_ids": [], "granted_effect_display_order": [],
+            "additional_granted_effect_ids": [], "granted_effect_display_order": [], "listing": "listed",
             "id": "Metadata/Items/Gems/SkillGemVulnerability",
             "name": "Vulnerability",
             "granted_effect_id": "Vulnerability",
@@ -113,7 +113,7 @@ fn legacy_gem_id_resolves_variant_for_matching_socket_quality() -> TestResult {
             "natural_max_level": 20, "is_support": false
         }))?,
         serde_json::from_value(serde_json::json!({
-            "additional_granted_effect_ids": [], "granted_effect_display_order": [],
+            "additional_granted_effect_ids": [], "granted_effect_display_order": [], "listing": "listed",
             "id": "Metadata/Items/Gems/SkillGemDespair",
             "name": "Despair",
             "granted_effect_id": "Despair",

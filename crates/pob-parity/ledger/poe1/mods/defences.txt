@@ -1,7 +1,6 @@
 poe1/mods/#% less Evasion Rating against Melee Attacks
-poe1/mods/Can't use Chest armour
 poe1/mods/Evasion Rating is Doubled against Projectile Attacks
-poe1/mods/Has no Energy Shield
 poe1/mods/Increases and Reductions to your Evasion Rating also apply to your Spell Damage
 poe1/mods/Physical Damage Reduction from Hits is based off of #% of your Ward instead of your Armour
+poe1/mods/Shield Crush and Spectral Shield Throw gains # to # Added Lightning Damage per # Energy Shield on Shield
 poe1/mods/Skills Cost Energy Shield instead of Mana or Life

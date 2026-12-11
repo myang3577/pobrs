@@ -49,10 +49,12 @@ function unleash(isSupport: boolean): GemOption {
     prefix = "Support";
   }
   return {
+    can_imbue: false,
     color: "int",
     default_level: 20,
     gem_id: `Gem${prefix}Unleash`,
     is_support: isSupport,
+    listing: "listed",
     name: "Unleash",
     skill_id: `${prefix}UnleashPlayer`,
     tags: [],
@@ -163,6 +165,24 @@ describe("gem browser", () => {
       });
     },
   );
+
+  it("finds a legacy gem only after the user asks for legacy gems", async () => {
+    const client = await renderApp();
+    const legacy = {
+      ...unleash(true),
+      listing: "legacy" as const,
+      name: "Awakened Cold Penetration",
+    };
+    vi.spyOn(client, "listGems").mockResolvedValue([unleash(false), legacy]);
+    await browseGems(client);
+    fireEvent.change(screen.getByLabelText("Search gems for Main"), {
+      target: { value: "awakened" },
+    });
+    expect(screen.getByText("No matching gems.").tagName).toBe("P");
+    fireEvent.click(screen.getByLabelText("Show legacy gems for Main"));
+    expect(gemNames()).toHaveLength(1);
+    expect(gemNames()[0]).toContain("Awakened Cold Penetration");
+  });
 
   it("sends no ids when the typed name differs from the picked gem", async () => {
     const client = await openBrowser();

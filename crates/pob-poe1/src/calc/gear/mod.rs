@@ -1,22 +1,28 @@
 //! Equipped items: local defences and weapon data, plus global modifiers.
 
+mod disabled;
 mod equipped;
+mod sockets;
+pub(super) mod tables;
 pub(super) mod weapon;
 mod weapon_slots;
 
 use std::collections::HashMap;
+use std::sync::Arc;
 
 use pob_core::build_xml::RawItem;
 use pob_core::mod_db::{Mod, ModDB, ModTag, ModType, ModValue};
 use pob_data_gen::game_data::{ArmourStats, BaseItemDef, GameDataBundle};
 
-pub(super) use self::equipped::{equipped_parsed, flasks, socketed_jewels, wielded};
+pub(super) use self::disabled::disabled_slots;
+pub(super) use self::equipped::{equipped_parsed, flask_type, flasks, socketed_jewels, wielded};
+pub(super) use self::sockets::{holds_gem, letter as socket_letter};
 use self::weapon::WeaponData;
 use super::buffs::same_mod_params;
 use super::cluster;
 use super::modlib::{self, round};
 use super::setup::slot_mods;
-use crate::item::{ItemBases, ItemRarity, ParsedItem};
+use crate::item::{ItemBases, ItemRarity, ParsedItem, SocketColor};
 use crate::mod_parser::{JoinMode, parse_tagged_lines};
 
 /// Defences granted by one armour piece after local modifiers.
@@ -38,12 +44,14 @@ pub(super) struct SlotItem {
     pub(super) defences: Option<ItemDefences>,
     pub(super) weapon: Option<WeaponData>,
     pub(super) abyssal_sockets: u32,
+    /// Colors of the sockets.
+    pub(super) sockets: Vec<SocketColor>,
     pub(super) req: [f64; 3],
 }
 
-/// Builds the base item table used by the item parser.
-pub(super) fn item_bases(data: &GameDataBundle) -> ItemBases {
-    ItemBases::from_bundle(data)
+/// Returns the base item table used by the item parser.
+pub(super) fn item_bases(data: &GameDataBundle) -> Arc<ItemBases> {
+    Arc::clone(&tables::tables(data).item_bases)
 }
 
 fn active_item_entries(item: &ParsedItem) -> Vec<(String, bool)> {
@@ -203,6 +211,23 @@ const ES_NAMES: &[&str] = &[
     "ArmourAndEnergyShield",
     "EvasionAndEnergyShield",
 ];
+
+/// Sets the defences that lines such as `No Chance to Block` fix (`ArmourData`).
+fn set_defences(defences: &mut ItemDefences, mods: &[Mod]) {
+    for m in mods.iter().filter(|m| m.name == "ArmourData") {
+        let ModValue::ListEntry(entry) = &m.value else {
+            continue;
+        };
+        let Some(value) = entry.get("value").and_then(ModValue::as_number) else {
+            continue;
+        };
+        match entry.get("key") {
+            Some(ModValue::Text(key)) if key == "BlockChance" => defences.block = value,
+            Some(ModValue::Text(key)) if key == "EnergyShield" => defences.energy_shield = value,
+            _ => {}
+        }
+    }
+}
 
 fn armour_defences(
     item: &ParsedItem,
@@ -373,13 +398,16 @@ pub(super) fn process_parsed(
         defences: None,
         weapon: None,
         abyssal_sockets,
+        sockets: sockets::item_sockets(&parsed, &mods, base_def),
         req,
     };
     let mut global = if let Some(stats) = base_def.and_then(|d| d.armour.as_ref()) {
         let (local, mut global): (Vec<_>, Vec<_>) = mods
             .into_iter()
             .partition(|m| is_local_defence(m, is_shield));
-        slot_item.defences = Some(armour_defences(&parsed, stats, &local, is_shield));
+        let mut defences = armour_defences(&parsed, stats, &local, is_shield);
+        set_defences(&mut defences, &global);
+        slot_item.defences = Some(defences);
         if stats.movement_penalty > 0.0 {
             global.push(
                 Mod::number("MovementSpeed", ModType::Inc, -stats.movement_penalty)

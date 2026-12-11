@@ -5,7 +5,7 @@ use pob_core::build_xml::{BuildDocument, GemSpec};
 use pob_core::mod_db::{Mod, ModStore, ModType};
 use pob_data_gen::game_data::GameDataBundle;
 
-use super::{apply_adopted_group_target, with_item_groups, with_usable_item_levels};
+use super::{adopting_group, with_item_groups, with_usable_item_levels};
 use crate::calc::setup::Env;
 
 const BUILD: &str = r#"<PathOfBuilding2><Build level="80" mainSocketGroup="2"/><Skills activeSkillSet="1">
@@ -205,20 +205,15 @@ const SELECTION_BUILD: &str = r#"<PathOfBuilding2><Build level="80" mainSocketGr
     </Skill>
   </SkillSet></Skills></PathOfBuilding2>"#;
 
-fn adopt(xml: &str, target: bool) -> Result<BuildDocument, String> {
-    let bundle = multi_skill_data()?;
-    let mut doc = parse(xml)?;
-    if target {
-        apply_adopted_group_target(&mut doc, &bundle);
-    }
-    Ok(with_item_groups(&doc, &bundle)
+fn adopt(xml: &str) -> Result<BuildDocument, String> {
+    Ok(with_item_groups(&parse(xml)?, &multi_skill_data()?)
         .ok_or("no group adopted")?
         .doc)
 }
 
 #[test]
 fn default_adoption_keeps_the_legacy_group_selection() -> Result<(), String> {
-    let adopted = adopt(SELECTION_BUILD, false)?;
+    let adopted = adopt(SELECTION_BUILD)?;
     let group = &adopted.skill_sets[0].groups[0];
     assert_eq!(adopted.meta.main_socket_group, 1);
     assert_eq!(group.main_active_skill, 2);
@@ -231,7 +226,7 @@ fn default_adoption_keeps_the_legacy_group_selection() -> Result<(), String> {
         r#"nameSpec="Legacy Extra" level="14" enabled="false""#,
         1,
     );
-    let disabled = adopt(&disabled, false)?;
+    let disabled = adopt(&disabled)?;
     let group = &disabled.skill_sets[0].groups[0];
     assert!(!group.gems[1].enabled);
     assert_eq!(group.main_active_skill, 2);
@@ -239,67 +234,23 @@ fn default_adoption_keeps_the_legacy_group_selection() -> Result<(), String> {
 }
 
 #[test]
-fn calcs_target_on_the_granted_group_selects_its_skill_on_the_legacy_group() -> Result<(), String> {
-    let adopted = adopt(SELECTION_BUILD, true)?;
-    let group = &adopted.skill_sets[0].groups[0];
-    // GrantedExtra goes after LegacyExtra, so active skill 2 of the granted group becomes 3.
-    assert_eq!(adopted.meta.main_socket_group, 1);
-    assert_eq!(group.main_active_skill, 3);
-    assert_eq!(group.gems[2].skill_part, Some(2));
+fn the_adopting_group_tells_where_the_build_has_each_gem() -> Result<(), String> {
+    let doc = parse(SELECTION_BUILD)?;
+    let data = multi_skill_data()?;
+    let adopting = adopting_group(&doc, &data, 1).ok_or("no group adopted")?;
+    assert_eq!(adopting.index, 0);
+    assert_eq!(adopting.group.gems.len(), 3);
+    assert_eq!(adopting.gems, [(0, 0), (0, 1), (1, 1)]);
+    assert_eq!(adopting.granted_gems, [(0, 0), (1, 1)]);
 
-    // A target on the first active skill keeps the skill part of the granted group.
-    let first = adopt(
-        &SELECTION_BUILD.replacen(
-            r#"mainActiveSkill="2" slot"#,
-            r#"mainActiveSkill="1" slot"#,
-            1,
-        ),
-        true,
-    )?;
-    let group = &first.skill_sets[0].groups[0];
-    assert_eq!(group.main_active_skill, 1);
-    assert_eq!(group.gems[0].skill_part, Some(3));
+    // The plain group has a copy of GrantedExtra, which the calculation uses.
+    let xml = SELECTION_BUILD.replacen("LegacyExtra", "GrantedExtra", 1);
+    let doc = parse(&xml)?;
+    let adopting = adopting_group(&doc, &data, 1).ok_or("no group adopted")?;
+    assert_eq!(adopting.granted_gems, [(0, 0), (0, 1)]);
 
-    // A target that selects a gem that the legacy group turned off turns it on.
-    let disabled = SELECTION_BUILD
-        .replacen(
-            r#"mainActiveSkill="2" slot"#,
-            r#"mainActiveSkill="1" slot"#,
-            1,
-        )
-        .replacen(r#"skillPart="1""#, r#"skillPart="1" enabled="false""#, 1);
-    let disabled = adopt(&disabled, true)?;
-    assert!(disabled.skill_sets[0].groups[0].gems[0].enabled);
-
-    // A target on another group changes nothing.
-    let legacy_main =
-        SELECTION_BUILD.replacen(r#"mainSocketGroup="2""#, r#"mainSocketGroup="1""#, 1);
-    assert_eq!(adopt(&legacy_main, true)?, adopt(&legacy_main, false)?);
-    Ok(())
-}
-
-#[test]
-fn calcs_target_turns_on_a_disabled_non_first_legacy_gem() -> Result<(), String> {
-    // The legacy group has a disabled copy of GrantedExtra, which the merge does not enable.
-    let xml = SELECTION_BUILD.replacen(
-        r#"<Gem skillId="LegacyExtra" nameSpec="Legacy Extra" level="14"/>"#,
-        r#"<Gem skillId="LegacyExtra" nameSpec="Legacy Extra" level="14"/>
-      <Gem skillId="GrantedExtra" nameSpec="Granted Extra" level="14" enabled="false"/>"#,
-        1,
-    );
-    let kept = adopt(&xml, false)?;
-    let group = &kept.skill_sets[0].groups[0];
-    assert_eq!(group.gems.len(), 3);
-    assert_eq!(group.gems[2].skill_id.as_deref(), Some("GrantedExtra"));
-    assert!(!group.gems[2].enabled);
-    assert_eq!(group.main_active_skill, 2);
-
-    let targeted = adopt(&xml, true)?;
-    let group = &targeted.skill_sets[0].groups[0];
-    assert_eq!(group.gems.len(), 3);
-    assert!(group.gems[2].enabled);
-    assert_eq!(group.gems[2].skill_part, Some(2));
-    assert_eq!(group.main_active_skill, 3);
+    assert!(adopting_group(&doc, &data, 0).is_none());
+    assert!(adopting_group(&doc, &data, 2).is_none());
     Ok(())
 }
 
@@ -317,7 +268,7 @@ fn granted_gem_matches_by_gem_id_skill_id_or_name_like_upstream() -> Result<(), 
             r#"<Gem gemId="Metadata/GrantedExtra" skillId="GrantedExtra""#,
             1,
         );
-    let adopted = adopt(&mixed, false)?;
+    let adopted = adopt(&mixed)?;
     assert_eq!(adopted.skill_sets[0].groups[0].gems.len(), 2);
 
     // Without IDs on the granted gem, the name decides.
@@ -328,10 +279,7 @@ fn granted_gem_matches_by_gem_id_skill_id_or_name_like_upstream() -> Result<(), 
             1,
         )
         .replacen(r#"<Gem skillId="GrantedExtra" "#, "<Gem ", 1);
-    assert_eq!(
-        adopt(&by_name, false)?.skill_sets[0].groups[0].gems.len(),
-        2
-    );
+    assert_eq!(adopt(&by_name)?.skill_sets[0].groups[0].gems.len(), 2);
 
     // A different skill ID with the same gem ID absent is another gem.
     let other = SELECTION_BUILD.replacen(
@@ -339,7 +287,7 @@ fn granted_gem_matches_by_gem_id_skill_id_or_name_like_upstream() -> Result<(), 
         r#"nameSpec="Granted Extra""#,
         1,
     );
-    assert_eq!(adopt(&other, false)?.skill_sets[0].groups[0].gems.len(), 3);
+    assert_eq!(adopt(&other)?.skill_sets[0].groups[0].gems.len(), 3);
     Ok(())
 }
 

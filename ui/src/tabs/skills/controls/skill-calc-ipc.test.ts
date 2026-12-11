@@ -84,7 +84,7 @@ describe("skill and gem calc IPC validators and mock backend", () => {
     expect(() => parseBuildView(badMine, "get_build_view")).toThrow("skill_mine_count");
   });
 
-  it("forwards update_gem and update_skill_group patches over Tauri IPC", async () => {
+  it("forwards gem, Calcs choice, and skill group edits over Tauri IPC", async () => {
     const valid = demoBuild("poe1", false);
     const invoke = vi
       .fn<(cmd: string, args?: Record<string, unknown>) => Promise<BuildView>>()
@@ -98,6 +98,11 @@ describe("skill and gem calc IPC validators and mock backend", () => {
       groupIndex: 0,
       skillMineCount: null,
       skillStageCount: 5,
+    });
+    await client.updateCalcsSkillChoices({
+      activeSkill: 2,
+      choices: { stages: null },
+      groupIndex: 1,
     });
     await client.updateSkillGroup({
       groupCount: 4,
@@ -117,6 +122,7 @@ describe("skill and gem calc IPC validators and mock backend", () => {
           patch: { count: 3, skillMineCount: null, skillStageCount: 5 },
         },
       ],
+      ["update_calcs_skill_choices", { activeSkill: 2, choices: { stages: null }, groupIndex: 1 }],
       [
         "update_skill_group",
         {

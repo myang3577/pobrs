@@ -5,20 +5,24 @@ mod condition_effects;
 mod config_effects;
 #[cfg(test)]
 mod config_mods_tests;
+pub(super) mod effect_names;
 mod full_dps_store;
+pub(super) mod granted_skills;
 mod items;
 mod keystones;
 mod passive_tree;
 pub(super) mod slot_mods;
+mod sockets;
 #[cfg(test)]
 pub(super) mod test_env;
 pub(super) mod weapon_conditions;
 
-pub(super) use items::socket_color_mods;
+pub(super) use items::gem_game_ids;
+pub(super) use sockets::socket_color_mods;
 
 use std::cell::OnceCell;
 use std::collections::{BTreeMap, HashSet};
-use std::rc::Rc;
+use std::sync::Arc;
 
 use pob_core::build_xml::{BuildDocument, NodeOverride, TreeSpec};
 use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModType, StoreState};
@@ -41,6 +45,7 @@ use super::gear::{self, SlotItem};
 use crate::item::ItemBases;
 use crate::item::ParsedItem;
 use crate::mod_parser::{parse_line, parse_stats_strings};
+use granted_skills::GrantedSkill;
 use items as setup_items;
 use items::usable_items;
 use passive_tree::{Conquests, RadiusJewels};
@@ -68,8 +73,8 @@ pub(super) struct Env<'a> {
     pub(super) mode: CalcMode,
     pub(super) doc: &'a BuildDocument,
     pub(super) data: &'a GameDataBundle,
-    /// Item parser input. The base table is costly to build, so one calculation shares it.
-    pub(super) parse_options: Rc<ItemBases>,
+    /// Item parser input.
+    pub(super) parse_options: Arc<ItemBases>,
     pub(super) constants: &'a Poe1Constants,
     /// Facts about the active skills that the enemy ailments read.
     pub(super) skill_ailments: SkillAilments,
@@ -83,6 +88,10 @@ pub(super) struct Env<'a> {
     pub(super) spectre_mods: Vec<Mod>,
     /// Effects of the items of the Animated Guardian.
     pub(super) guardian: Option<GuardianEffects>,
+    /// Shares of mana and life that each skill reserves, in percent, by skill name.
+    pub(super) skill_reservations: BTreeMap<String, [f64; 2]>,
+    /// Skills that items and passives grant.
+    pub(super) granted_skills: Vec<GrantedSkill>,
     /// Names of the keystones that the player has (`keystonesAdded`).
     pub(super) keystones: Vec<String>,
     /// Whether the actor is a minion of the player.
@@ -271,7 +280,10 @@ fn add_custom_mods(db: &mut ModDB<'_>, config: &Config) {
 }
 
 /// Sets a condition of the enemy, also for player queries that have no link to the enemy.
-fn set_enemy_condition(db: &mut ModDB<'_>, enemy_db: &mut ModDB<'_>, condition: &str) {
+pub(super) fn set_enemy_condition(
+    (db, enemy_db): (&mut ModDB<'_>, &mut ModDB<'_>),
+    condition: &str,
+) {
     enemy_db.state.set_condition(condition, true);
     db.state.set_condition(&format!("Enemy{condition}"), true);
 }
@@ -281,14 +293,14 @@ fn apply_config(db: &mut ModDB<'_>, enemy_db: &mut ModDB<'_>, config: &Config) {
     let effective = enemy_db.get_condition("Effective", &EvalConfig::default());
     let boss = config.text("enemyIsBoss").unwrap_or("Pinnacle");
     if effective && matches!(boss, "Boss" | "Pinnacle" | "Uber") {
-        set_enemy_condition(db, enemy_db, "RareOrUnique");
+        set_enemy_condition((db, enemy_db), "RareOrUnique");
     }
     if effective && matches!(boss, "Pinnacle" | "Uber") {
-        set_enemy_condition(db, enemy_db, "PinnacleBoss");
+        set_enemy_condition((db, enemy_db), "PinnacleBoss");
     }
     // A rare or unique target satisfies `while a Rare or Unique Enemy is Nearby` as well.
     if enemy_db.get_condition("RareOrUnique", &EvalConfig::default()) {
-        set_enemy_condition(db, enemy_db, "NearbyRareOrUniqueEnemy");
+        set_enemy_condition((db, enemy_db), "NearbyRareOrUniqueEnemy");
     }
 }
 
@@ -394,10 +406,16 @@ pub(super) fn enemy_defaults(env: &Env<'_>) -> BTreeMap<String, f64> {
     Enemy::from_config(&config, env.enemy_level, env.constants).option_numbers(level)
 }
 
+/// Adds the modifiers of the items. Returns the items and the skills that they and the passives
+/// grant.
 fn add_equipment(
     db: &mut ModDB<'_>,
-    item_entries: Vec<(SlotItem, ParsedItem, Vec<Mod>)>,
-) -> Vec<SlotItem> {
+    data: &GameDataBundle,
+    mut item_entries: Vec<(SlotItem, ParsedItem, Vec<Mod>)>,
+) -> (Vec<SlotItem>, Vec<GrantedSkill>) {
+    setup_items::record_item_metadata(db, &item_entries);
+    let granted_skills = granted_skills::collect(db, data, &item_entries);
+    setup_items::mirror_kalandras_touch(&mut item_entries);
     let mut items = Vec::with_capacity(item_entries.len());
     for (slot_item, _, mods) in item_entries {
         for m in mods {
@@ -406,12 +424,14 @@ fn add_equipment(
         items.push(slot_item);
     }
     weapon_conditions::apply(db, &items);
-    items
+    (items, granted_skills)
 }
 
-/// Builds the player environment from the active tree spec, item set, and config set.
+/// Builds the player environment from the active tree spec, item set, and config set. `own_doc`
+/// keeps the build with the socket groups of granted skills, when it is not `doc`.
 pub(super) fn build_env<'a>(
     doc: &'a BuildDocument,
+    own_doc: &'a OnceCell<BuildDocument>,
     &Poe1GameData {
         tree,
         data,
@@ -442,8 +462,7 @@ pub(super) fn build_env<'a>(
     db.state = std::mem::take(&mut cached_db.state);
     db.add_db(&cached_db);
     let options = gear::item_bases(data);
-    let ignore_jewel_limits = config.flag("ignoreJewelLimits");
-    let mut item_entries = usable_items(doc, spec, tree, data, &options, ignore_jewel_limits);
+    let (mut item_entries, disabled) = usable_items(doc, spec, tree, data, &options, &config);
     let node_index = OnceCell::new();
     let granted = cluster::granted_nodes(
         &node_index,
@@ -468,23 +487,22 @@ pub(super) fn build_env<'a>(
     let adorned_inc = adorned_jewel_effect(&item_entries);
     gear::apply_jewel_scaling(&db, &mut item_entries, adorned_inc);
     setup_items::apply_split_personality(&db, tree, spec, class, &mut item_entries);
-    setup_items::mirror_kalandras_touch(&mut item_entries);
     cluster::apply(&mut db, &node_index, tree, spec, &item_entries, &granted);
-    setup_items::record_item_metadata(&mut db, &item_entries);
     setup_items::record_gem_game_ids(&mut db, data);
-    setup_items::record_socketed_gems(&mut db, doc, data, &item_entries);
-    let items = add_equipment(&mut db, item_entries);
+    let (items, granted_skills) = add_equipment(&mut db, data, item_entries);
+    sockets::apply(&mut db, doc, data, &config, &items);
     let allocated = keystones::allocated(tree, data, spec, &conquests);
     let keystones = keystones::merge(&mut db, tree, data, allocated);
     let enemy_level = enemy::level(&config, level, constants);
     add_infinite_warcry_power(&mut db);
-    let flask_recoveries = flasks::apply(&mut db, doc, data, &options, mode);
+    let flask_recoveries = flasks::apply(&mut db, doc, data, &options, &disabled, mode);
     let enemy = set_up_enemy(
         (&mut db, &mut enemy_db),
         &mut config,
         data,
         (enemy_level, constants),
     );
+    let doc = granted_skills::doc_with_groups(doc, &granted_skills, own_doc);
     Ok(Env {
         db,
         cached_db,
@@ -497,7 +515,7 @@ pub(super) fn build_env<'a>(
         mode,
         doc,
         data,
-        parse_options: Rc::new(options),
+        parse_options: options,
         constants,
         skill_ailments: SkillAilments::default(),
         applied_enemy_modifiers: Vec::new(),
@@ -505,6 +523,8 @@ pub(super) fn build_env<'a>(
         minion_buffs: Vec::new(),
         spectre_mods: Vec::new(),
         guardian: None,
+        skill_reservations: BTreeMap::new(),
+        granted_skills,
         keystones,
         is_minion: false,
     })

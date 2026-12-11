@@ -7,19 +7,19 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import type { AddGemInput, GemOption, SupportRankEntry } from "../../backend/types";
+import type { AddGemInput, GemOption, GemRankEntry } from "../../backend/types";
 import type { JSX, SyntheticEvent } from "react";
 import { useRef, useState } from "react";
 import type { GameList } from "../use-game-list";
 import { GemNumberField } from "./GemNumberField";
 import { GemPicker } from "./GemPicker";
-import type { SupportRanker } from "./ranking/format-rank";
+import type { GemRanker } from "./ranking/format-rank";
 
 interface AddGemFormProps {
   readonly groupIndex: number;
   readonly groupTitle: string;
   readonly gems: GameList<GemOption>;
-  readonly ranker: SupportRanker;
+  readonly ranker: GemRanker;
   readonly onAddGem: (input: AddGemInput) => Promise<boolean>;
 }
 
@@ -46,8 +46,8 @@ function pickedIds(
   return { gemId: picked.gem_id, skillId: picked.skill_id };
 }
 
-/** The add gem input of a ranked support, at the level and quality of its evaluation. */
-function rankedInput(groupIndex: number, entry: SupportRankEntry): AddGemInput {
+/** The add gem input of a ranked gem, at the level and quality of its evaluation. */
+function rankedInput(groupIndex: number, entry: GemRankEntry): AddGemInput {
   return {
     gemId: entry.gem_id,
     groupIndex,
@@ -59,16 +59,16 @@ function rankedInput(groupIndex: number, entry: SupportRankEntry): AddGemInput {
 }
 
 /**
- * Adds a ranked support at once. While it is added, `adding` is true and the ranked rows are
+ * Adds a ranked gem at once. While it is added, `adding` is true and the ranked rows are
  * disabled, so a double click adds it only once.
  */
 function useRankedAdd(
   groupIndex: number,
   onAddGem: AddGemFormProps["onAddGem"],
-): { readonly adding: boolean; readonly handleAdd: (entry: SupportRankEntry) => void } {
+): { readonly adding: boolean; readonly handleAdd: (entry: GemRankEntry) => void } {
   const [adding, setAdding] = useState(false);
   const inFlight = useRef(false);
-  async function addRanked(entry: SupportRankEntry): Promise<void> {
+  async function addRanked(entry: GemRankEntry): Promise<void> {
     inFlight.current = true;
     setAdding(true);
     try {
@@ -90,7 +90,7 @@ function useRankedAdd(
 
 /**
  * Inline form to add a gem with level and quality to a skill group. Browse Gems opens a list of
- * the gems of the game. Choosing a gem fills the name and level. Choosing a ranked support adds
+ * the gems of the game. Choosing a gem fills the name and level. Choosing a ranked gem adds
  * it at once.
  */
 function AddGemForm({

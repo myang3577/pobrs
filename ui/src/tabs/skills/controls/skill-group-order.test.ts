@@ -57,7 +57,16 @@ describe("mock skill group order commands", () => {
     const client = await threeGroups();
     const view = await client.pasteSkillGroup({
       enabled: true,
-      gems: [{ count: 0, enabled: false, level: 50, name_spec: "Arc", quality: 5 }],
+      gems: [
+        {
+          corruption: "none",
+          count: 0,
+          enabled: false,
+          level: 50,
+          name_spec: "Arc",
+          quality: 5,
+        },
+      ],
       include_in_full_dps: true,
       label: "Pasted",
       weapon_sets: "both",

@@ -1,0 +1,206 @@
+//! The check before a pull request.
+
+use std::fs;
+use std::path::PathBuf;
+
+use pob_core::Game;
+use pob_parity::check::{CheckOptions, check};
+use pob_parity::cli::CliOutcome;
+use serde_json::json;
+
+use crate::TestResult;
+use crate::common::TempDir;
+use crate::fixture::{both_games_fixture, case_id, make_clean, write_case_golden};
+use crate::git::{commit, git, init};
+
+type Error = Box<dyn std::error::Error>;
+
+/// A clean corpus, and a repository in which `origin/main` is the first commit.
+struct Fixture {
+    _dir: TempDir,
+    options: CheckOptions,
+}
+
+impl Fixture {
+    fn new(name: &str, ledger: &str) -> Result<Self, Error> {
+        let (dir, corpus, data) = both_games_fixture(name)?;
+        make_clean(&corpus)?;
+        let fixture = Self {
+            options: CheckOptions {
+                repository: dir.0.join("repository"),
+                corpus,
+                data,
+            },
+            _dir: dir,
+        };
+        fixture.write("crates/pob-parity/ledger/poe2/entries.txt", "")?;
+        fixture.write_ledger(ledger)?;
+        fixture.write_pins("test", "a")?;
+        init(&fixture.options.repository)?;
+        fixture.set_origin_main()?;
+        Ok(fixture)
+    }
+
+    fn write(&self, file: &str, text: &str) -> TestResult {
+        let path: PathBuf = self.options.repository.join(file);
+        fs::create_dir_all(path.parent().ok_or("no parent")?)?;
+        fs::write(path, text)?;
+        Ok(())
+    }
+
+    fn write_ledger(&self, text: &str) -> TestResult {
+        self.write("crates/pob-parity/ledger/poe1/entries.txt", text)
+    }
+
+    fn write_pins(&self, upstream: &str, parity: &str) -> TestResult {
+        let pin = |name, commit| format!("[{name}]\nrepo = \"r\"\ncommit = \"{commit}\"\n\n");
+        let pins = pin("poe1", upstream) + &pin("poe2", upstream) + &pin("parity", parity);
+        self.write("docs/upstream-pins.toml", &pins)
+    }
+
+    fn set_origin_main(&self) -> TestResult {
+        let repository = &self.options.repository;
+        git(
+            repository,
+            &["update-ref", "refs/remotes/origin/main", "HEAD"],
+        )?;
+        Ok(())
+    }
+
+    /// Makes the case of the first game fail. Returns its ID.
+    fn fail_case(&self) -> Result<String, Error> {
+        write_case_golden(&self.options.corpus, Game::Poe1, &json!({"Str": 1.0}))?;
+        Ok(case_id(Game::Poe1))
+    }
+
+    fn check(&self) -> Result<CliOutcome, Error> {
+        Ok(check(&self.options)?)
+    }
+}
+
+const ADDED: &str = "Ledger entries that origin/main does not have";
+
+#[test]
+fn a_check_that_passes_prints_the_counts() -> TestResult {
+    let fixture = Fixture::new("check-pass", "")?;
+    let outcome = fixture.check()?;
+    assert!(outcome.success, "{}", outcome.text);
+    let text = &outcome.text;
+    assert!(text.contains("4 builds and 2 of 2 matrix cases"), "{text}");
+    assert!(text.contains("Ledger: 0 known gaps"), "{text}");
+    assert_eq!(text.lines().count(), 2, "{text}");
+    Ok(())
+}
+
+#[test]
+fn the_summary_counts_the_reasons() -> TestResult {
+    let id = case_id(Game::Poe1);
+    let fixture = Fixture::new("check-reason", &format!("# an upstream error\n{id}\n"))?;
+    fixture.fail_case()?;
+    let outcome = fixture.check()?;
+    assert!(outcome.success, "{}", outcome.text);
+    let expected = "1 known gap, 1 with a reason and 0 without";
+    assert!(outcome.text.contains(expected), "{}", outcome.text);
+    Ok(())
+}
+
+#[test]
+fn a_check_that_fails_prints_only_what_failed() -> TestResult {
+    let fixture = Fixture::new("check-fail", "")?;
+    let id = fixture.fail_case()?;
+    let outcome = fixture.check()?;
+    assert!(!outcome.success);
+    let text = &outcome.text;
+    assert!(
+        text.contains(&format!("does not have: 1\n  {id}\n")),
+        "{text}"
+    );
+    assert!(text.contains(&format!("--build '{id}'")), "{text}");
+    assert!(!text.contains("match upstream"), "{text}");
+    assert!(!text.contains(ADDED), "{text}");
+    Ok(())
+}
+
+#[test]
+fn a_branch_cannot_add_a_ledger_entry() -> TestResult {
+    let fixture = Fixture::new("check-added", "")?;
+    let id = fixture.fail_case()?;
+    fixture.write_ledger(&format!("{id}\n"))?;
+    for _ in ["not committed", "committed"] {
+        let outcome = fixture.check()?;
+        assert!(!outcome.success);
+        assert!(outcome.text.contains(ADDED), "{}", outcome.text);
+        assert!(outcome.text.contains(&id), "{}", outcome.text);
+        commit(&fixture.options.repository)?;
+    }
+    Ok(())
+}
+
+#[test]
+fn a_branch_that_changes_a_pin_lists_the_new_entries_by_cause() -> TestResult {
+    let fixture = Fixture::new("check-pins", "")?;
+    let id = fixture.fail_case()?;
+    fixture.write_ledger(&format!("{id}\n"))?;
+    fixture.write_pins("test", "b")?;
+    let outcome = fixture.check()?;
+    let text = &outcome.text;
+    assert!(outcome.success, "{text}");
+    assert!(
+        text.contains("1 new ledger entry for the new pins"),
+        "{text}"
+    );
+    assert!(text.contains("## Different result: 1 groups"), "{text}");
+    assert!(text.contains(&format!("\n    {id}\n")), "{text}");
+    Ok(())
+}
+
+#[test]
+fn a_branch_can_remove_a_ledger_entry() -> TestResult {
+    let id = case_id(Game::Poe1);
+    let fixture = Fixture::new("check-removed", &format!("{id}\n"))?;
+    let outcome = fixture.check()?;
+    assert!(!outcome.success);
+    assert!(outcome.text.contains("write-ledger"), "{}", outcome.text);
+    fixture.write_ledger("")?;
+    assert!(fixture.check()?.success);
+    Ok(())
+}
+
+/// `origin/main` loses an entry after the branch starts. The branch did not add that entry.
+#[test]
+fn a_branch_behind_origin_main_does_not_add_entries() -> TestResult {
+    let id = case_id(Game::Poe1);
+    let fixture = Fixture::new("check-behind", &format!("{id}\n"))?;
+    fixture.fail_case()?;
+    let repository = &fixture.options.repository;
+    fixture.write_ledger("")?;
+    commit(repository)?;
+    fixture.set_origin_main()?;
+    git(repository, &["reset", "--quiet", "--hard", "HEAD~1"])?;
+    let outcome = fixture.check()?;
+    assert!(outcome.success, "{}", outcome.text);
+    Ok(())
+}
+
+#[test]
+fn rejects_data_of_another_upstream_commit() -> TestResult {
+    let fixture = Fixture::new("check-data", "")?;
+    fixture.write_pins("other", "a")?;
+    let err = check(&fixture.options).err().ok_or("the check passed")?;
+    assert!(err.contains("the pin is other"), "{err}");
+    assert!(err.contains("task export:data"), "{err}");
+    Ok(())
+}
+
+#[test]
+fn needs_a_local_origin_main() -> TestResult {
+    let fixture = Fixture::new("check-origin", "")?;
+    let repository = &fixture.options.repository;
+    git(
+        repository,
+        &["update-ref", "-d", "refs/remotes/origin/main"],
+    )?;
+    let err = check(&fixture.options).err().ok_or("the check passed")?;
+    assert!(err.contains("origin/main"), "{err}");
+    Ok(())
+}

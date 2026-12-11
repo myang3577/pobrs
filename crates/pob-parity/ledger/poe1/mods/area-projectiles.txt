@@ -1,5 +1,22 @@
+poe1/mods/#% increased Blade Flurry Area of Effect
 poe1/mods/#% increased Firestorm explosion Area of Effect
+poe1/mods/#% increased Holy Sweep Area of Effect
+poe1/mods/#% increased Kinetic Blast Area of Effect
+poe1/mods/#% increased Spectral Helix Projectile Speed
+poe1/mods/#% increased Spectral Shield Throw Projectile Speed
+poe1/mods/#% increased Spectral Throw Projectile Speed
+poe1/mods/#% increased Static Strike Area of Effect
 poe1/mods/#% reduced Essence Drain and Soulrend Projectile Speed
 poe1/mods/Arrow Dancing
 poe1/mods/Caustic Arrow and Scourge Arrow fire #% more projectiles
+poe1/mods/Cobra Lash Chains # additional times
+poe1/mods/Cobra Lash has #% increased Projectile Speed
 poe1/mods/Essence Drain and Soulrend fire # additional Projectiles
+poe1/mods/Explosive Arrow deals #% increased Damage
+poe1/mods/Explosive Arrow has #% increased Area of Effect
+poe1/mods/Explosive Arrow has #% increased Attack Speed
+poe1/mods/Kinetic Bolt has #% increased Attack Speed
+poe1/mods/Kinetic Bolt has #% increased Projectile Speed
+poe1/mods/Pestilent Strike has #% increased Area of Effect
+poe1/mods/Spectral Shield Throw fires # additional Shard Projectiles
+poe1/mods/Tempest Shield chains an additional # times

@@ -56,3 +56,8 @@ print_stdout = "deny"
 todo = "deny"
 unimplemented = "deny"
 unwrap_used = "deny"
+
+# The parity check. Incremental builds are quick after a change of one crate.
+[profile.parity]
+inherits = "release"
+incremental = true

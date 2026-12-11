@@ -1,7 +1,8 @@
 //! Edits for gem and skill group calculation controls.
 
-use pob_core::build_xml::{SkillGroup, SkillWeaponSets};
-use serde::Deserialize;
+use pob_core::Game;
+use pob_core::build_xml::{GemSpec, SkillGroup, SkillWeaponSets};
+use serde::{Deserialize, Serialize};
 
 use super::super::AppState;
 use super::super::edit::{active_skill_set_ref, not_found, skill_group_mut, trim_non_empty};
@@ -34,7 +35,7 @@ impl<T> PatchField<T> {
         matches!(self, Self::Keep)
     }
 
-    fn apply_to(self, target: &mut Option<T>) {
+    pub(super) fn apply_to(self, target: &mut Option<T>) {
         match self {
             Self::Keep => {}
             Self::Clear => *target = None,
@@ -55,7 +56,7 @@ impl<'de, T: Deserialize<'de>> Deserialize<'de> for PatchField<T> {
     }
 }
 
-fn validate_count(label: &str, value: u32) -> Result<(), AppError> {
+pub(super) fn validate_count(label: &str, value: u32) -> Result<(), AppError> {
     if value > MAX_SKILL_COUNT {
         return Err(AppError::InvalidInput(format!(
             "{label} {value} is not in 0..={MAX_SKILL_COUNT}"
@@ -80,6 +81,48 @@ pub struct GemUpdate {
     /// Active stage count (`0..=999`). [`PatchField::Clear`] clears it.
     #[serde(default)]
     pub skill_stage_count: PatchField<u32>,
+    /// Whether the first skill of the gem is enabled, if it has a global effect.
+    pub enable_global1: Option<bool>,
+    /// Whether the second skill of the gem is enabled, if it has a global effect.
+    pub enable_global2: Option<bool>,
+    /// Corruption of the gem (`PoE` 2).
+    pub corruption: Option<GemCorruption>,
+}
+
+/// Corruption of a gem (`PoE` 2).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum GemCorruption {
+    /// The gem is not corrupted.
+    None,
+    /// The gem is corrupted.
+    Corrupted,
+    /// The corruption added a level.
+    LevelUp,
+    /// The corruption removed a level.
+    LevelDown,
+}
+
+impl GemCorruption {
+    /// The corruption of `gem`.
+    #[must_use]
+    pub const fn of(gem: &GemSpec) -> Self {
+        match gem.corrupt_level {
+            1 => Self::LevelUp,
+            -1 => Self::LevelDown,
+            _ if gem.corrupted => Self::Corrupted,
+            _ => Self::None,
+        }
+    }
+
+    pub(super) fn apply_to(self, gem: &mut GemSpec) {
+        gem.corrupted = self != Self::None;
+        gem.corrupt_level = match self {
+            Self::None | Self::Corrupted => 0,
+            Self::LevelUp => 1,
+            Self::LevelDown => -1,
+        };
+    }
 }
 
 impl GemUpdate {
@@ -89,6 +132,17 @@ impl GemUpdate {
             && self.count.is_none()
             && self.skill_mine_count.is_keep()
             && self.skill_stage_count.is_keep()
+            && self.enable_global1.is_none()
+            && self.enable_global2.is_none()
+            && self.corruption.is_none()
+    }
+
+    /// Whether the update changes the gem, and not only how the build uses its skill.
+    fn changes_gem(&self) -> bool {
+        self.level.is_some()
+            || self.quality.is_some()
+            || self.count.is_some()
+            || self.corruption.is_some()
     }
 
     fn validate(&self) -> Result<(), AppError> {
@@ -121,6 +175,19 @@ impl GemUpdate {
             validate_count("skill stage count", stages)?;
         }
         Ok(())
+    }
+
+    fn apply_to(self, gem: &mut GemSpec) {
+        gem.level = self.level.or(gem.level);
+        gem.quality = self.quality.or(gem.quality);
+        gem.count = self.count.unwrap_or(gem.count);
+        self.skill_mine_count.apply_to(&mut gem.skill_mine_count);
+        self.skill_stage_count.apply_to(&mut gem.skill_stage_count);
+        gem.enable_global1 = self.enable_global1.unwrap_or(gem.enable_global1);
+        gem.enable_global2 = self.enable_global2.unwrap_or(gem.enable_global2);
+        if let Some(corruption) = self.corruption {
+            corruption.apply_to(gem);
+        }
     }
 }
 
@@ -221,7 +288,6 @@ fn apply_group_fields(
     label: PatchField<String>,
     slot_change: Option<(Option<String>, bool)>,
     group_count: PatchField<u32>,
-    main_active_skill: Option<u32>,
 ) {
     match label {
         PatchField::Keep => {}
@@ -235,9 +301,6 @@ fn apply_group_fields(
         }
     }
     group_count.apply_to(&mut group.group_count);
-    if let Some(next_main) = main_active_skill {
-        group.main_active_skill = next_main;
-    }
 }
 
 impl AppState {
@@ -246,7 +309,8 @@ impl AppState {
     /// # Errors
     ///
     /// Returns an error if no build is imported, `update` has no fields set, any numeric value is
-    /// out of range, or the skill group or gem does not exist.
+    /// out of range, the skill group or gem does not exist, or an item or a passive grants the
+    /// gem and `update` changes it.
     pub fn update_gem(
         &mut self,
         group_index: usize,
@@ -255,23 +319,24 @@ impl AppState {
     ) -> Result<(), AppError> {
         self.recorded(|state| {
             update.validate()?;
-            let gem = skill_group_mut(state.active_build_mut()?, group_index)?
-                .gems
-                .get_mut(gem_index)
-                .ok_or_else(|| not_found(format_args!("gem {gem_index}")))?;
-            if let Some(level) = update.level {
-                gem.level = Some(level);
+            let changes_gem = update.changes_gem();
+            if changes_gem {
+                state.check_gem_editable(group_index, gem_index)?;
             }
-            if let Some(quality) = update.quality {
-                gem.quality = Some(quality);
+            if update.corruption.is_some() && state.active_build_ref()?.game != Game::Poe2 {
+                return Err(AppError::InvalidInput(
+                    "only PoE 2 gems have a corruption".to_owned(),
+                ));
             }
-            if let Some(count) = update.count {
-                gem.count = count;
-            }
-            update.skill_mine_count.apply_to(&mut gem.skill_mine_count);
-            update
-                .skill_stage_count
-                .apply_to(&mut gem.skill_stage_count);
+            let gem = if changes_gem {
+                skill_group_mut(state.active_build_mut()?, group_index)?
+                    .gems
+                    .get_mut(gem_index)
+                    .ok_or_else(|| not_found(format_args!("gem {gem_index}")))?
+            } else {
+                state.choice_gem_mut(group_index, gem_index)?
+            };
+            update.apply_to(gem);
             Ok(())
         })
     }
@@ -284,7 +349,7 @@ impl AppState {
     /// # Errors
     ///
     /// Returns an error if no build is imported, `update` has no fields set, any value is invalid,
-    /// an item-generated group changes its slot, or the group does not exist.
+    /// an item-generated group changes its slot, or the group or its active skill does not exist.
     pub fn update_skill_group(
         &mut self,
         group_index: usize,
@@ -296,15 +361,12 @@ impl AppState {
             let groups = active_skill_set_ref(doc).map_or(&[][..], |set| set.groups.as_slice());
             let slot_change = resolve_slot_update(groups, group_index, update.slot)?;
             let group = skill_group_mut(state.active_build_mut()?, group_index)?;
-            apply_group_fields(
-                group,
-                update.label,
-                slot_change,
-                update.group_count,
-                update.main_active_skill,
-            );
+            apply_group_fields(group, update.label, slot_change, update.group_count);
             if let Some(weapon_sets) = update.weapon_sets {
                 group.weapon_sets = weapon_sets;
+            }
+            if let Some(active) = update.main_active_skill {
+                state.select_active_skill(group_index, active)?;
             }
             Ok(())
         })

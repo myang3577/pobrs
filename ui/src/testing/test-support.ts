@@ -1,5 +1,7 @@
 // Helpers shared by the workbench tests.
 
+// Null values mirror Rust.
+
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
@@ -22,8 +24,8 @@ import {
 import { App } from "../App";
 import { CalcsTab } from "../tabs/CalcsTab";
 import type { CalcsTabProps } from "../tabs/CalcsTab";
+import type { GemRanker } from "../tabs/skills/ranking/format-rank";
 import type { JSX } from "react";
-import type { SupportRanker } from "../tabs/skills/ranking/format-rank";
 import { createMockClient } from "../backend/mock-backend";
 import { fitTransform } from "../tree/tree-geometry";
 
@@ -55,8 +57,14 @@ function createDeferred<TValue>(): Deferred<TValue> {
 
 type CalcsTabHarnessProps = Omit<
   CalcsTabProps,
-  "inspectCalcs" | "onSelectedStatChange" | "selectedStat"
-> & { readonly inspectCalcs?: CalcsTabProps["inspectCalcs"] };
+  "inspectCalcs" | "onSelectedStatChange" | "onUpdateChoices" | "selectedStat"
+> &
+  Partial<Pick<CalcsTabProps, "inspectCalcs" | "onUpdateChoices">>;
+
+async function noUpdate(): Promise<boolean> {
+  await Promise.resolve();
+  throw new Error("this test does not change choices");
+}
 
 /** The Calcs tab with the selected stat state that the app owns. */
 function CalcsTabHarness(props: CalcsTabHarnessProps): JSX.Element {
@@ -72,6 +80,7 @@ function CalcsTabHarness(props: CalcsTabHarnessProps): JSX.Element {
   );
   return createElement(CalcsTab, {
     inspectCalcs: inspectMain,
+    onUpdateChoices: noUpdate,
     ...props,
     onSelectedStatChange: setSelectedStat,
     selectedStat,
@@ -219,11 +228,11 @@ async function nodePoint(kind: string): Promise<{ clientX: number; clientY: numb
 }
 
 /**
- * A support ranker for components that a test renders without ranking. Its mock client has no
+ * A gem ranker for components that a test renders without ranking. Its mock client has no
  * build, so each request fails.
  */
-function stubRanker(game: Game): SupportRanker {
-  return { buildRevision: 0, game, rank: createMockClient().rankSupportGems };
+function stubRanker(game: Game): GemRanker {
+  return { buildRevision: 0, game, rank: createMockClient().rankGems };
 }
 
 /** A stubbed Calcs inspection response with an overridden `TotalDPS`. */
@@ -247,6 +256,7 @@ function stubInspection(build: BuildView, totalDps: number): CalcsInspectView {
     has_minion: false,
     non_finite_stats: build.non_finite_stats,
     sections: mockCalcSections(build, { ...build.stats, TotalDPS: totalDps }),
+    skill_choices: build.skill_choices,
     stats: { ...build.stats, TotalDPS: totalDps },
     strings: build.strings,
     warnings: build.warnings,

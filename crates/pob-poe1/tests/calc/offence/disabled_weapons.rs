@@ -33,7 +33,11 @@ fn weapon_disabler_bundle()
 
 #[test]
 fn disable_weapons_buff_switches_attacks_to_the_unarmed_base() -> TestResult {
-    let bundle = weapon_disabler_bundle()?;
+    let mut bundle = weapon_disabler_bundle()?;
+    // The weapon still decides which skills are usable.
+    for skill in bundle.skills.iter_mut().filter(|s| s.id == "TestStrike") {
+        skill.weapon_types = vec!["One Handed Sword".to_owned()];
+    }
     let consts = constants()?;
     let gear = [Gear {
         slot: "Weapon 1",
