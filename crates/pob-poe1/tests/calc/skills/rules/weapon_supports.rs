@@ -110,3 +110,23 @@ fn a_skill_that_a_support_grants_uses_the_wielded_weapons() -> TestResult {
     assert_eq!(cost(&granted("One Handed Sword")?, &[])?, 10.0);
     Ok(())
 }
+
+#[test]
+fn an_off_hand_weapon_that_the_main_hand_does_not_allow_adds_no_support() -> TestResult {
+    let mut shot = bundle(&["Bow"], &["Claw", "Dagger"], None)?;
+    let sword_base = shot.bases.iter().find(|base| base.name == "Rusted Sword");
+    let mut bow = sword_base.cloned().ok_or("missing Rusted Sword")?;
+    "Short Bow".clone_into(&mut bow.name);
+    "Bow".clone_into(&mut bow.item_type);
+    shot.bases.push(bow);
+    let shot = serde_json::from_value(serde_json::to_value(&shot)?)?;
+    let gear = [
+        Gear {
+            slot: "Weapon 1",
+            text: item("Short Bow", &[]),
+        },
+        sword("Weapon 2", &[ALL_ONE_HANDED]),
+    ];
+    assert_eq!(cost(&shot, &gear)?, 10.0);
+    Ok(())
+}
