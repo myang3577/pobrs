@@ -34,7 +34,8 @@ interface MonsterLibraryModalProps {
   /** Monsters of the library of the build. */
   readonly ids: readonly string[];
   readonly listMonsters: IpcClient["listMonsters"];
-  readonly onSave: (ids: readonly string[]) => Promise<boolean>;
+  /** Resolves to the error message, or to `undefined` when the build has the monsters. */
+  readonly onSave: (ids: readonly string[]) => Promise<string | undefined>;
   readonly onClose: () => void;
 }
 
@@ -54,11 +55,24 @@ function MonsterLibraryModal({
   const monsters = useGameList(load, game, { enabled: true, loaded: true });
   const [chosen, setChosen] = useState(ids);
   const [filter, setFilter] = useState(INITIAL_FILTER);
+  const [error, setError] = useState<string>();
+  const [saving, setSaving] = useState(false);
   const shown = useMemo(
     () => filterMonsters(monsters.items, filter).filter(({ id }) => !chosen.includes(id)),
     [chosen, filter, monsters.items],
   );
   const notice = gameListNotice(monsters, "monsters");
+
+  async function save(): Promise<void> {
+    setSaving(true);
+    const failure = await onSave(chosen);
+    setSaving(false);
+    setError(failure);
+    if (failure === undefined) {
+      onClose();
+    }
+  }
+
   return (
     <Modal title={TITLES[library]} onClose={onClose}>
       <h3>In Build</h3>
@@ -86,12 +100,17 @@ function MonsterLibraryModal({
           and curses to apply.
         </p>
       )}
+      {error !== undefined && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
       <div className="modal-actions">
         <button
           type="button"
+          disabled={saving}
           onClick={() => {
-            void onSave(chosen);
-            onClose();
+            void save();
           }}
         >
           Save

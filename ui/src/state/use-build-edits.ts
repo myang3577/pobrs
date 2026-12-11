@@ -212,7 +212,7 @@ function useBuildEdits(context: BuildEditsContext): BuildEdits {
   return useMemo(
     () => ({
       ...createItemEdits(client, { edit, editBatch, editWithError }),
-      ...createSkillChoiceEdits(client, edit),
+      ...createSkillChoiceEdits(client, { edit, editWithError }),
       ...createTreeChoiceEdits(client, edit),
       exportBuild,
       exported,

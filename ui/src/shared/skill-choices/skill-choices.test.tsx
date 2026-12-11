@@ -14,6 +14,7 @@ import {
 } from "../../testing/test-support";
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import type { IpcClient } from "../../backend/types";
 import type { MonsterFilter } from "./monster-filter";
 import { SkillChoiceControls } from "./SkillChoiceControls";
 import { filterMonsters } from "./monster-filter";
@@ -128,16 +129,27 @@ describe("skill choice controls", () => {
   });
 });
 
+async function renderLoadedPoe2(): Promise<IpcClient> {
+  const client = await renderApp();
+  await loadData("PoE 2");
+  await importBuild(POE2_XML);
+  return client;
+}
+
+/** Opens the spectre library and adds a monster to its draft. */
+async function addCinderWolf(): Promise<HTMLElement> {
+  fireEvent.click(screen.getByRole("button", { name: "Manage Spectres..." }));
+  const dialog = await screen.findByRole("dialog", { name: "Spectre Library" });
+  fireEvent.click(await within(dialog).findByRole("button", { name: "Add Cinder Wolf" }));
+  return dialog;
+}
+
 describe("monster library", () => {
   it("adds and removes the spectres of the build in one edit", async () => {
-    const client = await renderApp();
-    await loadData("PoE 2");
-    await importBuild(POE2_XML);
+    const client = await renderLoadedPoe2();
     expect(optionTexts("Main skill minion")).toStrictEqual(["<No minions in build>"]);
 
-    fireEvent.click(screen.getByRole("button", { name: "Manage Spectres..." }));
-    const dialog = within(await screen.findByRole("dialog", { name: "Spectre Library" }));
-    fireEvent.click(await dialog.findByRole("button", { name: "Add Cinder Wolf" }));
+    const dialog = within(await addCinderWolf());
     // Only recommended monsters show at first.
     expect(dialog.queryByRole("button", { name: "Add Bone Stalker" })).toBeNull();
     fireEvent.click(dialog.getByRole("checkbox", { name: "Show All" }));
@@ -153,6 +165,25 @@ describe("monster library", () => {
     expect(saved.spectres).toHaveLength(2);
     const undone = await client.undoBuild();
     expect(undone.spectres).toHaveLength(0);
+  });
+
+  it("keeps the chosen monsters after a failed save, so that the user can save again", async () => {
+    const client = await renderLoadedPoe2();
+    const save = vi
+      .spyOn(client, "setMonsterLibrary")
+      .mockRejectedValueOnce(new Error("the save failed"));
+
+    const dialog = within(await addCinderWolf());
+    fireEvent.click(dialog.getByRole("button", { name: "Save" }));
+    await expect(dialog.findByText("the save failed")).resolves.toHaveProperty("role", "alert");
+    expect(dialog.getByRole("button", { name: "Remove Cinder Wolf" })).toBeDefined();
+
+    fireEvent.click(dialog.getByRole("button", { name: "Save" }));
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).toBeNull();
+    });
+    expect(save).toHaveBeenCalledTimes(2);
+    expect(optionTexts("Main skill minion")).toStrictEqual(["Cinder Wolf"]);
   });
 
   it("filters by name, area, category, and corpse", () => {
