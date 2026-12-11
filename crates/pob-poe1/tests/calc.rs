@@ -53,6 +53,7 @@ mod calc {
         mod recent_conditions;
         mod skill_stats;
         mod totems;
+        mod warcries;
         mod weapons;
     }
     mod skills {
@@ -61,6 +62,7 @@ mod calc {
         mod imbued_supports;
         mod main_skill;
         mod pacts;
+        mod seals;
         mod skill_parts;
         mod skill_types;
         mod slot_supports;

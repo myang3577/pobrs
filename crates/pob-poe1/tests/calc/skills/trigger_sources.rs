@@ -211,3 +211,165 @@ fn manaforged_arrows_trigger_rate_is_capped_by_the_support_cooldown() -> TestRes
     assert!(out.stat("SkillTriggerRate") > 0.0);
     Ok(())
 }
+
+/// Relative error of the trigger simulation, which counts 1000 attempts.
+const SIMULATION_ERROR: f64 = 2e-3;
+
+fn assert_simulated(actual: f64, expected: f64) {
+    let error = (actual / expected - 1.0).abs();
+    assert!(error < SIMULATION_ERROR, "{actual} != {expected}");
+}
+
+/// `TestStrike` and a spell that `support` triggers. `data` is the `SkillData` of the spell.
+fn linked_spell_bundle(
+    support: &str,
+    data_keys: &[&str],
+) -> Result<GameDataBundle, Box<dyn std::error::Error>> {
+    let mut bundle = data()?;
+    let spell = SkillSpec::spell("LinkedSpell", "spell_min_fire", [100.0, 100.0], "FireMin");
+    add_skill(&mut bundle, &spell)?;
+    for key in data_keys {
+        set_skill_data(&mut bundle, "LinkedSpell", key, &json!(true))?;
+    }
+    add_trigger_support(&mut bundle, "SupportLinkedTrigger", support, 0.15, None)?;
+    // The support does not trigger attacks.
+    skill_mut(&mut bundle, "SupportLinkedTrigger")?.require_skill_types = vec!["Spell".to_owned()];
+    Ok(bundle)
+}
+
+fn with_sword(bundle: &GameDataBundle, groups: &[String]) -> CalcResult {
+    let gear = [Gear {
+        slot: "Weapon 1",
+        text: item("Rusted Sword", &["Quality: 0"]),
+    }];
+    let spec = Spec {
+        gear: &gear,
+        groups: &groups.concat(),
+        ..Spec::default()
+    };
+    eval_bundle(&spec, &[START_NODE], bundle)
+}
+
+#[test]
+fn cast_on_critical_strike_triggers_at_the_crit_rate_of_the_attack() -> TestResult {
+    let bundle = linked_spell_bundle(
+        "Cast On Critical Strike",
+        &["triggeredByCoc", "triggerOnCrit"],
+    )?;
+    let attack = with_sword(&bundle, &[group("", &["TestStrike"])])?;
+    let links = ["LinkedSpell", "SupportLinkedTrigger", "TestStrike"];
+    let out = with_sword(&bundle, &[group("", &links)])?;
+    assert_close(out.stat("EffectiveSourceRate"), attack.stat("Speed"));
+    // 0.15 seconds rounds up to 5 server ticks.
+    assert_close(out.stat("TriggerRateCap"), 1.0 / ticks(0.15));
+    let chance = attack.stat("HitChance") / 100.0 * attack.stat("CritChance") / 100.0;
+    assert!(chance > 0.0 && chance < 0.1);
+    assert_simulated(out.stat("SkillTriggerRate"), attack.stat("Speed") * chance);
+    assert_close(out.stat("Speed"), out.stat("SkillTriggerRate"));
+    assert_close(
+        out.stat("TotalDPS"),
+        out.stat("AverageDamage") * out.stat("Speed"),
+    );
+    Ok(())
+}
+
+#[test]
+fn a_linked_trigger_needs_a_skill_in_the_same_group() -> TestResult {
+    let bundle = linked_spell_bundle(
+        "Cast On Critical Strike",
+        &["triggeredByCoc", "triggerOnCrit"],
+    )?;
+    let links = group("", &["LinkedSpell", "SupportLinkedTrigger"]);
+    let out = with_sword(&bundle, &[links, group("", &["TestStrike"])])?;
+    // Without a source, the player casts the spell.
+    assert!(!out.stats.contains_key("SkillTriggerRate"));
+    assert_close(out.stat("Speed"), 1.0);
+    Ok(())
+}
+
+#[test]
+fn skills_that_share_a_trigger_take_turns() -> TestResult {
+    let mut bundle = linked_spell_bundle("Cast on Melee Kill", &["triggeredByMeleeKill"])?;
+    let second = SkillSpec::spell("SecondSpell", "spell_min_fire", [100.0, 100.0], "FireMin");
+    add_skill(&mut bundle, &second)?;
+    set_skill_data(
+        &mut bundle,
+        "SecondSpell",
+        "triggeredByMeleeKill",
+        &json!(true),
+    )?;
+    let gear = [Gear {
+        slot: "Weapon 1",
+        text: item("Rusted Sword", &["Quality: 0"]),
+    }];
+    let rate = |gems: &[&str]| -> Result<f64, Box<dyn std::error::Error>> {
+        let groups = group("", gems);
+        let spec = Spec {
+            gear: &gear,
+            groups: &groups,
+            config: &[r#"<Input name="conditionKilledRecently" boolean="true"/>"#],
+            ..Spec::default()
+        };
+        let out = eval_bundle(&spec, &[START_NODE], &bundle)?;
+        Ok(out.stat("SkillTriggerRate"))
+    };
+    let alone = rate(&["LinkedSpell", "SupportLinkedTrigger", "TestStrike"])?;
+    let shared = rate(&[
+        "LinkedSpell",
+        "SupportLinkedTrigger",
+        "SecondSpell",
+        "TestStrike",
+    ])?;
+    assert!(alone > 0.0);
+    assert_simulated(shared, alone / 2.0);
+    Ok(())
+}
+
+#[test]
+fn cast_while_channelling_triggers_at_its_interval() -> TestResult {
+    let mut bundle = linked_spell_bundle("Cast while Channelling", &["triggeredWhileChannelling"])?;
+    let mut channel = SkillSpec::spell("ChannelSpell", "spell_min_cold", [1.0, 1.0], "ColdMin");
+    channel.types = &["Spell", "Damage", "Channel"];
+    add_skill(&mut bundle, &channel)?;
+    set_skill_data(&mut bundle, "ChannelSpell", "triggerTime", &json!(0.5))?;
+    let support = SkillSpec::support(
+        "SupportChannel",
+        &["Channel"],
+        "unused_stat",
+        [0.0, 0.0],
+        "Unused",
+        "BASE",
+    );
+    add_skill(&mut bundle, &support)?;
+    let gem = bundle
+        .gems
+        .iter_mut()
+        .find(|gem| gem.name == "SupportChannel")
+        .ok_or("missing gem")?;
+    gem.secondary_granted_effect_id = Some("SupportLinkedTrigger".to_owned());
+    skill_mut(&mut bundle, "SupportLinkedTrigger")?.exclude_skill_types =
+        vec!["Channel".to_owned()];
+    let links = ["LinkedSpell", "SupportChannel", "ChannelSpell"];
+    let out = with_sword(&bundle, &[group("", &links)])?;
+    assert_close(out.stat("ChannelTimeToTrigger"), 0.5);
+    assert_close(out.stat("TriggerRateCap"), 2.0);
+    assert_simulated(out.stat("SkillTriggerRate"), 2.0);
+    Ok(())
+}
+
+#[test]
+fn two_trigger_supports_disable_a_skill() -> TestResult {
+    let mut bundle = linked_spell_bundle("Cast when Stunned", &[])?;
+    let links = ["LinkedSpell", "SupportLinkedTrigger", "SupportOtherTrigger"];
+    let groups = [group("", &links)];
+    assert!(with_sword(&bundle, &groups)?.stat("CombinedDPS") > 0.0);
+    add_trigger_support(
+        &mut bundle,
+        "SupportOtherTrigger",
+        "Cast on Death",
+        1.0,
+        None,
+    )?;
+    assert_close(with_sword(&bundle, &groups)?.stat("CombinedDPS"), 0.0);
+    Ok(())
+}

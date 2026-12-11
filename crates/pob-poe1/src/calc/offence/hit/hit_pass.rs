@@ -20,17 +20,21 @@ fn speed(
     action: f64,
     totem_action: Option<f64>,
     timing: &timing::Timing,
-) -> (f64, f64, f64) {
+) -> (f64, f64) {
     let (cooldown, repeats) = (timing.cooldown, timing.repeats);
     let inc = db.sum(ModType::Inc, &["Speed"], cfg);
     let more = db.more(&["Speed"], cfg);
     let rate = round((1.0 + inc / 100.0) * more * 100.0) / 100.0;
     let base_time = skill.base_time(env);
     if base_time <= 0.0 {
-        return (0.0, 0.0, 0.0);
+        return (0.0, 0.0);
     }
-    let raw_rate = 1.0
-        / (base_time / rate + db.sum(ModType::Base, &["TotalAttackTime", "TotalCastTime"], cfg));
+    let raw_rate = if skill.has_type("Warcry") {
+        1.0 / timing::warcry::cast_time(db, cfg, action)
+    } else {
+        let added = db.sum(ModType::Base, &["TotalAttackTime", "TotalCastTime"], cfg);
+        1.0 / (base_time / rate + added)
+    };
     // Totems apply `TotemActionSpeed`; traps, mines, and triggers ignore player action speed.
     let self_cast = !skill.is_ground_skill() && !skill.has_type("Triggered");
     let cast_rate = if self_cast {
@@ -45,12 +49,7 @@ fn speed(
         final_speed = final_speed.min(repeats / cd);
     }
     final_speed = final_speed.min(SERVER_TICK_RATE * repeats);
-    let time = if final_speed == 0.0 {
-        0.0
-    } else {
-        1.0 / final_speed
-    };
-    (final_speed, time, cast_rate)
+    (final_speed, cast_rate)
 }
 
 /// Uses per second of an attack that alternates between both hands.
@@ -172,26 +171,8 @@ pub(in crate::calc::offence) fn hit_pass<'a>(
     let timing = timing::calculate(env, skill, db, cfg, out);
     let totem_action = timing::totems::calculate(env, skill, db, cfg, action_speed, out);
     capture(SkillStage::Speed, skill, db, cfg);
-    let throw_time = timing::traps::throw_time(env, skill, db, cfg, action_speed, out);
-    let skill_speed = if let Some(thrown) = throw_time {
-        let time = timing
-            .cooldown
-            .map_or(thrown, |cooldown| thrown.max(cooldown));
-        set_speed(1.0 / time, out);
-        out.stat("Speed")
-    } else if let Some((speed, time)) = timing::triggers::triggered_speed(db, cfg) {
-        set_speed(speed, out);
-        out.set("TriggerTime", time);
-        speed
-    } else {
-        let (speed, _, cast_rate) = speed(db, skill, env, cfg, action_speed, totem_action, &timing);
-        set_speed(speed, out);
-        timing::totems::apply_fire_once(skill, db, cfg, cast_rate, out);
-        if !skill.is_attack() {
-            out.set("CastRate", cast_rate);
-        }
-        speed
-    };
+    let speeds = (action_speed, totem_action);
+    let skill_speed = record_speed(env, skill, (db, cfg), speeds, &timing, out);
     costs::calculate(skill, db, cfg, out);
     // Cost-based added damage (`PercentStat` on `LifeCost`) and Manaforged Arrows (`ManaCost`)
     // read these from the skill store.
@@ -258,6 +239,37 @@ pub(in crate::calc::offence) fn hit_pass<'a>(
     let multiplier = timing::dps_multiplier(skill, db, cfg) * quantity_multiplier(db, cfg, out);
     out.set("TotalDPS", average * hit_speed * multiplier);
     (timing, exerted)
+}
+
+/// Sets the uses per second of a skill that the player uses, throws as a trap or a mine, or that
+/// another skill triggers. Returns it.
+fn record_speed(
+    env: &Env<'_>,
+    skill: &MainSkill<'_>,
+    (db, cfg): (&ModDB<'_>, &EvalConfig),
+    (action_speed, totem_action): (f64, Option<f64>),
+    timing: &timing::Timing,
+    out: &mut Poe1CalcOutput,
+) -> f64 {
+    let mut cast_rate = None;
+    let thrown = timing::traps::throw_time(env, skill, db, cfg, action_speed, out);
+    let skill_speed = if let Some(thrown) = thrown {
+        1.0 / thrown.max(timing.cooldown.unwrap_or(0.0))
+    } else if let Some((speed, time)) = timing::triggers::triggered_speed(db, cfg) {
+        out.set("TriggerTime", time);
+        speed
+    } else {
+        let (speed, rate) = speed(db, skill, env, cfg, action_speed, totem_action, timing);
+        timing::totems::apply_fire_once(skill, db, cfg, rate, out);
+        cast_rate = Some(rate);
+        speed
+    };
+    set_speed(skill_speed, out);
+    // The speed label of the UI reads `CastRate`.
+    if !skill.is_attack() {
+        out.set("CastRate", cast_rate.unwrap_or(skill_speed));
+    }
+    skill_speed
 }
 
 /// Sets the uses per second, and the time of one use.

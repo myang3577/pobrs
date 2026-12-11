@@ -45,6 +45,11 @@ function regen(key: string, label: string, tone: StatTone): StatRow {
   return { ...row(key, label, "dec1"), tone };
 }
 
+/** A time or a number that only some skills have. */
+function skillDetail(key: string, label: string): StatRow {
+  return { ...row(key, label, "dec2"), positiveOnly: true };
+}
+
 /** Every row that the sidebar and the calcs cards show, by name. */
 const STAT = {
   accuracyHitChance: row("AccuracyHitChance", "Accuracy Hit Chance", "percent"),
@@ -58,6 +63,7 @@ const STAT = {
   averageHit: compactDps("AverageHit", "Average Hit"),
   bleedDps: ailment("BleedDPS", "Bleed DPS", "phys"),
   blockChance: overcapChance("BlockChance", "Block Chance"),
+  channelTimeToTrigger: skillDetail("ChannelTimeToTrigger", "Channel Time (s)"),
   chaosMaxHit: maxHit("Chaos", "Chaos", "chaos"),
   chaosResist: resist("Chaos"),
   coldMaxHit: maxHit("Cold", "Cold", "cold"),
@@ -114,6 +120,8 @@ const STAT = {
   manaLeechRate: leech("ManaLeechGainRate", "Mana Leech / On Hit", "mana"),
   manaRegen: regen("ManaRegen", "Mana Regeneration", "mana"),
   meleeEvadeChance: row("MeleeEvadeChance", "Melee Evade Chance", "percent"),
+  mineLayingTime: skillDetail("MineLayingTime", "Mine Throwing Time (s)"),
+  mineThrowCount: skillDetail("MineThrowCount", "Avg. Mines per Throw"),
   mirageDps: ailment("MirageDPS", "Mirage DPS"),
   movementSpeed: row("MovementSpeedMod", "Movement Speed", "ratio"),
   netEnergyShieldRegen: netRegen("NetEnergyShieldRegen", "Net ES Recovery", "es"),
@@ -124,6 +132,7 @@ const STAT = {
   poisonDps: ailment("PoisonDPS", "Poison DPS", "chaos"),
   rage: { ...row("Rage", "Rage", "int"), positiveOnly: true, tone: "rage" },
   rageCost: cost("RageCost", "Rage Cost", "rage"),
+  sealCooldown: skillDetail("SealCooldown", "Seal Gain Frequency (s)"),
   skillDotDps: ailment("TotalDot", "DoT DPS"),
   soulCost: cost("SoulCost", "Soul Cost", "rage"),
   speed: row("Speed", "Speed", "dec2"),
@@ -140,11 +149,16 @@ const STAT = {
     unreservedKey: "SpiritUnreserved",
   },
   str: row("Str", "Strength", "int"),
+  timeMaxSeals: skillDetail("TimeMaxSeals", "Time to Gain Max Seals (s)"),
   totalBuildDegen: { ...row("TotalBuildDegen", "Total Degen", "dec1"), positiveOnly: true },
   totalDot: ailment("TotalDotDPS", "Total DoT DPS"),
   totalDps: compactDps("TotalDPS", "Total DPS"),
   totalEhp: { ...row("TotalEHP", "Total EHP", "int"), compact: true },
   totalPoisonDps: ailment("TotalPoisonDPS", "Total Poison DPS", "chaos"),
+  trapCooldown: skillDetail("TrapCooldown", "Trap Cooldown (s)"),
+  trapThrowCount: skillDetail("TrapThrowCount", "Avg. Traps per Throw"),
+  trapThrowingTime: skillDetail("TrapThrowingTime", "Trap Throwing Time (s)"),
+  warcryCastTime: skillDetail("WarcryCastTime", "Warcry Cast Time (s)"),
   ward: { ...row("Ward", "Ward", "int"), compact: true, positiveOnly: true, tone: "ward" },
   wardCost: { ...cost("WardCost", "Ward Cost", "ward"), game: "poe2" },
 } as const satisfies Readonly<Record<string, StatRow>>;

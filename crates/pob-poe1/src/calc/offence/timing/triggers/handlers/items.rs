@@ -142,6 +142,8 @@ fn socketed_spell<'h>(ctx: &'h TriggerContext<'_, '_>, key: &str) -> Option<Rule
                     && !c.has_type("Aura")
                     && !c.data_flag("triggeredByCraft")
             })
+            // Upstream does not read the hit chance of the skill here.
+            .with(Trait::OnUse)
             .shared_with(|c| c.data_flag("triggeredByCraft") && same_slot(ctx.skill, &c.skill))
         }),
         _ => None,
