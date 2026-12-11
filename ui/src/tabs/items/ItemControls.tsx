@@ -109,6 +109,7 @@ function hasAnyControls(game: Game, controls: ItemControlsMeta, hasCraft: boolea
     controls.variant_options.length > EMPTY_COUNT ||
     controls.alt_variants.length > EMPTY_COUNT ||
     controls.base_variant !== null ||
+    controls.version !== null ||
     controls.uses_variant_groups ||
     controls.has_base_variants;
   const hasMods = controls.rollable_mods.length > EMPTY_COUNT;

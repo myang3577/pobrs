@@ -87,3 +87,36 @@ fn unidentified_base_swap_and_synthesised_rarity_downgrade() -> TestResult {
     assert!(item_craft_state(Game::Poe1, downgraded).synthesised);
     Ok(())
 }
+
+#[test]
+fn poe2_catalysts_apply_to_jewellery_and_jewels() -> TestResult {
+    let mut state = craft_build(
+        Game::Poe2,
+        "Rarity: RARE\nBeads\nGold Amulet\nImplicits: 0\n{tags:life}+50 to maximum Life",
+    )?;
+    apply(&mut state, |p| {
+        p.catalyst = Some(Some("uul-netol's".into()));
+        p.catalyst_quality = Some(50);
+    })?;
+    let crafted = item_craft_state(Game::Poe2, raw(&state)?);
+    assert!(crafted.can_catalyst);
+    assert_eq!(crafted.catalyst.as_deref(), Some("Uul-Netol's"));
+    assert_eq!(crafted.catalyst_quality, Some(50));
+    assert!(
+        raw(&state)?
+            .text
+            .contains("Catalyst: Uul-Netol's\nCatalystQuality: 50")
+    );
+    for (name, quality) in [("Fertile", 20), ("Flesh", 51)] {
+        assert!(matches!(
+            apply(&mut state, |p| {
+                p.catalyst = Some(Some(name.into()));
+                p.catalyst_quality = Some(quality);
+            }),
+            Err(AppError::InvalidInput(_))
+        ));
+    }
+    let belt = craft_build(Game::Poe2, "Rarity: RARE\nSash\nHeavy Belt\nImplicits: 0")?;
+    assert!(!item_craft_state(Game::Poe2, raw(&belt)?).can_catalyst);
+    Ok(())
+}

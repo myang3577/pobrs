@@ -13,6 +13,7 @@ interface TreeSpecSnapshot {
   readonly allocation_counts: BuildView["allocation_counts"];
   readonly jewel_sockets: BuildView["jewel_sockets"];
   readonly mastery_effects: BuildView["mastery_effects"];
+  readonly node_overrides: BuildView["node_overrides"];
   readonly weapon_set1_nodes: readonly number[];
   readonly weapon_set2_nodes: readonly number[];
 }
@@ -95,6 +96,7 @@ function emptyTreeSpec(): TreeSpecSnapshot {
     allocation_counts: { ...EMPTY_TREE_COUNTS },
     jewel_sockets: [],
     mastery_effects: {},
+    node_overrides: [],
     weapon_set1_nodes: [],
     weapon_set2_nodes: [],
   };
@@ -121,6 +123,7 @@ function captureSnapshot(build: BuildView, kind: SetKind): SetSnapshot {
         allocation_counts: build.allocation_counts,
         jewel_sockets: build.jewel_sockets,
         mastery_effects: build.mastery_effects,
+        node_overrides: build.node_overrides,
         weapon_set1_nodes: build.weapon_set1_nodes,
         weapon_set2_nodes: build.weapon_set2_nodes,
       },

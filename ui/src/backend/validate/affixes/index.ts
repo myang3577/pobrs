@@ -75,20 +75,40 @@ function expectSafeCount(
 
 const AFFIX_TYPES: ReadonlySet<string> = new Set<AffixType>([
   "corrupted",
+  "eater",
   "enchant",
+  "exarch",
   "implicit",
   "prefix",
+  "scourge_downside",
+  "scourge_upside",
   "suffix",
+  "synthesis",
 ]);
 
 const AFFIX_SOURCES: ReadonlySet<string> = new Set<AffixSource>([
   "abyss_jewel",
+  "beastcraft",
   "charm",
   "cluster_jewel",
+  "corrupted",
+  "delve",
+  "desecrated",
+  "eldritch",
+  "emotion",
+  "enchantment",
+  "essence",
   "explicit",
   "flask",
+  "glimpse_of_chaos",
+  "incursion",
   "jewel",
   "master",
+  "necropolis",
+  "rune_influenced",
+  "scourge",
+  "synthesis",
+  "veiled",
 ]);
 
 function isAffixType(value: unknown): value is AffixType {
@@ -111,16 +131,11 @@ function expectAffixType(
   return raw;
 }
 
-function expectAffixSource(
-  obj: Readonly<Record<string, unknown>>,
-  key: string,
-  command: string,
-): AffixSource {
-  const raw = obj[key];
-  if (!isAffixSource(raw)) {
+function parseAffixSource(value: unknown, key: string, command: string): AffixSource {
+  if (!isAffixSource(value)) {
     throw invalidResponse(command, `expected '${key}' to be an affix source`);
   }
-  return raw;
+  return value;
 }
 
 function parseAffixTier(value: unknown, command: string, field: string): AffixTierOption {
@@ -141,7 +156,7 @@ function parseAffixGroup(value: unknown, command: string, field: string): AffixG
     display_label: expectString(obj, "display_label", command),
     group: expectString(obj, "group", command),
     mod_tags: parseStringArray(obj, "mod_tags", command),
-    source: expectAffixSource(obj, "source", command),
+    source: parseAffixSource(obj["source"], "source", command),
     tiers: expectArray(obj, "tiers", command).map((entry, idx) =>
       parseAffixTier(entry, command, `${field}.tiers[${idx}]`),
     ),
@@ -162,6 +177,9 @@ function parseItemAffixPool(value: unknown, command: string): ItemAffixPool {
     max_prefixes: expectSafeCount(obj, "max_prefixes", command),
     max_suffixes: expectSafeCount(obj, "max_suffixes", command),
     prefix_count: expectSafeCount(obj, "prefix_count", command),
+    sources: expectArray(obj, "sources", command).map((entry) =>
+      parseAffixSource(entry, "sources", command),
+    ),
     suffix_count: expectSafeCount(obj, "suffix_count", command),
     total_groups: expectSafeCount(obj, "total_groups", command),
     truncated: expectBoolean(obj, "truncated", command),

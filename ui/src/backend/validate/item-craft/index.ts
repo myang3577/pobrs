@@ -67,6 +67,7 @@ function parseItemCraftState(value: unknown, command: string, field: string): It
   const obj = expectRecord(value, command, field);
   return {
     anoint: expectNullableString(obj, "anoint", command),
+    base_lines: parseStringArray(obj, "base_lines", command),
     base_name: expectString(obj, "base_name", command),
     can_anoint: expectBoolean(obj, "can_anoint", command),
     can_catalyst: expectBoolean(obj, "can_catalyst", command),
@@ -92,6 +93,7 @@ function parseItemCraftState(value: unknown, command: string, field: string): It
 function parseUniqueRankEntry(value: unknown, command: string, index: number): UniqueRankEntry {
   const obj = expectRecord(value, command, `entries[${index}]`);
   return {
+    base_lines: parseStringArray(obj, "base_lines", command),
     base_name: expectString(obj, "base_name", command),
     delta: expectNumber(obj, "delta", command),
     item_type: expectString(obj, "item_type", command),

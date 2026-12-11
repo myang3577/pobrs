@@ -1,20 +1,29 @@
 // The demo edits mirror the Rust commands, including their error text.
-/* oxlint-disable eslint/no-magic-numbers, unicorn/no-null */
+/* oxlint-disable eslint/no-magic-numbers, eslint/no-ternary, unicorn/no-null */
 
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 
 import type {
   AddGemInput,
   BuildView,
+  ClassChangeInput,
   SetBuildHeaderInput,
   SetCharacterChoicesInput,
   SkillGroupView,
 } from "./types";
-import { POE1_BANDIT_CHOICES, POE1_MAJOR_GODS, POE1_MINOR_GODS } from "../header/game-metadata";
+import {
+  POE1_BANDIT_CHOICES,
+  POE1_MAJOR_GODS,
+  POE1_MINOR_GODS,
+  classesForGame,
+} from "../header/game-metadata";
 import { findMockGem, mockGemPartCount } from "./mock-build/gems";
-import { mockActiveSkills, mockWeaponSets, updateGroup } from "./mock-build/skill-groups";
+import { initialPoe2Fields, mockActiveSkills, updateGroup } from "./mock-build/skill-groups";
 import type { ChoiceOption } from "../header/game-metadata";
 import { updateGemAt } from "./mock-build/gem-edits";
+
+/** The demo node that starts every class. */
+const CLASS_START_NODE = 1;
 
 function normalizeBandit(game: BuildView["game"], bandit: string | null): string | null {
   if (game !== "poe1" || bandit === null) {
@@ -41,18 +50,22 @@ function normalizeOptional(value: string | null): string | null {
   return trimmed;
 }
 
+function clampedLevel(level: number): number {
+  return Math.min(100, Math.max(1, Math.round(level)));
+}
+
 function setHeader(build: BuildView, input: SetBuildHeaderInput): BuildView {
   const trimmedClass = input.className.trim();
   if (trimmedClass === "") {
     throw new Error("class name is empty");
   }
-  const clampedLevel = Math.min(100, Math.max(1, Math.round(input.level)));
   return {
     ...build,
     ascend_class_name: normalizeOptional(input.ascendancyName),
     bandit: normalizeBandit(build.game, input.bandit),
     class_name: trimmedClass,
-    level: clampedLevel,
+    level: clampedLevel(input.level ?? build.level),
+    level_auto: input.level === null,
   };
 }
 
@@ -111,26 +124,6 @@ function setMainSocketGroup(build: BuildView, mainSocketGroup: number): BuildVie
   return { ...build, main_socket_group: mainSocketGroup };
 }
 
-function initialSpiritFields(
-  build: BuildView,
-): Pick<
-  SkillGroupView,
-  "spirit_reservation_active" | "spirit_reserved_flat" | "spirit_reserved_percent"
-> {
-  if (build.game === "poe2" && build.evaluated) {
-    return {
-      spirit_reservation_active: true,
-      spirit_reserved_flat: 0,
-      spirit_reserved_percent: 0,
-    };
-  }
-  return {
-    spirit_reservation_active: null,
-    spirit_reserved_flat: null,
-    spirit_reserved_percent: null,
-  };
-}
-
 function addSkillGroup(build: BuildView, label: string | null, slot: string | null): BuildView {
   const nextGroup: SkillGroupView = {
     active_skill_gems: [],
@@ -146,8 +139,7 @@ function addSkillGroup(build: BuildView, label: string | null, slot: string | nu
     main_active_skill: 1,
     slot: normalizeOptional(slot),
     source: null,
-    weapon_sets: mockWeaponSets(build.game),
-    ...initialSpiritFields(build),
+    ...initialPoe2Fields(build),
   };
   return { ...build, skills: [...build.skills, nextGroup] };
 }
@@ -245,7 +237,31 @@ function setGemSkillPart(
   });
 }
 
+/** The classes that keep the allocated nodes, and the level that follows them. */
+function withClassState(build: BuildView): BuildView {
+  const points = build.allocated_nodes.length - 1;
+  const classes = classesForGame(build.game).map((entry) => entry.name);
+  return {
+    ...build,
+    connected_classes: points > 0 ? classes.filter((name) => name === build.class_name) : classes,
+    level: build.level_auto ? points + 1 : build.level,
+  };
+}
+
+/** Changes the class. Without a link to the new class start, the allocated nodes go. */
+function changeClass(build: BuildView, input: ClassChangeInput): BuildView {
+  const linked = input.connect || build.connected_classes.includes(input.className);
+  return {
+    ...build,
+    ...(!linked && { allocated_nodes: [CLASS_START_NODE], mastery_effects: {} }),
+    ascend_class_name: input.ascendancyName,
+    class_name: input.className,
+  };
+}
+
 export {
+  changeClass,
+  withClassState,
   addGem,
   addSkillGroup,
   removeGem,
@@ -258,7 +274,6 @@ export {
   toggleGem,
   toggleGroup,
 };
-export { allocateNodes, mockNodePower, toggleNode } from "./mock-build/passive";
 export { setTreeJewel } from "./mock-build/jewels";
 export { removeConfig, setConfig, setCustomModBlocks } from "./mock-build/config";
 export { setImbuedSupport, updateSkillGroup } from "./mock-build/skill-groups";

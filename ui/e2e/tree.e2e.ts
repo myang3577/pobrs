@@ -241,13 +241,16 @@ test("exports and re-imports a passive skill tree URL in TreeTab", async ({ cont
   await searchAndClickTreeNode(page, "keystone", "keystone 6");
   await expect(page.getByText(/9 nodes · 4 allocated/u)).toBeHidden();
 
+  await popover.getByLabel("New tree name").fill("Imported tree");
   await popover.getByLabel("Import tree URL").fill("https://example.com/not-a-tree");
   await popover.getByRole("button", { name: "Import" }).click();
   await expect(popover.getByRole("alert")).toContainText("invalid passive skill tree URL");
 
   await popover.getByLabel("Import tree URL").fill(exportedUrl);
   await popover.getByRole("button", { name: "Import" }).click();
-  await expect(popover.getByRole("status")).toContainText("Imported passive tree URL.");
+  await expect(popover.getByRole("status")).toContainText(
+    "Imported passive tree URL as a new tree spec.",
+  );
   await expect(page.getByText(/9 nodes · 4 allocated/u)).toBeVisible();
 });
 

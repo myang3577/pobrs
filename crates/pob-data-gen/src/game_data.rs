@@ -9,6 +9,7 @@ mod items;
 mod minions;
 mod runes;
 mod skills;
+mod tattoos;
 mod timeless;
 mod timeless_abyss;
 mod timeless_legion;
@@ -20,6 +21,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use pob_core::Game;
+use pob_core::mod_scalability::ModScalability;
 use serde::{Deserialize, Serialize};
 
 pub use affixes::{AffixSource, AffixType, ItemAffixDef};
@@ -30,13 +32,14 @@ pub use runes::{RuneDef, RuneSlotMods, parse_mod_runes};
 pub use skills::{
     ConstantStat, GemDef, QualityStatDef, SkillDef, SkillLevelDef, StatLevelDef, StatSetDef,
 };
+pub use tattoos::TattooDef;
 pub use timeless::{LegionData, LegionNodeDef, LegionStat, TimelessIndex, TimelessNodeIndex};
 pub use timeless_abyss::{
     AbyssComponent, AbyssLut, AbyssModifications, TIMELESS_ADDITIONS, ZORATH,
 };
 pub use timeless_legion::{LegionLut, legion_seed_range};
 pub use timeless_lut::TimelessLuts;
-pub use uniques::{UniqueItemDef, parse_uniques_dir, parse_uniques_lua};
+pub use uniques::UniqueItemDef;
 
 /// Wire format. Converted to [`GameDataBundle`], which adds lookup indexes.
 #[derive(Deserialize)]
@@ -52,9 +55,13 @@ struct RawGameDataBundle {
     runes: Vec<RuneDef>,
     uniques: Vec<UniqueItemDef>,
     item_affixes: Vec<ItemAffixDef>,
+    mod_scalability: ModScalability,
     /// Only `PoE` 1 has cluster jewels.
     #[serde(default)]
     cluster_jewels: Vec<ClusterJewelDef>,
+    /// Only `PoE` 1 has tattoos.
+    #[serde(default)]
+    tattoos: Vec<TattooDef>,
     legion: LegionData,
     /// Only `PoE` 1 has the timeless jewel lookup tables.
     #[serde(default)]
@@ -84,9 +91,14 @@ pub struct GameDataBundle {
     pub uniques: Vec<UniqueItemDef>,
     /// Rollable and craftable item affixes.
     pub item_affixes: Vec<ItemAffixDef>,
+    /// Roll and magnitude rules of modifier lines.
+    pub mod_scalability: ModScalability,
     /// Cluster jewel definitions. Only `PoE` 1 has them.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub cluster_jewels: Vec<ClusterJewelDef>,
+    /// Tattoos and runegrafts by name. Only `PoE` 1 has them.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub tattoos: Vec<TattooDef>,
     /// Timeless jewel passives.
     pub legion: LegionData,
     /// Passive positions in the timeless jewel lookup tables. Only `PoE` 1 has them.
@@ -201,7 +213,9 @@ impl TryFrom<RawGameDataBundle> for GameDataBundle {
             runes: raw.runes,
             uniques: raw.uniques,
             item_affixes: raw.item_affixes,
+            mod_scalability: raw.mod_scalability,
             cluster_jewels: raw.cluster_jewels,
+            tattoos: raw.tattoos,
             legion: raw.legion.with_abyss_notable_names(),
             timeless_index: raw.timeless_index,
             timeless: TimelessLuts::default(),
@@ -222,7 +236,7 @@ impl GameDataBundle {
     /// Returns a message if the file cannot be read, is not valid bundle JSON, has duplicate
     /// bases, gem ids, or skill ids, has a skill without stat sets or with duplicate levels, has a
     /// gem that grants an unknown skill, or has no Legion passives. Also returns a message if a
-    /// `PoE` 1 bundle lacks its timeless jewel node index or lookup tables.
+    /// `PoE` 1 bundle lacks its tattoos, or its timeless jewel node index or lookup tables.
     pub fn from_path(path: &Path) -> Result<Self, String> {
         let bytes =
             fs::read(path).map_err(|err| format!("failed to read {}: {err}", path.display()))?;
@@ -231,6 +245,9 @@ impl GameDataBundle {
         if bundle.game == Game::Poe1 {
             if bundle.timeless_index.nodes.is_empty() {
                 return Err(format!("no timeless_index in {}", path.display()));
+            }
+            if bundle.tattoos.is_empty() {
+                return Err(format!("no tattoos in {}", path.display()));
             }
             bundle.timeless = TimelessLuts::new(path.with_file_name("timeless"));
             bundle.timeless.check_tables()?;

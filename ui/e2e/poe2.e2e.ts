@@ -6,6 +6,7 @@
 
 import {
   equipCustomItem,
+  expectCenteredNode,
   expectHeader,
   expectSidebarStat,
   isCanvasPainted,
@@ -34,6 +35,7 @@ test("switches to PoE 2, loads data, imports build, and edits PoE 2 classes", as
   );
 
   await page.getByLabel("Character class").selectOption("Monk");
+  await page.getByRole("button", { name: "Continue" }).click();
   await expectHeader(page, { className: "Monk", level: 90 });
   await page.getByLabel("Ascendancy").selectOption("Invoker");
   await expectHeader(page, { ascendancy: "Invoker", className: "Monk", level: 90 });
@@ -76,7 +78,7 @@ test("allocates Main, Weapon Set 1, and Weapon Set 2 passives on Canvas 2D", asy
     "true",
   );
 
-  // Allocate normal 5 on Set 1, keystone 6 on Main, and normal 7 on Set 2.
+  // Allocate normal 5 on Set 1, keystone 6 on Main, and attribute node 7 on Set 2.
   await allocGroup.getByRole("button", { name: "Set 1" }).click();
   await searchAndClickTreeNode(page, "normal 5", "normal 5");
   await expect(page.getByText("Weapon Set 1: 1")).toBeVisible();
@@ -86,8 +88,34 @@ test("allocates Main, Weapon Set 1, and Weapon Set 2 passives on Canvas 2D", asy
   await expect(page.getByText(/9 nodes · 6 allocated/u)).toBeVisible();
 
   await allocGroup.getByRole("button", { name: "Set 2" }).click();
-  await searchAndClickTreeNode(page, "normal 7", "normal 7");
+  await searchAndClickTreeNode(page, "Attribute", "Attribute");
+  await page
+    .getByRole("complementary", { name: "Choose attribute" })
+    .getByRole("button", { name: "Strength" })
+    .click();
   await expect(page.getByText("Weapon Set 2: 1")).toBeVisible();
+});
+
+test("chooses and switches the attribute of a PoE 2 attribute node", async ({ page }) => {
+  await openLoadedPoe2Build(page);
+  await openTab(page, "Tree");
+  const picker = page.getByRole("complementary", { name: "Choose attribute" });
+
+  // A click asks for the attribute.
+  await searchAndClickTreeNode(page, "Attribute", "Attribute");
+  await picker.getByRole("button", { name: "Strength" }).click();
+  await expect(picker).toBeHidden();
+  await expectSidebarStat(page, "Strength", "225");
+
+  // A held key switches the allocated node without a question.
+  await page.keyboard.down("d");
+  const canvas = page.getByLabel("Passive tree");
+  await canvas.click({ position: await expectCenteredNode(canvas, "Strength") });
+  await page.keyboard.up("d");
+  await expectSidebarStat(page, "Strength", "220");
+
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expectSidebarStat(page, "Strength", "225");
 });
 
 test("equips a PoE 2 Charm and toggles Weapon Set I/II swap slots", async ({ page }) => {

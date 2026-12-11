@@ -26,8 +26,9 @@ use pob_core::build_xml::{BuildDocument, ItemSet, RawItem};
 use pob_core::mod_db::{EvalConfig, Mod, ModStore, ModTag, ModType, ModValue};
 use pob_data_gen::game_data::{BaseItemDef, GameDataBundle};
 use runes::RuneScaling;
-pub use runes::{compatible_runes, resolved_runes};
-pub(super) use slots::{item_socketed_jewel, slot_in_use};
+pub use runes::{compatible_runes, resolved_runes, rune_influences};
+use slots::valid_off_hand;
+pub(super) use slots::{hands_empty, item_socketed_jewel, slot_in_use};
 use std::collections::BTreeMap;
 
 use self::lines::parse_per_socket;
@@ -61,7 +62,7 @@ fn record_consumable_slot(
     let Some(raw) = doc.items.iter().find(|i| i.id == item_id) else {
         return;
     };
-    let item = read_item(raw);
+    let item = read_item(raw, data);
     let Some(base) = find_base(data, &item) else {
         return;
     };
@@ -101,9 +102,11 @@ pub(super) fn apply_items(
         }
         record_consumable_slot(env, doc, data, &slot.name, slot.item_id, slot.active);
         if let Some(jewel) = item_socketed_jewel(doc, set, slot) {
-            apply_jewel(env, doc, jewel);
+            apply_jewel(env, doc, data, jewel);
         }
-        if !slot_in_use(&slot.name, set.use_second_weapon_set) {
+        if !slot_in_use(&slot.name, set.use_second_weapon_set)
+            || !valid_off_hand(env, doc, set, slot, data)
+        {
             continue;
         }
         let Some(raw) = doc.items.iter().find(|i| i.id == slot.item_id) else {
@@ -146,11 +149,11 @@ pub(super) fn finalize_bonded_items(
 }
 
 /// Adds the mods of the jewel in a socket. Jewels have no local mods.
-pub(super) fn apply_jewel(env: &mut Env, doc: &BuildDocument, item_id: u32) {
+pub(super) fn apply_jewel(env: &mut Env, doc: &BuildDocument, data: &GameDataBundle, item_id: u32) {
     let Some(raw) = doc.items.iter().find(|i| i.id == item_id) else {
         return;
     };
-    let item = read_item(raw);
+    let item = read_item(raw, data);
     let source = format!("Item:{}", item.name);
     if item.name.contains("Grand Spectrum") {
         let spectrum_mod =
@@ -175,7 +178,7 @@ pub(super) fn apply_jewel(env: &mut Env, doc: &BuildDocument, item_id: u32) {
             .with_source(&source),
         );
     }
-    for text in enabled_lines(raw) {
+    for text in enabled_lines(raw, data) {
         if let Some(name) = allocated_name(&text) {
             env.allocates.push(name.to_owned());
         } else if RadiusLine::parse(&text).is_none() {
@@ -192,8 +195,8 @@ pub(super) fn allocated_name(text: &str) -> Option<&str> {
 
 /// Enabled modifier lines of an item, with rune scaling applied. Rune lines stay as the item
 /// lists them.
-pub(super) fn enabled_lines(raw: &RawItem) -> Vec<String> {
-    let item = read_item(raw);
+pub(super) fn enabled_lines(raw: &RawItem, data: &GameDataBundle) -> Vec<String> {
+    let item = read_item(raw, data);
     let scaling = RuneScaling::new(&item, None);
     scaling
         .lines(&item)
@@ -211,8 +214,10 @@ pub(super) fn jewel_radius_label(raw: &RawItem) -> Option<String> {
         .map(|label| label.trim().to_owned())
 }
 
-fn read_item(raw: &RawItem) -> Item {
-    Item::from_raw_item(raw)
+fn read_item(raw: &RawItem, data: &GameDataBundle) -> Item {
+    let mut item = Item::from_raw_item(raw);
+    item.resolve_values(&data.mod_scalability);
+    item
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -278,12 +283,12 @@ fn apply_item(
     raw: &RawItem,
     data: &GameDataBundle,
 ) -> Option<DeferredBondedItem> {
-    let item = read_item(raw);
+    let item = read_item(raw, data);
     resist_modifiers::count_item(env, &item);
     let is_kalandra = item.name.contains("Kalandra's Touch");
     let source_item = if is_kalandra {
         opposite_ring(slot, set, doc)
-            .map(read_item)
+            .map(|raw| read_item(raw, data))
             .filter(|other| !other.name.contains("Kalandra's Touch"))
     } else {
         None

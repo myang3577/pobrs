@@ -190,6 +190,7 @@ function mockAvailableItemAffixes(
     max_prefixes: maxPrefixes,
     max_suffixes: maxSuffixes,
     prefix_count: prefixes,
+    sources: [...new Set(catalog.map((group) => group.source))],
     suffix_count: suffixes,
     total_groups: matched.length,
     truncated: matched.length > limit,

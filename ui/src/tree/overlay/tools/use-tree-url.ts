@@ -28,10 +28,13 @@ const COPY_FAILED = "Copy failed — select the URL and copy it manually.";
 
 interface TreeUrlImportState {
   readonly input: string;
+  /** Name of the new tree spec. */
+  readonly title: string;
   readonly importing: boolean;
   readonly error: string;
   readonly notice: string;
   readonly setInput: (value: string) => void;
+  readonly setTitle: (value: string) => void;
   readonly handleImport: () => Promise<boolean>;
   readonly resetMessages: () => void;
 }
@@ -132,12 +135,18 @@ function useExportedTreeUrl(
 
 /** Manages passive tree URL import form state and inline validation feedback. */
 function useTreeUrlImport(
-  onImportUrl: (url: string) => Promise<string | undefined>,
+  onImportUrl: (url: string, title: string) => Promise<string | undefined>,
 ): TreeUrlImportState {
   const [input, setInput] = useState("");
+  const [title, setTitle] = useState("");
   const [importing, setImporting] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+
+  function resetMessages(): void {
+    setError("");
+    setNotice("");
+  }
 
   function finishImport(err: string | undefined): boolean {
     setImporting(false);
@@ -146,20 +155,22 @@ function useTreeUrlImport(
       return false;
     }
     setInput("");
-    setNotice("Imported passive tree URL.");
+    setTitle("");
+    setNotice("Imported passive tree URL as a new tree spec.");
     return true;
   }
 
   async function handleImport(): Promise<boolean> {
     const trimmed = input.trim();
-    if (trimmed === "") {
-      setError("Enter a passive skill tree URL.");
+    const name = title.trim();
+    if (trimmed === "" || name === "") {
+      setError("Enter a name and a passive skill tree URL.");
       return false;
     }
     setImporting(true);
     setError("");
     setNotice("");
-    return finishImport(await onImportUrl(trimmed));
+    return finishImport(await onImportUrl(trimmed, name));
   }
 
   return {
@@ -168,16 +179,18 @@ function useTreeUrlImport(
     importing,
     input,
     notice,
-    resetMessages: () => {
-      setError("");
-      setNotice("");
-    },
+    resetMessages,
     setInput: (value) => {
       setInput(value);
-      setError("");
-      setNotice("");
+      resetMessages();
     },
+    setTitle: (value) => {
+      setTitle(value);
+      resetMessages();
+    },
+    title,
   };
 }
 
 export { useExportedTreeUrl, useTreeUrlImport };
+export type { TreeUrlImportState };

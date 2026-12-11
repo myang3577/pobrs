@@ -36,6 +36,7 @@ flowchart TD
   - `Game` (`Poe1`, `Poe2`) and version identifiers.
   - Build share-code codec (`base64url` + `zlib`) and normalized XML structures.
   - Modifier database (`ModDB`, `ModList`, `ModStore`, value/tag primitives).
+  - Modifier parser parts that are the same in both games (`mod_parser`).
   - Passive skill graph primitives, radius queries, and stat formatting utilities.
 - **`crates/pob-poe1`**: PoE 1 data loaders, mod parser, item parser, passive spec (including
   cluster and timeless jewels), skill resolution, config options, and calc engine.
@@ -102,7 +103,7 @@ Implemented:
   PoE 2, the `ModDB` core, and the `pob-parity` diff engine.
 - **Calculation engines**: PoE 1 and PoE 2 passive specs, item and mod parsers, skill setup, and
   offence and defence calculations, checked against upstream PoB output. See
-  [Parity Verification](parity.md) for the current numbers and known gaps.
+  [Parity Verification](parity.md) for the current numbers.
 - **Desktop workbench**: Tauri v2 shell with a React, TypeScript, and Vite frontend. It has
   Import/Export, Tree, Skills, Items, Calcs, Config, and Notes tabs, saved builds, undo and redo, and
   comparison against a saved build.

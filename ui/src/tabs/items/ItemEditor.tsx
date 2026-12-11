@@ -86,7 +86,7 @@ function ItemEditor({
 
   if (draft === undefined) {
     return (
-      <CardLayout raw={item.raw}>
+      <CardLayout raw={item.raw} base={item.craft_state}>
         <div className="item-editor">
           {controls !== undefined && controlHandlers !== undefined && (
             <ItemControls
@@ -132,7 +132,7 @@ function ItemEditor({
     }
   }
   return (
-    <CardLayout raw={draft} diffs={diffs}>
+    <CardLayout raw={draft} base={item.craft_state} diffs={diffs}>
       <RawItemEditForm
         formLabel="Edit item"
         textareaLabel="Edit item text"

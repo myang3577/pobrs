@@ -111,6 +111,7 @@ fn data() -> Result<GameDataBundle, String> {
         "bases": [
             base("Test Robe", "Body Armour", "armour", armour),
             base("Test Bow", "Bow", "weapon", weapon),
+            base("Test Quiver", "Quiver", "weapon", Value::Null),
         ]
     }));
     serde_json::from_value(bundle).map_err(|e| e.to_string())
@@ -438,6 +439,24 @@ fn hollow_palm_requires_empty_hands() -> Result<(), String> {
         num(&with_weapon, "CritChance"),
         num(&without_keystone, "CritChance")
     );
+    Ok(())
+}
+
+#[test]
+fn a_quiver_without_a_bow_leaves_the_hands_empty_for_hollow_palm() -> Result<(), String> {
+    let gear = |off_hand: &str| {
+        format!(
+            "{ROBE}<Item id=\"2\">Rarity: NORMAL\nTest Quiver</Item><ItemSet id=\"1\">\
+             <Slot name=\"Body Armour\" itemId=\"1\"/>{off_hand}</ItemSet>"
+        )
+    };
+    let empty = run(&[11], &gear(""))?;
+    let quiver = run(&[11], &gear(r#"<Slot name="Weapon 2" itemId="2"/>"#))?;
+    let no_keystone = run(&[], &gear(""))?;
+    assert!(num(&empty, "CritChance") > num(&no_keystone, "CritChance"));
+    for stat in ["CritChance", "Speed"] {
+        assert_eq!(num(&quiver, stat), num(&empty, stat), "{stat}");
+    }
     Ok(())
 }
 

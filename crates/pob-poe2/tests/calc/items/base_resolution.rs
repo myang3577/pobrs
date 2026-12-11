@@ -127,3 +127,16 @@ fn magic_and_suffixed_names_find_a_shared_base() -> Result<(), String> {
                     Grants Skill: Level 12 Purity of Ice";
     assert_base(suffixed, "Sceptre/Ice")
 }
+
+#[test]
+fn variant_selects_the_base() -> Result<(), String> {
+    let text = |selected: u32| {
+        format!(
+            "Rarity: UNIQUE\nDoom Guard\nShrine Sceptre\n{{variant:1}}Forgehammer\n\
+             {{variant:2}}Shrine Sceptre\nVariant: Old\nVariant: New\n\
+             Selected Variant: {selected}\nAttacks per Second: 1.45"
+        )
+    };
+    assert_base(&text(1), "Hammer/Crit")?;
+    assert_base(&text(2), "Sceptre/Fire")
+}

@@ -83,6 +83,30 @@ function mockWeaponSets(game: Game, sets: SkillWeaponSets = "both"): GroupWeapon
   return { fixed: null, set1_valid: true, set2_valid: true, sets };
 }
 
+/** Spirit reservation and weapon set fields of a new group. */
+function initialPoe2Fields(
+  build: BuildView,
+): Pick<
+  SkillGroupView,
+  "spirit_reservation_active" | "spirit_reserved_flat" | "spirit_reserved_percent" | "weapon_sets"
+> {
+  const weapon_sets = mockWeaponSets(build.game);
+  if (build.game === "poe2" && build.evaluated) {
+    return {
+      spirit_reservation_active: true,
+      spirit_reserved_flat: 0,
+      spirit_reserved_percent: 0,
+      weapon_sets,
+    };
+  }
+  return {
+    spirit_reservation_active: null,
+    spirit_reserved_flat: null,
+    spirit_reserved_percent: null,
+    weapon_sets,
+  };
+}
+
 /** The Cleave group of the demo build. */
 function demoSkillGroups(game: Game, evaluated: boolean): readonly SkillGroupView[] {
   const gems = [demoGem("Cleave", false, 20), demoGem("Melee Physical Damage", true, 0)];
@@ -259,6 +283,7 @@ function setImbuedSupport(
 
 export {
   demoSkillGroups,
+  initialPoe2Fields,
   mockActiveSkills,
   mockWeaponSets,
   setImbuedSupport,

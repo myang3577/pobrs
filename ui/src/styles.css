@@ -231,10 +231,9 @@ label.check {
 /* One slim top bar, like upstream Build.lua. It wraps only on narrow windows. */
 .app-header {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 0.35rem 0.6rem;
-  padding: 0.3rem 0.6rem;
+  gap: 0.35rem 0.4rem;
+  padding: 0.3rem 0.5rem;
   background: var(--panel);
   border-bottom: 1px solid var(--border);
   font-size: 0.9rem;
@@ -242,9 +241,8 @@ label.check {
 
 .header-editors {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 0.4rem;
+  gap: 0.25rem;
 }
 
 .header-end {
@@ -263,7 +261,7 @@ label.check {
 }
 
 .header-level {
-  width: 3.5rem;
+  width: 3rem;
 }
 
 th button {
@@ -2501,6 +2499,37 @@ button.danger {
 
 .app-header select {
   max-width: 8.5rem;
+}
+
+/* The selectors shrink, the last one most, so the top bar stays on one row. The other controls keep
+   their size. */
+.app-header > *,
+.header-editors > * {
+  flex-shrink: 0;
+}
+
+.app-header > .build-name,
+.app-header > .header-editors,
+.header-editors > label.header-field {
+  flex-shrink: 1;
+  min-width: 0;
+}
+
+.header-editors > label.header-field:last-of-type {
+  flex-shrink: 12;
+}
+
+.header-editors select {
+  width: 100%;
+  min-width: 3rem;
+  padding: 0.15rem 0.25rem;
+}
+
+@media (width < 1200px) {
+  .app-header,
+  .header-editors {
+    flex-wrap: wrap;
+  }
 }
 
 .tree-toolbar button,

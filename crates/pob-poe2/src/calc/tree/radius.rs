@@ -182,7 +182,7 @@ pub(super) fn socketed_radii(
         if !active.contains(&socket) {
             continue;
         }
-        let lines: Vec<RadiusLine> = enabled_lines(raw)
+        let lines: Vec<RadiusLine> = enabled_lines(raw, data)
             .iter()
             .filter_map(|text| RadiusLine::parse(text))
             .collect();

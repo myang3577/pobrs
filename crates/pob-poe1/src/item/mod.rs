@@ -22,7 +22,7 @@ pub use bases::{ItemBase, ItemBases};
 pub use controls::{ItemControlMeta, RollableModLine};
 pub use pob_core::item_variant::{VariantOption, VariantSelection};
 pub use tools::{
-    DEFAULT_ITEM_AFFIX_QUALITY, RangeInput, apply_range, apply_value_scalar, is_mod_line_scalable,
+    DEFAULT_ITEM_AFFIX_QUALITY, apply_range, apply_value_scalar, is_mod_line_scalable,
     is_zero_value_line,
 };
 pub use types::{

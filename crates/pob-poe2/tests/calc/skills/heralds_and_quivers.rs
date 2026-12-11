@@ -101,22 +101,33 @@ fn herald_forced_mana_reservation_replaces_the_gem_value() -> Result<(), String>
 }
 
 /// Cold resistance bonus of a quiver in `slot` when "50% increased bonuses gained from Equipped
-/// Quiver" applies.
-fn quiver_bonus(slot: &str, item_set_attrs: &str) -> Result<f64, String> {
+/// Quiver" applies, with a weapon of `main_type` in the slot `main_slot`.
+fn quiver_bonus(
+    (main_slot, main_type): (&str, &str),
+    slot: &str,
+    item_set_attrs: &str,
+) -> Result<f64, String> {
     let mut quiver = base("Test Quiver", "Quiver");
     quiver["weapon"] = Value::Null;
     let items = format!(
         r#"<Items activeItemSet="1"><Item id="1">Rarity: RARE
 Dart
 Test Quiver
-+20% to Cold Resistance</Item><ItemSet id="1" {item_set_attrs}><Slot name="{slot}" itemId="1"/></ItemSet></Items>"#
++20% to Cold Resistance</Item><Item id="2">Rarity: NORMAL
+Test Weapon</Item><ItemSet id="1" {item_set_attrs}><Slot name="{slot}" itemId="1"/><Slot name="{main_slot}" itemId="2"/></ItemSet></Items>"#
     );
     let skill = skill_def("Idle", None, &["OngoingSkill"], &[], &json!([]));
     let block = r#"<Skill mainActiveSkill="1" enabled="true"><Gem nameSpec="Idle" skillId="Idle" level="1" enabled="true"/></Skill>"#;
     let cold = |config: &str| -> Result<f64, String> {
         let cfg = format!(r#"<Input name="customMods" string="{config}"/>"#);
         num(
-            &eval_build(&json!([skill]), &json!([quiver]), &items, block, &cfg)?,
+            &eval_build(
+                &json!([skill]),
+                &json!([quiver, base("Test Weapon", main_type)]),
+                &items,
+                block,
+                &cfg,
+            )?,
             "ColdResist",
         )
     };
@@ -127,14 +138,26 @@ Test Quiver
 
 #[test]
 fn quiver_bonus_effect_scales_quiver_modifiers() -> Result<(), String> {
-    assert_eq!(quiver_bonus("Weapon 2", "")?, 10.0);
+    assert_eq!(quiver_bonus(("Weapon 1", "Bow"), "Weapon 2", "")?, 10.0);
+    Ok(())
+}
+
+#[test]
+fn quiver_without_a_bow_adds_nothing() -> Result<(), String> {
+    for main in [("Weapon 1", "One Hand Mace"), ("Weapon 1 Swap", "Bow")] {
+        assert_eq!(quiver_bonus(main, "Weapon 2", "")?, 0.0, "{main:?}");
+    }
     Ok(())
 }
 
 #[test]
 fn quiver_bonus_effect_scales_weapon_set_two_quiver() -> Result<(), String> {
     assert_eq!(
-        quiver_bonus("Weapon 2 Swap", r#"useSecondWeaponSet="true""#)?,
+        quiver_bonus(
+            ("Weapon 1 Swap", "Bow"),
+            "Weapon 2 Swap",
+            r#"useSecondWeaponSet="true""#
+        )?,
         10.0
     );
     Ok(())

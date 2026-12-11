@@ -1,7 +1,5 @@
 //! Line normalization before scanning.
 
-use super::scan::take_number;
-
 /// Formats an average so whole numbers have no decimal part.
 fn format_number(value: f64) -> String {
     if (value - value.round()).abs() < 1e-9 {
@@ -11,16 +9,23 @@ fn format_number(value: f64) -> String {
     }
 }
 
-/// Parses `(A-B)` into its average when both sides are numbers.
-fn range_average(inner: &str) -> Option<f64> {
-    let split = inner
-        .char_indices()
-        .skip(1)
-        .find(|(i, c)| *c == '-' && inner.as_bytes()[*i - 1].is_ascii_digit())?
+/// Parses `A-B` into its average when both sides are numbers.
+fn range_average(range: &str) -> Option<f64> {
+    let after_digit = |at: usize| range.as_bytes()[at - 1].is_ascii_digit();
+    let split = range
+        .match_indices('-')
+        .find(|&(at, _)| at > 0 && after_digit(at))?
         .0;
-    let (low, used) = take_number(&inner[..split], None)?;
-    let (high, used_high) = take_number(&inner[split + 1..], Some(false))?;
-    (used == split && used_high == inner.len() - split - 1).then(|| f64::midpoint(low, high))
+    let number = |text: &str| {
+        let numeric = text
+            .bytes()
+            .all(|b| b.is_ascii_digit() || matches!(b, b'.' | b'+' | b'-'));
+        text.parse::<f64>().ok().filter(|_| numeric)
+    };
+    Some(f64::midpoint(
+        number(&range[..split])?,
+        number(&range[split + 1..])?,
+    ))
 }
 
 /// Lowercases `line`, replaces numeric ranges with their average, and removes reminder text.

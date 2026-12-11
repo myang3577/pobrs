@@ -70,9 +70,10 @@ fn extra_supports<'a>(
                     .iter()
                     .find(|g| g.is_support && g.name.eq_ignore_ascii_case(name))
             })?;
-            let skill = data.skill_for_gem(gem)?;
-            skill.is_support.then(|| granted_effect(skill, level))
+            let skills = gem_support_skills(data, gem);
+            Some(skills.map(move |skill| granted_effect(skill, level)))
         })
+        .flatten()
         .collect()
 }
 

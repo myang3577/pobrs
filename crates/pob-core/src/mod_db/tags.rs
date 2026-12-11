@@ -230,7 +230,7 @@ pub enum ModTag {
         /// Invert the result.
         neg: bool,
     },
-    /// Requires any listed condition on another actor to be true (or none with `neg`).
+    /// Requires any listed condition on another actor (or none with `neg`).
     ActorConditionList {
         /// Actor name.
         actor: String,
@@ -293,7 +293,7 @@ pub enum ModTag {
         /// Invert the result.
         neg: bool,
     },
-    /// Requires the skill to have any listed skill type (`skillTypeList`).
+    /// Requires the skill to have any listed skill type (or none with `neg`).
     SkillTypeList {
         /// Skill type ids.
         skill_types: Vec<u32>,
@@ -326,7 +326,7 @@ pub enum ModTag {
         /// Invert the result.
         neg: bool,
     },
-    /// Requires the item slot name to equal any listed name (`slotNameList`).
+    /// Requires the item slot name to match any listed name (or none with `neg`).
     SlotNameList {
         /// Slot names.
         slot_names: Vec<String>,

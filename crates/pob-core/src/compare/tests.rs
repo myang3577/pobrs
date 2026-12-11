@@ -4,7 +4,10 @@ use std::collections::BTreeMap;
 
 use super::*;
 use crate::Game;
-use crate::build_xml::{BuildDocument, BuildXmlError, ConfigInput, TreeSpec};
+use crate::build_xml::{
+    AttributeOverride, BuildDocument, BuildXmlError, ConfigInput, NodeOverride, TreeSpec,
+    Unmodelled,
+};
 
 pub(super) const BASE_XML: &str = r#"<PathOfBuilding>
   <Build level="90" className="Marauder" ascendClassName="Juggernaut" bandit="None"
@@ -123,6 +126,38 @@ fn masteries_are_added_removed_and_changed() {
             to_effect: 3,
         }]
     );
+}
+
+#[test]
+fn attributes_and_tattoos_that_differ_are_listed() {
+    let tattoo = |node_id, name: &str| NodeOverride {
+        node_id,
+        name: Some(name.to_owned()),
+        icon: None,
+        active_effect_image: None,
+        lines: Vec::new(),
+        unmodelled: Unmodelled::default(),
+    };
+    let mut base = spec(&[1, 2, 3, 4, 5], &[]);
+    base.attribute_overrides = vec![AttributeOverride {
+        str_nodes: vec![1, 2],
+        int_nodes: vec![9],
+        ..AttributeOverride::default()
+    }];
+    base.overrides = vec![tattoo(3, "A"), tattoo(4, "A")];
+    let mut target = spec(&[1, 2, 3, 4, 5, 9], &[]);
+    target.attribute_overrides = vec![AttributeOverride {
+        str_nodes: vec![2],
+        dex_nodes: vec![1, 9],
+        ..AttributeOverride::default()
+    }];
+    target.overrides = vec![tattoo(3, "B"), tattoo(4, "A"), tattoo(5, "A")];
+    let diff = compare_tree_specs(&base, &target);
+    // Node 9 is not allocated in both specs.
+    assert_eq!(diff.changed_overrides, [1, 3, 5]);
+    assert!(!diff.is_empty());
+    let same = compare_tree_specs(&base, &base);
+    assert!(same.is_empty(), "{same:?}");
 }
 
 #[test]
