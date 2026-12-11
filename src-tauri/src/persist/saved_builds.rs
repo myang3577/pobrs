@@ -27,18 +27,25 @@ impl DesktopState {
 
     /// Saves the active build under `name`. Returns the names of all saved builds.
     ///
+    /// It replaces the saved build of the active build. Like upstream, it does not replace
+    /// another saved build.
+    ///
     /// The exported document becomes the clean state, so an edit made while the file is written
     /// stays unsaved. A build that replaced the active build in that time keeps its own state.
     /// The store trims `name`, so the active build uses the trimmed name too.
     pub(crate) fn save_build(&self, name: &str) -> Result<Vec<String>, String> {
         let name = name.trim();
-        let snapshot = self
-            .lock()?
-            .save_snapshot()
-            .map_err(|err| err.to_string())?;
-        self.builds
-            .save(name, &snapshot.xml)
-            .map_err(|err| err.to_string())?;
+        let (snapshot, is_active_name) = {
+            let state = self.lock()?;
+            let snapshot = state.save_snapshot().map_err(|err| err.to_string())?;
+            (snapshot, state.active_build_name() == Some(name))
+        };
+        if is_active_name {
+            self.builds.save(name, &snapshot.xml)
+        } else {
+            self.builds.save_new(name, &snapshot.xml)
+        }
+        .map_err(|err| err.to_string())?;
         self.lock()?.mark_saved_snapshot(name, &snapshot);
         self.list_saved_builds()
     }

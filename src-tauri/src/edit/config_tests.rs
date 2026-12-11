@@ -1,6 +1,6 @@
 //! Tests for desktop config input and custom modifier block commands.
 
-use pob_core::build_xml::CustomModifierBlock;
+use pob_app::CustomModifierInput;
 use serde_json::json;
 
 use crate::DesktopState;
@@ -139,7 +139,7 @@ fn build_view_converts_legacy_custom_mods_and_preserves_multi_block_edits() -> T
     assert_eq!(multi_view.custom_mod_blocks[1].title, "Off");
     assert!(!multi_view.custom_mod_blocks[1].enabled);
 
-    let make_block = |title: &str, enabled: bool, text: &str| CustomModifierBlock {
+    let make_block = |title: &str, enabled: bool, text: &str| CustomModifierInput {
         title: title.to_owned(),
         enabled,
         text: text.to_owned(),

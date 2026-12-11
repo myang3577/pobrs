@@ -216,6 +216,7 @@ fn reset_tree_clears_weapon_sets_and_attribute_choices_but_keeps_starts() -> Tes
             str_nodes: vec![2],
             dex_nodes: Vec::new(),
             int_nodes: Vec::new(),
+            unmodelled: pob_core::build_xml::Unmodelled::default(),
         },
     );
     let before = state.active_build_ref()?.clone();
