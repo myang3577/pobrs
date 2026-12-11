@@ -8,16 +8,17 @@ mod hit_time;
 mod minion;
 mod projectiles;
 mod skill_dot;
+mod skill_functions;
+mod skill_types;
 mod speed_conversions;
 mod spell_hit;
 mod warcry;
 mod weapon;
 
-pub(super) use hit_time::{
-    HitTiming, HitTimingInput, apply_channel_hit_time, apply_stage_modifiers, hit_rate, hit_timing,
-};
+pub(super) use hit_time::{HitTiming, HitTimingInput, hit_rate, hit_timing};
 pub(super) use minion::minion_actor;
 pub(super) use skill_dot::{SkillDot, generic_skill_dot};
+pub(super) use skill_functions::apply_skill_functions;
 pub(super) use speed_conversions::{
     apply_cast_speed_to_projectile_speed, apply_projectile_speed_to_bow_damage,
 };
@@ -86,6 +87,7 @@ pub(super) fn record(inp: &ExtraOffenceInput<'_>, out: &mut CalcOutput) {
     let _ = inp.comb.dps_multiplier;
     area::record_weapon_range_and_area(inp, out);
     record_spirit_reserved_mod(inp, out);
+    skill_types::record(inp, out);
     projectiles::record_projectile_and_chaining(inp, out);
     projectiles::record_movement_while_using(inp, out);
     buildup::record_buildups(inp, out);

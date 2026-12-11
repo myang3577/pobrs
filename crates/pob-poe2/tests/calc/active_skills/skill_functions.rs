@@ -1,0 +1,87 @@
+//! Skills with a `preDamageFunc` in the upstream data.
+
+use super::{eval_skill, skill_data, spell};
+use crate::common::builders::num;
+use crate::skills::skill_base_mods::base_mod;
+use pob_poe2::calc::CalcOutput;
+use serde_json::{Value, json};
+
+/// A spell with the id and the name of an upstream skill, and at least `stages` stages.
+fn staged(id: &str, name: &str, stages: f64, mods: &[Value]) -> Result<CalcOutput, String> {
+    let tag = name.replace(' ', "");
+    let mut all = vec![
+        base_mod(&format!("Multiplier:{tag}MaxStages"), "BASE", 20.0),
+        base_mod(
+            &format!("Multiplier:{tag}MinimumStage"),
+            "BASE",
+            stages - 1.0,
+        ),
+    ];
+    all.extend(mods.iter().cloned());
+    let mut skill = spell(id, &["Channel"], &all);
+    skill["name"] = json!(name);
+    eval_skill(&skill)
+}
+
+#[test]
+fn supercharged_slam_hits_after_all_stages() -> Result<(), String> {
+    let out = staged("SuperchargedSlamPlayer", "Supercharged Slam", 3.0, &[])?;
+    assert_eq!(num(&out, "ChannelTime")?, 3.0);
+    assert_eq!(num(&out, "HitTime")?, 3.0);
+    Ok(())
+}
+
+#[test]
+fn flameblast_channels_for_each_stage_for_at_least_the_minimum_time() -> Result<(), String> {
+    let out = staged("FlameblastPlayer", "Flameblast", 10.0, &[])?;
+    assert_eq!(num(&out, "ChannelTime")?, 10.0);
+    assert_eq!(out.number("HitTime"), None);
+    let minimum = skill_data("minChannelTime", &json!(12.0));
+    let out = staged("FlameblastPlayer", "Flameblast", 10.0, &[minimum])?;
+    assert_eq!(num(&out, "ChannelTime")?, 12.0);
+    Ok(())
+}
+
+#[test]
+fn bonestorm_fires_all_stages_in_volleys() -> Result<(), String> {
+    // The character has one projectile.
+    let projectiles = base_mod("ProjectileCount", "BASE", 2.0);
+    let out = staged("BonestormPlayer", "Bonestorm", 7.0, &[projectiles])?;
+    // Seven spikes need three volleys of three projectiles, and each spike hits.
+    assert_eq!(num(&out, "ChannelTime")?, 3.0);
+    assert_eq!(num(&out, "HitTime")?, 3.0);
+    assert_eq!(num(&out, "DpsMultiplier")?, 7.0);
+    Ok(())
+}
+
+#[test]
+fn shield_charge_and_plasma_blast_channel_for_one_use_time() -> Result<(), String> {
+    let charge = eval_skill(&spell("ShieldChargePlayer", &["Channel"], &[]))?;
+    assert_eq!(num(&charge, "ChannelTime")?, 1.0);
+    assert_eq!(num(&charge, "HitTime")?, 1.0);
+    let blast = eval_skill(&spell("PlasmaBlastPlayer", &["Channel"], &[]))?;
+    assert_eq!(num(&blast, "ChannelTime")?, 1.0);
+    assert_eq!(blast.number("HitTime"), None);
+    Ok(())
+}
+
+#[test]
+fn flicker_strike_hits_once_more_for_each_charge() -> Result<(), String> {
+    let strikes = base_mod("AdditionalFlickersPerPowerCharge", "BASE", 6.0);
+    let out = eval_skill(&spell("FlickerStrikePlayer", &[], &[strikes]))?;
+    assert_eq!(num(&out, "AverageBurstHits")?, 7.0);
+    let single = eval_skill(&spell("FlickerStrikePlayer", &[], &[]))?;
+    assert_eq!(num(&single, "AverageBurstHits")?, 1.0);
+    Ok(())
+}
+
+#[test]
+fn toads_deal_damage_only_when_an_interval_spawns_them() -> Result<(), String> {
+    let interval = base_mod("ToadSpawnInterval", "BASE", 250.0);
+    let out = eval_skill(&spell("ChaosFrogExplosionPlayer", &[], &[interval]))?;
+    assert!((num(&out, "HitTime")? - 0.25).abs() < 1e-9);
+    assert!(num(&out, "AverageHit")? > 0.0);
+    let inactive = eval_skill(&spell("ChaosFrogExplosionPlayer", &[], &[]))?;
+    assert_eq!(num(&inactive, "AverageHit")?, 0.0);
+    Ok(())
+}

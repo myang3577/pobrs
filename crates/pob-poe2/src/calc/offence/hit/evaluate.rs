@@ -120,7 +120,7 @@ fn evaluate_passes(
     }: SkillEvaluation<'_>,
 ) -> SkillSummary {
     let passes = build_hand_passes(ctx, main_weapon, is_attack, dual_wield, shield_attack);
-    let (combines_hits, show_average) = average_flags(ctx.setup, &passes[0]);
+    let (combines_hits, show_average) = average_flags(ctx.main.skill, ctx.setup, &passes[0]);
     if let Some((doc, breakdown)) = breakdown.as_mut() {
         breakdown::capture(
             breakdown,

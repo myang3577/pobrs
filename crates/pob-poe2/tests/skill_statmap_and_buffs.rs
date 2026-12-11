@@ -288,7 +288,10 @@ fn attack_strike_skill() -> SkillDef {
         &["Attack", "Melee"],
         &[],
         Vec::new(),
-        vec![plain_stat_set(None, Vec::new(), BTreeMap::new())],
+        vec![StatSetDef {
+            base_flags: vec!["attack".to_owned(), "melee".to_owned()],
+            ..plain_stat_set(None, Vec::new(), BTreeMap::new())
+        }],
     )
 }
 

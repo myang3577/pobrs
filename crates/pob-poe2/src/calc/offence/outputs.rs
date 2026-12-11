@@ -168,7 +168,7 @@ fn record_channel_stats(inp: &SkillOutputs<'_>, o: &mut CalcOutput) {
         return;
     };
     let min_time = inp.setup.data.get("minChannelTime").copied().unwrap_or(0.0);
-    let speed = inp.comb.speed;
+    let speed = inp.comb.cast_rate;
     o.set("ChannelTime", (multiplier / speed).max(min_time));
     o.set("ChannelSpeed", speed);
 }
@@ -238,13 +238,7 @@ fn record_cooldown_uses_and_detonation(inp: &SkillOutputs<'_>, o: &mut CalcOutpu
         };
         o.set("EffectiveCooldown", eff);
     }
-    let base_uses = inp
-        .setup
-        .data
-        .get("storedUses")
-        .copied()
-        .or_else(|| inp.level_def.and_then(|l| l.stored_uses.map(f64::from)));
-    if let Some(uses) = base_uses {
+    if let Some(uses) = inp.setup.data.get("storedUses") {
         let extra = inp.db.sum(ModType::Base, &["AdditionalCooldownUses"], cfg);
         o.set("StoredUses", uses + extra);
     }

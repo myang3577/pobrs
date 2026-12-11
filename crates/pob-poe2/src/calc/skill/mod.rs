@@ -378,6 +378,14 @@ fn add_reservation_multiplier(skill: &SkillDef, lvl: &SkillLevelDef, setup: &mut
     }
 }
 
+/// Sets the stored uses of a skill level. The level of the active skill replaces the one of its
+/// supports (`CalcActiveSkill.lua:782`, `854`).
+fn set_stored_uses(lvl: &SkillLevelDef, setup: &mut SkillSetup) {
+    if let Some(uses) = lvl.stored_uses {
+        setup.data.insert("storedUses".to_owned(), f64::from(uses));
+    }
+}
+
 fn add_support_level_mods(support: &SkillDef, sup_level: u32, setup: &mut SkillSetup) {
     let Some(lvl) = level_def(support, sup_level) else {
         return;
@@ -389,6 +397,12 @@ fn add_support_level_mods(support: &SkillDef, sup_level: u32, setup: &mut SkillS
         );
     }
     add_reservation_multiplier(support, lvl, setup);
+    if let Some(cooldown) = lvl.cooldown {
+        setup
+            .mods
+            .push(Mod::number("CooldownRecovery", ModType::Base, cooldown).with_source(&source));
+    }
+    set_stored_uses(lvl, setup);
     if let Some(extra_spirit) = lvl.reservation.get("spiritReservationFlat").copied() {
         setup
             .mods
@@ -461,6 +475,9 @@ pub(super) fn build_skill(
             support_gem.quality.unwrap_or(0),
             false,
         ));
+    }
+    if let Some(lvl) = level_def(skill, level) {
+        set_stored_uses(lvl, &mut setup);
     }
     let ctx = EntryMergeCtx {
         owner_name: &skill.name,

@@ -5,7 +5,7 @@ use pob_core::mod_db::{EvalConfig, ModDB, ModStore, ModType};
 use super::{ExtraOffenceInput, mod_mult_full};
 use crate::calc::output::CalcOutput;
 
-/// `calcAreaMod` of the primary or the secondary area (`CalcOffence.lua:566`, `590`).
+/// `calcAreaMod` of the primary, secondary, or tertiary area (`CalcOffence.lua:566`, `590`).
 fn calc_area_mod(db: &ModDB<'_>, cfg: &EvalConfig, kind: &str) -> f64 {
     let names = ["AreaOfEffect", kind];
     let inc = 1.0 + db.sum(ModType::Inc, &names, cfg) / 100.0;
@@ -100,12 +100,26 @@ pub(super) fn record_weapon_range_and_area(inp: &ExtraOffenceInput<'_>, out: &mu
         let final_radius = calc_radius(full_base, area_mod, radius_mod);
         out.set("AreaOfEffectRadius", final_radius);
         out.set("AreaOfEffectRadiusMetres", final_radius / 10.0);
-        if let Some(secondary) = inp.setup.data.get("radiusSecondary") {
-            let secondary_mod = calc_area_mod(inp.db, cfg, "AreaOfEffectSecondary");
-            let secondary_radius = calc_radius(secondary + extra, secondary_mod, radius_mod);
-            out.set("AreaOfEffectModSecondary", secondary_mod);
-            out.set("AreaOfEffectRadiusSecondary", secondary_radius);
-            out.set("AreaOfEffectRadiusSecondaryMetres", secondary_radius / 10.0);
+        for kind in ["Secondary", "Tertiary"] {
+            record_other_area(inp, kind, (extra, radius_mod), out);
         }
     }
+}
+
+/// Writes the secondary or the tertiary area of a skill that has one.
+fn record_other_area(
+    inp: &ExtraOffenceInput<'_>,
+    kind: &str,
+    (extra_radius, radius_mod): (f64, f64),
+    out: &mut CalcOutput,
+) {
+    let Some(base) = inp.setup.data.get(&format!("radius{kind}")) else {
+        return;
+    };
+    let names = format!("AreaOfEffect{kind}");
+    let area_mod = calc_area_mod(inp.db, &inp.passes[0].cfg, &names);
+    let radius = calc_radius(base + extra_radius, area_mod, radius_mod);
+    out.set(&format!("AreaOfEffectMod{kind}"), area_mod);
+    out.set(&format!("AreaOfEffectRadius{kind}"), radius);
+    out.set(&format!("AreaOfEffectRadius{kind}Metres"), radius / 10.0);
 }

@@ -153,7 +153,7 @@ impl Sink<'_> {
         }
         if template.mod_type == "LIST" {
             match template.name.as_str() {
-                "SkillData" => return self.add_skill_data(template, value),
+                "SkillData" => return self.add_skill_data(template, stat_key.map(|_| value)),
                 "SupportedGemProperty" => return,
                 "MinionModifier" | "TriggeredSkillMod" => {
                     return self.add_nested_template(template, value, global);
@@ -254,16 +254,24 @@ impl Sink<'_> {
         build_tags_for(template, self.types, is_global)
     }
 
-    fn add_skill_data(&mut self, template: &StatModTemplate, value: f64) {
+    /// Sets the data of the skill. The value of the stat replaces the value of the template
+    /// (`mergeLevelMod`), and a base modifier has no stat.
+    fn add_skill_data(&mut self, template: &StatModTemplate, stat_value: Option<f64>) {
         if self.build_tags(template, false).is_none() {
             return;
         }
         if let Some(key) = template.value.get("key").and_then(Value::as_str) {
-            let fixed = match template.value.get("value") {
+            let literal = match template.value.get("value") {
                 Some(Value::Bool(b)) => Some(if *b { 1.0 } else { 0.0 }),
                 Some(v) => v.as_f64(),
                 None => None,
             };
+            // In Lua, a stat value of 0 also sets a flag.
+            let value = stat_value
+                .filter(|value| *value != 0.0)
+                .or(literal)
+                .or(stat_value)
+                .unwrap_or(0.0);
             let multiplier = template
                 .tags
                 .iter()
@@ -274,9 +282,7 @@ impl Sink<'_> {
                     .scaled_data
                     .push((key.to_owned(), var.to_owned()));
             }
-            self.setup
-                .data
-                .insert(key.to_owned(), fixed.unwrap_or(value));
+            self.setup.data.insert(key.to_owned(), value);
         }
     }
 

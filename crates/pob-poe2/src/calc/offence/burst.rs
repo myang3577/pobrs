@@ -1,9 +1,12 @@
-//! Repeats and burst damage of the main skill (`CalcOffence.lua:1129-1140` and `4570-4576`).
+//! Repeats, burst damage, and the `DPS` multiplier of a skill (`CalcOffence.lua:1129-1140` and
+//! `4570-4576`).
 
 use std::collections::{BTreeMap, BTreeSet};
 
 use pob_core::mod_db::{EvalConfig, ModDB, ModStore, ModType};
 
+use super::hands::PassContext;
+use super::mechanics::round_to;
 use crate::calc::output::CalcOutput;
 
 /// Skill types that stop a skill from repeating.
@@ -61,6 +64,46 @@ pub(super) fn seal_dps_more(db: &dyn ModStore, cfg: &EvalConfig, cast_time: f64)
     let penalty = lib_mod(db, &["SealRepeatPenalty"], cfg);
     let value = 1.0 / cooldown / (total_cast_speed * 1.1) * penalty * 100.0;
     Some((value * 100.0).round() / 100.0)
+}
+
+/// The `DPS` multiplier of a hand: skill data, `DPS` more modifiers, seals, grenades that
+/// activate twice (`CalcOffence.lua:1281-1311`), and hazards that rearm (`:1785`).
+pub(super) fn dps_multiplier(ctx: &PassContext<'_>, cfg: &EvalConfig) -> f64 {
+    // Skills with a fixed hit time get no seal bonus (`CalcOffence.lua:1301`).
+    let seal_more = ctx
+        .main
+        .skill
+        .cast_time
+        .filter(|_| !ctx.setup.data.contains_key("hitTimeOverride"))
+        .and_then(|time| seal_dps_more(ctx.db, cfg, time))
+        .map_or(1.0, |percent| 1.0 + percent / 100.0);
+    // Grenades that activate twice deal their damage again (`CalcOffence.lua:1281`).
+    let grenade_more = if ctx.setup.types.contains("Grenade") {
+        1.0 + ctx
+            .db
+            .sum(ModType::Base, &["GrenadeActivateTwice"], cfg)
+            .min(100.0)
+            / 100.0
+    } else {
+        1.0
+    };
+    let rearm_more = if ctx.db.flag(&["CanCreateHazards"], cfg) {
+        let chance = ctx.db.sum(ModType::Base, &["HazardRearmChance"], cfg);
+        1.0 + chance.min(100.0) / 100.0
+    } else {
+        1.0
+    };
+    // Upstream adds these as `DPS` more modifiers, and `ModDB:More` rounds the product of all
+    // the modifiers of a stat to two decimals.
+    let extra_more = seal_more * grenade_more * rearm_more;
+    let dps_more = ctx.db.more(&["DPS"], cfg);
+    let dps_more = if (extra_more - 1.0).abs() < f64::EPSILON {
+        dps_more
+    } else {
+        round_to(dps_more * extra_more, 2)
+    };
+    let data = |key: &str| ctx.setup.data.get(key).copied().unwrap_or(1.0);
+    data("dpsMultiplier") * dps_more * data("triggerOverlaps")
 }
 
 /// Sets `SealCooldown`, `SealMax`, and `TimeMaxSeals` (`CalcOffence.lua:1291-1296`).

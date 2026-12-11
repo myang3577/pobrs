@@ -81,22 +81,7 @@ fn disambiguate_weapon_range(
 pub(super) fn resolve_skill_flags(setup: &SkillSetup, weapon: Option<&Weapon>) -> BTreeSet<String> {
     let has_type = |name: &str| setup.types.contains(name);
     let mut flags = setup.skill_flags.clone();
-    let non_hit_utility = has_type("NoAttackOrCastTime") || has_type("OngoingSkill");
-    if flags.is_empty() && !non_hit_utility {
-        for (ty, fl) in [
-            ("Attack", "attack"),
-            ("Spell", "spell"),
-            ("Melee", "melee"),
-            ("Projectile", "projectile"),
-            ("Area", "area"),
-            ("Hit", "hit"),
-        ] {
-            if has_type(ty) {
-                flags.insert(fl.to_owned());
-            }
-        }
-    }
-    if !non_hit_utility && (has_type("Attack") || has_type("Damage") || has_type("Projectile")) {
+    if has_type("Attack") || has_type("Damage") || has_type("Projectile") {
         flags.insert("hit".to_owned());
     }
     disambiguate_weapon_range(&mut flags, weapon, has_type("Attack"));

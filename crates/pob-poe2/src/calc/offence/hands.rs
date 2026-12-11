@@ -4,11 +4,12 @@ use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModFlags, ModStore, ModType};
 use pob_data_gen::game_data::SkillLevelDef;
 
 use super::accuracy::{AttackAccuracy, HitChanceResult, attack_hit_chance, enemy_block_chance};
-use super::burst;
+use super::burst::dps_multiplier;
 use super::extra::{
     ExertedAttacks, HitTiming, HitTimingInput, exerted_attacks, hit_rate, hit_timing,
     shield_weapon, warcry_cast_time,
 };
+use super::has_no_use_time;
 use super::mechanics::{
     ReloadStats, SpeedInput, base_damage, crossbow_reload, eval_crit, is_self_cast, round_to,
     skill_cooldown, speed,
@@ -102,6 +103,9 @@ pub(super) struct CombinedHandStats {
 
 struct HandSpeed {
     speed: f64,
+    /// Speed without the limits of the cooldown, the server tick, and the reload
+    /// (`output.CastRate`).
+    cast_rate: f64,
     skill_cooldown: Option<f64>,
     pass_cooldown: Option<f64>,
     reload: Option<ReloadStats>,
@@ -115,6 +119,15 @@ fn eval_hand_speed(
 ) -> HandSpeed {
     let cooldown = skill_cooldown(ctx.db, cfg, ctx.setup, ctx.level_def, ctx.tick_rate)
         .map(|cooldown| cooldown.value);
+    if has_no_use_time(ctx.main.skill, ctx.setup) {
+        return HandSpeed {
+            speed: 0.0,
+            cast_rate: 0.0,
+            skill_cooldown: cooldown,
+            pass_cooldown: (!is_attack).then_some(cooldown).flatten(),
+            reload: None,
+        };
+    }
     let time_override = ctx.setup.data.get("timeOverride").filter(|t| **t > 0.0);
     if let Some(speed) = time_override
         .map(|time| 1.0 / time)
@@ -125,6 +138,7 @@ fn eval_hand_speed(
         // cooldown stays `None`, whereas spells share `globalOutput`.
         return HandSpeed {
             speed,
+            cast_rate: speed,
             skill_cooldown: cooldown,
             pass_cooldown: (!is_attack).then_some(cooldown).flatten(),
             reload: None,
@@ -158,6 +172,7 @@ fn eval_hand_speed(
             spd *= ctx.action_speed;
         }
     }
+    let cast_rate = spd;
     if let Some(cd) = cooldown
         && !ctx.db.flag(&["CooldownDoesNotLimitSkillSpeed"], cfg)
     {
@@ -177,44 +192,11 @@ fn eval_hand_speed(
     }
     HandSpeed {
         speed: spd,
+        cast_rate,
         skill_cooldown: cooldown,
         pass_cooldown: cooldown,
         reload,
     }
-}
-
-/// The `DPS` multiplier of a hand: skill data, `DPS` more modifiers, seals, and grenades that
-/// activate twice (`CalcOffence.lua:1281-1311`).
-fn dps_multiplier(ctx: &PassContext<'_>, cfg: &EvalConfig) -> f64 {
-    // Skills with a fixed hit time get no seal bonus (`CalcOffence.lua:1301`).
-    let seal_more = ctx
-        .main
-        .skill
-        .cast_time
-        .filter(|_| !ctx.setup.data.contains_key("hitTimeOverride"))
-        .and_then(|time| burst::seal_dps_more(ctx.db, cfg, time))
-        .map_or(1.0, |percent| 1.0 + percent / 100.0);
-    // Grenades that activate twice deal their damage again (`CalcOffence.lua:1281`).
-    let grenade_more = if ctx.setup.types.contains("Grenade") {
-        1.0 + ctx
-            .db
-            .sum(ModType::Base, &["GrenadeActivateTwice"], cfg)
-            .min(100.0)
-            / 100.0
-    } else {
-        1.0
-    };
-    // Upstream adds both as `DPS` more modifiers, and `ModDB:More` rounds the product of all
-    // the modifiers of a stat to two decimals.
-    let extra_more = seal_more * grenade_more;
-    let dps_more = ctx.db.more(&["DPS"], cfg);
-    let dps_more = if (extra_more - 1.0).abs() < f64::EPSILON {
-        dps_more
-    } else {
-        round_to(dps_more * extra_more, 2)
-    };
-    let data = |key: &str| ctx.setup.data.get(key).copied().unwrap_or(1.0);
-    data("dpsMultiplier") * dps_more * data("triggerOverlaps")
 }
 
 /// Base, summed, and mitigated hit damage of a pass. The exerted attacks add their modifiers.
@@ -267,16 +249,21 @@ pub(super) fn crit_store(db: &dyn ModStore, uncapped: Option<f64>) -> ModDB<'_> 
 /// Chance of a hand pass to hit the enemy.
 fn hit_chance_result(ctx: &PassContext<'_>, cfg: &EvalConfig) -> HitChanceResult {
     let is_attack = cfg.flags.contains(ModFlags::ATTACK);
+    let always_hits = ctx
+        .setup
+        .data
+        .get("cannotBeEvaded")
+        .is_some_and(|v| *v != 0.0);
     if is_attack && is_fake_hit(cfg) {
         // A fake hit cannot miss because it is not a hit (`CalcOffence.lua:2914-2916`).
         HitChanceResult {
             acc_hit: 100.0,
             hit_chance: 100.0,
             uncapped_acc_hit: None,
-            ..attack_hit_chance(ctx.env, ctx.db, cfg)
+            ..attack_hit_chance(ctx.env, ctx.db, cfg, always_hits)
         }
     } else if is_attack {
-        attack_hit_chance(ctx.env, ctx.db, cfg)
+        attack_hit_chance(ctx.env, ctx.db, cfg, always_hits)
     } else {
         let enemy_block = enemy_block_chance(ctx.env, ctx.db, cfg, false);
         HitChanceResult {
@@ -357,7 +344,7 @@ pub(super) fn eval_hand_pass(
         accuracy: hit_res.accuracy,
         enemy_block: hit_res.enemy_block,
         speed: spd,
-        cast_rate: spd,
+        cast_rate: hand_speed.cast_rate,
         hit_time: time,
         hit_speed: timing.map(|t| t.speed),
         hit_time_override: timing.map(|t| t.time),
@@ -424,7 +411,7 @@ pub(super) fn combine_hand_passes(
             speed: spd,
             hit_speed: timing.map(|t| t.speed),
             hit_time: timing.map(|t| t.time),
-            cast_rate: spd,
+            cast_rate: combined_speed(a.cast_rate, b.cast_rate),
             crit_chance: crit,
             crit_multiplier: f64::midpoint(a.crit_multiplier, b.crit_multiplier),
             average_hit: (a.average_hit + b.average_hit) / dps_div,

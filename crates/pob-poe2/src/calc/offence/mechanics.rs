@@ -148,9 +148,9 @@ pub(super) fn skill_cooldown(
     if cd <= 0.0 {
         return None;
     }
-    let stored = level_def.and_then(|l| l.stored_uses).unwrap_or(1);
+    let stored = setup.data.get("storedUses").copied().unwrap_or(1.0);
     let extra_uses = db.sum(ModType::Base, &["AdditionalCooldownUses"], cfg);
-    let rounded = stored <= 1 && extra_uses <= 0.0;
+    let rounded = stored <= 1.0 && extra_uses <= 0.0;
     Some(Cooldown {
         value: if rounded {
             (cd * tick_rate).ceil() / tick_rate

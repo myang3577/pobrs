@@ -1,0 +1,89 @@
+//! Outputs that only skills of one skill type have.
+
+use super::{eval_skill, skill_data, spell};
+use crate::common::builders::num;
+use crate::skills::skill_base_mods::base_mod;
+use serde_json::json;
+
+#[test]
+fn curse_delay_divides_by_activation_and_rounds_up_to_a_tick() -> Result<(), String> {
+    let mods = [
+        skill_data("curseDelay", &json!(1.5)),
+        base_mod("CurseActivation", "INC", 25.0),
+        base_mod("CurseEffect", "INC", 10.0),
+    ];
+    let out = eval_skill(&spell("CurseTest", &["AppliesCurse"], &mods))?;
+    assert_eq!(num(&out, "CurseDelayBase")?, 1.5);
+    // 1.5 / 1.25 = 1.2 seconds, which rounds up to 37 ticks of 0.033 seconds.
+    assert!((num(&out, "CurseDelay")? - 1.221).abs() < 1e-9);
+    assert!((num(&out, "CurseEffectMod")? - 1.1).abs() < 1e-9);
+    Ok(())
+}
+
+#[test]
+fn mark_and_perfect_timing_have_their_modifiers() -> Result<(), String> {
+    let mods = [
+        base_mod("MarkEffect", "INC", 30.0),
+        base_mod("PerfectTimingBase", "BASE", 0.3),
+        base_mod("PerfectTiming", "INC", 50.0),
+    ];
+    let out = eval_skill(&spell("MarkTest", &["Mark", "PerfectTiming"], &mods))?;
+    assert!((num(&out, "MarkEffectMod")? - 1.3).abs() < 1e-9);
+    assert!((num(&out, "PerfectTiming")? - 0.45).abs() < 1e-9);
+    Ok(())
+}
+
+#[test]
+fn warcry_effect_scales_with_its_uptime() -> Result<(), String> {
+    let mods = [
+        skill_data("duration", &json!(4.0)),
+        base_mod("WarcryEffect", "INC", 20.0),
+    ];
+    let mut cry = spell("CryTest", &["Warcry"], &mods);
+    cry["stat_sets"][0]["base_flags"] = json!(["warcry", "duration"]);
+    cry["levels"][0]["cooldown"] = json!(8.0);
+    let out = eval_skill(&cry)?;
+    assert!((num(&out, "WarcryCastTime")? - 0.8).abs() < 1e-9);
+    let uptime = 4.0 / num(&out, "Cooldown")?;
+    assert!((num(&out, "WarcryEffectMod")? - 1.2 * uptime).abs() < 1e-9);
+    Ok(())
+}
+
+#[test]
+fn remnant_gains_scale_with_the_remnant_effect_and_round_down() -> Result<(), String> {
+    let mods = [
+        base_mod("LifeGainPerRemnant", "BASE", 15.0),
+        base_mod("BreachFlameManaLeech", "BASE", 7.0),
+        base_mod("RemnantEffect", "INC", 10.0),
+    ];
+    let out = eval_skill(&spell("RemnantTest", &["GeneratesRemnants"], &mods))?;
+    assert_eq!(num(&out, "LifeGainPerRemnant")?, 16.0);
+    assert_eq!(num(&out, "BreachFlameManaLeech")?, 7.0);
+    assert_eq!(out.number("ManaGainPerRemnant"), None);
+    Ok(())
+}
+
+#[test]
+fn hazard_that_rearms_deals_its_damage_again() -> Result<(), String> {
+    let hazard = json!({ "name": "CanCreateHazards", "mod_type": "FLAG", "value": true,
+                         "flags": 0, "keyword_flags": 0, "tags": [] });
+    let mods = [hazard, base_mod("HazardRearmChance", "BASE", 10.0)];
+    let out = eval_skill(&spell("HazardTest", &[], &mods))?;
+    assert_eq!(num(&out, "HazardRearmChance")?, 10.0);
+    assert!((num(&out, "DpsMultiplier")? - 1.1).abs() < 1e-9);
+    Ok(())
+}
+
+#[test]
+fn tertiary_area_scales_like_the_primary_area() -> Result<(), String> {
+    let mods = [
+        skill_data("radius", &json!(10.0)),
+        skill_data("radiusTertiary", &json!(20.0)),
+        base_mod("AreaOfEffect", "INC", 44.0),
+    ];
+    let out = eval_skill(&spell("AreaTest", &["Area"], &mods))?;
+    assert_eq!(num(&out, "AreaOfEffectModTertiary")?, 1.44);
+    assert_eq!(num(&out, "AreaOfEffectRadiusTertiary")?, 24.0);
+    assert_eq!(out.number("AreaOfEffectRadiusSecondary"), None);
+    Ok(())
+}
