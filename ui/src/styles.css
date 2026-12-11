@@ -22,6 +22,10 @@
   --stat-cold: #6ba8f0;
   --stat-lightning: #ebd960;
   --stat-chaos: #eb6db8;
+  --stat-evasion: #6fd98a;
+  --stat-rare: #f0e68c;
+  --stat-currency: #c9bb94;
+  --stat-custom: #7fe0b8;
   --stat-negative: #ff6b6b;
 }
 
@@ -152,56 +156,67 @@ label.check {
   color: var(--muted);
 }
 
-.stat-row dt[data-tone="life"] {
+[data-tone="life"],
+[data-tone="strength"] {
   color: var(--stat-life);
 }
 
-.stat-row dt[data-tone="mana"] {
+[data-tone="mana"],
+[data-tone="intelligence"] {
   color: var(--stat-mana);
 }
 
-.stat-row dt[data-tone="es"] {
+[data-tone="es"] {
   color: var(--stat-es);
 }
 
-.stat-row dt[data-tone="ward"] {
+[data-tone="ward"] {
   color: var(--stat-ward);
 }
 
-.stat-row dt[data-tone="spirit"] {
+[data-tone="spirit"] {
   color: var(--stat-spirit);
 }
 
-.stat-row dt[data-tone="rage"] {
+[data-tone="rage"] {
   color: var(--stat-rage);
 }
 
-.stat-row dt[data-tone="phys"] {
+[data-tone="phys"] {
   color: var(--stat-phys);
 }
 
-.stat-row dt[data-tone="fire"] {
+[data-tone="fire"] {
   color: var(--stat-fire);
 }
 
-.stat-row dt[data-tone="cold"] {
+[data-tone="cold"] {
   color: var(--stat-cold);
 }
 
-.stat-row dt[data-tone="lightning"] {
+[data-tone="lightning"] {
   color: var(--stat-lightning);
 }
 
-.stat-row dt[data-tone="chaos"] {
+[data-tone="chaos"] {
   color: var(--stat-chaos);
 }
 
-.stat-row dd[data-cap="capped"] {
-  color: var(--ok);
+[data-tone="evasion"],
+[data-tone="dexterity"] {
+  color: var(--stat-evasion);
 }
 
-.stat-row dd[data-cap="uncapped"] {
-  color: var(--warn);
+[data-tone="rare"] {
+  color: var(--stat-rare);
+}
+
+[data-tone="currency"] {
+  color: var(--stat-currency);
+}
+
+[data-tone="custom"] {
+  color: var(--stat-custom);
 }
 
 .stat-row dd[data-negative="true"] {
@@ -440,7 +455,7 @@ th button {
   cursor: pointer;
 }
 
-.persistent-buffs-title {
+.stat-group-title {
   display: inline-block;
 }
 
@@ -455,8 +470,22 @@ th button {
   padding: 0.1rem 0;
 }
 
-.stat-row dt {
+.stat-row dt:not([data-tone]) {
   color: var(--muted);
+}
+
+.stat-note {
+  color: var(--muted);
+}
+
+.stat-group dl + dl {
+  margin-top: 0.4rem;
+}
+
+.build-warnings ul {
+  margin: 0;
+  padding-left: 1rem;
+  color: var(--warn);
 }
 
 .stat-row dd {

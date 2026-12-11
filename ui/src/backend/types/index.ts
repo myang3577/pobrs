@@ -35,13 +35,14 @@ import type {
   UniqueRankingResult,
   VariantSlot,
 } from "./items";
+import type { BuildDiff, LoadoutSelection, TreeSpecDiff } from "./compare";
 import type {
-  BreakdownComponent,
   CalcsInspectView,
   CalcsSkillTarget,
   FullDpsSkillRow,
+  SidebarView,
+  StatBreakdown,
 } from "./calcs";
-import type { BuildDiff, LoadoutSelection, TreeSpecDiff } from "./compare";
 import type {
   GemColor,
   GemOption,
@@ -100,32 +101,6 @@ type StatMap = Readonly<Record<string, number | null>>;
 
 /** The kind of a stat that is not finite. The IPC names it, as JSON has no form for it. */
 type NonFiniteKind = "-inf" | "inf" | "nan";
-
-/** Kind of numeric modifier in a stat breakdown, matching Rust `ModType`. */
-type BreakdownModType = "BASE" | "FLAG" | "INC" | "LIST" | "MAX" | "MIN" | "MORE" | "OVERRIDE";
-
-/** One evaluated modifier contributor or inherent base value in a stat breakdown. */
-interface BreakdownEntry {
-  readonly mod_name: string;
-  readonly mod_type: BreakdownModType;
-  readonly value: number;
-  readonly source: string;
-  readonly primary: boolean;
-}
-
-/** Modifier contributors and calculated totals for one output stat. */
-interface StatBreakdown {
-  readonly stat_key: string;
-  readonly final_value: number;
-  readonly base_total: number;
-  readonly inc_total: number;
-  readonly more_mult: number;
-  readonly post_scaling_total: number;
-  readonly override_value: number | null;
-  readonly entries: readonly BreakdownEntry[];
-  /** Inputs and intermediate values of a composite stat formula. */
-  readonly components?: readonly BreakdownComponent[];
-}
 
 interface GemView {
   readonly name_spec: string;
@@ -247,6 +222,8 @@ interface BuildView {
   readonly strings: Readonly<Record<string, string>>;
   /** Calculated output stat keys that support modifier breakdowns for this game. */
   readonly supported_breakdown_stats: readonly string[];
+  /** Rows of the stat sidebar. */
+  readonly sidebar: SidebarView;
   /** Contributions of the skills included in Full DPS. */
   readonly full_dps_skills: readonly FullDpsSkillRow[];
   readonly skills: readonly SkillGroupView[];
@@ -532,8 +509,6 @@ interface IpcClient extends TimelessCommands, SkillCommands, TreeChoiceCommands,
 export type {
   AddGemInput,
   AppStatus,
-  BreakdownEntry,
-  BreakdownModType,
   BuildImportSummary,
   BuildSummary,
   BuildView,
@@ -555,7 +530,6 @@ export type {
   RestoreError,
   SetKind,
   SkillGroupView,
-  StatBreakdown,
   StatDelta,
   StatMap,
   UpdateGemInput,
@@ -577,10 +551,13 @@ export type {
 } from "./compare";
 export type {
   BreakdownComponent,
+  BreakdownEntry,
+  BreakdownModType,
   BreakdownUnit,
   CalcsInspectView,
   CalcsSkillTarget,
   FullDpsSkillRow,
+  StatBreakdown,
 } from "./calcs";
 export type {
   GemColor,

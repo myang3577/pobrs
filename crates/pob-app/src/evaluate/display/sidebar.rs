@@ -8,7 +8,7 @@ use pob_data_gen::display::{
 use serde::Serialize;
 
 use super::actor::Actor;
-use crate::evaluate::UnifiedCalcOutput;
+use crate::evaluate::{UnifiedCalcOutput, supported_breakdown_stats};
 
 /// The stat that starts a section of the sidebar, and the title of the section. Upstream has gaps
 /// and no titles. A gap without a title here stays a gap.
@@ -34,6 +34,17 @@ const COST_WARNINGS: &[(&str, &str)] = &[
     ("Energy Shield", "ESCostWarningList"),
     ("Unreserved life%", "LifePercentCostPercentCostWarningList"),
     ("Unreserved Mana%", "ManaPercentCostPercentCostWarningList"),
+];
+
+/// Outputs of the sidebar whose breakdown has the name of another output.
+const BREAKDOWN_ALIASES: &[(&str, &str)] = &[
+    ("PreEffectiveCritChance", "CritChance"),
+    ("EffectiveBlockChance", "BlockChance"),
+    ("EffectiveSpellBlockChance", "SpellBlockChance"),
+    ("EffectiveSpellSuppressionChance", "SpellSuppressionChance"),
+    ("LifeRegenRecovery", "LifeRegen"),
+    ("ManaRegenRecovery", "ManaRegen"),
+    ("EnergyShieldRegenRecovery", "EnergyShieldRegen"),
 ];
 
 /// Outputs that are true when a warning applies.
@@ -92,8 +103,8 @@ pub struct SidebarRow {
     pub note: Option<String>,
     /// Whether the value is bad, such as a negative resistance or a cost that is too high.
     pub negative: bool,
-    /// Breakdown of the value.
-    pub breakdown: String,
+    /// Output name of the breakdown of the value.
+    pub breakdown: Option<String>,
     /// Factor from a difference of the output to the difference that shows.
     pub scale: f64,
     /// Whether a decrease is an improvement.
@@ -195,14 +206,17 @@ fn shown_value(stat: &DisplayStat, actor: &Actor<'_>) -> Option<f64> {
 }
 
 struct ActorSidebar<'a> {
+    game: Game,
     actor: Actor<'a>,
-    /// `PoE` 1 removes the zeros at the end of a fraction.
+    /// `PoE` 1 removes the zeros at the end of a fraction, and shows one decimal place of the
+    /// skills in Full DPS.
     strip_zeros: bool,
 }
 
 impl<'a> ActorSidebar<'a> {
     fn new(game: Game, actor: Actor<'a>) -> Self {
         Self {
+            game,
             actor,
             strip_zeros: game == Game::Poe1,
         }
@@ -258,10 +272,19 @@ impl<'a> ActorSidebar<'a> {
             text: format.format(stat.scale.apply(value), self.strip_zeros),
             note: self.note(stat, value),
             negative: self.is_negative(stat, value),
-            breakdown: self.actor.key(stat.breakdown.as_ref().unwrap_or(&name)),
+            breakdown: self.breakdown(stat.breakdown.as_deref().unwrap_or(&name)),
             scale: stat.scale.factor(),
             lower_is_better: stat.lower_is_better,
         })
+    }
+
+    /// The supported breakdown of the output `name`.
+    fn breakdown(&self, name: &str) -> Option<String> {
+        let alias = BREAKDOWN_ALIASES.iter().find(|(alias, _)| *alias == name);
+        let key = self.actor.key(alias.map_or(name, |(_, stat)| stat));
+        supported_breakdown_stats(self.game)
+            .contains(&key.as_str())
+            .then_some(key)
     }
 
     fn note(&self, stat: &DisplayStat, value: f64) -> Option<String> {
@@ -297,10 +320,9 @@ impl<'a> ActorSidebar<'a> {
             .is_truthy()
             .then_some(())?;
         let value = self.actor.number(&note.label_stat)?;
-        let key = self.actor.key(&note.label_stat);
         Some(SidebarRow {
-            breakdown: key.clone(),
-            key,
+            breakdown: self.breakdown(&note.label_stat),
+            key: self.actor.key(&note.label_stat),
             label: note.label.clone(),
             color: note.color.clone(),
             text: format!("{}%", group_thousands(&value.to_string())),
@@ -313,7 +335,8 @@ impl<'a> ActorSidebar<'a> {
 
     /// The skills in Full DPS, with the strongest first.
     fn skill_rows(&self) -> Vec<SidebarRow> {
-        let Ok(format) = NumberFormat::try_from(".1f".to_owned()) else {
+        let places = usize::from(self.strip_zeros);
+        let Ok(format) = NumberFormat::try_from(format!(".{places}f")) else {
             return Vec::new();
         };
         let mut skills: Vec<_> = self.actor.calculation().full_dps_skills.iter().collect();
@@ -332,7 +355,7 @@ impl<'a> ActorSidebar<'a> {
                 text: format.format(skill.combined_dps, self.strip_zeros),
                 note: None,
                 negative: false,
-                breakdown: "FullDPS".to_owned(),
+                breakdown: self.breakdown("FullDPS"),
                 scale: 1.0,
                 lower_is_better: false,
             })

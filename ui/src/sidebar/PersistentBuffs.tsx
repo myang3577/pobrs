@@ -48,7 +48,7 @@ function PersistentBuffs({ build, onToggleGroup }: PersistentBuffsProps): JSX.El
     <section aria-label="Persistent Buffs" className="stat-group" aria-busy={busy}>
       <details open>
         <summary>
-          <h3 className="persistent-buffs-title">Persistent Buffs</h3>
+          <h3 className="stat-group-title">Persistent Buffs</h3>
         </summary>
         <ul className="sidebar-flasks">
           {groups.map((group) => (

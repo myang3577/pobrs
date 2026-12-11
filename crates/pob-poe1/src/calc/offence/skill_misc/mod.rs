@@ -16,6 +16,7 @@ pub(super) mod full_dps;
 mod minion;
 pub(super) mod mirage;
 mod pacts;
+pub(super) mod skill_state;
 
 pub(super) use pacts::apply_pacts;
 

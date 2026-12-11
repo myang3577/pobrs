@@ -1,12 +1,13 @@
 // Indexes, zero, one, and geometry or format values read clearer as literals.
 /* oxlint-disable eslint/no-magic-numbers */
 
+// The IPC types have null for an absent value.
+/* oxlint-disable unicorn/no-null */
+
 import type { Game, StatMap } from "../backend/types";
+import type { SidebarRow } from "../backend/types/calcs";
 import type { StatFormat } from "./format";
 import { formatStat } from "./format";
-
-/** A resistance counts as capped from this value, unless the build emits its own maximum. */
-const DEFAULT_RESIST_CAP = 75;
 
 /** PoB-inspired semantic color token applied to a stat row. */
 type StatTone =
@@ -172,28 +173,20 @@ function isNegativeStat(stats: StatMap, stat: StatRow): boolean {
   return stat.unreservedKey !== undefined && isNegativeNumber(stats[stat.unreservedKey]);
 }
 
-/** Whether a resistance reaches its cap. Other rows have no state. */
-function capState(stats: StatMap, stat: StatRow): "capped" | "uncapped" | undefined {
-  if (stat.resist !== true) {
-    return undefined;
-  }
-  const value = stats[stat.key];
-  const cap = stats[`${stat.key}Max`] ?? DEFAULT_RESIST_CAP;
-  if (typeof value === "number" && value >= cap) {
-    return "capped";
-  }
-  return "uncapped";
+/** A row of a calcs card as a row of a stat list. */
+function sidebarRow(stats: StatMap, stat: StatRow): SidebarRow {
+  return {
+    breakdown: stat.key,
+    color: stat.tone?.toUpperCase() ?? null,
+    key: resolvedKey(stats, stat),
+    label: rowLabel(stats, stat),
+    lower_is_better: false,
+    negative: isNegativeStat(stats, stat),
+    note: null,
+    scale: 1,
+    text: statText(stats, stat),
+  };
 }
 
-export {
-  capState,
-  isNegativeStat,
-  resist,
-  resolvedKey,
-  row,
-  rowLabel,
-  statText,
-  statTooltip,
-  visibleRows,
-};
+export { sidebarRow, resist, row, statText, statTooltip, visibleRows };
 export type { StatRow, StatTone };

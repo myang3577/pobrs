@@ -19,10 +19,10 @@ import {
 import { calcRows, changedRows } from "../../tabs/calcs/calc-rows";
 import { describe, expect, it } from "vitest";
 import { fireEvent, screen, within } from "@testing-library/react";
+import { plainStat, statDelta } from "../../stats/stat-delta";
 import type { BuildView } from "../../backend/types";
 import { createMockClient } from "../../backend/mock-backend";
 import { snapshotStats } from "../../state/use-baseline-comparison";
-import { statDelta } from "../../stats/stat-delta";
 
 async function openLoadedBuild(): Promise<void> {
   await renderApp();
@@ -78,7 +78,7 @@ describe("baseline comparison", () => {
     click("Pin Baseline");
     await raiseLifeWithOakBandit();
 
-    expect(sidebarDelta("Life")).toBe("+40 (+1%)");
+    expect(sidebarDelta("Total Life")).toBe("+40 (+1%)");
     const lifeBadge = sidebar().querySelector<HTMLElement>('[data-stat="Life"] .stat-delta');
     expect(lifeBadge?.dataset["direction"]).toBe("positive");
     expect(sidebarDelta("Armour")).toBeUndefined();
@@ -113,7 +113,7 @@ describe("baseline comparison", () => {
 
     click("Re-pin");
 
-    expect(sidebarDelta("Life")).toBeUndefined();
+    expect(sidebarDelta("Total Life")).toBeUndefined();
     expect(sidebar().querySelector(".stat-delta")).toBeNull();
   });
 
@@ -158,7 +158,7 @@ describe("baseline comparison", () => {
 
     expect(pinned["TotalEHP"]).toBe(Number.POSITIVE_INFINITY);
     const expected = { direction: "neutral", text: "∞ → 50,000" };
-    expect(statDelta({ TotalEHP: 50_000 }, pinned, "TotalEHP")).toStrictEqual(expected);
+    expect(statDelta({ TotalEHP: 50_000 }, pinned, plainStat("TotalEHP"))).toStrictEqual(expected);
 
     const after = {
       ...build,

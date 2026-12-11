@@ -64,15 +64,15 @@ async function openMasteryPanel(): Promise<{
 describe("passive tree mastery effect selector", () => {
   it("selects and switches mastery effects with live stat updates", async () => {
     const { client, panel } = await openMasteryPanel();
-    await waitForStat("Life", "4,220");
+    await waitForStat("Total Life", "4,220");
 
     fireEvent.click(within(panel).getByRole("button", { name: "+50 to maximum Life" }));
-    await waitForStat("Life", "4,270");
+    await waitForStat("Total Life", "4,270");
     const withLife = await currentBuild(client);
     expect(withLife.mastery_effects["9"]).toBe(901);
 
     fireEvent.click(within(panel).getByRole("button", { name: "+30 to Strength" }));
-    await waitForStat("Life", "4,220");
+    await waitForStat("Total Life", "4,220");
     await waitForStat("Strength", "250");
     const withStr = await currentBuild(client);
     expect(withStr.mastery_effects["9"]).toBe(902);
@@ -117,7 +117,7 @@ describe("passive tree mastery effect selector", () => {
       expect(screen.queryByRole("complementary", { name: PANEL_NAME })).toBeNull();
     });
     fireEvent.click(screen.getByRole("button", { name: "Redo" }));
-    await waitForStat("Life", "4,220");
+    await waitForStat("Total Life", "4,220");
     expect(screen.queryByRole("complementary", { name: PANEL_NAME })).toBeNull();
 
     // Open again, then import a build allocating mastery 9: buildGeneration closes it.

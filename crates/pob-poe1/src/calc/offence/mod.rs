@@ -26,6 +26,7 @@ pub(super) use self::dot::DOT_DPS_CAP;
 use self::hit::breakdown::{SkillStage, capture_skill};
 use self::hit::hit_pass::{SERVER_TICK_RATE, hit_pass, speed};
 use self::skill::{MainSkill, SkillActor};
+use self::skill_misc::skill_state::{self, CalculatedSkill};
 pub(in crate::calc) use self::skill_misc::{active_brands, totems_summoned};
 use super::modlib;
 use super::output::Poe1CalcOutput;
@@ -237,6 +238,7 @@ fn calculate_skill_with(
 ) {
     record_gem(skill, out);
     if !skill.enabled {
+        out.skill = skill_state::disabled();
         return (0.0, AilmentSummary::default(), None);
     }
     // Mirror upstream `skillModList = new("ModList", baseSkillModList)` (`CalcPerform.lua:1320`)
@@ -384,6 +386,14 @@ fn finish_skill_ailments(
             );
         }
     }
+    let calculated = CalculatedSkill {
+        env,
+        skill,
+        db,
+        cfg,
+        both_weapons: dual_wield,
+    };
+    out.skill = calculated.state(out);
     summary
 }
 

@@ -34,10 +34,11 @@ import {
   parseStringArray,
   parseStringMap,
 } from "./primitives";
-import { parseFullDpsSkillRows, parseNonFiniteStats } from "./breakdown";
+import { parseFullDpsSkillRows, parseNonFiniteStats } from "./calcs/breakdown";
 import { parseTreeChoices, parseTreeFields } from "./tree";
 import { parseAllocationCounts } from "./tree/allocation-counts";
 import { parseItemView } from "./items";
+import { parseSidebarView } from "./calcs/sidebar";
 
 function parseGameInfo(value: unknown, command: string, field: string): GameInfo {
   const obj = expectRecord(value, command, field);
@@ -247,6 +248,7 @@ function parseBuildView(value: unknown, command: string): BuildView {
     notes: expectString(obj, "notes", command),
     pantheon_major: expectNullableString(obj, "pantheon_major", command),
     pantheon_minor: expectNullableString(obj, "pantheon_minor", command),
+    sidebar: parseSidebarView(obj["sidebar"], command),
     skill_sets: parseSetSummaries(obj, "skill_sets", command),
     skills: expectArray(obj, "skills", command).map((entry, idx) =>
       parseSkillGroupView(entry, command, idx),
@@ -286,5 +288,5 @@ export {
   parseOptionalBuildView,
 };
 export { parseOptionalPath, parseSavedBuildNames } from "./primitives";
-export { parseCalcsInspectView, parseOptionalStatBreakdown } from "./breakdown";
+export { parseCalcsInspectView, parseOptionalStatBreakdown } from "./calcs/breakdown";
 export { parseItemDiffPreview, parseNodeDiffPreview, parseOptionalTreeGraphView } from "./tree";

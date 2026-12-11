@@ -16,7 +16,7 @@ use super::super::{
     average_flags, build_enemy, costs, hands, is_dual_wield, is_trap_or_mine, outputs,
     prepare_skill_setup, skill_cfg, unarmed_weapon,
 };
-use super::{breakdown, leech};
+use super::{breakdown, leech, skill_state};
 use crate::calc::items::Weapon;
 use crate::calc::output::CalcOutput;
 use crate::calc::setup::Env;
@@ -177,7 +177,14 @@ fn evaluate_passes(
         cull_mult,
         cull_percent,
     };
-    calculate_ailments_and_dots(&dot_inputs, out, breakdown.map(|(_, b)| b))
+    let summary =
+        calculate_ailments_and_dots(&dot_inputs, out.as_deref_mut(), breakdown.map(|(_, b)| b));
+    if let Some(o) = out {
+        let state =
+            skill_state::skill_state(ctx, &passes, (is_attack, shield_attack, show_average), o);
+        o.skill = state;
+    }
+    summary
 }
 
 fn record_unusable_skill(
@@ -185,6 +192,7 @@ fn record_unusable_skill(
     breakdown: Option<(&BuildDocument, &mut StatBreakdown)>,
 ) {
     if let Some(o) = out {
+        o.skill = skill_state::disabled();
         o.set("CombinedDPS", 0.0);
     }
     if let Some((_, b)) = breakdown.filter(|(_, b)| b.stat_key == "CombinedDPS") {

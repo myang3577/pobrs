@@ -3,9 +3,9 @@
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { parseCalcsInspectView, parseOptionalStatBreakdown } from "./breakdown";
-import { createIpcClient } from "../ipc";
-import { demoBuild } from "../mock-demo";
-import { parseBuildView } from "./build-view";
+import { createIpcClient } from "../../ipc";
+import { demoBuild } from "../../mock-demo";
+import { parseBuildView } from "../build-view";
 
 const BREAKDOWN = {
   base_total: 0,

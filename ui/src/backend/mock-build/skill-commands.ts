@@ -34,7 +34,7 @@ import {
 } from "../mock-edits";
 import { buildForTarget, mockInspectCalcs } from "./skills";
 import { mockActiveSkills, updateGroup } from "./skill-groups";
-import { demoStatBreakdown } from "./breakdown";
+import { demoStatBreakdown } from "./stats/breakdown";
 import { findMockGem } from "./gems";
 
 function requireGroupIndex(build: BuildView, groupIndex: number): void {

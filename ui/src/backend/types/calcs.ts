@@ -1,4 +1,4 @@
-// Stat formula components, Full DPS rows, and Calcs skill inspection payloads.
+// Sidebar rows, stat formula components, Full DPS rows, and Calcs skill inspection payloads.
 
 import type { NonFiniteKind, StatMap } from "./index";
 
@@ -51,10 +51,78 @@ interface CalcsInspectView {
   readonly warnings: readonly string[];
 }
 
+/** Kind of numeric modifier in a stat breakdown, matching Rust `ModType`. */
+type BreakdownModType = "BASE" | "FLAG" | "INC" | "LIST" | "MAX" | "MIN" | "MORE" | "OVERRIDE";
+
+/** One evaluated modifier contributor or inherent base value in a stat breakdown. */
+interface BreakdownEntry {
+  readonly mod_name: string;
+  readonly mod_type: BreakdownModType;
+  readonly value: number;
+  readonly source: string;
+  readonly primary: boolean;
+}
+
+/** Modifier contributors and calculated totals for one output stat. */
+interface StatBreakdown {
+  readonly stat_key: string;
+  readonly final_value: number;
+  readonly base_total: number;
+  readonly inc_total: number;
+  readonly more_mult: number;
+  readonly post_scaling_total: number;
+  readonly override_value: number | null;
+  readonly entries: readonly BreakdownEntry[];
+  /** Inputs and intermediate values of a composite stat formula. */
+  readonly components?: readonly BreakdownComponent[];
+}
+
+/** A row of the sidebar. */
+interface SidebarRow {
+  /** Output name, for example `Life` or `Minion.Life`. */
+  readonly key: string;
+  readonly label: string;
+  /** Upstream color name of the label, for example `FIRE`. */
+  readonly color: string | null;
+  /** Formatted value. */
+  readonly text: string;
+  /** Text in parentheses after the value. */
+  readonly note: string | null;
+  /** Whether the value is bad, for example a negative resistance. */
+  readonly negative: boolean;
+  /** Stat whose breakdown explains the value. */
+  readonly breakdown: string | null;
+  /** Factor from a difference of the stat to the difference that shows. */
+  readonly scale: number;
+  readonly lower_is_better: boolean;
+}
+
+interface SidebarSection {
+  readonly title: string;
+  /** Rows in blocks, with a gap between two blocks. */
+  readonly blocks: readonly (readonly SidebarRow[])[];
+}
+
+interface SidebarView {
+  /** Sections of the minion of the main skill. Empty without a minion. */
+  readonly minion: readonly SidebarSection[];
+  readonly player: readonly SidebarSection[];
+  /** Whether the main skill cannot be used. */
+  readonly skill_disabled: boolean;
+  /** Problems of the build. */
+  readonly warnings: readonly string[];
+}
+
 export type {
   BreakdownComponent,
+  BreakdownEntry,
+  BreakdownModType,
   BreakdownUnit,
   CalcsInspectView,
   CalcsSkillTarget,
   FullDpsSkillRow,
+  SidebarRow,
+  SidebarSection,
+  SidebarView,
+  StatBreakdown,
 };

@@ -157,13 +157,6 @@ function statValues(scope: HTMLElement): Record<string, string> {
   );
 }
 
-/** Cap state of a resistance row (`capped` or `uncapped`). */
-function capState(scope: HTMLElement, label: string): string | undefined {
-  const rows = [...scope.querySelectorAll<HTMLElement>(".stat-row")];
-  const found = rows.find((entry) => entry.querySelector("dt")?.textContent === label);
-  return found?.querySelector<HTMLElement>("dd")?.dataset["cap"];
-}
-
 /** Names in the All Calculated Stats table of the Calcs tab. */
 function inspectorStatNames(): string[] {
   const region = screen.getByRole("region", { name: "All Calculated Stats" });
@@ -225,7 +218,6 @@ export {
   CalcsTabHarness,
   POE1_XML,
   POE2_XML,
-  capState,
   createDeferred,
   currentBuild,
   currentNotes,

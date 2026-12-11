@@ -4,8 +4,9 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use pob_app::{
-    AllocationCounts, AppError, FullDpsSkillRow, GameBundle, PassiveTreeAnnotations,
-    UnifiedCalcOutput, active_spec, passive_tree_annotations, supported_breakdown_stats,
+    AllocationCounts, AppError, FullDpsSkillRow, GameBundle, PassiveTreeAnnotations, SidebarView,
+    UnifiedCalcOutput, active_spec, passive_tree_annotations, sidebar_view,
+    supported_breakdown_stats,
 };
 use pob_core::Game;
 use pob_core::build_xml::{BuildDocument, TreeSpec};
@@ -84,6 +85,8 @@ pub struct BuildView {
     pub supported_breakdown_stats: Vec<String>,
     /// Contributions of the skills included in Full DPS.
     pub full_dps_skills: Vec<FullDpsSkillRow>,
+    /// Rows of the stat sidebar. Empty when the build was not calculated.
+    pub sidebar: SidebarView,
     /// Skill groups.
     pub skills: Vec<SkillGroupView>,
     /// Equipped items of the active item set.
@@ -224,6 +227,10 @@ pub(crate) fn build_view(
 ) -> Result<BuildView, AppError> {
     let evaluated = output.is_some();
     let data = bundle.map(|bundle| &bundle.data);
+    let sidebar = match (&output, bundle) {
+        (Some(output), Some(bundle)) => sidebar_view(&bundle.display, output),
+        _ => SidebarView::default(),
+    };
     let item_metas = item_cache.item_metas(doc, bundle);
     let (stats, non_finite_stats, flags, strings, warnings, group_spirit, full_dps_skills) = output
         .map_or_else(Default::default, |out| {
@@ -273,6 +280,7 @@ pub(crate) fn build_view(
             .map(|&stat| stat.to_owned())
             .collect(),
         full_dps_skills,
+        sidebar,
         skills: skills_view(doc, data, group_spirit.as_deref()),
         items: items_view(doc, &item_metas),
         all_items: all_items(doc, &item_metas),

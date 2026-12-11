@@ -24,6 +24,7 @@ import { fullDpsTotal, mainSkillName, mockFullDpsSkills } from "./mock-build/ski
 import { jewelRadiusHighlights, syncJewelSockets } from "./mock-build/jewels";
 import { countAllocation } from "../tree/toolbar/allocation-counts";
 import { mockTimelessAnnotations } from "./mock-build/sets/timeless";
+import { withSidebar } from "./mock-build/stats";
 
 const DEMO_ALLOCATED_COUNT = 4;
 const DEMO_LEVEL = 90;
@@ -133,6 +134,14 @@ function spiritStatsOf(game: BuildView["game"], baseStats: StatMap, spirit: numb
   };
 }
 
+/** Life of the allocated nodes and the level above those of the demo build. */
+function demoLife(build: BuildView): number {
+  return (
+    (build.allocated_nodes.length - DEMO_ALLOCATED_COUNT) * LIFE_PER_NODE +
+    (build.level - DEMO_LEVEL) * LIFE_PER_LEVEL
+  );
+}
+
 /** Recalculates demo stats from passive nodes, level, bandit, items, and skills. */
 function recalculate(source: BuildView, baseStats: StatMap, tree?: TreeGraphView): BuildView {
   const build = syncJewelSockets(source, tree);
@@ -143,14 +152,9 @@ function recalculate(source: BuildView, baseStats: StatMap, tree?: TreeGraphView
   const mods = extraModBonuses(build, tree);
   const bandit = banditBonuses(build.bandit);
   const dps = (baseStats["TotalDPS"] ?? 0) * mainSkillMultiplier(build);
-  const life =
-    (baseStats["Life"] ?? 0) +
-    (build.allocated_nodes.length - DEMO_ALLOCATED_COUNT) * LIFE_PER_NODE +
-    (build.level - DEMO_LEVEL) * LIFE_PER_LEVEL +
-    mods.life +
-    bandit.life;
+  const life = (baseStats["Life"] ?? 0) + demoLife(build) + mods.life + bandit.life;
   const fullDpsSkills = mockFullDpsSkills(build, dps);
-  return {
+  return withSidebar({
     ...build,
     allocation_counts: counts,
     full_dps_skills: fullDpsSkills,
@@ -176,7 +180,7 @@ function recalculate(source: BuildView, baseStats: StatMap, tree?: TreeGraphView
       jewel_radii: jewelRadiusHighlights(build, tree),
       timeless_nodes: mockTimelessAnnotations(build, tree),
     },
-  };
+  });
 }
 
 function requireMasteryNode(tree: TreeGraphView, nodeId: number): TreeNodeView {

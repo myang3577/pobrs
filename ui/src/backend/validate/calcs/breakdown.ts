@@ -9,7 +9,7 @@ import type {
   FullDpsSkillRow,
   NonFiniteKind,
   StatBreakdown,
-} from "../types";
+} from "../../types";
 import {
   expectArray,
   expectBoolean,
@@ -23,7 +23,7 @@ import {
   parseStatMap,
   parseStringArray,
   parseStringMap,
-} from "./primitives";
+} from "../primitives";
 
 const BREAKDOWN_MOD_TYPES: ReadonlySet<unknown> = new Set([
   "BASE",
