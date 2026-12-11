@@ -20,7 +20,7 @@ fn minion(name: &str, damage: f64, skills: &[&str]) -> Value {
 }
 
 /// A skill that summons one of two minions, and a skill that raises spectres.
-fn minion_data() -> Value {
+pub(crate) fn minion_data() -> Value {
     let attack = |id: &str| skill_def(id, Some(1.0), &["Attack"], &["attack", "hit"], &json!([]));
     let mut summon = skill_def(
         "SummonTest",

@@ -10,7 +10,7 @@ use super::super::super::skill::player::Player;
 use super::super::super::timing::tick_round;
 use super::super::super::timing::triggers::sources::{Candidate, is_same_skill};
 use super::super::super::timing::triggers::{own_cooldown, rotation};
-use super::super::super::{SkillResult, SkillUse, calculate_skill_with};
+use super::super::super::{SkillDetails, SkillResult, SkillUse, calculate_skill_with};
 use crate::calc::modlib::{modifier, skill_data};
 use crate::calc::output::Poe1CalcOutput;
 use crate::calc::setup::Env;
@@ -49,6 +49,7 @@ pub(in super::super::super) fn use_skill(
     skill: &MainSkill<'_>,
     waiting: u32,
     out: &mut Poe1CalcOutput,
+    details: SkillDetails<'_, '_>,
 ) -> Option<SkillResult> {
     let reflection = skill.skill.name == REFLECTION;
     let waiting = waiting + 1;
@@ -89,7 +90,9 @@ pub(in super::super::super) fn use_skill(
         mirage: true,
         waiting,
     };
-    Some(calculate_skill_with(env, player, &copy, usage, out, None))
+    Some(calculate_skill_with(
+        env, player, &copy, usage, out, details,
+    ))
 }
 
 fn damage(db: &dyn ModStore, cfg: &EvalConfig, name: &str, source: &str) -> Mod {

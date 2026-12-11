@@ -43,7 +43,7 @@ mod calc {
         mod tree_annotations;
     }
     mod offence {
-        mod calc_mode;
+        mod calcs_tab;
         mod config;
         mod costs {
             mod leech;

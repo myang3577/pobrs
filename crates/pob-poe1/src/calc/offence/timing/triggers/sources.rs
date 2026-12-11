@@ -5,7 +5,7 @@ use std::rc::Rc;
 use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModFlags, ModStore, ModValue};
 
 use super::super::super::skill::MainSkill;
-use super::super::super::{SkillUse, calculate_skill_with, seed_offence_pools};
+use super::super::super::{SkillDetails, SkillUse, calculate_skill_with, seed_offence_pools};
 use super::TriggerContext;
 use super::rotation::Package;
 use crate::calc::modlib::{skill_data_flag, skill_data_num};
@@ -161,7 +161,14 @@ impl<'e, 'p> TriggerContext<'e, 'p> {
             waiting: self.waiting + 1,
             ..SkillUse::default()
         };
-        calculate_skill_with(self.env, self.player, skill, usage, &mut out, None);
+        calculate_skill_with(
+            self.env,
+            self.player,
+            skill,
+            usage,
+            &mut out,
+            SkillDetails::default(),
+        );
         out
     }
 

@@ -64,6 +64,7 @@ impl<'a> Calculation<'a> {
         let request = CalcRequest {
             mode: target.mode,
             queries: &queries,
+            queries_minion: target.show_minion,
             ..CalcRequest::default()
         };
         let (output, mods) = evaluate_request(doc, bundle, &request)?;

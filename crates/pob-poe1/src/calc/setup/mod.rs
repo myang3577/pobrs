@@ -278,11 +278,12 @@ fn set_enemy_condition(db: &mut ModDB<'_>, enemy_db: &mut ModDB<'_>, condition: 
 
 fn apply_config(db: &mut ModDB<'_>, enemy_db: &mut ModDB<'_>, config: &Config) {
     // Boss configurations count as unique enemies (`ConfigOptions.lua:2151,2185,2218`).
+    let effective = enemy_db.get_condition("Effective", &EvalConfig::default());
     let boss = config.text("enemyIsBoss").unwrap_or("Pinnacle");
-    if matches!(boss, "Boss" | "Pinnacle" | "Uber") {
+    if effective && matches!(boss, "Boss" | "Pinnacle" | "Uber") {
         set_enemy_condition(db, enemy_db, "RareOrUnique");
     }
-    if matches!(boss, "Pinnacle" | "Uber") {
+    if effective && matches!(boss, "Pinnacle" | "Uber") {
         set_enemy_condition(db, enemy_db, "PinnacleBoss");
     }
     // A rare or unique target satisfies `while a Rare or Unique Enemy is Nearby` as well.

@@ -6,6 +6,7 @@ use super::config::EvalConfig;
 use super::flags::{KeywordFlags, ModFlags};
 use super::store::ModStore;
 use super::types::ModType;
+use crate::CalcRequest;
 use crate::breakdown::{BreakdownEntry, StatBreakdown};
 
 /// Types of modifiers in a query without a type.
@@ -50,12 +51,75 @@ pub struct ModQueryResult {
 pub struct ModQueryContext<'a> {
     /// Modifiers of the actor.
     pub actor: &'a dyn ModStore,
-    /// Modifiers of the skill and the actor.
-    pub skill: &'a dyn ModStore,
     /// Modifiers of the enemy.
     pub enemy: &'a dyn ModStore,
-    /// Contexts of the skill by name. A name without a context uses `skill`.
-    pub configs: BTreeMap<&'static str, EvalConfig>,
+    /// Contexts of the skill by name. A name without a context uses `skill`. Without `skill`, it
+    /// reads the modifiers of the actor.
+    pub skill: BTreeMap<&'static str, SkillContext<'a>>,
+}
+
+/// Modifiers of a skill and its actor, such as those of the attacks with one hand.
+#[derive(Debug, Clone)]
+pub struct SkillContext<'a> {
+    /// Modifiers.
+    pub store: &'a dyn ModStore,
+    /// Context of the query.
+    pub cfg: EvalConfig,
+}
+
+/// The queries of a calculation, and their results.
+#[derive(Debug)]
+pub struct ModQueries<'a> {
+    queries: &'a [&'a ModQuery],
+    /// Whether the queries read the minion of the main skill in place of the player.
+    of_minion: bool,
+    results: Option<Vec<ModQueryResult>>,
+}
+
+impl<'a> ModQueries<'a> {
+    /// The queries of `request`, without results.
+    #[must_use]
+    pub const fn new(request: &CalcRequest<'a>) -> Self {
+        Self {
+            queries: request.queries,
+            of_minion: request.queries_minion,
+            results: None,
+        }
+    }
+
+    /// Gives the queries to the actor that they read: the player, then the minion.
+    pub const fn split(&mut self, has_minion: bool) -> (Option<&mut Self>, Option<&mut Self>) {
+        if self.queries.is_empty() {
+            (None, None)
+        } else if self.of_minion && has_minion {
+            (None, Some(self))
+        } else {
+            (Some(self), None)
+        }
+    }
+
+    /// Reads the modifiers of an actor and its skill.
+    pub fn run(&mut self, context: &ModQueryContext<'_>) {
+        self.results = Some(context.run_all(self.queries));
+    }
+
+    /// Reads the modifiers of an actor whose skill was not calculated.
+    pub fn run_without_skill(&mut self, actor: &dyn ModStore, enemy: &dyn ModStore) {
+        if self.results.is_none() {
+            let skill = BTreeMap::new();
+            self.run(&ModQueryContext {
+                actor,
+                enemy,
+                skill,
+            });
+        }
+    }
+
+    /// The results, in the order of the queries.
+    #[must_use]
+    pub fn finish(self) -> Vec<ModQueryResult> {
+        self.results.unwrap_or_default()
+    }
 }
 
 /// Contexts of damage over time, and the keyword of the type of the damage.
@@ -67,6 +131,17 @@ const DOT_CONTEXTS: [(&str, KeywordFlags); 6] = [
     ("dotFire", KeywordFlags::FIRE_DOT),
     ("dotChaos", KeywordFlags::CHAOS_DOT),
 ];
+
+/// The context of a skill without the hand that attacks (`skillCfg`). `hand` is the context of the
+/// attacks with one hand.
+#[must_use]
+pub fn skill_context(hand: &EvalConfig) -> EvalConfig {
+    let mut cfg = hand.clone();
+    for condition in ["MainHandAttack", "OffHandAttack"] {
+        cfg.conditions.remove(condition);
+    }
+    cfg
+}
 
 /// The contexts of the damage over time of a skill (`dotCfg`). `kept` are the flags of the skill
 /// that its damage over time has too.
@@ -86,40 +161,24 @@ pub fn dot_contexts(skill: &EvalConfig, kept: ModFlags) -> BTreeMap<&'static str
         .collect()
 }
 
-impl<'a> ModQueryContext<'a> {
-    /// The modifiers of an actor without a skill.
-    #[must_use]
-    pub const fn without_skill(actor: &'a dyn ModStore, enemy: &'a dyn ModStore) -> Self {
-        Self {
-            actor,
-            skill: actor,
-            enemy,
-            configs: BTreeMap::new(),
-        }
-    }
-
+impl ModQueryContext<'_> {
     /// Reads the modifiers of each query.
-    #[must_use]
-    pub fn run_all(&self, queries: &[&ModQuery]) -> Vec<ModQueryResult> {
+    fn run_all(&self, queries: &[&ModQuery]) -> Vec<ModQueryResult> {
         queries.iter().map(|query| self.run(query)).collect()
     }
 
     /// Reads the modifiers of `query`.
-    #[must_use]
-    pub fn run(&self, query: &ModQuery) -> ModQueryResult {
-        let store = if query.enemy {
-            self.enemy
-        } else if query.cfg.is_some() {
-            self.skill
-        } else {
-            self.actor
-        };
-        let mut cfg = query
+    fn run(&self, query: &ModQuery) -> ModQueryResult {
+        let skill = query
             .cfg
             .as_deref()
-            .and_then(|name| self.configs.get(name).or_else(|| self.configs.get("skill")))
-            .cloned()
-            .unwrap_or_default();
+            .and_then(|name| self.skill.get(name).or_else(|| self.skill.get("skill")));
+        let store = if query.enemy {
+            self.enemy
+        } else {
+            skill.map_or(self.actor, |context| context.store)
+        };
+        let mut cfg = skill.map_or_default(|context| context.cfg.clone());
         cfg.source.clone_from(&query.source);
         if query.actor.is_some() {
             cfg.actor.clone_from(&query.actor);
@@ -176,6 +235,8 @@ mod tests {
         actor.add_mod(Mod::number("Life", ModType::Inc, 20.0).with_source("Item:2:Belt"));
         let mut skill = ModDB::with_parent(&actor);
         skill.add_mod(Mod::number("Speed", ModType::More, 50.0).with_flags(ModFlags::ATTACK));
+        let mut off_hand = ModDB::with_parent(&actor);
+        off_hand.add_mod(Mod::number("Speed", ModType::More, 20.0).with_flags(ModFlags::ATTACK));
         let mut enemy = ModDB::new();
         enemy.add_mod(Mod::number("Life", ModType::Base, 5.0));
         let attack = EvalConfig {
@@ -184,9 +245,23 @@ mod tests {
         };
         let context = ModQueryContext {
             actor: &actor,
-            skill: &skill,
             enemy: &enemy,
-            configs: BTreeMap::from([("skill", attack)]),
+            skill: BTreeMap::from([
+                (
+                    "skill",
+                    SkillContext {
+                        store: &skill,
+                        cfg: attack.clone(),
+                    },
+                ),
+                (
+                    "weapon2",
+                    SkillContext {
+                        store: &off_hand,
+                        cfg: attack,
+                    },
+                ),
+            ]),
         };
         let life = query(&["Life"], Some(ModType::Inc));
         assert_eq!(context.run(&life).total, 30.0);
@@ -200,6 +275,11 @@ mod tests {
             ..query(&["Speed"], Some(ModType::More))
         };
         assert_eq!(context.run(&hand).total, 1.5);
+        let off_hand = ModQuery {
+            cfg: Some("weapon2".to_owned()),
+            ..hand
+        };
+        assert_eq!(context.run(&off_hand).total, 1.2);
         let all = ModQuery {
             enemy: true,
             ..query(&["Life"], None)

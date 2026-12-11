@@ -2,6 +2,7 @@
 
 mod active_skills;
 mod breakdown;
+mod calcs_tab;
 #[path = "../common/mod.rs"]
 mod common;
 mod config_and_wordings;

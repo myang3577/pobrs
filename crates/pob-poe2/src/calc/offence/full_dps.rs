@@ -256,6 +256,7 @@ impl GroupEvaluation<'_> {
             ctx.constants,
             false,
             &mut out,
+            None,
         );
         // Upstream adds minion `TotalDot` with `dotScale = 1`.
         summary.dot_can_stack = false;

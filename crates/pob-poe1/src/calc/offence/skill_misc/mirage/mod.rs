@@ -13,7 +13,7 @@ use super::super::ailments::AilmentSummary;
 use super::super::dot::DOT_DPS_CAP;
 use super::super::skill::MainSkill;
 use super::super::skill::player::Player;
-use super::super::{SkillUse, calculate_skill_with, seed_offence_pools};
+use super::super::{SkillDetails, SkillUse, calculate_skill_with, seed_offence_pools};
 use super::enabled_skills_where;
 use crate::calc::modlib::skill_data_flag;
 use crate::calc::output::Poe1CalcOutput;
@@ -105,8 +105,14 @@ pub(in super::super) fn calculate(
         mirage: true,
         ..SkillUse::default()
     };
-    let (total_dps, summary, _) =
-        calculate_skill_with(env, player, &copy, usage, &mut mirage_out, None);
+    let (total_dps, summary, _) = calculate_skill_with(
+        env,
+        player,
+        &copy,
+        usage,
+        &mut mirage_out,
+        SkillDetails::default(),
+    );
     Some(MirageSummary {
         count: mirages.count,
         total_dps,

@@ -55,10 +55,10 @@ pub(super) fn apply_consumable_buffs(env: &mut Env) {
     env.loot_rarity_inc = env
         .db
         .sum(ModType::Inc, &["LootRarity"], &EvalConfig::default());
+    mageblood::apply_mageblood(env);
     if !env.mode.combat() {
         return;
     }
-    mageblood::apply_mageblood(env);
     flasks::apply_active_flasks_buffs(env);
     flasks::apply_active_charms(env);
 }

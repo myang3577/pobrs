@@ -5,7 +5,7 @@ use pob_core::mod_db::{EvalConfig, Mod, ModStore, ModType, ModValue};
 use super::super::super::skill::MainSkill;
 use super::super::super::skill::player::Player;
 use super::super::super::timing::calc_cooldown;
-use super::super::super::{SkillUse, calculate_skill_with, seed_offence_pools};
+use super::super::super::{SkillDetails, SkillUse, calculate_skill_with, seed_offence_pools};
 use super::super::enabled_skills_where;
 use crate::calc::modlib::skill_data;
 use crate::calc::output::Poe1CalcOutput;
@@ -91,7 +91,7 @@ fn attack_time(
         mirage: true,
         ..SkillUse::default()
     };
-    calculate_skill_with(env, player, skill, usage, &mut out, None);
+    calculate_skill_with(env, player, skill, usage, &mut out, SkillDetails::default());
     let hit_time = out.stats.get("HitTime").copied();
     hit_time.unwrap_or_else(|| out.stat("Time"))
 }

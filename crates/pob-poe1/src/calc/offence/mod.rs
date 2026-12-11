@@ -10,7 +10,7 @@ mod crit;
 mod cull;
 mod damage;
 mod dot;
-pub(super) mod hit;
+mod hit;
 mod leech;
 mod mitigation;
 pub(super) mod skill;
@@ -18,7 +18,8 @@ mod skill_funcs;
 mod skill_misc;
 mod timing;
 
-use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModType};
+use pob_core::breakdown::StatBreakdown;
+use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModQueries, ModStore, ModType};
 
 use self::ailments::AilmentSummary;
 pub(super) use self::ailments::dot_cfg_for;
@@ -102,6 +103,14 @@ type SkillResult = (
     Option<skill_misc::mirage::MirageSummary>,
 );
 
+/// What the calculation of a skill gives besides its outputs.
+#[derive(Default)]
+struct SkillDetails<'d, 'q> {
+    breakdown: Option<&'d mut StatBreakdown>,
+    /// Queries of the modifiers of the skill.
+    queries: Option<&'d mut ModQueries<'q>>,
+}
+
 /// How another calculation uses a skill.
 #[derive(Clone, Copy, Default)]
 struct SkillUse<'m> {
@@ -118,7 +127,8 @@ fn calculate_skill(
     skill: &MainSkill<'_>,
     out: &mut Poe1CalcOutput,
 ) -> SkillResult {
-    calculate_skill_with(env, player, skill, SkillUse::default(), out, None)
+    let details = SkillDetails::default();
+    calculate_skill_with(env, player, skill, SkillUse::default(), out, details)
 }
 
 /// The store that offence adds dynamic modifiers to. Minion skills keep one store, since
@@ -168,15 +178,15 @@ fn calculate_skill_with(
     skill: &MainSkill<'_>,
     usage: SkillUse<'_>,
     out: &mut Poe1CalcOutput,
-    breakdown: Option<&mut pob_core::breakdown::StatBreakdown>,
+    details: SkillDetails<'_, '_>,
 ) -> SkillResult {
     if !usage.mirage && skill_misc::mirage::is_mirage_skill(skill) {
-        let dps = skill_misc::mirage::use_skill(env, player, skill, usage.waiting, out);
+        let dps = skill_misc::mirage::use_skill(env, player, skill, usage.waiting, out, details);
         return dps.unwrap_or_default();
     }
     record_gem(skill, out);
     if skill.enabled {
-        calculate_enabled_skill(env, player, skill, usage, out, breakdown)
+        calculate_enabled_skill(env, player, skill, usage, out, details)
     } else {
         out.skill = skill_state::disabled();
         SkillResult::default()
@@ -189,7 +199,10 @@ fn calculate_enabled_skill(
     skill: &MainSkill<'_>,
     usage: SkillUse<'_>,
     out: &mut Poe1CalcOutput,
-    mut breakdown: Option<&mut pob_core::breakdown::StatBreakdown>,
+    SkillDetails {
+        mut breakdown,
+        queries,
+    }: SkillDetails<'_, '_>,
 ) -> SkillResult {
     let only_mirages = !usage.mirage && skill_misc::mirage::is_only_used_by_mirages(skill);
     let used_by_mirage = only_mirages.then(|| skill.used_by_mirage());
@@ -204,7 +217,7 @@ fn calculate_enabled_skill(
     let mut db = offence_db(skill, &base_db, player.db);
     db.state.actors.insert("enemy".to_owned(), &env.enemy_db);
     let mut cfg = skill.config();
-    cfg.distance = Some(skill.skill_distance(env));
+    cfg.distance = skill.skill_distance(env);
     let mut mods = usage.extra_mods.to_vec();
     if only_mirages {
         let used = (player, skill);
@@ -253,6 +266,10 @@ fn calculate_enabled_skill(
         out,
         breakdown,
     );
+    if let Some(queries) = queries {
+        let off_hand = passes.hands.as_ref().map(|(_, off)| off);
+        hit::mod_queries::run(queries, env, (&db, &cfg), off_hand);
+    }
     (total_dps, summary, mirage)
 }
 
@@ -324,7 +341,7 @@ fn finish_skill_ailments(
     mirage: Option<&skill_misc::mirage::MirageSummary>,
     (total_dps, dual_wield): (f64, bool),
     out: &mut Poe1CalcOutput,
-    mut breakdown: Option<&mut pob_core::breakdown::StatBreakdown>,
+    mut breakdown: Option<&mut StatBreakdown>,
 ) -> AilmentSummary {
     let mut summary = ailments::calculate(
         env,
@@ -393,11 +410,7 @@ fn finish_skill_ailments(
     summary
 }
 
-pub(super) fn breakdown(
-    env: &Env<'_>,
-    out: &mut Poe1CalcOutput,
-    breakdown: &mut pob_core::breakdown::StatBreakdown,
-) {
+pub(super) fn breakdown(env: &Env<'_>, out: &mut Poe1CalcOutput, breakdown: &mut StatBreakdown) {
     out.set("CombinedDPS", 0.0);
     if breakdown.stat_key == "FullDPS" {
         skill_misc::full_dps::calculate(env, out);
@@ -408,7 +421,10 @@ pub(super) fn breakdown(
             &skill,
             SkillUse::default(),
             out,
-            Some(breakdown),
+            SkillDetails {
+                breakdown: Some(breakdown),
+                queries: None,
+            },
         );
     }
     if breakdown.stat_key == "CombinedDPS" && breakdown.components.is_empty() {
@@ -448,25 +464,32 @@ pub(super) fn main_skill_fortify_duration(env: &Env<'_>) -> (f64, Option<f64>) {
 
 /// Sets `Speed`, `Accuracy`, `HitChance`, `CritChance`, `CritMultiplier`, `AverageHit`,
 /// `AverageDamage`, `TotalDPS`, ailments, `CombinedDPS`, and `FullDPS` for the main skill.
-pub(super) fn calculate(env: &Env<'_>, out: &mut Poe1CalcOutput) {
+pub(super) fn calculate(env: &Env<'_>, out: &mut Poe1CalcOutput, queries: &mut ModQueries<'_>) {
     // Upstream initialises these to zero, so a missing or disabled main skill keeps them.
     out.set("CombinedDPS", 0.0);
     out.set("FullDotDPS", 0.0);
     let main_skill = MainSkill::resolve(env);
     if let Some(ref skill) = main_skill {
         let player = Player::new(env, &env.db, out);
-        calculate_skill(env, &player, skill, out);
-        if let Some(mut minion) = Minion::new(env, &env.db, skill) {
+        let minion = Minion::new(env, &env.db, skill);
+        let (player_queries, minion_queries) = queries.split(minion.is_some());
+        let details = SkillDetails {
+            breakdown: None,
+            queries: player_queries,
+        };
+        calculate_skill_with(env, &player, skill, SkillUse::default(), out, details);
+        if let Some(mut minion) = minion {
             minion.apply_buffs(env);
             minion.set_summon_rate(summon_rate(out));
             let limit = minion.limit;
-            let (minion_out, _, _) = minion.calculate(&player, true);
+            let (minion_out, _, _) = minion.calculate(&player, true, minion_queries);
             out.add_minion(&minion_out);
             if let Some(limit) = limit {
                 out.set("ActiveMinionLimit", limit);
             }
         }
     }
+    queries.run_without_skill(&env.db, &env.enemy_db);
     // Upstream sets it inside the `activeSkillList` loop (`Calcs.lua:419-425`), which always
     // includes Default Attack even on gemless builds; only `true` is kept.
     let es_protects_mana = env

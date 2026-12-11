@@ -8,7 +8,7 @@ use pob_core::mod_db::ModStore;
 
 use super::super::skill_misc::enabled_skills;
 use super::super::timing::triggers::sources::Candidate;
-use super::super::{SkillUse, calculate_skill_with, seed_offence_pools};
+use super::super::{SkillDetails, SkillUse, calculate_skill_with, seed_offence_pools};
 use crate::calc::output::Poe1CalcOutput;
 use crate::calc::setup::Env;
 
@@ -73,7 +73,14 @@ impl<'p> Player<'p> {
             waiting,
             ..SkillUse::default()
         };
-        calculate_skill_with(self.env, self, &candidate.skill, usage, &mut out, None);
+        calculate_skill_with(
+            self.env,
+            self,
+            &candidate.skill,
+            usage,
+            &mut out,
+            SkillDetails::default(),
+        );
         let out = Rc::new(out);
         self.outputs.borrow_mut().insert(key, Rc::clone(&out));
         out

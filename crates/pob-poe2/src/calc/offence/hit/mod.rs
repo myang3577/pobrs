@@ -7,6 +7,6 @@ pub(super) mod evaluate;
 pub(super) mod hands;
 pub(in crate::calc::offence) mod hit_damage;
 mod leech;
-pub(in crate::calc) mod mod_queries;
+mod mod_queries;
 mod skill_state;
 pub(super) mod stats;

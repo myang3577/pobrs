@@ -10,7 +10,7 @@ mod dot;
 mod extra;
 mod full_dps;
 mod hands;
-pub(super) mod hit;
+mod hit;
 mod mechanics;
 mod outputs;
 mod skill_cfg;
@@ -19,7 +19,7 @@ mod triggers;
 
 use pob_core::breakdown::StatBreakdown;
 use pob_core::build_xml::BuildDocument;
-use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModType};
+use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModQueries, ModStore, ModType};
 use pob_data_gen::constants::Poe2Constants;
 use pob_data_gen::game_data::GameDataBundle;
 
@@ -459,6 +459,7 @@ pub(super) fn calculate(
     other_set: OtherWeaponSet<'_>,
     out: &mut CalcOutput,
     breakdown: Option<&mut StatBreakdown>,
+    queries: &mut ModQueries<'_>,
 ) {
     let Poe2GameData {
         data, constants, ..
@@ -480,6 +481,7 @@ pub(super) fn calculate(
             defence: out,
         }
         .resolve(&main, slot);
+        let (player_queries, minion_queries) = queries.split(minion.is_some());
         evaluate_skill(
             env,
             &main,
@@ -491,12 +493,21 @@ pub(super) fn calculate(
                 stats: Some(out),
                 breakdown: breakdown.map(|b| (doc, b)),
                 trigger: trigger.as_ref(),
+                queries: player_queries,
             },
         );
         if let Some(mut minion) = minion {
             let mut minion_out = CalcOutput::default();
             minion.apply_buffs(env);
-            calculate_minion(&mut minion, doc, data, constants, true, &mut minion_out);
+            calculate_minion(
+                &mut minion,
+                doc,
+                data,
+                constants,
+                true,
+                &mut minion_out,
+                minion_queries,
+            );
             out.add_minion(&minion_out);
             if let Some(limit) = minion.limit {
                 out.set("ActiveMinionLimit", limit);
@@ -506,6 +517,8 @@ pub(super) fn calculate(
             costs::record_eternal_life_warning((env, doc, other_set), &main, action_speed, out);
         }
     }
+
+    queries.run_without_skill(&env.db, &env.enemy_db);
 
     if full_dps_requested {
         compute_full_dps(env, doc, other_set, action_speed, out);

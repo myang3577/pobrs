@@ -212,7 +212,7 @@ fn add_minion(
         row: FullDpsSkillRow::new(index, label, &minion.label(), count),
         poison: 0.0,
     });
-    let (_, total_dps, summary) = minion.calculate(player, false);
+    let (_, total_dps, summary) = minion.calculate(player, false, None);
     // Upstream adds the minion `TotalDot` once (`Calcs.lua:207-209`).
     let hits = (skill.skill.name.as_str(), total_dps);
     sums.add(hits, &summary, [0.0; 3], [count, 1.0], row_index);

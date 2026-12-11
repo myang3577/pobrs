@@ -52,10 +52,7 @@ pub(super) fn skill_state(
         ..SkillState::default()
     };
     if is_attack {
-        let dual_wield = passes.len() > 1;
-        state.set_flag("weapon1Attack", !shield_attack);
-        state.set_flag("weapon2Attack", shield_attack || dual_wield);
-        state.set_flag("bothWeaponAttack", dual_wield);
+        set_hand_flags(&mut state, passes.len() > 1, shield_attack);
     }
     state.set_flag("showAverage", show_average);
     state.set_flag("notAverage", !show_average);
@@ -78,6 +75,10 @@ pub(super) fn skill_state(
             state.set_flag(flag, true);
         }
     }
+    if ctx.main.minion.is_some() {
+        state.set_flag("minionSkill", true);
+        state.set_flag("haveMinion", true);
+    }
     for (flag, set) in ctx.env.mode.skill_flags() {
         state.set_flag(flag, set);
     }
@@ -87,4 +88,10 @@ pub(super) fn skill_state(
         }
     }
     state
+}
+
+fn set_hand_flags(state: &mut SkillState, dual_wield: bool, shield_attack: bool) {
+    state.set_flag("weapon1Attack", !shield_attack);
+    state.set_flag("weapon2Attack", shield_attack || dual_wield);
+    state.set_flag("bothWeaponAttack", dual_wield);
 }

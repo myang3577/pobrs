@@ -2,6 +2,7 @@
 
 use pob_core::breakdown::StatBreakdown;
 use pob_core::build_xml::BuildDocument;
+use pob_core::mod_db::ModQueries;
 use pob_data_gen::constants::Poe2Constants;
 use pob_data_gen::game_data::GameDataBundle;
 
@@ -17,7 +18,7 @@ use super::super::{
     average_flags, build_enemy, costs, hands, is_dual_wield, is_trap_or_mine, outputs,
     prepare_skill_setup, skill_cfg, unarmed_weapon, weapon_disabled,
 };
-use super::{breakdown, leech, skill_state};
+use super::{breakdown, leech, mod_queries, skill_state};
 use crate::calc::items::Weapon;
 use crate::calc::output::CalcOutput;
 use crate::calc::setup::Env;
@@ -25,10 +26,12 @@ use crate::calc::skill::{self, MainSkill, SkillSetup};
 
 /// What the evaluation of a skill writes, and the trigger that it applies.
 #[derive(Default)]
-pub(in crate::calc::offence) struct SkillEvaluation<'a> {
+pub(in crate::calc::offence) struct SkillEvaluation<'a, 'q> {
     pub stats: Option<&'a mut CalcOutput>,
     pub breakdown: Option<(&'a BuildDocument, &'a mut StatBreakdown)>,
     pub trigger: Option<&'a TriggerEffect>,
+    /// Queries of the modifiers of the skill.
+    pub queries: Option<&'a mut ModQueries<'q>>,
 }
 
 fn double_hits_when_dual_wielding(setup: &SkillSetup) -> bool {
@@ -49,7 +52,8 @@ pub(in crate::calc::offence) fn evaluate_skill(
         stats: out,
         breakdown,
         trigger,
-    }: SkillEvaluation<'_>,
+        queries,
+    }: SkillEvaluation<'_, '_>,
 ) -> (SkillSummary, u32) {
     let unarmed = unarmed_weapon(env, constants);
     let main_weapon = env.gear.weapon.as_ref().unwrap_or(&unarmed);
@@ -103,6 +107,7 @@ pub(in crate::calc::offence) fn evaluate_skill(
             stats: out,
             breakdown,
             trigger,
+            queries,
         },
     );
     (summary, level)
@@ -118,7 +123,8 @@ fn evaluate_passes(
         stats: mut out,
         mut breakdown,
         trigger,
-    }: SkillEvaluation<'_>,
+        queries,
+    }: SkillEvaluation<'_, '_>,
 ) -> SkillSummary {
     let passes = build_hand_passes(ctx, main_weapon, is_attack, dual_wield, shield_attack);
     let (combines_hits, show_average) = average_flags(ctx.main, ctx.setup, &passes[0]);
@@ -186,6 +192,9 @@ fn evaluate_passes(
         let state =
             skill_state::skill_state(ctx, &passes, (is_attack, shield_attack, show_average), o);
         o.skill = state;
+    }
+    if let Some(queries) = queries {
+        mod_queries::run(queries, ctx, &passes);
     }
     summary
 }

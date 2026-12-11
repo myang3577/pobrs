@@ -25,7 +25,7 @@ use std::borrow::Cow;
 use pob_core::CalcRequest;
 use pob_core::breakdown::StatBreakdown;
 use pob_core::build_xml::BuildDocument;
-use pob_core::mod_db::{EvalConfig, ModStore, ModType};
+use pob_core::mod_db::{EvalConfig, ModQueries, ModStore, ModType};
 use pob_data_gen::constants::Poe2Constants;
 use pob_data_gen::game_data::GameDataBundle;
 use pob_data_gen::tree::PassiveTreeData;
@@ -106,7 +106,8 @@ fn calculate_with(
         game,
         mode: request.mode,
     };
-    offence::calculate(&env, &doc, other_set, &mut out, breakdown);
+    let mut queries = ModQueries::new(request);
+    offence::calculate(&env, &doc, other_set, &mut out, breakdown, &mut queries);
     if let Some(adopted) = &adopted {
         adopted.align_reservations(&mut out.group_spirit_reservations);
         adopted.align_full_dps_rows(&mut out.full_dps_skills);
@@ -114,18 +115,13 @@ fn calculate_with(
     if request.lists_unpayable_skills {
         offence::list_unpayable_skills(&env, &doc, game, &mut out);
     }
-    let query_results = if request.queries.is_empty() {
-        Vec::new()
-    } else {
-        offence::hit::mod_queries::run(&env, &doc, game, request.queries)
-    };
     let config_usage = request
         .config_usage
         .then(|| config::usage::of_build(&env, &doc, game, &out));
     CalcResult {
         output: out,
         warnings: env.warnings,
-        mods: query_results,
+        mods: queries.finish(),
         config_usage,
     }
 }

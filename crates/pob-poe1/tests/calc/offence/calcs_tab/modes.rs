@@ -1,11 +1,13 @@
-//! Calculation modes of the Calcs tab.
+//! Calculation modes.
 
+use pob_core::mod_db::ModType;
 use pob_core::{CalcMode, CalcRequest};
 use pob_poe1::calc::{Poe1CalcOutput, Poe1GameData, calculate_request};
 
+use super::{calculate, query};
 use crate::calc::dot::{dot_bundle, dot_group};
-use crate::calc::fixtures::START_NODE;
-use crate::{Spec, TestResult, build_xml, tree};
+use crate::calc::fixtures::{START_NODE, rusted_sword};
+use crate::{Node, Spec, TestResult, build_xml, tree};
 
 const RESISTANT_ENEMY: &str = r#"<Input name="enemyLightningResist" number="50"/>"#;
 const FORTIFIED: &str = r#"<Input name="buffFortification" boolean="true"/>"#;
@@ -63,5 +65,50 @@ fn the_skill_flags_have_the_mode() -> TestResult {
     assert_eq!(flags(CalcMode::Buffed)?, [true, false, false]);
     assert_eq!(flags(CalcMode::Combat)?, [true, true, false]);
     assert_eq!(flags(CalcMode::Effective)?, [true, true, true]);
+    Ok(())
+}
+
+#[test]
+fn only_effective_dps_includes_the_boss_and_the_distance() -> TestResult {
+    const BOSS: Node = Node(
+        2,
+        "Boss Hunter",
+        "notable",
+        &["+25% to Critical Strike Multiplier against Unique Enemies"],
+    );
+    const FAR: Node = Node(
+        3,
+        "Farther",
+        "notable",
+        &[
+            "Projectiles gain Damage as they travel farther, dealing up to 40% more Damage with Hits and Ailments",
+        ],
+    );
+    let gear = rusted_sword();
+    let spec = Spec {
+        gear: &gear,
+        skill: true,
+        nodes: &[2, 3],
+        config: &[
+            r#"<Input name="enemyIsBoss" string="Pinnacle"/>"#,
+            r#"<Input name="meleeDistance" number="70"/>"#,
+        ],
+        ..Spec::default()
+    };
+    let crit = query("CritMultiplier", ModType::Base, "skill");
+    let damage = query("Damage", ModType::More, "skill");
+    let totals = |mode| {
+        let request = CalcRequest {
+            mode,
+            queries: &[&crit, &damage],
+            ..CalcRequest::default()
+        };
+        let mods = calculate(&spec, &[START_NODE, BOSS, FAR], &request)?.mods;
+        Ok::<_, Box<dyn std::error::Error>>([mods[0].total, mods[1].total])
+    };
+    assert_eq!(totals(CalcMode::Effective)?, [75.0, 1.4]);
+    for mode in [CalcMode::Combat, CalcMode::Buffed, CalcMode::Unbuffed] {
+        assert_eq!(totals(mode)?, [50.0, 1.0]);
+    }
     Ok(())
 }

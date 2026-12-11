@@ -11,11 +11,13 @@ mod player_conversion;
 
 use std::rc::Rc;
 
-use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModFlags, ModStore, ModValue, StoreState};
+use pob_core::mod_db::{
+    EvalConfig, Mod, ModDB, ModFlags, ModQueries, ModStore, ModValue, StoreState,
+};
 
 use super::super::ailments::AilmentSummary;
 use super::super::timing::triggers::TriggerContext;
-use super::super::{SkillUse, calculate_skill_with, skill_misc};
+use super::super::{SkillDetails, SkillUse, calculate_skill_with, skill_misc};
 use super::MainSkill;
 use super::player::Player;
 use crate::calc::buffs::enemy_ailments::SkillAilments;
@@ -142,6 +144,7 @@ impl<'a> Minion<'a> {
         mut self,
         player: &Player<'_>,
         with_hit_pool: bool,
+        mut queries: Option<&mut ModQueries<'_>>,
     ) -> (Poe1CalcOutput, f64, AilmentSummary) {
         defence::calculate_minion(&mut self.env, with_hit_pool, &mut self.out);
         let actor = Player::new(&self.env, &self.env.db, &self.out);
@@ -151,8 +154,15 @@ impl<'a> Minion<'a> {
             extra_mods: &trigger_mods,
             ..SkillUse::default()
         };
+        let details = SkillDetails {
+            breakdown: None,
+            queries: queries.as_deref_mut(),
+        };
         let (total_dps, summary, _) =
-            calculate_skill_with(&self.env, &actor, &self.skill, usage, &mut out, None);
+            calculate_skill_with(&self.env, &actor, &self.skill, usage, &mut out, details);
+        if let Some(queries) = queries {
+            queries.run_without_skill(&self.env.db, &self.env.enemy_db);
+        }
         (out, total_dps, summary)
     }
 

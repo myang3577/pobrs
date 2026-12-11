@@ -5,7 +5,7 @@ use pob_core::SkillState;
 use pob_core::mod_db::{EvalConfig, ModStore};
 
 use super::super::dot::show_average;
-use super::super::skill::MainSkill;
+use super::super::skill::{MainSkill, SkillActor};
 use crate::calc::modlib::skill_data_flag;
 use crate::calc::output::Poe1CalcOutput;
 use crate::calc::setup::Env;
@@ -85,6 +85,11 @@ impl CalculatedSkill<'_> {
         state.flags.clone_from(skill.flags());
         state.set_flag("multiPart", skill.skill.parts.len() > 1);
         state.set_flag("selfCast", !skill.is_ground_skill());
+        if skill.actor == SkillActor::Minion {
+            for flag in ["minion", "minionSkill", "haveMinion"] {
+                state.set_flag(flag, true);
+            }
+        }
         if self.cfg.conditions.get("SkillIsTriggered") == Some(&true) {
             state.set_flag("triggered", true);
         }

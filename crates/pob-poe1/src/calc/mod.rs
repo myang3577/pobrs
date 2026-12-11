@@ -45,7 +45,7 @@ use std::collections::BTreeMap;
 
 use pob_core::CalcRequest;
 use pob_core::build_xml::BuildDocument;
-use pob_core::mod_db::ModQueryResult;
+use pob_core::mod_db::{ModQueries, ModQueryResult};
 use pob_data_gen::constants::Poe1Constants;
 use pob_data_gen::game_data::{GameDataBundle, SkillDef};
 use pob_data_gen::tree::PassiveTreeData;
@@ -127,19 +127,15 @@ pub fn calculate_request(
     let mut env = setup::build_env(doc, data, request.mode)?;
     let mut output = Poe1CalcOutput::default();
     defence::calculate(&mut env, &mut output);
-    offence::calculate(&env, &mut output);
+    let mut queries = ModQueries::new(request);
+    offence::calculate(&env, &mut output, &mut queries);
     if request.lists_unpayable_skills {
         offence::list_unpayable_skills(&env, &mut output);
     }
-    let mods = if request.queries.is_empty() {
-        Vec::new()
-    } else {
-        offence::hit::mod_queries::run(&env, &output, request.queries)
-    };
     let config_usage = request.config_usage.then(|| config::usage::of_build(&env));
     Ok(CalcResponse {
         output,
-        mods,
+        mods: queries.finish(),
         config_usage,
     })
 }

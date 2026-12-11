@@ -26,6 +26,9 @@ pub struct CalcRequest<'a> {
     pub mode: CalcMode,
     /// Queries of the modifiers of the main skill.
     pub queries: &'a [&'a ModQuery],
+    /// Whether the queries read the minion of the main skill, if it has one, in place of the
+    /// player.
+    pub queries_minion: bool,
     /// Whether to list every skill that costs more than the pool that pays it. The list needs the
     /// costs of all skills, which makes the calculation slower.
     pub lists_unpayable_skills: bool,
