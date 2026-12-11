@@ -388,7 +388,7 @@ fn the_default_attack_of_the_weapon_triggers_skills() -> Result<(), String> {
     };
     assert!(rate("")?.is_some_and(|rate| rate > 0.0));
     // A saved group that the player disabled does not trigger.
-    let disabled = r#"<Skill source="Default Attack" mainActiveSkill="1" enabled="false"><Gem nameSpec="Bow Shot" skillId="MeleeBowPlayer" level="1" enabled="true"/></Skill>"#;
+    let disabled = r#"<Skill source="Default Attack" slot="Weapon 1" mainActiveSkill="1" enabled="false"><Gem nameSpec="Bow Shot" skillId="MeleeBowPlayer" level="1" enabled="true"/></Skill>"#;
     assert_eq!(rate(disabled)?, None);
     Ok(())
 }

@@ -103,9 +103,18 @@ fn sum_before_global_effects(env: &Env, name: &str) -> f64 {
         .sum()
 }
 
+/// Increases of a stat, with the modifiers of flasks and charms that apply to the player.
+fn inc_on_player(env: &Env, name: &str) -> f64 {
+    let player_cfg = EvalConfig {
+        actor: Some("player".to_owned()),
+        ..EvalConfig::default()
+    };
+    env.db.sum(ModType::Inc, &[name], &player_cfg)
+}
+
 fn flasks_charms_and_loot(env: &Env, out: &mut CalcOutput) {
     let base_charges = sum_before_global_effects(env, "FlaskChargesGenerated");
-    out.set("FlaskEffect", inc(env, "FlaskEffect"));
+    out.set("FlaskEffect", inc_on_player(env, "FlaskEffect"));
     out.set("FlaskChargeGen", base_charges);
     out.set(
         "LifeFlaskChargeGen",
@@ -121,7 +130,7 @@ fn flasks_charms_and_loot(env: &Env, out: &mut CalcOutput) {
     );
 
     let (charm_limit, empty_charms) = super::super::defence::charm_limits(env);
-    out.set("CharmEffect", inc(env, "CharmEffect"));
+    out.set("CharmEffect", inc_on_player(env, "CharmEffect"));
     out.set("CharmLimit", charm_limit);
     out.set("EmptyCharms", empty_charms);
     if let Some(recovery) = env.gear.life_flask_recovery {

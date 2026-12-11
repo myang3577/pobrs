@@ -1,6 +1,3 @@
 poe2/mods/#% chance to gain Alchemist's Genius when you use a Flask
 poe2/mods/Bow Attacks consume #% of your maximum Life Flask Charges if possible to deal added Physical damage equal to #% of Flask's Life Recovery amount
-poe2/mods/Charms applied to you have #% increased Effect
-poe2/mods/Flasks applied to you have #% increased Effect
 poe2/mods/Gain Alchemist's Genius when you use a Flask
-poe2/mods/Gain Soul Eater during any Flask Effect

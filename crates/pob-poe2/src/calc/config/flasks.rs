@@ -173,6 +173,20 @@ fn flask_effect_mod(flask: &ActiveConsumable, effect_inc: f64, effect_inc_magic:
     (1.0 + flask_effect_inc / 100.0).max(0.0)
 }
 
+/// Adds the effects of Alchemist's Genius on flasks (`CalcPerform.lua:1306`).
+pub(super) fn apply_alchemists_genius(env: &mut Env) {
+    let cfg = EvalConfig::default();
+    if !env.db.flag(&["AlchemistsGenius"], &cfg) {
+        return;
+    }
+    let effect = 1.0 + env.db.sum(ModType::Inc, &["BuffEffectOnSelf"], &cfg) / 100.0;
+    let buff = |stat: &str, value: f64| {
+        Mod::number(stat, ModType::Inc, (value * effect).floor()).with_source("Alchemist's Genius")
+    };
+    env.db
+        .add_list(&[buff("FlaskEffect", 10.0), buff("FlaskChargesGained", 20.0)]);
+}
+
 /// Reads the flask mods of the player. `None` when no flask applies.
 fn read_flask_inputs(env: &Env) -> Option<FlaskInputs> {
     if env.gear.active_flasks.is_empty() {

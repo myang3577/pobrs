@@ -1,9 +1,5 @@
 poe2/mods/#% increased Attack Speed per #% Quality
 poe2/mods/+# Weapon Range per #% Quality
-poe2/mods/+# to Level of Despair Skills
-poe2/mods/+# to Level of Elemental Weakness Skills
-poe2/mods/+# to Level of Enfeeble Skills
-poe2/mods/+# to Level of Vulnerability Skills
 poe2/mods/+# to Level of all Frost Bomb Skills
 poe2/mods/+# to Level of all Skeletal Arsonist Skills
 poe2/mods/Grants #% increased Accuracy per #% Quality
@@ -12,4 +8,3 @@ poe2/mods/Grants #% increased Elemental Damage per #% Quality
 poe2/mods/Grants Skill: Demon Form
 poe2/mods/Grants Skill: Into the Breach
 poe2/mods/Grants Skill: Pinnacle of Power
-poe2/mods/Grants Unravelling

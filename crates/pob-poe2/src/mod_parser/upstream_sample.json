@@ -59,9 +59,9 @@
     "line": "+4 to Level of Despair Skills",
     "mods": [
       {
-        "name": "SupportedGemProperty",
-        "type": "LIST",
-        "value": { "key": "level", "keyword": "grants_active_skill", "value": 4 },
+        "name": "GemLevel",
+        "type": "BASE",
+        "value": 4,
         "tags": [{ "type": "SkillName", "skillNameList": ["despair"] }]
       }
     ]

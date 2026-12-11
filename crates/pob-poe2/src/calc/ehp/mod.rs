@@ -84,7 +84,7 @@ fn armour_reduction_fractional(armour: f64, raw: f64) -> f64 {
 fn enemy_crit(env: &Env, configured_evade: f64, out: &mut CalcOutput) -> f64 {
     let c = cfg();
     let crit_extra_red = env
-        .db
+        .with_enemy()
         .sum(ModType::Base, &["ReduceCritExtraDamage"], &c)
         .min(100.0);
     out.set("CritExtraDamageReduction", crit_extra_red);

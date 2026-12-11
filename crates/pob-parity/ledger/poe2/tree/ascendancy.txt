@@ -1,13 +1,9 @@
 poe2/tree/ascendancy/Acolyte of Chayula/Choice of Power
-poe2/tree/ascendancy/Acolyte of Chayula/Unravelling
 poe2/tree/ascendancy/Acolyte of Chayula/Waking Dream
-poe2/tree/ascendancy/Blood Mage/Blood Barbs
 poe2/tree/ascendancy/Blood Mage/Gore Spike
-poe2/tree/ascendancy/Gemling Legionnaire/Gem Studded
 poe2/tree/ascendancy/Gemling Legionnaire/Integrated Efficiency
 poe2/tree/ascendancy/Infernalist/Demonic Possession
 poe2/tree/ascendancy/Smith of Kitava/Coal Stoker
-poe2/tree/ascendancy/Stormweaver/Heavy Snows
 poe2/tree/ascendancy/Warbringer/Warcaller's Bellow
 poe2/tree/ascendancy/Warbringer/Wooden Wall
 poe2/tree/ascendancy/Witchhunter/Ceremonial Ablution

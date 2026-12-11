@@ -1,4 +1,3 @@
-poe2/config/ChillStacks
 poe2/config/TotalSpectreLife
 poe2/config/TotalTotemLife
 poe2/config/ailmentMode=CRIT

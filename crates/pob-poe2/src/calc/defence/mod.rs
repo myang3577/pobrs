@@ -1,16 +1,18 @@
 //! Attributes, pools, resistances, and defences (`CalcPerform.lua` and `CalcDefence.lua`).
 
 use pob_core::build_xml::BuildDocument;
-use pob_core::mod_db::{EvalConfig, Mod, ModStore, ModType, ModValue};
+use pob_core::mod_db::{EvalConfig, ModStore, ModType, ModValue};
 use pob_data_gen::constants::Poe2Constants;
 use pob_data_gen::game_data::GameDataBundle;
 
+use self::attributes::attributes;
 use super::breakdown::defence as breakdown;
 use super::conversion::{self, Resource};
 use super::output::CalcOutput;
 use super::setup::Env;
 
 mod armour_items;
+mod attributes;
 mod block;
 pub(super) mod reservation;
 mod runic_ward;
@@ -19,12 +21,6 @@ mod runic_ward;
 const RESIST_FLOOR: f64 = -200.0;
 /// Highest value of a maximum resistance (`data.misc.MaxResistCap`).
 const MAX_RESIST_CAP: f64 = 90.0;
-/// Accuracy per dexterity (`data.misc.AccuracyPerDexBase`).
-const ACCURACY_PER_DEX: f64 = 6.0;
-/// Life per strength.
-const LIFE_PER_STR: f64 = 2.0;
-/// Mana per intelligence.
-const MANA_PER_INT: f64 = 2.0;
 /// Resistance types in upstream order, with a flag for the elemental ones.
 const RESISTS: &[(&str, bool)] = &[
     ("Fire", true),
@@ -170,73 +166,6 @@ fn calculate_actor(
         breakdown::capture_rating(b, env, doc, &converted);
     }
     runic_ward::ward(env, out, &converted);
-}
-
-fn attributes(
-    env: &mut Env,
-    out: &mut CalcOutput,
-    mut breakdown: Option<&mut pob_core::breakdown::StatBreakdown>,
-) {
-    for stat in ["Str", "Dex", "Int"] {
-        if let Some(b) = breakdown.as_deref_mut().filter(|b| b.stat_key == stat) {
-            b.add_scaled(&env.db, &[stat], &cfg());
-            b.add_query(&env.db, ModType::Override, &[stat], &cfg());
-        }
-        let value = round(val(env, &[stat])).max(0.0);
-        out.set(stat, value);
-        env.db.state.set_stat(stat, value);
-    }
-    out.set(
-        "TotalAttr",
-        out.number("Str").unwrap_or(0.0)
-            + out.number("Dex").unwrap_or(0.0)
-            + out.number("Int").unwrap_or(0.0),
-    );
-    if env.db.flag(&["NoAttributeBonuses"], &cfg()) {
-        return;
-    }
-    let doubled = if env.db.flag(&["DoubledInherentAttributeBonuses"], &cfg()) {
-        2.0
-    } else {
-        1.0
-    };
-    let strength = out.number("Str").unwrap_or(0.0) * doubled;
-    let dexterity = out.number("Dex").unwrap_or(0.0) * doubled;
-    let intelligence = out.number("Int").unwrap_or(0.0) * doubled;
-    let life_per_str = if env.db.flag(&["HalvesLifeFromStrength"], &cfg()) {
-        1.0
-    } else {
-        LIFE_PER_STR
-    };
-    let bonuses = [
-        (
-            "NoStrengthAttributeBonuses",
-            "NoStrBonusToLife",
-            "Life",
-            strength * life_per_str,
-            "Strength",
-        ),
-        (
-            "NoDexterityAttributeBonuses",
-            "NoDexBonusToAccuracy",
-            "Accuracy",
-            dexterity * ACCURACY_PER_DEX,
-            "Dexterity",
-        ),
-        (
-            "NoIntelligenceAttributeBonuses",
-            "NoIntBonusToMana",
-            "Mana",
-            intelligence * MANA_PER_INT,
-            "Intelligence",
-        ),
-    ];
-    for (all, one, stat, value, source) in bonuses {
-        if !env.db.flag(&[all], &cfg()) && !env.db.flag(&[one], &cfg()) {
-            env.db
-                .add_mod(Mod::number(stat, ModType::Base, value).with_source(source));
-        }
-    }
 }
 
 /// Life, mana, and spirit (`calcs.doActorLifeManaSpirit`).

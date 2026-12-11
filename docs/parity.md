@@ -409,6 +409,7 @@ representations:
 - **List entries**: A modifier in a list entry (`MinionModifier`, `EnemyModifier`, `ExtraAura`,
   `ExtraSkillMod`, and others) is JSON text in the `mod` field.
 - **Gem levels and quality**: A `GemProperty` entry is a `GemLevel` or an `ActiveGemQuality` modifier.
+  A `SupportedGemProperty` entry is a `GemLevel` modifier.
   Gem tags are keyword flags or pseudo skill types, and attribute requirements are pseudo skill types.
 - **Tags**: `globalLimit` is a `GlobalLimit` tag, and `unscalable` is an `Unscalable` tag. A list of
   conditions, skill types, slots, or stats has its own tag. `includeTransfigured`, `Global`,

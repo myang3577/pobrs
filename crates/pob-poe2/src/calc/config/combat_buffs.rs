@@ -1,6 +1,8 @@
-//! Effects of Adrenaline and Chaotic Might (`CalcPerform.lua`).
+//! Effects of Adrenaline, Chaotic Might, Soul Eater, and the presences (`CalcPerform.lua`).
 
-use pob_core::mod_db::{EvalConfig, Mod, ModFlags, ModStore, ModType};
+use pob_core::mod_db::{
+    EvalConfig, Mod, ModDB, ModFlags, ModStore, ModTag, ModType, ModValue, MultiplierTag,
+};
 
 use super::has_condition;
 use crate::calc::setup::Env;
@@ -39,4 +41,86 @@ pub(super) fn apply(env: &mut Env) {
             );
         }
     }
+    apply_presence(&mut env.db);
+    apply_presence(&mut env.enemy_db);
+    apply_soul_eater(&mut env.db);
+    apply_unravelling(&mut env.db);
+    apply_incision(env);
+}
+
+/// Adds the effects of Malediction and Maddening Presence on an actor.
+fn apply_presence(db: &mut ModDB<'_>) {
+    let cfg = EvalConfig::default();
+    for (flag, source, stats) in [
+        (
+            "HasMalediction",
+            "Malediction",
+            [("DamageTaken", 10.0), ("Damage", -10.0)],
+        ),
+        (
+            "HasMaddeningPresence",
+            "Maddening Presence",
+            [("ActionSpeed", -10.0), ("Damage", -10.0)],
+        ),
+    ] {
+        if db.flag(&[flag], &cfg) {
+            db.add_list(
+                &stats.map(|(stat, value)| {
+                    Mod::number(stat, ModType::Inc, value).with_source(source)
+                }),
+            );
+        }
+    }
+}
+
+fn apply_soul_eater(db: &mut ModDB<'_>) {
+    let cfg = EvalConfig::default();
+    if !db.get_condition("CanHaveSoulEater", &cfg) {
+        return;
+    }
+    let limit = match db.override_val(&["SoulEaterMax"], &cfg) {
+        Some(ModValue::Number(limit)) => limit,
+        _ => db.sum(ModType::Base, &["SoulEaterMax"], &cfg),
+    };
+    db.add_mod(
+        Mod::number("Multiplier:SoulEater", ModType::Base, 1.0)
+            .with_source("Base")
+            .with_tag(ModTag::Multiplier(MultiplierTag {
+                var: "SoulEaterStack".to_owned(),
+                limit: Some(limit),
+                ..MultiplierTag::default()
+            })),
+    );
+}
+
+/// The chaos damage of a character with Unravelling can inflict an elemental ailment.
+fn apply_unravelling(db: &mut ModDB<'_>) {
+    if !db.flag(&["Unravelling"], &EvalConfig::default()) {
+        return;
+    }
+    for (flag, element) in [
+        ("ChaosCanFreeze", "Cold"),
+        ("ChaosCanIgnite", "Fire"),
+        ("ChaosCanShock", "Lightning"),
+    ] {
+        let unravels = ModTag::condition(&format!("{element}Unravel"));
+        db.add_mod(Mod::flag(flag).with_tag(unravels));
+    }
+}
+
+fn apply_incision(env: &mut Env) {
+    let cfg = EvalConfig::default();
+    if !has_condition(env, "CanInflictIncision", &cfg) {
+        return;
+    }
+    let effect = 1.0 + env.db.sum(ModType::Inc, &["IncisionEffect"], &cfg) / 100.0;
+    env.enemy_db.add_mod(
+        Mod::number("SelfBleedChance", ModType::Base, 10.0 * effect)
+            .with_source("Incision")
+            .with_tag(ModTag::Multiplier(MultiplierTag {
+                var: "IncisionStack".to_owned(),
+                limit: Some(10.0),
+                ..MultiplierTag::default()
+            })),
+    );
 }

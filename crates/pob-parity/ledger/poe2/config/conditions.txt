@@ -1,6 +1,0 @@
-poe2/config/conditionBleedAggravated
-poe2/config/conditionKilledUniqueEnemy
-poe2/config/conditionUnravelling=Fire
-poe2/config/conditionUnravelling=Lightning
-poe2/config/multiplierIncisionStackCount
-poe2/config/multiplierSoulEater

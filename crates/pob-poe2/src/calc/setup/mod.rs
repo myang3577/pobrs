@@ -355,19 +355,30 @@ fn apply_gem_info(env: &mut Env, doc: &BuildDocument, data: &GameDataBundle) {
         .state
         .set_multiplier("BlueSupportGems", f64::from(blue));
     env.support_gem_reqs = counts.map(|c| f64::from(c * 5));
-    if red > green && red > blue {
-        env.db
-            .state
-            .set_condition("MajorityRedSocketedSupports", true);
-    } else if green > red && green > blue {
-        env.db
-            .state
-            .set_condition("MajorityGreenSocketedSupports", true);
-    } else if blue > red && blue > green {
-        env.db
-            .state
-            .set_condition("MajorityBlueSocketedSupports", true);
+    let state = &mut env.db.state;
+    for (color, count) in [("Red", red), ("Green", green), ("Blue", blue)] {
+        let most = [red, green, blue].into_iter().max() == Some(count);
+        let only = [red, green, blue]
+            .iter()
+            .filter(|other| **other == count)
+            .count()
+            == 1;
+        if most && only {
+            state.set_condition(&format!("Majority{color}SocketedSupports"), true);
+        }
     }
+    // Of equal numbers, the first color counts.
+    let most_numerous = if red >= green && red >= blue {
+        "Red"
+    } else if green >= blue {
+        "Green"
+    } else {
+        "Blue"
+    };
+    state.set_condition(
+        &format!("MostNumerous{most_numerous}SocketedSupports"),
+        true,
+    );
 }
 
 /// Returns the item set that the build marks active, or the first set.

@@ -9,8 +9,7 @@ use crate::mod_parser::tags::{condition, skill_type, socketed_in};
 special_lines! {
     pub(in crate::mod_parser) static LEVELS |c| {
         "([%+%-]%d+)%%? to level of ([%a%s]+) skills" => [
-            list("SupportedGemProperty", entry(&[("keyword", "grants_active_skill".into()), ("key", "level".into()), ("value", c.num(1).into())]))
-                .with_tag(ModTag::skill_name(&[&capitalize(c.text(2))])),
+            base("GemLevel", c.num(1)).with_tag(ModTag::skill_name(&[&capitalize(c.text(2))])),
         ],
         "([%+%-]%d+)%% to quality of all skills" => [
             list("GemProperty", entry(&[("keyword", "grants_active_skill".into()), ("key", "quality".into()), ("value", c.num(1).into()), ("keyOfScaledMod", "value".into())])),

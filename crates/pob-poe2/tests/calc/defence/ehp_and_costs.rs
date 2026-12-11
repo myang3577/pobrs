@@ -196,7 +196,9 @@ fn unifies_total_hit_pool_taken_hits_and_stun_avoid() -> Result<(), String> {
     let life_hit_pool = num(&out, "LifeHitPool")?;
     assert!((life_hit_pool - 2.0 * num(&out, "LifeRecoverable")?).abs() < 1e-6);
     assert!((num(&out, "PhysicalTotalHitPool")? - life_hit_pool).abs() < 1e-6);
-    assert!((num(&out, "PhysicalMaximumHitTaken")? - life_hit_pool.floor()).abs() < 1e-6);
+    // The flat reduction of 50 adds to the maximum hit.
+    let max_hit = num(&out, "PhysicalMaximumHitTaken")?;
+    assert!((max_hit - (life_hit_pool.floor() + 50.0)).abs() < 1e-6);
     // Flat -50 reduces PhysicalTakenHit (~51.5) below ES (100) -> 50% stun avoid.
     assert!(num(&out, "totalTakenHit")? < 60.0);
     assert_eq!(num(&out, "StunAvoidChance")?, 50.0);

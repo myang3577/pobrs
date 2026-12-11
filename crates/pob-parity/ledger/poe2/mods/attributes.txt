@@ -1,1 +1,0 @@
-poe2/mods/#% increased Damage per # of your lowest Attribute
