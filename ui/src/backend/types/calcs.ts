@@ -29,15 +29,19 @@ interface FullDpsSkillRow {
   readonly share_percent: number;
 }
 
-/**
- * Skill that the Calcs tab calculates in place of the main skill. Absent fields keep the values
- * of the build.
- */
-interface CalcsSkillTarget extends SkillChoicesUpdate {
+/** Skill group that the Calcs tab calculates in place of the main group. */
+interface CalcsSkillTarget {
   /** Zero-based skill group index in the active skill set. */
-  readonly group_index?: number;
-  /** 1-based index in the `active_skills` of the group. */
-  readonly active_skill?: number;
+  readonly group_index: number;
+}
+
+/** Choices of the Calcs tab about a skill group to change. */
+interface CalcsSkillChoicesInput {
+  readonly groupIndex: number;
+  /** 1-based index in the `active_skills` of the group. Absent keeps the active skill. */
+  readonly activeSkill?: number;
+  /** Choices of the active skill. */
+  readonly choices: SkillChoicesUpdate;
 }
 
 /** Calculated stats of the build with the main skill of a `CalcsSkillTarget`. */
@@ -56,6 +60,7 @@ export type {
   BreakdownComponent,
   BreakdownUnit,
   CalcsInspectView,
+  CalcsSkillChoicesInput,
   CalcsSkillTarget,
   FullDpsSkillRow,
 };

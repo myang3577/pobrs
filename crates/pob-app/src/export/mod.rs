@@ -1,15 +1,17 @@
 //! Serializes a build to `PoB` XML. It is the inverse of `BuildDocument::parse`.
 
+mod skills;
+
 use std::collections::{BTreeMap, BTreeSet};
 
 use pob_core::Game;
 use pob_core::build_xml::{
-    BuildDocument, BuildMeta, ConfigInput, ConfigSet, GemSpec, ItemSet, MinionChoice,
-    MinionChoiceNames, RawItem, SkillGroup, SkillSet, SkillWeaponSets, TreeSpec, part_key,
+    BuildDocument, BuildMeta, ConfigInput, ConfigSet, ItemSet, RawItem, TreeSpec, part_key,
 };
 use pob_core::tree_url::{TreeUrlError, decode_tree_url, encode_tree_url_excluding};
 use pob_data_gen::tree::PassiveTreeData;
 
+use self::skills::skills_element;
 use crate::element::Element;
 use crate::state::{active_item_set_ref, is_start_node};
 use crate::{AppError, GameBundle, UnifiedCalcOutput};
@@ -340,95 +342,6 @@ fn overrides_element(spec: &TreeSpec) -> Element {
         .children(overrides)
         .children(attributes)
         .unmodelled_part(&spec.unmodelled, "Overrides")
-}
-
-fn skills_element(doc: &BuildDocument) -> Element {
-    Element::new("Skills")
-        .attr("activeSkillSet", doc.active_skill_set)
-        .children(
-            doc.skill_sets
-                .iter()
-                .map(|set| skill_set_element(doc.game, set)),
-        )
-}
-
-fn skill_set_element(game: Game, set: &SkillSet) -> Element {
-    Element::new("SkillSet")
-        .attr("id", set.id)
-        .attr_opt("title", set.title.as_ref())
-        .children(set.groups.iter().map(|group| group_element(game, group)))
-        .unmodelled(&set.unmodelled)
-}
-
-fn group_element(game: Game, group: &SkillGroup) -> Element {
-    let sets = (game == Game::Poe2).then_some(group.weapon_sets);
-    Element::new("Skill")
-        .attr_opt("slot", group.slot.as_ref())
-        .attr("enabled", group.enabled)
-        .attr_opt("label", group.label.as_ref())
-        .attr_opt("source", group.source.as_ref())
-        .attr_opt("imbuedSupport", group.imbued_support.as_ref())
-        .attr("mainActiveSkill", group.main_active_skill)
-        .attr("includeInFullDPS", group.include_in_full_dps)
-        .attr_opt("groupCount", group.group_count.as_ref())
-        .attr_opt("set1", sets.map(SkillWeaponSets::set1).as_ref())
-        .attr_opt("set2", sets.map(SkillWeaponSets::set2).as_ref())
-        .children(group.gems.iter().map(gem_element))
-        .unmodelled(&group.unmodelled)
-}
-
-fn gem_element(gem: &GemSpec) -> Element {
-    let [main, calcs] = gem.minion_choices();
-    Element::new("Gem")
-        .attr("nameSpec", &gem.name_spec)
-        .attr_opt("skillId", gem.skill_id.as_ref())
-        .attr_opt("gemId", gem.gem_id.as_ref())
-        .attr_opt("variantId", gem.variant_id.as_ref())
-        .attr_opt("level", gem.level.as_ref())
-        .attr_opt(
-            "corruptLevel",
-            (gem.corrupt_level != 0).then_some(&gem.corrupt_level),
-        )
-        .attr_opt("corrupted", gem.corrupted.then_some(&gem.corrupted))
-        .attr_opt("quality", gem.quality.as_ref())
-        .attr_opt("qualityId", gem.quality_id.as_ref())
-        .attr("enabled", gem.enabled)
-        .attr("count", gem.count)
-        .attr("enableGlobal1", gem.enable_global1)
-        .attr("enableGlobal2", gem.enable_global2)
-        .attr_opt("skillPart", gem.skill_part.as_ref())
-        .attr_opt(main.0.minion, main.1.minion.as_ref())
-        .attr_opt(main.0.skill, main.1.skill.as_ref())
-        .attr_opt(calcs.0.minion, calcs.1.minion.as_ref())
-        .attr_opt(calcs.0.skill, calcs.1.skill.as_ref())
-        .attr_opt("skillMinionItemSet", gem.skill_minion_item_set.as_ref())
-        .attr_opt("skillMineCount", gem.skill_mine_count.as_ref())
-        .attr_opt("skillStageCount", gem.skill_stage_count.as_ref())
-        .children(gem.stat_set_indexes.iter().map(|(ge, idx)| {
-            Element::new("StatSetIndex")
-                .attr("grantedEffect", ge)
-                .attr("index", idx)
-                .unmodelled_part(&gem.unmodelled, &part_key("StatSetIndex", ge))
-        }))
-        .children(minion_stat_sets(gem, main))
-        .children(minion_stat_sets(gem, calcs))
-        .unmodelled(&gem.unmodelled)
-}
-
-fn minion_stat_sets<'a>(
-    gem: &'a GemSpec,
-    (names, choice): (MinionChoiceNames, &'a MinionChoice),
-) -> impl Iterator<Item = Element> + 'a {
-    choice.stat_sets.iter().map(move |(effect, indexes)| {
-        Element::new(names.stat_sets)
-            .attr("grantedEffect", effect)
-            .children(indexes.iter().map(|(skill, set)| {
-                Element::new("MinionSkillIndexMap")
-                    .attr("skillIndex", skill)
-                    .attr("statSetIndex", set)
-            }))
-            .unmodelled_part(&gem.unmodelled, &part_key(names.stat_sets, effect))
-    })
 }
 
 fn items_element(doc: &BuildDocument) -> Element {

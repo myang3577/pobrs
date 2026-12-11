@@ -288,7 +288,6 @@ fn apply_group_fields(
     label: PatchField<String>,
     slot_change: Option<(Option<String>, bool)>,
     group_count: PatchField<u32>,
-    main_active_skill: Option<u32>,
 ) {
     match label {
         PatchField::Keep => {}
@@ -302,9 +301,6 @@ fn apply_group_fields(
         }
     }
     group_count.apply_to(&mut group.group_count);
-    if let Some(next_main) = main_active_skill {
-        group.main_active_skill = next_main;
-    }
 }
 
 impl AppState {
@@ -323,7 +319,8 @@ impl AppState {
     ) -> Result<(), AppError> {
         self.recorded(|state| {
             update.validate()?;
-            if update.changes_gem() {
+            let changes_gem = update.changes_gem();
+            if changes_gem {
                 state.check_gem_editable(group_index, gem_index)?;
             }
             if update.corruption.is_some() && state.active_build_ref()?.game != Game::Poe2 {
@@ -331,10 +328,14 @@ impl AppState {
                     "only PoE 2 gems have a corruption".to_owned(),
                 ));
             }
-            let gem = skill_group_mut(state.active_build_mut()?, group_index)?
-                .gems
-                .get_mut(gem_index)
-                .ok_or_else(|| not_found(format_args!("gem {gem_index}")))?;
+            let gem = if changes_gem {
+                skill_group_mut(state.active_build_mut()?, group_index)?
+                    .gems
+                    .get_mut(gem_index)
+                    .ok_or_else(|| not_found(format_args!("gem {gem_index}")))?
+            } else {
+                state.choice_gem_mut(group_index, gem_index)?
+            };
             update.apply_to(gem);
             Ok(())
         })
@@ -348,7 +349,7 @@ impl AppState {
     /// # Errors
     ///
     /// Returns an error if no build is imported, `update` has no fields set, any value is invalid,
-    /// an item-generated group changes its slot, or the group does not exist.
+    /// an item-generated group changes its slot, or the group or its active skill does not exist.
     pub fn update_skill_group(
         &mut self,
         group_index: usize,
@@ -360,15 +361,12 @@ impl AppState {
             let groups = active_skill_set_ref(doc).map_or(&[][..], |set| set.groups.as_slice());
             let slot_change = resolve_slot_update(groups, group_index, update.slot)?;
             let group = skill_group_mut(state.active_build_mut()?, group_index)?;
-            apply_group_fields(
-                group,
-                update.label,
-                slot_change,
-                update.group_count,
-                update.main_active_skill,
-            );
+            apply_group_fields(group, update.label, slot_change, update.group_count);
             if let Some(weapon_sets) = update.weapon_sets {
                 group.weapon_sets = weapon_sets;
+            }
+            if let Some(active) = update.main_active_skill {
+                state.select_active_skill(group_index, active)?;
             }
             Ok(())
         })

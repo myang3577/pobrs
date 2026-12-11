@@ -113,6 +113,7 @@ function makeSkillGroup(overrides: Partial<SkillGroupView> = {}): SkillGroupView
     is_persistent_buff: false,
     label: "Aura Group",
     main_active_skill: 1,
+    main_active_skill_calcs: 1,
     slot: "Body Armour",
     source: null,
     spirit_reservation_active: true,

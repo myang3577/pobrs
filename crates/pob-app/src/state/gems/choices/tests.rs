@@ -3,10 +3,10 @@
 use pob_core::Game;
 use serde_json::json;
 
-use super::*;
+use super::super::*;
 use crate::edit_tests::{doc, state_with};
 use crate::tests::bundle;
-use crate::{CalcsSkillTarget, MinionChoices, MinionSource, evaluate_calcs_target};
+use crate::{CalcsSkillTarget, MinionChoices, MinionSource, SkillChoices, evaluate_calcs_target};
 
 type Failure = Box<dyn std::error::Error>;
 type TestResult = Result<(), Failure>;
@@ -73,7 +73,7 @@ fn loaded_state() -> Result<AppState, Box<dyn std::error::Error>> {
     Ok(state)
 }
 
-fn choices(state: &AppState) -> Result<pob_core::skill_choices::SkillChoices, String> {
+fn choices(state: &AppState) -> Result<SkillChoices, String> {
     let output = state
         .evaluate_active_build()
         .map_err(|err| err.to_string())?;
@@ -166,19 +166,93 @@ fn choices_that_do_not_exist_are_errors() -> TestResult {
     Ok(())
 }
 
-#[test]
-fn a_calcs_target_shows_its_choices_and_leaves_the_build() -> TestResult {
-    let state = loaded_state()?;
-    let build = doc(&state)?.clone();
+/// The choices that the Calcs tab shows for a group of the active build.
+fn calcs_choices(state: &AppState, group_index: usize) -> Result<SkillChoices, Failure> {
     let game = state.bundle(Game::Poe2).ok_or("no bundle")?;
-    let target: CalcsSkillTarget =
-        serde_json::from_value(json!({"group_index": 1, "minion": "Bear", "stages": null}))?;
-    assert_eq!(target.choices.stages, PatchField::Clear);
-    let out = evaluate_calcs_target(&build, game, &target)?;
-    let minion = out.skill_choices.and_then(|all| all.minion);
-    let selected = minion.ok_or("no minion")?.selected;
-    assert_eq!(selected.as_deref(), Some("Bear"));
-    assert_eq!(doc(&state)?, &build);
+    let out = evaluate_calcs_target(doc(state)?, game, CalcsSkillTarget { group_index })?;
+    Ok(out.skill_choices.ok_or("no choices")?)
+}
+
+#[test]
+fn the_calcs_tab_saves_its_choices_apart_from_the_main_choices() -> TestResult {
+    let mut state = loaded_state()?;
+    state.set_main_socket_group(2)?;
+    let before = doc(&state)?.clone();
+    let main = choices(&state)?;
+    assert_eq!(calcs_choices(&state, 1)?, main);
+
+    let update: SkillChoicesUpdate = serde_json::from_value(json!({
+        "stat_set": 2, "stages": 5, "mines": 3, "minion": "Bear", "minion_skill": 2,
+        "minion_stat_set": 2, "minion_item_set": 4, "skill_part": 1,
+    }))?;
+    state.update_calcs_skill_choices(1, Some(1), &update)?;
+    assert_eq!(choices(&state)?, main);
+    let calcs = calcs_choices(&state, 1)?;
+    assert_eq!(calcs.stat_set, 2);
+    let minion = calcs.minion.as_ref().ok_or("no minion")?;
+    assert_eq!(minion.selected.as_deref(), Some("Bear"));
+    assert_eq!((minion.skill, minion.stat_set), (2, 2));
+
+    let saved = state.export_build_xml()?;
+    for part in [
+        r#"mainActiveSkillCalcs="1""#,
+        r#"skillPartCalcs="1""#,
+        r#"skillStageCountCalcs="5""#,
+        r#"skillMineCountCalcs="3""#,
+        r#"skillMinionCalcs="Bear""#,
+        r#"skillMinionSkillCalcs="2""#,
+        r#"skillMinionItemSetCalcs="4""#,
+        r#"<StatSetCalcsIndex grantedEffect="WolvesPlayer" index="2"/>"#,
+        r#"<MinionSkillIndexLookupCalcs grantedEffect="WolvesPlayer">"#,
+    ] {
+        assert!(saved.contains(part), "{part} is not in {saved}");
+    }
+    let mut reopened = loaded_state()?;
+    reopened.import_build(&saved)?;
+    assert_eq!(doc(&reopened)?.skill_sets, doc(&state)?.skill_sets);
+    assert_eq!(choices(&reopened)?, main);
+    assert_eq!(calcs_choices(&reopened, 1)?, calcs);
+
+    state.undo()?;
+    assert_eq!(doc(&state)?, &before);
+    Ok(())
+}
+
+#[test]
+fn a_group_that_adopts_an_item_group_has_its_choices() -> TestResult {
+    // The plain group 2 adopts the group of the helmet, which is group 3.
+    let mut state = loaded_state()?;
+    let stat_set = |number| SkillChoicesUpdate {
+        stat_set: Some(number),
+        ..SkillChoicesUpdate::default()
+    };
+    state.set_main_socket_group(2)?;
+    state.update_main_skill_choices(&stat_set(2))?;
+    state.set_main_socket_group(3)?;
+    assert_eq!(choices(&state)?.stat_set, 2);
+    state.update_main_skill_choices(&stat_set(1))?;
+    assert_eq!(choices(&state)?.stat_set, 1);
+
+    state.update_calcs_skill_choices(1, None, &stat_set(1))?;
+    state.update_calcs_skill_choices(2, Some(1), &stat_set(2))?;
+    assert_eq!(calcs_choices(&state, 2)?.stat_set, 2);
+    assert_eq!(choices(&state)?.stat_set, 1);
+
+    let gems = |index: usize| -> Result<_, Failure> {
+        let group = &doc(&state)?.skill_sets[0].groups[index];
+        Ok(group.gems[0].clone())
+    };
+    assert_eq!(gems(1)?.stat_set_indexes["WolvesPlayer"], 1);
+    assert_eq!(gems(1)?.calcs.stat_set_indexes["WolvesPlayer"], 2);
+    assert!(gems(2)?.stat_set_indexes.is_empty() && gems(2)?.calcs.is_empty());
+
+    let stages = GemUpdate {
+        skill_stage_count: PatchField::Set(7),
+        ..GemUpdate::default()
+    };
+    state.update_gem(2, 0, stages)?;
+    let groups = &doc(&state)?.skill_sets[0].groups;
+    assert_eq!(groups[1].gems[0].skill_stage_count, Some(7));
     Ok(())
 }
 
@@ -268,7 +342,7 @@ fn a_gem_corruption_sets_the_level_change() -> TestResult {
     Ok(())
 }
 
-fn poe1_choices(gem: &str) -> Result<pob_core::skill_choices::SkillChoices, Failure> {
+fn poe1_choices(gem: &str) -> Result<SkillChoices, Failure> {
     let parts = json!([{"name": "Hit", "flags": {}}, {"name": "Beam", "flags": {"stages": true}}]);
     let mut beam = skill("Beam", "Beam", &json!({"parts": parts}));
     let mut mine = skill("Mine", "Mine", &json!({"skill_types": ["RemoteMined"]}));

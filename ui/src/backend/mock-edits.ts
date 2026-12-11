@@ -138,6 +138,7 @@ function addSkillGroup(build: BuildView, label: string | null, slot: string | nu
     is_persistent_buff: false,
     label: normalizeOptional(label),
     main_active_skill: 1,
+    main_active_skill_calcs: 1,
     slot: normalizeOptional(slot),
     source: null,
     ...initialPoe2Fields(build),

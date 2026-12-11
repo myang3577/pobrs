@@ -3,6 +3,7 @@ import type { BaselineStats } from "../stats/stat-delta";
 import { CalcsSkillBar } from "./calcs/inspect/CalcsSkillBar";
 import { InspectedCalcs } from "./calcs/inspect/InspectedCalcs";
 import type { JSX } from "react";
+import type { SkillChoiceEdits } from "../shared/skill-choices/skill-choice-edits";
 import { StatBreakdownPanel } from "./calcs/StatBreakdownPanel";
 import { useCalcsInspect } from "./calcs/inspect/use-calcs-inspect";
 import { useStatBreakdown } from "./calcs/use-stat-breakdown";
@@ -21,6 +22,8 @@ interface CalcsTabProps {
   readonly getStatBreakdown: IpcClient["getStatBreakdown"];
   /** Backend query that calculates the build with another main skill. */
   readonly inspectCalcs: IpcClient["inspectCalcs"];
+  /** Changes the choices of the Calcs tab about a skill. */
+  readonly onUpdateChoices: SkillChoiceEdits["handleUpdateCalcsSkillChoices"];
   /** Stat whose breakdown is open. */
   readonly selectedStat: string | undefined;
   /** Increments when external navigation (e.g. Sidebar) resets Calcs to Main Skill. */
@@ -35,6 +38,7 @@ function CalcsTab({
   buildRevision,
   getStatBreakdown,
   inspectCalcs,
+  onUpdateChoices,
   selectedStat,
   targetResetCount,
   onSelectedStatChange,
@@ -60,6 +64,7 @@ function CalcsTab({
           status={inspected.status}
           error={inspected.error}
           onChange={setTarget}
+          onUpdate={onUpdateChoices}
         />
       )}
       {selection.selectedStat !== undefined && (

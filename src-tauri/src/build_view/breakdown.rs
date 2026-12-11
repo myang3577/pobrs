@@ -33,7 +33,7 @@ impl DesktopState {
     pub(crate) fn stat_breakdown(
         &self,
         stat: &str,
-        target: &CalcsSkillTarget,
+        target: Option<CalcsSkillTarget>,
     ) -> Result<Option<StatBreakdown>, String> {
         let state = self.lock()?;
         let Some(doc) = state.active_build() else {
@@ -48,7 +48,7 @@ impl DesktopState {
     /// Calculates the active build with the main skill of `target`. The build stays unchanged.
     pub(crate) fn inspect_calcs(
         &self,
-        target: &CalcsSkillTarget,
+        target: CalcsSkillTarget,
     ) -> Result<CalcsInspectView, String> {
         let state = self.lock()?;
         let doc = state
@@ -80,8 +80,7 @@ pub(crate) async fn get_stat_breakdown(
     target: Option<CalcsSkillTarget>,
     state: State<'_, DesktopState>,
 ) -> Result<Option<StatBreakdown>, String> {
-    let target = target.unwrap_or_default();
-    run_blocking(state, move |desktop| desktop.stat_breakdown(&stat, &target)).await
+    run_blocking(state, move |desktop| desktop.stat_breakdown(&stat, target)).await
 }
 
 /// Calculates the active build with the main skill of `target` without changing the build.
@@ -90,5 +89,5 @@ pub(crate) async fn inspect_calcs(
     target: CalcsSkillTarget,
     state: State<'_, DesktopState>,
 ) -> Result<CalcsInspectView, String> {
-    run_blocking(state, move |desktop| desktop.inspect_calcs(&target)).await
+    run_blocking(state, move |desktop| desktop.inspect_calcs(target)).await
 }

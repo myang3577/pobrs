@@ -245,6 +245,7 @@ impl AppState {
                 source: None,
                 imbued_support: None,
                 main_active_skill: 1,
+                main_active_skill_calcs: 1,
                 include_in_full_dps: false,
                 group_count: None,
                 weapon_sets: SkillWeaponSets::Both,

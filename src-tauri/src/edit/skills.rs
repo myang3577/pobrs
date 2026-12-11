@@ -17,6 +17,7 @@ macro_rules! with_skill_commands {
             gems::get_gem_tooltip,
             edit::skills::update_gem,
             edit::skills::update_main_skill_choices,
+            edit::skills::update_calcs_skill_choices,
             edit::skills::set_monster_library,
             edit::skills::update_skill_group,
             edit::skills::move_skill_group,
@@ -42,6 +43,15 @@ impl DesktopState {
         choices: &SkillChoicesUpdate,
     ) -> Result<BuildView, String> {
         self.edit(|state| state.update_main_skill_choices(choices))
+    }
+
+    pub(crate) fn update_calcs_skill_choices(
+        &self,
+        group_index: usize,
+        active_skill: Option<u32>,
+        choices: &SkillChoicesUpdate,
+    ) -> Result<BuildView, String> {
+        self.edit(|state| state.update_calcs_skill_choices(group_index, active_skill, choices))
     }
 
     pub(crate) fn set_monster_library(
@@ -97,6 +107,19 @@ pub(crate) async fn update_main_skill_choices(
 ) -> Result<BuildView, String> {
     run_blocking(state, move |desktop| {
         desktop.update_main_skill_choices(&choices)
+    })
+    .await
+}
+
+#[tauri::command]
+pub(crate) async fn update_calcs_skill_choices(
+    group_index: usize,
+    active_skill: Option<u32>,
+    choices: SkillChoicesUpdate,
+    state: State<'_, DesktopState>,
+) -> Result<BuildView, String> {
+    run_blocking(state, move |desktop| {
+        desktop.update_calcs_skill_choices(group_index, active_skill, &choices)
     })
     .await
 }

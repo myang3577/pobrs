@@ -32,7 +32,7 @@ import {
   updateGem,
   updateSkillGroup,
 } from "../mock-edits";
-import { buildForTarget, mockInspectCalcs } from "./skills";
+import { buildForTarget, mockInspectCalcs, updateCalcsSkillChoices } from "./skills";
 import { mockActiveSkills, mockWeaponSets, updateGroup } from "./skill-groups";
 import { mockMonsters, setMonsterLibrary, updateSkillChoices } from "./gems/choices";
 import { demoStatBreakdown } from "./breakdown";
@@ -231,6 +231,7 @@ type SkillMockCommands = Pick<
   | "setSkillGroupFullDps"
   | "toggleGem"
   | "toggleSkillGroup"
+  | "updateCalcsSkillChoices"
   | "updateGem"
   | "updateMainSkillChoices"
   | "updateSkillGroup"
@@ -280,6 +281,8 @@ function createSkillMockCommands(
     toggleGem: async (groupIndex, gemIndex) =>
       edit((build) => toggleGem(build, groupIndex, gemIndex)),
     toggleSkillGroup: async (groupIndex) => edit((build) => toggleGroup(build, groupIndex)),
+    updateCalcsSkillChoices: async (input) =>
+      edit((build) => updateCalcsSkillChoices(build, input)),
     updateGem: async (input) => edit((build) => updateGem(build, input)),
     updateMainSkillChoices: async (choices) => edit((build) => updateSkillChoices(build, choices)),
     updateSkillGroup: async (input) => edit((build) => updateSkillGroup(build, input)),

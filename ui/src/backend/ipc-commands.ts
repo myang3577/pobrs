@@ -266,6 +266,8 @@ function createSkillCommands(invoke: Invoke, edit: EditCommand): SkillCommands {
       edit("move_skill_group", { fromIndex, toIndex }),
     pasteSkillGroup: async (paste) => edit("paste_skill_group", { paste }),
     setMonsterLibrary: async (library, ids) => edit("set_monster_library", { ids, library }),
+    updateCalcsSkillChoices: async ({ groupIndex, activeSkill, choices }) =>
+      edit("update_calcs_skill_choices", { activeSkill, choices, groupIndex }),
     updateMainSkillChoices: async (choices) => edit("update_main_skill_choices", { choices }),
   };
 }

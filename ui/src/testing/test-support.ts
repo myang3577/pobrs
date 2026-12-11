@@ -46,12 +46,18 @@ function createDeferred<TValue>(): Deferred<TValue> {
 
 type CalcsTabHarnessProps = Omit<
   CalcsTabProps,
-  "inspectCalcs" | "onSelectedStatChange" | "selectedStat"
-> & { readonly inspectCalcs?: CalcsTabProps["inspectCalcs"] };
+  "inspectCalcs" | "onSelectedStatChange" | "onUpdateChoices" | "selectedStat"
+> &
+  Partial<Pick<CalcsTabProps, "inspectCalcs" | "onUpdateChoices">>;
 
 async function noInspection(): Promise<CalcsInspectView> {
   await Promise.resolve();
   throw new Error("this test does not calculate other skills");
+}
+
+async function noUpdate(): Promise<boolean> {
+  await Promise.resolve();
+  throw new Error("this test does not change choices");
 }
 
 /** The Calcs tab with the selected stat state that the app owns. */
@@ -59,6 +65,7 @@ function CalcsTabHarness(props: CalcsTabHarnessProps): JSX.Element {
   const [selectedStat, setSelectedStat] = useState<string>();
   return createElement(CalcsTab, {
     inspectCalcs: noInspection,
+    onUpdateChoices: noUpdate,
     ...props,
     onSelectedStatChange: setSelectedStat,
     selectedStat,

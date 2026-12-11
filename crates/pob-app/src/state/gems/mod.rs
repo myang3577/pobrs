@@ -11,8 +11,6 @@ mod groups;
 mod groups_tests;
 mod monsters;
 mod ranking;
-#[cfg(test)]
-mod skill_choices_tests;
 mod source_groups;
 #[cfg(test)]
 mod tests;
@@ -20,8 +18,8 @@ mod tooltip;
 #[cfg(test)]
 mod tooltip_tests;
 
-pub use choices::SkillChoicesUpdate;
-pub(crate) use choices::{main_group_index, update_skill_choices};
+pub use choices::{SkillChoicesUpdate, group_selected_skills};
+pub(crate) use choices::{find_choice_group, swap_calcs_choices};
 pub use edits::{GemCorruption, GemUpdate, PatchField, SkillGroupUpdate};
 pub use groups::{GemPaste, SkillGroupPaste};
 pub use monsters::{MonsterLibrary, MonsterOption};
@@ -42,7 +40,7 @@ use pob_data_gen::game_data::{GameDataBundle, GemDef, GemListing, SkillDef};
 use serde::{Deserialize, Serialize};
 
 use super::AppState;
-use super::edit::{active_skill_set_ref, not_found, skill_group_mut};
+use super::edit::{active_skill_set_ref, not_found};
 use crate::AppError;
 
 /// Highest gem level that the gem forms accept.
@@ -403,8 +401,7 @@ impl AppState {
                     max_part.unwrap_or(skill_part)
                 )));
             }
-            let group = skill_group_mut(state.active_build_mut()?, group_index)?;
-            group.gems[gem_index].skill_part = Some(skill_part);
+            state.choice_gem_mut(group_index, gem_index)?.skill_part = Some(skill_part);
             Ok(())
         })
     }

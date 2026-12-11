@@ -37,7 +37,7 @@ use setup::weapon_sets;
 pub use setup::weapon_sets::{FixedWeaponSets, GroupWeaponSets, skill_group_weapon_sets};
 pub(crate) use skill::skill_type_id;
 pub use skill::{
-    apply_adopted_group_target, compatible_support_skill_ids, gem_instance_stats, gem_states,
+    AdoptingGroup, adopting_group, compatible_support_skill_ids, gem_instance_stats, gem_states,
     group_active_skill_entries, has_global_effect,
 };
 pub use tree::{passive_tree_annotations, spec_class};

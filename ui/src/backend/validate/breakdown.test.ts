@@ -54,11 +54,11 @@ describe("calcs IPC", () => {
     const client = createIpcClient();
 
     await client.getStatBreakdown("Life");
-    await client.getStatBreakdown("FullDPS", { group_index: 1, skill_part: 2 });
+    await client.getStatBreakdown("FullDPS", { group_index: 1 });
     await expect(client.inspectCalcs({ group_index: 1 })).resolves.toStrictEqual(INSPECTION);
     expect(invoke.mock.calls).toStrictEqual([
       ["get_stat_breakdown", { stat: "Life", target: undefined }],
-      ["get_stat_breakdown", { stat: "FullDPS", target: { group_index: 1, skill_part: 2 } }],
+      ["get_stat_breakdown", { stat: "FullDPS", target: { group_index: 1 } }],
       ["inspect_calcs", { target: { group_index: 1 } }],
     ]);
   });

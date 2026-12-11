@@ -176,6 +176,7 @@ impl AppState {
                 source: None,
                 imbued_support: None,
                 main_active_skill: 1,
+                main_active_skill_calcs: 1,
                 include_in_full_dps: paste.include_in_full_dps,
                 group_count: None,
                 weapon_sets: paste.weapon_sets,

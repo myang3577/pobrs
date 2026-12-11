@@ -4,6 +4,7 @@
 import type { BuildView, Game } from "./index";
 import type { GemTooltip, GemTooltipRequest } from "./gem-tooltip";
 import type { MonsterLibrary, MonsterOption, SkillChoicesUpdate } from "./skill-choices";
+import type { CalcsSkillChoicesInput } from "./calcs";
 
 /** Attribute color of a gem. `none` means no single highest requirement. */
 type GemColor = "dex" | "int" | "none" | "str";
@@ -169,6 +170,8 @@ interface SkillCommands {
   getGemTooltip: (request: GemTooltipRequest) => Promise<GemTooltip>;
   /** Changes the choices of the main skill. */
   updateMainSkillChoices: (choices: SkillChoicesUpdate) => Promise<BuildView>;
+  /** Changes the choices of the Calcs tab. The main output keeps its choices. */
+  updateCalcsSkillChoices: (input: CalcsSkillChoicesInput) => Promise<BuildView>;
   /** The monsters that a library offers, sorted by name. Empty when the data is not loaded. */
   listMonsters: (game: Game, library: MonsterLibrary) => Promise<readonly MonsterOption[]>;
   /** Replaces the monsters of a library of the build. */

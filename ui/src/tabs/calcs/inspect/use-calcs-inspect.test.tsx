@@ -14,14 +14,12 @@ import {
   CalcsTabHarness,
   POE1_XML,
   createDeferred,
-  currentBuild,
   evaluatedBuild,
   stubInspection,
 } from "../../../testing/test-support";
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { createMockClient } from "../../../backend/mock-backend";
-import { mockInspectCalcs } from "../../../backend/mock-build/skills";
 
 type Inspect = (target: CalcsSkillTarget) => Promise<CalcsInspectView>;
 
@@ -176,20 +174,6 @@ async function loadedMockClient(): Promise<ReturnType<typeof createMockClient>> 
   return client;
 }
 
-function buildWithSavedPart(current: BuildView): BuildView {
-  const [mainGroup] = current.skills;
-  const [mainGem] = mainGroup?.gems ?? [];
-  if (mainGroup === undefined || mainGem === undefined) {
-    throw new Error("missing demo main gem");
-  }
-  const updated: SkillGroupView = {
-    ...mainGroup,
-    active_skill_part_counts: [3],
-    gems: [{ ...mainGem, part_count: 3, skill_part: 2 }, ...mainGroup.gems.slice(1)],
-  };
-  return { ...current, skills: [updated, ...current.skills.slice(1)] };
-}
-
 describe("mock Calcs inspection and Full DPS parity", () => {
   it("aligns FullDPS total, rows, breakdown components, and MainSkillName with the resolved target", async () => {
     const client = await loadedMockClient();
@@ -224,27 +208,5 @@ describe("mock Calcs inspection and Full DPS parity", () => {
       inspected.stats["FullDPS"],
     ]).toStrictEqual([1, 25_000, 100, 25_000, 25_000, 25_000, "Fireball", rowSum]);
     expect(inspected.full_dps_skills[0]?.combined_dps).toBeGreaterThan(25_000);
-  });
-
-  it("accepts default {} on empty skills, rejects explicit part on empty group, and keeps saved part", async () => {
-    const client = await loadedMockClient();
-    await client.addSkillGroup("Empty", null);
-    await expect(client.inspectCalcs({ group_index: 1, skill_part: 1 })).rejects.toThrow(
-      "the skill group has no active skill",
-    );
-    const withSavedPart = buildWithSavedPart(await currentBuild(client));
-    const loaded = new Set<"poe1" | "poe2">(["poe1"]);
-    const omittedPart = mockInspectCalcs(withSavedPart, loaded, { group_index: 0 });
-    const explicitPart1 = mockInspectCalcs(withSavedPart, loaded, {
-      group_index: 0,
-      skill_part: 1,
-    });
-    expect(omittedPart.stats["TotalDPS"]).toBe(withSavedPart.stats["TotalDPS"]);
-    expect(explicitPart1.stats["TotalDPS"]).not.toBe(withSavedPart.stats["TotalDPS"]);
-    await client.removeSkillGroup(1);
-    await client.removeSkillGroup(0);
-    const emptyBuild = await currentBuild(client);
-    const defaultView = await client.inspectCalcs({});
-    expect([emptyBuild.skills.length, defaultView.stats]).toStrictEqual([0, emptyBuild.stats]);
   });
 });

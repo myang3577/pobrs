@@ -108,12 +108,16 @@ impl BuildDocument {
             .flat_map(|set| &mut set.groups)
             .flat_map(|group| &mut group.gems)
         {
-            let indexes = &gem.stat_set_indexes;
-            gem.unmodelled
-                .retain_parts("StatSetIndex", |effect| indexes.contains_key(effect));
+            for (element, indexes) in [
+                ("StatSetIndex", &gem.stat_set_indexes),
+                ("StatSetCalcsIndex", &gem.calcs.stat_set_indexes),
+            ] {
+                gem.unmodelled
+                    .retain_parts(element, |effect| indexes.contains_key(effect));
+            }
             for (names, choice) in [
                 (MinionChoiceNames::MAIN, &gem.minion),
-                (MinionChoiceNames::CALCS, &gem.minion_calcs),
+                (MinionChoiceNames::CALCS, &gem.calcs.minion),
             ] {
                 gem.unmodelled.retain_parts(names.stat_sets, |effect| {
                     choice.stat_sets.contains_key(effect)

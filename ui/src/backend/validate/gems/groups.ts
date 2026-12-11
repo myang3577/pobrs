@@ -97,6 +97,7 @@ function parseSkillGroupView(value: unknown, command: string, index: number): Sk
     is_persistent_buff: expectBoolean(obj, "is_persistent_buff", command),
     label: expectNullableString(obj, "label", command),
     main_active_skill: expectNumber(obj, "main_active_skill", command),
+    main_active_skill_calcs: expectNumber(obj, "main_active_skill_calcs", command),
     slot: expectNullableString(obj, "slot", command),
     source: expectNullableString(obj, "source", command),
     spirit_reservation_active: expectNullableBoolean(obj, "spirit_reservation_active", command),

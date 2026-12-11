@@ -178,6 +178,8 @@ interface SkillGroupView {
   readonly group_count: number | null;
   /** 1-based index of the main active skill in the group. */
   readonly main_active_skill: number;
+  /** The same for the Calcs tab. */
+  readonly main_active_skill_calcs: number;
   /** Ordered display names of enabled active skills in `main_active_skill` index order. */
   readonly active_skills: readonly string[];
   /** Index in `gems` of the gem that grants each entry of `active_skills`. */

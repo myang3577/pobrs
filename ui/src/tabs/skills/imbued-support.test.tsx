@@ -28,6 +28,7 @@ function group(slot: string | null, imbuedSupport: string | null): SkillGroupVie
     is_persistent_buff: false,
     label: null,
     main_active_skill: 1,
+    main_active_skill_calcs: 1,
     slot,
     source: null,
     spirit_reservation_active: null,

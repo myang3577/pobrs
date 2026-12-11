@@ -47,6 +47,7 @@ function group(gems: readonly GemView[], patch: Partial<SkillGroupView> = {}): S
     is_persistent_buff: false,
     label: null,
     main_active_skill: 1,
+    main_active_skill_calcs: 1,
     slot: null,
     source: null,
     spirit_reservation_active: null,
