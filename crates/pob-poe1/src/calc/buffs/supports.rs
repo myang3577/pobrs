@@ -4,7 +4,7 @@
 use std::collections::BTreeSet;
 
 use pob_core::build_xml::{BuildDocument, SkillGroup};
-use pob_core::mod_db::{EvalConfig, ModDB, ModStore, ModValue};
+use pob_core::mod_db::{EvalConfig, ModDB, ModStore, ModType, ModValue};
 use pob_data_gen::game_data::{GameDataBundle, GemDef, SkillDef, SupportedSkills};
 
 use super::gems::{
@@ -191,30 +191,58 @@ pub(in crate::calc) fn group_supports<'a>(
     list
 }
 
-/// Support effects of a group and, for a granted skill, of the other groups in its slot.
+/// Support effects of a group, of the other groups in its slot for a granted skill, and of the
+/// slots that an item links to its slot.
 fn slot_supports<'a>(socketing: Socketing<'a, '_>, group: &SkillGroup) -> Vec<GemEffect<'a>> {
-    let Socketing { doc, data, db, .. } = socketing;
+    let Socketing { data, db, .. } = socketing;
     let mut list = Vec::new();
     let extra = extra_supports(db, data, group);
     for effect in extra.into_iter().chain(own_supports(socketing, group)) {
         add_best_support(&mut list, effect);
     }
-    let (Some(slot), Some(_)) = (group.slot.as_deref(), group.source.as_deref()) else {
+    let Some(slot) = group.slot.as_deref().map(effective_slot) else {
         return list;
     };
     // The supports that the item gives to its sockets do not apply to the skills that it grants
     // (`CalcTools.lua:95`).
-    let slot = effective_slot(slot);
-    let use_second = use_second_weapon_set(doc);
-    for other in active_skill_set(doc).iter().flat_map(|set| &set.groups) {
-        let same_slot = other.slot.as_deref().map(effective_slot).as_deref() == Some(slot.as_str());
-        if same_slot && other.enabled && slot_in_active_set(other.slot.as_deref(), use_second) {
-            for effect in own_supports(socketing, other) {
-                add_best_support(&mut list, effect);
-            }
+    if group.source.is_some() {
+        add_slot_supports(socketing, &slot, &mut list);
+    }
+    // Supports of another slot that an item links to this slot (`crossLinkedSupportGroups`).
+    let linked = db.tabulate(
+        Some(ModType::List),
+        &["LinkedSupport"],
+        &EvalConfig::default(),
+    );
+    for entry in linked {
+        let ModValue::ListEntry(fields) = &entry.value else {
+            continue;
+        };
+        let text = |key: &str| match fields.get(key) {
+            Some(ModValue::Text(text)) => Some(text.as_str()),
+            _ => None,
+        };
+        if text("targetSlotName") == Some(slot.as_str())
+            && let Some(source) = text("sourceSlot")
+        {
+            add_slot_supports(socketing, source, &mut list);
         }
     }
     list
+}
+
+/// Adds the supports of the enabled groups of `slot` in the active weapon set.
+fn add_slot_supports<'a>(socketing: Socketing<'a, '_>, slot: &str, list: &mut Vec<GemEffect<'a>>) {
+    let doc = socketing.doc;
+    let use_second = use_second_weapon_set(doc);
+    for other in active_skill_set(doc).iter().flat_map(|set| &set.groups) {
+        let same_slot = other.slot.as_deref().map(effective_slot).as_deref() == Some(slot);
+        if same_slot && other.enabled && slot_in_active_set(other.slot.as_deref(), use_second) {
+            for effect in own_supports(socketing, other) {
+                add_best_support(list, effect);
+            }
+        }
+    }
 }
 
 /// Support effects of the sockets of one group in upstream order: the imbued support, then the

@@ -1,6 +1,6 @@
 //! Slot-specific changes of item modifiers: hand conditions, socketed-in slots, and slot numbers.
 
-use pob_core::mod_db::{KeywordFlags, Mod, ModFlags, ModTag, SocketedInTag};
+use pob_core::mod_db::{KeywordFlags, Mod, ModFlags, ModTag, ModValue, SocketedInTag};
 
 /// Whether a modifier of a weapon only applies to attacks with it (`Item.lua`, "Convert accuracy,
 /// L/MGoH and PAD Leech modifiers to local").
@@ -92,6 +92,12 @@ pub(in crate::calc) fn fill_slot(slot: &str, mut mods: Vec<Mod>) -> Vec<Mod> {
                 slot_name: slot.to_owned(),
                 neg: false,
             });
+        }
+        // The supports of this slot also support the skills of the target slot (`mod.sourceSlot`).
+        if m.name == "LinkedSupport"
+            && let ModValue::ListEntry(fields) = &mut m.value
+        {
+            fields.insert("sourceSlot".to_owned(), ModValue::from(slot));
         }
     }
     mods

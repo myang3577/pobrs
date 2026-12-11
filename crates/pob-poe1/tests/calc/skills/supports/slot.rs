@@ -144,3 +144,23 @@ fn totem_skill_outputs_the_totem_limit_of_the_main_skill() -> TestResult {
     assert_eq!(out.stat("TotemsSummoned"), 3.0);
     Ok(())
 }
+
+#[test]
+fn an_item_links_its_supports_to_the_skills_of_another_slot() -> TestResult {
+    let line = ["Socketed Support Gems can also Support Skills from your Body Armour"];
+    let support = group("slot=\"Weapon 1\"", "TestAuraSupport");
+    let groups = format!(
+        "{}{support}",
+        group("slot=\"Body Armour\"", "Determination")
+    );
+    assert_eq!(armour(&[], &groups)?, 100.0);
+    assert_eq!(armour(&line, &groups)?, 150.0);
+    // The supports of the target slot do not support the skills of the item.
+    let reverse = format!(
+        "{}{}",
+        group("slot=\"Weapon 1\"", "Determination"),
+        group("slot=\"Body Armour\"", "TestAuraSupport")
+    );
+    assert_eq!(armour(&line, &reverse)?, 100.0);
+    Ok(())
+}
