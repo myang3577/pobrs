@@ -5,6 +5,7 @@ mod ancestral_boosts;
 mod corpse_explosions;
 mod crossbow_ammo;
 mod damage_effects;
+mod full_dps;
 mod granted_skills;
 mod skill_functions;
 mod skill_type_outputs;

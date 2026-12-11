@@ -64,7 +64,7 @@ fn a_herald_that_the_weapon_disables_still_counts() -> Result<(), String> {
         r#"<Input name="customMods" string="12% increased Damage while affected by a Herald"/>"#;
     let skills = json!([fire_spell("Bolt", 100.0, 100.0), herald()]);
     let out = eval_build(&skills, &json!([]), "", &block, config)?;
-    // 12% more than the hit of 50.
+    // The hit of 50 with 12% increased damage.
     assert_eq!(num(&out, "AverageHit")?, 56.0);
     Ok(())
 }
