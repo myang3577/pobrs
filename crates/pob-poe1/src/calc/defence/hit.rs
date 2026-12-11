@@ -2,7 +2,7 @@
 
 use pob_core::BreakdownUnit::Percent;
 use pob_core::breakdown::StatBreakdown;
-use pob_core::mod_db::{EvalConfig, ModStore, ModType};
+use pob_core::mod_db::{EvalConfig, ModFlags, ModStore, ModType};
 
 use super::ehp_keys::{self, HitRecord, taken_flat_for, taken_mult_for};
 use super::max_hit::max_hit_for_type;
@@ -16,6 +16,10 @@ use crate::calc::breakdown::defence as breakdown;
 use crate::calc::modlib::{hit_chance, modifier, round};
 use crate::calc::output::Poe1CalcOutput;
 use crate::calc::setup::Env;
+
+/// Share of a hit that Impale stores, and the number of stacks that a later hit uses.
+const IMPALE_STORED_BASE: f64 = 0.1;
+const IMPALE_STACKS: f64 = 5.0;
 
 fn evade_chances(env: &Env<'_>, out: &mut Poe1CalcOutput, mut detail: Option<&mut StatBreakdown>) {
     let accuracy = env
@@ -149,6 +153,26 @@ fn suppress_multiplier(cat: &str, out: &Poe1CalcOutput) -> f64 {
     }
 }
 
+/// How much of the damage that Impale stores a hit of `kind` adds on average.
+fn impale_uses(ctx: &HitInput<'_>, kind: &str, out: &Poe1CalcOutput) -> f64 {
+    if kind != "Physical" {
+        return 0.0;
+    }
+    let (flags, share) = match ctx.cat {
+        "Melee" | "Projectile" => (ModFlags::ATTACK, 1.0),
+        "Average" => (ModFlags::ATTACK, 0.5),
+        _ => (ModFlags::NONE, 1.0),
+    };
+    let cfg = EvalConfig {
+        flags,
+        ..EvalConfig::default()
+    };
+    let chance = ctx.env.enemy_db.sum(ModType::Base, &["ImpaleChance"], &cfg);
+    // Upstream subtracts the percentage from 1, so any chance to avoid Impale prevents it.
+    let chance = (chance * share * (1.0 - out.stat("ImpaleAvoidChance"))).max(0.0);
+    IMPALE_STACKS * chance / 100.0 * out.stat("PhysicalTakenReflect")
+}
+
 struct HitInput<'a> {
     env: &'a Env<'a>,
     cfg: &'a EvalConfig,
@@ -160,19 +184,24 @@ struct HitInput<'a> {
     suppress_mult: f64,
 }
 
+/// Damage taken multiplier of `kind` for the configured type of hit.
+fn category_taken_mult(ctx: &HitInput<'_>, kind: &str) -> f64 {
+    let (hit_mult, atk_mult, spell_mult) = taken_mult_for(ctx.env, ctx.cfg, kind);
+    match ctx.cat {
+        "Melee" | "Projectile" => atk_mult,
+        "Spell" | "SpellProjectile" => spell_mult,
+        "Average" => f64::midpoint(spell_mult, atk_mult),
+        _ => hit_mult,
+    }
+}
+
 fn incoming_hit_for_type(
     ctx: &HitInput<'_>,
     kind: &str,
     taken_dmg: f64,
     out: &mut Poe1CalcOutput,
 ) -> (f64, HitTypeInfo) {
-    let (hit_mult, atk_mult, spell_mult) = taken_mult_for(ctx.env, ctx.cfg, kind);
-    let taken_mult = match ctx.cat {
-        "Melee" | "Projectile" => atk_mult,
-        "Spell" | "SpellProjectile" => spell_mult,
-        "Average" => f64::midpoint(spell_mult, atk_mult),
-        _ => hit_mult,
-    };
+    let taken_mult = category_taken_mult(ctx, kind);
     let ignore_res = flag(ctx.env, &format!("SelfIgnore{kind}Resistance"));
     let resist = if ignore_res {
         0.0
@@ -211,17 +240,23 @@ fn incoming_hit_for_type(
             .min(100.0)
     };
     let eff_armour = (ctx.armour * armour_pct / 100.0) * (1.0 + ctx.armour_def);
-    let armour_reduct = if armour_pct > 0.0 {
-        round(armour_reduction_f(eff_armour, taken_dmg * res_mult)).min(ctx.dr_max)
-    } else {
-        0.0
+    let reduction_mult = |damage: f64| {
+        let armour_reduct = if armour_pct > 0.0 {
+            round(armour_reduction_f(eff_armour, damage)).min(ctx.dr_max)
+        } else {
+            0.0
+        };
+        let total_reduct = (armour_reduct + flat_dr).min(ctx.dr_max);
+        1.0 - (total_reduct - overwhelm).clamp(0.0, ctx.dr_max) / 100.0
     };
-    let total_reduct = (armour_reduct + flat_dr).min(ctx.dr_max);
-    let reduct_mult = 1.0 - (total_reduct - overwhelm).clamp(0.0, ctx.dr_max) / 100.0;
+    let reduct_mult = reduction_mult(taken_dmg * res_mult);
     let dr_pct = 100.0 - reduct_mult * 100.0;
     let taken_flat = taken_flat_for(ctx.env, ctx.cfg, kind, ctx.cat);
     let after_red_mult = taken_mult * ctx.suppress_mult;
-    let taken_hit = (taken_dmg * res_mult * reduct_mult + taken_flat).max(0.0) * after_red_mult;
+    let stored = taken_dmg * res_mult * IMPALE_STORED_BASE;
+    let impale = stored * reduction_mult(stored) * impale_uses(ctx, kind, out);
+    let taken_hit =
+        (taken_dmg * res_mult * reduct_mult + taken_flat).max(0.0) * after_red_mult + impale;
     out.set(&format!("{kind}DamageReduction"), dr_pct);
     out.set(&format!("{kind}TakenDamage"), taken_dmg);
     out.set(&format!("{kind}TakenHit"), taken_hit);

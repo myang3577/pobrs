@@ -29,6 +29,7 @@ mod calc {
         mod damage_taken;
         mod defences;
         mod life_pools;
+        mod map_affixes;
         mod maxhit_ehp;
         mod regeneration;
     }
