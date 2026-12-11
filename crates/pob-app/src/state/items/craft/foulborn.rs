@@ -117,7 +117,7 @@ impl CraftText {
         };
         let name = plain_name(&self.properties.name);
         let lines: Vec<_> = self
-            .active_lines()
+            .active_explicit_lines()
             .map(|index| (index, normalized(&parse_mod_line(self.text_at(index)).line)))
             .collect();
         data.foulborn

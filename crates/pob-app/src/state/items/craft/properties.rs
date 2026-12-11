@@ -34,8 +34,8 @@ pub(super) struct Source {
     pub(super) lines: Range<usize>,
     pub(super) implicit: bool,
     pub(super) roll_id: Option<u32>,
-    /// Whether the selected variant has the line. Read for `PoE` 1 only.
-    pub(super) active: bool,
+    /// Whether this is an active explicit modifier of a `PoE` 1 item.
+    pub(super) active_explicit: bool,
 }
 
 #[expect(clippy::struct_excessive_bools, reason = "independent item flags")]
@@ -384,20 +384,13 @@ pub(super) fn parsed_sources(
     match reader.game() {
         Game::Poe1 => {
             let (parsed, sources) = ParsedItem::craft_sources(raw, reader.poe1_options());
-            let active: Vec<_> = parsed
-                .explicit_mods
-                .iter()
-                .filter(|line| parsed.mod_line_active(&line.tags))
-                .map(|line| line.raw.trim())
-                .collect();
-            let texts: Vec<_> = raw.text.lines().map(str::trim).collect();
             let sources = sources
                 .into_iter()
-                .map(|(line, implicit, id)| Source {
-                    lines: line..line + 1,
-                    implicit,
-                    roll_id: Some(id),
-                    active: texts.get(line).is_some_and(|text| active.contains(text)),
+                .map(|source| Source {
+                    lines: source.line..source.line + 1,
+                    implicit: source.implicit,
+                    roll_id: Some(source.roll_id),
+                    active_explicit: source.active_explicit,
                 })
                 .collect();
             (ParsedProperties::poe1(parsed), sources)
@@ -410,7 +403,7 @@ pub(super) fn parsed_sources(
                     lines: source.lines,
                     implicit: source.implicit,
                     roll_id: source.roll_id,
-                    active: true,
+                    active_explicit: false,
                 })
                 .collect();
             (ParsedProperties::poe2(parsed, reader.data()), sources)

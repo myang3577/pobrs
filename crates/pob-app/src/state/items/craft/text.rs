@@ -136,11 +136,11 @@ impl CraftText {
         })
     }
 
-    /// The current positions of the modifiers of the selected variant.
-    pub(super) fn active_lines(&self) -> impl Iterator<Item = usize> {
+    /// The current positions of the explicit modifiers of the selected variant.
+    pub(super) fn active_explicit_lines(&self) -> impl Iterator<Item = usize> {
         self.sources
             .iter()
-            .filter(|source| source.active)
+            .filter(|source| source.active_explicit)
             .filter_map(|source| self.index_of_original(source.lines.start))
     }
 
@@ -349,7 +349,7 @@ impl CraftText {
             lines: index..index + 1,
             implicit,
             roll_id: None,
-            active: true,
+            active_explicit: !implicit,
         });
     }
 

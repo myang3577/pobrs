@@ -100,3 +100,45 @@ fn a_rare_item_has_no_foulborn_modifiers() -> TestResult {
     assert_eq!(craft(&state)?.foulborn, []);
     Ok(())
 }
+
+#[test]
+fn foulborn_apply_and_revert_leave_an_identical_implicit_untouched() -> TestResult {
+    let crit = "30% increased Global Critical Strike Chance";
+    let mutated = "(25-40)% increased Effect of Consecrated Ground you create";
+    let header = "Rarity: UNIQUE\nGifts from Above\nDiamond Ring\nImplicits: 1";
+    let original = format!("{header}\n{crit}\n{crit}");
+    let mut state = craft_build(Game::Poe1, &original)?;
+    let mut bundle = state.bundle(Game::Poe1).cloned().ok_or("no bundle")?;
+    bundle.data.foulborn = serde_json::from_value(json!([{
+        "unique": "Gifts from Above",
+        "original": ["(30-35)% increased Global Critical Strike Chance"],
+        "mutated": [mutated]
+    }]))?;
+    state.load_bundle(bundle);
+
+    apply(&mut state, |patch| {
+        patch.foulborn = Some(FoulbornPatch {
+            index: 0,
+            active: true,
+        });
+    })?;
+    assert!(
+        raw(&state)?
+            .text
+            .ends_with(&format!("Implicits: 1\n{crit}\n{{mutated}}{mutated}"))
+    );
+    assert_eq!(active(&state)?, [true]);
+
+    apply(&mut state, |patch| {
+        patch.foulborn = Some(FoulbornPatch {
+            index: 0,
+            active: false,
+        });
+    })?;
+    assert_eq!(
+        raw(&state)?.text,
+        format!("{header}\n{crit}\n(30-35)% increased Global Critical Strike Chance")
+    );
+    assert_eq!(active(&state)?, [false]);
+    Ok(())
+}
