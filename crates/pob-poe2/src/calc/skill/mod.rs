@@ -434,9 +434,13 @@ pub(super) fn build_skill(
     let (supp_lvl, supp_qual) = if options.granted_by_support {
         (0.0, 0)
     } else {
+        let first = granted_effects::first_granted_effect(data, gem, skill);
+        let mut types = first.skill_types.iter().cloned().collect();
+        let first_linked =
+            (first.id != skill.id).then(|| link_supports(group_gems, data, &mut types));
         support_gem_bonuses(
-            &linked,
-            skill,
+            first_linked.as_ref().unwrap_or(&linked),
+            first,
             gem,
             data,
             constants,

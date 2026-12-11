@@ -1,8 +1,10 @@
 //! Tests of the rules of active skills and of the supports that change how they are used.
 
 mod always_hit;
+mod ancestral_boosts;
 mod corpse_explosions;
 mod crossbow_ammo;
+mod damage_effects;
 mod granted_skills;
 mod skill_functions;
 mod skill_type_outputs;

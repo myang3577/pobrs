@@ -6,9 +6,11 @@ use pob_core::build_xml::BuildDocument;
 use pob_core::mod_db::{EvalConfig, ModFlags, ModStore, ModType};
 
 use super::super::extra::shield_weapon;
-use super::super::hands::{HandResult, PassContext, crit_store, damage_store};
+use super::super::hands::{HandResult, PassContext};
 use super::super::mechanics::{inherent_damage, is_self_cast};
 use super::super::skill_cfg::is_weapon_attack;
+use super::crit::crit_store;
+use super::hit_damage::damage_store;
 use crate::calc::damage::{self, TYPES};
 use crate::calc::items::{self, Weapon};
 
@@ -327,7 +329,7 @@ fn capture_hit(
         return;
     }
     let attack = is_weapon_attack(cfg);
-    let db = damage_store(ctx.db, &pass.exerted);
+    let db = damage_store(ctx.db, &pass.exerted, pass.reload.as_ref());
     let multiplier = ctx
         .skill_base_multiplier()
         .or_else(|| ctx.setup.data.get("baseMultiplier").copied())

@@ -2,6 +2,7 @@
 //! extras (`CalcOffence.lua`).
 
 mod ailment_chances;
+pub(in crate::calc) mod ancestral_boost;
 mod area;
 mod buildup;
 mod hit_time;

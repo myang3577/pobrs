@@ -2,6 +2,7 @@
 
 use pob_core::mod_db::{EvalConfig, ModDB, ModStore, ModType};
 
+use super::super::hit::hit_damage::damage_store;
 use super::{ExtraOffenceInput, mod_mult_full};
 use crate::calc::output::CalcOutput;
 
@@ -54,6 +55,10 @@ fn melee_weapon_range(inp: &ExtraOffenceInput<'_>) -> f64 {
 }
 
 pub(super) fn record_weapon_range_and_area(inp: &ExtraOffenceInput<'_>, out: &mut CalcOutput) {
+    // Ancestral Boosts change the area of attacks.
+    let exerted = &inp.passes[0].exerted;
+    let db = damage_store(inp.db, exerted, None);
+    let inp = &ExtraOffenceInput { db: &db, ..*inp };
     let cfg = &inp.passes[0].cfg;
     let is_melee = inp.setup.skill_flags.contains("melee");
     if is_melee && inp.setup.types.contains("MeleeSingleTarget") {
@@ -86,6 +91,7 @@ pub(super) fn record_weapon_range_and_area(inp: &ExtraOffenceInput<'_>, out: &mu
 
     let has_area = inp.setup.skill_flags.contains("area")
         || base_radius.is_some()
+        || exerted.is_boosted()
         || (inp.setup.skill_flags.contains("mine") && inp.setup.types.contains("Aura"));
     if !has_area {
         return;

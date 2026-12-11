@@ -27,6 +27,7 @@ use pob_data_gen::game_data::{GameDataBundle, SkillDef};
 use crate::mod_parser::with_gem_types;
 
 pub(super) use self::ailments::DamagingAilmentOut;
+pub(super) use self::extra::ancestral_boost::base_mods as ancestral_boost_mods;
 pub(super) use self::extra::weapon_disabled;
 pub(super) use self::extra::{Warcries, warcries};
 use self::extra::{

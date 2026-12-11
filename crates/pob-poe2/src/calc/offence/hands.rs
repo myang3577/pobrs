@@ -1,6 +1,6 @@
 //! Per-hand and offhand shield pass evaluation and dual-wield combination.
 
-use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModType};
+use pob_core::mod_db::{EvalConfig, ModDB, ModStore, ModType};
 use pob_data_gen::game_data::SkillLevelDef;
 
 use super::accuracy::{AttackAccuracy, HitChanceResult, attack_hit_chance, enemy_block_chance};
@@ -10,13 +10,14 @@ use super::extra::{
     shield_weapon, warcry_cast_time,
 };
 use super::has_no_use_time;
+use super::hit::crit::{crit_store, eval_crit};
+use super::hit::hit_damage::evaluate_hit_damage;
 use super::mechanics::{
-    ReloadStats, SpeedInput, base_damage, crossbow_reload, eval_crit, is_self_cast, round_to,
-    skill_cooldown, speed,
+    ReloadStats, SpeedInput, crossbow_reload, is_self_cast, skill_cooldown, speed,
 };
 use super::skill_cfg::{is_fake_hit, is_weapon_attack, skill_cfg};
 use super::triggers::trigger_rate;
-use crate::calc::damage::{self, Damage, Enemy, HitPass};
+use crate::calc::damage::{Damage, Enemy, HitPass};
 use crate::calc::items::Weapon;
 use crate::calc::setup::Env;
 use crate::calc::skill::{self, MainSkill, SkillSetup};
@@ -200,6 +201,11 @@ fn eval_hand_speed(
             spd *= ctx.action_speed;
         }
     }
+    if cfg.base_flags.contains("totem") {
+        let totem_speed = ["TotemActionSpeed"];
+        let any = EvalConfig::default();
+        spd *= 1.0 + ctx.env.db.sum(ModType::Inc, &totem_speed, &any) / 100.0;
+    }
     let cast_rate = spd;
     if let Some(cd) = cooldown
         && !ctx.db.flag(&["CooldownDoesNotLimitSkillSpeed"], cfg)
@@ -225,53 +231,6 @@ fn eval_hand_speed(
         pass_cooldown: cooldown,
         reload,
     }
-}
-
-/// Base, summed, and mitigated hit damage of a pass. The exerted attacks add their modifiers.
-fn evaluate_hit_damage(
-    ctx: &PassContext<'_>,
-    cfg: &EvalConfig,
-    weapon: Option<&Weapon>,
-    exerted: &ExertedAttacks,
-    crit_multiplier: f64,
-) -> (Damage, Damage, HitPass) {
-    let skill_base = base_damage(ctx.db, cfg, ctx.setup, ctx.skill_base_multiplier(), weapon);
-    let dmg_db = damage_store(ctx.db, exerted);
-    let physical_mode = ctx.env.config.text("physMode").unwrap_or("AVERAGE");
-    let tables = damage::tables(&dmg_db, cfg, physical_mode);
-    let summed = damage::summed(&skill_base, &tables);
-    let modified = damage::modified(&dmg_db, cfg, &summed);
-    let hits = damage::evaluate_hits(
-        &dmg_db,
-        cfg,
-        ctx.enemy,
-        &modified,
-        crit_multiplier,
-        ctx.is_trap_or_mine,
-    );
-    (skill_base, summed, hits)
-}
-
-pub(super) fn damage_store<'a>(db: &'a dyn ModStore, exerted: &ExertedAttacks) -> ModDB<'a> {
-    let mut damage = ModDB::with_parent(db);
-    for modifier in exerted.mods() {
-        damage.add_mod(modifier);
-    }
-    damage
-}
-
-pub(super) fn crit_store(db: &dyn ModStore, uncapped: Option<f64>) -> ModDB<'_> {
-    let mut hand_db = ModDB::with_parent(db);
-    if let Some(uncapped) = uncapped
-        && uncapped > 100.0
-    {
-        hand_db.add_mod(Mod::number(
-            "Multiplier:ExcessHitChance",
-            ModType::Base,
-            round_to(uncapped - 100.0, 2),
-        ));
-    }
-    hand_db
 }
 
 /// Chance of a hand pass to hit the enemy.
@@ -341,8 +300,13 @@ pub(super) fn eval_hand_pass(
     let hit_chance = hit_res.hit_chance;
 
     let exerted = exerted_attacks(ctx, &cfg, exert_speed.unwrap_or(spd));
-    let (skill_base, summed, hits) =
-        evaluate_hit_damage(ctx, &cfg, weapon, &exerted, crit_multiplier);
+    let (skill_base, summed, hits) = evaluate_hit_damage(
+        ctx,
+        &cfg,
+        weapon,
+        (&exerted, reload.as_ref()),
+        (crit_chance, crit_multiplier),
+    );
     let average_hit = if is_fake_hit(&cfg) {
         0.0
     } else {
@@ -505,7 +469,7 @@ pub(super) fn build_hand_passes(
         ));
         // The Infernal Cry uptime uses the combined speed of both hands (`CalcOffence.lua:3179`).
         let speed = combined_speed(passes[0].speed, passes[1].speed);
-        if passes[0].exerted.has_cry() {
+        if passes[0].exerted.depends_on_speed() {
             passes[0] = eval_hand_pass(
                 ctx,
                 Some(main_weapon),

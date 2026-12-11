@@ -548,6 +548,7 @@ fn seed_base(env: &mut Env, class: Option<&TreeClass>, constants: &Poe2Constants
     ];
     mods.extend(radius_and_limit_mods(env, constants));
     mods.extend(tailwind_mods());
+    mods.extend(super::offence::ancestral_boost_mods());
     mods.extend(combat_constant_mods(constants));
     for element in ["Fire", "Cold", "Lightning"] {
         mods.push(base(&format!("{element}Resist"), penalty));

@@ -52,6 +52,20 @@ pub(in crate::calc) fn gem_effects<'a>(
     })
 }
 
+/// The effect that sets which supports change the level and quality of `gem`: the first one that
+/// it grants (`getSourceGemPropertyInfo`).
+pub(super) fn first_granted_effect<'a>(
+    data: &'a GameDataBundle,
+    gem: Option<&GemSpec>,
+    skill: &'a SkillDef,
+) -> &'a SkillDef {
+    let effects = gem.map_or_else(Vec::new, |gem| gem_effects(data, gem));
+    let first = effects.first().copied().filter(|first| !first.is_support);
+    first
+        .filter(|_| effects.iter().any(|effect| effect.id == skill.id))
+        .unwrap_or(skill)
+}
+
 /// The effects that `gem` grants, each with whether it is enabled. The `enableGlobal<index>`
 /// toggle only gates effects with a global effect (`CalcSetup.lua:2321`), and only the first two
 /// effects have one.
