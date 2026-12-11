@@ -47,16 +47,16 @@ fn check_choice(what: &str, value: u32, max: usize) -> Result<u32, AppError> {
     Ok(value)
 }
 
-/// Index of the main skill group of `doc`. A `PoE` 1 build without that group uses the last one.
+/// Index of the main skill group of `doc`. A build without that group uses the last one, as the
+/// calculation does.
 pub(crate) fn main_group_index(doc: &BuildDocument) -> usize {
     let count = active_skill_set_ref(doc).map_or(0, |set| set.groups.len());
     let position = usize::try_from(doc.meta.main_socket_group).unwrap_or(usize::MAX);
-    let position = if doc.game == Game::Poe1 && count > 0 {
-        position.clamp(1, count)
-    } else {
-        position
+    let position = match doc.game {
+        Game::Poe1 => position.max(1),
+        Game::Poe2 => position,
     };
-    position.checked_sub(1).unwrap_or(usize::MAX)
+    position.min(count).checked_sub(1).unwrap_or(usize::MAX)
 }
 
 /// Index in `options` of the active skill `active`, or of the main active skill of the group.

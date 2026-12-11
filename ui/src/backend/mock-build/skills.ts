@@ -45,10 +45,7 @@ function requireInRange(value: number, max: number, what: string): void {
 }
 
 function resolveMainGroupIndex(build: BuildView): number {
-  if (build.game === "poe1" && build.skills.length > 0) {
-    return Math.min(Math.max(build.main_socket_group, 1), build.skills.length) - 1;
-  }
-  return build.main_socket_group - 1;
+  return Math.min(Math.max(build.main_socket_group, 1), build.skills.length) - 1;
 }
 
 function clampedActiveSkill(group: SkillGroupView | undefined): number | undefined {

@@ -51,6 +51,8 @@ Iron Crown</Item><ItemSet id="1"><Slot name="Helmet" itemId="7"/></ItemSet><Item
 <Skill enabled="true"><Gem nameSpec="Wolves" skillId="WolvesPlayer" level="1"/></Skill>
 <Skill enabled="true" slot="Helmet" source="Item:7:Cold Crown"><Gem nameSpec="Wolves" skillId="WolvesPlayer" level="1"/></Skill>
 <Skill enabled="true" slot="Ring 1" source="Item:9:Lost Band"><Gem nameSpec="Wolves" skillId="WolvesPlayer" level="1"/></Skill>
+</SkillSet><SkillSet id="2">
+<Skill enabled="true"><Gem nameSpec="Wolves" skillId="WolvesPlayer" level="1"/></Skill>
 </SkillSet></Skills></PathOfBuilding2>"#;
 
 fn loaded_state() -> Result<AppState, Box<dyn std::error::Error>> {
@@ -105,6 +107,27 @@ fn minion_choices_follow_the_skill_and_its_gem() -> TestResult {
     let minion = all.minion.ok_or("no minion")?;
     assert_eq!(minion.selected.as_deref(), Some("Bear"));
     assert_eq!((minion.skill, minion.stat_set), (2, 2));
+    Ok(())
+}
+
+#[test]
+fn a_choice_changes_the_last_group_after_a_switch_to_a_shorter_skill_set() -> TestResult {
+    let mut state = loaded_state()?;
+    state.set_main_socket_group(3)?;
+    state.set_active_skill_set(2)?;
+    assert_eq!(doc(&state)?.meta.main_socket_group, 3);
+
+    state.update_main_skill_choices(&SkillChoicesUpdate {
+        stat_set: Some(2),
+        minion: Some("Bear".to_owned()),
+        ..SkillChoicesUpdate::default()
+    })?;
+    let all = choices(&state)?;
+    let minion = all.minion.ok_or("no minion")?;
+    assert_eq!(
+        (all.stat_set, minion.selected.as_deref()),
+        (2, Some("Bear"))
+    );
     Ok(())
 }
 
