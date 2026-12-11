@@ -83,6 +83,18 @@ impl SocketColor {
     }
 }
 
+/// Color of the sockets of a base with these attribute requirements.
+pub(crate) fn default_socket_color(str_req: u32, dex_req: u32, int_req: u32) -> SocketColor {
+    let max = str_req.max(dex_req).max(int_req);
+    if max == dex_req {
+        SocketColor::G
+    } else if max == int_req {
+        SocketColor::B
+    } else {
+        SocketColor::R
+    }
+}
+
 /// A group of linked sockets.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ItemSocketGroup {

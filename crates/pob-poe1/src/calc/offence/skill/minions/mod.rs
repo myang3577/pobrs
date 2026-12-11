@@ -9,6 +9,7 @@ mod items;
 mod kind;
 mod player_conversion;
 
+use std::collections::BTreeMap;
 use std::rc::Rc;
 
 use pob_core::mod_db::{
@@ -219,6 +220,7 @@ fn set_weapon_conditions(db: &mut ModDB<'_>, items: &MinionItems) {
             defences: None,
             weapon: Some(items.weapon.clone()),
             abyssal_sockets: 0,
+            sockets: Vec::new(),
             req: [0.0; 3],
         });
     }
@@ -283,6 +285,8 @@ fn actor_env<'e>(env: &'e Env<'_>, db: ModDB<'e>, gear: Vec<SlotItem>) -> Env<'e
         minion_buffs: Vec::new(),
         spectre_mods: Vec::new(),
         guardian: None,
+        skill_reservations: BTreeMap::new(),
+        granted_skills: Vec::new(),
         keystones: Vec::new(),
         is_minion: true,
     }

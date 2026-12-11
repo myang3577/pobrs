@@ -1,4 +1,3 @@
-poe1/mods/# to # Added Attack Lightning Damage per # Accuracy Rating
 poe1/mods/# to # Added Cold Damage with Claw Attacks
 poe1/mods/# to # Added Cold Damage with Sword Attacks
 poe1/mods/# to # Added Fire Damage with Sword Attacks

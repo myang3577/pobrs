@@ -9,7 +9,7 @@ use pob_core::mod_db::{EvalConfig, Mod, ModStore, ModType, ModValue};
 use super::same_mod_params;
 use crate::calc::modlib::{scale_mod_in_place, skill_data_flag};
 use crate::calc::output::Poe1CalcOutput;
-use crate::calc::setup::Env;
+use crate::calc::setup::{Env, set_enemy_condition};
 
 /// `data.cursePriority` of curses that replace each other when the limit is exceeded.
 const CURSE_PRIORITY: [(&str, u32); 13] = [
@@ -344,9 +344,9 @@ pub(super) fn apply(env: &mut Env<'_>, pass: CursePass, out: &Poe1CalcOutput) {
         f64::from(u32::try_from(slots.len()).unwrap_or(u32::MAX)),
     );
     for curse in slots {
-        env.enemy_db.state.set_condition("Cursed", true);
+        set_enemy_condition((&mut env.db, &mut env.enemy_db), "Cursed");
         if curse.is_mark {
-            env.enemy_db.state.set_condition("Marked", true);
+            set_enemy_condition((&mut env.db, &mut env.enemy_db), "Marked");
         }
         for m in curse.mods {
             env.enemy_db.add_mod(m);

@@ -164,14 +164,12 @@ fn imbued_support_of_a_slot_comes_from_its_last_group() -> TestResult {
 
 #[test]
 fn extra_support_of_an_item_skips_item_granted_groups() -> TestResult {
-    let gear = [Gear {
-        slot: "Weapon 1",
-        text: item(
-            "Rusted Sword",
-            &["Socketed Gems are Supported by Level 1 TestAuraSupport"],
-        ),
-    }];
-    let run = |groups: &str| -> Res<f64> {
+    let run = |granted: &str, groups: &str| -> Res<f64> {
+        let support = "Socketed Gems are Supported by Level 1 TestAuraSupport";
+        let gear = [Gear {
+            slot: "Weapon 1",
+            text: item("Rusted Sword", &[support, granted]),
+        }];
         let spec = Spec {
             gear: &gear,
             groups,
@@ -179,8 +177,10 @@ fn extra_support_of_an_item_skips_item_granted_groups() -> TestResult {
         };
         Ok(run(&spec, &[START_NODE])?.stat("Armour"))
     };
-    assert_eq!(run(&group(SLOT, "Determination"))?, 150.0);
-    let granted = format!("{SLOT} source=\"Item:Test Item\"");
-    assert_eq!(run(&group(&granted, "Determination"))?, 100.0);
+    assert_eq!(run("", &group(SLOT, "Determination"))?, 150.0);
+    let granted = "Grants Level 1 Determination";
+    assert_eq!(run(granted, "")?, 100.0);
+    // Other gems in the item do not change that.
+    assert_eq!(run(granted, &group(SLOT, "TestStrike"))?, 100.0);
     Ok(())
 }

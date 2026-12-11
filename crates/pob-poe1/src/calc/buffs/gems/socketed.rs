@@ -1,0 +1,170 @@
+//! Gems in the sockets of items: their level and quality, and the color of their socket.
+
+use pob_core::build_xml::{BuildDocument, GemSpec, SkillGroup};
+use pob_core::mod_db::{EvalConfig, ModStore, SocketInfo};
+use pob_data_gen::game_data::{GameDataBundle, GemDef, SkillDef};
+
+use super::properties::{gem_level, quality_bonus};
+use super::{active_skill_set, effective_slot, gem_tags, resolve_gem};
+use crate::calc::gear::{SlotItem, socket_letter};
+use crate::calc::setup::Env;
+use crate::calc::setup::granted_skills::GrantedSkill;
+
+/// `data.misc.MatchingSocketQualityBonus`.
+const MATCHING_SOCKET_QUALITY: u32 = 10;
+
+/// What the socket groups of a build depend on.
+#[derive(Clone, Copy)]
+pub(in crate::calc) struct Socketing<'a, 's> {
+    pub(in crate::calc) doc: &'a BuildDocument,
+    pub(in crate::calc) data: &'a GameDataBundle,
+    pub(in crate::calc) db: &'s dyn ModStore,
+    pub(in crate::calc) gear: &'s [SlotItem],
+    /// Skills that items and passives grant.
+    pub(in crate::calc) granted: &'s [GrantedSkill],
+}
+
+/// Level and quality of a gem, and what adds to them.
+pub(in crate::calc) struct GemValues {
+    /// Level with the bonus of modifiers.
+    pub(in crate::calc) level: u32,
+    own_quality: u32,
+    /// Quality that modifiers add.
+    pub(in crate::calc) modifier_quality: u32,
+    /// Quality that the color of the socket adds.
+    pub(in crate::calc) socket_quality: u32,
+}
+
+impl GemValues {
+    /// Quality with the bonuses.
+    pub(in crate::calc) const fn quality(&self) -> u32 {
+        self.own_quality + self.modifier_quality + self.socket_quality
+    }
+}
+
+impl<'a> Env<'a> {
+    /// The socket groups of the player.
+    pub(in crate::calc) fn socketing(&self) -> Socketing<'a, '_> {
+        Socketing {
+            doc: self.doc,
+            data: self.data,
+            db: &self.db,
+            gear: &self.gear,
+            granted: &self.granted_skills,
+        }
+    }
+}
+
+impl Socketing<'_, '_> {
+    /// Letter of the socket `index` of the item in `slot`.
+    fn socket(&self, slot: &str, index: usize) -> Option<&'static str> {
+        let item = self.gear.iter().find(|item| item.slot == slot)?;
+        socket_letter(*item.sockets.get(index)?)
+    }
+
+    /// Level and quality of a gem with its bonuses.
+    pub(in crate::calc) fn level_and_quality(
+        &self,
+        gem: (&SkillGroup, usize),
+        skill: &SkillDef,
+    ) -> (u32, u32) {
+        let values = self.gem_values(gem, skill);
+        (values.level, values.quality())
+    }
+
+    /// Level and quality of a gem (`applyGemMods`). A granted skill has only the quality of a
+    /// matching socket.
+    pub(in crate::calc) fn gem_values(
+        &self,
+        (group, index): (&SkillGroup, usize),
+        skill: &SkillDef,
+    ) -> GemValues {
+        let spec = group.gems.get(index);
+        let mut values = GemValues {
+            level: spec.and_then(|spec| spec.level).unwrap_or(1),
+            own_quality: spec.and_then(|spec| spec.quality).unwrap_or(0),
+            modifier_quality: 0,
+            socket_quality: 0,
+        };
+        let Some(spec) = spec else {
+            return values;
+        };
+        values.socket_quality = self.color_quality(group, index);
+        if group.source.is_some() {
+            return values;
+        }
+        let slot = gem_slot(group);
+        let color = slot.as_deref().and_then(|slot| self.socket(slot, index));
+        let cfg = EvalConfig {
+            socket: SocketInfo {
+                color: color.map(str::to_owned),
+                number: color.and_then(|_| u32::try_from(index + 1).ok()),
+                ..SocketInfo::default()
+            },
+            slot_name: slot,
+            ..EvalConfig::default()
+        };
+        let tags = gem_tags(self.data, spec);
+        values.level = gem_level(self.db, skill, tags, &cfg, values.level);
+        values.modifier_quality = quality_bonus(self.db, skill, tags, &cfg);
+        values
+    }
+
+    /// Bonus quality of a gem in a socket of its color (`getMatchingSocketQuality`).
+    fn color_quality(&self, group: &SkillGroup, index: usize) -> u32 {
+        let Some(slot) = group.slot.as_deref().map(effective_slot) else {
+            return 0;
+        };
+        let cfg = EvalConfig {
+            slot_name: Some(slot.clone()),
+            ..EvalConfig::default()
+        };
+        let gem = group.gems.get(index);
+        let color = gem
+            .and_then(|spec| resolve_gem(self.data, spec))
+            .and_then(gem_color);
+        let socket = self.socket(&slot, socket_offset(self.doc, group) + index);
+        let matches =
+            self.db.flag(&["SocketAlwaysMatches"], &cfg) || (color.is_some() && socket == color);
+        if matches { MATCHING_SOCKET_QUALITY } else { 0 }
+    }
+}
+
+/// Slot of the gems of a group. Granted skills are not gems, so they have no slot
+/// (`CalcSetup.lua:1921`).
+pub(in crate::calc) fn gem_slot(group: &SkillGroup) -> Option<String> {
+    let slot = group.slot.as_deref().filter(|_| group.source.is_none());
+    slot.map(effective_slot)
+}
+
+/// Letter of the socket that matches the gem. White gems match no socket.
+fn gem_color(gem: &GemDef) -> Option<&'static str> {
+    ["strength", "dexterity", "intelligence"]
+        .iter()
+        .zip(["R", "G", "B"])
+        .find(|(tag, _)| gem.tags.iter().any(|t| t == *tag))
+        .map(|(_, color)| color)
+}
+
+/// Number of gems in earlier groups of the same slot. Disabled gems and groups count too.
+fn socket_offset(doc: &BuildDocument, group: &SkillGroup) -> usize {
+    active_skill_set(doc)
+        .into_iter()
+        .flat_map(|set| &set.groups)
+        .take_while(|other| !std::ptr::eq(*other, group))
+        .filter(|other| other.slot.is_some() && other.slot == group.slot)
+        .map(|other| other.gems.len())
+        .sum()
+}
+
+/// Counts of gems by color, for the `SocketedIn` tags of a socket group.
+pub(in crate::calc) fn count_gem_colors(
+    data: &GameDataBundle,
+    spec: &GemSpec,
+    info: &mut SocketInfo,
+) {
+    let has = |tag: &str| u32::from(gem_tags(data, spec).iter().any(|t| t == tag));
+    info.strength_gems += has("strength");
+    info.dexterity_gems += has("dexterity");
+    info.intelligence_gems += has("intelligence");
+}

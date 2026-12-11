@@ -1,5 +1,7 @@
 //! Opt-in breakdown of a player or main skill stat.
 
+use std::cell::OnceCell;
+
 use pob_core::CalcMode;
 use pob_core::breakdown::StatBreakdown;
 use pob_core::build_xml::BuildDocument;
@@ -80,7 +82,8 @@ pub fn stat_breakdown(
     if !SUPPORTED_BREAKDOWN_STATS.contains(&stat_key) {
         return Ok(None);
     }
-    let mut env = setup::build_env(build, data, mode)?;
+    let own_doc = OnceCell::new();
+    let mut env = setup::build_env(build, &own_doc, data, mode)?;
     let mut out = Poe1CalcOutput::default();
     let mut breakdown = StatBreakdown::new(stat_key);
     if offence::is_offence(stat_key) {

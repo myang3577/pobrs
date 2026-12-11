@@ -2,6 +2,7 @@
 
 use std::collections::BTreeMap;
 
+use crate::calc::buffs::decode_aura_entry;
 use crate::mod_parser::wrap_aura_mod;
 
 use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModTag, ModType, ModValue, StoreState};
@@ -134,15 +135,24 @@ pub(super) fn hit_chance(evasion: f64, accuracy: f64) -> f64 {
 /// Adds the `ExtraSkillMod` entries that match the skill to its own modifier store
 /// (`CalcActiveSkill.lua` "Add extra modifiers from other sources").
 pub(super) fn add_extra_skill_mods(skill_db: &mut ModDB<'_>, cfg: &EvalConfig) {
-    // Upstream moves `Global` effects to a buff list that only minions read
-    // (`CalcActiveSkill.lua:840-880`, `CalcPerform.lua:1237-1239`).
+    // Upstream moves these to the buffs of the skill (`CalcActiveSkill.lua:840-905`).
     for m in extra_skill_mods(skill_db, cfg) {
-        if !m.tags.iter().any(
-            |tag| matches!(tag, ModTag::GlobalEffect { effect_type, .. } if effect_type == "Global"),
-        ) {
+        if global_effect(&m).is_none() {
             skill_db.add_mod(m);
         }
     }
+}
+
+/// Position of the `GlobalEffect` tag of a modifier, with the type and the name of the effect.
+pub(super) fn global_effect(m: &Mod) -> Option<(usize, &str, &str)> {
+    let mut tags = m.tags.iter().enumerate();
+    tags.find_map(|(index, tag)| match tag {
+        ModTag::GlobalEffect {
+            effect_type,
+            effect_name,
+        } => Some((index, effect_type.as_str(), effect_name.as_str())),
+        _ => None,
+    })
 }
 
 /// The modifiers of the `ExtraSkillMod` lists that apply to a skill (`extraSkillModList`).
@@ -150,13 +160,7 @@ pub(super) fn extra_skill_mods(skill_db: &dyn ModStore, cfg: &EvalConfig) -> Vec
     skill_db
         .list(&["ExtraSkillMod"], cfg)
         .iter()
-        .filter_map(|value| match value {
-            ModValue::ListEntry(entry) => match entry.get("mod")? {
-                ModValue::Text(json) => serde_json::from_str(json).ok(),
-                _ => None,
-            },
-            _ => None,
-        })
+        .filter_map(|value| decode_aura_entry(value).map(|(m, _, _)| m))
         .collect()
 }
 
