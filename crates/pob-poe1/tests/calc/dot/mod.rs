@@ -8,7 +8,7 @@ mod bleed_impale;
 mod full_dps;
 mod poison_ignite;
 
-use crate::calc::fixtures::{eval_main, mapping_entry};
+use crate::calc::fixtures::{eval_main, mapping_entry, set_skill_data};
 use crate::{Gear, Node, START, Spec, TestResult, aura_gem, constants, data, item, stat_set};
 
 pub(in crate::calc) fn add_dot_spell(
@@ -35,17 +35,15 @@ pub(in crate::calc) fn add_dot_spell(
         .chain(std::iter::repeat_n(1.0, extra_keys.len()))
         .collect();
     let mut sets = stat_set(stat_key, [6000.0, 6000.0]);
-    if types.contains(&"Spell") {
-        sets[0]["base_flags"] = json!(["spell"]);
-    }
+    sets[0]["base_flags"] = json!(crate::skill_flags(types));
     sets[0]["stat_keys"] = json!(keys);
     sets[0]["levels"][0]["stat_interpolation"] = json!(vec![1u8; keys.len()]);
     sets[0]["levels"][0]["values"] = json!(vals);
     bundle
         .gems
         .push(serde_json::from_value(aura_gem(id, false))?);
-    bundle.skills.push(serde_json::from_value(json!({
-        "quality_stats": [], "alt_quality_stats": [], "gem_families": [], "minion_skill_types": [], "ignore_minion_types": false, "minion_uses": [], "minion_has_item_set": false,
+    bundle.skills.push(serde_json::from_value(pob_fixtures::complete_skill(json!({
+        "quality_stats": [], "alt_quality_stats": [],
         "id": id, "name": id, "is_support": false, "cast_time": 1.0,
         "base_effectiveness": null, "incremental_effectiveness": null,
         "damage_effectiveness": null, "skill_types": types,
@@ -55,7 +53,7 @@ pub(in crate::calc) fn add_dot_spell(
             "attack_speed_multiplier": null, "cooldown": null,
             "stored_uses": null, "cost": {}, "reservation": {}}],
         "stat_sets": sets
-    }))?);
+    })))?);
     Ok(())
 }
 
@@ -88,6 +86,12 @@ pub(in crate::calc) fn dot_bundle()
         "base_lightning_damage_to_deal_per_minute",
         &["test_dot_can_stack"],
     )?;
+    // Stacking damage over time deals its damage for its whole duration with each use. The
+    // duration of one second lasts 31 server ticks.
+    set_skill_data(&mut bundle, "LightningDot", "duration", &json!(1.0))?;
+    if let Some(skill) = bundle.skills.last_mut() {
+        skill.cast_time = Some(31.0 * 0.033);
+    }
     Ok((bundle, consts))
 }
 
@@ -111,6 +115,7 @@ fn skill_dot_scales_with_elemental_respects_dot_is_flags_and_deal_no() -> TestRe
         "base_chaos_damage_to_deal_per_minute",
         &["spell_damage_modifiers_apply_to_skill_dot"],
     )?;
+    set_skill_data(&mut bundle, "FlameWall", "dotIsArea", &json!(true))?;
     let tree_nodes = [
         Node(START, "Marauder", "class_start", &[]),
         Node(

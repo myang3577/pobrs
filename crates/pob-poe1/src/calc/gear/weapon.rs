@@ -23,6 +23,8 @@ pub(in crate::calc) struct WeaponData {
     pub(in crate::calc) damage: [(f64, f64); 5],
     /// Attacks per second.
     pub(in crate::calc) attack_rate: f64,
+    /// Increased attack speed of the weapon itself, in percent (`AttackSpeedInc`).
+    pub(in crate::calc) attack_speed_inc: f64,
     /// Critical strike chance in percent.
     pub(in crate::calc) crit_chance: f64,
     /// Base weapon reach (`range`), if present.
@@ -30,6 +32,15 @@ pub(in crate::calc) struct WeaponData {
     /// Whether the weapon counts as every one handed melee weapon type (`countsAsAll1H`).
     pub(in crate::calc) counts_as_all_1h: bool,
 }
+
+/// Weapon types that `countsAsAll1H` weapons count as.
+pub(in crate::calc) const ONE_HANDED_MELEE: [&str; 5] = [
+    "Claw",
+    "Dagger",
+    "One Handed Axe",
+    "One Handed Mace",
+    "One Handed Sword",
+];
 
 /// Weapon type flag, two-handedness, and melee use of a base item type (`weaponTypeInfo`).
 pub(in crate::calc) fn type_info(item_type: &str) -> Option<(ModFlags, bool, bool)> {
@@ -184,6 +195,7 @@ pub(in crate::calc) fn build(
         item_type: item_type.to_owned(),
         damage,
         attack_rate,
+        attack_speed_inc: speed_inc,
         crit_chance,
         range: Some(base.range),
         counts_as_all_1h: mods.iter().any(counts_as_all_1h),

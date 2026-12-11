@@ -96,7 +96,7 @@ const TORNADO_BUILD: &str = r#"<PathOfBuilding><Build level="30" className="Mara
 <Gem nameSpec="Spark" level="20"/>
 </Skill></SkillSet></Skills></PathOfBuilding>"#;
 
-fn skill(id: &str, part_count: u32) -> serde_json::Value {
+fn skill(id: &str, part_count: usize) -> serde_json::Value {
     json!({
         "id": id, "name": id, "is_support": false, "cast_time": 1.0,
         "skill_types": [], "require_skill_types": [], "add_skill_types": [],
@@ -106,7 +106,7 @@ fn skill(id: &str, part_count: u32) -> serde_json::Value {
             "stat_keys": [], "constant_stats": [], "stat_map": {}, "levels": [], "base_flags": [],
         }],
         "quality_stats": [], "alt_quality_stats": [],
-        "part_count": part_count,
+        "parts": vec![json!({ "name": "", "flags": {} }); part_count],
     })
 }
 

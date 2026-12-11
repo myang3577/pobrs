@@ -13,12 +13,37 @@ use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 
 /// Returns the JSON of all constants that the engine of `game` reads. The values are those of
-/// upstream, but the monster tables are flat and the skill stat map is empty.
+/// upstream, but the monster tables are flat and the skill stat map has no stats except the base
+/// damage of `PoE` 1 skills.
 const fn constants_json(game: Game) -> &'static str {
     match game {
         Game::Poe1 => include_str!("constants-poe1.json"),
         Game::Poe2 => include_str!("constants-poe2.json"),
     }
+}
+
+/// Returns the skill stat map of the base damage stats of `PoE` 1 skills.
+fn base_damage_stat_map() -> Value {
+    let mut map = serde_json::Map::new();
+    let mut add = |stat: String, key: String, div: Value| {
+        let entry = json!({"name": "SkillData", "mod_type": "LIST", "value": {"key": key},
+            "flags": 0, "keyword_flags": 0, "tags": []});
+        map.insert(
+            stat,
+            json!({"mods": [entry], "groups": [], "div": div, "mult": null, "value": null,
+                "base": null, "skill_flag": null}),
+        );
+    };
+    for kind in ["Physical", "Lightning", "Cold", "Fire", "Chaos"] {
+        let name = kind.to_lowercase();
+        for (bound, suffix) in [("minimum", "Min"), ("maximum", "Max")] {
+            let stat = format!("spell_{bound}_base_{name}_damage");
+            add(stat, format!("{kind}{suffix}"), Value::Null);
+        }
+        let stat = format!("base_{name}_damage_to_deal_per_minute");
+        add(stat, format!("{kind}Dot"), json!(60));
+    }
+    Value::Object(map)
 }
 
 /// Adds the fields of `overrides` to `base`, and replaces the values that `base` has.
@@ -37,7 +62,10 @@ fn load_constants<T: DeserializeOwned>(
     game: Game,
     overrides: Value,
 ) -> Result<T, serde_json::Error> {
-    let mut constants = serde_json::from_str(constants_json(game))?;
+    let mut constants: Value = serde_json::from_str(constants_json(game))?;
+    if game == Game::Poe1 {
+        constants["skill_stat_map"] = base_damage_stat_map();
+    }
     merge(&mut constants, overrides);
     serde_json::from_value(constants)
 }
@@ -100,8 +128,8 @@ pub fn poe2_constants_with(overrides: Value) -> Result<Poe2Constants, serde_json
 }
 
 /// Adds a table to the game data JSON `tables` for each table that it lacks: the Legion table with
-/// one passive, the `PoE` 1 tattoos with one entry, and the other tables empty. Also completes each
-/// skill and minion of `tables`.
+/// one passive, the `PoE` 1 tattoos with one entry, and the other tables empty. Also completes the
+/// skills and the minions.
 #[must_use]
 pub fn complete_game_data(tables: Value) -> Value {
     let mut data = json!({
@@ -137,37 +165,33 @@ pub fn complete_game_data(tables: Value) -> Value {
     data
 }
 
-/// Returns the skill JSON `skill` with the fields that only a few skills use.
-#[must_use]
-pub fn complete_skill(mut skill: Value) -> Value {
-    add_missing(
-        &mut skill,
-        json!({
-            "gem_families": [], "minion_skill_types": [], "ignore_minion_types": false, "minion_uses": [],
-            "minion_has_item_set": false,
-        }),
-    );
-    skill
+/// Adds the fields of `defaults` that `object` lacks.
+fn add_defaults(object: &mut Value, defaults: Value) {
+    let given = std::mem::replace(object, defaults);
+    merge(object, given);
 }
 
 /// Adds to the `PoE` 2 minion JSON `minion` the stats of a spectre and of a companion.
 fn complete_minion(minion: &mut Value) {
-    add_missing(
-        minion,
-        json!({
-            "spectre_reservation": 0,
-            "companion": { "fire_resist": 0, "cold_resist": 0, "lightning_resist": 0,
-                "chaos_resist": 0, "reservation": 0 },
-        }),
-    );
+    let defaults = json!({"spectre_reservation": 0, "companion": {"fire_resist": 0,
+        "cold_resist": 0, "lightning_resist": 0, "chaos_resist": 0, "reservation": 0}});
+    add_defaults(minion, defaults);
 }
 
-fn add_missing(entry: &mut Value, fields: Value) {
-    if let (Value::Object(entry), Value::Object(fields)) = (entry, fields) {
-        for (name, value) in fields {
-            entry.entry(name).or_insert(value);
-        }
+/// Adds the fields that the skill JSON `skill` lacks, with the values of a skill that does not use
+/// them.
+#[must_use]
+pub fn complete_skill(mut skill: Value) -> Value {
+    let levels = skill.get_mut("levels").and_then(Value::as_array_mut);
+    for level in levels.into_iter().flatten() {
+        let defaults = json!({"vaal_stored_uses": null, "soul_prevention_duration": null});
+        add_defaults(level, defaults);
     }
+    let defaults = json!({"add_flags": [], "weapon_types": [], "minion_skill_types": [],
+        "ignore_minion_types": false, "cannot_be_supported": false, "parts": [],
+        "gem_families": [], "minion_uses": [], "minion_item_source": "player"});
+    add_defaults(&mut skill, defaults);
+    skill
 }
 
 /// Writes the data files of `game` that a data directory needs besides its trees and game data.

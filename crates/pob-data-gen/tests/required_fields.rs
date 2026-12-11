@@ -8,7 +8,7 @@ type TestResult = Result<(), Box<dyn std::error::Error>>;
 
 fn game_data() -> Value {
     let level = json!({"level": 1, "level_requirement": 1, "stat_interpolation": [], "cost": {},
-        "reservation": {}});
+        "reservation": {}, "vaal_stored_uses": null, "soul_prevention_duration": null});
     let stat_set = json!({"base_flags": [], "stat_keys": [], "constant_stats": [], "stat_map": {},
         "levels": [{"level": 1, "stat_interpolation": [], "values": []}]});
     json!({
@@ -21,8 +21,10 @@ fn game_data() -> Value {
         "skills": [{"id": "skill", "name": "Skill", "is_support": false, "skill_types": [],
             "require_skill_types": [], "add_skill_types": [], "exclude_skill_types": [],
             "levels": [level], "stat_sets": [stat_set], "alt_quality_stats": [],
-            "gem_families": [], "minion_skill_types": [], "ignore_minion_types": false, "minion_uses": [],
-            "minion_has_item_set": false,
+            "gem_families": [], "minion_uses": [], "minion_item_source": "player",
+            "add_flags": [], "weapon_types": [], "minion_skill_types": [],
+            "ignore_minion_types": false, "cannot_be_supported": false,
+            "parts": [{"name": "Part", "flags": {}}],
             "quality_stats": [{"stat": "s", "per_quality": 1, "stat_set_indexes": []}]}],
         "minions": {"minion": {"name": "Minion", "life": 1, "damage": 1, "attack_time": 1,
             "fire_resist": 0, "cold_resist": 0, "lightning_resist": 0, "chaos_resist": 0,
@@ -107,13 +109,25 @@ fn game_data_without_an_exported_field_does_not_load() -> TestResult {
                     "quality_stats",
                     "alt_quality_stats",
                     "gem_families",
+                    "minion_uses",
+                    "minion_item_source",
+                    "add_flags",
+                    "weapon_types",
                     "minion_skill_types",
                     "ignore_minion_types",
-                    "minion_uses",
-                    "minion_has_item_set",
+                    "cannot_be_supported",
+                    "parts",
                 ],
             ),
-            ("/skills/0/levels/0", &["stat_interpolation"]),
+            (
+                "/skills/0/levels/0",
+                &[
+                    "stat_interpolation",
+                    "vaal_stored_uses",
+                    "soul_prevention_duration",
+                ],
+            ),
+            ("/skills/0/parts/0", &["name", "flags"]),
             ("/skills/0/quality_stats/0", &["stat_set_indexes"]),
             ("/skills/0/stat_sets/0", &["base_flags", "stat_map"]),
             ("/skills/0/stat_sets/0/levels/0", &["stat_interpolation"]),

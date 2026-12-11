@@ -30,7 +30,8 @@ pub use items::{ArmourStats, BaseItemDef, FlaskStats, TinctureStats, WeaponStats
 pub use minions::{CompanionDef, MinionDef};
 pub use runes::{RuneDef, RuneSlotMods, parse_mod_runes};
 pub use skills::{
-    ConstantStat, GemDef, QualityStatDef, SkillDef, SkillLevelDef, StatLevelDef, StatSetDef,
+    ConstantStat, GemDef, MinionItemSource, QualityStatDef, SkillDef, SkillLevelDef, SkillPartDef,
+    StatLevelDef, StatSetDef,
 };
 pub use tattoos::TattooDef;
 pub use timeless::{LegionData, LegionNodeDef, LegionStat, TimelessIndex, TimelessNodeIndex};

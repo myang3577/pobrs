@@ -261,6 +261,25 @@ local function encode_gem(id, gem)
 	})
 end
 
+-- Mirrors `Data.lua`: a Vaal gem also exists with each transfigured version of its base skill.
+local function add_transfigured_vaal_gems(gems, skills)
+	local added = {}
+	for id, gem in pairs(gems) do
+		for _, alt in ipairs({ "AltX", "AltY" }) do
+			local skill = gem.vaalGem and skills[gem.secondaryGrantedEffectId .. alt]
+			if skill then
+				local variant = copyTable(gem)
+				variant.name = "Vaal " .. skill.baseTypeName
+				variant.secondaryGrantedEffectId = gem.secondaryGrantedEffectId .. alt
+				added[id .. alt] = variant
+			end
+		end
+	end
+	for id, gem in pairs(added) do
+		gems[id] = gem
+	end
+end
+
 -- Granted effects --------------------------------------------------------------------------
 
 local function level_numbers(levels)
@@ -278,6 +297,8 @@ local function encode_skill_level(level, row)
 		{ "attack_time", row.attackTime ~= nil and num(row.attackTime) or nil },
 		{ "cooldown", opt(row.cooldown, num) },
 		{ "stored_uses", opt(row.storedUses, num) },
+		{ "vaal_stored_uses", opt(row.vaalStoredUses, num) },
+		{ "soul_prevention_duration", opt(row.soulPreventionDuration, num) },
 		{ "mana_multiplier", opt(row.manaMultiplier, num) },
 		{ "stat_interpolation", array(row.statInterpolation or {}, num) },
 		{ "cost", number_map(row.cost) },
@@ -425,6 +446,17 @@ local function encode_quality_stat(entry)
 	})
 end
 
+-- A part sets or clears skill flags. Its other fields describe the part.
+local function encode_skill_part(part)
+	local flags = {}
+	for _, key in ipairs(sorted_keys(part, function(_, value)
+		return type(value) == "boolean"
+	end)) do
+		flags[#flags + 1] = { key, tostring(part[key]) }
+	end
+	return obj({ { "name", str(part.name) }, { "flags", obj(flags) } })
+end
+
 local function encode_skill(id, skill)
 	local first_level = (skill.levels or {})[level_numbers(skill.levels or {})[1]] or {}
 	return obj({
@@ -451,13 +483,16 @@ local function encode_skill(id, skill)
 		{ "stat_sets", encode_stat_sets(skill) },
 		{ "base_mods", base_mods_json(skill) },
 		{ "plus_version_of", skill.plusVersionOf and str(skill.plusVersionOf) or nil },
-		{ "part_count", skill.parts and tostring(#skill.parts) or nil },
+		{ "add_flags", array(true_keys(skill.addFlags), str) },
+		{ "weapon_types", array(true_keys(skill.weaponTypes), str) },
+		{ "minion_skill_types", skill_type_set(skill.minionSkillTypes) },
+		{ "ignore_minion_types", tostring(skill.ignoreMinionTypes == true) },
+		{ "cannot_be_supported", tostring(skill.cannotBeSupported == true) },
+		{ "parts", array(skill.parts or {}, encode_skill_part) },
 		{ "minion_list", skill.minionList and array(skill.minionList, str) or nil },
 		{ "gem_families", array(skill.gemFamily or {}, str) },
-		{ "minion_skill_types", skill_type_set(skill.minionSkillTypes or {}) },
-		{ "ignore_minion_types", skill.ignoreMinionTypes and "true" or "false" },
 		{ "minion_uses", array(true_keys(skill.minionUses or {}), str) },
-		{ "minion_has_item_set", skill.minionHasItemSet and "true" or "false" },
+		{ "minion_item_source", str(skill.minionHasItemSet and "item_set" or "player") },
 	})
 end
 
@@ -553,6 +588,7 @@ end
 local bases = load_bases()
 local gems = dofile(src .. "/Data/Gems.lua")
 local skills = load_skills()
+add_transfigured_vaal_gems(gems, skills)
 local minions = load_minions()
 
 local file = assert(io.open(out_path, "w"))

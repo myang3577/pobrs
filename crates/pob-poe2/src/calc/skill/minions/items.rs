@@ -2,7 +2,7 @@
 
 use pob_core::build_xml::{BuildDocument, GemSpec};
 use pob_data_gen::constants::Poe2Constants;
-use pob_data_gen::game_data::{GameDataBundle, SkillDef};
+use pob_data_gen::game_data::{GameDataBundle, MinionItemSource, SkillDef};
 
 use crate::calc::items::worn_items;
 use crate::calc::setup::{Env, active_item_set};
@@ -19,14 +19,15 @@ pub(super) fn minion_items(
     if summon.minion_uses.is_empty() {
         return None;
     }
-    let set = if summon.minion_has_item_set {
-        let id = gem.and_then(|gem| gem.skill_minion_item_set);
-        doc.item_sets
-            .iter()
-            .find(|set| Some(set.id) == id)
-            .or_else(|| doc.item_sets.first())
-    } else {
-        active_item_set(doc)
+    let set = match summon.minion_item_source {
+        MinionItemSource::Player => active_item_set(doc),
+        MinionItemSource::ItemSet => {
+            let id = gem.and_then(|gem| gem.skill_minion_item_set);
+            doc.item_sets
+                .iter()
+                .find(|set| Some(set.id) == id)
+                .or_else(|| doc.item_sets.first())
+        }
     }?;
     Some(worn_items(doc, set, &summon.minion_uses, data, constants))
 }

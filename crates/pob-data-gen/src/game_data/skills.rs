@@ -57,6 +57,12 @@ pub struct SkillLevelDef {
     pub cooldown: Option<f64>,
     /// Number of uses the skill stores while on cooldown.
     pub stored_uses: Option<u32>,
+    /// Stored uses of a Vaal skill.
+    #[serde(deserialize_with = "Option::deserialize")]
+    pub vaal_stored_uses: Option<u32>,
+    /// Soul gain prevention time of a Vaal skill, in seconds.
+    #[serde(deserialize_with = "Option::deserialize")]
+    pub soul_prevention_duration: Option<f64>,
     /// Support gem cost multiplier in percent over 100. Upstream turns it into
     /// `SupportManaMultiplier`.
     #[serde(default)]
@@ -189,29 +195,56 @@ pub struct SkillDef {
     pub plus_version_of: Option<String>,
     /// Upstream `gemFamily` (`PoE` 2 supports): only one support of a family applies to a group.
     pub gem_families: Vec<String>,
-    /// Number of upstream `parts` (`PoE 1` multi-part skills such as Tornado). Zero when the skill
-    /// has no `parts` table.
-    #[serde(default, skip_serializing_if = "is_zero")]
-    pub part_count: u32,
+    /// Upstream `addFlags` (`PoE 1` supports): sorted skill flags that the support adds to the
+    /// supported skill, for example `mine`.
+    pub add_flags: Vec<String>,
+    /// Upstream `weaponTypes` (`PoE 1`): sorted item types of the weapons that can use the skill,
+    /// or that the support needs. Empty for no limit.
+    pub weapon_types: Vec<String>,
+    /// Upstream `minionSkillTypes`: sorted skill types of the skills that the minions of the skill
+    /// use.
+    pub minion_skill_types: Vec<String>,
+    /// Upstream `ignoreMinionTypes` (supports): true when the skill types of the minions of a skill
+    /// do not let the support support the skill.
+    pub ignore_minion_types: bool,
+    /// Upstream `cannotBeSupported` (`PoE 1`): true when no support can support the skill.
+    pub cannot_be_supported: bool,
+    /// Upstream `parts` (`PoE 1` multi-part skills such as Tornado). Empty when the skill has no
+    /// `parts` table.
+    pub parts: Vec<SkillPartDef>,
     /// Upstream `minionList`: ids of the minion types that the skill summons.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub minion_list: Vec<String>,
-    /// Upstream `minionSkillTypes`: sorted skill types of the skills that the minions use. A
-    /// support can match these types instead of the types of the skill.
-    pub minion_skill_types: Vec<String>,
-    /// Upstream `ignoreMinionTypes`: the support does not match [`SkillDef::minion_skill_types`].
-    pub ignore_minion_types: bool,
     /// Upstream `minionUses`: sorted names of the slots whose items the minions of the skill use.
     pub minion_uses: Vec<String>,
-    /// Upstream `minionHasItemSet`: the gem selects the item set of [`SkillDef::minion_uses`].
-    /// Otherwise the minions use the items of the player.
-    pub minion_has_item_set: bool,
+    /// Upstream `minionHasItemSet`: where the items of [`SkillDef::minion_uses`] come from.
+    pub minion_item_source: MinionItemSource,
 }
 
-#[expect(
-    clippy::trivially_copy_pass_by_ref,
-    reason = "the serde `skip_serializing_if` predicate takes a reference"
-)]
-fn is_zero(value: &u32) -> bool {
-    *value == 0
+/// Where the items that the minions of a skill use come from.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum MinionItemSource {
+    /// The items of the player.
+    #[default]
+    Player,
+    /// The item set that the gem selects.
+    ItemSet,
+}
+
+impl SkillDef {
+    /// Number of parts of a multi-part skill.
+    #[must_use]
+    pub fn part_count(&self) -> u32 {
+        u32::try_from(self.parts.len()).unwrap_or(u32::MAX)
+    }
+}
+
+/// A part of a multi-part skill.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SkillPartDef {
+    /// Display name.
+    pub name: String,
+    /// Skill flags that the part sets or clears, for example `area`.
+    pub flags: BTreeMap<String, bool>,
 }

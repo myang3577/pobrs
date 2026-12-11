@@ -19,7 +19,7 @@ fn eval(
     );
     summon["minion_list"] = json!(["Weapon"]);
     summon["minion_uses"] = json!(["Weapon 1"]);
-    summon["minion_has_item_set"] = json!(selects_set);
+    summon["minion_item_source"] = json!(if selects_set { "item_set" } else { "player" });
     let strike = skill_def(
         "Strike",
         Some(1.0),

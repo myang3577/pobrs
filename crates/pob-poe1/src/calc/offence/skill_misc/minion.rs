@@ -408,6 +408,7 @@ fn minion_weapon(
         item_type: "None".to_owned(),
         damage: [(0.0, 0.0); 5],
         attack_rate: 1.0 / minion.attack_time,
+        attack_speed_inc: 0.0,
         crit_chance: 5.0,
         range: None,
         counts_as_all_1h: false,

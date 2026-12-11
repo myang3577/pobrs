@@ -386,7 +386,7 @@ fn is_excluded_source(cand: &MainSkill<'_>, db: &dyn ModStore, cfg: &EvalConfig)
         || skill_data_flag(db, cfg, "triggered")
         || skill_data_flag(db, cfg, "triggeredByManaforged")
         || skill_data_flag(db, cfg, "triggeredByUnique")
-        || cand.has_type("SummonsTotem")
+        || cand.has_flag("totem")
         || cand.has_type("OtherThingUsesSkill")
 }
 
@@ -408,17 +408,10 @@ fn manaforged_source_rate(
     super::super::seed_offence_pools(&mut scratch, pools);
     let action_speed = pools.stat("ActionSpeedMod").max(f64::EPSILON);
     let cand_timing = super::calculate(env, cand, &mut cand_db, &cand_cfg, &mut scratch);
-    let (cand_speed, _, _) = super::super::speed(
-        &cand_db,
-        cand,
-        env,
-        &cand_cfg,
-        action_speed,
-        None,
-        &cand_timing,
-    );
-    let hit_rate = super::hit_time_override(cand, &cand_db, &cand_cfg)
-        .map_or(cand_speed, |over| 1.0 / over.hit_time);
+    let (cand_speed, _, _) =
+        super::super::speed(&cand_db, cand, &cand_cfg, action_speed, None, &cand_timing);
+    let hit_rate = skill_data_num(&cand_db, &cand_cfg, "hitTimeOverride")
+        .map_or(cand_speed, |time| 1.0 / time);
     costs::calculate(cand, &cand_db, &cand_cfg, &mut scratch);
     Some((hit_rate, scratch.stat("ManaCostRaw")))
 }

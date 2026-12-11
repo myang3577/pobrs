@@ -38,23 +38,34 @@ fn molten_strike_tertiary_radius(
     ((max_dist_no_speed - deadzone_radius) * speed_mod + deadzone_radius).floor()
 }
 
-fn random_margin_tertiary_radius(
+/// Radius of each random tertiary area, with a base radius that deviates by up to `margin_pct`.
+fn random_margin_radii(
     base_radius: f64,
     margin_pct: f64,
     aoe_mod: f64,
     radius_mod: f64,
-) -> f64 {
+) -> Vec<f64> {
     let margin = margin_pct / 100.0;
-    let margin_width = margin_pct * 2.0 + 1.0;
-    let mut sum = 0.0;
-    let mut deviation = 1.0 - margin;
     let limit = 1.0 + margin + 0.01;
-    while deviation <= limit {
-        let adjusted = (base_radius * deviation).floor();
-        sum += calc_radius(adjusted, aoe_mod, radius_mod);
-        deviation += 0.01;
-    }
-    sum / margin_width
+    std::iter::successors(Some(1.0 - margin), |deviation| Some(deviation + 0.01))
+        .take_while(|deviation| *deviation <= limit)
+        .map(|deviation| calc_radius((base_radius * deviation).floor(), aoe_mod, radius_mod))
+        .collect()
+}
+
+/// The random tertiary radii of a skill that has them (`AreaOfEffectRadiusTertiaryOccurrences`).
+pub(in crate::calc::offence) fn tertiary_radii(
+    db: &dyn ModStore,
+    cfg: &EvalConfig,
+    out: &Poe1CalcOutput,
+) -> Vec<f64> {
+    let data = |key: &str| skill_data_num(db, cfg, key).unwrap_or(0.0);
+    random_margin_radii(
+        data("radiusTertiary") + data("radiusExtra"),
+        data("radiusTertiaryBaseMargin"),
+        out.stat("AreaOfEffectModTertiary"),
+        modifier(db, cfg, &["AreaOfEffectRadius"]),
+    )
 }
 
 fn calc_secondary(
@@ -104,7 +115,8 @@ fn calc_tertiary(
         let deadzone = skill_data_num(db, cfg, "radiusSecondary").unwrap_or(0.0);
         molten_strike_tertiary_radius(base_radius, deadzone, mod_ter, speed_mod)
     } else if let Some(margin) = skill_data_num(db, cfg, "radiusTertiaryBaseMargin") {
-        random_margin_tertiary_radius(base_radius, margin, mod_ter, radius_mod)
+        let radii = random_margin_radii(base_radius, margin, mod_ter, radius_mod);
+        radii.iter().sum::<f64>() / (margin * 2.0 + 1.0)
     } else {
         calc_radius(base_radius, mod_ter, radius_mod)
     };
@@ -113,7 +125,7 @@ fn calc_tertiary(
 }
 
 /// Computes primary, secondary, and tertiary `AoE` modifiers and radii (`CalcOffence.lua:374-481`).
-pub(super) fn calculate(
+pub(in crate::calc::offence) fn calculate(
     skill: &MainSkill<'_>,
     db: &dyn ModStore,
     cfg: &EvalConfig,
@@ -121,8 +133,8 @@ pub(super) fn calculate(
 ) {
     let radius_base = skill_data_num(db, cfg, "radius");
     // Aura mines need the area modifier for their aura radius (`CalcOffence.lua:1191`).
-    let aura_mine = skill.has_type("RemoteMined") && skill.has_type("Aura");
-    if !(skill.has_type("Area") || radius_base.is_some() || aura_mine) {
+    let aura_mine = skill.has_flag("mine") && skill.has_type("Aura");
+    if !(skill.has_flag("area") || radius_base.is_some() || aura_mine) {
         return;
     }
     let inc = 1.0 + db.sum(ModType::Inc, &["AreaOfEffect", "AreaOfEffectPrimary"], cfg) / 100.0;

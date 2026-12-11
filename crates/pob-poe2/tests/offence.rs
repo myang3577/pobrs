@@ -63,8 +63,8 @@ fn game_data(spell_stats: &[SpellStat], support: &Value) -> Result<GameDataBundl
     let keys: Vec<&str> = spell_stats.iter().map(|s| s.0).collect();
     let kinds: Vec<u8> = spell_stats.iter().map(|s| s.1).collect();
     let values: Vec<f64> = spell_stats.iter().map(|s| s.2).collect();
-    let spell = json!({
-        "quality_stats": [], "alt_quality_stats": [], "gem_families": [], "minion_skill_types": [], "ignore_minion_types": false, "minion_uses": [], "minion_has_item_set": false,
+    let spell = pob_fixtures::complete_skill(json!({
+        "quality_stats": [], "alt_quality_stats": [],
         "id": "TestBoltPlayer", "name": "Test Bolt", "is_support": false, "cast_time": 1.0,
         "base_effectiveness": null, "incremental_effectiveness": null,
         "damage_effectiveness": null, "skill_types": ["Spell", "Damage", "Fire", "HasReservation"],
@@ -80,7 +80,7 @@ fn game_data(spell_stats: &[SpellStat], support: &Value) -> Result<GameDataBundl
             "stat_keys": keys, "constant_stats": [],
             "levels": [{ "level": 1, "actor_level": 1.0, "stat_interpolation": kinds, "values": values }]
         }]
-    });
+    }));
     let bundle = pob_fixtures::complete_game_data(json!({
         "game": "poe2", "upstream_commit": "test", "bases": [], "gems": [],
         "skills": [spell, support]
@@ -94,8 +94,8 @@ fn support(require: &[&str], stats: &[(&str, f64)]) -> Value {
         .iter()
         .map(|(key, value)| json!({ "key": key, "value": value }))
         .collect();
-    json!({
-        "quality_stats": [], "alt_quality_stats": [], "gem_families": [], "minion_skill_types": [], "ignore_minion_types": false, "minion_uses": [], "minion_has_item_set": false,
+    pob_fixtures::complete_skill(json!({
+        "quality_stats": [], "alt_quality_stats": [],
         "id": "TestSupportPlayer", "name": "Test Support", "is_support": true,
         "cast_time": null, "base_effectiveness": null, "incremental_effectiveness": null,
         "damage_effectiveness": null, "skill_types": [], "require_skill_types": require,
@@ -107,7 +107,7 @@ fn support(require: &[&str], stats: &[(&str, f64)]) -> Value {
             "stat_keys": [], "constant_stats": constant,
             "levels": [{ "level": 1, "actor_level": 1.0, "stat_interpolation": [], "values": [] }]
         }]
-    })
+    }))
 }
 
 fn run_gems(
@@ -323,8 +323,8 @@ fn ehp_reads_flat_physical_and_elemental_damage_reduction() -> Result<(), String
         let entry = serde_json::from_value(entry).map_err(|e| e.to_string())?;
         constants.skill_stat_map.insert(stat.to_owned(), entry);
     }
-    let buff = json!({
-        "quality_stats": [], "alt_quality_stats": [], "gem_families": [], "minion_skill_types": [], "ignore_minion_types": false, "minion_uses": [], "minion_has_item_set": false,
+    let buff = pob_fixtures::complete_skill(json!({
+        "quality_stats": [], "alt_quality_stats": [],
         "id": "TestDrBuffPlayer", "name": "Test DR Buff", "is_support": false, "cast_time": null,
         "base_effectiveness": null, "incremental_effectiveness": null, "damage_effectiveness": null,
         "skill_types": ["Buff", "Persistent"], "require_skill_types": [],
@@ -340,7 +340,7 @@ fn ehp_reads_flat_physical_and_elemental_damage_reduction() -> Result<(), String
             ],
             "levels": [{ "level": 1, "actor_level": 1.0, "stat_interpolation": [], "values": [] }]
         }]
-    });
+    }));
     let mut data_val = serde_json::to_value(game_data(&FIRE, &support(&["Spell"], &[]))?)
         .map_err(|e| e.to_string())?;
     data_val["skills"]

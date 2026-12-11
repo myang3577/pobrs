@@ -138,6 +138,22 @@ fn max_ignite_stacks(db: &dyn ModStore, cfg: &EvalConfig) -> f64 {
     }
 }
 
+/// Number of hits that ignite while an ignite lasts. Skills without a cast, attack, or cooldown
+/// time hit once.
+fn ignites(duration: f64, state: &HitState<'_>, out: &Poe1CalcOutput) -> f64 {
+    let rate = super::super::timing::hit_rate(out);
+    let multiplier = state.dps_multiplier;
+    if let Some(cooldown) = out.stats.get("Cooldown") {
+        let time = out.stats.get("HitTime").or_else(|| out.stats.get("Time"));
+        return multiplier * duration / time.copied().unwrap_or(0.0).max(*cooldown);
+    }
+    if rate > 0.0 {
+        multiplier * duration * rate
+    } else {
+        multiplier
+    }
+}
+
 pub(in crate::calc::offence) fn calc_ignite(
     env: &Env<'_>,
     is_attack: bool,
@@ -167,7 +183,7 @@ pub(in crate::calc::offence) fn calc_ignite(
     let chance_per_hit = chances.ignite_hit * (1.0 - cc) + chances.ignite_crit * cc;
     out.set("IgniteChancePerHit", chance_per_hit);
     let stacks =
-        state.hit_chance / 100.0 * (chance_per_hit / 100.0) * duration * state.speed.max(0.0);
+        state.hit_chance / 100.0 * (chance_per_hit / 100.0) * ignites(duration, state, out);
     let stacks = stacks_with_override(db, "IgniteStackPotentialOverride", stacks, cfg);
     let (potential, roll_avg) = ailment_roll_avg(stacks, max_stacks);
     out.set("IgniteStackPotential", potential);
@@ -196,7 +212,7 @@ pub(in crate::calc::offence) fn calc_ignite(
         crit_avg,
     );
     out.set("IgniteChance", chance_out);
-    let base_dps = base_avg * IGNITE_PERCENT_BASE;
+    let base_dps = base_avg * IGNITE_PERCENT_BASE * state.ailment_effect;
     if base_dps <= 0.0 {
         return 0.0;
     }
