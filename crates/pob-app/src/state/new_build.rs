@@ -1,7 +1,9 @@
 //! Creation of a clean build.
 
 use pob_core::Game;
-use pob_core::build_xml::{BuildDocument, BuildMeta, ConfigSet, ItemSet, SkillSet, TreeSpec};
+use pob_core::build_xml::{
+    BuildDocument, BuildMeta, ConfigSet, ItemSet, SkillSet, TreeSpec, Unmodelled,
+};
 use pob_data_gen::default_tree_version;
 
 use super::AppState;
@@ -63,6 +65,7 @@ fn blank_build(game: Game, bundle: Option<&GameBundle>) -> BuildDocument {
             character_level_auto_mode: false,
             view_mode: None,
             player_stats: std::collections::BTreeMap::new(),
+            unmodelled: Unmodelled::default(),
         },
         active_spec: 1,
         specs: vec![spec],
@@ -71,6 +74,7 @@ fn blank_build(game: Game, bundle: Option<&GameBundle>) -> BuildDocument {
             id: 1,
             title: None,
             groups: Vec::new(),
+            unmodelled: Unmodelled::default(),
         }],
         active_item_set: 1,
         items: Vec::new(),
@@ -79,6 +83,7 @@ fn blank_build(game: Game, bundle: Option<&GameBundle>) -> BuildDocument {
             title: None,
             use_second_weapon_set: false,
             slots: Vec::new(),
+            unmodelled: Unmodelled::default(),
         }],
         active_config_set: 1,
         config_sets: vec![ConfigSet {
@@ -87,8 +92,10 @@ fn blank_build(game: Game, bundle: Option<&GameBundle>) -> BuildDocument {
             inputs: Vec::new(),
             placeholders: Vec::new(),
             custom_modifier_blocks: Vec::new(),
+            unmodelled: Unmodelled::default(),
         }],
         notes: None,
+        unmodelled: Unmodelled::default(),
     }
 }
 

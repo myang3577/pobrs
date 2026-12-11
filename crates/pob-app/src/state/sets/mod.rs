@@ -1,7 +1,7 @@
 //! Switching and CRUD management of tree specs, item sets, skill sets, config sets, and weapon
 //! swap.
 
-use pob_core::build_xml::{BuildDocument, ConfigSet, ItemSet, SkillSet, TreeSpec};
+use pob_core::build_xml::{BuildDocument, ConfigSet, ItemSet, SkillSet, TreeSpec, Unmodelled};
 use pob_data_gen::tree::{NodeKind, PassiveTreeData};
 use serde::{Deserialize, Serialize};
 
@@ -76,12 +76,14 @@ impl_named_set!(ItemSet, "item set", |id, title| Self {
     title,
     use_second_weapon_set: false,
     slots: Vec::new(),
+    unmodelled: Unmodelled::default(),
 });
 
 impl_named_set!(SkillSet, "skill set", |id, title| Self {
     id,
     title,
     groups: Vec::new(),
+    unmodelled: Unmodelled::default(),
 });
 
 impl_named_set!(ConfigSet, "config set", |id, title| Self {
@@ -90,6 +92,7 @@ impl_named_set!(ConfigSet, "config set", |id, title| Self {
     inputs: Vec::new(),
     placeholders: Vec::new(),
     custom_modifier_blocks: Vec::new(),
+    unmodelled: Unmodelled::default(),
 });
 
 /// Checks that a set with this ID exists.

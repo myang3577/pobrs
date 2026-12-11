@@ -160,6 +160,22 @@ impl SavedBuildsStore {
             .map_err(|err| storage_error("save", name, &err))
     }
 
+    /// Writes the build XML under a name that no saved build has.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the name is invalid or taken, or the file cannot be written.
+    pub fn save_new(&self, name: &str, xml: &str) -> Result<(), AppError> {
+        let (path, name) = self.path_of(name)?;
+        if fs::symlink_metadata(&path).is_ok() {
+            return Err(AppError::Storage(format!(
+                "A saved build named '{name}' already exists. Use another name, or delete that \
+                 build first."
+            )));
+        }
+        self.save(name, xml)
+    }
+
     /// Writes to a temporary file and renames it. A failure never truncates `path`, and the
     /// rename replaces a symlink at `path` instead of following it.
     fn write_atomically(&self, path: &Path, xml: &str) -> std::io::Result<()> {

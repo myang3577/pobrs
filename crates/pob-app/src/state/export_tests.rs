@@ -125,15 +125,21 @@ fn export_active_tree_url_excludes_start_nodes_and_keeps_clusters_and_masteries(
 fn xml_and_share_code_export_refresh_spec_urls_and_player_stats() -> TestResult {
     let mut state = AppState::new();
     state.load_bundle(url_bundle(Game::Poe1)?);
-    state.import_build(
+    let node_2_url = encode_tree_url(&TreeSpec {
+        class_id: Some(1),
+        nodes: vec![2],
+        ..TreeSpec::default()
+    })?;
+    state.import_build(&format!(
         r#"<PathOfBuilding><Build level="40" className="Marauder">
             <PlayerStat stat="Life" value="1"/><PlayerStat stat="StaleStat" value="999"/>
         </Build><Tree activeSpec="1">
             <Spec title="Main" treeVersion="3_30" classId="1" nodes="1,2">
                 <URL>https://example.com/stale</URL></Spec>
-            <Spec title="MissingClass" nodes="2"><URL>https://example.com/preserved</URL></Spec>
+            <Spec title="MissingClass" nodes="1,2"><URL>{node_2_url}</URL></Spec>
+            <Spec title="OtherNodes" nodes="1,3"><URL>{node_2_url}</URL></Spec>
         </Tree></PathOfBuilding>"#,
-    )?;
+    ))?;
     let before_edit = BuildDocument::parse(&state.export_build_xml()?)?;
     state.toggle_passive_node(3, 0)?;
     state.set_mastery_effect(3, Some(101))?;
@@ -148,11 +154,9 @@ fn xml_and_share_code_export_refresh_spec_urls_and_player_stats() -> TestResult 
     let decoded = decode_tree_url(Game::Poe1, refreshed_url)?;
     assert_eq!(decoded.nodes, vec![2, 3]);
     assert_eq!(decoded.mastery_effects, vec![(3, 101)]);
-    // A spec without a class ID keeps its URL.
-    assert_eq!(
-        reparsed.specs[1].url.as_deref(),
-        Some("https://example.com/preserved")
-    );
+    // A spec without a class ID has no new URL. It keeps its URL only when the nodes are the same.
+    assert_eq!(reparsed.specs[1].url.as_deref(), Some(node_2_url.as_str()));
+    assert_eq!(reparsed.specs[2].url, None);
 
     assert!(!reparsed.meta.player_stats.contains_key("StaleStat"));
     assert!((exported_stat(&reparsed, "Str")? - 52.0).abs() < 1e-6);

@@ -58,6 +58,23 @@ flowchart TD
 - **Missing keys**: Any key present in the golden snapshot and missing from `pobrs` counts as a
   mismatch (reported separately so incremental bring-up tracks key coverage vs value accuracy).
 
+## Load and Save Check
+
+`pob-parity verify` also loads and saves each corpus build, and compares the two XML files. A build
+fails if the saved file has lost, changed, or additional data. Elements with the same name must have
+the same order. These differences are not failures:
+
+- The calculated results that a save does not keep. See [Build Files](architecture.md#build-files).
+- The spelling of a modelled attribute, for the attributes in `RULES` of
+  `crates/pob-parity/src/verify/round_trip/normalize.rs` only:
+  - A value that is absent, or that the reader treats as absent (empty or `nil`), and the default
+    value are equal.
+  - In a flag, all text except `true` is false.
+  - Numbers with the same value are equal, for example `1` and `1.0`.
+- Blank text, blank lines and spaces around an item or the lines of an override, and empty sections.
+- The order of `<Socket>` and `<StatSetIndex>` elements, because each has a unique key.
+- The order of the nodes in a passive tree URL, and a URL that the loaded file does not have.
+
 ## Scorecard Metrics
 
 Every `pob-parity verify` run emits:
@@ -67,7 +84,8 @@ Every `pob-parity verify` run emits:
 - Top mismatching stat keys across the corpus to guide the next engineering task.
 - Effect matrix case counts per game and kind, and the differences to the ledger.
 
-`verify` also fails when a section has no build, or when a golden file has no build.
+`verify` also fails when a section has no build, when a golden file has no build, or when a build
+fails the load and save check.
 
 ## Current Status
 
@@ -325,6 +343,27 @@ crafting editor write in-game text that reads back the same way.
 - **Advanced copy headers**: The editor writes `{ Modifier }` before a new modifier that would
   otherwise follow a `{ ... }` group. This header sets no flags or tags, so the new line does not
   get the crafted, fractured, implicit, or tag values of the group above it.
+
+## PoE 2 Modifier Parser
+
+`pob-poe2` `mod_parser` ports the tables and the scan of upstream `ModParser.lua`. The table keys are
+the Lua patterns of upstream. A line gives the same modifiers as upstream, except for these
+representations:
+
+- **List entries**: A modifier in a list entry (`MinionModifier`, `EnemyModifier`, `ExtraAura`,
+  `ExtraSkillMod`, and others) is JSON text in the `mod` field.
+- **Gem levels and quality**: A `GemProperty` entry is a `GemLevel` or an `ActiveGemQuality` modifier.
+  Gem tags are keyword flags or pseudo skill types, and attribute requirements are pseudo skill types.
+- **Tags**: `globalLimit` is a `GlobalLimit` tag, and `unscalable` is an `Unscalable` tag. A list of
+  conditions, skill types, slots, or stats has its own tag. `includeTransfigured`, `Global`,
+  and `DisablesItem` are not kept. `InSlot` is resolved against the item slot.
+- **Skills by name**: `Trigger <skill> on Critical Hit` and `<skill> has no Reservation` select the
+  skill by name. Upstream selects it by gem ID.
+- **Bloodbarrier**: The line sets the skill data of Bloodbarrier. Upstream sets skill stats.
+
+The parser does not read these lines, because another module reads them or they belong to removed
+content: `Grants Skill`, the conqueror lines of Timeless Jewels, the radius lines of jewels, and the
+lines about socketed gems, socket colors, and curses that an item casts.
 
 ## Passive Tree URL Divergences
 

@@ -1,11 +1,14 @@
 //! Config input and custom modifier block edits of the active build.
 
 mod custom_mods;
+#[cfg(test)]
+mod custom_mods_tests;
 mod remove;
 #[cfg(test)]
 mod tests;
 
-use pob_core::build_xml::{BuildDocument, ConfigInput, ConfigSet};
+pub use custom_mods::CustomModifierInput;
+use pob_core::build_xml::{BuildDocument, ConfigInput, ConfigSet, Unmodelled};
 
 use super::AppState;
 use crate::AppError;
@@ -32,6 +35,7 @@ pub(super) fn active_config_set_mut(doc: &mut BuildDocument) -> &mut ConfigSet {
             inputs: Vec::new(),
             placeholders: Vec::new(),
             custom_modifier_blocks: Vec::new(),
+            unmodelled: Unmodelled::default(),
         });
     }
     let index = doc

@@ -430,7 +430,7 @@ fn global_effect_owner_name_apply_not_player_and_stat_set_dedup() -> Result<(), 
 
     let owner = active_skill(
         "OwnerBuffPlayer",
-        "Owner Buff",
+        "Herald of Ash",
         &["Spell", "Buff", "Persistent", "Damage", "Fire"],
         vec![level_res(1, 1, &[])],
         vec![
@@ -461,14 +461,14 @@ fn global_effect_owner_name_apply_not_player_and_stat_set_dedup() -> Result<(), 
         "",
         "",
         r#"<Skill mainActiveSkill="1" enabled="true">
-          <Gem nameSpec="Owner Buff" skillId="OwnerBuffPlayer" level="1" enabled="true"/>
+          <Gem nameSpec="Herald of Ash" skillId="OwnerBuffPlayer" level="1" enabled="true"/>
           <Gem nameSpec="Owner Support" skillId="OwnerSupportPlayer" level="1" enabled="true"/>
         </Skill>"#,
         r#"<Input name="enemyFireResist" number="0"/><Input name="enemyArmour" number="0"/>
-        <Input name="customMods" string="100% increased Fire Damage while affected by Owner Buff"/>"#,
+        <Input name="customMods" string="100% increased Fire Damage while affected by Herald of Ash"/>"#,
     );
     let out = run_build(Vec::new(), &[], &[owner, supp], stat_map, &xml)?;
-    // Support inherits owner "Owner Buff" (+50% + 100%). skip_np (500%) skipped.
+    // Support inherits owner "Herald of Ash" (+50% + 100%). skip_np (500%) skipped.
     // dedup_g takes 25% from set 0 (999% in set 1 skipped), sec_g adds 10% -> +185% = 285 hit.
     let hit = out.number("AverageHit").ok_or("missing AverageHit")?;
     assert!((hit - 285.0).abs() < 1e-9, "hit={hit}");

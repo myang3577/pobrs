@@ -1,5 +1,6 @@
 //! Persistent Spirit buffs, heralds, auras, and active-skill self-buffs (`CalcPerform.lua`).
 
+mod extra_auras;
 mod granted_effects;
 mod modifier_scaling;
 mod other_weapon_set;
@@ -15,6 +16,7 @@ use pob_data_gen::tree::PassiveTreeData;
 
 use crate::mod_parser::with_gem_types;
 
+pub(super) use extra_auras::apply_extra_auras;
 pub(super) use granted_effects::granted_effects;
 pub(in crate::calc) use modifier_scaling::{merge_mod, scale_in, scale_one};
 
@@ -156,21 +158,13 @@ fn tree_granted_groups(
                 name_spec: gem.name.clone(),
                 skill_id: Some(gem.granted_effect_id.clone()),
                 gem_id: Some(gem.id.clone()),
-                variant_id: None,
                 level: Some(level),
-                corrupt_level: 0,
-                corrupted: false,
                 quality: Some(0),
-                quality_id: None,
                 enabled: true,
                 count: 1,
                 enable_global1: true,
                 enable_global2: true,
-                skill_part: None,
-                skill_minion_item_set: None,
-                skill_mine_count: None,
-                skill_stage_count: None,
-                stat_set_indexes: BTreeMap::new(),
+                ..GemSpec::default()
             };
             let mut group = existing.cloned().unwrap_or_else(|| SkillGroup {
                 enabled: true,

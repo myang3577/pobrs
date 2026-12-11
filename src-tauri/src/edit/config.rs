@@ -1,6 +1,6 @@
 //! Tauri commands for config input and custom modifier block edits.
 
-use pob_core::build_xml::CustomModifierBlock;
+use pob_app::CustomModifierInput;
 use serde::Deserialize;
 use tauri::State;
 
@@ -46,7 +46,7 @@ impl DesktopState {
 
     pub(crate) fn set_custom_modifier_blocks(
         &self,
-        blocks: Vec<CustomModifierBlock>,
+        blocks: Vec<CustomModifierInput>,
     ) -> Result<BuildView, String> {
         self.edit(|state| state.set_custom_modifier_blocks(blocks))
     }
@@ -71,7 +71,7 @@ pub(crate) async fn remove_config_input(
 
 #[tauri::command]
 pub(crate) async fn set_custom_modifier_blocks(
-    blocks: Vec<CustomModifierBlock>,
+    blocks: Vec<CustomModifierInput>,
     state: State<'_, DesktopState>,
 ) -> Result<BuildView, String> {
     run_blocking(state, move |desktop| {

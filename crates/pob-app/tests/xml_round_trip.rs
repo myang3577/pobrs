@@ -1,0 +1,286 @@
+//! A build that is loaded, edited, and saved keeps the XML data that the model does not read.
+
+use std::collections::BTreeSet;
+
+use pob_app::{AppState, SetKind};
+use pob_core::build_xml::BuildDocument;
+use pob_core::tree_url::decode_tree_url;
+
+type TestResult = Result<(), Box<dyn std::error::Error>>;
+
+/// An element with an unknown attribute and an unknown child that name the element.
+fn element(name: &str, attributes: &str, content: &str) -> String {
+    format!(
+        "<{name} {attributes} future=\"{name}\"><Future of=\"{name}\"><Deep>a &lt; b</Deep></Future>\
+         {content}</{name}>"
+    )
+}
+
+/// The same with the content first, for elements with text.
+fn text_element(name: &str, attributes: &str, text: &str) -> String {
+    format!(
+        "<{name} {attributes} future=\"{name}\">{text}<Future of=\"{name}\"><Deep>a &lt; b</Deep></Future></{name}>"
+    )
+}
+
+/// A build with one element of each kind that the model reads.
+fn build_with_every_element() -> String {
+    let spec = [
+        text_element("URL", "", "https://example.com/tree"),
+        element(
+            "Sockets",
+            "",
+            &element("Socket", r#"nodeId="9" itemId="1""#, ""),
+        ),
+        element(
+            "Overrides",
+            "",
+            &[
+                text_element("Override", r#"nodeId="2" dn="Tattoo""#, "+1 to Strength"),
+                element("AttributeOverride", r#"strNodes="5""#, ""),
+            ]
+            .concat(),
+        ),
+        element("WeaponSet1", r#"nodes="8""#, ""),
+    ]
+    .concat();
+    let tree = element(
+        "Tree",
+        r#"activeSpec="1""#,
+        &element("Spec", r#"classId="1" nodes="1,2""#, &spec),
+    );
+    let gem = element(
+        "Gem",
+        r#"nameSpec="Spark""#,
+        &element("StatSetIndex", r#"grantedEffect="A" index="1""#, ""),
+    );
+    let skills = element(
+        "Skills",
+        "",
+        &element(
+            "SkillSet",
+            r#"id="1""#,
+            &element("Skill", r#"enabled="true""#, &gem),
+        ),
+    );
+    let item = text_element("Item", r#"id="1""#, "Rarity: NORMAL\nShort Bow").replace(
+        "</Item>",
+        &format!(
+            "{}</Item>",
+            element("ModRange", r#"id="1" range="0.5""#, "")
+        ),
+    );
+    let slot = element("Slot", r#"name="Weapon 1" itemId="1""#, "");
+    let items = element(
+        "Items",
+        "",
+        &[item, element("ItemSet", r#"id="1""#, &slot)].concat(),
+    );
+    let values = [
+        element("Input", r#"name="a" boolean="true""#, ""),
+        element("Placeholder", r#"name="a" number="1""#, ""),
+        text_element("CustomModifierBlock", r#"title="Mods""#, "+1 to Dexterity"),
+    ]
+    .concat();
+    let config = element("Config", "", &element("ConfigSet", r#"id="1""#, &values));
+    element(
+        "PathOfBuilding2",
+        "",
+        &[
+            element("Build", r#"level="1""#, ""),
+            tree,
+            skills,
+            items,
+            config,
+            text_element("Notes", "", "My notes"),
+        ]
+        .concat(),
+    )
+}
+
+fn state_with(xml: &str) -> Result<AppState, Box<dyn std::error::Error>> {
+    let mut state = AppState::new();
+    state.import_build(xml)?;
+    Ok(state)
+}
+
+/// The names in the unknown attributes and the unknown elements of `xml`, after a check that
+/// each is on the element that it names.
+fn unknown_data(xml: &str) -> Result<(Vec<String>, Vec<String>), Box<dyn std::error::Error>> {
+    let doc = roxmltree::Document::parse(xml)?;
+    let (mut attributes, mut elements) = (Vec::new(), Vec::new());
+    for node in doc.descendants().filter(roxmltree::Node::is_element) {
+        if let Some(name) = node.attribute("future") {
+            assert_eq!(node.tag_name().name(), name, "{xml}");
+            attributes.push(name.to_owned());
+        }
+        if let Some(name) = node.attribute("of") {
+            let parent = node.parent_element().ok_or("no parent")?;
+            assert_eq!(parent.tag_name().name(), name, "{xml}");
+            let deep = node.first_element_child().and_then(|child| child.text());
+            assert_eq!(deep, Some("a < b"));
+            elements.push(name.to_owned());
+        }
+    }
+    attributes.sort_unstable();
+    elements.sort_unstable();
+    Ok((attributes, elements))
+}
+
+#[test]
+fn every_element_keeps_its_unknown_data_once() -> TestResult {
+    let xml = build_with_every_element();
+    let (attributes, elements) = unknown_data(&xml)?;
+    assert_eq!(attributes, elements);
+    assert_eq!(attributes.iter().collect::<BTreeSet<_>>().len(), 27);
+    assert_eq!(attributes.len(), 27);
+
+    let state = state_with(&xml)?;
+    let saved = state.export_build_xml()?;
+    assert_eq!(unknown_data(&saved)?, (attributes, elements));
+
+    // A second load and save changes nothing.
+    let reloaded = state_with(&saved)?;
+    assert_eq!(reloaded.export_build_xml()?, saved);
+    assert!(!reloaded.is_dirty());
+    Ok(())
+}
+
+#[test]
+fn keeps_unknown_sections_text_and_attribute_line_breaks() -> TestResult {
+    let state = state_with(
+        "<PathOfBuilding><Build level=\"1\"/><Party note=\"a\nb\tc\"><ImportedBuffs name=\"Aura\">\
+         <![CDATA[x < y\n]]>&amp; z</ImportedBuffs></Party><Mixed>one<B/>two</Mixed><Empty/>\
+         </PathOfBuilding>",
+    )?;
+    let saved = state.export_build_xml()?;
+    for part in [
+        "<Party note=\"a\nb\tc\">",
+        "<ImportedBuffs name=\"Aura\">x &lt; y\n&amp; z</ImportedBuffs>",
+        "<Mixed>one<B/>two</Mixed>",
+        "<Empty/>",
+    ] {
+        assert!(saved.contains(part), "{part} is not in {saved}");
+    }
+    Ok(())
+}
+
+const TWO_GROUPS: &str = r#"<PathOfBuilding><Build level="1"/><Skills><SkillSet id="1" x="set">
+    <Skill enabled="true" x="first"><Gem nameSpec="Arc" skillMinion="Zombie"/><Gem nameSpec="Spark" x="spark"/></Skill>
+    <Skill enabled="true" x="second"/></SkillSet></Skills>
+    <Items><Item id="1" x="item">Rarity: NORMAL
+Short Bow</Item><ItemSet id="1"><Slot name="Weapon 1" itemId="1" note="my bow"/></ItemSet></Items>
+    <Config><ConfigSet id="1"><Input name="a" boolean="true" x="input"/></ConfigSet></Config>
+    </PathOfBuilding>"#;
+
+/// How many times a save contains `text`.
+fn saved_count(state: &AppState, text: &str) -> Result<usize, Box<dyn std::error::Error>> {
+    Ok(state.export_build_xml()?.matches(text).count())
+}
+
+#[test]
+fn a_deleted_element_loses_its_data_and_an_undo_restores_it() -> TestResult {
+    let mut state = state_with(TWO_GROUPS)?;
+    let original = state.export_build_xml()?;
+    state.remove_gem(0, 0)?;
+    assert_eq!(saved_count(&state, "skillMinion=")?, 0);
+    assert_eq!(saved_count(&state, "x=\"spark\"")?, 1);
+    state.remove_skill_group(0)?;
+    assert_eq!(saved_count(&state, "x=\"spark\"")?, 0);
+    assert_eq!(saved_count(&state, "x=\"second\"")?, 1);
+    state.delete_item(1)?;
+    assert_eq!(saved_count(&state, "x=\"item\"")?, 0);
+
+    // A new value with the name of a removed one does not get its data.
+    state.remove_config_input("a")?;
+    state.set_config_bool("a".to_owned(), true)?;
+    assert_eq!(saved_count(&state, "x=\"input\"")?, 0);
+
+    while state.can_undo() {
+        state.undo()?;
+    }
+    assert_eq!(state.export_build_xml()?, original);
+    while state.can_redo() {
+        state.redo()?;
+    }
+    assert_eq!(saved_count(&state, "x=\"second\"")?, 1);
+    assert_eq!(saved_count(&state, "x=\"first\"")?, 0);
+    Ok(())
+}
+
+#[test]
+fn a_copy_has_the_data_of_the_original() -> TestResult {
+    let mut state = state_with(TWO_GROUPS)?;
+    state.duplicate_skill_group(0)?;
+    assert_eq!(saved_count(&state, "x=\"first\"")?, 2);
+    assert_eq!(saved_count(&state, "skillMinion=\"Zombie\"")?, 2);
+    state.duplicate_pool_item(1)?;
+    assert_eq!(saved_count(&state, "x=\"item\"")?, 2);
+    state.duplicate_set(SetKind::SkillSet, 1, None, true)?;
+    assert_eq!(saved_count(&state, "x=\"set\"")?, 2);
+    assert_eq!(saved_count(&state, "x=\"first\"")?, 4);
+    state.create_set(SetKind::SkillSet, None, true)?;
+    assert_eq!(saved_count(&state, "x=\"set\"")?, 2);
+    Ok(())
+}
+
+#[test]
+fn an_edited_element_keeps_its_data() -> TestResult {
+    let mut state = state_with(TWO_GROUPS)?;
+    state.move_skill_group(0, 1)?;
+    state.toggle_gem(1, 0)?;
+    state.unequip_slot("Weapon 1")?;
+    state.set_config_bool("a".to_owned(), false)?;
+    let saved = BuildDocument::parse(&state.export_build_xml()?)?;
+    let group = &saved.skill_sets[0].groups[1];
+    assert_eq!(group.unmodelled.attributes[0].1, "first");
+    assert!(!group.gems[0].enabled);
+    assert_eq!(group.gems[0].unmodelled.attributes[0].1, "Zombie");
+    for (text, count) in [("note=\"my bow\"", 1), ("x=\"input\"", 1)] {
+        assert_eq!(saved_count(&state, text)?, count, "{text}");
+    }
+    Ok(())
+}
+
+#[test]
+fn the_second_weapon_set_of_the_items_section_follows_the_active_item_set() -> TestResult {
+    let mut state = state_with(
+        r#"<PathOfBuilding><Build/><Items useSecondWeaponSet="false"><ItemSet id="1" useSecondWeaponSet="false"/></Items></PathOfBuilding>"#,
+    )?;
+    state.set_weapon_swap(true)?;
+    assert_eq!(saved_count(&state, "useSecondWeaponSet=\"true\"")?, 2);
+    assert_eq!(saved_count(&state, "useSecondWeaponSet=\"false\"")?, 0);
+    Ok(())
+}
+
+#[test]
+fn a_legacy_spec_with_only_a_url_keeps_it() -> TestResult {
+    let url = "https://www.pathofexile.com/passive-skill-tree/AAAABgEBAQABAAA=";
+    let state = state_with(&format!(
+        "<PathOfBuilding><Build/><Tree><Spec><URL>{url}</URL></Spec></Tree></PathOfBuilding>"
+    ))?;
+    let saved = state.export_build_xml()?;
+    assert!(saved.contains(url), "{saved}");
+    // Upstream reads the URL only when there is no `nodes` attribute.
+    assert!(!saved.contains("nodes="), "{saved}");
+    Ok(())
+}
+
+#[test]
+fn the_url_of_a_spec_follows_its_nodes() -> TestResult {
+    let mut state = state_with(
+        r#"<PathOfBuilding><Build/><Tree><Spec classId="1" ascendClassId="1" nodes="10,300,65540" masteryEffects="{300,7}"/></Tree></PathOfBuilding>"#,
+    )?;
+    let decoded = |state: &AppState| -> Result<_, Box<dyn std::error::Error>> {
+        let saved = BuildDocument::parse(&state.export_build_xml()?)?;
+        let url = saved.specs[0].url.as_deref().ok_or("no URL")?;
+        Ok(decode_tree_url(saved.game, url)?)
+    };
+    let before = decoded(&state)?;
+    assert_eq!(before.nodes, [10, 300]);
+    assert_eq!(before.cluster_nodes, [65_540]);
+    assert_eq!(before.mastery_effects, [(300, 7)]);
+    state.toggle_passive_node(20, 0)?;
+    assert_eq!(decoded(&state)?.nodes, [10, 20, 300]);
+    Ok(())
+}

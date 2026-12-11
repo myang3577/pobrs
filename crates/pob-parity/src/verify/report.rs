@@ -46,6 +46,8 @@ pub enum FailureStage {
     Parse,
     /// The calculation engine rejected the build.
     Calc,
+    /// The build lost or changed data when it was loaded and saved.
+    RoundTrip,
 }
 
 /// A build that could not be compared.
@@ -155,6 +157,8 @@ pub struct GameVerifyReport {
     pub parse_failures: usize,
     /// Builds that failed to calculate.
     pub calc_failures: usize,
+    /// Builds that lost or changed data when they were loaded and saved.
+    pub round_trip_failures: usize,
     /// Sum of golden keys of the evaluated builds.
     pub golden_keys: usize,
     /// Sum of identical emitted golden keys.
@@ -193,6 +197,7 @@ impl GameVerifyReport {
             golden_failures: 0,
             parse_failures: 0,
             calc_failures: 0,
+            round_trip_failures: 0,
             golden_keys: 0,
             exact_keys: 0,
             within_tolerance_keys: 0,
@@ -219,6 +224,7 @@ impl GameVerifyReport {
             FailureStage::Golden => self.golden_failures += 1,
             FailureStage::Parse => self.parse_failures += 1,
             FailureStage::Calc => self.calc_failures += 1,
+            FailureStage::RoundTrip => self.round_trip_failures += 1,
         }
         self.failures.push(BuildFailure {
             build_id,
