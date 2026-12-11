@@ -179,6 +179,27 @@ fn warcry_speed_shortens_the_cast_time_of_a_warcry() -> TestResult {
 }
 
 #[test]
+fn warcries_exert_attacks_with_a_shield() -> TestResult {
+    let mut bundle = bundle_with_cry("Seismic Cry", &[("SeismicExertedAttacks", 5.0)])?;
+    let strike = bundle
+        .skills
+        .iter_mut()
+        .find(|skill| skill.id == "TestStrike")
+        .ok_or("missing TestStrike")?;
+    let flags = &mut strike.stat_sets[0].base_flags;
+    flags.push("shieldAttack".to_owned());
+    let gear = [Gear {
+        slot: "Weapon 2",
+        text: item("Buckler", &["Quality: 0"]),
+    }];
+    let out = evaluate_with(bundle, &gear, 1, &[], &[])?;
+    assert_close(out.stat("SeismicExertsCount"), 5.0);
+    assert_close(out.stat("SeismicUpTimeRatio"), uptime(&out, 5.0) * 100.0);
+    assert_close(out.stat("OffensiveWarcryEffect"), 1.0);
+    Ok(())
+}
+
+#[test]
 fn only_the_main_hand_gets_the_damage_of_rallying_cry() -> TestResult {
     let mods = [
         ("RallyingExertedAttacks", 5.0),

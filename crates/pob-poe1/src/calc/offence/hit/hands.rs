@@ -5,7 +5,7 @@ use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore};
 use super::super::skill::MainSkill;
 use super::super::{seed_offence_pools, timing};
 use super::breakdown::SkillStage;
-use super::hit_pass::{hit_pass, record_total_dps};
+use super::hit_pass::{HitPass, hit_pass, record_total_dps};
 use crate::calc::modlib;
 use crate::calc::output::Poe1CalcOutput;
 use crate::calc::setup::Env;
@@ -35,7 +35,8 @@ pub(in crate::calc::offence) fn run<'a, 'e>(
     out: &mut Poe1CalcOutput,
     capture: &mut impl FnMut(SkillStage<'_>, &MainSkill<'_>, &ModDB<'_>, &EvalConfig),
 ) -> Passes<'a, 'e> {
-    let (timing, exerted) = hit_pass(env, (skill, off_hand), db, cfg, out, capture);
+    let pass = off_hand.map_or(HitPass::Only, |(off, off_db)| HitPass::First(off, off_db));
+    let (timing, exerted) = hit_pass(env, (skill, pass), db, cfg, out, capture);
     let double_hits = modlib::skill_data_flag(db, cfg, "doubleHitsWhenDualWielding");
     let hands = off_hand.map(|off_hand| {
         let main = out.clone();
@@ -100,7 +101,7 @@ fn off_hand_hit_pass<'a, 'e>(
     }
     let mut off_cfg = off_skill.config();
     off_cfg.distance = Some(off_skill.skill_distance(env));
-    let pass = (off_skill, None);
+    let pass = (off_skill, HitPass::Second);
     hit_pass(env, pass, &mut off_db, &off_cfg, &mut off, capture);
     OffHand {
         skill: off_skill,

@@ -184,12 +184,22 @@ fn run_skill_func(
     });
 }
 
+/// Which hit pass of a skill to run.
+#[derive(Clone, Copy)]
+pub(in crate::calc::offence) enum HitPass<'p, 'e> {
+    /// The pass of a skill that hits with one weapon, or without a weapon.
+    Only,
+    /// The main hand pass, with the skill and the base modifiers of the off hand pass.
+    First(&'p MainSkill<'e>, &'p ModDB<'p>),
+    /// The off hand pass after the main hand pass.
+    Second,
+}
+
 /// Speed, hit chance, critical strikes, and average damage of one weapon pass. Sets `TotalDPS`.
-/// `off_hand` is the other pass of the first pass of two. Returns the modifiers of attacks that
-/// warcries exert, which the other pass also gets.
+/// Returns the modifiers of attacks that warcries exert, which the second pass also gets.
 pub(in crate::calc::offence) fn hit_pass<'a>(
     env: &Env<'a>,
-    (skill, off_hand): (&MainSkill<'a>, Option<(&MainSkill<'a>, &ModDB<'_>)>),
+    (skill, pass): (&MainSkill<'a>, HitPass<'_, 'a>),
     db: &mut ModDB<'_>,
     cfg: &EvalConfig,
     out: &mut Poe1CalcOutput,
@@ -235,15 +245,15 @@ pub(in crate::calc::offence) fn hit_pass<'a>(
         db.state.set_stat(stat, out.stat(stat));
     }
     run_skill_func(skill_funcs::pre_damage, env, skill, db, cfg, out);
-    let exerted = if skill.is_off_hand() {
-        Vec::new()
-    } else {
-        let uses = off_hand.map_or(skill_speed, |(off, off_db)| {
+    let uses = match pass {
+        HitPass::Only => Some(skill_speed),
+        HitPass::First(off, off_db) => {
             let action = (action_speed, totem_action);
-            both_hands_speed(off, off_db, skill_speed, action, &timing)
-        });
-        timing::warcry::exert(env, skill, db, cfg, uses, out)
+            Some(both_hands_speed(off, off_db, skill_speed, action, &timing))
+        }
+        HitPass::Second => None,
     };
+    let exerted = uses.map_or_default(|uses| timing::warcry::exert(env, skill, db, cfg, uses, out));
     run_skill_func(skill_funcs::after_speed, env, skill, db, cfg, out);
     capture(SkillStage::Accuracy(&accuracy), skill, db, cfg);
     if skill.is_attack() {
