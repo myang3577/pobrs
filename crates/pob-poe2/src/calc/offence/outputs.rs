@@ -2,6 +2,7 @@
 
 use pob_core::mod_db::{ModDB, ModStore, ModType};
 
+use super::triggers::trigger_rate;
 use super::{
     CombinedHandStats, HandResult, burst, costs, extra, hit::stats as hit_stats, skill_stats,
 };
@@ -29,7 +30,7 @@ fn record_hand_outputs(
     db: &ModDB<'_>,
     passes: &[HandResult],
     comb: &CombinedHandStats,
-    is_attack: bool,
+    uses_cast_time: bool,
 ) {
     o.set("HitChance", comb.hit_chance);
     o.set("AccuracyHitChance", comb.acc_hit_chance);
@@ -56,7 +57,7 @@ fn record_hand_outputs(
         "Accuracy",
         db.combine(&["Accuracy"], &passes[0].cfg).floor().max(0.0),
     );
-    if !is_attack {
+    if uses_cast_time {
         o.set("CastRate", comb.cast_rate);
     }
     o.set("CritChance", comb.crit_chance);
@@ -175,7 +176,8 @@ fn record_channel_stats(inp: &SkillOutputs<'_>, o: &mut CalcOutput) {
 pub(super) fn record(inp: &SkillOutputs<'_>, o: &mut CalcOutput) {
     record_gem_stats(inp, o);
     record_channel_stats(inp, o);
-    record_hand_outputs(o, inp.db, inp.passes, inp.comb, inp.is_attack);
+    let uses_cast_time = !inp.is_attack && trigger_rate(inp.setup).is_none();
+    record_hand_outputs(o, inp.db, inp.passes, inp.comb, uses_cast_time);
     record_cooldown_uses_and_detonation(inp, o);
     record_burst_and_costs(
         o,

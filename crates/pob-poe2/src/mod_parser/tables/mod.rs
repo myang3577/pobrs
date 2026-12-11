@@ -1,6 +1,7 @@
 //! Phrase tables for `PoE` 2 modifier names, flags, and conditions (`modNameList`,
 //! `modFlagList`, and `modTagList` upstream).
 
+pub(super) mod ailment_and_charge_names;
 pub(super) mod ignite_sources;
 
 use pob_core::mod_db::{KeywordFlags, ModFlags};
@@ -242,6 +243,8 @@ pub(super) static NAMES: &[(&str, NameEntry)] = &[
         },
     ),
     ("totem duration", n(&["TotemDuration"])),
+    ("metres to dodge roll distance", n(&["DodgeRollDistance"])),
+    ("metre to dodge roll distance", n(&["DodgeRollDistance"])),
     (
         "maximum number of summoned totems",
         n(&["ActiveTotemLimit"]),

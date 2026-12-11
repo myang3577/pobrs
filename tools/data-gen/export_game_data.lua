@@ -488,6 +488,7 @@ local function encode_minion(minion)
 		{ "base_damage_ignores_attack_speed", minion.baseDamageIgnoresAttackSpeed and "true" or "false" },
 		{ "crit_chance", opt(minion.critChance, num) },
 		{ "hostile", minion.hostile and "true" or "false" },
+		{ "limit", opt(minion.limit, str) },
 		{ "skill_list", array(minion.skillList or {}, str) },
 		{ "mod_list", mod_list },
 	})

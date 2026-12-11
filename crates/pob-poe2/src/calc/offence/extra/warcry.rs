@@ -6,7 +6,7 @@ use pob_core::mod_db::{EvalConfig, KeywordFlags, Mod, ModDB, ModFlags, ModStore,
 use pob_data_gen::constants::GameConstantsBundle;
 use pob_data_gen::game_data::GameDataBundle;
 
-use super::super::mechanics::compute_cooldown;
+use super::super::mechanics::skill_cooldown;
 use super::super::{PassContext, prepare_skill_setup, skill_cfg, unarmed_weapon};
 use super::mod_mult_full;
 use crate::calc::output::CalcOutput;
@@ -150,7 +150,8 @@ fn find_warcry<T>(
             );
             let timing = WarcryTiming {
                 duration,
-                cooldown: compute_cooldown(&db, &cfg, &setup, level_def, tick_rate).unwrap_or(0.0),
+                cooldown: skill_cooldown(&db, &cfg, &setup, level_def, tick_rate)
+                    .map_or(0.0, |cooldown| cooldown.value),
                 cast_speed: base_cast_speed(&db, &cfg),
                 instant: is_instant(&db, &cfg, &setup),
                 stored_uses,

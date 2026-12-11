@@ -107,13 +107,25 @@ pub(super) fn apply_crossbow_ammo_mods(
     }
 }
 
-pub(super) fn compute_cooldown(
+/// Cooldown of a skill.
+#[derive(Debug, Clone, Copy)]
+pub(super) struct Cooldown {
+    /// Cooldown in seconds.
+    pub value: f64,
+    /// Cooldown before it rounds up to the server tick.
+    pub unrounded: f64,
+    /// The cooldown rounds up to the server tick.
+    pub rounded: bool,
+}
+
+/// Cooldown of a skill (`calcSkillCooldown`), or `None` for a skill without one.
+pub(super) fn skill_cooldown(
     db: &dyn ModStore,
     cfg: &EvalConfig,
     setup: &SkillSetup,
     level_def: Option<&SkillLevelDef>,
     tick_rate: f64,
-) -> Option<f64> {
+) -> Option<Cooldown> {
     let base_skill_cd = level_def
         .and_then(|l| l.cooldown)
         .or_else(|| setup.data.get("cooldown").copied());
@@ -142,10 +154,16 @@ pub(super) fn compute_cooldown(
     }
     let stored = level_def.and_then(|l| l.stored_uses).unwrap_or(1);
     let extra_uses = db.sum(ModType::Base, &["AdditionalCooldownUses"], cfg);
-    if stored <= 1 && extra_uses <= 0.0 {
-        cd = (cd * tick_rate).ceil() / tick_rate;
-    }
-    Some(cd)
+    let rounded = stored <= 1 && extra_uses <= 0.0;
+    Some(Cooldown {
+        value: if rounded {
+            (cd * tick_rate).ceil() / tick_rate
+        } else {
+            cd
+        },
+        unrounded: cd,
+        rounded,
+    })
 }
 
 pub(super) fn crossbow_reload(

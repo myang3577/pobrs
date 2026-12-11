@@ -18,6 +18,7 @@ use radius::RadiusJewels;
 pub(super) use radius::RadiusLine;
 use timeless::over_limit_sockets;
 
+use super::buffs::scale_one;
 use super::items::apply_jewel;
 use super::setup::{Env, active_item_set};
 use crate::mod_parser::{ParseResult, keystone_mods, parse_mod_with_source};
@@ -210,7 +211,10 @@ fn apply_node(
 /// Adds a parse result with its numbers scaled by `scale` (`ModStore:ScaleAddList`).
 fn add_scaled(env: &mut Env, result: &ParseResult, line: &str, scale: f64) {
     if result.is_complete() && (scale - 1.0).abs() > f64::EPSILON {
-        env.db.scale_add_list(&result.mods, scale);
+        for modifier in &result.mods {
+            let scaled = scale_one(env, modifier.clone(), scale);
+            env.db.add_mod(scaled);
+        }
     } else {
         env.add_parsed(result, line);
     }
@@ -332,5 +336,29 @@ pub(super) fn apply_pending_keystones(env: &mut Env, tree: &PassiveTreeData) {
             .filter(|s| !s.is_empty())
             .unwrap_or_else(|| format!("Tree:{name}"));
         add_node_lines(env, &node.stats, &source, 1.0);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::calc::skill::minions::list_entry_mod;
+
+    #[test]
+    fn passive_effect_scales_the_modifiers_of_minions() {
+        let mut env = Env::default();
+        let line = "Minions have 25% increased maximum Life";
+        let result = parse_mod_with_source(line, "Tree:30523");
+        add_scaled(&mut env, &result, line, 1.2);
+
+        let cfg = EvalConfig::default();
+        let values: Vec<_> = env
+            .db
+            .tabulate(Some(ModType::List), &["MinionModifier"], &cfg)
+            .into_iter()
+            .filter_map(|entry| list_entry_mod(&env.db, entry.source_mod, &cfg, "Wolf"))
+            .map(|modifier| (modifier.name, modifier.value))
+            .collect();
+        assert_eq!(values, [("Life".to_owned(), ModValue::Number(30.0))]);
     }
 }

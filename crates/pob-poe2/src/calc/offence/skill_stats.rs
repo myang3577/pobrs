@@ -66,6 +66,29 @@ fn duration_output(
     Some((dur * tick).ceil() / tick)
 }
 
+/// Writes the uptime of a duration in percent of the cooldown (`CalcOffence.lua:2294`).
+fn record_uptime(
+    db: &dyn ModStore,
+    setup: &SkillSetup,
+    cfg: &EvalConfig,
+    (name, duration): (&str, f64),
+    out: &mut CalcOutput,
+) {
+    let cooldown = out.number("Cooldown").unwrap_or(0.0);
+    if cooldown == 0.0 || setup.types.contains("Vaal") {
+        return;
+    }
+    let cycle = if db.flag(&["NoCooldownRecoveryInDuration"], cfg) {
+        cooldown + duration
+    } else {
+        cooldown
+    };
+    out.set(
+        &format!("{name}Uptime"),
+        (duration / cycle).min(1.0) * 100.0,
+    );
+}
+
 /// Minion types that have a `<type>PermanentDuration` flag (`CalcOffence.lua:2009`).
 const PERMANENT_MINION_TYPES: [&str; 1] = ["RaisedSkeleton"];
 
@@ -117,6 +140,9 @@ fn record_effect_mods(
     }
     if setup.types.contains("GeneratesRemnants") {
         out.set("RemnantEffectMod", calc_mod(db, cfg, &["RemnantEffect"]));
+        if db.flag(&["RemnantsAffectAllies"], cfg) {
+            out.set_flag("RemnantsAffectAllies", true);
+        }
     }
 }
 
@@ -216,6 +242,7 @@ pub(super) fn record(
         }
         if let Some(dur) = duration_output(db, setup, cfg, spec, debuff_mult, tick) {
             out.set(spec.out_key, dur);
+            record_uptime(db, setup, cfg, (spec.out_key, dur), out);
         }
     }
     let totem_mod = calc_mod(db, cfg, &["TotemDuration"]).max(0.0);

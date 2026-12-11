@@ -4,7 +4,6 @@
 //! Special lines, skill names, per-stat tags, and most conditions are not ported yet. A line the
 //! parser cannot fully read returns the unread text in [`ParseResult::unparsed_remainder`].
 
-mod ailment_and_charge_names;
 mod cache;
 mod condition_tables;
 mod cost;
@@ -12,6 +11,7 @@ mod defence;
 mod forms;
 mod gem_level;
 mod leech;
+mod meta_skills;
 mod on_kill;
 mod projectiles;
 mod scan;
@@ -24,7 +24,6 @@ use pob_core::mod_db::{
     KeywordFlags, Mod, ModFlags, ModTag, ModType, PerStatTag, StatThresholdTag,
 };
 
-use ailment_and_charge_names::{AILMENT_NAMES, FLASK_CHARGE_NAMES};
 pub use cache::parse_shared;
 use condition_tables::{CONDITIONS, ENEMY_CONDITIONS};
 use forms::{Form, Parsed, parse_form, parse_minion_prefix};
@@ -32,6 +31,7 @@ use gem_level::parse_gem_level_line;
 pub(crate) use gem_level::with_gem_types;
 use scan::{scan, scan_tables, squash};
 use special::parse_special_line;
+use tables::ailment_and_charge_names::{AILMENT_NAMES, FLASK_CHARGE_NAMES};
 use tables::{KEYSTONES, KEYWORDS, NAMES, NameEntry, PER_STAT, SLOTS, WEAPON_MOD_FLAGS};
 
 /// Result of parsing one modifier line.
@@ -174,7 +174,9 @@ fn parse_special(lower: &str) -> Option<ParseResult> {
     if let Some(result) = parse_gem_level_line(lower) {
         return Some(result);
     }
-    if let Some(result) = parse_special_line(lower) {
+    if let Some(result) =
+        meta_skills::parse_meta_skill_wording(lower).or_else(|| parse_special_line(lower))
+    {
         return Some(result);
     }
     if lower == "cannot use charms" {

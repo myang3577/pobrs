@@ -13,16 +13,17 @@ pub(in crate::calc) fn scale_in(parent: &ModDB<'_>, mut modifier: Mod, mult: f64
     if (mult - 1.0).abs() < 1e-12 {
         return modifier;
     }
-    if modifier.name == "MinionModifier" && modifier.mod_type == ModType::List {
+    if modifier.mod_type == ModType::List {
         if !modifier.tags.contains(&ModTag::Unscalable) {
-            scale_minion_mod(parent, &mut modifier.value, mult);
+            scale_wrapped_mod(parent, &mut modifier.value, mult);
         }
         return modifier;
     }
     scale_numeric(parent, modifier, mult)
 }
 
-fn scale_minion_mod(parent: &ModDB<'_>, entry: &mut ModValue, mult: f64) {
+/// Scales the modifier inside a list entry such as `MinionModifier`.
+fn scale_wrapped_mod(parent: &ModDB<'_>, entry: &mut ModValue, mult: f64) {
     if let ModValue::ListEntry(fields) = entry
         && let Some(ModValue::Text(json)) = fields.get_mut("mod")
         && let Ok(mut inner) = serde_json::from_str::<Mod>(json)

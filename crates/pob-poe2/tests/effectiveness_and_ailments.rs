@@ -250,7 +250,7 @@ fn ailments_ignite_bleed_poison_combined_and_full_dps() -> Result<(), String> {
         r#"<Skill mainActiveSkill="1" enabled="true" includeInFullDPS="true"><Gem nameSpec="A" skillId="AilmentSpellPlayer" level="1" enabled="true"/></Skill>"#,
         r#"<Input name="enemyFireResist" number="0"/><Input name="enemyChaosResist" number="0"/><Input name="enemyArmour" number="0"/>"#,
     )?;
-    // Ignite: 20% flammability of each hit stacks to a 100% chance -> 4 stacks, 1 counts: 20 DPS.
+    // Ignite: 20% Flammability per hit, and 8 hits in 8s -> 100% chance -> 1 stack -> 20 DPS.
     // Bleed: 100 * 0.15 = 15 DPS; Poison: 100 * 0.2 = 20 DPS.
     let ignite = out.number("IgniteDPS").ok_or("no IgniteDPS")?;
     let bleed = out.number("BleedDPS").ok_or("no BleedDPS")?;

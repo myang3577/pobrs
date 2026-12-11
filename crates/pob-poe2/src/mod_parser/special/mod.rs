@@ -46,6 +46,10 @@ enum Special {
 /// Fixed wordings, in lower case.
 static SPECIALS: &[(&str, Special)] = &[
     (
+        "your totem limit is doubled",
+        Special::MoreAndFlags(&[("ActiveTotemLimit", 100.0)], &[]),
+    ),
+    (
         "ignore warcry cooldowns",
         Special::OverrideSkillType("CooldownRecovery", "Warcry"),
     ),

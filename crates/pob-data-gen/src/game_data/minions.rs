@@ -48,6 +48,9 @@ pub struct MinionDef {
     /// True for minions that fight for the enemy.
     #[serde(default)]
     pub hostile: bool,
+    /// Stat that limits the number of these minions, for example `ActiveSkeletonLimit`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub limit: Option<String>,
     /// Granted effect ids of the minion skills.
     #[serde(default)]
     pub skill_list: Vec<String>,

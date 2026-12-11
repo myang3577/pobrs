@@ -15,6 +15,12 @@ pub(super) fn is_ranged_weapon(kind: &str) -> bool {
     matches!(kind, "Bow" | "Crossbow" | "Wand")
 }
 
+/// Whether the skill only inflicts Ailments as though it hits. Such a hit cannot be avoided and
+/// deals no damage itself.
+pub(super) fn is_fake_hit(cfg: &EvalConfig) -> bool {
+    cfg.base_flags.contains("fakeHit")
+}
+
 fn weapon_flags(kind: &str) -> ModFlags {
     const MELEE: u64 = 0x1_0000_0000;
     const RANGED: u64 = 0x2_0000_0000;

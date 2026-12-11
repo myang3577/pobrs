@@ -4,6 +4,7 @@
 use pob_core::mod_db::{EvalConfig, ModStore, ModType};
 use pob_data_gen::constants::GameConstantsBundle;
 
+use super::super::skill_cfg::is_fake_hit;
 use super::super::{CombinedHandStats, HandResult};
 use super::leech;
 use crate::calc::damage::TYPES;
@@ -47,7 +48,7 @@ fn on_hit_and_kill(inp: &HitStatsInput<'_>, cfg: &EvalConfig, resource: &str) ->
     if has("totem") || cannot_gain {
         return (0.0, 0.0);
     }
-    let on_hit = if has("mine") || has("trap") {
+    let on_hit = if has("mine") || has("trap") || is_fake_hit(cfg) {
         0.0
     } else {
         inp.db

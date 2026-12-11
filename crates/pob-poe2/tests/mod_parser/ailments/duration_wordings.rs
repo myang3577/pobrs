@@ -80,7 +80,7 @@ fn shock_stacking_and_all_damage_wordings_set_flags() {
 
 #[test]
 fn more_stun_buildup_with_critical_hits_requires_a_critical_hit() {
-    let m = super::single("20% more Stun Buildup with Critical Hits");
+    let m = crate::single("20% more Stun Buildup with Critical Hits");
     assert_eq!(m.name, "EnemyHeavyStunBuildup");
     assert_eq!(m.mod_type, pob_core::mod_db::ModType::More);
     assert_eq!(

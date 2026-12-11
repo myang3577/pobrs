@@ -8,6 +8,7 @@ use crate::calc::damage::TYPES;
 use crate::calc::offence::ailments::{
     buildup_more_and_hit_override, can_do_ailment, mod_mult, number_override,
 };
+use crate::calc::offence::skill_cfg::is_fake_hit;
 use crate::calc::output::CalcOutput;
 
 const POISE_SCALES: [(&str, [bool; 5], f64); 4] = [
@@ -98,6 +99,45 @@ fn buildup_modifiers(inp: &ExtraOffenceInput<'_>, cfg: &EvalConfig, ailment: &st
     (inc, more)
 }
 
+/// Skill configuration of the buildup and Freeze modifiers. Upstream leaks `CriticalStrike = true`
+/// through a shallow config copy in the flat ailment loop (`CalcOffence.lua:5538-5539`). The loop
+/// is skipped when both Bleed and Poison are impossible.
+fn ailment_cfg(inp: &ExtraOffenceInput<'_>, pass: &HandResult) -> EvalConfig {
+    let mut cfg = pass.cfg.clone();
+    if cfg.flags.contains(ModFlags::HIT)
+        && !(inp.db.flag(&["CannotBleed"], &cfg) && inp.db.flag(&["CannotPoison"], &cfg))
+    {
+        cfg.conditions.insert("CriticalStrike".to_owned(), true);
+    }
+    cfg
+}
+
+/// Writes the duration multiplier of Freeze, averaged over the hands (`CalcOffence.lua:6061`).
+pub(super) fn record_freeze_duration(inp: &ExtraOffenceInput<'_>, out: &mut CalcOutput) {
+    let enemy = inp.env.enemy_db.sum(
+        ModType::Inc,
+        &[
+            "SelfFreezeDuration",
+            "SelfElementalAilmentDuration",
+            "SelfAilmentDuration",
+            "HoarfrostFreezeDuration",
+        ],
+        &EvalConfig::default(),
+    );
+    let names = [
+        "EnemyFreezeDuration",
+        "EnemyAilmentDuration",
+        "EnemyElementalAilmentDuration",
+    ];
+    let total: f64 = inp
+        .passes
+        .iter()
+        .map(|pass| inp.db.sum(ModType::Inc, &names, &ailment_cfg(inp, pass)))
+        .sum();
+    let hands = f64::from(u8::try_from(inp.passes.len()).unwrap_or(1));
+    out.set("FreezeDurationMod", 1.0 + (total / hands + enemy) / 100.0);
+}
+
 pub(super) fn record_buildups(inp: &ExtraOffenceInput<'_>, out: &mut CalcOutput) {
     let table_base = inp
         .constants
@@ -108,30 +148,22 @@ pub(super) fn record_buildups(inp: &ExtraOffenceInput<'_>, out: &mut CalcOutput)
         let cfg = &pass.cfg;
         let is_hit = cfg.flags.contains(ModFlags::HIT);
         let emit_min_max = !inp.is_attack && pass_idx == 0;
+        let buildup_cfg = ailment_cfg(inp, pass);
 
         for (ailment, scales_from, default_scale) in POISE_SCALES {
             let poise_avg = poise_source_damage(inp, pass, ailment, scales_from, emit_min_max, out);
             let enemy_poise = enemy_poise_threshold(inp, ailment, table_base);
-            // Upstream leaks `CriticalStrike = true` through a shallow config copy in the flat
-            // ailment loop (`CalcOffence.lua:5538-5539`). The loop is skipped when both Bleed and
-            // Poison are impossible.
-            let mut buildup_cfg = cfg.clone();
-            let flat_ailment_loop_ran = is_hit
-                && !(inp.db.flag(&["CannotBleed"], cfg) && inp.db.flag(&["CannotPoison"], cfg));
-            if flat_ailment_loop_ran {
-                buildup_cfg
-                    .conditions
-                    .insert("CriticalStrike".to_owned(), true);
-            }
             let (inc, more) = buildup_modifiers(inp, &buildup_cfg, ailment);
             let scale = inp
                 .env
                 .game_const(&format!("{ailment}DamageScale"), default_scale);
-            let avg_buildup = if is_hit && !inp.db.flag(&[&format!("Cannot{ailment}")], cfg) {
-                poise_avg * (scale / enemy_poise * (1.0 + inc / 100.0) * more * 100.0)
-            } else {
-                0.0
-            };
+            let avg_buildup =
+                if is_hit && !is_fake_hit(cfg) && !inp.db.flag(&[&format!("Cannot{ailment}")], cfg)
+                {
+                    poise_avg * (scale / enemy_poise * (1.0 + inc / 100.0) * more * 100.0)
+                } else {
+                    0.0
+                };
             out.set(&format!("{ailment}BuildupAvg"), avg_buildup);
         }
     }

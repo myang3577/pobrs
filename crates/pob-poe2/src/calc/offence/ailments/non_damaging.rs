@@ -2,15 +2,14 @@
 
 use pob_core::mod_db::{EvalConfig, ModStore, ModType};
 
-use super::super::output::CalcOutput;
-use super::super::skill::SkillSetup;
-use super::HandResult;
-use super::ailments::{
-    AilmentEnv, ailment_source_damage, can_do_ailment, mod_mult, threshold_ailment_chances,
-};
+use super::threshold::{SHOCK_THRESHOLD, threshold_ailment_chances};
+use super::{AilmentEnv, ailment_source_damage, can_do_ailment, mod_mult};
+use crate::calc::offence::HandResult;
+use crate::calc::output::CalcOutput;
+use crate::calc::skill::SkillSetup;
 
 #[derive(Debug, Default)]
-pub(super) struct NonDamagingAilments {
+pub(in crate::calc::offence) struct NonDamagingAilments {
     shock_chance_sum: f64,
     shock_dur_sum: f64,
     shock_eff_sum: f64,
@@ -23,7 +22,7 @@ pub(super) struct NonDamagingAilments {
 }
 
 impl NonDamagingAilments {
-    pub(super) fn add(&mut self, other: &Self) {
+    pub(in crate::calc::offence) fn add(&mut self, other: &Self) {
         self.shock_chance_sum += other.shock_chance_sum;
         self.shock_dur_sum += other.shock_dur_sum;
         self.shock_eff_sum += other.shock_eff_sum;
@@ -35,7 +34,7 @@ impl NonDamagingAilments {
         self.chill_eff_active |= other.chill_eff_active;
     }
 
-    pub(super) fn emit(self, out: &mut CalcOutput, pass_count: usize) {
+    pub(in crate::calc::offence) fn emit(self, out: &mut CalcOutput, pass_count: usize) {
         let div = f64::from(u8::try_from(pass_count.max(1)).unwrap_or(2));
         if self.shock_active {
             out.set("ShockChance", self.shock_chance_sum / div);
@@ -100,14 +99,7 @@ fn non_damaging_effect_mod(ctx: &AilmentEnv<'_>, cfg: &EvalConfig, ailment: &str
 
 fn eval_shock_pass(ctx: &AilmentEnv<'_>, pass: &HandResult, res: &mut NonDamagingAilments) {
     let cfg = &pass.cfg;
-    let shock_mult = ctx.env.game_const("ShockChanceMultiplier", 25.0);
-    let (s_hit_raw, s_crit) = threshold_ailment_chances(
-        ctx,
-        pass,
-        "Shock",
-        [false, true, false, false, false],
-        shock_mult,
-    );
+    let (s_hit_raw, s_crit) = threshold_ailment_chances(ctx, pass, &SHOCK_THRESHOLD);
     let s_hit = if ctx.ailment_mode_crit {
         0.0
     } else {
@@ -121,7 +113,7 @@ fn eval_shock_pass(ctx: &AilmentEnv<'_>, pass: &HandResult, res: &mut NonDamagin
         cfg,
         &pass.hits,
         "Shock",
-        [false, true, false, false, false],
+        SHOCK_THRESHOLD.scales_from,
     );
     let crit_frac = pass.crit_chance / 100.0;
     let ch_hit = s_hit * (1.0 - crit_frac);
@@ -202,7 +194,7 @@ fn eval_chill_pass(
     res.chill_eff_sum += eff_mod;
 }
 
-pub(super) fn eval_shock_and_chill(
+pub(in crate::calc::offence) fn eval_shock_and_chill(
     ctx: &AilmentEnv<'_>,
     setup: &SkillSetup,
     pass: &HandResult,

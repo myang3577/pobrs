@@ -261,6 +261,18 @@ fn build_skill_in_envs(
 struct BuffSkip {
     buff_not_player: bool,
     aura_cannot_affect_self: bool,
+    /// The Remnants of the skill affect allies instead of the player.
+    remnants_affect_allies: bool,
+}
+
+impl BuffSkip {
+    /// Whether the player does not get the buff or aura.
+    fn skips(&self, gm: &GlobalMod) -> bool {
+        gm.apply_not_player
+            || (gm.effect_type == "Buff" && gm.from_active_skill && self.buff_not_player)
+            || (gm.effect_type == "Aura" && self.aura_cannot_affect_self)
+            || (gm.remnant && self.remnants_affect_allies)
+    }
 }
 
 fn collect_skill(
@@ -277,14 +289,13 @@ fn collect_skill(
     let cfg = skill_cfg(effect, &setup.types);
     let mut skill_db = ModDB::with_parent(&env.db);
     skill_db.add_list(&setup.mods);
-    presence::collect_minion_limits(
-        &env.db,
-        &effect.id,
-        &setup.mods,
-        &skill_db,
-        &cfg,
-        &mut collector.minions,
-    );
+    let minion = effect
+        .minion_list
+        .first()
+        .and_then(|id| data.minions.get(id));
+    if let Some(limit) = minion.and_then(|minion| minion.limit.as_deref()) {
+        presence::collect_minion_limits(&env.db, limit, &skill_db, &cfg, &mut collector.minions);
+    }
     config::record_config_exposure_effect(
         &setup.mods,
         &skill_db,
@@ -303,6 +314,7 @@ fn collect_skill(
             .data
             .get("auraCannotAffectSelf")
             .is_some_and(|v| *v != 0.0),
+        remnants_affect_allies: skill_db.flag(&["RemnantsAffectAllies"], &cfg),
     };
     for gm in setup.global_mods {
         config::record_exposure_effect(&setup.mods, &gm.modifier, &mut collector.exposure_effect);
@@ -393,10 +405,7 @@ fn apply_global_mod(
                     .or_default();
                 totems::merge_totem_aura(&env.db, skill_db, cfg, &gm.modifier, dest);
             }
-            let skip_player = gm.apply_not_player
-                || (gm.effect_type == "Buff" && gm.from_active_skill && skip.buff_not_player)
-                || (gm.effect_type == "Aura" && skip.aura_cannot_affect_self);
-            if skip_player {
+            if skip.skips(&gm) {
                 return;
             }
             let mult = buff_multiplier(skill_db, cfg, &gm);

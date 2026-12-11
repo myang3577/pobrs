@@ -5,7 +5,8 @@ use pob_core::breakdown::StatBreakdown;
 use pob_core::build_xml::BuildDocument;
 use pob_core::mod_db::{EvalConfig, ModFlags, ModStore, ModType};
 
-use super::super::hands::{HandResult, PassContext, crit_store, damage_store, shield_weapon};
+use super::super::extra::shield_weapon;
+use super::super::hands::{HandResult, PassContext, crit_store, damage_store};
 use super::super::mechanics::{inherent_damage, is_self_cast};
 use crate::calc::damage::{self, TYPES};
 use crate::calc::items::{self, Weapon};
