@@ -356,6 +356,17 @@ fn item_adds_a_group_for_the_skill_that_it_grants() -> Result<(), String> {
 }
 
 #[test]
+fn main_group_is_one_of_the_saved_groups() -> Result<(), String> {
+    // The main group 2 is after the one saved group. Upstream selects the last saved group, not
+    // the group that the item adds (`CalcSetup.lua:1083`).
+    let doc = build_with_item("Grants Skill: Level 7 Sigil", PLAIN)?;
+    let granted = item_groups(&doc, &data(20)?).ok_or("no group")?;
+    assert_eq!(granted.doc.skill_sets[0].groups.len(), 2);
+    assert_eq!(granted.doc.meta.main_socket_group, 1);
+    Ok(())
+}
+
+#[test]
 fn group_of_an_item_that_no_longer_grants_the_skill_is_removed() -> Result<(), String> {
     let stale = r#"<Skill enabled="true" slot="Weapon 1" source="Item:3:Rattling Sceptre">
         <Gem skillId="SigilOfPowerPlayer" nameSpec="Sigil" level="7"/></Skill>"#;

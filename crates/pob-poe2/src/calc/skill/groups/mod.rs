@@ -42,8 +42,13 @@ pub(in crate::calc) struct ItemGroups {
 impl ItemGroups {
     fn new(doc: &BuildDocument, set_index: usize) -> Self {
         let count = doc.skill_sets[set_index].groups.len();
+        let mut doc = doc.clone();
+        // Upstream selects the main group among the saved groups, before it adds the groups of
+        // items (`CalcSetup.lua:1083`).
+        let last = u32::try_from(count.max(1)).unwrap_or(u32::MAX);
+        doc.meta.main_socket_group = doc.meta.main_socket_group.min(last);
         Self {
-            doc: doc.clone(),
+            doc,
             original_indices: (0..count).map(Some).collect(),
             group_indices: (0..count).map(Some).collect(),
             set_index,
