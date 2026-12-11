@@ -9,7 +9,7 @@ use pob_poe1::calc::{Poe1CalcOutput, calculate_build, passive_tree_annotations};
 use crate::TestResult;
 
 use super::radius_jewels::{Scenario, tree};
-use super::timeless_jewels::{timeless_data, write_table};
+use super::timeless_jewels::{assert_table_error, timeless_data, write_table};
 
 const TECROD: &str = "Subjugating 100 souls in the thrall of Tecrod";
 const ZORATH: &str = "Binding 100 souls to phylacteries to sustain Zorath";
@@ -18,7 +18,7 @@ const ZORATH: &str = "Binding 100 souls to phylacteries to sustain Zorath";
 /// `+50 to Strength` keystone, 2 the `+1 to Dexterity` addition, and 3 the `+9 to Intelligence`
 /// addition.
 fn abyss_data(dir: &str) -> Result<GameDataBundle, Box<dyn std::error::Error>> {
-    let mut bundle = timeless_data(Some(dir))?;
+    let mut bundle = timeless_data(dir)?;
     bundle.timeless_index.local_to_global = vec![vec![[0, 337], [1, 338], [2, 0], [3, 1]]; 11];
     Ok(bundle)
 }
@@ -97,11 +97,9 @@ fn tecrod_changes_the_passives_of_its_lookup_table() -> TestResult {
 }
 
 #[test]
-fn abyss_jewels_without_lookup_tables_change_nothing() -> TestResult {
+fn an_abyss_jewel_without_its_lookup_table_is_an_error() -> TestResult {
     let bundle = abyss_data("tecrod-missing")?;
-    let change = attribute_change(TECROD, &[1, 10, 13, 15, 21], &tree()?, &bundle)?;
-    assert_eq!(change, [0.0; 3]);
-    Ok(())
+    assert_table_error(&bundle, TECROD, "AbyssTecrod.zip")
 }
 
 #[test]
@@ -113,7 +111,7 @@ fn tecrod_annotations_list_replaced_and_added_stats() -> TestResult {
         nodes: &[1, 10, 13, 15, 21, 22],
         ..Scenario::default()
     };
-    let annotations = passive_tree_annotations(&scenario.doc()?, &tree()?, &bundle);
+    let annotations = passive_tree_annotations(&scenario.doc()?, &tree()?, &bundle)?;
     let summary: Vec<(u32, &str, bool, Vec<&str>)> = annotations
         .timeless_nodes
         .iter()

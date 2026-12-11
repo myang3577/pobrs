@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 use pob_core::build_xml::{BuildDocument, TreeSpec};
 use pob_data_gen::tree::PassiveTreeData;
-use pob_poe1::calc::{TimelessModRef, TimelessSeedScan};
+use pob_poe1::calc::{TimelessModRef, TimelessScanError, TimelessSeedScan};
 
 use super::types::{
     TimelessMatchedNode, TimelessModFilter, TimelessSeedMatch, TimelessSeedSearchRequest,
@@ -146,7 +146,10 @@ impl TimelessSeedSearchSnapshot {
             request.socket_node_id,
             request.allocated_only,
         )
-        .map_err(|err| AppError::InvalidInput(err.to_string()))?;
+        .map_err(|err| match err {
+            TimelessScanError::Table(message) => AppError::Bundle(message),
+            err => AppError::InvalidInput(err.to_string()),
+        })?;
         let seeds = scan.seeds();
         let workers = available_workers(MAX_SEARCH_WORKERS);
         let mut scores = evaluate_parallel(

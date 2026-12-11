@@ -114,7 +114,7 @@ impl AppState {
         let kind = jewel_kind(request.jewel_type)?;
         validate_socket(context.tree, request.socket_node_id)?;
         validate_conqueror(kind, &request.conqueror)?;
-        let (min, max, step) = kind.item_seed_range(&context.bundle.data.timeless);
+        let (min, max, step) = kind.item_seed_range();
         if !(min..=max).contains(&request.seed) || !(request.seed - min).is_multiple_of(step) {
             return Err(AppError::InvalidInput(format!(
                 "{} seeds are {min} to {max} in steps of {step}",
@@ -192,7 +192,7 @@ fn item_name(text: &str) -> Option<&str> {
 
 fn jewel_type_option(kind: &TimelessJewelKind, data: &GameDataBundle) -> TimelessJewelTypeOption {
     let lut_available = data.timeless.has_table(kind.id);
-    let (seed_min, seed_max, seed_step) = kind.item_seed_range(&data.timeless);
+    let (seed_min, seed_max, seed_step) = kind.item_seed_range();
     TimelessJewelTypeOption {
         id: kind.id,
         name: kind.name.to_owned(),

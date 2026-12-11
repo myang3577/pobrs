@@ -3,7 +3,7 @@
 
 use std::collections::BTreeMap;
 
-use pob_data_gen::game_data::{LegionData, LegionNodeDef, TimelessLuts};
+use pob_data_gen::game_data::{LegionData, LegionNodeDef, legion_seed_range};
 
 /// One timeless conqueror entry (`conquerorList` in `ModParser.lua`).
 pub(super) struct ConquerorDef {
@@ -264,12 +264,8 @@ impl TimelessJewelKind {
     /// table layout. The Abyss jewels use the item range, because their table header, which
     /// holds the exact range, loads only with the table.
     #[must_use]
-    pub fn item_seed_range(&self, luts: &TimelessLuts) -> (u32, u32, u32) {
-        if self.has_radius() {
-            luts.seed_range(self.id).unwrap_or(ABYSS_ITEM_SEEDS)
-        } else {
-            ABYSS_ITEM_SEEDS
-        }
+    pub fn item_seed_range(&self) -> (u32, u32, u32) {
+        legion_seed_range(self.id).unwrap_or(ABYSS_ITEM_SEEDS)
     }
 
     /// The current conquerors of the kind for the seed finder (`TreeTab.lua`). Legacy pre-3.11

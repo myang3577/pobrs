@@ -493,7 +493,7 @@ pub(super) fn build_env<'a>(
         spec,
         cluster::class_start_id(tree, class),
         &geometry,
-    );
+    )?;
     add_nodes(&mut db, tree, spec, radius, &conquests, data);
     add_granted_keystones(&mut db, &config, tree, spec, &conquests, data);
     add_masteries(&mut db, tree, spec);

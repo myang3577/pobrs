@@ -2344,6 +2344,7 @@ dependencies = [
 name = "pob-fixtures"
 version = "0.1.0"
 dependencies = [
+ "flate2",
  "pob-core",
  "pob-data-gen",
  "serde",

@@ -46,7 +46,7 @@ fn with_node(
 
 #[test]
 fn lethal_pride_scan_reads_each_seed_of_the_notable() -> TestResult {
-    let bundle = timeless_data(Some("scan-lethal"))?;
+    let bundle = timeless_data("scan-lethal")?;
     // Seed 10007 adds `add_1`. Every other seed substitutes the notable.
     let mut table = vec![0; LETHAL_PRIDE_SEEDS];
     table[7] = 1;
@@ -87,7 +87,7 @@ fn lethal_pride_scan_reads_each_seed_of_the_notable() -> TestResult {
 
 #[test]
 fn allocated_only_scan_skips_unallocated_notables() -> TestResult {
-    let bundle = timeless_data(Some("scan-allocated"))?;
+    let bundle = timeless_data("scan-allocated")?;
     write_table(&bundle, "LethalPride", &vec![0; LETHAL_PRIDE_SEEDS])?;
     let tree = tree()?;
     let scan = TimelessSeedScan::new(&bundle, &tree, &spec(&[1, 10]), 2, 10, true)?;
@@ -100,7 +100,7 @@ fn allocated_only_scan_skips_unallocated_notables() -> TestResult {
 
 #[test]
 fn glorious_vanity_scan_rolls_the_substitute() -> TestResult {
-    let bundle = timeless_data(Some("scan-vanity"))?;
+    let bundle = timeless_data("scan-vanity")?;
     // Sizes of the seeds of notable 15, then its data. Seed 105 has local id 0 and roll 15.
     let mut table = vec![0; 7901];
     table[5] = 2;
@@ -119,7 +119,7 @@ fn glorious_vanity_scan_rolls_the_substitute() -> TestResult {
 
 #[test]
 fn scan_rejects_unknown_types_sockets_and_missing_tables() -> TestResult {
-    let bundle = timeless_data(Some("scan-missing"))?;
+    let bundle = timeless_data("scan-missing")?;
     let tree = with_node(
         tree()?,
         99,
@@ -138,14 +138,15 @@ fn scan_rejects_unknown_types_sockets_and_missing_tables() -> TestResult {
     // Child cluster expansion sockets and ascendancy Charm sockets are rejected.
     assert_eq!(error(2, 6910), Some(TimelessScanError::NotASocket(6910)));
     assert_eq!(error(2, 99), Some(TimelessScanError::NotASocket(99)));
-    assert_eq!(
-        error(3, 10),
-        Some(TimelessScanError::MissingTable("Brutal Restraint"))
-    );
-    assert_eq!(
-        error(7, 10),
-        Some(TimelessScanError::MissingTable("Abyss Tecrod"))
-    );
+    let dir = bundle.timeless.dir().ok_or("no timeless directory")?;
+    std::fs::remove_file(dir.join("BrutalRestraint.zip"))?;
+    for (jewel_type, file) in [(3, "BrutalRestraint.zip"), (7, "AbyssTecrod.zip")] {
+        let err = error(jewel_type, 10);
+        assert!(
+            matches!(&err, Some(TimelessScanError::Table(message)) if message.contains(file)),
+            "{err:?}"
+        );
+    }
     Ok(())
 }
 
@@ -157,7 +158,7 @@ fn generated_item_text_conquers_with_the_exact_seed() -> TestResult {
         ..Scenario::default()
     }
     .run()?;
-    let bundle = timeless_data(Some("scan-text"))?;
+    let bundle = timeless_data("scan-text")?;
     let mut table = vec![0; LETHAL_PRIDE_SEEDS];
     table[5] = 1;
     write_table(&bundle, "LethalPride", &table)?;
@@ -321,7 +322,7 @@ fn glorious_vanity_scans_small_passives_and_combination_entries() -> TestResult 
 
 #[test]
 fn elegant_hubris_scans_in_steps_of_twenty() -> TestResult {
-    let mut bundle = timeless_data(Some("scan-hubris"))?;
+    let mut bundle = timeless_data("scan-hubris")?;
     bundle.timeless_index.local_to_global[4] = vec![[7, 338]];
     let mut table = vec![0; 7901];
     table[1] = 7;
@@ -338,7 +339,7 @@ fn elegant_hubris_scans_in_steps_of_twenty() -> TestResult {
 
 #[test]
 fn abyss_tecrod_scan_reads_socket_seeds_and_respects_allocated_only() -> TestResult {
-    let mut bundle = timeless_data(Some("scan-tecrod"))?;
+    let mut bundle = timeless_data("scan-tecrod")?;
     bundle.timeless_index.local_to_global = vec![vec![[0, 337], [2, 0], [3, 1]]; 11];
     // ABYS header: seeds 100..=101 step 1, 1 socket (10).
     // Seed 100 modifies notable 15 (+9 Int addition); seed 101 substitutes node 13 (roll 14).
@@ -363,7 +364,7 @@ fn abyss_tecrod_scan_reads_socket_seeds_and_respects_allocated_only() -> TestRes
 
 #[test]
 fn abyss_zorath_scan_scopes_ascendancy_passives_to_active_ascendancy() -> TestResult {
-    let mut bundle = timeless_data(Some("scan-zorath"))?;
+    let mut bundle = timeless_data("scan-zorath")?;
     bundle.timeless_index.local_to_global = vec![vec![[3, 1]]; 11];
     let mut tree = tree()?;
     tree.classes[0].ascendancies = vec![

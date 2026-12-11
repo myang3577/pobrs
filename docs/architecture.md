@@ -62,7 +62,9 @@ passive trees (`TimelessJewelData` and 40+ historical tree versions).
   corpus verifies. A build of another tree version is an error that names the available versions.
 - **Complete game data**: A bundle that lacks a file, a field, or a constant does not load, and the
   error names what is missing. The typed constants of `pob-data-gen` list every constant that an
-  engine reads. The desktop app shows the error on the Import tab.
+  engine reads. The desktop app shows the error on the Import tab. The large timeless jewel tables
+  load on first use: the load checks that their files exist, and a calculation or a seed search
+  that needs a damaged table fails and names the file.
 - **No bulk game data in Git**: Full compiled game bundles stay out of `pobrs` Git history. Commit
   only small synthetic fixtures for unit and smoke tests.
 - **Pinned upstream commits**: Record exact upstream commit SHAs in `docs/upstream-pins.toml`.

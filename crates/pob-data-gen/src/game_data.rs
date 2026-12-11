@@ -11,6 +11,7 @@ mod runes;
 mod skills;
 mod timeless;
 mod timeless_abyss;
+mod timeless_legion;
 mod timeless_lut;
 mod uniques;
 
@@ -33,6 +34,7 @@ pub use timeless::{LegionData, LegionNodeDef, LegionStat, TimelessIndex, Timeles
 pub use timeless_abyss::{
     AbyssComponent, AbyssLut, AbyssModifications, TIMELESS_ADDITIONS, ZORATH,
 };
+pub use timeless_legion::{LegionLut, legion_seed_range};
 pub use timeless_lut::TimelessLuts;
 pub use uniques::{UniqueItemDef, parse_uniques_dir, parse_uniques_lua};
 
@@ -243,27 +245,32 @@ impl GameDataBundle {
         self
     }
 
-    /// Returns the substitute or addition ids that a timeless jewel gives to a passive, or an
-    /// empty list when the seed is out of range or the lookup tables are not available. Ids
-    /// below the number of additions are additions. Higher ids substitute the passive. For
-    /// Glorious Vanity the list is the whole entry, with rolls after the ids.
-    #[must_use]
-    pub fn timeless_lookup(&self, jewel_type: u8, seed: u32, node_id: u32) -> Vec<u32> {
-        let entry = self
-            .timeless
-            .lookup(&self.timeless_index, jewel_type, seed, node_id);
-        self.global_entry(jewel_type, entry)
+    /// Returns the lookup table of a Legion jewel type (1 to 6).
+    ///
+    /// # Errors
+    ///
+    /// Returns a message that names the table file when it cannot be read.
+    pub fn legion_lut(&self, jewel_type: u8) -> Result<LegionLut, String> {
+        self.timeless.legion_lut(jewel_type, &self.timeless_index)
     }
 
-    /// Returns the [`Self::timeless_lookup`] entries of a passive for every seed of a Legion
-    /// jewel type, in seed order: the entry of the lowest seed first. A passive without data
-    /// has no entries.
+    /// Returns the substitute or addition ids that a timeless jewel gives to a passive, or an
+    /// empty list when the seed or passive is not in the table. Ids below the number of additions
+    /// are additions. Higher ids substitute the passive. For Glorious Vanity the list is the
+    /// whole entry, with rolls after the ids.
     #[must_use]
-    pub fn timeless_node_lookups(&self, jewel_type: u8, node_id: u32) -> Vec<Vec<u32>> {
-        self.timeless
-            .node_entries(&self.timeless_index, jewel_type, node_id)
+    pub fn timeless_lookup(&self, lut: &LegionLut, seed: u32, node_id: u32) -> Vec<u32> {
+        let entry = lut.lookup(&self.timeless_index, seed, node_id);
+        self.global_entry(lut.jewel_type(), entry)
+    }
+
+    /// Returns the [`Self::timeless_lookup`] entries of a passive for every seed, in seed order:
+    /// the entry of the lowest seed first. A passive without data has no entries.
+    #[must_use]
+    pub fn timeless_node_lookups(&self, lut: &LegionLut, node_id: u32) -> Vec<Vec<u32>> {
+        lut.node_entries(&self.timeless_index, node_id)
             .into_iter()
-            .map(|entry| self.global_entry(jewel_type, entry))
+            .map(|entry| self.global_entry(lut.jewel_type(), entry))
             .collect()
     }
 
@@ -282,24 +289,13 @@ impl GameDataBundle {
         values
     }
 
-    /// Returns a read-only handle to the loaded Abyss lookup table of `jewel_type`.
-    #[must_use]
-    pub fn abyss_lut(&self, jewel_type: u8) -> Option<AbyssLut> {
+    /// Returns the lookup table of an Abyss jewel type (7 to 11).
+    ///
+    /// # Errors
+    ///
+    /// Returns a message that names the table file when it cannot be read.
+    pub fn abyss_lut(&self, jewel_type: u8) -> Result<AbyssLut, String> {
         self.timeless.abyss_lut(jewel_type)
-    }
-
-    /// Returns the passives that an Abyss timeless jewel in `socket` modifies, see
-    /// [`TimelessLuts::abyss_lookup`].
-    #[must_use]
-    pub fn abyss_lookup(
-        &self,
-        jewel_type: u8,
-        seed: u32,
-        socket: u32,
-        path: &[u32],
-    ) -> AbyssModifications {
-        self.timeless
-            .abyss_lookup(&self.timeless_index, jewel_type, seed, socket, path)
     }
 
     /// Returns the bases with the given name, with the default base first.

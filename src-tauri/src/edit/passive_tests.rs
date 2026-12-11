@@ -317,7 +317,7 @@ fn timeless_desktop(
     fs::create_dir_all(&dir.0)?;
     let mut table = vec![1_u8; LETHAL_PRIDE_TABLE_SIZE];
     table[500] = 0;
-    fs::write(dir.0.join("LethalPride.bin"), table)?;
+    pob_fixtures::write_timeless_table(&dir.0.join("LethalPride.zip"), &table)?;
     bundle.data.timeless = TimelessLuts::new(dir.0.clone());
     let desktop = test_state();
     desktop.import_build(

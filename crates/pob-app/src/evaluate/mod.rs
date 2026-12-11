@@ -282,17 +282,23 @@ pub fn evaluate_build(
 ///
 /// # Errors
 ///
-/// Returns [`AppError::GameMismatch`] when `bundle` belongs to another game than `doc`, and
-/// [`AppError::UnknownTreeVersion`] when `bundle` does not have the tree of the active spec.
+/// Returns [`AppError::GameMismatch`] when `bundle` belongs to another game than `doc`,
+/// [`AppError::UnknownTreeVersion`] when `bundle` does not have the tree of the active spec, and
+/// [`AppError::Calc`] when the lookup table of a timeless jewel cannot be read.
 pub fn passive_tree_annotations(
     doc: &BuildDocument,
     bundle: &GameBundle,
 ) -> Result<PassiveTreeAnnotations, AppError> {
     let tree = resolve_eval_tree(doc, bundle)?;
-    Ok(match doc.game {
-        Game::Poe1 => pob_poe1::calc::passive_tree_annotations(doc, tree, &bundle.data),
-        Game::Poe2 => pob_poe2::calc::passive_tree_annotations(doc, tree, &bundle.data),
-    })
+    match doc.game {
+        Game::Poe1 => pob_poe1::calc::passive_tree_annotations(doc, tree, &bundle.data)
+            .map_err(|err| AppError::Calc(err.to_string())),
+        Game::Poe2 => Ok(pob_poe2::calc::passive_tree_annotations(
+            doc,
+            tree,
+            &bundle.data,
+        )),
+    }
 }
 
 /// Returns the calculated output stat keys that support modifier breakdowns for `game`.

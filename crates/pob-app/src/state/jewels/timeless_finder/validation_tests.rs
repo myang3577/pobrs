@@ -67,7 +67,7 @@ fn search_rejects_invalid_requests_and_missing_tables() -> TestResult {
     brutal.conqueror = "Asenath".to_owned();
     let missing = state.find_timeless_seeds(&brutal);
     assert!(
-        matches!(missing, Err(AppError::InvalidInput(message)) if message.contains("Brutal Restraint"))
+        matches!(missing, Err(AppError::Bundle(message)) if message.contains("BrutalRestraint.zip"))
     );
     Ok(())
 }

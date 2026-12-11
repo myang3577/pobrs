@@ -4,12 +4,13 @@
 use pob_data_gen::game_data::{
     GameDataBundle, LegionData, LegionNodeDef, LegionStat, TimelessIndex, TimelessNodeIndex,
 };
+use pob_fixtures::write_timeless_table;
+use pob_poe1::calc::passive_tree_annotations;
 use std::fs;
-use std::path::PathBuf;
 
 use crate::{TestResult, data};
 
-use super::radius_jewels::{ASCENDANCY_NODE, Scenario};
+use super::radius_jewels::{ASCENDANCY_NODE, Scenario, tree};
 
 /// Number of seeds of Lethal Pride (10000 to 18000).
 const LETHAL_PRIDE_SEEDS: usize = 8001;
@@ -36,10 +37,9 @@ pub(super) fn legion_node(id: &str, lines: &[&str], stat: Option<(&str, u32)>) -
     }
 }
 
-/// Game data with test Legion passives. Notable 15 is the only indexed node.
-pub(super) fn timeless_data(
-    dir: Option<&str>,
-) -> Result<GameDataBundle, Box<dyn std::error::Error>> {
+/// Game data with test Legion passives, and Legion tables in the temporary directory `name` that
+/// change nothing. Notable 15 is the only indexed node.
+pub(super) fn timeless_data(name: &str) -> Result<GameDataBundle, Box<dyn std::error::Error>> {
     let mut bundle = data()?;
     bundle.legion = LegionData {
         nodes: vec![
@@ -60,7 +60,7 @@ pub(super) fn timeless_data(
     };
     bundle.timeless_index = TimelessIndex {
         size: 1,
-        size_notable: 0,
+        size_notable: 1,
         nodes: vec![TimelessNodeIndex {
             id: 15,
             index: 0,
@@ -69,20 +69,29 @@ pub(super) fn timeless_data(
         // Local id 0 substitutes with the first Legion passive, other ids stay.
         local_to_global: vec![vec![[0, 337]]; 6],
     };
-    match dir {
-        Some(name) => {
-            let dir: PathBuf = std::env::temp_dir().join(format!("pobrs-timeless-{name}"));
-            fs::create_dir_all(&dir)?;
-            Ok(bundle.with_timeless_dir(dir))
-        }
-        None => Ok(bundle),
+    let dir = std::env::temp_dir().join(format!("pobrs-timeless-{name}"));
+    fs::create_dir_all(&dir)?;
+    let bundle = bundle.with_timeless_dir(dir);
+    // No Legion passive has the id 255.
+    for table in [
+        "LethalPride",
+        "BrutalRestraint",
+        "MilitantFaith",
+        "ElegantHubris",
+        "HeroicTragedy",
+    ] {
+        write_table(&bundle, table, &[255; 8001])?;
     }
+    write_table(&bundle, "GloriousVanity", &[0; VANITY_SEEDS + 2])?;
+    Ok(bundle)
 }
 
 pub(super) fn write_table(bundle: &GameDataBundle, name: &str, bytes: &[u8]) -> TestResult {
     let dir = bundle.timeless.dir().ok_or("no timeless directory")?;
-    fs::write(dir.join(format!("{name}.bin")), bytes)?;
-    Ok(())
+    Ok(write_timeless_table(
+        &dir.join(format!("{name}.zip")),
+        bytes,
+    )?)
 }
 
 fn scenario(line: &'static str, nodes: &'static [u32]) -> Scenario<'static> {
@@ -104,44 +113,45 @@ fn base(line_nodes: &'static [u32]) -> Result<(f64, f64, f64), Box<dyn std::erro
 fn conquered_keystone_is_replaced() -> TestResult {
     let nodes = &[1, 10, 21];
     let (str_base, ..) = base(nodes)?;
-    let out = scenario(LETHAL_PRIDE, nodes).run_with(&timeless_data(None)?)?;
+    let out = scenario(LETHAL_PRIDE, nodes).run_with(&timeless_data("keystone")?)?;
     // The keystone gives +1 Strength. Kaom's keystone gives +50.
     assert_eq!(out.stat("Str") - str_base, 49.0);
     Ok(())
 }
 
 #[test]
-fn normal_node_gets_attributes_without_lookup_tables() -> TestResult {
+fn normal_node_gets_attributes() -> TestResult {
     let nodes = &[1, 10, 11, 13];
     let (str_base, dex_base, _) = base(nodes)?;
-    let out = scenario(LETHAL_PRIDE, nodes).run_with(&timeless_data(None)?)?;
+    let out = scenario(LETHAL_PRIDE, nodes).run_with(&timeless_data("small")?)?;
     // Karui passives get +4 Strength each. Maraketh would give Dexterity.
     assert_eq!(out.stat("Str") - str_base, 8.0);
     assert_eq!(out.stat("Dex") - dex_base, 0.0);
     let line = "Denoted service of 10005 dekhara in the akhara of Asenath";
-    let out = scenario(line, nodes).run_with(&timeless_data(None)?)?;
+    let out = scenario(line, nodes).run_with(&timeless_data("small")?)?;
     assert_eq!(out.stat("Dex") - dex_base, 8.0);
     Ok(())
 }
 
-/// Asserts that Lethal Pride without lookup tables leaves the Strength of `nodes` unchanged.
-fn assert_unconquered(nodes: &'static [u32]) -> TestResult {
+/// Asserts that Lethal Pride leaves the Strength of `nodes` unchanged. The test data is in the
+/// temporary directory `name`.
+fn assert_unconquered(name: &str, nodes: &'static [u32]) -> TestResult {
     let (str_base, ..) = base(nodes)?;
-    let out = scenario(LETHAL_PRIDE, nodes).run_with(&timeless_data(None)?)?;
+    let out = scenario(LETHAL_PRIDE, nodes).run_with(&timeless_data(name)?)?;
     assert_eq!(out.stat("Str"), str_base);
     Ok(())
 }
 
 #[test]
-fn notable_without_lookup_tables_is_unchanged() -> TestResult {
-    assert_unconquered(&[1, 10, 15])
+fn notable_without_a_change_in_the_lookup_table_is_unchanged() -> TestResult {
+    assert_unconquered("unchanged", &[1, 10, 15])
 }
 
 #[test]
 fn notable_is_replaced_by_the_lookup_table() -> TestResult {
     let nodes = &[1, 10, 15];
     let (str_base, ..) = base(nodes)?;
-    let bundle = timeless_data(Some("replace"))?;
+    let bundle = timeless_data("replace")?;
     // Seed 10005 reads local id 0, which maps to the first Legion passive.
     write_table(&bundle, "LethalPride", &vec![0; LETHAL_PRIDE_SEEDS])?;
     let out = scenario(LETHAL_PRIDE, nodes).run_with(&bundle)?;
@@ -153,7 +163,7 @@ fn notable_is_replaced_by_the_lookup_table() -> TestResult {
 fn notable_gets_the_addition_of_the_lookup_table() -> TestResult {
     let nodes = &[1, 10, 15];
     let (str_base, _, int_base) = base(nodes)?;
-    let bundle = timeless_data(Some("addition"))?;
+    let bundle = timeless_data("addition")?;
     let mut table = vec![0; LETHAL_PRIDE_SEEDS];
     table[5] = 1;
     write_table(&bundle, "LethalPride", &table)?;
@@ -167,7 +177,7 @@ fn notable_gets_the_addition_of_the_lookup_table() -> TestResult {
 fn glorious_vanity_substitutes_with_a_roll() -> TestResult {
     let nodes = &[1, 10, 15];
     let (str_base, _, int_base) = base(nodes)?;
-    let bundle = timeless_data(Some("vanity"))?;
+    let bundle = timeless_data("vanity")?;
     // Sizes of the seeds of the node, then its data. Seed 105 has local id 0 and roll 15.
     let mut table = vec![0; VANITY_SEEDS];
     table[5] = 2;
@@ -185,7 +195,7 @@ fn elegant_hubris_blanks_small_passives() -> TestResult {
     let nodes = &[1, 10, 11, 12, 13, 14];
     let (str_base, dex_base, _) = base(nodes)?;
     let line = "Remembrancing 2000 songworthy deeds by the line of Cadiro";
-    let out = scenario(line, nodes).run_with(&timeless_data(None)?)?;
+    let out = scenario(line, nodes).run_with(&timeless_data("hubris-small")?)?;
     // Nodes 11 and 12 are inside the large radius, node 13 too. Node 14 is outside.
     assert_eq!(out.stat("Str") - str_base, -30.0);
     assert_eq!(out.stat("Dex") - dex_base, -10.0);
@@ -196,7 +206,7 @@ fn elegant_hubris_blanks_small_passives() -> TestResult {
 fn militant_faith_gives_devotion() -> TestResult {
     let nodes = &[1, 10, 11];
     let line = "Carved to glorify 2000 new faithful converted by high templar Venarius";
-    let out = scenario(line, nodes).run_with(&timeless_data(None)?)?;
+    let out = scenario(line, nodes).run_with(&timeless_data("faith")?)?;
     assert_eq!(out.stat("Devotion"), 5.0);
     Ok(())
 }
@@ -206,7 +216,7 @@ fn radius_functions_skip_the_conquered_nodes() -> TestResult {
     let line = "Carved to glorify 2000 new faithful converted by high templar Venarius\n\
                 Allocated Small Passive Skills in Radius grant nothing\n\
                 Grants all bonuses of Unallocated Small Passive Skills in Radius";
-    let out = scenario(line, &[1, 10, 11]).run_with(&timeless_data(None)?)?;
+    let out = scenario(line, &[1, 10, 11]).run_with(&timeless_data("faith-radius")?)?;
     // Allocated node 11 keeps its +5 Devotion. The jewel also grants the conquered stats of the
     // seven unallocated small passives (12, 13, 16, 17, 18, 23, and 24) in radius.
     assert_eq!(out.stat("Devotion"), 5.0 * 8.0);
@@ -215,7 +225,7 @@ fn radius_functions_skip_the_conquered_nodes() -> TestResult {
 
 #[test]
 fn ascendancy_nodes_in_the_radius_are_not_conquered() -> TestResult {
-    assert_unconquered(&[1, 10, ASCENDANCY_NODE])
+    assert_unconquered("ascendancy", &[1, 10, ASCENDANCY_NODE])
 }
 
 /// Offset of the first entry of Glorious Vanity with two indexed passives (node 15 first).
@@ -224,7 +234,7 @@ const VANITY_SIZES: usize = 2 * VANITY_SEEDS;
 /// Test data for Might and Legacy of the Vaal: additions 1 and 22 roll Intelligence, addition 2
 /// rolls Strength. Seed 105 of Glorious Vanity is the one the tests fill in.
 pub(super) fn vaal_data(dir: &str) -> Result<GameDataBundle, Box<dyn std::error::Error>> {
-    let mut bundle = timeless_data(Some(dir))?;
+    let mut bundle = timeless_data(dir)?;
     let rolled = |id: usize, line: &str| legion_node(&format!("add_{id}"), &[line], Some(("k", 0)));
     bundle.legion.nodes.extend([
         legion_node("vaal_notable_random_offense", &["+3 to Strength"], None),
@@ -314,7 +324,7 @@ fn heroic_tragedy_small_passives_give_increased_ward() -> TestResult {
     let line = "Commissioned 2000 coins to commemorate Vorana";
     let ward_base = scenario("", nodes).run()?.stat("Ward");
     assert_eq!(ward_base, 100.0);
-    let out = scenario(line, nodes).run_with(&timeless_data(None)?)?;
+    let out = scenario(line, nodes).run_with(&timeless_data("tragedy")?)?;
     // The node is not an attribute node, so it gets the large 2% bonus.
     assert_eq!(out.stat("Ward"), 102.0);
     Ok(())
@@ -324,7 +334,7 @@ fn heroic_tragedy_small_passives_give_increased_ward() -> TestResult {
 fn elegant_hubris_reads_the_notable_table_at_a_twentieth_of_the_seed() -> TestResult {
     let nodes = &[1, 10, 15];
     let (str_base, ..) = base(nodes)?;
-    let mut bundle = timeless_data(Some("hubris"))?;
+    let mut bundle = timeless_data("hubris")?;
     bundle.timeless_index.local_to_global[4] = vec![[7, 338]];
     // Seed 2000 reads offset 0 of the table. The raw item seed would read offset 1900.
     let mut table = vec![0; 8001];
@@ -337,28 +347,43 @@ fn elegant_hubris_reads_the_notable_table_at_a_twentieth_of_the_seed() -> TestRe
     Ok(())
 }
 
-#[test]
-fn truncated_lookup_tables_leave_the_node_unchanged() -> TestResult {
-    let nodes = &[1, 10, 15];
-    let (str_base, ..) = base(nodes)?;
-    let bundle = timeless_data(Some("truncated"))?;
-    write_table(&bundle, "LethalPride", &[0, 0, 0])?;
-    let out = scenario(LETHAL_PRIDE, nodes).run_with(&bundle)?;
-    assert_eq!(out.stat("Str"), str_base);
-    // The size byte of the seed promises data that the table does not have.
-    let mut vanity = vec![0; VANITY_SIZES];
-    vanity[5] = 6;
-    write_table(&bundle, "GloriousVanity", &vanity)?;
-    let out = scenario(VAAL, nodes).run_with(&bundle)?;
-    assert_eq!(out.stat("Str"), str_base);
-    write_table(&bundle, "GloriousVanity", &[0; 10])?;
-    let out = scenario(VAAL, nodes).run_with(&bundle)?;
-    assert_eq!(out.stat("Str"), str_base);
+/// Asserts that a build with the jewel `line` gives an error that names the table `file`, and that
+/// a build without the jewel needs no table.
+pub(super) fn assert_table_error(
+    bundle: &GameDataBundle,
+    line: &'static str,
+    file: &str,
+) -> TestResult {
+    let nodes = &[1, 10];
+    scenario("", nodes).run_with(bundle)?;
+    let calculated = scenario(line, nodes).run_with(bundle).map(drop);
+    let annotated =
+        passive_tree_annotations(&scenario(line, nodes).doc()?, &tree()?, bundle).map(drop);
+    for err in [
+        calculated.err().map(|err| err.to_string()),
+        annotated.err().map(|err| err.to_string()),
+    ] {
+        let err = err.unwrap_or_default();
+        assert!(err.contains(file), "{err}");
+    }
     Ok(())
+}
+
+#[test]
+fn a_damaged_lookup_table_is_an_error() -> TestResult {
+    let bundle = timeless_data("damaged")?;
+    let dir = bundle.timeless.dir().ok_or("no timeless directory")?;
+    let path = dir.join("LethalPride.zip");
+    let bytes = fs::read(&path)?;
+    fs::write(&path, &bytes[..bytes.len() / 2])?;
+    assert_table_error(&bundle, LETHAL_PRIDE, "LethalPride.zip")?;
+    // The table inflates, but it lacks the data of node 15.
+    write_table(&bundle, "GloriousVanity", &[0; 10])?;
+    assert_table_error(&bundle, VAAL, "GloriousVanity.zip")
 }
 
 #[test]
 fn jewel_sockets_in_the_radius_are_not_conquered() -> TestResult {
     // Socket 19 lies inside the radius of socket 10.
-    assert_unconquered(&[1, 10, 19])
+    assert_unconquered("sockets", &[1, 10, 19])
 }

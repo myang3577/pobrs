@@ -31,7 +31,7 @@ pub(super) fn run_timeless(
     iterations: usize,
 ) -> Result<TimelessBench, String> {
     let mut bundle = bundle.clone();
-    let luts = TimelessLuts::new(
+    bundle.data.timeless = TimelessLuts::new(
         bundle
             .data
             .timeless
@@ -39,7 +39,6 @@ pub(super) fn run_timeless(
             .ok_or("missing timeless LUT directory")?
             .to_path_buf(),
     );
-    bundle.data.timeless = luts.clone();
     let mut state = AppState::new();
     // Import without game data so equipped jewels cannot preload the search tables.
     state
@@ -49,7 +48,7 @@ pub(super) fn run_timeless(
     let socket = select_socket(&state)?;
     let searches = SEARCHES
         .iter()
-        .map(|&search| measure_search(&state, &luts, socket, search, iterations))
+        .map(|&search| measure_search(&state, socket, search, iterations))
         .collect::<Result<_, _>>()?;
     Ok(TimelessBench { socket, searches })
 }
@@ -68,7 +67,6 @@ fn select_socket(state: &AppState) -> Result<u32, String> {
 
 fn measure_search(
     state: &AppState,
-    luts: &TimelessLuts,
     socket: u32,
     (jewel_type, jewel, mod_id, seeds): (u8, &'static str, &'static str, usize),
     iterations: usize,
@@ -116,9 +114,6 @@ fn measure_search(
         Ok(())
     };
     let cold = measure_passes(seeds, 1, &mut run)?;
-    if !luts.load(jewel_type) {
-        return Err(format!("missing {jewel} LUT"));
-    }
     let warm = measure_passes(seeds, iterations, run)?;
     Ok(SeedBench {
         jewel,

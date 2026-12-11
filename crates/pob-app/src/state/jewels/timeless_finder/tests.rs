@@ -209,7 +209,7 @@ pub(super) fn finder_state(name: &str) -> Result<AppState, Box<dyn std::error::E
     table[2000] = 0;
     table[500] = 0;
     table[SEEDS + 2000] = 0;
-    fs::write(dir.join("LethalPride.bin"), table)?;
+    pob_fixtures::write_timeless_table(&dir.join("LethalPride.zip"), &table)?;
     bundle.data.timeless = TimelessLuts::new(dir);
     let mut state = AppState::new();
     state.load_bundle(bundle);

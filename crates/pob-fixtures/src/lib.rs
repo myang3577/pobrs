@@ -1,9 +1,11 @@
 //! Test data that the tests of several crates share.
 
 use std::fs;
-use std::io;
+use std::io::{self, Write};
 use std::path::Path;
 
+use flate2::Compression;
+use flate2::write::ZlibEncoder;
 use pob_core::Game;
 use pob_data_gen::constants::{GameConstants, Poe1Constants, Poe2Constants};
 use pob_data_gen::game_data::TimelessLuts;
@@ -136,7 +138,7 @@ pub fn write_data_files(game: Game, data_dir: &Path) -> io::Result<()> {
     Ok(())
 }
 
-/// Writes an empty file for every timeless jewel lookup table, so that a `PoE` 1 bundle in
+/// Writes an empty timeless jewel lookup table for every jewel type, so that a `PoE` 1 bundle in
 /// `data_dir` loads.
 ///
 /// # Errors
@@ -145,8 +147,19 @@ pub fn write_data_files(game: Game, data_dir: &Path) -> io::Result<()> {
 pub fn write_timeless_tables(data_dir: &Path) -> io::Result<()> {
     let dir = data_dir.join("timeless");
     fs::create_dir_all(&dir)?;
-    for name in TimelessLuts::table_names() {
-        fs::write(dir.join(format!("{name}.bin")), [])?;
+    for file in TimelessLuts::table_files() {
+        write_timeless_table(&dir.join(file), &[])?;
     }
     Ok(())
+}
+
+/// Writes the timeless jewel lookup table file `path` with the inflated contents `table`.
+///
+/// # Errors
+///
+/// Returns an error when the file cannot be written.
+pub fn write_timeless_table(path: &Path, table: &[u8]) -> io::Result<()> {
+    let mut encoder = ZlibEncoder::new(Vec::new(), Compression::fast());
+    encoder.write_all(table)?;
+    fs::write(path, encoder.finish()?)
 }
