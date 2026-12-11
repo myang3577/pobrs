@@ -487,11 +487,7 @@ pub(super) fn build_env<'a>(
         items.push(slot_item);
     }
     weapon_conditions::apply(&mut db, &items);
-    let allocated_nodes = spec.nodes.iter().filter_map(|id| tree.node(*id));
-    let allocated = allocated_nodes
-        .filter(|node| node.kind == NodeKind::Keystone)
-        .map(|node| conquests.effective_name(data, node))
-        .collect();
+    let allocated = keystones::allocated(tree, data, spec, &conquests);
     let keystones = keystones::merge(&mut db, tree, data, allocated);
     let enemy_level = enemy::level(&config, level, constants);
     add_pinnacle_boss(&mut db, &config);

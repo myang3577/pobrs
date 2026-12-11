@@ -1,10 +1,34 @@
 //! Keystones that modifiers grant (`mergeKeystones` in `Modules/ModTools.lua`).
 
+use pob_core::build_xml::TreeSpec;
 use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModType, ModValue};
 use pob_data_gen::game_data::GameDataBundle;
 use pob_data_gen::tree::{NodeKind, PassiveTreeData};
 
+use super::passive_tree::Conquests;
 use crate::mod_parser::parse_stats_strings;
+
+/// Names of the keystones that the allocated nodes give. Keystone tattoos replace small nodes.
+pub(super) fn allocated(
+    tree: &PassiveTreeData,
+    data: &GameDataBundle,
+    spec: &TreeSpec,
+    conquests: &Conquests,
+) -> Vec<String> {
+    let nodes = spec.nodes.iter().filter_map(|id| tree.node(*id));
+    nodes
+        .filter_map(|node| {
+            let replaced = spec.overrides.iter().find(|over| over.node_id == node.id);
+            match replaced {
+                Some(over) => over.name.clone(),
+                None if node.kind == NodeKind::Keystone => {
+                    Some(conquests.effective_name(data, node))
+                }
+                None => None,
+            }
+        })
+        .collect()
+}
 
 /// Adds the modifiers of every keystone that a `Keystone` modifier grants, once for each
 /// keystone. `keystones` are those that the tree gives already. Returns all keystones.
