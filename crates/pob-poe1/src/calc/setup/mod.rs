@@ -1,6 +1,6 @@
 //! Calculation environment (`calcs.initEnv` in `Modules/CalcSetup.lua`).
 
-pub(super) mod boss_skill;
+mod boss_skill;
 mod condition_effects;
 mod config_effects;
 #[cfg(test)]
@@ -33,7 +33,7 @@ use super::buffs::gems::minion_buffs::MinionBuff;
 use super::cluster;
 use super::config::Config;
 use super::constants;
-use super::enemy;
+use super::enemy::{self, Enemy};
 use super::error::CalcError;
 use super::gear::{self, SlotItem};
 use crate::item::ItemBases;
@@ -59,7 +59,7 @@ pub(super) struct Env<'a> {
     pub(super) enemy_db: ModDB<'static>,
     pub(super) config: Config,
     pub(super) enemy_level: u32,
-    pub(super) enemy: enemy::Enemy,
+    pub(super) enemy: Enemy,
     pub(super) class_id: u32,
     pub(super) gear: Vec<SlotItem>,
     pub(super) doc: &'a BuildDocument,
@@ -359,6 +359,22 @@ fn build_cached_player_db(
     cached
 }
 
+/// Reads the enemy from the config and the selected boss skill, and adds its modifiers.
+fn set_up_enemy(
+    (db, enemy_db): (&mut ModDB<'_>, &mut ModDB<'_>),
+    config: &mut Config,
+    data: &GameDataBundle,
+    (enemy_level, constants): (u32, &Poe1Constants),
+) -> Enemy {
+    add_pinnacle_boss(db, config);
+    boss_skill::apply((db, enemy_db), config, data, (enemy_level, constants));
+    let enemy = Enemy::from_config(config, enemy_level, constants);
+    for m in enemy.mods() {
+        enemy_db.add_mod(m);
+    }
+    enemy
+}
+
 /// Builds the player environment from the active tree spec, item set, and config set.
 pub(super) fn build_env<'a>(
     doc: &'a BuildDocument,
@@ -373,7 +389,7 @@ pub(super) fn build_env<'a>(
     let class = find_class(tree, spec, doc)?;
     let level = doc.meta.level.clamp(1, 100);
     let config_set = config_with_defaults(doc.active_config(), &data.config_options);
-    let config = Config::new(config_set.as_deref());
+    let mut config = Config::new(config_set.as_deref());
     let config_mods = config_effects::mods(config_set.as_deref(), &data.config_options);
     let mut enemy_db = ModDB::new();
     condition_effects::add_enemy_effects(&mut enemy_db);
@@ -431,10 +447,14 @@ pub(super) fn build_env<'a>(
     let allocated = keystones::allocated(tree, data, spec, &conquests);
     let keystones = keystones::merge(&mut db, tree, data, allocated);
     let enemy_level = enemy::level(&config, level, constants);
-    add_pinnacle_boss(&mut db, &config);
     add_infinite_warcry_power(&mut db);
     let flask_recoveries = flasks::apply(&mut db, doc, data, &options);
-    let enemy = boss_skill::setup(&mut db, &mut enemy_db, &config, enemy_level, constants);
+    let enemy = set_up_enemy(
+        (&mut db, &mut enemy_db),
+        &mut config,
+        data,
+        (enemy_level, constants),
+    );
     Ok(Env {
         db,
         cached_db,

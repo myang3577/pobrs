@@ -197,6 +197,7 @@ pub(super) fn build_env(
     items::finalize_bonded_items(&mut env, deferred_bonded, data);
     let config_mods = config::effects::mods(config_set.as_deref(), &data.config_options);
     config::apply_config(&mut env, &config_mods, constants);
+    config::boss_skill::apply(&mut env, &data.boss_skills, constants);
     config::effects::apply_old_quest_rewards(&mut env, config_set.as_deref(), &data.config_options);
     tree::apply_pending_keystones(&mut env, tree_data);
     if env.applied_keystones.contains("Hollow Palm Technique")

@@ -4,6 +4,7 @@
 //! data.
 
 mod affixes;
+mod boss_skills;
 mod cluster_jewels;
 mod config_options;
 mod items;
@@ -26,6 +27,7 @@ use pob_core::mod_scalability::ModScalability;
 use serde::{Deserialize, Serialize};
 
 pub use affixes::{AffixSource, AffixType, ItemAffixDef};
+pub use boss_skills::{BossSkillDamage, BossSkillDef, BossSkillVersion};
 pub use cluster_jewels::{ClusterJewelDef, ClusterJewelSkillDef};
 pub use config_options::{
     ConfigAmount, ConfigChoice, ConfigEffect, ConfigMods, ConfigOption, ConfigOptionKind,
@@ -63,6 +65,7 @@ struct RawGameDataBundle {
     uniques: Vec<UniqueItemDef>,
     item_affixes: Vec<ItemAffixDef>,
     config_options: Vec<ConfigSection>,
+    boss_skills: BTreeMap<String, BossSkillDef>,
     mod_scalability: ModScalability,
     /// Only `PoE` 1 has cluster jewels.
     #[serde(default)]
@@ -101,6 +104,8 @@ pub struct GameDataBundle {
     pub item_affixes: Vec<ItemAffixDef>,
     /// Configuration sections and controls, in upstream order.
     pub config_options: Vec<ConfigSection>,
+    /// Boss skills by the value of the `presetBossSkills` option.
+    pub boss_skills: BTreeMap<String, BossSkillDef>,
     /// Roll and magnitude rules of modifier lines.
     pub mod_scalability: ModScalability,
     /// Cluster jewel definitions. Only `PoE` 1 has them.
@@ -224,6 +229,7 @@ impl TryFrom<RawGameDataBundle> for GameDataBundle {
             uniques: raw.uniques,
             item_affixes: raw.item_affixes,
             config_options: raw.config_options,
+            boss_skills: raw.boss_skills,
             mod_scalability: raw.mod_scalability,
             cluster_jewels: raw.cluster_jewels,
             tattoos: raw.tattoos,

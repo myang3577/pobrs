@@ -4,7 +4,9 @@ use serde_json::json;
 
 use crate::{Gear, Node, Spec, TestResult, item, run};
 
-use crate::calc::fixtures::{START_NODE, SkillSpec, assert_close, eval_bundle, gem, with_skills};
+use crate::calc::fixtures::{
+    START_NODE, SkillSpec, assert_close, eval_bundle, gem, rusted_sword, with_skills,
+};
 
 #[test]
 fn high_precision_constants_do_not_change_plain_builds() -> TestResult {
@@ -382,5 +384,39 @@ fn enemy_presence_seconds_scale_war_of_attrition() -> TestResult {
     };
     assert_close(presence_hit / base, 1.2);
     assert_close(capped_hit / base, 2.0);
+    Ok(())
+}
+
+/// Average hit of a physical attack against an enemy without armour.
+fn attack_hit(inputs: &[&str]) -> Result<f64, Box<dyn std::error::Error>> {
+    let no_armour = r#"<Input name="enemyArmour" number="0"/>"#;
+    let config = [&[no_armour], inputs].concat();
+    let spec = Spec {
+        gear: &rusted_sword(),
+        skill: true,
+        config: &config,
+        ..Spec::default()
+    };
+    Ok(run(&spec, &[START_NODE])?.stat("AverageHit"))
+}
+
+#[test]
+fn an_uber_boss_takes_less_damage() -> TestResult {
+    let pinnacle = attack_hit(&[r#"<Input name="enemyIsBoss" string="Pinnacle"/>"#])?;
+    let uber = attack_hit(&[r#"<Input name="enemyIsBoss" string="Uber"/>"#])?;
+    assert!(pinnacle > 0.0);
+    assert_close(uber, pinnacle * 0.3);
+    Ok(())
+}
+
+#[test]
+fn unholy_might_converts_and_chaotic_might_adds_chaos_damage() -> TestResult {
+    let resist = r#"<Input name="enemyChaosResist" number="50"/>"#;
+    let plain = attack_hit(&[resist])?;
+    let unholy = attack_hit(&[resist, r#"<Input name="buffUnholyMight" boolean="true"/>"#])?;
+    assert_close(unholy, plain * 0.5);
+    let chaotic = attack_hit(&[resist, r#"<Input name="buffChaoticMight" boolean="true"/>"#])?;
+    // Upstream rounds the damage of each type.
+    assert!((chaotic / plain - 1.15).abs() < 0.02, "{chaotic} {plain}");
     Ok(())
 }

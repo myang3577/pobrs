@@ -38,6 +38,14 @@ fn config_options(game: &str) -> Value {
     json!([{"name": "Options", "options": options}])
 }
 
+/// Returns the boss skills of `PoE` 1 from the exported game data. Each line of the fixture is one
+/// skill.
+fn boss_skills() -> Value {
+    let skills = include_str!("boss-skills.jsonl").lines();
+    let skills = skills.filter_map(|line| serde_json::from_str::<(String, Value)>(line).ok());
+    Value::Object(skills.collect())
+}
+
 /// Returns `fields` with the other fields that `usual` has.
 fn with_usual(mut usual: Value, fields: Value) -> Value {
     merge(&mut usual, fields);
@@ -192,6 +200,7 @@ pub fn complete_game_data(tables: Value) -> Value {
     let mut data = json!({
         "bases": [], "gems": [], "skills": [], "minions": {}, "uniques": [], "item_affixes": [],
         "config_options": config_options(game),
+        "boss_skills": boss_skills(),
         "mod_scalability": {},
         "legion": {
             "nodes": [{"id": "vaal_keystone_1", "name": "Divine Flesh",

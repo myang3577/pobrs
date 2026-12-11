@@ -5,7 +5,8 @@ use crate::common::{eval_build, eval_simple, fire_spell, gem_slot};
 use pob_poe2::calc::CalcOutput;
 use serde_json::json;
 
-fn eval(config: &str) -> Result<CalcOutput, String> {
+/// Calculates a build without skills and items.
+pub(super) fn eval(config: &str) -> Result<CalcOutput, String> {
     eval_build(&json!([]), &json!([]), "", "", config)
 }
 

@@ -5,7 +5,6 @@ use pob_data_gen::constants::Poe1Constants;
 
 use super::config::Config;
 use super::modlib::round;
-use super::setup::boss_skill::BossSkill;
 use super::weapon::DAMAGE_TYPES;
 
 /// Mean Pinnacle boss armour multiplier from `Data/Bosses.lua` (`PinnacleArmourMean`).
@@ -145,19 +144,16 @@ impl BossDefaults {
 }
 
 impl Enemy {
-    /// Reads the enemy config values. The boss tier and the boss skill give the defaults: upstream
+    /// Reads the enemy config values. The boss tier gives the defaults: upstream
     /// resets the placeholders of the build to them (`ConfigOptions.lua`, `enemyIsBoss`).
     pub(super) fn from_config(
         config: &Config,
         enemy_level: u32,
         constants: &Poe1Constants,
-        preset: Option<&BossSkill>,
     ) -> Self {
         let boss_tier = config.text("enemyIsBoss").unwrap_or("Pinnacle");
         let defaults = BossDefaults::from_constants(boss_tier, enemy_level, constants);
-        let crit_chance = config
-            .input_number("enemyCritChance")
-            .unwrap_or_else(|| preset.map_or(5.0, |p| p.crit_chance));
+        let crit_chance = config.input_number("enemyCritChance").unwrap_or(5.0);
         let crit_damage = config
             .input_number("enemyCritDamage")
             .unwrap_or(constants.monster.base_critical_strike_multiplier - 100.0);
@@ -168,27 +164,15 @@ impl Enemy {
             evasion: config
                 .input_number("enemyEvasion")
                 .unwrap_or(defaults.evasion),
-            damage: preset.map_or_else(
-                || Self::damage_from(config, &defaults),
-                |p| {
-                    p.damage(
-                        config,
-                        constants.monster_tables.damage.at_level(enemy_level),
-                    )
-                },
-            ),
+            damage: Self::damage_from(config, &defaults),
             crit_chance,
             crit_damage,
             physical_overwhelm: config.input_number("enemyPhysicalOverwhelm").unwrap_or(0.0),
-            damage_type: preset
-                .map_or_else(
-                    || config.text("enemyDamageType").unwrap_or("Average"),
-                    |p| p.damage_type,
-                )
+            damage_type: config
+                .text("enemyDamageType")
+                .unwrap_or("Average")
                 .to_owned(),
-            skill_time_ms: config
-                .input_number("enemySpeed")
-                .unwrap_or_else(|| preset.map_or(700.0, |p| p.speed)),
+            skill_time_ms: config.input_number("enemySpeed").unwrap_or(700.0),
             damage_taken_more: defaults.damage_taken_more,
             ..Self::default()
         };
@@ -207,7 +191,7 @@ impl Enemy {
             let pen_input = format!("enemy{kind}Pen");
             enemy.player_pen[i] = config
                 .input_number(&pen_input)
-                .unwrap_or_else(|| preset.map_or(defaults.player_pen[i], |p| p.penetration(kind)));
+                .unwrap_or(defaults.player_pen[i]);
         }
         enemy
     }
@@ -308,7 +292,7 @@ mod tests {
         )?;
         let config = Config::new(doc.active_config());
         assert_eq!(level(&config, 60, &constants), 60);
-        let enemy = Enemy::from_config(&config, 60, &constants, None);
+        let enemy = Enemy::from_config(&config, 60, &constants);
         assert!(enemy.damage("Fire").abs() < f64::EPSILON);
         assert!(enemy.resist_with("Fire", 0.0, None, 0.0).abs() < f64::EPSILON);
         Ok(())

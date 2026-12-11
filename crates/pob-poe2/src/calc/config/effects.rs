@@ -82,7 +82,7 @@ pub(super) fn depends_on_player(tag: &ModTag) -> bool {
 }
 
 /// Converts the modifier of an option. `number` takes the place of a `null` value.
-fn convert(template: &StatModTemplate, number: f64) -> Option<Mod> {
+pub(super) fn convert(template: &StatModTemplate, number: f64) -> Option<Mod> {
     let kind = ModType::from_pob_name(&template.mod_type)?;
     let mut tags = Vec::new();
     for tag in &template.tags {

@@ -86,6 +86,18 @@ impl Config {
             .or_else(|| self.texts.get(name)?.trim().parse().ok())
     }
 
+    /// Sets the value of a number that the user did not enter.
+    pub(super) fn set_default(&mut self, name: &str, value: f64) {
+        if self.input_number(name).is_none() {
+            self.numbers.insert(name.to_owned(), value);
+        }
+    }
+
+    /// Sets a text value.
+    pub(super) fn set_text(&mut self, name: &str, value: &str) {
+        self.texts.insert(name.to_owned(), value.to_owned());
+    }
+
     /// Returns a boolean.
     pub(super) fn flag(&self, name: &str) -> bool {
         self.flag_or(name, false)
@@ -126,8 +138,6 @@ impl Config {
     }
 }
 
-/// `condition*` inputs whose condition has another name: input name without the prefix, then
-/// the condition.
 /// Removes `^7` and `^xRRGGBB` colour codes (`StripEscapes`) and surrounding spaces.
 fn strip_escapes(line: &str) -> String {
     let mut out = String::new();

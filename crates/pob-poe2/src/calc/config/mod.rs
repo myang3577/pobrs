@@ -1,6 +1,7 @@
 //! Config set inputs (`ConfigOptions.lua` upstream): options, custom mods, charges, enemy
 //! defaults, and common `PoE` 2 buff effects.
 
+pub(super) mod boss_skill;
 mod charges;
 mod combat_buffs;
 pub(super) mod condition_effects;
