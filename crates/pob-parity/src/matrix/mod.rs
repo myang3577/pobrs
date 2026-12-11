@@ -8,6 +8,7 @@ mod evaluate;
 mod ledger;
 mod report;
 mod topic;
+mod variations;
 
 use std::collections::BTreeSet;
 use std::fmt::Write as _;
@@ -83,6 +84,12 @@ impl KindScore {
     #[must_use]
     pub const fn cases(&self) -> usize {
         self.passed + self.failed + self.uncompared
+    }
+
+    /// Returns `true` for a kind of the variations.
+    #[must_use]
+    pub fn is_variation(&self) -> bool {
+        self.kind.starts_with(case::VARIATIONS)
     }
 }
 
@@ -177,11 +184,14 @@ pub(crate) fn list_entries(matrix: &Matrix, ids: &BTreeSet<String>, bundle: &Gam
     text
 }
 
-/// Returns `true` for the ID of a matrix case.
+/// Returns `true` for the ID of a matrix case or a variation.
 pub(crate) fn is_case_id(id: &str) -> bool {
-    id.split('/')
-        .nth(1)
-        .is_some_and(|kind| case::KINDS.contains(&kind) && id.split('/').count() > 2)
+    let parts: Vec<_> = id.split('/').collect();
+    match parts.get(1) {
+        Some(&case::VARIATIONS) => parts.len() > 3,
+        Some(kind) => case::KINDS.contains(kind) && parts.len() > 2,
+        None => false,
+    }
 }
 
 /// Describes one case and lists the keys that differ from upstream.
@@ -198,8 +208,19 @@ pub(crate) fn diff_case(corpus: &Path, id: &str, bundle: &GameBundle) -> Result<
     };
     let run = evaluate::run(&matrix, bundle);
     let mut text = format!("base: {}\n", case.base);
-    for (region, value) in &case.set {
+    for (region, value) in case.regions() {
         let _ = writeln!(text, "{region}: {}", value.trim());
+    }
+    if let case::Change::Edits(edits) = &case.change {
+        for (index, edit) in edits.iter().enumerate() {
+            let _ = writeln!(
+                text,
+                "edit {}:\n{}\nby:\n{}",
+                index + 1,
+                edit.find,
+                edit.replace
+            );
+        }
     }
     let _ = writeln!(text, "{} keys change upstream\n", case.output.len());
     let result = match &run.outcomes[0] {

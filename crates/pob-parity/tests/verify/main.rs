@@ -8,6 +8,7 @@ use pob_core::Game;
 use pob_parity::cli;
 use pob_parity::verify::{CorpusKind, FailureStage, VerifyOptions, render_markdown, verify_corpus};
 
+mod case_fixture;
 mod check;
 #[path = "../common/mod.rs"]
 mod common;
@@ -15,9 +16,10 @@ mod fixture;
 #[path = "../common/git.rs"]
 mod git;
 mod matrix;
+mod variations;
 
 use common::TempDir;
-use fixture::{both_games_fixture, build_xml, make_clean};
+use fixture::{both_games_fixture, build_xml, clear_variations, make_clean};
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
@@ -135,6 +137,10 @@ fn fails_when_a_section_has_no_build() -> TestResult {
         let root = &section_roots(&corpus)[index];
         for entry in fs::read_dir(root.join("builds"))? {
             fs::remove_file(entry?.path())?;
+        }
+        // The variations have a real build as base.
+        for game in [Game::Poe1, Game::Poe2] {
+            clear_variations(&corpus, game)?;
         }
         let err = verify_corpus(&options(&corpus, &data))
             .err()

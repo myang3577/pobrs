@@ -1,57 +1,17 @@
 //! The effect matrix and its ledger.
 
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
-use pob_app::GameBundle;
 use pob_core::Game;
 use pob_parity::cli;
-use pob_parity::matrix::{MatrixReport, list_gaps, verify_matrix, write_ledger};
+use pob_parity::matrix::{MatrixReport, list_gaps, write_ledger};
 use pob_parity::verify::{DiffOptions, diff_build};
 use serde_json::{Value, json};
 
 use crate::TestResult;
-use crate::common::TempDir;
-use crate::fixture::{both_games_fixture, case_id, matrix_dir, write_case_golden, write_json};
-
-type Error = Box<dyn std::error::Error>;
-
-struct Fixture {
-    _dir: TempDir,
-    corpus: PathBuf,
-    data: PathBuf,
-    ledger: PathBuf,
-}
-
-impl Fixture {
-    fn new(name: &str) -> Result<Self, Error> {
-        let (dir, corpus, data) = both_games_fixture(name)?;
-        let ledger = dir.0.join("ledger");
-        Ok(Self {
-            _dir: dir,
-            corpus,
-            data,
-            ledger,
-        })
-    }
-
-    fn bundle(&self, game: Game) -> Result<GameBundle, Error> {
-        Ok(GameBundle::load_from_dir(game, &self.data)?)
-    }
-
-    fn verify(&self, game: Game) -> Result<MatrixReport, Error> {
-        Ok(verify_matrix(
-            &self.corpus,
-            &self.ledger,
-            &self.bundle(game)?,
-        )?)
-    }
-
-    fn write_entry(&self, game: Game, text: &str) -> TestResult {
-        fs::write(self.ledger.join(game.as_str()).join("entries.txt"), text)?;
-        Ok(())
-    }
-}
+use crate::case_fixture::{CaseFixture as Fixture, Error};
+use crate::fixture::{case_id, matrix_dir, write_case_golden, write_json};
 
 fn mods(report: &MatrixReport) -> Result<[usize; 3], Error> {
     let score = report

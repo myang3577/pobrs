@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use pob_app::GameBundle;
 use pob_core::Game;
 
-use super::case::{Matrix, MatrixCase};
+use super::case::{Change, Matrix, MatrixCase};
 use super::evaluate::Outcome;
 
 /// Cause of a failing case.
@@ -139,14 +139,19 @@ impl<'a> Causes<'a> {
                 .into_iter()
                 .collect();
         }
+        // The text that an edit puts in is item text, or XML that has no wording of a line.
+        let edited = match &case.change {
+            Change::Edits(edits) => edits.iter().map(|edit| edit.replace.as_str()).collect(),
+            Change::Regions(_) => Vec::new(),
+        };
         let wordings: BTreeSet<String> = case
-            .set
-            .iter()
-            .flat_map(|(region, text)| match region.as_str() {
+            .regions()
+            .flat_map(|(region, text)| match region {
                 "Tree" => tree_lines(text, self.bundle),
                 _ if text.contains("<Item ") => item_lines(text),
                 _ => Vec::new(),
             })
+            .chain(edited.into_iter().flat_map(item_lines))
             .map(|line| wording(&line))
             .filter(|wording| self.unparsed.contains(wording))
             .collect();

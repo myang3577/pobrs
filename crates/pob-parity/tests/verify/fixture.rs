@@ -91,6 +91,7 @@ pub(crate) fn both_games_fixture(
         fs::remove_file(synthetic.join("builds/c_no_golden.xml"))?;
         fs::remove_file(synthetic.join("golden/b_broken.json"))?;
         write_matrix(&corpus, &data, game)?;
+        write_variations(&corpus, &data, game)?;
         fs::create_dir_all(dir.0.join("ledger").join(game.as_str()))?;
     }
     Ok((dir, corpus, data))
@@ -138,17 +139,36 @@ pub(crate) fn matrix_dir(corpus: &Path, game: Game) -> PathBuf {
     corpus.join("matrix").join(game.as_str())
 }
 
-fn write_golden(corpus: &Path, game: Game, kind: &str, text: &str) -> TestResult {
-    let path = matrix_dir(corpus, game).join(format!("golden/{kind}.jsonl.zst"));
+pub(crate) fn write_zst(path: &Path, text: &str) -> TestResult {
     let bytes = compress_to_vec(text.as_bytes(), CompressionLevel::Uncompressed);
     fs::write(path, bytes)?;
     Ok(())
+}
+
+fn write_golden(corpus: &Path, game: Game, kind: &str, text: &str) -> TestResult {
+    write_zst(
+        &matrix_dir(corpus, game).join(format!("golden/{kind}.jsonl.zst")),
+        text,
+    )
 }
 
 /// Writes the golden file of the `mods` cases.
 pub(crate) fn write_case_golden(corpus: &Path, game: Game, output: &Value) -> TestResult {
     let line = json!({"id": case_id(game), "output": output}).to_string();
     write_golden(corpus, game, "mods", &line)
+}
+
+/// Returns the values of a base with `+10 to Strength` that differ from `base`.
+fn strength_delta(
+    game: Game,
+    base: &BTreeMap<String, Value>,
+    bundle: &GameBundle,
+) -> Result<BTreeMap<String, Value>, Box<dyn Error>> {
+    let changed = output(&base_xml(game, "+10 to Strength"), bundle)?;
+    Ok(changed
+        .into_iter()
+        .filter(|(key, value)| base.get(key) != Some(value))
+        .collect())
 }
 
 /// Writes a matrix with one base build and one case that passes.
@@ -168,13 +188,56 @@ fn write_matrix(corpus: &Path, data: &Path, game: Game) -> TestResult {
     let base = output(&base_xml(game, ""), &bundle)?;
     let golden = json!({"upstream_commit": "test", "output": base});
     write_json(&dir.join("base-golden/plain.json"), &golden)?;
-    let changed = output(&base_xml(game, "+10 to Strength"), &bundle)?;
-    let delta: BTreeMap<_, _> = changed
-        .into_iter()
-        .filter(|(key, value)| base.get(key) != Some(value))
-        .collect();
+    let delta = strength_delta(game, &base, &bundle)?;
     let case = json!({"id": case_id(game), "base": "plain", "line": "+10 to Strength",
         "set": {"Modifiers": "+10 to Strength"}});
     fs::write(dir.join("cases/mods.jsonl"), case.to_string())?;
     write_case_golden(corpus, game, &json!(delta))
+}
+
+/// ID of the variation that every game of the fixture has.
+pub(crate) fn variation_id(game: Game) -> String {
+    format!("{game}/variations/items/a_good/strength")
+}
+
+pub(crate) fn variations_dir(corpus: &Path, game: Game) -> PathBuf {
+    corpus.join("variations").join(game.as_str())
+}
+
+/// Writes the golden file of the `items` variations.
+pub(crate) fn write_variation_golden(corpus: &Path, game: Game, output: &Value) -> TestResult {
+    let line = json!({"id": variation_id(game), "output": output}).to_string();
+    write_zst(
+        &variations_dir(corpus, game).join("golden/items.jsonl.zst"),
+        &line,
+    )
+}
+
+/// Writes variations with one case that passes: the real build `a_good` with a modifier.
+fn write_variations(corpus: &Path, data: &Path, game: Game) -> TestResult {
+    let dir = variations_dir(corpus, game);
+    for name in ["cases", "golden"] {
+        fs::create_dir_all(dir.join(name))?;
+    }
+    let bundle = GameBundle::load_from_dir(game, data)?;
+    let base = output(&build_xml(game), &bundle)?;
+    let line = json!({"base": "a_good", "upstream_commit": "test", "output": base});
+    write_zst(&dir.join("base-golden.jsonl.zst"), &line.to_string())?;
+    let delta = strength_delta(game, &base, &bundle)?;
+    let config = base_xml(game, "+10 to Strength");
+    let start = config.find("<Config").ok_or("no config")?;
+    let end = config.rfind("</").ok_or("no end")?;
+    let edit = json!({"find": "</Tree>", "replace": format!("</Tree>{}", &config[start..end])});
+    let case = json!({"id": variation_id(game), "base": "a_good", "edits": [edit]});
+    fs::write(dir.join("cases/items.jsonl"), case.to_string())?;
+    write_variation_golden(corpus, game, &json!(delta))
+}
+
+/// Removes the cases and the bases of the variations of a game.
+pub(crate) fn clear_variations(corpus: &Path, game: Game) -> TestResult {
+    let dir = variations_dir(corpus, game);
+    write_zst(&dir.join("base-golden.jsonl.zst"), "")?;
+    write_zst(&dir.join("golden/items.jsonl.zst"), "")?;
+    fs::write(dir.join("cases/items.jsonl"), "")?;
+    Ok(())
 }
