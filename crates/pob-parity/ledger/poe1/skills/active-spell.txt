@@ -1,15 +1,5 @@
-poe1/skills/active/Firestorm
-poe1/skills/active/Firestorm part 2
-poe1/skills/active/Lightning Spire Trap of Zapping
-poe1/skills/active/Lightning Spire Trap of Zapping part 2
-poe1/skills/active/Lightning Spire Trap of Zapping part 3
-poe1/skills/active/Lightning Spire Trap of Zapping part 4
-poe1/skills/active/Lightning Spire Trap of Zapping part 5
-poe1/skills/active/Lightning Spire Trap of Zapping part 6
 poe1/skills/active/Pact of Ghorr
 poe1/skills/active/Unearth
 poe1/skills/active/Vaal Arctic Armour
-poe1/skills/active/Vaal Firestorm
 poe1/skills/active/Vaal Rejuvenation Totem
 poe1/skills/active/Vaal Summon Skeletons of Mages
-poe1/skills/active/Void Sphere

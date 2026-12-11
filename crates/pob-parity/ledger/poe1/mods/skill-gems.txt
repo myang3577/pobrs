@@ -1,7 +1,6 @@
 poe1/mods/#% chance to Trigger Level # Animate Weapon on Kill
 poe1/mods/#% chance to Trigger Level # Blood Rage when you Kill an Enemy
 poe1/mods/#% chance to Trigger Level # Summon Volatile Anomaly on Kill
-poe1/mods/#% increased Firestorm Duration
 poe1/mods/#% increased Puncture Duration
 poe1/mods/#% increased Viper Strike Duration
 poe1/mods/Blood Rage grants additional #% increased Attack Speed

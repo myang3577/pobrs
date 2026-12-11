@@ -7,7 +7,6 @@ poe1/mods/# to # Added Lightning Damage with Sword Attacks
 poe1/mods/#% chance to deal Double Damage if you've cast Vulnerability in the past # seconds
 poe1/mods/#% increased Accuracy Rating with Claws
 poe1/mods/#% increased Accuracy Rating with Swords
-poe1/mods/#% increased Firestorm Damage
 poe1/mods/#% increased Unearth Damage
 poe1/mods/#% of Physical Damage from Hits with this Weapon is Converted to a random Element
 poe1/mods/#% reduced Lightning Damage
