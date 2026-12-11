@@ -8,6 +8,7 @@ import {
   SAMPLE_POE2_XML,
   WORKSPACE_TABS,
   discardToNewBuild,
+  expectHeader,
   loadGameData,
   makeDirtyViaBandit,
   openLoadedBuild,
@@ -54,7 +55,7 @@ test("guards New Build when dirty with Cancel and Discard changes", async ({ pag
   await expect(dialog).toBeVisible();
   await dialog.getByRole("button", { name: "Cancel" }).click();
   await expect(dialog).toBeHidden();
-  await expect(page.getByText("Marauder / Juggernaut · Lv 90")).toBeVisible();
+  await expectHeader(page, { ascendancy: "Juggernaut", className: "Marauder", level: 90 });
 
   await discardToNewBuild(page);
 });
@@ -70,7 +71,7 @@ test("guards Import and Saved Build Load when dirty with Cancel and Discard", as
   await expect(discardDialog).toBeVisible();
   await discardDialog.getByRole("button", { name: "Cancel" }).click();
   await expect(discardDialog).toBeHidden();
-  await expect(page.getByText("Marauder / Juggernaut · Lv 90")).toBeVisible();
+  await expectHeader(page, { ascendancy: "Juggernaut", className: "Marauder", level: 90 });
 
   await page.getByRole("button", { name: "Builds" }).click();
   const buildsDialog = page.getByRole("dialog", { name: "Saved builds" });
@@ -95,7 +96,7 @@ test("supports Saved Builds CRUD and rejects cross-game comparison", async ({ pa
   await openTab(page, "Import");
   await loadGameData(page, "PoE 2");
   await submitImportText(page, SAMPLE_POE2_XML);
-  await expect(page.getByText("Sorceress / Stormweaver · Lv 90")).toBeVisible();
+  await expectHeader(page, { ascendancy: "Stormweaver", className: "Sorceress", level: 90 });
   await saveBuildAs(page, "sorc-base");
 
   const picker = page.getByLabel("Compare against saved build");
@@ -178,7 +179,7 @@ test("switches all sets in one undo step and applies a saved loadout preset", as
   await openLoadedBuild(page);
   await applySecondLoadout(page);
 
-  await page.locator("header h1").click();
+  await page.locator("header .build-name").click();
   await page.keyboard.press("Control+z");
   await expect(page.getByRole("button", { name: "Undo" })).toBeDisabled();
   await page.getByRole("button", { exact: true, name: "Loadout" }).click();
@@ -219,7 +220,7 @@ test("handles Ctrl/Cmd+Z undo/redo, suppresses inside inputs, and toggles ? shor
   await expect(page.getByRole("button", { name: "Undo" })).toBeEnabled();
 
   // Outside inputs, Ctrl+Z undoes and Ctrl+Shift+Z redoes.
-  await page.locator("header h1").click();
+  await page.locator("header .build-name").click();
   await page.keyboard.press("Control+z");
   await expect(notes).toHaveValue(initialNotes);
   await expect(page.getByRole("button", { name: "Redo" })).toBeEnabled();

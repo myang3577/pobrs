@@ -5,6 +5,7 @@ import {
   POE1_XML,
   createDeferred,
   currentBuild,
+  findHeader,
   importBuild,
   openTab,
   renderApp,
@@ -61,7 +62,7 @@ describe("header new build", () => {
     fireEvent.click(screen.getByRole("button", { name: "New Build" }));
     const confirmDialog = await screen.findByRole("dialog", { name: "Discard unsaved changes?" });
     fireEvent.click(within(confirmDialog).getByRole("button", { name: "Discard changes" }));
-    openTab("Import");
+    openTab("Import/Export");
     await screen.findByText("Started a new PoE 1 build.");
     const build = await currentBuild(client);
     expect([build.level, build.is_dirty]).toStrictEqual([1, false]);
@@ -93,7 +94,7 @@ describe("header new build", () => {
     const build = await currentBuild(client);
     expect(build.game).toBe("poe2");
     expect(build.class_name).toBe("Warrior");
-    await expect(screen.findByText("Warrior · Lv 1")).resolves.toBeInstanceOf(HTMLElement);
+    await findHeader({ className: "Warrior", level: 1 });
   });
 });
 
@@ -229,7 +230,7 @@ describe("header export modal and edits", () => {
     expect(screen.getByRole("dialog", { name: "Export build" })).toBeInstanceOf(HTMLElement);
 
     fireEvent.click(dialog.getByRole("button", { name: "Close" }));
-    openTab("Import");
+    openTab("Import/Export");
     fireEvent.click(screen.getByRole("button", { name: "Generate Share Code" }));
     await screen.findByText("Exported the active build.");
     expect(screen.queryByRole("dialog")).toBeNull();
@@ -244,7 +245,8 @@ describe("build header edits", () => {
     const level = screen.getByLabelText<HTMLInputElement>("Character level");
     fireEvent.change(level, { target: { value: "50.5" } });
     fireEvent.blur(level);
-    await screen.findByText("Marauder / Juggernaut · Lv 51");
+    await screen.findByText("Unsaved changes");
+    await findHeader({ ascendancy: "Juggernaut", className: "Marauder", level: 51 });
     expect(setHeaderSpy.mock.calls[0]?.[0].level).toBe(51);
 
     // Invalid empty input reverts draft to current saved level without calling backend.

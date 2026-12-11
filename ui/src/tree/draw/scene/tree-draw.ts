@@ -174,5 +174,5 @@ function drawTree(ctx: CanvasRenderingContext2D, drawn: DrawState): void {
   drawOverlays(ctx, state);
 }
 
-export { COLORS, KIND_COLORS, drawMatches, drawNode, drawTree };
+export { COLORS, drawMatches, drawNode, drawTree };
 export type { DrawState };

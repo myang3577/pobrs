@@ -68,7 +68,7 @@ describe("import tab native file pickers", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save notes" }));
     await screen.findByText("Unsaved changes");
 
-    openTab("Import");
+    openTab("Import/Export");
     const exportSpy = vi.spyOn(client, "exportBuildFile");
     fireEvent.click(screen.getByRole("button", { name: "Save XML file…" }));
     await screen.findByText('Exported build XML to "/mock/export.xml".');

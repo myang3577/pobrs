@@ -9,6 +9,7 @@ import {
   POE1_XML,
   POE2_XML,
   currentBuild,
+  findHeader,
   importBuild,
   inspectorStatNames,
   loadData,
@@ -138,7 +139,7 @@ describe("baseline comparison", () => {
 
     click("PoE 2");
     click("Discard changes");
-    await screen.findByText("Warrior · Lv 1");
+    await findHeader({ className: "Warrior", level: 1 });
     click("PoE 1");
 
     await screen.findByRole("button", { name: "Pin Baseline" });

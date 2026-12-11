@@ -49,7 +49,7 @@ interface TreeTabProps extends Omit<
   readonly jewelSockets?: readonly TreeJewelSocketView[] | undefined;
   readonly jewelItems?: readonly JewelItemView[] | undefined;
   readonly onSetTreeJewel?: ((nodeId: number, itemId: number | null) => void) | undefined;
-  /** Tree spec selector above the tree. Hidden when omitted. */
+  /** Tree spec selector in the tree bar. Hidden when omitted. */
   readonly specs?: TreeSpecHandlers | undefined;
   readonly exportActiveTreeUrl?: (() => Promise<string>) | undefined;
   readonly onImportTreeUrl?: ((url: string) => Promise<string | undefined>) | undefined;
@@ -148,12 +148,11 @@ function useTreeTabView(props: TreeTabProps): TreeTabView {
   };
 }
 
-/** Interactive passive tree. A click allocates the path to a node, or unallocates a node. */
-function TreeTab(props: TreeTabProps): JSX.Element {
+/** Tree spec, compare, URL, finder, jewel, and reset controls at the start of the tree bar. */
+function treeBarExtras(props: TreeTabProps, view: TreeTabView): JSX.Element {
   const { compareTreeSpecs, game, hasBuild, onSetTreeJewel, specs, tree } = props;
-  const view = useTreeTabView(props);
   return (
-    <section aria-label="Tree" className="tab-panel">
+    <>
       <TreeSpecBar
         specs={specs}
         hasBuild={hasBuild}
@@ -172,48 +171,68 @@ function TreeTab(props: TreeTabProps): JSX.Element {
           onSetJewel={onSetTreeJewel}
         />
       )}
-      {tree === undefined && (
-        <p className="muted">
-          Load game data for the active game (Import tab) to view its passive tree.
-        </p>
-      )}
       {hasBuild && tree !== undefined && props.onResetTree !== undefined && (
         <ResetTreeControl
           key={`${props.buildGeneration ?? INITIAL_VERSION}:${specs?.active ?? DEFAULT_SPEC_INDEX}`}
           onReset={props.onResetTree}
         />
       )}
-      {tree !== undefined && view.mergedTree !== undefined && (
-        <TreeArtContext value={view.art}>
-          <TreeCanvas
-            key={`${tree.version}:${tree.nodes.length}`}
-            tree={view.mergedTree}
-            allocated={props.allocated}
-            allocationCounts={props.allocationCounts}
-            masteryEffects={props.masteryEffects}
-            game={game}
-            jewelSockets={view.jewelSockets}
-            jewelItems={view.jewelItems}
-            jewelRadii={view.jewelRadii}
-            clusterSockets={view.clusterSockets}
-            annotations={view.annotations}
-            weaponSet1Nodes={props.weaponSet1Nodes}
-            weaponSet2Nodes={props.weaponSet2Nodes}
-            hasBuild={hasBuild}
-            buildGeneration={props.buildGeneration}
-            buildRevision={props.buildRevision}
-            onToggleNode={props.onToggleNode}
-            onAllocatePath={props.onAllocatePath}
-            onSetMasteryEffect={props.onSetMasteryEffect}
-            previewMasteryEffect={props.previewMasteryEffect}
-            onSetTreeJewel={onSetTreeJewel}
-            onPreviewNode={props.onPreviewNode}
-            onPreviewPath={props.onPreviewPath}
-            computeNodePower={props.computeNodePower}
-            specCompare={view.specCompare.overlay}
-          />
-        </TreeArtContext>
-      )}
+    </>
+  );
+}
+
+/**
+ * Interactive passive tree. It fills the tab above one bar of controls, like upstream
+ * `TreeTab.lua`. A click allocates the path to a node, or unallocates a node.
+ */
+function TreeTab(props: TreeTabProps): JSX.Element {
+  const { game, hasBuild, onSetTreeJewel, tree } = props;
+  const view = useTreeTabView(props);
+  const extras = treeBarExtras(props, view);
+  if (tree === undefined || view.mergedTree === undefined) {
+    return (
+      <section aria-label="Tree" className="tab-panel tree-panel">
+        <div className="tree-tab">
+          <p className="muted tree-stage tree-empty">
+            Load game data for the active game (Import/Export tab) to view its passive tree.
+          </p>
+          <div className="tree-toolbar">{extras}</div>
+        </div>
+      </section>
+    );
+  }
+  return (
+    <section aria-label="Tree" className="tab-panel tree-panel">
+      <TreeArtContext value={view.art}>
+        <TreeCanvas
+          key={`${tree.version}:${tree.nodes.length}`}
+          tree={view.mergedTree}
+          allocated={props.allocated}
+          allocationCounts={props.allocationCounts}
+          masteryEffects={props.masteryEffects}
+          game={game}
+          jewelSockets={view.jewelSockets}
+          jewelItems={view.jewelItems}
+          jewelRadii={view.jewelRadii}
+          clusterSockets={view.clusterSockets}
+          annotations={view.annotations}
+          weaponSet1Nodes={props.weaponSet1Nodes}
+          weaponSet2Nodes={props.weaponSet2Nodes}
+          hasBuild={hasBuild}
+          buildGeneration={props.buildGeneration}
+          buildRevision={props.buildRevision}
+          onToggleNode={props.onToggleNode}
+          onAllocatePath={props.onAllocatePath}
+          onSetMasteryEffect={props.onSetMasteryEffect}
+          previewMasteryEffect={props.previewMasteryEffect}
+          onSetTreeJewel={onSetTreeJewel}
+          onPreviewNode={props.onPreviewNode}
+          onPreviewPath={props.onPreviewPath}
+          computeNodePower={props.computeNodePower}
+          specCompare={view.specCompare.overlay}
+          toolbarExtras={extras}
+        />
+      </TreeArtContext>
     </section>
   );
 }

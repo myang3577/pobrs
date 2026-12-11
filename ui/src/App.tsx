@@ -5,15 +5,15 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types, unicorn/no-null */
 
 import type { AppStatus, BuildView, Game, IpcClient } from "./backend/types";
-import { TABS, Workspace } from "./Workspace";
 import { hasUnsavedWork, useUnsavedGuard } from "./state/use-unsaved-guard";
 import { useCallback, useState } from "react";
+import { AppSidebar } from "./sidebar/AppSidebar";
 import { AssetManifestProvider } from "./assets/ui-art/AssetManifestProvider";
 import { DiscardChangesModal } from "./header/modals/DiscardChangesModal";
 import { Header } from "./header/Header";
 import type { JSX } from "react";
-import { Sidebar } from "./sidebar/Sidebar";
 import type { Tab } from "./Workspace";
+import { Workspace } from "./Workspace";
 import { useBaselineComparison } from "./state/use-baseline-comparison";
 import { useWorkbench } from "./state/use-workbench";
 
@@ -93,26 +93,6 @@ function useWorkspaceTab(status: AppStatus | undefined): {
   };
 }
 
-function renderTabBar(activeTab: Tab, onSelect: (next: Tab) => void): JSX.Element {
-  return (
-    <div role="tablist" aria-label="Workspace tabs" className="tabs">
-      {TABS.map((name) => (
-        <button
-          key={name}
-          type="button"
-          role="tab"
-          aria-selected={activeTab === name}
-          onClick={() => {
-            onSelect(name);
-          }}
-        >
-          {name}
-        </button>
-      ))}
-    </div>
-  );
-}
-
 /** Root desktop workbench for PoE 1 and PoE 2. */
 function App({ client }: AppProps): JSX.Element {
   const workbench = useWorkbench(client);
@@ -136,7 +116,6 @@ function App({ client }: AppProps): JSX.Element {
           build={build}
           edits={workbench.edits}
           savedBuilds={workbench.savedBuilds}
-          comparison={comparison}
           onSwitchGame={(next) => {
             if (next === game) {
               return;
@@ -160,18 +139,16 @@ function App({ client }: AppProps): JSX.Element {
           }}
         />
         <div className="app-body">
-          <Sidebar
-            game={game}
+          <AppSidebar
+            tab={tab}
+            onSelectTab={setTab}
             build={build}
-            baseline={comparison.baseline?.stats}
-            toggles={workbench.edits}
+            workbench={workbench}
+            comparison={comparison}
             onInspectStat={inspectStat}
             inspectedStat={sidebarStat}
-            getStatBreakdown={workbench.getStatBreakdown}
-            buildRevision={workbench.buildRevision}
           />
           <main className="workspace">
-            {renderTabBar(tab, setTab)}
             {tab !== "Import" && workbench.error !== "" && (
               <p role="alert" className="banner error">
                 {workbench.error}

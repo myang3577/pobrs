@@ -26,8 +26,6 @@ const POE2_CLASSES: readonly ClassMetadata[] = [
   { ascendancies: ["Martial Artist", "Invoker", "Acolyte of Chayula"], name: "Monk" },
 ];
 
-const POE1_BANDITS = ["None", "Alira", "Kraityn", "Oak"] as const;
-
 interface ChoiceOption {
   readonly value: string;
   readonly label: string;
@@ -154,7 +152,6 @@ export {
   classesForGame,
   isToggleableConsumableSlot,
   POE1_BANDIT_CHOICES,
-  POE1_BANDITS,
   POE1_MAJOR_GODS,
   POE1_MINOR_GODS,
   slotsForGame,

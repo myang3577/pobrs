@@ -104,7 +104,7 @@ function ImportTab({
     useImportFiles(files, `${buildGeneration}:${status?.active_game ?? ""}`);
 
   return (
-    <section aria-label="Import" className="tab-panel">
+    <section aria-label="Import/Export" className="tab-panel">
       {error !== "" && (
         <p role="alert" className="banner error">
           {error}

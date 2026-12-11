@@ -20,8 +20,7 @@ import type { Workbench } from "./state/use-workbench";
 /** An imported build. */
 type Build = NonNullable<Workbench["build"]>;
 
-const TABS = ["Import", "Tree", "Skills", "Items", "Calcs", "Config", "Notes"] as const;
-type Tab = (typeof TABS)[number];
+type Tab = "Calcs" | "Config" | "Import" | "Items" | "Notes" | "Skills" | "Tree";
 
 interface WorkspaceProps {
   readonly tab: Tab;
@@ -200,5 +199,5 @@ function Workspace(props: WorkspaceProps): JSX.Element {
   return <DiffVisibilityProvider>{PANELS[props.tab](props)}</DiffVisibilityProvider>;
 }
 
-export { TABS, Workspace };
+export { Workspace };
 export type { Tab };

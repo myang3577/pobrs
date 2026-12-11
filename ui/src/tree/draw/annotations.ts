@@ -198,7 +198,6 @@ function drawAnnotations(ctx: CanvasRenderingContext2D, state: AnnotationDrawSta
 export {
   ANNOTATION_COLORS,
   NO_ANNOTATIONS,
-  allocatedByItemColor,
   drawAnnotations,
   drawHoverAnnotations,
   indexAnnotations,

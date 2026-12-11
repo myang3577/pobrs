@@ -3,6 +3,7 @@
 
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 
+import { PointSummary, WeaponSetPoints } from "./PointSummary";
 import { currentBuild, openTab, renderLoadedPoe1 } from "../../testing/test-support";
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
@@ -16,41 +17,36 @@ function noop(): void {
   // The tests do not use the handlers.
 }
 
-function renderToolbar(props: {
-  readonly points: number;
-  readonly ascendancy: number;
-  readonly budgets?: Partial<AllocationCounts>;
-  readonly weaponSet1Nodes?: readonly number[];
-  readonly weaponSet2Nodes?: readonly number[];
-  readonly search?: Partial<Pick<TreeToolbarProps, "matchCount" | "onNext" | "onPrev" | "query">>;
-}): void {
-  const { points, ascendancy, budgets, weaponSet1Nodes, weaponSet2Nodes, search } = props;
-  const counts: AllocationCounts = {
-    ascendancy,
-    budget_points: points,
+/** Renders the points of the top bar and the weapon set points of the tree bar. */
+function renderSummary(counts: Partial<AllocationCounts>): void {
+  const all: AllocationCounts = {
+    ascendancy: 0,
+    budget_points: 0,
     max_ascendancy: 0,
     max_points: 0,
-    points,
-    total: points + ascendancy,
-    ...budgets,
+    points: 0,
+    total: 0,
+    ...counts,
   };
+  render(createElement(PointSummary, { counts: all }));
+  if (all.weapon_sets !== undefined) {
+    render(createElement(WeaponSetPoints, { sets: all.weapon_sets }));
+  }
+}
+
+function renderToolbar(
+  search: Pick<TreeToolbarProps, "matchCount" | "onNext" | "onPrev" | "query">,
+): void {
   render(
     createElement(TreeToolbar, {
       allocated: [],
-      allocationCounts: counts,
-      matchCount: 0,
       nodes: [],
       onClear: noop,
       onFitAllocated: noop,
-      onNext: noop,
-      onPrev: noop,
       onQuery: noop,
       onReset: noop,
       onZoomIn: noop,
       onZoomOut: noop,
-      query: "",
-      weaponSet1Nodes,
-      weaponSet2Nodes,
       ...search,
     }),
   );
@@ -68,67 +64,40 @@ function overTexts(): string[] {
 
 describe("tree point summary", () => {
   it("shows the passive points and the ascendancy points of a PoE 1 build", () => {
-    renderToolbar({ ascendancy: 6, points: 98 });
-    expect(summaryTexts()).toStrictEqual(["Allocated: 98", "Ascendancy: 6"]);
+    renderSummary({ ascendancy: 6, budget_points: 98 });
+    expect(summaryTexts()).toStrictEqual(["Allocated: 98", "Asc: 6"]);
   });
 
   it("hides the ascendancy and weapon set counts when they are zero", () => {
-    renderToolbar({ ascendancy: 0, points: 12, weaponSet1Nodes: [], weaponSet2Nodes: [] });
+    renderSummary({ budget_points: 12, weapon_sets: { max: 24, set1: 0, set2: 0 } });
     expect(summaryTexts()).toStrictEqual(["Allocated: 12"]);
     expect(screen.queryByText(/Weapon Set/u)).toBeNull();
   });
 
-  it("shows the weapon set counts of a PoE 2 build and counts paired nodes once", () => {
-    renderToolbar({
-      ascendancy: 4,
-      points: 80,
-      weaponSet1Nodes: [1, 2, 3],
-      weaponSet2Nodes: [4, 5],
-    });
-    expect(summaryTexts()).toStrictEqual([
-      "Allocated: 78",
-      "Ascendancy: 4",
-      "Weapon Set 1: 3",
-      "Weapon Set 2: 2",
-    ]);
-  });
-
   it("shows only the weapon set that has nodes", () => {
-    renderToolbar({ ascendancy: 0, points: 5, weaponSet2Nodes: [9] });
-    expect(summaryTexts()).toStrictEqual(["Allocated: 5", "Weapon Set 2: 1"]);
+    renderSummary({ budget_points: 5, weapon_sets: { max: 24, set1: 0, set2: 1 } });
+    expect(summaryTexts()).toStrictEqual(["Allocated: 5", "Weapon Set 2: 1 / 24"]);
   });
 });
 
 describe("tree point budgets", () => {
   it("shows the PoE 1 passive and ascendancy budgets within the limits", () => {
-    renderToolbar({
-      ascendancy: 8,
-      budgets: { budget_points: 115, max_ascendancy: 8, max_points: 123 },
-      points: 115,
-    });
-    expect(summaryTexts()).toStrictEqual(["Allocated: 115 / 123", "Ascendancy: 8 / 8"]);
+    renderSummary({ ascendancy: 8, budget_points: 115, max_ascendancy: 8, max_points: 123 });
+    expect(summaryTexts()).toStrictEqual(["Allocated: 115 / 123", "Asc: 8 / 8"]);
     expect(overTexts()).toStrictEqual([]);
   });
 
   it("marks the passive and ascendancy counts over their budgets in red", () => {
-    renderToolbar({
-      ascendancy: 10,
-      budgets: { budget_points: 125, max_ascendancy: 8, max_points: 123 },
-      points: 125,
-    });
-    expect(overTexts()).toStrictEqual(["Allocated: 125 / 123", "Ascendancy: 10 / 8"]);
+    renderSummary({ ascendancy: 10, budget_points: 125, max_ascendancy: 8, max_points: 123 });
+    expect(overTexts()).toStrictEqual(["Allocated: 125 / 123", "Asc: 10 / 8"]);
   });
 
   it("shows the PoE 2 weapon set budgets and marks a set over its budget", () => {
-    renderToolbar({
-      ascendancy: 0,
-      budgets: {
-        budget_points: 100,
-        max_ascendancy: 8,
-        max_points: 123,
-        weapon_sets: { max: 24, set1: 25, set2: 3 },
-      },
+    renderSummary({
+      budget_points: 100,
+      max_points: 123,
       points: 103,
+      weapon_sets: { max: 24, set1: 25, set2: 3 },
     });
     expect(summaryTexts()).toStrictEqual([
       "Allocated: 100 / 123",
@@ -152,7 +121,7 @@ describe("tree search navigation", () => {
       }),
       query: "life",
     };
-    renderToolbar({ ascendancy: 0, points: 0, search });
+    renderToolbar(search);
     const input = screen.getByLabelText("Search nodes");
 
     fireEvent.click(screen.getByRole("button", { name: "Prev" }));
@@ -165,7 +134,7 @@ describe("tree search navigation", () => {
   });
 
   it("disables Prev and Next without matches", () => {
-    renderToolbar({ ascendancy: 0, points: 0 });
+    renderToolbar({ matchCount: 0, onNext: noop, onPrev: noop, query: "" });
     expect(screen.getByRole("button", { name: "Prev" }).hasAttribute("disabled")).toBe(true);
     expect(screen.getByRole("button", { name: "Next" }).hasAttribute("disabled")).toBe(true);
   });

@@ -13,6 +13,7 @@
 import {
   POE1_XML,
   currentBuild,
+  findHeader,
   importBuild,
   loadData,
   nodePoint,
@@ -55,35 +56,30 @@ async function openLoadedBuild(xml = POE1_XML): Promise<Awaited<ReturnType<typeo
 }
 
 describe("workbench items, skills, header, and tree polish", () => {
-  it("edits character level, class, ascendancy, bandit, and main skill from header", async () => {
+  it("edits character level, class, and ascendancy from the top bar", async () => {
     const client = await openLoadedBuild();
 
     const level = screen.getByLabelText<HTMLInputElement>("Character level");
     fireEvent.change(level, { target: { value: "95" } });
     fireEvent.blur(level);
-    await screen.findByText("Marauder / Juggernaut · Lv 95");
+    await screen.findByText("Unsaved changes");
+    await findHeader({ ascendancy: "Juggernaut", className: "Marauder", level: 95 });
 
     fireEvent.change(screen.getByLabelText("Character class"), { target: { value: "Witch" } });
-    await screen.findByText("Witch · Lv 95");
+    await findHeader({ className: "Witch", level: 95 });
 
     fireEvent.change(screen.getByLabelText("Ascendancy"), { target: { value: "Occultist" } });
-    await screen.findByText("Witch / Occultist · Lv 95");
-
-    fireEvent.change(screen.getByLabelText("Bandit"), { target: { value: "Oak" } });
-    await vi.waitFor(async () => {
-      const build = await currentBuild(client);
-      expect(build.bandit).toBe("Oak");
-      expect(build.level).toBe(95);
-    });
+    await findHeader({ ascendancy: "Occultist", className: "Witch", level: 95 });
+    const edited = await currentBuild(client);
+    expect(edited.level).toBe(95);
 
     submitImport(POE2_XML);
     fireEvent.click(await screen.findByRole("button", { name: "Discard changes" }));
     await screen.findByRole("button", { name: "PoE 2", pressed: true });
-    expect(screen.queryByLabelText("Bandit")).toBeNull();
     fireEvent.change(screen.getByLabelText("Character class"), { target: { value: "Monk" } });
-    await screen.findByText("Monk · Lv 90");
+    await findHeader({ className: "Monk", level: 90 });
     fireEvent.change(screen.getByLabelText("Ascendancy"), { target: { value: "Invoker" } });
-    await screen.findByText("Monk / Invoker · Lv 90");
+    await findHeader({ ascendancy: "Invoker", className: "Monk", level: 90 });
   });
 
   it("equips custom items and unequips slots on the Items tab", async () => {

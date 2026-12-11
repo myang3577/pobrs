@@ -82,19 +82,7 @@ function matchRing(canvas: FakeCanvas): { x: number; y: number; radius: number }
   return ring;
 }
 
-describe("tree toolbar allocated points", () => {
-  it("counts passive and ascendancy points, without start nodes", () => {
-    renderTree([1, 2, 3, 4, 5, 6, 7]);
-    expect(screen.getByText("Allocated: 3")).toBeInstanceOf(HTMLElement);
-    expect(screen.getByText("Ascendancy: 2")).toBeInstanceOf(HTMLElement);
-  });
-
-  it("shows zero points for an empty allocation", () => {
-    renderTree([]);
-    expect(screen.getByText("Allocated: 0")).toBeInstanceOf(HTMLElement);
-    expect(screen.queryByText(/^Ascendancy:/u)).toBeNull();
-  });
-
+describe("tree toolbar allocation counts", () => {
   it("counts only allocated nodes that the tree has, plus synthetic cluster jewel nodes", () => {
     expect(countAllocation(TREE.nodes, [1, 6, 99])).toStrictEqual({ ascendancy: 1, points: 1 });
     expect(countAllocation(TREE.nodes, [1, 4, 6, 65_536, 65_537])).toStrictEqual({
@@ -125,8 +113,6 @@ describe("tree toolbar allocated points", () => {
         tree: TREE,
       }),
     );
-    expect(screen.getByText("Allocated: 3")).toBeInstanceOf(HTMLElement);
-    expect(screen.queryByText(/^Ascendancy:/u)).toBeNull();
     expect(screen.getByText("9 nodes · 4 allocated")).toBeInstanceOf(HTMLElement);
   });
 });

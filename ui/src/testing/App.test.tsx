@@ -12,6 +12,7 @@
 import {
   POE1_XML,
   currentBuild,
+  findHeader,
   importBuild,
   loadData,
   nodePoint,
@@ -27,7 +28,6 @@ import { createElement } from "react";
 import { createMockClient } from "../backend/mock-backend";
 
 const POE2_XML = '<PathOfBuilding2><Build level="90"/></PathOfBuilding2>';
-const TABS = ["Import", "Tree", "Skills", "Items", "Calcs", "Config", "Notes"];
 
 function pressed(name: string): string | null {
   return screen.getByRole("button", { name }).getAttribute("aria-pressed");
@@ -57,7 +57,7 @@ describe("workbench", () => {
     await importBuild(POE1_XML);
 
     expect(screen.getByRole("status").textContent).toContain("Imported PoE 1 Juggernaut");
-    expect(screen.getByText("Marauder / Juggernaut · Lv 90")).toBeInstanceOf(HTMLElement);
+    await findHeader({ ascendancy: "Juggernaut", className: "Marauder", level: 90 });
     expect(screen.getByText(/Load game data for this game/u)).toBeInstanceOf(HTMLElement);
   });
 
@@ -100,7 +100,8 @@ describe("workbench", () => {
   it("starts a blank build of the other game on a game switch", async () => {
     await renderApp();
     fireEvent.click(screen.getByRole("button", { name: "PoE 2" }));
-    await expect(screen.findByText("Warrior · Lv 1")).resolves.toBeInstanceOf(HTMLElement);
+    await findHeader({ className: "Warrior", level: 1 });
+    expect(pressed("PoE 2")).toBe("true");
   });
 
   it("guards a game switch when the build is dirty", async () => {
@@ -120,7 +121,7 @@ describe("workbench", () => {
     fireEvent.click(screen.getByRole("button", { name: "PoE 2" }));
     const again = await screen.findByRole("dialog", { name: "Discard unsaved changes?" });
     fireEvent.click(within(again).getByRole("button", { name: "Discard changes" }));
-    await screen.findByText("Warrior · Lv 1");
+    await findHeader({ className: "Warrior", level: 1 });
     expect(switchGame).toHaveBeenCalledExactlyOnceWith("poe2");
   });
 
@@ -132,17 +133,6 @@ describe("workbench", () => {
     await vi.waitFor(() => {
       expect(tree.getAttribute("aria-selected")).toBe("true");
     });
-  });
-
-  it("switches between all tabs", async () => {
-    await renderApp();
-    await importBuild(POE1_XML);
-
-    for (const name of TABS) {
-      openTab(name);
-      expect(screen.getByRole("tab", { name }).getAttribute("aria-selected")).toBe("true");
-      expect(screen.getByRole("region", { name })).toBeInstanceOf(HTMLElement);
-    }
   });
 
   it("renders skills, items, config, and notes", async () => {
@@ -226,13 +216,12 @@ describe("workbench", () => {
 
   it("updates app status even when getBuildView fails", async () => {
     const base = createMockClient();
-    await base.loadGameData("poe1", "/data");
     const client = {
       ...base,
       getBuildView: vi.fn<() => Promise<undefined>>().mockRejectedValue(new Error("calc failed")),
     };
     render(createElement(App, { client }));
-    await screen.findByText("Game data: Loaded");
+    await screen.findByText("Game data: Not Loaded");
     const alert = await screen.findByRole("alert");
     expect(alert.textContent).toContain("calc failed");
   });
