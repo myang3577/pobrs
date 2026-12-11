@@ -104,6 +104,24 @@ fn ignite_duration(
         * super::super::timing::debuff_duration_mult(env, cfg)
 }
 
+/// Number of hits of which an ignite is active. A skill with a cooldown ignites once for each
+/// use (`CalcOffence.lua:5083`).
+fn active_hits(state: &HitState<'_>, duration: f64, out: &Poe1CalcOutput) -> f64 {
+    if state.on_death {
+        return state.dps_multiplier;
+    }
+    let use_time = out.stats.get("HitTime").or_else(|| out.stats.get("Time"));
+    let interval = out
+        .stats
+        .get("Cooldown")
+        .map(|cooldown| cooldown.max(use_time.copied().unwrap_or(0.0)))
+        .filter(|interval| *interval > 0.0);
+    interval.map_or_else(
+        || state.active(duration),
+        |interval| duration / interval * state.dps_multiplier,
+    )
+}
+
 fn record_ignite_burning_ground(
     env: &Env<'_>,
     db: &dyn ModStore,
@@ -166,11 +184,7 @@ pub(in crate::calc::offence) fn calc_ignite(
     let cc = state.crit_chance / 100.0;
     let chance_per_hit = chances.ignite_hit * (1.0 - cc) + chances.ignite_crit * cc;
     out.set("IgniteChancePerHit", chance_per_hit);
-    let active = if state.on_death {
-        1.0
-    } else {
-        state.active(duration)
-    };
+    let active = active_hits(state, duration, out);
     let stacks = state.hit_chance / 100.0 * (chance_per_hit / 100.0) * active;
     let stacks = stacks_with_override(db, "IgniteStackPotentialOverride", stacks, cfg);
     let (potential, roll_avg) = ailment_roll_avg(stacks, max_stacks);

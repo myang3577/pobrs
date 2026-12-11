@@ -45,8 +45,8 @@ pub(super) struct HitState<'a> {
     pub(super) quantity: f64,
     /// The skill triggers when the player dies.
     pub(super) on_death: bool,
-    /// DPS multiplier of a skill that is used once.
-    single_use: Option<f64>,
+    /// DPS multiplier of the skill, which `speed` includes.
+    pub(super) dps_multiplier: f64,
     table: &'a ConversionTable,
     base: [(f64, f64); 5],
 }
@@ -55,7 +55,11 @@ impl HitState<'_> {
     /// Number of hits of which an ailment with the duration is active. A skill without a cast
     /// time, attack time, or cooldown is used once.
     pub(super) fn active(&self, duration: f64) -> f64 {
-        self.single_use.unwrap_or(duration * self.speed)
+        if self.speed > 0.0 {
+            duration * self.speed
+        } else {
+            self.dps_multiplier
+        }
     }
 }
 
@@ -264,8 +268,27 @@ fn calc_bleed(
     dps
 }
 
+/// Whether the player uses the skill and waits for its cooldown (`CalcOffence.lua:2460`).
+fn waits_for_cooldown(
+    env: &Env<'_>,
+    skill: &MainSkill<'_>,
+    db: &dyn ModStore,
+    cfg: &EvalConfig,
+) -> bool {
+    let self_cast = !skill.is_ground_skill() && !skill.has_type("Triggered");
+    self_cast
+        && skill.base_time(env) > 0.0
+        && timing::triggers::triggered_speed(db, cfg).is_none()
+        && timing::calc_cooldown(skill, db, cfg).is_some()
+}
+
 /// Whether the skill displays average hit damage instead of DPS (`CalcOffence.lua:1259,2325`).
-pub(super) fn show_average(skill: &MainSkill<'_>, db: &dyn ModStore, cfg: &EvalConfig) -> bool {
+pub(super) fn show_average(
+    env: &Env<'_>,
+    skill: &MainSkill<'_>,
+    db: &dyn ModStore,
+    cfg: &EvalConfig,
+) -> bool {
     if matches!(skill.skill.id.as_str(), "FrozenSweep" | "FrozenSweepAltX") {
         return false;
     }
@@ -273,11 +296,12 @@ pub(super) fn show_average(skill: &MainSkill<'_>, db: &dyn ModStore, cfg: &EvalC
     if thrown && !timing::traps::has_cooldown(skill, db, cfg) {
         return false;
     }
-    if timing::triggers::trigger_rate(db, cfg).is_some() {
-        return false;
-    }
     if timing::warcry::exertable(skill) && timing::warcry::max_hit(db) {
         return true;
+    }
+    if timing::triggers::trigger_rate(db, cfg).is_some() || waits_for_cooldown(env, skill, db, cfg)
+    {
+        return false;
     }
     skill_data_flag(db, cfg, "showAverage")
 }
@@ -297,7 +321,7 @@ pub(super) fn calculate(
     let crit_chance = out.stat("CritChance");
     let dps_multiplier = timing::dps_multiplier(skill, db, cfg);
     let speed = timing::hit_rate(out) * dps_multiplier;
-    let show_avg = show_average(skill, db, cfg);
+    let show_avg = show_average(env, skill, db, cfg);
     let impale_stored = out.stat("impaleStoredHitAvg");
 
     let table = ConversionTable::build(db, cfg);
@@ -311,7 +335,7 @@ pub(super) fn calculate(
         crit_chance,
         quantity: quantity_multiplier(db, cfg, out),
         on_death: skill_data_flag(db, cfg, "triggeredOnDeath"),
-        single_use: (timing::hit_rate(out) <= 0.0).then_some(dps_multiplier),
+        dps_multiplier,
         exerted: timing::warcry::ailment_multiplier(db, out),
         table: &table,
         base,

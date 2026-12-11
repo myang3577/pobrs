@@ -318,7 +318,7 @@ fn finish_skill_ailments(
         out,
         breakdown.as_deref_mut(),
     );
-    let show_avg = ailments::show_average(skill, db, cfg);
+    let show_avg = ailments::show_average(env, skill, db, cfg);
     if dual_wield {
         zero_unset_combined_stats(out, show_avg);
     }
