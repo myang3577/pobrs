@@ -6,9 +6,10 @@ use serde_json::json;
 use super::*;
 use crate::edit_tests::{doc, state_with};
 use crate::tests::bundle;
-use crate::{CalcsSkillTarget, evaluate_calcs_target};
+use crate::{CalcsSkillTarget, MinionChoices, MinionSource, evaluate_calcs_target};
 
-type TestResult = Result<(), Box<dyn std::error::Error>>;
+type Failure = Box<dyn std::error::Error>;
+type TestResult = Result<(), Failure>;
 
 fn skill(id: &str, name: &str, extra: &serde_json::Value) -> serde_json::Value {
     let stat_set = |label: &str| {
@@ -241,5 +242,78 @@ fn a_gem_corruption_sets_the_level_change() -> TestResult {
         assert_eq!((gem.corrupted, gem.corrupt_level), expected);
         assert_eq!(GemCorruption::of(gem), corruption);
     }
+    Ok(())
+}
+
+fn poe1_choices(gem: &str) -> Result<pob_core::skill_choices::SkillChoices, Failure> {
+    let parts = json!([{"name": "Hit", "flags": {}}, {"name": "Beam", "flags": {"stages": true}}]);
+    let mut beam = skill("Beam", "Beam", &json!({"parts": parts}));
+    let mut mine = skill("Mine", "Mine", &json!({"skill_types": ["RemoteMined"]}));
+    let mut spectre = skill("Spectre", "Raise Spectre", &json!({}));
+    for (skill, flag) in [
+        (&mut beam, "spell"),
+        (&mut mine, "mine"),
+        (&mut spectre, "spectre"),
+    ] {
+        skill["stat_sets"] = json!([skill["stat_sets"][0]]);
+        skill["stat_sets"][0]["base_flags"] = json!([flag]);
+    }
+    let guard = json!({"minion_list": ["Wolf"], "minion_item_source": "item_set"});
+    let mut game = bundle(Game::Poe1)?;
+    game.data = serde_json::from_value(pob_fixtures::complete_game_data(json!({
+        "game": "poe1", "upstream_commit": "test",
+        "skills": [beam, mine, spectre, skill("Guard", "Guard", &guard),
+            skill("Wolves", "Wolves", &json!({"minion_list": ["Wolf", "Bear"]})),
+            skill("Bite", "Bite", &json!({})), skill("Roar", "Roar", &json!({}))],
+        "minions": {"Wolf": minion("Wolf", None), "Bear": minion("Bear", None)},
+    })))?;
+    let mut state = state_with(&format!(
+        "<PathOfBuilding><Build level=\"80\" className=\"Marauder\" mainSocketGroup=\"1\">\
+         <Spectre id=\"Bear\"/></Build><Tree activeSpec=\"1\"><Spec classId=\"1\"/></Tree>\
+         <Items activeItemSet=\"1\"><ItemSet id=\"1\"/><ItemSet id=\"4\" title=\"Guard\"/></Items>\
+         <Skills activeSkillSet=\"1\"><SkillSet id=\"1\"><Skill enabled=\"true\">{gem}</Skill>\
+         </SkillSet></Skills></PathOfBuilding>"
+    ))?;
+    state.load_bundle(game);
+    Ok(choices(&state)?)
+}
+
+#[test]
+fn poe1_skills_have_parts_stages_and_mines() -> TestResult {
+    let hit = poe1_choices(r#"<Gem nameSpec="Beam" skillId="Beam" level="1"/>"#)?;
+    assert_eq!(hit.parts, ["Hit", "Beam"]);
+    assert_eq!((hit.part, hit.stages, hit.mines), (1, None, None));
+    let beam = r#"<Gem nameSpec="Beam" skillId="Beam" level="1" skillPart="2"/>"#;
+    assert_eq!(poe1_choices(beam)?.stages, Some(1));
+    let beam =
+        r#"<Gem nameSpec="Beam" skillId="Beam" level="1" skillPart="2" skillStageCount="6"/>"#;
+    assert_eq!(poe1_choices(beam)?.stages, Some(6));
+    let mine = poe1_choices(r#"<Gem nameSpec="Mine" skillId="Mine" level="1"/>"#)?;
+    assert_eq!((mine.mines, mine.stages), (Some(0), None));
+    assert!(mine.parts.is_empty() && mine.minion.is_none());
+    Ok(())
+}
+
+#[test]
+fn poe1_minions_are_those_of_the_skill_the_spectres_or_an_item_set() -> TestResult {
+    let minion = |gem: &str| poe1_choices(gem)?.minion.ok_or_else(|| "no minion".into());
+    let wolves: Result<MinionChoices, Failure> = minion(
+        r#"<Gem nameSpec="Wolves" skillId="Wolves" level="1" skillMinion="Bear" skillMinionSkill="9"/>"#,
+    );
+    let wolves = wolves?;
+    assert_eq!(wolves.source, MinionSource::Skill);
+    assert_eq!(wolves.selected.as_deref(), Some("Bear"));
+    assert_eq!((wolves.skills.len(), wolves.skill), (2, 2));
+
+    let spectres = minion(r#"<Gem nameSpec="Spectre" skillId="Spectre" level="1"/>"#)?;
+    assert_eq!(spectres.source, MinionSource::Spectres);
+    assert_eq!(spectres.selected.as_deref(), Some("Bear"));
+
+    let gem = r#"<Gem nameSpec="Guard" skillId="Guard" level="1" skillMinionItemSet="4"/>"#;
+    let guard = minion(gem)?;
+    assert_eq!(guard.source, MinionSource::ItemSets);
+    assert_eq!(guard.selected.as_deref(), Some("4"));
+    let names: Vec<_> = guard.options.iter().map(|set| set.name.as_str()).collect();
+    assert_eq!(names, ["Default Item Set", "Guard"]);
     Ok(())
 }
