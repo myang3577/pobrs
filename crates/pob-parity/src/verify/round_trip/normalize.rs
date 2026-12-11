@@ -1,0 +1,236 @@
+//! Normal form of a build XML file. Two files with equal normal forms hold the same data.
+
+use std::collections::BTreeMap;
+
+use pob_core::Game;
+use pob_core::build_xml::{CALCULATED_RESULTS, attribute_text};
+use pob_core::tree_url::decode_tree_url;
+use roxmltree::Node;
+
+use Rule::{Flag, Number, Optional};
+
+/// How the value of a modelled attribute changes on load.
+#[derive(Clone, Copy)]
+enum Rule {
+    /// Only `true` is true. An absent attribute has the given value.
+    Flag(bool),
+    /// An absent, empty, or `nil` attribute has the given value.
+    Optional(&'static str),
+    /// A number that can have more than one spelling, such as `1` and `1.0`.
+    Number,
+}
+
+/// The attributes that a save can write in another way, by element path below the root. All
+/// other attributes must stay as they are.
+const RULES: &[(&str, &[(&str, Rule)])] = &[
+    (
+        "Build",
+        &[
+            ("level", Optional("1")),
+            ("mainSocketGroup", Optional("1")),
+            ("characterLevelAutoMode", Flag(false)),
+        ],
+    ),
+    ("Tree", &[("activeSpec", Optional("1"))]),
+    (
+        "Tree/Spec",
+        &[
+            ("secondaryAscendClassId", Optional("0")),
+            ("nodes", Optional("")),
+            ("masteryEffects", Optional("")),
+        ],
+    ),
+    (
+        "Tree/Spec/Overrides/AttributeOverride",
+        &[
+            ("strNodes", Optional("")),
+            ("dexNodes", Optional("")),
+            ("intNodes", Optional("")),
+        ],
+    ),
+    ("Skills", &[("activeSkillSet", Optional("1"))]),
+    ("Skills/SkillSet", &[("id", Optional("1"))]),
+    (
+        "Skills/SkillSet/Skill",
+        &[
+            ("enabled", Flag(false)),
+            ("includeInFullDPS", Flag(false)),
+            ("mainActiveSkill", Optional("1")),
+            ("groupCount", Optional("")),
+            ("imbuedSupport", Optional("")),
+        ],
+    ),
+    (
+        "Skills/SkillSet/Skill/Gem",
+        &[
+            ("enabled", Flag(true)),
+            ("enableGlobal1", Flag(true)),
+            ("enableGlobal2", Flag(false)),
+            ("corrupted", Flag(false)),
+            ("corruptLevel", Optional("0")),
+            ("count", Optional("1")),
+            ("level", Optional("")),
+            ("quality", Optional("")),
+            ("skillPart", Optional("")),
+            ("skillMinionItemSet", Optional("")),
+            ("skillMineCount", Optional("")),
+            ("skillStageCount", Optional("")),
+        ],
+    ),
+    (
+        "Items",
+        &[
+            ("activeItemSet", Optional("1")),
+            ("useSecondWeaponSet", Flag(false)),
+        ],
+    ),
+    ("Items/Item/ModRange", &[("range", Number)]),
+    (
+        "Items/ItemSet",
+        &[("id", Optional("1")), ("useSecondWeaponSet", Flag(false))],
+    ),
+    (
+        "Items/ItemSet/Slot",
+        &[("itemId", Optional("0")), ("active", Flag(false))],
+    ),
+    ("Config", &[("activeConfigSet", Optional("1"))]),
+    ("Config/ConfigSet", &[("id", Optional("1"))]),
+    ("Config/ConfigSet/Input", &[("number", Number)]),
+    ("Config/ConfigSet/Placeholder", &[("number", Number)]),
+    (
+        "Config/ConfigSet/CustomModifierBlock",
+        &[("enabled", Flag(true))],
+    ),
+];
+
+/// Elements that a save can add or omit when they have no data.
+const OPTIONAL_WHEN_EMPTY: &[&str] = &[
+    "Tree",
+    "Skills",
+    "Items",
+    "Config",
+    "Notes",
+    "Tree/Spec/Sockets",
+    "Tree/Spec/Overrides",
+    "Tree/Spec/URL",
+];
+
+/// Elements that have a unique key and no order.
+const KEYED: &[(&str, &str)] = &[
+    ("Tree/Spec/Sockets/Socket", "nodeId"),
+    ("Skills/SkillSet/Skill/Gem/StatSetIndex", "grantedEffect"),
+];
+
+/// Normal form of an element.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub(super) struct Normal {
+    /// Attributes that do not have their default value.
+    pub(super) attributes: BTreeMap<String, String>,
+    pub(super) text: String,
+    /// Child elements by name. Elements with the same name are in file order.
+    pub(super) children: BTreeMap<String, Vec<Self>>,
+}
+
+/// Reads the normal form of `node`, the element at `path` below the root of a build of `game`.
+pub(super) fn normalize(game: Game, path: &str, node: Node<'_, '_>) -> Normal {
+    let mut children: BTreeMap<String, Vec<Normal>> = BTreeMap::new();
+    for child in node.children().filter(Node::is_element) {
+        let name = child.tag_name().name();
+        if CALCULATED_RESULTS.contains(&(node.tag_name().name(), name)) {
+            continue;
+        }
+        let path = join(path, name);
+        let normal = normalize(game, &path, child);
+        if normal != Normal::default() || !OPTIONAL_WHEN_EMPTY.contains(&path.as_str()) {
+            children.entry(name.to_owned()).or_default().push(normal);
+        }
+    }
+    for (name, elements) in &mut children {
+        let path = join(path, name);
+        if let Some((_, key)) = KEYED.iter().find(|(keyed, _)| *keyed == path) {
+            elements.sort_by(|a, b| a.attributes.get(*key).cmp(&b.attributes.get(*key)));
+        }
+    }
+    Normal {
+        attributes: node
+            .attributes()
+            .filter_map(|attr| {
+                let value = attribute(path, attr.name(), &attribute_text(node, attr))?;
+                Some((attr.name().to_owned(), value))
+            })
+            .collect(),
+        text: text(game, path, node),
+        children,
+    }
+}
+
+fn join(path: &str, name: &str) -> String {
+    if path.is_empty() {
+        name.to_owned()
+    } else {
+        format!("{path}/{name}")
+    }
+}
+
+/// The normal form of an attribute value. `None` when it is the default.
+fn attribute(path: &str, name: &str, value: &str) -> Option<String> {
+    let rule = RULES
+        .iter()
+        .filter(|(element, _)| *element == path)
+        .flat_map(|(_, attributes)| *attributes)
+        .find(|(attribute, _)| *attribute == name)
+        .map(|(_, rule)| *rule);
+    match rule {
+        Some(Flag(default)) => {
+            let value = value == "true";
+            (value != default).then(|| value.to_string())
+        }
+        Some(Optional(default)) => {
+            let value = value.trim();
+            (!value.is_empty() && value != "nil" && value != default).then(|| value.to_owned())
+        }
+        Some(Number) => Some(
+            value
+                .trim()
+                .parse::<f64>()
+                .map_or_else(|_| value.to_owned(), |number| number.to_string()),
+        ),
+        None => Some(value.to_owned()),
+    }
+}
+
+/// The normal form of the text of an element. Blank text is no text.
+fn text(game: Game, path: &str, node: Node<'_, '_>) -> String {
+    let text: String = node
+        .children()
+        .filter(Node::is_text)
+        .filter_map(|child| child.text())
+        .collect();
+    if text.trim().is_empty() {
+        return String::new();
+    }
+    match path {
+        "Items/Item" => text.trim().to_owned(),
+        "Tree/Spec/Overrides/Override" => {
+            let lines: Vec<&str> = text
+                .lines()
+                .map(str::trim)
+                .filter(|l| !l.is_empty())
+                .collect();
+            lines.join("\n")
+        }
+        "Tree/Spec/URL" => url(game, text.trim()),
+        _ => text,
+    }
+}
+
+/// The class, nodes, and masteries of a passive tree URL, because their order is not data.
+fn url(game: Game, url: &str) -> String {
+    let Ok(mut decoded) = decode_tree_url(game, url) else {
+        return url.to_owned();
+    };
+    decoded.nodes.sort_unstable();
+    decoded.cluster_nodes.sort_unstable();
+    decoded.mastery_effects.sort_unstable();
+    format!("{decoded:?}")
+}

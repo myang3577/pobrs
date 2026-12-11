@@ -1,7 +1,7 @@
 //! Skill group reorder, duplicate, and paste edits that keep `main_socket_group` on the same
 //! logical group.
 
-use pob_core::build_xml::{BuildDocument, GemSpec, SkillGroup, SkillSet};
+use pob_core::build_xml::{BuildDocument, GemSpec, SkillGroup, SkillSet, Unmodelled};
 use serde::{Deserialize, Serialize};
 
 use super::{GemPick, MAX_FORM_LEVEL, MAX_SKILL_COUNT};
@@ -175,6 +175,7 @@ impl AppState {
                 include_in_full_dps: paste.include_in_full_dps,
                 group_count: None,
                 gems,
+                unmodelled: Unmodelled::default(),
             });
             Ok(set.groups.len() - 1)
         })

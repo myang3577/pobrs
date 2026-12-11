@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 
-use pob_core::build_xml::{ModRange, RawItem};
+use pob_core::build_xml::{ModRange, RawItem, Unmodelled};
 use pob_data_gen::game_data::{ArmourStats, BaseItemDef, FlaskStats};
 use pob_poe1::item::{ItemBase, ItemBases, ParsedItem};
 
@@ -118,6 +118,7 @@ fn flask_item(ranges: Vec<ModRange>) -> ParsedItem {
                Grants Immunity to Bleeding\n+20 to Strength\n+30 to maximum Life"
             .to_owned(),
         mod_ranges: ranges,
+        unmodelled: Unmodelled::default(),
     };
     ParsedItem::from_raw_item(&raw, &options(&[flask]))
 }
