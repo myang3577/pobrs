@@ -1,1 +1,3 @@
-poe1/mods/Trigger Level # Shield Shatter when you Block
+poe1/mods/Cannot Evade Enemy Attacks
+poe1/mods/Cannot Evade enemy Attacks
+poe1/mods/Intimidate Enemies for # seconds on Block while holding a Shield

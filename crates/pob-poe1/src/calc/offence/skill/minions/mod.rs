@@ -9,7 +9,8 @@ mod items;
 mod kind;
 mod player_conversion;
 
-use std::rc::Rc;
+use std::collections::BTreeMap;
+use std::sync::Arc;
 
 use pob_core::mod_db::{
     EvalConfig, Mod, ModDB, ModFlags, ModQueries, ModStore, ModValue, StoreState,
@@ -231,6 +232,7 @@ fn set_weapon_conditions(db: &mut ModDB<'_>, items: &MinionItems) {
             weapon: Some(items.weapon.clone()),
             off_weapon: None,
             abyssal_sockets: 0,
+            sockets: Vec::new(),
             req: [0.0; 3],
         });
     }
@@ -272,7 +274,7 @@ fn actor_env<'e>(env: &'e Env<'_>, db: ModDB<'e>, gear: Vec<SlotItem>) -> Env<'e
         stats: state.stats.clone(),
         actors: state.actors.clone(),
         items: state.items.clone(),
-        gem_game_ids: state.gem_game_ids.clone(),
+        gem_game_ids: Arc::clone(&state.gem_game_ids),
         high_precision: state.high_precision.clone(),
     };
     Env {
@@ -288,7 +290,7 @@ fn actor_env<'e>(env: &'e Env<'_>, db: ModDB<'e>, gear: Vec<SlotItem>) -> Env<'e
         mode: env.mode,
         doc: env.doc,
         data: env.data,
-        parse_options: Rc::clone(&env.parse_options),
+        parse_options: Arc::clone(&env.parse_options),
         constants: env.constants,
         skill_ailments: SkillAilments::default(),
         applied_enemy_modifiers: Vec::new(),
@@ -296,6 +298,8 @@ fn actor_env<'e>(env: &'e Env<'_>, db: ModDB<'e>, gear: Vec<SlotItem>) -> Env<'e
         minion_buffs: Vec::new(),
         spectre_mods: Vec::new(),
         guardian: None,
+        skill_reservations: BTreeMap::new(),
+        granted_skills: Vec::new(),
         keystones: Vec::new(),
         is_minion: true,
     }

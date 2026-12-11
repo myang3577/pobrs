@@ -106,6 +106,7 @@ mod tests {
             }),
             off_weapon: None,
             abyssal_sockets: 0,
+            sockets: Vec::new(),
             req: [0.0; 3],
         }
     }

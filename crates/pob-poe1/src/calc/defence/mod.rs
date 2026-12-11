@@ -147,7 +147,7 @@ pub(super) fn calculate_with(
     primary::armour_es_to_life(env);
     attributes::calculate(env, out, &mut capture);
     life_and_mana(env, out);
-    let groups = gems::enabled_groups(env.doc, env.data, &env.db);
+    let groups = gems::enabled_groups(env);
     gems::minion_counts::count_summoned_minions(env, &groups, out);
     let reserved = auras::apply(env, &groups, env.constants, out);
     super::buffs::flasks::apply_recovery(&mut env.db, &env.flask_recoveries);

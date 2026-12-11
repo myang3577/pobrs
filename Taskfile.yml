@@ -172,10 +172,11 @@ tasks:
       - repoctl check
 
   test:
-    desc: Run frontend and Rust workspace tests
+    desc: Run frontend and Rust workspace tests, then the parity check
     cmds:
       - task: build:ui
       - task: test:run
+      - ./tools/parity/check.sh optional
 
   test:run:
     desc: Run frontend and Rust workspace tests without rebuilding the UI
@@ -183,6 +184,11 @@ tasks:
     cmds:
       - pnpm --dir ui test
       - cargo test --workspace --locked
+
+  parity:
+    desc: Compare the engines with upstream on the parity corpus and its ledger of known gaps
+    cmds:
+      - ./tools/parity/check.sh required
 
   test:e2e:
     desc: Run Playwright smoke tests against the built UI (mock backend)

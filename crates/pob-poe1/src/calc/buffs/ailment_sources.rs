@@ -100,23 +100,33 @@ fn wither_source(sources: &mut AilmentSources, player_db: &ModDB<'_>, cfg: &Eval
         .push(Mod::number("WitherEffectStack", ModType::Max, effect).with_source("Wither"));
 }
 
-/// Makes the enemy and the player take increased chaos damage for each Withered stack, up to the
-/// stack limit (`CalcPerform.lua:861-869`).
-fn apply_wither(env: &mut Env<'_>) {
-    let cfg = EvalConfig::default();
-    let stacks = ModTag::Multiplier(MultiplierTag {
+/// Counts Withered stacks, up to the stack limit.
+fn per_wither_stack() -> ModTag {
+    ModTag::Multiplier(MultiplierTag {
         limit: Some(WITHER_STACK_LIMIT),
         var: "WitheredStack".to_owned(),
         ..MultiplierTag::default()
-    });
+    })
+}
+
+/// Makes the player take increased chaos damage for each Withered stack
+/// (`CalcPerform.lua:866-869`). Call after the buffs are in the player store.
+pub(super) fn wither_player(env: &mut Env<'_>) {
+    let cfg = EvalConfig::default();
     if env.db.flag(&["Condition:CanBeWithered"], &cfg) {
         let effect = WITHER_STACK_EFFECT * modifier(&env.db, &cfg, &["WitherEffectOnSelf"]);
         env.db.add_mod(
             Mod::number("ChaosDamageTaken", ModType::Inc, effect)
                 .with_source("Withered")
-                .with_tag(stacks.clone()),
+                .with_tag(per_wither_stack()),
         );
     }
+}
+
+/// Makes the enemy take increased chaos damage for each Withered stack
+/// (`CalcPerform.lua:861-865`).
+fn wither_enemy(env: &mut Env<'_>) {
+    let cfg = EvalConfig::default();
     let Some(effect) = env.db.max_val(&["WitherEffectStack"], &cfg) else {
         return;
     };
@@ -125,7 +135,7 @@ fn apply_wither(env: &mut Env<'_>) {
     env.enemy_db.add_mod(
         Mod::number("ChaosDamageTaken", ModType::Inc, effect)
             .with_source("Withered")
-            .with_tag(stacks),
+            .with_tag(per_wither_stack()),
     );
 }
 
@@ -194,7 +204,7 @@ impl AilmentSources {
         for m in std::mem::take(&mut self.enemy) {
             env.enemy_db.add_mod(m);
         }
-        apply_wither(env);
+        wither_enemy(env);
         env.skill_ailments = SkillAilments {
             has_guaranteed_bonechill: self.has_guaranteed_bonechill,
             max_sums: std::mem::take(&mut self.max_sums),

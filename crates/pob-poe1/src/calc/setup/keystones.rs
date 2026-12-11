@@ -31,6 +31,18 @@ pub(super) fn allocated(
         .collect()
 }
 
+/// Adds the keystones of the player and of its minions. Returns the names of those of the player.
+pub(super) fn add(
+    db: &mut ModDB<'_>,
+    tree: &PassiveTreeData,
+    data: &GameDataBundle,
+    allocated: Vec<String>,
+) -> Vec<String> {
+    let keystones = merge(db, tree, data, allocated);
+    give_to_minions(db, tree, data);
+    keystones
+}
+
 /// Adds the modifiers of every keystone that a `Keystone` modifier grants, once for each
 /// keystone. `keystones` are those that the tree gives already. Returns all keystones.
 pub(super) fn merge(
@@ -53,7 +65,7 @@ pub(super) fn merge(
 }
 
 /// Replaces the keystones that the player gives to its minions with their modifiers.
-pub(super) fn give_to_minions(db: &mut ModDB<'_>, tree: &PassiveTreeData, data: &GameDataBundle) {
+fn give_to_minions(db: &mut ModDB<'_>, tree: &PassiveTreeData, data: &GameDataBundle) {
     let mut given = Vec::new();
     db.visit_mods("MinionModifier", &mut |m| {
         let ModValue::ListEntry(entry) = &m.value else {

@@ -1,5 +1,0 @@
-poe1/mods/#% chance to Trigger Level # Animate Guardian's Weapon when Animated Weapon Kills an Enemy
-poe1/mods/#% chance to Trigger Level # Summon Elemental Relic when you or Allies within # metres Kill an Enemy, or Hit a Rare or Unique Enemy
-poe1/mods/Grants Level # Summon Elemental Relic
-poe1/mods/Grants Level # Summon Stone Golem
-poe1/mods/Trigger Level # Animate Guardian's Weapon when Animated Guardian Kills an Enemy

@@ -1,36 +1,62 @@
 //! Usable equipped items, item metadata, Kalandra's Touch reflection, and Split Personality
 //! distance scaling.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
+use std::sync::Arc;
 
 use pob_core::build_xml::{BuildDocument, TreeSpec};
-use pob_core::mod_db::{ItemInfo, Mod, ModDB, ModList, ModStore, ModTag, ModType, ModValue};
+use pob_core::mod_db::{ItemInfo, Mod, ModDB, ModList, ModStore, ModTag, ModValue};
 use pob_data_gen::game_data::{GameDataBundle, GemDef};
 use pob_data_gen::tree::{PassiveTreeData, TreeClass};
 
-use super::{NECROMANTIC_AEGIS, tree_allows_third_ring};
-use crate::calc::buffs::gems::resolve_gem_skills;
+use super::{NECROMANTIC_AEGIS, node_mods, tree_allows_third_ring};
 use crate::calc::cluster::{SubgraphLinks, class_start_id, path_to_class_start, subgraph_links};
+use crate::calc::config::Config;
+use crate::calc::gear::tables::tables;
 use crate::calc::gear::{self, SlotItem};
-use crate::item::{ItemBases, ItemInfluence, ItemRarity, ParsedItem, SocketColor};
+use crate::item::{ItemBases, ItemInfluence, ItemRarity, ParsedItem};
+
+/// Items with their modifiers.
+type ItemEntries = Vec<(SlotItem, ParsedItem, Vec<Mod>)>;
 
 /// Equipped items that the build can use: `Ring 3` only when the tree grants it, and abyssal
-/// jewels only in existing sockets.
+/// jewels only in existing sockets. Also returns the slots that an item or a passive disables.
 pub(super) fn usable_items(
     doc: &BuildDocument,
     spec: &TreeSpec,
     tree: &PassiveTreeData,
     data: &GameDataBundle,
     options: &ItemBases,
-    ignore_jewel_limits: bool,
-) -> Vec<(SlotItem, ParsedItem, Vec<Mod>)> {
+    config: &Config,
+) -> (ItemEntries, BTreeSet<String>) {
     let allow_ring3 = tree_allows_third_ring(tree, spec);
-    let entries = gear::equipped_parsed(doc, spec, options, ignore_jewel_limits)
-        .into_iter()
-        .filter(|(slot, _, _)| allow_ring3 || slot != "Ring 3")
-        .map(|(slot, raw_id, parsed)| gear::process_parsed(&slot, raw_id, parsed, data))
-        .collect();
-    gear::filter_abyssal(entries)
+    let mut entries: Vec<_> =
+        gear::equipped_parsed(doc, spec, options, config.flag("ignoreJewelLimits"))
+            .into_iter()
+            .filter(|(slot, _, _)| allow_ring3 || slot != "Ring 3")
+            .map(|(slot, raw_id, parsed)| gear::process_parsed(&slot, raw_id, parsed, data))
+            .collect();
+    let disabled = if config.flag("ignoreItemDisablers") {
+        BTreeSet::new()
+    } else {
+        gear::disabled_slots(&entries, &disabling_mods(tree, spec), |slot| {
+            gear::flask_type(doc, slot, options)
+        })
+    };
+    entries.retain(|(item, _, _)| !disabled.contains(&item.slot));
+    (gear::filter_abyssal(entries), disabled)
+}
+
+/// The modifiers of the allocated passives that disable items.
+fn disabling_mods(tree: &PassiveTreeData, spec: &TreeSpec) -> Vec<Mod> {
+    let nodes = spec.nodes.iter().filter_map(|id| tree.node(*id));
+    nodes
+        .filter(|node| node.stats.iter().any(|line| line.starts_with("Can't use ")))
+        .flat_map(|node| {
+            let replaced = spec.overrides.iter().find(|over| over.node_id == node.id);
+            node_mods(node, replaced)
+        })
+        .collect()
 }
 
 fn rarity_name(rarity: ItemRarity) -> String {
@@ -276,88 +302,6 @@ fn record_abyss_jewels(
     }
 }
 
-/// Records `SocketedGemsIn<Slot>` multipliers (`CalcSetup.lua:1347-1386`).
-///
-/// Counts enabled gems with known gem data in enabled, non-generated groups of the slot, capped by
-/// the item's coloured socket count.
-pub(super) fn record_socketed_gems(
-    db: &mut ModDB<'_>,
-    doc: &BuildDocument,
-    data: &GameDataBundle,
-    entries: &[(SlotItem, ParsedItem, Vec<Mod>)],
-) {
-    let use_second = crate::calc::buffs::gems::use_second_weapon_set(doc);
-    let Some(set) = doc
-        .skill_sets
-        .iter()
-        .find(|s| s.id == doc.active_skill_set)
-        .or_else(|| doc.skill_sets.first())
-    else {
-        return;
-    };
-    for (slot_item, parsed, _) in entries {
-        let slot = slot_item.slot.as_str();
-        // The swap weapons took the main slot names, but their groups keep the swap slot.
-        let group_slot = if use_second && slot.starts_with("Weapon ") {
-            format!("{slot} Swap")
-        } else {
-            slot.to_owned()
-        };
-        let sockets = parsed
-            .sockets
-            .iter()
-            .flat_map(|g| &g.sockets)
-            .filter(|c| !matches!(c, SocketColor::A | SocketColor::D))
-            .count();
-        // Upstream adds these as item modifiers (`Item.lua:2287`), so queries that filter by
-        // source, such as the passive tree sums, do not see them.
-        for m in socket_color_mods(slot, parsed) {
-            db.add_mod(m);
-        }
-        let gems: usize = set
-            .groups
-            .iter()
-            .filter(|g| {
-                g.enabled && g.source.is_none() && g.slot.as_deref() == Some(group_slot.as_str())
-            })
-            .flat_map(|g| &g.gems)
-            .filter(|g| g.enabled && !resolve_gem_skills(data, g).is_empty())
-            .count();
-        db.state.set_multiplier(
-            &format!("SocketedGemsIn{slot}"),
-            f64::from(u32::try_from(gems.min(sockets)).unwrap_or(u32::MAX)),
-        );
-    }
-}
-
-/// `Multiplier:<Color>SocketIn<slot>` modifiers of an item's sockets (`Item.lua:2287-2300`).
-pub(in crate::calc) fn socket_color_mods(slot: &str, parsed: &ParsedItem) -> Vec<Mod> {
-    [
-        (SocketColor::R, "Red"),
-        (SocketColor::G, "Green"),
-        (SocketColor::B, "Blue"),
-        (SocketColor::W, "White"),
-    ]
-    .into_iter()
-    .filter_map(|(color, name)| {
-        let count = parsed
-            .sockets
-            .iter()
-            .flat_map(|g| &g.sockets)
-            .filter(|&&c| c == color)
-            .count();
-        (count > 0).then(|| {
-            Mod::number(
-                &format!("Multiplier:{name}SocketIn{slot}"),
-                ModType::Base,
-                f64::from(u32::try_from(count).unwrap_or(u32::MAX)),
-            )
-            .with_source("Item Sockets")
-        })
-    })
-    .collect()
-}
-
 /// Number of allocated nodes between a jewel socket and the class start
 /// (`PassiveSpec.lua:SetNodeDistanceToClassStart`).
 fn distance_to_class_start(
@@ -432,10 +376,10 @@ pub(super) fn apply_split_personality(
 /// versions share the ID of the base gem, and Vaal gems share the ID of the gem their
 /// secondary skill belongs to (`Data.lua:1117-1123`).
 pub(super) fn record_gem_game_ids(db: &mut ModDB<'_>, data: &GameDataBundle) {
-    db.state.gem_game_ids.extend(gem_game_ids(&data.gems));
+    db.state.gem_game_ids = Arc::clone(&tables(data).gem_game_ids);
 }
 
-fn gem_game_ids(gems: &[GemDef]) -> HashMap<String, String> {
+pub(in crate::calc) fn gem_game_ids(gems: &[GemDef]) -> HashMap<String, String> {
     let own_id = |gem: &GemDef| match gem.id.rfind("Alt") {
         Some(at) if gem.id[at + 3..].chars().all(|c| c.is_ascii_uppercase()) => {
             gem.id[..at].to_owned()
@@ -467,6 +411,7 @@ mod tests {
             weapon: None,
             off_weapon: None,
             abyssal_sockets: 0,
+            sockets: Vec::new(),
             req: [0.0; 3],
         }
     }

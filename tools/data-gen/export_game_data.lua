@@ -499,6 +499,7 @@ local function encode_skill(id, skill)
 		{ "weapon_types", array(true_keys(skill.weaponTypes), str) },
 		{ "minion_skill_types", skill_type_set(skill.minionSkillTypes) },
 		{ "ignore_minion_types", tostring(skill.ignoreMinionTypes == true) },
+		{ "supported_skills", str(skill.supportGemsOnly and "gems" or "any") },
 		{ "cannot_be_supported", tostring(skill.cannotBeSupported == true) },
 		{ "parts", array(skill.parts or {}, encode_skill_part) },
 		{ "side_bar", str(skill.hideFromSideBar and "hide" or "show") },

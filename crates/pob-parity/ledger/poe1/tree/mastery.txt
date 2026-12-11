@@ -1,1 +1,6 @@
-poe1/tree/mastery/You take 40% reduced Extra Damage from Critical Strikes by Cursed Enemies
+poe1/tree/mastery/30% increased Area of Effect of Aura Skills
+poe1/tree/mastery/30% increased Effect of Auras from Mines
+poe1/tree/mastery/5% chance to throw up to 4 additional Traps
+poe1/tree/mastery/60% increased Trap Trigger Area of Effect
+poe1/tree/mastery/Attacks have 100% Arcane Might while wielding a Wand
+poe1/tree/mastery/Intimidate Enemies for 4 seconds on Block while holding a Shield

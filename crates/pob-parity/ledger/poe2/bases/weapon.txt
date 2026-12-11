@@ -9,10 +9,14 @@ poe2/bases/Boar Idol in sceptre
 poe2/bases/Breath of Aldur in caster
 poe2/bases/Cat Idol in sceptre
 poe2/bases/Chiming Staff
+poe2/bases/Desert Rune in staff
+poe2/bases/Desert Rune in wand
 poe2/bases/Devotional Sceptre
 poe2/bases/Devouring Sceptre
 poe2/bases/Fox Idol in sceptre
 poe2/bases/Greater Adept Rune in caster
+poe2/bases/Greater Desert Rune in staff
+poe2/bases/Greater Desert Rune in wand
 poe2/bases/Greater Resolve Rune in caster
 poe2/bases/Greater Robust Rune in caster
 poe2/bases/Hallowed Sceptre
@@ -50,6 +54,8 @@ poe2/bases/Jiquani's Soul Core of Targeting in caster
 poe2/bases/Jiquani's Soul Core of Thundering in caster
 poe2/bases/Legacy of Rondel de Ezo in buckler
 poe2/bases/Lesser Adept Rune in caster
+poe2/bases/Lesser Desert Rune in staff
+poe2/bases/Lesser Desert Rune in wand
 poe2/bases/Lesser Resolve Rune in caster
 poe2/bases/Lesser Robust Rune in caster
 poe2/bases/Lupine Sceptre
@@ -60,6 +66,8 @@ poe2/bases/Ox Idol in sceptre
 poe2/bases/Panther Idol in sceptre
 poe2/bases/Passion of Aldur in caster
 poe2/bases/Perfect Adept Rune in caster
+poe2/bases/Perfect Desert Rune in staff
+poe2/bases/Perfect Desert Rune in wand
 poe2/bases/Perfect Resolve Rune in caster
 poe2/bases/Perfect Robust Rune in caster
 poe2/bases/Pious Sceptre

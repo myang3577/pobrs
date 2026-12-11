@@ -1,1 +1,1 @@
-poe1/mods/Can't use Chest armour
+poe1/mods/Shield Crush and Spectral Shield Throw gains # to # Added Lightning Damage per # Energy Shield on Shield

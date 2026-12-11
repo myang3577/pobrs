@@ -181,3 +181,13 @@ fn an_attack_without_its_weapon_has_the_reason() -> Result<(), Failure> {
     }
     Ok(())
 }
+
+#[test]
+fn a_gem_of_a_group_that_nothing_grants_has_a_state() -> Result<(), Failure> {
+    let group = format!(
+        "<Skill enabled=\"true\" slot=\"Weapon 1\" source=\"Item:9:Gone\">{}</Skill>",
+        gem("Firebolt", "level=\"12\"")
+    );
+    assert_eq!(gem_state(&state(Game::Poe1, &group)?, 0, 0)?.level, 12);
+    Ok(())
+}

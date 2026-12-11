@@ -1,2 +1,1 @@
-poe1/uniques/Coward's Chains
-poe1/uniques/Coward's Legacy
+poe1/uniques/Bound Fate

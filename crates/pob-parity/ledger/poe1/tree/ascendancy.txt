@@ -1,10 +1,5 @@
 poe1/tree/ascendancy/Assassin/Deathmarked
-poe1/tree/ascendancy/Farrul/Huntleader
-poe1/tree/ascendancy/Guardian/Radiant Crusade
-poe1/tree/ascendancy/Guardian/Radiant Faith
-poe1/tree/ascendancy/Guardian/Unwavering Crusade
-poe1/tree/ascendancy/Guardian/Unwavering Faith
-poe1/tree/ascendancy/KingInTheMists/Beetle's Price
-poe1/tree/ascendancy/KingInTheMists/Serpent's Price
-poe1/tree/ascendancy/Lycia/Farewell to Flesh
-poe1/tree/ascendancy/Reliquarian/United in Dream
+poe1/tree/ascendancy/Reliquarian/Foulborn Tremor Rod
+poe1/tree/ascendancy/Reliquarian/Shade of Solaris
+poe1/tree/ascendancy/Saboteur/Chain Reaction
+poe1/tree/ascendancy/Saboteur/Demolitions Specialist

@@ -1,6 +1,6 @@
 //! Active flasks (`CalcSetup` flask slots and `CalcPerform` flask buffs).
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write;
 
 use pob_core::CalcMode;
@@ -8,10 +8,11 @@ use pob_core::build_xml::BuildDocument;
 use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModType};
 use pob_data_gen::game_data::GameDataBundle;
 
+mod life_flask;
 mod recovery;
 mod tincture;
 
-use self::recovery::{FlaskRecovery, flask_recovery, record_life_flask_stats};
+use self::recovery::{FlaskRecovery, flask_recovery};
 use self::tincture::PendingTinctures;
 use super::merge_mods;
 use crate::calc::gear;
@@ -201,7 +202,7 @@ fn collect_flask(
     if let Some(flask) = flask_def
         && kind == FlaskKind::Life
     {
-        record_life_flask_stats(db, flask, quality, &mods);
+        life_flask::record(db, flask, quality, &mods);
     }
     let recovery = flask_def.map_or_else(FlaskRecovery::default, |flask| {
         flask_recovery(flask, quality, &mods)
@@ -413,11 +414,16 @@ pub(in crate::calc) fn apply(
     doc: &BuildDocument,
     data: &GameDataBundle,
     options: &ItemBases,
+    disabled_slots: &BTreeSet<String>,
     mode: CalcMode,
 ) -> PendingFlaskRecoveries {
     let mut active_tinctures = Vec::new();
     let mut all_flasks = Vec::new();
     for (raw, slot) in gear::flasks(doc) {
+        if disabled_slots.contains(&slot.name) {
+            life_flask::record_disabled(db, &ParsedItem::from_raw_item(raw, options), data);
+            continue;
+        }
         let flask = collect_flask(db, raw, slot.active, data, options);
         if flask.kind != FlaskKind::Tincture {
             all_flasks.push(flask);

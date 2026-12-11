@@ -1,2 +1,6 @@
 poe1/config/ChanceToIgnoreEnemyPhysicalDamageReductionMode=MAX
 poe1/config/PvpScaling
+poe1/config/presetBossSkills=Cortex Ground Degen
+poe1/config/presetBossSkills=Shaper Beam
+poe1/config/siphoningTrapAffectedEnemies
+poe1/config/warcryMode=MAX

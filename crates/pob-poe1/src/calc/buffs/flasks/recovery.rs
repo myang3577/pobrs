@@ -170,43 +170,6 @@ fn recovery_mods(
     mods.into_iter().map(|m| m.with_source(name)).collect()
 }
 
-/// Keeps the largest life recovery and number of charges of the life flasks.
-pub(super) fn record_life_flask_stats(
-    db: &mut ModDB<'_>,
-    flask: &pob_data_gen::game_data::FlaskStats,
-    quality: f64,
-    mods: &[Mod],
-) {
-    let rec_inc: f64 = mods
-        .iter()
-        .filter(|m| m.name == "FlaskRecovery" && m.mod_type == ModType::Inc && m.tags.is_empty())
-        .filter_map(|m| m.value.as_number())
-        .sum();
-    let charges_add: f64 = mods
-        .iter()
-        .filter(|m| m.name == "FlaskCharges" && m.mod_type == ModType::Base && m.tags.is_empty())
-        .filter_map(|m| m.value.as_number())
-        .sum();
-    let life_total = flask.life * (1.0 + quality / 100.0) * (1.0 + rec_inc / 100.0);
-    let charges_max = flask.charges_max + charges_add;
-    let prev_rec = db
-        .state
-        .multipliers
-        .get("LifeFlaskRecovery")
-        .copied()
-        .unwrap_or(0.0);
-    db.state
-        .set_multiplier("LifeFlaskRecovery", prev_rec.max(life_total));
-    let prev_ch = db
-        .state
-        .multipliers
-        .get("LifeFlaskCharges")
-        .copied()
-        .unwrap_or(0.0);
-    db.state
-        .set_multiplier("LifeFlaskCharges", prev_ch.max(charges_max));
-}
-
 #[cfg(test)]
 mod tests {
     use pob_data_gen::game_data::FlaskStats;

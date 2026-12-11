@@ -1,6 +1,0 @@
-poe1/uniques/Aul's Uprising
-poe1/uniques/Blood of Corruption
-poe1/uniques/Hyrri's Truth
-poe1/uniques/Replica Hyrri's Truth
-poe1/uniques/Star of Wraeclast
-poe1/uniques/Tear of Purity

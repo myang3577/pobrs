@@ -17,7 +17,6 @@ pub(super) mod gems;
 mod named;
 pub(super) mod reservation;
 pub(super) mod skill_types;
-pub(super) mod socket_quality;
 pub(super) mod stat_map;
 mod supports;
 

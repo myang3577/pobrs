@@ -1,0 +1,5 @@
+poe1/skills/active/Conflagration
+poe1/skills/active/Conflagration part 2
+poe1/skills/active/Explosive Arrow
+poe1/skills/active/Explosive Arrow part 2
+poe1/skills/active/Thunderstorm part 2

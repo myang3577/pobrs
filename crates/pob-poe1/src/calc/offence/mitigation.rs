@@ -46,7 +46,7 @@ fn physical_resist(env: &Env<'_>, db: &dyn ModStore, cfg: &EvalConfig, average: 
 }
 
 /// Share of the resistance that applies, after "ignore resistance" modifiers.
-fn resist_use(db: &dyn ModStore, cfg: &EvalConfig, kind: &str) -> f64 {
+fn resist_use(env: &Env<'_>, db: &dyn ModStore, cfg: &EvalConfig, kind: &str) -> f64 {
     let elemental = ELEMENTAL.contains(&kind);
     let mut flags = vec![format!("Ignore{kind}Resistance")];
     let mut chance = vec![format!("ChanceToIgnore{kind}Resistance")];
@@ -56,7 +56,8 @@ fn resist_use(db: &dyn ModStore, cfg: &EvalConfig, kind: &str) -> f64 {
     }
     let flags: Vec<&str> = flags.iter().map(String::as_str).collect();
     let chance: Vec<&str> = chance.iter().map(String::as_str).collect();
-    if db.flag(&flags, cfg) {
+    let of_enemy = format!("SelfIgnore{kind}Resistance");
+    if db.flag(&flags, cfg) || env.enemy_db.flag(&[&of_enemy], &EvalConfig::default()) {
         return 0.0;
     }
     1.0 - base_sum(db, cfg, &chance).clamp(0.0, 100.0) / 100.0
@@ -179,7 +180,7 @@ fn resisted_by<'k>(
     }
     ELEMENTAL
         .into_iter()
-        .filter(|element| *element != kind && resist_use(db, cfg, element) > 0.0)
+        .filter(|element| *element != kind && resist_use(env, db, cfg, element) > 0.0)
         .map(|element| (element, enemy_resistance(env, cfg, element)))
         .fold(own, |best, next| {
             let better = if highest {
@@ -226,7 +227,7 @@ pub(super) fn multiplier(
         -resist
     };
     let pen = penetration(db, cfg, element);
-    let use_res = resist_use(db, cfg, kind);
+    let use_res = resist_use(env, db, cfg, kind);
     let effective = if ELEMENTAL.contains(&kind) && db.flag(&["CannotElePenIgnore"], cfg) {
         if invert_chance > 0.0 {
             resist * (1.0 - invert_chance) + inverted * invert_chance

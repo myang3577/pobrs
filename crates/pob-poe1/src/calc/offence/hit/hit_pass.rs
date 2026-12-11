@@ -235,6 +235,7 @@ pub(in crate::calc::offence) fn hit_pass<'a>(
     run_skill_func(skill_funcs::before_speed, env, skill, db, cfg, out);
     let totem_action = timing::totems::calculate(env, skill, db, cfg, action_speed, out);
     let accuracy = hit(db, skill, env, cfg, out);
+    // Modifiers such as attack speed per accuracy read the accuracy of the hand.
     if skill.is_attack() {
         db.state.set_stat("Accuracy", out.stat("Accuracy"));
         if !skill.is_off_hand() {

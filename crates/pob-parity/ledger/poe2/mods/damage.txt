@@ -1,5 +1,18 @@
+poe2/mods/#% increased Damage over Time
 poe2/mods/#% increased Damage with Crossbows for each type of Ammunition fired in the past # seconds
+poe2/mods/#% of Cold Damage Converted to Fire Damage
+poe2/mods/#% of Elemental Damage Converted to Fire Damage
+poe2/mods/#% reduced Cold Damage
+poe2/mods/+#% to Chaos Damage over Time Multiplier
 poe2/mods/Adds # to # Lightning Damage to Spells while Unarmed
+poe2/mods/Allies in your Presence Gain #% of Damage as Extra Chaos Damage
+poe2/mods/Allies in your Presence Gain #% of Damage as Extra Fire Damage
+poe2/mods/Allies in your Presence deal # to # added Attack Chaos Damage
+poe2/mods/Allies in your Presence deal # to # added Attack Cold Damage
+poe2/mods/Allies in your Presence deal # to # added Attack Fire Damage
+poe2/mods/Allies in your Presence deal # to # added Attack Lightning Damage
+poe2/mods/Allies in your Presence deal # to # added Attack Physical Damage
+poe2/mods/Allies in your Presence deal #% increased Damage
 poe2/mods/Attacks with this Weapon gain #% of Physical damage as Extra damage of each Element
 poe2/mods/No Physical Damage
 poe2/mods/You take # Chaos Damage per second for # seconds on Kill

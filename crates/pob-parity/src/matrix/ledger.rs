@@ -1,29 +1,62 @@
 //! The ledger: the IDs of the cases that fail. It has text files with one ID per line in order.
+//! A line that starts with `# ` gives the reason of the next ID.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::fmt::Write as _;
 use std::fs;
 use std::path::{Path, PathBuf};
 
 use pob_core::Game;
 
+use super::LedgerReport;
 use super::case::Matrix;
 use super::topic::ledger_file;
 
-/// Difference between the failing cases and the ledger of a game.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub(super) struct LedgerDiff {
-    /// Failing cases that the ledger does not have.
-    pub(super) new_failures: Vec<String>,
-    /// Ledger entries that pass, or that are not a case.
-    pub(super) stale: Vec<String>,
-}
+/// Start of a line with the reason of the next entry.
+const REASON: &str = "# ";
+
+/// IDs with their reasons.
+pub(super) type Entries = BTreeMap<String, Option<String>>;
 
 /// Compares the failing cases with the ledger entries.
-pub(super) fn compare(failing: &BTreeSet<String>, ledger: &BTreeSet<String>) -> LedgerDiff {
-    LedgerDiff {
-        new_failures: failing.difference(ledger).cloned().collect(),
-        stale: ledger.difference(failing).cloned().collect(),
+pub(super) fn compare(failing: &BTreeSet<String>, entries: &Entries) -> LedgerReport {
+    let with_reason = entries.values().flatten().count();
+    LedgerReport {
+        new_failures: failing
+            .iter()
+            .filter(|id| !entries.contains_key(*id))
+            .cloned()
+            .collect(),
+        stale: entries
+            .keys()
+            .filter(|id| !failing.contains(*id))
+            .cloned()
+            .collect(),
+        with_reason,
+        without_reason: entries.len() - with_reason,
     }
+}
+
+/// Returns the IDs of a file in order, with their reasons.
+fn parse(text: &str) -> Result<Vec<(&str, Option<&str>)>, String> {
+    let mut entries = Vec::new();
+    let mut reason = None;
+    for line in text.lines() {
+        if let Some(text) = line.strip_prefix(REASON) {
+            if reason.replace(text).is_some() {
+                return Err(format!("the reason \"{text}\" follows another reason"));
+            }
+        } else {
+            entries.push((line, reason.take()));
+        }
+    }
+    reason.map_or(Ok(entries), |text| {
+        Err(format!("the reason \"{text}\" has no entry"))
+    })
+}
+
+fn read(path: &Path) -> Result<String, String> {
+    fs::read_to_string(path).map_err(|err| format!("failed to read {}: {err}", path.display()))
 }
 
 fn files(dir: &Path) -> Result<Vec<PathBuf>, String> {
@@ -47,27 +80,28 @@ fn files(dir: &Path) -> Result<Vec<PathBuf>, String> {
 ///
 /// Returns a message for an unreadable file, and for entries that are repeated, not in order, or of
 /// another game.
-pub(super) fn load(ledger: &Path, game: Game) -> Result<BTreeSet<String>, String> {
-    let mut entries = BTreeSet::new();
+pub(super) fn load(ledger: &Path, game: Game) -> Result<Entries, String> {
+    let mut entries = Entries::new();
     let prefix = format!("{game}/");
     for path in files(&ledger.join(game.as_str()))? {
-        let text = fs::read_to_string(&path)
-            .map_err(|err| format!("failed to read {}: {err}", path.display()))?;
+        let error = |message: String| format!("{}: {message}", path.display());
         let mut previous = "";
-        for line in text.lines() {
-            if line <= previous {
-                return Err(format!("{}: {line} is not in order", path.display()));
+        let text = read(&path)?;
+        for (id, reason) in parse(&text).map_err(error)? {
+            if id <= previous {
+                return Err(error(format!("{id} is not in order")));
             }
-            if !line.starts_with(&prefix) || !entries.insert(line.to_owned()) {
-                return Err(format!("{}: invalid entry {line}", path.display()));
+            let reason = reason.map(str::to_owned);
+            if !id.starts_with(&prefix) || entries.insert(id.to_owned(), reason).is_some() {
+                return Err(error(format!("invalid entry {id}")));
             }
-            previous = line;
+            previous = id;
         }
     }
     Ok(entries)
 }
 
-/// Replaces the ledger of a game with the failing cases.
+/// Replaces the ledger of a game with the failing cases. An entry keeps its reason.
 ///
 /// # Errors
 ///
@@ -83,7 +117,15 @@ pub(super) fn write(
         move |err: std::io::Error| format!("failed to write {path}: {err}")
     };
     fs::create_dir_all(&root).map_err(error(&root))?;
+    let mut reasons: BTreeMap<String, String> = BTreeMap::new();
     for path in files(&root)? {
+        let text = read(&path)?;
+        let entries = parse(&text).map_err(|err| format!("{}: {err}", path.display()))?;
+        for (id, reason) in entries {
+            if let Some(reason) = reason {
+                reasons.insert(id.to_owned(), reason.to_owned());
+            }
+        }
         fs::remove_file(&path).map_err(error(&path))?;
     }
     let case_files: BTreeMap<&str, String> = matrix
@@ -98,6 +140,9 @@ pub(super) fn write(
             .cloned()
             .unwrap_or_else(|| format!("{}/output", matrix.game));
         let text = texts.entry(file).or_default();
+        if let Some(reason) = reasons.get(id) {
+            let _ = writeln!(text, "{REASON}{reason}");
+        }
         text.push_str(id);
         text.push('\n');
     }
@@ -115,15 +160,30 @@ pub(super) fn write(
 mod tests {
     use super::*;
 
-    fn ids(list: &[&str]) -> BTreeSet<String> {
-        list.iter().map(|id| (*id).to_owned()).collect()
+    #[test]
+    fn reports_new_failures_stale_entries_and_reasons() {
+        let failing: BTreeSet<String> = ["a", "b"].map(str::to_owned).into();
+        let entries = Entries::from([
+            ("b".to_owned(), Some("an upstream error".to_owned())),
+            ("c".to_owned(), None),
+        ]);
+        let report = compare(&failing, &entries);
+        assert_eq!(report.new_failures, ["a"]);
+        assert_eq!(report.stale, ["c"]);
+        assert_eq!((report.with_reason, report.without_reason), (1, 1));
     }
 
     #[test]
-    fn reports_new_failures_and_stale_entries() {
-        let diff = compare(&ids(&["a", "b"]), &ids(&["b", "c"]));
-        assert_eq!(diff.new_failures, ["a"]);
-        assert_eq!(diff.stale, ["c"]);
-        assert_eq!(compare(&ids(&["a"]), &ids(&["a"])), LedgerDiff::default());
+    fn a_reason_belongs_to_the_next_entry() {
+        let text = "poe1/mods/#% a\n# an upstream error\npoe1/mods/b\n";
+        assert_eq!(
+            parse(text),
+            Ok(vec![
+                ("poe1/mods/#% a", None),
+                ("poe1/mods/b", Some("an upstream error"))
+            ])
+        );
+        assert!(parse("# one\n# two\npoe1/mods/b\n").is_err());
+        assert!(parse("poe1/mods/b\n# one\n").is_err());
     }
 }

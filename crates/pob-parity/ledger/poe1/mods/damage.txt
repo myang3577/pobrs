@@ -1,1 +1,29 @@
+poe1/mods/#% increased Blade Flurry Damage
+poe1/mods/#% increased Double Strike Damage
+poe1/mods/#% increased Flicker Strike Damage
+poe1/mods/#% increased Frost Blades Damage
+poe1/mods/#% increased Glacial Hammer Damage
+poe1/mods/#% increased Holy Sweep Damage
+poe1/mods/#% increased Kinetic Blast Damage
+poe1/mods/#% increased Lightning Strike Damage
+poe1/mods/#% increased Molten Strike Damage
+poe1/mods/#% increased Power Siphon Damage
+poe1/mods/#% increased Reave Damage
+poe1/mods/#% increased Shield Crush Damage
+poe1/mods/#% increased Spectral Helix Damage
+poe1/mods/#% increased Spectral Shield Throw Damage
+poe1/mods/#% increased Spectral Throw Damage
+poe1/mods/#% increased Static Strike Damage
+poe1/mods/#% increased Tempest Shield Damage
+poe1/mods/#% increased Vigilant Strike Damage
+poe1/mods/#% increased Viper Strike Damage
+poe1/mods/#% increased Whirling Blades Damage
+poe1/mods/#% increased Wild Strike Damage
+poe1/mods/#% of Glacial Hammer Physical Damage gained as Extra Cold Damage
+poe1/mods/#% of Shield Crush and Spectral Shield Throw Physical Damage Converted to Lightning Damage
+poe1/mods/Cobra Lash and Venom Gyre have -#% of Physical Damage Converted to Chaos Damage
+poe1/mods/Cobra Lash deals #% increased Damage
+poe1/mods/Elemental Hit deals #% increased Damage
 poe1/mods/Hits have #% chance to ignore Enemy Physical Damage Reduction while you have Sacrificial Zeal
+poe1/mods/Pestilent Strike deals #% increased Damage
+poe1/mods/Venom Gyre deals #% increased Damage

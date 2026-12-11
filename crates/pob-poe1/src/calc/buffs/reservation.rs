@@ -2,13 +2,15 @@
 
 use std::collections::BTreeSet;
 
-use pob_core::mod_db::{EvalConfig, ModDB, ModStore, ModType};
+use pob_core::mod_db::{EvalConfig, ModDB, ModStore, ModType, ModValue};
 
+use super::decode_aura_entry;
 use super::gems::GemEffect;
 use super::gems::buff_effect::SkillBuffSetup;
 use crate::calc::modlib::{round, skill_data_flag, skill_data_num, support_cost_multiplier};
 use crate::calc::output::Poe1CalcOutput;
 use crate::calc::setup::Env;
+use crate::mod_parser::wrap_aura_mod;
 
 /// Reservation of one pool in percent and flat units, before it is applied to the pool.
 #[derive(Debug, Clone, Copy, Default)]
@@ -119,6 +121,10 @@ fn reservation(
         .then_some(gem.skill_mine_count)
         .flatten()
         .map(f64::from);
+    let stages = match gem.skill.name.as_str() {
+        "Blood Sacrament" => blood_sacrament_stages(gem, skill_db, cfg),
+        _ => 1.0,
+    };
     let uncancellable = skill_db.flag(&["HasUncancellableReservation"], cfg);
     let calc = |r: Reserved, forced: (Option<f64>, Option<f64>), pool: &str| {
         let mut flat = forced
@@ -127,10 +133,9 @@ fn reservation(
         let mut percent = forced.1.unwrap_or_else(|| {
             reserve_one(r.percent * 100.0, multiplier, skill_db, cfg, pool) / 100.0
         });
-        if let Some(mines) = mine_mult {
-            flat *= mines;
-            percent *= mines;
-        }
+        let scale = mine_mult.unwrap_or(1.0) * stages;
+        flat *= scale;
+        percent *= scale;
         Reserved {
             flat,
             percent,
@@ -141,6 +146,14 @@ fn reservation(
         calc(mana, mana_forced, "Mana"),
         calc(life, life_forced, "Life"),
     ]
+}
+
+/// Stages that Blood Sacrament reserves for.
+fn blood_sacrament_stages(gem: &GemEffect<'_>, skill_db: &dyn ModStore, cfg: &EvalConfig) -> f64 {
+    let sum = |name: &str| skill_db.sum(ModType::Base, &[name], cfg);
+    let limit = sum("Multiplier:BloodSacramentMaxStages");
+    let chosen = gem.skill_stage_count.map_or(limit, f64::from);
+    chosen.max(1.0 + sum("Multiplier:BloodSacramentMinimumStage"))
 }
 
 /// Reservation of the active skill of `setup`.
@@ -156,26 +169,27 @@ pub(super) fn skill_reservation(
     reservation(&setup.active, types, &setup.skill_db, cfg)
 }
 
-/// Sets the reservation that modifiers of the skill read (`ModStore:GetStat`): floored, capped
+/// Shares of mana and life in percent that a skill reserves (`ModStore:GetStat`): floored, capped
 /// at 100, and 0 for an empty pool.
-pub(super) fn set_reserved_stats(
-    skill_db: &mut ModDB<'_>,
-    reserved: [Reserved; 2],
-    max_pools: [f64; 2],
-) {
-    for (idx, stat) in ["ManaReservedPercent", "LifeReservedPercent"]
+pub(super) fn reserved_percents(reserved: [Reserved; 2], max_pools: [f64; 2]) -> [f64; 2] {
+    std::array::from_fn(|index| {
+        let (reserved, pool) = (reserved[index], max_pools[index]);
+        if pool <= 0.0 {
+            return 0.0;
+        }
+        let amount = reserved.flat + (pool * reserved.percent / 100.0).ceil();
+        (amount / pool * 100.0).floor().min(100.0)
+    })
+}
+
+/// Sets the reservation that modifiers of the skill read.
+pub(in crate::calc) fn set_reserved_stats(skill_db: &mut ModDB<'_>, percents: [f64; 2]) {
+    for (stat, percent) in ["ManaReservedPercent", "LifeReservedPercent"]
         .into_iter()
-        .enumerate()
+        .zip(percents)
     {
-        let pool = max_pools[idx];
-        let pct = if pool > 0.0 {
-            let amount = reserved[idx].flat + (pool * reserved[idx].percent / 100.0).ceil();
-            (amount / pool * 100.0).floor().min(100.0)
-        } else {
-            0.0
-        };
-        if pct > 0.0 {
-            skill_db.state.set_stat(stat, pct);
+        if percent > 0.0 {
+            skill_db.state.set_stat(stat, percent);
         }
     }
 }
@@ -244,20 +258,37 @@ fn low_pool_threshold(env: &Env<'_>, pool: &str, cfg: &EvalConfig) -> f64 {
     env.constants.misc.low_pool_threshold
 }
 
+/// Turns the reserved mana and life into auras (`GrantReserved<pool>AsAura`).
+pub(super) fn grant_reserved_auras(env: &mut Env<'_>, out: &Poe1CalcOutput) {
+    for pool in ["Mana", "Life"] {
+        let reserved = out.stat(&format!("{pool}Reserved"));
+        let name = format!("GrantReserved{pool}AsAura");
+        for value in env.db.list(&[name.as_str()], &EvalConfig::default()) {
+            let Some((mut aura, _, _)) = decode_aura_entry(&value) else {
+                continue;
+            };
+            let Some(share) = aura.value.as_number() else {
+                continue;
+            };
+            aura.value = ModValue::Number((share * reserved).floor());
+            env.db
+                .add_mod(wrap_aura_mod(aura, "ExtraAura", false, Vec::new()));
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     #[test]
     fn reserved_amount_rounds_up_before_its_percentage() {
-        let mut db = ModDB::default();
         let mana = Reserved {
             percent: 34.95,
             ..Reserved::default()
         };
         // 34.95% of 20 mana is 7 mana, which is 35%.
-        set_reserved_stats(&mut db, [mana, Reserved::default()], [20.0, 0.0]);
-        let reserved = db.state.stats.get("ManaReservedPercent");
-        assert!(reserved.is_some_and(|value| (value - 35.0).abs() < 1e-9));
+        let [percent, _] = reserved_percents([mana, Reserved::default()], [20.0, 0.0]);
+        assert!((percent - 35.0).abs() < 1e-9);
     }
 }

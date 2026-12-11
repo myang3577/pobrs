@@ -112,7 +112,10 @@ pub fn format_diff(report: &BuildParityReport) -> String {
             out,
             "{} | {ours} | {} | {status}",
             mismatch.key,
-            show(&mismatch.expected)
+            mismatch
+                .expected
+                .as_ref()
+                .map_or_else(|| "-".to_owned(), show)
         );
     }
     let _ = write!(
@@ -137,7 +140,7 @@ mod tests {
             } else {
                 MismatchKind::Missing
             },
-            expected: StatValue::Number(expected),
+            expected: Some(StatValue::Number(expected)),
             actual: actual.map(StatValue::Number),
         }
     }

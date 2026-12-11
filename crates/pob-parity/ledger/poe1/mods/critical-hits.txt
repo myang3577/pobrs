@@ -1,3 +1,4 @@
-poe1/mods/#% chance to Trigger Level # Summon Spectral Wolf on Critical Strike with this Weapon
-poe1/mods/Trigger Level # Summon Spectral Tiger on Critical Strike
-poe1/mods/Trigger Level # Summon Spectral Wolf on Critical Strike with Cleave or Reave
+poe1/mods/#% increased Double Strike Critical Strike Chance
+poe1/mods/#% increased Viper Strike Critical Strike Chance
+poe1/mods/+#% to Critical Strike Multiplier with Cold Skills
+poe1/mods/+#% to Off Hand Critical Strike Multiplier per # Maximum Energy Shield on Shield

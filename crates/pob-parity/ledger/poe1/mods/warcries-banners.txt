@@ -1,5 +1,0 @@
-poe1/mods/Grants Level # Enduring Cry
-poe1/mods/Grants Level # Intimidating Cry
-poe1/mods/Grants Level # Rallying Cry
-poe1/mods/Trigger Level # Intimidating Cry on Hit
-poe1/mods/Trigger Level # Intimidating Cry when you lose Cat's Stealth

@@ -149,6 +149,19 @@ pub(in crate::calc) fn flasks(doc: &BuildDocument) -> Vec<(&RawItem, &SlotAssign
         .collect()
 }
 
+/// Item type of the flask or tincture in `slot`.
+pub(in crate::calc) fn flask_type(
+    doc: &BuildDocument,
+    slot: &str,
+    options: &ItemBases,
+) -> Option<String> {
+    let (raw, _) = flasks(doc)
+        .into_iter()
+        .find(|(_, in_slot)| in_slot.name == slot)?;
+    let base = ParsedItem::from_raw_item(raw, options).base_name?;
+    Some(options.get(&base)?.item_type.clone())
+}
+
 /// Flasks and tree jewel slots are handled elsewhere.
 fn counts_slot(name: &str) -> bool {
     !(name.starts_with("Flask") || name.starts_with("Jewel "))

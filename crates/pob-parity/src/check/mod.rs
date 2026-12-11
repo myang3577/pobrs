@@ -1,0 +1,102 @@
+//! The check before a pull request: the parity corpus, and a ledger that only shrinks.
+
+mod branch;
+mod summary;
+
+use std::collections::BTreeSet;
+use std::path::PathBuf;
+use std::time::Instant;
+
+use pob_core::Game;
+
+use crate::cli::CliOutcome;
+use crate::matrix::{ledger_ids, list_entries};
+use crate::verify::{GameInputs, VerifyOptions, verify_loaded};
+use branch::{Branch, Pins};
+
+/// Directory of the ledger in the repository.
+const LEDGER: &str = "crates/pob-parity/ledger";
+
+/// Inputs of [`check`].
+#[derive(Debug, Clone)]
+pub struct CheckOptions {
+    /// Root of the `pobrs` checkout.
+    pub repository: PathBuf,
+    /// Root of the `pobrs-parity` checkout.
+    pub corpus: PathBuf,
+    /// Directory with the exported game data files.
+    pub data: PathBuf,
+}
+
+/// Verifies the corpus, and compares the ledger with `origin/main`.
+///
+/// # Errors
+///
+/// Returns a message if an input is missing or invalid, or if the game data is not from the pinned
+/// upstream commit.
+pub fn check(options: &CheckOptions) -> Result<CliOutcome, String> {
+    let start = Instant::now();
+    let branch = Branch::read(&options.repository)?;
+    let verify = VerifyOptions {
+        corpus: options.corpus.clone(),
+        data: options.data.clone(),
+        ledger: options.repository.join(LEDGER),
+    };
+    let mut entries = BTreeSet::new();
+    for game in [Game::Poe1, Game::Poe2] {
+        entries.extend(ledger_ids(&verify.ledger, game)?);
+    }
+    let added = branch.added(&entries);
+    let inputs = GameInputs::load_all(&verify)?;
+    for game in &inputs {
+        check_data(game, &branch.pins, options)?;
+    }
+    let report = verify_loaded(&inputs, &verify)?;
+    if !report.is_clean() || (!added.is_empty() && !branch.changes_pins()) {
+        let added = if branch.changes_pins() {
+            BTreeSet::new()
+        } else {
+            added
+        };
+        return Ok(CliOutcome {
+            text: summary::failure(&report, &added, options),
+            success: false,
+        });
+    }
+    let mut text = summary::success(&report, start.elapsed());
+    if !added.is_empty() {
+        text.push_str(&summary::new_entries(added.len()));
+        for game in &inputs {
+            let prefix = format!("{}/", game.bundle.game);
+            let ids: BTreeSet<String> = added
+                .iter()
+                .filter(|id| id.starts_with(&prefix))
+                .cloned()
+                .collect();
+            if !ids.is_empty() {
+                text.push_str(&list_entries(&game.matrix, &ids, &game.bundle));
+            }
+        }
+    }
+    Ok(CliOutcome {
+        text,
+        success: true,
+    })
+}
+
+/// Rejects data of another upstream commit. All its differences would look like engine errors.
+fn check_data(inputs: &GameInputs, pins: &Pins, options: &CheckOptions) -> Result<(), String> {
+    let game = inputs.bundle.game;
+    let pin = pins
+        .get(game.as_str())
+        .ok_or_else(|| format!("no pinned commit of {game}"))?;
+    let commit = &inputs.bundle.data.upstream_commit;
+    if commit == pin {
+        return Ok(());
+    }
+    Err(format!(
+        "the {game} data in {} is from upstream commit {commit}, but the pin is {pin}: run \
+         `task export:data`",
+        options.data.display()
+    ))
+}

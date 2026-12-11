@@ -62,7 +62,7 @@ pub(super) struct BaseBuild {
 
 /// All cases of one game.
 #[derive(Debug, Clone)]
-pub(super) struct Matrix {
+pub(crate) struct Matrix {
     pub(super) game: Game,
     pub(super) bases: BTreeMap<String, BaseBuild>,
     /// Cases in ID order.
@@ -103,7 +103,7 @@ impl Matrix {
     /// # Errors
     ///
     /// Returns a message for a missing or invalid file, and for a case without output or base.
-    pub(super) fn load(corpus: &Path, game: Game) -> Result<Self, String> {
+    pub(crate) fn load(corpus: &Path, game: Game) -> Result<Self, String> {
         let dir = corpus.join("matrix").join(game.as_str());
         let mut bases = BTreeMap::new();
         for path in crate::verify::list_builds(&dir.join("builds"))? {

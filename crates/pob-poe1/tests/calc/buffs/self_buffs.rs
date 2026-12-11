@@ -144,3 +144,34 @@ fn aura_conditioned_flask_recovery_applies_after_auras() -> TestResult {
     );
     Ok(())
 }
+
+#[test]
+fn a_line_adds_to_the_buff_of_a_skill() -> TestResult {
+    let mut bundle = buff_bundle()?;
+    for skill in bundle.skills.iter_mut().filter(|s| s.id == "RegularBuff") {
+        "Blood Rage".clone_into(&mut skill.name);
+    }
+    for gem in bundle.gems.iter_mut().filter(|g| g.name == "RegularBuff") {
+        "Blood Rage".clone_into(&mut gem.name);
+    }
+    let groups =
+        group(&["RegularBuff"]).replace("nameSpec=\"RegularBuff\"", "nameSpec=\"Blood Rage\"");
+    let evasion = |lines: &'static [&'static str]| -> Result<f64, Box<dyn std::error::Error>> {
+        let spec = Spec {
+            nodes: &[2],
+            groups: &groups,
+            ..Spec::default()
+        };
+        Ok(eval_bundle(
+            &spec,
+            &[START_NODE, Node(2, "Rage", "notable", lines)],
+            &bundle,
+        )?
+        .stat("Evasion"))
+    };
+    let raised = evasion(&["Blood Rage grants +10 to Evasion"])?;
+    assert!(raised > evasion(&[])?);
+    // The buff has 15 Evasion, like a buff of 5 with 10 from a passive.
+    assert_eq!(raised, evasion(&["+10 to Evasion"])?);
+    Ok(())
+}

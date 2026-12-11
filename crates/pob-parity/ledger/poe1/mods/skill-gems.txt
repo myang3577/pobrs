@@ -1,73 +1,10 @@
-poe1/mods/#% chance to Trigger Level # Animate Weapon on Kill
-poe1/mods/#% chance to Trigger Level # Blood Rage when you Kill an Enemy
-poe1/mods/#% chance to Trigger Level # Summon Volatile Anomaly on Kill
-poe1/mods/Blood Rage grants additional #% increased Attack Speed
-poe1/mods/Grants Level # Anger
-poe1/mods/Grants Level # Aspect of Arakaali
-poe1/mods/Grants Level # Aspect of Lunaris
-poe1/mods/Grants Level # Aspect of Solaris
-poe1/mods/Grants Level # Aspect of the Avian
-poe1/mods/Grants Level # Aspect of the Brine King
-poe1/mods/Grants Level # Aspect of the Cat
-poe1/mods/Grants Level # Aspect of the Crab
-poe1/mods/Grants Level # Aspect of the Spider
-poe1/mods/Grants Level # Barkskin
-poe1/mods/Grants Level # Blood Sacrament
-poe1/mods/Grants Level # Clarity
-poe1/mods/Grants Level # Conductivity
-poe1/mods/Grants Level # Despair
-poe1/mods/Grants Level # Determination
-poe1/mods/Grants Level # Discipline
-poe1/mods/Grants Level # Elemental Weakness
-poe1/mods/Grants Level # Envy
-poe1/mods/Grants Level # Flammability
-poe1/mods/Grants Level # Frostbite
-poe1/mods/Grants Level # Gluttony of Elements
-poe1/mods/Grants Level # Grace
-poe1/mods/Grants Level # Haste
-poe1/mods/Grants Level # Hatred
-poe1/mods/Grants Level # Hatred Skill
-poe1/mods/Grants Level # Icestorm
-poe1/mods/Grants Level # Malevolence
-poe1/mods/Grants Level # Manifest Dancing Dervishes
-poe1/mods/Grants Level # Precision
-poe1/mods/Grants Level # Pride
-poe1/mods/Grants Level # Purity of Elements
-poe1/mods/Grants Level # Purity of Fire
-poe1/mods/Grants Level # Purity of Ice
-poe1/mods/Grants Level # Purity of Lightning
-poe1/mods/Grants Level # Smite
-poe1/mods/Grants Level # Summon Bestial Rhoa
-poe1/mods/Grants Level # Summon Bestial Snake
-poe1/mods/Grants Level # Summon Bestial Ursa
-poe1/mods/Grants Level # Summon Spectral Tiger
-poe1/mods/Grants Level # Temporal Chains
-poe1/mods/Grants Level # Thirst for Blood
-poe1/mods/Grants Level # Vaal Impurity of Fire
-poe1/mods/Grants Level # Vaal Impurity of Ice
-poe1/mods/Grants Level # Vaal Impurity of Lightning
-poe1/mods/Grants Level # Vitality
-poe1/mods/Grants Level # Vulnerability
-poe1/mods/Grants Level # Witchhunter's Pyre
-poe1/mods/Grants Level # Wrath
-poe1/mods/Grants Level # Zealotry
-poe1/mods/Righteous Fire grants #% increased Spell Damage
-poe1/mods/Steelskin grants #% additional Physical Damage Reduction
-poe1/mods/Trigger Commandment of Spite when Hit
-poe1/mods/Trigger Decree of Spite when Hit
-poe1/mods/Trigger Edict of Spite when Hit
-poe1/mods/Trigger Level # Goreblossom after spending #% of your Maximum Life on Spells
-poe1/mods/Trigger Level # Raise Spiders on Kill
-poe1/mods/Trigger Level # Summon Phantasm Skill when you Consume a corpse
-poe1/mods/Trigger Level # Summon Spectral Wolf on Kill
-poe1/mods/Trigger Level # Summon Void Spawn every # seconds
-poe1/mods/Trigger Level # Void Gaze when you use a Skill
-poe1/mods/Trigger Word of Spite when Hit
-poe1/mods/Trigger level # Ceaseless Flesh once every second
-poe1/mods/Triggers Level # Cold Aegis when Equipped
-poe1/mods/Triggers Level # Elemental Aegis when Equipped
-poe1/mods/Triggers Level # Fire Aegis when Equipped
-poe1/mods/Triggers Level # Lightning Aegis when Equipped
-poe1/mods/Triggers Level # Manifest Dancing Dervishes on Rampage
-poe1/mods/Triggers Level # Physical Aegis when Equipped
-poe1/mods/Triggers Level # Summon Arbalists when Equipped
+poe1/mods/#% increased Sentinel of Dominance Duration
+poe1/mods/#% increased Static Strike Duration
+poe1/mods/#% increased Viper Strike Duration
+poe1/mods/+# to Level of all Cold Skill Gems
+poe1/mods/+# to Level of all Cold Spell Skill Gems
+poe1/mods/Dash has +# Cooldown Use
+poe1/mods/Dash has +# Cooldown Uses
+poe1/mods/Explosive Arrow has #% increased Duration
+poe1/mods/Explosive Arrow has #% reduced Duration
+poe1/mods/Pestilent Strike has #% increased Duration

@@ -7,15 +7,17 @@ use std::path::{Path, PathBuf};
 use pob_core::Game;
 use pob_parity::cli;
 use pob_parity::verify::{CorpusKind, FailureStage, VerifyOptions, render_markdown, verify_corpus};
-use serde_json::Value;
 
+mod check;
 #[path = "../common/mod.rs"]
 mod common;
 mod fixture;
+#[path = "../common/git.rs"]
+mod git;
 mod matrix;
 
 use common::TempDir;
-use fixture::{both_games_fixture, build_xml, write_json};
+use fixture::{both_games_fixture, build_xml, make_clean};
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
@@ -86,9 +88,7 @@ fn reports_missing_game_data() -> TestResult {
     let dir = TempDir::new("missing")?;
     let err = verify_corpus(&options(&dir.0, &dir.0));
     assert!(
-        err.is_err_and(
-            |message| message.contains("game-data-poe1") || message.contains("tree-poe1")
-        )
+        err.is_err_and(|message| message.contains("poe1") && message.contains("task export:data"))
     );
     Ok(())
 }
@@ -184,12 +184,6 @@ fn args(list: &[&str]) -> Vec<OsString> {
 #[test]
 fn cli_fails_on_mismatches_and_accepts_clean_builds() -> TestResult {
     let (_dir, corpus, data) = both_games_fixture("cli")?;
-    for game in [Game::Poe1, Game::Poe2] {
-        let root = corpus.join(game.as_str());
-        fs::remove_file(root.join("builds/b_broken.xml"))?;
-        fs::remove_file(root.join("builds/c_no_golden.xml"))?;
-        fs::remove_file(root.join("golden/b_broken.json"))?;
-    }
     let ledger = data.with_file_name("ledger");
     let [corpus_arg, data_arg, ledger_arg] = [&corpus, &data, &ledger].map(|p| p.to_string_lossy());
     let base = [
@@ -204,14 +198,7 @@ fn cli_fails_on_mismatches_and_accepts_clean_builds() -> TestResult {
     let outcome = cli::run(&args(&base))?;
     assert!(!outcome.success);
     assert!(outcome.text.contains("poe1-synthetic"));
-    for root in section_roots(&corpus) {
-        let path = root.join("golden/a_good.json");
-        let mut snapshot: Value = serde_json::from_str(&fs::read_to_string(&path)?)?;
-        let output = snapshot["output"].as_object_mut().ok_or("missing output")?;
-        output.remove("Mana");
-        output.remove("NotCalculatedYet");
-        write_json(&path, &snapshot)?;
-    }
+    make_clean(&corpus)?;
     assert!(cli::run(&args(&base))?.success);
     Ok(())
 }

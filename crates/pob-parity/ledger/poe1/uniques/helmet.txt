@@ -1,4 +1,2 @@
-poe1/uniques/Eber's Unification
-poe1/uniques/Farrul's Bite
-poe1/uniques/Heretic's Veil
-poe1/uniques/The Bringer of Rain
+poe1/uniques/Ezomyte Hold
+poe1/uniques/Ezomyte Peak

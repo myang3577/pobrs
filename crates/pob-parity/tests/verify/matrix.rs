@@ -184,6 +184,40 @@ fn write_ledger_records_the_failing_cases_by_topic() -> TestResult {
 }
 
 #[test]
+fn write_ledger_keeps_the_reasons() -> TestResult {
+    let fixture = Fixture::new("matrix-reason")?;
+    let (game, id) = (Game::Poe1, case_id(Game::Poe1));
+    write_case_golden(&fixture.corpus, game, &json!({"Str": 1.0}))?;
+    let entry = format!("# upstream reads the wrong slot\n{id}\n");
+    fixture.write_entry(game, &entry)?;
+    let report = fixture.verify(game)?;
+    assert!(report.is_clean());
+    let ledger = &report.ledger;
+    assert_eq!((ledger.with_reason, ledger.without_reason), (1, 0));
+    let count = write_ledger(&fixture.corpus, &fixture.ledger, &fixture.bundle(game)?)?;
+    assert_eq!(count, 1);
+    let text = ledger_text(&fixture.ledger, "poe1/mods/attributes.txt")?;
+    assert_eq!(text, entry);
+    Ok(())
+}
+
+#[test]
+fn fails_on_a_value_that_upstream_drops() -> TestResult {
+    let fixture = Fixture::new("matrix-dropped")?;
+    let (game, id) = (Game::Poe1, case_id(Game::Poe1));
+    write_case_golden(&fixture.corpus, game, &json!({"Str": null}))?;
+    let report = fixture.verify(game)?;
+    assert_eq!(report.ledger.new_failures, std::slice::from_ref(&id));
+    let diff = diff_build(&DiffOptions {
+        corpus: fixture.corpus.clone(),
+        data: fixture.data.clone(),
+        build_id: id,
+    })?;
+    assert!(diff.contains("Str | 30 | - | mismatch"), "{diff}");
+    Ok(())
+}
+
+#[test]
 fn reports_the_causes_and_the_keys_of_failing_cases() -> TestResult {
     let fixture = Fixture::new("matrix-gaps")?;
     let (game, id) = (Game::Poe1, case_id(Game::Poe1));
