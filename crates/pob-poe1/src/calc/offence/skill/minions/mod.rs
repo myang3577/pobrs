@@ -27,7 +27,7 @@ use crate::calc::output::Poe1CalcOutput;
 use crate::calc::setup::{Env, weapon_conditions};
 use crate::calc::weapon::WeaponData;
 pub(in crate::calc) use ally_life::add_ally_life;
-pub(in crate::calc) use casts::{MinionCast, spectre_mods, visit_casts};
+pub(in crate::calc) use casts::{MinionCast, spectre_mods, visit_skill_casts};
 use items::MinionItems;
 use kind::MinionKind;
 pub(super) use player_conversion::player_mods;

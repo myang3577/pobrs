@@ -119,3 +119,46 @@ fn a_nova_without_an_attack_of_the_player_has_no_trigger() -> TestResult {
     assert_close(rate, 0.0);
     Ok(())
 }
+
+#[test]
+fn a_minion_aura_is_merged_with_a_later_player_aura() -> TestResult {
+    let mut world = World::new()?;
+    world.skill(
+        "MinionHatred",
+        json!({
+            "name": "Hatred",
+            "skill_types": ["Aura", "Buff"],
+            "base_mods": [skill_data("enable", &json!(true)), effect("Armour", "BASE", 40.0, "Aura")],
+            "stat_sets": stat_sets(&[], effect("Damage", "INC", 50.0, "Aura"))
+        }),
+    );
+    world.skill(
+        "SummonAuraMinion",
+        json!({"skill_types": ["Spell", "Minion", "CreatesMinion"], "minion_list": ["AuraMinion"]}),
+    );
+    world.minion(
+        "AuraMinion",
+        json!({"skill_list": ["MinionStrike", "MinionHatred"]}),
+    );
+    world.skill(
+        "PlayerHatred",
+        json!({
+            "name": "Hatred",
+            "skill_types": ["Aura", "Buff"],
+            "stat_sets": stat_sets(&[], effect("Armour", "BASE", 60.0, "Aura"))
+        }),
+    );
+    let caster = gem("SummonAuraMinion", "");
+    let aura = gem("PlayerHatred", "");
+
+    let groups = group("SummonTestMinion", "", &format!("{caster}{aura}"));
+    let out = world.run(&groups)?;
+    assert_close(out.stat("Minion.TotalDPS"), 152.25);
+    assert_close(out.stat("Minion.Armour"), 160.0);
+
+    let groups = group("SummonTestMinion", "", &format!("{aura}{caster}"));
+    let out = world.run(&groups)?;
+    assert_close(out.stat("Minion.TotalDPS"), 101.5);
+    assert_close(out.stat("Minion.Armour"), 160.0);
+    Ok(())
+}

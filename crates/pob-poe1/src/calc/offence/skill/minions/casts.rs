@@ -6,11 +6,11 @@ use std::collections::BTreeSet;
 use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModType};
 use pob_data_gen::game_data::SkillDef;
 
-use super::super::MainSkill;
+use super::super::{MainSkill, build_active_skill};
 use super::Minion;
 use crate::calc::buffs::decode_aura_entry;
 use crate::calc::buffs::gems::minion_buffs::MinionBuff;
-use crate::calc::buffs::gems::{self, GlobalEffectMeta};
+use crate::calc::buffs::gems::{self, ActiveGem, GemGroup, GlobalEffectMeta};
 use crate::calc::buffs::stat_map::convert_static_mods;
 use crate::calc::modlib::skill_data_flag;
 use crate::calc::offence::skill_misc::enabled_skills_where;
@@ -95,7 +95,6 @@ impl MinionCast<'_> {
         MinionBuff {
             name: name.to_owned(),
             aura,
-            from_minion: true,
             unscalable: meta.unscalable,
             m: m.clone(),
             inc: store.sum(ModType::Inc, names, cfg),
@@ -167,17 +166,28 @@ fn summons(skill: &SkillDef) -> bool {
         || set.is_some_and(|set| set.base_flags.iter().any(|flag| flag == "spectre"))
 }
 
-/// Calls `visit` for each skill of the minions of the player that has effects.
-pub(in crate::calc) fn visit_casts(env: &Env<'_>, visit: &mut dyn FnMut(&MinionCast<'_>)) {
-    for (summon, _) in enabled_skills_where(env, summons) {
-        let casts = summon.minion_kind(env).is_some_and(|kind| {
-            let skills = kind.def.skill_list.iter();
-            let mut skills = skills.filter_map(|id| env.data.skill_by_id(id));
-            skills.any(|skill| can_cast(&summon, skill))
+/// Calls `visit` for the minion casts of one active skill.
+pub(in crate::calc) fn visit_skill_casts<'a>(
+    env: &Env<'a>,
+    group: &GemGroup<'a>,
+    active: &ActiveGem<'a>,
+    visit: &mut dyn FnMut(&MinionCast<'_>),
+) {
+    let skill = active.effect.skill;
+    if !summons(skill) {
+        return;
+    }
+    let summon = build_active_skill(env, group.spec, active.spec, skill, &group.supports);
+    let casts = summon.enabled
+        && summon.minion_kind(env).is_some_and(|kind| {
+            kind.def
+                .skill_list
+                .iter()
+                .filter_map(|id| env.data.skill_by_id(id))
+                .any(|skill| can_cast(&summon, skill))
         });
-        if casts && let Some(minion) = Minion::new(env, &env.db, &summon) {
-            visit_minion(&minion, visit);
-        }
+    if casts && let Some(minion) = Minion::new(env, &env.db, &summon) {
+        visit_minion(&minion, visit);
     }
 }
 

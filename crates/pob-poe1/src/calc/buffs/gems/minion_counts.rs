@@ -112,7 +112,7 @@ pub(in crate::calc) fn count_summoned_minions(
     let mut counts: BTreeMap<String, MinionCounts> = BTreeMap::new();
     let mut have_damageable = false;
     for group in groups {
-        for active in &group.actives {
+        for active in group.actives.iter().map(|active| &active.effect) {
             have_damageable |= count_active_minions(env, active, group, &mut counts, out);
         }
     }

@@ -1,7 +1,7 @@
 //! Modifiers and buffs that the player gives to its minions (`addMinionModifiers` in
 //! `CalcPerform.lua:1270-1276`, and the buffs of `CalcPerform.lua:2429-2588` and `3523-3535`).
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 
 use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModType, ModValue};
 
@@ -80,14 +80,7 @@ pub(super) fn apply_buffs(player: &Env<'_>, own: &[MinionBuff], db: &mut ModDB<'
     let aura_effect = effect_on_self(db, &MINION_AURA_EFFECT);
     let buff_effect = effect_on_self(db, &MINION_BUFF_EFFECT);
     let mut merged: BTreeMap<String, Vec<Mod>> = BTreeMap::new();
-    let mut from_player = BTreeSet::new();
     for buff in player.minion_buffs.iter().chain(own) {
-        // The aura of a minion does not replace the same aura of the player.
-        if !buff.from_minion {
-            from_player.insert(&buff.name);
-        } else if buff.aura && from_player.contains(&buff.name) {
-            continue;
-        }
         let mut m = buff.m.clone();
         if !buff.unscalable {
             let (inc, more) = if buff.aura { aura_effect } else { buff_effect };

@@ -41,7 +41,6 @@ impl BuffPass {
         self.minion_buffs.push(MinionBuff {
             name: name.to_owned(),
             aura: false,
-            from_minion: false,
             unscalable: false,
             m: m.clone(),
             inc: skill_db.sum(ModType::Inc, &["BuffEffect"], cfg),
@@ -80,7 +79,6 @@ impl BuffPass {
                 self.minion_buffs.push(MinionBuff {
                     name: name.to_owned(),
                     aura: false,
-                    from_minion: false,
                     unscalable: false,
                     m,
                     inc: skill_db.sum(ModType::Inc, &["BuffEffect"], cfg),

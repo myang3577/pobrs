@@ -6,9 +6,10 @@ use std::collections::BTreeSet;
 use pob_core::mod_db::{EvalConfig, Mod, ModStore, ModType};
 
 use super::{BuffPass, scale_buff_mod};
-use crate::calc::buffs::gems::GlobalEffectMeta;
+use crate::calc::buffs::gems::minion_buffs::MinionBuff;
+use crate::calc::buffs::gems::{ActiveGem, GemGroup, GlobalEffectMeta};
 use crate::calc::buffs::merge_mods;
-use crate::calc::offence::skill::minions::{MinionCast, spectre_mods, visit_casts};
+use crate::calc::offence::skill::minions::{MinionCast, spectre_mods, visit_skill_casts};
 use crate::calc::setup::Env;
 
 /// Effect multipliers of a buff on the player: those of the minion, and those of the player.
@@ -35,9 +36,20 @@ const BUFF: PlayerEffect = PlayerEffect {
     player: &["BuffEffectOnSelf"],
 };
 
-/// Adds the effects of the minions to `pass`.
-pub(super) fn add(env: &mut Env<'_>, pass: &mut BuffPass) {
-    visit_casts(env, &mut |cast| pass.add_minion_cast(env, cast));
+/// Adds the minion casts of an active skill at its position in the skill order.
+pub(super) fn add_skill<'a>(
+    env: &Env<'a>,
+    group: &GemGroup<'a>,
+    active: &ActiveGem<'a>,
+    pass: &mut BuffPass,
+) {
+    visit_skill_casts(env, group, active, &mut |cast| {
+        pass.add_minion_cast(env, cast);
+    });
+}
+
+/// Adds the innate modifiers of the player's spectres.
+pub(super) fn add_spectre_mods(env: &mut Env<'_>, pass: &mut BuffPass) {
     let spectres = spectre_mods(env);
     if spectres.has_beast {
         env.db.state.set_condition("HaveBeastSpectre", true);
@@ -57,6 +69,8 @@ impl BuffPass {
         let takes_auras = !env
             .db
             .flag(&["AlliesAurasCannotAffectSelf"], &EvalConfig::default());
+        // Check auras from earlier casts before adding any modifier of this cast.
+        let mut minion_buffs = Vec::new();
         for (name, m, meta) in cast.effects() {
             match meta.effect_type.as_str() {
                 "Buff" => {
@@ -65,15 +79,18 @@ impl BuffPass {
                         merge_mods(&mut self.merged, format!("Buff:{name}"), vec![m.clone()]);
                     }
                     if cast.affects_minions(m, meta) {
-                        self.minion_buffs.push(cast.minion_buff(name, m, meta));
+                        minion_buffs.push(cast.minion_buff(name, m, meta));
                     }
                 }
                 "Aura" if cast.shares_auras() => {
-                    let condition = format!("AffectedBy{}", name.replace(' ', ""));
-                    if takes_auras && !affected.contains(&condition) {
-                        self.add_player_buff(env, cast, (name, m, meta), &AURA);
-                    }
-                    self.minion_buffs.push(cast.minion_buff(name, m, meta));
+                    let player_takes_aura = takes_auras
+                        && !affected.contains(&format!("AffectedBy{}", name.replace(' ', "")));
+                    minion_buffs.extend(self.add_minion_aura(
+                        env,
+                        cast,
+                        (name, m, meta),
+                        player_takes_aura,
+                    ));
                 }
                 "Curse" => {
                     let store = (cast.skill_db as &dyn ModStore, cast.cfg);
@@ -87,6 +104,22 @@ impl BuffPass {
                 _ => {}
             }
         }
+        for buff in minion_buffs {
+            self.minion_buffs.push(buff);
+        }
+    }
+
+    fn add_minion_aura(
+        &mut self,
+        env: &Env<'_>,
+        cast: &MinionCast<'_>,
+        (name, m, meta): (&str, &Mod, &GlobalEffectMeta),
+        player_takes_aura: bool,
+    ) -> Option<MinionBuff> {
+        if player_takes_aura {
+            self.add_player_buff(env, cast, (name, m, meta), &AURA);
+        }
+        (!self.minion_buffs.has_aura(name)).then(|| cast.minion_buff(name, m, meta))
     }
 
     fn add_player_buff(
