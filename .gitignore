@@ -9,5 +9,9 @@
 /ui/playwright-report/
 /ui/test-results/
 
+# Local environment overrides
+.env
+.env.local
+
 # OS metadata
 .DS_Store
