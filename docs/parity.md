@@ -79,7 +79,7 @@ It fails in these conditions:
   branch that changes a commit in `docs/upstream-pins.toml` can add entries. The check lists them by
   cause.
 
-The check needs about 3 seconds. The `parity` Cargo profile keeps the build short after a change:
+The check needs about 5 seconds. The `parity` Cargo profile keeps the build short after a change:
 it is a release build that is incremental.
 
 ## Load and Save Check
@@ -214,7 +214,7 @@ The matrix does not catch these gaps:
   socketed gem for its support. An effect that only `pobrs` has is not found either.
 - A line that upstream does not parse and `pobrs` does.
 - Two changes that interact, other numbers of the same wording, and the variants of a unique that are
-  not its current variant.
+  not its current variant. The [variations](#variations) test some changes that interact.
 - A second gap behind the first one. A case has only one result, so a case on a skill that does not
   match fails for every line.
 - A value that `pobrs` has and upstream does not have, unless the base build has it upstream.
@@ -293,6 +293,25 @@ case stops upstream. Capture the matrix first, because a variation can have a ma
 
 Failing variations go in the same ledger as the matrix, in `<game>/variations/<kind>.txt`, with the
 same rules.
+
+### Variation Scores
+
+Each failing case is in the ledger. "Not compared" has the cases that change only nested values that
+the engine does not emit.
+
+| Game | Kind       | Cases |  Pass | Fail | Not compared |
+| ---- | ---------- | ----: | ----: | ---: | -----------: |
+| poe1 | `disabled` |     8 |     5 |    3 |            0 |
+| poe1 | `granted`  |   263 |   216 |   47 |            0 |
+| poe1 | `items`    |   832 |   709 |  104 |           19 |
+| poe1 | `skills`   |   648 |   557 |   88 |            3 |
+| poe1 | All        | 1,751 | 1,487 |  242 |           22 |
+| poe2 | `config`   |    30 |    19 |    7 |            4 |
+| poe2 | `disabled` |     7 |     0 |    7 |            0 |
+| poe2 | `granted`  |   231 |   186 |   45 |            0 |
+| poe2 | `items`    |   648 |   430 |  200 |           18 |
+| poe2 | `skills`   |   620 |   456 |  147 |           17 |
+| poe2 | All        | 1,536 | 1,091 |  406 |           39 |
 
 ## Minion Stats
 
