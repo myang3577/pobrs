@@ -113,11 +113,21 @@ pub fn compare_snapshot(
     golden: &GoldenSnapshot,
     actual: &BTreeMap<String, StatValue>,
 ) -> BuildParityReport {
+    compare_output(&golden.build_id, &golden.output, actual)
+}
+
+/// Compares actual calculated output against upstream values.
+#[must_use]
+pub fn compare_output(
+    build_id: &str,
+    golden: &BTreeMap<String, StatValue>,
+    actual: &BTreeMap<String, StatValue>,
+) -> BuildParityReport {
     let mut matched_keys = 0_usize;
     let mut covered_keys = 0_usize;
     let mut mismatches = Vec::new();
 
-    for (key, expected_val) in &golden.output {
+    for (key, expected_val) in golden {
         if let Some(actual_val) = actual.get(key) {
             covered_keys += 1;
             if let Some(kind) = compare_single_stat(expected_val, actual_val) {
@@ -141,8 +151,8 @@ pub fn compare_snapshot(
     }
 
     BuildParityReport {
-        build_id: golden.build_id.clone(),
-        total_keys: golden.output.len(),
+        build_id: build_id.to_owned(),
+        total_keys: golden.len(),
         matched_keys,
         covered_keys,
         mismatches,

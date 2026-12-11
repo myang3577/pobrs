@@ -2359,6 +2359,9 @@ dependencies = [
  "pob-core",
  "pob-data-gen",
  "pob-fixtures",
+ "pob-poe1",
+ "pob-poe2",
+ "ruzstd",
  "serde",
  "serde_json",
 ]

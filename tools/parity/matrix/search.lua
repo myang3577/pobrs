@@ -1,0 +1,311 @@
+-- Finds a placement for each case: a base build and the regions that the case replaces.
+--
+-- A case is `{ id, stages }`. Each stage is a list of placements `{ base, set, control, line }`:
+--   control  the regions of the same build without the tested change
+--   line     the tested modifier line, when the change is only a custom modifier
+-- A case takes a placement of the first stage in which the change has an effect upstream.
+local base_build = require("matrix.base_build")
+local evaluate = require("matrix.evaluate")
+local process = require("matrix.process")
+
+local search = {}
+
+--- Cases that the search holds in memory, and lines that one process screens.
+local CHUNK, SCREEN_LINES = 1000, 60
+
+--- Placements of a case that the search confirms after the screening of its lines.
+local MAX_CONFIRMED = 3
+
+local function placement_key(base, set)
+	local parts = { base }
+	local regions = {}
+	for region in pairs(set or {}) do
+		regions[#regions + 1] = region
+	end
+	table.sort(regions)
+	for _, region in ipairs(regions) do
+		parts[#parts + 1] = region .. "\1" .. set[region]
+	end
+	return table.concat(parts, "\2")
+end
+
+--- Counts the values that differ between two flat outputs or deltas: all, and those that are not in
+--- a nested table.
+local function count_effect(values, control)
+	local all, top = 0, 0
+	local function add(key)
+		all = all + 1
+		top = top + (key:find(".", 1, true) and 0 or 1)
+	end
+	for key, value in pairs(values) do
+		if control[key] ~= value then
+			add(key)
+		end
+	end
+	for key in pairs(control) do
+		if values[key] == nil then
+			add(key)
+		end
+	end
+	return all, top
+end
+
+local function parse_result(text)
+	local disabled, body = text:match("^(%d)\n(.*)$")
+	local result = { disabled = disabled == "1", delta = {} }
+	for key, value in body:gmatch("([^\t\n]+)\t([^\n]+)") do
+		result.delta[key] = value
+	end
+	return result
+end
+
+--- Orders candidates: a usable main skill, then compared values, then the number of changed values.
+--- Candidates are in placement order, and the first one wins a tie. `first` ignores the counts.
+local function better(a, b, first)
+	if not a or a.usable ~= b.usable then
+		return not a or b.usable
+	end
+	if first then
+		return false
+	elseif a.top ~= b.top then
+		return b.top > a.top
+	end
+	return b.all > a.all
+end
+
+--- Creates a search over loaded bases.
+function search.new(bases, jobs)
+	local self = { failures = {} }
+	local controls = {}
+
+	local function map(requests, work)
+		local results, failures = process.map(requests, jobs, work)
+		for index, request in ipairs(requests) do
+			if not results[index] then
+				self.failures[#self.failures + 1] = request.id .. " on " .. request.base .. ": " .. failures[index]
+			end
+		end
+		return results
+	end
+
+	--- Evaluates builds. Returns the delta of each one from its base.
+	local function run(requests)
+		local results = map(requests, function(request)
+			local base = bases[request.base]
+			local flat, disabled = evaluate.run(base_build.render(base, request.set))
+			return (disabled and "1\n" or "0\n") .. table.concat(evaluate.delta(flat, base.flat or {}), "\n")
+		end)
+		local parsed = {}
+		for index in ipairs(requests) do
+			parsed[index] = results[index] and parse_result(results[index])
+		end
+		return parsed
+	end
+
+	--- Evaluates the bases. Sets their flat output.
+	function self.load_bases()
+		local requests = {}
+		for _, name in ipairs(bases.names) do
+			requests[#requests + 1] = { id = "base", base = name, set = {} }
+		end
+		local results = run(requests)
+		for index, name in ipairs(bases.names) do
+			assert(results[index], self.failures[1])
+			assert(not results[index].disabled, "the main skill of base " .. name .. " is disabled")
+			bases[name].flat = results[index].delta
+		end
+	end
+
+	local function run_controls(placements)
+		local requests, keys = {}, {}
+		for _, placement in ipairs(placements) do
+			local key = placement_key(placement.base, placement.control)
+			if next(placement.control or {}) and not controls[key] then
+				controls[key] = { delta = {} }
+				requests[#requests + 1] = { id = placement.id .. " (control)", base = placement.base, set = placement.control }
+				keys[#keys + 1] = key
+			end
+		end
+		for index, result in pairs(run(requests)) do
+			controls[keys[index]] = result
+		end
+	end
+
+	--- Counts the effect of each placement. Sets `all`, `top`, `usable`, and `delta`.
+	local function measure(placements)
+		run_controls(placements)
+		local results = run(placements)
+		for index, placement in ipairs(placements) do
+			local result = results[index]
+			placement.all = 0
+			if result then
+				local control = next(placement.control or {}) and controls[placement_key(placement.base, placement.control)]
+				placement.delta = result.delta
+				placement.all, placement.top = count_effect(result.delta, control and control.delta or {})
+				placement.usable = placement.top > 0 and not result.disabled
+			end
+		end
+	end
+
+	--- Estimates the effect of placements that only add a modifier line.
+	local function screen(placements)
+		local groups, requests = {}, {}
+		for _, placement in ipairs(placements) do
+			local key = placement_key(placement.base, placement.control)
+			local group = groups[key]
+			if not group or #group.placements == SCREEN_LINES then
+				group = { id = placement.id, base = placement.base, set = placement.control or {}, placements = {} }
+				groups[key] = group
+				requests[#requests + 1] = group
+			end
+			table.insert(group.placements, placement)
+		end
+		local results = map(requests, function(request)
+			local lines, counts = { "" }, {}
+			for _, placement in ipairs(request.placements) do
+				lines[#lines + 1] = placement.line
+			end
+			local control
+			evaluate.screen(base_build.render(bases[request.base], request.set), lines, function(index, flat, disabled)
+				if index == 1 then
+					control = flat
+					return
+				end
+				local all, top = count_effect(flat, control)
+				counts[#counts + 1] = string.format("%d %d %d", all, top, (top > 0 and not disabled) and 1 or 0)
+			end)
+			return table.concat(counts, "\n")
+		end)
+		for index, request in ipairs(requests) do
+			local order = 0
+			for all, top, usable in (results[index] or ""):gmatch("(%d+) (%d+) (%d)") do
+				order = order + 1
+				local placement = request.placements[order]
+				placement.all, placement.top, placement.usable = tonumber(all), tonumber(top), usable == "1"
+			end
+		end
+	end
+
+	--- Returns the best placement of a case that is not in `rejected`.
+	local function select_best(case, placements, rejected)
+		local best
+		for _, placement in ipairs(placements) do
+			if (placement.all or 0) > 0 and not rejected[placement] and better(best, placement, case.first) then
+				best = placement
+			end
+		end
+		return best
+	end
+
+	--- Screens the modifier lines of the cases and confirms the best placement of each one.
+	local function run_lines(cases, stage, found)
+		local all = {}
+		for _, case in ipairs(cases) do
+			for _, placement in ipairs(case.stages[stage]) do
+				placement.id = case.id
+				all[#all + 1] = placement
+			end
+		end
+		screen(all)
+		local rejected, open = {}, cases
+		for _ = 1, MAX_CONFIRMED do
+			local chosen, owners = {}, {}
+			for _, case in ipairs(open) do
+				local best = select_best(case, case.stages[stage], rejected)
+				if best and not (found[case.id] and not best.usable) then
+					chosen[#chosen + 1] = best
+					owners[#owners + 1] = case
+				end
+			end
+			measure(chosen)
+			open = {}
+			for index, placement in ipairs(chosen) do
+				if placement.all > 0 then
+					found[owners[index].id] = placement
+				else
+					rejected[placement] = true
+					open[#open + 1] = owners[index]
+				end
+			end
+		end
+	end
+
+	--- Evaluates every placement of the cases and takes the best one of each.
+	local function run_builds(cases, stage, found)
+		local all = {}
+		for _, case in ipairs(cases) do
+			for _, placement in ipairs(case.stages[stage]) do
+				placement.id = case.id
+				all[#all + 1] = placement
+			end
+		end
+		measure(all)
+		for _, case in ipairs(cases) do
+			local best = select_best(case, case.stages[stage], {})
+			if best and (best.usable or not found[case.id]) then
+				found[case.id] = best
+			end
+		end
+	end
+
+	local function run_stage(cases, stage, found)
+		local lines, builds = {}, {}
+		for _, case in ipairs(cases) do
+			local first = case.stages[stage][1]
+			if first then
+				table.insert(first.line and lines or builds, case)
+			end
+		end
+		run_lines(lines, stage, found)
+		run_builds(builds, stage, found)
+	end
+
+	local function run_chunk(cases, found)
+		local open, stage = cases, 1
+		while #open > 0 do
+			run_stage(open, stage, found)
+			stage = stage + 1
+			local rest = {}
+			for _, case in ipairs(open) do
+				case.stages[stage - 1] = {}
+				if case.stages[stage] and not (found[case.id] and found[case.id].usable) then
+					rest[#rest + 1] = case
+				end
+			end
+			open = rest
+		end
+	end
+
+	--- Returns the found cases in input order, `{ id, base, set, line, delta }`, and the IDs of the
+	--- cases without an effect.
+	function self.run(cases)
+		local result, no_effect = {}, {}
+		for start = 1, #cases, CHUNK do
+			local chunk, found = {}, {}
+			for index = start, math.min(start + CHUNK - 1, #cases) do
+				chunk[#chunk + 1] = cases[index]
+			end
+			run_chunk(chunk, found)
+			for _, case in ipairs(chunk) do
+				local placement = found[case.id]
+				if placement then
+					result[#result + 1] = {
+						id = case.id,
+						line = case.line,
+						base = placement.base,
+						set = placement.set,
+						delta = placement.delta,
+					}
+				else
+					no_effect[#no_effect + 1] = case.id
+				end
+			end
+			io.stderr:write(string.format("[matrix] %d of %d cases\n", math.min(start + CHUNK - 1, #cases), #cases))
+		end
+		return result, no_effect
+	end
+
+	return self
+end
+
+return search

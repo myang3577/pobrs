@@ -2,6 +2,8 @@
 
 use std::fmt::Write as _;
 
+use crate::matrix::render_section;
+
 use super::report::{GameVerifyReport, VerifyReport, ratio};
 
 /// Renders the report as a concise Markdown scorecard.
@@ -11,6 +13,9 @@ pub fn render_markdown(report: &VerifyReport) -> String {
     out.push_str(&summary_table(report));
     for game in &report.games {
         out.push_str(&game_section(game));
+    }
+    for matrix in &report.matrix {
+        out.push_str(&render_section(matrix));
     }
     out
 }

@@ -8,6 +8,9 @@ publish.workspace = true
 pob-app.workspace = true
 pob-core.workspace = true
 pob-data-gen.workspace = true
+pob-poe1.workspace = true
+pob-poe2.workspace = true
+ruzstd.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 

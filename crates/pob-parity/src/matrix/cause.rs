@@ -1,0 +1,212 @@
+//! Why a case fails.
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use pob_app::GameBundle;
+use pob_core::Game;
+
+use super::case::{Matrix, MatrixCase};
+use super::evaluate::Outcome;
+
+/// Cause of a failing case.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+pub(super) enum Cause {
+    /// The engine does not parse these wordings.
+    NotParsed(Vec<String>),
+    /// The engine rejects the build.
+    Error(String),
+    /// The engine calculates these keys with a different result.
+    Differ(Vec<String>),
+}
+
+/// Replaces each number of a line with `#`, and a range such as `(10-20)` with one `#`.
+fn wording(line: &str) -> String {
+    let mut out = String::with_capacity(line.len());
+    let mut chars = line.chars().peekable();
+    while let Some(c) = chars.next() {
+        if !c.is_ascii_digit() {
+            out.push(c);
+            continue;
+        }
+        out.push('#');
+        let mut has_dot = false;
+        while let Some(&next) = chars.peek() {
+            if !next.is_ascii_digit() && (next != '.' || has_dot) {
+                break;
+            }
+            has_dot |= next == '.';
+            chars.next();
+        }
+    }
+    out.replace("(#-#)", "#")
+        .replace("(-#--#)", "-#")
+        .replace("(-#-#)", "#")
+}
+
+/// Text after the `{...}` tags of an item line, or `None` for a line of another variant.
+fn item_line<'a>(line: &'a str, variant: Option<&str>) -> Option<&'a str> {
+    let mut rest = line;
+    while let Some((tag, after)) = rest.strip_prefix('{').and_then(|r| r.split_once('}')) {
+        if let (Some(list), Some(variant)) = (tag.strip_prefix("variant:"), variant)
+            && !list.split(',').any(|entry| entry == variant)
+        {
+            return None;
+        }
+        rest = after;
+    }
+    Some(rest)
+}
+
+fn item_lines(text: &str) -> Vec<String> {
+    let variant = text
+        .lines()
+        .find_map(|line| line.strip_prefix("Selected Variant: "));
+    text.lines()
+        .filter_map(|line| item_line(line.trim(), variant))
+        .map(|line| {
+            line.replace("&lt;", "<")
+                .replace("&gt;", ">")
+                .replace("&amp;", "&")
+        })
+        .collect()
+}
+
+/// Stat lines of the nodes and mastery effects of a `<Spec>` element.
+fn tree_lines(text: &str, bundle: &GameBundle) -> Vec<String> {
+    let attribute = |name: &str| {
+        text.split_once(&format!(" {name}=\""))
+            .and_then(|(_, rest)| rest.split_once('"'))
+            .map_or("", |(value, _)| value)
+    };
+    let node_lines = attribute("nodes")
+        .split(',')
+        .filter_map(|id| bundle.tree.node(id.parse().ok()?))
+        .flat_map(|node| node.stats.iter());
+    let effect = attribute("masteryEffects")
+        .trim_end_matches('}')
+        .rsplit(',')
+        .next()
+        .and_then(|id| bundle.tree.mastery_effect_stats(id.parse().ok()?))
+        .unwrap_or_default();
+    node_lines
+        .chain(effect)
+        .flat_map(|stat| stat.lines())
+        .map(str::to_owned)
+        .collect()
+}
+
+fn is_parsed(game: Game, line: &str) -> bool {
+    match game {
+        Game::Poe1 => {
+            let parsed = pob_poe1::mod_parser::parse_cached(line);
+            parsed.is_complete() && !parsed.mods.is_empty()
+        }
+        Game::Poe2 => pob_poe2::mod_parser::parse_shared(line).is_complete(),
+    }
+}
+
+/// Finds the causes of failing cases.
+pub(super) struct Causes<'a> {
+    bundle: &'a GameBundle,
+    /// Wordings that upstream parses and the engine does not.
+    unparsed: BTreeSet<String>,
+}
+
+impl<'a> Causes<'a> {
+    /// Checks every line of the `mods` cases.
+    pub(super) fn new(matrix: &Matrix, bundle: &'a GameBundle) -> Self {
+        let unparsed = matrix
+            .cases
+            .iter()
+            .filter(|case| {
+                case.line
+                    .as_ref()
+                    .is_some_and(|line| !is_parsed(matrix.game, line))
+            })
+            .map(|case| case.name().to_owned())
+            .collect();
+        Self { bundle, unparsed }
+    }
+
+    fn unparsed_wordings(&self, case: &MatrixCase) -> Vec<String> {
+        if case.line.is_some() {
+            return self
+                .unparsed
+                .get(case.name())
+                .cloned()
+                .into_iter()
+                .collect();
+        }
+        let wordings: BTreeSet<String> = case
+            .set
+            .iter()
+            .flat_map(|(region, text)| match region.as_str() {
+                "Tree" => tree_lines(text, self.bundle),
+                _ if text.contains("<Item ") => item_lines(text),
+                _ => Vec::new(),
+            })
+            .map(|line| wording(&line))
+            .filter(|wording| self.unparsed.contains(wording))
+            .collect();
+        wordings.into_iter().collect()
+    }
+
+    /// Returns the cause of a case, or `None` for a case that does not fail.
+    pub(super) fn of(&self, case: &MatrixCase, outcome: &Outcome) -> Option<Cause> {
+        if !outcome.failed() {
+            return None;
+        }
+        let wordings = self.unparsed_wordings(case);
+        if !wordings.is_empty() {
+            return Some(Cause::NotParsed(wordings));
+        }
+        match outcome {
+            Outcome::Differ(mismatches) => Some(Cause::Differ(
+                mismatches.iter().map(|m| m.key.clone()).collect(),
+            )),
+            Outcome::Error(message) => Some(Cause::Error(message.clone())),
+            Outcome::Pass | Outcome::Uncompared => None,
+        }
+    }
+}
+
+/// Returns the IDs of the failing cases of each cause.
+pub(super) fn group(
+    matrix: &Matrix,
+    outcomes: &[Outcome],
+    bundle: &GameBundle,
+) -> BTreeMap<Cause, Vec<String>> {
+    let causes = Causes::new(matrix, bundle);
+    let mut groups: BTreeMap<Cause, Vec<String>> = BTreeMap::new();
+    for (case, outcome) in matrix.cases.iter().zip(outcomes) {
+        if let Some(cause) = causes.of(case, outcome) {
+            groups.entry(cause).or_default().push(case.id.clone());
+        }
+    }
+    groups
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn replaces_numbers_and_ranges() {
+        assert_eq!(
+            wording("+(10-20)% to Fire Resistance"),
+            "+#% to Fire Resistance"
+        );
+        assert_eq!(wording("Adds 1.5 to (2-3) Damage."), "Adds # to # Damage.");
+        assert_eq!(wording("(-10--5)% to X"), "-#% to X");
+    }
+
+    #[test]
+    fn keeps_item_lines_of_the_selected_variant() {
+        let text = "<Item id=\"1\">\nSelected Variant: 2\n{variant:1}Old\n\
+                    {variant:2,3}{range:0.5}New &lt;1&gt;\nCommon\n</Item>";
+        let lines = item_lines(text);
+        assert!(lines.contains(&"New <1>".to_owned()));
+        assert!(lines.contains(&"Common".to_owned()));
+        assert!(!lines.contains(&"Old".to_owned()));
+    }
+}

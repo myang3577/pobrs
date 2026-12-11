@@ -1,16 +1,21 @@
 //! Argument handling of the `pob-parity` binary.
 
-use std::ffi::OsString;
+use std::ffi::{OsStr, OsString};
+use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 
+use pob_app::GameBundle;
 use pob_core::Game;
 
 use crate::bench::{BenchOptions, run_bench};
+use crate::matrix::{list_gaps, write_ledger};
 use crate::synthetic;
 use crate::verify::{DiffOptions, VerifyOptions, diff_build, render_markdown, verify_corpus};
 
-const USAGE: &str = "usage: pob-parity verify --corpus <dir> --data <dir>\n\
-    pob-parity diff --corpus <dir> --data <dir> --build <path>\n\
+const USAGE: &str = "usage: pob-parity verify --corpus <dir> --data <dir> --ledger <dir>\n\
+    pob-parity diff --corpus <dir> --data <dir> --build <build path or case ID>\n\
+    pob-parity gaps --corpus <dir> --data <dir> --game <poe1|poe2>\n\
+    pob-parity write-ledger --corpus <dir> --data <dir> --ledger <dir>\n\
     pob-parity bench --corpus <dir> --data <dir> --game <poe1|poe2>\n\
     pob-parity generate-synthetic --out <dir>";
 
@@ -21,6 +26,18 @@ pub struct CliOutcome {
     pub text: String,
     /// `false` when the process must exit with a failure code.
     pub success: bool,
+}
+
+fn parse_game(value: &OsStr) -> Result<Game, String> {
+    match value.to_str() {
+        Some("poe1") => Ok(Game::Poe1),
+        Some("poe2") => Ok(Game::Poe2),
+        _ => Err("invalid --game: expected poe1 or poe2".to_owned()),
+    }
+}
+
+fn load_bundle(game: Game, data: &Path) -> Result<GameBundle, String> {
+    GameBundle::load_from_dir(game, data).map_err(|err| err.to_string())
 }
 
 /// Runs the command line.
@@ -34,9 +51,9 @@ pub fn run(args: &[OsString]) -> Result<CliOutcome, String> {
     };
     let command = command.to_string_lossy();
     let allowed: &[&str] = match &*command {
-        "verify" => &["--corpus", "--data"],
+        "verify" | "write-ledger" => &["--corpus", "--data", "--ledger"],
         "diff" => &["--corpus", "--data", "--build"],
-        "bench" => &["--corpus", "--data", "--game"],
+        "bench" | "gaps" => &["--corpus", "--data", "--game"],
         "generate-synthetic" => &["--out"],
         _ => return Err(USAGE.to_owned()),
     };
@@ -66,6 +83,7 @@ pub fn run(args: &[OsString]) -> Result<CliOutcome, String> {
             let report = verify_corpus(&VerifyOptions {
                 corpus: path("--corpus"),
                 data: path("--data"),
+                ledger: path("--ledger"),
             })?;
             (render_markdown(&report), report.is_clean())
         }
@@ -77,21 +95,27 @@ pub fn run(args: &[OsString]) -> Result<CliOutcome, String> {
             })?,
             true,
         ),
-        "bench" => {
-            let game = match values["--game"].to_str() {
-                Some("poe1") => Game::Poe1,
-                Some("poe2") => Game::Poe2,
-                _ => return Err("invalid --game: expected poe1 or poe2".to_owned()),
-            };
-            (
-                run_bench(&BenchOptions {
-                    corpus: path("--corpus"),
-                    data: path("--data"),
-                    game,
-                })?,
-                true,
-            )
+        "write-ledger" => {
+            let mut text = String::new();
+            for game in [Game::Poe1, Game::Poe2] {
+                let bundle = load_bundle(game, &path("--data"))?;
+                let count = write_ledger(&path("--corpus"), &path("--ledger"), &bundle)?;
+                let _ = writeln!(text, "{game}: {count} entries");
+            }
+            (text, true)
         }
+        "gaps" => {
+            let bundle = load_bundle(parse_game(values["--game"])?, &path("--data"))?;
+            (list_gaps(&path("--corpus"), &bundle)?, true)
+        }
+        "bench" => (
+            run_bench(&BenchOptions {
+                corpus: path("--corpus"),
+                data: path("--data"),
+                game: parse_game(values["--game"])?,
+            })?,
+            true,
+        ),
         "generate-synthetic" => {
             let out = Path::new(values["--out"]);
             let written = synthetic::write_all(out)?;

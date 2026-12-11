@@ -5,6 +5,8 @@ use std::collections::BTreeMap;
 use pob_core::Game;
 use serde::{Deserialize, Serialize};
 
+use crate::matrix::MatrixReport;
+
 /// Stats listed in the per-key accuracy table.
 pub(super) const CORE_KEYS: [&str; 22] = [
     "Str",
@@ -307,17 +309,21 @@ impl GameVerifyReport {
 pub struct VerifyReport {
     /// One report per game and corpus part: real builds first, then synthetic builds.
     pub games: Vec<GameVerifyReport>,
+    /// One effect matrix report per game.
+    pub matrix: Vec<MatrixReport>,
 }
 
 impl VerifyReport {
-    pub(super) const fn new(games: Vec<GameVerifyReport>) -> Self {
-        Self { games }
+    pub(super) const fn new(games: Vec<GameVerifyReport>, matrix: Vec<MatrixReport>) -> Self {
+        Self { games, matrix }
     }
 
-    /// Returns `true` when every build has a matching golden snapshot.
+    /// Returns `true` when every build has a matching golden snapshot and the ledger has exactly
+    /// the matrix cases that fail.
     #[must_use]
     pub fn is_clean(&self) -> bool {
         self.games.iter().all(GameVerifyReport::is_clean)
+            && self.matrix.iter().all(MatrixReport::is_clean)
     }
 
     /// Returns the mean coverage in percent over all builds of all games.
