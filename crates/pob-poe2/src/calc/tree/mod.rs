@@ -287,14 +287,24 @@ fn attribute_line(spec: &TreeSpec, node: u32, line: &str) -> AttributeLine {
 /// The regular notable or keystone that an `Allocates <name>` line allocates.
 fn allocated_node<'a>(tree: &'a PassiveTreeData, name: &str) -> Option<&'a TreeNode> {
     tree.nodes.iter().find(|n| {
-        n.name == name
+        n.name.eq_ignore_ascii_case(name.trim())
             && ((n.kind == NodeKind::Notable && n.ascendancy_name.is_none())
                 || n.kind == NodeKind::Keystone)
     })
 }
 
-/// Adds the notables and keystones that items allocate by name.
+/// Adds the notables and keystones granted by items or modifiers.
 pub(super) fn apply_allocates(env: &mut Env, tree: &PassiveTreeData) {
+    let entries = env.db.tabulate(
+        Some(ModType::List),
+        &["GrantedPassive"],
+        &EvalConfig::default(),
+    );
+    for entry in entries {
+        if let ModValue::Text(name) = entry.value {
+            env.allocates.push(name);
+        }
+    }
     for name in std::mem::take(&mut env.allocates) {
         let Some(node) = allocated_node(tree, &name) else {
             env.warnings
