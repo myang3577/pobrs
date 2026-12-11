@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 
-use pob_core::FullDpsSkillRow;
+use pob_core::{FullDpsSkillRow, SkillState};
 
 use serde::{Deserialize, Serialize};
 
@@ -35,6 +35,10 @@ pub struct CalcOutput {
     pub group_spirit_reservations: Vec<GroupSpiritReservation>,
     /// Contributions from skills included in Full DPS.
     pub full_dps_skills: Vec<FullDpsSkillRow>,
+    /// State of the main skill of the player.
+    pub skill: SkillState,
+    /// State of the skill of the minion of the main skill.
+    pub minion_skill: SkillState,
 }
 
 impl CalcOutput {

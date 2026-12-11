@@ -8,6 +8,7 @@ use flate2::Compression;
 use flate2::write::ZlibEncoder;
 use pob_core::Game;
 use pob_data_gen::constants::{GameConstants, Poe1Constants, Poe2Constants};
+use pob_data_gen::display::DisplayData;
 use pob_data_gen::game_data::TimelessLuts;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
@@ -99,6 +100,21 @@ pub fn poe2_constants_with(overrides: Value) -> Result<Poe2Constants, serde_json
     load_constants(Game::Poe2, overrides)
 }
 
+fn display_json(game: Game) -> Result<Value, serde_json::Error> {
+    let mut display: Value = serde_json::from_str(include_str!("display.json"))?;
+    merge(&mut display, json!({ "game": game }));
+    Ok(display)
+}
+
+/// Returns display lists of `game` with some rows of upstream.
+///
+/// # Errors
+///
+/// Returns an error when the fixture is invalid.
+pub fn display(game: Game) -> Result<DisplayData, serde_json::Error> {
+    serde_json::from_value(display_json(game)?)
+}
+
 /// Adds a table to the game data JSON `tables` for each table that it lacks: the Legion table with
 /// one passive, and the other tables empty.
 #[must_use]
@@ -131,6 +147,10 @@ pub fn write_data_files(game: Game, data_dir: &Path) -> io::Result<()> {
     fs::write(
         data_dir.join(format!("constants-{game}.json")),
         constants_json(game),
+    )?;
+    fs::write(
+        data_dir.join(format!("display-{game}.json")),
+        display_json(game)?.to_string(),
     )?;
     if game == Game::Poe1 {
         write_timeless_tables(data_dir)?;

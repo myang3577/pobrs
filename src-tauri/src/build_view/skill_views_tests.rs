@@ -258,11 +258,6 @@ fn skill_views_align_poe2_group_spirit_reservations_and_omit_for_poe1_or_unevalu
     assert_eq!(unevaluated.skills[0].spirit_reservation_active, None);
 
     let output = pob_app::UnifiedCalcOutput {
-        game: Game::Poe2,
-        stats: std::collections::BTreeMap::new(),
-        flags: std::collections::BTreeMap::new(),
-        strings: std::collections::BTreeMap::new(),
-        warnings: Vec::new(),
         group_spirit_reservations: Some(vec![
             pob_app::GroupSpiritReservation {
                 group_index: 0,
@@ -277,7 +272,7 @@ fn skill_views_align_poe2_group_spirit_reservations_and_omit_for_poe1_or_unevalu
                 active: false,
             },
         ]),
-        full_dps_skills: Vec::new(),
+        ..pob_app::UnifiedCalcOutput::empty(Game::Poe2)
     };
     let evaluated = build_view(
         &doc,

@@ -375,6 +375,7 @@ mod tests {
         Ok(GameBundle {
             constants: pob_fixtures::constants(game)?,
             data,
+            display: pob_fixtures::display(game)?,
             game,
             trees: BTreeMap::from([(tree.tree_version.clone(), tree.clone())]),
             tree,

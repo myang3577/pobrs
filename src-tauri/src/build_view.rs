@@ -297,18 +297,13 @@ mod tests {
             "<PathOfBuilding><Build level=\"1\" className=\"Marauder\"/></PathOfBuilding>",
         )?;
         let output = UnifiedCalcOutput {
-            game: Game::Poe1,
             stats: BTreeMap::from([
                 ("Life".to_owned(), 100.0),
                 ("ChaosDotEHP".to_owned(), f64::INFINITY),
                 ("Down".to_owned(), f64::NEG_INFINITY),
                 ("SelfStunChance".to_owned(), f64::NAN),
             ]),
-            flags: BTreeMap::new(),
-            strings: BTreeMap::new(),
-            warnings: Vec::new(),
-            group_spirit_reservations: None,
-            full_dps_skills: Vec::new(),
+            ..UnifiedCalcOutput::empty(Game::Poe1)
         };
         let view = build_view(
             &doc,

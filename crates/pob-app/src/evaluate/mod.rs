@@ -3,6 +3,7 @@
 mod allocation;
 #[cfg(test)]
 mod allocation_tests;
+mod display;
 #[cfg(test)]
 mod tree_version_tests;
 
@@ -11,16 +12,17 @@ use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::thread;
 
-use pob_core::Game;
 use pob_core::breakdown::{FullDpsSkillRow, StatBreakdown};
 use pob_core::build_xml::{BuildDocument, SkillGroup, TreeSpec};
 use pob_core::tree_annotations::PassiveTreeAnnotations;
+use pob_core::{Game, SkillState};
 use pob_data_gen::constants::GameConstants;
 use pob_data_gen::tree::PassiveTreeData;
 pub use pob_poe2::calc::GroupSpiritReservation;
 use serde::{Deserialize, Serialize};
 
 pub use allocation::{AllocationCounts, WeaponSetPointCounts, allocation_counts};
+pub use display::{SidebarRow, SidebarSection, SidebarView, sidebar_view};
 
 use crate::{AppError, GameBundle, group_active_skill_options};
 
@@ -43,6 +45,12 @@ pub struct UnifiedCalcOutput {
     /// Contributions of the skills included in Full DPS, with finite values only.
     #[serde(default)]
     pub full_dps_skills: Vec<FullDpsSkillRow>,
+    /// State of the main skill of the player.
+    #[serde(default)]
+    pub skill: SkillState,
+    /// State of the skill of the minion of the main skill.
+    #[serde(default)]
+    pub minion_skill: SkillState,
 }
 
 impl UnifiedCalcOutput {
@@ -70,18 +78,31 @@ impl UnifiedCalcOutput {
     }
 }
 
-#[cfg(test)]
 impl UnifiedCalcOutput {
-    /// `PoE` 1 output with only numeric stats.
-    pub(crate) fn poe1_stats<const N: usize>(stats: [(&str, f64); N]) -> Self {
+    /// Returns an output without stats.
+    #[must_use]
+    pub fn empty(game: Game) -> Self {
         Self {
-            game: Game::Poe1,
-            stats: stats.map(|(k, v)| (k.to_owned(), v)).into(),
+            game,
+            stats: BTreeMap::new(),
             flags: BTreeMap::new(),
             strings: BTreeMap::new(),
             warnings: Vec::new(),
             group_spirit_reservations: None,
             full_dps_skills: Vec::new(),
+            skill: SkillState::default(),
+            minion_skill: SkillState::default(),
+        }
+    }
+}
+
+#[cfg(test)]
+impl UnifiedCalcOutput {
+    /// `PoE` 1 output with only numeric stats.
+    pub(crate) fn poe1_stats<const N: usize>(stats: [(&str, f64); N]) -> Self {
+        Self {
+            stats: stats.map(|(k, v)| (k.to_owned(), v)).into(),
+            ..Self::empty(Game::Poe1)
         }
     }
 }
@@ -260,6 +281,8 @@ pub fn evaluate_build(
                 warnings: Vec::new(),
                 group_spirit_reservations: None,
                 full_dps_skills: finite_full_dps_rows(out.full_dps_skills),
+                skill: out.skill,
+                minion_skill: out.minion_skill,
             })
         }
         GameConstants::Poe2(constants) => {
@@ -272,6 +295,8 @@ pub fn evaluate_build(
                 warnings: result.warnings,
                 group_spirit_reservations: Some(result.output.group_spirit_reservations),
                 full_dps_skills: finite_full_dps_rows(result.output.full_dps_skills),
+                skill: result.output.skill,
+                minion_skill: result.output.minion_skill,
             })
         }
     }
