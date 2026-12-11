@@ -5,8 +5,8 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
 import type { Locator, Page } from "@playwright/test";
-import { expect, test } from "@playwright/test";
 import {
+  discardToNewBuild,
   expectHeader,
   makeDirtyViaBandit,
   openLoadedBuild,
@@ -15,6 +15,7 @@ import {
   saveBuildAs,
   submitImportText,
 } from "./support";
+import { expect, test } from "@playwright/test";
 
 async function openBuilds(page: Page): Promise<Locator> {
   await page.getByRole("button", { name: "Builds" }).click();
@@ -102,4 +103,19 @@ test("switches to a loadout of sets with the same title", async ({ page }) => {
   await expect(dialog.getByLabel("Item Set")).toHaveValue("2");
   await dialog.getByRole("button", { name: "Close" }).click();
   await expect(specs).toHaveValue("2");
+});
+
+test("shares an item with another build", async ({ page }) => {
+  await openLoadedBuild(page);
+  await openTab(page, "Items");
+  await page.getByLabel("Pool item text").fill("Rarity: RARE\nDoom Bite\nSteel Ring");
+  await page.getByRole("button", { name: "Add to pool" }).click();
+  await page.getByRole("button", { name: "Share Doom Bite — Steel Ring with all builds" }).click();
+  await discardToNewBuild(page);
+
+  const shared = page.getByRole("region", { name: "Shared items" });
+  await shared.getByRole("button", { name: "Add Doom Bite — Steel Ring to the build" }).click();
+  await expect(
+    page.getByRole("list", { name: "Pool items" }).getByText("Doom Bite — Steel Ring"),
+  ).toBeVisible();
 });
