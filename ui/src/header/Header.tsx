@@ -133,7 +133,6 @@ function Header({
           savedBuilds={savedBuilds}
           canSave={build !== undefined}
           activeBuildName={build?.active_build_name ?? null}
-          isDirty={build?.is_dirty ?? false}
           onGuardedLoad={onGuardedLoad}
           onClose={() => {
             setBuildsOpen(false);

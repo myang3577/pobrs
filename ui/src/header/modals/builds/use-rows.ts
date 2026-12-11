@@ -15,7 +15,6 @@ interface PendingAction {
 
 interface RowsContext {
   readonly savedBuilds: SavedBuilds;
-  readonly isDirty: boolean;
   readonly onGuardedLoad: (name: string) => void;
   readonly onClose: () => void;
 }
@@ -29,8 +28,8 @@ interface RowsState {
 
 /** The rows of the list and the action on one of them. */
 function useRows(
-  { savedBuilds, isDirty, onGuardedLoad, onClose }: RowsContext,
-  { attempt, change }: Pick<SavedList, "attempt" | "change">,
+  { savedBuilds, onGuardedLoad, onClose }: RowsContext,
+  { change }: Pick<SavedList, "change">,
   openFolder: (path: string) => void,
 ): RowsState {
   const [pending, setPending] = useState<PendingAction>();
@@ -42,13 +41,10 @@ function useRows(
       clearPending();
     }
   }
-  async function load(path: string): Promise<void> {
-    if (isDirty) {
-      onClose();
-      onGuardedLoad(path);
-    } else if (await attempt(async () => savedBuilds.load(path))) {
-      onClose();
-    }
+  /** The guard decides whether to ask: `is_dirty` does not cover a custom modifier draft. */
+  function load(path: string): void {
+    onClose();
+    onGuardedLoad(path);
   }
   const handlers: RowHandlers = {
     onAction: ({ kind, path }, action) => {
@@ -67,7 +63,7 @@ function useRows(
       if (kind === "folder") {
         openFolder(path);
       } else {
-        void load(path);
+        load(path);
       }
     },
     onRename: ({ kind, path }, to) => {

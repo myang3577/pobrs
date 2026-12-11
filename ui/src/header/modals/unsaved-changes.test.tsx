@@ -97,6 +97,26 @@ describe("dirty badge and unsaved-changes guard", () => {
     await screen.findByRole("button", { name: "PoE 2", pressed: true });
   });
 
+  it("asks before Load drops a custom modifier draft of a clean build", async () => {
+    const client = await renderApp();
+    await saveBuildWithNotes(client, "Alpha");
+    await saveBuildWithNotes(client, "Beta");
+    openTab("Config");
+    fireEvent.change(screen.getByLabelText("Custom modifier lines"), {
+      target: { value: "+5 to Strength" },
+    });
+    expect(screen.queryByText("Unsaved changes")).toBeNull();
+
+    const buildsDialog = await openBuilds();
+    fireEvent.click(await within(buildsDialog).findByRole("button", { name: "Load Alpha" }));
+    const question = await screen.findByRole("dialog", { name: "Save changes" });
+    fireEvent.click(within(question).getByRole("button", { name: "Cancel" }));
+    expect(screen.getByText("Beta", { selector: ".build-name" })).toBeInstanceOf(HTMLElement);
+    expect(screen.getByLabelText<HTMLTextAreaElement>("Custom modifier lines").value).toBe(
+      "+5 to Strength",
+    );
+  });
+
   it("saves a named build and then runs the held action", async () => {
     const client = await renderApp();
     await saveBuildWithNotes(client, "Alpha");

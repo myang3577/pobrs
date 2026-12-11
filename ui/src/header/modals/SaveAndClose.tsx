@@ -37,7 +37,6 @@ function SaveAndClose({ workbench, onGuardedLoad }: SaveAndCloseProps): JSX.Elem
       savedBuilds={workbench.savedBuilds}
       canSave={workbench.build !== undefined}
       activeBuildName={workbench.build?.active_build_name ?? null}
-      isDirty={workbench.build?.is_dirty ?? false}
       onGuardedLoad={onGuardedLoad}
       onSaved={() => {
         void workbench.closeApp();
