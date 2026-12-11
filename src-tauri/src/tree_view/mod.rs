@@ -1,17 +1,20 @@
 //! Compact passive tree graph for the UI canvas.
 
+mod node_choices;
 #[cfg(test)]
 mod tests;
 
 use std::collections::{HashMap, HashSet};
 use std::f64::consts::TAU;
 
-use pob_app::{expansion_socket_max_size, is_attribute_node, is_child_expansion_socket};
+use pob_app::{expansion_socket_max_size, is_child_expansion_socket};
 use pob_core::Game;
 use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeGroup, TreeNode};
 use serde::Serialize;
 use tauri::State;
 
+use self::node_choices::add_node_choices;
+pub(crate) use self::node_choices::{NodeChoice, TattooView};
 use crate::{DesktopState, run_blocking};
 
 /// Orbit radii in tree units, by orbit number. Upstream `constants.orbitRadii`.
@@ -73,14 +76,6 @@ pub struct MasteryEffectView {
     pub id: u32,
     /// Stat lines granted when this effect is active.
     pub stats: Vec<String>,
-}
-
-/// A choice that a passive node offers besides a mastery effect or a jewel.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "snake_case")]
-pub enum NodeChoice {
-    /// The attribute that the node gives (`PoE` 2).
-    Attribute,
 }
 
 /// A positioned passive node.
@@ -204,6 +199,9 @@ pub struct TreeGraphView {
     /// Positioned class and ascendancy backgrounds (`PoE` 2). Empty when absent.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub class_backgrounds: Vec<TreeClassBackgroundView>,
+    /// The different lists of tattoos and runegrafts that nodes accept (`PoE` 1).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub tattoo_groups: Vec<Vec<TattooView>>,
 }
 
 fn orbit_angle(slots: u32, index: u32) -> f64 {
@@ -359,7 +357,7 @@ pub(crate) fn tree_graph_view(tree: &PassiveTreeData) -> TreeGraphView {
                 unlock_constraint: node.unlock_constraint,
                 is_expansion_socket: tree.game == Game::Poe1
                     && expansion_socket_max_size(node.id).is_some(),
-                choice: is_attribute_node(node).then_some(NodeChoice::Attribute),
+                choice: None,
             })
         })
         .collect();
@@ -411,6 +409,7 @@ pub(crate) fn tree_graph_view(tree: &PassiveTreeData) -> TreeGraphView {
         arcs,
         group_backgrounds,
         class_backgrounds,
+        tattoo_groups: Vec::new(),
     }
 }
 
@@ -425,12 +424,15 @@ impl DesktopState {
                 doc.specs.get(index).or_else(|| doc.specs.first())
             })
             .and_then(|spec| spec.tree_version.as_deref());
-        let tree = state
-            .bundle(game)
-            .map(|bundle| bundle.tree_for_version(spec_version))
-            .transpose()
+        let Some(bundle) = state.bundle(game) else {
+            return Ok(None);
+        };
+        let tree = bundle
+            .tree_for_version(spec_version)
             .map_err(|err| err.to_string())?;
-        Ok(tree.map(tree_graph_view))
+        let mut graph = tree_graph_view(tree);
+        add_node_choices(&mut graph, tree, bundle);
+        Ok(Some(graph))
     }
 }
 

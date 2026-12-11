@@ -118,14 +118,15 @@ fn add_lines(db: &mut ModDB<'_>, stats: &[String], source: &str) {
 /// Parses the modifiers of one passive node (`node.modList`).
 fn node_mods(node: &TreeNode, replaced: Option<&NodeOverride>) -> Vec<Mod> {
     let source = format!("Tree:{}", node.name);
+    let name = replaced.map_or(Some(&node.name), |over| over.name.as_ref());
+    if node.kind == NodeKind::Keystone
+        && let Some(result) = name.and_then(|name| parse_keystone(name))
+    {
+        return result.with_source(&source).mods;
+    }
     if let Some(over) = replaced {
         // Tattoos replace the node text.
         return parse_stats_strings(&over.lines, &source);
-    }
-    if node.kind == NodeKind::Keystone
-        && let Some(result) = parse_keystone(&node.name)
-    {
-        return result.with_source(&source).mods;
     }
     if matches!(node.kind, NodeKind::ClassStart | NodeKind::AscendancyStart) {
         return Vec::new();

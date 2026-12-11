@@ -2,7 +2,7 @@ use pob_app::{GameBundle, PassiveAttribute};
 use pob_core::Game;
 use serde_json::json;
 
-use super::TreeChoice;
+use super::{TreeChoice, TreeChoicePreview};
 use crate::build_view::override_views::NodeOverrideView;
 use crate::tests::{test_bundle_internal, test_state};
 use crate::tree_view::NodeChoice;
@@ -72,5 +72,69 @@ fn the_view_shows_the_chosen_attribute_of_a_node() -> TestResult {
     assert_eq!(switched.session.path_attribute, PassiveAttribute::Dexterity);
 
     assert_eq!(state.toggle_passive_node(2, 0)?.node_overrides, []);
+    Ok(())
+}
+
+#[test]
+fn the_view_shows_the_tattoo_of_a_node() -> TestResult {
+    let state = test_state();
+    let mut bundle = test_bundle_internal(Game::Poe1)?;
+    let mut tree = serde_json::to_value(&bundle.tree)?;
+    for node in tree["nodes"].as_array_mut().ok_or("tree has no nodes")? {
+        if node["id"] == 2 {
+            node["name"] = json!("Strength");
+            node["kind"] = json!("normal");
+        }
+    }
+    bundle.tree = serde_json::from_value(tree)?;
+    bundle
+        .trees
+        .insert(bundle.tree.tree_version.clone(), bundle.tree.clone());
+    bundle.data.tattoos = serde_json::from_value(json!([{
+        "name": "Tattoo", "icon": "icon.png", "active_effect_image": "bg.png",
+        "stats": ["+20 to maximum Life"], "target_type": "Small Strength", "target_value": "",
+        "min_connected": 0, "legacy": true
+    }]))?;
+    state.lock()?.load_bundle(bundle);
+    state.import_build(
+        "<PathOfBuilding><Build level=\"5\" className=\"Marauder\"/><Tree activeSpec=\"1\">\
+         <Spec classId=\"1\" nodes=\"1,2\"/></Tree></PathOfBuilding>",
+    )?;
+    let graph = state.tree_viewport_data(Game::Poe1)?.ok_or("no tree")?;
+    let tattoos: Vec<_> = graph.tattoo_groups.iter().flatten().collect();
+    assert_eq!(tattoos.len(), 1);
+    assert_eq!(
+        (tattoos[0].name.as_str(), tattoos[0].legacy),
+        ("Tattoo", true)
+    );
+    let choices: Vec<_> = graph
+        .nodes
+        .iter()
+        .filter(|node| node.choice == Some(NodeChoice::Tattoo { group: 0 }))
+        .map(|node| node.id)
+        .collect();
+    assert_eq!(choices, [2]);
+
+    let preview = state.preview_tree_choice(&TreeChoicePreview::Tattoo {
+        node_id: 2,
+        name: "Tattoo".to_owned(),
+    })?;
+    assert!(preview.deltas.iter().any(|delta| delta.stat == "Life"));
+    let view = state.make_tree_choice(&TreeChoice::Tattoo {
+        node_id: 2,
+        name: Some("Tattoo".to_owned()),
+    })?;
+    assert_eq!(
+        view.node_overrides,
+        [NodeOverrideView {
+            node_id: 2,
+            name: "Tattoo".to_owned(),
+            icon: Some("icon.png".to_owned()),
+            active_effect_image: Some("bg.png".to_owned()),
+            stats: vec!["+20 to maximum Life".to_owned()],
+        }]
+    );
+    let cleared = state.make_tree_choice(&TreeChoice::RemoveAllTattoos)?;
+    assert_eq!(cleared.node_overrides, []);
     Ok(())
 }

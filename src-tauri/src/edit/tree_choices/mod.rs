@@ -29,14 +29,20 @@ pub(crate) enum TreeChoice {
         node_id: u32,
         attribute: PassiveAttribute,
     },
+    /// Tattoo or runegraft of a node (`PoE` 1). `None` removes it.
+    Tattoo { node_id: u32, name: Option<String> },
+    /// Removes every tattoo and runegraft (`PoE` 1).
+    RemoveAllTattoos,
 }
 
 /// A choice whose stat change the UI shows before the user makes it.
-#[derive(Debug, Clone, Copy, Deserialize)]
+#[derive(Debug, Clone, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub(crate) enum TreeChoicePreview {
     /// Effect of a mastery.
     Mastery { node_id: u32, effect_id: u32 },
+    /// Tattoo or runegraft of a node.
+    Tattoo { node_id: u32, name: String },
 }
 
 impl DesktopState {
@@ -53,17 +59,24 @@ impl DesktopState {
             TreeChoice::NodeAttribute { node_id, attribute } => {
                 state.set_node_attribute(node_id, attribute)
             }
+            TreeChoice::Tattoo { node_id, ref name } => {
+                state.set_node_tattoo(node_id, name.as_deref())
+            }
+            TreeChoice::RemoveAllTattoos => state.remove_all_tattoos(),
         })
     }
 
     pub(crate) fn preview_tree_choice(
         &self,
-        choice: TreeChoicePreview,
+        choice: &TreeChoicePreview,
     ) -> Result<NodeDiffPreview, String> {
         let state = self.lock()?;
-        match choice {
+        match *choice {
             TreeChoicePreview::Mastery { node_id, effect_id } => {
                 state.preview_mastery_effect(node_id, effect_id)
+            }
+            TreeChoicePreview::Tattoo { node_id, ref name } => {
+                state.preview_node_tattoo(node_id, name)
             }
         }
         .map_err(|err| err.to_string())
@@ -83,5 +96,5 @@ pub(crate) async fn preview_tree_choice(
     choice: TreeChoicePreview,
     state: State<'_, DesktopState>,
 ) -> Result<NodeDiffPreview, String> {
-    run_blocking(state, move |desktop| desktop.preview_tree_choice(choice)).await
+    run_blocking(state, move |desktop| desktop.preview_tree_choice(&choice)).await
 }

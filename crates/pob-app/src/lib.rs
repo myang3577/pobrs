@@ -56,11 +56,12 @@ pub use state::{
     TimelessMatchedNode, TimelessModFilter, TimelessModOption, TimelessSeedApplied,
     TimelessSeedMatch, TimelessSeedSearchRequest, TimelessSeedSearchResult,
     TimelessSeedSearchSnapshot, TimelessSocketOption, UniqueItemOption, UniqueRankEntry,
-    UniqueRankingResult, UniqueRankingSnapshot, VariantSlot, anoint_ranking_workers,
-    compatible_item_slots, gem_is_persistent_buff, gem_is_support, gem_part_count, gem_skill,
-    gem_spec_color, group_active_skill_options, group_active_skills, is_attribute_node,
-    is_jewel_text, item_controls_meta, item_craft_state, item_craft_state_with_data,
-    node_power_workers, rank_anoints, set_display_title, support_ranking_workers,
+    UniqueRankingResult, UniqueRankingSnapshot, VariantSlot, accepts_tattoos,
+    anoint_ranking_workers, compatible_item_slots, gem_is_persistent_buff, gem_is_support,
+    gem_part_count, gem_skill, gem_spec_color, group_active_skill_options, group_active_skills,
+    is_attribute_node, is_jewel_text, item_controls_meta, item_craft_state,
+    item_craft_state_with_data, node_power_workers, node_tattoos, rank_anoints, set_display_title,
+    support_ranking_workers,
 };
 
 #[cfg(test)]

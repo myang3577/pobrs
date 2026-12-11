@@ -2,9 +2,7 @@
 //! class-switch migration.
 
 mod anoint;
-mod attributes;
-#[cfg(test)]
-mod attributes_tests;
+mod choices;
 mod class_switch;
 mod cluster;
 mod node_power;
@@ -32,8 +30,8 @@ pub use anoint::{
     AnointRankEntry, AnointRankResult, AnointRankingBatch, AnointRankingSnapshot,
     anoint_ranking_workers, rank_anoints,
 };
-pub use attributes::{PassiveAttribute, is_attribute_node};
-use attributes::{choose_attribute, clear_attributes};
+pub use choices::{PassiveAttribute, accepts_tattoos, is_attribute_node, node_tattoos};
+use choices::{choose_attribute, clear_attributes};
 pub(crate) use class_switch::is_start_node;
 pub(super) use class_switch::{OldClassState, migrate_class_nodes};
 use class_switch::{

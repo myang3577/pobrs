@@ -56,7 +56,8 @@ pub(crate) use passive::is_start_node;
 pub use passive::{
     AnointRankEntry, AnointRankResult, AnointRankingBatch, AnointRankingSnapshot, NodePowerBatch,
     NodePowerEntry, NodePowerResult, NodePowerSnapshot, PassiveAttribute, PowerStat,
-    anoint_ranking_workers, is_attribute_node, node_power_workers, rank_anoints,
+    accepts_tattoos, anoint_ranking_workers, is_attribute_node, node_power_workers, node_tattoos,
+    rank_anoints,
 };
 use passive::{AnointRankingCache, NodePowerCache};
 pub use sets::{LoadoutSelection, SetKind, set_display_title};

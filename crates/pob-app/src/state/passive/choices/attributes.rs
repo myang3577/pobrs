@@ -4,7 +4,7 @@ use pob_core::build_xml::{AttributeOverride, TreeSpec};
 use pob_data_gen::tree::{PassiveTreeData, TreeNode};
 use serde::{Deserialize, Serialize};
 
-use super::super::edit::{active_spec_mut, not_found};
+use crate::state::edit::{active_spec_mut, not_found};
 use crate::{AppError, AppState};
 
 /// Text of the stat line of a `PoE` 2 node whose attribute the user chooses.
@@ -68,7 +68,7 @@ pub fn is_attribute_node(node: &TreeNode) -> bool {
 }
 
 /// Removes the attribute choices of `ids`, and the override lists that this makes empty.
-pub(super) fn clear_attributes(spec: &mut TreeSpec, ids: &[u32]) {
+pub(in crate::state::passive) fn clear_attributes(spec: &mut TreeSpec, ids: &[u32]) {
     for entry in &mut spec.attribute_overrides {
         for nodes in [
             &mut entry.str_nodes,
@@ -83,7 +83,7 @@ pub(super) fn clear_attributes(spec: &mut TreeSpec, ids: &[u32]) {
 }
 
 /// Makes the attribute nodes among `ids` give `attribute`.
-pub(super) fn choose_attribute(
+pub(in crate::state::passive) fn choose_attribute(
     spec: &mut TreeSpec,
     tree: Option<&PassiveTreeData>,
     ids: &[u32],

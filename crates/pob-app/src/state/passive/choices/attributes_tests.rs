@@ -2,8 +2,8 @@ use pob_core::Game;
 use pob_core::build_xml::{AttributeOverride, TreeSpec};
 use serde_json::json;
 
+use super::super::tests::{TestResult, test_bundle, test_class, test_node};
 use super::PassiveAttribute;
-use super::tests::{TestResult, test_bundle, test_class, test_node};
 use crate::evaluate::active_spec;
 use crate::{AppError, AppState, PowerStat};
 
