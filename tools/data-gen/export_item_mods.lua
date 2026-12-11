@@ -41,6 +41,8 @@ local RADIUS_NODE_PREFIXES = {
 	[2] = "Notable Passive Skills in Radius also grant ",
 }
 
+local RADIUS_SOURCES = { jewel = true, emotion = true, desecrated = true }
+
 local function sorted_string_keys(tbl, predicate)
 	local keys = {}
 	for key, value in pairs(tbl or {}) do
@@ -76,7 +78,7 @@ end
 -- Mirrors PoE 2 `Modules/Data.lua`: Time-Lost jewel radius mods store only the granted stat and
 -- rely on load-time prefixing by `nodeType`.
 local function jewel_radius_prefix(game, source, key, mod)
-	if game ~= "poe2" or (source ~= "jewel" and source ~= "emotion") or type(key) ~= "string" then
+	if game ~= "poe2" or not RADIUS_SOURCES[source] or type(key) ~= "string" then
 		return nil
 	end
 	if not key:find("JewelRadius", 1, true) and not key:find("AbyssModRadiusJewel", 1, true) then
@@ -124,6 +126,10 @@ local function encode_affix(game, source, key, id, mod, codec, array)
 	local allowed_types = sorted_string_keys(mod.types, is_true)
 	local weight_keys = mod.weightKey or {}
 	local weight_vals = mod.weightVal or {}
+	if affix_type == "corrupted" and source == "abyss_jewel" then
+		-- The other jewels and items have their own corruption implicits.
+		weight_keys = { "abyss_jewel" }
+	end
 	local keep_elevated = game == "poe1" and source == "explicit" and is_elevated_affix(mod) and #weight_keys > 0
 	-- A modifier without types and weights fits every item of its source.
 	local rollable = #weight_keys == 0 or has_positive_weight(weight_vals) or keep_elevated
@@ -158,7 +164,11 @@ local function export_affixes(game, src, codec, array, craft_sources)
 	for _, spec in ipairs(specs) do
 		local tbl = dofile(src .. "/Data/" .. spec.file)
 		if spec.keyed then
-			for _, key in ipairs(sorted_string_keys(tbl)) do
+			-- The corruption implicits of cluster jewels are those of the other jewels.
+			local keys = sorted_string_keys(tbl, function(mod)
+				return not (mod.type == "Corrupted" and spec.source == "cluster_jewel")
+			end)
+			for _, key in ipairs(keys) do
 				local id = seen_ids[key] and (spec.source .. ":" .. key) or key
 				local entry = encode_affix(game, spec.source, key, id, tbl[key], codec, array)
 				if entry then
