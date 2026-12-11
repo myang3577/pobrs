@@ -84,7 +84,7 @@ function Harness({
   });
   let overlayLabel = "none";
   if (state.overlay !== undefined) {
-    overlayLabel = `${state.overlay.addedNodes.size}/${state.overlay.removedNodes.size}`;
+    overlayLabel = `${state.overlay.addedNodes.size}/${state.overlay.removedNodes.size}/${state.overlay.movedNodes.size}`;
   }
   return (
     <div>
@@ -119,7 +119,7 @@ describe(SpecCompareControl, () => {
 
     expect(screen.getByLabelText("Spec compare summary").textContent).toBe("+2 / -3 nodes");
     expect(compare).toHaveBeenCalledWith(1, 2);
-    expect(screen.getByLabelText("Overlay state").textContent).toBe("2/3");
+    expect(screen.getByLabelText("Overlay state").textContent).toBe("2/3/0");
 
     rerender(<Harness activeSpec={2} sets={TWO_SPECS} compareTreeSpecs={compare} />);
     expect(screen.queryByLabelText("Spec compare summary")).toBeNull();
@@ -171,14 +171,14 @@ describe(SpecCompareControl, () => {
     );
     expect(compare).toHaveBeenCalledTimes(2);
     expect(screen.getByText("Comparing...")).toBeDefined();
-    expect(screen.getByLabelText("Overlay state").textContent).toBe("2/3");
+    expect(screen.getByLabelText("Overlay state").textContent).toBe("2/3/0");
 
     await act(async () => {
       refetch.resolve({ ...DIFF, added_nodes: [5] });
       await Promise.resolve();
     });
     expect(screen.queryByText("Comparing...")).toBeNull();
-    expect(screen.getByLabelText("Overlay state").textContent).toBe("1/3");
+    expect(screen.getByLabelText("Overlay state").textContent).toBe("1/3/0");
   });
 
   it("counts added nodes missing from the active tree and lists weapon-set changes", async () => {
@@ -186,7 +186,8 @@ describe(SpecCompareControl, () => {
       ...DIFF,
       weapon_set_diffs: [
         { added_nodes: [], removed_nodes: [], set_number: 1 },
-        { added_nodes: [8, 9], removed_nodes: [7], set_number: 2 },
+        // Node 5 is new and node 2 is gone, so only 7, 8, and 9 move between sets.
+        { added_nodes: [5, 8, 9], removed_nodes: [2, 7], set_number: 2 },
       ],
     });
     render(
@@ -202,7 +203,8 @@ describe(SpecCompareControl, () => {
     const summary = await screen.findByLabelText("Spec compare summary");
     expect(summary.textContent).toBe("+2 / -3 nodes (1 not on active tree)");
     expect(screen.getByLabelText("Weapon set compare summary").textContent).toBe(
-      "Weapon set 2: +2 / -1",
+      "Weapon set 2: +3 / -2",
     );
+    expect(screen.getByLabelText("Overlay state").textContent).toBe("2/3/3");
   });
 });

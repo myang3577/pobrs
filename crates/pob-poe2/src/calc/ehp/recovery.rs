@@ -152,15 +152,14 @@ fn regeneration(env: &Env, out: &mut CalcOutput, resource: &str, zealot_es_overf
     out.set(&format!("{resource}RegenPercent"), percent);
 }
 
-/// Energy shield recharge, or life recharge when life takes its place.
+/// Energy shield recharge and life recharge.
 fn recharge(env: &Env, out: &mut CalcOutput) {
     let c = cfg();
     let to_life = env.db.flag(&["EnergyShieldRechargeAppliesToLife"], &c)
         && !env.db.flag(&["CannotRecoverLifeOutsideLeech"], &c);
-    let to_energy_shield = !(to_life
-        || env
-            .db
-            .flag(&["NoEnergyShieldRecharge", "CannotGainEnergyShield"], &c));
+    let to_energy_shield = !env
+        .db
+        .flag(&["NoEnergyShieldRecharge", "CannotGainEnergyShield"], &c);
     // Upstream leaves the life flag unset (`nil`) when it is false.
     if to_life {
         out.set_flag("EnergyShieldRechargeAppliesToLife", true);
@@ -181,7 +180,8 @@ fn recharge(env: &Env, out: &mut CalcOutput) {
             "LifeRecharge",
             round_to(number(out, "Life") * per_second * rate, 1),
         );
-    } else {
+    }
+    if to_energy_shield {
         let rate = number(out, "EnergyShieldRecoveryRateMod");
         out.set(
             "EnergyShieldRecharge",

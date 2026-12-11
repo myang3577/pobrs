@@ -38,6 +38,11 @@ const STAT_OPTIONS: readonly { readonly value: PowerSelection; readonly label: s
   { label: "Life", value: "life" },
   { label: "ES", value: "es" },
   { label: "EHP", value: "ehp" },
+  { label: "Physical Max Hit", value: "physical_max_hit" },
+  { label: "Lightning Max Hit", value: "lightning_max_hit" },
+  { label: "Cold Max Hit", value: "cold_max_hit" },
+  { label: "Fire Max Hit", value: "fire_max_hit" },
+  { label: "Chaos Max Hit", value: "chaos_max_hit" },
 ];
 
 const SINGLE_LEGEND = [

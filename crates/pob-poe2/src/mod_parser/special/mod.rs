@@ -1,5 +1,6 @@
 //! Lines with fixed wording that name their own mods (`specialModList` upstream).
 
+mod ailment_and_life;
 mod extra;
 mod minion;
 
@@ -238,6 +239,17 @@ static SPECIALS: &[(&str, Special)] = &[
     (
         "energy shield does not recharge",
         Special::Flags(&["NoEnergyShieldRecharge"]),
+    ),
+    (
+        "life recharges instead of energy shield",
+        Special::Flags(&[
+            "EnergyShieldRechargeAppliesToLife",
+            "NoEnergyShieldRecharge",
+        ]),
+    ),
+    (
+        "life recharges",
+        Special::Flags(&["EnergyShieldRechargeAppliesToLife"]),
     ),
     (
         "cannot have energy shield",

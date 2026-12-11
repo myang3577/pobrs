@@ -22,7 +22,8 @@ interface MockAnointCandidate {
   readonly name: string;
   readonly stats: readonly string[];
   readonly recipe: readonly string[];
-  readonly deltas: Readonly<Record<PowerStat, number>>;
+  /** Changes by stat. A missing stat does not change. */
+  readonly deltas: Partial<Readonly<Record<PowerStat, number>>>;
 }
 
 const MOCK_ANOINTS: Readonly<Record<Game, readonly MockAnointCandidate[]>> = {
@@ -117,7 +118,7 @@ function mockRankAnoints(build: BuildView, input: RankAnointsInput): AnointRankR
   const entries: AnointRankEntry[] = MOCK_ANOINTS[build.game]
     .filter((candidate) => matchesAnointQuery(candidate, needle))
     .map((candidate) => {
-      const delta = candidate.deltas[input.stat] + 0;
+      const delta = (candidate.deltas[input.stat] ?? 0) + 0;
       return {
         delta,
         name: candidate.name,

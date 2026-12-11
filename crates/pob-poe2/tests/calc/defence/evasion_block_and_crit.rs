@@ -499,7 +499,13 @@ fn evasion_flags_blind_speed_guard_ci_full_life_and_recharge() -> Result<(), Str
     let ci_cfg = r#"<Input name="enemyIsBoss" string="None"/><Input name="enemyFireResist" number="0"/><Input name="customMods" string="Maximum Life becomes 1, immune to Chaos damage&#10;100% increased Damage while on Full Life"/>"#;
     let ci_skills = [
         fire100("FullLifeSpell"),
-        fb("LifeReach", &["EnergyShieldRechargeAppliesToLife"]),
+        fb(
+            "LifeReach",
+            &[
+                "EnergyShieldRechargeAppliesToLife",
+                "NoEnergyShieldRecharge",
+            ],
+        ),
     ];
     let ci_recharge = run(&ci_skills, &ci_gems, ci_cfg)?;
     assert_eq!(ci_recharge.number("AverageHit"), Some(200.0));

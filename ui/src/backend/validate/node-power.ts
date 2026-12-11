@@ -20,12 +20,17 @@ import {
 } from "./primitives";
 
 const POWER_STATS: ReadonlySet<string> = new Set<PowerStat>([
+  "chaos_max_hit",
+  "cold_max_hit",
   "combined_dps",
   "dps",
   "ehp",
   "es",
+  "fire_max_hit",
   "full_dps",
   "life",
+  "lightning_max_hit",
+  "physical_max_hit",
 ]);
 
 function isPowerStat(value: unknown): value is PowerStat {

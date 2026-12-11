@@ -425,6 +425,10 @@ pub(super) static NAMES: &[(&str, NameEntry)] = &[
         },
     ),
     ("cooldown recovery rate", n(&["CooldownRecovery"])),
+    (
+        "slowing potency of debuffs on you",
+        n(&["SlowEffectOnSelf"]),
+    ),
     ("light radius", n(&["LightRadius"])),
     ("electrocute buildup", n(&["EnemyElectrocuteBuildup"])),
     ("stun buildup", n(&["EnemyHeavyStunBuildup"])),

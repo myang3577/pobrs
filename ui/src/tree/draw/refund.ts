@@ -10,10 +10,12 @@ import type { TreeGraphView, TreeNodeKind, TreeNodeView } from "../../backend/ty
 import { edgesTouching } from "./edges/edge-index";
 import { isCrossAscendancyEdge } from "./edges/edge-cull";
 
-/** Pre-indexed sets of added and removed node IDs drawn on the passive tree canvas. */
+/** Pre-indexed sets of added, removed, and moved node IDs drawn on the passive tree canvas. */
 interface SpecCompareOverlay {
   readonly addedNodes: ReadonlySet<number>;
   readonly removedNodes: ReadonlySet<number>;
+  /** Nodes that both specs allocate, in different weapon sets. */
+  readonly movedNodes: ReadonlySet<number>;
 }
 
 const REFUND_COLOR = "#ff4d4f";
@@ -24,6 +26,7 @@ const MIN_DRAW_RADIUS = 1.5;
 
 const COMPARE_COLORS = {
   added: "#3fd07a",
+  moved: "#4f8dff",
   removed: "#f97316",
 } as const;
 const COMPARE_RING_GAP = 6;
@@ -31,6 +34,7 @@ const COMPARE_MIN_RADIUS = 8;
 const COMPARE_RING_WIDTH = 2.5;
 const COMPARE_ADDED_DASH: readonly number[] = [5, 3];
 const COMPARE_REMOVED_DASH: readonly number[] = [];
+const COMPARE_MOVED_DASH: readonly number[] = [2, 3];
 
 interface RefundDrawState {
   /** Ring radii by node kind, in tree units. `NODE_RADIUS` when absent; larger for sprites. */
@@ -202,6 +206,11 @@ function drawSpecCompare(
     color: COMPARE_COLORS.removed,
     dash: COMPARE_REMOVED_DASH,
     ids: specCompare.removedNodes,
+  });
+  drawCompareGroup(ctx, state, {
+    color: COMPARE_COLORS.moved,
+    dash: COMPARE_MOVED_DASH,
+    ids: specCompare.movedNodes,
   });
 }
 

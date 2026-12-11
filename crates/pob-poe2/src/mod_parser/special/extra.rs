@@ -479,6 +479,7 @@ pub(super) fn parse_real_build_line(lower: &str) -> Option<ParseResult> {
         .or_else(|| parse_you_and_allies_presence(lower))
         .or_else(|| parse_str_req_armour(lower))
         .or_else(|| parse_cooldown_not_consume(lower))
+        .or_else(|| super::ailment_and_life::parse_line(lower))
         .or_else(|| super::minion::parse_minion_line(lower))
         .or_else(|| super::super::wordings::parse_wording(lower))
         .or_else(|| super::super::cost::parse_cost_wording(lower))

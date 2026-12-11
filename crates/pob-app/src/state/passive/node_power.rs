@@ -124,7 +124,7 @@ fn anchors(graph: &PowerGraph<'_>, spec: &TreeSpec, weapon_set: u32) -> Vec<u32>
 ///
 /// In weapon-set mode, new travel nodes join the weapon set. Main-only nodes (keystones and jewel
 /// sockets) must connect to the main tree through main nodes, so a frontier that left the main
-/// tree cannot cross them.
+/// tree cannot step onto them.
 fn step_on_main(graph: &PowerGraph<'_>, weapon_set: u32, on_main: bool, next: u32) -> Option<bool> {
     if weapon_set == 0 {
         return Some(true);
@@ -133,6 +133,13 @@ fn step_on_main(graph: &PowerGraph<'_>, weapon_set: u32, on_main: bool, next: u3
         return on_main.then_some(true);
     }
     Some(false)
+}
+
+/// Whether a path of `depth` points that ends at `current` can continue. In weapon-set mode, a
+/// path cannot cross an unallocated main-only node.
+fn can_extend(graph: &PowerGraph<'_>, weapon_set: u32, current: u32, depth: usize) -> bool {
+    let crosses_main_only = weapon_set > 0 && depth > 0 && stays_main(Some(graph.tree), current);
+    depth < MAX_POWER_PATH_POINTS && !crosses_main_only
 }
 
 /// Shortest allocation paths to the nearest unallocated notables and keystones. Each path ends
@@ -149,7 +156,7 @@ fn candidate_paths(graph: &PowerGraph<'_>, spec: &TreeSpec, weapon_set: u32) -> 
     }
     let mut candidates = Vec::new();
     while let Some((current, on_main, depth)) = queue.pop_front() {
-        if depth == MAX_POWER_PATH_POINTS {
+        if !can_extend(graph, weapon_set, current, depth) {
             continue;
         }
         for next in neighbors_with_clusters(graph.tree, graph.subgraphs, current) {

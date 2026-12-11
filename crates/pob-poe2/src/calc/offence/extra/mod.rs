@@ -89,6 +89,7 @@ pub(super) fn record(inp: &ExtraOffenceInput<'_>, out: &mut CalcOutput) {
     projectiles::record_projectile_and_chaining(inp, out);
     projectiles::record_movement_while_using(inp, out);
     buildup::record_buildups(inp, out);
+    ailment_chances::record_freeze_duration(inp, out);
     if !inp.is_attack {
         spell_hit::record_spell_hit_scaling(inp, out);
         ailment_chances::record_spell_ailments_and_stun(inp, out);

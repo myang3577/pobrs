@@ -250,3 +250,37 @@ fn eternal_life_warning_checks_non_main_skills_and_skips_blasphemy() -> Result<(
     );
     Ok(())
 }
+
+/// `ModFlag.Spell`.
+const SPELL: u64 = 2;
+
+#[test]
+fn extra_damage_buff_with_a_mana_cost_threshold_needs_a_mana_cost() -> Result<(), String> {
+    let buff = json!([{
+        "name": "DamageGainAsLightning", "mod_type": "BASE", "value": 50.0,
+        "flags": SPELL, "keyword_flags": 0, "tags": [
+            { "type": "GlobalEffect", "effectType": "Buff" },
+            { "type": "StatThreshold", "stat": "ManaCost", "threshold": 1 }
+        ]
+    }]);
+    let (tree, constants) = tree_and_constants(&[("tempest", buff)])?;
+    let tempest = stat_buff_skill("Tempest", "tempest", &constants.skill_stat_map["tempest"]);
+    let empty = json!([]);
+    let lightning = |cost: f64| -> Result<f64, String> {
+        let mut spell = fire_spell("Spell", 100.0, 100.0);
+        spell["levels"][0]["cost"] = json!({ "Mana": cost });
+        let gems = format!("{}{}", gem_slot("Spell", false), gem_slot("Tempest", true));
+        let out = eval_fixture(
+            &tree,
+            &constants,
+            (&empty, &empty, &json!([spell, tempest])),
+            "",
+            &gems,
+            r#"<Input name="enemyIsBoss" string="None"/>"#,
+        )?;
+        num(&out, "LightningStoredHitAvg")
+    };
+    assert_eq!(lightning(0.0)?, 0.0);
+    assert_eq!(lightning(20.0)?, 50.0);
+    Ok(())
+}

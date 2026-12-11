@@ -348,6 +348,17 @@ impl HitPass {
             average: self.stored_crit_avg[index] * mult,
         }
     }
+
+    /// Enemy damage multiplier per type (`<Type>EffMult`). It is `1` for a type without damage.
+    pub(super) fn effective_mult(&self) -> [f64; 5] {
+        std::array::from_fn(|index| {
+            if self.stored_hit_min[index] == 0.0 && self.stored_hit_max[index] == 0.0 {
+                1.0
+            } else {
+                self.normal_mult[index]
+            }
+        })
+    }
 }
 
 /// Modifier names of a damage type: `Damage`, `<Type>Damage`, and `ElementalDamage`.

@@ -168,9 +168,9 @@ fn assert_sources(doc: &BuildDocument, data: &Poe2GameData<'_>) -> TestResult {
     Ok(())
 }
 
-type TestResult = Result<(), Box<dyn std::error::Error>>;
+pub(crate) type TestResult = Result<(), Box<dyn std::error::Error>>;
 
-fn required_breakdown(
+pub(crate) fn required_breakdown(
     doc: &BuildDocument,
     data: &Poe2GameData<'_>,
     key: &str,
@@ -178,13 +178,13 @@ fn required_breakdown(
     stat_breakdown(doc, data, key)?.ok_or_else(|| format!("missing {key}").into())
 }
 
-fn data_with_skill(skill: Value) -> Result<GameDataBundle, Box<dyn std::error::Error>> {
+pub(crate) fn data_with_skill(skill: Value) -> Result<GameDataBundle, Box<dyn std::error::Error>> {
     let mut bundle = serde_json::to_value(data()?)?;
     bundle["skills"] = Value::Array(vec![skill]);
     Ok(serde_json::from_value(bundle)?)
 }
 
-fn set_skill(doc: &mut BuildDocument, id: &str, global: bool) -> TestResult {
+pub(crate) fn set_skill(doc: &mut BuildDocument, id: &str, global: bool) -> TestResult {
     let group = gem_slot(id, global);
     let skill_xml = format!("<PathOfBuilding2><Build/><Skills>{group}</Skills></PathOfBuilding2>");
     doc.skill_sets = BuildDocument::parse(&skill_xml)?.skill_sets;
@@ -286,38 +286,6 @@ fn rating_separates_per_slot_bases_and_post_scaling_modifiers() -> TestResult {
             "{shield:?}"
         );
     }
-    Ok(())
-}
-
-#[test]
-fn critical_chance_uses_the_base_override_before_scaling() -> TestResult {
-    let tree = tree()?;
-    let mut skill = mapped_skill(
-        "PracticeSpell",
-        Some(1.0),
-        &["Spell"],
-        &["spell", "hit"],
-        &json!([]),
-        &json!({}),
-    );
-    skill["levels"][0]["crit_chance"] = json!(5.0);
-    let data = data_with_skill(skill)?;
-    let config = r#"<Input name="customMods" string="Base Critical Hit Chance for Spells is 20%&#10;50% increased Critical Hit Chance"/>"#;
-    let mut doc = build(1, "1", "", "", config)?;
-    set_skill(&mut doc, "PracticeSpell", false)?;
-    let input = Poe2GameData {
-        tree: &tree,
-        data: &data,
-        constants: None,
-    };
-    let crit = required_breakdown(&doc, &input, "CritChance")?;
-    assert_eq!(crit.base_total, 20.0);
-    assert_eq!(crit.inc_total, 50.0);
-    assert_eq!(crit.override_value, None);
-    assert_eq!(crit.final_value, 30.0);
-    assert!(crit.entries.iter().any(|row| row.primary
-        && row.source == "Config:Custom"
-        && row.mod_name == "CritChanceBase"));
     Ok(())
 }
 

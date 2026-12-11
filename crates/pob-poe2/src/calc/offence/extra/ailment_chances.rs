@@ -7,7 +7,7 @@ use crate::calc::damage::TYPES;
 use crate::calc::offence::HandResult;
 use crate::calc::offence::ailments::{
     AilmentEnv, buildup_more_and_hit_override, can_do_ailment, flat_ailment_chances, mod_mult,
-    threshold_ailment_chances,
+    threshold_ailment_chances, threshold_source_mult,
 };
 use crate::calc::output::CalcOutput;
 
@@ -76,8 +76,7 @@ pub(super) fn record_spell_ailments_and_stun(inp: &ExtraOffenceInput<'_>, out: &
     }
     for (ailment, scales_from, const_key, default_mult) in THRESHOLD_AILMENTS {
         let mult = inp.env.game_const(const_key, default_mult);
-        let chances =
-            threshold_ailment_chances(&ailment_env, cfg, &pass.hits, ailment, scales_from, mult);
+        let chances = threshold_ailment_chances(&ailment_env, pass, ailment, scales_from, mult);
         set_chances(out, ailment, chances, crit_only);
         record_ailment_source_damage(inp, pass, ailment, scales_from, out);
     }
@@ -85,6 +84,36 @@ pub(super) fn record_spell_ailments_and_stun(inp: &ExtraOffenceInput<'_>, out: &
     out.set("FreezeChanceOnHit", 0.0);
     out.set("FreezeChanceOnCrit", 0.0);
     record_stun(inp, pass, out);
+}
+
+/// Writes `FreezeDurationMod`, the average of the hands for an attack.
+pub(super) fn record_freeze_duration(inp: &ExtraOffenceInput<'_>, out: &mut CalcOutput) {
+    let enemy_inc = inp.env.enemy_db.sum(
+        ModType::Inc,
+        &[
+            "SelfFreezeDuration",
+            "SelfElementalAilmentDuration",
+            "SelfAilmentDuration",
+            "HoarfrostFreezeDuration",
+        ],
+        &EvalConfig::default(),
+    );
+    let names = [
+        "EnemyFreezeDuration",
+        "EnemyAilmentDuration",
+        "EnemyElementalAilmentDuration",
+    ];
+    let (mut total, mut count) = (0.0, 0.0);
+    for pass in inp.passes {
+        total += inp.db.sum(ModType::Inc, &names, &pass.cfg);
+        count += 1.0;
+    }
+    if count > 0.0 {
+        out.set(
+            "FreezeDurationMod",
+            1.0 + (total / count + enemy_inc) / 100.0,
+        );
+    }
 }
 
 fn record_knockback(inp: &ExtraOffenceInput<'_>, pass: &HandResult, out: &mut CalcOutput) {
@@ -115,11 +144,13 @@ fn record_ailment_source_damage(
     out: &mut CalcOutput,
 ) {
     let (db, cfg) = (inp.db, &pass.cfg);
+    let type_mult = threshold_source_mult(&pass.hits, ailment);
     for (idx, kind) in TYPES.iter().enumerate() {
         if !can_do_ailment(db, cfg, pass.hits.can_deal, ailment, idx, scales_from) {
             continue;
         }
-        let (more, ov_hit) = buildup_more_and_hit_override(db, cfg, ailment, kind);
+        let (buildup, ov_hit) = buildup_more_and_hit_override(db, cfg, ailment, kind);
+        let more = buildup * type_mult[idx];
         let hit_min = ov_hit.unwrap_or(pass.hits.stored_hit_min[idx]);
         let hit_max = ov_hit.unwrap_or(pass.hits.stored_hit_max[idx]);
         out.set(&format!("{ailment}{kind}Min"), hit_min * more);

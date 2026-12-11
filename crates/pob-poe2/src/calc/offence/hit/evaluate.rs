@@ -53,7 +53,7 @@ pub(in crate::calc::offence) fn evaluate_skill(
         group_slot.map(str::to_owned),
     );
     let is_totem = skill::totems::publish_summoned(env, &setup, &mut base_db, &mh_cfg);
-    costs::publish_life_cost(&mut base_db, &mh_cfg, level_def.map(|l| &l.cost));
+    costs::publish_costs(&mut base_db, &mh_cfg, level_def.map(|l| &l.cost));
     let is_attack = mh_cfg.flags.contains(ModFlags::ATTACK);
     let shield_attack = is_attack && setup.skill_flags.contains("shieldAttack");
     let requires_shield = setup.types.contains("RequiresShield") || shield_attack;

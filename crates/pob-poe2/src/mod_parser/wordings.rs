@@ -204,6 +204,11 @@ fn parse_inherent_rage_loss(lower: &str) -> Option<ParseResult> {
     if lower == "no inherent loss of rage" {
         return Some(parsed(vec![Mod::flag("InherentRageLossIsPrevented")]));
     }
+    if lower == "no inherent loss of rage during effect" {
+        return Some(parsed(vec![
+            Mod::flag("InherentRageLossIsPrevented").with_tag(ModTag::condition("UsingFlask")),
+        ]));
+    }
     if let Some(num) = lower
         .strip_prefix("inherent rage loss starts ")
         .and_then(|rest| {

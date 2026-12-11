@@ -449,8 +449,28 @@ fn take_per_stat(line: &str) -> Option<(Vec<ModTag>, String)> {
     ))
 }
 
+/// Reads `per equipped item with a <type> resistance modifier`.
+fn take_per_resist_item(line: &str) -> Option<(ModTag, String)> {
+    let (head, rest) = line.split_once(" per equipped item with a ")?;
+    let (word, tail) = rest.split_once(" resistance modifier")?;
+    let kind = match word {
+        "fire" => "Fire",
+        "cold" => "Cold",
+        "lightning" => "Lightning",
+        "chaos" => "Chaos",
+        _ => return None,
+    };
+    Some((
+        ModTag::multiplier(&format!("{kind}ResistModItem")),
+        format!("{head} {tail}"),
+    ))
+}
+
 /// Reads multiplier-based `per ...` phrases such as `per socketed grand spectrum`.
 fn take_per_multiplier(line: &str) -> Option<(ModTag, String)> {
+    if let Some(found) = take_per_resist_item(line) {
+        return Some(found);
+    }
     for phrase in [" per socketed grand spectrum", " per grand spectrum"] {
         if let Some(start) = line.find(phrase) {
             let tail = line.get(start + phrase.len()..).unwrap_or_default();

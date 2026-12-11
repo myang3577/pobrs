@@ -109,6 +109,7 @@ fn missing_and_non_finite_stats_have_no_value() {
         ("TotalEHP", f64::NAN),
         ("Life", f64::INFINITY),
         ("TotalDPS", 12.5),
+        ("FireMaximumHitTaken", 800.0),
     ]);
     assert_eq!(finite_stat(&output, "TotalEHP"), None);
     assert_eq!(finite_stat(&output, "Life"), None);
@@ -122,6 +123,11 @@ fn missing_and_non_finite_stats_have_no_value() {
             None,
             None,
             None,
+            None,
+            None,
+            None,
+            None,
+            Some(("FireMaximumHitTaken", 800.0)),
             None
         ],
         "combined DPS falls back to total DPS"
@@ -264,6 +270,19 @@ fn weapon_set_power_routes_around_unallocated_jewel_sockets() -> TestResult {
     // Main mode cannot anchor on the Set 1 hub, so no candidate is evaluated.
     assert_eq!(snapshot.candidate_paths(0)?, [] as [Vec<u32>; 0]);
     assert_eq!(snapshot.compute(PowerStat::Life, 0)?.entries, Vec::new());
+    Ok(())
+}
+
+#[test]
+fn weapon_set_power_does_not_cross_an_unallocated_keystone() -> TestResult {
+    let tree = [
+        test_node(1, "Start", "class_start", &[2], &[]),
+        test_node(2, "Keystone", "keystone", &[3], &[]),
+        test_node(3, "Notable", "notable", &[], &[]),
+    ];
+    let snapshot = poe2_state_with(&tree, "1", "")?.node_power_snapshot()?;
+    assert_eq!(snapshot.candidate_paths(1)?, vec![vec![2]]);
+    assert_eq!(snapshot.candidate_paths(0)?, vec![vec![2], vec![2, 3]]);
     Ok(())
 }
 

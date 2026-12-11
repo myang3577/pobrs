@@ -5,7 +5,7 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
 import type { AllocMode, TreeGraphView, TreeNodeView } from "../../backend/types";
-import { adjacencyOf, staysMainOf } from "./tree-path";
+import { adjacencyOf, staysMainOf } from "./path-graph";
 
 /** Longest allocation path, in points, that a candidate can need, as in the desktop backend. */
 const MAX_POWER_PATH_POINTS = 10;
@@ -97,7 +97,10 @@ function visit(search: PowerSearch, from: PowerStep, next: number): void {
   }
   search.seen.add(next);
   search.parents.set(next, from.id);
-  search.queue.push(step);
+  // In weapon-set mode, a path can end at a main-only node but cannot cross it.
+  if (search.weaponSet === 0 || !step.onMain) {
+    search.queue.push(step);
+  }
   const kind = search.nodes.get(next)?.kind;
   if (kind === "notable" || kind === "keystone") {
     search.candidates.push(next);

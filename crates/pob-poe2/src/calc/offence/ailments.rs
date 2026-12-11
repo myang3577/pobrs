@@ -188,6 +188,20 @@ pub(super) fn buildup_more_and_hit_override(
     )
 }
 
+/// Damage multipliers of an ailment that scales from the damage before enemy mitigation.
+const UNMITIGATED: [f64; 5] = [1.0; 5];
+
+/// Damage multipliers by type of the damage that decides the chance of a threshold ailment.
+/// Flammability scales from the damage before enemy mitigation and shock from the damage after it.
+pub(super) fn threshold_source_mult(hits: &HitPass, ailment: &str) -> [f64; 5] {
+    if ailment == "Shock" {
+        hits.effective_mult()
+    } else {
+        UNMITIGATED
+    }
+}
+
+/// Minimum and maximum hit and crit damage that an ailment scales from, before enemy mitigation.
 pub(super) fn ailment_source_damage(
     db: &dyn ModStore,
     cfg: &EvalConfig,
@@ -195,13 +209,25 @@ pub(super) fn ailment_source_damage(
     ailment: &str,
     scales_from: [bool; 5],
 ) -> (f64, f64, f64, f64) {
+    scaled_source_damage(db, cfg, hits, ailment, scales_from, UNMITIGATED)
+}
+
+fn scaled_source_damage(
+    db: &dyn ModStore,
+    cfg: &EvalConfig,
+    hits: &HitPass,
+    ailment: &str,
+    scales_from: [bool; 5],
+    type_mult: [f64; 5],
+) -> (f64, f64, f64, f64) {
     let no_crit = db.flag(&["AilmentsAreNeverFromCrit"], cfg);
     let (mut hit_min, mut hit_max, mut crit_min, mut crit_max) = (0.0, 0.0, 0.0, 0.0);
     for (idx, kind) in TYPES.iter().enumerate() {
         if !can_do_ailment(db, cfg, hits.can_deal, ailment, idx, scales_from) {
             continue;
         }
-        let (more, ov_hit) = buildup_more_and_hit_override(db, cfg, ailment, kind);
+        let (buildup, ov_hit) = buildup_more_and_hit_override(db, cfg, ailment, kind);
+        let more = buildup * type_mult[idx];
         hit_min += ov_hit.unwrap_or(hits.stored_hit_min[idx]) * more;
         hit_max += ov_hit.unwrap_or(hits.stored_hit_max[idx]) * more;
         if !no_crit {
@@ -213,20 +239,37 @@ pub(super) fn ailment_source_damage(
     (hit_min, hit_max, crit_min, crit_max)
 }
 
+/// Flammability on the enemy from the other hits within its duration. Each hit inflicts
+/// Flammability and the chance to ignite is the total magnitude.
+fn other_flammability(ctx: &AilmentEnv<'_>, pass: &HandResult, chances: (f64, f64)) -> f64 {
+    let crit = pass.crit_chance / 100.0;
+    let average = chances.0 * (1.0 - crit) + chances.1 * crit;
+    let rate = pass.hit_speed.unwrap_or(pass.speed);
+    let hits_per_second = pass.hit_chance / 100.0 * rate * pass.dps_multiplier;
+    let duration = ctx.env.game_const("BaseFlammabilityDuration", 8.0);
+    average * (hits_per_second * duration - 1.0).max(0.0)
+}
+
 pub(super) fn threshold_ailment_chances(
     ctx: &AilmentEnv<'_>,
-    cfg: &EvalConfig,
-    hits: &HitPass,
+    pass: &HandResult,
     ailment: &str,
     scales_from: [bool; 5],
     chance_mult: f64,
 ) -> (f64, f64) {
+    let (cfg, hits) = (&pass.cfg, &pass.hits);
     if !ctx.is_hit || ctx.db.flag(&[&format!("Cannot{ailment}")], cfg) || ctx.enemy_threshold <= 0.0
     {
         return (0.0, 0.0);
     }
-    let (hit_min, hit_max, crit_min, crit_max) =
-        ailment_source_damage(ctx.db, cfg, hits, ailment, scales_from);
+    let (hit_min, hit_max, crit_min, crit_max) = scaled_source_damage(
+        ctx.db,
+        cfg,
+        hits,
+        ailment,
+        scales_from,
+        threshold_source_mult(hits, ailment),
+    );
     let hit_avg = f64::midpoint(hit_min, hit_max);
     let crit_avg = f64::midpoint(crit_min, crit_max);
     let c_name = format!("Enemy{ailment}Chance");
@@ -238,9 +281,17 @@ pub(super) fn threshold_ailment_chances(
     let more =
         ctx.db.more(&[&c_name, "AilmentChance"], cfg) * ctx.env.enemy_db.more(&[&e_name], cfg);
     let scale = (1.0 + inc / 100.0) * more;
-    let calc =
-        |avg: f64| ((avg / ctx.enemy_threshold * chance_mult + base) * scale).clamp(0.0, 100.0);
-    (calc(hit_avg), calc(crit_avg))
+    let calc = |avg: f64| (avg / ctx.enemy_threshold * chance_mult + base) * scale;
+    let (hit, crit) = (calc(hit_avg), calc(crit_avg));
+    let other = if ailment == "Ignite" {
+        other_flammability(ctx, pass, (hit, crit))
+    } else {
+        0.0
+    };
+    (
+        (hit + other).clamp(0.0, 100.0),
+        (crit + other).clamp(0.0, 100.0),
+    )
 }
 
 fn dot_cfg_for(cfg: &EvalConfig, ailment: &str, dmg_idx: usize) -> EvalConfig {
