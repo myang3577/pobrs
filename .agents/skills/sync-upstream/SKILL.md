@@ -5,15 +5,12 @@ description: >-
   PathOfBuilding-PoE2 (PoE 2). Use when updating docs/upstream-pins.toml, re-exporting game data
   or passive trees, refreshing pobrs-parity golden snapshots, or porting upstream Lua calculation
   changes.
-argument-hint: "[poe1 | poe2 | all]"
 ---
 
 # Sync Upstream PathOfBuilding Repos
 
-Argument: target game (`poe1`, `poe2`, or `all`, default `all`).
-
-Always sync to the latest commit of the upstream GitHub default branch. Do not sync to release tags
-or older commits, and do not ask which commit to pin.
+Always sync both PoE 1 and PoE 2 to the latest commit of each upstream GitHub default branch. Do not
+sync to release tags or older commits, and do not ask which game or commit to sync.
 
 Follow `AGENTS.md`: work in an isolated worktree, keep PoE 1 and PoE 2 rules separate, never commit
 compiled game data (`src-tauri/resources/data/`), and never merge a pull request automatically.
@@ -32,7 +29,7 @@ compiled game data (`src-tauri/resources/data/`), and never merge a pull request
 
 1. Read `docs/upstream-pins.toml` for the pinned `[poe1]`, `[poe2]`, and `[parity]` commits and
    target tree versions.
-2. Fetch each selected upstream repo and resolve the target SHA from its GitHub default branch:
+2. Fetch both upstream repos and resolve each target SHA from the GitHub default branch:
 
    ```sh
    branch="$(gh repo view PathOfBuildingCommunity/<repo> \
@@ -43,8 +40,8 @@ compiled game data (`src-tauri/resources/data/`), and never merge a pull request
 
 3. Resolve each target SHA once and use it for the whole sync. The default branch can move during
    the work. Leave later commits for the next sync.
-4. If a game's pin equals its target SHA, skip that game. If no game has new commits, report that and
-   stop.
+4. If a game's pin equals its target SHA, that game is current and needs no changes. If both games are
+   current, report that and stop.
 5. Inspect `git log --stat <pin>..<target>` for each remaining game and classify changes:
    - **Data and assets**: `src/Data/`, `src/TreeData/`, `src/Assets/`, `src/Export/` (gems, items,
      uniques, passives, timeless LUTs, sprite sheets, and `.dds.zst` atlases).
@@ -55,7 +52,7 @@ compiled game data (`src-tauri/resources/data/`), and never merge a pull request
 
 ### 2. Update upstream checkouts and pins
 
-1. Check out the target SHA(s) in `../PathOfBuilding` and/or `../PathOfBuilding-PoE2`.
+1. Check out the target SHA(s) in `../PathOfBuilding` and `../PathOfBuilding-PoE2`.
 2. Update `commit` (and `target_tree` if bumped) in `docs/upstream-pins.toml`.
 3. If `target_tree` changed, update every default tree version reference:
    - `crates/pob-poe1/src/lib.rs` (`TARGET_TREE_VERSION`) or `crates/pob-poe2/src/lib.rs`
@@ -114,7 +111,7 @@ compiled game data (`src-tauri/resources/data/`), and never merge a pull request
 
    ```sh
    mise exec -- cargo run --release --locked -p pob-parity -- verify \
-     --game <poe1|poe2|all> \
+     --game all \
      --include-synthetic \
      --corpus <pobrs-parity-dir> \
      --data src-tauri/resources/data
