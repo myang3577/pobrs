@@ -60,7 +60,7 @@ async function loadGameData(page: Page, game: "PoE 1" | "PoE 2"): Promise<void> 
 
 /** Imports build XML or a share code on the Import tab. */
 async function submitImportText(page: Page, input: string): Promise<void> {
-  await page.getByLabel("Build share code or XML").fill(input);
+  await page.getByLabel("Build share code, link, or XML").fill(input);
   await page.getByRole("button", { exact: true, name: "Import" }).click();
 }
 

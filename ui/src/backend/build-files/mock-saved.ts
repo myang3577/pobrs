@@ -4,8 +4,8 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import { copySetSnapshots, getSetSnapshots } from "./mock-build/sets";
-import type { BuildView } from "./types";
+import { copySetSnapshots, getSetSnapshots } from "../mock-build/sets";
+import type { BuildView } from "../types";
 
 const HISTORY_LIMIT = 50;
 // The file name is the build name and ".xml". File systems limit it to 255 UTF-8 bytes.
@@ -183,3 +183,6 @@ export {
   withFlags,
 };
 export type { Direction, MockHistory };
+
+export { createMockLinkCommands } from "./mock-links";
+export type { BuildLinkMocks } from "./mock-links";

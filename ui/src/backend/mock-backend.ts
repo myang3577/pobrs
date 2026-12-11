@@ -11,7 +11,7 @@ import {
   demoBuild,
   demoTree,
 } from "./mock-demo";
-import type { Direction, MockHistory } from "./mock-saved";
+import type { Direction, MockHistory } from "./build-files/mock-saved";
 import {
   buildContentKey,
   clearHistory,
@@ -26,7 +26,7 @@ import {
   stepHistory,
   validSavedName,
   withFlags,
-} from "./mock-saved";
+} from "./build-files/mock-saved";
 import {
   changeClass,
   removeConfig,

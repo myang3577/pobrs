@@ -16,6 +16,7 @@ import type {
   RankSupportGemsInput,
   SupportRankingResult,
 } from "../types";
+import type { BuildLinkMocks, MockHistory } from "../build-files/mock-saved";
 import {
   attachSetSnapshots,
   copySetSnapshots,
@@ -23,15 +24,14 @@ import {
   getSetSnapshots,
   parseSetSnapshots,
 } from "./sets";
+import { createMockLinkCommands, savedBuild } from "../build-files/mock-saved";
 import { mockBaseItems, mockUniques } from "./base-items";
 import { mockGems, mockSupportRanking } from "./gems";
 import { GAME_LABELS } from "../../shared/game-labels";
-import type { MockHistory } from "../mock-saved";
 import type { SetSnapshots } from "./sets";
 import { mockRunes } from "./item-controls";
 import { parseBuildView } from "../validate/build-view";
 import { recalculate } from "../mock-stats";
-import { savedBuild } from "../mock-saved";
 
 const MOCK_PAYLOAD_PREFIX = "<!--pobrs-mock:";
 const MOCK_PAYLOAD_PATTERN = /<!--pobrs-mock:(?<data>[A-Za-z0-9+/=]+)-->/u;
@@ -181,6 +181,7 @@ function importMockBuild(input: string, loaded: ReadonlySet<Game>): BuildView {
 
 type NativeMockCommands = Pick<
   IpcClient,
+  | keyof BuildLinkMocks
   | "compareSavedBuild"
   | "evaluateSavedBuild"
   | "exportBuildFile"
@@ -252,6 +253,7 @@ const NO_ASSET_MANIFEST: GameAssetManifest | undefined = undefined;
 
 function createNativeMockCommands(context: NativeMockContext): NativeMockCommands {
   return {
+    ...createMockLinkCommands(),
     compareSavedBuild: async (name: string) => {
       const active = context.requireBuild();
       return diffBuilds(active, evaluateSaved(context, name));

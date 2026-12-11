@@ -11,7 +11,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { JSX } from "react";
 import { Modal } from "./Modal";
 import { SavedBuildDeleteButtons } from "./SavedBuildDeleteButtons";
-import type { SavedBuilds } from "../../state/use-saved-builds";
+import type { SavedBuilds } from "../../state/saved-builds/use-saved-builds";
 import { errorMessage } from "../../backend/ipc";
 
 interface BuildsModalProps {

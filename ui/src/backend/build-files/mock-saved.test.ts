@@ -3,8 +3,8 @@
 
 import { createHistory, saveBuild } from "./mock-saved";
 import { describe, expect, it } from "vitest";
-import { blankBuild } from "./mock-demo";
-import { createMockClient } from "./mock-backend";
+import { blankBuild } from "../mock-demo";
+import { createMockClient } from "../mock-backend";
 
 /** Build XML that embeds `payload` like a mock export. */
 function mockXml(payload: unknown): string {

@@ -78,6 +78,7 @@ const PANELS: Readonly<Record<Tab, (props: WorkspaceProps) => JSX.Element>> = {
         onImportFile,
         onPickPath: workbench.pickPath,
       }}
+      links={workbench}
       onExport={workbench.edits.handleExport}
       onImport={onImport}
       onLoadData={workbench.handleLoadData}

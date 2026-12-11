@@ -5,7 +5,7 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types, unicorn/no-null */
 
 import type { AppStatus, BuildView, Game, IpcClient } from "./backend/types";
-import { hasUnsavedWork, useUnsavedGuard } from "./state/use-unsaved-guard";
+import { hasUnsavedWork, useUnsavedGuard } from "./state/saved-builds/use-unsaved-guard";
 import { useCallback, useState } from "react";
 import { AppSidebar } from "./sidebar/AppSidebar";
 import { AssetManifestProvider } from "./assets/ui-art/AssetManifestProvider";

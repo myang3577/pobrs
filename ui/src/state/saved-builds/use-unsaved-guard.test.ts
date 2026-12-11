@@ -3,7 +3,7 @@
 // Call counts of zero read clearer as literals.
 /* oxlint-disable eslint/max-statements, eslint/no-magic-numbers */
 
-import { POE1_XML, importBuild, openTab, renderApp } from "../testing/test-support";
+import { POE1_XML, importBuild, openTab, renderApp } from "../../testing/test-support";
 import { act, fireEvent, renderHook, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { useUnsavedGuard } from "./use-unsaved-guard";

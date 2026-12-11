@@ -3,7 +3,7 @@ import type { BuildView } from "../backend/types";
 import { HistoryButtons } from "./HistoryButtons";
 import type { JSX } from "react";
 import { NewBuildButton } from "./NewBuildButton";
-import type { SavedBuilds } from "../state/use-saved-builds";
+import type { SavedBuilds } from "../state/saved-builds/use-saved-builds";
 import { useQuickSave } from "./use-quick-save";
 
 interface HeaderActionsProps {

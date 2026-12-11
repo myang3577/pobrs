@@ -1,6 +1,6 @@
 import { useCallback, useState } from "react";
-import type { Workbench } from "./use-workbench";
-import { hasUnsavedDrafts } from "./use-tab-drafts";
+import type { Workbench } from "../use-workbench";
+import { hasUnsavedDrafts } from "../use-tab-drafts";
 
 type UnsavedWork = Pick<Workbench, "build" | "buildGeneration" | "drafts" | "imported">;
 

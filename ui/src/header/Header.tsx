@@ -12,7 +12,7 @@ import { BuildsModal } from "./modals/BuildsModal";
 import { ExportModal } from "./modals/ExportModal";
 import { HeaderActions } from "./HeaderActions";
 import type { JSX } from "react";
-import type { SavedBuilds } from "../state/use-saved-builds";
+import type { SavedBuilds } from "../state/saved-builds/use-saved-builds";
 import { ShortcutsHelp } from "./ShortcutsHelp";
 import { useState } from "react";
 

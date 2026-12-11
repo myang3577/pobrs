@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import type { BuildView } from "../backend/types";
-import type { SavedBuilds } from "../state/use-saved-builds";
+import type { SavedBuilds } from "../state/saved-builds/use-saved-builds";
 import { useSaveShortcut } from "../state/use-save-shortcut";
 
 /** How long the header shows the quick-save confirmation. */

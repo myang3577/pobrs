@@ -4,8 +4,8 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import type { Action, Banners } from "./use-banners";
-import type { BuildDiff, BuildView, IpcClient } from "../backend/types";
+import type { Action, Banners } from "../use-banners";
+import type { BuildDiff, BuildView, IpcClient } from "../../backend/types";
 import { useMemo, useState } from "react";
 
 /** The builds saved on this computer. */

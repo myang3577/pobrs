@@ -5,7 +5,7 @@ mod base_items;
 mod build_view;
 mod edit;
 mod gems;
-mod import_summary;
+mod import;
 mod persist;
 mod tree_view;
 
@@ -20,7 +20,7 @@ use tauri::{Manager, State};
 
 pub use build_view::{BuildView, SessionView};
 pub use edit::{ConfigValuePayload, ExportedBuild};
-pub use import_summary::BuildImportSummary;
+pub use import::BuildImportSummary;
 pub use tree_view::TreeGraphView;
 
 /// Shared desktop application state managed by Tauri.
@@ -191,9 +191,28 @@ fn desktop_builder() -> tauri::Builder<tauri::Wry> {
     })
 }
 
+/// Makes the handler of the given commands and of the commands that read and write builds.
+macro_rules! with_build_file_commands {
+    ($($command:tt)*) => {
+        tauri::generate_handler![
+            $($command)*
+            import::link::find_build_link,
+            import::link::download_build_link,
+            saved_builds::list_saved_builds,
+            saved_builds::save_build,
+            saved_builds::load_saved_build,
+            saved_builds::evaluate_saved_build,
+            saved_builds::compare_saved_build,
+            saved_builds::delete_saved_build,
+            build_files::import_build_file,
+            build_files::export_build_file
+        ]
+    };
+}
+
 /// The handler of every desktop command.
 fn command_handler() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
-    tauri::generate_handler![
+    with_build_file_commands![
         get_app_status,
         switch_game,
         import_build,
@@ -282,14 +301,6 @@ fn command_handler() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'sta
         edit::undo_build,
         edit::redo_build,
         edit::export_build,
-        saved_builds::list_saved_builds,
-        saved_builds::save_build,
-        saved_builds::load_saved_build,
-        saved_builds::evaluate_saved_build,
-        saved_builds::compare_saved_build,
-        saved_builds::delete_saved_build,
-        build_files::import_build_file,
-        build_files::export_build_file
     ]
 }
 
