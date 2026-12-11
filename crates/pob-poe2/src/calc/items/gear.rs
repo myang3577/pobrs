@@ -100,6 +100,8 @@ pub(in crate::calc) struct Weapon {
     pub crit_chance: f64,
     /// Attacks per second.
     pub attack_rate: f64,
+    /// Increased attack speed on the weapon itself, in percent (`AttackSpeedInc`).
+    pub local_speed_inc: f64,
     /// Base weapon range.
     pub range: f64,
     /// Base reload time in seconds, if this weapon is a crossbow.
@@ -375,6 +377,7 @@ pub(super) fn weapon_data(base: &WeaponStats, kind: &str, l: &Locals, quality: f
         damage,
         crit_chance: round_to(crit_base * (1.0 + crit_inc / 100.0), 2),
         attack_rate: round_to(base.attack_rate_base * (1.0 + speed_inc / 100.0), 2),
+        local_speed_inc: speed_inc,
         range: base.range,
         reload_time,
         accuracy: l.weapon_accuracy,

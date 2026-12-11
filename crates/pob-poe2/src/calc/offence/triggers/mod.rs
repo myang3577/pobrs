@@ -8,7 +8,7 @@ mod freeze;
 mod on_hit;
 mod sources;
 
-use pob_core::build_xml::{BuildDocument, GemSpec};
+use pob_core::build_xml::BuildDocument;
 use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModValue};
 use pob_data_gen::constants::Poe2Constants;
 use pob_data_gen::game_data::{GameDataBundle, SkillDef, SkillLevelDef};
@@ -83,14 +83,12 @@ pub(super) struct TriggerContext<'a> {
 /// A skill with the socket group that holds it.
 struct SkillInstance<'a, 's> {
     main: &'s MainSkill<'a>,
-    /// Gem that grants the skill: its own gem, or the support gem of a support-granted skill.
-    gem: Option<&'s GemSpec>,
     slot: Option<&'s str>,
 }
 
 impl SkillInstance<'_, '_> {
     fn key(&self) -> SkillKey {
-        SkillKey::new(self.main.skill, self.gem)
+        SkillKey::new(self.main.skill, self.main.gem)
     }
 }
 
@@ -142,15 +140,13 @@ impl PreparedSkill<'_> {
 }
 
 impl<'a> TriggerContext<'a> {
-    /// Returns the trigger of a skill, or `None` for a skill that the player uses. `gem` is the
-    /// gem that grants the skill.
+    /// Returns the trigger of a skill, or `None` for a skill that the player uses.
     pub(super) fn resolve(
         &self,
         main: &MainSkill<'_>,
-        gem: Option<&GemSpec>,
         slot: Option<&str>,
     ) -> Option<TriggerEffect> {
-        self.resolve_limited(&SkillInstance { main, gem, slot }, &[])
+        self.resolve_limited(&SkillInstance { main, slot }, &[])
     }
 
     /// Like [`Self::resolve`]. The skills in `waiting` wait for the result, so they cannot be the

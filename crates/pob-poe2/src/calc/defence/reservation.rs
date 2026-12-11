@@ -7,10 +7,10 @@ use pob_core::mod_db::{EvalConfig, ModDB, ModStore, ModType};
 use pob_data_gen::constants::Poe2Constants;
 use pob_data_gen::game_data::{GameDataBundle, SkillDef, SkillLevelDef};
 
-use crate::calc::buffs::{build_skill_for_group, granted_effects, skill_cfg};
+use crate::calc::buffs::{build_group_skill, skill_cfg};
 use crate::calc::output::{CalcOutput, GroupSpiritReservation};
 use crate::calc::setup::Env;
-use crate::calc::skill::{self, SkillSetup};
+use crate::calc::skill::{self, MainSkill, SkillSetup};
 
 /// Reservation pools. The index of a pool is the index into the arrays below.
 const POOLS: [&str; 3] = ["Life", "Mana", "Spirit"];
@@ -164,15 +164,13 @@ fn add_blasphemy_reservation(
 
 fn effect_reserved(
     env: &Env,
-    effect: &SkillDef,
-    gem: &GemSpec,
+    main: &MainSkill<'_>,
     group: &SkillGroup,
     data: &GameDataBundle,
     constants: &Poe2Constants,
 ) -> Reserved {
-    let group_gems = group.gems.as_slice();
-    let (setup, level_bonus) =
-        build_skill_for_group(env, effect, gem, group_gems, data, constants, false);
+    let effect = main.skill;
+    let (setup, level_bonus) = build_group_skill(env, main, data, constants);
     let mut result = Reserved::default();
     // Ancestral Bond makes every totem skill reserve (`CalcDefence.lua:200`).
     let totem_bond = setup.types.contains("SummonsTotem")
@@ -184,14 +182,14 @@ fn effect_reserved(
     if !reserves && !totem_bond {
         return result;
     }
-    let level = skill::gem_level(effect, Some(gem), level_bonus + setup.support_level_bonus);
+    let level = skill::gem_level(effect, main.gem, level_bonus + setup.support_level_bonus);
     let lvl = skill::level_def(effect, level);
     let cfg = skill_cfg(effect, &setup.types);
     let mut skill_db = ModDB::with_parent(&env.db);
     skill_db.add_list(&setup.mods);
     let mut bases = pool_bases(&setup, lvl);
     if setup.types.contains("IsBlasphemy") {
-        add_blasphemy_reservation(&mut bases, &setup, effect, group_gems, data);
+        add_blasphemy_reservation(&mut bases, &setup, effect, &group.gems, data);
     }
     bases[SPIRIT].flat += skill_db.sum(ModType::Base, &["ExtraSpirit"], &cfg);
     let per_spirit = skill_db.sum(ModType::Base, &["LifeReservePercentPerSpirit"], &cfg);
@@ -205,7 +203,8 @@ fn effect_reserved(
     let count = if setup.types.contains("MultipleReservation") || totem_bond {
         let free = skill_db.sum(ModType::Base, &["MinionFreeSpiritCount"], &cfg);
         // `groupCount` overrides the gem count, as in `calcs.getActiveSkillCount`.
-        let skills = f64::from(group.group_count.unwrap_or_else(|| gem.count.max(1)));
+        let gem_count = main.gem.map_or(1, |gem| gem.count.max(1));
+        let skills = f64::from(group.group_count.unwrap_or(gem_count));
         (skills - free).max(0.0)
     } else {
         1.0
@@ -226,12 +225,8 @@ fn group_reserved(
     constants: &Poe2Constants,
 ) -> Reserved {
     let mut total = Reserved::default();
-    for gem in group.gems.iter().filter(|g| g.enabled) {
-        for (effect, enabled) in granted_effects(data, gem) {
-            if enabled && !effect.is_support {
-                total.add(&effect_reserved(env, effect, gem, group, data, constants));
-            }
-        }
+    for main in skill::group_active_skills(group, data) {
+        total.add(&effect_reserved(env, &main, group, data, constants));
     }
     total
 }

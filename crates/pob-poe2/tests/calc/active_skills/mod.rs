@@ -1,10 +1,14 @@
 //! Tests of the rules of active skills and of the supports that change how they are used.
 
 mod always_hit;
+mod corpse_explosions;
+mod crossbow_ammo;
+mod granted_skills;
 mod skill_functions;
 mod skill_type_outputs;
 mod support_cooldowns;
 mod use_time;
+mod weapon_types;
 
 use crate::common::{eval_build, gem_slot, skill_def};
 use pob_poe2::calc::CalcOutput;
@@ -27,6 +31,16 @@ fn spell(id: &str, types: &[&str], base_mods: &[Value]) -> Value {
 fn skill_data(key: &str, value: &Value) -> Value {
     json!({ "name": "SkillData", "mod_type": "LIST", "value": { "key": key, "value": value },
             "flags": 0, "keyword_flags": 0, "tags": [] })
+}
+
+/// A gem that grants `effects`, the first one as its own skill.
+fn gem(effects: &[&str], is_support: bool) -> Value {
+    json!({
+        "id": format!("G/{}", effects[0]), "name": effects[0], "granted_effect_id": effects[0],
+        "is_support": is_support, "natural_max_level": 20, "req_str": 0, "req_dex": 0,
+        "req_int": 0, "additional_granted_effect_ids": effects[1..],
+        "secondary_granted_effect_id": null, "tags": []
+    })
 }
 
 /// Calculates a build that only has `skill`.

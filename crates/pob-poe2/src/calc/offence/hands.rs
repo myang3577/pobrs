@@ -1,6 +1,6 @@
 //! Per-hand and offhand shield pass evaluation and dual-wield combination.
 
-use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModFlags, ModStore, ModType};
+use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModType};
 use pob_data_gen::game_data::SkillLevelDef;
 
 use super::accuracy::{AttackAccuracy, HitChanceResult, attack_hit_chance, enemy_block_chance};
@@ -14,7 +14,7 @@ use super::mechanics::{
     ReloadStats, SpeedInput, base_damage, crossbow_reload, eval_crit, is_self_cast, round_to,
     skill_cooldown, speed,
 };
-use super::skill_cfg::{is_fake_hit, skill_cfg};
+use super::skill_cfg::{is_fake_hit, is_weapon_attack, skill_cfg};
 use super::triggers::trigger_rate;
 use crate::calc::damage::{self, Damage, Enemy, HitPass};
 use crate::calc::items::Weapon;
@@ -65,6 +65,8 @@ pub(super) struct PassContext<'a> {
     pub main: &'a MainSkill<'a>,
     pub setup: &'a SkillSetup,
     pub level_def: Option<&'a SkillLevelDef>,
+    /// Level of the skill whose cost the skill has: its own, or the one of its ammunition.
+    pub cost_def: Option<&'a SkillLevelDef>,
     pub group_slot: Option<&'a str>,
     pub enemy: &'a Enemy<'a>,
     pub action_speed: f64,
@@ -111,6 +113,23 @@ struct HandSpeed {
     reload: Option<ReloadStats>,
 }
 
+/// Base time that the skill uses instead of its cast time or the attack time of the weapon. An
+/// attack that uses its cast time scales with the local attack speed of the weapon
+/// (`CalcOffence.lua:3038-3050`).
+fn cast_time_override(
+    ctx: &PassContext<'_>,
+    weapon: Option<&Weapon>,
+    is_attack: bool,
+) -> Option<f64> {
+    let data = &ctx.setup.data;
+    if !is_attack {
+        return data.get("castTimeOverride").copied();
+    }
+    data.get("castTimeOverridesAttackTime")?;
+    let local_speed = weapon.map_or(0.0, |w| w.local_speed_inc);
+    Some(ctx.main.skill.cast_time? / (1.0 + local_speed / 100.0))
+}
+
 fn eval_hand_speed(
     ctx: &PassContext<'_>,
     cfg: &EvalConfig,
@@ -128,12 +147,20 @@ fn eval_hand_speed(
             reload: None,
         };
     }
-    let time_override = ctx.setup.data.get("timeOverride").filter(|t| **t > 0.0);
-    if let Some(speed) = time_override
+    let data = |key: &str| {
+        ctx.setup
+            .data
+            .get(key)
+            .copied()
+            .filter(|value| *value > 0.0)
+    };
+    let fixed_cast_time = data("fixedCastTime").and(ctx.main.skill.cast_time);
+    if let Some(speed) = data("timeOverride")
+        .or(fixed_cast_time)
         .map(|time| 1.0 / time)
         .or_else(|| trigger_rate(ctx.setup))
     {
-        // Upstream computes `globalOutput.Cooldown` before the pass loop, while `timeOverride`
+        // Upstream computes `globalOutput.Cooldown` before the pass loop, while a fixed time
         // skips the normal speed branch. Attacks use a separate pass output, so their pass
         // cooldown stays `None`, whereas spells share `globalOutput`.
         return HandSpeed {
@@ -150,6 +177,7 @@ fn eval_hand_speed(
             skill: ctx.main.skill,
             weapon,
             attack_multiplier: ctx.level_def.and_then(|l| l.attack_speed_multiplier),
+            cast_time_override: cast_time_override(ctx, weapon, is_attack),
             action_speed: ctx.action_speed,
             tick_rate: ctx.tick_rate,
             channelled: ctx.setup.types.contains("Channel"),
@@ -248,7 +276,7 @@ pub(super) fn crit_store(db: &dyn ModStore, uncapped: Option<f64>) -> ModDB<'_> 
 
 /// Chance of a hand pass to hit the enemy.
 fn hit_chance_result(ctx: &PassContext<'_>, cfg: &EvalConfig) -> HitChanceResult {
-    let is_attack = cfg.flags.contains(ModFlags::ATTACK);
+    let is_attack = is_weapon_attack(cfg);
     let always_hits = ctx
         .setup
         .data
@@ -290,7 +318,7 @@ pub(super) fn eval_hand_pass(
         hand_cond,
         ctx.group_slot.map(str::to_owned),
     );
-    let is_attack = cfg.flags.contains(ModFlags::ATTACK);
+    let is_attack = is_weapon_attack(&cfg);
     let hand_speed = eval_hand_speed(ctx, &cfg, weapon, is_attack);
     let spd = hand_speed.speed;
     let cooldown = hand_speed.pass_cooldown;

@@ -47,3 +47,36 @@ fn skill_types_do_not_make_a_stat_set_an_attack() -> Result<(), String> {
     assert_eq!(num(&out, "LifeLeechFromPhysical")?, 0.0);
     Ok(())
 }
+
+#[test]
+fn skill_with_a_fixed_cast_time_ignores_speed_and_cooldown() -> Result<(), String> {
+    let mods = [
+        super::skill_data("fixedCastTime", &json!(true)),
+        crate::skills::skill_base_mods::base_mod("Speed", "INC", 100.0),
+    ];
+    let mut spell = super::spell("SpellTest", &[], &mods);
+    spell["cast_time"] = json!(0.5);
+    spell["levels"][0]["cooldown"] = json!(8.0);
+    let out = eval_skill(&spell)?;
+    assert_eq!(num(&out, "Speed")?, 2.0);
+    assert_eq!(num(&out, "Time")?, 0.5);
+    Ok(())
+}
+
+#[test]
+fn attack_can_use_its_cast_time() -> Result<(), String> {
+    let mut attack = skill_def(
+        "AttackTest",
+        Some(2.0),
+        &["Attack"],
+        &["attack"],
+        &json!([]),
+    );
+    attack["stat_sets"][0]["base_mods"] = json!([super::skill_data(
+        "castTimeOverridesAttackTime",
+        &json!(true)
+    )]);
+    // An unarmed attack takes 1 / 1.65 seconds.
+    assert_eq!(num(&eval_skill(&attack)?, "Speed")?, 0.5);
+    Ok(())
+}

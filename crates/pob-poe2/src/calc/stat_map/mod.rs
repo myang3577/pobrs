@@ -257,9 +257,9 @@ impl Sink<'_> {
     /// Sets the data of the skill. The value of the stat replaces the value of the template
     /// (`mergeLevelMod`), and a base modifier has no stat.
     fn add_skill_data(&mut self, template: &StatModTemplate, stat_value: Option<f64>) {
-        if self.build_tags(template, false).is_none() {
+        let Some(tags) = self.build_tags(template, false) else {
             return;
-        }
+        };
         if let Some(key) = template.value.get("key").and_then(Value::as_str) {
             let literal = match template.value.get("value") {
                 Some(Value::Bool(b)) => Some(if *b { 1.0 } else { 0.0 }),
@@ -272,17 +272,21 @@ impl Sink<'_> {
                 .or(literal)
                 .or(stat_value)
                 .unwrap_or(0.0);
-            let multiplier = template
-                .tags
-                .iter()
-                .filter(|tag| tag.tag_type == "Multiplier")
-                .find_map(|tag| text(tag, "var"));
-            if let Some(var) = multiplier {
-                self.setup
-                    .scaled_data
-                    .push((key.to_owned(), var.to_owned()));
+            if let Some(text) = template.value.get("value").and_then(Value::as_str) {
+                self.setup.text_data.insert(key.to_owned(), text.to_owned());
+            } else if tags.is_empty() {
+                self.setup.data.insert(key.to_owned(), value);
+            } else {
+                // `SkillSetup::apply_skill_data` evaluates the tags.
+                let entry = BTreeMap::from([
+                    ("key".to_owned(), ModValue::Text(key.to_owned())),
+                    ("value".to_owned(), ModValue::Number(value)),
+                ]);
+                let value = ModValue::ListEntry(entry);
+                let kind = ModType::List;
+                let m = make_mod("SkillData", kind, value, self.source, template, tags);
+                self.setup.mods.push(m);
             }
-            self.setup.data.insert(key.to_owned(), value);
         }
     }
 

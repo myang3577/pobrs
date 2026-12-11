@@ -20,6 +20,11 @@ pub struct GemDef {
     /// Ids of further [`SkillDef`]s the gem grants (`PoE 2` `additionalGrantedEffectId1..n`), in
     /// upstream order.
     pub additional_granted_effect_ids: Vec<String>,
+    /// Upstream `grantedEffectDisplayOrder` (`PoE 2`): the order of the skills that the gem
+    /// grants, as 0-based indexes into the granted effect followed by the additional ones. Empty
+    /// for a gem that keeps that order.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub granted_effect_display_order: Vec<usize>,
     /// Sorted gem tags.
     pub tags: Vec<String>,
     /// Strength requirement weight.
@@ -191,6 +196,10 @@ pub struct SkillDef {
     /// has no `parts` table.
     #[serde(default, skip_serializing_if = "is_zero")]
     pub part_count: u32,
+    /// Upstream `weaponTypes` of an active skill, sorted: the weapon types that can use the skill.
+    /// `"None"` is an unarmed hand. Empty for a skill that works with every weapon.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub weapon_types: Vec<String>,
     /// Upstream `minionList`: ids of the minion types that the skill summons.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub minion_list: Vec<String>,

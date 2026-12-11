@@ -184,6 +184,9 @@ pub(super) fn build_env(
             .push("class not found in the passive tree".to_owned());
     }
     seed_base(&mut env, class, constants);
+    let second_set = active_item_set(doc).is_some_and(|set| set.use_second_weapon_set);
+    let weapon_set = format!("Condition:WeaponSet{}", if second_set { 2 } else { 1 });
+    env.db.add_mod(Mod::flag(&weapon_set));
     tree::apply_tree(&mut env, doc, tree_data, data);
     let deferred_bonded = items::apply_items(&mut env, doc, data);
     tree::apply_allocates(&mut env, tree_data);

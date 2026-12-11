@@ -87,3 +87,17 @@ fn tertiary_area_scales_like_the_primary_area() -> Result<(), String> {
     assert_eq!(out.number("AreaOfEffectRadiusSecondary"), None);
     Ok(())
 }
+
+#[test]
+fn parry_has_its_debuff_duration_and_range() -> Result<(), String> {
+    let mods = [
+        skill_data("parryDebuffDuration", &json!(2.0)),
+        skill_data("parryRangeProj", &json!(3.5)),
+        base_mod("ParryDebuffDuration", "INC", 50.0),
+    ];
+    let out = eval_skill(&spell("ParryTest", &[], &mods))?;
+    assert_eq!(num(&out, "ParryDebuffDuration")?, 3.0);
+    assert_eq!(num(&out, "ParryRangeProj")?, 3.5);
+    assert_eq!(num(&out, "ParryRangeNonProj")?, 0.0);
+    Ok(())
+}

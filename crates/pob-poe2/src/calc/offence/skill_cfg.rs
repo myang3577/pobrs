@@ -21,6 +21,12 @@ pub(super) fn is_fake_hit(cfg: &EvalConfig) -> bool {
     cfg.base_flags.contains("fakeHit")
 }
 
+/// Whether the skill hits with the damage, the speed, and the crit chance of a weapon or an unarmed
+/// hand. A non-weapon attack has the modifiers of attacks, and its own damage.
+pub(super) fn is_weapon_attack(cfg: &EvalConfig) -> bool {
+    cfg.base_flags.contains("attack")
+}
+
 fn weapon_flags(kind: &str) -> ModFlags {
     const MELEE: u64 = 0x1_0000_0000;
     const RANGED: u64 = 0x2_0000_0000;

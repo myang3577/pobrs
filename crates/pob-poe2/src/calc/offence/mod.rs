@@ -19,7 +19,7 @@ mod skill_stats;
 mod triggers;
 
 use pob_core::breakdown::StatBreakdown;
-use pob_core::build_xml::{BuildDocument, GemSpec};
+use pob_core::build_xml::BuildDocument;
 use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModType};
 use pob_data_gen::constants::Poe2Constants;
 use pob_data_gen::game_data::{GameDataBundle, SkillDef};
@@ -27,9 +27,10 @@ use pob_data_gen::game_data::{GameDataBundle, SkillDef};
 use crate::mod_parser::with_gem_types;
 
 pub(super) use self::ailments::DamagingAilmentOut;
+pub(super) use self::extra::weapon_disabled;
 pub(super) use self::extra::{Warcries, warcries};
 use self::extra::{
-    apply_cast_speed_to_projectile_speed, apply_corrupted_cry_mods,
+    apply_cast_speed_to_projectile_speed, apply_corpse_explosion, apply_corrupted_cry_mods,
     apply_projectile_speed_to_bow_damage, apply_skill_functions,
 };
 use self::full_dps::compute_full_dps;
@@ -42,6 +43,22 @@ use super::items::Weapon;
 use super::output::CalcOutput;
 use super::setup::Env;
 use super::skill::{self, MainSkill, SkillSetup};
+
+/// Difference between the level that a skill inherits from the skill that its support gem supports
+/// and the level of that gem. 0 when the gem supports no skill.
+fn inherited_level_offset(
+    env: &Env<'_>,
+    granted: &MainSkill<'_>,
+    group_slot: Option<&str>,
+    data: &GameDataBundle,
+    constants: &Poe2Constants,
+) -> f64 {
+    let (Some(supported), Some(gem)) = (skill::supported_skill(granted, data), granted.gem) else {
+        return 0.0;
+    };
+    let (_, level) = skill_setup_and_level(env, &supported, group_slot, data, constants);
+    f64::from(level) - f64::from(skill::instance_level(gem))
+}
 
 fn prepare_skill_setup<'a>(
     env: &'a Env<'a>,
@@ -64,18 +81,18 @@ fn prepare_skill_setup<'a>(
         None,
         group_slot.map(str::to_owned),
     );
-    let default_offset = if main.gem.is_none() {
-        f64::from(main.default_level.saturating_sub(1))
-    } else {
-        0.0
-    };
     let level_cfg = with_gem_types(
         base_cfg.clone(),
         main.gem.and_then(|gem| skill::gem_def(data, gem)),
     );
-    let level_bonus = if main.gem.is_none() && base_setup.types.contains("SkillGrantedBySupport") {
-        default_offset
+    let level_bonus = if main.granted_by_support {
+        inherited_level_offset(env, main, group_slot, data, constants)
     } else {
+        let default_offset = if main.gem.is_none() {
+            f64::from(main.default_level.saturating_sub(1))
+        } else {
+            0.0
+        };
         base_db.sum(ModType::Base, &["GemLevel"], &level_cfg) + default_offset
     };
     let mut setup = skill::build(main, data, constants, level_bonus, env.gemling_quality());
@@ -95,14 +112,17 @@ fn prepare_skill_setup<'a>(
             .insert("totemLifeMult".to_owned(), totem.life_mult);
     }
     setup.apply_scalars(&base_db);
-    setup.apply_skill_data(&base_db, &base_cfg);
-    let _ = setup.stat_set_index;
     base_db.add_list(&setup.mods);
+    setup.apply_skill_data(&base_db, &base_cfg);
     apply_corrupted_cry_mods(env, &mut base_db, &base_cfg);
     if setup.types.contains("Channel") {
         base_db.state.set_condition("Channelling", true);
     }
     apply_skill_functions(main, &mut base_db, &base_cfg, &mut setup);
+    // The stages of the skill change its data.
+    setup.apply_skill_data(&base_db, &base_cfg);
+    let enemy_life = constants.monster_tables.life.at_level(env.enemy_level);
+    apply_corpse_explosion(enemy_life, &mut setup);
     apply_crossbow_ammo_mods(
         main,
         data,
@@ -400,7 +420,7 @@ fn is_blasphemy_triggered(skill: &MainSkill<'_>, data: &GameDataBundle) -> bool 
         .any(|(support, _)| support.id == "SupportBlasphemyPlayer")
 }
 
-/// `LifeCost` of each active skill other than `main_gem`, skipping Blasphemy-triggered curses and
+/// `LifeCost` of each active skill other than `main`, skipping Blasphemy-triggered curses and
 /// skills that emit no cost output (`Calcs.lua:533-561`). Calculated lazily as iterated.
 fn other_life_costs<'a>(
     env: &'a Env<'a>,
@@ -408,7 +428,7 @@ fn other_life_costs<'a>(
     data: &'a GameDataBundle,
     constants: &'a Poe2Constants,
     action_speed: f64,
-    main_gem: Option<&'a GemSpec>,
+    main: &'a MainSkill<'a>,
 ) -> impl Iterator<Item = f64> + 'a {
     skill::groups_with_activity(doc)
         .filter(|(_, active)| *active)
@@ -416,7 +436,8 @@ fn other_life_costs<'a>(
             skill::group_active_skills(group, data).map(|skill| (skill, group.slot.as_deref()))
         })
         .filter(move |(skill, _)| {
-            let is_main = matches!((skill.gem, main_gem), (Some(a), Some(b)) if std::ptr::eq(a, b));
+            let is_main = std::ptr::eq(skill.skill, main.skill)
+                && matches!((skill.gem, main.gem), (Some(a), Some(b)) if std::ptr::eq(a, b));
             !is_main && !is_blasphemy_triggered(skill, data)
         })
         .filter_map(move |(skill, slot)| {
@@ -450,7 +471,7 @@ pub(super) fn calculate(
             action_speed,
             defence: out,
         }
-        .resolve(&main, main.gem, slot);
+        .resolve(&main, slot);
         evaluate_skill(
             env,
             &main,
@@ -468,7 +489,7 @@ pub(super) fn calculate(
             let main_cost = (!is_blasphemy_triggered(&main, data))
                 .then(|| out.number("LifeCost"))
                 .flatten();
-            let others = other_life_costs(env, doc, data, constants, action_speed, main.gem);
+            let others = other_life_costs(env, doc, data, constants, action_speed, &main);
             costs::record_eternal_life_warning(main_cost.into_iter().chain(others), out);
         }
     }

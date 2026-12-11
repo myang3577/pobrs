@@ -1,5 +1,5 @@
-//! Skills whose data depends on their modifiers: the stages of multi-stage skills and the
-//! `preDamageFunc` of `Data/Skills` upstream.
+//! Skills whose data depends on their modifiers: the stages of multi-stage skills, the
+//! `preDamageFunc` of `Data/Skills` upstream, and corpse explosions.
 
 use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModType};
 
@@ -66,27 +66,28 @@ pub(in crate::calc::offence) fn apply_skill_functions(
         set("hitTimeMultiplier", times);
         set("channelTimeMultiplier", times);
     };
-    match (id, stage) {
-        (_, Some(stage)) if HIT_AFTER_STAGES_SKILLS.contains(&id) => set_times(stage),
-        (_, Some(stage)) if CHANNEL_STAGES_SKILLS.contains(&id) => {
+    let stage = stage.unwrap_or(0.0);
+    match id {
+        _ if HIT_AFTER_STAGES_SKILLS.contains(&id) => set_times(stage),
+        _ if CHANNEL_STAGES_SKILLS.contains(&id) => {
             set("channelTimeMultiplier", stage);
         }
-        ("BonestormPlayer", Some(stage)) => {
+        "BonestormPlayer" => {
             set_times((stage / projectile_count(base_db, base_cfg)).ceil());
             set("dpsMultiplier", stage);
         }
-        ("PlasmaBlastPlayer", _) => {
+        "PlasmaBlastPlayer" => {
             set("channelTimeMultiplier", 1.0);
         }
-        ("ShieldChargePlayer", _) => set_times(1.0),
-        ("FlickerStrikePlayer", _) => {
+        "ShieldChargePlayer" => set_times(1.0),
+        "FlickerStrikePlayer" => {
             let strikes = ["AdditionalFlickersPerPowerCharge"];
             set(
                 "averageBurstHits",
                 1.0 + base_db.sum(ModType::Base, &strikes, base_cfg),
             );
         }
-        ("ChaosFrogExplosionPlayer", _) => {
+        "ChaosFrogExplosionPlayer" => {
             let interval = base_db.sum(ModType::Base, &["ToadSpawnInterval"], base_cfg);
             if interval == 0.0 {
                 // An inactive support cannot spawn toads or deal damage, including ailments.
@@ -101,5 +102,26 @@ pub(in crate::calc::offence) fn apply_skill_functions(
             }
         }
         _ => {}
+    }
+}
+
+/// Adds the part of the life of a corpse that its explosion deals as damage. A corpse has the life
+/// of an enemy (`CalcOffence.lua:2559-2565`).
+pub(in crate::calc::offence) fn apply_corpse_explosion(enemy_life: f64, setup: &mut SkillSetup) {
+    let data = |key: &str| setup.data.get(key).copied();
+    if data("explodeCorpse").is_none_or(|value| value == 0.0) {
+        return;
+    }
+    let multiplier = data("corpseExplosionLifeMultiplier")
+        .or_else(|| data("selfFireExplosionLifeMultiplier"))
+        .unwrap_or(0.0);
+    let damage = data("corpseLife").unwrap_or(enemy_life) * multiplier;
+    let kind = setup
+        .text_data
+        .get("corpseExplosionDamageType")
+        .map_or("Physical", String::as_str);
+    let keys = ["Min", "Max"].map(|bound| format!("{kind}Bonus{bound}"));
+    for key in keys {
+        setup.data.insert(key, damage);
     }
 }

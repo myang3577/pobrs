@@ -1,7 +1,7 @@
 //! Attack/cast speed, cooldowns, crossbow reload, base damage, enemy mitigation inputs, hit
 //! chance, and critical strikes (`CalcOffence.lua` upstream).
 
-use pob_core::mod_db::{EvalConfig, ModDB, ModFlags, ModStore, ModType, ModValue};
+use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModType, ModValue};
 use pob_data_gen::constants::Poe2Constants;
 use pob_data_gen::game_data::{GameDataBundle, SkillDef, SkillLevelDef};
 
@@ -9,6 +9,7 @@ use super::super::damage::{Damage, Enemy, TYPES};
 use super::super::items::Weapon;
 use super::super::setup::Env;
 use super::super::skill::{self, MainSkill, SkillSetup};
+use super::skill_cfg::is_weapon_attack;
 
 /// Attack rate of an unarmed character (`data.unarmedWeaponData`).
 const UNARMED_ATTACK_RATE: f64 = 1.65;
@@ -38,6 +39,8 @@ pub(super) struct SpeedInput<'a> {
     pub skill: &'a SkillDef,
     pub weapon: Option<&'a Weapon>,
     pub attack_multiplier: Option<f64>,
+    /// Base time that replaces the attack time or the cast time.
+    pub cast_time_override: Option<f64>,
     pub action_speed: f64,
     pub tick_rate: f64,
     pub channelled: bool,
@@ -56,6 +59,26 @@ pub(super) fn is_self_cast(setup: &SkillSetup) -> bool {
         .any(|t| setup.types.contains(*t))
 }
 
+/// The skill that loads the ammunition of a crossbow skill. The same gem grants it.
+pub(super) fn ammo_skill<'a>(
+    main: &MainSkill<'_>,
+    data: &'a GameDataBundle,
+) -> Option<&'a SkillDef> {
+    let has_type = |skill: &SkillDef, name: &str| skill.skill_types.iter().any(|t| t == name);
+    if !has_type(main.skill, "CrossbowSkill")
+        || ["Grenade", "CrossbowAmmoSkill"]
+            .iter()
+            .any(|name| has_type(main.skill, name))
+    {
+        return None;
+    }
+    skill::gem_effects(data, main.gem?)
+        .into_iter()
+        .find(|effect| has_type(effect, "CrossbowAmmoSkill"))
+}
+
+/// Gives the bolt count and reload speed of the ammunition to a crossbow skill. A skill without
+/// ammunition has at least one bolt (`calcCrossbowAmmoStats`).
 pub(super) fn apply_crossbow_ammo_mods(
     main: &MainSkill<'_>,
     data: &GameDataBundle,
@@ -63,43 +86,35 @@ pub(super) fn apply_crossbow_ammo_mods(
     (level_bonus, include_alt_quality): (f64, bool),
     db: &mut ModDB<'_>,
 ) {
-    let Some(gem) = main.gem else {
-        return;
-    };
-    let Some(gem_def) = skill::gem_def(data, gem) else {
-        return;
-    };
-    for id in &gem_def.additional_granted_effect_ids {
-        let Some(ammo_skill) = data.skill_by_id(id) else {
-            continue;
-        };
-        if ammo_skill.id == main.skill.id
-            || !ammo_skill
-                .skill_types
-                .iter()
-                .any(|t| t == "CrossbowAmmoSkill")
-        {
-            continue;
-        }
-        let ammo_setup = skill::build_skill(
-            ammo_skill,
-            Some(gem),
-            main.group_gems,
-            data,
-            constants,
-            level_bonus,
-            skill::BuildOptions {
-                collect_globals: false,
-                include_alt_quality,
-                summon_types: None,
-            },
+    let Some(ammo) = ammo_skill(main, data) else {
+        let bolts = db.sum(
+            ModType::Base,
+            &["CrossbowBoltCount"],
+            &EvalConfig::default(),
         );
-        for m in ammo_setup.mods {
-            if matches!(m.name.as_str(), "CrossbowBoltCount" | "ReloadSpeed") {
-                db.add_mod(m);
-            }
+        if bolts < 1.0 {
+            db.add_mod(Mod::number("CrossbowBoltCount", ModType::Base, 1.0 - bolts));
         }
         return;
+    };
+    let ammo_setup = skill::build_skill(
+        ammo,
+        main.gem,
+        main.group_gems,
+        data,
+        constants,
+        level_bonus,
+        skill::BuildOptions {
+            collect_globals: false,
+            include_alt_quality,
+            summon_types: None,
+            granted_by_support: false,
+        },
+    );
+    for m in ammo_setup.mods {
+        if matches!(m.name.as_str(), "CrossbowBoltCount" | "ReloadSpeed") {
+            db.add_mod(m);
+        }
     }
 }
 
@@ -179,7 +194,7 @@ pub(super) fn crossbow_reload(
     let reload_inc = db.sum(ModType::Inc, &["ReloadSpeed", "Speed"], cfg);
     let reload_more = db.more(&["ReloadSpeed", "Speed"], cfg);
     let reload_time = base_reload / ((1.0 + reload_inc / 100.0) * reload_more).max(1e-6);
-    let bolt_count = db.sum(ModType::Base, &["CrossbowBoltCount"], cfg).max(1.0);
+    let bolt_count = db.sum(ModType::Base, &["CrossbowBoltCount"], cfg);
     let chance_no_consume = db.sum(ModType::Base, &["ChanceToNotConsumeAmmo"], cfg);
     let chance_instant = db
         .sum(ModType::Base, &["InstantReloadChance"], cfg)
@@ -217,7 +232,7 @@ pub(super) fn base_damage(
     level_multiplier: Option<f64>,
     weapon: Option<&Weapon>,
 ) -> Damage {
-    let attack = cfg.flags.contains(ModFlags::ATTACK);
+    let attack = is_weapon_attack(cfg);
     let multiplier = level_multiplier
         .or_else(|| setup.data.get("baseMultiplier").copied())
         .unwrap_or(1.0);
@@ -256,7 +271,10 @@ pub(super) fn inherent_damage(
                 .copied()
                 .unwrap_or(0.0)
         };
-        (read("Min"), read("Max"))
+        (
+            read("Min") + read("BonusMin"),
+            read("Max") + read("BonusMax"),
+        )
     }
 }
 
@@ -277,9 +295,11 @@ pub(super) fn build_enemy<'a>(env: &'a Env<'a>, constants: &Poe2Constants) -> En
 }
 
 pub(super) fn speed(input: &SpeedInput<'_>, db: &dyn ModStore, cfg: &EvalConfig) -> f64 {
-    let is_attack = cfg.flags.contains(ModFlags::ATTACK);
+    let is_attack = is_weapon_attack(cfg);
     let extra_time = db.sum(ModType::Base, &["Speed"], cfg);
-    let base_time = if is_attack {
+    let base_time = if let Some(time) = input.cast_time_override {
+        time + if is_attack { 0.0 } else { extra_time }
+    } else if is_attack {
         let rate = input.weapon.map_or(UNARMED_ATTACK_RATE, |w| w.attack_rate)
             * (1.0 + input.attack_multiplier.unwrap_or(0.0) / 100.0);
         if rate <= 0.0 {
@@ -287,10 +307,7 @@ pub(super) fn speed(input: &SpeedInput<'_>, db: &dyn ModStore, cfg: &EvalConfig)
         }
         1.0 / rate + extra_time
     } else {
-        match input.skill.cast_time {
-            Some(time) if time > 0.0 => time + extra_time,
-            _ => return 0.0,
-        }
+        input.skill.cast_time.unwrap_or(1.0) + extra_time
     };
     let inc = db.sum(ModType::Inc, &["Speed"], cfg);
     let factor = round_to((1.0 + inc / 100.0) * db.more(&["Speed"], cfg), 2);
@@ -329,6 +346,7 @@ pub(super) fn unarmed_weapon(env: &Env, constants: &Poe2Constants) -> Weapon {
         damage,
         crit_chance: crit,
         attack_rate: UNARMED_ATTACK_RATE,
+        local_speed_inc: 0.0,
         range: 6.0,
         reload_time: None,
         accuracy: 0.0,

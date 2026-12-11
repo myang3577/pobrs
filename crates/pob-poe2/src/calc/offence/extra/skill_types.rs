@@ -1,5 +1,5 @@
-//! Outputs that only skills of one skill type have: curses, marks, warcries, Perfect Timing,
-//! hazards, links, and Remnants (`CalcOffence.lua:1715-1830`).
+//! Outputs that only skills of one kind have: curses, marks, warcries, Perfect Timing, hazards,
+//! links, Remnants (`CalcOffence.lua:1715-1830`), and Parry.
 
 use pob_core::mod_db::{EvalConfig, ModStore, ModType};
 
@@ -63,6 +63,34 @@ fn record_remnants(inp: &ExtraOffenceInput<'_>, cfg: &EvalConfig, out: &mut Calc
     }
 }
 
+/// Duration and magnitude of the Parried debuff, and the range of the Parry
+/// (`CalcOffence.lua:6653-6695`).
+fn record_parry(inp: &ExtraOffenceInput<'_>, cfg: &EvalConfig, out: &mut CalcOutput) {
+    let data = |key: &str| inp.setup.data.get(key).copied();
+    let factor = |name: &str| mod_mult_full(inp.db, cfg, &[name]);
+    let magnitude = factor("ParryDebuffMagnitude");
+    if data("parryDebuffBaseMagnitude").is_some() && (magnitude - 1.0).abs() > f64::EPSILON {
+        out.set("ParryDebuffMagnitudeMod", magnitude);
+    }
+    if let Some(duration) = data("parryDebuffDuration").filter(|duration| *duration > 0.0) {
+        let expiration = mod_mult_full(&inp.env.enemy_db, cfg, &["BuffExpireFaster"])
+            .max(inp.env.misc.buff_expiration_slow_cap);
+        out.set(
+            "ParryDebuffDuration",
+            duration * factor("ParryDebuffDuration") / expiration,
+        );
+    }
+    let ranges = [
+        ("parryRangeNonProj", "ParryRangeNonProj"),
+        ("parryRangeProj", "ParryRangeProj"),
+    ];
+    if ranges.iter().any(|(key, _)| data(key).is_some()) {
+        for (key, name) in ranges {
+            out.set(name, data(key).unwrap_or(0.0) * factor(name));
+        }
+    }
+}
+
 pub(super) fn record(inp: &ExtraOffenceInput<'_>, out: &mut CalcOutput) {
     let cfg = &inp.passes[0].cfg;
     let has_type = |name: &str| inp.setup.types.contains(name);
@@ -101,4 +129,5 @@ pub(super) fn record(inp: &ExtraOffenceInput<'_>, out: &mut CalcOutput) {
     if has_type("GeneratesRemnants") {
         record_remnants(inp, cfg, out);
     }
+    record_parry(inp, cfg, out);
 }

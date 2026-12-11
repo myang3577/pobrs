@@ -114,6 +114,7 @@ fn make_skill(
         plus_version_of: None,
         part_count: 0,
         minion_list: Vec::new(),
+        weapon_types: Vec::new(),
     }
 }
 

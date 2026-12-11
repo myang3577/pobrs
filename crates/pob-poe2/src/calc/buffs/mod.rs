@@ -1,6 +1,5 @@
 //! Persistent Spirit buffs, heralds, auras, and active-skill self-buffs (`CalcPerform.lua`).
 
-mod granted_effects;
 mod modifier_scaling;
 mod other_weapon_set;
 mod wither;
@@ -15,14 +14,13 @@ use pob_data_gen::tree::PassiveTreeData;
 
 use crate::mod_parser::with_gem_types;
 
-pub(super) use granted_effects::granted_effects;
 pub(in crate::calc) use modifier_scaling::{merge_mod, scale_in, scale_one};
 
 use super::config;
 use super::offence;
 use super::setup::Env;
 use super::skill::presence;
-use super::skill::{self, GlobalMod, totems};
+use super::skill::{self, GlobalMod, MainSkill, totems};
 
 /// Buffs collected across enabled skill groups, keyed by buff name.
 #[derive(Default)]
@@ -93,23 +91,8 @@ fn collect_group(
     constants: &Poe2Constants,
     collector: &mut BuffCollector,
 ) {
-    collect_group_gems(envs, &group.gems, data, constants, collector);
-}
-
-fn collect_group_gems(
-    envs: BuffEnvs<'_>,
-    gems: &[GemSpec],
-    data: &GameDataBundle,
-    constants: &Poe2Constants,
-    collector: &mut BuffCollector,
-) {
-    for gem in gems.iter().filter(|g| g.enabled) {
-        for (effect, enabled) in granted_effects(data, gem) {
-            if !enabled || effect.is_support {
-                continue;
-            }
-            collect_skill(envs, effect, gem, gems, data, constants, collector);
-        }
+    for main in skill::group_active_skills(group, data) {
+        collect_skill(envs, &main, data, constants, collector);
     }
 }
 
@@ -180,28 +163,17 @@ fn tree_granted_groups(
     (granted, replaced)
 }
 
-pub(super) fn build_skill_for_group(
+pub(super) fn build_group_skill(
     env: &Env,
-    effect: &SkillDef,
-    gem: &GemSpec,
-    group_gems: &[GemSpec],
+    main: &MainSkill<'_>,
     data: &GameDataBundle,
     constants: &Poe2Constants,
-    collect_globals: bool,
 ) -> (skill::SkillSetup, f64) {
     let envs = BuffEnvs {
         apply: env,
         level: env,
     };
-    build_skill_in_envs(
-        envs,
-        effect,
-        gem,
-        group_gems,
-        data,
-        constants,
-        collect_globals,
-    )
+    build_skill_in_envs(envs, main, data, constants, false)
 }
 
 /// The environment that applies a buff, and the one whose gear sets the level of the skill.
@@ -211,39 +183,62 @@ struct BuffEnvs<'a> {
     level: &'a Env<'a>,
 }
 
+/// Level bonus of a skill. A skill that a support gem grants inherits the level of the skill that
+/// the gem supports.
+fn level_bonus(
+    envs: BuffEnvs<'_>,
+    main: &MainSkill<'_>,
+    data: &GameDataBundle,
+    constants: &Poe2Constants,
+) -> f64 {
+    if main.granted_by_support {
+        let (Some(supported), Some(gem)) = (skill::supported_skill(main, data), main.gem) else {
+            return 0.0;
+        };
+        let (setup, bonus) = build_skill_in_envs(envs, &supported, data, constants, false);
+        let bonus = bonus + setup.support_level_bonus;
+        let level = skill::gem_level(supported.skill, supported.gem, bonus);
+        return f64::from(level) - f64::from(skill::instance_level(gem));
+    }
+    let mut types: BTreeSet<String> = main.skill.skill_types.iter().cloned().collect();
+    let _ = skill::link_supports(main.group_gems, data, &mut types);
+    let cfg = with_gem_types(
+        skill_cfg(main.skill, &types),
+        main.gem.and_then(|gem| skill::gem_def(data, gem)),
+    );
+    envs.level.db.sum(ModType::Base, &["GemLevel"], &cfg)
+}
+
 fn build_skill_in_envs(
     envs: BuffEnvs<'_>,
-    effect: &SkillDef,
-    gem: &GemSpec,
-    group_gems: &[GemSpec],
+    main: &MainSkill<'_>,
     data: &GameDataBundle,
     constants: &Poe2Constants,
     collect_globals: bool,
 ) -> (skill::SkillSetup, f64) {
     let env = envs.apply;
-    let mut base_types: BTreeSet<String> = effect.skill_types.iter().cloned().collect();
-    let _ = skill::link_supports(group_gems, data, &mut base_types);
-    let base_cfg = skill_cfg(effect, &base_types);
-    let level_cfg = with_gem_types(base_cfg, skill::gem_def(data, gem));
-    let level_bonus = envs.level.db.sum(ModType::Base, &["GemLevel"], &level_cfg);
+    let bonus = level_bonus(envs, main, data, constants);
     let mut setup = skill::build_skill(
-        effect,
-        Some(gem),
-        group_gems,
+        main.skill,
+        main.gem,
+        main.group_gems,
         data,
         constants,
-        level_bonus,
+        bonus,
         skill::BuildOptions {
             collect_globals,
             include_alt_quality: env.gemling_quality(),
             summon_types: None,
+            granted_by_support: main.granted_by_support,
         },
     );
     setup.apply_scalars(&env.db);
     // Player `SkillData` entries override the skill's own data (`CalcActiveSkill.lua`).
-    let cfg = skill_cfg(effect, &setup.types);
-    setup.apply_skill_data(&env.db, &cfg);
-    (setup, level_bonus)
+    let cfg = skill_cfg(main.skill, &setup.types);
+    let mut skill_db = ModDB::with_parent(&env.db);
+    skill_db.add_list(&setup.mods);
+    setup.apply_skill_data(&skill_db, &cfg);
+    (setup, bonus)
 }
 
 struct BuffSkip {
@@ -265,14 +260,16 @@ impl BuffSkip {
 
 fn collect_skill(
     envs: BuffEnvs<'_>,
-    effect: &SkillDef,
-    gem: &GemSpec,
-    group_gems: &[GemSpec],
+    main: &MainSkill<'_>,
     data: &GameDataBundle,
     constants: &Poe2Constants,
     collector: &mut BuffCollector,
 ) {
-    let (setup, _) = build_skill_in_envs(envs, effect, gem, group_gems, data, constants, true);
+    let (setup, _) = build_skill_in_envs(envs, main, data, constants, true);
+    let effect = main.skill;
+    if offence::weapon_disabled(effect, &setup, envs.level) {
+        return;
+    }
     let env = envs.apply;
     let cfg = skill_cfg(effect, &setup.types);
     let mut skill_db = ModDB::with_parent(&env.db);

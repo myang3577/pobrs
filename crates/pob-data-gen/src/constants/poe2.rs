@@ -257,6 +257,9 @@ pub struct Poe2MonsterTables {
     /// Monster level of a minion by the level of its skill.
     #[serde(rename = "minionLevelTable")]
     pub minion_level: MonsterTable,
+    /// Life.
+    #[serde(rename = "monsterLifeTable")]
+    pub life: MonsterTable,
     /// Life of a monster that fights for the player.
     #[serde(rename = "monsterAllyLifeTable")]
     pub ally_life: MonsterTable,

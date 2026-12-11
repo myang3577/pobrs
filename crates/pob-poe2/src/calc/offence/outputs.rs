@@ -88,7 +88,7 @@ fn record_burst_and_costs(
     o: &mut CalcOutput,
     db: &ModDB<'_>,
     setup: &SkillSetup,
-    level_def: Option<&SkillLevelDef>,
+    cost_def: Option<&SkillLevelDef>,
     passes: &[HandResult],
     comb: &CombinedHandStats,
     cast_time: Option<f64>,
@@ -107,7 +107,7 @@ fn record_burst_and_costs(
     let cost_input = costs::CostInput {
         db,
         cfg: &passes[0].cfg,
-        gem_cost: level_def.map(|l| &l.cost),
+        gem_cost: cost_def.map(|l| &l.cost),
         speed: comb.speed,
         cooldown: passes[0].skill_cooldown,
         totem: setup.skill_flags.contains("totem"),
@@ -123,7 +123,7 @@ pub(super) struct SkillOutputs<'a> {
     pub setup: &'a SkillSetup,
     pub enemy: &'a Enemy<'a>,
     pub constants: &'a Poe2Constants,
-    pub level_def: Option<&'a SkillLevelDef>,
+    pub cost_def: Option<&'a SkillLevelDef>,
     pub level: u32,
     pub passes: &'a [HandResult],
     pub comb: &'a CombinedHandStats,
@@ -183,7 +183,7 @@ pub(super) fn record(inp: &SkillOutputs<'_>, o: &mut CalcOutput) {
         o,
         inp.db,
         inp.setup,
-        inp.level_def,
+        inp.cost_def,
         inp.passes,
         inp.comb,
         inp.main.skill.cast_time,
@@ -196,7 +196,6 @@ pub(super) fn record(inp: &SkillOutputs<'_>, o: &mut CalcOutput) {
             env: inp.env,
             db: inp.db,
             setup: inp.setup,
-            skill_id: &inp.main.skill.id,
             enemy: inp.enemy,
             constants: inp.constants,
             passes: inp.passes,
@@ -206,21 +205,15 @@ pub(super) fn record(inp: &SkillOutputs<'_>, o: &mut CalcOutput) {
         o,
     );
     if let Some(gem) = inp.main.gem {
-        let weapon_disabled = extra::weapon_disabled(&inp.main.skill.id, &inp.setup.types, inp.env);
         o.set_flag("GemHasLevel", true);
-        if weapon_disabled {
-            o.set("GemLevel", 1.0);
-            o.set("GemQuality", 0.0);
-        } else {
-            o.set("GemLevel", f64::from(inp.level));
-            let base_q = f64::from(gem.quality.unwrap_or(0) + inp.setup.support_quality_bonus);
-            let bonus_q = inp.db.sum(
-                ModType::Base,
-                &["GemQuality", "GemGlobalQuality", "GemSupportQuality"],
-                &inp.passes[0].cfg,
-            );
-            o.set("GemQuality", base_q + bonus_q);
-        }
+        o.set("GemLevel", f64::from(inp.level));
+        let base_q = f64::from(gem.quality.unwrap_or(0) + inp.setup.support_quality_bonus);
+        let bonus_q = inp.db.sum(
+            ModType::Base,
+            &["GemQuality", "GemGlobalQuality", "GemSupportQuality"],
+            &inp.passes[0].cfg,
+        );
+        o.set("GemQuality", base_q + bonus_q);
     }
 }
 

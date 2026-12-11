@@ -85,3 +85,13 @@ fn toads_deal_damage_only_when_an_interval_spawns_them() -> Result<(), String> {
     assert_eq!(num(&inactive, "AverageHit")?, 0.0);
     Ok(())
 }
+
+#[test]
+fn skill_data_can_depend_on_the_stage() -> Result<(), String> {
+    let mut radius = skill_data("radiusExtra", &json!(4.0));
+    radius["tags"] = json!([{ "type": "Multiplier", "var": "SuperchargedSlamStage" }]);
+    let mods = [skill_data("radius", &json!(20.0)), radius];
+    let out = staged("SuperchargedSlamPlayer", "Supercharged Slam", 3.0, &mods)?;
+    assert_eq!(num(&out, "AreaOfEffectRadius")?, 32.0);
+    Ok(())
+}

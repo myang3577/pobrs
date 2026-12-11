@@ -8,6 +8,7 @@ use pob_core::mod_db::{EvalConfig, ModFlags, ModStore, ModType};
 use super::super::extra::shield_weapon;
 use super::super::hands::{HandResult, PassContext, crit_store, damage_store};
 use super::super::mechanics::{inherent_damage, is_self_cast};
+use super::super::skill_cfg::is_weapon_attack;
 use crate::calc::damage::{self, TYPES};
 use crate::calc::items::{self, Weapon};
 
@@ -39,7 +40,7 @@ pub(in crate::calc::offence) fn capture(
         } else {
             (ctx.env.gear.offhand.as_ref(), "Weapon 2")
         };
-        let attack = pass.cfg.flags.contains(ModFlags::ATTACK);
+        let attack = is_weapon_attack(&pass.cfg);
         let skill_source = format!("Skill:{}", ctx.main.skill.name);
         let source = if shield_attack || attack && weapon.is_some_and(|w| w.kind != "None") {
             items::breakdown_item_source(doc, slot)
@@ -149,7 +150,7 @@ fn capture_speed(
         return;
     }
     if first {
-        let rate = if cfg.flags.contains(ModFlags::ATTACK) {
+        let rate = if is_weapon_attack(cfg) {
             let scale = ctx
                 .level_def
                 .and_then(|level| level.attack_speed_multiplier)
@@ -303,7 +304,7 @@ fn capture_crit_base(
             inherent,
             &format!("Skill:{}", ctx.main.skill.name),
         );
-    } else if cfg.flags.contains(ModFlags::ATTACK) {
+    } else if is_weapon_attack(cfg) {
         record(
             b,
             "CritChance",
@@ -325,7 +326,7 @@ fn capture_hit(
     if !cfg.flags.contains(ModFlags::HIT) {
         return;
     }
-    let attack = cfg.flags.contains(ModFlags::ATTACK);
+    let attack = is_weapon_attack(cfg);
     let db = damage_store(ctx.db, &pass.exerted);
     let multiplier = ctx
         .skill_base_multiplier()

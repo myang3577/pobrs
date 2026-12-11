@@ -18,7 +18,7 @@ mod weapon;
 pub(super) use hit_time::{HitTiming, HitTimingInput, hit_rate, hit_timing};
 pub(super) use minion::minion_actor;
 pub(super) use skill_dot::{SkillDot, generic_skill_dot};
-pub(super) use skill_functions::apply_skill_functions;
+pub(super) use skill_functions::{apply_corpse_explosion, apply_skill_functions};
 pub(super) use speed_conversions::{
     apply_cast_speed_to_projectile_speed, apply_projectile_speed_to_bow_damage,
 };
@@ -26,7 +26,8 @@ pub(super) use warcry::{
     ExertedAttacks, apply_corrupted_cry_mods, exerted_attacks, warcry_cast_time,
 };
 pub(in crate::calc) use warcry::{Warcries, warcries};
-pub(super) use weapon::{shield_weapon, weapon_disabled};
+pub(super) use weapon::shield_weapon;
+pub(in crate::calc) use weapon::weapon_disabled;
 
 use pob_core::mod_db::{EvalConfig, ModDB, ModStore, ModType};
 use pob_data_gen::constants::Poe2Constants;
@@ -42,7 +43,6 @@ pub(super) struct ExtraOffenceInput<'a> {
     pub env: &'a Env<'a>,
     pub db: &'a ModDB<'a>,
     pub setup: &'a SkillSetup,
-    pub skill_id: &'a str,
     pub enemy: &'a Enemy<'a>,
     pub constants: &'a Poe2Constants,
     pub passes: &'a [HandResult],
@@ -80,10 +80,6 @@ fn record_spirit_reserved_mod(inp: &ExtraOffenceInput<'_>, out: &mut CalcOutput)
 
 /// Emits secondary offence outputs (`AoE`, range, projectiles, buildups, and spell hit extras).
 pub(super) fn record(inp: &ExtraOffenceInput<'_>, out: &mut CalcOutput) {
-    // Skills the equipped weapon cannot use (`skillFlags.disable`) stop before these outputs.
-    if weapon_disabled(inp.skill_id, &inp.setup.types, inp.env) {
-        return;
-    }
     let _ = inp.comb.dps_multiplier;
     area::record_weapon_range_and_area(inp, out);
     record_spirit_reserved_mod(inp, out);
