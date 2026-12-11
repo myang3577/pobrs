@@ -349,8 +349,8 @@ fn encode_header(spec: &TreeSpec) -> Result<[u8; 6], TreeUrlError> {
 ///
 /// Returns [`TreeUrlError::MissingClassId`] when `spec.class_id` is `None`, or
 /// [`TreeUrlError::ValueOutOfRange`] if a header field exceeds the binary format width.
-pub fn encode_tree_url(game: Game, spec: &TreeSpec) -> Result<String, TreeUrlError> {
-    encode_tree_url_excluding(game, spec, &[])
+pub fn encode_tree_url(spec: &TreeSpec) -> Result<String, TreeUrlError> {
+    encode_tree_url_excluding(spec, &[])
 }
 
 /// Partitioned binary sections ready to be serialized into a version 6 tree URL.
@@ -413,7 +413,6 @@ fn push_encoded_node(id: u32, mastery_map: &BTreeMap<u32, u32>, sections: &mut E
 /// Returns [`TreeUrlError::MissingClassId`] when `spec.class_id` is `None`, or
 /// [`TreeUrlError::ValueOutOfRange`] if a header field exceeds the binary format width.
 pub fn encode_tree_url_excluding(
-    _game: Game,
     spec: &TreeSpec,
     excluded_nodes: &[u32],
 ) -> Result<String, TreeUrlError> {

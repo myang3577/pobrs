@@ -316,7 +316,6 @@ pub(super) fn apply_decoded_spec_update(
 /// Call after [`apply_decoded_spec_update`]: like upstream `DecodeURL`, a cluster node ID is kept
 /// only when a cluster jewel mounted on the newly allocated sockets (`subgraphs`) generates it.
 pub(super) fn finish_decoded_spec_update(
-    game: Game,
     spec: &mut TreeSpec,
     decoded: &DecodedTreeUrl,
     tree: &PassiveTreeData,
@@ -328,5 +327,5 @@ pub(super) fn finish_decoded_spec_update(
         }
     }
     spec.mastery_effects = filter_decoded_masteries(&decoded.mastery_effects, &spec.nodes, tree);
-    spec.url = crate::export::encode_spec_url(game, spec, Some(tree)).ok();
+    spec.url = crate::export::encode_spec_url(spec, Some(tree)).ok();
 }
