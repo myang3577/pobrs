@@ -18,6 +18,7 @@ const INACTIVE_LABELS: Readonly<Record<InactiveGem, string>> = {
   group_disabled: "The skill group is disabled",
   superseded: "Superseded by another support gem",
   unsupported: "Unsupported",
+  unusable: "The equipped items cannot use the skill",
   weapon_set: "The skill group is in the inactive weapon set",
 };
 

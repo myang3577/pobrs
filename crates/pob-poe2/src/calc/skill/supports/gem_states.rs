@@ -54,9 +54,13 @@ impl GroupGems<'_, '_> {
         } = self.game;
         let (own_level, own_quality) = (own.level.unwrap_or(1), own.quality.unwrap_or(0));
         let quality = gem.quality.unwrap_or(0);
-        let active = self.actives.iter().find(|(owner, _)| *owner == index);
         let slot = self.group.slot.as_deref();
-        let resolved = active.map(|(_, main)| resolve_skill(self.env, main, slot, data, constants));
+        let actives = self.actives.iter().filter(|(owner, _)| *owner == index);
+        let resolved: Vec<_> = actives
+            .map(|(_, main)| resolve_skill(self.env, main, slot, data, constants))
+            .collect();
+        let unusable = !resolved.is_empty() && resolved.iter().all(|skill| skill.disabled);
+        let resolved = resolved.into_iter().next();
         let skill = gem_skill(data, gem);
         let level = resolved.as_ref().map_or_else(
             || skill.map_or(own_level, |skill| gem_level(skill, Some(gem), 0.0)),
@@ -87,7 +91,9 @@ impl GroupGems<'_, '_> {
                 ),
                 (GemBonusSource::Supports, i64::from(support_quality)),
             ]),
-            inactive: self.inactive(gem, skill),
+            inactive: self
+                .inactive(gem, skill)
+                .or_else(|| unusable.then_some(InactiveGem::Unusable)),
         }
     }
 

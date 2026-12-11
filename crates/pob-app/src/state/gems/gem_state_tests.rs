@@ -9,6 +9,17 @@ use crate::{AppState, GemBonus, GemBonusSource, GemState, InactiveGem};
 
 type Failure = Box<dyn std::error::Error>;
 
+/// A bow, which the skill `BowShot` needs.
+fn bow_base() -> serde_json::Value {
+    json!({"name": "Test Bow", "item_type": "Bow", "sub_type": null, "implicit_mod_types": [],
+        "tags": ["bow", "weapon"], "req_level": 1, "req_str": 0, "req_dex": 0, "req_int": 0,
+        "hidden": false,
+        "weapon": {"phys_min": 10, "phys_max": 20, "fire_min": 0, "fire_max": 0, "cold_min": 0,
+            "cold_max": 0, "lightning_min": 0, "lightning_max": 0, "chaos_min": 0,
+            "chaos_max": 0, "crit_chance_base": 5, "attack_rate_base": 1.2, "range": 120,
+            "reload_time_base": null}})
+}
+
 /// A loaded build of `game` whose skill set has `groups`.
 fn state(game: Game, groups: &str) -> Result<AppState, Failure> {
     let mut skills = vec![spell_skill("Firebolt", 100.0, &[], &json!([]))];
@@ -29,6 +40,8 @@ fn state(game: Game, groups: &str) -> Result<AppState, Failure> {
         gem["is_support"] = json!(true);
         gems.push(gem);
     }
+    let mut bow_shot = spell_skill("BowShot", 100.0, &[], &json!([]));
+    bow_shot["weapon_types"] = json!(["Bow"]);
     let level = skills[0]["levels"][0].clone();
     let levels = (1..=30).map(|number| {
         let mut level = level.clone();
@@ -36,9 +49,12 @@ fn state(game: Game, groups: &str) -> Result<AppState, Failure> {
         level
     });
     skills[0]["levels"] = levels.collect();
+    skills.push(bow_shot);
+    gems.push(active_gem("BowShot", "BowShot"));
     let mut game_bundle = bundle(game)?;
     game_bundle.data = serde_json::from_value(pob_fixtures::complete_game_data(json!({
         "game": game, "upstream_commit": "test", "gems": gems, "skills": skills,
+        "bases": [bow_base()],
     })))?;
     let (root, class, skills) = match game {
         Game::Poe1 => ("PathOfBuilding", "Marauder", "Skill Gems"),
@@ -49,6 +65,8 @@ fn state(game: Game, groups: &str) -> Result<AppState, Failure> {
     state.import_build(&format!(
         "<{root}><Build level=\"80\" className=\"{class}\" mainSocketGroup=\"1\"/>\
          <Tree activeSpec=\"1\"><Spec classId=\"1\" nodes=\"1\"/></Tree>\
+         <Items activeItemSet=\"1\"><Item id=\"1\">Rarity: NORMAL\nTest Bow</Item>\
+         <ItemSet id=\"1\"><Slot name=\"Weapon 1\" itemId=\"1\"/></ItemSet></Items>\
          <Skills activeSkillSet=\"1\"><SkillSet id=\"1\">{groups}</SkillSet></Skills>\
          <Config activeConfigSet=\"1\"><ConfigSet id=\"1\"><Input name=\"customMods\" \
          string=\"+2 to Level of all Fire Spell {skills}\"/></ConfigSet></Config></{root}>"
@@ -142,6 +160,24 @@ fn a_gem_that_does_nothing_has_the_reason() -> Result<(), Failure> {
         // A support without an active skill in its group has no reason, like upstream.
         assert_eq!(reason(2, 0)?, None, "{game}");
         assert!(state.socketed_gem_tooltip(0, 9).is_err());
+    }
+    Ok(())
+}
+
+#[test]
+fn an_attack_without_its_weapon_has_the_reason() -> Result<(), Failure> {
+    for game in [Game::Poe1, Game::Poe2] {
+        let gems = [
+            gem("BowShot", "level=\"1\""),
+            gem("Firebolt", "level=\"1\""),
+        ];
+        let group = format!("<Skill enabled=\"true\">{}</Skill>", gems.concat());
+        let mut state = state(game, &group)?;
+        assert_eq!(gem_state(&state, 0, 0)?.inactive, None, "{game}");
+        state.unequip_slot("Weapon 1")?;
+        let inactive = gem_state(&state, 0, 0)?.inactive;
+        assert_eq!(inactive, Some(InactiveGem::Unusable), "{game}");
+        assert_eq!(gem_state(&state, 0, 1)?.inactive, None, "{game}");
     }
     Ok(())
 }

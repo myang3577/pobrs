@@ -21,6 +21,7 @@ const REASONS: readonly InactiveGem[] = [
   "group_disabled",
   "superseded",
   "unsupported",
+  "unusable",
   "weapon_set",
 ];
 

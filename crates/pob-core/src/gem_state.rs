@@ -37,6 +37,8 @@ pub enum InactiveGem {
     GroupDisabled,
     /// The skill group is in the weapon set that the build does not use.
     WeaponSet,
+    /// The equipped items cannot use the skill.
+    Unusable,
     /// Another support gem of the group replaces the gem.
     Superseded,
     /// The gem cannot support an active skill of the group.

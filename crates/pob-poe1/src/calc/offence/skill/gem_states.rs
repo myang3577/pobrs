@@ -133,9 +133,18 @@ impl<'e, 'a> GroupGems<'e, 'a> {
             Some(InactiveGem::GroupDisabled)
         } else if !gems::slot_in_active_set(self.group.slot.as_deref(), use_second) {
             Some(InactiveGem::WeaponSet)
+        } else if self.is_unusable(spec) {
+            Some(InactiveGem::Unusable)
         } else {
             self.inactive_support(spec, skills)
         }
+    }
+
+    /// Whether the equipped items can use no active skill of the gem.
+    fn is_unusable(&self, spec: &GemSpec) -> bool {
+        let gems = self.actives.iter();
+        let mut own = gems.filter(|(gem, _)| std::ptr::eq(*gem, spec)).peekable();
+        own.peek().is_some() && own.all(|(_, main)| !main.equipment_usable(self.env))
     }
 
     /// Why a gem that only supports does nothing.

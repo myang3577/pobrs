@@ -74,6 +74,7 @@ type InactiveGem =
   | "group_disabled"
   | "superseded"
   | "unsupported"
+  | "unusable"
   | "weapon_set";
 
 /** The state of a gem of a skill group. */
