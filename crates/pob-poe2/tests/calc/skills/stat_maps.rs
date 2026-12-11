@@ -201,6 +201,7 @@ fn active_skill(
         damage_effectiveness: None,
         skill_types: types.iter().map(|s| (*s).to_owned()).collect(),
         weapon_types: Vec::new(),
+        hide_from_side_bar: false,
         require_skill_types: Vec::new(),
         add_skill_types: Vec::new(),
         exclude_skill_types: Vec::new(),

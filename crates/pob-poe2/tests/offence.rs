@@ -64,7 +64,7 @@ fn game_data(spell_stats: &[SpellStat], support: &Value) -> Result<GameDataBundl
     let kinds: Vec<u8> = spell_stats.iter().map(|s| s.1).collect();
     let values: Vec<f64> = spell_stats.iter().map(|s| s.2).collect();
     let spell = json!({
-        "quality_stats": [], "alt_quality_stats": [],
+        "quality_stats": [], "alt_quality_stats": [], "weapon_types": [], "hide_from_side_bar": false,
         "id": "TestBoltPlayer", "name": "Test Bolt", "is_support": false, "cast_time": 1.0,
         "base_effectiveness": null, "incremental_effectiveness": null,
         "damage_effectiveness": null, "skill_types": ["Spell", "Damage", "Fire", "HasReservation"],
@@ -95,7 +95,7 @@ fn support(require: &[&str], stats: &[(&str, f64)]) -> Value {
         .map(|(key, value)| json!({ "key": key, "value": value }))
         .collect();
     json!({
-        "quality_stats": [], "alt_quality_stats": [],
+        "quality_stats": [], "alt_quality_stats": [], "weapon_types": [], "hide_from_side_bar": false,
         "id": "TestSupportPlayer", "name": "Test Support", "is_support": true,
         "cast_time": null, "base_effectiveness": null, "incremental_effectiveness": null,
         "damage_effectiveness": null, "skill_types": [], "require_skill_types": require,
@@ -324,7 +324,7 @@ fn ehp_reads_flat_physical_and_elemental_damage_reduction() -> Result<(), String
         constants.skill_stat_map.insert(stat.to_owned(), entry);
     }
     let buff = json!({
-        "quality_stats": [], "alt_quality_stats": [],
+        "quality_stats": [], "alt_quality_stats": [], "weapon_types": [], "hide_from_side_bar": false,
         "id": "TestDrBuffPlayer", "name": "Test DR Buff", "is_support": false, "cast_time": null,
         "base_effectiveness": null, "incremental_effectiveness": null, "damage_effectiveness": null,
         "skill_types": ["Buff", "Persistent"], "require_skill_types": [],

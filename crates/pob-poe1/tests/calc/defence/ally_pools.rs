@@ -51,7 +51,7 @@ fn minion_skill(
     stat_set: &serde_json::Value,
 ) -> serde_json::Value {
     json!({
-        "quality_stats": [], "alt_quality_stats": [],
+        "quality_stats": [], "alt_quality_stats": [], "weapon_types": [], "hide_from_side_bar": false,
         "id": id, "name": name, "is_support": false, "cast_time": 0.75,
         "skill_types": skill_types, "minion_list": [minion],
         "require_skill_types": [], "add_skill_types": [], "exclude_skill_types": [],
@@ -108,7 +108,7 @@ fn push_ally_skills(skills: &mut Vec<serde_json::Value>) {
         }),
     ));
     skills.push(json!({
-        "alt_quality_stats": [],
+        "alt_quality_stats": [], "weapon_types": [], "hide_from_side_bar": false,
         "id": "SupportCompanionship", "name": "Companionship", "is_support": true,
         "skill_types": [], "require_skill_types": ["CreatesMinion"],
         "add_skill_types": [], "exclude_skill_types": ["MinionsAreUndamagable"],

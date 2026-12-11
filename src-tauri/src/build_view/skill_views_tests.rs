@@ -15,7 +15,7 @@ type TestResult = Result<(), Box<dyn std::error::Error>>;
 
 fn skill_entry(id: &str, name: &str, is_support: bool) -> serde_json::Value {
     json!({
-        "quality_stats": [], "alt_quality_stats": [],
+        "quality_stats": [], "alt_quality_stats": [], "weapon_types": [], "hide_from_side_bar": false,
         "id": id, "name": name, "is_support": is_support, "cast_time": 0.7,
         "base_effectiveness": null, "incremental_effectiveness": null,
         "damage_effectiveness": null, "skill_types": [], "require_skill_types": [],
@@ -37,7 +37,7 @@ fn gem_entry(
 ) -> serde_json::Value {
     json!({
         "id": id, "name": name, "granted_effect_id": granted,
-        "secondary_granted_effect_id": secondary, "additional_granted_effect_ids": [],
+        "secondary_granted_effect_id": secondary, "additional_granted_effect_ids": [], "granted_effect_display_order": [],
         "is_support": is_support, "natural_max_level": 20,
         "req_str": 0, "req_dex": 0, "req_int": 100, "tags": []
     })

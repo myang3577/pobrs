@@ -16,11 +16,12 @@ fn game_data() -> Value {
         "bases": [{"name": "Ring", "item_type": "Ring", "tags": [], "implicit_mod_types": [],
             "req_level": 0, "req_str": 0, "req_dex": 0, "req_int": 0, "hidden": false}],
         "gems": [{"id": "gem", "name": "Gem", "granted_effect_id": "skill", "tags": [],
-            "additional_granted_effect_ids": [], "req_str": 0, "req_dex": 0, "req_int": 0,
+            "additional_granted_effect_ids": [], "granted_effect_display_order": [], "req_str": 0, "req_dex": 0, "req_int": 0,
             "natural_max_level": 20, "is_support": false}],
         "skills": [{"id": "skill", "name": "Skill", "is_support": false, "skill_types": [],
             "require_skill_types": [], "add_skill_types": [], "exclude_skill_types": [],
             "levels": [level], "stat_sets": [stat_set], "alt_quality_stats": [],
+            "weapon_types": [], "hide_from_side_bar": false,
             "quality_stats": [{"stat": "s", "per_quality": 1, "stat_set_indexes": []}]}],
         "minions": {"minion": {"name": "Minion", "life": 1, "damage": 1, "attack_time": 1,
             "fire_resist": 0, "cold_resist": 0, "lightning_resist": 0, "chaos_resist": 0,
@@ -85,8 +86,22 @@ fn game_data_without_an_exported_field_does_not_load() -> TestResult {
         &[
             ("", &["minions", "uniques", "item_affixes", "legion"]),
             ("/bases/0", &["implicit_mod_types"]),
-            ("/gems/0", &["additional_granted_effect_ids"]),
-            ("/skills/0", &["quality_stats", "alt_quality_stats"]),
+            (
+                "/gems/0",
+                &[
+                    "additional_granted_effect_ids",
+                    "granted_effect_display_order",
+                ],
+            ),
+            (
+                "/skills/0",
+                &[
+                    "quality_stats",
+                    "alt_quality_stats",
+                    "weapon_types",
+                    "hide_from_side_bar",
+                ],
+            ),
             ("/skills/0/levels/0", &["stat_interpolation"]),
             ("/skills/0/quality_stats/0", &["stat_set_indexes"]),
             ("/skills/0/stat_sets/0", &["base_flags", "stat_map"]),

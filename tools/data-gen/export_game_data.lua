@@ -252,10 +252,7 @@ local function encode_gem(id, gem)
 		{ "granted_effect_id", str(gem.grantedEffectId) },
 		{ "secondary_granted_effect_id", opt(gem.secondaryGrantedEffectId, str) },
 		{ "additional_granted_effect_ids", array(additional_granted_effect_ids(gem), str) },
-		{
-			"granted_effect_display_order",
-			gem.grantedEffectDisplayOrder and array(gem.grantedEffectDisplayOrder, num) or nil,
-		},
+		{ "granted_effect_display_order", array(gem.grantedEffectDisplayOrder or {}, num) },
 		{ "tags", array(true_keys(gem.tags), str) },
 		{ "req_str", num(gem.reqStr or 0) },
 		{ "req_dex", num(gem.reqDex or 0) },
@@ -456,7 +453,8 @@ local function encode_skill(id, skill)
 		{ "base_mods", base_mods_json(skill) },
 		{ "plus_version_of", skill.plusVersionOf and str(skill.plusVersionOf) or nil },
 		{ "part_count", skill.parts and tostring(#skill.parts) or nil },
-		{ "weapon_types", skill.weaponTypes and array(true_keys(skill.weaponTypes), str) or nil },
+		{ "weapon_types", array(true_keys(skill.weaponTypes), str) },
+		{ "hide_from_side_bar", skill.hideFromSideBar == true and "true" or "false" },
 		{ "minion_list", skill.minionList and array(skill.minionList, str) or nil },
 	})
 end

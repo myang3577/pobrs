@@ -125,7 +125,7 @@ pub(in crate::calc) fn add_skill(bundle: &mut GameDataBundle, spec: &SkillSpec<'
     stat_sets[0]["stat_map"] = json!({ spec.stat_key: mapping });
     let levels = crate::skill_levels(&json!({"crit_chance": 6.0}));
     let skill_json = json!({
-        "quality_stats": [], "alt_quality_stats": [],
+        "quality_stats": [], "alt_quality_stats": [], "weapon_types": [], "hide_from_side_bar": false,
         "id": spec.id,
         "name": spec.id,
         "is_support": spec.is_support,
@@ -244,7 +244,7 @@ pub(in crate::calc) fn eval_main(
 /// A support for spells that adds one stat with the value 100.
 pub(in crate::calc) fn make_spell_support(id: &str, stat_key: &str) -> Value {
     json!({
-        "quality_stats": [], "alt_quality_stats": [],
+        "quality_stats": [], "alt_quality_stats": [], "weapon_types": [], "hide_from_side_bar": false,
         "id": id, "name": id, "is_support": true, "cast_time": null,
         "base_effectiveness": null, "incremental_effectiveness": null, "damage_effectiveness": null,
         "skill_types": [], "require_skill_types": ["Spell"], "add_skill_types": [],
@@ -266,7 +266,7 @@ pub(in crate::calc) fn make_spell_support(id: &str, stat_key: &str) -> Value {
 
 pub(in crate::calc) fn make_spell_skill(id: &str, elem_type: &str) -> Value {
     json!({
-        "quality_stats": [], "alt_quality_stats": [],
+        "quality_stats": [], "alt_quality_stats": [], "weapon_types": [], "hide_from_side_bar": false,
         "id": id,
         "name": id,
         "is_support": false,

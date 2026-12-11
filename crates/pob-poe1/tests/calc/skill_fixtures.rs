@@ -12,7 +12,7 @@ pub(in crate::calc) fn test_attack_skill(
     vals: &[f64],
 ) -> Value {
     json!({
-        "quality_stats": [], "alt_quality_stats": [],
+        "quality_stats": [], "alt_quality_stats": [], "weapon_types": [], "hide_from_side_bar": false,
         "id": id,
         "name": id,
         "is_support": false,
@@ -51,7 +51,7 @@ pub(in crate::calc) fn test_attack_skill(
 
 pub(in crate::calc) fn make_gem_def(id: &str, is_support: bool) -> Value {
     json!({
-        "additional_granted_effect_ids": [],
+        "additional_granted_effect_ids": [], "granted_effect_display_order": [],
         "id": format!("Gem{id}"),
         "name": id,
         "granted_effect_id": id,

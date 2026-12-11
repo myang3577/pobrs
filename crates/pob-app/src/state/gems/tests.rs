@@ -11,7 +11,7 @@ type Failure = Box<dyn std::error::Error>;
 
 fn gem(name: &str, support: bool, req: [u32; 3], max_level: u32) -> serde_json::Value {
     json!({
-        "additional_granted_effect_ids": [],
+        "additional_granted_effect_ids": [], "granted_effect_display_order": [],
         "id": format!("Gems/{name}{support}"), "name": name,
         "granted_effect_id": format!("{name}Id"), "tags": ["fire", "spell"],
         "req_str": req[0], "req_dex": req[1], "req_int": req[2],
@@ -105,14 +105,14 @@ fn skill(id: &str, part_count: u32) -> serde_json::Value {
             "label": null, "base_effectiveness": null, "incremental_effectiveness": null,
             "stat_keys": [], "constant_stats": [], "stat_map": {}, "levels": [], "base_flags": [],
         }],
-        "quality_stats": [], "alt_quality_stats": [],
+        "quality_stats": [], "alt_quality_stats": [], "weapon_types": [], "hide_from_side_bar": false,
         "part_count": part_count,
     })
 }
 
 fn part_gem(name: &str, skill_id: &str) -> serde_json::Value {
     json!({
-        "additional_granted_effect_ids": [],
+        "additional_granted_effect_ids": [], "granted_effect_display_order": [],
         "id": format!("Gems/{name}"), "name": name, "granted_effect_id": skill_id,
         "tags": [], "req_str": 0, "req_dex": 0, "req_int": 0,
         "natural_max_level": 20, "is_support": false,

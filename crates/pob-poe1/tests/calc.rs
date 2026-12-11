@@ -127,7 +127,7 @@ fn base_json(name: &str, item_type: &str, armour: &Value, weapon: &Value) -> Val
 }
 
 fn aura_gem(name: &str, is_support: bool) -> Value {
-    json!({"additional_granted_effect_ids": [], "id": format!("Gem{name}"), "name": name, "granted_effect_id": name,
+    json!({"additional_granted_effect_ids": [], "granted_effect_display_order": [], "id": format!("Gem{name}"), "name": name, "granted_effect_id": name,
            "secondary_granted_effect_id": null, "tags": [], "req_str": 0, "req_dex": 0,
            "req_int": 0, "natural_max_level": 20, "is_support": is_support})
 }
@@ -163,7 +163,7 @@ fn aura_skill() -> Value {
     let mut mapping = stat_map("Armour", "BASE", &Value::Null);
     mapping["mods"][0]["tags"] = json!([{"type": "GlobalEffect", "effectType": "Aura"}]);
     stat_sets[0]["stat_map"] = json!({ stat: mapping });
-    json!({"quality_stats": [], "alt_quality_stats": [], "id": "Determination", "name": "Determination", "is_support": false,
+    json!({"quality_stats": [], "alt_quality_stats": [], "weapon_types": [], "hide_from_side_bar": false, "id": "Determination", "name": "Determination", "is_support": false,
            "cast_time": 0, "base_effectiveness": null, "incremental_effectiveness": null,
            "damage_effectiveness": null, "skill_types": ["Aura", "HasReservation", "Spell"],
            "require_skill_types": [], "add_skill_types": [], "exclude_skill_types": [],
@@ -173,7 +173,7 @@ fn aura_skill() -> Value {
 
 /// `TestAuraSupport`: 50 percent increased aura effect and a 30 percent more mana multiplier.
 fn support_skill() -> Value {
-    json!({"quality_stats": [], "alt_quality_stats": [], "id": "TestAuraSupport", "name": "TestAuraSupport", "is_support": true, "cast_time": null,
+    json!({"quality_stats": [], "alt_quality_stats": [], "weapon_types": [], "hide_from_side_bar": false, "id": "TestAuraSupport", "name": "TestAuraSupport", "is_support": true, "cast_time": null,
            "base_effectiveness": null, "incremental_effectiveness": null,
            "damage_effectiveness": null, "skill_types": [], "require_skill_types": ["Aura"],
            "add_skill_types": [], "exclude_skill_types": [],
@@ -238,7 +238,7 @@ fn attack_support(name: &str, stat: &str, values: &[f64; 2]) -> Value {
             level["values"] = json!([values[0], values[0] * 2.0]);
         }
     }
-    json!({"quality_stats": [], "alt_quality_stats": [], "id": name, "name": name, "is_support": true, "cast_time": null,
+    json!({"quality_stats": [], "alt_quality_stats": [], "weapon_types": [], "hide_from_side_bar": false, "id": name, "name": name, "is_support": true, "cast_time": null,
            "base_effectiveness": null, "incremental_effectiveness": null,
            "damage_effectiveness": null, "skill_types": [], "require_skill_types": ["Attack"],
            "add_skill_types": [], "exclude_skill_types": [],
@@ -285,13 +285,13 @@ fn data() -> Result<GameDataBundle, serde_json::Error> {
             aura_gem("AwakenedTestAuraSupport", true),
             aura_gem("Brutality", true),
             aura_gem("Added Fire", true),
-            {"additional_granted_effect_ids": [], "id": "Metadata/Items/Gems/SkillGemTestStrike", "name": "TestStrike",
+            {"additional_granted_effect_ids": [], "granted_effect_display_order": [], "id": "Metadata/Items/Gems/SkillGemTestStrike", "name": "TestStrike",
                   "granted_effect_id": "TestStrike", "secondary_granted_effect_id": null,
                   "tags": [], "req_str": 0, "req_dex": 0, "req_int": 0,
                   "natural_max_level": 20, "is_support": false}],
         "skills": [aura_skill(), support_skill(), awakened_support_skill(),
             attack_support("Brutality", "support_more_damage", &[30.0, 30.0]),
-            attack_support("Added Fire", "attack_minimum_added_fire_damage", &[10.0, 10.0]), {"quality_stats": [], "alt_quality_stats": [], "id": "TestStrike", "name": "TestStrike", "is_support": false, "cast_time": 1,
+            attack_support("Added Fire", "attack_minimum_added_fire_damage", &[10.0, 10.0]), {"quality_stats": [], "alt_quality_stats": [], "weapon_types": [], "hide_from_side_bar": false, "id": "TestStrike", "name": "TestStrike", "is_support": false, "cast_time": 1,
                     "base_effectiveness": null, "incremental_effectiveness": null,
                     "damage_effectiveness": null, "skill_types": ["Attack", "Melee"],
                     "require_skill_types": [], "add_skill_types": [], "exclude_skill_types": [],

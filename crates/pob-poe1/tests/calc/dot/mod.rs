@@ -45,7 +45,7 @@ pub(in crate::calc) fn add_dot_spell(
         .gems
         .push(serde_json::from_value(aura_gem(id, false))?);
     bundle.skills.push(serde_json::from_value(json!({
-        "quality_stats": [], "alt_quality_stats": [],
+        "quality_stats": [], "alt_quality_stats": [], "weapon_types": [], "hide_from_side_bar": false,
         "id": id, "name": id, "is_support": false, "cast_time": 1.0,
         "base_effectiveness": null, "incremental_effectiveness": null,
         "damage_effectiveness": null, "skill_types": types,

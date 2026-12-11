@@ -135,3 +135,24 @@ fn support_that_grants_a_skill_grants_it_once_for_a_group() -> Result<(), String
     assert_eq!(hit_dps_factors(&out)?, [1.0, 1.0, 1.0]);
     Ok(())
 }
+
+#[test]
+fn hidden_effect_of_a_gem_is_not_an_active_skill() -> Result<(), String> {
+    let mut hidden = spell("Hidden", &[], &[]);
+    hidden["hide_from_side_bar"] = json!(true);
+    let skills = [
+        leveled_spell("First", &[]),
+        support("Support", "Spell"),
+        hidden,
+        spell("Granted", &["SkillGrantedBySupport"], &[]),
+    ];
+    let defs = [gem(&["Support", "Hidden", "Granted"], true)];
+    let group = [("First", r#"level="2""#), ("Support", LEVEL_1)];
+    let first = eval_group(&skills, &defs, &group, 1)?;
+    assert_eq!(hit_dps_factors(&first)?, [1.0, 0.333_333_333]);
+    // The third effect of the gem is the second active skill of the group.
+    let second = eval_group(&skills, &defs, &group, 2)?;
+    let ratio = num(&second, "TotalDPS")? / num(&first, "TotalDPS")?;
+    assert!((ratio - 1.0 / 3.0).abs() < 1e-9, "{ratio}");
+    Ok(())
+}

@@ -59,7 +59,7 @@ fn minion_data() -> Result<GameDataBundle, Box<dyn std::error::Error>> {
     });
     let skills = val["skills"].as_array_mut().ok_or("skills")?;
     skills.push(json!({
-        "quality_stats": [], "alt_quality_stats": [],
+        "quality_stats": [], "alt_quality_stats": [], "weapon_types": [], "hide_from_side_bar": false,
         "id": "MinionStrike", "name": "MinionStrike", "is_support": false, "cast_time": 1.0,
         "skill_types": ["Attack", "Melee"],
         "require_skill_types": [], "add_skill_types": [], "exclude_skill_types": [],
@@ -68,7 +68,7 @@ fn minion_data() -> Result<GameDataBundle, Box<dyn std::error::Error>> {
         "stat_sets": [{"base_flags": [], "stat_map": {}, "stat_keys": [], "constant_stats": [], "levels": []}]
     }));
     skills.push(json!({
-        "quality_stats": [], "alt_quality_stats": [],
+        "quality_stats": [], "alt_quality_stats": [], "weapon_types": [], "hide_from_side_bar": false,
         "id": "SummonTestMinion", "name": "SummonTestMinion", "is_support": false,
         "cast_time": 0.75, "skill_types": ["Spell", "Minion", "CreatesMinion"],
         "minion_list": ["TestMinion"],
@@ -77,7 +77,7 @@ fn minion_data() -> Result<GameDataBundle, Box<dyn std::error::Error>> {
         "stat_sets": [{"base_flags": [], "stat_map": {}, "stat_keys": [], "constant_stats": [], "levels": []}]
     }));
     val["gems"].as_array_mut().ok_or("gems")?.push(json!({
-        "additional_granted_effect_ids": [],
+        "additional_granted_effect_ids": [], "granted_effect_display_order": [],
         "id": "GemSummonTestMinion", "name": "SummonTestMinion",
         "granted_effect_id": "SummonTestMinion", "secondary_granted_effect_id": null,
         "tags": ["minion", "spell"], "req_str": 0, "req_dex": 0, "req_int": 0,

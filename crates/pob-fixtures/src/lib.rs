@@ -100,7 +100,7 @@ pub fn poe2_constants_with(overrides: Value) -> Result<Poe2Constants, serde_json
 }
 
 /// Adds a table to the game data JSON `tables` for each table that it lacks: the Legion table with
-/// one passive, and the other tables empty.
+/// one passive, and the other tables empty. Also completes each gem and skill of `tables`.
 #[must_use]
 pub fn complete_game_data(tables: Value) -> Value {
     let mut data = json!({
@@ -119,7 +119,38 @@ pub fn complete_game_data(tables: Value) -> Value {
     if let (Value::Object(data), Value::Object(tables)) = (&mut data, tables) {
         data.extend(tables);
     }
+    complete_entries(&mut data["gems"], complete_gem);
+    complete_entries(&mut data["skills"], complete_skill);
     data
+}
+
+fn complete_entries(table: &mut Value, complete: impl Fn(&mut Value)) {
+    table
+        .as_array_mut()
+        .into_iter()
+        .flatten()
+        .for_each(complete);
+}
+
+/// Adds to the gem JSON `gem` the fields that only a few gems use.
+fn complete_gem(gem: &mut Value) {
+    add_missing(gem, json!({ "granted_effect_display_order": [] }));
+}
+
+/// Adds to the skill JSON `skill` the fields that only a few skills use.
+fn complete_skill(skill: &mut Value) {
+    add_missing(
+        skill,
+        json!({ "weapon_types": [], "hide_from_side_bar": false }),
+    );
+}
+
+fn add_missing(entry: &mut Value, fields: Value) {
+    if let (Value::Object(entry), Value::Object(fields)) = (entry, fields) {
+        for (name, value) in fields {
+            entry.entry(name).or_insert(value);
+        }
+    }
 }
 
 /// Writes the data files of `game` that a data directory needs besides its trees and game data.

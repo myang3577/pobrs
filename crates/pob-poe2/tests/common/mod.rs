@@ -159,7 +159,7 @@ pub(crate) fn skill_with_stat_map(
 ) -> Value {
     let empty: std::collections::BTreeMap<String, f64> = std::collections::BTreeMap::new();
     json!({
-        "quality_stats": [], "alt_quality_stats": [],
+        "quality_stats": [], "alt_quality_stats": [], "weapon_types": [], "hide_from_side_bar": false,
         "id": id, "name": id, "is_support": false, "cast_time": cast_time,
         "base_effectiveness": null, "incremental_effectiveness": null, "damage_effectiveness": null,
         "skill_types": types, "require_skill_types": [],

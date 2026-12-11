@@ -10,7 +10,7 @@ type TestResult = Result<(), Box<dyn std::error::Error>>;
 
 fn gem(name: &str, is_support: bool, req_int: u32) -> serde_json::Value {
     json!({
-        "additional_granted_effect_ids": [],
+        "additional_granted_effect_ids": [], "granted_effect_display_order": [],
         "id": format!("Gems/{name}"), "name": name, "granted_effect_id": format!("{name}Id"),
         "tags": [], "req_str": 0, "req_dex": 0, "req_int": req_int,
         "natural_max_level": 20, "is_support": is_support,
@@ -80,7 +80,7 @@ pub(crate) fn skill(id: &str, damage: f64, support_more: Option<f64>) -> serde_j
                           "levels": [{"stat_interpolation": [], "level": 1, "values": values}], "label": null,
                           "base_effectiveness": null, "incremental_effectiveness": null});
     json!({
-        "quality_stats": [], "alt_quality_stats": [],
+        "quality_stats": [], "alt_quality_stats": [], "weapon_types": [], "hide_from_side_bar": false,
         "id": id, "name": id, "is_support": is_support, "cast_time": 1.0, "part_count": 0,
         "skill_types": if is_support { json!([]) } else { json!(["Spell", "Damage", "Hit"]) },
         "require_skill_types": if is_support { json!(["Spell"]) } else { json!([]) },

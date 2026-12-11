@@ -532,7 +532,7 @@ mod tests {
             "base_effectiveness": null, "incremental_effectiveness": null,
             "damage_effectiveness": null, "skill_types": [], "require_skill_types": [],
             "add_skill_types": [], "exclude_skill_types": [], "levels": [],
-            "quality_stats": [], "alt_quality_stats": [], "stat_sets": []
+            "quality_stats": [], "alt_quality_stats": [], "weapon_types": [], "hide_from_side_bar": false, "stat_sets": []
         }))
         .map_err(|e| e.to_string())
     }

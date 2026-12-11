@@ -97,7 +97,9 @@ pub(super) fn active_skills<'a>(
             let granted_by_support = gem_skill(data, gem).is_some_and(|skill| skill.is_support);
             granted_effects(data, gem)
                 .into_iter()
-                .filter(|(effect, enabled)| *enabled && !effect.is_support)
+                .filter(|(effect, enabled)| {
+                    *enabled && !effect.is_support && !effect.hide_from_side_bar
+                })
                 .map(move |(skill, _)| {
                     let main = MainSkill {
                         skill,
