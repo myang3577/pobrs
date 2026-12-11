@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 
 use pob_core::build_xml::{ModRange, RawItem};
 use pob_data_gen::game_data::{ArmourStats, BaseItemDef, FlaskStats};
-use pob_poe1::item::{ItemBase, ItemBases, ParseOptions, ParsedItem};
+use pob_poe1::item::{ItemBase, ItemBases, ParsedItem};
 
 fn def(name: &str, item_type: &str) -> BaseItemDef {
     BaseItemDef {
@@ -33,15 +33,12 @@ fn def(name: &str, item_type: &str) -> BaseItemDef {
     }
 }
 
-fn options(defs: &[BaseItemDef]) -> ParseOptions {
+fn options(defs: &[BaseItemDef]) -> ItemBases {
     let mut bases = ItemBases::new();
     for base in defs {
         bases.insert(ItemBase::from_base_def(base));
     }
-    ParseOptions {
-        bases,
-        ..ParseOptions::default()
-    }
+    bases
 }
 
 fn plate_vest() -> BaseItemDef {

@@ -17,17 +17,6 @@ use super::text::{non_blank_lines, sanitise_text};
 use super::tools::DEFAULT_ITEM_AFFIX_QUALITY;
 use super::types::{ItemInfluence, ItemModTags, ItemRarity, ParsedItem};
 
-/// Options for [`ParsedItem::parse_with`].
-#[derive(Debug, Clone, Default)]
-pub struct ParseOptions {
-    /// Rarity given by the caller. When set, the text is read as in-game text.
-    pub rarity: Option<ItemRarity>,
-    /// Item base table. When empty, the first non-property line after the name is the base.
-    pub bases: ItemBases,
-    /// Normalise quality twice, as `Main.lua` does for pasted items.
-    pub high_quality: bool,
-}
-
 /// Where the parser expects the next group of mod lines (`gameModeStage`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Stage {
@@ -44,7 +33,7 @@ pub(super) enum Stage {
     reason = "mirrors the upstream parser state"
 )]
 pub(super) struct Parser<'a> {
-    pub(super) options: &'a ParseOptions,
+    pub(super) options: &'a ItemBases,
     pub(super) item: ParsedItem,
     pub(super) lines: Vec<String>,
     pub(super) pos: usize,
@@ -69,12 +58,12 @@ impl ParsedItem {
     /// Parses item text with default options (no base table).
     #[must_use]
     pub fn parse(raw: &str) -> Self {
-        Self::parse_with(raw, &ParseOptions::default())
+        Self::parse_with(raw, &ItemBases::default())
     }
 
     /// Parses item text (`Item:ParseRaw`).
     #[must_use]
-    pub fn parse_with(raw: &str, options: &ParseOptions) -> Self {
+    pub fn parse_with(raw: &str, options: &ItemBases) -> Self {
         let mut parser = Parser::new(raw, options, ParsedItem::default());
         parser.run();
         parser.finish()
@@ -83,7 +72,7 @@ impl ParsedItem {
     /// Parses a build XML item, seeding variants from its attributes and applying `ModRange`
     /// values like `ItemsTab:Load`.
     #[must_use]
-    pub fn from_raw_item(raw: &RawItem, options: &ParseOptions) -> Self {
+    pub fn from_raw_item(raw: &RawItem, options: &ItemBases) -> Self {
         let mut parser = Parser::from_raw_item(raw, options);
         parser.run();
         let mut item = parser.finish();
@@ -93,7 +82,7 @@ impl ParsedItem {
 }
 
 impl<'a> Parser<'a> {
-    pub(super) fn from_raw_item(raw: &RawItem, options: &'a ParseOptions) -> Self {
+    pub(super) fn from_raw_item(raw: &RawItem, options: &'a ItemBases) -> Self {
         let mut seed = ParsedItem {
             selected_variant: raw.variant,
             ..ParsedItem::default()
@@ -112,15 +101,15 @@ impl<'a> Parser<'a> {
         Self::new(&raw.text, options, seed)
     }
 
-    fn new(raw: &str, options: &'a ParseOptions, mut item: ParsedItem) -> Self {
-        item.rarity = options.rarity.unwrap_or(ItemRarity::Unique);
+    fn new(raw: &str, options: &'a ItemBases, mut item: ParsedItem) -> Self {
+        item.rarity = ItemRarity::Unique;
         let lines = non_blank_lines(&sanitise_text(raw));
         Self {
             options,
             item,
             lines,
             pos: 0,
-            game_mode: options.rarity.is_some(),
+            game_mode: false,
             stage: Stage::FindImplicit,
             check_section: false,
             found_explicit: false,

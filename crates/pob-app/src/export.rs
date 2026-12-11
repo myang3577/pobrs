@@ -113,7 +113,7 @@ pub(crate) fn encode_spec_url(
             .filter(|&id| is_start_node(tree, id))
             .collect()
     });
-    encode_tree_url_excluding(game, spec, &excluded, None)
+    encode_tree_url_excluding(game, spec, &excluded)
 }
 
 /// Extracts finite standard `<PlayerStat>` entries from `output` in deterministic key order.

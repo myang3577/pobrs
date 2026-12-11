@@ -27,7 +27,7 @@ impl Parser<'_> {
 
     /// The name or base lines of the item header are not mods.
     fn is_base_line(&self, text: &str) -> bool {
-        self.options.bases.get(text).is_some()
+        self.options.get(text).is_some()
             || self.item.name == text
             || text.contains("Two-Toned")
             || self.base.as_ref().is_some_and(|base| {

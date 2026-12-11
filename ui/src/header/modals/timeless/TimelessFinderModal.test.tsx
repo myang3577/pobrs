@@ -202,7 +202,9 @@ describe("timeless Jewel Seed Finder", () => {
     await act(async () => {
       pending.resolve(
         await actions.findTimelessSeeds({
-          filters: [{ mod_id: "karui_notable_double_damage" }],
+          allocated_only: false,
+          conqueror: "Kaom",
+          filters: [{ min_count: 0, mod_id: "karui_notable_double_damage", weight: 1 }],
           jewel_type: 2,
           socket_node_id: 8,
         }),

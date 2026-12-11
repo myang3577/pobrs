@@ -16,8 +16,8 @@ fn round_trips_poe1_v6_with_nodes_clusters_and_masteries() -> TestResult {
         ..TreeSpec::default()
     };
 
-    let url = encode_tree_url(Game::Poe1, &spec, None)?;
-    assert!(url.starts_with(DEFAULT_POE1_TREE_URL_PREFIX));
+    let url = encode_tree_url(Game::Poe1, &spec)?;
+    assert!(url.starts_with(TREE_URL_PREFIX));
     assert!(!url.contains('+') && !url.contains("passive-skill-tree//"));
 
     let decoded = decode_tree_url(Game::Poe1, &url)?;
@@ -34,7 +34,7 @@ fn round_trips_poe1_v6_with_nodes_clusters_and_masteries() -> TestResult {
 }
 
 #[test]
-fn round_trips_poe2_v6_and_supports_custom_prefix() -> TestResult {
+fn round_trips_poe2_v6() -> TestResult {
     let spec = TreeSpec {
         class_id: Some(11),
         ascend_class_id: Some(2),
@@ -43,10 +43,8 @@ fn round_trips_poe2_v6_and_supports_custom_prefix() -> TestResult {
         ..TreeSpec::default()
     };
 
-    let bare = encode_tree_url(Game::Poe2, &spec, Some(""))?;
-    assert!(!bare.contains('/'));
-    let full = encode_tree_url(Game::Poe2, &spec, None)?;
-    assert_eq!(full, format!("{DEFAULT_POE2_TREE_URL_PREFIX}{bare}"));
+    let full = encode_tree_url(Game::Poe2, &spec)?;
+    assert!(full.starts_with(TREE_URL_PREFIX));
 
     let decoded = decode_tree_url(Game::Poe2, &full)?;
     assert_eq!(decoded.game, Game::Poe2);
@@ -66,7 +64,7 @@ fn excludes_start_nodes_when_requested() -> TestResult {
         nodes: vec![47_175, 100, 200, 50_000],
         ..TreeSpec::default()
     };
-    let url = encode_tree_url_excluding(Game::Poe1, &spec, &[47_175, 50_000], Some(""))?;
+    let url = encode_tree_url_excluding(Game::Poe1, &spec, &[47_175, 50_000])?;
     let decoded = decode_tree_url(Game::Poe1, &url)?;
     assert_eq!(decoded.nodes, vec![100, 200]);
     Ok(())
@@ -114,7 +112,8 @@ fn decodes_official_url_variants_and_strips_query_fragment_and_slash() -> TestRe
         mastery_effects: vec![(1_159, 5_001)],
         ..TreeSpec::default()
     };
-    let bare = encode_tree_url(Game::Poe1, &spec, Some(""))?;
+    let full = encode_tree_url(Game::Poe1, &spec)?;
+    let bare = full.strip_prefix(TREE_URL_PREFIX).ok_or("missing prefix")?;
     let variants = [
         format!("https://www.pathofexile.com/passive-skill-tree/{bare}"),
         format!("https://www.pathofexile.com/passive-skill-tree/3.30.0/{bare}"),
@@ -185,7 +184,7 @@ fn caps_regular_nodes_at_255_and_skips_unencodable_ids() -> TestResult {
         nodes,
         ..TreeSpec::default()
     };
-    let url = encode_tree_url(Game::Poe1, &spec, Some(""))?;
+    let url = encode_tree_url(Game::Poe1, &spec)?;
     let decoded = decode_tree_url(Game::Poe1, &url)?;
     assert_eq!(decoded.nodes.len(), 255);
     assert_eq!(decoded.nodes.first(), Some(&1));
@@ -277,7 +276,7 @@ fn rejects_invalid_or_truncated_urls() {
 #[test]
 fn rejects_out_of_range_encode_headers() {
     assert_eq!(
-        encode_tree_url(Game::Poe1, &TreeSpec::default(), None),
+        encode_tree_url(Game::Poe1, &TreeSpec::default()),
         Err(TreeUrlError::MissingClassId)
     );
     assert_eq!(
@@ -286,8 +285,7 @@ fn rejects_out_of_range_encode_headers() {
             &TreeSpec {
                 class_id: Some(300),
                 ..TreeSpec::default()
-            },
-            None
+            }
         ),
         Err(TreeUrlError::ValueOutOfRange {
             field: "class_id",
@@ -301,8 +299,7 @@ fn rejects_out_of_range_encode_headers() {
                 class_id: Some(1),
                 ascend_class_id: Some(4),
                 ..TreeSpec::default()
-            },
-            None
+            }
         ),
         Err(TreeUrlError::ValueOutOfRange {
             field: "ascend_class_id",
@@ -316,8 +313,7 @@ fn rejects_out_of_range_encode_headers() {
                 class_id: Some(1),
                 secondary_ascend_class_id: 64,
                 ..TreeSpec::default()
-            },
-            None
+            }
         ),
         Err(TreeUrlError::ValueOutOfRange {
             field: "secondary_ascend_class_id",

@@ -1,6 +1,6 @@
 //! Mod line tags, flags, variants, and ranges.
 
-use pob_poe1::item::{ParseOptions, ParsedItem};
+use pob_poe1::item::{ItemBases, ParsedItem};
 
 use crate::{parse, raw};
 
@@ -214,7 +214,7 @@ fn mod_ranges_apply_in_list_order() {
             ModRange { id: 3, range: 0.3 },
         ],
     };
-    let item = ParsedItem::from_raw_item(&raw_item, &ParseOptions::default());
+    let item = ParsedItem::from_raw_item(&raw_item, &ItemBases::default());
     assert_eq!(item.implicit_mods[0].tags.range, Some(0.1));
     assert_eq!(item.explicit_mods[0].tags.range, Some(0.2));
     assert_eq!(item.explicit_mods[1].tags.range, Some(0.3));
@@ -236,7 +236,7 @@ fn mod_ranges_apply_in_list_order() {
     // More ranges than lines means the ids are stale. Keep text ranges.
     let mut stale = raw_item.clone();
     stale.mod_ranges.push(ModRange { id: 4, range: 0.9 });
-    let item = ParsedItem::from_raw_item(&stale, &ParseOptions::default());
+    let item = ParsedItem::from_raw_item(&stale, &ItemBases::default());
     assert_eq!(item.explicit_mods[0].tags.range, Some(0.5));
     assert!(!item.control_meta().rollable_mods[1].uses_legacy_mod_range);
 }
@@ -291,7 +291,7 @@ fn raw_item_attributes_seed_variants() {
             .to_owned(),
         mod_ranges: Vec::new(),
     };
-    let item = ParsedItem::from_raw_item(&raw_item, &ParseOptions::default());
+    let item = ParsedItem::from_raw_item(&raw_item, &ItemBases::default());
     assert_eq!(item.selected_variant, Some(2));
     assert_eq!(item.selected_variant_alt[0], Some(1));
     assert!(item.mod_line_active(&item.explicit_mods[0].tags));
@@ -303,7 +303,7 @@ fn raw_item_attributes_seed_variants() {
             .replace("Variant: b\n", "Variant: b\nSelected Variant: 1\n"),
         ..raw_item
     };
-    let controls = ParsedItem::from_raw_item(&overridden, &ParseOptions::default()).control_meta();
+    let controls = ParsedItem::from_raw_item(&overridden, &ItemBases::default()).control_meta();
     assert_eq!(controls.selected_variant, Some(1));
     assert!(controls.has_alt_variant[0]);
     assert_eq!(controls.selected_variant_alt[0], Some(1));

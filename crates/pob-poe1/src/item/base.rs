@@ -68,7 +68,7 @@ impl Parser<'_> {
         if base_name == "Two-Toned Boots" {
             "Two-Toned Boots (Armour/Energy Shield)".clone_into(&mut base_name);
         }
-        if let Some(base) = self.options.bases.get(&base_name).cloned() {
+        if let Some(base) = self.options.get(&base_name).cloned() {
             if let Some((_, prefix, suffix)) = found {
                 self.item.name_prefix = prefix;
                 self.item.name_suffix = suffix;
@@ -83,7 +83,7 @@ impl Parser<'_> {
     /// suffix, and removes any parenthetical from the item name.
     fn magic_base_name(&mut self) -> Option<(String, String, String)> {
         let name = self.item.name.clone();
-        let bases = &self.options.bases;
+        let bases = &self.options;
         let found = if bases.get(&name).is_some() {
             Some((name.clone(), String::new(), String::new()))
         } else if let Some((base, start, end)) = bases.find_in_name(&name) {
@@ -108,7 +108,7 @@ impl Parser<'_> {
 
     /// Without a base table, the first plain line after the name is the base.
     fn heuristic_base(&mut self, base_name: &str, rarity: ItemRarity) -> bool {
-        if !self.options.bases.is_empty() || self.heuristic_base_done {
+        if !self.options.is_empty() || self.heuristic_base_done {
             return false;
         }
         self.heuristic_base_done = true;

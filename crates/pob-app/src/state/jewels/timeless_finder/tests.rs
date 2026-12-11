@@ -232,10 +232,9 @@ pub(super) fn request(
     TimelessSeedSearchRequest {
         jewel_type: 2,
         socket_node_id: 10,
-        conqueror: Some("Kaom".to_owned()),
+        conqueror: "Kaom".to_owned(),
         filters,
         allocated_only,
-        max_results: 50,
     }
 }
 
@@ -368,11 +367,13 @@ fn search_ranks_by_score_then_matches_then_seed() -> TestResult {
     let result =
         state.find_timeless_seeds(&request(vec![filter("karui_notable_strength", 2)], false))?;
     assert_eq!(seeds(&result), [(12000, 2)]);
-    let mut capped = request(vec![filter("karui_notable_add_dexterity", 0)], false);
-    capped.max_results = 0;
-    let result = state.timeless_search_snapshot(&capped)?.run()?;
+    let result = state.find_timeless_seeds(&request(
+        vec![filter("karui_notable_add_dexterity", 0)],
+        false,
+    ))?;
     assert_eq!(result.total_matches, SEEDS - 1);
-    assert_eq!(seeds(&result), [(10000, 2)]);
+    assert_eq!(result.results.len(), 50);
+    assert_eq!(seeds(&result)[0], (10000, 2));
     Ok(())
 }
 

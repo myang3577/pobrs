@@ -331,14 +331,13 @@ fn timeless_desktop(
 fn timeless_request() -> TimelessSeedSearchRequest {
     TimelessSeedSearchRequest {
         allocated_only: true,
-        conqueror: Some("Kaom".to_owned()),
+        conqueror: "Kaom".to_owned(),
         filters: vec![TimelessModFilter {
             mod_id: DOUBLE_DAMAGE.to_owned(),
             weight: 2.0,
             min_count: 1,
         }],
         jewel_type: 2,
-        max_results: 10,
         socket_node_id: 5,
     }
 }

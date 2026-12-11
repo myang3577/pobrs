@@ -193,7 +193,6 @@ impl Parser<'_> {
         self.item.base_name = Some(base_name.to_owned());
         self.base = self
             .options
-            .bases
             .get(base_name)
             .cloned()
             .or_else(|| self.base.take());

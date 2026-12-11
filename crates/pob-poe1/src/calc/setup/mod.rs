@@ -35,7 +35,7 @@ use super::constants;
 use super::enemy;
 use super::error::CalcError;
 use super::gear::{self, SlotItem};
-use crate::item::ParseOptions;
+use crate::item::ItemBases;
 use crate::item::ParsedItem;
 use crate::mod_parser::{parse_keystone, parse_line, parse_stats_strings};
 use items as setup_items;
@@ -64,7 +64,7 @@ pub(super) struct Env<'a> {
     pub(super) doc: &'a BuildDocument,
     pub(super) data: &'a GameDataBundle,
     /// Item parser input. The base table is costly to build, so one calculation shares it.
-    pub(super) parse_options: Rc<ParseOptions>,
+    pub(super) parse_options: Rc<ItemBases>,
     /// Guardian item modifiers by item set id. Auras and minion life read the same items.
     pub(super) guardian_item_mods: RefCell<HashMap<Option<u32>, Vec<Mod>>>,
     pub(super) constants: Option<&'a GameConstantsBundle>,
@@ -484,10 +484,7 @@ pub(super) fn build_env<'a>(
     let mut db = ModDB::new();
     db.state = std::mem::take(&mut cached_db.state);
     db.add_db(&cached_db);
-    let options = ParseOptions {
-        bases: gear::item_bases(data),
-        ..ParseOptions::default()
-    };
+    let options = gear::item_bases(data);
     let ignore_jewel_limits = config.flag("ignoreJewelLimits");
     let mut item_entries = usable_items(doc, spec, tree, data, &options, ignore_jewel_limits);
     let node_index = OnceCell::new();

@@ -25,7 +25,6 @@ const UNAVAILABLE_CLUSTER_SKILLS: [&str; 3] = [
     "affliction_intelligence",
 ];
 
-const DEFAULT_CLUSTER_ITEM_LEVEL: u16 = 84;
 const DEFAULT_CLUSTER_NAME: &str = "Crafted Cluster Jewel";
 const NOTABLE_PREFIX: &str = "1 Added Passive Skill is ";
 
@@ -80,21 +79,13 @@ pub struct ClusterJewelCraftSpec {
     /// Enchantment skill ID from [`ClusterJewelDef::skills`].
     pub skill_id: String,
     /// Up to `max_notables` notable affix IDs or notable display names.
-    #[serde(default)]
     pub notables: Vec<String>,
     /// Additional prefix/suffix affix IDs from `ModJewelCluster.lua`.
-    #[serde(default)]
     pub extra_affix_ids: Vec<String>,
-    /// Number of added jewel sockets (`0` for Small, `1` for Medium, `2` for Large).
-    ///
-    /// When omitted (`None`), defaults to the base jewel's canonical fixed `max_sockets`, matching
-    /// upstream `PoB` (`ItemsTab:CraftClusterJewel`). Passing `Some(n)` overrides the socket count
-    /// up to `max_sockets`.
-    #[serde(default)]
-    pub sockets: Option<u8>,
-    /// Item level written to the item header (defaults to 84).
-    #[serde(default)]
-    pub item_level: Option<u16>,
+    /// Number of added jewel sockets, up to the base's maximum.
+    pub sockets: u8,
+    /// Item level written to the item header.
+    pub item_level: u16,
     /// Custom rare item title (defaults to `Crafted Cluster Jewel`).
     #[serde(default)]
     pub name: Option<String>,
@@ -474,14 +465,14 @@ impl AppState {
                     jewel.base_name, jewel.min_nodes, jewel.max_nodes, spec.passive_count
                 )));
             }
-            let sockets = spec.sockets.unwrap_or(jewel.max_sockets);
+            let sockets = spec.sockets;
             if sockets > jewel.max_sockets {
                 return Err(invalid(format!(
                     "{} allows at most {} jewel sockets (got {sockets})",
                     jewel.base_name, jewel.max_sockets
                 )));
             }
-            let item_level = spec.item_level.unwrap_or(DEFAULT_CLUSTER_ITEM_LEVEL);
+            let item_level = spec.item_level;
             let rollable = rollable_cluster_affixes(data, jewel, skill);
             let mut affixes = resolve_notables(&spec.notables, &rollable, jewel.max_notables)?;
             affixes.extend(resolve_extra_affixes(&spec.extra_affix_ids, &rollable)?);

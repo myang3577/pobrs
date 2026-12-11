@@ -12,7 +12,7 @@ use super::tree_allows_third_ring;
 use crate::calc::buffs::gems::resolve_gem_skills;
 use crate::calc::cluster::{SubgraphLinks, class_start_id, path_to_class_start, subgraph_links};
 use crate::calc::gear::{self, SlotItem};
-use crate::item::{ItemInfluence, ItemRarity, ParseOptions, ParsedItem, SocketColor};
+use crate::item::{ItemBases, ItemInfluence, ItemRarity, ParsedItem, SocketColor};
 
 /// Equipped items that the build can use: `Ring 3` only when the tree grants it, and abyssal
 /// jewels only in existing sockets.
@@ -21,7 +21,7 @@ pub(super) fn usable_items(
     spec: &TreeSpec,
     tree: &PassiveTreeData,
     data: &GameDataBundle,
-    options: &ParseOptions,
+    options: &ItemBases,
     ignore_jewel_limits: bool,
 ) -> Vec<(SlotItem, ParsedItem, Vec<Mod>)> {
     let allow_ring3 = tree_allows_third_ring(tree, spec);

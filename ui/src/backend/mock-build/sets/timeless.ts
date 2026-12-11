@@ -49,7 +49,6 @@ interface MockContext {
 
 const LARGE_RADIUS = jewelRadiusOf("poe1", "Radius: Large") ?? 1800;
 const DEFAULT_MAX_RESULTS = 50;
-const MAX_RESULTS = 200;
 
 function requireJewel(id: number): MockTimelessJewel {
   const jewel = TIMELESS_JEWELS.find((entry) => entry.id === id);
@@ -130,7 +129,7 @@ function searchFilters(
     throw new Error("a timeless jewel search needs at least one filter");
   }
   const seen = new Set<string>();
-  return filters.map(({ min_count = 0, mod_id, weight = 1 }) => {
+  return filters.map(({ min_count, mod_id, weight }) => {
     if (
       !Number.isFinite(weight) ||
       weight < 0 ||
@@ -216,8 +215,7 @@ function scanSeeds(
   const nodes = candidateNodes(context.tree, socket, jewel)
     .map((node, index) => ({ allocated: allocated.has(node.id), index, node }))
     .filter(
-      (entry: Readonly<{ allocated: boolean }>) =>
-        request.allocated_only !== true || entry.allocated,
+      (entry: Readonly<{ allocated: boolean }>) => !request.allocated_only || entry.allocated,
     );
   const seeds = [...FIXTURE_ROLLS.keys()].map(
     (offset) => jewel.seed_min + offset * jewel.seed_step,
@@ -226,10 +224,9 @@ function scanSeeds(
     const result = scoredSeed({ jewel, seed }, nodes, filters);
     return result === undefined ? [] : [result];
   });
-  const limit = Math.max(1, Math.min(MAX_RESULTS, request.max_results ?? DEFAULT_MAX_RESULTS));
   return {
     jewel_type: jewel.id,
-    results: matches.toSorted(compareSeeds).slice(0, limit),
+    results: matches.toSorted(compareSeeds).slice(0, DEFAULT_MAX_RESULTS),
     seeds_scanned: seeds.length,
     socket_node_id: socket.id,
     total_matches: matches.length,
@@ -243,9 +240,7 @@ function search(
   const jewel = requireJewel(request.jewel_type);
   const socket = requireSocket(context.tree, request.socket_node_id);
   const filters = searchFilters(jewel, request.filters);
-  if (typeof request.conqueror === "string") {
-    requireConqueror(jewel, request.conqueror);
-  }
+  requireConqueror(jewel, request.conqueror);
   if (!jewel.conquerors.some((conqueror) => conqueror.lut_available)) {
     throw new Error(`Lookup table missing for ${jewel.name}`);
   }
@@ -271,8 +266,7 @@ function applySeed({ build, tree }: FinderContext, request: ApplyTimelessSeedReq
   const name = requireConqueror(jewel, request.conqueror);
   const { seed } = request;
   validateSeed(jewel, seed);
-  const existing =
-    request.replace_existing === true ? existingJewel(build, jewel, socket.id) : undefined;
+  const existing = request.replace_existing ? existingJewel(build, jewel, socket.id) : undefined;
   const raw = itemText(jewel, seed, name);
   const itemId = existing ?? nextItemId(build.all_items);
   const next = existing === undefined ? addItem(build, raw) : updateItemById(build, itemId, raw);

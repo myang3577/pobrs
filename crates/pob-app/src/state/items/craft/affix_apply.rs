@@ -15,7 +15,7 @@ use super::text::CraftText;
 use super::{ItemCraftPatch, TaggedModLine, invalid};
 use crate::{AppError, AppState};
 
-/// Request to add or replace a structured affix on an item.
+/// Request to add a structured affix on an item.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ApplyAffixRequest {
     /// Identifier of the affix tier in `GameDataBundle::item_affixes`.
@@ -25,12 +25,6 @@ pub struct ApplyAffixRequest {
     /// Defaults to `crafted` for crafting-bench (`Master`) affixes and `explicit` otherwise.
     #[serde(default)]
     pub tag: Option<String>,
-    /// Optional zero-based modifier line index in `ItemCraftState::mods` to remove before adding.
-    ///
-    /// Removes only that single modifier line; replacing a multi-line hybrid requires removing its
-    /// other line separately.
-    #[serde(default)]
-    pub replace_mod_index: Option<usize>,
 }
 
 fn resolved_tag(affix: &ItemAffixDef, requested: Option<&str>) -> Result<String, AppError> {
@@ -94,7 +88,7 @@ impl AppState {
     /// # Errors
     ///
     /// Fails if no build/bundle is loaded, `item_id` or the base is unknown, the affix cannot
-    /// roll, `tag` or `replace_mod_index` is invalid, or group/slot limits are exceeded.
+    /// roll, `tag` is invalid, or group/slot limits are exceeded.
     pub fn apply_item_affix(
         &mut self,
         item_id: u32,
@@ -148,14 +142,6 @@ impl AppState {
 
             let (max_prefixes, max_suffixes) =
                 affix_slot_limits(game, effective_rarity, base, editor.properties.corrupted);
-
-            if let Some(index) = request.replace_mod_index {
-                let remove = ItemCraftPatch {
-                    remove_mod_index: Some(index),
-                    ..ItemCraftPatch::default()
-                };
-                editor.edit_mods(game, &remove, None)?;
-            }
 
             let remaining_mods = editor.affix_match_lines();
             let candidates = rollable_affix_candidates(data, base, sources, &tags);

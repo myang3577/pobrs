@@ -18,8 +18,6 @@ interface AffixQuery {
   readonly affix_type?: AffixType | null | undefined;
   readonly source?: AffixSource | null | undefined;
   readonly search?: string | null | undefined;
-  readonly max_level?: number | null | undefined;
-  readonly limit?: number | null | undefined;
 }
 
 /** One rollable or craftable tier within an affix group. */
@@ -56,11 +54,10 @@ interface ItemAffixPool {
   readonly groups: readonly AffixGroupOption[];
 }
 
-/** Request to add or replace a structured affix on an item. */
+/** Request to add a structured affix on an item. */
 interface ApplyAffixRequest {
   readonly affix_id: string;
   readonly tag?: string | null | undefined;
-  readonly replace_mod_index?: number | null | undefined;
 }
 
 /** One enchantment skill option on a `PoE` 1 cluster jewel base. */
@@ -113,10 +110,10 @@ interface ClusterJewelCraftSpec {
   readonly base_name: string;
   readonly passive_count: number;
   readonly skill_id: string;
-  readonly notables?: readonly string[] | undefined;
-  readonly extra_affix_ids?: readonly string[] | undefined;
-  readonly sockets?: number | null | undefined;
-  readonly item_level?: number | null | undefined;
+  readonly notables: readonly string[];
+  readonly extra_affix_ids: readonly string[];
+  readonly sockets: number;
+  readonly item_level: number;
   readonly name?: string | null | undefined;
   readonly equip_socket_node_id?: number | null | undefined;
 }
