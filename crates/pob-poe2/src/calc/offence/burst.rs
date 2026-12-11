@@ -3,7 +3,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use pob_core::mod_db::{EvalConfig, ModDB, ModStore, ModType};
+use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModType, ModValue};
 
 use super::hands::PassContext;
 use super::mechanics::round_to;
@@ -66,6 +66,125 @@ pub(super) fn seal_dps_more(db: &dyn ModStore, cfg: &EvalConfig, cast_time: f64)
     Some((value * 100.0).round() / 100.0)
 }
 
+/// Times that the skill repeats for each use, with the first time (`output.Repeats`).
+pub(super) fn repeats(db: &dyn ModStore, cfg: &EvalConfig, types: &BTreeSet<String>) -> f64 {
+    let can_repeat = !NO_REPEAT_TYPES.iter().any(|t| types.contains(*t))
+        && !db.flag(&["CannotRepeat"], cfg)
+        && (types.contains("Attack") || types.contains("Spell"));
+    if can_repeat {
+        1.0 + db.sum(ModType::Base, &["RepeatCount"], cfg)
+    } else {
+        1.0
+    }
+}
+
+/// Applies the modifiers of repeats in the `repeatMode` of the config
+/// (`CalcOffence.lua:1285-1332` and `:3312`).
+pub(super) fn apply_repeats(
+    db: &mut ModDB<'_>,
+    cfg: &EvalConfig,
+    types: &BTreeSet<String>,
+    mode: Option<&str>,
+) {
+    let repeats = repeats(db, cfg, types);
+    let mode = mode.unwrap_or("AVERAGE");
+    let only_final = db.flag(&["OnlyFinalRepeat"], cfg);
+    let (later, last) = if mode == "AVERAGE" {
+        ((repeats - 1.0) / repeats, 1.0 / repeats)
+    } else {
+        (1.0, 1.0)
+    };
+    let last_damage = if only_final { 1.0 } else { last };
+    let mut added = Vec::new();
+    if repeats > 1.0 && mode != "NONE" {
+        let (area, increased) = ("AreaOfEffect", ModType::Inc);
+        added.extend(renamed_mods(
+            db,
+            cfg,
+            increased,
+            ("RepeatAreaOfEffect", area),
+            later,
+        ));
+        added.extend(renamed_mods(
+            db,
+            cfg,
+            increased,
+            ("RepeatFinalAreaOfEffect", area),
+            last,
+        ));
+        let damage = ("RepeatFinalDamage", "Damage");
+        added.extend(renamed_mods(db, cfg, ModType::More, damage, last_damage));
+    }
+    if mode == "FINAL" || only_final {
+        added.push(Mod::number("DPS", ModType::More, -100.0 / repeats));
+    }
+    db.add_list(&added);
+}
+
+/// The modifiers `from` as modifiers `to`, with a `share` of their value.
+fn renamed_mods(
+    db: &dyn ModStore,
+    cfg: &EvalConfig,
+    mod_type: ModType,
+    (from, to): (&str, &str),
+    share: f64,
+) -> Vec<Mod> {
+    let rows = db.tabulate(Some(mod_type), &[from], cfg);
+    let renamed = rows.into_iter().map(|row| {
+        let mut modifier = row.source_mod;
+        if let ModValue::Number(value) = &mut modifier.value {
+            *value *= share;
+        }
+        to.clone_into(&mut modifier.name);
+        modifier
+    });
+    renamed.collect()
+}
+
+/// Applies the bonuses of the seals of a sealed skill (`CalcOffence.lua:1437-1470`). The `DPS`
+/// multiplier of a skill that the player casts as soon as a seal exists is in
+/// [`dps_multiplier`].
+pub(super) fn apply_seals(
+    db: &mut ModDB<'_>,
+    cfg: &EvalConfig,
+    cast_time: Option<f64>,
+    data: &mut BTreeMap<String, f64>,
+) {
+    let Some(cast_time) = cast_time.filter(|time| *time > 0.0) else {
+        return;
+    };
+    if !db.flag(&["HasSeals"], cfg) || db.flag(&["NoRepeatBonuses"], cfg) {
+        return;
+    }
+    let total_cast_speed = lib_mod(db, &["Speed"], cfg) / cast_time;
+    let cooldown = seal_cooldown(db, cfg, cast_time);
+    let max = seal_max(db, cfg);
+    let repeat = lib_mod(db, &["SealRepeatPenalty"], cfg);
+    let max_seals = db.flag(&["UseMaxUnleash"], cfg);
+    let mut mods = Vec::new();
+    let damage_seals = db.flag(&["DamageSeal"], cfg) && !data.contains_key("hitTimeOverride");
+    if damage_seals && max_seals {
+        let crit = db.sum(ModType::Inc, &["MaxSealCrit"], &EvalConfig::default());
+        mods.push(Mod::number("CritChance", ModType::Inc, crit));
+        mods.push(Mod::number("DPS", ModType::More, max * repeat * 100.0));
+    }
+    let area_seals = db.flag(&["AreaSeal"], cfg);
+    if area_seals {
+        let per_seal = (repeat - 1.0) * 100.0;
+        let area = if max_seals {
+            max * per_seal
+        } else {
+            round_to(per_seal / cooldown / total_cast_speed, 2)
+        };
+        mods.push(Mod::number("AreaOfEffect", ModType::Inc, area));
+    }
+    if max_seals && (damage_seals || area_seals) {
+        let time = (cooldown * max).max(total_cast_speed * 1.1);
+        data.insert("hitTimeOverride".to_owned(), time);
+    }
+    db.add_list(&mods);
+}
+
 /// The `DPS` multiplier of a hand: skill data, `DPS` more modifiers, seals, grenades that
 /// activate twice (`CalcOffence.lua:1281-1311`), and hazards that rearm (`:1785`).
 pub(super) fn dps_multiplier(ctx: &PassContext<'_>, cfg: &EvalConfig) -> f64 {
@@ -123,15 +242,7 @@ fn record_seals(input: &BurstInput, out: &mut CalcOutput) {
 
 /// Sets `Repeats`, `AverageBurstHits`, `AverageBurstDamage`, and `ShowBurst`.
 pub(super) fn record(input: &BurstInput, out: &mut CalcOutput) {
-    let can_repeat = !NO_REPEAT_TYPES.iter().any(|t| input.types.contains(*t))
-        && !input.db.flag(&["CannotRepeat"], input.cfg)
-        && (input.types.contains("Attack") || input.types.contains("Spell"));
-    let count = if can_repeat {
-        input.db.sum(ModType::Base, &["RepeatCount"], input.cfg)
-    } else {
-        0.0
-    };
-    let repeats = 1.0 + count;
+    let repeats = repeats(input.db, input.cfg, input.types);
     out.set("Repeats", repeats);
     if repeats > 1.0 {
         out.set("RepeatCount", repeats);
@@ -162,7 +273,6 @@ pub(super) fn record(input: &BurstInput, out: &mut CalcOutput) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use pob_core::mod_db::Mod;
 
     fn unleash_db() -> ModDB<'static> {
         let mut db = ModDB::new();
@@ -203,6 +313,50 @@ mod tests {
         assert_eq!(out.number("AverageBurstDamage"), Some(150.0));
         let time = out.number("TimeMaxSeals").unwrap_or_default();
         assert!((time - 2.0 * 0.7 * 2.0 / 1.45).abs() < 1e-9);
+    }
+
+    #[test]
+    fn repeats_increase_the_area_in_the_repeat_mode() {
+        let cfg = EvalConfig::default();
+        let types = BTreeSet::from(["Spell".to_owned()]);
+        let area = |mode: Option<&str>| {
+            let mut db = ModDB::new();
+            db.add_list(&[
+                Mod::number("RepeatCount", ModType::Base, 3.0),
+                Mod::number("RepeatAreaOfEffect", ModType::Inc, 40.0),
+            ]);
+            apply_repeats(&mut db, &cfg, &types, mode);
+            db.sum(ModType::Inc, &["AreaOfEffect"], &cfg)
+        };
+        // Three of the four casts have more area.
+        assert_eq!(area(None), 30.0);
+        assert_eq!(area(Some("FINAL_DPS")), 40.0);
+        assert_eq!(area(Some("NONE")), 0.0);
+    }
+
+    #[test]
+    fn area_seals_increase_the_area() {
+        let cfg = EvalConfig::default();
+        let area = |extra: Mod| {
+            let mut db = ModDB::new();
+            db.add_list(&[
+                Mod::flag("HasSeals"),
+                Mod::flag("AreaSeal"),
+                Mod::number("SealGainFrequency", ModType::Base, 200.0),
+                Mod::number("SealCount", ModType::Base, 3.0),
+                Mod::number("SealRepeatPenalty", ModType::More, 30.0),
+                extra,
+            ]);
+            let mut data = BTreeMap::new();
+            apply_seals(&mut db, &cfg, Some(0.7), &mut data);
+            let area = db.sum(ModType::Inc, &["AreaOfEffect"], &cfg);
+            (area, data.get("hitTimeOverride").copied())
+        };
+        assert_eq!(area(Mod::flag("Other")), (15.0, None));
+        let (full, time) = area(Mod::flag("UseMaxUnleash"));
+        assert!((full - 90.0).abs() < 1e-9);
+        // Three seals that take 1.4 seconds each.
+        assert!(time.is_some_and(|time| (time - 4.2).abs() < 1e-9));
     }
 
     #[test]

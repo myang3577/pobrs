@@ -27,6 +27,7 @@ use pob_data_gen::game_data::{GameDataBundle, SkillDef};
 use crate::mod_parser::with_gem_types;
 
 pub(super) use self::ailments::DamagingAilmentOut;
+use self::burst::{apply_repeats, apply_seals};
 pub(super) use self::extra::ancestral_boost::base_mods as ancestral_boost_mods;
 pub(super) use self::extra::weapon_disabled;
 pub(super) use self::extra::{Warcries, warcries};
@@ -134,6 +135,18 @@ fn prepare_skill_setup<'a>(
     apply_cast_speed_to_projectile_speed(&mut base_db);
     apply_projectile_speed_to_bow_damage(&mut base_db);
     apply_barrage_repeats(&mut base_db, &setup, &base_cfg);
+    apply_repeats(
+        &mut base_db,
+        &base_cfg,
+        &setup.types,
+        env.config.text("repeatMode"),
+    );
+    apply_seals(
+        &mut base_db,
+        &base_cfg,
+        main.skill.cast_time,
+        &mut setup.data,
+    );
     let level = skill::gem_level(
         main.skill,
         main.gem,

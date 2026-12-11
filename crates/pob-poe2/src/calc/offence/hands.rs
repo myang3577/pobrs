@@ -4,7 +4,7 @@ use pob_core::mod_db::{EvalConfig, ModDB, ModStore, ModType};
 use pob_data_gen::game_data::SkillLevelDef;
 
 use super::accuracy::{AttackAccuracy, HitChanceResult, attack_hit_chance, enemy_block_chance};
-use super::burst::dps_multiplier;
+use super::burst::{dps_multiplier, repeats};
 use super::extra::{
     ExertedAttacks, HitTiming, HitTimingInput, exerted_attacks, hit_rate, hit_timing,
     shield_weapon, warcry_cast_time,
@@ -172,7 +172,7 @@ fn eval_hand_speed(
             reload: None,
         };
     }
-    let repeats = 1.0 + ctx.db.sum(ModType::Base, &["RepeatCount"], cfg);
+    let repeats = repeats(ctx.db, cfg, &ctx.setup.types);
     let mut spd = speed(
         &SpeedInput {
             skill: ctx.main.skill,
