@@ -45,8 +45,8 @@ async function openSpellBlockPanel(
   const { rerender } = render(
     <CalcsTabHarness build={poe1} buildRevision={1} getStatBreakdown={getStatBreakdown} />,
   );
-  const defence = within(screen.getByRole("region", { name: "Defence and Mitigation card" }));
-  fireEvent.click(defence.getByRole("button", { name: "Spell Block Chance" }));
+  const defence = within(screen.getByRole("region", { name: "All Calculated Stats" }));
+  fireEvent.click(defence.getByRole("button", { name: "SpellBlockChance" }));
   const panelElement = await screen.findByRole("region", { name: "Stat Breakdown" });
   return { panelElement, rerender };
 }
@@ -62,7 +62,7 @@ describe("useStatBreakdown race guard, refresh, and game switch", () => {
       .mockImplementationOnce(async () => second.promise);
 
     render(<CalcsTabHarness build={build} buildRevision={1} getStatBreakdown={getStatBreakdown} />);
-    const defence = within(screen.getByRole("region", { name: "Defence and Mitigation card" }));
+    const defence = within(screen.getByRole("region", { name: "All Calculated Stats" }));
     fireEvent.click(defence.getByRole("button", { name: "Life" }));
     fireEvent.click(defence.getByRole("button", { name: "Armour" }));
 
@@ -117,7 +117,7 @@ describe("useStatBreakdown race guard, refresh, and game switch", () => {
     const { rerender } = render(
       <CalcsTabHarness build={poe2} buildRevision={1} getStatBreakdown={getStatBreakdown} />,
     );
-    const defence = within(screen.getByRole("region", { name: "Defence and Mitigation card" }));
+    const defence = within(screen.getByRole("region", { name: "All Calculated Stats" }));
     fireEvent.click(defence.getByRole("button", { name: "Spirit" }));
     await screen.findByRole("region", { name: "Stat Breakdown" });
 
@@ -152,12 +152,12 @@ describe("useStatBreakdown race guard, refresh, and game switch", () => {
     );
 
     fireEvent.change(screen.getByLabelText("Calcs skill group"), { target: { value: "1" } });
-    const offence = await screen.findByRole("region", { name: "Skill Offence card" });
+    const offence = await screen.findByRole("region", { name: "All Calculated Stats" });
     await vi.waitFor(() => {
-      expect(offence.textContent).toContain("3,141.0");
+      expect(offence.textContent).toContain("3,141");
     });
 
-    fireEvent.click(within(offence).getByRole("button", { name: "Total DPS" }));
+    fireEvent.click(within(offence).getByRole("button", { name: "TotalDPS" }));
     const panel = within(await screen.findByRole("region", { name: "Stat Breakdown" }));
     await expect(panel.findByText("Skill:Alternate")).resolves.toBeInstanceOf(HTMLElement);
 

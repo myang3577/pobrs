@@ -1,10 +1,10 @@
 // Props arrays are readonly at the interface level.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
+import { formatDps, formatPercent } from "../../../stats/format";
 import type { FullDpsSkillRow } from "../../../backend/types";
 import type { JSX } from "react";
 import { formatPlainNumber } from "../breakdown-format";
-import { formatStat } from "../../../stats/format";
 import { withKeys } from "../../with-keys";
 
 interface FullDpsSkillsTableProps {
@@ -40,10 +40,10 @@ function FullDpsSkillsTable({ rows }: FullDpsSkillsTableProps): JSX.Element {
               <td>{`${item.group_index + FIRST}: ${item.group_label}`}</td>
               <td>{item.skill_name}</td>
               <td className="breakdown-value">{formatPlainNumber(item.count)}</td>
-              <td className="breakdown-value">{formatStat(item.hit_dps, "dec1")}</td>
-              <td className="breakdown-value">{formatStat(item.dot_dps, "dec1")}</td>
-              <td className="breakdown-value">{formatStat(item.combined_dps, "dec1")}</td>
-              <td className="breakdown-value">{formatStat(item.share_percent, "percent")}</td>
+              <td className="breakdown-value">{formatDps(item.hit_dps)}</td>
+              <td className="breakdown-value">{formatDps(item.dot_dps)}</td>
+              <td className="breakdown-value">{formatDps(item.combined_dps)}</td>
+              <td className="breakdown-value">{formatPercent(item.share_percent)}</td>
             </tr>
           ))}
         </tbody>

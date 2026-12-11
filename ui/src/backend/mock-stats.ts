@@ -19,12 +19,12 @@ import type {
   TreeNodeView,
 } from "./types";
 import { allocateNodes, toggleNode } from "./mock-build/passive";
+import { demoLabel, withSidebar } from "./mock-build/stats";
 import { equipCustomItem, extraModBonuses, updateItemText } from "./mock-build/items";
 import { fullDpsTotal, mainSkillName, mockFullDpsSkills } from "./mock-build/skills";
 import { jewelRadiusHighlights, syncJewelSockets } from "./mock-build/jewels";
 import { countAllocation } from "../tree/toolbar/allocation-counts";
 import { mockTimelessAnnotations } from "./mock-build/sets/timeless";
-import { withSidebar } from "./mock-build/stats";
 
 const DEMO_ALLOCATED_COUNT = 4;
 const DEMO_LEVEL = 90;
@@ -219,6 +219,11 @@ function setMasteryEffect(
   };
 }
 
+const DELTA_FORMAT = new Intl.NumberFormat("en-US", {
+  maximumFractionDigits: 1,
+  signDisplay: "exceptZero",
+});
+
 function statDelta(
   stat: string,
   prev: number | null | undefined,
@@ -233,7 +238,15 @@ function statDelta(
   if (Math.abs(delta) <= 1e-6) {
     return undefined;
   }
-  return { after: nextVal, before: prevVal, delta, stat };
+  const text = DELTA_FORMAT.format(delta);
+  return {
+    after: nextVal,
+    before: prevVal,
+    delta,
+    improved: delta > 0,
+    line: `${text} ${demoLabel(stat)}`,
+    stat,
+  };
 }
 
 function deltasBetween(build: BuildView, after: BuildView): readonly StatDelta[] {

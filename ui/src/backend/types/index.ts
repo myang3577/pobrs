@@ -287,6 +287,10 @@ interface StatDelta {
   readonly before: number;
   readonly after: number;
   readonly delta: number;
+  /** The change as text, for example `+33 Total Life (+0.8%)`. */
+  readonly line: string;
+  /** Whether the change is an improvement. */
+  readonly improved: boolean;
 }
 
 /** Non-mutating stat preview for toggling one passive node. */
@@ -364,7 +368,7 @@ interface IpcClient extends TimelessCommands, SkillCommands, TreeChoiceCommands,
    */
   getStatBreakdown: (stat: string, target?: CalcsSkillTarget) => Promise<StatBreakdown | undefined>;
   /** Calculates the build with the main skill of `target` without changing the build. */
-  inspectCalcs: (target: CalcsSkillTarget) => Promise<CalcsInspectView>;
+  inspectCalcs: (target: CalcsSkillTarget, cell?: string) => Promise<CalcsInspectView>;
   getTreeViewportData: (game: Game) => Promise<TreeGraphView | undefined>;
   /** Visual asset manifest for `game`, or `undefined` when unloaded or absent. */
   getGameAssetManifest: (game: Game) => Promise<GameAssetManifest | undefined>;
@@ -554,10 +558,17 @@ export type {
   BreakdownEntry,
   BreakdownModType,
   BreakdownUnit,
+  CalcCellView,
+  CalcMode,
+  CalcRowView,
+  CalcSectionView,
   CalcsInspectView,
   CalcsSkillTarget,
+  CellBreakdown,
+  CellBreakdownPart,
   FullDpsSkillRow,
   StatBreakdown,
+  TextSpan,
 } from "./calcs";
 export type {
   GemColor,

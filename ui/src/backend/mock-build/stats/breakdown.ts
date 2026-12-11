@@ -279,4 +279,4 @@ function demoStatBreakdown(
   return mockStatBreakdown(build, stat);
 }
 
-export { demoStatBreakdown, supportedBreakdownStatsForGame };
+export { mockStatBreakdown, demoStatBreakdown, supportedBreakdownStatsForGame };

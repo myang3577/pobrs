@@ -11,7 +11,9 @@ import type { JSX } from "react";
 import { MasterySelector } from "../tree/overlay/MasterySelector";
 import { TreeTooltip } from "../tree/overlay/TreeTooltip";
 
-const DELTAS = [{ after: 110, before: 100, delta: 10, stat: "Life" }] as const;
+const DELTAS = [
+  { after: 110, before: 100, delta: 10, improved: true, line: "+10 Life", stat: "Life" },
+] as const;
 
 const NODE: TreeNodeView = {
   ascendancy: false,

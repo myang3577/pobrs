@@ -32,7 +32,7 @@ import {
   updateGem,
   updateSkillGroup,
 } from "../mock-edits";
-import { buildForTarget, mockInspectCalcs } from "./skills";
+import { buildForTarget, mockInspectCalcs, withCellBreakdown } from "./skills";
 import { mockActiveSkills, updateGroup } from "./skill-groups";
 import { demoStatBreakdown } from "./stats/breakdown";
 import { findMockGem } from "./gems";
@@ -248,7 +248,8 @@ function createSkillMockCommands(
   return {
     getStatBreakdown: async (stat, target) =>
       demoStatBreakdown(buildForTarget(currentBuild(), loaded, target), loaded, stat),
-    inspectCalcs: async (target) => mockInspectCalcs(currentBuild(), loaded, target),
+    inspectCalcs: async (target, cell) =>
+      withCellBreakdown(currentBuild(), mockInspectCalcs(currentBuild(), loaded, target), cell),
     addGem: async (input) => edit((build) => addGem(build, input)),
     addSkillGroup: async (label, slot) => edit((build) => addSkillGroup(build, label, slot)),
     duplicateSkillGroup: async (groupIndex) =>

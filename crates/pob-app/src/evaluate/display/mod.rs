@@ -5,6 +5,9 @@ mod breakdowns;
 mod calcs;
 #[cfg(test)]
 mod calcs_tests;
+mod comparison;
+#[cfg(test)]
+mod comparison_tests;
 mod sidebar;
 #[cfg(test)]
 mod sidebar_tests;
@@ -18,6 +21,7 @@ use actor::Actor;
 
 pub use calcs::{CalcCellView, CalcRowView, CalcSectionView, CalcSubSectionView, TextSpan};
 pub(super) use calcs::{CalcSections, CellBreakdown};
+pub(crate) use comparison::stat_deltas;
 pub use sidebar::{SidebarRow, SidebarSection, SidebarView, sidebar_view};
 
 /// The sections of the Calcs tab for a calculation. `show_minion` shows the minion of the skill.

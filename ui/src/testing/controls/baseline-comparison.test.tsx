@@ -84,8 +84,6 @@ describe("baseline comparison", () => {
     expect(sidebarDelta("Armour")).toBeUndefined();
 
     openTab("Calcs");
-    const card = screen.getByRole("region", { name: "Defence and Mitigation card" });
-    expect(within(card).getByText("+40 (+1%)")).toBeInstanceOf(HTMLElement);
     const inspector = screen.getByRole("region", { name: "All Calculated Stats" });
     const lifeRow = within(inspector).getByRole("row", { name: /^Life number/u });
     expect(within(lifeRow).getByText("+40 (+1%)")).toBeInstanceOf(HTMLElement);

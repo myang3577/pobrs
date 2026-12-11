@@ -127,11 +127,38 @@ label.check {
   align-items: flex-start;
 }
 
-.calc-cards {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr));
-  gap: 0.75rem;
+.calc-sections {
   margin-bottom: 1rem;
+}
+
+.calc-columns {
+  columns: 17rem;
+  column-gap: 0.75rem;
+  margin-bottom: 0.75rem;
+}
+
+.calc-section {
+  margin-bottom: 0.75rem;
+  break-inside: avoid;
+}
+
+.calc-section[data-wide="true"] {
+  column-span: all;
+  overflow-x: auto;
+}
+
+.calc-section section + section {
+  margin-top: 0.5rem;
+}
+
+.calc-section summary {
+  cursor: pointer;
+}
+
+.calc-extra {
+  color: var(--muted);
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
 }
 
 .calc-card {
@@ -146,14 +173,6 @@ label.check {
   margin: 0 0 0.25rem;
   font-size: 0.9rem;
   color: var(--accent);
-}
-
-.calc-card h4 {
-  margin: 0.6rem 0 0.1rem;
-  font-size: 0.75rem;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: var(--muted);
 }
 
 [data-tone="life"],
@@ -1756,7 +1775,13 @@ button.danger {
   font-weight: 600;
 }
 
+/* It stays in view, as a cell far down the tab opens it. */
 .stat-breakdown-panel {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  max-height: 45vh;
+  overflow-y: auto;
   margin-bottom: 1rem;
   padding: 0.75rem 1rem;
   background: var(--panel);
@@ -1827,6 +1852,28 @@ button.danger {
   font-size: 0.75rem;
   text-transform: uppercase;
   letter-spacing: 0.06em;
+  color: var(--muted);
+}
+
+.calc-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.85rem;
+}
+
+.calc-table th,
+.calc-table td {
+  padding: 0.1rem 0.5rem 0.1rem 0;
+  text-align: left;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+
+.calc-table th[scope="row"] {
+  width: 9.5rem;
+}
+
+.calc-table th[scope="row"]:not([data-tone]) {
   color: var(--muted);
 }
 

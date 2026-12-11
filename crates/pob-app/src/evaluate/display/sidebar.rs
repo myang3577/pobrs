@@ -162,7 +162,7 @@ fn stat_name(stat: &DisplayStat) -> String {
 }
 
 /// Whether the skill has the flags that the stat needs.
-fn has_flags(stat: &DisplayStat, actor: &Actor<'_>) -> bool {
+pub(super) fn has_flags(stat: &DisplayStat, actor: &Actor<'_>) -> bool {
     let set = |name: &String| actor.skill.has_flag(name);
     stat.flag.as_ref().is_none_or(set) && !stat.not_flag.as_ref().is_some_and(set)
 }

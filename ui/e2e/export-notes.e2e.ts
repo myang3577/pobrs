@@ -91,7 +91,7 @@ test("round-trips edited build state through share code export and re-import", a
 
   await submitImportText(page, shareCode);
   await expectHeader(page, { ascendancy: "Juggernaut", className: "Marauder", level: 96 });
-  await expectSidebarStat(page, "Life", "4,372");
+  await expectSidebarStat(page, "Total Life", "4,372");
 
   await openTab(page, "Config");
   await expect(page.getByLabel("Bandit quest")).toHaveValue("Oak");
@@ -132,7 +132,7 @@ test("round-trips an edited PoE 2 build through share code export and re-import"
     "aria-pressed",
     "true",
   );
-  await expectSidebarStat(page, "Spirit", "100 (40 unreserved)");
+  await expectSidebarStat(page, "Total Spirit", "100");
   await openTab(page, "Notes");
   await expect(page.getByLabel("Build notes")).toHaveValue("PoE 2 round-trip notes");
 });

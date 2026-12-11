@@ -158,7 +158,7 @@ const VALID_GEMS = [
 const VALID_EXPORT = { share_code: "abc", xml: "<PathOfBuilding/>" };
 const VALID_PREVIEW = {
   allocated: true,
-  deltas: [{ after: 110, before: 100, delta: 10, stat: "Life" }],
+  deltas: [{ after: 110, before: 100, delta: 10, improved: true, line: "+10 Life", stat: "Life" }],
   node_id: 2,
   removed_nodes: [],
 };

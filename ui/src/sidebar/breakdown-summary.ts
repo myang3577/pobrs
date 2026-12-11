@@ -4,14 +4,13 @@
 import type { BreakdownEntry, BreakdownModType, StatBreakdown } from "../backend/types";
 import {
   MOD_TYPE_LABEL,
-  breakdownStatLabel,
-  formatBreakdownFinal,
   formatComponentValue,
   formatEntryValue,
   formatMoreMult,
   formatPlainNumber,
   formatSigned,
 } from "../tabs/calcs/breakdown-format";
+import { statLabel } from "../stats/stat-label";
 
 /** Most contributor lines in the sidebar breakdown popover. */
 const MAX_SUMMARY_LINES = 6;
@@ -107,8 +106,8 @@ function summarizeBreakdown(statKey: string, breakdown: StatBreakdown): Breakdow
     formula: formulaOf(breakdown),
     hiddenCount: rowCount - lines.length,
     lines,
-    title: breakdownStatLabel(statKey),
-    total: formatBreakdownFinal(statKey, breakdown.final_value),
+    title: statLabel(statKey),
+    total: formatPlainNumber(breakdown.final_value),
   };
 }
 

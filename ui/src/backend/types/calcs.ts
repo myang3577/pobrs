@@ -39,6 +39,62 @@ interface CalcsSkillTarget {
   readonly active_skill?: number;
   /** 1-based part of the active skill. */
   readonly skill_part?: number;
+  /** Effects that apply. Absent for `effective`. */
+  readonly mode?: CalcMode;
+  /** Shows the minion of the skill in place of the player. */
+  readonly show_minion?: boolean;
+}
+
+/** Effects that apply to a calculation. Each mode adds effects to the one before it. */
+type CalcMode = "buffed" | "combat" | "effective" | "unbuffed";
+
+/** Text in one color. */
+interface TextSpan {
+  readonly text: string;
+  /** Upstream color name, for example `FIRE`. */
+  readonly color: string | null;
+}
+
+interface CalcCellView {
+  readonly text: readonly TextSpan[];
+  /** Id of the cell. `null` when it has no breakdown. */
+  readonly id: string | null;
+}
+
+interface CalcRowView {
+  /** `null` for the headers of the columns. */
+  readonly label: string | null;
+  readonly color: string | null;
+  readonly cells: readonly CalcCellView[];
+}
+
+/** A part of a section that collapses on its own. */
+interface CalcSubSectionView {
+  readonly label: string;
+  /** Summary next to the label. */
+  readonly extra: readonly TextSpan[];
+  readonly collapsed: boolean;
+  readonly rows: readonly CalcRowView[];
+}
+
+/** A section of the Calcs tab. */
+interface CalcSectionView {
+  readonly id: string;
+  /** Width in columns. */
+  readonly width: number;
+  readonly sub_sections: readonly CalcSubSectionView[];
+}
+
+/** Breakdown of a cell of the Calcs tab. */
+interface CellBreakdown {
+  readonly label: string;
+  readonly parts: readonly CellBreakdownPart[];
+}
+
+interface CellBreakdownPart {
+  readonly label: string | null;
+  readonly stat: StatBreakdown | undefined;
+  readonly mods: readonly BreakdownEntry[];
 }
 
 /** Calculated stats of the build with the main skill of a `CalcsSkillTarget`. */
@@ -49,6 +105,11 @@ interface CalcsInspectView {
   readonly strings: Readonly<Record<string, string>>;
   readonly full_dps_skills: readonly FullDpsSkillRow[];
   readonly warnings: readonly string[];
+  readonly sections: readonly CalcSectionView[];
+  /** Whether the skill has a minion to show. */
+  readonly has_minion: boolean;
+  /** Breakdown of the open cell. */
+  readonly cell_breakdown: CellBreakdown | undefined;
 }
 
 /** Kind of numeric modifier in a stat breakdown, matching Rust `ModType`. */
@@ -114,6 +175,14 @@ interface SidebarView {
 }
 
 export type {
+  CalcCellView,
+  CalcMode,
+  CalcRowView,
+  CalcSectionView,
+  CalcSubSectionView,
+  CellBreakdown,
+  CellBreakdownPart,
+  TextSpan,
   BreakdownComponent,
   BreakdownEntry,
   BreakdownModType,

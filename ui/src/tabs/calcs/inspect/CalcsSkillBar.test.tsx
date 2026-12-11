@@ -17,6 +17,7 @@ import {
   createDeferred,
   currentBuild,
   evaluatedBuild,
+  stubInspection,
 } from "../../../testing/test-support";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
@@ -47,20 +48,9 @@ async function twoGroupBuild(): Promise<BuildView> {
   return { ...build, skills: [main, second] };
 }
 
-function inspection(build: BuildView, totalDps: number): CalcsInspectView {
-  return {
-    flags: build.flags,
-    full_dps_skills: [],
-    non_finite_stats: {},
-    stats: { ...build.stats, TotalDPS: totalDps },
-    strings: build.strings,
-    warnings: [],
-  };
-}
-
 function totalDpsText(): string | null | undefined {
-  const card = within(screen.getByRole("region", { name: "Skill Offence card" }));
-  return card.getByText("Total DPS").closest(".stat-row")?.textContent;
+  const section = within(screen.getByRole("region", { name: "Skill Hit Damage" }));
+  return section.queryByRole("row", { name: /^Skill DPS/u })?.textContent;
 }
 
 async function noBreakdown(): Promise<StatBreakdown | undefined> {
@@ -88,9 +78,9 @@ function selectGroup(value: string): void {
 }
 
 describe("calcs skill bar", () => {
-  it("shows the main skill without a backend call and lists every group", async () => {
+  it("calculates the main skill and lists every group", async () => {
     const build = await twoGroupBuild();
-    const inspectCalcs = vi.fn<Inspect>();
+    const inspectCalcs = vi.fn<Inspect>().mockResolvedValue(stubInspection(build, 125_430.5));
     renderCalcs(build, inspectCalcs);
 
     const select = screen.getByLabelText<HTMLSelectElement>("Calcs skill group");
@@ -101,38 +91,41 @@ describe("calcs skill bar", () => {
     ]);
     expect(select.value).toBe("main");
     expect(screen.queryByLabelText("Calcs active skill")).toBeNull();
-    expect(inspectCalcs).not.toHaveBeenCalled();
-    expect(totalDpsText()).toContain("125,430.5");
+    await vi.waitFor(() => {
+      expect(totalDpsText()).toContain("125,430.5");
+    });
+    expect(inspectCalcs).toHaveBeenCalledExactlyOnceWith({});
   });
 
   it("calculates another group without changing the build and uses it for breakdowns", async () => {
     const build = await twoGroupBuild();
     const before = structuredClone(build);
-    const inspectCalcs = vi.fn<Inspect>().mockResolvedValue(inspection(build, 2000));
+    const inspectCalcs = vi.fn<Inspect>().mockResolvedValue(stubInspection(build, 2000));
     const getStatBreakdown = vi.fn<GetStatBreakdown>(noBreakdown);
     renderCalcs(build, inspectCalcs, getStatBreakdown);
 
     selectGroup("1");
     await vi.waitFor(() => {
-      expect(totalDpsText()).toContain("2,000.0");
+      expect(totalDpsText()).toContain("2,000");
     });
-    expect(inspectCalcs).toHaveBeenCalledExactlyOnceWith({ group_index: 1 });
+    expect(inspectCalcs).toHaveBeenLastCalledWith({ group_index: 1 });
     expect(build).toStrictEqual(before);
 
-    const card = within(screen.getByRole("region", { name: "Skill Offence card" }));
-    fireEvent.click(card.getByRole("button", { name: "Total DPS" }));
+    const inspector = within(screen.getByRole("region", { name: "All Calculated Stats" }));
+    fireEvent.click(inspector.getByRole("button", { name: "TotalDPS" }));
     await vi.waitFor(() => {
       expect(getStatBreakdown).toHaveBeenCalledWith("TotalDPS", { group_index: 1 });
     });
 
     selectGroup("main");
-    expect(totalDpsText()).toContain("125,430.5");
-    expect(inspectCalcs).toHaveBeenCalledExactlyOnceWith({ group_index: 1 });
+    await vi.waitFor(() => {
+      expect(inspectCalcs).toHaveBeenLastCalledWith({});
+    });
   });
 
   it("selects the active skill and the skill part of the inspected group", async () => {
     const build = await twoGroupBuild();
-    const inspectCalcs = vi.fn<Inspect>().mockResolvedValue(inspection(build, 500));
+    const inspectCalcs = vi.fn<Inspect>().mockResolvedValue(stubInspection(build, 500));
     renderCalcs(build, inspectCalcs);
 
     selectGroup("1");
@@ -154,6 +147,7 @@ describe("calcs skill bar", () => {
       });
     });
     expect(inspectCalcs.mock.calls.map(([target]) => target)).toStrictEqual([
+      {},
       { group_index: 1 },
       { active_skill: 2, group_index: 1 },
       { active_skill: 2, group_index: 1, skill_part: 3 },
@@ -166,6 +160,7 @@ describe("calcs skill bar", () => {
     const second = createDeferred<CalcsInspectView>();
     const inspectCalcs = vi
       .fn<Inspect>()
+      .mockResolvedValueOnce(stubInspection(build, 1))
       .mockImplementationOnce(async () => first.promise)
       .mockImplementationOnce(async () => second.promise);
     renderCalcs(build, inspectCalcs);
@@ -173,16 +168,16 @@ describe("calcs skill bar", () => {
     selectGroup("1");
     expect(screen.getByRole("status").textContent).toBe("Calculating…");
     selectGroup("0");
-    second.resolve(inspection(build, 700));
+    second.resolve(stubInspection(build, 700));
     await vi.waitFor(() => {
-      expect(totalDpsText()).toContain("700.0");
+      expect(totalDpsText()).toContain("700");
     });
 
-    first.resolve(inspection(build, 9999));
+    first.resolve(stubInspection(build, 9999));
     await act(async () => {
       await first.promise;
     });
-    expect(totalDpsText()).toContain("700.0");
+    expect(totalDpsText()).toContain("700");
     expect(screen.queryByText("Calculating…")).toBeNull();
   });
 

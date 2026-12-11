@@ -1,76 +1,188 @@
+// Test bodies read as one sequence of user steps, and stat values read clearer as literals.
+/* oxlint-disable eslint/max-statements, eslint/no-magic-numbers */
+
+// The IPC types have null for an absent value.
+/* oxlint-disable unicorn/no-null */
+
+// Props, DOM nodes, and test helpers use standard Testing Library types.
+/* oxlint-disable typescript/prefer-readonly-parameter-types */
+
+import type { BuildView, CalcsInspectView, CalcsSkillTarget } from "../backend/types";
 import {
   CalcsTabHarness,
   POE1_XML,
   POE2_XML,
   evaluatedBuild,
   inspectorStatNames,
-  statValues,
+  stubInspection,
 } from "./test-support";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { createElement } from "react";
-import { snapshotStats } from "../state/use-baseline-comparison";
 
 const INITIAL_REVISION = 0;
+
+type Inspect = (target: CalcsSkillTarget, cell?: string) => Promise<CalcsInspectView>;
 
 async function noBreakdown(): Promise<undefined> {
   await Promise.resolve();
 }
 
-async function renderCalcs(xml: string): Promise<void> {
+function renderBuild(build?: BuildView, inspectCalcs?: Inspect): void {
   render(
     createElement(CalcsTabHarness, {
-      build: await evaluatedBuild(xml),
+      build,
       buildRevision: INITIAL_REVISION,
       getStatBreakdown: noBreakdown,
+      ...(inspectCalcs !== undefined && { inspectCalcs }),
     }),
   );
 }
 
-function cardValues(name: string): Record<string, string> {
-  return statValues(screen.getByRole("region", { name: `${name} card` }));
+async function renderCalcs(xml: string): Promise<void> {
+  renderBuild(await evaluatedBuild(xml));
 }
 
-describe("calcs tab", () => {
-  it("shows the skill offence card", async () => {
+/** The text of each row of a section. */
+async function sectionRows(name: string): Promise<(string | null)[]> {
+  const section = within(await screen.findByRole("region", { name }));
+  return section.getAllByRole("row").map((row) => row.textContent);
+}
+
+async function resolved(view: CalcsInspectView): Promise<CalcsInspectView> {
+  await Promise.resolve();
+  return view;
+}
+
+describe("calcs tab sections", () => {
+  it("shows the rows of each section", async () => {
     await renderCalcs(POE1_XML);
 
-    expect(cardValues("Skill Offence")).toMatchObject({
-      "Crit Multiplier": "250%",
-      "Full DPS": "125,430.5",
-      "Hit Chance": "100%",
-      "Ignite DPS": "3,200.0",
-      Speed: "6.00",
-      "Total DPS": "125,430.5",
-    });
+    await expect(sectionRows("Skill Hit Damage")).resolves.toStrictEqual([
+      "Average Damage20,905.1",
+      "Chance to Hit100%",
+      "Skill DPS125,430.5",
+    ]);
+    await expect(sectionRows("Resists")).resolves.toStrictEqual([
+      "Fire Resist75%",
+      "Chaos Resist-30%",
+    ]);
+    expect(screen.queryByRole("region", { name: "Spirit" })).toBeNull();
   });
 
-  it("shows the defence and survivability cards", async () => {
-    await renderCalcs(POE1_XML);
-    const defence = cardValues("Defence and Mitigation");
-
-    expect(defence).toMatchObject({
-      Armour: "15,200",
-      "Fire Resistance": "75% (+12%)",
-      "Spell Block Chance": "20%",
-    });
-    expect(defence).not.toHaveProperty("Spirit");
-    expect(cardValues("Survivability and EHP")).toMatchObject({
-      "Chaos Max Hit": "8,500",
-      "Life Regeneration": "85.4",
-      "Total EHP": "31,250",
-    });
-  });
-
-  it("adapts the cards to PoE 2", async () => {
+  it("shows the sections of PoE 2", async () => {
     await renderCalcs(POE2_XML);
-    const defence = cardValues("Defence and Mitigation");
-
-    expect(defence).toMatchObject({ "Deflect Chance": "12%", Spirit: "100 (40 unreserved)" });
-    expect(defence).not.toHaveProperty("Spell Block Chance");
+    await expect(sectionRows("Spirit")).resolves.toStrictEqual(["Total100"]);
   });
 
-  it("filters the raw stat inspector and keeps the cards", async () => {
+  it("shows column headers, colors, summaries, and collapsed parts", async () => {
+    const build = await evaluatedBuild(POE1_XML);
+    const header = { color: "FIRE", text: "Fire:" };
+    const part = { collapsed: true, extra: [{ color: null, text: "50% x1.5" }], label: "Crits" };
+    const rows = [
+      { cells: [{ id: null, text: [header] }], color: null, label: null },
+      { cells: [{ id: null, text: [] }], color: "LIFE", label: "Total" },
+    ];
+    const sections = [{ id: "Crit", sub_sections: [{ ...part, rows }], width: 1 }];
+    const view = { ...stubInspection(build, 1), sections };
+    renderBuild(build, async () => resolved(view));
+
+    const section = await screen.findByRole("region", { name: "Crits" });
+    expect(section.querySelector("details")?.open).toBe(false);
+    expect(section.querySelector("summary")?.textContent).toBe("Crits 50% x1.5");
+    expect(within(section).getByText("Fire:").dataset["tone"]).toBe("fire");
+    expect(within(section).getByText("Total").dataset["tone"]).toBe("life");
+  });
+
+  it("shows no sections without a build", () => {
+    renderBuild();
+    expect(screen.queryByRole("region", { name: "Skill Hit Damage" })).toBeNull();
+    expect(screen.getByText("0 rows")).toBeInstanceOf(HTMLElement);
+  });
+});
+
+describe("calcs tab cells", () => {
+  it("opens and closes the breakdown of a cell", async () => {
+    await renderCalcs(POE1_XML);
+    const cell = await screen.findByRole("button", { name: "Total: 4,210" });
+    fireEvent.click(cell);
+
+    const panel = await screen.findByRole("region", { name: "Stat Breakdown" });
+    expect(panel.textContent).toContain("Tree:Heart of the Warrior");
+    expect(cell.getAttribute("aria-pressed")).toBe("true");
+
+    fireEvent.click(within(panel).getByRole("button", { name: "Close stat breakdown" }));
+    expect(screen.queryByRole("region", { name: "Stat Breakdown" })).toBeNull();
+  });
+
+  it("lists the modifiers of a cell", async () => {
+    const build = await evaluatedBuild(POE1_XML);
+    const mod = {
+      mod_name: "Damage",
+      mod_type: "INC",
+      primary: false,
+      source: "Tree:Might",
+      value: 20,
+    } as const;
+    const parts = [{ label: "Player modifiers", mods: [mod], stat: undefined }];
+    const view = { ...stubInspection(build, 1), cell_breakdown: { label: "Total", parts } };
+    renderBuild(build, async () => resolved(view));
+
+    const panel = within(await screen.findByRole("region", { name: "Stat Breakdown" }));
+    expect(panel.getByRole("heading", { name: "Player modifiers" })).toBeInstanceOf(HTMLElement);
+    expect(panel.getByText("Tree:Might")).toBeInstanceOf(HTMLElement);
+  });
+
+  it("has one open breakdown at a time", async () => {
+    await renderCalcs(POE1_XML);
+    const cell = await screen.findByRole("button", { name: "Total: 4,210" });
+    fireEvent.click(cell);
+    await screen.findByRole("region", { name: "Stat Breakdown" });
+
+    const inspector = within(screen.getByRole("region", { name: "All Calculated Stats" }));
+    fireEvent.click(inspector.getByRole("button", { name: "Armour" }));
+    await vi.waitFor(() => {
+      expect(screen.getAllByRole("region", { name: "Stat Breakdown" })).toHaveLength(1);
+    });
+    expect(screen.getByRole("heading", { name: "Armour" })).toBeInstanceOf(HTMLElement);
+  });
+});
+
+describe("calcs tab options", () => {
+  it("calculates the selected mode", async () => {
+    const build = await evaluatedBuild(POE1_XML);
+    const inspectCalcs = vi.fn<Inspect>().mockResolvedValue(stubInspection(build, 1));
+    renderBuild(build, inspectCalcs);
+
+    const mode = screen.getByLabelText<HTMLSelectElement>("Calculation mode");
+    expect([...mode.options].map((option) => option.textContent)).toStrictEqual([
+      "Unbuffed",
+      "Buffed",
+      "In Combat",
+      "Effective DPS",
+    ]);
+    expect(mode.value).toBe("effective");
+    fireEvent.change(mode, { target: { value: "unbuffed" } });
+    await vi.waitFor(() => {
+      expect(inspectCalcs).toHaveBeenLastCalledWith({ mode: "unbuffed" });
+    });
+  });
+
+  it("shows the minion of a skill that has one", async () => {
+    const build = await evaluatedBuild(POE1_XML);
+    const view = { ...stubInspection(build, 1), has_minion: true };
+    const inspectCalcs = vi.fn<Inspect>().mockResolvedValue(view);
+    renderBuild(build, inspectCalcs);
+
+    fireEvent.click(await screen.findByLabelText("Show minion stats"));
+    await vi.waitFor(() => {
+      expect(inspectCalcs).toHaveBeenLastCalledWith({ show_minion: true });
+    });
+  });
+});
+
+describe("calcs tab stat inspector", () => {
+  it("filters the stats by name", async () => {
     await renderCalcs(POE1_XML);
     const inspector = within(screen.getByRole("region", { name: "All Calculated Stats" }));
 
@@ -78,7 +190,6 @@ describe("calcs tab", () => {
     expect(inspector.getByText("FireResistOverCap")).toBeInstanceOf(HTMLElement);
     expect(inspector.queryByText("TotalDPS")).toBeNull();
     expect(inspector.getByText("1 rows")).toBeInstanceOf(HTMLElement);
-    expect(cardValues("Skill Offence")).toHaveProperty("Total DPS");
   });
 
   it("searches all calculated stats case-insensitively with formatted values", async () => {
@@ -95,37 +206,5 @@ describe("calcs tab", () => {
 
     fireEvent.change(search, { target: { value: "no-such-stat" } });
     expect(inspector.getByText("0 rows")).toBeInstanceOf(HTMLElement);
-  });
-
-  it("shows no cards without a build", () => {
-    render(
-      createElement(CalcsTabHarness, {
-        build: undefined,
-        buildRevision: INITIAL_REVISION,
-        getStatBreakdown: noBreakdown,
-      }),
-    );
-
-    expect(screen.queryByRole("region", { name: /card$/u })).toBeNull();
-    expect(screen.getByText("0 rows")).toBeInstanceOf(HTMLElement);
-  });
-});
-
-describe("calcs tab non-finite stats", () => {
-  it("keeps a stat that went from 50,000 to infinite in its card, with the badge", async () => {
-    const build = await evaluatedBuild(POE1_XML);
-    const baseline = snapshotStats({ ...build, non_finite_stats: {}, stats: { TotalEHP: 50_000 } });
-    const { TotalEHP: _finite, ...rest } = build.stats;
-    const infinite = { ...build, non_finite_stats: { TotalEHP: "inf" }, stats: rest } as const;
-    render(
-      createElement(CalcsTabHarness, {
-        baseline,
-        build: infinite,
-        buildRevision: INITIAL_REVISION,
-        getStatBreakdown: noBreakdown,
-      }),
-    );
-
-    expect(cardValues("Survivability and EHP")["Total EHP"]).toBe("∞50,000 → ∞");
   });
 });

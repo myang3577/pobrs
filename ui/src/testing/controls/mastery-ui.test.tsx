@@ -235,7 +235,14 @@ describe("passive tree mastery effect selector", () => {
 
     const preview = await client.previewMasteryEffect(9, 901);
     expect(preview.node_id).toBe(9);
-    expect(preview.deltas).toContainEqual({ after: 4270, before: 4220, delta: 50, stat: "Life" });
+    expect(preview.deltas).toContainEqual({
+      after: 4270,
+      before: 4220,
+      delta: 50,
+      improved: true,
+      line: "+50 Total Life",
+      stat: "Life",
+    });
 
     const after = await currentBuild(client);
     expect(after.mastery_effects["9"]).toBeUndefined();

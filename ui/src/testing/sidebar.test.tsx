@@ -180,8 +180,8 @@ describe("sidebar stat breakdown navigation", () => {
     const picker = screen.getByLabelText<HTMLSelectElement>("Calcs skill group");
     fireEvent.change(picker, { target: { value: "1" } });
     await vi.waitFor(() => {
-      const card = screen.getByRole("region", { name: "Skill Offence card" });
-      expect(card.textContent).not.toContain("125,430.5");
+      const section = screen.getByRole("region", { name: "Skill Hit Damage" });
+      expect(section.textContent).not.toContain("125,430.5");
     });
 
     const spy = vi.spyOn(client, "getStatBreakdown");

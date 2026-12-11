@@ -35,6 +35,8 @@ function parseStatDelta(value: unknown, command: string, index: number): StatDel
     after: expectNumber(obj, "after", command),
     before: expectNumber(obj, "before", command),
     delta: expectNumber(obj, "delta", command),
+    improved: expectBoolean(obj, "improved", command),
+    line: expectString(obj, "line", command),
     stat: expectString(obj, "stat", command),
   };
 }

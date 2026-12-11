@@ -164,5 +164,12 @@ function withSidebar(build: Omit<BuildView, "sidebar">): BuildView {
   return { ...build, sidebar: mockSidebar(build) };
 }
 
-export { withSidebar };
+/** Label of a stat of the demo sidebar. */
+function demoLabel(key: string): string {
+  const rows = DEMO_SECTIONS.flatMap(([, stats]) => stats);
+  return rows.find((row) => row.key === key)?.label ?? key;
+}
+
+export { demoLabel, withSidebar };
 export { supportedBreakdownStatsForGame } from "./breakdown";
+export { mockCalcSections, mockCellBreakdown } from "./sections";

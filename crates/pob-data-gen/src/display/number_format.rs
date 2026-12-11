@@ -41,6 +41,16 @@ impl NumberFormat {
     /// the zeros at the end of the fraction, as the sidebar of `PoE` 1 does.
     #[must_use]
     pub fn format(&self, value: f64, strip_zeros: bool) -> String {
+        self.format_signed(value, strip_zeros, self.signed)
+    }
+
+    /// Formats a change of a value, with the sign of the change.
+    #[must_use]
+    pub fn format_change(&self, value: f64, strip_zeros: bool) -> String {
+        self.format_signed(value, strip_zeros, true)
+    }
+
+    fn format_signed(&self, value: f64, strip_zeros: bool, signed: bool) -> String {
         if !value.is_finite() {
             return format!("{}{}", non_finite_text(value), self.suffix);
         }
@@ -55,7 +65,7 @@ impl NumberFormat {
             let stripped = digits.trim_end_matches('0').trim_end_matches('.').len();
             digits.truncate(stripped);
         }
-        let sign = if self.signed && !digits.starts_with('-') {
+        let sign = if signed && !digits.starts_with('-') {
             "+"
         } else {
             ""
@@ -126,6 +136,14 @@ mod tests {
         assert_eq!(format(".2f%%", 5.0, true)?, "5%");
         assert_eq!(format("d", 100.0, true)?, "100");
         assert_eq!(format(".0f", 100.0, true)?, "100");
+        Ok(())
+    }
+
+    #[test]
+    fn a_change_has_a_sign() -> Result<(), String> {
+        let format = NumberFormat::try_from("d%%".to_owned())?;
+        assert_eq!(format.format_change(5.0, true), "+5%");
+        assert_eq!(format.format_change(-5.0, true), "-5%");
         Ok(())
     }
 

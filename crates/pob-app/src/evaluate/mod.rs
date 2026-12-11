@@ -20,6 +20,7 @@ use pob_core::mod_db::{ModQuery, ModQueryResult};
 use pob_core::tree_annotations::PassiveTreeAnnotations;
 use pob_core::{Game, SkillState};
 use pob_data_gen::constants::GameConstants;
+use pob_data_gen::display::DisplayData;
 use pob_data_gen::tree::PassiveTreeData;
 pub use pob_poe2::calc::GroupSpiritReservation;
 use serde::{Deserialize, Serialize};
@@ -29,6 +30,7 @@ pub(crate) use auto_level::evaluate_with_auto_level;
 pub use calcs_tab::{CalcsView, CellBreakdownPart, CellBreakdownView, calcs_view};
 pub use calcs_target::CalcsSkillTarget;
 use calcs_target::targeted_doc;
+pub(crate) use display::stat_deltas;
 pub use display::{
     CalcCellView, CalcRowView, CalcSectionView, CalcSubSectionView, SidebarRow, SidebarSection,
     SidebarView, TextSpan, sidebar_view,
@@ -117,36 +119,6 @@ impl UnifiedCalcOutput {
     }
 }
 
-/// Key stats reported in passive node and item hover diff previews.
-const DIFF_STATS: &[&str] = &[
-    "TotalDPS",
-    "CombinedDPS",
-    "FullDPS",
-    "BleedDPS",
-    "IgniteDPS",
-    "PoisonDPS",
-    "TotalDotDPS",
-    "Life",
-    "EnergyShield",
-    "Ward",
-    "Mana",
-    "Spirit",
-    "Armour",
-    "Evasion",
-    "TotalEHP",
-    "Str",
-    "Dex",
-    "Int",
-    "FireResist",
-    "ColdResist",
-    "LightningResist",
-    "ChaosResist",
-    "BlockChance",
-    "SpellBlockChance",
-    "SpellSuppressionChance",
-    "MovementSpeedMod",
-];
-
 /// Change in one calculated stat when previewing a passive node toggle.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct StatDelta {
@@ -158,6 +130,10 @@ pub struct StatDelta {
     pub after: f64,
     /// Difference `after - before`.
     pub delta: f64,
+    /// The change as text, for example `+33 Total Life (+0.8%)`.
+    pub line: String,
+    /// Whether the change is an improvement.
+    pub improved: bool,
 }
 
 /// Non-mutating stat preview for toggling one passive node.
@@ -182,53 +158,19 @@ pub struct ItemDiffPreview {
     pub deltas: Vec<StatDelta>,
 }
 
-/// Computes non-zero headline stat changes between two calculation outputs.
-#[must_use]
-pub(crate) fn diff_stat_deltas(
-    before: &UnifiedCalcOutput,
-    after: &UnifiedCalcOutput,
-) -> Vec<StatDelta> {
-    DIFF_STATS
-        .iter()
-        .filter_map(|&key| {
-            let raw_prev = before.stat(key);
-            let raw_next = after.stat(key);
-            if raw_prev.is_some_and(|v| !v.is_finite()) || raw_next.is_some_and(|v| !v.is_finite())
-            {
-                return None;
-            }
-            if key == "TotalEHP" && (raw_prev.is_none() || raw_next.is_none()) {
-                return None;
-            }
-            if raw_prev.is_none() && raw_next.is_none() {
-                return None;
-            }
-            let prev_val = raw_prev.unwrap_or(0.0);
-            let next_val = raw_next.unwrap_or(0.0);
-            let delta = next_val - prev_val;
-            (delta.abs() > 1e-6).then(|| StatDelta {
-                stat: key.to_owned(),
-                before: prev_val,
-                after: next_val,
-                delta,
-            })
-        })
-        .collect()
-}
-
-/// Computes non-zero headline stat changes between two calculation outputs for a passive node.
+/// Returns the changes of the display stats between two calculations for a passive node.
 #[must_use]
 pub(crate) fn diff_outputs(
     node_id: u32,
     allocated: bool,
     removed_nodes: Vec<u32>,
-    before: &UnifiedCalcOutput,
-    after: &UnifiedCalcOutput,
+    display: &DisplayData,
+    (before, after): (&UnifiedCalcOutput, &UnifiedCalcOutput),
 ) -> NodeDiffPreview {
     NodeDiffPreview {
         node_id,
         allocated,
-        deltas: diff_stat_deltas(before, after),
+        deltas: stat_deltas(display, before, after),
         removed_nodes,
     }
 }
