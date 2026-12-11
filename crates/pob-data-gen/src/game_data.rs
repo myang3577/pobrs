@@ -190,7 +190,7 @@ fn check_references(gems: &[GemDef], skills: &HashMap<String, usize>) -> Result<
     Ok(())
 }
 
-fn check_skills(skills: &[SkillDef]) -> Result<(), String> {
+fn check_skills(skills: &[SkillDef], minions: &BTreeMap<String, MinionDef>) -> Result<(), String> {
     for skill in skills {
         if skill.stat_sets.is_empty() {
             return Err(format!("skill {} has no stat sets", skill.id));
@@ -198,6 +198,11 @@ fn check_skills(skills: &[SkillDef]) -> Result<(), String> {
         let mut seen = HashSet::new();
         if !skill.levels.iter().all(|level| seen.insert(level.level)) {
             return Err(format!("skill {} has duplicate levels", skill.id));
+        }
+        for id in &skill.add_minion_list {
+            if !minions.contains_key(id) {
+                return Err(format!("skill {} adds unknown minion {id}", skill.id));
+            }
         }
     }
     Ok(())
@@ -232,7 +237,7 @@ impl TryFrom<RawGameDataBundle> for GameDataBundle {
             "affix id",
             raw.item_affixes.iter().map(|affix| affix.id.as_str()),
         )?;
-        check_skills(&raw.skills)?;
+        check_skills(&raw.skills, &raw.minions)?;
         check_minions(raw.game, &raw.minions)?;
         if raw.legion.nodes.is_empty() {
             return Err("no Legion passives".to_owned());

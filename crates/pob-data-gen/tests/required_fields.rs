@@ -260,3 +260,26 @@ fn tree_without_an_exported_field_does_not_load() -> TestResult {
         ],
     )
 }
+
+#[test]
+fn support_without_its_added_minion_does_not_load() -> TestResult {
+    let mut data = game_data();
+    let minion = data["minions"]["minion"].take();
+    data["minions"] = json!({"SummonedPhantasm": minion});
+    data["skills"][0]["id"] = json!("SupportSummonPhantasm");
+    data["skills"][0]["is_support"] = json!(true);
+    data["skills"][0]["add_minion_list"] = json!(["SummonedPhantasm"]);
+    data["gems"][0]["granted_effect_id"] = json!("SupportSummonPhantasm");
+    data["gems"][0]["is_support"] = json!(true);
+    serde_json::from_value::<GameDataBundle>(data.clone())?;
+
+    data["minions"] = json!({});
+    let message = serde_json::from_value::<GameDataBundle>(data)
+        .err()
+        .map_or_default(|err| err.to_string());
+    assert_eq!(
+        message,
+        "skill SupportSummonPhantasm adds unknown minion SummonedPhantasm"
+    );
+    Ok(())
+}
