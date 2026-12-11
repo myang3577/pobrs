@@ -84,6 +84,8 @@ pub(super) struct Env<'a> {
     pub(super) spectre_mods: Vec<Mod>,
     /// Effects of the items of the Animated Guardian.
     pub(super) guardian: Option<GuardianEffects>,
+    /// Shares of mana and life that each skill reserves, in percent, by skill name.
+    pub(super) skill_reservations: BTreeMap<String, [f64; 2]>,
     /// Skills that items and passives grant.
     pub(super) granted_skills: Vec<GrantedSkill>,
     /// Names of the keystones that the player has (`keystonesAdded`).
@@ -274,7 +276,10 @@ fn add_custom_mods(db: &mut ModDB<'_>, config: &Config) {
 }
 
 /// Sets a condition of the enemy, also for player queries that have no link to the enemy.
-fn set_enemy_condition(db: &mut ModDB<'_>, enemy_db: &mut ModDB<'_>, condition: &str) {
+pub(super) fn set_enemy_condition(
+    (db, enemy_db): (&mut ModDB<'_>, &mut ModDB<'_>),
+    condition: &str,
+) {
     enemy_db.state.set_condition(condition, true);
     db.state.set_condition(&format!("Enemy{condition}"), true);
 }
@@ -283,14 +288,14 @@ fn apply_config(db: &mut ModDB<'_>, enemy_db: &mut ModDB<'_>, config: &Config) {
     // Boss configurations count as unique enemies (`ConfigOptions.lua:2151,2185,2218`).
     let boss = config.text("enemyIsBoss").unwrap_or("Pinnacle");
     if matches!(boss, "Boss" | "Pinnacle" | "Uber") {
-        set_enemy_condition(db, enemy_db, "RareOrUnique");
+        set_enemy_condition((db, enemy_db), "RareOrUnique");
     }
     if matches!(boss, "Pinnacle" | "Uber") {
-        set_enemy_condition(db, enemy_db, "PinnacleBoss");
+        set_enemy_condition((db, enemy_db), "PinnacleBoss");
     }
     // A rare or unique target satisfies `while a Rare or Unique Enemy is Nearby` as well.
     if enemy_db.get_condition("RareOrUnique", &EvalConfig::default()) {
-        set_enemy_condition(db, enemy_db, "NearbyRareOrUniqueEnemy");
+        set_enemy_condition((db, enemy_db), "NearbyRareOrUniqueEnemy");
     }
     // Calculations run in combat mode (`CalcSetup.lua:133`).
     db.state.set_condition("Combat", true);
@@ -509,6 +514,7 @@ pub(super) fn build_env<'a>(
         minion_buffs: Vec::new(),
         spectre_mods: Vec::new(),
         guardian: None,
+        skill_reservations: BTreeMap::new(),
         granted_skills,
         keystones,
         is_minion: false,

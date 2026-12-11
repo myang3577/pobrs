@@ -122,7 +122,10 @@ pub(in crate::calc::buffs) fn skill_cfg(
     types: &BTreeSet<String>,
     slot: Option<&str>,
 ) -> EvalConfig {
-    skill_type_cfg(gem.skill, gem.skill_part, types, slot)
+    EvalConfig {
+        gem_keywords: gem.tags.iter().cloned().collect(),
+        ..skill_type_cfg(gem.skill, gem.skill_part, types, slot)
+    }
 }
 
 /// Evaluation config for `skill` with its effective `SkillType` set `types`.

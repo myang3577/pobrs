@@ -1,0 +1,125 @@
+//! Effects of reserved mana and life.
+
+use pob_data_gen::game_data::GameDataBundle;
+use serde_json::json;
+
+use crate::calc::fixtures::{START_NODE, SkillSpec, eval, eval_bundle, gem, group, with_skills};
+use crate::{Gear, Node, Spec, TestResult, data, item};
+
+type Res<T> = Result<T, Box<dyn std::error::Error>>;
+
+/// Makes a skill reserve `percent` of `pool`.
+fn reserve(bundle: &mut GameDataBundle, id: &str, pool: &str, percent: f64) {
+    for skill in bundle.skills.iter_mut().filter(|skill| skill.id == id) {
+        for level in &mut skill.levels {
+            let key = format!("{pool}ReservationPercent");
+            level.reservation.insert(key, percent);
+        }
+    }
+}
+
+#[test]
+fn reserved_mana_gives_armour() -> TestResult {
+    let armour = |lines: &'static [&'static str]| -> Res<f64> {
+        let nodes = [START_NODE, Node(2, "Guard", "notable", lines)];
+        let out = eval(&data()?, &group(&["Determination"]), &nodes, &[])?;
+        Ok(out.stat("Armour"))
+    };
+    // Determination reserves 24 of 47 mana.
+    assert_eq!(
+        armour(&["Grants Armour equal to 100% of your Reserved Mana to you and nearby Allies"])?,
+        armour(&[])? + 24.0
+    );
+    Ok(())
+}
+
+#[test]
+fn a_herald_reads_its_own_reservation() -> TestResult {
+    let mut bundle = with_skills(&[SkillSpec {
+        types: &["Buff", "Herald", "Spell", "HasReservation"],
+        ..SkillSpec::spell("TestHerald", "herald_stat", [1.0, 1.0], "Unused")
+    }])?;
+    reserve(&mut bundle, "TestHerald", "mana", 25.0);
+    let lines: &[&str] =
+        &["Herald Skills have 5% more Buff Effect for every 10% of Maximum Mana they Reserve"];
+    let nodes = [START_NODE, Node(2, "Herald", "notable", lines)];
+    let groups = format!("{}{}", group(&["TestHerald"]), group(&["Determination"]));
+    let out = eval(&bundle, &groups, &nodes, &[])?;
+    assert_eq!(out.stat("HeraldBuffEffectMod"), 1.1);
+    Ok(())
+}
+
+#[test]
+fn blood_sacrament_reserves_life_for_each_stage() -> TestResult {
+    let mut bundle = with_skills(&[SkillSpec {
+        types: &["Spell", "Channel", "HasReservation"],
+        ..SkillSpec::spell(
+            "Sacrament",
+            "max_stages",
+            [10.0, 10.0],
+            "Multiplier:BloodSacramentMaxStages",
+        )
+    }])?;
+    reserve(&mut bundle, "Sacrament", "life", 2.0);
+    for skill in bundle.skills.iter_mut().filter(|s| s.id == "Sacrament") {
+        "Blood Sacrament".clone_into(&mut skill.name);
+    }
+    let reserved = |attrs: &str| -> Res<f64> {
+        let gem = gem("Sacrament").replace("<Gem ", &format!("<Gem {attrs} "));
+        let groups = format!(r#"<Skill enabled="true" slot="">{gem}</Skill>"#);
+        let out = eval(&bundle, &groups, &[START_NODE], &[])?;
+        Ok((out.stat("LifeReserved") / out.stat("Life") * 10.0).round() * 10.0)
+    };
+    assert_eq!(reserved("")?, 20.0);
+    assert_eq!(reserved(r#"skillStageCount="5""#)?, 10.0);
+    Ok(())
+}
+
+#[test]
+fn a_socketed_gem_has_the_reservation_efficiency_of_its_kind() -> TestResult {
+    let mut bundle = data()?;
+    for gem in bundle.gems.iter_mut().filter(|g| g.name == "Determination") {
+        gem.tags = vec!["curse".to_owned()];
+    }
+    let reserved = |line: &str| -> Res<f64> {
+        let gear = [Gear {
+            slot: "Body Armour",
+            text: item("Plate Vest", &[line]),
+        }];
+        let groups = format!(
+            r#"<Skill enabled="true" slot="Body Armour">{}</Skill>"#,
+            gem("Determination")
+        );
+        let spec = Spec {
+            gear: &gear,
+            groups: &groups,
+            ..Spec::default()
+        };
+        Ok(eval_bundle(&spec, &[START_NODE], &bundle)?.stat("ManaReserved"))
+    };
+    assert_eq!(reserved("")?, 24.0);
+    let curses = "Socketed Curse Gems have 100% increased Reservation Efficiency";
+    assert_eq!(reserved(curses)?, 12.0);
+    let golems = "Socketed Golem Gems have 100% increased Reservation Efficiency";
+    assert_eq!(reserved(golems)?, 24.0);
+    Ok(())
+}
+
+#[test]
+fn a_buff_can_let_wither_affect_the_player() -> TestResult {
+    let bundle = with_skills(&[SkillSpec {
+        types: &["Buff", "Spell"],
+        mod_type: "FLAG",
+        mod_val: json!(true),
+        tags: json!([{"type": "GlobalEffect", "effectType": "Buff"}]),
+        ..SkillSpec::spell("Aspect", "wither", [1.0, 1.0], "Condition:CanBeWithered")
+    }])?;
+    let taken = |groups: &str| -> Res<f64> {
+        let out = eval(&bundle, groups, &[START_NODE], &[])?;
+        Ok(out.stat("ChaosTakenReflect"))
+    };
+    assert_eq!(taken("")?, 1.0);
+    // The player has 15 stacks of 6 percent by default.
+    assert_eq!(taken(&group(&["Aspect"]))?, 1.9);
+    Ok(())
+}

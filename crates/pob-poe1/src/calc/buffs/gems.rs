@@ -44,6 +44,8 @@ pub(in crate::calc) struct GemEffect<'a> {
     pub(in crate::calc) skill_stage_count: Option<u32>,
     /// Level of the minion that uses the skill. `None` for the player.
     pub(in crate::calc) actor_level: Option<u32>,
+    /// Tags of the gem. Empty for a skill or a support that is not a gem.
+    pub(in crate::calc) tags: &'a [String],
 }
 
 /// Selected part of a multi-part skill. Upstream leaves single-part skills unset.
@@ -393,6 +395,11 @@ fn collect_group<'a>(socketing: Socketing<'a, '_>, group: &'a SkillGroup) -> Gem
                     skill_mine_count: spec.skill_mine_count,
                     skill_stage_count: spec.skill_stage_count,
                     actor_level: None,
+                    tags: if group.source.is_none() {
+                        gem_tags(data, spec)
+                    } else {
+                        &[]
+                    },
                 },
             });
         }

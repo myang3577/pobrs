@@ -17,7 +17,6 @@ poe1/uniques/Nuro's Harp
 poe1/uniques/Nycta's Lantern
 poe1/uniques/Oro's Sacrifice
 poe1/uniques/Piscator's Vigil
-poe1/uniques/Relic of the Pact
 poe1/uniques/Replica Oro's Sacrifice
 poe1/uniques/Replica Wings of Entropy
 poe1/uniques/Sanguine Gambol
@@ -26,8 +25,6 @@ poe1/uniques/Storm Cloud
 poe1/uniques/Story of the Vaal
 poe1/uniques/Taproot
 poe1/uniques/The Consuming Dark
-poe1/uniques/The Dancing Dervish
-poe1/uniques/The Dancing Duo
 poe1/uniques/The Scales of Justice
 poe1/uniques/The Tempest
 poe1/uniques/The Wasp Nest

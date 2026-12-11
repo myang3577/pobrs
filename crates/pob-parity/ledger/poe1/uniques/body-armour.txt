@@ -1,5 +1,4 @@
 poe1/uniques/Cospri's Will
 poe1/uniques/Dendrobate
 poe1/uniques/Iron Heart
-poe1/uniques/Mantle of Dreams
 poe1/uniques/The Iron Fortress

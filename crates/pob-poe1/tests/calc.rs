@@ -17,6 +17,7 @@ mod calc {
         mod curses;
         mod debuffs;
         mod named_buffs;
+        mod reservation;
         mod self_buffs;
         mod self_debuffs;
         mod shrines;

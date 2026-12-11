@@ -20,7 +20,10 @@ use super::gems::guardian::Guardian;
 use super::gems::minion_buffs::MinionBuffs;
 use super::gems::{self, GemEffect, GemGroup, GlobalEffectMeta};
 use super::merge_mods;
-use super::reservation::{Reserved, add_reserved, output_reservation, set_reserved_stats};
+use super::reservation::{
+    Reserved, add_reserved, grant_reserved_auras, output_reservation, reserved_percents,
+    set_reserved_stats,
+};
 use crate::calc::modlib::{scale_mod_with, skill_data_flag};
 use crate::calc::output::Poe1CalcOutput;
 use crate::calc::setup::Env;
@@ -296,12 +299,12 @@ pub(in crate::calc) fn lacks_required_item(env: &Env<'_>, types: &BTreeSet<Strin
     })
 }
 
-/// Buff modifiers of one active skill that reserves `reserved`.
+/// Buff modifiers of one active skill that reserves the shares `reserved` of mana and life.
 fn skill_effects(
     env: &Env<'_>,
     active: &GemEffect<'_>,
     group: &GemGroup<'_>,
-    reserved: [Reserved; 2],
+    reserved: [f64; 2],
     constants: &Poe1Constants,
     pass: &mut BuffPass,
 ) {
@@ -327,8 +330,7 @@ fn skill_effects(
         .collect_combustion(&effective_types, &linked, skill_db, &cfg);
     let cannot_affect_self = skill_data_flag(skill_db, &cfg, "auraCannotAffectSelf");
     pass.aura_cannot_affect_self = cannot_affect_self;
-    let max_pools = ["Mana", "Life"].map(|k| env.db.state.stats.get(k).copied().unwrap_or(0.0));
-    set_reserved_stats(skill_db, reserved, max_pools);
+    set_reserved_stats(skill_db, reserved);
     pass.skill_meta
         .record(&env.db, &effective_types, skill_db, &cfg);
     ailment_sources::collect(
@@ -430,9 +432,14 @@ pub(in crate::calc) fn apply(
         .collect();
     let totals = reserved.iter().fold(Default::default(), add_reserved);
     output_reservation(env, totals, out);
+    grant_reserved_auras(env, out);
+    let max_pools = ["Mana", "Life"].map(|k| env.db.state.stats.get(k).copied().unwrap_or(0.0));
     let mut pass = BuffPass::new(env);
     for ((group, active), reserved) in skills.into_iter().zip(reserved) {
-        skill_effects(env, &active.effect, group, reserved, constants, &mut pass);
+        let percents = reserved_percents(reserved, max_pools);
+        let name = active.effect.skill.name.clone();
+        env.skill_reservations.entry(name).or_insert(percents);
+        skill_effects(env, &active.effect, group, percents, constants, &mut pass);
         minion_casts::add_skill(env, group, active, &mut pass);
     }
     minion_casts::add_spectre_mods(env, &mut pass);
@@ -505,6 +512,7 @@ fn commit_buff_pass(env: &mut Env<'_>, mut pass: BuffPass, out: &mut Poe1CalcOut
         .into_values()
         .flatten()
         .for_each(|m| env.db.add_mod(m));
+    ailment_sources::wither_player(env);
     // After the buffs, so that chilling areas benefit from them (`CalcPerform.lua:3477`).
     for m in pass.ailment_sources.chill_overrides(&env.db) {
         env.db.add_mod(m);

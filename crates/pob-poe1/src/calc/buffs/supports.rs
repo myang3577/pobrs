@@ -8,8 +8,9 @@ use pob_core::mod_db::{EvalConfig, ModDB, ModStore, ModValue};
 use pob_data_gen::game_data::{GameDataBundle, GemDef, SkillDef};
 
 use super::gems::{
-    GemEffect, Socketing, active_skill_set, can_support, effective_slot, has_global_effect,
-    link_supports, resolve_gem, resolve_gem_skills, slot_in_active_set, use_second_weapon_set,
+    GemEffect, Socketing, active_skill_set, can_support, effective_slot, gem_tags,
+    has_global_effect, link_supports, resolve_gem, resolve_gem_skills, slot_in_active_set,
+    use_second_weapon_set,
 };
 use crate::calc::gear::{self, SlotItem};
 use crate::calc::setup::effect_names::{support_effects, support_version};
@@ -30,6 +31,7 @@ pub(super) fn granted_effect(skill: &SkillDef, level: u32) -> GemEffect<'_> {
         skill_mine_count: None,
         skill_stage_count: None,
         actor_level: None,
+        tags: &[],
     }
 }
 
@@ -240,6 +242,7 @@ fn own_supports<'a>(socketing: Socketing<'a, '_>, group: &SkillGroup) -> Vec<Gem
                 skill_mine_count: None,
                 skill_stage_count: None,
                 actor_level: None,
+                tags: gem_tags(data, spec),
             };
             add_best_support(&mut list, effect);
         }

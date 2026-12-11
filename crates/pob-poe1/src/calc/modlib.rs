@@ -2,6 +2,7 @@
 
 use std::collections::BTreeMap;
 
+use crate::calc::buffs::decode_aura_entry;
 use crate::mod_parser::wrap_aura_mod;
 
 use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModTag, ModType, ModValue, StoreState};
@@ -159,13 +160,7 @@ pub(super) fn extra_skill_mods(skill_db: &dyn ModStore, cfg: &EvalConfig) -> Vec
     skill_db
         .list(&["ExtraSkillMod"], cfg)
         .iter()
-        .filter_map(|value| match value {
-            ModValue::ListEntry(entry) => match entry.get("mod")? {
-                ModValue::Text(json) => serde_json::from_str(json).ok(),
-                _ => None,
-            },
-            _ => None,
-        })
+        .filter_map(|value| decode_aura_entry(value).map(|(m, _, _)| m))
         .collect()
 }
 

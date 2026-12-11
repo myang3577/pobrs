@@ -8,6 +8,7 @@ use pob_data_gen::game_data::{ConfigSkill, SkillDef, SkillLevelDef};
 
 use super::super::buffs::auras;
 use super::super::buffs::gems::{self, GemEffect};
+use super::super::buffs::reservation::set_reserved_stats;
 use super::super::modlib::{self, skill_data_num};
 use super::super::setup::Env;
 use super::super::weapon::WeaponData;
@@ -117,6 +118,7 @@ fn build_active_skill<'a>(
             skill_mine_count: spec.skill_mine_count,
             skill_stage_count: spec.skill_stage_count,
             actor_level: None,
+            tags: if is_gem { tags } else { &[] },
         },
         own_level_quality: (spec.level.unwrap_or(1), spec.quality.unwrap_or(0)),
         supports,
@@ -204,6 +206,7 @@ impl<'a> MainSkill<'a> {
                 skill_mine_count: None,
                 skill_stage_count: None,
                 actor_level: None,
+                tags: &[],
             },
             own_level_quality: (1, 0),
             supports,
@@ -304,6 +307,9 @@ impl<'a> MainSkill<'a> {
     ) -> ModDB<'e> {
         let mut db = ModDB::with_parent(parent);
         db.state.actors.insert("enemy".to_owned(), &env.enemy_db);
+        if let Some(percents) = env.skill_reservations.get(&self.skill.name) {
+            set_reserved_stats(&mut db, *percents);
+        }
         for support in &self.supports {
             add_gem_stat_mods(&mut db, support, env.constants);
             gems::add_support_level_mods(&mut db, support);

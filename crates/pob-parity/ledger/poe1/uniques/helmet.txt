@@ -2,7 +2,6 @@ poe1/uniques/Black Sun Crest
 poe1/uniques/Echoes of Creation
 poe1/uniques/Eye of Malice
 poe1/uniques/Fractal Thoughts
-poe1/uniques/Heretic's Veil
 poe1/uniques/Honourhome
 poe1/uniques/Scold's Bridle
 poe1/uniques/Wilma's Requital

@@ -426,3 +426,21 @@ fn disabled_herald_clears_affected_by_herald_and_herald_multiplier() -> TestResu
     assert_eq!(disabled.stat("Armour"), 0.0);
     Ok(())
 }
+
+#[test]
+fn a_line_about_cursed_enemies_needs_a_curse() -> TestResult {
+    let bundle = bundle_with_hexes(&[("TestHex", 10.0)])?;
+    let block = |groups: &str| -> Result<f64, Box<dyn std::error::Error>> {
+        let lines: &[&str] = &["+20% Chance to Block Attack Damage from Cursed Enemies"];
+        let spec = Spec {
+            groups,
+            nodes: &[2],
+            ..Spec::default()
+        };
+        let nodes = [START_NODE, Node(2, "Guard", "notable", lines)];
+        Ok(eval_bundle(&spec, &nodes, &bundle)?.stat("BlockChance"))
+    };
+    assert_eq!(block("")?, 0.0);
+    assert_eq!(block(&hex_group("TestHex", ""))?, 20.0);
+    Ok(())
+}

@@ -1,2 +1,0 @@
-poe1/mods/Grants Armour equal to #% of your Reserved Mana to you and Allies within # metres
-poe1/mods/Herald Skills have #% more Buff Effect for every #% of Maximum Mana they Reserve

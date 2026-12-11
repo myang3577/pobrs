@@ -1,12 +1,5 @@
 poe1/mods/#% increased Firestorm Duration
 poe1/mods/#% increased Puncture Duration
 poe1/mods/#% increased Viper Strike Duration
-poe1/mods/Grants Level # Aspect of Arakaali
-poe1/mods/Grants Level # Blood Sacrament
-poe1/mods/Grants Level # Manifest Dancing Dervishes
-poe1/mods/Grants Level # Vaal Impurity of Fire
-poe1/mods/Grants Level # Vaal Impurity of Ice
-poe1/mods/Grants Level # Vaal Impurity of Lightning
 poe1/mods/Grants Perfect Agony during effect
-poe1/mods/Triggers Level # Manifest Dancing Dervishes on Rampage
 poe1/mods/Witch: #% increased Skill Effect Duration

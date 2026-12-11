@@ -67,6 +67,7 @@ pub fn gem_instance_stats(
         skill_mine_count: None,
         skill_stage_count: None,
         actor_level: None,
+        tags: &[],
     };
     buffs::gems::level_stats(&gem, constants)
 }

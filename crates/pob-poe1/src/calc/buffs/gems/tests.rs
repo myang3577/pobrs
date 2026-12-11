@@ -260,6 +260,7 @@ fn the_level_of_a_minion_selects_the_value_between_two_skill_levels()
             skill_mine_count: None,
             skill_stage_count: None,
             actor_level: Some(minion_level),
+            tags: &[],
         };
         level_stats(&gem, &constants)["damage"]
     };
