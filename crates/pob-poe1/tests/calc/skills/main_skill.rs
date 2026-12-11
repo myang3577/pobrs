@@ -152,6 +152,7 @@ fn tornado_hit_time_override_sets_hit_rate_and_scales_dps_by_stage_count() -> Te
         .gems
         .push(serde_json::from_value(make_gem_def("TornadoAltY", false))?);
     let mut skill = make_spell_skill("TornadoAltY", "Fire");
+    skill["name"] = json!("Tornado of Elemental Turbulence");
     skill["stat_sets"][0]["constant_stats"] = json!([
         {"key": "tornado_base_damage_interval_ms", "value": 250.0},
         {"key": "number_of_tornados_allowed", "value": 3.0}

@@ -276,6 +276,18 @@ pub(in crate::calc) fn skill_disabled(
     db.flag(&["DisableSkill"], cfg) && !(db.flag(&["EnableSkill"], cfg) || curse_application)
 }
 
+/// True when a skill of these types needs a shield or a staff and the character has none.
+pub(in crate::calc) fn lacks_required_item(env: &Env<'_>, types: &BTreeSet<String>) -> bool {
+    [
+        ("RequiresShield", "Weapon 2", "Shield"),
+        ("RequiresStaff", "Weapon 1", "Staff"),
+    ]
+    .iter()
+    .any(|(name, slot, kind)| {
+        types.contains(*name) && env.item(slot).is_none_or(|item| item.item_type != *kind)
+    })
+}
+
 /// Reservation of one active skill.
 fn reserved_by(
     env: &Env<'_>,
@@ -283,14 +295,16 @@ fn reserved_by(
     group: &GemGroup<'_>,
     constants: &Poe1Constants,
 ) -> [Reserved; 2] {
-    let (linked, types) = gems::link_supports(&group.supports, active.skill);
+    let (linked, types) = gems::link_supports(&group.supports, active.skill, &env.gear);
     if !types.contains("HasReservation") {
         return [Reserved::default(); 2];
     }
     let cfg = skill_cfg(active, &types, group.slot.as_deref());
     let setup = build_skill_buff_setup(env, active, &linked, &types, &cfg, constants);
     // Disabled skills neither reserve nor grant buffs (`CalcActiveSkill.lua:541`).
-    if skill_disabled(&setup.skill_db, &cfg, group.from_source, &types) {
+    if skill_disabled(&setup.skill_db, &cfg, group.from_source, &types)
+        || lacks_required_item(env, &types)
+    {
         return [Reserved::default(); 2];
     }
     skill_reservation(&setup, &types, &cfg)
@@ -306,10 +320,12 @@ fn skill_effects(
     pass: &mut BuffPass,
 ) {
     let (supports, slot) = (&group.supports, group.slot.as_deref());
-    let (linked, effective_types) = gems::link_supports(supports, active.skill);
+    let (linked, effective_types) = gems::link_supports(supports, active.skill, &env.gear);
     let cfg = skill_cfg(active, &effective_types, slot);
     let mut setup = build_skill_buff_setup(env, active, &linked, &effective_types, &cfg, constants);
-    if skill_disabled(&setup.skill_db, &cfg, group.from_source, &effective_types) {
+    if skill_disabled(&setup.skill_db, &cfg, group.from_source, &effective_types)
+        || lacks_required_item(env, &effective_types)
+    {
         return;
     }
     if let Some(mines) = setup.active_mine_count {
@@ -392,7 +408,7 @@ pub(in crate::calc) fn apply(
         .iter()
         .flat_map(|g| g.actives.iter().map(move |a| (a, g)))
         .filter_map(|(a, group)| {
-            let types = gems::link_supports(&group.supports, a.skill).1;
+            let types = gems::link_supports(&group.supports, a.skill, &env.gear).1;
             let cfg = skill_cfg(a, &types, group.slot.as_deref());
             (types.contains("Herald") && !skill_disabled(&env.db, &cfg, group.from_source, &types))
                 .then_some(a.skill.name.as_str())

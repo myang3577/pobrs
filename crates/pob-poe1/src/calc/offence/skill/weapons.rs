@@ -1,0 +1,128 @@
+//! Weapons that a skill attacks with (`getWeaponFlags` and the weapon rules of
+//! `CalcActiveSkill.lua`).
+
+use super::super::super::setup::Env;
+use super::super::super::weapon::{self, WeaponData};
+use super::MainSkill;
+use pob_core::mod_db::{EvalConfig, ModStore};
+
+/// Unarmed weapon data by class id (`data.unarmedWeaponData`): maximum physical damage.
+const UNARMED_MAX: [f64; 7] = [6.0, 8.0, 5.0, 5.0, 6.0, 6.0, 5.0];
+const UNARMED_MIN: f64 = 2.0;
+const UNARMED_RATE: f64 = 1.2;
+
+impl MainSkill<'_> {
+    /// True when the skill and each of its supports can use the weapon (`getWeaponFlags`).
+    fn accepts(&self, weapon: &WeaponData) -> bool {
+        let supports = self.supports.iter().map(|support| support.skill);
+        std::iter::once(self.skill)
+            .chain(supports)
+            .map(|skill| &skill.weapon_types)
+            .filter(|types| !types.is_empty())
+            .all(|types| {
+                types.contains(&weapon.item_type)
+                    || (weapon.counts_as_all_1h
+                        && types
+                            .iter()
+                            .any(|name| weapon::ONE_HANDED_MELEE.contains(&name.as_str())))
+            })
+    }
+
+    /// The wielded off hand weapon, if it is a real weapon (not a shield).
+    fn off_hand_weapon<'e>(env: &'e Env<'_>) -> Option<&'e WeaponData> {
+        env.item("Weapon 2")
+            .and_then(|item| item.weapon.as_ref())
+            .filter(|weapon| weapon::type_info(&weapon.item_type).is_some())
+    }
+
+    /// False when a wielded weapon cannot use the skill, which disables it upstream. A dual
+    /// wield only skill also needs a weapon in each hand.
+    pub(super) fn weapons_usable(&self, env: &Env<'_>) -> bool {
+        if !self.is_attack() || self.has_flag("shieldAttack") {
+            return true;
+        }
+        let dual_wield_only = self.has_type("DualWieldOnly");
+        let main_hand = match self.weapon.as_ref() {
+            Some(weapon) if !dual_wield_only || weapon::type_info(&weapon.item_type).is_some() => {
+                self.accepts(weapon)
+            }
+            _ => !dual_wield_only,
+        };
+        let off_hand = match Self::off_hand_weapon(env) {
+            Some(weapon) => self.accepts(weapon),
+            None => !dual_wield_only,
+        };
+        main_hand && off_hand
+    }
+
+    /// The off hand pass when the attack uses both weapons (`skillFlags.bothWeaponAttack`).
+    pub(in super::super) fn off_hand_pass(&self, env: &Env<'_>) -> Option<Self> {
+        let main = self.weapon.as_ref()?;
+        let off = Self::off_hand_weapon(env)?;
+        if !self.is_attack()
+            || self.off_hand
+            || self.has_flag("forceMainHand")
+            || weapon::type_info(&main.item_type).is_none()
+            || !self.accepts(off)
+            || (self.has_type("DualWieldRequiresDifferentTypes")
+                && main.item_type == off.item_type
+                && !main.counts_as_all_1h
+                && !off.counts_as_all_1h)
+        {
+            return None;
+        }
+        Some(Self {
+            weapon: Some(off.clone()),
+            off_hand: true,
+            ..self.clone()
+        })
+    }
+
+    /// Attacks with the shield in the off hand (`skillFlags.shieldAttack`). The gem level gives the
+    /// attack time and the critical strike chance, and the skill stats give the damage.
+    pub(super) fn use_shield(&mut self) {
+        let attack_time = self.level.and_then(|l| l.attack_time);
+        self.off_hand = true;
+        self.weapon = Some(WeaponData {
+            item_type: "Shield".to_owned(),
+            damage: [(0.0, 0.0); 5],
+            attack_rate: attack_time.map_or(1.0, |time| 1000.0 / time),
+            attack_speed_inc: 0.0,
+            crit_chance: self.level.and_then(|l| l.crit_chance).unwrap_or(0.0),
+            range: None,
+            counts_as_all_1h: false,
+        });
+    }
+}
+
+/// Whether the character has a shield in the off hand.
+pub(super) fn has_shield(env: &Env<'_>) -> bool {
+    env.item("Weapon 2")
+        .is_some_and(|item| item.item_type == "Shield")
+}
+
+/// Main hand weapon, or the class unarmed attack.
+pub(super) fn main_hand(env: &Env<'_>) -> Option<WeaponData> {
+    // Manifested Dancing Dervishes replace the main hand with the class unarmed attack
+    // (`CalcPerform.lua:3584-3590`).
+    if !env.db.flag(&["DisableWeapons"], &EvalConfig::default())
+        && let Some(weapon) = env.item("Weapon 1").and_then(|item| item.weapon.clone())
+    {
+        return Some(weapon);
+    }
+    let max = usize::try_from(env.class_id)
+        .ok()
+        .and_then(|i| UNARMED_MAX.get(i))
+        .copied()?;
+    let mut damage = [(0.0, 0.0); 5];
+    damage[0] = (UNARMED_MIN, max);
+    Some(WeaponData {
+        item_type: "None".to_owned(),
+        damage,
+        attack_rate: UNARMED_RATE,
+        attack_speed_inc: 0.0,
+        crit_chance: 0.0,
+        range: None,
+        counts_as_all_1h: false,
+    })
+}

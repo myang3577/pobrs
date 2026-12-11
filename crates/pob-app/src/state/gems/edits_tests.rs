@@ -52,7 +52,6 @@ pub(in crate::state) fn spell_skill(
             "constant_stats": [],
             "levels": [{"stat_interpolation": [], "level": 1, "values": [damage, damage]}],
         }],
-        "part_count": 0,
     })
 }
 

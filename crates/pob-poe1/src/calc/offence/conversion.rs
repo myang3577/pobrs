@@ -83,14 +83,24 @@ impl ConversionTable {
 /// Applies damage bonuses and modifier conversions to the skill.
 pub(super) fn apply_damage_conversions(env: &Env<'_>, db: &mut ModDB<'_>, cfg: &EvalConfig) {
     let global = EvalConfig::default();
-    if db.flag(&["IronWill"], &global) {
-        let strength = db.get_stat("StrDmgBonus", &global);
-        db.add_mod(
-            Mod::number("Damage", ModType::Inc, strength)
-                .with_flags(ModFlags::SPELL)
-                .with_source("Strength"),
-        );
+    let strength = db.get_stat("StrDmgBonus", &global);
+    for (flag, name, flags) in [
+        (
+            "IronGrip",
+            "PhysicalDamage",
+            ModFlags::ATTACK | ModFlags::PROJECTILE,
+        ),
+        ("IronWill", "Damage", ModFlags::SPELL),
+    ] {
+        if db.flag(&[flag], &global) {
+            db.add_mod(
+                Mod::number(name, ModType::Inc, strength)
+                    .with_flags(flags)
+                    .with_source("Strength"),
+            );
+        }
     }
+    split_random_elements(env, db, cfg);
     let ratio = env.constants.misc.transfiguration;
     for (name, stat, flags) in [
         ("Body", "Life", ModFlags::ATTACK),
@@ -111,6 +121,51 @@ pub(super) fn apply_damage_conversions(env: &Env<'_>, db: &mut ModDB<'_>, cfg: &
             "Damage".clone_into(&mut modifier.name);
             modifier.flags = ModFlags::BOW | ModFlags::HIT;
             db.add_mod(modifier);
+        }
+    }
+}
+
+/// Splits physical damage that becomes damage of a random element (`PhysicalDamageGainAsRandom`
+/// and similar) between the elements. The config can select one element.
+fn split_random_elements(env: &Env<'_>, db: &mut ModDB<'_>, cfg: &EvalConfig) {
+    const ELEMENTS: [&str; 3] = ["Fire", "Cold", "Lightning"];
+    let mode = env.config.text("physMode").unwrap_or("AVERAGE");
+    for (name, target, elements) in [
+        (
+            "PhysicalDamageGainAsRandom",
+            "PhysicalDamageGainAs",
+            &ELEMENTS[..],
+        ),
+        (
+            "PhysicalDamageConvertToRandom",
+            "PhysicalDamageConvertTo",
+            &ELEMENTS[..],
+        ),
+        (
+            "PhysicalDamageGainAsColdOrLightning",
+            "PhysicalDamageGainAs",
+            &ELEMENTS[1..],
+        ),
+    ] {
+        let selected: Vec<_> = elements
+            .iter()
+            .filter(|element| element.eq_ignore_ascii_case(mode))
+            .collect();
+        let selected = if selected.is_empty() {
+            elements.iter().collect()
+        } else {
+            selected
+        };
+        let share = [1.0, 1.0, 1.0 / 2.0, 1.0 / 3.0][selected.len()];
+        for entry in db.tabulate(Some(ModType::Base), &[name], cfg) {
+            for element in &selected {
+                let mut part = entry.source_mod.clone();
+                part.name = format!("{target}{element}");
+                if let pob_core::mod_db::ModValue::Number(value) = &mut part.value {
+                    *value *= share;
+                    db.add_mod(part);
+                }
+            }
         }
     }
 }

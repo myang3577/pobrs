@@ -1,7 +1,7 @@
 //! Selected part of a multi-part skill (`skillPart`) and `SkillPart` tag gating.
 
 use pob_data_gen::constants::Poe1Constants;
-use pob_data_gen::game_data::GameDataBundle;
+use pob_data_gen::game_data::{GameDataBundle, SkillPartDef};
 use pob_poe1::calc::calculate_build;
 use serde_json::{Value, json};
 
@@ -13,11 +13,11 @@ use crate::{Spec, TestResult, build_xml, constants, data, tree};
 
 /// A fire spell with `part_count` parts, and a support with a 100% more damage modifier that
 /// carries the given `SkillPart` tag.
-fn bundle(part_count: u32, tag: &Value) -> Result<(GameDataBundle, Poe1Constants), String> {
+fn bundle(part_count: usize, tag: &Value) -> Result<(GameDataBundle, Poe1Constants), String> {
     let err = |e: serde_json::Error| e.to_string();
     let mut bundle = data().map_err(|e| e.to_string())?;
     let mut skill = make_spell_skill("PartBolt", "Fire");
-    skill["part_count"] = json!(part_count);
+    skill["parts"] = json!(vec![json!({ "name": "", "flags": {} }); part_count]);
     bundle
         .gems
         .push(serde_json::from_value(make_gem_def("PartBolt", false)).map_err(err)?);
@@ -49,7 +49,7 @@ fn bundle(part_count: u32, tag: &Value) -> Result<(GameDataBundle, Poe1Constants
     Ok((bundle, consts))
 }
 
-fn fire_average(part_count: u32, tag: &Value, gem_attrs: &str) -> Result<f64, String> {
+fn fire_average(part_count: usize, tag: &Value, gem_attrs: &str) -> Result<f64, String> {
     let (bundle, consts) = bundle(part_count, tag)?;
     let group = format!(
         "<Skill enabled=\"true\" mainActiveSkill=\"1\" slot=\"\">\
@@ -102,11 +102,7 @@ fn single_part_skill_has_no_part() -> TestResult {
 fn spark_maximum_hits_follow_duration() -> TestResult {
     let spark = SkillSpec::spell("SparkAltX", "spark_damage", [100.0, 100.0], "LightningMax");
     let mut bundle = with_skills(&[spark])?;
-    bundle
-        .skills
-        .last_mut()
-        .ok_or("missing Spark skill")?
-        .part_count = 2;
+    bundle.skills.last_mut().ok_or("missing Spark skill")?.parts = vec![SkillPartDef::default(); 2];
     set_skill_data(&mut bundle, "SparkAltX", "duration", &json!(2.0))?;
     let single = group(&["SparkAltX"]);
     let multiple = single.replace("count=\"1\"", "count=\"1\" skillPart=\"2\"");
@@ -124,7 +120,7 @@ fn eccentric_tendrils_average_normal_and_stronger_pulses() -> TestResult {
     let tendrils = SkillSpec::spell(id, "tendrils_damage", [100.0, 100.0], "LightningMax");
     let mut bundle = with_skills(&[tendrils])?;
     let skill = bundle.skills.last_mut().ok_or("missing Tendrils skill")?;
-    skill.part_count = 3;
+    skill.parts = vec![SkillPartDef::default(); 3];
     let data = |key: &str, value: f64| {
         json!({"name": "SkillData", "mod_type": "LIST", "value": {"key": key, "value": value},
             "flags": 0, "keyword_flags": 0, "tags": []})
@@ -175,7 +171,7 @@ fn concoction_bundle() -> Result<(GameDataBundle, Poe1Constants), Box<dyn std::e
         &[100.0, 200.0, 20.0],
     );
     skill["name"] = json!("Poisonous Concoction of Bouncing");
-    skill["part_count"] = json!(2);
+    skill["parts"] = json!(vec![json!({ "name": "", "flags": {} }); 2]);
     skill["levels"][0]["base_multiplier"] = json!(1.0);
     skill["stat_sets"][0]["constant_stats"] =
         json!([{"key": "base_chance_to_poison_on_hit_%", "value": 100.0}]);

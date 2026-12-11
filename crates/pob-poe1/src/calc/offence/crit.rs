@@ -184,7 +184,7 @@ pub(super) fn crit(
         } else {
             let (self_base, self_inc, self_more) = self_crit_mods(&env.enemy_db);
             (
-                skill.base_crit(env),
+                skill.base_crit(),
                 db.sum(ModType::Base, &["CritChance"], cfg) + self_base,
                 db.sum(ModType::Inc, &["CritChance"], cfg) + self_inc,
                 db.more(&["CritChance"], cfg) * self_more,
