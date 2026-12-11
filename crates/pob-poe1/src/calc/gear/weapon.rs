@@ -1,6 +1,6 @@
 //! Weapon data of an equipped item (`weaponData` in `Item:BuildModList`).
 
-use pob_core::mod_db::{Mod, ModFlags, ModType, ModValue};
+use pob_core::mod_db::{Mod, ModFlags, ModTag, ModType, ModValue};
 use pob_data_gen::game_data::WeaponStats;
 
 use super::super::modlib::round;
@@ -85,7 +85,7 @@ fn counts_as_all_1h(m: &Mod) -> bool {
 
 /// Returns true for modifiers that only change the weapon itself.
 pub(in crate::calc) fn is_local(m: &Mod) -> bool {
-    if !m.tags.is_empty() || !m.keyword_flags.is_empty() {
+    if !m.keyword_flags.is_empty() {
         return false;
     }
     let damage = DAMAGE_TYPES.iter().any(|t| {
@@ -93,6 +93,12 @@ pub(in crate::calc) fn is_local(m: &Mod) -> bool {
             || m.name == format!("{t}Max")
             || m.name == format!("Local{t}Damage")
     });
+    match m.tags[..] {
+        [] => {}
+        // "Adds 1 to 2 Fire Damage in Main Hand"
+        [ModTag::SlotNumber { .. }] if damage && m.mod_type == ModType::Base => {}
+        _ => return false,
+    }
     match (m.name.as_str(), m.mod_type) {
         ("LocalElementalDamage" | "WeaponData", _)
         | ("AlternateQualityWeapon", ModType::Base)

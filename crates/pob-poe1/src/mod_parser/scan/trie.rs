@@ -6,7 +6,7 @@ use std::iter::successors;
 struct Node {
     /// `(byte, node)`, sorted by byte.
     children: Vec<(u8, usize)>,
-    /// Positions of the keys that end here, in table order.
+    /// Ids of the keys that end here, in table order.
     ids: Vec<usize>,
 }
 
@@ -16,11 +16,12 @@ pub(super) struct Trie {
 }
 
 impl Trie {
-    pub(super) fn new(keys: impl Iterator<Item = Vec<u8>>) -> Self {
+    /// Builds the trie from keys with their ids.
+    pub(super) fn new(keys: impl Iterator<Item = (usize, Vec<u8>)>) -> Self {
         let mut trie = Self {
             nodes: vec![Node::default()],
         };
-        for (id, key) in keys.enumerate() {
+        for (id, key) in keys {
             let node = key
                 .iter()
                 .fold(0, |node, &byte| trie.child_or_add(node, byte));

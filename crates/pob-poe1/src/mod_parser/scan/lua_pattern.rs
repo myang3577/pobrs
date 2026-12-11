@@ -22,20 +22,32 @@ impl Captures {
     }
 }
 
-/// Byte spans of the captures of a match, and where the match ends.
+/// The most captures of a pattern in the tables.
+const MAX_CAPTURES: usize = 8;
+
+/// Byte span of a capture. The end is `None` while the capture is open.
+#[derive(Debug, Clone, Copy)]
+struct Span {
+    start: usize,
+    end: Option<usize>,
+}
+
+/// The captures of a match, and where the match ends.
 #[derive(Debug, Clone)]
 pub(super) struct Match {
-    spans: Vec<(usize, usize)>,
+    spans: [Span; MAX_CAPTURES],
+    count: usize,
     pub(super) end: usize,
 }
 
 impl Match {
     /// Copies the captured text out of the matched line.
     pub(super) fn captures(&self, line: &str) -> Captures {
-        let text = |&(start, end): &(usize, usize)| {
-            String::from_utf8_lossy(&line.as_bytes()[start..end]).into_owned()
+        let text = |span: &Span| {
+            let end = span.end.unwrap_or(span.start);
+            String::from_utf8_lossy(&line.as_bytes()[span.start..end]).into_owned()
         };
-        Captures(self.spans.iter().map(text).collect())
+        Captures(self.spans[..self.count].iter().map(text).collect())
     }
 }
 
@@ -49,26 +61,39 @@ pub(super) fn match_line(pattern: &str, line: &str) -> Option<Match> {
     run(pattern, line, 0, true)
 }
 
-fn run(pattern: &str, line: &str, start: usize, whole: bool) -> Option<Match> {
-    let mut matcher = Matcher {
-        pattern: pattern.as_bytes(),
-        text: line.as_bytes(),
-        whole,
-        spans: Vec::new(),
+/// Bytes that a match of `pattern` can start with.
+pub(super) fn first_bytes(pattern: &str) -> Vec<u8> {
+    let starts_with = |byte: &u8| {
+        let text = [*byte];
+        let matcher = Matcher::new(pattern, &text, false);
+        let mut at = 0;
+        while let Some(&item) = matcher.pattern.get(at) {
+            if matches!(item, b'(' | b')') {
+                at += 1;
+                continue;
+            }
+            if matcher.single(at, 0) {
+                return true;
+            }
+            let next = matcher.item_end(at);
+            if !matches!(matcher.pattern.get(next), Some(b'?' | b'*' | b'-')) {
+                return false;
+            }
+            at = next + 1;
+        }
+        false
     };
-    let end = matcher.step(0, start)?;
-    let spans = matcher
-        .spans
-        .iter()
-        .map(|span| (span.start, span.end.unwrap_or(span.start)))
-        .collect();
-    Some(Match { spans, end })
+    (0..=u8::MAX).filter(starts_with).collect()
 }
 
-struct Span {
-    start: usize,
-    /// `None` while the capture is open.
-    end: Option<usize>,
+fn run(pattern: &str, line: &str, start: usize, whole: bool) -> Option<Match> {
+    let mut matcher = Matcher::new(pattern, line.as_bytes(), whole);
+    let end = matcher.step(0, start)?;
+    Some(Match {
+        spans: matcher.spans,
+        count: matcher.count,
+        end,
+    })
 }
 
 struct Matcher<'a> {
@@ -76,27 +101,43 @@ struct Matcher<'a> {
     text: &'a [u8],
     /// The match must end at the end of the text.
     whole: bool,
-    spans: Vec<Span>,
+    spans: [Span; MAX_CAPTURES],
+    count: usize,
 }
 
-impl Matcher<'_> {
+impl<'a> Matcher<'a> {
+    const fn new(pattern: &'a str, text: &'a [u8], whole: bool) -> Self {
+        Self {
+            pattern: pattern.as_bytes(),
+            text,
+            whole,
+            spans: [Span {
+                start: 0,
+                end: None,
+            }; MAX_CAPTURES],
+            count: 0,
+        }
+    }
+
     /// Matches the pattern from `p` at text position `s`. Returns the end of the match.
     fn step(&mut self, p: usize, s: usize) -> Option<usize> {
         match self.pattern.get(p) {
             None => (!self.whole || s == self.text.len()).then_some(s),
             Some(b'(') => {
-                self.spans.push(Span {
+                *self.spans.get_mut(self.count)? = Span {
                     start: s,
                     end: None,
-                });
+                };
+                self.count += 1;
                 let end = self.step(p + 1, s);
                 if end.is_none() {
-                    self.spans.pop();
+                    self.count -= 1;
                 }
                 end
             }
             Some(b')') => {
-                let open = self.spans.iter().rposition(|span| span.end.is_none())?;
+                let spans = &self.spans[..self.count];
+                let open = spans.iter().rposition(|span| span.end.is_none())?;
                 self.spans[open].end = Some(s);
                 let end = self.step(p + 1, s);
                 if end.is_none() {
@@ -232,7 +273,7 @@ fn in_set(byte: u8, set: &[u8]) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::{match_at, match_line};
+    use super::{first_bytes, match_at, match_line};
 
     fn whole(pattern: &str, line: &str) -> Option<Vec<String>> {
         match_line(pattern, line).map(|m| m.captures(line).0)
@@ -273,6 +314,12 @@ mod tests {
         assert_eq!(whole("[^%d]+", "abc"), Some(vec![]));
         assert_eq!(whole("[a-c%s]+", "a b c"), Some(vec![]));
         assert_eq!(whole("[a-c]+", "abz"), None);
+    }
+
+    #[test]
+    fn first_bytes_skip_optional_items() {
+        assert_eq!(first_bytes("w?h?i[lf]e"), b"hiw");
+        assert_eq!(first_bytes("([+%d]%d*)"), b"+0123456789");
     }
 
     #[test]

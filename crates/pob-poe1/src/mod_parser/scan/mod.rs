@@ -5,7 +5,7 @@ mod lua_pattern;
 mod trie;
 
 pub(super) use lua_pattern::Captures;
-use lua_pattern::{Match, match_at, match_line};
+use lua_pattern::{Match, first_bytes, match_at, match_line};
 use trie::Trie;
 
 /// A table entry: the text or Lua pattern to find, and what it stands for.
@@ -30,7 +30,7 @@ impl<T> TextTable<T> {
     pub(super) fn new(tables: &[&'static [Entry<T>]]) -> Self {
         let entries: Vec<_> = tables.iter().copied().flatten().collect();
         Self {
-            trie: Trie::new(entries.iter().map(|entry| entry.0.as_bytes().to_vec())),
+            trie: Trie::new(entries.iter().map(|entry| entry.0.into()).enumerate()),
             entries,
         }
     }
@@ -56,15 +56,23 @@ fn cut(line: &str, start: usize, end: usize) -> String {
 /// Entries whose key is a Lua pattern that can match anywhere, or with `^` only at the start.
 pub(super) struct PatternTable<T> {
     entries: Vec<(String, T)>,
-    /// Index of the fixed text that starts each key.
-    trie: Trie,
+    /// Index of the texts that start the matches of each key.
+    start: Trie,
+    /// The same without the keys that only match at the start of a line.
+    anywhere: Trie,
 }
 
 impl<T> PatternTable<T> {
     pub(super) fn new(entries: impl Iterator<Item = (String, T)>) -> Self {
         let entries: Vec<_> = entries.collect();
+        let index = |anywhere: bool| {
+            let all = entries.iter().map(|entry| &entry.0).enumerate();
+            let used = all.filter(move |(_, key)| !(anywhere && key.starts_with('^')));
+            Trie::new(used.flat_map(|(id, key)| starts(key).into_iter().map(move |s| (id, s))))
+        };
         Self {
-            trie: Trie::new(entries.iter().map(|entry| fixed_start(&entry.0))),
+            start: index(false),
+            anywhere: index(true),
             entries,
         }
     }
@@ -78,22 +86,18 @@ impl<T> PatternTable<T> {
     }
 
     pub(super) fn scan(&self, line: &str) -> Option<Scanned<'_, T>> {
-        let starts = line.char_indices().map(|(start, _)| start);
-        starts
-            .into_iter()
-            .find_map(|start| self.scan_at(line, start))
+        self.scan_at(line, 0, &self.start).or_else(|| {
+            let mut starts = line.char_indices().map(|(start, _)| start).skip(1);
+            starts.find_map(|start| self.scan_at(line, start, &self.anywhere))
+        })
     }
 
-    fn scan_at(&self, line: &str, start: usize) -> Option<Scanned<'_, T>> {
+    fn scan_at(&self, line: &str, start: usize, trie: &Trie) -> Option<Scanned<'_, T>> {
         let mut best: Option<(usize, Match)> = None;
-        let prefixes = self.trie.prefixes(&line.as_bytes()[start..]);
+        let prefixes = trie.prefixes(&line.as_bytes()[start..]);
         for &id in prefixes.flat_map(|(_, ids)| ids) {
             let key = &self.entries[id].0;
-            let pattern = match key.strip_prefix('^') {
-                Some(_) if start > 0 => continue,
-                Some(pattern) => pattern,
-                None => key,
-            };
+            let pattern = key.strip_prefix('^').unwrap_or(key);
             let Some(found) = match_at(pattern, line, start) else {
                 continue;
             };
@@ -112,6 +116,16 @@ impl<T> PatternTable<T> {
             captures: found.captures(line),
         })
     }
+}
+
+/// Texts of which one starts every match of a Lua pattern.
+fn starts(pattern: &str) -> Vec<Vec<u8>> {
+    let fixed = fixed_start(pattern);
+    if !fixed.is_empty() {
+        return vec![fixed];
+    }
+    let pattern = pattern.strip_prefix('^').unwrap_or(pattern);
+    first_bytes(pattern).into_iter().map(|b| vec![b]).collect()
 }
 
 /// Fixed text at the start of a Lua pattern.
@@ -156,7 +170,12 @@ impl<T> LineTable<T> {
     pub(super) fn new(entries: impl Iterator<Item = (String, T)>) -> Self {
         let entries: Vec<_> = entries.collect();
         Self {
-            trie: Trie::new(entries.iter().map(|entry| pattern_key(entry.0.as_bytes()))),
+            trie: Trie::new(
+                entries
+                    .iter()
+                    .map(|entry| pattern_key(entry.0.as_bytes()))
+                    .enumerate(),
+            ),
             entries,
         }
     }

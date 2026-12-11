@@ -148,7 +148,7 @@ fn aoe_gem_levels_apply_to_area_support_gems() {
     let tags = ["area".to_owned(), "support".to_owned()];
     let mut db = ModDB::new();
     let parsed = crate::mod_parser::parse_mod("+2 to Level of Socketed AoE Gems");
-    db.add_list(&crate::calc::setup::slot_mods::fill_socketed_in(
+    db.add_list(&crate::calc::setup::slot_mods::fill_slot(
         "Helmet",
         parsed.mods,
     ));

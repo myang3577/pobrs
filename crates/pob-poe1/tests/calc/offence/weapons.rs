@@ -11,6 +11,29 @@ use crate::calc::fixtures::{
 };
 
 #[test]
+fn damage_in_one_hand_is_local_to_the_weapon_in_that_hand() -> TestResult {
+    let average = |lines: &[&str]| -> Result<f64, Box<dyn std::error::Error>> {
+        let gear = [Gear {
+            slot: "Weapon 1",
+            text: item("Rusted Sword", lines),
+        }];
+        let spec = Spec {
+            gear: &gear,
+            skill: true,
+            ..Spec::default()
+        };
+        Ok(run(&spec, &[START_NODE])?.stat("AverageDamage"))
+    };
+    let increased = "100% increased Physical Damage";
+    let local = average(&["Adds 100 to 100 Physical Damage", increased])?;
+    let main_hand = average(&["Adds 100 to 100 Physical Damage in Main Hand", increased])?;
+    assert_eq!(main_hand, local);
+    let off_hand = average(&["Adds 100 to 100 Physical Damage in Off Hand", increased])?;
+    assert_eq!(off_hand, average(&[increased])?);
+    Ok(())
+}
+
+#[test]
 fn dual_wield_burst_damage_uses_the_off_hand_average() -> TestResult {
     let sword = |slot, damage: &str| Gear {
         slot,

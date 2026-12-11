@@ -3,7 +3,7 @@
 //! A line is first looked up as a whole ([`specials`]). Otherwise the scans of [`parse`] each
 //! remove the phrase that they find. Text left over is in [`ParseResult::unparsed_remainder`].
 //!
-//! `docs/architecture.md` lists where the modifiers differ from those of upstream on purpose.
+//! `docs/parity.md` lists where the modifiers differ from those of upstream on purpose.
 
 mod modifier;
 mod nearby;
