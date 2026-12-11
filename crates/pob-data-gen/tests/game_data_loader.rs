@@ -137,6 +137,21 @@ fn gem_names_resolve_to_first_duplicate() {
 }
 
 #[test]
+fn the_longest_base_name_in_a_text_is_found() -> Result<(), String> {
+    let longer = FIXTURE.replace(
+        "\"name\": \"Plate Vest\"",
+        "\"name\": \"Rusted Sword Belt\"",
+    );
+    let data = load(&longer)?;
+    let found = |text| data.longest_base_name_in(text);
+    assert_eq!(found("Heavy Rusted Sword of the Ox"), Some("Rusted Sword"));
+    assert_eq!(found("Heavy Rusted Sword Belt"), Some("Rusted Sword Belt"));
+    assert_eq!(found("Heavy Rusted Swor"), None);
+    assert_eq!(found(""), None);
+    Ok(())
+}
+
+#[test]
 fn poe2_base_names_resolve_to_the_default_base() {
     let fixture = FIXTURE.replace("\"game\": \"poe1\"", "\"game\": \"poe2\"");
     let shared = fixture.replace("\"name\": \"Plate Vest\"", "\"name\": \"Rusted Sword\"");

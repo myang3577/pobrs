@@ -6,7 +6,11 @@ use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModType, ModValue};
 use crate::calc::output::CalcOutput;
 use crate::calc::setup::Env;
 
-use super::{MainSkill, SkillSetup, gem_def, gem_level, gem_skill, instance_stats, link_supports};
+use super::supports::enabled_supports;
+use super::{
+    MainSkill, SkillSetup, gem_def, gem_level, gem_skill, instance_stats, link_supports,
+    selected_stat_set_index,
+};
 use crate::calc::buffs::{merge_mod, scale_in, skill_cfg};
 use crate::mod_parser::with_gem_types;
 use pob_data_gen::constants::{MonsterTable, Poe2Constants};
@@ -26,6 +30,26 @@ pub(in crate::calc) fn active_limit(db: &dyn ModStore, cfg: &EvalConfig) -> f64 
         Some(ModValue::Number(n)) => n,
         _ => db.sum(ModType::Base, &names, cfg) * stat_factor(db, cfg, "ActiveTotemLimit"),
     }
+}
+
+/// Whether the player uses the skill `main` through a totem. This is the `totem` flag of its setup.
+pub(in crate::calc) fn is_totem(main: &MainSkill<'_>, data: &GameDataBundle) -> bool {
+    const USED_BY_TOTEM: &str = "UsedByTotem";
+    let set = main
+        .skill
+        .stat_sets
+        .get(selected_stat_set_index(main.skill, main.gem));
+    let flags = set.map_or(&[][..], |set| &set.base_flags);
+    let has_type = |types: &[String]| types.iter().any(|name| name == USED_BY_TOTEM);
+    if flags.iter().any(|flag| flag == "totem") || has_type(&main.skill.skill_types) {
+        return true;
+    }
+    enabled_supports(main.group_gems, data).any(|(support, _)| has_type(&support.add_skill_types))
+        && {
+            let mut types = main.skill.skill_types.iter().cloned().collect();
+            link_supports(main.group_gems, data, main.skill, &mut types);
+            types.contains(USED_BY_TOTEM)
+        }
 }
 
 /// Number of summoned totems. The configuration input overrides the totem limit.

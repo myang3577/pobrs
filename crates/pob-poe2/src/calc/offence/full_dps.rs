@@ -44,7 +44,7 @@ impl FullDpsTotals {
             summary.total_dot * row.count
         } else {
             summary.total_dot
-        };
+        } + summary.decay_dps;
         self.hit_dps += row.hit_dps;
         self.dot += row.dot_dps;
         self.cull = self.cull.max(summary.cull_multiplier);

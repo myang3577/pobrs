@@ -2,6 +2,7 @@
 
 use pob_core::mod_db::{EvalConfig, ModStore};
 
+use crate::calc::buffs::skill_cfg;
 use crate::calc::items::Weapon;
 use crate::calc::setup::Env;
 use crate::calc::skill::SkillSetup;
@@ -66,8 +67,17 @@ pub(in crate::calc) fn weapon_disabled(skill: &SkillDef, setup: &SkillSetup, env
     }
 }
 
-/// Attack rate of a shield attack without a level `attackTime`.
-const DEFAULT_SHIELD_ATTACK_RATE: f64 = 1.2;
+/// Whether the player cannot use the skill: its weapons do not fit, or a modifier disables the
+/// skill (`CalcActiveSkill.lua:726`).
+pub(in crate::calc) fn skill_disabled(skill: &SkillDef, setup: &SkillSetup, env: &Env) -> bool {
+    let cfg = skill_cfg(skill, &setup.types);
+    let flag = |name: &str| env.db.flag(&[name], &cfg);
+    weapon_disabled(skill, setup, env) || flag("DisableSkill") && !flag("EnableSkill")
+}
+
+/// Attack rate of a shield attack without a level `attackTime`. A shield has no attack rate, so
+/// the attack takes one second (`CalcOffence.lua:3034`).
+const DEFAULT_SHIELD_ATTACK_RATE: f64 = 1.0;
 
 pub(in crate::calc::offence) fn shield_weapon(
     setup: &SkillSetup,

@@ -1,6 +1,7 @@
 //! Reduction of the pools of a character by one hit (`calcs.reducePoolsByDamage`).
 
 use super::TYPE_COUNT;
+use super::buffers::Buffers;
 use super::life_loss::{LifeLoss, LifeLossRule};
 use super::pools::PoolInfo;
 
@@ -10,24 +11,24 @@ pub(super) struct HitState {
     pub mana: f64,
     pub life: f64,
     pub ward: f64,
-    /// Remaining life of the companions that take damage before the player.
-    pub companion: f64,
+    /// What takes damage before the player.
+    pub buffers: Buffers,
     pub life_loss: LifeLoss,
 }
 
 impl HitState {
-    pub(super) fn new(pools: PoolInfo) -> Self {
+    pub(super) fn new(pools: &PoolInfo) -> Self {
         Self {
             es: pools.shield,
             mana: pools.mana,
             life: pools.life,
             ward: pools.ward,
-            companion: pools.companion.life,
+            buffers: pools.buffers,
             life_loss: LifeLoss::default(),
         }
     }
 
-    pub(super) fn gain(&mut self, pools: PoolInfo, gain: [f64; 4], count: f64, cap: f64) {
+    pub(super) fn gain(&mut self, pools: &PoolInfo, gain: [f64; 4], count: f64, cap: f64) {
         let [life, mana, shield, ward] = gain;
         self.life = (self.life + life * count).min(pools.life * cap);
         self.mana = (self.mana + mana * count).min(pools.mana * cap);
@@ -39,7 +40,7 @@ impl HitState {
 pub(super) struct HitOutcome {
     pub overkill: f64,
     pub hit_pool_remaining: f64,
-    /// Damage remaining after companion absorption, which feeds player recoup
+    /// Damage remaining after the allies took their share, which feeds player recoup
     /// (`CalcDefence.lua:542-553`).
     pub recoupable: [f64; TYPE_COUNT],
 }
@@ -149,36 +150,24 @@ fn absorb_one_type(
     absorb_life(state, rem, es_rule.life_loss)
 }
 
-/// Companions take their share of each damage type, in type order, before the player
-/// (`CalcDefence.lua:539-551`).
-fn take_from_companion(
-    state: &mut HitState,
-    percent: f64,
-    taken: &[f64; TYPE_COUNT],
-) -> [f64; TYPE_COUNT] {
-    taken.map(|damage| {
-        if damage <= 0.0 || state.companion <= 0.0 {
-            return damage;
-        }
-        let ally_damage = (damage * percent).min(state.companion);
-        state.companion -= ally_damage;
-        damage - ally_damage
-    })
-}
-
 /// Simulates one hit reducing ES (Chaos -> Phys), `MoM` Mana, and Life (`reducePoolsByDamage`).
 pub(super) fn reduce_pools_one_hit(
     state: &mut HitState,
-    pools: PoolInfo,
+    pools: &PoolInfo,
     taken: &[f64; TYPE_COUNT],
     mom: &[f64; TYPE_COUNT],
     bypass: &[f64; TYPE_COUNT],
 ) -> HitOutcome {
     let mut overkill = 0.0;
     let mut left = PoolRemainders::default();
-    let taken = take_from_companion(state, pools.companion.percent, taken);
+    let mut recoupable = *taken;
+    let mut left_by_buffers = [0.0; TYPE_COUNT];
+    for idx in (0..TYPE_COUNT).filter(|idx| taken[*idx] > 0.0) {
+        recoupable[idx] = state.buffers.take_by_allies(taken[idx]);
+        left_by_buffers[idx] = state.buffers.take_by_skills(idx, recoupable[idx]);
+    }
     for idx in (0..TYPE_COUNT).rev() {
-        let rem = taken[idx];
+        let rem = left_by_buffers[idx];
         if rem <= 0.0 {
             continue;
         }
@@ -204,6 +193,6 @@ pub(super) fn reduce_pools_one_hit(
     HitOutcome {
         overkill,
         hit_pool_remaining,
-        recoupable: taken,
+        recoupable,
     }
 }

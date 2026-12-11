@@ -56,6 +56,8 @@ impl NodeClass {
 pub(in crate::calc) enum RadiusLine {
     /// `<class> Passive Skills in Radius also grant <mod>`.
     Grant(NodeClass, String),
+    /// `Grants all bonuses of Unallocated Small Passive Skills in Radius`.
+    GrantUnallocated,
     /// `#% increased Effect of <class> Passive Skills in Radius`.
     Effect(NodeClass, f64),
     /// `Glorifying the defilement of N souls in tribute to <conqueror>` (Abyss) or
@@ -79,6 +81,9 @@ impl RadiusLine {
             "attribute" => Some(NodeClass::Attribute),
             _ => None,
         };
+        if lower == "grants all bonuses of unallocated small passive skills in radius" {
+            return Some(Self::GrantUnallocated);
+        }
         if lower == "historic" || lower.starts_with("passives in radius are conquered by the ") {
             return Some(Self::TimelessMarker);
         }
@@ -236,6 +241,26 @@ impl RadiusJewels {
         let mut jewels = socketed_radii(doc, spec, (tree, data), active, time_lost_radius_inc);
         jewels.retain(|jewel| !jewel.lines.is_empty());
         Self(jewels)
+    }
+
+    /// Small nodes in the radius of the jewels that grant the bonuses of unallocated nodes. Each
+    /// jewel grants the bonuses of its nodes.
+    pub(super) fn granted_nodes<'a>(
+        &self,
+        tree: &'a PassiveTreeData,
+        allocated: &BTreeSet<u32>,
+    ) -> Vec<&'a TreeNode> {
+        self.0
+            .iter()
+            .filter(|jewel| jewel.lines.contains(&RadiusLine::GrantUnallocated))
+            .flat_map(|jewel| {
+                tree.nodes.iter().filter(|node| {
+                    node.kind == NodeKind::Normal
+                        && jewel.nodes.contains(&node.id)
+                        && !allocated.contains(&node.id)
+                })
+            })
+            .collect()
     }
 
     /// Returns the effects of all jewels that have `node` in their radius. `small_percent` is the

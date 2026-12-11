@@ -36,7 +36,7 @@ fn level_attack_time_sets_the_shield_attack_base_speed() -> Result<(), String> {
 }
 
 #[test]
-fn shield_attack_without_attack_time_uses_the_default_rate() -> Result<(), String> {
-    assert_eq!(speed(None)?, 1.2);
+fn shield_attack_without_attack_time_takes_one_second() -> Result<(), String> {
+    assert_eq!(speed(None)?, 1.0);
     Ok(())
 }

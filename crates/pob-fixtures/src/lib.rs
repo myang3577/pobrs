@@ -283,7 +283,8 @@ pub fn complete_skill(mut skill: Value) -> Value {
     let defaults = json!({"add_flags": [], "weapon_types": [], "minion_skill_types": [],
         "ignore_minion_types": false, "cannot_be_supported": false, "parts": [], "side_bar": "show",
         "gem_families": [], "minion_uses": [], "minion_item_source": "player",
-        "add_minion_list": [], "supported_actor": "any", "supported_skills": "any"});
+        "add_minion_list": [], "supported_actor": "any", "supported_skills": "any",
+        "origin": "gem"});
     add_defaults(&mut skill, defaults);
     skill
 }

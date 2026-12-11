@@ -86,6 +86,7 @@ pub(super) fn record_flask(env: &mut Env, slot: &str, item: &Item, base: &BaseIt
         slot.replace(' ', "")
     );
     env.db.state.set_multiplier(&key, charges_max);
+    env.db.state.set_stat(&key, charges_max);
     env.gear.flask_max_charges.push((key, charges_max));
 }
 

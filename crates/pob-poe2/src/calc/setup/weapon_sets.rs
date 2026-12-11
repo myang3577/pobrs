@@ -13,7 +13,7 @@ use crate::calc::skill::{self, MainSkill};
 use crate::calc::{Performed, Poe2GameData, offence, perform};
 
 /// Source of the group of a weapon's default attack.
-const DEFAULT_ATTACK_SOURCE: &str = "Default Attack";
+pub(in crate::calc) const DEFAULT_ATTACK_SOURCE: &str = "Default Attack";
 
 /// One of the two weapon sets.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -249,18 +249,22 @@ pub fn skill_group_weapon_sets(
     doc: &BuildDocument,
     game: Poe2GameData<'_>,
 ) -> Vec<GroupWeaponSets> {
-    let count = groups(doc).len();
-    let adopted = skill::with_adopted_legacy_groups(doc, game.data);
-    let doc = adopted.as_ref().map_or(doc, |adopted| &adopted.doc);
+    let granted = skill::with_item_groups(doc, game.data, |name| {
+        super::passives_have_flag(doc, game, name)
+    });
+    let stored = groups(doc);
+    let doc = granted.as_ref().map_or(doc, |granted| &granted.doc);
     let envs = SetEnvs::new(doc, game, CalcMode::Effective);
-    let statuses: Vec<_> = groups(doc).iter().map(|group| envs.status(group)).collect();
-    (0..count)
-        .map(|index| {
-            adopted
-                .as_ref()
-                .map_or(index, |adopted| adopted.map_group_index(index).0)
+    stored
+        .iter()
+        .enumerate()
+        .map(|(index, stored_group)| {
+            let index = granted.as_ref().map_or(Some(index), |granted| {
+                granted.map_group_index(index).map(|(index, _)| index)
+            });
+            let group = index.and_then(|index| groups(doc).get(index));
+            envs.status(group.unwrap_or(stored_group))
         })
-        .filter_map(|index| statuses.get(index).copied())
         .collect()
 }
 

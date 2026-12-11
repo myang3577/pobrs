@@ -2,7 +2,7 @@
 
 use pob_core::breakdown::StatBreakdown;
 use pob_core::build_xml::BuildDocument;
-use pob_core::mod_db::ModQueries;
+use pob_core::mod_db::{Mod, ModQueries, ModStore, ModType};
 use pob_data_gen::constants::Poe2Constants;
 use pob_data_gen::game_data::GameDataBundle;
 
@@ -16,7 +16,7 @@ use super::super::skill_cfg::{is_fake_hit, is_weapon_attack};
 use super::super::triggers::{SourceHits, TriggerEffect};
 use super::super::{
     average_flags, build_enemy, costs, hands, is_dual_wield, is_trap_or_mine, outputs,
-    prepare_skill_setup, skill_cfg, unarmed_weapon, weapon_disabled,
+    prepare_skill_setup, skill_cfg, skill_disabled, unarmed_weapon,
 };
 use super::{breakdown, leech, mod_queries, skill_state};
 use crate::calc::items::Weapon;
@@ -79,11 +79,16 @@ pub(in crate::calc::offence) fn evaluate_skill(
     publish_projectiles(&mut base_db, &mh_cfg, &setup, env);
     let is_attack = is_weapon_attack(&mh_cfg);
     let shield_attack = is_attack && setup.skill_flags.contains("shieldAttack");
-    if main.minion.is_none() && weapon_disabled(main.skill, &setup, env) {
+    if main.minion.is_none() && skill_disabled(main.skill, &setup, env) {
         record_unusable_skill(main, out, breakdown);
         return (SkillSummary::default(), level);
     }
     let dual_wield = !shield_attack && is_dual_wield(env, &setup, main_weapon, is_attack);
+    if dual_wield && double_hits_when_dual_wielding(&setup) {
+        base_db.add_mod(
+            Mod::number("DPS", ModType::More, 100.0).with_source("Hits with both weapons"),
+        );
+    }
 
     let pass_ctx = PassContext {
         env,
@@ -188,16 +193,44 @@ fn evaluate_passes(
     };
     let summary =
         calculate_ailments_and_dots(&dot_inputs, out.as_deref_mut(), breakdown.map(|(_, b)| b));
-    if let Some(o) = out {
-        let state =
-            skill_state::skill_state(ctx, &passes, (is_attack, shield_attack, show_average), o);
-        o.skill = state;
+    if let Some(out) = out {
+        if dual_wield {
+            set_missing_hand_stats(out);
+        }
+        out.skill =
+            skill_state::skill_state(ctx, &passes, (is_attack, shield_attack, show_average), out);
     }
     if let Some(queries) = queries {
         mod_queries::run(queries, ctx, &passes);
     }
     summary
 }
+
+fn set_missing_hand_stats(out: &mut CalcOutput) {
+    for stat in AVERAGED_HAND_STATS {
+        if out.number(stat).is_none() {
+            out.set(stat, 0.0);
+        }
+    }
+}
+
+/// Stats that are 0 when neither of two hands has them, because they are the average of both
+/// (`combineStat` in `CalcOffence.lua`).
+const AVERAGED_HAND_STATS: [&str; 13] = [
+    "AccuracyHitChanceUncapped",
+    "BleedChance",
+    "ChillDuration",
+    "ChillEffectMod",
+    "CritBifurcates",
+    "FreezeChance",
+    "ImpaleStoredDamage",
+    "PoisonChance",
+    "PvpAverageDamage",
+    "PvpTotalDPS",
+    "ShockChance",
+    "ShockDuration",
+    "ShockEffectMod",
+];
 
 /// Outputs of a skill that the equipment cannot use. Its gem has no level modifiers.
 fn record_unusable_skill(

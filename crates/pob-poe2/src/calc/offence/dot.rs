@@ -39,6 +39,8 @@ pub(super) struct SkillSummary {
     pub corrupting_blood_dps: f64,
     /// Generic skill `DoT` DPS (`TotalDot`).
     pub total_dot: f64,
+    /// DPS of the Decay that the hits of the skill inflict.
+    pub decay_dps: f64,
     /// Whether the skill's own generic `DoT` stacks across casts/attacks.
     pub dot_can_stack: bool,
     /// Culling strike DPS multiplier (`>= 1.0`).
@@ -58,6 +60,7 @@ impl SkillSummary {
             self.poison_dps,
             self.caustic_ground_dps,
             self.corrupting_blood_dps,
+            self.decay_dps,
             self.total_dot,
         ]
         .iter()
@@ -307,10 +310,10 @@ fn record_combined_outputs(
     inputs: &DotPassInputs<'_>,
     acc: &CollectedAilments,
     skill_dot: &SkillDot,
-    dot_cap: f64,
     out: Option<&mut CalcOutput>,
     breakdown: Option<&mut StatBreakdown>,
 ) -> SkillSummary {
+    let dot_cap = inputs.env.misc.dot_dps_cap;
     let bleed_dps = resolve_ailment_dps(acc.best_bleed.as_ref(), acc.sum_bleed_dps, dot_cap);
     let poison_dps = resolve_ailment_dps(acc.best_poison.as_ref(), acc.sum_poison_dps, dot_cap);
     let ignite_dps = resolve_ailment_dps(acc.best_ignite.as_ref(), acc.sum_ignite_dps, dot_cap);
@@ -318,6 +321,7 @@ fn record_combined_outputs(
     let caustic_ground_dps = acc.best_poison.as_ref().map_or(0.0, |d| d.ground_dps);
     let total_dot_dps = (skill_dot.total
         + skill_dot.corrupting_blood
+        + skill_dot.decay
         + bleed_dps
         + poison_dps
         + ignite_dps
@@ -364,6 +368,7 @@ fn record_combined_outputs(
         poison_dps,
         caustic_ground_dps,
         corrupting_blood_dps: skill_dot.corrupting_blood,
+        decay_dps: skill_dot.decay,
         total_dot: skill_dot.total,
         dot_can_stack: skill_dot.can_stack,
         cull_multiplier: inputs.cull_mult,
@@ -396,7 +401,6 @@ pub(super) fn calculate_ailments_and_dots(
     mut out: Option<&mut CalcOutput>,
     breakdown: Option<&mut StatBreakdown>,
 ) -> SkillSummary {
-    let dot_cap = inputs.env.misc.dot_dps_cap;
     let debuff_dur_mult = if inputs.env.mode.effective() {
         1.0 / mod_mult(&inputs.env.enemy_db, inputs.cfg, &["BuffExpireFaster"])
             .max(inputs.env.misc.buff_expiration_slow_cap)
@@ -446,7 +450,7 @@ pub(super) fn calculate_ailments_and_dots(
     if let Some(o) = out.as_deref_mut() {
         non_dmg.emit(o, inputs.passes.len());
     }
-    record_combined_outputs(inputs, &acc, &total_dot, dot_cap, out, breakdown)
+    record_combined_outputs(inputs, &acc, &total_dot, out, breakdown)
 }
 
 fn capture_breakdown(
@@ -475,6 +479,7 @@ fn capture_breakdown(
         "TotalDotDPS" => b.add_components(&[
             ("Skill DoT", summary.total_dot, PerSecond),
             ("Corrupting blood", summary.corrupting_blood_dps, PerSecond),
+            ("Decay", summary.decay_dps, PerSecond),
             ("Bleed", summary.bleed_dps, PerSecond),
             ("Poison", summary.poison_dps, PerSecond),
             ("Ignite", summary.ignite_dps, PerSecond),

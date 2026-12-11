@@ -1,6 +1,6 @@
 //! Chain, projectile, split, fork, and pierce counts, and movement speed while using a skill.
 
-use pob_core::mod_db::{EvalConfig, ModDB, ModStore, ModType, ModValue};
+use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModFlags, ModStore, ModTag, ModType, ModValue};
 
 use super::{ExtraOffenceInput, mod_mult_full};
 use crate::calc::output::CalcOutput;
@@ -57,8 +57,7 @@ pub(in crate::calc::offence) fn publish_projectiles(
 
 pub(super) fn record_projectile_and_chaining(inp: &ProjectileInput<'_>, out: &mut CalcOutput) {
     let is_proj = inp.setup.skill_flags.contains("projectile");
-    let is_chain =
-        inp.setup.skill_flags.contains("chaining") || is_proj || inp.setup.types.contains("Chains");
+    let is_chain = inp.setup.skill_flags.contains("chaining") || is_proj;
     if is_chain {
         record_chaining(inp, is_proj, out);
     }
@@ -193,4 +192,19 @@ pub(super) fn record_movement_while_using(inp: &ExtraOffenceInput<'_>, out: &mut
     let move_mod = out.number("MovementSpeedMod").unwrap_or(1.0);
     out.set("MovementSpeedWhileUsingSkill", (1.0 - total) * move_mod);
     out.set("MovementSpeedWhileUsingSkillPercent", (1.0 - total) * 100.0);
+}
+
+/// Adds the modifier of Far Shot to a projectile skill (`CalcOffence.lua:1591`).
+pub(in crate::calc::offence) fn apply_far_shot(db: &mut ModDB<'_>, setup: &SkillSetup) {
+    let has_flag = db.flag(&["FarShot"], &EvalConfig::default());
+    if has_flag && setup.skill_flags.contains("projectile") {
+        db.add_mod(
+            Mod::number("Damage", ModType::More, 100.0)
+                .with_source("Far Shot")
+                .with_flags(ModFlags::ATTACK | ModFlags::PROJECTILE)
+                .with_tag(ModTag::DistanceRamp {
+                    ramp: vec![(10.0, -0.2), (25.0, 0.0), (70.0, 0.6)],
+                }),
+        );
+    }
 }

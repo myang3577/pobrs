@@ -18,12 +18,13 @@ use pob_data_gen::constants::{Poe2Constants, register_high_precision_mods};
 use pob_data_gen::game_data::{GameDataBundle, SkillDef};
 
 use super::{MainSkill, MinionUse, enabled_groups, group_active_skills};
+use crate::calc::config::equipment::weapon_conditions;
 use crate::calc::offence::{ResolvedSkill, apply_minion_skill_conditions, resolve_skill};
 use crate::calc::setup::Env;
 use crate::calc::{defence, ehp};
-#[cfg(test)]
-pub(in crate::calc) use buffs::list_entry_mod;
-pub(in crate::calc) use buffs::{MinionBuff, inner_mods, listed_mods, minion_modifiers};
+pub(in crate::calc) use buffs::{
+    MinionBuff, inner_mods, list_entry_mod, listed_mods, minion_modifiers,
+};
 use kind::MinionSkill;
 pub(in crate::calc) use kind::{
     MinionKind, Origin, RaisedMinions, minion_kind, minion_kinds, minion_skill, minion_skills,
@@ -150,7 +151,12 @@ fn minion_env<'a>(
     let weapon = gear
         .weapon
         .get_or_insert_with(|| base::minion_weapon(kind, level, constants));
-    for condition in base::weapon_conditions(&weapon.kind) {
+    let mut conditions = weapon_conditions(&weapon.kind);
+    conditions.push("OffHandIsEmpty".to_owned());
+    if weapon.kind == "None" {
+        conditions.push("Unencumbered".to_owned());
+    }
+    for condition in conditions {
         db.state.set_condition(&condition, true);
     }
     db.add_list(&minion_modifiers(
@@ -159,6 +165,7 @@ fn minion_env<'a>(
         &resolved.setup,
         &resolved.cfg,
     ));
+    db.add_list(&env.talisman_mods);
     if umbral_well::soul_effect(env, kind, resolved).is_some() {
         db.add_mod(Mod::flag("DealNoDamage").with_source("Umbral Well"));
     }
@@ -195,24 +202,49 @@ fn enemy_copy(env: &Env) -> ModDB<'static> {
     db
 }
 
-/// Adds `TotalCompanionLife`: the life of the damageable companions, which take a part of the
-/// hits before the player (`CalcPerform.lua:3391-3438`).
-pub(in crate::calc) fn add_companion_life(
+/// Adds the life of the damageable spectres and companions, which take a part of the hits before
+/// the player (`CalcPerform.lua:3459-3510`).
+pub(in crate::calc) fn add_ally_life(
     env: &mut Env,
     doc: &BuildDocument,
     data: &GameDataBundle,
     constants: &Poe2Constants,
 ) {
-    let cfg = EvalConfig::default();
-    let names = [
-        "TakenFromCompanionBeforeYou",
-        "TakenFromCompanionBeforeYouFromDeflected",
-    ];
-    if !env.db.has_mod(ModType::Base, &names, &cfg)
-        || env.db.override_val(&["TotalCompanionLife"], &cfg).is_some()
-    {
-        return;
+    let is_spectre = |minion: &Minion<'_>| minion.kind.origin == Origin::Spectre;
+    let is_companion = |minion: &Minion<'_>| minion.summon_types.contains("Companion");
+    for (total, names, is_ally) in [
+        (
+            "TotalSpectreLife",
+            &["TakenFromSpectresBeforeYou"][..],
+            &is_spectre as &dyn Fn(&Minion<'_>) -> bool,
+        ),
+        (
+            "TotalCompanionLife",
+            &[
+                "TakenFromCompanionBeforeYou",
+                "TakenFromCompanionBeforeYouFromDeflected",
+            ],
+            &is_companion,
+        ),
+    ] {
+        let cfg = EvalConfig::default();
+        if env.db.has_mod(ModType::Base, names, &cfg)
+            && env.db.override_val(&[total], &cfg).is_none()
+        {
+            let life = ally_life(env, doc, data, constants, is_ally);
+            env.db.add_mod(Mod::number(total, ModType::Base, life));
+        }
     }
+}
+
+/// Life of the damageable minions that `is_ally` accepts.
+fn ally_life(
+    env: &Env,
+    doc: &BuildDocument,
+    data: &GameDataBundle,
+    constants: &Poe2Constants,
+    is_ally: &dyn Fn(&Minion<'_>) -> bool,
+) -> f64 {
     let mut total = 0.0;
     for group in enabled_groups(doc) {
         let env = env.of_group(doc, group);
@@ -222,13 +254,10 @@ pub(in crate::calc) fn add_companion_life(
             let Some(mut minion) = minion else {
                 continue;
             };
-            if minion.summon_types.contains("Companion")
-                && !minion.summon_types.contains("MinionsAreUndamagable")
-            {
+            if is_ally(&minion) && !minion.summon_types.contains("MinionsAreUndamagable") {
                 total += defence::life(&mut minion.env);
             }
         }
     }
-    env.db
-        .add_mod(Mod::number("TotalCompanionLife", ModType::Base, total).with_source("Companions"));
+    total
 }

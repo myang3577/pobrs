@@ -89,6 +89,8 @@ fn build_dot_configs(inputs: &DotPassInputs<'_>) -> (EvalConfig, EvalConfig) {
 pub(in crate::calc::offence) struct SkillDot {
     pub total: f64,
     pub corrupting_blood: f64,
+    /// DPS of the Decay that the hits inflict.
+    pub decay: f64,
     pub can_stack: bool,
 }
 
@@ -125,8 +127,51 @@ pub(in crate::calc::offence) fn generic_skill_dot(
         } else {
             0.0
         },
+        decay: decay_dps(inputs, debuff_dur_mult, out),
         can_stack,
     }
+}
+
+/// Duration of Decay in seconds.
+const DECAY_DURATION: f64 = 8.0;
+
+/// DPS of the Decay that the hits of the skill inflict (`CalcOffence.lua:6324`).
+fn decay_dps(
+    inputs: &DotPassInputs<'_>,
+    debuff_dur_mult: f64,
+    out: &mut Option<&mut CalcOutput>,
+) -> f64 {
+    let Some(decay) = inputs.setup.data.get("decay") else {
+        return 0.0;
+    };
+    if !inputs.passes.iter().any(|pass| pass.hits.can_deal[4]) {
+        return 0.0;
+    }
+    let mut cfg = inputs.cfg.clone();
+    cfg.flags = ModFlags::DOT;
+    cfg.keyword_flags =
+        KeywordFlags::from_bits(cfg.keyword_flags.bits() & !KeywordFlags::HIT.bits())
+            | KeywordFlags::CHAOS_DOT;
+    let eff_mult = enemy_dot_eff_mult(inputs.enemy, &cfg, 4);
+    let untyped = EvalConfig::default();
+    let dot_mult = match inputs.db.override_val(&["DotMultiplier"], &untyped) {
+        Some(ModValue::Number(value)) => value,
+        _ => inputs.db.sum(
+            ModType::Base,
+            &["DotMultiplier", "ChaosDotMultiplier"],
+            &untyped,
+        ),
+    };
+    let dps = decay
+        * mod_mult(inputs.db, &cfg, &["Damage", "ChaosDamage"])
+        * (1.0 + dot_mult / 100.0)
+        * eff_mult;
+    if let Some(out) = out.as_deref_mut() {
+        out.set("DecayDPS", dps);
+        out.set("DecayDuration", DECAY_DURATION * debuff_dur_mult);
+        out.set("DecayEffMult", eff_mult);
+    }
+    dps
 }
 
 fn collect_instance(

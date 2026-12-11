@@ -22,18 +22,18 @@ pub(super) use hit_time::{
 };
 pub(super) use minion::calculate_minion;
 use projectiles::ProjectileInput;
-pub(super) use projectiles::publish_projectiles;
+pub(super) use projectiles::{apply_far_shot, publish_projectiles};
 pub(super) use skill_dot::{SkillDot, dot_flags, generic_skill_dot};
 pub(super) use skill_functions::{apply_corpse_explosion, apply_skill_functions, max_stages};
 pub(super) use speed_conversions::{
-    apply_cast_speed_to_projectile_speed, apply_projectile_speed_to_bow_damage,
+    apply_cast_speed_to_projectile_speed, apply_projectile_speed_to_damage,
 };
 pub(super) use warcry::{
     ExertedAttacks, apply_corrupted_cry_mods, exerted_attacks, shows_max_hit, warcry_cast_time,
 };
 pub(in crate::calc) use warcry::{Warcries, warcries};
 pub(super) use weapon::shield_weapon;
-pub(in crate::calc) use weapon::weapon_disabled;
+pub(in crate::calc) use weapon::{skill_disabled, weapon_disabled};
 
 use pob_core::mod_db::{EvalConfig, ModDB, ModStore, ModType};
 use pob_data_gen::constants::Poe2Constants;

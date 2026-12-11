@@ -272,11 +272,13 @@ fn an_item_grants_the_triggered_version_of_a_skill() -> Result<(), String> {
     let gems = json!([gem("G/Bolt", "Bolt"), gem("G/UniqueBolt", UNIQUE_BOLT)]);
     let source = with_level(spell("Source"), "crit_chance", 10.0);
     let skills = json!([named(spell("Bolt")), version, source]);
-    let xml = r#"<Skill mainActiveSkill="1" enabled="true" source="Item:4:Choir of the Storm, Amulet"><Gem nameSpec="Lightning Bolt" skillId="Bolt" level="1" enabled="true"/></Skill>
-        <Skill enabled="true"><Gem nameSpec="Source" skillId="Source" level="1" enabled="true"/></Skill>"#;
-    let eval = |line: &str| {
+    let eval = |line: &str, skill: &str| {
+        let xml = format!(
+            r#"<Skill mainActiveSkill="1" enabled="true" source="Item:4:Choir of the Storm, Amulet" slot="Amulet"><Gem nameSpec="Lightning Bolt" skillId="{skill}" level="1" enabled="true"/></Skill>
+            <Skill enabled="true"><Gem nameSpec="Source" skillId="Source" level="1" enabled="true"/></Skill>"#
+        );
         let items = format!(
-            "<Items activeItemSet=\"1\"><Item id=\"4\">Rarity: UNIQUE\nChoir of the Storm\nAmulet\nGrants Skill: Level 1 Lightning Bolt\n{line}</Item><ItemSet id=\"1\"/></Items>"
+            "<Items activeItemSet=\"1\"><Item id=\"4\">Rarity: UNIQUE\nChoir of the Storm\nAmulet\nGrants Skill: Level 1 Lightning Bolt\n{line}</Item><ItemSet id=\"1\"><Slot name=\"Amulet\" itemId=\"4\"/></ItemSet></Items>"
         );
         let (tree, constants) = tree_and_constants(&[])?;
         eval_fixture(
@@ -284,13 +286,13 @@ fn an_item_grants_the_triggered_version_of_a_skill() -> Result<(), String> {
             &constants,
             (&gems, &json!([]), &skills),
             &items,
-            xml,
+            &xml,
             "",
         )
     };
-    let triggered = eval("Trigger Lightning Bolt Skill on Critical Hit")?;
+    let triggered = eval("Trigger Lightning Bolt Skill on Critical Hit", UNIQUE_BOLT)?;
     near(num(&triggered, "SkillTriggerRate")?, 0.1)?;
-    let used = eval("10% increased Cast Speed")?;
+    let used = eval("10% increased Cast Speed", "Bolt")?;
     assert!(used.number("SkillTriggerRate").is_none());
     Ok(())
 }
@@ -386,7 +388,7 @@ fn the_default_attack_of_the_weapon_triggers_skills() -> Result<(), String> {
     };
     assert!(rate("")?.is_some_and(|rate| rate > 0.0));
     // A saved group that the player disabled does not trigger.
-    let disabled = r#"<Skill source="Default Attack" mainActiveSkill="1" enabled="false"><Gem nameSpec="Bow Shot" skillId="MeleeBowPlayer" level="1" enabled="true"/></Skill>"#;
+    let disabled = r#"<Skill source="Default Attack" slot="Weapon 1" mainActiveSkill="1" enabled="false"><Gem nameSpec="Bow Shot" skillId="MeleeBowPlayer" level="1" enabled="true"/></Skill>"#;
     assert_eq!(rate(disabled)?, None);
     Ok(())
 }

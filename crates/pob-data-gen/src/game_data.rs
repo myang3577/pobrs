@@ -34,12 +34,14 @@ pub use config_options::{
     ConfigOptionKind, ConfigOptionValue, ConfigSection, ConfigSkill, ConfigUsage, ConfigVisibility,
     ConfigVisibilityRule, RequiredChoice, ResolvedConfig, config_mods, config_with_defaults,
 };
+use items::BaseNames;
 pub use items::{ArmourStats, BaseItemDef, FlaskStats, TinctureStats, WeaponStats};
 pub use minions::{CompanionDef, MinionDef, MonsterCategory, MonsterDef};
 pub use runes::{RuneDef, RuneSlotMods, parse_mod_runes};
 pub use skills::{
     ConstantStat, GemDef, GemListing, MinionItemSource, QualityStatDef, SideBar, SkillDef,
-    SkillLevelDef, SkillPartDef, StatLevelDef, StatSetDef, SupportedActor, SupportedSkills,
+    SkillLevelDef, SkillOrigin, SkillPartDef, StatLevelDef, StatSetDef, SupportedActor,
+    SupportedSkills,
 };
 pub use tattoos::TattooDef;
 pub use timeless::{LegionData, LegionNodeDef, LegionStat, TimelessIndex, TimelessNodeIndex};
@@ -126,6 +128,8 @@ pub struct GameDataBundle {
     pub timeless: TimelessLuts,
     #[serde(skip)]
     base_index: HashMap<String, Vec<usize>>,
+    #[serde(skip)]
+    base_names: BaseNames,
     #[serde(skip)]
     gem_name_index: HashMap<String, usize>,
     #[serde(skip)]
@@ -250,6 +254,7 @@ impl TryFrom<RawGameDataBundle> for GameDataBundle {
         check_references(&raw.gems, &skill_index)?;
         let gem_name_index = index_first_names(&raw.gems);
         Ok(Self {
+            base_names: BaseNames::new(&raw.bases),
             game: raw.game,
             upstream_commit: raw.upstream_commit,
             bases: raw.bases,
@@ -384,11 +389,7 @@ impl GameDataBundle {
     /// Returns the longest base name that `text` contains.
     #[must_use]
     pub fn longest_base_name_in(&self, text: &str) -> Option<&str> {
-        self.bases
-            .iter()
-            .map(|base| base.name.as_str())
-            .filter(|name| text.contains(name))
-            .max_by_key(|name| name.len())
+        self.base_names.longest_in(&self.bases, text)
     }
 
     /// Returns the gem with the given display name.

@@ -5,20 +5,21 @@ mod gem_requirements;
 pub(super) mod weapon_sets;
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::sync::Arc;
 
 use pob_core::CalcMode;
-use pob_core::build_xml::{BuildDocument, ItemSet, SkillGroup};
+use pob_core::build_xml::{BuildDocument, ConfigSet, ItemSet, SkillGroup};
 use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore};
 use pob_data_gen::constants::{
     Poe2Constants, Poe2GameConstants, Poe2MiscConstants, register_high_precision_mods,
 };
-use pob_data_gen::game_data::{GameDataBundle, GemDef};
+use pob_data_gen::game_data::{GameDataBundle, GemDef, ResolvedConfig};
 use pob_data_gen::tree::{PassiveTreeData, TreeClass};
 
 pub(super) use self::base_mods::actor_base_mods;
 use self::base_mods::seed_base;
 pub use self::gem_requirements::gem_stat_requirement;
-use self::gem_requirements::{GemRequirement, collect_gem_req, count_support_color};
+use self::gem_requirements::{GemRequirement, collect_gem_req};
 use super::config::ConfigView;
 use super::items::{self, Gear};
 use super::offence::Warcries;
@@ -69,6 +70,8 @@ pub(super) struct Env<'a> {
     pub raised_minions: RaisedMinions,
     /// Buffs that the skills of the player give to a minion.
     pub minion_buffs: Vec<MinionBuff>,
+    /// Modifiers of the amulet that the minions get instead of the player.
+    pub talisman_mods: Vec<Mod>,
     /// Messages about unusable input.
     pub warnings: Vec<String>,
     /// Passive tree class id, which selects the unarmed weapon data.
@@ -107,6 +110,7 @@ impl Env<'_> {
             is_minion: false,
             raised_minions: RaisedMinions::default(),
             minion_buffs: Vec::new(),
+            talisman_mods: Vec::new(),
             warnings: Vec::new(),
             class_id: None,
             loot_rarity_inc: 0.0,
@@ -129,6 +133,10 @@ impl Env<'_> {
         let mut db = ModDB::with_parent(&self.db);
         db.state.actors.insert("enemy".to_owned(), &self.enemy_db);
         db
+    }
+
+    pub(super) fn has_flag(&self, name: &str) -> bool {
+        self.db.flag(&[name], &EvalConfig::default())
     }
 
     /// Whether the alternate gem quality stats apply. Only allocated passives enable them
@@ -160,11 +168,24 @@ impl Env<'_> {
     }
 }
 
-/// Builds the environment of the active setup of `doc`.
-pub(super) fn build_env(
+fn resolved_config(doc: &BuildDocument, data: &GameDataBundle) -> Arc<ResolvedConfig> {
+    data.resolved_config(doc.active_config(), |set| {
+        config::effects::mods(set, &data.config_options)
+    })
+}
+
+/// Whether the passives of `doc` set the flag `name`.
+pub(super) fn passives_have_flag(doc: &BuildDocument, game: Poe2GameData<'_>, name: &str) -> bool {
+    let config = resolved_config(doc, game.data);
+    passive_env(doc, game, CalcMode::Effective, config.set.as_ref()).has_flag(name)
+}
+
+/// The environment of `doc` with the modifiers of its passives and its custom modifiers only.
+fn passive_env(
     doc: &BuildDocument,
     game: Poe2GameData<'_>,
     mode: CalcMode,
+    config_set: Option<&ConfigSet>,
 ) -> Env<'static> {
     let Poe2GameData {
         tree: tree_data,
@@ -172,10 +193,6 @@ pub(super) fn build_env(
         constants,
     } = game;
     let level = doc.meta.level.clamp(1, MAX_LEVEL);
-    let resolved = data.resolved_config(doc.active_config(), |set| {
-        config::effects::mods(set, &data.config_options)
-    });
-    let config_set = resolved.set.as_ref();
     let view = ConfigView::new(config_set);
     let mut env = Env {
         level,
@@ -202,6 +219,23 @@ pub(super) fn build_env(
     tree::apply_tree(&mut env, doc, tree_data, data);
     // The items read the flags of these modifiers.
     config::apply_custom_mods(&mut env);
+    env
+}
+
+/// Builds the environment of the active setup of `doc`.
+pub(super) fn build_env(
+    doc: &BuildDocument,
+    game: Poe2GameData<'_>,
+    mode: CalcMode,
+) -> Env<'static> {
+    let Poe2GameData {
+        tree: tree_data,
+        data,
+        constants,
+    } = game;
+    let resolved = resolved_config(doc, data);
+    let config_set = resolved.set.as_ref();
+    let mut env = passive_env(doc, game, mode, config_set);
     let deferred_bonded = items::apply_items(&mut env, doc, data);
     tree::apply_allocates(&mut env, tree_data);
     items::finalize_bonded_items(&mut env, deferred_bonded, data);
@@ -214,6 +248,7 @@ pub(super) fn build_env(
     {
         env.db.state.set_condition("HollowPalm", true);
     }
+    config::equipment::apply(&mut env);
     apply_gem_info(&mut env, doc, data);
     items::apply_bonus_effects(&mut env);
     env
@@ -231,7 +266,9 @@ fn record_group_gems(
             continue;
         };
         if group.enabled && def.is_support {
-            count_support_color(def, counts);
+            if let Some(color) = skill::support_color(def) {
+                counts[color] += 1;
+            }
         } else if !def.is_support && group.source.is_none() {
             collect_gem_req(env, gem, def, skill::gem_skill(data, gem));
             count_motes(def, motes);
@@ -314,19 +351,30 @@ fn apply_gem_info(env: &mut Env, doc: &BuildDocument, data: &GameDataBundle) {
         .state
         .set_multiplier("BlueSupportGems", f64::from(blue));
     env.support_gem_reqs = counts.map(|c| f64::from(c * 5));
-    if red > green && red > blue {
-        env.db
-            .state
-            .set_condition("MajorityRedSocketedSupports", true);
-    } else if green > red && green > blue {
-        env.db
-            .state
-            .set_condition("MajorityGreenSocketedSupports", true);
-    } else if blue > red && blue > green {
-        env.db
-            .state
-            .set_condition("MajorityBlueSocketedSupports", true);
+    let state = &mut env.db.state;
+    for (color, count) in [("Red", red), ("Green", green), ("Blue", blue)] {
+        let most = [red, green, blue].into_iter().max() == Some(count);
+        let only = [red, green, blue]
+            .iter()
+            .filter(|other| **other == count)
+            .count()
+            == 1;
+        if most && only {
+            state.set_condition(&format!("Majority{color}SocketedSupports"), true);
+        }
     }
+    // Of equal numbers, the first color counts.
+    let most_numerous = if red >= green && red >= blue {
+        "Red"
+    } else if green >= blue {
+        "Green"
+    } else {
+        "Blue"
+    };
+    state.set_condition(
+        &format!("MostNumerous{most_numerous}SocketedSupports"),
+        true,
+    );
 }
 
 /// Returns the item set that the build marks active, or the first set.

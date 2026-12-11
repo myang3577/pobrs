@@ -103,6 +103,8 @@ fn seed_enemy_base(env: &mut Env, constants: &Poe2Constants, boss: &str) {
     env.enemy_db
         .add_mod(Mod::number("Accuracy", ModType::Base, acc).with_source("Base"));
     super::condition_effects::add_effects(&mut env.enemy_db);
+    let implied = super::condition_effects::implied_conditions();
+    env.enemy_db.add_list(&implied);
     seed_boss_presets(env, boss);
     let (elemental, chaos) = default_resists(boss);
     for (input, stat, default) in [
@@ -226,9 +228,10 @@ fn ailment_magnitude_mult(
     self_stat: &str,
 ) -> f64 {
     let names = [enemy_stat, "AilmentMagnitude"];
-    let player_inc =
-        env.db.sum(ModType::Inc, &names, skill_cfg) + skill_db.sum(ModType::Inc, &names, skill_cfg);
-    let player_more = env.db.more(&names, skill_cfg) * skill_db.more(&names, skill_cfg);
+    let player_db = env.with_enemy();
+    let player_inc = player_db.sum(ModType::Inc, &names, skill_cfg)
+        + skill_db.sum(ModType::Inc, &names, skill_cfg);
+    let player_more = player_db.more(&names, skill_cfg) * skill_db.more(&names, skill_cfg);
     let enemy_inc = env
         .enemy_db
         .sum(ModType::Inc, &[self_stat, "AilmentMagnitude"], cfg);
@@ -311,10 +314,16 @@ fn apply_chill_debuff(
     let Some(mag) = compute_ailment_mag(env, cfg, &spec) else {
         return;
     };
-    // Stacking chill adds no slow, only the `CurrentChill` output (`CalcPerform.lua:3349`).
-    if !env.db.flag(&["ChillCanStack"], cfg) {
+    // The stacks of Shock, not of Chill, scale the slow of a Chill that can stack
+    // (`CalcPerform.lua:3352`).
+    let stacks = if env.db.flag(&["ChillCanStack"], cfg) {
+        limited_shock_stacks(env, cfg)
+    } else {
+        1.0
+    };
+    if stacks > 0.0 {
         // The slowing potency of the enemy scales the slow but not the chill magnitude.
-        let slow = mag * super::self_slows::slow_effect_on_self(&env.enemy_db);
+        let slow = mag * super::self_slows::slow_effect_on_self(&env.enemy_db) * stacks;
         env.enemy_db.add_mod(
             Mod::number("ActionSpeed", ModType::Inc, -slow)
                 .with_source("Chill")
@@ -334,9 +343,14 @@ fn apply_chill_debuff(
 
 /// Stacks of Shock on the enemy, limited by `ShockStacksMax` (`CalcPerform.lua:3304`).
 pub(in crate::calc) fn shock_stack_count(env: &Env, cfg: &EvalConfig) -> f64 {
-    if !env.db.flag(&["ShockCanStack"], cfg) {
-        return 1.0;
+    if env.db.flag(&["ShockCanStack"], cfg) {
+        limited_shock_stacks(env, cfg)
+    } else {
+        1.0
     }
+}
+
+fn limited_shock_stacks(env: &Env, cfg: &EvalConfig) -> f64 {
     let max_stacks = match env.db.override_val(&["ShockStacksMax"], cfg) {
         Some(ModValue::Number(n)) => n,
         _ => env.db.sum(ModType::Base, &["ShockStacksMax"], cfg).max(1.0),

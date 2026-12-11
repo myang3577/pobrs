@@ -23,9 +23,9 @@ pub(in crate::calc::offence) fn calculate_minion(
     queries: Option<&mut ModQueries<'_>>,
 ) -> SkillSummary {
     let env = &mut minion.env;
-    config::calculate_charges(env, out, false);
+    config::calculate_charges(env, &pob_core::mod_db::EvalConfig::default(), out, false);
     config::apply_minion_effects(env);
-    config::calculate_charges(env, out, true);
+    config::calculate_charges(env, &pob_core::mod_db::EvalConfig::default(), out, true);
     defence::calculate_minion(env, doc, out);
     if with_hit_pool {
         ehp::calculate_recovery(env, out);

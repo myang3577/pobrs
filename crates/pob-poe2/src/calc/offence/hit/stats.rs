@@ -116,8 +116,8 @@ fn record_types(inp: &HitStatsInput<'_>, out: &mut CalcOutput) {
         out.set(&format!("{kind}CritMin"), crit.min);
         out.set(&format!("{kind}CritMax"), crit.max);
         out.set(&format!("{kind}CritAverage"), crit.average);
-        if hits.stored_hit_max[index] > 0.0 {
-            out.set(&format!("{kind}EffMult"), hits.normal_mult[index]);
+        if hits.stored_hit_max[index] > 0.0 || hits.stored_crit_max[index] > 0.0 {
+            out.set(&format!("{kind}EffMult"), hits.effective_mult(index));
         }
     }
     if !inp.is_attack {

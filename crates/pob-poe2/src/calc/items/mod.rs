@@ -28,7 +28,8 @@ use pob_core::mod_db::{EvalConfig, Mod, ModStore, ModTag, ModType, ModValue};
 use pob_data_gen::game_data::{BaseItemDef, GameDataBundle};
 use runes::RuneScaling;
 pub use runes::{compatible_runes, resolved_runes, rune_influences};
-use slots::valid_off_hand;
+pub(super) use slots::valid_slot;
+use slots::{disabled_slots, item_slot};
 pub(super) use slots::{hands_empty, item_socketed_jewel, slot_in_use};
 use std::collections::BTreeMap;
 pub(super) use worn::worn_items;
@@ -36,8 +37,12 @@ pub(super) use worn::worn_items;
 use self::lines::parse_per_socket;
 use super::setup::{Env, active_item_set};
 use super::tree::RadiusLine;
-use crate::item::{Item, LineFlag};
+use crate::item::{Item, LineFlag, ModLine};
 use crate::mod_parser::parse_mod_with_source;
+
+/// Line of an item whose idols do not need `CanUseBonded`.
+const BONDED_IDOLS: &str =
+    "Idols socketed in this item gain the benefits of their Bonded modifiers";
 
 /// An equipped item whose `Bonded:` lines and gear totals await `CanUseBonded` resolution.
 pub(super) struct DeferredBondedItem {
@@ -97,9 +102,10 @@ pub(super) fn apply_items(
     // At this point, all modifiers come from passive skills. Only they can give the third ring
     // slot and change the bonuses from a focus.
     env.gear.focus_bonus = bonus_effect::increased(env, "Focus");
-    let third_ring = env.db.flag(&["AdditionalRingSlot"], &EvalConfig::default());
+    let third_ring = env.has_flag("AdditionalRingSlot");
+    let disabled = disabled_slots(env, doc, set, data);
     for slot in set.slots.iter().filter(|s| s.item_id != 0) {
-        if slot.name == "Ring 3" && !third_ring {
+        if slot.name == "Ring 3" && !third_ring || disabled.contains(item_slot(&slot.name)) {
             continue;
         }
         record_consumable_slot(env, doc, data, &slot.name, slot.item_id, slot.active);
@@ -107,7 +113,7 @@ pub(super) fn apply_items(
             apply_jewel(env, doc, data, jewel);
         }
         if !slot_in_use(&slot.name, set.use_second_weapon_set)
-            || !valid_off_hand(env, doc, set, slot, data)
+            || !valid_slot(doc, set, slot, data, |name| env.has_flag(name))
         {
             continue;
         }
@@ -195,6 +201,16 @@ pub(super) fn allocated_name(text: &str) -> Option<&str> {
     text.trim().strip_prefix("Allocates ").map(str::trim)
 }
 
+/// Enabled modifier lines of an item. Catalysts, magnitudes, and runes do not scale their values.
+pub(super) fn unscaled_lines(raw: &RawItem) -> Vec<String> {
+    Item::from_raw_item(raw)
+        .active_lines()
+        .into_iter()
+        .filter(|line| !line.has(LineFlag::Disabled))
+        .map(ModLine::text)
+        .collect()
+}
+
 /// Enabled modifier lines of an item, with rune scaling applied. Rune lines stay as the item
 /// lists them.
 pub(super) fn enabled_lines(raw: &RawItem, data: &GameDataBundle) -> Vec<String> {
@@ -248,6 +264,8 @@ struct ItemContext {
     hand_condition: Option<&'static str>,
     /// Name of the `EffectOfBonusesFrom<name>` modifier that changes the bonuses of the item.
     bonus: Option<&'static str>,
+    /// The minions get the bonuses of the item instead of the player.
+    for_minions: bool,
 }
 
 impl ItemContext {
@@ -296,16 +314,19 @@ fn apply_item(
         None
     };
     let base = find_base(data, &item);
-    item_counts::count_item(env, &item, base, slot.trim_end_matches(" Swap"));
+    let plain_slot = slot.trim_end_matches(" Swap");
+    item_counts::count_item(env, &item, base, plain_slot);
+    item_counts::count_augments(env, &item, plain_slot, &data.runes);
+    env.gear.off_hand_item |= slot.starts_with("Weapon 2");
     let filled_source = source_item.as_ref().unwrap_or(&item);
     let filled = filled_source
         .runes
         .iter()
         .filter(|r| !r.is_empty() && *r != "None");
-    let spirit_source = if item.spirit.is_some() {
-        SpiritSource::Header
-    } else if base.and_then(|b| b.spirit).is_some() {
+    let spirit_source = if base.and_then(|b| b.spirit).is_some() {
         SpiritSource::Base
+    } else if item.spirit.is_some() {
+        SpiritSource::Header
     } else {
         SpiritSource::None
     };
@@ -325,15 +346,15 @@ fn apply_item(
         spirit_source,
         hand_condition: hand_condition_for_slot(slot),
         bonus: base.and_then(|b| bonus_effect::bonus_name(slot, &b.item_type)),
+        for_minions: slot == "Amulet" && env.applied_keystones.contains("Necromantic Talisman"),
     };
-    let mut locals = Locals::default();
+    let mut locals = Locals::of_item(&item.name);
     let mut bonded_lines = Vec::new();
     if is_kalandra {
         if let Some(other) = &source_item {
             let other_base = find_base(data, other).map(|b| (b, data));
             apply_item_lines(env, &ctx, other_base, other, &mut locals, &mut bonded_lines);
         }
-        apply_extra_skill_only(env, &ctx, base.map(|b| (b, data)), &item);
     } else {
         let item_base = base.map(|b| (b, data));
         apply_item_lines(env, &ctx, item_base, &item, &mut locals, &mut bonded_lines);
@@ -360,43 +381,25 @@ fn apply_item_lines(
     bonded_lines: &mut Vec<(String, String, f64)>,
 ) {
     let scaling = RuneScaling::new(source_item, base_data);
-    for line in scaling
-        .lines(source_item)
-        .into_iter()
-        .filter(|l| !l.has(LineFlag::Disabled))
-    {
+    let mut lines = scaling.lines(source_item);
+    lines.retain(|line| !line.has(LineFlag::Disabled));
+    let idols_are_bonded = lines
+        .iter()
+        .any(|line| line.line.trim().eq_ignore_ascii_case(BONDED_IDOLS));
+    for line in lines {
         let text = scaling.line_text(line);
         if text.trim().eq_ignore_ascii_case("Reflects opposite Ring") {
             continue;
         }
+        let is_idol = line.augment_kind.as_deref() == Some("Idol");
         if let Some(body) = strip_bonded(&text) {
+            if idols_are_bonded && is_idol {
+                apply_line(env, ctx, body, locals, scaling.mod_scale(line));
+                continue;
+            }
             bonded_lines.push((text.clone(), body.to_owned(), scaling.mod_scale(line)));
         } else {
             apply_line(env, ctx, &text, locals, scaling.mod_scale(line));
-        }
-    }
-}
-
-fn apply_extra_skill_only(
-    env: &mut Env,
-    ctx: &ItemContext,
-    base_data: Option<(&BaseItemDef, &GameDataBundle)>,
-    item: &Item,
-) {
-    let scaling = RuneScaling::new(item, base_data);
-    for line in scaling
-        .lines(item)
-        .into_iter()
-        .filter(|l| !l.has(LineFlag::Disabled))
-    {
-        let text = scaling.line_text(line);
-        let parsed = parse_mod_with_source(&text, &ctx.source);
-        if parsed.is_complete() {
-            for m in parsed.mods {
-                if m.name == "ExtraSkill" {
-                    env.db.add_mod(m);
-                }
-            }
         }
     }
 }
@@ -409,12 +412,10 @@ fn finalize_item(
     ctx: &ItemContext,
     locals: &Locals,
 ) {
-    let spirit_value = item.spirit.or_else(|| {
-        base.and_then(|b| b.spirit).map(|bs| {
-            let base_spirit = bs + locals.get("Spirit", ModType::Base);
-            let inc = locals.get("Spirit", ModType::Inc);
-            (base_spirit * (1.0 + inc / 100.0)).round()
-        })
+    let spirit_value = base.and_then(|b| b.spirit).map_or(item.spirit, |bs| {
+        let base_spirit = bs + locals.get("Spirit", ModType::Base);
+        let inc = locals.get("Spirit", ModType::Inc);
+        Some((base_spirit * (1.0 + inc / 100.0)).round())
     });
     if let Some(spirit) = spirit_value {
         env.db
@@ -462,7 +463,11 @@ fn route_weapon_or_global(
     if let Some(name) = ctx.bonus {
         env.gear.bonus_mods.entry(name).or_default().push(m.clone());
     }
-    env.db.add_mod(m);
+    if ctx.for_minions {
+        env.talisman_mods.push(m);
+    } else {
+        env.db.add_mod(m);
+    }
 }
 
 fn strip_bonded(text: &str) -> Option<&str> {

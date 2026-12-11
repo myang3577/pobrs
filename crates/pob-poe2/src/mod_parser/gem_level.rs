@@ -28,6 +28,7 @@ pub(crate) fn with_gem_types(mut cfg: EvalConfig, gem: Option<&GemDef>) -> EvalC
     for keyword in gem.tags.iter().filter_map(|tag| level_keyword(tag)) {
         cfg.keyword_flags |= keyword;
     }
+    cfg.skill_types.insert(name_type(&gem.name));
     for tag in &gem.tags {
         if let Some(name) = level_skill_type(tag) {
             cfg.skill_types.insert(skill_type_id(name));
@@ -78,6 +79,11 @@ fn level_skill_type(word: &str) -> Option<&'static str> {
 /// Pseudo skill type of a gem that has the gem tag `tag`.
 fn tag_type(tag: &str) -> u32 {
     skill_type_id(&format!("GemTag:{tag}"))
+}
+
+/// Pseudo skill type of the gem with the name `name`.
+fn name_type(name: &str) -> u32 {
+    skill_type_id(&format!("GemName:{}", name.to_lowercase()))
 }
 
 /// Gem tags without a keyword or a skill type, and the group of the elements.
@@ -140,7 +146,7 @@ fn apply_gem_level_group(gem_level: &mut Mod, group: &str) {
                 neg: false,
             });
         } else {
-            gem_level.tags.push(ModTag::skill_name(&[group]));
+            gem_level.tags.push(gem_name_tag(group));
             return;
         }
     }
@@ -153,7 +159,15 @@ fn apply_gem_level_group(gem_level: &mut Mod, group: &str) {
     }
     gem_level.tags.extend(tags);
     if is_skill_name(group) {
-        gem_level.tags.push(ModTag::skill_name(&[group]));
+        gem_level.tags.push(gem_name_tag(group));
+    }
+}
+
+/// Tag of a modifier for all skills of the gem `name`.
+fn gem_name_tag(name: &str) -> ModTag {
+    ModTag::SkillType {
+        skill_type: name_type(name),
+        neg: false,
     }
 }
 
@@ -233,7 +247,7 @@ mod tests {
         let mixed = types(&gem(0, 100, 1)?);
         assert!(mixed.contains(&dex));
         assert!(!mixed.contains(&int));
-        assert!(types(&gem(0, 0, 0)?).is_empty());
+        assert_eq!(types(&gem(0, 0, 0)?), [name_type("G")].into());
         assert!(
             with_gem_types(EvalConfig::default(), None)
                 .skill_types
@@ -255,6 +269,9 @@ mod tests {
         assert_eq!(level("+2 to level of all elemental skills"), 2.0);
         assert_eq!(level("+1 to level of all herald skill gems"), 1.0);
         assert_eq!(level("+3 to level of all mark skills"), 0.0);
+        // All skills of a gem have its name.
+        assert_eq!(level("+3 to level of all g skills"), 3.0);
+        assert_eq!(level("+3 to level of all volcano skills"), 0.0);
         assert_eq!(level("+3 to level of all spell totem skills"), 0.0);
         Ok(())
     }
@@ -268,7 +285,7 @@ mod tests {
         }
         assert!(cfg.keyword_flags.contains(KeywordFlags::SPELL));
         let plain = with_gem_types(EvalConfig::default(), Some(&gem(0, 0, 0)?));
-        assert!(plain.skill_types.is_empty());
+        assert_eq!(plain.skill_types, [name_type("G")].into());
         Ok(())
     }
 }

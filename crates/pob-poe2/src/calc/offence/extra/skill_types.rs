@@ -6,6 +6,7 @@ use pob_core::mod_db::{EvalConfig, ModStore, ModType};
 use super::super::skill_stats::primary_duration;
 use super::warcry::warcry_cast_time;
 use super::{ExtraOffenceInput, mod_mult_full};
+use crate::calc::buffs::chaos_gain_per_flame;
 use crate::calc::output::CalcOutput;
 
 /// Outputs of the gain from each Remnant. Each one has the name of the stat of its base value,
@@ -53,13 +54,8 @@ fn record_remnants(inp: &ExtraOffenceInput<'_>, cfg: &EvalConfig, out: &mut Calc
             out.set(stat, (base * effect).floor());
         }
     }
-    let chaos = inp.db.sum(ModType::Base, &["BreachFlameChaosGain"], cfg);
-    if chaos > 0.0 {
-        // `calcs.purpleFlameChaosGainPerFlame`.
-        let doubled = inp.db.flag(&["BreachFlameEffectDoubled"], cfg)
-            && !inp.db.flag(&["RemnantsAffectAllies"], cfg);
-        let multiplier = if doubled { 2.0 } else { 1.0 };
-        out.set("ChaosGainPerFlame", (chaos * effect * multiplier).floor());
+    if inp.db.sum(ModType::Base, &["BreachFlameChaosGain"], cfg) > 0.0 {
+        out.set("ChaosGainPerFlame", chaos_gain_per_flame(inp.db, cfg));
     }
 }
 

@@ -1,5 +1,0 @@
-poe2/mods/#% more Stun Buildup with Lightning Damage
-poe2/mods/Knocks Enemies Back on Hit
-poe2/mods/Nearby Allies have +# Fortification
-poe2/mods/Stun Threshold is based on #% of your Energy Shield instead of Life
-poe2/mods/Stun Threshold is based on Energy Shield instead of Life

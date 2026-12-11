@@ -7,6 +7,7 @@ pub(super) mod condition_effects;
 pub(super) mod curses;
 pub(super) mod effects;
 mod enemy;
+pub(super) mod equipment;
 mod flasks;
 mod mageblood;
 mod minions;
@@ -52,9 +53,10 @@ pub(super) fn apply_config(env: &mut Env, mods: &ConfigMods, constants: &Poe2Con
 /// Merges Mageblood, flask, and charm buffs before auras and Onslaught read their conditions
 /// (`CalcPerform.lua:1861-1862`).
 pub(super) fn apply_consumable_buffs(env: &mut Env) {
-    env.loot_rarity_inc = env
-        .db
-        .sum(ModType::Inc, &["LootRarity"], &EvalConfig::default());
+    env.loot_rarity_inc =
+        env.with_enemy()
+            .sum(ModType::Inc, &["LootRarity"], &EvalConfig::default());
+    flasks::apply_alchemists_genius(env);
     mageblood::apply_mageblood(env);
     if !env.mode.combat() {
         return;
@@ -67,7 +69,6 @@ pub(super) fn apply_consumable_buffs(env: &mut Env) {
 pub(super) fn apply_buff_effects(env: &mut Env, skill_mods: &[Mod], skill_cfg: &EvalConfig) {
     if env.mode.combat() {
         apply_onslaught(env);
-        apply_consecrated_ground(env);
         apply_unholy_might(env);
         combat_buffs::apply(env);
         apply_rage(env);
@@ -159,7 +160,9 @@ pub(super) fn apply_arcane_surge(env: &mut Env) {
     }
 }
 
-fn apply_consecrated_ground(env: &mut Env) {
+/// Adds the effects of Consecrated Ground. Upstream adds them before the buffs of the skills, so a
+/// buff that changes the effect has no influence (`CalcPerform.lua:2061`).
+pub(super) fn apply_consecrated_ground(env: &mut Env) {
     let cfg = EvalConfig::default();
     if !has_condition(env, "OnConsecratedGround", &cfg) {
         return;

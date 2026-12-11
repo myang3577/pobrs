@@ -447,7 +447,10 @@ fn parses_gem_level_lines() {
         }]
     );
     let named = single("+3 to Level of all Volcano Skills");
-    assert!(matches!(named.tags.as_slice(), [ModTag::SkillName(_)]));
+    assert!(matches!(
+        named.tags.as_slice(),
+        [ModTag::SkillType { neg: false, .. }]
+    ));
 }
 
 #[test]

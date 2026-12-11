@@ -10,7 +10,7 @@ use std::borrow::Cow;
 use std::collections::BTreeSet;
 
 use pob_core::build_xml::{BuildDocument, TreeSpec};
-use pob_core::mod_db::{EvalConfig, ModStore, ModType, ModValue};
+use pob_core::mod_db::{EvalConfig, Mod, ModStore, ModType, ModValue};
 use pob_data_gen::game_data::GameDataBundle;
 use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeNode};
 
@@ -68,6 +68,7 @@ pub(super) fn apply_tree(
             .push("build has no passive tree spec".to_owned());
         return;
     };
+    count_notables(env, tree, spec);
     let skipped = inactive_weapon_set_nodes(doc, spec);
     let ignore_limits = env.config.flag("ignoreJewelLimits").unwrap_or(false);
     let active_sockets = active_sockets(doc, spec, &skipped, ignore_limits);
@@ -89,9 +90,40 @@ pub(super) fn apply_tree(
             apply_node(env, spec, &node, (&jewels, data), small_percent);
         }
     }
+    for node in jewels.granted_nodes(tree, &env.allocated_nodes) {
+        let node = switched_node(doc, node);
+        apply_node(env, spec, &node, (&jewels, data), small_percent);
+    }
     for (socket, item_id) in &spec.sockets {
         if active_sockets.contains(socket) {
             apply_jewel(env, doc, data, *item_id);
+        }
+    }
+}
+
+/// Sets the numbers of allocated notables that modifiers count. The connected notables of Smith's
+/// Masterwork are the ones that change the body armour (`PassiveSpec.lua:1860-1864`).
+fn count_notables(env: &mut Env, tree: &PassiveTreeData, spec: &TreeSpec) {
+    let notables = || {
+        let nodes = spec.nodes.iter().filter_map(|id| tree.node(*id));
+        nodes.filter(|node| node.kind == NodeKind::Notable)
+    };
+    let of_body_armour = |node: &&TreeNode| {
+        node.stats
+            .iter()
+            .any(|line| line.starts_with("Body Armour grants "))
+    };
+    let counts = [
+        ("Multiplier:AllocatedNotable", notables().count()),
+        (
+            "Multiplier:AllocatedConnectedNotable",
+            notables().filter(of_body_armour).count(),
+        ),
+    ];
+    for (name, count) in counts {
+        let count = f64::from(u32::try_from(count).unwrap_or(u32::MAX));
+        if count > 0.0 {
+            env.db.add_mod(Mod::number(name, ModType::Base, count));
         }
     }
 }

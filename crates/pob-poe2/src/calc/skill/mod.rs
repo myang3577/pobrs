@@ -5,20 +5,19 @@ mod choices;
 mod default_attack;
 mod forms;
 mod granted_effects;
-mod item_triggers;
-mod legacy_groups;
+mod groups;
 pub(super) mod minions;
 pub(super) mod presence;
 mod scalar;
 mod stats;
+mod support_colors;
 mod supports;
-mod thorns;
 pub(super) mod totems;
 
 use std::collections::{BTreeMap, BTreeSet};
 
 use pob_core::build_xml::{BuildDocument, GemSpec, SkillGroup};
-use pob_core::mod_db::{KeywordFlags, Mod, ModType};
+use pob_core::mod_db::{EvalConfig, KeywordFlags, Mod, ModStore, ModType};
 use pob_data_gen::constants::Poe2Constants;
 use pob_data_gen::game_data::{
     GameDataBundle, GemDef, SkillDef, SkillLevelDef, StatLevelDef, StatSetDef,
@@ -28,21 +27,23 @@ use super::setup::weapon_sets;
 use super::stat_map::{self, Sink};
 pub(super) use choices::skill_choices;
 use default_attack::DEFAULT_ATTACK;
-pub(super) use default_attack::{default_attack, granted_skill_level, weapon_default_attacks};
+pub(super) use default_attack::default_attack;
+use default_attack::granted_skill_level;
 pub(super) use forms::apply_form;
 pub use granted_effects::has_global_effect;
 pub(super) use granted_effects::{gem_effects, supported_skill};
-pub(super) use item_triggers::with_item_triggered_skills;
-pub(super) use legacy_groups::with_adopted_legacy_groups;
-pub use legacy_groups::{AdoptingGroup, adopting_group};
+pub use groups::{AdoptingGroup, adopting_group};
+pub(super) use groups::{
+    with_item_groups, with_tree_groups, with_usable_item_levels, without_unused_thorns,
+};
 pub use stats::gem_instance_stats;
 pub(super) use stats::instance_stats;
+pub(super) use support_colors::{support_color, support_color_mods};
 use supports::support_gem_bonuses;
 pub use supports::{compatible_support_skill_ids, gem_states};
 pub(super) use supports::{
     gem_level, instance_level, link_supports, with_global_quality, without_granted_corruption,
 };
-pub(super) use thorns::without_unused_thorns;
 
 /// The skill that the build marks as main skill, with the gems of its socket group.
 pub(super) struct MainSkill<'a> {
@@ -185,7 +186,13 @@ pub(crate) fn skill_type_id(name: &str) -> u32 {
 /// Resolves the gem definition of a gem instance, if available.
 pub(super) fn gem_def<'a>(data: &'a GameDataBundle, gem: &GemSpec) -> Option<&'a GemDef> {
     let by_id = gem.gem_id.as_deref().and_then(|id| data.gem_by_id(id));
-    by_id.or_else(|| {
+    // Gems of different variants can have the same game ID.
+    let of_variant = |def: &&GemDef| {
+        gem.skill_id
+            .as_ref()
+            .is_none_or(|id| *id == def.granted_effect_id)
+    };
+    by_id.filter(of_variant).or_else(|| {
         let named = data.gem_by_name(&gem.name_spec);
         let Some(skill_id) = gem.skill_id.as_deref() else {
             return named;
@@ -575,6 +582,15 @@ pub(super) fn build(
             granted_by_support: main.granted_by_support,
         },
     )
+}
+
+/// Modifiers that the player has only for the skill with the configuration `cfg`
+/// (`ExtraSkillMod`).
+pub(super) fn extra_skill_mods(db: &dyn ModStore, cfg: &EvalConfig) -> Vec<Mod> {
+    db.tabulate(Some(ModType::List), &["ExtraSkillMod"], cfg)
+        .into_iter()
+        .filter_map(|entry| minions::list_entry_mod(db, entry.source_mod, cfg, ""))
+        .collect()
 }
 
 /// Enabled skill groups in the active skill set, of both weapon sets.

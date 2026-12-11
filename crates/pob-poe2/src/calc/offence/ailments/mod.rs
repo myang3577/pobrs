@@ -473,7 +473,7 @@ pub(super) fn calc_damaging_ailment(
 
     Some(DamagingAilmentOut {
         chance: denom,
-        chance_on_hit,
+        chance_on_hit: on_hit,
         chance_on_crit,
         chance_per_hit,
         duration,

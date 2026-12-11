@@ -1,37 +1,23 @@
 //! Attributes, pools, resistances, and defences (`CalcPerform.lua` and `CalcDefence.lua`).
 
 use pob_core::build_xml::BuildDocument;
-use pob_core::mod_db::{EvalConfig, Mod, ModStore, ModType, ModValue};
+use pob_core::mod_db::{EvalConfig, ModStore, ModType, ModValue};
 use pob_data_gen::constants::Poe2Constants;
 use pob_data_gen::game_data::GameDataBundle;
 
+use self::attributes::attributes;
+use self::resistances::resistances;
 use super::breakdown::defence as breakdown;
 use super::conversion::{self, Resource};
 use super::output::CalcOutput;
 use super::setup::Env;
 
 mod armour_items;
+mod attributes;
 mod block;
 pub(super) mod reservation;
+mod resistances;
 mod runic_ward;
-
-/// Lowest resistance (`data.misc.ResistFloor`).
-const RESIST_FLOOR: f64 = -200.0;
-/// Highest value of a maximum resistance (`data.misc.MaxResistCap`).
-const MAX_RESIST_CAP: f64 = 90.0;
-/// Accuracy per dexterity (`data.misc.AccuracyPerDexBase`).
-const ACCURACY_PER_DEX: f64 = 6.0;
-/// Life per strength.
-const LIFE_PER_STR: f64 = 2.0;
-/// Mana per intelligence.
-const MANA_PER_INT: f64 = 2.0;
-/// Resistance types in upstream order, with a flag for the elemental ones.
-const RESISTS: &[(&str, bool)] = &[
-    ("Fire", true),
-    ("Cold", true),
-    ("Lightning", true),
-    ("Chaos", false),
-];
 
 fn cfg() -> EvalConfig {
     EvalConfig::default()
@@ -108,6 +94,12 @@ pub(super) fn calculate_minion(env: &mut Env, doc: &BuildDocument, out: &mut Cal
     calculate_actor(env, doc, reservation::calculate_minion, out, None);
 }
 
+/// Sets the maximum life for the buffs that depend on it (`CalcPerform.lua:3391`).
+pub(super) fn set_early_life(env: &mut Env) {
+    let life = attributes::early_life(env);
+    env.db.state.set_stat("Life", life);
+}
+
 /// Maximum life of a minion.
 pub(super) fn life(env: &mut Env) -> f64 {
     let mut out = CalcOutput::default();
@@ -139,7 +131,10 @@ fn calculate_actor(
     reserve(env, out);
     resistances(env, out, breakdown.as_deref_mut());
     for (name, value) in &out.numbers {
-        if name.contains("Resist") || name.contains("Reserved") {
+        if ["Resist", "Reserved", "Unreserved"]
+            .iter()
+            .any(|part| name.contains(part))
+        {
             env.db.state.set_stat(name, *value);
         }
     }
@@ -172,70 +167,29 @@ fn calculate_actor(
     runic_ward::ward(env, out, &converted);
 }
 
-fn attributes(
-    env: &mut Env,
-    out: &mut CalcOutput,
-    mut breakdown: Option<&mut pob_core::breakdown::StatBreakdown>,
-) {
-    for stat in ["Str", "Dex", "Int"] {
-        if let Some(b) = breakdown.as_deref_mut().filter(|b| b.stat_key == stat) {
-            b.add_scaled(&env.db, &[stat], &cfg());
-            b.add_query(&env.db, ModType::Override, &[stat], &cfg());
-        }
-        let value = round(val(env, &[stat])).max(0.0);
-        out.set(stat, value);
-        env.db.state.set_stat(stat, value);
-    }
-    out.set(
-        "TotalAttr",
-        out.number("Str").unwrap_or(0.0)
-            + out.number("Dex").unwrap_or(0.0)
-            + out.number("Int").unwrap_or(0.0),
-    );
-    if env.db.flag(&["NoAttributeBonuses"], &cfg()) {
-        return;
-    }
-    let doubled = if env.db.flag(&["DoubledInherentAttributeBonuses"], &cfg()) {
-        2.0
-    } else {
-        1.0
-    };
-    let strength = out.number("Str").unwrap_or(0.0) * doubled;
-    let dexterity = out.number("Dex").unwrap_or(0.0) * doubled;
-    let intelligence = out.number("Int").unwrap_or(0.0) * doubled;
-    let life_per_str = if env.db.flag(&["HalvesLifeFromStrength"], &cfg()) {
-        1.0
-    } else {
-        LIFE_PER_STR
-    };
-    let bonuses = [
-        (
-            "NoStrengthAttributeBonuses",
-            "NoStrBonusToLife",
-            "Life",
-            strength * life_per_str,
-            "Strength",
-        ),
-        (
-            "NoDexterityAttributeBonuses",
-            "NoDexBonusToAccuracy",
-            "Accuracy",
-            dexterity * ACCURACY_PER_DEX,
-            "Dexterity",
-        ),
-        (
-            "NoIntelligenceAttributeBonuses",
-            "NoIntBonusToMana",
-            "Mana",
-            intelligence * MANA_PER_INT,
-            "Intelligence",
-        ),
-    ];
-    for (all, one, stat, value, source) in bonuses {
-        if !env.db.flag(&[all], &cfg()) && !env.db.flag(&[one], &cfg()) {
-            env.db
-                .add_mod(Mod::number(stat, ModType::Base, value).with_source(source));
-        }
+/// Maximum of the pool `res`.
+fn pool(db: &dyn ModStore, res: &str) -> f64 {
+    let c = cfg();
+    let base = db.sum(ModType::Base, &[res], &c);
+    let extra = db.sum(ModType::Base, &[&format!("Extra{res}")], &c);
+    let total = db.sum(ModType::Base, &[&format!("{res}Total")], &c);
+    let inc = db.sum(ModType::Inc, &[res], &c);
+    let more = db.more(&[res], &c);
+    let convert = db
+        .sum(
+            ModType::Base,
+            &[
+                &format!("{res}ConvertToEnergyShield"),
+                &format!("{res}ConvertToArmour"),
+                &format!("{res}ConvertToEvasion"),
+            ],
+            &c,
+        )
+        .min(100.0);
+    match db.override_val(&[res], &c) {
+        Some(ModValue::Number(n)) => n,
+        _ => round((base * (1.0 - convert / 100.0) + extra) * (1.0 + inc / 100.0) * more + total)
+            .max(1.0),
     }
 }
 
@@ -250,30 +204,7 @@ fn pools(
         if let Some(b) = breakdown.as_deref_mut().filter(|b| b.stat_key == res) {
             breakdown::capture_pool(b, env, res, &c);
         }
-        let base = env.db.sum(ModType::Base, &[res], &c);
-        let extra = env.db.sum(ModType::Base, &[&format!("Extra{res}")], &c);
-        let total = env.db.sum(ModType::Base, &[&format!("{res}Total")], &c);
-        let inc = env.db.sum(ModType::Inc, &[res], &c);
-        let more = env.db.more(&[res], &c);
-        let convert = env
-            .db
-            .sum(
-                ModType::Base,
-                &[
-                    &format!("{res}ConvertToEnergyShield"),
-                    &format!("{res}ConvertToArmour"),
-                    &format!("{res}ConvertToEvasion"),
-                ],
-                &c,
-            )
-            .min(100.0);
-        let value = match env.db.override_val(&[res], &c) {
-            Some(ModValue::Number(n)) => n,
-            _ => {
-                round((base * (1.0 - convert / 100.0) + extra) * (1.0 + inc / 100.0) * more + total)
-                    .max(1.0)
-            }
-        };
+        let value = pool(&env.db, res);
         out.set(res, value);
     }
     let chaos_inoculation = env.db.flag(&["ChaosInoculation"], &cfg());
@@ -293,104 +224,6 @@ fn pools(
     for name in ["Life", "Mana", "Spirit"] {
         env.db.state.set_stat(name, out.number(name).unwrap_or(0.0));
     }
-}
-
-/// Resistances and their maximums.
-fn resistances(
-    env: &Env,
-    out: &mut CalcOutput,
-    mut breakdown: Option<&mut pob_core::breakdown::StatBreakdown>,
-) {
-    let c = cfg();
-    out.set("PhysicalResist", 0.0);
-    for (elem, elemental) in RESISTS {
-        let names: Vec<String> = if *elemental {
-            vec![format!("{elem}Resist"), "ElementalResist".to_owned()]
-        } else {
-            vec![format!("{elem}Resist")]
-        };
-        let names: Vec<&str> = names.iter().map(String::as_str).collect();
-        let max_key = format!("{elem}ResistMax");
-        let max_names: Vec<&str> = if *elemental {
-            vec![&max_key, "ElementalResistMax"]
-        } else {
-            vec![&max_key]
-        };
-        if let Some(b) = breakdown.as_deref_mut().filter(|b| b.stat_key == names[0]) {
-            b.add_scaled(&env.db, &names, &c);
-            b.add_query(&env.db, ModType::Override, &names, &c);
-            b.add_entries(&env.db, ModType::Base, &max_names, &c);
-            b.add_entries(&env.db, ModType::Override, &[&max_key], &c);
-        }
-        let total = match env.db.override_val(&names, &c) {
-            Some(ModValue::Number(n)) => n,
-            _ => env.db.sum(ModType::Base, &names, &c) * modifier(env, &names).max(0.0),
-        }
-        .trunc();
-        let max = match env.db.override_val(&[&max_key], &c) {
-            Some(ModValue::Number(n)) => n,
-            _ => env
-                .db
-                .sum(ModType::Base, &max_names, &c)
-                .min(MAX_RESIST_CAP),
-        }
-        .trunc();
-        let final_value = total.min(max).max(RESIST_FLOOR);
-        out.set(&format!("{elem}ResistTotal"), total);
-        out.set(&format!("{elem}Resist"), final_value);
-        out.set(&format!("{elem}ResistOverCap"), (total - max).max(0.0));
-        out.set(
-            &format!("{elem}ResistOver75"),
-            (final_value - 75.0).max(0.0),
-        );
-        out.set(
-            &format!("Missing{elem}Resist"),
-            (max - final_value).max(0.0),
-        );
-        out.set(&format!("{elem}ResistOverTime"), final_value);
-        out.set(&format!("{elem}ResistMax"), max);
-        totem_resistances(env, out, elem, *elemental);
-    }
-}
-
-fn totem_resistances(env: &Env, out: &mut CalcOutput, elem: &str, elemental: bool) {
-    let c = cfg();
-    let t_key = format!("Totem{elem}Resist");
-    let t_max_key = format!("Totem{elem}ResistMax");
-    let t_names: Vec<&str> = if elemental {
-        vec![&t_key, "TotemElementalResist"]
-    } else {
-        vec![&t_key]
-    };
-    let t_max_names: Vec<&str> = if elemental {
-        vec![&t_max_key, "TotemElementalResistMax"]
-    } else {
-        vec![&t_max_key]
-    };
-    let totem_total = match env.db.override_val(&[&t_key], &c) {
-        Some(ModValue::Number(n)) => n,
-        _ => env.db.sum(ModType::Base, &t_names, &c) * modifier(env, &t_names).max(0.0),
-    }
-    .trunc();
-    let totem_max = match env.db.override_val(&[&t_max_key], &c) {
-        Some(ModValue::Number(n)) => n,
-        _ => env
-            .db
-            .sum(ModType::Base, &t_max_names, &c)
-            .min(MAX_RESIST_CAP),
-    }
-    .trunc();
-    let totem_final = totem_total.min(totem_max).max(RESIST_FLOOR);
-    out.set(&t_key, totem_final);
-    out.set(&format!("{t_key}Total"), totem_total);
-    out.set(
-        &format!("{t_key}OverCap"),
-        (totem_total - totem_max).max(0.0),
-    );
-    out.set(
-        &format!("Missing{t_key}"),
-        (totem_max - totem_final).max(0.0),
-    );
 }
 
 /// Energy shield, armour, and evasion: `(base * inc * more)` of each slot and the global part,
