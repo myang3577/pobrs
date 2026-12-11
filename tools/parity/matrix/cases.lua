@@ -49,11 +49,11 @@ local MECHANIC_SKILLS = {
 		"Skeletal Warrior",
 		"Raise Zombie",
 		"Wolf Pack",
-		"Bear Slam",
+		"Furious Slam",
 		"Galvanic Shards",
 		"Explosive Grenade",
 		"Infernal Cry",
-		"Flammability",
+		"Enfeeble",
 		"Sniper's Mark",
 		"Herald of Ash",
 		"Shield Wall",
@@ -65,6 +65,12 @@ local MECHANIC_SKILLS = {
 		"Falling Thunder",
 		"War Banner",
 	},
+}
+
+--- Minion skills that minion options are tried on.
+local MINION_SKILLS = {
+	poe1 = { "Raise Zombie", "Summon Skeletons", "Summon Stone Golem" },
+	poe2 = { "Skeletal Arsonist", "Skeletal Warrior" },
 }
 
 --- Attacks that together use most weapon types.
@@ -81,9 +87,9 @@ local WEAPON_SKILLS = {
 }
 
 --- Companion lines of an option, and skills that a support is tried on.
-local MAX_COMPANIONS, MAX_FITS = 4, 8
+local MAX_COMPANIONS, MAX_FITS = 10, 8
 
-local GATE_GROUPS = { "conditions", "enemy_conditions", "multipliers", "enemy_multipliers", "stats" }
+local GATE_GROUPS = { "conditions", "enemy_conditions", "enemy_multipliers", "mods", "multipliers", "stats" }
 
 local function with(set, extra)
 	local result = {}
@@ -190,7 +196,10 @@ function cases.new(game, bases, catalog, slot_ids)
 			end
 			for _, type in ipairs(gem.weapons) do
 				local weapon = catalog.weapons[type]
-				if weapon then
+				if type == "None" then
+					placements[#placements + 1] =
+						{ base = "melee", set = with(set, { ["Weapon 1"] = "", ["Weapon 2"] = "" }) }
+				elseif weapon then
 					local extra = { ["Weapon 1"] = base_build.item(slot_ids["Weapon 1"], weapon.raw) }
 					if weapon.two_handed then
 						extra["Weapon 2"] = ""
@@ -219,11 +228,15 @@ function cases.new(game, bases, catalog, slot_ids)
 
 	local lines_by_gate = {}
 	for _, entry in ipairs(catalog.lines) do
+		local gate_count = #entry.gates.skills
+		for _, group in ipairs(GATE_GROUPS) do
+			gate_count = gate_count + #entry.gates[group]
+		end
 		for _, group in ipairs(GATE_GROUPS) do
 			for _, name in ipairs(entry.gates[group]) do
 				local key = group .. " " .. name
 				lines_by_gate[key] = lines_by_gate[key] or {}
-				table.insert(lines_by_gate[key], entry.line)
+				table.insert(lines_by_gate[key], { line = entry.line, gate_count = gate_count })
 			end
 		end
 	end
@@ -242,10 +255,11 @@ function cases.new(game, bases, catalog, slot_ids)
 		}
 	end
 
-	local function gated_placements(entry)
+	--- Inputs that set the options of the gates.
+	local function gate_inputs(gates)
 		local inputs, seen = {}, {}
 		for _, group in ipairs(GATE_GROUPS) do
-			for _, name in ipairs(entry.gates[group]) do
+			for _, name in ipairs(gates[group]) do
 				for _, option in ipairs(options_by_gate[group .. " " .. name] or {}) do
 					if not seen[option.var] and option.values[1] then
 						seen[option.var] = true
@@ -254,12 +268,25 @@ function cases.new(game, bases, catalog, slot_ids)
 				end
 			end
 		end
-		if #inputs == 0 then
-			return {}
-		end
-		return each_base(function(base)
-			return line_placement(base.name, option_regions(base, inputs), entry.line)
-		end)
+		return inputs
+	end
+
+	local function gated_line_placements(entry)
+		local inputs = gate_inputs(entry.gates)
+		return #inputs == 0 and {}
+			or each_base(function(base)
+				return line_placement(base.name, option_regions(base, inputs), entry.line)
+			end)
+	end
+
+	--- Placements of a change with the options that its modifiers depend on.
+	local function gated_placements(gates, set, control)
+		local inputs = gate_inputs(gates)
+		return #inputs == 0 and {}
+			or each_base(function(base)
+				local option_set = option_regions(base, inputs)
+				return { set = with(option_set, set), control = with(option_set, control) }
+			end)
 	end
 
 	local function skill_line_placements(names, line)
@@ -323,7 +350,7 @@ function cases.new(game, bases, catalog, slot_ids)
 					each_base(function(base)
 						return line_placement(base.name, {}, line)
 					end),
-					gated_placements(entry),
+					gated_line_placements(entry),
 					skill_line_placements(skills, line),
 					extra_skill_placements(skills, line),
 					skill_line_placements(MECHANIC_SKILLS[game], line),
@@ -355,7 +382,7 @@ function cases.new(game, bases, catalog, slot_ids)
 			for index = 1, math.min(MAX_FITS, #gem.fits) do
 				-- Spread the attempts over the list.
 				local name = gem.fits[1 + math.floor((index - 1) * #gem.fits / MAX_FITS)] or gem.fits[index]
-				local skill = skill_set(name)
+				local skill = assert(skill_set(name), name)
 				on_fits[#on_fits + 1] = {
 					base = skill.base,
 					set = with(skill.set, { ["Main Skill"] = supported(skill.set["Main Skill"]) }),
@@ -423,8 +450,10 @@ function cases.new(game, bases, catalog, slot_ids)
 		local list = {}
 		for _, entry in ipairs(entries) do
 			local stages = { item_placements(entry) }
-			if kind == "uniques" and not entry.weapon then
-				stages[2] = mechanic_placements({ [entry.slot] = item_region(entry) }, {})
+			if kind == "uniques" then
+				local set = { [entry.slot] = item_region(entry) }
+				stages[2] = gated_placements(entry.gates, set, {})
+				stages[3] = entry.weapon and {} or mechanic_placements(set, {})
 			end
 			list[#list + 1] = { id = id(kind, entry.id), stages = stages }
 		end
@@ -448,6 +477,7 @@ function cases.new(game, bases, catalog, slot_ids)
 					each_base(function()
 						return { set = { Tree = entry.xml }, control = { Tree = entry.without } }
 					end),
+					gated_placements(entry.gates, { Tree = entry.xml }, { Tree = entry.without }),
 					mechanic_placements({ Tree = entry.xml }, { Tree = entry.without }),
 				},
 			}
@@ -479,25 +509,69 @@ function cases.new(game, bases, catalog, slot_ids)
 		return placements
 	end
 
+	--- Regions of a base with an option on, and with it off. They are `nil` when no input turns the
+	--- option of the base off.
+	local function toggle_option(base, option, value)
+		local set = option_regions(base, inputs_of(option, value))
+		if not base.regions[option.var] then
+			return set, {}
+		elseif value.off then
+			return { [option.var] = value.off }, {}
+		end
+		return nil, nil
+	end
+
+	--- Adds an option to builds with lines that depend on it.
 	local function option_line_placements(option, value)
-		local placements = {}
-		local count = 0
+		local lines = {}
 		for _, group in ipairs(GATE_GROUPS) do
 			for _, name in ipairs(option.gates[group]) do
-				for _, line in ipairs(lines_by_gate[group .. " " .. name] or {}) do
-					count = count + 1
-					if count > MAX_COMPANIONS then
-						return placements
-					end
-					local control = { Modifiers = base_build.escape(line) }
-					append(placements, each_base(function(base)
-						if base.regions[option.var] then
-							return nil
-						end
-						return { set = with(control, option_regions(base, inputs_of(option, value))), control = control }
-					end))
-				end
+				append(lines, lines_by_gate[group .. " " .. name] or {})
 			end
+		end
+		table.sort(lines, function(a, b)
+			if a.gate_count ~= b.gate_count then
+				return a.gate_count < b.gate_count
+			end
+			return a.line < b.line
+		end)
+		local placements = {}
+		for index = 1, math.min(MAX_COMPANIONS, #lines) do
+			local control = { Modifiers = base_build.escape(lines[index].line) }
+			append(placements, each_base(function(base)
+				local set = toggle_option(base, option, value)
+				return set and { set = with(control, set), control = control }
+			end))
+		end
+		return placements
+	end
+
+	--- Adds an option to builds with a skill of the option as an extra skill.
+	local function option_extra_skill_placements(option, value)
+		local placements = {}
+		for _, name in ipairs(option.skills) do
+			local group = extra_groups[skill_names[name] or name]
+			if group then
+				local control = { ["Extra Skills"] = group }
+				append(placements, each_base(function(base)
+					local set = toggle_option(base, option, value)
+					return set and { set = with(control, set), control = control }
+				end))
+			end
+		end
+		return placements
+	end
+
+	--- Adds a minion option to builds with a minion skill.
+	local function option_minion_placements(option, value)
+		local placements = {}
+		for _, name in ipairs(option.var:find("^minion") and MINION_SKILLS[game] or {}) do
+			local skill = skill_set(name)
+			placements[#placements + 1] = {
+				base = skill.base,
+				set = with(skill.set, option_regions(bases[skill.base], inputs_of(option, value))),
+				control = skill.set,
+			}
 		end
 		return placements
 	end
@@ -512,6 +586,8 @@ function cases.new(game, bases, catalog, slot_ids)
 						option_placements(option, value),
 						option_skill_placements(option, value),
 						option_line_placements(option, value),
+						option_extra_skill_placements(option, value),
+						option_minion_placements(option, value),
 					},
 				}
 			end

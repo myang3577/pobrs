@@ -21,6 +21,16 @@ local function list_of(value)
 	return type(value) == "table" and value or { value }
 end
 
+local function joined(a, b)
+	local result = {}
+	for _, list in ipairs({ a, b }) do
+		for _, value in ipairs(list) do
+			result[#result + 1] = value
+		end
+	end
+	return result
+end
+
 --- Returns `{ id, var, xml, off }` for every value of an option that is not its default. `off` is
 --- the input of a build that already has the value.
 local function values(option)
@@ -57,6 +67,7 @@ function options.all()
 					conditions = list_of(option.ifCond),
 					enemy_conditions = list_of(option.ifEnemyCond),
 					enemy_multipliers = list_of(option.ifEnemyMult),
+					mods = joined(list_of(option.ifMod), list_of(option.ifFlag)),
 					multipliers = list_of(option.ifMult),
 					stats = list_of(option.ifStat),
 				},

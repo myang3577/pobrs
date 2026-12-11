@@ -19,6 +19,7 @@
     `User-Agent` and polite rate limiting), including public build links from upstream
     `PathOfBuildingCommunity` GitHub issues and curated user links.
   - Existing upstream `spec/TestBuilds/` XML files.
+- **Effect matrix**: One change per case to a small base build. See [Effect Matrix](#effect-matrix).
 - **Synthetic build matrix**: Deterministic PoB XML builds generated from compiled PoE 1 and PoE 2
   data covering every ascendancy, skill archetype, defence layer, keystone, jewel type, and PoE 2
   mechanic (spirit, charms, weapon-set passive trees, meta gems).
@@ -64,6 +65,7 @@ Every `pob-parity verify` run emits:
 - Build pass rate (`passed_builds / total_builds`) per game (`poe1`, `poe2`).
 - Stat match rate (`matched_keys / total_golden_keys`) and key coverage rate.
 - Top mismatching stat keys across the corpus to guide the next engineering task.
+- Effect matrix case counts per game and kind, and the differences to the ledger.
 
 `verify` also fails when a section has no build, or when a golden file has no build.
 
@@ -73,7 +75,7 @@ Scores of the 91-build corpus in `pobrs-parity` at `0e2a0e1`. The match rate is
 the mean over the builds of a set. Run the following command to reproduce them:
 
 ```sh
-pob-parity verify --corpus <pobrs-parity> --data <dir>
+pob-parity verify --corpus <pobrs-parity> --data <dir> --ledger crates/pob-parity/ledger
 ```
 
 | Corpus               | Builds | Match rate                                            |
@@ -84,6 +86,80 @@ pob-parity verify --corpus <pobrs-parity> --data <dir>
 | `poe2` (real builds) |     20 | 100.0% (15,671 exact, 444 in tolerance, 0 mismatched) |
 
 No build has an unimplemented key.
+
+## Effect Matrix
+
+The corpus builds only check the modifiers, gems, and options that they use. The effect matrix
+covers the data of both games. A case is a base build with one change. Upstream and `pobrs`
+calculate the same build file, and every key must match.
+
+| Kind      | Change                                                                            |
+| --------- | --------------------------------------------------------------------------------- |
+| `mods`    | One modifier line of the current data that upstream parses, for each wording      |
+| `skills`  | Each active gem, skill part, and stat set as the main skill, and each support gem |
+| `uniques` | Each unique item in its slot                                                      |
+| `bases`   | Each item base in its slot, and each rune in each item type that it fits          |
+| `config`  | Each value of a configuration option that is not the default                      |
+| `tree`    | Each keystone, ascendancy node, and mastery effect                                |
+
+Two lines that differ only in their numbers have the same wording. The case ID is
+`<game>/<kind>/<name>`, for example `poe1/mods/#% increased maximum Life`.
+
+### Files
+
+`pobrs-parity/matrix/<game>/` has these files:
+
+- `builds/<base>.xml`: base builds. `pobrs` matches upstream on every key of a base. A case replaces
+  the text of a region: `<!--region Helmet-->...<!--end-->`.
+- `base-golden/<base>.json`: upstream output of each base.
+- `cases/<kind>.jsonl`: the base and the replaced regions of each case.
+- `golden/<kind>.jsonl.zst`: the upstream values of each case that differ from the base. A value that
+  upstream does not have is `null`. All other keys must equal the base.
+- `no-effect/<kind>.txt`: changes that change no upstream output on any base. They are not cases.
+
+`MainHand.<key>`, `OffHand.<key>`, and `Minion.<key>` are values of nested output tables. While the
+engine emits no key of a table, the ledger has one entry for it, such as `poe1/output/Minion`. The
+scorecard counts the cases that change only such keys as "not compared".
+
+### Capture
+
+```sh
+tools/parity/capture_matrix.sh <poe1|poe2> <pob_repo> <pobrs-parity>/matrix <jobs>
+```
+
+`tools/parity/matrix/` generates the cases from the upstream data. For each change it tries every
+base, and takes the one on which the most values change. If no base changes, it adds an option that
+the line depends on, then the skill that the line names, then the skills of other mechanics, and
+then puts the line on an item.
+
+Upstream keeps state between builds in one Lua process. Each case runs in a new process, which is a
+copy of a process that has loaded the data but no build. Thus no case can change another case.
+
+### Ledger
+
+`crates/pob-parity/ledger/` lists the IDs of the cases that fail, by game, kind, and topic. `verify`
+fails for a failing case that the ledger does not have, and for a ledger entry that passes.
+
+- **A fix PR may only remove entries.** It must not add a case that passed before.
+- Only these changes may add entries: a new capture, and the first PR that emits the keys of a
+  nested table. That PR removes the `output/<table>` entry.
+
+```sh
+# List the failing cases of a game by cause.
+pob-parity gaps --corpus <pobrs-parity> --data <dir> --game poe1
+# Show the change and the keys of one case.
+pob-parity diff --corpus <pobrs-parity> --data <dir> --build 'poe1/mods/#% increased maximum Life'
+# Write the ledger again after a fix.
+pob-parity write-ledger --corpus <pobrs-parity> --data <dir> --ledger crates/pob-parity/ledger
+```
+
+### Limits
+
+@@LIMITS@@
+
+### Scores
+
+@@SCORES@@
 
 ## Benchmark
 

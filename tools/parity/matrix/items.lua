@@ -1,4 +1,6 @@
 -- Uniques, item bases, and runes as items of a build.
+local mod_lines = require("matrix.mod_lines")
+
 local items = {}
 
 local function parse(raw, rarity)
@@ -17,6 +19,16 @@ local function slot_of(item)
 		return "Jewel 1"
 	end
 	return item:GetPrimarySlot()
+end
+
+local function gates_of(item)
+	local lines = {}
+	for _, field in ipairs({ "implicitModLines", "explicitModLines" }) do
+		for _, mod_line in ipairs(item[field]) do
+			lines[#lines + 1] = itemLib.applyRange(mod_line.line, 1)
+		end
+	end
+	return mod_lines.gates(lines)
 end
 
 local function describe(id, item)
@@ -65,6 +77,7 @@ function items.uniques()
 			if item.base then
 				local entry = describe(item.title, item)
 				entry.base_name = item.baseName
+				entry.gates = gates_of(item)
 				entry.index = group .. " " .. tostring(index)
 				list[#list + 1] = entry
 			end

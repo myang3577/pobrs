@@ -1,4 +1,6 @@
 -- Keystones, ascendancy nodes, and mastery effects as `Spec` elements of a build.
+local mod_lines = require("matrix.mod_lines")
+
 local passives = {}
 
 local function spec_xml(spec, nodes, mastery)
@@ -38,7 +40,7 @@ local function allocation(spec, node)
 	local ids = path_ids(node)
 	local without = spec_xml(spec, ids)
 	ids[#ids + 1] = node.id
-	return { xml = spec_xml(spec, ids), without = without, distance = #ids }
+	return { xml = spec_xml(spec, ids), without = without, distance = #ids, lines = node.sd }
 end
 
 local function class_ids(spec)
@@ -85,6 +87,7 @@ local function add_masteries(spec, best)
 					xml = spec_xml(spec, ids, string.format("{%d,%d}", node.id, effect.effect)),
 					without = without,
 					distance = #ids,
+					lines = effect.stats,
 				})
 			end
 		end
@@ -99,7 +102,7 @@ local function add_ascendancy(spec, best, ascendancy)
 	end
 end
 
---- Returns the passives in ID order: `{ id, xml, without }`.
+--- Returns the passives in ID order: `{ id, xml, without, gates }`.
 function passives.all()
 	local spec = build.spec
 	local best = {}
@@ -122,7 +125,12 @@ function passives.all()
 	end
 	local list = {}
 	for id, entry in pairs(best) do
-		list[#list + 1] = { id = id, xml = entry.xml, without = entry.without }
+		list[#list + 1] = {
+			id = id,
+			xml = entry.xml,
+			without = entry.without,
+			gates = mod_lines.gates(entry.lines or {}),
+		}
 	end
 	table.sort(list, function(a, b)
 		return a.id < b.id

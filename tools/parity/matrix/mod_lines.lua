@@ -106,8 +106,9 @@ local function add_names(names, single, list)
 end
 
 --- Collects the names that gate a modifier: conditions and multipliers of the player and the enemy,
---- and skills.
+--- skills, and the modifier itself.
 local function collect_gates(mod, gates)
+	gates.mods[mod.name] = true
 	for _, tag in ipairs(mod) do
 		local group
 		if tag.type == "Condition" or tag.type == "ActorCondition" then
@@ -125,13 +126,8 @@ local function collect_gates(mod, gates)
 		end
 	end
 	local value = mod.value
-	if type(value) == "table" then
-		if type(value.mod) == "table" then
-			collect_gates(value.mod, gates)
-		end
-		if mod.name == "GemProperty" and value.keyword then
-			gates.keywords[value.keyword] = true
-		end
+	if type(value) == "table" and type(value.mod) == "table" then
+		collect_gates(value.mod, gates)
 	end
 end
 
@@ -142,6 +138,29 @@ local function sorted(set)
 	end
 	table.sort(list)
 	return list
+end
+
+--- Returns the sorted names that gate the modifiers of some lines, by group.
+function mod_lines.gates(lines)
+	local gates = {
+		conditions = {},
+		enemy_conditions = {},
+		enemy_multipliers = {},
+		mods = {},
+		multipliers = {},
+		skills = {},
+		stats = {},
+	}
+	for _, line in ipairs(lines) do
+		local mods, extra = modLib.parseMod(line)
+		for _, mod in ipairs(not extra and mods or {}) do
+			collect_gates(mod, gates)
+		end
+	end
+	for group, names in pairs(gates) do
+		gates[group] = sorted(names)
+	end
+	return gates
 end
 
 --- Returns the lines in wording order: `{ wording, line, gates }`. A gate group is a sorted list.
@@ -159,22 +178,8 @@ function mod_lines.all()
 	end
 	local list = {}
 	for _, wording in ipairs(sorted(by_wording)) do
-		local gates = {
-			conditions = {},
-			enemy_conditions = {},
-			enemy_multipliers = {},
-			keywords = {},
-			multipliers = {},
-			skills = {},
-			stats = {},
-		}
-		for _, mod in ipairs((modLib.parseMod(by_wording[wording]))) do
-			collect_gates(mod, gates)
-		end
-		for group, names in pairs(gates) do
-			gates[group] = sorted(names)
-		end
-		list[#list + 1] = { wording = wording, line = by_wording[wording], gates = gates }
+		local line = by_wording[wording]
+		list[#list + 1] = { wording = wording, line = line, gates = mod_lines.gates({ line }) }
 	end
 	return list
 end
