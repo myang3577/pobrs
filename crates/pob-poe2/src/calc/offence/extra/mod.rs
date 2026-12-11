@@ -27,7 +27,7 @@ pub(super) use speed_conversions::{
     apply_cast_speed_to_projectile_speed, apply_projectile_speed_to_bow_damage,
 };
 pub(super) use warcry::{
-    ExertedAttacks, apply_corrupted_cry_mods, exerted_attacks, warcry_cast_time,
+    ExertedAttacks, apply_corrupted_cry_mods, exerted_attacks, shows_max_hit, warcry_cast_time,
 };
 pub(in crate::calc) use warcry::{Warcries, warcries};
 pub(super) use weapon::shield_weapon;

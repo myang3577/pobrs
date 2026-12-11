@@ -312,3 +312,25 @@ fn stationary_seconds_input_enables_while_stationary_modifiers() -> Result<(), S
     assert!((strength(legacy)? - base - 7.0).abs() < 1e-9);
     Ok(())
 }
+
+#[test]
+fn the_max_hit_warcry_mode_shows_the_hit_instead_of_the_damage_per_second() -> Result<(), String> {
+    let skills = json!([fire_spell("TestSpell", 100.0, 100.0)]);
+    let eval = |mode: &str| {
+        let config = format!(
+            r#"<Input name="warcryMode" string="{mode}"/>
+            <Input name="buffAdrenaline" boolean="true"/>"#
+        );
+        let group = gem_slot("TestSpell", false);
+        eval_build(&skills, &json!([]), "", &group, &config)
+    };
+    let average = eval("AVERAGE")?;
+    assert!(num(&average, "CombinedDPS")? >= num(&average, "TotalDPS")?);
+    let max_hit = eval("MAX")?;
+    assert!(num(&max_hit, "TotalDPS")? > num(&max_hit, "AverageDamage")?);
+    assert_eq!(
+        num(&max_hit, "CombinedDPS")?,
+        num(&max_hit, "AverageDamage")?
+    );
+    Ok(())
+}
