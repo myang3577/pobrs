@@ -92,8 +92,9 @@ compiled game data (`src-tauri/resources/data/`), and never merge a pull request
    `crates/pob-poe1/src/mod_parser/skills.txt`.
 3. Add domain-named regression tests (`offence/`, `defence/`, `skills/`, `jewels/`, `mod_parser/`)
    covering each changed rule.
-4. Parity only verifies mechanics that a corpus build or an effect matrix case uses. For each changed
-   mechanic that neither covers, port the upstream `spec/System/` tests and add a build to `pobrs-parity`.
+4. Parity only verifies mechanics that a corpus build, an effect matrix case, or a variation uses.
+   For each changed mechanic that none of them covers, port the upstream `spec/System/` tests and
+   add a build to `pobrs-parity`.
 
 ### 5. Refresh golden snapshots and verify parity
 
@@ -102,8 +103,10 @@ compiled game data (`src-tauri/resources/data/`), and never merge a pull request
    - **Important for PoE 2**: capture each build in an isolated LuaJIT process (one XML per
      `capture.sh` call, e.g. parallelized with `xargs -0 -I {} -P 6`) to avoid upstream cross-build
      state leaks documented in `docs/parity.md`.
-   - Capture the effect matrix of both games again with `tools/parity/capture_matrix.sh`. Then write
-     the ledger with `pob-parity write-ledger`. See `docs/parity.md`.
+   - Capture the effect matrix of both games again with `tools/parity/capture_matrix.sh`. Then
+     capture the variations of both games again with `tools/parity/capture_variations.sh`: it reads
+     the new matrix, generates the `granted` and `disabled` cases again, and captures all cases.
+     Then write the ledger with `pob-parity write-ledger`. See `docs/parity.md`.
 2. Run full parity verification against the refreshed data and goldens (passing the worktree path
    to `--corpus`):
 
@@ -136,7 +139,7 @@ compiled game data (`src-tauri/resources/data/`), and never merge a pull request
    ```
 
 2. Optionally refresh LuaJIT vs `pobrs` benchmarks with `tools/bench/compare_luajit.sh` and update
-   `docs/parity.md` and `README.md` if numbers changed meaningfully.
+   `docs/benchmark.md` and `README.md` if numbers changed meaningfully.
 3. Confirm `src-tauri/resources/data/` is untracked (ignored by `.gitignore`), commit cleanly on
    the worktree branch, and open a ready GitHub PR summarizing the upstream commit range, ported
    changes, parity scorecard, and checks run.

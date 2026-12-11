@@ -1,6 +1,6 @@
 //! Ledger file of a case.
 
-use super::case::MatrixCase;
+use super::case::{MatrixCase, VARIATIONS};
 
 /// Topic of the modifier lines that contain one of the words. The first match wins.
 const MOD_TOPICS: [(&str, &[&str]); 24] = [
@@ -170,18 +170,21 @@ fn option_topic(name: &str) -> &'static str {
 /// Returns the first replaced item slot.
 fn slot_topic(case: &MatrixCase) -> String {
     let slot = case
-        .set
-        .iter()
+        .regions()
         .find(|(_, text)| text.contains("<Item "))
         .map_or(OTHER, |(region, _)| region);
     let name = slot.trim_end_matches(|c: char| c.is_ascii_digit() || c == ' ');
     name.to_lowercase().replace(' ', "-")
 }
 
-/// Returns the path of the ledger file of a case, without extension: `<game>/<kind>/<topic>`.
+/// Returns the path of the ledger file of a case, without extension: `<game>/<kind>/<topic>`, or
+/// `<game>/variations/<kind>`.
 pub(super) fn ledger_file(case: &MatrixCase) -> String {
     let game = case.id.split('/').next().unwrap_or_default();
     let kind = case.kind();
+    if kind.starts_with(VARIATIONS) {
+        return format!("{game}/{kind}");
+    }
     let name = case.name();
     let first = name.split('/').next().unwrap_or_default();
     let topic = match kind {
@@ -197,16 +200,18 @@ pub(super) fn ledger_file(case: &MatrixCase) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::matrix::case::Change;
 
     fn case(id: &str, base: &str, set: &[(&str, &str)]) -> MatrixCase {
         MatrixCase {
             id: id.to_owned(),
             base: base.to_owned(),
             line: None,
-            set: set
-                .iter()
-                .map(|(k, v)| ((*k).to_owned(), (*v).to_owned()))
-                .collect(),
+            change: Change::Regions(
+                set.iter()
+                    .map(|(k, v)| ((*k).to_owned(), (*v).to_owned()))
+                    .collect(),
+            ),
             output: std::collections::BTreeMap::new(),
         }
     }
@@ -249,6 +254,10 @@ mod tests {
                     &[("Ring 1", "<Item id=\"8\"></Item>")],
                 ),
                 "poe1/uniques/ring",
+            ),
+            (
+                case("poe2/variations/skills/wS-S5R5EYZfC/swap", "x", &[]),
+                "poe2/variations/skills",
             ),
         ];
         for (case, file) in topics {
