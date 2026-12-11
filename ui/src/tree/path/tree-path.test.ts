@@ -173,8 +173,10 @@ describe("weapon-set pathing", () => {
     expect(setPath(3, [1, 2], { mode: 0, set1: [2] })).toStrictEqual([2, 3]);
   });
 
-  it("allows main-only nodes directly on main and set branches beyond them", () => {
+  it("ends a set path at a main-only node on main but does not cross it", () => {
     expect(setPath(5, [1], { mode: 1 })).toStrictEqual([5]);
-    expect(setPath(6, [1], { mode: 1 })).toStrictEqual([5, 6]);
+    expect(setPath(6, [1], { mode: 1 })).toBeUndefined();
+    expect(setPath(6, [1], { mode: 0 })).toStrictEqual([5, 6]);
+    expect(setPath(6, [1, 5], { mode: 1 })).toStrictEqual([6]);
   });
 });
