@@ -20,6 +20,7 @@ mod copies;
 mod flags;
 pub(in crate::calc) mod minions;
 pub(super) mod player;
+pub(super) mod transfers;
 mod weapons;
 
 pub(in crate::calc) use active_list::group_active_skills;

@@ -36,6 +36,8 @@ pub(super) struct SlotItem {
     pub(super) item_type: String,
     pub(super) defences: Option<ItemDefences>,
     pub(super) weapon: Option<WeaponData>,
+    /// The weapon as the off hand weapon, if its attacks use it in both hands.
+    pub(super) off_weapon: Option<WeaponData>,
     pub(super) abyssal_sockets: u32,
     pub(super) req: [f64; 3],
 }
@@ -117,6 +119,9 @@ const LOCAL_DEFENCE_NAMES: [&str; 8] = [
 fn is_local_defence(m: &Mod, is_shield: bool) -> bool {
     let plain = m.tags.is_empty() && m.keyword_flags.is_empty() && m.flags.is_empty();
     let kind = matches!(m.mod_type, ModType::Base | ModType::Inc);
+    if m.name == "ArmourData" {
+        return true;
+    }
     plain
         && kind
         && (LOCAL_DEFENCE_NAMES.contains(&m.name.as_str())
@@ -233,6 +238,7 @@ fn armour_defences(
             quality,
         )
     };
+    let removed = |key: &str| weapon::data_entries(mods, "ArmourData").any(|(name, _)| name == key);
     let block_base = stats.block_chance + sum(mods, &["BlockChance"], ModType::Base);
     let block_inc = sum(mods, &["BlockChance"], ModType::Inc);
     ItemDefences {
@@ -252,7 +258,7 @@ fn armour_defences(
             &["Evasion", "ArmourAndEvasion", "EvasionAndEnergyShield"],
             &["Evasion", "ArmourAndEvasion", "EvasionAndEnergyShield"],
         ),
-        energy_shield: if has_no_energy_shield(item) {
+        energy_shield: if has_no_energy_shield(item) || removed("EnergyShield") {
             0.0
         } else {
             spec(
@@ -272,7 +278,7 @@ fn armour_defences(
             &["Ward"],
             &["Ward"],
         ),
-        block: if is_shield {
+        block: if is_shield && !removed("BlockChance") {
             (block_base * (1.0 + block_inc / 100.0)).floor()
         } else {
             0.0
@@ -355,11 +361,14 @@ pub(super) fn process_parsed(
         .as_deref()
         .and_then(|name| data.base_by_name(name));
     let source = format!("Item:{raw_id}:{}", parsed.name);
-    let mods = slot_mods::keep_slot_number(
-        slot,
-        base_def.is_some_and(|def| def.weapon.is_some()),
-        slot_mods::fill_slot(slot, item_mods_for(&parsed, &source)),
-    );
+    let mods_in = |slot: &str| {
+        slot_mods::keep_slot_number(
+            slot,
+            base_def.is_some_and(|def| def.weapon.is_some()),
+            slot_mods::fill_slot(slot, item_mods_for(&parsed, &source)),
+        )
+    };
+    let mods = mods_in(slot);
     let (local_req, mods): (Vec<_>, Vec<_>) = mods.into_iter().partition(is_local_req);
     let req = item_requirements(&parsed, &local_req);
     let abyssal_sockets = sum(&mods, &["AbyssalSocketCount"], ModType::Base).max(0.0) as u32;
@@ -370,6 +379,7 @@ pub(super) fn process_parsed(
         item_type: item_type.clone(),
         defences: None,
         weapon: None,
+        off_weapon: None,
         abyssal_sockets,
         req,
     };
@@ -390,6 +400,11 @@ pub(super) fn process_parsed(
         let (local, global): (Vec<_>, Vec<_>) = mods.into_iter().partition(weapon::is_local);
         let quality = f64::from(parsed.quality.unwrap_or(0));
         slot_item.weapon = Some(weapon::build(&item_type, stats, quality, &local));
+        if slot == "Weapon 1" && weapon::counts_as_dual_wielding(&local) {
+            let mut off = mods_in("Weapon 2");
+            off.retain(weapon::is_local);
+            slot_item.off_weapon = Some(weapon::build(&item_type, stats, quality, &off));
+        }
         slot_mods::hand_conditions(slot, global)
     } else {
         mods

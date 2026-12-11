@@ -7,5 +7,3 @@ poe1/uniques/Heretic's Veil
 poe1/uniques/Honourhome
 poe1/uniques/Scold's Bridle
 poe1/uniques/The Bringer of Rain
-poe1/uniques/Wilma's Requital
-poe1/uniques/Wreath of Phrecia

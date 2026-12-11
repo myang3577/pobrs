@@ -166,7 +166,7 @@ fn calculate_enabled_skill(
             env, used, &db, &cfg, out,
         ));
     }
-    mods.extend(skill_misc::wand_damage(env, skill, &db, &cfg));
+    mods.extend(skill::transfers::mods(env, skill, &db, &cfg, out));
     db.add_list(&mods);
     let mirage = if usage.mirage {
         None

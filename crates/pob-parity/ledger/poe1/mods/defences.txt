@@ -1,4 +1,2 @@
 poe1/mods/Can't use Chest armour
-poe1/mods/Has no Energy Shield
-poe1/mods/Increases and Reductions to your Evasion Rating also apply to your Spell Damage
 poe1/mods/Skills Cost Energy Shield instead of Mana or Life

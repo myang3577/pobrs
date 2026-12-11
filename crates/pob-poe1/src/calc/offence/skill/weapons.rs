@@ -30,8 +30,7 @@ impl MainSkill<'_> {
 
     /// The wielded off hand weapon, if it is a real weapon (not a shield).
     fn off_hand_weapon<'e>(env: &'e Env<'_>) -> Option<&'e WeaponData> {
-        env.item("Weapon 2")
-            .and_then(|item| item.weapon.as_ref())
+        env.off_hand_weapon()
             .filter(|weapon| weapon::type_info(&weapon.item_type).is_some())
     }
 

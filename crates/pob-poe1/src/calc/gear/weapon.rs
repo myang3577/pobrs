@@ -33,6 +33,19 @@ pub(in crate::calc) struct WeaponData {
     pub(in crate::calc) counts_as_all_1h: bool,
 }
 
+impl WeaponData {
+    /// Applies an entry of the `WeaponData` list.
+    fn apply_data(&mut self, key: &str, value: Option<f64>) {
+        match key {
+            "PhysicalMin" => self.damage[0].0 = value.unwrap_or(0.0),
+            "PhysicalMax" => self.damage[0].1 = value.unwrap_or(0.0),
+            "CritChance" => self.crit_chance = value.unwrap_or(0.0),
+            "countsAsAll1H" => self.counts_as_all_1h = true,
+            _ => {}
+        }
+    }
+}
+
 /// Weapon types that `countsAsAll1H` weapons count as.
 pub(in crate::calc) const ONE_HANDED_MELEE: [&str; 5] = [
     "Claw",
@@ -85,13 +98,23 @@ fn local(mods: &[Mod], name: &str, mod_type: ModType, flags: ModFlags) -> f64 {
         .sum()
 }
 
-/// Returns true for the modifier that makes a weapon count as every one-handed melee type.
-fn counts_as_all_1h(m: &Mod) -> bool {
-    let key = match &m.value {
-        ModValue::ListEntry(entry) if m.name == "WeaponData" => entry.get("key"),
+/// The key and the value of each `name` list modifier, such as `WeaponData`.
+pub(in crate::calc) fn data_entries<'m>(
+    mods: &'m [Mod],
+    name: &'m str,
+) -> impl Iterator<Item = (&'m str, Option<&'m ModValue>)> {
+    mods.iter().filter_map(move |m| match &m.value {
+        ModValue::ListEntry(entry) if m.name == name => match entry.get("key") {
+            Some(ModValue::Text(key)) => Some((key.as_str(), entry.get("value"))),
+            _ => None,
+        },
         _ => None,
-    };
-    matches!(key, Some(ModValue::Text(key)) if key == "countsAsAll1H")
+    })
+}
+
+/// Whether the attacks of a weapon use it in both hands.
+pub(in crate::calc) fn counts_as_dual_wielding(mods: &[Mod]) -> bool {
+    data_entries(mods, "WeaponData").any(|(key, _)| key == "countsAsDualWielding")
 }
 
 /// Returns true for modifiers that only change the weapon itself.
@@ -112,7 +135,7 @@ pub(in crate::calc) fn is_local(m: &Mod) -> bool {
     }
     match (m.name.as_str(), m.mod_type) {
         ("LocalElementalDamage" | "WeaponData", _)
-        | ("AlternateQualityWeapon", ModType::Base)
+        | ("AlternateQualityWeapon" | "WeaponRange" | "WeaponRangeMetre", ModType::Base)
         | (
             "AlternateQualityLocalAttackSpeedPer8Quality"
             | "AlternateQualityLocalCritChancePer4Quality",
@@ -191,13 +214,20 @@ pub(in crate::calc) fn build(
     let crit_inc = local(mods, "CritChance", ModType::Inc, ModFlags::NONE)
         + alternate_quality("AlternateQualityLocalCritChancePer4Quality", 4.0);
     let crit_chance = (crit_base * (1.0 + crit_inc / 100.0) * 100.0).round() / 100.0;
-    WeaponData {
+    let range = base.range
+        + local(mods, "WeaponRange", ModType::Base, ModFlags::NONE)
+        + 10.0 * local(mods, "WeaponRangeMetre", ModType::Base, ModFlags::NONE);
+    let mut weapon = WeaponData {
         item_type: item_type.to_owned(),
         damage,
         attack_rate,
         attack_speed_inc: speed_inc,
         crit_chance,
-        range: Some(base.range),
-        counts_as_all_1h: mods.iter().any(counts_as_all_1h),
+        range: Some(range),
+        counts_as_all_1h: false,
+    };
+    for (key, value) in data_entries(mods, "WeaponData") {
+        weapon.apply_data(key, value.and_then(ModValue::as_number));
     }
+    weapon
 }

@@ -17,10 +17,8 @@ pub(super) mod full_dps;
 pub(super) mod mirage;
 mod pacts;
 mod self_hit;
-mod wand_damage;
 
 pub(super) use pacts::apply_pacts;
-pub(super) use wand_damage::wand_damage;
 
 pub(super) fn enabled_skills<'a, 'e>(
     env: &'e Env<'a>,

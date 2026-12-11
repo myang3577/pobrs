@@ -208,6 +208,7 @@ fn set_weapon_conditions(db: &mut ModDB<'_>, items: &MinionItems) {
             item_type: items.weapon.item_type.clone(),
             defences: None,
             weapon: Some(items.weapon.clone()),
+            off_weapon: None,
             abyssal_sockets: 0,
             req: [0.0; 3],
         });

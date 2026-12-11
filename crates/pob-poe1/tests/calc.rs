@@ -61,6 +61,7 @@ mod calc {
         mod skill_stats;
         mod totems;
         mod warcries;
+        mod weapon_rules;
         mod weapons;
     }
     mod skills {

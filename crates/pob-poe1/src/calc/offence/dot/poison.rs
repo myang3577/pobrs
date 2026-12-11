@@ -130,6 +130,38 @@ fn poisons_per_hit(db: &dyn ModStore, cfg: &EvalConfig) -> f64 {
     1.0 + chance.min(1.0) + db.sum(ModType::Base, &["AdditionalPoisonStacks"], cfg)
 }
 
+/// Chances in percent of a hit to poison.
+struct PoisonChance {
+    on_hit: f64,
+    on_crit: f64,
+    /// Share of the poisons that damage other than chaos inflicts, on hit and on critical strike.
+    non_chaos: (f64, f64),
+}
+
+impl PoisonChance {
+    /// Chaos damage has its own chance to poison. The outputs then show the total chances.
+    fn new(chances: Chances, out: &mut Poe1CalcOutput) -> Self {
+        let own = (chances.poison_hit, chances.poison_crit);
+        let chaos = chances.chaos_poison;
+        if chaos <= 0.0 || out.stat("ChaosHitAverage") <= 0.0 {
+            return Self {
+                on_hit: own.0,
+                on_crit: own.1,
+                non_chaos: (1.0, 1.0),
+            };
+        }
+        let total = |chance: f64| (chance + chaos).min(100.0);
+        let (on_hit, on_crit) = (total(own.0), total(own.1));
+        out.set("PoisonChanceOnHit", on_hit);
+        out.set("PoisonChanceOnCrit", on_crit);
+        Self {
+            on_hit,
+            on_crit,
+            non_chaos: (own.0 / on_hit, own.1 / on_crit),
+        }
+    }
+}
+
 pub(in crate::calc::offence) fn calc_poison(
     env: &Env<'_>,
     (db, cfg): (&dyn ModStore, &mut EvalConfig),
@@ -151,14 +183,8 @@ pub(in crate::calc::offence) fn calc_poison(
     let duration = poison_duration(env, db, cfg, &dot_cfg_for(cfg, keywords, true), rate_mod);
     out.set("PoisonDuration", duration);
 
-    let chaos_has_dmg = out.stat("ChaosHitAverage") > 0.0;
-    let extra_c = if chaos_has_dmg {
-        chances.chaos_poison
-    } else {
-        0.0
-    };
-    let on_hit = (chances.poison_hit + extra_c).min(100.0);
-    let on_crit = (chances.poison_crit + extra_c).min(100.0);
+    let chance = PoisonChance::new(chances, out);
+    let (on_hit, on_crit) = (chance.on_hit, chance.on_crit);
     let cc = state.crit_chance / 100.0;
     let poison_prob = (on_hit * (1.0 - cc) + on_crit * cc) / 100.0;
     let additional = poisons_per_hit(db, cfg);
@@ -179,18 +205,7 @@ pub(in crate::calc::offence) fn calc_poison(
     let hit_dot_cfg = dot_cfg_for(cfg, keywords, false);
     let crit_dot_cfg = dot_cfg_for(cfg, keywords, true);
     let never_crit = db.flag(&["AilmentsAreNeverFromCrit"], cfg);
-
-    let hit_mult = if chaos_has_dmg && chances.chaos_poison > 0.0 && on_hit > 0.0 {
-        chances.poison_hit / on_hit
-    } else {
-        1.0
-    };
-    let crit_mult = if chaos_has_dmg && chances.chaos_poison > 0.0 && on_crit > 0.0 {
-        chances.poison_crit / on_crit
-    } else {
-        1.0
-    };
-
+    let (hit_mult, crit_mult) = chance.non_chaos;
     let (hit_avg, hit_multi) = poison_side_avg(db, &hit_dot_cfg, cfg, state, hit_mult, true, None);
     let (crit_avg, crit_multi) = poison_side_avg(
         db,

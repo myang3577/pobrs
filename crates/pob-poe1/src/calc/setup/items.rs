@@ -440,6 +440,7 @@ mod tests {
             item_type: item_type.to_owned(),
             defences: None,
             weapon: None,
+            off_weapon: None,
             abyssal_sockets: 0,
             req: [0.0; 3],
         }

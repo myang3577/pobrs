@@ -36,6 +36,7 @@ use super::config::Config;
 use super::constants;
 use super::enemy::{self, Enemy};
 use super::error::CalcError;
+use super::gear::weapon::WeaponData;
 use super::gear::{self, SlotItem};
 use crate::item::ItemBases;
 use crate::item::ParsedItem;
@@ -92,6 +93,14 @@ impl Env<'_> {
     /// Returns the item in a slot.
     pub(super) fn item(&self, slot: &str) -> Option<&SlotItem> {
         self.gear.iter().find(|item| item.slot == slot)
+    }
+
+    /// The weapon in the off hand, or the main hand weapon that counts as dual wielding.
+    pub(super) fn off_hand_weapon(&self) -> Option<&WeaponData> {
+        let both_hands = self
+            .item("Weapon 1")
+            .and_then(|item| item.off_weapon.as_ref());
+        both_hands.or_else(|| self.item("Weapon 2")?.weapon.as_ref())
     }
 
     /// Returns a two-layer player modifier view for the Full DPS (`CALCULATOR`) pass.

@@ -6,12 +6,10 @@ poe1/mods/+# metres to Melee Strike Range if you have Killed Recently
 poe1/mods/+# metres to Melee Strike Range while at least # Enemies within # metres
 poe1/mods/+# metres to Melee Strike Range with Swords
 poe1/mods/Attacks with this weapon inflict Hallowing Flame on Hit
-poe1/mods/Battlemage
 poe1/mods/Can't use Amulets
 poe1/mods/Can't use Belts
 poe1/mods/Can't use Helmets
 poe1/mods/Can't use other Rings
-poe1/mods/Counts as Dual Wielding
 poe1/mods/Duelist: +# to Melee Strike Range
 poe1/mods/Excommunicate Enemies on Melee Hit for # seconds
 poe1/mods/Gain Maddening Presence for # seconds when you Kill a Rare or Unique Enemy

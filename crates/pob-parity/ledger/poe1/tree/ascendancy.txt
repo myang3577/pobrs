@@ -8,7 +8,6 @@ poe1/tree/ascendancy/Guardian/Radiant Faith
 poe1/tree/ascendancy/Guardian/Unwavering Crusade
 poe1/tree/ascendancy/Guardian/Unwavering Faith
 poe1/tree/ascendancy/Inquisitor/Instruments of Justice
-poe1/tree/ascendancy/Inquisitor/Instruments of Virtue
 poe1/tree/ascendancy/Inquisitor/Instruments of Zeal
 poe1/tree/ascendancy/Juggernaut/Undeniable
 poe1/tree/ascendancy/KingInTheMists/Beetle's Price
