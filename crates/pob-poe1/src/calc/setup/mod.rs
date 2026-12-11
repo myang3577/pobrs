@@ -461,7 +461,7 @@ pub(super) fn build_env<'a>(
     db.state = std::mem::take(&mut cached_db.state);
     db.add_db(&cached_db);
     let options = gear::item_bases(data);
-    let mut item_entries = usable_items(doc, spec, tree, data, &options, &config);
+    let (mut item_entries, disabled) = usable_items(doc, spec, tree, data, &options, &config);
     let node_index = OnceCell::new();
     let granted = cluster::granted_nodes(
         &node_index,
@@ -494,7 +494,7 @@ pub(super) fn build_env<'a>(
     let keystones = keystones::merge(&mut db, tree, data, allocated);
     let enemy_level = enemy::level(&config, level, constants);
     add_infinite_warcry_power(&mut db);
-    let flask_recoveries = flasks::apply(&mut db, doc, data, &options, mode);
+    let flask_recoveries = flasks::apply(&mut db, doc, data, &options, &disabled, mode);
     let enemy = set_up_enemy(
         (&mut db, &mut enemy_db),
         &mut config,

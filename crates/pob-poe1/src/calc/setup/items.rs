@@ -1,7 +1,7 @@
 //! Usable equipped items, item metadata, Kalandra's Touch reflection, and Split Personality
 //! distance scaling.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 
 use pob_core::build_xml::{BuildDocument, TreeSpec};
 use pob_core::mod_db::{ItemInfo, Mod, ModDB, ModList, ModStore, ModTag, ModValue};
@@ -14,8 +14,11 @@ use crate::calc::config::Config;
 use crate::calc::gear::{self, SlotItem};
 use crate::item::{ItemBases, ItemInfluence, ItemRarity, ParsedItem};
 
+/// Items with their modifiers.
+type ItemEntries = Vec<(SlotItem, ParsedItem, Vec<Mod>)>;
+
 /// Equipped items that the build can use: `Ring 3` only when the tree grants it, and abyssal
-/// jewels only in existing sockets.
+/// jewels only in existing sockets. Also returns the slots that an item or a passive disables.
 pub(super) fn usable_items(
     doc: &BuildDocument,
     spec: &TreeSpec,
@@ -23,7 +26,7 @@ pub(super) fn usable_items(
     data: &GameDataBundle,
     options: &ItemBases,
     config: &Config,
-) -> Vec<(SlotItem, ParsedItem, Vec<Mod>)> {
+) -> (ItemEntries, BTreeSet<String>) {
     let allow_ring3 = tree_allows_third_ring(tree, spec);
     let mut entries: Vec<_> =
         gear::equipped_parsed(doc, spec, options, config.flag("ignoreJewelLimits"))
@@ -31,11 +34,15 @@ pub(super) fn usable_items(
             .filter(|(slot, _, _)| allow_ring3 || slot != "Ring 3")
             .map(|(slot, raw_id, parsed)| gear::process_parsed(&slot, raw_id, parsed, data))
             .collect();
-    if !config.flag("ignoreItemDisablers") {
-        let disabled = gear::disabled_slots(&entries, &disabling_mods(tree, spec));
-        entries.retain(|(item, _, _)| !disabled.contains(&item.slot));
-    }
-    gear::filter_abyssal(entries)
+    let disabled = if config.flag("ignoreItemDisablers") {
+        BTreeSet::new()
+    } else {
+        gear::disabled_slots(&entries, &disabling_mods(tree, spec), |slot| {
+            gear::flask_type(doc, slot, options)
+        })
+    };
+    entries.retain(|(item, _, _)| !disabled.contains(&item.slot));
+    (gear::filter_abyssal(entries), disabled)
 }
 
 /// The modifiers of the allocated passives that disable items.

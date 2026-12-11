@@ -6,8 +6,9 @@ use pob_core::mod_db::{Mod, ModValue};
 
 use super::SlotItem;
 
-/// The slot that a modifier disables. The item in it can have a type that the modifier ignores.
-fn disabled_slot<'m>(m: &'m Mod, items: &[(&str, &str)]) -> Option<&'m str> {
+/// The slot that a modifier disables. `item_type` gives the type of the item in a slot. The
+/// modifier can ignore a type.
+fn disabled_slot(m: &Mod, item_type: impl Fn(&str) -> Option<String>) -> Option<&str> {
     let ModValue::ListEntry(fields) = &m.value else {
         return None;
     };
@@ -16,21 +17,23 @@ fn disabled_slot<'m>(m: &'m Mod, items: &[(&str, &str)]) -> Option<&'m str> {
         _ => None,
     };
     let slot = text("slotName").filter(|_| m.name == "CanNotUseItem")?;
-    let item = items.iter().find(|(name, _)| *name == slot);
-    let ignored = item.is_some_and(|(_, kind)| text("excludeItemType") == Some(kind));
+    let ignored =
+        text("excludeItemType").is_some_and(|kind| item_type(slot).as_deref() == Some(kind));
     (!ignored).then_some(slot)
 }
 
 /// Slots of the items that count as not worn. `node_mods` are modifiers of passives. A disabled
-/// item does not disable other items.
+/// item does not disable other items. `flask_type` gives the type of the item in a flask slot.
 pub(in crate::calc) fn disabled_slots<T>(
     items: &[(SlotItem, T, Vec<Mod>)],
     node_mods: &[Mod],
+    flask_type: impl Fn(&str) -> Option<String>,
 ) -> BTreeSet<String> {
-    let types: Vec<(&str, &str)> = items
-        .iter()
-        .map(|(item, _, _)| (item.slot.as_str(), item.item_type.as_str()))
-        .collect();
+    let item_type = |slot: &str| {
+        let item = items.iter().find(|(item, _, _)| item.slot == slot);
+        item.map(|(item, _, _)| item.item_type.clone())
+            .or_else(|| flask_type(slot))
+    };
     let of_nodes = node_mods
         .iter()
         .map(|m| (m.source.as_deref().unwrap_or_default(), m));
@@ -39,7 +42,7 @@ pub(in crate::calc) fn disabled_slots<T>(
         .flat_map(|(item, _, mods)| mods.iter().map(|m| (item.slot.as_str(), m)));
     let pairs = of_nodes
         .chain(of_items)
-        .filter_map(|(source, m)| Some((source, disabled_slot(m, &types)?)));
+        .filter_map(|(source, m)| Some((source, disabled_slot(m, item_type)?)));
     disable(pairs)
 }
 

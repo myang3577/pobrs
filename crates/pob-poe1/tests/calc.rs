@@ -16,6 +16,7 @@ mod calc {
         mod auras;
         mod curses;
         mod debuffs;
+        mod flasks;
         mod named_buffs;
         mod reservation;
         mod self_buffs;

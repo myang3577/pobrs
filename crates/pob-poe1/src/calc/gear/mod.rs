@@ -13,7 +13,7 @@ use pob_core::mod_db::{Mod, ModDB, ModTag, ModType, ModValue};
 use pob_data_gen::game_data::{ArmourStats, BaseItemDef, GameDataBundle};
 
 pub(super) use self::disabled::disabled_slots;
-pub(super) use self::equipped::{equipped_parsed, flasks, socketed_jewels, wielded};
+pub(super) use self::equipped::{equipped_parsed, flask_type, flasks, socketed_jewels, wielded};
 pub(super) use self::sockets::{holds_gem, letter as socket_letter};
 use self::weapon::WeaponData;
 use super::buffs::same_mod_params;
