@@ -5,7 +5,7 @@ use std::collections::{HashMap, HashSet, VecDeque};
 use pob_core::build_xml::TreeSpec;
 use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeNode};
 
-use super::{class_start_node, push_unique};
+use super::{class_start_node, push_unique, spec_class};
 use crate::evaluate::{active_spec, allocation_counts};
 use crate::state::edit::{active_spec_mut, not_found};
 use crate::state::passive::{apply_nodes_allocation, forget_node_choices};
@@ -68,7 +68,7 @@ fn is_path_node(node: &TreeNode) -> bool {
 
 /// Allocated main tree nodes that link to the start of the class of `spec`.
 fn linked_nodes(tree: &PassiveTreeData, spec: &TreeSpec) -> HashSet<u32> {
-    let Some(start) = class_start_node(tree, spec.class_id) else {
+    let Some(start) = class_start_node(tree, spec) else {
         return HashSet::new();
     };
     let allocated: Vec<u32> = spec
@@ -233,12 +233,13 @@ impl AppState {
         };
         let unused = allocation_counts(doc, Some(tree), None).points == 0;
         let linked = linked_nodes(tree, spec);
+        let selected = spec_class(tree, spec).map(|class| class.id);
         Ok(tree
             .classes
             .iter()
             .filter(|class| {
                 unused
-                    || Some(class.id) == spec.class_id
+                    || Some(class.id) == selected
                     || class.start_node.is_some_and(|start| {
                         tree.neighbors(start).iter().any(|id| linked.contains(id))
                     })

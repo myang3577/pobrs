@@ -1,5 +1,7 @@
 //! Start-node migration and pruning when the character class or ascendancy changes.
 
+#[cfg(test)]
+mod class_ids_tests;
 mod select;
 #[cfg(test)]
 mod select_tests;
@@ -8,8 +10,9 @@ pub(super) mod tests;
 
 pub use select::ClassChange;
 
+use pob_core::Game;
 use pob_core::build_xml::{BuildDocument, TreeSpec};
-use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeNode};
+use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeClass, TreeNode};
 use pob_poe1::calc::ClusterSubgraphs;
 
 use super::cluster::neighbors_with_clusters;
@@ -19,27 +22,22 @@ use crate::evaluate::active_spec;
 
 /// Previous class and ascendancy captured before header updates are applied.
 pub(in crate::state) struct OldClassState {
-    class_id: Option<u32>,
+    class_start: Option<u32>,
     /// Upstream ID, which names the nodes of the ascendancy.
     ascendancy_id: Option<String>,
 }
 
 impl OldClassState {
-    /// Captures the class id and ascendancy name from `doc` and `tree` before an edit.
+    /// Captures the class and ascendancy from `doc` and `tree` before an edit.
     pub(in crate::state) fn capture(doc: &BuildDocument, tree: &PassiveTreeData) -> Self {
         let spec = active_spec(doc);
-        let class_id = spec.and_then(|s| s.class_id).or_else(|| {
+        let class = spec.and_then(|spec| spec_class(tree, spec)).or_else(|| {
             let name = doc.meta.class_name.as_deref()?;
             tree.classes
                 .iter()
                 .find(|c| c.name.eq_ignore_ascii_case(name))
-                .map(|c| c.id)
         });
-        let ascendancies = tree
-            .classes
-            .iter()
-            .find(|class| Some(class.id) == class_id)
-            .map_or(&[][..], |class| class.ascendancies.as_slice());
+        let ascendancies = class.map_or(&[][..], |class| class.ascendancies.as_slice());
         let by_name = doc.meta.ascend_class_name.as_deref().and_then(|name| {
             ascendancies
                 .iter()
@@ -52,27 +50,33 @@ impl OldClassState {
             })
             .map(|asc| asc.id.clone());
         Self {
-            class_id,
+            class_start: class.and_then(|class| class.start_node),
             ascendancy_id,
         }
     }
 }
 
-fn class_start_node(tree: &PassiveTreeData, class_id: Option<u32>) -> Option<u32> {
-    let id = class_id?;
-    tree.classes
-        .iter()
-        .find(|cls| cls.id == id)
-        .and_then(|cls| cls.start_node)
+/// Class of `spec`. `None` when the spec has no class ID or the tree does not know it.
+pub(crate) fn spec_class<'a>(tree: &'a PassiveTreeData, spec: &TreeSpec) -> Option<&'a TreeClass> {
+    match tree.game {
+        Game::Poe1 => tree
+            .classes
+            .iter()
+            .find(|class| Some(class.id) == spec.class_id),
+        Game::Poe2 => pob_poe2::calc::spec_class(tree, spec),
+    }
+}
+
+/// Start node of the class of `spec`.
+pub(super) fn class_start_node(tree: &PassiveTreeData, spec: &TreeSpec) -> Option<u32> {
+    spec_class(tree, spec)?.start_node
 }
 
 /// Upstream ID of the ascendancy of `spec`, which names its nodes. Its display name can be the ID
 /// of a bloodline: the `PoE` 1 ascendancy `Raider` has the name `Warden`.
 fn ascendancy_id_for<'a>(tree: &'a PassiveTreeData, spec: &TreeSpec) -> Option<&'a str> {
     let position = usize::try_from(spec.ascend_class_id?.checked_sub(1)?).ok()?;
-    tree.classes
-        .iter()
-        .find(|class| Some(class.id) == spec.class_id)?
+    spec_class(tree, spec)?
         .ascendancies
         .get(position)
         .map(|asc| asc.id.as_str())
@@ -91,7 +95,7 @@ fn ascendancy_start_node(tree: &PassiveTreeData, ascendancy_id: &str) -> Option<
 /// Start nodes of the class, the ascendancy, and the bloodline of `spec`.
 pub(in crate::state) fn start_nodes(tree: &PassiveTreeData, spec: &TreeSpec) -> Vec<u32> {
     let mut nodes = Vec::new();
-    push_unique(&mut nodes, class_start_node(tree, spec.class_id));
+    push_unique(&mut nodes, class_start_node(tree, spec));
     let ascendancy = ascendancy_id_for(tree, spec);
     push_unique(
         &mut nodes,
@@ -138,12 +142,12 @@ pub(in crate::state) fn migrate_class_nodes(
     if !class_changed && !asc_changed {
         return;
     }
-    let old_class_start = class_start_node(tree, old.class_id);
-    let new_class_start = class_start_node(tree, spec.class_id);
+    let old_class_start = old.class_start;
+    let new_class_start = class_start_node(tree, spec);
     let new_asc = ascendancy_id_for(tree, spec);
     let new_asc_start = new_asc.and_then(|id| ascendancy_start_node(tree, id));
 
-    let old_roots = root_nodes_for(tree, spec, old.class_id);
+    let old_roots = root_nodes_for(tree, spec, old_class_start);
     let linked_before = (!old_roots.is_empty()).then(|| {
         reachable_allocated_with(tree, &old_roots, spec, |id| {
             neighbors_with_clusters(tree, subgraphs, id)

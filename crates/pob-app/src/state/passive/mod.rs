@@ -33,8 +33,9 @@ pub use anoint::{
 pub use choices::{PassiveAttribute, accepts_tattoos, is_attribute_node, node_tattoos};
 use choices::{choose_attribute, clear_attributes};
 pub use class_switch::ClassChange;
-pub(crate) use class_switch::is_start_node;
+use class_switch::class_start_node;
 pub(super) use class_switch::{OldClassState, migrate_class_nodes, start_nodes};
+pub(crate) use class_switch::{is_start_node, spec_class};
 pub(super) use cluster::cluster_subgraphs_for;
 use cluster::{neighbors_with_clusters, validate_node_target};
 pub(super) use node_power::NodePowerCache;
@@ -68,15 +69,12 @@ struct ToggledSpec {
     removed: Vec<u32>,
 }
 
-/// Nodes that root the allocated tree for `class_id` plus any allocated start nodes.
+/// Nodes that root the allocated tree: `class_start` plus any allocated start nodes.
 pub(super) fn root_nodes_for(
     tree: &PassiveTreeData,
     spec: &TreeSpec,
-    class_id: Option<u32>,
+    class_start: Option<u32>,
 ) -> Vec<u32> {
-    let class_start = class_id
-        .and_then(|id| tree.classes.iter().find(|class| class.id == id))
-        .and_then(|class| class.start_node);
     let allocated_starts = spec
         .nodes
         .iter()
@@ -87,7 +85,7 @@ pub(super) fn root_nodes_for(
 
 /// Nodes that root the allocated tree: the class start and the allocated start nodes.
 pub(super) fn root_nodes(tree: &PassiveTreeData, spec: &TreeSpec) -> Vec<u32> {
-    root_nodes_for(tree, spec, spec.class_id)
+    root_nodes_for(tree, spec, class_start_node(tree, spec))
 }
 
 /// Unallocates `node_id` and the nodes that were linked to a root only through it.

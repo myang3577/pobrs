@@ -54,7 +54,6 @@ pub use jewels::{
     TimelessSeedApplied, TimelessSeedMatch, TimelessSeedSearchRequest, TimelessSeedSearchResult,
     TimelessSeedSearchSnapshot, TimelessSocketOption, is_jewel_text,
 };
-pub(crate) use passive::is_start_node;
 pub use passive::{
     AnointRankEntry, AnointRankResult, AnointRankingBatch, AnointRankingSnapshot, ClassChange,
     NodePowerBatch, NodePowerEntry, NodePowerResult, NodePowerSnapshot, PassiveAttribute,
@@ -62,6 +61,7 @@ pub use passive::{
     node_tattoos, rank_anoints,
 };
 use passive::{AnointRankingCache, NodePowerCache};
+pub(crate) use passive::{is_start_node, spec_class};
 pub use sets::{LoadoutSelection, SetKind, set_display_title};
 
 use crate::evaluate::{active_spec, evaluate_with_auto_level};

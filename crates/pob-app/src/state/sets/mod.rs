@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 use super::AppState;
 use super::edit::{not_found, trim_non_empty};
 use super::items::active_item_set_mut;
-use super::passive::start_nodes;
+use super::passive::{spec_class, start_nodes};
 use crate::evaluate::active_spec;
 use crate::{AppError, BuildSummary, GameBundle};
 
@@ -228,7 +228,11 @@ fn new_tree_spec(
     let tree_version = bundle
         .map(|b| b.tree.tree_version.clone())
         .or_else(|| current.and_then(|spec| spec.tree_version.clone()));
-    let class_id = current.and_then(|spec| spec.class_id);
+    let class_id = current.and_then(|spec| {
+        let tree = bundle.and_then(|b| b.tree_for_version(spec.tree_version.as_deref()).ok());
+        let class = tree.and_then(|tree| spec_class(tree, spec));
+        class.map(|class| class.id).or(spec.class_id)
+    });
     let ascend_class_id = current.and_then(|spec| spec.ascend_class_id);
     let mut spec = TreeSpec {
         title: trim_non_empty(title),
@@ -293,10 +297,7 @@ fn delete_tree_spec(doc: &mut BuildDocument, spec_index: u32) -> Result<bool, Ap
 /// The class name and ascendancy name of a spec. `None` when the spec has no class ID or the tree
 /// does not know it. The ascendancy ID is the 1-based position in the class, 0 for none.
 fn spec_class_names(tree: &PassiveTreeData, spec: &TreeSpec) -> Option<(String, Option<String>)> {
-    let class = tree
-        .classes
-        .iter()
-        .find(|class| Some(class.id) == spec.class_id)?;
+    let class = spec_class(tree, spec)?;
     let ascendancy = spec
         .ascend_class_id
         .and_then(|id| {
