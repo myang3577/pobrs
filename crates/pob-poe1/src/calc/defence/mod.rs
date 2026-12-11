@@ -140,6 +140,7 @@ pub(super) fn calculate_with(
     gems::minion_counts::count_summoned_minions(env, &groups, out);
     let reserved = auras::apply(env, &groups, env.constants, out);
     super::buffs::flasks::apply_recovery(&mut env.db, &env.flask_recoveries);
+    primary::slot_outputs(env, out);
     resistances::resistances(env, out, &mut capture);
     capture(DefenceStage::Pools, env);
     life_and_mana(env, out);
@@ -153,7 +154,6 @@ pub(super) fn calculate_with(
     );
     recoup_degen::fortify_and_rage(env, out);
     super::buffs::apply_enemy_effects(env, out);
-    primary::slot_outputs(env, out);
     secondary::blocking(env, out, &mut capture);
     primary::calculate(env, out, &mut capture);
     // The `CanGain` conditions and recovery stats must exist before the later stages read them.
@@ -204,7 +204,6 @@ pub(super) fn calculate_minion(env: &mut Env<'_>, with_hit_pool: bool, out: &mut
     super::buffs::apply_minion_effects(env, out);
     // The skills of a minion do not reserve.
     reservation::output_reservation(env, [reservation::Reserved::default(); 2], out);
-    primary::slot_outputs(env, out);
     secondary::blocking(env, out, &mut capture);
     primary::calculate(env, out, &mut capture);
     recovery::calculate(env, out, None);

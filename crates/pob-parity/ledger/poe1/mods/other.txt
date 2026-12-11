@@ -3,5 +3,4 @@ poe1/mods/Can't use Belts
 poe1/mods/Can't use Helmets
 poe1/mods/Can't use other Rings
 poe1/mods/Lone Messenger
-poe1/mods/Supreme Ego
 poe1/mods/Uses both hand slots

@@ -1,2 +1,1 @@
-poe1/tree/mastery/+1% to all maximum Elemental Resistances if Equipped Helmet, Body Armour, Gloves, and Boots all have Armour
 poe1/tree/mastery/You take 40% reduced Extra Damage from Critical Strikes by Cursed Enemies

@@ -169,9 +169,8 @@ pub(super) fn set_reserved_stats(
     {
         let pool = max_pools[idx];
         let pct = if pool > 0.0 {
-            (reserved[idx].percent + reserved[idx].flat / pool * 100.0)
-                .floor()
-                .min(100.0)
+            let amount = reserved[idx].flat + (pool * reserved[idx].percent / 100.0).ceil();
+            (amount / pool * 100.0).floor().min(100.0)
         } else {
             0.0
         };
@@ -243,4 +242,22 @@ fn low_pool_threshold(env: &Env<'_>, pool: &str, cfg: &EvalConfig) -> f64 {
         return low;
     }
     env.constants.misc.low_pool_threshold
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn reserved_amount_rounds_up_before_its_percentage() {
+        let mut db = ModDB::default();
+        let mana = Reserved {
+            percent: 34.95,
+            ..Reserved::default()
+        };
+        // 34.95% of 20 mana is 7 mana, which is 35%.
+        set_reserved_stats(&mut db, [mana, Reserved::default()], [20.0, 0.0]);
+        let reserved = db.state.stats.get("ManaReservedPercent");
+        assert!(reserved.is_some_and(|value| (value - 35.0).abs() < 1e-9));
+    }
 }
