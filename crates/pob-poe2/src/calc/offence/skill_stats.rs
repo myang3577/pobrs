@@ -140,6 +140,9 @@ fn record_effect_mods(
     }
     if setup.types.contains("GeneratesRemnants") {
         out.set("RemnantEffectMod", calc_mod(db, cfg, &["RemnantEffect"]));
+        if db.flag(&["RemnantsAffectAllies"], cfg) {
+            out.set_flag("RemnantsAffectAllies", true);
+        }
     }
 }
 

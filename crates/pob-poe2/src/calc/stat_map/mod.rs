@@ -19,6 +19,7 @@ struct GlobalEffectInfo {
     effect_cond: Option<String>,
     unscalable: bool,
     apply_not_player: bool,
+    remnant: bool,
 }
 
 fn extract_global_effect(template: &StatModTemplate, owner: &str) -> Option<GlobalEffectInfo> {
@@ -31,12 +32,14 @@ fn extract_global_effect(template: &StatModTemplate, owner: &str) -> Option<Glob
     let effect_cond = text(tag, "effectCond").map(str::to_owned);
     let unscalable = flag_field(tag, "unscalable");
     let apply_not_player = flag_field(tag, "applyNotPlayer");
+    let remnant = flag_field(tag, "remnant");
     Some(GlobalEffectInfo {
         effect_type,
         effect_name,
         effect_cond,
         unscalable,
         apply_not_player,
+        remnant,
     })
 }
 
@@ -136,6 +139,7 @@ impl Sink<'_> {
             effect_name: info.effect_name,
             effect_cond: info.effect_cond,
             apply_not_player: info.apply_not_player,
+            remnant: info.remnant,
             from_active_skill: self.is_active_skill,
             modifier,
             scalar,

@@ -132,7 +132,7 @@ impl Env<'_> {
 
     /// Adds a parse result, or reports the line when it is not fully read.
     pub(super) fn add_parsed(&mut self, result: &ParseResult, line: &str) {
-        if result.is_complete() {
+        if result.unparsed_remainder.is_none() {
             self.db.add_list(&result.mods);
         } else {
             let message = format!("unparsed modifier line: {line}");
