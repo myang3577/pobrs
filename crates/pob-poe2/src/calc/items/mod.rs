@@ -253,6 +253,8 @@ struct ItemContext {
     hand_condition: Option<&'static str>,
     /// Name of the `EffectOfBonusesFrom<name>` modifier that changes the bonuses of the item.
     bonus: Option<&'static str>,
+    /// The minions get the bonuses of the item instead of the player.
+    for_minions: bool,
 }
 
 impl ItemContext {
@@ -333,8 +335,9 @@ fn apply_item(
         spirit_source,
         hand_condition: hand_condition_for_slot(slot),
         bonus: base.and_then(|b| bonus_effect::bonus_name(slot, &b.item_type)),
+        for_minions: slot == "Amulet" && env.applied_keystones.contains("Necromantic Talisman"),
     };
-    let mut locals = Locals::default();
+    let mut locals = Locals::of_item(&item.name);
     let mut bonded_lines = Vec::new();
     if is_kalandra {
         if let Some(other) = &source_item {
@@ -449,7 +452,11 @@ fn route_weapon_or_global(
     if let Some(name) = ctx.bonus {
         env.gear.bonus_mods.entry(name).or_default().push(m.clone());
     }
-    env.db.add_mod(m);
+    if ctx.for_minions {
+        env.talisman_mods.push(m);
+    } else {
+        env.db.add_mod(m);
+    }
 }
 
 fn strip_bonded(text: &str) -> Option<&str> {

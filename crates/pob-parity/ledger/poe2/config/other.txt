@@ -1,1 +1,0 @@
-poe2/config/presetBossSkills=Maven Memory Game

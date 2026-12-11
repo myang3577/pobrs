@@ -90,6 +90,10 @@ pub(super) fn apply_tree(
             apply_node(env, spec, &node, (&jewels, data), small_percent);
         }
     }
+    for node in jewels.granted_nodes(tree, &env.allocated_nodes) {
+        let node = switched_node(doc, node);
+        apply_node(env, spec, &node, (&jewels, data), small_percent);
+    }
     for (socket, item_id) in &spec.sockets {
         if active_sockets.contains(socket) {
             apply_jewel(env, doc, data, *item_id);

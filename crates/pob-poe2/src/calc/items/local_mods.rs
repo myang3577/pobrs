@@ -63,7 +63,9 @@ pub(super) fn is_local_item_mod(
     if is_local_spirit(m) && add_local_spirit(ctx, m, locals) {
         return true;
     }
-    if ctx.is_weapon() && locals.add_weapon_data(m) {
+    if ctx.is_weapon() && locals.add_base_data("WeaponData", m)
+        || ctx.is_armour && locals.add_base_data("ArmourData", m)
+    {
         return true;
     }
     if add_item_rule(m, locals) {

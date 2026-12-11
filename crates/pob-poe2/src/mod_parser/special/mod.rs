@@ -87,6 +87,7 @@ fn is_radius_jewel_line(line: &str) -> bool {
             || line.contains(" effect of ")
             || line.contains(" also grant ")
             || line.contains(" per ")
+            || line.starts_with("grants all bonuses of unallocated ")
             || line.ends_with(" grant nothing"));
     grants || changes
 }

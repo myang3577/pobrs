@@ -2,6 +2,7 @@
 
 use pob_core::breakdown::StatBreakdown;
 use pob_core::build_xml::BuildDocument;
+use pob_core::mod_db::{Mod, ModStore, ModType};
 use pob_data_gen::constants::Poe2Constants;
 use pob_data_gen::game_data::GameDataBundle;
 
@@ -80,6 +81,11 @@ pub(in crate::calc::offence) fn evaluate_skill(
         return (SkillSummary::default(), level);
     }
     let dual_wield = !shield_attack && is_dual_wield(env, &setup, main_weapon, is_attack);
+    if dual_wield && double_hits_when_dual_wielding(&setup) {
+        base_db.add_mod(
+            Mod::number("DPS", ModType::More, 100.0).with_source("Hits with both weapons"),
+        );
+    }
 
     let pass_ctx = PassContext {
         env,
@@ -180,8 +186,35 @@ fn evaluate_passes(
         cull_mult,
         cull_percent,
     };
-    calculate_ailments_and_dots(&dot_inputs, out, breakdown.map(|(_, b)| b))
+    let summary =
+        calculate_ailments_and_dots(&dot_inputs, out.as_deref_mut(), breakdown.map(|(_, b)| b));
+    if let Some(out) = out.filter(|_| dual_wield) {
+        for stat in AVERAGED_HAND_STATS {
+            if out.number(stat).is_none() {
+                out.set(stat, 0.0);
+            }
+        }
+    }
+    summary
 }
+
+/// Stats that are 0 when neither of two hands has them, because they are the average of both
+/// (`combineStat` in `CalcOffence.lua`).
+const AVERAGED_HAND_STATS: [&str; 13] = [
+    "AccuracyHitChanceUncapped",
+    "BleedChance",
+    "ChillDuration",
+    "ChillEffectMod",
+    "CritBifurcates",
+    "FreezeChance",
+    "ImpaleStoredDamage",
+    "PoisonChance",
+    "PvpAverageDamage",
+    "PvpTotalDPS",
+    "ShockChance",
+    "ShockDuration",
+    "ShockEffectMod",
+];
 
 /// Outputs of a skill that the equipment cannot use. Its gem has no level modifiers.
 fn record_unusable_skill(

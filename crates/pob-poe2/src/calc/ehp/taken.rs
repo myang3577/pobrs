@@ -53,6 +53,7 @@ fn physical_conversion(env: &Env, damage: f64) -> (f64, [f64; TYPE_COUNT]) {
     }
     let total_skill: f64 = skill.iter().sum();
     let total_plain: f64 = plain.iter().sum();
+    let converted = (total_skill + total_plain).min(100.0);
     if total_skill > 100.0 {
         let mult = 100.0 / total_skill;
         for v in &mut skill {
@@ -65,7 +66,6 @@ fn physical_conversion(env: &Env, damage: f64) -> (f64, [f64; TYPE_COUNT]) {
             *v *= mult;
         }
     }
-    let converted = skill.iter().sum::<f64>() + plain.iter().sum::<f64>();
     let mut gained = [0.0; TYPE_COUNT];
     for (idx, to) in TYPE_NAMES.iter().enumerate() {
         let gain = env.enemy_db.sum(

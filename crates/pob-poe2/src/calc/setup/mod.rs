@@ -72,6 +72,8 @@ pub(super) struct Env<'a> {
     pub raised_minions: RaisedMinions,
     /// Buffs that the skills of the player give to a minion.
     pub minion_buffs: Vec<MinionBuff>,
+    /// Modifiers of the amulet that the minions get instead of the player.
+    pub talisman_mods: Vec<Mod>,
     /// Messages about unusable input.
     pub warnings: Vec<String>,
     /// Passive tree class id, which selects the unarmed weapon data.
@@ -109,6 +111,7 @@ impl Env<'_> {
             is_minion: false,
             raised_minions: RaisedMinions::default(),
             minion_buffs: Vec::new(),
+            talisman_mods: Vec::new(),
             warnings: Vec::new(),
             class_id: None,
             loot_rarity_inc: 0.0,

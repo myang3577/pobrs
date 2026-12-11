@@ -163,6 +163,7 @@ fn minion_env<'a>(
         &resolved.setup,
         &resolved.cfg,
     ));
+    db.add_list(&env.talisman_mods);
     if umbral_well::soul_effect(env, kind, resolved).is_some() {
         db.add_mod(Mod::flag("DealNoDamage").with_source("Umbral Well"));
     }
