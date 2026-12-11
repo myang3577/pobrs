@@ -5,10 +5,10 @@ import { describe, expect, it } from "vitest";
 import type { GemOption } from "../../../backend/types";
 import { filterGems } from "../gem-filters";
 
-type SearchGem = Pick<GemOption, "color" | "is_support" | "name" | "tags">;
+type SearchGem = Pick<GemOption, "color" | "listing" | "is_support" | "name" | "tags">;
 
 function gem(name: string, tags: readonly string[], isSupport = false): SearchGem {
-  return { color: "int", is_support: isSupport, name, tags };
+  return { color: "int", is_support: isSupport, listing: "listed", name, tags };
 }
 
 const GEMS: readonly SearchGem[] = [
@@ -23,7 +23,9 @@ const GEMS: readonly SearchGem[] = [
 ];
 
 function search(query: string): readonly string[] {
-  return filterGems(GEMS, { color: "all", kind: "all", query }).map(({ name }) => name);
+  return filterGems(GEMS, { color: "all", kind: "all", legacy: false, query }).map(
+    ({ name }) => name,
+  );
 }
 
 describe("gem search", () => {

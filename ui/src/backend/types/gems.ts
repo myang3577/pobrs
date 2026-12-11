@@ -9,6 +9,12 @@ import type { CalcsSkillChoicesInput } from "./calcs";
 /** Attribute color of a gem. `none` means no single highest requirement. */
 type GemColor = "dex" | "int" | "none" | "str";
 
+/**
+ * Gem lists that offer a gem: every list, the list of imbued supports, or the list of gems that the
+ * game does not drop any more.
+ */
+type GemListing = "imbued" | "legacy" | "listed";
+
 /** A gem that the gem browser offers. `default_level` is the level that a new gem starts at. */
 interface GemOption {
   readonly name: string;
@@ -18,10 +24,9 @@ interface GemOption {
   readonly color: GemColor;
   readonly default_level: number;
   readonly tags: readonly string[];
-  /** Whether the gem can be a gem of a skill group. */
-  readonly can_socket: boolean;
   /** Whether the gem can be the imbued support of a skill group (PoE 1). */
   readonly can_imbue: boolean;
+  readonly listing: GemListing;
 }
 
 /** Stat that the gem ranking compares. */
@@ -43,6 +48,7 @@ interface GemRankEntry {
   readonly skill_id: string;
   readonly name: string;
   readonly is_support: boolean;
+  readonly listing: GemListing;
   readonly color: GemColor;
   /** Gem level of the evaluation. */
   readonly level: number;
@@ -191,6 +197,7 @@ export type {
   FixedWeaponSets,
   GemColor,
   GemCorruption,
+  GemListing,
   GemOption,
   GroupSource,
   GroupWeaponSets,

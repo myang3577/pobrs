@@ -12,6 +12,7 @@ import type {
   StatMap,
   UniqueItemOption,
 } from "../types";
+import type { GemListing } from "../types/gems";
 
 type JsonObject = Readonly<Record<string, unknown>>;
 
@@ -235,14 +236,24 @@ function parseGemColor(obj: JsonObject, command: string): GemColor {
   return color;
 }
 
+const GEM_LISTINGS: readonly GemListing[] = ["imbued", "legacy", "listed"];
+
+function parseGemListing(obj: JsonObject, command: string): GemListing {
+  const listing = GEM_LISTINGS.find((candidate) => candidate === obj["listing"]);
+  if (listing === undefined) {
+    throw invalidResponse(command, "expected 'listing' to be imbued, legacy, or listed");
+  }
+  return listing;
+}
+
 function parseGemOptions(value: unknown, command: string): readonly GemOption[] {
   return expectRecords(value, command, "gem").map((obj) => ({
     can_imbue: expectBoolean(obj, "can_imbue", command),
-    can_socket: expectBoolean(obj, "can_socket", command),
     color: parseGemColor(obj, command),
     default_level: expectNumber(obj, "default_level", command),
     gem_id: expectString(obj, "gem_id", command),
     is_support: expectBoolean(obj, "is_support", command),
+    listing: parseGemListing(obj, command),
     name: expectString(obj, "name", command),
     skill_id: expectString(obj, "skill_id", command),
     tags: parseStringArray(obj, "tags", command),
@@ -276,6 +287,7 @@ export {
   parseBooleanMap,
   parseGameValue,
   parseGemColor,
+  parseGemListing,
   parseGemOptions,
   parseNumberArray,
   parseNumberMap,

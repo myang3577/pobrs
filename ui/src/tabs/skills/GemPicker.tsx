@@ -23,7 +23,7 @@ import { RankedGemList } from "./ranking/RankedGemList";
 
 const MAX_SHOWN = 100;
 
-const INITIAL_FILTER: GemFilter = { color: "all", kind: "all", query: "" };
+const INITIAL_FILTER: GemFilter = { color: "all", kind: "all", legacy: false, query: "" };
 
 interface GemPickerProps {
   readonly groupIndex: number;
@@ -63,7 +63,7 @@ function GemPicker({
   const matches = useMemo(
     () =>
       filterGems(
-        gems.items.filter((gem) => gem.can_socket),
+        gems.items.filter((gem) => gem.listing !== "imbued"),
         filter,
       ),
     [gems, filter],

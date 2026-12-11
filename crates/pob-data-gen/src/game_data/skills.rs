@@ -14,7 +14,9 @@ pub enum GemListing {
     Listed,
     /// The list of imbued supports only (`PoE` 1).
     Imbued,
-    /// No list: a legacy gem, or a gem that only items or the passive tree grant.
+    /// The list of gems, when the user asks for gems that the game does not drop any more.
+    Legacy,
+    /// No list: a gem that only items or the passive tree grant.
     Hidden,
 }
 

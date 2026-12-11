@@ -66,8 +66,8 @@ pub struct GemOption {
     pub default_level: u32,
     /// Sorted gem tags.
     pub tags: Vec<String>,
-    /// Whether the gem can be a gem of a skill group.
-    pub can_socket: bool,
+    /// Gem lists that offer the gem.
+    pub listing: GemListing,
     /// Whether the gem can be the imbued support of a skill group (`PoE` 1).
     pub can_imbue: bool,
 }
@@ -162,9 +162,10 @@ impl GemOption {
             color: gem_color(def).to_owned(),
             default_level: def.natural_max_level.clamp(1, MAX_FORM_LEVEL),
             tags: def.tags.clone(),
-            can_socket: def.listing == GemListing::Listed,
+            listing: def.listing,
             can_imbue: data.game == Game::Poe1
                 && def.is_support
+                && def.listing != GemListing::Legacy
                 && !is_exceptional
                 && !grants_skill,
         })
@@ -352,8 +353,8 @@ pub fn group_active_skill_options(
 
 impl AppState {
     /// Lists the gems of a game that its gem lists offer, sorted by name, then active before
-    /// support, then skill id. Gems with the same name and kind appear once. The list is empty
-    /// when no data of the game is loaded.
+    /// support, then gems that still drop, then skill id. Gems with the same name and kind appear
+    /// once. The list is empty when no data of the game is loaded.
     #[must_use]
     pub fn list_gems(&self, game: Game) -> Vec<GemOption> {
         let Some(bundle) = self.bundle(game) else {
@@ -364,7 +365,8 @@ impl AppState {
             .filter_map(|def| GemOption::new(&bundle.data, def))
             .collect();
         options.sort_by(|a, b| {
-            (&a.name, a.is_support, &a.skill_id).cmp(&(&b.name, b.is_support, &b.skill_id))
+            let key = |gem: &GemOption| (gem.is_support, gem.listing == GemListing::Legacy);
+            (&a.name, key(a), &a.skill_id).cmp(&(&b.name, key(b), &b.skill_id))
         });
         options.dedup_by(|b, a| a.name == b.name && a.is_support == b.is_support);
         options

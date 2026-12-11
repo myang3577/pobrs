@@ -64,6 +64,8 @@ pub struct GemRankEntry {
     pub name: String,
     /// Whether the gem is a support gem.
     pub is_support: bool,
+    /// Gem lists that offer the gem.
+    pub listing: GemListing,
     /// Gem color: `str`, `dex`, `int`, or `none`.
     pub color: String,
     /// Gem level of the evaluation.
@@ -261,7 +263,7 @@ impl GemRankingSnapshot {
             .iter()
             .filter_map(gem_of)
             .chain(actives)
-            .filter(|gem| gem.listing == GemListing::Listed)
+            .filter(|gem| matches!(gem.listing, GemListing::Listed | GemListing::Legacy))
             .map(|gem| Candidate {
                 gem,
                 spec: self.candidate_spec(gem),
@@ -406,6 +408,7 @@ fn entry(candidate: &Candidate<'_>, delta: f64, relative_delta: f64) -> GemRankE
         skill_id: gem.granted_effect_id.clone(),
         name: gem.name.clone(),
         is_support: gem.is_support,
+        listing: gem.listing,
         color: gem_color(gem).to_owned(),
         level: candidate.spec.level.unwrap_or(1),
         quality: candidate.spec.quality.unwrap_or(0),

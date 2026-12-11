@@ -24,8 +24,8 @@ function active(name: string, color: GemColor, tags: readonly string[]): GemOpti
     color,
     default_level: 20,
     tags,
-    can_socket: true,
     can_imbue: false,
+    listing: "listed",
   };
 }
 
@@ -152,6 +152,7 @@ function rankEntry(gem: GemOption, input: RankGemsInput, baseline: number): GemR
     skill_id: gem.skill_id,
     name: gem.name,
     is_support: gem.is_support,
+    listing: gem.listing,
     color: gem.color,
     level,
     quality,

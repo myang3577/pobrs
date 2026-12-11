@@ -245,14 +245,13 @@ local function additional_granted_effect_ids(gem)
 	return ids
 end
 
--- Whether the gem lists of upstream offer a gem (`GemSelectControl.lua`, `PopulateGemList`). They
--- leave legacy gems out, unless the user asks for them.
+-- Which gem lists of upstream offer a gem (`GemSelectControl.lua`, `PopulateGemList`).
 local function gem_listing(skill)
 	local from_source = game == "poe2" and (skill.fromItem or skill.fromTree)
-	if skill.hideFromGemList or skill.legacy or from_source then
+	if skill.hideFromGemList or from_source or (skill.imbuedOnly and skill.legacy) then
 		return "hidden"
 	end
-	return skill.imbuedOnly and "imbued" or "listed"
+	return skill.imbuedOnly and "imbued" or skill.legacy and "legacy" or "listed"
 end
 
 local function encode_gem(id, gem, skill)

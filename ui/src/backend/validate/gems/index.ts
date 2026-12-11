@@ -29,6 +29,7 @@ import {
   expectString,
   invalidResponse,
   parseGemColor,
+  parseGemListing,
   parseStringArray,
 } from "../primitives";
 import type { JsonObject } from "../primitives";
@@ -59,6 +60,7 @@ function parseGemRankEntry(value: unknown, command: string, index: number): GemR
     gem_id: expectString(obj, "gem_id", command),
     is_support: expectBoolean(obj, "is_support", command),
     level: expectCount(obj, "level", command),
+    listing: parseGemListing(obj, command),
     name: expectString(obj, "name", command),
     quality: expectCount(obj, "quality", command),
     relative_delta: expectNumber(obj, "relative_delta", command),

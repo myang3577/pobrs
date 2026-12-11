@@ -79,11 +79,11 @@ const VALID_UNIQUES = [
 const VALID_GEMS = [
   {
     can_imbue: false,
-    can_socket: true,
     color: "int",
     default_level: 20,
     gem_id: "Metadata/Items/Gems/SkillGemFireball",
     is_support: false,
+    listing: "listed",
     name: "Fireball",
     skill_id: "Fireball",
     tags: ["fire", "spell"],

@@ -18,6 +18,7 @@ function rankEntry(index: number, tags: readonly string[] = []): GemRankEntry {
     gem_id: `Gems/Support${index}`,
     is_support: true,
     level: 20,
+    listing: "listed",
     name: `Support ${index}`,
     quality: 0,
     relative_delta: 0,
@@ -38,7 +39,7 @@ async function renderList(result: GemRankingResult): Promise<void> {
       groupIndex={0}
       groupTitle="Main"
       options={{ ...INITIAL_RANK_OPTIONS, enabled: true }}
-      filter={{ color: "all", kind: "all", query: "" }}
+      filter={{ color: "all", kind: "all", legacy: false, query: "" }}
       adding={false}
       onAdd={vi.fn<() => void>()}
     />,
@@ -96,7 +97,7 @@ describe("ranked support list", () => {
 
   it("ignores a quick filter chip of the other game", () => {
     const entries = [rankEntry(0, ["lineage"]), rankEntry(1)];
-    const filter = { color: "all", kind: "all", query: "" } as const;
+    const filter = { color: "all", kind: "all", legacy: false, query: "" } as const;
     function names(game: "poe1" | "poe2"): string[] {
       return filterRanked(entries, filter, { game, special: "lineage" }).map((entry) => entry.name);
     }

@@ -22,6 +22,7 @@ const ENTRY = {
   gem_id: "Metadata/Items/Gems/SupportGemControlledDestruction",
   is_support: true,
   level: 20,
+  listing: "listed",
   name: "Controlled Destruction Support",
   quality: 0,
   relative_delta: 0.25,

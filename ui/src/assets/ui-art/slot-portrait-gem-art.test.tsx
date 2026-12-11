@@ -66,11 +66,11 @@ const BOW_ITEMS: readonly ItemView[] = [BOW_ITEM];
 
 const ARC_OPTION: GemOption = {
   can_imbue: false,
-  can_socket: true,
   color: "int",
   default_level: 20,
   gem_id: "GemArc",
   is_support: false,
+  listing: "listed",
   name: "Arc",
   skill_id: "ArcPlayer",
   tags: ["Lightning", "Spell"],

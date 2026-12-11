@@ -10,10 +10,12 @@ interface GemFilter {
   readonly query: string;
   readonly kind: GemKind;
   readonly color: ColorFilter;
+  /** Whether to show the gems that the game does not drop any more. */
+  readonly legacy: boolean;
 }
 
 /** The fields of a gem that the filter reads. */
-type FilteredGem = Pick<GemOption, "color" | "is_support" | "name" | "tags">;
+type FilteredGem = Pick<GemOption, "color" | "listing" | "is_support" | "name" | "tags">;
 
 const KIND_FILTERS: readonly GemKind[] = ["all", "active", "support"];
 
@@ -101,14 +103,15 @@ function searchRank(gem: FilteredGem, query: string): number {
   return NO_MATCH;
 }
 
-/** The gems of the kind and color of the filter that its search finds, best match first. */
+/** The gems of the filter that its search finds, best match first. */
 function filterGems<TGem extends FilteredGem>(
   gems: readonly TGem[],
-  { color, kind, query }: GemFilter,
+  { color, kind, legacy, query }: GemFilter,
 ): readonly TGem[] {
   return gems
     .filter(
       (gem) =>
+        (legacy || gem.listing !== "legacy") &&
         (kind === "all" || gem.is_support === (kind === "support")) &&
         (color === "all" || gem.color === color),
     )
