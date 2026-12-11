@@ -67,6 +67,8 @@ pub(super) struct CursePass {
     minion_curses: Vec<Curse>,
     /// Additional curses of the minions.
     minion_limit: f64,
+    /// Whether the player casts the curse of the last skill with the name.
+    self_cast: BTreeMap<String, bool>,
 }
 
 /// The skill whose curse modifiers a [`CursePass`] finishes.
@@ -135,6 +137,10 @@ impl CursePass {
     /// Scales the collected modifiers of one skill by its curse effect and queues them.
     pub(super) fn finish_skill(&mut self, env: &Env<'_>, src: &CurseSource<'_>) {
         let building = std::mem::take(&mut self.building);
+        let self_cast = !src.types.contains("Triggered") && !src.types.contains("Aura");
+        for name in building.keys() {
+            self.self_cast.insert(name.replace(' ', ""), self_cast);
+        }
         let is_mark = src.types.contains("Mark");
         let ignore_hex_limit = !is_mark
             && (env.db.flag(&["CursesIgnoreHexLimit"], src.cfg)
@@ -322,6 +328,10 @@ fn add_beyond_limit(slots: &mut Vec<Curse>, curse: Curse, socketed_limit: usize)
 
 /// Puts the slotted curses on the enemy.
 pub(super) fn apply(env: &mut Env<'_>, pass: CursePass, out: &Poe1CalcOutput) {
+    for (name, self_cast) in &pass.self_cast {
+        let condition = format!("SelfCast{name}");
+        env.db.state.set_condition(&condition, *self_cast);
+    }
     if pass.curses.is_empty() && pass.minion_curses.is_empty() {
         return;
     }

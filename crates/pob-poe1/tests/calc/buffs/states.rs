@@ -1,7 +1,9 @@
 //! States of the player that modifiers cause.
 
-use crate::calc::fixtures::{START_NODE, assert_close, stats};
-use crate::{Gear, Node, Spec, TestResult, item, run};
+use serde_json::{Value, json};
+
+use crate::calc::fixtures::{START_NODE, assert_close, run_with_mods, stats};
+use crate::{Gear, Node, Spec, TestResult, data, item, run};
 
 const ACCURATE: &str = "Hits can't be Evaded";
 
@@ -92,5 +94,62 @@ fn overwhelm_of_the_enemy_applies_to_every_type_of_damage() -> TestResult {
     for kind in ["Physical", "Fire", "Chaos"] {
         assert_eq!(out.stat(&format!("{kind}EnemyOverwhelm")), 12.0, "{kind}");
     }
+    Ok(())
+}
+
+#[test]
+fn an_ignited_player_is_burning() -> TestResult {
+    let lines = &["Cannot be Chilled while Burning"];
+    let chill = |mods: &[(&str, &str, Value)]| {
+        let spec = Spec {
+            nodes: &[2],
+            ..Spec::default()
+        };
+        let nodes = [START_NODE, Node(2, "Lines", "normal", lines)];
+        run_with_mods(data()?, mods, &spec, &nodes).map(|out| out.stat("ChillAvoidChance"))
+    };
+    assert_close(chill(&[])?, 0.0);
+    assert_close(chill(&[("Condition:Ignited", "FLAG", json!(true))])?, 100.0);
+    Ok(())
+}
+
+#[test]
+fn hits_that_would_ignite_can_scorch() -> TestResult {
+    let out = attack(
+        &[
+            ACCURATE,
+            "Never deal Critical Strikes",
+            "40% chance to Ignite",
+            "Hits that would Ignite instead Scorch",
+        ],
+        &[],
+    )?;
+    assert_close(out.stat("ScorchChance"), 40.0);
+    Ok(())
+}
+
+#[test]
+fn increases_to_mana_can_apply_to_shock_effect() -> TestResult {
+    let out = attack(
+        &[
+            ACCURATE,
+            "100% chance to Shock",
+            "Adds 100000 to 100000 Lightning Damage to Attacks",
+            "101% increased maximum Mana",
+            "Increases and reductions to Maximum Mana also apply to Shock Effect at 30% of their value",
+        ],
+        &[],
+    )?;
+    assert_close(out.stat("ShockEffectMod"), 1.3);
+    Ok(())
+}
+
+#[test]
+fn burning_ground_that_the_player_drops_deals_damage() -> TestResult {
+    let out = attack(
+        &["Drops Burning Ground while moving, dealing 1000 Fire Damage per second for 4 seconds"],
+        &[r#"<Input name="enemyFireResist" number="0"/>"#],
+    )?;
+    assert_close(out.stat("BurningGroundDPS"), 1000.0);
     Ok(())
 }

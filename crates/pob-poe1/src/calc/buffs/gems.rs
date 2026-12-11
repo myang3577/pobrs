@@ -549,5 +549,21 @@ pub(in crate::calc) fn level_stats(
     stats
 }
 
+/// Adds the stats that items and passives give to the skill of `cfg` (`ExtraSkillStat`).
+pub(in crate::calc) fn add_extra_stats(
+    stats: &mut BTreeMap<String, f64>,
+    db: &dyn ModStore,
+    cfg: &EvalConfig,
+) {
+    for value in db.list(&["ExtraSkillStat"], cfg) {
+        if let ModValue::ListEntry(entry) = value
+            && let Some(ModValue::Text(key)) = entry.get("key")
+            && let Some(value) = entry.get("value").and_then(ModValue::as_number)
+        {
+            *stats.entry(key.clone()).or_insert(0.0) += value;
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests;

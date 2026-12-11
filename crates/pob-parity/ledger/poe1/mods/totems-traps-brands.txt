@@ -1,5 +1,3 @@
-poe1/mods/#% increased Lightning Trap Lightning Ailment Effect
-poe1/mods/#% of Damage from Hits is taken from your nearest Totem's Life before you
 poe1/mods/Grants Level # Decoy Totem
 poe1/mods/Grants Level # Wintertide Brand
 poe1/mods/Smoke Mine grants additional #% increased Movement Speed

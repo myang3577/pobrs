@@ -10,6 +10,7 @@ use super::Minion;
 use crate::calc::buffs::gems;
 use crate::calc::modlib;
 use crate::calc::offence::skill_misc::enabled_skills;
+use crate::calc::offence::timing::totems;
 use crate::calc::output::Poe1CalcOutput;
 use crate::calc::setup::Env;
 
@@ -67,6 +68,20 @@ const SPECTRE_POOL: AllyPoolDef = AllyPoolDef {
     life: "TotalSpectreLife",
     redirect: "takenFromSpectresBeforeYou",
     source: "Spectres",
+    limit: None,
+};
+
+const TOTEM_POOL: AllyPoolDef = AllyPoolDef {
+    life: "TotalTotemLife",
+    redirect: "takenFromTotemsBeforeYou",
+    source: "Totem",
+    limit: None,
+};
+
+const VAAL_TOTEM_POOL: AllyPoolDef = AllyPoolDef {
+    life: "TotalVaalRejuvenationTotemLife",
+    redirect: "takenFromVaalRejuvenationTotemsBeforeYou",
+    source: "Vaal Rejuvenation Totem",
     limit: None,
 };
 
@@ -147,6 +162,7 @@ impl<'a> AllyLife<'a, 'a> {
             }
         }
         pools.fill_spectres();
+        pools.add_totems();
         pools.mods
     }
 
@@ -213,6 +229,41 @@ impl<'a> AllyLife<'a, 'a> {
     fn add_life(&mut self, pool: AllyPoolDef, life: f64) {
         let m = Mod::number(pool.life, ModType::Base, life);
         self.mods.push(m.with_source(pool.source));
+    }
+
+    /// Adds the life of the nearest totem, which is the totem with the most life.
+    fn add_totems(&mut self) {
+        let (mut normal, mut vaal) = (None::<f64>, None::<f64>);
+        for (skill, _) in enabled_skills(self.env) {
+            if !skill.has_flag("totem") {
+                continue;
+            }
+            let life = totems::life(self.env, &skill, &skill.mod_db(self.env), &skill.config());
+            let nearest = if skill.skill.name == "Vaal Rejuvenation Totem" {
+                &mut vaal
+            } else {
+                &mut normal
+            };
+            *nearest = Some(nearest.map_or(life, |other| other.max(life)));
+        }
+        let global = EvalConfig::default();
+        let is_fixed = |pool: &AllyPoolDef| {
+            let name = [pool.life];
+            self.env.db.override_val(&name, &global).is_some()
+        };
+        let fixed = is_fixed(&TOTEM_POOL);
+        let redirects = base_sum(self.env, TOTEM_POOL.redirect) != 0.0;
+        let vaal_is_nearest = vaal.is_some_and(|life| normal.is_none_or(|other| life > other));
+        let vaal_redirects = base_sum(self.env, VAAL_TOTEM_POOL.redirect) != 0.0
+            || (vaal_is_nearest && redirects && !fixed);
+        let vaal = vaal.filter(|_| vaal_redirects && !is_fixed(&VAAL_TOTEM_POOL));
+        let normal = normal.filter(|_| redirects && !fixed && !vaal_is_nearest);
+        if let Some(life) = normal {
+            self.add_life(TOTEM_POOL, life);
+        }
+        if let Some(life) = vaal {
+            self.add_life(VAAL_TOTEM_POOL, life);
+        }
     }
 
     /// Each skill that raises spectres is one spectre. The first one fills the other places.

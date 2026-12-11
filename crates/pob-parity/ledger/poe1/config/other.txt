@@ -1,3 +1,2 @@
 poe1/config/ChanceToIgnoreEnemyPhysicalDamageReductionMode=MAX
 poe1/config/PvpScaling
-poe1/config/buffAlchemistsGenius

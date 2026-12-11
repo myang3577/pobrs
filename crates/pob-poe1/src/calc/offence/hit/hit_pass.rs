@@ -13,6 +13,9 @@ use crate::calc::modlib::{self, hit_chance, modifier, round, skill_data_flag};
 use crate::calc::output::Poe1CalcOutput;
 use crate::calc::setup::Env;
 
+/// Stat with the accuracy of the main hand against the enemy, which the off hand pass gets.
+pub(super) const MAIN_HAND_ACCURACY: &str = "MainHandAccuracyVsEnemy";
+
 pub(in crate::calc::offence) const SERVER_TICK_RATE: f64 = 1.0 / 0.033;
 
 fn speed(
@@ -80,6 +83,15 @@ fn both_hands_speed(
     }
 }
 
+/// Accuracy of the main hand against the enemy, if attacks of the off hand use it.
+fn main_hand_accuracy(skill: &MainSkill<'_>, db: &dyn ModStore) -> Option<f64> {
+    let flag = ["Condition:OffHandAccuracyIsMainHandAccuracy"];
+    if !skill.is_off_hand() || !db.flag(&flag, &EvalConfig::default()) {
+        return None;
+    }
+    db.state().stats.get(MAIN_HAND_ACCURACY).copied()
+}
+
 /// Sets `Accuracy`, `AccuracyHitChance`, and `HitChance`. Returns the accuracy hit chance.
 fn hit(
     db: &dyn ModStore,
@@ -103,7 +115,8 @@ fn hit(
     {
         out.set("Accuracy", accuracy(&["Accuracy"]));
     }
-    let versus = accuracy(&["Accuracy", "AccuracyVsEnemy"]);
+    let versus =
+        main_hand_accuracy(skill, db).unwrap_or_else(|| accuracy(&["Accuracy", "AccuracyVsEnemy"]));
     let always_hits = !skill.is_attack()
         || db.flag(&["CannotBeEvaded"], cfg)
         || skill_data_flag(db, cfg, "cannotBeEvaded")
@@ -227,6 +240,9 @@ pub(in crate::calc::offence) fn hit_pass<'a>(
     let accuracy = hit(db, skill, env, cfg, out);
     if skill.is_attack() {
         db.state.set_stat("Accuracy", out.stat("Accuracy"));
+        if !skill.is_off_hand() {
+            db.state.set_stat(MAIN_HAND_ACCURACY, accuracy.versus);
+        }
     }
     let rates = TraumaRates {
         base_time: skill.base_time(db, cfg),
@@ -273,14 +289,7 @@ pub(in crate::calc::offence) fn hit_pass<'a>(
     run_skill_func(skill_funcs::after_speed, env, skill, db, cfg, out);
     capture(SkillStage::Accuracy(&accuracy), skill, db, cfg);
     if skill.is_attack() {
-        let acc = out.stats.get("Accuracy").copied().unwrap_or(0.0);
-        let life = env.db.state.stats.get("Life").copied().unwrap_or(0.0);
-        let cond = if skill.is_off_hand() {
-            "OffHandAccRatingHigherThanMaxLife"
-        } else {
-            "MainHandAccRatingHigherThanMaxLife"
-        };
-        db.state.set_condition(cond, acc > life);
+        compare_accuracy_to_life(env, skill, db, out);
     }
     capture(SkillStage::Critical, skill, db, cfg);
     let crit = record_crit(
@@ -310,6 +319,23 @@ pub(in crate::calc::offence) fn hit_pass<'a>(
     timing::frozen_sweep_timing(env, skill, cfg, out);
     record_total_dps(db, cfg, out);
     (timing, exerted)
+}
+
+/// Sets the condition that the accuracy rating of the hand is higher than maximum life.
+fn compare_accuracy_to_life(
+    env: &Env<'_>,
+    skill: &MainSkill<'_>,
+    db: &mut ModDB<'_>,
+    out: &Poe1CalcOutput,
+) {
+    let accuracy = out.stats.get("Accuracy").copied().unwrap_or(0.0);
+    let life = env.db.state.stats.get("Life").copied().unwrap_or(0.0);
+    let condition = if skill.is_off_hand() {
+        "OffHandAccRatingHigherThanMaxLife"
+    } else {
+        "MainHandAccRatingHigherThanMaxLife"
+    };
+    db.state.set_condition(condition, accuracy > life);
 }
 
 /// Sets `TotalDPS` from the average damage and the hits per second (`CalcOffence.lua:3851`).

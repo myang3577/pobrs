@@ -3,9 +3,11 @@
 use pob_data_gen::game_data::GameDataBundle;
 use serde_json::{Value, json};
 
-use super::{base_mod, bundle_with, calculate};
+use super::{base_mod, bundle_with, calculate, calculate_with};
 use crate::TestResult;
-use crate::calc::fixtures::{START_NODE, assert_close, eval_bundle, rusted_sword};
+use crate::calc::fixtures::{
+    START_NODE, SkillSpec, add_skill, assert_close, eval_bundle, rusted_sword,
+};
 use crate::{Spec, data};
 
 /// The test attack with the modifiers of a support.
@@ -97,5 +99,26 @@ fn the_last_repeat_can_have_double_damage_chance() -> TestResult {
     })?;
     let out = calculate(&bundle, "EchoSpell", 1)?;
     assert_close(out.stat("DoubleDamageChance"), 10.0);
+    Ok(())
+}
+
+#[test]
+fn items_can_add_to_a_stat_of_a_skill() -> TestResult {
+    let mut bundle = data()?;
+    add_skill(
+        &mut bundle,
+        &SkillSpec::spell(
+            "Arcane Cloak",
+            "arcane_cloak_consume_%_of_mana",
+            [100.0, 100.0],
+            "FireMin",
+        ),
+    )?;
+    let bundle = serde_json::from_value(serde_json::to_value(&bundle)?)?;
+    let hit = |lines: &'static [&'static str]| -> Result<f64, Box<dyn std::error::Error>> {
+        Ok(calculate_with(&bundle, "Arcane Cloak", 1, lines)?.stat("AverageHit"))
+    };
+    let more = hit(&["Arcane Cloak Spends an additional 50% of current Mana"])? / hit(&[])?;
+    assert_close(more, 1.5);
     Ok(())
 }

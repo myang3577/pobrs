@@ -7,7 +7,7 @@ mod weapon_slots;
 use std::collections::HashMap;
 
 use pob_core::build_xml::RawItem;
-use pob_core::mod_db::{Mod, ModDB, ModTag, ModType, ModValue};
+use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModTag, ModType, ModValue};
 use pob_data_gen::game_data::{ArmourStats, BaseItemDef, GameDataBundle};
 
 pub(super) use self::equipped::{equipped_parsed, flasks, socketed_jewels, wielded};
@@ -328,6 +328,54 @@ pub(super) fn apply_jewel_scaling(
             *mods = merge_jewel_mods(std::mem::take(mods));
             for m in mods {
                 modlib::scale_mod_with(m, scale, &db.state);
+            }
+        }
+    }
+}
+
+/// Scales the modifiers of the gloves, the boots, and the quiver by the effect of their bonuses
+/// (`CalcSetup.lua:1261-1300`). `db` has the modifiers of the passives and the options.
+pub(super) fn apply_bonus_effects(
+    db: &ModDB<'_>,
+    entries: &mut [(SlotItem, ParsedItem, Vec<Mod>)],
+) {
+    let cfg = EvalConfig::default();
+    for (slot_item, _, mods) in &mut *entries {
+        let kind = slot_item.item_type.as_str();
+        if !matches!(kind, "Gloves" | "Boots") {
+            continue;
+        }
+        let scale = modlib::modifier(db, &cfg, &[&format!("EffectOfBonusesFrom{kind}")]) - 1.0;
+        if scale == 0.0 {
+            continue;
+        }
+        *mods = merge_jewel_mods(std::mem::take(mods));
+        let mut added: Vec<Mod> = mods
+            .iter()
+            .filter(|m| matches!(m.mod_type, ModType::Base | ModType::Inc))
+            .cloned()
+            .collect();
+        for m in &mut added {
+            modlib::scale_mod_with(m, scale, &db.state);
+        }
+        mods.extend(added);
+    }
+    let quiver = "EffectOfBonusesFromQuiver";
+    let from_passives = db.sum(ModType::Inc, &[quiver], &cfg);
+    let from_weapon = entries
+        .iter()
+        .filter(|(slot_item, _, _)| slot_item.slot == "Weapon 1")
+        .map(|(_, _, mods)| sum(mods, &[quiver], ModType::Inc))
+        .sum::<f64>();
+    let effect = from_passives + from_weapon;
+    if effect == 0.0 {
+        return;
+    }
+    for (slot_item, _, mods) in entries {
+        if slot_item.item_type == "Quiver" {
+            *mods = merge_jewel_mods(std::mem::take(mods));
+            for m in mods {
+                modlib::scale_mod_with(m, 1.0 + effect / 100.0, &db.state);
             }
         }
     }

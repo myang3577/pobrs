@@ -80,6 +80,7 @@ fn totem_stats_placement_cost_and_secondary_tertiary_aoe() -> TestResult {
             "30% increased Totem Life",
             "50% increased Totem Placement speed",
             "59% increased Area of Effect",
+            "5% of Damage from Hits is taken from your nearest Totem's Life before you",
         ],
     );
     let out = eval_main(
@@ -98,6 +99,7 @@ fn totem_stats_placement_cost_and_secondary_tertiary_aoe() -> TestResult {
     assert_close(out.stat("TotemPlacementTime"), 0.4);
     assert_eq!(out.stat("TotemLifeMod"), 1.3);
     assert_eq!(out.stat("TotemLife"), 1921.0);
+    assert_eq!(out.stat("TotalTotemLife"), 1921.0);
     assert_eq!(out.stat("TotemActionSpeed"), 1.0);
     assert_eq!(out.stat("TotemArmour"), 0.0);
     assert_eq!(out.stat("TotemBlockChance"), 0.0);

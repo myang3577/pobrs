@@ -14,6 +14,7 @@ use crate::calc::modlib::{modifier, set_skill_data, skill_data_flag, skill_data_
 use crate::calc::output::Poe1CalcOutput;
 use crate::calc::setup::Env;
 
+mod corpse;
 pub(super) mod full_dps;
 pub(super) mod mirage;
 mod pacts;
@@ -457,6 +458,7 @@ pub(super) fn calculate(
     if skill.summons_minions(env) {
         set_minions_per_cast(db, cfg, out);
     }
+    corpse::calculate(env, skill, db, cfg, out);
     out.set("ReservationDpsMultiplier", 1.0);
     out.set("ReservationDPS", 0.0);
     for key in ["LifeFlaskRecovery", "LifeFlaskCharges"] {

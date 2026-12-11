@@ -276,10 +276,25 @@ fn ailment_hit_crit(
             .enemy_db
             .sum(ModType::Base, &[&self_chance], &EvalConfig::default())
     };
+    let ignites_scorch =
+        ailment == "Scorch" && env.db.flag(&["IgniteCanScorch"], &EvalConfig::default());
+    let chance = if ignites_scorch {
+        let ignite = db.sum(ModType::Base, &["EnemyIgniteChance"], cfg)
+            + env
+                .enemy_db
+                .sum(ModType::Base, &["SelfIgniteChance"], &EvalConfig::default());
+        chance + ignite * elemental_share(env, "Ignite")
+    } else {
+        chance
+    };
     let on_hit = (chance * share).min(100.0);
     let fixed = db.flag(&[&format!("CritsDontAlways{ailment}")], cfg)
         || (is_alt && !db.flag(&["CritAlwaysAltAilments"], cfg));
-    let on_crit = if fixed { on_hit } else { 100.0 };
+    let on_crit = if fixed && !ignites_scorch {
+        on_hit
+    } else {
+        100.0
+    };
     let rest = final_share(env, ailment);
     (on_hit * rest, on_crit * rest)
 }

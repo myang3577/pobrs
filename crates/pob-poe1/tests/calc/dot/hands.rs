@@ -117,3 +117,25 @@ fn stack_potential_option_does_not_change_the_number_of_ignites() -> TestResult 
     assert_close(capped.stat("IgniteRollAverage"), 50.0);
     Ok(())
 }
+
+#[test]
+fn off_hand_can_use_the_accuracy_of_the_main_hand() -> TestResult {
+    const LINE: &str = "Off Hand Accuracy is equal to Main Hand Accuracy while wielding a Sword";
+    let gear = [
+        sword("Weapon 1", &["Quality: 0", "+1000 to Accuracy Rating"]),
+        sword("Weapon 2", &["Quality: 0"]),
+    ];
+    let hit_chance = |lines: &'static [&'static str]| {
+        let spec = Spec {
+            level: 80,
+            gear: &gear,
+            skill: true,
+            nodes: &[2],
+            ..Spec::default()
+        };
+        run(&spec, &[START_NODE, Node(2, "Line", "notable", lines)])
+            .map(|out| out.stat("OffHand.HitChance"))
+    };
+    assert!(hit_chance(&[LINE])? > hit_chance(&[])?);
+    Ok(())
+}

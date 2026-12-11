@@ -424,3 +424,24 @@ fn disabled_herald_clears_affected_by_herald_and_herald_multiplier() -> TestResu
     assert_eq!(disabled.stat("Armour"), 0.0);
     Ok(())
 }
+
+#[test]
+fn a_curse_that_the_player_casts_counts_as_cast_in_the_past() -> TestResult {
+    let bundle = bundle_with_hexes(&[("Vulnerability", 25.0)])?;
+    let chance = |groups: &str| -> Result<f64, Box<dyn std::error::Error>> {
+        let groups = format!("{SPELL}{groups}");
+        let spec = Spec {
+            groups: &groups,
+            nodes: &[2],
+            ..Spec::default()
+        };
+        let lines = &[
+            "20% chance to deal Double Damage if you've cast Vulnerability in the past 10 seconds",
+        ];
+        let nodes = [START_NODE, Node(2, "Lines", "normal", lines)];
+        Ok(eval_bundle(&spec, &nodes, &bundle)?.stat("DoubleDamageChance"))
+    };
+    assert_close(chance("")?, 0.0);
+    assert_close(chance(&hex_group("Vulnerability", ""))?, 20.0);
+    Ok(())
+}

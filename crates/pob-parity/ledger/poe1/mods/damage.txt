@@ -1,4 +1,1 @@
-poe1/mods/#% chance to deal Double Damage if you've cast Vulnerability in the past # seconds
-poe1/mods/#% increased Unearth Damage
-poe1/mods/Gain #% of Physical Damage as a Random Element if you've cast Elemental Weakness in the past # seconds
 poe1/mods/Hits have #% chance to ignore Enemy Physical Damage Reduction while you have Sacrificial Zeal

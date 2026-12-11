@@ -5,7 +5,7 @@ use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore};
 use super::super::skill::MainSkill;
 use super::super::{seed_offence_pools, timing};
 use super::breakdown::SkillStage;
-use super::hit_pass::{HitPass, hit_pass, record_total_dps};
+use super::hit_pass::{HitPass, MAIN_HAND_ACCURACY, hit_pass, record_total_dps};
 use crate::calc::modlib;
 use crate::calc::output::Poe1CalcOutput;
 use crate::calc::setup::Env;
@@ -98,6 +98,9 @@ fn off_hand_hit_pass<'a, 'e>(
         .unwrap_or(false)
     {
         off_db.state.set_condition("CritInPast8Sec", true);
+    }
+    if let Some(accuracy) = main_db.state.stats.get(MAIN_HAND_ACCURACY) {
+        off_db.state.set_stat(MAIN_HAND_ACCURACY, *accuracy);
     }
     let mut off_cfg = off_skill.config();
     off_cfg.distance = Some(off_skill.skill_distance(env));

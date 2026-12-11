@@ -1,3 +1,1 @@
-poe1/mods/#% chance to gain Alchemist's Genius when you use a Flask
-poe1/mods/Gain Alchemist's Genius when you use a Flask
 poe1/mods/Tinctures applied to you have #% increased Effect while affected by no Flasks

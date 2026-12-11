@@ -25,8 +25,8 @@ struct Transfer {
     flags: (ModFlags, ModFlags),
     /// Name of the modifier that scales the transfer.
     improved: Option<&'static str>,
-    /// Share of the value that applies to the other stat.
-    share: f64,
+    /// Share of the value that applies to the other stat. `None` applies all of it.
+    share: Option<f64>,
 }
 
 const PLAIN: Transfer = Transfer {
@@ -38,7 +38,7 @@ const PLAIN: Transfer = Transfer {
     to: "",
     flags: (ModFlags::NONE, ModFlags::NONE),
     improved: None,
-    share: 1.0,
+    share: None,
 };
 
 const CLAW: Transfer = Transfer {
@@ -48,7 +48,7 @@ const CLAW: Transfer = Transfer {
     ..PLAIN
 };
 
-const TRANSFERS: [Transfer; 9] = [
+const TRANSFERS: [Transfer; 10] = [
     Transfer {
         flag: "EvasionAppliesToSpellDamage",
         from: "Evasion",
@@ -89,6 +89,14 @@ const TRANSFERS: [Transfer; 9] = [
         ..CLAW
     },
     Transfer {
+        flag: "ManaAppliesToShockEffect",
+        from: "Mana",
+        to: "EnemyShockEffect",
+        improved: Some("ImprovedManaAppliesToShockEffect"),
+        share: Some(1.0),
+        ..PLAIN
+    },
+    Transfer {
         flag: "LightRadiusAppliesToAccuracy",
         from: "LightRadius",
         to: "Accuracy",
@@ -98,7 +106,7 @@ const TRANSFERS: [Transfer; 9] = [
         flag: "LightRadiusAppliesToAreaOfEffect",
         from: "LightRadius",
         to: "AreaOfEffect",
-        share: 0.5,
+        share: Some(0.5),
         ..PLAIN
     },
     Transfer {
@@ -138,11 +146,7 @@ impl Transfer {
 
     fn convert(&self, mut m: Mod, ratio: f64) -> Option<Mod> {
         let value = m.value.as_number()? * ratio;
-        let value = if self.share < 1.0 {
-            (value * self.share).floor()
-        } else {
-            value
-        };
+        let value = self.share.map_or(value, |share| (value * share).floor());
         m.value = ModValue::Number(value);
         self.to.clone_into(&mut m.name);
         let (lost, added) = self.flags;

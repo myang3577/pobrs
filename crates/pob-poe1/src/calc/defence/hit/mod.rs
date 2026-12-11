@@ -425,6 +425,9 @@ pub(super) fn calculate(
     }
     compute_ehp(env, out, &spec, taken_hits, cfg_not_hit, total_enemy_in);
 
+    for hit in &mut info {
+        hit.after_reduction_taken_mult *= 1.0 - spec.arctic_mitigation;
+    }
     let dr_max = out.stat("DamageReductionMax");
     let mut min_hit = f64::INFINITY;
     let mut second_min = f64::INFINITY;

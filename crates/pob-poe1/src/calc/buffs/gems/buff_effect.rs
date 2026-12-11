@@ -7,8 +7,9 @@ use pob_data_gen::constants::Poe1Constants;
 use pob_data_gen::game_data::SkillDef;
 
 use super::{
-    GemEffect, GlobalEffectMeta, add_mine_modifiers, add_stage_modifiers, add_support_level_mods,
-    level_stats, skill_keywords, stat_map_entries, support_gem_bonus, type_ids_of,
+    GemEffect, GlobalEffectMeta, add_extra_stats, add_mine_modifiers, add_stage_modifiers,
+    add_support_level_mods, level_stats, skill_keywords, stat_map_entries, support_gem_bonus,
+    type_ids_of,
 };
 use crate::calc::buffs::merge_mods;
 use crate::calc::modlib::{self, modifier, scale_mod_in_place, skill_data_flag, skill_data_num};
@@ -61,7 +62,8 @@ pub(in crate::calc::buffs) fn build_skill_buff_setup<'a>(
         support_gem_bonus(&skill_db, cfg, "level"),
         support_gem_bonus(&skill_db, cfg, "quality"),
     );
-    let stats = level_stats(&active, constants);
+    let mut stats = level_stats(&active, constants);
+    add_extra_stats(&mut stats, &skill_db, cfg);
     let active_source = format!("Skill:{}", active.skill.name);
     let active_entries = stat_map_entries(active.skill, &stats, constants, &active_source);
     let mut active_globals = Vec::new();

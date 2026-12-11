@@ -40,6 +40,19 @@ fn totem_level(skill: &MainSkill<'_>, db: &dyn ModStore, cfg: &EvalConfig) -> u3
     skill.level.map_or(1, |l| l.level_requirement.max(1))
 }
 
+/// Maximum life of the totems of a skill (`calcs.calcTotemLife`).
+pub(in super::super) fn life(
+    env: &Env<'_>,
+    skill: &MainSkill<'_>,
+    db: &dyn ModStore,
+    cfg: &EvalConfig,
+) -> f64 {
+    let level = totem_level(skill, db, cfg);
+    let base = env.constants.monster_tables.ally_life.at_level(level);
+    let base = (base * totem_life_mult(&skill.skill.id)).floor();
+    round(base * modifier(db, cfg, &["TotemLife"]))
+}
+
 /// Computes and writes totem placement, life, defence, and action speed outputs for totem skills.
 /// Returns `Some(totem_action_speed)` when the skill summons a totem, else `None`.
 pub(in super::super) fn calculate(
@@ -68,12 +81,8 @@ pub(in super::super) fn calculate(
             out.set("TotemPlacementTime", 1.0 / speed);
         }
     }
-    let level = totem_level(skill, db, cfg);
-    let base_life = env.constants.monster_tables.ally_life.at_level(level);
-    let life_mod = modifier(db, cfg, &["TotemLife"]);
-    let life = round((base_life * totem_life_mult(&skill.skill.id)).floor() * life_mod);
-    out.set("TotemLife", life);
-    out.set("TotemLifeMod", life_mod);
+    out.set("TotemLife", life(env, skill, db, cfg));
+    out.set("TotemLifeMod", modifier(db, cfg, &["TotemLife"]));
     out.set(
         "TotemEnergyShield",
         db.sum(ModType::Base, &["TotemEnergyShield"], cfg),

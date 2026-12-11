@@ -339,12 +339,14 @@ fn add_infinite_warcry_power(db: &mut ModDB<'_>) {
     }
 }
 
-/// Increased effect of corrupted magic jewels (`Adorned`) from all equipped items.
-fn adorned_jewel_effect(item_entries: &[(SlotItem, ParsedItem, Vec<Mod>)]) -> f64 {
-    item_entries
+/// Scales the modifiers of the equipped items that other items and passives strengthen.
+fn scale_bonuses(db: &ModDB<'_>, item_entries: &mut [(SlotItem, ParsedItem, Vec<Mod>)]) {
+    let adorned_inc = item_entries
         .iter()
         .filter_map(|(_, _, mods)| setup_items::jewel_data(mods, "corruptedMagicJewelIncEffect"))
-        .sum()
+        .sum();
+    gear::apply_jewel_scaling(db, item_entries, adorned_inc);
+    gear::apply_bonus_effects(db, item_entries);
 }
 
 /// Builds the setup-cached player modifier prefix (`CalcSetup.lua:602-699`): base constants,
@@ -488,8 +490,7 @@ pub(super) fn build_env<'a>(
     add_masteries(&mut db, tree, spec);
     add_tree_multipliers(&mut db, tree, spec);
     add_class_start_conditions(&mut db, tree, spec);
-    let adorned_inc = adorned_jewel_effect(&item_entries);
-    gear::apply_jewel_scaling(&db, &mut item_entries, adorned_inc);
+    scale_bonuses(&db, &mut item_entries);
     setup_items::apply_split_personality(&db, tree, spec, class, &mut item_entries);
     setup_items::mirror_kalandras_touch(&mut item_entries);
     cluster::apply(&mut db, &node_index, tree, spec, &item_entries, &granted);
@@ -503,6 +504,7 @@ pub(super) fn build_env<'a>(
     config_effects::add_conditional_enemy_config(&mut db, &mut enemy_db, &resolved.mods);
     let enemy_level = enemy::level(&config, level, constants);
     add_infinite_warcry_power(&mut db);
+    condition_effects::add_alchemists_genius(&mut db);
     let flask_recoveries = flasks::apply(&mut db, doc, data, &options);
     let keystones = keystones::merge(&mut db, tree, data, keystones);
     let enemy = set_up_enemy(
