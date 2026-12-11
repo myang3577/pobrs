@@ -11,7 +11,7 @@ pub(in crate::calc) fn test_attack_skill(
     stat_keys: &[&str],
     vals: &[f64],
 ) -> Value {
-    json!({
+    pob_fixtures::complete_skill(json!({
         "quality_stats": [], "alt_quality_stats": [],
         "id": id,
         "name": id,
@@ -46,7 +46,7 @@ pub(in crate::calc) fn test_attack_skill(
             }],
             "stat_map": {}
         }]
-    })
+    }))
 }
 
 pub(in crate::calc) fn make_gem_def(id: &str, is_support: bool) -> Value {

@@ -196,19 +196,14 @@ pub struct SkillDef {
     pub minion_list: Vec<String>,
     /// Upstream `minionSkillTypes`: sorted skill types of the skills that the minions use. A
     /// support can match these types instead of the types of the skill.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub minion_skill_types: Vec<String>,
     /// Upstream `ignoreMinionTypes`: the support does not match [`SkillDef::minion_skill_types`].
-    #[serde(default, skip_serializing_if = "is_false")]
     pub ignore_minion_types: bool,
-}
-
-#[expect(
-    clippy::trivially_copy_pass_by_ref,
-    reason = "the serde `skip_serializing_if` predicate takes a reference"
-)]
-fn is_false(value: &bool) -> bool {
-    !*value
+    /// Upstream `minionUses`: sorted names of the slots whose items the minions of the skill use.
+    pub minion_uses: Vec<String>,
+    /// Upstream `minionHasItemSet`: the gem selects the item set of [`SkillDef::minion_uses`].
+    /// Otherwise the minions use the items of the player.
+    pub minion_has_item_set: bool,
 }
 
 #[expect(

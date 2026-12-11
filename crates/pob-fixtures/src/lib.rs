@@ -100,7 +100,7 @@ pub fn poe2_constants_with(overrides: Value) -> Result<Poe2Constants, serde_json
 }
 
 /// Adds a table to the game data JSON `tables` for each table that it lacks: the Legion table with
-/// one passive, and the other tables empty.
+/// one passive, and the other tables empty. Also completes each skill and minion of `tables`.
 #[must_use]
 pub fn complete_game_data(tables: Value) -> Value {
     let mut data = json!({
@@ -120,7 +120,48 @@ pub fn complete_game_data(tables: Value) -> Value {
     if let (Value::Object(data), Value::Object(tables)) = (&mut data, tables) {
         data.extend(tables);
     }
+    for skill in data["skills"].as_array_mut().into_iter().flatten() {
+        *skill = complete_skill(skill.take());
+    }
+    if data["game"] == "poe2" {
+        for minion in data["minions"].as_object_mut().into_iter().flatten() {
+            complete_minion(minion.1);
+        }
+    }
     data
+}
+
+/// Returns the skill JSON `skill` with the fields that only a few skills use.
+#[must_use]
+pub fn complete_skill(mut skill: Value) -> Value {
+    add_missing(
+        &mut skill,
+        json!({
+            "minion_skill_types": [], "ignore_minion_types": false, "minion_uses": [],
+            "minion_has_item_set": false,
+        }),
+    );
+    skill
+}
+
+/// Adds to the `PoE` 2 minion JSON `minion` the stats of a spectre and of a companion.
+fn complete_minion(minion: &mut Value) {
+    add_missing(
+        minion,
+        json!({
+            "spectre_reservation": 0,
+            "companion": { "fire_resist": 0, "cold_resist": 0, "lightning_resist": 0,
+                "chaos_resist": 0, "reservation": 0 },
+        }),
+    );
+}
+
+fn add_missing(entry: &mut Value, fields: Value) {
+    if let (Value::Object(entry), Value::Object(fields)) = (entry, fields) {
+        for (name, value) in fields {
+            entry.entry(name).or_insert(value);
+        }
+    }
 }
 
 /// Writes the data files of `game` that a data directory needs besides its trees and game data.

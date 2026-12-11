@@ -28,9 +28,7 @@ fn eval(summon: &str, umbral_well: bool) -> Result<pob_poe2::calc::CalcOutput, S
         "skills": [fire_spell("CastTest", 100.0, 100.0), soul, bite],
         "minions": { "Skeleton": {
             "fire_resist": 0, "cold_resist": 0, "lightning_resist": 0, "chaos_resist": 0,
-            "companion": { "fire_resist": 0, "cold_resist": 0, "lightning_resist": 0,
-                           "chaos_resist": 0, "reservation": 30 },
-            "spectre_reservation": 45, "hostile": false, "name": "Skeleton", "life": 1.0,
+            "hostile": false, "name": "Skeleton", "life": 1.0,
             "damage": 1.0, "damage_spread": 0.0, "attack_time": 1.0, "crit_chance": 5.0,
             "base_damage_ignores_attack_speed": true, "limit": "ActiveSkeletonLimit",
             "skill_list": ["Bite"]

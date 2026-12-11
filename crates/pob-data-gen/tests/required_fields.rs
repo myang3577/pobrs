@@ -21,6 +21,8 @@ fn game_data() -> Value {
         "skills": [{"id": "skill", "name": "Skill", "is_support": false, "skill_types": [],
             "require_skill_types": [], "add_skill_types": [], "exclude_skill_types": [],
             "levels": [level], "stat_sets": [stat_set], "alt_quality_stats": [],
+            "minion_skill_types": [], "ignore_minion_types": false, "minion_uses": [],
+            "minion_has_item_set": false,
             "quality_stats": [{"stat": "s", "per_quality": 1, "stat_set_indexes": []}]}],
         "minions": {"minion": {"name": "Minion", "life": 1, "damage": 1, "attack_time": 1,
             "fire_resist": 0, "cold_resist": 0, "lightning_resist": 0, "chaos_resist": 0,
@@ -96,7 +98,17 @@ fn game_data_without_an_exported_field_does_not_load() -> TestResult {
             ),
             ("/bases/0", &["implicit_mod_types"]),
             ("/gems/0", &["additional_granted_effect_ids"]),
-            ("/skills/0", &["quality_stats", "alt_quality_stats"]),
+            (
+                "/skills/0",
+                &[
+                    "quality_stats",
+                    "alt_quality_stats",
+                    "minion_skill_types",
+                    "ignore_minion_types",
+                    "minion_uses",
+                    "minion_has_item_set",
+                ],
+            ),
             ("/skills/0/levels/0", &["stat_interpolation"]),
             ("/skills/0/quality_stats/0", &["stat_set_indexes"]),
             ("/skills/0/stat_sets/0", &["base_flags", "stat_map"]),
@@ -148,11 +160,35 @@ fn game_data_without_legion_passives_does_not_load() -> TestResult {
     for game in ["poe1", "poe2"] {
         let mut data = game_data();
         data["game"] = json!(game);
+        data["minions"] = json!({});
         serde_json::from_value::<GameDataBundle>(data.clone())?;
         data["legion"]["nodes"] = json!([]);
         let err = serde_json::from_value::<GameDataBundle>(data).err();
         let err = err.map_or_default(|err| err.to_string());
         assert!(err.contains("no Legion passives"), "{game}: {err}");
+    }
+    Ok(())
+}
+
+#[test]
+fn poe2_minion_without_spectre_or_companion_stats_does_not_load() -> TestResult {
+    let load = |data: &Value| serde_json::from_value::<GameDataBundle>(data.clone());
+    let mut data = game_data();
+    load(&data)?;
+    data["game"] = json!("poe2");
+    data["minions"]["minion"]["spectre_reservation"] = json!(50);
+    let companion = json!({"fire_resist": 0, "cold_resist": 0, "lightning_resist": 0,
+        "chaos_resist": 0, "reservation": 30});
+    data["minions"]["minion"]["companion"] = companion;
+    load(&data)?;
+    for stat in ["spectre_reservation", "companion"] {
+        let mut partial = data.clone();
+        partial["minions"]["minion"][stat] = Value::Null;
+        let message = load(&partial).err().map_or_default(|err| err.to_string());
+        assert!(
+            message.contains(&format!("minion minion has no {stat}")),
+            "{message}"
+        );
     }
     Ok(())
 }

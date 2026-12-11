@@ -80,7 +80,7 @@ pub(crate) fn skill(id: &str, damage: f64, support_more: Option<f64>) -> serde_j
                           "levels": [{"stat_interpolation": [], "level": 1, "values": values}], "label": null,
                           "base_effectiveness": null, "incremental_effectiveness": null});
     json!({
-        "quality_stats": [], "alt_quality_stats": [],
+        "quality_stats": [], "alt_quality_stats": [], "minion_skill_types": [], "ignore_minion_types": false, "minion_uses": [], "minion_has_item_set": false,
         "id": id, "name": id, "is_support": is_support, "cast_time": 1.0, "part_count": 0,
         "skill_types": if is_support { json!([]) } else { json!(["Spell", "Damage", "Hit"]) },
         "require_skill_types": if is_support { json!(["Spell"]) } else { json!([]) },

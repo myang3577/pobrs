@@ -192,12 +192,11 @@ fn effect_reserved(
     skill_db.add_list(&setup.mods);
     let mut bases = pool_bases(&setup, lvl);
     if let Some(minion) = minion_kind(env, effect, Some(&gem.minion), data) {
-        match minion.origin {
-            Origin::Summoned => {}
-            Origin::Spectre => bases[SPIRIT].flat = minion.def.spectre_reservation.unwrap_or(0.0),
-            Origin::Beast => {
-                bases[SPIRIT].percent = minion.def.companion.map_or(0.0, |beast| beast.reservation);
-            }
+        let def = minion.def;
+        match (minion.origin, def.spectre_reservation, &def.companion) {
+            (Origin::Spectre, Some(flat), _) => bases[SPIRIT].flat = flat,
+            (Origin::Beast, _, Some(beast)) => bases[SPIRIT].percent = beast.reservation,
+            _ => {}
         }
     }
     if setup.types.contains("IsBlasphemy") {

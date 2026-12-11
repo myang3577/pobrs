@@ -293,7 +293,7 @@ mod tests {
 
     fn summon(name: &str) -> Result<SkillDef, String> {
         serde_json::from_value(json!({
-            "quality_stats": [], "alt_quality_stats": [], "id": name, "name": name,
+            "quality_stats": [], "alt_quality_stats": [], "minion_skill_types": [], "ignore_minion_types": false, "minion_uses": [], "minion_has_item_set": false, "id": name, "name": name,
             "is_support": false, "skill_types": ["Companion"], "require_skill_types": [],
             "add_skill_types": [], "exclude_skill_types": [], "levels": [], "stat_sets": []
         }))
