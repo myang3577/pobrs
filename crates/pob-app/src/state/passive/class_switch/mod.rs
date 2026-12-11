@@ -57,7 +57,10 @@ impl OldClassState {
 }
 
 /// Class of `spec`. `None` when the spec has no class ID or the tree does not know it.
-pub(crate) fn spec_class<'a>(tree: &'a PassiveTreeData, spec: &TreeSpec) -> Option<&'a TreeClass> {
+pub(in crate::state) fn spec_class<'a>(
+    tree: &'a PassiveTreeData,
+    spec: &TreeSpec,
+) -> Option<&'a TreeClass> {
     match tree.game {
         Game::Poe1 => tree
             .classes

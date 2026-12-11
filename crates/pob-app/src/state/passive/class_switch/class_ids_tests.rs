@@ -1,7 +1,7 @@
 //! `PoE` 2 builds whose `classId` has the numbering of an older tree.
 
 use pob_core::Game;
-use pob_core::build_xml::TreeSpec;
+use pob_core::build_xml::{BuildDocument, TreeSpec};
 use pob_core::tree_url::decode_tree_url;
 use serde_json::json;
 
@@ -86,6 +86,12 @@ fn a_tree_spec_and_a_tree_url_keep_the_class_of_the_build() -> TestResult {
         let mut state = sorceress_state(version, class_ids)?;
         let url = state.export_active_tree_url()?;
         assert_eq!(decode_tree_url(Game::Poe2, &url)?.class_id, 7);
+        // A save keeps the class ID of the file.
+        let saved = BuildDocument::parse(&state.export_build_xml()?)?;
+        let saved_url = saved.specs[0].url.as_deref().ok_or("no URL")?;
+        let saved_class = decode_tree_url(Game::Poe2, saved_url)?.class_id;
+        assert_eq!(Some(u32::from(saved_class)), saved.specs[0].class_id);
+        assert_ne!(saved_class, 7);
 
         state.set_active_spec(2)?;
         let doc = state.active_build().ok_or("no build")?;

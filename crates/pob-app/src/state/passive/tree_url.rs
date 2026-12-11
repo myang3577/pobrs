@@ -5,7 +5,7 @@ use pob_core::build_xml::TreeSpec;
 use pob_core::tree_url::{DecodedTreeUrl, TREE_URL_PREFIX, decode_tree_url};
 use pob_data_gen::tree::{NodeKind, PassiveTreeData};
 
-use super::class_switch::start_nodes;
+use super::class_switch::{spec_class, start_nodes};
 use crate::evaluate::active_spec;
 use crate::state::edit::not_found;
 use crate::state::sets::{push_tree_spec, require_title};
@@ -108,7 +108,7 @@ fn url_with_version(url: &str, version: &str) -> String {
 
 impl AppState {
     /// Encodes the active passive tree spec into an official passive skill tree URL. As in
-    /// upstream, only a `PoE` 1 URL has the tree version.
+    /// upstream, only a `PoE` 1 URL has the tree version, and the class ID is that of the tree.
     ///
     /// # Errors
     ///
@@ -121,7 +121,11 @@ impl AppState {
             .bundle(doc.game)
             .map(|bundle| bundle.tree_for_version(spec.tree_version.as_deref()))
             .transpose()?;
-        let url = crate::export::encode_spec_url(spec, tree)?;
+        let mut spec = spec.clone();
+        if let Some(class) = tree.and_then(|tree| spec_class(tree, &spec)) {
+            spec.class_id = Some(class.id);
+        }
+        let url = crate::export::encode_spec_url(&spec, tree)?;
         let version = tree.map_or(spec.tree_version.as_deref(), |tree| {
             Some(tree.tree_version.as_str())
         });

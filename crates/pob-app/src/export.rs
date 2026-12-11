@@ -11,7 +11,7 @@ use pob_core::tree_url::{TreeUrlError, decode_tree_url, encode_tree_url_excludin
 use pob_data_gen::tree::PassiveTreeData;
 
 use crate::element::Element;
-use crate::state::{active_item_set_ref, is_start_node, spec_class};
+use crate::state::{active_item_set_ref, is_start_node};
 use crate::{AppError, GameBundle, UnifiedCalcOutput};
 
 /// Standard `PoB` `<PlayerStat>` keys refreshed on XML and share-code export.
@@ -100,17 +100,12 @@ const EXPORT_PLAYER_STATS: &[&str] = &[
     "ActiveMinionLimit",
 ];
 
-/// Encodes `spec` into an official passive tree URL. With `tree`, the URL has the class ID of the
-/// tree and no start nodes.
+/// Encodes `spec` into an official passive tree URL, omitting start nodes when `tree` is loaded.
 pub(crate) fn encode_spec_url(
     spec: &TreeSpec,
     tree: Option<&PassiveTreeData>,
 ) -> Result<String, TreeUrlError> {
-    let mut url_spec = spec.clone();
-    if let Some(class) = tree.and_then(|tree| spec_class(tree, spec)) {
-        url_spec.class_id = Some(class.id);
-    }
-    encode_tree_url_excluding(&url_spec, &start_nodes(spec, tree))
+    encode_tree_url_excluding(spec, &start_nodes(spec, tree))
 }
 
 fn start_nodes(spec: &TreeSpec, tree: Option<&PassiveTreeData>) -> Vec<u32> {

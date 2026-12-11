@@ -34,8 +34,8 @@ pub use choices::{PassiveAttribute, accepts_tattoos, is_attribute_node, node_tat
 use choices::{choose_attribute, clear_attributes};
 pub use class_switch::ClassChange;
 use class_switch::class_start_node;
-pub(super) use class_switch::{OldClassState, migrate_class_nodes, start_nodes};
-pub(crate) use class_switch::{is_start_node, spec_class};
+pub(crate) use class_switch::is_start_node;
+pub(super) use class_switch::{OldClassState, migrate_class_nodes, spec_class, start_nodes};
 pub(super) use cluster::cluster_subgraphs_for;
 use cluster::{neighbors_with_clusters, validate_node_target};
 pub(super) use node_power::NodePowerCache;
