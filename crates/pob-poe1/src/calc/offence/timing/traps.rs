@@ -9,9 +9,6 @@ use crate::calc::modlib::{modifier, skill_data_num, value};
 use crate::calc::output::Poe1CalcOutput;
 use crate::calc::setup::Env;
 
-const TRIGGER_RADIUS_BASE: f64 = 10.0;
-const DETONATION_RADIUS_BASE: f64 = 60.0;
-const AURA_RADIUS_BASE: f64 = 35.0;
 /// Throwing mines takes this much longer for each additional mine thrown.
 const EXTRA_THROW_TIME: f64 = 0.1;
 
@@ -142,7 +139,7 @@ fn trap_time(
     let radius = (
         "TrapTriggerAreaOfEffect",
         "TrapTriggerRadius",
-        TRIGGER_RADIUS_BASE,
+        env.constants.misc.trap_trigger_radius_base,
     );
     record_radius(db, cfg, radius, out);
     1.0 / speed / count
@@ -169,11 +166,12 @@ fn mine_time(
     let radius = (
         "MineDetonationAreaOfEffect",
         "MineDetonationRadius",
-        DETONATION_RADIUS_BASE,
+        env.constants.misc.mine_detonation_radius_base,
     );
     record_radius(db, cfg, radius, out);
     if skill.has_type("Aura") {
-        let aura = calc_radius(AURA_RADIUS_BASE, out.stat("AreaOfEffectMod"), 1.0);
+        let base = env.constants.misc.mine_aura_radius_base;
+        let aura = calc_radius(base, out.stat("AreaOfEffectMod"), 1.0);
         out.set("MineAuraRadius", aura);
         out.set("MineAuraRadiusMetre", aura / 10.0);
     }
