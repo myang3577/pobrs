@@ -332,9 +332,14 @@ pub(super) fn set_hit_time(
     let (time, interval) = if let Some(time) = skill_data_num(db, cfg, "hitTimeOverride") {
         (time, time)
     } else if let Some(multiplier) = skill_data_num(db, cfg, "hitTimeMultiplier") {
-        // A skill that never triggers has no time.
-        let time = out.stats.get("Time").copied().unwrap_or(f64::INFINITY) * multiplier;
-        let interval = if skill_data_flag(db, cfg, "triggered") {
+        let triggered = skill_data_flag(db, cfg, "triggered");
+        let never_triggers = triggered && out.stat("Speed") == 0.0;
+        let time = if never_triggers {
+            f64::INFINITY
+        } else {
+            out.stat("Time") * multiplier
+        };
+        let interval = if triggered {
             time.max(cooldown)
         } else {
             time + cooldown

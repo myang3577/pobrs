@@ -49,6 +49,8 @@ pub(super) struct HitState<'a> {
     pub(super) quantity: f64,
     /// The skill triggers when the player dies.
     pub(super) on_death: bool,
+    /// Cooldown that limits the ignites.
+    pub(super) ignite_cooldown: Option<f64>,
     /// The skill shows the damage of one use instead of its DPS.
     pub(super) show_average: bool,
     table: &'a ConversionTable,
@@ -279,6 +281,20 @@ fn calc_bleed(
     dps
 }
 
+/// Cooldown that limits the ignites of a skill. Upstream does not see the one of a triggered
+/// attack.
+fn ignite_cooldown(
+    skill: &MainSkill<'_>,
+    db: &dyn ModStore,
+    cfg: &EvalConfig,
+    out: &Poe1CalcOutput,
+) -> Option<f64> {
+    if skill.is_attack() && timing::triggers::triggered_speed(db, cfg).is_some() {
+        return None;
+    }
+    out.stats.get("Cooldown").copied()
+}
+
 /// Calculates damaging ailments, Impale, `TotalDot`, `TotalDotDPS`, and `CombinedDPS`.
 pub(super) fn calculate(
     env: &Env<'_>,
@@ -290,7 +306,6 @@ pub(super) fn calculate(
     breakdown: Option<&mut StatBreakdown>,
 ) -> AilmentSummary {
     let total_dps = out.stat("TotalDPS");
-    let hit_chance = out.stat("HitChance");
     let crit_chance = out.stat("CritChance");
     let dps_multiplier = timing::dps_multiplier(db, cfg);
     let speed = timing::hit_rate(out) * dps_multiplier;
@@ -307,10 +322,11 @@ pub(super) fn calculate(
         dps_multiplier,
         ailment_effect: RuthlessBlows::new(env, db, cfg).ailment_effect()
             * timing::warcry::ailment_multiplier(db, out),
-        hit_chance,
+        hit_chance: out.stat("HitChance"),
         crit_chance,
         quantity: quantity_multiplier(db, cfg, out),
         on_death: skill_data_flag(db, cfg, "triggeredOnDeath"),
+        ignite_cooldown: ignite_cooldown(skill, db, cfg, out),
         show_average: show_avg,
         table: &table,
         base,
@@ -345,7 +361,7 @@ pub(super) fn calculate(
         cfg,
         ImpaleInput {
             speed: state.quantity * if show_avg { dps_multiplier } else { speed },
-            hit_chance,
+            hit_chance: state.hit_chance,
             crit_chance,
             stored_hit_avg: impale_stored,
             on_hit: chances.impale_hit,

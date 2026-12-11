@@ -186,11 +186,25 @@ pub(in crate::calc::offence) fn calc_poison(
         b.add_ailment_dps_components((base_dps, effect_mod, rate_mod, eff_mult, 1.0), DOT_DPS_CAP);
     }
     let single_dps = (base_dps * effect_mod * rate_mod * eff_mult).min(DOT_DPS_CAP);
-    let active = if state.show_average { 1.0 } else { stacks };
-    let total_dps = (single_dps * active * state.quantity).min(DOT_DPS_CAP);
-    out.set("PoisonDPS", single_dps);
-    out.set("PoisonDamage", single_dps * duration);
+    record_damage(state, (single_dps, duration, stacks), out)
+}
+
+/// Sets the damage outputs. Returns the DPS of all poisons.
+fn record_damage(
+    state: &HitState<'_>,
+    (dps, duration, stacks): (f64, f64, f64),
+    out: &mut Poe1CalcOutput,
+) -> f64 {
+    out.set("PoisonDPS", dps);
+    out.set("PoisonDamage", dps * duration);
     out.set("PoisonStacks", stacks);
-    out.set("TotalPoisonDPS", total_dps);
-    total_dps
+    let active = if state.show_average {
+        out.set("TotalPoisonAverageDamage", dps * duration);
+        1.0
+    } else {
+        stacks
+    };
+    let total = (dps * active * state.quantity).min(DOT_DPS_CAP);
+    out.set("TotalPoisonDPS", total);
+    total
 }

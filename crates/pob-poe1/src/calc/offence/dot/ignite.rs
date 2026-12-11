@@ -110,16 +110,18 @@ fn active_hits(state: &HitState<'_>, duration: f64, out: &Poe1CalcOutput) -> f64
     if state.on_death {
         return state.dps_multiplier;
     }
+    let Some(cooldown) = state.ignite_cooldown else {
+        return state.active(duration);
+    };
     let time = |name: &str| out.stats.get(name).copied();
-    // A skill that never triggers has no time.
+    // A spell that never triggers has no time.
     let use_time = time("HitTime").or_else(|| time("Time"));
-    let interval = time("Cooldown")
-        .map(|cooldown| cooldown.max(use_time.unwrap_or(f64::INFINITY)))
-        .filter(|interval| *interval > 0.0);
-    interval.map_or_else(
-        || state.active(duration),
-        |interval| duration / interval * state.dps_multiplier,
-    )
+    let interval = cooldown.max(use_time.unwrap_or(f64::INFINITY));
+    if interval > 0.0 {
+        duration / interval * state.dps_multiplier
+    } else {
+        state.active(duration)
+    }
 }
 
 fn record_ignite_burning_ground(
