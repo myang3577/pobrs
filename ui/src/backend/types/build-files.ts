@@ -40,8 +40,26 @@ interface SavedBuildList {
   readonly folders: readonly SavedFolderEntry[];
 }
 
+/** An item that all builds of a game share. */
+interface SharedItem {
+  readonly id: number;
+  readonly title: string;
+  readonly raw: string;
+}
+
+/** The commands of the items that all builds of the active game share. */
+interface SharedItemCommands {
+  listSharedItems: () => Promise<readonly SharedItem[]>;
+  /** Adds a copy of an item of the build to the shared items. Returns the shared items. */
+  shareItem: (itemId: number) => Promise<readonly SharedItem[]>;
+  /** Adds a copy of a shared item to the item pool of the build. */
+  addSharedItem: (id: number) => Promise<BuildView>;
+  /** Removes a shared item. Returns the shared items. */
+  deleteSharedItem: (id: number) => Promise<readonly SharedItem[]>;
+}
+
 /** The commands of saved builds, build files, and links to build sites. */
-interface BuildFileCommands {
+interface BuildFileCommands extends SharedItemCommands {
   /** Quits the desktop app. It asks first when the build has unsaved changes. */
   closeApp: () => Promise<void>;
   /** The build site link in pasted text. `undefined` when it is not a link. Downloads nothing. */
@@ -71,4 +89,12 @@ interface BuildFileCommands {
   exportBuildFile: (path: string) => Promise<void>;
 }
 
-export type { BuildFileCommands, BuildLink, SavedBuildEntry, SavedBuildList, SavedKind };
+export type {
+  BuildFileCommands,
+  BuildLink,
+  SavedBuildEntry,
+  SavedBuildList,
+  SavedKind,
+  SharedItem,
+  SharedItemCommands,
+};

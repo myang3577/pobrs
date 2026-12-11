@@ -339,9 +339,19 @@ impl AppState {
     ///
     /// Returns an error if there is no active build, the item is missing, or there are no IDs left.
     pub fn duplicate_pool_item(&mut self, item_id: u32) -> Result<u32, AppError> {
+        let item = find_item_ref(self.active_build_ref()?, item_id)?.clone();
+        self.add_item_copy(&item)
+    }
+
+    /// Adds a copy of an item, for example of a shared item, to the item pool. Returns its ID.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if no build is imported or the build has no free item ID.
+    pub fn add_item_copy(&mut self, item: &RawItem) -> Result<u32, AppError> {
         self.recorded(|state| {
             let doc = state.active_build_mut()?;
-            let mut copy = find_item_ref(doc, item_id)?.clone();
+            let mut copy = item.clone();
             let id = next_item_id(doc);
             if doc.items.iter().any(|item| item.id == id) {
                 return Err(AppError::InvalidInput(

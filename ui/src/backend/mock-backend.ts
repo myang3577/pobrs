@@ -198,6 +198,7 @@ function createMockClient(): IpcClient {
     }),
     ...createNativeMockCommands({
       activeGame: () => state.build?.game ?? state.activeGame,
+      edit,
       history: state.history,
       importBuild: (input) => importInto(state, input),
       loaded: state.loaded,

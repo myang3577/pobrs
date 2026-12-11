@@ -26,6 +26,9 @@ const SAVED_LIST = {
   folders: [{ modified: 1_700_000_000_000, path: "F" }],
 };
 
+const ITEM_ID = 7;
+const SHARED_ID = 3;
+
 type Invoke = (command: string, args?: Readonly<Record<string, unknown>>) => Promise<unknown>;
 
 describe("saved build commands", () => {
@@ -67,5 +70,25 @@ describe("saved build commands", () => {
       }),
     );
     expect(errors).toHaveLength(answers.length);
+  });
+});
+
+describe("shared item commands", () => {
+  it("send the IDs and return the shared items", async () => {
+    const items = [{ id: SHARED_ID, raw: "Rarity: RARE", title: "Doom Bite" }];
+    const invoke = vi.fn<Invoke>().mockResolvedValue(items);
+    const client = createBuildFileCommands(invoke);
+
+    await expect(client.listSharedItems()).resolves.toStrictEqual(items);
+    await client.shareItem(ITEM_ID);
+    await client.deleteSharedItem(SHARED_ID);
+    await expect(client.addSharedItem(SHARED_ID)).rejects.toThrow("add_shared_item");
+
+    expect(invoke.mock.calls).toStrictEqual([
+      ["list_shared_items"],
+      ["share_item", { itemId: ITEM_ID }],
+      ["delete_shared_item", { id: SHARED_ID }],
+      ["add_shared_item", { id: SHARED_ID }],
+    ]);
   });
 });

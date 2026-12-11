@@ -14,8 +14,8 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use persist::settings::{DesktopStatus, SettingsStore};
-use persist::{build_files, bundled_data, close_guard, saved_builds};
-use pob_app::{AppError, AppState, SavedBuildsStore, UnifiedCalcOutput};
+use persist::{build_files, bundled_data, close_guard, saved_builds, shared_items};
+use pob_app::{AppError, AppState, SavedBuildsStore, SharedItemsStore, UnifiedCalcOutput};
 use pob_core::Game;
 use tauri::{Manager, State};
 
@@ -31,6 +31,7 @@ pub struct DesktopState {
     /// Item view metadata of the last view of the active build.
     item_views: Arc<Mutex<build_view::ItemViewCache>>,
     builds: SavedBuildsStore,
+    shared_items: SharedItemsStore,
     settings: SettingsStore,
     assets: assets::AssetStore,
 }
@@ -48,7 +49,8 @@ pub(crate) async fn run_blocking<T: Send + 'static>(
 
 impl DesktopState {
     /// Creates a new desktop state initialized to Path of Exile 1 with a clean Level 1 build.
-    /// Saved builds live in `builds_dir`. Settings live in the file `settings_path`.
+    /// Saved builds live in `builds_dir`, and shared items next to it. Settings live in the file
+    /// `settings_path`.
     #[must_use]
     pub fn new(builds_dir: PathBuf, settings_path: PathBuf) -> Self {
         let mut session = AppState::new();
@@ -56,6 +58,7 @@ impl DesktopState {
         Self {
             session: Arc::new(Mutex::new(session)),
             item_views: Arc::default(),
+            shared_items: SharedItemsStore::new(builds_dir.with_file_name("shared-items")),
             builds: SavedBuildsStore::new(builds_dir),
             settings: SettingsStore::open(settings_path),
             assets: assets::AssetStore::default(),

@@ -42,6 +42,7 @@ pub use pob_poe1::calc::{
 };
 pub use saved_builds::{
     SavedBuildEntry, SavedBuildList, SavedBuildsStore, SavedFolderEntry, SavedKind,
+    SharedItemsStore,
 };
 pub use state::{
     ActiveSkillOption, AffixGroupOption, AffixQuery, AffixTierOption, AltVariantControl,

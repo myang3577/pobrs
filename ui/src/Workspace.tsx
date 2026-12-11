@@ -96,6 +96,7 @@ const PANELS: Readonly<Record<Tab, (props: WorkspaceProps) => JSX.Element>> = {
       availableItemAffixes={workbench.availableItemAffixes}
       clusterJewelCatalog={workbench.clusterJewelCatalog}
       clusterJewelAffixes={workbench.clusterJewelAffixes}
+      sharedItems={workbench}
       listBaseItems={workbench.listBaseItems}
       listRunes={workbench.listRunes}
       listUniques={workbench.listUniques}

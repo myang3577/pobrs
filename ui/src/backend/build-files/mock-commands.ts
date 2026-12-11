@@ -16,16 +16,17 @@ import type {
 import { moveSaved, newPath, saveBuild, savedBuild, savedList } from "./mock-store";
 import { GAME_LABELS } from "../../shared/game-labels";
 import type { MockHistory } from "./mock-history";
+import type { SharedItemMockContext } from "./mock-shared";
 import { createMockLinkCommands } from "./mock-links";
+import { createSharedItemMocks } from "./mock-shared";
 import { diffBuilds } from "../mock-build/sets";
 import { recalculate } from "../mock-stats";
 
-interface BuildFileMockContext {
+interface BuildFileMockContext extends SharedItemMockContext {
   /** The game of the active build, or the active game when no build is imported. */
   readonly activeGame: () => Game;
   readonly history: MockHistory;
   readonly loaded: ReadonlySet<Game>;
-  readonly requireBuild: () => BuildView;
   readonly importBuild: (input: string) => BuildImportSummary;
   /** Makes a saved build the active build. */
   readonly startBuild: (build: BuildView, path: string) => BuildView;
@@ -77,6 +78,7 @@ function createBuildFileMockCommands(context: BuildFileMockContext): BuildFileCo
   }
   return {
     ...createMockLinkCommands(),
+    ...createSharedItemMocks(context),
     closeApp: async () => {
       // A browser tab has no app to quit.
     },

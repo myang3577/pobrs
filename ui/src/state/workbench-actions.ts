@@ -14,6 +14,9 @@ type WorkbenchQueries = Pick<
   IpcClient,
   | "availableItemAffixes"
   | "closeApp"
+  | "deleteSharedItem"
+  | "listSharedItems"
+  | "shareItem"
   | "clusterJewelAffixes"
   | "clusterJewelCatalog"
   | "compareTreeSpecs"
@@ -78,6 +81,7 @@ function createQueries(client: IpcClient): WorkbenchQueries {
     clusterJewelCatalog: async () => client.clusterJewelCatalog(),
     compareTreeSpecs: async (...args) => client.compareTreeSpecs(...args),
     computeNodePower: async (...args) => client.computeNodePower(...args),
+    deleteSharedItem: async (...args) => client.deleteSharedItem(...args),
     downloadBuildLink: async (...args) => client.downloadBuildLink(...args),
     exportActiveTreeUrl: async () => client.exportActiveTreeUrl(),
     findBuildLink: async (...args) => client.findBuildLink(...args),
@@ -88,12 +92,14 @@ function createQueries(client: IpcClient): WorkbenchQueries {
     listBaseItems: async (...args) => client.listBaseItems(...args),
     listGems: async (...args) => client.listGems(...args),
     listRunes: async (...args) => client.listRunes(...args),
+    listSharedItems: async () => client.listSharedItems(),
     listUniques: async (...args) => client.listUniques(...args),
     pickPath: async (...args) => client.pickPath(...args),
     previewMasteryEffect: async (...args) => client.previewMasteryEffect(...args),
     rankAnoints: async (...args) => client.rankAnoints(...args),
     rankSupportGems: async (...args) => client.rankSupportGems(...args),
     rankUniquesForSlot: async (...args) => client.rankUniquesForSlot(...args),
+    shareItem: async (...args) => client.shareItem(...args),
     timelessFinderCatalog: async (...args) => client.timelessFinderCatalog(...args),
   };
 }

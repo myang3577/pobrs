@@ -16,6 +16,7 @@ mod files;
 mod folder_tests;
 mod list;
 mod path;
+mod shared_items;
 #[cfg(test)]
 mod tests;
 
@@ -24,6 +25,7 @@ use files::{
 };
 pub use list::{SavedBuildEntry, SavedBuildList, SavedFolderEntry};
 use path::StorePath;
+pub use shared_items::SharedItemsStore;
 
 /// The kind of an entry in the list of saved builds.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

@@ -10,10 +10,13 @@ import type {
   Game,
   PickRequest,
   SavedBuildList,
+  SharedItem,
+  SharedItemCommands,
 } from "../types";
 import {
   expectNullableNumber,
   expectNullableString,
+  expectNumber,
   expectRecord,
   expectRecords,
   expectString,
@@ -68,6 +71,27 @@ function parseSavedBuildList(value: unknown, command: string): SavedBuildList {
   };
 }
 
+function parseSharedItems(value: unknown, command: string): readonly SharedItem[] {
+  return expectRecords(value, command, "shared item").map((item) => ({
+    id: expectNumber(item, "id", command),
+    raw: expectString(item, "raw", command),
+    title: expectString(item, "title", command),
+  }));
+}
+
+function createSharedItemCommands(invoke: Invoke): SharedItemCommands {
+  return {
+    addSharedItem: async (id) =>
+      parseBuildView(await invoke("add_shared_item", { id }), "add_shared_item"),
+    deleteSharedItem: async (id) =>
+      parseSharedItems(await invoke("delete_shared_item", { id }), "delete_shared_item"),
+    listSharedItems: async () =>
+      parseSharedItems(await invoke("list_shared_items"), "list_shared_items"),
+    shareItem: async (itemId) =>
+      parseSharedItems(await invoke("share_item", { itemId }), "share_item"),
+  };
+}
+
 function createBuildFileCommands(invoke: Invoke): BuildFileCommands {
   async function view(command: string, name: string): Promise<BuildView> {
     return parseBuildView(await invoke(command, { name }), command);
@@ -79,6 +103,7 @@ function createBuildFileCommands(invoke: Invoke): BuildFileCommands {
     return parseSavedBuildList(await invoke(command, args), command);
   }
   return {
+    ...createSharedItemCommands(invoke),
     closeApp: async () => {
       await invoke("close_app");
     },

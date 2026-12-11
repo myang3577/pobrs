@@ -576,6 +576,8 @@ export type {
   SavedBuildEntry,
   SavedBuildList,
   SavedKind,
+  SharedItem,
+  SharedItemCommands,
 } from "./build-files";
 export type { ClassChangeInput, SetBuildHeaderInput, SetCharacterChoicesInput } from "./character";
 export type { ExtraTreeImage, GameAssetManifest, SpriteRect } from "./assets";
