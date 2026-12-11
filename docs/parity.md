@@ -291,6 +291,10 @@ tools/parity/capture_variations.sh <poe1|poe2> <pob_repo> <pobrs-parity> <jobs>
 each base and each case in a new process, as the matrix capture does. The capture stops when an input
 case stops upstream. Capture the matrix first, because a variation can have a matrix case as base.
 
+Do not add a case where two items disable each other, such as two rings with "Can't use other
+Rings". Upstream disables the first key of `pairs(itemDisablers)` (`CalcSetup.lua:997-1015`), and
+the LuaJIT order of string keys changes between processes, so the golden of such a case is random.
+
 Failing variations go in the same ledger as the matrix, in `<game>/variations/<kind>.txt`, with the
 same rules.
 
@@ -301,11 +305,11 @@ the engine does not emit.
 
 | Game | Kind       | Cases |  Pass | Fail | Not compared |
 | ---- | ---------- | ----: | ----: | ---: | -----------: |
-| poe1 | `disabled` |     8 |     5 |    3 |            0 |
-| poe1 | `granted`  |   263 |   216 |   47 |            0 |
-| poe1 | `items`    |   832 |   709 |  104 |           19 |
-| poe1 | `skills`   |   648 |   557 |   88 |            3 |
-| poe1 | All        | 1,751 | 1,487 |  242 |           22 |
+| poe1 | `disabled` |     8 |     8 |    0 |            0 |
+| poe1 | `granted`  |   263 |   246 |   17 |            0 |
+| poe1 | `items`    |   826 |   776 |   29 |           21 |
+| poe1 | `skills`   |   648 |   604 |   41 |            3 |
+| poe1 | All        | 1,745 | 1,634 |   87 |           24 |
 | poe2 | `config`   |    30 |    19 |    7 |            4 |
 | poe2 | `disabled` |     7 |     0 |    7 |            0 |
 | poe2 | `granted`  |   231 |   186 |   45 |            0 |
