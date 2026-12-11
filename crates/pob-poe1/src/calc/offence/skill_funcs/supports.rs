@@ -42,7 +42,10 @@ pub(super) fn unleash(func: &mut SkillFunc<'_, '_>) {
     let seals = func.base("SealCount");
     func.out.set("SealCooldown", cooldown);
     func.out.set("SealMax", seals);
-    func.out.set("AverageBurstHits", seals);
+    // The repeats of another support are the burst of the skill instead.
+    if func.out.stat("Repeats") <= 1.0 {
+        func.out.set("AverageBurstHits", seals);
+    }
     func.out.set("TimeMaxSeals", cooldown * seals);
     if func.data_opt("hitTimeOverride").is_some() {
         return;

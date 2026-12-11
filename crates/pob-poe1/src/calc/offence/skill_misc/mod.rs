@@ -16,6 +16,7 @@ pub(super) mod full_dps;
 mod minion;
 pub(super) mod mirage;
 mod pacts;
+mod self_hit;
 
 pub(super) use pacts::apply_pacts;
 
@@ -417,6 +418,7 @@ pub(super) fn calculate(
     out: &mut Poe1CalcOutput,
 ) {
     calculate_burst(skill, db, cfg, last_average, out);
+    self_hit::calculate(db, out);
     for name in [
         "AilmentWarcryEffect",
         "OffensiveWarcryEffect",
