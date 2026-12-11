@@ -1,10 +1,10 @@
 //! Calculation environment (`calcs.initEnv` in `Modules/CalcSetup.lua`).
 
 pub(super) mod boss_skill;
+mod condition_effects;
 mod config_effects;
 #[cfg(test)]
 mod config_mods_tests;
-mod enemy_config;
 mod full_dps_store;
 mod items;
 mod passive_tree;
@@ -371,6 +371,7 @@ fn build_cached_player_db(
         doc.meta.pantheon_major_god.as_deref(),
         doc.meta.pantheon_minor_god.as_deref(),
     );
+    condition_effects::add_player_effects(&mut cached);
     add_custom_mods(&mut cached, config);
     apply_config(&mut cached, enemy_db, config);
     config_mods
@@ -401,7 +402,7 @@ pub(super) fn build_env<'a>(
     let config = Config::new(config_set.as_deref());
     let config_mods = config_effects::mods(config_set.as_deref(), &data.config_options);
     let mut enemy_db = ModDB::new();
-    enemy_config::add_condition_effects(&mut enemy_db);
+    condition_effects::add_enemy_effects(&mut enemy_db);
     let mut cached_db = build_cached_player_db(
         doc,
         class,

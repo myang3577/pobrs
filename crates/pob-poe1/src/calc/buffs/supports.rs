@@ -14,8 +14,9 @@ use super::gems::{
 };
 use super::socket_quality;
 
-/// A support granted by an item or an imbued support: no quality and global effects on.
-fn granted_effect(skill: &SkillDef, level: u32) -> GemEffect<'_> {
+/// An effect that an item, an imbued support, or a modifier grants: no quality and global effects
+/// on.
+pub(super) fn granted_effect(skill: &SkillDef, level: u32) -> GemEffect<'_> {
     GemEffect {
         skill,
         level,

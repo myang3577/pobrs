@@ -1,5 +1,7 @@
 //! Curses and marks applied to the enemy (`CalcPerform.lua` curse loop and slot assignment).
 
+pub(super) mod extra;
+
 use std::collections::{BTreeMap, BTreeSet};
 
 use pob_core::mod_db::{EvalConfig, Mod, ModStore, ModType, ModValue};

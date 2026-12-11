@@ -1,0 +1,79 @@
+//! Blind, Freeze, and Mana Burn on the player (`doActorMisc`, `CalcPerform.lua:873-964`).
+
+use pob_core::mod_db::{EvalConfig, Mod, ModStore, ModType};
+
+use super::has_condition;
+use crate::calc::modlib::modifier;
+use crate::calc::setup::Env;
+
+pub(super) fn apply(env: &mut Env<'_>) {
+    blind(env);
+    freeze(env);
+    mana_burn(env);
+}
+
+fn blind(env: &mut Env<'_>) {
+    let cfg = EvalConfig::default();
+    if !has_condition(env, "Blinded")
+        || env.db.flag(&["CannotBeBlinded", "UnaffectedByBlind"], &cfg)
+    {
+        return;
+    }
+    let inc = env
+        .db
+        .sum(ModType::Inc, &["BlindEffect", "BuffEffectOnSelf"], &cfg);
+    let limit = env
+        .db
+        .override_val(&["BlindEffect"], &cfg)
+        .and_then(|value| value.as_number())
+        .map_or(f64::INFINITY, |value| value / 100.0);
+    let penalty = (-20.0 * (1.0 + inc / 100.0).min(limit)).floor();
+    for stat in ["Accuracy", "Evasion"] {
+        env.db
+            .add_mod(Mod::number(stat, ModType::More, penalty).with_source("Blind"));
+    }
+}
+
+fn freeze(env: &mut Env<'_>) {
+    if has_condition(env, "Frozen") {
+        let effect = modifier(&env.db, &EvalConfig::default(), &["SelfChillEffect"]);
+        let slow = (70.0 * effect).floor().max(0.0);
+        env.db
+            .add_mod(Mod::number("ActionSpeed", ModType::Inc, -slow).with_source("Freeze"));
+    }
+}
+
+fn mana_burn(env: &mut Env<'_>) {
+    let cfg = EvalConfig::default();
+    let Some(configured) = env
+        .config
+        .input_number("multiplierManaBurnStacks")
+        .filter(|stacks| *stacks > 0.0)
+    else {
+        return;
+    };
+    let max = env.db.sum(ModType::Base, &["MaxManaBurnStacks"], &cfg);
+    let stacks = if max == 0.0 {
+        configured
+    } else {
+        configured.min(max)
+    };
+    let weeping = env
+        .db
+        .flag(&["Condition:WeepingWoundsInsteadOfManaBurn"], &cfg);
+    let total = if weeping {
+        "Multiplier:WeepingWoundsStacks"
+    } else {
+        "Multiplier:EffectiveManaBurnStacks"
+    };
+    let other = env
+        .db
+        .sum(ModType::Base, &["EffectiveManaBurnStacks"], &cfg);
+    for (name, value) in [
+        ("Multiplier:ManaBurnStacks", stacks),
+        (total, stacks + other),
+    ] {
+        env.db
+            .add_mod(Mod::number(name, ModType::Base, value).with_source("Config"));
+    }
+}

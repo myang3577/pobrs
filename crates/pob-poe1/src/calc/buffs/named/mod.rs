@@ -1,6 +1,8 @@
 //! Named global buffs applied after skills and flasks (`Onslaught`, `Arcane Surge`, and
 //! `Consecrated Ground`).
 
+mod self_debuffs;
+
 use pob_core::mod_db::{EvalConfig, Mod, ModFlags, ModStore, ModTag, ModType, MultiplierTag};
 
 use crate::calc::output::Poe1CalcOutput;
@@ -162,6 +164,7 @@ pub(super) fn apply_named_buffs(env: &mut Env<'_>, out: &mut Poe1CalcOutput) {
     elusive(env, &cfg, out);
     adrenaline(env, &cfg);
     leeching_at_full_pool(env, &cfg);
+    self_debuffs::apply(env);
     // `DisableWeapons` (Manifested Dancing Dervishes) leaves the player unarmed
     // (`CalcPerform.lua:3585-3591`).
     if env.db.flag(&["DisableWeapons"], &cfg) {
@@ -274,8 +277,5 @@ fn apply_consecrated_ground(env: &mut Env<'_>) {
         .add_mod(Mod::number("LifeRegenPercent", ModType::Base, 5.0 * effect).with_source(source));
     env.db.add_mod(
         Mod::number("Accuracy", ModType::Inc, (accuracy * effect).floor()).with_source(source),
-    );
-    env.db.add_mod(
-        Mod::number("CurseEffectOnSelf", ModType::Inc, -50.0 * effect).with_source(source),
     );
 }
