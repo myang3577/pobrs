@@ -89,10 +89,11 @@ pub(in crate::calc) fn explode_sources(
         .filter_map(|name| slots.iter().find(|slot| slot.name == name))
         .map(|slot| slot.item_id);
     let jewels = spec.sockets.values().copied();
-    for raw in set_items
+    let items = set_items
         .chain(jewels)
-        .filter_map(|id| gear::find_item(doc, id))
-    {
+        .filter_map(|id| gear::find_item(doc, id));
+    // Each line that lets enemies explode has the word, and parsing every item is slow.
+    for raw in items.filter(|raw| raw.text.to_ascii_lowercase().contains("explode")) {
         let parsed = ParsedItem::from_raw_item(raw, options);
         let source = item_source(raw.id, &parsed, data);
         if can_explode(&parsed, &source) {
