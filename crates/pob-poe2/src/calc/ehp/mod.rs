@@ -2,6 +2,7 @@
 
 mod avoidance;
 mod damage_chance;
+mod enemy_degen;
 mod extra;
 mod hitpool;
 mod life_loss;
@@ -69,6 +70,10 @@ pub(super) fn number(out: &CalcOutput, name: &str) -> f64 {
 }
 
 fn armour_reduction(armour: f64, raw: f64) -> f64 {
+    // Armour removes all of a hit without damage (`calcs.armourReductionF`).
+    if armour > 0.0 && raw <= 0.0 {
+        return 100.0;
+    }
     armour_reduction_fractional(armour, raw).round()
 }
 
@@ -368,6 +373,7 @@ pub(super) fn calculate(
         &taken_hits,
         (configured_not_hit, effective_deflect_multi, total_damage),
     );
+    enemy_degen::calculate(env, &damages, out);
 }
 
 fn enemy_accuracy(env: &Env, constants: &Poe2Constants) -> f64 {
