@@ -12,7 +12,7 @@ use pob_app::{GameBundle, UnifiedCalcOutput, evaluate_build};
 use pob_core::Game;
 use pob_core::build_xml::BuildDocument;
 
-use crate::diff::{MismatchKind, ParityTolerance, compare_snapshot};
+use crate::diff::{MismatchKind, compare_snapshot};
 use crate::snapshot::{GoldenSnapshot, StatValue};
 
 pub use build_diff::{DiffOptions, diff_build, format_diff};
@@ -31,16 +31,9 @@ pub struct VerifyOptions {
     pub corpus: PathBuf,
     /// Directory with the exported game data files.
     pub data: PathBuf,
-    /// Games to verify, in report order.
-    pub games: Vec<Game>,
-    /// Also verify the builds in `<corpus>/synthetic/<game>`. They get their own report sections.
-    pub include_synthetic: bool,
-    /// Numeric comparison tolerance.
-    pub tolerance: ParityTolerance,
 }
 
-/// Verifies every corpus build of the selected games. With `include_synthetic`, it verifies
-/// the synthetic builds of these games after the real builds.
+/// Verifies the real and synthetic corpus builds of both games.
 ///
 /// Builds that fail to parse, calculate, or load their golden file are recorded in the report.
 ///
@@ -48,22 +41,17 @@ pub struct VerifyOptions {
 ///
 /// Returns a message if a game bundle or a corpus directory cannot be read.
 pub fn verify_corpus(options: &VerifyOptions) -> Result<VerifyReport, String> {
-    let bundles = options
-        .games
+    let bundles = [Game::Poe1, Game::Poe2]
         .iter()
         .map(|&game| GameBundle::load_from_dir(game, &options.data).map_err(|e| e.to_string()))
         .collect::<Result<Vec<_>, _>>()?;
-    let mut kinds = vec![CorpusKind::Real];
-    if options.include_synthetic {
-        kinds.push(CorpusKind::Synthetic);
-    }
     let mut games = Vec::new();
-    for kind in kinds {
+    for kind in [CorpusKind::Real, CorpusKind::Synthetic] {
         for bundle in &bundles {
             games.push(verify_game(bundle, kind, options)?);
         }
     }
-    Ok(VerifyReport::new(options.tolerance, games))
+    Ok(VerifyReport::new(games))
 }
 
 fn verify_game(
@@ -81,7 +69,7 @@ fn verify_game(
             .file_stem()
             .map_or_else(String::new, |s| s.to_string_lossy().into_owned());
         let golden_path = game_dir.join("golden").join(format!("{build_id}.json"));
-        match verify_build(&path, &golden_path, bundle, options.tolerance) {
+        match verify_build(&path, &golden_path, bundle) {
             Ok(tally) => report.add_build(build_id, &tally),
             Err(failure) => report.add_failure(build_id, failure),
         }
@@ -110,11 +98,10 @@ fn verify_build(
     build_path: &Path,
     golden_path: &Path,
     bundle: &GameBundle,
-    tolerance: ParityTolerance,
 ) -> Result<BuildTally, Failure> {
     let golden = GoldenSnapshot::from_path(golden_path).map_err(|e| (FailureStage::Golden, e))?;
     let (actual, warnings) = evaluate_output(build_path, bundle)?;
-    Ok(compare_output(&golden, &actual, warnings.len(), tolerance))
+    Ok(compare_output(&golden, &actual, warnings.len()))
 }
 
 /// Calculates a build. It returns the stat values and the calculation warnings.
@@ -162,9 +149,8 @@ fn compare_output(
     golden: &GoldenSnapshot,
     actual: &BTreeMap<String, StatValue>,
     warnings: usize,
-    tolerance: ParityTolerance,
 ) -> BuildTally {
-    let report = compare_snapshot(golden, actual, tolerance);
+    let report = compare_snapshot(golden, actual);
     let mismatched_keys: BTreeSet<&str> =
         report.mismatches.iter().map(|m| m.key.as_str()).collect();
     let mut keys = BTreeMap::new();

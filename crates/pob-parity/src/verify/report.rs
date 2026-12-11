@@ -5,8 +5,6 @@ use std::collections::BTreeMap;
 use pob_core::Game;
 use serde::{Deserialize, Serialize};
 
-use crate::diff::ParityTolerance;
-
 /// Stats listed in the per-key accuracy table.
 pub(super) const CORE_KEYS: [&str; 22] = [
     "Str",
@@ -297,28 +295,26 @@ impl GameVerifyReport {
         }
     }
 
-    /// Returns `true` when every build parsed, calculated, and had a golden snapshot.
+    /// Returns `true` when every build has a matching golden snapshot.
     #[must_use]
     pub const fn is_clean(&self) -> bool {
-        self.failures.is_empty()
+        self.failures.is_empty() && self.mismatched_keys == 0 && self.unimplemented_keys == 0
     }
 }
 
 /// Verification result of all selected games.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct VerifyReport {
-    /// Tolerance used for the comparison.
-    pub tolerance: ParityTolerance,
     /// One report per game and corpus part: real builds first, then synthetic builds.
     pub games: Vec<GameVerifyReport>,
 }
 
 impl VerifyReport {
-    pub(super) const fn new(tolerance: ParityTolerance, games: Vec<GameVerifyReport>) -> Self {
-        Self { tolerance, games }
+    pub(super) const fn new(games: Vec<GameVerifyReport>) -> Self {
+        Self { games }
     }
 
-    /// Returns `true` when no build failed to parse, calculate, or load its golden snapshot.
+    /// Returns `true` when every build has a matching golden snapshot.
     #[must_use]
     pub fn is_clean(&self) -> bool {
         self.games.iter().all(GameVerifyReport::is_clean)

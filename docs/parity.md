@@ -51,8 +51,8 @@ flowchart TD
 - **Booleans and strings**: Exact equality required.
 - **Numbers**:
   - Reject `NaN` or infinite values as hard mismatches.
-  - Default match rule: `|actual - expected| <= abs_tol` OR
-    `|actual - expected| <= rel_tol * |expected|`, with defaults `abs_tol = 1e-4` (matching upstream
+  - Match rule: `|actual - expected| <= abs_tol` OR
+    `|actual - expected| <= rel_tol * |expected|`, with `abs_tol = 1e-4` (matching upstream
     PoB's 4-decimal rounding on small stats) and `rel_tol = 1e-6` (0.0001% on large numbers).
 - **Missing keys**: Any key present in the golden snapshot and missing from `pobrs` counts as a
   mismatch (reported separately so incremental bring-up tracks key coverage vs value accuracy).
@@ -68,8 +68,11 @@ Every `pob-parity verify` run emits:
 ## Current Status
 
 Scores of the 91-build corpus in `pobrs-parity` at `0e2a0e1`. The match rate is
-the mean over the builds of a set. Run `pob-parity verify --corpus <pobrs-parity> --data <dir>
---game all --include-synthetic` to reproduce them.
+the mean over the builds of a set. Run the following command to reproduce them:
+
+```sh
+pob-parity verify --corpus <pobrs-parity> --data <dir>
+```
 
 | Corpus               | Builds | Match rate                                            |
 | -------------------- | -----: | ----------------------------------------------------- |
@@ -88,7 +91,7 @@ The script keeps the upstream checkouts read-only.
 
 ```sh
 tools/bench/compare_luajit.sh --corpus <pobrs-parity> --data <data_dir> \
-  --pob1 <PathOfBuilding> --pob2 <PathOfBuilding-PoE2> --iterations 5 --sweep-nodes 50
+  --pob1 <PathOfBuilding> --pob2 <PathOfBuilding-PoE2>
 ```
 
 The data directory must include recipe-bearing tree exports for the build versions and the PoE 1

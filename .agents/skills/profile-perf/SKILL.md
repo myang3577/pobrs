@@ -4,12 +4,12 @@ description: >-
   Profile pobrs performance across build, test, lint, data export, Rust backend calculations and
   IPC, and desktop UI rendering (WebKit/Chromium). Use when investigating slow builds, slow exports,
   edit/hover lag, or canvas frame drops, and when verifying before/after speedups.
-argument-hint: "[all | build | export | backend | frontend | ci]"
+argument-hint: "<all | build | export | backend | frontend | ci>"
 ---
 
 # Profile pobrs Performance
 
-Argument: target area (`all`, `build`, `export`, `backend`, `frontend`, or `ci`, default `all`).
+Argument: target area (`all`, `build`, `export`, `backend`, `frontend`, or `ci`; required).
 
 Follow `AGENTS.md`: run profiling in an isolated worktree or temporary scratch directory, never
 commit temporary benchmarks or compiled game data (`src-tauri/resources/data/`), and always verify
@@ -90,7 +90,7 @@ game). Measure:
      cargo run --release --locked -p pob-parity -- bench \
        --corpus ../pobrs-parity \
        --data src-tauri/resources/data \
-       --interactive --node-power
+       --game <poe1|poe2>
      ```
 
 3. **Interactive edit, hover, and batch-ranking IPC**:

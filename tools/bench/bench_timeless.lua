@@ -11,7 +11,7 @@ local function socket_for(build)
 			selected = math.min(selected or id, id)
 		end
 	end
-	return selected or 26725
+	return assert(selected, "no allocated jewel socket")
 end
 
 local function radius_nodes(tree, socket, jewel_type)

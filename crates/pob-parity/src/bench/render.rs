@@ -54,7 +54,7 @@ fn load_table(games: &[GameBench]) -> String {
          | Game | Game data | Passive tree | Constants | Whole bundle |\n|---|---:|---:|---:|---:|\n",
     );
     for g in games {
-        let constants = g.load.constants.map_or_else(|| "-".to_owned(), format_ms);
+        let constants = format_ms(g.load.constants);
         let _ = writeln!(
             out,
             "| {} | {} | {} | {constants} | {} |",
@@ -311,7 +311,7 @@ mod tests {
             load: LoadTimes {
                 game_data: 0.0,
                 tree: 0.0,
-                constants: None,
+                constants: 0.0,
                 bundle: 0.0,
             },
             recalc: None,
