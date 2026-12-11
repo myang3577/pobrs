@@ -50,7 +50,6 @@ describe("header new build", () => {
     await importBuild(POE1_XML);
     openTab("Notes");
     fireEvent.change(screen.getByLabelText("Build notes"), { target: { value: "Unsaved edit" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save notes" }));
     await screen.findByText("Unsaved changes");
     const newBuildSpy = vi.spyOn(client, "newBuild");
 

@@ -29,7 +29,6 @@ import { SAVE_AND_CLOSE_EVENT } from "./SaveAndClose";
 async function dirtyNotes(text: string): Promise<void> {
   openTab("Notes");
   fireEvent.change(screen.getByLabelText("Build notes"), { target: { value: text } });
-  fireEvent.click(screen.getByRole("button", { name: "Save notes" }));
   await screen.findByText("Unsaved changes");
 }
 

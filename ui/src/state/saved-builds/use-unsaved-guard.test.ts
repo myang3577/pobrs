@@ -110,7 +110,7 @@ describe("game switch guard", () => {
     await expect(findActiveGame("PoE 2")).resolves.toBeInstanceOf(HTMLElement);
   });
 
-  it("keeps a notes draft of another tab when the user cancels", async () => {
+  it("keeps the notes of another tab when the user cancels", async () => {
     await renderApp();
     openTab("Notes");
     typeInto("Build notes", "Draft");

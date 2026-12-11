@@ -106,8 +106,8 @@ const PANELS: Readonly<Record<Tab, (props: WorkspaceProps) => JSX.Element>> = {
   Notes: ({ build, workbench }) => (
     <NotesTab
       key={workbench.buildGeneration}
-      build={build}
-      edits={workbench.edits}
+      notes={build?.notes}
+      onSave={workbench.edits.handleSaveNotes}
       buildGeneration={workbench.buildGeneration}
       drafts={workbench.drafts}
     />

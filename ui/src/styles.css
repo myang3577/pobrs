@@ -1126,6 +1126,50 @@ td {
   font-variant-numeric: tabular-nums;
 }
 
+.notes-toolbar,
+.notes-color-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.notes-text {
+  display: grid;
+  max-height: 65vh;
+  min-height: 16rem;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  background: var(--panel);
+}
+
+/* The text area lies over the colored text. Both must wrap the text at the same places. */
+.notes-text > pre,
+.notes-text > textarea {
+  grid-area: 1 / 1;
+  margin: 0;
+  padding: 0.5rem;
+  overflow: hidden;
+  border: 0;
+  background: transparent;
+  color: #fff;
+  font: inherit;
+  letter-spacing: normal;
+  line-height: 1.4;
+  overflow-wrap: break-word;
+  resize: none;
+  tab-size: 4;
+  white-space: pre-wrap;
+}
+
+.notes-text > textarea {
+  color: transparent;
+  caret-color: #fff;
+}
+
+.notes-code {
+  opacity: 0.55;
+}
+
 .builds-save {
   display: flex;
   align-items: flex-end;

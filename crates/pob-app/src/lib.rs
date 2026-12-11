@@ -71,6 +71,8 @@ mod edit_tests;
 #[cfg(test)]
 mod history_tests;
 #[cfg(test)]
+mod notes_tests;
+#[cfg(test)]
 mod tests;
 #[cfg(test)]
 mod workbench_edit_tests;

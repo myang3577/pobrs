@@ -39,7 +39,6 @@ async function saveBuildWithNotes(client: IpcClient, name: string): Promise<void
   await importBuild(POE1_XML);
   openTab("Notes");
   fireEvent.change(screen.getByLabelText("Build notes"), { target: { value: "Saved notes" } });
-  fireEvent.click(screen.getByRole("button", { name: "Save notes" }));
   await vi.waitFor(async () => {
     await expect(currentNotes(client)).resolves.toBe("Saved notes");
   });

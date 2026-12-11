@@ -5,7 +5,11 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
 import type { AppStatus, BuildView, Game, IpcClient } from "./backend/types";
-import { hasUnsavedWork, useUnsavedGuard } from "./state/saved-builds/use-unsaved-guard";
+import {
+  hasUnsavedText,
+  hasUnsavedWork,
+  useUnsavedGuard,
+} from "./state/saved-builds/use-unsaved-guard";
 import { useCallback, useState } from "react";
 import { AppSidebar } from "./sidebar/AppSidebar";
 import { AssetManifestProvider } from "./assets/ui-art/AssetManifestProvider";
@@ -101,10 +105,14 @@ function App({ client }: AppProps): JSX.Element {
   const guard = useUnsavedGuard(workbench.build?.is_dirty ?? false);
   const { calcsStat, calcsTargetReset, inspectStat, selectCalcsStat, setTab, sidebarStat, tab } =
     useWorkspaceTab(workbench.status);
-  function guardedLoad(name: string): void {
+  /** Runs an action that replaces the build, after the question about unsaved changes. */
+  function replaceBuild(action: () => Promise<void>): void {
     guard.request(() => {
-      void workbench.savedBuilds.loadWithBanner(name);
-    });
+      void action();
+    }, hasUnsavedText(workbench));
+  }
+  function guardedLoad(name: string): void {
+    replaceBuild(async () => workbench.savedBuilds.loadWithBanner(name));
   }
 
   return (
@@ -133,9 +141,7 @@ function App({ client }: AppProps): JSX.Element {
             setTab("Import");
           }}
           onNewBuild={() => {
-            guard.request(() => {
-              void workbench.handleNewBuild(game);
-            });
+            replaceBuild(async () => workbench.handleNewBuild(game));
           }}
           onGuardedLoad={guardedLoad}
         />
@@ -164,14 +170,10 @@ function App({ client }: AppProps): JSX.Element {
               calcsTargetReset={calcsTargetReset}
               onCalcsStatChange={selectCalcsStat}
               onImport={(input) => {
-                guard.request(() => {
-                  void workbench.handleImport(input);
-                });
+                replaceBuild(async () => workbench.handleImport(input));
               }}
               onImportFile={(path) => {
-                guard.request(() => {
-                  void workbench.handleImportFile(path);
-                });
+                replaceBuild(async () => workbench.handleImportFile(path));
               }}
             />
           </main>

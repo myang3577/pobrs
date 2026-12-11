@@ -96,7 +96,6 @@ describe("import from a build site link", () => {
     await importBuild(POE1_XML);
     openTab("Notes");
     fireEvent.change(screen.getByLabelText("Build notes"), { target: { value: "Keep me" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save notes" }));
     await screen.findByText("Unsaved changes");
 
     const dialog = await openLinkDialog();

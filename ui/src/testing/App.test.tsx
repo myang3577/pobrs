@@ -109,7 +109,6 @@ describe("workbench", () => {
     await importBuild(POE1_XML);
     openTab("Notes");
     fireEvent.change(screen.getByLabelText("Build notes"), { target: { value: "Edited" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save notes" }));
     await screen.findByText("Unsaved changes");
     const switchGame = vi.spyOn(client, "switchGame");
 
@@ -147,7 +146,9 @@ describe("workbench", () => {
     openTab("Config");
     expect(screen.getByLabelText<HTMLSelectElement>("Enemy boss tier").value).toBe("Pinnacle");
     openTab("Notes");
-    expect(screen.getByText(/Passive points: 120/u)).toBeInstanceOf(HTMLElement);
+    expect(screen.getByLabelText<HTMLTextAreaElement>("Build notes").value).toContain(
+      "Passive points: 120",
+    );
   });
 
   it("filters and sorts the calcs table", async () => {

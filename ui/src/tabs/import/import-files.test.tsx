@@ -65,7 +65,6 @@ describe("import tab native file pickers", () => {
     await importBuild(POE1_XML);
     openTab("Notes");
     fireEvent.change(screen.getByLabelText("Build notes"), { target: { value: "Dirty note" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save notes" }));
     await screen.findByText("Unsaved changes");
 
     openTab("Import/Export");

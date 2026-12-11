@@ -89,7 +89,6 @@ test("supports Saved Builds CRUD and rejects cross-game comparison", async ({ pa
   await openLoadedBuild(page);
   await openTab(page, "Notes");
   await page.getByLabel("Build notes").fill("Saved PoE 1 notes");
-  await page.getByRole("button", { name: "Save notes" }).click();
   await saveBuildAs(page, "jugg-base");
 
   await switchGame(page, "PoE 2");
@@ -211,7 +210,6 @@ test("handles Ctrl/Cmd+Z undo/redo, suppresses inside inputs, and toggles ? shor
   const initialNotes = await notes.inputValue();
 
   await notes.fill("Edited for shortcut test");
-  await page.getByRole("button", { name: "Save notes" }).click();
   await expect(page.getByRole("button", { name: "Undo" })).toBeEnabled();
 
   // Inside a textarea, Ctrl+Z must not trigger build undo.

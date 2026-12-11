@@ -19,18 +19,22 @@ interface UnsavedGuard {
   readonly cancel: () => void;
 }
 
+/** Whether a tab has text that the build does not have yet. */
+function hasUnsavedText({
+  build,
+  buildGeneration,
+  drafts,
+}: Omit<UnsavedWork, "imported">): boolean {
+  return build !== undefined && hasUnsavedDrafts(drafts, buildGeneration, build);
+}
+
 /**
  * Whether a game switch would lose work that `is_dirty` does not cover: an imported build without
  * a saved name, or an unsaved draft.
  */
-function hasUnsavedWork({ build, buildGeneration, drafts, imported }: UnsavedWork): boolean {
-  if (build === undefined) {
-    return false;
-  }
-  return (
-    (imported && build.active_build_name === null) ||
-    hasUnsavedDrafts(drafts, buildGeneration, build)
-  );
+function hasUnsavedWork(work: UnsavedWork): boolean {
+  const isUnsavedImport = work.imported && work.build?.active_build_name === null;
+  return isUnsavedImport || hasUnsavedText(work);
 }
 
 /** Prompts before replacing the active build when `dirty` is true. */
@@ -57,5 +61,5 @@ function useUnsavedGuard(dirty: boolean): UnsavedGuard {
   return { cancel, confirm, pending, request };
 }
 
-export { hasUnsavedWork, useUnsavedGuard };
+export { hasUnsavedText, hasUnsavedWork, useUnsavedGuard };
 export type { UnsavedGuard };
