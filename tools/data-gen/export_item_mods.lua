@@ -177,10 +177,10 @@ local function encode_cluster_skill(id, skill, codec, array)
 	local str = codec.str
 	return encode_obj({
 		{ "id", str(id) },
-		{ "name", str(skill.name or id) },
-		{ "tag", str(skill.tag or id) },
-		{ "stats", array(skill.stats or {}, str) },
-		{ "enchant", array(skill.enchant or {}, str) },
+		{ "name", str(assert(skill.name, id .. " has no name")) },
+		{ "tag", str(assert(skill.tag, id .. " has no tag")) },
+		{ "stats", array(assert(skill.stats, id .. " has no stats"), str) },
+		{ "enchant", array(assert(skill.enchant, id .. " has no enchant"), str) },
 	}, str)
 end
 
@@ -188,8 +188,8 @@ local function export_cluster_jewels(src, codec, array)
 	local data = dofile(src .. "/Data/ClusterJewels.lua")
 	local base_names = sorted_string_keys(data.jewels)
 	table.sort(base_names, function(a, b)
-		local sa = (data.jewels[a].sizeIndex or 0)
-		local sb = (data.jewels[b].sizeIndex or 0)
+		local sa = assert(data.jewels[a].sizeIndex, a .. " has no sizeIndex")
+		local sb = assert(data.jewels[b].sizeIndex, b .. " has no sizeIndex")
 		if sa ~= sb then
 			return sa < sb
 		end
@@ -199,7 +199,7 @@ local function export_cluster_jewels(src, codec, array)
 	local encoded = {}
 	for _, base_name in ipairs(base_names) do
 		local jewel = data.jewels[base_name]
-		local limits = CLUSTER_LIMITS[jewel.size] or { max_notables = 1, max_sockets = 0 }
+		local limits = assert(CLUSTER_LIMITS[jewel.size], "no limits for the size of " .. base_name)
 		local skill_ids = sorted_string_keys(jewel.skills)
 		local skills = {}
 		for i, skill_id in ipairs(skill_ids) do

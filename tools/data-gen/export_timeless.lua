@@ -66,7 +66,7 @@ local function encode_index(mapping, codec)
 	local local_to_global = {}
 	-- The Legion jewel types 1 to 6 and the Abyss jewel types 7 to 11 use local ids.
 	for jewel_type = 1, 11 do
-		local map = mapping.localIdToGlobalId[jewel_type] or {}
+		local map = assert(mapping.localIdToGlobalId[jewel_type], "no local ids of jewel type " .. jewel_type)
 		local pairs_json = {}
 		for _, local_id in ipairs(sorted_numeric_keys(map)) do
 			pairs_json[#pairs_json + 1] = string.format("[%s,%s]", codec.num(local_id), codec.num(map[local_id]))
@@ -82,14 +82,8 @@ local function encode_index(mapping, codec)
 	)
 end
 
--- Display names of the Abyss notables by stat id, or an empty object without the file.
-local function encode_abyss_names(path, codec)
-	local file = io.open(path, "r")
-	if not file then
-		return "{}"
-	end
-	file:close()
-	local names = dofile(path)
+-- Display names of the Abyss notables by stat id.
+local function encode_abyss_names(names, codec)
 	local keys = {}
 	for key in pairs(names) do
 		keys[#keys + 1] = key
@@ -102,19 +96,21 @@ local function encode_abyss_names(path, codec)
 	return "{" .. table.concat(parts, ",") .. "}"
 end
 
-return function(src, codec, array, with_index)
+return function(src, codec, array, has_lookup_tables)
 	local dir = src .. "/Data/TimelessJewelData/"
 	local legion = dofile(dir .. "LegionPassives.lua")
 	local encode = function(node)
 		return encode_legion_node(node, codec)
 	end
+	-- Only the game with the lookup tables has Abyss jewels.
+	local abyss_names = has_lookup_tables and dofile(dir .. "AbyssNotableNames.lua") or {}
 	local legion_json = string.format(
 		'{"nodes":%s,"additions":%s,"abyss_notable_names":%s}',
 		array(legion.nodes, encode),
 		array(legion.additions, encode),
-		encode_abyss_names(dir .. "AbyssNotableNames.lua", codec)
+		encode_abyss_names(abyss_names, codec)
 	)
-	if not with_index then
+	if not has_lookup_tables then
 		return legion_json, nil
 	end
 	return legion_json, encode_index(dofile(dir .. "NodeIndexMapping.lua"), codec)

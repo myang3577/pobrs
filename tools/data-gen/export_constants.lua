@@ -117,7 +117,7 @@ data_file:close()
 local misc_constants = misc_numbers(data_literal(data_source, "data.misc", { data = misc }))
 local precision_json, precision_count =
 	high_precision_mods(data_literal(data_source, "data.highPrecisionMods", {}))
-local stat_map_source = loadfile(src .. "/Data/SkillStatMap.lua")
+local stat_map_source = assert(loadfile(src .. "/Data/SkillStatMap.lua"))
 local stat_map_json, stat_count =
 	codec.encode_stat_map(stat_map_source()(codec.make_mod, codec.make_flag, codec.make_skill_data))
 
