@@ -9,8 +9,8 @@ use pob_data_gen::game_data::SkillDef;
 use super::SERVER_TICK_RATE;
 use super::skill::MainSkill;
 use super::skill_funcs::attached_brands;
-use crate::calc::buffs::gems;
 use crate::calc::modlib::{modifier, set_skill_data, skill_data_flag, skill_data_num, value};
+use crate::calc::offence::skill::groups::skill_groups;
 use crate::calc::output::Poe1CalcOutput;
 use crate::calc::setup::Env;
 
@@ -35,13 +35,9 @@ pub(super) fn enabled_skills_where<'a, 'e, F: Fn(&SkillDef) -> bool + Copy>(
     env: &'e Env<'a>,
     accepts: F,
 ) -> impl Iterator<Item = (MainSkill<'a>, u32)> + use<'a, 'e, F> {
-    let use_second = gems::use_second_weapon_set(env.doc);
-    gems::active_skill_set(env.doc)
+    skill_groups(env.doc)
         .filter(|_| !env.is_minion)
-        .into_iter()
-        .flat_map(|set| &set.groups)
-        .filter(move |group| gems::slot_in_active_set(group.slot.as_deref(), use_second))
-        .flat_map(move |group| MainSkill::resolve_group_where(env, group, accepts))
+        .flat_map(move |(_, group)| MainSkill::resolve_group_where(env, group, accepts))
 }
 
 /// Stored uses of a cooldown skill, including `AdditionalCooldownUses`.

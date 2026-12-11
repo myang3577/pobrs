@@ -1,5 +1,7 @@
 //! Skills that items and passives grant, and their socket groups (`CalcSetup.lua:1476-1625`).
 
+pub(in crate::calc) mod explode_sources;
+
 use std::cell::OnceCell;
 use std::collections::BTreeMap;
 
@@ -14,6 +16,9 @@ use crate::item::ParsedItem;
 
 /// Source of the group of monster explosions.
 const EXPLODE_SOURCE: &str = "Explode";
+
+/// Skill of a monster explosion.
+const EXPLODE_SKILL: &str = "EnemyExplode";
 
 /// Start of the source of a skill that a passive grants.
 const TREE_SOURCE: &str = "Tree:";
@@ -205,20 +210,55 @@ fn find_group(groups: &[SkillGroup], taken: &[bool], skill: &GrantedSkill) -> Op
     find(&|group| group.gems[0].level == Some(skill.level)).or_else(|| find(&|_| true))
 }
 
-/// The build with exactly one socket group for each granted skill. `own_doc` keeps it when it is
-/// not `doc`.
+/// The build with exactly one socket group for each granted skill, and one group of monster
+/// explosions with a gem for each of `explode_sources`. `own_doc` keeps it when it is not `doc`.
 pub(super) fn doc_with_groups<'a>(
     doc: &'a BuildDocument,
-    granted: &[GrantedSkill],
+    (granted, explode_sources): (&[GrantedSkill], &[String]),
     own_doc: &'a OnceCell<BuildDocument>,
 ) -> &'a BuildDocument {
-    with_groups(doc, granted).map_or(doc, |with_groups| own_doc.get_or_init(|| with_groups))
+    with_groups(doc, granted, explode_sources)
+        .map_or(doc, |with_groups| own_doc.get_or_init(|| with_groups))
+}
+
+/// The group of monster explosions, with one gem for each source (`CalcSetup.lua:1564`). A gem
+/// of the saved group keeps its choices.
+fn explosion_group(saved: Option<&SkillGroup>, sources: &[String]) -> SkillGroup {
+    let gem = |index: usize| {
+        saved
+            .and_then(|group| group.gems.get(index))
+            .filter(|gem| gem.skill_id.as_deref() == Some(EXPLODE_SKILL))
+            .cloned()
+            .unwrap_or_else(|| GemSpec {
+                skill_id: Some(EXPLODE_SKILL.to_owned()),
+                level: Some(1),
+                quality: Some(0),
+                enabled: true,
+                count: 1,
+                enable_global1: true,
+                ..GemSpec::default()
+            })
+    };
+    SkillGroup {
+        gems: (0..sources.len()).map(gem).collect(),
+        ..saved.cloned().unwrap_or_else(|| SkillGroup {
+            label: Some("On Kill Monster Explosion".to_owned()),
+            enabled: true,
+            source: Some(EXPLODE_SOURCE.to_owned()),
+            main_active_skill: 1,
+            ..SkillGroup::default()
+        })
+    }
 }
 
 /// The build with exactly one socket group for each granted skill. `None` when `doc` is this
 /// build. A group whose skill is not granted any more becomes empty, so that the position of the
 /// other groups stays.
-fn with_groups(doc: &BuildDocument, granted: &[GrantedSkill]) -> Option<BuildDocument> {
+fn with_groups(
+    doc: &BuildDocument,
+    granted: &[GrantedSkill],
+    explode_sources: &[String],
+) -> Option<BuildDocument> {
     let use_second = use_second_weapon_set(doc);
     let active = doc
         .skill_sets
@@ -239,12 +279,23 @@ fn with_groups(doc: &BuildDocument, granted: &[GrantedSkill]) -> Option<BuildDoc
         taken[index] = true;
         groups[index].gems[0].level = Some(skill.level);
     }
+    let explosions = groups
+        .iter()
+        .position(|group| group.source.as_deref() == Some(EXPLODE_SOURCE));
+    if !explode_sources.is_empty() {
+        let saved = explosions.map(|index| &groups[index]);
+        let group = explosion_group(saved, explode_sources);
+        match explosions {
+            Some(index) => {
+                groups[index] = group;
+                taken[index] = true;
+            }
+            None => added.push(group),
+        }
+    }
     for (group, taken) in groups.iter_mut().zip(taken) {
-        let is_granted = group
-            .source
-            .as_deref()
-            .is_some_and(|source| source != EXPLODE_SOURCE);
-        if is_granted && !taken && slot_in_active_set(group.slot.as_deref(), use_second) {
+        if group.source.is_some() && !taken && slot_in_active_set(group.slot.as_deref(), use_second)
+        {
             group.enabled = false;
             group.gems.clear();
         }

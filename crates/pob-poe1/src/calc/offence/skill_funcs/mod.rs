@@ -4,6 +4,7 @@
 mod area_overlap;
 mod base_damage;
 mod brands;
+mod explosion;
 mod hit_time;
 mod projectiles;
 mod scaling;
@@ -14,6 +15,9 @@ mod traps;
 use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModTag, ModType};
 
 pub(super) use self::brands::attached as attached_brands;
+pub(super) use self::explosion::{
+    record_combined as record_explosion_combined, record_hit as record_explosion_hit,
+};
 pub(super) use self::supports::unleash;
 use super::hit::ruthless::RuthlessBlows;
 use super::skill::MainSkill;
@@ -135,11 +139,12 @@ impl SkillFunc<'_, '_> {
     }
 }
 
-/// Runs the `preSkillTypeFunc` of the skill.
+/// Runs the `initialFunc` and the `preSkillTypeFunc` of the skill.
 pub(super) fn pre_skill_type(func: &mut SkillFunc<'_, '_>) {
     match func.id() {
         "RageVortex" => scaling::rage_vortex(func),
         "Cyclone" | "CycloneAltX" | "VaalCyclone" => scaling::melee_range(func),
+        "BloodSacramentUnique" => base_damage::blood_sacrament(func),
         _ => {}
     }
     if skill_data_flag(func.db, func.cfg, "arrowSpeedAppliesToAreaOfEffect") {
@@ -161,6 +166,7 @@ pub(super) fn pre_damage(func: &mut SkillFunc<'_, '_>) {
     let handled = hit_time::apply(func)
         || traps::apply(func)
         || area_overlap::apply(func)
+        || explosion::apply(func)
         || base_damage::apply(func)
         || projectiles::apply(func);
     if !handled {

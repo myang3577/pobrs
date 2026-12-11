@@ -8,6 +8,7 @@ mod usable;
 use std::collections::{BTreeMap, BTreeSet};
 
 use pob_core::CalcMode;
+use pob_core::build_xml::GemSpec;
 use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, StoreState};
 use pob_data_gen::constants::Poe1Constants;
 
@@ -23,10 +24,11 @@ use super::gems::minion_buffs::MinionBuffs;
 use super::gems::{self, GemEffect, GemGroup, GlobalEffectMeta};
 use super::merge_mods;
 use super::reservation::{
-    Reserved, add_reserved, grant_reserved_auras, output_reservation, reserved_percents,
-    set_reserved_stats,
+    Reserved, SkillReservation, add_reserved, grant_reserved_auras, output_reservation,
+    reserved_percents, set_reserved_stats,
 };
 use crate::calc::modlib::{scale_mod_with, skill_data_flag};
+use crate::calc::offence::skill::groups::keeps_modifiers;
 use crate::calc::output::Poe1CalcOutput;
 use crate::calc::setup::Env;
 use reservation::reserved_by;
@@ -294,10 +296,10 @@ fn apply_global_skill_effects(
 }
 
 /// Buff modifiers of one active skill that reserves the shares `reserved` of mana and life.
-fn skill_effects(
-    env: &Env<'_>,
-    active: &GemEffect<'_>,
-    group: &GemGroup<'_>,
+fn skill_effects<'a>(
+    env: &Env<'a>,
+    (active, spec): (&GemEffect<'a>, &'a GemSpec),
+    group: &GemGroup<'a>,
     reserved: [f64; 2],
     constants: &Poe1Constants,
     pass: &mut BuffPass,
@@ -312,7 +314,14 @@ fn skill_effects(
         group.spec.source.is_some(),
         &effective_types,
     ) || lacks_required_item(env, &effective_types)
+        || !keeps_modifiers(env, group.spec, spec, active.skill)
     {
+        // A disabled skill still counts as an aura and a source of ailments
+        // (`CalcPerform.lua:1469, 2257`), without modifiers of its own.
+        record_skill_category(&effective_types, &active.skill.name, false, pass);
+        let bare = ModDB::with_parent(&env.db);
+        let sources = &mut pass.ailment_sources;
+        ailment_sources::collect(sources, active, &effective_types, &bare, &env.db, &cfg);
         return;
     }
     if let Some(mines) = setup.active_mine_count {
@@ -397,11 +406,9 @@ pub(in crate::calc) fn apply(
         .iter()
         .flat_map(|g| g.actives.iter().map(move |a| (&a.effect, g)))
         .filter_map(|(a, group)| {
+            // A disabled herald counts too (`CalcPerform.lua:2257`).
             let types = gems::link_supports(&group.supports, a.skill, &env.gear).1;
-            let cfg = skill_cfg(a, &types, group.slot.as_deref());
-            (types.contains("Herald")
-                && !skill_disabled(&env.db, &cfg, group.spec.source.is_some(), &types))
-            .then_some(a.skill.name.as_str())
+            types.contains("Herald").then_some(a.skill.name.as_str())
         })
         .collect();
     if env.mode.buffs() && !active_heralds.is_empty() {
@@ -434,8 +441,10 @@ pub(in crate::calc) fn apply(
     for ((group, active), reserved) in skills.into_iter().zip(reserved) {
         let percents = reserved_percents(reserved, max_pools);
         let name = active.effect.skill.name.clone();
-        env.skill_reservations.entry(name).or_insert(percents);
-        skill_effects(env, &active.effect, group, percents, constants, &mut pass);
+        let reservation = SkillReservation { percents, reserved };
+        env.skill_reservations.entry(name).or_insert(reservation);
+        let gem = (&active.effect, active.spec);
+        skill_effects(env, gem, group, percents, constants, &mut pass);
         minion_casts::add_skill(env, group, active, &mut pass);
     }
     minion_casts::add_spectre_mods(env, &mut pass);

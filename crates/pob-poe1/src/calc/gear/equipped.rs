@@ -11,7 +11,7 @@ use crate::calc::buffs::gems::{slot_in_active_set, use_second_weapon_set};
 use crate::item::{ItemBases, ParsedItem};
 
 /// Slot assignments of the active item set.
-fn active_slots(doc: &BuildDocument) -> &[SlotAssignment] {
+pub(in crate::calc) fn active_slots(doc: &BuildDocument) -> &[SlotAssignment] {
     let set = doc
         .item_sets
         .iter()
@@ -83,7 +83,7 @@ fn worn_slots(doc: &BuildDocument) -> impl Iterator<Item = (String, &RawItem)> {
         })
 }
 
-fn find_item(doc: &BuildDocument, id: u32) -> Option<&RawItem> {
+pub(in crate::calc) fn find_item(doc: &BuildDocument, id: u32) -> Option<&RawItem> {
     doc.items.iter().find(|item| item.id == id)
 }
 

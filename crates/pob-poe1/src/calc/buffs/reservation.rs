@@ -15,10 +15,19 @@ use crate::mod_parser::wrap_aura_mod;
 /// Reservation of one pool in percent and flat units, before it is applied to the pool.
 #[derive(Debug, Clone, Copy, Default)]
 pub(in crate::calc) struct Reserved {
-    pub(super) flat: f64,
-    pub(super) percent: f64,
+    pub(in crate::calc) flat: f64,
+    pub(in crate::calc) percent: f64,
     /// Part of `percent` from skills with `HasUncancellableReservation`.
     pub(super) uncancellable_percent: f64,
+}
+
+/// Mana and life that one skill reserves.
+#[derive(Debug, Clone, Copy)]
+pub(in crate::calc) struct SkillReservation {
+    /// Shares of the pools in percent, rounded down, for the modifiers of the skill.
+    pub(in crate::calc) percents: [f64; 2],
+    /// The reservation before it is applied to the pools.
+    pub(in crate::calc) reserved: [Reserved; 2],
 }
 
 /// The sum of two reservations of mana and life.
@@ -234,9 +243,10 @@ pub(in crate::calc) fn output_reservation(
         );
         let unreserved = max - reserved;
         out.set(&format!("{pool}Unreserved"), unreserved);
-        env.db
-            .state
-            .set_stat(&format!("{pool}Unreserved"), unreserved);
+        env.db.state.set_stat(
+            &format!("{pool}Unreserved"),
+            stat_of_unreserved(pool, max, unreserved),
+        );
         out.set(
             &format!("{pool}UnreservedPercent"),
             unreserved / max * 100.0,
@@ -244,6 +254,16 @@ pub(in crate::calc) fn output_reservation(
         if unreserved / max <= low_pool_threshold(env, pool, &cfg) {
             env.db.state.set_condition(&format!("Low{pool}"), true);
         }
+    }
+}
+
+/// The unreserved `pool` that modifiers read. Modifiers read negative unreserved mana as 0, and
+/// an undefined one as all the mana (`ModStore:GetStat`).
+fn stat_of_unreserved(pool: &str, max: f64, unreserved: f64) -> f64 {
+    match pool {
+        "Mana" if unreserved.is_nan() => max,
+        "Mana" => unreserved.max(0.0),
+        _ => unreserved,
     }
 }
 

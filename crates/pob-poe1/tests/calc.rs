@@ -13,6 +13,7 @@ mod calc {
     mod skill_fixtures;
     mod buffs {
         mod animate_guardian;
+        mod aura_counts;
         mod auras;
         mod curses;
         mod debuffs;
@@ -72,6 +73,7 @@ mod calc {
     }
     mod skills {
         mod cooldown;
+        mod disabled;
         mod gem_levels;
         mod granted_skills;
         mod main_skill;

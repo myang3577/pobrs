@@ -13,6 +13,9 @@ fn add_shared_effects(db: &mut ModDB<'_>) {
         Mod::while_condition("Damage", ModType::More, -10.0, "Debilitated"),
         Mod::while_condition("MovementSpeed", ModType::More, -20.0, "Debilitated"),
         Mod::while_condition("PhysicalDamageReduction", ModType::Base, -15.0, "Crushed"),
+        Mod::flag("Condition:Burning")
+            .with_source("Base")
+            .with_tag(ModTag::condition("Ignited")),
     ] {
         db.add_mod(m);
     }
@@ -22,11 +25,6 @@ fn add_shared_effects(db: &mut ModDB<'_>) {
 /// Freeze.
 pub(super) fn add_player_effects(db: &mut ModDB<'_>) {
     add_shared_effects(db);
-    db.add_mod(
-        Mod::flag("Condition:Burning")
-            .with_source("Base")
-            .with_tag(ModTag::condition("Ignited")),
-    );
     db.add_mod(
         Mod::number("ManaDegenPercentTincture", ModType::Base, 1.0)
             .with_source("Base")
@@ -81,5 +79,15 @@ mod tests {
         db.add_mod(Mod::number("BuffEffectOnSelf", ModType::Inc, 25.0));
         add_alchemists_genius(&mut db);
         assert!((flask_effect(&db) - 12.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn an_ignited_enemy_is_burning() {
+        let mut db = ModDB::default();
+        add_enemy_effects(&mut db);
+        let burning = |db: &ModDB<'_>| db.flag(&["Condition:Burning"], &EvalConfig::default());
+        assert!(!burning(&db));
+        db.state.set_condition("Ignited", true);
+        assert!(burning(&db));
     }
 }

@@ -312,6 +312,7 @@ pub(in crate::calc::offence) fn hit_pass<'a>(
     }
     capture(SkillStage::Damage, skill, db, cfg);
     let average_hit = damage::average_hit(env, skill, db, cfg, (crit_chance, crit_mult), out);
+    skill_funcs::record_explosion_hit(env, skill, (db, cfg), average_hit, out);
     let average = average_hit * out.stat("HitChance") / 100.0;
     out.set("AverageHit", average_hit);
     capture(SkillStage::AverageHit(out), skill, db, cfg);

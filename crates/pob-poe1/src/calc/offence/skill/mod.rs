@@ -20,6 +20,7 @@ mod choices;
 mod copies;
 mod flags;
 mod gem_states;
+pub(in crate::calc) mod groups;
 pub(in crate::calc) mod minions;
 pub(super) mod player;
 pub(super) mod transfers;
@@ -36,6 +37,19 @@ pub(in super::super) enum SkillActor {
     Player,
     /// A minion of the player (`activeSkill.minion` actor skills).
     Minion,
+}
+
+/// Whether upstream calculates a skill (`skillFlags.disable`).
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum SkillState {
+    /// The skill is calculated.
+    Enabled,
+    /// Weapon rules or `DisableSkill` disable the skill before upstream adds the modifiers of the
+    /// skill and its supports (`CalcActiveSkill.lua:546`).
+    Disabled,
+    /// More than one support triggers the skill. Upstream disables it after it adds the
+    /// modifiers of the supports (`CalcActiveSkill.lua:568`).
+    DisabledByTriggers,
 }
 
 /// The skill that the build calculates.
@@ -58,8 +72,8 @@ pub(in super::super) struct MainSkill<'a> {
     pub(super) is_default_attack: bool,
     /// The actor that uses the skill.
     pub(super) actor: SkillActor,
-    /// False when the skill is disabled by weapon rules or `DisableSkill` (`skillFlags.disable`).
-    pub(super) enabled: bool,
+    /// Whether upstream calculates the skill (`skillFlags.disable`).
+    state: SkillState,
     /// True for the off hand pass of a dual wielded attack (`OffHandAttack`).
     off_hand: bool,
     /// The active gem at its effective level.
@@ -111,7 +125,7 @@ fn build_active_skill<'a>(
         gem_keywords: tags.iter().filter(|_| is_gem).cloned().collect(),
         is_default_attack: false,
         actor: SkillActor::Player,
-        enabled: true,
+        state: SkillState::Enabled,
         off_hand: false,
         effect: GemEffect {
             skill,
@@ -132,9 +146,16 @@ fn build_active_skill<'a>(
     };
     main.resolve_flags(env);
     let cfg = main.config();
-    if is_gem {
+    let disabled = auras::skill_disabled(&env.db, &cfg, group.source.is_some(), &main.skill_types)
+        || !main.equipment_usable(env);
+    if disabled {
+        main.disable();
+    } else if is_gem {
         let (level, quality) = support_gem_bonuses(env, &main.supports, &cfg);
         main.effect.add_support_bonus(level, quality);
+    }
+    if !disabled && main.has_two_triggers() {
+        main.state = SkillState::DisabledByTriggers;
     }
     main.level = main.effect.level_def();
     if main.has_flag("shieldAttack") {
@@ -143,12 +164,24 @@ fn build_active_skill<'a>(
     if granted_trigger(env, &main).is_some() {
         main.remove_cost();
     }
-    let disabled = auras::skill_disabled(&env.db, &cfg, group.source.is_some(), &main.skill_types);
-    main.enabled = !disabled && !main.has_two_triggers() && main.equipment_usable(env);
     main
 }
 
 impl<'a> MainSkill<'a> {
+    /// A disabled skill has no flags, supports, support bonuses, or modifiers of its own
+    /// (`CalcActiveSkill.lua` returns before it adds them).
+    fn disable(&mut self) {
+        self.state = SkillState::Disabled;
+        self.flags.clear();
+        self.supports.clear();
+        self.actor_mods.clear();
+    }
+
+    /// False when upstream does not calculate the skill.
+    pub(in super::super) fn enabled(&self) -> bool {
+        self.state == SkillState::Enabled
+    }
+
     /// Removes the cost of the skill. A skill that an item triggers has none
     /// (`SkillsTab:ProcessSocketGroup`).
     fn remove_cost(&mut self) {
@@ -163,7 +196,7 @@ impl<'a> MainSkill<'a> {
     }
 
     /// Finds the active skill of the main socket group, or the default attack when the build has
-    /// none. Disabled skills still carry `enabled == false` so gem metadata emits.
+    /// none. Disabled skills are kept so that gem metadata emits.
     pub(in super::super) fn resolve(env: &Env<'a>) -> Option<Self> {
         let Some((group, spec, gem, candidates)) = Self::select(env) else {
             return Self::default_attack(env);
@@ -179,16 +212,8 @@ impl<'a> MainSkill<'a> {
         &'a SkillDef,
         Vec<GemEffect<'a>>,
     )> {
-        let doc = env.doc;
-        let set = gems::active_skill_set(doc)?;
-        if set.groups.is_empty() {
-            return None;
-        }
-        let index = usize::try_from(doc.meta.main_socket_group)
-            .unwrap_or(1)
-            .clamp(1, set.groups.len())
-            - 1;
-        let group = &set.groups[index];
+        let index = groups::main_group_index(env.doc)?;
+        let group = &gems::active_skill_set(env.doc)?.groups[index];
         let (actives, candidates) = group_parts(env, group);
         let pick = usize::try_from(group.main_active_skill)
             .unwrap_or(1)
@@ -213,7 +238,7 @@ impl<'a> MainSkill<'a> {
             gem_keywords: BTreeSet::new(),
             is_default_attack: true,
             actor: SkillActor::Player,
-            enabled: true,
+            state: SkillState::Enabled,
             off_hand: false,
             effect: GemEffect {
                 skill,
@@ -267,7 +292,7 @@ impl<'a> MainSkill<'a> {
         self.group
     }
 
-    /// Resolves every enabled active skill in an enabled socket group, paired with its gem count.
+    /// Resolves every enabled active skill in a socket group, paired with its gem count.
     pub(in crate::calc) fn resolve_group_all(
         env: &Env<'a>,
         group: &'a SkillGroup,
@@ -281,9 +306,6 @@ impl<'a> MainSkill<'a> {
         group: &'a SkillGroup,
         accepts: impl Fn(&SkillDef) -> bool,
     ) -> Vec<(Self, u32)> {
-        if !group.enabled {
-            return Vec::new();
-        }
         let mut actives = group_active_skills(env.data, group);
         actives.retain(|(_, skill)| accepts(skill));
         if actives.is_empty() {
@@ -295,7 +317,7 @@ impl<'a> MainSkill<'a> {
             .filter_map(|(spec, gem)| {
                 let skill = build_active_skill(env, group, spec, gem, &candidates);
                 let count = group.group_count.unwrap_or(spec.count);
-                skill.enabled.then_some((skill, count))
+                skill.enabled().then_some((skill, count))
             })
             .collect()
     }
@@ -325,8 +347,11 @@ impl<'a> MainSkill<'a> {
     ) -> ModDB<'e> {
         let mut db = ModDB::with_parent(parent);
         db.state.actors.insert("enemy".to_owned(), &env.enemy_db);
-        if let Some(percents) = env.skill_reservations.get(&self.skill.name) {
-            set_reserved_stats(&mut db, *percents);
+        if self.state == SkillState::Disabled {
+            return db;
+        }
+        if let Some(reservation) = env.skill_reservations.get(&self.skill.name) {
+            set_reserved_stats(&mut db, reservation.percents);
         }
         for support in &self.supports {
             add_gem_stat_mods(&mut db, support, env.constants);

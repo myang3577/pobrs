@@ -123,7 +123,7 @@ fn legacy_gem_id_resolves_variant_for_matching_socket_quality() -> TestResult {
             "natural_max_level": 20, "is_support": false
         }))?,
     ]);
-    for id in ["Vulnerability", "Despair"] {
+    for (id, color) in [("Vulnerability", "red"), ("Despair", "blue")] {
         let mut skill = crate::calc::skill_fixtures::empty_skill(
             id,
             false,
@@ -131,6 +131,7 @@ fn legacy_gem_id_resolves_variant_for_matching_socket_quality() -> TestResult {
             &[],
         );
         skill["cast_time"] = serde_json::json!(0.5);
+        skill["color"] = serde_json::json!(color);
         bundle.skills.push(serde_json::from_value(skill)?);
     }
     let bundle: pob_data_gen::game_data::GameDataBundle =

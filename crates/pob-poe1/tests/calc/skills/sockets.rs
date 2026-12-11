@@ -1,5 +1,6 @@
 //! Modifiers of the sockets of an item and of the gems in them.
 
+use pob_data_gen::game_data::{GameDataBundle, GemColor};
 use pob_poe1::calc::Poe1CalcOutput;
 
 use crate::calc::fixtures::{START_NODE, eval_bundle, gem};
@@ -7,18 +8,28 @@ use crate::{Gear, Node, Spec, TestResult, data, item};
 
 type Res<T> = Result<T, Box<dyn std::error::Error>>;
 
+/// Test data where Determination is red and `TestAuraSupport` is blue.
+fn colored_data() -> Res<GameDataBundle> {
+    let mut bundle = data()?;
+    let colors = [
+        ("Determination", "strength", GemColor::Red),
+        ("TestAuraSupport", "intelligence", GemColor::Blue),
+    ];
+    for (name, tag, color) in colors {
+        for gem in bundle.gems.iter_mut().filter(|gem| gem.name == name) {
+            gem.tags = vec![tag.to_owned()];
+        }
+        for skill in bundle.skills.iter_mut().filter(|skill| skill.id == name) {
+            skill.color = Some(color);
+        }
+    }
+    Ok(bundle)
+}
+
 /// A body armour with sockets and one line, and gems in it. Determination is red, and
 /// `TestAuraSupport` is blue. Determination gives 100 armour at level 1, and 120 at level 2.
 fn body(sockets: &str, line: &str, gems: &[&str]) -> Res<Poe1CalcOutput> {
-    let mut bundle = data()?;
-    for gem in &mut bundle.gems {
-        let color = match gem.name.as_str() {
-            "Determination" => "strength",
-            "TestAuraSupport" => "intelligence",
-            _ => continue,
-        };
-        gem.tags = vec![color.to_owned()];
-    }
+    let bundle = colored_data()?;
     let gems: String = gems.iter().map(|name| gem(name)).collect();
     let groups = format!(r#"<Skill enabled="true" slot="Body Armour">{gems}</Skill>"#);
     let gear = [Gear {
@@ -86,6 +97,30 @@ fn an_item_without_sockets_has_no_matching_socket() -> TestResult {
     for line in ["Has no Sockets", "Has 6 Abyssal Sockets"] {
         assert_eq!(quality(line)?, 0.0, "{line}");
     }
+    Ok(())
+}
+
+#[test]
+fn a_granted_skill_gets_the_quality_of_a_socket_of_its_color() -> TestResult {
+    let quality = |sockets: &str| -> Res<f64> {
+        let gear = [Gear {
+            slot: "Body Armour",
+            text: item("Plate Vest", &["Grants Level 1 Determination"]).replace(
+                "Item Level: 80\n",
+                &format!("Sockets: {sockets}\nItem Level: 80\n"),
+            ),
+        }];
+        let spec = Spec {
+            gear: &gear,
+            ..Spec::default()
+        };
+        // As Animate Guardian's Weapon, the granted skill has no gem.
+        let mut bundle = colored_data()?;
+        bundle.gems.retain(|gem| gem.name != "Determination");
+        Ok(eval_bundle(&spec, &[START_NODE], &bundle)?.stat("GemQuality"))
+    };
+    assert_eq!(quality("R-B")?, 10.0);
+    assert_eq!(quality("B-R")?, 0.0);
     Ok(())
 }
 

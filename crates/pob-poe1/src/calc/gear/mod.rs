@@ -18,7 +18,9 @@ use pob_data_gen::game_data::{ArmourStats, BaseItemDef, GameDataBundle};
 
 pub use self::card::item_card;
 pub(super) use self::disabled::disabled_slots;
-pub(super) use self::equipped::{equipped_parsed, flask_type, flasks, socketed_jewels, wielded};
+pub(super) use self::equipped::{
+    active_slots, equipped_parsed, find_item, flask_type, flasks, socketed_jewels, wielded,
+};
 pub(super) use self::sockets::{holds_gem, letter as socket_letter};
 use self::weapon::WeaponData;
 use super::buffs::same_mod_params;
@@ -410,6 +412,11 @@ pub(super) fn apply_bonus_effects(
     }
 }
 
+/// Source of the modifiers of an item (`modSource`).
+pub(super) fn item_source(raw_id: u32, parsed: &ParsedItem) -> String {
+    format!("Item:{raw_id}:{}", parsed.name)
+}
+
 /// Parses and processes one item. See [`process_parsed`].
 pub(super) fn process(
     slot: &str,
@@ -437,7 +444,7 @@ pub(super) fn process_parsed(
         .base_name
         .as_deref()
         .and_then(|name| data.base_by_name(name));
-    let source = format!("Item:{raw_id}:{}", parsed.name);
+    let source = item_source(raw_id, &parsed);
     let mods_in = |slot: &str| {
         slot_mods::keep_slot_number(
             slot,

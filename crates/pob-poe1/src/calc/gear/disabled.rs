@@ -61,6 +61,9 @@ fn disable<'m>(pairs: impl Iterator<Item = (&'m str, &'m str)>) -> BTreeSet<Stri
             continue;
         }
         let mut link = disabler;
+        // In a cycle, upstream starts at the first key of `pairs(itemDisablers)`, and LuaJIT's
+        // order of string keys changes between processes. `pobrs` starts at the first disabler
+        // in slot-name order, so the choice is fixed.
         let mut chain = BTreeSet::from([link]);
         while let Some(&previous) = disabled_by.get(link) {
             link = previous;
@@ -97,8 +100,12 @@ mod tests {
     }
 
     #[test]
-    fn of_two_items_that_disable_each_other_one_stays() {
+    fn of_two_items_that_disable_each_other_a_fixed_one_is_disabled() {
+        // Upstream disables either ring, at random for each process. `pobrs` always keeps the
+        // first ring in slot-name order.
         let cycle = [("Ring 1", "Ring 2"), ("Ring 2", "Ring 1")];
-        assert_eq!(disabled(&cycle).len(), 1);
+        assert_eq!(disabled(&cycle), ["Ring 2"]);
+        let reversed = [("Ring 2", "Ring 1"), ("Ring 1", "Ring 2")];
+        assert_eq!(disabled(&reversed), ["Ring 2"]);
     }
 }

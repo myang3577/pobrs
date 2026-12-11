@@ -473,12 +473,21 @@ local function encode_skill_part(part)
 	return obj({ { "name", str(part.name) }, { "flags", obj(flags) } })
 end
 
+-- Upstream `color` of a granted effect.
+local GEM_COLORS = { "red", "green", "blue", "white" }
+
 local function encode_skill(id, skill)
 	local first_level = (skill.levels or {})[level_numbers(skill.levels or {})[1]] or {}
 	return obj({
 		{ "id", str(id) },
 		{ "name", str(skill.name) },
 		{ "is_support", skill.support == true and "true" or "false" },
+		{
+			"color",
+			opt(skill.color, function(color)
+				return str(assert(GEM_COLORS[color], "unknown skill color " .. tostring(color)))
+			end),
+		},
 		{ "cast_time", opt(skill.castTime, num) },
 		{ "base_effectiveness", opt(first_stat_set_value(skill, "baseEffectiveness"), num) },
 		{

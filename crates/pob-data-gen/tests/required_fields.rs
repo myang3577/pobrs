@@ -18,7 +18,7 @@ fn game_data() -> Value {
         "gems": [{"id": "gem", "name": "Gem", "granted_effect_id": "skill", "tags": [],
             "additional_granted_effect_ids": [], "granted_effect_display_order": [], "listing": "listed", "req_str": 0, "req_dex": 0, "req_int": 0,
             "natural_max_level": 20, "is_support": false}],
-        "skills": [{"id": "skill", "name": "Skill", "is_support": false, "skill_types": [],
+        "skills": [{"id": "skill", "name": "Skill", "color": null, "is_support": false, "skill_types": [],
             "require_skill_types": [], "add_skill_types": [], "exclude_skill_types": [],
             "levels": [level], "stat_sets": [stat_set], "alt_quality_stats": [],
             "gem_families": [], "minion_uses": [], "minion_item_source": "player",

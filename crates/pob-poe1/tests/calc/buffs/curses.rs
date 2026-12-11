@@ -385,52 +385,6 @@ fn force_enable_curse_application_keeps_item_curse_enabled_under_disabled_spells
 }
 
 #[test]
-fn disabled_herald_clears_affected_by_herald_and_herald_multiplier() -> TestResult {
-    let mut bundle = crate::data()?;
-    add_skill(
-        &mut bundle,
-        &SkillSpec {
-            types: &["Spell", "Herald", "Buff"],
-            ..SkillSpec::spell("TestHerald", "herald_stat", [1.0, 1.0], "Armour")
-        },
-    )?;
-    let herald = hex_group("TestHerald", "");
-    let check_node = Node(
-        2,
-        "HeraldCheck",
-        "notable",
-        &[
-            "+100 to Armour while affected by a Herald",
-            "+50 to Armour for each Herald affecting you",
-        ],
-    );
-    let disable_node = Node(3, "NoSpells", "notable", &["Your Spells are disabled"]);
-    let nodes = [START_NODE, check_node, disable_node];
-    let active = eval_bundle(
-        &Spec {
-            nodes: &[2],
-            groups: &herald,
-            ..Spec::default()
-        },
-        &nodes,
-        &bundle,
-    )?;
-    assert_eq!(active.stat("Armour"), 150.0);
-
-    let disabled = eval_bundle(
-        &Spec {
-            nodes: &[2, 3],
-            groups: &herald,
-            ..Spec::default()
-        },
-        &nodes,
-        &bundle,
-    )?;
-    assert_eq!(disabled.stat("Armour"), 0.0);
-    Ok(())
-}
-
-#[test]
 fn a_curse_that_the_player_casts_counts_as_cast_in_the_past() -> TestResult {
     let bundle = bundle_with_hexes(&[("Vulnerability", 25.0)])?;
     let chance = |groups: &str| -> Result<f64, Box<dyn std::error::Error>> {

@@ -179,7 +179,7 @@ pub(in crate::calc) fn visit_skill_casts<'a>(
         return;
     }
     let summon = build_active_skill(env, group.spec, active.spec, skill, &group.supports);
-    let casts = summon.enabled
+    let casts = summon.enabled()
         && summon.minion_kind(env).is_some_and(|kind| {
             kind.def
                 .skill_list

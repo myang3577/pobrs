@@ -126,7 +126,7 @@ fn record_gem(skill: &MainSkill<'_>, out: &mut Poe1CalcOutput) {
         out.set("GemLevel", f64::from(level));
         out.set_flag("GemHasQuality", true);
         // The modifiers of a disabled skill, which include its quality, do not apply.
-        let quality = if skill.enabled { quality } else { 0 };
+        let quality = if skill.enabled() { quality } else { 0 };
         out.set("GemQuality", f64::from(quality));
     }
 }
@@ -144,7 +144,7 @@ fn calculate_skill_with(
         return dps.unwrap_or_default();
     }
     record_gem(skill, out);
-    if skill.enabled {
+    if skill.enabled() {
         calculate_enabled_skill(env, player, skill, usage, out, details)
     } else {
         out.skill = skill_state::disabled();

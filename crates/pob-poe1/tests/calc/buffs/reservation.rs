@@ -111,3 +111,51 @@ fn a_buff_can_let_wither_affect_the_player() -> TestResult {
     assert_eq!(taken(&group(&["Aspect"]))?, 1.9);
     Ok(())
 }
+
+#[test]
+fn modifiers_read_negative_unreserved_mana_as_zero() -> TestResult {
+    let mut bundle = data()?;
+    reserve(&mut bundle, "Determination", "mana", 150.0);
+    let line = &["+1 to Armour per 1 Unreserved Maximum Mana"];
+    let nodes = [START_NODE, Node(2, "Unreserved", "notable", line)];
+    let out = eval(&bundle, &group(&["Determination"]), &nodes, &[])?;
+    // Determination reserves 71 of 47 mana.
+    assert_eq!(out.stat("ManaUnreserved"), -24.0);
+    assert_eq!(out.stat("Armour"), 100.0);
+    Ok(())
+}
+
+#[test]
+fn blood_sacrament_scales_with_the_life_that_it_reserves() -> TestResult {
+    let min_base = |percent: f64| -> Res<f64> {
+        let mut bundle = with_skills(&[SkillSpec {
+            types: &["Spell", "Damage", "Channel", "HasReservation"],
+            tags: json!([{"type": "Multiplier", "var": "ChannelledLifeReservedPercentPerStage"}]),
+            ..SkillSpec::spell(
+                "BloodSacramentUnique",
+                "spell_minimum_base_physical_damage",
+                [1.0, 1.0],
+                "PhysicalMin",
+            )
+        }])?;
+        reserve(&mut bundle, "BloodSacramentUnique", "life", percent);
+        for skill in bundle
+            .skills
+            .iter_mut()
+            .filter(|s| s.id == "BloodSacramentUnique")
+        {
+            "Blood Sacrament".clone_into(&mut skill.name);
+        }
+        let out = eval(
+            &bundle,
+            &group(&["BloodSacramentUnique"]),
+            &[START_NODE],
+            &[],
+        )?;
+        Ok(out.stat("PhysicalMinBase"))
+    };
+    assert_eq!(min_base(2.0)?, 2.0);
+    // Without a reservation, the skill counts 3% of life for each stage.
+    assert_eq!(min_base(0.0)?, 3.0);
+    Ok(())
+}

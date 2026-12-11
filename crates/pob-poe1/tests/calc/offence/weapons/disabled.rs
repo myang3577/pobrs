@@ -99,3 +99,37 @@ fn disable_weapons_buff_sets_unarmed_and_unencumbered_conditions() -> TestResult
     );
     Ok(())
 }
+
+#[test]
+fn an_unarmed_attack_keeps_the_flags_of_the_wielded_weapon() -> TestResult {
+    let bundle = weapon_disabler_bundle()?;
+    let consts = constants()?;
+    let gear = [Gear {
+        slot: "Weapon 1",
+        text: item("Rusted Sword", &["Quality: 0"]),
+    }];
+    let disabler = "<Skill enabled=\"true\" slot=\"\"><Gem nameSpec=\"WeaponDisabler\" \
+                    level=\"1\" quality=\"0\" enabled=\"true\" count=\"1\"/></Skill>";
+    let node = Node(
+        2,
+        "Swords",
+        "notable",
+        &["100% increased Attack Speed with Swords"],
+    );
+    let out = eval_main(
+        &bundle,
+        &consts,
+        &Spec {
+            gear: &gear,
+            skill: true,
+            groups: disabler,
+            nodes: &[2],
+            ..Spec::default()
+        },
+        &[START_NODE, node],
+    )?;
+    // Upstream sets the flags of the skill before the unarmed attack replaces the weapon
+    // (`CalcPerform.lua:3585`).
+    assert_eq!(out.stat("Speed"), 2.4);
+    Ok(())
+}

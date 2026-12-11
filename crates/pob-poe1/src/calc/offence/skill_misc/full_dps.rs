@@ -1,6 +1,7 @@
 //! `FullDPS` and `FullDotDPS` across the skills included in Full DPS, with the minions of
 //! summoning skills (`Calcs.lua:176-330`).
 
+use crate::calc::offence::skill::groups::skill_groups;
 use pob_core::mod_db::{EvalConfig, ModStore};
 use pob_core::{FullDpsPart, FullDpsSkillRow};
 
@@ -10,7 +11,6 @@ use super::super::skill::MainSkill;
 use super::super::skill::minions::Minion;
 use super::super::skill::player::Player;
 use super::super::{calculate_skill, seed_offence_pools, summon_rate};
-use crate::calc::buffs::gems;
 use crate::calc::output::Poe1CalcOutput;
 use crate::calc::setup::Env;
 
@@ -118,19 +118,10 @@ impl FullDpsSums {
 
 /// Records Full DPS and its skill contributions from enabled groups included in Full DPS.
 pub(in super::super) fn calculate(env: &Env<'_>, out: &mut Poe1CalcOutput) {
-    let Some(set) = gems::active_skill_set(env.doc) else {
-        FullDpsSums::default().finish(out);
-        return;
-    };
     let mut sums = FullDpsSums::default();
     let store = env.full_dps_player_store();
     let player = Player::new(env, &store, out);
-    let use_second = gems::use_second_weapon_set(env.doc);
-    for (index, group) in set.groups.iter().enumerate().filter(|(_, group)| {
-        group.enabled
-            && group.include_in_full_dps
-            && gems::slot_in_active_set(group.slot.as_deref(), use_second)
-    }) {
+    for (index, group) in skill_groups(env.doc).filter(|(_, group)| group.include_in_full_dps) {
         let skills = MainSkill::resolve_group_all(env, group);
         let Some((first, _)) = skills.first() else {
             continue;

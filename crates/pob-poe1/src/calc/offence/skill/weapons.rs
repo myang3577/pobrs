@@ -58,10 +58,25 @@ impl MainSkill<'_> {
             _ => !dual_wield_only,
         };
         let off_hand = match Self::off_hand_weapon(env) {
-            Some(weapon) => self.accepts(weapon),
+            Some(weapon) => {
+                self.accepts(weapon)
+                    && !wielded.or(self.weapon.as_ref()).is_some_and(|main| {
+                        weapon::type_info(&main.item_type).is_some()
+                            && self.needs_other_type(main, weapon)
+                    })
+            }
             None => !dual_wield_only,
         };
         main_hand && off_hand
+    }
+
+    /// Whether the skill needs an off hand weapon of another type than the main hand weapon
+    /// (`DualWieldRequiresDifferentTypes`, `CalcActiveSkill.lua:364`).
+    fn needs_other_type(&self, main: &WeaponData, off: &WeaponData) -> bool {
+        self.has_type("DualWieldRequiresDifferentTypes")
+            && main.item_type == off.item_type
+            && !main.counts_as_all_1h
+            && !off.counts_as_all_1h
     }
 
     /// The off hand pass when the attack uses both weapons (`skillFlags.bothWeaponAttack`).
@@ -73,10 +88,7 @@ impl MainSkill<'_> {
             || self.has_flag("forceMainHand")
             || weapon::type_info(&main.item_type).is_none()
             || !self.accepts(off)
-            || (self.has_type("DualWieldRequiresDifferentTypes")
-                && main.item_type == off.item_type
-                && !main.counts_as_all_1h
-                && !off.counts_as_all_1h)
+            || self.needs_other_type(main, off)
         {
             return None;
         }
@@ -113,12 +125,13 @@ pub(super) fn has_shield(env: &Env<'_>) -> bool {
 
 /// Main hand weapon, or the class unarmed attack.
 pub(in crate::calc) fn main_hand(env: &Env<'_>) -> Option<WeaponData> {
+    let wielded = env.item("Weapon 1").and_then(|item| item.weapon.clone());
     // Manifested Dancing Dervishes replace the main hand with the class unarmed attack
-    // (`CalcPerform.lua:3584-3590`).
-    if !env.db.flag(&["DisableWeapons"], &EvalConfig::default())
-        && let Some(weapon) = env.item("Weapon 1").and_then(|item| item.weapon.clone())
-    {
-        return Some(weapon);
+    // (`CalcPerform.lua:3584-3590`). The skill keeps the flags of the wielded weapon, which
+    // upstream sets before.
+    let disabled = env.db.flag(&["DisableWeapons"], &EvalConfig::default());
+    if let Some(weapon) = wielded.as_ref().filter(|_| !disabled) {
+        return Some(weapon.clone());
     }
     let max = usize::try_from(env.class_id)
         .ok()
@@ -126,14 +139,18 @@ pub(in crate::calc) fn main_hand(env: &Env<'_>) -> Option<WeaponData> {
         .copied()?;
     let mut damage = [(0.0, 0.0); 5];
     damage[0] = (UNARMED_MIN, max);
+    let (item_type, counts_as_all_1h) = wielded.map_or_else(
+        || ("None".to_owned(), false),
+        |weapon| (weapon.item_type, weapon.counts_as_all_1h),
+    );
     Some(WeaponData {
-        item_type: "None".to_owned(),
+        item_type,
         damage,
         attack_rate: UNARMED_RATE,
         attack_speed_inc: 0.0,
         crit_chance: 0.0,
         range: None,
         range_bonus: 0.0,
-        counts_as_all_1h: false,
+        counts_as_all_1h,
     })
 }

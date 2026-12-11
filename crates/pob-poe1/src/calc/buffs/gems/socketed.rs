@@ -2,7 +2,7 @@
 
 use pob_core::build_xml::{BuildDocument, GemSpec, SkillGroup};
 use pob_core::mod_db::{EvalConfig, ModStore, SocketInfo};
-use pob_data_gen::game_data::{GameDataBundle, GemDef, SkillDef};
+use pob_data_gen::game_data::{GameDataBundle, GemColor, SkillDef};
 
 use super::properties::{gem_level, quality_bonus};
 use super::{active_skill_set, effective_slot, gem_tags, resolve_gem};
@@ -119,14 +119,29 @@ impl Socketing<'_, '_> {
             slot_name: Some(slot.clone()),
             ..EvalConfig::default()
         };
-        let gem = group.gems.get(index);
-        let color = gem
-            .and_then(|spec| resolve_gem(self.data, spec))
-            .and_then(gem_color);
+        let color = group
+            .gems
+            .get(index)
+            .and_then(|spec| self.granted_effect(group, spec))
+            .and_then(|skill| skill.color)
+            .and_then(socket_color);
         let socket = self.socket(&slot, socket_offset(self.doc, group) + index);
         let matches =
             self.db.flag(&["SocketAlwaysMatches"], &cfg) || (color.is_some() && socket == color);
         if matches { MATCHING_SOCKET_QUALITY } else { 0 }
+    }
+
+    /// Effect whose color the socket must match: the granted skill, or the first effect of the gem
+    /// (`gemInstance.grantedEffect or gemInstance.gemData.grantedEffect`).
+    fn granted_effect(&self, group: &SkillGroup, spec: &GemSpec) -> Option<&SkillDef> {
+        if group.source.is_some() {
+            return spec
+                .skill_id
+                .as_deref()
+                .and_then(|id| self.data.skill_by_id(id));
+        }
+        let gem = resolve_gem(self.data, spec)?;
+        self.data.skill_by_id(&gem.granted_effect_id)
     }
 }
 
@@ -137,13 +152,14 @@ pub(in crate::calc) fn gem_slot(group: &SkillGroup) -> Option<String> {
     slot.map(effective_slot)
 }
 
-/// Letter of the socket that matches the gem. White gems match no socket.
-fn gem_color(gem: &GemDef) -> Option<&'static str> {
-    ["strength", "dexterity", "intelligence"]
-        .iter()
-        .zip(["R", "G", "B"])
-        .find(|(tag, _)| gem.tags.iter().any(|t| t == *tag))
-        .map(|(_, color)| color)
+/// Letter of the socket that matches a color. White matches no socket.
+const fn socket_color(color: GemColor) -> Option<&'static str> {
+    match color {
+        GemColor::Red => Some("R"),
+        GemColor::Green => Some("G"),
+        GemColor::Blue => Some("B"),
+        GemColor::White => None,
+    }
 }
 
 /// Number of gems in earlier groups of the same slot. Disabled gems and groups count too.

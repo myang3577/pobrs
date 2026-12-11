@@ -391,3 +391,59 @@ fn arcanist_brand_only_rotates_skills_from_its_own_socket_group() -> TestResult 
     assert_close(out.stat("SkillTriggerRate"), 1.5 * 1.001);
     Ok(())
 }
+
+#[test]
+fn lioneyes_paws_gives_the_skill_that_it_triggers_a_cooldown() -> TestResult {
+    use crate::calc::fixtures::{START_NODE, eval_bundle};
+    use crate::{Gear, Spec, item};
+
+    // A bow attack that the item triggers and that also triggers it.
+    let mut value = serde_json::to_value(data()?)?;
+    let skills = value["skills"].as_array_mut().ok_or("missing skills")?;
+    let mut shot = skills
+        .iter()
+        .find(|skill| skill["id"] == "TestStrike")
+        .cloned()
+        .ok_or("missing TestStrike")?;
+    shot["id"] = json!("RainShot");
+    shot["name"] = json!("RainShot");
+    let types = ["Attack", "Projectile", "RangedAttack"];
+    shot["skill_types"] = json!(types);
+    shot["stat_sets"][0]["base_flags"] = json!(crate::skill_flags(&types));
+    skills.push(shot);
+    let bases = value["bases"].as_array_mut().ok_or("missing bases")?;
+    let mut bow = bases
+        .iter()
+        .find(|base| base["name"] == "Rusted Sword")
+        .cloned()
+        .ok_or("missing weapon base")?;
+    bow["name"] = json!("Short Bow");
+    bow["item_type"] = json!("Bow");
+    bases.push(bow);
+    let bundle = serde_json::from_value(value)?;
+    let paws = "Rarity: UNIQUE\nLioneye's Paws\nPlate Vest\nItem Level: 80\nImplicits: 0\n\
+        Trigger Level 1 RainShot when you Attack with a Bow";
+    let gear = [
+        Gear {
+            slot: "Weapon 1",
+            text: item("Short Bow", &[]),
+        },
+        Gear {
+            slot: "Body Armour",
+            text: paws.to_owned(),
+        },
+    ];
+    let groups = r#"<Skill enabled="true" slot="Body Armour" source="Item:2:Lioneye's Paws, Plate Vest"><Gem nameSpec="RainShot" skillId="RainShot" level="1" quality="0" enabled="true" count="1"/></Skill><Skill enabled="true" slot="Weapon 1"><Gem nameSpec="RainShot" skillId="RainShot" level="1" quality="0" enabled="true" count="1"/></Skill>"#;
+    let spec = Spec {
+        gear: &gear,
+        groups,
+        ..Spec::default()
+    };
+    let out = eval_bundle(&spec, &[START_NODE], &bundle)?;
+    // One second, rounded up to a server tick (`CalcTriggers.lua:975`).
+    assert_close(
+        out.stat("Cooldown"),
+        (1.0_f64 * 1000.0 / 33.0).ceil() * 33.0 / 1000.0,
+    );
+    Ok(())
+}
