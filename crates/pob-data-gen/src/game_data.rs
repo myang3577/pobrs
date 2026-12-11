@@ -231,7 +231,7 @@ impl GameDataBundle {
     /// Returns a message if the file cannot be read, is not valid bundle JSON, has duplicate
     /// bases, gem ids, or skill ids, has a skill without stat sets or with duplicate levels, has a
     /// gem that grants an unknown skill, or has no Legion passives. Also returns a message if a
-    /// `PoE` 1 bundle lacks its timeless jewel node index or lookup tables.
+    /// `PoE` 1 bundle lacks its tattoos, or its timeless jewel node index or lookup tables.
     pub fn from_path(path: &Path) -> Result<Self, String> {
         let bytes =
             fs::read(path).map_err(|err| format!("failed to read {}: {err}", path.display()))?;
@@ -240,6 +240,9 @@ impl GameDataBundle {
         if bundle.game == Game::Poe1 {
             if bundle.timeless_index.nodes.is_empty() {
                 return Err(format!("no timeless_index in {}", path.display()));
+            }
+            if bundle.tattoos.is_empty() {
+                return Err(format!("no tattoos in {}", path.display()));
             }
             bundle.timeless = TimelessLuts::new(path.with_file_name("timeless"));
             bundle.timeless.check_tables()?;
