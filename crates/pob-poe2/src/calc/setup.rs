@@ -192,7 +192,9 @@ pub(super) fn build_env(
     items::finalize_bonded_items(&mut env, deferred_bonded, data);
     config::apply_config(&mut env, constants);
     tree::apply_pending_keystones(&mut env, tree_data);
-    if env.applied_keystones.contains("Hollow Palm Technique") && items::hands_empty(doc) {
+    if env.applied_keystones.contains("Hollow Palm Technique")
+        && items::hands_empty(&env, doc, data)
+    {
         env.db.state.set_condition("HollowPalm", true);
     }
     apply_gem_info(&mut env, doc, data);

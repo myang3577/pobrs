@@ -84,7 +84,7 @@ pub(super) fn valid_off_hand(
 }
 
 /// Returns whether no item is in the hands of the active weapon set.
-pub(in crate::calc) fn hands_empty(doc: &BuildDocument) -> bool {
+pub(in crate::calc) fn hands_empty(env: &Env, doc: &BuildDocument, data: &GameDataBundle) -> bool {
     active_item_set(doc).is_none_or(|set| {
         !set.slots.iter().any(|slot| {
             slot.item_id != 0
@@ -94,6 +94,7 @@ pub(in crate::calc) fn hands_empty(doc: &BuildDocument) -> bool {
                     "Weapon 1" | "Weapon 2" | "Weapon 1 Swap" | "Weapon 2 Swap"
                 )
                 && doc.items.iter().any(|item| item.id == slot.item_id)
+                && valid_off_hand(env, doc, set, slot, data)
         })
     })
 }
