@@ -8,7 +8,7 @@ import { imageSrcs, withManifest } from "./resolvers/test-helpers";
 import { ClassPortrait } from "./ClassPortrait";
 import { DollSlot } from "../../tabs/items/doll/DollSlot";
 import { GemPicker } from "../../tabs/skills/GemPicker";
-import { GemRow } from "../../tabs/skills/GemRow";
+import { GemRow } from "../../tabs/skills/gem-row/GemRow";
 import { ItemList } from "../../tabs/items/ItemList";
 import { parseMockItemCraftState } from "../../backend/mock-build/item-controls";
 

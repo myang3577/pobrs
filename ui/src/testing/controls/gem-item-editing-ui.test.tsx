@@ -24,7 +24,7 @@ import {
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { EnemyPreset } from "../../tabs/config/EnemyPreset";
-import { GemRow } from "../../tabs/skills/GemRow";
+import { GemRow } from "../../tabs/skills/gem-row/GemRow";
 import { normalizeBossTier } from "../../tabs/config/config-controls";
 import { updateGem } from "../../backend/mock-edits";
 import { updateItemText } from "../../backend/mock-build/items";

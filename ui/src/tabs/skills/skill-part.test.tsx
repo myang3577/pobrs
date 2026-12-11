@@ -15,7 +15,7 @@ import type { BuildView, GemView } from "../../backend/types";
 import { currentBuild, renderLoadedPoe1 } from "../../testing/test-support";
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
-import { GemRow } from "./GemRow";
+import { GemRow } from "./gem-row/GemRow";
 import { setGemSkillPart } from "../../backend/mock-edits";
 
 const TORNADO: GemView = {

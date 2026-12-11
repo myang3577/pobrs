@@ -54,19 +54,21 @@ function GemCalcFields({
 
   return (
     <>
-      <label className="gem-field">
-        Count{" "}
-        <ConfigNumberInput
-          key={`count:${gem.count}`}
-          name={`Count of ${gem.name_spec}`}
-          className="gem-number"
-          value={String(gem.count)}
-          min={GEM_COUNT_MIN}
-          max={GEM_COUNT_MAX}
-          integer
-          onCommit={async (next) => onUpdateGem({ ...base, count: next })}
-        />
-      </label>
+      {!gem.is_granted && (
+        <label className="gem-field">
+          Count{" "}
+          <ConfigNumberInput
+            key={`count:${gem.count}`}
+            name={`Count of ${gem.name_spec}`}
+            className="gem-number"
+            value={String(gem.count)}
+            min={GEM_COUNT_MIN}
+            max={GEM_COUNT_MAX}
+            integer
+            onCommit={async (next) => onUpdateGem({ ...base, count: next })}
+          />
+        </label>
+      )}
       {showMines && (
         <label className="gem-field">
           Mines{" "}
