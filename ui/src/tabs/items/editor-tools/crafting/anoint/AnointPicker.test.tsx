@@ -56,7 +56,9 @@ function makeResult(overrides: Partial<AnointRankResult> = {}): AnointRankResult
   };
 }
 
-type OnChange = (notable: string | null) => Promise<boolean>;
+const NO_ANOINTS: readonly string[] = [];
+
+type OnChange = (slot: number, notable: string | null) => Promise<boolean>;
 
 function RankedPicker(props: {
   readonly game: Game;
@@ -71,7 +73,8 @@ function RankedPicker(props: {
   return (
     <AnointPicker
       game={props.game}
-      anoint={null}
+      anoints={NO_ANOINTS}
+      slotCount={1}
       notables={NOTABLES}
       buildRevision={1}
       anointRanking={anointRanking}
@@ -145,7 +148,7 @@ describe(AnointPicker, () => {
       fireEvent.click(screen.getByRole("button", { name: /High Alert/u }));
       await Promise.resolve();
     });
-    expect(onChange).toHaveBeenCalledWith("High Alert");
+    expect(onChange).toHaveBeenCalledWith(0, "High Alert");
   });
 
   it("debounces query filtering and ignores stale out-of-order responses", async () => {

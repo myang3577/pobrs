@@ -1,6 +1,8 @@
 //! Item crafting edits: properties, identity, modifiers, and advanced copy headers.
 
 mod advanced_copy;
+mod anoint;
+mod foulborn;
 mod identity;
 mod round_trip;
 mod shared_bases;
@@ -15,7 +17,8 @@ use serde_json::json;
 use crate::edit_tests::{doc, state_with};
 use crate::tests::bundle_with_tree;
 use crate::{
-    AppError, AppState, ItemCraftPatch, TaggedModLine, evaluate_build, passive_tree_annotations,
+    AnointPatch, AppError, AppState, ItemCraftPatch, TaggedModLine, evaluate_build,
+    passive_tree_annotations,
 };
 
 pub(super) type TestResult = Result<(), Box<dyn std::error::Error>>;
@@ -79,6 +82,14 @@ pub(super) fn raw(state: &AppState) -> Result<&RawItem, Box<dyn std::error::Erro
         .items
         .first()
         .ok_or_else(|| "missing item".into())
+}
+
+/// A change of the first anoint.
+pub(super) fn anoint(notable: Option<&str>) -> AnointPatch {
+    AnointPatch {
+        slot: 0,
+        notable: notable.map(str::to_owned),
+    }
 }
 
 pub(super) fn assert_anoint(state: &AppState, present: bool) -> TestResult {

@@ -3,7 +3,7 @@
 
 import type { Game } from "../../../backend/types";
 import type { SyntheticEvent } from "react";
-import { slotsForGame } from "../../../header/game-metadata";
+import { useEquipmentSlots } from "../doll/slots/equipment-slots";
 import { useItemClipboardShortcuts } from "../card/clipboard/use-item-clipboard-shortcuts";
 import { useState } from "react";
 
@@ -51,7 +51,7 @@ function pickNotice(slots: readonly string[], defaultSlot: string | null): strin
  */
 function useEquipFormState(options: EquipFormOptions): EquipFormState {
   const { canEdit, game, onEquip, onEquipped } = options;
-  const slots = slotsForGame(game);
+  const slots = useEquipmentSlots(game);
   const [slot, setSlot] = useState(slots[FIRST] ?? FALLBACK_SLOT);
   const [rawText, setRawText] = useState("");
   const [notice, setNotice] = useState<string>();
@@ -72,7 +72,7 @@ function useEquipFormState(options: EquipFormOptions): EquipFormState {
   });
 
   async function handleDirectEquip(targetSlot: string, text: string): Promise<boolean> {
-    if (!canEdit) {
+    if (!canEdit || !slots.includes(targetSlot)) {
       return false;
     }
     const ok = await onEquip(targetSlot, text);

@@ -7,102 +7,85 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 
 import { EquipCustomItemForm } from "./items/EquipCustomItemForm";
+import { EquipmentSlots } from "./items/doll/slots/equipment-slots";
 import { EquippedItemNavigator } from "./items/doll/EquippedItemNavigator";
-import { ItemEditor } from "./items/ItemEditor";
 import { ItemPool } from "./items/pool/ItemPool";
 import { ItemSetControls } from "./sets/ItemSetControls";
 import type { ItemsTabProps } from "./use-items-tab";
 import type { JSX } from "react";
+import { SelectedSlot } from "./items/doll/slots/SelectedSlot";
 import { SharedItemList } from "./items/pool/shared/SharedItemList";
 import { useItemsTabState } from "./use-items-tab";
 
 /** Equipped items of the active item set, unequipped item/jewel pool, and stat-diff previews. */
 function ItemsTab(props: ItemsTabProps): JSX.Element {
-  const { build, buildRevision, edits, listBaseItems, listUniques, loaded, rankUniquesForSlot } =
-    props;
+  const { build, buildRevision, edits, listBaseItems, listUniques, loaded } = props;
   const view = useItemsTabState(props);
   return (
-    <section aria-label="Items" className="tab-panel">
-      <ItemSetControls build={build} edits={edits} />
-      <EquipCustomItemForm
-        buildRevision={buildRevision}
-        game={view.activeGame}
-        items={view.items}
-        useSecondWeaponSet={build?.use_second_weapon_set ?? false}
-        loaded={loaded}
-        listBaseItems={listBaseItems}
-        listUniques={listUniques}
-        canEdit={build !== undefined}
-        onEquip={edits.handleEquipCustomItem}
-        onAddToPool={edits.handleAddItem}
-        onEquipped={view.handleSelectSlot}
-        onPreviewEquip={edits.handlePreviewEquipItem}
-        onRankUniques={rankUniquesForSlot}
-      />
-      {view.items.length === 0 && <p className="muted">No items equipped.</p>}
-      <div className="items-panel">
-        <EquippedItemNavigator
+    <EquipmentSlots.Provider value={view.equipmentSlots}>
+      <section aria-label="Items" className="tab-panel">
+        <ItemSetControls build={build} edits={edits} />
+        <EquipCustomItemForm
+          buildRevision={buildRevision}
           game={view.activeGame}
           items={view.items}
-          selected={view.selected}
-          useSecondWeaponSet={build?.use_second_weapon_set ?? false}
-          onSelect={view.handleSelectSlot}
-          onToggleFlask={edits.handleToggleFlask}
-          onUnequip={edits.handleUnequipSlot}
+          loaded={loaded}
+          listBaseItems={listBaseItems}
+          listUniques={listUniques}
+          canEdit={build !== undefined}
+          onEquip={edits.handleEquipCustomItem}
+          onAddToPool={edits.handleAddItem}
+          onEquipped={view.handleSelectSlot}
+          onPreviewEquip={edits.handlePreviewEquipItem}
+          listRares={props.listRares}
+          character={view.character}
         />
-        {view.selected !== undefined && (
-          <ItemEditor
-            key={`${view.selected.slot}:${view.selected.id}`}
-            buildRevision={buildRevision}
+        {view.items.length === 0 && <p className="muted">No items equipped.</p>}
+        <div className="items-panel">
+          <EquippedItemNavigator
             game={view.activeGame}
-            loaded={loaded}
-            item={view.selected}
-            controls={view.selectedBuildItem?.controls}
-            tree={props.tree}
-            listBaseItems={listBaseItems}
-            availableItemAffixes={props.availableItemAffixes}
-            rankAnoints={props.rankAnoints}
-            anointRankSettings={view.anointRankSettings}
-            runesCatalog={view.runes}
-            controlHandlers={edits}
-            craftOpen={view.craftOpen}
-            onCraftOpenChange={view.handleCraftOpenChange}
-            affixOpen={view.affixOpen}
-            onAffixOpenChange={view.handleAffixOpenChange}
-            onSave={edits.handleUpdateItemText}
-            onPreview={edits.handlePreviewUpdateItemText}
+            slots={view.equipmentSlots}
+            characterRunes={view.characterRunes}
+            onSetCharacterRune={edits.handleSetCharacterRune}
+            items={view.items}
+            selectedSlot={view.selectedSlot}
+            useSecondWeaponSet={build?.use_second_weapon_set ?? false}
+            onSelect={view.handleSelectSlot}
+            onToggleFlask={edits.handleToggleFlask}
+            onUnequip={edits.handleUnequipSlot}
           />
+          <SelectedSlot tab={props} view={view} />
+        </div>
+        <ItemPool
+          buildRevision={buildRevision}
+          game={view.activeGame}
+          loaded={loaded}
+          allItems={view.allItems}
+          jewelSockets={build?.jewel_sockets ?? []}
+          sets={view.setNames}
+          useSecondWeaponSet={build?.use_second_weapon_set ?? false}
+          tree={props.tree}
+          listBaseItems={listBaseItems}
+          availableItemAffixes={props.availableItemAffixes}
+          rankAnoints={props.rankAnoints}
+          anointRankSettings={view.anointRankSettings}
+          runesCatalog={view.runes}
+          controlHandlers={edits}
+          canEdit={build !== undefined}
+          clusterCrafter={view.clusterCrafter}
+          onAddItem={edits.handleAddItem}
+          onUpdateItemById={edits.handleUpdateItemById}
+          onDeleteItem={edits.handleDeleteItem}
+          onDeleteItems={edits.handleDeleteItems}
+          onEquipPoolItem={edits.handleEquipPoolItem}
+          onDuplicatePoolItem={edits.handleDuplicatePoolItem}
+          onShareItem={view.shared.handleShare}
+        />
+        {build !== undefined && (
+          <SharedItemList shared={view.shared} onAdd={view.handleAddSharedItem} />
         )}
-      </div>
-      <ItemPool
-        buildRevision={buildRevision}
-        game={view.activeGame}
-        loaded={loaded}
-        allItems={view.allItems}
-        jewelSockets={build?.jewel_sockets ?? []}
-        useSecondWeaponSet={build?.use_second_weapon_set ?? false}
-        tree={props.tree}
-        listBaseItems={listBaseItems}
-        availableItemAffixes={props.availableItemAffixes}
-        rankAnoints={props.rankAnoints}
-        anointRankSettings={view.anointRankSettings}
-        runesCatalog={view.runes}
-        controlHandlers={edits}
-        canEdit={build !== undefined}
-        clusterCrafter={view.clusterCrafter}
-        onAddItem={edits.handleAddItem}
-        onUpdateItemById={edits.handleUpdateItemById}
-        onDeleteItem={edits.handleDeleteItem}
-        onDeleteItems={edits.handleDeleteItems}
-        onEquipPoolItem={edits.handleEquipPoolItem}
-        onDuplicatePoolItem={edits.handleDuplicatePoolItem}
-        onShareItem={view.shared.handleShare}
-        onPreviewEquip={edits.handlePreviewEquipItem}
-      />
-      {build !== undefined && (
-        <SharedItemList shared={view.shared} onAdd={view.handleAddSharedItem} />
-      )}
-    </section>
+      </section>
+    </EquipmentSlots.Provider>
   );
 }
 

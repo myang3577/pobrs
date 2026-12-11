@@ -14,8 +14,6 @@ const EMPTY_LENGTH = 0;
 interface PoolRowActionsProps {
   readonly item: BuildItemView;
   readonly slots: readonly string[];
-  /** Abyssal socket slots of the equipped gear, offered for abyss jewels. */
-  readonly abyssalSlots: readonly string[];
   readonly canEdit: boolean;
   readonly confirming: boolean;
   readonly onEdit: (itemId: number) => void;
@@ -52,7 +50,6 @@ function renderShare(
 function PoolRowActions({
   item,
   slots,
-  abyssalSlots,
   canEdit,
   confirming,
   onEdit,
@@ -63,7 +60,7 @@ function PoolRowActions({
   onConfirmDelete,
   onCancelDelete,
 }: PoolRowActionsProps): JSX.Element {
-  const validSlots = rowEquipSlots(item, slots, abyssalSlots);
+  const validSlots = rowEquipSlots(item, slots);
   return (
     <div className="form-row">
       {onEquipToSlot !== undefined && validSlots.length > EMPTY_LENGTH && (

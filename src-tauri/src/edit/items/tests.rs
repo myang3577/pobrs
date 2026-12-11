@@ -244,7 +244,7 @@ fn desktop_update_item_craft_surfaces_craft_state_and_supports_undo() -> TestRes
     let initial = state.build_view()?.ok_or("missing build view")?;
     assert_eq!(initial.items[0].craft_state.rarity, "RARE");
     assert_eq!(initial.items[0].craft_state.base_name, "Steel Ring");
-    assert!(!initial.items[0].craft_state.can_anoint);
+    assert_eq!(initial.items[0].craft_state.anoint_slots, 0);
     assert_eq!(
         initial.all_items[0].craft_state,
         initial.items[0].craft_state
@@ -254,7 +254,10 @@ fn desktop_update_item_craft_surfaces_craft_state_and_supports_undo() -> TestRes
             .update_item_craft(
                 1,
                 pob_app::ItemCraftPatch {
-                    anoint: Some(Some("Brute".to_owned())),
+                    anoint: Some(pob_app::AnointPatch {
+                        slot: 0,
+                        notable: Some("Brute".to_owned())
+                    }),
                     ..pob_app::ItemCraftPatch::default()
                 },
             )
@@ -267,7 +270,10 @@ fn desktop_update_item_craft_surfaces_craft_state_and_supports_undo() -> TestRes
             base_name: Some("Onyx Amulet".to_owned()),
             quality: Some(20),
             corrupted: Some(true),
-            anoint: Some(Some("Brute".to_owned())),
+            anoint: Some(pob_app::AnointPatch {
+                slot: 0,
+                notable: Some("Brute".to_owned()),
+            }),
             catalyst: Some(Some("Fertile".to_owned())),
             catalyst_quality: Some(20),
             influences: Some(vec!["Shaper".to_owned()]),
@@ -279,10 +285,10 @@ fn desktop_update_item_craft_surfaces_craft_state_and_supports_undo() -> TestRes
         },
     )?;
     let craft = &crafted.items[0].craft_state;
-    assert!(craft.can_anoint);
+    assert_eq!(craft.anoint_slots, 1);
     assert_eq!(craft.quality, Some(20));
     assert!(craft.corrupted);
-    assert_eq!(craft.anoint.as_deref(), Some("Brute"));
+    assert_eq!(craft.anoints.first().map(String::as_str), Some("Brute"));
     assert_eq!(craft.catalyst.as_deref(), Some("Fertile"));
     assert_eq!(craft.catalyst_quality, Some(20));
     assert_eq!(craft.influences, vec!["Shaper"]);
@@ -295,7 +301,7 @@ fn desktop_update_item_craft_surfaces_craft_state_and_supports_undo() -> TestRes
 
     let undone = state.undo_build()?;
     assert!(!undone.items[0].craft_state.corrupted);
-    assert_eq!(undone.items[0].craft_state.anoint, None);
+    assert_eq!(undone.items[0].craft_state.anoints, [""; 0]);
     Ok(())
 }
 

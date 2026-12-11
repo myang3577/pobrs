@@ -45,6 +45,14 @@ function useSyncedRawDraft(raw: string): readonly [string, (next: string) => voi
   ];
 }
 
+/** The ID of the item while its text is not edited. */
+function savedItemId(id: number, unchanged: boolean): number | undefined {
+  if (unchanged) {
+    return id;
+  }
+  return undefined;
+}
+
 /** Inline editor for a build item or tree jewel by ID, with crafting and variant controls. */
 function PoolItemEditor({
   buildRevision,
@@ -85,7 +93,7 @@ function PoolItemEditor({
   }
 
   return (
-    <CardLayout raw={draft} base={item.craft_state}>
+    <CardLayout raw={draft} base={item.craft_state} itemId={savedItemId(item.id, unchanged)}>
       <div className="item-editor">
         {controlHandlers !== undefined && (
           <ItemControls

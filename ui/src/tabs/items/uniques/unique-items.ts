@@ -1,19 +1,8 @@
 // Tauri payloads use null for missing default slots; slot counts read clearer as literals.
-/* oxlint-disable eslint/no-magic-numbers, unicorn/no-null */
+/* oxlint-disable unicorn/no-null */
 
-import type { Game, ItemRankStat, UniqueItemOption } from "../../../backend/types";
-import { pickerCompareSlots } from "../card/slot-diff";
+import type { Game, UniqueItemOption } from "../../../backend/types";
 import { slotsForGame } from "../../../header/game-metadata";
-
-const ITEM_RANK_STATS: readonly ItemRankStat[] = ["combined_dps", "full_dps", "life", "es", "ehp"];
-
-const ITEM_RANK_STAT_LABELS: Readonly<Record<ItemRankStat, string>> = {
-  combined_dps: "Combined DPS",
-  ehp: "EHP",
-  es: "ES",
-  full_dps: "Full DPS",
-  life: "Life",
-};
 
 const TWO_HANDED_TYPES = new Set([
   "Bow",
@@ -103,37 +92,7 @@ function catalogItemMatchesSlot(game: Game, slot: string, unique: CatalogSlotIte
   return matchesPrefixSlot(game, normalized, unique);
 }
 
-/** All item types of the uniques, sorted and without duplicates. */
-function uniqueTypesOf(uniques: readonly UniqueItemOption[]): readonly string[] {
-  return [...new Set(uniques.map((unique) => unique.item_type))].toSorted();
-}
-
-interface UniqueFilter {
-  readonly game?: Game | undefined;
-  readonly itemType: string;
-  readonly query: string;
-  readonly slot?: string | undefined;
-}
-
-/** The uniques matching query, item type, and optional target slot. */
-function filterUniques(
-  uniques: readonly UniqueItemOption[],
-  filter: UniqueFilter,
-): readonly UniqueItemOption[] {
-  const needle = filter.query.trim().toLowerCase();
-  const { game, itemType, slot = "" } = filter;
-  return uniques.filter(
-    (unique) =>
-      (game === undefined || catalogItemMatchesSlot(game, slot, unique)) &&
-      (itemType === "" || unique.item_type === itemType) &&
-      (needle === "" ||
-        unique.name.toLowerCase().includes(needle) ||
-        unique.base_name.toLowerCase().includes(needle) ||
-        unique.item_type.toLowerCase().includes(needle) ||
-        unique.raw.toLowerCase().includes(needle)),
-  );
-}
-
+/** Whether `slot` is an equipment slot of the game. */
 function isEquipSlot(game: Game, slot: string): boolean {
   return slot !== "" && slotsForGame(game).includes(slot);
 }
@@ -153,83 +112,4 @@ function effectiveUniqueSlot(
   return defaultSlot;
 }
 
-/** The fields of a unique that pick its comparison slots. */
-type UniqueSlotSource = Pick<UniqueItemOption, "base_name" | "default_slot" | "item_type">;
-
-interface UniqueCompareTarget {
-  readonly targetSlot: string;
-  readonly useSecondWeaponSet?: boolean | undefined;
-}
-
-function unpackCompareTarget(target: string | UniqueCompareTarget): {
-  readonly targetSlot: string;
-  readonly useSecondWeaponSet: boolean;
-} {
-  if (typeof target === "string") {
-    return { targetSlot: target, useSecondWeaponSet: false };
-  }
-  return {
-    targetSlot: target.targetSlot,
-    useSecondWeaponSet: target.useSecondWeaponSet ?? false,
-  };
-}
-
-/**
- * Slots to compare for a previewed unique: the target slot override, else the active default slot
- * and its sibling slots, such as both rings or both active weapons.
- */
-function uniqueCompareSlots(
-  game: Game,
-  target: string | UniqueCompareTarget,
-  unique: UniqueSlotSource | undefined,
-): readonly string[] {
-  if (unique === undefined) {
-    return [];
-  }
-  const { targetSlot, useSecondWeaponSet } = unpackCompareTarget(target);
-  const slot = effectiveUniqueSlot(game, targetSlot, unique.default_slot);
-  if (slot === null) {
-    return [];
-  }
-  if (isEquipSlot(game, targetSlot)) {
-    return [slot];
-  }
-  return pickerCompareSlots({
-    accepts: (candidate) => catalogItemMatchesSlot(game, candidate, unique),
-    defaultSlot: slot,
-    game,
-    useSecondWeaponSet,
-  });
-}
-
-/** Infers the ranking target slot from an explicit override or a single-slot match set. */
-function inferUniqueRankSlot(
-  game: Game,
-  targetSlot: string,
-  matches: readonly UniqueItemOption[],
-): string | undefined {
-  if (isEquipSlot(game, targetSlot)) {
-    return targetSlot;
-  }
-  if (targetSlot === "Jewel") {
-    return undefined;
-  }
-  const uniqueSlots = new Set(
-    matches.map((entry) => entry.default_slot).filter((slot): slot is string => slot !== null),
-  );
-  if (uniqueSlots.size === 1) {
-    return [...uniqueSlots][0];
-  }
-  return undefined;
-}
-
-export {
-  ITEM_RANK_STATS,
-  ITEM_RANK_STAT_LABELS,
-  catalogItemMatchesSlot,
-  effectiveUniqueSlot,
-  filterUniques,
-  inferUniqueRankSlot,
-  uniqueCompareSlots,
-  uniqueTypesOf,
-};
+export { catalogItemMatchesSlot, effectiveUniqueSlot, isEquipSlot };

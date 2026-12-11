@@ -6,10 +6,10 @@
 
 import { BLANK_SETS, DEMO_SETS, EMPTY_TREE_COUNTS } from "./mock-build/sets";
 import type { BuildView, Game, StatMap } from "./types";
+import { classesForGame, slotsForGame } from "../header/game-metadata";
 import { parseMockItemControls, parseMockItemCraftState } from "./mock-build/item-controls";
 import { supportedBreakdownStatsForGame, withSidebar } from "./mock-build/stats";
 import { TREE_VERSIONS } from "./mock-build/passive/demo-tree";
-import { classesForGame } from "../header/game-metadata";
 import { compatibleSlotsForItem } from "../header/item-slots";
 import { demoSkills } from "./mock-build/gems/choices";
 import { mockVisibleOptions } from "./mock-build/config/options";
@@ -147,6 +147,11 @@ function demoBuild(game: Game, evaluated: boolean): BuildView {
     bandit: null,
     can_redo: false,
     can_undo: false,
+    character_runes: [],
+    equipment_slots: slotsForGame(game).filter(
+      (slot) => !["Graft 1", "Graft 2", "Ring 3"].includes(slot),
+    ),
+    item_cards: {},
     class_name: className,
     cluster_graph: { edges: [], nodes: [] },
     tree_annotations: demoTreeAnnotations(game, evaluated),

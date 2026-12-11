@@ -10,6 +10,7 @@ use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeNode};
 
 use super::radius_funcs::{Convert, Func, Kind, PerStat, parse};
 use super::radius_geometry::{TreeGeometry, jewel_ring};
+use super::timeless::Conquest;
 use crate::calc::gear;
 use crate::calc::modlib::scale_mod_with;
 use crate::item::ParsedItem;
@@ -262,6 +263,12 @@ fn parse_granted(line: &str) -> Option<(String, Func)> {
         format!("{effect} in radius are transformed{converted}")
     };
     Some((label, parse(&jewel_line)?))
+}
+
+/// Whether a line of a jewel changes passive nodes: the nodes in its radius, or the nodes that a
+/// timeless jewel conquers.
+pub(in crate::calc) fn is_jewel_line(line: &str) -> bool {
+    parse(line).is_some() || Conquest::from_lines(&[line.to_owned()]).is_some()
 }
 
 /// Parses the radius functions of the item lines. Some lines wrap onto the next line.

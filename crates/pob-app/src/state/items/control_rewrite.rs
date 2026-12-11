@@ -2,7 +2,7 @@
 
 use pob_core::Game;
 use pob_core::build_xml::{ModRange, RawItem};
-use pob_core::item_variant::parse_group_selection;
+use pob_core::item::variant::parse_group_selection;
 use pob_poe1::item::{ItemBases, ParsedItem};
 use pob_poe2::item::parse_mod_line;
 

@@ -39,14 +39,15 @@ import type {
 import type {
   BaseItemOption,
   BuildItemView,
+  CharacterRuneSlot,
+  ItemCardContent,
   ItemCraftPatch,
   ItemView,
   JewelItemView,
-  RankUniquesInput,
+  RareItemOption,
   RuneOption,
   TreeJewelSocketView,
   UniqueItemOption,
-  UniqueRankingResult,
   VariantSlot,
 } from "./items";
 import type {
@@ -238,6 +239,11 @@ interface BuildView {
   readonly items: readonly ItemView[];
   /** All items in the build (equipped and unequipped), in build order. */
   readonly all_items: readonly BuildItemView[];
+  /** Computed content of the card of each item, by item ID. */
+  readonly item_cards: Readonly<Record<string, ItemCardContent>>;
+  /** Rune slots of the character. Empty when the build has none. */
+  readonly equipment_slots: readonly string[];
+  readonly character_runes: readonly CharacterRuneSlot[];
   readonly config: readonly ConfigView[];
   /** Numbers that empty config fields stand for, for example from the boss preset. */
   readonly config_placeholders: readonly ConfigView[];
@@ -292,6 +298,19 @@ interface BuildImportSummary {
   readonly evaluated: boolean;
   readonly stats: StatMap;
   readonly warnings: readonly string[];
+}
+
+/** The item of a comparison: an item of the build, or the text of another item. */
+type ComparedItem = { readonly id: number } | { readonly text: string };
+
+/** Stat changes of one change of an item. */
+interface ItemComparison {
+  readonly change: "activate" | "deactivate" | "equip" | "remove";
+  /** Name of the equipment slot or jewel socket. */
+  readonly slot: string;
+  /** Name of the item that leaves the slot. */
+  readonly replaced: string | null;
+  readonly deltas: readonly StatDelta[];
 }
 
 /** Stat delta for one headline stat when previewing a passive node toggle. */
@@ -356,9 +375,15 @@ interface IpcClient extends TopicCommands {
   /** The visible base items of the game, sorted by type, required level, and name. */
   listBaseItems: (game: Game) => Promise<readonly BaseItemOption[]>;
   /** The unique items of the game, sorted by name. Empty when its data is not loaded. */
+  /** Lists the templates of rare items of a game. */
+  listRares: (game: Game) => Promise<readonly RareItemOption[]>;
   listUniques: (game: Game) => Promise<readonly UniqueItemOption[]>;
-  /** Ranks catalog uniques by stat impact when equipped in a target slot. */
-  rankUniquesForSlot: (input: RankUniquesInput) => Promise<UniqueRankingResult>;
+  /** The best change of `stat` for each item text, in each slot that it fits or only in `slot`. */
+  rankItems: (
+    stat: string,
+    texts: readonly string[],
+    slot: string | null,
+  ) => Promise<readonly (number | null)[]>;
   /** The `PoE` 2 runes and soul cores, sorted by name. Empty for `PoE` 1 or unloaded data. */
   /** Lists the config options of a game. The list is empty when no data is loaded. */
   listConfigOptions: (game: Game) => Promise<readonly ConfigSection[]>;
@@ -416,6 +441,10 @@ interface IpcClient extends TopicCommands {
   equipCustomItem: (slot: string, rawText: string) => Promise<BuildView>;
   updateItemText: (slot: string, rawText: string) => Promise<BuildView>;
   unequipSlot: (slot: string) => Promise<BuildView>;
+  /** Stat changes of an item in each place that it fits, or only in `slot`. */
+  compareItem: (item: ComparedItem, slot: string | null) => Promise<readonly ItemComparison[]>;
+  /** Computed card content of item text. */
+  itemCard: (rawText: string) => Promise<ItemCardContent>;
   /** Non-mutating headline stat diff preview for equipping `rawText` into `slot`. */
   previewEquipItem: (slot: string, rawText: string) => Promise<ItemDiffPreview>;
   /** Non-mutating headline stat diff preview for updating the equipped item in `slot` in place. */
@@ -426,8 +455,11 @@ interface IpcClient extends TopicCommands {
   updateItemById: (itemId: number, rawText: string) => Promise<BuildView>;
   /** Deletes a build item by ID, clearing any slot or jewel socket references. */
   deleteItem: (itemId: number) => Promise<BuildView>;
+  deleteItems: (itemIds: readonly number[]) => Promise<BuildView>;
   /** Sockets a `PoE` 2 rune into `socketIndex` of `itemId`, or clears the socket with `null`. */
   setItemRune: (itemId: number, socketIndex: number, runeName: string | null) => Promise<BuildView>;
+  /** Puts a rune in a rune slot of the character, or empties the slot with `null`. */
+  setCharacterRune: (slot: string, runeName: string | null) => Promise<BuildView>;
   /** Sets the primary variant selection (1-based ID) of `itemId`. */
   setItemVariant: (itemId: number, variant: number) => Promise<BuildView>;
   /** Sets a primary, alternate (1..5), or `PoE` 2 base variant selection of `itemId`. */
@@ -494,6 +526,8 @@ export type {
   RestoreError,
   SetKind,
   SkillGroupView,
+  ComparedItem,
+  ItemComparison,
   StatDelta,
   StatMap,
   StatNumber,
@@ -546,22 +580,25 @@ export type {
   AltVariantControl,
   BaseItemOption,
   BuildItemView,
+  CharacterRuneOption,
+  CharacterRuneSlot,
+  ItemCardContent,
+  ItemCardLine,
   ItemControlsMeta,
   ItemCraftPatch,
   ItemCraftState,
-  ItemRankStat,
   ItemRollableMod,
   ItemView,
+  FoulbornMod,
+  ItemClusterState,
   JewelItemView,
   ModLineTag,
-  RankUniquesInput,
+  RareItemOption,
   RuneOption,
   RuneSlotOption,
   TaggedModLine,
   TreeJewelSocketView,
   UniqueItemOption,
-  UniqueRankEntry,
-  UniqueRankingResult,
   VariantOption,
   VariantSlot,
 } from "./items";

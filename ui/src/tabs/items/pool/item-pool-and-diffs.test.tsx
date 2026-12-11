@@ -81,16 +81,14 @@ describe("item diff previews, swap slots, and jewel/item pool", () => {
     expect(diffBox.textContent).toContain("+33 Total Life");
   });
 
-  it("skips weapon-slot diff preview when hovering a unique jewel", async () => {
-    const client = await openItemsTab("PoE 1");
-    const previewSpy = vi.spyOn(client, "previewEquipItem");
+  it("shows no equipment slots when hovering a unique jewel", async () => {
+    await openItemsTab("PoE 1");
     const list = await openUniqueList();
     const headhunter = await within(list).findByRole("button", { name: /^Headhunter/u });
     const jewel = await within(list).findByRole("button", { name: /^Brutal Restraint/u });
 
     fireEvent.mouseEnter(headhunter);
     await screen.findByLabelText("Item stat diff preview");
-    previewSpy.mockClear();
 
     vi.useFakeTimers();
     fireEvent.mouseEnter(jewel);
@@ -98,7 +96,6 @@ describe("item diff previews, swap slots, and jewel/item pool", () => {
       await vi.advanceTimersByTimeAsync(250);
     });
     expect(screen.queryByLabelText("Item stat diff preview")).toBeNull();
-    expect(previewSpy).not.toHaveBeenCalled();
   });
 
   it("shows live stat-diff preview badges while editing an item in ItemEditor", async () => {
@@ -209,12 +206,13 @@ describe("item diff previews, swap slots, and jewel/item pool", () => {
     });
   });
 
-  it("offers Weapon 1/2 Swap and Ring 3 slots in PoE 2", async () => {
+  it("offers the Weapon 1/2 Swap and limb slots in PoE 2, and Ring 3 only if a modifier gives it", async () => {
     await openItemsTab("PoE 2");
     const slots = slotOptionValues();
     expect(slots).toContain("Weapon 1 Swap");
     expect(slots).toContain("Weapon 2 Swap");
-    expect(slots).toContain("Ring 3");
+    expect(slots).toContain("Leg 2");
+    expect(slots).not.toContain("Ring 3");
   });
 
   it("uses Unequipped filter label, confirms in-use deletes, and clears editing state", async () => {
@@ -225,7 +223,7 @@ describe("item diff previews, swap slots, and jewel/item pool", () => {
     );
 
     fireEvent.click(within(poolSection).getByRole("button", { name: "All Items" }));
-    expect(within(poolSection).getByText("Sets: 1")).toBeInstanceOf(HTMLElement);
+    expect(within(poolSection).getByText("Sets: Default")).toBeInstanceOf(HTMLElement);
 
     fireEvent.click(
       within(poolSection).getByRole("button", { name: "Edit Doom Bite — Steel Ring" }),

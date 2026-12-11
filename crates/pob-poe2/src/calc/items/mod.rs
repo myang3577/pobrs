@@ -3,13 +3,13 @@
 mod base;
 mod bonus_effect;
 mod breakdown;
+mod card;
 mod consumables;
 mod gear;
 mod item_counts;
 mod lines;
 mod local_mods;
 mod resist_modifiers;
-mod rune_infer;
 mod runes;
 mod slot_tags;
 mod slots;
@@ -18,6 +18,7 @@ mod worn;
 pub use base::find_base;
 pub(super) use bonus_effect::apply as apply_bonus_effects;
 pub(super) use breakdown::breakdown_item_source;
+pub use card::item_card;
 pub(super) use consumables::{ActiveConsumable, ConsumableKind, ConsumableRarity};
 use consumables::{record_active_consumable, record_flask};
 pub(super) use gear::{FlaskInputs, Gear, SlotDefence, WEAPON_DAMAGE, Weapon};
@@ -27,10 +28,14 @@ use pob_core::build_xml::{BuildDocument, ItemSet, RawItem};
 use pob_core::mod_db::{EvalConfig, Mod, ModStore, ModTag, ModType, ModValue};
 use pob_data_gen::game_data::{BaseItemDef, GameDataBundle};
 use runes::RuneScaling;
-pub use runes::{compatible_runes, resolved_runes, rune_influences};
-pub(super) use slots::valid_slot;
+pub use runes::{character as character_runes, compatible_runes, resolved_runes, rune_influences};
 use slots::{disabled_slots, item_slot};
-pub(super) use slots::{hands_empty, item_socketed_jewel, slot_in_use};
+pub use slots::{
+    equipment_off_hand_compatible, equipment_slot_available, jewel_socket_count, weapon_slot_in_use,
+};
+pub(super) use slots::{
+    hands_empty, item_socketed_jewel, record_slot_flags, slot_in_use, valid_slot,
+};
 use std::collections::BTreeMap;
 pub(super) use worn::worn_items;
 
@@ -104,8 +109,11 @@ pub(super) fn apply_items(
     env.gear.focus_bonus = bonus_effect::increased(env, "Focus");
     let third_ring = env.has_flag("AdditionalRingSlot");
     let disabled = disabled_slots(env, doc, set, data);
+    runes::character::apply(env, set, data);
     for slot in set.slots.iter().filter(|s| s.item_id != 0) {
-        if slot.name == "Ring 3" && !third_ring || disabled.contains(item_slot(&slot.name)) {
+        if !equipment_slot_available(&slot.name, third_ring)
+            || disabled.contains(item_slot(&slot.name))
+        {
             continue;
         }
         record_consumable_slot(env, doc, data, &slot.name, slot.item_id, slot.active);
@@ -304,21 +312,29 @@ fn apply_item(
     data: &GameDataBundle,
 ) -> Option<DeferredBondedItem> {
     let item = read_item(raw, data);
+    let mirrored = opposite_ring(slot, set, doc)
+        .filter(|_| item.name.contains("Kalandra's Touch"))
+        .map(|raw| read_item(raw, data))
+        .filter(|other| !other.name.contains("Kalandra's Touch"));
+    apply_read_item(env, slot, item, mirrored.as_ref(), data)
+}
+
+/// Adds the mods of one item. `source_item` is the ring whose mods Kalandra's Touch reflects.
+fn apply_read_item(
+    env: &mut Env,
+    slot: &str,
+    item: Item,
+    source_item: Option<&Item>,
+    data: &GameDataBundle,
+) -> Option<DeferredBondedItem> {
     resist_modifiers::count_item(env, &item);
     let is_kalandra = item.name.contains("Kalandra's Touch");
-    let source_item = if is_kalandra {
-        opposite_ring(slot, set, doc)
-            .map(|raw| read_item(raw, data))
-            .filter(|other| !other.name.contains("Kalandra's Touch"))
-    } else {
-        None
-    };
     let base = find_base(data, &item);
     let plain_slot = slot.trim_end_matches(" Swap");
     item_counts::count_item(env, &item, base, plain_slot);
     item_counts::count_augments(env, &item, plain_slot, &data.runes);
     env.gear.off_hand_item |= slot.starts_with("Weapon 2");
-    let filled_source = source_item.as_ref().unwrap_or(&item);
+    let filled_source = source_item.unwrap_or(&item);
     let filled = filled_source
         .runes
         .iter()
@@ -351,7 +367,7 @@ fn apply_item(
     let mut locals = Locals::of_item(&item.name);
     let mut bonded_lines = Vec::new();
     if is_kalandra {
-        if let Some(other) = &source_item {
+        if let Some(other) = source_item {
             let other_base = find_base(data, other).map(|b| (b, data));
             apply_item_lines(env, &ctx, other_base, other, &mut locals, &mut bonded_lines);
         }

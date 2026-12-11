@@ -240,7 +240,7 @@ fn baryanic_leylines_upgrades_only_non_unique_time_lost_jewel_radius() -> Result
     }))
     .map_err(|e| e.to_string())?;
     let data: pob_data_gen::game_data::GameDataBundle = serde_json::from_value(pob_fixtures::complete_game_data(json!({
-        "game":"poe2","upstream_commit":"t","gems":[],"skills":[],"uniques":[],
+        "game":"poe2","upstream_commit":"t","gems":[],"skills":[],"uniques":[],"rares":[],
         "bases":[{"implicit_mod_types": [], "name":"Time-Lost Emerald","item_type":"Jewel","sub_type":"Radius","req_level":0,"req_str":0,"req_dex":0,"req_int":0,"hidden":false,"tags":["jewel","radius_jewel"]}]
     })))
     .map_err(|e| e.to_string())?;

@@ -71,14 +71,10 @@ function renderEditsHook({
 function recordDeleteHandler(
   events: string[],
   firstDelete: ReturnType<typeof createDeferred<BuildView>>,
-  initialBuild: BuildView,
-): (id: number) => Promise<BuildView> {
-  return async (id) => {
-    events.push(`delete:${id}`);
-    if (id === FIRST_ITEM_ID) {
-      return firstDelete.promise;
-    }
-    return initialBuild;
+): (ids: readonly number[]) => Promise<BuildView> {
+  return async (ids) => {
+    events.push(`delete:${ids.join(",")}`);
+    return firstDelete.promise;
   };
 }
 
@@ -140,14 +136,12 @@ describe(createMutationQueue, () => {
     expect(result.current.edits.exported).toBe(exportedStub);
   });
 
-  it("runs handleDeleteItems atomically in the queue and aborts after a build replacement", async () => {
+  it("runs handleDeleteItems in the queue and drops it after a build replacement", async () => {
     const client = createMockClient();
     const initialBuild = await loadInitialBuild(client);
     const firstDelete = createDeferred<BuildView>();
     const events: string[] = [];
-    vi.spyOn(client, "deleteItem").mockImplementation(
-      recordDeleteHandler(events, firstDelete, initialBuild),
-    );
+    vi.spyOn(client, "deleteItems").mockImplementation(recordDeleteHandler(events, firstDelete));
 
     const queue = createMutationQueue();
     const buildGenerationRef = { current: INITIAL_GEN };
@@ -166,11 +160,7 @@ describe(createMutationQueue, () => {
       staleResult = results[STALE_RESULT_INDEX];
     });
 
-    expect(events).toStrictEqual([
-      `delete:${FIRST_ITEM_ID}`,
-      `delete:${SECOND_ITEM_ID}`,
-      "replace",
-    ]);
+    expect(events).toStrictEqual([`delete:${FIRST_ITEM_ID},${SECOND_ITEM_ID}`, "replace"]);
     expect(staleResult).toBe(false);
   });
 });

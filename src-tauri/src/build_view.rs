@@ -4,12 +4,15 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use pob_app::{
-    AllocationCounts, AppError, FullDpsSkillRow, GameBundle, PassiveTreeAnnotations, SidebarView,
-    SkillChoices, UnifiedCalcOutput, active_spec, passive_tree_annotations, sidebar_view,
+    AllocationCounts, AppError, CharacterRuneSlot, FullDpsSkillRow, GameBundle,
+    PassiveTreeAnnotations, SidebarView, SkillChoices, UnifiedCalcOutput, active_spec,
+    character_rune_slots, equipment_slots, passive_tree_annotations, sidebar_view,
     skill_group_weapon_sets, supported_breakdown_stats,
 };
 use pob_core::Game;
 use pob_core::build_xml::{BuildDocument, TreeSpec};
+use pob_core::item::card::ItemCard;
+use pob_data_gen::game_data::GameDataBundle;
 use pob_data_gen::tree::PassiveTreeData;
 use serde::Serialize;
 
@@ -21,7 +24,7 @@ use self::config_views::{
     active_config_text, config_placeholders_view, config_view, custom_mod_blocks_view,
 };
 pub(crate) use self::item_cache::ItemViewCache;
-use self::item_views::{BuildItemView, ItemView, all_items, item_title, items_view};
+use self::item_views::{BuildItemView, ItemView, all_items, item_cards, item_title, items_view};
 use self::jewel_views::{JewelItemView, TreeJewelSocketView, jewel_items, jewel_sockets};
 use self::override_views::{NodeOverrideView, node_overrides};
 pub use self::session_view::SessionView;
@@ -97,10 +100,16 @@ pub struct BuildView {
     pub sidebar: SidebarView,
     /// Skill groups.
     pub skills: Vec<SkillGroupView>,
+    /// Equipment slots available to the active build.
+    pub equipment_slots: Vec<String>,
     /// Equipped items of the active item set.
     pub items: Vec<ItemView>,
     /// All items in the build (equipped and unequipped), in build order.
     pub all_items: Vec<BuildItemView>,
+    /// Computed content of the card of each item, by item ID. Empty when no game data is loaded.
+    pub item_cards: BTreeMap<u32, ItemCard>,
+    /// Rune slots of the character. Empty when the build has none.
+    pub character_runes: Vec<CharacterRuneSlot>,
     /// Config inputs.
     pub config: Vec<ConfigView>,
     /// Numbers that empty config fields stand for.
@@ -221,6 +230,16 @@ pub(crate) fn split_stats(
     (finite, non_finite)
 }
 
+/// The rune slots of a character that has them.
+fn character_runes(
+    doc: &BuildDocument,
+    data: Option<&GameDataBundle>,
+    flags: &BTreeMap<String, bool>,
+) -> Vec<CharacterRuneSlot> {
+    data.filter(|_| flags.get("SocketRunesOnCharacter") == Some(&true))
+        .map_or_default(|data| character_rune_slots(doc, data))
+}
+
 /// A choice of the character, which newer builds keep in the config input `input`.
 fn character_choice(doc: &BuildDocument, saved: Option<&String>, input: &str) -> Option<String> {
     saved.cloned().or_else(|| active_config_text(doc, input))
@@ -250,6 +269,7 @@ pub(crate) fn build_view(
     };
     let item_metas = item_cache.item_metas(doc, bundle);
     let output = output.unwrap_or_else(|| UnifiedCalcOutput::empty(doc.game));
+    let equipment_slots = equipment_slots(doc, bundle.map(Arc::as_ref), &output);
     let (stats, non_finite_stats) = split_stats(output.stats);
     let config_usage = output.config_usage.unwrap_or_default();
     let weapon_sets = bundle
@@ -280,6 +300,7 @@ pub(crate) fn build_view(
         warnings: output.warnings,
         stats,
         non_finite_stats,
+        character_runes: character_runes(doc, data, &output.flags),
         flags: output.flags,
         strings: output.strings,
         supported_breakdown_stats: supported_breakdown_stats(doc.game)
@@ -298,7 +319,9 @@ pub(crate) fn build_view(
         ),
         sidebar,
         items: items_view(doc, &item_metas),
-        all_items: all_items(doc, &item_metas),
+        all_items: all_items(doc, &item_metas, bundle.map(Arc::as_ref), &equipment_slots),
+        equipment_slots,
+        item_cards: item_cards(doc, &item_metas),
         config: config_view(doc),
         config_placeholders: config_placeholders_view(doc, &config_usage.enemy_defaults),
         visible_config_options: config_usage.visible_options,

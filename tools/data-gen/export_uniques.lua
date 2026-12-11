@@ -1,4 +1,4 @@
--- Writes the unique items of upstream PoB as a JSON array.
+-- Writes the unique items and the rare item templates of upstream PoB as JSON.
 -- Upstream builds some uniques in code (`Data/Uniques/Special`), so this script loads the whole
 -- application and reads the final `data.uniques` table.
 -- Run inside the pobrs-lua-parity Docker image with working directory `/pob/src` (see
@@ -57,6 +57,12 @@ for _, type_name in ipairs(types) do
 				base_name = base_name,
 				item_type = item.base.type,
 				raw = item_text(raw, item, base_name),
+				league = item.league,
+				source = item.source,
+				req_level = item.requirements.level or 0,
+				req_str = item.requirements.strMod,
+				req_dex = item.requirements.dexMod,
+				req_int = item.requirements.intMod,
 			}
 		else
 			skipped = skipped + 1
@@ -65,7 +71,58 @@ for _, type_name in ipairs(types) do
 end
 assert(#data.uniques.generated > 0, "upstream generated no uniques")
 
+-- The rare item templates with their modifier lines (`Main.lua`, `loadItemDBs`).
+local rares = {}
+for _, raw in ipairs(data.rares) do
+	local item = new("Item"):Item(raw, "RARE", true)
+	if item.base then
+		if item.crafted then
+			if item.base.implicit and #item.implicitModLines == 0 then
+				for line in item.base.implicit:gmatch("[^\n]+") do
+					item.implicitModLines[#item.implicitModLines + 1] = { line = line, modTags = {} }
+				end
+			end
+			item:Craft()
+		end
+		rares[#rares + 1] = {
+			-- A magic item has no title.
+			name = item.title or item.name,
+			base_name = item.base.name or item.baseName,
+			item_type = item.base.type,
+			raw = item:BuildRaw(),
+		}
+	end
+end
+assert(#rares > 0, "upstream has no rare item templates")
+
+-- The Foulborn modifier that each modifier of a unique can become (`Item.lua`, `mutatedLines`).
+local foulborn = {}
+for title, map in pairs(data.foulbornMap or {}) do
+	-- Upstream does not offer this one, because it changes the radius of the jewel.
+	if title ~= "Might of the Meek" then
+		for original_id, mutated_id in pairs(map) do
+			local original = assert(data.itemMods.ItemExclusive[original_id], original_id)
+			local mutated = assert(data.itemMods.Foulborn[mutated_id], mutated_id)
+			local entry = { unique = title, id = mutated_id, original = {}, mutated = {} }
+			for index, line in ipairs(original) do
+				entry.original[index] = line
+			end
+			for index, line in ipairs(mutated) do
+				entry.mutated[index] = line
+			end
+			foulborn[#foulborn + 1] = entry
+		end
+	end
+end
+table.sort(foulborn, function(a, b)
+	return a.unique .. "\0" .. a.id < b.unique .. "\0" .. b.id
+end)
+for _, entry in ipairs(foulborn) do
+	entry.id = nil
+end
+
 local file = assert(io.open(out_path, "w"))
-file:write(json.encode(uniques, { keyorder = { "name", "base_name", "item_type", "raw" } }), "\n")
+local templates = { uniques = uniques, rares = rares, foulborn = foulborn }
+file:write(json.encode(templates, { keyorder = { "name", "base_name", "item_type", "raw" } }), "\n")
 file:close()
-io.stderr:write(string.format("uniques=%d without_base=%d\n", #uniques, skipped))
+io.stderr:write(string.format("uniques=%d without_base=%d rares=%d\n", #uniques, skipped, #rares))

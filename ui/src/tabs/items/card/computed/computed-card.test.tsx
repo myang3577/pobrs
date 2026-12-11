@@ -1,0 +1,118 @@
+import { describe, expect, it, vi } from "vitest";
+import { render, screen } from "@testing-library/react";
+import { ItemCard } from "../ItemCard";
+import type { ItemCardContent } from "../../../../backend/types";
+import type { ItemCardSource } from "./item-cards";
+import { ItemCardsProvider } from "./ItemCardsProvider";
+
+const RAW = [
+  "Rarity: RARE",
+  "Doom Edge",
+  "Corsair Sword",
+  "Quality: 20",
+  "Physical Damage: 1-2",
+  "Sockets: R-R",
+  "LevelReq: 5",
+  "Implicits: 0",
+  "Adds (5-10) to (20-30) Physical Damage",
+  "Unknown effect",
+].join("\n");
+
+const CARD: ItemCardContent = {
+  lines: [
+    {
+      disabled: false,
+      kind: "explicit",
+      range_text: "Adds (5-10) to (20-30) Physical Damage",
+      section: "explicit",
+      supported: true,
+      text: "Adds 7 to 26 Physical Damage",
+    },
+    {
+      disabled: false,
+      kind: "explicit",
+      range_text: "Unknown effect",
+      section: "explicit",
+      supported: false,
+      text: "Unknown effect",
+    },
+    {
+      disabled: true,
+      kind: "crafted",
+      range_text: "+20 to Dexterity",
+      section: "explicit",
+      supported: true,
+      text: "+20 to Dexterity",
+    },
+  ],
+  properties: [
+    { label: "Physical Damage", modified: true, value: "50-120 (110.5 DPS)" },
+    { label: "Attacks per Second", modified: false, value: "1.30" },
+  ],
+  requirements: ["Level 58", "81 Str"],
+};
+const CARDS = { 7: CARD };
+const NO_CARDS = {};
+
+type ItemCardQuery = (rawText: string) => Promise<ItemCardContent>;
+
+function renderCard(
+  cards: Readonly<Record<string, ItemCardContent>>,
+  itemCard: ItemCardQuery,
+  ranges = false,
+): void {
+  render(
+    <ItemCardsProvider
+      cards={cards}
+      compareItem={vi.fn<ItemCardSource["compareItem"]>()}
+      itemCard={itemCard}
+      rankItems={vi.fn<ItemCardSource["rankItems"]>()}
+      revision={1}
+    >
+      <ItemCard raw={RAW} itemId={7} ranges={ranges} />
+    </ItemCardsProvider>,
+  );
+}
+
+describe("computed item card", () => {
+  it("shows computed numbers and rolled values of an item of the build", () => {
+    const itemCard = vi.fn<ItemCardQuery>();
+    renderCard(CARDS, itemCard);
+    const stats = [...screen.getByLabelText("Item stats").children].map((row) => row.textContent);
+    expect(stats).toStrictEqual([
+      "Quality: +20%",
+      "Physical Damage: 50-120 (110.5 DPS)",
+      "Attacks per Second: 1.30",
+      "Sockets: R-R",
+      "Requires Level 58, 81 Str",
+    ]);
+    expect(screen.getByText("Adds 7 to 26 Physical Damage")).toBeDefined();
+    expect(screen.getByText("1.30").className).toBe("item-card-base-value");
+    expect(itemCard).not.toHaveBeenCalled();
+  });
+
+  it("marks lines that the calculation does not read and lines that are off", () => {
+    renderCard(CARDS, vi.fn<ItemCardQuery>());
+    const unsupported = screen.getByText(/^Unknown effect/u);
+    expect(unsupported.className).toContain("item-mod-unsupported");
+    expect(unsupported.textContent).toBe("Unknown effect (not supported)");
+    expect(screen.getByText("+20 to Dexterity").className).toContain("item-mod-disabled");
+  });
+
+  it("asks the backend for other item text and keeps ranges in a database", async () => {
+    const itemCard = vi.fn<ItemCardQuery>().mockResolvedValue(CARD);
+    renderCard(NO_CARDS, itemCard, true);
+    await screen.findByText("50-120 (110.5 DPS)");
+    expect(itemCard).toHaveBeenCalledWith(RAW);
+    expect(screen.getByText("Adds (5-10) to (20-30) Physical Damage")).toBeDefined();
+  });
+
+  it("shows the item text when the backend has no card", async () => {
+    const itemCard = vi.fn<ItemCardQuery>().mockRejectedValue(new Error("no game data"));
+    renderCard(NO_CARDS, itemCard);
+    await vi.waitFor(() => {
+      expect(itemCard).toHaveBeenCalledWith(RAW);
+    });
+    expect(screen.getByLabelText("Item stats").textContent).toContain("Physical Damage: 1-2");
+  });
+});

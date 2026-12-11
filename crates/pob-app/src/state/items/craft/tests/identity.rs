@@ -3,7 +3,7 @@
 use pob_core::Game;
 use serde_json::json;
 
-use super::{TestResult, apply, craft_build, load_bases, raw};
+use super::{TestResult, anoint, apply, craft_build, load_bases, raw};
 use crate::{AppError, item_craft_state};
 
 #[test]
@@ -14,7 +14,7 @@ fn catalyst_accepts_jewellery_bases_and_anoint_rejects_ascendancy() -> TestResul
     ] {
         let mut state = craft_build(game, text)?;
         assert!(matches!(
-            apply(&mut state, |p| p.anoint = Some(Some("Unstoppable".into()))),
+            apply(&mut state, |p| p.anoint = Some(anoint(Some("Unstoppable")))),
             Err(AppError::InvalidInput(_))
         ));
     }

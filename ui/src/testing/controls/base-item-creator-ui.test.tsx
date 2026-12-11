@@ -75,12 +75,12 @@ describe("base item creator", () => {
     expect(screen.queryByRole("status")).toBeNull();
   });
 
-  it("offers the graft slots of PoE 1", async () => {
+  it("offers the Wickerman slots of the tree and no slots of another tree", async () => {
     await openCreator();
     const options = within(screen.getByLabelText("Item slot")).getAllByRole("option");
-    expect(options.map((option) => option.textContent)).toStrictEqual(
-      expect.arrayContaining(["Graft 1", "Graft 2"]),
-    );
+    const slots = options.map((option) => option.textContent);
+    expect(slots).toStrictEqual(expect.arrayContaining(["Head", "Body", "Arm", "Leg"]));
+    expect(slots).not.toContain("Graft 1");
   });
 
   it("equips the created item into the default slot", async () => {
@@ -100,6 +100,13 @@ describe("base item creator", () => {
     await openCreator();
     fireEvent.change(screen.getByLabelText("Search base items"), { target: { value: "zzz" } });
     expect(screen.getByText("No matching bases.")).toBeDefined();
+  });
+
+  it("offers a graft for the pool when the build has no graft slot", async () => {
+    await openCreator();
+    const list = within(bases());
+    expect(list.getByRole("button", { name: "Add Aegis Tulgraft to item pool" })).toBeDefined();
+    expect(list.queryByRole("button", { name: "Equip Aegis Tulgraft to Graft 1" })).toBeNull();
   });
 
   it("supports direct Equip and + Pool on base item rows", async () => {

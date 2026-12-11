@@ -27,19 +27,22 @@ use gear::weapon;
 pub use breakdown::{SUPPORTED_BREAKDOWN_STATS, stat_breakdown};
 pub use buffs::compatible_support_skill_ids;
 pub use buffs::gems::has_global_effect;
+pub use buffs::gems::{slot_in_active_set, use_second_weapon_set};
 pub use cluster::{
     ClusterNode, ClusterSubgraphs, SubgraphLinks, cluster_subgraphs, expansion_socket_max_size,
     is_child_expansion_socket,
 };
 pub use defence::gem_stat_requirement;
 pub use error::{CalcError, CalcResult};
+pub use gear::{equipment_off_hand_compatible, item_card};
 pub use offence::skill::{gem_states, group_active_skill_entries};
 pub use output::Poe1CalcOutput;
 use pob_data_gen::game_data::ConfigUsage;
 pub use setup::{
     TimelessConqueror, TimelessJewelKind, TimelessModRef, TimelessNodeChange, TimelessScanError,
-    TimelessSeedNode, TimelessSeedScan, TreeGeometry, passive_tree_annotations,
-    timeless_jewel_kind, timeless_jewel_kinds, timeless_radius_nodes, timeless_radius_nodes_with,
+    TimelessSeedNode, TimelessSeedScan, TreeGeometry, equipment_slot_available,
+    passive_tree_annotations, timeless_jewel_kind, timeless_jewel_kinds, timeless_radius_nodes,
+    timeless_radius_nodes_with,
 };
 
 use std::cell::OnceCell;
@@ -47,7 +50,7 @@ use std::collections::BTreeMap;
 
 use pob_core::CalcRequest;
 use pob_core::build_xml::BuildDocument;
-use pob_core::mod_db::{ModQueries, ModQueryResult};
+use pob_core::mod_db::{EvalConfig, ModQueries, ModQueryResult, ModStore};
 use pob_data_gen::constants::Poe1Constants;
 use pob_data_gen::game_data::{GameDataBundle, SkillDef};
 use pob_data_gen::tree::PassiveTreeData;
@@ -133,6 +136,9 @@ pub fn calculate_request(
     defence::calculate(&mut env, &mut output);
     let mut queries = ModQueries::new(request);
     offence::calculate(&env, &mut output, &mut queries);
+    if env.db.flag(&["AdditionalRingSlot"], &EvalConfig::default()) {
+        output.set_flag("AdditionalRingSlot", true);
+    }
     if request.lists_unpayable_skills {
         offence::list_unpayable_skills(&env, &mut output);
     }

@@ -17,9 +17,9 @@ import { AnointPicker } from "./anoint/AnointPicker";
 import type { AnointRanking } from "./anoint/anoint-rank-settings";
 import type { AvailableAffixesFn } from "./affix/AffixPicker";
 import { BaseSwapPicker } from "./BaseSwapPicker";
-import { CatalystInfluenceControls } from "./CatalystInfluenceControls";
 import { CustomModBuilder } from "./CustomModBuilder";
 import { IdentityFlagsSection } from "./IdentityFlagsSection";
+import { ItemSections } from "./sections/ItemSections";
 import type { JSX } from "react";
 import { treeNotablesOf } from "./anoint/tree-notables";
 
@@ -45,6 +45,8 @@ interface ItemCraftWorkbenchProps {
 }
 
 const INITIAL_REVISION = 0;
+
+const NO_ANOINTS = 0;
 
 function anointRankingWhenLoaded(
   loaded: boolean,
@@ -115,18 +117,19 @@ function ItemCraftWorkbench({
               onSelectBase={applyPatch}
             />
           )}
-          {craftState.can_anoint && (
+          {craftState.anoint_slots !== NO_ANOINTS && (
             <AnointPicker
               game={game}
-              anoint={craftState.anoint}
+              anoints={craftState.anoints}
+              slotCount={craftState.anoint_slots}
               notables={resolvedNotables}
               buildRevision={buildRevision}
               anointRanking={anointRankingWhenLoaded(loaded, anointRanking)}
               disabled={disabled}
-              onChange={async (notable) => applyPatch({ anoint: notable })}
+              onChange={async (slot, notable) => applyPatch({ anoint: { notable, slot } })}
             />
           )}
-          <CatalystInfluenceControls
+          <ItemSections
             game={game}
             craftState={craftState}
             disabled={disabled}

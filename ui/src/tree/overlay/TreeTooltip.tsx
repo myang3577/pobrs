@@ -6,7 +6,12 @@
 
 import type { AnointedNode, TimelessNodeAnnotation } from "../../backend/tree-annotations";
 import type { Dispatch, JSX, RefObject, SetStateAction } from "react";
-import type { MasteryEffectView, NodeDiffPreview, TreeNodeView } from "../../backend/types";
+import type {
+  JewelItemView,
+  MasteryEffectView,
+  NodeDiffPreview,
+  TreeNodeView,
+} from "../../backend/types";
 import type { Point, Size } from "../tree-geometry";
 import { useLayoutEffect, useRef, useState } from "react";
 import { ItemCard } from "../../tabs/items/card/ItemCard";
@@ -35,7 +40,7 @@ interface TreeTooltipProps {
   readonly pathLength: number;
   readonly preview: NodeDiffPreview | undefined;
   /** Raw item text of the jewel socketed in the hovered allocated socket, if any. */
-  readonly socketedJewelRaw?: string | undefined;
+  readonly socketedJewel?: JewelItemView | undefined;
   /** Whether the hovered socket node is allocated on the active spec. */
   readonly isAllocatedSocket?: boolean | undefined;
   /** Whether right-clicking an allocated socket can assign or remove a jewel. */
@@ -164,7 +169,7 @@ function updateTooltipSize(
 
 function useTooltipSize(tipRef: RefObject<HTMLDivElement | null>, props: TreeTooltipProps): Size {
   const [tipSize, setTipSize] = useState<Size>(FALLBACK_TIP_SIZE);
-  const isJewelCard = props.hover.node.kind === "socket" && props.socketedJewelRaw !== undefined;
+  const isJewelCard = props.hover.node.kind === "socket" && props.socketedJewel !== undefined;
   useLayoutEffect(() => {
     const element = tipRef.current;
     if (element === null) {
@@ -176,7 +181,7 @@ function useTooltipSize(tipRef: RefObject<HTMLDivElement | null>, props: TreeToo
     props.hover.node.id,
     props.pathLength,
     props.preview,
-    props.socketedJewelRaw,
+    props.socketedJewel,
     props.isAllocatedSocket,
     props.canEditJewel,
     props.masteryEffectStats,
@@ -254,18 +259,22 @@ function socketJewelTip(canEditJewel: boolean | undefined): string {
 
 /** Name, stat lines, path length, and debounced allocation stat diff of the hovered node. */
 function TreeTooltip(props: TreeTooltipProps): JSX.Element {
-  const { hover, containerSize, preview, socketedJewelRaw, canEditJewel } = props;
+  const { hover, containerSize, preview, socketedJewel, canEditJewel } = props;
   const { masteryEffectStats, timeless } = props;
   const tipRef = useRef<HTMLDivElement>(null);
   const tipSize = useTooltipSize(tipRef, props);
   const pos = clampTooltipPosition(hover.point, tipSize, containerSize);
   const allocatedMastery = masteryEffectStats !== undefined && masteryEffectStats.length > 0;
 
-  if (hover.node.kind === "socket" && socketedJewelRaw !== undefined) {
+  if (hover.node.kind === "socket" && socketedJewel !== undefined) {
     return (
       <div ref={tipRef} className="tree-tooltip" role="tooltip" style={pos}>
         <div className="tree-tooltip-jewel">
-          <ItemCard raw={socketedJewelRaw} label={`Socketed jewel in ${hover.node.name}`} />
+          <ItemCard
+            raw={socketedJewel.raw}
+            itemId={socketedJewel.id}
+            label={`Socketed jewel in ${hover.node.name}`}
+          />
         </div>
         <div className="tree-tooltip-body">
           {timeless !== undefined && <TimelessDetails change={timeless} />}

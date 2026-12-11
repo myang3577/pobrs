@@ -141,7 +141,7 @@ function compatibleSlotsForItem(input: ItemSlotInput): readonly string[] {
 }
 
 interface ItemCraftCapabilities {
-  readonly can_anoint: boolean;
+  readonly anoint_slots: number;
   readonly can_catalyst: boolean;
   readonly can_influence: boolean;
   readonly can_socket: boolean;
@@ -184,6 +184,17 @@ const CATALYST_TYPES: Readonly<Record<Game, readonly string[]>> = {
   poe2: ["Ring", "Amulet", "Jewel"],
 };
 
+const NO_ANOINTS = 0;
+const ONE_ANOINT = 1;
+const EXTRA_ENCHANTS = /^can have (?<count>[1-3]) additional enchantment modifiers$/imu;
+
+function anointSlots(input: ItemCapabilitiesInput, itemType: string | undefined): number {
+  if (!canAnointItem(input, itemType)) {
+    return NO_ANOINTS;
+  }
+  return ONE_ANOINT + Number(EXTRA_ENCHANTS.exec(input.raw)?.groups?.["count"] ?? NO_ANOINTS);
+}
+
 /** Mirrors Rust item craft capability flags for mock-mode items. */
 function itemCapabilitiesOf(input: ItemCapabilitiesInput): ItemCraftCapabilities {
   const { baseName, game, raw } = input;
@@ -191,7 +202,7 @@ function itemCapabilitiesOf(input: ItemCapabilitiesInput): ItemCraftCapabilities
   const isJewel = /\bjewel\b/iu.test(baseName) || /^Item Class:.*Jewel/iu.test(firstLine);
   const itemType = inferItemTypeForGame(game, `${baseName} ${firstLine}`, isJewel);
   return {
-    can_anoint: canAnointItem(input, itemType),
+    anoint_slots: anointSlots(input, itemType),
     can_catalyst: itemType !== undefined && CATALYST_TYPES[game].includes(itemType),
     can_influence: game === "poe1" && !NO_INFLUENCE_TYPES.has(itemType ?? ""),
     can_socket: canSocketItem(input, itemType),

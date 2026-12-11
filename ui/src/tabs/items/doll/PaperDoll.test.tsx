@@ -10,6 +10,7 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import type { Mock } from "vitest";
 import { PaperDoll } from "./PaperDoll";
 import { parseMockItemCraftState } from "../../../backend/mock-build/item-controls";
+import { slotsForGame } from "../../../header/game-metadata";
 
 function item(slot: string, rarity: string, title: string): Omit<ItemView, "id"> {
   const raw = `Rarity: ${rarity}\n${title}\nSteel Ring`;
@@ -26,7 +27,7 @@ const POE1_ITEMS = withIds([
   item("Ring 1", "MAGIC", "Sapphire Ring of the Whale"),
   item("Boots", "NORMAL", "Iron Greaves"),
   item("Flask 1", "MAGIC", "Divine Life Flask"),
-  item("Graft 1", "UNIQUE", "Uulgraft"),
+  item("Body", "UNIQUE", "Uulgraft"),
   item("Weapon 1 Swap", "RARE", "Swap Axe"),
 ]);
 
@@ -38,10 +39,15 @@ const POE2_ITEMS = withIds([
   item("Weapon 2 Swap", "RARE", "Swap Focus"),
 ]);
 
+const OLD_TREE_SLOTS = slotsForGame("poe1").filter(
+  (slot) => !["Ring 3", "Graft 1", "Graft 2", "Head", "Body", "Arm", "Leg"].includes(slot),
+);
+
 interface DollOptions {
   readonly game?: Game;
   readonly items?: readonly ItemView[];
-  readonly selected?: ItemView | undefined;
+  readonly slots?: readonly string[];
+  readonly selectedSlot?: string;
   readonly useSecondWeaponSet?: boolean;
   readonly onToggleFlask?: (slot: string) => Promise<boolean>;
 }
@@ -56,8 +62,9 @@ function renderDoll(options: DollOptions): Mock<(slot: string) => void> {
   render(
     <PaperDoll
       game={options.game ?? "poe1"}
+      slots={options.slots ?? OLD_TREE_SLOTS}
       items={options.items ?? POE1_ITEMS}
-      selected={options.selected}
+      selectedSlot={options.selectedSlot ?? ""}
       useSecondWeaponSet={options.useSecondWeaponSet ?? false}
       onSelect={onSelect}
       onToggleFlask={options.onToggleFlask ?? vi.fn<(slot: string) => Promise<boolean>>()}
@@ -91,7 +98,7 @@ describe(PaperDoll, () => {
     expect(screen.getByRole("button", { name }).className).toContain(className);
   });
 
-  it("renders PoE 1 with 5 flasks, no charms, no Ring 3, and other slots", () => {
+  it("renders PoE 1 with 5 flasks and no slots that the build cannot use", () => {
     renderDoll({ game: "poe1" });
     const grid = screen.getByRole("group", { name: "Equipment" });
     expect(within(grid).queryByText("Ring 3")).toBeNull();
@@ -103,11 +110,28 @@ describe(PaperDoll, () => {
       "Flask 4: empty",
       "Flask 5: empty",
     ]);
-    expect(buttonLabelsIn("Other slots")).toStrictEqual(["Graft 1: Uulgraft"]);
+    expect(screen.queryByRole("group", { name: "Other slots" })).toBeNull();
   });
 
-  it("renders PoE 2 with Ring 3, 2 flasks, and 3 charms", () => {
-    renderDoll({ game: "poe2", items: POE2_ITEMS });
+  it("shows empty and filled slots that only some PoE 1 builds can use", () => {
+    renderDoll({ slots: [...OLD_TREE_SLOTS, "Head", "Body", "Arm", "Leg"] });
+    expect(buttonLabelsIn("Other slots")).toStrictEqual([
+      "Head: empty",
+      "Body: Uulgraft",
+      "Arm: empty",
+      "Leg: empty",
+    ]);
+  });
+
+  it("renders PoE 2 with Ring 3, limbs, 2 flasks, and 3 charms", () => {
+    const slots = slotsForGame("poe2");
+    renderDoll({ game: "poe2", items: POE2_ITEMS, slots });
+    expect(buttonLabelsIn("Limbs")).toStrictEqual([
+      "Arm 1: empty",
+      "Arm 2: empty",
+      "Leg 1: empty",
+      "Leg 2: empty",
+    ]);
     const grid = screen.getByRole("group", { name: "Equipment" });
     const ring3 = within(grid).getByRole("button", { name: "Ring 3: Third Band" });
     expect([ring3.style.gridColumn, ring3.style.gridRow]).toStrictEqual(["4", "2"]);
@@ -146,11 +170,13 @@ describe(PaperDoll, () => {
   });
 
   it("selects empty and equipped slots on click", () => {
-    const onSelect = renderDoll({ selected: POE1_ITEMS[1] });
+    const onSelect = renderDoll({ selectedSlot: "Helmet" });
     expect(screen.getByRole("button", { name: /^Helmet: /u }).getAttribute("aria-pressed")).toBe(
       "true",
     );
-    fireEvent.click(screen.getByRole("button", { name: "Amulet: empty" }));
+    const amulet = screen.getByRole("button", { name: "Amulet: empty" });
+    expect(amulet.getAttribute("aria-pressed")).toBe("false");
+    fireEvent.click(amulet);
     fireEvent.click(screen.getByRole("button", { name: /^Boots: /u }));
     expect(onSelect.mock.calls).toStrictEqual([["Amulet"], ["Boots"]]);
   });
@@ -182,7 +208,6 @@ describe("paper doll flask and charm toggles", () => {
     renderDoll({ game: "poe1" });
     expect(checkboxLabelsIn("Flasks")).toStrictEqual(["Activate Flask 1"]);
     expect(checkboxLabelsIn("Equipment")).toStrictEqual(["Activate Flask 1"]);
-    expect(checkboxLabelsIn("Other slots")).toStrictEqual([]);
   });
 
   it("shows active checkboxes on equipped PoE 2 flasks and charms", () => {

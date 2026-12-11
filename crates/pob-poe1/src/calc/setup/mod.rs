@@ -17,6 +17,7 @@ mod sockets;
 pub(super) mod test_env;
 pub(super) mod weapon_conditions;
 
+pub use items::equipment_slot_available;
 pub(super) use items::gem_game_ids;
 pub(super) use sockets::socket_color_mods;
 
@@ -49,6 +50,7 @@ use crate::mod_parser::{parse_line, parse_stats_strings};
 use granted_skills::GrantedSkill;
 use items as setup_items;
 use items::usable_items;
+pub(super) use passive_tree::is_jewel_line;
 use passive_tree::{Conquests, RadiusJewels};
 pub use passive_tree::{
     TimelessConqueror, TimelessJewelKind, TimelessModRef, TimelessNodeChange, TimelessScanError,

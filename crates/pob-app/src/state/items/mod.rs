@@ -2,21 +2,21 @@
 
 #[cfg(test)]
 mod alt_variant_tests;
+mod character_runes;
 mod control_rewrite;
 mod controls;
 #[cfg(test)]
 mod controls_tests;
 mod craft;
-mod pool;
+mod item_ranking;
 #[cfg(test)]
-mod pool_tests;
+mod item_ranking_tests;
+mod pool;
 mod reader;
 #[cfg(test)]
 mod tests;
-mod unique_ranking;
-#[cfg(test)]
-mod unique_ranking_tests;
 
+pub use character_runes::{CharacterRuneOption, CharacterRuneSlot, character_rune_slots};
 pub use controls::{
     AltVariantControl, ItemControlsMeta, ItemRollableMod, VariantSlot, item_controls_meta,
 };
@@ -24,17 +24,18 @@ pub use controls::{
 pub(in crate::state) use craft::identity::variant_base_lines;
 pub(in crate::state) use craft::rewrite_item_anoint;
 pub use craft::{
-    AffixGroupOption, AffixQuery, AffixTierOption, ApplyAffixRequest, ClusterJewelAffixPool,
-    ClusterJewelCatalog, ClusterJewelCraftSpec, ClusterJewelNotableOption,
-    DEFAULT_AFFIX_GROUP_LIMIT, ItemAffixPool, ItemCraftPatch, ItemCraftState, TaggedModLine,
-    item_craft_state, item_craft_state_with_data,
+    AffixGroupOption, AffixQuery, AffixTierOption, AnointPatch, ApplyAffixRequest,
+    ClusterJewelAffixPool, ClusterJewelCatalog, ClusterJewelCraftSpec, ClusterJewelNotableOption,
+    ClusterPatch, ClusterSkillOption, ClusterState, DEFAULT_AFFIX_GROUP_LIMIT, FoulbornMod,
+    FoulbornPatch, ItemAffixPool, ItemCraftPatch, ItemCraftState, TaggedModLine, item_craft_state,
+    item_craft_state_with_data,
 };
-pub use pool::compatible_item_slots;
+pub use item_ranking::ItemRankingSnapshot;
+pub use pool::{
+    ComparedItem, ItemChange, ItemComparison, ItemComparisonSnapshot, compatible_build_item_slots,
+    compatible_item_slots, equipment_slots,
+};
 pub use reader::ItemReader;
-pub use unique_ranking::{
-    ItemRankStat, MAX_UNIQUE_RANK_CANDIDATES, UniqueRankEntry, UniqueRankingResult,
-    UniqueRankingSnapshot,
-};
 
 use pob_core::Game;
 use pob_core::build_xml::{BuildDocument, ItemSet, RawItem, SlotAssignment, Unmodelled};
@@ -51,6 +52,7 @@ fn ensure_active_item_set_mut(doc: &mut BuildDocument) -> &mut ItemSet {
             title: None,
             use_second_weapon_set: false,
             slots: Vec::new(),
+            character_runes: Vec::new(),
             unmodelled: Unmodelled::default(),
         });
     }
@@ -268,6 +270,13 @@ impl AppState {
     pub fn equip_custom_item(&mut self, slot: &str, raw_text: &str) -> Result<(), AppError> {
         self.recorded(|state| {
             let (trimmed_slot, trimmed_text) = validate_slot_and_text(slot, raw_text)?;
+            let doc = state.active_build_ref()?;
+            pool::validate_item_slot(
+                doc,
+                trimmed_slot,
+                &new_raw_item(0, trimmed_text),
+                state.bundle(doc.game),
+            )?;
             let doc = state.active_build_mut()?;
             equip_item_in_doc(doc, trimmed_slot, trimmed_text);
             Ok(())

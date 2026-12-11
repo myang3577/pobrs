@@ -31,6 +31,7 @@ import {
   setHeader,
   withClassState,
 } from "./mock-edits";
+import { compareItem, previewItemDiff, rankItems, recalculate } from "./mock-stats";
 import {
   copySetSnapshots,
   createSetMockCommands,
@@ -38,7 +39,6 @@ import {
   syncBuildTreeSpecUsage,
 } from "./mock-build/sets";
 import { createNativeMockCommands, exportOf, importMockBuild } from "./mock-build/native";
-import { previewItemDiff, recalculate } from "./mock-stats";
 import { createItemMockCommands } from "./mock-build/items";
 import { createPassiveMockCommands } from "./mock-build/passive/commands";
 import { createSkillMockCommands } from "./mock-build/skill-commands";
@@ -219,6 +219,10 @@ function createMockClient(): IpcClient {
     }),
     ...createTimelessMockCommands(treeTools),
     newBuild: async (game) => startBuild(state, blankBuild(game, state.loaded.has(game))),
+    compareItem: async (item, slot) =>
+      runPreview((ctx) => compareItem(ctx.build, { item, slot }, ctx)),
+    rankItems: async (stat, texts, slot) =>
+      runPreview((ctx) => rankItems(ctx.build, { slot, stat, texts }, ctx)),
     previewEquipItem: async (slot, rawText) =>
       runPreview((ctx) => previewItemDiff(ctx.build, { mode: "equip", rawText, slot }, ctx)),
     previewUpdateItemText: async (slot, rawText) =>

@@ -1,6 +1,4 @@
-import type { BaseItemOption, Game, ItemCraftPatch } from "../../../backend/types";
-import { catalogItemMatchesSlot } from "../uniques/unique-items";
-import { pickerCompareSlots } from "../card/slot-diff";
+import type { BaseItemOption, ItemCraftPatch } from "../../../backend/types";
 
 // Upstream crafting offers no Unique: a blank unique has no mods.
 type Rarity = "Magic" | "Normal" | "Rare";
@@ -56,20 +54,5 @@ function baseSwapPatch(base: BaseItemOption): ItemCraftPatch {
   return { base_name: base.name, base_type_id: base.base_type_id };
 }
 
-/** Slots to compare for a hovered base: its active default slot and matching sibling slots. */
-function baseCompareSlots(
-  game: Game,
-  base: BaseItemOption,
-  useSecondWeaponSet = false,
-): readonly string[] {
-  const item = { base_name: base.name, item_type: base.item_type };
-  return pickerCompareSlots({
-    accepts: (slot) => catalogItemMatchesSlot(game, slot, item),
-    defaultSlot: base.default_slot,
-    game,
-    useSecondWeaponSet,
-  });
-}
-
-export { RARITIES, baseCompareSlots, baseSwapPatch, filterBases, itemTemplate, itemTypesOf };
+export { RARITIES, baseSwapPatch, filterBases, itemTemplate, itemTypesOf };
 export type { Rarity };

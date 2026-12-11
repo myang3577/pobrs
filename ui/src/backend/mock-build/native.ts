@@ -16,7 +16,7 @@ import type {
   RankGemsInput,
 } from "../types";
 import { attachSetSnapshots, copySetSnapshots, getSetSnapshots, parseSetSnapshots } from "./sets";
-import { mockBaseItems, mockUniques } from "./base-items";
+import { mockBaseItems, mockRares, mockUniques } from "./base-items";
 import { mockGemRanking, mockGems } from "./gems";
 import type { BuildFileMockContext } from "../build-files/mock-commands";
 import type { SetSnapshots } from "./sets";
@@ -179,6 +179,7 @@ type NativeMockCommands = Pick<
   | "listConfigOptions"
   | "listGems"
   | "listRunes"
+  | "listRares"
   | "listUniques"
   | "rankGems"
 >;
@@ -213,6 +214,7 @@ function createNativeMockCommands(context: NativeMockContext): NativeMockCommand
     listBaseItems: async (game: Game) => listLoaded(context, game, mockBaseItems),
     listConfigOptions: async (game: Game) => listLoaded(context, game, mockConfigOptions),
     listGems: async (game: Game) => listLoaded(context, game, mockGems),
+    listRares: async (game: Game) => listLoaded(context, game, mockRares),
     listRunes: async (game: Game) => listLoaded(context, game, mockRunes),
     listUniques: async (game: Game) => listLoaded(context, game, mockUniques),
     rankGems: async (input: RankGemsInput) => rankGems(context, input),

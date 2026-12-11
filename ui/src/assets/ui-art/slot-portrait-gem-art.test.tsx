@@ -127,7 +127,7 @@ describe("classPortrait and slot silhouette icons", () => {
         <ItemList
           game="poe1"
           items={BOW_ITEMS}
-          selected={BOW_ITEM}
+          selectedSlot={BOW_ITEM.slot}
           onSelect={onSelect}
           onToggleFlask={onAction}
           onUnequip={onAction}

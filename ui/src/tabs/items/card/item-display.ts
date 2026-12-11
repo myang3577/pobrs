@@ -14,16 +14,22 @@ type ItemRarity = "MAGIC" | "NORMAL" | "RARE" | "UNIQUE";
 
 type ItemArtRarity = "FOIL" | "GEM" | "MAGIC" | "NORMAL" | "RARE" | "UNIQUE";
 
-type ModKind = "crafted" | "enchant" | "explicit" | "fractured" | "implicit";
+type ModKind = "crafted" | "enchant" | "explicit" | "fractured" | "implicit" | "rune";
 
 interface ItemMod {
   readonly kind: ModKind;
   readonly text: string;
+  /** Whether the calculation reads the whole line. */
+  readonly supported: boolean;
+  /** Whether the user turned the line off. */
+  readonly disabled: boolean;
 }
 
 interface ItemProperty {
   readonly label: string;
   readonly value: string;
+  /** Whether the modifiers or the quality of the item change the value of its base. */
+  readonly modified: boolean;
 }
 
 /** The sections of an item card, in display order. */
@@ -232,7 +238,13 @@ function addMod(draft: Draft, line: string): void {
   recordModBadges(draft, line, tags);
   const text = line.slice(tags.length).replace(MOD_SUFFIX, "").trim();
   if (text !== "") {
-    draft.mods.push({ kind: modKind(line, tags, implicit), tags: variantTagsOf(tags), text });
+    draft.mods.push({
+      disabled: tags.includes("{disabled}"),
+      kind: modKind(line, tags, implicit),
+      supported: true,
+      tags: variantTagsOf(tags),
+      text,
+    });
   }
 }
 
@@ -308,7 +320,7 @@ function addKeyValue(draft: Draft, key: string, value: string): boolean {
   } else if (key === "LevelReq") {
     draft.requirements.push(`Level ${value}`);
   } else if (PROPERTY_KEYS.has(key)) {
-    draft.properties.push({ label: key, value: propertyValue(key, value) });
+    draft.properties.push({ label: key, modified: true, value: propertyValue(key, value) });
   } else if (!HIDDEN_KEYS.has(key)) {
     return false;
   }
@@ -465,14 +477,7 @@ function withVariantBase(header: Header, base: ResolvedBase | undefined): Header
   };
 }
 
-/**
- * Parses raw item text. Both the PoB item text and the game copy style work: a separator line
- * starts a new block, and a mod can end with a `(crafted)` style marker or start with
- * `{crafted}` style tags. `base` is the base of the item when the backend knows the text.
- */
-function parseItemDisplay(raw: string, base?: ResolvedBase): ItemDisplay {
-  const header = withVariantBase(parseHeader(raw), base);
-  const { artRarity, baseType, rarity, name, body } = header;
+function parseItemDraft(header: Header): Draft {
   const draft: Draft = {
     catalystName: undefined,
     catalystQuality: undefined,
@@ -487,10 +492,29 @@ function parseItemDisplay(raw: string, base?: ResolvedBase): ItemDisplay {
     selection: newVariantSelection(),
     specialBadges: [],
   };
-  addTitleBadges(draft, name, baseType);
-  for (const line of body) {
+  addTitleBadges(draft, header.name, header.baseType);
+  for (const line of header.body) {
     addLine(draft, line);
   }
+  return draft;
+}
+
+/** Modifier text of all variants, for searches in the item catalog. */
+function itemModifierText(raw: string): string {
+  return parseItemDraft(parseHeader(raw))
+    .mods.map((mod) => mod.text)
+    .join("\n");
+}
+
+/**
+ * Parses raw item text. Both the PoB item text and the game copy style work: a separator line
+ * starts a new block, and a mod can end with a `(crafted)` style marker or start with
+ * `{crafted}` style tags. `base` is the base of the item when the backend knows the text.
+ */
+function parseItemDisplay(raw: string, base?: ResolvedBase): ItemDisplay {
+  const header = withVariantBase(parseHeader(raw), base);
+  const { artRarity, baseType, rarity, name } = header;
+  const draft = parseItemDraft(header);
   const mods = shownLines(draft.selection, draft.mods);
   return {
     artRarity: resolvedArtRarity(artRarity, draft.isFoil),
@@ -516,5 +540,5 @@ function itemRarity(raw: string): ItemRarity {
   return parseHeader(raw).rarity;
 }
 
-export { itemRarity, parseItemDisplay };
-export type { ItemMod, ResolvedBase };
+export { itemModifierText, itemRarity, parseItemDisplay };
+export type { ItemDisplay, ItemMod, ItemProperty, ResolvedBase };

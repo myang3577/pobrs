@@ -2,18 +2,35 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use pob_core::build_xml::{BuildDocument, ItemSet, SlotAssignment};
+use pob_core::build_xml::{BuildDocument, ItemSet, RawItem, SlotAssignment};
 use pob_data_gen::game_data::{BaseItemDef, GameDataBundle};
 
 use super::{enabled_lines, find_base};
-use crate::calc::setup::{Env, active_item_set};
+use crate::calc::Poe2GameData;
+use crate::calc::output::CalcOutput;
+use crate::calc::setup::{Env, active_item_set, weapon_sets::passives_have_flag_in_set};
 use crate::item::{Item, Rarity};
+
+/// Records which of the slots that a modifier gives the build has.
+pub(in crate::calc) fn record_slot_flags(env: &Env, out: &mut CalcOutput) {
+    for name in ["AdditionalRingSlot", "SocketRunesOnCharacter"] {
+        if env.has_flag(name) {
+            out.set_flag(name, true);
+        }
+    }
+}
 
 /// Returns whether a slot counts for the active weapon set.
 pub(in crate::calc) fn slot_in_use(name: &str, second_set: bool) -> bool {
     if name.contains("Jewel Socket") || name.starts_with("Flask") || name.starts_with("Charm") {
         return false;
     }
+    weapon_slot_in_use(name, second_set)
+}
+
+/// Whether a gear slot belongs to the selected weapon set.
+#[must_use]
+pub fn weapon_slot_in_use(name: &str, second_set: bool) -> bool {
     if name.ends_with("Swap") {
         return second_set;
     }
@@ -29,17 +46,18 @@ pub(in crate::calc) fn item_socketed_jewel(
     slot: &SlotAssignment,
 ) -> Option<u32> {
     let (parent, number) = slot.name.split_once(" Jewel Socket ")?;
-    let number = number.parse::<u32>().ok()?;
+    let number = number.parse::<u32>().ok().filter(|&number| number > 0)?;
     if slot.item_id == 0 || !slot_in_use(parent, set.use_second_weapon_set) {
         return None;
     }
-    let parent_sockets = set
-        .slots
-        .iter()
-        .find(|s| s.name == parent)
-        .and_then(|s| doc.items.iter().find(|i| i.id == s.item_id))
-        .map_or(0, |raw| Item::from_raw_item(raw).jewel_sockets);
-    (number <= parent_sockets).then_some(slot.item_id)
+    let item = item_in_slot(doc, Some(set), parent)?;
+    (number <= jewel_socket_count(item)).then_some(slot.item_id)
+}
+
+/// Number of sockets of an equipment item that can hold jewels.
+#[must_use]
+pub fn jewel_socket_count(item: &RawItem) -> u32 {
+    Item::from_raw_item(item).jewel_sockets
 }
 
 /// The slot that a line of an item in `slot` turns off.
@@ -114,6 +132,12 @@ pub(super) fn disabled_slots(
     off
 }
 
+/// Whether the passives make an equipment slot available.
+#[must_use]
+pub fn equipment_slot_available(slot: &str, third_ring: bool) -> bool {
+    slot != "Ring 3" || third_ring
+}
+
 /// Whether the item in `slot` counts. `has_flag` tells whether the passives set a flag.
 pub(in crate::calc) fn valid_slot(
     doc: &BuildDocument,
@@ -123,7 +147,7 @@ pub(in crate::calc) fn valid_slot(
     has_flag: impl FnOnce(&str) -> bool,
 ) -> bool {
     if slot.name == "Ring 3" {
-        has_flag("AdditionalRingSlot")
+        equipment_slot_available(&slot.name, has_flag("AdditionalRingSlot"))
     } else {
         valid_off_hand(doc, set, slot, data, has_flag)
     }
@@ -142,33 +166,65 @@ fn valid_off_hand(
     data: &GameDataBundle,
     has_flag: impl FnOnce(&str) -> bool,
 ) -> bool {
-    let main_slot = match slot.name.as_str() {
-        "Weapon 2" => "Weapon 1",
-        "Weapon 2 Swap" => "Weapon 1 Swap",
-        _ => return true,
-    };
-    let find_item = |id: u32| {
-        doc.items
-            .iter()
-            .find(|raw| raw.id == id)
-            .map(Item::from_raw_item)
-    };
-    let Some(off_hand) = find_item(slot.item_id) else {
+    let Some(main_slot) = main_hand_slot(&slot.name) else {
         return true;
     };
-    let Some(off_base) = find_base(data, &off_hand) else {
+    let Some(off) = doc.items.iter().find(|raw| raw.id == slot.item_id) else {
         return true;
     };
-    let main_id = set.slots.iter().find(|other| other.name == main_slot);
-    let Some(main) = main_id.and_then(|main| find_item(main.item_id)) else {
-        return fits_main_hand(None, off_base, off_hand.rarity);
+    let main = item_in_slot(doc, Some(set), main_slot);
+    off_hand_compatible(main, off, data, has_flag).unwrap_or(true)
+}
+
+fn main_hand_slot(off_slot: &str) -> Option<&'static str> {
+    match off_slot {
+        "Weapon 2" => Some("Weapon 1"),
+        "Weapon 2 Swap" => Some("Weapon 1 Swap"),
+        _ => None,
+    }
+}
+
+fn item_in_slot<'a>(
+    doc: &'a BuildDocument,
+    set: Option<&ItemSet>,
+    slot: &str,
+) -> Option<&'a RawItem> {
+    let id = set?.slots.iter().find(|entry| entry.name == slot)?.item_id;
+    doc.items.iter().find(|raw| raw.id == id)
+}
+
+/// Whether the item fits the off hand of the destination weapon set. Returns `None` when the
+/// off-hand base is unknown or the slot is not an off-hand slot.
+#[must_use]
+pub fn equipment_off_hand_compatible(
+    doc: &BuildDocument,
+    slot: &str,
+    off: &RawItem,
+    game: Poe2GameData<'_>,
+) -> Option<bool> {
+    let main = item_in_slot(doc, active_item_set(doc), main_hand_slot(slot)?);
+    off_hand_compatible(main, off, game.data, |name| {
+        passives_have_flag_in_set(doc, game, slot == "Weapon 2 Swap", name)
+    })
+}
+
+fn off_hand_compatible(
+    main: Option<&RawItem>,
+    off: &RawItem,
+    data: &GameDataBundle,
+    has_flag: impl FnOnce(&str) -> bool,
+) -> Option<bool> {
+    let off = Item::from_raw_item(off);
+    let off_base = find_base(data, &off)?;
+    let Some(main) = main.map(Item::from_raw_item) else {
+        return Some(fits_main_hand(None, off_base, off.rarity));
     };
-    find_base(data, &main).is_none_or(|main| {
-        fits_main_hand(Some(main), off_base, off_hand.rarity)
+    Some(find_base(data, &main).is_none_or(|main| {
+        fits_main_hand(Some(main), off_base, off.rarity)
             || (main.item_type == "Bow"
                 && off_base.item_type == "Wand"
                 && has_flag("ArcaneArchery"))
-    })
+    }))
 }
 
 /// Returns whether no item is in the hands of the active weapon set.

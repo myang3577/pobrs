@@ -6,7 +6,6 @@
 import type { BuildItemView, BuildView, JewelItemView } from "../types";
 import { parseMockItemControls, parseMockItemCraftState } from "./item-controls";
 import { compatibleSlotsForItem } from "../../header/item-slots";
-import { slotsForGame } from "../../header/game-metadata";
 
 const PLAIN_JEWEL_BASES: ReadonlySet<string> = new Set(["Diamond", "Emerald", "Ruby", "Sapphire"]);
 const NON_JEWEL_TYPES: ReadonlySet<string> = new Set([
@@ -147,7 +146,7 @@ function requireCompatiblePoolItem(
   itemId: number,
   trimmedSlot: string,
 ): BuildItemView {
-  if (!slotsForGame(build.game).includes(trimmedSlot)) {
+  if (!build.equipment_slots.includes(trimmedSlot)) {
     throw new Error(`invalid ${build.game} item slot '${trimmedSlot}'`);
   }
   const target = build.all_items.find((item) => item.id === itemId);

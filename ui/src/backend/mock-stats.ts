@@ -20,11 +20,14 @@ import type {
 } from "./types";
 import { allocateNodes, toggleNode } from "./mock-build/passive";
 import { demoLabel, withSidebar } from "./mock-build/stats";
-import { equipCustomItem, extraModBonuses, updateItemText } from "./mock-build/items";
+import { equipCustomItem, extraModBonuses, unequipSlot, updateItemText } from "./mock-build/items";
 import { fullDpsTotal, mainSkillName, mockFullDpsSkills } from "./mock-build/skills";
 import { jewelRadiusHighlights, syncJewelSockets } from "./mock-build/jewels";
+import { compareMockItem } from "./mock-build/items/compare";
 import { countAllocation } from "../tree/toolbar/allocation-counts";
 import { mockTimelessAnnotations } from "./mock-build/sets/timeless";
+
+import { syncMockGearSockets } from "./mock-build/items/gear-sockets";
 
 const DEMO_ALLOCATED_COUNT = 4;
 const DEMO_LEVEL = 90;
@@ -144,7 +147,7 @@ function demoLife(build: BuildView): number {
 
 /** Recalculates demo stats from passive nodes, level, bandit, items, and skills. */
 function recalculate(source: BuildView, baseStats: StatMap, tree?: TreeGraphView): BuildView {
-  const build = syncJewelSockets(source, tree);
+  const build = syncMockGearSockets(syncJewelSockets(source, tree));
   const counts = computeCounts(build, tree);
   if (!build.evaluated) {
     return { ...build, allocation_counts: counts };
@@ -289,16 +292,58 @@ interface PassivePreviewContext extends PreviewContext {
 
 function previewItemDiff(
   build: BuildView,
-  target: { readonly mode: "equip" | "update"; readonly rawText: string; readonly slot: string },
+  target: {
+    readonly mode: "equip" | "remove" | "update";
+    readonly rawText: string;
+    readonly slot: string;
+  },
   context: PreviewContext,
 ): ItemDiffPreview {
   const before = recalculate(build, context.baseStats, context.tree);
   let nextBuild = equipCustomItem(build, target.slot, target.rawText);
   if (target.mode === "update") {
     nextBuild = updateItemText(build, target.slot, target.rawText);
+  } else if (target.mode === "remove") {
+    nextBuild = unequipSlot(build, target.slot);
   }
   const after = recalculate(nextBuild, context.baseStats, context.tree);
   return { deltas: deltasBetween(before, after), slot: target.slot.trim() };
+}
+
+/** The demo stat changes of an item in each slot that it fits. */
+function compareItem(
+  build: BuildView,
+  query: Parameters<typeof compareMockItem>[1],
+  context: PreviewContext,
+): ReturnType<typeof compareMockItem> {
+  return compareMockItem(build, query, (input) => previewItemDiff(build, input, context).deltas);
+}
+
+/** The highest change. An item that fits no slot has a null change. */
+function bestChange(changes: readonly number[]): number | null {
+  if (changes.length === 0) {
+    // oxlint-disable-next-line unicorn/no-null -- Rust sends a missing change as null.
+    return null;
+  }
+  return Math.max(...changes);
+}
+
+/** The demo ranking of items by the change of a stat in their best slot. */
+function rankItems(
+  build: BuildView,
+  query: {
+    readonly slot: string | null;
+    readonly stat: string;
+    readonly texts: readonly string[];
+  },
+  context: PreviewContext,
+): readonly (number | null)[] {
+  return query.texts.map((text) => {
+    const changes = compareItem(build, { item: { text }, slot: query.slot }, context).map(
+      ({ deltas }) => Number(deltas.find((delta) => delta.stat === query.stat)?.delta ?? 0),
+    );
+    return bestChange(changes);
+  });
 }
 
 function previewNodeDiff(
@@ -363,6 +408,8 @@ function previewMasteryEffect(
 }
 
 export {
+  rankItems,
+  compareItem,
   previewChoice,
   previewItemDiff,
   previewMasteryEffect,

@@ -1,0 +1,325 @@
+//! What the card of an item shows: the values that the calculation uses for the item.
+
+use serde::Serialize;
+
+/// A computed property of an item, for example `Attacks per Second`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct CardProperty {
+    /// Name of the property.
+    pub label: String,
+    /// Value with its unit.
+    pub value: String,
+    /// Whether the modifiers or the quality of the item change the value of its base.
+    pub modified: bool,
+}
+
+impl CardProperty {
+    /// A property whose value differs from `base` when the item changes it.
+    #[must_use]
+    pub fn number(label: &str, value: f64, base: f64, text: String) -> Self {
+        Self {
+            label: label.to_owned(),
+            value: text,
+            modified: (value - base).abs() > f64::EPSILON,
+        }
+    }
+}
+
+/// Block of the card that shows a modifier line.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum CardSection {
+    /// Enchantments and the modifiers of socketed items.
+    Enchant,
+    /// Implicit modifiers.
+    Implicit,
+    /// Explicit modifiers.
+    Explicit,
+}
+
+/// Kind of a modifier line, which sets its color.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum CardLineKind {
+    /// Crafted modifier.
+    Crafted,
+    /// Enchantment.
+    Enchant,
+    /// Explicit modifier without another kind.
+    Explicit,
+    /// Fractured modifier.
+    Fractured,
+    /// Implicit modifier.
+    Implicit,
+    /// Modifier of a socketed item.
+    Rune,
+}
+
+/// A modifier line of an item.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct CardLine {
+    /// Block that shows the line.
+    pub section: CardSection,
+    /// Kind of the modifier.
+    pub kind: CardLineKind,
+    /// Text with the rolled values.
+    pub text: String,
+    /// Text with the ranges of the values.
+    pub range_text: String,
+    /// Whether the calculation reads the whole line.
+    pub supported: bool,
+    /// Whether the user turned the line off.
+    pub disabled: bool,
+}
+
+/// The computed content of an item card.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+pub struct ItemCard {
+    /// Weapon and armour values. Empty for other items.
+    pub properties: Vec<CardProperty>,
+    /// What a character needs to use the item, for example `Level 60` and `120 Str`.
+    pub requirements: Vec<String>,
+    /// Modifier lines of the selected variant, in display order.
+    pub lines: Vec<CardLine>,
+    /// Number of sockets that hold jewels.
+    pub jewel_sockets: u32,
+}
+
+/// Longest weapon range that a card shows. Ranged weapons have a longer one.
+const SHOWN_RANGE: f64 = 120.0;
+
+/// Requirement texts of a level and of the `[str, dex, int]` attributes. Each class has
+/// `class_attribute` of each attribute, so the card shows only higher requirements.
+#[must_use]
+pub fn requirement_texts(level: u32, attributes: [f64; 3], class_attribute: f64) -> Vec<String> {
+    let level = (level > 0).then(|| format!("Level {level}"));
+    let attributes = ["Str", "Dex", "Int"]
+        .into_iter()
+        .zip(attributes)
+        .filter(|(_, value)| *value > class_attribute)
+        .map(|(name, value)| format!("{value:.0} {name}"));
+    level.into_iter().chain(attributes).collect()
+}
+
+/// Whether a line only says that a value is zero. The card leaves it out
+/// (`itemLib.formatModLine`).
+#[must_use]
+pub fn is_zero_line(text: &str) -> bool {
+    let is_zero = |word: &str| matches!(word, "0" | "+0" | "0%" | "+0%");
+    let words: Vec<_> = text.split(' ').collect();
+    let Some((_, before_last)) = words.split_last() else {
+        return false;
+    };
+    let starts = before_last.first().is_some_and(|word| is_zero(word));
+    let has_zero = before_last.iter().skip(1).any(|word| is_zero(word));
+    let to_number = (1..=9).any(|digit| text.contains(&format!("0 to {digit}")));
+    starts || (has_zero && !to_number) || text.contains(" 0-0 ") || text.contains(" 0 to 0 ")
+}
+
+/// Weapon values with the local modifiers of the item.
+#[derive(Debug, Clone, Copy)]
+pub struct WeaponCard {
+    /// Lowest and highest physical damage.
+    pub physical: (f64, f64),
+    /// Lowest and highest fire, cold, and lightning damage.
+    pub elemental: [(f64, f64); 3],
+    /// Lowest and highest chaos damage.
+    pub chaos: (f64, f64),
+    /// Attacks per second.
+    pub attack_rate: f64,
+    /// Attacks per second of the base.
+    pub base_attack_rate: f64,
+    /// Critical chance, in percent.
+    pub crit_chance: f64,
+    /// Critical chance of the base, in percent.
+    pub base_crit_chance: f64,
+    /// Name of the critical chance in the game.
+    pub crit_label: &'static str,
+    /// Reload time and the reload time of the base, in seconds.
+    pub reload_time: Option<(f64, f64)>,
+    /// Range, in tenths of a metre.
+    pub range: f64,
+}
+
+impl WeaponCard {
+    /// The lines that upstream shows for a weapon (`ItemsTabClass:AddItemTooltip`).
+    #[must_use]
+    pub fn properties(&self) -> Vec<CardProperty> {
+        let dps = |(min, max): (f64, f64)| f64::midpoint(min, max) * self.attack_rate;
+        let shown = |damage: (f64, f64)| damage.1 > 0.0;
+        let range = |(min, max): (f64, f64)| format!("{min:.0}-{max:.0}");
+        let changed = |label: &str, value: String| CardProperty {
+            label: label.to_owned(),
+            value,
+            modified: true,
+        };
+        let mut out = Vec::new();
+        let mut totals = Vec::new();
+        if shown(self.physical) {
+            let total = dps(self.physical);
+            let text = format!("{} ({total:.1} DPS)", range(self.physical));
+            out.push(changed("Physical Damage", text));
+            totals.push(total);
+        }
+        let elements: Vec<_> = self.elemental.into_iter().filter(|d| shown(*d)).collect();
+        if !elements.is_empty() {
+            let total: f64 = elements.iter().copied().map(dps).sum();
+            let ranges: Vec<_> = elements.into_iter().map(range).collect();
+            out.push(changed("Elemental Damage", ranges.join(", ")));
+            out.push(changed("Elemental DPS", format!("{total:.1}")));
+            totals.push(total);
+        }
+        if shown(self.chaos) {
+            let total = dps(self.chaos);
+            let text = format!("{} ({total:.1} DPS)", range(self.chaos));
+            out.push(changed("Chaos Damage", text));
+            totals.push(total);
+        }
+        if totals.len() > 1 {
+            out.push(changed(
+                "Total DPS",
+                format!("{:.1}", totals.iter().sum::<f64>()),
+            ));
+        }
+        out.push(CardProperty::number(
+            self.crit_label,
+            self.crit_chance,
+            self.base_crit_chance,
+            format!("{:.2}%", self.crit_chance),
+        ));
+        out.push(CardProperty::number(
+            "Attacks per Second",
+            self.attack_rate,
+            self.base_attack_rate,
+            format!("{:.2}", self.attack_rate),
+        ));
+        if let Some((time, base)) = self.reload_time {
+            out.push(CardProperty::number(
+                "Reload Time",
+                time,
+                base,
+                format!("{time:.2}"),
+            ));
+        }
+        if self.range < SHOWN_RANGE {
+            let text = format!("{:.1} metres", self.range / 10.0);
+            out.push(CardProperty::number(
+                "Weapon Range",
+                self.range,
+                self.range,
+                text,
+            ));
+        }
+        out
+    }
+}
+
+/// Values of an armour piece with the local modifiers of the item, each with its base value.
+#[derive(Debug, Clone, Copy)]
+pub struct ArmourCard {
+    /// Chance to block, in percent.
+    pub block: (f64, f64),
+    /// Armour.
+    pub armour: (f64, f64),
+    /// Evasion rating.
+    pub evasion: (f64, f64),
+    /// Energy shield.
+    pub energy_shield: (f64, f64),
+    /// Ward.
+    pub ward: (f64, f64),
+    /// Name of ward in the game.
+    pub ward_label: &'static str,
+}
+
+impl ArmourCard {
+    /// The lines that upstream shows for armour (`ItemsTabClass:AddItemTooltip`).
+    #[must_use]
+    pub fn properties(&self) -> Vec<CardProperty> {
+        [
+            ("Chance to Block", self.block, "%"),
+            ("Armour", self.armour, ""),
+            ("Evasion Rating", self.evasion, ""),
+            ("Energy Shield", self.energy_shield, ""),
+            (self.ward_label, self.ward, ""),
+        ]
+        .into_iter()
+        .filter(|(_, (value, _), _)| *value > 0.0)
+        .map(|(label, (value, base), unit)| {
+            CardProperty::number(label, value, base, format!("{value:.0}{unit}"))
+        })
+        .collect()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn weapon_properties_add_the_damage_types() {
+        let weapon = WeaponCard {
+            physical: (10.0, 30.0),
+            elemental: [(0.0, 0.0), (5.0, 15.0), (1.0, 39.0)],
+            chaos: (0.0, 0.0),
+            attack_rate: 1.5,
+            base_attack_rate: 1.2,
+            crit_chance: 5.0,
+            base_crit_chance: 5.0,
+            crit_label: "Critical Strike Chance",
+            reload_time: None,
+            range: 11.0,
+        };
+        let shown: Vec<_> = weapon
+            .properties()
+            .into_iter()
+            .map(|p| {
+                format!(
+                    "{}: {}{}",
+                    p.label,
+                    p.value,
+                    if p.modified { " *" } else { "" }
+                )
+            })
+            .collect();
+        assert_eq!(
+            shown,
+            [
+                "Physical Damage: 10-30 (30.0 DPS) *",
+                "Elemental Damage: 5-15, 1-39 *",
+                "Elemental DPS: 45.0 *",
+                "Total DPS: 75.0 *",
+                "Critical Strike Chance: 5.00%",
+                "Attacks per Second: 1.50 *",
+                "Weapon Range: 1.1 metres",
+            ]
+        );
+    }
+
+    #[test]
+    fn zero_lines_have_no_effect() {
+        for text in [
+            "0% increased Rarity of Items found",
+            "+0 to maximum Life",
+            "Adds 0 to 0 Fire Damage",
+        ] {
+            assert!(is_zero_line(text), "{text}");
+        }
+        for text in [
+            "Adds 0 to 12 Fire Damage",
+            "10% increased Damage",
+            "Limited to 0",
+            "",
+        ] {
+            assert!(!is_zero_line(text), "{text}");
+        }
+    }
+
+    #[test]
+    fn requirements_leave_out_what_each_character_has() {
+        assert_eq!(
+            requirement_texts(60, [120.0, 7.0, 0.0], 7.0),
+            ["Level 60", "120 Str"]
+        );
+        assert_eq!(requirement_texts(0, [0.0; 3], 7.0), Vec::<String>::new());
+    }
+}

@@ -1,6 +1,6 @@
 //! Variant, version, and variant group selection (`CheckModLineVariant` and friends).
 //!
-//! The group tables and their normalisation live in [`pob_core::item_variant`].
+//! The group tables and their normalisation live in [`pob_core::item::variant`].
 
 use super::types::{ItemModTags, ParsedItem};
 

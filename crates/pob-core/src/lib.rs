@@ -5,7 +5,7 @@ pub mod build_xml;
 pub mod calc_mode;
 pub mod codec;
 pub mod compare;
-pub mod item_variant;
+pub mod item;
 pub mod mod_db;
 pub mod mod_magnitude;
 pub mod mod_parser;

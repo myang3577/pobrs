@@ -5,12 +5,12 @@ use std::ops::Range;
 use pob_core::Game;
 use pob_core::build_xml::RawItem;
 use pob_data_gen::game_data::GameDataBundle;
-use pob_poe1::item::ParsedItem;
-use pob_poe2::item::{Item, LineFlag, parse_mod_line};
+use pob_poe2::item::{LineFlag, parse_mod_line};
 
 use super::super::reader::ItemReader;
+use super::anoint::anointed_node;
 use super::identity::Identity;
-use super::properties::{ParsedProperties, is_property};
+use super::properties::{Source, is_property, parsed_sources};
 use super::{ItemCraftPatch, ItemCraftState, TaggedModLine, checked_text, invalid};
 use crate::AppError;
 
@@ -18,13 +18,6 @@ const IMPLICIT_HEADER: &str = concat!("Implicit", "s:");
 /// An advanced copy header that sets no modifier flags or tags in the item parsers.
 const NEUTRAL_HEADER: &str = "{ Modifier }";
 const SEPARATOR: &str = "--------";
-
-#[derive(Clone)]
-struct Source {
-    lines: Range<usize>,
-    implicit: bool,
-    roll_id: Option<u32>,
-}
 
 struct TextLine {
     text: String,
@@ -36,6 +29,7 @@ pub(super) struct CraftText {
     sources: Vec<Source>,
     next_source_index: usize,
     pub(super) identity: Identity,
+    pub(super) enchant_limit: usize,
     pub(super) properties: ItemCraftState,
 }
 
@@ -72,19 +66,25 @@ impl CraftText {
             .iter()
             .filter_map(|source| mod_at(&lines, source))
             .collect::<Vec<_>>();
-        let anoint = mods
+        let anoints = mods
             .iter()
-            .find_map(|line| anointed_node(&line.text))
-            .map(str::to_owned);
-        let properties = parsed.state(game, &identity, &raw.text, mods, anoint, data);
+            .filter_map(|line| anointed_node(&line.text))
+            .map(str::to_owned)
+            .collect();
+        let enchant_limit = parsed.enchant_limit;
+        let properties = parsed.state(game, &identity, &raw.text, mods, anoints, data);
         let next_source_index = lines.len();
-        Self {
+        let mut editor = Self {
             lines,
             sources,
             next_source_index,
             identity,
+            enchant_limit,
             properties,
-        }
+        };
+        editor.properties.foulborn = editor.foulborn_mods(data);
+        editor.properties.cluster = editor.cluster_state(data);
+        editor
     }
 
     pub(super) fn text_at(&self, index: usize) -> &str {
@@ -117,18 +117,38 @@ impl CraftText {
         u32::try_from(count).unwrap_or(0)
     }
 
-    pub(super) fn replace_identity(&mut self, index: usize, text: String) {
+    pub(super) fn replace_line(&mut self, index: usize, text: String) {
         self.lines[index].text = text;
     }
 
     pub(super) fn insert_identity(&mut self, index: usize, text: String) {
-        self.insert(index, text);
+        self.insert_line(index, text);
         self.identity.body += 1;
     }
 
     pub(super) fn remove_identity(&mut self, index: usize) {
         self.lines.remove(index);
         self.identity.body -= 1;
+    }
+
+    /// The current index and the original lines of each modifier.
+    pub(super) fn source_lines(&self) -> impl Iterator<Item = (usize, Range<usize>)> {
+        self.sources.iter().filter_map(|source| {
+            let index = self.index_of_original(source.lines.start)?;
+            Some((index, source.lines.clone()))
+        })
+    }
+
+    /// The current positions of the explicit modifiers of the selected variant.
+    pub(super) fn active_explicit_lines(&self) -> impl Iterator<Item = usize> {
+        self.sources
+            .iter()
+            .filter(|source| source.active_explicit)
+            .filter_map(|source| self.index_of_original(source.lines.start))
+    }
+
+    pub(super) fn remove_line(&mut self, index: usize) {
+        self.lines.remove(index);
     }
 
     fn index_of_original(&self, index: usize) -> Option<usize> {
@@ -144,7 +164,7 @@ impl CraftText {
             .min()
     }
 
-    fn insert(&mut self, index: usize, text: String) {
+    pub(super) fn insert_line(&mut self, index: usize, text: String) {
         self.lines.insert(
             index,
             TextLine {
@@ -170,7 +190,7 @@ impl CraftText {
         }
         let position = existing.unwrap_or(start);
         for (offset, text) in replacements.into_iter().enumerate() {
-            self.insert(position + offset, text);
+            self.insert_line(position + offset, text);
         }
     }
 
@@ -189,7 +209,10 @@ impl CraftText {
                 .ok_or_else(|| invalid(format!("modifier index {index} is out of range")))?;
             self.remove_source(&source.lines.clone());
         }
-        let anoint_changed = patch.anoint.is_some() && self.replace_anoint(game, anoint);
+        let anoint_changed = patch
+            .anoint
+            .as_ref()
+            .is_some_and(|patch| self.replace_anoint(game, patch.slot, anoint));
         if let Some(line) = &patch.add_mod {
             let (text, implicit) = checked_mod(line)?;
             self.insert_mod(text, implicit);
@@ -212,7 +235,7 @@ impl CraftText {
         self.update_implicit_header(count);
     }
 
-    fn remove_source(&mut self, range: &Range<usize>) {
+    pub(super) fn remove_source(&mut self, range: &Range<usize>) {
         let first = self
             .lines
             .iter()
@@ -282,30 +305,6 @@ impl CraftText {
         self.header_above(position).is_some()
     }
 
-    fn replace_anoint(&mut self, game: Game, notable: Option<&str>) -> bool {
-        let mut changed = false;
-        for source in self.sources.clone() {
-            let Some(index) = self.index_of_original(source.lines.start) else {
-                continue;
-            };
-            let line = parse_mod_line(self.text_at(index));
-            if anointed_node(&line.line).is_some() {
-                self.remove_source(&source.lines);
-                changed = true;
-            }
-        }
-        if let Some(notable) = notable {
-            let tag = if game == Game::Poe1 {
-                "crafted"
-            } else {
-                "enchant"
-            };
-            self.insert_mod(format!("{{{tag}}}Allocates {notable}"), true);
-            changed = true;
-        }
-        changed
-    }
-
     fn implicit_sources(&self) -> impl Iterator<Item = (&Source, &str)> {
         self.sources
             .iter()
@@ -337,7 +336,7 @@ impl CraftText {
         let mut position = self.mod_position(implicit);
         if self.under_header(position) {
             // The header resets the flags and tags of the previous group.
-            self.insert(position, NEUTRAL_HEADER.to_owned());
+            self.insert_line(position, NEUTRAL_HEADER.to_owned());
             position += 1;
         }
         let index = self.next_source_index;
@@ -353,6 +352,7 @@ impl CraftText {
             lines: index..index + 1,
             implicit,
             roll_id: None,
+            active_explicit: !implicit,
         });
     }
 
@@ -404,7 +404,7 @@ impl CraftText {
                     position -= 1;
                 }
             }
-            self.insert(position, text);
+            self.insert_line(position, text);
         }
     }
 
@@ -469,35 +469,6 @@ impl CraftText {
     }
 }
 
-fn parsed_sources(raw: &RawItem, reader: &ItemReader<'_>) -> (ParsedProperties, Vec<Source>) {
-    match reader.game() {
-        Game::Poe1 => {
-            let (parsed, sources) = ParsedItem::craft_sources(raw, reader.poe1_options());
-            let sources = sources
-                .into_iter()
-                .map(|(line, implicit, id)| Source {
-                    lines: line..line + 1,
-                    implicit,
-                    roll_id: Some(id),
-                })
-                .collect();
-            (ParsedProperties::poe1(parsed), sources)
-        }
-        Game::Poe2 => {
-            let (parsed, sources) = Item::craft_sources(raw);
-            let sources = sources
-                .into_iter()
-                .map(|source| Source {
-                    lines: source.lines,
-                    implicit: source.implicit,
-                    roll_id: source.roll_id,
-                })
-                .collect();
-            (ParsedProperties::poe2(parsed, reader.data()), sources)
-        }
-    }
-}
-
 fn tagged_mod_from_raw(raw: &str, implicit: bool) -> TaggedModLine {
     let parsed = parse_mod_line(raw);
     let tag = [
@@ -523,12 +494,6 @@ fn mod_at(lines: &[TextLine], source: &Source) -> Option<TaggedModLine> {
         line.text.push_str(extra.text.trim());
     }
     Some(line)
-}
-
-fn anointed_node(text: &str) -> Option<&str> {
-    let (verb, name) = text.split_once(' ')?;
-    (verb.eq_ignore_ascii_case("Allocates") && !name.to_ascii_lowercase().contains(" if "))
-        .then_some(name.trim())
 }
 
 fn checked_mod(line: &TaggedModLine) -> Result<(String, bool), AppError> {

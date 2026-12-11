@@ -317,6 +317,25 @@ pub(in crate::calc) fn resolve<'a>(
     (Cow::Owned(resolved), env)
 }
 
+/// Whether the passives of the requested set give a flag that item placement needs.
+pub(in crate::calc) fn passives_have_flag_in_set(
+    doc: &BuildDocument,
+    game: Poe2GameData<'_>,
+    second: bool,
+    name: &str,
+) -> bool {
+    let set = if second {
+        WeaponSet::Second
+    } else {
+        WeaponSet::First
+    };
+    let mut doc = Cow::Borrowed(doc);
+    if WeaponSet::of_items(&doc) != set {
+        use_set(doc.to_mut(), set);
+    }
+    super::passives_have_flag(&doc, game, name)
+}
+
 fn other_set_affects(doc: &BuildDocument) -> bool {
     groups(doc)
         .iter()

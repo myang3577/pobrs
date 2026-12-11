@@ -9,6 +9,7 @@ import {
   INFLUENCE_NAMES,
   RANGE_TAG_PATTERN,
   isModCandidate,
+  parseAnoints,
   parseMockItemControls,
   parseMockItemCraftState,
 } from "../item-controls";
@@ -349,23 +350,29 @@ function buildCraftedRaw(state: BuildItemView["craft_state"]): string {
   ].join("\n");
 }
 
+function anointTag(game: Game): string {
+  if (game === "poe1") {
+    return "crafted";
+  }
+  return "enchant";
+}
+
 function applyAnointPatch(
   game: Game,
   mods: BuildItemView["craft_state"]["mods"],
-  anoint: string | null | undefined,
+  patch: ItemCraftPatch["anoint"],
 ): BuildItemView["craft_state"]["mods"] {
-  if (anoint === undefined) {
+  if (patch === undefined) {
     return mods;
   }
-  const filtered = mods.filter((mod) => !/^Allocates\s+/iu.test(mod.text));
-  if (anoint === null || anoint.trim() === "") {
-    return filtered;
+  const anoints = mods.filter((mod) => /^Allocates\s+/iu.test(mod.text));
+  const others = mods.filter((mod) => !anoints.includes(mod));
+  const next = anoints.filter((_mod, index) => index !== patch.slot);
+  if (patch.notable !== null) {
+    const text = `Allocates ${patch.notable.trim()}`;
+    next.splice(patch.slot, 0, { tag: anointTag(game), text });
   }
-  let tag = "enchant";
-  if (game === "poe1") {
-    tag = "crafted";
-  }
-  return [{ tag, text: `Allocates ${anoint.trim()}` }, ...filtered];
+  return [...next, ...others];
 }
 
 function nextCraftMods(
@@ -445,7 +452,7 @@ function resolveCraftCaps(
     raw: existing.raw,
     sockets: patch.sockets ?? existing.craft_state.sockets,
   });
-  if (patch.anoint !== undefined && patch.anoint !== null && !caps.can_anoint) {
+  if (patch.anoint?.notable !== undefined && patch.anoint.slot >= caps.anoint_slots) {
     throw new Error("this item cannot be anointed");
   }
   return caps;
@@ -458,9 +465,10 @@ function updateMockItemCraft(build: BuildView, itemId: number, patch: ItemCraftP
   const nextCaps = resolveCraftCaps(build.game, existing, patch);
   const twiceCorrupted = resolveTwiceCorrupted(prev.twice_corrupted, patch);
   const catalyst = resolveNullableField(patch.catalyst, prev.catalyst);
+  const mods = nextCraftMods(build.game, prev.mods, patch);
   const nextState: BuildItemView["craft_state"] = {
     ...nextCaps,
-    anoint: resolveNullableField(patch.anoint, prev.anoint),
+    anoints: parseAnoints(mods),
     base_lines: prev.base_lines,
     base_name: patch.base_name ?? prev.base_name,
     catalyst,
@@ -469,10 +477,12 @@ function updateMockItemCraft(build: BuildView, itemId: number, patch: ItemCraftP
       prev.catalyst_quality,
       patch.catalyst_quality,
     ),
+    cluster: prev.cluster,
     corrupted: twiceCorrupted || (patch.corrupted ?? prev.corrupted),
+    foulborn: prev.foulborn,
     influences: patch.influences ?? prev.influences,
     mirrored: patch.mirrored ?? prev.mirrored,
-    mods: nextCraftMods(build.game, prev.mods, patch),
+    mods,
     name: patch.name ?? prev.name,
     quality: patch.quality ?? prev.quality,
     rarity: (patch.rarity ?? prev.rarity).toUpperCase(),

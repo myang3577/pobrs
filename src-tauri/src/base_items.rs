@@ -1,6 +1,6 @@
 //! Tauri commands that list base items, unique items, and `PoE` 2 runes.
 
-use pob_app::{BaseItemOption, ItemRankStat, RuneOption, UniqueItemOption, UniqueRankingResult};
+use pob_app::{BaseItemOption, RareItemOption, RuneOption, UniqueItemOption};
 use pob_core::Game;
 use tauri::State;
 
@@ -22,19 +22,22 @@ impl DesktopState {
         Ok(self.lock()?.list_runes(game))
     }
 
-    /// Ranks catalog uniques for `slot` outside the session lock.
-    pub(crate) fn rank_uniques_for_slot(
+    pub(crate) fn list_rares(&self, game: Game) -> Result<Vec<RareItemOption>, String> {
+        Ok(self.lock()?.list_rares(game))
+    }
+
+    /// The best change of `stat` for each item of `texts`, outside the session lock.
+    pub(crate) fn rank_items(
         &self,
-        slot: &str,
-        stat: ItemRankStat,
-        item_type: Option<&str>,
-        query: Option<&str>,
-    ) -> Result<UniqueRankingResult, String> {
+        stat: &str,
+        texts: Vec<String>,
+        slot: Option<&str>,
+    ) -> Result<Vec<Option<f64>>, String> {
         let snapshot = self
             .lock()?
-            .unique_ranking_snapshot(slot, item_type, query)
+            .item_ranking_snapshot(stat, texts, slot)
             .map_err(|err| err.to_string())?;
-        snapshot.compute(stat).map_err(|err| err.to_string())
+        snapshot.compute().map_err(|err| err.to_string())
     }
 }
 
@@ -63,15 +66,22 @@ pub(crate) async fn list_runes(
 }
 
 #[tauri::command]
-pub(crate) async fn rank_uniques_for_slot(
-    slot: String,
-    stat: ItemRankStat,
-    item_type: Option<String>,
-    query: Option<String>,
+pub(crate) async fn list_rares(
+    game: Game,
     state: State<'_, DesktopState>,
-) -> Result<UniqueRankingResult, String> {
+) -> Result<Vec<RareItemOption>, String> {
+    run_blocking(state, move |desktop| desktop.list_rares(game)).await
+}
+
+#[tauri::command]
+pub(crate) async fn rank_items(
+    stat: String,
+    texts: Vec<String>,
+    slot: Option<String>,
+    state: State<'_, DesktopState>,
+) -> Result<Vec<Option<f64>>, String> {
     run_blocking(state, move |desktop| {
-        desktop.rank_uniques_for_slot(&slot, stat, item_type.as_deref(), query.as_deref())
+        desktop.rank_items(&stat, texts, slot.as_deref())
     })
     .await
 }

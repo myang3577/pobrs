@@ -4,14 +4,7 @@
 // Zero is the lowest count.
 /* oxlint-disable eslint/no-magic-numbers */
 
-import type {
-  BaseItemOption,
-  Game,
-  GemColor,
-  GemOption,
-  StatMap,
-  UniqueItemOption,
-} from "../types";
+import type { Game, GemColor, GemOption, StatMap } from "../types";
 import type { GemListing } from "../types/gems";
 
 type JsonObject = Readonly<Record<string, unknown>>;
@@ -202,30 +195,6 @@ function expectRecords(
   return value.map((entry: unknown) => expectRecord(entry, command, noun));
 }
 
-function parseBaseItemOptions(value: unknown, command: string): readonly BaseItemOption[] {
-  return expectRecords(value, command, "base item").map((obj) => ({
-    base_type_id: expectNullableString(obj, "base_type_id", command),
-    default_slot: expectNullableString(obj, "default_slot", command),
-    item_type: expectString(obj, "item_type", command),
-    label: expectString(obj, "label", command),
-    lines: parseStringArray(obj, "lines", command),
-    name: expectString(obj, "name", command),
-    req_level: expectNumber(obj, "req_level", command),
-    sub_type: expectNullableString(obj, "sub_type", command),
-  }));
-}
-
-function parseUniqueItemOptions(value: unknown, command: string): readonly UniqueItemOption[] {
-  return expectRecords(value, command, "unique item").map((obj) => ({
-    base_lines: parseStringArray(obj, "base_lines", command),
-    base_name: expectString(obj, "base_name", command),
-    default_slot: expectNullableString(obj, "default_slot", command),
-    item_type: expectString(obj, "item_type", command),
-    name: expectString(obj, "name", command),
-    raw: expectString(obj, "raw", command),
-  }));
-}
-
 const GEM_COLORS: readonly GemColor[] = ["dex", "int", "none", "str"];
 
 function parseGemColor(obj: JsonObject, command: string): GemColor {
@@ -283,7 +252,6 @@ export {
   expectRecords,
   expectString,
   invalidResponse,
-  parseBaseItemOptions,
   parseBooleanMap,
   parseGameValue,
   parseGemColor,
@@ -295,6 +263,5 @@ export {
   parseStatMap,
   parseStringArray,
   parseStringMap,
-  parseUniqueItemOptions,
 };
 export type { JsonObject };

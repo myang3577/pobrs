@@ -1,6 +1,8 @@
 //! Base item and unique item lists for the item creator.
 
-use pob_data_gen::game_data::{BaseItemDef, GameDataBundle, RuneDef, RuneSlotMods, UniqueItemDef};
+use pob_data_gen::game_data::{
+    BaseItemDef, GameDataBundle, RareTemplateDef, RuneDef, RuneSlotMods, UniqueItemDef,
+};
 use serde::{Deserialize, Serialize};
 
 use super::AppState;
@@ -32,20 +34,26 @@ pub struct BaseItemOption {
 }
 
 /// A unique item that a user can pick to equip.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct UniqueItemOption {
-    /// Unique name, for example `Headhunter`.
-    pub name: String,
-    /// Base item name, for example `Leather Belt`.
-    pub base_name: String,
-    /// The lines of `raw` that give the base of a variant, when the variants have different bases.
+    /// The unique item.
+    #[serde(flatten)]
+    pub item: UniqueItemDef,
+    /// The lines of the text that give the base of a variant, when the variants have different
+    /// bases.
     pub base_lines: Vec<String>,
-    /// Item class of the base, for example `Belt`.
-    pub item_type: String,
     /// Primary equipment slot of the item class. Absent for items that have no equipment slot.
     pub default_slot: Option<String>,
-    /// Item text that starts with `Rarity: UNIQUE`.
-    pub raw: String,
+}
+
+/// A template of a rare item that a user can pick to equip.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct RareItemOption {
+    /// The template.
+    #[serde(flatten)]
+    pub item: RareTemplateDef,
+    /// Primary equipment slot of the item class. Absent for items that have no equipment slot.
+    pub default_slot: Option<String>,
 }
 
 /// Modifier lines that one `PoE` 2 rune or soul core grants in one item type slot.
@@ -191,12 +199,18 @@ impl BaseItemOption {
 impl UniqueItemOption {
     fn from_def(def: &UniqueItemDef, data: &GameDataBundle) -> Self {
         Self {
-            name: def.name.clone(),
-            base_name: def.base_name.clone(),
+            item: def.clone(),
             base_lines: variant_base_lines(&def.raw, data),
-            item_type: def.item_type.clone(),
             default_slot: default_slot(&def.item_type).map(str::to_owned),
-            raw: def.raw.clone(),
+        }
+    }
+}
+
+impl RareItemOption {
+    fn from_def(def: &RareTemplateDef) -> Self {
+        Self {
+            item: def.clone(),
+            default_slot: default_slot(&def.item_type).map(str::to_owned),
         }
     }
 }
@@ -255,8 +269,20 @@ impl AppState {
             .iter()
             .map(|def| UniqueItemOption::from_def(def, &bundle.data))
             .collect();
-        options.sort_by(|a, b| (&a.name, &a.base_name).cmp(&(&b.name, &b.base_name)));
+        options.sort_by(|a, b| {
+            (&a.item.name, &a.item.base_name).cmp(&(&b.item.name, &b.item.base_name))
+        });
         options
+    }
+
+    /// Lists the templates of rare items of a game. The list is empty when no data of the game is
+    /// loaded.
+    #[must_use]
+    pub fn list_rares(&self, game: Game) -> Vec<RareItemOption> {
+        self.bundle(game).map_or_default(|bundle| {
+            let rares = bundle.data.rares.iter();
+            rares.map(RareItemOption::from_def).collect()
+        })
     }
 
     /// Lists the `PoE` 2 runes and soul cores, sorted by name. Returns an empty list for `PoE` 1
@@ -430,6 +456,7 @@ mod tests {
             json!({
                 "name": name, "base_name": base, "item_type": item_type,
                 "raw": format!("Rarity: UNIQUE\n{name}\n{base}"),
+                "league": null, "source": null, "req_level": 0, "req_str": 0, "req_dex": 0, "req_int": 0,
             })
         };
         let mut game_bundle = bundle(Game::Poe1)?;
@@ -448,7 +475,7 @@ mod tests {
         let options = state.list_uniques(Game::Poe1);
         let summary: Vec<String> = options
             .iter()
-            .map(|o| format!("{}:{:?}", o.name, o.default_slot))
+            .map(|o| format!("{}:{:?}", o.item.name, o.default_slot))
             .collect();
         assert_eq!(
             summary,
@@ -459,7 +486,10 @@ mod tests {
                 "Taste of Hate:Some(\"Ring 1\")",
             ]
         );
-        assert_eq!(options[2].raw, "Rarity: UNIQUE\nHeadhunter\nLeather Belt");
+        assert_eq!(
+            options[2].item.raw,
+            "Rarity: UNIQUE\nHeadhunter\nLeather Belt"
+        );
         Ok(())
     }
 
@@ -471,15 +501,15 @@ mod tests {
 
         let mut poe1 = bundle(Game::Poe1)?;
         poe1.data.runes = serde_json::from_value(json!([
-            {"name": "Desert Rune", "slots": [{"can_socket_in_unique_items": true, "can_socket_in_jewellery": true, "slot": "armour", "kind": "Rune", "lines": ["+12% to Fire Resistance"], "bonded": []}]}
+            {"name": "Desert Rune", "slots": [{"can_socket_in_unique_items": true, "can_socket_in_jewellery": true, "can_socket_in_chakra_slots": true, "req_level": 1, "slot": "armour", "kind": "Rune", "lines": ["+12% to Fire Resistance"], "bonded": []}]}
         ]))?;
         state.load_bundle(poe1);
         assert_eq!(state.list_runes(Game::Poe1), []);
 
         let mut poe2 = bundle(Game::Poe2)?;
         poe2.data.runes = serde_json::from_value(json!([
-            {"name": "Iron Rune", "slots": [{"can_socket_in_unique_items": true, "can_socket_in_jewellery": true, "slot": "weapon", "kind": "Rune", "lines": ["20% increased Physical Damage"], "bonded": []}]},
-            {"name": "Desert Rune", "slots": [{"can_socket_in_unique_items": true, "can_socket_in_jewellery": true, "slot": "armour", "kind": "Rune", "lines": ["+12% to Fire Resistance"], "bonded": ["+1% to Maximum Fire Resistance"]}]}
+            {"name": "Iron Rune", "slots": [{"can_socket_in_unique_items": true, "can_socket_in_jewellery": true, "can_socket_in_chakra_slots": true, "req_level": 1, "slot": "weapon", "kind": "Rune", "lines": ["20% increased Physical Damage"], "bonded": []}]},
+            {"name": "Desert Rune", "slots": [{"can_socket_in_unique_items": true, "can_socket_in_jewellery": true, "can_socket_in_chakra_slots": true, "req_level": 1, "slot": "armour", "kind": "Rune", "lines": ["+12% to Fire Resistance"], "bonded": ["+1% to Maximum Fire Resistance"]}]}
         ]))?;
         state.load_bundle(poe2);
         let runes = state.list_runes(Game::Poe2);

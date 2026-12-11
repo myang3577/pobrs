@@ -6,7 +6,8 @@ mod affixes_tests;
 #[cfg(test)]
 mod tests;
 
-use pob_app::{ItemCraftPatch, ItemDiffPreview, VariantSlot};
+use pob_app::{ComparedItem, ItemComparison, ItemCraftPatch, ItemDiffPreview, VariantSlot};
+use pob_core::item::card::ItemCard;
 use tauri::State;
 
 use crate::{BuildView, DesktopState, run_blocking};
@@ -22,6 +23,19 @@ impl DesktopState {
             .map_err(|err| err.to_string())
     }
 
+    /// Stat changes of `item` in each place that it fits, outside the session lock.
+    pub(crate) fn compare_item(
+        &self,
+        item: &ComparedItem,
+        slot: Option<&str>,
+    ) -> Result<Vec<ItemComparison>, String> {
+        let snapshot = self
+            .lock()?
+            .item_comparison_snapshot(item, slot)
+            .map_err(|err| err.to_string())?;
+        snapshot.compute().map_err(|err| err.to_string())
+    }
+
     pub(crate) fn preview_update_item_text(
         &self,
         slot: &str,
@@ -29,6 +43,12 @@ impl DesktopState {
     ) -> Result<ItemDiffPreview, String> {
         self.lock()?
             .preview_update_item_text(slot, raw_text)
+            .map_err(|err| err.to_string())
+    }
+
+    pub(crate) fn item_card(&self, raw_text: &str) -> Result<ItemCard, String> {
+        self.lock()?
+            .item_card(raw_text)
             .map_err(|err| err.to_string())
     }
 
@@ -48,6 +68,10 @@ impl DesktopState {
         self.edit(|state| state.delete_item(item_id))
     }
 
+    pub(crate) fn delete_items(&self, item_ids: &[u32]) -> Result<BuildView, String> {
+        self.edit(|state| state.delete_items(item_ids))
+    }
+
     pub(crate) fn set_item_rune(
         &self,
         item_id: u32,
@@ -55,6 +79,14 @@ impl DesktopState {
         rune_name: Option<String>,
     ) -> Result<BuildView, String> {
         self.edit(|state| state.set_item_rune(item_id, socket_index, rune_name))
+    }
+
+    pub(crate) fn set_character_rune(
+        &self,
+        slot: &str,
+        rune_name: Option<&str>,
+    ) -> Result<BuildView, String> {
+        self.edit(|state| state.set_character_rune(slot, rune_name))
     }
 
     pub(crate) fn set_item_variant(&self, item_id: u32, variant: u32) -> Result<BuildView, String> {
@@ -97,6 +129,14 @@ impl DesktopState {
 }
 
 #[tauri::command]
+pub(crate) async fn item_card(
+    raw_text: String,
+    state: State<'_, DesktopState>,
+) -> Result<ItemCard, String> {
+    run_blocking(state, move |desktop| desktop.item_card(&raw_text)).await
+}
+
+#[tauri::command]
 pub(crate) async fn preview_equip_item(
     slot: String,
     raw_text: String,
@@ -104,6 +144,18 @@ pub(crate) async fn preview_equip_item(
 ) -> Result<ItemDiffPreview, String> {
     run_blocking(state, move |desktop| {
         desktop.preview_equip_item(&slot, &raw_text)
+    })
+    .await
+}
+
+#[tauri::command]
+pub(crate) async fn compare_item(
+    item: ComparedItem,
+    slot: Option<String>,
+    state: State<'_, DesktopState>,
+) -> Result<Vec<ItemComparison>, String> {
+    run_blocking(state, move |desktop| {
+        desktop.compare_item(&item, slot.as_deref())
     })
     .await
 }
@@ -149,6 +201,14 @@ pub(crate) async fn delete_item(
 }
 
 #[tauri::command]
+pub(crate) async fn delete_items(
+    item_ids: Vec<u32>,
+    state: State<'_, DesktopState>,
+) -> Result<BuildView, String> {
+    run_blocking(state, move |desktop| desktop.delete_items(&item_ids)).await
+}
+
+#[tauri::command]
 pub(crate) async fn set_item_rune(
     item_id: u32,
     socket_index: usize,
@@ -157,6 +217,18 @@ pub(crate) async fn set_item_rune(
 ) -> Result<BuildView, String> {
     run_blocking(state, move |desktop| {
         desktop.set_item_rune(item_id, socket_index, rune_name)
+    })
+    .await
+}
+
+#[tauri::command]
+pub(crate) async fn set_character_rune(
+    slot: String,
+    rune_name: Option<String>,
+    state: State<'_, DesktopState>,
+) -> Result<BuildView, String> {
+    run_blocking(state, move |desktop| {
+        desktop.set_character_rune(&slot, rune_name.as_deref())
     })
     .await
 }

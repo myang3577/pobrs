@@ -5,7 +5,7 @@ use std::error::Error;
 use pob_core::Game;
 use pob_poe1::item::{ItemModLine, ParsedItem};
 
-use super::{TestResult, apply, assert_anoint, craft_build, raw, tag};
+use super::{TestResult, anoint, apply, assert_anoint, craft_build, raw, tag};
 use crate::{AppState, item_craft_state};
 
 #[test]
@@ -15,7 +15,7 @@ fn poe1_ingame_copied_item_keeps_implicits_header_before_separator() -> TestResu
         "Rarity: RARE\nIron Beads\nGold Amulet\nItem Level: 60\n--------\n+30 to maximum Life",
     )?;
     apply(&mut state, |p| {
-        p.anoint = Some(Some("Heavy Buffer".into()));
+        p.anoint = Some(anoint(Some("Heavy Buffer")));
         p.add_mod = Some(tag("explicit", "+15 to Strength"));
     })?;
     let updated = raw(&state)?;
@@ -34,14 +34,17 @@ fn poe1_ingame_copied_item_keeps_implicits_header_before_separator() -> TestResu
     );
     assert_anoint(&state, true)?;
     let meta = item_craft_state(Game::Poe1, updated);
-    assert_eq!(meta.anoint.as_deref(), Some("Heavy Buffer"));
+    assert_eq!(
+        meta.anoints.first().map(String::as_str),
+        Some("Heavy Buffer")
+    );
     let str_idx = meta
         .mods
         .iter()
         .position(|m| m.text == "+15 to Strength")
         .ok_or("missing strength mod")?;
     apply(&mut state, |p| {
-        p.anoint = Some(None);
+        p.anoint = Some(anoint(None));
         p.remove_mod_index = Some(str_idx);
     })?;
     let after = raw(&state)?;

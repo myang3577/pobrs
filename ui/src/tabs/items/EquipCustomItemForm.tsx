@@ -4,24 +4,29 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import type { BaseItemOption, Game, ItemView, UniqueItemOption } from "../../backend/types";
-import { useMemo, useState } from "react";
+import type {
+  BaseItemOption,
+  Game,
+  ItemView,
+  RareItemOption,
+  UniqueItemOption,
+} from "../../backend/types";
 import { BaseItemPicker } from "./base-picker/BaseItemPicker";
+import type { CharacterLimits } from "./uniques/unique-filters";
 import { ItemDiffBadges } from "./pool/ItemDiffBadges";
 import type { JSX } from "react";
 import type { PreviewEquipFn } from "./pool/use-item-diff-preview";
-import type { RankUniquesFn } from "./uniques/use-unique-ranking";
 import { SlotSelect } from "./SlotSelect";
 import { UniqueBrowser } from "./uniques/UniqueBrowser";
 import { useEquipFormState } from "./editor-tools/equip-form-state";
 import { useGameList } from "../use-game-list";
 import { useItemDiffSections } from "./pool/use-item-diff-preview";
+import { useState } from "react";
 
 interface EquipCustomItemFormProps {
   readonly buildRevision: number;
   readonly game: Game;
   readonly items?: readonly ItemView[] | undefined;
-  readonly useSecondWeaponSet?: boolean | undefined;
   readonly loaded: boolean;
   readonly listBaseItems: (game: Game) => Promise<readonly BaseItemOption[]>;
   readonly listUniques: (game: Game) => Promise<readonly UniqueItemOption[]>;
@@ -30,7 +35,8 @@ interface EquipCustomItemFormProps {
   readonly onAddToPool?: ((rawText: string) => Promise<boolean>) | undefined;
   readonly onEquipped: (slot: string) => void;
   readonly onPreviewEquip: PreviewEquipFn | undefined;
-  readonly onRankUniques?: RankUniquesFn | undefined;
+  readonly listRares: (game: Game) => Promise<readonly RareItemOption[]>;
+  readonly character: CharacterLimits;
 }
 
 function whenEditable<TValue>(canEdit: boolean, value: TValue | undefined): TValue | undefined {
@@ -62,26 +68,17 @@ function renderFormStatus(
 }
 
 interface FormView {
-  readonly baseDiffPreview: {
-    readonly buildRevision: number;
-    readonly game: Game;
-    readonly items: readonly ItemView[] | undefined;
-    readonly onPreviewEquip: PreviewEquipFn | undefined;
-    readonly useSecondWeaponSet: boolean;
-  };
   readonly bases: ReturnType<typeof useGameList<BaseItemOption>>;
   readonly creating: boolean;
   readonly form: ReturnType<typeof useEquipFormState>;
   readonly formDiffs: ReturnType<typeof useItemDiffSections>;
   readonly handleAddToPool: EquipCustomItemFormProps["onAddToPool"];
   readonly handleDirectEquip: ((slot: string, rawText: string) => Promise<boolean>) | undefined;
-  readonly handlePreviewEquip: PreviewEquipFn | undefined;
   readonly handleToggleCreating: () => void;
 }
 
 function useCustomFormView(props: EquipCustomItemFormProps): FormView {
   const { buildRevision, canEdit, game, items, listBaseItems, loaded } = props;
-  const useSecondWeaponSet = props.useSecondWeaponSet ?? false;
   const form = useEquipFormState({
     canEdit,
     game,
@@ -97,25 +94,13 @@ function useCustomFormView(props: EquipCustomItemFormProps): FormView {
     revision: buildRevision,
     slots: [form.effectiveSlot],
   });
-  const baseDiffPreview = useMemo(
-    () => ({
-      buildRevision,
-      game,
-      items,
-      onPreviewEquip: handlePreviewEquip,
-      useSecondWeaponSet,
-    }),
-    [buildRevision, game, handlePreviewEquip, items, useSecondWeaponSet],
-  );
   return {
-    baseDiffPreview,
     bases,
     creating,
     form,
     formDiffs,
     handleAddToPool: whenEditable(canEdit, props.onAddToPool),
     handleDirectEquip: whenEditable(canEdit, form.handleDirectEquip),
-    handlePreviewEquip,
     handleToggleCreating: () => {
       setCreating((prev) => !prev);
     },
@@ -127,7 +112,7 @@ function useCustomFormView(props: EquipCustomItemFormProps): FormView {
  * text anywhere on the Items tab outside a text field fills it in.
  */
 function EquipCustomItemForm(props: EquipCustomItemFormProps): JSX.Element {
-  const { buildRevision, canEdit, game, items, listUniques, loaded, onRankUniques } = props;
+  const { canEdit, character, game, listRares, listUniques, loaded } = props;
   const view = useCustomFormView(props);
 
   return (
@@ -161,25 +146,22 @@ function EquipCustomItemForm(props: EquipCustomItemFormProps): JSX.Element {
       {view.creating && (
         <BaseItemPicker
           bases={view.bases}
-          diffPreview={view.baseDiffPreview}
+          slots={view.form.slots}
           onPick={view.form.handlePick}
           onDirectEquip={view.handleDirectEquip}
           onAddToPool={view.handleAddToPool}
         />
       )}
       <UniqueBrowser
-        buildRevision={buildRevision}
         game={game}
-        items={items}
-        useSecondWeaponSet={props.useSecondWeaponSet ?? false}
+        character={character}
+        listRares={listRares}
         loaded={loaded}
         listUniques={listUniques}
         disabled={!canEdit}
-        onPreviewEquip={view.handlePreviewEquip}
         onPick={view.form.handlePick}
         onDirectEquip={view.handleDirectEquip}
         onAddToPool={view.handleAddToPool}
-        onRankUniques={whenEditable(canEdit, onRankUniques)}
       />
       <label>
         Paste item text

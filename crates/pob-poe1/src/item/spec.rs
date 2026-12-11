@@ -1,6 +1,6 @@
 //! `Name: value` property lines of an item text.
 
-use pob_core::item_variant::parse_group_selection;
+use pob_core::item::variant::parse_group_selection;
 
 use super::parse::{Parser, Stage};
 use super::text::{spec_to_number, spec_to_u32};

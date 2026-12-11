@@ -5,13 +5,15 @@ use pob_poe2::calc::compatible_runes;
 use pob_poe2::item::parse_item;
 use serde_json::{Value, json};
 
-use super::charms_and_runes::{energy_shield_armour, plain_base, rune_data};
+use super::charms_and_runes::{
+    energy_shield_armour, eval_character_runes, fire, plain_base, rune_data,
+};
 
 fn rune(name: &str, slot: &str, kind: &str, unique: bool, jewellery: bool) -> Value {
     json!({
         "name": name,
         "slots": [{ "bonded": [], "slot": slot, "kind": kind, "lines": [],
-                    "can_socket_in_unique_items": unique, "can_socket_in_jewellery": jewellery }]
+                    "can_socket_in_unique_items": unique, "can_socket_in_jewellery": jewellery, "can_socket_in_chakra_slots": true, "req_level": 1 }]
     })
 }
 
@@ -160,6 +162,52 @@ fn disabled_restriction_and_type_lines_are_ignored() -> Result<(), String> {
     ] {
         let text = format!("Rarity: Rare\nDoom Shell\nSilk Robe\nSockets: S\n{{disabled}}{line}");
         assert_eq!(offered(&data, &text), plain, "{line}");
+    }
+    Ok(())
+}
+
+#[test]
+fn runes_on_the_character_need_the_modifier_and_a_slot_of_their_type() -> Result<(), String> {
+    let slot_mods = |slot: &str, line: &str, chakra: bool| {
+        json!({ "bonded": ["+100% to Fire Resistance"], "slot": slot, "kind": "Rune",
+            "lines": [line], "can_socket_in_unique_items": true, "can_socket_in_jewellery": true,
+            "can_socket_in_chakra_slots": chakra, "req_level": 1 })
+    };
+    let fire_line = "+10% to Fire Resistance";
+    let runes = [
+        json!({ "name": "Armour Rune", "slots": [slot_mods("weapon", "+50% to Fire Resistance", true),
+            slot_mods("armour", fire_line, true)] }),
+        json!({ "name": "Boots Rune", "slots": [slot_mods("boots", fire_line, true)] }),
+        json!({ "name": "Item Rune", "slots": [slot_mods("armour", fire_line, false)] }),
+    ];
+    let resist = |slots: &[(&str, &str)], custom: &str| {
+        let slots = slots
+            .iter()
+            .map(|(slot, rune)| format!("<RuneSlot slotName=\"{slot}\" runeName=\"{rune}\"/>"))
+            .collect::<Vec<_>>()
+            .concat();
+        eval_character_runes("Rarity: NORMAL\nWithered Wand", &runes, &slots, custom)
+            .and_then(|out| fire(&out))
+    };
+    let tattoo = "Can tattoo Runes onto your body, gaining";
+    let empty = resist(&[], tattoo)?;
+    let armour = [
+        ("Helmet Rune #1", "Armour Rune"),
+        ("Body Armour Rune #2", "Armour Rune"),
+    ];
+    assert_eq!(resist(&armour, "")?, empty);
+    assert_eq!(resist(&armour, tattoo)?, empty + 20.0);
+    assert_eq!(
+        resist(&[("Boots Rune #1", "Boots Rune")], tattoo)?,
+        empty + 10.0
+    );
+    for (slot, rune) in [
+        ("Gloves Rune #1", "Boots Rune"),
+        ("Gloves Rune #1", "Item Rune"),
+        ("Gloves Rune #1", "None"),
+        ("Boots Rune #2", "Boots Rune"),
+    ] {
+        assert_eq!(resist(&[(slot, rune)], tattoo)?, empty, "{slot} {rune}");
     }
     Ok(())
 }

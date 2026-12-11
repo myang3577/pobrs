@@ -2,7 +2,7 @@
 
 use super::reader::Reader;
 use super::unmodelled::{Unmodelled, part_key};
-use super::{BuildXmlError, ItemSet, ModRange, RawItem, SlotAssignment};
+use super::{BuildXmlError, CharacterRune, ItemSet, ModRange, RawItem, SlotAssignment};
 
 /// Items section values: active item set ID, items, and item sets.
 pub(super) type ItemsSection = (u32, Vec<RawItem>, Vec<ItemSet>);
@@ -28,6 +28,7 @@ pub(super) fn read_items(items: &mut Reader<'_, '_>) -> Result<ItemsSection, Bui
                 title: set.text("title"),
                 use_second_weapon_set: set.flag("useSecondWeaponSet", false),
                 slots: read_slots(&mut set)?,
+                character_runes: read_character_runes(&mut set)?,
                 unmodelled: set.unmodelled()?,
             })
         })
@@ -40,6 +41,7 @@ pub(super) fn read_items(items: &mut Reader<'_, '_>) -> Result<ItemsSection, Bui
                 title: None,
                 use_second_weapon_set,
                 slots,
+                character_runes: Vec::new(),
                 unmodelled: Unmodelled::default(),
             });
         }
@@ -56,6 +58,20 @@ fn read_slots(parent: &mut Reader<'_, '_>) -> Result<Vec<SlotAssignment>, BuildX
                 name: slot.required("name")?,
                 item_id: slot.parse_or("itemId", 0)?,
                 active: slot.flag("active", false),
+                unmodelled: slot.unmodelled()?,
+            })
+        })
+        .collect()
+}
+
+fn read_character_runes(parent: &mut Reader<'_, '_>) -> Result<Vec<CharacterRune>, BuildXmlError> {
+    parent
+        .children("RuneSlot")
+        .into_iter()
+        .map(|mut slot| {
+            Ok(CharacterRune {
+                slot: slot.required("slotName")?,
+                rune: slot.required("runeName")?,
                 unmodelled: slot.unmodelled()?,
             })
         })

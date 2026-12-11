@@ -1,7 +1,7 @@
 //! Variant and mod roll metadata in the parser's saved item order.
 
 use pob_core::build_xml::{ModRange, RawItem};
-use pob_core::item_variant::{VariantOption, VariantSelection};
+use pob_core::item::variant::{VariantOption, VariantSelection};
 use serde::{Deserialize, Serialize};
 
 use super::bases::ItemBases;
@@ -126,16 +126,25 @@ impl ParsedItem {
     }
 }
 
+/// Position and section of a saved modifier line.
+pub struct CraftModSource {
+    /// Zero-based index in the raw item text.
+    pub line: usize,
+    /// Whether the implicit header counts the modifier.
+    pub implicit: bool,
+    /// One-based legacy roll ID.
+    pub roll_id: u32,
+    /// Whether the modifier is explicit and enabled for the selected variant.
+    pub active_explicit: bool,
+}
+
 impl ParsedItem {
     /// The names of the supported catalysts in saved ID order.
     pub const CATALYST_NAMES: &'static [&'static str] = &CATALYST_LIST;
 
     /// Parses the item and locates saved modifier lines for text editing.
-    ///
-    /// Each source contains the zero-based text line, whether it is counted by the
-    /// implicit header, and its one-based legacy roll ID.
     #[must_use]
-    pub fn craft_sources(raw: &RawItem, options: &ItemBases) -> (Self, Vec<(usize, bool, u32)>) {
+    pub fn craft_sources(raw: &RawItem, options: &ItemBases) -> (Self, Vec<CraftModSource>) {
         let mut parser = Parser::from_raw_item(raw, options);
         parser.mod_sources = Some(Vec::new());
         parser.run();
@@ -161,6 +170,8 @@ impl ParsedItem {
             )
         });
         let first_id = u32::try_from(parser.item.buff_mods.len()).unwrap_or(0) + 1;
+        let item = parser.finish();
+        let mut explicit = item.explicit_mods.iter();
         let sources = sources
             .into_iter()
             .zip(first_id..)
@@ -169,9 +180,18 @@ impl ParsedItem {
                     source.target,
                     Target::Enchant | Target::Implicit | Target::Scourge
                 );
-                Some((*indexed.get(source.line)?, implicit, id))
+                let active_explicit = source.target == Target::Explicit
+                    && explicit.next().is_some_and(|line| {
+                        !line.tags.disabled && item.mod_line_active(&line.tags)
+                    });
+                Some(CraftModSource {
+                    line: *indexed.get(source.line)?,
+                    implicit,
+                    roll_id: id,
+                    active_explicit,
+                })
             })
             .collect();
-        (parser.finish(), sources)
+        (item, sources)
     }
 }

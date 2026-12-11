@@ -10,7 +10,7 @@ interface DollCell {
   readonly row: number;
 }
 
-const POE1_DOLL_CELLS: readonly DollCell[] = [
+const DOLL_CELLS: readonly DollCell[] = [
   { column: 1, row: 1, slot: "Weapon 1" },
   { column: 2, row: 1, slot: "Helmet" },
   { column: 3, row: 1, slot: "Amulet" },
@@ -18,14 +18,10 @@ const POE1_DOLL_CELLS: readonly DollCell[] = [
   { column: 1, row: 2, slot: "Ring 1" },
   { column: 2, row: 2, slot: "Body Armour" },
   { column: 3, row: 2, slot: "Ring 2" },
+  { column: 4, row: 2, slot: "Ring 3" },
   { column: 1, row: 3, slot: "Gloves" },
   { column: 2, row: 3, slot: "Belt" },
   { column: 3, row: 3, slot: "Boots" },
-];
-
-const POE2_DOLL_CELLS: readonly DollCell[] = [
-  ...POE1_DOLL_CELLS,
-  { column: 4, row: 2, slot: "Ring 3" },
 ];
 
 const POE1_CONSUMABLE_SLOTS: readonly string[] = [
@@ -46,14 +42,6 @@ const POE2_CONSUMABLE_SLOTS: readonly string[] = [
 
 const PRIMARY_WEAPON_SLOTS: readonly string[] = ["Weapon 1", "Weapon 2"];
 const SWAP_WEAPON_SLOTS: readonly string[] = ["Weapon 1 Swap", "Weapon 2 Swap"];
-
-/** Main equipment grid cells for the game. PoE 2 adds Ring 3. */
-function dollCellsForGame(game: Game): readonly DollCell[] {
-  if (game === "poe2") {
-    return POE2_DOLL_CELLS;
-  }
-  return POE1_DOLL_CELLS;
-}
 
 /** Fixed consumable strip slots for the game: 5 flasks in PoE 1, 2 flasks + 3 charms in PoE 2. */
 function consumableSlotsForGame(game: Game): readonly string[] {
@@ -92,7 +80,7 @@ function consumableGroupLabel(game: Game): string {
  */
 function isPlacedSlot(game: Game, slot: string): boolean {
   return (
-    dollCellsForGame(game).some((cell) => cell.slot === slot) ||
+    DOLL_CELLS.some((cell) => cell.slot === slot) ||
     SWAP_WEAPON_SLOTS.includes(slot) ||
     consumableSlotsForGame(game).includes(slot)
   );
@@ -102,7 +90,7 @@ export {
   cellSlot,
   consumableGroupLabel,
   consumableSlotsForGame,
-  dollCellsForGame,
+  DOLL_CELLS,
   isPlacedSlot,
   standbyWeaponSlots,
 };

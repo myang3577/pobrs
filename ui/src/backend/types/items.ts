@@ -15,6 +15,15 @@ interface BaseItemOption {
   readonly lines: readonly string[];
 }
 
+/** A template of a rare item. `raw` is the item text, ready to equip. */
+interface RareItemOption {
+  readonly name: string;
+  readonly base_name: string;
+  readonly item_type: string;
+  readonly default_slot: string | null;
+  readonly raw: string;
+}
+
 /** A unique item that the unique browser offers. `raw` is the item text, ready to equip. */
 interface UniqueItemOption {
   readonly name: string;
@@ -24,6 +33,14 @@ interface UniqueItemOption {
   readonly item_type: string;
   readonly default_slot: string | null;
   readonly raw: string;
+  /** Leagues that have the item, separated by commas. `null` when every league has it. */
+  readonly league: string | null;
+  /** Where the item comes from. */
+  readonly source: string | null;
+  readonly req_level: number;
+  readonly req_str: number;
+  readonly req_dex: number;
+  readonly req_int: number;
 }
 
 /** Modifier lines that one `PoE` 2 rune or soul core grants in one item type slot. */
@@ -38,6 +55,19 @@ interface RuneSlotOption {
 interface RuneOption {
   readonly name: string;
   readonly slots: readonly RuneSlotOption[];
+}
+
+/** A rune that fits a rune slot of the character. */
+interface CharacterRuneOption {
+  readonly name: string;
+  readonly lines: readonly string[];
+}
+
+/** A rune slot of a `PoE` 2 character. */
+interface CharacterRuneSlot {
+  readonly slot: string;
+  readonly rune: string | null;
+  readonly options: readonly CharacterRuneOption[];
 }
 
 /** A named item variant option with its 1-based saved selection ID. */
@@ -87,6 +117,24 @@ interface TaggedModLine {
   readonly text: string;
 }
 
+/** A modifier of a unique item that has a Foulborn form. */
+interface FoulbornMod {
+  readonly original: string;
+  readonly mutated: string;
+  /** Whether the item has the Foulborn modifier. */
+  readonly active: boolean;
+}
+
+/** The enchantments of a cluster jewel. */
+interface ItemClusterState {
+  readonly passive_count: number;
+  readonly min_passives: number;
+  readonly max_passives: number;
+  /** Enchantment skill, if the item has one of `skills`. */
+  readonly skill_id: string | null;
+  readonly skills: readonly { readonly id: string; readonly name: string }[];
+}
+
 /** Current item properties and modifiers for the structured crafting editor. */
 interface ItemCraftState {
   readonly rarity: string;
@@ -98,13 +146,18 @@ interface ItemCraftState {
   readonly corrupted: boolean;
   readonly twice_corrupted: boolean;
   readonly mirrored: boolean;
-  readonly anoint: string | null;
+  /** Notables that the anoints allocate. */
+  readonly anoints: readonly string[];
   readonly catalyst: string | null;
   readonly catalyst_quality: number | null;
   readonly influences: readonly string[];
   readonly synthesised: boolean;
   readonly sockets: string;
-  readonly can_anoint: boolean;
+  /** Number of anoints that the item can have. */
+  readonly anoint_slots: number;
+  readonly foulborn: readonly FoulbornMod[];
+  /** Enchantments of a cluster jewel that can be crafted. */
+  readonly cluster: ItemClusterState | null;
   readonly can_catalyst: boolean;
   readonly can_influence: boolean;
   readonly can_socket: boolean;
@@ -121,7 +174,9 @@ interface ItemCraftPatch {
   readonly corrupted?: boolean;
   readonly twice_corrupted?: boolean;
   readonly mirrored?: boolean;
-  readonly anoint?: string | null;
+  readonly anoint?: { readonly slot: number; readonly notable: string | null };
+  readonly foulborn?: { readonly index: number; readonly active: boolean };
+  readonly cluster?: { readonly skill_id: string; readonly passive_count: number };
   readonly catalyst?: string | null;
   readonly catalyst_quality?: number;
   readonly influences?: readonly string[];
@@ -139,6 +194,34 @@ interface ItemView {
   readonly slot: string;
   readonly title: string;
   readonly craft_state: ItemCraftState;
+}
+
+/** A computed weapon or armour value of an item. */
+interface ItemCardProperty {
+  readonly label: string;
+  readonly value: string;
+  /** Whether the modifiers or the quality of the item change the value of its base. */
+  readonly modified: boolean;
+}
+
+/** A modifier line of an item. */
+interface ItemCardLine {
+  readonly section: "enchant" | "explicit" | "implicit";
+  readonly kind: "crafted" | "enchant" | "explicit" | "fractured" | "implicit" | "rune";
+  /** Text with the rolled values. */
+  readonly text: string;
+  /** Text with the ranges of the values. */
+  readonly range_text: string;
+  /** Whether the calculation reads the whole line. */
+  readonly supported: boolean;
+  readonly disabled: boolean;
+}
+
+/** Content of an item card that the backend computes. */
+interface ItemCardContent {
+  readonly properties: readonly ItemCardProperty[];
+  readonly requirements: readonly string[];
+  readonly lines: readonly ItemCardLine[];
 }
 
 /** Any item in the build, equipped in an active slot or stored in the unequipped pool. */
@@ -180,59 +263,29 @@ interface JewelItemView {
 /** Variant selector targeted by `set_item_variant_slot`. */
 type VariantSlot = "base" | "primary" | "version" | { readonly alt: number };
 
-/** Stat compared when ranking catalog uniques for a slot. */
-type ItemRankStat = "combined_dps" | "ehp" | "es" | "full_dps" | "life";
-
-/** Stat change from equipping one catalog unique into a slot. */
-interface UniqueRankEntry {
-  readonly name: string;
-  readonly base_name: string;
-  /** The lines that give the base of a variant, when the variants have different bases. */
-  readonly base_lines: readonly string[];
-  readonly item_type: string;
-  readonly raw: string;
-  readonly delta: number;
-  readonly relative_delta: number;
-}
-
-/** Unique item ranking for one equipment slot and stat. */
-interface UniqueRankingResult {
-  readonly slot: string;
-  readonly stat: ItemRankStat;
-  readonly baseline_value: number;
-  readonly total_candidates: number;
-  readonly truncated: boolean;
-  readonly entries: readonly UniqueRankEntry[];
-}
-
-/** Parameters for `rankUniquesForSlot`. */
-interface RankUniquesInput {
-  readonly slot: string;
-  readonly stat: ItemRankStat;
-  readonly itemType?: string | null;
-  readonly query?: string | null;
-}
-
 export type {
+  FoulbornMod,
+  ItemClusterState,
+  RareItemOption,
+  ItemCardContent,
+  ItemCardLine,
+  CharacterRuneOption,
+  CharacterRuneSlot,
   AltVariantControl,
   BaseItemOption,
   BuildItemView,
   ItemControlsMeta,
   ItemCraftPatch,
   ItemCraftState,
-  ItemRankStat,
   ItemRollableMod,
   ItemView,
   JewelItemView,
   ModLineTag,
-  RankUniquesInput,
   RuneOption,
   RuneSlotOption,
   TaggedModLine,
   TreeJewelSocketView,
   UniqueItemOption,
-  UniqueRankEntry,
-  UniqueRankingResult,
   VariantOption,
   VariantSlot,
 };

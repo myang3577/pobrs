@@ -58,6 +58,9 @@ const MINION_DAMAGE_STATS: [&str; 8] = [
 /// Calculated `mainOutput` stats of one build, for either game.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct UnifiedCalcOutput {
+    /// Whether the calculation used weapon set II for the main skill.
+    #[serde(default)]
+    pub use_second_weapon_set: bool,
     /// Game the build belongs to.
     pub game: Game,
     /// Numeric stats, for example `Life`.
@@ -96,6 +99,7 @@ impl UnifiedCalcOutput {
     #[must_use]
     pub fn empty(game: Game) -> Self {
         Self {
+            use_second_weapon_set: false,
             game,
             stats: BTreeMap::new(),
             flags: BTreeMap::new(),
@@ -303,7 +307,14 @@ fn evaluate_request(
             };
             let result = pob_poe1::calc::calculate_request(doc, &game, request)
                 .map_err(|err| AppError::Calc(err.to_string()))?;
-            (poe1_output(result.output, result.config_usage), result.mods)
+            (
+                poe1_output(
+                    result.output,
+                    result.config_usage,
+                    pob_poe1::calc::use_second_weapon_set(doc),
+                ),
+                result.mods,
+            )
         }
         GameConstants::Poe2(constants) => {
             let game = pob_poe2::calc::Poe2GameData {
@@ -326,9 +337,11 @@ fn evaluate_request(
 fn poe1_output(
     out: pob_poe1::calc::Poe1CalcOutput,
     config_usage: Option<ConfigUsage>,
+    use_second_weapon_set: bool,
 ) -> UnifiedCalcOutput {
     UnifiedCalcOutput {
         game: Game::Poe1,
+        use_second_weapon_set,
         stats: out.stats,
         flags: out.flags,
         strings: out.text,
@@ -346,6 +359,7 @@ fn poe1_output(
 fn poe2_output(result: pob_poe2::calc::CalcResult) -> UnifiedCalcOutput {
     UnifiedCalcOutput {
         game: Game::Poe2,
+        use_second_weapon_set: result.use_second_weapon_set,
         stats: result.output.numbers,
         flags: result.output.flags,
         strings: result.output.strings,

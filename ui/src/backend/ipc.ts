@@ -17,7 +17,6 @@ import type {
   IpcClient,
   LoadoutSelection,
   RankGemsInput,
-  RankUniquesInput,
   SetBuildHeaderInput,
   SetCharacterChoicesInput,
   SetKind,
@@ -25,7 +24,6 @@ import type {
   UpdateSkillGroupInput,
 } from "./types";
 import {
-  createItemCommands,
   createPassiveCommands,
   createSkillCommands,
   createTreeChoiceCommands,
@@ -43,16 +41,18 @@ import {
 } from "./validate/build-view";
 import {
   parseBaseItemOptions,
-  parseGemOptions,
+  parseRanking,
+  parseRareItems,
+  parseRuneOptions,
   parseUniqueItemOptions,
-} from "./validate/primitives";
+} from "./validate/item-craft/item-lists";
 import type { Invoke } from "./ipc-commands";
 import { createBuildFileCommands } from "./build-files/commands";
+import { createItemCommands } from "./ipc-item-commands";
 import { createMockClient } from "./mock-backend";
 import { parseGameAssetManifest } from "./validate/assets";
+import { parseGemOptions } from "./validate/primitives";
 import { parseGemRankingResult } from "./validate/gems";
-import { parseRuneOptions } from "./validate/items";
-import { parseUniqueRankingResult } from "./validate/item-craft";
 
 interface TauriGlobal {
   readonly __TAURI_INTERNALS__?: { readonly invoke: Invoke };
@@ -79,10 +79,11 @@ type EditCommands = Omit<
   | "listConfigOptions"
   | "listGems"
   | "listRunes"
+  | "listRares"
   | "listUniques"
   | "loadGameData"
   | "rankGems"
-  | "rankUniquesForSlot"
+  | "rankItems"
   | "switchGame"
 >;
 
@@ -180,6 +181,8 @@ function createTauriClient(invoke: Invoke): IpcClient {
       parseConfigSections(await invoke("list_config_options", { game }), "list_config_options"),
     listGems: async (game: Game) =>
       parseGemOptions(await invoke("list_gems", { game }), "list_gems"),
+    listRares: async (game: Game) =>
+      parseRareItems(await invoke("list_rares", { game }), "list_rares"),
     listRunes: async (game: Game) =>
       parseRuneOptions(await invoke("list_runes", { game }), "list_runes"),
     listUniques: async (game: Game) =>
@@ -191,11 +194,8 @@ function createTauriClient(invoke: Invoke): IpcClient {
         await invoke("rank_gems", { groupIndex, level, quality, stat }),
         "rank_gems",
       ),
-    rankUniquesForSlot: async ({ itemType, query, slot, stat }: RankUniquesInput) =>
-      parseUniqueRankingResult(
-        await invoke("rank_uniques_for_slot", { itemType, query, slot, stat }),
-        "rank_uniques_for_slot",
-      ),
+    rankItems: async (stat: string, texts: readonly string[], slot: string | null) =>
+      parseRanking(await invoke("rank_items", { slot, stat, texts }), "rank_items"),
     switchGame: async (game: Game) =>
       parseAppStatus(await invoke("switch_game", { game }), "switch_game"),
     ...createBuildFileCommands(invoke),

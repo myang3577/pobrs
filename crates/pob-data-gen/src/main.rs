@@ -12,8 +12,11 @@ use pob_data_gen::assets::export::{replace_file_atomic, summarize_manifest};
 use pob_data_gen::assets::{ExportAssetsConfig, GameAssetManifest, export_assets};
 use pob_data_gen::constants::{GameConstants, SkillStatMapping};
 use pob_data_gen::display::DisplayData;
-use pob_data_gen::game_data::{GameDataBundle, UniqueItemDef, parse_mod_runes};
+use pob_data_gen::game_data::{
+    FoulbornModDef, GameDataBundle, RareTemplateDef, UniqueItemDef, parse_mod_runes,
+};
 use pob_data_gen::tree::{NodeKind, PassiveTreeData};
+use serde::Deserialize;
 use serde_json::json;
 
 fn write_json(summary: &serde_json::Value, out: &mut impl Write) -> Result<(), String> {
@@ -222,18 +225,33 @@ fn check_unique_texts(uniques: &[UniqueItemDef]) -> Result<(), String> {
     Ok(())
 }
 
-/// Replaces the `uniques` table of a game data file with the uniques of `export_uniques.lua`.
+/// The output of `export_uniques.lua`.
+#[derive(Deserialize)]
+struct ItemTemplates {
+    uniques: Vec<UniqueItemDef>,
+    rares: Vec<RareTemplateDef>,
+    foulborn: Vec<FoulbornModDef>,
+}
+
+/// Replaces the `uniques`, `rares`, and `foulborn` tables of a game data file with those of
+/// `export_uniques.lua`.
 /// This completes the file, so it then validates the whole file.
 fn merge_uniques(data_path: &Path, uniques_path: &Path) -> Result<usize, String> {
     let bytes = fs::read(uniques_path)
         .map_err(|err| format!("failed to read {}: {err}", uniques_path.display()))?;
-    let uniques: Vec<UniqueItemDef> = serde_json::from_slice(&bytes)
+    let ItemTemplates {
+        uniques,
+        rares,
+        foulborn,
+    } = serde_json::from_slice(&bytes)
         .map_err(|err| format!("invalid uniques in {}: {err}", uniques_path.display()))?;
     if uniques.is_empty() {
         return Err(format!("no unique in {}", uniques_path.display()));
     }
     check_unique_texts(&uniques)?;
     replace_table(data_path, "uniques", &uniques)?;
+    replace_table(data_path, "rares", &rares)?;
+    replace_table(data_path, "foulborn", &foulborn)?;
     GameDataBundle::from_path(data_path)?;
     Ok(uniques.len())
 }
@@ -357,6 +375,12 @@ mod tests {
             base_name: "Crimson Jewel".to_owned(),
             item_type: "Jewel".to_owned(),
             raw: raw.to_owned(),
+            league: None,
+            source: None,
+            req_level: 0,
+            req_str: 0,
+            req_dex: 0,
+            req_int: 0,
         };
         let good = unique("Rarity: UNIQUE\nThat Which Was Taken\nCrimson Jewel\nLimited to: 1");
         let wrong_title =

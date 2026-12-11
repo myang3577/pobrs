@@ -9,18 +9,21 @@ import type { BuildItemView } from "../../../../backend/types";
 import { PoolRowActions } from "./PoolRowActions";
 import type { PoolRowActionsProps } from "./PoolRowActions";
 import { PreviewButton } from "../../card/PreviewButton";
+import type { SetNames } from "./set-names";
+import { namesOf } from "./set-names";
 
 const EMPTY_LENGTH = 0;
 
 interface PoolItemRowProps extends PoolRowActionsProps {
   readonly socketedIds: ReadonlySet<number>;
+  readonly sets: SetNames;
   /** Slot that Ctrl/Cmd+click on the item equips it into. `undefined` disables quick-equip. */
   readonly quickEquipSlot?: string | undefined;
   readonly onHover?: ((item: BuildItemView) => void) | undefined;
   readonly onHoverEnd?: (() => void) | undefined;
 }
 
-function statusLabelOf(item: BuildItemView, socketedIds: ReadonlySet<number>): string {
+function statusLabelOf({ item, sets, socketedIds }: PoolItemRowProps): string {
   if (item.equipped_slot !== null) {
     return `Equipped: ${item.equipped_slot}`;
   }
@@ -29,17 +32,17 @@ function statusLabelOf(item: BuildItemView, socketedIds: ReadonlySet<number>): s
   }
   const usedInSpecs = item.used_in_specs ?? [];
   if (usedInSpecs.length > EMPTY_LENGTH) {
-    return `In Spec ${usedInSpecs.join(", ")}`;
+    return `In Spec ${namesOf(sets.tree_specs, usedInSpecs)}`;
   }
   if (item.used_in_sets.length > EMPTY_LENGTH) {
-    return `In Set ${item.used_in_sets.join(", ")}`;
+    return `In Set ${namesOf(sets.item_sets, item.used_in_sets)}`;
   }
   return "Unequipped";
 }
 
-function setsBadgeOf(item: BuildItemView): string | undefined {
+function setsBadgeOf({ item, sets }: PoolItemRowProps): string | undefined {
   if (item.equipped_slot !== null && item.used_in_sets.length > EMPTY_LENGTH) {
-    return `Sets: ${item.used_in_sets.join(", ")}`;
+    return `Sets: ${namesOf(sets.item_sets, item.used_in_sets)}`;
   }
   return undefined;
 }
@@ -68,11 +71,10 @@ function quickEquipHint(slot: string | undefined): string | undefined {
  * preview, and delete actions.
  */
 function PoolItemRow(props: PoolItemRowProps): JSX.Element {
-  const { item, slots, abyssalSlots, canEdit, confirming, socketedIds, onHover, onHoverEnd } =
-    props;
+  const { item, slots, canEdit, confirming, onHover, onHoverEnd } = props;
   const { onEdit, onEquipToSlot, onDuplicate, onRequestDelete, onShare } = props;
   const { onConfirmDelete, onCancelDelete } = props;
-  const setsBadge = setsBadgeOf(item);
+  const setsBadge = setsBadgeOf(props);
   const quickSlot = enabledQuickEquipSlot(props);
   return (
     <li className="item-pool-row">
@@ -101,14 +103,13 @@ function PoolItemRow(props: PoolItemRowProps): JSX.Element {
           }}
           onPreviewEnd={onHoverEnd}
         />
-        <span className="item-pool-badge">{statusLabelOf(item, socketedIds)}</span>
+        <span className="item-pool-badge">{statusLabelOf(props)}</span>
         {setsBadge !== undefined && <span className="item-pool-badge">{setsBadge}</span>}
         {item.is_jewel && <span className="item-pool-badge">Jewel</span>}
       </div>
       <PoolRowActions
         item={item}
         slots={slots}
-        abyssalSlots={abyssalSlots}
         canEdit={canEdit}
         confirming={confirming}
         onEdit={onEdit}

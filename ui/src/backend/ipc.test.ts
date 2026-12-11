@@ -72,8 +72,14 @@ const VALID_UNIQUES = [
     base_name: "Leather Belt",
     default_slot: "Belt",
     item_type: "Belt",
+    league: null,
     name: "Headhunter",
     raw: "Rarity: UNIQUE\nHeadhunter\nLeather Belt",
+    req_dex: 0,
+    req_int: 0,
+    req_level: 40,
+    req_str: 0,
+    source: null,
   },
 ];
 const VALID_GEMS = [

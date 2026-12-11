@@ -4,6 +4,7 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
+import type { ItemDisplay, ResolvedBase } from "./computed/use-item-display";
 import {
   hasAllHeaderSlices,
   resolveItemFlankingBadges,
@@ -15,10 +16,9 @@ import type { ItemSlotDiff } from "./slot-diff";
 import type { JSX } from "react";
 import { ModBlock } from "./ModBlock";
 import { RaritySeparator } from "../../../assets/ui-art/RaritySeparator";
-import type { ResolvedBase } from "./item-display";
 import { ThreeSliceHeader } from "../../../assets/ui-art/ThreeSliceHeader";
-import { parseItemDisplay } from "./item-display";
 import { useAssetManifest } from "../../../assets/ui-art/resolvers/asset-context-state";
+import { useItemDisplay } from "./computed/use-item-display";
 import { useMemo } from "react";
 import { withKeys } from "../../with-keys";
 
@@ -27,13 +27,15 @@ interface ItemCardProps {
   readonly raw: string;
   /** Resolved base of the item, when the backend knows the item. */
   readonly base?: ResolvedBase | undefined;
+  /** ID of the item of the build that has this text. */
+  readonly itemId?: number | undefined;
+  /** Whether the modifiers show the ranges of their values in place of the rolled values. */
+  readonly ranges?: boolean | undefined;
   /** Accessible name of the card. */
   readonly label?: string;
   /** Optional stat diff sections shown when previewing an equip or edit. */
   readonly diffs?: readonly ItemSlotDiff[] | undefined;
 }
-
-type ParsedItem = ReturnType<typeof parseItemDisplay>;
 
 function cardClassName(rarity: string, isFoil: boolean, hasArt: boolean): string {
   const parts = ["item-card", `item-card-${rarity.toLowerCase()}`];
@@ -46,7 +48,14 @@ function cardClassName(rarity: string, isFoil: boolean, hasArt: boolean): string
   return parts.join(" ");
 }
 
-function renderStatsSection(item: ParsedItem, separatorKey: string): JSX.Element | undefined {
+function propertyClassName(modified: boolean): string {
+  if (modified) {
+    return "item-card-value";
+  }
+  return "item-card-base-value";
+}
+
+function renderStatsSection(item: ItemDisplay, separatorKey: string): JSX.Element | undefined {
   const hasStats =
     item.catalyst !== undefined || item.properties.length > 0 || item.requirements.length > 0;
   if (!hasStats) {
@@ -65,7 +74,7 @@ function renderStatsSection(item: ParsedItem, separatorKey: string): JSX.Element
         {withKeys(item.properties, (property) => property.label).map(({ item: property, key }) => (
           <li key={key} className="item-card-property">
             <span className="muted">{property.label}: </span>
-            <span className="item-card-value">{property.value}</span>
+            <span className={propertyClassName(property.modified)}>{property.value}</span>
           </li>
         ))}
         {item.requirements.length > 0 && (
@@ -122,9 +131,16 @@ function renderFlagsSection(
 }
 
 /** A PoB style item card: rarity colored header, influences, catalyst, stats, runes, and mods. */
-function ItemCard({ raw, base, label = "Item card", diffs }: ItemCardProps): JSX.Element {
+function ItemCard({
+  raw,
+  base,
+  itemId,
+  ranges = false,
+  label = "Item card",
+  diffs,
+}: ItemCardProps): JSX.Element {
   const assets = useAssetManifest();
-  const item = useMemo(() => parseItemDisplay(raw, base), [raw, base]);
+  const item = useItemDisplay({ base, itemId, ranges, raw });
   const art = useMemo(
     () => resolveItemHeaderArt(assets.manifest, { isRunic: item.isRunic, rarity: item.artRarity }),
     [assets.manifest, item.artRarity, item.isRunic],

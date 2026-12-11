@@ -23,16 +23,18 @@ const RING_RAW = "Rarity: RARE\nDoom Bite\nSteel Ring\n+10 to Strength";
 const RING: ItemView = {
   active: true,
   craft_state: {
-    anoint: null,
+    anoint_slots: 0,
+    anoints: [],
     base_lines: [],
     base_name: "Steel Ring",
-    can_anoint: false,
     can_catalyst: true,
     can_influence: true,
     can_socket: false,
     catalyst: null,
     catalyst_quality: null,
+    cluster: null,
     corrupted: false,
+    foulborn: [],
     influences: [],
     mirrored: false,
     mods: [],
@@ -54,7 +56,7 @@ type ListFn = (game: Game) => Promise<readonly string[]>;
 type Pick = (rawText: string, slot: string | null) => void;
 
 function picker(bases: GameList<never>): void {
-  render(createElement(BaseItemPicker, { bases, onPick: vi.fn<Pick>() }));
+  render(createElement(BaseItemPicker, { bases, onPick: vi.fn<Pick>(), slots: [] }));
 }
 
 function editText(): HTMLTextAreaElement {

@@ -11,11 +11,11 @@ import {
   parseMockItemControls,
   parseMockItemCraftState,
 } from "../../../backend/mock-build/item-controls";
-import { ItemPool } from "./ItemPool";
 import { compatibleSlotsForItem } from "../../../header/item-slots";
 import { createDeferred } from "../../../testing/test-support";
+import { equipmentSlots } from "../doll/slots/equipment-slots";
+import { poolElement } from "./pool-fixture";
 import { poolPreviewSlots } from "./pool-slot";
-import { slotsForGame } from "../../../header/game-metadata";
 
 interface PoolItemSpec {
   readonly game: Game;
@@ -67,23 +67,28 @@ function renderPool(
   onDuplicate = vi.fn<(itemId: number) => Promise<boolean>>().mockResolvedValue(true),
 ): ReturnType<typeof render> {
   return render(
-    <ItemPool
-      game="poe1"
-      allItems={SAMPLE_POOL_ITEMS}
-      jewelSockets={EMPTY_SOCKETS}
-      canEdit={canEdit}
-      onAddItem={vi.fn<() => Promise<boolean>>().mockResolvedValue(true)}
-      onUpdateItemById={vi.fn<() => Promise<boolean>>().mockResolvedValue(true)}
-      onDeleteItem={vi.fn<() => Promise<boolean>>().mockResolvedValue(true)}
-      onEquipPoolItem={vi.fn<() => Promise<boolean>>().mockResolvedValue(true)}
-      onDuplicatePoolItem={onDuplicate}
-    />,
+    poolElement({
+      allItems: SAMPLE_POOL_ITEMS,
+      canEdit,
+      jewelSockets: EMPTY_SOCKETS,
+      onDuplicatePoolItem: onDuplicate,
+      onEquipPoolItem: vi.fn<() => Promise<boolean>>().mockResolvedValue(true),
+    }),
   );
 }
 
 describe("pool slot filtering, PoE 2 preview slots, and row guards", () => {
   it("compares PoE 2 Sceptre, Quarterstaff, Talisman, and both rings with free rings first", () => {
-    const slots = slotsForGame("poe2");
+    const slots = equipmentSlots("poe2", {
+      equipment_slots: [
+        "Ring 1",
+        "Ring 2",
+        "Weapon 1",
+        "Weapon 2",
+        "Weapon 1 Swap",
+        "Weapon 2 Swap",
+      ],
+    });
     const sceptre = makePoolItem({
       game: "poe2",
       id: 1,
@@ -106,10 +111,10 @@ describe("pool slot filtering, PoE 2 preview slots, and row guards", () => {
     });
 
     expect([
-      poolPreviewSlots(sceptre, { game: "poe2", occupiedSlots: new Set(), slots }),
-      poolPreviewSlots(qstaff, { game: "poe2", occupiedSlots: new Set(), slots }),
-      poolPreviewSlots(talisman, { game: "poe2", occupiedSlots: new Set(), slots }),
-      poolPreviewSlots(ring, { game: "poe2", occupiedSlots: new Set(["Ring 1"]), slots }),
+      poolPreviewSlots(sceptre, { occupiedSlots: new Set(), slots }),
+      poolPreviewSlots(qstaff, { occupiedSlots: new Set(), slots }),
+      poolPreviewSlots(talisman, { occupiedSlots: new Set(), slots }),
+      poolPreviewSlots(ring, { occupiedSlots: new Set(["Ring 1"]), slots }),
     ]).toStrictEqual([["Weapon 2"], ["Weapon 1"], ["Weapon 1"], ["Ring 2", "Ring 1"]]);
   });
 

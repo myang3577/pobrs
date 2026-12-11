@@ -156,10 +156,10 @@ impl CraftText {
             base,
         );
         let new_base = (has_title && !base.is_empty()).then(|| base.to_owned());
-        self.replace_identity(name_line, new_name);
+        self.replace_line(name_line, new_name);
         match (base_line, new_base) {
             (Some(index), Some(base)) if patch.base_name.is_some() => {
-                self.replace_identity(index, base);
+                self.replace_line(index, base);
             }
             (Some(index), None) => self.remove_identity(index),
             (None, Some(base)) if !was_named || patch.base_name.is_some() => {
@@ -178,7 +178,7 @@ impl CraftText {
             return;
         };
         if let Some(base) = self.text_at(index).strip_prefix("Synthesised ") {
-            self.replace_identity(index, base.to_owned());
+            self.replace_line(index, base.to_owned());
             if let Some(base) = self.properties.base_name.strip_prefix("Synthesised ") {
                 self.properties.base_name = base.to_owned();
             }
@@ -193,7 +193,7 @@ impl CraftText {
     fn write_rarity(&mut self, name_line: usize, rarity: &str) {
         let text = format!("Rarity: {rarity}");
         if let Some(index) = self.identity.rarity_line {
-            self.replace_identity(index, text);
+            self.replace_line(index, text);
         } else {
             self.insert_identity(name_line, text);
         }

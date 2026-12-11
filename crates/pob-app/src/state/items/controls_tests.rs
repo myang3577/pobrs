@@ -47,20 +47,20 @@ fn poe2_rune_bundle() -> Result<GameBundle, Box<dyn std::error::Error>> {
         {
             "name": "Desert Rune",
             "slots": [
-                {"can_socket_in_unique_items": true, "can_socket_in_jewellery": true, "slot": "armour", "kind": "Rune", "lines": ["+12% to Fire Resistance"], "bonded": []},
-                {"can_socket_in_unique_items": true, "can_socket_in_jewellery": true, "slot": "weapon", "kind": "Rune", "lines": ["Adds 7 to 11 Fire Damage"], "bonded": []}
+                {"can_socket_in_unique_items": true, "can_socket_in_jewellery": true, "can_socket_in_chakra_slots": true, "req_level": 1, "slot": "armour", "kind": "Rune", "lines": ["+12% to Fire Resistance"], "bonded": []},
+                {"can_socket_in_unique_items": true, "can_socket_in_jewellery": true, "can_socket_in_chakra_slots": true, "req_level": 1, "slot": "weapon", "kind": "Rune", "lines": ["Adds 7 to 11 Fire Damage"], "bonded": []}
             ]
         },
         {
             "name": "Storm Rune",
             "slots": [
-                {"can_socket_in_unique_items": true, "can_socket_in_jewellery": true, "slot": "armour", "kind": "Rune", "lines": ["+12% to Lightning Resistance"], "bonded": []}
+                {"can_socket_in_unique_items": true, "can_socket_in_jewellery": true, "can_socket_in_chakra_slots": true, "req_level": 1, "slot": "armour", "kind": "Rune", "lines": ["+12% to Lightning Resistance"], "bonded": []}
             ]
         },
         {
             "name": "Iron Rune",
             "slots": [
-                {"can_socket_in_unique_items": true, "can_socket_in_jewellery": true, "slot": "weapon", "kind": "Rune", "lines": ["20% increased Physical Damage"], "bonded": []}
+                {"can_socket_in_unique_items": true, "can_socket_in_jewellery": true, "can_socket_in_chakra_slots": true, "req_level": 1, "slot": "weapon", "kind": "Rune", "lines": ["20% increased Physical Damage"], "bonded": []}
             ]
         }
     ]))?;
@@ -432,5 +432,38 @@ fn setting_a_named_rune_without_game_data_is_rejected() -> TestResult {
         "{result:?}"
     );
     assert_eq!(state.active_build().ok_or("missing")?.items[0].text, before);
+    Ok(())
+}
+
+#[test]
+fn character_runes_round_trip_and_reject_runes_that_do_not_fit() -> TestResult {
+    let mut state = AppState::new();
+    state.load_bundle(poe2_rune_bundle()?);
+    state.import_build(&POE2_ARMOUR_XML.replace(
+        "</ItemSet>",
+        "<RuneSlot slotName=\"Boots Rune #1\" runeName=\"Storm Rune\"/></ItemSet>",
+    ))?;
+    for (slot, rune) in [
+        ("Boots Rune #1", "Iron Rune"),
+        ("Boots Rune #2", "Storm Rune"),
+    ] {
+        let result = state.set_character_rune(slot, Some(rune));
+        assert!(matches!(result, Err(AppError::InvalidInput(_))));
+    }
+    state.set_character_rune("Helmet Rune #1", Some("Desert Rune"))?;
+    state.set_character_rune("Boots Rune #1", None)?;
+
+    let exported = crate::export::build_to_xml(state.active_build().ok_or("missing")?);
+    state.import_build(&exported)?;
+    let data = &state.bundle(Game::Poe2).ok_or("bundle")?.data;
+    let slots = crate::character_rune_slots(state.active_build().ok_or("missing")?, data);
+    let filled: Vec<_> = slots
+        .iter()
+        .filter_map(|slot| Some((slot.slot.as_str(), slot.rune.as_deref()?)))
+        .collect();
+    assert_eq!(filled, [("Helmet Rune #1", "Desert Rune")]);
+    let names: Vec<_> = slots[0].options.iter().map(|rune| &rune.name).collect();
+    assert_eq!(names, ["Desert Rune", "Storm Rune"]);
+    assert!(exported.contains("slotName=\"Boots Rune #1\" runeName=\"None\""));
     Ok(())
 }

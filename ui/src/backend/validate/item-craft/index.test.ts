@@ -8,27 +8,29 @@
 /* oxlint-disable eslint/max-statements */
 
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { parseItemCraftState, parseUniqueRankingResult } from "./index";
 import { createIpcClient } from "../../ipc";
 import { createMockClient } from "../../mock-backend";
+import { parseItemCraftState } from "./index";
 
 afterEach(() => {
   Reflect.deleteProperty(globalThis, "__TAURI_INTERNALS__");
 });
 
-describe("item craft and unique ranking validators and Tauri IPC", () => {
-  it("validates ItemCraftState and UniqueRankingResult payloads", () => {
+describe("item craft validators and item ranking IPC", () => {
+  it("validates ItemCraftState payloads", () => {
     const craft = {
-      anoint: "Beef",
+      anoint_slots: 0,
+      anoints: ["Beef"],
       base_lines: [],
       base_name: "Steel Ring",
-      can_anoint: false,
       can_catalyst: true,
       can_influence: true,
       can_socket: false,
       catalyst: "Fertile",
       catalyst_quality: 20,
+      cluster: null,
       corrupted: true,
+      foulborn: [],
       influences: ["Shaper"],
       mirrored: false,
       mods: [{ tag: "crafted", text: "+40 to maximum Life" }],
@@ -43,29 +45,6 @@ describe("item craft and unique ranking validators and Tauri IPC", () => {
     expect(() => parseItemCraftState({}, "get_build_view", "craft_state")).toThrow(
       "get_build_view",
     );
-
-    const ranking = {
-      baseline_value: 4000,
-      entries: [
-        {
-          base_lines: [],
-          base_name: "Leather Belt",
-          delta: 80,
-          item_type: "Belt",
-          name: "Headhunter",
-          raw: "Rarity: UNIQUE\nHeadhunter\nLeather Belt",
-          relative_delta: 0.02,
-        },
-      ],
-      slot: "Belt",
-      stat: "life",
-      total_candidates: 150,
-      truncated: true,
-    };
-    expect(parseUniqueRankingResult(ranking, "rank_uniques_for_slot")).toStrictEqual(ranking);
-    expect(() =>
-      parseUniqueRankingResult({ ...ranking, stat: "invalid" }, "rank_uniques_for_slot"),
-    ).toThrow("rank_uniques_for_slot");
   });
 
   it("invokes crafting, variant slot, and pool Tauri commands", async () => {
@@ -98,36 +77,20 @@ describe("item craft and unique ranking validators and Tauri IPC", () => {
     expect(invoke).toHaveBeenCalledWith("duplicate_pool_item", { itemId: 1 });
   });
 
-  it("invokes rank_uniques_for_slot over Tauri", async () => {
-    const mock = createMockClient();
-    await mock.loadGameData("poe1", "/mock/poe1");
-    await mock.importBuild("<PathOfBuilding/>");
-    const ranking = await mock.rankUniquesForSlot({
-      itemType: "Belt",
-      query: null,
-      slot: "Belt",
-      stat: "life",
-    });
-
+  it("invokes rank_items over Tauri", async () => {
     const invoke = vi
       .fn<(cmd: string, args?: Record<string, unknown>) => Promise<unknown>>()
-      .mockResolvedValue(ranking);
+      .mockResolvedValue([80, null]);
     Object.assign(globalThis, { __TAURI_INTERNALS__: { invoke } });
     const client = createIpcClient();
 
-    const ranked = await client.rankUniquesForSlot({
-      itemType: "Belt",
-      query: "head",
+    await expect(client.rankItems("Life", ["A", "B"], "Belt")).resolves.toStrictEqual([80, null]);
+    expect(invoke).toHaveBeenCalledWith("rank_items", {
       slot: "Belt",
-      stat: "life",
+      stat: "Life",
+      texts: ["A", "B"],
     });
-
-    expect(invoke).toHaveBeenCalledWith("rank_uniques_for_slot", {
-      itemType: "Belt",
-      query: "head",
-      slot: "Belt",
-      stat: "life",
-    });
-    expect(ranked.slot).toBe("Belt");
+    invoke.mockResolvedValue(["80"]);
+    await expect(client.rankItems("Life", ["A"], null)).rejects.toThrow("rank_items");
   });
 });

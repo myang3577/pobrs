@@ -1,12 +1,11 @@
 // Tauri IPC payloads serialize Rust `Option::None` as JSON null.
+/* oxlint-disable unicorn/no-null */
 
 import type {
   AltVariantControl,
+  ItemClusterState,
   ItemCraftState,
-  ItemRankStat,
   TaggedModLine,
-  UniqueRankEntry,
-  UniqueRankingResult,
   VariantOption,
 } from "../../types";
 import {
@@ -17,21 +16,8 @@ import {
   expectNumber,
   expectRecord,
   expectString,
-  invalidResponse,
   parseStringArray,
 } from "../primitives";
-
-const ITEM_RANK_STATS: ReadonlySet<string> = new Set<ItemRankStat>([
-  "combined_dps",
-  "ehp",
-  "es",
-  "full_dps",
-  "life",
-]);
-
-function isItemRankStat(value: unknown): value is ItemRankStat {
-  return typeof value === "string" && ITEM_RANK_STATS.has(value);
-}
 
 /** Validates a named item variant option (`{ id, label }`). */
 function parseVariantOption(value: unknown, command: string, field: string): VariantOption {
@@ -62,20 +48,50 @@ function parseTaggedModLine(value: unknown, command: string, field: string): Tag
   };
 }
 
+/** Validates the enchantments of a cluster jewel. */
+function parseItemClusterState(value: unknown, command: string): ItemClusterState | null {
+  if (value === null) {
+    return null;
+  }
+  const obj = expectRecord(value, command, "cluster");
+  return {
+    max_passives: expectNumber(obj, "max_passives", command),
+    min_passives: expectNumber(obj, "min_passives", command),
+    passive_count: expectNumber(obj, "passive_count", command),
+    skill_id: expectNullableString(obj, "skill_id", command),
+    skills: expectArray(obj, "skills", command).map((entry) => {
+      const skill = expectRecord(entry, command, "cluster.skills");
+      return {
+        id: expectString(skill, "id", command),
+        name: expectString(skill, "name", command),
+      };
+    }),
+  };
+}
+
 /** Validates `ItemCraftState` attached to `ItemView` and `BuildItemView`. */
 function parseItemCraftState(value: unknown, command: string, field: string): ItemCraftState {
   const obj = expectRecord(value, command, field);
   return {
-    anoint: expectNullableString(obj, "anoint", command),
+    anoint_slots: expectNumber(obj, "anoint_slots", command),
+    anoints: parseStringArray(obj, "anoints", command),
     base_lines: parseStringArray(obj, "base_lines", command),
     base_name: expectString(obj, "base_name", command),
-    can_anoint: expectBoolean(obj, "can_anoint", command),
     can_catalyst: expectBoolean(obj, "can_catalyst", command),
     can_influence: expectBoolean(obj, "can_influence", command),
     can_socket: expectBoolean(obj, "can_socket", command),
     catalyst: expectNullableString(obj, "catalyst", command),
     catalyst_quality: expectNullableNumber(obj, "catalyst_quality", command),
+    cluster: parseItemClusterState(obj["cluster"], command),
     corrupted: expectBoolean(obj, "corrupted", command),
+    foulborn: expectArray(obj, "foulborn", command).map((entry) => {
+      const mod = expectRecord(entry, command, "foulborn");
+      return {
+        active: expectBoolean(mod, "active", command),
+        mutated: expectString(mod, "mutated", command),
+        original: expectString(mod, "original", command),
+      };
+    }),
     influences: parseStringArray(obj, "influences", command),
     mirrored: expectBoolean(obj, "mirrored", command),
     mods: expectArray(obj, "mods", command).map((entry, idx) =>
@@ -90,41 +106,4 @@ function parseItemCraftState(value: unknown, command: string, field: string): It
   };
 }
 
-function parseUniqueRankEntry(value: unknown, command: string, index: number): UniqueRankEntry {
-  const obj = expectRecord(value, command, `entries[${index}]`);
-  return {
-    base_lines: parseStringArray(obj, "base_lines", command),
-    base_name: expectString(obj, "base_name", command),
-    delta: expectNumber(obj, "delta", command),
-    item_type: expectString(obj, "item_type", command),
-    name: expectString(obj, "name", command),
-    raw: expectString(obj, "raw", command),
-    relative_delta: expectNumber(obj, "relative_delta", command),
-  };
-}
-
-/** Validates the response of `rank_uniques_for_slot`. */
-function parseUniqueRankingResult(value: unknown, command: string): UniqueRankingResult {
-  const obj = expectRecord(value, command, "response");
-  const { stat } = obj;
-  if (!isItemRankStat(stat)) {
-    throw invalidResponse(command, "expected 'stat' to be an item rank stat");
-  }
-  return {
-    baseline_value: expectNumber(obj, "baseline_value", command),
-    entries: expectArray(obj, "entries", command).map((entry, idx) =>
-      parseUniqueRankEntry(entry, command, idx),
-    ),
-    slot: expectString(obj, "slot", command),
-    stat,
-    total_candidates: expectNumber(obj, "total_candidates", command),
-    truncated: expectBoolean(obj, "truncated", command),
-  };
-}
-
-export {
-  parseAltVariantControl,
-  parseItemCraftState,
-  parseUniqueRankingResult,
-  parseVariantOption,
-};
+export { parseAltVariantControl, parseItemCraftState, parseVariantOption };

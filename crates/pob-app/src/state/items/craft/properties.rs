@@ -1,12 +1,17 @@
 //! Item identity, properties, and validation for structured crafting.
 
+use std::ops::Range;
+
 use pob_core::Game;
+use pob_core::build_xml::RawItem;
 use pob_data_gen::game_data::GameDataBundle;
 use pob_poe1::item::{ItemInfluence, ParsedItem};
 use pob_poe2::item::{CATALYSTS, Item, ItemState};
 
 use super::super::is_variant_line;
-use super::identity::{Identity, variant_base_lines};
+use super::super::reader::ItemReader;
+use super::anoint::{enchant_limit, instill_limit, item_can_anoint};
+use super::identity::{Identity, item_class_from_text, variant_base_lines};
 use super::text::CraftText;
 use super::{ItemCraftPatch, ItemCraftState, TaggedModLine, compute_capabilities, invalid};
 use crate::AppError;
@@ -24,10 +29,21 @@ const INFLUENCES: [&str; 8] = [
 
 const SYNTHESISED: &str = "Synthesised Item";
 
+/// The lines of one modifier in the item text.
+#[derive(Clone)]
+pub(super) struct Source {
+    pub(super) lines: Range<usize>,
+    pub(super) implicit: bool,
+    pub(super) roll_id: Option<u32>,
+    /// Whether this is an active explicit modifier of a `PoE` 1 item.
+    pub(super) active_explicit: bool,
+}
+
 #[expect(clippy::struct_excessive_bools, reason = "independent item flags")]
 pub(super) struct ParsedProperties {
     pub(super) rarity: String,
     pub(super) base_name: Option<String>,
+    pub(super) enchant_limit: usize,
     quality: Option<u32>,
     corrupted: bool,
     twice_corrupted: bool,
@@ -41,6 +57,18 @@ pub(super) struct ParsedProperties {
 
 impl ParsedProperties {
     pub(super) fn poe1(item: ParsedItem) -> Self {
+        let enchant_limit = enchant_limit(
+            [
+                &item.enchants,
+                &item.implicit_mods,
+                &item.explicit_mods,
+                &item.scourge_mods,
+                &item.crucible_mods,
+            ]
+            .into_iter()
+            .flatten()
+            .map(|line| line.text.as_str()),
+        );
         let catalyst = item
             .catalyst
             .and_then(|id| id.checked_sub(1))
@@ -57,6 +85,7 @@ impl ParsedProperties {
         Self {
             rarity: format!("{:?}", item.rarity).to_ascii_uppercase(),
             base_name: item.base_name,
+            enchant_limit,
             quality: item.quality.and_then(|quality| u32::try_from(quality).ok()),
             corrupted: item.corrupted,
             twice_corrupted: false,
@@ -78,6 +107,7 @@ impl ParsedProperties {
     )]
     pub(super) fn poe2(item: Item, data: Option<&GameDataBundle>) -> Self {
         let catalyst = item.catalyst.map(|id| CATALYSTS[id]);
+        let enchant_limit = instill_limit(&item);
         let quality = item
             .quality
             .filter(|&quality| (0.0..=f64::from(u32::MAX)).contains(&quality))
@@ -89,6 +119,7 @@ impl ParsedProperties {
         Self {
             rarity: format!("{:?}", item.rarity).to_ascii_uppercase(),
             base_name,
+            enchant_limit,
             quality,
             corrupted: item.states.contains(&ItemState::Corrupted),
             twice_corrupted: item.states.contains(&ItemState::DoubleCorrupted),
@@ -110,7 +141,7 @@ impl ParsedProperties {
         identity: &Identity,
         text: &str,
         mods: Vec<TaggedModLine>,
-        anoint: Option<String>,
+        anoints: Vec<String>,
         data: Option<&GameDataBundle>,
     ) -> ItemCraftState {
         let sockets = if game == Game::Poe1 {
@@ -124,6 +155,16 @@ impl ParsedProperties {
             format_socket_counts(self.rune_sockets, 0)
         };
         let capabilities = compute_capabilities(game, &identity.base, text, &sockets, &mods, data);
+        let can_anoint = item_can_anoint(
+            game,
+            &identity.base,
+            item_class_from_text(text),
+            text,
+            &mods,
+            data,
+            false,
+        );
+        let anoint_slots = if can_anoint { self.enchant_limit } else { 0 };
         ItemCraftState {
             rarity: self.rarity,
             name: identity.name.clone(),
@@ -133,13 +174,15 @@ impl ParsedProperties {
             corrupted: self.corrupted,
             twice_corrupted: self.twice_corrupted,
             mirrored: self.mirrored,
-            anoint,
+            anoints,
             catalyst: self.catalyst,
             catalyst_quality: self.catalyst_quality,
             influences: self.influences,
             synthesised: game == Game::Poe1 && (self.synthesised || identity.synthesised_prefix),
             sockets,
-            can_anoint: capabilities.can_anoint,
+            anoint_slots,
+            foulborn: Vec::new(),
+            cluster: None,
             can_catalyst: capabilities.can_catalyst,
             can_influence: capabilities.can_influence,
             can_socket: capabilities.can_socket,
@@ -208,6 +251,8 @@ pub(super) fn is_property(line: &str) -> bool {
                 | "Prefixes"
                 | "Suffixes"
                 | "Talisman Tier"
+                | "Cluster Jewel Skill"
+                | "Cluster Jewel Node Count"
                 | "Synthesised Item"
                 | "Allow Duplicate Variants"
                 | "Limited to"
@@ -356,4 +401,39 @@ fn checked_sockets(game: Game, sockets: &str, jewels: u32) -> Result<String, App
         .split_ascii_whitespace()
         .collect::<Vec<_>>()
         .join(" "))
+}
+
+/// Reads the properties and the modifier lines of an item.
+pub(super) fn parsed_sources(
+    raw: &RawItem,
+    reader: &ItemReader<'_>,
+) -> (ParsedProperties, Vec<Source>) {
+    match reader.game() {
+        Game::Poe1 => {
+            let (parsed, sources) = ParsedItem::craft_sources(raw, reader.poe1_options());
+            let sources = sources
+                .into_iter()
+                .map(|source| Source {
+                    lines: source.line..source.line + 1,
+                    implicit: source.implicit,
+                    roll_id: Some(source.roll_id),
+                    active_explicit: source.active_explicit,
+                })
+                .collect();
+            (ParsedProperties::poe1(parsed), sources)
+        }
+        Game::Poe2 => {
+            let (parsed, sources) = Item::craft_sources(raw);
+            let sources = sources
+                .into_iter()
+                .map(|source| Source {
+                    lines: source.lines,
+                    implicit: source.implicit,
+                    roll_id: source.roll_id,
+                    active_explicit: false,
+                })
+                .collect();
+            (ParsedProperties::poe2(parsed, reader.data()), sources)
+        }
+    }
 }

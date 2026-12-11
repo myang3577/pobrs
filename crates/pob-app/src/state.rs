@@ -28,7 +28,9 @@ mod new_build;
 mod passive;
 mod sets;
 
-pub use base_items::{BaseItemOption, RuneOption, RuneSlotOption, UniqueItemOption};
+pub use base_items::{
+    BaseItemOption, RareItemOption, RuneOption, RuneSlotOption, UniqueItemOption,
+};
 pub use config::{ConfigChoiceView, ConfigOptionView, ConfigSectionView, CustomModifierInput};
 use gems::GemRankingCache;
 pub use gems::{
@@ -44,12 +46,15 @@ pub(crate) use gems::{find_choice_group, swap_calcs_choices};
 use history::History;
 pub(crate) use items::active_item_set_ref;
 pub use items::{
-    AffixGroupOption, AffixQuery, AffixTierOption, AltVariantControl, ApplyAffixRequest,
-    ClusterJewelAffixPool, ClusterJewelCatalog, ClusterJewelCraftSpec, ClusterJewelNotableOption,
-    DEFAULT_AFFIX_GROUP_LIMIT, ItemAffixPool, ItemControlsMeta, ItemCraftPatch, ItemCraftState,
-    ItemRankStat, ItemReader, ItemRollableMod, MAX_UNIQUE_RANK_CANDIDATES, TaggedModLine,
-    UniqueRankEntry, UniqueRankingResult, UniqueRankingSnapshot, VariantSlot,
-    compatible_item_slots, item_controls_meta, item_craft_state, item_craft_state_with_data,
+    AffixGroupOption, AffixQuery, AffixTierOption, AltVariantControl, AnointPatch,
+    ApplyAffixRequest, CharacterRuneOption, CharacterRuneSlot, ClusterJewelAffixPool,
+    ClusterJewelCatalog, ClusterJewelCraftSpec, ClusterJewelNotableOption, ClusterPatch,
+    ClusterSkillOption, ClusterState, ComparedItem, DEFAULT_AFFIX_GROUP_LIMIT, FoulbornMod,
+    FoulbornPatch, ItemAffixPool, ItemChange, ItemComparison, ItemComparisonSnapshot,
+    ItemControlsMeta, ItemCraftPatch, ItemCraftState, ItemRankingSnapshot, ItemReader,
+    ItemRollableMod, TaggedModLine, VariantSlot, character_rune_slots, compatible_build_item_slots,
+    compatible_item_slots, equipment_slots, item_controls_meta, item_craft_state,
+    item_craft_state_with_data,
 };
 pub use jewels::{
     ApplyTimelessSeedRequest, TimelessConquerorOption, TimelessFinderCatalog,

@@ -2,15 +2,13 @@
 
 mod affix_apply;
 mod affix_match;
-#[cfg(test)]
-mod affix_match_tests;
 mod affix_pool;
 #[cfg(test)]
 mod affix_tests;
+mod anoint;
 mod catalyst;
 mod cluster;
-#[cfg(test)]
-mod cluster_tests;
+mod foulborn;
 pub(in crate::state) mod identity;
 mod properties;
 mod source;
@@ -23,14 +21,20 @@ pub use affix_apply::ApplyAffixRequest;
 pub use affix_pool::{
     AffixGroupOption, AffixQuery, AffixTierOption, DEFAULT_AFFIX_GROUP_LIMIT, ItemAffixPool,
 };
+pub(super) use cluster::validate_cluster_destination_socket;
 pub use cluster::{
     ClusterJewelAffixPool, ClusterJewelCatalog, ClusterJewelCraftSpec, ClusterJewelNotableOption,
+    ClusterPatch, ClusterSkillOption, ClusterState,
 };
 
+pub use anoint::AnointPatch;
+use anoint::checked_notable;
+pub(in crate::state) use anoint::rewrite_item_anoint;
+pub use foulborn::{FoulbornMod, FoulbornPatch};
 use pob_core::Game;
 use pob_core::build_xml::RawItem;
 use pob_data_gen::game_data::GameDataBundle;
-use pob_data_gen::tree::{NodeKind, PassiveTreeData};
+use pob_data_gen::tree::PassiveTreeData;
 use serde::{Deserialize, Deserializer, Serialize};
 
 use self::catalyst::takes_poe2_catalyst;
@@ -68,13 +72,12 @@ pub struct ItemCraftPatch {
     pub twice_corrupted: Option<bool>,
     /// Whether the item is mirrored.
     pub mirrored: Option<bool>,
-    /// Notable to allocate. An explicit null clears the existing anoint.
-    #[serde(
-        default,
-        deserialize_with = "nullable",
-        skip_serializing_if = "Option::is_none"
-    )]
-    pub anoint: Option<Option<String>>,
+    /// Anoint to set or clear.
+    pub anoint: Option<AnointPatch>,
+    /// Modifier of a unique item to swap with its Foulborn form.
+    pub foulborn: Option<FoulbornPatch>,
+    /// Enchantments of a cluster jewel.
+    pub cluster: Option<ClusterPatch>,
     /// Catalyst for a jewellery item or a `PoE` 2 jewel. An explicit null clears the catalyst and
     /// its quality.
     #[serde(
@@ -123,8 +126,8 @@ pub struct ItemCraftState {
     pub twice_corrupted: bool,
     /// Whether the item is mirrored.
     pub mirrored: bool,
-    /// Notable allocated by the item's anoint.
-    pub anoint: Option<String>,
+    /// Notables allocated by the anoints of the item.
+    pub anoints: Vec<String>,
     /// Current catalyst name.
     pub catalyst: Option<String>,
     /// Current catalyst quality, when specified.
@@ -135,8 +138,12 @@ pub struct ItemCraftState {
     pub synthesised: bool,
     /// Socket layout in item text syntax.
     pub sockets: String,
-    /// Whether this item can receive an anoint (`PoE` 1) or instill (`PoE` 2).
-    pub can_anoint: bool,
+    /// Number of anoints (`PoE` 1) or instilled modifiers (`PoE` 2) that this item can have.
+    pub anoint_slots: usize,
+    /// Modifiers of a unique item that have a Foulborn form.
+    pub foulborn: Vec<FoulbornMod>,
+    /// Enchantments of a cluster jewel that can be crafted.
+    pub cluster: Option<ClusterState>,
     /// Whether this item can receive a catalyst.
     pub can_catalyst: bool,
     /// Whether this item can receive `PoE` 1 influences or synthesis.
@@ -148,12 +155,7 @@ pub struct ItemCraftState {
 }
 
 /// Capabilities derived from an item's base, class, and modifier lines.
-#[expect(
-    clippy::struct_excessive_bools,
-    reason = "independent item capabilities"
-)]
 pub(super) struct CraftCapabilities {
-    pub(super) can_anoint: bool,
     pub(super) can_catalyst: bool,
     pub(super) can_influence: bool,
     pub(super) can_socket: bool,
@@ -163,60 +165,6 @@ fn contains_word(text: &str, target: &str) -> bool {
     text.to_ascii_lowercase()
         .split(|c: char| !c.is_ascii_alphabetic())
         .any(|word| word == target)
-}
-
-fn has_anoint_mod_line(game: Game, line: &str) -> bool {
-    let lower = line.trim().to_ascii_lowercase();
-    if lower.contains("can be anointed") {
-        return true;
-    }
-    game == Game::Poe2 && lower == "raven-touched"
-}
-
-fn is_talisman_poe1(
-    base_name: &str,
-    base: Option<&pob_data_gen::game_data::BaseItemDef>,
-    has_talisman_tier: bool,
-) -> bool {
-    if let Some(base) = base {
-        return base.sub_type.as_deref() == Some("Talisman")
-            || base.tags.iter().any(|tag| tag == "talisman");
-    }
-    has_talisman_tier || contains_word(base_name, "talisman")
-}
-
-pub(super) fn item_can_anoint(
-    game: Game,
-    base_name: &str,
-    item_class: Option<&str>,
-    raw_text: &str,
-    mods: &[TaggedModLine],
-    data: Option<&GameDataBundle>,
-    base_changed: bool,
-) -> bool {
-    let base = data.and_then(|bundle| resolve_base(base_name, bundle));
-    let has_talisman_tier = !base_changed
-        && raw_text
-            .lines()
-            .any(|line| line.trim().starts_with("Talisman Tier:"));
-    if game == Game::Poe1 && is_talisman_poe1(base_name, base, has_talisman_tier) {
-        return false;
-    }
-    let item_type = resolve_item_type(game, base_name, item_class, raw_text, data);
-    if item_type.as_deref() == Some("Amulet") {
-        return true;
-    }
-    if game == Game::Poe1 && base.is_some_and(|def| def.sub_type.as_deref() == Some("Blightcore")) {
-        return true;
-    }
-    let implicit_grants = base
-        .and_then(|def| def.implicit.as_deref())
-        .is_some_and(|text| text.lines().any(|line| has_anoint_mod_line(game, line)));
-    implicit_grants
-        || mods
-            .iter()
-            .any(|line| has_anoint_mod_line(game, &line.text))
-        || raw_text.lines().any(|line| has_anoint_mod_line(game, line))
 }
 
 fn has_socket_grant_mod(mods: &[TaggedModLine]) -> bool {
@@ -261,7 +209,6 @@ pub(super) fn compute_capabilities(
     let item_class = item_class_from_text(raw_text);
     let base = data.and_then(|bundle| resolve_base(base_name, bundle));
     let item_type = resolve_item_type(game, base_name, item_class, raw_text, data);
-    let can_anoint = item_can_anoint(game, base_name, item_class, raw_text, mods, data, false);
     let can_catalyst = match game {
         Game::Poe1 => matches!(item_type.as_deref(), Some("Ring" | "Amulet" | "Belt")),
         Game::Poe2 => takes_poe2_catalyst(item_type.as_deref(), raw_text),
@@ -273,7 +220,6 @@ pub(super) fn compute_capabilities(
         );
     let can_socket = item_can_socket(base_name, sockets, item_type.as_deref(), base, mods);
     CraftCapabilities {
-        can_anoint,
         can_catalyst,
         can_influence,
         can_socket,
@@ -304,22 +250,6 @@ pub(in crate::state::items) fn craft_state_of(
     CraftText::read(raw, reader).properties
 }
 
-/// Rewrites or clears the `Allocates <Notable>` anoint line on `raw` using the crafting editor.
-pub(in crate::state) fn rewrite_item_anoint(
-    game: Game,
-    raw: &RawItem,
-    data: Option<&GameDataBundle>,
-    notable: Option<&str>,
-) -> RawItem {
-    let mut editor = CraftText::new(game, raw, data);
-    let patch = ItemCraftPatch {
-        anoint: Some(notable.map(str::to_owned)),
-        ..ItemCraftPatch::default()
-    };
-    let _ = editor.edit_mods(game, &patch, notable);
-    editor.finish(game, raw, data)
-}
-
 pub(super) fn invalid(message: impl Into<String>) -> AppError {
     AppError::InvalidInput(message.into())
 }
@@ -330,23 +260,6 @@ pub(super) fn checked_text(text: &str) -> Result<&str, AppError> {
         return Err(invalid("expected one nonempty line of item text"));
     }
     Ok(text)
-}
-
-fn resolve_anoint<'a>(
-    notable: &'a str,
-    tree: Option<&'a PassiveTreeData>,
-) -> Result<&'a str, AppError> {
-    let notable = checked_text(notable)?;
-    let Some(tree) = tree else { return Ok(notable) };
-    tree.nodes
-        .iter()
-        .find(|node| {
-            node.kind == NodeKind::Notable
-                && node.ascendancy_name.is_none()
-                && node.name.eq_ignore_ascii_case(notable)
-        })
-        .map(|node| node.name.as_str())
-        .ok_or_else(|| invalid(format!("unknown notable '{notable}'")))
 }
 
 fn validate_game(game: Game, patch: &ItemCraftPatch) -> Result<(), AppError> {
@@ -369,40 +282,14 @@ fn apply_patch(
     validate_game(game, patch)?;
     editor.edit_identity(patch)?;
     editor.edit_properties(game, patch, data)?;
-    let anoint = patch
-        .anoint
-        .as_ref()
-        .map(|value| {
-            value
-                .as_deref()
-                .map(|name| {
-                    let base_name = patch
-                        .base_name
-                        .as_deref()
-                        .unwrap_or(&editor.properties.base_name);
-                    let item_class = patch
-                        .base_name
-                        .is_none()
-                        .then(|| editor.item_class())
-                        .flatten();
-                    let raw_text = editor.current_text();
-                    if !item_can_anoint(
-                        game,
-                        base_name,
-                        item_class,
-                        &raw_text,
-                        &editor.properties.mods,
-                        data,
-                        patch.base_name.is_some(),
-                    ) {
-                        return Err(invalid("this item cannot be anointed"));
-                    }
-                    resolve_anoint(name, tree)
-                })
-                .transpose()
-        })
-        .transpose()?;
-    editor.edit_mods(game, patch, anoint.flatten())
+    if let Some(foulborn) = patch.foulborn {
+        editor.set_foulborn(foulborn, data)?;
+    }
+    if let Some(cluster) = &patch.cluster {
+        editor.set_cluster(cluster, data)?;
+    }
+    let notable = checked_notable(game, editor, patch, data, tree)?;
+    editor.edit_mods(game, patch, notable)
 }
 
 impl AppState {

@@ -6,7 +6,6 @@
 import { CalcsTab } from "./tabs/CalcsTab";
 import type { CalcsTabProps } from "./tabs/CalcsTab";
 import { ConfigTab } from "./tabs/config/ConfigTab";
-import { DiffVisibilityProvider } from "./shared/DiffVisibilityContext";
 import { ImportTab } from "./tabs/import/ImportTab";
 import { ItemsTab } from "./tabs/ItemsTab";
 import type { JSX } from "react";
@@ -14,6 +13,7 @@ import { NotesTab } from "./tabs/notes/NotesTab";
 import { SkillsTab } from "./tabs/SkillsTab";
 import { TreePanel } from "./tree/TreePanel";
 import type { Workbench } from "./state/use-workbench";
+import { WorkspaceProviders } from "./WorkspaceProviders";
 
 /** An imported build. */
 type Build = NonNullable<Workbench["build"]>;
@@ -105,7 +105,7 @@ const PANELS: Readonly<Record<Tab, (props: WorkspaceProps) => JSX.Element>> = {
       listRunes={workbench.listRunes}
       listUniques={workbench.listUniques}
       rankAnoints={workbench.rankAnoints}
-      rankUniquesForSlot={workbench.rankUniquesForSlot}
+      listRares={workbench.listRares}
     />
   ),
   Notes: ({ build, workbench }) => (
@@ -134,9 +134,13 @@ const PANELS: Readonly<Record<Tab, (props: WorkspaceProps) => JSX.Element>> = {
   Tree: ({ build, workbench }) => <TreePanel build={build} workbench={workbench} />,
 };
 
-/** The panel of the selected tab. Ctrl or Cmd+D hides the stat diffs of its hover previews. */
+/** The panel of the selected tab. */
 function Workspace(props: WorkspaceProps): JSX.Element {
-  return <DiffVisibilityProvider>{PANELS[props.tab](props)}</DiffVisibilityProvider>;
+  return (
+    <WorkspaceProviders build={props.build} queries={props.workbench}>
+      {PANELS[props.tab](props)}
+    </WorkspaceProviders>
+  );
 }
 
 export { Workspace };

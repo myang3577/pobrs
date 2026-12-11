@@ -17,12 +17,12 @@ mod variant;
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use pob_core::item_variant::VariantSelection;
+use pob_core::item::variant::VariantSelection;
 
 pub use controls::{ItemControlMeta, RollableModLine};
 pub use line::{LineFlag, ModLine, parse_id_list, parse_mod_line};
 pub use parse::parse_item;
-pub use pob_core::item_variant::VariantOption;
+pub use pob_core::item::variant::VariantOption;
 pub use range::apply_range;
 pub use raw::CraftModSource;
 pub use spec::{parse_spec, spec_damage_pairs, spec_number};

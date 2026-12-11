@@ -1,28 +1,27 @@
 // Props carry readonly pool item lists and delete callbacks.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import type { BuildItemView, Game, TreeJewelSocketView } from "../../../backend/types";
+import type {
+  BuildItemView,
+  ComparedItem,
+  Game,
+  TreeJewelSocketView,
+} from "../../../backend/types";
 import {
-  collectAbyssalSlots,
-  collectEquippedTitles,
   collectOccupiedSlots,
   collectSocketedIds,
   isItemInUse,
   matchesPoolFilter,
-  poolPreviewSlots,
-  poolSlotsForGame,
   quickEquipSlot,
 } from "./pool-slot";
 import { sortPoolItems, unusedItemIds } from "./list/pool-order";
 import type { PoolSort } from "./list/pool-order";
-import type { PreviewEquipFn } from "./use-item-diff-preview";
 import type { PreviewSlotContext } from "./pool-slot";
-import { useItemDiffSections } from "./use-item-diff-preview";
+import { useEquipmentSlots } from "../doll/slots/equipment-slots";
+import { useItemComparisons } from "../card/computed/use-item-comparisons";
 import { useState } from "react";
 
 type PoolFilterKind = "all" | "jewels" | "unequipped";
-
-const INITIAL_REVISION = 0;
 
 interface PoolActions {
   readonly confirmDeleteId: number | undefined;
@@ -122,38 +121,35 @@ function usePoolActions(
   };
 }
 
-function previewHandlerWhenEditable(
-  canEdit: boolean,
-  onPreviewEquip: PreviewEquipFn | undefined,
-): PreviewEquipFn | undefined {
-  if (!canEdit) {
+/** The hovered item while the build can change, as the item of a comparison. */
+function comparedItem(canEdit: boolean, item: BuildItemView | undefined): ComparedItem | undefined {
+  if (!canEdit || item === undefined) {
     return undefined;
   }
-  return onPreviewEquip;
+  return { id: item.id };
 }
 
 interface PoolViewInput {
   readonly allItems: readonly BuildItemView[];
-  readonly buildRevision?: number | undefined;
   readonly canEdit: boolean;
   readonly game: Game;
   readonly jewelSockets: readonly TreeJewelSocketView[];
   readonly useSecondWeaponSet?: boolean | undefined;
   readonly onDeleteItem: (itemId: number) => Promise<boolean>;
-  readonly onPreviewEquip?: PreviewEquipFn | undefined;
 }
 
 /**
- * Derives filtered and sorted pool items, unused item IDs, selection actions, abyssal socket
+ * Derives filtered and sorted pool items, unused item IDs, selection actions, jewel socket
  * slots, quick-equip slots, and multi-slot hover stat-diff previews for `ItemPool`.
  */
 function usePoolView(
   props: PoolViewInput,
   list: { readonly filter: PoolFilterKind; readonly sort: PoolSort },
 ): {
-  readonly abyssalSlots: readonly string[];
   readonly actions: PoolActions;
-  readonly hoverDiffs: ReturnType<typeof useItemDiffSections>;
+  /** IDs of all items of the build. */
+  readonly allIds: readonly number[];
+  readonly hoverDiffs: ReturnType<typeof useItemComparisons>;
   /** Slot that Ctrl+click equips an unequipped item into. */
   readonly quickEquipSlotOf: (item: BuildItemView) => string | undefined;
   readonly slots: readonly string[];
@@ -162,31 +158,23 @@ function usePoolView(
   readonly unusedIds: readonly number[];
   readonly visible: readonly BuildItemView[];
 } {
-  const { allItems, canEdit, game, jewelSockets, onDeleteItem, onPreviewEquip } = props;
-  const slots = poolSlotsForGame(game);
+  const { allItems, canEdit, game, jewelSockets, onDeleteItem } = props;
+  const slots = useEquipmentSlots(game);
   const socketedIds = collectSocketedIds(jewelSockets);
   const visible = sortPoolItems(
     allItems.filter((item) => matchesPoolFilter(item, list.filter, socketedIds)),
     list.sort,
   );
   const actions = usePoolActions(allItems, socketedIds, onDeleteItem);
-  const abyssalSlots = collectAbyssalSlots(game, allItems);
   const slotContext: PreviewSlotContext = {
-    abyssalSlots,
-    game,
     occupiedSlots: collectOccupiedSlots(allItems),
     slots,
     useSecondWeaponSet: props.useSecondWeaponSet,
   };
-  const hoverDiffs = useItemDiffSections(previewHandlerWhenEditable(canEdit, onPreviewEquip), {
-    rawText: actions.hoveredItem?.raw,
-    replaced: collectEquippedTitles(allItems),
-    revision: props.buildRevision ?? INITIAL_REVISION,
-    slots: poolPreviewSlots(actions.hoveredItem, slotContext),
-  });
+  const hoverDiffs = useItemComparisons(comparedItem(canEdit, actions.hoveredItem));
   return {
-    abyssalSlots,
     actions,
+    allIds: allItems.map((item) => item.id),
     hoverDiffs,
     quickEquipSlotOf: (item) => quickEquipSlot(item, slotContext),
     slots,
@@ -199,4 +187,4 @@ function usePoolView(
 export { usePoolView };
 export type { PoolFilter } from "./pool-slot";
 export type { PoolSort } from "./list/pool-order";
-export type { PreviewEquipFn } from "./use-item-diff-preview";
+export type { SetNames } from "./list/set-names";

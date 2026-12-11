@@ -3,6 +3,8 @@
 
 import type {
   AltVariantControl,
+  BuildView,
+  CharacterRuneSlot,
   ItemControlsMeta,
   ItemRollableMod,
   ItemView,
@@ -13,6 +15,7 @@ import {
   expectArray,
   expectBoolean,
   expectNullableNumber,
+  expectNullableString,
   expectNumber,
   expectRecord,
   expectString,
@@ -20,6 +23,7 @@ import {
   parseStringArray,
 } from "./primitives";
 import { parseAltVariantControl, parseItemCraftState, parseVariantOption } from "./item-craft";
+import { parseItemCards } from "./item-craft/card";
 
 function parseRuneSlot(value: unknown, command: string, field: string): RuneSlotOption {
   const obj = expectRecord(value, command, field);
@@ -135,4 +139,38 @@ function parseItemView(value: unknown, command: string, index: number): ItemView
   };
 }
 
-export { parseItemControlsMeta, parseItemView, parseRuneOptions };
+function parseCharacterRunes(
+  build: Readonly<Record<string, unknown>>,
+  command: string,
+): readonly CharacterRuneSlot[] {
+  return expectArray(build, "character_runes", command).map((entry, index) => {
+    const obj = expectRecord(entry, command, `character_runes[${index}]`);
+    return {
+      options: expectArray(obj, "options", command).map((option) => {
+        const fields = expectRecord(option, command, `character_runes[${index}].options`);
+        return {
+          lines: parseStringArray(fields, "lines", command),
+          name: expectString(fields, "name", command),
+        };
+      }),
+      rune: expectNullableString(obj, "rune", command),
+      slot: expectString(obj, "slot", command),
+    };
+  });
+}
+
+/** Validates the equipment of a build view at the IPC boundary. */
+function parseEquipment(
+  build: Readonly<Record<string, unknown>>,
+  command: string,
+): Pick<BuildView, "character_runes" | "item_cards" | "items"> {
+  return {
+    character_runes: parseCharacterRunes(build, command),
+    item_cards: parseItemCards(build["item_cards"], command),
+    items: expectArray(build, "items", command).map((entry, index) =>
+      parseItemView(entry, command, index),
+    ),
+  };
+}
+
+export { parseEquipment, parseItemControlsMeta, parseRuneOptions };

@@ -31,7 +31,7 @@ pub use pob_core::compare::{
     SkillGroupDiff, StatDelta as BuildStatDelta, TreeSpecDiff, WeaponSetDiff, compare_builds,
     compare_tree_specs,
 };
-pub use pob_core::item_variant::VariantOption;
+pub use pob_core::item::variant::VariantOption;
 pub use pob_core::skills::choices::{MinionChoices, MinionOption, MinionSource, SkillChoices};
 pub use pob_core::skills::gem_state::{GemBonus, GemBonusSource, GemState, InactiveGem};
 pub use pob_core::tree_annotations::{
@@ -51,24 +51,26 @@ pub use saved_builds::{
 };
 pub use state::{
     ActiveSkillOption, AffixGroupOption, AffixQuery, AffixTierOption, AltVariantControl,
-    AnointRankEntry, AnointRankResult, AnointRankingBatch, AnointRankingSnapshot, AppState,
-    AppStatus, ApplyAffixRequest, ApplyTimelessSeedRequest, BaseItemOption, BuildImport,
-    ClassChange, ClusterJewelAffixPool, ClusterJewelCatalog, ClusterJewelCraftSpec,
-    ClusterJewelNotableOption, ConfigChoiceView, ConfigOptionView, ConfigSectionView,
-    CustomModifierInput, DEFAULT_AFFIX_GROUP_LIMIT, GemCorruption, GemCost, GemEffectTooltip,
-    GemOption, GemPaste, GemPick, GemRankEntry, GemRankStat, GemRankingBatch, GemRankingResult,
-    GemRankingSnapshot, GemRequirements, GemReservation, GemStatSet, GemStatValue, GemTooltip,
-    GemUpdate, GroupSource, ItemAffixPool, ItemControlsMeta, ItemCraftPatch, ItemCraftState,
-    ItemRankStat, ItemReader, ItemRollableMod, LoadoutSelection, MAX_UNIQUE_RANK_CANDIDATES,
+    AnointPatch, AnointRankEntry, AnointRankResult, AnointRankingBatch, AnointRankingSnapshot,
+    AppState, AppStatus, ApplyAffixRequest, ApplyTimelessSeedRequest, BaseItemOption, BuildImport,
+    CharacterRuneOption, CharacterRuneSlot, ClassChange, ClusterJewelAffixPool,
+    ClusterJewelCatalog, ClusterJewelCraftSpec, ClusterJewelNotableOption, ClusterPatch,
+    ClusterSkillOption, ClusterState, ComparedItem, ConfigChoiceView, ConfigOptionView,
+    ConfigSectionView, CustomModifierInput, DEFAULT_AFFIX_GROUP_LIMIT, FoulbornMod, FoulbornPatch,
+    GemCorruption, GemCost, GemEffectTooltip, GemOption, GemPaste, GemPick, GemRankEntry,
+    GemRankStat, GemRankingBatch, GemRankingResult, GemRankingSnapshot, GemRequirements,
+    GemReservation, GemStatSet, GemStatValue, GemTooltip, GemUpdate, GroupSource, ItemAffixPool,
+    ItemChange, ItemComparison, ItemComparisonSnapshot, ItemControlsMeta, ItemCraftPatch,
+    ItemCraftState, ItemRankingSnapshot, ItemReader, ItemRollableMod, LoadoutSelection,
     MonsterLibrary, MonsterOption, NamedLoadout, NodePowerBatch, NodePowerEntry, NodePowerResult,
-    NodePowerSnapshot, PassiveAttribute, PatchField, PowerStat, RuneOption, RuneSlotOption,
-    SaveSnapshot, SetKind, SkillChoicesUpdate, SkillGroupPaste, SkillGroupUpdate, TaggedModLine,
-    TimelessConquerorOption, TimelessFinderCatalog, TimelessJewelTypeOption, TimelessMatchedNode,
-    TimelessModFilter, TimelessModOption, TimelessSeedApplied, TimelessSeedMatch,
-    TimelessSeedSearchRequest, TimelessSeedSearchResult, TimelessSeedSearchSnapshot,
-    TimelessSocketOption, UniqueItemOption, UniqueRankEntry, UniqueRankingResult,
-    UniqueRankingSnapshot, VariantSlot, accepts_tattoos, anoint_ranking_workers,
-    compatible_item_slots, gem_is_persistent_buff, gem_is_support, gem_part_count,
+    NodePowerSnapshot, PassiveAttribute, PatchField, PowerStat, RareItemOption, RuneOption,
+    RuneSlotOption, SaveSnapshot, SetKind, SkillChoicesUpdate, SkillGroupPaste, SkillGroupUpdate,
+    TaggedModLine, TimelessConquerorOption, TimelessFinderCatalog, TimelessJewelTypeOption,
+    TimelessMatchedNode, TimelessModFilter, TimelessModOption, TimelessSeedApplied,
+    TimelessSeedMatch, TimelessSeedSearchRequest, TimelessSeedSearchResult,
+    TimelessSeedSearchSnapshot, TimelessSocketOption, UniqueItemOption, VariantSlot,
+    accepts_tattoos, anoint_ranking_workers, character_rune_slots, compatible_build_item_slots,
+    compatible_item_slots, equipment_slots, gem_is_persistent_buff, gem_is_support, gem_part_count,
     gem_ranking_workers, gem_skill, gem_spec_color, group_active_skill_options,
     group_selected_skills, group_source, is_attribute_node, is_granted_gem, is_jewel_text,
     item_controls_meta, item_craft_state, item_craft_state_with_data, named_loadouts,
