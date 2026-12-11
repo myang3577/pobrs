@@ -15,7 +15,7 @@ interface DataDirFormProps {
   readonly loaded: boolean;
   /** The directory that an earlier launch loaded. It fills the input until the user types. */
   readonly rememberedDir: string | undefined;
-  /** Why the remembered directory did not load at startup. */
+  /** Why the game data did not load at startup. */
   readonly restoreError: string | undefined;
   readonly onBrowse: () => Promise<string | undefined>;
   readonly onLoadData: (game: Game, dir: string) => Promise<void>;
@@ -72,7 +72,7 @@ function DataDirForm({
       <span className={`badge ${badge.className}`}>{badge.label}</span>
       {restoreError !== undefined && !loaded && (
         <p role="alert" className="banner error">
-          The remembered {label} data directory did not load: {restoreError}
+          The {label} game data did not load: {restoreError}
         </p>
       )}
     </form>

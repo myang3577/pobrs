@@ -4,12 +4,16 @@
 use std::fs;
 use std::path::PathBuf;
 
-use pob_data_gen::game_data::{AbyssComponent, AbyssModifications, GameDataBundle};
+use pob_data_gen::game_data::{
+    AbyssComponent, AbyssModifications, GameDataBundle, legion_seed_range,
+};
+use pob_fixtures::write_timeless_table;
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
 /// Type 7 maps local id 3 to global id 400. Type 11 maps local id 1 to global id 5.
 const BUNDLE: &str = r#"{
+  "minions": {}, "uniques": [], "item_affixes": [],
   "game": "poe1", "upstream_commit": "test", "bases": [], "gems": [], "skills": [],
   "legion": {
     "nodes": [{"id": "abyss_murderous_keystone", "name": "Keystone", "stat_lines": [],
@@ -78,22 +82,16 @@ fn tecrod_table() -> Vec<u8> {
 #[test]
 fn reads_the_socket_records_of_an_abyss_table() -> TestResult {
     let (bundle, dir) = load("tecrod")?;
-    fs::write(dir.join("AbyssTecrod.bin"), tecrod_table())?;
+    write_timeless_table(&dir.join("AbyssTecrod.zip"), &tecrod_table())?;
     let expected =
         AbyssModifications::from([(1000, vec![component(1, 400, &[-10]), component(2, 7, &[])])]);
-    assert_eq!(bundle.abyss_lookup(7, 102, 26725, &[]), expected);
-    assert_eq!(bundle.timeless.seed_range(7), Some((100, 104, 2)));
-    // Seeds between the steps or outside the range, other sockets, and other types read nothing.
-    for (jewel_type, seed, socket) in [
-        (7, 101, 26725),
-        (7, 106, 26725),
-        (7, 102, 33631),
-        (8, 102, 26725),
-    ] {
-        assert_eq!(
-            bundle.abyss_lookup(jewel_type, seed, socket, &[]),
-            AbyssModifications::new()
-        );
+    let lut = bundle.abyss_lut(7)?;
+    let lookup = |seed, socket| lut.lookup(&bundle.timeless_index, seed, socket, &[]);
+    assert_eq!(lookup(102, 26725), expected);
+    assert_eq!(lut.seed_range(), (100, 104, 2));
+    // Seeds between the steps or outside the range, and other sockets read nothing.
+    for (seed, socket) in [(101, 26725), (106, 26725), (102, 33631)] {
+        assert_eq!(lookup(seed, socket), AbyssModifications::new());
     }
     Ok(())
 }
@@ -103,12 +101,8 @@ fn rejects_a_table_with_the_header_of_another_jewel_type() -> TestResult {
     let (bundle, dir) = load("wrong-type")?;
     let mut table = tecrod_table();
     table[5] = 8;
-    fs::write(dir.join("AbyssTecrod.bin"), &table)?;
-    assert_eq!(
-        bundle.abyss_lookup(7, 102, 26725, &[]),
-        AbyssModifications::new()
-    );
-    assert_eq!(bundle.timeless.seed_range(7), None);
+    write_timeless_table(&dir.join("AbyssTecrod.zip"), &table)?;
+    assert!(bundle.abyss_lut(7).is_err());
     Ok(())
 }
 
@@ -116,11 +110,8 @@ fn rejects_a_table_with_the_header_of_another_jewel_type() -> TestResult {
 fn rejects_a_truncated_table() -> TestResult {
     let (bundle, dir) = load("truncated")?;
     let table = tecrod_table();
-    fs::write(dir.join("AbyssTecrod.bin"), &table[..table.len() - 3])?;
-    assert_eq!(
-        bundle.abyss_lookup(7, 102, 26725, &[]),
-        AbyssModifications::new()
-    );
+    write_timeless_table(&dir.join("AbyssTecrod.zip"), &table[..table.len() - 3])?;
+    assert!(bundle.abyss_lut(7).is_err());
     Ok(())
 }
 
@@ -146,32 +137,26 @@ fn zorath_table() -> Vec<u8> {
 #[test]
 fn zorath_reads_the_path_passives_and_the_ascendancy_selection() -> TestResult {
     let (bundle, dir) = load("zorath")?;
-    fs::write(dir.join("AbyssZorath.zip"), zorath_table())?;
-    // `.zip` files are zlib data, so a raw table only loads from `.bin`.
-    assert_eq!(
-        bundle.abyss_lookup(11, 1, 0, &[50]),
-        AbyssModifications::new()
-    );
-    let (bundle, dir) = load("zorath-bin")?;
-    fs::write(dir.join("AbyssZorath.bin"), zorath_table())?;
+    write_timeless_table(&dir.join("AbyssZorath.zip"), &zorath_table())?;
     // Passive 70 has no block and passive 60 has no change at seed 1, so only the ascendancy
     // selection keeps passive 60, without a change.
     let expected = AbyssModifications::from([(50, vec![component(2, 5, &[5])]), (60, Vec::new())]);
-    assert_eq!(bundle.abyss_lookup(11, 1, 0, &[50, 60, 70]), expected);
+    let lut = bundle.abyss_lut(11)?;
+    let lookup = |seed, path| lut.lookup(&bundle.timeless_index, seed, 0, path);
+    assert_eq!(lookup(1, &[50, 60, 70]), expected);
     let expected = AbyssModifications::from([(60, vec![component(1, 9, &[])])]);
-    assert_eq!(bundle.abyss_lookup(11, 2, 0, &[50, 60]), expected);
-    assert_eq!(bundle.timeless.seed_range(11), Some((1, 2, 1)));
+    assert_eq!(lookup(2, &[50, 60]), expected);
+    assert_eq!(lut.seed_range(), (1, 2, 1));
     Ok(())
 }
 
 #[test]
 fn legion_seed_ranges_use_the_item_seed() {
-    let luts = pob_data_gen::game_data::TimelessLuts::default();
-    assert_eq!(luts.seed_range(1), Some((100, 8000, 1)));
-    assert_eq!(luts.seed_range(2), Some((10000, 18000, 1)));
-    assert_eq!(luts.seed_range(5), Some((2000, 160_000, 20)));
-    assert_eq!(luts.seed_range(7), None);
-    assert_eq!(luts.seed_range(12), None);
+    assert_eq!(legion_seed_range(1), Some((100, 8000, 1)));
+    assert_eq!(legion_seed_range(2), Some((10000, 18000, 1)));
+    assert_eq!(legion_seed_range(5), Some((2000, 160_000, 20)));
+    assert_eq!(legion_seed_range(7), None);
+    assert_eq!(legion_seed_range(12), None);
 }
 
 #[test]
@@ -213,16 +198,16 @@ fn truncated_13_byte_abys_header_is_rejected() -> TestResult {
     let mut table = header(*b"ABYS", 7, [100, 100, 1]);
     // 13 bytes total: socket_count = 0, missing byte 13 (`abyssSize`).
     table.push(0);
-    fs::write(dir.join("AbyssTecrod.bin"), table)?;
-    assert_eq!(bundle.timeless.seed_range(7), None);
+    write_timeless_table(&dir.join("AbyssTecrod.zip"), &table)?;
+    assert!(bundle.abyss_lut(7).is_err());
     Ok(())
 }
 
 #[test]
 fn abyss_lut_filters_zorath_ascendancy_passives() -> TestResult {
     let (bundle, dir) = load("zorath-asc-filter")?;
-    fs::write(dir.join("AbyssZorath.bin"), zorath_table())?;
-    let lut = bundle.abyss_lut(11).ok_or("no Zorath lut")?;
+    write_timeless_table(&dir.join("AbyssZorath.zip"), &zorath_table())?;
+    let lut = bundle.abyss_lut(11)?;
     let path_only = AbyssModifications::from([(50, vec![component(2, 5, &[5])])]);
     let with_asc = AbyssModifications::from([(50, vec![component(2, 5, &[5])]), (60, Vec::new())]);
     assert_eq!(

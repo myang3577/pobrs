@@ -29,16 +29,16 @@ pub(crate) fn bundle_with_tree(
 ) -> Result<GameBundle, Box<dyn std::error::Error>> {
     let version = tree["tree_version"].as_str().unwrap_or_default().to_owned();
     let tree: pob_data_gen::tree::PassiveTreeData = serde_json::from_value(tree)?;
-    let data = serde_json::from_value(json!({
+    let data = serde_json::from_value(pob_fixtures::complete_game_data(json!({
         "game": game, "upstream_commit": "test", "bases": [], "gems": [], "skills": []
-    }))?;
+    })))?;
     let trees = BTreeMap::from([(version, tree.clone())]);
     Ok(GameBundle {
         game,
         tree,
         trees,
         data,
-        constants: None,
+        constants: pob_fixtures::constants(game)?,
     })
 }
 
@@ -193,14 +193,15 @@ pub(crate) fn tree_fixture(
         ]),
     };
     json!({
+        "mastery_effects": {},
         "game": game, "tree_version": version, "upstream_commit": "test",
         "classes": classes,
         "groups": [],
         "nodes": [
-            {"id": 1, "name": "Start", "kind": "normal", "ascendancy_name": null,
+            {"mastery_effect_ids": [], "id": 1, "name": "Start", "kind": "normal", "ascendancy_name": null,
              "class_start_index": null, "group_id": null, "orbit": null, "orbit_index": null,
              "out_edges": [2], "in_edges": [], "stats": [], "grant_passive_points": 0},
-            {"id": 2, "name": "Bonus", "kind": "notable", "ascendancy_name": null,
+            {"mastery_effect_ids": [], "id": 2, "name": "Bonus", "kind": "notable", "ascendancy_name": null,
              "class_start_index": null, "group_id": null, "orbit": null, "orbit_index": null,
              "out_edges": [], "in_edges": [1], "stats": [bonus_stat], "grant_passive_points": 0}
         ]

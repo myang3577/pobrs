@@ -3,7 +3,7 @@
 //! with its own modifiers and weapon.
 
 use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModType};
-use pob_data_gen::constants::GameConstantsBundle;
+use pob_data_gen::constants::Poe2Constants;
 use pob_data_gen::game_data::{GameDataBundle, MinionDef, SkillDef};
 
 use crate::calc::items::{Gear, WEAPON_DAMAGE, Weapon};
@@ -22,14 +22,9 @@ pub(in crate::calc::offence) struct MinionActor<'a> {
 }
 
 /// Base modifiers of a minion (`initMinionModDB`).
-fn base_mods(minion: &MinionDef, constants: &GameConstantsBundle) -> Vec<Mod> {
+fn base_mods(minion: &MinionDef, constants: &Poe2Constants) -> Vec<Mod> {
     let base = |name: &str, value: f64| Mod::number(name, ModType::Base, value).with_source("Base");
-    let crit_bonus = constants
-        .monster_constants
-        .get("base_critical_hit_damage_bonus")
-        .copied()
-        .unwrap_or_default()
-        + MINION_INTRINSIC_CRIT_BONUS;
+    let crit_bonus = constants.monster.base_critical_hit_damage_bonus + MINION_INTRINSIC_CRIT_BONUS;
     vec![
         base("CritMultiplier", crit_bonus),
         base("CritChanceCap", 100.0),
@@ -44,11 +39,8 @@ fn base_mods(minion: &MinionDef, constants: &GameConstantsBundle) -> Vec<Mod> {
 
 /// Weapon of a minion: its base damage at `level`, spread around the average
 /// (`CalcActiveSkill.lua:984-1030`).
-fn minion_weapon(minion: &MinionDef, level: u32, constants: &GameConstantsBundle) -> Weapon {
-    let table = constants
-        .monster_stat_at_level("monsterAllyDamageTable", level)
-        .unwrap_or_default()
-        .floor();
+fn minion_weapon(minion: &MinionDef, level: u32, constants: &Poe2Constants) -> Weapon {
+    let table = constants.monster_tables.ally_damage.at_level(level).floor();
     let mut damage = table * minion.damage;
     if !minion.base_damage_ignores_attack_speed {
         damage *= minion.attack_time;
@@ -92,7 +84,7 @@ pub(in crate::calc::offence) fn minion_actor<'a>(
     setup: &SkillSetup,
     skill_level: u32,
     data: &'a GameDataBundle,
-    constants: &GameConstantsBundle,
+    constants: &Poe2Constants,
 ) -> Option<MinionActor<'a>> {
     let minion_id = summon.minion_list.first()?;
     let minion = data.minions.get(minion_id)?;
@@ -133,9 +125,7 @@ pub(in crate::calc::offence) fn minion_actor<'a>(
         config: env.config.clone(),
         gear,
         warcries: env.warcries,
-        misc: env.misc.clone(),
-        game_constants: env.game_constants.clone(),
-        ..Env::default()
+        ..Env::new(constants)
     };
     Some(MinionActor { env: actor, skill })
 }
@@ -147,7 +137,7 @@ mod tests {
     use pob_core::mod_db::{
         EvalConfig, Mod, ModStore, ModTag, ModType, ModValue, MultiplierTag, PerStatTag,
     };
-    use pob_data_gen::constants::GameConstantsBundle;
+    use pob_data_gen::constants::Poe2Constants;
     use pob_data_gen::game_data::{GameDataBundle, MinionDef};
     use serde_json::json;
 
@@ -155,19 +145,12 @@ mod tests {
     use crate::calc::setup::Env;
     use crate::calc::skill::SkillSetup;
 
-    fn constants_with_damage_table(table: &[f64]) -> Result<GameConstantsBundle, String> {
-        serde_json::from_value(json!({
-            "game": "poe2",
-            "upstream_commit": "t",
-            "character_constants": {},
-            "monster_constants": {},
-            "game_constants": {},
-            "misc_constants": {},
+    fn constants_with_damage_table(table: &[f64]) -> Result<Poe2Constants, String> {
+        pob_fixtures::poe2_constants_with(json!({
             "monster_tables": {
                 "monsterAllyDamageTable": table,
                 "minionLevelTable": [1.0, 20.0]
-            },
-            "skill_stat_map": {}
+            }
         }))
         .map_err(|e| e.to_string())
     }
@@ -179,6 +162,7 @@ mod tests {
         table[19] = 50.39;
         let constants = constants_with_damage_table(&table)?;
         let minion: MinionDef = serde_json::from_value(json!({
+            "fire_resist": 0, "cold_resist": 0, "lightning_resist": 0, "chaos_resist": 0, "hostile": false, "skill_list": [],
             "name": "Living Lightning",
             "life": 1.0,
             "damage": 0.35,
@@ -193,32 +177,35 @@ mod tests {
     }
 
     fn minion_data(extra_mods: &serde_json::Value) -> Result<GameDataBundle, String> {
-        serde_json::from_value(json!({
+        serde_json::from_value(pob_fixtures::complete_game_data(json!({
             "game": "poe2",
             "upstream_commit": "t",
             "gems": [],
             "bases": [],
             "skills": [
                 {
+                    "quality_stats": [], "alt_quality_stats": [],
                     "id": "SummonTest", "name": "SummonTest", "is_support": false,
                     "skill_types": [], "require_skill_types": [], "add_skill_types": [],
-                    "exclude_skill_types": [], "levels": [], "stat_sets": [{"stat_keys": [], "constant_stats": [], "levels": []}],
+                    "exclude_skill_types": [], "levels": [], "stat_sets": [{"base_flags": [], "stat_map": {}, "stat_keys": [], "constant_stats": [], "levels": []}],
                     "minion_list": ["MinionTest"]
                 },
                 {
+                    "quality_stats": [], "alt_quality_stats": [],
                     "id": "MinionHit", "name": "MinionHit", "is_support": false,
                     "skill_types": ["Attack"], "require_skill_types": [], "add_skill_types": [],
-                    "exclude_skill_types": [], "levels": [], "stat_sets": [{"stat_keys": [], "constant_stats": [], "levels": []}]
+                    "exclude_skill_types": [], "levels": [], "stat_sets": [{"base_flags": [], "stat_map": {}, "stat_keys": [], "constant_stats": [], "levels": []}]
                 }
             ],
             "minions": {
                 "MinionTest": {
+                    "fire_resist": 0, "cold_resist": 0, "lightning_resist": 0, "chaos_resist": 0, "damage_spread": 0, "base_damage_ignores_attack_speed": false, "hostile": false,
                     "name": "MinionTest", "life": 1.0, "damage": 1.0, "attack_time": 1.0,
                     "skill_list": ["MinionHit"],
                     "mod_list": extra_mods
                 }
             }
-        }))
+        })))
         .map_err(|e| e.to_string())
     }
 
@@ -226,7 +213,7 @@ mod tests {
     fn minion_and_parent_scaling_tags_keep_their_order() -> Result<(), String> {
         let data = minion_data(&json!([]))?;
         let constants = constants_with_damage_table(&[10.0])?;
-        let mut env = Env::default();
+        let mut env = Env::new(&constants);
         env.db.state.set_stat("Int", 300.0);
         let damage = Mod::number("Damage", ModType::Inc, 10.0)
             .with_tag(ModTag::Multiplier(MultiplierTag {
@@ -265,7 +252,7 @@ mod tests {
         let constants = constants_with_damage_table(&[10.0])?;
         let aura =
             crate::mod_parser::parse_mod("Allies in your Presence deal 50% increased Damage").mods;
-        let mut env = Env::default();
+        let mut env = Env::new(&constants);
         env.db.add_list(&aura);
         let setup = SkillSetup::default();
         let cfg = EvalConfig::default();
@@ -306,7 +293,7 @@ mod tests {
     fn extra_aura_evaluates_enemy_conditions_and_player_actor_alias() -> Result<(), String> {
         let data = minion_data(&json!([]))?;
         let constants = constants_with_damage_table(&[10.0])?;
-        let mut env = Env::default();
+        let mut env = Env::new(&constants);
         env.db.state.set_stat("Int", 200.0);
 
         let enemy_aura =

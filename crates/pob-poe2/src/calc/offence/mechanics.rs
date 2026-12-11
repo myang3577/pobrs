@@ -2,7 +2,7 @@
 //! chance, and critical strikes (`CalcOffence.lua` upstream).
 
 use pob_core::mod_db::{EvalConfig, ModDB, ModFlags, ModStore, ModType, ModValue};
-use pob_data_gen::constants::GameConstantsBundle;
+use pob_data_gen::constants::Poe2Constants;
 use pob_data_gen::game_data::{GameDataBundle, SkillDef, SkillLevelDef};
 
 use super::super::damage::{Damage, Enemy, TYPES};
@@ -12,8 +12,6 @@ use super::super::skill::{self, MainSkill, SkillSetup};
 
 /// Attack rate of an unarmed character (`data.unarmedWeaponData`).
 const UNARMED_ATTACK_RATE: f64 = 1.65;
-/// Critical hit chance of an unarmed character in percent, when the constants lack it.
-const UNARMED_CRIT_CHANCE: f64 = 5.0;
 /// Highest unarmed physical damage by class id. Other classes have 5.
 const UNARMED_MAX_DAMAGE: [(u32, f64); 4] = [(0, 6.0), (6, 8.0), (9, 6.0), (11, 6.0)];
 /// Lowest unarmed physical damage.
@@ -22,8 +20,6 @@ const UNARMED_MIN_DAMAGE: f64 = 2.0;
 const WEAPON_DAMAGE_COUNT: usize = 5;
 /// Index of each damage type of [`TYPES`] in the damage list of a weapon.
 const WEAPON_INDEX: [usize; 5] = [0, 3, 2, 1, 4];
-/// Highest physical damage reduction of an enemy in percent.
-const ENEMY_PHYSICAL_CAP: f64 = 75.0;
 
 #[derive(Debug, Clone, Copy)]
 pub(super) struct ReloadStats {
@@ -63,7 +59,7 @@ pub(super) fn is_self_cast(setup: &SkillSetup) -> bool {
 pub(super) fn apply_crossbow_ammo_mods(
     main: &MainSkill<'_>,
     data: &GameDataBundle,
-    constants: Option<&GameConstantsBundle>,
+    constants: &Poe2Constants,
     (level_bonus, include_alt_quality): (f64, bool),
     db: &mut ModDB<'_>,
 ) {
@@ -264,10 +260,7 @@ pub(super) fn inherent_damage(
     }
 }
 
-pub(super) fn build_enemy<'a>(
-    env: &'a Env<'a>,
-    constants: Option<&GameConstantsBundle>,
-) -> Enemy<'a> {
+pub(super) fn build_enemy<'a>(env: &'a Env<'a>, constants: &Poe2Constants) -> Enemy<'a> {
     let cfg = EvalConfig::default();
     let armour = match env.enemy_db.override_val(&["Armour"], &cfg) {
         Some(ModValue::Number(n)) => n,
@@ -277,15 +270,9 @@ pub(super) fn build_enemy<'a>(
         db: &env.enemy_db,
         config: &env.config,
         armour,
-        physical_cap: constants
-            .and_then(|c| {
-                c.monster_constants
-                    .get("maximum_physical_damage_reduction_%")
-            })
-            .copied()
-            .unwrap_or(ENEMY_PHYSICAL_CAP),
-        neg_armour_bonus_cap: env.misc("NegArmourDmgBonusCap", 100.0),
-        max_resist_base: env.misc("EnemyMaxResist", 75.0),
+        physical_cap: constants.monster.maximum_physical_damage_reduction,
+        neg_armour_bonus_cap: env.misc.neg_armour_dmg_bonus_cap,
+        max_resist_base: env.misc.enemy_max_resist,
     }
 }
 
@@ -329,14 +316,12 @@ pub(super) fn speed(input: &SpeedInput<'_>, db: &dyn ModStore, cfg: &EvalConfig)
     }
 }
 
-pub(super) fn unarmed_weapon(env: &Env, constants: Option<&GameConstantsBundle>) -> Weapon {
+pub(super) fn unarmed_weapon(env: &Env, constants: &Poe2Constants) -> Weapon {
     let max = UNARMED_MAX_DAMAGE
         .iter()
         .find(|(class, _)| Some(*class) == env.class_id)
         .map_or(5.0, |(_, max)| *max);
-    let crit = constants
-        .and_then(|c| c.character_const("unarmed_base_critical_strike_chance"))
-        .map_or(UNARMED_CRIT_CHANCE, |value| value / 100.0);
+    let crit = constants.character.unarmed_base_critical_strike_chance / 100.0;
     let mut damage = vec![(0.0, 0.0); WEAPON_DAMAGE_COUNT];
     damage[0] = (UNARMED_MIN_DAMAGE, max);
     Weapon {

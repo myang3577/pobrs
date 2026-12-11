@@ -1,14 +1,12 @@
 //! Enemy defences and monster tables.
 
-use pob_data_gen::constants::GameConstantsBundle;
+use pob_data_gen::constants::Poe1Constants;
 
 use super::config::Config;
 use super::modlib::round;
 use super::setup::boss_skill::BossSkill;
 use super::weapon::DAMAGE_TYPES;
 
-/// Fallback for `data.misc.MaxEnemyLevel`.
-const DEFAULT_MAX_ENEMY_LEVEL: u32 = 85;
 /// Mean Pinnacle boss armour multiplier from `Data/Bosses.lua` (`PinnacleArmourMean`).
 const PINNACLE_ARMOUR_MEAN: f64 = 150.0;
 /// Mean Pinnacle boss evasion multiplier from `Data/Bosses.lua` (`PinnacleEvasionMean`).
@@ -17,14 +15,6 @@ const PINNACLE_EVASION_MEAN: f64 = 124.909_090_909_090_9;
 const UBER_ARMOUR_MEAN: f64 = 125.0;
 /// Mean Uber boss evasion multiplier from `Data/Bosses.lua`.
 const UBER_EVASION_MEAN: f64 = 116.571_428_571_428_6;
-
-/// Highest enemy level (`data.misc.MaxEnemyLevel`).
-pub(super) fn max_level(constants: Option<&GameConstantsBundle>) -> u32 {
-    constants
-        .and_then(|bundle| bundle.misc_const("MaxEnemyLevel"))
-        .filter(|level| *level >= 1.0)
-        .map_or(DEFAULT_MAX_ENEMY_LEVEL, whole_level)
-}
 
 #[expect(
     clippy::cast_possible_truncation,
@@ -38,26 +28,16 @@ pub(super) fn whole_level(value: f64) -> u32 {
 
 /// Enemy level: the config value, or else the boss placeholder (84/85) or character level, up to
 /// the maximum enemy level (`ConfigTab:UpdateLevel`).
-pub(super) fn level(
-    config: &Config,
-    character_level: u32,
-    constants: Option<&GameConstantsBundle>,
-) -> u32 {
-    let max = max_level(constants);
+pub(super) fn level(config: &Config, character_level: u32, constants: &Poe1Constants) -> u32 {
+    let max = constants.misc.max_enemy_level;
     if let Some(lvl) = config.enemy_level() {
         return lvl.min(max);
     }
-    if constants
-        .and_then(|c| c.misc_const("pinnacleBossDPSMult"))
-        .is_some()
-    {
-        match config.text("enemyIsBoss").unwrap_or("Pinnacle") {
-            "Pinnacle" => return 84.min(max),
-            "Uber" => return 85.min(max),
-            _ => {}
-        }
+    match config.text("enemyIsBoss").unwrap_or("Pinnacle") {
+        "Pinnacle" => 84.min(max),
+        "Uber" => 85.min(max),
+        _ => character_level.min(max),
     }
-    character_level.min(max)
 }
 
 /// Defences and attack profile of the enemy, from the config (`enemyDB` of `CalcSetup`).
@@ -66,8 +46,8 @@ pub(super) struct Enemy {
     pub(super) armour: f64,
     pub(super) evasion: f64,
     pub(super) block: f64,
-    /// Configured hit damage per type in [`DAMAGE_TYPES`] order, if any value is present.
-    damage: Option<[f64; 5]>,
+    /// Hit damage per type in [`DAMAGE_TYPES`] order.
+    damage: [f64; 5],
     /// Enemy critical strike chance in percent before player evasion (`enemyCritChance`).
     pub(super) crit_chance: f64,
     /// Enemy critical strike bonus multiplier in percent (`enemyCritDamage`).
@@ -95,7 +75,6 @@ const ENEMY_MAX_RESIST: f64 = 75.0;
 const MAX_RESIST_CAP: f64 = 90.0;
 
 struct BossDefaults {
-    level: u32,
     damage: [f64; 5],
     resist: [f64; 4],
     player_pen: [f64; 4],
@@ -105,73 +84,61 @@ struct BossDefaults {
 }
 
 impl BossDefaults {
-    fn from_constants(
-        boss_tier: &str,
-        enemy_level: u32,
-        constants: Option<&GameConstantsBundle>,
-    ) -> Option<Self> {
-        let bundle = constants?;
-        let pinnacle_mult = bundle.misc_const("pinnacleBossDPSMult")?;
-        let std_mult = bundle.misc_const("stdBossDPSMult").unwrap_or(10.0 / 11.0);
-        let uber_mult = bundle.misc_const("uberBossDPSMult").unwrap_or(10.0 / 4.25);
-        let max_lvl = max_level(Some(bundle));
-        let default_lvl = match boss_tier {
-            "Pinnacle" => enemy_level.max(84).min(max_lvl),
-            "Uber" => enemy_level.max(85).min(max_lvl),
-            _ => enemy_level.min(max_lvl),
-        };
-        let base_dmg = table_value(Some(bundle), "monsterDamageTable", default_lvl).unwrap_or(0.0);
-        let base_armour =
-            table_value(Some(bundle), "monsterArmourTable", default_lvl).unwrap_or(0.0);
-        let base_evasion =
-            table_value(Some(bundle), "monsterEvasionTable", default_lvl).unwrap_or(0.0);
+    fn from_constants(boss_tier: &str, enemy_level: u32, constants: &Poe1Constants) -> Self {
+        let misc = &constants.misc;
+        let level = match boss_tier {
+            "Pinnacle" => enemy_level.max(84),
+            "Uber" => enemy_level.max(85),
+            _ => enemy_level,
+        }
+        .min(misc.max_enemy_level);
+        let tables = &constants.monster_tables;
+        let base_dmg = tables.damage.at_level(level);
+        let base_armour = tables.armour.at_level(level);
+        let base_evasion = tables.evasion.at_level(level);
         match boss_tier {
-            "None" => Some(Self {
-                level: default_lvl,
+            "None" => Self {
                 damage: [round(base_dmg * 1.5), 0.0, 0.0, 0.0, 0.0],
                 resist: [0.0; 4],
                 player_pen: [0.0; 4],
                 armour: base_armour,
                 evasion: base_evasion,
                 damage_taken_mult: 1.0,
-            }),
+            },
             "Boss" => {
-                let d = round(base_dmg * 1.5 * std_mult);
-                Some(Self {
-                    level: default_lvl,
+                let d = round(base_dmg * 1.5 * misc.std_boss_dps_mult);
+                Self {
                     damage: [d, d, d, d, round(d / 2.5)],
                     resist: [40.0, 40.0, 40.0, 25.0],
                     player_pen: [0.0; 4],
                     armour: base_armour,
                     evasion: base_evasion,
                     damage_taken_mult: 1.0,
-                })
+                }
             }
             "Uber" => {
-                let d = round(base_dmg * 1.5 * uber_mult);
-                let pen = bundle.misc_const("uberBossPen").unwrap_or(8.0);
-                Some(Self {
-                    level: default_lvl,
+                let d = round(base_dmg * 1.5 * misc.uber_boss_dps_mult);
+                let pen = misc.uber_boss_pen;
+                Self {
                     damage: [d, d, d, d, round(d / 4.0)],
                     resist: [50.0, 50.0, 50.0, 30.0],
                     player_pen: [pen, pen, pen, 0.0],
                     armour: round(base_armour * UBER_ARMOUR_MEAN / 100.0),
                     evasion: round(base_evasion * UBER_EVASION_MEAN / 100.0),
                     damage_taken_mult: 0.3,
-                })
+                }
             }
             _ => {
-                let d = round(base_dmg * 1.5 * pinnacle_mult);
-                let pen = bundle.misc_const("pinnacleBossPen").unwrap_or(3.0);
-                Some(Self {
-                    level: default_lvl,
+                let d = round(base_dmg * 1.5 * misc.pinnacle_boss_dps_mult);
+                let pen = misc.pinnacle_boss_pen;
+                Self {
                     damage: [d, d, d, d, round(d / 2.5)],
                     resist: [50.0, 50.0, 50.0, 30.0],
                     player_pen: [pen, pen, pen, 0.0],
                     armour: round(base_armour * PINNACLE_ARMOUR_MEAN / 100.0),
                     evasion: round(base_evasion * PINNACLE_EVASION_MEAN / 100.0),
                     damage_taken_mult: 1.0,
-                })
+                }
             }
         }
     }
@@ -179,10 +146,10 @@ impl BossDefaults {
 
 impl Enemy {
     /// Reads the enemy config values with `PoB` boss placeholder fallbacks.
-    pub(super) fn from_config_with_constants(
+    pub(super) fn from_config(
         config: &Config,
         enemy_level: u32,
-        constants: Option<&GameConstantsBundle>,
+        constants: &Poe1Constants,
         preset: Option<&BossSkill>,
     ) -> Self {
         let boss_tier = config.text("enemyIsBoss").unwrap_or("Pinnacle");
@@ -193,30 +160,20 @@ impl Enemy {
                 |p| p.crit_chance,
             )
         });
-        let crit_damage = config.number("enemyCritDamage").unwrap_or_else(|| {
-            constants
-                .and_then(|c| {
-                    c.monster_constants
-                        .get("base_critical_strike_multiplier")
-                        .copied()
-                })
-                .map_or(30.0, |m| m - 100.0)
-        });
+        let crit_damage = config
+            .number("enemyCritDamage")
+            .unwrap_or(constants.monster.base_critical_strike_multiplier - 100.0);
         let mut enemy = Self {
-            armour: config
-                .number("enemyArmour")
-                .unwrap_or_else(|| defaults.as_ref().map_or(0.0, |d| d.armour)),
-            evasion: config
-                .number("enemyEvasion")
-                .unwrap_or_else(|| defaults.as_ref().map_or(0.0, |d| d.evasion)),
+            armour: config.number("enemyArmour").unwrap_or(defaults.armour),
+            evasion: config.number("enemyEvasion").unwrap_or(defaults.evasion),
             block: config.number("enemyBlockChance").unwrap_or(0.0),
             damage: preset.map_or_else(
-                || Self::damage_from(config, defaults.as_ref(), enemy_level, constants),
+                || Self::damage_from(config, &defaults),
                 |p| {
-                    Some(p.damage(
+                    p.damage(
                         config,
-                        table_value(constants, "monsterDamageTable", enemy_level),
-                    ))
+                        constants.monster_tables.damage.at_level(enemy_level),
+                    )
                 },
             ),
             crit_chance,
@@ -235,15 +192,13 @@ impl Enemy {
             skill_time_ms: config.input_number("enemySpeed").unwrap_or_else(|| {
                 preset.map_or_else(|| config.number("enemySpeed").unwrap_or(700.0), |p| p.speed)
             }),
-            damage_taken_mult: defaults.as_ref().map_or(1.0, |d| d.damage_taken_mult)
-                * config.delirious().0,
+            damage_taken_mult: defaults.damage_taken_mult * config.delirious().0,
             ..Self::default()
         };
         for (i, kind) in RESIST_TYPES.iter().enumerate() {
-            let def_res = defaults.as_ref().map_or(0.0, |d| d.resist[i]);
             enemy.resist[i] = config
                 .number(&format!("enemy{kind}Resist"))
-                .unwrap_or(def_res);
+                .unwrap_or(defaults.resist[i]);
             enemy.max_resist[i] = if config.flag("enemyMaxResist") {
                 ENEMY_MAX_RESIST
             } else {
@@ -252,10 +207,9 @@ impl Enemy {
                     .unwrap_or(ENEMY_MAX_RESIST)
                     .clamp(ENEMY_MAX_RESIST, MAX_RESIST_CAP)
             };
-            let def_pen = defaults.as_ref().map_or(0.0, |d| d.player_pen[i]);
             let pen_input = format!("enemy{kind}Pen");
             enemy.player_pen[i] = preset.map_or_else(
-                || config.number(&pen_input).unwrap_or(def_pen),
+                || config.number(&pen_input).unwrap_or(defaults.player_pen[i]),
                 |p| {
                     config
                         .input_number(&pen_input)
@@ -263,46 +217,26 @@ impl Enemy {
                 },
             );
         }
-        let _ = defaults.map(|d| d.level);
         enemy
     }
 
-    fn damage_from(
-        config: &Config,
-        defaults: Option<&BossDefaults>,
-        enemy_level: u32,
-        constants: Option<&GameConstantsBundle>,
-    ) -> Option<[f64; 5]> {
-        let mut damage = [0.0; 5];
-        let mut any_configured = false;
-        for (i, kind) in DAMAGE_TYPES.iter().enumerate() {
-            if let Some(value) = config.number(&format!("enemy{kind}Damage")) {
-                damage[i] = value;
-                any_configured = true;
-            } else if let Some(def) = defaults {
-                damage[i] = def.damage[i];
+    /// The configured hit damage per type, else the damage of the boss tier.
+    fn damage_from(config: &Config, defaults: &BossDefaults) -> [f64; 5] {
+        let mut damage = defaults.damage;
+        for (value, kind) in damage.iter_mut().zip(DAMAGE_TYPES) {
+            if let Some(configured) = config.number(&format!("enemy{kind}Damage")) {
+                *value = configured;
             }
         }
-        if any_configured {
-            return Some(damage);
-        }
-        if let Some(def) = defaults {
-            let any_default = def.damage.iter().any(|&v| v > 0.0);
-            return any_default.then_some(def.damage);
-        }
-        // Fallback for unit-test constant stubs lacking full Pinnacle boss tables.
-        let base_phys = table_value(constants, "monsterDamageTable", enemy_level)?;
-        let mult = constants
-            .and_then(|c| c.misc_const("pinnacleBossDPSMult"))
-            .unwrap_or(8.0 / 4.4);
-        damage[0] = round(base_phys * 1.5 * mult);
-        Some(damage)
+        damage
     }
 
-    /// Configured hit damage of one type (`enemy<Type>Damage`), before critical strikes.
-    pub(super) fn damage(&self, kind: &str) -> Option<f64> {
-        let index = DAMAGE_TYPES.iter().position(|k| *k == kind)?;
-        self.damage.map(|damage| damage[index])
+    /// Hit damage of one type (`enemy<Type>Damage`), before critical strikes.
+    pub(super) fn damage(&self, kind: &str) -> f64 {
+        DAMAGE_TYPES
+            .iter()
+            .position(|k| *k == kind)
+            .map_or(0.0, |index| self.damage[index])
     }
 
     /// Enemy penetration against player resistance of `kind` (`enemy<Type>Pen`).
@@ -334,25 +268,23 @@ impl Enemy {
     }
 }
 
-/// Reads a monster table entry (`data.monster*Table[level]`) from the game constants.
-pub(super) fn table_value(
-    constants: Option<&GameConstantsBundle>,
-    name: &str,
-    level: u32,
-) -> Option<f64> {
-    let index = usize::try_from(level.max(1) - 1).ok()?;
-    let table = constants?.monster_tables.get(name)?;
-    table.get(index).or_else(|| table.last()).copied()
-}
-
 #[cfg(test)]
 mod tests {
+    use pob_core::build_xml::BuildDocument;
+
     use super::*;
 
     #[test]
-    fn level_is_capped_at_the_maximum() {
-        let config = Config::default();
-        assert_eq!(level(&config, 100, None), 85);
-        assert_eq!(level(&config, 60, None), 60);
+    fn level_is_capped_at_the_maximum() -> Result<(), Box<dyn std::error::Error>> {
+        let constants = pob_fixtures::poe1_constants()?;
+        let doc = BuildDocument::parse(
+            r#"<PathOfBuilding><Build className="Witch"/><Config>
+            <Input name="enemyIsBoss" string="None"/></Config></PathOfBuilding>"#,
+        )?;
+        let config = Config::from_document(&doc);
+        assert_eq!(level(&config, 100, &constants), 85);
+        assert_eq!(level(&config, 60, &constants), 60);
+        assert_eq!(level(&Config::default(), 60, &constants), 84);
+        Ok(())
     }
 }

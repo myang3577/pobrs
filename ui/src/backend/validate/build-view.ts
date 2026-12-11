@@ -65,7 +65,7 @@ function parseBuildSummary(value: unknown, command: string): BuildSummary | null
 function parseRestoreError(value: unknown, command: string, index: number): RestoreError {
   const obj = expectRecord(value, command, `restore_errors[${index}]`);
   return {
-    dir: expectString(obj, "dir", command),
+    dir: expectNullableString(obj, "dir", command),
     game: parseGameValue(obj["game"], command, `restore_errors[${index}].game`),
     message: expectString(obj, "message", command),
   };

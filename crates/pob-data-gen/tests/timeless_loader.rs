@@ -1,16 +1,16 @@
 //! Tests for the Legion tables of a game data bundle and the timeless jewel lookup tables.
 
 use std::fs;
-use std::io::Write;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
-use flate2::Compression;
-use flate2::write::ZlibEncoder;
 use pob_data_gen::game_data::GameDataBundle;
+use pob_fixtures::write_timeless_table;
 
 const BUNDLE: &str = r#"{
+  "minions": {}, "uniques": [], "item_affixes": [],
   "game": "poe1", "upstream_commit": "test", "bases": [], "gems": [], "skills": [],
   "legion": {
+    "abyss_notable_names": {},
     "nodes": [{"id": "karui_keystone_1", "name": "Strength of Blood", "stat_lines": ["a"],
                "sorted_stats": [], "stats": []}],
     "additions": []
@@ -28,33 +28,38 @@ fn temp_dir(name: &str) -> Result<PathBuf, std::io::Error> {
     Ok(dir)
 }
 
-fn compress(bytes: &[u8]) -> Result<Vec<u8>, std::io::Error> {
-    let mut encoder = ZlibEncoder::new(Vec::new(), Compression::default());
-    encoder.write_all(bytes)?;
-    encoder.finish()
+#[test]
+fn poe1_bundle_needs_its_timeless_tables() -> Result<(), Box<dyn std::error::Error>> {
+    let (_, dir) = load("required")?;
+    let bundle = dir.with_file_name("game-data-poe1.json");
+    fs::remove_file(dir.join("LethalPride.zip"))?;
+    // Upstream has some tables in pieces. The export joins them, and a piece is not a table.
+    fs::rename(
+        dir.join("AbyssZorath.zip"),
+        dir.join("AbyssZorath.zip.part0"),
+    )?;
+    let err = GameDataBundle::from_path(&bundle).err().unwrap_or_default();
+    assert!(err.contains("missing timeless jewel tables"), "{err}");
+    assert!(err.ends_with(": LethalPride.zip, AbyssZorath.zip"), "{err}");
+
+    pob_fixtures::write_timeless_tables(dir.parent().ok_or("no parent")?)?;
+    fs::write(&bundle, BUNDLE.replace("timeless_index", "unknown"))?;
+    let err = GameDataBundle::from_path(&bundle).err().unwrap_or_default();
+    assert!(err.contains("no timeless_index"), "{err}");
+
+    // `PoE` 2 has no lookup tables.
+    fs::write(&bundle, BUNDLE.replace("poe1", "poe2"))?;
+    fs::remove_dir_all(&dir)?;
+    assert!(GameDataBundle::from_path(&bundle).is_ok());
+    Ok(())
 }
 
 fn load(name: &str) -> Result<(GameDataBundle, PathBuf), Box<dyn std::error::Error>> {
     let dir = temp_dir(name)?;
     fs::write(dir.join("game-data-poe1.json"), BUNDLE)?;
+    pob_fixtures::write_timeless_tables(&dir)?;
     let bundle = GameDataBundle::from_path(&dir.join("game-data-poe1.json"))?;
     Ok((bundle, dir.join("timeless")))
-}
-
-#[test]
-fn bundle_without_legion_tables_loads() -> Result<(), Box<dyn std::error::Error>> {
-    let json = r#"{"game": "poe1", "upstream_commit": "t", "bases": [], "gems": [], "skills": []}"#;
-    let bundle: GameDataBundle = serde_json::from_str(json)?;
-    assert_eq!(
-        bundle.legion.nodes,
-        [] as [pob_data_gen::game_data::LegionNodeDef; 0]
-    );
-    assert_eq!(
-        bundle.timeless_index.nodes,
-        [] as [pob_data_gen::game_data::TimelessNodeIndex; 0]
-    );
-    assert_eq!(bundle.timeless_lookup(2, 10000, 6), [] as [u32; 0]);
-    Ok(())
 }
 
 #[test]
@@ -69,27 +74,23 @@ fn reads_legion_tables_and_global_ids() -> Result<(), Box<dyn std::error::Error>
     );
     assert_eq!(bundle.timeless_index.global_id(2, 0), 337);
     assert_eq!(bundle.timeless_index.global_id(2, 5), 5);
-    // A missing `timeless` directory finds nothing.
-    assert_eq!(bundle.timeless_lookup(2, 10000, 6), [] as [u32; 0]);
     Ok(())
 }
 
 #[test]
-fn reads_compressed_and_split_tables() -> Result<(), Box<dyn std::error::Error>> {
-    let (bundle, dir) = load("compressed")?;
+fn reads_one_byte_for_each_seed_and_passive() -> Result<(), Box<dyn std::error::Error>> {
+    let (bundle, dir) = load("bytes")?;
     // Lethal Pride: one byte per seed (10000 to 18000) for each indexed passive.
     let mut table = vec![9; 8001];
     table[7] = 0;
-    let zipped = compress(&table)?;
-    let (first, second) = zipped.split_at(zipped.len() / 2);
-    fs::write(dir.join("LethalPride.zip.part0"), first)?;
-    fs::write(dir.join("LethalPride.zip.part1"), second)?;
+    write_timeless_table(&dir.join("LethalPride.zip"), &table)?;
+    let lut = bundle.legion_lut(2)?;
     // The first passive has local id 0, which maps to 337.
-    assert_eq!(bundle.timeless_lookup(2, 10007, 6), vec![337]);
-    assert_eq!(bundle.timeless_lookup(2, 10008, 6), vec![9]);
+    assert_eq!(bundle.timeless_lookup(&lut, 10007, 6), vec![337]);
+    assert_eq!(bundle.timeless_lookup(&lut, 10008, 6), vec![9]);
     // Seeds out of range and unknown passives find nothing.
-    assert_eq!(bundle.timeless_lookup(2, 9999, 6), [] as [u32; 0]);
-    assert_eq!(bundle.timeless_lookup(2, 10007, 1), [] as [u32; 0]);
+    assert_eq!(bundle.timeless_lookup(&lut, 9999, 6), [] as [u32; 0]);
+    assert_eq!(bundle.timeless_lookup(&lut, 10007, 1), [] as [u32; 0]);
     Ok(())
 }
 
@@ -101,37 +102,75 @@ fn reads_glorious_vanity_entries_of_variable_length() -> Result<(), Box<dyn std:
     table[1] = 2; // Passive 0, seed 101.
     table[7901] = 3; // Passive 1, seed 100.
     table.extend([0, 20, 0, 5, 6]);
-    fs::write(dir.join("GloriousVanity.zip"), compress(&table)?)?;
-    assert_eq!(bundle.timeless_lookup(1, 101, 6), vec![337, 20]);
-    assert_eq!(bundle.timeless_lookup(1, 100, 529), vec![337, 5, 6]);
-    assert_eq!(bundle.timeless_lookup(1, 102, 6), [] as [u32; 0]);
+    write_timeless_table(&dir.join("GloriousVanity.zip"), &table)?;
+    let lut = bundle.legion_lut(1)?;
+    assert_eq!(bundle.timeless_lookup(&lut, 101, 6), vec![337, 20]);
+    assert_eq!(bundle.timeless_lookup(&lut, 100, 529), vec![337, 5, 6]);
+    assert_eq!(bundle.timeless_lookup(&lut, 102, 6), [] as [u32; 0]);
+    Ok(())
+}
+
+/// Checks that the Lethal Pride and the Tecrod table of `bundle` give an error that names the
+/// file.
+fn assert_unreadable(bundle: &GameDataBundle, dir: &Path) {
+    for (err, file) in [
+        (bundle.legion_lut(2).err(), "LethalPride.zip"),
+        (bundle.abyss_lut(7).err(), "AbyssTecrod.zip"),
+    ] {
+        let err = err.unwrap_or_default();
+        let path = dir.join(file).display().to_string();
+        assert!(err.contains(&path), "{file}: {err}");
+    }
+}
+
+#[test]
+fn a_table_that_cannot_be_read_is_an_error() -> Result<(), Box<dyn std::error::Error>> {
+    // The tables of the fixture inflate, but they lack the data of the passives.
+    let (bundle, dir) = load("damaged")?;
+    assert_unreadable(&bundle, &dir);
+
+    for damage in ["empty", "truncated", "not zlib data"] {
+        let (bundle, dir) = load("damaged")?;
+        for file in ["LethalPride.zip", "AbyssTecrod.zip"] {
+            write_timeless_table(&dir.join(file), &vec![9; 8001])?;
+            let bytes = fs::read(dir.join(file))?;
+            let damaged = match damage {
+                "empty" => &[],
+                "truncated" => &bytes[..bytes.len() / 2],
+                text => text.as_bytes(),
+            };
+            fs::write(dir.join(file), damaged)?;
+        }
+        assert_unreadable(&bundle, &dir);
+        let message = bundle.legion_lut(2).err().unwrap_or_default();
+        assert!(
+            message.ends_with("is truncated or damaged"),
+            "{damage}: {message}"
+        );
+    }
+
+    let (bundle, dir) = load("damaged")?;
+    fs::remove_dir_all(&dir)?;
+    assert_unreadable(&bundle, &dir);
     Ok(())
 }
 
 #[test]
-fn checked_offsets_return_empty_on_overflowing_index() -> Result<(), Box<dyn std::error::Error>> {
+fn an_index_that_overflows_the_table_is_an_error() -> Result<(), Box<dyn std::error::Error>> {
     use pob_data_gen::game_data::{TimelessIndex, TimelessNodeIndex};
     let (mut bundle, dir) = load("overflow")?;
-    fs::write(dir.join("GloriousVanity.bin"), vec![0; 7901])?;
+    write_timeless_table(&dir.join("GloriousVanity.zip"), &vec![0; 7901])?;
+    let nodes = [(5, 0), (6, u32::MAX)].map(|(id, index)| TimelessNodeIndex {
+        id,
+        index,
+        size: u32::MAX,
+    });
     bundle.timeless_index = TimelessIndex {
         size: u32::MAX,
         size_notable: u32::MAX,
-        nodes: vec![
-            TimelessNodeIndex {
-                id: 5,
-                index: 0,
-                size: u32::MAX,
-            },
-            TimelessNodeIndex {
-                id: 6,
-                index: u32::MAX,
-                size: u32::MAX,
-            },
-        ],
+        nodes: nodes.to_vec(),
         local_to_global: Vec::new(),
     };
-    assert_eq!(bundle.timeless_lookup(1, 100, 6), [] as [u32; 0]);
-    assert_eq!(bundle.timeless_node_lookups(1, 6), [] as [Vec<u32>; 0]);
-    assert_eq!(bundle.timeless_lookup(1, 100, 5), [] as [u32; 0]);
+    assert!(bundle.legion_lut(1).is_err() && bundle.legion_lut(2).is_err());
     Ok(())
 }

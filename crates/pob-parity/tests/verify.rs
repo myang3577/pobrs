@@ -38,15 +38,18 @@ fn write_data(dir: &Path, game: Game) -> TestResult {
     let version = pob_data_gen::default_tree_version(game);
     let class = json!({"id": 1, "name": if game == Game::Poe1 { "Marauder" } else { "Sorceress" },
         "base_str": 20, "base_dex": 10, "base_int": 10, "start_node": 1, "ascendancies": []});
-    let node = json!({"id": 1, "name": "Start", "kind": "normal", "ascendancy_name": null,
+    let node = json!({"mastery_effect_ids": [], "id": 1, "name": "Start", "kind": "normal", "ascendancy_name": null,
         "class_start_index": null, "group_id": null, "orbit": null, "orbit_index": null,
         "out_edges": [], "in_edges": [], "stats": [], "grant_passive_points": 0});
-    let tree = json!({"game": game, "tree_version": version, "upstream_commit": "test",
+    let tree = json!({"mastery_effects": {}, "game": game, "tree_version": version, "upstream_commit": "test",
         "classes": [class], "groups": [], "nodes": [node]});
     write_json(&dir.join(format!("tree-{game}-{version}.json")), &tree)?;
-    let data = json!({"game": game, "upstream_commit": "test",
-        "bases": [], "gems": [], "skills": []});
-    write_json(&dir.join(format!("game-data-{game}.json")), &data)
+    let data = pob_fixtures::complete_game_data(json!({"game": game, "upstream_commit": "test",
+        "timeless_index": {"size": 0, "size_notable": 0, "local_to_global": [], "nodes": [{"id": 1, "index": 0, "size": 0}]},
+        "bases": [], "gems": [], "skills": []}));
+    write_json(&dir.join(format!("game-data-{game}.json")), &data)?;
+    pob_fixtures::write_data_files(game, dir)?;
+    Ok(())
 }
 
 /// Writes a corpus with one good build, one broken build, and one build without golden file.

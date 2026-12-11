@@ -12,7 +12,8 @@ use super::timeless::{Change, Conquest, roll_line};
 use crate::calc::cluster::{SubgraphLinks, is_child_expansion_socket, path_to_class_start};
 
 /// The passives that an Abyss jewel in `socket` changes. Zorath reads the allocated path from
-/// the socket to the class start. A socket in a cluster jewel changes nothing.
+/// the socket to the class start. A socket in a cluster jewel changes nothing. The error names a
+/// table file that cannot be read.
 pub(super) fn abyss_conquests(
     conquest: &Conquest,
     socket: u32,
@@ -20,12 +21,13 @@ pub(super) fn abyss_conquests(
     data: &GameDataBundle,
     spec: &TreeSpec,
     class_start: Option<u32>,
-) -> AbyssModifications {
+) -> Result<AbyssModifications, String> {
     let jewel_type = conquest.jewel_type();
-    abyss_path(jewel_type, socket, tree, spec, class_start)
-        .map_or_else(AbyssModifications::new, |path| {
-            data.abyss_lookup(jewel_type, conquest.seed, socket, &path)
-        })
+    let Some(path) = abyss_path(jewel_type, socket, tree, spec, class_start) else {
+        return Ok(AbyssModifications::new());
+    };
+    let lut = data.abyss_lut(jewel_type)?;
+    Ok(lut.lookup(&data.timeless_index, conquest.seed, socket, &path))
 }
 
 /// The path that the lookup table of an Abyss jewel in `socket` reads: the allocated path from

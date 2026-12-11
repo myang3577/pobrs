@@ -245,6 +245,7 @@ mod tests {
     fn base(name: &str, item_type: &str, req_level: u32) -> serde_json::Value {
         let hidden = name.starts_with("Hidden");
         json!({
+            "implicit_mod_types": [],
             "name": name, "item_type": item_type, "req_level": req_level, "hidden": hidden,
             "tags": [], "req_str": 0, "req_dex": 0, "req_int": 0, "sub_type": "Test",
         })
@@ -392,15 +393,15 @@ mod tests {
 
         let mut poe1 = bundle(Game::Poe1)?;
         poe1.data.runes = serde_json::from_value(json!([
-            {"name": "Desert Rune", "slots": [{"slot": "armour", "kind": "Rune", "lines": ["+12% to Fire Resistance"], "bonded": []}]}
+            {"name": "Desert Rune", "slots": [{"can_socket_in_unique_items": true, "can_socket_in_jewellery": true, "slot": "armour", "kind": "Rune", "lines": ["+12% to Fire Resistance"], "bonded": []}]}
         ]))?;
         state.load_bundle(poe1);
         assert_eq!(state.list_runes(Game::Poe1), []);
 
         let mut poe2 = bundle(Game::Poe2)?;
         poe2.data.runes = serde_json::from_value(json!([
-            {"name": "Iron Rune", "slots": [{"slot": "weapon", "kind": "Rune", "lines": ["20% increased Physical Damage"], "bonded": []}]},
-            {"name": "Desert Rune", "slots": [{"slot": "armour", "kind": "Rune", "lines": ["+12% to Fire Resistance"], "bonded": ["+1% to Maximum Fire Resistance"]}]}
+            {"name": "Iron Rune", "slots": [{"can_socket_in_unique_items": true, "can_socket_in_jewellery": true, "slot": "weapon", "kind": "Rune", "lines": ["20% increased Physical Damage"], "bonded": []}]},
+            {"name": "Desert Rune", "slots": [{"can_socket_in_unique_items": true, "can_socket_in_jewellery": true, "slot": "armour", "kind": "Rune", "lines": ["+12% to Fire Resistance"], "bonded": ["+1% to Maximum Fire Resistance"]}]}
         ]))?;
         state.load_bundle(poe2);
         let runes = state.list_runes(Game::Poe2);

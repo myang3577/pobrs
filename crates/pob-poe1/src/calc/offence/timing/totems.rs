@@ -69,10 +69,7 @@ pub(in super::super) fn calculate(
         }
     }
     let level = totem_level(skill, db, cfg);
-    let base_life = env
-        .constants
-        .and_then(|c| c.monster_stat_at_level("monsterAllyLifeTable", level))
-        .unwrap_or(0.0);
+    let base_life = env.constants.monster_tables.ally_life.at_level(level);
     let life_mod = modifier(db, cfg, &["TotemLife"]);
     let life = round((base_life * totem_life_mult(&skill.skill.id)).floor() * life_mod);
     out.set("TotemLife", life);

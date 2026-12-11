@@ -411,7 +411,7 @@ fn calc_enemy_degen(env: &Env<'_>, out: &mut Poe1CalcOutput) {
     let mut enemy_degen = [0.0; 5];
     let mut has_enemy_degen = [false; 5];
     for (from_i, from) in DAMAGE_TYPES.iter().enumerate() {
-        let base_val = env.enemy.damage(from).unwrap_or(0.0);
+        let base_val = env.enemy.damage(from);
         if base_val <= 0.0 {
             continue;
         }

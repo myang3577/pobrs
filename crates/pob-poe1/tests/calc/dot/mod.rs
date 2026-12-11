@@ -1,6 +1,6 @@
 //! Damage over time: skill dot scaling, flags, and shared dot fixtures.
 
-use pob_data_gen::constants::GameConstantsBundle;
+use pob_data_gen::constants::Poe1Constants;
 use pob_data_gen::game_data::GameDataBundle;
 use serde_json::json;
 
@@ -13,7 +13,7 @@ use crate::{Gear, Node, START, Spec, TestResult, aura_gem, constants, data, item
 
 pub(in crate::calc) fn add_dot_spell(
     bundle: &mut GameDataBundle,
-    consts: &mut GameConstantsBundle,
+    consts: &mut Poe1Constants,
     id: &str,
     types: &[&str],
     stat_key: &str,
@@ -45,11 +45,12 @@ pub(in crate::calc) fn add_dot_spell(
         .gems
         .push(serde_json::from_value(aura_gem(id, false))?);
     bundle.skills.push(serde_json::from_value(json!({
+        "quality_stats": [], "alt_quality_stats": [],
         "id": id, "name": id, "is_support": false, "cast_time": 1.0,
         "base_effectiveness": null, "incremental_effectiveness": null,
         "damage_effectiveness": null, "skill_types": types,
         "require_skill_types": [], "add_skill_types": [], "exclude_skill_types": [],
-        "levels": [{"level": 1, "level_requirement": 1, "crit_chance": 5.0,
+        "levels": [{"stat_interpolation": [], "level": 1, "level_requirement": 1, "crit_chance": 5.0,
             "damage_effectiveness": 1.0, "base_multiplier": null,
             "attack_speed_multiplier": null, "cooldown": null,
             "stored_uses": null, "cost": {}, "reservation": {}}],
@@ -72,7 +73,7 @@ pub(in crate::calc) fn dot_group(slot: &str, count: u32) -> String {
 }
 
 pub(in crate::calc) fn dot_bundle()
--> Result<(GameDataBundle, GameConstantsBundle), Box<dyn std::error::Error>> {
+-> Result<(GameDataBundle, Poe1Constants), Box<dyn std::error::Error>> {
     let mut bundle = data()?;
     let mut consts = constants()?;
     consts.skill_stat_map.insert(

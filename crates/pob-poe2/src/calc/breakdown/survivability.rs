@@ -62,10 +62,7 @@ fn capture_recharge(b: &mut StatBreakdown, env: &Env, out: &CalcOutput, resource
     let rate_name = format!("{resource}RecoveryRate");
     b.add_scaling_entries(&env.db, &[&rate_name], &cfg);
     let pool = out.number(resource).unwrap_or_default();
-    let base = env.misc(
-        "EnergyShieldRechargeBase",
-        crate::calc::ehp::ES_RECHARGE_BASE,
-    );
+    let base = env.misc.energy_shield_recharge_base;
     b.add_components(&[
         ("Resource pool", pool, Number),
         ("Base recharge per second", base * 100.0, Percent),

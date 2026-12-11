@@ -15,6 +15,7 @@ use super::radius_geometry::{TreeGeometry, jewel_ring};
 use super::timeless::Conquests;
 use crate::calc::cluster::class_start_id;
 use crate::calc::config::Config;
+use crate::calc::error::CalcError;
 use crate::calc::{cluster, gear};
 use crate::item::ParsedItem;
 
@@ -22,14 +23,17 @@ use crate::item::ParsedItem;
 ///
 /// The items are those that the calculation uses. A build without a tree spec has no
 /// annotations, and a class that is not in the tree gives no anointed nodes.
-#[must_use]
+///
+/// # Errors
+///
+/// Returns an error when the lookup table of a timeless jewel cannot be read.
 pub fn passive_tree_annotations(
     doc: &BuildDocument,
     tree: &PassiveTreeData,
     data: &GameDataBundle,
-) -> PassiveTreeAnnotations {
+) -> Result<PassiveTreeAnnotations, CalcError> {
     let Some(spec) = active_spec(doc) else {
-        return PassiveTreeAnnotations::default();
+        return Ok(PassiveTreeAnnotations::default());
     };
     let options = gear::item_bases(data);
     let ignore_jewel_limits = Config::from_document(doc).flag("ignoreJewelLimits");
@@ -52,8 +56,8 @@ pub fn passive_tree_annotations(
     let jewels = gear::jewels_from_entries(&items);
     let class_start = class.and_then(|class| class_start_id(tree, class));
     let geometry = OnceCell::new();
-    let conquests = Conquests::collect(&jewels, tree, data, spec, class_start, &geometry);
-    PassiveTreeAnnotations {
+    let conquests = Conquests::collect(&jewels, tree, data, spec, class_start, &geometry)?;
+    Ok(PassiveTreeAnnotations {
         anointed_nodes,
         timeless_nodes: conquests.annotations(data, tree, spec),
         jewel_radii: jewel_radii(
@@ -61,7 +65,7 @@ pub fn passive_tree_annotations(
             tree,
             geometry.get_or_init(|| TreeGeometry::new(tree)),
         ),
-    }
+    })
 }
 
 /// Radius rings of the `jewels` in allocated sockets that have a radius. The jewels come in

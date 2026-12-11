@@ -3,7 +3,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use pob_core::mod_db::{EvalConfig, KeywordFlags, Mod, ModDB, ModStore, ModType};
-use pob_data_gen::constants::GameConstantsBundle;
+use pob_data_gen::constants::Poe1Constants;
 use pob_data_gen::game_data::SkillDef;
 
 use super::{
@@ -46,7 +46,7 @@ pub(in crate::calc::buffs) fn build_skill_buff_setup<'a>(
     linked: &[GemEffect<'a>],
     effective_types: &BTreeSet<String>,
     cfg: &EvalConfig,
-    constants: Option<&GameConstantsBundle>,
+    constants: &Poe1Constants,
 ) -> SkillBuffSetup<'a> {
     let mut active = active.clone();
     let mut skill_db = ModDB::with_parent(&env.db);
@@ -77,19 +77,6 @@ pub(in crate::calc::buffs) fn build_skill_buff_setup<'a>(
         support_globals,
         active_mine_count,
     }
-}
-
-/// True when a skill emits an implicit self-buff entry in the aura pass.
-pub(in crate::calc::buffs) fn is_synthetic_buff(
-    gem: &GemEffect<'_>,
-    types: &BTreeSet<String>,
-) -> bool {
-    let id = &gem.skill.id;
-    !id.starts_with("Vaal")
-        && !id.starts_with("Azmeri")
-        && (types.contains("Aura")
-            || types.contains("Herald")
-            || gem.skill.name == "Tempest Shield")
 }
 
 /// Evaluation config for a skill during the buff and reservation pass.

@@ -7,14 +7,10 @@ use crate::calc::fixtures::{
 };
 use crate::{Node, Spec, TestResult, constants, data};
 
-fn add_totem_and_aoe_stat_maps(
-    consts: &mut pob_data_gen::constants::GameConstantsBundle,
-) -> TestResult {
+fn add_totem_and_aoe_stat_maps(consts: &mut pob_data_gen::constants::Poe1Constants) -> TestResult {
     let mut ally_table = vec![100.0; 100];
     ally_table[69] = 1478.0;
-    consts
-        .monster_tables
-        .insert("monsterAllyLifeTable".to_owned(), ally_table);
+    consts.monster_tables.ally_life = ally_table.try_into()?;
     for (stat, key) in [
         ("active_skill_base_area_of_effect_radius", "radius"),
         (

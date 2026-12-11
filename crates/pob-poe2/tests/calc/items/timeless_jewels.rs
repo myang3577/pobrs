@@ -43,13 +43,14 @@ fn tree() -> Result<PassiveTreeData, serde_json::Error> {
             };
             (
                 json!({"id": id, "x": x, "y": 0.0, "orbits": [0], "nodes": [id]}),
-                json!({"id": id, "name": name, "kind": kind, "stats": stats, "in_edges": [],
+                json!({"mastery_effect_ids": [], "id": id, "name": name, "kind": kind, "stats": stats, "in_edges": [],
                        "out_edges": [], "grant_passive_points": 0, "group_id": id, "orbit": 0,
                        "orbit_index": 0, "ascendancy_name": (id == 7).then_some("Stormweaver")}),
             )
         })
         .unzip();
     serde_json::from_value(json!({
+        "mastery_effects": {},
         "game": "poe2", "tree_version": "0_5", "upstream_commit": "t", "groups": groups,
         "nodes": nodes, "classes": [sorceress_class()]
     }))
@@ -59,8 +60,8 @@ fn legion_node(id: &str, name: &str, lines: &[&str]) -> Value {
     json!({"id": id, "name": name, "stat_lines": lines, "sorted_stats": [], "stats": []})
 }
 
-/// Game data with the Legion passives that the conquests use, or without any.
-fn data(with_legion: bool) -> Result<GameDataBundle, serde_json::Error> {
+/// Game data with the Legion passives that the conquests use.
+fn data() -> Result<GameDataBundle, serde_json::Error> {
     let nodes = [
         legion_node(
             "kalguur_keystone_1",
@@ -74,15 +75,10 @@ fn data(with_legion: bool) -> Result<GameDataBundle, serde_json::Error> {
         ),
         legion_node("abyss_small_tribute", "Tribute", &["+5 to Tribute"]),
     ];
-    let legion = if with_legion {
-        json!({"nodes": nodes})
-    } else {
-        json!({})
-    };
-    serde_json::from_value(
-        json!({"game": "poe2", "upstream_commit": "t", "gems": [], "bases": [],
-                                  "skills": [], "legion": legion}),
-    )
+    serde_json::from_value(pob_fixtures::complete_game_data(
+        json!({"game": "poe2", "upstream_commit": "t",
+               "legion": {"nodes": nodes, "additions": [], "abyss_notable_names": {}}}),
+    ))
 }
 
 /// Build with every passive allocated and the jewels in `(socket, text)` pairs.
@@ -108,42 +104,26 @@ fn doc(jewels: &[(u32, &str)], config: &str) -> Result<BuildDocument, String> {
 
 /// Returns `(Str, Dex)` of the build. Without a skill the calculation emits no `Tribute`, so the
 /// annotations test the Tribute lines.
-fn stats(jewels: &[(u32, &str)], config: &str, with_legion: bool) -> Result<[f64; 2], String> {
+fn stats(jewels: &[(u32, &str)], config: &str) -> Result<[f64; 2], String> {
     let tree = tree().map_err(|e| e.to_string())?;
-    let data = data(with_legion).map_err(|e| e.to_string())?;
-    let output = calculate_build(&doc(jewels, config)?, &tree, &data).output;
+    let data = data().map_err(|e| e.to_string())?;
+    let output = calculate_build(&doc(jewels, config)?, &tree, &data, &crate::constants()?).output;
     Ok(["Str", "Dex"].map(|stat| output.number(stat).unwrap_or_default()))
 }
 
 #[test]
 fn undying_hate_replaces_keystones_and_small_passives_with_tribute() -> Result<(), String> {
     // Without a jewel: base Strength 7 plus `+10` from each of the four Strength passives.
-    assert_eq!(stats(&[], "", true)?, [57.0, 7.0]);
+    assert_eq!(stats(&[], "")?, [57.0, 7.0]);
     // Keystone 3 becomes `+1 to Dexterity`. Attribute passive 4 keeps its stats and gains `+3 to
     // Tribute`. Passive 5 becomes `+5 to Tribute`. Notable 6 and ascendancy keystone 7 stay.
-    assert_eq!(stats(&[(2, UNDYING_HATE)], "", true)?, [37.0, 8.0]);
+    assert_eq!(stats(&[(2, UNDYING_HATE)], "")?, [37.0, 8.0]);
     Ok(())
 }
 
 #[test]
 fn heroic_tragedy_replaces_only_keystones() -> Result<(), String> {
-    assert_eq!(stats(&[(2, HEROIC_TRAGEDY)], "", true)?, [47.0, 7.0]);
-    Ok(())
-}
-
-#[test]
-fn bundles_without_legion_passives_use_the_upstream_definitions() -> Result<(), String> {
-    // The built-in `Sacrifice of Flesh` gives no Dexterity, unlike the test Legion data.
-    assert_eq!(stats(&[(2, UNDYING_HATE)], "", false)?, [37.0, 7.0]);
-    let tree = tree().map_err(|e| e.to_string())?;
-    let data = data(false).map_err(|e| e.to_string())?;
-    let annotations = passive_tree_annotations(&doc(&[(2, HEROIC_TRAGEDY)], "")?, &tree, &data);
-    let names: Vec<&str> = annotations
-        .timeless_nodes
-        .iter()
-        .map(|node| node.display_name.as_str())
-        .collect();
-    assert_eq!(names, ["Black Scythe Training"]);
+    assert_eq!(stats(&[(2, HEROIC_TRAGEDY)], "")?, [47.0, 7.0]);
     Ok(())
 }
 
@@ -151,22 +131,27 @@ fn bundles_without_legion_passives_use_the_upstream_definitions() -> Result<(), 
 fn only_one_historic_jewel_has_an_effect() -> Result<(), String> {
     let jewels = [(2, HEROIC_TRAGEDY), (9, UNDYING_HATE)];
     // Socket 2 comes first, so Undying Hate in socket 9 is over the limit.
-    assert_eq!(stats(&jewels, "", true)?, [47.0, 7.0]);
+    assert_eq!(stats(&jewels, "")?, [47.0, 7.0]);
     // Without limits both apply. The later Undying Hate wins the keystone.
     let ignore = r#"<Input name="ignoreJewelLimits" boolean="true"/>"#;
-    assert_eq!(stats(&jewels, ignore, true)?, [37.0, 8.0]);
+    assert_eq!(stats(&jewels, ignore)?, [37.0, 8.0]);
     // Reversed order: later Heroic Tragedy wins every node, clearing Undying Hate's small-node
     // Tribute override as well as its keystone.
     let reversed = [(2, UNDYING_HATE), (9, HEROIC_TRAGEDY)];
-    assert_eq!(stats(&reversed, ignore, true)?, [47.0, 7.0]);
+    assert_eq!(stats(&reversed, ignore)?, [47.0, 7.0]);
     // Two overlapping Undying Hate jewels apply the winning conquest once, not twice.
     let doubled = [(2, UNDYING_HATE), (9, UNDYING_HATE)];
-    assert_eq!(stats(&doubled, ignore, true)?, [37.0, 8.0]);
+    assert_eq!(stats(&doubled, ignore)?, [37.0, 8.0]);
     // Timeless flavor lines (`Passives in radius are Conquered by ...` and `Historic`) must not
     // produce unparsed modifier warnings.
     let tree = tree().map_err(|e| e.to_string())?;
-    let bundle = data(true).map_err(|e| e.to_string())?;
-    let out = calculate_build(&doc(&[(2, HEROIC_TRAGEDY)], "")?, &tree, &bundle);
+    let bundle = data().map_err(|e| e.to_string())?;
+    let out = calculate_build(
+        &doc(&[(2, HEROIC_TRAGEDY)], "")?,
+        &tree,
+        &bundle,
+        &crate::constants()?,
+    );
     assert!(
         !out.warnings
             .iter()
@@ -180,7 +165,7 @@ fn only_one_historic_jewel_has_an_effect() -> Result<(), String> {
 #[test]
 fn annotations_list_the_conquered_passives() -> Result<(), String> {
     let tree = tree().map_err(|e| e.to_string())?;
-    let data = data(true).map_err(|e| e.to_string())?;
+    let data = data().map_err(|e| e.to_string())?;
     let annotations = passive_tree_annotations(&doc(&[(2, UNDYING_HATE)], "")?, &tree, &data);
     let summary: Vec<_> = annotations
         .timeless_nodes

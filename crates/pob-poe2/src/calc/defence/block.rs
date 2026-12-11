@@ -5,7 +5,7 @@ use pob_core::build_xml::BuildDocument;
 
 use pob_core::mod_db::{ModStore, ModType, ModValue};
 
-use super::{BLOCK_CHANCE_CAP, cfg, modifier, round};
+use super::{cfg, modifier, round};
 use crate::calc::output::CalcOutput;
 use crate::calc::setup::Env;
 
@@ -125,7 +125,7 @@ pub(super) fn block(
     breakdown: Option<&mut StatBreakdown>,
 ) {
     let c = cfg();
-    let cap = env.misc("BlockChanceCap", BLOCK_CHANCE_CAP);
+    let cap = env.misc.block_chance_cap;
     // The cap also limits an override.
     let max = max_chance(env, &["BaseBlockChanceMax", "BlockChanceMax"], cap);
     let shield = match env.db.override_val(&["ReplaceShieldBlock"], &c) {

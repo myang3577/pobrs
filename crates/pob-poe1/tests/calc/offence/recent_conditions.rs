@@ -35,7 +35,7 @@ fn recent_use_dexterity(
             config,
             ..Spec::default()
         };
-        Ok(eval_bundle(&spec, &[START_NODE], &bundle, true)?.stat("Dex"))
+        Ok(eval_bundle(&spec, &[START_NODE], &bundle)?.stat("Dex"))
     };
     Ok(run(&[MODS])? - run(&[])?)
 }
@@ -131,7 +131,7 @@ fn active_brands_are_capped_by_the_brand_limit() -> TestResult {
             config: &[per_brand, &count],
             ..Spec::default()
         };
-        Ok(eval_bundle(&spec, &[START_NODE], &bundle, true)?.stat("Dex"))
+        Ok(eval_bundle(&spec, &[START_NODE], &bundle)?.stat("Dex"))
     };
     let base = dex(0)?;
     assert_eq!(dex(2)? - base, 2.0);
@@ -150,7 +150,7 @@ fn sand_stance_config_enables_sand_stance_modifiers() -> TestResult {
             config,
             ..Spec::default()
         };
-        Ok(eval_bundle(&spec, &[START_NODE], &data()?, true)?.stat("Dex"))
+        Ok(eval_bundle(&spec, &[START_NODE], &data()?)?.stat("Dex"))
     };
     let base = dex(&[])?;
     assert_eq!(dex(&[sand])?, base);

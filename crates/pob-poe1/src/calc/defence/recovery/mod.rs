@@ -40,12 +40,6 @@ fn more(db: &dyn ModStore, name: &str) -> f64 {
     db.more(&[name], &cfg())
 }
 
-fn misc_const(env: &Env<'_>, name: &str, default: f64) -> f64 {
-    env.constants
-        .and_then(|c| c.misc_const(name))
-        .unwrap_or(default)
-}
-
 /// `floor(num, 2)` from upstream `Common.lua`.
 fn floor_hundredths(value: f64) -> f64 {
     (value * 100.0).floor() / 100.0
@@ -502,7 +496,11 @@ pub(super) fn calculate(
         );
         out.set(
             "WardRechargeDelay",
-            recharge_delay(env, db, "WardRechargeDelay", "WardRechargeFaster"),
+            recharge_delay(
+                db,
+                env.constants.misc.ward_recharge_delay,
+                "WardRechargeFaster",
+            ),
         );
     });
     recoup(env, out);

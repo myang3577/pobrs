@@ -20,7 +20,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use pob_core::build_xml::{BuildDocument, GemSpec, SkillGroup};
 use pob_core::mod_db::{KeywordFlags, Mod, ModType};
-use pob_data_gen::constants::GameConstantsBundle;
+use pob_data_gen::constants::Poe2Constants;
 use pob_data_gen::game_data::{
     GameDataBundle, GemDef, SkillDef, SkillLevelDef, StatLevelDef, StatSetDef,
 };
@@ -300,7 +300,7 @@ struct EntryMergeCtx<'a> {
     owner_name: &'a str,
     base: f64,
     types: &'a BTreeSet<String>,
-    constants: Option<&'a GameConstantsBundle>,
+    constants: &'a Poe2Constants,
     options: BuildOptions<'a>,
 }
 
@@ -402,7 +402,7 @@ pub(super) fn build_skill(
     gem: Option<&GemSpec>,
     group_gems: &[GemSpec],
     data: &GameDataBundle,
-    constants: Option<&GameConstantsBundle>,
+    constants: &Poe2Constants,
     env_level_bonus: f64,
     options: BuildOptions<'_>,
 ) -> SkillSetup {
@@ -417,13 +417,7 @@ pub(super) fn build_skill(
             .skill_flags
             .extend(active_set.base_flags.iter().cloned());
     }
-    let base = constants
-        .and_then(|c| {
-            c.game_constants
-                .get("SkillDamageBaseEffectiveness")
-                .copied()
-        })
-        .unwrap_or(1.0);
+    let base = constants.game_constants.skill_damage_base_effectiveness;
     let linked = if let Some(types) = options.summon_types {
         supports::link_minion_supports(group_gems, data, types, &mut setup.types)
     } else {
@@ -493,7 +487,7 @@ pub(super) fn build_skill(
 pub(super) fn build(
     main: &MainSkill<'_>,
     data: &GameDataBundle,
-    constants: Option<&GameConstantsBundle>,
+    constants: &Poe2Constants,
     level_bonus: f64,
     include_alt_quality: bool,
 ) -> SkillSetup {

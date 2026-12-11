@@ -4,11 +4,9 @@ use pob_core::mod_db::{EvalConfig, ModFlags, ModStore, ModType};
 
 use super::super::super::HandResult;
 use super::super::stats::HitStatsInput;
-use super::{DAMAGE_CAP, ENERGY_SHIELD, LIFE, MANA, RESOURCES, modifier};
+use super::{ENERGY_SHIELD, LIFE, MANA, RESOURCES, modifier};
 use crate::calc::damage::{TYPES, is_elemental};
 
-/// Default `data.misc.LeechBaseDuration` in seconds.
-const BASE_DURATION: f64 = 1.0;
 /// Lowest leech speed multiplier. It keeps the duration finite.
 const MIN_RATE_MOD: f64 = 0.01;
 
@@ -181,7 +179,7 @@ fn pass_amounts(
     percents: &TypePercents,
     crit: bool,
 ) -> [Amount; 3] {
-    let cap = inp.env.misc("LeechDmgCap", DAMAGE_CAP);
+    let cap = inp.env.misc.leech_dmg_cap;
     let hits = &hand.hits;
     let total = if crit {
         hits.crit_mitigated
@@ -266,7 +264,7 @@ pub(super) fn hand_leech(
         leech.instant_proportion = proportions[slot];
         if leech.instant_proportion < 1.0 {
             let rate = modifier(inp, &format!("{resource}LeechRate"), &cfg).max(MIN_RATE_MOD);
-            leech.duration = inp.env.misc("LeechBaseDuration", BASE_DURATION) / rate;
+            leech.duration = inp.env.misc.leech_base_duration / rate;
             leech.instances = leech.duration * hit_rate;
             leech.active = active_leech(leech.hit, leech.crit, crit_chance, leech.instances);
         }

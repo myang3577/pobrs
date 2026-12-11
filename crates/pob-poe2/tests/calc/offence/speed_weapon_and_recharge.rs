@@ -1,10 +1,10 @@
 //! Movement and action speed, weapon damage, and energy shield recharge.
 
 use pob_core::build_xml::BuildDocument;
-use pob_data_gen::constants::GameConstantsBundle;
+use pob_data_gen::constants::Poe2Constants;
 use pob_data_gen::game_data::GameDataBundle;
 use pob_data_gen::tree::PassiveTreeData;
-use pob_poe2::calc::{CalcResult, calculate_build_with_constants};
+use pob_poe2::calc::{CalcResult, calculate_build};
 use serde_json::{Value, json};
 
 /// Passive nodes that each add one stat line. The node id is the index plus 2.
@@ -38,7 +38,7 @@ fn tree() -> Result<PassiveTreeData, String> {
         ] {
             node.insert(key.to_owned(), Value::Null);
         }
-        for key in ["out_edges", "in_edges"] {
+        for key in ["out_edges", "in_edges", "mastery_effect_ids"] {
             node.insert(key.to_owned(), json!([]));
         }
         node.insert("grant_passive_points".to_owned(), json!(0));
@@ -51,6 +51,7 @@ fn tree() -> Result<PassiveTreeData, String> {
         "base_str": 7, "base_dex": 7, "base_int": 15
     });
     let bundle = json!({
+        "mastery_effects": {},
         "game": "poe2", "tree_version": "0_5", "upstream_commit": "test",
         "classes": [class], "groups": [], "nodes": nodes
     });
@@ -70,45 +71,38 @@ fn data() -> Result<GameDataBundle, String> {
     });
     let base = |name: &str, kind: &str, key: &str, stats: Value| {
         json!({
+            "implicit_mod_types": [],
             "name": name, "item_type": kind, "tags": [], "req_level": 1, "req_str": 0,
             "req_dex": 0, "req_int": 0, "hidden": false, key: stats
         })
     };
     let punch = json!({
+        "quality_stats": [], "alt_quality_stats": [],
         "stat_sets": [{
+            "base_flags": [], "stat_map": {},
             "label": null, "base_effectiveness": null, "incremental_effectiveness": null,
             "stat_keys": [], "constant_stats": [],
             "levels": [{ "level": 1, "actor_level": 1.0, "stat_interpolation": [], "values": [] }]
         }],
-        "levels": [{ "level": 1, "level_requirement": 0, "cost": {}, "reservation": {} }],
+        "levels": [{ "stat_interpolation": [], "level": 1, "level_requirement": 0, "cost": {}, "reservation": {} }],
         "skill_types": ["Attack", "Melee"], "cast_time": 1.0, "is_support": false,
         "id": "MeleeUnarmedPlayer", "name": "Punch", "base_effectiveness": null,
         "incremental_effectiveness": null, "damage_effectiveness": null,
         "exclude_skill_types": [], "add_skill_types": [], "require_skill_types": []
     });
-    let bundle = json!({
+    let bundle = pob_fixtures::complete_game_data(json!({
         "game": "poe2", "upstream_commit": "test", "gems": [], "skills": [punch],
         "bases": [
             base("Test Robe", "Body Armour", "armour", armour),
             base("Test Bow", "Bow", "weapon", weapon),
         ]
-    });
+    }));
     serde_json::from_value(bundle).map_err(|e| e.to_string())
 }
 
-fn constants(high_precision: &Value) -> Result<GameConstantsBundle, String> {
-    let bundle = json!({
-        "game": "poe2", "upstream_commit": "test",
-        "character_constants": { "unarmed_base_critical_strike_chance": 500 },
-        "game_constants": {}, "monster_constants": {}, "monster_tables": {},
-        "skill_stat_map": {},
-        "misc_constants": {
-            "ServerTickRate": 30.303_030_303_030_3, "TemporalChainsEffectCap": 75,
-            "EnergyShieldRechargeBase": 0.125, "BlockChanceCap": 90
-        },
-        "high_precision_mods": high_precision
-    });
-    serde_json::from_value(bundle).map_err(|e| e.to_string())
+fn constants(high_precision: &Value) -> Result<Poe2Constants, String> {
+    pob_fixtures::poe2_constants_with(json!({ "high_precision_mods": high_precision }))
+        .map_err(|e| e.to_string())
 }
 
 /// Runs a level 1 build with the allocated `nodes` and `items`, and no skill.
@@ -127,7 +121,7 @@ fn run_with(nodes: &[usize], items: &str, high_precision: &Value) -> Result<Calc
         ids.join(",")
     );
     let doc = BuildDocument::parse(&xml).map_err(|e| e.to_string())?;
-    Ok(calculate_build_with_constants(
+    Ok(calculate_build(
         &doc,
         &tree()?,
         &data()?,
@@ -275,8 +269,8 @@ fn high_precision_mods_come_from_the_constants() -> Result<(), String> {
         num(&precise, "EnergyShieldRecharge")
     );
     assert!(precise.warnings.is_empty(), "{:?}", precise.warnings);
-    let bad = run_with(&[], &robe(), &entry("CritChance", "NOPE"))?;
-    assert!(bad.warnings.iter().any(|w| w.contains("unknown mod type")));
+    let bad = constants(&entry("CritChance", "NOPE")).err();
+    assert_eq!(bad.as_deref(), Some("unknown mod type NOPE on CritChance"));
     Ok(())
 }
 

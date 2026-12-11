@@ -10,7 +10,7 @@ mod sources;
 
 use pob_core::build_xml::{BuildDocument, GemSpec};
 use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModValue};
-use pob_data_gen::constants::GameConstantsBundle;
+use pob_data_gen::constants::Poe2Constants;
 use pob_data_gen::game_data::{GameDataBundle, SkillDef, SkillLevelDef};
 
 use self::sources::SkillKey;
@@ -74,7 +74,7 @@ pub(super) struct TriggerContext<'a> {
     pub env: &'a Env<'a>,
     pub doc: &'a BuildDocument,
     pub data: &'a GameDataBundle,
-    pub constants: Option<&'a GameConstantsBundle>,
+    pub constants: &'a Poe2Constants,
     pub action_speed: f64,
     /// Outputs of the attribute and defence calculations.
     pub defence: &'a CalcOutput,

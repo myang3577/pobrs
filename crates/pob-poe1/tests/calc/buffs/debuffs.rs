@@ -3,7 +3,7 @@
 use pob_data_gen::game_data::GameDataBundle;
 use serde_json::{Value, json};
 
-use crate::{Gear, Node, Spec, TestResult, data, item, run_with_constants};
+use crate::{Gear, Node, Spec, TestResult, data, item, run};
 
 use crate::calc::fixtures::{
     START_NODE, SkillSpec, add_skill, assert_close, assert_ratio, eval_bundle, eval_groups,
@@ -44,13 +44,13 @@ fn enemy_consecrated_ground_scales_tree_and_active_flask_damage_taken() -> TestR
         ..Spec::default()
     };
     let nodes = &[START_NODE, node];
-    let baseline = run_with_constants(&spec, nodes)?.stat("PhysicalHitAverage");
+    let baseline = run(&spec, nodes)?.stat("PhysicalHitAverage");
     let spec = Spec {
         config: &[ground],
         ..spec
     };
-    let active = run_with_constants(&spec, nodes)?;
-    let no_flask = run_with_constants(
+    let active = run(&spec, nodes)?;
+    let no_flask = run(
         &Spec {
             gear: &gear[..1],
             ..spec
@@ -83,13 +83,13 @@ fn debuff_raises_damage_taken_by_the_enemy() -> TestResult {
         tags: json!([{"type": "GlobalEffect", "effectType": "Debuff"}]),
     };
     add_skill(&mut bundle, &debuff)?;
-    let base = eval_groups(&spell_group("PlainSpell", 1), &bundle, true)?.stat("TotalDPS");
+    let base = eval_groups(&spell_group("PlainSpell", 1), &bundle)?.stat("TotalDPS");
     let groups = format!(
         "{}{}",
         spell_group("PlainSpell", 1),
         spell_group("WeakenDebuff", 1)
     );
-    let with_debuff = eval_groups(&groups, &bundle, true)?.stat("TotalDPS");
+    let with_debuff = eval_groups(&groups, &bundle)?.stat("TotalDPS");
     assert!((with_debuff / base - 1.25).abs() < 1e-6, "{with_debuff}");
     Ok(())
 }
@@ -169,7 +169,7 @@ fn debuff_ratio(
             config,
             ..Spec::default()
         };
-        Ok(eval_bundle(&spec, nodes, bundle, true)?.stat("TotalDPS"))
+        Ok(eval_bundle(&spec, nodes, bundle)?.stat("TotalDPS"))
     };
     let base = dps(spell_group("PlainSpell", 1))?;
     let with = dps(format!(
@@ -409,7 +409,6 @@ fn inflict_exposure_on_hit_applies_strongest_resistance_penalty() -> TestResult 
         },
         &[START_NODE],
         &bundle,
-        true,
     )?
     .stat("TotalDPS");
     let nodes = [START_NODE, weak, strong];
@@ -421,7 +420,6 @@ fn inflict_exposure_on_hit_applies_strongest_resistance_penalty() -> TestResult 
         },
         &nodes,
         &bundle,
-        true,
     )?
     .stat("TotalDPS");
     assert_close(exposed / base, 1.18);
@@ -440,7 +438,6 @@ fn inflict_exposure_on_hit_applies_strongest_resistance_penalty() -> TestResult 
         },
         &nodes,
         &bundle,
-        true,
     )?
     .stat("TotalDPS");
     assert_close(with_buff / base, 1.23);

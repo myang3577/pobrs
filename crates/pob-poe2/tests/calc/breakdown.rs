@@ -5,8 +5,7 @@ use pob_core::build_xml::BuildDocument;
 use pob_core::mod_db::ModType;
 use pob_data_gen::game_data::GameDataBundle;
 use pob_poe2::calc::{
-    CalcError, Poe2GameData, SUPPORTED_BREAKDOWN_STATS, calculate_build_with_constants,
-    stat_breakdown,
+    CalcError, Poe2GameData, SUPPORTED_BREAKDOWN_STATS, calculate_build, stat_breakdown,
 };
 use serde_json::{Value, json};
 
@@ -99,9 +98,9 @@ Implicits: 0
     let input = Poe2GameData {
         tree: &tree,
         data: &data,
-        constants: Some(&constants),
+        constants: &constants,
     };
-    let result = calculate_build_with_constants(&doc, &tree, &data, &constants);
+    let result = calculate_build(&doc, &tree, &data, &constants);
     for &key in SUPPORTED_BREAKDOWN_STATS {
         if matches!(key, "IgniteDPS" | "BleedDPS" | "PoisonDPS" | "LifeRecharge") {
             let detail = stat_breakdown(&doc, &input, key)?;
@@ -206,7 +205,7 @@ fn life_total_is_added_after_pool_scaling() -> TestResult {
     let input = Poe2GameData {
         tree: &tree,
         data: &data,
-        constants: None,
+        constants: &crate::constants()?,
     };
     let base = required_breakdown(&doc, &input, "Life")?;
     set_skill(&mut doc, "LifeBuff", true)?;
@@ -232,7 +231,7 @@ fn chaos_inoculation_overrides_life_breakdown() -> TestResult {
     let input = Poe2GameData {
         tree: &tree,
         data: &data,
-        constants: None,
+        constants: &crate::constants()?,
     };
     let life = required_breakdown(&doc, &input, "Life")?;
     assert_eq!(life.final_value, 1.0);
@@ -267,7 +266,7 @@ fn rating_separates_per_slot_bases_and_post_scaling_modifiers() -> TestResult {
     let input = Poe2GameData {
         tree: &tree,
         data: &data,
-        constants: None,
+        constants: &crate::constants()?,
     };
     let shield = required_breakdown(&doc, &input, "EnergyShield")?;
     assert_eq!(shield.base_total, 100.0);
@@ -294,11 +293,11 @@ fn cannot_have_energy_shield_explains_zero_and_invalid_class_is_an_error() -> Te
     let config = r#"<Input name="customMods" string="+100 to maximum Energy Shield&#10;Cannot have Energy Shield"/>"#;
     let mut doc = build(1, "1", "", "", config)?;
     let tree = tree()?;
-    let data = data()?;
+    let constants = crate::constants()?;
     let input = Poe2GameData {
         tree: &tree,
-        data: &data,
-        constants: None,
+        data: &data()?,
+        constants: &constants,
     };
     let shield = required_breakdown(&doc, &input, "EnergyShield")?;
     assert_eq!(shield.final_value, 0.0);
@@ -371,9 +370,9 @@ fn conditional_ailment_and_life_recharge_breakdowns_match_the_output() -> TestRe
     let input = Poe2GameData {
         tree: &tree,
         data: &data,
-        constants: Some(&constants),
+        constants: &constants,
     };
-    let result = calculate_build_with_constants(&build, &tree, &data, &constants);
+    let result = calculate_build(&build, &tree, &data, &constants);
     for key in ["IgniteDPS", "BleedDPS", "PoisonDPS", "LifeRecharge"] {
         let b = required_breakdown(&build, &input, key)?;
         assert_eq!(result.output.number(key), Some(b.final_value), "{key}");
@@ -405,7 +404,7 @@ fn physical_reduction_breakdown_uses_the_when_hit_inputs() -> TestResult {
     let input = Poe2GameData {
         tree: &tree,
         data: &data,
-        constants: Some(&constants),
+        constants: &constants,
     };
     let mut doc = build(
         1,
@@ -466,7 +465,7 @@ fn effective_movement_speed_uses_the_override_before_action_speed() -> TestResul
     let input = Poe2GameData {
         tree: &tree,
         data: &data,
-        constants: None,
+        constants: &crate::constants()?,
     };
     let movement = required_breakdown(&doc, &input, "MovementSpeedMod")?;
     let effective = required_breakdown(&doc, &input, "EffectiveMovementSpeedMod")?;

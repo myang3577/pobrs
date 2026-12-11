@@ -16,6 +16,8 @@ pub enum CalcError {
     NoTreeSpec,
     /// No class in the passive tree matches the build.
     UnknownClass(String),
+    /// The lookup table of a timeless jewel of the build cannot be read.
+    TimelessTable(String),
 }
 
 impl fmt::Display for CalcError {
@@ -24,6 +26,7 @@ impl fmt::Display for CalcError {
             Self::WrongGame => f.write_str("build is not a PoE 1 build"),
             Self::NoTreeSpec => f.write_str("build has no passive tree spec"),
             Self::UnknownClass(name) => write!(f, "unknown class '{name}'"),
+            Self::TimelessTable(message) => f.write_str(message),
         }
     }
 }

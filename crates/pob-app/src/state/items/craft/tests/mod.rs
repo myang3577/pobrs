@@ -30,16 +30,17 @@ pub(super) fn craft_build(game: Game, text: &str) -> Result<AppState, Box<dyn st
     );
     let mut state = state_with(&xml)?;
     state.load_bundle(bundle_with_tree(game, json!({
+        "mastery_effects": {},
         "game": game, "tree_version": version, "upstream_commit": "test",
         "classes": [{"id": 1, "name": class, "start_node": 1, "ascendancies": [],
                      "base_str": 20, "base_dex": 10, "base_int": 10}],
         "groups": [],
         "nodes": [
-            {"id": 1, "name": "Start", "kind": "class_start", "stats": [],
+            {"mastery_effect_ids": [], "id": 1, "name": "Start", "kind": "class_start", "stats": [],
              "out_edges": [], "in_edges": [], "grant_passive_points": 0},
-            {"id": 15, "name": "Heavy Buffer", "kind": "notable", "stats": ["+100 to maximum Life"],
+            {"mastery_effect_ids": [], "id": 15, "name": "Heavy Buffer", "kind": "notable", "stats": ["+100 to maximum Life"],
              "out_edges": [], "in_edges": [], "grant_passive_points": 0},
-            {"id": 16, "name": "Unstoppable", "kind": "notable", "ascendancy_name": "Juggernaut",
+            {"mastery_effect_ids": [], "id": 16, "name": "Unstoppable", "kind": "notable", "ascendancy_name": "Juggernaut",
              "stats": ["+50 to maximum Life"], "out_edges": [], "in_edges": [],
              "grant_passive_points": 0},
         ],

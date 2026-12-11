@@ -41,8 +41,9 @@ pub(super) fn record_spell_ailments_and_stun(inp: &ExtraOffenceInput<'_>, out: &
 
     let threshold_base = inp
         .constants
-        .and_then(|c| c.monster_stat_at_level("monsterAilmentThresholdTable", inp.env.enemy_level))
-        .unwrap_or(0.0);
+        .monster_tables
+        .ailment_threshold
+        .at_level(inp.env.enemy_level);
     let enemy_threshold =
         threshold_base * mod_mult(&inp.env.enemy_db, cfg, &["EnemyAilmentThreshold"]);
     let ailment_env = AilmentEnv {
@@ -119,7 +120,7 @@ fn record_chill(
     crit_only: bool,
     out: &mut CalcOutput,
 ) {
-    let chill_thresh = enemy_threshold / inp.env.game_const("ChillEffectMultiplier", 100.0);
+    let chill_thresh = enemy_threshold / inp.env.game_constants.chill_effect_multiplier;
     out.set("chillMinimumThreshold", chill_thresh);
     let scales_from = [false, false, true, false, false];
     let chill_dmg: f64 = (0..TYPES.len())

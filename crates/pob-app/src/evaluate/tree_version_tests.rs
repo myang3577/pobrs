@@ -16,9 +16,9 @@ type TestResult = Result<(), Box<dyn std::error::Error>>;
 
 fn write_multi_tree_dir(prefix: &str) -> Result<(TempDir, GameBundle), Box<dyn std::error::Error>> {
     let dir = TempDir::new(prefix)?;
-    let data = json!({
+    let data = pob_fixtures::complete_game_data(json!({
         "game": Game::Poe2, "upstream_commit": "test", "bases": [], "gems": [], "skills": []
-    });
+    }));
     fs::write(
         dir.0.join("game-data-poe2.json"),
         serde_json::to_string(&data)?,
@@ -41,6 +41,7 @@ fn write_multi_tree_dir(prefix: &str) -> Result<(TempDir, GameBundle), Box<dyn s
             "+40 to Intelligence",
         ))?,
     )?;
+    pob_fixtures::write_data_files(Game::Poe2, &dir.0)?;
     let bundle = GameBundle::load_from_dir(Game::Poe2, &dir.0)?;
     Ok((dir, bundle))
 }

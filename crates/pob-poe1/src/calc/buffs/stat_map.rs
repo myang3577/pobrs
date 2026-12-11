@@ -6,7 +6,7 @@ use pob_core::mod_db::{
     EvalConfig, KeywordFlags, Mod, ModFlags, ModStore, ModTag, ModType, ModValue, MultiplierTag,
     MultiplierThresholdTag, PerStatTag, PercentStatTag, SkillNameTag, StatThresholdTag,
 };
-use pob_data_gen::constants::{GameConstantsBundle, StatModTemplate, StatTag};
+use pob_data_gen::constants::{Poe1Constants, StatModTemplate, StatTag};
 use pob_data_gen::game_data::SkillDef;
 
 use super::skill_types::skill_type_id;
@@ -376,12 +376,12 @@ fn template_mod(template: &StatModTemplate, value: f64) -> Option<(Mod, Option<G
 }
 
 /// Resolves skill stats through the skill's own `stat_map` first, falling back to global
-/// `constants.skill_stat`, then appends the fixed `base_mods` of the skill. Returns each converted
-/// mod alongside optional `GlobalEffect` metadata.
+/// `constants.skill_stat_map`, then appends the fixed `base_mods` of the skill. Returns each
+/// converted mod alongside optional `GlobalEffect` metadata.
 pub(in crate::calc) fn stat_map_entries(
     skill: &SkillDef,
     stats: &BTreeMap<String, f64>,
-    constants: Option<&GameConstantsBundle>,
+    constants: &Poe1Constants,
     source: &str,
 ) -> Vec<(Mod, Option<GlobalEffectMeta>)> {
     let mut out = Vec::new();
@@ -389,7 +389,7 @@ pub(in crate::calc) fn stat_map_entries(
     for (stat, value) in stats.iter().filter(|(_, value)| **value != 0.0) {
         let Some(mapping) = local_map
             .and_then(|m| m.get(stat))
-            .or_else(|| constants.and_then(|c| c.skill_stat(stat)))
+            .or_else(|| constants.skill_stat_map.get(stat))
         else {
             continue;
         };
@@ -428,7 +428,7 @@ pub(in crate::calc) fn stat_map_entries(
 pub(in crate::calc) fn stat_map_mods(
     skill: &SkillDef,
     stats: &BTreeMap<String, f64>,
-    constants: Option<&GameConstantsBundle>,
+    constants: &Poe1Constants,
     source: &str,
 ) -> Vec<Mod> {
     stat_map_entries(skill, stats, constants, source)

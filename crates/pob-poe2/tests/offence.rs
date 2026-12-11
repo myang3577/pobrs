@@ -1,10 +1,8 @@
 //! Skill gems, support gems, damage conversion, and enemy mitigation on synthetic data.
 
 use pob_core::build_xml::BuildDocument;
-use pob_data_gen::constants::GameConstantsBundle;
-use pob_data_gen::game_data::GameDataBundle;
-use pob_data_gen::tree::PassiveTreeData;
-use pob_poe2::calc::{CalcOutput, calculate_build_with_constants};
+use pob_data_gen::{constants::Poe2Constants, game_data::GameDataBundle, tree::PassiveTreeData};
+use pob_poe2::calc::{CalcOutput, calculate_build};
 use serde_json::{Value, json};
 
 /// Maps a stat to modifier templates that the scaled stat value fills.
@@ -19,13 +17,10 @@ fn mapping(name: &str, mod_type: &str, value: &Value) -> Value {
     })
 }
 
-fn constants() -> Result<GameConstantsBundle, String> {
+fn constants() -> Result<Poe2Constants, String> {
     let data = |key: &str| json!({ "key": key });
     let bundle = json!({
-        "game": "poe2", "upstream_commit": "test",
-        "character_constants": {}, "monster_constants": {},
         "game_constants": { "SkillDamageBaseEffectiveness": 2.0 },
-        "monster_tables": {},
         "skill_stat_map": {
             "spell_minimum_base_fire_damage": mapping("SkillData", "LIST", &data("FireMin")),
             "spell_maximum_base_fire_damage": mapping("SkillData", "LIST", &data("FireMax")),
@@ -38,7 +33,7 @@ fn constants() -> Result<GameConstantsBundle, String> {
             "test_life_per_spirit": mapping("LifeReservePercentPerSpirit", "BASE", &Value::Null)
         }
     });
-    serde_json::from_value(bundle).map_err(|e| e.to_string())
+    pob_fixtures::poe2_constants_with(bundle).map_err(|e| e.to_string())
 }
 
 fn tree() -> Result<PassiveTreeData, String> {
@@ -47,11 +42,13 @@ fn tree() -> Result<PassiveTreeData, String> {
         "base_int": 15, "base_dex": 7, "base_str": 7
     });
     let start = json!({
+        "mastery_effect_ids": [],
         "stats": [], "in_edges": [], "out_edges": [], "grant_passive_points": 0,
         "orbit_index": null, "orbit": null, "group_id": null, "class_start_index": null,
         "ascendancy_name": null, "kind": "normal", "name": "Start", "id": 1
     });
     let bundle = json!({
+        "mastery_effects": {},
         "nodes": [start], "groups": [], "classes": [class],
         "upstream_commit": "test", "tree_version": "0_5", "game": "poe2"
     });
@@ -67,24 +64,27 @@ fn game_data(spell_stats: &[SpellStat], support: &Value) -> Result<GameDataBundl
     let kinds: Vec<u8> = spell_stats.iter().map(|s| s.1).collect();
     let values: Vec<f64> = spell_stats.iter().map(|s| s.2).collect();
     let spell = json!({
+        "quality_stats": [], "alt_quality_stats": [],
         "id": "TestBoltPlayer", "name": "Test Bolt", "is_support": false, "cast_time": 1.0,
         "base_effectiveness": null, "incremental_effectiveness": null,
         "damage_effectiveness": null, "skill_types": ["Spell", "Damage", "Fire", "HasReservation"],
         "require_skill_types": [], "add_skill_types": [], "exclude_skill_types": [],
         "levels": [{
+            "stat_interpolation": [],
             "level": 1, "level_requirement": 1, "cost": {},
             "reservation": { "spiritReservationFlat": 30 }
         }],
         "stat_sets": [{
+            "base_flags": [], "stat_map": {},
             "label": null, "base_effectiveness": 1.0, "incremental_effectiveness": 0.0,
             "stat_keys": keys, "constant_stats": [],
             "levels": [{ "level": 1, "actor_level": 1.0, "stat_interpolation": kinds, "values": values }]
         }]
     });
-    let bundle = json!({
+    let bundle = pob_fixtures::complete_game_data(json!({
         "game": "poe2", "upstream_commit": "test", "bases": [], "gems": [],
         "skills": [spell, support]
-    });
+    }));
     serde_json::from_value(bundle).map_err(|e| e.to_string())
 }
 
@@ -95,12 +95,14 @@ fn support(require: &[&str], stats: &[(&str, f64)]) -> Value {
         .map(|(key, value)| json!({ "key": key, "value": value }))
         .collect();
     json!({
+        "quality_stats": [], "alt_quality_stats": [],
         "id": "TestSupportPlayer", "name": "Test Support", "is_support": true,
         "cast_time": null, "base_effectiveness": null, "incremental_effectiveness": null,
         "damage_effectiveness": null, "skill_types": [], "require_skill_types": require,
         "add_skill_types": [], "exclude_skill_types": [],
-        "levels": [{ "level": 1, "level_requirement": 0, "cost": {}, "reservation": {} }],
+        "levels": [{ "stat_interpolation": [], "level": 1, "level_requirement": 0, "cost": {}, "reservation": {} }],
         "stat_sets": [{
+            "base_flags": [], "stat_map": {},
             "label": null, "base_effectiveness": null, "incremental_effectiveness": null,
             "stat_keys": [], "constant_stats": constant,
             "levels": [{ "level": 1, "actor_level": 1.0, "stat_interpolation": [], "values": [] }]
@@ -112,7 +114,7 @@ fn run_gems(
     gems_xml: &str,
     config: &str,
     data: &GameDataBundle,
-    constants: &GameConstantsBundle,
+    constants: &Poe2Constants,
 ) -> Result<CalcOutput, String> {
     let xml = format!(
         r#"<PathOfBuilding2>
@@ -123,7 +125,7 @@ fn run_gems(
 </PathOfBuilding2>"#
     );
     let doc = BuildDocument::parse(&xml).map_err(|e| e.to_string())?;
-    Ok(calculate_build_with_constants(&doc, &tree()?, data, constants).output)
+    Ok(calculate_build(&doc, &tree()?, data, constants).output)
 }
 
 /// Runs the build with the spell and the support in socket group 1, and the config inputs.
@@ -311,24 +313,25 @@ fn spirit_reservation_caps_at_total_and_guards_zero_efficiency() -> Result<(), S
 
 #[test]
 fn ehp_reads_flat_physical_and_elemental_damage_reduction() -> Result<(), String> {
-    let mut constants_val = serde_json::to_value(constants()?).map_err(|e| e.to_string())?;
-    constants_val["skill_stat_map"]["test_flat_pdr"] = json!({
-        "mods": [{ "name": "PhysicalDamageReduction", "mod_type": "BASE", "value": null, "flags": 0, "keyword_flags": 0, "tags": [{ "type": "GlobalEffect", "effectType": "Buff" }] }],
-        "groups": [], "div": null, "mult": null, "value": null, "base": null, "skill_flag": null
-    });
-    constants_val["skill_stat_map"]["test_flat_edr"] = json!({
-        "mods": [{ "name": "ElementalDamageReduction", "mod_type": "BASE", "value": null, "flags": 0, "keyword_flags": 0, "tags": [{ "type": "GlobalEffect", "effectType": "Buff" }] }],
-        "groups": [], "div": null, "mult": null, "value": null, "base": null, "skill_flag": null
-    });
-    let constants: GameConstantsBundle =
-        serde_json::from_value(constants_val).map_err(|e| e.to_string())?;
+    let mut constants = constants()?;
+    for (stat, name) in [
+        ("test_flat_pdr", "PhysicalDamageReduction"),
+        ("test_flat_edr", "ElementalDamageReduction"),
+    ] {
+        let mut entry = mapping(name, "BASE", &Value::Null);
+        entry["mods"][0]["tags"] = json!([{ "type": "GlobalEffect", "effectType": "Buff" }]);
+        let entry = serde_json::from_value(entry).map_err(|e| e.to_string())?;
+        constants.skill_stat_map.insert(stat.to_owned(), entry);
+    }
     let buff = json!({
+        "quality_stats": [], "alt_quality_stats": [],
         "id": "TestDrBuffPlayer", "name": "Test DR Buff", "is_support": false, "cast_time": null,
         "base_effectiveness": null, "incremental_effectiveness": null, "damage_effectiveness": null,
         "skill_types": ["Buff", "Persistent"], "require_skill_types": [],
         "add_skill_types": [], "exclude_skill_types": [],
-        "levels": [{ "level": 1, "level_requirement": 1, "cost": {}, "reservation": {} }],
+        "levels": [{ "stat_interpolation": [], "level": 1, "level_requirement": 1, "cost": {}, "reservation": {} }],
         "stat_sets": [{
+            "base_flags": [], "stat_map": {},
             "label": null, "base_effectiveness": null, "incremental_effectiveness": null,
             "stat_keys": [],
             "constant_stats": [

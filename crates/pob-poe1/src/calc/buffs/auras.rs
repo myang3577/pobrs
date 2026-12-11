@@ -2,22 +2,22 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModType, StoreState};
-use pob_data_gen::constants::GameConstantsBundle;
+use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, StoreState};
+use pob_data_gen::constants::Poe1Constants;
 
 use super::ailment_sources::{self, AilmentSources};
 use super::curses::{self, CursePass, CurseSource};
 use super::debuffs::DebuffPass;
 use super::gems::buff_effect::{
-    ActiveSkillMeta, TotemAuras, aura_scale, buff_scale, build_skill_buff_setup, is_synthetic_buff,
-    skill_cfg, warcry_scale,
+    ActiveSkillMeta, TotemAuras, aura_scale, buff_scale, build_skill_buff_setup, skill_cfg,
+    warcry_scale,
 };
 use super::gems::guardian::Guardian;
 use super::gems::minion_buffs::MinionBuffs;
 use super::gems::{self, GemEffect, GemGroup, GlobalEffectMeta};
 use super::merge_mods;
 use super::reservation::{Reserved, compute_skill_reservation, output_reservation};
-use crate::calc::modlib::{scale_mod_with, scale_value, skill_data_flag};
+use crate::calc::modlib::{scale_mod_with, skill_data_flag};
 use crate::calc::output::Poe1CalcOutput;
 use crate::calc::setup::Env;
 
@@ -234,7 +234,7 @@ fn record_skill_category(
 
 #[expect(
     clippy::too_many_arguments,
-    reason = "passes precomputed skill DB, stats, and globals without re-evaluating stat_map"
+    reason = "passes the precomputed skill DB and globals without re-evaluating stat_map"
 )]
 fn apply_global_skill_effects(
     player_db: &ModDB<'_>,
@@ -242,13 +242,10 @@ fn apply_global_skill_effects(
     types: &BTreeSet<String>,
     skill_db: &ModDB<'_>,
     cfg: &EvalConfig,
-    stats: &BTreeMap<String, f64>,
-    cannot_affect_self: bool,
     active_globals: Vec<(Mod, GlobalEffectMeta)>,
     extra_effects: Vec<Mod>,
     pass: &mut BuffPass,
 ) {
-    let any_global = !active_globals.is_empty();
     for (m, meta) in active_globals {
         pass.push_entry(active, player_db, skill_db, cfg, m, &meta);
     }
@@ -260,22 +257,6 @@ fn apply_global_skill_effects(
         for m in extra_effects {
             pass.push_entry(active, player_db, skill_db, cfg, m, &extra_meta);
         }
-    }
-    // Fallback for minimal synthetic unit tests whose skills omit `stat_map`.
-    if !any_global
-        && !cannot_affect_self
-        && is_synthetic_buff(active, types)
-        && let Some(&armour) = stats.get("base_physical_damage_reduction_rating")
-        && armour != 0.0
-    {
-        let source = format!("Skill:{}", active.skill.name);
-        let scaled = scale_value(armour, aura_scale(skill_db, cfg));
-        pass.record_affected_by("Aura", &active.skill.name);
-        merge_mods(
-            &mut pass.merged,
-            format!("Aura:{}", active.skill.name),
-            vec![Mod::number("Armour", ModType::Base, scaled).with_source(&source)],
-        );
     }
 }
 
@@ -298,7 +279,7 @@ fn skill_effects(
     env: &Env<'_>,
     active: &GemEffect<'_>,
     group: &GemGroup<'_>,
-    constants: Option<&GameConstantsBundle>,
+    constants: &Poe1Constants,
     pass: &mut BuffPass,
 ) -> [Reserved; 2] {
     let (supports, slot) = (&group.supports, group.slot.as_deref());
@@ -361,8 +342,6 @@ fn skill_effects(
             &effective_types,
             skill_db,
             &cfg,
-            stats,
-            cannot_affect_self,
             setup.active_globals,
             extra_effects,
             pass,
@@ -387,7 +366,7 @@ fn skill_effects(
 pub(in crate::calc) fn apply(
     env: &mut Env<'_>,
     groups: &[GemGroup<'_>],
-    constants: Option<&GameConstantsBundle>,
+    constants: &Poe1Constants,
     out: &mut Poe1CalcOutput,
 ) -> [Reserved; 2] {
     let mut totals = [Reserved::default(); 2];

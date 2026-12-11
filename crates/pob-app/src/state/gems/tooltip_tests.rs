@@ -12,6 +12,7 @@ type TestResult = Result<(), Box<dyn std::error::Error>>;
 
 fn gem(name: &str, skill_id: &str, tags: &[&str], is_support: bool) -> Value {
     json!({
+        "additional_granted_effect_ids": [],
         "id": format!("Gems/{name}"), "name": name, "granted_effect_id": skill_id,
         "tags": tags, "req_str": 0, "req_dex": 0, "req_int": 100,
         "natural_max_level": 20, "is_support": is_support,
@@ -33,7 +34,8 @@ fn skill(id: &str, row: &Value) -> Value {
     set_row["level"] = json!(20);
     set_row["values"] = json!([30.0, 40.0]);
     set["levels"] = json!([set["levels"][0].clone(), set_row]);
-    skill["quality_stats"] = json!([{"stat": "base_cast_speed_+%", "per_quality": 0.5}]);
+    skill["quality_stats"] =
+        json!([{"stat_set_indexes": [], "stat": "base_cast_speed_+%", "per_quality": 0.5}]);
     skill
 }
 
@@ -50,9 +52,9 @@ fn state(
     skills: &[Value],
 ) -> Result<AppState, Box<dyn std::error::Error>> {
     let mut data = bundle(game)?;
-    data.data = serde_json::from_value(json!({
+    data.data = serde_json::from_value(pob_fixtures::complete_game_data(json!({
         "game": game, "upstream_commit": "test", "bases": [], "gems": gems, "skills": skills,
-    }))?;
+    })))?;
     let mut state = AppState::new();
     state.load_bundle(data);
     Ok(state)

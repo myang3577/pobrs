@@ -204,7 +204,7 @@ fn smooth_converted_max_hit(
         clippy::cast_sign_loss,
         reason = "Clamped to small positive pass count."
     )]
-    let passes = env.misc("maxHitSmoothingPasses", 8.0).clamp(1.0, 16.0) as usize;
+    let passes = env.misc.max_hit_smoothing_passes.clamp(1.0, 16.0) as usize;
     let mut incoming = initial;
     let mut prev_overkill: Option<f64> = None;
     for pass in 0..passes {
@@ -462,9 +462,7 @@ fn hits_to_die(
         clippy::cast_sign_loss,
         reason = "Clamped to positive iteration count."
     )]
-    let max_iterations = env
-        .misc("ehpCalcMaxIterationsToCalc", 50.0)
-        .clamp(1.0, 1000.0) as usize;
+    let max_iterations = env.misc.ehp_calc_max_iterations_to_calc.clamp(1.0, 1000.0) as usize;
     let gain_on_hit = gain_on_hit
         .iter()
         .any(|gain| gain.abs() > 0.0)
@@ -473,12 +471,12 @@ fn hits_to_die(
         pools,
         mom,
         bypass,
-        max_damage: env.misc("ehpCalcMaxDamage", 1e8),
+        max_damage: env.misc.ehp_calc_max_damage,
         max_iterations,
         speed_up: if totals.is_some() || pools.life_loss.is_some() || gain_on_hit.is_some() {
             4.0
         } else {
-            env.misc("ehpCalcSpeedUp", 8.0).max(1.0)
+            env.misc.ehp_calc_speed_up.max(1.0)
         },
         gain_on_hit,
     };

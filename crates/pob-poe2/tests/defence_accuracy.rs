@@ -83,24 +83,25 @@ fn sprinting_gives_50_percent_increased_movement_speed() -> Result<(), String> {
     Ok(())
 }
 
-const WRAPPED_TREE: &str = r#"{"game":"poe2","tree_version":"0_5","upstream_commit":"t","groups":[],
-"nodes":[{"id":1,"name":"R","kind":"normal","stats":[],"in_edges":[],"out_edges":[],"grant_passive_points":0},
-{"id":2,"name":"Wrapped","kind":"notable","in_edges":[],"out_edges":[],"grant_passive_points":0,
+const WRAPPED_TREE: &str = r#"{"mastery_effects": {}, "game":"poe2","tree_version":"0_5","upstream_commit":"t","groups":[],
+"nodes":[{"mastery_effect_ids": [], "id":1,"name":"R","kind":"normal","stats":[],"in_edges":[],"out_edges":[],"grant_passive_points":0},
+{"mastery_effect_ids": [], "id":2,"name":"Wrapped","kind":"notable","in_edges":[],"out_edges":[],"grant_passive_points":0,
 "stats":["60% of your current Energy Shield is added to your Armour for",
 "determining your Physical Damage Reduction from Armour"]}],
 "classes":[{"id":7,"name":"Sorceress","start_node":1,"ascendancies":[],"base_str":7,"base_dex":7,"base_int":15}]}"#;
-const EMPTY_DATA: &str =
-    r#"{"game":"poe2","upstream_commit":"t","gems":[],"bases":[],"skills":[]}"#;
 
 #[test]
 fn wrapped_tree_stat_lines_are_read_as_one_line() -> Result<(), String> {
     let tree = serde_json::from_str(WRAPPED_TREE).map_err(|e| e.to_string())?;
-    let data = serde_json::from_str(EMPTY_DATA).map_err(|e| e.to_string())?;
+    let data = serde_json::from_value(pob_fixtures::complete_game_data(
+        serde_json::json!({"game": "poe2", "upstream_commit": "t"}),
+    ))
+    .map_err(|e| e.to_string())?;
     let xml = "<PathOfBuilding2><Build level=\"1\" className=\"Sorceress\" mainSocketGroup=\"1\"/>\
         <Tree activeSpec=\"1\"><Spec classId=\"7\" nodes=\"2\"/></Tree><Skills/></PathOfBuilding2>";
     let doc = pob_core::build_xml::BuildDocument::parse(xml).map_err(|e| e.to_string())?;
     let constants = common::standard_constants()?;
-    let result = pob_poe2::calc::calculate_build_with_constants(&doc, &tree, &data, &constants);
+    let result = pob_poe2::calc::calculate_build(&doc, &tree, &data, &constants);
     let unparsed: Vec<_> = result
         .warnings
         .iter()

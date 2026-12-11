@@ -74,10 +74,10 @@ pub(super) fn attack_hit_chance(env: &Env, db: &dyn ModStore, cfg: &EvalConfig) 
             .get("enemyDistance")
             .copied()
             .unwrap_or(DEFAULT_ENEMY_DISTANCE);
-        let start = env.misc("AccuracyFalloffStart", 20.0);
-        let end = env.misc("AccuracyFalloffEnd", 90.0);
+        let start = env.misc.accuracy_falloff_start;
+        let end = env.misc.accuracy_falloff_end;
         let dist_clamped = dist.clamp(start, end);
-        let max_pen = (env.misc("MaxAccuracyRangePenalty", 90.0)
+        let max_pen = (env.misc.max_accuracy_range_penalty
             * ((1.0 + db.sum(ModType::Inc, &["AccuracyPenalty"], cfg) / 100.0)
                 * db.more(&["AccuracyPenalty"], cfg)))
         .floor();

@@ -23,7 +23,7 @@ mod tree;
 use pob_core::breakdown::StatBreakdown;
 use pob_core::build_xml::BuildDocument;
 use pob_core::mod_db::{EvalConfig, ModStore, ModType};
-use pob_data_gen::constants::GameConstantsBundle;
+use pob_data_gen::constants::Poe2Constants;
 use pob_data_gen::game_data::GameDataBundle;
 use pob_data_gen::tree::PassiveTreeData;
 
@@ -48,8 +48,8 @@ pub struct Poe2GameData<'a> {
     pub tree: &'a PassiveTreeData,
     /// Item, gem, and skill definitions.
     pub data: &'a GameDataBundle,
-    /// Game constants. Required for outputs such as `DeflectChance`.
-    pub constants: Option<&'a GameConstantsBundle>,
+    /// Character, monster, and skill stat constants.
+    pub constants: &'a Poe2Constants,
 }
 
 /// Calculates the `mainOutput` stats of the active setup of `doc`.
@@ -61,27 +61,7 @@ pub fn calculate_build(
     doc: &BuildDocument,
     tree: &PassiveTreeData,
     data: &GameDataBundle,
-) -> CalcResult {
-    calculate(doc, tree, data, None)
-}
-
-/// Like [`calculate_build`], and adds the stats that need the game constants: evade chances,
-/// damage reduction, maximum hit, and effective hit pool.
-#[must_use]
-pub fn calculate_build_with_constants(
-    doc: &BuildDocument,
-    tree: &PassiveTreeData,
-    data: &GameDataBundle,
-    constants: &GameConstantsBundle,
-) -> CalcResult {
-    calculate(doc, tree, data, Some(constants))
-}
-
-fn calculate(
-    doc: &BuildDocument,
-    tree: &PassiveTreeData,
-    data: &GameDataBundle,
-    constants: Option<&GameConstantsBundle>,
+    constants: &Poe2Constants,
 ) -> CalcResult {
     calculate_with(doc, tree, data, constants, None)
 }
@@ -90,7 +70,7 @@ fn calculate_with(
     doc: &BuildDocument,
     tree: &PassiveTreeData,
     data: &GameDataBundle,
-    constants: Option<&GameConstantsBundle>,
+    constants: &Poe2Constants,
     mut breakdown: Option<&mut StatBreakdown>,
 ) -> CalcResult {
     // Adoption removes the merged granted groups, so the gem requirements must count the result.
@@ -146,13 +126,9 @@ fn calculate_with(
     ehp::calculate_reservations(&env, &mut out);
     ehp::calculate_life_recoverable(&env, &mut out);
     ehp::emit_misc_defence(&env, &mut out);
-    if let Some(constants) = constants {
-        ehp::calculate(&env, constants, &mut out, breakdown.as_deref_mut());
-        if let Some(breakdown) = breakdown.as_deref_mut() {
-            breakdown::defence::capture_deflection(breakdown, &env);
-        }
-    }
+    ehp::calculate(&env, constants, &mut out, breakdown.as_deref_mut());
     if let Some(b) = breakdown.as_deref_mut() {
+        breakdown::defence::capture_deflection(b, &env);
         breakdown::defence::capture_output(b, &out);
     }
     offence::calculate(&env, doc, data, constants, &mut out, breakdown);
@@ -185,30 +161,39 @@ mod tests {
     use super::setup;
     use pob_core::build_xml::BuildDocument;
     use pob_core::mod_db::{EvalConfig, ModStore, ModType, ModValue};
+    use pob_data_gen::constants::Poe2Constants;
     use pob_data_gen::game_data::GameDataBundle;
     use pob_data_gen::tree::PassiveTreeData;
 
+    fn constants() -> Result<Poe2Constants, String> {
+        pob_fixtures::poe2_constants().map_err(|e| e.to_string())
+    }
+
     /// Game data without gems, bases, or skills.
     fn empty_data() -> Result<GameDataBundle, String> {
-        serde_json::from_str(
-            r#"{"game":"poe2","upstream_commit":"t","gems":[],"bases":[],"skills":[]}"#,
-        )
-        .map_err(|e| e.to_string())
+        game_data(r#"{"game":"poe2","upstream_commit":"t"}"#)
+    }
+
+    /// Game data with the tables of `json`.
+    fn game_data(json: &str) -> Result<GameDataBundle, String> {
+        let tables = serde_json::from_str(json).map_err(|e| e.to_string())?;
+        serde_json::from_value(pob_fixtures::complete_game_data(tables)).map_err(|e| e.to_string())
     }
 
     /// Tree with a Ranger start node (id 5) and, for each stat line, a node with id 6 + index.
     fn ranger_tree(node_stats: &[&str]) -> Result<PassiveTreeData, String> {
         let mut nodes = vec![
-            serde_json::json!({ "id": 5, "name": "Start", "kind": "normal",
+            serde_json::json!({ "mastery_effect_ids": [], "id": 5, "name": "Start", "kind": "normal",
             "stats": [], "in_edges": [], "out_edges": [], "grant_passive_points": 0 }),
         ];
         for (index, stat) in node_stats.iter().enumerate() {
             nodes.push(
-                serde_json::json!({ "id": 6 + index, "name": "Node", "kind": "notable",
+                serde_json::json!({ "mastery_effect_ids": [], "id": 6 + index, "name": "Node", "kind": "notable",
                 "stats": [stat], "in_edges": [], "out_edges": [], "grant_passive_points": 0 }),
             );
         }
         serde_json::from_value(serde_json::json!({
+            "mastery_effects": {},
             "game": "poe2", "tree_version": "0_5", "upstream_commit": "t", "groups": [],
             "nodes": nodes,
             "classes": [{ "id": 2, "name": "Ranger", "start_node": 5, "ascendancies": [],
@@ -220,7 +205,7 @@ mod tests {
     #[test]
     fn grand_spectrum_adds_minion_modifier_copy() -> Result<(), String> {
         let tree: PassiveTreeData = serde_json::from_str(
-            r#"{"game":"poe2","tree_version":"0_5","upstream_commit":"t","groups":[],"nodes":[{"id":1,"name":"R","kind":"normal","stats":[],"in_edges":[],"out_edges":[],"grant_passive_points":0},{"id":10,"name":"Jewel Socket","kind":"jewel_socket","stats":[],"in_edges":[],"out_edges":[],"grant_passive_points":0}],"classes":[{"id":7,"name":"Sorceress","start_node":1,"ascendancies":[],"base_str":7,"base_dex":7,"base_int":15}]}"#,
+            r#"{"mastery_effects": {}, "game":"poe2","tree_version":"0_5","upstream_commit":"t","groups":[],"nodes":[{"mastery_effect_ids": [], "id":1,"name":"R","kind":"normal","stats":[],"in_edges":[],"out_edges":[],"grant_passive_points":0},{"mastery_effect_ids": [], "id":10,"name":"Jewel Socket","kind":"jewel_socket","stats":[],"in_edges":[],"out_edges":[],"grant_passive_points":0}],"classes":[{"id":7,"name":"Sorceress","start_node":1,"ascendancies":[],"base_str":7,"base_dex":7,"base_int":15}]}"#,
         )
         .map_err(|e| e.to_string())?;
         let data: GameDataBundle = empty_data()?;
@@ -229,7 +214,7 @@ mod tests {
             <Items activeItemSet=\"1\"><Item id=\"1\">Rarity: UNIQUE\nGrand Spectrum\nRuby</Item><ItemSet id=\"1\"/></Items>\
             <Skills></Skills><Config activeConfigSet=\"1\"><ConfigSet id=\"1\"></ConfigSet></Config></PathOfBuilding2>";
         let doc = BuildDocument::parse(xml).map_err(|e| e.to_string())?;
-        let env = setup::build_env(&doc, &tree, &data, None);
+        let env = setup::build_env(&doc, &tree, &data, &constants()?);
         let cfg = EvalConfig::default();
         assert_eq!(
             env.db
@@ -256,19 +241,24 @@ mod tests {
     #[test]
     fn totem_skill_sets_the_enemy_totems_summoned_multiplier() -> Result<(), String> {
         let tree = ranger_tree(&[])?;
-        let skill = r#"{"id":"Tot","name":"Tot","is_support":false,"cast_time":1.0,"base_effectiveness":null,"incremental_effectiveness":null,"damage_effectiveness":null,"skill_types":["Spell"],"require_skill_types":[],"add_skill_types":[],"exclude_skill_types":[],"levels":[{"level":1,"level_requirement":1,"cost":{},"reservation":{}}],"stat_sets":[{"label":null,"base_flags":["spell","totem"],"stat_keys":[],"constant_stats":[],"stat_map":{},"base_mods":[{"name":"ActiveTotemLimit","mod_type":"BASE","value":2.0,"flags":0,"keyword_flags":0,"tags":[]}],"levels":[{"level":1,"actor_level":1.0,"stat_interpolation":[],"values":[]}]}]}"#;
-        let data: GameDataBundle = serde_json::from_str(&format!(
+        let skill = r#"{"quality_stats": [], "alt_quality_stats": [], "id":"Tot","name":"Tot","is_support":false,"cast_time":1.0,"base_effectiveness":null,"incremental_effectiveness":null,"damage_effectiveness":null,"skill_types":["Spell"],"require_skill_types":[],"add_skill_types":[],"exclude_skill_types":[],"levels":[{"stat_interpolation": [], "level":1,"level_requirement":1,"cost":{},"reservation":{}}],"stat_sets":[{"label":null,"base_flags":["spell","totem"],"stat_keys":[],"constant_stats":[],"stat_map":{},"base_mods":[{"name":"ActiveTotemLimit","mod_type":"BASE","value":2.0,"flags":0,"keyword_flags":0,"tags":[]}],"levels":[{"level":1,"actor_level":1.0,"stat_interpolation":[],"values":[]}]}]}"#;
+        let data = game_data(&format!(
             r#"{{"game":"poe2","upstream_commit":"t","gems":[],"bases":[],"skills":[{skill}]}}"#
-        ))
-        .map_err(|e| e.to_string())?;
+        ))?;
         let xml = "<PathOfBuilding2><Build level=\"1\" className=\"Ranger\" mainSocketGroup=\"1\"/>\
             <Tree activeSpec=\"1\"><Spec classId=\"2\" nodes=\"\"/></Tree><Items activeItemSet=\"1\"><ItemSet id=\"1\"/></Items>\
             <Skills><Skill mainActiveSkill=\"1\" enabled=\"true\"><Gem nameSpec=\"Tot\" skillId=\"Tot\" level=\"1\" enabled=\"true\"/></Skill></Skills>\
             <Config activeConfigSet=\"1\"><ConfigSet id=\"1\"></ConfigSet></Config></PathOfBuilding2>";
         let doc = BuildDocument::parse(xml).map_err(|e| e.to_string())?;
-        let mut env = setup::build_env(&doc, &tree, &data, None);
+        let mut env = setup::build_env(&doc, &tree, &data, &constants()?);
         let mut out = super::CalcOutput::default();
-        super::offence::apply_main_skill_hit_conditions(&mut env, &doc, &data, None, &mut out);
+        super::offence::apply_main_skill_hit_conditions(
+            &mut env,
+            &doc,
+            &data,
+            &constants()?,
+            &mut out,
+        );
         assert_eq!(out.number("TotemsSummoned"), Some(2.0));
         assert_eq!(
             env.enemy_db.state.multipliers.get("TotemsSummoned"),
@@ -319,7 +309,7 @@ mod tests {
         // The Barrier itself has +100% Buff Effect while Shapeshifted.
         let life = |main_type: &str| -> Result<f64, String> {
             let (tree, data, doc) = barrier_build("", main_type, config)?;
-            let result = super::calculate(&doc, &tree, &data, None);
+            let result = super::calculate_build(&doc, &tree, &data, &constants()?);
             result.output.number("Life").ok_or("no Life".to_owned())
         };
         // Wolf form doubles the 6% Life from Virtuous Barrier; a plain attack does not.
@@ -333,7 +323,7 @@ mod tests {
     /// is an additional `<Skill>` in the build.
     fn barrier_life_inc(extra_group: &str) -> Result<f64, String> {
         let (tree, data, doc) = barrier_build(extra_group, "Attack", "")?;
-        let mut env = setup::build_env(&doc, &tree, &data, None);
+        let mut env = setup::build_env(&doc, &tree, &data, &constants()?);
         // Three base motes, and the Dexterity-only gem adds two Dexterity motes.
         assert_eq!(
             env.db.state.multipliers.get("StrengthMoteSkillCount"),
@@ -344,7 +334,7 @@ mod tests {
             Some(&5.0)
         );
         let before = env.db.sum(ModType::Inc, &["Life"], &EvalConfig::default());
-        super::buffs::apply_buffs(&mut env, &doc, &tree, &data, None);
+        super::buffs::apply_buffs(&mut env, &doc, &tree, &data, &constants()?);
         let life_inc = env.db.sum(ModType::Inc, &["Life"], &EvalConfig::default());
         Ok(life_inc - before)
     }
@@ -362,18 +352,17 @@ mod tests {
                 r#"{{"id":"G/{id}","name":"{name}","granted_effect_id":"{id}","is_support":false,"natural_max_level":20,"req_str":0,"req_dex":{req_dex},"req_int":0,"additional_granted_effect_ids":[],"secondary_granted_effect_id":null,"tags":[]}}"#
             )
         };
-        let barrier = r#"{"id":"Barrier","name":"Virtuous Barrier","is_support":false,"cast_time":0.0,"base_effectiveness":null,"incremental_effectiveness":null,"damage_effectiveness":null,"skill_types":["Buff"],"require_skill_types":[],"add_skill_types":[],"exclude_skill_types":[],"levels":[{"level":1,"level_requirement":0,"cost":{},"reservation":{}}],"stat_sets":[{"label":null,"base_flags":[],"stat_keys":[],"base_mods":[{"name":"BuffEffect","mod_type":"INC","value":100.0,"flags":0,"keyword_flags":0,"tags":[{"type":"Condition","var":"Shapeshifted"}]}],"constant_stats":[{"key":"gem_barrier_red_grants_maximum_life_+%","value":2}],"stat_map":{"gem_barrier_red_grants_maximum_life_+%":{"base":null,"div":null,"groups":[],"mult":null,"skill_flag":null,"value":null,"mods":[{"name":"Life","mod_type":"INC","value":null,"flags":0,"keyword_flags":0,"tags":[{"type":"Multiplier","var":"StrengthMoteSkillCount"},{"type":"GlobalEffect","effectType":"Buff"}]}]}},"levels":[{"level":1,"actor_level":1.0,"stat_interpolation":[],"values":[]}]}]}"#;
-        let shot = r#"{"id":"Shot","name":"Shot","is_support":false,"cast_time":1.0,"base_effectiveness":null,"incremental_effectiveness":null,"damage_effectiveness":null,"skill_types":["MAIN_TYPE"],"require_skill_types":[],"add_skill_types":[],"exclude_skill_types":[],"levels":[{"level":1,"level_requirement":1,"cost":{},"reservation":{}}],"stat_sets":[{"label":null,"base_flags":[],"stat_keys":[],"constant_stats":[],"stat_map":{},"levels":[{"level":1,"actor_level":1.0,"stat_interpolation":[],"values":[]}]}]}"#
+        let barrier = r#"{"quality_stats": [], "alt_quality_stats": [], "id":"Barrier","name":"Virtuous Barrier","is_support":false,"cast_time":0.0,"base_effectiveness":null,"incremental_effectiveness":null,"damage_effectiveness":null,"skill_types":["Buff"],"require_skill_types":[],"add_skill_types":[],"exclude_skill_types":[],"levels":[{"stat_interpolation": [], "level":1,"level_requirement":0,"cost":{},"reservation":{}}],"stat_sets":[{"label":null,"base_flags":[],"stat_keys":[],"base_mods":[{"name":"BuffEffect","mod_type":"INC","value":100.0,"flags":0,"keyword_flags":0,"tags":[{"type":"Condition","var":"Shapeshifted"}]}],"constant_stats":[{"key":"gem_barrier_red_grants_maximum_life_+%","value":2}],"stat_map":{"gem_barrier_red_grants_maximum_life_+%":{"base":null,"div":null,"groups":[],"mult":null,"skill_flag":null,"value":null,"mods":[{"name":"Life","mod_type":"INC","value":null,"flags":0,"keyword_flags":0,"tags":[{"type":"Multiplier","var":"StrengthMoteSkillCount"},{"type":"GlobalEffect","effectType":"Buff"}]}]}},"levels":[{"level":1,"actor_level":1.0,"stat_interpolation":[],"values":[]}]}]}"#;
+        let shot = r#"{"quality_stats": [], "alt_quality_stats": [], "id":"Shot","name":"Shot","is_support":false,"cast_time":1.0,"base_effectiveness":null,"incremental_effectiveness":null,"damage_effectiveness":null,"skill_types":["MAIN_TYPE"],"require_skill_types":[],"add_skill_types":[],"exclude_skill_types":[],"levels":[{"stat_interpolation": [], "level":1,"level_requirement":1,"cost":{},"reservation":{}}],"stat_sets":[{"label":null,"base_flags":[],"stat_keys":[],"constant_stats":[],"stat_map":{},"levels":[{"level":1,"actor_level":1.0,"stat_interpolation":[],"values":[]}]}]}"#
             .replace("MAIN_TYPE", main_type);
         // Support gem that doubles the buff effect of the skills it links to.
-        let support = r#"{"id":"Boost","name":"Boost","is_support":true,"cast_time":null,"base_effectiveness":null,"incremental_effectiveness":null,"damage_effectiveness":null,"skill_types":[],"require_skill_types":[],"add_skill_types":[],"exclude_skill_types":[],"levels":[{"level":1,"level_requirement":0,"cost":{},"reservation":{}}],"stat_sets":[{"label":null,"base_flags":[],"stat_keys":[],"base_mods":[{"name":"BuffEffect","mod_type":"INC","value":100.0,"flags":0,"keyword_flags":0,"tags":[]}],"constant_stats":[],"stat_map":{},"levels":[{"level":1,"actor_level":1.0,"stat_interpolation":[],"values":[]}]}]}"#;
-        let data: GameDataBundle = serde_json::from_str(&format!(
+        let support = r#"{"quality_stats": [], "alt_quality_stats": [], "id":"Boost","name":"Boost","is_support":true,"cast_time":null,"base_effectiveness":null,"incremental_effectiveness":null,"damage_effectiveness":null,"skill_types":[],"require_skill_types":[],"add_skill_types":[],"exclude_skill_types":[],"levels":[{"stat_interpolation": [], "level":1,"level_requirement":0,"cost":{},"reservation":{}}],"stat_sets":[{"label":null,"base_flags":[],"stat_keys":[],"base_mods":[{"name":"BuffEffect","mod_type":"INC","value":100.0,"flags":0,"keyword_flags":0,"tags":[]}],"constant_stats":[],"stat_map":{},"levels":[{"level":1,"actor_level":1.0,"stat_interpolation":[],"values":[]}]}]}"#;
+        let data = game_data(&format!(
             r#"{{"game":"poe2","upstream_commit":"t","gems":[{},{},{}],"bases":[],"skills":[{barrier},{shot},{support}]}}"#,
             gem("Barrier", "Virtuous Barrier", 0),
             gem("Shot", "Shot", 100),
             gem("Boost", "Boost", 0).replace("\"is_support\":false", "\"is_support\":true"),
-        ))
-        .map_err(|e| e.to_string())?;
+        ))?;
         let xml = format!(
             "<PathOfBuilding2><Build level=\"1\" className=\"Ranger\" mainSocketGroup=\"1\"/>\
             <Tree activeSpec=\"1\"><Spec classId=\"2\" nodes=\"6\"/></Tree><Items activeItemSet=\"1\"><ItemSet id=\"1\"/></Items>\
@@ -390,7 +379,7 @@ mod tests {
         let xml = "<PathOfBuilding2><Build level=\"1\" className=\"Ranger\" mainSocketGroup=\"1\"/>\
             <Tree activeSpec=\"1\"><Spec classId=\"2\" nodes=\"6\"/></Tree></PathOfBuilding2>";
         let doc = BuildDocument::parse(xml).map_err(|e| e.to_string())?;
-        let mut env = setup::build_env(&doc, &tree, &data, None);
+        let mut env = setup::build_env(&doc, &tree, &data, &constants()?);
         let armour_inc = |env: &setup::Env| {
             env.db
                 .sum(ModType::Inc, &["Armour"], &EvalConfig::default())
@@ -411,7 +400,7 @@ mod tests {
         let tree = ranger_tree(&[])?;
         let skill = |id: &str, types: &str, stat_map: &str, constants: &str| {
             format!(
-                r#"{{"id":"{id}","name":"{id}","is_support":false,"cast_time":1.0,"base_effectiveness":null,"incremental_effectiveness":null,"damage_effectiveness":null,"skill_types":[{types}],"require_skill_types":[],"add_skill_types":[],"exclude_skill_types":[],"levels":[{{"level":1,"level_requirement":1,"cost":{{}},"reservation":{{}}}}],"stat_sets":[{{"label":null,"base_flags":[],"stat_keys":[],"constant_stats":[{constants}],"stat_map":{{{stat_map}}},"levels":[{{"level":1,"actor_level":1.0,"stat_interpolation":[],"values":[]}}]}}]}}"#
+                r#"{{"quality_stats": [], "alt_quality_stats": [], "id":"{id}","name":"{id}","is_support":false,"cast_time":1.0,"base_effectiveness":null,"incremental_effectiveness":null,"damage_effectiveness":null,"skill_types":[{types}],"require_skill_types":[],"add_skill_types":[],"exclude_skill_types":[],"levels":[{{"stat_interpolation": [], "level":1,"level_requirement":1,"cost":{{}},"reservation":{{}}}}],"stat_sets":[{{"label":null,"base_flags":[],"stat_keys":[],"constant_stats":[{constants}],"stat_map":{{{stat_map}}},"levels":[{{"level":1,"actor_level":1.0,"stat_interpolation":[],"values":[]}}]}}]}}"#
             )
         };
         let gem = |id: &str, extra: &str| {
@@ -420,7 +409,7 @@ mod tests {
             )
         };
         // The Blasphemy support needs `AppliesCurse` and excludes totems (`act_int.lua:1066`).
-        let support = r#"{"id":"SupportBlasphemy","name":"SupportBlasphemy","is_support":true,"cast_time":1.0,"base_effectiveness":null,"incremental_effectiveness":null,"damage_effectiveness":null,"skill_types":[],"require_skill_types":["AppliesCurse"],"add_skill_types":[],"exclude_skill_types":["SummonsTotem"],"levels":[{"level":1,"level_requirement":1,"cost":{},"reservation":{}}],"stat_sets":[{"label":null,"base_flags":[],"stat_keys":[],"constant_stats":[],"stat_map":{},"levels":[{"level":1,"actor_level":1.0,"stat_interpolation":[],"values":[]}]}]}"#;
+        let support = r#"{"quality_stats": [], "alt_quality_stats": [], "id":"SupportBlasphemy","name":"SupportBlasphemy","is_support":true,"cast_time":1.0,"base_effectiveness":null,"incremental_effectiveness":null,"damage_effectiveness":null,"skill_types":[],"require_skill_types":["AppliesCurse"],"add_skill_types":[],"exclude_skill_types":["SummonsTotem"],"levels":[{"stat_interpolation": [], "level":1,"level_requirement":1,"cost":{},"reservation":{}}],"stat_sets":[{"label":null,"base_flags":[],"stat_keys":[],"constant_stats":[],"stat_map":{},"levels":[{"level":1,"actor_level":1.0,"stat_interpolation":[],"values":[]}]}]}"#;
         let per_curse = r#""blasphemy_base_spirit_reservation_per_socketed_curse":{"base":null,"div":null,"groups":[],"mult":null,"skill_flag":null,"value":null,"mods":[{"name":"SkillData","mod_type":"LIST","value":{"key":"blasphemyReservationFlatSpirit"},"flags":0,"keyword_flags":0,"tags":[]}]}"#;
         let blasphemy = skill(
             "Blasphemy",
@@ -430,13 +419,12 @@ mod tests {
         );
         let curse = skill("Chains", r#""AppliesCurse""#, "", "");
         let totem_curse = skill("Totem", r#""AppliesCurse","SummonsTotem""#, "", "");
-        let data: GameDataBundle = serde_json::from_str(&format!(
+        let data = game_data(&format!(
             r#"{{"game":"poe2","upstream_commit":"t","gems":[{},{},{}],"bases":[],"skills":[{blasphemy},{curse},{totem_curse},{support}]}}"#,
             gem("Blasphemy", r#""SupportBlasphemy""#),
             gem("Chains", ""),
             gem("Totem", ""),
-        ))
-        .map_err(|e| e.to_string())?;
+        ))?;
         let xml = "<PathOfBuilding2><Build level=\"1\" className=\"Ranger\" mainSocketGroup=\"1\"/>\
             <Tree activeSpec=\"1\"><Spec classId=\"2\" nodes=\"\"/></Tree><Items activeItemSet=\"1\"><ItemSet id=\"1\"/></Items>\
             <Skills><Skill mainActiveSkill=\"1\" enabled=\"true\"><Gem nameSpec=\"Blasphemy\" skillId=\"Blasphemy\" level=\"1\" enabled=\"true\"/>\
@@ -444,10 +432,10 @@ mod tests {
             <Gem nameSpec=\"Totem\" skillId=\"Totem\" level=\"1\" enabled=\"true\"/></Skill></Skills>\
             <Config activeConfigSet=\"1\"><ConfigSet id=\"1\"></ConfigSet></Config></PathOfBuilding2>";
         let doc = BuildDocument::parse(xml).map_err(|e| e.to_string())?;
-        let mut env = setup::build_env(&doc, &tree, &data, None);
+        let mut env = setup::build_env(&doc, &tree, &data, &constants()?);
         let mut out = super::CalcOutput::default();
         out.set("Spirit", 100.0);
-        super::defence::reservation::calculate(&mut env, &doc, &data, None, &mut out);
+        super::defence::reservation::calculate(&mut env, &doc, &data, &constants()?, &mut out);
         assert_eq!(out.number("SpiritReserved"), Some(60.0));
         Ok(())
     }

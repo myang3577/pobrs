@@ -15,6 +15,7 @@ use pob_core::Game;
 use pob_core::breakdown::{FullDpsSkillRow, StatBreakdown};
 use pob_core::build_xml::{BuildDocument, SkillGroup, TreeSpec};
 use pob_core::tree_annotations::PassiveTreeAnnotations;
+use pob_data_gen::constants::GameConstants;
 use pob_data_gen::tree::PassiveTreeData;
 pub use pob_poe2::calc::GroupSpiritReservation;
 use serde::{Deserialize, Serialize};
@@ -247,15 +248,10 @@ pub fn evaluate_build(
     bundle: &GameBundle,
 ) -> Result<UnifiedCalcOutput, AppError> {
     let tree = resolve_eval_tree(doc, bundle)?;
-    match doc.game {
-        Game::Poe1 => {
-            let out = pob_poe1::calc::calculate_build_with_constants(
-                doc,
-                tree,
-                &bundle.data,
-                bundle.constants.as_ref(),
-            )
-            .map_err(|err| AppError::Calc(err.to_string()))?;
+    match &bundle.constants {
+        GameConstants::Poe1(constants) => {
+            let out = pob_poe1::calc::calculate_build(doc, tree, &bundle.data, constants)
+                .map_err(|err| AppError::Calc(err.to_string()))?;
             Ok(UnifiedCalcOutput {
                 game: Game::Poe1,
                 stats: out.stats,
@@ -266,16 +262,8 @@ pub fn evaluate_build(
                 full_dps_skills: finite_full_dps_rows(out.full_dps_skills),
             })
         }
-        Game::Poe2 => {
-            let result = match bundle.constants.as_ref() {
-                Some(constants) => pob_poe2::calc::calculate_build_with_constants(
-                    doc,
-                    tree,
-                    &bundle.data,
-                    constants,
-                ),
-                None => pob_poe2::calc::calculate_build(doc, tree, &bundle.data),
-            };
+        GameConstants::Poe2(constants) => {
+            let result = pob_poe2::calc::calculate_build(doc, tree, &bundle.data, constants);
             Ok(UnifiedCalcOutput {
                 game: Game::Poe2,
                 stats: result.output.numbers,
@@ -294,17 +282,23 @@ pub fn evaluate_build(
 ///
 /// # Errors
 ///
-/// Returns [`AppError::GameMismatch`] when `bundle` belongs to another game than `doc`, and
-/// [`AppError::UnknownTreeVersion`] when `bundle` does not have the tree of the active spec.
+/// Returns [`AppError::GameMismatch`] when `bundle` belongs to another game than `doc`,
+/// [`AppError::UnknownTreeVersion`] when `bundle` does not have the tree of the active spec, and
+/// [`AppError::Calc`] when the lookup table of a timeless jewel cannot be read.
 pub fn passive_tree_annotations(
     doc: &BuildDocument,
     bundle: &GameBundle,
 ) -> Result<PassiveTreeAnnotations, AppError> {
     let tree = resolve_eval_tree(doc, bundle)?;
-    Ok(match doc.game {
-        Game::Poe1 => pob_poe1::calc::passive_tree_annotations(doc, tree, &bundle.data),
-        Game::Poe2 => pob_poe2::calc::passive_tree_annotations(doc, tree, &bundle.data),
-    })
+    match doc.game {
+        Game::Poe1 => pob_poe1::calc::passive_tree_annotations(doc, tree, &bundle.data)
+            .map_err(|err| AppError::Calc(err.to_string())),
+        Game::Poe2 => Ok(pob_poe2::calc::passive_tree_annotations(
+            doc,
+            tree,
+            &bundle.data,
+        )),
+    }
 }
 
 /// Returns the calculated output stat keys that support modifier breakdowns for `game`.
@@ -347,21 +341,21 @@ pub fn stat_breakdown(
     stat: &str,
 ) -> Result<Option<StatBreakdown>, AppError> {
     let tree = resolve_eval_tree(doc, bundle)?;
-    let breakdown = match doc.game {
-        Game::Poe1 => {
+    let breakdown = match &bundle.constants {
+        GameConstants::Poe1(constants) => {
             let data = pob_poe1::calc::Poe1GameData {
                 tree,
                 data: &bundle.data,
-                constants: bundle.constants.as_ref(),
+                constants,
             };
             pob_poe1::calc::stat_breakdown(doc, &data, stat)
                 .map_err(|err| AppError::Calc(err.to_string()))?
         }
-        Game::Poe2 => {
+        GameConstants::Poe2(constants) => {
             let data = pob_poe2::calc::Poe2GameData {
                 tree,
                 data: &bundle.data,
-                constants: bundle.constants.as_ref(),
+                constants,
             };
             pob_poe2::calc::stat_breakdown(doc, &data, stat)
                 .map_err(|err| AppError::Calc(err.to_string()))?

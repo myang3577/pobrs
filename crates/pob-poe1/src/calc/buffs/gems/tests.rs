@@ -7,6 +7,7 @@ use super::*;
 
 fn skill(base_mods: &serde_json::Value) -> SkillDef {
     serde_json::from_value(json!({
+        "quality_stats": [], "alt_quality_stats": [],
         "id": "Test", "name": "Test", "is_support": false, "cast_time": null,
         "base_effectiveness": null, "incremental_effectiveness": null,
         "damage_effectiveness": null, "skill_types": [], "require_skill_types": [],

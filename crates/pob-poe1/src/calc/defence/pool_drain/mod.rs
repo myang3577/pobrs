@@ -459,13 +459,13 @@ mod tests {
     use super::super::pools::build_pools;
     use super::*;
     use crate::calc::output::Poe1CalcOutput;
-    use crate::calc::setup::test_env::{empty_env, empty_inputs};
+    use crate::calc::setup::test_env::empty_inputs;
 
     #[test]
     fn frost_shield_is_shared_across_damage_types_and_hits()
     -> Result<(), Box<dyn std::error::Error>> {
-        let (doc, tree, data) = empty_inputs()?;
-        let env = empty_env(&doc, &tree, &data)?;
+        let inputs = empty_inputs()?;
+        let env = inputs.env()?;
         let mut output = Poe1CalcOutput::default();
         output.set("Life", 100.0);
         output.set("FrostShieldLife", 50.0);

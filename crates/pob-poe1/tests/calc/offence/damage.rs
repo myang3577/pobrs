@@ -6,9 +6,7 @@ use pob_poe1::calc::Poe1CalcOutput;
 use pob_poe1::mod_parser::parse_mod;
 use serde_json::{Value, json};
 
-use crate::{
-    Gear, Node, START, Spec, TestResult, constants, data, item, run, run_with_constants, stat_set,
-};
+use crate::{Gear, Node, START, Spec, TestResult, constants, data, item, run, stat_set};
 
 use crate::calc::fixtures::{
     START_NODE, SkillSpec, add_flag_aura, assert_close, assert_ratio, eval, eval_main, group,
@@ -25,7 +23,7 @@ fn enemy_penetration_is_not_granted_to_player() -> TestResult {
         ),
     }];
     let rt = Node(2, "RT", "keystone", &["Hits can't be Evaded"]);
-    let out = run_with_constants(
+    let out = run(
         &Spec {
             gear: &gear,
             skill: true,
@@ -60,7 +58,7 @@ fn prototype_uses_player_resistance_and_nebulis_caps_missing_resistance_damage()
             "10% increased Elemental Damage per 1% Missing Fire, Cold, or Lightning Resistance, up to a maximum of 450%",
         ],
     );
-    let out = run_with_constants(
+    let out = run(
         &Spec {
             gear: &gear,
             skill: true,
@@ -88,7 +86,7 @@ fn dual_wielded_nebulis_sceptres_share_the_missing_resistance_cap() -> TestResul
             ],
         ),
     };
-    let out = run_with_constants(
+    let out = run(
         &Spec {
             gear: &[nebulis("Weapon 1"), nebulis("Weapon 2")],
             skill: true,
@@ -151,7 +149,7 @@ fn no_crit_multiplier_and_crit_multiplier_override() -> TestResult {
             "Your Critical Strikes do not deal extra Damage",
         ],
     );
-    let out = run_with_constants(
+    let out = run(
         &Spec {
             gear: &gear,
             skill: true,

@@ -4,14 +4,11 @@ use serde_json::{Value, json};
 
 use crate::{Node, Spec, TestResult, data};
 
-use crate::calc::fixtures::{
-    START_NODE, SkillSpec, add_skill, enable_determination_stat_map, eval_bundle, eval_groups,
-};
+use crate::calc::fixtures::{START_NODE, SkillSpec, add_skill, eval_bundle, eval_groups};
 
 #[test]
 fn support_requirements_use_rpn_and_require_all_terms() -> TestResult {
     let mut bundle = data()?;
-    enable_determination_stat_map(&mut bundle)?;
     let testaurasupport = bundle
         .skills
         .iter_mut()
@@ -48,7 +45,6 @@ fn support_requirements_use_rpn_and_require_all_terms() -> TestResult {
             <Gem nameSpec="TestAuraSupport" skillId="TestAuraSupport" level="1" quality="0" enabled="true" count="1"/>
         </Skill>"#,
         &bundle,
-        true,
     )?;
     assert_eq!(out.stat("Armour"), 100.0);
     Ok(())
@@ -109,7 +105,7 @@ fn support_requirements_use_rpn_exclude_not_and_fixpoint_add_skill_types() -> Te
         </Skill>"#,
         ..Spec::default()
     };
-    let out = eval_bundle(&spec, &[START_NODE], &bundle, false)?;
+    let out = eval_bundle(&spec, &[START_NODE], &bundle)?;
     // 100 * 1.2 (NeedDuration) * 1.5 (RpnExclude) * 1.1 (DurationAdd) = 198.
     assert!((out.stat("FireHitAverage") - 198.0).abs() < 1e-6);
     Ok(())
@@ -202,7 +198,7 @@ fn awakened_support_gem_property_uses_active_skill_and_aura_keywords() -> TestRe
         </Skill>"#,
         ..Spec::default()
     };
-    let out = eval_bundle(&spec, &[START_NODE], &bundle, false)?;
+    let out = eval_bundle(&spec, &[START_NODE], &bundle)?;
     assert_eq!(out.stat("FireHitAverage"), 200.0);
     assert_eq!(out.stat("Armour"), 400.0);
     Ok(())
@@ -255,7 +251,7 @@ fn support_mana_multiplier_mod_and_main_skill_max_level_fallback() -> TestResult
         </Skill>"#,
         ..Spec::default()
     };
-    let out = eval_bundle(&spec, &[START_NODE, level_node], &bundle, false)?;
+    let out = eval_bundle(&spec, &[START_NODE, level_node], &bundle)?;
     assert_eq!(out.stat("ManaReserved"), 19.0);
     assert_eq!(out.stat("CritChance"), 7.0);
     assert_eq!(out.stat("FireHitAverage"), 80.0);

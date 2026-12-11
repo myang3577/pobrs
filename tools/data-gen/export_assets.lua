@@ -65,7 +65,8 @@ local function scalar_num(val)
 end
 
 local function encode_poe1_sheet(sheet)
-	local resolved = sheet.filename and sheet or sheet[0.3835] or sheet[1] or sheet[#sheet]
+	local resolved = sheet.filename and sheet or sheet[0.3835] or sheet[1]
+	assert(resolved, "sprite sheet has no known scale")
 	local parts = {}
 	for _, name in ipairs(sorted_keys(resolved.coords)) do
 		local c = resolved.coords[name]
@@ -80,7 +81,7 @@ local function encode_poe1_sheet(sheet)
 	end
 	return string.format(
 		'{"filename":%s,"w":%s,"h":%s,"coords":{%s}}',
-		str(resolved.filename or ""),
+		str(assert(resolved.filename, "sprite sheet has no filename")),
 		int(resolved.w or 0),
 		int(resolved.h or 0),
 		table.concat(parts, ",")
@@ -94,8 +95,8 @@ local function encode_poe1_extra_images(extra)
 		if type(entry) == "table" and type(entry.image) == "string" and entry.image ~= "" then
 			items[#items + 1] = string.format(
 				'{"x":%s,"y":%s,"image":%s}',
-				coord(entry.x or 0),
-				coord(entry.y or 0),
+				coord(assert(entry.x, entry.image .. " has no x")),
+				coord(assert(entry.y, entry.image .. " has no y")),
 				str(entry.image)
 			)
 		end
@@ -134,10 +135,10 @@ local function encode_dds_coords_map(dds_coords)
 					'%s:{"slice":%s,"rect":[%s,%s,%s,%s]}',
 					str(name),
 					int(pos[5]),
-					int(pos[1] or 0),
-					int(pos[2] or 0),
-					int(pos[3] or 0),
-					int(pos[4] or 0)
+					int(assert(pos[1], name)),
+					int(assert(pos[2], name)),
+					int(assert(pos[3], name)),
+					int(assert(pos[4], name))
 				)
 			end
 		end
@@ -156,15 +157,6 @@ local function encode_poe2_tree_assets(assets)
 		end
 	end
 	return "{" .. table.concat(parts, ",") .. "}"
-end
-
-local function load_optional(path)
-	local handle = io.open(path, "r")
-	if not handle then
-		return nil
-	end
-	handle:close()
-	return dofile(path)
 end
 
 -- Granted effect files whose `skills[id].icon` paths key into the PoE 2 gem icon atlases.
@@ -211,7 +203,7 @@ file:write(
 
 if game == "poe1" then
 	local sprites_data = dofile(pob_src .. "/TreeData/" .. tree_version .. "/sprites.lua")
-	local legion_data = load_optional(pob_src .. "/TreeData/legion/tree-legion.lua") or {}
+	local legion_data = dofile(pob_src .. "/TreeData/legion/tree-legion.lua")
 	local sprite_parts = {}
 	for _, cat in ipairs(sorted_keys(sprites_data.sprites)) do
 		sprite_parts[#sprite_parts + 1] = str(cat) .. ":" .. encode_poe1_sheet(sprites_data.sprites[cat])
@@ -221,8 +213,8 @@ if game == "poe1" then
 	file:write(',"legion_sprites":', encode_poe1_legion(legion_data))
 else
 	local tree_data = dofile(pob_src .. "/TreeData/" .. tree_version .. "/tree.lua")
-	local skill_assets = load_optional(pob_src .. "/Data/Skills/SkillAssets.lua") or {}
-	local ui_assets = load_optional(pob_src .. "/Data/Assets.lua") or {}
+	local skill_assets = dofile(pob_src .. "/Data/Skills/SkillAssets.lua")
+	local ui_assets = dofile(pob_src .. "/Data/Assets.lua")
 	file:write(',"tree_dds_coords":', encode_dds_coords_map(tree_data.ddsCoords))
 	file:write(',"tree_assets":', encode_poe2_tree_assets(tree_data.assets))
 	file:write(',"skill_dds_coords":', encode_dds_coords_map(skill_assets.ddsCoords))

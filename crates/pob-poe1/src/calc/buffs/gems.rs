@@ -4,7 +4,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use pob_core::build_xml::{GemSpec, SkillGroup};
 use pob_core::mod_db::{EvalConfig, KeywordFlags, Mod, ModDB, ModStore, ModType};
-use pob_data_gen::constants::{GameConstantsBundle, StatModTemplate};
+use pob_data_gen::constants::{Poe1Constants, Poe1SkillDamage, StatModTemplate};
 use pob_data_gen::game_data::{GameDataBundle, GemDef, SkillDef, SkillLevelDef};
 
 pub(in crate::calc) mod ally_life;
@@ -22,9 +22,6 @@ pub(in crate::calc) use super::stat_map::{GlobalEffectMeta, stat_map_entries, st
 pub(in crate::calc) use super::supports::group_supports;
 use crate::calc::modlib::round;
 
-/// Fallbacks of `SkillDamageBaseEffectiveness` and `SkillDamageIncrementalEffectiveness`.
-const BASE_EFFECTIVENESS: f64 = 3.885_209;
-const INCREMENTAL_EFFECTIVENESS: f64 = 0.360_246;
 /// `statInterpolation` value that scales a stat with the damage effectiveness of the gem level.
 const EFFECTIVENESS_INTERPOLATION: u8 = 3;
 
@@ -454,22 +451,9 @@ pub(in crate::calc) fn link_supports<'a>(
     (linked, types)
 }
 
-fn effectiveness(
-    skill: &SkillDef,
-    actor_level: f64,
-    constants: Option<&GameConstantsBundle>,
-) -> f64 {
-    let get = |name: &str, fallback: f64| {
-        constants
-            .and_then(|c| c.game_constants.get(name).copied())
-            .unwrap_or(fallback)
-    };
-    let base = get("SkillDamageBaseEffectiveness", BASE_EFFECTIVENESS);
-    let incremental = get(
-        "SkillDamageIncrementalEffectiveness",
-        INCREMENTAL_EFFECTIVENESS,
-    );
-    (base + incremental * (actor_level - 1.0))
+fn effectiveness(skill: &SkillDef, actor_level: f64, scale: &Poe1SkillDamage) -> f64 {
+    (scale.skill_damage_base_effectiveness
+        + scale.skill_damage_incremental_effectiveness * (actor_level - 1.0))
         * skill.base_effectiveness.unwrap_or(1.0)
         * (1.0 + skill.incremental_effectiveness.unwrap_or(0.0)).powf(actor_level - 1.0)
 }
@@ -492,7 +476,7 @@ fn add_quality_stats(gem: &GemEffect<'_>, stats: &mut BTreeMap<String, f64>) {
 fn add_set_level_stats(
     gem: &GemEffect<'_>,
     set: &pob_data_gen::game_data::StatSetDef,
-    constants: Option<&GameConstantsBundle>,
+    constants: &Poe1Constants,
     stats: &mut BTreeMap<String, f64>,
 ) {
     let Some(level) = set
@@ -510,7 +494,7 @@ fn add_set_level_stats(
         let raw = level.values.get(index).copied().unwrap_or(1.0);
         let kind = level.stat_interpolation.get(index).copied().unwrap_or(1);
         let value = if kind == EFFECTIVENESS_INTERPOLATION {
-            round(effectiveness(gem.skill, actor, constants) * raw)
+            round(effectiveness(gem.skill, actor, &constants.skill_damage) * raw)
         } else {
             raw
         };
@@ -521,7 +505,7 @@ fn add_set_level_stats(
 /// Stat values of a gem level and quality (`calcLib.buildSkillInstanceStats`).
 pub(in crate::calc) fn level_stats(
     gem: &GemEffect<'_>,
-    constants: Option<&GameConstantsBundle>,
+    constants: &Poe1Constants,
 ) -> BTreeMap<String, f64> {
     let mut stats = BTreeMap::new();
     add_quality_stats(gem, &mut stats);

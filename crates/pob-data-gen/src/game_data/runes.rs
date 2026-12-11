@@ -12,20 +12,11 @@ pub struct RuneSlotMods {
     /// Modifier lines, for example `+14% to Fire Resistance`.
     pub lines: Vec<String>,
     /// Modifier lines that apply when bonded modifiers are active.
-    #[serde(default)]
     pub bonded: Vec<String>,
     /// Whether the rune can go in a unique or relic item (`canSocketInUniqueItems`).
-    #[serde(default = "allowed_by_default")]
     pub can_socket_in_unique_items: bool,
     /// Whether the rune can go in a ring, amulet, or belt (`canSocketInJewellery`).
-    #[serde(default = "allowed_by_default")]
     pub can_socket_in_jewellery: bool,
-}
-
-/// Bundles exported before the socket rules existed read as allowed. This keeps the rune list of
-/// such a bundle as it was. The parser writes the real value for each slot.
-const fn allowed_by_default() -> bool {
-    true
 }
 
 /// A rune or soul core and its modifier lines per item type.

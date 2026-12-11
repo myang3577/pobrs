@@ -3,12 +3,11 @@
 mod layout;
 
 use pob_data_gen::game_data::GameDataBundle;
-use pob_poe1::calc::calculate_build_with_constants;
+use pob_poe1::calc::calculate_build;
 use serde_json::{Value, json};
 
 use crate::{
-    Gear, Node, START, Spec, TestResult, base_json, build_xml, constants, data, item,
-    run_with_constants, tree,
+    Gear, Node, START, Spec, TestResult, base_json, build_xml, constants, data, item, run, tree,
 };
 
 use crate::calc::fixtures::{START_NODE, eval_main};
@@ -88,12 +87,12 @@ fn socketed_jewel_and_cluster_jewel_subgraph_apply_only_allocated_nodes() -> Tes
         tree_xml: r#"<Sockets><Socket nodeId="7960" itemId="1"/><Socket nodeId="29712" itemId="2"/><Socket nodeId="2000" itemId="3"/><Socket nodeId="2001" itemId="4"/></Sockets>"#,
         ..Spec::default()
     };
-    let plain = run_with_constants(&Spec::default(), &[START_NODE])?;
-    let out = calculate_build_with_constants(
+    let plain = run(&Spec::default(), &[START_NODE])?;
+    let out = calculate_build(
         &build_xml(&spec)?,
         &tree(&tree_nodes)?,
         &bundle,
-        Some(&constants()?),
+        &constants()?,
     )?;
     // Small passive 65568: +10 Str * 1.20 = +12 Str (+6 Life from Str).
     assert_eq!(out.stat("Str"), plain.stat("Str") + 12.0);
@@ -148,7 +147,7 @@ fn cluster_descriptors_do_not_leak_phantom_mods_or_adorned_scale() -> TestResult
         Node(3000, "Flow of Life", "notable", &["+20 to maximum Life"]),
         Node(3001, "Powerful Ward", "notable", &["+20 to Ward"]),
     ];
-    let plain = run_with_constants(
+    let plain = run(
         &Spec {
             gear: &gear[2..3],
             skill: true,
@@ -188,12 +187,9 @@ fn cluster_and_adorned_use_scale_add_list_precision() -> TestResult {
         ))?);
     }
     let mut consts = constants()?;
-    let mut val = serde_json::to_value(&consts)?;
-    val["high_precision_mods"]
-        .as_array_mut()
-        .ok_or("missing high_precision_mods")?
-        .push(json!({"name": "LifeRegen", "mod_type": "BASE", "precision": 1}));
-    consts = serde_json::from_value(val)?;
+    consts.high_precision_mods.push(serde_json::from_value(
+        json!({"name": "LifeRegen", "mod_type": "BASE", "precision": 1}),
+    )?);
     let adorned = "Rarity: UNIQUE\nThe Adorned\nCrimson Jewel\n\
                    50% increased Effect of Jewel Socket Passive Skills containing Corrupted Magic Jewels";
     let magic = "Rarity: MAGIC\nRegen Jewel\nCrimson Jewel\n\
@@ -245,6 +241,7 @@ fn cluster_and_adorned_use_scale_add_list_precision() -> TestResult {
 /// A Marauder tree with the given nodes.
 fn marauder_tree(nodes: &Value) -> Result<pob_data_gen::tree::PassiveTreeData, serde_json::Error> {
     serde_json::from_value(json!({
+        "mastery_effects": {},
         "game": "poe1", "tree_version": "3_30", "upstream_commit": "test",
         "classes": [{"id": 1, "name": "Marauder", "base_str": 32, "base_dex": 14, "base_int": 14,
                      "start_node": START, "ascendancies": []}],
@@ -275,25 +272,25 @@ fn cluster_multiline_stats_and_ascendancy_collision() -> TestResult {
         &Value::Null,
     ))?);
     let tree_data = marauder_tree(&json!([
-        {"id": START, "name": "Marauder", "kind": "class_start", "ascendancy_name": null,
+        {"mastery_effect_ids": [], "id": START, "name": "Marauder", "kind": "class_start", "ascendancy_name": null,
          "class_start_index": null, "group_id": null, "orbit": null, "orbit_index": null,
          "out_edges": [], "in_edges": [], "stats": [], "grant_passive_points": 0},
-        {"id": 7960, "name": "Outer Socket", "kind": "jewel_socket", "ascendancy_name": null,
+        {"mastery_effect_ids": [], "id": 7960, "name": "Outer Socket", "kind": "jewel_socket", "ascendancy_name": null,
          "class_start_index": null, "group_id": null, "orbit": null, "orbit_index": null,
          "out_edges": [], "in_edges": [], "stats": [], "grant_passive_points": 0},
-        {"id": 20, "name": "Flesh Socket", "kind": "jewel_socket", "ascendancy_name": null,
+        {"mastery_effect_ids": [], "id": 20, "name": "Flesh Socket", "kind": "jewel_socket", "ascendancy_name": null,
          "class_start_index": null, "group_id": null, "orbit": null, "orbit_index": null,
          "out_edges": [], "in_edges": [], "stats": [], "grant_passive_points": 0},
-        {"id": 21, "name": "Flame Socket", "kind": "jewel_socket", "ascendancy_name": null,
+        {"mastery_effect_ids": [], "id": 21, "name": "Flame Socket", "kind": "jewel_socket", "ascendancy_name": null,
          "class_start_index": null, "group_id": null, "orbit": null, "orbit_index": null,
          "out_edges": [], "in_edges": [], "stats": [], "grant_passive_points": 0},
-        {"id": 3000, "name": "Sanctuary", "kind": "notable", "ascendancy_name": "Inquisitor",
+        {"mastery_effect_ids": [], "id": 3000, "name": "Sanctuary", "kind": "notable", "ascendancy_name": "Inquisitor",
          "class_start_index": null, "group_id": null, "orbit": null, "orbit_index": null,
          "out_edges": [], "in_edges": [], "stats": ["+50 to Intelligence"], "grant_passive_points": 0},
-        {"id": 3001, "name": "Sanctuary", "kind": "notable", "ascendancy_name": null,
+        {"mastery_effect_ids": [], "id": 3001, "name": "Sanctuary", "kind": "notable", "ascendancy_name": null,
          "class_start_index": null, "group_id": 1, "orbit": null, "orbit_index": null,
          "out_edges": [], "in_edges": [], "stats": ["+20 to Strength"], "grant_passive_points": 0},
-        {"id": 3002, "name": "Lone Messenger", "kind": "keystone", "ascendancy_name": null,
+        {"mastery_effect_ids": [], "id": 3002, "name": "Lone Messenger", "kind": "keystone", "ascendancy_name": null,
          "class_start_index": null, "group_id": null, "orbit": null, "orbit_index": null,
          "out_edges": [], "in_edges": [],
          "stats": ["+10 to\nDexterity\n+15 to Armour"], "grant_passive_points": 0}
@@ -327,12 +324,7 @@ fn cluster_multiline_stats_and_ascendancy_collision() -> TestResult {
         ..Spec::default()
     };
     let bundle: GameDataBundle = serde_json::from_value(serde_json::to_value(&bundle)?)?;
-    let out = calculate_build_with_constants(
-        &build_xml(&spec)?,
-        &tree_data,
-        &bundle,
-        Some(&constants()?),
-    )?;
+    let out = calculate_build(&build_xml(&spec)?, &tree_data, &bundle, &constants()?)?;
     // Cluster keystone splits + wraps: +10 Dex, +15 Armour; Anoint gets regular Sanctuary;
     // Forbidden Flesh+Flame gets ascendancy Sanctuary (+50 Int).
     assert_eq!(out.stat("Str"), 52.0);
@@ -352,7 +344,7 @@ fn forbidden_pair_allocates_ascendant_choice_node() -> TestResult {
         &Value::Null,
     ))?);
     let node = |id: u32, name: &str, kind: &str, ascendancy: Value, stats: &[&str]| {
-        json!({"id": id, "name": name, "kind": kind, "ascendancy_name": ascendancy,
+        json!({"mastery_effect_ids": [], "id": id, "name": name, "kind": kind, "ascendancy_name": ascendancy,
                "class_start_index": null, "group_id": null, "orbit": null, "orbit_index": null,
                "out_edges": [], "in_edges": [], "stats": stats, "grant_passive_points": 0})
     };
@@ -401,12 +393,7 @@ fn forbidden_pair_allocates_ascendant_choice_node() -> TestResult {
         tree_xml: r#"<Sockets><Socket nodeId="20" itemId="1"/><Socket nodeId="21" itemId="2"/></Sockets>"#,
         ..Spec::default()
     };
-    let out = calculate_build_with_constants(
-        &build_xml(&spec)?,
-        &tree_data,
-        &bundle,
-        Some(&constants()?),
-    )?;
+    let out = calculate_build(&build_xml(&spec)?, &tree_data, &bundle, &constants()?)?;
     assert_eq!(out.stat("Dex"), 44.0);
     assert_eq!(out.stat("Str"), 32.0);
     Ok(())
@@ -457,15 +444,10 @@ fn split_personality_counts_nodes_through_an_allocated_cluster_subgraph() -> Tes
             tree_xml: r#"<Sockets><Socket nodeId="7960" itemId="1"/><Socket nodeId="29712" itemId="2"/></Sockets>"#,
             ..Spec::default()
         };
-        let out = calculate_build_with_constants(
-            &build_xml(&spec)?,
-            &tree_data,
-            &bundle,
-            Some(&constants()?),
-        )?;
+        let out = calculate_build(&build_xml(&spec)?, &tree_data, &bundle, &constants()?)?;
         Ok(out.stat("Str"))
     };
-    let plain = run_with_constants(&Spec::default(), &[START_NODE])?.stat("Str");
+    let plain = run(&Spec::default(), &[START_NODE])?.stat("Str");
     // The chain from the inner socket back to the class start is not allocated: no scaling.
     let cut = strength(&[29712])?;
     assert_eq!(cut, plain + 10.0);

@@ -51,10 +51,11 @@ fn eternal_life_energy_shield_absorbs_bypassed_damage() -> Result<(), String> {
 
 fn support_skill(id: &str, name: &str, mana_multiplier: f64) -> serde_json::Value {
     json!({
+        "quality_stats": [], "alt_quality_stats": [],
         "id": id, "name": name, "is_support": true, "cast_time": null,
         "base_effectiveness": null, "incremental_effectiveness": null, "damage_effectiveness": null,
         "skill_types": [], "require_skill_types": [], "add_skill_types": [], "exclude_skill_types": [],
-        "levels": [{ "level": 1, "level_requirement": 1, "mana_multiplier": mana_multiplier, "cost": {}, "reservation": {} }],
+        "levels": [{ "stat_interpolation": [], "level": 1, "level_requirement": 1, "mana_multiplier": mana_multiplier, "cost": {}, "reservation": {} }],
         "stat_sets": [{
             "label": null, "base_flags": [], "stat_keys": [], "constant_stats": [], "stat_map": {},
             "levels": [{ "level": 1, "actor_level": 1.0, "stat_interpolation": [], "values": [] }]

@@ -7,16 +7,18 @@ use pob_core::Game;
 use pob_core::build_xml::{
     BuildDocument, BuildMeta, ConfigInput, ConfigSet, GemSpec, SkillGroup, SkillSet, TreeSpec,
 };
-use pob_data_gen::constants::{GameConstantsBundle, SkillStatMapping, StatModTemplate};
+use pob_data_gen::constants::{SkillStatMapping, StatModTemplate};
 use pob_data_gen::game_data::{
     ConstantStat, GameDataBundle, QualityStatDef, SkillDef, SkillLevelDef, StatLevelDef, StatSetDef,
 };
 use pob_data_gen::tree::PassiveTreeData;
-use pob_poe2::calc::{CalcOutput, calculate_build_with_constants};
+use pob_poe2::calc::{CalcOutput, calculate_build};
 use serde_json::{Value, json};
 
 const TEST_TREE_JSON: &str = r#"{
+  "mastery_effects": {},
   "nodes": [{
+    "mastery_effect_ids": [],
     "id": 1, "name": "Start", "kind": "class_start", "ascendancy_name": null,
     "class_start_index": null, "group_id": null, "orbit": null, "orbit_index": null,
     "out_edges": [], "in_edges": [], "stats": [], "grant_passive_points": 0
@@ -32,19 +34,7 @@ const TEST_TREE_JSON: &str = r#"{
 }"#;
 
 const TEST_CONSTANTS_JSON: &str = r#"{
-  "game": "poe2",
-  "upstream_commit": "test",
-  "character_constants": {
-    "max_power_charges": 3,
-    "max_frenzy_charges": 3,
-    "max_endurance_charges": 3
-  },
-  "game_constants": {
-    "SkillDamageBaseEffectiveness": 1.0,
-    "BaseMaximumRage": 30
-  },
-  "monster_constants": {},
-  "monster_tables": {},
+  "game_constants": { "SkillDamageBaseEffectiveness": 1.0 },
   "skill_stat_map": {
     "spell_minimum_base_fire_damage": {
       "mods": [{ "name": "SkillData", "mod_type": "LIST", "value": { "key": "FireMin" }, "flags": 0, "keyword_flags": 0, "tags": [] }],
@@ -61,14 +51,7 @@ const TEST_CONSTANTS_JSON: &str = r#"{
     "skill_can_fire_arrows": {
       "mods": [], "groups": [], "div": null, "mult": null, "value": null, "base": null, "skill_flag": "arrow"
     }
-  },
-  "misc_constants": {
-    "ServerTickRate": 30.3030303030303,
-    "TemporalChainsEffectCap": 75,
-    "EnergyShieldRechargeBase": 0.125,
-    "BlockChanceCap": 90
-  },
-  "high_precision_mods": []
+  }
 }"#;
 
 fn mod_tpl(name: &str, mod_type: &str) -> StatModTemplate {
@@ -316,13 +299,13 @@ fn game_data() -> Result<GameDataBundle, String> {
         aura_support_skill(),
         attack_strike_skill(),
     ];
-    let bundle = json!({
+    let bundle = pob_fixtures::complete_game_data(json!({
         "game": "poe2",
         "upstream_commit": "test",
         "bases": [],
         "gems": [],
         "skills": skills
-    });
+    }));
     serde_json::from_value(bundle).map_err(|e| e.to_string())
 }
 
@@ -379,8 +362,9 @@ fn skill_group(skill_id: &str, quality: u32) -> SkillGroup {
 
 fn run(groups: Vec<SkillGroup>, inputs: Vec<ConfigInput>) -> Result<CalcOutput, String> {
     let tree: PassiveTreeData = serde_json::from_str(TEST_TREE_JSON).map_err(|e| e.to_string())?;
-    let constants: GameConstantsBundle =
-        serde_json::from_str(TEST_CONSTANTS_JSON).map_err(|e| e.to_string())?;
+    let constants = serde_json::from_str(TEST_CONSTANTS_JSON)
+        .and_then(pob_fixtures::poe2_constants_with)
+        .map_err(|e| e.to_string())?;
     let mut all_inputs = vec![
         num_input("enemyFireResist", 0.0),
         num_input("enemyChaosResist", 0.0),
@@ -430,7 +414,7 @@ fn run(groups: Vec<SkillGroup>, inputs: Vec<ConfigInput>) -> Result<CalcOutput, 
         notes: None,
     };
 
-    Ok(calculate_build_with_constants(&doc, &tree, &game_data()?, &constants).output)
+    Ok(calculate_build(&doc, &tree, &game_data()?, &constants).output)
 }
 
 #[test]

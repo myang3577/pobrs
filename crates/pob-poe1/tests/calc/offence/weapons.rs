@@ -1,6 +1,6 @@
 //! Weapons: dual wield, weapon range, movement penalty, and swap-independent weapon rules.
 
-use pob_poe1::calc::calculate_build_with_constants;
+use pob_poe1::calc::calculate_build;
 use serde_json::json;
 
 use crate::{Gear, Spec, TestResult, build_xml, constants, data, item, run, tree};
@@ -103,7 +103,6 @@ fn bow_mastery_converts_projectile_speed_to_bow_hit_damage() -> TestResult {
             },
             &nodes,
             &bundle,
-            true,
         )
     };
     let plain = run_with("Short Bow", false)?;
@@ -235,11 +234,11 @@ fn calculate_with_skill(
         skill: true,
         ..Spec::default()
     };
-    Ok(calculate_build_with_constants(
+    Ok(calculate_build(
         &build_xml(&spec)?,
         &tree(&[START_NODE])?,
         bundle,
-        Some(&constants()?),
+        &constants()?,
     )?)
 }
 

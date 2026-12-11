@@ -6,7 +6,7 @@ use crate::common::builders::{
 use crate::common::{eval_build, gem_slot, skill_def, standard_constants};
 use pob_core::build_xml::BuildDocument;
 use pob_data_gen::{game_data::GameDataBundle, tree::PassiveTreeData};
-use pob_poe2::calc::{CalcOutput, calculate_build_with_constants};
+use pob_poe2::calc::{CalcOutput, calculate_build};
 use serde_json::{Value, json};
 
 fn buff_fixture(
@@ -94,10 +94,10 @@ fn record_stun_guards_negative_100_recovery() -> Result<(), String> {
     let empty = json!([]);
     let (tree, constants) = tree_and_constants(&[])?;
     let skill = hit_spell_def();
-    let data: GameDataBundle = serde_json::from_value(json!({
+    let data: GameDataBundle = serde_json::from_value(pob_fixtures::complete_game_data(json!({
         "game": "poe2", "upstream_commit": "t",
         "gems": empty, "bases": empty, "skills": [skill]
-    }))
+    })))
     .map_err(|e| e.to_string())?;
     for recov in [-100.0_f64, -150.0_f64] {
         let xml = format!(
@@ -111,7 +111,7 @@ fn record_stun_guards_negative_100_recovery() -> Result<(), String> {
         );
         // Also verify enemy-side -100% StunRecovery directly via enemy config / skill_stat_map.
         let doc = BuildDocument::parse(&xml).map_err(|e| e.to_string())?;
-        let out = calculate_build_with_constants(&doc, &tree, &data, &constants).output;
+        let out = calculate_build(&doc, &tree, &data, &constants).output;
         assert!(out.numbers.values().all(|v| v.is_finite()));
     }
 
@@ -287,25 +287,25 @@ fn total_ehp_aligns_with_configured_damage_chance() -> Result<(), String> {
 #[test]
 fn bonded_item_order_and_anoint() -> Result<(), String> {
     let tree_json = json!({
+        "mastery_effects": {},
         "game": "poe2", "tree_version": "0_5", "upstream_commit": "t", "groups": [],
         "nodes": [
-            {"id": 1, "name": "R", "kind": "normal", "stats": [], "in_edges": [], "out_edges": [], "grant_passive_points": 0},
-            {"id": 2, "name": "Bonded Precision", "kind": "notable", "stats": ["Gain the benefits of Bonded modifiers on Runes and Idols"], "in_edges": [], "out_edges": [], "grant_passive_points": 0}
+            {"mastery_effect_ids": [], "id": 1, "name": "R", "kind": "normal", "stats": [], "in_edges": [], "out_edges": [], "grant_passive_points": 0},
+            {"mastery_effect_ids": [], "id": 2, "name": "Bonded Precision", "kind": "notable", "stats": ["Gain the benefits of Bonded modifiers on Runes and Idols"], "in_edges": [], "out_edges": [], "grant_passive_points": 0}
         ],
         "classes": [{"id": 7, "name": "Sorceress", "start_node": 1, "ascendancies": [], "base_str": 7, "base_dex": 7, "base_int": 15}]
     });
     let tree: PassiveTreeData = serde_json::from_value(tree_json).map_err(|e| e.to_string())?;
     let constants = standard_constants()?;
-    let data: GameDataBundle = serde_json::from_value(json!({
+    let data: GameDataBundle = serde_json::from_value(pob_fixtures::complete_game_data(json!({
         "game": "poe2", "upstream_commit": "t",
-        "gems": [],
         "bases": [{
-            "name": "Iron Greaves", "item_type": "Boots", "tags": [],
+            "name": "Iron Greaves", "implicit_mod_types": [], "item_type": "Boots", "tags": [],
             "req_level": 1, "req_str": 0, "req_dex": 0, "req_int": 0, "hidden": false,
             "armour": { "armour_min": 100, "armour_max": 100, "evasion_min": 0, "evasion_max": 0, "energy_shield_min": 0, "energy_shield_max": 0, "ward_min": 0, "ward_max": 0, "movement_penalty": 0.0, "block_chance": 0.0 }
         }],
         "skills": []
-    }))
+    })))
     .map_err(|e| e.to_string())?;
 
     // Boots slot comes BEFORE Amulet slot; Amulet allocates Bonded Precision later.
@@ -320,13 +320,13 @@ fn bonded_item_order_and_anoint() -> Result<(), String> {
         <Input name=\"questInterlude 2Khari CrossingMolten Shrine\" boolean=\"false\"/>\
         </ConfigSet></Config></PathOfBuilding2>";
     let doc = BuildDocument::parse(xml).map_err(|e| e.to_string())?;
-    let res = calculate_build_with_constants(&doc, &tree, &data, &constants);
+    let res = calculate_build(&doc, &tree, &data, &constants);
     let out = res.output;
 
     // Compare against same build without Bonded Precision anoint.
     let xml_no_anoint = xml.replace("Allocates Bonded Precision", "");
     let doc_no = BuildDocument::parse(&xml_no_anoint).map_err(|e| e.to_string())?;
-    let res_no = calculate_build_with_constants(&doc_no, &tree, &data, &constants);
+    let res_no = calculate_build(&doc_no, &tree, &data, &constants);
     let out_no = res_no.output;
 
     let l1 = num(&out, "Life")?;
@@ -358,9 +358,7 @@ fn split_evade_emits_base_evade_chance() -> Result<(), String> {
     ]);
     let (mut tree, mut constants) = tree_and_constants(&[("split_evade", mods)])?;
     let _ = &mut tree;
-    constants
-        .monster_tables
-        .insert("monsterAccuracyTable".to_owned(), vec![2000.0; 100]);
+    constants.monster_tables.accuracy = vec![2000.0].try_into()?;
     let entry = constants.skill_stat_map["split_evade"].clone();
     let buff = stat_buff_skill("TestBuff", "split_evade", &entry);
     let out = eval_fixture(

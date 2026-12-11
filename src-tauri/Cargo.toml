@@ -19,5 +19,8 @@ serde_json.workspace = true
 tauri = { workspace = true, features = ["custom-protocol"] }
 tauri-plugin-dialog.workspace = true
 
+[dev-dependencies]
+pob-fixtures.workspace = true
+
 [lints]
 workspace = true

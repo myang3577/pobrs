@@ -6,7 +6,9 @@ use pob_core::build_xml::{BuildDocument, ConfigSet, ItemSet};
 use pob_core::mod_db::{
     EvalConfig, Mod, ModDB, ModFlags, ModStore, ModTag, ModType, MultiplierTag, PercentStatTag,
 };
-use pob_data_gen::constants::GameConstantsBundle;
+use pob_data_gen::constants::{
+    Poe2Constants, Poe2GameConstants, Poe2MiscConstants, register_high_precision_mods,
+};
 use pob_data_gen::game_data::{GameDataBundle, GemDef};
 use pob_data_gen::tree::{PassiveTreeData, TreeClass};
 
@@ -52,7 +54,7 @@ pub(super) struct GemRequirement {
 }
 
 /// The state that the calculation steps share.
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub(super) struct Env<'a> {
     /// Player modifiers.
     pub db: ModDB<'a>,
@@ -90,13 +92,38 @@ pub(super) struct Env<'a> {
     /// Increased item rarity before the buffs of flasks and charms. Upstream reads it before it
     /// merges them (`CalcPerform.lua:1450`).
     pub loot_rarity_inc: f64,
-    /// `data.misc` constants. Empty when the caller gave no constants.
-    pub(super) misc: BTreeMap<String, f64>,
-    /// `data.gameConstants` constants. Empty when the caller gave no constants.
-    pub(super) game_constants: BTreeMap<String, f64>,
+    /// `data.misc` constants.
+    pub(super) misc: Poe2MiscConstants,
+    /// `data.gameConstants` constants.
+    pub(super) game_constants: Poe2GameConstants,
 }
 
 impl Env<'_> {
+    /// Creates an environment without modifiers.
+    pub(super) fn new(constants: &Poe2Constants) -> Self {
+        Self {
+            db: ModDB::new(),
+            enemy_db: ModDB::new(),
+            level: 0,
+            enemy_level: 0,
+            config: ConfigView::default(),
+            gear: Gear::default(),
+            allocates: Vec::new(),
+            allocated_nodes: BTreeSet::new(),
+            applied_keystones: BTreeSet::new(),
+            skill_exposure_effect: BTreeMap::new(),
+            gem_reqs: Vec::new(),
+            support_gem_reqs: [0.0; 3],
+            warcries: Warcries::default(),
+            minion_limits: BTreeMap::new(),
+            warnings: Vec::new(),
+            class_id: None,
+            loot_rarity_inc: 0.0,
+            misc: constants.misc,
+            game_constants: constants.game_constants,
+        }
+    }
+
     /// Returns a child `ModDB` that resolves `actor = "enemy"` against `self.enemy_db`.
     pub(super) fn with_enemy(&self) -> ModDB<'_> {
         let mut db = ModDB::with_parent(&self.db);
@@ -112,16 +139,6 @@ impl Env<'_> {
             ..EvalConfig::default()
         };
         self.db.flag(&["GemlingQuality"], &tree_cfg)
-    }
-
-    /// Returns the `data.misc` constant `name`, or `default` when the constants lack it.
-    pub(super) fn misc(&self, name: &str, default: f64) -> f64 {
-        self.misc.get(name).copied().unwrap_or(default)
-    }
-
-    /// Returns the `data.gameConstants` constant `name`, or `default` when absent.
-    pub(super) fn game_const(&self, name: &str, default: f64) -> f64 {
-        self.game_constants.get(name).copied().unwrap_or(default)
     }
 
     /// Adds the mods of one modifier line. Lines that are not fully read are reported.
@@ -148,36 +165,18 @@ pub(super) fn build_env(
     doc: &BuildDocument,
     tree_data: &PassiveTreeData,
     data: &GameDataBundle,
-    constants: Option<&GameConstantsBundle>,
+    constants: &Poe2Constants,
 ) -> Env<'static> {
     let level = doc.meta.level.clamp(1, MAX_LEVEL);
     let config_set = active_config(doc);
     let view = ConfigView::new(config_set);
     let mut env = Env {
-        db: ModDB::new(),
-        enemy_db: ModDB::new(),
         level,
         enemy_level: level.min(85),
         config: view,
-        gear: Gear::default(),
-        allocates: Vec::new(),
-        allocated_nodes: BTreeSet::new(),
-        applied_keystones: BTreeSet::new(),
-        skill_exposure_effect: BTreeMap::new(),
-        gem_reqs: Vec::new(),
-        support_gem_reqs: [0.0; 3],
-        warcries: Warcries::default(),
-        minion_limits: BTreeMap::new(),
-        warnings: Vec::new(),
-        class_id: None,
-        loot_rarity_inc: 0.0,
-        misc: constants.map_or_default(|c| c.misc_constants.clone()),
-        game_constants: constants.map_or_default(|c| c.game_constants.clone()),
+        ..Env::new(constants)
     };
-    if let Some(Err(message)) = constants.map(|c| c.register_high_precision_mods(&mut env.db.state))
-    {
-        env.warnings.push(message);
-    }
+    register_high_precision_mods(&constants.high_precision_mods, &mut env.db.state);
     let class = resolve_class(doc, tree_data);
     env.class_id = class.map(|c| c.id);
     if class.is_none() {
@@ -403,37 +402,28 @@ fn per_level(name: &str, value: f64, offset: f64) -> Mod {
     }))
 }
 
-/// Character constant `key`, or `default` when the constants lack it.
-fn character_const(constants: Option<&GameConstantsBundle>, key: &str, default: f64) -> f64 {
-    constants
-        .and_then(|c| c.character_const(key))
-        .unwrap_or(default)
-}
-
 /// Presence and surrounded radii and the trap and mine limits of a new character.
-fn radius_and_limit_mods(env: &Env, constants: Option<&GameConstantsBundle>) -> Vec<Mod> {
-    let char_const = |key: &str, default: f64| character_const(constants, key, default);
+fn radius_and_limit_mods(env: &Env, constants: &Poe2Constants) -> Vec<Mod> {
+    let character = &constants.character;
     vec![
-        base("PresenceRadius", char_const("base_presence_radius", 40.0)),
-        base("SurroundedRadius", env.misc("SurroundedRadiusBase", 30.0)),
+        base("PresenceRadius", character.base_presence_radius),
+        base("SurroundedRadius", env.misc.surrounded_radius_base),
         base(
             "SurroundedMinimum",
-            env.game_const("BaseRequiredEnemiesToBeConsideredSurrounded", 5.0),
+            env.game_constants
+                .base_required_enemies_to_be_considered_surrounded,
         ),
-        base(
-            "ActiveTrapLimit",
-            char_const("base_number_of_traps_allowed", 15.0),
-        ),
+        base("ActiveTrapLimit", character.base_number_of_traps_allowed),
         base(
             "ActiveMineLimit",
-            char_const("base_number_of_remote_mines_allowed", 15.0),
+            character.base_number_of_remote_mines_allowed,
         ),
     ]
 }
 
 /// Constants of totems, dodge, and stun buildup of a new character.
-fn combat_constant_mods(constants: Option<&GameConstantsBundle>) -> Vec<Mod> {
-    let char_const = |key: &str, default: f64| character_const(constants, key, default);
+fn combat_constant_mods(constants: &Poe2Constants) -> Vec<Mod> {
+    let character = &constants.character;
     vec![
         base("TotemPlacementTime", 0.6),
         base("TotemFireResist", 40.0),
@@ -447,13 +437,13 @@ fn combat_constant_mods(constants: Option<&GameConstantsBundle>) -> Vec<Mod> {
         Mod::number(
             "PhysicalHeavyStunBuildup",
             ModType::More,
-            char_const("physical_hit_damage_stun_multiplier_+%_final_from_ot", 50.0),
+            character.physical_hit_damage_stun_multiplier,
         )
         .with_source("Physical Damage"),
         Mod::number(
             "EnemyHeavyStunBuildup",
             ModType::More,
-            char_const("melee_hit_damage_stun_multiplier_+%_final_from_ot", 50.0),
+            character.melee_hit_damage_stun_multiplier,
         )
         .with_source("Melee Damage")
         .with_flags(ModFlags::MELEE),
@@ -490,7 +480,7 @@ fn tailwind_mods() -> Vec<Mod> {
 
 /// Seeds the database with the constants of a new character (`calcs.initModDB` and
 /// `calcs.buildOutput` upstream).
-fn seed_base(env: &mut Env, class: Option<&TreeClass>, constants: Option<&GameConstantsBundle>) {
+fn seed_base(env: &mut Env, class: Option<&TreeClass>, constants: &Poe2Constants) {
     let level = f64::from(env.level);
     env.db.state.set_multiplier("Level", level);
     let (str_, dex, int) = class.map_or((0, 0, 0), |c| (c.base_str, c.base_dex, c.base_int));
@@ -498,10 +488,7 @@ fn seed_base(env: &mut Env, class: Option<&TreeClass>, constants: Option<&GameCo
         .config
         .number("resistancePenalty")
         .unwrap_or(DEFAULT_RESIST_PENALTY);
-    let char_const = |key: &str, default: f64| character_const(constants, key, default);
-    let max_rage = constants
-        .and_then(|c| c.game_constants.get("BaseMaximumRage").copied())
-        .unwrap_or(30.0);
+    let character = &constants.character;
     let mut mods = vec![
         base("Str", f64::from(str_)),
         base("Dex", f64::from(dex)),
@@ -529,24 +516,14 @@ fn seed_base(env: &mut Env, class: Option<&TreeClass>, constants: Option<&GameCo
             percent: Some(1.0),
             ..PercentStatTag::default()
         })),
-        base("PowerChargesMax", char_const("max_power_charges", 3.0)),
-        base("FrenzyChargesMax", char_const("max_frenzy_charges", 3.0)),
-        base(
-            "EnduranceChargesMax",
-            char_const("max_endurance_charges", 3.0),
-        ),
-        base("MaximumRage", max_rage),
+        base("PowerChargesMax", character.max_power_charges),
+        base("FrenzyChargesMax", character.max_frenzy_charges),
+        base("EnduranceChargesMax", character.max_endurance_charges),
+        base("MaximumRage", env.game_constants.base_maximum_rage),
         base("WarcryCastTime", 0.8),
         base(
             "WardRegenPercent",
-            constants
-                .and_then(|c| {
-                    c.game_constants
-                        .get("BaseWardRegenerationPercentPerMinute")
-                        .copied()
-                })
-                .unwrap_or(300.0)
-                / 60.0,
+            env.game_constants.base_ward_regeneration_percent_per_minute / 60.0,
         ),
         Mod::flag("ColdCannotHeavyStun").with_source("Base"),
         Mod::flag("Onslaught")

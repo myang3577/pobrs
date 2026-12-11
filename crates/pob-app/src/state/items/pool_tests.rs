@@ -212,12 +212,13 @@ fn preview_update_item_text_preserves_mod_ranges_on_quality_edit() -> TestResult
     );
     let mut state = state_with(&xml)?;
     let mut bundle = crate::tests::bundle(Game::Poe1)?;
-    bundle.data = serde_json::from_value(serde_json::json!({
+    bundle.data = serde_json::from_value(pob_fixtures::complete_game_data(serde_json::json!({
         "game": "poe1",
         "upstream_commit": "test",
         "gems": [],
         "skills": [],
         "bases": [{
+            "implicit_mod_types": [],
             "name": "Plate Vest",
             "item_type": "Body Armour",
             "sub_type": "Armour",
@@ -240,7 +241,7 @@ fn preview_update_item_text_preserves_mod_ranges_on_quality_edit() -> TestResult
                 "movement_penalty": 0.0
             }
         }]
-    }))?;
+    })))?;
     state.load_bundle(bundle);
     let quality_edited = "Rarity: RARE\nIron Shell\nPlate Vest\nArmour: 100\nQuality: 20\n\
         Implicits: 0\n+(20-100) to maximum Life";

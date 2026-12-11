@@ -67,7 +67,7 @@ fn search_rejects_invalid_requests_and_missing_tables() -> TestResult {
     brutal.conqueror = "Asenath".to_owned();
     let missing = state.find_timeless_seeds(&brutal);
     assert!(
-        matches!(missing, Err(AppError::InvalidInput(message)) if message.contains("Brutal Restraint"))
+        matches!(missing, Err(AppError::Bundle(message)) if message.contains("BrutalRestraint.zip"))
     );
     Ok(())
 }
@@ -141,8 +141,9 @@ fn rejects_poe2_builds_across_catalog_search_and_apply() -> TestResult {
             "game": "poe2", "tree_version": "0_5", "upstream_commit": "test",
             "classes": [{"id": 7, "name": "Sorceress", "base_str": 7, "base_dex": 7,
                          "base_int": 15, "start_node": 1, "ascendancies": []}],
+            "mastery_effects": {},
             "groups": [{"id": 1, "x": 0.0, "y": 0.0, "orbits": [0], "nodes": [1]}],
-            "nodes": [{"id": 1, "name": "Start", "kind": "class_start", "ascendancy_name": null,
+            "nodes": [{"mastery_effect_ids": [], "id": 1, "name": "Start", "kind": "class_start", "ascendancy_name": null,
                        "class_start_index": null, "group_id": 1, "orbit": 0, "orbit_index": 0,
                        "out_edges": [], "in_edges": [], "stats": [], "grant_passive_points": 0}],
         }),

@@ -3,13 +3,13 @@
 use std::collections::BTreeMap;
 
 use pob_core::build_xml::BuildDocument;
-use pob_data_gen::constants::{GameConstantsBundle, SkillStatMapping, StatModTemplate, StatTag};
+use pob_data_gen::constants::{SkillStatMapping, StatModTemplate, StatTag};
 use pob_data_gen::game_data::{
     ConstantStat, GameDataBundle, GemDef, QualityStatDef, SkillDef, SkillLevelDef, StatLevelDef,
     StatSetDef,
 };
 use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeClass, TreeNode};
-use pob_poe2::calc::{CalcOutput, calculate_build_with_constants};
+use pob_poe2::calc::{CalcOutput, calculate_build};
 use serde_json::{Value, json};
 
 fn tree_node(
@@ -62,6 +62,7 @@ fn run_build(
     )];
     nodes.extend(extra_nodes);
     let tree: PassiveTreeData = serde_json::from_value(json!({
+        "mastery_effects": {},
         "game": "poe2",
         "upstream_commit": "test",
         "tree_version": "0_5",
@@ -79,30 +80,19 @@ fn run_build(
         }],
     }))
     .map_err(|e| e.to_string())?;
-    let constants = GameConstantsBundle {
-        game: pob_core::Game::Poe2,
-        upstream_commit: "test".to_owned(),
-        character_constants: BTreeMap::from([(
-            "unarmed_base_critical_strike_chance".to_owned(),
-            500.0,
-        )]),
-        monster_constants: BTreeMap::new(),
-        game_constants: BTreeMap::from([("SkillDamageBaseEffectiveness".to_owned(), 1.0)]),
-        misc_constants: BTreeMap::new(),
-        monster_tables: BTreeMap::new(),
-        high_precision_mods: Vec::new(),
-        skill_stat_map,
-    };
-    let data: GameDataBundle = serde_json::from_value(json!({
+    let mut constants = crate::constants()?;
+    constants.game_constants.skill_damage_base_effectiveness = 1.0;
+    constants.skill_stat_map = skill_stat_map;
+    let data: GameDataBundle = serde_json::from_value(pob_fixtures::complete_game_data(json!({
         "game": "poe2",
         "upstream_commit": "test",
         "bases": [],
         "gems": gems,
         "skills": skills,
-    }))
+    })))
     .map_err(|e| e.to_string())?;
     let doc = BuildDocument::parse(xml).map_err(|e| e.to_string())?;
-    Ok(calculate_build_with_constants(&doc, &tree, &data, &constants).output)
+    Ok(calculate_build(&doc, &tree, &data, &constants).output)
 }
 
 fn build_xml(level: u32, nodes: &str, items: &str, skills: &str, config: &str) -> String {

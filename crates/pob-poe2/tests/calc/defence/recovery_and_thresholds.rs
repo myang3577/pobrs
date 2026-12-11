@@ -4,32 +4,26 @@ use crate::common::builders::sorceress_class;
 use crate::common::{eval_simple, fire_spell, gem_slot, global_mod_skill};
 use pob_core::build_xml::BuildDocument;
 use pob_core::mod_db::{ModTag, ModValue};
-use pob_data_gen::{
-    constants::GameConstantsBundle, game_data::GameDataBundle, tree::PassiveTreeData,
-};
-use pob_poe2::calc::{CalcOutput, calculate_build_with_constants};
+use pob_data_gen::{game_data::GameDataBundle, tree::PassiveTreeData};
+use pob_poe2::calc::{CalcOutput, calculate_build};
 use pob_poe2::mod_parser::parse_mod;
 use serde_json::{Value, json};
 
 /// Runs a one-node Sorceress build with `config` inputs and `items` XML.
 fn run(items: &str, config: &str) -> Result<CalcOutput, String> {
     let tree: PassiveTreeData = serde_json::from_value(json!({
+        "mastery_effects": {},
         "game": "poe2", "tree_version": "0_5", "upstream_commit": "t", "groups": [],
-        "nodes": [{ "id": 1, "name": "R", "kind": "normal", "stats": [], "in_edges": [],
+        "nodes": [{ "mastery_effect_ids": [], "id": 1, "name": "R", "kind": "normal", "stats": [], "in_edges": [],
             "out_edges": [], "grant_passive_points": 0 }],
         "classes": [sorceress_class()]
     }))
     .map_err(|e| e.to_string())?;
-    let data: GameDataBundle = serde_json::from_value(json!({
+    let data: GameDataBundle = serde_json::from_value(pob_fixtures::complete_game_data(json!({
         "game": "poe2", "upstream_commit": "t", "bases": [], "gems": [], "skills": []
-    }))
+    })))
     .map_err(|e| e.to_string())?;
-    let constants: GameConstantsBundle = serde_json::from_value(json!({
-        "game": "poe2", "upstream_commit": "t", "character_constants": {},
-        "game_constants": { "DefaultMaxEvadeChancePercent": 95 }, "monster_constants": {},
-        "monster_tables": { "monsterAccuracyTable": vec![8000.0; 100] }, "skill_stat_map": {}
-    }))
-    .map_err(|e| e.to_string())?;
+    let constants = crate::constants()?;
     let parts = [
         r#"<PathOfBuilding2><Build level="1" className="Sorceress"/>"#,
         r#"<Tree activeSpec="1"><Spec classId="7" nodes="1"/></Tree>"#,
@@ -39,7 +33,7 @@ fn run(items: &str, config: &str) -> Result<CalcOutput, String> {
     ];
     let xml = parts.concat();
     let doc = BuildDocument::parse(&xml).map_err(|e| e.to_string())?;
-    Ok(calculate_build_with_constants(&doc, &tree, &data, &constants).output)
+    Ok(calculate_build(&doc, &tree, &data, &constants).output)
 }
 
 fn custom(lines: &str) -> String {

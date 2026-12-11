@@ -79,14 +79,15 @@ interface AppStatus {
   /** The data directory that an earlier launch loaded successfully, if any. */
   readonly poe1_data_dir: string | null;
   readonly poe2_data_dir: string | null;
-  /** Remembered data directories that did not load at startup. */
+  /** Data directories that did not load at startup. */
   readonly restore_errors: readonly RestoreError[];
 }
 
-/** A remembered data directory that failed to load at startup. */
+/** Game data that did not load at startup. */
 interface RestoreError {
   readonly game: Game;
-  readonly dir: string;
+  /** The directory of the data. `null` when the app cannot find its bundled data. */
+  readonly dir: string | null;
   readonly message: string;
 }
 

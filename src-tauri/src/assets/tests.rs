@@ -51,6 +51,7 @@ impl AssetFixture {
         let data_file = format!("game-data-{game}.json");
         std::fs::write(dir.join(tree_file), serde_json::to_vec(&bundle.tree)?)?;
         std::fs::write(dir.join(data_file), serde_json::to_vec(&bundle.data)?)?;
+        pob_fixtures::write_data_files(game, &dir)?;
         Ok(dir)
     }
 }
@@ -329,7 +330,7 @@ fn bundled_startup_restore_also_tracks_asset_data_dir() -> TestResult {
     )?;
 
     let state = temp.state();
-    state.restore_data_dirs(&[bundled]);
+    state.restore_data_dirs(&Ok(bundled));
 
     let resp = handle_asset_request(&state, "pobrs-asset://localhost/poe2/ui/spirit.png");
     assert_eq!(resp.status, 200);

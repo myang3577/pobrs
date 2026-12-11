@@ -2,7 +2,7 @@
 
 use pob_core::FullDpsSkillRow;
 use pob_core::build_xml::{BuildDocument, GemSpec, SkillGroup};
-use pob_data_gen::constants::GameConstantsBundle;
+use pob_data_gen::constants::Poe2Constants;
 use pob_data_gen::game_data::GameDataBundle;
 
 use super::super::output::CalcOutput;
@@ -20,7 +20,7 @@ pub(in crate::calc) fn skill_setup_and_level(
     main: &MainSkill<'_>,
     group_slot: Option<&str>,
     data: &GameDataBundle,
-    constants: Option<&GameConstantsBundle>,
+    constants: &Poe2Constants,
 ) -> (SkillSetup, u32) {
     let unarmed = unarmed_weapon(env, constants);
     let weapon = env.gear.weapon.as_ref().unwrap_or(&unarmed);
@@ -65,7 +65,7 @@ impl FullDpsTotals {
     fn finish(mut self, env: &Env, out: &mut CalcOutput) {
         let [bleed, ignite, burning, poison, caustic, corrupting_blood] =
             self.best_dot.map(|(dps, _)| dps);
-        let dot_cap = env.misc("DotDpsCap", super::ailments::DOT_DPS_CAP);
+        let dot_cap = env.misc.dot_dps_cap;
         let full_dot = (self.dot + bleed + ignite + burning + poison + caustic + corrupting_blood)
             .min(dot_cap);
         let full_dps = (self.hit_dps + full_dot) * self.cull;
@@ -87,7 +87,7 @@ pub(super) fn compute_full_dps(
     env: &Env,
     doc: &BuildDocument,
     data: &GameDataBundle,
-    constants: Option<&GameConstantsBundle>,
+    constants: &Poe2Constants,
     action_speed: f64,
     out: &mut CalcOutput,
 ) {
@@ -209,10 +209,9 @@ fn minion_summary(
     granted: &MainSkill<'_>,
     slot: Option<&str>,
     data: &GameDataBundle,
-    constants: Option<&GameConstantsBundle>,
+    constants: &Poe2Constants,
 ) -> Option<SkillSummary> {
-    let constants = constants?;
-    let (setup, level) = skill_setup_and_level(env, granted, slot, data, Some(constants));
+    let (setup, level) = skill_setup_and_level(env, granted, slot, data, constants);
     let actor = minion_actor(env, granted.skill, &setup, level, data, constants)?;
     let minion_skill = MainSkill {
         skill: actor.skill,
@@ -226,7 +225,7 @@ fn minion_summary(
         &minion_skill,
         None,
         data,
-        Some(constants),
+        constants,
         1.0,
         SkillEvaluation::default(),
     );

@@ -1,7 +1,7 @@
 //! Buffs of the skills that belong to the weapon set that is not in use.
 
 use pob_core::build_xml::{BuildDocument, SkillGroup};
-use pob_data_gen::constants::GameConstantsBundle;
+use pob_data_gen::constants::Poe2Constants;
 use pob_data_gen::game_data::GameDataBundle;
 use pob_data_gen::tree::PassiveTreeData;
 
@@ -20,7 +20,7 @@ pub(super) fn collect(
     doc: &BuildDocument,
     tree: &PassiveTreeData,
     data: &GameDataBundle,
-    constants: Option<&GameConstantsBundle>,
+    constants: &Poe2Constants,
     collector: &mut BuffCollector,
 ) {
     let Some(set) = skill::active_skill_set(doc) else {

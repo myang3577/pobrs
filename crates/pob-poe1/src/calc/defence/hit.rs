@@ -13,18 +13,16 @@ use super::pools::{
 };
 use super::{cfg, flag};
 use crate::calc::breakdown::defence as breakdown;
-use crate::calc::enemy;
 use crate::calc::modlib::{hit_chance, modifier, round};
 use crate::calc::output::Poe1CalcOutput;
 use crate::calc::setup::Env;
 
-const EVADE_CHANCE_CAP: f64 = 95.0;
-
 fn evade_chances(env: &Env<'_>, out: &mut Poe1CalcOutput, mut detail: Option<&mut StatBreakdown>) {
-    let Some(accuracy) = enemy::table_value(env.constants, "monsterAccuracyTable", env.enemy_level)
-    else {
-        return;
-    };
+    let accuracy = env
+        .constants
+        .monster_tables
+        .accuracy
+        .at_level(env.enemy_level);
     let cfg = cfg();
     let (evade, melee, projectile) = if flag(env, "CannotEvade")
         || env.enemy_db.flag(&["CannotBeEvaded"], &cfg)
@@ -40,10 +38,7 @@ fn evade_chances(env: &Env<'_>, out: &mut Poe1CalcOutput, mut detail: Option<&mu
         (100.0, 100.0, 100.0)
     } else {
         let flat = env.db.sum(ModType::Base, &["EvadeChance"], &cfg);
-        let max = env
-            .constants
-            .and_then(|c| c.misc_const("EvadeChanceCap"))
-            .unwrap_or(EVADE_CHANCE_CAP);
+        let max = env.constants.misc.evade_chance_cap;
         let blind = blind_multiplier(env, &cfg);
         let acc = round(
             (accuracy + env.enemy_db.sum(ModType::Base, &["Accuracy"], &cfg))
@@ -326,10 +321,7 @@ fn apply_ehp_avoidance(
         .iter()
         .any(|k| out.stat(&format!("Avoid{k}DamageChance")) > 0.0);
     let worst = env.config.input_number("EHPUnluckyWorstOf");
-    let cap = env
-        .constants
-        .and_then(|c| c.misc_const("AvoidChanceCap"))
-        .unwrap_or(75.0);
+    let cap = env.constants.misc.avoid_chance_cap;
     let mut mitigated = [0.0; 5];
     let mut avg_avoid = 0.0;
     for (i, kind) in DAMAGE_TYPES.iter().enumerate() {
@@ -430,9 +422,6 @@ pub(super) fn calculate(
             .as_deref_mut()
             .filter(|b| b.stat_key == "MeleeEvadeChance"),
     );
-    if env.constants.is_none() {
-        return;
-    }
     let (cfg_not_hit, cfg_evade) = not_hit_chances(env, out);
     let shift_table = build_shift_table(env);
     let (total_enemy_in, taken_hits, mut info) =

@@ -43,7 +43,7 @@ pub use setup::{
 use std::collections::BTreeMap;
 
 use pob_core::build_xml::BuildDocument;
-use pob_data_gen::constants::GameConstantsBundle;
+use pob_data_gen::constants::Poe1Constants;
 use pob_data_gen::game_data::{GameDataBundle, SkillDef};
 use pob_data_gen::tree::PassiveTreeData;
 
@@ -54,7 +54,7 @@ pub fn gem_instance_stats(
     skill: &SkillDef,
     level: u32,
     quality: u32,
-    constants: Option<&GameConstantsBundle>,
+    constants: &Poe1Constants,
 ) -> BTreeMap<String, f64> {
     let gem = buffs::gems::GemEffect {
         skill,
@@ -76,8 +76,8 @@ pub struct Poe1GameData<'a> {
     pub tree: &'a PassiveTreeData,
     /// Item, gem, and skill definitions.
     pub data: &'a GameDataBundle,
-    /// Optional game constants used by the calculation.
-    pub constants: Option<&'a GameConstantsBundle>,
+    /// Character, monster, and skill stat constants.
+    pub constants: &'a Poe1Constants,
 }
 
 /// Calculates the `mainOutput` stats of the active build configuration.
@@ -90,21 +90,7 @@ pub fn calculate_build(
     doc: &BuildDocument,
     tree: &PassiveTreeData,
     data: &GameDataBundle,
-) -> CalcResult {
-    calculate_build_with_constants(doc, tree, data, None)
-}
-
-/// Like [`calculate_build`], with game constants for skill stat mapping and monster tables.
-///
-/// # Errors
-///
-/// Returns an error when the document is not a `PoE` 1 build or its class cannot be found in the
-/// passive tree.
-pub fn calculate_build_with_constants(
-    doc: &BuildDocument,
-    tree: &PassiveTreeData,
-    data: &GameDataBundle,
-    constants: Option<&GameConstantsBundle>,
+    constants: &Poe1Constants,
 ) -> CalcResult {
     let mut env = setup::build_env(doc, tree, data, constants)?;
     let mut out = Poe1CalcOutput::default();

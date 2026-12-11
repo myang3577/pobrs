@@ -7,13 +7,6 @@ use super::super::output::CalcOutput;
 use super::super::setup::Env;
 use super::{TYPE_NAMES, cfg, is_ele, number};
 
-/// Default `data.misc.AvoidChanceCap`.
-const AVOID_CHANCE_CAP: f64 = 75.0;
-/// Default `data.misc.DamageReductionCap`.
-const DAMAGE_REDUCTION_CAP: f64 = 90.0;
-/// Default `data.misc.ServerTickRate`.
-const SERVER_TICK_RATE: f64 = 30.303_030_303_030_3;
-
 fn sum(env: &Env, names: &[&str]) -> f64 {
     env.db.sum(ModType::Base, names, &cfg())
 }
@@ -26,13 +19,13 @@ fn damage_reduction(env: &Env, out: &mut CalcOutput) {
     let global_max = env
         .db
         .max_val(&["DamageReductionMax"], &cfg())
-        .unwrap_or_else(|| env.misc("DamageReductionCap", DAMAGE_REDUCTION_CAP));
+        .unwrap_or(env.misc.damage_reduction_cap);
     out.set("DamageReductionMax", global_max);
     for (idx, name) in TYPE_NAMES.iter().enumerate() {
         let type_max = env
             .db
             .max_val(&[&format!("{name}DamageReductionMax")], &cfg())
-            .unwrap_or_else(|| env.misc("DamageReductionCap", DAMAGE_REDUCTION_CAP))
+            .unwrap_or(env.misc.damage_reduction_cap)
             .min(global_max);
         out.set(&format!("{name}DamageReductionMax"), type_max);
         let mut names = vec![format!("{name}DamageReduction")];
@@ -57,7 +50,7 @@ fn avoid_or_immune(env: &Env, immune: &[&str], avoid: &[&str]) -> f64 {
 }
 
 fn avoidance(env: &Env, out: &mut CalcOutput) {
-    let cap = env.misc("AvoidChanceCap", AVOID_CHANCE_CAP);
+    let cap = env.misc.avoid_chance_cap;
     let mut specific = false;
     for name in TYPE_NAMES {
         let chance = sum(env, &[&format!("Avoid{name}DamageChance")]).min(cap);
@@ -416,15 +409,15 @@ fn self_stun_chance(env: &Env, out: &mut CalcOutput, not_avoided: f64) {
     }
     let cat = env.config.text("enemyDamageType").unwrap_or("Average");
     let mut eff_dmg = number(out, "totalTakenHit") + number(out, "PhysicalTakenHit") * 0.25;
-    let phys_mult = env.misc("PhysicalStunMult", 1.0);
-    let melee_mult = env.misc("MeleeStunMult", 0.33);
+    let phys_mult = env.misc.physical_stun_mult;
+    let melee_mult = env.misc.melee_stun_mult;
     if cat == "Average" {
         eff_dmg *= phys_mult;
     } else {
         eff_dmg *= phys_mult * (1.0 + melee_mult * 3.0) / 4.0;
     }
-    let base_mult = env.misc("StunBaseMult", 200.0);
-    let min_needed = env.misc("MinStunChanceNeeded", 20.0);
+    let base_mult = env.misc.stun_base_mult;
+    let min_needed = env.misc.min_stun_chance_needed;
     let base_chance = (base_mult * eff_dmg / thresh).min(100.0);
     let self_stun = if base_chance > min_needed {
         base_chance * not_avoided / 100.0
@@ -439,8 +432,8 @@ fn stun_durations(env: &Env, out: &mut CalcOutput, immune: bool) {
     let (stun, block) = if immune {
         (0.0, 0.0)
     } else {
-        let tick = env.misc("ServerTickRate", SERVER_TICK_RATE);
-        let base = env.misc("StunBaseDuration", 0.5);
+        let tick = env.misc.server_tick_rate;
+        let base = env.misc.stun_base_duration;
         let inc = |names: &[&str]| 1.0 + env.db.sum(ModType::Inc, names, &cfg()) / 100.0;
         let duration = inc(&["StunDuration"]);
         let ticks = |recovery: f64| {

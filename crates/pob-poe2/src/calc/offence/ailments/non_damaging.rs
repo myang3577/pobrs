@@ -128,7 +128,7 @@ fn eval_shock_pass(ctx: &AilmentEnv<'_>, pass: &HandResult, res: &mut NonDamagin
         ctx,
         cfg,
         "Shock",
-        ctx.env.game_const("BaseShockDuration", 8.0),
+        ctx.env.game_constants.base_shock_duration,
     );
     let eff_mod = non_damaging_effect_mod(ctx, cfg, "Shock");
     res.shock_active = true;
@@ -159,7 +159,7 @@ fn eval_chill_pass(
         return;
     }
     let scales = [false, false, true, false, false];
-    let chill_mult = ctx.env.game_const("ChillEffectMultiplier", 100.0);
+    let chill_mult = ctx.env.game_constants.chill_effect_multiplier;
     let min_thresh = ctx.enemy_threshold / chill_mult;
     let unmitigated_hit_cold: f64 = (0..5)
         .filter(|&idx| can_do_ailment(ctx.db, cfg, pass.hits.can_deal, "Chill", idx, scales))
@@ -183,7 +183,7 @@ fn eval_chill_pass(
         ctx,
         cfg,
         "Chill",
-        ctx.env.game_const("BaseChillDuration", 8.0),
+        ctx.env.game_constants.base_chill_duration,
     );
     let eff_mod = non_damaging_effect_mod(ctx, cfg, "Chill");
     res.chill_dur_active = true;

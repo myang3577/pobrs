@@ -3,10 +3,10 @@
 use serde_json::{Value, json};
 
 use pob_core::build_xml::BuildDocument;
-use pob_data_gen::constants::{GameConstantsBundle, SkillStatMapping};
+use pob_data_gen::constants::{Poe2Constants, SkillStatMapping};
 use pob_data_gen::game_data::GameDataBundle;
 use pob_data_gen::tree::PassiveTreeData;
-use pob_poe2::calc::{CalcOutput, calculate_build_with_constants};
+use pob_poe2::calc::{CalcOutput, calculate_build};
 
 use crate::common::{skill_with_stat_map, standard_constants};
 
@@ -19,8 +19,8 @@ pub(crate) fn num(out: &CalcOutput, name: &str) -> Result<f64, String> {
 /// Builds a minimal tree and constants bundle with custom `skill_stat_map` entries.
 pub(crate) fn tree_and_constants(
     stat_entries: &[(&str, Value)],
-) -> Result<(PassiveTreeData, GameConstantsBundle), String> {
-    let tree_json = r#"{"game":"poe2","tree_version":"0_5","upstream_commit":"t","groups":[],"nodes":[{"id":1,"name":"R","kind":"normal","stats":[],"in_edges":[],"out_edges":[],"grant_passive_points":0}],"classes":[{"id":7,"name":"Sorceress","start_node":1,"ascendancies":[],"base_str":7,"base_dex":7,"base_int":15}]}"#;
+) -> Result<(PassiveTreeData, Poe2Constants), String> {
+    let tree_json = r#"{"mastery_effects": {}, "game":"poe2","tree_version":"0_5","upstream_commit":"t","groups":[],"nodes":[{"mastery_effect_ids": [], "id":1,"name":"R","kind":"normal","stats":[],"in_edges":[],"out_edges":[],"grant_passive_points":0}],"classes":[{"id":7,"name":"Sorceress","start_node":1,"ascendancies":[],"base_str":7,"base_dex":7,"base_int":15}]}"#;
     let tree: PassiveTreeData = serde_json::from_str(tree_json).map_err(|e| e.to_string())?;
     let mut constants = standard_constants()?;
     for (key, mods) in stat_entries {
@@ -39,17 +39,17 @@ pub(crate) fn tree_and_constants(
 /// Evaluates a build XML document with `(gems, bases, skills)` JSON data.
 pub(crate) fn eval_fixture(
     tree: &PassiveTreeData,
-    constants: &GameConstantsBundle,
+    constants: &Poe2Constants,
     bundle: (&Value, &Value, &Value),
     items_xml: &str,
     skills_xml: &str,
     config_xml: &str,
 ) -> Result<CalcOutput, String> {
     let (gems, bases, skills) = bundle;
-    let data: GameDataBundle = serde_json::from_value(json!({
+    let data: GameDataBundle = serde_json::from_value(pob_fixtures::complete_game_data(json!({
         "game": "poe2", "upstream_commit": "t",
         "gems": gems, "bases": bases, "skills": skills
-    }))
+    })))
     .map_err(|e| e.to_string())?;
     let xml = format!(
         "<PathOfBuilding2><Build level=\"90\" className=\"Sorceress\" mainSocketGroup=\"1\"/>\
@@ -59,7 +59,7 @@ pub(crate) fn eval_fixture(
          </PathOfBuilding2>"
     );
     let doc = BuildDocument::parse(&xml).map_err(|e| e.to_string())?;
-    Ok(calculate_build_with_constants(&doc, tree, &data, constants).output)
+    Ok(calculate_build(&doc, tree, &data, constants).output)
 }
 
 /// Builds a `Mod` entry JSON object for `skill_stat_map`.
@@ -94,6 +94,7 @@ pub(crate) fn weapon_base(
         weapon["reload_time_base"] = json!(rt);
     }
     json!({
+        "implicit_mod_types": [],
         "name": name, "item_type": item_type, "tags": [],
         "req_level": 1, "req_str": 0, "req_dex": 0, "req_int": 0, "hidden": false,
         "weapon": weapon
@@ -133,6 +134,7 @@ pub(crate) fn sorceress_class() -> Value {
 /// A life flask item base.
 pub(crate) fn life_flask() -> Value {
     json!({
+        "implicit_mod_types": [],
         "name": "Ultimate Life Flask", "item_type": "Flask", "sub_type": "Life", "tags": [],
         "req_level": 60, "req_str": 0, "req_dex": 0, "req_int": 0, "hidden": false,
         "flask": { "life": 920.0, "mana": 0.0, "duration": 3.0, "charges_used": 10.0,

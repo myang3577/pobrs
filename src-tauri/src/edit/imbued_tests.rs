@@ -9,6 +9,7 @@ type TestResult = Result<(), Box<dyn std::error::Error>>;
 
 pub(super) fn gem_of(name: &str, is_support: bool) -> serde_json::Value {
     json!({
+        "additional_granted_effect_ids": [],
         "id": format!("Gems/{name}"), "name": name, "granted_effect_id": format!("{name}Id"),
         "tags": [], "req_str": 0, "req_dex": 0, "req_int": 0,
         "natural_max_level": 20, "is_support": is_support,
@@ -17,6 +18,7 @@ pub(super) fn gem_of(name: &str, is_support: bool) -> serde_json::Value {
 
 pub(super) fn skill_of(name: &str, is_support: bool) -> serde_json::Value {
     json!({
+        "quality_stats": [], "alt_quality_stats": [],
         "id": format!("{name}Id"), "name": name, "is_support": is_support,
         "skill_types": [], "require_skill_types": [], "add_skill_types": [],
         "exclude_skill_types": [], "levels": [],
@@ -30,11 +32,11 @@ pub(super) fn skill_of(name: &str, is_support: bool) -> serde_json::Value {
 fn state_with_gems() -> Result<crate::DesktopState, Box<dyn std::error::Error>> {
     let state = loaded_state()?;
     let mut bundle = test_bundle_internal(Game::Poe1)?;
-    bundle.data = serde_json::from_value(json!({
+    bundle.data = serde_json::from_value(pob_fixtures::complete_game_data(json!({
         "bases": [], "upstream_commit": "test", "game": "poe1",
         "gems": [gem_of("Arrogance Support", true), gem_of("Cleave", false)],
         "skills": [skill_of("Arrogance Support", true), skill_of("Cleave", false)],
-    }))?;
+    })))?;
     state.lock()?.load_bundle(bundle);
     Ok(state)
 }

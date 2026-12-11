@@ -11,6 +11,7 @@ type Failure = Box<dyn std::error::Error>;
 
 fn gem(name: &str, support: bool, req: [u32; 3], max_level: u32) -> serde_json::Value {
     json!({
+        "additional_granted_effect_ids": [],
         "id": format!("Gems/{name}{support}"), "name": name,
         "granted_effect_id": format!("{name}Id"), "tags": ["fire", "spell"],
         "req_str": req[0], "req_dex": req[1], "req_int": req[2],
@@ -102,14 +103,16 @@ fn skill(id: &str, part_count: u32) -> serde_json::Value {
         "exclude_skill_types": [], "levels": [],
         "stat_sets": [{
             "label": null, "base_effectiveness": null, "incremental_effectiveness": null,
-            "stat_keys": [], "constant_stats": [], "levels": [],
+            "stat_keys": [], "constant_stats": [], "stat_map": {}, "levels": [], "base_flags": [],
         }],
+        "quality_stats": [], "alt_quality_stats": [],
         "part_count": part_count,
     })
 }
 
 fn part_gem(name: &str, skill_id: &str) -> serde_json::Value {
     json!({
+        "additional_granted_effect_ids": [],
         "id": format!("Gems/{name}"), "name": name, "granted_effect_id": skill_id,
         "tags": [], "req_str": 0, "req_dex": 0, "req_int": 0,
         "natural_max_level": 20, "is_support": false,
@@ -118,11 +121,11 @@ fn part_gem(name: &str, skill_id: &str) -> serde_json::Value {
 
 fn state_with_parts() -> Result<AppState, Failure> {
     let mut game_bundle = bundle(Game::Poe1)?;
-    game_bundle.data = serde_json::from_value(json!({
+    game_bundle.data = serde_json::from_value(pob_fixtures::complete_game_data(json!({
         "game": "poe1", "upstream_commit": "test", "bases": [],
         "gems": [part_gem("Tornado Shot", "TornadoShot"), part_gem("Spark", "Spark")],
         "skills": [skill("TornadoShot", 3), skill("Spark", 0)],
-    }))?;
+    })))?;
     let mut state = state_with(TORNADO_BUILD)?;
     state.load_bundle(game_bundle);
     Ok(state)
@@ -194,11 +197,11 @@ fn set_gem_skill_part_rejects_parts_of_a_skill_with_at_most_one_part() -> Result
     assert_eq!(skill_parts(&state)?, [None, Some(1)]);
 
     let mut game_bundle = bundle(Game::Poe1)?;
-    game_bundle.data = serde_json::from_value(json!({
+    game_bundle.data = serde_json::from_value(pob_fixtures::complete_game_data(json!({
         "game": "poe1", "upstream_commit": "test", "bases": [],
         "gems": [part_gem("Tornado Shot", "TornadoShot"), part_gem("Spark", "Spark")],
         "skills": [skill("TornadoShot", 1), skill("Spark", 1)],
-    }))?;
+    })))?;
     state.load_bundle(game_bundle);
     assert!(matches!(
         state.set_gem_skill_part(0, 0, 2),
@@ -237,11 +240,11 @@ fn item_skill_with_colliding_gem_name_skips_gem_color_fallback() -> Result<(), F
     cry_gem["granted_effect_id"] = json!("IntimidatingCry");
     let mut item_skill = skill("CatsStealthTriggeredIntimidatingCry", 0);
     item_skill["name"] = json!("Intimidating Cry");
-    game_bundle.data = serde_json::from_value(json!({
+    game_bundle.data = serde_json::from_value(pob_fixtures::complete_game_data(json!({
         "game": "poe1", "upstream_commit": "test", "bases": [],
         "gems": [cry_gem],
         "skills": [skill("IntimidatingCry", 0), item_skill],
-    }))?;
+    })))?;
     let item_spec = GemSpec {
         name_spec: "Intimidating Cry".to_owned(),
         gem_id: None,

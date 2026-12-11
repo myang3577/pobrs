@@ -22,7 +22,7 @@ use std::rc::Rc;
 use pob_core::Game;
 use pob_core::build_xml::{BuildDocument, NodeOverride, TreeSpec};
 use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModTag, ModType, StoreState};
-use pob_data_gen::constants::GameConstantsBundle;
+use pob_data_gen::constants::{Poe1Constants, register_high_precision_mods};
 use pob_data_gen::game_data::GameDataBundle;
 use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeClass, TreeNode};
 
@@ -67,7 +67,7 @@ pub(super) struct Env<'a> {
     pub(super) parse_options: Rc<ItemBases>,
     /// Guardian item modifiers by item set id. Auras and minion life read the same items.
     pub(super) guardian_item_mods: RefCell<HashMap<Option<u32>, Vec<Mod>>>,
-    pub(super) constants: Option<&'a GameConstantsBundle>,
+    pub(super) constants: &'a Poe1Constants,
     /// Facts about the active skills that the enemy ailments read.
     pub(super) skill_ailments: SkillAilments,
     /// Active life and mana flasks applied after buffs and auras (`CalcPerform.lua:3219`).
@@ -401,12 +401,8 @@ fn apply_config(db: &mut ModDB<'_>, enemy_db: &mut ModDB<'_>, config: &Config) {
 }
 
 /// Pinnacle bosses give a high warcry power.
-fn add_pinnacle_boss(db: &mut ModDB<'_>, constants: Option<&GameConstantsBundle>, config: &Config) {
-    if constants
-        .and_then(|c| c.misc_const("pinnacleBossDPSMult"))
-        .is_some()
-        && config.text("enemyIsBoss").unwrap_or("Pinnacle") != "None"
-    {
+fn add_pinnacle_boss(db: &mut ModDB<'_>, config: &Config) {
+    if config.text("enemyIsBoss").unwrap_or("Pinnacle") != "None" {
         db.add_mod(Mod::number("WarcryPower", ModType::Base, 20.0).with_source("Boss"));
         db.state.set_multiplier("EnemyPower", 20.0);
     }
@@ -429,18 +425,11 @@ fn build_cached_player_db(
     class: &TreeClass,
     level: u32,
     config: &Config,
-    constants: Option<&GameConstantsBundle>,
+    constants: &Poe1Constants,
     enemy_db: &mut ModDB<'_>,
 ) -> ModDB<'static> {
     let mut cached = ModDB::new();
-    // Keep 4-digit flooring for `SupportManaMultiplier` even when constants are omitted in tests.
-    cached
-        .state
-        .set_high_precision_mod("SupportManaMultiplier", ModType::More, 4);
-    if let Some(bundle) = constants {
-        // Unknown mod types in the bundle only lose precision, so a failure is not fatal.
-        let _ = bundle.register_high_precision_mods(&mut cached.state);
-    }
+    register_high_precision_mods(&constants.high_precision_mods, &mut cached.state);
     constants::seed(
         &mut cached,
         [class.base_str, class.base_dex, class.base_int],
@@ -468,7 +457,7 @@ pub(super) fn build_env<'a>(
     doc: &'a BuildDocument,
     tree: &PassiveTreeData,
     data: &'a GameDataBundle,
-    constants: Option<&'a GameConstantsBundle>,
+    constants: &'a Poe1Constants,
 ) -> Result<Env<'a>, CalcError> {
     if doc.game != Game::Poe1 {
         return Err(CalcError::WrongGame);
@@ -504,7 +493,7 @@ pub(super) fn build_env<'a>(
         spec,
         cluster::class_start_id(tree, class),
         &geometry,
-    );
+    )?;
     add_nodes(&mut db, tree, spec, radius, &conquests, data);
     add_granted_keystones(&mut db, &config, tree, spec, &conquests, data);
     add_masteries(&mut db, tree, spec);
@@ -526,7 +515,7 @@ pub(super) fn build_env<'a>(
     }
     weapon_conditions::apply(&mut db, &items);
     let enemy_level = enemy::level(&config, level, constants);
-    add_pinnacle_boss(&mut db, constants, &config);
+    add_pinnacle_boss(&mut db, &config);
     config_mods::add_infinite_warcry_power(&mut db);
     let flask_recoveries = flasks::apply(&mut db, doc, data, &options);
     let enemy = boss_skill::setup(&mut db, &mut enemy_db, &config, enemy_level, constants);

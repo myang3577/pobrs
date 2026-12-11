@@ -3,11 +3,10 @@
 //! keystones and the Abyss small passives change.
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::sync::LazyLock;
 
 use pob_core::build_xml::{BuildDocument, RawItem, TreeSpec};
 use pob_core::tree_annotations::TimelessNodeAnnotation;
-use pob_data_gen::game_data::{GameDataBundle, LegionData, LegionNodeDef};
+use pob_data_gen::game_data::{GameDataBundle, LegionNodeDef};
 use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeNode};
 
 use super::radius::{RadiusLine, socketed_radii};
@@ -25,100 +24,6 @@ const KALGUUR_CONQUERORS: [&str; 3] = ["vorana", "medved", "olroth"];
 const ABYSS_CONQUERORS: [&str; 5] = ["amanamu", "kulemak", "kurgal", "tecrod", "ulaman"];
 /// `Limited to` key of every timeless jewel (`CalcSetup.lua:1281`).
 const HISTORIC: &str = "Historic";
-/// The conquest passives of `LegionPassives.lua`: id, name, and stat lines. Game data bundles
-/// exported before the `PoE` 2 Legion table use them.
-const BUILTIN_PASSIVES: [(&str, &str, &[&str]); 9] = [
-    (
-        "kalguur_keystone_1",
-        "Black Scythe Training",
-        &[
-            "Gain no inherent bonus from Strength",
-            "1% increased Energy Shield per 2 Strength",
-        ],
-    ),
-    (
-        "kalguur_keystone_2",
-        "Circular Teachings",
-        &[
-            "Gain no inherent bonus from Dexterity",
-            "1% increased Armour per 2 Dexterity",
-        ],
-    ),
-    (
-        "kalguur_keystone_3",
-        "Knightly Tenets",
-        &[
-            "Gain no inherent bonus from Intelligence",
-            "1% increased Evasion Rating per 2 Intelligence",
-        ],
-    ),
-    (
-        "abyss_keystone_1",
-        "Sacrifice of Flesh",
-        &[
-            "When taking damage from Hits, 20% of Life Loss is prevented, then 150% of Life Loss prevented this way is Lost over 4 seconds",
-        ],
-    ),
-    (
-        "abyss_keystone_2",
-        "Sacrifice of Loyalty",
-        &[
-            "You deal 1% more Damage per 2 total Power of your Undead Minions",
-            "Undead Minions have 25% less maximum Life",
-        ],
-    ),
-    (
-        "abyss_keystone_3",
-        "Sacrifice of Mind",
-        &[
-            "Mana Recovery from Regeneration Overflows maximum Mana",
-            "50% less Mana Regeneration Rate",
-        ],
-    ),
-    (
-        "abyss_keystone_4",
-        "Sacrifice of Blood",
-        &[
-            "Regenerate 1 Life per second per 16 Life spent in the past 4 seconds",
-            "20% more Life Cost of Skills",
-        ],
-    ),
-    (
-        "abyss_keystone_5",
-        "Sacrifice of Sight",
-        &[
-            "Projectiles do one of the following at random:",
-            "Fork an additional time",
-            "Chain an additional time",
-            "Chain from Terrain an additional time",
-            "Cannot collide with targets",
-        ],
-    ),
-    ("abyss_small_tribute", "Tribute", &["+5 to Tribute"]),
-];
-
-static BUILTIN_LEGION: LazyLock<LegionData> = LazyLock::new(|| LegionData {
-    nodes: BUILTIN_PASSIVES
-        .iter()
-        .map(|(id, name, lines)| LegionNodeDef {
-            id: (*id).to_owned(),
-            name: (*name).to_owned(),
-            stat_lines: lines.iter().map(|line| (*line).to_owned()).collect(),
-            sorted_stats: Vec::new(),
-            stats: Vec::new(),
-        })
-        .collect(),
-    ..LegionData::default()
-});
-
-/// Legion passives of the game data, or the built-in conquest passives when the bundle has none.
-fn legion(data: &GameDataBundle) -> &LegionData {
-    if data.legion.nodes.is_empty() {
-        &BUILTIN_LEGION
-    } else {
-        &data.legion
-    }
-}
 
 /// Conqueror of a timeless jewel line.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -167,17 +72,16 @@ pub(super) fn conquered<'a>(
     if node.ascendancy_name.is_some() {
         return None;
     }
-    let legion = legion(data);
     match node.kind {
         NodeKind::Keystone => {
             let id = format!("{}_keystone_{}", conqueror.kind, conqueror.id);
-            legion.node_by_id(&id).map(Conquered::Replace)
+            data.legion.node_by_id(&id).map(Conquered::Replace)
         }
         NodeKind::Normal if conqueror.kind == "abyss" => {
             if ATTRIBUTE_NAMES.contains(&node.name.as_str()) {
                 Some(Conquered::Add(ABYSS_ATTRIBUTE_LINE))
             } else {
-                legion
+                data.legion
                     .node_by_id(ABYSS_SMALL_PASSIVE)
                     .map(Conquered::Replace)
             }

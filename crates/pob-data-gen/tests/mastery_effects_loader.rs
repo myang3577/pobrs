@@ -15,7 +15,7 @@ const WITH_MASTERIES: &str = r#"{
      "class_start_index": null, "group_id": 1, "orbit": 0, "orbit_index": 0,
      "out_edges": [], "in_edges": [], "stats": [], "grant_passive_points": 0,
      "mastery_effect_ids": [10, 20]},
-    {"id": 3, "name": "Small", "kind": "normal", "ascendancy_name": null,
+    {"mastery_effect_ids": [], "id": 3, "name": "Small", "kind": "normal", "ascendancy_name": null,
      "class_start_index": null, "group_id": 1, "orbit": 0, "orbit_index": 0,
      "out_edges": [], "in_edges": [], "stats": ["+10 to Strength"], "grant_passive_points": 0}
   ],
@@ -68,27 +68,6 @@ fn mastery_nodes_list_effect_ids_in_upstream_order() {
         Some(vec![10, 20])
     );
     assert_eq!(tree.node(3).map(|n| n.mastery_effect_ids.len()), Some(0));
-}
-
-#[test]
-fn bundles_without_mastery_fields_still_load() {
-    let legacy = r#"{
-      "game": "poe2", "tree_version": "0_5", "upstream_commit": "abc123",
-      "classes": [], "groups": [],
-      "nodes": [
-        {"id": 1, "name": "Small", "kind": "normal", "ascendancy_name": null,
-         "class_start_index": null, "group_id": null, "orbit": null, "orbit_index": null,
-         "out_edges": [], "in_edges": [], "stats": [], "grant_passive_points": 0}
-      ]
-    }"#;
-    let tree = load(legacy);
-    assert!(tree.is_ok(), "{tree:?}");
-    let Ok(tree) = tree else {
-        return;
-    };
-    assert!(tree.mastery_effects.is_empty());
-    assert_eq!(tree.mastery_effect_stats(10), None);
-    assert!(tree.nodes.iter().all(|n| n.mastery_effect_ids.is_empty()));
 }
 
 #[test]

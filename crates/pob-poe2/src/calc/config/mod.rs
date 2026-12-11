@@ -15,7 +15,7 @@ mod self_slows;
 mod view;
 
 use pob_core::mod_db::{EvalConfig, Mod, ModFlags, ModStore, ModTag, ModType, ModValue};
-use pob_data_gen::constants::GameConstantsBundle;
+use pob_data_gen::constants::Poe2Constants;
 
 pub(super) use self::charges::calculate as calculate_charges;
 pub(in crate::calc) use self::enemy::DEFAULT_ENEMY_DISTANCE;
@@ -63,7 +63,7 @@ const DEFAULT_QUESTS: &[(&str, &str)] = &[
 ];
 
 /// Applies the config inputs (quests, custom mods, conditions, enemy defaults, and charges).
-pub(super) fn apply_config(env: &mut Env, constants: Option<&GameConstantsBundle>) {
+pub(super) fn apply_config(env: &mut Env, constants: &Poe2Constants) {
     // The main calculation mode is always in combat (`CalcSetup.lua:112`, `:937`).
     env.db.state.set_condition("Combat", true);
     apply_quests(env);

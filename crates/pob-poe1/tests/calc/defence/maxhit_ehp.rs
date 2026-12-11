@@ -5,12 +5,12 @@
 use pob_poe1::calc::Poe1CalcOutput;
 use serde_json::json;
 
-use crate::{Gear, Node, Spec, TestResult, constants, data, item, run_with_constants};
+use crate::{Gear, Node, Spec, TestResult, constants, data, item, run};
 
 use crate::calc::fixtures::{START_NODE, add_flag_aura, assert_close, eval_main};
 
 fn run_no_crit(node: Node) -> Result<Poe1CalcOutput, Box<dyn std::error::Error>> {
-    run_with_constants(
+    run(
         &Spec {
             nodes: &[node.0],
             config: &[r#"<Input name="enemyCritChance" number="0"/>"#],
@@ -122,7 +122,7 @@ fn total_ehp_combines_pool_block_and_evade_chance() -> TestResult {
         slot: "Weapon 2",
         text: item("Buckler", &["Quality: 0"]),
     }];
-    let out = run_with_constants(
+    let out = run(
         &Spec {
             nodes: &[6],
             gear: &gear,
@@ -148,15 +148,14 @@ fn total_ehp_combines_pool_block_and_evade_chance() -> TestResult {
 #[test]
 fn partial_enemy_damage_preserves_boss_defaults() -> TestResult {
     let mut consts = constants()?;
-    let mut val = serde_json::to_value(&consts)?;
-    val["misc_constants"]["pinnacleBossDPSMult"] = json!(1.0);
-    consts = serde_json::from_value(val)?;
+    consts.misc.pinnacle_boss_dps_mult = 1.0;
     let bundle = data()?;
     let boss_out = eval_main(
         &bundle,
         &consts,
         &Spec {
             config: &[
+                r#"<Input name="enemyIsBoss" string="Pinnacle"/>"#,
                 r#"<Input name="enemyPhysicalDamage" number="50"/>"#,
                 r#"<Input name="enemyCritChance" number="0"/>"#,
             ],
@@ -192,9 +191,7 @@ fn partial_enemy_damage_preserves_boss_defaults() -> TestResult {
 fn not_hit_100_and_prevented_life_loss_do_not_produce_nan() -> TestResult {
     let mut bundle = data()?;
     let mut consts = constants()?;
-    let mut val = serde_json::to_value(&consts)?;
-    val["misc_constants"]["DodgeChanceCap"] = json!(100.0);
-    consts = serde_json::from_value(val)?;
+    consts.misc.dodge_chance_cap = 100.0;
     add_flag_aura(
         &mut bundle,
         &mut consts,
@@ -466,7 +463,7 @@ fn leech_that_persists_at_full_life_counts_as_leeching() -> TestResult {
 fn enemy_crit_chance_follows_increases_and_never_crit() -> TestResult {
     let enemy_crits = |lines: &'static [&'static str]| {
         let node = Node(2, "Test", "notable", lines);
-        run_with_constants(
+        run(
             &Spec {
                 nodes: &[node.0],
                 config: &[r#"<Input name="enemyCritChance" number="5"/>"#],

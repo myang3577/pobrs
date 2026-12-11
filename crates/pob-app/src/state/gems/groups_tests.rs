@@ -192,11 +192,11 @@ fn gem_paste(name: &str, level: u32, enabled: bool) -> GemPaste {
 fn paste_appends_a_resolved_group_in_one_undo_step() -> TestResult {
     let mut state = state_with(&four_groups(Game::Poe1))?;
     let mut data = bundle(Game::Poe1)?;
-    data.data = serde_json::from_value(json!({
+    data.data = serde_json::from_value(pob_fixtures::complete_game_data(json!({
         "game": "poe1", "upstream_commit": "test", "bases": [],
         "gems": [active_gem("Fireball", "Fireball")],
         "skills": [spell_skill("Fireball", 1.0, &[], &json!([]))],
-    }))?;
+    })))?;
     state.load_bundle(data);
 
     let mut over_count = gem_paste("Unknown Support", 0, false);

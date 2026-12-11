@@ -9,6 +9,7 @@ type TestResult = Result<(), Box<dyn std::error::Error>>;
 
 fn base(name: &str, item_type: &str, req_level: u32, hidden: bool) -> serde_json::Value {
     json!({
+        "implicit_mod_types": [],
         "name": name, "item_type": item_type, "tags": [], "req_level": req_level,
         "req_str": 0, "req_dex": 0, "req_int": 0, "hidden": hidden,
     })

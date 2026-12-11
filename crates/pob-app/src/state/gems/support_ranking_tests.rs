@@ -22,7 +22,7 @@ fn support_skill(id: &str, require: &str, more: f64) -> Value {
                              "keyword_flags": 0, "tags": []});
     let stat_set = &mut skill["stat_sets"][0];
     stat_set["stat_keys"] = json!(["support_more_damage"]);
-    stat_set["levels"] = json!([{"level": 1, "values": [more]}]);
+    stat_set["levels"] = json!([{"stat_interpolation": [], "level": 1, "values": [more]}]);
     stat_set["stat_map"] = json!({"support_more_damage": {"groups": [], "mods": [more_damage]}});
     skill
 }
@@ -60,9 +60,9 @@ fn ranking_bundle() -> Result<GameBundle, Failure> {
     if let Some(awakened) = skills.iter_mut().find(|s| s["id"] == "AwakenedAddedFire") {
         awakened["plus_version_of"] = json!("AddedFire");
     }
-    game_bundle.data = serde_json::from_value(json!({
+    game_bundle.data = serde_json::from_value(pob_fixtures::complete_game_data(json!({
         "game": "poe1", "upstream_commit": "test", "bases": [], "gems": gems, "skills": skills,
-    }))?;
+    })))?;
     Ok(game_bundle)
 }
 
@@ -311,7 +311,7 @@ fn one_computation_caches_every_stat() -> Result<(), Failure> {
 #[test]
 fn a_missing_baseline_caches_only_the_requested_stat() -> Result<(), Failure> {
     let mut state = ranking_state(&[])?;
-    // The test data has no game constants, so the build has no `TotalEHP`.
+    // The monsters of the test constants deal no damage, so the build has no finite `TotalEHP`.
     let ehp = state.rank_support_gems(0, SupportRankStat::Ehp, None, None)?;
     assert_eq!(ehp.entries, []);
     assert_eq!(ehp.baseline_value, 0.0);
@@ -430,9 +430,9 @@ fn ranks_and_caches_supports_for_poe2_legacy_groups() -> Result<(), Failure> {
         skill["add_skill_types"] = json!(add.as_slice());
         skills.push(skill);
     }
-    game_bundle.data = serde_json::from_value(json!({
+    game_bundle.data = serde_json::from_value(pob_fixtures::complete_game_data(json!({
         "game": "poe2", "upstream_commit": "test", "bases": [], "gems": gems, "skills": skills,
-    }))?;
+    })))?;
     let mut state = AppState::new();
     state.load_bundle(game_bundle);
     let spark = gem_xml("Spark");

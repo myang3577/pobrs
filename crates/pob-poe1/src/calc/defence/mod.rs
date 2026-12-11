@@ -146,10 +146,7 @@ fn attributes(
 fn life_percentages(env: &Env<'_>, out: &mut Poe1CalcOutput) {
     let cfg = cfg();
     let low = env.db.sum(ModType::Base, &["LowLifePercentage"], &cfg);
-    let low_default = env
-        .constants
-        .and_then(|c| c.misc_const("LowPoolThreshold"))
-        .unwrap_or(0.5);
+    let low_default = env.constants.misc.low_pool_threshold;
     out.set(
         "LowLifePercentage",
         100.0 * if low > 0.0 { low } else { low_default },
@@ -267,18 +264,12 @@ pub(super) fn calculate_with(
 #[cfg(test)]
 mod tests {
     use super::{Mod, ModStore, ModType, Poe1CalcOutput, StatBreakdown, calculate_with};
-    use crate::calc::setup::build_env;
-    use crate::calc::setup::test_env::{empty_env, empty_inputs};
+    use crate::calc::setup::test_env::empty_inputs;
 
     #[test]
     fn composite_defences_keep_overrides_as_intermediate_inputs()
     -> Result<(), Box<dyn std::error::Error>> {
-        let (doc, tree, data) = empty_inputs()?;
-        let constants = serde_json::from_value(serde_json::json!({
-            "game": "poe1", "upstream_commit": "", "character_constants": {},
-            "game_constants": {}, "monster_constants": {}, "skill_stat_map": {},
-            "monster_tables": {"monsterDamageTable": vec![100.0; 85]}
-        }))?;
+        let inputs = empty_inputs()?;
         for (stat, name, value) in [
             ("EffectiveMovementSpeedMod", "MovementSpeed", 1.5),
             ("MovementSpeedMod", "MovementSpeed", 1.5),
@@ -286,7 +277,7 @@ mod tests {
             ("EnergyShieldRecharge", "EnergyShieldRecharge", 0.25),
             ("LifeRecharge", "EnergyShieldRecharge", 0.25),
         ] {
-            let mut env = build_env(&doc, &tree, &data, Some(&constants))?;
+            let mut env = inputs.env()?;
             for (key, kind, amount) in [
                 (name, ModType::Override, value),
                 ("Armour", ModType::Base, 1000.0),
@@ -322,8 +313,8 @@ mod tests {
     #[test]
     fn redirected_regeneration_increase_is_a_supporting_entry()
     -> Result<(), Box<dyn std::error::Error>> {
-        let (doc, tree, data) = empty_inputs()?;
-        let mut env = empty_env(&doc, &tree, &data)?;
+        let inputs = empty_inputs()?;
+        let mut env = inputs.env()?;
         env.db.add_mod(Mod::flag("LifeRegenToEnergyShieldRegen"));
         env.db
             .add_mod(Mod::number("LifeRegen", ModType::Base, 10.0));

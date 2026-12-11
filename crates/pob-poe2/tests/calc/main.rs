@@ -12,22 +12,24 @@ mod skills;
 mod switchable_nodes;
 
 use pob_core::build_xml::BuildDocument;
-use pob_data_gen::constants::GameConstantsBundle;
+use pob_data_gen::constants::Poe2Constants;
 use pob_data_gen::game_data::GameDataBundle;
 use pob_data_gen::tree::PassiveTreeData;
-use pob_poe2::calc::{CalcOutput, calculate_build, calculate_build_with_constants};
+use pob_poe2::calc::{CalcOutput, calculate_build};
 use serde_json::json;
 
 /// Small tree: one class start, plain nodes, attribute nodes, and a Chaos Inoculation node.
 fn tree() -> Result<PassiveTreeData, String> {
     let node = |id: u32, name: &str, stats: &[&str]| {
         json!({
+            "mastery_effect_ids": [],
             "id": id, "name": name, "kind": "normal", "ascendancy_name": null,
             "class_start_index": null, "group_id": null, "orbit": null, "orbit_index": null,
             "out_edges": [], "in_edges": [], "stats": stats, "grant_passive_points": 0
         })
     };
     let bundle = json!({
+        "mastery_effects": {},
         "game": "poe2", "tree_version": "0_5", "upstream_commit": "test",
         "classes": [{
             "id": 7, "name": "Sorceress", "base_str": 7, "base_dex": 7, "base_int": 15,
@@ -63,6 +65,7 @@ fn tree() -> Result<PassiveTreeData, String> {
 /// Notable that becomes another node for a Sorceress or a Druid (`PassiveSpec.lua:1518`).
 fn switchable_node() -> serde_json::Value {
     json!({
+        "mastery_effect_ids": [],
         "id": 13, "name": "Deadly Swarm", "kind": "notable", "ascendancy_name": null,
         "class_start_index": null, "group_id": null, "orbit": null, "orbit_index": null,
         "out_edges": [], "in_edges": [], "stats": ["+10 to maximum Life"],
@@ -77,9 +80,10 @@ fn switchable_node() -> serde_json::Value {
 
 /// Game data with one body armour base and no gems.
 fn data() -> Result<GameDataBundle, String> {
-    let bundle = json!({
+    let bundle = pob_fixtures::complete_game_data(json!({
         "game": "poe2", "upstream_commit": "test",
         "bases": [{
+            "implicit_mod_types": [],
             "name": "Test Robe", "item_type": "Body Armour", "tags": [], "req_level": 1,
             "req_str": 0, "req_dex": 0, "req_int": 0, "hidden": false,
             "armour": {
@@ -89,7 +93,7 @@ fn data() -> Result<GameDataBundle, String> {
             }
         }],
         "gems": [], "skills": []
-    });
+    }));
     serde_json::from_value(bundle).map_err(|e| e.to_string())
 }
 
@@ -126,7 +130,15 @@ const NO_QUESTS: &str = r#"
 <Input name="questInterlude 3Kriar VillageLythara" boolean="false"/>"#;
 
 fn run(doc: &BuildDocument) -> Result<CalcOutput, String> {
-    Ok(calculate_build(doc, &tree()?, &data()?).output)
+    Ok(calculate_build(doc, &tree()?, &data()?, &constants()?).output)
+}
+
+/// Constants with a flat monster accuracy table.
+fn constants() -> Result<Poe2Constants, String> {
+    pob_fixtures::poe2_constants_with(json!({
+        "monster_tables": {"monsterAccuracyTable": [8000.0]}
+    }))
+    .map_err(|e| e.to_string())
 }
 
 fn num(out: &CalcOutput, name: &str) -> f64 {
@@ -195,7 +207,7 @@ fn tree_evasion_total_ignores_conditions_set_by_the_config() -> Result<(), Strin
     // Upstream sets the config conditions as `Config` flags, which a `Tree` source query skips.
     let config =
         format!("{NO_QUESTS}<Input name=\"conditionDodgeRolledRecently\" boolean=\"true\"/>");
-    let out = run_with_constants(&build(1, "1,14", "", "", &config)?)?;
+    let out = run(&build(1, "1,14", "", "", &config)?)?;
     assert_eq!(num(&out, "Spec:EvasionInc"), 25.0);
     Ok(())
 }
@@ -351,25 +363,9 @@ fn increase_from_equipped_body_armour_uses_the_slot() -> Result<(), String> {
     Ok(())
 }
 
-/// Constants with one monster accuracy table of equal values.
-fn constants() -> Result<GameConstantsBundle, String> {
-    let bundle = json!({
-        "game": "poe2", "upstream_commit": "test",
-        "character_constants": {}, "game_constants": {"DefaultMaxEvadeChancePercent": 95},
-        "monster_constants": {},
-        "monster_tables": {"monsterAccuracyTable": vec![8000.0; 100]},
-        "skill_stat_map": {}
-    });
-    serde_json::from_value(bundle).map_err(|e| e.to_string())
-}
-
-fn run_with_constants(doc: &BuildDocument) -> Result<CalcOutput, String> {
-    Ok(calculate_build_with_constants(doc, &tree()?, &data()?, &constants()?).output)
-}
-
 #[test]
 fn maximum_hit_and_effective_hit_pool_without_armour() -> Result<(), String> {
-    let out = run_with_constants(&build(1, "1", "", "", NO_QUESTS)?)?;
+    let out = run(&build(1, "1", "", "", NO_QUESTS)?)?;
     let life = num(&out, "Life");
     assert_eq!(num(&out, "PhysicalDamageReduction"), 0.0);
     assert_eq!(num(&out, "PhysicalMaximumHitTaken"), life);
@@ -394,7 +390,7 @@ Implicit: 0
 +500 to Armour
 </Item>"#;
     let slots = r#"<Slot name="Ring 1" itemId="2"/>"#;
-    let out = run_with_constants(&with_robe("1", ring, slots)?)?;
+    let out = run(&with_robe("1", ring, slots)?)?;
     assert_eq!(num(&out, "Armour"), 500.0);
     // 500 / (500 + 10 * 965 * 1.015) = 4.86%
     assert_eq!(num(&out, "PhysicalDamageReduction"), 5.0);
@@ -429,7 +425,7 @@ fn ehp_guards_chaos_immunity_without_nan_or_inf() -> Result<(), String> {
     let config = format!(
         "{NO_QUESTS}<Input name=\"customMods\" string=\"Maximum Life becomes 1, Immune to Chaos Damage\"/>"
     );
-    let out = run_with_constants(&build(1, "1", "", "", &config)?)?;
+    let out = run(&build(1, "1", "", "", &config)?)?;
     assert_eq!(out.flag("ChaosInoculation"), Some(true));
     assert_eq!(out.number("ChaosMaximumHitTaken"), None);
     assert!(num(&out, "TotalEHP").is_finite());

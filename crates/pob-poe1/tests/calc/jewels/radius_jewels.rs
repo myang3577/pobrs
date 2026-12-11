@@ -3,7 +3,7 @@
 use pob_core::build_xml::BuildDocument;
 use pob_data_gen::game_data::GameDataBundle;
 use pob_data_gen::tree::PassiveTreeData;
-use pob_poe1::calc::{Poe1CalcOutput, calculate_build_with_constants};
+use pob_poe1::calc::{Poe1CalcOutput, calculate_build};
 use serde_json::{Value, json};
 use std::fmt::Write;
 
@@ -57,6 +57,7 @@ pub(super) const ASCENDANCY_NODE: u32 = 22;
 pub(super) fn tree() -> Result<PassiveTreeData, serde_json::Error> {
     let node = |&(id, kind, _, stats): &NodeDef| -> Value {
         json!({
+            "mastery_effect_ids": [],
             "id": id,
             "name": if id == NGAMAHU { "Ngamahu, Flame's Advance".to_owned() } else { format!("Node {id}") },
             "kind": kind,
@@ -67,6 +68,7 @@ pub(super) fn tree() -> Result<PassiveTreeData, serde_json::Error> {
     };
     let group = |&(id, _, (x, y), _): &NodeDef| json!({"id": id, "x": x, "y": y, "orbits": [0], "nodes": [id]});
     serde_json::from_value(json!({
+        "mastery_effects": {},
         "game": "poe1", "tree_version": "3_30", "upstream_commit": "test",
         "classes": [{"id": 1, "name": "Marauder", "base_str": 32, "base_dex": 14, "base_int": 14,
                      "start_node": 1, "ascendancies": []}],
@@ -89,8 +91,6 @@ pub(super) struct Scenario<'a> {
     pub(super) config: &'a [&'a str],
     /// Adds the attack skill group.
     pub(super) skill: bool,
-    /// Game constants for the calculation.
-    pub(super) constants: Option<&'a pob_data_gen::constants::GameConstantsBundle>,
 }
 
 fn slot_name(socket: u32) -> &'static str {
@@ -113,7 +113,6 @@ impl Default for Scenario<'_> {
             spec_xml: "",
             config: &[],
             skill: false,
-            constants: None,
         }
     }
 }
@@ -129,11 +128,11 @@ impl Scenario<'_> {
         &self,
         data: &GameDataBundle,
     ) -> Result<Poe1CalcOutput, Box<dyn std::error::Error>> {
-        Ok(calculate_build_with_constants(
+        Ok(calculate_build(
             &self.doc()?,
             &tree()?,
             data,
-            self.constants,
+            &crate::constants()?,
         )?)
     }
 

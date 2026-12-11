@@ -6,7 +6,7 @@ use pob_data_gen::game_data::SkillDef;
 use super::sources::{Source, SourceKind, SourceRule};
 use super::{PreparedSkill, SkillInstance, SkillKey, TriggerContext, TriggerEffect};
 use crate::calc::offence::mechanics::skill_cooldown;
-use crate::calc::offence::{SERVER_TICK_RATE, skill_stats};
+use crate::calc::offence::skill_stats;
 use crate::calc::output::CalcOutput;
 use crate::calc::skill;
 
@@ -262,7 +262,7 @@ impl TriggerContext<'_> {
         source: &Source<'_>,
         source_rate: f64,
     ) -> (f64, Option<f64>) {
-        let tick_rate = self.env.misc("ServerTickRate", SERVER_TICK_RATE);
+        let tick_rate = self.env.misc.server_tick_rate;
         let cooldown = skill_cooldown(
             &prepared.db,
             &prepared.cfg,

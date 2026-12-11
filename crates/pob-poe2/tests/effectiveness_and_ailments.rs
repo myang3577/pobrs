@@ -11,13 +11,9 @@ fn stat_entry(name: &str, mod_type: &str, key: Option<&str>, flags: u64) -> Valu
     })
 }
 
-fn test_constants() -> Result<pob_data_gen::constants::GameConstantsBundle, String> {
+fn test_constants() -> Result<pob_data_gen::constants::Poe2Constants, String> {
     let bundle = json!({
-        "game": "poe2",
-        "upstream_commit": "test",
-        "character_constants": { "base_critical_strike_damage_bonus": 100.0 },
-        "monster_constants": {},
-        "game_constants": { "SkillDamageBaseEffectiveness": 1.0, "IgniteChanceMultiplier": 20.0 },
+        "game_constants": { "SkillDamageBaseEffectiveness": 1.0 },
         "monster_tables": { "monsterAilmentThresholdTable": [100.0, 100.0] },
         "skill_stat_map": {
             "spell_minimum_base_fire_damage": stat_entry("SkillData", "LIST", Some("FireMin"), 0),
@@ -29,7 +25,7 @@ fn test_constants() -> Result<pob_data_gen::constants::GameConstantsBundle, Stri
             "test_area_damage": stat_entry("Damage", "MORE", None, 512)
         }
     });
-    serde_json::from_value(bundle).map_err(|e| e.to_string())
+    pob_fixtures::poe2_constants_with(bundle).map_err(|e| e.to_string())
 }
 
 fn run_case(
@@ -41,7 +37,9 @@ fn run_case(
     config_block: &str,
 ) -> Result<pob_poe2::calc::CalcOutput, String> {
     let tree: pob_data_gen::tree::PassiveTreeData = serde_json::from_value(json!({
+        "mastery_effects": {},
         "nodes": [{
+            "mastery_effect_ids": [],
             "id": 1, "name": "Start", "kind": "normal", "stats": [],
             "in_edges": [], "out_edges": [], "grant_passive_points": 0,
             "orbit_index": null, "orbit": null, "group_id": null,
@@ -55,10 +53,11 @@ fn run_case(
         "upstream_commit": "test", "tree_version": "0_5", "game": "poe2"
     }))
     .map_err(|e| e.to_string())?;
-    let data: pob_data_gen::game_data::GameDataBundle = serde_json::from_value(json!({
-        "game": "poe2", "upstream_commit": "test", "gems": [], "bases": bases, "skills": skills
-    }))
-    .map_err(|e| e.to_string())?;
+    let data: pob_data_gen::game_data::GameDataBundle =
+        serde_json::from_value(pob_fixtures::complete_game_data(json!({
+            "game": "poe2", "upstream_commit": "test", "gems": [], "bases": bases, "skills": skills
+        })))
+        .map_err(|e| e.to_string())?;
     let xml = format!(
         r#"<PathOfBuilding2>
   <Build level="{level}" className="Sorceress" mainSocketGroup="1"/>
@@ -69,10 +68,7 @@ fn run_case(
 </PathOfBuilding2>"#
     );
     let doc = pob_core::build_xml::BuildDocument::parse(&xml).map_err(|e| e.to_string())?;
-    Ok(
-        pob_poe2::calc::calculate_build_with_constants(&doc, &tree, &data, &test_constants()?)
-            .output,
-    )
+    Ok(pob_poe2::calc::calculate_build(&doc, &tree, &data, &test_constants()?).output)
 }
 
 fn make_skill(
@@ -83,11 +79,12 @@ fn make_skill(
     stat_sets: &Value,
 ) -> Value {
     json!({
+        "quality_stats": [], "alt_quality_stats": [],
         "id": id, "name": id, "is_support": false, "cast_time": cast_time,
         "base_effectiveness": null, "incremental_effectiveness": null, "damage_effectiveness": null,
         "skill_types": skill_types, "require_skill_types": [],
         "add_skill_types": [], "exclude_skill_types": [],
-        "levels": [{ "level": 1, "level_requirement": level_req, "cost": {}, "reservation": {} }],
+        "levels": [{ "stat_interpolation": [], "level": 1, "level_requirement": level_req, "cost": {}, "reservation": {} }],
         "stat_sets": stat_sets
     })
 }
@@ -100,6 +97,7 @@ fn damage_incremental_effectiveness_scales_effectiveness_exponentially() -> Resu
         &["Spell", "Damage", "Fire"],
         11,
         &json!([{
+            "stat_map": {},
             "label": null,
             "base_effectiveness": 1.0,
             "incremental_effectiveness": 0.1,
@@ -132,6 +130,7 @@ fn gem_stat_set_index_and_base_flags_select_stat_set_and_flags() -> Result<(), S
         1,
         &json!([
             {
+                "stat_map": {},
                 "label": "First", "base_flags": ["spell", "hit"], "stat_keys": [],
                 "constant_stats": [
                     { "key": "spell_minimum_base_fire_damage", "value": 50.0 },
@@ -140,6 +139,7 @@ fn gem_stat_set_index_and_base_flags_select_stat_set_and_flags() -> Result<(), S
                 "levels": [{ "level": 1, "actor_level": 1.0, "stat_interpolation": [], "values": [] }]
             },
             {
+                "stat_map": {},
                 "label": "Second", "base_flags": ["spell", "area", "hit"], "stat_keys": [],
                 "constant_stats": [
                     { "key": "spell_minimum_base_fire_damage", "value": 100.0 },
@@ -174,6 +174,7 @@ fn gem_stat_set_index_and_base_flags_select_stat_set_and_flags() -> Result<(), S
 fn attack_hit_chance_and_crit_multiplier_use_enemy_evasion_and_local_accuracy() -> Result<(), String>
 {
     let bases = json!([{
+        "implicit_mod_types": [],
         "name": "Test Sword", "item_type": "One Hand Sword", "tags": [],
         "req_level": 1, "req_str": 0, "req_dex": 0, "req_int": 0, "hidden": false,
         "weapon": {
@@ -189,6 +190,7 @@ fn attack_hit_chance_and_crit_multiplier_use_enemy_evasion_and_local_accuracy() 
         &["Attack", "Melee"],
         1,
         &json!([{
+            "stat_map": {},
             "label": null, "base_flags": ["attack", "melee", "hit"],
             "stat_keys": [], "constant_stats": [],
             "levels": [{ "level": 1, "actor_level": 1.0, "stat_interpolation": [], "values": [] }]
@@ -230,6 +232,7 @@ fn ailments_ignite_bleed_poison_combined_and_full_dps() -> Result<(), String> {
         &["Spell", "Damage", "Fire"],
         1,
         &json!([{
+            "stat_map": {},
             "label": null, "base_flags": ["spell", "hit"], "stat_keys": [],
             "constant_stats": [
                 { "key": "spell_minimum_base_fire_damage", "value": 100.0 },
@@ -272,6 +275,7 @@ fn ailments_ignite_bleed_poison_combined_and_full_dps() -> Result<(), String> {
 #[test]
 fn parity_enemy_crit_excess_hit_bifurcate_and_default_bow() -> Result<(), String> {
     let bases = json!([{
+        "implicit_mod_types": [],
         "name": "Test Bow", "item_type": "Bow", "tags": [],
         "req_level": 1, "req_str": 0, "req_dex": 0, "req_int": 0, "hidden": false,
         "weapon": {
@@ -282,15 +286,17 @@ fn parity_enemy_crit_excess_hit_bifurcate_and_default_bow() -> Result<(), String
         }
     }]);
     let skills = json!([{
+        "quality_stats": [], "alt_quality_stats": [],
         "id": "MeleeBowPlayer", "name": "Bow Shot", "is_support": false, "cast_time": null,
         "base_effectiveness": null, "incremental_effectiveness": null, "damage_effectiveness": null,
         "skill_types": ["Attack", "Projectile", "Bow"], "require_skill_types": [],
         "add_skill_types": [], "exclude_skill_types": [],
         "levels": [
-            { "level": 1, "level_requirement": 0, "cost": {}, "reservation": {}, "base_multiplier": null },
-            { "level": 10, "level_requirement": 36, "cost": {}, "reservation": {}, "base_multiplier": 2.0 }
+            { "stat_interpolation": [], "level": 1, "level_requirement": 0, "cost": {}, "reservation": {}, "base_multiplier": null },
+            { "stat_interpolation": [], "level": 10, "level_requirement": 36, "cost": {}, "reservation": {}, "base_multiplier": 2.0 }
         ],
         "stat_sets": [{
+            "stat_map": {},
             "label": null, "base_flags": ["attack", "projectile"], "stat_keys": [], "constant_stats": [],
             "levels": [{ "level": 1, "actor_level": 1.0, "stat_interpolation": [], "values": [] }]
         }]

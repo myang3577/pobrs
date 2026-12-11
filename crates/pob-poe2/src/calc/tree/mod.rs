@@ -345,8 +345,8 @@ mod tests {
     use crate::calc::skill::minions::list_entry_mod;
 
     #[test]
-    fn passive_effect_scales_the_modifiers_of_minions() {
-        let mut env = Env::default();
+    fn passive_effect_scales_the_modifiers_of_minions() -> Result<(), serde_json::Error> {
+        let mut env = Env::new(&pob_fixtures::poe2_constants()?);
         let line = "Minions have 25% increased maximum Life";
         let result = parse_mod_with_source(line, "Tree:30523");
         add_scaled(&mut env, &result, line, 1.2);
@@ -360,5 +360,6 @@ mod tests {
             .map(|modifier| (modifier.name, modifier.value))
             .collect();
         assert_eq!(values, [("Life".to_owned(), ModValue::Number(30.0))]);
+        Ok(())
     }
 }

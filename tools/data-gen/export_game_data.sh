@@ -2,7 +2,7 @@
 # Export a normalized GameDataBundle JSON file (base items, gems, skills) from a pinned PoB repo
 # via Docker. The unique item table is merged in from Data/Uniques. For poe2, the rune and soul
 # core table is merged in from Data/ModRunes.lua. For poe1, the Legion and Abyss timeless jewel
-# lookup tables are copied to <out_dir>/timeless.
+# lookup tables are written to <out_dir>/timeless.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -64,13 +64,15 @@ docker run --rm \
 
 # Timeless jewel lookup tables stay outside the JSON bundle. The loader reads them from the
 # `timeless` directory next to the bundle. Only PoE 1 has lookup tables: the Legion jewel types
-# (Glorious Vanity to Heroic Tragedy) and the Abyss jewel types (Tecrod to Zorath).
+# (Glorious Vanity to Heroic Tragedy) and the Abyss jewel types (Tecrod to Zorath). Upstream
+# splits the larger tables into the pieces <name>.zip.part0 to <name>.zip.part9.
 if [[ "$GAME" == "poe1" ]]; then
   TIMELESS_OUT="$OUT_DIR/timeless"
   mkdir -p "$TIMELESS_OUT"
+  rm -f "$TIMELESS_OUT"/*.zip*
   for name in GloriousVanity LethalPride BrutalRestraint MilitantFaith ElegantHubris HeroicTragedy \
     AbyssTecrod AbyssUlaman AbyssKurgal AbyssAmanamu AbyssZorath; do
-    cp "$POB_REPO"/src/Data/TimelessJewelData/"$name".zip* "$TIMELESS_OUT"/
+    cat "$POB_REPO"/src/Data/TimelessJewelData/"$name".zip* >"$TIMELESS_OUT/$name.zip"
   done
 fi
 

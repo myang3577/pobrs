@@ -6,9 +6,6 @@ use super::{TYPE_NAMES, cfg, modifier, number};
 use crate::calc::output::CalcOutput;
 use crate::calc::setup::Env;
 
-/// Energy shield recharge per second, as a fraction of the maximum
-/// (`data.misc.EnergyShieldRechargeBase`).
-pub(in crate::calc) const ES_RECHARGE_BASE: f64 = 0.125;
 /// Resources with a regeneration block, in upstream order.
 const RESOURCES: [&str; 5] = ["Mana", "Life", "EnergyShield", "Rage", "Ward"];
 /// Resources that can have recoup, in upstream order.
@@ -51,7 +48,7 @@ fn recovery_cap(env: &Env, out: &mut CalcOutput) {
             (false, false) => energy_shield,
         };
         if low {
-            cap = cap.min(energy_shield * env.misc("LowPoolThreshold", 0.35));
+            cap = cap.min(energy_shield * env.misc.low_pool_threshold);
         }
         cap
     } else {
@@ -172,8 +169,8 @@ fn recharge(env: &Env, out: &mut CalcOutput) {
         out.set("EnergyShieldRecharge", 0.0);
         return;
     }
-    let per_second = env.misc("EnergyShieldRechargeBase", ES_RECHARGE_BASE)
-        * modifier(env, &["EnergyShieldRecharge"]);
+    let per_second =
+        env.misc.energy_shield_recharge_base * modifier(env, &["EnergyShieldRecharge"]);
     if to_life {
         let rate = number(out, "LifeRecoveryRateMod");
         out.set(
@@ -193,7 +190,7 @@ fn recharge(env: &Env, out: &mut CalcOutput) {
         .sum(ModType::Base, &["EnergyShieldRechargeFaster"], &c);
     let base = match env.db.override_val(&["EnergyShieldRechargeBase"], &c) {
         Some(ModValue::Number(n)) => n,
-        _ => env.misc("EnergyShieldRechargeDelay", 4.0) + faster_base,
+        _ => env.misc.energy_shield_recharge_delay + faster_base,
     };
     let faster_inc = env
         .db

@@ -10,7 +10,7 @@ use super::charms_and_runes::{energy_shield_armour, plain_base, rune_data};
 fn rune(name: &str, slot: &str, kind: &str, unique: bool, jewellery: bool) -> Value {
     json!({
         "name": name,
-        "slots": [{ "slot": slot, "kind": kind, "lines": [],
+        "slots": [{ "bonded": [], "slot": slot, "kind": kind, "lines": [],
                     "can_socket_in_unique_items": unique, "can_socket_in_jewellery": jewellery }]
     })
 }

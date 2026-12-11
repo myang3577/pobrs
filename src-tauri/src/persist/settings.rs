@@ -34,13 +34,13 @@ impl Settings {
     }
 }
 
-/// A remembered data directory that did not load at startup.
+/// A data directory that did not load at startup.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub(crate) struct RestoreError {
     /// Game of the data directory.
     pub(crate) game: Game,
-    /// The remembered data directory.
-    pub(crate) dir: String,
+    /// The remembered or bundled data directory. `None` when the app cannot find the bundled one.
+    pub(crate) dir: Option<String>,
     /// Why the directory did not load.
     pub(crate) message: String,
 }
@@ -148,7 +148,7 @@ pub(crate) struct DesktopStatus {
     pub(crate) poe1_data_dir: Option<String>,
     /// Remembered data directory of `PoE` 2.
     pub(crate) poe2_data_dir: Option<String>,
-    /// Remembered data directories that did not load at startup.
+    /// Data directories that did not load at startup.
     pub(crate) restore_errors: Vec<RestoreError>,
 }
 
@@ -206,39 +206,28 @@ impl DesktopState {
         Ok(self.desktop_status(status))
     }
 
-    fn restore_bundled_game(&self, game: Game, candidates: &[PathBuf]) {
-        let filename = format!("game-data-{game}.json");
-        for candidate in candidates {
-            if candidate.join(&filename).is_file()
-                && self.load_bundle_into_session(game, candidate).is_ok()
-            {
-                return;
-            }
-        }
-    }
-
-    /// Loads the data directories that earlier launches remembered, falling back to
-    /// `bundled_data_dirs` in priority order for any game without a saved user override.
+    /// Loads the data directory that an earlier launch remembered for each game, else
+    /// `bundled_data_dir`, which is an error when the app cannot find it. A directory that does
+    /// not load is recorded in `restore_errors`.
     ///
-    /// Remembered directories that moved or went bad are skipped and recorded in `restore_errors`.
-    /// Bundled fallback loads try each candidate directory per game until one loads cleanly; they
-    /// do not overwrite `settings.json` and do not record restore errors when candidates are
-    /// absent, empty, or lack data for a game.
-    pub(crate) fn restore_data_dirs(&self, bundled_data_dirs: &[PathBuf]) {
+    /// A load of the bundled data does not change `settings.json`.
+    pub(crate) fn restore_data_dirs(&self, bundled_data_dir: &Result<PathBuf, String>) {
         let settings = self.settings.snapshot();
         for game in [Game::Poe1, Game::Poe2] {
-            if let Some(dir) = settings.data_dir(game) {
-                if let Err(message) = self.load_game_data(game, Path::new(dir)) {
-                    let error = RestoreError {
-                        game,
-                        dir: dir.to_owned(),
-                        message,
-                    };
-                    self.settings.set_restore_error(game, Some(error));
-                }
-                continue;
+            let dir = settings
+                .data_dir(game)
+                .map_or_else(|| bundled_data_dir.as_deref(), |dir| Ok(Path::new(dir)));
+            let loaded = dir
+                .map_err(Clone::clone)
+                .and_then(|dir| self.load_bundle_into_session(game, dir));
+            if let Err(message) = loaded {
+                let error = RestoreError {
+                    game,
+                    dir: dir.ok().map(|dir| dir.display().to_string()),
+                    message,
+                };
+                self.settings.set_restore_error(game, Some(error));
             }
-            self.restore_bundled_game(game, bundled_data_dirs);
         }
     }
 }

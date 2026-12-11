@@ -6,8 +6,7 @@ use serde_json::json;
 use crate::{Gear, Node, Spec, TestResult, base_json, data};
 
 use crate::calc::fixtures::{
-    START_NODE, SkillSpec, add_skill, enable_determination_stat_map, eval, eval_bundle, group,
-    set_skill_data, with_skills,
+    START_NODE, SkillSpec, add_skill, eval, eval_bundle, group, set_skill_data, with_skills,
 };
 
 const DETERMINATION: &str = "<Skill enabled=\"true\" slot=\"\"><Gem nameSpec=\"Determination\" \
@@ -15,8 +14,7 @@ const DETERMINATION: &str = "<Skill enabled=\"true\" slot=\"\"><Gem nameSpec=\"D
 
 #[test]
 fn self_applied_aura_counts_as_a_buff_on_you() -> TestResult {
-    let mut bundle = data()?;
-    enable_determination_stat_map(&mut bundle)?;
+    let bundle = data()?;
     let node = Node(
         2,
         "PerBuff",
@@ -30,7 +28,7 @@ fn self_applied_aura_counts_as_a_buff_on_you() -> TestResult {
             ..Spec::default()
         };
         let nodes = [START_NODE, Node(node.0, node.1, node.2, node.3)];
-        Ok(eval_bundle(&spec, &nodes, &bundle, true)?.stat("LifeRegen"))
+        Ok(eval_bundle(&spec, &nodes, &bundle)?.stat("LifeRegen"))
     };
     let plain = regen("")?;
     assert!((regen(DETERMINATION)? - (plain + 16.0)).abs() < 1e-6);
@@ -89,7 +87,7 @@ fn vaal_skill_without_global_effect_stays_active_when_global_is_off() -> TestRes
             groups: &groups,
             ..Spec::default()
         };
-        Ok(eval_bundle(&spec, &[START_NODE], &bundle, true)?.stat("TotalDPS"))
+        Ok(eval_bundle(&spec, &[START_NODE], &bundle)?.stat("TotalDPS"))
     };
     let enabled = dps(r#"enableGlobal1="true""#)?;
     assert!(enabled > 0.0);
@@ -100,7 +98,6 @@ fn vaal_skill_without_global_effect_stays_active_when_global_is_off() -> TestRes
 #[test]
 fn aura_conditioned_flask_recovery_applies_after_auras() -> TestResult {
     let mut bundle = data()?;
-    enable_determination_stat_map(&mut bundle)?;
     let mut flask = base_json(
         "Test Life Flask",
         "Flask",
@@ -131,7 +128,7 @@ fn aura_conditioned_flask_recovery_applies_after_auras() -> TestResult {
         gear: &gear,
         ..Spec::default()
     };
-    let without_aura = eval_bundle(&base_spec, &nodes, &bundle, true)?.stat("LifeRegenRecovery");
+    let without_aura = eval_bundle(&base_spec, &nodes, &bundle)?.stat("LifeRegenRecovery");
     let with_aura = eval_bundle(
         &Spec {
             groups: DETERMINATION,
@@ -139,7 +136,6 @@ fn aura_conditioned_flask_recovery_applies_after_auras() -> TestResult {
         },
         &nodes,
         &bundle,
-        true,
     )?
     .stat("LifeRegenRecovery");
     assert!(

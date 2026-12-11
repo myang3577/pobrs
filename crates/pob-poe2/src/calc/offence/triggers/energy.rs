@@ -11,7 +11,6 @@ use pob_data_gen::game_data::SkillDef;
 use super::freeze::{FreezePenalty, freeze_rate};
 use super::sources::{Source, SourceKind, SourceRule, is_disabled};
 use super::{PreparedSkill, SkillInstance, SkillKey, TriggerContext, TriggerEffect};
-use crate::calc::offence::SERVER_TICK_RATE;
 use crate::calc::offence::mechanics::skill_cooldown;
 use crate::calc::skill::{self, MainSkill};
 
@@ -172,7 +171,7 @@ fn cooldown_cap(
     skill: &PreparedSkill<'_>,
     def: &SkillDef,
 ) -> Option<f64> {
-    let tick_rate = ctx.env.misc("ServerTickRate", SERVER_TICK_RATE);
+    let tick_rate = ctx.env.misc.server_tick_rate;
     skill_cooldown(
         &skill.db,
         &skill.cfg,
@@ -397,10 +396,10 @@ impl<'a> TriggerContext<'a> {
         let freezes = if buildup > 0.0 {
             let duration_mod = source.out.number("FreezeDurationMod").unwrap_or(1.0);
             let penalty = FreezePenalty {
-                threshold: env.game_const("FreezeThresholdModifier", 500.0) / 100.0,
-                duration: env.game_const("FreezeModifierDuration", 14.0),
+                threshold: env.game_constants.freeze_threshold_modifier / 100.0,
+                duration: env.game_constants.freeze_modifier_duration,
             };
-            let frozen_time = env.game_const("FreezeDuration", 4.0) * duration_mod;
+            let frozen_time = env.game_constants.freeze_duration * duration_mod;
             freeze_rate(hit_rate, buildup, frozen_time, penalty)
         } else {
             0.0

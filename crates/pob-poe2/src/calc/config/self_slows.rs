@@ -21,7 +21,7 @@ fn chill_effect_on_self(db: &ModDB<'_>) -> f64 {
 /// Adds the chill slow of the player and the freeze slows of the player and the enemy. The chill
 /// slow of the enemy comes from the chill debuff instead.
 pub(super) fn apply_self_slows(env: &mut Env) {
-    let chill_max = env.game_const("ChillMaxEffect", 50.0);
+    let chill_max = env.game_constants.chill_max_effect;
     add_chill_slow(&mut env.db, chill_max);
     add_freeze_slow(&mut env.db);
     add_freeze_slow(&mut env.enemy_db);

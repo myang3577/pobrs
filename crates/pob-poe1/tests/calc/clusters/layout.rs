@@ -1,7 +1,7 @@
 use pob_core::Game;
 use pob_core::build_xml::BuildDocument;
 use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeGroup};
-use pob_poe1::calc::{ClusterSubgraphs, calculate_build_with_constants, cluster_subgraphs};
+use pob_poe1::calc::{ClusterSubgraphs, calculate_build, cluster_subgraphs};
 
 use super::cluster_bundle;
 use crate::calc::fixtures::START_NODE;
@@ -380,7 +380,7 @@ fn oversized_cluster_has_no_layout_or_allocated_passive_stats() -> TestResult {
     let mut doc = cluster_build(&[OUTER, MEDIUM_SOCKET, LARGE_ENTRANCE])?;
     let bundle = cluster_bundle()?;
     let constants = constants()?;
-    let baseline = calculate_build_with_constants(&doc, &tree, &bundle, Some(&constants))?;
+    let baseline = calculate_build(&doc, &tree, &bundle, &constants)?;
     let baseline_graph = cluster_subgraphs(&doc, &tree);
     doc.items[1].text = item(
         "Large Cluster Jewel",
@@ -389,7 +389,7 @@ fn oversized_cluster_has_no_layout_or_allocated_passive_stats() -> TestResult {
             "Added Small Passive Skills grant: +100 to Strength",
         ],
     );
-    let malformed = calculate_build_with_constants(&doc, &tree, &bundle, Some(&constants))?;
+    let malformed = calculate_build(&doc, &tree, &bundle, &constants)?;
     assert_eq!(malformed.stat("Str"), baseline.stat("Str"));
     let graph = cluster_subgraphs(&doc, &tree);
     assert_eq!(graph.nodes.len(), 8);

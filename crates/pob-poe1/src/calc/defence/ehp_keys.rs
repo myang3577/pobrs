@@ -11,12 +11,6 @@ fn base_sum(env: &Env<'_>, names: &[&str]) -> f64 {
     env.db.sum(ModType::Base, names, &cfg())
 }
 
-fn misc_const(env: &Env<'_>, name: &str, default: f64) -> f64 {
-    env.constants
-        .and_then(|c| c.misc_const(name))
-        .unwrap_or(default)
-}
-
 /// Enemy overwhelm of `kind` before `SelfIgnore<Type>DamageReduction` applies.
 pub(super) fn enemy_overwhelm(env: &Env<'_>, cfg: &EvalConfig, kind: &str) -> f64 {
     if kind == "Physical" {
@@ -307,8 +301,8 @@ fn stun_threshold(env: &Env<'_>, out: &Poe1CalcOutput) -> f64 {
 
 fn stun_durations(env: &Env<'_>, out: &mut Poe1CalcOutput) {
     let inc = |names: &[&str]| 1.0 + env.db.sum(ModType::Inc, names, &cfg()) / 100.0;
-    let base = misc_const(env, "StunBaseDuration", 0.35);
-    let tick = misc_const(env, "ServerTickRate", 30.303_030_303_030_3);
+    let base = env.constants.misc.stun_base_duration;
+    let tick = env.constants.misc.server_tick_rate;
     let duration = inc(&["StunDuration"]);
     // A recovery of -100% or less never ends the stun, which is infinite and so not set.
     let rounded = |divisor: f64| {
@@ -350,7 +344,8 @@ pub(super) fn record_stun(env: &Env<'_>, out: &mut Poe1CalcOutput) {
         "InterruptStunAvoidChance",
         base_sum(env, &["AvoidInterruptStun"]).min(100.0),
     );
-    let not_melee = misc_const(env, "StunNotMeleeDamageMult", 0.75);
+    let misc = &env.constants.misc;
+    let not_melee = misc.stun_not_melee_damage_mult;
     let mut damage = out.stat("totalTakenHit") + out.stat("PhysicalTakenHit") * 0.25;
     match env.enemy.damage_type.as_str() {
         "Average" => damage *= not_melee,
@@ -361,10 +356,9 @@ pub(super) fn record_stun(env: &Env<'_>, out: &mut Poe1CalcOutput) {
     } else if threshold <= 0.0 {
         100.0
     } else {
-        (misc_const(env, "StunBaseMult", 200.0) * damage / threshold).min(100.0)
+        (misc.stun_base_mult * damage / threshold).min(100.0)
     };
-    let needed = misc_const(env, "MinStunChanceNeeded", 20.0);
-    let chance = if base_chance > needed {
+    let chance = if base_chance > misc.min_stun_chance_needed {
         base_chance
     } else {
         0.0

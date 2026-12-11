@@ -56,7 +56,7 @@ fn inherited_spell_block_uses_the_shield_and_attack_cap() -> Result<(), Box<dyn 
     let input = Poe2GameData {
         tree: &crate::tree()?,
         data: &serde_json::from_value(data)?,
-        constants: None,
+        constants: &crate::constants()?,
     };
     let attack = stat_breakdown(&doc, &input, "BlockChance")?.ok_or("missing attack block")?;
     let spell = stat_breakdown(&doc, &input, "SpellBlockChance")?.ok_or("missing spell block")?;

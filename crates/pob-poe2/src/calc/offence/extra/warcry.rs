@@ -3,7 +3,7 @@
 
 use pob_core::build_xml::BuildDocument;
 use pob_core::mod_db::{EvalConfig, KeywordFlags, Mod, ModDB, ModFlags, ModStore, ModType};
-use pob_data_gen::constants::GameConstantsBundle;
+use pob_data_gen::constants::Poe2Constants;
 use pob_data_gen::game_data::GameDataBundle;
 
 use super::super::mechanics::skill_cooldown;
@@ -112,12 +112,7 @@ pub(in crate::calc) struct Warcries {
 /// Finds the first enabled warcry of a name and calculates the part of it that does not depend on
 /// the exerted attack.
 fn find_warcry<T>(
-    (env, doc, data, constants): (
-        &Env,
-        &BuildDocument,
-        &GameDataBundle,
-        Option<&GameConstantsBundle>,
-    ),
+    (env, doc, data, constants): (&Env, &BuildDocument, &GameDataBundle, &Poe2Constants),
     name: &str,
     build: impl Fn(WarcryTiming, &dyn ModStore, &EvalConfig) -> T,
 ) -> Option<T> {
@@ -139,7 +134,7 @@ fn find_warcry<T>(
                 group.slot.clone(),
             );
             let level_def = skill::level_def(entry.skill, level);
-            let tick_rate = env.misc("ServerTickRate", super::super::SERVER_TICK_RATE);
+            let tick_rate = env.misc.server_tick_rate;
             let duration_names = ["Duration", "PrimaryDuration", "DamagingAilmentDuration"];
             let duration = (setup.data.get("duration").copied().unwrap_or(0.0)
                 + db.sum(ModType::Base, &["Duration", "PrimaryDuration"], &cfg))
@@ -167,7 +162,7 @@ pub(in crate::calc) fn warcries(
     env: &Env,
     doc: &BuildDocument,
     data: &GameDataBundle,
-    constants: Option<&GameConstantsBundle>,
+    constants: &Poe2Constants,
 ) -> Warcries {
     let inputs = (env, doc, data, constants);
     Warcries {

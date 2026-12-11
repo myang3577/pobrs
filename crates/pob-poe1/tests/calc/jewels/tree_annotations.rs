@@ -21,7 +21,7 @@ fn anointed_amulet_names_the_node_and_the_item() -> TestResult {
         gear: &gear,
         ..Spec::default()
     };
-    let annotations = passive_tree_annotations(&build_xml(&spec)?, &tree()?, &data()?);
+    let annotations = passive_tree_annotations(&build_xml(&spec)?, &tree()?, &data()?)?;
     let expected = AnointedNode {
         node_id: 15,
         name: "Node 15".to_owned(),
@@ -43,7 +43,7 @@ fn highlight(
         ..Scenario::default()
     }
     .doc()?;
-    let annotations = passive_tree_annotations(&doc, &tree()?, &data()?);
+    let annotations = passive_tree_annotations(&doc, &tree()?, &data()?)?;
     match annotations.jewel_radii.as_slice() {
         [one] => Ok(one.clone()),
         other => Err(format!("expected one jewel radius, got {other:?}").into()),
@@ -85,7 +85,7 @@ fn timeless_jewel_lists_replaced_and_added_stats() -> TestResult {
         ..Scenario::default()
     }
     .doc()?;
-    let annotations = passive_tree_annotations(&doc, &tree()?, &timeless_data(None)?);
+    let annotations = passive_tree_annotations(&doc, &tree()?, &timeless_data("annotations")?)?;
     let by_id = |id: u32| {
         annotations
             .timeless_nodes
@@ -141,7 +141,7 @@ fn jewel_anoints(
         tree_xml: r#"<Sockets><Socket nodeId="10" itemId="2"/><Socket nodeId="19" itemId="3"/></Sockets>"#,
         ..Spec::default()
     };
-    Ok(passive_tree_annotations(&build_xml(&spec)?, &tree()?, &data()?).anointed_nodes)
+    Ok(passive_tree_annotations(&build_xml(&spec)?, &tree()?, &data()?)?.anointed_nodes)
 }
 
 const FLESH_LINE: &str =
@@ -193,7 +193,7 @@ fn sockets_inside_cluster_jewels_have_no_highlight() -> TestResult {
         ..Scenario::default()
     }
     .doc()?;
-    let annotations = passive_tree_annotations(&doc, &tree()?, &data()?);
+    let annotations = passive_tree_annotations(&doc, &tree()?, &data()?)?;
     let sockets: Vec<u32> = annotations
         .jewel_radii
         .iter()
@@ -203,25 +203,30 @@ fn sockets_inside_cluster_jewels_have_no_highlight() -> TestResult {
     Ok(())
 }
 
-/// Annotations of a build with a timeless jewel scenario.
+/// Annotations of a build with a timeless jewel scenario. The lookup tables are in the temporary
+/// directory `name`.
 fn timeless_annotations(
+    name: &str,
     scenario: &Scenario<'_>,
 ) -> Result<PassiveTreeAnnotations, Box<dyn std::error::Error>> {
     Ok(passive_tree_annotations(
         &scenario.doc()?,
         &tree()?,
-        &timeless_data(None)?,
-    ))
+        &timeless_data(name)?,
+    )?)
 }
 
 #[test]
 fn tattooed_node_in_a_timeless_radius_gets_the_attribute_change() -> TestResult {
-    let annotations = timeless_annotations(&Scenario {
-        lines: LETHAL_PRIDE,
-        nodes: &[1, 10, 11],
-        spec_xml: r#"<Overrides><Override nodeId="11" dn="Tattoo">+30 to Strength</Override></Overrides>"#,
-        ..Scenario::default()
-    })?;
+    let annotations = timeless_annotations(
+        "tattoo",
+        &Scenario {
+            lines: LETHAL_PRIDE,
+            nodes: &[1, 10, 11],
+            spec_xml: r#"<Overrides><Override nodeId="11" dn="Tattoo">+30 to Strength</Override></Overrides>"#,
+            ..Scenario::default()
+        },
+    )?;
     let node = annotations
         .timeless_nodes
         .iter()
@@ -236,14 +241,17 @@ fn tattooed_node_in_a_timeless_radius_gets_the_attribute_change() -> TestResult 
 #[test]
 fn second_limited_timeless_jewel_is_skipped_unless_limits_are_ignored() -> TestResult {
     let sockets = |config: &[&str]| -> Result<Vec<u32>, Box<dyn std::error::Error>> {
-        let annotations = timeless_annotations(&Scenario {
-            lines: LETHAL_PRIDE,
-            header: "Limited to: 1",
-            copies: &[19],
-            nodes: &[1, 10, 11, 19],
-            config,
-            ..Scenario::default()
-        })?;
+        let annotations = timeless_annotations(
+            "limit",
+            &Scenario {
+                lines: LETHAL_PRIDE,
+                header: "Limited to: 1",
+                copies: &[19],
+                nodes: &[1, 10, 11, 19],
+                config,
+                ..Scenario::default()
+            },
+        )?;
         Ok(annotations
             .jewel_radii
             .iter()

@@ -13,6 +13,7 @@ type TestResult = Result<(), Box<dyn std::error::Error>>;
 
 fn node(id: u32, kind: &str, out: &[u32], stats: &[&str]) -> Value {
     json!({
+        "mastery_effect_ids": [],
         "id": id, "name": format!("Node {id}"), "kind": kind, "out_edges": out,
         "in_edges": [], "stats": stats, "grant_passive_points": 0
     })

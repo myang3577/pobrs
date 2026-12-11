@@ -11,26 +11,26 @@ use crate::{
 
 fn poe1_bases() -> Value {
     json!([
-        {"name": "Diamond Ring", "base_id": null, "item_type": "Ring", "sub_type": null,
+        {"implicit_mod_types": [], "name": "Diamond Ring", "base_id": null, "item_type": "Ring", "sub_type": null,
          "socket_limit": null, "tags": ["ring", "default"],
          "influence_tags": {"shaper": "ring_shaper", "elder": "ring_elder"},
          "implicit": "(20-30)% increased Global Critical Strike Chance",
          "req_level": 20, "req_str": 0, "req_dex": 0, "req_int": 0, "hidden": false,
          "weapon": null, "armour": null, "flask": null, "charm": null, "tincture": null},
-        {"name": "Amber Amulet", "base_id": null, "item_type": "Amulet", "sub_type": null,
+        {"implicit_mod_types": [], "name": "Amber Amulet", "base_id": null, "item_type": "Amulet", "sub_type": null,
          "socket_limit": null, "tags": ["amulet", "default"],
          "influence_tags": {"shaper": "amulet_shaper"},
          "implicit": "+(20-30) to Strength",
          "req_level": 5, "req_str": 0, "req_dex": 0, "req_int": 0, "hidden": false,
          "weapon": null, "armour": null, "flask": null, "charm": null, "tincture": null},
-        {"name": "Divine Life Flask", "base_id": null, "item_type": "Flask", "sub_type": "Life",
+        {"implicit_mod_types": [], "name": "Divine Life Flask", "base_id": null, "item_type": "Flask", "sub_type": "Life",
          "socket_limit": null, "tags": ["flask", "life_flask", "default"],
          "implicit": null, "req_level": 60, "req_str": 0, "req_dex": 0, "req_int": 0,
          "hidden": false, "weapon": null, "armour": null,
          "flask": {"life": 2400, "mana": 0, "duration": 3.5, "charges_used": 15,
                    "charges_max": 45, "buff": []},
          "charm": null, "tincture": null},
-        {"name": "Crimson Jewel", "base_id": null, "item_type": "Jewel", "sub_type": null,
+        {"implicit_mod_types": [], "name": "Crimson Jewel", "base_id": null, "item_type": "Jewel", "sub_type": null,
          "socket_limit": null, "tags": ["jewel", "strjewel", "default"],
          "implicit": null, "req_level": 0, "req_str": 0, "req_dex": 0, "req_int": 0,
          "hidden": false, "weapon": null, "armour": null, "flask": null, "charm": null,
@@ -251,7 +251,7 @@ fn apply_affix_promotes_normal_flask_to_magic_and_supports_poe2_charms() -> Test
         &mut poe2,
         Game::Poe2,
         json!([
-            {"name": "Ruby Charm", "base_id": null, "item_type": "Charm", "sub_type": null,
+            {"implicit_mod_types": [], "name": "Ruby Charm", "base_id": null, "item_type": "Charm", "sub_type": null,
              "socket_limit": null, "tags": ["default", "flask", "utility_flask"],
              "implicit": null, "req_level": 1, "req_str": 0, "req_dex": 0, "req_int": 0,
              "hidden": false, "weapon": null, "armour": null, "flask": null,
@@ -385,7 +385,7 @@ fn affix_pool_supports_elevated_maven_mods_and_poe1_flask_master_crafts() -> Tes
 #[test]
 fn analyze_existing_mods_matches_hybrid_only_when_all_lines_are_present() -> TestResult {
     let bases = json!([
-        {"name": "Saintly Chainmail", "base_id": null, "item_type": "Body Armour",
+        {"implicit_mod_types": [], "name": "Saintly Chainmail", "base_id": null, "item_type": "Body Armour",
          "sub_type": "Armour/Energy Shield", "socket_limit": 6,
          "tags": ["str_int_armour", "body_armour", "armour", "default"],
          "implicit": null, "req_level": 70, "req_str": 99, "req_dex": 0, "req_int": 115,
@@ -477,7 +477,7 @@ fn apply_affix_writes_poe2_timelost_radius_prefix() -> TestResult {
         &mut poe2,
         Game::Poe2,
         json!([
-            {"name": "Time-Lost Ruby", "base_id": null, "item_type": "Jewel", "sub_type": null,
+            {"implicit_mod_types": [], "name": "Time-Lost Ruby", "base_id": null, "item_type": "Jewel", "sub_type": null,
              "socket_limit": null, "tags": ["default", "jewel", "str_radius_jewel", "radius_jewel"],
              "implicit": null, "req_level": 1, "req_str": 0, "req_dex": 0, "req_int": 0,
              "hidden": false, "weapon": null, "armour": null, "flask": null, "charm": null,

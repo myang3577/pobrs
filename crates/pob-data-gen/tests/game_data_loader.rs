@@ -10,7 +10,7 @@ const FIXTURE: &str = r#"{
   "game": "poe1",
   "upstream_commit": "abc123",
   "bases": [
-    {"name": "Rusted Sword", "base_id": "Metadata/Items/Weapons/OneHandSword1",
+    {"implicit_mod_types": [], "name": "Rusted Sword", "base_id": "Metadata/Items/Weapons/OneHandSword1",
      "item_type": "One Handed Sword", "sub_type": null, "socket_limit": 3,
      "tags": ["default", "sword", "weapon"], "implicit": "40% increased Global Accuracy Rating",
      "req_level": 0, "req_str": 8, "req_dex": 8, "req_int": 0, "hidden": false,
@@ -19,7 +19,7 @@ const FIXTURE: &str = r#"{
                 "chaos_max": 0, "crit_chance_base": 5, "attack_rate_base": 1.55, "range": 11,
                 "reload_time_base": null},
      "armour": null, "flask": null, "charm": null, "tincture": null},
-    {"name": "Plate Vest", "base_id": null, "item_type": "Body Armour", "sub_type": "Armour",
+    {"implicit_mod_types": [], "name": "Plate Vest", "base_id": null, "item_type": "Body Armour", "sub_type": "Armour",
      "socket_limit": 6, "tags": ["armour"], "implicit": null,
      "req_level": 1, "req_str": 12, "req_dex": 0, "req_int": 0, "hidden": false,
      "weapon": null,
@@ -29,39 +29,41 @@ const FIXTURE: &str = r#"{
      "flask": null, "charm": null, "tincture": null}
   ],
   "gems": [
-    {"id": "Metadata/Items/Gems/SkillGemFireball", "name": "Fireball",
+    {"additional_granted_effect_ids": [], "id": "Metadata/Items/Gems/SkillGemFireball", "name": "Fireball",
      "granted_effect_id": "Fireball", "secondary_granted_effect_id": null,
      "tags": ["fire", "spell"], "req_str": 0, "req_dex": 0, "req_int": 100,
      "natural_max_level": 20, "is_support": false},
-    {"id": "Metadata/Items/Gems/SupportGemAddedFire", "name": "Added Fire Damage Support",
+    {"additional_granted_effect_ids": [], "id": "Metadata/Items/Gems/SupportGemAddedFire", "name": "Added Fire Damage Support",
      "granted_effect_id": "SupportAddedFireDamage", "secondary_granted_effect_id": "Fireball",
      "tags": ["support"], "req_str": 100, "req_dex": 0, "req_int": 0,
      "natural_max_level": 20, "is_support": true}
   ],
   "skills": [
-    {"id": "Fireball", "name": "Fireball", "is_support": false, "cast_time": 0.75,
+    {"quality_stats": [], "alt_quality_stats": [], "id": "Fireball", "name": "Fireball", "is_support": false, "cast_time": 0.75,
      "base_effectiveness": 2.2, "incremental_effectiveness": 0.0375, "damage_effectiveness": 1.5,
      "skill_types": ["Spell"], "require_skill_types": [], "add_skill_types": [],
      "exclude_skill_types": [],
-     "levels": [{"level": 1, "level_requirement": 1, "crit_chance": 6,
+     "levels": [{"stat_interpolation": [], "level": 1, "level_requirement": 1, "crit_chance": 6,
                  "damage_effectiveness": 1.5, "base_multiplier": null,
                  "attack_speed_multiplier": null, "cooldown": null, "stored_uses": null,
                  "cost": {"Mana": 6}, "reservation": {}}],
-     "stat_sets": [{"label": null, "base_effectiveness": 2.2, "incremental_effectiveness": 0.0375,
+     "stat_sets": [{"base_flags": [], "stat_map": {}, "label": null, "base_effectiveness": 2.2, "incremental_effectiveness": 0.0375,
                     "stat_keys": ["spell_minimum_base_fire_damage"],
                     "constant_stats": [{"key": "base_is_projectile", "value": 1}],
-                    "levels": [{"level": 1, "actor_level": null, "values": [3.5]}]}]},
-    {"id": "SupportAddedFireDamage", "name": "Added Fire Damage", "is_support": true,
+                    "levels": [{"stat_interpolation": [], "level": 1, "actor_level": null, "values": [3.5]}]}]},
+    {"quality_stats": [], "alt_quality_stats": [], "id": "SupportAddedFireDamage", "name": "Added Fire Damage", "is_support": true,
      "cast_time": null, "base_effectiveness": 0, "incremental_effectiveness": null,
      "damage_effectiveness": null, "skill_types": [], "require_skill_types": ["Damage"],
      "add_skill_types": [], "exclude_skill_types": [], "levels": [],
-     "stat_sets": [{"label": null, "base_effectiveness": null, "incremental_effectiveness": null,
+     "stat_sets": [{"base_flags": [], "stat_map": {}, "label": null, "base_effectiveness": null, "incremental_effectiveness": null,
                     "stat_keys": [], "constant_stats": [], "levels": []}]}
   ]
 }"#;
 
+/// Loads `json` with the tables that it lacks.
 fn load(json: &str) -> Result<GameDataBundle, String> {
-    serde_json::from_str(json).map_err(|err| err.to_string())
+    let tables = serde_json::from_str(json).map_err(|err| err.to_string())?;
+    serde_json::from_value(pob_fixtures::complete_game_data(tables)).map_err(|err| err.to_string())
 }
 
 fn load_err(json: &str) -> String {
@@ -196,13 +198,13 @@ fn rejects_gems_with_unknown_skills() {
 #[test]
 fn rejects_invalid_skills() {
     let no_sets = FIXTURE.replace(
-        r#""stat_sets": [{"label": null, "base_effectiveness": null, "incremental_effectiveness": null,
+        r#""stat_sets": [{"base_flags": [], "stat_map": {}, "label": null, "base_effectiveness": null, "incremental_effectiveness": null,
                     "stat_keys": [], "constant_stats": [], "levels": []}]"#,
         "\"stat_sets\": []",
     );
     assert!(load_err(&no_sets).contains("has no stat sets"));
 
-    let level = r#"{"level": 1, "level_requirement": 1, "crit_chance": 6,
+    let level = r#"{"stat_interpolation": [], "level": 1, "level_requirement": 1, "crit_chance": 6,
                  "damage_effectiveness": 1.5, "base_multiplier": null,
                  "attack_speed_multiplier": null, "cooldown": null, "stored_uses": null,
                  "cost": {"Mana": 6}, "reservation": {}}"#;
@@ -220,16 +222,20 @@ fn rejects_malformed_fields() {
 }
 
 #[test]
-fn from_path_reports_read_and_parse_errors() {
+fn from_path_reports_read_and_parse_errors() -> Result<(), Box<dyn std::error::Error>> {
     let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR"));
     let good = dir.join("game-data-loader-good.json");
-    assert!(fs::write(&good, FIXTURE).is_ok());
+    let mut tables: serde_json::Value = serde_json::from_str(FIXTURE)?;
+    tables["game"] = serde_json::json!("poe2");
+    let data = pob_fixtures::complete_game_data(tables);
+    fs::write(&good, data.to_string())?;
     assert!(GameDataBundle::from_path(&good).is_ok());
 
     let bad = dir.join("game-data-loader-bad.json");
     assert!(fs::write(&bad, "{").is_ok());
     assert!(GameDataBundle::from_path(&bad).is_err());
     assert!(GameDataBundle::from_path(&dir.join("missing.json")).is_err());
+    Ok(())
 }
 
 const EXPORTER_FIELDS_FIXTURE: &str = r#"{
@@ -252,25 +258,25 @@ const EXPORTER_FIELDS_FIXTURE: &str = r#"{
      "secondary_granted_effect_id": null,
      "additional_granted_effect_ids": ["FlameTotem", "FlameBlast"], "tags": [],
      "req_str": 0, "req_dex": 0, "req_int": 100, "natural_max_level": 20, "is_support": false},
-    {"id": "Metadata/Items/Gems/SkillGemFlameTotem", "name": "Flame Totem",
+    {"additional_granted_effect_ids": [], "id": "Metadata/Items/Gems/SkillGemFlameTotem", "name": "Flame Totem",
      "granted_effect_id": "FlameTotem", "secondary_granted_effect_id": null, "tags": [],
      "req_str": 0, "req_dex": 0, "req_int": 0, "natural_max_level": 1, "is_support": false}
   ],
   "skills": [
-    {"id": "Flame", "name": "Flame", "is_support": true, "cast_time": null,
+    {"quality_stats": [], "alt_quality_stats": [], "id": "Flame", "name": "Flame", "is_support": true, "cast_time": null,
      "base_effectiveness": null, "incremental_effectiveness": null, "damage_effectiveness": null,
      "skill_types": [], "require_skill_types": [], "add_skill_types": [], "exclude_skill_types": [],
      "levels": [{"level": 1, "level_requirement": 1, "mana_multiplier": 40,
                  "stat_interpolation": [1, 3], "crit_chance": null, "damage_effectiveness": null,
                  "base_multiplier": null, "attack_speed_multiplier": null, "cooldown": null,
                  "stored_uses": null, "cost": {}, "reservation": {}}],
-     "stat_sets": [{"label": null, "base_effectiveness": null, "incremental_effectiveness": null,
+     "stat_sets": [{"stat_map": {}, "label": null, "base_effectiveness": null, "incremental_effectiveness": null,
                     "damage_incremental_effectiveness": 0.0096,
                     "base_flags": ["hit", "spell"],
                     "stat_keys": ["a", "b"], "constant_stats": [],
                     "levels": [{"level": 1, "actor_level": null, "stat_interpolation": [1, 3],
                                 "values": [1, 2]}]}]},
-    {"stat_sets": [{"stat_keys": [], "constant_stats": [], "levels": [], "label": null,
+    {"quality_stats": [], "alt_quality_stats": [], "stat_sets": [{"base_flags": [], "stat_map": {}, "stat_keys": [], "constant_stats": [], "levels": [], "label": null,
                     "base_effectiveness": null, "incremental_effectiveness": null}],
      "id": "FlameTotem", "name": "Flame Totem", "is_support": false, "cast_time": null,
      "base_effectiveness": null, "incremental_effectiveness": null, "damage_effectiveness": null,
@@ -326,36 +332,6 @@ fn loads_additional_granted_effects_and_base_fields() {
     );
     let belt = data.base_by_name("Heavy Belt");
     assert_eq!(belt.and_then(|b| b.charm_limit), Some(2));
-}
-
-#[test]
-fn older_bundles_default_the_new_fields() {
-    let Ok(data) = load(FIXTURE) else {
-        return;
-    };
-    let gem = data.gem_by_name("Fireball");
-    assert_eq!(gem.map(|g| g.additional_granted_effect_ids.len()), Some(0));
-    let skill = data.skill_by_id("Fireball");
-    let level = skill.and_then(|s| s.levels.first());
-    assert_eq!(level.map(|l| l.stat_interpolation.len()), Some(0));
-    assert_eq!(level.and_then(|l| l.mana_multiplier), None);
-    let stat_set = skill.and_then(|s| s.stat_sets.first());
-    assert_eq!(
-        stat_set.and_then(|s| s.damage_incremental_effectiveness),
-        None
-    );
-    assert_eq!(stat_set.map(|s| s.base_flags.len()), Some(0));
-    let base = data.base_by_name("Rusted Sword");
-    assert_eq!(base.map(|b| b.implicit_mod_types.len()), Some(0));
-    assert_eq!(base.and_then(|b| b.spirit.or(b.quality)), None);
-    assert_eq!(
-        data.item_affixes,
-        [] as [pob_data_gen::game_data::ItemAffixDef; 0]
-    );
-    assert_eq!(
-        data.cluster_jewels,
-        [] as [pob_data_gen::game_data::ClusterJewelDef; 0]
-    );
 }
 
 #[test]

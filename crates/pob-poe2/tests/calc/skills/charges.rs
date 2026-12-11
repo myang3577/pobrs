@@ -3,7 +3,7 @@
 use pob_core::build_xml::BuildDocument;
 use pob_data_gen::game_data::GameDataBundle;
 use pob_data_gen::tree::PassiveTreeData;
-use pob_poe2::calc::{CalcOutput, calculate_build_with_constants};
+use pob_poe2::calc::{CalcOutput, calculate_build};
 use serde_json::{Value, json};
 
 use crate::common::{
@@ -216,12 +216,12 @@ fn charges_support_conversions_cross_limits_and_multipliers() -> Result<(), Stri
 #[test]
 fn special_extra_rejects_non_finite_and_zero_divisor() -> Result<(), String> {
     let tree: PassiveTreeData = serde_json::from_str(
-        r#"{"game":"poe2","tree_version":"0_5","upstream_commit":"t","groups":[],"nodes":[{"id":1,"name":"R","kind":"normal","stats":[],"in_edges":[],"out_edges":[],"grant_passive_points":0}],"classes":[{"id":7,"name":"Sorceress","start_node":1,"ascendancies":[],"base_str":7,"base_dex":7,"base_int":15}]}"#,
+        r#"{"mastery_effects": {}, "game":"poe2","tree_version":"0_5","upstream_commit":"t","groups":[],"nodes":[{"mastery_effect_ids": [], "id":1,"name":"R","kind":"normal","stats":[],"in_edges":[],"out_edges":[],"grant_passive_points":0}],"classes":[{"id":7,"name":"Sorceress","start_node":1,"ascendancies":[],"base_str":7,"base_dex":7,"base_int":15}]}"#,
     )
     .map_err(|e| e.to_string())?;
-    let data: GameDataBundle = serde_json::from_value(json!({
+    let data: GameDataBundle = serde_json::from_value(pob_fixtures::complete_game_data(json!({
         "game": "poe2", "upstream_commit": "t", "gems": [], "bases": [], "skills": []
-    }))
+    })))
     .map_err(|e| e.to_string())?;
     let constants = standard_constants()?;
     let xml = r#"<PathOfBuilding2><Build level="1" className="Sorceress"/>
@@ -230,7 +230,7 @@ fn special_extra_rejects_non_finite_and_zero_divisor() -> Result<(), String> {
             <Input name="customMods" string="Gain nan% of Physical Damage as extra Fire Damage&#10;Gain inf% of Physical Damage as extra Cold Damage&#10;+1 to Spirit for every 0 Energy Shield on Equipped Body Armour&#10;+1 to Spirit for every nan Energy Shield on Equipped Body Armour&#10;Leeches nan% of Physical Damage as Life"/>
         </ConfigSet></Config></PathOfBuilding2>"#;
     let doc = BuildDocument::parse(xml).map_err(|e| e.to_string())?;
-    let res = calculate_build_with_constants(&doc, &tree, &data, &constants);
+    let res = calculate_build(&doc, &tree, &data, &constants);
     assert_eq!(res.warnings.len(), 5, "all 5 bad lines must be rejected");
     assert!(num(&res.output, "Spirit")?.is_finite());
     assert!(num(&res.output, "Life")?.is_finite());

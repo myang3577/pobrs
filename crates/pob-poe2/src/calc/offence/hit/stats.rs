@@ -2,7 +2,7 @@
 //! `:4758-4800`).
 
 use pob_core::mod_db::{EvalConfig, ModStore, ModType};
-use pob_data_gen::constants::GameConstantsBundle;
+use pob_data_gen::constants::Poe2Constants;
 
 use super::super::skill_cfg::is_fake_hit;
 use super::super::{CombinedHandStats, HandResult};
@@ -19,7 +19,7 @@ pub(in crate::calc::offence) struct HitStatsInput<'a> {
     pub env: &'a Env<'a>,
     pub db: &'a dyn ModStore,
     pub setup: &'a SkillSetup,
-    pub constants: Option<&'a GameConstantsBundle>,
+    pub constants: &'a Poe2Constants,
     pub passes: &'a [HandResult],
     pub comb: &'a CombinedHandStats,
     pub is_attack: bool,

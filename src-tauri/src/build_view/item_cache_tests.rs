@@ -46,10 +46,10 @@ Glinting Steel Ring of the Fox
 fn bundle_with_bases(game: Game) -> Result<Arc<GameBundle>, Box<dyn std::error::Error>> {
     let mut bundle = test_bundle_internal(game)?;
     bundle.data.bases = serde_json::from_value(json!([
-        {"name": "Steel Ring", "item_type": "Ring", "tags": ["ring", "default"],
+        {"implicit_mod_types": [], "name": "Steel Ring", "item_type": "Ring", "tags": ["ring", "default"],
          "implicit": "Adds (3-4) to (10-14) Physical Damage to Attacks",
          "req_level": 80, "req_str": 0, "req_dex": 0, "req_int": 0, "hidden": false},
-        {"name": "Leather Belt", "item_type": "Belt", "tags": ["belt", "default"],
+        {"implicit_mod_types": [], "name": "Leather Belt", "item_type": "Belt", "tags": ["belt", "default"],
          "implicit": "+(25-40) to maximum Life",
          "req_level": 8, "req_str": 0, "req_dex": 0, "req_int": 0, "hidden": false}
     ]))?;

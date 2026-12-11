@@ -1,8 +1,8 @@
 //! Shared fixtures for the `PoE` 1 calculation tests: skill bundles, stat maps, and runners.
 
-use pob_data_gen::constants::{GameConstantsBundle, SkillStatMapping};
-use pob_data_gen::game_data::GameDataBundle;
-use pob_poe1::calc::{Poe1CalcOutput, calculate_build_with_constants};
+use pob_data_gen::constants::{Poe1Constants, SkillStatMapping};
+use pob_data_gen::game_data::{GameDataBundle, QualityStatDef};
+use pob_poe1::calc::{Poe1CalcOutput, calculate_build};
 use serde_json::{Value, json};
 use std::fmt::Write;
 
@@ -125,6 +125,7 @@ pub(in crate::calc) fn add_skill(bundle: &mut GameDataBundle, spec: &SkillSpec<'
     stat_sets[0]["stat_map"] = json!({ spec.stat_key: mapping });
     let levels = crate::skill_levels(&json!({"crit_chance": 6.0}));
     let skill_json = json!({
+        "quality_stats": [], "alt_quality_stats": [],
         "id": spec.id,
         "name": spec.id,
         "is_support": spec.is_support,
@@ -149,57 +150,50 @@ pub(in crate::calc) fn add_skill(bundle: &mut GameDataBundle, spec: &SkillSpec<'
 pub(in crate::calc) fn eval_groups(
     groups: &str,
     bundle: &GameDataBundle,
-    with_consts: bool,
 ) -> Result<Poe1CalcOutput, Box<dyn std::error::Error>> {
     let spec = Spec {
         groups,
         ..Spec::default()
     };
-    eval_bundle(&spec, &[START_NODE], bundle, with_consts)
+    eval_bundle(&spec, &[START_NODE], bundle)
 }
 
 pub(in crate::calc) fn eval_bundle(
     spec: &Spec<'_>,
     nodes: &[Node],
     bundle: &GameDataBundle,
-    with_consts: bool,
 ) -> Result<Poe1CalcOutput, Box<dyn std::error::Error>> {
     let indexed: GameDataBundle = serde_json::from_value(serde_json::to_value(bundle)?)?;
-    let consts = if with_consts {
-        Some(constants()?)
-    } else {
-        None
-    };
-    Ok(calculate_build_with_constants(
+    Ok(calculate_build(
         &build_xml(spec)?,
         &tree(nodes)?,
         &indexed,
-        consts.as_ref(),
+        &constants()?,
     )?)
 }
 
-pub(in crate::calc) fn enable_determination_stat_map(bundle: &mut GameDataBundle) -> TestResult {
+/// Adds a quality stat to Determination.
+pub(in crate::calc) fn add_determination_quality(
+    bundle: &mut GameDataBundle,
+    stat: &str,
+    per_quality: f64,
+) -> TestResult {
     let det = bundle
         .skills
         .iter_mut()
         .find(|s| s.id == "Determination")
         .ok_or("missing Determination")?;
-    det.stat_sets[0].stat_map.insert(
-        "base_physical_damage_reduction_rating".to_owned(),
-        mapping_entry(
-            "Armour",
-            "BASE",
-            &Value::Null,
-            0,
-            &json!([{"type": "GlobalEffect", "effectType": "Aura"}]),
-        )?,
-    );
+    det.quality_stats.push(QualityStatDef {
+        stat: stat.to_owned(),
+        per_quality,
+        stat_set_indexes: Vec::new(),
+    });
     Ok(())
 }
 
 pub(in crate::calc) fn add_flag_aura(
     bundle: &mut GameDataBundle,
-    consts: &mut GameConstantsBundle,
+    consts: &mut Poe1Constants,
     id: &str,
     stat_key: &str,
     mod_name: &str,
@@ -234,32 +228,34 @@ pub(in crate::calc) fn add_flag_aura(
 
 pub(in crate::calc) fn eval_main(
     bundle: &GameDataBundle,
-    consts: &GameConstantsBundle,
+    consts: &Poe1Constants,
     spec: &Spec<'_>,
     nodes: &[Node],
 ) -> Result<Poe1CalcOutput, Box<dyn std::error::Error>> {
     let bundle: GameDataBundle = serde_json::from_value(serde_json::to_value(bundle)?)?;
-    Ok(calculate_build_with_constants(
+    Ok(calculate_build(
         &build_xml(spec)?,
         &tree(nodes)?,
         &bundle,
-        Some(consts),
+        consts,
     )?)
 }
 
 /// A support for spells that adds one stat with the value 100.
 pub(in crate::calc) fn make_spell_support(id: &str, stat_key: &str) -> Value {
     json!({
+        "quality_stats": [], "alt_quality_stats": [],
         "id": id, "name": id, "is_support": true, "cast_time": null,
         "base_effectiveness": null, "incremental_effectiveness": null, "damage_effectiveness": null,
         "skill_types": [], "require_skill_types": ["Spell"], "add_skill_types": [],
         "exclude_skill_types": [],
         "levels": [
-            {"level": 1, "level_requirement": 1, "crit_chance": null, "damage_effectiveness": null,
+            {"stat_interpolation": [], "level": 1, "level_requirement": 1, "crit_chance": null, "damage_effectiveness": null,
              "base_multiplier": null, "attack_speed_multiplier": null, "cooldown": null,
              "stored_uses": null, "cost": {}, "reservation": {}}
         ],
         "stat_sets": [{
+            "base_flags": [], "stat_map": {},
             "label": null, "base_effectiveness": null, "incremental_effectiveness": null,
             "stat_keys": [stat_key], "constant_stats": [],
             "levels": [{"level": 1, "actor_level": null, "stat_interpolation": [1],
@@ -270,6 +266,7 @@ pub(in crate::calc) fn make_spell_support(id: &str, stat_key: &str) -> Value {
 
 pub(in crate::calc) fn make_spell_skill(id: &str, elem_type: &str) -> Value {
     json!({
+        "quality_stats": [], "alt_quality_stats": [],
         "id": id,
         "name": id,
         "is_support": false,
@@ -282,16 +279,17 @@ pub(in crate::calc) fn make_spell_skill(id: &str, elem_type: &str) -> Value {
         "add_skill_types": [],
         "exclude_skill_types": [],
         "levels": [
-            {"level": 1, "level_requirement": 1, "crit_chance": 0.0,
+            {"stat_interpolation": [], "level": 1, "level_requirement": 1, "crit_chance": 0.0,
              "damage_effectiveness": 1.0, "base_multiplier": null,
              "attack_speed_multiplier": null, "cooldown": null,
              "stored_uses": null, "cost": {}, "reservation": {}},
-            {"level": 2, "level_requirement": 4, "crit_chance": 0.0,
+            {"stat_interpolation": [], "level": 2, "level_requirement": 4, "crit_chance": 0.0,
              "damage_effectiveness": 1.0, "base_multiplier": null,
              "attack_speed_multiplier": null, "cooldown": null,
              "stored_uses": null, "cost": {}, "reservation": {}}
         ],
         "stat_sets": [{
+            "stat_map": {},
             "label": null,
             "base_flags": ["spell"],
             "base_effectiveness": null,
@@ -370,7 +368,7 @@ pub(in crate::calc) fn eval(
         config,
         ..Spec::default()
     };
-    eval_bundle(&spec, nodes, bundle, true)
+    eval_bundle(&spec, nodes, bundle)
 }
 
 pub(in crate::calc) fn with_skills(
@@ -445,11 +443,11 @@ pub(in crate::calc) fn run_with_extra_bases(
         list.push(base_json(name, item_type, &Value::Null, &Value::Null));
     }
     let bundle: GameDataBundle = serde_json::from_value(value)?;
-    Ok(calculate_build_with_constants(
+    Ok(calculate_build(
         &build_xml(spec)?,
         &tree(nodes)?,
         &bundle,
-        Some(&constants()?),
+        &constants()?,
     )?)
 }
 

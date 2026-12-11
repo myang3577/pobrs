@@ -75,7 +75,6 @@ fn life_cost_scales_added_chaos_damage_when_affordable() -> TestResult {
         &spec,
         &[Node(START, "Marauder", "class_start", &[]), notable],
         &bundle,
-        true,
     )?;
     let life = out.stat("Life");
     let cost = (life * 0.1).floor();
@@ -128,7 +127,6 @@ fn support_mana_multiplier_floors_store_product_before_cost_floor() -> TestResul
         },
         &[START_NODE],
         &bundle,
-        true,
     )?;
     assert!(
         (out.stat("ManaCostRaw") - 69.4969).abs() < 1e-9,

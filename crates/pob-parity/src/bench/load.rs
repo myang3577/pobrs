@@ -7,7 +7,7 @@ use std::time::Instant;
 use pob_app::GameBundle;
 use pob_core::Game;
 use pob_core::build_xml::BuildDocument;
-use pob_data_gen::constants::GameConstantsBundle;
+use pob_data_gen::constants::GameConstants;
 use pob_data_gen::default_tree_version;
 use pob_data_gen::game_data::GameDataBundle;
 use pob_data_gen::tree::PassiveTreeData;
@@ -27,7 +27,7 @@ pub(super) struct LoadTimes {
     pub(super) game_data: f64,
     /// `PassiveTreeData` of the default tree version.
     pub(super) tree: f64,
-    /// `GameConstantsBundle`.
+    /// `GameConstants`.
     pub(super) constants: f64,
     /// Whole `GameBundle`: the three files and every other tree version of the game.
     pub(super) bundle: f64,
@@ -48,7 +48,7 @@ pub(super) fn load_bundle(game: Game, dir: &Path) -> Result<(GameBundle, LoadTim
     let game_data =
         timed(|| GameDataBundle::from_path(&dir.join(format!("game-data-{game}.json"))))?;
     let tree = timed(|| PassiveTreeData::from_path(&tree_path))?;
-    let constants = timed(|| GameConstantsBundle::from_path(&constants_path))?;
+    let constants = timed(|| GameConstants::from_path(game, &constants_path))?;
     let start = Instant::now();
     let loaded = GameBundle::load_from_dir(game, dir).map_err(|err| err.to_string())?;
     let bundle = elapsed_ms(start);

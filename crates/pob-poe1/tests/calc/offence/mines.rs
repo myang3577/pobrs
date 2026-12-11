@@ -78,7 +78,7 @@ fn eval_mine_bundle(
         ..Spec::default()
     };
     let node = Node(2, "Test", "notable", stats);
-    eval_bundle(&spec, &[START_NODE, node], bundle, false)
+    eval_bundle(&spec, &[START_NODE, node], bundle)
 }
 
 #[test]
@@ -206,7 +206,7 @@ fn active_mine_count_reserves_cost_and_applies_mine_debuffs() -> TestResult {
             nodes: &[2],
             ..Spec::default()
         };
-        eval_bundle(&spec, &nodes, &bundle, false)
+        eval_bundle(&spec, &nodes, &bundle)
     };
 
     let five = eval(r#" skillMineCount="5""#)?;

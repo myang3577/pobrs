@@ -41,7 +41,6 @@ fn flask_conditioned_tincture_effect_uses_pre_flask_snapshot() -> TestResult {
         },
         &[START_NODE],
         &bundle,
-        true,
     )?;
     assert_eq!(pre_flask.stat("Armour"), 1600.0);
 
@@ -54,7 +53,6 @@ fn flask_conditioned_tincture_effect_uses_pre_flask_snapshot() -> TestResult {
         },
         &[START_NODE],
         &bundle,
-        true,
     )?;
     assert_eq!(explicit.stat("Armour"), 1700.0);
     Ok(())
@@ -81,7 +79,6 @@ fn active_tincture_is_excluded_from_empty_flask_charge_generation() -> TestResul
         },
         &nodes,
         &bundle,
-        true,
     )?;
     // Tinctures do not occupy `env.flasks`, so all 5 flask slots remain empty.
     assert_eq!(with_tincture.stat("FlaskChargeGen"), 5.0);
@@ -103,7 +100,6 @@ fn active_tincture_is_excluded_from_empty_flask_charge_generation() -> TestResul
         },
         &nodes,
         &bundle,
-        true,
     )?;
     assert_eq!(with_flask.stat("FlaskChargeGen"), 4.0);
     Ok(())
@@ -129,7 +125,6 @@ fn non_inc_tincture_effect_mod_stays_global_instead_of_local() -> TestResult {
         },
         &[START_NODE],
         &bundle,
-        true,
     )?;
     assert_eq!(out.stat("Armour"), 100.0);
     Ok(())

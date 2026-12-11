@@ -6,7 +6,9 @@ use std::collections::HashSet;
 use std::fmt;
 
 use pob_core::build_xml::TreeSpec;
-use pob_data_gen::game_data::{AbyssComponent, AbyssLut, GameDataBundle, TIMELESS_ADDITIONS};
+use pob_data_gen::game_data::{
+    AbyssComponent, AbyssLut, GameDataBundle, LegionLut, TIMELESS_ADDITIONS,
+};
 use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeNode};
 
 use super::radius_geometry::{TreeGeometry, jewel_ring};
@@ -25,8 +27,8 @@ pub enum TimelessScanError {
     UnknownJewelType(u8),
     /// The node is not a jewel socket of the tree.
     NotASocket(u32),
-    /// The lookup table of the jewel type is not available.
-    MissingTable(&'static str),
+    /// The lookup table of the jewel type cannot be read.
+    Table(String),
 }
 
 impl fmt::Display for TimelessScanError {
@@ -34,10 +36,7 @@ impl fmt::Display for TimelessScanError {
         match self {
             Self::UnknownJewelType(id) => write!(f, "unknown timeless jewel type {id}"),
             Self::NotASocket(id) => write!(f, "node {id} is not a jewel socket of the tree"),
-            Self::MissingTable(name) => write!(
-                f,
-                "the {name} lookup table is not in the timeless data directory"
-            ),
+            Self::Table(message) => f.write_str(message),
         }
     }
 }
@@ -100,7 +99,7 @@ impl<'a> TimelessSeedScan<'a> {
     /// # Errors
     ///
     /// Returns an error if the jewel type is unknown, `socket` is not a jewel socket of `tree`,
-    /// or the lookup table of the jewel type is not available.
+    /// or the lookup table of the jewel type cannot be read.
     pub fn new(
         data: &'a GameDataBundle,
         tree: &'a PassiveTreeData,
@@ -120,19 +119,17 @@ impl<'a> TimelessSeedScan<'a> {
         }
         let allocated: HashSet<u32> = spec.nodes.iter().copied().collect();
         let (seed_range, source) = if kind.has_radius() {
-            let seed_range = data
-                .timeless
-                .seed_range(jewel_type)
-                .filter(|_| data.timeless.load(jewel_type))
-                .ok_or(TimelessScanError::MissingTable(kind.name))?;
-            let source = Source::Radius(radius_nodes(data, tree, jewel_type, socket, |id| {
+            let lut = data
+                .legion_lut(jewel_type)
+                .map_err(TimelessScanError::Table)?;
+            let source = Source::Radius(radius_nodes(data, tree, &lut, socket, |id| {
                 !allocated_only || allocated.contains(&id)
             }));
-            (seed_range, source)
+            (kind.item_seed_range(), source)
         } else {
             let lut = data
                 .abyss_lut(jewel_type)
-                .ok_or(TimelessScanError::MissingTable(kind.name))?;
+                .map_err(TimelessScanError::Table)?;
             let seed_range = lut.seed_range();
             let class_start = spec
                 .class_id
@@ -350,7 +347,7 @@ pub fn timeless_radius_nodes(tree: &PassiveTreeData, socket: u32) -> Vec<u32> {
 fn radius_nodes<'a>(
     data: &GameDataBundle,
     tree: &'a PassiveTreeData,
-    jewel_type: u8,
+    lut: &LegionLut,
     socket: u32,
     include: impl Fn(u32) -> bool,
 ) -> Vec<RadiusNode<'a>> {
@@ -360,10 +357,10 @@ fn radius_nodes<'a>(
         .filter_map(|id| tree.node(id))
         .filter(|node| {
             node.kind == NodeKind::Notable
-                || (jewel_type == GLORIOUS_VANITY && node.kind == NodeKind::Normal)
+                || (lut.jewel_type() == GLORIOUS_VANITY && node.kind == NodeKind::Normal)
         })
         .filter_map(|node| {
-            let entries = data.timeless_node_lookups(jewel_type, node.id);
+            let entries = data.timeless_node_lookups(lut, node.id);
             (!entries.is_empty()).then_some(RadiusNode { node, entries })
         })
         .collect()

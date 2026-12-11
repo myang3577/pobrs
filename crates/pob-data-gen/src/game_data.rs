@@ -11,6 +11,7 @@ mod runes;
 mod skills;
 mod timeless;
 mod timeless_abyss;
+mod timeless_legion;
 mod timeless_lut;
 mod uniques;
 
@@ -33,6 +34,7 @@ pub use timeless::{LegionData, LegionNodeDef, LegionStat, TimelessIndex, Timeles
 pub use timeless_abyss::{
     AbyssComponent, AbyssLut, AbyssModifications, TIMELESS_ADDITIONS, ZORATH,
 };
+pub use timeless_legion::{LegionLut, legion_seed_range};
 pub use timeless_lut::TimelessLuts;
 pub use uniques::{UniqueItemDef, parse_uniques_dir, parse_uniques_lua};
 
@@ -44,18 +46,17 @@ struct RawGameDataBundle {
     bases: Vec<BaseItemDef>,
     gems: Vec<GemDef>,
     skills: Vec<SkillDef>,
-    #[serde(default)]
     minions: BTreeMap<String, MinionDef>,
+    /// Only `PoE` 2 has runes.
     #[serde(default)]
     runes: Vec<RuneDef>,
-    #[serde(default)]
     uniques: Vec<UniqueItemDef>,
-    #[serde(default)]
     item_affixes: Vec<ItemAffixDef>,
+    /// Only `PoE` 1 has cluster jewels.
     #[serde(default)]
     cluster_jewels: Vec<ClusterJewelDef>,
-    #[serde(default)]
     legion: LegionData,
+    /// Only `PoE` 1 has the timeless jewel lookup tables.
     #[serde(default)]
     timeless_index: TimelessIndex,
 }
@@ -74,26 +75,21 @@ pub struct GameDataBundle {
     pub gems: Vec<GemDef>,
     /// All granted effects.
     pub skills: Vec<SkillDef>,
-    /// Minion types by upstream id. Empty when the bundle has no minion data.
-    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    /// Minion types by upstream id.
     pub minions: BTreeMap<String, MinionDef>,
-    /// Runes and soul cores with their modifier lines. Empty when the bundle has no rune data.
-    #[serde(default)]
+    /// Runes and soul cores with their modifier lines. Only `PoE` 2 has them.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
     pub runes: Vec<RuneDef>,
-    /// Unique items as item text. Empty when the bundle has no unique data.
-    #[serde(default)]
+    /// Unique items as item text.
     pub uniques: Vec<UniqueItemDef>,
-    /// Rollable and craftable item affixes. Empty when the bundle has no affix data.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    /// Rollable and craftable item affixes.
     pub item_affixes: Vec<ItemAffixDef>,
-    /// `PoE` 1 cluster jewel definitions. Empty for `PoE` 2 or when omitted.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    /// Cluster jewel definitions. Only `PoE` 1 has them.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
     pub cluster_jewels: Vec<ClusterJewelDef>,
-    /// Timeless jewel passives. Empty when the bundle has no Legion data.
-    #[serde(default)]
+    /// Timeless jewel passives.
     pub legion: LegionData,
-    /// Passive positions in the timeless jewel lookup tables.
-    #[serde(default)]
+    /// Passive positions in the timeless jewel lookup tables. Only `PoE` 1 has them.
     pub timeless_index: TimelessIndex,
     /// Lookup tables of the timeless jewels. Set by [`GameDataBundle::from_path`] from the
     /// `timeless` directory next to the bundle file.
@@ -190,6 +186,9 @@ impl TryFrom<RawGameDataBundle> for GameDataBundle {
             raw.item_affixes.iter().map(|affix| affix.id.as_str()),
         )?;
         check_skills(&raw.skills)?;
+        if raw.legion.nodes.is_empty() {
+            return Err("no Legion passives".to_owned());
+        }
         check_references(&raw.gems, &skill_index)?;
         let gem_name_index = index_first_names(&raw.gems);
         Ok(Self {
@@ -221,15 +220,20 @@ impl GameDataBundle {
     /// # Errors
     ///
     /// Returns a message if the file cannot be read, is not valid bundle JSON, has duplicate
-    /// bases, gem ids, or skill ids, has a skill without stat sets or with duplicate levels, or
-    /// has a gem that grants an unknown skill.
+    /// bases, gem ids, or skill ids, has a skill without stat sets or with duplicate levels, has a
+    /// gem that grants an unknown skill, or has no Legion passives. Also returns a message if a
+    /// `PoE` 1 bundle lacks its timeless jewel node index or lookup tables.
     pub fn from_path(path: &Path) -> Result<Self, String> {
         let bytes =
             fs::read(path).map_err(|err| format!("failed to read {}: {err}", path.display()))?;
         let mut bundle: Self = serde_json::from_slice(&bytes)
             .map_err(|err| format!("invalid game data in {}: {err}", path.display()))?;
-        if let Some(dir) = path.parent() {
-            bundle.timeless = TimelessLuts::new(dir.join("timeless"));
+        if bundle.game == Game::Poe1 {
+            if bundle.timeless_index.nodes.is_empty() {
+                return Err(format!("no timeless_index in {}", path.display()));
+            }
+            bundle.timeless = TimelessLuts::new(path.with_file_name("timeless"));
+            bundle.timeless.check_tables()?;
         }
         Ok(bundle)
     }
@@ -241,27 +245,32 @@ impl GameDataBundle {
         self
     }
 
-    /// Returns the substitute or addition ids that a timeless jewel gives to a passive, or an
-    /// empty list when the seed is out of range or the lookup tables are not available. Ids
-    /// below the number of additions are additions. Higher ids substitute the passive. For
-    /// Glorious Vanity the list is the whole entry, with rolls after the ids.
-    #[must_use]
-    pub fn timeless_lookup(&self, jewel_type: u8, seed: u32, node_id: u32) -> Vec<u32> {
-        let entry = self
-            .timeless
-            .lookup(&self.timeless_index, jewel_type, seed, node_id);
-        self.global_entry(jewel_type, entry)
+    /// Returns the lookup table of a Legion jewel type (1 to 6).
+    ///
+    /// # Errors
+    ///
+    /// Returns a message that names the table file when it cannot be read.
+    pub fn legion_lut(&self, jewel_type: u8) -> Result<LegionLut, String> {
+        self.timeless.legion_lut(jewel_type, &self.timeless_index)
     }
 
-    /// Returns the [`Self::timeless_lookup`] entries of a passive for every seed of a Legion
-    /// jewel type, in seed order: the entry of the lowest seed first. A passive without data
-    /// has no entries.
+    /// Returns the substitute or addition ids that a timeless jewel gives to a passive, or an
+    /// empty list when the seed or passive is not in the table. Ids below the number of additions
+    /// are additions. Higher ids substitute the passive. For Glorious Vanity the list is the
+    /// whole entry, with rolls after the ids.
     #[must_use]
-    pub fn timeless_node_lookups(&self, jewel_type: u8, node_id: u32) -> Vec<Vec<u32>> {
-        self.timeless
-            .node_entries(&self.timeless_index, jewel_type, node_id)
+    pub fn timeless_lookup(&self, lut: &LegionLut, seed: u32, node_id: u32) -> Vec<u32> {
+        let entry = lut.lookup(&self.timeless_index, seed, node_id);
+        self.global_entry(lut.jewel_type(), entry)
+    }
+
+    /// Returns the [`Self::timeless_lookup`] entries of a passive for every seed, in seed order:
+    /// the entry of the lowest seed first. A passive without data has no entries.
+    #[must_use]
+    pub fn timeless_node_lookups(&self, lut: &LegionLut, node_id: u32) -> Vec<Vec<u32>> {
+        lut.node_entries(&self.timeless_index, node_id)
             .into_iter()
-            .map(|entry| self.global_entry(jewel_type, entry))
+            .map(|entry| self.global_entry(lut.jewel_type(), entry))
             .collect()
     }
 
@@ -280,24 +289,13 @@ impl GameDataBundle {
         values
     }
 
-    /// Returns a read-only handle to the loaded Abyss lookup table of `jewel_type`.
-    #[must_use]
-    pub fn abyss_lut(&self, jewel_type: u8) -> Option<AbyssLut> {
+    /// Returns the lookup table of an Abyss jewel type (7 to 11).
+    ///
+    /// # Errors
+    ///
+    /// Returns a message that names the table file when it cannot be read.
+    pub fn abyss_lut(&self, jewel_type: u8) -> Result<AbyssLut, String> {
         self.timeless.abyss_lut(jewel_type)
-    }
-
-    /// Returns the passives that an Abyss timeless jewel in `socket` modifies, see
-    /// [`TimelessLuts::abyss_lookup`].
-    #[must_use]
-    pub fn abyss_lookup(
-        &self,
-        jewel_type: u8,
-        seed: u32,
-        socket: u32,
-        path: &[u32],
-    ) -> AbyssModifications {
-        self.timeless
-            .abyss_lookup(&self.timeless_index, jewel_type, seed, socket, path)
     }
 
     /// Returns the bases with the given name, with the default base first.

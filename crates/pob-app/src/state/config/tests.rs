@@ -78,18 +78,10 @@ fn bundle_with_monster_tables(game: Game) -> Result<crate::GameBundle, Box<dyn s
     let mut bundle = crate::tests::bundle(game)?;
     let accuracy: Vec<f64> = (1..=100).map(|lvl| f64::from(lvl) * 50.0).collect();
     let damage: Vec<f64> = (1..=100).map(|lvl| f64::from(lvl) * 20.0).collect();
-    bundle.constants = Some(serde_json::from_value(serde_json::json!({
-        "game": game,
-        "upstream_commit": "test",
-        "character_constants": {},
-        "game_constants": {},
-        "monster_constants": {},
-        "monster_tables": {
-            "monsterAccuracyTable": accuracy,
-            "monsterDamageTable": damage
-        },
-        "skill_stat_map": {}
-    }))?);
+    let tables = serde_json::json!({
+        "monster_tables": { "monsterAccuracyTable": accuracy, "monsterDamageTable": damage }
+    });
+    bundle.constants = pob_fixtures::constants_with(game, tables)?;
     Ok(bundle)
 }
 

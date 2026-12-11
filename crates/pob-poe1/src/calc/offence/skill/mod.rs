@@ -537,7 +537,7 @@ impl<'a> MainSkill<'a> {
 fn add_gem_stat_mods(
     db: &mut ModDB<'_>,
     gem: &GemEffect<'_>,
-    constants: Option<&pob_data_gen::constants::GameConstantsBundle>,
+    constants: &pob_data_gen::constants::Poe1Constants,
 ) {
     let stats = gems::level_stats(gem, constants);
     let source = format!("Skill:{}", gem.skill.name);

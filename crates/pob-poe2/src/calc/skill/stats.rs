@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 
-use pob_data_gen::constants::GameConstantsBundle;
+use pob_data_gen::constants::Poe2Constants;
 use pob_data_gen::game_data::{SkillDef, StatLevelDef, StatSetDef};
 
 use super::level_def;
@@ -132,14 +132,8 @@ pub fn gem_instance_stats(
     set: &StatSetDef,
     level: u32,
     quality: u32,
-    constants: Option<&GameConstantsBundle>,
+    constants: &Poe2Constants,
 ) -> BTreeMap<String, f64> {
-    let base = constants
-        .and_then(|c| {
-            c.game_constants
-                .get("SkillDamageBaseEffectiveness")
-                .copied()
-        })
-        .unwrap_or(1.0);
+    let base = constants.game_constants.skill_damage_base_effectiveness;
     instance_stats(skill, set, level, quality, false, base)
 }

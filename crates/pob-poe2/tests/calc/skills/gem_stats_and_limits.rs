@@ -120,6 +120,7 @@ fn unarmed_fallback_attack_has_no_gem_level() -> Result<(), String> {
 /// Minion data with the one type `TestMinion`, whose number `limit` limits.
 fn minions(limit: Option<&str>) -> Value {
     json!({ "TestMinion": {
+        "fire_resist": 0, "cold_resist": 0, "lightning_resist": 0, "chaos_resist": 0, "damage_spread": 0, "base_damage_ignores_attack_speed": false, "hostile": false, "skill_list": [],
         "name": "Test Minion", "life": 1.0, "damage": 1.0, "attack_time": 1.0, "limit": limit
     } })
 }
@@ -270,8 +271,8 @@ fn spell_totem_takes_spell_skill_levels_from_its_gem_tag() -> Result<(), String>
     let mut totem = skill_with_mods("SummonSpellTotemTest", &["SummonsTotem", "Meta"], &[]);
     totem["stat_sets"][0]["base_flags"] = json!(["spell", "totem"]);
     totem["levels"] = json!([
-        { "level": 1, "level_requirement": 1, "cost": {}, "reservation": {} },
-        { "level": 2, "level_requirement": 1, "cost": {}, "reservation": {} }
+        { "stat_interpolation": [], "level": 1, "level_requirement": 1, "cost": {}, "reservation": {} },
+        { "stat_interpolation": [], "level": 2, "level_requirement": 1, "cost": {}, "reservation": {} }
     ]);
     totem["stat_sets"][0]["levels"] = json!([
         { "level": 1, "actor_level": 1.0, "stat_interpolation": [], "values": [] },

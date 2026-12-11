@@ -48,23 +48,18 @@ pub struct ItemAffixDef {
     /// Source pool table.
     pub source: AffixSource,
     /// Affix name shown on magic items, for example `of the Brute` or `Upgraded`.
-    #[serde(default)]
     pub affix_name: String,
     /// Modifier text lines with roll ranges intact.
     pub lines: Vec<String>,
     /// Required item level.
     pub level: u16,
     /// Mutual-exclusion modifier group, for example `Strength` or `IncreasedLife`.
-    #[serde(default)]
     pub group: String,
     /// Semantic modifier tags, for example `resource`, `life`, `attribute`.
-    #[serde(default)]
     pub mod_tags: Vec<String>,
     /// Ordered spawn-weight tag keys checked against item tags.
-    #[serde(default)]
     pub weight_keys: Vec<String>,
     /// Spawn weights corresponding positionally to [`Self::weight_keys`].
-    #[serde(default)]
     pub weight_vals: Vec<u32>,
     /// Optional spawn-weight multiplier tag keys (`weightMultiplierKey`).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]

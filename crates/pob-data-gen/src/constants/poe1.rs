@@ -1,0 +1,159 @@
+//! Constants that the `PoE` 1 engine reads. A bundle that lacks one of them does not load.
+
+use std::collections::BTreeMap;
+
+use pob_core::Game;
+use serde::Deserialize;
+
+use super::{HighPrecisionMod, MonsterTable, SkillStatMapping};
+
+/// Character, monster, and skill stat constants of `PoE` 1.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+pub struct Poe1Constants {
+    /// Game the data belongs to.
+    pub game: Game,
+    /// Upstream commit the bundle was exported from.
+    pub upstream_commit: String,
+    /// Upstream `data.misc`.
+    #[serde(rename = "misc_constants")]
+    pub misc: Poe1MiscConstants,
+    /// Upstream `data.gameConstants`.
+    #[serde(rename = "game_constants")]
+    pub skill_damage: Poe1SkillDamage,
+    /// Upstream `data.monsterConstants`.
+    #[serde(rename = "monster_constants")]
+    pub monster: Poe1MonsterConstants,
+    /// Monster values by level.
+    pub monster_tables: Poe1MonsterTables,
+    /// Skill stat id to modifier mapping.
+    pub skill_stat_map: BTreeMap<String, SkillStatMapping>,
+    /// Upstream `data.highPrecisionMods`.
+    pub high_precision_mods: Vec<HighPrecisionMod>,
+}
+
+/// Entries of upstream `data.misc`.
+#[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
+#[serde(rename_all = "PascalCase")]
+pub struct Poe1MiscConstants {
+    /// Highest enemy level.
+    pub max_enemy_level: u32,
+    /// Multiplier of the damage of a Pinnacle boss.
+    #[serde(rename = "pinnacleBossDPSMult")]
+    pub pinnacle_boss_dps_mult: f64,
+    /// Multiplier of the damage of a standard boss.
+    #[serde(rename = "stdBossDPSMult")]
+    pub std_boss_dps_mult: f64,
+    /// Multiplier of the damage of an Uber boss.
+    #[serde(rename = "uberBossDPSMult")]
+    pub uber_boss_dps_mult: f64,
+    /// Resistance penetration of a Pinnacle boss in percent.
+    #[serde(rename = "pinnacleBossPen")]
+    pub pinnacle_boss_pen: f64,
+    /// Resistance penetration of an Uber boss in percent.
+    #[serde(rename = "uberBossPen")]
+    pub uber_boss_pen: f64,
+    /// Highest physical damage reduction of an enemy in percent.
+    pub enemy_physical_damage_reduction_cap: f64,
+    /// Lowest resistance in percent.
+    pub resist_floor: f64,
+    /// Share of a pool increase that a Transfiguration keystone adds to damage.
+    pub transfiguration: f64,
+    /// Share of a pool below which the pool is low.
+    pub low_pool_threshold: f64,
+    /// Base stun duration in seconds.
+    pub stun_base_duration: f64,
+    /// Server ticks per second.
+    pub server_tick_rate: f64,
+    /// Stun multiplier of damage that is not melee damage.
+    pub stun_not_melee_damage_mult: f64,
+    /// Base stun chance multiplier in percent.
+    pub stun_base_mult: f64,
+    /// Stun chance in percent below which a hit does not stun.
+    pub min_stun_chance_needed: f64,
+    /// Highest block chance in percent.
+    pub block_chance_cap: f64,
+    /// Highest spell suppression chance in percent.
+    pub suppression_chance_cap: f64,
+    /// Base spell suppression effect in percent.
+    pub suppression_effect: f64,
+    /// Highest attack dodge chance in percent.
+    pub dodge_chance_cap: f64,
+    /// Highest chance to avoid damage in percent.
+    pub avoid_chance_cap: f64,
+    /// Highest damage reduction in percent.
+    pub damage_reduction_cap: f64,
+    /// Highest evade chance in percent.
+    pub evade_chance_cap: f64,
+    /// Base energy shield recharge per second as a share of the pool.
+    pub energy_shield_recharge_base: f64,
+    /// Base energy shield recharge delay in seconds.
+    pub energy_shield_recharge_delay: f64,
+    /// Base ward recharge delay in seconds.
+    pub ward_recharge_delay: f64,
+}
+
+/// Entries of upstream `data.gameConstants` that scale skill damage by level.
+#[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
+#[serde(rename_all = "PascalCase")]
+pub struct Poe1SkillDamage {
+    /// Base damage of a skill at level 1.
+    pub skill_damage_base_effectiveness: f64,
+    /// Base damage that a skill gains per level.
+    pub skill_damage_incremental_effectiveness: f64,
+}
+
+/// Entries of upstream `data.monsterConstants`.
+#[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
+pub struct Poe1MonsterConstants {
+    /// Critical strike multiplier in percent.
+    pub base_critical_strike_multiplier: f64,
+    /// Damage over time multiplier of ailments from critical strikes.
+    #[serde(rename = "critical_ailment_dot_multiplier_+")]
+    pub critical_ailment_dot_multiplier: f64,
+    /// Increased critical strike chance per power charge.
+    #[serde(rename = "critical_strike_chance_+%_per_power_charge")]
+    pub critical_strike_chance_per_power_charge: f64,
+    /// Increased attack speed per frenzy charge.
+    #[serde(rename = "base_attack_speed_+%_per_frenzy_charge")]
+    pub base_attack_speed_per_frenzy_charge: f64,
+    /// Increased cast speed per frenzy charge.
+    #[serde(rename = "base_cast_speed_+%_per_frenzy_charge")]
+    pub base_cast_speed_per_frenzy_charge: f64,
+    /// More damage per frenzy charge.
+    #[serde(rename = "object_inherent_damage_+%_final_per_frenzy_charge")]
+    pub damage_final_per_frenzy_charge: f64,
+    /// Physical damage reduction per endurance charge.
+    #[serde(rename = "physical_damage_reduction_%_per_endurance_charge")]
+    pub physical_damage_reduction_per_endurance_charge: f64,
+    /// Elemental damage reduction of a player minion per endurance charge.
+    #[serde(rename = "elemental_damage_reduction_%_per_endurance_charge_if_player_minion")]
+    pub elemental_damage_reduction_per_endurance_charge: f64,
+    /// Maximum fortification.
+    pub base_max_fortification: f64,
+}
+
+/// Monster values by level.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+pub struct Poe1MonsterTables {
+    /// Hit damage.
+    #[serde(rename = "monsterDamageTable")]
+    pub damage: MonsterTable,
+    /// Armour.
+    #[serde(rename = "monsterArmourTable")]
+    pub armour: MonsterTable,
+    /// Evasion rating.
+    #[serde(rename = "monsterEvasionTable")]
+    pub evasion: MonsterTable,
+    /// Accuracy rating.
+    #[serde(rename = "monsterAccuracyTable")]
+    pub accuracy: MonsterTable,
+    /// Life of a monster that fights for the player.
+    #[serde(rename = "monsterAllyLifeTable")]
+    pub ally_life: MonsterTable,
+    /// Damage of a monster that fights for the player.
+    #[serde(rename = "monsterAllyDamageTable")]
+    pub ally_damage: MonsterTable,
+    /// Extra damage in percent that monsters deal with converted physical damage.
+    #[serde(rename = "monsterPhysConversionMultiTable")]
+    pub phys_conversion_multi: MonsterTable,
+}

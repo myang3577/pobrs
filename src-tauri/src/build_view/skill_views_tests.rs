@@ -15,11 +15,12 @@ type TestResult = Result<(), Box<dyn std::error::Error>>;
 
 fn skill_entry(id: &str, name: &str, is_support: bool) -> serde_json::Value {
     json!({
+        "quality_stats": [], "alt_quality_stats": [],
         "id": id, "name": name, "is_support": is_support, "cast_time": 0.7,
         "base_effectiveness": null, "incremental_effectiveness": null,
         "damage_effectiveness": null, "skill_types": [], "require_skill_types": [],
         "add_skill_types": [], "exclude_skill_types": [],
-        "levels": [{"level": 1, "level_requirement": 1, "cost": {}, "reservation": {}}],
+        "levels": [{"stat_interpolation": [], "level": 1, "level_requirement": 1, "cost": {}, "reservation": {}}],
         "stat_sets": [{
             "label": null, "base_flags": [], "stat_keys": [], "constant_stats": [],
             "stat_map": {}, "levels": []
@@ -43,22 +44,24 @@ fn gem_entry(
 }
 
 fn poe1_vaal_data() -> Result<GameDataBundle, Box<dyn std::error::Error>> {
-    Ok(serde_json::from_value(json!({
-        "game": "poe1",
-        "upstream_commit": "test",
-        "bases": [],
-        "gems": [
-            gem_entry("Gems/VaalFireball", "Vaal Fireball", "VaalFireball", Some("Fireball"), false),
-            gem_entry("Gems/Arc", "Arc", "Arc", None, false),
-            gem_entry("Gems/AddedFire", "Added Fire Damage Support", "SupportAddedFire", None, true)
-        ],
-        "skills": [
-            skill_entry("VaalFireball", "Vaal Fireball", false),
-            skill_entry("Fireball", "Fireball", false),
-            skill_entry("Arc", "Arc", false),
-            skill_entry("SupportAddedFire", "Added Fire Damage", true)
-        ]
-    }))?)
+    Ok(serde_json::from_value(pob_fixtures::complete_game_data(
+        json!({
+            "game": "poe1",
+            "upstream_commit": "test",
+            "bases": [],
+            "gems": [
+                gem_entry("Gems/VaalFireball", "Vaal Fireball", "VaalFireball", Some("Fireball"), false),
+                gem_entry("Gems/Arc", "Arc", "Arc", None, false),
+                gem_entry("Gems/AddedFire", "Added Fire Damage Support", "SupportAddedFire", None, true)
+            ],
+            "skills": [
+                skill_entry("VaalFireball", "Vaal Fireball", false),
+                skill_entry("Fireball", "Fireball", false),
+                skill_entry("Arc", "Arc", false),
+                skill_entry("SupportAddedFire", "Added Fire Damage", true)
+            ]
+        }),
+    ))?)
 }
 
 fn view_for_xml(xml: &str, data: &GameDataBundle) -> Result<BuildView, Box<dyn std::error::Error>> {
@@ -135,7 +138,7 @@ fn single_vaal_gem_exposes_both_active_skills_for_selection() -> TestResult {
 
 #[test]
 fn poe2_resolves_active_skills_and_marks_unsuffixed_supports() -> TestResult {
-    let data: GameDataBundle = serde_json::from_value(json!({
+    let data: GameDataBundle = serde_json::from_value(pob_fixtures::complete_game_data(json!({
         "game": "poe2",
         "upstream_commit": "test",
         "bases": [],
@@ -147,7 +150,7 @@ fn poe2_resolves_active_skills_and_marks_unsuffixed_supports() -> TestResult {
             skill_entry("BallLightning", "Ball Lightning", false),
             skill_entry("SupportChain", "Chain I", true)
         ]
-    }))?;
+    })))?;
     let view = view_for_xml(
         "<PathOfBuilding2><Build level=\"1\" className=\"Sorceress\"/>\
          <Skills activeSkillSet=\"1\"><SkillSet id=\"1\"><Skill enabled=\"true\">\
@@ -173,7 +176,7 @@ fn vaal_global_effect_respects_enable_global1_false_and_skips_disabled_gems() ->
         "keyword_flags": 0,
         "tags": [{"type": "GlobalEffect", "effectType": "Aura"}]
     }]);
-    let data: GameDataBundle = serde_json::from_value(json!({
+    let data: GameDataBundle = serde_json::from_value(pob_fixtures::complete_game_data(json!({
         "game": "poe1",
         "upstream_commit": "test",
         "bases": [],
@@ -186,7 +189,7 @@ fn vaal_global_effect_respects_enable_global1_false_and_skips_disabled_gems() ->
             skill_entry("Grace", "Grace", false),
             skill_entry("Arc", "Arc", false)
         ]
-    }))?;
+    })))?;
     let view = view_for_xml(
         "<PathOfBuilding><Build level=\"1\" className=\"Marauder\"/>\
          <Skills activeSkillSet=\"1\"><SkillSet id=\"1\"><Skill enabled=\"true\">\
@@ -306,26 +309,28 @@ fn typed_skill(
 }
 
 fn buff_data(game: &str) -> Result<GameDataBundle, Box<dyn std::error::Error>> {
-    Ok(serde_json::from_value(json!({
-        "game": game,
-        "upstream_commit": "test",
-        "bases": [],
-        "gems": [
-            gem_entry("Gems/Archmage", "Archmage", "Archmage", None, false),
-            gem_entry("Gems/Spark", "Spark", "Spark", None, false),
-            gem_entry("Gems/Grace", "Vaal Grace", "VaalGrace", Some("Grace"), false),
-            gem_entry("Gems/Blasphemy", "Blasphemy Support", "SupportBlasphemy", None, true),
-            gem_entry("Gems/Locus", "Locus Mine Support", "SupportLocusMine", None, true)
-        ],
-        "skills": [
-            typed_skill("Archmage", false, &["Buff", "HasReservation", "Persistent"], &[]),
-            typed_skill("Spark", false, &["Spell", "Projectile", "Lightning"], &[]),
-            typed_skill("VaalGrace", false, &["Spell", "Vaal"], &[]),
-            typed_skill("Grace", false, &["Aura", "Buff"], &[]),
-            typed_skill("SupportBlasphemy", true, &[], &["HasReservation", "Aura"]),
-            typed_skill("SupportLocusMine", true, &[], &["RemoteMined", "HasReservation"])
-        ]
-    }))?)
+    Ok(serde_json::from_value(pob_fixtures::complete_game_data(
+        json!({
+            "game": game,
+            "upstream_commit": "test",
+            "bases": [],
+            "gems": [
+                gem_entry("Gems/Archmage", "Archmage", "Archmage", None, false),
+                gem_entry("Gems/Spark", "Spark", "Spark", None, false),
+                gem_entry("Gems/Grace", "Vaal Grace", "VaalGrace", Some("Grace"), false),
+                gem_entry("Gems/Blasphemy", "Blasphemy Support", "SupportBlasphemy", None, true),
+                gem_entry("Gems/Locus", "Locus Mine Support", "SupportLocusMine", None, true)
+            ],
+            "skills": [
+                typed_skill("Archmage", false, &["Buff", "HasReservation", "Persistent"], &[]),
+                typed_skill("Spark", false, &["Spell", "Projectile", "Lightning"], &[]),
+                typed_skill("VaalGrace", false, &["Spell", "Vaal"], &[]),
+                typed_skill("Grace", false, &["Aura", "Buff"], &[]),
+                typed_skill("SupportBlasphemy", true, &[], &["HasReservation", "Aura"]),
+                typed_skill("SupportLocusMine", true, &[], &["RemoteMined", "HasReservation"])
+            ]
+        }),
+    ))?)
 }
 
 fn buff_flags(

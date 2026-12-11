@@ -12,11 +12,11 @@ use crate::TestResult;
 /// Granted effect with skill type lists: `[types, require, add, exclude]`.
 fn effect(id: &str, is_support: bool, lists: [&[&str]; 4]) -> Value {
     let [types, require, add, exclude] = lists;
-    json!({"id": id, "name": id, "is_support": is_support, "cast_time": null,
+    json!({"quality_stats": [], "alt_quality_stats": [], "id": id, "name": id, "is_support": is_support, "cast_time": null,
            "base_effectiveness": null, "incremental_effectiveness": null,
            "damage_effectiveness": null, "skill_types": types, "require_skill_types": require,
            "add_skill_types": add, "exclude_skill_types": exclude, "levels": [],
-           "stat_sets": [{"label": null, "base_effectiveness": null,
+           "stat_sets": [{"base_flags": [], "stat_map": {}, "label": null, "base_effectiveness": null,
                           "incremental_effectiveness": null, "stat_keys": [],
                           "constant_stats": [], "levels": []}]})
 }
@@ -71,18 +71,18 @@ fn data() -> Result<GameDataBundle, serde_json::Error> {
         .iter()
         .filter(|skill| skill["id"] != "ZombieSlam")
         .map(|skill| {
-            json!({"id": format!("Gem{}", skill["id"].as_str().unwrap_or_default()),
+            json!({"additional_granted_effect_ids": [], "id": format!("Gem{}", skill["id"].as_str().unwrap_or_default()),
                    "name": skill["id"], "granted_effect_id": skill["id"],
                    "secondary_granted_effect_id": null, "tags": [], "req_str": 0,
                    "req_dex": 0, "req_int": 0, "natural_max_level": 20,
                    "is_support": skill["is_support"]})
         })
         .collect();
-    serde_json::from_value(json!({
+    serde_json::from_value(pob_fixtures::complete_game_data(json!({
         "game": "poe1", "upstream_commit": "test", "bases": [], "gems": gems, "skills": skills,
-        "minions": {"Zombie": {"name": "Zombie", "life": 1.0, "damage": 1.0, "attack_time": 1.0,
+        "minions": {"Zombie": {"fire_resist": 0, "cold_resist": 0, "lightning_resist": 0, "chaos_resist": 0, "damage_spread": 0, "base_damage_ignores_attack_speed": false, "hostile": false, "name": "Zombie", "life": 1.0, "damage": 1.0, "attack_time": 1.0,
                                "skill_list": ["ZombieSlam"]}}
-    }))
+    })))
 }
 
 /// Socket groups of skill set 1, then a second skill set with one Fireball group.
@@ -246,7 +246,7 @@ fn dual_support_data() -> Result<GameDataBundle, serde_json::Error> {
         skill["plus_version_of"] = json!("CastOnCritTriggered");
     }
     let gem = |id: &str, secondary: Option<&str>, is_support: bool| {
-        json!({"id": format!("Gem{id}"), "name": id, "granted_effect_id": id,
+        json!({"additional_granted_effect_ids": [], "id": format!("Gem{id}"), "name": id, "granted_effect_id": id,
                "secondary_granted_effect_id": secondary, "tags": [], "req_str": 0,
                "req_dex": 0, "req_int": 0, "natural_max_level": 20, "is_support": is_support})
     };
@@ -263,9 +263,9 @@ fn dual_support_data() -> Result<GameDataBundle, serde_json::Error> {
         ),
         gem("GuardiansBlessing", Some("GuardiansBlessingMinion"), true),
     ];
-    serde_json::from_value(json!({
+    serde_json::from_value(pob_fixtures::complete_game_data(json!({
         "game": "poe1", "upstream_commit": "test", "bases": [], "gems": gems, "skills": skills,
-    }))
+    })))
 }
 
 fn dual_compatible(

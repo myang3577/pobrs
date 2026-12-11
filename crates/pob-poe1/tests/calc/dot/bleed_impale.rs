@@ -6,7 +6,7 @@ use pob_core::mod_db::ModFlags;
 use serde_json::json;
 
 use crate::calc::fixtures::{START_NODE, SkillSpec, add_skill, eval_main};
-use crate::{Gear, Node, START, Spec, TestResult, constants, data, item, run_with_constants};
+use crate::{Gear, Node, START, Spec, TestResult, constants, data, item, run};
 
 fn bleed_sword() -> [Gear; 1] {
     [Gear {
@@ -37,7 +37,7 @@ fn bleed_moving_and_enemy_physical_reduction() -> TestResult {
             ),
         ]
     };
-    let moving_out = run_with_constants(
+    let moving_out = run(
         &Spec {
             gear: &gear,
             skill: true,
@@ -57,7 +57,7 @@ fn bleed_moving_and_enemy_physical_reduction() -> TestResult {
     assert!((moving_out.stat("BleedStackPotential") - stacks).abs() < 1e-9);
     assert!((moving_out.stat("BleedRollAverage") - stacks / (stacks + 1.0) * 100.0).abs() < 1e-9);
 
-    let pdr_out = run_with_constants(
+    let pdr_out = run(
         &Spec {
             gear: &gear,
             skill: true,
@@ -86,7 +86,7 @@ fn bleed_stack_potential_override_keeps_bleed_stacks_and_emits_when_zero_dps() -
             Node(START, "Marauder", "class_start", &[]),
             Node(2, "Bleed", "notable", stats),
         ];
-        run_with_constants(
+        run(
             &Spec {
                 gear: &sword,
                 skill: true,
@@ -156,7 +156,7 @@ fn enemy_crushed_increases_bleed_and_impale_damage() -> TestResult {
         if crushed {
             config.push(crushed_input);
         }
-        run_with_constants(
+        run(
             &Spec {
                 gear: &gear,
                 skill: true,
@@ -192,7 +192,7 @@ fn configured_impale_stacks_include_zero_and_respect_the_cap() -> TestResult {
     ];
     let gear = bleed_sword();
     let evaluate = |stacks: &str| {
-        run_with_constants(
+        run(
             &Spec {
                 gear: &gear,
                 skill: true,
@@ -298,7 +298,7 @@ fn dual_wielding_combines_impale_stored_hit_avg_across_both_hands() -> TestResul
         },
     ];
     let run = |gear: &[Gear]| {
-        run_with_constants(
+        run(
             &Spec {
                 gear,
                 skill: true,

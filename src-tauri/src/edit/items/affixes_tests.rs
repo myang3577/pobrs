@@ -77,7 +77,7 @@ fn affix_entry(spec: &AffixSpec<'_>) -> Value {
 
 fn poe1_bases() -> Value {
     json!([
-        {"name": "Steel Ring", "base_id": null, "item_type": "Ring", "sub_type": null,
+        {"implicit_mod_types": [], "name": "Steel Ring", "base_id": null, "item_type": "Ring", "sub_type": null,
          "socket_limit": null, "tags": ["ring", "default"],
          "influence_tags": {"shaper": "ring_shaper"},
          "implicit": "Adds (3-4) to (10-14) Physical Damage to Attacks",
@@ -225,12 +225,14 @@ fn poe1_bundle_with_affixes() -> Result<pob_app::GameBundle, Box<dyn std::error:
         .push(json!(28650));
     let nodes = raw_tree["nodes"].as_array_mut().ok_or("tree nodes")?;
     nodes.push(json!({
+        "mastery_effect_ids": [],
         "id": 2491, "name": "Large Jewel Socket", "kind": "jewel_socket",
         "ascendancy_name": null, "class_start_index": null, "group_id": 7,
         "orbit": 1, "orbit_index": 1, "out_edges": [], "in_edges": [],
         "stats": [], "grant_passive_points": 0
     }));
     nodes.push(json!({
+        "mastery_effect_ids": [],
         "id": 28650, "name": "Position Proxy", "kind": "normal",
         "ascendancy_name": null, "class_start_index": null, "group_id": 7,
         "orbit": null, "orbit_index": null, "out_edges": [], "in_edges": [],
@@ -257,7 +259,7 @@ fn state_with_poe2_affixes() -> Result<DesktopState, Box<dyn std::error::Error>>
     let mut bundle = test_bundle_internal(Game::Poe2)?;
     let mut raw = serde_json::to_value(&bundle.data)?;
     raw["bases"] = json!([
-        {"name": "Iron Ring", "base_id": null, "item_type": "Ring", "sub_type": null,
+        {"implicit_mod_types": [], "name": "Iron Ring", "base_id": null, "item_type": "Ring", "sub_type": null,
          "socket_limit": null, "tags": ["ring", "default"], "influence_tags": {},
          "implicit": "Adds 1 to 4 Physical Damage to Attacks",
          "req_level": 1, "req_str": 0, "req_dex": 0, "req_int": 0, "hidden": false,

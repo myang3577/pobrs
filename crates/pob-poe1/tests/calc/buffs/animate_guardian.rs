@@ -2,7 +2,7 @@
 
 use pob_core::build_xml::BuildDocument;
 use pob_data_gen::game_data::GameDataBundle;
-use pob_poe1::calc::{Poe1CalcOutput, calculate_build_with_constants, group_active_skill_names};
+use pob_poe1::calc::{Poe1CalcOutput, calculate_build, group_active_skill_names};
 use serde_json::json;
 
 use crate::calc::fixtures::{START_NODE, SkillSpec, add_skill};
@@ -75,11 +75,11 @@ fn run_guardian_in_sets(
             level="1" quality="0" count="1" {gem_attrs}/></Skill>"#
     );
     let bundle = serde_json::from_value(serde_json::to_value(guardian_data()?)?)?;
-    Ok(calculate_build_with_constants(
+    Ok(calculate_build(
         &guardian_build(&group, lines, active_set, sets)?,
         &tree(&[START_NODE])?,
         &bundle,
-        None,
+        &crate::constants()?,
     )?)
 }
 
@@ -119,9 +119,9 @@ fn guardian_uses_the_active_skill_index_after_a_disabled_vaal_effect() -> TestRe
         ["TestSpell", "AnimateGuardian", "AnimateGuardian"]
     );
     let tree = tree(&[START_NODE])?;
-    let out = calculate_build_with_constants(&doc, &tree, &bundle, None)?;
+    let out = calculate_build(&doc, &tree, &bundle, &crate::constants()?)?;
     let baseline = guardian_build(group, &[], 1, BODY_ARMOUR_IN_SECOND_SET)?;
-    let baseline = calculate_build_with_constants(&baseline, &tree, &bundle, None)?;
+    let baseline = calculate_build(&baseline, &tree, &bundle, &crate::constants()?)?;
     assert_eq!(out.stat("Life") - baseline.stat("Life"), 25.0);
     Ok(())
 }
@@ -202,7 +202,7 @@ fn aura_gain(group: &str, nodes: &str) -> Result<f64, Box<dyn std::error::Error>
     ])?;
     let life = |lines: &[&str]| -> Result<f64, Box<dyn std::error::Error>> {
         let doc = guardian_build_with_nodes(group, lines, 1, BODY_ARMOUR_IN_SECOND_SET, nodes)?;
-        Ok(calculate_build_with_constants(&doc, &tree, &bundle, None)?.stat("Life"))
+        Ok(calculate_build(&doc, &tree, &bundle, &crate::constants()?)?.stat("Life"))
     };
     Ok(life(AURA)? - life(&[])?)
 }

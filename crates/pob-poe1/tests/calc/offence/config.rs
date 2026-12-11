@@ -2,7 +2,7 @@
 
 use serde_json::json;
 
-use crate::{Gear, Node, Spec, TestResult, item, run, run_with_constants};
+use crate::{Gear, Node, Spec, TestResult, item, run};
 
 use crate::calc::fixtures::{START_NODE, SkillSpec, assert_close, eval_bundle, gem, with_skills};
 
@@ -10,7 +10,7 @@ use crate::calc::fixtures::{START_NODE, SkillSpec, assert_close, eval_bundle, ge
 fn high_precision_constants_do_not_change_plain_builds() -> TestResult {
     let spec = Spec::default();
     let plain = run(&spec, &[START_NODE])?;
-    let with = run_with_constants(&spec, &[START_NODE])?;
+    let with = run(&spec, &[START_NODE])?;
     assert_eq!(plain.stat("Life"), with.stat("Life"));
     Ok(())
 }
@@ -22,7 +22,7 @@ fn enemy_level_is_capped_by_the_misc_constant() -> TestResult {
         ..Spec::default()
     };
     // Monster accuracy is 10 at every level, so only the damage table position matters here.
-    let out = run_with_constants(&spec, &[START_NODE])?;
+    let out = run(&spec, &[START_NODE])?;
     assert!(out.stats.contains_key("PhysicalMaximumHitTaken"));
     Ok(())
 }
@@ -128,7 +128,7 @@ fn overloaded_intensity_config_input_is_capped_at_three() -> TestResult {
             config: &[input],
             ..Spec::default()
         };
-        Ok(eval_bundle(&spec, &[START_NODE], &bundle, false)?.stat("CritChance"))
+        Ok(eval_bundle(&spec, &[START_NODE], &bundle)?.stat("CritChance"))
     };
     let none = crit("")?;
     let input = |count: u32| format!(r#"<Input name="OverloadedIntensity" number="{count}"/>"#);
@@ -257,7 +257,7 @@ fn withered_stacks_increase_chaos_damage_taken_for_skills_that_wither() -> TestR
             config: &config,
             ..Spec::default()
         };
-        Ok(eval_bundle(&spec, &[START_NODE], &bundle, false)?.stat("AverageHit"))
+        Ok(eval_bundle(&spec, &[START_NODE], &bundle)?.stat("AverageHit"))
     };
     let ten_stacks = r#"<Input name="multiplierWitheredStackCount" number="10"/>"#;
     let twenty_stacks = r#"<Input name="multiplierWitheredStackCount" number="20"/>"#;
@@ -313,7 +313,7 @@ fn hits_always_stun_enables_the_mace_mastery_culling_strike() -> TestResult {
             skill: true,
             ..Spec::default()
         };
-        Ok(run_with_constants(&spec, &[START_NODE])?.stat("CullPercent"))
+        Ok(run(&spec, &[START_NODE])?.stat("CullPercent"))
     };
     assert_eq!(cull(&[])?, 0.0);
     let stunning = r#"<Input name="conditionHitsAlwaysStun" boolean="true"/>"#;

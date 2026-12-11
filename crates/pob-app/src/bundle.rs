@@ -5,7 +5,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use pob_core::Game;
-use pob_data_gen::constants::GameConstantsBundle;
+use pob_data_gen::constants::GameConstants;
 use pob_data_gen::default_tree_version;
 use pob_data_gen::game_data::GameDataBundle;
 use pob_data_gen::tree::PassiveTreeData;
@@ -23,8 +23,8 @@ pub struct GameBundle {
     pub trees: BTreeMap<String, PassiveTreeData>,
     /// Base items, gems, and skills.
     pub data: GameDataBundle,
-    /// Character, monster, and skill stat constants. Absent when the file is not exported.
-    pub constants: Option<GameConstantsBundle>,
+    /// Character, monster, and skill stat constants.
+    pub constants: GameConstants,
 }
 
 fn normalize_version(version: &str) -> String {
@@ -65,8 +65,8 @@ fn extra_tree_paths(game: Game, dir: &Path, default_file: &str) -> Result<Vec<Pa
 }
 
 impl GameBundle {
-    /// Loads `tree-<game>-<version>.json`, `game-data-<game>.json`, and, if it exists,
-    /// `constants-<game>.json` from `dir`.
+    /// Loads `tree-<game>-<version>.json`, `game-data-<game>.json`, and `constants-<game>.json`
+    /// from `dir`.
     ///
     /// Also loads the other `tree-<game>-<version>.json` files in `dir`, for builds of other
     /// tree versions.
@@ -83,15 +83,10 @@ impl GameBundle {
 
         let tree = PassiveTreeData::from_path(&tree_path).map_err(AppError::Bundle)?;
         let data = GameDataBundle::from_path(&data_path).map_err(AppError::Bundle)?;
-        let constants = constants_path
-            .is_file()
-            .then(|| GameConstantsBundle::from_path(&constants_path).map_err(AppError::Bundle))
-            .transpose()?;
+        let constants =
+            GameConstants::from_path(game, &constants_path).map_err(AppError::Bundle)?;
 
-        for actual in [tree.game, data.game]
-            .into_iter()
-            .chain(constants.as_ref().map(|c| c.game))
-        {
+        for actual in [tree.game, data.game] {
             validate_game(game, actual, dir)?;
         }
 
