@@ -27,8 +27,8 @@ pub(super) struct LoadTimes {
     pub(super) game_data: f64,
     /// `PassiveTreeData` of the default tree version.
     pub(super) tree: f64,
-    /// `GameConstantsBundle`. `None` when the data directory has no constants file.
-    pub(super) constants: Option<f64>,
+    /// `GameConstantsBundle`.
+    pub(super) constants: f64,
     /// Whole `GameBundle`: the three files and every other tree version of the game.
     pub(super) bundle: f64,
 }
@@ -48,11 +48,7 @@ pub(super) fn load_bundle(game: Game, dir: &Path) -> Result<(GameBundle, LoadTim
     let game_data =
         timed(|| GameDataBundle::from_path(&dir.join(format!("game-data-{game}.json"))))?;
     let tree = timed(|| PassiveTreeData::from_path(&tree_path))?;
-    let constants = if constants_path.is_file() {
-        Some(timed(|| GameConstantsBundle::from_path(&constants_path))?)
-    } else {
-        None
-    };
+    let constants = timed(|| GameConstantsBundle::from_path(&constants_path))?;
     let start = Instant::now();
     let loaded = GameBundle::load_from_dir(game, dir).map_err(|err| err.to_string())?;
     let bundle = elapsed_ms(start);

@@ -5,8 +5,8 @@
 
 local game = assert(os.getenv("POB_GAME"), "POB_GAME must be poe1 or poe2")
 local in_dir = assert(os.getenv("BENCH_IN_DIR"), "BENCH_IN_DIR must be set")
-local iterations = tonumber(os.getenv("BENCH_ITERATIONS") or "3")
-local sweep_limit = tonumber(os.getenv("BENCH_SWEEP_NODES") or "50")
+local iterations = assert(tonumber(os.getenv("BENCH_ITERATIONS")), "missing BENCH_ITERATIONS")
+local sweep_limit = assert(tonumber(os.getenv("BENCH_SWEEP_NODES")), "missing BENCH_SWEEP_NODES")
 
 local ffi = require("ffi")
 ffi.cdef([[

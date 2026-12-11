@@ -13,9 +13,10 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 PINS_FILE="$REPO_ROOT/docs/upstream-pins.toml"
 IMAGE="${POBRS_PARITY_IMAGE:-pobrs-lua-parity:latest}"
 USAGE="Usage: $0 --corpus <pobrs-parity> --data <data_dir> --pob1 <PathOfBuilding> \\
-  --pob2 <PathOfBuilding-PoE2> [--game poe1|poe2|all] [--iterations N] [--sweep-nodes M]"
+  --pob2 <PathOfBuilding-PoE2> "
 
-CORPUS="" DATA="" POB1="" POB2="" GAME="all" ITERATIONS=3 SWEEP_NODES=50
+CORPUS="" DATA="" POB1="" POB2="" ITERATIONS=5 SWEEP_NODES=50
+GAMES=(poe1 poe2)
 
 while [[ $# -gt 0 ]]; do
   [[ $# -ge 2 ]] || {
@@ -27,9 +28,6 @@ while [[ $# -gt 0 ]]; do
     --data) DATA="$2" ;;
     --pob1) POB1="$2" ;;
     --pob2) POB2="$2" ;;
-    --game) GAME="$2" ;;
-    --iterations) ITERATIONS="$2" ;;
-    --sweep-nodes) SWEEP_NODES="$2" ;;
     *)
       echo "$USAGE" >&2
       exit 2
@@ -38,32 +36,16 @@ while [[ $# -gt 0 ]]; do
   shift 2
 done
 
-case "$GAME" in
-  poe1) GAMES=(poe1) ;;
-  poe2) GAMES=(poe2) ;;
-  all) GAMES=(poe1 poe2) ;;
-  *)
-    echo "ERROR: --game must be poe1, poe2 or all" >&2
-    exit 2
-    ;;
-esac
 [[ "$(uname -s)" == "Darwin" ]] || {
   echo "ERROR: this script needs macOS (/usr/bin/time -l)" >&2
   exit 1
 }
-[[ -n "$CORPUS" && -n "$DATA" ]] || {
+[[ -n "$CORPUS" && -n "$DATA" && -n "$POB1" && -n "$POB2" ]] || {
   echo "$USAGE" >&2
   exit 2
 }
 CORPUS="$(cd "$CORPUS" && pwd)"
 DATA="$(cd "$DATA" && pwd)"
-
-for count in "$ITERATIONS" "$SWEEP_NODES"; do
-  [[ "$count" =~ ^[1-9][0-9]*$ ]] || {
-    echo "ERROR: --iterations and --sweep-nodes must be positive integers, got '$count'" >&2
-    exit 2
-  }
-done
 
 WORK="$(mktemp -d)"
 # Shows the tail of each log of a failed run before the temp directory goes away.
@@ -168,7 +150,7 @@ run_pobrs() {
     ln -s "$CORPUS/$game/builds/$id.xml" "$corpus/$game/builds/$id.xml"
   done
   /usr/bin/time -l "$REPO_ROOT/target/release/pob-parity" bench --corpus "$corpus" --data "$DATA" \
-    --game "$game" --iterations "$ITERATIONS" --sweep-nodes "$SWEEP_NODES" --interactive \
+    --game "$game" \
     >"$WORK/pobrs-$game.md" 2>"$WORK/pobrs-$game.time"
 }
 
