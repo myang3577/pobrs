@@ -12,21 +12,28 @@ use super::super::skill::minions::minion_kind;
 use super::super::skill::{self, SkillSetup};
 use super::enemy;
 use crate::calc::Poe2GameData;
+use crate::calc::output::CalcOutput;
 
 /// Returns how the calculated build uses the config options.
 pub(in crate::calc) fn of_build(
     env: &Env,
     doc: &BuildDocument,
     game: Poe2GameData<'_>,
+    out: &CalcOutput,
 ) -> ConfigUsage {
     ConfigUsage {
-        visible_options: visible_options(env, doc, game),
+        visible_options: visible_options(env, doc, game, out),
         enemy_defaults: enemy::defaults::of_build(env, game),
     }
 }
 
 /// Ids of the config options that the build uses.
-fn visible_options(env: &Env, doc: &BuildDocument, game: Poe2GameData<'_>) -> Vec<String> {
+fn visible_options(
+    env: &Env,
+    doc: &BuildDocument,
+    game: Poe2GameData<'_>,
+    out: &CalcOutput,
+) -> Vec<String> {
     let Poe2GameData {
         tree,
         data,
@@ -50,8 +57,14 @@ fn visible_options(env: &Env, doc: &BuildDocument, game: Poe2GameData<'_>) -> Ve
             visibility.record_skill(&config_skill(&setup));
         }
     });
-    if let Some(setup) = &setup {
-        visibility.record_main_skill(&config_skill(setup));
+    if let Some(mut setup) = setup {
+        // Flags that upstream sets with the outputs of the projectiles (`CalcOffence.lua`).
+        for (output, flag) in [("PierceCount", "piercing"), ("ForkCountMax", "forking")] {
+            if out.number(output).is_some_and(|count| count > 0.0) {
+                setup.skill_flags.insert(flag.to_owned());
+            }
+        }
+        visibility.record_main_skill(&config_skill(&setup));
     }
     visibility.visible_options(doc, &data.config_options)
 }

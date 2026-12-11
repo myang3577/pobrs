@@ -111,7 +111,7 @@ fn calculate_with(
         adopted.align_full_dps_rows(&mut out.full_dps_skills);
     }
     if let Some(usage) = config_usage {
-        *usage = config::usage::of_build(&env, &doc, game);
+        *usage = config::usage::of_build(&env, &doc, game, &out);
     }
     CalcResult {
         output: out,

@@ -3,6 +3,7 @@
 {"name":"conditionLowLife","effects":[{"modifier":{"name":"Condition:LowLife","value":true}}]}
 {"name":"resourceGainMode","kind":"list","default":"AVERAGE","choices":[{"value":"MIN"},{"value":"AVERAGE","effects":[{"modifier":{"name":"Condition:AverageResourceGain","value":true}}]},{"value":"MAX","effects":[{"modifier":{"name":"Condition:MaxResourceGain","value":true}}]}]}
 {"name":"warcryMode","kind":"list","choices":[{"value":"AVERAGE"},{"value":"MAX","effects":[{"modifier":{"name":"Condition:WarcryMaxHit","value":true}}]}]}
+{"name":"skillPierceCount","kind":"count","effects":[{"modifier":{"mod_type":"BASE","name":"PiercedCount","tags":[{"type":"Condition","var":"Effective"}]},"amount":{"input":"skillPierceCount","scale":1}}]}
 {"name":"overrideCrabBarriers","kind":"count","effects":[{"modifier":{"mod_type":"OVERRIDE","name":"CrabBarriers","tags":[{"type":"Condition","var":"Combat"}]},"amount":{"input":"overrideCrabBarriers","scale":1}}]}
 {"name":"targetBrandedEnemy","default":true,"effects":[{"modifier":{"name":"Condition:TargetingBrandedEnemy","value":true}}]}
 {"name":"conditionCorruptingCryStages","kind":"count","placeholder":10,"effects":[{"modifier":{"mod_type":"BASE","name":"Multiplier:CorruptingCryStageAfterFirst","tags":[{"type":"Condition","var":"Effective"}]},"amount":{"input":"conditionCorruptingCryStages","offset":-1,"scale":1}}]}
