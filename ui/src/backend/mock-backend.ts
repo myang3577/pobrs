@@ -72,8 +72,11 @@ function requireBuild(state: MockState): BuildView {
 function recalculateNext(current: BuildView, edited: BuildView): BuildView {
   const withInherited = copySetSnapshots(current, edited);
   const baseStats = { ...BASE_STATS, ...GAME_STATS[current.game] };
-  const recalculated = withClassState(
-    recalculate(withInherited, baseStats, demoTree(current.game)),
+  // The level in the automatic mode changes the stats, so it goes first.
+  const recalculated = recalculate(
+    withClassState(withInherited),
+    baseStats,
+    demoTree(current.game),
   );
   return syncBuildTreeSpecUsage(copySetSnapshots(withInherited, recalculated));
 }

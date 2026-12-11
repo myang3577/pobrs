@@ -127,7 +127,10 @@ describe("level", () => {
     await findHeader({ ascendancy: "Juggernaut", className: "Marauder", level: 4 });
     expect(mode.textContent).toBe("Auto");
 
-    await client.togglePassiveNode(5, 0);
+    const after = await client.togglePassiveNode(5, 0);
+    expect(after.level).toBe(5);
+    // The Life at level 5 with 5 nodes.
+    expect(after.stats["Life"]).toBe(3200);
     fireEvent.change(screen.getByLabelText("Ascendancy"), { target: { value: "Berserker" } });
     await findHeader({ ascendancy: "Berserker", className: "Marauder", level: 5 });
 
