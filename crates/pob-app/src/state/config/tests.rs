@@ -1,10 +1,10 @@
 //! Unit tests for config input removal and multi-block custom modifiers.
 
 use pob_core::Game;
-use pob_core::build_xml::{BuildDocument, ConfigInput, CustomModifierBlock, Unmodelled};
+use pob_core::build_xml::{BuildDocument, ConfigInput};
 
 use crate::edit_tests::{doc, state_with};
-use crate::{AppError, AppState, evaluate_build};
+use crate::{AppError, AppState, CustomModifierInput, evaluate_build};
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
@@ -18,12 +18,11 @@ const CONFIG_XML: &str = r#"<PathOfBuilding>
 </ConfigSet></Config>
 </PathOfBuilding>"#;
 
-fn mod_block(title: &str, enabled: bool, text: &str) -> CustomModifierBlock {
-    CustomModifierBlock {
+pub(super) fn mod_block(title: &str, enabled: bool, text: &str) -> CustomModifierInput {
+    CustomModifierInput {
         title: title.to_owned(),
         enabled,
         text: text.to_owned(),
-        unmodelled: Unmodelled::default(),
     }
 }
 
@@ -156,7 +155,17 @@ fn set_custom_modifier_blocks_preserves_blocks_removes_legacy_and_skips_noop() -
     ];
     state.set_custom_modifier_blocks(blocks.clone())?;
     let set = &doc(&state)?.config_sets[0];
-    assert_eq!(set.custom_modifier_blocks, blocks);
+    assert_eq!(
+        set.custom_modifier_blocks
+            .iter()
+            .map(|block| (block.title.as_str(), block.enabled, block.text.as_str()))
+            .collect::<Vec<_>>(),
+        [
+            ("A", true, "+10 to Strength"),
+            ("Off", false, "+99 to Intelligence"),
+            ("Buffs", true, "+25 to maximum Life"),
+        ]
+    );
     assert!(
         !set.inputs.iter().any(|input| input.name() == "customMods"),
         "legacy customMods input must be removed"

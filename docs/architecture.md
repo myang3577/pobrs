@@ -79,7 +79,9 @@ all of its data, also the data that `pobrs` does not use.
   read. `pob-app` writes them back on the same element. Comments and the blank space between
   elements are not data.
 - **Edits**: Unmodelled data is part of its element. A delete removes it, a copy copies it, and an
-  undo restores it. A pasted skill group is a new group, so it has none.
+  undo restores it. A pasted skill group is a new group, so it has none. An edit of the custom
+  modifier blocks sends only the title, state, and text of each block. A block keeps the data of the
+  old block with the same title, or else of the old block at the same position.
 - **Not kept**: `CALCULATED_RESULTS` lists the results of an upstream calculation that are stale
   after an edit: `<PlayerStat>`, `<MinionStat>`, `<FullDPSSkill>`, `<Buffs>`, and the
   `<ExportedBuffs>` of `<Party>`. Upstream does not read them when it loads a build. `pobrs` writes

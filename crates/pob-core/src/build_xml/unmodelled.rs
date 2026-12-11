@@ -1,12 +1,12 @@
 //! XML data of a build that the typed model does not read. A save writes it back.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 
 use roxmltree::Node;
 use serde::{Deserialize, Serialize};
 
 use super::tree::weapon_set_number;
-use super::{BuildDocument, BuildXmlError, attribute_text};
+use super::{BuildDocument, BuildXmlError, ConfigInput, attribute_text};
 
 /// Calculated results that a save does not write back, as `(parent, element)` names.
 ///
@@ -113,16 +113,19 @@ impl BuildDocument {
                 .retain_parts("StatSetIndex", |effect| indexes.contains_key(effect));
         }
         for item in &mut self.items {
-            let ranges = &item.mod_ranges;
-            item.unmodelled.retain_parts("ModRange", |id| {
-                ranges.iter().any(|range| range.id.to_string() == id)
-            });
+            let ranges: HashSet<String> = item
+                .mod_ranges
+                .iter()
+                .map(|range| range.id.to_string())
+                .collect();
+            item.unmodelled
+                .retain_parts("ModRange", |id| ranges.contains(id));
         }
         for set in &mut self.config_sets {
             for (element, values) in [("Input", &set.inputs), ("Placeholder", &set.placeholders)] {
-                set.unmodelled.retain_parts(element, |name| {
-                    values.iter().any(|value| value.name() == name)
-                });
+                let names: HashSet<&str> = values.iter().map(ConfigInput::name).collect();
+                set.unmodelled
+                    .retain_parts(element, |name| names.contains(name));
             }
         }
     }
