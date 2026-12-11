@@ -2,7 +2,7 @@
 
 use super::SkillFunc;
 use crate::calc::offence::timing;
-use pob_core::mod_db::{Mod, ModFlags, ModStore, ModTag, ModType, MultiplierTag};
+use pob_core::mod_db::{EvalConfig, Mod, ModFlags, ModStore, ModTag, ModType, MultiplierTag};
 
 /// Time between two hits of one Spark projectile on the same enemy.
 const SPARK_HIT_INTERVAL: f64 = 0.66;
@@ -162,6 +162,22 @@ fn wave_of_conviction(func: &mut SkillFunc<'_, '_>) {
     let multiplier = func.inc(&["WaveOfConvictionDurationDotMulti"]) * ticks;
     let expired = ModTag::multiplier("WoCDurationExpired");
     func.add_tagged("DotMultiplier", ModType::Base, multiplier, Some(expired));
+}
+
+/// Increases to the speed of arrows also apply to the area of effect.
+pub(super) fn arrow_speed_to_area(func: &mut SkillFunc<'_, '_>) {
+    let bow = EvalConfig {
+        flags: ModFlags::BOW,
+        ..EvalConfig::default()
+    };
+    for entry in func
+        .db
+        .tabulate(Some(ModType::Inc), &["ProjectileSpeed"], &bow)
+    {
+        let mut area = entry.source_mod;
+        "AreaOfEffect".clone_into(&mut area.name);
+        func.db.add_mod(area);
+    }
 }
 
 /// Rage that Rage Vortex sacrifices.

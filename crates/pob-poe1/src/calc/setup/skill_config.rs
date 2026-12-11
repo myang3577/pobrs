@@ -18,7 +18,7 @@ const ENEMY_RADII: [(&str, f64); 4] = [
 type Skill = (&'static str, bool);
 
 /// Inputs that set a `SkillData` value of a skill.
-const SKILL_DATA: [(&str, &str, Option<Skill>); 9] = [
+const SKILL_DATA: [(&str, &str, Option<Skill>); 10] = [
     ("detonateDeadCorpseLife", "corpseLife", None),
     (
         "darkPactSkeletonLife",
@@ -45,6 +45,11 @@ const SKILL_DATA: [(&str, &str, Option<Skill>); 9] = [
         "stormRainBeamOverlap",
         "beamOverlapMultiplier",
         Some(("Storm Rain", false)),
+    ),
+    (
+        "stormRainActiveArrows",
+        "activeArrowMultiplier",
+        Some(("Storm Rain of the Conduit", false)),
     ),
     (
         "tornadoShotSecondaryHitChance",

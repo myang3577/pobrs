@@ -66,6 +66,7 @@ fn ball_lightning(func: &mut SkillFunc<'_, '_>) {
     let first = ((distance - radius) / per_strike).ceil().max(1.0);
     let last = ((distance + radius).min(PROJECTILE_DISTANCE_CAP) / per_strike).floor();
     let strikes = (last + 1.0 - first).min(max_strikes).max(0.0);
+    func.out.set("NormalHitsPerCast", strikes);
     if (strikes - 1.0).abs() > f64::EPSILON {
         func.scale_shown_dps(strikes);
     }

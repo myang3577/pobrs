@@ -96,12 +96,13 @@ impl MainSkill<'_> {
         });
     }
 
-    /// False when the skill needs a shield and the off hand has none.
-    pub(super) fn has_required_shield(&self, env: &Env<'_>) -> bool {
-        !(self.has_type("RequiresShield") || self.has_flag("shieldAttack"))
-            || env
-                .item("Weapon 2")
-                .is_some_and(|item| item.item_type == "Shield")
+    /// False when the skill needs a shield or a staff and the character has none.
+    pub(super) fn has_required_item(&self, env: &Env<'_>) -> bool {
+        let wields =
+            |slot: &str, kind: &str| env.item(slot).is_some_and(|item| item.item_type == kind);
+        let needs_shield = self.has_type("RequiresShield") || self.has_flag("shieldAttack");
+        (!needs_shield || wields("Weapon 2", "Shield"))
+            && (!self.has_type("RequiresStaff") || wields("Weapon 1", "Staff"))
     }
 }
 

@@ -38,7 +38,9 @@ pub(super) struct AilmentSummary {
 }
 
 pub(super) struct HitState<'a> {
+    /// Hits per second, with the DPS multiplier.
     pub(super) speed: f64,
+    pub(super) dps_multiplier: f64,
     pub(super) hit_chance: f64,
     pub(super) crit_chance: f64,
     table: &'a ConversionTable,
@@ -444,6 +446,7 @@ pub(super) fn calculate(
     }
     let state = HitState {
         speed,
+        dps_multiplier: timing::dps_multiplier(db, cfg),
         hit_chance,
         crit_chance,
         table: &table,

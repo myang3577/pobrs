@@ -13,7 +13,7 @@ mod traps;
 use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModTag, ModType};
 
 use super::skill::MainSkill;
-use crate::calc::modlib::{set_skill_data, skill_data_num};
+use crate::calc::modlib::{set_skill_data, skill_data_flag, skill_data_num};
 use crate::calc::output::Poe1CalcOutput;
 use crate::calc::setup::Env;
 
@@ -135,6 +135,9 @@ impl SkillFunc<'_, '_> {
 pub(super) fn pre_skill_type(func: &mut SkillFunc<'_, '_>) {
     if func.id() == "RageVortex" {
         scaling::rage_vortex(func);
+    }
+    if skill_data_flag(func.db, func.cfg, "arrowSpeedAppliesToAreaOfEffect") {
+        scaling::arrow_speed_to_area(func);
     }
 }
 

@@ -11,6 +11,11 @@ use crate::calc::output::Poe1CalcOutput;
 use crate::calc::setup::Env;
 use crate::calc::weapon::DAMAGE_TYPES;
 
+const KNOCKBACK_DISTANCE: f64 = 4.0;
+/// Chill effect of a chilling area, and the highest chill effect, in percent.
+const CHILL_BASE: f64 = 10.0;
+const CHILL_CAP: f64 = 30.0;
+
 /// Elemental ailments that `CalcOffence.lua` handles beside ignite:
 /// `(name, associated_damage_type, base_duration, is_alt)`.
 const AILMENTS: [(&str, &str, f64, bool); 6] = [
@@ -21,6 +26,33 @@ const AILMENTS: [(&str, &str, f64, bool); 6] = [
     ("Brittle", "Cold", 4.0, true),
     ("Sap", "Lightning", 4.0, true),
 ];
+
+/// Effect of an area that chills without a hit.
+fn chilling_area(env: &Env<'_>, db: &dyn ModStore, cfg: &EvalConfig, out: &mut Poe1CalcOutput) {
+    let enemy_cfg = EvalConfig::default();
+    let player = [
+        "EnemyChillDuration",
+        "EnemyAilmentDuration",
+        "EnemyElementalAilmentDuration",
+    ];
+    let enemy = [
+        "SelfChillDuration",
+        "SelfAilmentDuration",
+        "SelfElementalAilmentDuration",
+    ];
+    let inc =
+        db.sum(ModType::Inc, &player, cfg) + env.enemy_db.sum(ModType::Inc, &enemy, &enemy_cfg);
+    let more = db.more(&player, cfg) * env.enemy_db.more(&enemy, &enemy_cfg);
+    out.set("ChillDurationMod", (1.0 + inc / 100.0) * more);
+    let effect = modifier(db, cfg, &["EnemyChillEffect"])
+        * modifier(&env.enemy_db, &enemy_cfg, &["SelfChillEffect"]);
+    out.set("ChillEffectMod", effect);
+    let cap = db
+        .override_val(&["ChillMax"], &enemy_cfg)
+        .and_then(|value| value.as_number())
+        .unwrap_or_else(|| CHILL_CAP + db.sum(ModType::Base, &["ChillMax"], &enemy_cfg));
+    out.set("ChillSourceEffect", (CHILL_BASE * effect).floor().min(cap));
+}
 
 fn non_attack_misc(env: &Env<'_>, db: &dyn ModStore, cfg: &EvalConfig, out: &mut Poe1CalcOutput) {
     out.set("FistOfWarDamageEffect", 1.0);
@@ -50,6 +82,11 @@ fn non_attack_misc(env: &Env<'_>, db: &dyn ModStore, cfg: &EvalConfig, out: &mut
         "KnockbackChance",
         (kb_hit * (1.0 - cc) + kb_crit * cc + self_kb).min(100.0),
     );
+
+    if out.stat("KnockbackChance") > 0.0 {
+        let distance = KNOCKBACK_DISTANCE * modifier(db, cfg, &["EnemyKnockbackDistance"]);
+        out.set("KnockbackDistance", round(distance));
+    }
 
     let stun_red = -db.sum(ModType::Inc, &["EnemyStunThreshold"], cfg);
     let thresh_mod = if stun_red > 75.0 {
@@ -123,6 +160,9 @@ pub(in crate::calc::offence) fn calculate(
     out.set("KnockbackChanceOnCrit", knockback);
     if !skill.is_attack() {
         non_attack_misc(env, db, cfg, out);
+        if skill.has_type("ChillingArea") || skill.has_type("NonHitChill") {
+            chilling_area(env, db, cfg, out);
+        }
     }
     for resource in ["Life", "Mana", "EnergyShield"] {
         let regen = env
@@ -400,7 +440,7 @@ pub(in crate::calc::offence) fn read_chances(
     if skill.is_attack() {
         out.set("BleedChance", bleed_hit * (1.0 - cc) + bleed_crit * cc);
     }
-    out.set("ImpaleChance", impale_hit * (1.0 - cc) + impale_crit * cc);
+    out.set("ImpaleChance", impale_hit);
     out.set("ImpaleChanceOnCrit", impale_crit);
     Chances {
         bleed_hit,

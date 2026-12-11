@@ -42,6 +42,7 @@ pub(super) fn set_attached(func: &mut SkillFunc<'_, '_>) {
     set_activation_time(func);
     // Wintertide Brand adds the damage of its attached Brands to its stages.
     if func.id() == "WintertideBrand" && func.part() == 1 {
+        func.set("countsAttachedBrandsInDamage", 1.0);
         wintertide(func, count);
     } else {
         func.scale_shown_dps(count);

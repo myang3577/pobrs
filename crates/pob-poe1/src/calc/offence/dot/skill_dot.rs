@@ -137,6 +137,15 @@ fn stack_rate(skill: &MainSkill<'_>, out: &Poe1CalcOutput) -> f64 {
     out.stat(stat)
 }
 
+/// Records that the skill itself created the ground effect.
+fn set_ground_source(stat: &str, out: &mut Poe1CalcOutput) {
+    match stat {
+        "BurningGroundDPS" => out.set_flag("BurningGroundFromIgnite", false),
+        "CausticGroundDPS" => out.set_flag("CausticGroundFromPoison", false),
+        _ => {}
+    }
+}
+
 /// Sets `TotalDotInstance`, `TotalDotCalcSection`, `TotalDot`, and the ground effects. Returns
 /// `TotalDot`.
 pub(in crate::calc::offence) fn calc_skill_dot(
@@ -159,6 +168,7 @@ pub(in crate::calc::offence) fn calc_skill_dot(
     } else if let Some(stat) = ground {
         let best = out.stat(stat).max(instance);
         out.set(stat, best);
+        set_ground_source(stat, out);
         0.0
     } else {
         let brands = if skill_data_flag(db, cfg, "countsAttachedBrandsInDamage") {

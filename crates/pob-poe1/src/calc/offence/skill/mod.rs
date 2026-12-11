@@ -132,7 +132,7 @@ fn build_active_skill<'a>(
         main.use_shield();
     }
     let disabled = auras::skill_disabled(&env.db, &cfg, group.source.is_some(), &main.skill_types);
-    main.enabled = !disabled && main.has_required_shield(env) && main.weapons_usable(env);
+    main.enabled = !disabled && main.has_required_item(env) && main.weapons_usable(env);
     main
 }
 

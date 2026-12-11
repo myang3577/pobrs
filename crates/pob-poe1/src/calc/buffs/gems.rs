@@ -58,6 +58,9 @@ pub(in crate::calc) fn add_mine_modifiers(
     Some(count)
 }
 
+/// Stages after the first one of the part of Scorching Ray that shows its maximum stages.
+const SCORCHING_RAY_STAGES: f64 = 7.0;
+
 /// Applies stage multipliers (`CalcActiveSkill.lua:682-691`), defaulting to `max_stages` when
 /// no manual stage count is saved.
 pub(in crate::calc) fn add_stage_modifiers(
@@ -67,6 +70,13 @@ pub(in crate::calc) fn add_stage_modifiers(
     stage_count: Option<u32>,
 ) {
     let name = skill.name.replace(' ', "");
+    if cfg.skill_part == Some(2) && matches!(skill.id.as_str(), "ScorchingRay" | "ScorchingRayAltX")
+    {
+        let stages = SCORCHING_RAY_STAGES;
+        db.state
+            .set_multiplier(&format!("{name}StageAfterFirst"), stages);
+        return;
+    }
     let max_stages = db.sum(
         ModType::Base,
         &[&format!("Multiplier:{name}MaxStages")],

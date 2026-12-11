@@ -292,6 +292,16 @@ fn calc_projectile(
         proj.min(proj_max).max(proj_min)
     };
     out.set("ProjectileCount", proj_count);
+    if db.flag(&["AdditionalProjectilesAddBouncesInstead"], cfg) {
+        let sum = |name: &str| db.sum(ModType::Base, &[name], cfg);
+        let bounces = if db.flag(&["SingleProjectile"], cfg) {
+            0.0
+        } else {
+            sum("ProjectileCount") + sum("BounceCount") - 1.0
+        };
+        let more = db.more(&["ProjectileCount"], cfg);
+        out.set("BounceCount", (bounces * more).floor());
+    }
     calc_split(env, skill, db, cfg, out);
     calc_fork(db, cfg, out);
     calc_pierce(env, db, cfg, out);
@@ -446,6 +456,16 @@ pub(super) fn calculate(
         );
     }
     calc_aura_and_reservation(skill, db, cfg, out);
+    if skill.has_type("Link") {
+        out.set(
+            "LinkEffectMod",
+            modifier(db, cfg, &["LinkEffect", "BuffEffect"]),
+        );
+    }
+    if skill.has_type("Buff") && skill.has_type("Herald") {
+        let effect = modifier(db, cfg, &["BuffEffect", "BuffEffectOnSelf"]);
+        out.set("HeraldBuffEffectMod", effect);
+    }
     let impale_mod = modifier(db, cfg, &["ImpaleDuration"]).max(0.0);
     out.set("ImpaleDurationMod", impale_mod);
     let debuff_mult = super::timing::debuff_duration_mult(env, cfg);

@@ -211,6 +211,8 @@ pub(super) fn calculate_with(
     if let Some(brands) = super::offence::active_brands(env) {
         env.db.state.set_multiplier("ActiveBrand", brands);
     }
+    super::shrines::apply(env);
+    charges::calculate(env, out, false);
     if let Some((limit, summoned)) = super::offence::totems_summoned(env) {
         out.set("ActiveTotemLimit", limit);
         out.set("TotemsSummoned", summoned);
@@ -219,8 +221,6 @@ pub(super) fn calculate_with(
             .state
             .set_multiplier("TotemsSummoned", summoned);
     }
-    super::shrines::apply(env);
-    charges::calculate(env, out, false);
     primary::armour_es_to_life(env);
     attributes(env, out, &mut capture);
     life_and_mana(env, out);

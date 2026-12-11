@@ -29,6 +29,11 @@ pub(super) fn apply(func: &mut SkillFunc<'_, '_>) -> bool {
             let overlap = func.data_opt("beamOverlapMultiplier").unwrap_or(1.0);
             storm_rain(func, overlap);
         }
+        "StormRainAltX" if part == 2 => {
+            let arrows = func.data_opt("activeArrowMultiplier").unwrap_or(1.0);
+            let allowed = func.base("StormRainAllowedStormArrows");
+            storm_rain(func, arrows.min(allowed));
+        }
         "StormRainAltY" if part == 2 => {
             let arrows = func.base("StormRainAllowedStormArrows");
             storm_rain(func, arrows);

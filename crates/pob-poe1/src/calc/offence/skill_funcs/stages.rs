@@ -4,8 +4,6 @@ use super::SkillFunc;
 use crate::calc::offence::timing;
 use pob_core::mod_db::{ModStore, ModType};
 
-/// Stages of Scorching Ray after the first one.
-const SCORCHING_RAY_STAGES: f64 = 7.0;
 /// Highest number of stages of Penance Brand of Dissipation after the first one.
 const PENANCE_BRAND_STAGES: f64 = 19.0;
 
@@ -25,7 +23,6 @@ pub(super) fn set_sustainable(func: &mut SkillFunc<'_, '_>) {
             let activations = (duration / func.data("hitTimeOverride")).floor();
             (activations - 1.0).clamp(0.0, PENANCE_BRAND_STAGES)
         }
-        "ScorchingRay" | "ScorchingRayAltX" => SCORCHING_RAY_STAGES,
         "EarthquakeAltX" => {
             let ticks = (duration * 10.0).floor();
             func.add("Multiplier:100msEarthquakeDuration", ModType::Base, ticks);
