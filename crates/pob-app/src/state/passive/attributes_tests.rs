@@ -48,6 +48,7 @@ fn chosen(state: &AppState) -> Result<[Vec<u32>; 3], &'static str> {
         str_nodes,
         dex_nodes,
         int_nodes,
+        ..
     } = spec(state)?
         .attribute_overrides
         .first()
