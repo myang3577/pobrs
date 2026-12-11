@@ -1,8 +1,17 @@
-//! State of a calculated skill that decides which stats a display shows.
+//! Stats of a calculation, and the state of its skill that decides which stats show.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use serde::{Deserialize, Serialize};
+
+/// Sets a stat that can be infinite. A value that is not a number removes the stat.
+pub fn set_unbounded_stat(stats: &mut BTreeMap<String, f64>, name: &str, value: f64) {
+    if value.is_nan() {
+        stats.remove(name);
+    } else {
+        stats.insert(name.to_owned(), value);
+    }
+}
 
 /// Skill flags and skill data of the skill that an actor uses.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]

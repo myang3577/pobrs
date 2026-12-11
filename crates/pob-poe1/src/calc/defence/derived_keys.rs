@@ -123,7 +123,7 @@ pub(super) fn survival_time(env: &Env<'_>, out: &mut Poe1CalcOutput) {
     out.set("enemySkillTime", time);
     let survival = out.stat("TotalNumberOfHits") * time;
     if survival.is_finite() {
-        out.set("EHPSurvivalTime", survival);
+        out.set_unbounded("EHPSurvivalTime", survival);
     }
 }
 

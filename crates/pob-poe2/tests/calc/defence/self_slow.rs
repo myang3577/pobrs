@@ -48,13 +48,12 @@ fn slowing_potency_of_debuffs_scales_the_chill_on_the_player() -> Result<(), Str
 }
 
 #[test]
-fn enemy_without_action_speed_has_an_infinite_survival_time_that_is_not_stored()
--> Result<(), String> {
-    // Chill and freeze slows of 100% in total leave no action speed. Infinite outputs are dropped.
+fn enemy_without_action_speed_has_an_infinite_survival_time() -> Result<(), String> {
+    // Chill and freeze slows of 100% in total leave no action speed.
     let frozen = r#"<Input name="conditionEnemyFrozen" boolean="true"/>"#;
     let out = eval(&format!("{NO_BOSS}{CHILLED_ENEMY}{frozen}"))?;
     assert!(num(&out, "enemySkillTime").is_err());
-    assert!(num(&out, "EHPSurvivalTime").is_err());
+    assert_eq!(num(&out, "EHPSurvivalTime")?, f64::INFINITY);
     assert!(num(&out, "TotalEHP")? > 0.0);
     Ok(())
 }

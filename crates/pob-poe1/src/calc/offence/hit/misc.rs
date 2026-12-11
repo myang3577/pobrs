@@ -50,7 +50,11 @@ fn non_attack_misc(env: &Env<'_>, db: &dyn ModStore, cfg: &EvalConfig, out: &mut
         "KnockbackChance",
         (kb_hit * (1.0 - cc) + kb_crit * cc + self_kb).min(100.0),
     );
+}
 
+/// Stun threshold and stun duration of the enemy.
+fn enemy_stun(env: &Env<'_>, db: &dyn ModStore, cfg: &EvalConfig, out: &mut Poe1CalcOutput) {
+    let cc = out.stat("CritChance") / 100.0;
     let stun_red = -db.sum(ModType::Inc, &["EnemyStunThreshold"], cfg);
     let thresh_mod = if stun_red > 75.0 {
         1.0 - (75.0 + (stun_red - 75.0) * 25.0 / (stun_red - 50.0)) / 100.0
@@ -124,6 +128,7 @@ pub(in crate::calc::offence) fn calculate(
     if !skill.is_attack() {
         non_attack_misc(env, db, cfg, out);
     }
+    enemy_stun(env, db, cfg, out);
     for resource in ["Life", "Mana", "EnergyShield"] {
         let regen = env
             .enemy_db

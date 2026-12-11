@@ -43,6 +43,7 @@ pub use setup::{
 use std::collections::BTreeMap;
 
 use pob_core::build_xml::BuildDocument;
+use pob_core::mod_db::{ModQuery, ModQueryResult};
 use pob_data_gen::constants::Poe1Constants;
 use pob_data_gen::game_data::{GameDataBundle, SkillDef};
 use pob_data_gen::tree::PassiveTreeData;
@@ -92,9 +93,32 @@ pub fn calculate_build(
     data: &GameDataBundle,
     constants: &Poe1Constants,
 ) -> CalcResult {
-    let mut env = setup::build_env(doc, tree, data, constants)?;
+    let data = Poe1GameData {
+        tree,
+        data,
+        constants,
+    };
+    calculate_with_mods(doc, &data, &[]).map(|(out, _)| out)
+}
+
+/// Calculates a build as [`calculate_build`] does, and reads the modifiers of `queries`.
+///
+/// # Errors
+///
+/// Returns the errors of [`calculate_build`].
+pub fn calculate_with_mods(
+    doc: &BuildDocument,
+    data: &Poe1GameData<'_>,
+    queries: &[&ModQuery],
+) -> Result<(Poe1CalcOutput, Vec<ModQueryResult>), CalcError> {
+    let mut env = setup::build_env(doc, data.tree, data.data, data.constants)?;
     let mut out = Poe1CalcOutput::default();
     defence::calculate(&mut env, &mut out);
     offence::calculate(&env, &mut out);
-    Ok(out)
+    let mods = if queries.is_empty() {
+        Vec::new()
+    } else {
+        offence::hit::mod_queries::run(&env, &out, queries)
+    };
+    Ok((out, mods))
 }

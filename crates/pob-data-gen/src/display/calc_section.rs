@@ -1,9 +1,9 @@
 //! Sections of the Calcs tab.
 
-use pob_core::mod_db::ModType;
+use pob_core::mod_db::{ModQuery, ModType};
 use serde::Deserialize;
 
-use super::{CalcText, TextPart};
+use super::CalcText;
 
 /// A section of the Calcs tab.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
@@ -98,39 +98,6 @@ pub struct CalcEntry {
     pub mods: Option<ModQuery>,
     /// When it shows.
     pub condition: DisplayCondition,
-}
-
-/// A query for modifiers.
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
-pub struct ModQuery {
-    /// Modifier names.
-    pub names: Vec<String>,
-    /// Modifier type. `None` is every type.
-    pub mod_type: Option<ModType>,
-    /// Context of the skill, such as `skill`, `weapon1`, or `poison`. `None` reads the modifiers
-    /// of the actor.
-    pub cfg: Option<String>,
-    /// Reads the modifiers of the enemy.
-    pub enemy: bool,
-    /// Actor of the query.
-    pub actor: Option<String>,
-    /// Source type of the modifiers, such as `Item`.
-    pub source: Option<String>,
-}
-
-impl CalcCell {
-    /// The entries whose totals the text shows.
-    pub fn total_entries(&self) -> impl Iterator<Item = &CalcEntry> {
-        self.format
-            .iter()
-            .flat_map(|text| &text.0)
-            .filter_map(|part| match part {
-                TextPart::Mods { entries, .. } => Some(entries),
-                _ => None,
-            })
-            .flatten()
-            .filter_map(|&index| self.entries.get(index))
-    }
 }
 
 /// The condition fields, which upstream writes next to the other fields. `serde` cannot flatten

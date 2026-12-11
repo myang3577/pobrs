@@ -368,6 +368,26 @@ fn is_elemental_kind(kind: &str) -> bool {
     matches!(kind, "Fire" | "Cold" | "Lightning")
 }
 
+/// Sets the average of one type of damage after mitigation. For a hit that is not critical, it
+/// sets the range and the factor of the mitigation too.
+fn record_type(
+    out: &mut Poe1CalcOutput,
+    (kind, is_crit): (&str, bool),
+    (min, max): (f64, f64),
+    (average, raw_average): (f64, f64),
+) {
+    if is_crit {
+        out.set(&format!("{kind}CritAverage"), average);
+        return;
+    }
+    out.set(&format!("{kind}HitAverage"), average);
+    out.set(&format!("{kind}Min"), min);
+    out.set(&format!("{kind}Max"), max);
+    if raw_average != 0.0 {
+        out.set(&format!("{kind}EffMult"), average / raw_average);
+    }
+}
+
 fn eval_hit_pass(
     env: &Env<'_>,
     skill: &MainSkill<'_>,
@@ -386,11 +406,6 @@ fn eval_hit_pass(
         cfg: &pass_cfg,
         table: base_calc.table,
         base: base_calc.base,
-    };
-    let key = if crit_mult.is_some() {
-        "CritAverage"
-    } else {
-        "HitAverage"
     };
     let mut total = 0.0;
     let mut phys_raw = 0.0;
@@ -413,7 +428,8 @@ fn eval_hit_pass(
                 out.set("CritDamageRolls", rolls);
             }
         }
-        out.set(&format!("{kind}{key}"), average);
+        let range = (min, max);
+        record_type(out, (kind, crit_mult.is_some()), range, (average, raw_avg));
         if *kind == "Physical" {
             phys_raw = raw_avg;
         }
@@ -461,10 +477,8 @@ pub(super) fn average_hit(
         eval_hit_pass(env, skill, &base_calc, Some(crit_mult), hit_scale, out);
     let (hit_total, phys_raw_hit, hit_min, hit_max) =
         eval_hit_pass(env, skill, &base_calc, None, hit_scale, out);
-    if !skill.is_attack() {
-        out.set("TotalMin", hit_min);
-        out.set("TotalMax", hit_max);
-    }
+    out.set("TotalMin", hit_min);
+    out.set("TotalMax", hit_max);
     let chance = crit / 100.0;
     out.set(
         "impaleStoredHitAvg",

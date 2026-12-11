@@ -213,7 +213,7 @@ pub(super) fn ailment_source_damage(
     (hit_min, hit_max, crit_min, crit_max)
 }
 
-fn dot_cfg_for(cfg: &EvalConfig, ailment: &str, dmg_idx: usize) -> EvalConfig {
+pub(super) fn dot_cfg_for(cfg: &EvalConfig, ailment: &str, dmg_idx: usize) -> EvalConfig {
     let mut dot_cfg = cfg.clone();
     let melee_bit = if cfg.flags.contains(ModFlags::MELEE) {
         ModFlags::MELEE_HIT

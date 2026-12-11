@@ -1,5 +1,7 @@
-//! Hit calculation, modifier breakdown, and secondary hit outputs.
+//! Hit calculation, modifier breakdown, modifier queries, and secondary hit outputs.
 
 pub(super) mod breakdown;
+pub(super) mod hands;
 pub(super) mod hit_pass;
 pub(super) mod misc;
+pub(in crate::calc) mod mod_queries;

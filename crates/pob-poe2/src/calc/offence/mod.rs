@@ -11,7 +11,7 @@ mod extra;
 mod full_dps;
 pub(super) use full_dps::skill_setup_and_level;
 mod hands;
-mod hit;
+pub(super) mod hit;
 mod mechanics;
 mod outputs;
 mod skill_cfg;

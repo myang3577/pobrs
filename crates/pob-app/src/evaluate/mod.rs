@@ -4,17 +4,19 @@ mod allocation;
 #[cfg(test)]
 mod allocation_tests;
 mod auto_level;
+mod calcs_tab;
+mod calcs_target;
 mod display;
 #[cfg(test)]
 mod tree_version_tests;
 
-use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::thread;
 
 use pob_core::breakdown::{FullDpsSkillRow, StatBreakdown};
-use pob_core::build_xml::{BuildDocument, SkillGroup, TreeSpec};
+use pob_core::build_xml::{BuildDocument, TreeSpec};
+use pob_core::mod_db::{ModQuery, ModQueryResult};
 use pob_core::tree_annotations::PassiveTreeAnnotations;
 use pob_core::{Game, SkillState};
 use pob_data_gen::constants::GameConstants;
@@ -24,9 +26,15 @@ use serde::{Deserialize, Serialize};
 
 pub use allocation::{AllocationCounts, WeaponSetPointCounts, allocation_counts};
 pub(crate) use auto_level::evaluate_with_auto_level;
-pub use display::{SidebarRow, SidebarSection, SidebarView, sidebar_view};
+pub use calcs_tab::{CalcsView, CellBreakdownPart, CellBreakdownView, calcs_view};
+pub use calcs_target::CalcsSkillTarget;
+use calcs_target::targeted_doc;
+pub use display::{
+    CalcCellView, CalcRowView, CalcSectionView, CalcSubSectionView, SidebarRow, SidebarSection,
+    SidebarView, TextSpan, sidebar_view,
+};
 
-use crate::{AppError, GameBundle, group_active_skill_options};
+use crate::{AppError, GameBundle};
 
 /// Calculated `mainOutput` stats of one build, for either game.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -270,12 +278,27 @@ pub fn evaluate_build(
     doc: &BuildDocument,
     bundle: &GameBundle,
 ) -> Result<UnifiedCalcOutput, AppError> {
+    evaluate_with_mods(doc, bundle, &[]).map(|(output, _)| output)
+}
+
+/// Calculates a build as [`evaluate_build`] does, and reads the modifiers of `queries`.
+fn evaluate_with_mods(
+    doc: &BuildDocument,
+    bundle: &GameBundle,
+    queries: &[&ModQuery],
+) -> Result<(UnifiedCalcOutput, Vec<ModQueryResult>), AppError> {
     let tree = resolve_eval_tree(doc, bundle)?;
-    match &bundle.constants {
+    let data = &bundle.data;
+    let (mut output, mods) = match &bundle.constants {
         GameConstants::Poe1(constants) => {
-            let out = pob_poe1::calc::calculate_build(doc, tree, &bundle.data, constants)
+            let data = pob_poe1::calc::Poe1GameData {
+                tree,
+                data,
+                constants,
+            };
+            let (out, mods) = pob_poe1::calc::calculate_with_mods(doc, &data, queries)
                 .map_err(|err| AppError::Calc(err.to_string()))?;
-            Ok(UnifiedCalcOutput {
+            let output = UnifiedCalcOutput {
                 game: Game::Poe1,
                 stats: out.stats,
                 flags: out.flags,
@@ -285,11 +308,17 @@ pub fn evaluate_build(
                 full_dps_skills: finite_full_dps_rows(out.full_dps_skills),
                 skill: out.skill,
                 minion_skill: out.minion_skill,
-            })
+            };
+            (output, mods)
         }
         GameConstants::Poe2(constants) => {
-            let result = pob_poe2::calc::calculate_build(doc, tree, &bundle.data, constants);
-            Ok(UnifiedCalcOutput {
+            let data = pob_poe2::calc::Poe2GameData {
+                tree,
+                data,
+                constants,
+            };
+            let result = pob_poe2::calc::calculate_with_mods(doc, &data, queries);
+            let output = UnifiedCalcOutput {
                 game: Game::Poe2,
                 stats: result.output.numbers,
                 flags: result.output.flags,
@@ -299,9 +328,15 @@ pub fn evaluate_build(
                 full_dps_skills: finite_full_dps_rows(result.output.full_dps_skills),
                 skill: result.output.skill,
                 minion_skill: result.output.minion_skill,
-            })
+            };
+            (output, result.mods)
         }
+    };
+    // Upstream has the average hit of an attack for its weapons only.
+    if output.skill.has_flag("attack") {
+        output.stats.remove("AverageHit");
     }
+    Ok((output, mods))
 }
 
 /// Returns the passive tree annotations of `doc`: nodes that items allocate by name, nodes that
@@ -391,132 +426,12 @@ pub fn stat_breakdown(
     Ok(breakdown.and_then(sanitize_breakdown))
 }
 
-/// Skill that the Calcs view calculates in place of the build's main skill. `None` fields keep
-/// the values of the build.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub struct CalcsSkillTarget {
-    /// Zero-based skill group index in the active skill set.
-    pub group_index: Option<usize>,
-    /// 1-based index of the active skill in the group, as in `main_active_skill`.
-    pub active_skill: Option<u32>,
-    /// 1-based part of the active skill.
-    pub skill_part: Option<u32>,
-}
-
-fn invalid(message: String) -> AppError {
-    AppError::InvalidInput(message)
-}
-
-fn clamped_index(raw: u32, len: usize) -> usize {
-    usize::try_from(raw).unwrap_or(1).clamp(1, len) - 1
-}
-
-/// Applies the active skill and skill part of `target` to the group that it inspects.
-fn apply_group_target(
-    game: Game,
-    bundle: &GameBundle,
-    group: &mut SkillGroup,
-    target: &CalcsSkillTarget,
-) -> Result<(), AppError> {
-    let options = group_active_skill_options(game, Some(&bundle.data), group);
-    let selected = if let Some(active) = target.active_skill {
-        let count = options.len();
-        let index = usize::try_from(active)
-            .ok()
-            .and_then(|v| v.checked_sub(1))
-            .filter(|&i| i < count)
-            .ok_or_else(|| invalid(format!("active skill {active} is not in 1..={count}")))?;
-        group.main_active_skill = active;
-        Some(index)
-    } else {
-        (!options.is_empty()).then(|| clamped_index(group.main_active_skill, options.len()))
-    };
-    let Some(part) = target.skill_part else {
-        return Ok(());
-    };
-    let option = selected
-        .and_then(|i| options.get(i))
-        .ok_or_else(|| invalid("the skill group has no active skill".to_owned()))?;
-    let gem_idx = option.gem_index;
-    let gem = group
-        .gems
-        .get_mut(gem_idx)
-        .ok_or_else(|| invalid(format!("gem {gem_idx} is not in the skill group")))?;
-    let max_part = option.part_count.max(1);
-    if part == 0 || part > max_part {
-        return Err(invalid(format!(
-            "skill part {part} is not in 1..={max_part}"
-        )));
-    }
-    gem.skill_part = Some(part);
-    Ok(())
-}
-
-/// Returns `doc` with the main skill of `target`. A default target borrows `doc` unchanged.
-fn targeted_doc<'a>(
-    doc: &'a BuildDocument,
-    bundle: &GameBundle,
-    target: &CalcsSkillTarget,
-) -> Result<Cow<'a, BuildDocument>, AppError> {
-    if *target == CalcsSkillTarget::default() {
-        return Ok(Cow::Borrowed(doc));
-    }
-    let mut copy = doc.clone();
-    let set_index = copy
-        .skill_sets
-        .iter()
-        .position(|set| set.id == copy.active_skill_set)
-        .unwrap_or(0);
-    let groups = copy
-        .skill_sets
-        .get_mut(set_index)
-        .map_or(&mut [][..], |set| set.groups.as_mut_slice());
-    let group_count = groups.len();
-    let group_index = target.group_index.unwrap_or_else(|| {
-        if copy.game == Game::Poe1 && group_count > 0 {
-            clamped_index(copy.meta.main_socket_group, group_count)
-        } else {
-            usize::try_from(copy.meta.main_socket_group)
-                .ok()
-                .and_then(|pos| pos.checked_sub(1))
-                .unwrap_or(usize::MAX)
-        }
-    });
-    let group = groups.get_mut(group_index).ok_or_else(|| {
-        invalid(format!(
-            "skill group {group_index} is not in 0..{group_count}"
-        ))
-    })?;
-    apply_group_target(copy.game, bundle, group, target)?;
-    copy.meta.main_socket_group = u32::try_from(group_index + 1)
-        .map_err(|_| invalid(format!("skill group {group_index} is too large")))?;
-    if copy.game == Game::Poe2 {
-        pob_poe2::calc::apply_adopted_group_target(&mut copy, &bundle.data);
-    }
-    Ok(Cow::Owned(copy))
-}
-
-/// Calculates `doc` with the main skill of `target`, without changing `doc`.
-///
-/// # Errors
-///
-/// Returns [`AppError::InvalidInput`] when `target` selects a group, active skill, or skill part
-/// that does not exist, and the errors of [`evaluate_build`].
-pub fn evaluate_calcs_target(
-    doc: &BuildDocument,
-    bundle: &GameBundle,
-    target: &CalcsSkillTarget,
-) -> Result<UnifiedCalcOutput, AppError> {
-    resolve_eval_tree(doc, bundle)?;
-    evaluate_build(&*targeted_doc(doc, bundle, target)?, bundle)
-}
-
 /// Calculates the modifier breakdown of one stat of `doc` with the main skill of `target`, without
 /// changing `doc`.
 ///
 /// # Errors
 ///
-/// Returns the errors of [`evaluate_calcs_target`] and [`stat_breakdown`].
+/// Returns the errors of [`calcs_view`] and [`stat_breakdown`].
 pub fn stat_breakdown_for_target(
     doc: &BuildDocument,
     bundle: &GameBundle,

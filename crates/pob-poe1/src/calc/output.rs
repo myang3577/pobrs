@@ -38,6 +38,12 @@ impl Poe1CalcOutput {
         }
     }
 
+    /// Sets a numeric stat that can be infinite, such as the chaos damage that an immune character
+    /// can take.
+    pub fn set_unbounded(&mut self, name: &str, value: f64) {
+        pob_core::set_unbounded_stat(&mut self.stats, name, value);
+    }
+
     /// Sets a boolean stat.
     pub fn set_flag(&mut self, name: &str, value: bool) {
         self.flags.insert(name.to_owned(), value);

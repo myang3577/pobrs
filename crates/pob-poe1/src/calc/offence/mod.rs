@@ -10,7 +10,7 @@ mod crit;
 mod cull;
 mod damage;
 mod dot;
-mod hit;
+pub(super) mod hit;
 mod leech;
 mod mitigation;
 pub(super) mod skill;
@@ -24,6 +24,7 @@ use self::ailments::AilmentSummary;
 pub(super) use self::ailments::dot_cfg_for;
 pub(super) use self::dot::DOT_DPS_CAP;
 use self::hit::breakdown::{SkillStage, capture_skill};
+use self::hit::hands;
 use self::hit::hit_pass::{SERVER_TICK_RATE, hit_pass, speed};
 use self::skill::{MainSkill, SkillActor};
 use self::skill_misc::skill_state::{self, CalculatedSkill};
@@ -310,11 +311,10 @@ fn calculate_skill_with(
     leech::calculate(env, &hands, double_hits, out);
     // Upstream sets `AverageBurstDamage` inside each hit pass, so dual-wielding keeps the last
     // pass's `AverageDamage` (`CalcOffence.lua:3846-3849`).
-    let last_average = off_pass.as_ref().map_or_else(
-        || out.stat("AverageDamage"),
-        |(off, _, _)| off.stat("AverageDamage"),
-    );
+    let off_hit = off_pass.as_ref().map(|(off, _, _)| off);
+    let last_average = off_hit.unwrap_or(out).stat("AverageDamage");
     skill_misc::calculate(env, skill, &db, &cfg, last_average, out);
+    record_weapons(skill, main_hit.as_ref(), off_hit, out);
     let summary = finish_skill_ailments(
         env,
         &hands[0],
@@ -324,6 +324,27 @@ fn calculate_skill_with(
         breakdown,
     );
     (total_dps, summary, mirage)
+}
+
+/// Records the stats of each weapon of an attack. A single weapon has the stats of the attack.
+fn record_weapons(
+    skill: &MainSkill<'_>,
+    main_hit: Option<&Poe1CalcOutput>,
+    off_hit: Option<&Poe1CalcOutput>,
+    out: &mut Poe1CalcOutput,
+) {
+    if !skill.is_attack() {
+        return;
+    }
+    let single = out.clone();
+    let name = if skill.has_base_flag("shieldAttack") {
+        "OffHand"
+    } else {
+        "MainHand"
+    };
+    let mut weapons = vec![(name, main_hit.unwrap_or(&single))];
+    weapons.extend(off_hit.map(|off| ("OffHand", off)));
+    hands::record(&weapons, out);
 }
 
 fn finish_skill_ailments(

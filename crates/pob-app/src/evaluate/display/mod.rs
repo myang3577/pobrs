@@ -1,8 +1,38 @@
 //! What the sidebar and the Calcs tab show of a calculation, by the display lists of upstream.
 
 mod actor;
+mod breakdowns;
+mod calcs;
+#[cfg(test)]
+mod calcs_tests;
 mod sidebar;
 #[cfg(test)]
 mod sidebar_tests;
 
+use std::collections::HashMap;
+
+use pob_core::mod_db::{ModQuery, ModQueryResult};
+
+use super::UnifiedCalcOutput;
+use actor::Actor;
+
+pub use calcs::{CalcCellView, CalcRowView, CalcSectionView, CalcSubSectionView, TextSpan};
+pub(super) use calcs::{CalcSections, CellBreakdown};
 pub use sidebar::{SidebarRow, SidebarSection, SidebarView, sidebar_view};
+
+/// The sections of the Calcs tab for a calculation. `show_minion` shows the minion of the skill.
+pub(super) fn calc_sections<'a>(
+    output: &'a UnifiedCalcOutput,
+    show_minion: bool,
+    mods: HashMap<&'a ModQuery, &'a ModQueryResult>,
+) -> CalcSections<'a> {
+    let player = Actor::player(output);
+    let minion = Actor::minion(output);
+    CalcSections {
+        game: output.game,
+        actor: minion.filter(|_| show_minion).unwrap_or(player),
+        player,
+        has_minion: minion.is_some(),
+        mods,
+    }
+}

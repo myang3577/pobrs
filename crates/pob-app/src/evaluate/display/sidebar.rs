@@ -8,7 +8,8 @@ use pob_data_gen::display::{
 use serde::Serialize;
 
 use super::actor::Actor;
-use crate::evaluate::{UnifiedCalcOutput, supported_breakdown_stats};
+use super::breakdowns::supported_breakdown;
+use crate::evaluate::UnifiedCalcOutput;
 
 /// The stat that starts a section of the sidebar, and the title of the section. Upstream has gaps
 /// and no titles. A gap without a title here stays a gap.
@@ -34,17 +35,6 @@ const COST_WARNINGS: &[(&str, &str)] = &[
     ("Energy Shield", "ESCostWarningList"),
     ("Unreserved life%", "LifePercentCostPercentCostWarningList"),
     ("Unreserved Mana%", "ManaPercentCostPercentCostWarningList"),
-];
-
-/// Outputs of the sidebar whose breakdown has the name of another output.
-const BREAKDOWN_ALIASES: &[(&str, &str)] = &[
-    ("PreEffectiveCritChance", "CritChance"),
-    ("EffectiveBlockChance", "BlockChance"),
-    ("EffectiveSpellBlockChance", "SpellBlockChance"),
-    ("EffectiveSpellSuppressionChance", "SpellSuppressionChance"),
-    ("LifeRegenRecovery", "LifeRegen"),
-    ("ManaRegenRecovery", "ManaRegen"),
-    ("EnergyShieldRegenRecovery", "EnergyShieldRegen"),
 ];
 
 /// Outputs that are true when a warning applies.
@@ -278,13 +268,9 @@ impl<'a> ActorSidebar<'a> {
         })
     }
 
-    /// The supported breakdown of the output `name`.
+    /// The output whose breakdown explains the output `name`.
     fn breakdown(&self, name: &str) -> Option<String> {
-        let alias = BREAKDOWN_ALIASES.iter().find(|(alias, _)| *alias == name);
-        let key = self.actor.key(alias.map_or(name, |(_, stat)| stat));
-        supported_breakdown_stats(self.game)
-            .contains(&key.as_str())
-            .then_some(key)
+        supported_breakdown(self.game, &self.actor.key(name)).map(str::to_owned)
     }
 
     fn note(&self, stat: &DisplayStat, value: f64) -> Option<String> {

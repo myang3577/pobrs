@@ -17,7 +17,7 @@ pub(super) use hit_time::{
     HitTiming, HitTimingInput, apply_channel_hit_time, apply_stage_modifiers, hit_rate, hit_timing,
 };
 pub(super) use minion::minion_actor;
-pub(super) use skill_dot::{SkillDot, generic_skill_dot};
+pub(super) use skill_dot::{SkillDot, dot_flags, generic_skill_dot};
 pub(super) use speed_conversions::{
     apply_cast_speed_to_projectile_speed, apply_projectile_speed_to_bow_damage,
 };
@@ -92,6 +92,7 @@ pub(super) fn record(inp: &ExtraOffenceInput<'_>, out: &mut CalcOutput) {
     buildup::record_freeze_duration(inp, out);
     if !inp.is_attack {
         spell_hit::record_spell_hit_scaling(inp, out);
-        ailment_chances::record_spell_ailments_and_stun(inp, out);
+        ailment_chances::record_spell_ailments(inp, out);
     }
+    ailment_chances::record_stun(inp, &inp.passes[0], out);
 }

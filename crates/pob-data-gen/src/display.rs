@@ -15,10 +15,11 @@ use std::fs;
 use std::path::Path;
 
 use pob_core::Game;
+use pob_core::mod_db::ModQuery;
 use serde::Deserialize;
 
 pub use calc_section::{
-    CalcCell, CalcEntry, CalcRow, CalcSection, CalcSubSection, DisplayCondition, ModQuery,
+    CalcCell, CalcEntry, CalcRow, CalcSection, CalcSubSection, DisplayCondition,
 };
 pub use lua_function::{LuaArg, LuaFunction, LuaOutput, LuaValue};
 pub use number_format::{NumberFormat, group_thousands};
@@ -54,14 +55,14 @@ impl DisplayData {
             .map_err(|err| format!("invalid display lists in {}: {err}", path.display()))
     }
 
-    /// Every modifier query that the cells of the Calcs tab show.
+    /// Every modifier query of the cells of the Calcs tab.
     pub fn mod_queries(&self) -> impl Iterator<Item = &ModQuery> {
         self.calc_sections
             .iter()
             .flat_map(|section| &section.sub_sections)
             .flat_map(|sub| &sub.rows)
             .flat_map(|row| &row.cells)
-            .flat_map(CalcCell::total_entries)
+            .flat_map(|cell| &cell.entries)
             .filter_map(|entry| entry.mods.as_ref())
     }
 }

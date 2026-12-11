@@ -4,7 +4,7 @@ use pob_core::mod_db::{ModDB, ModStore, ModType};
 
 use super::triggers::trigger_rate;
 use super::{
-    CombinedHandStats, HandResult, burst, costs, extra, hit::stats as hit_stats, skill_stats,
+    CombinedHandStats, HandResult, burst, costs, extra, hit, hit::stats as hit_stats, skill_stats,
 };
 use crate::calc::damage::{Damage, Enemy, TYPES};
 use crate::calc::output::CalcOutput;
@@ -222,6 +222,7 @@ pub(super) fn record(inp: &SkillOutputs<'_>, o: &mut CalcOutput) {
             o.set("GemQuality", base_q + bonus_q);
         }
     }
+    hit::hands::record(&inp.hit_stats(), o);
 }
 
 fn record_cooldown_uses_and_detonation(inp: &SkillOutputs<'_>, o: &mut CalcOutput) {

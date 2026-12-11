@@ -22,7 +22,7 @@ mod tree;
 
 use pob_core::breakdown::StatBreakdown;
 use pob_core::build_xml::BuildDocument;
-use pob_core::mod_db::{EvalConfig, ModStore, ModType};
+use pob_core::mod_db::{EvalConfig, ModQuery, ModStore, ModType};
 use pob_data_gen::constants::Poe2Constants;
 use pob_data_gen::game_data::GameDataBundle;
 use pob_data_gen::tree::PassiveTreeData;
@@ -63,15 +63,33 @@ pub fn calculate_build(
     data: &GameDataBundle,
     constants: &Poe2Constants,
 ) -> CalcResult {
-    calculate_with(doc, tree, data, constants, None)
+    let data = Poe2GameData {
+        tree,
+        data,
+        constants,
+    };
+    calculate_with(doc, &data, None, &[])
+}
+
+/// Calculates a build as [`calculate_build`] does, and reads the modifiers of `queries`.
+#[must_use]
+pub fn calculate_with_mods(
+    doc: &BuildDocument,
+    data: &Poe2GameData<'_>,
+    queries: &[&ModQuery],
+) -> CalcResult {
+    calculate_with(doc, data, None, queries)
 }
 
 fn calculate_with(
     doc: &BuildDocument,
-    tree: &PassiveTreeData,
-    data: &GameDataBundle,
-    constants: &Poe2Constants,
+    &Poe2GameData {
+        tree,
+        data,
+        constants,
+    }: &Poe2GameData<'_>,
     mut breakdown: Option<&mut StatBreakdown>,
+    queries: &[&ModQuery],
 ) -> CalcResult {
     // Adoption removes the merged granted groups, so the gem requirements must count the result.
     let adopted = skill::with_adopted_legacy_groups(doc, data);
@@ -136,9 +154,15 @@ fn calculate_with(
     if let Some(adopted) = &adopted {
         adopted.align_full_dps_rows(&mut out.full_dps_skills);
     }
+    let mods = if queries.is_empty() {
+        Vec::new()
+    } else {
+        offence::hit::mod_queries::run(&env, doc, data, constants, queries)
+    };
     CalcResult {
         output: out,
         warnings: env.warnings,
+        mods,
     }
 }
 

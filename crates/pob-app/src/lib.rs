@@ -12,11 +12,12 @@ mod state;
 pub use bundle::GameBundle;
 pub use error::AppError;
 pub use evaluate::{
-    AllocationCounts, CalcsSkillTarget, GroupSpiritReservation, ItemDiffPreview, NodeDiffPreview,
-    SidebarRow, SidebarSection, SidebarView, StatDelta, UnifiedCalcOutput, WeaponSetPointCounts,
-    active_spec, active_spec_index, allocation_counts, evaluate_build, evaluate_calcs_target,
-    passive_tree_annotations, sidebar_view, stat_breakdown, stat_breakdown_for_target,
-    supported_breakdown_stats,
+    AllocationCounts, CalcCellView, CalcRowView, CalcSectionView, CalcSubSectionView,
+    CalcsSkillTarget, CalcsView, CellBreakdownPart, CellBreakdownView, GroupSpiritReservation,
+    ItemDiffPreview, NodeDiffPreview, SidebarRow, SidebarSection, SidebarView, StatDelta, TextSpan,
+    UnifiedCalcOutput, WeaponSetPointCounts, active_spec, active_spec_index, allocation_counts,
+    calcs_view, evaluate_build, passive_tree_annotations, sidebar_view, stat_breakdown,
+    stat_breakdown_for_target, supported_breakdown_stats,
 };
 pub use export::export_xml;
 pub use import::{BuildSummary, import_build_input};

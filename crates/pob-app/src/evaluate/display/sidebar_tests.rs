@@ -26,7 +26,7 @@ fn texts(view: &SidebarView) -> Vec<(String, String)> {
         .collect()
 }
 
-fn pairs(want: &[(&str, &str)]) -> Vec<(String, String)> {
+pub(super) fn pairs(want: &[(&str, &str)]) -> Vec<(String, String)> {
     want.iter()
         .map(|(label, text)| ((*label).to_owned(), (*text).to_owned()))
         .collect()

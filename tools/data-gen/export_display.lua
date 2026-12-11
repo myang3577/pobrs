@@ -164,7 +164,12 @@ local function encode_cell(cell)
 end
 
 local function encode_row(row)
-	local parts = members(row)
+	local copy = copyTable(row)
+	local color, label = marked_text(row.label or ""):match("^({color:%u+})(.+)$")
+	if color then
+		copy.color, copy.label = color, label
+	end
+	local parts = members(copy)
 	parts[#parts + 1] = '"cells":' .. map(row, encode_cell)
 	return object(parts)
 end

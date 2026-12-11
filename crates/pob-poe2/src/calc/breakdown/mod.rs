@@ -109,13 +109,7 @@ pub fn stat_breakdown(
         return Err(CalcError::UnknownClass);
     }
     let mut breakdown = StatBreakdown::new(stat_key);
-    let result = calculate_with(
-        build,
-        data.tree,
-        data.data,
-        data.constants,
-        Some(&mut breakdown),
-    );
+    let result = calculate_with(build, data, Some(&mut breakdown), &[]);
     offence::capture_output(&mut breakdown, &result.output);
     Ok(result
         .output
