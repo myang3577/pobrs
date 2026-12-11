@@ -36,6 +36,9 @@ const PRECEDENCE: &[&[(&str, BinaryOp)]] = &[
     &[("*", BinaryOp::Multiply), ("/", BinaryOp::Divide)],
 ];
 
+/// Highest number of tokens of a function. It limits the depth of an expression too.
+const MAX_TOKENS: usize = 256;
+
 fn tokenize(source: &str) -> Result<Vec<Token>, String> {
     let mut tokens = Vec::new();
     let mut rest = source.trim_start();
@@ -64,6 +67,9 @@ fn tokenize(source: &str) -> Result<Vec<Token>, String> {
             (Token::Symbol(symbol), symbol.len())
         };
         tokens.push(token);
+        if tokens.len() > MAX_TOKENS {
+            return Err(format!("more than {MAX_TOKENS} tokens"));
+        }
         rest = rest[length..].trim_start();
     }
     Ok(tokens)

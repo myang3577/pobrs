@@ -2,7 +2,7 @@
 
 use serde::Deserialize;
 
-use super::{LuaFunction, NumberFormat};
+use super::{NumberFormat, OutputCondition, StatCondition, StatText};
 
 /// One line of the sidebar.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
@@ -25,7 +25,7 @@ pub enum StatSuffix {
     /// Fixed text.
     Text(String),
     /// A function of the value and the output. No text means no suffix.
-    Function(LuaFunction),
+    Function(StatText),
 }
 
 /// What a stat value measures.
@@ -81,20 +81,20 @@ pub struct DisplayStat {
     /// Skill flag that the main skill must not have.
     pub not_flag: Option<String>,
     /// Whether the row shows.
-    pub cond_func: Option<LuaFunction>,
+    pub cond_func: Option<StatCondition>,
     /// Gives a warning for the build.
-    pub warn_func: Option<LuaFunction>,
+    pub warn_func: Option<StatText>,
     /// Shows the value in red when `warn_func` gives a warning.
     #[serde(default)]
     pub warn_color: bool,
     /// Text in parentheses after the value.
     pub suffix: Option<StatSuffix>,
     /// Whether the suffix shows.
-    pub suffix_cond_func: Option<LuaFunction>,
+    pub suffix_cond_func: Option<StatCondition>,
     /// Output name of the amount over the cap.
     pub over_cap_stat: Option<String>,
     /// Whether the amount over the cap shows. Upstream does not read it.
-    pub over_cap_stat_cond_func: Option<LuaFunction>,
+    pub over_cap_stat_cond_func: Option<StatCondition>,
     /// Shows the change of the stat in percent too.
     #[serde(default)]
     pub comp_percent: bool,
@@ -120,6 +120,6 @@ pub struct DisplayNote {
     pub val: String,
     /// Color name of the label.
     pub color: Option<String>,
-    /// Whether the row shows. The only argument is the output.
-    pub cond_func: LuaFunction,
+    /// Whether the row shows.
+    pub cond_func: OutputCondition,
 }

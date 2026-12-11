@@ -1,9 +1,9 @@
 //! Sections of the Calcs tab.
 
-use pob_core::mod_db::{ModQuery, ModType};
+use pob_core::mod_db::{ModQuery, ModType, SKILL_CONTEXTS};
 use serde::Deserialize;
 
-use super::CalcText;
+use super::{CalcText, TextPart, required_list};
 
 /// A section of the Calcs tab.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
@@ -18,6 +18,7 @@ pub struct CalcSection {
     /// Color name of the header.
     pub color: String,
     /// Parts of the section. The conditions of the first part apply to the section.
+    #[serde(deserialize_with = "required_list")]
     pub sub_sections: Vec<CalcSubSection>,
 }
 
@@ -46,7 +47,7 @@ pub struct DisplayCondition {
 
 /// A part of a section that collapses on its own.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
-#[serde(from = "SubSectionFields")]
+#[serde(try_from = "SubSectionFields")]
 pub struct CalcSubSection {
     /// Header.
     pub label: String,
@@ -76,7 +77,7 @@ pub struct CalcRow {
 
 /// A cell of a row.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
-#[serde(from = "CellFields")]
+#[serde(try_from = "CellFields")]
 pub struct CalcCell {
     /// Text. An empty cell has none.
     pub format: Option<CalcText>,
@@ -88,7 +89,7 @@ pub struct CalcCell {
 
 /// A part of the breakdown of a cell.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
-#[serde(from = "EntryFields")]
+#[serde(try_from = "EntryFields")]
 pub struct CalcEntry {
     /// Header.
     pub label: Option<String>,
@@ -150,22 +151,44 @@ with_condition! {
     }
 }
 
-impl From<SubSectionFields> for CalcSubSection {
-    fn from(mut fields: SubSectionFields) -> Self {
-        Self {
+impl TryFrom<SubSectionFields> for CalcSubSection {
+    type Error = String;
+
+    fn try_from(mut fields: SubSectionFields) -> Result<Self, String> {
+        fields
+            .extra
+            .as_ref()
+            .map_or(Ok(()), |text| check_modifiers(text, &[]))?;
+        Ok(Self {
             condition: fields.take_condition(),
             label: fields.label,
             extra: fields.extra,
             default_collapsed: fields.default_collapsed,
             rows: fields.rows,
+        })
+    }
+}
+
+/// Checks that the modifiers that a text totals are those of entries.
+fn check_modifiers(text: &CalcText, entries: &[CalcEntry]) -> Result<(), String> {
+    for part in &text.0 {
+        let TextPart::Mods { entries: named, .. } = part else {
+            continue;
+        };
+        for &index in named {
+            if entries.get(index).is_none_or(|entry| entry.mods.is_none()) {
+                return Err(format!("no modifiers in entry {} of a cell", index + 1));
+            }
         }
     }
+    Ok(())
 }
 
 with_condition! {
     struct RowFields {
         label: Option<String>,
         color: Option<String>,
+        #[serde(deserialize_with = "required_list")]
         cells: Vec<CalcCell>,
     }
 }
@@ -188,13 +211,19 @@ with_condition! {
     }
 }
 
-impl From<CellFields> for CalcCell {
-    fn from(mut fields: CellFields) -> Self {
-        Self {
+impl TryFrom<CellFields> for CalcCell {
+    type Error = String;
+
+    fn try_from(mut fields: CellFields) -> Result<Self, String> {
+        fields
+            .format
+            .as_ref()
+            .map_or(Ok(()), |text| check_modifiers(text, &fields.entries))?;
+        Ok(Self {
             condition: fields.take_condition(),
             format: fields.format,
             entries: fields.entries,
-        }
+        })
     }
 }
 
@@ -212,8 +241,10 @@ with_condition! {
     }
 }
 
-impl From<EntryFields> for CalcEntry {
-    fn from(mut fields: EntryFields) -> Self {
+impl TryFrom<EntryFields> for CalcEntry {
+    type Error = String;
+
+    fn try_from(mut fields: EntryFields) -> Result<Self, String> {
         let condition = fields.take_condition();
         let EntryFields {
             label,
@@ -226,7 +257,15 @@ impl From<EntryFields> for CalcEntry {
             mod_source,
             ..
         } = fields;
-        Self {
+        if breakdown.is_none() && mod_name.as_ref().is_none_or(Vec::is_empty) {
+            return Err("an entry without a breakdown and without modifiers".to_owned());
+        }
+        if let Some(name) = &cfg
+            && !SKILL_CONTEXTS.contains(&name.as_str())
+        {
+            return Err(format!("unknown skill context {name:?}"));
+        }
+        Ok(Self {
             label,
             breakdown,
             mods: mod_name.map(|names| ModQuery {
@@ -238,6 +277,6 @@ impl From<EntryFields> for CalcEntry {
                 source: mod_source,
             }),
             condition,
-        }
+        })
     }
 }

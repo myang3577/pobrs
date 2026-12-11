@@ -19,6 +19,26 @@ const NUMERIC_TYPES: [ModType; 6] = [
     ModType::Min,
 ];
 
+/// Names of the contexts of a skill.
+pub const SKILL_CONTEXTS: [&str; 16] = [
+    "skill",
+    "weapon1",
+    "weapon2",
+    "bleed",
+    "poison",
+    "ignite",
+    "OHbleed",
+    "OHpoison",
+    "OHignite",
+    "decay",
+    "dot",
+    "dotPhysical",
+    "dotLightning",
+    "dotCold",
+    "dotFire",
+    "dotChaos",
+];
+
 /// A query for modifiers.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct ModQuery {
@@ -26,8 +46,7 @@ pub struct ModQuery {
     pub names: Vec<String>,
     /// Modifier type. `None` is every type.
     pub mod_type: Option<ModType>,
-    /// Context of the skill, such as `skill`, `weapon1`, or `poison`. `None` reads the modifiers
-    /// of the actor.
+    /// Context of the skill, one of [`SKILL_CONTEXTS`]. `None` reads the modifiers of the actor.
     pub cfg: Option<String>,
     /// Reads the modifiers of the enemy.
     pub enemy: bool,

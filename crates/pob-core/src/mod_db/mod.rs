@@ -28,8 +28,8 @@ pub use eval::GlobalLimits;
 pub use flags::{KeywordFlags, ModFlags};
 pub use list::ModList;
 pub use mod_query::{
-    ModQueries, ModQuery, ModQueryContext, ModQueryResult, SkillContext, dot_contexts,
-    skill_context,
+    ModQueries, ModQuery, ModQueryContext, ModQueryResult, SKILL_CONTEXTS, SkillContext,
+    dot_contexts, skill_context,
 };
 pub use query::Tabulated;
 pub use store::{Combined, ModStore, StoreState};

@@ -2,8 +2,7 @@
 
 use pob_core::Game;
 use pob_data_gen::display::{
-    DisplayData, DisplayLine, DisplayNote, DisplayStat, LuaArg, NumberFormat, StatSuffix,
-    group_thousands,
+    DisplayData, DisplayLine, DisplayNote, DisplayStat, NumberFormat, StatSuffix, group_thousands,
 };
 use serde::Serialize;
 
@@ -180,11 +179,11 @@ fn stat_warning(stat: &DisplayStat, actor: &Actor<'_>) -> Option<String> {
     }
     let value = actor.number(&stat_name(stat))?;
     if let Some(condition) = &stat.cond_func
-        && !condition.call_stat(value, actor).is_truthy()
+        && !condition.holds(value, actor)
     {
         return None;
     }
-    warn.call_stat(value, actor).into_text()
+    warn.text(value, actor)
 }
 
 /// The value of a stat that shows.
@@ -194,7 +193,7 @@ fn shown_value(stat: &DisplayStat, actor: &Actor<'_>) -> Option<f64> {
     }
     let value = actor.number(&stat_name(stat))?;
     let shows = match &stat.cond_func {
-        Some(condition) => condition.call_stat(value, actor).is_truthy(),
+        Some(condition) => condition.holds(value, actor),
         None => value != 0.0,
     };
     shows.then_some(value)
@@ -288,13 +287,13 @@ impl<'a> ActorSidebar<'a> {
             return Some(format!("+{:.0}%", over.trunc()));
         }
         if let Some(condition) = &stat.suffix_cond_func
-            && !condition.call_stat(value, &self.actor).is_truthy()
+            && !condition.holds(value, &self.actor)
         {
             return None;
         }
         match stat.suffix.as_ref()? {
             StatSuffix::Text(text) => Some(text.clone()),
-            StatSuffix::Function(function) => function.call_stat(value, &self.actor).into_text(),
+            StatSuffix::Function(function) => function.text(value, &self.actor),
         }
     }
 
@@ -306,10 +305,7 @@ impl<'a> ActorSidebar<'a> {
     }
 
     fn note_row(&self, note: &DisplayNote) -> Option<SidebarRow> {
-        note.cond_func
-            .call(&[LuaArg::Output], &self.actor)
-            .is_truthy()
-            .then_some(())?;
+        note.cond_func.holds(&self.actor).then_some(())?;
         let value = self.actor.number(&note.label_stat)?;
         Some(SidebarRow {
             breakdown: self.breakdown(&note.label_stat),

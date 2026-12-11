@@ -1,10 +1,11 @@
 //! Functions of the display lists: small Lua functions of a stat value and the output.
 
-use std::cell::RefCell;
+use std::cell::Cell;
 
 use serde::Deserialize;
 
 use super::lua_parser::parse_function;
+use super::lua_types::{Param, Types, check};
 
 /// A Lua value.
 #[derive(Debug, Clone, PartialEq)]
@@ -41,15 +42,6 @@ pub trait LuaOutput {
     /// Returns the output `name`. A name in an output table has a point, such as
     /// `MainHand.Accuracy`.
     fn get(&self, name: &str) -> LuaValue;
-}
-
-/// An argument of a function.
-#[derive(Debug, Clone)]
-pub enum LuaArg {
-    /// A value.
-    Value(LuaValue),
-    /// The output table.
-    Output,
 }
 
 /// Operators with two operands.
@@ -90,13 +82,6 @@ pub(super) enum Statement {
     If(Expr, Vec<Statement>),
 }
 
-/// A Lua function of upstream. It holds the statements that the display lists use.
-#[derive(Debug, Clone, PartialEq, Deserialize)]
-#[serde(try_from = "LuaSource")]
-pub struct LuaFunction {
-    statements: Vec<Statement>,
-}
-
 /// The source text of a function in the JSON.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -104,53 +89,115 @@ struct LuaSource {
     function: String,
 }
 
-impl TryFrom<LuaSource> for LuaFunction {
+/// A condition on the value of a stat and the output.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(try_from = "LuaSource")]
+pub struct StatCondition(LuaFunction);
+
+/// A text for the value of a stat and the output.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(try_from = "LuaSource")]
+pub struct StatText(LuaFunction);
+
+/// A condition on the output.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(try_from = "LuaSource")]
+pub struct OutputCondition(LuaFunction);
+
+impl TryFrom<LuaSource> for StatCondition {
     type Error = String;
 
-    fn try_from(source: LuaSource) -> Result<Self, Self::Error> {
-        Self::parse(&source.function)
+    fn try_from(source: LuaSource) -> Result<Self, String> {
+        LuaFunction::parse(&source.function, STAT_PARAMS).map(|(function, _)| Self(function))
     }
 }
 
+impl TryFrom<LuaSource> for StatText {
+    type Error = String;
+
+    fn try_from(source: LuaSource) -> Result<Self, String> {
+        let (function, result) = LuaFunction::parse(&source.function, STAT_PARAMS)?;
+        if !result.is_text() {
+            return Err(format!("no text from {:?}", source.function));
+        }
+        Ok(Self(function))
+    }
+}
+
+impl TryFrom<LuaSource> for OutputCondition {
+    type Error = String;
+
+    fn try_from(source: LuaSource) -> Result<Self, String> {
+        LuaFunction::parse(&source.function, &[Param::Output]).map(|(function, _)| Self(function))
+    }
+}
+
+impl StatCondition {
+    /// Whether the condition holds for a stat with the value `value`.
+    #[must_use]
+    pub fn holds(&self, value: f64, output: &dyn LuaOutput) -> bool {
+        self.0.call(value, output).is_truthy()
+    }
+}
+
+impl StatText {
+    /// The text for a stat with the value `value`.
+    #[must_use]
+    pub fn text(&self, value: f64, output: &dyn LuaOutput) -> Option<String> {
+        self.0.call(value, output).into_text()
+    }
+}
+
+impl OutputCondition {
+    /// Whether the condition holds.
+    #[must_use]
+    pub fn holds(&self, output: &dyn LuaOutput) -> bool {
+        self.0.call(0.0, output).is_truthy()
+    }
+}
+
+/// The parameters of the functions of a stat.
+const STAT_PARAMS: &[Param] = &[Param::Number, Param::Output];
+
+/// A Lua function of upstream. It holds the statements that the display lists use.
+#[derive(Debug, Clone, PartialEq)]
+struct LuaFunction {
+    statements: Vec<Statement>,
+    params: &'static [Param],
+}
+
 impl LuaFunction {
-    /// Reads the source text of a function.
-    ///
-    /// # Errors
-    ///
-    /// Returns a message if the function has syntax that this module does not know.
-    pub fn parse(source: &str) -> Result<Self, String> {
-        parse_function(source)
-            .map(|statements| Self { statements })
-            .map_err(|err| format!("{err} in {source:?}"))
+    /// Reads the source text of a function. Returns the types of its result too.
+    fn parse(source: &str, params: &'static [Param]) -> Result<(Self, Types), String> {
+        let read = || {
+            let statements = parse_function(source)?;
+            let result = check(&statements, params)?;
+            Ok((Self { statements, params }, result))
+        };
+        read().map_err(|err: String| format!("{err} in {source:?}"))
     }
 
     /// Runs the function. An error of Lua, such as a comparison with `nil`, gives `nil`.
-    #[must_use]
-    pub fn call(&self, args: &[LuaArg], output: &dyn LuaOutput) -> LuaValue {
+    fn call(&self, value: f64, output: &dyn LuaOutput) -> LuaValue {
         let scope = Scope {
-            args,
+            params: self.params,
+            value,
             output,
-            failed: RefCell::new(false),
+            failed: Cell::new(false),
         };
-        let value = scope.run(&self.statements).unwrap_or(LuaValue::Nil);
-        if scope.failed.into_inner() {
+        let result = scope.run(&self.statements).unwrap_or(LuaValue::Nil);
+        if scope.failed.get() {
             return LuaValue::Nil;
         }
-        value
-    }
-
-    /// Runs the function with a stat value and the output.
-    #[must_use]
-    pub fn call_stat(&self, value: f64, output: &dyn LuaOutput) -> LuaValue {
-        let args = [LuaArg::Value(LuaValue::Number(value)), LuaArg::Output];
-        self.call(&args, output)
+        result
     }
 }
 
 struct Scope<'a> {
-    args: &'a [LuaArg],
+    params: &'a [Param],
+    value: f64,
     output: &'a dyn LuaOutput,
-    failed: RefCell<bool>,
+    failed: Cell<bool>,
 }
 
 impl Scope<'_> {
@@ -171,23 +218,20 @@ impl Scope<'_> {
     }
 
     fn fail(&self) -> LuaValue {
-        self.failed.replace(true);
+        self.failed.set(true);
         LuaValue::Nil
     }
 
     fn eval(&self, expr: &Expr) -> LuaValue {
         match expr {
             Expr::Value(value) => value.clone(),
-            Expr::Param(index) => match self.args.get(*index) {
-                Some(LuaArg::Value(value)) => value.clone(),
+            Expr::Param(index) => match self.params.get(*index) {
+                Some(Param::Number) => LuaValue::Number(self.value),
                 // A table is true in a condition.
-                Some(LuaArg::Output) => LuaValue::Bool(true),
+                Some(Param::Output) => LuaValue::Bool(true),
                 None => LuaValue::Nil,
             },
-            Expr::Field(index, name) => match self.args.get(*index) {
-                Some(LuaArg::Output) => self.output.get(name),
-                _ => self.fail(),
-            },
+            Expr::Field(_, name) => self.output.get(name),
             Expr::Not(expr) => LuaValue::Bool(!self.eval(expr).is_truthy()),
             Expr::Negate(expr) => match self.eval(expr) {
                 LuaValue::Number(value) => LuaValue::Number(-value),
@@ -258,7 +302,9 @@ mod tests {
                 LuaValue::Text("Cleave".to_owned()),
             ),
         ]));
-        Ok(LuaFunction::parse(source)?.call_stat(value, &output))
+        Ok(LuaFunction::parse(source, STAT_PARAMS)?
+            .0
+            .call(value, &output))
     }
 
     #[test]
@@ -329,7 +375,67 @@ mod tests {
             "function(v) return v",
             "function(v) return v end end",
         ] {
-            assert!(LuaFunction::parse(source).is_err(), "{source}");
+            assert!(LuaFunction::parse(source, STAT_PARAMS).is_err(), "{source}");
         }
+    }
+
+    #[test]
+    fn rejects_an_operation_that_it_cannot_run_as_lua() {
+        for expression in [
+            // Lua makes text from the number.
+            "\"Cost \" .. v",
+            "\"Cost \" .. (o.ManaCost or 0)",
+            "\"Cost \" .. (v > 1 and o.ManaCost)",
+            // Lua makes a number from the text.
+            "o.ReqStrItem.source + 1",
+            "-\"1\"",
+            // Lua puts text in order.
+            "\"a\" < \"b\"",
+            "o.ReqStrItem.source > 1",
+            "o == v",
+            "o + 1",
+            "v.field",
+            "v > nil",
+        ] {
+            let source = format!("function(v,o) return {expression} end");
+            assert!(
+                LuaFunction::parse(&source, STAT_PARAMS).is_err(),
+                "{source}"
+            );
+        }
+        assert!(LuaFunction::parse("function(v,o,x) return x end", STAT_PARAMS).is_err());
+        assert!(LuaFunction::parse("function(o) return o.Life end", STAT_PARAMS).is_err());
+        assert!(LuaFunction::parse("function(o) return o.Life end", &[Param::Output]).is_ok());
+    }
+
+    #[test]
+    fn a_text_function_gives_text() {
+        let text = |result: &str| {
+            let function = format!("function(v,o) return {result} end");
+            StatText::try_from(LuaSource { function })
+        };
+        assert!(text("v > 1 and \"High\" or nil").is_ok());
+        assert!(text("v").is_err());
+        assert!(text("o.ManaCost").is_err());
+        assert!(text("v > 1").is_err());
+    }
+
+    #[test]
+    fn rejects_a_function_that_is_too_deep_or_too_long() {
+        let nested = |depth: usize| {
+            let (open, close) = ("(".repeat(depth), ")".repeat(depth));
+            LuaFunction::parse(
+                &format!("function(v) return {open}v{close} end"),
+                STAT_PARAMS,
+            )
+        };
+        assert!(nested(10).is_ok());
+        assert!(nested(100_000).is_err());
+        let negated = format!("function(v) return {} v end", "not ".repeat(100_000));
+        assert!(LuaFunction::parse(&negated, STAT_PARAMS).is_err());
+        let chain = format!("function(v) return v{} end", " + v".repeat(100_000));
+        assert!(LuaFunction::parse(&chain, STAT_PARAMS).is_err());
+        let blocks = format!("function(v) {}", "if v then ".repeat(100_000));
+        assert!(LuaFunction::parse(&blocks, STAT_PARAMS).is_err());
     }
 }

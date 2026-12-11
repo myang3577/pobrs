@@ -65,7 +65,7 @@ impl Comparison<'_> {
         let shows = |value, actor: &Actor<'_>| {
             stat.cond_func
                 .as_ref()
-                .is_none_or(|condition| condition.call_stat(value, actor).is_truthy())
+                .is_none_or(|condition| condition.holds(value, actor))
         };
         // There is no change between infinite values.
         let is_change = !delta.is_nan() && delta.abs() > SMALLEST_CHANGE;
