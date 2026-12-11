@@ -42,6 +42,9 @@ fn build(game: Game, items: &[(&str, &str)]) -> Result<AppState, Box<dyn std::er
         base("Withered Wand", "Wand"),
         base("Shortbow", "Bow"),
         base("Hardwood Targe", "Shield"),
+        base("Garment", "Body Armour"),
+        base("Sleek Jacket", "Body Armour"),
+        base("Emerald", "Jewel"),
         base("Corsair Sword", "One Handed Sword"),
         base("Serrated Quiver", "Quiver"),
         base("Buckler", "Shield"),
@@ -302,5 +305,60 @@ fn arcane_archery_allows_a_wand_in_the_bows_off_hand() -> TestResult {
     let slots = slots_of(&state, wand)?;
     assert!(slots.iter().any(|slot| slot == "Weapon 2"));
     state.equip_custom_item("Weapon 2", &format!("Rarity: {wand}"))?;
+    Ok(())
+}
+
+#[test]
+fn poe2_gear_socket_follows_the_parent_and_keeps_the_saved_jewel() -> TestResult {
+    let socket = "Body Armour Jewel Socket 1";
+    let emerald = "RARE\nDusk Stone\nEmerald\n+20 to maximum Life";
+    let mut state = build(
+        Game::Poe2,
+        &[
+            (
+                "Body Armour",
+                "UNIQUE\nTabula Rasa\nGarment\nSockets: J J J J J J",
+            ),
+            (socket, emerald),
+        ],
+    )?;
+    let available = |state: &AppState| -> Result<Vec<String>, Box<dyn std::error::Error>> {
+        let output = state.evaluate_active_build()?.ok_or("missing output")?;
+        Ok(crate::equipment_slots(
+            doc(state)?,
+            state.bundle(Game::Poe2),
+            &output,
+        ))
+    };
+    assert!(available(&state)?.iter().any(|slot| slot == socket));
+    let loss = compare(&state, &ComparedItem::Id(2), Some(socket))?;
+    assert!(
+        loss.iter()
+            .any(|(change, _, _, life)| *change == ItemChange::Remove && *life < 0.0)
+    );
+
+    state.equip_custom_item("Body Armour", "Rarity: NORMAL\nSleek Jacket")?;
+    assert!(!available(&state)?.iter().any(|slot| slot == socket));
+    assert_eq!(slots_of(&state, emerald)?, Vec::<String>::new());
+    assert_eq!(
+        state
+            .item_ranking_snapshot("Life", vec![format!("Rarity: {emerald}")], Some(socket))?
+            .compute()?,
+        [None]
+    );
+    assert!(matches!(
+        state.equip_pool_item(2, socket),
+        Err(AppError::InvalidInput(_))
+    ));
+    assert!(
+        doc(&state)?.item_sets[0]
+            .slots
+            .iter()
+            .any(|slot| slot.name == socket && slot.item_id == 2)
+    );
+
+    state.equip_pool_item(1, "Body Armour")?;
+    assert!(available(&state)?.iter().any(|slot| slot == socket));
+    assert_eq!(compare(&state, &ComparedItem::Id(2), Some(socket))?, loss);
     Ok(())
 }

@@ -25,7 +25,6 @@ import type { CharacterLimits } from "./items/uniques/unique-filters";
 import { NO_SETS } from "./items/pool/list/set-names";
 import type { SetNames } from "./items/pool/list/set-names";
 import { equipmentSlots } from "./items/doll/slots/equipment-slots";
-import { parseGearSocketSlot } from "./items/doll/slots/gear-sockets";
 import { useAnointRankSettings } from "./items/editor-tools/crafting/anoint/anoint-rank-settings";
 import { useGameList } from "./use-game-list";
 import { useSharedItems } from "./items/pool/shared/use-shared-items";
@@ -55,7 +54,7 @@ interface ItemsTabProps {
 
 /** `slot` when the build can use it. */
 function selectableSlot(slot: string, slots: readonly string[]): string | undefined {
-  if (slots.includes(parseGearSocketSlot(slot)?.parent ?? slot)) {
+  if (slots.includes(slot)) {
     return slot;
   }
   return undefined;

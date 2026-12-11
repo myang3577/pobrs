@@ -1,11 +1,16 @@
 // Socket counts and item IDs read clearer as literals.
 /* oxlint-disable eslint/no-magic-numbers */
 
+import type { Game, ItemView } from "../../../../backend/types";
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, within } from "@testing-library/react";
-import { gearSocketCountOf, gearSocketsByParent } from "./gear-sockets";
-import type { ItemView } from "../../../../backend/types";
+import {
+  gearSocketCountOf,
+  mockGearSocketSlots,
+} from "../../../../backend/mock-build/items/gear-sockets";
+import type { JSX } from "react";
 import { PaperDoll } from "../PaperDoll";
+import { gearSocketsByParent } from "./gear-sockets";
 import { parseMockItemCraftState } from "../../../../backend/mock-build/item-controls";
 
 const STYGIAN_RAW = "Rarity: RARE\nGlyph Cord\nStygian Vise\nHas 1 Abyssal Socket\n+40 to Strength";
@@ -24,7 +29,7 @@ function equipped(slot: string, raw: string, id: number): ItemView {
   };
 }
 
-const GEAR_SLOTS = ["Helmet", "Gloves", "Belt"];
+const GEAR_SLOTS = ["Helmet", "Gloves", "Belt", "Belt Abyssal Socket 1", "Helmet Abyssal Socket 1"];
 const ITEMS: readonly ItemView[] = [
   equipped("Belt", STYGIAN_RAW, 1),
   equipped("Belt Abyssal Socket 1", EYE_RAW, 2),
@@ -60,19 +65,32 @@ function wraithlordVariant(selected: number): string {
   ].join("\n");
 }
 
-function renderDoll(): ReturnType<typeof vi.fn<(slot: string) => void>> {
-  const onSelect = vi.fn<(slot: string) => void>();
-  render(
+interface DollData {
+  readonly game: Game;
+  readonly items: readonly ItemView[];
+  readonly slots: readonly string[];
+}
+
+function doll(
+  { game, items, slots }: DollData,
+  onSelect: (slot: string) => void = vi.fn<(slot: string) => void>(),
+): JSX.Element {
+  return (
     <PaperDoll
-      game="poe1"
-      slots={GEAR_SLOTS}
-      items={ITEMS}
+      game={game}
+      slots={slots}
+      items={items}
       selectedSlot=""
       useSecondWeaponSet={false}
       onSelect={onSelect}
       onToggleFlask={vi.fn<(slot: string) => Promise<boolean>>()}
-    />,
+    />
   );
+}
+
+function renderDoll(): ReturnType<typeof vi.fn<(slot: string) => void>> {
+  const onSelect = vi.fn<(slot: string) => void>();
+  render(doll({ game: "poe1", items: ITEMS, slots: GEAR_SLOTS }, onSelect));
   return onSelect;
 }
 
@@ -109,11 +127,10 @@ describe("gear socket sub-slots", () => {
     ]).toStrictEqual([1, 2, 0, 4, 2]);
   });
 
-  it("lists PoE 1 socket slots from item text and from equipped abyss jewels only", () => {
-    const sockets = gearSocketsByParent("poe1", ITEMS);
+  it("lists PoE 1 socket slots from the available parent item", () => {
+    const sockets = gearSocketsByParent(mockGearSocketSlots("poe1", ITEMS));
     expect(Object.fromEntries(sockets)).toStrictEqual({
       Belt: ["Belt Abyssal Socket 1"],
-      Gloves: ["Gloves Abyssal Socket 1", "Gloves Abyssal Socket 2"],
       Helmet: ["Helmet Abyssal Socket 1"],
     });
   });
@@ -125,7 +142,8 @@ describe("gear socket sub-slots", () => {
       1,
     );
     const body = equipped("Body Armour", "Rarity: RARE\nDusk\nSacred Vestments\nSockets: S J J", 2);
-    expect(Object.fromEntries(gearSocketsByParent("poe2", [ring, body]))).toStrictEqual({
+    const sockets = gearSocketsByParent(mockGearSocketSlots("poe2", [ring, body]));
+    expect(Object.fromEntries(sockets)).toStrictEqual({
       "Body Armour": ["Body Armour Jewel Socket 1", "Body Armour Jewel Socket 2"],
       "Ring 1": ["Ring 1 Jewel Socket 1"],
     });
@@ -133,17 +151,24 @@ describe("gear socket sub-slots", () => {
 
   it("renders filled and empty socket chips that select their slot", () => {
     const onSelect = renderDoll();
-    const gloves = screen.getByRole("group", { name: "Gloves abyssal sockets" });
-    const labels = within(gloves)
-      .getAllByRole("button")
-      .map((chip) => chip.getAttribute("aria-label"));
-    expect(labels).toStrictEqual([
-      "Gloves Abyssal Socket 1: empty",
-      "Gloves Abyssal Socket 2: Grim Eye — Murderous Eye Jewel",
-    ]);
-    fireEvent.click(within(gloves).getByRole("button", { name: /Socket 1: empty$/u }));
-    expect(onSelect).toHaveBeenCalledWith("Gloves Abyssal Socket 1");
+    const helmet = screen.getByRole("group", { name: "Helmet abyssal sockets" });
+    expect(screen.queryByRole("group", { name: "Gloves abyssal sockets" })).toBeNull();
+    const empty = within(helmet).getByRole("button", { name: "Helmet Abyssal Socket 1: empty" });
+    fireEvent.click(empty);
+    expect(onSelect).toHaveBeenCalledWith("Helmet Abyssal Socket 1");
     expect(screen.queryByRole("group", { name: "Other slots" })).toBeNull();
+  });
+
+  it("hides a saved PoE 2 jewel when the backend removes its socket", () => {
+    const parent = equipped("Body Armour", "Rarity: NORMAL\nSleek Jacket", 1);
+    const slot = "Body Armour Jewel Socket 1";
+    const items = [parent, equipped(slot, "Rarity: RARE\nDusk Stone\nEmerald", 2)];
+    const { rerender } = render(doll({ game: "poe2", items, slots: ["Body Armour", slot] }));
+    expect(
+      screen.getByRole("button", { name: /^Body Armour Jewel Socket 1: Dusk Stone/u }),
+    ).toBeDefined();
+    rerender(doll({ game: "poe2", items, slots: ["Body Armour"] }));
+    expect(screen.queryByRole("button", { name: /^Body Armour Jewel Socket 1:/u })).toBeNull();
   });
 
   it("shows the socketed jewel card on hover and marks the chip as filled", () => {

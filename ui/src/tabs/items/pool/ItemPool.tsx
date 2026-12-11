@@ -120,7 +120,7 @@ function ItemPool(props: ItemPoolProps): JSX.Element {
   const [affixOpen, setAffixOpen] = useState(false);
   const { runExclusive, saving: busy } = useExclusiveEdit();
   const view = usePoolView(props, { filter, sort });
-  const { socketSlots, actions, hoverDiffs, slots, socketedIds, unusedIds } = view;
+  const { actions, hoverDiffs, slots, socketedIds, unusedIds } = view;
   const previewed = previewWhenIdle(actions.editingItem, actions.hoveredItem);
 
   return (
@@ -159,10 +159,8 @@ function ItemPool(props: ItemPoolProps): JSX.Element {
             <PoolItemRow
               key={item.id}
               item={item}
-              game={props.game}
               quickEquipSlot={view.quickEquipSlotOf(item)}
               slots={slots}
-              socketSlots={socketSlots}
               canEdit={props.canEdit && !busy}
               confirming={actions.confirmDeleteId === item.id}
               socketedIds={socketedIds}

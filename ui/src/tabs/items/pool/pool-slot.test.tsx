@@ -111,10 +111,10 @@ describe("pool slot filtering, PoE 2 preview slots, and row guards", () => {
     });
 
     expect([
-      poolPreviewSlots(sceptre, { game: "poe2", occupiedSlots: new Set(), slots }),
-      poolPreviewSlots(qstaff, { game: "poe2", occupiedSlots: new Set(), slots }),
-      poolPreviewSlots(talisman, { game: "poe2", occupiedSlots: new Set(), slots }),
-      poolPreviewSlots(ring, { game: "poe2", occupiedSlots: new Set(["Ring 1"]), slots }),
+      poolPreviewSlots(sceptre, { occupiedSlots: new Set(), slots }),
+      poolPreviewSlots(qstaff, { occupiedSlots: new Set(), slots }),
+      poolPreviewSlots(talisman, { occupiedSlots: new Set(), slots }),
+      poolPreviewSlots(ring, { occupiedSlots: new Set(["Ring 1"]), slots }),
     ]).toStrictEqual([["Weapon 2"], ["Weapon 1"], ["Weapon 1"], ["Ring 2", "Ring 1"]]);
   });
 

@@ -62,6 +62,12 @@ impl AppState {
         raw_text: &str,
     ) -> Result<ItemDiffPreview, AppError> {
         self.preview_item_change(slot, raw_text, |doc, trimmed_slot, trimmed_text| {
+            validate_item_slot(
+                doc,
+                trimmed_slot,
+                &new_raw_item(0, trimmed_text),
+                self.bundle(doc.game),
+            )?;
             equip_item_in_doc(doc, trimmed_slot, trimmed_text);
             Ok(())
         })

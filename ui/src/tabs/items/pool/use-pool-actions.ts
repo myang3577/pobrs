@@ -9,7 +9,6 @@ import type {
 } from "../../../backend/types";
 import {
   collectOccupiedSlots,
-  collectSocketSlots,
   collectSocketedIds,
   isItemInUse,
   matchesPoolFilter,
@@ -147,7 +146,6 @@ function usePoolView(
   props: PoolViewInput,
   list: { readonly filter: PoolFilterKind; readonly sort: PoolSort },
 ): {
-  readonly socketSlots: readonly string[];
   readonly actions: PoolActions;
   /** IDs of all items of the build. */
   readonly allIds: readonly number[];
@@ -168,12 +166,9 @@ function usePoolView(
     list.sort,
   );
   const actions = usePoolActions(allItems, socketedIds, onDeleteItem);
-  const socketSlots = collectSocketSlots(game, slots, allItems);
   const slotContext: PreviewSlotContext = {
-    game,
     occupiedSlots: collectOccupiedSlots(allItems),
     slots,
-    socketSlots,
     useSecondWeaponSet: props.useSecondWeaponSet,
   };
   const hoverDiffs = useItemComparisons(comparedItem(canEdit, actions.hoveredItem));
@@ -183,7 +178,6 @@ function usePoolView(
     hoverDiffs,
     quickEquipSlotOf: (item) => quickEquipSlot(item, slotContext),
     slots,
-    socketSlots,
     socketedIds,
     unusedIds: unusedItemIds(allItems, socketedIds),
     visible,

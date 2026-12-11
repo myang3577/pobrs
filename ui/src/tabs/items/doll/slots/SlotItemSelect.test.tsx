@@ -42,7 +42,6 @@ function renderSelect(
   const onUnequip = vi.fn<() => Promise<boolean>>().mockResolvedValue(true);
   render(
     <SlotItemSelect
-      game="poe1"
       slot={slot}
       allItems={ITEMS}
       itemId={itemId}

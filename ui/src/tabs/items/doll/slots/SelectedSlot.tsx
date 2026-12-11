@@ -16,7 +16,6 @@ function SelectedSlot({ tab, view }: SelectedSlotProps): JSX.Element {
   return (
     <div className="items-selected">
       <SlotItemSelect
-        game={view.activeGame}
         slot={view.selectedSlot}
         allItems={view.allItems}
         itemId={view.selected?.id}

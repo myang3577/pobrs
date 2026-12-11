@@ -19,11 +19,11 @@ import {
   setHoveredItemText,
   useHoveredItemCleanup,
 } from "../card/clipboard/item-clipboard";
+import { gearSocketsByParent, parseGearSocketSlot } from "./slots/gear-sockets";
 import { ConsumableToggle } from "./ConsumableToggle";
 import { DollSlot } from "./DollSlot";
 import { DollTooltip } from "./DollTooltip";
 import { GearSocketChips } from "./GearSocketChips";
-import { gearSocketsByParent } from "./slots/gear-sockets";
 import { isToggleableConsumableSlot } from "../../../header/game-metadata";
 import { useState } from "react";
 
@@ -98,8 +98,10 @@ function PaperDoll({
   const cells = DOLL_CELLS.filter(({ slot }) => slots.includes(slot));
   const swapSlots = standbyWeaponSlots(useSecondWeaponSet);
   const consumableSlots = consumableSlotsForGame(game);
-  const gearSockets = gearSocketsByParent(game, items);
-  const others = slots.filter((slot) => !isPlacedSlot(game, slot));
+  const gearSockets = gearSocketsByParent(slots);
+  const others = slots.filter(
+    (slot) => !isPlacedSlot(game, slot) && parseGearSocketSlot(slot) === undefined,
+  );
   function renderSlot(slot: string, style: CSSProperties): JSX.Element {
     const item = bySlot.get(slot);
     const sockets = gearSockets.get(slot) ?? NO_SOCKETS;

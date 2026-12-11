@@ -8,17 +8,17 @@ use pob_data_gen::game_data::{BaseItemDef, GameDataBundle};
 use crate::state::items::craft::identity::{
     item_class_from_text, raw_base_name, resolve_base, resolve_item_type,
 };
-use crate::state::items::{active_item_set_ref, is_toggleable_consumable_slot};
+use crate::state::items::{ItemReader, active_item_set_ref, is_toggleable_consumable_slot};
 use crate::{AppError, GameBundle, UnifiedCalcOutput, active_spec, evaluate_build};
 
-pub(super) fn socket_parent(game: Game, slot: &str) -> Option<&str> {
+pub(super) fn equipment_socket(game: Game, slot: &str) -> Option<(&str, u32)> {
     let marker = match game {
         Game::Poe1 => " Abyssal Socket ",
         Game::Poe2 => " Jewel Socket ",
     };
     let (parent, index) = slot.split_once(marker)?;
-    index.parse::<u32>().ok().filter(|&index| index > 0)?;
-    Some(parent)
+    let index = index.parse::<u32>().ok().filter(|&index| index > 0)?;
+    Some((parent, index))
 }
 
 fn gear_slot(game: Game, slot: &str) -> bool {
@@ -50,7 +50,7 @@ pub(in crate::state::items) fn checked_slot(game: Game, slot: &str) -> Result<&s
     let slot = slot.trim();
     if gear_slot(game, slot)
         || is_toggleable_consumable_slot(game, slot)
-        || socket_parent(game, slot).is_some_and(|parent| gear_slot(game, parent))
+        || equipment_socket(game, slot).is_some_and(|(parent, _)| gear_slot(game, parent))
     {
         return Ok(slot);
     }
@@ -129,7 +129,7 @@ fn slot_accepts_type(
     base_name: &str,
     base: Option<&BaseItemDef>,
 ) -> bool {
-    if socket_parent(game, slot).is_some() {
+    if equipment_socket(game, slot).is_some() {
         return item_type == "Jewel" && (game == Game::Poe2 || base_name.ends_with("Eye Jewel"));
     }
     match slot.trim_end_matches(" Swap") {
@@ -181,19 +181,81 @@ pub(super) const fn equip_slots(game: Game) -> &'static [&'static str] {
 #[must_use]
 pub fn equipment_slots(
     doc: &BuildDocument,
-    tree_version: Option<&str>,
+    bundle: Option<&GameBundle>,
     output: &UnifiedCalcOutput,
 ) -> Vec<String> {
     let version = active_spec(doc)
         .and_then(|spec| spec.tree_version.as_deref())
-        .or(tree_version)
+        .or_else(|| bundle.map(|bundle| bundle.tree.tree_version.as_str()))
         .unwrap_or_default();
     let third_ring = output.flags.get("AdditionalRingSlot") == Some(&true);
-    equip_slots(doc.game)
+    let mut slots: Vec<_> = equip_slots(doc.game)
         .iter()
         .filter(|slot| available(doc.game, slot, version, third_ring))
         .map(|slot| (*slot).to_owned())
+        .collect();
+    let sockets = gear_socket_slots(doc, bundle, &slots);
+    slots.extend(sockets);
+    slots
+}
+
+fn gear_socket_slots(
+    doc: &BuildDocument,
+    bundle: Option<&GameBundle>,
+    parents: &[String],
+) -> Vec<String> {
+    let kind = match doc.game {
+        Game::Poe1 => "Abyssal",
+        Game::Poe2 => "Jewel",
+    };
+    let Some(set) = active_item_set_ref(doc) else {
+        return Vec::new();
+    };
+    let reader = (doc.game == Game::Poe1)
+        .then(|| bundle.map(|bundle| ItemReader::new(doc.game, Some(&bundle.data))))
+        .flatten();
+    set.slots
+        .iter()
+        .filter(|entry| parents.contains(&entry.name))
+        .filter_map(|entry| {
+            let item = doc.items.iter().find(|item| item.id == entry.item_id)?;
+            let count = socket_count(doc, bundle, reader.as_ref(), item);
+            Some((entry.name.as_str(), count))
+        })
+        .flat_map(|(parent, count)| {
+            (1..=count).map(move |number| format!("{parent} {kind} Socket {number}"))
+        })
         .collect()
+}
+
+fn socket_count(
+    doc: &BuildDocument,
+    bundle: Option<&GameBundle>,
+    reader: Option<&ItemReader<'_>>,
+    item: &RawItem,
+) -> u32 {
+    match doc.game {
+        Game::Poe1 => bundle
+            .zip(reader)
+            .and_then(|(bundle, reader)| reader.card(item, &bundle.constants, doc.meta.level))
+            .map_or(0, |card| card.jewel_sockets),
+        Game::Poe2 => pob_poe2::calc::jewel_socket_count(item),
+    }
+}
+
+fn socket_exists(
+    doc: &BuildDocument,
+    bundle: Option<&GameBundle>,
+    parent: &str,
+    number: u32,
+) -> bool {
+    let item = active_item_set_ref(doc)
+        .and_then(|set| set.slots.iter().find(|entry| entry.name == parent))
+        .and_then(|entry| doc.items.iter().find(|item| item.id == entry.item_id));
+    let reader = (doc.game == Game::Poe1)
+        .then(|| bundle.map(|bundle| ItemReader::new(doc.game, Some(&bundle.data))))
+        .flatten();
+    item.is_some_and(|item| number <= socket_count(doc, bundle, reader.as_ref(), item))
 }
 
 fn available(game: Game, slot: &str, version: &str, third_ring: bool) -> bool {
@@ -209,7 +271,8 @@ pub(in crate::state::items) fn check_slot_available(
     bundle: Option<&GameBundle>,
 ) -> Result<(), AppError> {
     let slot = checked_slot(doc.game, slot)?;
-    let parent = socket_parent(doc.game, slot).unwrap_or(slot);
+    let socket = equipment_socket(doc.game, slot);
+    let parent = socket.map_or(slot, |(parent, _)| parent);
     let version = active_spec(doc)
         .and_then(|spec| spec.tree_version.as_deref())
         .or_else(|| bundle.map(|bundle| bundle.tree.tree_version.as_str()))
@@ -220,7 +283,9 @@ pub(in crate::state::items) fn check_slot_available(
         }
         _ => false,
     };
-    if !available(doc.game, parent, version, third_ring) {
+    if !available(doc.game, parent, version, third_ring)
+        || socket.is_some_and(|(parent, number)| !socket_exists(doc, bundle, parent, number))
+    {
         return Err(AppError::InvalidInput(format!(
             "slot '{slot}' is unavailable"
         )));
@@ -289,6 +354,12 @@ fn accepted_slots<'a>(
     let resolved_base = base.map_or(base_name.as_str(), |base| base.name.as_str());
     slots
         .filter(|slot| {
+            if equipment_socket(game, slot).is_some()
+                && (item_type.as_deref() != Some("Jewel")
+                    || (game == Game::Poe2 && is_unique(&raw.text)))
+            {
+                return false;
+            }
             build_accepts(slot, item_type.as_deref()).unwrap_or_else(|| {
                 item_type
                     .as_deref()
@@ -360,4 +431,13 @@ fn two_handed(item_type: &str) -> bool {
             item_type,
             "Bow" | "Crossbow" | "Staff" | "Warstaff" | "Fishing Rod" | "Talisman"
         )
+}
+
+pub(super) fn is_unique(text: &str) -> bool {
+    text.lines()
+        .find_map(|line| line.trim().strip_prefix("Rarity:"))
+        .is_some_and(|rarity| {
+            let rarity = rarity.trim();
+            rarity.eq_ignore_ascii_case("unique") || rarity.eq_ignore_ascii_case("relic")
+        })
 }

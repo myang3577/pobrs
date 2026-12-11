@@ -10,15 +10,14 @@ use pob_data_gen::game_data::BaseItemDef;
 use pob_data_gen::tree::NodeKind;
 use serde::{Deserialize, Serialize};
 
-use super::slots::{accepted_build_slots, equipment_slots};
+use super::slots::{accepted_build_slots, equipment_slots, equipment_socket, is_unique};
 use crate::evaluate::{available_workers, evaluate_parallel, stat_deltas};
 use crate::state::AppState;
 use crate::state::edit::{active_spec_mut, not_found};
 use crate::state::items::craft::identity::{raw_base_name, resolve_base, resolve_item_type};
 use crate::state::items::craft::validate_cluster_destination_socket;
 use crate::state::items::{
-    ItemReader, active_item_set_mut, active_item_set_ref, assign_item_slot, new_raw_item,
-    next_item_id,
+    active_item_set_mut, active_item_set_ref, assign_item_slot, new_raw_item, next_item_id,
 };
 use crate::{AppError, GameBundle, StatDelta, UnifiedCalcOutput, active_spec, evaluate_build};
 
@@ -286,17 +285,15 @@ impl ItemComparisonSnapshot {
             return Vec::new();
         };
         let second_set = baseline.use_second_weapon_set;
-        let mut candidates =
-            equipment_slots(&self.doc, Some(&self.bundle.tree.tree_version), baseline);
-        candidates.retain(|slot| match self.doc.game {
-            Game::Poe1 => pob_poe1::calc::slot_in_active_set(Some(slot), second_set),
-            Game::Poe2 => pob_poe2::calc::weapon_slot_in_use(slot, second_set),
+        let mut candidates = equipment_slots(&self.doc, Some(&self.bundle), baseline);
+        candidates.retain(|slot| {
+            let name =
+                equipment_socket(self.doc.game, slot).map_or(slot.as_str(), |(parent, _)| parent);
+            match self.doc.game {
+                Game::Poe1 => pob_poe1::calc::slot_in_active_set(Some(name), second_set),
+                Game::Poe2 => pob_poe2::calc::weapon_slot_in_use(name, second_set),
+            }
         });
-        let sockets: Vec<_> = candidates
-            .iter()
-            .flat_map(|slot| self.jewel_sockets_of(slot))
-            .collect();
-        candidates.extend(sockets);
         accepted_build_slots(
             &self.doc,
             Some(&self.bundle),
@@ -304,31 +301,8 @@ impl ItemComparisonSnapshot {
             candidates.iter().map(String::as_str),
         )
         .into_iter()
-        .filter(|slot| !slot.contains(" Jewel Socket ") || !is_unique(&item.text))
         .map(str::to_owned)
         .collect()
-    }
-
-    /// Names of the jewel sockets of the item in `slot`.
-    fn jewel_sockets_of(&self, slot: &str) -> Vec<String> {
-        let kind = match self.doc.game {
-            Game::Poe1 => "Abyssal",
-            Game::Poe2 => "Jewel",
-        };
-        let reader = ItemReader::new(self.doc.game, Some(&self.bundle.data));
-        let sockets = self
-            .item_in(slot)
-            .and_then(|item| reader.card(item, &self.bundle.constants, self.doc.meta.level))
-            .map_or(0, |card| card.jewel_sockets);
-        (1..=sockets)
-            .map(|number| format!("{slot} {kind} Socket {number}"))
-            .collect()
-    }
-
-    fn item_in(&self, slot: &str) -> Option<&RawItem> {
-        let set = active_item_set_ref(&self.doc)?;
-        let id = set.slots.iter().find(|entry| entry.name == slot)?.item_id;
-        self.item(id)
     }
 
     /// Jewel sockets of the passive tree that the jewel fits, with the number that upstream shows.
@@ -436,15 +410,6 @@ impl Candidate {
             }
         }
     }
-}
-
-fn is_unique(text: &str) -> bool {
-    text.lines()
-        .find_map(|line| line.trim().strip_prefix("Rarity:"))
-        .is_some_and(|rarity| {
-            let rarity = rarity.trim();
-            rarity.eq_ignore_ascii_case("unique") || rarity.eq_ignore_ascii_case("relic")
-        })
 }
 
 /// The first name line of an item.

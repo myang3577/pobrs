@@ -13,13 +13,20 @@ import {
   parseMockItemControls,
   parseMockItemCraftState,
 } from "../../../backend/mock-build/item-controls";
+import { EquipmentSlots } from "../doll/slots/equipment-slots";
 import { poolElement } from "./pool-fixture";
 import { poolPreviewSlots } from "./pool-slot";
 
+const SOCKET_SLOTS = ["Belt Abyssal Socket 1", "Belt Abyssal Socket 2"];
+
 function poolItem(raw: string, equippedSlot: string | null, id: number): BuildItemView {
   const craft_state = parseMockItemCraftState("poe1", raw);
+  let compatible_slots: readonly string[] = [];
+  if (raw.includes("Eye Jewel")) {
+    compatible_slots = SOCKET_SLOTS;
+  }
   return {
-    compatible_slots: [],
+    compatible_slots,
     controls: parseMockItemControls("poe1", raw),
     craft_state,
     equipped_slot: equippedSlot,
@@ -100,10 +107,8 @@ describe("multi-slot hover stat diffs", () => {
 
   it("compares abyss jewels against gear abyssal sockets with empty sockets first", () => {
     const ctx = {
-      game: "poe1" as const,
       occupiedSlots: new Set(["Belt", "Belt Abyssal Socket 1"]),
-      slots: ["Belt"],
-      socketSlots: ["Belt Abyssal Socket 1", "Belt Abyssal Socket 2"],
+      slots: ["Belt", ...SOCKET_SLOTS],
     };
     expect([
       poolPreviewSlots(EYE_JEWEL, ctx),
@@ -118,12 +123,14 @@ describe("multi-slot hover stat diffs", () => {
 
   it("offers the abyssal sockets of equipped gear in the abyss jewel equip selector", () => {
     render(
-      poolElement({
-        allItems: POOL_ITEMS,
-        canEdit: true,
-        jewelSockets: NO_SOCKETS,
-        onEquipPoolItem: vi.fn<() => Promise<boolean>>().mockResolvedValue(true),
-      }),
+      <EquipmentSlots.Provider value={SOCKET_SLOTS}>
+        {poolElement({
+          allItems: POOL_ITEMS,
+          canEdit: true,
+          jewelSockets: NO_SOCKETS,
+          onEquipPoolItem: vi.fn<() => Promise<boolean>>().mockResolvedValue(true),
+        })}
+      </EquipmentSlots.Provider>,
     );
     const select = screen.getByLabelText<HTMLSelectElement>(
       "Equip Grim Eye — Murderous Eye Jewel to slot",

@@ -1,43 +1,20 @@
 // ReadonlySet is a built-in read-only collection; oxlint's parameter rule still flags it.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import type { BuildItemView, Game, TreeJewelSocketView } from "../../../backend/types";
+import type { BuildItemView, TreeJewelSocketView } from "../../../backend/types";
 import { MAX_COMPARE_SLOTS, isInactiveWeaponSlot } from "../card/slot-diff";
-import { gearSocketsByParent, parseGearSocketSlot } from "../doll/slots/gear-sockets";
+import { parseGearSocketSlot } from "../doll/slots/gear-sockets";
 
 const EMPTY_LENGTH = 0;
 const FIRST = 0;
 const NO_SLOTS: readonly string[] = [];
 const NO_OCCUPIED: ReadonlySet<string> = new Set();
-const ABYSS_JEWEL_BASE = /\bEye Jewel$/u;
 
 interface PreviewSlotContext {
-  readonly game?: Game | undefined;
   readonly occupiedSlots?: ReadonlySet<string> | undefined;
   readonly slots: readonly string[];
-  /** Jewel sockets of the equipped gear. Jewels that fit compare against them. */
-  readonly socketSlots?: readonly string[] | undefined;
   /** Whether Weapon Set II (`Swap`) is currently active. */
   readonly useSecondWeaponSet?: boolean | undefined;
-}
-
-/** Whether a pool item is a jewel that goes into the sockets of gear. */
-function fitsGearSocket(item: BuildItemView, game: Game | undefined): boolean {
-  if (!item.is_jewel) {
-    return false;
-  }
-  if (game === "poe2") {
-    return item.craft_state.rarity.toUpperCase() !== "UNIQUE";
-  }
-  return ABYSS_JEWEL_BASE.test(item.craft_state.base_name);
-}
-
-/** Whether `slot` accepts an item of the build. */
-function fitsSlot(item: BuildItemView, game: Game, slot: string): boolean {
-  if (parseGearSocketSlot(slot) !== undefined) {
-    return fitsGearSocket(item, game);
-  }
-  return !item.is_jewel && item.compatible_slots.includes(slot);
 }
 
 /** Whether `slot` is not of the inactive weapon set. */
@@ -45,14 +22,9 @@ function isShownCompareSlot(slot: string, useSecondWeaponSet: boolean): boolean 
   return !isInactiveWeaponSlot(parseGearSocketSlot(slot)?.parent ?? slot, useSecondWeaponSet);
 }
 
-function previewCandidatesOf(item: BuildItemView, ctx: PreviewSlotContext): readonly string[] {
-  if (fitsGearSocket(item, ctx.game)) {
-    return ctx.socketSlots ?? NO_SLOTS;
-  }
-  if (item.is_jewel) {
-    return NO_SLOTS;
-  }
-  return item.compatible_slots.filter((slot) => ctx.slots.includes(slot));
+/** Slots that the row's `Equip to…` selector offers for a pool item. */
+function rowEquipSlots(item: BuildItemView, slots: readonly string[]): readonly string[] {
+  return item.compatible_slots.filter((slot) => slots.includes(slot));
 }
 
 /**
@@ -69,7 +41,7 @@ function poolPreviewSlots(
   }
   const occupied = ctx.occupiedSlots ?? NO_OCCUPIED;
   const useSwap = ctx.useSecondWeaponSet ?? false;
-  const shown = previewCandidatesOf(item, ctx).filter(
+  const shown = rowEquipSlots(item, ctx.slots).filter(
     (slot) => slot !== item.equipped_slot && isShownCompareSlot(slot, useSwap),
   );
   const empty = shown.filter((slot) => !occupied.has(slot));
@@ -87,40 +59,6 @@ function quickEquipSlot(item: BuildItemView, ctx: PreviewSlotContext): string | 
     return undefined;
   }
   return poolPreviewSlots(item, ctx)[FIRST];
-}
-
-/** Slots that the row's `Equip to…` selector offers for a pool item. */
-function rowEquipSlots(
-  item: BuildItemView,
-  game: Game,
-  {
-    slots,
-    socketSlots,
-  }: { readonly slots: readonly string[]; readonly socketSlots: readonly string[] },
-): readonly string[] {
-  if (fitsGearSocket(item, game)) {
-    return socketSlots;
-  }
-  if (item.is_jewel) {
-    return NO_SLOTS;
-  }
-  return item.compatible_slots.filter((slot) => slots.includes(slot));
-}
-
-/** Jewel sockets of the gear equipped in the usable `slots` of the active item set. */
-function collectSocketSlots(
-  game: Game,
-  slots: readonly string[],
-  allItems: readonly BuildItemView[],
-): readonly string[] {
-  const equipped = allItems.flatMap((item) => {
-    if (item.equipped_slot === null) {
-      return [];
-    }
-    return [{ raw: item.raw, slot: item.equipped_slot }];
-  });
-  const sockets = gearSocketsByParent(game, equipped);
-  return slots.flatMap((slot) => sockets.get(slot) ?? NO_SLOTS);
 }
 
 /** Set of currently equipped slots across all items in the build. */
@@ -172,10 +110,8 @@ function matchesPoolFilter(
 }
 
 export {
-  collectSocketSlots,
   collectOccupiedSlots,
   collectSocketedIds,
-  fitsSlot,
   isItemInUse,
   matchesPoolFilter,
   poolPreviewSlots,

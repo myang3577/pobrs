@@ -269,8 +269,7 @@ pub(crate) fn build_view(
     };
     let item_metas = item_cache.item_metas(doc, bundle);
     let output = output.unwrap_or_else(|| UnifiedCalcOutput::empty(doc.game));
-    let equipment_slots =
-        equipment_slots(doc, tree.map(|tree| tree.tree_version.as_str()), &output);
+    let equipment_slots = equipment_slots(doc, bundle.map(Arc::as_ref), &output);
     let (stats, non_finite_stats) = split_stats(output.stats);
     let config_usage = output.config_usage.unwrap_or_default();
     let weapon_sets = bundle

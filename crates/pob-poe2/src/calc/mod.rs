@@ -33,7 +33,9 @@ use pob_data_gen::tree::PassiveTreeData;
 pub use breakdown::{CalcError, SUPPORTED_BREAKDOWN_STATS, stat_breakdown};
 pub use items::{character_runes, item_card};
 pub use items::{compatible_runes, find_base, resolved_runes, rune_influences};
-pub use items::{equipment_off_hand_compatible, equipment_slot_available, weapon_slot_in_use};
+pub use items::{
+    equipment_off_hand_compatible, equipment_slot_available, jewel_socket_count, weapon_slot_in_use,
+};
 pub use output::{CalcOutput, CalcResult, GroupSpiritReservation};
 pub use setup::gem_stat_requirement;
 use setup::weapon_sets::{self, OtherWeaponSet};

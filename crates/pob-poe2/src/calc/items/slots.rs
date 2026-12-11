@@ -46,17 +46,18 @@ pub(in crate::calc) fn item_socketed_jewel(
     slot: &SlotAssignment,
 ) -> Option<u32> {
     let (parent, number) = slot.name.split_once(" Jewel Socket ")?;
-    let number = number.parse::<u32>().ok()?;
+    let number = number.parse::<u32>().ok().filter(|&number| number > 0)?;
     if slot.item_id == 0 || !slot_in_use(parent, set.use_second_weapon_set) {
         return None;
     }
-    let parent_sockets = set
-        .slots
-        .iter()
-        .find(|s| s.name == parent)
-        .and_then(|s| doc.items.iter().find(|i| i.id == s.item_id))
-        .map_or(0, |raw| Item::from_raw_item(raw).jewel_sockets);
-    (number <= parent_sockets).then_some(slot.item_id)
+    let item = item_in_slot(doc, Some(set), parent)?;
+    (number <= jewel_socket_count(item)).then_some(slot.item_id)
+}
+
+/// Number of sockets of an equipment item that can hold jewels.
+#[must_use]
+pub fn jewel_socket_count(item: &RawItem) -> u32 {
+    Item::from_raw_item(item).jewel_sockets
 }
 
 /// The slot that a line of an item in `slot` turns off.
@@ -171,7 +172,7 @@ fn valid_off_hand(
     let Some(off) = doc.items.iter().find(|raw| raw.id == slot.item_id) else {
         return true;
     };
-    let main = main_hand_item(doc, Some(set), main_slot);
+    let main = item_in_slot(doc, Some(set), main_slot);
     off_hand_compatible(main, off, data, has_flag).unwrap_or(true)
 }
 
@@ -183,7 +184,7 @@ fn main_hand_slot(off_slot: &str) -> Option<&'static str> {
     }
 }
 
-fn main_hand_item<'a>(
+fn item_in_slot<'a>(
     doc: &'a BuildDocument,
     set: Option<&ItemSet>,
     slot: &str,
@@ -201,7 +202,7 @@ pub fn equipment_off_hand_compatible(
     off: &RawItem,
     game: Poe2GameData<'_>,
 ) -> Option<bool> {
-    let main = main_hand_item(doc, active_item_set(doc), main_hand_slot(slot)?);
+    let main = item_in_slot(doc, active_item_set(doc), main_hand_slot(slot)?);
     off_hand_compatible(main, off, game.data, |name| {
         passives_have_flag_in_set(doc, game, slot == "Weapon 2 Swap", name)
     })

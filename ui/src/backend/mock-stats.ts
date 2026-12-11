@@ -27,6 +27,8 @@ import { compareMockItem } from "./mock-build/items/compare";
 import { countAllocation } from "../tree/toolbar/allocation-counts";
 import { mockTimelessAnnotations } from "./mock-build/sets/timeless";
 
+import { syncMockGearSockets } from "./mock-build/items/gear-sockets";
+
 const DEMO_ALLOCATED_COUNT = 4;
 const DEMO_LEVEL = 90;
 const DEMO_ITEM_STR = 10;
@@ -145,7 +147,7 @@ function demoLife(build: BuildView): number {
 
 /** Recalculates demo stats from passive nodes, level, bandit, items, and skills. */
 function recalculate(source: BuildView, baseStats: StatMap, tree?: TreeGraphView): BuildView {
-  const build = syncJewelSockets(source, tree);
+  const build = syncMockGearSockets(syncJewelSockets(source, tree));
   const counts = computeCounts(build, tree);
   if (!build.evaluated) {
     return { ...build, allocation_counts: counts };

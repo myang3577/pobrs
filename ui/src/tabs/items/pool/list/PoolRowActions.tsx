@@ -4,7 +4,7 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import type { BuildItemView, Game } from "../../../../backend/types";
+import type { BuildItemView } from "../../../../backend/types";
 import { CopyButton } from "../../../../header/CopyButton";
 import type { JSX } from "react";
 import { rowEquipSlots } from "../pool-slot";
@@ -13,10 +13,7 @@ const EMPTY_LENGTH = 0;
 
 interface PoolRowActionsProps {
   readonly item: BuildItemView;
-  readonly game: Game;
   readonly slots: readonly string[];
-  /** Jewel sockets of the equipped gear, offered for jewels. */
-  readonly socketSlots: readonly string[];
   readonly canEdit: boolean;
   readonly confirming: boolean;
   readonly onEdit: (itemId: number) => void;
@@ -52,9 +49,7 @@ function renderShare(
 /** Equip-to-slot, Duplicate, Share, Copy, Edit, and Delete controls for one item pool row. */
 function PoolRowActions({
   item,
-  game,
   slots,
-  socketSlots,
   canEdit,
   confirming,
   onEdit,
@@ -65,7 +60,7 @@ function PoolRowActions({
   onConfirmDelete,
   onCancelDelete,
 }: PoolRowActionsProps): JSX.Element {
-  const validSlots = rowEquipSlots(item, game, { slots, socketSlots });
+  const validSlots = rowEquipSlots(item, slots);
   return (
     <div className="form-row">
       {onEquipToSlot !== undefined && validSlots.length > EMPTY_LENGTH && (
