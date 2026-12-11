@@ -1,5 +1,7 @@
 //! Recovery, regeneration, degeneration, recharge, and recoup (`CalcDefence.lua`).
 
+use std::collections::BTreeMap;
+
 use pob_core::mod_db::{EvalConfig, ModStore, ModType, ModValue};
 
 use super::{TYPE_NAMES, cfg, modifier, number};
@@ -17,13 +19,40 @@ fn round_to(value: f64, places: i32) -> f64 {
     (value * scale).round() / scale
 }
 
+/// What the regeneration of a resource gives to the resources after it.
+#[derive(Default)]
+struct RegenCarry {
+    /// Energy shield recovery per second from the life regeneration of Zealot's Oath.
+    zealot_es_overflow: f64,
+    /// Recovery per second of each resource that regeneration of other resources recovers.
+    recovery: BTreeMap<&'static str, f64>,
+}
+
+impl RegenCarry {
+    /// Adds the regeneration of `resource` to the later resources that it also recovers.
+    fn recover_others(&mut self, env: &Env, resource: &str, regen: f64) {
+        let later = RESOURCES
+            .iter()
+            .skip_while(|name| **name != resource)
+            .skip(1);
+        for other in later {
+            if env
+                .db
+                .flag(&[&format!("{resource}RegenerationRecovers{other}")], &cfg())
+            {
+                *self.recovery.entry(other).or_default() += regen;
+            }
+        }
+    }
+}
+
 /// Sets the recovery stats of the player.
 pub(in crate::calc) fn calculate(env: &Env, out: &mut CalcOutput) {
     recovery_cap(env, out);
     recovery_rates(env, out);
-    let mut zealot_es_overflow = 0.0;
+    let mut carry = RegenCarry::default();
     for resource in RESOURCES {
-        regeneration(env, out, resource, &mut zealot_es_overflow);
+        regeneration(env, out, resource, &mut carry);
     }
     recharge(env, out);
     recoup(env, out);
@@ -75,7 +104,7 @@ fn recovery_rates(env: &Env, out: &mut CalcOutput) {
 }
 
 /// Regeneration, degeneration, and total recovery per second of one resource.
-fn regeneration(env: &Env, out: &mut CalcOutput, resource: &str, zealot_es_overflow: &mut f64) {
+fn regeneration(env: &Env, out: &mut CalcOutput, resource: &str, carry: &mut RegenCarry) {
     let c = cfg();
     let pool = if resource == "Ward" && out.number("Ward").is_none() {
         0.0
@@ -102,7 +131,9 @@ fn regeneration(env: &Env, out: &mut CalcOutput, resource: &str, zealot_es_overf
                     .db
                     .sum(ModType::Base, &[&format!("{resource}RegenPercent")], &c)
                 / 100.0;
-        let rate = round_to(base * (1.0 + inc / 100.0) * more, 1);
+        let regen = base * (1.0 + inc / 100.0) * more;
+        carry.recover_others(env, resource, regen);
+        let rate = round_to(regen, 1);
         out.set(&regen_name, rate);
         rate
     };
@@ -123,21 +154,23 @@ fn regeneration(env: &Env, out: &mut CalcOutput, resource: &str, zealot_es_overf
     let rate_mod = out
         .number(&format!("{resource}RecoveryRateMod"))
         .unwrap_or(1.0);
-    let recovery = env
+    let recovered = carry.recovery.get(resource).copied().unwrap_or(0.0);
+    let recovery = (env
         .db
         .sum(ModType::Base, &[&format!("{resource}Recovery")], &c)
+        + recovered)
         * rate_mod;
     out.set(&format!("{resource}Recovery"), recovery);
     let mut overflow = env
         .db
         .sum(ModType::Base, &[&format!("Overflow{resource}Recovery")], &c);
     if resource == "EnergyShield" {
-        overflow += *zealot_es_overflow;
+        overflow += carry.zealot_es_overflow;
     }
     let unaffected = env.db.flag(&[&format!("UnaffectedBy{resource}Regen")], &c);
     let mut total = if unaffected { 0.0 } else { regen_rate } - degen + recovery + overflow;
     if resource == "Life" && env.db.flag(&["ZealotsOath"], &c) && total > 0.0 {
-        *zealot_es_overflow = total - recovery;
+        carry.zealot_es_overflow = total - recovery;
         total = 0.0;
     }
     out.set(&format!("{resource}RegenRecovery"), total);

@@ -117,6 +117,7 @@ function makeSkillGroup(overrides: Partial<SkillGroupView> = {}): SkillGroupView
     spirit_reservation_active: true,
     spirit_reserved_flat: 30,
     spirit_reserved_percent: 0,
+    weapon_sets: null,
     ...overrides,
   };
 }

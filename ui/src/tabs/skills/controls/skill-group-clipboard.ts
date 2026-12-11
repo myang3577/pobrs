@@ -6,7 +6,11 @@
 // Zero is an empty count, which reads clearer as a literal.
 /* oxlint-disable eslint/no-magic-numbers */
 
-import type { SkillGroupPaste, SkillGroupPasteGem } from "../../../backend/types/gems";
+import type {
+  SkillGroupPaste,
+  SkillGroupPasteGem,
+  SkillWeaponSets,
+} from "../../../backend/types/gems";
 import type { SkillGroupView } from "../../../backend/types";
 
 const DEFAULT_LEVEL = 20;
@@ -21,6 +25,10 @@ const GEM_LINE =
   /^(?<name>[^\r\n]+?) (?<level>\d+)\/(?<quality>\d+)\s*(?<state>[A-Z]*)\s+(?<count>\d+(?:\.\d+)?)(?:\s|$)/u;
 const LABEL_LINE = /^Label: (?<value>.+)$/u;
 const SLOT_LINE = /^Slot: (?<value>.+)$/u;
+const WEAPON_SET_LINE = /^Weapon Set: (?<value>.+)$/u;
+
+/** Upstream `GetSocketGroupWeaponSetLabel` text of each choice. */
+const WEAPON_SET_LABELS = { both: "Both", set1: "Set 1", set2: "Set 2" } as const;
 
 function stateText(enabled: boolean): string {
   if (enabled) {
@@ -29,8 +37,7 @@ function stateText(enabled: boolean): string {
   return DISABLED;
 }
 
-/** Upstream `CopySocketGroup` text of a skill group, which PoB and this app can paste. */
-function formatSkillGroup(group: SkillGroupView): string {
+function groupLines(group: SkillGroupView): string[] {
   const lines: string[] = [];
   if (group.label !== null && group.label.trim() !== "") {
     lines.push(`Label: ${group.label}`);
@@ -38,6 +45,15 @@ function formatSkillGroup(group: SkillGroupView): string {
   if (group.slot !== null) {
     lines.push(`Slot: ${group.slot}`);
   }
+  if (group.weapon_sets !== null) {
+    lines.push(`Weapon Set: ${WEAPON_SET_LABELS[group.weapon_sets.sets]}`);
+  }
+  return lines;
+}
+
+/** Upstream `CopySocketGroup` text of a skill group, which PoB and this app can paste. */
+function formatSkillGroup(group: SkillGroupView): string {
+  const lines = groupLines(group);
   for (const gem of group.gems) {
     const state = stateText(gem.enabled);
     const level = gem.level ?? MIN_COUNT;
@@ -62,6 +78,17 @@ function stringOrNull(value: unknown): string | null {
     return value;
   }
   return null;
+}
+
+/** The choice of a `SkillWeaponSets` value or of its upstream label. Other values mean both. */
+function weaponSets(value: unknown): SkillWeaponSets {
+  if (value === "set1" || value === WEAPON_SET_LABELS.set1) {
+    return "set1";
+  }
+  if (value === "set2" || value === WEAPON_SET_LABELS.set2) {
+    return "set2";
+  }
+  return "both";
 }
 
 function jsonGem(value: unknown): SkillGroupPasteGem | undefined {
@@ -97,6 +124,7 @@ function parseJsonGroup(text: string): SkillGroupPaste | undefined {
     include_in_full_dps: value["include_in_full_dps"] === true,
     label: stringOrNull(value["label"]),
     slot: stringOrNull(value["slot"]),
+    weapon_sets: weaponSets(value["weapon_sets"]),
   };
 }
 
@@ -141,6 +169,7 @@ function parseTextGroup(text: string): SkillGroupPaste {
     include_in_full_dps: false,
     label: lineValue(lines, LABEL_LINE),
     slot: lineValue(lines, SLOT_LINE),
+    weapon_sets: weaponSets(lineValue(lines, WEAPON_SET_LINE)),
   };
 }
 

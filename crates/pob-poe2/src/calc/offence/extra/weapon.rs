@@ -1,88 +1,69 @@
-//! Weapon compatibility of active skills (`CalcActiveSkill.lua:532-566`, `skillFlags.disable`).
+//! Weapon compatibility of active skills (`CalcActiveSkill.lua:513-559`, `skillFlags.disable`).
 
-use std::collections::BTreeSet;
+use pob_core::mod_db::{EvalConfig, ModStore};
 
 use crate::calc::items::Weapon;
 use crate::calc::setup::Env;
 use crate::calc::skill::SkillSetup;
-use pob_data_gen::game_data::SkillLevelDef;
+use pob_data_gen::game_data::{SkillDef, SkillLevelDef};
 
-/// Weapon types of the skills that accept every martial weapon (no unarmed, wand, or sceptre).
-const MARTIAL: &[&str] = &[
-    "Bow",
-    "Claw",
-    "Crossbow",
-    "Dagger",
-    "Flail",
-    "One Hand Axe",
-    "One Hand Mace",
-    "One Hand Sword",
-    "Spear",
-    "Staff",
-    "Talisman",
-    "Two Hand Axe",
-    "Two Hand Mace",
-    "Two Hand Sword",
-];
+/// Weapon type of an unarmed hand. Items without weapon damage, such as wands and sceptres, leave
+/// the hand unarmed.
+const UNARMED: &str = "None";
 
-const MELEE: &[&str] = &[
-    "Claw",
-    "Dagger",
-    "Flail",
-    "One Hand Axe",
-    "One Hand Mace",
-    "One Hand Sword",
-    "Spear",
-    "Staff",
-    "Talisman",
-    "Two Hand Axe",
-    "Two Hand Mace",
-    "Two Hand Sword",
-];
+/// Whether a skill can use a weapon type. `as_though` is the type that an unarmed character
+/// attacks as though using.
+fn accepts(skill: &SkillDef, kind: &str, as_though: Option<&str>) -> bool {
+    let types = &skill.weapon_types;
+    types.is_empty()
+        || [Some(kind), as_though]
+            .iter()
+            .flatten()
+            .any(|kind| types.iter().any(|t| t == kind))
+}
 
-/// `weaponTypes` of the player skills that restrict the weapon. The game data export does not
-/// carry this field, so the table mirrors `Data/Skills/*.lua`.
-const SKILL_WEAPONS: &[(&str, &[&str])] = &[
-    ("HeraldOfThunderPlayer", MARTIAL),
-    ("HeraldOfIcePlayer", MARTIAL),
-    ("HeraldOfAshPlayer", MARTIAL),
-    ("HeraldOfBloodPlayer", MARTIAL),
-    ("HeraldOfPlaguePlayer", MARTIAL),
-    ("WindDancerPlayer", MARTIAL),
-    ("ArchonOfChayulaPlayer", MARTIAL),
-    ("RainOfBladesPlayer", MARTIAL),
-    ("HollowFocusPlayer", MELEE),
-    ("BarragePlayer", &["Bow", "Spear"]),
-    ("IceTippedArrowsPlayer", &["Bow", "Spear"]),
-    ("ToxicDomainPlayer", &["Bow", "Crossbow", "Spear"]),
-    ("ChargedStaffPlayer", &["Staff"]),
-    ("MantraOfDestructionPlayer", &["Staff"]),
-    ("StaggeringPalmPlayer", &["Staff"]),
-    ("CracklingPalmPlayer", &["None"]),
-    ("GelidPalmPlayer", &["None"]),
-    ("EmergencyReloadPlayer", &["Crossbow"]),
-    ("ShardScavengerPlayer", &["Crossbow"]),
-    ("WyvernRendPlayer", &["Talisman"]),
-    ("WolfArcticHowlPlayer", &["Talisman"]),
-    ("WolfLunarBlessingPlayer", &["Talisman"]),
-    ("SavageFuryActivePlayer", &["Talisman"]),
-    ("WalkingCalamityPlayer", &["Talisman"]),
-];
+/// The weapon type that a character with empty hands attacks as though using.
+fn unarmed_as_though(env: &Env) -> Option<&'static str> {
+    if env.gear.weapon.is_some() || env.gear.offhand.is_some() {
+        None
+    } else if env.applied_keystones.contains("Hollow Palm Technique") {
+        Some("Staff")
+    } else {
+        env.db
+            .flag(&["CanAttackAsOneHandMaceUnarmed"], &EvalConfig::default())
+            .then_some("One Hand Mace")
+    }
+}
 
-/// True when the equipped main hand cannot use the skill, so upstream disables it.
-pub(in crate::calc::offence) fn weapon_disabled(
-    skill_id: &str,
-    types: &BTreeSet<String>,
-    env: &Env,
-) -> bool {
-    if types.contains("NonWeaponAttack") {
+/// True when the equipped weapons and shield cannot use the skill, so upstream disables it.
+pub(in crate::calc) fn weapon_disabled(skill: &SkillDef, setup: &SkillSetup, env: &Env) -> bool {
+    let has_type = |name: &str| setup.types.contains(name);
+    let shield_attack = setup.skill_flags.contains("shieldAttack");
+    if (shield_attack || has_type("RequiresShield")) && !env.gear.has_shield {
+        return true;
+    }
+    if shield_attack {
         return false;
     }
-    let Some((_, allowed)) = SKILL_WEAPONS.iter().find(|(id, _)| *id == skill_id) else {
+    let as_though = unarmed_as_though(env);
+    let main_hand = env
+        .gear
+        .weapon
+        .as_ref()
+        .map_or(UNARMED, |w| w.kind.as_str());
+    if !accepts(skill, main_hand, as_though) {
+        return true;
+    }
+    if has_type("MainHandOnly") || setup.skill_flags.contains("forceMainHand") {
         return false;
-    };
-    let kind = env.gear.weapon.as_ref().map_or("None", |w| w.kind.as_str());
-    !allowed.contains(&kind)
+    }
+    match &env.gear.offhand {
+        Some(offhand) => {
+            !accepts(skill, &offhand.kind, None)
+                || has_type("DualWieldRequiresDifferentTypes") && offhand.kind == main_hand
+        }
+        None => has_type("DualWieldOnly"),
+    }
 }
 
 /// Attack rate of a shield attack without a level `attackTime`.
@@ -125,6 +106,7 @@ pub(in crate::calc::offence) fn shield_weapon(
         damage,
         crit_chance,
         attack_rate,
+        local_speed_inc: 0.0,
         range: 0.0,
         reload_time: None,
         accuracy: 0.0,

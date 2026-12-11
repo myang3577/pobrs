@@ -303,7 +303,7 @@ impl TriggerContext<'_> {
 
     /// Whether the gem that grants the triggered skill supports the source.
     fn is_supported(&self, source: &Source<'_>, triggered: &SkillInstance<'_, '_>) -> bool {
-        let Some(gem) = triggered.gem else {
+        let Some(gem) = triggered.main.gem else {
             return false;
         };
         let mut types = source.main.skill.skill_types.iter().cloned().collect();

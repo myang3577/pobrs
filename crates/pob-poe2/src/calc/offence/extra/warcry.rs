@@ -8,6 +8,7 @@ use pob_data_gen::game_data::GameDataBundle;
 
 use super::super::mechanics::skill_cooldown;
 use super::super::{PassContext, prepare_skill_setup, skill_cfg, unarmed_weapon};
+use super::ancestral_boost::{AncestralBoosts, ancestral_boosts};
 use super::mod_mult_full;
 use crate::calc::output::CalcOutput;
 use crate::calc::setup::Env;
@@ -109,16 +110,18 @@ pub(in crate::calc) struct Warcries {
     pub(in crate::calc) ancestral: Option<AncestralCry>,
 }
 
-/// Finds the first enabled warcry of a name and calculates the part of it that does not depend on
+/// Finds the enabled warcries of a name and calculates the part of them that does not depend on
 /// the exerted attack.
-fn find_warcry<T>(
+fn find_warcries<T>(
     (env, doc, data, constants): (&Env, &BuildDocument, &GameDataBundle, &Poe2Constants),
     name: &str,
     build: impl Fn(WarcryTiming, &dyn ModStore, &EvalConfig) -> T,
-) -> Option<T> {
-    let unarmed = unarmed_weapon(env, constants);
-    let weapon = env.gear.weapon.as_ref().unwrap_or(&unarmed);
-    for group in skill::active_groups(doc) {
+) -> Vec<T> {
+    let mut found = Vec::new();
+    for group in skill::enabled_groups(doc) {
+        let env = env.of_group(doc, group);
+        let unarmed = unarmed_weapon(env, constants);
+        let weapon = env.gear.weapon.as_ref().unwrap_or(&unarmed);
         for entry in skill::group_active_skills(group, data) {
             if entry.skill.name != name {
                 continue;
@@ -151,10 +154,10 @@ fn find_warcry<T>(
                 instant: is_instant(&db, &cfg, &setup),
                 stored_uses,
             };
-            return Some(build(timing, &db, &cfg));
+            found.push(build(timing, &db, &cfg));
         }
     }
-    None
+    found
 }
 
 /// Finds the enabled Infernal Cry and Ancestral Cry.
@@ -166,19 +169,27 @@ pub(in crate::calc) fn warcries(
 ) -> Warcries {
     let inputs = (env, doc, data, constants);
     Warcries {
-        infernal: find_warcry(inputs, "Infernal Cry", |timing, db, cfg| InfernalCry {
+        // The first warcry sets the timing. All of them empower attacks.
+        infernal: find_warcries(inputs, "Infernal Cry", |timing, db, cfg| InfernalCry {
             timing,
             empowered_count: empowered_attacks(env, db, cfg),
             extra_fire_percent: db.sum(ModType::Base, &["InfernalExtraFireDamageMultiplier"], cfg),
+        })
+        .into_iter()
+        .reduce(|first, other| InfernalCry {
+            empowered_count: first.empowered_count + other.empowered_count,
+            ..first
         }),
-        ancestral: find_warcry(inputs, "Ancestral Cry", |timing, _, _| AncestralCry {
+        ancestral: find_warcries(inputs, "Ancestral Cry", |timing, _, _| AncestralCry {
             timing,
             exerts_count: env.db.sum(
                 ModType::Base,
                 &["NumAncestralExerts"],
                 &EvalConfig::default(),
             ),
-        }),
+        })
+        .into_iter()
+        .next(),
     }
 }
 
@@ -195,8 +206,8 @@ fn empowered_attacks(env: &Env, db: &dyn ModStore, cfg: &EvalConfig) -> f64 {
     if base <= 0.0 {
         return 0.0;
     }
-    let extra = env.db.sum(ModType::Base, &["ExtraEmpoweredAttacks"], cfg);
-    (base + extra) * env.db.more(&["ExtraEmpoweredAttacks"], cfg)
+    let extra = db.sum(ModType::Base, &["ExtraEmpoweredAttacks"], cfg);
+    (base + extra) * db.more(&["ExtraEmpoweredAttacks"], cfg)
 }
 
 /// An enabled warcry that exerts the attack, with its cast time and uptime.
@@ -212,6 +223,7 @@ struct ActiveCry<T> {
 pub(in crate::calc::offence) struct ExertedAttacks {
     infernal: Option<ActiveCry<InfernalCry>>,
     ancestral: Option<ActiveCry<AncestralCry>>,
+    boosts: AncestralBoosts,
     uptime: f64,
     /// `calcLib.mod` of the exerted attack damage (`ExertedAttackAvgDmg`).
     average_damage: f64,
@@ -263,14 +275,18 @@ pub(in crate::calc::offence) fn exerted_attacks(
     let always_empowered = ctx
         .db
         .flag(&["MaxBoostedUptimeRatio", "MaxEmpoweredUptimeRatio"], cfg);
+    let boosts = ancestral_boosts(ctx, cfg, speed);
     let uptime = if always_empowered {
         100.0
     } else {
-        infernal.map_or(0.0, |active| active.uptime)
+        infernal
+            .map_or(0.0, |active| active.uptime)
+            .max(boosts.uptime())
     };
     ExertedAttacks {
         infernal,
         ancestral,
+        boosts,
         uptime,
         average_damage: mod_mult_full(ctx.db, cfg, &["EmpoweredIncrease"]),
         increased_damage: ctx.db.sum(ModType::Inc, &["EmpoweredIncrease"], cfg),
@@ -279,9 +295,14 @@ pub(in crate::calc::offence) fn exerted_attacks(
 }
 
 impl ExertedAttacks {
-    /// Whether a warcry exerts the attack.
-    pub(in crate::calc::offence) fn has_cry(&self) -> bool {
-        self.infernal.is_some() || self.ancestral.is_some()
+    /// Whether the uptime of a warcry or an Ancestral Boost depends on the attack rate.
+    pub(in crate::calc::offence) fn depends_on_speed(&self) -> bool {
+        self.infernal.is_some() || self.ancestral.is_some() || self.is_boosted()
+    }
+
+    /// Whether some attacks are Ancestrally Boosted.
+    pub(super) fn is_boosted(&self) -> bool {
+        self.boosts.uptime() > 0.0
     }
 
     /// The modifiers that the exerted attacks add to the attack, scaled by the uptime.
@@ -291,7 +312,7 @@ impl ExertedAttacks {
         } else {
             self.uptime / 100.0
         };
-        let mut mods = Vec::new();
+        let mut mods = self.boosts.mods();
         let extra_fire_percent = self
             .infernal
             .map_or(0.0, |active| active.cry.extra_fire_percent);
@@ -323,6 +344,7 @@ impl ExertedAttacks {
 
     /// Writes the Infernal Cry and exerted attack outputs.
     pub(in crate::calc::offence) fn record(&self, out: &mut CalcOutput) {
+        self.boosts.record(out);
         let mut global_uptime = 0.0;
         if let Some(active) = &self.infernal {
             let (cry, timing) = (&active.cry, &active.cry.timing);
@@ -445,6 +467,7 @@ mod tests {
     #[test]
     fn extra_fire_damage_scales_with_uptime_unless_the_hit_is_maximum() {
         let exerted = |max_hit| ExertedAttacks {
+            boosts: super::AncestralBoosts::default(),
             infernal: Some(ActiveCry {
                 cry: cry(),
                 cast_time: 0.6,

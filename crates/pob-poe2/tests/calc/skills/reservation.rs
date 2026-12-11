@@ -123,7 +123,7 @@ fn group_spirit_totals_apply_efficiency_and_round_after_summing_percentages() ->
     );
     let group = skill_block(1, None);
     let inactive = group.replacen("enabled=\"true\"", "enabled=\"false\"", 1);
-    let swap = group.replacen("<Skill ", "<Skill slot=\"Weapon 1 Swap\" ", 1);
+    let swap = group.replacen("<Skill ", "<Skill set1=\"false\" set2=\"true\" ", 1);
     let skills = format!("{group}{inactive}{swap}{group}");
     let out = eval_build(
         &json!([skill]),
@@ -171,6 +171,11 @@ fn group_spirit_totals_apply_efficiency_and_round_after_summing_percentages() ->
 /// Evaluates a plain reserving group followed by `granted` copies of an item-granted group with
 /// the same skill in `slot`.
 fn merged_group_output(slot: &str, granted: usize) -> Result<CalcOutput, String> {
+    granted_groups_output("", slot, granted)
+}
+
+/// Like [`merged_group_output`], after the groups `first`.
+fn granted_groups_output(first: &str, slot: &str, granted: usize) -> Result<CalcOutput, String> {
     let skill = reserving_skill(&[], &json!({ "spiritReservationFlat": 12.0 }));
     let group = skill_block(1, None);
     let generated = group.replacen(
@@ -178,7 +183,7 @@ fn merged_group_output(slot: &str, granted: usize) -> Result<CalcOutput, String>
         &format!("<Skill slot=\"{slot}\" source=\"Item:1:Test\" "),
         1,
     );
-    let skills = format!("{group}{}", generated.repeat(granted));
+    let skills = format!("{first}{group}{}", generated.repeat(granted));
     eval_build(
         &json!([skill]),
         &json!([]),
@@ -210,11 +215,21 @@ fn merged_granted_group_keeps_the_input_indices() -> Result<(), String> {
 }
 
 #[test]
-fn merged_group_in_inactive_swap_slot_reserves_nothing() -> Result<(), String> {
-    let out = merged_group_output("Weapon 1 Swap", 1)?;
+fn merged_group_in_swap_slot_reserves_only_in_its_weapon_set() -> Result<(), String> {
+    let as_main = merged_group_output("Weapon 1 Swap", 1)?;
+    assert_eq!(as_main.group_spirit_reservations[0].flat, 12.0);
+    assert_eq!(num(&as_main, "SpiritReserved")?, 12.0);
+    let out = granted_groups_output("<Skill enabled=\"true\"/>", "Weapon 1 Swap", 1)?;
     assert_eq!(
         out.group_spirit_reservations,
-        [inactive_row(0), inactive_row(1)]
+        [
+            GroupSpiritReservation {
+                active: true,
+                ..inactive_row(0)
+            },
+            inactive_row(1),
+            inactive_row(2)
+        ]
     );
     assert_eq!(num(&out, "SpiritReserved")?, 0.0);
     Ok(())

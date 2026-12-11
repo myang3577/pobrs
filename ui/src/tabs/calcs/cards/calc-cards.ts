@@ -1,6 +1,6 @@
-import { STAT } from "../../stats/stat-catalog";
-import type { StatRow } from "../../stats/stat-row";
-import { row } from "../../stats/stat-row";
+import { STAT } from "../../../stats/stat-catalog";
+import type { StatRow } from "../../../stats/stat-row";
+import { row } from "../../../stats/stat-row";
 
 interface CalcSection {
   readonly title: string;
@@ -28,6 +28,47 @@ const CALC_CARDS: readonly CalcCard[] = [
         title: "Ailments and damage over time",
       },
       { rows: [STAT.combinedDps, STAT.fullDps], title: "Combined damage" },
+      {
+        rows: [STAT.triggerRateCap, STAT.effectiveSourceRate, STAT.skillTriggerRate],
+        title: "Triggers",
+      },
+      {
+        rows: [
+          STAT.warcryEffect,
+          STAT.seismicUptime,
+          STAT.seismicExerts,
+          STAT.intimidatingUptime,
+          STAT.intimidatingExerts,
+          STAT.rallyingUptime,
+          STAT.rallyingExerts,
+          STAT.infernalUptime,
+          STAT.infernalExerts,
+          STAT.battlemageUptime,
+          STAT.battlemageExerts,
+          STAT.ancestralUptime,
+          STAT.ancestralExerts,
+          STAT.warcryUptime,
+          STAT.exertedUptime,
+          STAT.fistOfWarUptime,
+        ],
+        title: "Warcries",
+      },
+      {
+        rows: [
+          STAT.trapCooldown,
+          STAT.trapThrowingSpeed,
+          STAT.trapThrowingTime,
+          STAT.trapThrowCount,
+          STAT.trapTriggerRadius,
+          STAT.mineLayingSpeed,
+          STAT.mineLayingTime,
+          STAT.mineThrowCount,
+          STAT.mineDetonationRadius,
+          STAT.mineAuraRadius,
+        ],
+        title: "Traps and mines",
+      },
+      { rows: [STAT.quantityMultiplier, STAT.sealCooldown], title: "Skill details" },
     ],
     title: "Skill Offence",
   },

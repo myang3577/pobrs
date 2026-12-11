@@ -1,12 +1,12 @@
 // Props and callback signatures are readonly at the interface level.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import type { Game, StatMap } from "../../backend/types";
-import type { BaselineStats } from "../../stats/stat-delta";
+import type { Game, StatMap } from "../../../backend/types";
+import type { BaselineStats } from "../../../stats/stat-delta";
 import { CALC_CARDS } from "./calc-cards";
 import { CalcCardView } from "./CalcCardView";
 import type { JSX } from "react";
-import type { StatSelection } from "../../stats/StatRows";
+import type { StatSelection } from "../../../stats/StatRows";
 
 interface CalcCardsProps {
   readonly game: Game;

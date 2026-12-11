@@ -9,7 +9,7 @@ use pob_data_gen::game_data::{GameDataBundle, MinionDef};
 use super::super::offence::skill_setup_and_level;
 use super::super::setup::Env;
 use super::super::stat_map;
-use super::{SkillSetup, active_groups, group_active_skills, skill_type_id};
+use super::{SkillSetup, enabled_groups, group_active_skills, skill_type_id};
 
 /// Fixed innate modifiers of `minion` (`Data/Minions.lua`, `CalcPerform.lua:1094-1096`).
 pub(in crate::calc) fn innate_mods(minion: &MinionDef) -> Vec<Mod> {
@@ -62,11 +62,16 @@ pub(in crate::calc) fn list_entry_mod(
 /// The modifiers in the list entries `name` of the player, such as `EnemyModifier`. Entries that
 /// only affect allies are left out.
 pub(in crate::calc) fn listed_mods(env: &Env, name: &str) -> Vec<Mod> {
+    inner_mods(env, name, |entry| !only_affects_allies(entry))
+}
+
+/// Returns the modifiers inside the list modifiers of the player that `keeps` accepts.
+pub(in crate::calc) fn inner_mods(env: &Env, name: &str, keeps: impl Fn(&Mod) -> bool) -> Vec<Mod> {
     let cfg = EvalConfig::default();
     let db = env.with_enemy();
     db.tabulate(Some(ModType::List), &[name], &cfg)
         .into_iter()
-        .filter(|entry| !only_affects_allies(&entry.source_mod))
+        .filter(|entry| keeps(&entry.source_mod))
         .filter_map(|entry| {
             let source = entry.source_mod.source.clone();
             let mut inner = list_entry_mod(&db, entry.source_mod, &cfg, "")?;
@@ -185,7 +190,8 @@ pub(in crate::calc) fn add_companion_life(
         return;
     }
     let mut total = 0.0;
-    for group in active_groups(doc) {
+    for group in enabled_groups(doc) {
+        let env = env.of_group(doc, group);
         for entry in group_active_skills(group, data) {
             let Some(minion_id) = entry.skill.minion_list.first() else {
                 continue;

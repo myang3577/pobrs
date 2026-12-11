@@ -80,6 +80,39 @@ fn enemy_poise_threshold(inp: &ExtraOffenceInput<'_>, ailment: &str, table_base:
     (table_base * mult).floor().max(1.0)
 }
 
+/// Increased and more Heavy Stun buildup that apply to the buildup of another ailment instead
+/// (`CalcOffence.lua:1121-1145`). They do not depend on the skill.
+fn converted_stun_buildup(inp: &ExtraOffenceInput<'_>, ailment: &str) -> (f64, f64) {
+    let cfg = EvalConfig::default();
+    let flag = match ailment {
+        "Pin" => "PinBuildupInsteadOfHeavyStunBuildup",
+        "Freeze" => "FreezeBuildupInsteadOfStunBuildup",
+        _ => return (0.0, 1.0),
+    };
+    if !inp.db.flag(&[flag], &cfg) {
+        return (0.0, 1.0);
+    }
+    let names = ["EnemyHeavyStunBuildup"];
+    (
+        inp.db.sum(ModType::Inc, &names, &cfg),
+        inp.db.more(&names, &cfg),
+    )
+}
+
+/// Average Heavy Stun multiplier of a skill that uses a Ruthless Blow once in a number of hits
+/// (`CalcOffence.lua:3818-3833`).
+fn ruthless_stun_multiplier(inp: &ExtraOffenceInput<'_>, cfg: &EvalConfig) -> f64 {
+    let count = inp.db.sum(ModType::Base, &["RuthlessBlowMaxCount"], cfg);
+    if count <= 0.0 {
+        return 1.0;
+    }
+    let multiplier = inp
+        .db
+        .sum(ModType::Base, &["RuthlessBlowStunMultiplier"], cfg);
+    let chance = (100.0 / count).round();
+    1.0 + chance / 100.0 * multiplier / 100.0
+}
+
 /// Increased and more buildup modifiers of the player and the enemy.
 fn buildup_modifiers(inp: &ExtraOffenceInput<'_>, cfg: &EvalConfig, ailment: &str) -> (f64, f64) {
     let ailment_name = format!("Enemy{ailment}Buildup");
@@ -92,7 +125,8 @@ fn buildup_modifiers(inp: &ExtraOffenceInput<'_>, cfg: &EvalConfig, ailment: &st
     } else {
         &player_names[..]
     };
-    let inc = inp.db.sum(ModType::Inc, inc_names, cfg);
+    let (converted_inc, converted_more) = converted_stun_buildup(inp, ailment);
+    let inc = inp.db.sum(ModType::Inc, inc_names, cfg) + converted_inc;
 
     let mut enemy_names = vec![
         format!("{ailment}Buildup"),
@@ -102,7 +136,14 @@ fn buildup_modifiers(inp: &ExtraOffenceInput<'_>, cfg: &EvalConfig, ailment: &st
         enemy_names.push("StunBuildup".to_owned());
     }
     let enemy_refs: Vec<&str> = enemy_names.iter().map(String::as_str).collect();
+    let ruthless = if ailment == "HeavyStun" {
+        ruthless_stun_multiplier(inp, cfg)
+    } else {
+        1.0
+    };
     let more = inp.db.more(&player_names, cfg)
+        * converted_more
+        * ruthless
         * mod_mult(&inp.env.enemy_db, &EvalConfig::default(), &enemy_refs);
     (inc, more)
 }

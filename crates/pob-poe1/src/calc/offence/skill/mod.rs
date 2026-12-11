@@ -17,6 +17,7 @@ use weapons::{has_shield, main_hand};
 mod active_list;
 mod copies;
 mod flags;
+pub(super) mod player;
 mod weapons;
 
 pub(in crate::calc) use active_list::group_active_skills;
@@ -132,7 +133,7 @@ fn build_active_skill<'a>(
     let disabled = auras::skill_disabled(&env.db, &cfg, group.source.is_some(), &main.skill_types);
     let lacks_item = auras::lacks_required_item(env, &main.skill_types)
         || (main.has_flag("shieldAttack") && !has_shield(env));
-    main.enabled = !disabled && !lacks_item && main.weapons_usable(env);
+    main.enabled = !disabled && !lacks_item && !main.has_two_triggers() && main.weapons_usable(env);
     main
 }
 
@@ -220,10 +221,24 @@ impl<'a> MainSkill<'a> {
 
     /// Resolves every enabled active skill in an enabled socket group, paired with its gem count.
     pub(super) fn resolve_group_all(env: &Env<'a>, group: &'a SkillGroup) -> Vec<(Self, u32)> {
+        Self::resolve_group_where(env, group, |_| true)
+    }
+
+    /// Like [`Self::resolve_group_all`], for the skills that `accepts` selects.
+    pub(super) fn resolve_group_where(
+        env: &Env<'a>,
+        group: &'a SkillGroup,
+        accepts: impl Fn(&SkillDef) -> bool,
+    ) -> Vec<(Self, u32)> {
         if !group.enabled {
             return Vec::new();
         }
-        let (actives, candidates) = group_parts(env, group);
+        let mut actives = group_active_skills(env.data, group);
+        actives.retain(|(_, skill)| accepts(skill));
+        if actives.is_empty() {
+            return Vec::new();
+        }
+        let candidates = gems::group_supports(env.doc, env.data, &env.db, group);
         actives
             .into_iter()
             .filter_map(|(spec, gem)| {
@@ -261,7 +276,7 @@ impl<'a> MainSkill<'a> {
         db.state.actors.insert("enemy".to_owned(), &env.enemy_db);
         for support in &self.supports {
             add_gem_stat_mods(&mut db, support, env.constants);
-            gems::add_support_mana_multiplier(&mut db, support);
+            gems::add_support_level_mods(&mut db, support);
         }
         add_gem_stat_mods(&mut db, &self.effect, env.constants);
         let cfg = self.config();
@@ -287,6 +302,13 @@ impl<'a> MainSkill<'a> {
             .find(|s| s.skill.add_skill_types.iter().any(|t| t == "Triggered"))
     }
 
+    /// Whether more than one support gem triggers the skill, which disables it.
+    fn has_two_triggers(&self) -> bool {
+        let triggers =
+            |s: &&GemEffect<'_>| s.skill.add_skill_types.iter().any(|t| t == "Triggered");
+        self.supports.iter().filter(triggers).count() > 1
+    }
+
     /// Stored uses of the skill: its own level, else the last support that has them
     /// (`CalcActiveSkill.lua:578-580, 633`).
     pub(super) fn stored_uses(&self) -> Option<u32> {
@@ -295,6 +317,11 @@ impl<'a> MainSkill<'a> {
             let supports = self.supports.iter().rev();
             supports.filter_map(GemEffect::level_def).find_map(uses)
         })
+    }
+
+    /// Skill types, with those that the linked supports add.
+    pub(super) const fn types(&self) -> &BTreeSet<String> {
+        &self.skill_types
     }
 
     pub(super) fn has_type(&self, name: &str) -> bool {

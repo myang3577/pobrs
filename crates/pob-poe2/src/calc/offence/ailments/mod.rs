@@ -3,6 +3,8 @@
 pub(super) mod non_damaging;
 pub(super) mod threshold;
 
+use std::collections::BTreeMap;
+
 use pob_core::mod_db::{EvalConfig, KeywordFlags, ModFlags, ModStore, ModType, ModValue};
 use pob_data_gen::constants::Poe2MiscConstants;
 
@@ -84,6 +86,18 @@ pub(super) struct AilmentEnv<'a> {
     pub hit_speed: f64,
     /// Number of summoned totems when the skill is a totem skill; each totem applies the ailment.
     pub summoned_totems: Option<f64>,
+    /// `SkillData` of the skill.
+    pub skill_data: &'a BTreeMap<String, f64>,
+}
+
+impl AilmentEnv<'_> {
+    /// Duration of the skill, when it is also the duration of `ailment`.
+    fn skill_duration(&self, ailment: &str) -> Option<f64> {
+        let key = format!("{}DurationIsSkillDuration", ailment.to_lowercase());
+        let applies = self.skill_data.get(&key).is_some_and(|value| *value != 0.0);
+        let duration = self.skill_data.get("duration").copied();
+        duration.filter(|_| applies)
+    }
 }
 
 pub(super) fn mod_mult(db: &dyn ModStore, cfg: &EvalConfig, names: &[&str]) -> f64 {
@@ -281,20 +295,21 @@ fn ailment_rate_and_duration(
             / 100.0;
     let slower = mod_mult(ctx.db, cfg, &[&format!("{ailment}Slower")]).max(1e-6);
     let rate_mod = (faster / slower).max(0.0);
-    let dur_base = match ctx
-        .env
-        .db
-        .override_val(&[&format!("{ailment}DurationBase")], &EvalConfig::default())
-    {
-        Some(ModValue::Number(ov)) => ov,
-        _ => (spec.duration)(&ctx.env.misc),
-    };
-    let dur_keys = [
+    let skill_duration = ctx.skill_duration(ailment);
+    let dur_base = skill_duration.unwrap_or_else(|| {
+        let base = format!("{ailment}DurationBase");
+        number_override(&ctx.env.db, &base, &EvalConfig::default())
+            .unwrap_or_else(|| (spec.duration)(&ctx.env.misc))
+    });
+    let mut dur_keys = vec![
         format!("Enemy{ailment}Duration"),
         "EnemyAilmentDuration".to_owned(),
         format!("Enemy{type_mod}AilmentDuration"),
         "DamagingAilmentDuration".to_owned(),
     ];
+    if skill_duration.is_some() {
+        dur_keys.push("Duration".to_owned());
+    }
     let dur_strs: Vec<&str> = dur_keys.iter().map(String::as_str).collect();
     let e_dur_keys = [
         format!("Self{ailment}Duration"),
@@ -437,9 +452,6 @@ pub(super) fn calc_damaging_ailment(
     let mag_eff = mod_mult(ctx.db, &dot_cfg, &["AilmentMagnitude"]);
     let percent_base = (spec.percent)(&ctx.env.misc) * mag_eff;
     let base_val = base_dmg * percent_base;
-    if base_val <= 0.0 {
-        return None;
-    }
 
     let eff_dmg_idx = if ctx.db.flag(&[&format!("{ailment}ToChaos")], cfg) {
         4

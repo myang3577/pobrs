@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 
 use super::reader::Reader;
 use super::unmodelled::{Unmodelled, part_key};
-use super::{BuildXmlError, GemSpec, SkillGroup, SkillSet};
+use super::{BuildXmlError, GemSpec, SkillGroup, SkillSet, SkillWeaponSets};
 
 /// Skills section values: active skill set ID and skill sets.
 pub(super) type SkillsSection = (u32, Vec<SkillSet>);
@@ -72,6 +72,7 @@ fn read_group(mut node: Reader<'_, '_>) -> Result<SkillGroup, BuildXmlError> {
         main_active_skill: node.parse_or("mainActiveSkill", 1)?,
         include_in_full_dps: node.flag("includeInFullDPS", false),
         group_count: node.parse("groupCount")?,
+        weapon_sets: SkillWeaponSets::from_flags(node.flag("set1", true), node.flag("set2", true)),
         gems,
         unmodelled: node.unmodelled()?,
     })

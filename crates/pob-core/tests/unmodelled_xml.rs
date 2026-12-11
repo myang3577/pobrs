@@ -30,7 +30,7 @@ fn names(elements: &[XmlElement]) -> Vec<&str> {
 #[test]
 fn keeps_unread_attributes_and_elements_on_their_element() -> TestResult {
     let doc = parse(
-        r#"<Skills activeSkillSet="1" sortGemsByDPS="true"><SkillSet id="1"><Skill enabled="true" set1="false">
+        r#"<Skills activeSkillSet="1" sortGemsByDPS="true"><SkillSet id="1"><Skill enabled="true" mainActiveSkillCalcs="2">
             <Gem nameSpec="Spark" skillMinion="Zombie"><StatSetIndex grantedEffect="A" index="1" note="x"/>
               <StatSetCalcsIndex grantedEffect="A" index="2"/></Gem>
             <Gem nameSpec="Arc"/></Skill></SkillSet></Skills>
@@ -38,7 +38,10 @@ fn keeps_unread_attributes_and_elements_on_their_element() -> TestResult {
         <Party destination="All"/>"#,
     )?;
     let group = &doc.skill_sets[0].groups[0];
-    assert_eq!(attributes(&group.unmodelled), [("set1", "false")]);
+    assert_eq!(
+        attributes(&group.unmodelled),
+        [("mainActiveSkillCalcs", "2")]
+    );
     let gem = &group.gems[0].unmodelled;
     assert_eq!(attributes(gem), [("skillMinion", "Zombie")]);
     assert_eq!(names(&gem.children), ["StatSetCalcsIndex"]);

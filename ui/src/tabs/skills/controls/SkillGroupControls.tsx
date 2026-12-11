@@ -2,17 +2,18 @@
 /* oxlint-disable react-perf/jsx-no-new-function-as-prop */
 
 // Null mirrors Rust Option<T> IPC parameters; count limits read clearer as literals.
-/* oxlint-disable eslint/no-magic-numbers, unicorn/no-null */
+/* oxlint-disable unicorn/no-null */
 
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
 import type { SkillGroupView, UpdateSkillGroupInput } from "../../../backend/types";
 import { useRef, useState } from "react";
+import { ActiveSkillSelect } from "./ActiveSkillSelect";
 import { ConfigNumberInput } from "../../config/ConfigNumberInput";
 import type { JSX } from "react";
 import { SlotSelect } from "../../items/SlotSelect";
-import { activeSkillOptions } from "./active-skills";
+import { WeaponSetControls } from "./weapon-sets/WeaponSetControls";
 import { socketableSlots } from "../../../header/game-metadata";
 
 const GROUP_COUNT_MIN = 0;
@@ -59,7 +60,6 @@ function SkillGroupControls({
   const [labelDraft, setLabelDraft] = useState(savedLabel);
   const pendingLabelRef = useRef<string | null | undefined>(undefined);
   const slots = slotOptionsForGroup(group.slot);
-  const activeOptions = activeSkillOptions(group);
   const groupCountText = formatGroupCount(group.group_count);
 
   async function commitLabel(): Promise<void> {
@@ -111,6 +111,15 @@ function SkillGroupControls({
           void onUpdateGroup({ groupIndex, slot: normalizeText(nextSlot) });
         }}
       />
+      {group.weapon_sets !== null && (
+        <WeaponSetControls
+          weaponSets={group.weapon_sets}
+          groupTitle={groupTitle}
+          onChange={(weaponSets) => {
+            void onUpdateGroup({ groupIndex, weaponSets });
+          }}
+        />
+      )}
       <label className="gem-field">
         Count{" "}
         <ConfigNumberInput
@@ -126,24 +135,12 @@ function SkillGroupControls({
           onClear={async () => onUpdateGroup({ groupCount: null, groupIndex })}
         />
       </label>
-      {activeOptions.length > 1 && (
-        <label className="gem-field">
-          Active{" "}
-          <select
-            aria-label={`Main active skill of ${groupTitle}`}
-            value={group.main_active_skill}
-            onChange={(event) => {
-              void onUpdateGroup({ groupIndex, mainActiveSkill: Number(event.target.value) });
-            }}
-          >
-            {activeOptions.map((option) => (
-              <option key={option.index} value={option.index}>
-                {option.index}: {option.label}
-              </option>
-            ))}
-          </select>
-        </label>
-      )}
+      <ActiveSkillSelect
+        group={group}
+        groupIndex={groupIndex}
+        groupTitle={groupTitle}
+        onUpdateGroup={onUpdateGroup}
+      />
     </div>
   );
 }

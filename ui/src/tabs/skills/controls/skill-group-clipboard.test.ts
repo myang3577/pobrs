@@ -50,6 +50,7 @@ const GROUP: SkillGroupView = {
   spirit_reservation_active: null,
   spirit_reserved_flat: null,
   spirit_reserved_percent: null,
+  weapon_sets: null,
 };
 
 describe("skill group clipboard text", () => {
@@ -76,6 +77,20 @@ describe("skill group clipboard text", () => {
     ]);
   });
 
+  it("copies and reads the weapon sets of a PoE 2 group", () => {
+    const weaponSets = { fixed: null, set1_valid: true, set2_valid: true } as const;
+    for (const [sets, label] of [
+      ["both", "Both"],
+      ["set1", "Set 1"],
+      ["set2", "Set 2"],
+    ] as const) {
+      const text = formatSkillGroup({ ...GROUP, weapon_sets: { ...weaponSets, sets } });
+      expect(text).toContain(`Weapon Set: ${label}\r\n`);
+      expect(parseSkillGroupText(text)?.weapon_sets).toBe(sets);
+    }
+    expect(parseSkillGroupText("Arc 19/0  1\n")?.weapon_sets).toBe("both");
+  });
+
   it("reads a SkillGroupPaste JSON object", () => {
     const json = JSON.stringify({
       enabled: false,
@@ -99,6 +114,7 @@ describe("skill group clipboard text", () => {
       include_in_full_dps: true,
       label: "Clear",
       slot: null,
+      weapon_sets: "both",
     });
   });
 

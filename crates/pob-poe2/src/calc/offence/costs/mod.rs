@@ -1,10 +1,14 @@
 //! Skill costs of the main skill (`CalcOffence.lua:2194-2400` and `6183-6220`).
 
+mod eternal_life;
+
 use std::collections::BTreeMap;
 
 use pob_core::mod_db::{EvalConfig, ModDB, ModStore, ModType, ModValue};
 
 use crate::calc::output::CalcOutput;
+
+pub(super) use eternal_life::record_eternal_life_warning;
 
 /// One cost of `costs.order`: name, resource type, upfront flag, and percent flag.
 struct Kind {
@@ -375,8 +379,8 @@ fn per_second_costs(
     }
 }
 
-/// Publishes the upfront life and mana costs of the skill as the `LifeCost` and `ManaCost` stats.
-/// Upstream reads the costs before the damage, so `StatThreshold` tags see them
+/// Publishes the upfront costs of the skill as stats, for example `ManaCost`. Upstream reads the
+/// costs before the damage, so `StatThreshold` and `PerStat` tags see them
 /// (`CalcOffence.lua:2249`).
 pub(super) fn publish_costs(
     db: &mut ModDB<'_>,
@@ -393,7 +397,7 @@ pub(super) fn publish_costs(
         totem: false,
     };
     calculate(&input, &mut scratch);
-    for stat in ["LifeCost", "ManaCost"] {
+    for stat in ["LifeCost", "ManaCost", "ESCost", "RageCost", "WardCost"] {
         db.state.set_stat(stat, scratch.number(stat).unwrap_or(0.0));
     }
 }
@@ -419,39 +423,30 @@ pub(super) fn calculate(input: &CostInput, out: &mut CalcOutput) {
         0.0
     };
     out.set("ManaCostPayablePool", unreserved + shield);
-    record_cost_warnings(out);
+    record_cost_warnings(out, shield);
 }
 
-/// Sets `RageCostWarning` and `WardCostWarning` when the cost of the main skill is more than its
-/// pool. A missing pool counts as 0 (`Calcs.lua:545-560`).
-fn record_cost_warnings(out: &mut CalcOutput) {
-    for resource in ["Rage", "Ward"] {
+/// Sets `<Resource>CostWarning` when the cost of the main skill is more than its pool. A missing
+/// pool counts as 0 (`Calcs.lua:535-560`). `shield` is the energy shield that pays mana costs.
+fn record_cost_warnings(out: &mut CalcOutput, shield: f64) {
+    for (resource, pool) in [
+        ("Life", "LifeUnreserved"),
+        ("Mana", "ManaUnreserved"),
+        ("ES", "EnergyShield"),
+        ("Rage", "Rage"),
+        ("Ward", "Ward"),
+    ] {
         let cost = out.number(&format!("{resource}Cost")).unwrap_or(0.0);
-        if out.number(resource).unwrap_or(0.0) < cost {
+        let extra = if resource == "Mana" { shield } else { 0.0 };
+        if out.number(pool).unwrap_or(0.0) + extra < cost {
             out.set_flag(&format!("{resource}CostWarning"), true);
         }
     }
 }
 
-/// Sets `EternalLifeWarning` (`Calcs.lua:561`). Upstream writes it only with Eternal Life and
-/// when a skill was calculated. It warns when a skill costs Life while Energy Shield can recover.
-/// `life_costs` gives the `LifeCost` of each calculated skill and is read only as far as needed.
-pub(super) fn record_eternal_life_warning(
-    life_costs: impl IntoIterator<Item = f64>,
-    out: &mut CalcOutput,
-) {
-    let mut costs = life_costs.into_iter().peekable();
-    if costs.peek().is_none() {
-        return;
-    }
-    let can_recover = out.number("EnergyShieldRecoveryCap").unwrap_or(0.0) > 0.0;
-    let warning = can_recover && costs.any(|cost| cost > 0.0);
-    out.set_flag("EternalLifeWarning", warning);
-}
-
 #[cfg(test)]
 mod tests {
-    use super::{record_cost_warnings, record_eternal_life_warning};
+    use super::record_cost_warnings;
     use crate::calc::output::CalcOutput;
 
     #[test]
@@ -460,33 +455,22 @@ mod tests {
         out.set("RageCost", 10.0);
         out.set("WardCost", 10.0);
         out.set("Ward", 10.0);
-        record_cost_warnings(&mut out);
+        record_cost_warnings(&mut out, 0.0);
         assert_eq!(out.flag("RageCostWarning"), Some(true));
         assert_eq!(out.flag("WardCostWarning"), None);
     }
 
     #[test]
-    fn eternal_life_warns_for_a_life_cost_while_energy_shield_can_recover() {
-        let mut out = CalcOutput::default();
-        out.set("EnergyShieldRecoveryCap", 100.0);
-        record_eternal_life_warning([0.0, 12.0], &mut out);
-        assert_eq!(out.flag("EternalLifeWarning"), Some(true));
-
-        let mut out = CalcOutput::default();
-        out.set("EnergyShieldRecoveryCap", 100.0);
-        record_eternal_life_warning([0.0], &mut out);
-        assert_eq!(out.flag("EternalLifeWarning"), Some(false));
-
-        let mut out = CalcOutput::default();
-        record_eternal_life_warning([12.0], &mut out);
-        assert_eq!(out.flag("EternalLifeWarning"), Some(false));
-    }
-
-    #[test]
-    fn eternal_life_warning_is_absent_without_a_calculated_skill() {
-        let mut out = CalcOutput::default();
-        out.set("EnergyShieldRecoveryCap", 100.0);
-        record_eternal_life_warning([], &mut out);
-        assert_eq!(out.flag("EternalLifeWarning"), None);
+    fn reserved_mana_and_the_paying_energy_shield_change_the_mana_warning() {
+        let warning = |shield: f64| {
+            let mut out = CalcOutput::default();
+            out.set("ManaCost", 80.0);
+            out.set("Mana", 100.0);
+            out.set("ManaUnreserved", 60.0);
+            record_cost_warnings(&mut out, shield);
+            out.flag("ManaCostWarning")
+        };
+        assert_eq!(warning(0.0), Some(true));
+        assert_eq!(warning(20.0), None);
     }
 }
