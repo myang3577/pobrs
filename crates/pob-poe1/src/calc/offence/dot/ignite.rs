@@ -110,11 +110,11 @@ fn active_hits(state: &HitState<'_>, duration: f64, out: &Poe1CalcOutput) -> f64
     if state.on_death {
         return state.dps_multiplier;
     }
-    let use_time = out.stats.get("HitTime").or_else(|| out.stats.get("Time"));
-    let interval = out
-        .stats
-        .get("Cooldown")
-        .map(|cooldown| cooldown.max(use_time.copied().unwrap_or(0.0)))
+    let time = |name: &str| out.stats.get(name).copied();
+    // A skill that never triggers has no time.
+    let use_time = time("HitTime").or_else(|| time("Time"));
+    let interval = time("Cooldown")
+        .map(|cooldown| cooldown.max(use_time.unwrap_or(f64::INFINITY)))
         .filter(|interval| *interval > 0.0);
     interval.map_or_else(
         || state.active(duration),

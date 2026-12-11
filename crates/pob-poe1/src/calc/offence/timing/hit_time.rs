@@ -58,7 +58,9 @@ pub(in super::super) fn record(
         out.set("HitTime", over.hit_time);
         out.set("HitSpeed", 1.0 / over.hit_time);
     } else if let Some(multiplier) = skill_data_num(db, cfg, "hitTimeMultiplier") {
-        let hit_time = out.stat("Time") * multiplier;
+        // A skill that never triggers has no time.
+        let time = out.stats.get("Time").copied().unwrap_or(f64::INFINITY);
+        let hit_time = time * multiplier;
         let interval = match out.stats.get("Cooldown") {
             Some(cooldown) if skill_data_flag(db, cfg, "triggered") => hit_time.max(*cooldown),
             Some(cooldown) => hit_time + cooldown,

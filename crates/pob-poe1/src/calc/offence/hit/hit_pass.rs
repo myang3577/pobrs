@@ -261,29 +261,26 @@ fn record_speed(
 ) -> f64 {
     let mut cast_rate = None;
     let thrown = timing::traps::throw_time(env, skill, db, cfg, action_speed, out);
-    let skill_speed = if let Some(thrown) = thrown {
-        1.0 / thrown.max(timing.cooldown.unwrap_or(0.0))
+    let (skill_speed, time) = if let Some(thrown) = thrown {
+        let time = thrown.max(timing.cooldown.unwrap_or(0.0));
+        (1.0 / time, time)
     } else if let Some((speed, time)) = timing::triggers::triggered_speed(db, cfg) {
         out.set("TriggerTime", time);
-        speed
+        (speed, time)
     } else {
         let (speed, rate) = speed(db, skill, env, cfg, action_speed, totem_action, timing);
         timing::totems::apply_fire_once(skill, db, cfg, rate, out);
         cast_rate = Some(rate);
-        speed
+        (speed, if speed == 0.0 { 0.0 } else { 1.0 / speed })
     };
-    set_speed(skill_speed, out);
+    out.set("Speed", skill_speed);
+    // A skill that never triggers has an infinite time, which the outputs do not keep.
+    out.set("Time", time);
     // The speed label of the UI reads `CastRate`.
     if !skill.is_attack() {
         out.set("CastRate", cast_rate.unwrap_or(skill_speed));
     }
     skill_speed
-}
-
-/// Sets the uses per second, and the time of one use.
-fn set_speed(speed: f64, out: &mut Poe1CalcOutput) {
-    out.set("Speed", speed);
-    out.set("Time", if speed == 0.0 { 0.0 } else { 1.0 / speed });
 }
 
 /// Number of copies of the skill that hit at the same time (`QuantityMultiplier`).

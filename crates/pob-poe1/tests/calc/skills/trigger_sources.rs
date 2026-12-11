@@ -9,7 +9,7 @@ use crate::calc::fixtures::{
     START_NODE, SkillSpec, add_skill, assert_close, assert_global_trigger, eval_bundle,
     eval_groups, gem, set_skill_data, ticks,
 };
-use crate::{Gear, Spec, TestResult, data, item};
+use crate::{Gear, Node, Spec, TestResult, data, item};
 
 type CalcResult = Result<Poe1CalcOutput, Box<dyn std::error::Error>>;
 
@@ -371,5 +371,39 @@ fn two_trigger_supports_disable_a_skill() -> TestResult {
         None,
     )?;
     assert_close(with_sword(&bundle, &groups)?.stat("CombinedDPS"), 0.0);
+    Ok(())
+}
+
+#[test]
+fn a_skill_that_never_triggers_does_not_ignite() -> TestResult {
+    let mut bundle = linked_spell_bundle("Intuitive Link", &[])?;
+    let link = SkillSpec::spell("LinkSkill", "unused_stat", [0.0, 0.0], "Unused");
+    add_skill(&mut bundle, &link)?;
+    "Intuitive Link".clone_into(&mut skill_mut(&mut bundle, "LinkSkill")?.name);
+    for level in &mut skill_mut(&mut bundle, "LinkedSpell")?.levels {
+        level.cooldown = Some(3.0);
+    }
+    let groups = [
+        group("", &["LinkedSpell", "SupportLinkedTrigger"]),
+        group("", &["LinkSkill"]),
+    ]
+    .concat();
+    let ignite = Node(2, "Ignite", "notable", &["Your Hits always Ignite"]);
+    let nodes = [START_NODE, ignite];
+    let evaluate = |rate: &str| {
+        let input = format!(r#"<Input name="linkedSourceRate" number="{rate}"/>"#);
+        let spec = Spec {
+            groups: &groups,
+            nodes: &[2],
+            config: &[&input],
+            ..Spec::default()
+        };
+        eval_bundle(&spec, &nodes, &bundle)
+    };
+    assert!(evaluate("1")?.stat("IgniteDPS") > 0.0);
+    let never = evaluate("0")?;
+    assert_close(never.stat("Speed"), 0.0);
+    assert_close(never.stat("IgniteDPS"), 0.0);
+    assert_close(never.stat("CombinedDPS"), 0.0);
     Ok(())
 }
