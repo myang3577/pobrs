@@ -71,6 +71,17 @@ pub(in crate::calc) fn add_mine_modifiers(
 /// Stages after the first one of the part of Scorching Ray that shows its maximum stages.
 const SCORCHING_RAY_STAGES: f64 = 7.0;
 
+/// Highest number of stages of a multi-stage skill.
+pub(in crate::calc) fn max_stages(
+    db: &ModDB<'_>,
+    skill: &SkillDef,
+    cfg: &EvalConfig,
+) -> Option<f64> {
+    let name = format!("Multiplier:{}MaxStages", skill.name.replace(' ', ""));
+    let stages = db.sum(ModType::Base, &[&name], cfg);
+    (stages > 0.0).then_some(stages)
+}
+
 /// Applies stage multipliers (`CalcActiveSkill.lua:682-691`), defaulting to `max_stages` when
 /// no manual stage count is saved.
 pub(in crate::calc) fn add_stage_modifiers(
@@ -87,12 +98,7 @@ pub(in crate::calc) fn add_stage_modifiers(
             .set_multiplier(&format!("{name}StageAfterFirst"), stages);
         return;
     }
-    let max_stages = db.sum(
-        ModType::Base,
-        &[&format!("Multiplier:{name}MaxStages")],
-        cfg,
-    );
-    if max_stages > 0.0 {
+    if let Some(max_stages) = max_stages(db, skill, cfg) {
         let min_stages = 1.0
             + db.sum(
                 ModType::Base,
@@ -199,7 +205,8 @@ pub(in crate::calc) struct GemGroup<'a> {
 
 /// Returns true when a skill has any `GlobalEffect` modifier in its `stat_map` or `base_mods`
 /// (`hasGlobalEffect`, `Data.lua:1048-1062`). Skill types do not count.
-pub(in crate::calc) fn has_global_effect(skill: &SkillDef) -> bool {
+#[must_use]
+pub fn has_global_effect(skill: &SkillDef) -> bool {
     let is_global = |t: &StatModTemplate| t.tags.iter().any(|tag| tag.tag_type == "GlobalEffect");
     skill.base_mods.iter().any(is_global)
         || skill.stat_sets.iter().any(|ss| {

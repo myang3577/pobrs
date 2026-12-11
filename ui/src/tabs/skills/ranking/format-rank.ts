@@ -6,32 +6,32 @@
 
 import type {
   Game,
-  RankSupportGemsInput,
-  SupportRankEntry,
-  SupportRankStat,
-  SupportRankingResult,
+  GemRankEntry,
+  GemRankStat,
+  GemRankingResult,
+  RankGemsInput,
 } from "../../../backend/types";
 import type { GemFilter } from "../gem-filters";
-import { matchesSearch } from "../gem-filters";
+import { filterGems } from "../gem-filters";
 
 /** Gem tag that a quick filter chip selects. */
 type SpecialTag = "awakened" | "exceptional" | "lineage";
 
-/** Requests the support ranking of one skill group. */
-type RankSupportGems = (input: RankSupportGemsInput) => Promise<SupportRankingResult>;
+/** Requests the gem ranking of one skill group. */
+type RankGems = (input: RankGemsInput) => Promise<GemRankingResult>;
 
 /** The ranking command and the build state that its results belong to. */
-interface SupportRanker {
+interface GemRanker {
   readonly game: Game;
   /** Changes with each build edit, so a ranking of an older build never shows. */
   readonly buildRevision: number;
-  readonly rank: RankSupportGems;
+  readonly rank: RankGems;
 }
 
 /** Settings of the ranking controls. `level` and `quality` are raw input; empty is default. */
 interface RankOptions {
   readonly enabled: boolean;
-  readonly stat: SupportRankStat;
+  readonly stat: GemRankStat;
   readonly special: SpecialTag | undefined;
   readonly level: string;
   readonly quality: string;
@@ -45,20 +45,30 @@ const INITIAL_RANK_OPTIONS: RankOptions = {
   stat: "combined_dps",
 };
 
-const RANK_STATS: readonly SupportRankStat[] = [
+const RANK_STATS: readonly GemRankStat[] = [
   "combined_dps",
   "hit_dps",
   "full_dps",
+  "average_hit",
+  "dot",
+  "bleed",
+  "ignite",
+  "poison",
   "ehp",
   "max_hit",
 ];
 
-const RANK_STAT_LABELS: Readonly<Record<SupportRankStat, string>> = {
+const RANK_STAT_LABELS: Readonly<Record<GemRankStat, string>> = {
+  average_hit: "Average Hit",
+  bleed: "Bleed DPS",
   combined_dps: "Combined DPS",
+  dot: "DoT DPS",
   ehp: "Total EHP",
   full_dps: "Full DPS",
   hit_dps: "Hit DPS",
+  ignite: "Ignite DPS",
   max_hit: "Max Hit",
+  poison: "Poison DPS",
 };
 
 const SPECIAL_LABELS: Readonly<Record<SpecialTag, string>> = {
@@ -104,7 +114,7 @@ function normalizeOverride(raw: string, min: number, max: number): string {
 }
 
 /** The ranking request of the options for a group. */
-function rankInput(groupIndex: number, options: RankOptions): RankSupportGemsInput {
+function rankInput(groupIndex: number, options: RankOptions): RankGemsInput {
   return {
     groupIndex,
     level: parseOverride(options.level, 1, MAX_RANK_LEVEL),
@@ -201,18 +211,19 @@ function deltaDirection(formatted: string): "negative" | "neutral" | "positive" 
 }
 
 /**
- * The entries that match the search box, the color, and the quick filter chip. A chip of the
- * other game does not filter.
+ * The entries that match the search box, the kind, the color, and the quick filter chip. A chip
+ * of the other game does not filter.
  */
 function filterRanked(
-  entries: readonly SupportRankEntry[],
+  entries: readonly GemRankEntry[],
   filter: GemFilter,
   chip: { readonly game: Game; readonly special: SpecialTag | undefined },
-): readonly SupportRankEntry[] {
+): readonly GemRankEntry[] {
   const { game, special } = chip;
   const tag = SPECIAL_TAGS[game].find((each) => each === special);
+  const found = new Set(filterGems(entries, filter));
   return entries.filter(
-    (entry) => matchesSearch(entry, filter) && (tag === undefined || entry.tags.includes(tag)),
+    (entry) => found.has(entry) && (tag === undefined || entry.tags.includes(tag)),
   );
 }
 
@@ -232,4 +243,4 @@ export {
   normalizeOverride,
   rankInput,
 };
-export type { RankOptions, RankSupportGems, SpecialTag, SupportRanker };
+export type { RankOptions, RankGems, SpecialTag, GemRanker };

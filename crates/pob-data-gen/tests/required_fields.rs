@@ -16,7 +16,7 @@ fn game_data() -> Value {
         "bases": [{"name": "Ring", "item_type": "Ring", "tags": [], "implicit_mod_types": [],
             "req_level": 0, "req_str": 0, "req_dex": 0, "req_int": 0, "hidden": false}],
         "gems": [{"id": "gem", "name": "Gem", "granted_effect_id": "skill", "tags": [],
-            "additional_granted_effect_ids": [], "granted_effect_display_order": [], "req_str": 0, "req_dex": 0, "req_int": 0,
+            "additional_granted_effect_ids": [], "granted_effect_display_order": [], "listing": "listed", "req_str": 0, "req_dex": 0, "req_int": 0,
             "natural_max_level": 20, "is_support": false}],
         "skills": [{"id": "skill", "name": "Skill", "is_support": false, "skill_types": [],
             "require_skill_types": [], "add_skill_types": [], "exclude_skill_types": [],
@@ -99,6 +99,7 @@ fn gem_or_skill_without_an_exported_field_does_not_load() -> TestResult {
                 &[
                     "additional_granted_effect_ids",
                     "granted_effect_display_order",
+                    "listing",
                 ],
             ),
             (

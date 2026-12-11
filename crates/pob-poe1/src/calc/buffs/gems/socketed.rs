@@ -24,6 +24,24 @@ pub(in crate::calc) struct Socketing<'a, 's> {
     pub(in crate::calc) granted: &'s [GrantedSkill],
 }
 
+/// Level and quality of a gem, and what adds to them.
+pub(in crate::calc) struct GemValues {
+    /// Level with the bonus of modifiers.
+    pub(in crate::calc) level: u32,
+    own_quality: u32,
+    /// Quality that modifiers add.
+    pub(in crate::calc) modifier_quality: u32,
+    /// Quality that the color of the socket adds.
+    pub(in crate::calc) socket_quality: u32,
+}
+
+impl GemValues {
+    /// Quality with the bonuses.
+    pub(in crate::calc) const fn quality(&self) -> u32 {
+        self.own_quality + self.modifier_quality + self.socket_quality
+    }
+}
+
 impl<'a> Env<'a> {
     /// The socket groups of the player.
     pub(in crate::calc) fn socketing(&self) -> Socketing<'a, '_> {
@@ -44,20 +62,36 @@ impl Socketing<'_, '_> {
         socket_letter(*item.sockets.get(index)?)
     }
 
-    /// Level and quality of a gem with its bonuses (`applyGemMods`). A granted skill has only the
-    /// quality of a matching socket.
+    /// Level and quality of a gem with its bonuses.
     pub(in crate::calc) fn level_and_quality(
+        &self,
+        gem: (&SkillGroup, usize),
+        skill: &SkillDef,
+    ) -> (u32, u32) {
+        let values = self.gem_values(gem, skill);
+        (values.level, values.quality())
+    }
+
+    /// Level and quality of a gem (`applyGemMods`). A granted skill has only the quality of a
+    /// matching socket.
+    pub(in crate::calc) fn gem_values(
         &self,
         (group, index): (&SkillGroup, usize),
         skill: &SkillDef,
-    ) -> (u32, u32) {
-        let Some(spec) = group.gems.get(index) else {
-            return (1, 0);
+    ) -> GemValues {
+        let spec = group.gems.get(index);
+        let mut values = GemValues {
+            level: spec.and_then(|spec| spec.level).unwrap_or(1),
+            own_quality: spec.and_then(|spec| spec.quality).unwrap_or(0),
+            modifier_quality: 0,
+            socket_quality: 0,
         };
-        let own = (spec.level.unwrap_or(1), spec.quality.unwrap_or(0));
-        let color_quality = self.color_quality(group, index);
+        let Some(spec) = spec else {
+            return values;
+        };
+        values.socket_quality = self.color_quality(group, index);
         if group.source.is_some() {
-            return (own.0, own.1 + color_quality);
+            return values;
         }
         let slot = gem_slot(group);
         let color = slot.as_deref().and_then(|slot| self.socket(slot, index));
@@ -71,11 +105,9 @@ impl Socketing<'_, '_> {
             ..EvalConfig::default()
         };
         let tags = gem_tags(self.data, spec);
-        let quality = quality_bonus(self.db, skill, tags, &cfg) + color_quality;
-        (
-            gem_level(self.db, skill, tags, &cfg, own.0),
-            own.1 + quality,
-        )
+        values.level = gem_level(self.db, skill, tags, &cfg, values.level);
+        values.modifier_quality = quality_bonus(self.db, skill, tags, &cfg);
+        values
     }
 
     /// Bonus quality of a gem in a socket of its color (`getMatchingSocketQuality`).

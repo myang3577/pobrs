@@ -3,12 +3,14 @@
 use std::collections::BTreeMap;
 
 use pob_core::Game;
+use pob_core::skills::gem_state::GemState;
 use pob_data_gen::constants::GameConstants;
 use pob_data_gen::game_data::{GameDataBundle, GemDef, SkillDef, SkillLevelDef};
 use serde::{Deserialize, Serialize};
 
 use super::{GemPick, MAX_FORM_LEVEL, gem_color, picked_gem};
 use crate::state::AppState;
+use crate::state::edit::{active_skill_set_ref, not_found};
 use crate::{AppError, GameBundle};
 
 /// Character level and attribute requirements of a gem at a gem level.
@@ -123,6 +125,9 @@ pub struct GemTooltip {
     pub quality: u32,
     /// Requirements at the requested level.
     pub requirements: GemRequirements,
+    /// State of the gem in the active build. `None` for a gem that is not in a skill group. With a
+    /// state, the effects have the level and the quality of the state.
+    pub state: Option<GemState>,
     /// The granted skills in upstream tooltip order. A Vaal gem lists its base skill first.
     pub effects: Vec<GemEffectTooltip>,
 }
@@ -431,10 +436,73 @@ impl AppState {
             ),
             quality,
             requirements: requirements(game, gem, primary, level),
+            state: None,
             effects: skills
                 .into_iter()
                 .map(|skill| effect_tooltip(bundle, skill, is_attack, level, quality))
                 .collect(),
         })
+    }
+
+    /// Returns the hover tooltip data of a gem of a skill group of the active build, with the
+    /// bonuses that its modifiers and supports give.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if no build is imported, its game data is not loaded, the gem does not
+    /// exist or is not in the game data, or the build has an unknown class.
+    pub fn socketed_gem_tooltip(
+        &self,
+        group_index: usize,
+        gem_index: usize,
+    ) -> Result<GemTooltip, AppError> {
+        let doc = self.active_build_ref()?;
+        let gem = active_skill_set_ref(doc)
+            .and_then(|set| set.groups.get(group_index)?.gems.get(gem_index))
+            .ok_or_else(|| not_found(format_args!("gem {gem_index} of group {group_index}")))?;
+        let state = self.gem_states(group_index)?.into_iter().nth(gem_index);
+        let state = state
+            .ok_or_else(|| not_found(format_args!("gem {gem_index} of group {group_index}")))?;
+        let pick = GemPick {
+            name: &gem.name_spec,
+            gem_id: gem.gem_id.as_deref(),
+            skill_id: gem.skill_id.as_deref(),
+        };
+        let quality = gem.quality.unwrap_or(0);
+        let own = self.gem_tooltip(doc.game, &pick, gem.level.unwrap_or(1), quality)?;
+        let effective = self.gem_tooltip(doc.game, &pick, state.level, state.quality)?;
+        Ok(GemTooltip {
+            effects: effective.effects,
+            state: Some(state),
+            ..own
+        })
+    }
+
+    /// The states of the gems of a skill group of the active build.
+    fn gem_states(&self, group_index: usize) -> Result<Vec<GemState>, AppError> {
+        let doc = self.active_build_ref()?;
+        let not_loaded = || AppError::BundleNotLoaded(doc.game);
+        let bundle = self.bundle(doc.game).ok_or_else(not_loaded)?;
+        let tree = self.active_tree()?.ok_or_else(not_loaded)?;
+        let data = &bundle.data;
+        match &bundle.constants {
+            GameConstants::Poe1(constants) => {
+                let game = pob_poe1::calc::Poe1GameData {
+                    tree,
+                    data,
+                    constants,
+                };
+                pob_poe1::calc::gem_states(doc, game, group_index)
+                    .map_err(|err| AppError::Calc(err.to_string()))
+            }
+            GameConstants::Poe2(constants) => {
+                let game = pob_poe2::calc::Poe2GameData {
+                    tree,
+                    data,
+                    constants,
+                };
+                Ok(pob_poe2::calc::gem_states(doc, game, group_index))
+            }
+        }
     }
 }

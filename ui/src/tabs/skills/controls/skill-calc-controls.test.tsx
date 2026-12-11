@@ -20,15 +20,17 @@ import type {
 } from "../../../backend/types";
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
-import { GemRow } from "../GemRow";
+import { GemRow } from "../gem-row/GemRow";
 import { SkillGroupCard } from "../SkillGroupCard";
 import { socketableSlots } from "../../../header/game-metadata";
 import { stubRanker } from "../../../testing/test-support";
 
 function makeGem(name: string, overrides: Partial<GemView> = {}): GemView {
   return {
+    corruption: null,
     count: 1,
     enabled: true,
+    is_granted: false,
     is_support: false,
     level: 20,
     name_spec: name,
@@ -37,6 +39,7 @@ function makeGem(name: string, overrides: Partial<GemView> = {}): GemView {
     skill_mine_count: null,
     skill_part: null,
     skill_stage_count: null,
+    vaal_skills: [],
     ...overrides,
   };
 }
@@ -52,12 +55,14 @@ function makeGroup(overrides: Partial<SkillGroupView> = {}): SkillGroupView {
       makeGem("Arc"),
       makeGem("Added Fire Damage Support", { is_support: true }),
     ],
+    granted_by: null,
     group_count: null,
     imbued_support: null,
     include_in_full_dps: false,
     is_persistent_buff: false,
     label: "Main",
     main_active_skill: 1,
+    main_active_skill_calcs: 1,
     slot: "Weapon 1",
     source: null,
     spirit_reservation_active: null,
@@ -70,28 +75,34 @@ function makeGroup(overrides: Partial<SkillGroupView> = {}): SkillGroupView {
 
 const SAMPLE_CATALOG: readonly GemOption[] = [
   {
+    can_imbue: false,
     color: "int",
     default_level: 20,
     gem_id: "Gems/Fireball",
     is_support: false,
+    listing: "listed",
     name: "Fireball",
     skill_id: "Fireball",
     tags: ["spell"],
   },
   {
+    can_imbue: false,
     color: "int",
     default_level: 20,
     gem_id: "Gems/Arc",
     is_support: false,
+    listing: "listed",
     name: "Arc",
     skill_id: "Arc",
     tags: ["spell"],
   },
   {
+    can_imbue: false,
     color: "int",
     default_level: 5,
     gem_id: "Gems/AddedFireSupport",
     is_support: true,
+    listing: "listed",
     name: "Added Fire Damage Support",
     skill_id: "AddedFireSupport",
     tags: ["support"],

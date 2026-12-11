@@ -209,11 +209,6 @@ fn path_to(parents: &HashMap<u32, u32>, target: u32) -> Vec<u32> {
     path
 }
 
-/// A finite stat of an output, or `None`.
-pub(super) fn finite_stat(output: &crate::UnifiedCalcOutput, key: &str) -> Option<f64> {
-    output.stat(key).filter(|value| value.is_finite())
-}
-
 impl NodePowerSnapshot {
     fn spec_and_tree(&self) -> Result<(&TreeSpec, &PassiveTreeData), AppError> {
         spec_and_tree(&self.doc, &self.bundle)

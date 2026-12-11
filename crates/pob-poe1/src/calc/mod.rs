@@ -26,13 +26,14 @@ use gear::weapon;
 
 pub use breakdown::{SUPPORTED_BREAKDOWN_STATS, stat_breakdown};
 pub use buffs::compatible_support_skill_ids;
+pub use buffs::gems::has_global_effect;
 pub use cluster::{
     ClusterNode, ClusterSubgraphs, SubgraphLinks, cluster_subgraphs, expansion_socket_max_size,
     is_child_expansion_socket,
 };
 pub use defence::gem_stat_requirement;
 pub use error::{CalcError, CalcResult};
-pub use offence::skill::{group_active_skill_entries, group_active_skill_names};
+pub use offence::skill::{gem_states, group_active_skill_entries};
 pub use output::Poe1CalcOutput;
 use pob_data_gen::game_data::ConfigUsage;
 pub use setup::{

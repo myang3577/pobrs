@@ -13,18 +13,20 @@ use super::super::modlib::{self, skill_data_num};
 use super::super::setup::Env;
 use super::super::weapon::WeaponData;
 use super::timing::triggers::sources::granted_trigger;
-use weapons::has_shield;
 pub(in crate::calc) use weapons::main_hand;
 
 mod active_list;
+mod choices;
 mod copies;
 mod flags;
+mod gem_states;
 pub(in crate::calc) mod minions;
 pub(super) mod player;
 mod weapons;
 
+pub use active_list::group_active_skill_entries;
 pub(in crate::calc) use active_list::group_active_skills;
-pub use active_list::{group_active_skill_entries, group_active_skill_names};
+pub use gem_states::gem_states;
 
 /// The actor that uses a skill.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -141,9 +143,7 @@ fn build_active_skill<'a>(
         main.remove_cost();
     }
     let disabled = auras::skill_disabled(&env.db, &cfg, group.source.is_some(), &main.skill_types);
-    let lacks_item = auras::lacks_required_item(env, &main.skill_types)
-        || (main.has_flag("shieldAttack") && !has_shield(env));
-    main.enabled = !disabled && !lacks_item && !main.has_two_triggers() && main.weapons_usable(env);
+    main.enabled = !disabled && !main.has_two_triggers() && main.equipment_usable(env);
     main
 }
 

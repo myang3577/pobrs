@@ -42,6 +42,8 @@ function AppSidebar({
         }}
         comparison={comparison}
         savedBuilds={workbench.savedBuilds}
+        edits={workbench.edits}
+        listMonsters={workbench.listMonsters}
       />
       <Sidebar
         game={workbench.status?.active_game ?? "poe1"}

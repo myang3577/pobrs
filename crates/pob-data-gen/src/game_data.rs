@@ -35,11 +35,11 @@ pub use config_options::{
     ConfigVisibilityRule, RequiredChoice, ResolvedConfig, config_mods, config_with_defaults,
 };
 pub use items::{ArmourStats, BaseItemDef, FlaskStats, TinctureStats, WeaponStats};
-pub use minions::{CompanionDef, MinionDef};
+pub use minions::{CompanionDef, MinionDef, MonsterCategory, MonsterDef};
 pub use runes::{RuneDef, RuneSlotMods, parse_mod_runes};
 pub use skills::{
-    ConstantStat, GemDef, MinionItemSource, QualityStatDef, SideBar, SkillDef, SkillLevelDef,
-    SkillPartDef, StatLevelDef, StatSetDef, SupportedActor, SupportedSkills,
+    ConstantStat, GemDef, GemListing, MinionItemSource, QualityStatDef, SideBar, SkillDef,
+    SkillLevelDef, SkillPartDef, StatLevelDef, StatSetDef, SupportedActor, SupportedSkills,
 };
 pub use tattoos::TattooDef;
 pub use timeless::{LegionData, LegionNodeDef, LegionStat, TimelessIndex, TimelessNodeIndex};

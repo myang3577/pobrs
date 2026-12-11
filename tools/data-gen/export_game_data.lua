@@ -245,7 +245,16 @@ local function additional_granted_effect_ids(gem)
 	return ids
 end
 
-local function encode_gem(id, gem)
+-- Which gem lists of upstream offer a gem (`GemSelectControl.lua`, `PopulateGemList`).
+local function gem_listing(skill)
+	local from_source = game == "poe2" and (skill.fromItem or skill.fromTree)
+	if skill.hideFromGemList or from_source or (skill.imbuedOnly and skill.legacy) then
+		return "hidden"
+	end
+	return skill.imbuedOnly and "imbued" or skill.legacy and "legacy" or "listed"
+end
+
+local function encode_gem(id, gem, skill)
 	return obj({
 		{ "id", str(id) },
 		{ "name", str(gem.name) },
@@ -260,6 +269,7 @@ local function encode_gem(id, gem)
 		{ "req_int", num(gem.reqInt or 0) },
 		{ "natural_max_level", num(gem.naturalMaxLevel or 1) },
 		{ "is_support", (gem.tags or {}).support == true and "true" or "false" },
+		{ "listing", str(gem_listing(skill)) },
 	})
 end
 
@@ -540,7 +550,21 @@ local function encode_companion(minion)
 	})
 end
 
+-- A monster that the player can raise as a spectre or tame as a companion. The library of upstream
+-- lists the monsters by category.
+local function encode_monster(minion)
+	local flags = minion.extraFlags or {}
+	return obj({
+		{ "category", str(minion.monsterCategory) },
+		{ "spawn_locations", array(minion.spawnLocation or {}, str) },
+		{ "recommended_spectre", tostring(flags.recommendedSpectre == true) },
+		{ "recommended_beast", tostring(flags.recommendedBeast == true) },
+		{ "itemised_corpse", tostring(minion.itemisedCorpse == true) },
+	})
+end
+
 local function encode_minion(minion)
+	local is_monster = minion.limit == "ActiveSpectreLimit" and minion.monsterCategory ~= nil
 	local mod_list = codec.encode_mod_list(minion.modList)
 	return obj({
 		{ "name", str(minion.name) },
@@ -566,6 +590,7 @@ local function encode_minion(minion)
 		{ "monster_tags", array(monster_tags(minion), str) },
 		{ "spectre_reservation", opt(minion.spectreReservation, num) },
 		{ "companion", minion.companionReservation and encode_companion(minion) or nil },
+		{ "monster", is_monster and encode_monster(minion) or nil },
 		{ "skill_list", array(minion.skillList or {}, str) },
 		{ "mod_list", mod_list },
 	})
@@ -615,7 +640,9 @@ local file = assert(io.open(out_path, "w"))
 file:write(string.format('{"game":%s,"upstream_commit":%s,\n', str(game), str(upstream_commit)))
 local base_count = write_section(file, "bases", bases, encode_base)
 file:write(",\n")
-local gem_count = write_section(file, "gems", gems, encode_gem)
+local gem_count = write_section(file, "gems", gems, function(id, gem)
+	return encode_gem(id, gem, assert(skills[gem.grantedEffectId], id))
+end)
 file:write(",\n")
 local skill_count = write_section(file, "skills", skills, encode_skill)
 file:write(",\n")

@@ -54,7 +54,7 @@ pub(in crate::calc) fn test_attack_skill(
 
 pub(in crate::calc) fn make_gem_def(id: &str, is_support: bool) -> Value {
     json!({
-        "additional_granted_effect_ids": [], "granted_effect_display_order": [],
+        "additional_granted_effect_ids": [], "granted_effect_display_order": [], "listing": "listed",
         "id": format!("Gem{id}"),
         "name": id,
         "granted_effect_id": id,

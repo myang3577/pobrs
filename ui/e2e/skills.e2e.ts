@@ -42,7 +42,7 @@ test("ranks supports by Combined DPS and EHP and adds the top support", async ({
   await openBuildOnTab(page, "Skills");
 
   await page.getByRole("button", { name: "Browse gems for Main" }).click();
-  await page.getByRole("checkbox", { name: "Rank supports for Main" }).check();
+  await page.getByRole("checkbox", { name: "Rank gems for Main" }).check();
 
   const metric = page.getByLabel("Rank metric for Main");
   await metric.selectOption("combined_dps");
@@ -52,7 +52,7 @@ test("ranks supports by Combined DPS and EHP and adds the top support", async ({
   await expect(page.getByText(/^Baseline Total EHP: /u)).toBeVisible();
 
   await metric.selectOption("combined_dps");
-  const list = page.getByRole("list", { name: "Ranked supports for Main" });
+  const list = page.getByRole("list", { name: "Ranked gems for Main" });
   const top = list.getByRole("button").first();
   await expect(top).toContainText(/[+-]\d+\.\d%/u);
 

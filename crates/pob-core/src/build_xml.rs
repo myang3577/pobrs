@@ -6,6 +6,7 @@
 //! `3_0` for `PoE` 1 and `0_x` for `PoE` 2, but the root tag is the authority.
 
 mod attr_text;
+mod calcs_choices;
 mod config;
 mod items;
 mod minion;
@@ -20,6 +21,7 @@ use std::fmt;
 use serde::{Deserialize, Serialize};
 
 pub use self::attr_text::attribute_text;
+pub use self::calcs_choices::CalcsChoices;
 pub use self::minion::{MinionChoice, MinionChoiceNames};
 use self::reader::Reader;
 pub use self::unmodelled::{CALCULATED_RESULTS, Unmodelled, XmlContent, XmlElement, part_key};
@@ -301,6 +303,8 @@ pub struct SkillGroup {
     pub imbued_support: Option<String>,
     /// 1-based index of the main active skill in the group. Defaults to 1.
     pub main_active_skill: u32,
+    /// The same for the Calcs tab (`mainActiveSkillCalcs`).
+    pub main_active_skill_calcs: u32,
     /// Whether the group counts toward Full DPS.
     pub include_in_full_dps: bool,
     /// Socket-group skill count override (`groupCount`).
@@ -356,9 +360,9 @@ pub struct GemSpec {
     /// Minion that the skill summons, and the minion skill that the main output shows.
     #[serde(default, skip_serializing_if = "MinionChoice::is_empty")]
     pub minion: MinionChoice,
-    /// The same for the Calcs tab.
-    #[serde(default, skip_serializing_if = "MinionChoice::is_empty")]
-    pub minion_calcs: MinionChoice,
+    /// Choices of the Calcs tab.
+    #[serde(default, skip_serializing_if = "CalcsChoices::is_empty")]
+    pub calcs: CalcsChoices,
     /// ID of the item set whose items a minion skill wears (`skillMinionItemSet`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub skill_minion_item_set: Option<u32>,

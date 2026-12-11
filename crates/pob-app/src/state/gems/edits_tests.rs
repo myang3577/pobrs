@@ -55,6 +55,15 @@ pub(in crate::state) fn spell_skill(
     })
 }
 
+/// Support without stats for skills of the type `require`.
+pub(in crate::state) fn support_skill(id: &str, require: &str) -> serde_json::Value {
+    let mut skill = spell_skill(id, 0.0, &[], &json!([]));
+    skill["is_support"] = json!(true);
+    skill["skill_types"] = json!([]);
+    skill["require_skill_types"] = json!([require]);
+    skill
+}
+
 pub(in crate::state) fn active_gem(name: &str, skill_id: &str) -> serde_json::Value {
     json!({
         "additional_granted_effect_ids": [],

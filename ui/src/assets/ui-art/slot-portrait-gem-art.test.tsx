@@ -8,7 +8,7 @@ import { imageSrcs, withManifest } from "./resolvers/test-helpers";
 import { ClassPortrait } from "./ClassPortrait";
 import { DollSlot } from "../../tabs/items/doll/DollSlot";
 import { GemPicker } from "../../tabs/skills/GemPicker";
-import { GemRow } from "../../tabs/skills/GemRow";
+import { GemRow } from "../../tabs/skills/gem-row/GemRow";
 import { ItemList } from "../../tabs/items/ItemList";
 import { parseMockItemCraftState } from "../../backend/mock-build/item-controls";
 
@@ -65,18 +65,22 @@ const BOW_ITEM: ItemView = {
 const BOW_ITEMS: readonly ItemView[] = [BOW_ITEM];
 
 const ARC_OPTION: GemOption = {
+  can_imbue: false,
   color: "int",
   default_level: 20,
   gem_id: "GemArc",
   is_support: false,
+  listing: "listed",
   name: "Arc",
   skill_id: "ArcPlayer",
   tags: ["Lightning", "Spell"],
 };
 const ARC_LIST = { error: "", items: [ARC_OPTION], status: "ready" } as const;
 const ARC_GEM_VIEW: GemView = {
+  corruption: null,
   count: 1,
   enabled: true,
+  is_granted: false,
   is_support: false,
   level: 20,
   name_spec: "Arc",
@@ -86,6 +90,7 @@ const ARC_GEM_VIEW: GemView = {
   skill_mine_count: null,
   skill_part: null,
   skill_stage_count: null,
+  vaal_skills: [],
 };
 
 const POE2_RANKER = {
