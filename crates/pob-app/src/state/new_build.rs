@@ -62,7 +62,7 @@ fn blank_build(game: Game, bundle: Option<&GameBundle>) -> BuildDocument {
             bandit: None,
             pantheon_major_god: None,
             pantheon_minor_god: None,
-            character_level_auto_mode: false,
+            character_level_auto_mode: true,
             view_mode: None,
             spectres: Vec::new(),
             beast_companions: Vec::new(),

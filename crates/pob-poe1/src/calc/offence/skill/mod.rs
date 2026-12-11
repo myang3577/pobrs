@@ -12,7 +12,7 @@ use super::super::buffs::socket_quality;
 use super::super::modlib;
 use super::super::setup::Env;
 use super::super::weapon::{self, WeaponData};
-use crate::mod_parser::spec::{WEAPON_1H, WEAPON_2H, WEAPON_MELEE, WEAPON_RANGED};
+use crate::mod_parser::weapons::{WEAPON_1H, WEAPON_2H, WEAPON_MELEE, WEAPON_RANGED};
 
 /// Unarmed weapon data by class id (`data.unarmedWeaponData`): maximum physical damage.
 const UNARMED_MAX: [f64; 7] = [6.0, 8.0, 5.0, 5.0, 6.0, 6.0, 5.0];
@@ -400,7 +400,7 @@ impl<'a> MainSkill<'a> {
         };
         let class_bits = if one_hand { WEAPON_1H } else { WEAPON_2H }
             | if melee { WEAPON_MELEE } else { WEAPON_RANGED };
-        *flags |= flag | ModFlags::WEAPON | ModFlags::from_bits(class_bits);
+        *flags |= flag | ModFlags::WEAPON | class_bits;
         if flag.contains(ModFlags::BOW) {
             *keywords |= KeywordFlags::BOW;
             if self.has_type("Projectile") {

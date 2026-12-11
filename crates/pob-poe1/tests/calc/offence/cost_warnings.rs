@@ -3,7 +3,12 @@
 use crate::calc::fixtures::{ENERGY_SHIELD, START_NODE, eval_main, rusted_sword};
 use crate::{Node, Spec, TestResult, constants, data};
 
-const ELDRITCH_BATTERY: Node = Node(3, "Eldritch Battery", "keystone", &[]);
+const ELDRITCH_BATTERY: Node = Node(
+    3,
+    "Eldritch Battery",
+    "keystone",
+    &["Energy Shield protects Mana instead of Life"],
+);
 
 fn strike_with_mana_cost(
     cost: f64,

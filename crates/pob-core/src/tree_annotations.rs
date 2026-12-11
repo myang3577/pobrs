@@ -46,6 +46,19 @@ pub struct JewelRadiusHighlight {
     pub affected_nodes: Vec<u32>,
 }
 
+/// The shortest allocated path from a `PoE` 1 jewel socket to the class start.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ClassStartPath {
+    /// Node id of the jewel socket.
+    pub socket_id: u32,
+    /// Count of the allocated passives between the socket and the class start.
+    pub distance: u32,
+    /// Whether the jewel in the socket scales with the distance (Split Personality).
+    pub scales_jewel: bool,
+    /// Ids of the nodes of the path, with the socket and the class start.
+    pub nodes: Vec<u32>,
+}
+
 /// All annotations of the active passive tree of a build.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct PassiveTreeAnnotations {
@@ -55,4 +68,6 @@ pub struct PassiveTreeAnnotations {
     pub timeless_nodes: Vec<TimelessNodeAnnotation>,
     /// Radii of the jewels in allocated sockets.
     pub jewel_radii: Vec<JewelRadiusHighlight>,
+    /// Paths from the allocated sockets to the class start. `PoE` 1 only.
+    pub class_start_paths: Vec<ClassStartPath>,
 }

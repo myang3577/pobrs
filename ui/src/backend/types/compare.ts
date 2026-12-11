@@ -29,6 +29,8 @@ interface TreeSpecDiff {
   /** `[node, effect]` mastery selections in the base only. */
   readonly removed_masteries: readonly (readonly [number, number])[];
   readonly changed_masteries: readonly MasteryChange[];
+  /** Nodes allocated in both whose attribute, tattoo, or runegraft differs. */
+  readonly changed_overrides: readonly number[];
   readonly weapon_set_diffs: readonly WeaponSetDiff[];
   readonly class_changed: boolean;
   readonly ascendancy_changed: boolean;

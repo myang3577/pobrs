@@ -136,6 +136,7 @@ describe(TreeOverlay, () => {
   it("passes the annotations of the hovered node to the tooltip", () => {
     const annotations = indexAnnotations({
       anointed_nodes: [{ name: "Heavy Buffer", node_id: 2, source: "Glyph Charm" }],
+      class_start_paths: [],
       jewel_radii: [],
       timeless_nodes: [],
     });

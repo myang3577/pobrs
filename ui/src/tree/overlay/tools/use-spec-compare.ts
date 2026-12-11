@@ -118,11 +118,11 @@ function countOffGraph(nodes: readonly number[], tree: TreeGraphView | undefined
   return nodes.filter((id) => !ids.has(id)).length;
 }
 
-/** Nodes of the weapon set changes that both specs allocate. */
+/** Nodes that both specs allocate, but in another weapon set or with another choice. */
 function movedNodesOf(diff: TreeSpecDiff): ReadonlySet<number> {
   const changed = new Set([...diff.added_nodes, ...diff.removed_nodes]);
   const inSets = diff.weapon_set_diffs.flatMap((set) => [...set.added_nodes, ...set.removed_nodes]);
-  return new Set(inSets.filter((id) => !changed.has(id)));
+  return new Set([...inSets, ...diff.changed_overrides].filter((id) => !changed.has(id)));
 }
 
 function overlayOf(

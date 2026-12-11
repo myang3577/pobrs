@@ -483,7 +483,7 @@ pub(super) fn process_parsed(
     let mods = slot_mods::keep_slot_number(
         slot,
         base_def.is_some_and(|def| def.weapon.is_some()),
-        slot_mods::fill_socketed_in(slot, item_mods_for(&parsed, &source)),
+        slot_mods::fill_slot(slot, item_mods_for(&parsed, &source)),
     );
     let (local_req, mods): (Vec<_>, Vec<_>) = mods.into_iter().partition(is_local_req);
     let req = item_requirements(&parsed, &local_req);

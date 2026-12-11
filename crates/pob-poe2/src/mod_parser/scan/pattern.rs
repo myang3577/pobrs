@@ -1,5 +1,7 @@
 //! Matcher for Lua string patterns, so that the parser tables keep the patterns of upstream.
 
+use pob_core::mod_parser::lua_class::{in_class, in_set};
+
 /// The end of a match and the captured texts.
 pub(super) struct Match {
     pub(super) start: usize,
@@ -159,44 +161,6 @@ impl Matcher<'_> {
             Some([literal]) => *literal == byte,
             _ => false,
         }
-    }
-}
-
-fn in_class(byte: u8, class: u8) -> bool {
-    let matched = match class.to_ascii_lowercase() {
-        b'a' => byte.is_ascii_alphabetic(),
-        b'd' => byte.is_ascii_digit(),
-        b'l' => byte.is_ascii_lowercase(),
-        b's' => byte.is_ascii_whitespace(),
-        b'u' => byte.is_ascii_uppercase(),
-        b'w' => byte.is_ascii_alphanumeric(),
-        _ => return class == byte,
-    };
-    matched != class.is_ascii_uppercase()
-}
-
-fn in_set(byte: u8, set: &[u8]) -> bool {
-    let (mut set, negated) = match set {
-        [b'^', rest @ ..] => (rest, true),
-        _ => (set, false),
-    };
-    let mut matched = false;
-    loop {
-        set = match set {
-            [] => return matched != negated,
-            [b'%', class, rest @ ..] => {
-                matched |= in_class(byte, *class);
-                rest
-            }
-            [low, b'-', high, rest @ ..] => {
-                matched |= (*low..=*high).contains(&byte);
-                rest
-            }
-            [literal, rest @ ..] => {
-                matched |= *literal == byte;
-                rest
-            }
-        };
     }
 }
 

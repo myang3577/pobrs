@@ -47,6 +47,8 @@ interface TreeTooltipProps {
   readonly anointed?: AnointedNode | undefined;
   /** The change of a timeless jewel in range. */
   readonly timeless?: TimelessNodeAnnotation | undefined;
+  /** The distance of an allocated socket to the class start. */
+  readonly startDistance?: number | undefined;
   /** The power heatmap entry of a candidate node. */
   readonly power?: NodePowerDetail | undefined;
 }
@@ -123,6 +125,13 @@ function renderMasterySection(
   );
 }
 
+function renderStartDistance(distance: number | undefined): JSX.Element | undefined {
+  if (distance === undefined || distance === 0) {
+    return undefined;
+  }
+  return <div className="tree-path-length">Distance to start: {distance}</div>;
+}
+
 /** The allocation stat diff. Ctrl+D hides it. */
 function renderPreviewSection(preview: NodeDiffPreview | undefined): JSX.Element | undefined {
   if (preview === undefined) {
@@ -194,9 +203,24 @@ function useTooltipSize(tipRef: RefObject<HTMLDivElement | null>, props: TreeToo
   return tipSize;
 }
 
+/** How the user changes the choice of the node. */
+function nodeChoiceTip(node: TreeNodeView): string | undefined {
+  if (node.choice === undefined || node.choice.kind === "class") {
+    return undefined;
+  }
+  if (node.choice.kind === "attribute") {
+    return "Right-click to change the attribute";
+  }
+  if (node.kind === "mastery") {
+    return "Right-click to edit the runegraft";
+  }
+  return "Right-click to edit the tattoo";
+}
+
 function renderNodeBody(props: TreeTooltipProps): JSX.Element {
   const { hover, pathLength, preview, masteryEffectStats, takenMasteryEffectIds } = props;
   const { anointed, canEditJewel, isAllocatedSocket, timeless, power } = props;
+  const choiceTip = nodeChoiceTip(hover.node);
   const showInsertTip =
     hover.node.kind === "socket" && isAllocatedSocket === true && canEditJewel === true;
   return (
@@ -207,13 +231,16 @@ function renderNodeBody(props: TreeTooltipProps): JSX.Element {
         <div className="tree-annotation-source">Granted by: {anointed.source}</div>
       )}
       {timeless !== undefined && <TimelessDetails change={timeless} />}
-      {renderMasterySection(masteryEffectStats, hover.node.mastery_effects, takenMasteryEffectIds)}
+      {hover.node.replaced !== true &&
+        renderMasterySection(masteryEffectStats, hover.node.mastery_effects, takenMasteryEffectIds)}
       {renderTextSection(hover.node.reminder_text, "tree-tooltip-reminder")}
       {renderTextSection(hover.node.flavour_text, "tree-tooltip-flavour")}
+      {renderStartDistance(props.startDistance)}
       {pathLength > 0 && <div className="tree-path-length">{pathLabel(pathLength)}</div>}
       {power !== undefined && <PowerDetails power={power} />}
       {renderPreviewSection(preview)}
       {showInsertTip && <div className="tree-tooltip-tip">{SOCKET_JEWEL_INSERT_TIP}</div>}
+      {choiceTip !== undefined && <div className="tree-tooltip-tip">{choiceTip}</div>}
     </div>
   );
 }
@@ -242,6 +269,7 @@ function TreeTooltip(props: TreeTooltipProps): JSX.Element {
         </div>
         <div className="tree-tooltip-body">
           {timeless !== undefined && <TimelessDetails change={timeless} />}
+          {renderStartDistance(props.startDistance)}
           {renderPreviewSection(preview)}
           <div className="tree-tooltip-tip">{socketJewelTip(canEditJewel)}</div>
         </div>
