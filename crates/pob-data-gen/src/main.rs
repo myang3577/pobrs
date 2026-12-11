@@ -11,6 +11,7 @@ use pob_core::Game;
 use pob_data_gen::assets::export::{replace_file_atomic, summarize_manifest};
 use pob_data_gen::assets::{ExportAssetsConfig, GameAssetManifest, export_assets};
 use pob_data_gen::constants::{GameConstants, SkillStatMapping};
+use pob_data_gen::display::DisplayData;
 use pob_data_gen::game_data::{BaseItemDef, GameDataBundle, parse_mod_runes, parse_uniques_dir};
 use pob_data_gen::tree::{NodeKind, PassiveTreeData};
 use serde_json::json;
@@ -239,6 +240,18 @@ fn parse_game(value: &str) -> Result<Game, String> {
     }
 }
 
+fn inspect_display(path: &Path, out: &mut impl Write) -> Result<(), String> {
+    let data = DisplayData::from_path(path)?;
+    let summary = json!({
+        "game": data.game,
+        "upstream_commit": data.upstream_commit,
+        "sidebar_lines": data.sidebar.len(),
+        "minion_sidebar_lines": data.minion_sidebar.len(),
+        "calc_sections": data.calc_sections.len(),
+    });
+    write_json(&summary, out)
+}
+
 fn inspect_assets(path: &Path, out: &mut impl Write) -> Result<(), String> {
     let manifest = GameAssetManifest::from_path(path)?;
     let summary = serde_json::to_value(summarize_manifest(&manifest))
@@ -269,6 +282,7 @@ fn run_cli(args: &[String], out: &mut impl Write) -> Result<(), String> {
         [cmd, path] if cmd == "inspect-tree" => inspect_tree(Path::new(path), out),
         [cmd, path] if cmd == "inspect-game-data" => inspect_game_data(Path::new(path), out),
         [cmd, path] if cmd == "inspect-constants" => inspect_constants(Path::new(path), out),
+        [cmd, path] if cmd == "inspect-display" => inspect_display(Path::new(path), out),
         [cmd, path] if cmd == "inspect-assets" => inspect_assets(Path::new(path), out),
         [cmd, data, runes] if cmd == "merge-runes" => {
             merge_runes(Path::new(data), Path::new(runes))
@@ -282,8 +296,8 @@ fn run_cli(args: &[String], out: &mut impl Write) -> Result<(), String> {
         }
         _ => Err(
             "usage: pob-data-gen inspect-tree <tree.json> | inspect-game-data \
-                  <game-data.json> | inspect-constants <constants.json> | inspect-assets \
-                  <manifest.json> | merge-runes <game-data.json> <ModRunes.lua> | merge-uniques \
+                  <game-data.json> | inspect-constants <constants.json> | inspect-display \
+                  <display.json> | inspect-assets <manifest.json> | merge-runes <game-data.json> <ModRunes.lua> | merge-uniques \
                   <game-data.json> <uniques-dir> | export-assets <poe1|poe2> <pob-src> \
                   <raw-assets.json> <out-assets-dir>"
                 .to_owned(),
