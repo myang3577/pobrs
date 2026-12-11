@@ -237,6 +237,8 @@ function parseGemColor(obj: JsonObject, command: string): GemColor {
 
 function parseGemOptions(value: unknown, command: string): readonly GemOption[] {
   return expectRecords(value, command, "gem").map((obj) => ({
+    can_imbue: expectBoolean(obj, "can_imbue", command),
+    can_socket: expectBoolean(obj, "can_socket", command),
     color: parseGemColor(obj, command),
     default_level: expectNumber(obj, "default_level", command),
     gem_id: expectString(obj, "gem_id", command),

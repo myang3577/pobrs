@@ -5,31 +5,31 @@
 
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 
+import type { GemRanker, RankOptions } from "./format-rank";
 import { RANK_STAT_LABELS, filterRanked, formatCompact, rankInput } from "./format-rank";
-import type { RankOptions, SupportRanker } from "./format-rank";
 import type { GemFilter } from "../gem-filters";
+import type { GemRankEntry } from "../../../backend/types";
 import type { JSX } from "react";
-import { RankedSupportRow } from "./RankedSupportRow";
-import type { SupportRankEntry } from "../../../backend/types";
+import { RankedGemRow } from "./RankedGemRow";
+import { useGemRanking } from "./use-gem-ranking";
 import { useMemo } from "react";
-import { useSupportRanking } from "./use-support-ranking";
 
 const MAX_SHOWN = 100;
 
-interface RankedSupportListProps {
-  readonly ranker: SupportRanker;
+interface RankedGemListProps {
+  readonly ranker: GemRanker;
   readonly groupIndex: number;
   readonly groupTitle: string;
   readonly options: RankOptions;
   readonly filter: GemFilter;
-  /** Whether a ranked support is being added. */
+  /** Whether a ranked gem is being added. */
   readonly adding: boolean;
-  /** Adds the support to the group at the level and quality of its evaluation. */
-  readonly onAdd: (entry: SupportRankEntry) => void;
+  /** Adds the gem to the group at the level and quality of its evaluation. */
+  readonly onAdd: (entry: GemRankEntry) => void;
 }
 
-/** The compatible supports of a group by their change of the selected stat. */
-function RankedSupportList({
+/** The gems that can change the selected stat of a group, by their change. */
+function RankedGemList({
   ranker,
   groupIndex,
   groupTitle,
@@ -37,8 +37,8 @@ function RankedSupportList({
   filter,
   adding,
   onAdd,
-}: RankedSupportListProps): JSX.Element {
-  const ranking = useSupportRanking(ranker, rankInput(groupIndex, options));
+}: RankedGemListProps): JSX.Element {
+  const ranking = useGemRanking(ranker, rankInput(groupIndex, options));
   const { result } = ranking;
   const shown = useMemo(
     () =>
@@ -50,7 +50,7 @@ function RankedSupportList({
     <>
       {ranking.loading && (
         <p className="muted" role="status">
-          Ranking supports…
+          Ranking gems…
         </p>
       )}
       {ranking.error !== "" && <p role="alert">Ranking failed: {ranking.error}</p>}
@@ -59,10 +59,10 @@ function RankedSupportList({
           Baseline {RANK_STAT_LABELS[result.stat]}: {formatCompact(result.baseline_value)}
         </p>
       )}
-      {result !== undefined && shown.length === 0 && <p className="muted">No matching supports.</p>}
-      <ul className="gem-list" aria-label={`Ranked supports for ${groupTitle}`}>
+      {result !== undefined && shown.length === 0 && <p className="muted">No matching gems.</p>}
+      <ul className="gem-list" aria-label={`Ranked gems for ${groupTitle}`}>
         {shown.slice(0, MAX_SHOWN).map((entry) => (
-          <RankedSupportRow
+          <RankedGemRow
             key={entry.skill_id}
             entry={entry}
             showRelative={showRelative}
@@ -73,11 +73,11 @@ function RankedSupportList({
       </ul>
       {shown.length > MAX_SHOWN && (
         <p className="muted">
-          Showing {MAX_SHOWN} of {shown.length} supports. Refine the search.
+          Showing {MAX_SHOWN} of {shown.length} gems. Refine the search.
         </p>
       )}
     </>
   );
 }
 
-export { RankedSupportList };
+export { RankedGemList };

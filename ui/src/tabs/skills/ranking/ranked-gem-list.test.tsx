@@ -4,18 +4,19 @@
 // Each test renders once, so inline prop objects cost nothing.
 /* oxlint-disable react-perf/jsx-no-new-object-as-prop */
 
+import type { GemRankEntry, GemRankingResult } from "../../../backend/types";
 import { INITIAL_RANK_OPTIONS, filterRanked } from "./format-rank";
-import type { SupportRankEntry, SupportRankingResult } from "../../../backend/types";
 import { describe, expect, it, vi } from "vitest";
 import { render, screen, within } from "@testing-library/react";
-import type { RankSupportGems } from "./format-rank";
-import { RankedSupportList } from "./RankedSupportList";
+import type { RankGems } from "./format-rank";
+import { RankedGemList } from "./RankedGemList";
 
-function rankEntry(index: number, tags: readonly string[] = []): SupportRankEntry {
+function rankEntry(index: number, tags: readonly string[] = []): GemRankEntry {
   return {
     color: "str",
     delta: 100 - index,
     gem_id: `Gems/Support${index}`,
+    is_support: true,
     level: 20,
     name: `Support ${index}`,
     quality: 0,
@@ -26,13 +27,13 @@ function rankEntry(index: number, tags: readonly string[] = []): SupportRankEntr
 }
 
 /** Renders a ranked list whose ranking is `result`. */
-async function renderList(result: SupportRankingResult): Promise<void> {
+async function renderList(result: GemRankingResult): Promise<void> {
   render(
-    <RankedSupportList
+    <RankedGemList
       ranker={{
         buildRevision: 1,
         game: "poe1",
-        rank: vi.fn<RankSupportGems>().mockResolvedValue(result),
+        rank: vi.fn<RankGems>().mockResolvedValue(result),
       }}
       groupIndex={0}
       groupTitle="Main"
@@ -65,9 +66,9 @@ describe("ranked support list", () => {
   it("tells when it shows only the first 100 supports", async () => {
     const entries = Array.from({ length: 120 }, (_entry, index) => rankEntry(index));
     await renderList({ baseline_value: 10, entries, group_index: 0, stat: "combined_dps" });
-    const list = screen.getByRole("list", { name: "Ranked supports for Main" });
+    const list = screen.getByRole("list", { name: "Ranked gems for Main" });
     expect(within(list).getAllByRole("button")).toHaveLength(100);
-    expect(screen.getByText("Showing 100 of 120 supports. Refine the search.")).toBeInstanceOf(
+    expect(screen.getByText("Showing 100 of 120 gems. Refine the search.")).toBeInstanceOf(
       HTMLElement,
     );
   });

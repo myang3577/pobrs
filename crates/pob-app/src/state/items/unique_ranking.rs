@@ -20,7 +20,7 @@ const MAX_UNIQUE_WORKERS: usize = 16;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ItemRankStat {
-    /// Combined damage per second, with hit DPS as the fallback.
+    /// Combined damage per second, with hit DPS as the fallback and the minion of the main skill.
     CombinedDps,
     /// Damage per second of the skills included in Full DPS.
     FullDps,
@@ -197,12 +197,11 @@ impl UniqueRankingSnapshot {
             truncated: total_candidates > MAX_UNIQUE_RANK_CANDIDATES,
             entries: Vec::new(),
         };
-        let Some((key, before)) = stat.keys().iter().find_map(|&key| {
-            baseline
-                .stat(key)
-                .filter(|v| v.is_finite())
-                .map(|v| (key, v))
-        }) else {
+        let Some((key, before)) = stat
+            .keys()
+            .iter()
+            .find_map(|&key| baseline.stat_with_minion(key).map(|v| (key, v)))
+        else {
             return Ok(result);
         };
         let id = next_item_id(&self.doc);
@@ -236,7 +235,7 @@ impl UniqueRankingSnapshot {
                 doc.items.push(new_raw_item(id, &unique.raw));
                 let output = evaluate_build(doc, &self.bundle);
                 doc.items.pop();
-                let delta = normalize_zero(output.ok()?.stat(key)? - before);
+                let delta = normalize_zero(output.ok()?.stat_with_minion(key)? - before);
                 if !delta.is_finite() {
                     return None;
                 }

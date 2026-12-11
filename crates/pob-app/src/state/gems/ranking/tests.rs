@@ -2,13 +2,10 @@ use pob_core::Game;
 use serde_json::{Value, json};
 
 use super::super::edits_tests::{active_gem, eval_stat, skill_xml, spell_skill};
-use super::{MAX_SUPPORT_WORKERS, read_resolved, stat_deltas};
+use super::MAX_GEM_WORKERS;
 use crate::state::EVAL_CACHE_CAPACITY;
 use crate::tests::bundle;
-use crate::{
-    AppError, AppState, GameBundle, GemPick, SupportRankStat, SupportRankingResult,
-    UnifiedCalcOutput,
-};
+use crate::{AppError, AppState, GameBundle, GemPick, GemRankStat, GemRankingResult};
 
 type Failure = Box<dyn std::error::Error>;
 
@@ -38,7 +35,14 @@ const SUPPORTS: [(&str, &str, f64); 7] = [
     ("Melee", "Attack", 40.0),
 ];
 
-fn ranking_bundle() -> Result<GameBundle, Failure> {
+pub(super) fn ranking_bundle() -> Result<GameBundle, Failure> {
+    ranking_bundle_with(|_, _| {})
+}
+
+/// The ranking bundle after `change` changes its gems and its skills.
+fn ranking_bundle_with(
+    change: impl FnOnce(&mut Vec<Value>, &mut Vec<Value>),
+) -> Result<GameBundle, Failure> {
     let mut game_bundle = bundle(Game::Poe1)?;
     let mut gems = vec![
         active_gem("Firebolt", "Firebolt"),
@@ -60,13 +64,14 @@ fn ranking_bundle() -> Result<GameBundle, Failure> {
     if let Some(awakened) = skills.iter_mut().find(|s| s["id"] == "AwakenedAddedFire") {
         awakened["plus_version_of"] = json!("AddedFire");
     }
+    change(&mut gems, &mut skills);
     game_bundle.data = serde_json::from_value(pob_fixtures::complete_game_data(json!({
         "game": "poe1", "upstream_commit": "test", "bases": [], "gems": gems, "skills": skills,
     })))?;
     Ok(game_bundle)
 }
 
-fn gem_xml(name: &str) -> String {
+pub(super) fn gem_xml(name: &str) -> String {
     let id = name.replace(' ', "");
     format!(
         "<Gem nameSpec=\"{name}\" skillId=\"{id}\" level=\"1\" quality=\"0\" enabled=\"true\" \
@@ -97,7 +102,7 @@ fn ranking_state(extra: &[&str]) -> Result<AppState, Failure> {
     Ok(state)
 }
 
-fn names(result: &SupportRankingResult) -> Vec<&str> {
+fn names(result: &GemRankingResult) -> Vec<&str> {
     result
         .entries
         .iter()
@@ -105,13 +110,13 @@ fn names(result: &SupportRankingResult) -> Vec<&str> {
         .collect()
 }
 
-fn rank(
+pub(super) fn rank(
     state: &AppState,
     group: usize,
-    stat: SupportRankStat,
-) -> Result<SupportRankingResult, Failure> {
+    stat: GemRankStat,
+) -> Result<GemRankingResult, Failure> {
     Ok(state
-        .support_ranking_snapshot(group, None, None)?
+        .gem_ranking_snapshot(group, None, None)?
         .compute(stat)?)
 }
 
@@ -120,10 +125,10 @@ fn ranks_compatible_supports_by_descending_delta_then_name() -> Result<(), Failu
     let state = ranking_state(&[])?;
     let doc_before = state.active_build().cloned();
 
-    let result = rank(&state, 0, SupportRankStat::CombinedDps)?;
+    let result = rank(&state, 0, GemRankStat::CombinedDps)?;
 
     assert_eq!(result.group_index, 0);
-    assert_eq!(result.stat, SupportRankStat::CombinedDps);
+    assert_eq!(result.stat, GemRankStat::CombinedDps);
     assert!((result.baseline_value - 100.0).abs() < 1e-9);
     assert_eq!(
         names(&result),
@@ -155,7 +160,7 @@ fn ranks_compatible_supports_by_descending_delta_then_name() -> Result<(), Failu
 #[test]
 fn ranked_deltas_match_adding_the_gem() -> Result<(), Failure> {
     let state = ranking_state(&[])?;
-    for stat in [SupportRankStat::CombinedDps, SupportRankStat::FullDps] {
+    for stat in [GemRankStat::CombinedDps, GemRankStat::FullDps] {
         let result = rank(&state, 0, stat)?;
         for entry in result.entries.iter().take(3) {
             let mut added = ranking_state(&[])?;
@@ -184,7 +189,7 @@ fn ranked_deltas_match_adding_the_gem() -> Result<(), Failure> {
 #[test]
 fn socketed_supports_and_their_awakened_versions_are_not_ranked() -> Result<(), Failure> {
     let state = ranking_state(&["Added Fire"])?;
-    let result = rank(&state, 0, SupportRankStat::HitDps)?;
+    let result = rank(&state, 0, GemRankStat::HitDps)?;
     assert_eq!(
         names(&result),
         ["Controlled", "Equal Alpha", "Equal Beta", "Weaken"]
@@ -196,11 +201,11 @@ fn socketed_supports_and_their_awakened_versions_are_not_ranked() -> Result<(), 
 #[test]
 fn a_disabled_group_ranks_as_the_enabled_main_group() -> Result<(), Failure> {
     let state = ranking_state(&[])?;
-    let result = rank(&state, 1, SupportRankStat::CombinedDps)?;
+    let result = rank(&state, 1, GemRankStat::CombinedDps)?;
     assert!((result.baseline_value - 250.0).abs() < 1e-9);
     assert!((result.entries[0].delta - 125.0).abs() < 1e-9);
     // The group is not in the full DPS, so a support does not change it.
-    let full = rank(&state, 1, SupportRankStat::FullDps)?;
+    let full = rank(&state, 1, GemRankStat::FullDps)?;
     assert!(full.entries.iter().all(|entry| entry.delta.abs() < 1e-9));
     Ok(())
 }
@@ -209,8 +214,8 @@ fn a_disabled_group_ranks_as_the_enabled_main_group() -> Result<(), Failure> {
 fn overrides_set_the_level_and_quality_of_every_candidate() -> Result<(), Failure> {
     let state = ranking_state(&[])?;
     let result = state
-        .support_ranking_snapshot(0, Some(2), Some(20))?
-        .compute(SupportRankStat::HitDps)?;
+        .gem_ranking_snapshot(0, Some(2), Some(20))?
+        .compute(GemRankStat::HitDps)?;
     assert!(
         result
             .entries
@@ -223,27 +228,19 @@ fn overrides_set_the_level_and_quality_of_every_candidate() -> Result<(), Failur
 #[test]
 fn invalid_requests_are_rejected() -> Result<(), Failure> {
     assert!(matches!(
-        AppState::new().support_ranking_snapshot(0, None, None),
+        AppState::new().gem_ranking_snapshot(0, None, None),
         Err(AppError::NoActiveBuild)
     ));
     let state = ranking_state(&[])?;
     for (group, level, quality) in [(2, None, None), (0, Some(0), None), (0, Some(41), None)] {
-        assert!(
-            state
-                .support_ranking_snapshot(group, level, quality)
-                .is_err()
-        );
+        assert!(state.gem_ranking_snapshot(group, level, quality).is_err());
     }
-    assert!(state.support_ranking_snapshot(0, None, Some(31)).is_err());
-    assert!(
-        state
-            .support_ranking_snapshot(0, Some(40), Some(30))
-            .is_ok()
-    );
+    assert!(state.gem_ranking_snapshot(0, None, Some(31)).is_err());
+    assert!(state.gem_ranking_snapshot(0, Some(40), Some(30)).is_ok());
     let mut unloaded = AppState::new();
     unloaded.import_build(&skill_xml("", true))?;
     assert!(matches!(
-        unloaded.support_ranking_snapshot(0, None, None),
+        unloaded.gem_ranking_snapshot(0, None, None),
         Err(AppError::BundleNotLoaded(Game::Poe1))
     ));
     Ok(())
@@ -251,12 +248,12 @@ fn invalid_requests_are_rejected() -> Result<(), Failure> {
 
 #[test]
 fn rankings_do_not_depend_on_the_thread_count() -> Result<(), Failure> {
-    let snapshot = ranking_state(&[])?.support_ranking_snapshot(0, None, None)?;
+    let snapshot = ranking_state(&[])?.gem_ranking_snapshot(0, None, None)?;
     assert_eq!(snapshot.candidate_count(), 6);
-    let single = snapshot.compute_batch_on(SupportRankStat::CombinedDps, 1)?;
-    for workers in [2, 4, MAX_SUPPORT_WORKERS] {
-        let parallel = snapshot.compute_batch_on(SupportRankStat::CombinedDps, workers)?;
-        for stat in SupportRankStat::ALL {
+    let single = snapshot.compute_batch_on(GemRankStat::CombinedDps, 1)?;
+    for workers in [2, 4, MAX_GEM_WORKERS] {
+        let parallel = snapshot.compute_batch_on(GemRankStat::CombinedDps, workers)?;
+        for stat in GemRankStat::ALL {
             assert_eq!(
                 parallel.result(stat),
                 single.result(stat),
@@ -268,43 +265,30 @@ fn rankings_do_not_depend_on_the_thread_count() -> Result<(), Failure> {
 }
 
 #[test]
-fn stats_serialize_in_snake_case() -> Result<(), Failure> {
-    let names: Vec<Value> = SupportRankStat::ALL
-        .iter()
-        .map(serde_json::to_value)
-        .collect::<Result<_, _>>()?;
-    assert_eq!(
-        names,
-        ["combined_dps", "hit_dps", "full_dps", "ehp", "max_hit"].map(Value::from)
-    );
-    Ok(())
-}
-
-#[test]
 fn one_computation_caches_every_stat() -> Result<(), Failure> {
     let mut state = ranking_state(&[])?;
-    let stat = SupportRankStat::CombinedDps;
-    assert_eq!(state.cached_support_ranking(0, stat, None, None)?, None);
+    let stat = GemRankStat::CombinedDps;
+    assert_eq!(state.cached_gem_ranking(0, stat, None, None)?, None);
 
-    let combined = state.rank_support_gems(0, stat, None, None)?;
+    let combined = state.rank_gems(0, stat, None, None)?;
 
-    let snapshot = state.support_ranking_snapshot(0, None, None)?;
+    let snapshot = state.gem_ranking_snapshot(0, None, None)?;
     for each in [
-        SupportRankStat::HitDps,
-        SupportRankStat::Ehp,
-        SupportRankStat::MaxHit,
-        SupportRankStat::FullDps,
+        GemRankStat::HitDps,
+        GemRankStat::Ehp,
+        GemRankStat::MaxHit,
+        GemRankStat::FullDps,
     ] {
         assert_eq!(
-            state.cached_support_ranking(0, each, None, None)?,
+            state.cached_gem_ranking(0, each, None, None)?,
             Some(snapshot.compute(each)?),
             "{each:?}"
         );
     }
-    assert_eq!(state.rank_support_gems(0, stat, None, None)?, combined);
+    assert_eq!(state.rank_gems(0, stat, None, None)?, combined);
     // Another group or quality is another key.
-    assert_eq!(state.cached_support_ranking(1, stat, None, None)?, None);
-    assert_eq!(state.cached_support_ranking(0, stat, None, Some(1))?, None);
+    assert_eq!(state.cached_gem_ranking(1, stat, None, None)?, None);
+    assert_eq!(state.cached_gem_ranking(0, stat, None, Some(1))?, None);
     Ok(())
 }
 
@@ -312,16 +296,16 @@ fn one_computation_caches_every_stat() -> Result<(), Failure> {
 fn a_missing_baseline_caches_only_the_requested_stat() -> Result<(), Failure> {
     let mut state = ranking_state(&[])?;
     // The monsters of the test constants deal no damage, so the build has no finite `TotalEHP`.
-    let ehp = state.rank_support_gems(0, SupportRankStat::Ehp, None, None)?;
+    let ehp = state.rank_gems(0, GemRankStat::Ehp, None, None)?;
     assert_eq!(ehp.entries, []);
     assert_eq!(ehp.baseline_value, 0.0);
-    let cached = |state: &mut AppState, stat| state.cached_support_ranking(0, stat, None, None);
-    assert_eq!(cached(&mut state, SupportRankStat::Ehp)?, Some(ehp));
-    assert_eq!(cached(&mut state, SupportRankStat::HitDps)?, None);
+    let cached = |state: &mut AppState, stat| state.cached_gem_ranking(0, stat, None, None);
+    assert_eq!(cached(&mut state, GemRankStat::Ehp)?, Some(ehp));
+    assert_eq!(cached(&mut state, GemRankStat::HitDps)?, None);
 
-    let hit = state.rank_support_gems(0, SupportRankStat::HitDps, None, None)?;
+    let hit = state.rank_gems(0, GemRankStat::HitDps, None, None)?;
     assert_ne!(hit.entries, []);
-    assert!(cached(&mut state, SupportRankStat::Ehp)?.is_some());
+    assert!(cached(&mut state, GemRankStat::Ehp)?.is_some());
     Ok(())
 }
 
@@ -345,13 +329,10 @@ fn every_build_change_invalidates_the_ranking_cache() -> Result<(), Failure> {
         |s| s.new_build(Game::Poe1),
     ];
     for (index, change) in changes.into_iter().enumerate() {
-        state.rank_support_gems(0, SupportRankStat::HitDps, None, None)?;
-        assert_eq!(state.support_ranking_cache.entries.len(), 1);
+        state.rank_gems(0, GemRankStat::HitDps, None, None)?;
+        assert_eq!(state.gem_ranking_cache.entries.len(), 1);
         change(&mut state)?;
-        assert!(
-            state.support_ranking_cache.entries.is_empty(),
-            "change {index}"
-        );
+        assert!(state.gem_ranking_cache.entries.is_empty(), "change {index}");
     }
     Ok(())
 }
@@ -359,44 +340,37 @@ fn every_build_change_invalidates_the_ranking_cache() -> Result<(), Failure> {
 #[test]
 fn stale_ranking_batches_are_not_cached() -> Result<(), Failure> {
     let mut state = ranking_state(&[])?;
-    let stat = SupportRankStat::CombinedDps;
-    let snapshot = state.support_ranking_snapshot(0, None, None)?;
+    let stat = GemRankStat::CombinedDps;
+    let snapshot = state.gem_ranking_snapshot(0, None, None)?;
     state.add_gem(0, &GemPick::named("Controlled"), 1, 0)?;
 
     // The batch was in flight while the build changed.
     let old_batch = snapshot.compute_batch(stat)?;
-    state.store_support_ranking(&old_batch);
-    assert_eq!(state.cached_support_ranking(0, stat, None, None)?, None);
+    state.store_gem_ranking(&old_batch);
+    assert_eq!(state.cached_gem_ranking(0, stat, None, None)?, None);
 
-    let fresh = state.rank_support_gems(0, stat, None, None)?;
+    let fresh = state.rank_gems(0, stat, None, None)?;
     assert_ne!(old_batch.result(stat), Some(&fresh));
-    state.store_support_ranking(&old_batch);
-    assert_eq!(
-        state.cached_support_ranking(0, stat, None, None)?,
-        Some(fresh)
-    );
+    state.store_gem_ranking(&old_batch);
+    assert_eq!(state.cached_gem_ranking(0, stat, None, None)?, Some(fresh));
     Ok(())
 }
 
 #[test]
 fn the_least_recently_used_ranking_is_evicted() -> Result<(), Failure> {
     let mut state = ranking_state(&[])?;
-    let stat = SupportRankStat::HitDps;
+    let stat = GemRankStat::HitDps;
     let qualities: Vec<u32> = (0..=u32::try_from(EVAL_CACHE_CAPACITY)?).collect();
     for &quality in &qualities[..EVAL_CACHE_CAPACITY] {
-        state.rank_support_gems(0, stat, None, Some(quality))?;
+        state.rank_gems(0, stat, None, Some(quality))?;
     }
     // Reading quality 0 makes quality 1 the least recently used.
-    assert!(
-        state
-            .cached_support_ranking(0, stat, None, Some(0))?
-            .is_some()
-    );
-    state.rank_support_gems(0, stat, None, qualities.last().copied())?;
+    assert!(state.cached_gem_ranking(0, stat, None, Some(0))?.is_some());
+    state.rank_gems(0, stat, None, qualities.last().copied())?;
 
-    assert_eq!(state.cached_support_ranking(0, stat, None, Some(1))?, None);
+    assert_eq!(state.cached_gem_ranking(0, stat, None, Some(1))?, None);
     for quality in qualities.into_iter().filter(|&quality| quality != 1) {
-        let cached = state.cached_support_ranking(0, stat, None, Some(quality))?;
+        let cached = state.cached_gem_ranking(0, stat, None, Some(quality))?;
         assert!(cached.is_some(), "quality {quality}");
     }
     Ok(())
@@ -449,97 +423,39 @@ fn ranks_and_caches_supports_for_poe2_legacy_groups() -> Result<(), Failure> {
     );
     state.import_build(&xml)?;
 
-    let stat = SupportRankStat::CombinedDps;
-    let granted = state.rank_support_gems(1, stat, None, None)?;
+    let stat = GemRankStat::CombinedDps;
+    let granted = state.rank_gems(1, stat, None, None)?;
     assert_eq!(names(&granted), ["Concentrated"]);
-    let plain = state.rank_support_gems(0, stat, None, None)?;
+    let plain = state.rank_gems(0, stat, None, None)?;
     assert_eq!(names(&plain), ["Concentrated", "ProjectilePower"]);
     assert_eq!((plain.entries[0].level, plain.entries[1].level), (40, 3));
     assert!((plain.entries[1].delta - 22.0).abs() < 1e-9);
     assert!(
         state
-            .cached_support_ranking(0, SupportRankStat::HitDps, None, None)?
+            .cached_gem_ranking(0, GemRankStat::HitDps, None, None)?
             .is_some()
     );
     Ok(())
 }
 
 #[test]
-fn zero_subnormal_and_negative_zero_deltas_stay_finite_and_normalized() -> Result<(), Failure> {
-    let (zero_delta, zero_rel) = stat_deltas(0.0, 50.0).ok_or("expected finite delta")?;
-    assert_eq!((zero_delta, zero_rel), (50.0, 0.0));
-    let (_, neg_rel) = stat_deltas(-10.0, 5.0).ok_or("expected finite delta")?;
-    assert_eq!(neg_rel, 0.0);
-    let (huge_delta, subnormal_rel) =
-        stat_deltas(f64::from_bits(1), 1e300).ok_or("expected finite delta")?;
-    assert!(huge_delta.is_finite() && subnormal_rel == 0.0);
-    let (norm_delta, norm_rel) = stat_deltas(0.0, -0.0).ok_or("expected finite delta")?;
-    assert!(norm_delta == 0.0 && !norm_delta.is_sign_negative());
-    assert_eq!(norm_rel.to_bits(), 0.0_f64.to_bits());
-    // End-to-end zero baseline on a build where no group is in FullDPS.
+fn active_gems_with_a_global_effect_rank_and_unlisted_gems_do_not() -> Result<(), Failure> {
+    let buff = json!([{"name": "Damage", "mod_type": "MORE", "value": 25, "flags": 0,
+        "keyword_flags": 0, "tags": [{"type": "GlobalEffect", "effectType": "Buff"}]}]);
+    let game_bundle = ranking_bundle_with(|gems, skills| {
+        for gem in gems.iter_mut().filter(|gem| gem["name"] == "Controlled") {
+            gem["listing"] = json!("hidden");
+        }
+        gems.push(active_gem("Zeal", "Zeal"));
+        skills.push(spell_skill("Zeal", 0.0, &["Buff"], &buff));
+    })?;
     let mut state = AppState::new();
-    state.load_bundle(ranking_bundle()?);
-    let groups = format!(
-        "<Skill enabled=\"true\" includeInFullDPS=\"false\">{}</Skill>",
-        gem_xml("Firebolt")
-    );
-    state.import_build(&skill_xml(&groups, true))?;
-    let full = rank(&state, 0, SupportRankStat::FullDps)?;
-    assert_eq!(full.baseline_value.to_bits(), 0.0_f64.to_bits());
-    assert_ne!(full.entries, []);
-    assert!(full.entries.iter().all(|e| {
-        e.delta.to_bits() == 0.0_f64.to_bits() && e.relative_delta.to_bits() == 0.0_f64.to_bits()
-    }));
+    state.load_bundle(game_bundle);
+    state.import_build(&ranking_xml(&[]))?;
+    let result = rank(&state, 0, GemRankStat::CombinedDps)?;
+    let zeal = result.entries.iter().find(|entry| entry.name == "Zeal");
+    assert!(zeal.is_some_and(|entry| !entry.is_support));
+    assert!(!names(&result).contains(&"Controlled"));
+    assert!(!names(&result).contains(&"BigBolt"));
     Ok(())
-}
-
-#[test]
-fn fallback_stat_keys_stay_locked_to_the_baseline_key() {
-    let output = |pairs: &[(&str, f64)]| {
-        let mut out = UnifiedCalcOutput::poe1_stats([]);
-        out.stats = pairs.iter().map(|(k, v)| ((*k).to_owned(), *v)).collect();
-        out
-    };
-    // Baseline uses fallback keys (`PhysicalMaximumHitTaken`, `TotalDPS`). Candidates that add
-    // primary keys still read the locked fallback keys.
-    let base_fallback = output(&[
-        ("PhysicalMaximumHitTaken", 1000.0),
-        ("TotalDPS", 200.0),
-        ("FullDPS", -0.0),
-    ]);
-    let resolved_fallback = SupportRankStat::ALL.map(|s| s.resolve(&base_fallback));
-    assert_eq!(
-        resolved_fallback[SupportRankStat::MaxHit.index()],
-        Some(("PhysicalMaximumHitTaken", 1000.0))
-    );
-    assert_eq!(
-        resolved_fallback[SupportRankStat::CombinedDps.index()],
-        Some(("TotalDPS", 200.0))
-    );
-    assert_eq!(
-        resolved_fallback[SupportRankStat::FullDps.index()].map(|(_, v)| v.to_bits()),
-        Some(0.0_f64.to_bits())
-    );
-    let after_with_primary = output(&[
-        ("SecondMinimalMaximumHitTaken", 500.0),
-        ("PhysicalMaximumHitTaken", 1200.0),
-        ("CombinedDPS", 999.0),
-        ("TotalDPS", 250.0),
-    ]);
-    let values = read_resolved(&after_with_primary, &resolved_fallback);
-    assert_eq!(values[SupportRankStat::MaxHit.index()], Some(1200.0));
-    assert_eq!(values[SupportRankStat::CombinedDps.index()], Some(250.0));
-
-    // Baseline uses primary keys; candidates that drop them yield `None` instead of mixing keys.
-    let base_primary = output(&[
-        ("SecondMinimalMaximumHitTaken", 800.0),
-        ("PhysicalMaximumHitTaken", 1000.0),
-        ("CombinedDPS", 300.0),
-        ("TotalDPS", 200.0),
-    ]);
-    let resolved_primary = SupportRankStat::ALL.map(|s| s.resolve(&base_primary));
-    let after_dropped = output(&[("PhysicalMaximumHitTaken", 1200.0), ("TotalDPS", 250.0)]);
-    let dropped_values = read_resolved(&after_dropped, &resolved_primary);
-    assert_eq!(dropped_values[SupportRankStat::MaxHit.index()], None);
-    assert_eq!(dropped_values[SupportRankStat::CombinedDps.index()], None);
 }

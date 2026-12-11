@@ -1,4 +1,4 @@
-// Gem browser options, gem tooltips, support gem ranking, and skill group copy payloads of the
+// Gem browser options, gem tooltips, gem ranking, and skill group copy payloads of the
 // Rust commands.
 
 import type { BuildView, Game } from "./index";
@@ -16,16 +16,31 @@ interface GemOption {
   readonly color: GemColor;
   readonly default_level: number;
   readonly tags: readonly string[];
+  /** Whether the gem can be a gem of a skill group. */
+  readonly can_socket: boolean;
+  /** Whether the gem can be the imbued support of a skill group (PoE 1). */
+  readonly can_imbue: boolean;
 }
 
-/** Stat that the support gem ranking compares. */
-type SupportRankStat = "combined_dps" | "ehp" | "full_dps" | "hit_dps" | "max_hit";
+/** Stat that the gem ranking compares. */
+type GemRankStat =
+  | "average_hit"
+  | "bleed"
+  | "combined_dps"
+  | "dot"
+  | "ehp"
+  | "full_dps"
+  | "hit_dps"
+  | "ignite"
+  | "max_hit"
+  | "poison";
 
-/** Stat change of adding one compatible support gem to a skill group. */
-interface SupportRankEntry {
+/** Stat change of adding one gem to a skill group. */
+interface GemRankEntry {
   readonly gem_id: string;
   readonly skill_id: string;
   readonly name: string;
+  readonly is_support: boolean;
   readonly color: GemColor;
   /** Gem level of the evaluation. */
   readonly level: number;
@@ -38,19 +53,19 @@ interface SupportRankEntry {
   readonly relative_delta: number;
 }
 
-/** Compatible supports of one skill group by descending delta. */
-interface SupportRankingResult {
+/** Gems of one skill group by descending delta. */
+interface GemRankingResult {
   readonly group_index: number;
-  readonly stat: SupportRankStat;
+  readonly stat: GemRankStat;
   /** Stat value without a new gem, or `0` when the build has no finite value. */
   readonly baseline_value: number;
-  readonly entries: readonly SupportRankEntry[];
+  readonly entries: readonly GemRankEntry[];
 }
 
-/** Parameters for `rankSupportGems`. `null` uses the default level or quality. */
-interface RankSupportGemsInput {
+/** Parameters for `rankGems`. `null` uses the default level or quality. */
+interface RankGemsInput {
   readonly groupIndex: number;
-  readonly stat: SupportRankStat;
+  readonly stat: GemRankStat;
   /** Level of every candidate, `1..=40`. `null` uses the natural maximum level of each gem. */
   readonly level: number | null;
   /** Quality of every candidate, `0..=30`. `null` uses quality 0. */
@@ -263,14 +278,14 @@ export type {
   GemTooltipRequest,
   GroupSource,
   GroupWeaponSets,
-  RankSupportGemsInput,
+  RankGemsInput,
   SkillCommands,
   SkillGroupPaste,
   SkillGroupPasteGem,
   SkillWeaponSets,
-  SupportRankEntry,
-  SupportRankStat,
-  SupportRankingResult,
+  GemRankEntry,
+  GemRankStat,
+  GemRankingResult,
   UpdateGemInput,
   UpdateSkillGroupInput,
   VaalSkill,

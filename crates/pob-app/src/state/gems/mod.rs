@@ -1,4 +1,4 @@
-//! Gem list, skill/gem calculation edits, and support gem ranking.
+//! Gem list, skill/gem calculation edits, and the gem ranking.
 
 mod choices;
 mod edits;
@@ -23,10 +23,10 @@ pub(crate) use choices::{main_group_index, update_skill_choices};
 pub use edits::{GemCorruption, GemUpdate, PatchField, SkillGroupUpdate};
 pub use groups::{GemPaste, SkillGroupPaste};
 pub use monsters::{MonsterLibrary, MonsterOption};
-pub(super) use ranking::SupportRankingCache;
+pub(super) use ranking::GemRankingCache;
 pub use ranking::{
-    SupportRankEntry, SupportRankStat, SupportRankingBatch, SupportRankingResult,
-    SupportRankingSnapshot, support_ranking_workers,
+    GemRankEntry, GemRankStat, GemRankingBatch, GemRankingResult, GemRankingSnapshot,
+    gem_ranking_workers,
 };
 pub use source_groups::{GroupSource, group_source, is_granted_gem};
 pub use tooltip::{

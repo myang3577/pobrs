@@ -14,14 +14,14 @@
 /* oxlint-disable unicorn/no-null */
 
 import { INITIAL_RANK_OPTIONS, formatRelativeDelta, formatSignedDelta } from "./format-rank";
-import type { IpcClient, RankSupportGemsInput } from "../../../backend/types";
+import type { IpcClient, RankGemsInput } from "../../../backend/types";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { currentBuild, openTab, renderLoadedPoe1 } from "../../../testing/test-support";
 import { describe, expect, it, vi } from "vitest";
-import { SupportRankControls } from "./SupportRankControls";
-import { mockSupportRanking } from "../../../backend/mock-build/gems";
+import { GemRankControls } from "./GemRankControls";
+import { mockGemRanking } from "../../../backend/mock-build/gems";
 
-const DEFAULT_INPUT: RankSupportGemsInput = {
+const DEFAULT_INPUT: RankGemsInput = {
   groupIndex: 0,
   level: null,
   quality: null,
@@ -29,7 +29,7 @@ const DEFAULT_INPUT: RankSupportGemsInput = {
 };
 
 function rankedNames(): string[] {
-  const list = screen.getByRole("list", { name: "Ranked supports for Main" });
+  const list = screen.getByRole("list", { name: "Ranked gems for Main" });
   return within(list)
     .queryAllByRole("button")
     .map((button) => button.firstChild?.nextSibling?.textContent ?? "");
@@ -40,17 +40,17 @@ async function openRanking(): Promise<IpcClient> {
   const client = await renderLoadedPoe1();
   openTab("Skills");
   fireEvent.click(screen.getByRole("button", { name: "Browse gems for Main" }));
-  fireEvent.click(screen.getByLabelText("Rank supports for Main"));
+  fireEvent.click(screen.getByLabelText("Rank gems for Main"));
   await screen.findByText(/^Baseline /u);
   return client;
 }
 
-async function expectedNames(client: IpcClient, input: RankSupportGemsInput): Promise<string[]> {
-  const ranking = mockSupportRanking(await currentBuild(client), input);
+async function expectedNames(client: IpcClient, input: RankGemsInput): Promise<string[]> {
+  const ranking = mockGemRanking(await currentBuild(client), input);
   return ranking.entries.map((entry) => entry.name);
 }
 
-describe("support ranking", () => {
+describe("gem ranking", () => {
   it("lists compatible supports by impact and returns to the gem list when off", async () => {
     const client = await openRanking();
     const expected = await expectedNames(client, DEFAULT_INPUT);
@@ -58,14 +58,14 @@ describe("support ranking", () => {
     expect(expected).not.toContain("Melee Physical Damage Support");
     expect(screen.queryByRole("list", { name: "Gems for Main" })).toBeNull();
 
-    fireEvent.click(screen.getByLabelText("Rank supports for Main"));
-    expect(screen.queryByRole("list", { name: "Ranked supports for Main" })).toBeNull();
+    fireEvent.click(screen.getByLabelText("Rank gems for Main"));
+    expect(screen.queryByRole("list", { name: "Ranked gems for Main" })).toBeNull();
     expect(screen.getByRole("list", { name: "Gems for Main" })).toBeInstanceOf(HTMLElement);
   });
 
   it("shows relative and signed absolute delta badges", async () => {
     const client = await openRanking();
-    const { entries } = mockSupportRanking(await currentBuild(client), DEFAULT_INPUT);
+    const { entries } = mockGemRanking(await currentBuild(client), DEFAULT_INPUT);
     const shown = screen
       .getAllByRole("button", { name: / Lv 5 Q 0 /u })
       .slice(0, 1)
@@ -84,7 +84,7 @@ describe("support ranking", () => {
 
   it("requests the selected metric", async () => {
     const client = await openRanking();
-    const rank = vi.spyOn(client, "rankSupportGems");
+    const rank = vi.spyOn(client, "rankGems");
     fireEvent.change(screen.getByLabelText("Rank metric for Main"), { target: { value: "ehp" } });
     await expect(screen.findByText("Baseline Total EHP: 31.3k")).resolves.toBeInstanceOf(
       HTMLElement,
@@ -121,7 +121,7 @@ describe("support ranking", () => {
 
   it("adds a ranked support at its evaluated level and quality", async () => {
     const client = await openRanking();
-    const rank = vi.spyOn(client, "rankSupportGems");
+    const rank = vi.spyOn(client, "rankGems");
     const addGem = vi.spyOn(client, "addGem");
     const level = screen.getByLabelText("Ranked gem level for Main");
     fireEvent.change(level, { target: { value: "3" } });
@@ -153,7 +153,7 @@ describe("support ranking", () => {
 
   it("keeps focus, clamps overrides, and commits once on Enter then blur", async () => {
     const client = await openRanking();
-    const rank = vi.spyOn(client, "rankSupportGems");
+    const rank = vi.spyOn(client, "rankGems");
     const level = screen.getByLabelText("Ranked gem level for Main");
     level.focus();
     fireEvent.change(level, { target: { value: "2" } });
@@ -186,28 +186,29 @@ describe("support ranking", () => {
     );
   });
 
-  it("locks the gem kind to supports while ranking", async () => {
+  it("shows only the ranked gems of the selected kind", async () => {
     await openRanking();
-    const kind = screen.getByLabelText("Gem kind for Main");
-    expect(kind).toHaveProperty("disabled", true);
-    expect(kind).toHaveProperty("value", "support");
-    fireEvent.click(screen.getByLabelText("Rank supports for Main"));
-    expect(kind).toHaveProperty("disabled", false);
+    const list = await screen.findByRole("list", { name: "Ranked gems for Main" });
+    await vi.waitFor(() => {
+      expect(list.children.length).toBeGreaterThan(0);
+    });
+    fireEvent.change(screen.getByLabelText("Gem kind for Main"), { target: { value: "active" } });
+    expect(list.children).toHaveLength(0);
   });
 
   it("shows why a ranking failed", async () => {
     const client = await renderLoadedPoe1();
-    vi.spyOn(client, "rankSupportGems").mockRejectedValue(new Error("skill group 0 not found"));
+    vi.spyOn(client, "rankGems").mockRejectedValue(new Error("skill group 0 not found"));
     openTab("Skills");
     fireEvent.click(screen.getByRole("button", { name: "Browse gems for Main" }));
-    fireEvent.click(screen.getByLabelText("Rank supports for Main"));
+    fireEvent.click(screen.getByLabelText("Rank gems for Main"));
     const alert = await screen.findByRole("alert");
     expect(alert.textContent).toBe("Ranking failed: skill group 0 not found");
   });
 
   it("offers the Lineage chip for PoE 2", () => {
     render(
-      <SupportRankControls
+      <GemRankControls
         game="poe2"
         groupTitle="Main"
         options={{ ...INITIAL_RANK_OPTIONS, enabled: true }}

@@ -30,15 +30,15 @@ mod sets;
 
 pub use base_items::{BaseItemOption, RuneOption, RuneSlotOption, UniqueItemOption};
 pub use config::CustomModifierInput;
-use gems::SupportRankingCache;
+use gems::GemRankingCache;
 pub use gems::{
     ActiveSkillOption, GemCorruption, GemCost, GemEffectTooltip, GemOption, GemPaste, GemPick,
+    GemRankEntry, GemRankStat, GemRankingBatch, GemRankingResult, GemRankingSnapshot,
     GemRequirements, GemReservation, GemStatSet, GemStatValue, GemTooltip, GemUpdate, GroupSource,
     MonsterLibrary, MonsterOption, PatchField, SkillChoicesUpdate, SkillGroupPaste,
-    SkillGroupUpdate, SupportRankEntry, SupportRankStat, SupportRankingBatch, SupportRankingResult,
-    SupportRankingSnapshot, gem_is_persistent_buff, gem_is_support, gem_part_count, gem_skill,
-    gem_spec_color, group_active_skill_options, group_source, is_granted_gem,
-    support_ranking_workers, vaal_gem_skills,
+    SkillGroupUpdate, gem_is_persistent_buff, gem_is_support, gem_part_count, gem_ranking_workers,
+    gem_skill, gem_spec_color, group_active_skill_options, group_source, is_granted_gem,
+    vaal_gem_skills,
 };
 pub(crate) use gems::{main_group_index, update_skill_choices};
 use history::History;
@@ -127,7 +127,7 @@ pub struct AppState {
     path_attribute: PassiveAttribute,
     node_power_cache: NodePowerCache,
     anoint_ranking_cache: AnointRankingCache,
-    support_ranking_cache: SupportRankingCache,
+    gem_ranking_cache: GemRankingCache,
     /// Last calculation of the active build, keyed by `(build_generation, revision)`. Exports
     /// and hover previews reuse it without cloning or recalculating the unchanged build.
     active_output: Mutex<EvalCache<(u64, u64), Arc<UnifiedCalcOutput>, 1>>,
@@ -212,7 +212,7 @@ impl AppState {
             path_attribute: PassiveAttribute::Strength,
             node_power_cache: NodePowerCache::new(),
             anoint_ranking_cache: AnointRankingCache::new(),
-            support_ranking_cache: SupportRankingCache::new(),
+            gem_ranking_cache: GemRankingCache::new(),
             active_output: Mutex::new(EvalCache::new()),
         }
     }
@@ -397,7 +397,7 @@ impl AppState {
         self.revision = self.revision.wrapping_add(1);
         self.node_power_cache.clear();
         self.anoint_ranking_cache.clear();
-        self.support_ranking_cache.clear();
+        self.gem_ranking_cache.clear();
         self.active_output
             .get_mut()
             .unwrap_or_else(PoisonError::into_inner)

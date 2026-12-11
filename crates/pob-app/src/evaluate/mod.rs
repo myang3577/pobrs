@@ -13,11 +13,11 @@ use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::thread;
 
-use pob_core::Game;
 use pob_core::breakdown::{FullDpsSkillRow, StatBreakdown};
 use pob_core::build_xml::{BuildDocument, TreeSpec};
 use pob_core::skill_choices::SkillChoices;
 use pob_core::tree_annotations::PassiveTreeAnnotations;
+use pob_core::{Game, MINION_STAT_PREFIX};
 use pob_data_gen::constants::GameConstants;
 use pob_data_gen::tree::PassiveTreeData;
 pub use pob_poe2::calc::GroupSpiritReservation;
@@ -29,6 +29,18 @@ pub use calcs_target::{CalcsSkillTarget, evaluate_calcs_target, stat_breakdown_f
 pub use weapon_sets::{FixedWeaponSets, GroupWeaponSets, skill_group_weapon_sets};
 
 use crate::{AppError, GameBundle};
+
+/// Damage stats of a skill that its minion also has.
+const MINION_DAMAGE_STATS: [&str; 8] = [
+    "TotalDPS",
+    "CombinedDPS",
+    "AverageDamage",
+    "TotalDot",
+    "BleedDPS",
+    "IgniteDPS",
+    "TotalPoisonDPS",
+    "PoisonDPS",
+];
 
 /// Calculated `mainOutput` stats of one build, for either game.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -74,6 +86,18 @@ impl UnifiedCalcOutput {
     #[must_use]
     pub fn stat(&self, name: &str) -> Option<f64> {
         self.stats.get(name).copied()
+    }
+
+    /// Returns the finite value of the stat `key`. The damage of a skill includes the minion of the
+    /// main skill (`Data.lua:196-222`). `FullDPS` already counts the minions.
+    pub(crate) fn stat_with_minion(&self, key: &str) -> Option<f64> {
+        let finite = |key: &str| self.stat(key).filter(|value| value.is_finite());
+        let value = finite(key)?;
+        let minion = MINION_DAMAGE_STATS
+            .contains(&key)
+            .then(|| finite(&format!("{MINION_STAT_PREFIX}{key}")))
+            .flatten();
+        Some(value + minion.unwrap_or(0.0))
     }
 
     /// Returns all stats as JSON values keyed like a golden `mainOutput`.

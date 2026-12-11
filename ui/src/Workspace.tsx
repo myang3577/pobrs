@@ -121,7 +121,7 @@ const PANELS: Readonly<Record<Tab, (props: WorkspaceProps) => JSX.Element>> = {
       edits={workbench.edits}
       listGems={workbench.listGems}
       getGemTooltip={workbench.getGemTooltip}
-      rankSupportGems={workbench.rankSupportGems}
+      rankGems={workbench.rankGems}
       buildRevision={workbench.buildRevision}
     />
   ),

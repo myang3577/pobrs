@@ -190,7 +190,8 @@ pub(in crate::calc) struct GemGroup<'a> {
 
 /// Returns true when a skill has any `GlobalEffect` modifier in its `stat_map` or `base_mods`
 /// (`hasGlobalEffect`, `Data.lua:1048-1062`). Skill types do not count.
-pub(in crate::calc) fn has_global_effect(skill: &SkillDef) -> bool {
+#[must_use]
+pub fn has_global_effect(skill: &SkillDef) -> bool {
     let is_global = |t: &StatModTemplate| t.tags.iter().any(|tag| tag.tag_type == "GlobalEffect");
     skill.base_mods.iter().any(is_global)
         || skill.stat_sets.iter().any(|ss| {

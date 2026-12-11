@@ -13,7 +13,7 @@ macro_rules! with_skill_commands {
             $($command)*
             gems::list_gems,
             gems::list_monsters,
-            gems::rank_support_gems,
+            gems::rank_gems,
             gems::get_gem_tooltip,
             edit::skills::update_gem,
             edit::skills::update_main_skill_choices,

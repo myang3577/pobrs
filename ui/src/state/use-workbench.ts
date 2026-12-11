@@ -44,7 +44,7 @@ type WorkbenchQueries = Pick<
   | "pickPath"
   | "previewMasteryEffect"
   | "rankAnoints"
-  | "rankSupportGems"
+  | "rankGems"
   | "rankUniquesForSlot"
   | "timelessFinderCatalog"
 >;
@@ -175,7 +175,7 @@ function createQueries(client: IpcClient): WorkbenchQueries {
     pickPath: async (...args) => client.pickPath(...args),
     previewMasteryEffect: async (...args) => client.previewMasteryEffect(...args),
     rankAnoints: async (...args) => client.rankAnoints(...args),
-    rankSupportGems: async (...args) => client.rankSupportGems(...args),
+    rankGems: async (...args) => client.rankGems(...args),
     rankUniquesForSlot: async (...args) => client.rankUniquesForSlot(...args),
     timelessFinderCatalog: async (...args) => client.timelessFinderCatalog(...args),
   };

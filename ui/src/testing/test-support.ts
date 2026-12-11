@@ -13,8 +13,8 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { App } from "../App";
 import { CalcsTab } from "../tabs/CalcsTab";
 import type { CalcsTabProps } from "../tabs/CalcsTab";
+import type { GemRanker } from "../tabs/skills/ranking/format-rank";
 import type { JSX } from "react";
-import type { SupportRanker } from "../tabs/skills/ranking/format-rank";
 import { createMockClient } from "../backend/mock-backend";
 import { fitTransform } from "../tree/tree-geometry";
 
@@ -205,11 +205,11 @@ async function nodePoint(kind: string): Promise<{ clientX: number; clientY: numb
 }
 
 /**
- * A support ranker for components that a test renders without ranking. Its mock client has no
+ * A gem ranker for components that a test renders without ranking. Its mock client has no
  * build, so each request fails.
  */
-function stubRanker(game: Game): SupportRanker {
-  return { buildRevision: 0, game, rank: createMockClient().rankSupportGems };
+function stubRanker(game: Game): GemRanker {
+  return { buildRevision: 0, game, rank: createMockClient().rankGems };
 }
 
 /** An enabled active gem at level 20. */

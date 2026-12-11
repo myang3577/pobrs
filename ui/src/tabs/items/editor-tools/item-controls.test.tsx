@@ -161,7 +161,7 @@ function skillGroupElement(game: Game, group: SkillGroupView): ReturnType<typeof
       gems={NO_GEMS}
       group={group}
       groupIndex={0}
-      ranker={{ buildRevision: 0, game, rank: createMockClient().rankSupportGems }}
+      ranker={{ buildRevision: 0, game, rank: createMockClient().rankGems }}
       slotImbuedElsewhere={false}
       onAddGem={noop}
       onRemoveGem={noop}

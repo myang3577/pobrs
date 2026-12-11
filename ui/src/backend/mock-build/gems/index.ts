@@ -9,10 +9,10 @@ import type {
   Game,
   GemColor,
   GemOption,
-  RankSupportGemsInput,
-  SupportRankEntry,
-  SupportRankStat,
-  SupportRankingResult,
+  GemRankEntry,
+  GemRankStat,
+  GemRankingResult,
+  RankGemsInput,
 } from "../../types";
 
 function active(name: string, color: GemColor, tags: readonly string[]): GemOption {
@@ -24,6 +24,8 @@ function active(name: string, color: GemColor, tags: readonly string[]): GemOpti
     color,
     default_level: 20,
     tags,
+    can_socket: true,
+    can_imbue: false,
   };
 }
 
@@ -34,6 +36,7 @@ function support(name: string, color: GemColor, tags: readonly string[]): GemOpt
     default_level: 5,
     gem_id: `${base.gem_id}Support`,
     is_support: true,
+    can_imbue: !tags.includes("exceptional"),
     skill_id: `${base.skill_id}Support`,
   };
 }
@@ -100,10 +103,15 @@ function mockGemPartCount(name: string): number {
 }
 
 /** Calculation output keys of each stat. The first key that the build has gives the value. */
-const RANK_STAT_KEYS: Readonly<Record<SupportRankStat, readonly string[]>> = {
+const RANK_STAT_KEYS: Readonly<Record<GemRankStat, readonly string[]>> = {
   combined_dps: ["CombinedDPS", "TotalDPS"],
   hit_dps: ["TotalDPS"],
   full_dps: ["FullDPS"],
+  average_hit: ["AverageDamage"],
+  dot: ["TotalDot"],
+  bleed: ["BleedDPS"],
+  ignite: ["IgniteDPS"],
+  poison: ["TotalPoisonDPS"],
   ehp: ["TotalEHP"],
   max_hit: ["SecondMinimalMaximumHitTaken", "PhysicalMaximumHitTaken"],
 };
@@ -112,7 +120,7 @@ const MAX_RANK_LEVEL = 40;
 const MAX_RANK_QUALITY = 30;
 
 /** A fixed effect of each support on each stat: -6% to +30% damage, -2% to +2% defence. */
-function mockEffect(gem: GemOption, stat: SupportRankStat): number {
+function mockEffect(gem: GemOption, stat: GemRankStat): number {
   const seed = new TextEncoder().encode(gem.name).reduce((sum, byte) => sum + byte, 0);
   if (stat === "ehp" || stat === "max_hit") {
     return ((seed % 5) - 2) / 100;
@@ -120,7 +128,7 @@ function mockEffect(gem: GemOption, stat: SupportRankStat): number {
   return ((seed % 37) - 6) / 100;
 }
 
-function checkOverrides(input: RankSupportGemsInput): void {
+function checkOverrides(input: RankGemsInput): void {
   const { level, quality } = input;
   if (level !== null && (!Number.isInteger(level) || level < 1 || level > MAX_RANK_LEVEL)) {
     throw new Error(`gem level ${level} is not in 1..=${MAX_RANK_LEVEL}`);
@@ -133,11 +141,7 @@ function checkOverrides(input: RankSupportGemsInput): void {
   }
 }
 
-function rankEntry(
-  gem: GemOption,
-  input: RankSupportGemsInput,
-  baseline: number,
-): SupportRankEntry {
+function rankEntry(gem: GemOption, input: RankGemsInput, baseline: number): GemRankEntry {
   const level = input.level ?? gem.default_level;
   const quality = input.quality ?? 0;
   const scale = (level / gem.default_level) * (1 + quality / 100);
@@ -147,6 +151,7 @@ function rankEntry(
     gem_id: gem.gem_id,
     skill_id: gem.skill_id,
     name: gem.name,
+    is_support: gem.is_support,
     color: gem.color,
     level,
     quality,
@@ -156,7 +161,7 @@ function rankEntry(
   };
 }
 
-function baselineOf(build: BuildView, stat: SupportRankStat): number | undefined {
+function baselineOf(build: BuildView, stat: GemRankStat): number | undefined {
   return RANK_STAT_KEYS[stat]
     .map((key) => build.stats[key])
     .find((value): value is number => typeof value === "number" && Number.isFinite(value));
@@ -178,14 +183,14 @@ function candidateSupports(build: BuildView, groupIndex: number): readonly GemOp
 }
 
 /**
- * Demo support ranking: every support that the group does not hold yet, with a fixed effect per
+ * Demo gem ranking: every support that the group does not hold yet, with a fixed effect per
  * gem and stat. It checks its input like the Rust command.
  */
-function mockSupportRanking(build: BuildView, input: RankSupportGemsInput): SupportRankingResult {
+function mockGemRanking(build: BuildView, input: RankGemsInput): GemRankingResult {
   checkOverrides(input);
   const candidates = candidateSupports(build, input.groupIndex);
   const baseline = baselineOf(build, input.stat);
-  let entries: readonly SupportRankEntry[] = [];
+  let entries: readonly GemRankEntry[] = [];
   if (baseline !== undefined) {
     entries = candidates
       .map((gem) => rankEntry(gem, input, baseline))
@@ -199,4 +204,4 @@ function mockSupportRanking(build: BuildView, input: RankSupportGemsInput): Supp
   };
 }
 
-export { findMockGem, mockGemPartCount, mockGems, mockSupportRanking };
+export { findMockGem, mockGemPartCount, mockGems, mockGemRanking };

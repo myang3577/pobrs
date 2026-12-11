@@ -7,62 +7,58 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import type {
-  RankSupportGemsInput,
-  SupportRankStat,
-  SupportRankingResult,
-} from "../../../backend/types";
+import type { GemRankStat, GemRankingResult, RankGemsInput } from "../../../backend/types";
 import { act, renderHook } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { createDeferred } from "../../../testing/test-support";
-import { useSupportRanking } from "./use-support-ranking";
+import { useGemRanking } from "./use-gem-ranking";
 
-type Rank = (input: RankSupportGemsInput) => Promise<SupportRankingResult>;
-type Pending = ReturnType<typeof createDeferred<SupportRankingResult>>;
+type Rank = (input: RankGemsInput) => Promise<GemRankingResult>;
+type Pending = ReturnType<typeof createDeferred<GemRankingResult>>;
 
 interface Props {
   readonly buildRevision: number;
-  readonly input: RankSupportGemsInput;
+  readonly input: RankGemsInput;
 }
 
-const DPS_INPUT: RankSupportGemsInput = {
+const DPS_INPUT: RankGemsInput = {
   groupIndex: 0,
   level: null,
   quality: null,
   stat: "combined_dps",
 };
 
-function ranking(stat: SupportRankStat, baseline: number): SupportRankingResult {
+function ranking(stat: GemRankStat, baseline: number): GemRankingResult {
   return { baseline_value: baseline, entries: [], group_index: 0, stat };
 }
 
 /** Renders the hook with a rank function whose responses the test settles in request order. */
 function renderRanking(initial: Props): {
-  readonly hook: ReturnType<typeof renderHook<ReturnType<typeof useSupportRanking>, Props>>;
+  readonly hook: ReturnType<typeof renderHook<ReturnType<typeof useGemRanking>, Props>>;
   readonly pending: Pending[];
   readonly rank: ReturnType<typeof vi.fn<Rank>>;
 } {
   const pending: Pending[] = [];
   const rank = vi.fn<Rank>(async () => {
-    const deferred = createDeferred<SupportRankingResult>();
+    const deferred = createDeferred<GemRankingResult>();
     pending.push(deferred);
     return deferred.promise;
   });
   const hook = renderHook(
-    ({ buildRevision, input }: Props) => useSupportRanking({ buildRevision, rank }, input),
+    ({ buildRevision, input }: Props) => useGemRanking({ buildRevision, rank }, input),
     { initialProps: initial },
   );
   return { hook, pending, rank };
 }
 
-async function settle(deferred: Pending | undefined, value: SupportRankingResult): Promise<void> {
+async function settle(deferred: Pending | undefined, value: GemRankingResult): Promise<void> {
   await act(async () => {
     deferred?.resolve(value);
     await deferred?.promise;
   });
 }
 
-describe(useSupportRanking, () => {
+describe(useGemRanking, () => {
   it("loads the ranking of the request", async () => {
     const { hook, pending, rank } = renderRanking({ buildRevision: 1, input: DPS_INPUT });
     expect(hook.result.current).toStrictEqual({ error: "", loading: true, result: undefined });

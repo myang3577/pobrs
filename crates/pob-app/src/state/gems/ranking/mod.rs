@@ -1,9 +1,13 @@
-//! Support gem ranking: the stat change of adding each compatible support gem to a skill group.
+//! Gem ranking: the stat change of adding each gem that can matter to a skill group: the compatible
+//! support gems, and the active gems with a global effect, such as auras (`GemSelectControl.lua`).
 //!
 //! Each delta matches adding the gem with the same level and quality to the group while the
 //! group is the enabled main socket group.
 
 mod cache;
+mod stat;
+#[cfg(test)]
+mod stat_tests;
 #[cfg(test)]
 mod tests;
 
@@ -11,105 +15,28 @@ use std::sync::Arc;
 
 use pob_core::Game;
 use pob_core::build_xml::{BuildDocument, GemSpec};
-use pob_data_gen::game_data::{GameDataBundle, GemDef, GemListing};
+use pob_data_gen::game_data::{GameDataBundle, GemDef, GemListing, SkillDef};
 use serde::{Deserialize, Serialize};
 
-pub(in crate::state) use self::cache::SupportRankingCache;
+pub(in crate::state) use self::cache::GemRankingCache;
+pub use self::stat::GemRankStat;
+use self::stat::{RANK_STAT_COUNT, ResolvedBaselines, normalize_zero, read_resolved};
 use super::{MAX_FORM_LEVEL, gem_color};
 use crate::evaluate::{available_workers, evaluate_parallel};
 use crate::state::edit::{active_skill_set_ref, not_found, skill_group_mut};
-use crate::{AppError, AppState, GameBundle, UnifiedCalcOutput, evaluate_build};
+use crate::{AppError, AppState, GameBundle, evaluate_build};
 
 /// Most worker threads that one request uses.
-pub(super) const MAX_SUPPORT_WORKERS: usize = 16;
+pub(super) const MAX_GEM_WORKERS: usize = 16;
 
 /// Highest gem quality that a ranking request accepts.
 const MAX_RANK_QUALITY: u32 = 30;
 
-/// Worker threads that one support ranking request uses on this host: the hardware parallelism,
-/// at most [`MAX_SUPPORT_WORKERS`].
+/// Worker threads that one gem ranking request uses on this host: the hardware parallelism,
+/// at most [`MAX_GEM_WORKERS`].
 #[must_use]
-pub fn support_ranking_workers() -> usize {
-    available_workers(MAX_SUPPORT_WORKERS)
-}
-
-/// Stat that the support gem ranking compares.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum SupportRankStat {
-    /// Combined damage per second of the group skill (`CombinedDPS`, else `TotalDPS`).
-    CombinedDps,
-    /// Hit damage per second of the group skill (`TotalDPS`).
-    HitDps,
-    /// Damage per second of all skills in the full DPS (`FullDPS`).
-    FullDps,
-    /// Total effective hit pool (`TotalEHP`).
-    Ehp,
-    /// Maximum hit taken (`SecondMinimalMaximumHitTaken`, else `PhysicalMaximumHitTaken`).
-    MaxHit,
-}
-
-impl SupportRankStat {
-    /// Every stat, in [`SupportRankStat::index`] order.
-    pub const ALL: [Self; 5] = [
-        Self::CombinedDps,
-        Self::HitDps,
-        Self::FullDps,
-        Self::Ehp,
-        Self::MaxHit,
-    ];
-
-    /// Calculation output keys of the stat. The first key that the output has gives the value.
-    #[must_use]
-    pub const fn output_keys(self) -> &'static [&'static str] {
-        match self {
-            Self::CombinedDps => &["CombinedDPS", "TotalDPS"],
-            Self::HitDps => &["TotalDPS"],
-            Self::FullDps => &["FullDPS"],
-            Self::Ehp => &["TotalEHP"],
-            Self::MaxHit => &["SecondMinimalMaximumHitTaken", "PhysicalMaximumHitTaken"],
-        }
-    }
-
-    /// Position of the stat in [`SupportRankStat::ALL`].
-    pub(super) const fn index(self) -> usize {
-        match self {
-            Self::CombinedDps => 0,
-            Self::HitDps => 1,
-            Self::FullDps => 2,
-            Self::Ehp => 3,
-            Self::MaxHit => 4,
-        }
-    }
-
-    /// Key and finite value of the stat in `output`, or `None` when it is missing or not finite.
-    pub(super) fn resolve(self, output: &UnifiedCalcOutput) -> Option<(&'static str, f64)> {
-        self.output_keys()
-            .iter()
-            .find_map(|&key| output.stat(key).map(|value| (key, value)))
-            .filter(|(_, value)| value.is_finite())
-            .map(|(key, value)| (key, normalize_zero(value)))
-    }
-}
-
-/// Resolved output key and finite baseline value of each stat, in [`SupportRankStat::index`]
-/// order.
-pub(super) type ResolvedBaselines = [Option<(&'static str, f64)>; 5];
-
-/// Normalizes `-0.0` to `+0.0` so JSON output and `f64::total_cmp` treat zero consistently.
-fn normalize_zero(value: f64) -> f64 {
-    if value == 0.0 { 0.0 } else { value }
-}
-
-/// Reads each stat from `output` using the exact key resolved on the baseline.
-pub(super) fn read_resolved(
-    output: &UnifiedCalcOutput,
-    baselines: &ResolvedBaselines,
-) -> [Option<f64>; 5] {
-    baselines.map(|resolved| {
-        let (key, _) = resolved?;
-        output.stat(key).filter(|value| value.is_finite())
-    })
+pub fn gem_ranking_workers() -> usize {
+    available_workers(MAX_GEM_WORKERS)
 }
 
 /// Computes `(delta, relative_delta)` from `before` and `after`, normalizing `-0.0` to `+0.0`
@@ -126,15 +53,17 @@ pub(super) fn stat_deltas(before: f64, after: f64) -> Option<(f64, f64)> {
     Some((delta, relative_delta))
 }
 
-/// Stat change of adding one support gem to the group.
+/// Stat change of adding one gem to the group.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct SupportRankEntry {
+pub struct GemRankEntry {
     /// Upstream gem id.
     pub gem_id: String,
-    /// Id of the support skill that the gem grants.
+    /// Id of the skill that the gem grants.
     pub skill_id: String,
     /// Display name of the gem.
     pub name: String,
+    /// Whether the gem is a support gem.
+    pub is_support: bool,
     /// Gem color: `str`, `dex`, `int`, or `none`.
     pub color: String,
     /// Gem level of the evaluation.
@@ -149,22 +78,22 @@ pub struct SupportRankEntry {
     pub relative_delta: f64,
 }
 
-/// Ranking of the compatible support gems of one skill group for one stat.
+/// Ranking of the gems of one skill group for one stat.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct SupportRankingResult {
+pub struct GemRankingResult {
     /// Index of the skill group in the active skill set.
     pub group_index: usize,
     /// Compared stat.
-    pub stat: SupportRankStat,
+    pub stat: GemRankStat,
     /// Stat value without a new gem, or `0` when the build has no finite value.
     pub baseline_value: f64,
-    /// Entries by descending delta, then name, then skill id. Supports without a finite delta
+    /// Entries by descending delta, then name, then skill id. Gems without a finite delta
     /// are absent.
-    pub entries: Vec<SupportRankEntry>,
+    pub entries: Vec<GemRankEntry>,
 }
 
-impl SupportRankingResult {
-    fn empty(group_index: usize, stat: SupportRankStat) -> Self {
+impl GemRankingResult {
+    fn empty(group_index: usize, stat: GemRankStat) -> Self {
         Self {
             group_index,
             stat,
@@ -174,13 +103,13 @@ impl SupportRankingResult {
     }
 }
 
-/// Result of each stat, in [`SupportRankStat::index`] order. `None` when the stat was not
+/// Result of each stat, in [`GemRankStat::index`] order. `None` when the stat was not
 /// calculated.
-pub(super) type SupportRankSlots = [Option<SupportRankingResult>; 5];
+pub(super) type GemRankSlots = [Option<GemRankingResult>; RANK_STAT_COUNT];
 
-/// Build state, skill group, and gem settings that a support ranking belongs to.
+/// Build state, skill group, and gem settings that a gem ranking belongs to.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(in crate::state) struct SupportRankingCacheKey {
+pub(in crate::state) struct GemRankingCacheKey {
     pub(super) build_generation: u64,
     pub(super) revision: u64,
     pub(super) group_index: usize,
@@ -189,27 +118,27 @@ pub(in crate::state) struct SupportRankingCacheKey {
     pub(super) quality: u32,
 }
 
-/// Support ranking of one request. It holds all five stats when the requested stat has a finite
+/// Gem ranking of one request. It holds every stat when the requested stat has a finite
 /// baseline, and only the requested stat otherwise.
 #[derive(Debug, Clone)]
-pub struct SupportRankingBatch {
-    pub(super) key: SupportRankingCacheKey,
-    pub(super) results: SupportRankSlots,
+pub struct GemRankingBatch {
+    pub(super) key: GemRankingCacheKey,
+    pub(super) results: GemRankSlots,
 }
 
-impl SupportRankingBatch {
+impl GemRankingBatch {
     /// Returns the result of `stat`, if the batch calculated it.
     #[must_use]
-    pub fn result(&self, stat: SupportRankStat) -> Option<&SupportRankingResult> {
+    pub fn result(&self, stat: GemRankStat) -> Option<&GemRankingResult> {
         self.results[stat.index()].as_ref()
     }
 
     /// Takes the result of `stat`. A stat that the batch did not calculate has no entries.
     #[must_use]
-    pub fn into_result(mut self, stat: SupportRankStat) -> SupportRankingResult {
+    pub fn into_result(mut self, stat: GemRankStat) -> GemRankingResult {
         self.results[stat.index()]
             .take()
-            .unwrap_or_else(|| SupportRankingResult::empty(self.key.group_index, stat))
+            .unwrap_or_else(|| GemRankingResult::empty(self.key.group_index, stat))
     }
 }
 
@@ -221,13 +150,13 @@ impl SupportRankingBatch {
 /// `FullDPS` delta is the change that adding the gem makes to the full DPS of the build: zero
 /// when the group is not in the full DPS.
 #[derive(Debug, Clone)]
-pub struct SupportRankingSnapshot {
+pub struct GemRankingSnapshot {
     doc: BuildDocument,
     bundle: Arc<GameBundle>,
-    key: SupportRankingCacheKey,
+    key: GemRankingCacheKey,
 }
 
-/// One support gem to evaluate.
+/// One gem to evaluate.
 struct Candidate<'a> {
     gem: &'a GemDef,
     spec: GemSpec,
@@ -236,8 +165,8 @@ struct Candidate<'a> {
 /// Stats of the build after one candidate gem is added.
 struct CandidateRow<'c, 'a> {
     candidate: &'c Candidate<'a>,
-    /// Finite value of each stat, in [`SupportRankStat::index`] order.
-    after: [Option<f64>; 5],
+    /// Finite value of each stat, in [`GemRankStat::index`] order.
+    after: [Option<f64>; RANK_STAT_COUNT],
 }
 
 fn validate_overrides(level: Option<u32>, quality: Option<u32>) -> Result<(), AppError> {
@@ -256,12 +185,12 @@ fn validate_overrides(level: Option<u32>, quality: Option<u32>) -> Result<(), Ap
 
 impl AppState {
     /// Key of the current build state for a ranking of `group_index`.
-    pub(super) fn support_ranking_key(
+    pub(super) fn gem_ranking_key(
         &self,
         group_index: usize,
         level_override: Option<u32>,
         quality_override: Option<u32>,
-    ) -> Result<SupportRankingCacheKey, AppError> {
+    ) -> Result<GemRankingCacheKey, AppError> {
         validate_overrides(level_override, quality_override)?;
         let doc = self.active_build_ref()?;
         if self.bundle(doc.game).is_none() {
@@ -271,7 +200,7 @@ impl AppState {
         if group_index >= groups {
             return Err(not_found(format_args!("skill group {group_index}")));
         }
-        Ok(SupportRankingCacheKey {
+        Ok(GemRankingCacheKey {
             build_generation: self.build_generation,
             revision: self.revision,
             group_index,
@@ -280,7 +209,7 @@ impl AppState {
         })
     }
 
-    /// Copies the active build and its game data for [`SupportRankingSnapshot::compute`].
+    /// Copies the active build and its game data for [`GemRankingSnapshot::compute`].
     ///
     /// `level_override` sets the level of every candidate gem (`1..=40`). Without it, each gem
     /// has its natural maximum level. `quality_override` sets the quality (`0..=30`, default 0).
@@ -289,13 +218,13 @@ impl AppState {
     ///
     /// Returns an error if no build is imported, its game data is not loaded, the skill group
     /// does not exist, or an override is out of range.
-    pub fn support_ranking_snapshot(
+    pub fn gem_ranking_snapshot(
         &self,
         group_index: usize,
         level_override: Option<u32>,
         quality_override: Option<u32>,
-    ) -> Result<SupportRankingSnapshot, AppError> {
-        let key = self.support_ranking_key(group_index, level_override, quality_override)?;
+    ) -> Result<GemRankingSnapshot, AppError> {
+        let key = self.gem_ranking_key(group_index, level_override, quality_override)?;
         let mut doc = self.active_build_ref()?.clone();
         let bundle = self
             .bundle_shared(doc.game)
@@ -304,7 +233,7 @@ impl AppState {
             .map_err(|_| not_found(format_args!("skill group {group_index}")))?;
         skill_group_mut(&mut doc, group_index)?.enabled = true;
         doc.meta.main_socket_group = main_socket_group;
-        Ok(SupportRankingSnapshot { doc, bundle, key })
+        Ok(GemRankingSnapshot { doc, bundle, key })
     }
 }
 
@@ -316,18 +245,33 @@ fn compatible_ids(doc: &BuildDocument, group: usize, data: &GameDataBundle) -> V
     }
 }
 
-impl SupportRankingSnapshot {
-    /// Compatible support gems, one for each support skill, sorted by skill id.
+/// Whether the skill changes more than itself, as an aura does.
+fn has_global_effect(game: Game, skill: &SkillDef) -> bool {
+    match game {
+        Game::Poe1 => pob_poe1::calc::has_global_effect(skill),
+        Game::Poe2 => pob_poe2::calc::has_global_effect(skill),
+    }
+}
+
+impl GemRankingSnapshot {
+    /// The compatible support gems, one for each support skill, and the active gems with a global
+    /// effect.
     fn candidates(&self) -> Vec<Candidate<'_>> {
         let data = &self.bundle.data;
-        compatible_ids(&self.doc, self.key.group_index, data)
+        let supports = compatible_ids(&self.doc, self.key.group_index, data);
+        let gem_of = |id: &String| {
+            let mut gems = data.gems.iter();
+            gems.find(|gem| gem.is_support && gem.granted_effect_id == *id)
+        };
+        let actives = data.gems.iter().filter(|gem| {
+            let skill = data.skill_by_id(&gem.granted_effect_id);
+            !gem.is_support && skill.is_some_and(|skill| has_global_effect(self.doc.game, skill))
+        });
+        supports
             .iter()
-            .filter_map(|id| {
-                data.gems
-                    .iter()
-                    .find(|gem| gem.is_support && gem.granted_effect_id == *id)
-                    .filter(|gem| gem.listing == GemListing::Listed)
-            })
+            .filter_map(gem_of)
+            .chain(actives)
+            .filter(|gem| gem.listing == GemListing::Listed)
             .map(|gem| Candidate {
                 gem,
                 spec: self.candidate_spec(gem),
@@ -355,48 +299,48 @@ impl SupportRankingSnapshot {
         }
     }
 
-    /// Number of support gems that a request evaluates.
+    /// Number of gems that a request evaluates.
     #[must_use]
     pub fn candidate_count(&self) -> usize {
         self.candidates().len()
     }
 
-    /// Ranks the compatible support gems of the group by their change of `stat`.
+    /// Ranks the gems for the group by their change of `stat`.
     ///
-    /// The baseline is calculated once. Supports whose stat is missing or not finite have no
+    /// The baseline is calculated once. Gems whose stat is missing or not finite have no
     /// entry. The state and history stay unchanged.
     ///
     /// # Errors
     ///
     /// Returns an error if the baseline calculation fails.
-    pub fn compute(&self, stat: SupportRankStat) -> Result<SupportRankingResult, AppError> {
+    pub fn compute(&self, stat: GemRankStat) -> Result<GemRankingResult, AppError> {
         Ok(self.compute_batch(stat)?.into_result(stat))
     }
 
-    /// Like [`SupportRankingSnapshot::compute`], but when the baseline of `stat` is finite it
-    /// also returns the other four stats from the same candidate evaluations.
+    /// Like [`GemRankingSnapshot::compute`], but when the baseline of `stat` is finite it
+    /// also returns the other stats from the same candidate evaluations.
     ///
     /// # Errors
     ///
     /// Returns an error if the baseline calculation fails.
-    pub fn compute_batch(&self, stat: SupportRankStat) -> Result<SupportRankingBatch, AppError> {
-        self.compute_batch_on(stat, support_ranking_workers())
+    pub fn compute_batch(&self, stat: GemRankStat) -> Result<GemRankingBatch, AppError> {
+        self.compute_batch_on(stat, gem_ranking_workers())
     }
 
-    /// [`SupportRankingSnapshot::compute_batch`] on at most `workers` threads.
+    /// [`GemRankingSnapshot::compute_batch`] on at most `workers` threads.
     pub(super) fn compute_batch_on(
         &self,
-        stat: SupportRankStat,
+        stat: GemRankStat,
         workers: usize,
-    ) -> Result<SupportRankingBatch, AppError> {
+    ) -> Result<GemRankingBatch, AppError> {
         let key = self.key.clone();
         let baseline = evaluate_build(&self.doc, &self.bundle)?;
-        let baselines = SupportRankStat::ALL.map(|each| each.resolve(&baseline));
-        let mut results = SupportRankSlots::default();
+        let baselines = GemRankStat::ALL.map(|each| each.resolve(&baseline));
+        let mut results = GemRankSlots::default();
         if baselines[stat.index()].is_none() {
             // The other stats are not evaluated, so they stay uncalculated.
-            results[stat.index()] = Some(SupportRankingResult::empty(key.group_index, stat));
-            return Ok(SupportRankingBatch { key, results });
+            results[stat.index()] = Some(GemRankingResult::empty(key.group_index, stat));
+            return Ok(GemRankingBatch { key, results });
         }
         let candidates = self.candidates();
         let rows = evaluate_parallel(
@@ -405,13 +349,13 @@ impl SupportRankingSnapshot {
             || self.doc.clone(),
             |doc, candidate| self.evaluate_candidate(doc, candidate, &baselines),
         );
-        for (each, resolved) in SupportRankStat::ALL.into_iter().zip(baselines) {
+        for (each, resolved) in GemRankStat::ALL.into_iter().zip(baselines) {
             results[each.index()] = Some(resolved.map_or_else(
-                || SupportRankingResult::empty(key.group_index, each),
+                || GemRankingResult::empty(key.group_index, each),
                 |(_, before)| self.ranking(each, before, &rows),
             ));
         }
-        Ok(SupportRankingBatch { key, results })
+        Ok(GemRankingBatch { key, results })
     }
 
     /// Adds the candidate gem to the group of `doc`, evaluates the build, and removes the gem.
@@ -439,11 +383,11 @@ impl SupportRankingSnapshot {
     /// Entries of `stat` with a finite delta from `before`, ranked.
     fn ranking(
         &self,
-        stat: SupportRankStat,
+        stat: GemRankStat,
         before: f64,
         rows: &[CandidateRow<'_, '_>],
-    ) -> SupportRankingResult {
-        let mut entries: Vec<SupportRankEntry> = rows
+    ) -> GemRankingResult {
+        let mut entries: Vec<GemRankEntry> = rows
             .iter()
             .filter_map(|row| {
                 let (delta, relative_delta) = stat_deltas(before, row.after[stat.index()]?)?;
@@ -456,7 +400,7 @@ impl SupportRankingSnapshot {
                 .then_with(|| a.name.cmp(&b.name))
                 .then_with(|| a.skill_id.cmp(&b.skill_id))
         });
-        SupportRankingResult {
+        GemRankingResult {
             group_index: self.key.group_index,
             stat,
             baseline_value: before,
@@ -465,12 +409,13 @@ impl SupportRankingSnapshot {
     }
 }
 
-fn entry(candidate: &Candidate<'_>, delta: f64, relative_delta: f64) -> SupportRankEntry {
+fn entry(candidate: &Candidate<'_>, delta: f64, relative_delta: f64) -> GemRankEntry {
     let gem = candidate.gem;
-    SupportRankEntry {
+    GemRankEntry {
         gem_id: gem.id.clone(),
         skill_id: gem.granted_effect_id.clone(),
         name: gem.name.clone(),
+        is_support: gem.is_support,
         color: gem_color(gem).to_owned(),
         level: candidate.spec.level.unwrap_or(1),
         quality: candidate.spec.quality.unwrap_or(0),

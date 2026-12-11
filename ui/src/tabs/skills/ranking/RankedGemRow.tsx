@@ -3,26 +3,21 @@
 
 import { deltaDirection, formatRelativeDelta, formatSignedDelta } from "./format-rank";
 import { GemIcon } from "../../../assets/ui-art/GemIcon";
+import type { GemRankEntry } from "../../../backend/types";
 import type { JSX } from "react";
-import type { SupportRankEntry } from "../../../backend/types";
 
-interface RankedSupportRowProps {
-  readonly entry: SupportRankEntry;
+interface RankedGemRowProps {
+  readonly entry: GemRankEntry;
   /** Whether the relative badge shows. A baseline that is not positive has no relative change. */
   readonly showRelative: boolean;
   /** Whether an add is in progress. The row is disabled so a double click adds only once. */
   readonly adding: boolean;
   /** Adds the support to the group at the level and quality of its evaluation. */
-  readonly onAdd: (entry: SupportRankEntry) => void;
+  readonly onAdd: (entry: GemRankEntry) => void;
 }
 
-/** One ranked support with its relative and absolute delta badges. A click adds it. */
-function RankedSupportRow({
-  entry,
-  showRelative,
-  adding,
-  onAdd,
-}: RankedSupportRowProps): JSX.Element {
+/** One ranked gem with its relative and absolute delta badges. A click adds it. */
+function RankedGemRow({ entry, showRelative, adding, onAdd }: RankedGemRowProps): JSX.Element {
   const relativeText = formatRelativeDelta(entry.relative_delta);
   const deltaText = formatSignedDelta(entry.delta);
   return (
@@ -55,4 +50,4 @@ function RankedSupportRow({
   );
 }
 
-export { RankedSupportRow };
+export { RankedGemRow };

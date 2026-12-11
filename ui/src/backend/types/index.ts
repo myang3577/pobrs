@@ -6,12 +6,12 @@ import type {
   GemColor,
   GemCorruption,
   GemOption,
+  GemRankingResult,
   GroupSource,
   GroupWeaponSets,
-  RankSupportGemsInput,
+  RankGemsInput,
   SkillChoices,
   SkillCommands,
-  SupportRankingResult,
   UpdateGemInput,
   UpdateSkillGroupInput,
   VaalSkill,
@@ -424,7 +424,7 @@ interface IpcClient extends TimelessCommands, SkillCommands, TreeChoiceCommands,
   /** Compares two passive tree specs of the active build by 1-based position. */
   compareTreeSpecs: (baseSpecIndex: number, targetSpecIndex: number) => Promise<TreeSpecDiff>;
   /** The stat change of adding each compatible support gem to a skill group. */
-  rankSupportGems: (input: RankSupportGemsInput) => Promise<SupportRankingResult>;
+  rankGems: (input: RankGemsInput) => Promise<GemRankingResult>;
   /** Replaces the active build with a clean level 1 build of the game. */
   newBuild: (game: Game) => Promise<BuildView>;
   setMainSocketGroup: (mainSocketGroup: number) => Promise<BuildView>;
@@ -575,10 +575,10 @@ export type {
   AddGemInput,
   GemColor,
   GemOption,
-  RankSupportGemsInput,
-  SupportRankEntry,
-  SupportRankStat,
-  SupportRankingResult,
+  RankGemsInput,
+  GemRankEntry,
+  GemRankStat,
+  GemRankingResult,
   UpdateGemInput,
   UpdateSkillGroupInput,
 } from "./gems";

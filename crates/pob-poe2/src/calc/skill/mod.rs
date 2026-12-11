@@ -32,6 +32,7 @@ pub(super) use choices::skill_choices;
 use default_attack::DEFAULT_ATTACK;
 pub(super) use default_attack::{default_attack, granted_skill_level, weapon_default_attacks};
 pub(super) use forms::apply_form;
+pub use granted_effects::has_global_effect;
 pub(super) use granted_effects::{gem_effects, supported_skill};
 pub(super) use item_triggers::with_item_triggered_skills;
 pub use legacy_groups::apply_adopted_group_target;

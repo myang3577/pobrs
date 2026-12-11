@@ -49,6 +49,8 @@ function unleash(isSupport: boolean): GemOption {
     prefix = "Support";
   }
   return {
+    can_imbue: false,
+    can_socket: true,
     color: "int",
     default_level: 20,
     gem_id: `Gem${prefix}Unleash`,

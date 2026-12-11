@@ -11,10 +11,10 @@ import type {
   ExportedBuild,
   Game,
   GameAssetManifest,
+  GemRankingResult,
   IpcClient,
   PickRequest,
-  RankSupportGemsInput,
-  SupportRankingResult,
+  RankGemsInput,
 } from "../types";
 import {
   attachSetSnapshots,
@@ -24,7 +24,7 @@ import {
   parseSetSnapshots,
 } from "./sets";
 import { mockBaseItems, mockUniques } from "./base-items";
-import { mockGems, mockSupportRanking } from "./gems";
+import { mockGemRanking, mockGems } from "./gems";
 import { GAME_LABELS } from "../../shared/game-labels";
 import type { MockHistory } from "../mock-saved";
 import type { SetSnapshots } from "./sets";
@@ -191,7 +191,7 @@ type NativeMockCommands = Pick<
   | "listRunes"
   | "listUniques"
   | "pickPath"
-  | "rankSupportGems"
+  | "rankGems"
 >;
 
 interface NativeMockContext {
@@ -237,15 +237,12 @@ function evaluateSaved(context: NativeMockContext, name: string): BuildView {
   };
 }
 
-function rankSupports(
-  context: NativeMockContext,
-  input: RankSupportGemsInput,
-): SupportRankingResult {
+function rankGems(context: NativeMockContext, input: RankGemsInput): GemRankingResult {
   const build = context.requireBuild();
   if (!context.loaded.has(build.game)) {
     throw new Error(`no game data loaded for ${build.game}`);
   }
-  return mockSupportRanking(build, input);
+  return mockGemRanking(build, input);
 }
 
 const NO_ASSET_MANIFEST: GameAssetManifest | undefined = undefined;
@@ -276,7 +273,7 @@ function createNativeMockCommands(context: NativeMockContext): NativeMockCommand
     listRunes: async (game: Game) => (context.loaded.has(game) ? mockRunes(game) : []),
     listUniques: async (game: Game) => (context.loaded.has(game) ? mockUniques(game) : []),
     pickPath: async (request: PickRequest) => mockPickPath(request),
-    rankSupportGems: async (input: RankSupportGemsInput) => rankSupports(context, input),
+    rankGems: async (input: RankGemsInput) => rankGems(context, input),
   };
 }
 

@@ -8,25 +8,20 @@ import type { JSX } from "react";
 import { RankSettings } from "./RankSettings";
 import type { RankSettingsProps } from "./RankSettings";
 
-/** The Rank supports toggle and, while it is on, the ranking settings. */
-function SupportRankControls({
-  game,
-  groupTitle,
-  options,
-  onChange,
-}: RankSettingsProps): JSX.Element {
+/** The Rank gems toggle and, while it is on, the ranking settings. */
+function GemRankControls({ game, groupTitle, options, onChange }: RankSettingsProps): JSX.Element {
   return (
-    <div className="form-row support-rank-controls">
+    <div className="form-row gem-rank-controls">
       <label className="check">
         <input
           type="checkbox"
-          aria-label={`Rank supports for ${groupTitle}`}
+          aria-label={`Rank gems for ${groupTitle}`}
           checked={options.enabled}
           onChange={(event) => {
             onChange({ ...options, enabled: event.target.checked });
           }}
         />
-        Rank supports
+        Rank gems
       </label>
       {options.enabled && (
         <RankSettings game={game} groupTitle={groupTitle} options={options} onChange={onChange} />
@@ -35,4 +30,4 @@ function SupportRankControls({
   );
 }
 
-export { SupportRankControls };
+export { GemRankControls };

@@ -8,18 +8,19 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { parseGemTooltip, parseSupportRankingResult } from ".";
+import { parseGemRankingResult, parseGemTooltip } from ".";
 import type { BuildView } from "../../types";
 import { POE1_XML } from "../../../testing/test-support";
 import { createIpcClient } from "../../ipc";
 import { createMockClient } from "../../mock-backend";
 import { parseBuildView } from "../build-view";
 
-const COMMAND = "rank_support_gems";
+const COMMAND = "rank_gems";
 const ENTRY = {
   color: "int",
   delta: 142_300,
   gem_id: "Metadata/Items/Gems/SupportGemControlledDestruction",
+  is_support: true,
   level: 20,
   name: "Controlled Destruction Support",
   quality: 0,
@@ -37,7 +38,7 @@ afterEach(() => {
   Reflect.deleteProperty(globalThis, "__TAURI_INTERNALS__");
 });
 
-describe("support ranking IPC", () => {
+describe("gem ranking IPC", () => {
   it("sends camelCase arguments with null overrides and reads the ranking", async () => {
     const invoke = vi.fn<(cmd: string, args?: Record<string, unknown>) => Promise<unknown>>();
     invoke.mockResolvedValue(RANKING);
@@ -45,7 +46,7 @@ describe("support ranking IPC", () => {
 
     const client = createIpcClient();
     const input = { groupIndex: 1, level: null, quality: 20, stat: "combined_dps" } as const;
-    await expect(client.rankSupportGems(input)).resolves.toStrictEqual(RANKING);
+    await expect(client.rankGems(input)).resolves.toStrictEqual(RANKING);
     expect(invoke).toHaveBeenCalledExactlyOnceWith(COMMAND, {
       groupIndex: 1,
       level: null,
@@ -55,7 +56,7 @@ describe("support ranking IPC", () => {
   });
 
   it.each([
-    [{ ...RANKING, stat: "life" }, "expected 'stat' to be a support rank stat"],
+    [{ ...RANKING, stat: "life" }, "expected 'stat' to be a gem rank stat"],
     [{ ...RANKING, baseline_value: Number.NaN }, "expected 'baseline_value' to be a finite number"],
     [{ ...RANKING, group_index: -1 }, "expected 'group_index' to be a non-negative integer"],
     [withEntry({ delta: Infinity }), "expected 'delta' to be a finite number"],
@@ -64,7 +65,7 @@ describe("support ranking IPC", () => {
     [withEntry({ quality: -1 }), "expected 'quality' to be a non-negative integer"],
     [withEntry({ color: "red" }), "expected 'color' to be str, dex, int, or none"],
   ])("rejects an invalid response %#", (payload, message) => {
-    expect(() => parseSupportRankingResult(payload, COMMAND)).toThrow(message);
+    expect(() => parseGemRankingResult(payload, COMMAND)).toThrow(message);
   });
 });
 

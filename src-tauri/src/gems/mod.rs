@@ -1,12 +1,11 @@
-//! Tauri commands for the skill gem browser: the gem list, gem tooltips, and the support gem
+//! Tauri commands for the skill gem browser: the gem list, gem tooltips, and the gem
 //! ranking.
 
 #[cfg(test)]
 pub(crate) mod tests;
 
 use pob_app::{
-    GemOption, GemPick, GemTooltip, MonsterLibrary, MonsterOption, SupportRankStat,
-    SupportRankingResult,
+    GemOption, GemPick, GemRankStat, GemRankingResult, GemTooltip, MonsterLibrary, MonsterOption,
 };
 use pob_core::Game;
 use tauri::State;
@@ -41,31 +40,31 @@ impl DesktopState {
             .map_err(|err| err.to_string())
     }
 
-    /// Returns the cached support gem ranking, or computes and caches it. The state lock is held
+    /// Returns the cached gem ranking, or computes and caches it. The state lock is held
     /// only to read the cache, copy the build, and store the result.
-    pub(crate) fn rank_support_gems(
+    pub(crate) fn rank_gems(
         &self,
         group_index: usize,
-        stat: SupportRankStat,
+        stat: GemRankStat,
         level: Option<u32>,
         quality: Option<u32>,
-    ) -> Result<SupportRankingResult, String> {
+    ) -> Result<GemRankingResult, String> {
         let snapshot = {
             let mut state = self.lock()?;
             if let Some(hit) = state
-                .cached_support_ranking(group_index, stat, level, quality)
+                .cached_gem_ranking(group_index, stat, level, quality)
                 .map_err(|err| err.to_string())?
             {
                 return Ok(hit);
             }
             state
-                .support_ranking_snapshot(group_index, level, quality)
+                .gem_ranking_snapshot(group_index, level, quality)
                 .map_err(|err| err.to_string())?
         };
         let batch = snapshot
             .compute_batch(stat)
             .map_err(|err| err.to_string())?;
-        self.lock()?.store_support_ranking(&batch);
+        self.lock()?.store_gem_ranking(&batch);
         Ok(batch.into_result(stat))
     }
 }
@@ -109,15 +108,15 @@ pub(crate) async fn get_gem_tooltip(
 }
 
 #[tauri::command]
-pub(crate) async fn rank_support_gems(
+pub(crate) async fn rank_gems(
     group_index: usize,
-    stat: SupportRankStat,
+    stat: GemRankStat,
     level: Option<u32>,
     quality: Option<u32>,
     state: State<'_, DesktopState>,
-) -> Result<SupportRankingResult, String> {
+) -> Result<GemRankingResult, String> {
     run_blocking(state, move |desktop| {
-        desktop.rank_support_gems(group_index, stat, level, quality)
+        desktop.rank_gems(group_index, stat, level, quality)
     })
     .await
 }

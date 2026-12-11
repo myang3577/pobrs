@@ -74,6 +74,8 @@ function makeGroup(overrides: Partial<SkillGroupView> = {}): SkillGroupView {
 
 const SAMPLE_CATALOG: readonly GemOption[] = [
   {
+    can_imbue: false,
+    can_socket: true,
     color: "int",
     default_level: 20,
     gem_id: "Gems/Fireball",
@@ -83,6 +85,8 @@ const SAMPLE_CATALOG: readonly GemOption[] = [
     tags: ["spell"],
   },
   {
+    can_imbue: false,
+    can_socket: true,
     color: "int",
     default_level: 20,
     gem_id: "Gems/Arc",
@@ -92,6 +96,8 @@ const SAMPLE_CATALOG: readonly GemOption[] = [
     tags: ["spell"],
   },
   {
+    can_imbue: false,
+    can_socket: true,
     color: "int",
     default_level: 5,
     gem_id: "Gems/AddedFireSupport",
