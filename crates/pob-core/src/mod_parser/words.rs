@@ -1,0 +1,50 @@
+//! Words that both games use in modifier lines.
+
+/// Stat name suffixes that follow a value (`suffixTypes` upstream).
+pub static SUFFIXES: &[(&str, &str)] = &[
+    ("as extra lightning damage", "GainAsLightning"),
+    ("added as lightning damage", "GainAsLightning"),
+    ("gained as extra lightning damage", "GainAsLightning"),
+    ("as extra cold damage", "GainAsCold"),
+    ("added as cold damage", "GainAsCold"),
+    ("gained as extra cold damage", "GainAsCold"),
+    ("as extra fire damage", "GainAsFire"),
+    ("added as fire damage", "GainAsFire"),
+    ("gained as extra fire damage", "GainAsFire"),
+    ("as extra chaos damage", "GainAsChaos"),
+    ("added as chaos damage", "GainAsChaos"),
+    ("gained as extra chaos damage", "GainAsChaos"),
+    ("converted to lightning", "ConvertToLightning"),
+    ("converted to lightning damage", "ConvertToLightning"),
+    ("converted to cold damage", "ConvertToCold"),
+    ("converted to fire damage", "ConvertToFire"),
+    ("converted to fire", "ConvertToFire"),
+    ("converted to chaos damage", "ConvertToChaos"),
+    ("added as energy shield", "GainAsEnergyShield"),
+    ("as extra maximum energy shield", "GainAsEnergyShield"),
+    ("converted to energy shield", "ConvertToEnergyShield"),
+    ("as extra armour", "GainAsArmour"),
+    ("as physical damage", "AsPhysical"),
+    ("as lightning damage", "AsLightning"),
+    ("as cold damage", "AsCold"),
+    ("as fire damage", "AsFire"),
+    ("as fire", "AsFire"),
+    ("as chaos damage", "AsChaos"),
+    ("leeched as life and mana", "Leech"),
+    ("leeched as life", "LifeLeech"),
+    ("is leeched as life", "LifeLeech"),
+    ("leeched as mana", "ManaLeech"),
+    ("is leeched as mana", "ManaLeech"),
+    ("leeched as energy shield", "EnergyShieldLeech"),
+    ("is leeched as energy shield", "EnergyShieldLeech"),
+];
+
+/// Penetration targets (`penTypes` upstream).
+pub static PENETRATION: &[(&str, &str)] = &[
+    ("lightning resistance", "LightningPenetration"),
+    ("cold resistance", "ColdPenetration"),
+    ("fire resistance", "FirePenetration"),
+    ("elemental resistance", "ElementalPenetration"),
+    ("elemental resistances", "ElementalPenetration"),
+    ("chaos resistance", "ChaosPenetration"),
+];

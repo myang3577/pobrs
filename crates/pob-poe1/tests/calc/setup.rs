@@ -206,10 +206,18 @@ fn a_hitting_main_skill_implies_hit_recently_but_not_killed_recently() -> TestRe
     Ok(())
 }
 
-const AVATAR: Node = Node(2, "Avatar of Fire", "keystone", &[]);
+const AVATAR: Node = Node(
+    2,
+    "Avatar of Fire",
+    "keystone",
+    &[
+        "50% of Physical, Cold and Lightning Damage Converted to Fire Damage",
+        "Deal no Non-Fire Damage",
+    ],
+);
 
 #[test]
-fn a_keystone_granted_by_config_and_the_tree_applies_once() -> TestResult {
+fn a_keystone_from_several_sources_applies_once() -> TestResult {
     let gear = [Gear {
         slot: "Weapon 1",
         text: item("Rusted Sword", &["Quality: 0", "Physical Damage: 15"]),
@@ -231,7 +239,29 @@ fn a_keystone_granted_by_config_and_the_tree_applies_once() -> TestResult {
     let config_only = fire_average(&[], &[granted, resist])?;
     assert!(tree_only > 0.0);
     assert_eq!(config_only, tree_only);
+    let line = r#"<Input name="customMods" string="Avatar of Fire"/>"#;
+    assert_eq!(fire_average(&[], &[line, resist])?, tree_only);
     // A second 50% conversion would turn all physical damage into fire.
     assert_eq!(fire_average(&[2], &[granted, resist])?, tree_only);
+    assert_eq!(fire_average(&[2], &[line, granted, resist])?, tree_only);
+    Ok(())
+}
+
+#[test]
+fn lines_for_a_boss_in_your_presence_need_the_boss() -> TestResult {
+    let presence = r#"<Input name="customMods" string="While a Pinnacle Atlas Boss is in your Presence, +20% to Fire Resistance"/>"#;
+    let with = |config: &[&str]| {
+        let spec = Spec {
+            config,
+            ..Spec::default()
+        };
+        run(&spec, &[START_NODE])
+    };
+    for (boss, bonus) in [("None", 0.0), ("Boss", 0.0), ("Pinnacle", 20.0)] {
+        let boss = format!(r#"<Input name="enemyIsBoss" string="{boss}"/>"#);
+        let plain = with(&[&boss])?.stat("FireResist");
+        let resist = with(&[&boss, presence])?.stat("FireResist");
+        assert_eq!(resist, plain + bonus, "{boss}");
+    }
     Ok(())
 }

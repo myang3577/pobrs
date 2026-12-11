@@ -98,9 +98,7 @@ fn apply_nearby_multiplier(db: &mut ModDB<'_>, enemy_db: &mut ModDB<'_>, name: &
         db.state
             .set_condition("AtMostOneNearbyRareOrUniqueEnemy", value <= 1.0);
         if value >= 1.0 {
-            enemy_db
-                .state
-                .set_condition("NearbyRareOrUniqueEnemy", true);
+            super::set_enemy_condition(db, enemy_db, "NearbyRareOrUniqueEnemy");
         }
     }
 }

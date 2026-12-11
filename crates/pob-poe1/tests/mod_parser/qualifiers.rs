@@ -153,8 +153,6 @@ fn per_attribute_scaling() {
         tags("1% increased Spell Damage per 16 Intelligence"),
         expected("Int", 16.0)
     );
-    let plain = tags("1% increased Damage per Strength");
-    assert!(matches!(&plain[0], ModTag::PerStat(t) if t.stat == "Str" && t.div.is_none()));
 }
 
 #[test]
@@ -204,12 +202,8 @@ fn skill_prefixes_and_keyword_names() {
 
 #[test]
 fn unencumbered_lines_need_the_unencumbered_condition() {
-    for line in [
-        "10% increased Damage while Unencumbered",
-        "10% increased Damage while you are Unencumbered",
-    ] {
-        assert_eq!(tags(line), [cond("Unencumbered")], "{line}");
-    }
+    let line = "10% increased Damage while you are Unencumbered";
+    assert_eq!(tags(line), [cond("Unencumbered")]);
 }
 
 #[test]

@@ -22,7 +22,7 @@ fn gem_property(
     };
     let has_tag = |word: &str| tags.iter().any(|tag| tag.eq_ignore_ascii_case(word));
     let word_matches = |word: &str| match word {
-        "skill" => !skill.is_support,
+        "skill" | "grants_active_skill" => !skill.is_support,
         "support" => skill.is_support,
         "aoe" => has_tag("area"),
         "non-exceptional" => !has_tag("exceptional"),

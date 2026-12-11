@@ -18,8 +18,6 @@ mod keystones;
 mod pantheon_lines;
 #[path = "mod_parser/qualifiers.rs"]
 mod qualifiers;
-#[path = "mod_parser/quality_grants.rs"]
-mod quality_grants;
 #[path = "mod_parser/recovery.rs"]
 mod recovery;
 #[path = "mod_parser/skill_flag_lines.rs"]
@@ -30,3 +28,5 @@ mod spells;
 mod stats;
 #[path = "mod_parser/support.rs"]
 mod support;
+#[path = "mod_parser/upstream.rs"]
+mod upstream;
