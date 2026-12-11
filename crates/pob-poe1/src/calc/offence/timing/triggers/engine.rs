@@ -5,13 +5,13 @@ use std::rc::Rc;
 use super::rotation::{self, Package};
 use super::sources::{Candidate, Preference, Source, granted_trigger};
 use super::{SERVER_TICK_RATE, Trigger, TriggerContext, added_cast_time, own_cooldown};
-use crate::calc::modlib::skill_data_flag;
+use crate::calc::modlib::{skill_data, skill_data_flag};
 use crate::calc::offence::skill_funcs::{self, SkillFunc};
 use crate::calc::offence::timing::dps_multiplier;
 use crate::calc::output::Poe1CalcOutput;
 use crate::calc::setup::Env;
 use crate::calc::weapon;
-use pob_core::mod_db::{EvalConfig, ModDB, ModStore, ModType};
+use pob_core::mod_db::{EvalConfig, ModDB, ModStore, ModType, ModValue};
 
 type Accepts<'h> = Box<dyn Fn(&Candidate<'_>) -> bool + 'h>;
 
@@ -41,6 +41,8 @@ pub(super) struct Rule<'h> {
     pub(super) rate_cap: Option<f64>,
     /// Cooldown of the trigger, instead of the one of the support gem.
     pub(super) trigger_cooldown: Option<f64>,
+    /// Cooldown that the trigger gives the triggered skill (`skillData.cooldown`).
+    pub(super) skill_cooldown: Option<f64>,
     /// Number of triggers that hit at the same time.
     pub(super) overlaps: Option<f64>,
     /// Another rule changes the rate at which the other skill triggers.
@@ -95,6 +97,7 @@ impl<'h> Rule<'h> {
             traits: Vec::new(),
             rate_cap: None,
             trigger_cooldown: None,
+            skill_cooldown: None,
             overlaps: None,
             limit: None,
         }
@@ -190,7 +193,13 @@ pub(super) fn calculate(
     let cfg = source
         .as_ref()
         .map_or(ctx.cfg, |source| &source.candidate.cfg);
-    Some(Trigger::at_rate(triggered, ctx.db, cfg))
+    let mut trigger = Trigger::at_rate(triggered, ctx.db, cfg);
+    if let Some(cooldown) = rule.skill_cooldown {
+        trigger
+            .mods
+            .push(skill_data("cooldown", ModValue::Number(cooldown)));
+    }
+    Some(trigger)
 }
 
 /// The skill that triggers, with its rate. `None` without one, when the rule needs one.
@@ -373,7 +382,9 @@ fn cooldowns(
             source.level_def()?.cooldown
         });
     let added = ctx.db.sum(ModType::Base, &["CooldownRecovery"], ctx.cfg);
-    let own = own_cooldown(ctx.skill, ctx.db, ctx.cfg);
+    let own = rule
+        .skill_cooldown
+        .or_else(|| own_cooldown(ctx.skill, ctx.db, ctx.cfg));
     let cast_time = added_cast_time(ctx.skill, ctx.db, ctx.cfg);
     if let Some(time) = cast_time {
         out.set("addsCastTime", time);

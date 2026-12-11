@@ -8,7 +8,8 @@ use super::super::sources::{Candidate, granted_trigger, same_slot, slots_match};
 use super::{Handler, attacks, hits, is_named};
 use crate::mod_parser::weapons::WEAPON_1H;
 
-/// Cooldown of skills that an item triggers with the effect of the gem, which has no cooldown.
+/// Cooldown that an item gives the skill that it triggers with the effect of the gem, which has no
+/// cooldown (`CalcTriggers.lua:975`).
 const GRANTED_GEM_COOLDOWN: f64 = 1.0;
 
 /// Trigger rate of Unseen Strike, which has no cooldown.
@@ -42,7 +43,7 @@ fn hidden_blade<'h>(ctx: &TriggerContext<'_, '_>) -> Handler<'h> {
 fn granted_skill<'h>(ctx: &'h TriggerContext<'_, '_>, key: &str) -> Option<Rule<'h>> {
     let bow_attack = |c: &Candidate<'_>| c.has_type("Attack") && c.has_flags(ModFlags::BOW);
     let with_cooldown = |rule: Rule<'h>| Rule {
-        trigger_cooldown: Some(GRANTED_GEM_COOLDOWN),
+        skill_cooldown: Some(GRANTED_GEM_COOLDOWN),
         ..rule
     };
     match key {
