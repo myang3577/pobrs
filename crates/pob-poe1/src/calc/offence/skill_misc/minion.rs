@@ -466,6 +466,7 @@ fn actor_env<'e>(env: &'e Env<'_>, db: ModDB<'e>) -> Env<'e> {
         guardian_item_mods: RefCell::default(),
         constants: env.constants,
         skill_ailments: SkillAilments::default(),
+        applied_enemy_modifiers: Vec::new(),
         flask_recoveries: PendingFlaskRecoveries::default(),
         minion_buffs: Vec::new(),
         keystones: Vec::new(),

@@ -432,7 +432,6 @@ pub(in crate::calc) fn apply(
         guardian.apply_extra_auras(env);
     }
     super::named::apply_named_buffs(env, out);
-    super::apply_exposures(env);
     totals
 }
 

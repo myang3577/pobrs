@@ -443,3 +443,46 @@ fn inflict_exposure_on_hit_applies_strongest_resistance_penalty() -> TestResult 
     assert_close(with_buff / base, 1.23);
     Ok(())
 }
+
+#[test]
+fn enemy_modifiers_read_the_ailments_of_your_skills() -> TestResult {
+    let mut bundle = data()?;
+    let spell = SkillSpec::spell("PlainSpell", "spell_min_fire", [100.0, 100.0], "FireMin");
+    add_skill(&mut bundle, &spell)?;
+    let chill = SkillSpec {
+        types: &["Spell", "ChillingArea"],
+        ..SkillSpec::spell("TestChill", "dummy_stat", [1.0, 1.0], "Armour")
+    };
+    add_skill(&mut bundle, &chill)?;
+    let plain = spell_group("PlainSpell", 1);
+    let with_chill = format!("{plain}{}", spell_group("TestChill", 1));
+    let config = r#"<Input name="conditionEnemyChilled" boolean="true"/>"#;
+    for (stats, expected) in [
+        (
+            &["Enemies Ignited or Chilled by you have -5% to Elemental Resistances"],
+            1.05,
+        ),
+        (
+            &[
+                "Enemies take 8% increased Damage for each type of Ailment you have inflicted on them",
+            ],
+            1.08,
+        ),
+    ] {
+        let nodes = [START_NODE, Node(2, "Ailments", "notable", stats)];
+        let dps = |groups: &str, config: &[&str]| {
+            let spec = Spec {
+                nodes: &[2],
+                groups,
+                config,
+                ..Spec::default()
+            };
+            eval_bundle(&spec, &nodes, &bundle).map(|out| out.stat("TotalDPS"))
+        };
+        let base = dps(&plain, &[])?;
+        assert_close(dps(&with_chill, &[])? / base, expected);
+        // The config chills the enemy before the skill does. The modifier still applies once.
+        assert_close(dps(&with_chill, &[config])? / base, expected);
+    }
+    Ok(())
+}

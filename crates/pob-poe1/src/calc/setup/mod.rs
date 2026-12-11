@@ -71,6 +71,8 @@ pub(super) struct Env<'a> {
     pub(super) constants: &'a Poe1Constants,
     /// Facts about the active skills that the enemy ailments read.
     pub(super) skill_ailments: SkillAilments,
+    /// `EnemyModifier` modifiers of the player that the enemy has (`appliedEnemyModifiers`).
+    pub(super) applied_enemy_modifiers: Vec<Mod>,
     /// Active life and mana flasks applied after buffs and auras (`CalcPerform.lua:3219`).
     pub(super) flask_recoveries: flasks::PendingFlaskRecoveries,
     /// Buffs and auras of the player's skills that affect minions (`minionBuffs`).
@@ -514,6 +516,7 @@ pub(super) fn build_env<'a>(
         guardian_item_mods: RefCell::default(),
         constants,
         skill_ailments: SkillAilments::default(),
+        applied_enemy_modifiers: Vec::new(),
         flask_recoveries,
         minion_buffs: Vec::new(),
         keystones,
