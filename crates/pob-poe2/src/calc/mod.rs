@@ -94,6 +94,7 @@ fn calculate_with(
     config::apply_consumable_buffs(&mut env);
     apply_mana_regen_to_rage(&mut env);
     buffs::apply_buffs(&mut env, doc, tree, data, constants);
+    buffs::apply_extra_auras(&mut env);
     let (skill_mods, skill_cfg) = offence::main_skill_mods(&env, doc, data, constants);
     // The enemy modifiers include the exposure that the buff effects read (`CalcPerform.lua:3457`).
     config::apply_enemy_modifiers(&mut env);

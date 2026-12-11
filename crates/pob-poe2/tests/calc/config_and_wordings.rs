@@ -54,8 +54,9 @@ fn gain_as_extra_random_element() {
             .iter()
             .any(|tag| matches!(tag, ModTag::Condition { var, .. } if var == "Shapeshifted"))
     );
-    // Upstream has no random destination for a typed source.
-    assert!(!parse_mod("Gain 8% of Fire Damage as Extra Damage of a random Element").is_complete());
+
+    let typed = parse_mod("Gain 8% of Fire Damage as Extra Damage of a random Element");
+    assert_eq!(typed.mods[0].name, "FireDamageGainAsRandom");
 }
 
 /// Average hit of a 100 fire damage spell with `DamageGainAsRandom` 30 and 100% increased fire
