@@ -1,2 +1,0 @@
-poe2/mods/Adds # to # Fire Attack Damage per Buff on you
-poe2/mods/Regenerate # Life per second per Buff on you

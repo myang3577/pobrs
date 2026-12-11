@@ -338,6 +338,9 @@ pub(super) fn calculate(
 
     taken::taken_multipliers(env, out);
     taken::taken_hits(env, out, &converted, detail.as_deref_mut());
+    for (mit, name) in mits.iter_mut().zip(TYPE_NAMES) {
+        mit.taken = number(out, &format!("{name}AfterReductionTakenHitMulti"));
+    }
     hitpool::calculate(env, out);
     misc::stun_avoid_chance(env, out, number(out, "totalTakenHit"));
     extra::emit_extra(env, out);

@@ -408,35 +408,39 @@ fn avg_roll(min: f64, max: f64, lucky: f64) -> f64 {
     normal * (1.0 - lucky) + luck * lucky
 }
 
+/// Configuration of the hits that are critical or not.
+pub(super) fn crit_cfg(cfg: &EvalConfig, crit: bool) -> EvalConfig {
+    let mut cfg = cfg.clone();
+    cfg.conditions.insert("CriticalStrike".to_owned(), crit);
+    cfg
+}
+
 /// Evaluates pre-mitigation ranges and mitigated normal/crit hit totals (`calcDamage` + `effMult`).
-/// `hit_multiplier` applies to every hit, and `crit_multiplier` also to critical hits.
+/// `damage` is the damage of hits that are not critical, and of critical hits. `hit_multiplier`
+/// applies to every hit, and `crit_multiplier` also to critical hits.
 pub(super) fn evaluate_hits(
     db: &dyn ModStore,
     cfg: &EvalConfig,
     enemy: &Enemy<'_>,
-    damage: &Damage,
+    [damage, crit_damage]: &[Damage; 2],
     (hit_multiplier, crit_multiplier): (f64, f64),
     is_trap_or_mine: bool,
 ) -> HitPass {
     let mut pass = HitPass::default();
-    let with_crit = |crit: bool| {
-        let mut cfg = cfg.clone();
-        cfg.conditions.insert("CriticalStrike".to_owned(), crit);
-        cfg
-    };
-    let (hit_cfg, crit_cfg) = (with_crit(false), with_crit(true));
+    let (hit_cfg, crit_cfg) = (crit_cfg(cfg, false), crit_cfg(cfg, true));
     for (index, kind) in TYPES.iter().enumerate() {
         pass.can_deal[index] = !db.flag(&[&format!("DealNo{kind}"), "DealNoDamage"], cfg);
     }
     if !cfg.flags.contains(ModFlags::HIT) {
         return pass;
     }
-    for (index, (low, high)) in damage.iter().enumerate() {
-        if !pass.can_deal[index] || (*low == 0.0 && *high == 0.0) {
+    for (index, (hit, crit)) in damage.iter().zip(crit_damage).enumerate() {
+        let is_empty = |(low, high): &(f64, f64)| *low == 0.0 && *high == 0.0;
+        if !pass.can_deal[index] || (is_empty(hit) && is_empty(crit)) {
             continue;
         }
-        let hit_min = *low * hit_multiplier;
-        let hit_max = *high * hit_multiplier;
+        let hit_min = hit.0 * hit_multiplier;
+        let hit_max = hit.1 * hit_multiplier;
         let hit_avg = avg_roll(hit_min, hit_max, lucky_chance(db, cfg, index, false));
         pass.stored_hit_min[index] = hit_min;
         pass.stored_hit_max[index] = hit_max;
@@ -452,8 +456,8 @@ pub(super) fn evaluate_hits(
         );
         pass.normal_mitigated += hit_avg * pass.normal_mult[index];
 
-        let crit_min = hit_min * crit_multiplier;
-        let crit_max = hit_max * crit_multiplier;
+        let crit_min = crit.0 * hit_multiplier * crit_multiplier;
+        let crit_max = crit.1 * hit_multiplier * crit_multiplier;
         let crit_avg = avg_roll(crit_min, crit_max, lucky_chance(db, cfg, index, true));
         pass.stored_crit_min[index] = crit_min;
         pass.stored_crit_max[index] = crit_max;

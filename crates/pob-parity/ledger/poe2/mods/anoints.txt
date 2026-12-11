@@ -1,7 +1,0 @@
-poe2/mods/Allocates Ancestral Alacrity
-poe2/mods/Allocates Ancestral Conduits
-poe2/mods/Allocates Carved Earth
-poe2/mods/Allocates Falcon Dive
-poe2/mods/Allocates Full Salvo
-poe2/mods/Allocates One with the Storm
-poe2/mods/Allocates Supportive Ancestors

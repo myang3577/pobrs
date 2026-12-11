@@ -56,6 +56,8 @@ const MULTIPLIERS: [(&str, &str); 20] = [
 struct Charges<'a> {
     env: &'a Env<'a>,
     cfg: EvalConfig,
+    /// Configuration of the main skill.
+    skill_cfg: &'a EvalConfig,
 }
 
 impl Charges<'_> {
@@ -230,7 +232,8 @@ fn main_counts(ch: &Charges<'_>, out: &mut CalcOutput, limits: [(f64, f64); 3]) 
         }
         let mut removable = (count - min).max(0.0);
         if *kind == "Power" && removable > 0.0 {
-            removable += ch.base("Multiplier:ExtraConsumablePowerCharges");
+            let name = "Multiplier:ExtraConsumablePowerCharges";
+            removable += ch.env.db.sum(ModType::Base, &[name], ch.skill_cfg);
         }
         out.set(&plural, count);
         out.set(&format!("Removable{plural}"), removable);
@@ -347,12 +350,18 @@ fn publish(env: &mut Env, out: &CalcOutput) {
 ///
 /// When `commit_overrides` is `true`, derived `FrenzyChargesMax`/`EnduranceChargesMax` overrides
 /// from cross-charge limit flags are also written to `env.db`.
-pub(in crate::calc) fn calculate(env: &mut Env, out: &mut CalcOutput, commit_overrides: bool) {
+pub(in crate::calc) fn calculate(
+    env: &mut Env,
+    skill_cfg: &EvalConfig,
+    out: &mut CalcOutput,
+    commit_overrides: bool,
+) {
     let mut additions = Vec::new();
     {
         let ch = Charges {
             env,
             cfg: EvalConfig::default(),
+            skill_cfg,
         };
         let mut charge_limits = limits(&ch, out, &mut additions);
         other_limits(&ch, out, charge_limits);
@@ -374,5 +383,5 @@ pub(in crate::calc) fn calculate(env: &mut Env, out: &mut CalcOutput, commit_ove
 /// Early charge pass during `setup` so buffs and skills see charge multipliers and conditions.
 pub(super) fn calculate_early(env: &mut Env) {
     let mut scratch = CalcOutput::default();
-    calculate(env, &mut scratch, false);
+    calculate(env, &EvalConfig::default(), &mut scratch, false);
 }

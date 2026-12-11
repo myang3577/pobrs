@@ -1,2 +1,1 @@
-poe2/mods/#% increased Attack and Cast Speed if you've summoned a Totem Recently
 poe2/mods/+# to Level of all Siege Ballista Skills

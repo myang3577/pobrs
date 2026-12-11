@@ -243,6 +243,9 @@ pub(in crate::calc) fn emit_pre_defence_gear(env: &mut Env, out: &mut CalcOutput
         return;
     }
     emit_weapon_base_stats(env, out);
+    if let Some(recovery) = env.gear.life_flask_recovery {
+        env.db.state.set_stat("LifeFlaskRecovery", recovery);
+    }
     emit_requirements(env, out);
 }
 

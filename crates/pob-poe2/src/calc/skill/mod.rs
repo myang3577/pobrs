@@ -26,8 +26,8 @@ use pob_data_gen::game_data::{
 use super::setup::weapon_sets;
 use super::stat_map::{self, Sink};
 use default_attack::DEFAULT_ATTACK;
+pub(super) use default_attack::default_attack;
 use default_attack::granted_skill_level;
-pub(super) use default_attack::{default_attack, weapon_default_attacks};
 pub(super) use forms::apply_form;
 pub(super) use granted_effects::{gem_effects, supported_skill};
 pub use groups::apply_adopted_group_target;

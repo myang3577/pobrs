@@ -101,7 +101,6 @@ impl ItemGroups {
                 legacy - usize::from(own < legacy)
             }
             (Some(index), None) | (None, Some(index)) => index,
-            (None, None) if skill.is_default_attack() => return,
             (None, None) => {
                 self.groups_mut().push(SkillGroup {
                     enabled: true,
@@ -294,12 +293,7 @@ pub(in crate::calc) fn with_item_groups(
     let set_index = active_set_index(doc)?;
     let groups = &doc.skill_sets[set_index].groups;
     let mut skills = item_skills(doc, data);
-    // A build without a group for a default attack behaves the same.
-    skills.extend(
-        default_attacks(doc, data)
-            .into_iter()
-            .filter(|attack| groups.iter().any(|group| attack.is_first_gem_of(group))),
-    );
+    skills.extend(default_attacks(doc, data));
     if skills.is_empty() && !groups.iter().any(is_item_group) {
         return None;
     }

@@ -23,7 +23,10 @@ pub(in crate::calc::offence) fn evaluate_hit_damage(
     let physical_mode = ctx.env.config.text("physMode").unwrap_or("AVERAGE");
     let tables = damage::tables(&dmg_db, cfg, physical_mode);
     let summed = damage::summed(&skill_base, &tables);
-    let modified = damage::modified(&dmg_db, cfg, &summed);
+    let modified = [false, true].map(|crit| {
+        let cfg = damage::crit_cfg(cfg, crit);
+        damage::modified(&dmg_db, &cfg, &summed)
+    });
     let hits = damage::evaluate_hits(
         &dmg_db,
         cfg,

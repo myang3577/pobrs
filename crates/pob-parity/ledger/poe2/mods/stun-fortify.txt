@@ -1,2 +1,1 @@
-poe2/mods/#% more Stun Buildup with Lightning Damage
 poe2/mods/Knocks Enemies Back on Hit

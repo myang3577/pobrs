@@ -19,7 +19,7 @@ mod triggers;
 
 use pob_core::breakdown::StatBreakdown;
 use pob_core::build_xml::BuildDocument;
-use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModType};
+use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModType, ModValue};
 use pob_data_gen::constants::Poe2Constants;
 use pob_data_gen::game_data::GameDataBundle;
 
@@ -45,7 +45,7 @@ use self::triggers::TriggerContext;
 use super::items::Weapon;
 use super::output::CalcOutput;
 use super::setup::Env;
-use super::skill::minions::Minion;
+use super::skill::minions::{Minion, list_entry_mod};
 use super::skill::{self, MainSkill, SkillSetup};
 use super::{OtherWeaponSet, Poe2GameData};
 
@@ -135,6 +135,7 @@ fn prepare_skill_setup<'a>(
         (level_bonus, env.gemling_quality()),
         &mut base_db,
     );
+    apply_minion_damage(&mut base_db, &base_cfg);
     apply_cast_speed_to_projectile_speed(&mut base_db);
     apply_projectile_speed_to_bow_damage(&mut base_db);
     apply_far_shot(&mut base_db, &setup);
@@ -198,6 +199,27 @@ pub(super) fn resolve_skill(
         cfg,
         disabled,
     }
+}
+
+/// Adds the increases of minion damage that also affect the player (`CalcOffence.lua:1017-1027`).
+fn apply_minion_damage(db: &mut ModDB<'_>, cfg: &EvalConfig) {
+    if !db.flag(&["MinionDamageAppliesToPlayer"], cfg) {
+        return;
+    }
+    let share = db.max_val(&["ImprovedMinionDamageAppliesToPlayer"], cfg);
+    let share = share.unwrap_or(100.0) / 100.0;
+    let increases: Vec<Mod> = db
+        .tabulate(Some(ModType::List), &["MinionModifier"], cfg)
+        .into_iter()
+        .filter_map(|entry| list_entry_mod(&*db, entry.source_mod, cfg, ""))
+        .filter(|modifier| modifier.name == "Damage" && modifier.mod_type == ModType::Inc)
+        .filter_map(|mut modifier| {
+            let value = modifier.value.as_number()?;
+            modifier.value = ModValue::Number(value * share);
+            Some(modifier)
+        })
+        .collect();
+    db.add_list(&increases);
 }
 
 /// Adds the `DPS` more modifier for the repeats of a sequential projectile skill, such as one
@@ -377,21 +399,23 @@ fn apply_use_conditions(env: &mut Env, setup: &SkillSetup) {
     // does not (`CalcPerform.lua:378`). Non-minion on-death skills get the value at `:1417`.
     let set = |key: &str| setup.data.get(key).is_some_and(|v| *v != 0.0);
     let triggered = set("triggered") || (set("triggeredOnDeath") && !has("minion"));
-    if !triggered && !has("trap") && !has("mine") && !has("totem") {
-        // `CalcPerform.lua:378-383`
-        if has("attack") {
-            env.db.state.set_condition("AttackedRecently", true);
-        } else if has("spell") {
-            env.db.state.set_condition("CastSpellRecently", true);
-        }
-        if setup.types.contains("Channel") {
-            env.db.state.set_condition("Channelling", true);
-        }
-    }
-    if has("hit") && !has("fakeHit") && !has("trap") && !has("mine") && !has("totem") {
-        env.db.state.set_condition("HitRecently", true);
-        if has("spell") {
-            env.db.state.set_condition("HitSpellRecently", true);
+    let in_person = !has("trap") && !has("mine") && !has("totem");
+    let uses = in_person && !triggered;
+    let hits = has("hit") && !has("fakeHit") && in_person;
+    let totem_hits = has("totem") && has("hit");
+    for (condition, met) in [
+        ("AttackedRecently", uses && has("attack")),
+        ("CastSpellRecently", uses && !has("attack") && has("spell")),
+        ("Channelling", uses && setup.types.contains("Channel")),
+        ("HitRecently", hits),
+        ("HitSpellRecently", hits && has("spell")),
+        ("HaveTotem", has("totem")),
+        ("SummonedTotemRecently", has("totem")),
+        ("TotemsHitRecently", totem_hits),
+        ("TotemsSpellHitRecently", totem_hits && has("spell")),
+    ] {
+        if met {
+            env.db.state.set_condition(condition, true);
         }
     }
 }

@@ -1,7 +1,5 @@
 poe2/mods/#% chance to Shock
 poe2/mods/#% chance to Shock Attackers for # seconds on Block
-poe2/mods/#% increased Rarity of Items Dropped by Frozen Enemies
-poe2/mods/#% increased Rarity of Items Dropped by Slain Shocked Enemies
 poe2/mods/Non-Channelling Spells have #% increased Magnitude of Ailments per # maximum Life
 poe2/mods/Projectiles have #% chance to Shock
 poe2/mods/You always Ignite while Burning

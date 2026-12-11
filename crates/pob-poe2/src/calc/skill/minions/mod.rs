@@ -22,9 +22,9 @@ use crate::calc::config::equipment::weapon_conditions;
 use crate::calc::offence::{ResolvedSkill, apply_minion_skill_conditions, resolve_skill};
 use crate::calc::setup::Env;
 use crate::calc::{defence, ehp};
-#[cfg(test)]
-pub(in crate::calc) use buffs::list_entry_mod;
-pub(in crate::calc) use buffs::{MinionBuff, inner_mods, listed_mods, minion_modifiers};
+pub(in crate::calc) use buffs::{
+    MinionBuff, inner_mods, list_entry_mod, listed_mods, minion_modifiers,
+};
 pub(in crate::calc) use kind::{MinionKind, Origin, RaisedMinions, minion_kind};
 use kind::{MinionSkill, minion_skill};
 pub(in crate::calc) use umbral_well::apply_umbral_souls;

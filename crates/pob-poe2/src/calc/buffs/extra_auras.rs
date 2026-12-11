@@ -21,6 +21,11 @@ pub(in crate::calc) fn apply_extra_auras(env: &mut Env) {
     }
 }
 
+/// Number of `ExtraAura` modifiers that the player gets.
+pub(super) fn on_self(env: &Env) -> usize {
+    listed_mods(env, "ExtraAura").len()
+}
+
 /// Gives the `ExtraAura` modifiers to the totems of the player, as modifiers with a `Totem` name
 /// (`CalcPerform.lua:3279-3298`).
 pub(in crate::calc) fn apply_extra_auras_to_totems(env: &mut Env) {

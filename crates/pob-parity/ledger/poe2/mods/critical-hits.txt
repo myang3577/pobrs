@@ -1,4 +1,2 @@
-poe2/mods/#% increased Critical Damage Bonus per # current Life
-poe2/mods/Critical Hits deal no Damage
 poe2/mods/Non-Critical Hits deal no Damage
 poe2/mods/Skills have #% increased Critical Hit Chance per Connected Blue Support Gem

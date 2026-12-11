@@ -1,4 +1,3 @@
-poe2/mods/#% increased Magnitude of Ailments you inflict against Marked Enemies
 poe2/mods/Curse Enemies with Enfeeble on Block
 poe2/mods/Curse Enemies with Temporal Chains on Hit
 poe2/mods/Curse Enemies with Vulnerability on Hit

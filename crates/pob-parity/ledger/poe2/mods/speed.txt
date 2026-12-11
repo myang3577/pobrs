@@ -1,1 +1,0 @@
-poe2/mods/#% increased Attack Speed per # Accuracy Rating, up to #%

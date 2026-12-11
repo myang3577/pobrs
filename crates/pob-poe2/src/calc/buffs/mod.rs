@@ -405,6 +405,9 @@ fn commit_buffs(env: &mut Env, collector: BuffCollector) {
     env.minion_buffs = collector.minion_buffs;
     collector.minions.apply(env);
     wither::commit(env, collector.wither_effect);
+    let buffs = collector.by_name.len() + extra_auras::on_self(env);
+    let buffs = f64::from(u32::try_from(buffs).unwrap_or(u32::MAX));
+    env.db.state.set_multiplier("BuffOnSelf", buffs);
     for mods in collector.by_name.into_values() {
         env.db.add_list(&mods);
     }

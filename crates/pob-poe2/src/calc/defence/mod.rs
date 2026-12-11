@@ -125,7 +125,10 @@ fn calculate_actor(
     reserve(env, out);
     resistances(env, out, breakdown.as_deref_mut());
     for (name, value) in &out.numbers {
-        if name.contains("Resist") || name.contains("Reserved") {
+        if ["Resist", "Reserved", "Unreserved"]
+            .iter()
+            .any(|part| name.contains(part))
+        {
             env.db.state.set_stat(name, *value);
         }
     }

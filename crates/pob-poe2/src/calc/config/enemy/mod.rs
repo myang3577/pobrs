@@ -224,9 +224,10 @@ fn ailment_magnitude_mult(
     self_stat: &str,
 ) -> f64 {
     let names = [enemy_stat, "AilmentMagnitude"];
-    let player_inc =
-        env.db.sum(ModType::Inc, &names, skill_cfg) + skill_db.sum(ModType::Inc, &names, skill_cfg);
-    let player_more = env.db.more(&names, skill_cfg) * skill_db.more(&names, skill_cfg);
+    let player_db = env.with_enemy();
+    let player_inc = player_db.sum(ModType::Inc, &names, skill_cfg)
+        + skill_db.sum(ModType::Inc, &names, skill_cfg);
+    let player_more = player_db.more(&names, skill_cfg) * skill_db.more(&names, skill_cfg);
     let enemy_inc = env
         .enemy_db
         .sum(ModType::Inc, &[self_stat, "AilmentMagnitude"], cfg);

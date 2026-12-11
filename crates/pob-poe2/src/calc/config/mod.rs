@@ -58,9 +58,9 @@ pub(super) fn apply_config(env: &mut Env, mods: &ConfigMods, constants: &Poe2Con
 /// Merges Mageblood, flask, and charm buffs before auras and Onslaught read their conditions
 /// (`CalcPerform.lua:1861-1862`).
 pub(super) fn apply_consumable_buffs(env: &mut Env) {
-    env.loot_rarity_inc = env
-        .db
-        .sum(ModType::Inc, &["LootRarity"], &EvalConfig::default());
+    env.loot_rarity_inc =
+        env.with_enemy()
+            .sum(ModType::Inc, &["LootRarity"], &EvalConfig::default());
     flasks::apply_alchemists_genius(env);
     mageblood::apply_mageblood(env);
     flasks::apply_active_flasks_buffs(env);

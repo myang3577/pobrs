@@ -69,26 +69,6 @@ pub(super) fn default_attack_level(skill: &SkillDef, char_level: u32) -> u32 {
     granted_skill_level(skill, 20, |requirement| requirement <= char_level)
 }
 
-/// Returns the default attacks that the equipped weapon pair grants in addition to the skills of
-/// the build.
-pub(in crate::calc) fn weapon_default_attacks<'a>(
-    data: &'a GameDataBundle,
-    weapon_kind: Option<&str>,
-    offhand_kind: Option<&str>,
-    char_level: u32,
-) -> impl Iterator<Item = MainSkill<'a>> {
-    weapon_attack_ids(weapon_kind, offhand_kind)
-        .filter_map(|id| data.skill_by_id(id))
-        .map(move |skill| MainSkill {
-            skill,
-            gem: None,
-            default_level: default_attack_level(skill, char_level),
-            group_gems: &[],
-            minion: None,
-            granted_by_support: false,
-        })
-}
-
 /// Returns the default attack for the equipped weapon pair (`CharacterMeleeSkills` upstream).
 pub(in crate::calc) fn default_attack<'a>(
     data: &'a GameDataBundle,

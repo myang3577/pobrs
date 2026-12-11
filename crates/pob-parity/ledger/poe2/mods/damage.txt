@@ -1,2 +1,1 @@
-poe2/mods/#% increased Damage with Crossbows for each type of Ammunition fired in the past # seconds
 poe2/mods/Your Hits inflict Decay, dealing # Chaos Damage per second for # seconds

@@ -220,7 +220,7 @@ fn perform<'a>(
     }
     offence::apply_main_skill_hit_conditions(&mut env, doc, data, constants, &mut out);
     env.warcries = offence::warcries(&env, doc, data, constants);
-    config::calculate_charges(&mut env, &mut out, false);
+    config::calculate_charges(&mut env, &skill_cfg, &mut out, false);
     defence::calculate(
         &mut env,
         doc,
@@ -229,9 +229,9 @@ fn perform<'a>(
         &mut out,
         breakdown.as_deref_mut(),
     );
-    config::calculate_charges(&mut env, &mut out, true);
+    config::calculate_charges(&mut env, &skill_cfg, &mut out, true);
     skill::minions::add_ally_life(&mut env, doc, data, constants);
-    ehp::calculate_recovery(&env, &mut out);
+    ehp::calculate_recovery(&mut env, &mut out);
     if let Some(b) = breakdown.as_deref_mut() {
         breakdown::survivability::capture_recovery(b, &env, &out);
     }

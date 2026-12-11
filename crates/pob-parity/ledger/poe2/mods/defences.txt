@@ -1,2 +1,1 @@
-poe2/mods/#% increased Spell Damage taken when on Low Mana
 poe2/mods/Can't use Body Armour
