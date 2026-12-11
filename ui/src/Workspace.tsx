@@ -51,6 +51,7 @@ const PANELS: Readonly<Record<Tab, (props: WorkspaceProps) => JSX.Element>> = {
       buildRevision={workbench.buildRevision}
       getStatBreakdown={workbench.getStatBreakdown}
       inspectCalcs={workbench.inspectCalcs}
+      onUpdateChoices={workbench.edits.handleUpdateCalcsSkillChoices}
       selectedStat={calcsStat}
       targetResetCount={calcsTargetReset}
       onSelectedStatChange={onCalcsStatChange}
@@ -126,7 +127,7 @@ const PANELS: Readonly<Record<Tab, (props: WorkspaceProps) => JSX.Element>> = {
       edits={workbench.edits}
       listGems={workbench.listGems}
       getGemTooltip={workbench.getGemTooltip}
-      rankSupportGems={workbench.rankSupportGems}
+      rankGems={workbench.rankGems}
       buildRevision={workbench.buildRevision}
     />
   ),

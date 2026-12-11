@@ -174,11 +174,10 @@ impl<'a> Causes<'a> {
 
 /// Returns the IDs of the failing cases of each cause.
 pub(super) fn group(
+    causes: &Causes<'_>,
     matrix: &Matrix,
     outcomes: &[Outcome],
-    bundle: &GameBundle,
 ) -> BTreeMap<Cause, Vec<String>> {
-    let causes = Causes::new(matrix, bundle);
     let mut groups: BTreeMap<Cause, Vec<String>> = BTreeMap::new();
     for (case, outcome) in matrix.cases.iter().zip(outcomes) {
         if let Some(cause) = causes.of(case, outcome) {

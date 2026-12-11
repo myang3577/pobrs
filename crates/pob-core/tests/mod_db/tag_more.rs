@@ -1,5 +1,7 @@
 //! Tags that `ModParser` and `SkillStatMap` need beyond the basic set.
 
+use std::sync::Arc;
+
 use pob_core::mod_db::{
     Combined, EvalConfig, ItemConditionTag, ItemInfo, ItemScope, Mod, ModDB, ModStore, ModTag,
     ModType, MultiplierTag, MultiplierThresholdTag, PerStatTag, PercentStatTag, SkillNameTag,
@@ -245,7 +247,7 @@ fn skill_name_summon_skill_and_transfigured() {
     };
     assert!(close(sum_with(&db, &cfg), 0.0));
     for name in ["arc", "arc of surging"] {
-        db.state.gem_game_ids.insert(name.into(), "Arc".into());
+        Arc::make_mut(&mut db.state.gem_game_ids).insert(name.into(), "Arc".into());
     }
     assert!(close(sum_with(&db, &cfg), 10.0));
 }

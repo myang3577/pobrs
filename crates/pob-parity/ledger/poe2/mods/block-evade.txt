@@ -1,1 +1,2 @@
 poe2/mods/+#% Chance to Block Attack Damage while wielding a Staff
+poe2/mods/Cannot Evade Enemy Attacks

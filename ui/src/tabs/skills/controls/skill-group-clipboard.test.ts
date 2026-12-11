@@ -4,9 +4,25 @@
 // Fixtures mirror the JSON that the Rust commands return, including null.
 /* oxlint-disable unicorn/no-null */
 
+import type { GemView, SkillGroupView } from "../../../backend/types";
 import { describe, expect, it } from "vitest";
 import { formatSkillGroup, parseSkillGroupText } from "./skill-group-clipboard";
-import type { SkillGroupView } from "../../../backend/types";
+
+const FIREBALL: GemView = {
+  corruption: null,
+  count: 1,
+  enabled: true,
+  is_granted: false,
+  is_support: false,
+  level: 20,
+  name_spec: "Fireball",
+  part_count: 0,
+  quality: 20,
+  skill_mine_count: null,
+  skill_part: null,
+  skill_stage_count: null,
+  vaal_skills: [],
+};
 
 const GROUP: SkillGroupView = {
   active_skill_gems: [0],
@@ -14,21 +30,12 @@ const GROUP: SkillGroupView = {
   active_skills: ["Fireball"],
   enabled: true,
   gems: [
+    FIREBALL,
     {
-      count: 1,
-      enabled: true,
-      is_support: false,
-      level: 20,
-      name_spec: "Fireball",
-      part_count: 0,
-      quality: 20,
-      skill_mine_count: null,
-      skill_part: null,
-      skill_stage_count: null,
-    },
-    {
+      corruption: null,
       count: 2,
       enabled: false,
+      is_granted: false,
       is_support: true,
       level: 18,
       name_spec: "Added Fire Damage",
@@ -37,14 +44,17 @@ const GROUP: SkillGroupView = {
       skill_mine_count: null,
       skill_part: null,
       skill_stage_count: null,
+      vaal_skills: [],
     },
   ],
+  granted_by: null,
   group_count: null,
   imbued_support: null,
   include_in_full_dps: false,
   is_persistent_buff: false,
   label: "Main",
   main_active_skill: 1,
+  main_active_skill_calcs: 1,
   slot: "Body Armour",
   source: null,
   spirit_reservation_active: null,
@@ -65,16 +75,39 @@ describe("skill group clipboard text", () => {
     expect(paste?.label).toBe("Main");
     expect(paste?.slot).toBe("Body Armour");
     expect(paste?.gems).toStrictEqual([
-      { count: 1, enabled: true, level: 20, name_spec: "Fireball", quality: 20 },
-      { count: 2, enabled: false, level: 18, name_spec: "Added Fire Damage", quality: 0 },
+      {
+        corruption: "none",
+        count: 1,
+        enabled: true,
+        level: 20,
+        name_spec: "Fireball",
+        quality: 20,
+      },
+      {
+        corruption: "none",
+        count: 2,
+        enabled: false,
+        level: 18,
+        name_spec: "Added Fire Damage",
+        quality: 0,
+      },
     ]);
   });
 
-  it("reads PoE 2 lines with a corruption suffix", () => {
-    const paste = parseSkillGroupText("Weapon Set: Set 1\nArc 19/0  1 C+1\n");
-    expect(paste?.gems).toStrictEqual([
-      { count: 1, enabled: true, level: 19, name_spec: "Arc", quality: 0 },
-    ]);
+  it("copies and reads the corruption of a PoE 2 gem like upstream", () => {
+    const corruptions = [
+      ["level_up", "Fireball 20/20  1 C+1\r\n"],
+      ["level_down", "Fireball 20/20  1 C-1\r\n"],
+      ["corrupted", "Fireball 20/20  1 C\r\n"],
+      ["none", "Fireball 20/20  1\r\n"],
+    ] as const;
+    for (const [corruption, line] of corruptions) {
+      const gems = [{ ...FIREBALL, corruption }];
+      const text = formatSkillGroup({ ...GROUP, gems });
+      expect(text).toContain(line);
+      expect(parseSkillGroupText(text)?.gems[0]?.corruption).toBe(corruption);
+      expect(parseSkillGroupText(JSON.stringify({ gems }))?.gems[0]?.corruption).toBe(corruption);
+    }
   });
 
   it("copies and reads the weapon sets of a PoE 2 group", () => {
@@ -102,6 +135,7 @@ describe("skill group clipboard text", () => {
       enabled: false,
       gems: [
         {
+          corruption: "none",
           count: 1,
           enabled: true,
           gem_id: "Gems/Arc",
@@ -134,8 +168,8 @@ describe("skill group clipboard text", () => {
   it("normalizes fractional, negative, and malformed numeric fields for Rust u32 IPC", () => {
     const floatText = parseSkillGroupText("Arc 20/0  2.9\nSpark 0/15  0.4\n");
     expect(floatText?.gems).toStrictEqual([
-      { count: 2, enabled: true, level: 20, name_spec: "Arc", quality: 0 },
-      { count: 1, enabled: true, level: 1, name_spec: "Spark", quality: 15 },
+      { corruption: "none", count: 2, enabled: true, level: 20, name_spec: "Arc", quality: 0 },
+      { corruption: "none", count: 1, enabled: true, level: 1, name_spec: "Spark", quality: 15 },
     ]);
     expect(parseSkillGroupText("Arc 20/0  .\nSpark 20/0  1.2.3\n")).toBeUndefined();
 
@@ -147,6 +181,7 @@ describe("skill group clipboard text", () => {
     });
     expect(parseSkillGroupText(json)?.gems).toStrictEqual([
       {
+        corruption: "none",
         count: 2,
         enabled: true,
         gem_id: null,
@@ -156,6 +191,7 @@ describe("skill group clipboard text", () => {
         skill_id: null,
       },
       {
+        corruption: "none",
         count: 1,
         enabled: true,
         gem_id: null,

@@ -8,7 +8,7 @@ use serde_json::json;
 
 use super::edits_tests::{active_gem, spell_skill};
 use super::groups::main_group_after_move;
-use super::{GemPaste, SkillGroupPaste};
+use super::{GemCorruption, GemPaste, SkillGroupPaste};
 use crate::edit_tests::{doc, state_with};
 use crate::tests::bundle;
 use crate::{AppError, AppState};
@@ -187,6 +187,7 @@ fn gem_paste(name: &str, level: u32, enabled: bool) -> GemPaste {
         quality: 150,
         enabled,
         count: 0,
+        corruption: GemCorruption::None,
     }
 }
 
@@ -224,6 +225,33 @@ fn paste_appends_a_resolved_group_in_one_undo_step() -> TestResult {
 
     state.undo()?;
     assert_eq!(labels(&state)?, ["A", "B", "C", "D"]);
+    Ok(())
+}
+
+#[test]
+fn a_pasted_gem_has_its_corruption_only_in_poe2() -> TestResult {
+    for (game, expected) in [
+        (Game::Poe1, [(false, 0), (false, 0), (false, 0)]),
+        (Game::Poe2, [(true, 1), (true, 0), (true, -1)]),
+    ] {
+        let mut state = state_with(&four_groups(game))?;
+        let gems = [
+            GemCorruption::LevelUp,
+            GemCorruption::Corrupted,
+            GemCorruption::LevelDown,
+        ]
+        .map(|corruption| GemPaste {
+            corruption,
+            ..gem_paste("Arc", 1, true)
+        });
+        let index = state.paste_skill_group(paste(gems.to_vec()))?;
+        let gems = &doc(&state)?.skill_sets[0].groups[index].gems;
+        let corruption: Vec<_> = gems
+            .iter()
+            .map(|g| (g.corrupted, g.corrupt_level))
+            .collect();
+        assert_eq!(corruption, expected, "{game:?}");
+    }
     Ok(())
 }
 

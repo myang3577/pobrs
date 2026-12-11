@@ -10,6 +10,7 @@ use crate::calc::buffs::stat_map::stat_map_entries;
 use crate::calc::buffs::supports::granted_effect;
 use crate::calc::modlib::scale_mod_in_place;
 use crate::calc::setup::Env;
+use crate::calc::setup::granted_skills::entry_skill;
 
 /// A curse of an `ExtraCurse` modifier.
 struct ExtraCurse {
@@ -21,10 +22,7 @@ struct ExtraCurse {
 }
 
 fn read_curse(env: &Env<'_>, entry: &BTreeMap<String, ModValue>) -> Option<ExtraCurse> {
-    let ModValue::Text(id) = entry.get("skillId")? else {
-        return None;
-    };
-    let skill = env.data.skill_by_id(id)?;
+    let skill = entry_skill(env.data, entry)?;
     #[expect(
         clippy::cast_possible_truncation,
         clippy::cast_sign_loss,

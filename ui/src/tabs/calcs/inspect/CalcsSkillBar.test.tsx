@@ -1,6 +1,9 @@
 // Test fixtures and sequential interaction steps read clearer inline.
 /* oxlint-disable eslint/max-statements, eslint/no-magic-numbers */
 
+// Null values mirror Rust.
+/* oxlint-disable unicorn/no-null */
+
 // BuildView objects and mock callbacks are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
@@ -21,10 +24,24 @@ import {
 } from "../../../testing/test-support";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
+import type { CalcsSkillChoicesInput } from "../../../backend/types/calcs";
 import type { GetStatBreakdown } from "../use-stat-breakdown";
+import type { JSX } from "react";
+import type { SkillChoices } from "../../../backend/types/skill-choices";
 import { createMockClient } from "../../../backend/mock-backend";
 
 type Inspect = (target: CalcsSkillTarget) => Promise<CalcsInspectView>;
+type UpdateChoices = (input: CalcsSkillChoicesInput) => Promise<boolean>;
+
+const NO_CHOICES: SkillChoices = {
+  mines: null,
+  minion: null,
+  part: 1,
+  parts: [],
+  stages: null,
+  stat_set: 1,
+  stat_sets: [],
+};
 
 /** The demo build with a second group that has a Vaal gem with three skill parts. */
 async function twoGroupBuild(): Promise<BuildView> {
@@ -46,6 +63,12 @@ async function twoGroupBuild(): Promise<BuildView> {
     label: "Spells",
   };
   return { ...build, skills: [main, second] };
+}
+
+/** The build with the active skill `activeSkill` in the Calcs tab. */
+function withCalcsSkill(build: BuildView, activeSkill: number): BuildView {
+  const skills = build.skills.map((group) => ({ ...group, main_active_skill_calcs: activeSkill }));
+  return { ...build, skills };
 }
 
 function totalDpsText(): string | null | undefined {
@@ -123,34 +146,54 @@ describe("calcs skill bar", () => {
     });
   });
 
-  it("selects the active skill and the skill part of the inspected group", async () => {
+  it("saves the active skill and its choices and shows the choices of that skill", async () => {
     const build = await twoGroupBuild();
-    const inspectCalcs = vi.fn<Inspect>().mockResolvedValue(stubInspection(build, 500));
-    renderCalcs(build, inspectCalcs);
+    // Only the second active skill has parts.
+    const withParts = { ...NO_CHOICES, parts: ["Arrow", "Explosion", "Burning Ground"] };
+    const inspectCalcs = vi
+      .fn<Inspect>()
+      .mockResolvedValueOnce(stubInspection(build, 500))
+      .mockResolvedValueOnce({ ...stubInspection(build, 500), skill_choices: NO_CHOICES })
+      .mockResolvedValueOnce({ ...stubInspection(build, 500), skill_choices: withParts })
+      .mockResolvedValueOnce({ ...stubInspection(build, 500), skill_choices: NO_CHOICES });
+    const onUpdateChoices = vi.fn<UpdateChoices>().mockResolvedValue(true);
+    function calcsTab(edited: BuildView, buildRevision: number): JSX.Element {
+      return (
+        <CalcsTabHarness
+          build={edited}
+          buildRevision={buildRevision}
+          getStatBreakdown={noBreakdown}
+          inspectCalcs={inspectCalcs}
+          onUpdateChoices={onUpdateChoices}
+        />
+      );
+    }
+    const { rerender } = render(calcsTab(withCalcsSkill(build, 1), 1));
 
     selectGroup("1");
-    const active = screen.getByLabelText<HTMLSelectElement>("Calcs active skill");
+    const active = await screen.findByLabelText<HTMLSelectElement>("Calcs active skill");
     expect([...active.options].map((option) => option.textContent)).toStrictEqual([
       "Vaal Fireball",
       "Fireball",
     ]);
+    expect(screen.queryByLabelText("Calcs skill part")).toBeNull();
+
     fireEvent.change(active, { target: { value: "2" } });
-    const part = screen.getByLabelText<HTMLSelectElement>("Calcs skill part");
-    expect([...part.options].map((option) => option.value)).toStrictEqual(["1", "2", "3"]);
+    rerender(calcsTab(withCalcsSkill(build, 2), 2));
+    const part = await screen.findByLabelText<HTMLSelectElement>("Calcs skill part");
+    expect([active.value, part.options.length]).toStrictEqual(["2", 3]);
     fireEvent.change(part, { target: { value: "3" } });
 
+    fireEvent.change(active, { target: { value: "1" } });
+    rerender(calcsTab(withCalcsSkill(build, 1), 3));
     await vi.waitFor(() => {
-      expect(inspectCalcs).toHaveBeenLastCalledWith({
-        active_skill: 2,
-        group_index: 1,
-        skill_part: 3,
-      });
+      expect(screen.queryByLabelText("Calcs skill part")).toBeNull();
     });
-    expect(inspectCalcs.mock.calls.map(([target]) => target)).toStrictEqual([
-      {},
-      { group_index: 1 },
-      { active_skill: 2, group_index: 1 },
-      { active_skill: 2, group_index: 1, skill_part: 3 },
+    expect(active.value).toBe("1");
+    expect(onUpdateChoices.mock.calls.map(([input]) => input)).toStrictEqual([
+      { activeSkill: 2, choices: {}, groupIndex: 1 },
+      { choices: { skill_part: 3 }, groupIndex: 1 },
+      { activeSkill: 1, choices: {}, groupIndex: 1 },
     ]);
   });
 
@@ -201,12 +244,12 @@ describe("mock Calcs inspection", () => {
     await client.importBuild(POE1_XML);
     const before = await currentBuild(client);
 
-    const view = await client.inspectCalcs({ active_skill: 1, group_index: 0, skill_part: 1 });
+    const view = await client.inspectCalcs({ group_index: 0 });
     expect(view.stats["TotalDPS"]).toBe(before.stats["TotalDPS"]);
     await expect(client.inspectCalcs({ group_index: 3 })).rejects.toThrow("skill group 3");
-    await expect(client.inspectCalcs({ active_skill: 2, group_index: 0 })).rejects.toThrow(
-      "active skill 2",
-    );
+    await expect(
+      client.updateCalcsSkillChoices({ activeSkill: 2, choices: {}, groupIndex: 0 }),
+    ).rejects.toThrow("active skill 2");
 
     const after = await currentBuild(client);
     expect([after.is_dirty, after.main_socket_group, after.stats]).toStrictEqual([

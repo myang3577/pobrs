@@ -2,36 +2,21 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types, unicorn/no-null */
 
 import type {
-  AffixQuery,
   AllocMode,
-  ApplyAffixRequest,
   BuildView,
-  ClusterJewelCraftSpec,
-  ComparedItem,
   IpcClient,
-  ItemCraftPatch,
   NodeDiffPreview,
   PickRequest,
   PowerStat,
   RankAnointsInput,
-  VariantSlot,
 } from "./types";
 import { parseAnointRankResult, parseNodePowerResult, parseTreeUrl } from "./validate/node-power";
-import {
-  parseClusterJewelAffixPool,
-  parseClusterJewelCatalog,
-  parseItemAffixPool,
-} from "./validate/affixes";
-import { parseItemCard, parseItemComparisons } from "./validate/item-craft/item-queries";
-import {
-  parseItemDiffPreview,
-  parseNodeDiffPreview,
-  parseOptionalPath,
-} from "./validate/build-view";
+import { parseNodeDiffPreview, parseOptionalPath } from "./validate/build-view";
 import { parseTimelessFinderCatalog, parseTimelessSeedSearchResult } from "./validate/timeless";
 import type { SkillCommands } from "./types/gems";
 import type { TreeChoiceCommands } from "./types/tree";
 import { parseGemTooltip } from "./validate/gems";
+import { parseMonsterOptions } from "./validate/gems/choices";
 import { parseTreeSpecDiff } from "./validate/compare";
 
 type Invoke = (command: string, args?: Record<string, unknown>) => Promise<unknown>;
@@ -176,114 +161,24 @@ async function invokeDialog(invoke: Invoke, request: PickRequest): Promise<strin
   return parseOptionalPath(raw, "plugin:dialog|open");
 }
 
-type ItemCommands = Pick<
-  IpcClient,
-  | "addItem"
-  | "applyItemAffix"
-  | "availableItemAffixes"
-  | "clusterJewelAffixes"
-  | "clusterJewelCatalog"
-  | "craftClusterJewel"
-  | "deleteItem"
-  | "duplicatePoolItem"
-  | "equipCustomItem"
-  | "equipPoolItem"
-  | "compareItem"
-  | "itemCard"
-  | "previewEquipItem"
-  | "previewUpdateItemText"
-  | "setCharacterRune"
-  | "setItemModRange"
-  | "setItemRune"
-  | "setItemVariant"
-  | "setItemVariantSlot"
-  | "toggleFlask"
-  | "unequipSlot"
-  | "updateItemById"
-  | "updateItemCraft"
-  | "updateItemText"
->;
-
-function createItemCommands(invoke: Invoke, edit: EditCommand): ItemCommands {
-  return {
-    addItem: async (rawText: string) => edit("add_item", { rawText }),
-    applyItemAffix: async (itemId: number, request: ApplyAffixRequest) =>
-      edit("apply_item_affix", { itemId, request }),
-    availableItemAffixes: async (itemId: number, query: AffixQuery = {}) =>
-      parseItemAffixPool(
-        await invoke("available_item_affixes", { itemId, query }),
-        "available_item_affixes",
-      ),
-    clusterJewelAffixes: async (baseName: string, skillId: string) =>
-      parseClusterJewelAffixPool(
-        await invoke("cluster_jewel_affixes", { baseName, skillId }),
-        "cluster_jewel_affixes",
-      ),
-    clusterJewelCatalog: async () =>
-      parseClusterJewelCatalog(await invoke("cluster_jewel_catalog"), "cluster_jewel_catalog"),
-    compareItem: async (item: ComparedItem, slot: string | null) =>
-      parseItemComparisons(await invoke("compare_item", { item, slot }), "compare_item"),
-    craftClusterJewel: async (spec: ClusterJewelCraftSpec) => edit("craft_cluster_jewel", { spec }),
-    deleteItem: async (itemId: number) => edit("delete_item", { itemId }),
-    duplicatePoolItem: async (itemId: number) => edit("duplicate_pool_item", { itemId }),
-    equipCustomItem: async (slot: string, rawText: string) =>
-      edit("equip_custom_item", { rawText, slot }),
-    equipPoolItem: async (itemId: number, slot: string) =>
-      edit("equip_pool_item", { itemId, slot }),
-    itemCard: async (rawText: string) =>
-      parseItemCard(await invoke("item_card", { rawText }), "item_card"),
-    previewEquipItem: async (slot: string, rawText: string) =>
-      parseItemDiffPreview(
-        await invoke("preview_equip_item", { rawText, slot }),
-        "preview_equip_item",
-      ),
-    previewUpdateItemText: async (slot: string, rawText: string) =>
-      parseItemDiffPreview(
-        await invoke("preview_update_item_text", { rawText, slot }),
-        "preview_update_item_text",
-      ),
-    setCharacterRune: async (slot: string, runeName: string | null) =>
-      edit("set_character_rune", { runeName, slot }),
-    setItemModRange: async (itemId: number, lineId: number, value: number) =>
-      edit("set_item_mod_range", { itemId, lineId, value }),
-    setItemRune: async (itemId: number, socketIndex: number, runeName: string | null) =>
-      edit("set_item_rune", { itemId, runeName, socketIndex }),
-    setItemVariant: async (itemId: number, variant: number) =>
-      edit("set_item_variant", { itemId, variant }),
-    setItemVariantSlot: async (itemId: number, slot: VariantSlot, variantId: number) =>
-      edit("set_item_variant_slot", { itemId, slot, variantId }),
-    toggleFlask: async (slot: string) => edit("toggle_flask", { slot }),
-    unequipSlot: async (slot: string) => edit("unequip_slot", { slot }),
-    updateItemById: async (itemId: number, rawText: string) =>
-      edit("update_item_by_id", { itemId, rawText }),
-    updateItemCraft: async (itemId: number, patch: ItemCraftPatch) =>
-      edit("update_item_craft", { itemId, patch }),
-    updateItemText: async (slot: string, rawText: string) =>
-      edit("update_item_text", { rawText, slot }),
-  };
-}
-
-/** The gem tooltip and skill group order commands. */
+/** The gem tooltip, skill choice, monster library, and skill group order commands. */
 function createSkillCommands(invoke: Invoke, edit: EditCommand): SkillCommands {
   return {
     duplicateSkillGroup: async (groupIndex: number) =>
       edit("duplicate_skill_group", { groupIndex }),
-    getGemTooltip: async ({ game, gemId, level, nameSpec, quality, skillId }) =>
-      parseGemTooltip(
-        await invoke("get_gem_tooltip", { game, gemId, level, nameSpec, quality, skillId }),
-        "get_gem_tooltip",
-      ),
+    getGemTooltip: async (request) =>
+      parseGemTooltip(await invoke("get_gem_tooltip", { request }), "get_gem_tooltip"),
+    listMonsters: async (game, library) =>
+      parseMonsterOptions(await invoke("list_monsters", { game, library }), "list_monsters"),
     moveSkillGroup: async (fromIndex: number, toIndex: number) =>
       edit("move_skill_group", { fromIndex, toIndex }),
     pasteSkillGroup: async (paste) => edit("paste_skill_group", { paste }),
+    setMonsterLibrary: async (library, ids) => edit("set_monster_library", { ids, library }),
+    updateCalcsSkillChoices: async ({ groupIndex, activeSkill, choices }) =>
+      edit("update_calcs_skill_choices", { activeSkill, choices, groupIndex }),
+    updateMainSkillChoices: async (choices) => edit("update_main_skill_choices", { choices }),
   };
 }
 
-export {
-  createItemCommands,
-  createPassiveCommands,
-  createSkillCommands,
-  createTreeChoiceCommands,
-  invokeDialog,
-};
-export type { Invoke };
+export { createPassiveCommands, createSkillCommands, createTreeChoiceCommands, invokeDialog };
+export type { EditCommand, Invoke };

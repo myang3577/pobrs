@@ -16,6 +16,17 @@ const HIT_AFTER_STAGES_SKILLS: [&str; 2] = ["DetonatingArrowPlayer", "Supercharg
 const CHANNEL_STAGES_SKILLS: [&str; 3] =
     ["TemperWeaponPlayer", "FlameblastPlayer", "IncineratePlayer"];
 
+/// Highest number of stages of a multi-stage skill.
+pub(in crate::calc::offence) fn max_stages(
+    main: &MainSkill<'_>,
+    db: &ModDB<'_>,
+    cfg: &EvalConfig,
+) -> Option<f64> {
+    let name = format!("Multiplier:{}MaxStages", main.skill.name.replace(' ', ""));
+    let stages = db.sum(ModType::Base, &[&name], cfg);
+    (stages > 0.0).then_some(stages)
+}
+
 /// Applies the stage multipliers of a multi-stage skill (`CalcActiveSkill.lua:890-900`), with
 /// stage 1 when the build has no `skillStageCount`. Returns the stage.
 fn apply_stages(
@@ -24,19 +35,18 @@ fn apply_stages(
     base_cfg: &EvalConfig,
 ) -> Option<f64> {
     let skill_tag = main.skill.name.replace(' ', "");
-    let sum = |db: &ModDB<'_>, suffix: &str| {
-        let name = format!("Multiplier:{skill_tag}{suffix}");
-        db.sum(ModType::Base, &[&name], base_cfg)
-    };
-    let max_stages = sum(base_db, "MaxStages");
-    if max_stages <= 0.0 {
-        return None;
-    }
+    let max_stages = max_stages(main, base_db, base_cfg)?;
     let saved = main
         .gem
         .and_then(|g| g.skill_stage_count)
         .map_or(1.0, f64::from);
-    let raw_stage = saved.max(1.0 + sum(base_db, "MinimumStage"));
+    let raw_stage = saved.max(
+        1.0 + base_db.sum(
+            ModType::Base,
+            &[&format!("Multiplier:{skill_tag}MinimumStage")],
+            base_cfg,
+        ),
+    );
     if raw_stage <= 0.0 {
         return None;
     }

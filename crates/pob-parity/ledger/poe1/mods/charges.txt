@@ -1,8 +1,14 @@
 poe1/mods/#% chance to Poison per Power Charge
 poe1/mods/#% chance to gain a Brine Charge instead of an Endurance Charge
+poe1/mods/#% increased Charged Dash Damage
+poe1/mods/#% increased Flicker Strike Damage per Frenzy Charge
+poe1/mods/#% increased Shield Charge Attack Speed
+poe1/mods/#% increased Shield Charge Damage
 poe1/mods/+# metres to Melee Strike Range while at Maximum Frenzy Charges
+poe1/mods/+# to Level of all Shield Charge Gems
 poe1/mods/Adds # to # Cold Damage to Hits against you per Frenzy Charge
 poe1/mods/Gain Absorption Charges instead of Power Charges
 poe1/mods/Gain Affliction Charges instead of Frenzy Charges
 poe1/mods/Gain Brutal Charges instead of Endurance Charges
 poe1/mods/Gain Fanaticism for # seconds on reaching Maximum Fanatic Charges
+poe1/mods/Viper Strike and Pestilent Strike deal #% increased Attack Damage per Frenzy Charge

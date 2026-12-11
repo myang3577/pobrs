@@ -4,18 +4,25 @@
 // Props and callback signatures are readonly at the interface level.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import type { CalcsSkillTarget, GemView, SkillGroupView } from "../../../backend/types";
+import type { CalcsSkillTarget, SkillGroupView } from "../../../backend/types";
 import type { JSX, ReactNode } from "react";
+import type { CalcsSkillChoicesInput } from "../../../backend/types/calcs";
+import { SkillChoiceControls } from "../../../shared/skill-choices/SkillChoiceControls";
+import type { SkillChoices } from "../../../backend/types/skill-choices";
 import { withKeys } from "../../with-keys";
 
 interface CalcsSkillBarProps {
   readonly skills: readonly SkillGroupView[];
   /** Skill to calculate. `undefined` shows the main skill of the build. */
   readonly target: CalcsSkillTarget | undefined;
+  /** Choices of the skill of `target`, once it is calculated. */
+  readonly choices: SkillChoices | null | undefined;
   readonly status: "error" | "loading" | "ready";
   readonly error: string | undefined;
   /** Selects a skill. Without a target, the tab shows the main skill. */
   readonly onChange: (target?: CalcsSkillTarget) => void;
+  /** Changes the choices of the Calcs tab. */
+  readonly onUpdate: (input: CalcsSkillChoicesInput) => Promise<boolean>;
   /** Other controls of the calculation. */
   readonly children?: ReactNode;
 }
@@ -24,35 +31,27 @@ interface CalcsSkillBarProps {
 interface InspectedGroup {
   readonly group: SkillGroupView;
   readonly groupIndex: number;
-  readonly target: CalcsSkillTarget;
-  readonly onChange: (target: CalcsSkillTarget) => void;
+  readonly onUpdate: CalcsSkillBarProps["onUpdate"];
 }
 
 const MAIN_SKILL = "main";
 const FIRST = 1;
 const NONE = 0;
 
-/** Effective 1-based active skill index: explicit override validated strictly, omitted clamped. */
-function resolvedActiveSkill(group: SkillGroupView, target?: CalcsSkillTarget): number | undefined {
+/** The 1-based active skill that the saved number `selected` selects. */
+function clampedSkill(group: SkillGroupView, selected: number): number | undefined {
   const count = group.active_skills.length;
   if (count === NONE) {
     return undefined;
   }
-  const explicit = target?.active_skill;
-  if (explicit !== undefined) {
-    if (explicit < FIRST || explicit > count) {
-      return undefined;
-    }
-    return explicit;
-  }
-  return Math.min(Math.max(group.main_active_skill, FIRST), count);
+  return Math.min(Math.max(selected, FIRST), count);
 }
 
 function groupName(group: SkillGroupView): string {
   if (group.label !== null && group.label !== "") {
     return group.label;
   }
-  const active = resolvedActiveSkill(group);
+  const active = clampedSkill(group, group.main_active_skill);
   if (active !== undefined) {
     const activeName = group.active_skills[active - FIRST];
     if (activeName !== undefined) {
@@ -71,56 +70,15 @@ function groupOptionLabel(group: SkillGroupView, index: number): string {
   return `${label} (disabled)`;
 }
 
-/** Numbers `1..=count`. */
-function oneBased(count: number): readonly number[] {
-  return Array.from({ length: count }, (_unused, index) => index + FIRST);
-}
-
-interface ActiveSkillPartInfo {
-  readonly gem: GemView;
-  readonly partCount: number;
-}
-
-function gemAtActiveIndex(group: SkillGroupView, index: number): GemView | undefined {
-  const gemIndex = group.active_skill_gems[index];
-  if (gemIndex === undefined) {
-    return undefined;
-  }
-  return group.gems[gemIndex];
-}
-
-/** The gem and skill-specific part count for the active skill of `target` in `group`. */
-function activeSkillPartInfo(
-  group: SkillGroupView,
-  target: CalcsSkillTarget,
-): ActiveSkillPartInfo | undefined {
-  const active = resolvedActiveSkill(group, target);
-  if (active === undefined) {
-    return undefined;
-  }
-  const index = active - FIRST;
-  const gem = gemAtActiveIndex(group, index);
-  const partCount = group.active_skill_part_counts[index];
-  if (gem === undefined || partCount === undefined) {
-    return undefined;
-  }
-  return { gem, partCount };
-}
-
-function renderActiveSkillSelect({
-  group,
-  groupIndex,
-  target,
-  onChange,
-}: InspectedGroup): JSX.Element {
+function renderActiveSkillSelect({ group, groupIndex, onUpdate }: InspectedGroup): JSX.Element {
   return (
     <label>
       Active skill{" "}
       <select
         aria-label="Calcs active skill"
-        value={resolvedActiveSkill(group, target) ?? FIRST}
+        value={clampedSkill(group, group.main_active_skill_calcs) ?? FIRST}
         onChange={(event) => {
-          onChange({ active_skill: Number(event.target.value), group_index: groupIndex });
+          void onUpdate({ activeSkill: Number(event.target.value), choices: {}, groupIndex });
         }}
       >
         {withKeys(group.active_skills, (name) => name).map(({ item, key }, offset) => (
@@ -133,37 +91,21 @@ function renderActiveSkillSelect({
   );
 }
 
-function renderSkillPartSelect(
-  { gem, partCount }: ActiveSkillPartInfo,
-  { target, onChange }: Pick<InspectedGroup, "onChange" | "target">,
+function renderTargetSelects(
+  inspected: InspectedGroup,
+  choices: CalcsSkillBarProps["choices"],
 ): JSX.Element {
-  const selected = target.skill_part ?? gem.skill_part ?? FIRST;
-  return (
-    <label>
-      Skill part{" "}
-      <select
-        aria-label="Calcs skill part"
-        value={Math.min(Math.max(selected, FIRST), partCount)}
-        onChange={(event) => {
-          onChange({ ...target, skill_part: Number(event.target.value) });
-        }}
-      >
-        {oneBased(partCount).map((part) => (
-          <option key={part} value={part}>
-            Part {part}
-          </option>
-        ))}
-      </select>
-    </label>
-  );
-}
-
-function renderTargetSelects(inspected: InspectedGroup): JSX.Element {
-  const info = activeSkillPartInfo(inspected.group, inspected.target);
+  const { group, groupIndex, onUpdate } = inspected;
   return (
     <>
-      {inspected.group.active_skills.length > FIRST && renderActiveSkillSelect(inspected)}
-      {info !== undefined && info.partCount > FIRST && renderSkillPartSelect(info, inspected)}
+      {group.active_skills.length > FIRST && renderActiveSkillSelect(inspected)}
+      {choices && (
+        <SkillChoiceControls
+          choices={choices}
+          name="Calcs skill"
+          onChange={async (update) => onUpdate({ choices: update, groupIndex })}
+        />
+      )}
     </>
   );
 }
@@ -189,16 +131,16 @@ function renderStatus(
 }
 
 function inspectedGroup(props: CalcsSkillBarProps): InspectedGroup | undefined {
-  const { skills, target, onChange } = props;
+  const { skills, target, onUpdate } = props;
   const groupIndex = target?.group_index;
-  if (target === undefined || groupIndex === undefined) {
+  if (groupIndex === undefined) {
     return undefined;
   }
   const group = skills[groupIndex];
   if (group === undefined) {
     return undefined;
   }
-  return { group, groupIndex, onChange, target };
+  return { group, groupIndex, onUpdate };
 }
 
 function selectGroup(value: string, onChange: CalcsSkillBarProps["onChange"]): void {
@@ -210,8 +152,8 @@ function selectGroup(value: string, onChange: CalcsSkillBarProps["onChange"]): v
 }
 
 /**
- * Selects the skill group, active skill, and skill part that the Calcs tab calculates. The
- * selection does not change the main skill of the build.
+ * Selects the skill group that the Calcs tab calculates, and the choices about its skill. The build
+ * saves the choices apart from those of the main output.
  */
 function CalcsSkillBar(props: CalcsSkillBarProps): JSX.Element {
   const inspected = inspectedGroup(props);
@@ -234,7 +176,7 @@ function CalcsSkillBar(props: CalcsSkillBarProps): JSX.Element {
           ))}
         </select>
       </label>
-      {inspected !== undefined && renderTargetSelects(inspected)}
+      {inspected !== undefined && renderTargetSelects(inspected, props.choices)}
       {props.children}
       {renderStatus(props.status, props.error)}
     </div>

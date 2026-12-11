@@ -11,13 +11,13 @@ import type {
   ExportedBuild,
   Game,
   GameAssetManifest,
+  GemRankingResult,
   IpcClient,
-  RankSupportGemsInput,
-  SupportRankingResult,
+  RankGemsInput,
 } from "../types";
 import { attachSetSnapshots, copySetSnapshots, getSetSnapshots, parseSetSnapshots } from "./sets";
 import { mockBaseItems, mockRares, mockUniques } from "./base-items";
-import { mockGems, mockSupportRanking } from "./gems";
+import { mockGemRanking, mockGems } from "./gems";
 import type { BuildFileMockContext } from "../build-files/mock-commands";
 import type { SetSnapshots } from "./sets";
 import { createBuildFileMockCommands } from "../build-files/mock-commands";
@@ -181,22 +181,19 @@ type NativeMockCommands = Pick<
   | "listRunes"
   | "listRares"
   | "listUniques"
-  | "rankSupportGems"
+  | "rankGems"
 >;
 
 interface NativeMockContext extends BuildFileMockContext {
   readonly activeGame: () => Game;
 }
 
-function rankSupports(
-  context: NativeMockContext,
-  input: RankSupportGemsInput,
-): SupportRankingResult {
+function rankGems(context: NativeMockContext, input: RankGemsInput): GemRankingResult {
   const build = context.requireBuild();
   if (!context.loaded.has(build.game)) {
     throw new Error(`no game data loaded for ${build.game}`);
   }
-  return mockSupportRanking(build, input);
+  return mockGemRanking(build, input);
 }
 
 /** The list of a game, or an empty list when its data is not loaded. */
@@ -220,7 +217,7 @@ function createNativeMockCommands(context: NativeMockContext): NativeMockCommand
     listRares: async (game: Game) => listLoaded(context, game, mockRares),
     listRunes: async (game: Game) => listLoaded(context, game, mockRunes),
     listUniques: async (game: Game) => listLoaded(context, game, mockUniques),
-    rankSupportGems: async (input: RankSupportGemsInput) => rankSupports(context, input),
+    rankGems: async (input: RankGemsInput) => rankGems(context, input),
   };
 }
 

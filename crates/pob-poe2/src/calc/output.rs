@@ -3,6 +3,7 @@
 use std::collections::BTreeMap;
 
 use pob_core::mod_db::ModQueryResult;
+use pob_core::skills::choices::SkillChoices;
 use pob_core::{FullDpsPart, FullDpsSkillRow, MINION_STAT_PREFIX, SkillState};
 use pob_data_gen::game_data::ConfigUsage;
 
@@ -37,6 +38,8 @@ pub struct CalcOutput {
     pub group_spirit_reservations: Vec<GroupSpiritReservation>,
     /// Contributions from skills included in Full DPS.
     pub full_dps_skills: Vec<FullDpsSkillRow>,
+    /// Choices of the main skill, when a gem grants it.
+    pub skill_choices: Option<SkillChoices>,
     /// Parts of Full DPS with a DPS above zero.
     pub full_dps_parts: Vec<FullDpsPart>,
     /// State of the main skill of the player.

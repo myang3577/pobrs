@@ -16,7 +16,7 @@ fn game_data() -> Value {
         "bases": [{"name": "Ring", "item_type": "Ring", "tags": [], "implicit_mod_types": [],
             "req_level": 0, "req_str": 0, "req_dex": 0, "req_int": 0, "hidden": false}],
         "gems": [{"id": "gem", "name": "Gem", "granted_effect_id": "skill", "tags": [],
-            "additional_granted_effect_ids": [], "granted_effect_display_order": [], "req_str": 0, "req_dex": 0, "req_int": 0,
+            "additional_granted_effect_ids": [], "granted_effect_display_order": [], "listing": "listed", "req_str": 0, "req_dex": 0, "req_int": 0,
             "natural_max_level": 20, "is_support": false}],
         "skills": [{"id": "skill", "name": "Skill", "is_support": false, "skill_types": [],
             "require_skill_types": [], "add_skill_types": [], "exclude_skill_types": [],
@@ -25,7 +25,7 @@ fn game_data() -> Value {
             "add_flags": [], "weapon_types": [], "minion_skill_types": [],
             "ignore_minion_types": false, "cannot_be_supported": false, "side_bar": "show",
             "parts": [{"name": "Part", "flags": {}}],
-            "add_minion_list": [], "supported_actor": "any",
+            "add_minion_list": [], "supported_actor": "any", "supported_skills": "any",
             "quality_stats": [{"stat": "s", "per_quality": 1, "stat_set_indexes": []}]}],
         "minions": {"minion": {"name": "Minion", "life": 1, "damage": 1, "attack_time": 1,
             "fire_resist": 0, "cold_resist": 0, "lightning_resist": 0, "chaos_resist": 0,
@@ -99,6 +99,7 @@ fn gem_or_skill_without_an_exported_field_does_not_load() -> TestResult {
                 &[
                     "additional_granted_effect_ids",
                     "granted_effect_display_order",
+                    "listing",
                 ],
             ),
             (
@@ -118,6 +119,7 @@ fn gem_or_skill_without_an_exported_field_does_not_load() -> TestResult {
                     "minion_item_source",
                     "add_minion_list",
                     "supported_actor",
+                    "supported_skills",
                 ],
             ),
             (

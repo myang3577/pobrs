@@ -4,12 +4,16 @@
 import type {
   AddGemInput,
   GemColor,
+  GemCorruption,
   GemOption,
+  GemRankingResult,
+  GroupSource,
   GroupWeaponSets,
-  RankSupportGemsInput,
-  SupportRankingResult,
+  RankGemsInput,
+  SkillChoices,
   UpdateGemInput,
   UpdateSkillGroupInput,
+  VaalSkill,
 } from "./gems";
 import type {
   AffixQuery,
@@ -130,6 +134,12 @@ interface GemView {
   readonly skill_id?: string | null | undefined;
   /** Attribute color. Absent without loaded game data or for an item-granted skill. */
   readonly color?: GemColor | undefined;
+  /** The skills of a Vaal gem. Empty for other gems. */
+  readonly vaal_skills: readonly VaalSkill[];
+  /** Corruption of a PoE 2 gem. `null` for a PoE 1 gem and for a granted gem. */
+  readonly corruption: GemCorruption | null;
+  /** Whether an item or a passive grants the gem, so the user cannot change it. */
+  readonly is_granted: boolean;
 }
 
 interface SkillGroupView {
@@ -141,10 +151,14 @@ interface SkillGroupView {
   readonly imbued_support: string | null;
   /** Source of a generated group, for example `Item:10:Name`. Null for user groups. */
   readonly source: string | null;
+  /** The item or the passive that grants the group. `null` for user groups. */
+  readonly granted_by: GroupSource | null;
   /** Socket-group skill count override (`groupCount`). `null` uses per-gem count. */
   readonly group_count: number | null;
   /** 1-based index of the main active skill in the group. */
   readonly main_active_skill: number;
+  /** The same for the Calcs tab. */
+  readonly main_active_skill_calcs: number;
   /** Ordered display names of enabled active skills in `main_active_skill` index order. */
   readonly active_skills: readonly string[];
   /** Index in `gems` of the gem that grants each entry of `active_skills`. */
@@ -215,6 +229,12 @@ interface BuildView {
   readonly sidebar: SidebarView;
   /** Contributions of the skills included in Full DPS. */
   readonly full_dps_skills: readonly FullDpsSkillRow[];
+  /** Choices of the main skill. `null` when no gem grants it or there is no game data. */
+  readonly skill_choices: SkillChoices | null;
+  /** Minion types of the spectres of the build. */
+  readonly spectres: readonly string[];
+  /** Minion types of the tamed beasts of the build. PoE 2 only. */
+  readonly beast_companions: readonly string[];
   readonly skills: readonly SkillGroupView[];
   readonly items: readonly ItemView[];
   /** All items in the build (equipped and unequipped), in build order. */
@@ -400,7 +420,7 @@ interface IpcClient extends TopicCommands {
   /** Compares two passive tree specs of the active build by 1-based position. */
   compareTreeSpecs: (baseSpecIndex: number, targetSpecIndex: number) => Promise<TreeSpecDiff>;
   /** The stat change of adding each compatible support gem to a skill group. */
-  rankSupportGems: (input: RankSupportGemsInput) => Promise<SupportRankingResult>;
+  rankGems: (input: RankGemsInput) => Promise<GemRankingResult>;
   /** Replaces the active build with a clean level 1 build of the game. */
   newBuild: (game: Game) => Promise<BuildView>;
   setMainSocketGroup: (mainSocketGroup: number) => Promise<BuildView>;
@@ -547,10 +567,10 @@ export type {
   AddGemInput,
   GemColor,
   GemOption,
-  RankSupportGemsInput,
-  SupportRankEntry,
-  SupportRankStat,
-  SupportRankingResult,
+  RankGemsInput,
+  GemRankEntry,
+  GemRankStat,
+  GemRankingResult,
   UpdateGemInput,
   UpdateSkillGroupInput,
 } from "./gems";

@@ -39,7 +39,7 @@ pub(in crate::calc) fn reserved_percent(
     spec: &SkillGroup,
     skill: &SkillDef,
 ) -> [f64; 2] {
-    gems::enabled_groups(env.doc, env.data, &env.db)
+    gems::enabled_groups(env)
         .iter()
         .filter(|group| std::ptr::eq(group.spec, spec))
         .flat_map(|group| group.actives.iter().map(move |active| (group, active)))

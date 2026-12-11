@@ -3,7 +3,10 @@
 use pob_data_gen::game_data::{GameDataBundle, SkillDef};
 use serde_json::{Value, json};
 
-use crate::data;
+use pob_poe1::calc::Poe1CalcOutput;
+
+use crate::calc::fixtures::{START_NODE, eval_bundle, gem};
+use crate::{Gear, Spec, data, item};
 
 pub(in crate::calc) fn test_attack_skill(
     id: &str,
@@ -51,7 +54,7 @@ pub(in crate::calc) fn test_attack_skill(
 
 pub(in crate::calc) fn make_gem_def(id: &str, is_support: bool) -> Value {
     json!({
-        "additional_granted_effect_ids": [], "granted_effect_display_order": [],
+        "additional_granted_effect_ids": [], "granted_effect_display_order": [], "listing": "listed",
         "id": format!("Gem{id}"),
         "name": id,
         "granted_effect_id": id,
@@ -115,4 +118,23 @@ pub(in crate::calc) fn empty_skill(
     skill["is_support"] = json!(is_support);
     skill["require_skill_types"] = json!(require_skill_types);
     skill
+}
+
+/// Calculates a build with the gem in a Plate Vest that has the line.
+pub(in crate::calc) fn eval_in_plate_vest(
+    bundle: &GameDataBundle,
+    gem_name: &str,
+    line: &str,
+) -> Result<Poe1CalcOutput, Box<dyn std::error::Error>> {
+    let gear = [Gear {
+        slot: "Body Armour",
+        text: item("Plate Vest", &[line]),
+    }];
+    let gem = gem(gem_name);
+    let spec = Spec {
+        gear: &gear,
+        groups: &format!(r#"<Skill enabled="true" slot="Body Armour">{gem}</Skill>"#),
+        ..Spec::default()
+    };
+    eval_bundle(&spec, &[START_NODE], bundle)
 }

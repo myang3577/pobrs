@@ -16,7 +16,7 @@ import type {
   Game,
   IpcClient,
   LoadoutSelection,
-  RankSupportGemsInput,
+  RankGemsInput,
   SetBuildHeaderInput,
   SetCharacterChoicesInput,
   SetKind,
@@ -24,7 +24,6 @@ import type {
   UpdateSkillGroupInput,
 } from "./types";
 import {
-  createItemCommands,
   createPassiveCommands,
   createSkillCommands,
   createTreeChoiceCommands,
@@ -42,16 +41,18 @@ import {
 } from "./validate/build-view";
 import {
   parseBaseItemOptions,
-  parseGemOptions,
+  parseRanking,
+  parseRareItems,
+  parseRuneOptions,
   parseUniqueItemOptions,
-} from "./validate/primitives";
-import { parseRanking, parseRareItems } from "./validate/item-craft/item-lists";
+} from "./validate/item-craft/item-lists";
 import type { Invoke } from "./ipc-commands";
 import { createBuildFileCommands } from "./build-files/commands";
+import { createItemCommands } from "./ipc-item-commands";
 import { createMockClient } from "./mock-backend";
 import { parseGameAssetManifest } from "./validate/assets";
-import { parseRuneOptions } from "./validate/items";
-import { parseSupportRankingResult } from "./validate/gems";
+import { parseGemOptions } from "./validate/primitives";
+import { parseGemRankingResult } from "./validate/gems";
 
 interface TauriGlobal {
   readonly __TAURI_INTERNALS__?: { readonly invoke: Invoke };
@@ -81,7 +82,7 @@ type EditCommands = Omit<
   | "listRares"
   | "listUniques"
   | "loadGameData"
-  | "rankSupportGems"
+  | "rankGems"
   | "rankItems"
   | "switchGame"
 >;
@@ -188,13 +189,13 @@ function createTauriClient(invoke: Invoke): IpcClient {
       parseUniqueItemOptions(await invoke("list_uniques", { game }), "list_uniques"),
     loadGameData: async (game: Game, dir: string) =>
       parseAppStatus(await invoke("load_game_data", { dir, game }), "load_game_data"),
+    rankGems: async ({ groupIndex, level, quality, stat }: RankGemsInput) =>
+      parseGemRankingResult(
+        await invoke("rank_gems", { groupIndex, level, quality, stat }),
+        "rank_gems",
+      ),
     rankItems: async (stat: string, texts: readonly string[], slot: string | null) =>
       parseRanking(await invoke("rank_items", { slot, stat, texts }), "rank_items"),
-    rankSupportGems: async ({ groupIndex, level, quality, stat }: RankSupportGemsInput) =>
-      parseSupportRankingResult(
-        await invoke("rank_support_gems", { groupIndex, level, quality, stat }),
-        "rank_support_gems",
-      ),
     switchGame: async (game: Game) =>
       parseAppStatus(await invoke("switch_game", { game }), "switch_game"),
     ...createBuildFileCommands(invoke),

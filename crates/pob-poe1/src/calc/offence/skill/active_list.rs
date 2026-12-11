@@ -35,30 +35,14 @@ pub(in crate::calc) fn group_active_skills<'a>(
         .collect()
 }
 
-/// Returns `(gem_index, name, part_count)` for each enabled active skill of `group`, in
-/// `main_active_skill` index order.
+/// Returns each enabled active skill of `group` with the index of its gem, in `main_active_skill`
+/// index order.
 #[must_use]
-pub fn group_active_skill_entries(
-    data: &GameDataBundle,
-    group: &SkillGroup,
-) -> Vec<(usize, String, u32)> {
+pub fn group_active_skill_entries<'a>(
+    data: &'a GameDataBundle,
+    group: &'a SkillGroup,
+) -> Vec<(usize, &'a SkillDef)> {
     group_active_skills_indexed(data, group)
-        .map(|(gem_index, spec, skill)| {
-            let name = if skill.name.is_empty() {
-                spec.name_spec.clone()
-            } else {
-                skill.name.clone()
-            };
-            (gem_index, name, skill.part_count())
-        })
-        .collect()
-}
-
-/// Returns display names of enabled active skills in `group`, in `main_active_skill` index order.
-#[must_use]
-pub fn group_active_skill_names(data: &GameDataBundle, group: &SkillGroup) -> Vec<String> {
-    group_active_skill_entries(data, group)
-        .into_iter()
-        .map(|(_, name, _)| name)
+        .map(|(gem_index, _, skill)| (gem_index, skill))
         .collect()
 }

@@ -2,7 +2,7 @@
 
 use std::rc::Rc;
 
-use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModFlags, ModStore, ModValue};
+use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModFlags};
 
 use super::super::super::skill::MainSkill;
 use super::super::super::{SkillDetails, SkillUse, calculate_skill_with, seed_offence_pools};
@@ -10,7 +10,7 @@ use super::TriggerContext;
 use super::rotation::Package;
 use crate::calc::modlib::{skill_data_flag, skill_data_num};
 use crate::calc::output::Poe1CalcOutput;
-use crate::calc::setup::Env;
+use crate::calc::setup::{Env, granted_skills};
 
 /// A skill of the player.
 pub(in super::super::super) struct Candidate<'e> {
@@ -91,29 +91,14 @@ pub(in super::super::super) fn granted_trigger(
     env: &Env<'_>,
     skill: &MainSkill<'_>,
 ) -> Option<GrantedTrigger> {
-    let source = skill.group()?.source.as_deref()?;
-    if source == "Explode" {
+    let group = skill.group()?;
+    if group.source.as_deref() == Some("Explode") {
         return Some(GrantedTrigger { chance: None });
     }
-    env.db
-        .tabulate(None, &["ExtraSkill"], &EvalConfig::default())
-        .into_iter()
-        .filter(|entry| entry.source_mod.source.as_deref() == Some(source))
-        .find_map(|entry| {
-            let ModValue::ListEntry(fields) = &entry.value else {
-                return None;
-            };
-            let text = |key: &str| match fields.get(key) {
-                Some(ModValue::Text(text)) => text.as_str(),
-                _ => "",
-            };
-            let is_skill = text("skillName").eq_ignore_ascii_case(&skill.skill.name)
-                || text("skillId") == skill.skill.id;
-            let triggered = fields.get("triggered").is_some_and(ModValue::is_truthy);
-            (is_skill && triggered).then(|| GrantedTrigger {
-                chance: fields.get("triggerChance").and_then(ModValue::as_number),
-            })
-        })
+    let granted = granted_skills::of_group(&env.granted_skills, group)?;
+    granted.triggered.then_some(GrantedTrigger {
+        chance: granted.trigger_chance,
+    })
 }
 
 /// The skill that triggers, with its outputs.

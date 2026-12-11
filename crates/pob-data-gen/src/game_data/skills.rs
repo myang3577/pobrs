@@ -6,6 +6,20 @@ use serde::{Deserialize, Serialize};
 
 use crate::constants::{SkillStatMapping, StatModTemplate};
 
+/// Gem lists that offer a gem.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum GemListing {
+    /// Every gem list.
+    Listed,
+    /// The list of imbued supports only (`PoE` 1).
+    Imbued,
+    /// The list of gems, when the user asks for gems that the game does not drop any more.
+    Legacy,
+    /// No list: a gem that only items or the passive tree grant.
+    Hidden,
+}
+
 /// A gem that grants one or two skills.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct GemDef {
@@ -38,6 +52,8 @@ pub struct GemDef {
     pub natural_max_level: u32,
     /// True for support gems.
     pub is_support: bool,
+    /// Gem lists that offer the gem.
+    pub listing: GemListing,
 }
 
 /// Per-level skill data that does not depend on the stat set.
@@ -243,6 +259,8 @@ pub struct SkillDef {
     pub add_minion_list: Vec<String>,
     /// Upstream `isTrigger` (`PoE 1` supports): whose skills the support can support.
     pub supported_actor: SupportedActor,
+    /// Upstream `supportGemsOnly` (supports): the kind of skills that the support can support.
+    pub supported_skills: SupportedSkills,
 }
 
 /// Where the items that the minions of a skill use come from.
@@ -265,6 +283,17 @@ pub enum SupportedActor {
     Any,
     /// The player. The support triggers the skill, which it cannot do for a minion.
     Player,
+}
+
+/// Kind of skills that a support can support.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SupportedSkills {
+    /// Skills of gems, and skills that items and passives grant.
+    #[default]
+    Any,
+    /// Skills of gems.
+    Gems,
 }
 
 impl SkillDef {

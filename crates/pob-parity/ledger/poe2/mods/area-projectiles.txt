@@ -1,3 +1,6 @@
 poe2/mods/#% increased Area of Effect while Unarmed
+poe2/mods/#% increased Area of Effect while you have Arcane Surge
 poe2/mods/#% increased Projectile Attack Damage per # Accuracy Rating
+poe2/mods/#% reduced Spell Area Damage
 poe2/mods/Cannot use Projectile Attacks
+poe2/mods/Nova Spells have #% less Area of Effect

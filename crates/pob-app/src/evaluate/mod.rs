@@ -19,8 +19,9 @@ use std::thread;
 use pob_core::breakdown::{FullDpsPart, FullDpsSkillRow, StatBreakdown};
 use pob_core::build_xml::{BuildDocument, TreeSpec};
 use pob_core::mod_db::ModQueryResult;
+use pob_core::skills::choices::SkillChoices;
 use pob_core::tree_annotations::PassiveTreeAnnotations;
-use pob_core::{CalcMode, CalcRequest, Game, SkillState};
+use pob_core::{CalcMode, CalcRequest, Game, MINION_STAT_PREFIX, SkillState};
 use pob_data_gen::constants::GameConstants;
 use pob_data_gen::display::DisplayData;
 use pob_data_gen::game_data::ConfigUsage;
@@ -42,6 +43,18 @@ pub use weapon_sets::{FixedWeaponSets, GroupWeaponSets, skill_group_weapon_sets}
 
 use crate::{AppError, GameBundle};
 
+/// Damage stats of a skill that its minion also has.
+const MINION_DAMAGE_STATS: [&str; 8] = [
+    "TotalDPS",
+    "CombinedDPS",
+    "AverageDamage",
+    "TotalDot",
+    "BleedDPS",
+    "IgniteDPS",
+    "TotalPoisonDPS",
+    "PoisonDPS",
+];
+
 /// Calculated `mainOutput` stats of one build, for either game.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct UnifiedCalcOutput {
@@ -61,6 +74,9 @@ pub struct UnifiedCalcOutput {
     /// Contributions of the skills included in Full DPS, with finite values only.
     #[serde(default)]
     pub full_dps_skills: Vec<FullDpsSkillRow>,
+    /// Choices of the main skill, when a gem grants it.
+    #[serde(default)]
+    pub skill_choices: Option<SkillChoices>,
     /// Parts of Full DPS with a finite DPS above zero.
     #[serde(default)]
     pub full_dps_parts: Vec<FullDpsPart>,
@@ -76,10 +92,44 @@ pub struct UnifiedCalcOutput {
 }
 
 impl UnifiedCalcOutput {
+    /// Returns an output without stats.
+    #[must_use]
+    pub fn empty(game: Game) -> Self {
+        Self {
+            game,
+            stats: BTreeMap::new(),
+            flags: BTreeMap::new(),
+            strings: BTreeMap::new(),
+            warnings: Vec::new(),
+            group_spirit_reservations: None,
+            full_dps_skills: Vec::new(),
+            skill_choices: None,
+            full_dps_parts: Vec::new(),
+            skill: SkillState::default(),
+            minion_skill: SkillState::default(),
+            config_usage: None,
+        }
+    }
+
     /// Returns a numeric stat.
     #[must_use]
     pub fn stat(&self, name: &str) -> Option<f64> {
         self.stats.get(name).copied()
+    }
+
+    /// Returns the finite value of the stat `key`. The damage of a skill includes the minion of the
+    /// main skill (`Data.lua:196-222`). `FullDPS` already counts the minions.
+    pub(crate) fn stat_with_minion(&self, key: &str) -> Option<f64> {
+        let is_damage = MINION_DAMAGE_STATS.contains(&key);
+        let minion = is_damage.then(|| self.stat(&format!("{MINION_STAT_PREFIX}{key}")));
+        let minion = minion.flatten().filter(|value| value.is_finite());
+        match self.stat(key) {
+            Some(value) => value
+                .is_finite()
+                .then(|| value + minion.unwrap_or_default()),
+            // A skill that only its minion uses.
+            None => minion,
+        }
     }
 
     /// Returns all stats as JSON values keyed like a golden `mainOutput`.
@@ -97,26 +147,6 @@ impl UnifiedCalcOutput {
             .iter()
             .map(|(k, v)| (k.clone(), v.clone().into()));
         numbers.chain(flags).chain(strings).collect()
-    }
-}
-
-impl UnifiedCalcOutput {
-    /// Returns an output without stats.
-    #[must_use]
-    pub fn empty(game: Game) -> Self {
-        Self {
-            game,
-            stats: BTreeMap::new(),
-            flags: BTreeMap::new(),
-            strings: BTreeMap::new(),
-            warnings: Vec::new(),
-            group_spirit_reservations: None,
-            full_dps_skills: Vec::new(),
-            full_dps_parts: Vec::new(),
-            skill: SkillState::default(),
-            minion_skill: SkillState::default(),
-            config_usage: None,
-        }
     }
 }
 
@@ -305,6 +335,7 @@ fn poe1_output(
         warnings: Vec::new(),
         group_spirit_reservations: None,
         full_dps_skills: finite_full_dps_rows(out.full_dps_skills),
+        skill_choices: out.skill_choices,
         full_dps_parts: finite_full_dps_parts(out.full_dps_parts),
         skill: out.skill,
         minion_skill: out.minion_skill,
@@ -321,6 +352,7 @@ fn poe2_output(result: pob_poe2::calc::CalcResult) -> UnifiedCalcOutput {
         warnings: result.warnings,
         group_spirit_reservations: Some(result.output.group_spirit_reservations),
         full_dps_skills: finite_full_dps_rows(result.output.full_dps_skills),
+        skill_choices: result.output.skill_choices,
         full_dps_parts: finite_full_dps_parts(result.output.full_dps_parts),
         skill: result.output.skill,
         minion_skill: result.output.minion_skill,

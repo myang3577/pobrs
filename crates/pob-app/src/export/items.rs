@@ -2,7 +2,7 @@
 
 use pob_core::build_xml::{BuildDocument, ItemSet, RawItem, part_key};
 
-use super::element::Element;
+use crate::element::Element;
 use crate::state::active_item_set_ref;
 
 pub(super) fn items_element(doc: &BuildDocument) -> Element {

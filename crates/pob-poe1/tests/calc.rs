@@ -16,7 +16,9 @@ mod calc {
         mod auras;
         mod curses;
         mod debuffs;
+        mod flasks;
         mod named_buffs;
+        mod reservation;
         mod self_buffs;
         mod self_debuffs;
         mod shrines;
@@ -66,15 +68,20 @@ mod calc {
     mod skills {
         mod cooldown;
         mod gem_levels;
-        mod imbued_supports;
+        mod granted_skills;
         mod main_skill;
         mod pacts;
         mod rules;
         mod skill_parts;
         mod skill_types;
-        mod slot_supports;
+        mod sockets;
         mod soul_eater;
-        mod support_compatibility;
+        mod supports {
+            mod compatibility;
+            mod imbued;
+            mod slot;
+            mod stats;
+        }
         mod trigger_sources;
         mod triggers;
         mod weapon_swap;
@@ -136,7 +143,7 @@ fn base_json(name: &str, item_type: &str, armour: &Value, weapon: &Value) -> Val
 }
 
 fn aura_gem(name: &str, is_support: bool) -> Value {
-    json!({"additional_granted_effect_ids": [], "granted_effect_display_order": [], "id": format!("Gem{name}"), "name": name, "granted_effect_id": name,
+    json!({"additional_granted_effect_ids": [], "granted_effect_display_order": [], "listing": "listed", "id": format!("Gem{name}"), "name": name, "granted_effect_id": name,
            "secondary_granted_effect_id": null, "tags": [], "req_str": 0, "req_dex": 0,
            "req_int": 0, "natural_max_level": 20, "is_support": is_support})
 }
@@ -318,7 +325,7 @@ fn data() -> Result<GameDataBundle, serde_json::Error> {
             aura_gem("AwakenedTestAuraSupport", true),
             aura_gem("Brutality", true),
             aura_gem("Added Fire", true),
-            {"additional_granted_effect_ids": [], "granted_effect_display_order": [], "id": "Metadata/Items/Gems/SkillGemTestStrike", "name": "TestStrike",
+            {"additional_granted_effect_ids": [], "granted_effect_display_order": [], "listing": "listed", "id": "Metadata/Items/Gems/SkillGemTestStrike", "name": "TestStrike",
                   "granted_effect_id": "TestStrike", "secondary_granted_effect_id": null,
                   "tags": [], "req_str": 0, "req_dex": 0, "req_int": 0,
                   "natural_max_level": 20, "is_support": false}],

@@ -1,1 +1,3 @@
+poe1/skills/support/Blastchain Mine
 poe1/skills/support/Flamewood
+poe1/skills/support/High-Impact Mine

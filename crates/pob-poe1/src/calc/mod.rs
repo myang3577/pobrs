@@ -26,6 +26,7 @@ use gear::weapon;
 
 pub use breakdown::{SUPPORTED_BREAKDOWN_STATS, stat_breakdown};
 pub use buffs::compatible_support_skill_ids;
+pub use buffs::gems::has_global_effect;
 pub use cluster::{
     ClusterNode, ClusterSubgraphs, SubgraphLinks, cluster_subgraphs, expansion_socket_max_size,
     is_child_expansion_socket,
@@ -33,7 +34,7 @@ pub use cluster::{
 pub use defence::gem_stat_requirement;
 pub use error::{CalcError, CalcResult};
 pub use gear::item_card;
-pub use offence::skill::{group_active_skill_entries, group_active_skill_names};
+pub use offence::skill::{gem_states, group_active_skill_entries};
 pub use output::Poe1CalcOutput;
 use pob_data_gen::game_data::ConfigUsage;
 pub use setup::{
@@ -42,6 +43,7 @@ pub use setup::{
     timeless_jewel_kind, timeless_jewel_kinds, timeless_radius_nodes, timeless_radius_nodes_with,
 };
 
+use std::cell::OnceCell;
 use std::collections::BTreeMap;
 
 use pob_core::CalcRequest;
@@ -69,6 +71,7 @@ pub fn gem_instance_stats(
         skill_mine_count: None,
         skill_stage_count: None,
         actor_level: None,
+        tags: &[],
     };
     buffs::gems::level_stats(&gem, constants)
 }
@@ -125,7 +128,8 @@ pub fn calculate_request(
     data: &Poe1GameData<'_>,
     request: &CalcRequest<'_>,
 ) -> Result<CalcResponse, CalcError> {
-    let mut env = setup::build_env(doc, data, request.mode)?;
+    let own_doc = OnceCell::new();
+    let mut env = setup::build_env(doc, &own_doc, data, request.mode)?;
     let mut output = Poe1CalcOutput::default();
     defence::calculate(&mut env, &mut output);
     let mut queries = ModQueries::new(request);

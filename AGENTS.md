@@ -24,12 +24,16 @@ Tooling snapshot:
 
 Use the root `Taskfile.yml` (`task --list`) as the canonical command interface instead of ad hoc
 Cargo or pnpm commands. Key entrypoints: `mise install`, `task install`, `task dev:desktop`,
-`task export:data`, `task build`, `task test`, `task test:e2e`, `task lint`, and `task format`.
+`task export:data`, `task build`, `task test`, `task parity`, `task test:e2e`, `task lint`, and
+`task format`.
 
 Rules:
 
 - Commit `Cargo.lock`. CI builds and tests with `--locked`.
 - CI runs `repoctl check`. It must pass before merge.
+- Run `task parity` before a PR that changes an engine, a parser, or the data. CI does not run it.
+  See `docs/parity.md`. A PR can only remove entries of `crates/pob-parity/ledger`, unless it
+  changes the pins.
 
 ## Architecture and Parity Boundaries
 

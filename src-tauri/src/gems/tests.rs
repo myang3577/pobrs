@@ -1,6 +1,6 @@
 //! Tests for the gem list and support gem ranking commands.
 
-use pob_app::{AppError, GemPick, SupportRankStat, SupportRankingResult};
+use pob_app::{AppError, GemPick, GemRankStat, GemRankingResult};
 use pob_core::Game;
 use serde_json::json;
 
@@ -10,7 +10,7 @@ type TestResult = Result<(), Box<dyn std::error::Error>>;
 
 fn gem(name: &str, is_support: bool, req_int: u32) -> serde_json::Value {
     json!({
-        "additional_granted_effect_ids": [], "granted_effect_display_order": [],
+        "additional_granted_effect_ids": [], "granted_effect_display_order": [], "listing": "listed",
         "id": format!("Gems/{name}"), "name": name, "granted_effect_id": format!("{name}Id"),
         "tags": [], "req_str": 0, "req_dex": 0, "req_int": req_int,
         "natural_max_level": 20, "is_support": is_support,
@@ -149,18 +149,18 @@ fn ranking_state() -> Result<crate::DesktopState, Box<dyn std::error::Error>> {
 
 fn cached(
     state: &crate::DesktopState,
-    stat: SupportRankStat,
-) -> Result<Option<SupportRankingResult>, String> {
+    stat: GemRankStat,
+) -> Result<Option<GemRankingResult>, String> {
     state
         .lock()?
-        .cached_support_ranking(0, stat, None, None)
+        .cached_gem_ranking(0, stat, None, None)
         .map_err(|err| err.to_string())
 }
 
 #[test]
-fn support_ranking_serializes_entries_by_descending_delta() -> TestResult {
+fn gem_ranking_serializes_entries_by_descending_delta() -> TestResult {
     let state = ranking_state()?;
-    let result = state.rank_support_gems(0, SupportRankStat::CombinedDps, Some(3), Some(10))?;
+    let result = state.rank_gems(0, GemRankStat::CombinedDps, Some(3), Some(10))?;
 
     let json = serde_json::to_value(&result)?;
     assert_eq!(json["group_index"], 0);
@@ -179,26 +179,18 @@ fn support_ranking_serializes_entries_by_descending_delta() -> TestResult {
     assert!((top.relative_delta - top.delta / result.baseline_value).abs() < 1e-12);
     assert!(result.entries[2].delta < 0.0);
 
+    assert!(state.rank_gems(1, GemRankStat::Ehp, None, None).is_err());
+    assert!(state.rank_gems(0, GemRankStat::Ehp, Some(0), None).is_err());
     assert!(
         state
-            .rank_support_gems(1, SupportRankStat::Ehp, None, None)
-            .is_err()
-    );
-    assert!(
-        state
-            .rank_support_gems(0, SupportRankStat::Ehp, Some(0), None)
-            .is_err()
-    );
-    assert!(
-        state
-            .rank_support_gems(0, SupportRankStat::Ehp, None, Some(31))
+            .rank_gems(0, GemRankStat::Ehp, None, Some(31))
             .is_err()
     );
     Ok(())
 }
 
 #[test]
-fn support_ranking_needs_the_game_data_of_the_build() -> TestResult {
+fn gem_ranking_needs_the_game_data_of_the_build() -> TestResult {
     let state = test_state();
     state.import_build(
         r#"<PathOfBuilding><Build level="1" className="Marauder"/>
@@ -206,23 +198,23 @@ fn support_ranking_needs_the_game_data_of_the_build() -> TestResult {
 </PathOfBuilding>"#,
     )?;
     assert_eq!(
-        state.rank_support_gems(0, SupportRankStat::CombinedDps, None, None),
+        state.rank_gems(0, GemRankStat::CombinedDps, None, None),
         Err(AppError::BundleNotLoaded(Game::Poe1).to_string())
     );
     Ok(())
 }
 
 #[test]
-fn support_ranking_of_an_older_build_state_is_not_cached() -> TestResult {
+fn gem_ranking_of_an_older_build_state_is_not_cached() -> TestResult {
     let state = ranking_state()?;
-    let snapshot = state.lock()?.support_ranking_snapshot(0, None, None)?;
-    let batch = snapshot.compute_batch(SupportRankStat::CombinedDps)?;
+    let snapshot = state.lock()?.gem_ranking_snapshot(0, None, None)?;
+    let batch = snapshot.compute_batch(GemRankStat::CombinedDps)?;
 
     state.add_gem(0, &GemPick::named("Controlled"), 5, 0)?;
-    let current = state.rank_support_gems(0, SupportRankStat::CombinedDps, None, None)?;
-    state.lock()?.store_support_ranking(&batch);
+    let current = state.rank_gems(0, GemRankStat::CombinedDps, None, None)?;
+    state.lock()?.store_gem_ranking(&batch);
     assert_eq!(
-        cached(&state, SupportRankStat::CombinedDps)?,
+        cached(&state, GemRankStat::CombinedDps)?,
         Some(current),
         "the stale batch neither replaces nor evicts the current ranking"
     );
@@ -230,35 +222,29 @@ fn support_ranking_of_an_older_build_state_is_not_cached() -> TestResult {
 }
 
 #[test]
-fn support_ranking_is_cached_for_every_stat_until_a_skill_edit() -> TestResult {
+fn gem_ranking_is_cached_for_every_stat_until_a_skill_edit() -> TestResult {
     let state = ranking_state()?;
-    assert_eq!(cached(&state, SupportRankStat::CombinedDps)?, None);
+    assert_eq!(cached(&state, GemRankStat::CombinedDps)?, None);
 
-    let dps = state.rank_support_gems(0, SupportRankStat::CombinedDps, None, None)?;
+    let dps = state.rank_gems(0, GemRankStat::CombinedDps, None, None)?;
+    assert_eq!(cached(&state, GemRankStat::CombinedDps)?, Some(dps.clone()));
     assert_eq!(
-        cached(&state, SupportRankStat::CombinedDps)?,
-        Some(dps.clone())
-    );
-    assert_eq!(
-        state.rank_support_gems(0, SupportRankStat::CombinedDps, None, None)?,
+        state.rank_gems(0, GemRankStat::CombinedDps, None, None)?,
         dps
     );
-    let hit = cached(&state, SupportRankStat::HitDps)?.ok_or("hit DPS is not cached")?;
-    assert_eq!(
-        state.rank_support_gems(0, SupportRankStat::HitDps, None, None)?,
-        hit
-    );
+    let hit = cached(&state, GemRankStat::HitDps)?.ok_or("hit DPS is not cached")?;
+    assert_eq!(state.rank_gems(0, GemRankStat::HitDps, None, None)?, hit);
 
     state.add_gem(0, &GemPick::named("Controlled"), 5, 0)?;
-    assert_eq!(cached(&state, SupportRankStat::CombinedDps)?, None);
-    let after = state.rank_support_gems(0, SupportRankStat::CombinedDps, None, None)?;
+    assert_eq!(cached(&state, GemRankStat::CombinedDps)?, None);
+    let after = state.rank_gems(0, GemRankStat::CombinedDps, None, None)?;
     let names: Vec<&str> = after.entries.iter().map(|e| e.name.as_str()).collect();
     assert_eq!(
         names,
         ["Added", "Weaken"],
         "a socketed support is no candidate"
     );
-    assert_eq!(cached(&state, SupportRankStat::CombinedDps)?, Some(after));
+    assert_eq!(cached(&state, GemRankStat::CombinedDps)?, Some(after));
     Ok(())
 }
 

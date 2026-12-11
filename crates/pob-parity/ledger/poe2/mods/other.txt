@@ -6,6 +6,7 @@ poe2/mods/Counts as Dual Wielding
 poe2/mods/Dance with Death
 poe2/mods/Far Shot
 poe2/mods/Gain Maddening Presence for # seconds when you Kill a Rare or Unique Enemy
+poe2/mods/Nearby Allies have Culling Strike
 poe2/mods/Soul Eater
 poe2/mods/You have Far Shot while you do not have Iron Reflexes
 poe2/mods/Your Spells are disabled

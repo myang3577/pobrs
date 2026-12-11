@@ -238,7 +238,10 @@ pub fn complete_game_data(tables: Value) -> Value {
         data.extend(tables);
     }
     for gem in data["gems"].as_array_mut().into_iter().flatten() {
-        add_defaults(gem, json!({"granted_effect_display_order": []}));
+        add_defaults(
+            gem,
+            json!({"granted_effect_display_order": [], "listing": "listed"}),
+        );
     }
     for skill in data["skills"].as_array_mut().into_iter().flatten() {
         *skill = complete_skill(skill.take());
@@ -280,7 +283,7 @@ pub fn complete_skill(mut skill: Value) -> Value {
     let defaults = json!({"add_flags": [], "weapon_types": [], "minion_skill_types": [],
         "ignore_minion_types": false, "cannot_be_supported": false, "parts": [], "side_bar": "show",
         "gem_families": [], "minion_uses": [], "minion_item_source": "player",
-        "add_minion_list": [], "supported_actor": "any"});
+        "add_minion_list": [], "supported_actor": "any", "supported_skills": "any"});
     add_defaults(&mut skill, defaults);
     skill
 }

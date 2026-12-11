@@ -137,6 +137,7 @@ impl<'a> MainSkill<'a> {
                 skill_mine_count: None,
                 skill_stage_count: None,
                 actor_level: Some(minion_level),
+                tags: &[],
             },
             own_level_quality: (level, 0),
             supports,

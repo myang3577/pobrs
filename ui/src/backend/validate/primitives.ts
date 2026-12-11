@@ -4,14 +4,8 @@
 // Zero is the lowest count.
 /* oxlint-disable eslint/no-magic-numbers */
 
-import type {
-  BaseItemOption,
-  Game,
-  GemColor,
-  GemOption,
-  StatMap,
-  UniqueItemOption,
-} from "../types";
+import type { Game, GemColor, GemOption, StatMap } from "../types";
+import type { GemListing } from "../types/gems";
 
 type JsonObject = Readonly<Record<string, unknown>>;
 
@@ -201,36 +195,6 @@ function expectRecords(
   return value.map((entry: unknown) => expectRecord(entry, command, noun));
 }
 
-function parseBaseItemOptions(value: unknown, command: string): readonly BaseItemOption[] {
-  return expectRecords(value, command, "base item").map((obj) => ({
-    base_type_id: expectNullableString(obj, "base_type_id", command),
-    default_slot: expectNullableString(obj, "default_slot", command),
-    item_type: expectString(obj, "item_type", command),
-    label: expectString(obj, "label", command),
-    lines: parseStringArray(obj, "lines", command),
-    name: expectString(obj, "name", command),
-    req_level: expectNumber(obj, "req_level", command),
-    sub_type: expectNullableString(obj, "sub_type", command),
-  }));
-}
-
-function parseUniqueItemOptions(value: unknown, command: string): readonly UniqueItemOption[] {
-  return expectRecords(value, command, "unique item").map((obj) => ({
-    base_lines: parseStringArray(obj, "base_lines", command),
-    base_name: expectString(obj, "base_name", command),
-    default_slot: expectNullableString(obj, "default_slot", command),
-    item_type: expectString(obj, "item_type", command),
-    league: expectNullableString(obj, "league", command),
-    name: expectString(obj, "name", command),
-    raw: expectString(obj, "raw", command),
-    req_dex: expectNumber(obj, "req_dex", command),
-    req_int: expectNumber(obj, "req_int", command),
-    req_level: expectNumber(obj, "req_level", command),
-    req_str: expectNumber(obj, "req_str", command),
-    source: expectNullableString(obj, "source", command),
-  }));
-}
-
 const GEM_COLORS: readonly GemColor[] = ["dex", "int", "none", "str"];
 
 function parseGemColor(obj: JsonObject, command: string): GemColor {
@@ -241,12 +205,24 @@ function parseGemColor(obj: JsonObject, command: string): GemColor {
   return color;
 }
 
+const GEM_LISTINGS: readonly GemListing[] = ["imbued", "legacy", "listed"];
+
+function parseGemListing(obj: JsonObject, command: string): GemListing {
+  const listing = GEM_LISTINGS.find((candidate) => candidate === obj["listing"]);
+  if (listing === undefined) {
+    throw invalidResponse(command, "expected 'listing' to be imbued, legacy, or listed");
+  }
+  return listing;
+}
+
 function parseGemOptions(value: unknown, command: string): readonly GemOption[] {
   return expectRecords(value, command, "gem").map((obj) => ({
+    can_imbue: expectBoolean(obj, "can_imbue", command),
     color: parseGemColor(obj, command),
     default_level: expectNumber(obj, "default_level", command),
     gem_id: expectString(obj, "gem_id", command),
     is_support: expectBoolean(obj, "is_support", command),
+    listing: parseGemListing(obj, command),
     name: expectString(obj, "name", command),
     skill_id: expectString(obj, "skill_id", command),
     tags: parseStringArray(obj, "tags", command),
@@ -276,10 +252,10 @@ export {
   expectRecords,
   expectString,
   invalidResponse,
-  parseBaseItemOptions,
   parseBooleanMap,
   parseGameValue,
   parseGemColor,
+  parseGemListing,
   parseGemOptions,
   parseNumberArray,
   parseNumberMap,
@@ -287,6 +263,5 @@ export {
   parseStatMap,
   parseStringArray,
   parseStringMap,
-  parseUniqueItemOptions,
 };
 export type { JsonObject };

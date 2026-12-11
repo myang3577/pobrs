@@ -1,1 +1,3 @@
 poe2/mods/#% increased Attack Speed per # Accuracy Rating, up to #%
+poe2/mods/Allies in your Presence have #% increased Attack Speed
+poe2/mods/Allies in your Presence have #% increased Movement Speed

@@ -1,6 +1,7 @@
 //! Weapons that a skill attacks with (`getWeaponFlags` and the weapon rules of
 //! `CalcActiveSkill.lua`).
 
+use super::super::super::buffs::auras;
 use super::super::super::setup::Env;
 use super::super::super::weapon::{self, WeaponData};
 use super::MainSkill;
@@ -35,6 +36,13 @@ impl MainSkill<'_> {
             .filter(|weapon| weapon::type_info(&weapon.item_type).is_some())
     }
 
+    /// False when the equipped items cannot use the skill, which disables it upstream.
+    pub(super) fn equipment_usable(&self, env: &Env<'_>) -> bool {
+        !auras::lacks_required_item(env, &self.skill_types)
+            && (!self.has_flag("shieldAttack") || has_shield(env))
+            && self.weapons_usable(env)
+    }
+
     /// False when a wielded weapon cannot use the skill, which disables it upstream. A dual
     /// wield only skill also needs a weapon in each hand.
     pub(super) fn weapons_usable(&self, env: &Env<'_>) -> bool {
@@ -42,7 +50,9 @@ impl MainSkill<'_> {
             return true;
         }
         let dual_wield_only = self.has_type("DualWieldOnly");
-        let main_hand = match self.weapon.as_ref() {
+        // Weapons that a skill disables still decide which skills are usable.
+        let wielded = env.item("Weapon 1").and_then(|item| item.weapon.as_ref());
+        let main_hand = match wielded.or(self.weapon.as_ref()) {
             Some(weapon) if !dual_wield_only || weapon::type_info(&weapon.item_type).is_some() => {
                 self.accepts(weapon)
             }

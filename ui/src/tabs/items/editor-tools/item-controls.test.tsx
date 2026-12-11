@@ -106,12 +106,14 @@ function makeSkillGroup(overrides: Partial<SkillGroupView> = {}): SkillGroupView
     active_skills: ["Blasphemy"],
     enabled: true,
     gems: [],
+    granted_by: null,
     group_count: null,
     imbued_support: null,
     include_in_full_dps: false,
     is_persistent_buff: false,
     label: "Aura Group",
     main_active_skill: 1,
+    main_active_skill_calcs: 1,
     slot: "Body Armour",
     source: null,
     spirit_reservation_active: true,
@@ -160,7 +162,7 @@ function skillGroupElement(game: Game, group: SkillGroupView): ReturnType<typeof
       gems={NO_GEMS}
       group={group}
       groupIndex={0}
-      ranker={{ buildRevision: 0, game, rank: createMockClient().rankSupportGems }}
+      ranker={{ buildRevision: 0, game, rank: createMockClient().rankGems }}
       slotImbuedElsewhere={false}
       onAddGem={noop}
       onRemoveGem={noop}

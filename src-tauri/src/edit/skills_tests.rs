@@ -188,6 +188,7 @@ fn desktop_move_duplicate_and_paste_skill_groups_keep_the_main_group() -> TestRe
             quality: 0,
             enabled: true,
             count: 1,
+            corruption: pob_app::GemCorruption::None,
         }],
     })?;
     assert_eq!(labels(&view).last(), Some(&Some("Pasted")));

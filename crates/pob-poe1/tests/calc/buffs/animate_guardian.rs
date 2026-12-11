@@ -2,7 +2,7 @@
 
 use pob_core::build_xml::BuildDocument;
 use pob_data_gen::game_data::GameDataBundle;
-use pob_poe1::calc::{Poe1CalcOutput, calculate_build, group_active_skill_names};
+use pob_poe1::calc::{Poe1CalcOutput, calculate_build, group_active_skill_entries};
 use serde_json::json;
 
 use crate::calc::fixtures::{START_NODE, SkillSpec, add_skill};
@@ -115,7 +115,10 @@ fn guardian_uses_the_active_skill_index_after_a_disabled_vaal_effect() -> TestRe
     </Skill>"#;
     let doc = guardian_build(group, AURA, 1, BODY_ARMOUR_IN_SECOND_SET)?;
     assert_eq!(
-        group_active_skill_names(&bundle, &doc.skill_sets[0].groups[0]),
+        group_active_skill_entries(&bundle, &doc.skill_sets[0].groups[0])
+            .iter()
+            .map(|(_, skill)| skill.name.as_str())
+            .collect::<Vec<_>>(),
         ["TestSpell", "AnimateGuardian", "AnimateGuardian"]
     );
     let tree = tree(&[START_NODE])?;
