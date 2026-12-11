@@ -274,7 +274,7 @@ fn reset_tree_keeps_start_nodes_and_tattoos_and_undoes_in_one_step() -> TestResu
     assert_eq!(spec.mastery_effects, []);
     assert_eq!(spec.overrides, before.specs[0].overrides);
     assert_eq!(spec.sockets, before.specs[0].sockets);
-    assert_eq!(state.allocation_counts(None).points, 0);
+    assert_eq!(state.allocation_counts(None)?.points, 0);
 
     state.undo()?;
     assert_eq!(state.active_build_ref()?, &before);

@@ -317,7 +317,9 @@ pub(crate) fn mastery_test_bundle() -> Result<pob_app::GameBundle, Box<dyn std::
             "mastery_effect_ids": [101, 102]
         }));
     let mastery_tree: pob_data_gen::tree::PassiveTreeData = serde_json::from_value(raw_tree)?;
-    bundle.trees.insert("test".to_owned(), mastery_tree.clone());
+    bundle
+        .trees
+        .insert(mastery_tree.tree_version.clone(), mastery_tree.clone());
     bundle.tree = mastery_tree;
     Ok(bundle)
 }

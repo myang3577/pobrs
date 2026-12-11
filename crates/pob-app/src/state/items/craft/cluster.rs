@@ -457,7 +457,7 @@ impl AppState {
                 .data;
             let (jewel, skill) = resolve_cluster_and_skill(data, &spec.base_name, &spec.skill_id)?;
             if let Some(node_id) = spec.equip_socket_node_id {
-                validate_cluster_destination_socket(doc, state.active_tree(), node_id, jewel)?;
+                validate_cluster_destination_socket(doc, state.active_tree()?, node_id, jewel)?;
             }
             if spec.passive_count < jewel.min_nodes || spec.passive_count > jewel.max_nodes {
                 return Err(invalid(format!(

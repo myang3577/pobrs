@@ -27,6 +27,15 @@ pub enum AppError {
         /// Game of the bundle.
         bundle: Game,
     },
+    /// The passive tree version of the build is not loaded.
+    UnknownTreeVersion {
+        /// Game of the build.
+        game: Game,
+        /// Tree version that the build needs.
+        version: String,
+        /// Loaded tree versions of the game.
+        available: Vec<String>,
+    },
     /// The calculation engine rejected the build.
     Calc(String),
     /// The operation needs an active build, and none is imported.
@@ -53,6 +62,16 @@ impl fmt::Display for AppError {
                     "cannot calculate a {build} build with {bundle} game data"
                 )
             }
+            Self::UnknownTreeVersion {
+                game,
+                version,
+                available,
+            } => write!(
+                f,
+                "{} passive tree {version} is not available (available: {})",
+                game.display_name(),
+                available.join(", ")
+            ),
             Self::Calc(message) => write!(f, "calculation failed: {message}"),
             Self::NoActiveBuild => write!(f, "no build is imported"),
             Self::NotFound(what) => write!(f, "{what} not found in the active build"),

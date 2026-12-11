@@ -3,6 +3,8 @@
 mod allocation;
 #[cfg(test)]
 mod allocation_tests;
+#[cfg(test)]
+mod tree_version_tests;
 
 use std::borrow::Cow;
 use std::collections::BTreeMap;
@@ -230,14 +232,15 @@ fn resolve_eval_tree<'a>(
         });
     }
     let spec_version = active_spec(doc).and_then(|spec| spec.tree_version.as_deref());
-    Ok(bundle.tree_for_version(spec_version))
+    bundle.tree_for_version(spec_version)
 }
 
 /// Calculates a build with the engine of its game.
 ///
 /// # Errors
 ///
-/// Returns [`AppError::GameMismatch`] when `bundle` belongs to another game than `doc`, and
+/// Returns [`AppError::GameMismatch`] when `bundle` belongs to another game than `doc`,
+/// [`AppError::UnknownTreeVersion`] when `bundle` does not have the tree of the active spec, and
 /// [`AppError::Calc`] when the engine rejects the build.
 pub fn evaluate_build(
     doc: &BuildDocument,
@@ -289,19 +292,19 @@ pub fn evaluate_build(
 /// Returns the passive tree annotations of `doc`: nodes that items allocate by name, nodes that
 /// timeless jewels change, and the radii of socketed jewels.
 ///
-/// A bundle of another game has no annotations for the build, so the result is empty.
-#[must_use]
+/// # Errors
+///
+/// Returns [`AppError::GameMismatch`] when `bundle` belongs to another game than `doc`, and
+/// [`AppError::UnknownTreeVersion`] when `bundle` does not have the tree of the active spec.
 pub fn passive_tree_annotations(
     doc: &BuildDocument,
     bundle: &GameBundle,
-) -> PassiveTreeAnnotations {
-    let Ok(tree) = resolve_eval_tree(doc, bundle) else {
-        return PassiveTreeAnnotations::default();
-    };
-    match doc.game {
+) -> Result<PassiveTreeAnnotations, AppError> {
+    let tree = resolve_eval_tree(doc, bundle)?;
+    Ok(match doc.game {
         Game::Poe1 => pob_poe1::calc::passive_tree_annotations(doc, tree, &bundle.data),
         Game::Poe2 => pob_poe2::calc::passive_tree_annotations(doc, tree, &bundle.data),
-    }
+    })
 }
 
 /// Returns the calculated output stat keys that support modifier breakdowns for `game`.
@@ -337,8 +340,7 @@ pub(crate) fn sanitize_breakdown(mut breakdown: StatBreakdown) -> Option<StatBre
 ///
 /// # Errors
 ///
-/// Returns [`AppError::GameMismatch`] when `bundle` belongs to another game than `doc`, and
-/// [`AppError::Calc`] when the engine rejects the build.
+/// Returns the errors of [`evaluate_build`].
 pub fn stat_breakdown(
     doc: &BuildDocument,
     bundle: &GameBundle,

@@ -2,8 +2,8 @@
 //! comparison, and timeless jewel search.
 
 use pob_app::{
-    AnointRankResult, AppError, ApplyTimelessSeedRequest, NodeDiffPreview, NodePowerResult,
-    PowerStat, TimelessFinderCatalog, TimelessSeedSearchRequest, TimelessSeedSearchResult,
+    AnointRankResult, ApplyTimelessSeedRequest, NodeDiffPreview, NodePowerResult, PowerStat,
+    TimelessFinderCatalog, TimelessSeedSearchRequest, TimelessSeedSearchResult,
     TimelessSeedSearchSnapshot, TreeSpecDiff,
 };
 use tauri::State;
@@ -129,7 +129,7 @@ impl DesktopState {
         let mut state = self.lock()?;
         let output = state.import_tree_url(url).map_err(|err| err.to_string())?;
         self.view_with_output(&state, Some(output))
-            .ok_or_else(|| AppError::NoActiveBuild.to_string())
+            .map_err(|err| err.to_string())
     }
 
     pub(crate) fn compare_tree_specs(

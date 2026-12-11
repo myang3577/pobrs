@@ -1,11 +1,11 @@
 //! Passive tree annotations of both games through the game-neutral facade.
 
 use pob_core::Game;
-use pob_core::tree_annotations::{AnointedNode, PassiveTreeAnnotations};
+use pob_core::tree_annotations::AnointedNode;
 use serde_json::{Value, json};
 
 use crate::tests::bundle_with_tree;
-use crate::{GameBundle, import_build_input, passive_tree_annotations};
+use crate::{AppError, GameBundle, import_build_input, passive_tree_annotations};
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
@@ -82,7 +82,7 @@ fn poe1_anointed_notable_and_radius_jewel_are_annotated() -> TestResult {
         "Allocates Heavy Buffer",
         "Radius: Small\nPassives in Radius can be Allocated without being connected to your tree",
     ))?;
-    let annotations = passive_tree_annotations(&doc, &bundle);
+    let annotations = passive_tree_annotations(&doc, &bundle)?;
     // `PoE` 1 names a rare item by its title and base, like upstream `Item.lua`.
     assert_eq!(
         annotations.anointed_nodes,
@@ -107,14 +107,14 @@ fn poe2_instilled_notable_is_annotated() -> TestResult {
         "Allocates Heavy Buffer",
         "+5 to Strength",
     ))?;
-    let annotations = passive_tree_annotations(&doc, &bundle);
+    let annotations = passive_tree_annotations(&doc, &bundle)?;
     assert_eq!(annotations.anointed_nodes, [heavy_buffer("Test Amulet")]);
     assert_eq!(annotations.jewel_radii, []);
     Ok(())
 }
 
 #[test]
-fn bundle_of_other_game_gives_no_annotations() -> TestResult {
+fn bundle_of_other_game_is_an_error() -> TestResult {
     let bundle = annotation_bundle(Game::Poe2, "Marauder")?;
     let doc = import_build_input(&build_xml(
         Game::Poe1,
@@ -122,9 +122,9 @@ fn bundle_of_other_game_gives_no_annotations() -> TestResult {
         "Allocates Heavy Buffer",
         "",
     ))?;
-    assert_eq!(
+    assert!(matches!(
         passive_tree_annotations(&doc, &bundle),
-        PassiveTreeAnnotations::default()
-    );
+        Err(AppError::GameMismatch { .. })
+    ));
     Ok(())
 }

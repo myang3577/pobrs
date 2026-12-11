@@ -7,7 +7,8 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
-PINS_FILE="$REPO_ROOT/docs/upstream-pins.toml"
+# shellcheck source-path=SCRIPTDIR
+source "$SCRIPT_DIR/pins.sh"
 IMAGE="${POBRS_PARITY_IMAGE:-pobrs-lua-parity:latest}"
 
 ALLOW_UNPINNED=0
@@ -31,27 +32,17 @@ done
 GAME="${1:-}"
 POB_REPO_RAW="${2:-}"
 OUT_DIR_RAW="${3:-}"
-TREE_VERSION="${4:-}"
 
 if [[ -z "$GAME" || -z "$POB_REPO_RAW" || -z "$OUT_DIR_RAW" ]]; then
-  echo "Usage: $0 [--allow-unpinned] [--prebuilt] <poe1|poe2> <pob_repo_path> <out_dir> [tree_version]" >&2
+  echo "Usage: $0 [--allow-unpinned] [--prebuilt] <poe1|poe2> <pob_repo_path> <out_dir>" >&2
   exit 2
 fi
 
-case "$GAME" in
-  poe1) DEFAULT_VERSION="3_30" ;;
-  poe2) DEFAULT_VERSION="0_5" ;;
-  *)
-    echo "Unknown game: $GAME (expected poe1 or poe2)" >&2
-    exit 2
-    ;;
-esac
-TREE_VERSION="${TREE_VERSION:-$DEFAULT_VERSION}"
-
-if [[ ! "$TREE_VERSION" =~ ^[0-9A-Za-z_]+$ ]]; then
-  echo "ERROR: invalid tree_version '$TREE_VERSION' (allowed: [0-9A-Za-z_]+)" >&2
+if [[ "$GAME" != "poe1" && "$GAME" != "poe2" ]]; then
+  echo "Unknown game: $GAME (expected poe1 or poe2)" >&2
   exit 2
 fi
+TREE_VERSION="$(read_pin "$GAME" target_tree)"
 
 POB_REPO="$(cd "$POB_REPO_RAW" && pwd)"
 COMMIT="$(git -C "$POB_REPO" rev-parse HEAD)"

@@ -2,6 +2,7 @@
 
 use pob_core::Game;
 use pob_core::build_xml::TreeSpec;
+use pob_data_gen::tree::PassiveTreeData;
 
 use super::AppState;
 use super::character_choices::sync_text_config;
@@ -36,12 +37,10 @@ struct ResolvedHeaderClass {
 }
 
 fn resolve_header_class(
-    bundle: &crate::GameBundle,
-    spec_version: Option<&str>,
+    tree: &PassiveTreeData,
     class_name: &str,
     ascendancy: Option<&str>,
 ) -> Result<ResolvedHeaderClass, AppError> {
-    let tree = bundle.tree_for_version(spec_version);
     let cls = tree
         .classes
         .iter()
@@ -105,8 +104,9 @@ impl AppState {
     ///
     /// # Errors
     ///
-    /// Returns an error if no build is imported, `class_name` is empty or unknown in the loaded
-    /// tree, `ascendancy_name` is unknown for the class, or `bandit` is invalid.
+    /// Returns an error if no build is imported, the tree version of the active spec is not
+    /// loaded, `class_name` is empty or unknown in the loaded tree, `ascendancy_name` is unknown
+    /// for the class, or `bandit` is invalid.
     pub fn set_build_header(
         &mut self,
         level: u32,
@@ -130,16 +130,11 @@ impl AppState {
                 Game::Poe1 => state.poe1_bundle.as_ref(),
                 Game::Poe2 => state.poe2_bundle.as_ref(),
             };
-            let tree = bundle.map(|b| b.tree_for_version(spec_version.as_deref()));
-            let resolved = bundle
-                .map(|b| {
-                    resolve_header_class(
-                        b,
-                        spec_version.as_deref(),
-                        trimmed_class,
-                        ascendancy.as_deref(),
-                    )
-                })
+            let tree = bundle
+                .map(|b| b.tree_for_version(spec_version.as_deref()))
+                .transpose()?;
+            let resolved = tree
+                .map(|t| resolve_header_class(t, trimmed_class, ascendancy.as_deref()))
                 .transpose()?;
             let old_class = tree.map(|t| OldClassState::capture(doc_ref, t));
             let subgraphs = tree.and_then(|t| cluster_subgraphs_for(doc_ref, t));

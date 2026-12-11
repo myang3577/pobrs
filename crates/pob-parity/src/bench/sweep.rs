@@ -71,7 +71,7 @@ pub(super) fn run_sweep(
     limit: usize,
 ) -> Option<SweepResult> {
     let spec = active_spec(&build.doc)?;
-    let tree = bundle.tree_for_version(spec.tree_version.as_deref());
+    let tree = bundle.tree_for_version(spec.tree_version.as_deref()).ok()?;
     let nodes = candidate_nodes(tree, &spec.nodes, limit);
     let index = active_spec_index(&build.doc)?;
     let full = time_successes(&nodes, |node_id| {

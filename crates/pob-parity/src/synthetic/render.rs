@@ -1,6 +1,7 @@
 //! XML text of a [`SyntheticBuild`].
 
 use pob_core::Game;
+use pob_data_gen::default_tree_version;
 
 use super::{ConfigValue, Gem, SkillGroup, SyntheticBuild, SyntheticItem};
 
@@ -114,10 +115,11 @@ fn config_xml(build: &SyntheticBuild) -> String {
 
 /// Renders a complete build file.
 pub(super) fn build_xml(game: Game, build: &SyntheticBuild) -> Result<String, String> {
-    let (root, target_version, tree_version) = match game {
-        Game::Poe1 => ("PathOfBuilding", "3_0", "3_30"),
-        Game::Poe2 => ("PathOfBuilding2", "0_1", "0_5"),
+    let (root, target_version) = match game {
+        Game::Poe1 => ("PathOfBuilding", "3_0"),
+        Game::Poe2 => ("PathOfBuilding2", "0_1"),
     };
+    let tree_version = default_tree_version(game);
     let bandit = build
         .bandit
         .map_or_else(String::new, |b| format!(" bandit=\"{b}\""));

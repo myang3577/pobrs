@@ -73,7 +73,7 @@ fn view_for_xml(xml: &str, data: &GameDataBundle) -> Result<BuildView, Box<dyn s
         AllocationCounts::default(),
         SessionView::default(),
         &mut ItemViewCache::default(),
-    ))
+    )?)
 }
 
 #[test]
@@ -222,7 +222,7 @@ fn unloaded_data_falls_back_to_enabled_non_support_gem_names() -> TestResult {
         AllocationCounts::default(),
         SessionView::default(),
         &mut ItemViewCache::default(),
-    );
+    )?;
     assert_eq!(view.skills[0].active_skills, vec!["Cleave"]);
     assert!(view.skills[0].gems[2].is_support);
     assert_eq!(view.skills[0].spirit_reserved_flat, None);
@@ -250,7 +250,7 @@ fn skill_views_align_poe2_group_spirit_reservations_and_omit_for_poe1_or_unevalu
         AllocationCounts::default(),
         SessionView::default(),
         &mut ItemViewCache::default(),
-    );
+    )?;
     assert_eq!(unevaluated.skills[0].spirit_reserved_flat, None);
     assert_eq!(unevaluated.skills[0].spirit_reservation_active, None);
 
@@ -284,7 +284,7 @@ fn skill_views_align_poe2_group_spirit_reservations_and_omit_for_poe1_or_unevalu
         AllocationCounts::default(),
         SessionView::default(),
         &mut ItemViewCache::default(),
-    );
+    )?;
     assert_eq!(evaluated.skills[0].spirit_reserved_flat, Some(30.0));
     assert_eq!(evaluated.skills[0].spirit_reserved_percent, Some(15.0));
     assert_eq!(evaluated.skills[0].spirit_reservation_active, Some(true));
@@ -384,7 +384,7 @@ fn poe1_vaal_auras_and_blasphemy_are_persistent_buffs_but_mine_supports_are_not(
         AllocationCounts::default(),
         SessionView::default(),
         &mut ItemViewCache::default(),
-    );
+    )?;
     assert!(!unloaded.skills[0].is_persistent_buff);
     Ok(())
 }
@@ -413,7 +413,7 @@ fn gem_skill_id_resolves_from_loaded_game_data_only() -> TestResult {
         AllocationCounts::default(),
         SessionView::default(),
         &mut ItemViewCache::default(),
-    );
+    )?;
     let gems = &unloaded.skills[0].gems;
     assert!(gems.iter().all(|gem| gem.skill_id.is_none()));
     let json = serde_json::to_value(&gems[0])?;

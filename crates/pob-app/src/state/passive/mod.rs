@@ -190,31 +190,21 @@ fn apply_nodes_allocation(
     Ok(())
 }
 
-pub(super) fn spec_tree<'a>(
-    state: &'a AppState,
-    doc: &BuildDocument,
-) -> Option<&'a PassiveTreeData> {
-    let bundle = state.bundle(doc.game)?;
-    let spec_version = active_spec(doc).and_then(|spec| spec.tree_version.as_deref());
-    Some(bundle.tree_for_version(spec_version))
-}
-
 pub(super) fn spec_and_tree<'a>(
     doc: &'a BuildDocument,
     bundle: &'a crate::GameBundle,
 ) -> Result<(&'a TreeSpec, &'a PassiveTreeData), AppError> {
     let spec = active_spec(doc).ok_or_else(|| not_found("passive tree spec"))?;
-    let tree = bundle.tree_for_version(spec.tree_version.as_deref());
+    let tree = bundle.tree_for_version(spec.tree_version.as_deref())?;
     Ok((spec, tree))
 }
 
 fn validate_mastery_target(
     state: &AppState,
-    doc: &BuildDocument,
     node_id: u32,
     effect_id: Option<u32>,
 ) -> Result<(), AppError> {
-    let Some(tree) = spec_tree(state, doc) else {
+    let Some(tree) = state.active_tree()? else {
         return Ok(());
     };
     let node = tree
@@ -282,7 +272,7 @@ fn preview_bundle_and_tree(
         .bundle(doc.game)
         .ok_or(AppError::BundleNotLoaded(doc.game))?;
     let spec_version = active_spec(doc).and_then(|spec| spec.tree_version.as_deref());
-    Ok((doc, bundle, bundle.tree_for_version(spec_version)))
+    Ok((doc, bundle, bundle.tree_for_version(spec_version)?))
 }
 
 impl AppState {
@@ -300,7 +290,7 @@ impl AppState {
         self.recorded(|state| {
             let doc = state.active_build_ref()?;
             validate_weapon_set(doc.game, weapon_set)?;
-            let tree = spec_tree(state, doc);
+            let tree = state.active_tree()?;
             let needs_clusters = node_id >= CLUSTER_NODE_ID_MIN
                 || active_spec(doc).is_some_and(|spec| spec.nodes.contains(&node_id));
             let subgraphs = needs_clusters
@@ -364,7 +354,7 @@ impl AppState {
         self.recorded(|state| {
             let doc = state.active_build_ref()?;
             validate_weapon_set(doc.game, weapon_set)?;
-            let tree = spec_tree(state, doc);
+            let tree = state.active_tree()?;
             let needs_clusters = node_ids.iter().any(|&id| id >= CLUSTER_NODE_ID_MIN);
             let subgraphs = needs_clusters
                 .then(|| tree.and_then(|t| cluster_subgraphs_for(doc, t)))
@@ -429,8 +419,7 @@ impl AppState {
         effect_id: Option<u32>,
     ) -> Result<(), AppError> {
         self.recorded(|state| {
-            let doc = state.active_build_ref()?;
-            validate_mastery_target(state, doc, node_id, effect_id)?;
+            validate_mastery_target(state, node_id, effect_id)?;
             let spec = active_spec_mut(state.active_build_mut()?)
                 .ok_or_else(|| not_found("passive tree spec"))?;
             if let Some(eid) = effect_id {
@@ -462,7 +451,7 @@ impl AppState {
         effect_id: u32,
     ) -> Result<NodeDiffPreview, AppError> {
         let (doc, bundle, _) = preview_bundle_and_tree(self, 0)?;
-        validate_mastery_target(self, doc, node_id, Some(effect_id))?;
+        validate_mastery_target(self, node_id, Some(effect_id))?;
         let current = active_spec(doc).ok_or_else(|| not_found("passive tree spec"))?;
         ensure_mastery_effect_unused(current, node_id, effect_id)?;
         if current.nodes.contains(&node_id) && has_only_mastery_effect(current, node_id, effect_id)
@@ -497,7 +486,8 @@ impl AppState {
         let spec = active_spec(doc).ok_or_else(|| not_found("passive tree spec"))?;
         let tree = self
             .bundle(doc.game)
-            .map(|bundle| bundle.tree_for_version(spec.tree_version.as_deref()));
+            .map(|bundle| bundle.tree_for_version(spec.tree_version.as_deref()))
+            .transpose()?;
         Ok(crate::export::encode_spec_url(spec, tree)?)
     }
 
@@ -515,7 +505,9 @@ impl AppState {
         self.recorded(|state| {
             let doc = state.active_build_ref()?;
             let game = doc.game;
-            let tree = spec_tree(state, doc).ok_or(AppError::BundleNotLoaded(game))?;
+            let tree = state
+                .active_tree()?
+                .ok_or(AppError::BundleNotLoaded(game))?;
             let spec = active_spec(doc).ok_or_else(|| not_found("passive tree spec"))?;
             let starts: Vec<u32> = spec
                 .nodes
@@ -556,7 +548,7 @@ impl AppState {
                 .tree_version
                 .clone();
             let decoded = decode_tree_url(game, url)?;
-            let tree = bundle.tree_for_version(spec_version.as_deref());
+            let tree = bundle.tree_for_version(spec_version.as_deref())?;
             let update = resolve_decoded_tree_url(&decoded, tree)?;
 
             let (doc, summary) = state.build.as_mut().ok_or(AppError::NoActiveBuild)?;

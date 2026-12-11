@@ -80,7 +80,7 @@ pub(super) fn raw(state: &AppState) -> Result<&RawItem, Box<dyn std::error::Erro
 pub(super) fn assert_anoint(state: &AppState, present: bool) -> TestResult {
     let build = doc(state)?;
     let bundle = state.bundle(build.game).ok_or("missing bundle")?;
-    let annotations = passive_tree_annotations(build, bundle);
+    let annotations = passive_tree_annotations(build, bundle)?;
     let ids: Vec<_> = annotations
         .anointed_nodes
         .iter()

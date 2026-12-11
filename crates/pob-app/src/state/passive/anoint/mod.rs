@@ -218,12 +218,13 @@ fn synthetic_amulet_text(game: Game) -> &'static str {
     }
 }
 
-fn annotated_node_ids(doc: &BuildDocument, bundle: &GameBundle) -> HashSet<u32> {
-    passive_tree_annotations(doc, bundle)
+fn annotated_node_ids(doc: &BuildDocument, bundle: &GameBundle) -> Result<HashSet<u32>, AppError> {
+    let annotations = passive_tree_annotations(doc, bundle)?;
+    Ok(annotations
         .anointed_nodes
         .into_iter()
         .map(|node| node.node_id)
-        .collect()
+        .collect())
 }
 
 fn prepare_target(doc: &BuildDocument, bundle: &GameBundle) -> Result<AnointTarget, AppError> {
@@ -233,7 +234,7 @@ fn prepare_target(doc: &BuildDocument, bundle: &GameBundle) -> Result<AnointTarg
         let stripped = rewrite_item_anoint(doc.game, raw, Some(&bundle.data), None);
         let mut stripped_doc = doc.clone();
         stripped_doc.items[item_index] = stripped;
-        let other_anointed_ids = annotated_node_ids(&stripped_doc, bundle);
+        let other_anointed_ids = annotated_node_ids(&stripped_doc, bundle)?;
         let mode = if raw.text.contains(ANOINT_PLACEHOLDER) {
             TargetMode::Rewrite {
                 base_item: raw.clone(),
@@ -264,7 +265,7 @@ fn prepare_target(doc: &BuildDocument, bundle: &GameBundle) -> Result<AnointTarg
     let template_item = new_raw_item(id, synthetic_amulet_text(doc.game));
     Ok(AnointTarget {
         current_anoint: None,
-        other_anointed_ids: annotated_node_ids(doc, bundle),
+        other_anointed_ids: annotated_node_ids(doc, bundle)?,
         mode: TargetMode::Template {
             template_item,
             item_index: doc.items.len(),

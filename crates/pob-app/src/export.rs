@@ -142,7 +142,8 @@ pub(crate) fn prepared_export_document(
 ) -> BuildDocument {
     let mut export_doc = doc.clone();
     for spec in &mut export_doc.specs {
-        let tree = bundle.map(|b| b.tree_for_version(spec.tree_version.as_deref()));
+        // An inactive spec of an unknown tree version must not block the export of the build.
+        let tree = bundle.and_then(|b| b.tree_for_version(spec.tree_version.as_deref()).ok());
         if let Ok(url) = encode_spec_url(spec, tree) {
             spec.url = Some(url);
         }

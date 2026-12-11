@@ -24,7 +24,7 @@ fn point_budgets_follow_upstream_build_progress() -> TestResult {
         group_spirit_reservations: None,
         full_dps_skills: Vec::new(),
     };
-    let counts = poe1.allocation_counts(Some(&output));
+    let counts = poe1.allocation_counts(Some(&output))?;
     assert_eq!((counts.max_points, counts.max_ascendancy), (125, 8));
     assert_eq!(counts.weapon_sets, None);
 
@@ -35,7 +35,7 @@ fn point_budgets_follow_upstream_build_progress() -> TestResult {
     output
         .stats
         .insert("PassivePointsToWeaponSetPoints".to_owned(), 2.0);
-    let counts = poe2.allocation_counts(Some(&output));
+    let counts = poe2.allocation_counts(Some(&output))?;
     assert_eq!((counts.points, counts.budget_points), (6, 5));
     assert_eq!(counts.max_points, 126);
     assert_eq!(
@@ -46,9 +46,9 @@ fn point_budgets_follow_upstream_build_progress() -> TestResult {
             max: 26,
         })
     );
-    assert_eq!(poe2.allocation_counts(None).max_points, 123);
+    assert_eq!(poe2.allocation_counts(None)?.max_points, 123);
     assert_eq!(
-        AppState::new().allocation_counts(None),
+        AppState::new().allocation_counts(None)?,
         AllocationCounts::default()
     );
 
@@ -59,7 +59,7 @@ fn point_budgets_follow_upstream_build_progress() -> TestResult {
         "PassivePointsToWeaponSetPoints".to_owned(),
         f64::from(u32::MAX),
     );
-    let saturated = poe2.allocation_counts(Some(&output));
+    let saturated = poe2.allocation_counts(Some(&output))?;
     assert_eq!(saturated.max_points, u32::MAX);
     assert_eq!(saturated.weapon_sets.map(|ws| ws.max), Some(u32::MAX));
     Ok(())

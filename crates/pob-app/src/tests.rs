@@ -7,6 +7,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use pob_core::Game;
 use pob_core::codec::encode_share_code;
+use pob_data_gen::default_tree_version;
 use serde_json::json;
 
 use super::*;
@@ -134,8 +135,14 @@ fn switches_between_poe1_and_poe2() {
 
     let status = state.switch_game(Game::Poe2);
     assert_eq!(status.active_game, Game::Poe2);
-    assert_eq!(status.poe1.target_tree_version, "3_30");
-    assert_eq!(status.poe2.target_tree_version, "0_5");
+    assert_eq!(
+        status.poe1.target_tree_version,
+        default_tree_version(Game::Poe1)
+    );
+    assert_eq!(
+        status.poe2.target_tree_version,
+        default_tree_version(Game::Poe2)
+    );
 }
 
 pub(crate) struct TempDir(pub(crate) PathBuf);
@@ -198,66 +205,6 @@ pub(crate) fn tree_fixture(
              "out_edges": [], "in_edges": [1], "stats": [bonus_stat], "grant_passive_points": 0}
         ]
     })
-}
-
-fn write_multi_tree_dir(prefix: &str) -> Result<(TempDir, GameBundle), Box<dyn std::error::Error>> {
-    let dir = TempDir::new(prefix)?;
-    let data = json!({
-        "game": Game::Poe2, "upstream_commit": "test", "bases": [], "gems": [], "skills": []
-    });
-    fs::write(
-        dir.0.join("game-data-poe2.json"),
-        serde_json::to_string(&data)?,
-    )?;
-    fs::write(
-        dir.0.join("tree-poe2-0_5.json"),
-        serde_json::to_string(&tree_fixture(
-            Game::Poe2,
-            "0_5",
-            "Sorceress",
-            "+10 to Intelligence",
-        ))?,
-    )?;
-    fs::write(
-        dir.0.join("tree-poe2-0_3.json"),
-        serde_json::to_string(&tree_fixture(
-            Game::Poe2,
-            "0_3",
-            "Sorceress",
-            "+40 to Intelligence",
-        ))?,
-    )?;
-    let bundle = GameBundle::load_from_dir(Game::Poe2, &dir.0)?;
-    Ok((dir, bundle))
-}
-
-#[test]
-fn loads_multiple_tree_versions_and_normalizes_lookup() -> TestResult {
-    let (_dir, bundle) = write_multi_tree_dir("multi_tree")?;
-    assert_eq!(bundle.trees.len(), 2);
-    assert_eq!(bundle.tree_for_version(Some("0_3")).tree_version, "0_3");
-    assert_eq!(bundle.tree_for_version(Some("0.3")).tree_version, "0_3");
-    assert_eq!(bundle.tree_for_version(Some("0_5")).tree_version, "0_5");
-    assert_eq!(bundle.tree_for_version(Some("0_2")).tree_version, "0_5");
-    assert_eq!(bundle.tree_for_version(None).tree_version, "0_5");
-    Ok(())
-}
-
-#[test]
-fn evaluates_against_spec_tree_version() -> TestResult {
-    let (_dir, bundle) = write_multi_tree_dir("eval_tree_version")?;
-    let xml_03 = "<PathOfBuilding2><Build level=\"10\" className=\"Sorceress\"/>\
-        <Tree activeSpec=\"1\"><Spec treeVersion=\"0_3\" classId=\"1\" nodes=\"1,2\"/></Tree>\
-        </PathOfBuilding2>";
-    let xml_05 = "<PathOfBuilding2><Build level=\"10\" className=\"Sorceress\"/>\
-        <Tree activeSpec=\"1\"><Spec treeVersion=\"0_5\" classId=\"1\" nodes=\"1,2\"/></Tree>\
-        </PathOfBuilding2>";
-
-    let out_03 = evaluate_build(&import_build_input(xml_03)?, &bundle)?;
-    let out_05 = evaluate_build(&import_build_input(xml_05)?, &bundle)?;
-    assert_eq!(out_03.stat("Int"), Some(50.0));
-    assert_eq!(out_05.stat("Int"), Some(20.0));
-    Ok(())
 }
 
 #[test]

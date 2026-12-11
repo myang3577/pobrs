@@ -56,8 +56,9 @@ flowchart TD
 Upstream `PathOfBuilding` and `PathOfBuilding-PoE2` contain over 1 GB of Lua tables and historical
 passive trees (`TimelessJewelData` and 40+ historical tree versions).
 
-- **Latest patch and tree first**: Target PoE 1 tree `3_30` and PoE 2 tree `0_5` first. Keep tree
-  version metadata explicit so historical trees can be added later without schema breaks.
+- **Pinned passive trees**: `docs/upstream-pins.toml` lists the tree versions that exports and
+  releases contain, and the target version of new builds. These are the versions that the parity
+  corpus verifies. A build of another tree version is an error that names the available versions.
 - **No bulk game data in Git**: Full compiled game bundles stay out of `pobrs` Git history. Commit
   only small synthetic fixtures for unit and smoke tests.
 - **Pinned upstream commits**: Record exact upstream commit SHAs in `docs/upstream-pins.toml`.
@@ -66,8 +67,8 @@ passive trees (`TimelessJewelData` and 40+ historical tree versions).
 
 Implemented:
 
-- **Core data and codecs**: Share-code and XML codec, `pob-data-gen` bundles for PoE 1 (`3_30`)
-  and PoE 2 (`0_5`), the `ModDB` core, and the `pob-parity` diff engine.
+- **Core data and codecs**: Share-code and XML codec, `pob-data-gen` bundles for PoE 1 and
+  PoE 2, the `ModDB` core, and the `pob-parity` diff engine.
 - **Calculation engines**: PoE 1 and PoE 2 passive specs, item and mod parsers, skill setup, and
   offence and defence calculations, checked against upstream PoB output. See
   [Parity Verification](parity.md) for the current numbers and known gaps.

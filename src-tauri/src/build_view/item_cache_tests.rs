@@ -86,13 +86,13 @@ fn warm_view_equals_cold_view() -> TestResult {
     let doc = app.active_build().ok_or("missing build")?;
     let uncached = build_view(
         doc,
-        app.active_tree(),
+        app.active_tree()?,
         app.bundle_shared(doc.game).as_ref(),
         None,
         AllocationCounts::default(),
         SessionView::default(),
         &mut ItemViewCache::default(),
-    );
+    )?;
     assert_eq!(uncached.all_items, warm.all_items);
     assert_eq!(uncached.items, warm.items);
     assert_eq!(warm.items[1].craft_state, warm.all_items[1].craft_state);

@@ -315,21 +315,34 @@ impl AppState {
 
     /// Returns passive, ascendancy, and total allocated node counts of the active build and their
     /// budgets. `output` is the calculation of the active build; see [`allocation_counts`].
-    #[must_use]
-    pub fn allocation_counts(&self, output: Option<&UnifiedCalcOutput>) -> AllocationCounts {
-        self.active_build().map_or_else(Default::default, |doc| {
-            allocation_counts(doc, self.active_tree(), output)
-        })
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the passive tree version of the active spec is not loaded.
+    pub fn allocation_counts(
+        &self,
+        output: Option<&UnifiedCalcOutput>,
+    ) -> Result<AllocationCounts, AppError> {
+        let Some(doc) = self.active_build() else {
+            return Ok(AllocationCounts::default());
+        };
+        Ok(allocation_counts(doc, self.active_tree()?, output))
     }
 
     /// Returns the passive tree data of the active spec. `None` when no build is imported or the
     /// game data of the build is not loaded.
-    #[must_use]
-    pub fn active_tree(&self) -> Option<&PassiveTreeData> {
-        let doc = self.active_build()?;
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the game data is loaded without the tree version of the active spec.
+    pub fn active_tree(&self) -> Result<Option<&PassiveTreeData>, AppError> {
+        let Some(doc) = self.active_build() else {
+            return Ok(None);
+        };
         let spec_version = active_spec(doc).and_then(|spec| spec.tree_version.as_deref());
         self.bundle(doc.game)
             .map(|bundle| bundle.tree_for_version(spec_version))
+            .transpose()
     }
 
     /// Imports build XML or a share code, makes it the active build, and switches to its game.

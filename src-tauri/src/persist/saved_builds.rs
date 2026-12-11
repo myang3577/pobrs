@@ -51,7 +51,7 @@ impl DesktopState {
         let import = state.import_build(&xml).map_err(|err| err.to_string())?;
         state.mark_saved(name);
         self.view_with_output(&state, import.output)
-            .ok_or_else(|| AppError::NoActiveBuild.to_string())
+            .map_err(|err| err.to_string())
     }
 
     /// Reads and parses a saved build, and returns it with the loaded game data of its game.
@@ -85,10 +85,12 @@ impl DesktopState {
         let (doc, bundle) = self.saved_build_with_bundle(name.trim())?;
         let output = evaluate_build(&doc, &bundle).map_err(|err| err.to_string())?;
         let spec_version = active_spec(&doc).and_then(|spec| spec.tree_version.as_deref());
-        let tree = bundle.tree_for_version(spec_version);
+        let tree = bundle
+            .tree_for_version(spec_version)
+            .map_err(|err| err.to_string())?;
         let counts = allocation_counts(&doc, Some(tree), Some(&output));
         // A separate cache keeps the item metadata of the active build for its next view.
-        Ok(build_view::build_view(
+        build_view::build_view(
             &doc,
             Some(tree),
             Some(&bundle),
@@ -96,7 +98,8 @@ impl DesktopState {
             counts,
             SessionView::default(),
             &mut build_view::ItemViewCache::default(),
-        ))
+        )
+        .map_err(|err| err.to_string())
     }
 
     /// Compares the active build, as the base, with a saved build, as the target. It does not

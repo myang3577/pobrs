@@ -68,8 +68,8 @@ impl GameBundle {
     /// Loads `tree-<game>-<version>.json`, `game-data-<game>.json`, and, if it exists,
     /// `constants-<game>.json` from `dir`.
     ///
-    /// Also loads any additional `tree-<game>-<other_version>.json` files present in `dir` so
-    /// builds targeting older or newer tree versions evaluate against their matching passive tree.
+    /// Also loads the other `tree-<game>-<version>.json` files in `dir`, for builds of other
+    /// tree versions.
     ///
     /// # Errors
     ///
@@ -112,22 +112,22 @@ impl GameBundle {
         })
     }
 
-    /// Returns the passive tree matching `version`, or the default tree when absent or unknown.
+    /// Returns the passive tree of `version`, written as `3_29` or `3.29`. A build without a
+    /// version uses the target tree.
     ///
-    /// Matches exact keys as well as dot/underscore normalized versions (`3.29` <-> `3_29`).
-    #[must_use]
-    pub fn tree_for_version(&self, version: Option<&str>) -> &PassiveTreeData {
-        let Some(version) = version.map(str::trim).filter(|v| !v.is_empty()) else {
-            return &self.tree;
+    /// # Errors
+    ///
+    /// Returns [`AppError::UnknownTreeVersion`] if the tree of `version` is not loaded.
+    pub fn tree_for_version(&self, version: Option<&str>) -> Result<&PassiveTreeData, AppError> {
+        let Some(version) = version.map(normalize_version).filter(|v| !v.is_empty()) else {
+            return Ok(&self.tree);
         };
-        if let Some(found) = self.trees.get(version) {
-            return found;
-        }
-        let normalized = normalize_version(version);
-        if let Some(found) = self.trees.get(&normalized) {
-            return found;
-        }
-        let dotted = version.replace('_', ".");
-        self.trees.get(&dotted).unwrap_or(&self.tree)
+        self.trees
+            .get(&version)
+            .ok_or_else(|| AppError::UnknownTreeVersion {
+                game: self.game,
+                version,
+                available: self.trees.keys().cloned().collect(),
+            })
     }
 }

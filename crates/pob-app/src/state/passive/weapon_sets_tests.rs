@@ -229,7 +229,7 @@ fn reset_tree_clears_weapon_sets_and_attribute_choices_but_keeps_starts() -> Tes
         spec.attribute_overrides,
         [] as [pob_core::build_xml::AttributeOverride; 0]
     );
-    let counts = state.allocation_counts(None);
+    let counts = state.allocation_counts(None)?;
     assert_eq!((counts.points, counts.ascendancy), (0, 0));
 
     state.undo()?;

@@ -64,7 +64,7 @@ pub(in crate::state) fn mounted_entrance(
     state: &AppState,
 ) -> Result<(ClusterSubgraphs, u32), Box<dyn std::error::Error>> {
     let doc = state.active_build().ok_or("missing build")?;
-    let tree = state.active_tree().ok_or("missing tree")?;
+    let tree = state.active_tree()?.ok_or("missing tree")?;
     let subgraphs = cluster_subgraphs(doc, tree);
     let entrance = *subgraphs
         .links

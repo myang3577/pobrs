@@ -33,7 +33,9 @@ pub(crate) fn positioned_bundle() -> Result<pob_app::GameBundle, Box<dyn std::er
         node["orbit_index"] = json!(0);
     }
     bundle.tree = serde_json::from_value(tree)?;
-    bundle.trees.insert("test".to_owned(), bundle.tree.clone());
+    bundle
+        .trees
+        .insert(bundle.tree.tree_version.clone(), bundle.tree.clone());
     Ok(bundle)
 }
 
