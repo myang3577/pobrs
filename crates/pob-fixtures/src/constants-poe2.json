@@ -104,6 +104,7 @@
     "monsterPoiseThresholdTable": [100],
     "monsterLeechResistanceTable": [0],
     "monsterAllyLifeTable": [0],
+    "monsterLifeTable": [0],
     "monsterAllyDamageTable": [0]
   },
   "skill_stat_map": {},

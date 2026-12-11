@@ -208,6 +208,9 @@ pub(super) fn calculate_with(
     for condition in super::offence::main_skill_conditions(env) {
         env.db.state.set_condition(condition, true);
     }
+    for m in super::offence::exert_mods(env) {
+        env.db.add_mod(m);
+    }
     if let Some(brands) = super::offence::active_brands(env) {
         env.db.state.set_multiplier("ActiveBrand", brands);
     }

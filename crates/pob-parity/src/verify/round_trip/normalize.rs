@@ -58,6 +58,8 @@ const RULES: &[(&str, &[(&str, Rule)])] = &[
             ("mainActiveSkill", Optional("1")),
             ("groupCount", Optional("")),
             ("imbuedSupport", Optional("")),
+            ("set1", Flag(true)),
+            ("set2", Flag(true)),
         ],
     ),
     (

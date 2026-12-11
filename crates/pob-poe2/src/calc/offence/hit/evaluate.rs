@@ -2,7 +2,6 @@
 
 use pob_core::breakdown::StatBreakdown;
 use pob_core::build_xml::BuildDocument;
-use pob_core::mod_db::ModFlags;
 use pob_data_gen::constants::Poe2Constants;
 use pob_data_gen::game_data::GameDataBundle;
 
@@ -10,11 +9,12 @@ use super::super::dot::{
     DotPassInputs, SkillSummary, calculate_ailments_and_dots, cull_multiplier,
 };
 use super::super::hands::{CombinedHandStats, HandResult, PassContext, build_hand_passes};
-use super::super::skill_cfg::is_fake_hit;
+use super::super::mechanics::ammo_skill;
+use super::super::skill_cfg::{is_fake_hit, is_weapon_attack};
 use super::super::triggers::{SourceHits, TriggerEffect};
 use super::super::{
     average_flags, build_enemy, costs, hands, is_dual_wield, is_trap_or_mine, outputs,
-    prepare_skill_setup, skill_cfg, unarmed_weapon,
+    prepare_skill_setup, skill_cfg, unarmed_weapon, weapon_disabled,
 };
 use super::{breakdown, leech};
 use crate::calc::items::Weapon;
@@ -69,13 +69,12 @@ pub(in crate::calc::offence) fn evaluate_skill(
         group_slot.map(str::to_owned),
     );
     skill::totems::publish_summoned(env, &setup, &mut base_db, &mh_cfg);
-    costs::publish_costs(&mut base_db, &mh_cfg, level_def.map(|l| &l.cost));
-    let is_attack = mh_cfg.flags.contains(ModFlags::ATTACK);
+    let cost_def = ammo_skill(main, data).map_or(level_def, |ammo| skill::level_def(ammo, level));
+    costs::publish_costs(&mut base_db, &mh_cfg, cost_def.map(|l| &l.cost));
+    let is_attack = is_weapon_attack(&mh_cfg);
     let shield_attack = is_attack && setup.skill_flags.contains("shieldAttack");
-    let requires_shield = setup.types.contains("RequiresShield") || shield_attack;
-    // Skills that a minion uses are exempt (`activeSkill.summonSkill`).
-    if requires_shield && !env.gear.has_shield && main.minion.is_none() {
-        record_unusable_skill(out, breakdown);
+    if main.minion.is_none() && weapon_disabled(main.skill, &setup, env) {
+        record_unusable_skill(main, out, breakdown);
         return (SkillSummary::default(), level);
     }
     let dual_wield = !shield_attack && is_dual_wield(env, &setup, main_weapon, is_attack);
@@ -86,6 +85,7 @@ pub(in crate::calc::offence) fn evaluate_skill(
         main,
         setup: &setup,
         level_def,
+        cost_def,
         group_slot,
         enemy: &enemy,
         action_speed,
@@ -119,7 +119,7 @@ fn evaluate_passes(
     }: SkillEvaluation<'_>,
 ) -> SkillSummary {
     let passes = build_hand_passes(ctx, main_weapon, is_attack, dual_wield, shield_attack);
-    let (combines_hits, show_average) = average_flags(ctx.setup, &passes[0]);
+    let (combines_hits, show_average) = average_flags(ctx.main, ctx.setup, &passes[0]);
     if let Some((doc, breakdown)) = breakdown.as_mut() {
         breakdown::capture(
             breakdown,
@@ -179,16 +179,23 @@ fn evaluate_passes(
     calculate_ailments_and_dots(&dot_inputs, out, breakdown.map(|(_, b)| b))
 }
 
+/// Outputs of a skill that the equipment cannot use. Its gem has no level modifiers.
 fn record_unusable_skill(
+    main: &MainSkill<'_>,
     out: Option<&mut CalcOutput>,
     breakdown: Option<(&BuildDocument, &mut StatBreakdown)>,
 ) {
     if let Some(o) = out {
         o.set("CombinedDPS", 0.0);
+        if main.has_source() {
+            o.set_flag("GemHasLevel", true);
+            o.set("GemLevel", 1.0);
+            o.set("GemQuality", 0.0);
+        }
     }
     if let Some((_, b)) = breakdown.filter(|(_, b)| b.stat_key == "CombinedDPS") {
         b.add_components(&[(
-            "Skill DPS without required shield",
+            "Skill DPS without usable equipment",
             0.0,
             pob_core::BreakdownUnit::PerSecond,
         )]);
@@ -220,7 +227,7 @@ fn record_outputs(
         setup: ctx.setup,
         enemy: ctx.enemy,
         constants,
-        level_def: ctx.level_def,
+        cost_def: ctx.cost_def,
         level,
         passes,
         comb,

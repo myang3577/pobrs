@@ -9,7 +9,7 @@ use pob_data_gen::game_data::GameDataBundle;
 use super::kind::{MinionKind, minion_kind};
 use crate::calc::offence::{ResolvedSkill, resolve_skill};
 use crate::calc::setup::Env;
-use crate::calc::skill::{active_groups, group_active_skills};
+use crate::calc::skill::{enabled_groups, group_active_skills};
 
 /// Stats that the Umbral Soul of the skill `summon` increases.
 fn soul_stats(summon: &str) -> &'static [(&'static str, ModFlags)] {
@@ -58,7 +58,8 @@ pub(in crate::calc) fn apply_umbral_souls(
         return;
     }
     let mut souls = Vec::new();
-    for group in active_groups(doc) {
+    for group in enabled_groups(doc) {
+        let env = env.of_group(doc, group);
         for entry in group_active_skills(group, data) {
             let choice = entry.gem.map(|gem| &gem.minion);
             let Some(kind) = minion_kind(env, entry.skill, choice, data) else {

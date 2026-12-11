@@ -108,6 +108,7 @@ pub(super) fn minion_weapon(
         damage: damages,
         crit_chance: def.crit_chance.unwrap_or_default(),
         attack_rate: 1.0 / def.attack_time,
+        local_speed_inc: 0.0,
         range: def.attack_range.unwrap_or_default(),
         reload_time: None,
         accuracy: 0.0,

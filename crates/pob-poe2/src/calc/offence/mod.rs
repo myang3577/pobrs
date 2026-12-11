@@ -18,7 +18,7 @@ mod skill_stats;
 mod triggers;
 
 use pob_core::breakdown::StatBreakdown;
-use pob_core::build_xml::{BuildDocument, GemSpec};
+use pob_core::build_xml::BuildDocument;
 use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModType};
 use pob_data_gen::constants::Poe2Constants;
 use pob_data_gen::game_data::GameDataBundle;
@@ -26,16 +26,20 @@ use pob_data_gen::game_data::GameDataBundle;
 use crate::mod_parser::with_gem_types;
 
 pub(super) use self::ailments::DamagingAilmentOut;
+use self::burst::{apply_repeats, apply_seals};
+pub(super) use self::extra::ancestral_boost::base_mods as ancestral_boost_mods;
 use self::extra::calculate_minion;
+pub(super) use self::extra::weapon_disabled;
 pub(super) use self::extra::{Warcries, warcries};
 use self::extra::{
-    apply_cast_speed_to_projectile_speed, apply_channel_hit_time, apply_corrupted_cry_mods,
-    apply_projectile_speed_to_bow_damage, apply_stage_modifiers,
+    apply_cast_speed_to_projectile_speed, apply_corpse_explosion, apply_corrupted_cry_mods,
+    apply_projectile_speed_to_bow_damage, apply_skill_functions, has_fixed_hit_time,
+    has_fixed_use_time, has_normal_speed,
 };
 use self::full_dps::compute_full_dps;
 use self::hands::{CombinedHandStats, HandResult, PassContext};
 use self::hit::evaluate::{SkillEvaluation, evaluate_skill};
-use self::mechanics::{apply_crossbow_ammo_mods, build_enemy, unarmed_weapon};
+use self::mechanics::{apply_crossbow_ammo_mods, build_enemy, is_self_cast, unarmed_weapon};
 use self::skill_cfg::{is_ranged_weapon, resolve_skill_flags, skill_cfg};
 use self::triggers::TriggerContext;
 use super::items::Weapon;
@@ -43,6 +47,23 @@ use super::output::CalcOutput;
 use super::setup::Env;
 use super::skill::minions::Minion;
 use super::skill::{self, MainSkill, SkillSetup};
+use super::{OtherWeaponSet, Poe2GameData};
+
+/// Difference between the level that a skill inherits from the skill that its support gem supports
+/// and the level of that gem. 0 when the gem supports no skill.
+fn inherited_level_offset(
+    env: &Env<'_>,
+    granted: &MainSkill<'_>,
+    group_slot: Option<&str>,
+    data: &GameDataBundle,
+    constants: &Poe2Constants,
+) -> f64 {
+    let (Some(supported), Some(gem)) = (skill::supported_skill(granted, data), granted.gem) else {
+        return 0.0;
+    };
+    let level = resolve_skill(env, &supported, group_slot, data, constants).level;
+    f64::from(level) - f64::from(skill::instance_level(gem))
+}
 
 fn prepare_skill_setup<'a>(
     env: &'a Env<'a>,
@@ -65,18 +86,18 @@ fn prepare_skill_setup<'a>(
         None,
         group_slot.map(str::to_owned),
     );
-    let default_offset = if main.gem.is_none() {
-        f64::from(main.default_level.saturating_sub(1))
-    } else {
-        0.0
-    };
     let level_cfg = with_gem_types(
         base_cfg.clone(),
         main.gem.and_then(|gem| skill::gem_def(data, gem)),
     );
-    let level_bonus = if main.gem.is_none() && base_setup.types.contains("SkillGrantedBySupport") {
-        default_offset
+    let level_bonus = if main.granted_by_support {
+        inherited_level_offset(env, main, group_slot, data, constants)
     } else {
+        let default_offset = if main.gem.is_none() {
+            f64::from(main.default_level.saturating_sub(1))
+        } else {
+            0.0
+        };
         base_db.sum(ModType::Base, &["GemLevel"], &level_cfg) + default_offset
     };
     let mut setup = skill::build(main, data, constants, level_bonus, env.gemling_quality());
@@ -96,15 +117,17 @@ fn prepare_skill_setup<'a>(
             .insert("totemLifeMult".to_owned(), totem.life_mult);
     }
     setup.apply_scalars(&base_db);
-    setup.apply_skill_data(&base_db, &base_cfg);
-    apply_channel_hit_time(&main.skill.id, &mut setup);
-    let _ = setup.stat_set_index;
     base_db.add_list(&setup.mods);
+    setup.apply_skill_data(&base_db, &base_cfg);
     apply_corrupted_cry_mods(env, &mut base_db, &base_cfg);
     if setup.types.contains("Channel") {
         base_db.state.set_condition("Channelling", true);
     }
-    apply_stage_modifiers(main, &mut base_db, &base_cfg, &mut setup);
+    apply_skill_functions(main, &mut base_db, &base_cfg, &mut setup);
+    // The stages of the skill change its data.
+    setup.apply_skill_data(&base_db, &base_cfg);
+    let enemy_life = constants.monster_tables.life.at_level(env.enemy_level);
+    apply_corpse_explosion(enemy_life, &mut setup);
     apply_crossbow_ammo_mods(
         main,
         data,
@@ -115,6 +138,21 @@ fn prepare_skill_setup<'a>(
     apply_cast_speed_to_projectile_speed(&mut base_db);
     apply_projectile_speed_to_bow_damage(&mut base_db);
     apply_barrage_repeats(&mut base_db, &setup, &base_cfg);
+    apply_repeats(
+        &mut base_db,
+        &base_cfg,
+        &setup.types,
+        env.config.text("repeatMode"),
+    );
+    // Upstream gives the bonuses of seals to the main skill of the player (`CalcOffence.lua:1454`).
+    if !env.is_minion {
+        apply_seals(
+            &mut base_db,
+            &base_cfg,
+            main.skill.cast_time,
+            &mut setup.data,
+        );
+    }
     let level = skill::gem_level(
         main.skill,
         main.gem,
@@ -152,7 +190,7 @@ pub(super) fn resolve_skill(
         Some("MainHandAttack"),
         group_slot.map(str::to_owned),
     );
-    let disabled = extra::weapon_disabled(&main.skill.id, &setup.types, env);
+    let disabled = weapon_disabled(main.skill, &setup, env);
     ResolvedSkill {
         setup,
         level,
@@ -191,37 +229,17 @@ fn is_trap_or_mine(setup: &SkillSetup) -> bool {
         || setup.types.contains("Mine")
 }
 
-/// Whether a fixed time replaces the use time of the skill, also when it is triggered.
-fn has_fixed_use_time(setup: &SkillSetup) -> bool {
-    ["timeOverride", "fixedCastTime"]
-        .iter()
-        .any(|name| setup.data.get(*name).is_some_and(|v| *v != 0.0))
-}
-
-/// Whether the skill takes its speed from the normal attack or cast time. A fixed time override,
-/// a fixed cast time, and a trigger time or rate replace it (`CalcOffence.lua:2850-2868`).
-fn has_normal_speed(setup: &SkillSetup) -> bool {
+/// Returns `(combinesHitsWhenDualWielding, showAverage)` of the skill. A fixed hit time hides the
+/// average in the normal speed branch only (`CalcOffence.lua:3011`).
+fn average_flags(main: &MainSkill<'_>, setup: &SkillSetup, first: &HandResult) -> (bool, bool) {
     let flag = |name: &str| setup.data.get(name).is_some_and(|v| *v != 0.0);
-    !(has_fixed_use_time(setup)
-        || flag("triggered") && (flag("triggerTime") || flag("triggerRate")))
-}
-
-/// Whether a fixed time between hits hides the average. It applies in the normal speed branch only
-/// (`CalcOffence.lua:3011`).
-fn fixed_hit_time_hides_average(setup: &SkillSetup) -> bool {
-    let flag = |name: &str| setup.data.get(name).is_some_and(|v| *v != 0.0);
-    has_normal_speed(setup) && (flag("hitTimeOverride") || flag("maxHitRatePerEnemy"))
-}
-
-/// Returns `(combinesHitsWhenDualWielding, showAverage)` of the skill.
-fn average_flags(setup: &SkillSetup, first: &HandResult) -> (bool, bool) {
-    let flag = |name: &str| setup.data.get(name).is_some_and(|v| *v != 0.0);
-    let fixed_hit_time = fixed_hit_time_hides_average(setup);
+    let normal_speed = has_normal_speed(main.skill, setup);
+    let fixed_hit_time = normal_speed && has_fixed_hit_time(setup);
     (
         flag("combinesHitsWhenDualWielding"),
         flag("showAverage")
             && first.reload.is_none()
-            && (!has_normal_speed(setup) || first.cooldown.is_none())
+            && (!normal_speed || first.cooldown.is_none() || !is_self_cast(setup))
             && !fixed_hit_time,
     )
 }
@@ -255,13 +273,11 @@ fn resolve_main_skill<'a>(
 
 /// Group slot of the group that holds the main skill gem.
 fn main_group_slot<'a>(doc: &'a BuildDocument, main: &MainSkill<'_>) -> Option<&'a str> {
-    skill::active_groups(doc)
-        .into_iter()
-        .find(|g| {
-            main.gem
-                .is_some_and(|mg| g.gems.iter().any(|cand| std::ptr::eq(cand, mg)))
-        })
-        .and_then(|g| g.slot.as_deref())
+    main.gem?;
+    let group = skill::active_skill_set(doc)?
+        .groups
+        .get(skill::main_group_index(doc)?)?;
+    group.slot.as_deref()
 }
 
 /// Modifiers of the main skill and its supports, and the skill configuration of the main hand, for
@@ -308,7 +324,8 @@ fn any_active_skill_is_totem(
     data: &GameDataBundle,
     constants: &Poe2Constants,
 ) -> bool {
-    skill::active_groups(doc).into_iter().any(|group| {
+    skill::enabled_groups(doc).any(|group| {
+        let env = env.of_group(doc, group);
         skill::group_active_skills(group, data).any(|entry| {
             let setup = skill::build(&entry, data, constants, 0.0, env.gemling_quality());
             resolve_skill_flags(&setup, env.gear.weapon.as_ref()).contains("totem")
@@ -426,53 +443,16 @@ fn publish_totems_summoned(
     enemy.set_multiplier("TotemsSummoned", summoned.max(current));
 }
 
-/// Whether `skill` is triggered by Blasphemy, which upstream skips when checking
-/// `EternalLifeWarning` (`Calcs.lua:543`).
-fn is_blasphemy_triggered(skill: &MainSkill<'_>, data: &GameDataBundle) -> bool {
-    let mut types = skill.skill.skill_types.iter().cloned().collect();
-    skill::link_supports(skill.group_gems, data, skill.skill, &mut types)
-        .iter()
-        .any(|(support, _)| support.id == "SupportBlasphemyPlayer")
-}
-
-/// `LifeCost` of each active skill other than `main_gem`, skipping Blasphemy-triggered curses and
-/// skills that emit no cost output (`Calcs.lua:533-561`). Calculated lazily as iterated.
-fn other_life_costs<'a>(
-    env: &'a Env<'a>,
-    doc: &'a BuildDocument,
-    data: &'a GameDataBundle,
-    constants: &'a Poe2Constants,
-    action_speed: f64,
-    main_gem: Option<&'a GemSpec>,
-) -> impl Iterator<Item = f64> + 'a {
-    skill::groups_with_activity(doc)
-        .filter(|(_, active)| *active)
-        .flat_map(move |(group, _)| {
-            skill::group_active_skills(group, data).map(|skill| (skill, group.slot.as_deref()))
-        })
-        .filter(move |(skill, _)| {
-            let is_main = matches!((skill.gem, main_gem), (Some(a), Some(b)) if std::ptr::eq(a, b));
-            !is_main && !is_blasphemy_triggered(skill, data)
-        })
-        .filter_map(move |(skill, slot)| {
-            let mut scratch = CalcOutput::default();
-            let stats = SkillEvaluation {
-                stats: Some(&mut scratch),
-                ..SkillEvaluation::default()
-            };
-            evaluate_skill(env, &skill, slot, data, constants, action_speed, stats);
-            scratch.number("LifeCost")
-        })
-}
-
 pub(super) fn calculate(
     env: &Env,
     doc: &BuildDocument,
-    data: &GameDataBundle,
-    constants: &Poe2Constants,
+    other_set: OtherWeaponSet<'_>,
     out: &mut CalcOutput,
     breakdown: Option<&mut StatBreakdown>,
 ) {
+    let Poe2GameData {
+        data, constants, ..
+    } = other_set.game;
     let action_speed = out.number("ActionSpeedMod").unwrap_or(1.0);
     let full_dps_requested = breakdown.as_ref().is_none_or(|b| b.stat_key == "FullDPS");
     if let Some(main) = resolve_main_skill(env, doc, data) {
@@ -489,7 +469,7 @@ pub(super) fn calculate(
             action_speed,
             defence: out,
         }
-        .resolve(&main, main.gem, slot);
+        .resolve(&main, slot);
         evaluate_skill(
             env,
             &main,
@@ -513,56 +493,11 @@ pub(super) fn calculate(
             }
         }
         if env.db.flag(&["EternalLife"], &EvalConfig::default()) {
-            let main_cost = (!is_blasphemy_triggered(&main, data))
-                .then(|| out.number("LifeCost"))
-                .flatten();
-            let others = other_life_costs(env, doc, data, constants, action_speed, main.gem);
-            costs::record_eternal_life_warning(main_cost.into_iter().chain(others), out);
+            costs::record_eternal_life_warning((env, doc, other_set), &main, action_speed, out);
         }
     }
 
     if full_dps_requested {
-        compute_full_dps(env, doc, data, constants, action_speed, out);
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::{SkillSetup, fixed_hit_time_hides_average};
-
-    fn setup(data: &[(&str, f64)]) -> SkillSetup {
-        SkillSetup {
-            data: data.iter().map(|(k, v)| ((*k).to_owned(), *v)).collect(),
-            ..SkillSetup::default()
-        }
-    }
-
-    #[test]
-    fn hit_time_hides_average_only_in_normal_speed_branch() {
-        assert!(fixed_hit_time_hides_average(&setup(&[(
-            "hitTimeOverride",
-            0.5
-        )])));
-        assert!(fixed_hit_time_hides_average(&setup(&[(
-            "maxHitRatePerEnemy",
-            0.5
-        )])));
-        assert!(!fixed_hit_time_hides_average(&setup(&[])));
-        for speed_override in [
-            &[("hitTimeOverride", 0.5), ("timeOverride", 1.0)][..],
-            &[("hitTimeOverride", 0.5), ("fixedCastTime", 1.0)],
-            &[
-                ("hitTimeOverride", 0.5),
-                ("triggered", 1.0),
-                ("triggerRate", 2.0),
-            ],
-            &[
-                ("maxHitRatePerEnemy", 0.5),
-                ("triggered", 1.0),
-                ("triggerTime", 2.0),
-            ],
-        ] {
-            assert!(!fixed_hit_time_hides_average(&setup(speed_override)));
-        }
+        compute_full_dps(env, doc, other_set, action_speed, out);
     }
 }

@@ -194,6 +194,7 @@ fn gem_matches_template(
     tpl: &StatModTemplate,
     active_gem: Option<&GemDef>,
     active_skill: &SkillDef,
+    support_count: f64,
 ) -> bool {
     if tpl.name != "SupportedGemProperty" || tpl.mod_type != "LIST" {
         return false;
@@ -202,6 +203,10 @@ fn gem_matches_template(
         return false;
     }
     tpl.tags.iter().all(|t| {
+        if stat_map::text(t, "var") == Some("SupportCount") {
+            // Upstream only counts the supports of these modifiers for an exact threshold.
+            return t.fields.get("threshold").and_then(Value::as_f64) == Some(support_count);
+        }
         if t.tag_type != "GemTag" {
             return false;
         }
@@ -218,8 +223,8 @@ fn collect_support_bonuses(
     active_gem: Option<&GemDef>,
     active_skill: &SkillDef,
     constants: &Poe2Constants,
-    include_alt_quality: bool,
-    base_eff: f64,
+    (include_alt_quality, base_eff): (bool, f64),
+    support_count: f64,
 ) -> (f64, f64) {
     let Some(set) = support.stat_sets.first() else {
         return (0.0, 0.0);
@@ -247,7 +252,7 @@ fn collect_support_bonuses(
         };
         let scaled = mapping.scaled_value(val);
         for tpl in &mapping.mods {
-            if !gem_matches_template(tpl, active_gem, active_skill) {
+            if !gem_matches_template(tpl, active_gem, active_skill, support_count) {
                 continue;
             }
             match tpl.value.get("key").and_then(Value::as_str) {
@@ -276,6 +281,12 @@ pub(super) fn support_gem_bonuses(
     base_eff: f64,
 ) -> (f64, u32) {
     let active_gem = active_spec.and_then(|g| gem_def(data, g));
+    // The hidden supports of meta gems do not count.
+    let support_count = linked
+        .iter()
+        .filter(|(_, spec)| gem_skill(data, spec).is_some_and(|skill| skill.is_support))
+        .count();
+    let support_count = f64::from(u32::try_from(support_count).unwrap_or(u32::MAX));
     let mut level_bonus = 0.0;
     let mut quality_bonus = 0.0;
     for (support, spec) in linked {
@@ -285,8 +296,8 @@ pub(super) fn support_gem_bonuses(
             active_gem,
             active_skill,
             constants,
-            include_alt_quality,
-            base_eff,
+            (include_alt_quality, base_eff),
+            support_count,
         );
         level_bonus += dl;
         quality_bonus += dq;
@@ -294,11 +305,14 @@ pub(super) fn support_gem_bonuses(
     (level_bonus, quality_bonus.max(0.0).trunc() as u32)
 }
 
+/// Level of a gem instance with its corruption level, with a floor of 1 (`CalcSetup.lua:2297`).
+pub(in crate::calc) fn instance_level(gem: &GemSpec) -> i32 {
+    (gem.level.unwrap_or(1).cast_signed() + gem.corrupt_level).max(1)
+}
+
 /// Level of a gem instance with `bonus` levels, kept inside the levels that the skill defines.
-/// The corruption level applies to the gem first, with a floor of 1 (`CalcSetup.lua:2297`).
 pub(in crate::calc) fn gem_level(skill: &SkillDef, gem: Option<&GemSpec>, bonus: f64) -> u32 {
-    let base = gem.map_or(1, |g| g.level.unwrap_or(1).cast_signed() + g.corrupt_level);
-    let wanted = f64::from(base.max(1)) + bonus;
+    let wanted = f64::from(gem.map_or(1, instance_level)) + bonus;
     #[expect(
         clippy::cast_possible_truncation,
         clippy::cast_sign_loss,

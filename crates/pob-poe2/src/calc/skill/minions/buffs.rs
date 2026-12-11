@@ -213,11 +213,16 @@ pub(in crate::calc) fn list_entry_mod(
 /// The modifiers in the list entries `name` of the player, such as `EnemyModifier`. Entries that
 /// only affect allies are left out.
 pub(in crate::calc) fn listed_mods(env: &Env, name: &str) -> Vec<Mod> {
+    inner_mods(env, name, |entry| !only_affects_allies(entry))
+}
+
+/// Returns the modifiers inside the list modifiers of the player that `keeps` accepts.
+pub(in crate::calc) fn inner_mods(env: &Env, name: &str, keeps: impl Fn(&Mod) -> bool) -> Vec<Mod> {
     let cfg = EvalConfig::default();
     let db = env.with_enemy();
     db.tabulate(Some(ModType::List), &[name], &cfg)
         .into_iter()
-        .filter(|entry| !only_affects_allies(&entry.source_mod))
+        .filter(|entry| keeps(&entry.source_mod))
         .filter_map(|entry| {
             let source = entry.source_mod.source.clone();
             let mut inner = list_entry_mod(&db, entry.source_mod, &cfg, "")?;

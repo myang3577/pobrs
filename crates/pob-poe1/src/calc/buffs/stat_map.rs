@@ -183,10 +183,18 @@ fn convert_threshold(tag: &StatTag) -> Option<ModTag> {
 fn convert_skill_tag(tag: &StatTag) -> Option<ModTag> {
     match tag.tag_type.as_str() {
         "SkillType" => {
-            let name = str_field(tag, "skillType")?;
+            let neg = bool_field(tag, "neg");
+            let Some(name) = str_field(tag, "skillType") else {
+                let names = str_list(tag, "skillTypeList");
+                let skill_types = names.iter().filter_map(|name| skill_type_id(name));
+                return Some(ModTag::SkillTypeList {
+                    skill_types: skill_types.collect(),
+                    neg,
+                });
+            };
             Some(ModTag::SkillType {
                 skill_type: skill_type_id(&name)?,
-                neg: bool_field(tag, "neg"),
+                neg,
             })
         }
         "SkillName" => {

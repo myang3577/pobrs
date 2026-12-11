@@ -17,13 +17,13 @@ use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModType};
 use pob_data_gen::constants::{Poe2Constants, register_high_precision_mods};
 use pob_data_gen::game_data::{GameDataBundle, SkillDef};
 
-use super::{MainSkill, MinionUse, active_groups, group_active_skills};
+use super::{MainSkill, MinionUse, enabled_groups, group_active_skills};
 use crate::calc::offence::{ResolvedSkill, apply_minion_skill_conditions, resolve_skill};
 use crate::calc::setup::Env;
 use crate::calc::{config, defence, ehp};
 #[cfg(test)]
 pub(in crate::calc) use buffs::list_entry_mod;
-pub(in crate::calc) use buffs::{MinionBuff, listed_mods, minion_modifiers};
+pub(in crate::calc) use buffs::{MinionBuff, inner_mods, listed_mods, minion_modifiers};
 pub(in crate::calc) use kind::{MinionKind, Origin, RaisedMinions, minion_kind};
 use kind::{MinionSkill, minion_skill};
 pub(in crate::calc) use umbral_well::apply_umbral_souls;
@@ -96,6 +96,7 @@ impl<'a> Minion<'a> {
                 level: self.env.level,
                 stat_set_index: self.skill.stat_set_index,
             }),
+            granted_by_support: false,
         }
     }
 
@@ -222,7 +223,8 @@ pub(in crate::calc) fn add_companion_life(
         return;
     }
     let mut total = 0.0;
-    for group in active_groups(doc) {
+    for group in enabled_groups(doc) {
+        let env = env.of_group(doc, group);
         for entry in group_active_skills(group, data) {
             let slot = group.slot.as_deref();
             let minion = Minion::new(env, &entry, entry.gem, slot, doc, data, constants);

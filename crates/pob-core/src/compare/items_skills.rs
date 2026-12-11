@@ -269,6 +269,7 @@ fn group_settings(group: &SkillGroup) -> impl PartialEq + '_ {
         main_active_skill,
         include_in_full_dps,
         group_count,
+        weapon_sets,
         gems: _,
         unmodelled: _,
     } = group;
@@ -280,6 +281,7 @@ fn group_settings(group: &SkillGroup) -> impl PartialEq + '_ {
         main_active_skill,
         include_in_full_dps,
         group_count,
+        weapon_sets,
     )
 }
 

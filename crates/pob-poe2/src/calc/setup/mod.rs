@@ -1,8 +1,10 @@
 //! Character setup (`CalcSetup.lua` upstream): class, level, base constants, and active sets.
 
+pub(super) mod weapon_sets;
+
 use std::collections::{BTreeMap, BTreeSet};
 
-use pob_core::build_xml::{BuildDocument, ConfigSet, ItemSet};
+use pob_core::build_xml::{BuildDocument, ConfigSet, ItemSet, SkillGroup};
 use pob_core::mod_db::{
     EvalConfig, Mod, ModDB, ModFlags, ModStore, ModTag, ModType, MultiplierTag, PercentStatTag,
 };
@@ -103,6 +105,8 @@ pub(super) struct Env<'a> {
     pub(super) misc: Poe2MiscConstants,
     /// `data.gameConstants` constants.
     pub(super) game_constants: Poe2GameConstants,
+    /// The environment of the other weapon set, when a skill group uses that set.
+    pub(super) other_set: Option<Box<Env<'static>>>,
 }
 
 impl Env<'_> {
@@ -131,7 +135,16 @@ impl Env<'_> {
             loot_rarity_inc: 0.0,
             misc: constants.misc,
             game_constants: constants.game_constants,
+            other_set: None,
         }
+    }
+
+    /// The environment of the weapon set that `group` uses.
+    pub(super) fn of_group(&self, doc: &BuildDocument, group: &SkillGroup) -> &Env<'_> {
+        self.other_set
+            .as_deref()
+            .filter(|_| !weapon_sets::in_use(doc, group))
+            .unwrap_or(self)
     }
 
     /// Returns a child `ModDB` that resolves `actor = "enemy"` against `self.enemy_db`.
@@ -195,6 +208,9 @@ pub(super) fn build_env(
             .push("class not found in the passive tree".to_owned());
     }
     seed_base(&mut env, class, constants);
+    let second_set = active_item_set(doc).is_some_and(|set| set.use_second_weapon_set);
+    let weapon_set = format!("Condition:WeaponSet{}", if second_set { 2 } else { 1 });
+    env.db.add_mod(Mod::flag(&weapon_set));
     tree::apply_tree(&mut env, doc, tree_data, data);
     // The items read the flags of these modifiers.
     config::apply_custom_mods(&mut env);
@@ -209,7 +225,7 @@ pub(super) fn build_env(
         env.db.state.set_condition("HollowPalm", true);
     }
     apply_gem_info(&mut env, doc, data);
-    items::apply_quiver_bonus(&mut env);
+    items::apply_bonus_effects(&mut env);
     env
 }
 
@@ -262,7 +278,7 @@ fn collect_gem_req(
 fn record_group_gems(
     env: &mut Env,
     data: &GameDataBundle,
-    group: &pob_core::build_xml::SkillGroup,
+    group: &SkillGroup,
     counts: &mut [u32; 3],
     motes: &mut [u32; 3],
 ) {
@@ -305,9 +321,8 @@ fn fired_skill_types(doc: &BuildDocument, data: &GameDataBundle) -> [f64; 2] {
     let main_idx = usize::try_from(doc.meta.main_socket_group)
         .ok()
         .and_then(|v| v.checked_sub(1));
-    let active = skill::active_groups(doc);
     for (idx, group) in set.groups.iter().enumerate() {
-        if Some(idx) != main_idx && !active.iter().any(|g| std::ptr::eq(*g, group)) {
+        if Some(idx) != main_idx && !group.enabled {
             continue;
         }
         for entry in skill::group_active_skills(group, data) {
@@ -572,6 +587,7 @@ fn seed_base(env: &mut Env, class: Option<&TreeClass>, constants: &Poe2Constants
     mods.extend(actor_base_mods(env, constants));
     mods.extend(trap_and_mine_limit_mods(constants));
     mods.extend(tailwind_mods());
+    mods.extend(super::offence::ancestral_boost_mods());
     mods.extend(combat_constant_mods(constants));
     for element in ["Fire", "Cold", "Lightning"] {
         mods.push(base(&format!("{element}Resist"), penalty));

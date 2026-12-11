@@ -104,6 +104,26 @@ fn ignite_duration(
         * super::super::timing::debuff_duration_mult(env, cfg)
 }
 
+/// Number of hits of which an ignite is active. A skill with a cooldown ignites once for each
+/// use (`CalcOffence.lua:5083`).
+fn active_hits(state: &HitState<'_>, duration: f64, out: &Poe1CalcOutput) -> f64 {
+    if state.on_death {
+        return state.dps_multiplier;
+    }
+    let Some(cooldown) = state.ignite_cooldown else {
+        return state.active(duration);
+    };
+    let time = |name: &str| out.stats.get(name).copied();
+    // A spell that never triggers has no time.
+    let use_time = time("HitTime").or_else(|| time("Time"));
+    let interval = cooldown.max(use_time.unwrap_or(f64::INFINITY));
+    if interval > 0.0 {
+        duration / interval * state.dps_multiplier
+    } else {
+        state.active(duration)
+    }
+}
+
 fn record_ignite_burning_ground(
     env: &Env<'_>,
     db: &dyn ModStore,
@@ -138,22 +158,6 @@ fn max_ignite_stacks(db: &dyn ModStore, cfg: &EvalConfig) -> f64 {
     }
 }
 
-/// Number of hits that ignite while an ignite lasts. Skills without a cast, attack, or cooldown
-/// time hit once.
-fn ignites(duration: f64, state: &HitState<'_>, out: &Poe1CalcOutput) -> f64 {
-    let rate = super::super::timing::hit_rate(out);
-    let multiplier = state.dps_multiplier;
-    if let Some(cooldown) = out.stats.get("Cooldown") {
-        let time = out.stats.get("HitTime").or_else(|| out.stats.get("Time"));
-        return multiplier * duration / time.copied().unwrap_or(0.0).max(*cooldown);
-    }
-    if rate > 0.0 {
-        multiplier * duration * rate
-    } else {
-        multiplier
-    }
-}
-
 pub(in crate::calc::offence) fn calc_ignite(
     env: &Env<'_>,
     is_attack: bool,
@@ -182,8 +186,8 @@ pub(in crate::calc::offence) fn calc_ignite(
     let cc = state.crit_chance / 100.0;
     let chance_per_hit = chances.ignite_hit * (1.0 - cc) + chances.ignite_crit * cc;
     out.set("IgniteChancePerHit", chance_per_hit);
-    let stacks =
-        state.hit_chance / 100.0 * (chance_per_hit / 100.0) * ignites(duration, state, out);
+    let active = active_hits(state, duration, out);
+    let stacks = state.hit_chance / 100.0 * (chance_per_hit / 100.0) * active;
     let stacks = stacks_with_override(db, "IgniteStackPotentialOverride", stacks, cfg);
     let (potential, roll_avg) = ailment_roll_avg(stacks, max_stacks);
     out.set("IgniteStackPotential", potential);

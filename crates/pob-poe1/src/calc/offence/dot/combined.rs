@@ -2,12 +2,23 @@
 
 use pob_core::mod_db::{EvalConfig, ModStore};
 
-use super::super::{cull, skill::MainSkill};
+use super::super::{cull, skill::MainSkill, timing};
 use super::{DOT_DPS_CAP, ground_dots};
-use crate::calc::{
-    modlib::{skill_data_flag, skill_data_num},
-    output::Poe1CalcOutput,
-};
+use crate::calc::{modlib::skill_data_flag, output::Poe1CalcOutput};
+
+/// Whether the player uses the skill and waits for its cooldown (`CalcOffence.lua:2460`).
+fn waits_for_cooldown(
+    skill: &MainSkill<'_>,
+    db: &dyn ModStore,
+    cfg: &EvalConfig,
+    out: &Poe1CalcOutput,
+) -> bool {
+    let self_cast = !skill.is_ground_skill() && !skill.has_type("Triggered");
+    self_cast
+        && skill.base_time(db, cfg) > 0.0
+        && timing::triggers::triggered_speed(db, cfg).is_none()
+        && out.stats.contains_key("Cooldown")
+}
 
 /// Whether the skill displays average hit damage instead of DPS (`CalcOffence.lua:1259,2325`).
 pub(in crate::calc::offence) fn show_average(
@@ -16,21 +27,18 @@ pub(in crate::calc::offence) fn show_average(
     cfg: &EvalConfig,
     out: &Poe1CalcOutput,
 ) -> bool {
-    if out.stat("SkillTriggerRate") > 0.0
-        || matches!(skill.skill.id.as_str(), "FrozenSweep" | "FrozenSweepAltX")
+    if matches!(skill.skill.id.as_str(), "FrozenSweep" | "FrozenSweepAltX") {
+        return false;
+    }
+    let thrown = skill.has_flag("trap") || skill.has_flag("mine");
+    if thrown && !timing::traps::has_cooldown(skill, db, cfg) {
+        return false;
+    }
+    if timing::warcry::exertable(skill) && timing::warcry::max_hit(db) {
+        return true;
+    }
+    if timing::triggers::trigger_rate(db, cfg).is_some() || waits_for_cooldown(skill, db, cfg, out)
     {
-        return false;
-    }
-    let has_cooldown = skill_data_num(db, cfg, "trapCooldown").is_some()
-        || skill.level.and_then(|l| l.cooldown).is_some()
-        || skill_data_num(db, cfg, "cooldown").is_some();
-    if (skill.has_flag("trap") || skill.has_flag("mine")) && !has_cooldown {
-        return false;
-    }
-    // The cooldown of a skill that the player uses gives its rate.
-    let instant = skill.skill.cast_time == Some(0.0);
-    let self_cast = !skill.is_ground_skill() && !skill.has_type("Triggered");
-    if self_cast && !instant && out.stats.contains_key("Cooldown") {
         return false;
     }
     skill_data_flag(db, cfg, "showAverage")
@@ -70,7 +78,7 @@ pub(in crate::calc::offence) fn finalize_combined_dps(
     if impale_dps > 0.0 {
         out.set("WithImpaleDPS", base_dps + impale_dps);
     }
-    let poison_avg = out.stat("PoisonDamage") * out.stat("PoisonStacks").max(1.0);
+    let poison_avg = out.stat("PoisonDamage");
     let mut combined_avg = base_dps;
     if show_avg {
         combined_avg +=

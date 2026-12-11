@@ -2,9 +2,8 @@
 
 use pob_core::FullDpsSkillRow;
 use pob_core::build_xml::{BuildDocument, GemSpec, SkillGroup};
-use pob_data_gen::constants::Poe2Constants;
-use pob_data_gen::game_data::GameDataBundle;
 
+use super::super::OtherWeaponSet;
 use super::super::output::CalcOutput;
 use super::super::setup::Env;
 use super::super::skill::minions::Minion;
@@ -72,8 +71,7 @@ impl FullDpsTotals {
 pub(super) fn compute_full_dps(
     env: &Env,
     doc: &BuildDocument,
-    data: &GameDataBundle,
-    constants: &Poe2Constants,
+    other_set: OtherWeaponSet<'_>,
     action_speed: f64,
     out: &mut CalcOutput,
 ) {
@@ -85,15 +83,16 @@ pub(super) fn compute_full_dps(
         triggers: TriggerContext {
             env,
             doc,
-            data,
-            constants,
+            data: other_set.game.data,
+            constants: other_set.game.constants,
             action_speed,
             defence: out,
         },
+        other_set,
     };
-    for (index, (group, active)) in skill::groups_with_activity(doc).enumerate() {
-        if active && group.include_in_full_dps {
-            evaluation.add_group(&mut totals, index, group);
+    for (index, (group, in_use)) in skill::groups_with_activity(doc).enumerate() {
+        if group.enabled && group.include_in_full_dps {
+            evaluation.add_group(&mut totals, (index, in_use), group);
         }
     }
     totals.finish(env, out);
@@ -119,19 +118,14 @@ impl GroupRows<'_> {
 
 struct GroupEvaluation<'a> {
     triggers: TriggerContext<'a>,
+    other_set: OtherWeaponSet<'a>,
 }
 
 impl GroupEvaluation<'_> {
-    /// Evaluates a skill that `gem` grants.
-    fn evaluate(
-        &self,
-        main: &MainSkill<'_>,
-        gem: Option<&GemSpec>,
-        slot: Option<&str>,
-    ) -> (SkillSummary, u32) {
+    fn evaluate(&self, main: &MainSkill<'_>, slot: Option<&str>) -> SkillSummary {
         let ctx = &self.triggers;
-        let trigger = ctx.resolve(main, gem, slot);
-        evaluate_skill(
+        let trigger = ctx.resolve(main, slot);
+        let (summary, _) = evaluate_skill(
             ctx.env,
             main,
             slot,
@@ -142,10 +136,18 @@ impl GroupEvaluation<'_> {
                 trigger: trigger.as_ref(),
                 ..SkillEvaluation::default()
             },
-        )
+        );
+        summary
     }
 
-    fn add_group(&self, totals: &mut FullDpsTotals, index: usize, group: &SkillGroup) {
+    /// Adds the skills of the group at `index`. `in_use` is whether the group uses the weapon set
+    /// of the main skill.
+    fn add_group(
+        &self,
+        totals: &mut FullDpsTotals,
+        (index, in_use): (usize, bool),
+        group: &SkillGroup,
+    ) {
         let mut skills = skill::group_active_skills(group, self.triggers.data).peekable();
         let Some(first) = skills.peek() else {
             return;
@@ -155,76 +157,74 @@ impl GroupEvaluation<'_> {
             label: FullDpsSkillRow::group_label(group, &first.skill.name),
             group,
         };
-        let mut seen_granted: Vec<(&GemSpec, &str)> = Vec::new();
-        for entry in skills {
-            let level = self.add_skill(totals, &rows, &entry);
-            for granted in granted_skills(&entry, level, self.triggers.data) {
-                let key = (granted.support_gem, granted.main.skill.id.as_str());
-                if was_seen(&seen_granted, key) {
-                    continue;
-                }
-                seen_granted.push(key);
-                let slot = group.slot.as_deref();
-                if let Some((name, summary)) = self.granted_damage(&granted, slot) {
-                    totals.add(rows.row(&name, Some(granted.support_gem)), &summary);
-                }
+        for (skill_index, entry) in skills.enumerate() {
+            if in_use {
+                self.add_skill(totals, &rows, &entry);
+            } else {
+                self.add_other_set_skill(totals, &rows, skill_index);
             }
         }
     }
 
-    /// Adds a skill of the group and its minion. Returns the level of the skill.
-    fn add_skill(
+    /// Adds a skill of the other weapon set (`Calcs.lua:317-327`).
+    fn add_other_set_skill(
         &self,
         totals: &mut FullDpsTotals,
         rows: &GroupRows<'_>,
-        entry: &MainSkill<'_>,
-    ) -> u32 {
-        let slot = rows.group.slot.as_deref();
-        let minion = self.minion(entry, entry.gem, slot);
-        if let Some((name, summary)) = &minion {
-            totals.add(rows.row(name, entry.gem), summary);
-        }
-        let (summary, level) = self.evaluate(entry, entry.gem, slot);
-        if minion.is_some() && !summary.deals_damage() {
-            totals.cull = totals.cull.max(summary.cull_multiplier);
-        } else {
-            totals.add(rows.row(&entry.skill.name, entry.gem), &summary);
-        }
-        level
+        skill_index: usize,
+    ) {
+        let performed = self.other_set.perform(rows.index, skill_index);
+        let data = self.triggers.data;
+        let Some(main) = skill::find_main_skill(&performed.doc, data) else {
+            return;
+        };
+        let evaluation = GroupEvaluation {
+            triggers: TriggerContext {
+                env: &performed.env,
+                doc: &performed.doc,
+                data,
+                constants: self.triggers.constants,
+                action_speed: performed.output.number("ActionSpeedMod").unwrap_or(1.0),
+                defence: &performed.output,
+            },
+            other_set: self.other_set,
+        };
+        evaluation.add_skill(totals, rows, &main);
     }
 
-    /// Name and damage of a skill that a support grants, or of the minion that it summons.
-    fn granted_damage(
-        &self,
-        granted: &GrantedSkill<'_>,
-        slot: Option<&str>,
-    ) -> Option<(String, SkillSummary)> {
-        let main = &granted.main;
-        let gem = Some(granted.support_gem);
-        if !main.skill.minion_list.is_empty() {
-            return self.minion(main, gem, slot);
+    /// Adds a skill of a group and its minion.
+    fn add_skill(&self, totals: &mut FullDpsTotals, rows: &GroupRows<'_>, main: &MainSkill<'_>) {
+        let slot = rows.group.slot.as_deref();
+        let minion = self.minion(main, slot);
+        if let Some((name, summary)) = &minion {
+            totals.add(rows.row(name, main.gem), summary);
         }
-        let name = main.skill.name.clone();
-        let (summary, _) = self.evaluate(main, gem, slot);
+        let mut summary = self.evaluate(main, slot);
         if main.skill.id.starts_with("TriggeredCorruptingCry") {
-            let summary = SkillSummary {
+            summary = SkillSummary {
                 corrupting_blood_dps: summary.corrupting_blood_dps,
                 ..SkillSummary::default()
             };
-            return Some((name, summary));
         }
-        Some((name, summary))
+        if minion.is_some() && !summary.deals_damage() {
+            totals.cull = totals.cull.max(summary.cull_multiplier);
+        } else {
+            totals.add(rows.row(&main.skill.name, main.gem), &summary);
+        }
     }
 
-    /// Name and damage of the minion that a skill of `gem` summons (`Calcs.lua:364-382`).
-    fn minion(
-        &self,
-        main: &MainSkill<'_>,
-        gem: Option<&GemSpec>,
-        slot: Option<&str>,
-    ) -> Option<(String, SkillSummary)> {
+    /// Name and damage of the minion that a skill summons (`Calcs.lua:364-382`).
+    fn minion(&self, main: &MainSkill<'_>, slot: Option<&str>) -> Option<(String, SkillSummary)> {
         let ctx = &self.triggers;
-        let mut minion = Minion::new(ctx.env, main, gem, slot, ctx.doc, ctx.data, ctx.constants)?;
+        let mut minion = Minion::new(
+            ctx.env,
+            main,
+            main.gem,
+            slot,
+            ctx.doc,
+            ctx.data,
+            ctx.constants,
+        )?;
         minion.apply_buffs(ctx.env);
         let mut out = CalcOutput::default();
         let mut summary = calculate_minion(
@@ -239,51 +239,4 @@ impl GroupEvaluation<'_> {
         summary.dot_can_stack = false;
         Some((minion.label(), summary))
     }
-}
-
-/// Whether the support gem instance of `key` already granted the skill of `key`.
-fn was_seen(seen: &[(&GemSpec, &str)], key: (&GemSpec, &str)) -> bool {
-    seen.iter()
-        .any(|(gem, id)| std::ptr::eq(*gem, key.0) && *id == key.1)
-}
-
-/// One active skill granted by a support gem instance in a socket group.
-struct GrantedSkill<'a> {
-    main: MainSkill<'a>,
-    support_gem: &'a GemSpec,
-}
-
-/// Active skills that the linked supports of a skill grant, for example the Corrupted Cry of
-/// Corrupting Cry or the Living Lightning of Living Lightning. They inherit the level of the
-/// supported skill, which includes its corruption, gem level, and support level modifiers
-/// (`CalcActiveSkill.lua:439-460`).
-fn granted_skills<'a>(
-    main: &MainSkill<'a>,
-    level: u32,
-    data: &'a GameDataBundle,
-) -> Vec<GrantedSkill<'a>> {
-    let mut types = main.skill.skill_types.iter().cloned().collect();
-    let supports = skill::link_supports(main.group_gems, data, main.skill, &mut types);
-    let group_gems = main.group_gems;
-    supports
-        .into_iter()
-        .filter_map(|(_, support_gem)| Some((support_gem, skill::gem_def(data, support_gem)?)))
-        .flat_map(|(support_gem, gem)| {
-            gem.additional_granted_effect_ids
-                .iter()
-                .map(move |id| (support_gem, id))
-        })
-        .filter_map(|(support_gem, id)| Some((support_gem, data.skill_by_id(id)?)))
-        .filter(|(_, effect)| !effect.is_support)
-        .map(|(support_gem, skill)| GrantedSkill {
-            main: MainSkill {
-                skill,
-                gem: None,
-                group_gems,
-                default_level: level,
-                minion: None,
-            },
-            support_gem,
-        })
-        .collect()
 }
