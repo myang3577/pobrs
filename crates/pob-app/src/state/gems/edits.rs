@@ -115,7 +115,7 @@ impl GemCorruption {
         }
     }
 
-    fn apply_to(self, gem: &mut GemSpec) {
+    pub(super) fn apply_to(self, gem: &mut GemSpec) {
         gem.corrupted = self != Self::None;
         gem.corrupt_level = match self {
             Self::None | Self::Corrupted => 0,

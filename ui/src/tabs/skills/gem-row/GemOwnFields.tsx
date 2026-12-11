@@ -53,7 +53,7 @@ function GemOwnFields({ gem, level, quality, onUpdate }: GemOwnFieldsProps): JSX
         integer
         onCommit={async (next) => onUpdate({ quality: next })}
       />
-      {gem.corruption !== null && (
+      {gem.corruption !== null && !gem.is_support && (
         <GemCorruptionSelect
           gemName={gem.name_spec}
           corruption={gem.corruption}

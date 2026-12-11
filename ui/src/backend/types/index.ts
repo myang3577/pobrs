@@ -157,7 +157,7 @@ interface GemView {
   readonly color?: GemColor | undefined;
   /** The skills of a Vaal gem. Empty for other gems. */
   readonly vaal_skills: readonly VaalSkill[];
-  /** Corruption of an active PoE 2 gem. `null` for other gems. */
+  /** Corruption of a PoE 2 gem. `null` for a PoE 1 gem and for a granted gem. */
   readonly corruption: GemCorruption | null;
   /** Whether an item or a passive grants the gem, so the user cannot change it. */
   readonly is_granted: boolean;

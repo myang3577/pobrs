@@ -1,12 +1,13 @@
 //! Skill group reorder, duplicate, and paste edits that keep `main_socket_group` on the same
 //! logical group.
 
+use pob_core::Game;
 use pob_core::build_xml::{
     BuildDocument, GemSpec, SkillGroup, SkillSet, SkillWeaponSets, Unmodelled,
 };
 use serde::{Deserialize, Serialize};
 
-use super::{GemPick, MAX_FORM_LEVEL, MAX_SKILL_COUNT};
+use super::{GemCorruption, GemPick, MAX_FORM_LEVEL, MAX_SKILL_COUNT};
 use crate::AppError;
 use crate::state::AppState;
 use crate::state::edit::{active_skill_set_mut, ensure_active_skill_set_mut, trim_non_empty};
@@ -30,6 +31,8 @@ pub struct GemPaste {
     pub enabled: bool,
     /// Gem count, limited to `1..=999`.
     pub count: u32,
+    /// Corruption of the gem. Only `PoE` 2 gems have one.
+    pub corruption: GemCorruption,
 }
 
 /// A copied skill group to paste into the active skill set in one edit.
@@ -155,7 +158,7 @@ impl AppState {
                     skill_id: gem.skill_id.as_deref(),
                 };
                 let (gem_id, skill_id) = state.resolve_gem(game, &pick).unzip();
-                gems.push(GemSpec {
+                let mut spec = GemSpec {
                     name_spec: name.to_owned(),
                     skill_id,
                     gem_id,
@@ -166,7 +169,11 @@ impl AppState {
                     enable_global1: true,
                     enable_global2: true,
                     ..GemSpec::default()
-                });
+                };
+                if game == Game::Poe2 {
+                    gem.corruption.apply_to(&mut spec);
+                }
+                gems.push(spec);
             }
             let set = ensure_active_skill_set_mut(state.active_build_mut()?);
             set.groups.push(SkillGroup {

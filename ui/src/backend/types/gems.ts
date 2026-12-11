@@ -150,6 +150,8 @@ interface SkillGroupPasteGem {
   readonly quality: number;
   readonly enabled: boolean;
   readonly count: number;
+  /** Only PoE 2 gems have a corruption. */
+  readonly corruption: GemCorruption;
 }
 
 /** A skill group to append. A blank label or slot is removed. `gems` must not be empty. */

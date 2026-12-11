@@ -56,7 +56,7 @@ pub struct GemView {
     pub color: Option<String>,
     /// The skills of a Vaal gem. Empty for other gems.
     pub vaal_skills: Vec<VaalSkillView>,
-    /// Corruption of an active gem (`PoE` 2). `None` for other gems.
+    /// Corruption of the gem (`PoE` 2). `None` for a `PoE` 1 gem and for a granted gem.
     pub corruption: Option<GemCorruption>,
     /// Whether an item or a passive grants the gem, so the user cannot change it.
     pub is_granted: bool,
@@ -136,8 +136,7 @@ fn gem_view(
             .into_iter()
             .map(|(name, enabled)| VaalSkillView { name, enabled })
             .collect(),
-        corruption: (game == Game::Poe2 && !is_support && !is_granted)
-            .then(|| GemCorruption::of(gem)),
+        corruption: (game == Game::Poe2 && !is_granted).then(|| GemCorruption::of(gem)),
         is_granted,
         skill_id: data
             .and_then(|data| gem_skill(data, gem))
