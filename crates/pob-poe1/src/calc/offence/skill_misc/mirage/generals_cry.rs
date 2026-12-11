@@ -6,7 +6,7 @@ use super::super::super::skill::MainSkill;
 use super::super::super::skill::player::Player;
 use super::super::super::timing::calc_cooldown;
 use super::super::super::{SkillUse, calculate_skill_with, seed_offence_pools};
-use super::super::enabled_skills;
+use super::super::enabled_skills_where;
 use crate::calc::modlib::skill_data;
 use crate::calc::output::Poe1CalcOutput;
 use crate::calc::setup::Env;
@@ -40,8 +40,8 @@ pub(in super::super::super) fn exclusive_mods(
     pools: &Poe1CalcOutput,
 ) -> Vec<Mod> {
     let slot = |skill: &MainSkill<'_>| skill.group().and_then(|group| group.slot.clone());
-    let warcry = enabled_skills(env)
-        .find(|(warcry, _)| warcry.skill.name == NAME && slot(warcry) == slot(skill));
+    let warcry = enabled_skills_where(env, |skill| skill.name == NAME)
+        .find(|(warcry, _)| slot(warcry) == slot(skill));
     let Some((warcry, _)) = warcry else {
         return Vec::new();
     };

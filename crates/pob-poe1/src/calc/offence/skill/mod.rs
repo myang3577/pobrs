@@ -221,10 +221,24 @@ impl<'a> MainSkill<'a> {
 
     /// Resolves every enabled active skill in an enabled socket group, paired with its gem count.
     pub(super) fn resolve_group_all(env: &Env<'a>, group: &'a SkillGroup) -> Vec<(Self, u32)> {
+        Self::resolve_group_where(env, group, |_| true)
+    }
+
+    /// Like [`Self::resolve_group_all`], for the skills that `accepts` selects.
+    pub(super) fn resolve_group_where(
+        env: &Env<'a>,
+        group: &'a SkillGroup,
+        accepts: impl Fn(&SkillDef) -> bool,
+    ) -> Vec<(Self, u32)> {
         if !group.enabled {
             return Vec::new();
         }
-        let (actives, candidates) = group_parts(env, group);
+        let mut actives = group_active_skills(env.data, group);
+        actives.retain(|(_, skill)| accepts(skill));
+        if actives.is_empty() {
+            return Vec::new();
+        }
+        let candidates = gems::group_supports(env.doc, env.data, &env.db, group);
         actives
             .into_iter()
             .filter_map(|(spec, gem)| {

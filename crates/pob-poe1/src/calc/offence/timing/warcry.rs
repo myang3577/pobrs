@@ -2,9 +2,10 @@
 //! (`CalcOffence.lua:311-320,1226-1245,2646-2920,3027-3060`).
 
 use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModFlags, ModStore, ModType};
+use pob_data_gen::game_data::SkillDef;
 
 use super::super::skill::MainSkill;
-use super::super::skill_misc::{enabled_skills, stored_cooldown_uses};
+use super::super::skill_misc::{enabled_skills_where, stored_cooldown_uses};
 use super::duration::raw_duration;
 use super::{SERVER_TICK_RATE, area, calc_cooldown};
 use crate::calc::modlib::{modifier, skill_data_num};
@@ -136,7 +137,8 @@ pub(in crate::calc) fn exert_mods(env: &Env<'_>) -> Vec<Mod> {
     let main_cfg = main.config();
     let global = EvalConfig::default();
     let mut counted = Vec::new();
-    for (skill, _) in enabled_skills(env).filter(|(skill, _)| skill.has_type("Warcry")) {
+    let is_warcry = |skill: &SkillDef| skill.skill_types.iter().any(|name| name == "Warcry");
+    for (skill, _) in enabled_skills_where(env, is_warcry) {
         let name = skill
             .skill
             .name
@@ -463,6 +465,10 @@ fn exerted_damage_mods(
     exerted_damage(env, db, cfg, out)
 }
 
+fn find_cry(skill: &SkillDef) -> Option<&'static Cry> {
+    CRIES.iter().find(|cry| cry.name == skill.name)
+}
+
 /// Returns the area modifiers of the warcries that exert the skill.
 fn exert_with_cries(
     exerted: &Exerted<'_, '_>,
@@ -470,8 +476,9 @@ fn exert_with_cries(
     out: &mut Poe1CalcOutput,
 ) -> Vec<Mod> {
     let mut mods = Vec::new();
-    for (warcry, _) in enabled_skills(exerted.env) {
-        let Some(cry) = CRIES.iter().find(|cry| cry.name == warcry.skill.name) else {
+    let warcries = enabled_skills_where(exerted.env, |skill| find_cry(skill).is_some());
+    for (warcry, _) in warcries {
+        let Some(cry) = find_cry(warcry.skill) else {
             continue;
         };
         let calculated = out

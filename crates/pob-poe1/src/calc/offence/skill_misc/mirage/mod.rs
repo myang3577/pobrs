@@ -14,7 +14,7 @@ use super::super::dot::DOT_DPS_CAP;
 use super::super::skill::MainSkill;
 use super::super::skill::player::Player;
 use super::super::{SkillUse, calculate_skill_with, seed_offence_pools};
-use super::enabled_skills;
+use super::enabled_skills_where;
 use crate::calc::modlib::skill_data_flag;
 use crate::calc::output::Poe1CalcOutput;
 use crate::calc::setup::Env;
@@ -69,7 +69,7 @@ fn mirages(env: &Env<'_>, db: &dyn ModStore, cfg: &EvalConfig) -> Option<Mirages
         return None;
     }
     let (wisps, _) =
-        enabled_skills(env).find(|(skill, _)| skill.skill.name == "Summon Sacred Wisps")?;
+        enabled_skills_where(env, |skill| skill.name == "Summon Sacred Wisps").next()?;
     let wisps = wisps.mod_db(env);
     let chance = wisps.sum(ModType::Base, &["SacredWispsChance"], cfg);
     Some(Mirages {
