@@ -187,6 +187,8 @@ pub struct SkillDef {
     /// (for example an Awakened support) replaces when both apply to a group.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub plus_version_of: Option<String>,
+    /// Upstream `gemFamily` (`PoE` 2 supports): only one support of a family applies to a group.
+    pub gem_families: Vec<String>,
     /// Number of upstream `parts` (`PoE 1` multi-part skills such as Tornado). Zero when the skill
     /// has no `parts` table.
     #[serde(default, skip_serializing_if = "is_zero")]

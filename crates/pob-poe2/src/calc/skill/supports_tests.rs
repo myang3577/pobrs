@@ -3,7 +3,7 @@ use std::fmt::Write;
 use pob_core::build_xml::{BuildDocument, GemSpec};
 use pob_core::mod_db::ModValue;
 
-use super::supports::add_corruption_mods;
+use super::supports::{add_corruption_mods, support_candidates};
 use super::{SkillSetup, without_granted_corruption};
 use crate::calc::skill::instance_stats;
 
@@ -254,6 +254,57 @@ fn a_type_that_a_support_adds_can_exclude_another_support() -> Result<(), String
     assert_eq!(linked(&gems), ["BallistaSupport"]);
     gems[2].enabled = false;
     assert_eq!(linked(&gems), ["ArcSupport"]);
+    Ok(())
+}
+
+#[test]
+fn one_support_of_a_family_applies_to_a_group() -> Result<(), String> {
+    let mut data = compatibility_data()?;
+    for skill in &mut data.skills {
+        skill.gem_families = match skill.id.as_str() {
+            "ArcSupport" => vec!["Arc".to_owned()],
+            "BoneSupport" => vec!["Bone".to_owned()],
+            "BruteSupport" => vec!["Arc".to_owned(), "Bone".to_owned()],
+            _ => Vec::new(),
+        };
+    }
+    let linked = |supports: &[(&str, u32)]| -> Vec<(String, Option<u32>)> {
+        let gems: Vec<GemSpec> = supports
+            .iter()
+            .map(|(name, level)| GemSpec {
+                skill_id: Some((*name).to_owned()),
+                level: Some(*level),
+                ..gem(false, 0)
+            })
+            .collect();
+        support_candidates(&gems, &data)
+            .into_iter()
+            .map(|(support, gem)| (support.id.clone(), gem.level))
+            .collect()
+    };
+    let expected = |supports: &[(&str, u32)]| -> Vec<(String, Option<u32>)> {
+        let entry = |(id, level): &(&str, u32)| ((*id).to_owned(), Some(*level));
+        supports.iter().map(entry).collect()
+    };
+    // The later support of a family replaces the earlier one, whatever its level is.
+    let later = [
+        ("BallistaSupport", 1),
+        ("ArcSupport", 9),
+        ("BruteSupport", 1),
+    ];
+    assert_eq!(
+        linked(&later),
+        expected(&[("BallistaSupport", 1), ("BruteSupport", 1)])
+    );
+    // A support that replaces two supports applies twice.
+    let both = [("ArcSupport", 1), ("BoneSupport", 1), ("BruteSupport", 1)];
+    assert_eq!(
+        linked(&both),
+        expected(&[("BruteSupport", 1), ("BruteSupport", 1)])
+    );
+    // Of equal supports, the one with the highest level applies.
+    let equal = [("ArcSupport", 1), ("ArcSupport", 3), ("ArcSupport", 2)];
+    assert_eq!(linked(&equal), expected(&[("ArcSupport", 3)]));
     Ok(())
 }
 

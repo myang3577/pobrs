@@ -7,7 +7,7 @@ use super::*;
 
 fn skill(base_mods: &serde_json::Value) -> SkillDef {
     serde_json::from_value(json!({
-        "quality_stats": [], "alt_quality_stats": [], "minion_skill_types": [], "ignore_minion_types": false, "minion_uses": [], "minion_has_item_set": false,
+        "quality_stats": [], "alt_quality_stats": [], "gem_families": [], "minion_skill_types": [], "ignore_minion_types": false, "minion_uses": [], "minion_has_item_set": false,
         "id": "Test", "name": "Test", "is_support": false, "cast_time": null,
         "base_effectiveness": null, "incremental_effectiveness": null,
         "damage_effectiveness": null, "skill_types": [], "require_skill_types": [],

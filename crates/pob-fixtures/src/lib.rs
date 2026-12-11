@@ -143,7 +143,7 @@ pub fn complete_skill(mut skill: Value) -> Value {
     add_missing(
         &mut skill,
         json!({
-            "minion_skill_types": [], "ignore_minion_types": false, "minion_uses": [],
+            "gem_families": [], "minion_skill_types": [], "ignore_minion_types": false, "minion_uses": [],
             "minion_has_item_set": false,
         }),
     );

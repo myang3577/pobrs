@@ -21,7 +21,7 @@ fn game_data() -> Value {
         "skills": [{"id": "skill", "name": "Skill", "is_support": false, "skill_types": [],
             "require_skill_types": [], "add_skill_types": [], "exclude_skill_types": [],
             "levels": [level], "stat_sets": [stat_set], "alt_quality_stats": [],
-            "minion_skill_types": [], "ignore_minion_types": false, "minion_uses": [],
+            "gem_families": [], "minion_skill_types": [], "ignore_minion_types": false, "minion_uses": [],
             "minion_has_item_set": false,
             "quality_stats": [{"stat": "s", "per_quality": 1, "stat_set_indexes": []}]}],
         "minions": {"minion": {"name": "Minion", "life": 1, "damage": 1, "attack_time": 1,
@@ -106,6 +106,7 @@ fn game_data_without_an_exported_field_does_not_load() -> TestResult {
                 &[
                     "quality_stats",
                     "alt_quality_stats",
+                    "gem_families",
                     "minion_skill_types",
                     "ignore_minion_types",
                     "minion_uses",

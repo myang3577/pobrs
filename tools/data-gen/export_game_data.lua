@@ -453,6 +453,7 @@ local function encode_skill(id, skill)
 		{ "plus_version_of", skill.plusVersionOf and str(skill.plusVersionOf) or nil },
 		{ "part_count", skill.parts and tostring(#skill.parts) or nil },
 		{ "minion_list", skill.minionList and array(skill.minionList, str) or nil },
+		{ "gem_families", array(skill.gemFamily or {}, str) },
 		{ "minion_skill_types", skill_type_set(skill.minionSkillTypes or {}) },
 		{ "ignore_minion_types", skill.ignoreMinionTypes and "true" or "false" },
 		{ "minion_uses", array(true_keys(skill.minionUses or {}), str) },

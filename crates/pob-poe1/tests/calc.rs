@@ -163,7 +163,7 @@ fn aura_skill() -> Value {
     let mut mapping = stat_map("Armour", "BASE", &Value::Null);
     mapping["mods"][0]["tags"] = json!([{"type": "GlobalEffect", "effectType": "Aura"}]);
     stat_sets[0]["stat_map"] = json!({ stat: mapping });
-    json!({"quality_stats": [], "alt_quality_stats": [], "minion_skill_types": [], "ignore_minion_types": false, "minion_uses": [], "minion_has_item_set": false, "id": "Determination", "name": "Determination", "is_support": false,
+    json!({"quality_stats": [], "alt_quality_stats": [], "gem_families": [], "minion_skill_types": [], "ignore_minion_types": false, "minion_uses": [], "minion_has_item_set": false, "id": "Determination", "name": "Determination", "is_support": false,
            "cast_time": 0, "base_effectiveness": null, "incremental_effectiveness": null,
            "damage_effectiveness": null, "skill_types": ["Aura", "HasReservation", "Spell"],
            "require_skill_types": [], "add_skill_types": [], "exclude_skill_types": [],
@@ -173,7 +173,7 @@ fn aura_skill() -> Value {
 
 /// `TestAuraSupport`: 50 percent increased aura effect and a 30 percent more mana multiplier.
 fn support_skill() -> Value {
-    json!({"quality_stats": [], "alt_quality_stats": [], "minion_skill_types": [], "ignore_minion_types": false, "minion_uses": [], "minion_has_item_set": false, "id": "TestAuraSupport", "name": "TestAuraSupport", "is_support": true, "cast_time": null,
+    json!({"quality_stats": [], "alt_quality_stats": [], "gem_families": [], "minion_skill_types": [], "ignore_minion_types": false, "minion_uses": [], "minion_has_item_set": false, "id": "TestAuraSupport", "name": "TestAuraSupport", "is_support": true, "cast_time": null,
            "base_effectiveness": null, "incremental_effectiveness": null,
            "damage_effectiveness": null, "skill_types": [], "require_skill_types": ["Aura"],
            "add_skill_types": [], "exclude_skill_types": [],
@@ -238,7 +238,7 @@ fn attack_support(name: &str, stat: &str, values: &[f64; 2]) -> Value {
             level["values"] = json!([values[0], values[0] * 2.0]);
         }
     }
-    json!({"quality_stats": [], "alt_quality_stats": [], "minion_skill_types": [], "ignore_minion_types": false, "minion_uses": [], "minion_has_item_set": false, "id": name, "name": name, "is_support": true, "cast_time": null,
+    json!({"quality_stats": [], "alt_quality_stats": [], "gem_families": [], "minion_skill_types": [], "ignore_minion_types": false, "minion_uses": [], "minion_has_item_set": false, "id": name, "name": name, "is_support": true, "cast_time": null,
            "base_effectiveness": null, "incremental_effectiveness": null,
            "damage_effectiveness": null, "skill_types": [], "require_skill_types": ["Attack"],
            "add_skill_types": [], "exclude_skill_types": [],
@@ -291,7 +291,7 @@ fn data() -> Result<GameDataBundle, serde_json::Error> {
                   "natural_max_level": 20, "is_support": false}],
         "skills": [aura_skill(), support_skill(), awakened_support_skill(),
             attack_support("Brutality", "support_more_damage", &[30.0, 30.0]),
-            attack_support("Added Fire", "attack_minimum_added_fire_damage", &[10.0, 10.0]), {"quality_stats": [], "alt_quality_stats": [], "minion_skill_types": [], "ignore_minion_types": false, "minion_uses": [], "minion_has_item_set": false, "id": "TestStrike", "name": "TestStrike", "is_support": false, "cast_time": 1,
+            attack_support("Added Fire", "attack_minimum_added_fire_damage", &[10.0, 10.0]), {"quality_stats": [], "alt_quality_stats": [], "gem_families": [], "minion_skill_types": [], "ignore_minion_types": false, "minion_uses": [], "minion_has_item_set": false, "id": "TestStrike", "name": "TestStrike", "is_support": false, "cast_time": 1,
                     "base_effectiveness": null, "incremental_effectiveness": null,
                     "damage_effectiveness": null, "skill_types": ["Attack", "Melee"],
                     "require_skill_types": [], "add_skill_types": [], "exclude_skill_types": [],

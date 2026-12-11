@@ -83,15 +83,49 @@ fn support_effects<'a>(
         .collect()
 }
 
-fn support_candidates<'a>(
+fn enabled_supports<'a>(
     group_gems: &'a [GemSpec],
     data: &'a GameDataBundle,
-) -> Vec<(&'a SkillDef, &'a GemSpec)> {
+) -> impl Iterator<Item = (&'a SkillDef, &'a GemSpec)> {
     group_gems
         .iter()
         .filter(|g| g.enabled)
         .flat_map(|g| support_effects(data, g))
-        .collect()
+}
+
+/// The enabled supports of a group that can apply (`CalcSetup.lua:583-626`). Of equal supports,
+/// the one with the highest level and quality applies. A support replaces each earlier support
+/// that shares a family with it, so it applies twice when it replaces two supports.
+pub(super) fn support_candidates<'a>(
+    group_gems: &'a [GemSpec],
+    data: &'a GameDataBundle,
+) -> Vec<(&'a SkillDef, &'a GemSpec)> {
+    let rank = |gem: &GemSpec| (gem.level.unwrap_or(1), gem.quality.unwrap_or(0));
+    let mut best: Vec<(&SkillDef, &GemSpec)> = Vec::new();
+    for (support, gem) in enabled_supports(group_gems, data) {
+        let mut add = true;
+        for other in &mut best {
+            if other.0.id == support.id {
+                add = false;
+                if rank(gem) > rank(other.1) {
+                    *other = (support, gem);
+                }
+                break;
+            }
+            if support
+                .gem_families
+                .iter()
+                .any(|family| other.0.gem_families.contains(family))
+            {
+                add = false;
+                *other = (support, gem);
+            }
+        }
+        if add {
+            best.push((support, gem));
+        }
+    }
+    best
 }
 
 /// Links the supports of a minion skill. They match the types of the skill that summons the minion
@@ -391,8 +425,7 @@ pub fn compatible_support_skill_ids(
     if targets.is_empty() {
         return Vec::new();
     }
-    let mut socketed: BTreeSet<&str> = support_candidates(&group.gems, data)
-        .into_iter()
+    let mut socketed: BTreeSet<&str> = enabled_supports(&group.gems, data)
         .map(|(support, _)| support.id.as_str())
         .collect();
     if merged {

@@ -59,7 +59,7 @@ fn minion_data() -> Result<GameDataBundle, Box<dyn std::error::Error>> {
     });
     let skills = val["skills"].as_array_mut().ok_or("skills")?;
     skills.push(json!({
-        "quality_stats": [], "alt_quality_stats": [], "minion_skill_types": [], "ignore_minion_types": false, "minion_uses": [], "minion_has_item_set": false,
+        "quality_stats": [], "alt_quality_stats": [], "gem_families": [], "minion_skill_types": [], "ignore_minion_types": false, "minion_uses": [], "minion_has_item_set": false,
         "id": "MinionStrike", "name": "MinionStrike", "is_support": false, "cast_time": 1.0,
         "skill_types": ["Attack", "Melee"],
         "require_skill_types": [], "add_skill_types": [], "exclude_skill_types": [],
@@ -68,7 +68,7 @@ fn minion_data() -> Result<GameDataBundle, Box<dyn std::error::Error>> {
         "stat_sets": [{"base_flags": [], "stat_map": {}, "stat_keys": [], "constant_stats": [], "levels": []}]
     }));
     skills.push(json!({
-        "quality_stats": [], "alt_quality_stats": [], "minion_skill_types": [], "ignore_minion_types": false, "minion_uses": [], "minion_has_item_set": false,
+        "quality_stats": [], "alt_quality_stats": [], "gem_families": [], "minion_skill_types": [], "ignore_minion_types": false, "minion_uses": [], "minion_has_item_set": false,
         "id": "SummonTestMinion", "name": "SummonTestMinion", "is_support": false,
         "cast_time": 0.75, "skill_types": ["Spell", "Minion", "CreatesMinion"],
         "minion_list": ["TestMinion"],
