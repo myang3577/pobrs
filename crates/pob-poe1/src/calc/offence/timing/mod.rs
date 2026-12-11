@@ -9,6 +9,7 @@ pub(super) mod trauma;
 pub(super) mod triggers;
 pub(super) mod warcry;
 
+use crate::calc::offence::skill::groups::skill_groups;
 use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModType};
 
 pub(super) use self::area::{calculate as update_area, tertiary_radii};
@@ -372,18 +373,9 @@ pub(super) fn frozen_sweep_timing(
         "FrozenSweepAltX" => "FrozenLegionAltX",
         _ => return,
     };
-    let Some(set) = gems::active_skill_set(env.doc) else {
-        return;
-    };
-    let use_second = gems::use_second_weapon_set(env.doc);
-    let Some((parent, _)) = set
-        .groups
-        .iter()
-        .filter(|group| {
-            gems::slot_in_active_set(group.slot.as_deref(), use_second)
-                && group.slot.as_deref().map(gems::effective_slot) == cfg.slot_name
-        })
-        .flat_map(|group| MainSkill::resolve_group_all(env, group))
+    let Some((parent, _)) = skill_groups(env.doc)
+        .filter(|(_, group)| group.slot.as_deref().map(gems::effective_slot) == cfg.slot_name)
+        .flat_map(|(_, group)| MainSkill::resolve_group_all(env, group))
         .find(|(candidate, _)| candidate.skill.id == parent_id)
     else {
         return;

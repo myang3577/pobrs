@@ -3,8 +3,8 @@
 use pob_core::Game;
 use pob_data_gen::game_data::{ConfigUsage, ConfigVisibility};
 
-use super::super::buffs::gems::{active_skill_set, slot_in_active_set, use_second_weapon_set};
 use super::super::offence::skill::MainSkill;
+use super::super::offence::skill::groups::skill_groups;
 use super::super::setup::{Env, enemy_defaults};
 
 /// Returns how the calculated build uses the config options.
@@ -23,12 +23,7 @@ fn visible_options(env: &Env<'_>) -> Vec<String> {
     let has_minion = main.as_ref().is_some_and(MainSkill::has_minion);
     let mut visibility =
         ConfigVisibility::new(Game::Poe1, &env.db, &env.enemy_db, &cfg, has_minion);
-    let second = use_second_weapon_set(env.doc);
-    for group in active_skill_set(env.doc)
-        .into_iter()
-        .flat_map(|set| &set.groups)
-        .filter(|group| group.enabled && slot_in_active_set(group.slot.as_deref(), second))
-    {
+    for (_, group) in skill_groups(env.doc) {
         visibility.record_group(env.data, group);
         for (skill, _) in MainSkill::resolve_group_all(env, group) {
             visibility.record_skill(&skill.config_skill(&skill.mod_db(env)));

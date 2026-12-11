@@ -65,8 +65,16 @@ fn full_dps_applies_the_cull_multiplier() -> TestResult {
 
 #[test]
 fn inactive_weapon_swap_group_is_excluded_from_dps() -> TestResult {
-    assert!((full_dps(&dot_group("Weapon 1", 1), &[], &[])? - 100.0).abs() < 1e-6);
-    assert_eq!(full_dps(&dot_group("Weapon 1 Swap", 1), &[], &[])?, 0.0);
+    let both = |second: &str| format!("{}{}", dot_group("Weapon 1", 1), dot_group(second, 1));
+    assert!((full_dps(&both("Weapon 1"), &[], &[])? - 200.0).abs() < 1e-6);
+    assert!((full_dps(&both("Weapon 1 Swap"), &[], &[])? - 100.0).abs() < 1e-6);
+    Ok(())
+}
+
+#[test]
+fn the_main_group_counts_in_the_inactive_weapon_set() -> TestResult {
+    // Upstream creates the skills of the main group in any weapon set (`CalcSetup.lua:1825`).
+    assert!((full_dps(&dot_group("Weapon 1 Swap", 1), &[], &[])? - 100.0).abs() < 1e-6);
     Ok(())
 }
 

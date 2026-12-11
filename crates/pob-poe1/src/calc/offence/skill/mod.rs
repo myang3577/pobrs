@@ -20,6 +20,7 @@ mod choices;
 mod copies;
 mod flags;
 mod gem_states;
+pub(in crate::calc) mod groups;
 pub(in crate::calc) mod minions;
 pub(super) mod player;
 pub(super) mod transfers;
@@ -211,16 +212,8 @@ impl<'a> MainSkill<'a> {
         &'a SkillDef,
         Vec<GemEffect<'a>>,
     )> {
-        let doc = env.doc;
-        let set = gems::active_skill_set(doc)?;
-        if set.groups.is_empty() {
-            return None;
-        }
-        let index = usize::try_from(doc.meta.main_socket_group)
-            .unwrap_or(1)
-            .clamp(1, set.groups.len())
-            - 1;
-        let group = &set.groups[index];
+        let index = groups::main_group_index(env.doc)?;
+        let group = &gems::active_skill_set(env.doc)?.groups[index];
         let (actives, candidates) = group_parts(env, group);
         let pick = usize::try_from(group.main_active_skill)
             .unwrap_or(1)
@@ -299,7 +292,7 @@ impl<'a> MainSkill<'a> {
         self.group
     }
 
-    /// Resolves every enabled active skill in an enabled socket group, paired with its gem count.
+    /// Resolves every enabled active skill in a socket group, paired with its gem count.
     pub(in crate::calc) fn resolve_group_all(
         env: &Env<'a>,
         group: &'a SkillGroup,
@@ -313,9 +306,6 @@ impl<'a> MainSkill<'a> {
         group: &'a SkillGroup,
         accepts: impl Fn(&SkillDef) -> bool,
     ) -> Vec<(Self, u32)> {
-        if !group.enabled {
-            return Vec::new();
-        }
         let mut actives = group_active_skills(env.data, group);
         actives.retain(|(_, skill)| accepts(skill));
         if actives.is_empty() {
