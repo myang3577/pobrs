@@ -50,6 +50,11 @@ function skillDetail(key: string, label: string): StatRow {
   return { ...row(key, label, "dec2"), positiveOnly: true };
 }
 
+/** A part of the time in percent. */
+function uptime(key: string, label: string): StatRow {
+  return { ...row(key, label, "percent"), positiveOnly: true };
+}
+
 /** Every row that the sidebar and the calcs cards show, by name. */
 const STAT = {
   accuracyHitChance: row("AccuracyHitChance", "Accuracy Hit Chance", "percent"),
@@ -80,6 +85,7 @@ const STAT = {
   },
   dex: row("Dex", "Dexterity", "int"),
   effectiveMovementSpeed: row("EffectiveMovementSpeedMod", "Effective Movement Speed", "ratio"),
+  effectiveSourceRate: skillDetail("EffectiveSourceRate", "Source Rate"),
   energyShield: { ...row("EnergyShield", "Energy Shield", "int"), compact: true, tone: "es" },
   energyShieldLeechRate: leech("EnergyShieldLeechGainRate", "ES Leech / On Hit", "es"),
   energyShieldRecharge: {
@@ -89,8 +95,10 @@ const STAT = {
   energyShieldRegen: regen("EnergyShieldRegen", "Energy Shield Regeneration", "es"),
   esCost: cost("ESCost", "ES Cost", "es"),
   evasion: row("Evasion", "Evasion", "int"),
+  exertedUptime: uptime("ExertedAttackUptimeRatio", "Exerted Attack Uptime"),
   fireMaxHit: maxHit("Fire", "Fire", "fire"),
   fireResist: resist("Fire"),
+  fistOfWarUptime: uptime("FistOfWarUptimeRatio", "Fist of War Uptime"),
   fullDotDps: ailment("FullDotDPS", "Full DoT DPS"),
   fullDps: compactDps("FullDPS", "Full DPS"),
   hitChance: row("HitChance", "Hit Chance", "percent"),
@@ -134,6 +142,7 @@ const STAT = {
   rageCost: cost("RageCost", "Rage Cost", "rage"),
   sealCooldown: skillDetail("SealCooldown", "Seal Gain Frequency (s)"),
   skillDotDps: ailment("TotalDot", "DoT DPS"),
+  skillTriggerRate: skillDetail("SkillTriggerRate", "Skill Trigger Rate"),
   soulCost: cost("SoulCost", "Soul Cost", "rage"),
   speed: row("Speed", "Speed", "dec2"),
   spellBlockChance: overcapChance("SpellBlockChance", "Spell Block Chance"),
@@ -158,7 +167,10 @@ const STAT = {
   trapCooldown: skillDetail("TrapCooldown", "Trap Cooldown (s)"),
   trapThrowCount: skillDetail("TrapThrowCount", "Avg. Traps per Throw"),
   trapThrowingTime: skillDetail("TrapThrowingTime", "Trap Throwing Time (s)"),
+  triggerRateCap: skillDetail("TriggerRateCap", "Trigger Rate Cap"),
   warcryCastTime: skillDetail("WarcryCastTime", "Warcry Cast Time (s)"),
+  warcryEffect: { ...row("WarcryEffectMod", "Warcry Effect", "ratio"), positiveOnly: true },
+  warcryUptime: uptime("GlobalWarcryUptimeRatio", "Total Warcry Uptime"),
   ward: { ...row("Ward", "Ward", "int"), compact: true, positiveOnly: true, tone: "ward" },
   wardCost: { ...cost("WardCost", "Ward Cost", "ward"), game: "poe2" },
 } as const satisfies Readonly<Record<string, StatRow>>;

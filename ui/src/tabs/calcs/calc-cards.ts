@@ -28,6 +28,14 @@ const CALC_CARDS: readonly CalcCard[] = [
         title: "Ailments and damage over time",
       },
       { rows: [STAT.combinedDps, STAT.fullDps], title: "Combined damage" },
+      {
+        rows: [STAT.triggerRateCap, STAT.effectiveSourceRate, STAT.skillTriggerRate],
+        title: "Triggers",
+      },
+      {
+        rows: [STAT.warcryEffect, STAT.warcryUptime, STAT.exertedUptime, STAT.fistOfWarUptime],
+        title: "Warcries",
+      },
     ],
     title: "Skill Offence",
   },

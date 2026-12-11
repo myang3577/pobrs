@@ -286,6 +286,7 @@ pub(super) fn calculate(
     if let Some(cooldown) = cooldown {
         out.set(key, cooldown);
     }
+    duration::record_uptimes(skill, db, cfg, out);
     warcry::record(env, skill, db, cfg, out);
     seals::calculate(skill, db, cfg, out);
     if let Some(base_uses) = skill.stored_uses() {
