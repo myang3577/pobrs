@@ -6,6 +6,7 @@
 
 import type { AppStatus, BuildView, Game, IpcClient } from "./backend/types";
 import { TABS, Workspace } from "./Workspace";
+import { hasUnsavedWork, useUnsavedGuard } from "./state/use-unsaved-guard";
 import { useCallback, useState } from "react";
 import { AssetManifestProvider } from "./assets/ui-art/AssetManifestProvider";
 import { DiscardChangesModal } from "./header/modals/DiscardChangesModal";
@@ -14,7 +15,6 @@ import type { JSX } from "react";
 import { Sidebar } from "./sidebar/Sidebar";
 import type { Tab } from "./Workspace";
 import { useBaselineComparison } from "./state/use-baseline-comparison";
-import { useUnsavedGuard } from "./state/use-unsaved-guard";
 import { useWorkbench } from "./state/use-workbench";
 
 interface AppProps {
@@ -143,7 +143,7 @@ function App({ client }: AppProps): JSX.Element {
             }
             guard.request(() => {
               void workbench.handleSwitchGame(next);
-            });
+            }, hasUnsavedWork(workbench));
           }}
           onOpenImport={() => {
             setTab("Import");

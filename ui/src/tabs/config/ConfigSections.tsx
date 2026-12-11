@@ -16,6 +16,7 @@ import { CustomModifiers } from "./CustomModifiers";
 import { EnemyPreset } from "./EnemyPreset";
 import type { JSX } from "react";
 import type { TabDrafts } from "../../state/use-tab-drafts";
+import { customModsScope } from "../../state/use-tab-drafts";
 
 interface ConfigSectionsProps {
   readonly build: BuildView | undefined;
@@ -69,7 +70,7 @@ function ConfigSections({
           key={savedBlocks}
           saved={customModBlocks}
           draftSlot={customModsDraft}
-          draftScope={`${buildGeneration}|${savedBlocks}`}
+          draftScope={customModsScope(buildGeneration, build)}
           onApply={edits.handleSetCustomModBlocks}
         />
       )}

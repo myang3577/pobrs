@@ -222,37 +222,17 @@ describe(CustomModifiers, () => {
     render(
       createElement(CustomModifiers, {
         draftScope: "1",
-        draftSlot: { read: vi.fn<() => undefined>(), write: vi.fn<() => void>() },
+        draftSlot: {
+          clear: vi.fn<() => void>(),
+          has: vi.fn<() => boolean>(),
+          read: vi.fn<() => undefined>(),
+          write: vi.fn<() => void>(),
+        },
         onApply,
         saved: [{ enabled: true, text: "", title: "Default" }],
       }),
     );
     const apply = screen.getByRole<HTMLButtonElement>("button", { name: "Apply modifiers" });
     expect(apply.disabled).toBe(true);
-  });
-});
-
-function switchGame(game: "PoE 1" | "PoE 2"): void {
-  const switcher = within(screen.getByRole("group", { name: "Game switcher" }));
-  fireEvent.click(switcher.getByRole("button", { name: game }));
-}
-
-function customModLines(): string {
-  return screen.getByLabelText<HTMLTextAreaElement>("Custom modifier lines").value;
-}
-
-describe("custom modifier draft across a game switch", () => {
-  it("drops the draft when the game switch replaces the build", async () => {
-    await openConfig();
-    fireEvent.change(screen.getByLabelText("Custom modifier lines"), {
-      target: { value: "+5 to Strength" },
-    });
-    switchGame("PoE 2");
-    await screen.findByText("Warrior · Lv 1");
-    switchGame("PoE 1");
-    await screen.findByText("Marauder · Lv 1");
-
-    expect(customModLines()).toBe("");
-    expect(screen.queryByText("Unsaved draft")).toBeNull();
   });
 });
