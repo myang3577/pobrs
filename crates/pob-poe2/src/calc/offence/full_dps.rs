@@ -5,6 +5,7 @@ use pob_core::build_xml::{BuildDocument, SkillGroup};
 use pob_data_gen::constants::Poe2Constants;
 use pob_data_gen::game_data::GameDataBundle;
 
+use super::super::OtherWeaponSet;
 use super::super::output::CalcOutput;
 use super::super::setup::Env;
 use super::super::skill::{self, MainSkill, SkillSetup};
@@ -86,8 +87,7 @@ impl FullDpsTotals {
 pub(super) fn compute_full_dps(
     env: &Env,
     doc: &BuildDocument,
-    data: &GameDataBundle,
-    constants: &Poe2Constants,
+    other_set: OtherWeaponSet<'_>,
     action_speed: f64,
     out: &mut CalcOutput,
 ) {
@@ -99,15 +99,16 @@ pub(super) fn compute_full_dps(
         triggers: TriggerContext {
             env,
             doc,
-            data,
-            constants,
+            data: other_set.game.data,
+            constants: other_set.game.constants,
             action_speed,
             defence: out,
         },
+        other_set,
     };
-    for (index, (group, active)) in skill::groups_with_activity(doc).enumerate() {
-        if active && group.include_in_full_dps {
-            evaluation.add_group(&mut totals, index, group);
+    for (index, (group, in_use)) in skill::groups_with_activity(doc).enumerate() {
+        if group.enabled && group.include_in_full_dps {
+            evaluation.add_group(&mut totals, (index, in_use), group);
         }
     }
     totals.finish(env, out);
@@ -115,6 +116,7 @@ pub(super) fn compute_full_dps(
 
 struct GroupEvaluation<'a> {
     triggers: TriggerContext<'a>,
+    other_set: OtherWeaponSet<'a>,
 }
 
 impl GroupEvaluation<'_> {
@@ -136,7 +138,14 @@ impl GroupEvaluation<'_> {
         summary
     }
 
-    fn add_group(&self, totals: &mut FullDpsTotals, index: usize, group: &SkillGroup) {
+    /// Adds the skills of the group at `index`. `in_use` is whether the group uses the weapon set
+    /// of the main skill.
+    fn add_group(
+        &self,
+        totals: &mut FullDpsTotals,
+        (index, in_use): (usize, bool),
+        group: &SkillGroup,
+    ) {
         let mut skills = skill::group_active_skills(group, self.triggers.data).peekable();
         let Some(first) = skills.peek() else {
             return;
@@ -149,11 +158,40 @@ impl GroupEvaluation<'_> {
                 .unwrap_or_else(|| main.gem.map_or(1, |gem| gem.count.max(1)));
             FullDpsSkillRow::new(index, label, &main.skill.name, f64::from(count))
         };
-        for entry in skills {
-            if let Some(summary) = self.summary(&entry, slot) {
+        for (skill_index, entry) in skills.enumerate() {
+            let summary = if in_use {
+                self.summary(&entry, slot)
+            } else {
+                self.other_set_summary(index, skill_index, slot)
+            };
+            if let Some(summary) = summary {
                 totals.add(row_for(&entry), &summary);
             }
         }
+    }
+
+    /// Damage of a skill of the other weapon set (`Calcs.lua:317-327`).
+    fn other_set_summary(
+        &self,
+        group_index: usize,
+        skill_index: usize,
+        slot: Option<&str>,
+    ) -> Option<SkillSummary> {
+        let performed = self.other_set.perform(group_index, skill_index);
+        let data = self.triggers.data;
+        let main = skill::find_main_skill(&performed.doc, data)?;
+        let evaluation = GroupEvaluation {
+            triggers: TriggerContext {
+                env: &performed.env,
+                doc: &performed.doc,
+                data,
+                constants: self.triggers.constants,
+                action_speed: performed.output.number("ActionSpeedMod").unwrap_or(1.0),
+                defence: &performed.output,
+            },
+            other_set: self.other_set,
+        };
+        evaluation.summary(&main, slot)
     }
 
     fn summary(&self, main: &MainSkill<'_>, slot: Option<&str>) -> Option<SkillSummary> {

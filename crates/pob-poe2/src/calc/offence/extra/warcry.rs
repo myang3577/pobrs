@@ -117,9 +117,10 @@ fn find_warcry<T>(
     name: &str,
     build: impl Fn(WarcryTiming, &dyn ModStore, &EvalConfig) -> T,
 ) -> Option<T> {
-    let unarmed = unarmed_weapon(env, constants);
-    let weapon = env.gear.weapon.as_ref().unwrap_or(&unarmed);
-    for group in skill::active_groups(doc) {
+    for group in skill::enabled_groups(doc) {
+        let env = env.of_group(doc, group);
+        let unarmed = unarmed_weapon(env, constants);
+        let weapon = env.gear.weapon.as_ref().unwrap_or(&unarmed);
         for entry in skill::group_active_skills(group, data) {
             if entry.skill.name != name {
                 continue;

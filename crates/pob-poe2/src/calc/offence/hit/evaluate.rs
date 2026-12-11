@@ -73,11 +73,8 @@ pub(in crate::calc::offence) fn evaluate_skill(
     costs::publish_costs(&mut base_db, &mh_cfg, cost_def.map(|l| &l.cost));
     let is_attack = is_weapon_attack(&mh_cfg);
     let shield_attack = is_attack && setup.skill_flags.contains("shieldAttack");
-    let requires_shield = setup.types.contains("RequiresShield") || shield_attack;
     let used_by_player = main.summon_types.is_none();
-    if used_by_player
-        && (requires_shield && !env.gear.has_shield || weapon_disabled(main.skill, &setup, env))
-    {
+    if used_by_player && weapon_disabled(main.skill, &setup, env) {
         record_unusable_skill(main, out, breakdown);
         return (SkillSummary::default(), level);
     }

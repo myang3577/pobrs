@@ -15,7 +15,7 @@ pub(in crate::calc) struct AdoptedLegacyGroups {
 
 impl AdoptedLegacyGroups {
     /// Returns the resulting index and whether this group merged into another group.
-    pub(super) fn map_group_index(&self, original_index: usize) -> (usize, bool) {
+    pub(in crate::calc) fn map_group_index(&self, original_index: usize) -> (usize, bool) {
         let index = self.group_indices[original_index];
         (index, self.original_indices[index] != original_index)
     }

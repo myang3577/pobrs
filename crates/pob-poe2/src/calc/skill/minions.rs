@@ -9,7 +9,7 @@ use pob_data_gen::game_data::{GameDataBundle, MinionDef};
 use super::super::offence::skill_setup_and_level;
 use super::super::setup::Env;
 use super::super::stat_map;
-use super::{SkillSetup, active_groups, group_active_skills, skill_type_id};
+use super::{SkillSetup, enabled_groups, group_active_skills, skill_type_id};
 
 /// Fixed innate modifiers of `minion` (`Data/Minions.lua`, `CalcPerform.lua:1094-1096`).
 pub(in crate::calc) fn innate_mods(minion: &MinionDef) -> Vec<Mod> {
@@ -190,7 +190,8 @@ pub(in crate::calc) fn add_companion_life(
         return;
     }
     let mut total = 0.0;
-    for group in active_groups(doc) {
+    for group in enabled_groups(doc) {
+        let env = env.of_group(doc, group);
         for entry in group_active_skills(group, data) {
             let Some(minion_id) = entry.skill.minion_list.first() else {
                 continue;

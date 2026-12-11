@@ -27,8 +27,7 @@ use pob_data_gen::game_data::{
     GameDataBundle, GemDef, SkillDef, SkillLevelDef, StatLevelDef, StatSetDef,
 };
 
-use super::items;
-use super::setup::active_item_set;
+use super::setup::weapon_sets;
 use super::stat_map::{self, Sink};
 use default_attack::DEFAULT_ATTACK;
 pub(super) use default_attack::{default_attack, granted_skill_level, weapon_default_attacks};
@@ -191,12 +190,25 @@ pub(super) fn find_main_skill<'a>(
     doc: &'a BuildDocument,
     data: &'a GameDataBundle,
 ) -> Option<MainSkill<'a>> {
-    let set = active_skill_set(doc)?;
+    let group = active_skill_set(doc)?.groups.get(main_group_index(doc)?)?;
+    group_main_skill(group, data)
+}
+
+/// Index of the main socket group in the active skill set. A main group after the last group
+/// selects the last group (`CalcSetup.lua:2157`).
+pub(super) fn main_group_index(doc: &BuildDocument) -> Option<usize> {
+    let last = active_skill_set(doc)?.groups.len().checked_sub(1)?;
     let index = usize::try_from(doc.meta.main_socket_group)
         .ok()?
         .checked_sub(1)?;
-    // A main group after the last group selects the last group (`CalcSetup.lua:2157`).
-    let group: &SkillGroup = set.groups.get(index).or_else(|| set.groups.last())?;
+    Some(index.min(last))
+}
+
+/// The skill that `group` selects as its main skill.
+pub(super) fn group_main_skill<'a>(
+    group: &'a SkillGroup,
+    data: &'a GameDataBundle,
+) -> Option<MainSkill<'a>> {
     let actives: Vec<MainSkill<'a>> = group_active_skills(group, data).collect();
     let index = usize::try_from(group.main_active_skill)
         .ok()
@@ -231,6 +243,15 @@ pub(super) fn active_skill_set(doc: &BuildDocument) -> Option<&pob_core::build_x
         .iter()
         .find(|set| set.id == doc.active_skill_set)
         .or_else(|| doc.skill_sets.first())
+}
+
+/// Like [`active_skill_set`], for a change of the set.
+pub(super) fn active_skill_set_mut(
+    doc: &mut BuildDocument,
+) -> Option<&mut pob_core::build_xml::SkillSet> {
+    let active = doc.active_skill_set;
+    let index = doc.skill_sets.iter().position(|set| set.id == active);
+    doc.skill_sets.get_mut(index.unwrap_or(0))
 }
 
 /// Returns the level definition of `skill` at `level`: exact match, else highest below, else first.
@@ -531,27 +552,20 @@ pub(super) fn build(
     )
 }
 
-/// Enabled skill groups in the active skill set whose equipment slot is currently active.
-pub(super) fn active_groups(doc: &BuildDocument) -> Vec<&SkillGroup> {
-    groups_with_activity(doc)
-        .filter_map(|(group, active)| active.then_some(group))
-        .collect()
-}
-
-/// Skill groups in active-set order and whether they participate in the calculation.
-pub(super) fn groups_with_activity(
-    doc: &BuildDocument,
-) -> impl Iterator<Item = (&SkillGroup, bool)> {
-    let second_set = active_item_set(doc).is_some_and(|s| s.use_second_weapon_set);
+/// Enabled skill groups in the active skill set, of both weapon sets.
+pub(super) fn enabled_groups(doc: &BuildDocument) -> impl Iterator<Item = &SkillGroup> {
     active_skill_set(doc)
         .into_iter()
         .flat_map(|set| &set.groups)
-        .map(move |group| {
-            let active = group.enabled
-                && group
-                    .slot
-                    .as_deref()
-                    .is_none_or(|slot| items::slot_in_use(slot, second_set));
-            (group, active)
-        })
+        .filter(|group| group.enabled)
+}
+
+/// Skill groups in active-set order and whether they are enabled and use the active weapon set.
+pub(super) fn groups_with_activity(
+    doc: &BuildDocument,
+) -> impl Iterator<Item = (&SkillGroup, bool)> {
+    active_skill_set(doc)
+        .into_iter()
+        .flat_map(|set| &set.groups)
+        .map(move |group| (group, group.enabled && weapon_sets::in_use(doc, group)))
 }

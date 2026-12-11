@@ -1,10 +1,14 @@
 //! Skill costs of the main skill (`CalcOffence.lua:2194-2400` and `6183-6220`).
 
+mod eternal_life;
+
 use std::collections::BTreeMap;
 
 use pob_core::mod_db::{EvalConfig, ModDB, ModStore, ModType, ModValue};
 
 use crate::calc::output::CalcOutput;
+
+pub(super) use eternal_life::record_eternal_life_warning;
 
 /// One cost of `costs.order`: name, resource type, upfront flag, and percent flag.
 struct Kind {
@@ -440,25 +444,9 @@ fn record_cost_warnings(out: &mut CalcOutput, shield: f64) {
     }
 }
 
-/// Sets `EternalLifeWarning` (`Calcs.lua:561`). Upstream writes it only with Eternal Life and
-/// when a skill was calculated. It warns when a skill costs Life while Energy Shield can recover.
-/// `life_costs` gives the `LifeCost` of each calculated skill and is read only as far as needed.
-pub(super) fn record_eternal_life_warning(
-    life_costs: impl IntoIterator<Item = f64>,
-    out: &mut CalcOutput,
-) {
-    let mut costs = life_costs.into_iter().peekable();
-    if costs.peek().is_none() {
-        return;
-    }
-    let can_recover = out.number("EnergyShieldRecoveryCap").unwrap_or(0.0) > 0.0;
-    let warning = can_recover && costs.any(|cost| cost > 0.0);
-    out.set_flag("EternalLifeWarning", warning);
-}
-
 #[cfg(test)]
 mod tests {
-    use super::{record_cost_warnings, record_eternal_life_warning};
+    use super::record_cost_warnings;
     use crate::calc::output::CalcOutput;
 
     #[test]
@@ -484,30 +472,5 @@ mod tests {
         };
         assert_eq!(warning(0.0), Some(true));
         assert_eq!(warning(20.0), None);
-    }
-
-    #[test]
-    fn eternal_life_warns_for_a_life_cost_while_energy_shield_can_recover() {
-        let mut out = CalcOutput::default();
-        out.set("EnergyShieldRecoveryCap", 100.0);
-        record_eternal_life_warning([0.0, 12.0], &mut out);
-        assert_eq!(out.flag("EternalLifeWarning"), Some(true));
-
-        let mut out = CalcOutput::default();
-        out.set("EnergyShieldRecoveryCap", 100.0);
-        record_eternal_life_warning([0.0], &mut out);
-        assert_eq!(out.flag("EternalLifeWarning"), Some(false));
-
-        let mut out = CalcOutput::default();
-        record_eternal_life_warning([12.0], &mut out);
-        assert_eq!(out.flag("EternalLifeWarning"), Some(false));
-    }
-
-    #[test]
-    fn eternal_life_warning_is_absent_without_a_calculated_skill() {
-        let mut out = CalcOutput::default();
-        out.set("EnergyShieldRecoveryCap", 100.0);
-        record_eternal_life_warning([], &mut out);
-        assert_eq!(out.flag("EternalLifeWarning"), None);
     }
 }

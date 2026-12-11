@@ -201,7 +201,7 @@ pub(super) fn skill_cfg(
             .iter()
             .map(|t| skill::skill_type_id(t))
             .collect(),
-        slot_name,
+        slot_name: slot_name.map(|slot| slot.trim_end_matches(" Swap").to_owned()),
         base_flags: skill_flags,
         // `CalcActiveSkill.lua:688,702`: the effective mode uses the enemy distance.
         distance: Some(

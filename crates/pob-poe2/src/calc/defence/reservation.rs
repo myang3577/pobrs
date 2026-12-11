@@ -9,7 +9,7 @@ use pob_data_gen::game_data::{GameDataBundle, SkillDef, SkillLevelDef};
 
 use crate::calc::buffs::{build_group_skill, skill_cfg};
 use crate::calc::output::{CalcOutput, GroupSpiritReservation};
-use crate::calc::setup::Env;
+use crate::calc::setup::{Env, weapon_sets};
 use crate::calc::skill::{self, MainSkill, SkillSetup};
 
 /// Reservation pools. The index of a pool is the index into the arrays below.
@@ -162,16 +162,21 @@ fn add_blasphemy_reservation(
     }
 }
 
+/// Reservation of one skill of `group`. `in_use` is whether the group uses the active weapon set:
+/// most skills only reserve in their own set.
 fn effect_reserved(
     env: &Env,
     main: &MainSkill<'_>,
-    group: &SkillGroup,
+    (group, in_use): (&SkillGroup, bool),
     data: &GameDataBundle,
     constants: &Poe2Constants,
 ) -> Reserved {
     let effect = main.skill;
     let (setup, level_bonus) = build_group_skill(env, main, data, constants);
     let mut result = Reserved::default();
+    if !in_use && !weapon_sets::reserves_in_all_sets(&setup) {
+        return result;
+    }
     // Ancestral Bond makes every totem skill reserve (`CalcDefence.lua:200`).
     let totem_bond = setup.types.contains("SummonsTotem")
         && env
@@ -221,12 +226,19 @@ fn effect_reserved(
 fn group_reserved(
     env: &Env,
     group: &SkillGroup,
+    in_use: bool,
     data: &GameDataBundle,
     constants: &Poe2Constants,
 ) -> Reserved {
     let mut total = Reserved::default();
     for main in skill::group_active_skills(group, data) {
-        total.add(&effect_reserved(env, &main, group, data, constants));
+        total.add(&effect_reserved(
+            env,
+            &main,
+            (group, in_use),
+            data,
+            constants,
+        ));
     }
     total
 }
@@ -247,11 +259,13 @@ fn reserve_groups(
                 active,
                 ..GroupSpiritReservation::default()
             };
-            if active {
-                let reserved = group_reserved(env, group, data, constants);
+            if group.enabled {
+                let skill_env = env.of_group(doc, group);
+                let reserved = group_reserved(skill_env, group, active, data, constants);
                 total.add(&reserved);
                 entry.flat = reserved.flat[SPIRIT];
                 entry.percent = reserved.percent[SPIRIT];
+                entry.active = active || entry.flat + entry.percent > 0.0;
             }
             entry
         })

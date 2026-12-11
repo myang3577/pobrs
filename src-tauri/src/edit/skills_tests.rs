@@ -1,6 +1,7 @@
 //! Tests for desktop views and commands for skill group and gem calculation controls.
 
 use pob_app::{GemPaste, GemUpdate, PatchField, SkillGroupPaste, SkillGroupUpdate};
+use pob_core::build_xml::SkillWeaponSets;
 
 use crate::tests::loaded_state;
 
@@ -104,6 +105,7 @@ fn desktop_update_skill_group_edits_label_slot_count_and_main_active() -> TestRe
             slot: PatchField::Set("Weapon 1 Swap".to_owned()),
             group_count: PatchField::Set(4),
             main_active_skill: Some(2),
+            weapon_sets: Some(SkillWeaponSets::Set2),
         },
     )?;
     let group = &view.skills[0];
@@ -119,6 +121,7 @@ fn desktop_update_skill_group_edits_label_slot_count_and_main_active() -> TestRe
             slot: PatchField::Clear,
             group_count: PatchField::Clear,
             main_active_skill: None,
+            weapon_sets: None,
         },
     )?;
     let group = &cleared.skills[0];
@@ -176,6 +179,7 @@ fn desktop_move_duplicate_and_paste_skill_groups_keep_the_main_group() -> TestRe
         slot: None,
         enabled: true,
         include_in_full_dps: false,
+        weapon_sets: SkillWeaponSets::Both,
         gems: vec![GemPaste {
             name_spec: "Cleave".to_owned(),
             gem_id: None,

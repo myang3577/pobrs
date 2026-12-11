@@ -35,12 +35,16 @@ fn unarmed_as_though(env: &Env) -> Option<&'static str> {
     }
 }
 
-/// True when the equipped weapons cannot use the skill, so upstream disables it.
+/// True when the equipped weapons and shield cannot use the skill, so upstream disables it.
 pub(in crate::calc) fn weapon_disabled(skill: &SkillDef, setup: &SkillSetup, env: &Env) -> bool {
-    if setup.skill_flags.contains("shieldAttack") {
+    let has_type = |name: &str| setup.types.contains(name);
+    let shield_attack = setup.skill_flags.contains("shieldAttack");
+    if (shield_attack || has_type("RequiresShield")) && !env.gear.has_shield {
+        return true;
+    }
+    if shield_attack {
         return false;
     }
-    let has_type = |name: &str| setup.types.contains(name);
     let as_though = unarmed_as_though(env);
     let main_hand = env
         .gear
