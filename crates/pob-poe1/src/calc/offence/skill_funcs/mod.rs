@@ -139,11 +139,12 @@ impl SkillFunc<'_, '_> {
     }
 }
 
-/// Runs the `preSkillTypeFunc` of the skill.
+/// Runs the `initialFunc` and the `preSkillTypeFunc` of the skill.
 pub(super) fn pre_skill_type(func: &mut SkillFunc<'_, '_>) {
     match func.id() {
         "RageVortex" => scaling::rage_vortex(func),
         "Cyclone" | "CycloneAltX" | "VaalCyclone" => scaling::melee_range(func),
+        "BloodSacramentUnique" => base_damage::blood_sacrament(func),
         _ => {}
     }
     if skill_data_flag(func.db, func.cfg, "arrowSpeedAppliesToAreaOfEffect") {

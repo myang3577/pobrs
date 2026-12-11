@@ -7,6 +7,9 @@ use super::SkillFunc;
 use crate::calc::modlib::{round, skill_data_flag, skill_data_text};
 use pob_core::mod_db::{EvalConfig, Mod, ModFlags, ModStore, ModType};
 
+/// Share of life in percent that Blood Sacrament reserves for each stage without a reservation.
+const DEFAULT_LIFE_PERCENT: f64 = 3.0;
+
 /// Casts that Dark Pact of Ruin needs for one Ruin stack of damage.
 const CASTS_TO_RUIN: f64 = 7.0;
 
@@ -213,5 +216,43 @@ fn manabond(func: &mut SkillFunc<'_, '_>) {
     let added = (gained * missing / 100.0 * func.player_pool("ManaUnreserved")).floor();
     for bound in ["LightningMin", "LightningMax"] {
         func.add(bound, ModType::Base, added);
+    }
+}
+
+/// Blood Sacrament gets the life that it reserves for each stage as multipliers of its radius
+/// and damage (`initialFunc`).
+pub(super) fn blood_sacrament(func: &mut SkillFunc<'_, '_>) {
+    let stats = &func.env.db.state.stats;
+    let stat = |name: &str| stats.get(name).copied().unwrap_or(0.0);
+    let life = stat("Life");
+    if life > 0.0 && stat("LifeReserved") >= life {
+        return;
+    }
+    let reserved = func
+        .env
+        .skill_reservations
+        .get(&func.skill.skill.name)
+        .map(|reservation| reservation.reserved[1]);
+    let percent = reserved.map_or(0.0, |reserved| reserved.percent);
+    let base = reserved
+        .filter(|reserved| reserved.flat != 0.0 || reserved.percent != 0.0)
+        .map_or(f64::INFINITY, |reserved| {
+            reserved.flat + (life * reserved.percent / 100.0).ceil()
+        });
+    let per_stage = if percent == 0.0 {
+        DEFAULT_LIFE_PERCENT
+    } else {
+        percent
+    };
+    let source = "Blood Sacrament";
+    for (name, value) in [
+        (
+            "Multiplier:ChannelledLifeReservedPercentPerStage",
+            per_stage,
+        ),
+        ("Multiplier:ChannelledLifeReservedPerStage", base),
+    ] {
+        func.db
+            .add_mod(Mod::number(name, ModType::Base, value).with_source(source));
     }
 }

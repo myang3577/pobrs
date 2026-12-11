@@ -97,8 +97,8 @@ pub(super) struct Env<'a> {
     pub(super) spectre_mods: Vec<Mod>,
     /// Effects of the items of the Animated Guardian.
     pub(super) guardian: Option<GuardianEffects>,
-    /// Shares of mana and life that each skill reserves, in percent, by skill name.
-    pub(super) skill_reservations: BTreeMap<String, [f64; 2]>,
+    /// Mana and life that each skill reserves, by skill name.
+    pub(super) skill_reservations: BTreeMap<String, super::buffs::reservation::SkillReservation>,
     /// Skills that items and passives grant.
     pub(super) granted_skills: Vec<GrantedSkill>,
     /// Names of the keystones that the player has (`keystonesAdded`).

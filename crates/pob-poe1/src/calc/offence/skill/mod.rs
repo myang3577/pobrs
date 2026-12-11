@@ -350,8 +350,8 @@ impl<'a> MainSkill<'a> {
         if self.state == SkillState::Disabled {
             return db;
         }
-        if let Some(percents) = env.skill_reservations.get(&self.skill.name) {
-            set_reserved_stats(&mut db, *percents);
+        if let Some(reservation) = env.skill_reservations.get(&self.skill.name) {
+            set_reserved_stats(&mut db, reservation.percents);
         }
         for support in &self.supports {
             add_gem_stat_mods(&mut db, support, env.constants);

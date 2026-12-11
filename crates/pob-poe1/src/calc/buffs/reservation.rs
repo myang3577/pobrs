@@ -15,10 +15,19 @@ use crate::mod_parser::wrap_aura_mod;
 /// Reservation of one pool in percent and flat units, before it is applied to the pool.
 #[derive(Debug, Clone, Copy, Default)]
 pub(in crate::calc) struct Reserved {
-    pub(super) flat: f64,
-    pub(super) percent: f64,
+    pub(in crate::calc) flat: f64,
+    pub(in crate::calc) percent: f64,
     /// Part of `percent` from skills with `HasUncancellableReservation`.
     pub(super) uncancellable_percent: f64,
+}
+
+/// Mana and life that one skill reserves.
+#[derive(Debug, Clone, Copy)]
+pub(in crate::calc) struct SkillReservation {
+    /// Shares of the pools in percent, rounded down, for the modifiers of the skill.
+    pub(in crate::calc) percents: [f64; 2],
+    /// The reservation before it is applied to the pools.
+    pub(in crate::calc) reserved: [Reserved; 2],
 }
 
 /// The sum of two reservations of mana and life.

@@ -124,3 +124,38 @@ fn modifiers_read_negative_unreserved_mana_as_zero() -> TestResult {
     assert_eq!(out.stat("Armour"), 100.0);
     Ok(())
 }
+
+#[test]
+fn blood_sacrament_scales_with_the_life_that_it_reserves() -> TestResult {
+    let min_base = |percent: f64| -> Res<f64> {
+        let mut bundle = with_skills(&[SkillSpec {
+            types: &["Spell", "Damage", "Channel", "HasReservation"],
+            tags: json!([{"type": "Multiplier", "var": "ChannelledLifeReservedPercentPerStage"}]),
+            ..SkillSpec::spell(
+                "BloodSacramentUnique",
+                "spell_minimum_base_physical_damage",
+                [1.0, 1.0],
+                "PhysicalMin",
+            )
+        }])?;
+        reserve(&mut bundle, "BloodSacramentUnique", "life", percent);
+        for skill in bundle
+            .skills
+            .iter_mut()
+            .filter(|s| s.id == "BloodSacramentUnique")
+        {
+            "Blood Sacrament".clone_into(&mut skill.name);
+        }
+        let out = eval(
+            &bundle,
+            &group(&["BloodSacramentUnique"]),
+            &[START_NODE],
+            &[],
+        )?;
+        Ok(out.stat("PhysicalMinBase"))
+    };
+    assert_eq!(min_base(2.0)?, 2.0);
+    // Without a reservation, the skill counts 3% of life for each stage.
+    assert_eq!(min_base(0.0)?, 3.0);
+    Ok(())
+}

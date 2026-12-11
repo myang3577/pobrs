@@ -23,8 +23,8 @@ use super::gems::minion_buffs::MinionBuffs;
 use super::gems::{self, GemEffect, GemGroup, GlobalEffectMeta};
 use super::merge_mods;
 use super::reservation::{
-    Reserved, add_reserved, grant_reserved_auras, output_reservation, reserved_percents,
-    set_reserved_stats,
+    Reserved, SkillReservation, add_reserved, grant_reserved_auras, output_reservation,
+    reserved_percents, set_reserved_stats,
 };
 use crate::calc::modlib::{scale_mod_with, skill_data_flag};
 use crate::calc::output::Poe1CalcOutput;
@@ -434,7 +434,8 @@ pub(in crate::calc) fn apply(
     for ((group, active), reserved) in skills.into_iter().zip(reserved) {
         let percents = reserved_percents(reserved, max_pools);
         let name = active.effect.skill.name.clone();
-        env.skill_reservations.entry(name).or_insert(percents);
+        let reservation = SkillReservation { percents, reserved };
+        env.skill_reservations.entry(name).or_insert(reservation);
         skill_effects(env, &active.effect, group, percents, constants, &mut pass);
         minion_casts::add_skill(env, group, active, &mut pass);
     }
