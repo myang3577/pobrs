@@ -184,11 +184,6 @@ function responseFor(command: string): unknown {
     case "list_gems": {
       return VALID_GEMS;
     }
-    case "list_saved_builds":
-    case "save_build":
-    case "delete_saved_build": {
-      return ["alpha", "beta"];
-    }
     case "export_build": {
       return VALID_EXPORT;
     }
@@ -288,10 +283,6 @@ describe("ipc client", () => {
     await client.exportBuild();
     await client.undoBuild();
     await client.redoBuild();
-    await expect(client.listSavedBuilds()).resolves.toStrictEqual(["alpha", "beta"]);
-    await client.saveBuild("alpha");
-    await client.loadSavedBuild("alpha");
-    await client.deleteSavedBuild("alpha");
 
     expect(invoke.mock.calls).toStrictEqual([
       ["toggle_passive_node", { nodeId: 42, weaponSet: 1 }],
@@ -333,10 +324,6 @@ describe("ipc client", () => {
       ["export_build"],
       ["undo_build", {}],
       ["redo_build", {}],
-      ["list_saved_builds"],
-      ["save_build", { name: "alpha" }],
-      ["load_saved_build", { name: "alpha" }],
-      ["delete_saved_build", { name: "alpha" }],
     ]);
   });
 

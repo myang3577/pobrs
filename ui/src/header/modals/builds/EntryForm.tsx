@@ -1,0 +1,90 @@
+// Inline handlers and props are idiomatic React. Memoizing each one adds code, not speed.
+/* oxlint-disable react-perf/jsx-no-new-function-as-prop */
+
+// Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
+/* oxlint-disable typescript/prefer-readonly-parameter-types */
+
+import { useEffect, useRef, useState } from "react";
+import type { JSX } from "react";
+import { joinPath } from "./list-rules";
+
+interface EntryFormProps {
+  /** Text of the submit button, for example `Rename`. */
+  readonly label: string;
+  /** Accessible name of the form, for example `Rename My build`. */
+  readonly title: string;
+  readonly initialName: string;
+  readonly initialFolder: string;
+  /** Paths of the folders that the entry can go into. */
+  readonly folders: readonly string[];
+  readonly busy: boolean;
+  readonly onSubmit: (path: string) => void;
+  readonly onCancel: () => void;
+}
+
+/** The name and the folder of a saved build or folder. */
+function EntryForm({
+  label,
+  title,
+  initialName,
+  initialFolder,
+  folders,
+  busy,
+  onSubmit,
+  onCancel,
+}: EntryFormProps): JSX.Element {
+  const [name, setName] = useState(initialName);
+  const [folder, setFolder] = useState(initialFolder);
+  const nameRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    nameRef.current?.select();
+  }, []);
+  const path = joinPath(folder, name.trim());
+  const unchanged = path === joinPath(initialFolder, initialName);
+  return (
+    <form
+      className="builds-entry-form"
+      aria-label={title}
+      onSubmit={(event) => {
+        event.preventDefault();
+        onSubmit(path);
+      }}
+    >
+      <label>
+        New name
+        <input
+          ref={nameRef}
+          type="text"
+          value={name}
+          onChange={(event) => {
+            setName(event.target.value);
+          }}
+        />
+      </label>
+      <label>
+        Folder
+        <select
+          value={folder}
+          onChange={(event) => {
+            setFolder(event.target.value);
+          }}
+        >
+          <option value="">All builds</option>
+          {folders.map((candidate) => (
+            <option key={candidate} value={candidate}>
+              {candidate}
+            </option>
+          ))}
+        </select>
+      </label>
+      <button type="submit" disabled={busy || unchanged || name.trim() === ""}>
+        {label}
+      </button>
+      <button type="button" onClick={onCancel}>
+        Cancel
+      </button>
+    </form>
+  );
+}
+
+export { EntryForm };

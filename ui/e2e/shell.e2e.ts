@@ -46,12 +46,12 @@ test("tracks dirty badge across Config edit and clears it on Save", async ({ pag
   await expect(page.locator(".build-name")).toHaveText("e2e-build");
 });
 
-test("guards New Build when dirty with Cancel and Discard changes", async ({ page }) => {
+test("guards New Build when dirty with Cancel and Don't Save", async ({ page }) => {
   await openLoadedBuild(page);
   await makeDirtyViaBandit(page, "Oak");
 
   await page.getByRole("button", { name: "New Build" }).click();
-  const dialog = page.getByRole("dialog", { name: "Discard unsaved changes?" });
+  const dialog = page.getByRole("dialog", { name: "Save changes" });
   await expect(dialog).toBeVisible();
   await dialog.getByRole("button", { name: "Cancel" }).click();
   await expect(dialog).toBeHidden();
@@ -67,7 +67,7 @@ test("guards Import and Saved Build Load when dirty with Cancel and Discard", as
 
   await openTab(page, "Import");
   await submitImportText(page, SAMPLE_POE2_XML);
-  const discardDialog = page.getByRole("dialog", { name: "Discard unsaved changes?" });
+  const discardDialog = page.getByRole("dialog", { name: "Save changes" });
   await expect(discardDialog).toBeVisible();
   await discardDialog.getByRole("button", { name: "Cancel" }).click();
   await expect(discardDialog).toBeHidden();
@@ -77,7 +77,7 @@ test("guards Import and Saved Build Load when dirty with Cancel and Discard", as
   const buildsDialog = page.getByRole("dialog", { name: "Saved builds" });
   await buildsDialog.getByRole("button", { name: "Load saved-clean" }).click();
   await expect(discardDialog).toBeVisible();
-  await discardDialog.getByRole("button", { name: "Discard changes" }).click();
+  await discardDialog.getByRole("button", { name: "Don't Save" }).click();
 
   await expect(discardDialog).toBeHidden();
   await expect(page.getByText("Unsaved changes")).toBeHidden();

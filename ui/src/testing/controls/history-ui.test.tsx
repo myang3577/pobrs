@@ -189,8 +189,8 @@ describe("undo and redo with dialogs, checkboxes, and game switches", () => {
     expect(switchGame).not.toHaveBeenCalled();
 
     fireEvent.click(screen.getByRole("button", { name: "PoE 2" }));
-    const dialog = await screen.findByRole("dialog", { name: "Discard unsaved changes?" });
-    fireEvent.click(within(dialog).getByRole("button", { name: "Discard changes" }));
+    const dialog = await screen.findByRole("dialog", { name: "Save changes" });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Don't Save" }));
     await screen.findByRole("button", { name: "PoE 2", pressed: true });
     const switched = await currentBuild(client);
     expect(switched.can_undo).toBe(false);

@@ -180,7 +180,7 @@ function escapeRegExp(text: string): string {
 /** Confirms discarding unsaved changes via New Build and asserts the blank Lv 1 build loads. */
 async function discardToNewBuild(page: Page): Promise<void> {
   await page.getByRole("button", { name: "New Build" }).click();
-  await page.getByRole("button", { name: "Discard changes" }).click();
+  await page.getByRole("button", { name: "Don't Save" }).click();
   await expectHeader(page, { className: "Marauder", level: 1 });
   await expect(page.getByText("Unsaved changes")).toBeHidden();
 }

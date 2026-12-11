@@ -47,7 +47,7 @@ function SavedBaselinePicker({
       try {
         const next = await list();
         if (current) {
-          setNames(next);
+          setNames(next.builds.map(({ path }) => path));
         }
       } catch {
         // Listing failures surface when the user opens Saved builds.

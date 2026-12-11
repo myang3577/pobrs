@@ -1,9 +1,10 @@
 // Indexes, zero, one, and geometry or format values read clearer as literals.
 /* oxlint-disable eslint/max-statements, eslint/no-magic-numbers */
 
-import { createHistory, saveBuild } from "./mock-saved";
 import { describe, expect, it } from "vitest";
+import { saveBuild, savedList } from "./mock-store";
 import { blankBuild } from "../mock-demo";
+import { createHistory } from "./mock-history";
 import { createMockClient } from "../mock-backend";
 
 /** Build XML that embeds `payload` like a mock export. */
@@ -14,7 +15,9 @@ function mockXml(payload: unknown): string {
 }
 
 function save(name: string): readonly string[] {
-  return saveBuild(createHistory(), blankBuild("poe1", false), name);
+  const history = createHistory();
+  saveBuild(history, blankBuild("poe1", false), name);
+  return savedList(history).builds.map(({ path }) => path);
 }
 
 describe("mock saved build names", () => {

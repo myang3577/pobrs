@@ -587,7 +587,13 @@ export type {
   VariantOption,
   VariantSlot,
 } from "./items";
-export type { BuildFileCommands, BuildLink } from "./build-files";
+export type {
+  BuildFileCommands,
+  BuildLink,
+  SavedBuildEntry,
+  SavedBuildList,
+  SavedKind,
+} from "./build-files";
 export type { ClassChangeInput, SetBuildHeaderInput, SetCharacterChoicesInput } from "./character";
 export type { ExtraTreeImage, GameAssetManifest, SpriteRect } from "./assets";
 export type {

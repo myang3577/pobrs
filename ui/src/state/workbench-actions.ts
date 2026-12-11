@@ -13,6 +13,7 @@ import { useSavedBuilds } from "./saved-builds/use-saved-builds";
 type WorkbenchQueries = Pick<
   IpcClient,
   | "availableItemAffixes"
+  | "closeApp"
   | "clusterJewelAffixes"
   | "clusterJewelCatalog"
   | "compareTreeSpecs"
@@ -72,6 +73,7 @@ function importOutcome(summary: BuildImportSummary): {
 function createQueries(client: IpcClient): WorkbenchQueries {
   return {
     availableItemAffixes: async (...args) => client.availableItemAffixes(...args),
+    closeApp: async () => client.closeApp(),
     clusterJewelAffixes: async (...args) => client.clusterJewelAffixes(...args),
     clusterJewelCatalog: async () => client.clusterJewelCatalog(),
     compareTreeSpecs: async (...args) => client.compareTreeSpecs(...args),

@@ -8,7 +8,7 @@ import type { AppStatus, BuildView, ExportedBuild, Game, TreeGraphView } from ".
 import { GAMES, GAME_LABELS } from "../shared/game-labels";
 import type { BuildEdits } from "../state/use-build-edits";
 import { BuildHeaderControls } from "./character/BuildHeaderControls";
-import { BuildsModal } from "./modals/BuildsModal";
+import { BuildsModal } from "./modals/builds/BuildsModal";
 import { ExportModal } from "./modals/ExportModal";
 import { HeaderActions } from "./HeaderActions";
 import type { JSX } from "react";
@@ -56,23 +56,6 @@ function gameSwitcher(game: Game, onSwitchGame: (game: Game) => void): JSX.Eleme
   );
 }
 
-/** The build name. It is orange with a dot while the build has unsaved changes. */
-function buildNameBadge(build: BuildView): JSX.Element {
-  const name = build.active_build_name ?? "Untitled";
-  return (
-    <>
-      <span className="badge build-name" data-dirty={build.is_dirty} title={name}>
-        {name}
-      </span>
-      {build.is_dirty && (
-        <span className="visually-hidden" role="status">
-          Unsaved changes
-        </span>
-      )}
-    </>
-  );
-}
-
 /**
  * The one-row top bar, like upstream `Build.lua`: game switcher, build file actions, build name,
  * character controls, export, and help. A warning shows only when the game data is not loaded.
@@ -117,7 +100,6 @@ function Header({
           setBuildsOpen(true);
         }}
       />
-      {build !== undefined && buildNameBadge(build)}
       {build !== undefined && (
         <BuildHeaderControls build={build} edits={edits} ascendancies={ascendancies} />
       )}

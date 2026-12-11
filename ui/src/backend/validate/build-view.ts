@@ -285,6 +285,6 @@ export {
   parseExportedBuild,
   parseOptionalBuildView,
 };
-export { parseOptionalPath, parseSavedBuildNames } from "./primitives";
+export { parseOptionalPath } from "./primitives";
 export { parseCalcsInspectView, parseOptionalStatBreakdown } from "./breakdown";
 export { parseItemDiffPreview, parseNodeDiffPreview, parseOptionalTreeGraphView } from "./tree";

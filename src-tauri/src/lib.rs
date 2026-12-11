@@ -6,6 +6,7 @@ mod build_view;
 mod edit;
 mod gems;
 mod import;
+#[macro_use]
 mod persist;
 mod tree_view;
 
@@ -189,25 +190,6 @@ fn desktop_builder() -> tauri::Builder<tauri::Wry> {
         app.manage(state);
         Ok(())
     })
-}
-
-/// Makes the handler of the given commands and of the commands that read and write builds.
-macro_rules! with_build_file_commands {
-    ($($command:tt)*) => {
-        tauri::generate_handler![
-            $($command)*
-            import::link::find_build_link,
-            import::link::download_build_link,
-            saved_builds::list_saved_builds,
-            saved_builds::save_build,
-            saved_builds::load_saved_build,
-            saved_builds::evaluate_saved_build,
-            saved_builds::compare_saved_build,
-            saved_builds::delete_saved_build,
-            build_files::import_build_file,
-            build_files::export_build_file
-        ]
-    };
 }
 
 /// The handler of every desktop command.

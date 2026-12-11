@@ -76,14 +76,14 @@ describe("import tab native file pickers", () => {
     expect(screen.getByText("Unsaved changes")).toBeInstanceOf(HTMLElement);
 
     fireEvent.click(screen.getByRole("button", { name: "Open XML file…" }));
-    const dialog = await screen.findByRole("dialog", { name: "Discard unsaved changes?" });
+    const dialog = await screen.findByRole("dialog", { name: "Save changes" });
     fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
     const afterCancel = await currentBuild(client);
     expect(afterCancel.notes).toBe("Dirty note");
 
     fireEvent.click(screen.getByRole("button", { name: "Open XML file…" }));
-    const confirmDialog = await screen.findByRole("dialog", { name: "Discard unsaved changes?" });
-    fireEvent.click(within(confirmDialog).getByRole("button", { name: "Discard changes" }));
+    const confirmDialog = await screen.findByRole("dialog", { name: "Save changes" });
+    fireEvent.click(within(confirmDialog).getByRole("button", { name: "Don't Save" }));
     await vi.waitFor(() => {
       expect(screen.queryByText("Unsaved changes")).toBeNull();
     });

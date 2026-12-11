@@ -101,7 +101,7 @@ describe("import from a build site link", () => {
 
     const dialog = await openLinkDialog();
     click(dialog, "Download");
-    const guard = await screen.findByRole("dialog", { name: "Discard unsaved changes?" });
+    const guard = await screen.findByRole("dialog", { name: "Save changes" });
     click(guard, "Cancel");
     const build = await currentBuild(client);
     expect(build.notes).toBe("Keep me");

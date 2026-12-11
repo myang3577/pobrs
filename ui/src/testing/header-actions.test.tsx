@@ -55,13 +55,13 @@ describe("header new build", () => {
     const newBuildSpy = vi.spyOn(client, "newBuild");
 
     fireEvent.click(screen.getByRole("button", { name: "New Build" }));
-    const dialog = await screen.findByRole("dialog", { name: "Discard unsaved changes?" });
+    const dialog = await screen.findByRole("dialog", { name: "Save changes" });
     fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
     expect([newBuildSpy.mock.calls.length, screen.queryByRole("dialog")]).toStrictEqual([0, null]);
 
     fireEvent.click(screen.getByRole("button", { name: "New Build" }));
-    const confirmDialog = await screen.findByRole("dialog", { name: "Discard unsaved changes?" });
-    fireEvent.click(within(confirmDialog).getByRole("button", { name: "Discard changes" }));
+    const confirmDialog = await screen.findByRole("dialog", { name: "Save changes" });
+    fireEvent.click(within(confirmDialog).getByRole("button", { name: "Don't Save" }));
     openTab("Import/Export");
     await screen.findByText("Started a new PoE 1 build.");
     const build = await currentBuild(client);

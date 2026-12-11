@@ -58,3 +58,4 @@ function useUnsavedGuard(dirty: boolean): UnsavedGuard {
 }
 
 export { hasUnsavedWork, useUnsavedGuard };
+export type { UnsavedGuard };

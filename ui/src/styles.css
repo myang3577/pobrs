@@ -1147,11 +1147,40 @@ td {
 
 .builds-list li {
   display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.builds-list li[data-kind="folder"] .builds-row > span::before {
+  content: "📁 ";
+}
+
+.builds-row,
+.builds-entry-form,
+.builds-toolbar,
+.builds-new-folder,
+.builds-path {
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem;
 }
 
-.builds-list li span {
+.builds-entry-form {
+  align-items: flex-end;
+  padding: 0.5rem;
+  border: 1px solid var(--border);
+}
+
+.builds-path {
+  flex-basis: 100%;
+}
+
+.builds-path [aria-current="true"] {
+  font-weight: bold;
+}
+
+.builds-row > span {
   flex: 1;
   overflow-wrap: anywhere;
 }

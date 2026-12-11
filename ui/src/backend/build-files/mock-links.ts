@@ -31,4 +31,3 @@ function createMockLinkCommands(): BuildLinkMocks {
 }
 
 export { createMockLinkCommands };
-export type { BuildLinkMocks };

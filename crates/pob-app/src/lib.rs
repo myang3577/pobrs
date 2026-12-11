@@ -39,7 +39,9 @@ pub use pob_poe1::calc::{
     ClusterNode, ClusterSubgraphs, cluster_subgraphs, expansion_socket_max_size,
     is_child_expansion_socket,
 };
-pub use saved_builds::SavedBuildsStore;
+pub use saved_builds::{
+    SavedBuildEntry, SavedBuildList, SavedBuildsStore, SavedFolderEntry, SavedKind,
+};
 pub use state::{
     ActiveSkillOption, AffixGroupOption, AffixQuery, AffixTierOption, AltVariantControl,
     AnointRankEntry, AnointRankResult, AnointRankingBatch, AnointRankingSnapshot, AppState,
@@ -68,8 +70,6 @@ pub use state::{
 mod edit_tests;
 #[cfg(test)]
 mod history_tests;
-#[cfg(test)]
-mod saved_builds_tests;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]

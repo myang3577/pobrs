@@ -1,15 +1,26 @@
 // The IPC commands of saved builds, build files, and links to build sites.
 
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
-/* oxlint-disable typescript/prefer-readonly-parameter-types */
+/* oxlint-disable typescript/prefer-readonly-parameter-types, unicorn/no-null */
 
-import type { BuildFileCommands, BuildLink, BuildView, PickRequest } from "../types";
-import { expectRecord, expectString, invalidResponse } from "../validate/primitives";
+import type {
+  BuildFileCommands,
+  BuildLink,
+  BuildView,
+  Game,
+  PickRequest,
+  SavedBuildList,
+} from "../types";
 import {
-  parseBuildImportSummary,
-  parseBuildView,
-  parseSavedBuildNames,
-} from "../validate/build-view";
+  expectNullableNumber,
+  expectNullableString,
+  expectRecord,
+  expectRecords,
+  expectString,
+  invalidResponse,
+  parseGameValue,
+} from "../validate/primitives";
+import { parseBuildImportSummary, parseBuildView } from "../validate/build-view";
 import type { Invoke } from "../ipc-commands";
 import { invokeDialog } from "../ipc-commands";
 import { parseBuildDiff } from "../validate/compare";
@@ -29,20 +40,53 @@ function parseText(value: unknown, command: string): string {
   return value;
 }
 
+type JsonObject = Readonly<Record<string, unknown>>;
+
+/** The game of a saved build. `null` when the file is not a build. */
+function parseOptionalGame(obj: JsonObject, command: string): Game | null {
+  if (obj["game"] === null) {
+    return null;
+  }
+  return parseGameValue(obj["game"], command, "game");
+}
+
+function parseSavedBuildList(value: unknown, command: string): SavedBuildList {
+  const obj = expectRecord(value, command, "response");
+  return {
+    builds: expectRecords(obj["builds"], command, "saved build").map((build) => ({
+      ascend_class_name: expectNullableString(build, "ascend_class_name", command),
+      class_name: expectNullableString(build, "class_name", command),
+      game: parseOptionalGame(build, command),
+      level: expectNullableNumber(build, "level", command),
+      modified: expectNullableNumber(build, "modified", command),
+      path: expectString(build, "path", command),
+    })),
+    folders: expectRecords(obj["folders"], command, "saved folder").map((folder) => ({
+      modified: expectNullableNumber(folder, "modified", command),
+      path: expectString(folder, "path", command),
+    })),
+  };
+}
+
 function createBuildFileCommands(invoke: Invoke): BuildFileCommands {
   async function view(command: string, name: string): Promise<BuildView> {
     return parseBuildView(await invoke(command, { name }), command);
   }
-  async function savedNames(
+  async function savedList(
     command: string,
     args: Record<string, unknown>,
-  ): Promise<readonly string[]> {
-    return parseSavedBuildNames(await invoke(command, args), command);
+  ): Promise<SavedBuildList> {
+    return parseSavedBuildList(await invoke(command, args), command);
   }
   return {
+    closeApp: async () => {
+      await invoke("close_app");
+    },
     compareSavedBuild: async (name) =>
       parseBuildDiff(await invoke("compare_saved_build", { name }), "compare_saved_build"),
-    deleteSavedBuild: async (name) => savedNames("delete_saved_build", { name }),
+    copySaved: async (kind, from, to) => savedList("copy_saved", { from, kind, to }),
+    createSavedFolder: async (path) => savedList("create_saved_folder", { path }),
+    deleteSaved: async (kind, path) => savedList("delete_saved", { kind, path }),
     downloadBuildLink: async (input) =>
       parseText(await invoke("download_build_link", { input }), "download_build_link"),
     evaluateSavedBuild: async (name) => view("evaluate_saved_build", name),
@@ -54,10 +98,11 @@ function createBuildFileCommands(invoke: Invoke): BuildFileCommands {
     importBuildFile: async (path) =>
       parseBuildImportSummary(await invoke("import_build_file", { path }), "import_build_file"),
     listSavedBuilds: async () =>
-      parseSavedBuildNames(await invoke("list_saved_builds"), "list_saved_builds"),
+      parseSavedBuildList(await invoke("list_saved_builds"), "list_saved_builds"),
     loadSavedBuild: async (name) => view("load_saved_build", name),
     pickPath: async (request: PickRequest) => invokeDialog(invoke, request),
-    saveBuild: async (name) => savedNames("save_build", { name }),
+    renameSaved: async (kind, from, to) => savedList("rename_saved", { from, kind, to }),
+    saveBuild: async (name) => savedList("save_build", { name }),
   };
 }
 

@@ -79,8 +79,8 @@ async function findActiveGame(game: "PoE 1" | "PoE 2"): Promise<HTMLElement> {
   return screen.findByRole("button", { name: game, pressed: true });
 }
 
-async function answerDialog(answer: "Cancel" | "Discard changes"): Promise<void> {
-  const dialog = await screen.findByRole("dialog", { name: "Discard unsaved changes?" });
+async function answerDialog(answer: "Cancel" | "Don't Save"): Promise<void> {
+  const dialog = await screen.findByRole("dialog", { name: "Save changes" });
   fireEvent.click(within(dialog).getByRole("button", { name: answer }));
 }
 
@@ -126,7 +126,7 @@ describe("game switch guard", () => {
     openTab("Config");
     typeInto("Custom modifier lines", "+5 to Strength");
     switchGame("PoE 2");
-    await answerDialog("Discard changes");
+    await answerDialog("Don't Save");
     await findActiveGame("PoE 2");
     switchGame("PoE 1");
     await findActiveGame("PoE 1");

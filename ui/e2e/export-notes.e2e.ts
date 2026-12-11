@@ -123,7 +123,7 @@ test("round-trips an edited PoE 2 build through share code export and re-import"
 
   const shareCode = await generateShareCode(page);
   await page.getByRole("button", { name: "New Build" }).click();
-  await page.getByRole("button", { name: "Discard changes" }).click();
+  await page.getByRole("button", { name: "Don't Save" }).click();
   await expectHeader(page, { className: "Warrior", level: 1 });
 
   await submitImportText(page, shareCode);
