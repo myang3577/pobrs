@@ -36,7 +36,7 @@ pub use timeless_abyss::{
 };
 pub use timeless_legion::{LegionLut, legion_seed_range};
 pub use timeless_lut::TimelessLuts;
-pub use uniques::{UniqueItemDef, parse_uniques_dir, parse_uniques_lua};
+pub use uniques::UniqueItemDef;
 
 /// Wire format. Converted to [`GameDataBundle`], which adds lookup indexes.
 #[derive(Deserialize)]

@@ -51,7 +51,7 @@ interface ItemRollableMod {
   readonly range_from_value: boolean;
 }
 
-/** One alternate (1..5) or `PoE` 2 base (0) variant selector. */
+/** One alternate (1..5), or `PoE` 2 base or item version (0) selector. */
 interface AltVariantControl {
   readonly slot: number;
   readonly selected: number | null;
@@ -67,6 +67,7 @@ interface ItemControlsMeta {
   readonly has_base_variants: boolean;
   readonly alt_variants: readonly AltVariantControl[];
   readonly base_variant: AltVariantControl | null;
+  readonly version: AltVariantControl | null;
   readonly rollable_mods: readonly ItemRollableMod[];
   readonly rune_sockets: number;
   readonly runes: readonly (string | null)[];
@@ -171,7 +172,7 @@ interface JewelItemView {
 }
 
 /** Variant selector targeted by `set_item_variant_slot`. */
-type VariantSlot = "base" | "primary" | { readonly alt: number };
+type VariantSlot = "base" | "primary" | "version" | { readonly alt: number };
 
 /** Stat compared when ranking catalog uniques for a slot. */
 type ItemRankStat = "combined_dps" | "ehp" | "es" | "full_dps" | "life";

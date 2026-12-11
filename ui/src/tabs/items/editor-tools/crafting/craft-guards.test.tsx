@@ -34,6 +34,7 @@ const EMPTY_CONTROLS: ItemControlsMeta = {
   selected_variant: null,
   uses_variant_groups: false,
   variant_options: [],
+  version: null,
 };
 
 function craftOf(overrides: Partial<ItemCraftState> = {}): ItemCraftState {

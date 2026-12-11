@@ -178,6 +178,7 @@ function parseSocketsAndRunes(
 }
 
 interface ParsedVariants {
+  readonly version: AltVariantControl | null;
   readonly altVariants: readonly AltVariantControl[];
   readonly baseVariant: AltVariantControl | null;
   readonly hasAltVariants: boolean;
@@ -236,10 +237,23 @@ function defaultSelected(
   return null;
 }
 
+function parseOptions(lines: readonly string[], header: string): readonly VariantOption[] {
+  return lines
+    .filter((line) => line.startsWith(header))
+    .map((line, idx) => ({ id: idx + 1, label: line.slice(header.length).trim() }));
+}
+
+function parseVersion(lines: readonly string[]): AltVariantControl | null {
+  const options = parseOptions(lines, "Version:");
+  if (options.length < 2) {
+    return null;
+  }
+  const selected = parseIntHeader(lines, ["Selected Version:"]) ?? options.length;
+  return { options, selected, slot: 0 };
+}
+
 function parseBaseVariant(lines: readonly string[]): AltVariantControl | null {
-  const options = lines
-    .filter((line) => line.startsWith("Base Variant:"))
-    .map((line, idx) => ({ id: idx + 1, label: line.slice("Base Variant:".length).trim() }));
+  const options = parseOptions(lines, "Base Variant:");
   const selected = parseIntHeader(lines, ["Selected Base Variant:"]);
   if (options.length === 0 && selected === null) {
     return null;
@@ -248,9 +262,7 @@ function parseBaseVariant(lines: readonly string[]): AltVariantControl | null {
 }
 
 function parseVariantHeader(lines: readonly string[]): ParsedVariants {
-  const variantOptions = lines
-    .filter((line) => line.startsWith("Variant:"))
-    .map((line, idx) => ({ id: idx + 1, label: line.slice("Variant:".length).trim() }));
+  const variantOptions = parseOptions(lines, "Variant:");
   const selectedVariant = defaultSelected(
     parseIntHeader(lines, ["Selected Variant:"]),
     variantOptions.length,
@@ -269,6 +281,7 @@ function parseVariantHeader(lines: readonly string[]): ParsedVariants {
       (line) => line.startsWith("Version:") || line.includes("{group:"),
     ),
     variantOptions,
+    version: parseVersion(lines),
   };
 }
 
@@ -331,6 +344,7 @@ function parseMockItemControls(game: Game, raw: string): ItemControlsMeta {
     selected_variant: variants.selectedVariant,
     uses_variant_groups: variants.usesVariantGroups,
     variant_options: variants.variantOptions,
+    version: variants.version,
   };
 }
 

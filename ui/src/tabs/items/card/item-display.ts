@@ -6,6 +6,9 @@
 // The draft is a mutable accumulator that only this file uses.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
+import type { VariantSelection, VariantTags } from "./variant-lines";
+import { addVariantSpec, newVariantSelection, shownLines, variantTagsOf } from "./variant-lines";
+
 type ItemRarity = "MAGIC" | "NORMAL" | "RARE" | "UNIQUE";
 
 type ItemArtRarity = "FOIL" | "GEM" | "MAGIC" | "NORMAL" | "RARE" | "UNIQUE";
@@ -46,8 +49,7 @@ interface ItemDisplay {
 }
 
 interface DraftMod extends ItemMod {
-  /** The variants that have the mod. Undefined when the mod has no variant tag. */
-  readonly variants: readonly number[] | undefined;
+  readonly tags: VariantTags;
 }
 
 interface Draft {
@@ -62,15 +64,13 @@ interface Draft {
   mods: DraftMod[];
   flags: string[];
   implicitCount: number;
-  variantCount: number;
-  selectedVariant: number | undefined;
+  readonly selection: VariantSelection;
 }
 
 const SEPARATOR = /^-{4,}$/u;
 const TAGS = /^(?:\{[^}]*\})+/u;
 const MOD_SUFFIX = /\s+\((?<kind>crafted|fractured|enchant|implicit)\)\s*$/iu;
 const KEY_VALUE = /^(?<key>[A-Za-z][A-Za-z ]*?):\s*(?<value>.*)$/u;
-const VARIANT_TAG = /\{variant:(?<list>[\d,]+)\}/u;
 const REQUIRES = /^Requires\s+(?<list>.+)$/u;
 const CATALYST_QUALITY_LINE = /^Quality\s+\((?<kind>[^)]+?)\s+Modifiers\):\s*(?<value>.+)$/u;
 const CATALYST_BY_DESCRIPTOR: Readonly<Record<string, string>> = {
@@ -136,28 +136,19 @@ const HIDDEN_KEYS = new Set([
   "Crafted",
   "EnergyShieldBasePercentile",
   "EvasionBasePercentile",
-  "Has Alt Variant",
   "Has Second Alt Variant",
   "Intangibility",
   "Item Class",
   "League",
   "Memory Strands",
   "Prefix",
-  "Selected Alt Variant",
-  "Selected Alt Variant Five",
-  "Selected Alt Variant Four",
-  "Selected Alt Variant Three",
-  "Selected Alt Variant Two",
   "Selected Base Variant",
   "Selected Second Alt Variant",
-  "Selected Variant Group",
-  "Selected Version",
   "Source",
   "Suffix",
   "Talisman Tier",
   "Unique ID",
   "Unreleased",
-  "Version",
   "WardBasePercentile",
 ]);
 const KIND_TAGS: readonly ModKind[] = ["crafted", "fractured", "enchant", "implicit"];
@@ -235,13 +226,12 @@ function recordModBadges(draft: Draft, line: string, tags: string): void {
 
 function addMod(draft: Draft, line: string): void {
   const tags = TAGS.exec(line)?.[0] ?? "";
-  const variants = VARIANT_TAG.exec(tags)?.groups?.["list"]?.split(",").map(Number);
   const implicit = draft.implicitCount > 0;
   draft.implicitCount = Math.max(0, draft.implicitCount - 1);
   recordModBadges(draft, line, tags);
   const text = line.slice(tags.length).replace(MOD_SUFFIX, "").trim();
   if (text !== "") {
-    draft.mods.push({ kind: modKind(line, tags, implicit), text, variants });
+    draft.mods.push({ kind: modKind(line, tags, implicit), tags: variantTagsOf(tags), text });
   }
 }
 
@@ -309,15 +299,11 @@ function addMetadataKey(draft: Draft, key: string, value: string): boolean {
 
 /** Handles a `Key: value` line. Returns false when the line is not an item header line. */
 function addKeyValue(draft: Draft, key: string, value: string): boolean {
-  if (addMetadataKey(draft, key, value)) {
+  if (addMetadataKey(draft, key, value) || addVariantSpec(draft.selection, key, value)) {
     return true;
   }
   if (key === "Implicits") {
     draft.implicitCount = Number(value) || 0;
-  } else if (key === "Variant") {
-    draft.variantCount += 1;
-  } else if (key === "Selected Variant") {
-    draft.selectedVariant = Number(value) || undefined;
   } else if (key === "LevelReq") {
     draft.requirements.push(`Level ${value}`);
   } else if (PROPERTY_KEYS.has(key)) {
@@ -401,21 +387,22 @@ function addLine(draft: Draft, raw: string): void {
   }
 }
 
-function inSelectedVariant(mod: DraftMod, draft: Draft): boolean {
-  if (mod.variants === undefined || draft.variantCount === 0) {
-    return true;
-  }
-  // PoB selects the last variant when the text does not name one.
-  return mod.variants.includes(draft.selectedVariant ?? draft.variantCount);
-}
-
 interface Header {
   readonly artRarity: ItemArtRarity;
   readonly rarity: ItemRarity;
   readonly name: string;
   readonly baseType: string | undefined;
-  /** The lines after the name lines. */
+  /** The base lines of the variants, when they have different bases. */
+  readonly variantBases: readonly string[];
+  /** The lines after the name and base lines. */
   readonly body: readonly string[];
+}
+
+/** Splits the base lines of the variants from the rest of the lines. */
+function splitVariantBases(lines: readonly string[]): Pick<Header, "body" | "variantBases"> {
+  const found = lines.findIndex((line) => !/^\{(?:variant|version):/u.test(line.trim()));
+  const count = Math.max(0, found);
+  return { body: lines.slice(count), variantBases: lines.slice(0, count) };
 }
 
 /** Splits the rarity line and the name lines from the rest of the text. */
@@ -434,9 +421,9 @@ function parseHeader(raw: string): Header {
   return {
     artRarity,
     baseType: baseType || undefined,
-    body: afterRarity.slice(nameCount),
     name,
     rarity,
+    ...splitVariantBases(afterRarity.slice(nameCount)),
   };
 }
 
@@ -467,13 +454,23 @@ function resolvedArtRarity(artRarity: ItemArtRarity, isFoil: boolean): ItemArtRa
   return artRarity;
 }
 
+/** The base of the selected variant. */
+function variantBase(header: Header, selection: VariantSelection): string | undefined {
+  const bases = header.variantBases.map((line) => {
+    const tags = TAGS.exec(line.trim())?.[0] ?? "";
+    return { base: line.trim().slice(tags.length), tags: variantTagsOf(tags) };
+  });
+  return shownLines(selection, bases).at(0)?.base ?? header.baseType;
+}
+
 /**
  * Parses raw item text. Both the PoB item text and the game copy style work: a separator line
  * starts a new block, and a mod can end with a `(crafted)` style marker or start with
  * `{crafted}` style tags.
  */
 function parseItemDisplay(raw: string): ItemDisplay {
-  const { artRarity, rarity, name, baseType, body } = parseHeader(raw);
+  const header = parseHeader(raw);
+  const { artRarity, rarity, name, body } = header;
   const draft: Draft = {
     catalystName: undefined,
     catalystQuality: undefined,
@@ -485,15 +482,15 @@ function parseItemDisplay(raw: string): ItemDisplay {
     properties: [],
     requirements: [],
     runes: [],
-    selectedVariant: undefined,
+    selection: newVariantSelection(),
     specialBadges: [],
-    variantCount: 0,
   };
-  addTitleBadges(draft, name, baseType);
+  addTitleBadges(draft, name, header.baseType);
   for (const line of body) {
     addLine(draft, line);
   }
-  const mods = draft.mods.filter((mod) => inSelectedVariant(mod, draft));
+  const baseType = variantBase(header, draft.selection);
+  const mods = shownLines(draft.selection, draft.mods);
   return {
     artRarity: resolvedArtRarity(artRarity, draft.isFoil),
     badgeMarkers: collectBadgeMarkers(draft, mods),

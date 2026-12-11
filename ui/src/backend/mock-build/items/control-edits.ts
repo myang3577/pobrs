@@ -235,6 +235,18 @@ function setBaseVariant(build: BuildView, item: BuildItemView, variantId: number
   return updateRawById(build, item.id, nextRaw);
 }
 
+function setVersion(build: BuildView, item: BuildItemView, versionId: number): BuildView {
+  if (!(item.controls.version?.options ?? []).some((opt) => opt.id === versionId)) {
+    throw new Error(`version ${versionId} is unavailable on item ${item.id}`);
+  }
+  const nextRaw = rewritePrefixedLine(item.raw, {
+    afterPrefix: "Version:",
+    nextLine: `Selected Version: ${versionId}`,
+    prefixes: ["Selected Version:"],
+  });
+  return updateRawById(build, item.id, nextRaw);
+}
+
 function setAltVariant(
   build: BuildView,
   item: BuildItemView,
@@ -265,6 +277,9 @@ function setMockItemVariantSlot(
   const item = findItemOrThrow(build, input.itemId);
   if (input.slot === "base") {
     return setBaseVariant(build, item, input.variantId);
+  }
+  if (input.slot === "version") {
+    return setVersion(build, item, input.variantId);
   }
   return setAltVariant(build, item, { altSlot: input.slot.alt, variantId: input.variantId });
 }

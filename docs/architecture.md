@@ -77,7 +77,7 @@ Implemented:
   PoE 2, the `ModDB` core, and the `pob-parity` diff engine.
 - **Calculation engines**: PoE 1 and PoE 2 passive specs, item and mod parsers, skill setup, and
   offence and defence calculations, checked against upstream PoB output. See
-  [Parity Verification](parity.md) for the current numbers and known gaps.
+  [Parity Verification](parity.md) for the current numbers.
 - **Desktop workbench**: Tauri v2 shell with a React, TypeScript, and Vite frontend. It has
   Import/Export, Tree, Skills, Items, Calcs, Config, and Notes tabs, saved builds, undo and redo, and
   comparison against a saved build.

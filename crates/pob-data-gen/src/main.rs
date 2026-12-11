@@ -11,7 +11,7 @@ use pob_core::Game;
 use pob_data_gen::assets::export::{replace_file_atomic, summarize_manifest};
 use pob_data_gen::assets::{ExportAssetsConfig, GameAssetManifest, export_assets};
 use pob_data_gen::constants::{GameConstants, SkillStatMapping};
-use pob_data_gen::game_data::{BaseItemDef, GameDataBundle, parse_mod_runes, parse_uniques_dir};
+use pob_data_gen::game_data::{GameDataBundle, UniqueItemDef, parse_mod_runes};
 use pob_data_gen::tree::{NodeKind, PassiveTreeData};
 use serde_json::json;
 
@@ -206,25 +206,15 @@ fn merge_runes(data_path: &Path, runes_path: &Path) -> Result<(), String> {
     replace_table(data_path, "runes", &parse_mod_runes(&lua)?)
 }
 
-/// The part of a game data file that the uniques refer to. The file is not yet complete.
-#[derive(serde::Deserialize)]
-struct UniqueBases {
-    bases: Vec<BaseItemDef>,
-}
-
-/// Replaces the `uniques` table of a game data file with the uniques of a `Data/Uniques` directory.
+/// Replaces the `uniques` table of a game data file with the uniques of `export_uniques.lua`.
 /// This completes the file, so it then validates the whole file.
-fn merge_uniques(data_path: &Path, uniques_dir: &Path) -> Result<usize, String> {
-    let bytes = fs::read(data_path)
-        .map_err(|err| format!("failed to read {}: {err}", data_path.display()))?;
-    let UniqueBases { bases } = serde_json::from_slice(&bytes)
-        .map_err(|err| format!("invalid bases in {}: {err}", data_path.display()))?;
-    let uniques = parse_uniques_dir(uniques_dir, &bases)?;
+fn merge_uniques(data_path: &Path, uniques_path: &Path) -> Result<usize, String> {
+    let bytes = fs::read(uniques_path)
+        .map_err(|err| format!("failed to read {}: {err}", uniques_path.display()))?;
+    let uniques: Vec<UniqueItemDef> = serde_json::from_slice(&bytes)
+        .map_err(|err| format!("invalid uniques in {}: {err}", uniques_path.display()))?;
     if uniques.is_empty() {
-        return Err(format!(
-            "no unique in {} has a known base",
-            uniques_dir.display()
-        ));
+        return Err(format!("no unique in {}", uniques_path.display()));
     }
     replace_table(data_path, "uniques", &uniques)?;
     GameDataBundle::from_path(data_path)?;
@@ -273,8 +263,8 @@ fn run_cli(args: &[String], out: &mut impl Write) -> Result<(), String> {
         [cmd, data, runes] if cmd == "merge-runes" => {
             merge_runes(Path::new(data), Path::new(runes))
         }
-        [cmd, data, dir] if cmd == "merge-uniques" => {
-            let count = merge_uniques(Path::new(data), Path::new(dir))?;
+        [cmd, data, uniques] if cmd == "merge-uniques" => {
+            let count = merge_uniques(Path::new(data), Path::new(uniques))?;
             write_json(&json!({ "unique_count": count }), out)
         }
         [cmd, game, pob_src, raw_json, out_dir] if cmd == "export-assets" => {
@@ -284,7 +274,7 @@ fn run_cli(args: &[String], out: &mut impl Write) -> Result<(), String> {
             "usage: pob-data-gen inspect-tree <tree.json> | inspect-game-data \
                   <game-data.json> | inspect-constants <constants.json> | inspect-assets \
                   <manifest.json> | merge-runes <game-data.json> <ModRunes.lua> | merge-uniques \
-                  <game-data.json> <uniques-dir> | export-assets <poe1|poe2> <pob-src> \
+                  <game-data.json> <uniques.json> | export-assets <poe1|poe2> <pob-src> \
                   <raw-assets.json> <out-assets-dir>"
                 .to_owned(),
         ),
