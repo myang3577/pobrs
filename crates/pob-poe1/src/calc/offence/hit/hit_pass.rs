@@ -13,8 +13,9 @@ use crate::calc::modlib::{self, hit_chance, modifier, round, skill_data_flag};
 use crate::calc::output::Poe1CalcOutput;
 use crate::calc::setup::Env;
 
-/// Stat with the accuracy of the main hand against the enemy, which the off hand pass gets.
-pub(super) const MAIN_HAND_ACCURACY: &str = "MainHandAccuracyVsEnemy";
+/// Stats with the accuracy of the main hand, and its accuracy against the enemy, which the off
+/// hand pass gets.
+pub(super) const MAIN_HAND_ACCURACY: [&str; 2] = ["MainHandAccuracy", "MainHandAccuracyVsEnemy"];
 
 pub(in crate::calc::offence) const SERVER_TICK_RATE: f64 = 1.0 / 0.033;
 
@@ -83,13 +84,16 @@ fn both_hands_speed(
     }
 }
 
-/// Accuracy of the main hand against the enemy, if attacks of the off hand use it.
-fn main_hand_accuracy(skill: &MainSkill<'_>, db: &dyn ModStore) -> Option<f64> {
+/// Accuracy of the main hand, and its accuracy against the enemy, if attacks of the off hand use
+/// them.
+fn main_hand_accuracy(skill: &MainSkill<'_>, db: &dyn ModStore) -> Option<[f64; 2]> {
     let flag = ["Condition:OffHandAccuracyIsMainHandAccuracy"];
     if !skill.is_off_hand() || !db.flag(&flag, &EvalConfig::default()) {
         return None;
     }
-    db.state().stats.get(MAIN_HAND_ACCURACY).copied()
+    let stats = &db.state().stats;
+    let [accuracy, versus] = MAIN_HAND_ACCURACY.map(|name| stats.get(name).copied());
+    Some([accuracy?, versus?])
 }
 
 /// Sets `Accuracy`, `AccuracyHitChance`, and `HitChance`. Returns the accuracy hit chance.
@@ -107,20 +111,13 @@ fn hit(
             .floor()
             .max(0.0)
     };
-    // Upstream reports `Accuracy` for spells and wielded weapons (not unarmed attacks).
-    if !skill.is_attack()
-        || env
-            .item("Weapon 1")
-            .is_some_and(|item| item.weapon.is_some())
-    {
-        out.set("Accuracy", accuracy(&["Accuracy"]));
-    }
-    let versus =
-        main_hand_accuracy(skill, db).unwrap_or_else(|| accuracy(&["Accuracy", "AccuracyVsEnemy"]));
+    let [own, versus] = main_hand_accuracy(skill, db)
+        .unwrap_or_else(|| [&["Accuracy"][..], &["Accuracy", "AccuracyVsEnemy"]].map(accuracy));
+    out.set("Accuracy", own);
     let always_hits = !skill.is_attack()
         || db.flag(&["CannotBeEvaded"], cfg)
         || skill_data_flag(db, cfg, "cannotBeEvaded")
-        || env.enemy_db.flag(&["CannotEvade"], &EvalConfig::default());
+        || env.mode.effective() && env.enemy_db.flag(&["CannotEvade"], &EvalConfig::default());
     let evasion = if always_hits {
         None
     } else {
@@ -241,7 +238,10 @@ pub(in crate::calc::offence) fn hit_pass<'a>(
     if skill.is_attack() {
         db.state.set_stat("Accuracy", out.stat("Accuracy"));
         if !skill.is_off_hand() {
-            db.state.set_stat(MAIN_HAND_ACCURACY, accuracy.versus);
+            let values = [out.stat("Accuracy"), accuracy.versus];
+            for (name, value) in MAIN_HAND_ACCURACY.into_iter().zip(values) {
+                db.state.set_stat(name, value);
+            }
         }
     }
     let rates = TraumaRates {

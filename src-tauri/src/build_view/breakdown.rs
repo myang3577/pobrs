@@ -3,7 +3,9 @@
 
 use std::collections::BTreeMap;
 
-use pob_app::{AppError, CalcsSkillTarget, FullDpsSkillRow, StatBreakdown};
+use pob_app::{
+    AppError, CalcSectionView, CalcsSkillTarget, CellBreakdownView, FullDpsSkillRow, StatBreakdown,
+};
 use serde::Serialize;
 use tauri::State;
 
@@ -25,6 +27,12 @@ pub(crate) struct CalcsInspectView {
     pub(crate) full_dps_skills: Vec<FullDpsSkillRow>,
     /// Messages about input that the calculation could not use.
     pub(crate) warnings: Vec<String>,
+    /// Sections of the actor that the tab shows.
+    pub(crate) sections: Vec<CalcSectionView>,
+    /// Whether the skill has a minion to show.
+    pub(crate) has_minion: bool,
+    /// Breakdown of the open cell.
+    pub(crate) cell_breakdown: Option<CellBreakdownView>,
 }
 
 impl DesktopState {
@@ -44,9 +52,11 @@ impl DesktopState {
     }
 
     /// Calculates the active build with the main skill of `target`. The build stays unchanged.
+    /// `cell` is the cell of the Calcs tab whose breakdown is open.
     pub(crate) fn inspect_calcs(
         &self,
         target: &CalcsSkillTarget,
+        cell: Option<&str>,
     ) -> Result<CalcsInspectView, String> {
         let state = self.lock()?;
         let doc = state
@@ -55,8 +65,8 @@ impl DesktopState {
         let bundle = state
             .bundle(doc.game)
             .ok_or_else(|| AppError::BundleNotLoaded(doc.game).to_string())?;
-        let out =
-            pob_app::evaluate_calcs_target(doc, bundle, target).map_err(|err| err.to_string())?;
+        let view = pob_app::calcs_view(doc, bundle, target, cell).map_err(|err| err.to_string())?;
+        let out = view.output;
         let (finite_stats, non_finite_stats) = split_stats(out.stats);
         Ok(CalcsInspectView {
             stats: finite_stats,
@@ -65,6 +75,9 @@ impl DesktopState {
             strings: out.strings,
             full_dps_skills: out.full_dps_skills,
             warnings: out.warnings,
+            sections: view.sections,
+            has_minion: view.has_minion,
+            cell_breakdown: view.cell_breakdown,
         })
     }
 }
@@ -85,7 +98,11 @@ pub(crate) async fn get_stat_breakdown(
 #[tauri::command]
 pub(crate) async fn inspect_calcs(
     target: CalcsSkillTarget,
+    cell: Option<String>,
     state: State<'_, DesktopState>,
 ) -> Result<CalcsInspectView, String> {
-    run_blocking(state, move |desktop| desktop.inspect_calcs(&target)).await
+    run_blocking(state, move |desktop| {
+        desktop.inspect_calcs(&target, cell.as_deref())
+    })
+    .await
 }

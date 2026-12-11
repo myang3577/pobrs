@@ -233,21 +233,24 @@ pub(super) fn double_triple(
     crit_chance: f64,
     out: &Poe1CalcOutput,
 ) -> (f64, f64) {
+    let enemy_sum = |name: &str| {
+        if env.mode.effective() {
+            env.enemy_db.sum(ModType::Base, &[name], cfg)
+        } else {
+            0.0
+        }
+    };
     let dd_on_crit = db
         .sum(ModType::Base, &["DoubleDamageChanceOnCrit"], cfg)
         .min(100.0);
     let dd_base = db.sum(ModType::Base, &["DoubleDamageChance"], cfg)
-        + env
-            .enemy_db
-            .sum(ModType::Base, &["SelfDoubleDamageChance"], cfg)
+        + enemy_sum("SelfDoubleDamageChance")
         + dd_on_crit * crit_chance / 100.0;
     let td_on_crit = db
         .sum(ModType::Base, &["TripleDamageChanceOnCrit"], cfg)
         .min(100.0);
     let td = (db.sum(ModType::Base, &["TripleDamageChance"], cfg)
-        + env
-            .enemy_db
-            .sum(ModType::Base, &["SelfTripleDamageChance"], cfg)
+        + enemy_sum("SelfTripleDamageChance")
         + td_on_crit * crit_chance / 100.0)
         .clamp(0.0, 100.0);
     let dd = match out.stats.get("IntimidatingUpTimeRatio") {
@@ -295,7 +298,11 @@ fn type_average(
     if raw_avg == 0.0 {
         return (0.0, 0.0, 0.0, 0.0, rolls);
     }
-    let mit = mitigation::multiplier(env, calc.db, calc.cfg, kind, raw_avg);
+    let mit = if env.mode.effective() {
+        mitigation::multiplier(env, calc.db, calc.cfg, kind, raw_avg)
+    } else {
+        1.0
+    };
     (raw_avg * mit, raw_avg, raw_min * mit, raw_max * mit, rolls)
 }
 
@@ -337,6 +344,26 @@ fn is_elemental_kind(kind: &str) -> bool {
     matches!(kind, "Fire" | "Cold" | "Lightning")
 }
 
+/// Sets the average of one type of damage after mitigation. For a hit that is not critical, it
+/// sets the range and the factor of the mitigation too.
+fn record_type(
+    out: &mut Poe1CalcOutput,
+    (kind, is_crit): (&str, bool),
+    (min, max): (f64, f64),
+    (average, unmitigated): (f64, Option<f64>),
+) {
+    if is_crit {
+        out.set(&format!("{kind}CritAverage"), average);
+        return;
+    }
+    out.set(&format!("{kind}HitAverage"), average);
+    out.set(&format!("{kind}Min"), min);
+    out.set(&format!("{kind}Max"), max);
+    if let Some(unmitigated) = unmitigated.filter(|value| *value != 0.0) {
+        out.set(&format!("{kind}EffMult"), average / unmitigated);
+    }
+}
+
 fn eval_hit_pass(
     env: &Env<'_>,
     skill: &MainSkill<'_>,
@@ -355,11 +382,6 @@ fn eval_hit_pass(
         cfg: &pass_cfg,
         table: base_calc.table,
         base: base_calc.base,
-    };
-    let key = if crit_mult.is_some() {
-        "CritAverage"
-    } else {
-        "HitAverage"
     };
     let mut total = 0.0;
     let mut phys_raw = 0.0;
@@ -382,7 +404,14 @@ fn eval_hit_pass(
                 out.set("CritDamageRolls", rolls);
             }
         }
-        out.set(&format!("{kind}{key}"), average);
+        let range = (min, max);
+        let effective = env.mode.effective().then_some(raw_avg);
+        record_type(
+            out,
+            (kind, crit_mult.is_some()),
+            range,
+            (average, effective),
+        );
         if *kind == "Physical" {
             phys_raw = raw_avg;
         }
@@ -432,10 +461,8 @@ pub(super) fn average_hit(
         eval_hit_pass(env, skill, &base_calc, Some(crit_mult), hit_scale, out);
     let (hit_total, phys_raw_hit, hit_min, hit_max) =
         eval_hit_pass(env, skill, &base_calc, None, hit_scale, out);
-    if !skill.is_attack() {
-        out.set("TotalMin", hit_min);
-        out.set("TotalMax", hit_max);
-    }
+    out.set("TotalMin", hit_min);
+    out.set("TotalMax", hit_max);
     let chance = crit / 100.0;
     out.set(
         "impaleStoredHitAvg",

@@ -39,6 +39,7 @@ pub(crate) fn bundle_with_tree(
         trees,
         data,
         constants: pob_fixtures::constants(game)?,
+        display: pob_fixtures::display(game)?,
     })
 }
 

@@ -278,9 +278,7 @@ pub(super) fn record_pools(
         };
         out.set(&format!("{kind}TotalPool"), total);
         let dot_ehp = total / out.stat(&format!("{kind}TakenDotMult"));
-        if dot_ehp.is_finite() {
-            out.set(&format!("{kind}DotEHP"), dot_ehp);
-        }
+        out.set_unbounded(&format!("{kind}DotEHP"), dot_ehp);
     }
 }
 

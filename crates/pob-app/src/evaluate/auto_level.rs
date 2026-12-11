@@ -5,7 +5,7 @@ use pob_core::build_xml::BuildDocument;
 use pob_data_gen::tree::PassiveTreeData;
 
 use super::allocation::{allocation_counts, point_stat};
-use super::{UnifiedCalcOutput, active_spec, evaluate_build_with_config};
+use super::{UnifiedCalcOutput, active_spec, evaluate_shown_build};
 use crate::{AppError, GameBundle};
 
 const MAX_LEVEL: u32 = 100;
@@ -104,13 +104,13 @@ pub(crate) fn evaluate_with_auto_level(
     doc: &mut BuildDocument,
     bundle: &GameBundle,
 ) -> Result<UnifiedCalcOutput, AppError> {
-    let output = evaluate_build_with_config(doc, bundle)?;
+    let output = evaluate_shown_build(doc, bundle)?;
     let version = active_spec(doc).and_then(|spec| spec.tree_version.as_deref());
     let level = auto_level(doc, bundle.tree_for_version(version)?, &output);
     match level.filter(|&level| level != doc.meta.level) {
         Some(level) => {
             doc.meta.level = level;
-            evaluate_build_with_config(doc, bundle)
+            evaluate_shown_build(doc, bundle)
         }
         None => Ok(output),
     }

@@ -125,7 +125,7 @@ fn off_hand_can_use_the_accuracy_of_the_main_hand() -> TestResult {
         sword("Weapon 1", &["Quality: 0", "+1000 to Accuracy Rating"]),
         sword("Weapon 2", &["Quality: 0"]),
     ];
-    let hit_chance = |lines: &'static [&'static str]| {
+    let calculate = |lines: &'static [&'static str]| {
         let spec = Spec {
             gear: &gear,
             config: &[r#"<Input name="enemyEvasion" number="2000"/>"#],
@@ -134,8 +134,13 @@ fn off_hand_can_use_the_accuracy_of_the_main_hand() -> TestResult {
             ..Spec::default()
         };
         run(&spec, &[START_NODE, Node(2, "Line", "notable", lines)])
-            .map(|out| out.stat("OffHand.HitChance"))
     };
-    assert!(hit_chance(&[LINE])? > hit_chance(&[])?);
+    let (own, shared) = (calculate(&[])?, calculate(&[LINE])?);
+    assert!(own.stat("MainHand.Accuracy") > own.stat("OffHand.Accuracy"));
+    assert_close(
+        shared.stat("OffHand.Accuracy"),
+        shared.stat("MainHand.Accuracy"),
+    );
+    assert!(shared.stat("OffHand.HitChance") > own.stat("OffHand.HitChance"));
     Ok(())
 }

@@ -43,16 +43,15 @@ test("switches to PoE 2, loads data, imports build, and edits PoE 2 classes", as
 
 test("displays PoE 2 Spirit, Deflect, and toggles Campaign Quests", async ({ page }) => {
   await openLoadedPoe2Build(page);
-  await expectSidebarStat(page, "Spirit", "100 (40 unreserved)");
+  await expectSidebarStat(page, "Total Spirit", "100");
   await expectSidebarStat(page, "Deflect Chance", "12%");
   await expect(
     page.getByRole("complementary", { name: "Build stats" }).getByText("Spell Block Chance"),
   ).toBeHidden();
 
   await openTab(page, "Calcs");
-  const defenceCard = page.getByRole("region", { name: "Defence and Mitigation card" });
-  await expect(defenceCard).toContainText("Spirit");
-  await expect(defenceCard).toContainText("Deflect Chance");
+  const spirit = page.getByRole("region", { exact: true, name: "Spirit" });
+  await expect(spirit.getByRole("row", { name: /^Total/u })).toContainText("100");
 
   await openTab(page, "Config");
   const quests = page.getByRole("group").filter({ hasText: "Quest Rewards" });
@@ -131,14 +130,14 @@ test("equips a PoE 2 Charm and toggles Weapon Set I/II swap slots", async ({ pag
   await expectSidebarStat(page, "Armour", "15,200");
 
   await equipCustomItem(page, "Weapon 1 Swap", POE2_SWAP_WEAPON_TEXT);
-  await expectSidebarStat(page, "Life", "4,210");
+  await expectSidebarStat(page, "Total Life", "4,210");
 
   await page.getByRole("button", { name: "Weapon Set I" }).click();
   await expect(page.getByRole("button", { name: "Weapon Set II" })).toHaveAttribute(
     "aria-pressed",
     "true",
   );
-  await expectSidebarStat(page, "Life", "4,290");
+  await expectSidebarStat(page, "Total Life", "4,290");
 });
 
 test("sockets a PoE 2 Rune and updates Spirit and Item Card", async ({ page }) => {
@@ -147,9 +146,9 @@ test("sockets a PoE 2 Rune and updates Spirit and Item Card", async ({ page }) =
 
   await equipCustomItem(page, "Weapon 1", POE2_RUNE_WEAPON_TEXT);
   await expect(page.getByLabel("Rune sockets")).toBeVisible();
-  await expectSidebarStat(page, "Spirit", "100 (40 unreserved)");
+  await expectSidebarStat(page, "Total Spirit", "100");
 
   await page.getByLabel("Rune socket 1").selectOption("Soul Core of Azcapa");
   await expect(page.getByLabel("Socketed runes")).toContainText("Rune: Soul Core of Azcapa");
-  await expectSidebarStat(page, "Spirit", "115 (55 unreserved)");
+  await expectSidebarStat(page, "Total Spirit", "115");
 });

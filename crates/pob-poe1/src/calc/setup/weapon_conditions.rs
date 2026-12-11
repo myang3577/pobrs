@@ -91,6 +91,7 @@ mod tests {
     fn weapon_item(slot: &str, item_type: &str, counts_as_all_1h: bool) -> SlotItem {
         SlotItem {
             slot: slot.to_owned(),
+            name: String::new(),
             item_type: item_type.to_owned(),
             defences: None,
             weapon: Some(WeaponData {

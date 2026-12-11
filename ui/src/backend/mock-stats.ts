@@ -19,6 +19,7 @@ import type {
   TreeNodeView,
 } from "./types";
 import { allocateNodes, toggleNode } from "./mock-build/passive";
+import { demoLabel, withSidebar } from "./mock-build/stats";
 import { equipCustomItem, extraModBonuses, updateItemText } from "./mock-build/items";
 import { fullDpsTotal, mainSkillName, mockFullDpsSkills } from "./mock-build/skills";
 import { jewelRadiusHighlights, syncJewelSockets } from "./mock-build/jewels";
@@ -133,6 +134,14 @@ function spiritStatsOf(game: BuildView["game"], baseStats: StatMap, spirit: numb
   };
 }
 
+/** Life of the allocated nodes and the level above those of the demo build. */
+function demoLife(build: BuildView): number {
+  return (
+    (build.allocated_nodes.length - DEMO_ALLOCATED_COUNT) * LIFE_PER_NODE +
+    (build.level - DEMO_LEVEL) * LIFE_PER_LEVEL
+  );
+}
+
 /** Recalculates demo stats from passive nodes, level, bandit, items, and skills. */
 function recalculate(source: BuildView, baseStats: StatMap, tree?: TreeGraphView): BuildView {
   const build = syncJewelSockets(source, tree);
@@ -143,14 +152,9 @@ function recalculate(source: BuildView, baseStats: StatMap, tree?: TreeGraphView
   const mods = extraModBonuses(build, tree);
   const bandit = banditBonuses(build.bandit);
   const dps = (baseStats["TotalDPS"] ?? 0) * mainSkillMultiplier(build);
-  const life =
-    (baseStats["Life"] ?? 0) +
-    (build.allocated_nodes.length - DEMO_ALLOCATED_COUNT) * LIFE_PER_NODE +
-    (build.level - DEMO_LEVEL) * LIFE_PER_LEVEL +
-    mods.life +
-    bandit.life;
+  const life = (baseStats["Life"] ?? 0) + demoLife(build) + mods.life + bandit.life;
   const fullDpsSkills = mockFullDpsSkills(build, dps);
-  return {
+  return withSidebar({
     ...build,
     allocation_counts: counts,
     full_dps_skills: fullDpsSkills,
@@ -176,7 +180,7 @@ function recalculate(source: BuildView, baseStats: StatMap, tree?: TreeGraphView
       jewel_radii: jewelRadiusHighlights(build, tree),
       timeless_nodes: mockTimelessAnnotations(build, tree),
     },
-  };
+  });
 }
 
 function requireMasteryNode(tree: TreeGraphView, nodeId: number): TreeNodeView {
@@ -215,6 +219,11 @@ function setMasteryEffect(
   };
 }
 
+const DELTA_FORMAT = new Intl.NumberFormat("en-US", {
+  maximumFractionDigits: 1,
+  signDisplay: "exceptZero",
+});
+
 function statDelta(
   stat: string,
   prev: number | null | undefined,
@@ -229,7 +238,15 @@ function statDelta(
   if (Math.abs(delta) <= 1e-6) {
     return undefined;
   }
-  return { after: nextVal, before: prevVal, delta, stat };
+  const text = DELTA_FORMAT.format(delta);
+  return {
+    after: nextVal,
+    before: prevVal,
+    delta,
+    improved: delta > 0,
+    line: `${text} ${demoLabel(stat)}`,
+    stat,
+  };
 }
 
 function deltasBetween(build: BuildView, after: BuildView): readonly StatDelta[] {

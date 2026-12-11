@@ -76,10 +76,10 @@ pub(super) fn apply_pulse_damage(
 fn crit_rolls(
     db: &dyn ModStore,
     cfg: &EvalConfig,
-    unexciting: bool,
+    (effective, unexciting): (bool, bool),
     pre_effective: f64,
 ) -> (f64, f64, f64) {
-    let mut rolls = u32::from(db.flag(&["CritChanceLucky"], cfg));
+    let mut rolls = u32::from(effective && db.flag(&["CritChanceLucky"], cfg));
     if db.flag(&["ExtremeLuck"], cfg) {
         rolls *= 2;
     }
@@ -94,7 +94,7 @@ fn crit_rolls(
         } * 100.0;
     }
     let pre_bifurcate = chance;
-    if db.flag(&["BifurcateCrit"], cfg) {
+    if effective && db.flag(&["BifurcateCrit"], cfg) {
         chance = (1.0 - (1.0 - chance / 100.0).powi(2)) * 100.0;
     }
     let mut use_chance: f64 = 1.0;
@@ -103,7 +103,7 @@ fn crit_rolls(
         ("Every5UseCrit", 5.0),
         ("Every6UseCrit", 6.0),
     ] {
-        if db.flag(&[flag], cfg) {
+        if effective && db.flag(&[flag], cfg) {
             chance = ((uses - 1.0) * chance + 100.0) / uses;
             // Guaranteed critical strikes do not roll, so they cannot bifurcate.
             use_chance *= (uses - 1.0) / uses;
@@ -190,8 +190,8 @@ fn bifurcate_share(pre_bifurcate: f64, use_chance: f64, effective_chance: f64) -
 
 /// Extra damage of a critical strike as a fraction (`CalcOffence.lua:3246-3256`): the `BASE` sum of
 /// `CritMultiplier` or its override, then the enemy `SelfCritMultiplier` (`BASE` added, `INC`
-/// applied) rounded to two places.
-fn extra_damage(db: &dyn ModStore, enemy_db: &dyn ModStore, cfg: &EvalConfig) -> f64 {
+/// applied) rounded to two places. Without `enemy_db`, the enemy has no effect.
+fn extra_damage(db: &dyn ModStore, enemy_db: Option<&dyn ModStore>, cfg: &EvalConfig) -> f64 {
     let extra = db
         .override_val(&["CritMultiplier"], cfg)
         .and_then(|v| v.as_number())
@@ -199,10 +199,29 @@ fn extra_damage(db: &dyn ModStore, enemy_db: &dyn ModStore, cfg: &EvalConfig) ->
             || db.sum(ModType::Base, &["CritMultiplier"], cfg) / 100.0,
             |multi_override| (multi_override - 100.0) / 100.0,
         );
+    let Some(enemy_db) = enemy_db else {
+        return extra;
+    };
     let enemy_cfg = EvalConfig::default();
     let enemy_base = enemy_db.sum(ModType::Base, &["SelfCritMultiplier"], &enemy_cfg) / 100.0;
     let enemy_inc = 1.0 + enemy_db.sum(ModType::Inc, &["SelfCritMultiplier"], &enemy_cfg) / 100.0;
     round((extra + enemy_base) * enemy_inc * 100.0) / 100.0
+}
+
+/// Damage multiplier of a critical strike, and the part of it from a second roll.
+fn damage_multiplier(
+    db: &dyn ModStore,
+    enemy_db: Option<&dyn ModStore>,
+    cfg: &EvalConfig,
+    bifurcate_share: Option<f64>,
+) -> (f64, Option<f64>) {
+    if db.flag(&["NoCritMultiplier"], cfg) {
+        return (1.0, None);
+    }
+    // A second roll adds the extra damage again (`CritBifurcates`, `CalcOffence.lua:3263`).
+    let bifurcates = bifurcate_share.map(|share| 1.0 + share);
+    let extra = extra_damage(db, enemy_db, cfg) * bifurcates.unwrap_or(1.0);
+    (1.0 + extra.max(0.0), bifurcates)
 }
 
 pub(super) fn crit(
@@ -219,6 +238,8 @@ pub(super) fn crit(
     if final_repeat == Some(0.0) {
         return None;
     }
+    let effective_dps = env.mode.effective();
+    let enemy_db: Option<&dyn ModStore> = effective_dps.then_some(&env.enemy_db);
     let chance_override = db
         .override_val(&["CritChance"], cfg)
         .and_then(|v| v.as_number());
@@ -230,7 +251,7 @@ pub(super) fn crit(
         let (base, added, inc, more) = if let Some(fixed) = chance_override {
             (fixed, 0.0, 0.0, 1.0)
         } else {
-            let (self_base, self_inc, self_more) = self_crit_mods(&env.enemy_db);
+            let (self_base, self_inc, self_more) = enemy_db.map_or((0.0, 0.0, 1.0), self_crit_mods);
             (
                 base_chance(db, skill, env, cfg),
                 db.sum(ModType::Base, &["CritChance"], cfg) + self_base,
@@ -249,7 +270,10 @@ pub(super) fn crit(
         let (pre_bifurcate, effective, use_chance) = crit_rolls(
             db,
             cfg,
-            env.db.flag(&["Unexciting"], &EvalConfig::default()),
+            (
+                effective_dps,
+                env.db.flag(&["Unexciting"], &EvalConfig::default()),
+            ),
             chance,
         );
         (pre_bifurcate, effective, use_chance, chance)
@@ -257,23 +281,14 @@ pub(super) fn crit(
     // Upstream `CalcOffence.lua:3126-3129` skips `AccuracyHitChance` when `critOverride == 100`.
     let effective_chance = if always_crit {
         100.0
-    } else {
+    } else if effective_dps {
         effective * accuracy_chance / 100.0
-    };
-    let (crit_mult, bifurcates) = if db.flag(&["NoCritMultiplier"], cfg) {
-        (1.0, None)
     } else {
-        let mut extra = extra_damage(db, &env.enemy_db, cfg);
-        // A second roll adds the extra damage again (`CritBifurcates`, `CalcOffence.lua:3263`).
-        let bifurcates = if db.flag(&["BifurcateCrit"], cfg) && !always_crit {
-            let share = bifurcate_share(pre_bifurcate, use_chance, effective_chance);
-            extra += share * extra;
-            Some(1.0 + share)
-        } else {
-            None
-        };
-        (1.0 + extra.max(0.0), bifurcates)
+        effective
     };
+    let bifurcates = effective_dps && db.flag(&["BifurcateCrit"], cfg) && !always_crit;
+    let share = bifurcates.then(|| bifurcate_share(pre_bifurcate, use_chance, effective_chance));
+    let (crit_mult, bifurcates) = damage_multiplier(db, enemy_db, cfg, share);
     Some(Crit {
         pre_effective: chance,
         pre_bifurcate,
@@ -294,7 +309,7 @@ mod tests {
         for flag in flags {
             db.add_mod(Mod::flag(flag));
         }
-        crit_rolls(&db, &EvalConfig::default(), unexciting, chance)
+        crit_rolls(&db, &EvalConfig::default(), (true, unexciting), chance)
     }
 
     fn close(actual: f64, expected: f64) {
@@ -377,13 +392,13 @@ mod tests {
         // Increased and more modifiers do not scale the player's multiplier.
         db.add_mod(Mod::number("CritMultiplier", ModType::Inc, 100.0));
         let cfg = EvalConfig::default();
-        close(extra_damage(&db, &ModDB::new(), &cfg), 1.5);
+        close(extra_damage(&db, Some(&ModDB::new()), &cfg), 1.5);
 
         let mut enemy = ModDB::new();
         enemy.add_mod(Mod::number("SelfCritMultiplier", ModType::Base, 10.0));
         enemy.add_mod(Mod::number("SelfCritMultiplier", ModType::Inc, 33.0));
         // (1.5 + 0.1) * 1.33 = 2.128, rounded to two places before the bifurcate share.
-        close(extra_damage(&db, &enemy, &cfg), 2.13);
+        close(extra_damage(&db, Some(&enemy), &cfg), 2.13);
     }
 
     #[test]
@@ -392,7 +407,7 @@ mod tests {
         db.add_mod(Mod::number("CritMultiplier", ModType::Base, 50.0));
         db.add_mod(Mod::number("CritMultiplier", ModType::Override, 300.0));
         close(
-            extra_damage(&db, &ModDB::new(), &EvalConfig::default()),
+            extra_damage(&db, Some(&ModDB::new()), &EvalConfig::default()),
             2.0,
         );
     }

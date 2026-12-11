@@ -96,21 +96,17 @@ pub(super) fn calculate(env: &mut Env<'_>, out: &mut Poe1CalcOutput) {
     calculate_with(env, out, None);
 }
 
-pub(super) fn calculate_with(
-    env: &mut Env<'_>,
-    out: &mut Poe1CalcOutput,
-    mut breakdown: Option<&mut StatBreakdown>,
-) {
-    let mut capture = |stage: DefenceStage<'_>, env: &Env<'_>| {
-        if let Some(b) = breakdown.as_deref_mut() {
-            breakdown::capture_defence(b, stage, env);
+/// Adds the conditions, multipliers, and modifiers of the skills and shrines of the build.
+fn prepare_skills(env: &mut Env<'_>) {
+    if env.mode.combat() {
+        for condition in super::offence::main_skill_conditions(env) {
+            env.db.state.set_condition(condition, true);
         }
-    };
-    for condition in super::offence::main_skill_conditions(env) {
-        env.db.state.set_condition(condition, true);
     }
-    for m in super::offence::exert_mods(env) {
-        env.db.add_mod(m);
+    if env.mode.buffs() {
+        for m in super::offence::exert_mods(env) {
+            env.db.add_mod(m);
+        }
     }
     let warcry_power = derived_keys::warcry_power(env);
     env.db.state.set_stat("WarcryPower", warcry_power);
@@ -122,7 +118,22 @@ pub(super) fn calculate_with(
         env.db.state.set_multiplier("BrandsAttachedToEnemy", brands);
         env.enemy_db.state.set_multiplier("BrandsAttached", brands);
     }
-    super::shrines::apply(env);
+    if env.mode.combat() {
+        super::shrines::apply(env);
+    }
+}
+
+pub(super) fn calculate_with(
+    env: &mut Env<'_>,
+    out: &mut Poe1CalcOutput,
+    mut breakdown: Option<&mut StatBreakdown>,
+) {
+    let mut capture = |stage: DefenceStage<'_>, env: &Env<'_>| {
+        if let Some(b) = breakdown.as_deref_mut() {
+            breakdown::capture_defence(b, stage, env);
+        }
+    };
+    prepare_skills(env);
     charges::calculate(env, out, false);
     if let Some((limit, summoned)) = super::offence::totems_summoned(env) {
         out.set("ActiveTotemLimit", limit);
@@ -152,7 +163,9 @@ pub(super) fn calculate_with(
         &env.flask_recoveries,
         out.stat("ManaUnreserved"),
     );
-    recoup_degen::fortify_and_rage(env, out);
+    if env.mode.combat() {
+        recoup_degen::fortify_and_rage(env, out);
+    }
     super::buffs::apply_enemy_effects(env, out);
     secondary::blocking(env, out, &mut capture);
     primary::calculate(env, out, &mut capture);
@@ -184,7 +197,9 @@ pub(super) fn calculate_with(
 
 /// Calculates the attributes of a minion (`CalcPerform.lua:2036`).
 pub(super) fn minion_attributes(env: &mut Env<'_>, out: &mut Poe1CalcOutput) {
-    super::shrines::apply(env);
+    if env.mode.combat() {
+        super::shrines::apply(env);
+    }
     attributes::calculate(env, out, &mut |_, _| {});
 }
 
@@ -200,7 +215,9 @@ pub(super) fn calculate_minion(env: &mut Env<'_>, with_hit_pool: bool, out: &mut
     resistances::resistances(env, out, &mut capture);
     life_and_mana(env, out);
     charges::calculate(env, out, true);
-    recoup_degen::fortify_and_rage(env, out);
+    if env.mode.combat() {
+        recoup_degen::fortify_and_rage(env, out);
+    }
     super::buffs::apply_minion_effects(env, out);
     // The skills of a minion do not reserve.
     reservation::output_reservation(env, [reservation::Reserved::default(); 2], out);

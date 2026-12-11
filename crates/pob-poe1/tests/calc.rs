@@ -45,6 +45,7 @@ mod calc {
         mod tree_annotations;
     }
     mod offence {
+        mod calcs_tab;
         mod config;
         mod costs {
             mod leech;
@@ -53,7 +54,6 @@ mod calc {
         }
         mod cull;
         mod damage;
-        mod disabled_weapons;
         mod mines;
         mod minions;
         mod mirage;
@@ -62,8 +62,11 @@ mod calc {
         mod skill_stats;
         mod totems;
         mod warcries;
-        mod weapon_rules;
-        mod weapons;
+        mod weapons {
+            mod disabled;
+            mod item_lines;
+            mod wielded;
+        }
     }
     mod skills {
         mod cooldown;

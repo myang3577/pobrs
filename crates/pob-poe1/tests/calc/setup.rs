@@ -305,3 +305,24 @@ fn bonuses_from_equipment_scale() -> TestResult {
     assert_eq!(more("Weapon 2", ("Test Quiver", "Quiver"), quiver)?, 20.0);
     Ok(())
 }
+
+#[test]
+fn the_highest_attribute_requirement_names_its_item() -> TestResult {
+    let gear = [Gear {
+        slot: "Weapon 1",
+        text: item("Rusted Sword", &["+500 Strength Requirement"]),
+    }];
+    let spec = Spec {
+        gear: &gear,
+        ..Spec::default()
+    };
+    let out = run(&spec, &[START_NODE])?;
+    assert_eq!(out.stat("ReqStr"), 500.0);
+    let text = |name: &str| out.text.get(name).map(String::as_str);
+    assert_eq!(text("ReqStrItem.source"), Some("Item"));
+    assert_eq!(
+        text("ReqStrItem.sourceItem.name"),
+        Some("Test Item, Rusted Sword")
+    );
+    Ok(())
+}

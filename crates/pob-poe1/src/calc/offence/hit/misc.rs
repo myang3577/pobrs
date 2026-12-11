@@ -76,12 +76,15 @@ fn non_attack_misc(env: &Env<'_>, db: &dyn ModStore, cfg: &EvalConfig, out: &mut
         "KnockbackChance",
         (kb_hit * (1.0 - cc) + kb_crit * cc + self_kb).min(100.0),
     );
-
     if out.stat("KnockbackChance") > 0.0 {
         let distance = KNOCKBACK_DISTANCE * modifier(db, cfg, &["EnemyKnockbackDistance"]);
         out.set("KnockbackDistance", round(distance));
     }
+}
 
+/// Stun threshold and stun duration of the enemy.
+fn enemy_stun(env: &Env<'_>, db: &dyn ModStore, cfg: &EvalConfig, out: &mut Poe1CalcOutput) {
+    let cc = out.stat("CritChance") / 100.0;
     let stun_red = -db.sum(ModType::Inc, &["EnemyStunThreshold"], cfg);
     let thresh_mod = if stun_red > 75.0 {
         1.0 - (75.0 + (stun_red - 75.0) * 25.0 / (stun_red - 50.0)) / 100.0
@@ -158,6 +161,7 @@ pub(in crate::calc::offence) fn calculate(
             chilling_area(env, db, cfg, out);
         }
     }
+    enemy_stun(env, db, cfg, out);
     for resource in ["Life", "Mana", "EnergyShield"] {
         let regen = env
             .enemy_db
@@ -387,6 +391,13 @@ fn ignite_chance_pair(
     (on_hit, on_crit)
 }
 
+/// The query context of hits that are, or are not, critical strikes.
+fn with_crit(cfg: &EvalConfig, crit: bool) -> EvalConfig {
+    let mut cfg = cfg.clone();
+    cfg.conditions.insert("CriticalStrike".to_owned(), crit);
+    cfg
+}
+
 pub(in crate::calc::offence) fn read_chances(
     env: &Env<'_>,
     skill: &MainSkill<'_>,
@@ -395,15 +406,7 @@ pub(in crate::calc::offence) fn read_chances(
     out: &mut Poe1CalcOutput,
 ) -> Chances {
     let can_hit = cfg.flags.contains(ModFlags::HIT);
-    let mut hit_cfg = cfg.clone();
-    hit_cfg
-        .conditions
-        .insert("CriticalStrike".to_owned(), false);
-    let mut crit_cfg = cfg.clone();
-    crit_cfg
-        .conditions
-        .insert("CriticalStrike".to_owned(), true);
-
+    let [hit_cfg, crit_cfg] = [false, true].map(|crit| with_crit(cfg, crit));
     let enemy_sum = |stat: &str| {
         env.enemy_db
             .sum(ModType::Base, &[stat], &EvalConfig::default())
@@ -455,8 +458,14 @@ pub(in crate::calc::offence) fn read_chances(
         poison_crit = poison_hit;
         ignite_crit = ignite_hit;
     }
-    let (impale_hit, impale_crit) =
-        chance_pair(db, "ImpaleChance", &hit_cfg, &crit_cfg, can_hit, 0.0);
+    let (impale_hit, impale_crit) = chance_pair(
+        db,
+        "ImpaleChance",
+        &hit_cfg,
+        &crit_cfg,
+        can_hit && env.mode.effective(),
+        0.0,
+    );
 
     out.set("BleedChanceOnHit", bleed_hit);
     out.set("BleedChanceOnCrit", bleed_crit);

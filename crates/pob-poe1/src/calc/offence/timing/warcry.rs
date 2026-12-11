@@ -417,7 +417,7 @@ pub(in super::super) fn exert<'a>(
     reset_effects(out);
     out.set("ExertedAttackUptimeRatio", 0.0);
     let mut mods = Vec::new();
-    if exertable(skill) {
+    if env.mode.buffs() && exertable(skill) {
         let exerted = Exerted {
             env,
             skill,

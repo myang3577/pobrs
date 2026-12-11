@@ -229,7 +229,9 @@ pub(in crate::calc::offence) fn calc_poison(
     out.set("PoisonDotMulti", dot_multi);
     let effect_mod = modifier(db, &crit_dot_cfg, &["AilmentEffect"]);
     let eff_mult = dot_effective_mult(env, &crit_dot_cfg, "Chaos");
-    out.set("PoisonEffMult", eff_mult);
+    if env.mode.effective() {
+        out.set("PoisonEffMult", eff_mult);
+    }
     if let Some(b) = breakdown {
         b.add_ailment_dps_components((base_dps, effect_mod, rate_mod, eff_mult, 1.0), DOT_DPS_CAP);
     }

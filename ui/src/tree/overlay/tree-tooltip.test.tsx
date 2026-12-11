@@ -19,6 +19,15 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+const LIFE_CHANGE = {
+  after: 110,
+  before: 100,
+  delta: 10,
+  improved: true,
+  line: "+10 Life",
+  stat: "Life",
+};
+
 const HOVER = {
   node: {
     ascendancy: false,
@@ -167,38 +176,6 @@ describe(TreeOverlay, () => {
   });
 });
 
-describe(TreeTooltip, () => {
-  it("formats MovementSpeedMod as a percentage", () => {
-    render(
-      createElement(TreeTooltip, {
-        containerSize: { height: 600, width: 800 },
-        hover: {
-          node: {
-            ascendancy: false,
-            ascendancy_name: null,
-            id: 1,
-            kind: "normal",
-            mastery_effects: [],
-            name: "Fleetfoot",
-            stats: [],
-            x: 0,
-            y: 0,
-          },
-          point: { x: 10, y: 10 },
-        },
-        pathLength: 0,
-        preview: {
-          allocated: true,
-          deltas: [{ after: 1.04, before: 1, delta: 0.04, stat: "MovementSpeedMod" }],
-          node_id: 1,
-          removed_nodes: [],
-        },
-      }),
-    );
-    expect(screen.getByRole("tooltip").textContent).toContain("+4% Movement Speed");
-  });
-});
-
 const MASTERY_HOVER = {
   node: {
     ascendancy: false,
@@ -281,7 +258,7 @@ describe(useNodeDiff, () => {
     vi.useFakeTimers();
     const load = vi.fn<() => Promise<NodeDiffPreview>>().mockResolvedValue({
       allocated: true,
-      deltas: [{ after: 110, before: 100, delta: 10, stat: "Life" }],
+      deltas: [LIFE_CHANGE],
       node_id: 2,
       removed_nodes: [],
     });

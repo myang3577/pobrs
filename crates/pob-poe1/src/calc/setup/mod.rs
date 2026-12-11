@@ -20,13 +20,14 @@ use std::cell::OnceCell;
 use std::collections::{BTreeMap, HashSet};
 use std::rc::Rc;
 
-use pob_core::Game;
 use pob_core::build_xml::{BuildDocument, NodeOverride, TreeSpec};
 use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModType, StoreState};
+use pob_core::{CalcMode, Game};
 use pob_data_gen::constants::{Poe1Constants, register_high_precision_mods};
 use pob_data_gen::game_data::{ConfigMods, GameDataBundle};
 use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeClass, TreeNode};
 
+use super::Poe1GameData;
 use super::buffs::enemy::ailments::SkillAilments;
 use super::buffs::flasks;
 use super::buffs::gems::guardian::GuardianEffects;
@@ -70,6 +71,8 @@ pub(super) struct Env<'a> {
     /// Strength, dexterity, and intelligence of the class.
     pub(super) class_attributes: [f64; 3],
     pub(super) gear: Vec<SlotItem>,
+    /// Effects that the calculation includes.
+    pub(super) mode: CalcMode,
     pub(super) doc: &'a BuildDocument,
     pub(super) data: &'a GameDataBundle,
     /// Item parser input. The base table is costly to build, so one calculation shares it.
@@ -309,23 +312,18 @@ fn set_enemy_condition(db: &mut ModDB<'_>, enemy_db: &mut ModDB<'_>, condition: 
 
 fn apply_config(db: &mut ModDB<'_>, enemy_db: &mut ModDB<'_>, config: &Config) {
     // Boss configurations count as unique enemies (`ConfigOptions.lua:2151,2185,2218`).
+    let effective = enemy_db.get_condition("Effective", &EvalConfig::default());
     let boss = config.text("enemyIsBoss").unwrap_or("Pinnacle");
-    if matches!(boss, "Boss" | "Pinnacle" | "Uber") {
+    if effective && matches!(boss, "Boss" | "Pinnacle" | "Uber") {
         set_enemy_condition(db, enemy_db, "RareOrUnique");
     }
-    if matches!(boss, "Pinnacle" | "Uber") {
+    if effective && matches!(boss, "Pinnacle" | "Uber") {
         set_enemy_condition(db, enemy_db, "PinnacleBoss");
     }
     // A rare or unique target satisfies `while a Rare or Unique Enemy is Nearby` as well.
     if enemy_db.get_condition("RareOrUnique", &EvalConfig::default()) {
         set_enemy_condition(db, enemy_db, "NearbyRareOrUniqueEnemy");
     }
-    // Calculations run in combat mode (`CalcSetup.lua:133`).
-    db.state.set_condition("Combat", true);
-    enemy_db.state.set_condition("Combat", true);
-    // The default buff mode is effective DPS (`CalcSetup.lua:131`).
-    db.state.set_condition("Effective", true);
-    enemy_db.state.set_condition("Effective", true);
 }
 
 /// Pinnacle bosses give a high warcry power.
@@ -364,6 +362,10 @@ fn build_cached_player_db(
     enemy_db: &mut ModDB<'_>,
 ) -> ModDB<'static> {
     let mut cached = ModDB::new();
+    cached
+        .state
+        .conditions
+        .clone_from(&enemy_db.state.conditions);
     register_high_precision_mods(&constants.high_precision_mods, &mut cached.state);
     constants::seed(
         &mut cached,
@@ -441,12 +443,42 @@ fn add_equipment(
     items
 }
 
+/// Player modifiers that start with those of `cached`, and take their state.
+fn player_db<'a>(cached: &mut ModDB<'a>) -> ModDB<'a> {
+    let mut db = ModDB::new();
+    db.state = std::mem::take(&mut cached.state);
+    db.add_db(cached);
+    db
+}
+
+/// Adds the masteries, and the multipliers and conditions of the allocated passives.
+fn add_tree_effects(db: &mut ModDB<'_>, tree: &PassiveTreeData, spec: &TreeSpec) {
+    add_masteries(db, tree, spec);
+    add_tree_multipliers(db, tree, spec);
+    add_class_start_conditions(db, tree, spec);
+}
+
+/// Records what the tags of modifiers read about the items and the gems.
+fn record_items(
+    db: &mut ModDB<'_>,
+    doc: &BuildDocument,
+    data: &GameDataBundle,
+    item_entries: &[(SlotItem, ParsedItem, Vec<Mod>)],
+) {
+    setup_items::record_item_metadata(db, item_entries);
+    setup_items::record_gem_game_ids(db, data);
+    setup_items::record_socketed_gems(db, doc, data, item_entries);
+}
+
 /// Builds the player environment from the active tree spec, item set, and config set.
 pub(super) fn build_env<'a>(
     doc: &'a BuildDocument,
-    tree: &PassiveTreeData,
-    data: &'a GameDataBundle,
-    constants: &'a Poe1Constants,
+    &Poe1GameData {
+        tree,
+        data,
+        constants,
+    }: &Poe1GameData<'a>,
+    mode: CalcMode,
 ) -> Result<Env<'a>, CalcError> {
     if doc.game != Game::Poe1 {
         return Err(CalcError::WrongGame);
@@ -457,6 +489,7 @@ pub(super) fn build_env<'a>(
     let resolved = config_effects::resolve(doc, data);
     let mut config = Config::new(resolved.set.as_ref());
     let mut enemy_db = ModDB::new();
+    mode.set_conditions(&mut enemy_db.state);
     condition_effects::add_enemy_effects(&mut enemy_db);
     let mut cached_db = build_cached_player_db(
         doc,
@@ -466,9 +499,7 @@ pub(super) fn build_env<'a>(
         constants,
         &mut enemy_db,
     );
-    let mut db = ModDB::new();
-    db.state = std::mem::take(&mut cached_db.state);
-    db.add_db(&cached_db);
+    let mut db = player_db(&mut cached_db);
     let options = gear::item_bases(data);
     let ignore_jewel_limits = config.flag("ignoreJewelLimits");
     let mut item_entries = usable_items(doc, spec, tree, data, &options, ignore_jewel_limits);
@@ -491,16 +522,12 @@ pub(super) fn build_env<'a>(
         &geometry,
     )?;
     add_nodes(&mut db, tree, spec, radius, &conquests, data);
-    add_masteries(&mut db, tree, spec);
-    add_tree_multipliers(&mut db, tree, spec);
-    add_class_start_conditions(&mut db, tree, spec);
+    add_tree_effects(&mut db, tree, spec);
     scale_bonuses(&db, &mut item_entries);
     setup_items::apply_split_personality(&db, tree, spec, class, &mut item_entries);
     setup_items::mirror_kalandras_touch(&mut item_entries);
     cluster::apply(&mut db, &node_index, tree, spec, &item_entries, &granted);
-    setup_items::record_item_metadata(&mut db, &item_entries);
-    setup_items::record_gem_game_ids(&mut db, data);
-    setup_items::record_socketed_gems(&mut db, doc, data, &item_entries);
+    record_items(&mut db, doc, data, &item_entries);
     let allocated = keystones::allocated(tree, data, spec, &conquests);
     setup_items::give_shield_to_minions(&allocated, &mut item_entries);
     let items = add_equipment(&mut db, item_entries);
@@ -510,7 +537,7 @@ pub(super) fn build_env<'a>(
     let enemy_level = enemy::level(&config, level, constants);
     add_infinite_warcry_power(&mut db);
     condition_effects::add_alchemists_genius(&mut db);
-    let flask_recoveries = flasks::apply(&mut db, doc, data, &options);
+    let flask_recoveries = flasks::apply(&mut db, doc, data, &options, mode);
     let keystones = keystones::merge(&mut db, tree, data, keystones);
     let enemy = set_up_enemy(
         (&mut db, &mut enemy_db),
@@ -528,6 +555,7 @@ pub(super) fn build_env<'a>(
         class_id: class.id,
         class_attributes: [class.base_str, class.base_dex, class.base_int].map(f64::from),
         gear: items,
+        mode,
         doc,
         data,
         parse_options: Rc::new(options),

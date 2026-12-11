@@ -11,7 +11,7 @@ use crate::calc::{OtherWeaponSet, Poe2GameData};
 
 /// Whether `skill` is triggered by Blasphemy, which upstream skips when checking
 /// `EternalLifeWarning` (`Calcs.lua:543`).
-fn is_blasphemy_triggered(skill: &MainSkill<'_>, data: &GameDataBundle) -> bool {
+pub(super) fn is_blasphemy_triggered(skill: &MainSkill<'_>, data: &GameDataBundle) -> bool {
     let mut types = skill.skill.skill_types.iter().cloned().collect();
     skill::link_supports(skill.group_gems, data, skill.skill, &mut types)
         .iter()

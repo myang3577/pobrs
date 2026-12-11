@@ -32,6 +32,9 @@ fn dot_effective_mult_with_taken_cfg(
     taken_cfg: &EvalConfig,
     kind: &str,
 ) -> f64 {
+    if !env.mode.effective() {
+        return 1.0;
+    }
     let taken = mitigation::dot_damage_taken(env, taken_cfg, kind);
     if kind == "Physical" {
         let cap = env.constants.misc.enemy_physical_damage_reduction_cap;

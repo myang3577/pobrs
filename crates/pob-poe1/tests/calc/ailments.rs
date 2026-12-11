@@ -1,5 +1,6 @@
 //! Ignite, shock, chill, impale, and the ailment sources and avoidance.
 
+use pob_core::CalcMode;
 use pob_data_gen::game_data::GameDataBundle;
 use pob_poe1::calc::{Poe1CalcOutput, Poe1GameData, calculate_build, stat_breakdown};
 use serde_json::json;
@@ -65,7 +66,7 @@ fn ailments_and_impale_compute_ignite_bleed_poison_impale_and_combined_dps() -> 
         "ImpaleDPS",
         "LifeRecharge",
     ] {
-        let b = stat_breakdown(&doc, &input, key)?.ok_or(key)?;
+        let b = stat_breakdown(&doc, &input, CalcMode::Effective, key)?.ok_or(key)?;
         assert_eq!(out.stats.get(key), Some(&b.final_value), "{key}");
         assert!(!b.components.is_empty(), "{key}");
     }
@@ -96,7 +97,8 @@ fn ailments_and_impale_compute_ignite_bleed_poison_impale_and_combined_dps() -> 
         + out.stat("BleedDPS")
         + out.stat("TotalPoisonDPS");
     assert!((out.stat("CombinedDPS") - expected_combined).abs() < 1e-6);
-    let combined = stat_breakdown(&doc, &input, "CombinedDPS")?.ok_or("CombinedDPS")?;
+    let combined =
+        stat_breakdown(&doc, &input, CalcMode::Effective, "CombinedDPS")?.ok_or("CombinedDPS")?;
     let component_sum: f64 = combined
         .components
         .iter()

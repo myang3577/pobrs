@@ -240,7 +240,9 @@ pub(in crate::calc::offence) fn calc_ignite(
     let effect_mod = modifier(db, &crit_dot_cfg, &["AilmentEffect"]);
     let eff_kind = if ignite_to_chaos { "Chaos" } else { "Fire" };
     let eff_mult = dot_effective_mult(env, &crit_dot_cfg, eff_kind);
-    out.set("IgniteEffMult", eff_mult);
+    if env.mode.effective() {
+        out.set("IgniteEffMult", eff_mult);
+    }
     let per_stack = base_dps * effect_mod * rate_mod;
     let applied_stacks = stacks.min(max_stacks);
     if let Some(b) = breakdown {

@@ -222,6 +222,7 @@ mod tests {
                 "game": Game::Poe1, "upstream_commit": "test", "bases": [], "gems": [], "skills": []
             })))?,
             constants: pob_fixtures::constants(Game::Poe1)?,
+            display: pob_fixtures::display(Game::Poe1)?,
         })
     }
 

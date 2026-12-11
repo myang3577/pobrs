@@ -1,11 +1,13 @@
 //! Recovery, recoup, threshold, charge, and cost outputs.
 
+use crate::breakdown::{TestResult, data_with_skill, set_skill};
 use crate::common::builders::sorceress_class;
 use crate::common::{eval_simple, fire_spell, gem_slot, global_mod_skill};
+use pob_core::CalcRequest;
 use pob_core::build_xml::BuildDocument;
 use pob_core::mod_db::{ModTag, ModValue};
 use pob_data_gen::{game_data::GameDataBundle, tree::PassiveTreeData};
-use pob_poe2::calc::{CalcOutput, calculate_build};
+use pob_poe2::calc::{CalcOutput, Poe2GameData, calculate_build, calculate_request};
 use pob_poe2::mod_parser::parse_mod;
 use serde_json::{Value, json};
 
@@ -431,6 +433,29 @@ fn skill_costs_and_cost_per_second() -> Result<(), String> {
         num(&out, "ManaUnreserved")?,
         "pool",
     );
+    Ok(())
+}
+
+#[test]
+fn a_skill_that_costs_more_than_the_pool_is_in_the_list() -> TestResult {
+    let tree = crate::tree()?;
+    let mut doc = crate::build(1, "1", "", "", "")?;
+    set_skill(&mut doc, "CostSpell", false)?;
+    for (cost, list) in [(20.0, None), (20_000.0, Some("CostSpell"))] {
+        let mut spell = fire_spell("CostSpell", 10.0, 20.0);
+        spell["levels"][0]["cost"] = json!({ "Mana": cost });
+        let game = Poe2GameData {
+            tree: &tree,
+            data: &data_with_skill(spell)?,
+            constants: &crate::constants()?,
+        };
+        let request = CalcRequest {
+            lists_unpayable_skills: true,
+            ..CalcRequest::default()
+        };
+        let out = calculate_request(&doc, &game, &request).output;
+        assert_eq!(out.text("ManaCostWarningList"), list);
+    }
     Ok(())
 }
 

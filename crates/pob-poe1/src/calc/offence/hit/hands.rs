@@ -99,11 +99,13 @@ fn off_hand_hit_pass<'a, 'e>(
     {
         off_db.state.set_condition("CritInPast8Sec", true);
     }
-    if let Some(accuracy) = main_db.state.stats.get(MAIN_HAND_ACCURACY) {
-        off_db.state.set_stat(MAIN_HAND_ACCURACY, *accuracy);
+    for name in MAIN_HAND_ACCURACY {
+        if let Some(accuracy) = main_db.state.stats.get(name) {
+            off_db.state.set_stat(name, *accuracy);
+        }
     }
     let mut off_cfg = off_skill.config();
-    off_cfg.distance = Some(off_skill.skill_distance(env));
+    off_cfg.distance = off_skill.skill_distance(env);
     let pass = (off_skill, HitPass::Second);
     hit_pass(env, pass, &mut off_db, &off_cfg, &mut off, capture);
     OffHand {

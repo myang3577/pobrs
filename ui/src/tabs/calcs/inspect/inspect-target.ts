@@ -29,11 +29,9 @@ const FIRST = 1;
 const ZERO = 0;
 
 /** Canonical string key for a skill target, independent of object property order. */
-function calcsTargetKey(target: CalcsSkillTarget | undefined): string {
-  if (target === undefined) {
-    return "main";
-  }
-  return `${target.group_index ?? ""}:${target.active_skill ?? ""}:${target.skill_part ?? ""}`;
+function calcsTargetKey(target: CalcsSkillTarget = {}): string {
+  const { active_skill: skill, group_index: group, mode, skill_part: part } = target;
+  return `${group ?? ""}:${skill ?? ""}:${part ?? ""}:${mode ?? ""}:${target.show_minion ?? false}`;
 }
 
 function sameStrings(left: readonly string[], right: readonly string[]): boolean {

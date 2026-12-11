@@ -198,6 +198,16 @@ fn mights(env: &mut Env<'_>, cfg: &EvalConfig) {
 
 pub(super) fn apply_named_buffs(env: &mut Env<'_>, out: &mut Poe1CalcOutput) {
     let cfg = EvalConfig::default();
+    // `DisableWeapons` (Manifested Dancing Dervishes) leaves the player unarmed
+    // (`CalcPerform.lua:3585-3591`).
+    if env.db.flag(&["DisableWeapons"], &cfg) {
+        env.db.state.set_condition("Unarmed", true);
+        // Upstream checks `env.player.Gloves`, which is never set (`CalcPerform.lua:3588`).
+        env.db.state.set_condition("Unencumbered", true);
+    }
+    if !env.mode.combat() {
+        return;
+    }
     elusive(env, &cfg, out);
     adrenaline(env, &cfg);
     mights(env, &cfg);
@@ -206,13 +216,6 @@ pub(super) fn apply_named_buffs(env: &mut Env<'_>, out: &mut Poe1CalcOutput) {
     self_ailments::apply(env);
     states::apply(env);
     charges::apply(env);
-    // `DisableWeapons` (Manifested Dancing Dervishes) leaves the player unarmed
-    // (`CalcPerform.lua:3585-3591`).
-    if env.db.flag(&["DisableWeapons"], &cfg) {
-        env.db.state.set_condition("Unarmed", true);
-        // Upstream checks `env.player.Gloves`, which is never set (`CalcPerform.lua:3588`).
-        env.db.state.set_condition("Unencumbered", true);
-    }
     if env.db.flag(&["Onslaught"], &cfg) || has_condition(env, "Onslaught") {
         env.db.state.set_condition("Onslaught", true);
         let flask_inc = env

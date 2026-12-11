@@ -2,7 +2,13 @@
 /* oxlint-disable eslint/no-magic-numbers, unicorn/no-null */
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import type { BreakdownComponent, BreakdownEntry, BuildView, Game, StatBreakdown } from "../types";
+import type {
+  BreakdownComponent,
+  BreakdownEntry,
+  BuildView,
+  Game,
+  StatBreakdown,
+} from "../../types";
 
 // Keep these lists aligned with `SUPPORTED_BREAKDOWN_STATS` in
 // `crates/pob-poe1/src/calc/breakdown/mod.rs` and `crates/pob-poe2/src/calc/breakdown/mod.rs`.
@@ -273,4 +279,4 @@ function demoStatBreakdown(
   return mockStatBreakdown(build, stat);
 }
 
-export { demoStatBreakdown, supportedBreakdownStatsForGame };
+export { mockStatBreakdown, demoStatBreakdown, supportedBreakdownStatsForGame };

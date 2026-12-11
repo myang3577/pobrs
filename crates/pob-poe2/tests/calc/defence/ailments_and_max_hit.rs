@@ -117,7 +117,7 @@ fn number_of_hits_to_die_accelerates_and_caps_at_max_damage() -> Result<(), Stri
         r#"<Input name="enemyIsBoss" string="None"/><Input name="enemyFireDamage" number="0"/><Input name="enemyColdDamage" number="0"/><Input name="enemyLightningDamage" number="0"/><Input name="enemyChaosDamage" number="0"/><Input name="enemyPhysicalDamage" number="1000"/><Input name="enemyCritChance" number="0"/><Input name="customMods" string="90% additional Physical Damage Reduction&#10;+100000000 to maximum Life"/>"#,
     )?;
     assert_eq!(inf_out.number("NumberOfDamagingHits"), None);
-    assert_eq!(inf_out.number("TotalEHP"), None);
+    assert_eq!(inf_out.number("TotalEHP"), Some(f64::INFINITY));
     Ok(())
 }
 

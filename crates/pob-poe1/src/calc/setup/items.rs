@@ -461,6 +461,7 @@ mod tests {
     fn slot_item(slot: &str, item_type: &str) -> SlotItem {
         SlotItem {
             slot: slot.to_owned(),
+            name: String::new(),
             item_type: item_type.to_owned(),
             defences: None,
             weapon: None,

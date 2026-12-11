@@ -131,7 +131,9 @@ pub(in crate::calc::offence) fn calc_bleed(
     let effect_mod = modifier(db, &crit_dot_cfg, &["AilmentEffect"]);
     let eff_mult = dot_effective_mult(env, &crit_dot_cfg, "Physical");
     out.set("BleedStacks", stacks);
-    out.set("BleedEffMult", eff_mult);
+    if env.mode.effective() {
+        out.set("BleedEffMult", eff_mult);
+    }
     let applied_stacks = stacks.min(max_stacks);
     if let Some(b) = breakdown {
         b.add_ailment_dps_components(
