@@ -249,6 +249,8 @@ pub fn skill_group_weapon_sets(
     doc: &BuildDocument,
     game: Poe2GameData<'_>,
 ) -> Vec<GroupWeaponSets> {
+    let known = skill::with_known_gems(doc, game.data);
+    let doc = known.as_ref().unwrap_or(doc);
     let granted = skill::with_item_groups(doc, game.data, |name| {
         super::passives_have_flag(doc, game, name)
     });

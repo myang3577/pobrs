@@ -25,7 +25,7 @@ pub(in crate::calc) use self::tree::with_tree_groups;
 use super::{gem_skill, granted_skill_level};
 use crate::calc::output::GroupSpiritReservation;
 use crate::calc::setup::weapon_sets::DEFAULT_ATTACK_SOURCE;
-use crate::calc::setup::{Env, gem_stat_requirement};
+use crate::calc::setup::{Env, active_item_set, gem_stat_requirement};
 
 /// A build with the socket groups of the skills that its items grant.
 pub(in crate::calc) struct ItemGroups {
@@ -37,17 +37,26 @@ pub(in crate::calc) struct ItemGroups {
     set_index: usize,
     /// Whether an item grants the skill of each group.
     granted: Vec<bool>,
+    /// Index of the main group. `None` after its removal.
+    main: Option<usize>,
 }
 
 impl ItemGroups {
     fn new(doc: &BuildDocument, set_index: usize) -> Self {
         let count = doc.skill_sets[set_index].groups.len();
+        let mut doc = doc.clone();
+        // Upstream selects the main group among the saved groups, before it adds the groups of
+        // items (`CalcSetup.lua:1083`).
+        let last = u32::try_from(count.max(1)).unwrap_or(u32::MAX);
+        doc.meta.main_socket_group = doc.meta.main_socket_group.min(last);
+        let main = main_group_index(&doc);
         Self {
-            doc: doc.clone(),
+            doc,
             original_indices: (0..count).map(Some).collect(),
             group_indices: (0..count).map(Some).collect(),
             set_index,
             granted: vec![false; count],
+            main,
         }
     }
 
@@ -107,21 +116,50 @@ impl ItemGroups {
                 legacy - usize::from(own < legacy)
             }
             (Some(index), None) | (None, Some(index)) => index,
-            (None, None) => {
-                self.groups_mut().push(SkillGroup {
-                    enabled: true,
-                    main_active_skill: 1,
-                    main_active_skill_calcs: 1,
-                    ..SkillGroup::default()
-                });
-                self.original_indices.push(None);
-                self.granted.push(false);
-                self.groups().len() - 1
-            }
+            (None, None) => self.push_group(),
         };
         self.granted[index] = true;
         skill.update(&mut self.groups_mut()[index]);
         index
+    }
+
+    /// Whether upstream calculates the build again after it adds the groups of items, because the
+    /// main group has another number or weapon set than in `original` (`CalcSetup.lua:2155-2167`).
+    fn restarts(&self, original: &BuildDocument) -> bool {
+        let main = |doc: &BuildDocument, groups: &[SkillGroup]| {
+            let last = u32::try_from(groups.len().max(1)).unwrap_or(u32::MAX);
+            let number = doc.meta.main_socket_group.min(last);
+            let group = usize::try_from(number)
+                .ok()
+                .and_then(|n| groups.get(n.checked_sub(1)?));
+            (number, weapon_set(doc, group))
+        };
+        let before = &original.skill_sets[self.set_index].groups;
+        main(original, before) != main(&self.doc, self.groups())
+    }
+
+    /// Adds an empty group at the end. Returns its index.
+    fn push_group(&mut self) -> usize {
+        self.groups_mut().push(SkillGroup {
+            enabled: true,
+            main_active_skill: 1,
+            main_active_skill_calcs: 1,
+            ..SkillGroup::default()
+        });
+        self.original_indices.push(None);
+        self.granted.push(false);
+        self.groups().len() - 1
+    }
+
+    /// Replaces the group of the original build at `original_index` with a new group of `skill`
+    /// at the end. The old group is removed as a stale group.
+    fn replace(&mut self, original_index: usize, skill: &ItemSkill<'_>) {
+        if let Some(index) = self.group_indices[original_index] {
+            self.granted[index] = false;
+        }
+        let index = self.push_group();
+        self.granted[index] = true;
+        skill.update(&mut self.groups_mut()[index]);
     }
 
     /// Index of the group that the build has for `skill`. An item can grant a skill twice.
@@ -195,8 +233,10 @@ impl ItemGroups {
         for mapped in &mut self.group_indices {
             *mapped = mapped.and_then(remap);
         }
-        // The number of the main group stays when that group is removed.
-        if let Some(main) = main_group_index(&self.doc).and_then(remap) {
+        // The number of the main group follows the group. It stays when the group is removed
+        // (`CalcSetup.lua:2134-2150`).
+        self.main = self.main.and_then(remap);
+        if let Some(main) = self.main {
             self.doc.meta.main_socket_group = u32::try_from(main + 1).unwrap_or(1);
         }
     }
@@ -279,6 +319,19 @@ fn add_gem(group: &mut SkillGroup, gem: &GemSpec) {
     }
 }
 
+/// The weapon set that `group` uses, 1 or 2 (`GetSocketGroupWeaponSet`, `SkillsTab.lua:1398`).
+fn weapon_set(doc: &BuildDocument, group: Option<&SkillGroup>) -> u8 {
+    match group.map_or(SkillWeaponSets::Both, |group| group.weapon_sets) {
+        SkillWeaponSets::Both
+            if active_item_set(doc).is_some_and(|set| set.use_second_weapon_set) =>
+        {
+            2
+        }
+        SkillWeaponSets::Both | SkillWeaponSets::Set1 => 1,
+        SkillWeaponSets::Set2 => 2,
+    }
+}
+
 fn main_group_index(doc: &BuildDocument) -> Option<usize> {
     usize::try_from(doc.meta.main_socket_group)
         .ok()
@@ -317,14 +370,26 @@ pub(in crate::calc) fn with_item_groups(
     }
     let mut slot_supports = SlotSupports::of_groups(groups, data);
     let mut result = ItemGroups::new(doc, set_index);
+    let mut replaced = Vec::new();
     for skill in &skills {
         let index = result.grant(skill);
-        if !skill.is_default_attack() {
-            let original = result.original_indices[index].map(|original| &groups[original]);
-            slot_supports.add_to(skill, &mut result.groups_mut()[index], original);
+        if skill.is_default_attack() {
+            continue;
+        }
+        let original = result.original_indices[index];
+        let group = &mut result.groups_mut()[index];
+        if slot_supports.add_to(skill, group, original.map(|original| &groups[original])) {
+            replaced.extend(original.map(|original| (original, skill)));
         }
     }
     slot_supports.clear_slots(result.groups_mut());
+    // Upstream clears the slot of such a group, and loses the group when it calculates the build
+    // again with the new groups.
+    if result.restarts(doc) {
+        for (original, skill) in replaced {
+            result.replace(original, skill);
+        }
+    }
     result.remove_stale();
     (result.groups() != groups).then_some(result)
 }

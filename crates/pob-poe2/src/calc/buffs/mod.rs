@@ -31,7 +31,11 @@ use super::skill::{self, GlobalMod, MainSkill, totems};
 #[derive(Default)]
 struct BuffCollector {
     by_name: BTreeMap<String, Vec<Mod>>,
+    /// Names of the Herald skills, also of disabled ones (`CalcPerform.lua:2045-2058`).
     heralds: BTreeSet<String>,
+    /// Names of the aura skills that can affect the player, also of disabled ones.
+    self_auras: BTreeSet<String>,
+    /// Auras whose buffs affect the player.
     auras: BTreeSet<String>,
     affected: BTreeSet<String>,
     curses: Vec<Curse>,
@@ -192,10 +196,13 @@ fn collect_skill(
 ) {
     let (mut setup, _) = build_skill(envs.skill, main, data, constants, true);
     let effect = main.skill;
+    let env = envs.apply;
+    if env.mode.buffs() {
+        count_herald_or_aura(effect, &setup, collector);
+    }
     if offence::skill_disabled(effect, &setup, envs.skill) {
         return;
     }
-    let env = envs.apply;
     let cfg = skill_cfg(effect, &setup.types);
     let mut skill_db = ModDB::with_parent(&envs.skill.db);
     skill_db.add_list(&setup.mods);
@@ -226,9 +233,6 @@ fn collect_skill(
     if setup.global_mods.is_empty() {
         return;
     }
-    if env.mode.buffs() && setup.types.contains("Herald") {
-        collector.heralds.insert(effect.name.clone());
-    }
     let skip = BuffSkip {
         buff_not_player: setup.data.get("buffNotPlayer").is_some_and(|v| *v != 0.0),
         aura_cannot_affect_self: setup
@@ -252,6 +256,21 @@ fn collect_skill(
             .minion_buffs
             .extend(minion_buff(env, &skill_db, &cfg, &setup, &gm));
         apply_global_mod(env, &skill_db, &cfg, &setup.types, gm, &skip, collector);
+    }
+}
+
+/// Counts a Herald skill, or an aura skill that can affect the player. Upstream counts every
+/// skill of the build, also a disabled one (`CalcPerform.lua:2045-2058`).
+fn count_herald_or_aura(effect: &SkillDef, setup: &skill::SkillSetup, c: &mut BuffCollector) {
+    let has = |name: &str| setup.types.contains(name);
+    let cannot_affect_self = setup
+        .data
+        .get("auraCannotAffectSelf")
+        .is_some_and(|v| *v != 0.0);
+    if has("Herald") {
+        c.heralds.insert(effect.name.clone());
+    } else if has("Aura") && !has("AuraAffectsEnemies") && !cannot_affect_self {
+        c.self_auras.insert(effect.name.clone());
     }
 }
 
@@ -342,7 +361,7 @@ fn apply_global_mod(
             if skip.skips(&gm) {
                 return;
             }
-            let mult = buff_multiplier(skill_db, cfg, &gm);
+            let mult = buff_multiplier(env, skill_db, cfg, &gm);
             let scaled = scale_one(env, gm.modifier, mult);
             let entry = collector.by_name.entry(gm.effect_name.clone()).or_default();
             merge_mod(entry, scaled);
@@ -366,9 +385,11 @@ pub(super) fn skill_cfg(skill: &SkillDef, types: &BTreeSet<String>) -> EvalConfi
     }
 }
 
-fn buff_multiplier(skill_db: &ModDB<'_>, cfg: &EvalConfig, gm: &GlobalMod) -> f64 {
-    let effect_key = format!("{}Effect", gm.effect_name.replace(' ', ""));
-    let (inc, more) = if gm.effect_type == "Aura" {
+fn buff_multiplier(env: &Env, skill_db: &ModDB<'_>, cfg: &EvalConfig, gm: &GlobalMod) -> f64 {
+    let magnitude = |db: &ModDB<'_>, cfg: &EvalConfig| {
+        (1.0 + db.sum(ModType::Inc, &["Magnitude"], cfg) / 100.0) * db.more(&["Magnitude"], cfg)
+    };
+    if gm.effect_type == "Aura" {
         let names = [
             "AuraEffect",
             "BuffEffect",
@@ -377,26 +398,26 @@ fn buff_multiplier(skill_db: &ModDB<'_>, cfg: &EvalConfig, gm: &GlobalMod) -> f6
             "AuraBuffEffect",
             "SkillAuraEffectOnSelf",
         ];
-        (
-            skill_db.sum(ModType::Inc, &names, cfg),
-            skill_db.more(&names, cfg),
-        )
+        let inc = skill_db.sum(ModType::Inc, &names, cfg);
+        let more = skill_db.more(&names, cfg);
+        return ((1.0 + inc / 100.0) * more * magnitude(skill_db, cfg)).max(0.0);
+    }
+    // Only the buff of the active skill reads the modifiers of the skill. The buff of a support
+    // reads those of the player, without a skill (`CalcPerform.lua:2205-2212`).
+    let none = EvalConfig::default();
+    let (store, cfg) = if gm.from_active_skill {
+        (skill_db, cfg)
     } else {
-        let inc_names = [
-            "BuffEffect",
-            "BuffEffectOnSelf",
-            "BuffEffectOnPlayer",
-            effect_key.as_str(),
-        ];
-        let more_names = ["BuffEffect", "BuffEffectOnSelf"];
-        (
-            skill_db.sum(ModType::Inc, &inc_names, cfg),
-            skill_db.more(&more_names, cfg),
-        )
+        (&env.db, &none)
     };
-    let mag = (1.0 + skill_db.sum(ModType::Inc, &["Magnitude"], cfg) / 100.0)
-        * skill_db.more(&["Magnitude"], cfg);
-    ((1.0 + inc / 100.0) * more * mag).max(0.0)
+    let effect_key = format!("{}Effect", gm.effect_name.replace(' ', ""));
+    let inc = store.sum(
+        ModType::Inc,
+        &["BuffEffect", "BuffEffectOnSelf", "BuffEffectOnPlayer"],
+        cfg,
+    ) + skill_db.sum(ModType::Inc, &[effect_key.as_str()], cfg);
+    let more = store.more(&["BuffEffect", "BuffEffectOnSelf"], cfg);
+    ((1.0 + inc / 100.0) * more * magnitude(store, cfg)).max(0.0)
 }
 
 fn commit_buffs(env: &mut Env, collector: BuffCollector) {
@@ -422,9 +443,11 @@ fn commit_buffs(env: &mut Env, collector: BuffCollector) {
         env.db.state.set_multiplier("Herald", count);
     }
     if !collector.auras.is_empty() {
-        #[expect(clippy::cast_precision_loss, reason = "Aura count is tiny.")]
-        let count = collector.auras.len() as f64;
         env.db.state.set_condition("AffectedByAura", true);
+    }
+    if !collector.self_auras.is_empty() {
+        #[expect(clippy::cast_precision_loss, reason = "Aura count is tiny.")]
+        let count = collector.self_auras.len() as f64;
         env.db.state.set_multiplier("AuraAffectingSelf", count);
     }
     for mods in collector.debuffs.into_values() {

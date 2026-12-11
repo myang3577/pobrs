@@ -188,9 +188,17 @@ fn taken_as_share(env: &Env, c: &EvalConfig, s_name: &str, d_name: &str, ele: bo
     env.db.sum(ModType::Base, &refs, c).max(0.0)
 }
 
-fn taken_as_matrix(env: &Env) -> [[f64; TYPE_COUNT]; TYPE_COUNT] {
+/// Shares of each damage type taken as each type, as fractions and in percent
+/// (`damageShiftTable`, `CalcDefence.lua:2357-2378`).
+fn taken_as_matrix(
+    env: &Env,
+) -> (
+    [[f64; TYPE_COUNT]; TYPE_COUNT],
+    [[f64; TYPE_COUNT]; TYPE_COUNT],
+) {
     let c = cfg();
     let mut matrix = [[0.0; TYPE_COUNT]; TYPE_COUNT];
+    let mut percents = [[0.0; TYPE_COUNT]; TYPE_COUNT];
     for (src, s_name) in TYPE_NAMES.iter().enumerate() {
         let mut total = 0.0;
         let ele = is_ele(src);
@@ -209,12 +217,14 @@ fn taken_as_matrix(env: &Env) -> [[f64; TYPE_COUNT]; TYPE_COUNT] {
             }
             total = 100.0;
         }
+        percents[src] = matrix[src];
+        percents[src][src] = 100.0 - total;
         for cell in &mut matrix[src] {
             *cell /= 100.0;
         }
         matrix[src][src] = 1.0 - total / 100.0;
     }
-    matrix
+    (matrix, percents)
 }
 
 fn resist_and_taken_mult(env: &Env, out: &CalcOutput, index: usize) -> (f64, f64) {
@@ -325,8 +335,8 @@ pub(super) fn calculate(
         damage_mult: enemy_dmg_mult,
     };
     let enemy_damage = taken::enemy_damage(env, &enemy_input, out);
-    let matrix = taken_as_matrix(env);
-    let converted = convert_damage(&enemy_damage, &matrix);
+    let (matrix, percents) = taken_as_matrix(env);
+    let converted = convert_damage(&enemy_damage, &percents);
     let mut mits = [Mitigation {
         applied_armour: 0.0,
         flat_reduction: 0.0,
@@ -377,15 +387,18 @@ fn enemy_accuracy(env: &Env, constants: &Poe2Constants) -> f64 {
     if v > 0.0 { v } else { table_acc }
 }
 
-/// Damage of each type after the conversion of damage taken as another type.
+/// Damage of each type after the conversion of damage taken as another type. Upstream divides by
+/// 100 after each product, and adds the damage of the type itself first
+/// (`CalcDefence.lua:2380-2401`).
 fn convert_damage(
     enemy_damage: &[f64; TYPE_COUNT],
-    matrix: &[[f64; TYPE_COUNT]; TYPE_COUNT],
+    percents: &[[f64; TYPE_COUNT]; TYPE_COUNT],
 ) -> [f64; TYPE_COUNT] {
-    let mut converted = [0.0; TYPE_COUNT];
-    for (src, row) in matrix.iter().enumerate() {
-        for (dst, share) in row.iter().enumerate() {
-            converted[dst] += enemy_damage[src] * share;
+    let mut converted: [f64; TYPE_COUNT] =
+        std::array::from_fn(|idx| enemy_damage[idx] * percents[idx][idx] / 100.0);
+    for (src, row) in percents.iter().enumerate() {
+        for (dst, percent) in row.iter().enumerate().filter(|(dst, _)| *dst != src) {
+            converted[dst] += enemy_damage[src] * percent / 100.0;
         }
     }
     converted
@@ -513,4 +526,21 @@ fn enemy_skill_time(env: &Env) -> f64 {
     let time = (base_ms / (1.0 + speed_inc / 100.0).max(1e-6)) / 1000.0;
     // An enemy without action speed never acts, so the survival time is infinite.
     time / action_speed
+}
+
+#[cfg(test)]
+mod tests {
+    use super::convert_damage;
+
+    #[test]
+    fn damage_taken_as_its_own_type_is_multiplied_and_divided_like_upstream() {
+        // 972.211445 * 100 / 100 is the next float above 972.211445, which decides the hit count.
+        let mut percents = [[0.0; 5]; 5];
+        for (idx, row) in percents.iter_mut().enumerate() {
+            row[idx] = 100.0;
+        }
+        percents[1] = [0.0, 50.0, 0.0, 50.0, 0.0];
+        let converted = convert_damage(&[972.211_445, 100.0, 0.0, 10.0, 0.0], &percents);
+        assert_eq!(converted, [972.211_445_000_000_1, 50.0, 0.0, 60.0, 0.0]);
+    }
 }

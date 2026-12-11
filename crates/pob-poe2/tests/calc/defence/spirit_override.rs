@@ -17,3 +17,21 @@ fn spirit_override_replaces_the_base_and_zero_base_stays_zero() -> Result<(), St
     assert_eq!(spirit("1", no_spirit)?, 0.0);
     Ok(())
 }
+
+#[test]
+fn a_passive_can_forbid_the_spirit_of_equipment() -> Result<(), String> {
+    let items = r#"<Item id="1">Rarity: NORMAL
+Test Robe
+Spirit: 40
+Implicits: 0</Item><ItemSet id="1"><Slot name="Body Armour" itemId="1"/></ItemSet>"#;
+    let spirit = |nodes: &str, config: &str| -> Result<f64, String> {
+        let config = format!("{NO_QUESTS}{config}");
+        Ok(num(&run(&build(1, nodes, "", items, &config)?)?, "Spirit"))
+    };
+    assert_eq!(spirit("1,8", "")?, 70.0);
+    // Only an allocated passive forbids it (`CalcSetup.lua:1739`).
+    assert_eq!(spirit("1,8,18", "")?, 30.0);
+    let custom = r#"<Input name="customMods" string="Cannot gain Spirit from Equipment"/>"#;
+    assert_eq!(spirit("1,8", custom)?, 70.0);
+    Ok(())
+}

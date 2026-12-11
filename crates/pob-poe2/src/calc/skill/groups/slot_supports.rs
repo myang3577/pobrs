@@ -36,27 +36,30 @@ impl<'a> SlotSupports<'a> {
     /// Adds the supports in the slot of `skill` to its group. `original` is this group in the
     /// original build.
     ///
-    /// A plain group that is already in the slot only keeps its own supports. Upstream adds the
-    /// others, and then loses all of them in the next calculation.
+    /// Returns whether `original` is one of the plain groups with supports in the slot. Upstream
+    /// then clears the slot of the group, so the next calculation removes it and adds a new group
+    /// that has only the skill (`CalcSetup.lua:2010-2019`, `:2131-2150`).
     pub(super) fn add_to(
         &mut self,
         skill: &ItemSkill<'_>,
         group: &mut SkillGroup,
         original: Option<&SkillGroup>,
-    ) {
+    ) -> bool {
         let Some(slot_groups) = self.groups.get(skill.slot) else {
-            return;
+            return false;
         };
         self.used.insert(skill.slot.to_owned());
-        let in_slot = original.is_some_and(|own| slot_groups.contains(&own));
-        if !skill.supports || in_slot {
-            return;
+        if original.is_some_and(|own| slot_groups.contains(&own)) {
+            return true;
         }
-        for gem in slot_groups.iter().flat_map(|group| &group.gems) {
-            if is_support(gem, self.data) {
-                add_gem(group, gem);
+        if skill.supports {
+            for gem in slot_groups.iter().flat_map(|group| &group.gems) {
+                if is_support(gem, self.data) {
+                    add_gem(group, gem);
+                }
             }
         }
+        false
     }
 
     /// Clears the slot of the plain groups whose supports a granted group has.
@@ -83,6 +86,9 @@ fn is_support(gem: &GemSpec, data: &GameDataBundle) -> bool {
 
 #[cfg(test)]
 mod tests {
+    use pob_core::build_xml::BuildDocument;
+    use pob_data_gen::game_data::GameDataBundle;
+
     use crate::calc::skill::groups::adopting_group;
     use crate::calc::skill::groups::tests::{item_groups, multi_skill_data, parse};
 
@@ -122,8 +128,8 @@ mod tests {
         Ok(())
     }
 
-    #[test]
-    fn a_plain_group_in_the_slot_keeps_only_its_own_supports() -> Result<(), String> {
+    /// A build whose plain sigil group is in the slot of the item, with its own support.
+    fn sigil_in_the_slot() -> Result<(GameDataBundle, BuildDocument), String> {
         let mut data = multi_skill_data()?;
         data.skills[1].is_support = true;
         data.skills[2].is_support = true;
@@ -134,10 +140,48 @@ mod tests {
         support.skill_id = Some("LegacyExtra".to_owned());
         groups[0].gems.push(support);
         groups[2].gems.remove(0);
+        Ok((data, doc))
+    }
+
+    #[test]
+    fn a_plain_group_in_the_slot_keeps_only_its_own_supports() -> Result<(), String> {
+        let (data, doc) = sigil_in_the_slot()?;
         let granted = item_groups(&doc, &data).ok_or("no change")?;
         let gems = &granted.doc.skill_sets[0].groups[0].gems;
         let ids: Vec<_> = gems.iter().map(|gem| gem.skill_id.as_deref()).collect();
         assert_eq!(ids, [Some("SigilOfPowerPlayer"), Some("LegacyExtra")]);
+        Ok(())
+    }
+
+    #[test]
+    fn a_new_calculation_replaces_a_plain_group_in_the_slot() -> Result<(), String> {
+        let (data, mut doc) = sigil_in_the_slot()?;
+        // The item group merges into the sigil group, so main group 3 becomes group 2. Upstream
+        // calculates again, and the sigil group, whose slot it cleared, is replaced by a new group
+        // with only the sigil (`CalcSetup.lua:2155-2167`).
+        doc.meta.main_socket_group = 3;
+        let granted = item_groups(&doc, &data).ok_or("no change")?;
+        let groups = &granted.doc.skill_sets[0].groups;
+        let ids: Vec<_> = groups
+            .iter()
+            .map(|group| {
+                group
+                    .gems
+                    .iter()
+                    .map(|gem| gem.skill_id.as_deref())
+                    .collect::<Vec<_>>()
+            })
+            .collect();
+        assert_eq!(
+            ids,
+            [
+                vec![Some("GrantedExtra")],
+                vec![Some("GrantedExtra")],
+                vec![Some("SigilOfPowerPlayer")]
+            ]
+        );
+        assert_eq!(granted.map_group_index(0), None);
+        assert_eq!(granted.doc.meta.main_socket_group, 1);
         Ok(())
     }
 }

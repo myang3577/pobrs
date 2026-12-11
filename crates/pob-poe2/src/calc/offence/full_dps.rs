@@ -100,7 +100,14 @@ pub(super) fn compute_full_dps(
         cull: 1.0,
         ..FullDpsTotals::default()
     };
+    let main = skill::main_group_index(doc).and_then(|group_index| {
+        let group = skill::active_skill_set(doc)?.groups.get(group_index)?;
+        let count = skill::group_active_skills(group, other_set.game.data).count();
+        let selected = usize::try_from(group.main_active_skill).map_or(0, |n| n.saturating_sub(1));
+        Some((group_index, selected.min(count.checked_sub(1)?)))
+    });
     let evaluation = GroupEvaluation {
+        main,
         triggers: TriggerContext {
             env,
             doc,
@@ -138,6 +145,8 @@ impl GroupRows<'_> {
 }
 
 struct GroupEvaluation<'a> {
+    /// Indices of the group and the skill of the main skill.
+    main: Option<(usize, usize)>,
     triggers: TriggerContext<'a>,
     other_set: OtherWeaponSet<'a>,
 }
@@ -162,7 +171,8 @@ impl GroupEvaluation<'_> {
     }
 
     /// Adds the skills of the group at `index`. `in_use` is whether the group uses the weapon set
-    /// of the main skill.
+    /// of the main skill. Upstream calculates the build again with each other skill as the main
+    /// skill (`Calcs.lua:356-357`).
     fn add_group(
         &self,
         totals: &mut FullDpsTotals,
@@ -179,16 +189,17 @@ impl GroupEvaluation<'_> {
             group,
         };
         for (skill_index, entry) in skills.enumerate() {
-            if in_use {
+            if in_use && self.main == Some((index, skill_index)) {
                 self.add_skill(totals, &rows, &entry);
             } else {
-                self.add_other_set_skill(totals, &rows, skill_index);
+                self.add_performed_skill(totals, &rows, skill_index);
             }
         }
     }
 
-    /// Adds a skill of the other weapon set (`Calcs.lua:317-327`).
-    fn add_other_set_skill(
+    /// Adds a skill that is not the main skill. Its weapon set can be the other one
+    /// (`Calcs.lua:317-327`).
+    fn add_performed_skill(
         &self,
         totals: &mut FullDpsTotals,
         rows: &GroupRows<'_>,
@@ -200,6 +211,7 @@ impl GroupEvaluation<'_> {
             return;
         };
         let evaluation = GroupEvaluation {
+            main: None,
             triggers: TriggerContext {
                 env: &performed.env,
                 doc: &performed.doc,
