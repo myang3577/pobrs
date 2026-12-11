@@ -32,7 +32,8 @@ pub struct ConfigOptionView {
     pub kind: ConfigOptionKind,
     /// Entries of a list.
     pub choices: Vec<ConfigChoiceView>,
-    /// Value without an input.
+    /// Value without an input. `None` for a list that does not have the effect of one of its
+    /// choices without an input.
     pub default: Option<ConfigOptionValue>,
     /// Number that an empty field stands for.
     pub placeholder: Option<f64>,
@@ -71,12 +72,21 @@ impl From<&ConfigOption> for ConfigOptionView {
             heading: option.heading.clone(),
             kind: option.kind,
             choices: option.choices.iter().map(Into::into).collect(),
-            default: option.default.clone(),
+            default: default_of(option),
             placeholder: option.placeholder,
             tooltip: option.tooltip.clone(),
             hide_if_invalid: option.hide_if_invalid,
         }
     }
+}
+
+/// The first choice of a list is the default only if it has no effect, because an option without an
+/// input has no effect.
+fn default_of(option: &ConfigOption) -> Option<ConfigOptionValue> {
+    option.default.clone().or_else(|| {
+        let first = option.choices.first()?;
+        first.effects.is_empty().then(|| first.value.clone())
+    })
 }
 
 impl From<&ConfigChoice> for ConfigChoiceView {
@@ -97,5 +107,34 @@ impl AppState {
             let sections = bundle.data.config_options.iter();
             sections.map(Into::into).collect()
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::*;
+
+    #[test]
+    fn the_first_choice_of_a_list_is_the_default_only_without_an_effect()
+    -> Result<(), serde_json::Error> {
+        let effect = json!({"enemy": false, "replaces": false, "source": "Config", "amount": null,
+            "requires": null, "modifier": {"name": "EleOverload", "mod_type": "FLAG",
+                "value": true, "flags": 0, "keyword_flags": 0, "tags": []}});
+        let list = |choice_effects: serde_json::Value, default: serde_json::Value| {
+            serde_json::from_value::<ConfigOption>(json!({
+                "id": "1", "name": "list", "label": "List", "heading": null, "kind": "list",
+                "choices": [{"label": "First", "value": "A", "tooltip": null,
+                    "effects": choice_effects}],
+                "default": default, "placeholder": null, "tooltip": null, "visibility": [],
+                "implies": [], "hide_if_invalid": false, "zero_applies": false, "effects": []}))
+            .map(|option| ConfigOptionView::from(&option).default)
+        };
+        let text = |value: &str| Some(ConfigOptionValue::Text(value.to_owned()));
+        assert_eq!(list(json!([]), json!(null))?, text("A"));
+        assert_eq!(list(json!([effect]), json!(null))?, None);
+        assert_eq!(list(json!([effect]), json!("B"))?, text("B"));
+        Ok(())
     }
 }

@@ -34,7 +34,7 @@ function check(name: string, label: string, extra?: Partial<ConfigOption>): Conf
 function list(
   [name, label]: readonly [string, string],
   choices: readonly ChoiceOption[],
-  defaultValue: string,
+  defaultValue: string | null,
 ): ConfigOption {
   return mockOption(
     { kind: "list", label, name },
@@ -89,6 +89,14 @@ const POE1_SECTIONS: readonly ConfigSection[] = [
       check("FlickerStrikeBypassCD", "Bypass CD?", { heading: "Flicker Strike:" }),
       check("SnipeBypassCD", "Bypass CD?", { heading: "Snipe:" }),
       check("flameWallAddedDamage", "Added Damage?"),
+      list(
+        ["conditionHaveAugyre", "Augyre:"],
+        [
+          { label: "Elemental Overload", value: "EleOverload" },
+          { label: "Resolute Technique", value: "ResTechnique" },
+        ],
+        null,
+      ),
     ],
   },
   {

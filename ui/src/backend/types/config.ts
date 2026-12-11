@@ -18,6 +18,7 @@ interface ConfigOption {
   /** Heading above the option, for example the name of its skill. */
   readonly heading: string | null;
   readonly kind: ConfigOptionKind;
+  /** The value without an input. `null` for a list that applies none of its choices. */
   readonly default: ConfigScalar | null;
   /** Number that an empty field stands for. */
   readonly placeholder: number | null;

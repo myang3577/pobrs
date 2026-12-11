@@ -48,6 +48,10 @@ async function expectSaved(
   });
 }
 
+function choose(label: string, value: string): void {
+  fireEvent.change(screen.getByLabelText(label), { target: { value } });
+}
+
 function search(query: string): void {
   fireEvent.change(screen.getByLabelText("Search config options"), { target: { value: query } });
 }
@@ -116,6 +120,19 @@ describe("config options", () => {
     await expectSaved(client, "questAct 2Valley of the TitansMedallion", [gain]);
     fireEvent.change(screen.getByLabelText(label), { target: { value: "None" } });
     await expectSaved(client, "questAct 2Valley of the TitansMedallion", []);
+  });
+
+  it("saves each choice of a list without a default", async () => {
+    const client = await openConfig();
+    expect(screen.getByLabelText<HTMLSelectElement>("Augyre:").value).toBe("");
+    for (const value of ["EleOverload", "ResTechnique", "EleOverload"]) {
+      choose("Augyre:", value);
+      // Each choice starts from the saved value before it.
+      // oxlint-disable-next-line eslint/no-await-in-loop
+      await expectSaved(client, "conditionHaveAugyre", [value]);
+    }
+    choose("Augyre:", "");
+    await expectSaved(client, "conditionHaveAugyre", []);
   });
 
   it("shows the options that the build does not use with Show all options", async () => {

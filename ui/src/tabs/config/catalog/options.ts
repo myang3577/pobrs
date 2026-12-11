@@ -84,13 +84,12 @@ function normalizeSpaces(text: string): string {
   return text.split(/\s+/u).join(" ").trim();
 }
 
-/** The default of an option as text. A number without a default is blank. */
+/** The default of an option as text. A number or a list without a default is blank. */
 function defaultText(option: ConfigOption): string {
   if (option.kind === "check") {
     return String(option.default ?? false);
   }
-  const [first] = option.choices;
-  return String(option.default ?? first?.value ?? "");
+  return String(option.default ?? "");
 }
 
 /**

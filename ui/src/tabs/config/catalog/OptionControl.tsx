@@ -28,12 +28,21 @@ function lowestNumber(option: ConfigOption): number | undefined {
   return undefined;
 }
 
-/** The choices of a list. A saved value that is not a choice gets its own entry. */
+const NOT_SET: ConfigChoice = { label: "Not set", tooltip: "", value: "" };
+
+/**
+ * The choices of a list. A list without a default has an entry that applies no choice, and a saved
+ * value that is not a choice gets its own entry.
+ */
 function listChoices({ option, value }: OptionRow): readonly ConfigChoice[] {
-  if (option.choices.some((choice) => String(choice.value) === value.shown)) {
-    return option.choices;
+  const choices = [...option.choices];
+  if (option.default === null) {
+    choices.unshift(NOT_SET);
   }
-  return [...option.choices, { label: value.shown, tooltip: "", value: value.shown }];
+  if (!choices.some((choice) => String(choice.value) === value.shown)) {
+    choices.push({ label: value.shown, tooltip: "", value: value.shown });
+  }
+  return choices;
 }
 
 function ListControl({
