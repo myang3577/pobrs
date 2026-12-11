@@ -5,6 +5,7 @@ use serde_json::{Value, json};
 
 use super::{ComparedItem, ItemChange};
 use crate::edit_tests::{doc, state_with};
+use crate::state::gems::edits_tests::{active_gem, spell_skill};
 use crate::tests::bundle;
 use crate::{AppError, AppState, CustomModifierInput};
 
@@ -38,6 +39,7 @@ fn build(game: Game, items: &[(&str, &str)]) -> Result<AppState, Box<dyn std::er
     let bases = json!([
         base("Gold Ring", "Ring"),
         base("Short Bow", "Bow"),
+        base("Withered Wand", "Wand"),
         base("Corsair Sword", "One Handed Sword"),
         base("Serrated Quiver", "Quiver"),
         base("Buckler", "Shield"),
@@ -47,7 +49,9 @@ fn build(game: Game, items: &[(&str, &str)]) -> Result<AppState, Box<dyn std::er
     ]);
     // Reading the data builds the index of the base names.
     data.data = serde_json::from_value(pob_fixtures::complete_game_data(json!({
-        "game": game, "upstream_commit": "test", "bases": bases
+        "game": game, "upstream_commit": "test", "bases": bases,
+        "skills": [spell_skill("Spark", 10.0, &["Projectile"], &json!([]))],
+        "gems": [active_gem("Spark", "Spark")]
     })))?;
     state.load_bundle(data);
     Ok(state)
@@ -195,5 +199,47 @@ fn a_charm_shows_the_change_of_turning_it_on_or_off() -> TestResult {
         compare(&state, &other, None)?,
         [(ItemChange::Activate, String::new(), None, 0.0)]
     );
+    Ok(())
+}
+
+#[test]
+fn compares_and_ranks_weapons_in_the_set_selected_by_the_main_skill() -> TestResult {
+    let mut state = build(
+        Game::Poe2,
+        &[
+            (
+                "Weapon 1",
+                "RARE\nFirst\nWithered Wand\n+10 to maximum Life",
+            ),
+            (
+                "Weapon 1 Swap",
+                "RARE\nSecond\nWithered Wand\n+30 to maximum Life",
+            ),
+        ],
+    )?;
+    let skills = pob_core::build_xml::BuildDocument::parse(
+        r#"<PathOfBuilding2><Build/><Skills><Skill enabled="true" set1="false" set2="true">
+        <Gem nameSpec="Spark" skillId="Spark" level="1" enabled="true"/>
+        </Skill></Skills></PathOfBuilding2>"#,
+    )?;
+    let build = state.active_build_mut()?;
+    build.skill_sets = skills.skill_sets;
+    build.meta.main_socket_group = 1;
+    assert!(!build.item_sets[0].use_second_weapon_set);
+
+    let worn = compare(&state, &ComparedItem::Id(2), None)?;
+    assert_eq!(
+        worn,
+        [(ItemChange::Remove, "Weapon 1 Swap".to_owned(), None, -31.0)]
+    );
+    let upgrade = "Rarity: RARE\nUpgrade\nWithered Wand\n+50 to maximum Life".to_owned();
+    let ranking = state
+        .item_ranking_snapshot("Life", vec![upgrade.clone()], None)?
+        .compute()?;
+    assert_eq!(ranking, [Some(21.0)]);
+    let inactive = state
+        .item_ranking_snapshot("Life", vec![upgrade], Some("Weapon 1"))?
+        .compute()?;
+    assert_eq!(inactive, [None]);
     Ok(())
 }

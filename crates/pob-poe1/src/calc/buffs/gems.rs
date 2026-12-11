@@ -421,7 +421,8 @@ pub(in crate::calc) fn effective_slot(slot: &str) -> String {
 }
 
 /// Returns `true` when the socket group slot belongs to the active weapon set.
-pub(in crate::calc) fn slot_in_active_set(slot: Option<&str>, use_second_weapon_set: bool) -> bool {
+#[must_use]
+pub fn slot_in_active_set(slot: Option<&str>, use_second_weapon_set: bool) -> bool {
     let Some(slot) = slot else {
         return true;
     };
@@ -436,7 +437,8 @@ pub(in crate::calc) fn slot_in_active_set(slot: Option<&str>, use_second_weapon_
 }
 
 /// Returns `true` when the active item set uses the second weapon set.
-pub(in crate::calc) fn use_second_weapon_set(doc: &pob_core::build_xml::BuildDocument) -> bool {
+#[must_use]
+pub fn use_second_weapon_set(doc: &pob_core::build_xml::BuildDocument) -> bool {
     doc.item_sets
         .iter()
         .find(|set| set.id == doc.active_item_set)

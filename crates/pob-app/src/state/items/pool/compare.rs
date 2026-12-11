@@ -285,12 +285,13 @@ impl ItemComparisonSnapshot {
         let Some(item) = self.item(self.item_id) else {
             return Vec::new();
         };
-        let set = active_item_set_ref(&self.doc);
-        let second_set = set.is_some_and(|set| set.use_second_weapon_set);
+        let second_set = baseline.use_second_weapon_set;
         let mut candidates =
             equipment_slots(&self.doc, Some(&self.bundle.tree.tree_version), baseline);
-        candidates
-            .retain(|slot| !slot.starts_with("Weapon ") || slot.ends_with(" Swap") == second_set);
+        candidates.retain(|slot| match self.doc.game {
+            Game::Poe1 => pob_poe1::calc::slot_in_active_set(Some(slot), second_set),
+            Game::Poe2 => pob_poe2::calc::weapon_slot_in_use(slot, second_set),
+        });
         let sockets: Vec<_> = candidates
             .iter()
             .flat_map(|slot| self.jewel_sockets_of(slot))

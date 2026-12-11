@@ -27,6 +27,7 @@ use gear::weapon;
 pub use breakdown::{SUPPORTED_BREAKDOWN_STATS, stat_breakdown};
 pub use buffs::compatible_support_skill_ids;
 pub use buffs::gems::has_global_effect;
+pub use buffs::gems::{slot_in_active_set, use_second_weapon_set};
 pub use cluster::{
     ClusterNode, ClusterSubgraphs, SubgraphLinks, cluster_subgraphs, expansion_socket_max_size,
     is_child_expansion_socket,

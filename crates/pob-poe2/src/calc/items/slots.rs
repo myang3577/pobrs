@@ -24,6 +24,12 @@ pub(in crate::calc) fn slot_in_use(name: &str, second_set: bool) -> bool {
     if name.contains("Jewel Socket") || name.starts_with("Flask") || name.starts_with("Charm") {
         return false;
     }
+    weapon_slot_in_use(name, second_set)
+}
+
+/// Whether a gear slot belongs to the selected weapon set.
+#[must_use]
+pub fn weapon_slot_in_use(name: &str, second_set: bool) -> bool {
     if name.ends_with("Swap") {
         return second_set;
     }

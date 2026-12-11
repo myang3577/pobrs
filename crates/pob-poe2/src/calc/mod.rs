@@ -31,9 +31,9 @@ use pob_data_gen::game_data::GameDataBundle;
 use pob_data_gen::tree::PassiveTreeData;
 
 pub use breakdown::{CalcError, SUPPORTED_BREAKDOWN_STATS, stat_breakdown};
-pub use items::equipment_slot_available;
 pub use items::{character_runes, item_card};
 pub use items::{compatible_runes, find_base, resolved_runes, rune_influences};
+pub use items::{equipment_slot_available, weapon_slot_in_use};
 pub use output::{CalcOutput, CalcResult, GroupSpiritReservation};
 pub use setup::gem_stat_requirement;
 use setup::weapon_sets::{self, OtherWeaponSet};
@@ -126,6 +126,8 @@ fn calculate_with(
         .config_usage
         .then(|| config::usage::of_build(&env, &doc, game, &out));
     CalcResult {
+        use_second_weapon_set: setup::active_item_set(&resolved)
+            .is_some_and(|set| set.use_second_weapon_set),
         output: out,
         warnings: env.warnings,
         mods: queries.finish(),

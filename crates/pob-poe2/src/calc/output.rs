@@ -128,6 +128,8 @@ impl CalcOutput {
 /// Output of [`calculate_build`](super::calculate_build).
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct CalcResult {
+    /// Whether the calculation selected weapon set II for the main skill.
+    pub use_second_weapon_set: bool,
     /// Calculated stats.
     pub output: CalcOutput,
     /// Messages about input that the calculation could not use.
