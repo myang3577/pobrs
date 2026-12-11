@@ -1,6 +1,6 @@
 //! Weapon data of an equipped item (`weaponData` in `Item:BuildModList`).
 
-use pob_core::mod_db::{Mod, ModFlags, ModType};
+use pob_core::mod_db::{Mod, ModFlags, ModType, ModValue};
 use pob_data_gen::game_data::WeaponStats;
 
 use super::super::modlib::round;
@@ -74,8 +74,14 @@ fn local(mods: &[Mod], name: &str, mod_type: ModType, flags: ModFlags) -> f64 {
         .sum()
 }
 
-/// Flag that a weapon sets for itself, as `WeaponData` `countsAsAll1H` upstream.
-pub(in crate::calc) const COUNTS_AS_ALL_1H: &str = "CountAsAllOneHandedMeleeWeapons";
+/// Returns true for the modifier that makes a weapon count as every one-handed melee type.
+fn counts_as_all_1h(m: &Mod) -> bool {
+    let key = match &m.value {
+        ModValue::ListEntry(entry) if m.name == "WeaponData" => entry.get("key"),
+        _ => None,
+    };
+    matches!(key, Some(ModValue::Text(key)) if key == "countsAsAll1H")
+}
 
 /// Returns true for modifiers that only change the weapon itself.
 pub(in crate::calc) fn is_local(m: &Mod) -> bool {
@@ -88,8 +94,7 @@ pub(in crate::calc) fn is_local(m: &Mod) -> bool {
             || m.name == format!("Local{t}Damage")
     });
     match (m.name.as_str(), m.mod_type) {
-        ("LocalElementalDamage", _)
-        | (COUNTS_AS_ALL_1H, ModType::Flag)
+        ("LocalElementalDamage" | "WeaponData", _)
         | ("AlternateQualityWeapon", ModType::Base)
         | (
             "AlternateQualityLocalAttackSpeedPer8Quality"
@@ -175,8 +180,6 @@ pub(in crate::calc) fn build(
         attack_rate,
         crit_chance,
         range: Some(base.range),
-        counts_as_all_1h: mods
-            .iter()
-            .any(|m| m.name == COUNTS_AS_ALL_1H && m.mod_type == ModType::Flag),
+        counts_as_all_1h: mods.iter().any(counts_as_all_1h),
     }
 }

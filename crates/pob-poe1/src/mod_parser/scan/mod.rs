@@ -1,198 +1,313 @@
-//! Phrase scanning and template matching, replacing `PoB`'s Lua `scan` and patterns.
+//! Table scans (`scan` in `ModParser.lua`): the earliest match wins, then the longest match, then
+//! the longest key.
 
-mod index;
+mod lua_pattern;
+mod trie;
 
-use std::iter::successors;
+pub(super) use lua_pattern::Captures;
+use lua_pattern::{Match, match_at, match_line};
+use trie::Trie;
 
-pub(super) use index::{PhraseIndex, TemplateIndex};
+/// A table entry: the text or Lua pattern to find, and what it stands for.
+pub(super) type Entry<T> = (&'static str, T);
 
-/// A table entry that is found by a literal phrase.
-pub(super) trait Phrase {
-    /// Returns the literal text to look for.
-    fn phrase(&self) -> &'static str;
-}
-
-/// Result of a successful scan: the matched entry and the line without the match.
+/// Result of a scan.
 pub(super) struct Scanned<'a, T> {
-    /// Matched table entry.
-    pub entry: &'a T,
-    /// Line with the matched span removed.
-    pub rest: String,
-    /// Byte offset where the match starts.
-    pub start: usize,
-    /// Byte offset where the match ends.
-    pub end: usize,
+    /// Value of the matched entry.
+    pub(super) value: &'a T,
+    /// Line without the matched text.
+    pub(super) rest: String,
+    pub(super) captures: Captures,
 }
 
-/// Removes the byte range `start..end` from `line`.
-pub(super) fn cut(line: &str, start: usize, end: usize) -> String {
+/// Entries whose key is literal text.
+pub(super) struct TextTable<T: 'static> {
+    trie: Trie,
+    entries: Vec<&'static Entry<T>>,
+}
+
+impl<T> TextTable<T> {
+    pub(super) fn new(tables: &[&'static [Entry<T>]]) -> Self {
+        let entries: Vec<_> = tables.iter().copied().flatten().collect();
+        Self {
+            trie: Trie::new(entries.iter().map(|entry| entry.0.as_bytes().to_vec())),
+            entries,
+        }
+    }
+
+    pub(super) fn scan(&self, line: &str) -> Option<Scanned<'static, T>> {
+        let bytes = line.as_bytes();
+        let (start, (len, ids)) = (0..bytes.len()).find_map(|start| {
+            let longest = self.trie.prefixes(&bytes[start..]).last()?;
+            Some((start, longest))
+        })?;
+        Some(Scanned {
+            value: &self.entries[ids[0]].1,
+            rest: cut(line, start, start + len),
+            captures: Captures::default(),
+        })
+    }
+}
+
+fn cut(line: &str, start: usize, end: usize) -> String {
     format!("{}{}", &line[..start], &line[end..])
 }
 
-/// Values captured by [`match_template`].
-#[derive(Debug, Default, Clone)]
-pub(super) struct Captures {
-    /// Numbers in template order.
-    pub nums: Vec<f64>,
-    /// Words and text spans in template order.
-    pub texts: Vec<String>,
+/// Entries whose key is a Lua pattern that can match anywhere, or with `^` only at the start.
+pub(super) struct PatternTable<T> {
+    entries: Vec<(String, T)>,
+    /// Index of the fixed text that starts each key.
+    trie: Trie,
 }
 
-/// One piece of a template.
-enum Token<'t> {
-    Lit(&'t str),
-    /// `#`: unsigned number.
-    Unsigned,
-    /// `$`: number with a required sign.
-    Signed,
-    /// `~`: number with an optional sign.
-    AnySign,
-    /// `@`: run of letters.
-    Word,
-    /// `*`: text up to the next literal, or the rest of the line.
-    Text,
-}
-
-/// Splits a template into tokens one at a time, so a mismatch at the first token costs no
-/// allocation.
-struct Tokens<'t> {
-    rest: &'t str,
-}
-
-impl<'t> Iterator for Tokens<'t> {
-    type Item = Token<'t>;
-
-    fn next(&mut self) -> Option<Token<'t>> {
-        let first = self.rest.chars().next()?;
-        let token = match first {
-            '#' => Token::Unsigned,
-            '$' => Token::Signed,
-            '~' => Token::AnySign,
-            '@' => Token::Word,
-            '*' => Token::Text,
-            _ => {
-                let (lit, rest) = self.rest.split_at(leading_literal(self.rest).len());
-                self.rest = rest;
-                return Some(Token::Lit(lit));
-            }
-        };
-        self.rest = &self.rest[first.len_utf8()..];
-        Some(token)
-    }
-}
-
-/// Reads a number at the start of `s`. Returns the value and the byte length used.
-pub(super) fn take_number(s: &str, sign: Option<bool>) -> Option<(f64, usize)> {
-    let bytes = s.as_bytes();
-    let mut i = 0;
-    let signed = matches!(bytes.first(), Some(b'+' | b'-'));
-    match (sign, signed) {
-        (Some(true), false) | (Some(false), true) => return None,
-        (_, true) => i = 1,
-        _ => {}
-    }
-    let digits_start = i;
-    while i < bytes.len() && (bytes[i].is_ascii_digit() || bytes[i] == b'.') {
-        i += 1;
-    }
-    let digits = s[digits_start..i].trim_end_matches('.');
-    if digits.is_empty() || !digits.as_bytes()[0].is_ascii_digit() {
-        return None;
-    }
-    let value: f64 = digits.parse().ok()?;
-    let value = if bytes[0] == b'-' { -value } else { value };
-    Some((value, digits_start + digits.len()))
-}
-
-/// Matches `template` at the start of `s`. Returns the captures and the bytes consumed.
-///
-/// Template syntax: `#` unsigned number, `$` signed number, `~` optionally signed number,
-/// `@` word, `*` lazy text, anything else is literal.
-pub(super) fn match_template(s: &str, template: &str) -> Option<(Captures, usize)> {
-    let mut tokens = Tokens { rest: template }.peekable();
-    let mut caps = Captures::default();
-    let mut pos = 0;
-    while let Some(token) = tokens.next() {
-        let rest = &s[pos..];
-        match token {
-            Token::Lit(lit) => {
-                rest.starts_with(lit).then_some(())?;
-                pos += lit.len();
-            }
-            Token::Unsigned | Token::Signed | Token::AnySign => {
-                let sign = match token {
-                    Token::Unsigned => Some(false),
-                    Token::Signed => Some(true),
-                    _ => None,
-                };
-                let (value, used) = take_number(rest, sign)?;
-                caps.nums.push(value);
-                pos += used;
-            }
-            Token::Word => {
-                let used = rest
-                    .find(|c: char| !c.is_alphabetic())
-                    .unwrap_or(rest.len());
-                (used > 0).then_some(())?;
-                caps.texts.push(rest[..used].to_owned());
-                pos += used;
-            }
-            Token::Text => {
-                let used = match tokens.peek() {
-                    Some(Token::Lit(lit)) => rest.find(lit)?,
-                    _ => rest.len(),
-                };
-                (used > 0).then_some(())?;
-                caps.texts.push(rest[..used].to_owned());
-                pos += used;
-            }
+impl<T> PatternTable<T> {
+    pub(super) fn new(entries: impl Iterator<Item = (String, T)>) -> Self {
+        let entries: Vec<_> = entries.collect();
+        Self {
+            trie: Trie::new(entries.iter().map(|entry| fixed_start(&entry.0))),
+            entries,
         }
     }
-    Some((caps, pos))
+
+    pub(super) fn from_tables(tables: &[&[Entry<T>]]) -> Self
+    where
+        T: Copy,
+    {
+        let entries = tables.iter().copied().flatten();
+        Self::new(entries.map(|&(key, value)| (key.to_owned(), value)))
+    }
+
+    pub(super) fn scan(&self, line: &str) -> Option<Scanned<'_, T>> {
+        let starts = line.char_indices().map(|(start, _)| start);
+        starts
+            .into_iter()
+            .find_map(|start| self.scan_at(line, start))
+    }
+
+    fn scan_at(&self, line: &str, start: usize) -> Option<Scanned<'_, T>> {
+        let mut best: Option<(usize, Match)> = None;
+        let prefixes = self.trie.prefixes(&line.as_bytes()[start..]);
+        for &id in prefixes.flat_map(|(_, ids)| ids) {
+            let key = &self.entries[id].0;
+            let pattern = match key.strip_prefix('^') {
+                Some(_) if start > 0 => continue,
+                Some(pattern) => pattern,
+                None => key,
+            };
+            let Some(found) = match_at(pattern, line, start) else {
+                continue;
+            };
+            let rank = |id: usize, m: &Match| (m.end, self.entries[id].0.len());
+            if best
+                .as_ref()
+                .is_none_or(|(old, m)| rank(id, &found) > rank(*old, m))
+            {
+                best = Some((id, found));
+            }
+        }
+        let (id, found) = best?;
+        Some(Scanned {
+            value: &self.entries[id].1,
+            rest: cut(line, start, found.end),
+            captures: found.captures(line),
+        })
+    }
 }
 
-/// The literal text of `template` before its first capture.
-pub(super) fn leading_literal(template: &str) -> &str {
-    let end = template
-        .find(['#', '$', '~', '@', '*'])
-        .unwrap_or(template.len());
-    &template[..end]
+/// Fixed text at the start of a Lua pattern.
+fn fixed_start(pattern: &str) -> Vec<u8> {
+    let bytes = pattern.strip_prefix('^').unwrap_or(pattern).as_bytes();
+    let mut key = Vec::new();
+    let mut at = 0;
+    while let Some((byte, next)) = literal(bytes, at) {
+        key.push(byte);
+        at = next;
+    }
+    key
 }
 
-/// Finds the first position of `s` where `template` matches. Returns captures, start, and end.
-pub(super) fn find_template(
-    s: &str,
-    template: &str,
-    anchored: bool,
-) -> Option<(Captures, usize, usize)> {
-    let at = |start: usize| {
-        match_template(&s[start..], template).map(|(caps, used)| (caps, start, start + used))
+/// The literal character at `at`, with the position after it. `None` when it has a quantifier.
+fn literal(pattern: &[u8], at: usize) -> Option<(u8, usize)> {
+    let (byte, next) = match *pattern.get(at)? {
+        b'%' => {
+            let escaped = *pattern.get(at + 1)?;
+            (!escaped.is_ascii_alphanumeric()).then_some((escaped, at + 2))?
+        }
+        b'(' | b')' | b'.' | b'[' | b']' | b'*' | b'-' | b'?' | b'^' | b'$' => return None,
+        // Lua takes a `+` at the start of a pattern as a literal.
+        b'+' if at > 0 => return None,
+        byte => (byte, at + 1),
     };
-    if anchored {
-        return at(0);
+    let quantified = matches!(pattern.get(next), Some(b'*' | b'+' | b'-' | b'?'));
+    (!quantified).then_some((byte, next))
+}
+
+/// Entries whose key is a Lua pattern for a whole line.
+pub(super) struct LineTable<T> {
+    entries: Vec<(String, T)>,
+    /// Index of the start of each key, with every number replaced by [`NUMBER`].
+    trie: Trie,
+}
+
+/// Stands for any number in a [`LineTable`] key. Lines do not contain this byte.
+const NUMBER: u8 = 0;
+
+impl<T> LineTable<T> {
+    pub(super) fn new(entries: impl Iterator<Item = (String, T)>) -> Self {
+        let entries: Vec<_> = entries.collect();
+        Self {
+            trie: Trie::new(entries.iter().map(|entry| pattern_key(entry.0.as_bytes()))),
+            entries,
+        }
     }
-    // Only try positions where the first token can match.
-    match template.bytes().next() {
-        Some(b'#') => positions(s, |b| b.is_ascii_digit()).find_map(at),
-        Some(b'$') => positions(s, |b| matches!(b, b'+' | b'-')).find_map(at),
-        Some(b'~') => positions(s, |b| b.is_ascii_digit() || matches!(b, b'+' | b'-')).find_map(at),
-        Some(b'@' | b'*') | None => s.char_indices().find_map(|(start, _)| at(start)),
-        Some(_) => occurrences(s, leading_literal(template)).find_map(at),
+
+    /// Finds the entry that matches the whole `line`.
+    pub(super) fn find(&self, line: &str) -> Option<(&T, Captures)> {
+        let key = line_key(line.as_bytes());
+        let mut best: Option<(usize, Match)> = None;
+        for &id in self.trie.prefixes(&key).flat_map(|(_, ids)| ids) {
+            let pattern = &self.entries[id].0;
+            let longer = best
+                .as_ref()
+                .is_none_or(|(old, _)| pattern.len() > self.entries[*old].0.len());
+            if longer && let Some(found) = match_line(pattern, line) {
+                best = Some((id, found));
+            }
+        }
+        let (id, found) = best?;
+        Some((&self.entries[id].1, found.captures(line)))
     }
 }
 
-/// Positions of the ASCII bytes of `s` that `wanted` accepts.
-fn positions(s: &str, wanted: impl Fn(u8) -> bool) -> impl Iterator<Item = usize> {
-    s.bytes()
-        .enumerate()
-        .filter_map(move |(i, b)| wanted(b).then_some(i))
+fn line_key(line: &[u8]) -> Vec<u8> {
+    let mut key = Vec::with_capacity(line.len());
+    let mut at = 0;
+    while let Some(&byte) = line.get(at) {
+        let signed = usize::from(matches!(byte, b'+' | b'-'));
+        let digits = number_len(&line[at + signed..]);
+        if digits == 0 {
+            key.push(byte);
+            at += 1;
+        } else {
+            key.push(NUMBER);
+            at += signed + digits;
+        }
+    }
+    key
 }
 
-/// Start positions of every occurrence of the non-empty `literal`, including overlapping ones.
-fn occurrences<'a>(s: &'a str, literal: &'a str) -> impl Iterator<Item = usize> + 'a {
-    let step = literal.chars().next().map_or(1, char::len_utf8);
-    successors(s.find(literal), move |&at| {
-        let from = at + step;
-        s[from..].find(literal).map(|i| from + i)
-    })
+/// Length of the number that starts `text`. A dot needs a digit after it.
+fn number_len(text: &[u8]) -> usize {
+    let digit = |at: usize| text.get(at).is_some_and(u8::is_ascii_digit);
+    let mut len = 0;
+    while digit(len) || (len > 0 && text.get(len) == Some(&b'.') && digit(len + 1)) {
+        len += 1;
+    }
+    len
+}
+
+/// The start of a Lua pattern up to the first part that is neither fixed text nor a number.
+fn pattern_key(pattern: &[u8]) -> Vec<u8> {
+    let mut key = Vec::new();
+    let mut at = 0;
+    loop {
+        if let Some(next) = number_item(pattern, at) {
+            key.push(NUMBER);
+            at = next;
+        } else if let Some((byte, next)) = literal(pattern, at) {
+            key.push(byte);
+            at = next;
+        } else {
+            return key;
+        }
+    }
+}
+
+/// Position after a number at `at`: an optional sign, then digits or a digit class, with or
+/// without a capture around them.
+fn number_item(pattern: &[u8], at: usize) -> Option<usize> {
+    let rest = &pattern[at..];
+    let skip = |text: &[u8], words: &[&[u8]]| {
+        let word = words.iter().find(|word| text.starts_with(word));
+        word.map_or(0, |word| word.len())
+    };
+    let signs: &[&[u8]] = &[b"[%+%-]?", b"[%+%-]", b"%+?", b"%-?", b"%+", b"%-", b"+"];
+    let mut len = skip(rest, signs);
+    let open = skip(&rest[len..], &[b"("]);
+    len += open;
+    len += skip(&rest[len..], signs);
+    let classes: &[&[u8]] = &[b"[%d%.]+", b"%d+%.?%d*", b"%d+", b"%d"];
+    let digits = match skip(&rest[len..], classes) {
+        0 => number_len(&rest[len..]),
+        class => class,
+    };
+    len += digits;
+    let next = rest.get(len);
+    if digits == 0 || (open > 0 && next != Some(&b')')) {
+        return None;
+    }
+    let quantified = open == 0 && matches!(next, Some(b'*' | b'+' | b'-' | b'?'));
+    (!quantified).then_some(at + len + open)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{LineTable, PatternTable, TextTable, fixed_start, line_key, pattern_key};
+
+    static TEXT: &[(&str, u8)] = &[("fire damage", 1), ("damage", 2), ("fire", 3)];
+
+    #[test]
+    fn text_scan_takes_the_earliest_then_the_longest_match() {
+        let table = TextTable::new(&[TEXT]);
+        let found = |line| table.scan(line).map(|s| (*s.value, s.rest));
+        assert_eq!(found("cold damage, fire"), Some((2, "cold , fire".into())));
+        assert_eq!(found("more fire damage"), Some((1, "more ".into())));
+        assert_eq!(found("cold"), None);
+    }
+
+    static PATTERNS: &[(&str, u8)] = &[
+        ("^gain ", 1),
+        ("(%d+) charges?", 2),
+        ("charge", 3),
+        ("(%d+) charges", 4),
+    ];
+
+    #[test]
+    fn pattern_scan_anchors_and_prefers_the_longest_key() {
+        let table = PatternTable::from_tables(&[PATTERNS]);
+        let found = |line| {
+            let scanned = table.scan(line)?;
+            Some((*scanned.value, scanned.rest, scanned.captures.num(1)))
+        };
+        assert_eq!(found("gain 5 charges"), Some((1, "5 charges".into(), 0.0)));
+        assert_eq!(found("5 charges"), Some((2, String::new(), 5.0)));
+        assert_eq!(found("you gain charge"), Some((3, "you gain ".into(), 0.0)));
+    }
+
+    #[test]
+    fn keys_hold_the_fixed_start() {
+        assert_eq!(fixed_start("^enemies? %(x"), b"enemie");
+        assert_eq!(fixed_start("per %+5"), b"per +5");
+        assert_eq!(line_key(b"+1.5% to 10-20 x."), b"\0% to \0\0 x.");
+        assert_eq!(
+            pattern_key(b"%+([%d%.]+)%% to (%d+)%-(%d+) x"),
+            b"\0% to \0\0 x"
+        );
+        assert_eq!(pattern_key(b"([%+%-]?%d+)%%? to"), b"\0");
+        assert_eq!(pattern_key(b"at least 40 (%a+)"), b"at least \0 ");
+    }
+
+    #[test]
+    fn line_table_matches_whole_lines() {
+        let entries = [("gain (%d+) life", 1), ("gain (%d+) (%a+)", 2)];
+        let table = LineTable::new(entries.iter().map(|&(key, id)| (key.to_owned(), id)));
+        let found = |line| {
+            table
+                .find(line)
+                .map(|(id, captures)| (*id, captures.num(1)))
+        };
+        assert_eq!(found("gain 5 life"), Some((2, 5.0)));
+        assert_eq!(found("gain 5 mana"), Some((2, 5.0)));
+        assert_eq!(found("gain 5 life now"), None);
+    }
 }

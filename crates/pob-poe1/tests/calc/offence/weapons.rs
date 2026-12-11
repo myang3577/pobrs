@@ -479,7 +479,7 @@ fn disable_weapons_buff_sets_unarmed_and_unencumbered_conditions() -> TestResult
         plain * 2.0
     );
     assert_eq!(
-        damage(&["100% increased Damage while Unencumbered"])?,
+        damage(&["100% increased Damage while you are Unencumbered"])?,
         plain * 2.0
     );
     Ok(())

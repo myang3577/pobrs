@@ -468,5 +468,6 @@ fn actor_env<'e>(env: &'e Env<'_>, db: ModDB<'e>) -> Env<'e> {
         skill_ailments: SkillAilments::default(),
         flask_recoveries: PendingFlaskRecoveries::default(),
         minion_buffs: Vec::new(),
+        keystones: Vec::new(),
     }
 }

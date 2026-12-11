@@ -256,6 +256,14 @@ pub(super) fn calculate_with(
         breakdown::capture_output(b, out);
     }
     player_misc::calculate(env, out);
+    for stat in [
+        "LowestAttribute",
+        "LowestOfArmourAndEvasion",
+        "LowestOfMaximumLifeAndMaximumMana",
+        "MaximumLifeManaDifference",
+    ] {
+        env.db.state.set_stat(stat, out.stat(stat));
+    }
     derived_keys::calculate(env, out);
     derived_keys::survival_time(env, out);
     recoup_degen::calculate(env, out);

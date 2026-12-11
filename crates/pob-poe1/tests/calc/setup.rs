@@ -206,7 +206,15 @@ fn a_hitting_main_skill_implies_hit_recently_but_not_killed_recently() -> TestRe
     Ok(())
 }
 
-const AVATAR: Node = Node(2, "Avatar of Fire", "keystone", &[]);
+const AVATAR: Node = Node(
+    2,
+    "Avatar of Fire",
+    "keystone",
+    &[
+        "50% of Physical, Cold and Lightning Damage Converted to Fire Damage",
+        "Deal no Non-Fire Damage",
+    ],
+);
 
 #[test]
 fn a_keystone_granted_by_config_and_the_tree_applies_once() -> TestResult {

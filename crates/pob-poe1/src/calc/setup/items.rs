@@ -348,24 +348,15 @@ fn distance_to_class_start(
     u32::try_from(path.len() - 1).ok()
 }
 
-fn jewel_class_start_inc(mods: &[Mod]) -> Option<f64> {
-    mods.iter().find_map(|m| {
-        if m.name != "JewelData" || m.mod_type != ModType::List {
-            return None;
-        }
-        let ModValue::ListEntry(map) = &m.value else {
-            return None;
-        };
-        let is_split = matches!(
-            map.get("key"),
-            Some(ModValue::Text(k)) if k == "jewelIncEffectFromClassStart"
-        );
-        if is_split {
-            map.get("value").and_then(ModValue::as_number)
-        } else {
-            None
-        }
-    })
+/// The number that a jewel stores under `key` (`jewelData`).
+pub(super) fn jewel_data(mods: &[Mod], key: &str) -> Option<f64> {
+    let entries = mods.iter().filter(|m| m.name == "JewelData");
+    let mut entries = entries.filter_map(|m| match &m.value {
+        ModValue::ListEntry(entry) => Some(entry),
+        _ => None,
+    });
+    let entry = entries.find(|e| matches!(e.get("key"), Some(ModValue::Text(k)) if k == key))?;
+    entry.get("value")?.as_number()
 }
 
 pub(super) fn apply_split_personality(
@@ -385,7 +376,7 @@ pub(super) fn apply_split_personality(
         else {
             continue;
         };
-        let Some(inc_per_node) = jewel_class_start_inc(mods) else {
+        let Some(inc_per_node) = jewel_data(mods, "jewelIncEffectFromClassStart") else {
             continue;
         };
         let Some(dist) = distance_to_class_start(tree, &links, &alloc, class, node_id) else {
