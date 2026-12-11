@@ -124,12 +124,17 @@ function allocateNodes(
  * DPS.
  */
 const POWER_STAT_KEYS: Readonly<Record<PowerStat, readonly string[]>> = {
+  chaos_max_hit: ["ChaosMaximumHitTaken"],
+  cold_max_hit: ["ColdMaximumHitTaken"],
   combined_dps: ["CombinedDPS", "TotalDPS"],
   dps: ["TotalDPS"],
   ehp: ["TotalEHP"],
   es: ["EnergyShield"],
+  fire_max_hit: ["FireMaximumHitTaken"],
   full_dps: ["FullDPS"],
   life: ["Life"],
+  lightning_max_hit: ["LightningMaximumHitTaken"],
+  physical_max_hit: ["PhysicalMaximumHitTaken"],
 };
 
 interface NodePowerContext {
