@@ -386,16 +386,9 @@ fn fist_of_war(
     Some(Mod::number("AreaOfEffect", ModType::Inc, area).with_source("Fist of War Boosted AoE"))
 }
 
-/// Applies the warcries that exert the skill, and Fist of War. `speed` is the number of uses per
-/// second with both hands. Returns the modifiers that the skill gets.
-pub(in super::super) fn exert<'a>(
-    env: &Env<'a>,
-    skill: &MainSkill<'a>,
-    db: &mut ModDB<'_>,
-    cfg: &EvalConfig,
-    speed: f64,
-    out: &mut Poe1CalcOutput,
-) -> Vec<Mod> {
+/// Sets the effects of exerted attacks to those of a pass without a warcry. Upstream keeps the
+/// effects of the last pass, which is the off hand pass of a dual wielded attack.
+pub(in super::super) fn reset_effects(out: &mut Poe1CalcOutput) {
     for name in [
         "AilmentWarcryEffect",
         "OffensiveWarcryEffect",
@@ -407,6 +400,19 @@ pub(in super::super) fn exert<'a>(
         out.set(name, 1.0);
     }
     out.set("GlobalWarcryUptimeRatio", 0.0);
+}
+
+/// Applies the warcries that exert the skill, and Fist of War. `speed` is the number of uses per
+/// second with both hands. Returns the modifiers that the skill gets.
+pub(in super::super) fn exert<'a>(
+    env: &Env<'a>,
+    skill: &MainSkill<'a>,
+    db: &mut ModDB<'_>,
+    cfg: &EvalConfig,
+    speed: f64,
+    out: &mut Poe1CalcOutput,
+) -> Vec<Mod> {
+    reset_effects(out);
     out.set("ExertedAttackUptimeRatio", 0.0);
     let mut mods = Vec::new();
     if exertable(skill) {

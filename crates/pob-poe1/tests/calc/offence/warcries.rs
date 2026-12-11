@@ -13,6 +13,7 @@ type CalcResult = Result<Poe1CalcOutput, Box<dyn std::error::Error>>;
 
 const COOLDOWN: f64 = 8.0;
 const CAST_TIME: f64 = 0.8;
+const ALLIES: &str = r#"<Input name="multiplierNearbyAlly" number="3"/>"#;
 
 /// Game data with a warcry that has the modifiers.
 fn bundle_with_cry(
@@ -53,13 +54,23 @@ fn evaluate(
 ) -> CalcResult {
     let gear = [Gear {
         slot: "Weapon 1",
-        text: item("Rusted Sword", &["Quality: 0", "Physical Damage: 15"]),
+        text: item("Rusted Sword", &["Quality: 0"]),
     }];
+    evaluate_with(bundle, &gear, main, mods, config)
+}
+
+fn evaluate_with(
+    bundle: GameDataBundle,
+    gear: &[Gear],
+    main: u32,
+    mods: &[(&str, &str, Value)],
+    config: &[&str],
+) -> CalcResult {
     let gems = [gem("TestStrike"), gem("TestCry")].concat();
     let groups =
         format!(r#"<Skill enabled="true" mainActiveSkill="{main}" slot="">{gems}</Skill>"#);
     let spec = Spec {
-        gear: &gear,
+        gear,
         groups: &groups,
         config,
         ..Spec::default()
@@ -82,9 +93,8 @@ fn rallying_cry_exerts_attacks_with_damage_for_each_ally() -> TestResult {
         ("RallyingExertedAttacks", 5.0),
         ("RallyingCryExertDamageBonus", 10.0),
     ];
-    let allies = [r#"<Input name="multiplierNearbyAlly" number="3"/>"#];
-    let plain = evaluate(bundle_with_cry("Other Cry", &[])?, 1, &[], &allies)?;
-    let out = evaluate(bundle_with_cry("Rallying Cry", &mods)?, 1, &[], &allies)?;
+    let plain = evaluate(bundle_with_cry("Other Cry", &[])?, 1, &[], &[ALLIES])?;
+    let out = evaluate(bundle_with_cry("Rallying Cry", &mods)?, 1, &[], &[ALLIES])?;
     let uptime = uptime(&out, 5.0);
     assert!(uptime > 0.0 && uptime < 1.0);
     assert_close(out.stat("RallyingExertsCount"), 5.0);
@@ -165,5 +175,30 @@ fn warcry_speed_shortens_the_cast_time_of_a_warcry() -> TestResult {
     let faster = [("WarcrySpeed", "INC", json!(60.0))];
     let out = evaluate(bundle_with_cry("Other Cry", &[])?, 2, &faster, &[])?;
     assert_close(out.stat("WarcryCastTime"), 0.5);
+    Ok(())
+}
+
+#[test]
+fn only_the_main_hand_gets_the_damage_of_rallying_cry() -> TestResult {
+    let mods = [
+        ("RallyingExertedAttacks", 5.0),
+        ("RallyingCryExertDamageBonus", 10.0),
+    ];
+    let dual = |cry: GameDataBundle| {
+        let sword = || item("Rusted Sword", &["Quality: 0"]);
+        let gear = ["Weapon 1", "Weapon 2"].map(|slot| Gear {
+            slot,
+            text: sword(),
+        });
+        evaluate_with(cry, &gear, 1, &[], &[ALLIES])
+    };
+    let plain = dual(bundle_with_cry("Other Cry", &[])?)?;
+    let out = dual(bundle_with_cry("Rallying Cry", &mods)?)?;
+    let effect = 1.0 + 0.3 * uptime(&out, 5.0);
+    assert_close(out.stat("OffensiveWarcryEffect"), 1.0);
+    assert_close(
+        out.stat("AverageDamage") / plain.stat("AverageDamage"),
+        f64::midpoint(effect, 1.0),
+    );
     Ok(())
 }

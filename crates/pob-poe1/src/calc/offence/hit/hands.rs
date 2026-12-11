@@ -44,6 +44,7 @@ pub(in crate::calc::offence) fn run<'a, 'e>(
         record_hand("OffHand", &off.out, out);
         let off_hand_speed = db.flag(&["UseOffhandAttackSpeed"], cfg);
         combine_hands(out, &off.out, double_hits, off_hand_speed);
+        timing::warcry::reset_effects(out);
         (main, off)
     });
     Passes {
@@ -53,10 +54,9 @@ pub(in crate::calc::offence) fn run<'a, 'e>(
     }
 }
 
-/// Effects of warcries and Fist of War on the hits of both hands.
-const WARCRY_EFFECTS: &[&str] = &[
-    "OffensiveWarcryEffect",
-    "MaxOffensiveWarcryEffect",
+/// Effects of warcries and Fist of War on the hits of both hands. Upstream applies the damage of
+/// Rallying Cry to the main hand only (`CalcOffence.lua:2649`).
+const SHARED_EFFECTS: &[&str] = &[
     "AvgFistOfWarDamageEffect",
     "MaxFistOfWarDamageEffect",
     "IntimidatingUpTimeRatio",
@@ -75,7 +75,7 @@ fn off_hand_hit_pass<'a, 'e>(
     // Both hands share the player output upstream (`ModStore:GetStat`), so the off hand needs
     // the pools that the cost checks read.
     seed_offence_pools(&mut off, out);
-    for key in WARCRY_EFFECTS {
+    for key in SHARED_EFFECTS {
         if let Some(effect) = out.stats.get(*key) {
             off.set(key, *effect);
         }
