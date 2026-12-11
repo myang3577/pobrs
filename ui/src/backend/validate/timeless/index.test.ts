@@ -20,6 +20,8 @@ const APPLY = "apply_timeless_seed";
 const LETHAL_PRIDE = 2;
 const SOCKET = 8;
 const REQUEST: TimelessSeedSearchRequest = {
+  allocated_only: false,
+  conqueror: "Kaom",
   filters: [{ min_count: 1, mod_id: "karui_notable_double_damage", weight: 2.5 }],
   jewel_type: LETHAL_PRIDE,
   socket_node_id: SOCKET,
@@ -154,7 +156,7 @@ describe("timeless finder browser backend", () => {
       ...REQUEST,
       filters: [
         ...REQUEST.filters.map((filter) => ({ ...filter, min_count: 0 })),
-        { mod_id: "karui_notable_strength", weight: 4 },
+        { min_count: 0, mod_id: "karui_notable_strength", weight: 4 },
       ],
     });
     expect(result.results.map(({ seed, total_score }) => [seed, total_score])).toStrictEqual([
@@ -162,12 +164,9 @@ describe("timeless finder browser backend", () => {
       [10_500, 2.5],
       [12_000, 2.5],
     ]);
-    const capped = await mock.findTimelessSeeds({ ...REQUEST, max_results: 1 });
-    expect(capped.total_matches).toBe(2);
-    expect(capped.results.map(({ seed }) => seed)).toStrictEqual([10_500]);
     const strict = await mock.findTimelessSeeds({
       ...REQUEST,
-      filters: [{ min_count: 2, mod_id: "karui_notable_double_damage" }],
+      filters: [{ min_count: 2, mod_id: "karui_notable_double_damage", weight: 1 }],
     });
     expect(strict.results).toStrictEqual([]);
   });
@@ -176,7 +175,8 @@ describe("timeless finder browser backend", () => {
     const mock = await loadedMock();
     const request = {
       ...REQUEST,
-      filters: [{ mod_id: "vaal_notable_life" }],
+      conqueror: "Doryani",
+      filters: [{ min_count: 0, mod_id: "vaal_notable_life", weight: 1 }],
       jewel_type: 1,
     };
     const all = await mock.findTimelessSeeds(request);

@@ -20,7 +20,6 @@ mod variant;
 
 pub use bases::{ItemBase, ItemBases};
 pub use controls::{ItemControlMeta, RollableModLine};
-pub use parse::ParseOptions;
 pub use pob_core::item_variant::{VariantOption, VariantSelection};
 pub use tools::{
     DEFAULT_ITEM_AFFIX_QUALITY, RangeInput, apply_range, apply_value_scalar, is_mod_line_scalable,

@@ -123,7 +123,7 @@ pub fn write_all(out: &Path) -> Result<Vec<PathBuf>, String> {
             .map_err(|err| format!("failed to create {}: {err}", dir.display()))?;
         for build in builds(game) {
             let path = dir.join(format!("{}.xml", build.id));
-            fs::write(&path, render::build_xml(game, build))
+            fs::write(&path, render::build_xml(game, build)?)
                 .map_err(|err| format!("failed to write {}: {err}", path.display()))?;
             written.push(path);
         }

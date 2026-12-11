@@ -33,11 +33,8 @@ use crate::state::items::{new_raw_item, next_item_id};
 use crate::state::passive::spec_and_tree;
 use crate::{AppError, AppState, GameBundle};
 
-/// Result count of a search request without `max_results`.
-const DEFAULT_MAX_RESULTS: usize = 50;
-
-/// Most results of one search.
-const MAX_RESULTS: usize = 200;
+/// Maximum number of search results.
+const MAX_RESULTS: usize = 50;
 
 /// The `PoE` 1 build, bundle, spec, and tree of the active build.
 struct FinderContext<'a> {

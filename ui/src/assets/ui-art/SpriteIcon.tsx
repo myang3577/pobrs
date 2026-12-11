@@ -11,8 +11,6 @@ const ZERO = 0;
 interface SpriteIconProps {
   readonly game: Game;
   readonly rect: SpriteRect | undefined;
-  /** Optional version token for cache busting. Defaults to the active manifest version. */
-  readonly version?: string | undefined;
   /** Target rendered width in CSS pixels. */
   readonly width: number;
   /** Target rendered height in CSS pixels. Defaults to `width`. */
@@ -69,13 +67,12 @@ function buildCropStyle({
 function SpriteIcon({
   game,
   rect,
-  version,
   width,
   height,
   className,
 }: SpriteIconProps): JSX.Element | undefined {
   const assets = useAssetManifest();
-  const resolvedVersion = version ?? contextAssetVersion(assets);
+  const resolvedVersion = contextAssetVersion(assets);
   const targetHeight = height ?? width;
   const outerStyle = useMemo<CSSProperties>(
     () => ({ height: targetHeight, width }),

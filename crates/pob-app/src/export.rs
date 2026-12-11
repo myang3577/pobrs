@@ -102,7 +102,6 @@ const EXPORT_PLAYER_STATS: &[&str] = &[
 
 /// Encodes `spec` into an official passive tree URL, omitting start nodes when `tree` is loaded.
 pub(crate) fn encode_spec_url(
-    game: Game,
     spec: &TreeSpec,
     tree: Option<&PassiveTreeData>,
 ) -> Result<String, TreeUrlError> {
@@ -113,7 +112,7 @@ pub(crate) fn encode_spec_url(
             .filter(|&id| is_start_node(tree, id))
             .collect()
     });
-    encode_tree_url_excluding(game, spec, &excluded, None)
+    encode_tree_url_excluding(spec, &excluded)
 }
 
 /// Extracts finite standard `<PlayerStat>` entries from `output` in deterministic key order.
@@ -145,7 +144,7 @@ pub(crate) fn prepared_export_document(
     for spec in &mut export_doc.specs {
         // An inactive spec of an unknown tree version must not block the export of the build.
         let tree = bundle.and_then(|b| b.tree_for_version(spec.tree_version.as_deref()).ok());
-        if let Ok(url) = encode_spec_url(export_doc.game, spec, tree) {
+        if let Ok(url) = encode_spec_url(spec, tree) {
             spec.url = Some(url);
         }
     }

@@ -16,7 +16,7 @@ use super::{place, subgraph_ids};
 use crate::calc::config::Config;
 use crate::calc::gear;
 use crate::calc::setup::active_spec;
-use crate::item::{ItemBase, ParseOptions, apply_value_scalar};
+use crate::item::{ItemBase, ItemBases, apply_value_scalar};
 
 /// A passive in a mounted cluster jewel, including its child sockets.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -68,10 +68,10 @@ pub fn cluster_subgraphs(doc: &BuildDocument, tree: &PassiveTreeData) -> Cluster
     let Some(spec) = active_spec(doc) else {
         return subgraphs;
     };
-    let mut options = ParseOptions::default();
+    let mut options = ItemBases::default();
     for &(name, _) in CLUSTER_BASES {
         // Magic jewel names can include affixes around the base name.
-        options.bases.insert(ItemBase {
+        options.insert(ItemBase {
             name: name.to_owned(),
             item_type: "Jewel".to_owned(),
             ..ItemBase::default()

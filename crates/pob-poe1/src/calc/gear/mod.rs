@@ -15,8 +15,7 @@ use super::cluster;
 use super::modlib::{self, round};
 use super::setup::slot_mods;
 use crate::item::{
-    DEFAULT_ITEM_AFFIX_QUALITY, ItemBases, ItemRarity, ParseOptions, ParsedItem, RangeInput,
-    apply_range,
+    DEFAULT_ITEM_AFFIX_QUALITY, ItemBases, ItemRarity, ParsedItem, RangeInput, apply_range,
 };
 use crate::mod_parser::{JoinMode, parse_tagged_lines};
 
@@ -63,7 +62,7 @@ fn active_slots(doc: &BuildDocument) -> &[SlotAssignment] {
 pub(super) fn equipped_parsed(
     doc: &BuildDocument,
     spec: &TreeSpec,
-    options: &ParseOptions,
+    options: &ItemBases,
     ignore_jewel_limits: bool,
 ) -> Vec<(String, u32, ParsedItem)> {
     let use_second = use_second_weapon_set(doc);
@@ -95,7 +94,7 @@ fn find_item(doc: &BuildDocument, id: u32) -> Option<&RawItem> {
 fn tree_jewels(
     doc: &BuildDocument,
     spec: &TreeSpec,
-    options: &ParseOptions,
+    options: &ItemBases,
     ignore_jewel_limits: bool,
 ) -> Vec<(u32, u32, ParsedItem)> {
     let mut limits: HashMap<String, u32> = HashMap::new();
@@ -115,7 +114,7 @@ fn tree_jewels(
 /// Counts a jewel towards its `Limited to` key. Returns `false` when the limit is already used.
 fn within_jewel_limit(
     parsed: &ParsedItem,
-    options: &ParseOptions,
+    options: &ItemBases,
     limits: &mut HashMap<String, u32>,
 ) -> bool {
     let Some(limit) = parsed.limit else {
@@ -124,7 +123,7 @@ fn within_jewel_limit(
     let timeless = parsed
         .base_name
         .as_deref()
-        .and_then(|base| options.bases.get(base))
+        .and_then(|base| options.get(base))
         .is_some_and(|base| base.sub_type.as_deref() == Some("Timeless"));
     let key = if timeless {
         "Historic".to_owned()
@@ -194,7 +193,7 @@ pub(super) fn active_item_lines(item: &ParsedItem) -> Vec<String> {
 pub(super) fn socketed_jewels(
     doc: &BuildDocument,
     spec: &TreeSpec,
-    options: &ParseOptions,
+    options: &ItemBases,
     ignore_jewel_limits: bool,
 ) -> Vec<(u32, ParsedItem)> {
     tree_jewels(doc, spec, options, ignore_jewel_limits)
@@ -464,7 +463,7 @@ pub(super) fn process(
     slot: &str,
     raw: &RawItem,
     data: &GameDataBundle,
-    options: &ParseOptions,
+    options: &ItemBases,
 ) -> (SlotItem, ParsedItem, Vec<Mod>) {
     process_parsed(slot, raw.id, ParsedItem::from_raw_item(raw, options), data)
 }

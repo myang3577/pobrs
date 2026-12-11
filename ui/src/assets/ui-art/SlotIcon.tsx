@@ -6,24 +6,16 @@ import { useAssetManifest } from "./resolvers/asset-context-state";
 interface SlotIconProps {
   readonly slot: string;
   readonly item?: SlotItemHint | undefined;
-  readonly className?: string | undefined;
-}
-
-function slotImageClass(className: string | undefined): string {
-  if (className === undefined) {
-    return "slot-silhouette-icon";
-  }
-  return `slot-silhouette-icon ${className}`;
 }
 
 /** Renders a subtle equipment slot silhouette icon (`aria-hidden="true"`), or nothing if absent. */
-function SlotIcon({ slot, item, className }: SlotIconProps): JSX.Element | undefined {
+function SlotIcon({ slot, item }: SlotIconProps): JSX.Element | undefined {
   const assets = useAssetManifest();
   const url = resolveSlotIconUrl(assets, { item, slot });
   if (url === undefined) {
     return undefined;
   }
-  return <img className={slotImageClass(className)} src={url} alt="" aria-hidden="true" />;
+  return <img className="slot-silhouette-icon" src={url} alt="" aria-hidden="true" />;
 }
 
 export { SlotIcon };

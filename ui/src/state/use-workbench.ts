@@ -10,7 +10,6 @@ import type {
   IpcClient,
   TreeGraphView,
 } from "../backend/types";
-import { createIpcClient, errorMessage } from "../backend/ipc";
 import { useEffect, useMemo, useState } from "react";
 import type { Banners } from "./use-banners";
 import type { BuildEdits } from "./use-build-edits";
@@ -18,6 +17,7 @@ import { GAME_LABELS } from "../shared/game-labels";
 import type { SavedBuilds } from "./use-saved-builds";
 import type { TabDrafts } from "./use-tab-drafts";
 import { createMutationQueue } from "./mutation-queue";
+import { errorMessage } from "../backend/ipc";
 import { useBanners } from "./use-banners";
 import { useBuildEdits } from "./use-build-edits";
 import { useSavedBuilds } from "./use-saved-builds";
@@ -249,8 +249,7 @@ function useActions(
 }
 
 /** Holds the backend state of the workbench and the actions that change it. */
-function useWorkbench(providedClient?: IpcClient): Workbench {
-  const client = useMemo(() => providedClient ?? createIpcClient(), [providedClient]);
+function useWorkbench(client: IpcClient): Workbench {
   const queue = useMemo(() => createMutationQueue(), []);
   const snapshot = useSnapshot(client);
   const banners = useBanners(queue, snapshot.refresh);

@@ -14,7 +14,6 @@ const FIRST_INDEX = 0;
 
 interface OilRecipeChipsProps {
   readonly recipe: readonly string[];
-  readonly iconSize?: number | undefined;
 }
 
 function renderOilIcon(
@@ -51,17 +50,14 @@ function renderOilIcon(
  * Renders an anoint/instill recipe with crisp inline oil/emotion icons while preserving the exact
  * `"Name • Name • Name"` text content for accessibility and tests.
  */
-function OilRecipeChips({
-  recipe,
-  iconSize = DEFAULT_OIL_ICON_SIZE,
-}: OilRecipeChipsProps): JSX.Element {
+function OilRecipeChips({ recipe }: OilRecipeChipsProps): JSX.Element {
   const assets = useAssetManifest();
   return (
     <>
       {withKeys(recipe, (raw) => raw).map((entry, index) => (
         <Fragment key={entry.key}>
           {index > FIRST_INDEX && " • "}
-          {renderOilIcon(assets, { raw: entry.item, size: iconSize })}
+          {renderOilIcon(assets, { raw: entry.item, size: DEFAULT_OIL_ICON_SIZE })}
           {shortIngredientName(entry.item)}
         </Fragment>
       ))}

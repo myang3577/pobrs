@@ -3,7 +3,7 @@
 use pob_core::Game;
 use pob_core::build_xml::{ModRange, RawItem};
 use pob_core::item_variant::parse_group_selection;
-use pob_poe1::item::{ParseOptions, ParsedItem};
+use pob_poe1::item::{ItemBases, ParsedItem};
 use pob_poe2::item::parse_mod_line;
 
 use super::controls::{ItemRollableMod, VariantSlot, poe1_controls_meta, poe2_controls_meta};
@@ -271,13 +271,12 @@ fn candidate_line_indices(
     game: Game,
     raw: &RawItem,
     rollable: &ItemRollableMod,
-    options: Option<&ParseOptions>,
+    options: Option<&ItemBases>,
 ) -> Vec<usize> {
     let lines: Vec<&str> = raw.text.lines().collect();
     match game {
         Game::Poe1 => {
-            let parsed =
-                ParsedItem::from_raw_item(raw, options.unwrap_or(&ParseOptions::default()));
+            let parsed = ParsedItem::from_raw_item(raw, options.unwrap_or(&ItemBases::default()));
             let raw_target = poe1_mod_line_raw(&parsed, rollable.line_id);
             lines
                 .iter()
@@ -308,10 +307,10 @@ fn effective_range_at(
     game: Game,
     raw: &RawItem,
     line_id: usize,
-    options: Option<&ParseOptions>,
+    options: Option<&ItemBases>,
 ) -> Option<f64> {
     let meta = match game {
-        Game::Poe1 => poe1_controls_meta(raw, options.unwrap_or(&ParseOptions::default())),
+        Game::Poe1 => poe1_controls_meta(raw, options.unwrap_or(&ItemBases::default())),
         Game::Poe2 => poe2_controls_meta(raw, None),
     };
     meta.rollable_mods
@@ -326,7 +325,7 @@ pub(super) fn apply_text_mod_range(
     item: &mut RawItem,
     rollable: &ItemRollableMod,
     value: f64,
-    options: Option<&ParseOptions>,
+    options: Option<&ItemBases>,
 ) -> Result<(), AppError> {
     let lines: Vec<&str> = item.text.lines().collect();
     let probe = if (rollable.range - 0.1234).abs() > 0.05 {

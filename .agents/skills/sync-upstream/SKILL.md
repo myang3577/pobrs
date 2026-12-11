@@ -103,13 +103,11 @@ compiled game data (`src-tauri/resources/data/`), and never merge a pull request
 
    ```sh
    mise exec -- cargo run --release --locked -p pob-parity -- verify \
-     --game all \
-     --include-synthetic \
      --corpus <pobrs-parity-dir> \
      --data src-tauri/resources/data
    ```
 
-3. Resolve every mismatch or newly unimplemented key until parity holds.
+3. Resolve every mismatch, unimplemented key, and build failure until verification succeeds.
 4. Commit, push, and open a PR for updated golden snapshots in `pobrs-parity` (if refreshed), then
    update `[parity] commit` in `docs/upstream-pins.toml` and the status summary in `docs/parity.md`.
 

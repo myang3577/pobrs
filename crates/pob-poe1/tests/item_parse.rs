@@ -11,7 +11,7 @@ mod item_parse {
     mod tools;
 }
 
-use pob_poe1::item::{ItemBase, ItemBases, ParseOptions, ParsedItem};
+use pob_poe1::item::{ItemBase, ItemBases, ParsedItem};
 
 /// Builds a rare item text around `body`, like the upstream `raw` helper.
 fn raw(body: &str, base: &str) -> String {
@@ -24,7 +24,7 @@ fn parse(body: &str) -> ParsedItem {
 }
 
 /// Base table with the bases used by the base-dependent tests.
-fn sample_bases() -> ParseOptions {
+fn sample_bases() -> ItemBases {
     let mut bases = ItemBases::new();
     let base = |name: &str, item_type: &str| ItemBase {
         name: name.to_owned(),
@@ -51,8 +51,5 @@ fn sample_bases() -> ParseOptions {
         bases.insert(base(name, "Other"));
     }
     bases.insert(base("Cobalt Jewel", "Jewel"));
-    ParseOptions {
-        bases,
-        ..ParseOptions::default()
-    }
+    bases
 }

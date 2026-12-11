@@ -75,24 +75,14 @@ pub struct TimelessFinderCatalog {
     pub searchable_mods: Vec<TimelessModOption>,
 }
 
-fn default_weight() -> f64 {
-    1.0
-}
-
-fn default_max_results() -> usize {
-    super::DEFAULT_MAX_RESULTS
-}
-
 /// One Legion passive that the search looks for.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct TimelessModFilter {
     /// Legion passive id (`LegionNodeDef::id`).
     pub mod_id: String,
     /// Score of each passive that gets the Legion passive. Finite and at least zero.
-    #[serde(default = "default_weight")]
     pub weight: f64,
     /// Fewest passives that must get the Legion passive. Seeds with fewer are left out.
-    #[serde(default)]
     pub min_count: usize,
 }
 
@@ -104,16 +94,11 @@ pub struct TimelessSeedSearchRequest {
     /// Jewel socket of the active tree.
     pub socket_node_id: u32,
     /// Conqueror for the item text. Seeds change notables in the same way for each conqueror.
-    #[serde(default)]
-    pub conqueror: Option<String>,
+    pub conqueror: String,
     /// Legion passives to look for. At least one, each id once.
     pub filters: Vec<TimelessModFilter>,
     /// When true, only the passives that the active spec allocates count.
-    #[serde(default)]
     pub allocated_only: bool,
-    /// Most seeds in the result, clamped to 1 to 200.
-    #[serde(default = "default_max_results")]
-    pub max_results: usize,
 }
 
 /// A tree passive that gets a Legion passive of a filter.
@@ -159,7 +144,7 @@ pub struct TimelessSeedSearchResult {
     pub socket_node_id: u32,
     /// Number of seeds that the search read.
     pub seeds_scanned: usize,
-    /// Number of seeds that match the filters, also those after `max_results`.
+    /// Number of seeds that match the filters, including those beyond the result limit.
     pub total_matches: usize,
     /// Best seeds: highest score first, then most matches, then lowest seed.
     pub results: Vec<TimelessSeedMatch>,
@@ -178,7 +163,6 @@ pub struct ApplyTimelessSeedRequest {
     pub conqueror: String,
     /// When true and the socket holds a jewel of the same unique, that item changes in place.
     /// Else a new item is added.
-    #[serde(default)]
     pub replace_existing: bool,
 }
 

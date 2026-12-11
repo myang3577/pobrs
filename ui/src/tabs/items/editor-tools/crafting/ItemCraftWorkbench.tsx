@@ -13,7 +13,6 @@ import type {
 } from "../../../../backend/types";
 import { useMemo, useState } from "react";
 import { AffixPicker } from "./affix/AffixPicker";
-import type { AnointOption } from "./anoint/tree-notables";
 import { AnointPicker } from "./anoint/AnointPicker";
 import type { AnointRanking } from "./anoint/anoint-rank-settings";
 import type { AvailableAffixesFn } from "./affix/AffixPicker";
@@ -30,7 +29,6 @@ interface ItemCraftWorkbenchProps {
   readonly buildRevision?: number | undefined;
   readonly itemId: number;
   readonly craftState: ItemCraftState;
-  readonly notables?: readonly AnointOption[] | undefined;
   readonly tree?: TreeGraphView | undefined;
   readonly listBaseItems?: ((game: Game) => Promise<readonly BaseItemOption[]>) | undefined;
   readonly anointRanking?: AnointRanking | undefined;
@@ -65,7 +63,6 @@ function ItemCraftWorkbench({
   buildRevision,
   itemId,
   craftState,
-  notables,
   tree,
   listBaseItems,
   anointRanking,
@@ -81,7 +78,7 @@ function ItemCraftWorkbench({
   const [uncontrolledOpen, setUncontrolledOpen] = useState(false);
   const open = controlledOpen ?? uncontrolledOpen;
   const setOpen = onOpenChange ?? setUncontrolledOpen;
-  const resolvedNotables = useMemo(() => notables ?? treeNotablesOf(tree), [notables, tree]);
+  const resolvedNotables = useMemo(() => treeNotablesOf(tree), [tree]);
 
   async function applyPatch(patch: ItemCraftPatch): Promise<boolean> {
     return onUpdateCraft(itemId, patch);

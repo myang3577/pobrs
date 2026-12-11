@@ -25,11 +25,8 @@ pub const MAX_TREE_URL_VERSION: u32 = 6;
 /// Base offset of synthetic cluster jewel subgraph node IDs (`0x10000`).
 pub const CLUSTER_NODE_OFFSET: u32 = 65_536;
 
-/// Default official `PoE` 1 passive skill tree URL prefix.
-pub const DEFAULT_POE1_TREE_URL_PREFIX: &str = "https://www.pathofexile.com/passive-skill-tree/";
-
-/// Default official `PoE` 2 passive skill tree URL prefix.
-pub const DEFAULT_POE2_TREE_URL_PREFIX: &str = "https://www.pathofexile.com/passive-skill-tree/";
+/// Official passive skill tree URL prefix.
+pub const TREE_URL_PREFIX: &str = "https://www.pathofexile.com/passive-skill-tree/";
 
 /// Maximum number of entries per counted binary section (`u8::MAX`).
 const MAX_SECTION_ENTRIES: usize = u8::MAX as usize;
@@ -45,15 +42,6 @@ const STANDARD_LENIENT: GeneralPurpose = GeneralPurpose::new(
     &alphabet::STANDARD,
     GeneralPurposeConfig::new().with_decode_padding_mode(DecodePaddingMode::Indifferent),
 );
-
-/// Returns the default official passive tree URL prefix for `game`.
-#[must_use]
-pub const fn default_tree_url_prefix(game: Game) -> &'static str {
-    match game {
-        Game::Poe1 => DEFAULT_POE1_TREE_URL_PREFIX,
-        Game::Poe2 => DEFAULT_POE2_TREE_URL_PREFIX,
-    }
-}
 
 /// Decoded contents of an official Path of Exile passive skill tree URL.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -354,19 +342,15 @@ fn encode_header(spec: &TreeSpec) -> Result<[u8; 6], TreeUrlError> {
 
 /// Encodes `spec` into a canonical version 6 official passive skill tree URL.
 ///
-/// Uses [`default_tree_url_prefix`] when `prefix` is `None`. Node IDs are deduplicated and sorted
-/// in ascending order to match upstream `PassiveSpec:EncodeURL`.
+/// Node IDs are deduplicated and sorted in ascending order to match upstream
+/// `PassiveSpec:EncodeURL`.
 ///
 /// # Errors
 ///
 /// Returns [`TreeUrlError::MissingClassId`] when `spec.class_id` is `None`, or
 /// [`TreeUrlError::ValueOutOfRange`] if a header field exceeds the binary format width.
-pub fn encode_tree_url(
-    game: Game,
-    spec: &TreeSpec,
-    prefix: Option<&str>,
-) -> Result<String, TreeUrlError> {
-    encode_tree_url_excluding(game, spec, &[], prefix)
+pub fn encode_tree_url(spec: &TreeSpec) -> Result<String, TreeUrlError> {
+    encode_tree_url_excluding(spec, &[])
 }
 
 /// Partitioned binary sections ready to be serialized into a version 6 tree URL.
@@ -429,10 +413,8 @@ fn push_encoded_node(id: u32, mastery_map: &BTreeMap<u32, u32>, sections: &mut E
 /// Returns [`TreeUrlError::MissingClassId`] when `spec.class_id` is `None`, or
 /// [`TreeUrlError::ValueOutOfRange`] if a header field exceeds the binary format width.
 pub fn encode_tree_url_excluding(
-    game: Game,
     spec: &TreeSpec,
     excluded_nodes: &[u32],
-    prefix: Option<&str>,
 ) -> Result<String, TreeUrlError> {
     let header = encode_header(spec)?;
     let sections = partition_encoded_nodes(spec, excluded_nodes);
@@ -458,8 +440,7 @@ pub fn encode_tree_url_excluding(
     }
 
     let encoded = URL_SAFE.encode(bytes);
-    let url_prefix = prefix.unwrap_or_else(|| default_tree_url_prefix(game));
-    Ok(format!("{url_prefix}{encoded}"))
+    Ok(format!("{TREE_URL_PREFIX}{encoded}"))
 }
 
 #[cfg(test)]

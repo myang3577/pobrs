@@ -114,7 +114,7 @@ fn config_xml(build: &SyntheticBuild) -> String {
 }
 
 /// Renders a complete build file.
-pub(super) fn build_xml(game: Game, build: &SyntheticBuild) -> String {
+pub(super) fn build_xml(game: Game, build: &SyntheticBuild) -> Result<String, String> {
     let (root, target_version) = match game {
         Game::Poe1 => ("PathOfBuilding", "3_0"),
         Game::Poe2 => ("PathOfBuilding2", "0_1"),
@@ -123,7 +123,8 @@ pub(super) fn build_xml(game: Game, build: &SyntheticBuild) -> String {
     let bandit = build
         .bandit
         .map_or_else(String::new, |b| format!(" bandit=\"{b}\""));
-    let class_id = class_id(game, build.class_name).unwrap_or(0);
+    let class_id = class_id(game, build.class_name)
+        .ok_or_else(|| format!("unknown {game} class: {}", build.class_name))?;
     let skills: Vec<String> = build
         .skills
         .iter()
@@ -147,7 +148,7 @@ pub(super) fn build_xml(game: Game, build: &SyntheticBuild) -> String {
             )
         })
         .collect();
-    format!(
+    Ok(format!(
         "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<{root}>\n\
          \t<Build level=\"{level}\" className=\"{class}\" ascendClassName=\"None\" \
          targetVersion=\"{target_version}\" viewMode=\"TREE\" mainSocketGroup=\"1\" \
@@ -169,5 +170,20 @@ pub(super) fn build_xml(game: Game, build: &SyntheticBuild) -> String {
         items = items.join("\n"),
         slots = slots.join("\n"),
         config = config_xml(build),
-    )
+    ))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn unknown_class_is_an_error() {
+        let build = SyntheticBuild {
+            class_name: "unknown",
+            ..SyntheticBuild::BARE
+        };
+        assert!(build_xml(Game::Poe1, &build).is_err());
+        assert!(build_xml(Game::Poe2, &build).is_err());
+    }
 }

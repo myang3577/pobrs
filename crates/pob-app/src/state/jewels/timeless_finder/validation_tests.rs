@@ -8,6 +8,36 @@ use super::*;
 use crate::tests::bundle_with_tree;
 
 #[test]
+fn finder_requests_require_fields() -> TestResult {
+    let search = serde_json::to_value(request(vec![filter("karui_notable_strength", 0)], false))?;
+    for field in ["conqueror", "allocated_only"] {
+        let mut missing = search.clone();
+        missing
+            .as_object_mut()
+            .ok_or("not an object")?
+            .remove(field);
+        assert!(
+            serde_json::from_value::<TimelessSeedSearchRequest>(missing).is_err(),
+            "{field}"
+        );
+    }
+    for field in ["weight", "min_count"] {
+        let mut missing = search.clone();
+        missing["filters"][0]
+            .as_object_mut()
+            .ok_or("not an object")?
+            .remove(field);
+        assert!(
+            serde_json::from_value::<TimelessSeedSearchRequest>(missing).is_err(),
+            "{field}"
+        );
+    }
+    let apply = json!({"jewel_type": 2, "socket_node_id": 10, "seed": 10000, "conqueror": "Kaom"});
+    assert!(serde_json::from_value::<ApplyTimelessSeedRequest>(apply).is_err());
+    Ok(())
+}
+
+#[test]
 fn search_rejects_invalid_requests_and_missing_tables() -> TestResult {
     let state = finder_state("invalid")?;
     let invalid = |change: &dyn Fn(&mut TimelessSeedSearchRequest)| {
@@ -30,11 +60,11 @@ fn search_rejects_invalid_requests_and_missing_tables() -> TestResult {
     assert!(invalid(&|r| r.socket_node_id = 15));
     assert!(invalid(&|r| r.socket_node_id = 29712));
     assert!(invalid(&|r| r.socket_node_id = 99));
-    assert!(invalid(&|r| r.conqueror = Some("Doryani".to_owned())));
+    assert!(invalid(&|r| r.conqueror = "Doryani".to_owned()));
     assert!(invalid(&|r| r.jewel_type = 0));
     let mut brutal = request(vec![filter("maraketh_notable_dexterity", 0)], false);
     brutal.jewel_type = 3;
-    brutal.conqueror = None;
+    brutal.conqueror = "Asenath".to_owned();
     let missing = state.find_timeless_seeds(&brutal);
     assert!(
         matches!(missing, Err(AppError::InvalidInput(message)) if message.contains("Brutal Restraint"))

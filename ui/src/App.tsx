@@ -18,8 +18,7 @@ import { useBaselineComparison } from "./state/use-baseline-comparison";
 import { useWorkbench } from "./state/use-workbench";
 
 interface AppProps {
-  /** Backend client. Defaults to the Tauri backend, or the in-memory mock outside Tauri. */
-  readonly client?: IpcClient;
+  readonly client: IpcClient;
 }
 
 /** The build of the active game. `undefined` when the imported build is of the other game. */

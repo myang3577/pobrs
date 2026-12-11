@@ -28,12 +28,6 @@ pub struct AffixQuery {
     /// Case-insensitive substring matched against affix name, modifier lines, group, or tags.
     #[serde(default)]
     pub search: Option<String>,
-    /// Optional maximum required item level.
-    #[serde(default)]
-    pub max_level: Option<u16>,
-    /// Maximum number of affix groups to return (defaults to [`DEFAULT_AFFIX_GROUP_LIMIT`]).
-    #[serde(default)]
-    pub limit: Option<usize>,
 }
 
 /// One rollable or craftable tier within an affix group.
@@ -419,9 +413,6 @@ fn matches_query_filters(
     if !type_ok {
         return false;
     }
-    if query.max_level.is_some_and(|max| affix.level > max) {
-        return false;
-    }
     search.is_none_or(|needle| matches_search(affix, needle))
 }
 
@@ -477,7 +468,7 @@ impl AppState {
 
         let mut groups = group_affixes(matched);
         let total_groups = groups.len();
-        let limit = query.limit.unwrap_or(DEFAULT_AFFIX_GROUP_LIMIT);
+        let limit = DEFAULT_AFFIX_GROUP_LIMIT;
         let truncated = total_groups > limit;
         groups.truncate(limit);
         let (max_prefixes, max_suffixes) =

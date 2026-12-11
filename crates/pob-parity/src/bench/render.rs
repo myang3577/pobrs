@@ -7,7 +7,7 @@ use pob_app::node_power_workers;
 use super::node_power::{NodePowerBench, next_stat};
 use super::summary::{Summary, format_ms, ms_per_item, per_second, summary_row};
 use super::sweep::{SweepResult, SweepTiming};
-use super::{BenchOptions, GameBench};
+use super::{GameBench, ITERATIONS, InteractiveBench, POWER_STAT, SWEEP_NODES};
 
 fn game_label(game: pob_core::Game) -> &'static str {
     match game {
@@ -16,233 +16,158 @@ fn game_label(game: pob_core::Game) -> &'static str {
     }
 }
 
-/// Renders the report of all measured games.
-pub(super) fn render_markdown(options: &BenchOptions, games: &[GameBench]) -> String {
+/// Renders the report of the measured game.
+pub(super) fn render_markdown(g: &GameBench) -> String {
+    let label = game_label(g.game);
     let mut out = format!(
-        "# pobrs benchmark\n\nIterations: {} (after 1 warmup pass). Sweep nodes: up to {}. \
-         Synthetic builds: {}.\n",
-        options.iterations,
-        options.sweep_nodes,
-        if options.include_synthetic {
-            "included"
-        } else {
-            "excluded"
-        },
+        "# pobrs benchmark\n\nIterations: {ITERATIONS} (after 1 warmup pass). Sweep nodes: up to \
+         {SWEEP_NODES}.\n"
     );
-    out.push_str(&load_table(games));
-    out.push_str(&recalc_table(games));
-    out.push_str(&batch_table(games));
-    out.push_str(&sweep_table(games, "Passive node preview sweep", |sweep| {
-        &sweep.full
-    }));
-    out.push_str(&sweep_table(games, "Desktop hover sweep", |sweep| {
+    out.push_str(&load_table(g, label));
+    out.push_str(&recalc_table(g, label));
+    out.push_str(&batch_table(g, label));
+    out.push_str(&sweep_table(
+        g,
+        label,
+        "Passive node preview sweep",
+        |sweep| &sweep.full,
+    ));
+    out.push_str(&sweep_table(g, label, "Desktop hover sweep", |sweep| {
         &sweep.hover
     }));
-    if options.interactive {
-        out.push_str(&interactive_tables(games));
-    }
-    if options.node_power {
-        out.push_str(&node_power_tables(options, games));
-    }
-    out.push_str(&skipped_list(games));
+    out.push_str(&interactive_tables(g, label));
+    out.push_str(&node_power_tables(g, label));
+    out.push_str(&skipped_list(g, label));
     out
 }
 
-fn load_table(games: &[GameBench]) -> String {
-    let mut out = String::from(
+fn load_table(g: &GameBench, label: &str) -> String {
+    format!(
         "\n## Cold data load (ms)\n\n\
-         | Game | Game data | Passive tree | Constants | Whole bundle |\n|---|---:|---:|---:|---:|\n",
-    );
-    for g in games {
-        let constants = g.load.constants.map_or_else(|| "-".to_owned(), format_ms);
-        let _ = writeln!(
-            out,
-            "| {} | {} | {} | {constants} | {} |",
-            game_label(g.game),
-            format_ms(g.load.game_data),
-            format_ms(g.load.tree),
-            format_ms(g.load.bundle),
-        );
-    }
-    out
+         | Game | Game data | Passive tree | Constants | Whole bundle |\n|---|---:|---:|---:|---:|\n\
+         | {label} | {} | {} | {} | {} |\n",
+        format_ms(g.load.game_data),
+        format_ms(g.load.tree),
+        format_ms(g.load.constants),
+        format_ms(g.load.bundle),
+    )
 }
 
-fn recalc_table(games: &[GameBench]) -> String {
-    let mut out = String::from(
+fn recalc_table(g: &GameBench, label: &str) -> String {
+    format!(
         "\n## Single-build full recalculation (ms)\n\n\
-         | Game | Samples | Min | p50 | Mean | p95 | Max |\n|---|---:|---:|---:|---:|---:|---:|\n",
-    );
-    for g in games {
-        match &g.recalc {
-            Some(summary) => {
-                let _ = writeln!(out, "{}", summary_row(game_label(g.game), summary, 2));
-            }
-            None => {
-                let _ = writeln!(out, "| {} | 0 | - | - | - | - | - |", game_label(g.game));
-            }
-        }
-    }
-    out
+         | Game | Samples | Min | p50 | Mean | p95 | Max |\n|---|---:|---:|---:|---:|---:|---:|\n\
+         {}\n",
+        summary_row(label, &g.recalc, 2),
+    )
 }
 
-fn batch_table(games: &[GameBench]) -> String {
-    let mut out = String::from(
+fn batch_table(g: &GameBench, label: &str) -> String {
+    format!(
         "\n## Batch throughput\n\n\
-         | Game | Builds | Total ms | Builds/sec |\n|---|---:|---:|---:|\n",
-    );
-    for g in games {
-        let _ = writeln!(
-            out,
-            "| {} | {} | {} | {:.1} |",
-            game_label(g.game),
-            g.builds,
-            format_ms(g.pass_ms),
-            per_second(g.builds, g.pass_ms),
-        );
-    }
-    let builds: usize = games.iter().map(|g| g.builds).sum();
-    let total: f64 = games.iter().map(|g| g.pass_ms).sum();
-    let _ = writeln!(
-        out,
-        "| All | {builds} | {} | {:.1} |",
-        format_ms(total),
-        per_second(builds, total),
-    );
-    out
+         | Game | Builds | Total ms | Builds/sec |\n|---|---:|---:|---:|\n\
+         | {label} | {} | {} | {:.1} |\n",
+        g.builds,
+        format_ms(g.pass_ms),
+        per_second(g.builds, g.pass_ms),
+    )
 }
 
 fn sweep_table(
-    games: &[GameBench],
+    g: &GameBench,
+    label: &str,
     heading: &str,
     timing: fn(&SweepResult) -> &SweepTiming,
 ) -> String {
-    let mut out = format!(
+    let timing = timing(&g.sweep);
+    format!(
         "\n## {heading}\n\n\
-         | Game | Build | Nodes | Total ms | ms/node |\n|---|---|---:|---:|---:|\n",
-    );
-    for g in games {
-        match &g.sweep {
-            Some(sweep) => {
-                let timing = timing(sweep);
-                let _ = writeln!(
-                    out,
-                    "| {} | {} | {} | {} | {} |",
-                    game_label(g.game),
-                    sweep.build_id,
-                    timing.nodes,
-                    format_ms(timing.total_ms),
-                    format_ms(ms_per_item(timing.nodes, timing.total_ms)),
-                );
-            }
-            None => {
-                let _ = writeln!(out, "| {} | - | 0 | - | - |", game_label(g.game));
-            }
-        }
-    }
-    out
+         | Game | Build | Nodes | Total ms | ms/node |\n|---|---|---:|---:|---:|\n\
+         | {label} | {} | {} | {} | {} |\n",
+        g.sweep.build_id,
+        timing.nodes,
+        format_ms(timing.total_ms),
+        format_ms(ms_per_item(timing.nodes, timing.total_ms)),
+    )
 }
 
-fn interactive_tables(games: &[GameBench]) -> String {
+fn interactive_tables(g: &GameBench, label: &str) -> String {
+    let bench = &g.interactive;
     let mut out = String::from(
         "\n## Interactive workloads\n\n\
          CombinedDps, weapon set 0. Mean wall time includes snapshot, batch and cache update.\n\n\
          | Game | Workload | Build | Candidates | Mean ms | ms/candidate |\n\
          |---|---|---|---:|---:|---:|\n",
     );
-    for (label, bench) in games.iter().filter_map(|g| {
-        g.interactive
-            .as_ref()
-            .map(|bench| (game_label(g.game), bench))
-    }) {
-        for (name, timing) in [
-            ("Node power heatmap", bench.heatmap),
-            ("Anoint finder", bench.anoint),
-        ] {
+    for (name, timing) in [
+        ("Node power heatmap", bench.heatmap),
+        ("Anoint finder", bench.anoint),
+    ] {
+        let _ = writeln!(
+            out,
+            "| {label} | {name} | {} | {} | {} | {:.4} |",
+            bench.build_id,
+            timing.count,
+            format_ms(timing.mean_ms),
+            ms_per_item(timing.count, timing.mean_ms),
+        );
+    }
+    out.push_str(&timeless_table(bench));
+    out
+}
+
+fn timeless_table(bench: &InteractiveBench) -> String {
+    let Some(timeless) = &bench.timeless else {
+        return String::new();
+    };
+    let mut out = format!(
+        "\n## Timeless seed finder\n\n\
+         Build `{}`, socket {}, Large radius. Cold includes LUT load. Warm uses a preloaded LUT.\n\n\
+         | Game | Search | Socket | Mod ID | Seeds | Matches | Wall ms | Seeds/sec |\n\
+         |---|---|---:|---|---:|---:|---:|---:|\n",
+        bench.build_id, timeless.socket,
+    );
+    for search in &timeless.searches {
+        for (pass, timing) in [("cold", search.cold), ("warm", search.warm)] {
             let _ = writeln!(
                 out,
-                "| {label} | {name} | {} | {} | {} | {:.4} |",
-                bench.build_id,
+                "| PoE 1 | {} {pass} | {} | `{}` | {} | {} | {} | {:.0} |",
+                search.jewel,
+                timeless.socket,
+                search.mod_id,
                 timing.count,
+                search.matches,
                 format_ms(timing.mean_ms),
-                ms_per_item(timing.count, timing.mean_ms),
+                per_second(timing.count, timing.mean_ms),
             );
         }
     }
-    out.push_str(&timeless_table(games));
     out
 }
 
-fn timeless_table(games: &[GameBench]) -> String {
-    let mut out = String::new();
-    for bench in games.iter().filter_map(|g| g.interactive.as_ref()) {
-        let Some(timeless) = &bench.timeless else {
-            continue;
-        };
-        let _ = write!(
-            out,
-            "\n## Timeless seed finder\n\n\
-             Build `{}`, socket {}, Large radius. Cold includes LUT load. Warm uses a preloaded LUT.\n\n\
-             | Game | Search | Socket | Mod ID | Seeds | Matches | Wall ms | Seeds/sec |\n\
-             |---|---|---:|---|---:|---:|---:|---:|\n",
-            bench.build_id, timeless.socket,
-        );
-        for search in &timeless.searches {
-            for (pass, timing) in [("cold", search.cold), ("warm", search.warm)] {
-                let _ = writeln!(
-                    out,
-                    "| PoE 1 | {} {pass} | {} | `{}` | {} | {} | {} | {:.0} |",
-                    search.jewel,
-                    timeless.socket,
-                    search.mod_id,
-                    timing.count,
-                    search.matches,
-                    format_ms(timing.mean_ms),
-                    per_second(timing.count, timing.mean_ms),
-                );
-            }
-        }
-    }
-    out
-}
-
-fn node_power_tables(options: &BenchOptions, games: &[GameBench]) -> String {
+fn node_power_tables(g: &GameBench, label: &str) -> String {
+    let bench = &g.node_power;
     let parallelism = std::thread::available_parallelism().map_or(1, usize::from);
     let workers = node_power_workers();
-    let mut out = format!(
-        "\n## Node power heatmap (ms)\n\nStat: {:?}. Stat switch: {:?}. Hardware parallelism: \
-         {parallelism}. Node power workers: {workers}. Weapon set 0 of each real build.\n\n\
+    let candidates = bench
+        .candidates
+        .map_or_else(|| "-".to_owned(), |(min, max)| format!("{min}-{max}"));
+    let (slowest, slowest_ms) = bench.slowest.as_ref().map_or_else(
+        || ("-".to_owned(), "-".to_owned()),
+        |(id, ms)| (format!("`{id}`"), format_ms(*ms)),
+    );
+    format!(
+        "\n## Node power heatmap (ms)\n\nStat: {POWER_STAT:?}. Stat switch: {:?}. Hardware \
+         parallelism: {parallelism}. Node power workers: {workers}. Weapon set 0 of each build.\n\n\
          | Game | Builds | Candidates | Slowest build | Slowest uncached |\n\
-         |---|---:|---:|---|---:|\n",
-        options.power_stat,
-        next_stat(options.power_stat),
-    );
-    let benches = || {
-        games
-            .iter()
-            .filter_map(|g| Some((game_label(g.game), g.node_power.as_ref()?)))
-    };
-    for (label, bench) in benches() {
-        let candidates = bench
-            .candidates
-            .map_or_else(|| "-".to_owned(), |(min, max)| format!("{min}-{max}"));
-        let (slowest, slowest_ms) = bench.slowest.as_ref().map_or_else(
-            || ("-".to_owned(), "-".to_owned()),
-            |(id, ms)| (format!("`{id}`"), format_ms(*ms)),
-        );
-        let _ = writeln!(
-            out,
-            "| {label} | {} | {candidates} | {slowest} | {slowest_ms} |",
-            bench.builds
-        );
-    }
-    out.push_str(
-        "\n| Game and pass | Samples | Min | p50 | Mean | p95 | Max |\n\
-         |---|---:|---:|---:|---:|---:|---:|\n",
-    );
-    for (label, bench) in benches() {
-        out.push_str(&node_power_rows(label, bench));
-    }
-    out
+         |---|---:|---:|---|---:|\n\
+         | {label} | {} | {candidates} | {slowest} | {slowest_ms} |\n\
+         \n| Game and pass | Samples | Min | p50 | Mean | p95 | Max |\n\
+         |---|---:|---:|---:|---:|---:|---:|\n{}",
+        next_stat(POWER_STAT),
+        bench.builds,
+        node_power_rows(label, bench),
+    )
 }
 
 fn node_power_rows(label: &str, bench: &NodePowerBench) -> String {
@@ -263,28 +188,18 @@ fn node_power_rows(label: &str, bench: &NodePowerBench) -> String {
     out
 }
 
-fn skipped_list(games: &[GameBench]) -> String {
+fn skipped_list(g: &GameBench, label: &str) -> String {
     let mut out = String::new();
-    for g in games {
-        let power_skipped = g
-            .node_power
-            .as_ref()
-            .map_or(&[][..], |bench| &bench.skipped);
-        if !g.skipped.is_empty() {
-            let _ = write!(out, "\n## Skipped {} builds\n\n", game_label(g.game));
-            for (id, message) in &g.skipped {
-                let _ = writeln!(out, "- `{id}`: {message}");
-            }
+    for (heading, skipped) in [
+        ("builds", &g.skipped),
+        ("node power builds", &g.node_power.skipped),
+    ] {
+        if skipped.is_empty() {
+            continue;
         }
-        if !power_skipped.is_empty() {
-            let _ = write!(
-                out,
-                "\n## Skipped {} node power builds\n\n",
-                game_label(g.game)
-            );
-            for (id, message) in power_skipped {
-                let _ = writeln!(out, "- `{id}`: {message}");
-            }
+        let _ = write!(out, "\n## Skipped {label} {heading}\n\n");
+        for (id, message) in skipped {
+            let _ = writeln!(out, "- `{id}`: {message}");
         }
     }
     out
@@ -306,18 +221,25 @@ mod tests {
             count: 256,
             mean_ms: 128.0,
         };
-        let games = [GameBench {
+        let game = GameBench {
             game: Game::Poe1,
             load: LoadTimes {
                 game_data: 0.0,
                 tree: 0.0,
-                constants: None,
+                constants: 0.0,
                 bundle: 0.0,
             },
-            recalc: None,
+            recalc: Summary {
+                count: 1,
+                min: 1.0,
+                p50: 1.0,
+                mean: 1.0,
+                p95: 1.0,
+                max: 1.0,
+            },
             builds: 1,
             pass_ms: 1.0,
-            sweep: Some(SweepResult {
+            sweep: SweepResult {
                 build_id: "heavy".to_owned(),
                 full: SweepTiming {
                     nodes: 50,
@@ -327,9 +249,18 @@ mod tests {
                     nodes: 50,
                     total_ms: 100.0,
                 },
-            }),
-            node_power: None,
-            interactive: Some(InteractiveBench {
+            },
+            node_power: NodePowerBench {
+                builds: 0,
+                candidates: None,
+                slowest: None,
+                cold: None,
+                warm: None,
+                cached: None,
+                switched: None,
+                skipped: Vec::new(),
+            },
+            interactive: InteractiveBench {
                 build_id: "heavy".to_owned(),
                 heatmap: workload,
                 anoint: workload,
@@ -349,12 +280,12 @@ mod tests {
                         },
                     }],
                 }),
-            }),
+            },
             skipped: Vec::new(),
-        }];
-        let hover = sweep_table(&games, "Desktop hover sweep", |sweep| &sweep.hover);
+        };
+        let hover = sweep_table(&game, "PoE 1", "Desktop hover sweep", |sweep| &sweep.hover);
         assert!(hover.contains("| PoE 1 | heavy | 50 | 100.00 | 2.00 |"));
-        let report = interactive_tables(&games);
+        let report = interactive_tables(&game, "PoE 1");
         for row in [
             "| PoE 1 | Node power heatmap | heavy | 256 | 128.00 | 0.5000 |",
             "| PoE 1 | Anoint finder | heavy | 256 | 128.00 | 0.5000 |",

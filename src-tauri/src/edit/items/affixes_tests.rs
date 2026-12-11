@@ -325,7 +325,6 @@ fn desktop_poe1_affix_pool_and_apply_support_filters_promotion_bench_and_undo() 
         &ApplyAffixRequest {
             affix_id: "IncreasedLife8".to_owned(),
             tag: Some("fractured".to_owned()),
-            replace_mod_index: None,
         },
     )?;
     let pool_ring = promoted
@@ -374,7 +373,6 @@ fn desktop_poe1_affix_pool_and_apply_support_filters_promotion_bench_and_undo() 
                 &ApplyAffixRequest {
                     affix_id: "IncreasedLife8".to_owned(),
                     tag: Some("invalid_tag".to_owned()),
-                    replace_mod_index: None,
                 },
             )
             .is_err()
@@ -418,8 +416,8 @@ fn desktop_poe2_affix_pool_and_apply_work_and_reject_cluster_jewel_commands() ->
                 skill_id: "affliction_physical_damage".to_owned(),
                 notables: vec![],
                 extra_affix_ids: vec![],
-                sockets: Some(2),
-                item_level: Some(84),
+                sockets: 2,
+                item_level: 84,
                 name: None,
                 equip_socket_node_id: None,
             })
@@ -450,8 +448,8 @@ fn desktop_poe1_cluster_jewel_catalog_affixes_and_craft_work_with_socket_and_und
         skill_id: "affliction_physical_damage".to_owned(),
         notables: vec!["Force Multiplier".to_owned()],
         extra_affix_ids: vec!["AfflictionJewelSmallPassivesLife1".to_owned()],
-        sockets: Some(2),
-        item_level: Some(84),
+        sockets: 2,
+        item_level: 84,
         name: Some("Dusk Shard".to_owned()),
         equip_socket_node_id: Some(5),
     };
@@ -522,8 +520,8 @@ fn desktop_poe1_cluster_jewel_catalog_affixes_and_craft_work_with_socket_and_und
                 skill_id: "affliction_physical_damage".to_owned(),
                 notables: vec![],
                 extra_affix_ids: vec![],
-                sockets: Some(0),
-                item_level: None,
+                sockets: 0,
+                item_level: 84,
                 name: None,
                 equip_socket_node_id: None,
             })

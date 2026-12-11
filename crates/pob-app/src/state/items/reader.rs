@@ -3,7 +3,7 @@
 use pob_core::Game;
 use pob_core::build_xml::RawItem;
 use pob_data_gen::game_data::GameDataBundle;
-use pob_poe1::item::ParseOptions;
+use pob_poe1::item::ItemBases;
 
 use super::controls::{
     ItemControlsMeta, poe1_controls_meta, poe1_parse_options, poe2_controls_meta,
@@ -17,7 +17,7 @@ use super::pool::compatible_item_slots;
 pub struct ItemReader<'a> {
     game: Game,
     data: Option<&'a GameDataBundle>,
-    poe1_options: ParseOptions,
+    poe1_options: ItemBases,
 }
 
 impl<'a> ItemReader<'a> {
@@ -26,7 +26,7 @@ impl<'a> ItemReader<'a> {
     pub fn new(game: Game, data: Option<&'a GameDataBundle>) -> Self {
         let poe1_options = match game {
             Game::Poe1 => poe1_parse_options(data),
-            Game::Poe2 => ParseOptions::default(),
+            Game::Poe2 => ItemBases::default(),
         };
         Self {
             game,
@@ -48,7 +48,7 @@ impl<'a> ItemReader<'a> {
     }
 
     /// `PoE` 1 parser options with the item base table of the game data.
-    pub(in crate::state::items) const fn poe1_options(&self) -> &ParseOptions {
+    pub(in crate::state::items) const fn poe1_options(&self) -> &ItemBases {
         &self.poe1_options
     }
 

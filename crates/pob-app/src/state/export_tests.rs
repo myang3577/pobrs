@@ -3,7 +3,7 @@
 use pob_core::Game;
 use pob_core::build_xml::{BuildDocument, TreeSpec};
 use pob_core::codec::decode_share_code;
-use pob_core::tree_url::{DEFAULT_POE1_TREE_URL_PREFIX, decode_tree_url, encode_tree_url};
+use pob_core::tree_url::{TREE_URL_PREFIX, decode_tree_url, encode_tree_url};
 use serde_json::{Value, json};
 
 use crate::tests::bundle_with_tree;
@@ -97,7 +97,7 @@ fn export_active_tree_url_excludes_start_nodes_and_keeps_clusters_and_masteries(
     )?;
 
     let url = state.export_active_tree_url()?;
-    assert!(url.starts_with(DEFAULT_POE1_TREE_URL_PREFIX));
+    assert!(url.starts_with(TREE_URL_PREFIX));
     let decoded = decode_tree_url(Game::Poe1, &url)?;
     assert_eq!(
         (
@@ -210,7 +210,7 @@ fn poe2_tree_url_import_and_export_refresh_spirit_and_class() -> TestResult {
         nodes: vec![21],
         ..TreeSpec::default()
     };
-    let output = state.import_tree_url(&encode_tree_url(Game::Poe2, &monk, None)?)?;
+    let output = state.import_tree_url(&encode_tree_url(&monk)?)?;
     let doc = state.active_build().ok_or("missing build")?;
     assert_eq!(doc.meta.class_name.as_deref(), Some("Monk"));
     assert_eq!(doc.meta.ascend_class_name.as_deref(), Some("Invoker"));

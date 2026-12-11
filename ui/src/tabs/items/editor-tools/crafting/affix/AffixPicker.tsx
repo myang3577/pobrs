@@ -30,7 +30,6 @@ interface AffixPickerProps {
   readonly onOpenChange?: ((open: boolean) => void) | undefined;
   readonly availableItemAffixes: (itemId: number, query?: AffixQuery) => Promise<ItemAffixPool>;
   readonly onApplyAffix: (itemId: number, request: ApplyAffixRequest) => Promise<boolean>;
-  readonly debounceMs?: number | undefined;
 }
 
 function isAffixSlotFull(affixType: AffixType, pool: ItemAffixPool, rarity: string): boolean {
@@ -107,7 +106,6 @@ function AffixPicker({
   onOpenChange,
   availableItemAffixes,
   onApplyAffix,
-  debounceMs,
 }: AffixPickerProps): JSX.Element {
   const [open, setOpen] = useOpenToggle(controlledOpen, onOpenChange);
   const [fractured, setFractured] = useState(false);
@@ -115,7 +113,6 @@ function AffixPicker({
   const poolState = useAffixPool({
     availableItemAffixes,
     buildRevision,
-    debounceMs,
     enabled: open && lockReason === undefined,
     game,
     itemId,

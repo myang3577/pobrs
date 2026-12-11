@@ -22,7 +22,7 @@ impl Parser<'_> {
     }
 
     fn base_known(&self) -> bool {
-        self.base.is_some() || (self.options.bases.is_empty() && self.item.base_name.is_some())
+        self.base.is_some() || (self.options.is_empty() && self.item.base_name.is_some())
     }
 
     fn finish_requirements(&mut self) {
@@ -110,30 +110,27 @@ impl Parser<'_> {
         }
     }
 
-    /// `NormaliseQuality`. Runs twice for pasted items (`highQuality`).
+    /// `NormaliseQuality`.
     fn finish_quality(&mut self) {
         if self.item.quality.is_some() {
             return;
         }
-        let rounds = if self.options.high_quality { 2 } else { 1 };
         let Some(base) = self.base.as_ref().filter(|b| b.has_quality) else {
             return;
         };
         let item = &mut self.item;
-        for _ in 0..rounds {
-            match item.quality {
-                None => item.quality = Some(0),
-                Some(q)
-                    if item.unique_id.is_none()
-                        && !item.corrupted
-                        && !item.split
-                        && !item.mirrored
-                        && q < 20 =>
-                {
-                    item.quality = Some(20);
-                }
-                Some(_) => {}
+        match item.quality {
+            None => item.quality = Some(0),
+            Some(q)
+                if item.unique_id.is_none()
+                    && !item.corrupted
+                    && !item.split
+                    && !item.mirrored
+                    && q < 20 =>
+            {
+                item.quality = Some(20);
             }
+            Some(_) => {}
         }
         let _ = base;
     }

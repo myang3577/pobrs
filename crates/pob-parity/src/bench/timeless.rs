@@ -6,7 +6,6 @@ use pob_data_gen::game_data::TimelessLuts;
 use super::load::CorpusBuild;
 use super::summary::{Workload, measure_passes};
 
-const FALLBACK_SOCKET: u32 = 26725;
 const SEARCHES: [(u8, &str, &str, usize); 2] = [
     (2, "Lethal Pride", "karui_notable_add_double_damage", 8001),
     (1, "Glorious Vanity", "vaal_notable_fire_damage_1", 7901),
@@ -63,13 +62,8 @@ fn select_socket(state: &AppState) -> Result<u32, String> {
     sockets
         .iter()
         .find(|socket| socket.allocated)
-        .or_else(|| {
-            sockets
-                .iter()
-                .find(|socket| socket.node_id == FALLBACK_SOCKET)
-        })
         .map(|socket| socket.node_id)
-        .ok_or_else(|| "no base-tree socket in PoE 1 timeless catalog".to_owned())
+        .ok_or_else(|| "no allocated socket in PoE 1 timeless catalog".to_owned())
 }
 
 fn measure_search(
@@ -82,6 +76,14 @@ fn measure_search(
     let catalog = state
         .timeless_finder_catalog(jewel_type)
         .map_err(|err| err.to_string())?;
+    let conqueror = catalog
+        .jewel_types
+        .iter()
+        .find(|entry| entry.id == jewel_type)
+        .and_then(|entry| entry.conquerors.first())
+        .ok_or_else(|| format!("{jewel} catalog has no conqueror"))?
+        .name
+        .clone();
     let entry = catalog
         .searchable_mods
         .into_iter()
@@ -90,14 +92,13 @@ fn measure_search(
     let request = TimelessSeedSearchRequest {
         jewel_type,
         socket_node_id: socket,
-        conqueror: None,
+        conqueror,
         filters: vec![TimelessModFilter {
             mod_id: entry.id,
             weight: 1.0,
             min_count: 1,
         }],
         allocated_only: false,
-        max_results: 50,
     };
     let mut matches = 0;
     let mut run = || {

@@ -1,7 +1,7 @@
 //! Real items from a `pobb.in` build and the `pob-core` smoke fixture.
 
 use pob_core::build_xml::BuildDocument;
-use pob_poe1::item::{ItemInfluence, ItemRarity, ParseOptions, ParsedItem, SocketColor};
+use pob_poe1::item::{ItemBases, ItemInfluence, ItemRarity, ParsedItem, SocketColor};
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
@@ -13,7 +13,7 @@ fn parse_all(xml: &str) -> Result<Vec<ParsedItem>, Box<dyn std::error::Error>> {
     Ok(doc
         .items
         .iter()
-        .map(|raw| ParsedItem::from_raw_item(raw, &ParseOptions::default()))
+        .map(|raw| ParsedItem::from_raw_item(raw, &ItemBases::default()))
         .collect())
 }
 

@@ -15,7 +15,7 @@ use self::tincture::PendingTinctures;
 use super::merge_mods;
 use crate::calc::gear;
 use crate::calc::modlib::scale_mod_with;
-use crate::item::{ItemRarity, ParseOptions, ParsedItem};
+use crate::item::{ItemBases, ItemRarity, ParsedItem};
 use crate::mod_parser::parse_stat_lines;
 
 const FLASK_TYPE_EFFECT: [(&str, &str); 5] = [
@@ -150,7 +150,7 @@ fn collect_flask(
     raw: &pob_core::build_xml::RawItem,
     active: bool,
     data: &GameDataBundle,
-    options: &ParseOptions,
+    options: &ItemBases,
 ) -> PendingFlask {
     let parsed = ParsedItem::from_raw_item(raw, options);
     let base_name = parsed.base_name.clone().unwrap_or_default();
@@ -383,7 +383,7 @@ pub(in crate::calc) fn apply(
     db: &mut ModDB<'_>,
     doc: &BuildDocument,
     data: &GameDataBundle,
-    options: &ParseOptions,
+    options: &ItemBases,
 ) -> PendingFlaskRecoveries {
     let mut active_tinctures = Vec::new();
     let mut all_flasks = Vec::new();

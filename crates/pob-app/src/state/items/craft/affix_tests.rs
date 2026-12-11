@@ -154,35 +154,23 @@ fn affix_pool_respects_first_match_weights_influences_bench_and_occupancy() -> T
 }
 
 #[test]
-fn affix_query_filters_by_level_source_search_and_limit() -> TestResult {
+fn affix_query_limits_groups_to_200() -> TestResult {
     let mut state = craft_build(Game::Poe1, "Rarity: RARE\nLoop\nDiamond Ring\nImplicits: 0")?;
-    load_affix_data(&mut state, Game::Poe1, poe1_bases(), poe1_affixes())?;
-
-    let low_level = state.available_item_affixes(
-        1,
-        &AffixQuery {
-            max_level: Some(20),
-            source: Some(AffixSource::Explicit),
-            ..AffixQuery::default()
-        },
-    )?;
-    assert!(
-        low_level
-            .groups
-            .iter()
-            .flat_map(|g| &g.tiers)
-            .all(|t| t.level <= 20)
-    );
-    let limited = state.available_item_affixes(
-        1,
-        &AffixQuery {
-            limit: Some(1),
-            ..AffixQuery::default()
-        },
-    )?;
-    assert_eq!(limited.groups.len(), 1);
-    assert!(limited.truncated);
-    assert!(limited.total_groups > 1);
+    let affixes: Vec<Value> = (0..201)
+        .map(|index| {
+            json!({
+                "id": format!("Life{index}"), "affix_type": "prefix", "source": "explicit",
+                "affix_name": "Hale", "lines": ["+10 to maximum Life"], "level": 1,
+                "group": format!("Life{index}"), "mod_tags": ["life"],
+                "weight_keys": ["ring", "default"], "weight_vals": [1000, 0]
+            })
+        })
+        .collect();
+    load_affix_data(&mut state, Game::Poe1, poe1_bases(), json!(affixes))?;
+    let pool = state.available_item_affixes(1, &AffixQuery::default())?;
+    assert_eq!(pool.groups.len(), 200);
+    assert_eq!(pool.total_groups, 201);
+    assert!(pool.truncated);
     Ok(())
 }
 
@@ -206,7 +194,7 @@ fn poe1_craft_state(state: &AppState) -> Result<crate::ItemCraftState, Box<dyn s
 }
 
 #[test]
-fn apply_affix_promotes_normal_handles_multiline_master_replace_and_undo() -> TestResult {
+fn apply_affix_promotes_normal_handles_multiline_master_and_undo() -> TestResult {
     let mut state = craft_build(Game::Poe1, "Rarity: NORMAL\nDiamond Ring\nImplicits: 0")?;
     load_affix_data(&mut state, Game::Poe1, poe1_bases(), poe1_affixes())?;
     let base_life = life(&state)?;
@@ -219,13 +207,12 @@ fn apply_affix_promotes_normal_handles_multiline_master_replace_and_undo() -> Te
     assert!(craft.mods.iter().all(|m| m.tag == "explicit"));
     assert!(life(&state)? > base_life);
 
-    // Master bench affix defaults to crafted tag and supports replacing a line index.
+    // Master bench affix defaults to crafted tag.
     state.apply_item_affix(
         1,
         &ApplyAffixRequest {
             affix_id: "master_1".to_owned(),
             tag: None,
-            replace_mod_index: Some(0),
         },
     )?;
     let craft = poe1_craft_state(&state)?;
@@ -236,7 +223,7 @@ fn apply_affix_promotes_normal_handles_multiline_master_replace_and_undo() -> Te
             .any(|m| m.tag == "crafted" && m.text.contains("+(45-55) to maximum Life"))
     );
 
-    // Single undo reverts the master replacement; second undo reverts NORMAL -> RARE promotion.
+    // Single undo reverts the master affix; second undo reverts NORMAL -> RARE promotion.
     state.undo()?;
     state.undo()?;
     assert!(raw(&state)?.text.contains("Rarity: NORMAL"));
@@ -293,7 +280,6 @@ fn apply_affix_promotes_normal_flask_to_magic_and_supports_poe2_charms() -> Test
         &ApplyAffixRequest {
             affix_id: "charm:FlaskChargesAdded1".to_owned(),
             tag: Some("fractured".to_owned()),
-            replace_mod_index: None,
         },
     )?;
     let text = &raw(&poe2)?.text;
@@ -461,7 +447,7 @@ fn apply_affix_rejects_unknown_base_duplicate_groups_and_full_slots() -> TestRes
         Err(AppError::InvalidInput(_))
     ));
 
-    // Duplicate group is rejected on Rare, but allowed when replacing the existing tier.
+    // Duplicate group is rejected on Rare.
     let mut rare = craft_build(
         Game::Poe1,
         "Rarity: RARE\nLoop\nDiamond Ring\nImplicits: 0\n+15 to maximum Life",
@@ -471,15 +457,6 @@ fn apply_affix_rejects_unknown_base_duplicate_groups_and_full_slots() -> TestRes
         apply_id(&mut rare, "IncreasedLife8"),
         Err(AppError::InvalidInput(_))
     ));
-    rare.apply_item_affix(
-        1,
-        &ApplyAffixRequest {
-            affix_id: "IncreasedLife8".to_owned(),
-            replace_mod_index: Some(0),
-            ..ApplyAffixRequest::default()
-        },
-    )?;
-
     // Second prefix on a MAGIC item is rejected by the 1P/1S slot limit.
     let mut magic = craft_build(
         Game::Poe1,

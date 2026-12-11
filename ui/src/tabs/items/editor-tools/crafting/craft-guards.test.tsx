@@ -18,6 +18,7 @@ import type { ItemControlHandlers } from "../../ItemControls";
 import { ItemCraftWorkbench } from "./ItemCraftWorkbench";
 import { ItemEditor } from "../../ItemEditor";
 import { createDeferred } from "../../../../testing/test-support";
+import { treeFromNotables } from "./anoint/tree-notables-fixture";
 
 const NOTABLES: readonly AnointOption[] = [{ id: 1, name: "Beef", stats: ["+30 to Strength"] }];
 
@@ -71,7 +72,7 @@ function renderWorkbench(
       loaded
       itemId={1}
       craftState={craftOf(overrides)}
-      notables={NOTABLES}
+      tree={treeFromNotables(NOTABLES)}
       disabled={false}
       open
       onUpdateCraft={onUpdateCraft}

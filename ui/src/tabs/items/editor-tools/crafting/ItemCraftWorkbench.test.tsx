@@ -15,7 +15,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { AnointOption } from "./anoint/tree-notables";
 import { ItemCraftWorkbench } from "./ItemCraftWorkbench";
 import { ringBase } from "../../base-picker/base-item-fixture";
-import { treeNotablesOf } from "./anoint/tree-notables";
+import { treeFromNotables } from "./anoint/tree-notables-fixture";
 
 function makeCraftState(overrides: Partial<ItemCraftState> = {}): ItemCraftState {
   return {
@@ -70,7 +70,7 @@ function renderWorkbench(options: RenderOptions = {}): CraftMock {
       loaded
       itemId={options.itemId ?? 7}
       craftState={makeCraftState(options.craft)}
-      notables={SAMPLE_NOTABLES}
+      tree={treeFromNotables(SAMPLE_NOTABLES)}
       listBaseItems={options.listBaseItems}
       disabled={false}
       open={options.open}
@@ -200,93 +200,5 @@ describe(ItemCraftWorkbench, () => {
 
     fireEvent.change(screen.getByLabelText("PoE 2 rune socket count"), { target: { value: "3" } });
     expect(onUpdateCraft).toHaveBeenCalledWith(9, { sockets: "S S S" });
-  });
-
-  it("filters tree notables to non-ascendancy notables sorted by name", () => {
-    const notables = treeNotablesOf({
-      edges: [],
-      nodes: [
-        {
-          ascendancy: false,
-          ascendancy_name: null,
-          id: 1,
-          kind: "notable",
-          mastery_effects: [],
-          name: "Zephyr",
-          stats: ["+10 to Dexterity"],
-          x: 0,
-          y: 0,
-        },
-        {
-          ascendancy: true,
-          ascendancy_name: "Juggernaut",
-          id: 2,
-          kind: "notable",
-          mastery_effects: [],
-          name: "Unstoppable",
-          stats: [],
-          x: 0,
-          y: 0,
-        },
-        {
-          ascendancy: false,
-          ascendancy_name: null,
-          id: 3,
-          kind: "keystone",
-          mastery_effects: [],
-          name: "Resolute Technique",
-          stats: [],
-          x: 0,
-          y: 0,
-        },
-        {
-          ascendancy: false,
-          ascendancy_name: null,
-          id: 4,
-          kind: "notable",
-          mastery_effects: [],
-          name: "Beef",
-          stats: ["+30 to Strength"],
-          x: 0,
-          y: 0,
-        },
-      ],
-      version: "3_30",
-    });
-    expect(notables.map((node) => node.name)).toStrictEqual(["Beef", "Zephyr"]);
-  });
-
-  it("prefers notables with oil/emotion recipes when the tree exposes recipe metadata", () => {
-    const notables = treeNotablesOf({
-      edges: [],
-      nodes: [
-        {
-          ascendancy: false,
-          ascendancy_name: null,
-          id: 1,
-          kind: "notable",
-          mastery_effects: [],
-          name: "Anointable Notable",
-          recipe: ["ClearOil", "ClearOil", "ClearOil"],
-          stats: ["+10 to Strength"],
-          x: 0,
-          y: 0,
-        },
-        {
-          ascendancy: false,
-          ascendancy_name: null,
-          id: 2,
-          kind: "notable",
-          mastery_effects: [],
-          name: "Cluster Only Notable",
-          recipe: [],
-          stats: ["+20 to Strength"],
-          x: 0,
-          y: 0,
-        },
-      ],
-      version: "3_30",
-    });
-    expect(notables.map((node) => node.name)).toStrictEqual(["Anointable Notable"]);
   });
 });
