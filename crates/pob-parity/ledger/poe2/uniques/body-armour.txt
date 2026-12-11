@@ -1,0 +1,9 @@
+poe2/uniques/Ashrend
+poe2/uniques/Cospri's Will
+poe2/uniques/Geofri's Sanctuary
+poe2/uniques/Perfidy
+poe2/uniques/Sands of Silk
+poe2/uniques/Silks of Veneration
+poe2/uniques/Skin of the Loyal
+poe2/uniques/The Coming Calamity
+poe2/uniques/The Mutable Star

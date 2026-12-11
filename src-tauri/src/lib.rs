@@ -5,7 +5,8 @@ mod base_items;
 mod build_view;
 mod edit;
 mod gems;
-mod import_summary;
+mod import;
+#[macro_use]
 mod persist;
 mod tree_view;
 
@@ -13,14 +14,14 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use persist::settings::{DesktopStatus, SettingsStore};
-use persist::{build_files, bundled_data, close_guard, saved_builds};
-use pob_app::{AppError, AppState, SavedBuildsStore, UnifiedCalcOutput};
+use persist::{build_files, bundled_data, close_guard, saved_builds, shared_items};
+use pob_app::{AppError, AppState, SavedBuildsStore, SharedItemsStore, UnifiedCalcOutput};
 use pob_core::Game;
 use tauri::{Manager, State};
 
 pub use build_view::{BuildView, SessionView};
 pub use edit::{ConfigValuePayload, ExportedBuild};
-pub use import_summary::BuildImportSummary;
+pub use import::BuildImportSummary;
 pub use tree_view::TreeGraphView;
 
 /// Shared desktop application state managed by Tauri.
@@ -30,6 +31,7 @@ pub struct DesktopState {
     /// Item view metadata of the last view of the active build.
     item_views: Arc<Mutex<build_view::ItemViewCache>>,
     builds: SavedBuildsStore,
+    shared_items: SharedItemsStore,
     settings: SettingsStore,
     assets: assets::AssetStore,
 }
@@ -47,7 +49,8 @@ pub(crate) async fn run_blocking<T: Send + 'static>(
 
 impl DesktopState {
     /// Creates a new desktop state initialized to Path of Exile 1 with a clean Level 1 build.
-    /// Saved builds live in `builds_dir`. Settings live in the file `settings_path`.
+    /// Saved builds live in `builds_dir`, and shared items next to it. Settings live in the file
+    /// `settings_path`.
     #[must_use]
     pub fn new(builds_dir: PathBuf, settings_path: PathBuf) -> Self {
         let mut session = AppState::new();
@@ -55,6 +58,7 @@ impl DesktopState {
         Self {
             session: Arc::new(Mutex::new(session)),
             item_views: Arc::default(),
+            shared_items: SharedItemsStore::new(builds_dir.with_file_name("shared-items")),
             builds: SavedBuildsStore::new(builds_dir),
             settings: SettingsStore::open(settings_path),
             assets: assets::AssetStore::default(),
@@ -68,10 +72,9 @@ impl DesktopState {
     }
 
     fn import_build(&self, input: &str) -> Result<BuildImportSummary, String> {
-        let import = self
-            .lock()?
-            .import_build(input)
-            .map_err(|err| err.to_string())?;
+        let mut state = self.lock()?;
+        let import = state.import_build(input).map_err(|err| err.to_string())?;
+        self.remember_last_build(&state);
         Ok(import.into())
     }
 
@@ -186,114 +189,105 @@ fn desktop_builder() -> tauri::Builder<tauri::Wry> {
         // Only `tauri.release.conf.json` makes the bundle active.
         let release = app.config().bundle.active;
         state.restore_data_dirs(&bundled_data::dir(release, || app.path().resource_dir()));
+        state.reopen_last_build();
         app.manage(state);
         Ok(())
     })
 }
 
-/// Expands to the handler of every desktop command.
-macro_rules! command_handler {
-    () => {
-        tauri::generate_handler![
-            get_app_status,
-            switch_game,
-            import_build,
-            load_game_data,
-            assets::get_game_asset_manifest,
-            get_build_view,
-            build_view::breakdown::get_stat_breakdown,
-            build_view::breakdown::inspect_calcs,
-            tree_view::get_tree_viewport_data,
-            base_items::list_base_items,
-            base_items::list_uniques,
-            base_items::list_runes,
-            base_items::rank_uniques_for_slot,
-            build_view::config_views::list_config_options,
-            gems::list_gems,
-            gems::rank_support_gems,
-            gems::get_gem_tooltip,
-            edit::passive::toggle_passive_node,
-            edit::passive::preview_node_toggle,
-            edit::passive::allocate_passive_nodes,
-            edit::passive::reset_tree,
-            edit::passive::preview_nodes_allocation,
-            edit::passive::compute_node_power,
-            edit::passive::rank_anoints,
-            edit::passive::export_active_tree_url,
-            edit::passive::import_tree_url,
-            edit::passive::compare_tree_specs,
-            edit::passive::timeless_finder_catalog,
-            edit::passive::find_timeless_seeds,
-            edit::passive::apply_timeless_seed,
-            edit::new_build,
-            edit::set_build_header,
-            edit::set_character_choices,
-            edit::tree_choices::make_tree_choice,
-            edit::tree_choices::preview_tree_choice,
-            edit::sets::set_active_spec,
-            edit::sets::set_active_item_set,
-            edit::sets::set_weapon_swap,
-            edit::sets::set_active_skill_set,
-            edit::sets::set_active_config_set,
-            edit::sets::switch_loadout,
-            edit::sets::create_set,
-            edit::sets::duplicate_set,
-            edit::sets::rename_set,
-            edit::sets::delete_set,
-            edit::sets::move_tree_spec,
-            edit::set_main_socket_group,
-            edit::equip_custom_item,
-            edit::update_item_text,
-            edit::unequip_slot,
-            edit::toggle_flask,
-            edit::items::preview_equip_item,
-            edit::items::preview_update_item_text,
-            edit::items::add_item,
-            edit::items::update_item_by_id,
-            edit::items::delete_item,
-            edit::items::set_item_rune,
-            edit::items::set_item_variant,
-            edit::items::set_item_variant_slot,
-            edit::items::set_item_mod_range,
-            edit::items::update_item_craft,
-            edit::items::affixes::available_item_affixes,
-            edit::items::affixes::apply_item_affix,
-            edit::items::affixes::cluster_jewel_catalog,
-            edit::items::affixes::cluster_jewel_affixes,
-            edit::items::affixes::craft_cluster_jewel,
-            edit::items::equip_pool_item,
-            edit::items::duplicate_pool_item,
-            edit::add_skill_group,
-            edit::remove_skill_group,
-            edit::add_gem,
-            edit::remove_gem,
-            edit::skills::update_gem,
-            edit::skills::update_skill_group,
-            edit::skills::move_skill_group,
-            edit::skills::duplicate_skill_group,
-            edit::skills::paste_skill_group,
-            edit::set_skill_group_full_dps,
-            edit::set_gem_skill_part,
-            edit::set_imbued_support,
-            edit::toggle_skill_group,
-            edit::toggle_gem,
-            edit::config::set_config_input,
-            edit::config::remove_config_input,
-            edit::config::set_custom_modifier_blocks,
-            edit::update_notes,
-            edit::undo_build,
-            edit::redo_build,
-            edit::export_build,
-            saved_builds::list_saved_builds,
-            saved_builds::save_build,
-            saved_builds::load_saved_build,
-            saved_builds::evaluate_saved_build,
-            saved_builds::compare_saved_build,
-            saved_builds::delete_saved_build,
-            build_files::import_build_file,
-            build_files::export_build_file
-        ]
-    };
+/// The handler of every desktop command.
+fn command_handler() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
+    with_build_file_commands![
+        get_app_status,
+        switch_game,
+        import_build,
+        load_game_data,
+        assets::get_game_asset_manifest,
+        get_build_view,
+        build_view::breakdown::get_stat_breakdown,
+        build_view::breakdown::inspect_calcs,
+        tree_view::get_tree_viewport_data,
+        base_items::list_base_items,
+        base_items::list_uniques,
+        base_items::list_runes,
+        base_items::rank_uniques_for_slot,
+        build_view::config_views::list_config_options,
+        gems::list_gems,
+        gems::rank_support_gems,
+        gems::get_gem_tooltip,
+        edit::passive::toggle_passive_node,
+        edit::passive::preview_node_toggle,
+        edit::passive::allocate_passive_nodes,
+        edit::passive::reset_tree,
+        edit::passive::preview_nodes_allocation,
+        edit::passive::compute_node_power,
+        edit::passive::rank_anoints,
+        edit::passive::export_active_tree_url,
+        edit::passive::import_tree_url,
+        edit::passive::compare_tree_specs,
+        edit::passive::timeless_finder_catalog,
+        edit::passive::find_timeless_seeds,
+        edit::passive::apply_timeless_seed,
+        edit::new_build,
+        edit::set_build_header,
+        edit::set_character_choices,
+        edit::tree_choices::make_tree_choice,
+        edit::tree_choices::preview_tree_choice,
+        edit::sets::set_active_spec,
+        edit::sets::set_active_item_set,
+        edit::sets::set_weapon_swap,
+        edit::sets::set_active_skill_set,
+        edit::sets::set_active_config_set,
+        edit::sets::switch_loadout,
+        edit::sets::create_set,
+        edit::sets::duplicate_set,
+        edit::sets::rename_set,
+        edit::sets::delete_set,
+        edit::sets::move_tree_spec,
+        edit::set_main_socket_group,
+        edit::equip_custom_item,
+        edit::update_item_text,
+        edit::unequip_slot,
+        edit::toggle_flask,
+        edit::items::preview_equip_item,
+        edit::items::preview_update_item_text,
+        edit::items::add_item,
+        edit::items::update_item_by_id,
+        edit::items::delete_item,
+        edit::items::set_item_rune,
+        edit::items::set_item_variant,
+        edit::items::set_item_variant_slot,
+        edit::items::set_item_mod_range,
+        edit::items::update_item_craft,
+        edit::items::affixes::available_item_affixes,
+        edit::items::affixes::apply_item_affix,
+        edit::items::affixes::cluster_jewel_catalog,
+        edit::items::affixes::cluster_jewel_affixes,
+        edit::items::affixes::craft_cluster_jewel,
+        edit::items::equip_pool_item,
+        edit::items::duplicate_pool_item,
+        edit::add_skill_group,
+        edit::remove_skill_group,
+        edit::add_gem,
+        edit::remove_gem,
+        edit::skills::update_gem,
+        edit::skills::update_skill_group,
+        edit::skills::move_skill_group,
+        edit::skills::duplicate_skill_group,
+        edit::skills::paste_skill_group,
+        edit::set_skill_group_full_dps,
+        edit::set_gem_skill_part,
+        edit::set_imbued_support,
+        edit::toggle_skill_group,
+        edit::toggle_gem,
+        edit::config::set_config_input,
+        edit::config::remove_config_input,
+        edit::config::set_custom_modifier_blocks,
+        edit::update_notes,
+        edit::undo_build,
+        edit::redo_build,
+        edit::export_build,
+    ]
 }
 
 /// Starts the Tauri desktop runtime.
@@ -303,7 +297,7 @@ macro_rules! command_handler {
 /// Returns an error if Tauri fails to initialize or run the application window.
 pub fn run() -> Result<(), tauri::Error> {
     desktop_builder()
-        .invoke_handler(command_handler!())
+        .invoke_handler(command_handler())
         .build(tauri::generate_context!())?
         .run(|app, event| close_guard::handle_run_event(app, &event));
     Ok(())

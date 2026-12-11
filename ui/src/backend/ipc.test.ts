@@ -29,6 +29,7 @@ type MockInvoke = Mock<InvokeFn>;
 const VALID_STATUS = {
   active_build: null,
   active_game: "poe1",
+  last_build_error: null,
   loaded_games: [],
   poe1: { game: "poe1", target_tree_version: "3_30", upstream_repo: "pob1" },
   poe2: { game: "poe2", target_tree_version: "0_5", upstream_repo: "pob2" },
@@ -131,11 +132,6 @@ function responseFor(command: string): unknown {
     case "list_gems": {
       return VALID_GEMS;
     }
-    case "list_saved_builds":
-    case "save_build":
-    case "delete_saved_build": {
-      return ["alpha", "beta"];
-    }
     case "export_build": {
       return VALID_EXPORT;
     }
@@ -235,10 +231,6 @@ describe("ipc client", () => {
     await client.exportBuild();
     await client.undoBuild();
     await client.redoBuild();
-    await expect(client.listSavedBuilds()).resolves.toStrictEqual(["alpha", "beta"]);
-    await client.saveBuild("alpha");
-    await client.loadSavedBuild("alpha");
-    await client.deleteSavedBuild("alpha");
 
     expect(invoke.mock.calls).toStrictEqual([
       ["toggle_passive_node", { nodeId: 42, weaponSet: 1 }],
@@ -280,10 +272,6 @@ describe("ipc client", () => {
       ["export_build"],
       ["undo_build", {}],
       ["redo_build", {}],
-      ["list_saved_builds"],
-      ["save_build", { name: "alpha" }],
-      ["load_saved_build", { name: "alpha" }],
-      ["delete_saved_build", { name: "alpha" }],
     ]);
   });
 

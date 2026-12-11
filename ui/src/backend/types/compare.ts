@@ -127,6 +127,16 @@ interface LoadoutSelection {
   readonly config_set: number | null;
 }
 
+/** A loadout that the titles of the sets define, as in upstream. */
+interface NamedLoadout {
+  readonly name: string;
+  /** 1-based position of the tree spec. */
+  readonly tree_spec: number;
+  readonly item_set: number;
+  readonly skill_set: number;
+  readonly config_set: number;
+}
+
 export type {
   BuildDiff,
   BuildStatDelta,
@@ -137,6 +147,7 @@ export type {
   ItemSlotDiff,
   LoadoutSelection,
   MasteryChange,
+  NamedLoadout,
   SkillGroupDiff,
   TreeSpecDiff,
   WeaponSetDiff,

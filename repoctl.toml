@@ -19,6 +19,8 @@ tool = "cargo-deny"
 key = "bans.skip"
 value = [
   { crate = "base64@0.21.7", reason = "Transitive older major version via swift-rs in Tauri v2." },
+  { crate = "foreign-types-shared@0.1.1", reason = "Transitive older major version via openssl in native-tls." },
+  { crate = "foreign-types@0.3.2", reason = "Transitive older major version via openssl in native-tls." },
   { crate = "getrandom@0.3.4", reason = "Transitive older major version via tauri in Tauri v2." },
   { crate = "hashbrown@0.12.3", reason = "Transitive older major version via indexmap 1 / schemars 0.8 in tauri-plugin." },
   { crate = "indexmap@1.9.3", reason = "Transitive older major version via schemars 0.8 in tauri-plugin." },
@@ -32,7 +34,7 @@ value = [
   { crate = "windows-sys@0.45.0", reason = "Transitive older major version via Windows bindings in Tauri v2." },
   { crate = "windows-sys@0.61.2", reason = "Transitive older major version via Windows bindings in Tauri v2." },
 ]
-reason = "Transitive older major versions pulled in by Tauri v2 (tauri 2.13.0) ecosystem crates."
+reason = "Transitive older major versions pulled in by Tauri v2 (tauri 2.13.0) ecosystem crates and by native-tls."
 
 [[words]]
 word = "implicits"

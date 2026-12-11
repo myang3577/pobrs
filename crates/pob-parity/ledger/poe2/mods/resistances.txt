@@ -1,0 +1,5 @@
+poe2/mods/Armour is increased by Uncapped Fire Resistance
+poe2/mods/Enemies in your Presence have Lightning Resistance equal to yours
+poe2/mods/Energy Shield is increased by Uncapped Cold Resistance
+poe2/mods/Evasion Rating is increased by Uncapped Lightning Resistance
+poe2/mods/Modifiers to Fire Resistance also grant Cold and Lightning Resistance at #% of their value

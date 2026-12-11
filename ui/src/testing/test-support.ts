@@ -81,7 +81,9 @@ async function openConfigTab(): Promise<void> {
 
 function submitImport(input: string): void {
   openTab("Import/Export");
-  fireEvent.change(screen.getByLabelText("Build share code or XML"), { target: { value: input } });
+  fireEvent.change(screen.getByLabelText("Build share code, link, or XML"), {
+    target: { value: input },
+  });
   fireEvent.click(screen.getByRole("button", { name: "Import" }));
 }
 

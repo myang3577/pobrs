@@ -9,7 +9,7 @@ import type { BaselineComparison } from "../../state/use-baseline-comparison";
 import { GAME_LABELS } from "../../shared/game-labels";
 import type { Game } from "../../backend/types";
 import type { JSX } from "react";
-import type { SavedBuilds } from "../../state/use-saved-builds";
+import type { SavedBuilds } from "../../state/saved-builds/use-saved-builds";
 import { errorMessage } from "../../backend/ipc";
 
 interface SavedBaselinePickerProps {
@@ -47,7 +47,7 @@ function SavedBaselinePicker({
       try {
         const next = await list();
         if (current) {
-          setNames(next);
+          setNames(next.builds.map(({ path }) => path));
         }
       } catch {
         // Listing failures surface when the user opens Saved builds.

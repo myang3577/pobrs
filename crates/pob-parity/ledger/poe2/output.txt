@@ -1,0 +1,3 @@
+poe2/output/MainHand
+poe2/output/Minion
+poe2/output/OffHand

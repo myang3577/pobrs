@@ -7,11 +7,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { CopyButton } from "./CopyButton";
-import { DiscardChangesModal } from "./modals/DiscardChangesModal";
 import type { JSX } from "react";
 import { Modal } from "./modals/Modal";
 import { NewBuildButton } from "./NewBuildButton";
-import { SavedBuildDeleteButtons } from "./modals/SavedBuildDeleteButtons";
+import { SavedBuildDeleteButtons } from "./modals/builds/SavedBuildDeleteButtons";
+import { UnsavedChangesModal } from "./modals/UnsavedChangesModal";
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -19,7 +19,7 @@ afterEach(() => {
   Reflect.deleteProperty(document, "execCommand");
 });
 
-describe("newBuildButton and discardChangesModal", () => {
+describe("newBuildButton and unsavedChangesModal", () => {
   it("invokes onNewBuild directly when clicked", () => {
     const onNewBuild = vi.fn<() => void>();
     render(<NewBuildButton onNewBuild={onNewBuild} />);
@@ -27,22 +27,31 @@ describe("newBuildButton and discardChangesModal", () => {
     expect(onNewBuild).toHaveBeenCalledExactlyOnceWith();
   });
 
-  it("names the active build or Untitled and invokes confirm or cancel", () => {
-    const onConfirm = vi.fn<() => void>();
+  it("names the active build or Untitled and invokes save, discard, or cancel", () => {
+    const onSave = vi.fn<() => void>();
+    const onDiscard = vi.fn<() => void>();
     const onCancel = vi.fn<() => void>();
-    const { rerender } = render(
-      <DiscardChangesModal activeBuildName={null} onConfirm={onConfirm} onCancel={onCancel} />,
-    );
+    function modal(name: string | null): JSX.Element {
+      return (
+        <UnsavedChangesModal
+          activeBuildName={name}
+          busy={false}
+          onSave={onSave}
+          onDiscard={onDiscard}
+          onCancel={onCancel}
+        />
+      );
+    }
+    const { rerender } = render(modal(null));
     expect(screen.getByText(/Untitled/u)).toBeInstanceOf(HTMLElement);
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     expect(onCancel).toHaveBeenCalledExactlyOnceWith();
 
-    rerender(
-      <DiscardChangesModal activeBuildName="My Jugg" onConfirm={onConfirm} onCancel={onCancel} />,
-    );
+    rerender(modal("My Jugg"));
     expect(screen.getByText(/My Jugg/u)).toBeInstanceOf(HTMLElement);
-    fireEvent.click(screen.getByRole("button", { name: "Discard changes" }));
-    expect(onConfirm).toHaveBeenCalledExactlyOnceWith();
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    fireEvent.click(screen.getByRole("button", { name: "Don't Save" }));
+    expect([onSave.mock.calls, onDiscard.mock.calls]).toStrictEqual([[[]], [[]]]);
 
     fireEvent.keyDown(document, { key: "Escape" });
     expect(onCancel).toHaveBeenCalledTimes(2);

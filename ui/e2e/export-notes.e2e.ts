@@ -82,7 +82,6 @@ test("round-trips edited build state through share code export and re-import", a
 
   await openTab(page, "Notes");
   await page.getByLabel("Build notes").fill("Persisted round-trip notes");
-  await page.getByRole("button", { name: "Save notes" }).click();
 
   const shareCode = await generateShareCode(page);
 
@@ -119,11 +118,10 @@ test("round-trips an edited PoE 2 build through share code export and re-import"
 
   await openTab(page, "Notes");
   await page.getByLabel("Build notes").fill("PoE 2 round-trip notes");
-  await page.getByRole("button", { name: "Save notes" }).click();
 
   const shareCode = await generateShareCode(page);
   await page.getByRole("button", { name: "New Build" }).click();
-  await page.getByRole("button", { name: "Discard changes" }).click();
+  await page.getByRole("button", { name: "Don't Save" }).click();
   await expectHeader(page, { className: "Warrior", level: 1 });
 
   await submitImportText(page, shareCode);
@@ -154,27 +152,30 @@ test("shows clear error banners on invalid share code and malformed XML", async 
   await expectHeader(page, { ascendancy: "Juggernaut", className: "Marauder", level: 90 });
 });
 
-test("edits Notes, saves them, persists across tabs, and supports Undo/Redo", async ({ page }) => {
+test("makes notes part of the build while typing, colors them, and supports Undo/Redo", async ({
+  page,
+}) => {
   await openLoadedBuild(page);
   await openTab(page, "Notes");
 
   const notes = page.getByLabel("Build notes");
-  const saveButton = page.getByRole("button", { name: "Save notes" });
   const originalNotes = await notes.inputValue();
-  await expect(saveButton).toBeDisabled();
-
-  await notes.fill("Bossing checklist:\n- Swap to Ruby Flask\n- Enable Vaal Grace");
-  await expect(saveButton).toBeEnabled();
-  await saveButton.click();
-  await expect(saveButton).toBeDisabled();
+  await notes.fill("Bossing checklist:\n- Swap to Ruby Flask");
   await expect(page.getByText("Unsaved changes")).toBeVisible();
 
   await openTab(page, "Config");
   await openTab(page, "Notes");
-  await expect(notes).toHaveValue("Bossing checklist:\n- Swap to Ruby Flask\n- Enable Vaal Grace");
+  await expect(notes).toHaveValue("Bossing checklist:\n- Swap to Ruby Flask");
 
   await page.getByRole("button", { name: "Undo" }).click();
   await expect(notes).toHaveValue(originalNotes);
   await page.getByRole("button", { name: "Redo" }).click();
-  await expect(notes).toHaveValue("Bossing checklist:\n- Swap to Ruby Flask\n- Enable Vaal Grace");
+  await expect(notes).toHaveValue("Bossing checklist:\n- Swap to Ruby Flask");
+
+  await notes.fill("Ruby");
+  await notes.selectText();
+  await page.getByRole("button", { exact: true, name: "FIRE" }).click();
+  await expect(notes).toHaveValue("^xB97123Ruby^7");
+  await page.getByRole("button", { name: "Hide Color Codes" }).click();
+  await expect(page.getByText("Ruby", { exact: true })).toHaveCSS("color", "rgb(185, 113, 35)");
 });

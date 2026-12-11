@@ -1,0 +1,5 @@
+poe1/mods/#% increased Dexterity if Strength is higher than Intelligence
+poe1/mods/Dexterity's Accuracy Bonus instead grants +# to Accuracy Rating per Dexterity
+poe1/mods/Modifiers to Attributes instead apply to Omniscience
+poe1/mods/You gain Added Cold Damage instead of Added Damage of other types if Dexterity exceeds both other Attributes
+poe1/mods/You gain Added Lightning Damage instead of Added Damage of other types if Intelligence exceeds both other Attributes

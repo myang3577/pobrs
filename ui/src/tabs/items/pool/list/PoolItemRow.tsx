@@ -70,7 +70,7 @@ function quickEquipHint(slot: string | undefined): string | undefined {
 function PoolItemRow(props: PoolItemRowProps): JSX.Element {
   const { item, slots, abyssalSlots, canEdit, confirming, socketedIds, onHover, onHoverEnd } =
     props;
-  const { onEdit, onEquipToSlot, onDuplicate, onRequestDelete } = props;
+  const { onEdit, onEquipToSlot, onDuplicate, onRequestDelete, onShare } = props;
   const { onConfirmDelete, onCancelDelete } = props;
   const setsBadge = setsBadgeOf(item);
   const quickSlot = enabledQuickEquipSlot(props);
@@ -114,6 +114,7 @@ function PoolItemRow(props: PoolItemRowProps): JSX.Element {
         onEdit={onEdit}
         onEquipToSlot={onEquipToSlot}
         onDuplicate={onDuplicate}
+        onShare={onShare}
         onRequestDelete={onRequestDelete}
         onConfirmDelete={onConfirmDelete}
         onCancelDelete={onCancelDelete}

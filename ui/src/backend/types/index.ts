@@ -7,7 +7,6 @@ import type {
   GemOption,
   GroupWeaponSets,
   RankSupportGemsInput,
-  SkillCommands,
   SupportRankingResult,
   UpdateGemInput,
   UpdateSkillGroupInput,
@@ -31,7 +30,6 @@ import type {
   PassiveTreeAnnotations,
   PowerStat,
   RankAnointsInput,
-  TreeChoiceCommands,
   TreeGraphView,
 } from "./tree";
 import type {
@@ -53,11 +51,10 @@ import type {
   CalcsSkillTarget,
   FullDpsSkillRow,
 } from "./calcs";
-import type { BuildDiff, LoadoutSelection, TreeSpecDiff } from "./compare";
 import type { ConfigSection, ConfigValue, ConfigView, CustomModBlockView } from "./config";
-import type { CharacterCommands } from "./character";
+import type { LoadoutSelection, NamedLoadout, TreeSpecDiff } from "./compare";
 import type { GameAssetManifest } from "./assets";
-import type { TimelessCommands } from "./timeless";
+import type { TopicCommands } from "./commands";
 
 /** Supported Path of Exile game variants. */
 type Game = "poe1" | "poe2";
@@ -90,6 +87,8 @@ interface AppStatus {
   readonly poe2_data_dir: string | null;
   /** Data directories that did not load at startup. */
   readonly restore_errors: readonly RestoreError[];
+  /** Why the build of the last launch did not open. `null` when it opened or there was none. */
+  readonly last_build_error: string | null;
 }
 
 /** Game data that did not load at startup. */
@@ -274,6 +273,7 @@ interface BuildView {
   readonly skill_sets: readonly NamedSetSummary[];
   readonly active_skill_set: number;
   readonly config_sets: readonly NamedSetSummary[];
+  readonly loadouts: readonly NamedLoadout[];
   readonly active_config_set: number;
   readonly active_build_name: string | null;
   readonly can_undo: boolean;
@@ -331,7 +331,7 @@ interface PickRequest {
 }
 
 /** Typed client for the Tauri commands. */
-interface IpcClient extends TimelessCommands, SkillCommands, TreeChoiceCommands, CharacterCommands {
+interface IpcClient extends TopicCommands {
   /** `true` for the in-memory demo backend, which does not run the Rust engine. */
   readonly isMock: boolean;
   getAppStatus: () => Promise<AppStatus>;
@@ -469,24 +469,6 @@ interface IpcClient extends TimelessCommands, SkillCommands, TreeChoiceCommands,
   undoBuild: () => Promise<BuildView>;
   /** Applies the last undone edit again. */
   redoBuild: () => Promise<BuildView>;
-  /** Names of the saved builds in alphabetical order. */
-  listSavedBuilds: () => Promise<readonly string[]>;
-  /** Saves the active build under the name. Returns the names of all saved builds. */
-  saveBuild: (name: string) => Promise<readonly string[]>;
-  /** Makes a saved build the active build. It clears the undo history. */
-  loadSavedBuild: (name: string) => Promise<BuildView>;
-  /** Evaluates a saved build for comparison without modifying the active build or history. */
-  evaluateSavedBuild: (name: string) => Promise<BuildView>;
-  /** Structural diff from the active build to a saved build. Changes nothing. */
-  compareSavedBuild: (name: string) => Promise<BuildDiff>;
-  /** Deletes a saved build. Returns the names of the remaining saved builds. */
-  deleteSavedBuild: (name: string) => Promise<readonly string[]>;
-  /** Opens a native OS picker dialog. Returns `undefined` when the user cancels. */
-  pickPath: (request: PickRequest) => Promise<string | undefined>;
-  /** Imports a build from an XML or share-code file on disk. */
-  importBuildFile: (path: string) => Promise<BuildImportSummary>;
-  /** Writes the active build XML to a file on disk without marking it as a saved build. */
-  exportBuildFile: (path: string) => Promise<void>;
 }
 
 export type {
@@ -524,6 +506,7 @@ export type {
   ItemSlotDiff,
   LoadoutSelection,
   MasteryChange,
+  NamedLoadout,
   SkillGroupDiff,
   TreeSpecDiff,
   WeaponSetDiff,
@@ -570,6 +553,15 @@ export type {
   VariantOption,
   VariantSlot,
 } from "./items";
+export type {
+  BuildFileCommands,
+  BuildLink,
+  SavedBuildEntry,
+  SavedBuildList,
+  SavedKind,
+  SharedItem,
+  SharedItemCommands,
+} from "./build-files";
 export type { ClassChangeInput, SetBuildHeaderInput, SetCharacterChoicesInput } from "./character";
 export type { ExtraTreeImage, GameAssetManifest, SpriteRect } from "./assets";
 export type {
