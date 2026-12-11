@@ -426,21 +426,22 @@ function cases.new(game, bases, catalog, slot_ids)
 			return {}
 		end
 		local extra = { [entry.slot] = item_region(entry) }
-		if entry.two_handed and entry.weapon ~= "Bow" then
-			extra["Weapon 2"] = ""
-		end
+		local alone = with(extra, { ["Weapon 2"] = "" })
 		local placements = each_base(function(base)
 			local has_quiver = catalog.base_weapons[base.name] == "Bow"
 			if entry.slot == "Weapon 2" and (entry.quiver ~= has_quiver or base.regions["Weapon 2"]:find("%S") == nil) then
 				return nil
 			end
-			return { set = extra }
+			-- Only a bow fits with a quiver, and only a one-handed weapon fits with another item.
+			local is_bow = entry.weapon == "Bow"
+			local fits = not entry.weapon or has_quiver == is_bow and (is_bow or not entry.two_handed)
+			return { set = fits and extra or alone }
 		end)
 		local gem = entry.weapon and weapon_skill(entry.weapon)
 		if gem then
 			placements[#placements + 1] = {
 				base = "melee",
-				set = with(extra, { ["Main Skill"] = group_xml(game, gem.selections[1].xml, 1) }),
+				set = with(entry.two_handed and alone or extra, { ["Main Skill"] = group_xml(game, gem.selections[1].xml, 1) }),
 			}
 		end
 		return placements
