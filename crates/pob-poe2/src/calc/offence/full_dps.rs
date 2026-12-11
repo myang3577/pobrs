@@ -99,6 +99,24 @@ pub(super) fn compute_full_dps(
     totals.finish(env, out);
 }
 
+/// Full DPS rows of a socket group.
+struct GroupRows<'a> {
+    index: usize,
+    label: &'a str,
+    group: &'a SkillGroup,
+}
+
+impl GroupRows<'_> {
+    /// A row for a skill of `gem`.
+    fn row(&self, name: &str, gem: Option<&GemSpec>) -> FullDpsSkillRow {
+        let count = self
+            .group
+            .group_count
+            .unwrap_or_else(|| gem.map_or(1, |gem| gem.count.max(1)));
+        FullDpsSkillRow::new(self.index, self.label, name, f64::from(count))
+    }
+}
+
 struct GroupEvaluation<'a> {
     triggers: TriggerContext<'a>,
 }
@@ -132,39 +150,70 @@ impl GroupEvaluation<'_> {
         let Some(first) = skills.peek() else {
             return;
         };
-        let label = FullDpsSkillRow::group_label(group, &first.skill.name);
-        let slot = group.slot.as_deref();
-        let row_for = |name: &str, gem: Option<&GemSpec>| {
-            let count = group
-                .group_count
-                .unwrap_or_else(|| gem.map_or(1, |gem| gem.count.max(1)));
-            FullDpsSkillRow::new(index, label, name, f64::from(count))
+        let rows = GroupRows {
+            index,
+            label: FullDpsSkillRow::group_label(group, &first.skill.name),
+            group,
         };
         let mut seen_granted: Vec<(&GemSpec, &str)> = Vec::new();
         for entry in skills {
-            if let Some((name, summary)) = self.minion(&entry, entry.gem, slot) {
-                totals.add(row_for(&name, entry.gem), &summary);
-            }
-            let (summary, level) = self.evaluate(&entry, entry.gem, slot);
-            totals.add(row_for(&entry.skill.name, entry.gem), &summary);
+            let level = self.add_skill(totals, &rows, &entry);
             for granted in granted_skills(&entry, level, self.triggers.data) {
-                let id = granted.main.skill.id.as_str();
-                let gem = granted.support_gem;
-                if seen_granted
-                    .iter()
-                    .any(|(seen_gem, seen)| std::ptr::eq(*seen_gem, gem) && *seen == id)
-                {
+                let key = (granted.support_gem, granted.main.skill.id.as_str());
+                if was_seen(&seen_granted, key) {
                     continue;
                 }
-                seen_granted.push((gem, id));
-                if let Some((name, summary)) = self.minion(&granted.main, Some(gem), slot) {
-                    totals.add(row_for(&name, Some(gem)), &summary);
-                } else if granted.main.skill.minion_list.is_empty() {
-                    let summary = self.granted_summary(&granted, slot);
-                    totals.add(row_for(&granted.main.skill.name, Some(gem)), &summary);
+                seen_granted.push(key);
+                let slot = group.slot.as_deref();
+                if let Some((name, summary)) = self.granted_damage(&granted, slot) {
+                    totals.add(rows.row(&name, Some(granted.support_gem)), &summary);
                 }
             }
         }
+    }
+
+    /// Adds a skill of the group and its minion. Returns the level of the skill.
+    fn add_skill(
+        &self,
+        totals: &mut FullDpsTotals,
+        rows: &GroupRows<'_>,
+        entry: &MainSkill<'_>,
+    ) -> u32 {
+        let slot = rows.group.slot.as_deref();
+        let minion = self.minion(entry, entry.gem, slot);
+        if let Some((name, summary)) = &minion {
+            totals.add(rows.row(name, entry.gem), summary);
+        }
+        let (summary, level) = self.evaluate(entry, entry.gem, slot);
+        if minion.is_some() && !summary.deals_damage() {
+            totals.cull = totals.cull.max(summary.cull_multiplier);
+        } else {
+            totals.add(rows.row(&entry.skill.name, entry.gem), &summary);
+        }
+        level
+    }
+
+    /// Name and damage of a skill that a support grants, or of the minion that it summons.
+    fn granted_damage(
+        &self,
+        granted: &GrantedSkill<'_>,
+        slot: Option<&str>,
+    ) -> Option<(String, SkillSummary)> {
+        let main = &granted.main;
+        let gem = Some(granted.support_gem);
+        if !main.skill.minion_list.is_empty() {
+            return self.minion(main, gem, slot);
+        }
+        let name = main.skill.name.clone();
+        let (summary, _) = self.evaluate(main, gem, slot);
+        if main.skill.id.starts_with("TriggeredCorruptingCry") {
+            let summary = SkillSummary {
+                corrupting_blood_dps: summary.corrupting_blood_dps,
+                ..SkillSummary::default()
+            };
+            return Some((name, summary));
+        }
+        Some((name, summary))
     }
 
     /// Name and damage of the minion that a skill of `gem` summons (`Calcs.lua:364-382`).
@@ -191,18 +240,12 @@ impl GroupEvaluation<'_> {
         summary.dot_can_stack = false;
         Some((minion.label(), summary))
     }
+}
 
-    fn granted_summary(&self, granted: &GrantedSkill<'_>, slot: Option<&str>) -> SkillSummary {
-        let main = &granted.main;
-        let (summary, _) = self.evaluate(main, Some(granted.support_gem), slot);
-        if main.skill.id.starts_with("TriggeredCorruptingCry") {
-            return SkillSummary {
-                corrupting_blood_dps: summary.corrupting_blood_dps,
-                ..SkillSummary::default()
-            };
-        }
-        summary
-    }
+/// Whether the support gem instance of `key` already granted the skill of `key`.
+fn was_seen(seen: &[(&GemSpec, &str)], key: (&GemSpec, &str)) -> bool {
+    seen.iter()
+        .any(|(gem, id)| std::ptr::eq(*gem, key.0) && *id == key.1)
 }
 
 /// One active skill granted by a support gem instance in a socket group.

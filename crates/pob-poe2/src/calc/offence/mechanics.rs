@@ -226,7 +226,12 @@ pub(super) fn base_damage(
         .unwrap_or(1.0);
     let mut base = [(0.0, 0.0); 5];
     for (index, kind) in TYPES.iter().enumerate() {
-        let (low, high) = inherent_damage(setup, attack, weapon, index);
+        let (mut low, mut high) = inherent_damage(setup, attack, weapon, index);
+        if *kind == "Fire" {
+            let explosion = life_explosion_damage(db, cfg, setup);
+            low += explosion;
+            high += explosion;
+        }
         let added = [format!("Added{kind}Damage"), "AddedDamage".to_owned()];
         let added = [added[0].as_str(), added[1].as_str()];
         let added_scale = (1.0 + db.sum(ModType::Inc, &added, cfg) / 100.0) * db.more(&added, cfg);
@@ -238,6 +243,15 @@ pub(super) fn base_damage(
         );
     }
     base
+}
+
+/// Fire damage of a minion that explodes: a share of its life (`FireBonusMin` of Minion
+/// Instability).
+fn life_explosion_damage(db: &dyn ModStore, cfg: &EvalConfig, setup: &SkillSetup) -> f64 {
+    setup
+        .data
+        .get("selfFireExplosionLifeMultiplier")
+        .map_or(0.0, |share| share * db.get_stat("Life", cfg))
 }
 
 pub(super) fn inherent_damage(
@@ -290,8 +304,8 @@ pub(super) fn speed(input: &SpeedInput<'_>, db: &dyn ModStore, cfg: &EvalConfig)
         }
         1.0 / rate + extra_time
     } else {
-        match input.skill.cast_time {
-            Some(time) if time > 0.0 => time + extra_time,
+        match input.skill.cast_time.unwrap_or(1.0) {
+            time if time > 0.0 => time + extra_time,
             _ => return 0.0,
         }
     };

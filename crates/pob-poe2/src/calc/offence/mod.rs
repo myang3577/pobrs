@@ -478,7 +478,10 @@ pub(super) fn calculate(
     if let Some(main) = resolve_main_skill(env, doc, data) {
         let slot = main_group_slot(doc, &main);
         let choice = main.gem.map(|gem| &gem.minion);
-        let minion = Minion::new(env, &main, choice, slot, data, constants);
+        let minion = breakdown
+            .is_none()
+            .then(|| Minion::new(env, &main, choice, slot, data, constants))
+            .flatten();
         let trigger = TriggerContext {
             env,
             doc,

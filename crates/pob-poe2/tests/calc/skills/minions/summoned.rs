@@ -85,7 +85,7 @@ fn the_minion_of_the_main_skill_has_its_own_stats() -> Result<(), String> {
         .iter()
         .map(|row| row.skill_name.as_str())
         .collect();
-    assert_eq!(rows, ["Weak: Bite", "SummonTest"]);
+    assert_eq!(rows, ["Weak: Bite"]);
     Ok(())
 }
 

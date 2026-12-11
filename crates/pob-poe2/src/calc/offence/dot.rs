@@ -47,6 +47,24 @@ pub(super) struct SkillSummary {
     pub hits: SourceHits,
 }
 
+impl SkillSummary {
+    /// Whether the skill has any DPS.
+    pub(super) fn deals_damage(&self) -> bool {
+        [
+            self.total_dps,
+            self.bleed_dps,
+            self.ignite_dps,
+            self.burning_ground_dps,
+            self.poison_dps,
+            self.caustic_ground_dps,
+            self.corrupting_blood_dps,
+            self.total_dot,
+        ]
+        .iter()
+        .any(|dps| *dps > 0.0)
+    }
+}
+
 /// Inputs from hit passes needed to calculate ailments, `DoTs`, and `CombinedDPS`.
 pub(super) struct DotPassInputs<'a> {
     pub env: &'a Env<'a>,
