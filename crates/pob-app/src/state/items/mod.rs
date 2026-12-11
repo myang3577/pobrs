@@ -36,7 +36,7 @@ pub use unique_ranking::{
 };
 
 use pob_core::Game;
-use pob_core::build_xml::{BuildDocument, ItemSet, RawItem, SlotAssignment};
+use pob_core::build_xml::{BuildDocument, ItemSet, RawItem, SlotAssignment, Unmodelled};
 
 use super::AppState;
 use super::edit::not_found;
@@ -50,6 +50,7 @@ fn ensure_active_item_set_mut(doc: &mut BuildDocument) -> &mut ItemSet {
             title: None,
             use_second_weapon_set: false,
             slots: Vec::new(),
+            unmodelled: Unmodelled::default(),
         });
     }
     let index = doc
@@ -61,7 +62,7 @@ fn ensure_active_item_set_mut(doc: &mut BuildDocument) -> &mut ItemSet {
 }
 
 /// The active item set, if present.
-pub(in crate::state) fn active_item_set_ref(doc: &BuildDocument) -> Option<&ItemSet> {
+pub(crate) fn active_item_set_ref(doc: &BuildDocument) -> Option<&ItemSet> {
     let index = doc
         .item_sets
         .iter()
@@ -196,14 +197,8 @@ pub(in crate::state) fn next_item_id(doc: &BuildDocument) -> u32 {
 pub(in crate::state) fn new_raw_item(id: u32, text: &str) -> RawItem {
     RawItem {
         id,
-        variant: None,
-        variant_alt: None,
-        variant_alt2: None,
-        variant_alt3: None,
-        variant_alt4: None,
-        variant_alt5: None,
         text: text.to_owned(),
-        mod_ranges: Vec::new(),
+        ..RawItem::default()
     }
 }
 
@@ -224,6 +219,7 @@ pub(in crate::state) fn assign_item_slot(doc: &mut BuildDocument, slot: &str, it
             name: slot.to_owned(),
             item_id,
             active: true,
+            unmodelled: Unmodelled::default(),
         });
     }
 }

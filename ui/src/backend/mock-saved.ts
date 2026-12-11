@@ -135,6 +135,11 @@ function savedNames(history: MockHistory): readonly string[] {
 
 function saveBuild(history: MockHistory, build: BuildView, name: string): readonly string[] {
   const trimmed = validSavedName(name);
+  if (history.saved.has(trimmed) && history.activeName !== trimmed) {
+    throw new Error(
+      `A saved build named '${trimmed}' already exists. Use another name, or delete that build first.`,
+    );
+  }
   history.saved.set(trimmed, build);
   markClean(history, build, trimmed);
   return savedNames(history);
