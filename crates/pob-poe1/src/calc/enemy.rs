@@ -145,7 +145,8 @@ impl BossDefaults {
 }
 
 impl Enemy {
-    /// Reads the enemy config values with `PoB` boss placeholder fallbacks.
+    /// Reads the enemy config values. The boss tier and the boss skill give the defaults: upstream
+    /// resets the placeholders of the build to them (`ConfigOptions.lua`, `enemyIsBoss`).
     pub(super) fn from_config(
         config: &Config,
         enemy_level: u32,
@@ -154,19 +155,20 @@ impl Enemy {
     ) -> Self {
         let boss_tier = config.text("enemyIsBoss").unwrap_or("Pinnacle");
         let defaults = BossDefaults::from_constants(boss_tier, enemy_level, constants);
-        let crit_chance = config.input_number("enemyCritChance").unwrap_or_else(|| {
-            preset.map_or_else(
-                || config.number("enemyCritChance").unwrap_or(5.0),
-                |p| p.crit_chance,
-            )
-        });
+        let crit_chance = config
+            .input_number("enemyCritChance")
+            .unwrap_or_else(|| preset.map_or(5.0, |p| p.crit_chance));
         let crit_damage = config
-            .number("enemyCritDamage")
+            .input_number("enemyCritDamage")
             .unwrap_or(constants.monster.base_critical_strike_multiplier - 100.0);
         let mut enemy = Self {
-            armour: config.number("enemyArmour").unwrap_or(defaults.armour),
-            evasion: config.number("enemyEvasion").unwrap_or(defaults.evasion),
-            block: config.number("enemyBlockChance").unwrap_or(0.0),
+            armour: config
+                .input_number("enemyArmour")
+                .unwrap_or(defaults.armour),
+            evasion: config
+                .input_number("enemyEvasion")
+                .unwrap_or(defaults.evasion),
+            block: config.input_number("enemyBlockChance").unwrap_or(0.0),
             damage: preset.map_or_else(
                 || Self::damage_from(config, &defaults),
                 |p| {
@@ -178,26 +180,22 @@ impl Enemy {
             ),
             crit_chance,
             crit_damage,
-            physical_overwhelm: if preset.is_some() {
-                config.input_number("enemyPhysicalOverwhelm").unwrap_or(0.0)
-            } else {
-                config.number("enemyPhysicalOverwhelm").unwrap_or(0.0)
-            },
+            physical_overwhelm: config.input_number("enemyPhysicalOverwhelm").unwrap_or(0.0),
             damage_type: preset
                 .map_or_else(
                     || config.text("enemyDamageType").unwrap_or("Average"),
                     |p| p.damage_type,
                 )
                 .to_owned(),
-            skill_time_ms: config.input_number("enemySpeed").unwrap_or_else(|| {
-                preset.map_or_else(|| config.number("enemySpeed").unwrap_or(700.0), |p| p.speed)
-            }),
+            skill_time_ms: config
+                .input_number("enemySpeed")
+                .unwrap_or_else(|| preset.map_or(700.0, |p| p.speed)),
             damage_taken_mult: defaults.damage_taken_mult,
             ..Self::default()
         };
         for (i, kind) in RESIST_TYPES.iter().enumerate() {
             enemy.resist[i] = config
-                .number(&format!("enemy{kind}Resist"))
+                .input_number(&format!("enemy{kind}Resist"))
                 .unwrap_or(defaults.resist[i]);
             enemy.max_resist[i] = if config.flag("enemyMaxResist") {
                 ENEMY_MAX_RESIST
@@ -208,14 +206,9 @@ impl Enemy {
                     .clamp(ENEMY_MAX_RESIST, MAX_RESIST_CAP)
             };
             let pen_input = format!("enemy{kind}Pen");
-            enemy.player_pen[i] = preset.map_or_else(
-                || config.number(&pen_input).unwrap_or(defaults.player_pen[i]),
-                |p| {
-                    config
-                        .input_number(&pen_input)
-                        .unwrap_or_else(|| p.penetration(kind))
-                },
-            );
+            enemy.player_pen[i] = config
+                .input_number(&pen_input)
+                .unwrap_or_else(|| preset.map_or(defaults.player_pen[i], |p| p.penetration(kind)));
         }
         enemy
     }
@@ -224,7 +217,7 @@ impl Enemy {
     fn damage_from(config: &Config, defaults: &BossDefaults) -> [f64; 5] {
         let mut damage = defaults.damage;
         for (value, kind) in damage.iter_mut().zip(DAMAGE_TYPES) {
-            if let Some(configured) = config.number(&format!("enemy{kind}Damage")) {
+            if let Some(configured) = config.input_number(&format!("enemy{kind}Damage")) {
                 *value = configured;
             }
         }

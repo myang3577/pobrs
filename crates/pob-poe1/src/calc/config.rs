@@ -109,7 +109,9 @@ impl Config {
 
     /// Enemy level override (`enemyLevel`). The caller caps it at the maximum enemy level.
     pub(super) fn enemy_level(&self) -> Option<u32> {
-        let level = self.number("enemyLevel").filter(|level| *level >= 1.0)?;
+        let level = self
+            .input_number("enemyLevel")
+            .filter(|level| *level >= 1.0)?;
         Some(super::enemy::whole_level(level))
     }
 
