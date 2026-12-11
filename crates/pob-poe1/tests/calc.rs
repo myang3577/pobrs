@@ -78,6 +78,7 @@ mod calc {
             mod compatibility;
             mod imbued;
             mod slot;
+            mod stats;
         }
         mod trigger_sources;
         mod triggers;

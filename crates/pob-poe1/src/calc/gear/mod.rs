@@ -209,6 +209,23 @@ const ES_NAMES: &[&str] = &[
     "EvasionAndEnergyShield",
 ];
 
+/// Sets the defences that lines such as `No Chance to Block` fix (`ArmourData`).
+fn set_defences(defences: &mut ItemDefences, mods: &[Mod]) {
+    for m in mods.iter().filter(|m| m.name == "ArmourData") {
+        let ModValue::ListEntry(entry) = &m.value else {
+            continue;
+        };
+        let Some(value) = entry.get("value").and_then(ModValue::as_number) else {
+            continue;
+        };
+        match entry.get("key") {
+            Some(ModValue::Text(key)) if key == "BlockChance" => defences.block = value,
+            Some(ModValue::Text(key)) if key == "EnergyShield" => defences.energy_shield = value,
+            _ => {}
+        }
+    }
+}
+
 fn armour_defences(
     item: &ParsedItem,
     stats: &ArmourStats,
@@ -384,7 +401,9 @@ pub(super) fn process_parsed(
         let (local, mut global): (Vec<_>, Vec<_>) = mods
             .into_iter()
             .partition(|m| is_local_defence(m, is_shield));
-        slot_item.defences = Some(armour_defences(&parsed, stats, &local, is_shield));
+        let mut defences = armour_defences(&parsed, stats, &local, is_shield);
+        set_defences(&mut defences, &global);
+        slot_item.defences = Some(defences);
         if stats.movement_penalty > 0.0 {
             global.push(
                 Mod::number("MovementSpeed", ModType::Inc, -stats.movement_penalty)

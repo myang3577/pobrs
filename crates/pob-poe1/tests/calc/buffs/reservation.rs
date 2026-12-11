@@ -3,8 +3,9 @@
 use pob_data_gen::game_data::GameDataBundle;
 use serde_json::json;
 
-use crate::calc::fixtures::{START_NODE, SkillSpec, eval, eval_bundle, gem, group, with_skills};
-use crate::{Gear, Node, Spec, TestResult, data, item};
+use crate::calc::fixtures::{START_NODE, SkillSpec, eval, gem, group, with_skills};
+use crate::calc::skill_fixtures::eval_in_plate_vest;
+use crate::{Node, TestResult, data};
 
 type Res<T> = Result<T, Box<dyn std::error::Error>>;
 
@@ -82,20 +83,7 @@ fn a_socketed_gem_has_the_reservation_efficiency_of_its_kind() -> TestResult {
         gem.tags = vec!["curse".to_owned()];
     }
     let reserved = |line: &str| -> Res<f64> {
-        let gear = [Gear {
-            slot: "Body Armour",
-            text: item("Plate Vest", &[line]),
-        }];
-        let groups = format!(
-            r#"<Skill enabled="true" slot="Body Armour">{}</Skill>"#,
-            gem("Determination")
-        );
-        let spec = Spec {
-            gear: &gear,
-            groups: &groups,
-            ..Spec::default()
-        };
-        Ok(eval_bundle(&spec, &[START_NODE], &bundle)?.stat("ManaReserved"))
+        Ok(eval_in_plate_vest(&bundle, "Determination", line)?.stat("ManaReserved"))
     };
     assert_eq!(reserved("")?, 24.0);
     let curses = "Socketed Curse Gems have 100% increased Reservation Efficiency";

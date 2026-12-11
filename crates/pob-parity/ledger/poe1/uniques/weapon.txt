@@ -9,7 +9,6 @@ poe1/uniques/Eclipse Solaris
 poe1/uniques/Fate of the Vaal
 poe1/uniques/Fidelitas' Spike
 poe1/uniques/Goredrill
-poe1/uniques/Kongming's Stratagem
 poe1/uniques/Mark of the Doubting Knight
 poe1/uniques/Martyr of Innocence
 poe1/uniques/Mortem Morsu

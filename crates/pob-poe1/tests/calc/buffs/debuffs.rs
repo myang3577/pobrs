@@ -493,3 +493,37 @@ fn enemy_modifiers_read_the_ailments_of_your_skills() -> TestResult {
     }
     Ok(())
 }
+
+#[test]
+fn a_debuff_can_make_hits_ignore_the_resistance_of_the_enemy() -> TestResult {
+    let mut bundle = data()?;
+    add_skill(
+        &mut bundle,
+        &SkillSpec {
+            types: &["Spell"],
+            mod_type: "FLAG",
+            mod_val: json!(true),
+            tags: json!([{"type": "GlobalEffect", "effectType": "AuraDebuff"}]),
+            ..SkillSpec::spell("Impurity", "ignore", [1.0, 1.0], "SelfIgnoreFireResistance")
+        },
+    )?;
+    add_skill(
+        &mut bundle,
+        &SkillSpec::spell("Bolt", "fire", [100.0, 100.0], "FireMax"),
+    )?;
+    let resist = r#"<Input name="enemyFireResist" number="50"/>"#;
+    let hit = |groups: &str| -> Result<f64, Box<dyn std::error::Error>> {
+        let spec = Spec {
+            groups,
+            config: &[resist],
+            ..Spec::default()
+        };
+        Ok(eval_bundle(&spec, &[START_NODE], &bundle)?.stat("FireHitAverage"))
+    };
+    let bolt = spell_group("Bolt", 1);
+    let base = hit(&bolt)?;
+    assert!(base > 0.0);
+    let impurity = spell_group("Impurity", 1);
+    assert_close(hit(&format!("{bolt}{impurity}"))?, base * 2.0);
+    Ok(())
+}
