@@ -262,7 +262,7 @@ fn crossbow_local_reload_speed_scales_weapon_reload_time() -> Result<(), String>
 }
 
 #[test]
-fn config_ailment_stacks_set_enemy_multipliers_and_conditions() -> Result<(), String> {
+fn config_ailment_stacks_set_enemy_multipliers() -> Result<(), String> {
     let skill = sk(
         "AilAtk",
         Some(1.0),
@@ -288,8 +288,7 @@ fn config_ailment_stacks_set_enemy_multipliers_and_conditions() -> Result<(), St
     assert_eq!(out.number("BleedStackPotential"), Some(0.6));
     assert_eq!(out.number("PoisonStackPotential"), Some(0.4));
     assert_eq!(out.number("IgniteStackPotential"), Some(0.2));
-    // The enemy bleeds, so the damage against Bleeding Enemies applies.
-    assert_eq!(out.number("AverageHit"), Some(400.0));
+    assert_eq!(out.number("AverageHit"), Some(200.0));
     Ok(())
 }
 

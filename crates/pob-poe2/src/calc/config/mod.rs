@@ -189,33 +189,16 @@ fn apply_enemy_conditions(env: &mut Env) {
 }
 
 fn apply_enemy_ailment_stacks(env: &mut Env) {
-    for (input, mult_name, cond_names) in [
-        (
-            "multiplierBleedsOnEnemy",
-            "Multiplier:BleedStacks",
-            &["Bleeding"][..],
-        ),
-        (
-            "multiplierPoisonOnEnemy",
-            "Multiplier:PoisonStacks",
-            &["Poisoned"][..],
-        ),
-        (
-            "multiplierIgniteOnEnemy",
-            "Multiplier:IgniteStacks",
-            &["Ignited", "Burning"][..],
-        ),
+    for (input, mult_name) in [
+        ("multiplierBleedsOnEnemy", "Multiplier:BleedStacks"),
+        ("multiplierPoisonOnEnemy", "Multiplier:PoisonStacks"),
+        ("multiplierIgniteOnEnemy", "Multiplier:IgniteStacks"),
     ] {
         let Some(value) = env.config.number(input) else {
             continue;
         };
         env.enemy_db
             .add_mod(Mod::number(mult_name, ModType::Base, value).with_source("Config"));
-        if value > 0.0 {
-            for cond in cond_names {
-                env.enemy_db.state.set_condition(cond, true);
-            }
-        }
     }
 }
 
