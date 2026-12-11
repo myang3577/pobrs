@@ -81,16 +81,14 @@ describe("item diff previews, swap slots, and jewel/item pool", () => {
     expect(diffBox.textContent).toContain("+33 Life");
   });
 
-  it("skips weapon-slot diff preview when hovering a unique jewel", async () => {
-    const client = await openItemsTab("PoE 1");
-    const previewSpy = vi.spyOn(client, "previewEquipItem");
+  it("shows no equipment slots when hovering a unique jewel", async () => {
+    await openItemsTab("PoE 1");
     const list = await openUniqueList();
     const headhunter = await within(list).findByRole("button", { name: /^Headhunter/u });
     const jewel = await within(list).findByRole("button", { name: /^Brutal Restraint/u });
 
     fireEvent.mouseEnter(headhunter);
     await screen.findByLabelText("Item stat diff preview");
-    previewSpy.mockClear();
 
     vi.useFakeTimers();
     fireEvent.mouseEnter(jewel);
@@ -98,7 +96,6 @@ describe("item diff previews, swap slots, and jewel/item pool", () => {
       await vi.advanceTimersByTimeAsync(250);
     });
     expect(screen.queryByLabelText("Item stat diff preview")).toBeNull();
-    expect(previewSpy).not.toHaveBeenCalled();
   });
 
   it("shows live stat-diff preview badges while editing an item in ItemEditor", async () => {

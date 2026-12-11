@@ -1,0 +1,199 @@
+//! Stat changes of an item in each place that it fits.
+
+use pob_core::Game;
+use serde_json::{Value, json};
+
+use super::{ComparedItem, ItemChange};
+use crate::edit_tests::{doc, state_with};
+use crate::tests::bundle;
+use crate::{AppError, AppState, CustomModifierInput};
+
+type TestResult = Result<(), Box<dyn std::error::Error>>;
+
+fn base(name: &str, item_type: &str) -> Value {
+    json!({ "name": name, "item_type": item_type, "req_level": 1, "req_str": 0, "req_dex": 0,
+        "req_int": 0, "hidden": false, "tags": [], "implicit_mod_types": [] })
+}
+
+/// A build with the items of `items`, as pairs of slot and item text.
+fn build(game: Game, items: &[(&str, &str)]) -> Result<AppState, Box<dyn std::error::Error>> {
+    let (root, class) = match game {
+        Game::Poe1 => ("PathOfBuilding", "Marauder"),
+        Game::Poe2 => ("PathOfBuilding2", "Sorceress"),
+    };
+    let numbered = || (1..).zip(items);
+    let texts: Vec<_> = numbered()
+        .map(|(id, (_, text))| format!("<Item id=\"{id}\">Rarity: {text}</Item>"))
+        .collect();
+    let slots: Vec<_> = numbered()
+        .map(|(id, (slot, _))| format!("<Slot name=\"{slot}\" itemId=\"{id}\" active=\"true\"/>"))
+        .collect();
+    let (texts, slots) = (texts.concat(), slots.concat());
+    let mut state = state_with(&format!(
+        "<{root}><Build level=\"50\" className=\"{class}\"/>\
+         <Tree activeSpec=\"1\"><Spec classId=\"1\" nodes=\"1\"/></Tree>\
+         <Items activeItemSet=\"1\">{texts}<ItemSet id=\"1\">{slots}</ItemSet></Items></{root}>"
+    ))?;
+    let mut data = bundle(game)?;
+    let bases = json!([
+        base("Gold Ring", "Ring"),
+        base("Short Bow", "Bow"),
+        base("Corsair Sword", "One Handed Sword"),
+        base("Serrated Quiver", "Quiver"),
+        base("Buckler", "Shield"),
+        base("Stygian Vise", "Belt"),
+        base("Ghastly Eye Jewel", "Jewel"),
+        base("Wild Charm", "Charm"),
+    ]);
+    // Reading the data builds the index of the base names.
+    data.data = serde_json::from_value(pob_fixtures::complete_game_data(json!({
+        "game": game, "upstream_commit": "test", "bases": bases
+    })))?;
+    state.load_bundle(data);
+    Ok(state)
+}
+
+/// The change, the slot, the replaced item, and the change of life of a comparison.
+type Change = (ItemChange, String, Option<String>, f64);
+
+/// The change, the slot, the replaced item, and the change of life of each comparison.
+fn compare(
+    state: &AppState,
+    item: &ComparedItem,
+    slot: Option<&str>,
+) -> Result<Vec<Change>, AppError> {
+    let comparisons = state.item_comparison_snapshot(item, slot)?.compute()?;
+    Ok(comparisons
+        .into_iter()
+        .map(|entry| {
+            let life = entry.deltas.iter().find(|delta| delta.stat == "Life");
+            (
+                entry.change,
+                entry.slot,
+                entry.replaced,
+                life.map_or(0.0, |delta| delta.delta),
+            )
+        })
+        .collect())
+}
+
+fn slots_of(state: &AppState, text: &str) -> Result<Vec<String>, AppError> {
+    let comparisons = compare(state, &ComparedItem::Text(format!("Rarity: {text}")), None)?;
+    Ok(comparisons.into_iter().map(|(_, slot, ..)| slot).collect())
+}
+
+#[test]
+fn a_worn_ring_shows_its_removal_and_the_other_ring_slots() -> TestResult {
+    let state = build(
+        Game::Poe1,
+        &[
+            ("Ring 1", "RARE\nFirst\nGold Ring\n+30 to maximum Life"),
+            ("Ring 2", "UNIQUE\nSecond\nGold Ring\n+10 to maximum Life"),
+        ],
+    )?;
+    let before = doc(&state)?.clone();
+    assert_eq!(
+        compare(&state, &ComparedItem::Id(1), None)?,
+        [
+            (ItemChange::Remove, "Ring 1".to_owned(), None, -30.0),
+            (
+                ItemChange::Equip,
+                "Ring 2".to_owned(),
+                Some("Second".to_owned()),
+                20.0
+            ),
+        ]
+    );
+    let only = compare(&state, &ComparedItem::Id(1), Some("Ring 2"))?;
+    assert_eq!(only.len(), 1);
+    assert_eq!(doc(&state)?, &before);
+    assert!(!state.can_undo());
+    assert!(matches!(
+        state.item_comparison_snapshot(&ComparedItem::Id(9), None),
+        Err(AppError::InvalidInput(_) | AppError::NotFound(_))
+    ));
+    Ok(())
+}
+
+#[test]
+fn an_empty_slot_comes_first() -> TestResult {
+    let state = build(
+        Game::Poe1,
+        &[("Ring 1", "RARE\nFirst\nGold Ring\n+30 to maximum Life")],
+    )?;
+    let slots = slots_of(&state, "RARE\nNew\nGold Ring\n+5 to maximum Life")?;
+    assert_eq!(slots, ["Ring 2", "Ring 1"]);
+    Ok(())
+}
+
+#[test]
+fn the_third_ring_and_tree_slots_need_the_build() -> TestResult {
+    let mut state = build(Game::Poe1, &[])?;
+    let ring = "RARE\nNew\nGold Ring\n+5 to maximum Life";
+    assert_eq!(slots_of(&state, ring)?, ["Ring 1", "Ring 2"]);
+    state.set_custom_modifier_blocks(vec![CustomModifierInput {
+        title: String::new(),
+        text: "+1 Ring Slot".to_owned(),
+        enabled: true,
+    }])?;
+    assert_eq!(slots_of(&state, ring)?, ["Ring 1", "Ring 2", "Ring 3"]);
+    Ok(())
+}
+
+#[test]
+fn the_off_hand_follows_the_weapon_in_the_main_hand() -> TestResult {
+    let state = build(Game::Poe1, &[("Weapon 1", "RARE\nBow\nShort Bow")])?;
+    assert_eq!(
+        slots_of(&state, "RARE\nNew\nSerrated Quiver")?,
+        ["Weapon 2"]
+    );
+    assert_eq!(
+        slots_of(&state, "RARE\nNew\nBuckler")?,
+        Vec::<String>::new()
+    );
+    assert_eq!(slots_of(&state, "RARE\nNew\nCorsair Sword")?, ["Weapon 1"]);
+    Ok(())
+}
+
+#[test]
+fn a_jewel_fits_the_sockets_of_equipment() -> TestResult {
+    let state = build(
+        Game::Poe1,
+        &[(
+            "Belt",
+            "RARE\nGlyph Cord\nStygian Vise\nHas 1 Abyssal Socket",
+        )],
+    )?;
+    assert_eq!(
+        slots_of(&state, "RARE\nEye\nGhastly Eye Jewel\n+20 to maximum Life")?,
+        ["Belt Abyssal Socket 1"]
+    );
+    Ok(())
+}
+
+#[test]
+fn a_limited_unique_replaces_only_itself() -> TestResult {
+    let ring = "UNIQUE\nOnly One\nGold Ring\nLimited to: 1\n+30 to maximum Life";
+    let state = build(
+        Game::Poe1,
+        &[("Ring 1", ring), ("Ring 2", "RARE\nOther\nGold Ring")],
+    )?;
+    assert_eq!(slots_of(&state, ring)?, ["Ring 1"]);
+    Ok(())
+}
+
+#[test]
+fn a_charm_shows_the_change_of_turning_it_on_or_off() -> TestResult {
+    let charm = "UNIQUE\nTest Charm\nWild Charm";
+    let state = build(Game::Poe2, &[("Charm 1", charm)])?;
+    assert_eq!(
+        compare(&state, &ComparedItem::Id(1), None)?,
+        [(ItemChange::Deactivate, "Charm 1".to_owned(), None, 0.0)]
+    );
+    let other = ComparedItem::Text(format!("Rarity: {charm}"));
+    assert_eq!(
+        compare(&state, &other, None)?,
+        [(ItemChange::Activate, String::new(), None, 0.0)]
+    );
+    Ok(())
+}

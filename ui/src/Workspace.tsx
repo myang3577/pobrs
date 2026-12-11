@@ -136,7 +136,7 @@ const PANELS: Readonly<Record<Tab, (props: WorkspaceProps) => JSX.Element>> = {
 /** The panel of the selected tab. */
 function Workspace(props: WorkspaceProps): JSX.Element {
   return (
-    <WorkspaceProviders build={props.build} itemCard={props.workbench.itemCard}>
+    <WorkspaceProviders build={props.build} queries={props.workbench}>
       {PANELS[props.tab](props)}
     </WorkspaceProviders>
   );

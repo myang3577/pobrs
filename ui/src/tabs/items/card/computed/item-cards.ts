@@ -2,13 +2,19 @@
 
 // ReadonlyMap and IPC records are read-only; the rule still flags them.
 
+import type { ComparedItem, ItemCardContent, ItemComparison } from "../../../../backend/types";
 import { createContext, useContext, useEffect, useState } from "react";
-import type { ItemCardContent } from "../../../../backend/types";
 
 interface ItemCardSource {
   /** Cards of the items of the build, by item ID. */
   readonly cards: Readonly<Record<string, ItemCardContent>>;
   readonly itemCard: (rawText: string) => Promise<ItemCardContent>;
+  readonly compareItem: (
+    item: ComparedItem,
+    slot: string | null,
+  ) => Promise<readonly ItemComparison[]>;
+  /** Changes when the build changes. */
+  readonly revision: number;
 }
 
 const ItemCards = createContext<ItemCardSource | undefined>(undefined);

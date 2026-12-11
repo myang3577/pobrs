@@ -3,20 +3,26 @@ import type { BuildView } from "./backend/types";
 import { DiffVisibilityProvider } from "./shared/DiffVisibilityContext";
 import type { ItemCardSource } from "./tabs/items/card/computed/item-cards";
 import { ItemCardsProvider } from "./tabs/items/card/computed/ItemCardsProvider";
+import type { Workbench } from "./state/use-workbench";
 
 interface WorkspaceProvidersProps {
   readonly build: BuildView | undefined;
-  readonly itemCard: ItemCardSource["itemCard"];
+  readonly queries: Pick<Workbench, "buildRevision" | "compareItem" | "itemCard">;
   readonly children: ReactNode;
 }
 
 const NO_CARDS: ItemCardSource["cards"] = {};
 
 /** State that the parts of all panels share. Ctrl or Cmd+D hides the stat diffs of previews. */
-function WorkspaceProviders({ build, children, itemCard }: WorkspaceProvidersProps): JSX.Element {
+function WorkspaceProviders({ build, children, queries }: WorkspaceProvidersProps): JSX.Element {
   return (
     <DiffVisibilityProvider>
-      <ItemCardsProvider cards={build?.item_cards ?? NO_CARDS} itemCard={itemCard}>
+      <ItemCardsProvider
+        cards={build?.item_cards ?? NO_CARDS}
+        compareItem={queries.compareItem}
+        itemCard={queries.itemCard}
+        revision={queries.buildRevision}
+      >
         {children}
       </ItemCardsProvider>
     </DiffVisibilityProvider>

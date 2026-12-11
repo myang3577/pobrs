@@ -30,7 +30,6 @@ function ItemsTab(props: ItemsTabProps): JSX.Element {
           buildRevision={buildRevision}
           game={view.activeGame}
           items={view.items}
-          useSecondWeaponSet={build?.use_second_weapon_set ?? false}
           loaded={loaded}
           listBaseItems={listBaseItems}
           listUniques={listUniques}
@@ -102,7 +101,6 @@ function ItemsTab(props: ItemsTabProps): JSX.Element {
           onEquipPoolItem={edits.handleEquipPoolItem}
           onDuplicatePoolItem={edits.handleDuplicatePoolItem}
           onShareItem={view.shared.handleShare}
-          onPreviewEquip={edits.handlePreviewEquipItem}
         />
         {build !== undefined && (
           <SharedItemList shared={view.shared} onAdd={view.handleAddSharedItem} />

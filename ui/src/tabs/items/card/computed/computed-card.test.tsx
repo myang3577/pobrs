@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { ItemCard } from "../ItemCard";
 import type { ItemCardContent } from "../../../../backend/types";
+import type { ItemCardSource } from "./item-cards";
 import { ItemCardsProvider } from "./ItemCardsProvider";
 
 const RAW = [
@@ -61,7 +62,12 @@ function renderCard(
   ranges = false,
 ): void {
   render(
-    <ItemCardsProvider cards={cards} itemCard={itemCard}>
+    <ItemCardsProvider
+      cards={cards}
+      compareItem={vi.fn<ItemCardSource["compareItem"]>()}
+      itemCard={itemCard}
+      revision={1}
+    >
       <ItemCard raw={RAW} itemId={7} ranges={ranges} />
     </ItemCardsProvider>,
   );

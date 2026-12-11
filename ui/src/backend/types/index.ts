@@ -301,6 +301,19 @@ interface BuildImportSummary {
 }
 
 /** Stat delta for one headline stat when previewing a passive node toggle. */
+/** The item of a comparison: an item of the build, or the text of another item. */
+type ComparedItem = { readonly id: number } | { readonly text: string };
+
+/** Stat changes of one change of an item. */
+interface ItemComparison {
+  readonly change: "activate" | "deactivate" | "equip" | "remove";
+  /** Name of the equipment slot or jewel socket. */
+  readonly slot: string;
+  /** Name of the item that leaves the slot. */
+  readonly replaced: string | null;
+  readonly deltas: readonly StatDelta[];
+}
+
 interface StatDelta {
   readonly stat: string;
   readonly before: number;
@@ -418,6 +431,8 @@ interface IpcClient extends TopicCommands {
   equipCustomItem: (slot: string, rawText: string) => Promise<BuildView>;
   updateItemText: (slot: string, rawText: string) => Promise<BuildView>;
   unequipSlot: (slot: string) => Promise<BuildView>;
+  /** Stat changes of an item in each place that it fits, or only in `slot`. */
+  compareItem: (item: ComparedItem, slot: string | null) => Promise<readonly ItemComparison[]>;
   /** Computed card content of item text. */
   itemCard: (rawText: string) => Promise<ItemCardContent>;
   /** Non-mutating headline stat diff preview for equipping `rawText` into `slot`. */
@@ -503,6 +518,8 @@ export type {
   SetKind,
   SkillGroupView,
   StatBreakdown,
+  ComparedItem,
+  ItemComparison,
   StatDelta,
   StatMap,
 };

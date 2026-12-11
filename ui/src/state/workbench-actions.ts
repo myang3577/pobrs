@@ -19,6 +19,7 @@ type WorkbenchQueries = Pick<
   | "shareItem"
   | "clusterJewelAffixes"
   | "clusterJewelCatalog"
+  | "compareItem"
   | "compareTreeSpecs"
   | "computeNodePower"
   | "downloadBuildLink"
@@ -81,6 +82,7 @@ function createQueries(client: IpcClient): WorkbenchQueries {
     closeApp: async () => client.closeApp(),
     clusterJewelAffixes: async (...args) => client.clusterJewelAffixes(...args),
     clusterJewelCatalog: async () => client.clusterJewelCatalog(),
+    compareItem: async (...args) => client.compareItem(...args),
     compareTreeSpecs: async (...args) => client.compareTreeSpecs(...args),
     computeNodePower: async (...args) => client.computeNodePower(...args),
     deleteSharedItem: async (...args) => client.deleteSharedItem(...args),

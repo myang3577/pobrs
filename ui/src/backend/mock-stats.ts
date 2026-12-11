@@ -19,9 +19,10 @@ import type {
   TreeNodeView,
 } from "./types";
 import { allocateNodes, toggleNode } from "./mock-build/passive";
-import { equipCustomItem, extraModBonuses, updateItemText } from "./mock-build/items";
+import { equipCustomItem, extraModBonuses, unequipSlot, updateItemText } from "./mock-build/items";
 import { fullDpsTotal, mainSkillName, mockFullDpsSkills } from "./mock-build/skills";
 import { jewelRadiusHighlights, syncJewelSockets } from "./mock-build/jewels";
+import { compareMockItem } from "./mock-build/items/compare";
 import { countAllocation } from "../tree/toolbar/allocation-counts";
 import { mockTimelessAnnotations } from "./mock-build/sets/timeless";
 
@@ -272,16 +273,31 @@ interface PassivePreviewContext extends PreviewContext {
 
 function previewItemDiff(
   build: BuildView,
-  target: { readonly mode: "equip" | "update"; readonly rawText: string; readonly slot: string },
+  target: {
+    readonly mode: "equip" | "remove" | "update";
+    readonly rawText: string;
+    readonly slot: string;
+  },
   context: PreviewContext,
 ): ItemDiffPreview {
   const before = recalculate(build, context.baseStats, context.tree);
   let nextBuild = equipCustomItem(build, target.slot, target.rawText);
   if (target.mode === "update") {
     nextBuild = updateItemText(build, target.slot, target.rawText);
+  } else if (target.mode === "remove") {
+    nextBuild = unequipSlot(build, target.slot);
   }
   const after = recalculate(nextBuild, context.baseStats, context.tree);
   return { deltas: deltasBetween(before, after), slot: target.slot.trim() };
+}
+
+/** The demo stat changes of an item in each slot that it fits. */
+function compareItem(
+  build: BuildView,
+  query: Parameters<typeof compareMockItem>[1],
+  context: PreviewContext,
+): ReturnType<typeof compareMockItem> {
+  return compareMockItem(build, query, (input) => previewItemDiff(build, input, context).deltas);
 }
 
 function previewNodeDiff(
@@ -346,6 +362,7 @@ function previewMasteryEffect(
 }
 
 export {
+  compareItem,
   previewChoice,
   previewItemDiff,
   previewMasteryEffect,

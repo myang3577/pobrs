@@ -6,7 +6,7 @@ mod affixes_tests;
 #[cfg(test)]
 mod tests;
 
-use pob_app::{ItemCraftPatch, ItemDiffPreview, VariantSlot};
+use pob_app::{ComparedItem, ItemComparison, ItemCraftPatch, ItemDiffPreview, VariantSlot};
 use pob_core::item_card::ItemCard;
 use tauri::State;
 
@@ -21,6 +21,19 @@ impl DesktopState {
         self.lock()?
             .preview_equip_item(slot, raw_text)
             .map_err(|err| err.to_string())
+    }
+
+    /// Stat changes of `item` in each place that it fits, outside the session lock.
+    pub(crate) fn compare_item(
+        &self,
+        item: &ComparedItem,
+        slot: Option<&str>,
+    ) -> Result<Vec<ItemComparison>, String> {
+        let snapshot = self
+            .lock()?
+            .item_comparison_snapshot(item, slot)
+            .map_err(|err| err.to_string())?;
+        snapshot.compute().map_err(|err| err.to_string())
     }
 
     pub(crate) fn preview_update_item_text(
@@ -127,6 +140,18 @@ pub(crate) async fn preview_equip_item(
 ) -> Result<ItemDiffPreview, String> {
     run_blocking(state, move |desktop| {
         desktop.preview_equip_item(&slot, &raw_text)
+    })
+    .await
+}
+
+#[tauri::command]
+pub(crate) async fn compare_item(
+    item: ComparedItem,
+    slot: Option<String>,
+    state: State<'_, DesktopState>,
+) -> Result<Vec<ItemComparison>, String> {
+    run_blocking(state, move |desktop| {
+        desktop.compare_item(&item, slot.as_deref())
     })
     .await
 }

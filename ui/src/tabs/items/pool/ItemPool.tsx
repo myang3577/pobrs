@@ -11,7 +11,7 @@ import type {
   Game,
   TreeJewelSocketView,
 } from "../../../backend/types";
-import type { PoolFilter, PoolSort, PreviewEquipFn } from "./use-pool-actions";
+import type { PoolFilter, PoolSort } from "./use-pool-actions";
 import { AddPoolItemForm } from "./AddPoolItemForm";
 import { CardLayout } from "../card/CardLayout";
 import type { ItemEditContext } from "../ItemControls";
@@ -61,7 +61,6 @@ interface ItemPoolProps extends Omit<
   readonly onEquipPoolItem?: ((itemId: number, slot: string) => Promise<boolean>) | undefined;
   readonly onDuplicatePoolItem?: ((itemId: number) => Promise<boolean>) | undefined;
   readonly onShareItem?: ((itemId: number) => void) | undefined;
-  readonly onPreviewEquip?: PreviewEquipFn | undefined;
 }
 
 function previewWhenIdle(

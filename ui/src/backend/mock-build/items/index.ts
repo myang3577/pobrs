@@ -453,4 +453,11 @@ function createItemMockCommands(
   };
 }
 
-export { createItemMockCommands, equipCustomItem, extraModBonuses, updateItemText, upsertBy };
+export {
+  createItemMockCommands,
+  equipCustomItem,
+  extraModBonuses,
+  unequipSlot,
+  updateItemText,
+  upsertBy,
+};

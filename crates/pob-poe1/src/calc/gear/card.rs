@@ -30,6 +30,7 @@ pub fn item_card(raw: &RawItem, data: &GameDataBundle, bases: &ItemBases) -> Ite
         properties: base.map_or_default(|base| properties(&item, base)),
         requirements: requirement_texts(level.unwrap_or(0), item.req, CLASS_ATTRIBUTE),
         lines: lines(&parsed),
+        jewel_sockets: item.abyssal_sockets,
     }
 }
 

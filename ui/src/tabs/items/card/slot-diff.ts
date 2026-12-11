@@ -3,7 +3,7 @@
 // ReadonlyMap is a built-in read-only collection; oxlint's parameter rule still flags it.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import type { ItemDiffPreview, StatDelta } from "../../../backend/types";
+import type { ItemComparison, ItemDiffPreview, StatDelta } from "../../../backend/types";
 
 /** One stat-diff section of an item tooltip, such as `Equip in Ring 2 (replacing Ruby Ring)`. */
 interface ItemSlotDiff {
@@ -46,6 +46,29 @@ function equipDiffSections(
   });
 }
 
+const CHANGE_HEADINGS: Readonly<Record<ItemComparison["change"], string>> = {
+  activate: "Activate",
+  deactivate: "Deactivate",
+  equip: "Equip in",
+  remove: "Remove from",
+};
+
+function comparisonHeading({ change, replaced, slot }: ItemComparison): string {
+  const heading = `${CHANGE_HEADINGS[change]} ${slot}`.trim();
+  if (replaced === null) {
+    return heading;
+  }
+  return `${heading} (replacing ${replaced})`;
+}
+
+/** Diff sections of the changes of an item. */
+function comparisonSections(comparisons: readonly ItemComparison[]): readonly ItemSlotDiff[] {
+  return comparisons.map((comparison) => ({
+    deltas: comparison.deltas,
+    heading: comparisonHeading(comparison),
+  }));
+}
+
 /** Titles of equipped items keyed by slot, for `(replacing …)` diff headings. */
 function equippedTitlesBySlot(
   items: readonly { readonly slot: string; readonly title: string }[] | undefined,
@@ -56,53 +79,12 @@ function equippedTitlesBySlot(
   return new Map(items.map((item) => [item.slot, item.title]));
 }
 
-/** The slot family: `Ring 2` is in `Ring`, `Weapon 1 Swap` is in `Weapon`, `Belt` is in `Belt`. */
-function slotFamily(slot: string): string {
-  return slot.replace(/ \d+(?: Swap)?$/u, "");
-}
-
 /** Whether `slot` belongs to the inactive weapon set. */
 function isInactiveWeaponSlot(slot: string, useSecondWeaponSet = false): boolean {
   if (useSecondWeaponSet) {
     return slot === "Weapon 1" || slot === "Weapon 2";
   }
   return slot.endsWith(" Swap");
-}
-
-function activeDefaultSlot(defaultSlot: string, useSecondWeaponSet: boolean): string {
-  if (useSecondWeaponSet && (defaultSlot === "Weapon 1" || defaultSlot === "Weapon 2")) {
-    return `${defaultSlot} Swap`;
-  }
-  return defaultSlot;
-}
-
-interface CompareSlotsQuery {
-  readonly accepts: (slot: string) => boolean;
-  readonly defaultSlot: string | null;
-  /** Slots that the build can use. */
-  readonly slots: readonly string[];
-  readonly useSecondWeaponSet?: boolean | undefined;
-}
-
-/**
- * Slots to compare for a catalog item: its active default slot and the other shown slots of the
- * same family that accept it, such as both rings, all flasks, or both active weapons.
- */
-function pickerCompareSlots(query: CompareSlotsQuery): readonly string[] {
-  if (query.defaultSlot === null) {
-    return [];
-  }
-  const useSwap = query.useSecondWeaponSet ?? false;
-  const primary = activeDefaultSlot(query.defaultSlot, useSwap);
-  const family = slotFamily(primary);
-  const siblings = query.slots.filter(
-    (slot) =>
-      slot !== primary &&
-      slotFamily(slot) === family &&
-      !isInactiveWeaponSlot(slot, useSwap) &&
-      query.accepts(slot),
-  );
-  return [primary, ...siblings].slice(FIRST, MAX_COMPARE_SLOTS);
 }
 
 /** Whether any section of `diffs` has a stat change to show. */
@@ -116,7 +98,7 @@ export {
   equippedTitlesBySlot,
   hasDiffs,
   isInactiveWeaponSlot,
-  pickerCompareSlots,
+  comparisonSections,
 };
 export { useShownDiff } from "../../../shared/diff-visibility";
 export type { ItemSlotDiff };

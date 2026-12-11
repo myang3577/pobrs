@@ -21,8 +21,8 @@ import {
 } from "../card/clipboard/item-clipboard";
 import { ConsumableToggle } from "./ConsumableToggle";
 import { DollSlot } from "./DollSlot";
+import { DollTooltip } from "./DollTooltip";
 import { GearSocketChips } from "./GearSocketChips";
-import { ItemCard } from "../card/ItemCard";
 import { gearSocketsByParent } from "./gear-sockets";
 import { isToggleableConsumableSlot } from "../../../header/game-metadata";
 import { useState } from "react";
@@ -160,16 +160,7 @@ function PaperDoll({
           {others.map((slot) => renderSlot(slot, NO_STYLE))}
         </div>
       )}
-      {preview !== undefined && (
-        <div className="doll-tooltip" role="tooltip">
-          <ItemCard
-            raw={preview.raw}
-            base={preview.craft_state}
-            itemId={preview.id}
-            label="Item tooltip"
-          />
-        </div>
-      )}
+      {preview !== undefined && <DollTooltip item={preview} />}
     </div>
   );
 }

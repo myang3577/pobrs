@@ -282,7 +282,7 @@ fn expansion_size_name(size: u32) -> &'static str {
     }
 }
 
-fn validate_cluster_destination_socket(
+pub(in crate::state::items) fn validate_cluster_destination_socket(
     doc: &BuildDocument,
     tree: Option<&PassiveTreeData>,
     node_id: u32,

@@ -1,13 +1,15 @@
 // Inline handlers are idiomatic React; list caps and null payloads mirror IPC.
 /* oxlint-disable eslint/no-magic-numbers, react-perf/jsx-no-new-function-as-prop */
+/* oxlint-disable unicorn/no-null */
 
 // Props carry readonly unique option arrays.
 
-import type { Game, ItemView, UniqueItemOption, UniqueRankEntry } from "../../../backend/types";
+import type { Game, UniqueItemOption, UniqueRankEntry } from "../../../backend/types";
 import {
   effectiveUniqueSlot,
   filterUniques,
   inferUniqueRankSlot,
+  isEquipSlot,
   uniqueTypesOf,
 } from "./unique-items";
 import { useMemo, useState } from "react";
@@ -15,19 +17,17 @@ import { CardLayout } from "../card/CardLayout";
 import type { GameList } from "../../use-game-list";
 import type { JSX } from "react";
 import { PickerNotice } from "../PickerNotice";
-import type { PreviewEquipFn } from "./use-unique-diffs";
 import type { RankUniquesFn } from "./use-unique-ranking";
 import { UniqueFilterBar } from "./UniqueFilterBar";
 import type { UniqueFilterState } from "./UniqueFilterBar";
 import { UniquePickerRow } from "./UniquePickerRow";
 import type { UniqueRowData } from "./UniquePickerRow";
-import { useUniqueDiffs } from "./use-unique-diffs";
+import { useTextComparisons } from "../card/computed/use-item-comparisons";
 import { useUniqueRanking } from "./use-unique-ranking";
 
 const MAX_SHOWN = 100;
 
 interface UniquePickerActions {
-  readonly onPreviewEquip: PreviewEquipFn | undefined;
   readonly onPick: (rawText: string, slot: string | null) => void;
   readonly onDirectEquip?: ((slot: string, rawText: string) => Promise<boolean>) | undefined;
   readonly onAddToPool?: ((rawText: string) => Promise<boolean>) | undefined;
@@ -37,8 +37,6 @@ interface UniquePickerActions {
 interface UniqueItemPickerProps extends UniquePickerActions {
   readonly buildRevision: number;
   readonly game: Game;
-  readonly items?: readonly ItemView[] | undefined;
-  readonly useSecondWeaponSet?: boolean | undefined;
   readonly uniques: GameList<UniqueItemOption>;
 }
 
@@ -66,6 +64,14 @@ function displayedRowsOf(
   return matches;
 }
 
+/** The slot that the user chose. `null` compares each slot that the unique fits. */
+function comparedSlot(game: Game, targetSlot: string): string | null {
+  if (isEquipSlot(game, targetSlot)) {
+    return targetSlot;
+  }
+  return null;
+}
+
 const INITIAL_FILTER: UniqueFilterState = {
   itemType: "",
   query: "",
@@ -81,10 +87,7 @@ const INITIAL_FILTER: UniqueFilterState = {
 function UniqueItemPicker({
   buildRevision,
   game,
-  items,
-  useSecondWeaponSet = false,
   uniques,
-  onPreviewEquip,
   onPick,
   onDirectEquip,
   onAddToPool,
@@ -113,13 +116,7 @@ function UniqueItemPicker({
     stat: filter.rankStat,
   });
   const rows = displayedRowsOf(filter.rankEnabled, ranking.result, matches);
-  const diffs = useUniqueDiffs(onPreviewEquip, preview, {
-    buildRevision,
-    game,
-    items,
-    targetSlot: filter.targetSlot,
-    useSecondWeaponSet,
-  });
+  const diffs = useTextComparisons(preview?.raw, comparedSlot(game, filter.targetSlot));
 
   return (
     <div className="base-item-picker">

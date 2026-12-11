@@ -7,6 +7,7 @@ import type {
   ApplyAffixRequest,
   BuildView,
   ClusterJewelCraftSpec,
+  ComparedItem,
   IpcClient,
   ItemCraftPatch,
   NodeDiffPreview,
@@ -21,6 +22,7 @@ import {
   parseClusterJewelCatalog,
   parseItemAffixPool,
 } from "./validate/affixes";
+import { parseItemCard, parseItemComparisons } from "./validate/item-craft/item-queries";
 import {
   parseItemDiffPreview,
   parseNodeDiffPreview,
@@ -30,7 +32,6 @@ import { parseTimelessFinderCatalog, parseTimelessSeedSearchResult } from "./val
 import type { SkillCommands } from "./types/gems";
 import type { TreeChoiceCommands } from "./types/tree";
 import { parseGemTooltip } from "./validate/gems";
-import { parseItemCard } from "./validate/item-craft/card";
 import { parseTreeSpecDiff } from "./validate/compare";
 
 type Invoke = (command: string, args?: Record<string, unknown>) => Promise<unknown>;
@@ -187,6 +188,7 @@ type ItemCommands = Pick<
   | "duplicatePoolItem"
   | "equipCustomItem"
   | "equipPoolItem"
+  | "compareItem"
   | "itemCard"
   | "previewEquipItem"
   | "previewUpdateItemText"
@@ -219,6 +221,8 @@ function createItemCommands(invoke: Invoke, edit: EditCommand): ItemCommands {
       ),
     clusterJewelCatalog: async () =>
       parseClusterJewelCatalog(await invoke("cluster_jewel_catalog"), "cluster_jewel_catalog"),
+    compareItem: async (item: ComparedItem, slot: string | null) =>
+      parseItemComparisons(await invoke("compare_item", { item, slot }), "compare_item"),
     craftClusterJewel: async (spec: ClusterJewelCraftSpec) => edit("craft_cluster_jewel", { spec }),
     deleteItem: async (itemId: number) => edit("delete_item", { itemId }),
     duplicatePoolItem: async (itemId: number) => edit("duplicate_pool_item", { itemId }),

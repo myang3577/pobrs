@@ -23,6 +23,7 @@ pub use affix_apply::ApplyAffixRequest;
 pub use affix_pool::{
     AffixGroupOption, AffixQuery, AffixTierOption, DEFAULT_AFFIX_GROUP_LIMIT, ItemAffixPool,
 };
+pub(super) use cluster::validate_cluster_destination_socket;
 pub use cluster::{
     ClusterJewelAffixPool, ClusterJewelCatalog, ClusterJewelCraftSpec, ClusterJewelNotableOption,
 };

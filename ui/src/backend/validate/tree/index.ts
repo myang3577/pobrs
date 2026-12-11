@@ -5,6 +5,7 @@ import type {
   BuildView,
   ClusterGraphView,
   CustomModBlockView,
+  ItemComparison,
   ItemDiffPreview,
   JewelItemView,
   NodeDiffPreview,
@@ -19,6 +20,7 @@ import {
   expectNumber,
   expectRecord,
   expectString,
+  invalidResponse,
   parseNumberArray,
   parseStringArray,
 } from "../primitives";
@@ -59,6 +61,34 @@ function parseItemDiffPreview(value: unknown, command: string): ItemDiffPreview 
     ),
     slot: expectString(obj, "slot", command),
   };
+}
+
+const ITEM_CHANGES: readonly ItemComparison["change"][] = [
+  "activate",
+  "deactivate",
+  "equip",
+  "remove",
+];
+
+function parseItemComparisons(value: unknown, command: string): readonly ItemComparison[] {
+  if (!Array.isArray(value)) {
+    throw invalidResponse(command, "expected an array of comparisons");
+  }
+  return value.map((entry: unknown) => {
+    const obj = expectRecord(entry, command, "comparison");
+    const change = ITEM_CHANGES.find((name) => name === obj["change"]);
+    if (change === undefined) {
+      throw invalidResponse(command, "unknown item change");
+    }
+    return {
+      change,
+      deltas: expectArray(obj, "deltas", command).map((delta, index) =>
+        parseStatDelta(delta, command, index),
+      ),
+      replaced: expectNullableString(obj, "replaced", command),
+      slot: expectString(obj, "slot", command),
+    };
+  });
 }
 
 function parseJewelSockets(response: JsonObject, command: string): readonly TreeJewelSocketView[] {
@@ -172,6 +202,6 @@ function parseTreeFields(
   };
 }
 
-export { parseItemDiffPreview, parseNodeDiffPreview, parseTreeFields };
+export { parseItemComparisons, parseItemDiffPreview, parseNodeDiffPreview, parseTreeFields };
 export { parseOptionalTreeGraphView } from "./graph";
 export { parseTreeChoices } from "./tree-choices";

@@ -32,9 +32,11 @@ pub fn item_card(
 ) -> ItemCard {
     let item = read_item(raw, data);
     let lines = lines(&item, data);
+    let jewel_sockets = item.jewel_sockets;
     let Some(base) = find_base(data, &item) else {
         return ItemCard {
             lines,
+            jewel_sockets,
             ..ItemCard::default()
         };
     };
@@ -66,6 +68,7 @@ pub fn item_card(
         properties,
         requirements: requirement_texts(required_level, attributes, CLASS_ATTRIBUTE),
         lines,
+        jewel_sockets,
     }
 }
 

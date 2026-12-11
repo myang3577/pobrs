@@ -9,8 +9,6 @@ mod controls;
 mod controls_tests;
 mod craft;
 mod pool;
-#[cfg(test)]
-mod pool_tests;
 mod reader;
 #[cfg(test)]
 mod tests;
@@ -31,7 +29,9 @@ pub use craft::{
     DEFAULT_AFFIX_GROUP_LIMIT, ItemAffixPool, ItemCraftPatch, ItemCraftState, TaggedModLine,
     item_craft_state, item_craft_state_with_data,
 };
-pub use pool::compatible_item_slots;
+pub use pool::{
+    ComparedItem, ItemChange, ItemComparison, ItemComparisonSnapshot, compatible_item_slots,
+};
 pub use reader::ItemReader;
 pub use unique_ranking::{
     ItemRankStat, MAX_UNIQUE_RANK_CANDIDATES, UniqueRankEntry, UniqueRankingResult,

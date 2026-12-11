@@ -81,6 +81,8 @@ pub struct ItemCard {
     pub requirements: Vec<String>,
     /// Modifier lines of the selected variant, in display order.
     pub lines: Vec<CardLine>,
+    /// Number of sockets that hold jewels.
+    pub jewel_sockets: u32,
 }
 
 /// Longest weapon range that a card shows. Ranged weapons have a longer one.

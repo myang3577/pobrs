@@ -2,7 +2,6 @@
 /* oxlint-disable eslint/no-magic-numbers, unicorn/no-null */
 
 import type { Game, ItemRankStat, UniqueItemOption } from "../../../backend/types";
-import { pickerCompareSlots } from "../card/slot-diff";
 import { slotsForGame } from "../../../header/game-metadata";
 
 const ITEM_RANK_STATS: readonly ItemRankStat[] = ["combined_dps", "full_dps", "life", "es", "ehp"];
@@ -134,6 +133,7 @@ function filterUniques(
   );
 }
 
+/** Whether `slot` is an equipment slot of the game. */
 function isEquipSlot(game: Game, slot: string): boolean {
   return slot !== "" && slotsForGame(game).includes(slot);
 }
@@ -151,44 +151,6 @@ function effectiveUniqueSlot(
     return null;
   }
   return defaultSlot;
-}
-
-/** The fields of a unique that pick its comparison slots. */
-type UniqueSlotSource = Pick<UniqueItemOption, "base_name" | "default_slot" | "item_type">;
-
-interface UniqueCompareTarget {
-  /** Slots that the build can use. */
-  readonly slots: readonly string[];
-  readonly targetSlot: string;
-  readonly useSecondWeaponSet?: boolean | undefined;
-}
-
-/**
- * Slots to compare for a previewed unique: the target slot override, else the active default slot
- * and its sibling slots, such as both rings or both active weapons.
- */
-function uniqueCompareSlots(
-  game: Game,
-  target: UniqueCompareTarget,
-  unique: UniqueSlotSource | undefined,
-): readonly string[] {
-  if (unique === undefined) {
-    return [];
-  }
-  const { slots, targetSlot, useSecondWeaponSet } = target;
-  const slot = effectiveUniqueSlot(game, targetSlot, unique.default_slot);
-  if (slot === null) {
-    return [];
-  }
-  if (isEquipSlot(game, targetSlot)) {
-    return [slot];
-  }
-  return pickerCompareSlots({
-    accepts: (candidate) => catalogItemMatchesSlot(game, candidate, unique),
-    defaultSlot: slot,
-    slots,
-    useSecondWeaponSet,
-  });
 }
 
 /** Infers the ranking target slot from an explicit override or a single-slot match set. */
@@ -215,10 +177,9 @@ function inferUniqueRankSlot(
 export {
   ITEM_RANK_STATS,
   ITEM_RANK_STAT_LABELS,
-  catalogItemMatchesSlot,
   effectiveUniqueSlot,
   filterUniques,
   inferUniqueRankSlot,
-  uniqueCompareSlots,
+  isEquipSlot,
   uniqueTypesOf,
 };

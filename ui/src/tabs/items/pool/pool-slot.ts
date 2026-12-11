@@ -131,17 +131,6 @@ function collectSocketSlots(
   return slots.flatMap((slot) => sockets.get(slot) ?? NO_SLOTS);
 }
 
-/** Titles of the equipped items by slot, for `(replacing …)` diff headings. */
-function collectEquippedTitles(allItems: readonly BuildItemView[]): ReadonlyMap<string, string> {
-  const titles = new Map<string, string>();
-  for (const item of allItems) {
-    if (item.equipped_slot !== null) {
-      titles.set(item.equipped_slot, item.title);
-    }
-  }
-  return titles;
-}
-
 /** Set of currently equipped slots across all items in the build. */
 function collectOccupiedSlots(allItems: readonly BuildItemView[]): ReadonlySet<string> {
   const occupied = new Set<string>();
@@ -192,7 +181,6 @@ function matchesPoolFilter(
 
 export {
   collectSocketSlots,
-  collectEquippedTitles,
   collectOccupiedSlots,
   collectSocketedIds,
   isItemInUse,
