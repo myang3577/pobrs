@@ -2,7 +2,9 @@
 
 use pob_core::mod_db::{EvalConfig, KeywordFlags, ModStore, ModType};
 
-use super::super::ailments::{HitState, dot_cfg_for, duration_base, source_range, weight_ailment};
+use super::super::ailments::{
+    HitState, dot_cfg_for, duration_base, skill_duration, source_range, weight_ailment,
+};
 use super::super::damage::TYPE_FLAGS;
 use super::super::{hit::misc::Chances, timing};
 use super::{DOT_DPS_CAP, dot_effective_mult, dot_multiplier};
@@ -93,7 +95,8 @@ fn poison_duration(
         ],
     )
     .max(0.0);
-    duration_base(db, "PoisonDurationBase", POISON_DURATION_BASE, dot_cfg) * dur_mod / rate_mod
+    let base = skill_duration(db, cfg, "poison", POISON_DURATION_BASE);
+    duration_base(db, "PoisonDurationBase", base, dot_cfg) * dur_mod / rate_mod
         * timing::debuff_duration_mult(env, cfg)
 }
 
@@ -172,7 +175,7 @@ pub(in crate::calc::offence) fn calc_poison(
     let (chance_out, base_avg) =
         weight_ailment(state.crit_chance, on_hit, on_crit, hit_avg, crit_avg);
     out.set("PoisonChance", chance_out);
-    let base_dps = base_avg * POISON_PERCENT_BASE * state.exerted;
+    let base_dps = base_avg * POISON_PERCENT_BASE * state.ailment_effect;
     if base_dps <= 0.0 {
         return 0.0;
     }

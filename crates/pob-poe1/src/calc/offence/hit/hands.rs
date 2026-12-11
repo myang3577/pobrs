@@ -44,7 +44,7 @@ pub(in crate::calc::offence) fn run<'a, 'e>(
         record_hand("OffHand", &off.out, out);
         let off_hand_speed = db.flag(&["UseOffhandAttackSpeed"], cfg);
         combine_hands(out, &off.out, double_hits, off_hand_speed);
-        record_total_dps(skill, db, cfg, out);
+        record_total_dps(db, cfg, out);
         timing::warcry::reset_effects(out);
         (main, off)
     });
@@ -99,7 +99,7 @@ fn off_hand_hit_pass<'a, 'e>(
         off_db.state.set_condition("CritInPast8Sec", true);
     }
     let mut off_cfg = off_skill.config();
-    off_cfg.distance = off_skill.skill_distance(env);
+    off_cfg.distance = Some(off_skill.skill_distance(env));
     let pass = (off_skill, None);
     hit_pass(env, pass, &mut off_db, &off_cfg, &mut off, capture);
     OffHand {

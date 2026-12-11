@@ -104,9 +104,9 @@ pub(in super::super) fn throw_time(
     out: &mut Poe1CalcOutput,
 ) -> Option<f64> {
     let trap = skill
-        .has_type("Trapped")
+        .has_flag("trap")
         .then(|| trap_time(env, skill, db, cfg, action_speed, out));
-    if !skill.has_type("RemoteMined") {
+    if !skill.has_flag("mine") {
         return trap;
     }
     let mine = mine_time(env, skill, db, cfg, action_speed, out);

@@ -14,9 +14,9 @@ mod hit;
 mod leech;
 mod mitigation;
 pub(super) mod skill;
+mod skill_funcs;
 mod skill_misc;
 mod timing;
-mod weapon_types;
 
 use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModType};
 
@@ -78,9 +78,13 @@ fn zero_unset_combined_stats(out: &mut Poe1CalcOutput, show_average: bool) {
 fn seed_offence_pools(dst: &mut Poe1CalcOutput, src: &Poe1CalcOutput) {
     for key in [
         "ActionSpeedMod",
+        "Life",
         "LifeUnreserved",
+        "Mana",
         "ManaUnreserved",
         "EnergyShield",
+        "ChaosResist",
+        "TotemChaosResist",
     ] {
         dst.set(key, src.stat(key));
     }
@@ -142,6 +146,8 @@ fn record_gem(skill: &MainSkill<'_>, out: &mut Poe1CalcOutput) {
         out.set_flag("GemHasLevel", true);
         out.set("GemLevel", f64::from(level));
         out.set_flag("GemHasQuality", true);
+        // The modifiers of a disabled skill, which include its quality, do not apply.
+        let quality = if skill.enabled { quality } else { 0 };
         out.set("GemQuality", f64::from(quality));
     }
 }
@@ -187,7 +193,7 @@ fn calculate_enabled_skill(
     let mut db = offence_db(skill, &base_db, player_db);
     db.state.actors.insert("enemy".to_owned(), &env.enemy_db);
     let mut cfg = skill.config();
-    cfg.distance = skill.skill_distance(env);
+    cfg.distance = Some(skill.skill_distance(env));
     let mut mods = usage.extra_mods.to_vec();
     if only_mirages {
         let used = (player_db, skill);
@@ -318,17 +324,22 @@ fn finish_skill_ailments(
         out,
         breakdown.as_deref_mut(),
     );
-    let show_avg = ailments::show_average(env, skill, db, cfg);
+    let show_avg = dot::show_average(skill, db, cfg, out);
     if dual_wield {
         zero_unset_combined_stats(out, show_avg);
     }
     if let Some(b) = breakdown.as_deref_mut() {
         super::breakdown::offence::capture_skill_ailment(b, db, cfg, out);
     }
+    let base_dps = if show_avg {
+        out.stat("AverageDamage")
+    } else {
+        total_dps
+    };
     let mirage_dps = mirage.map(|mirage_sum| {
         skill_misc::mirage::apply(
             mirage_sum,
-            total_dps,
+            base_dps,
             &mut summary,
             show_avg,
             out,
@@ -337,7 +348,7 @@ fn finish_skill_ailments(
     });
     if let Some(b) = breakdown {
         if b.stat_key == "ImpaleDPS" {
-            let rate = timing::hit_rate(out) * timing::dps_multiplier(skill, db, cfg);
+            let rate = timing::hit_rate(out) * timing::dps_multiplier(db, cfg);
             b.add_components(&[(
                 "Hits per second before accuracy",
                 rate,
@@ -348,14 +359,14 @@ fn finish_skill_ailments(
             let affected = mirage.map_or(summary.cull_multiplier, |m| {
                 summary.cull_multiplier.max(m.summary.cull_multiplier)
             });
-            let dot = if mirage.is_some() && show_avg {
+            let dot = if show_avg {
                 0.0
             } else {
                 out.stat("TotalDotDPS")
             };
             super::breakdown::offence::capture_combined(
                 b,
-                (total_dps, summary.impale_dps, dot, affected),
+                (base_dps, summary.impale_dps, dot, affected),
                 mirage_dps,
             );
         }
@@ -394,7 +405,7 @@ pub(super) fn main_skill_supported_by(env: &Env<'_>, support_id: &str) -> bool {
 
 /// Whether the selected skill is used by a totem.
 pub(super) fn main_skill_is_totem(env: &Env<'_>) -> bool {
-    MainSkill::resolve(env).is_some_and(|main| main.has_type("SummonsTotem"))
+    MainSkill::resolve(env).is_some_and(|main| main.has_flag("totem"))
 }
 
 /// Conditions that the main skill implies in combat, such as `AttackedRecently`.

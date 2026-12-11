@@ -4,9 +4,11 @@ use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModType};
 
 use super::super::crit::{Crit, crit};
 use super::super::skill::MainSkill;
-use super::super::{costs, damage, timing};
+use super::super::skill_funcs::{self, SkillFunc};
+use super::super::timing::trauma::TraumaRates;
+use super::super::{costs, damage, skill_misc, timing};
 use super::breakdown::SkillStage;
-use crate::calc::modlib::{hit_chance, modifier, round};
+use crate::calc::modlib::{hit_chance, modifier, round, skill_data_flag};
 use crate::calc::output::Poe1CalcOutput;
 use crate::calc::setup::Env;
 
@@ -15,17 +17,20 @@ pub(in crate::calc::offence) const SERVER_TICK_RATE: f64 = 1.0 / 0.033;
 fn speed(
     db: &dyn ModStore,
     skill: &MainSkill<'_>,
-    env: &Env<'_>,
     cfg: &EvalConfig,
     action: f64,
     totem_action: Option<f64>,
     timing: &timing::Timing,
 ) -> (f64, f64) {
     let (cooldown, repeats) = (timing.cooldown, timing.repeats);
+    if skill_data_flag(db, cfg, "fixedCastTime") {
+        let time = skill.skill.cast_time.unwrap_or(1.0);
+        return (1.0 / time, 1.0 / time);
+    }
     let inc = db.sum(ModType::Inc, &["Speed"], cfg);
     let more = db.more(&["Speed"], cfg);
     let rate = round((1.0 + inc / 100.0) * more * 100.0) / 100.0;
-    let base_time = skill.base_time(env);
+    let base_time = skill.base_time(db, cfg);
     if base_time <= 0.0 {
         return (0.0, 0.0);
     }
@@ -48,13 +53,14 @@ fn speed(
     if let Some(cd) = cooldown.filter(|c| *c > 0.0) {
         final_speed = final_speed.min(repeats / cd);
     }
-    final_speed = final_speed.min(SERVER_TICK_RATE * repeats);
+    if !skill.has_type("Channel") {
+        final_speed = final_speed.min(SERVER_TICK_RATE * repeats);
+    }
     (final_speed, cast_rate)
 }
 
 /// Uses per second of an attack that alternates between both hands.
 fn both_hands_speed(
-    env: &Env<'_>,
     off_hand: &MainSkill<'_>,
     off_db: &ModDB<'_>,
     main_speed: f64,
@@ -63,7 +69,7 @@ fn both_hands_speed(
 ) -> f64 {
     let cfg = off_hand.config();
     let off_speed = timing::triggers::triggered_speed(off_db, &cfg).map_or_else(
-        || speed(off_db, off_hand, env, &cfg, action, totem_action, timing).0,
+        || speed(off_db, off_hand, &cfg, action, totem_action, timing).0,
         |(speed, _)| speed,
     );
     if main_speed == 0.0 || off_speed == 0.0 {
@@ -97,7 +103,11 @@ fn hit(
         out.set("Accuracy", accuracy(&["Accuracy"]));
     }
     let versus = accuracy(&["Accuracy", "AccuracyVsEnemy"]);
-    let evasion = if !skill.is_attack() || db.flag(&["CannotBeEvaded"], cfg) {
+    let always_hits = !skill.is_attack()
+        || db.flag(&["CannotBeEvaded"], cfg)
+        || skill_data_flag(db, cfg, "cannotBeEvaded")
+        || env.enemy_db.flag(&["CannotEvade"], &EvalConfig::default());
+    let evasion = if always_hits {
         None
     } else {
         Some(round(env.enemy.evasion).max(0.0))
@@ -156,6 +166,24 @@ fn record_crit(
     crit
 }
 
+/// Runs the rule of a single skill.
+fn run_skill_func(
+    rule: fn(&mut SkillFunc<'_, '_>),
+    env: &Env<'_>,
+    skill: &MainSkill<'_>,
+    db: &mut ModDB<'_>,
+    cfg: &EvalConfig,
+    out: &mut Poe1CalcOutput,
+) {
+    rule(&mut SkillFunc {
+        env,
+        skill,
+        db,
+        cfg,
+        out,
+    });
+}
+
 /// Speed, hit chance, critical strikes, and average damage of one weapon pass. Sets `TotalDPS`.
 /// `off_hand` is the other pass of the first pass of two. Returns the modifiers of attacks that
 /// warcries exert, which the other pass also gets.
@@ -168,8 +196,19 @@ pub(in crate::calc::offence) fn hit_pass<'a>(
     capture: &mut impl FnMut(SkillStage<'_>, &MainSkill<'_>, &ModDB<'_>, &EvalConfig),
 ) -> (timing::Timing, Vec<Mod>) {
     let action_speed = out.stat("ActionSpeedMod").max(f64::EPSILON);
+    run_skill_func(skill_funcs::pre_skill_type, env, skill, db, cfg, out);
     let timing = timing::calculate(env, skill, db, cfg, out);
+    skill_misc::calc_projectiles_and_chains(env, skill, db, cfg, out);
+    run_skill_func(skill_funcs::before_speed, env, skill, db, cfg, out);
     let totem_action = timing::totems::calculate(env, skill, db, cfg, action_speed, out);
+    let accuracy = hit(db, skill, env, cfg, out);
+    let rates = TraumaRates {
+        base_time: skill.base_time(db, cfg),
+        action_speed,
+        repeats: timing.repeats,
+        dual_wield: skill.is_off_hand() || skill.off_hand_pass(env).is_some(),
+    };
+    timing::trauma::apply(db, cfg, &rates, out);
     capture(SkillStage::Speed, skill, db, cfg);
     let speeds = (action_speed, totem_action);
     let skill_speed = record_speed(env, skill, (db, cfg), speeds, &timing, out);
@@ -195,17 +234,17 @@ pub(in crate::calc::offence) fn hit_pass<'a>(
     ] {
         db.state.set_stat(stat, out.stat(stat));
     }
-    timing::hit_time::record(skill, db, cfg, out);
+    run_skill_func(skill_funcs::pre_damage, env, skill, db, cfg, out);
     let exerted = if skill.is_off_hand() {
         Vec::new()
     } else {
         let uses = off_hand.map_or(skill_speed, |(off, off_db)| {
             let action = (action_speed, totem_action);
-            both_hands_speed(env, off, off_db, skill_speed, action, &timing)
+            both_hands_speed(off, off_db, skill_speed, action, &timing)
         });
         timing::warcry::exert(env, skill, db, cfg, uses, out)
     };
-    let accuracy = hit(db, skill, env, cfg, out);
+    run_skill_func(skill_funcs::after_speed, env, skill, db, cfg, out);
     capture(SkillStage::Accuracy(&accuracy), skill, db, cfg);
     if skill.is_attack() {
         let acc = out.stats.get("Accuracy").copied().unwrap_or(0.0);
@@ -221,6 +260,7 @@ pub(in crate::calc::offence) fn hit_pass<'a>(
     let crit = record_crit(db, skill, env, cfg, accuracy.accuracy_chance, out);
     let crit_chance = crit.chance;
     let crit_mult = crit.multiplier;
+    run_skill_func(skill_funcs::post_crit, env, skill, db, cfg, out);
     damage::prepare_hit(env, skill, db, cfg, &crit, out);
     // A skill with crit chance has crit in the past 8 seconds (`CalcOffence.lua:3316`).
     if crit_chance != 0.0 {
@@ -232,19 +272,15 @@ pub(in crate::calc::offence) fn hit_pass<'a>(
     out.set("AverageHit", average_hit);
     capture(SkillStage::AverageHit(out), skill, db, cfg);
     out.set("AverageDamage", average);
+    timing::set_hit_time(skill, db, cfg, out);
     timing::frozen_sweep_timing(env, skill, cfg, out);
-    record_total_dps(skill, db, cfg, out);
+    record_total_dps(db, cfg, out);
     (timing, exerted)
 }
 
 /// Sets `TotalDPS` from the average damage and the hits per second (`CalcOffence.lua:3851`).
-pub(super) fn record_total_dps(
-    skill: &MainSkill<'_>,
-    db: &dyn ModStore,
-    cfg: &EvalConfig,
-    out: &mut Poe1CalcOutput,
-) {
-    let multiplier = timing::dps_multiplier(skill, db, cfg) * quantity_multiplier(db, cfg, out);
+pub(super) fn record_total_dps(db: &dyn ModStore, cfg: &EvalConfig, out: &mut Poe1CalcOutput) {
+    let multiplier = timing::dps_multiplier(db, cfg) * quantity_multiplier(db, cfg, out);
     let hits = out.stat("AverageDamage") * timing::hit_rate(out);
     out.set("TotalDPS", hits * multiplier);
 }
@@ -268,7 +304,7 @@ fn record_speed(
         out.set("TriggerTime", time);
         (speed, time)
     } else {
-        let (speed, rate) = speed(db, skill, env, cfg, action_speed, totem_action, timing);
+        let (speed, rate) = speed(db, skill, cfg, action_speed, totem_action, timing);
         timing::totems::apply_fire_once(skill, db, cfg, rate, out);
         cast_rate = Some(rate);
         (speed, if speed == 0.0 { 0.0 } else { 1.0 / speed })

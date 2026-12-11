@@ -3,19 +3,20 @@
 
 mod area;
 mod duration;
-pub(super) mod hit_time;
-mod seals;
 pub(super) mod totems;
 pub(super) mod traps;
+pub(super) mod trauma;
 pub(super) mod triggers;
 pub(super) mod warcry;
 
 use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModType};
 
+pub(super) use self::area::{calculate as update_area, tertiary_radii};
+pub(super) use self::duration::raw_duration;
 use super::SERVER_TICK_RATE;
 use super::skill::MainSkill;
 use crate::calc::buffs::gems;
-use crate::calc::modlib::{modifier, skill_data_num};
+use crate::calc::modlib::{modifier, skill_data_flag, skill_data_num};
 use crate::calc::output::Poe1CalcOutput;
 use crate::calc::setup::Env;
 
@@ -41,13 +42,12 @@ pub(super) fn hit_rate(out: &Poe1CalcOutput) -> f64 {
         .unwrap_or_else(|| out.stat("Speed"))
 }
 
-/// Final `skillData.dpsMultiplier` (`CalcOffence.lua:2521`): the skill's own multiplier (or the
-/// hit time override's stage count) times the "DPS" modifiers. Hits, leech, culling, and ailments
+/// Final `skillData.dpsMultiplier` (`CalcOffence.lua:2521`): the multiplier of the skill times the
+/// "DPS" modifiers. Hits, leech, culling, and ailments
 /// all use this value.
-pub(super) fn dps_multiplier(skill: &MainSkill<'_>, db: &dyn ModStore, cfg: &EvalConfig) -> f64 {
+pub(super) fn dps_multiplier(db: &dyn ModStore, cfg: &EvalConfig) -> f64 {
     let base = skill_data_num(db, cfg, "dpsMultiplier").unwrap_or(1.0);
-    let stages = hit_time::hit_time_override(skill, db, cfg).map_or(1.0, |over| over.stages);
-    base * stages * (1.0 + db.sum(ModType::Inc, &["DPS"], cfg) / 100.0) * db.more(&["DPS"], cfg)
+    base * (1.0 + db.sum(ModType::Inc, &["DPS"], cfg) / 100.0) * db.more(&["DPS"], cfg)
 }
 
 fn can_repeat(skill: &MainSkill<'_>, db: &dyn ModStore, cfg: &EvalConfig) -> bool {
@@ -74,7 +74,7 @@ pub(super) fn raw_cooldown(
     cfg: &EvalConfig,
 ) -> Option<f64> {
     let added = db.sum(ModType::Base, &["CooldownRecovery"], cfg);
-    let base = skill.level.and_then(|l| l.cooldown);
+    let base = skill_data_num(db, cfg, "cooldown").or_else(|| skill.level?.cooldown);
     if base.is_none() && added == 0.0 {
         return None;
     }
@@ -230,17 +230,42 @@ fn apply_repeat_damage_mods(env: &Env<'_>, db: &mut ModDB<'_>, cfg: &EvalConfig,
         &mut added,
     );
     collect_repeat_indexed(db, cfg, mode, repeats, more_total, &mut added);
-    let per_repeat = if mode == "AVERAGE" {
-        (repeats - 1.0) / 2.0
+    if db.flag(&["FinalRepeatSumsDamage"], cfg) {
+        let sum = (100.0 * repeats + more_total) / (1.0 + more_total / 100.0) - 100.0;
+        added.push(Mod::number("Damage", ModType::More, sum).with_source("Final repeat"));
+    }
+    let (on_final, per_repeat) = if mode == "AVERAGE" {
+        (1.0 / repeats, (repeats - 1.0) / 2.0)
     } else {
-        repeats - 1.0
+        (1.0, repeats - 1.0)
     };
-    for entry in db.tabulate(Some(ModType::Inc), &["RepeatPerRepeatAreaOfEffect"], cfg) {
-        let mut area = entry.source_mod;
-        "AreaOfEffect".clone_into(&mut area.name);
-        if let pob_core::mod_db::ModValue::Number(value) = &mut area.value {
-            *value *= per_repeat;
-            added.push(area);
+    for (name, target, mod_type, scale) in [
+        (
+            "RepeatFinalAreaOfEffect",
+            "AreaOfEffect",
+            ModType::Inc,
+            on_final,
+        ),
+        (
+            "RepeatPerRepeatAreaOfEffect",
+            "AreaOfEffect",
+            ModType::Inc,
+            per_repeat,
+        ),
+        (
+            "RepeatFinalDoubleDamageChance",
+            "DoubleDamageChance",
+            ModType::Base,
+            on_final,
+        ),
+    ] {
+        for entry in db.tabulate(Some(mod_type), &[name], cfg) {
+            let mut repeat = entry.source_mod;
+            target.clone_into(&mut repeat.name);
+            if let pob_core::mod_db::ModValue::Number(value) = &mut repeat.value {
+                *value *= scale;
+                added.push(repeat);
+            }
         }
     }
     for m in added {
@@ -266,19 +291,12 @@ pub(super) fn calculate(
         out.set("RepeatCount", repeats);
         apply_repeat_damage_mods(env, db, cfg, repeats);
     }
-    duration::calculate(env, db, cfg, out);
-    if cfg.skill_part == Some(2)
-        && matches!(skill.skill.id.as_str(), "Spark" | "SparkAltX" | "SparkAltY")
-    {
-        let hits = 1.0 + (out.stat("Duration") / 0.66).floor();
-        db.add_mod(Mod::number("DPS", ModType::More, (hits - 1.0) * 100.0));
-        out.set("SkillDPSMultiplier", hits);
-    }
+    duration::calculate(env, skill, db, cfg, out);
     area::calculate(skill, db, cfg, out);
     if skill.has_type("Hex") || skill.has_type("Mark") {
         out.set("CurseEffectMod", modifier(db, cfg, &["CurseEffect"]));
     }
-    let (cooldown, key) = if skill.has_type("Trapped") {
+    let (cooldown, key) = if skill.has_flag("trap") {
         (traps::trap_cooldown(skill, db, cfg), "TrapCooldown")
     } else {
         (calc_cooldown(skill, db, cfg), "Cooldown")
@@ -286,9 +304,7 @@ pub(super) fn calculate(
     if let Some(cooldown) = cooldown {
         out.set(key, cooldown);
     }
-    duration::record_uptimes(skill, db, cfg, out);
     warcry::record(env, skill, db, cfg, out);
-    seals::calculate(skill, db, cfg, out);
     if let Some(base_uses) = skill.stored_uses() {
         let additional = db.sum(
             ModType::Base,
@@ -297,7 +313,43 @@ pub(super) fn calculate(
         );
         out.set("StoredUses", f64::from(base_uses) + additional);
     }
+    duration::set_uptimes(skill, db, cfg, out);
     Timing { repeats, cooldown }
+}
+
+/// Sets `HitTime` and `HitSpeed` of a skill that does not hit once for each use
+/// (`CalcOffence.lua`, `hitTimeOverride` and `hitTimeMultiplier`).
+pub(super) fn set_hit_time(
+    skill: &MainSkill<'_>,
+    db: &dyn ModStore,
+    cfg: &EvalConfig,
+    out: &mut Poe1CalcOutput,
+) {
+    if skill_data_flag(db, cfg, "triggeredOnDeath") {
+        return;
+    }
+    let cooldown = out.stats.get("Cooldown").copied().unwrap_or(0.0);
+    let (time, interval) = if let Some(time) = skill_data_num(db, cfg, "hitTimeOverride") {
+        (time, time)
+    } else if let Some(multiplier) = skill_data_num(db, cfg, "hitTimeMultiplier") {
+        // A skill that never triggers has no time.
+        let time = out.stats.get("Time").copied().unwrap_or(f64::INFINITY) * multiplier;
+        let interval = if skill_data_flag(db, cfg, "triggered") {
+            time.max(cooldown)
+        } else {
+            time + cooldown
+        };
+        (time, interval)
+    } else {
+        return;
+    };
+    out.set("HitTime", time);
+    out.set("HitSpeed", 1.0 / interval);
+    let brand =
+        skill.has_type("Brand") && !db.flag(&["UnlimitedBrandDuration"], &EvalConfig::default());
+    if brand && skill_data_num(db, cfg, "hitTimeOverride").is_some() {
+        out.set("BrandTicks", (out.stat("Duration") / time).floor());
+    }
 }
 
 /// Frozen Sweep hits once per available Frozen Legion cooldown use.

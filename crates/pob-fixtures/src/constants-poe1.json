@@ -49,6 +49,7 @@
   "monster_tables": {
     "monsterDamageTable": [0],
     "monsterArmourTable": [0],
+    "monsterLifeTable": [100],
     "monsterEvasionTable": [0],
     "monsterAccuracyTable": [0],
     "monsterAllyLifeTable": [0],

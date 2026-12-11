@@ -6,14 +6,14 @@ use serde_json::json;
 use super::*;
 
 fn skill(base_mods: &serde_json::Value) -> SkillDef {
-    serde_json::from_value(json!({
+    serde_json::from_value(pob_fixtures::complete_skill(json!({
         "quality_stats": [], "alt_quality_stats": [],
         "id": "Test", "name": "Test", "is_support": false, "cast_time": null,
         "base_effectiveness": null, "incremental_effectiveness": null,
         "damage_effectiveness": null, "skill_types": [], "require_skill_types": [],
         "add_skill_types": [], "exclude_skill_types": [], "levels": [], "stat_sets": [],
         "base_mods": base_mods,
-    }))
+    })))
     .unwrap_or_else(|e| unreachable!("{e}"))
 }
 

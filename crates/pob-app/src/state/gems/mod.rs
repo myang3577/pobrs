@@ -171,7 +171,7 @@ pub fn gem_skill<'a>(data: &'a GameDataBundle, gem: &GemSpec) -> Option<&'a Skil
 /// skill is not in the game data.
 #[must_use]
 pub fn gem_part_count(data: &GameDataBundle, gem: &GemSpec) -> u32 {
-    gem_skill(data, gem).map_or(0, |skill| skill.part_count)
+    gem_skill(data, gem).map_or(0, SkillDef::part_count)
 }
 
 /// Whether `gem` is a support gem. Resolves through `data` when loaded (by `skill_id`, `gem_id`,

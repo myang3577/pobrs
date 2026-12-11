@@ -8,14 +8,15 @@ use super::conversion::ConversionTable;
 use super::damage::{DamageCalc, base_range};
 use super::dot::{
     DOT_DPS_CAP, ImpaleInput, calc_ignite, calc_impale, calc_poison, calc_skill_dot,
-    dot_effective_mult, dot_multiplier, finalize_combined_dps,
+    dot_effective_mult, dot_multiplier, finalize_combined_dps, show_average,
 };
 use super::hit::hit_pass::quantity_multiplier;
 use super::hit::misc::{Chances, read_chances};
+use super::hit::ruthless::RuthlessBlows;
 use super::skill::MainSkill;
 use super::timing;
 use crate::calc::breakdown::offence::AilmentOutput;
-use crate::calc::modlib::{modifier, skill_data_flag};
+use crate::calc::modlib::{modifier, skill_data_flag, skill_data_num};
 use crate::calc::output::Poe1CalcOutput;
 use crate::calc::setup::Env;
 
@@ -29,6 +30,7 @@ pub(super) struct AilmentSummary {
     pub(super) total_poison_dps: f64,
     pub(super) impale_dps: f64,
     pub(super) total_dot: f64,
+    pub(super) decay_dps: f64,
     /// Whether the `DoT` of several gems stacks (`skillFlags.DotCanStack`).
     pub(super) dot_can_stack: bool,
     /// `CullMultiplier` of the skill.
@@ -36,17 +38,17 @@ pub(super) struct AilmentSummary {
 }
 
 pub(super) struct HitState<'a> {
+    /// Hits per second, with the DPS multiplier.
     pub(super) speed: f64,
+    pub(super) dps_multiplier: f64,
+    /// Average damage multiplier of ruthless blows, warcries, and Fist of War.
+    pub(super) ailment_effect: f64,
     pub(super) hit_chance: f64,
     pub(super) crit_chance: f64,
-    /// Effect of warcries and Fist of War on the damage of ailments.
-    pub(super) exerted: f64,
     /// Number of copies of the skill that hit at the same time.
     pub(super) quantity: f64,
     /// The skill triggers when the player dies.
     pub(super) on_death: bool,
-    /// DPS multiplier of the skill, which `speed` includes.
-    pub(super) dps_multiplier: f64,
     /// The skill shows the damage of one use instead of its DPS.
     pub(super) show_average: bool,
     table: &'a ConversionTable,
@@ -141,6 +143,14 @@ pub(super) fn weighted_ignite_dot_multi(
     (hit_multi * from_hit + crit_multi * from_crit) / total
 }
 
+/// The base duration of an ailment, or the duration of a skill that sets it.
+pub(super) fn skill_duration(db: &dyn ModStore, cfg: &EvalConfig, ailment: &str, base: f64) -> f64 {
+    let flag = format!("{ailment}DurationIsSkillDuration");
+    skill_data_num(db, cfg, "duration")
+        .filter(|_| skill_data_flag(db, cfg, &flag))
+        .unwrap_or(base)
+}
+
 /// The base duration of an ailment, unless a modifier overrides it.
 pub(super) fn duration_base(db: &dyn ModStore, name: &str, base: f64, cfg: &EvalConfig) -> f64 {
     db.override_val(&[name], cfg)
@@ -214,9 +224,8 @@ fn calc_bleed(
         ],
     )
     .max(0.0);
-    let duration = duration_base(db, "BleedDurationBase", BLEED_DURATION_BASE, &crit_dot_cfg)
-        * dur_mod
-        / rate_mod
+    let base = skill_duration(db, cfg, "bleed", BLEED_DURATION_BASE);
+    let duration = duration_base(db, "BleedDurationBase", base, &crit_dot_cfg) * dur_mod / rate_mod
         * timing::debuff_duration_mult(env, cfg);
     out.set("BleedStacksMax", max_stacks);
     out.set("BleedDuration", duration);
@@ -249,7 +258,7 @@ fn calc_bleed(
         crit_avg,
     );
     out.set("BleedChance", chance_out);
-    let base_dps = base_avg * BLEED_PERCENT_BASE / 100.0 * state.exerted;
+    let base_dps = base_avg * BLEED_PERCENT_BASE / 100.0 * state.ailment_effect;
     if base_dps <= 0.0 {
         return 0.0;
     }
@@ -270,44 +279,6 @@ fn calc_bleed(
     dps
 }
 
-/// Whether the player uses the skill and waits for its cooldown (`CalcOffence.lua:2460`).
-fn waits_for_cooldown(
-    env: &Env<'_>,
-    skill: &MainSkill<'_>,
-    db: &dyn ModStore,
-    cfg: &EvalConfig,
-) -> bool {
-    let self_cast = !skill.is_ground_skill() && !skill.has_type("Triggered");
-    self_cast
-        && skill.base_time(env) > 0.0
-        && timing::triggers::triggered_speed(db, cfg).is_none()
-        && timing::calc_cooldown(skill, db, cfg).is_some()
-}
-
-/// Whether the skill displays average hit damage instead of DPS (`CalcOffence.lua:1259,2325`).
-pub(super) fn show_average(
-    env: &Env<'_>,
-    skill: &MainSkill<'_>,
-    db: &dyn ModStore,
-    cfg: &EvalConfig,
-) -> bool {
-    if matches!(skill.skill.id.as_str(), "FrozenSweep" | "FrozenSweepAltX") {
-        return false;
-    }
-    let thrown = skill.has_type("Trapped") || skill.has_type("RemoteMined");
-    if thrown && !timing::traps::has_cooldown(skill, db, cfg) {
-        return false;
-    }
-    if timing::warcry::exertable(skill) && timing::warcry::max_hit(db) {
-        return true;
-    }
-    if timing::triggers::trigger_rate(db, cfg).is_some() || waits_for_cooldown(env, skill, db, cfg)
-    {
-        return false;
-    }
-    skill_data_flag(db, cfg, "showAverage")
-}
-
 /// Calculates damaging ailments, Impale, `TotalDot`, `TotalDotDPS`, and `CombinedDPS`.
 pub(super) fn calculate(
     env: &Env<'_>,
@@ -321,9 +292,9 @@ pub(super) fn calculate(
     let total_dps = out.stat("TotalDPS");
     let hit_chance = out.stat("HitChance");
     let crit_chance = out.stat("CritChance");
-    let dps_multiplier = timing::dps_multiplier(skill, db, cfg);
+    let dps_multiplier = timing::dps_multiplier(db, cfg);
     let speed = timing::hit_rate(out) * dps_multiplier;
-    let show_avg = show_average(env, skill, db, cfg);
+    let show_avg = show_average(skill, db, cfg, out);
     let impale_stored = out.stat("impaleStoredHitAvg");
 
     let table = ConversionTable::build(db, cfg);
@@ -333,13 +304,14 @@ pub(super) fn calculate(
     }
     let state = HitState {
         speed,
+        dps_multiplier,
+        ailment_effect: RuthlessBlows::new(env, db, cfg).ailment_effect()
+            * timing::warcry::ailment_multiplier(db, out),
         hit_chance,
         crit_chance,
         quantity: quantity_multiplier(db, cfg, out),
         on_death: skill_data_flag(db, cfg, "triggeredOnDeath"),
-        dps_multiplier,
         show_average: show_avg,
-        exerted: timing::warcry::ailment_multiplier(db, out),
         table: &table,
         base,
     };
@@ -366,6 +338,7 @@ pub(super) fn calculate(
         output.for_stat("IgniteDPS"),
     );
     let out = output.out;
+    let show_avg = show_average(skill, db, cfg, out);
     let impale_dps = calc_impale(
         env,
         db,
@@ -381,6 +354,9 @@ pub(super) fn calculate(
         out,
     );
     let total_dot = calc_skill_dot(env, skill, db, cfg, out);
+    if show_avg {
+        super::leech::set_gain_per_hit(out);
+    }
     let cull = finalize_combined_dps(
         db,
         cfg,
@@ -401,6 +377,7 @@ pub(super) fn calculate(
         total_poison_dps,
         impale_dps,
         total_dot,
+        decay_dps: out.stat("DecayDPS"),
         dot_can_stack: db.flag(&["DotCanStack"], &EvalConfig::default()),
         cull_multiplier: cull,
     }

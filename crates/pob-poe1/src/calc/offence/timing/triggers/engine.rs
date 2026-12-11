@@ -4,10 +4,12 @@ use super::rotation::{self, Package};
 use super::sources::{Candidate, Preference, Source, granted_trigger};
 use super::{SERVER_TICK_RATE, Trigger, TriggerContext, added_cast_time, own_cooldown};
 use crate::calc::modlib::skill_data_flag;
-use crate::calc::offence::timing::seals;
+use crate::calc::offence::skill_funcs::{self, SkillFunc};
+use crate::calc::offence::timing::dps_multiplier;
 use crate::calc::output::Poe1CalcOutput;
+use crate::calc::setup::Env;
 use crate::calc::weapon;
-use pob_core::mod_db::{EvalConfig, ModStore, ModType};
+use pob_core::mod_db::{EvalConfig, ModDB, ModStore, ModType};
 
 type Accepts<'h> = Box<dyn Fn(&Candidate<'_>) -> bool + 'h>;
 
@@ -272,7 +274,7 @@ fn source_rate(
     {
         rate /= 2.0;
     }
-    if let Some(multiplier) = seals::source_multiplier(candidate, out.stat("ActionSpeedMod")) {
+    if let Some(multiplier) = seal_multiplier(ctx.env, candidate, out) {
         rate *= multiplier;
         rule.traits.push(Trait::IgnoreTickRate);
     }
@@ -289,6 +291,29 @@ fn source_rate(
         Some(RateRule::ManaSpent) if rate > 0.0 => mana_spent_rate(ctx, &source.out, rate, out),
         _ => rate,
     }
+}
+
+/// DPS multiplier of a spell with seals. `None` for other skills.
+fn seal_multiplier(
+    env: &Env<'_>,
+    candidate: &Candidate<'_>,
+    pools: &Poe1CalcOutput,
+) -> Option<f64> {
+    let Candidate { skill, db, cfg } = candidate;
+    if !skill.has_type("CanRapidFire") || !db.flag(&["HasSeals"], &EvalConfig::default()) {
+        return None;
+    }
+    let mut db = ModDB::with_parent(db);
+    let mut out = Poe1CalcOutput::default();
+    out.set("ActionSpeedMod", pools.stat("ActionSpeedMod"));
+    skill_funcs::unleash(&mut SkillFunc {
+        env,
+        skill,
+        db: &mut db,
+        cfg,
+        out: &mut out,
+    });
+    Some(dps_multiplier(&db, cfg))
 }
 
 /// Rate of the attacks that a warcry exerts.

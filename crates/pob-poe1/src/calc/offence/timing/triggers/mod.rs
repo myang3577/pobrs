@@ -172,7 +172,7 @@ fn added_cast_time(skill: &MainSkill<'_>, db: &dyn ModStore, cfg: &EvalConfig) -
 /// Uses per second and the time of one use of a skill that something triggers
 /// (`CalcOffence.lua:2313-2327`).
 pub(in super::super) fn triggered_speed(db: &dyn ModStore, cfg: &EvalConfig) -> Option<(f64, f64)> {
-    if !skill_data_flag(db, cfg, "triggered") {
+    if !skill_data_flag(db, cfg, "triggered") || skill_data_flag(db, cfg, "fixedCastTime") {
         return None;
     }
     if let Some(time) = skill_data_num(db, cfg, "triggerTime") {

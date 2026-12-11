@@ -144,6 +144,9 @@ pub struct Poe1MonsterTables {
     /// Hit damage.
     #[serde(rename = "monsterDamageTable")]
     pub damage: MonsterTable,
+    /// Life.
+    #[serde(rename = "monsterLifeTable")]
+    pub life: MonsterTable,
     /// Armour.
     #[serde(rename = "monsterArmourTable")]
     pub armour: MonsterTable,

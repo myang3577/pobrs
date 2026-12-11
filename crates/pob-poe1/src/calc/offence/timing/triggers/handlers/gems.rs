@@ -7,7 +7,7 @@ use super::super::engine::{RateRule, Rule, Trait, TriggeredBy};
 use super::super::sources::{Candidate, Preference, slots_match};
 use super::{Handler, is_named};
 use crate::calc::modlib::{modifier, skill_data_num};
-use crate::calc::offence::timing::duration::skill_duration;
+use crate::calc::offence::timing::duration::raw_duration;
 use crate::calc::offence::timing::tick_round;
 use crate::calc::output::Poe1CalcOutput;
 
@@ -255,12 +255,12 @@ fn other_skill<'h>(ctx: &'h TriggerContext<'_, '_>, key: &str) -> Option<Rule<'h
     match key {
         "tempest shield" => Some(Rule::global()),
         "shattershard" => Some(Rule {
-            rate_cap: Some(1.0 / tick_round(skill_duration(ctx.env, ctx.db, ctx.cfg))),
+            rate_cap: Some(1.0 / tick_round(raw_duration(ctx.env, ctx.db, ctx.cfg))),
             ..Rule::global()
         }),
         "avenging flame" => Some(Rule {
             preference: Preference::Highest("TotemLife"),
-            ..Rule::by_skill(|c| c.has_type("SummonsTotem") && slots_match(ctx.skill, &c.skill))
+            ..Rule::by_skill(|c| c.skill.has_flag("totem") && slots_match(ctx.skill, &c.skill))
                 .with(Trait::IgnoreSourceRate)
         }),
         _ => None,

@@ -3,7 +3,7 @@
 use super::rotation;
 use super::sources::{is_same_skill, slots_match};
 use super::{SERVER_TICK_RATE, Trigger, TriggerContext, added_cast_time, own_cooldown};
-use crate::calc::buffs::gems;
+use crate::calc::buffs::gems::can_support;
 use crate::calc::output::Poe1CalcOutput;
 
 /// The channelling skill triggers the skill at a fixed interval.
@@ -26,7 +26,7 @@ pub(super) fn calculate(ctx: &TriggerContext<'_, '_>, out: &mut Poe1CalcOutput) 
     let interval = linked()
         .filter(|c| {
             !is_same_skill(&c.skill, ctx.skill)
-                && c.skill.can_be_supported_by(channelling)
+                && can_support(channelling, c.skill.skill, c.skill.types(), &ctx.env.gear)
                 && !c.is_triggered(ctx.env)
         })
         .find_map(|c| c.data("triggerTime"))?;
@@ -56,11 +56,4 @@ pub(super) fn calculate(ctx: &TriggerContext<'_, '_>, out: &mut Poe1CalcOutput) 
     out.set("SkillTriggerRate", rate);
     out.set("ChannelTimeToTrigger", interval);
     Some(Trigger::at_rate(rate, ctx.db, ctx.cfg))
-}
-
-impl super::super::super::skill::MainSkill<'_> {
-    /// Whether a support effect can support the skill.
-    pub(super) fn can_be_supported_by(&self, support: &pob_data_gen::game_data::SkillDef) -> bool {
-        gems::can_support_types(support, self.types())
-    }
 }

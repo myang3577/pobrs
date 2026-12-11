@@ -5,7 +5,7 @@ use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModFlags, ModStore, ModType};
 
 use super::super::skill::MainSkill;
 use super::super::skill_misc::{enabled_skills, stored_cooldown_uses};
-use super::duration::skill_duration;
+use super::duration::raw_duration;
 use super::{SERVER_TICK_RATE, area, calc_cooldown};
 use crate::calc::modlib::{modifier, skill_data_num};
 use crate::calc::output::Poe1CalcOutput;
@@ -106,7 +106,7 @@ pub(super) fn record(
     let uptime = if max_hit(&env.db) || cooldown <= 0.0 {
         1.0
     } else {
-        (skill_duration(env, db, cfg) / cooldown).min(1.0)
+        (raw_duration(env, db, cfg) / cooldown).min(1.0)
     };
     let effect = modifier(db, cfg, &["WarcryEffect", "BuffEffect"]);
     out.set("WarcryEffectMod", effect * uptime);
@@ -194,7 +194,7 @@ impl Exerted<'_, '_> {
         let timing = cry.timing;
         out.set(
             &format!("{timing}CryDuration"),
-            skill_duration(self.env, &db, &cfg),
+            raw_duration(self.env, &db, &cfg),
         );
         out.set(&format!("{timing}CryCooldown"), cooldown);
         out.set(&format!("{timing}CryCastTime"), cast_time);

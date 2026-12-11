@@ -214,7 +214,7 @@ pub(in crate::calc::offence) fn calc_ignite(
         crit_avg,
     );
     out.set("IgniteChance", chance_out);
-    let base_dps = base_avg * IGNITE_PERCENT_BASE * state.exerted;
+    let base_dps = base_avg * IGNITE_PERCENT_BASE * state.ailment_effect;
     if base_dps <= 0.0 {
         return 0.0;
     }
