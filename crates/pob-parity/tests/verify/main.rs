@@ -88,9 +88,7 @@ fn reports_missing_game_data() -> TestResult {
     let dir = TempDir::new("missing")?;
     let err = verify_corpus(&options(&dir.0, &dir.0));
     assert!(
-        err.is_err_and(
-            |message| message.contains("game-data-poe1") || message.contains("tree-poe1")
-        )
+        err.is_err_and(|message| message.contains("poe1") && message.contains("task export:data"))
     );
     Ok(())
 }

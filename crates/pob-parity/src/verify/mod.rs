@@ -66,7 +66,7 @@ impl GameInputs {
                         bundle: bundle
                             .join()
                             .map_err(|_| "the game data loader panicked".to_owned())?
-                            .map_err(|err| err.to_string())?,
+                            .map_err(|err| format!("{err}. Run `task export:data`"))?,
                         matrix: matrix
                             .join()
                             .map_err(|_| "the matrix loader panicked".to_owned())??,
