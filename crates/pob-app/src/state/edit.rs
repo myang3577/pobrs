@@ -1,12 +1,12 @@
 //! Edits of the active build and its export.
 
 use pob_core::Game;
-use pob_core::build_xml::{BuildDocument, GemSpec, SkillGroup, SkillSet, TreeSpec};
+use pob_core::build_xml::{BuildDocument, GemSpec, SkillGroup, SkillSet, TreeSpec, Unmodelled};
 use pob_core::codec::encode_share_code;
 
 use super::AppState;
 use super::gems::GemPick;
-use crate::export::{build_to_xml, prepared_export_document};
+use crate::export::export_xml;
 use crate::{AppError, GameBundle};
 
 /// The active spec. Spec IDs are 1-based positions. An unknown ID selects the first spec.
@@ -158,6 +158,7 @@ pub(super) fn ensure_active_skill_set_mut(doc: &mut BuildDocument) -> &mut Skill
             id: doc.active_skill_set,
             title: None,
             groups: Vec::new(),
+            unmodelled: Unmodelled::default(),
         });
     }
     let index = doc
@@ -236,6 +237,7 @@ impl AppState {
                 include_in_full_dps: false,
                 group_count: None,
                 gems: Vec::new(),
+                unmodelled: Unmodelled::default(),
             });
             Ok(())
         })
@@ -440,9 +442,11 @@ impl AppState {
     /// Returns an error if no build is imported.
     pub fn export_build_xml(&self) -> Result<String, AppError> {
         let doc = self.active_build_ref()?;
-        let export_doc =
-            prepared_export_document(doc, self.bundle(doc.game), self.evaluate_active_build());
-        Ok(build_to_xml(&export_doc))
+        Ok(export_xml(
+            doc,
+            self.bundle(doc.game),
+            self.evaluate_active_build(),
+        ))
     }
 
     /// Writes the active build as a `PoB` share code.

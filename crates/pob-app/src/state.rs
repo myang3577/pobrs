@@ -27,6 +27,7 @@ mod passive;
 mod sets;
 
 pub use base_items::{BaseItemOption, RuneOption, RuneSlotOption, UniqueItemOption};
+pub use config::CustomModifierInput;
 use gems::SupportRankingCache;
 pub use gems::{
     ActiveSkillOption, GemCost, GemEffectTooltip, GemOption, GemPaste, GemPick, GemRequirements,
@@ -36,6 +37,7 @@ pub use gems::{
     gem_spec_color, group_active_skill_options, group_active_skills, support_ranking_workers,
 };
 use history::History;
+pub(crate) use items::active_item_set_ref;
 pub use items::{
     AffixGroupOption, AffixQuery, AffixTierOption, AltVariantControl, ApplyAffixRequest,
     ClusterJewelAffixPool, ClusterJewelCatalog, ClusterJewelCraftSpec, ClusterJewelNotableOption,

@@ -1,4 +1,3 @@
-use std::collections::BTreeMap;
 use std::fmt::Write;
 
 use pob_core::build_xml::{BuildDocument, GemSpec};
@@ -11,23 +10,14 @@ use crate::calc::skill::instance_stats;
 fn gem(corrupted: bool, corrupt_level: i32) -> GemSpec {
     GemSpec {
         name_spec: "Spark".to_owned(),
-        skill_id: None,
-        gem_id: None,
-        variant_id: None,
         level: Some(1),
         corrupt_level,
         corrupted,
-        quality: None,
-        quality_id: None,
         enabled: true,
         count: 1,
         enable_global1: true,
         enable_global2: true,
-        skill_part: None,
-        skill_minion_item_set: None,
-        skill_mine_count: None,
-        skill_stage_count: None,
-        stat_set_indexes: BTreeMap::new(),
+        ..GemSpec::default()
     }
 }
 

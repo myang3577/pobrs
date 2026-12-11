@@ -3,7 +3,7 @@
 
 import { POE1_XML, importBuild, renderApp } from "../../testing/test-support";
 import { describe, expect, it, vi } from "vitest";
-import { fireEvent, screen, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 
 async function openSavedBuilds(): Promise<HTMLElement> {
   fireEvent.click(screen.getByRole("button", { name: "Builds" }));
@@ -71,5 +71,23 @@ describe("saved build delete confirmation", () => {
 
     await within(dialog).findByRole("button", { name: "Delete D" });
     expect(save.mock.calls).toStrictEqual([["D"]]);
+  });
+});
+
+describe("saving under a name that is taken", () => {
+  it("shows an error, keeps the other build, and still saves the active build", async () => {
+    const dialog = await openTwoSaved();
+    const name = within(dialog).getByLabelText("Build name");
+    fireEvent.change(name, { target: { value: "A" } });
+    fireEvent.click(button(dialog, "Save"));
+    const alert = await within(dialog).findByRole("alert");
+    expect(alert.textContent).toContain("A saved build named 'A' already exists.");
+    expect(within(dialog).getByText("(active)").parentElement?.textContent).toContain("B");
+
+    fireEvent.change(name, { target: { value: "B" } });
+    fireEvent.click(button(dialog, "Save"));
+    await waitFor(() => {
+      expect(within(dialog).queryByRole("alert")).toBeNull();
+    });
   });
 });
