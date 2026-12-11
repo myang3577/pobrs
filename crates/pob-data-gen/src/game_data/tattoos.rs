@@ -1,0 +1,24 @@
+//! `PoE` 1 tattoos and runegrafts exported from `Data/TattooPassives.lua`.
+
+use serde::{Deserialize, Serialize};
+
+/// A tattoo or runegraft, which replaces a passive node.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TattooDef {
+    /// Display name, which is unique.
+    pub name: String,
+    /// Icon path.
+    pub icon: String,
+    /// Background effect image path.
+    pub active_effect_image: String,
+    /// Stat lines that replace the lines of the node.
+    pub stats: Vec<String>,
+    /// Kind of node that accepts it: `Keystone`, `Mastery`, `Notable`, or `Small <attribute>`.
+    pub target_type: String,
+    /// Text in the first stat line of a node that accepts it. Empty when it does not matter.
+    pub target_value: String,
+    /// Fewest links of a node that accepts it.
+    pub min_connected: u32,
+    /// Whether players cannot get it any more.
+    pub legacy: bool,
+}

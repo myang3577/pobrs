@@ -77,6 +77,7 @@ const VALID_BUILD_VIEW = {
   cluster_graph: { edges: [], nodes: [] },
   config: [],
   config_sets: [{ id: 1, title: "Default" }],
+  connected_classes: ["Marauder"],
   custom_mod_blocks: [],
   evaluated: true,
   flags: {},
@@ -88,17 +89,26 @@ const VALID_BUILD_VIEW = {
   jewel_items: [{ id: 3, raw: "Rarity: RARE\nBrood Eye\nCobalt Jewel", title: "Brood Eye" }],
   jewel_sockets: [{ item_id: null, item_title: null, node_id: 7, node_name: "Jewel Socket" }],
   level: 90,
+  level_auto: false,
   main_socket_group: 1,
   mastery_effects: {},
+  node_overrides: [],
   notes: "",
   pantheon_major: null,
   pantheon_minor: null,
+  path_attribute: "strength",
+  secondary_ascendancy: 0,
   skill_sets: [{ id: 1, title: "Default" }],
   skills: [],
   stats: { Life: 100 },
   strings: {},
   supported_breakdown_stats: ["Life"],
-  tree_annotations: { anointed_nodes: [], jewel_radii: [], timeless_nodes: [] },
+  tree_annotations: {
+    anointed_nodes: [],
+    class_start_paths: [],
+    jewel_radii: [],
+    timeless_nodes: [],
+  },
   tree_specs: [{ id: 1, title: "Default" }],
   use_second_weapon_set: false,
   warnings: [],
@@ -182,7 +192,7 @@ function responseFor(command: string): unknown {
     case "export_build": {
       return VALID_EXPORT;
     }
-    case "preview_mastery_effect":
+    case "preview_tree_choice":
     case "preview_node_toggle":
     case "preview_nodes_allocation": {
       return VALID_PREVIEW;
@@ -240,9 +250,6 @@ describe("ipc client", () => {
     await client.togglePassiveNode(42, 1);
     await client.previewNodeToggle(42, 1);
     await client.allocatePassiveNodes([7, 8, 42], 2);
-    await client.setMasteryEffect(10, 101);
-    await client.setTreeJewel(7, 3);
-    await client.setTreeJewel(7, null);
     await client.previewNodesAllocation([7, 8, 42], 2);
     await client.newBuild("poe2");
     await client.setBuildHeader({
@@ -290,9 +297,6 @@ describe("ipc client", () => {
       ["toggle_passive_node", { nodeId: 42, weaponSet: 1 }],
       ["preview_node_toggle", { nodeId: 42, weaponSet: 1 }],
       ["allocate_passive_nodes", { nodeIds: [7, 8, 42], weaponSet: 2 }],
-      ["set_mastery_effect", { effectId: 101, nodeId: 10 }],
-      ["set_tree_jewel", { itemId: 3, nodeId: 7 }],
-      ["set_tree_jewel", { itemId: null, nodeId: 7 }],
       ["preview_nodes_allocation", { nodeIds: [7, 8, 42], weaponSet: 2 }],
       ["new_build", { game: "poe2" }],
       [
@@ -333,15 +337,6 @@ describe("ipc client", () => {
       ["save_build", { name: "alpha" }],
       ["load_saved_build", { name: "alpha" }],
       ["delete_saved_build", { name: "alpha" }],
-    ]);
-  });
-
-  it("forwards preview_mastery_effect with camelCase arguments", async () => {
-    const invoke = installInvoke();
-    const client = createIpcClient();
-    await client.previewMasteryEffect(10, 101);
-    expect(invoke.mock.calls).toStrictEqual([
-      ["preview_mastery_effect", { effectId: 101, nodeId: 10 }],
     ]);
   });
 

@@ -66,6 +66,7 @@ describe("workbench items, skills, header, and tree polish", () => {
     await findHeader({ ascendancy: "Juggernaut", className: "Marauder", level: 95 });
 
     fireEvent.change(screen.getByLabelText("Character class"), { target: { value: "Witch" } });
+    fireEvent.click(await screen.findByRole("button", { name: "Continue" }));
     await findHeader({ className: "Witch", level: 95 });
 
     fireEvent.change(screen.getByLabelText("Ascendancy"), { target: { value: "Occultist" } });
@@ -77,6 +78,7 @@ describe("workbench items, skills, header, and tree polish", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Discard changes" }));
     await screen.findByRole("button", { name: "PoE 2", pressed: true });
     fireEvent.change(screen.getByLabelText("Character class"), { target: { value: "Monk" } });
+    fireEvent.click(await screen.findByRole("button", { name: "Continue" }));
     await findHeader({ className: "Monk", level: 90 });
     fireEvent.change(screen.getByLabelText("Ascendancy"), { target: { value: "Invoker" } });
     await findHeader({ ascendancy: "Invoker", className: "Monk", level: 90 });

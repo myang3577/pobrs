@@ -67,7 +67,7 @@ pub struct AllocationCounts {
     clippy::cast_sign_loss,
     reason = "the value is limited to the u32 range first"
 )]
-fn point_stat(output: Option<&UnifiedCalcOutput>, name: &str) -> u32 {
+pub(super) fn point_stat(output: Option<&UnifiedCalcOutput>, name: &str) -> u32 {
     output
         .and_then(|output| output.stat(name))
         .filter(|value| value.is_finite())

@@ -36,7 +36,7 @@ pub use skill::{
     apply_adopted_group_target, compatible_support_skill_ids, gem_instance_stats,
     group_active_skill_names,
 };
-pub use tree::passive_tree_annotations;
+pub use tree::{passive_tree_annotations, spec_class};
 
 /// Highest character level `PoB` calculates.
 const MAX_LEVEL: u32 = 100;

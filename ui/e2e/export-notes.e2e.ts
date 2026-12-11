@@ -113,6 +113,7 @@ test("round-trips an edited PoE 2 build through share code export and re-import"
 }) => {
   await openLoadedPoe2Build(page);
   await page.getByLabel("Character class").selectOption("Monk");
+  await page.getByRole("button", { name: "Continue" }).click();
   await page.getByLabel("Ascendancy").selectOption("Invoker");
   await expectHeader(page, { ascendancy: "Invoker", className: "Monk", level: 90 });
 

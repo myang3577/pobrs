@@ -14,13 +14,10 @@ pub(crate) mod config;
 mod config_tests;
 #[cfg(test)]
 mod history_tests;
-pub(crate) mod jewels;
 
 #[cfg(test)]
 mod imbued_tests;
 pub(crate) mod items;
-#[cfg(test)]
-mod jewels_tests;
 pub(crate) mod passive;
 #[cfg(test)]
 mod passive_tests;
@@ -32,6 +29,7 @@ mod skill_part_tests;
 pub(crate) mod skills;
 #[cfg(test)]
 mod skills_tests;
+pub(crate) mod tree_choices;
 
 pub use config::ConfigValuePayload;
 
@@ -64,9 +62,9 @@ impl DesktopState {
 
     pub(crate) fn set_build_header(
         &self,
-        level: u32,
+        level: Option<u32>,
         class_name: &str,
-        ascendancy_name: Option<String>,
+        ascendancy_name: Option<&str>,
         bandit: Option<String>,
     ) -> Result<BuildView, String> {
         self.edit(|state| state.set_build_header(level, class_name, ascendancy_name, bandit))
@@ -208,14 +206,14 @@ pub(crate) async fn new_build(
 
 #[tauri::command]
 pub(crate) async fn set_build_header(
-    level: u32,
+    level: Option<u32>,
     class_name: String,
     ascendancy_name: Option<String>,
     bandit: Option<String>,
     state: State<'_, DesktopState>,
 ) -> Result<BuildView, String> {
     run_blocking(state, move |desktop| {
-        desktop.set_build_header(level, &class_name, ascendancy_name, bandit)
+        desktop.set_build_header(level, &class_name, ascendancy_name.as_deref(), bandit)
     })
     .await
 }

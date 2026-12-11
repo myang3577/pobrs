@@ -1,7 +1,9 @@
 // Tauri IPC payloads serialize Rust `Option::None` as JSON null.
 
 import type {
+  AscendancyView,
   MasteryEffectView,
+  TattooView,
   TreeArcView,
   TreeClassBackgroundView,
   TreeGraphView,
@@ -70,6 +72,20 @@ function parseOptionalBoolean(obj: JsonObject, key: string, command: string): bo
   return val;
 }
 
+function parseNodeChoice(value: unknown, command: string): Pick<TreeNodeView, "choice"> {
+  if (value === undefined) {
+    return {};
+  }
+  const obj = expectRecord(value, command, "choice");
+  if (obj["kind"] === "attribute") {
+    return { choice: { kind: "attribute" } };
+  }
+  if (obj["kind"] === "tattoo") {
+    return { choice: { group: expectNumber(obj, "group", command), kind: "tattoo" } };
+  }
+  throw invalidResponse(command, "expected 'choice' to be a node choice");
+}
+
 function parseNodeMetadata(obj: JsonObject, command: string): Partial<TreeNodeView> {
   const recipe = parseOptionalStringArray(obj, "recipe", command);
   const reminderText = parseOptionalStringArray(obj, "reminder_text", command);
@@ -97,6 +113,7 @@ function parseTreeNodeView(value: unknown, command: string, index: number): Tree
   const obj = expectRecord(value, command, `nodes[${index}]`);
   return {
     ...parseNodeMetadata(obj, command),
+    ...parseNodeChoice(obj["choice"], command),
     ascendancy: expectBoolean(obj, "ascendancy", command),
     ascendancy_name: expectNullableString(obj, "ascendancy_name", command),
     id: expectNumber(obj, "id", command),
@@ -202,6 +219,63 @@ function parseClassBackgrounds(
   );
 }
 
+function parseTattoo(value: unknown, command: string): TattooView {
+  const obj = expectRecord(value, command, "tattoo");
+  return {
+    legacy: expectBoolean(obj, "legacy", command),
+    name: expectString(obj, "name", command),
+    stats: parseStringArray(obj, "stats", command),
+  };
+}
+
+function parseTattooGroups(obj: JsonObject, command: string): Pick<TreeGraphView, "tattoo_groups"> {
+  if (obj["tattoo_groups"] === undefined) {
+    return {};
+  }
+  return {
+    tattoo_groups: expectArray(obj, "tattoo_groups", command).map((group) => {
+      if (!Array.isArray(group)) {
+        throw invalidResponse(command, "expected 'tattoo_groups' to be arrays");
+      }
+      return group.map((tattoo: unknown) => parseTattoo(tattoo, command));
+    }),
+  };
+}
+
+function parseAscendancy(value: unknown, command: string): AscendancyView {
+  const obj = expectRecord(value, command, "ascendancy");
+  const names = {
+    name: expectString(obj, "name", command),
+    node_name: expectString(obj, "node_name", command),
+  };
+  if (obj["kind"] === "class") {
+    return { ...names, class_name: expectString(obj, "class_name", command), kind: "class" };
+  }
+  return {
+    ...names,
+    id: expectNumber(obj, "id", command),
+    kind: "bloodline",
+    legacy: expectBoolean(obj, "legacy", command),
+  };
+}
+
+/** The choices that the tree offers: ascendancies and tattoos. */
+function parseTreeChoiceLists(
+  obj: JsonObject,
+  command: string,
+): Pick<TreeGraphView, "ascendancies" | "tattoo_groups"> {
+  const tattoos = parseTattooGroups(obj, command);
+  if (obj["ascendancies"] === undefined) {
+    return tattoos;
+  }
+  return {
+    ...tattoos,
+    ascendancies: expectArray(obj, "ascendancies", command).map((entry) =>
+      parseAscendancy(entry, command),
+    ),
+  };
+}
+
 function parseOptionalTreeGraphView(value: unknown, command: string): TreeGraphView | undefined {
   if (value === null || value === undefined) {
     return undefined;
@@ -219,6 +293,7 @@ function parseOptionalTreeGraphView(value: unknown, command: string): TreeGraphV
       parseTreeNodeView(node, command, idx),
     ),
     version: expectString(obj, "version", command),
+    ...parseTreeChoiceLists(obj, command),
   };
 }
 

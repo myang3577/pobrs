@@ -2,23 +2,19 @@
 //! class-switch migration.
 
 mod anoint;
+mod choices;
 mod class_switch;
 mod cluster;
 mod node_power;
-mod node_power_cache;
-mod node_power_types;
+mod tree_url;
+#[cfg(test)]
+mod tree_url_tests;
 mod weapon_sets;
 
 #[cfg(test)]
 mod annotations_tests;
 #[cfg(test)]
-mod class_switch_tests;
-#[cfg(test)]
 pub(in crate::state) mod cluster_tests;
-#[cfg(test)]
-mod node_power_cache_tests;
-#[cfg(test)]
-mod node_power_tests;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
@@ -26,7 +22,6 @@ mod weapon_sets_tests;
 
 use pob_core::Game;
 use pob_core::build_xml::{BuildDocument, TreeSpec};
-use pob_core::tree_url::decode_tree_url;
 use pob_data_gen::tree::{NodeKind, PassiveTreeData};
 use pob_poe1::calc::ClusterSubgraphs;
 
@@ -35,16 +30,19 @@ pub use anoint::{
     AnointRankEntry, AnointRankResult, AnointRankingBatch, AnointRankingSnapshot,
     anoint_ranking_workers, rank_anoints,
 };
+pub use choices::{PassiveAttribute, accepts_tattoos, is_attribute_node, node_tattoos};
+use choices::{choose_attribute, clear_attributes};
+pub use class_switch::ClassChange;
+use class_switch::class_start_node;
 pub(crate) use class_switch::is_start_node;
-pub(super) use class_switch::{OldClassState, migrate_class_nodes};
-use class_switch::{
-    apply_decoded_spec_update, finish_decoded_spec_update, resolve_decoded_tree_url,
-};
+pub(super) use class_switch::{OldClassState, migrate_class_nodes, spec_class, start_nodes};
 pub(super) use cluster::cluster_subgraphs_for;
 use cluster::{neighbors_with_clusters, validate_node_target};
-pub use node_power::{NodePowerSnapshot, node_power_workers};
-pub(super) use node_power_cache::NodePowerCache;
-pub use node_power_types::{NodePowerBatch, NodePowerEntry, NodePowerResult, PowerStat};
+pub(super) use node_power::NodePowerCache;
+pub use node_power::{
+    NodePowerBatch, NodePowerEntry, NodePowerResult, NodePowerSnapshot, PowerStat,
+    node_power_workers,
+};
 use weapon_sets::{
     assign_weapon_set, promote_branch, reachable_allocated_with, remove_from_weapon_sets,
     validate_weapon_set,
@@ -53,7 +51,16 @@ use weapon_sets::{
 use super::AppState;
 use super::edit::{active_spec_mut, not_found};
 use crate::evaluate::{CLUSTER_NODE_ID_MIN, active_spec, diff_outputs};
-use crate::{AppError, BuildSummary, NodeDiffPreview, UnifiedCalcOutput, evaluate_build};
+use crate::{AppError, NodeDiffPreview, evaluate_build};
+
+/// How newly allocated nodes join the tree.
+#[derive(Debug, Clone, Copy)]
+struct AllocationMode {
+    /// `0` for the main tree, or `1`/`2` for `PoE` 2 weapon-set points.
+    weapon_set: u32,
+    /// Attribute of the `PoE` 2 attribute nodes.
+    attribute: PassiveAttribute,
+}
 
 /// Result of toggling a single passive node in a cloned spec.
 struct ToggledSpec {
@@ -62,15 +69,12 @@ struct ToggledSpec {
     removed: Vec<u32>,
 }
 
-/// Nodes that root the allocated tree for `class_id` plus any allocated start nodes.
+/// Nodes that root the allocated tree: `class_start` plus any allocated start nodes.
 pub(super) fn root_nodes_for(
     tree: &PassiveTreeData,
     spec: &TreeSpec,
-    class_id: Option<u32>,
+    class_start: Option<u32>,
 ) -> Vec<u32> {
-    let class_start = class_id
-        .and_then(|id| tree.classes.iter().find(|class| class.id == id))
-        .and_then(|class| class.start_node);
     let allocated_starts = spec
         .nodes
         .iter()
@@ -81,7 +85,7 @@ pub(super) fn root_nodes_for(
 
 /// Nodes that root the allocated tree: the class start and the allocated start nodes.
 pub(super) fn root_nodes(tree: &PassiveTreeData, spec: &TreeSpec) -> Vec<u32> {
-    root_nodes_for(tree, spec, spec.class_id)
+    root_nodes_for(tree, spec, class_start_node(tree, spec))
 }
 
 /// Unallocates `node_id` and the nodes that were linked to a root only through it.
@@ -122,10 +126,16 @@ fn unallocate_node(
         );
         spec.nodes.retain(|id| !removed.contains(id));
     }
-    remove_from_weapon_sets(spec, &removed);
+    forget_node_choices(spec, &removed);
+    Ok(removed)
+}
+
+/// Removes the weapon sets, mastery effects, and attributes of unallocated nodes.
+fn forget_node_choices(spec: &mut TreeSpec, removed: &[u32]) {
+    remove_from_weapon_sets(spec, removed);
     spec.mastery_effects
         .retain(|(mastery, _)| !removed.contains(mastery));
-    Ok(removed)
+    clear_attributes(spec, removed);
 }
 
 /// Toggles one node. Returns whether it is allocated afterwards and any removed node IDs.
@@ -134,18 +144,13 @@ fn toggle_spec_node(
     tree: Option<&PassiveTreeData>,
     subgraphs: Option<&ClusterSubgraphs>,
     node_id: u32,
-    weapon_set: u32,
+    mode: AllocationMode,
 ) -> Result<(bool, Vec<u32>), AppError> {
     if spec.nodes.contains(&node_id) {
         let removed = unallocate_node(spec, tree, subgraphs, node_id)?;
         return Ok((false, removed));
     }
-    spec.nodes.push(node_id);
-    if weapon_set == 0 {
-        promote_branch(spec, tree, &[node_id]);
-    } else {
-        assign_weapon_set(spec, tree, &[node_id], weapon_set)?;
-    }
+    apply_nodes_allocation(spec, tree, &[node_id], mode)?;
     Ok((true, Vec::new()))
 }
 
@@ -155,12 +160,12 @@ fn toggled_spec(
     tree: Option<&PassiveTreeData>,
     subgraphs: Option<&ClusterSubgraphs>,
     node_id: u32,
-    weapon_set: u32,
+    mode: AllocationMode,
 ) -> Result<ToggledSpec, AppError> {
     let mut spec = active_spec(doc)
         .cloned()
         .ok_or_else(|| not_found("passive tree spec"))?;
-    let (allocated, removed) = toggle_spec_node(&mut spec, tree, subgraphs, node_id, weapon_set)?;
+    let (allocated, removed) = toggle_spec_node(&mut spec, tree, subgraphs, node_id, mode)?;
     Ok(ToggledSpec {
         spec,
         allocated,
@@ -168,12 +173,13 @@ fn toggled_spec(
     })
 }
 
-/// Adds missing nodes to `spec` and applies weapon-set assignment or main-tree promotion.
+/// Adds missing nodes to `spec` and applies weapon-set assignment or main-tree promotion. New
+/// attribute nodes give the attribute of `mode`.
 fn apply_nodes_allocation(
     spec: &mut TreeSpec,
     tree: Option<&PassiveTreeData>,
     node_ids: &[u32],
-    weapon_set: u32,
+    mode: AllocationMode,
 ) -> Result<(), AppError> {
     let mut new_ids = Vec::new();
     for &id in node_ids {
@@ -182,10 +188,11 @@ fn apply_nodes_allocation(
             new_ids.push(id);
         }
     }
-    if weapon_set == 0 {
+    choose_attribute(spec, tree, &new_ids, mode.attribute);
+    if mode.weapon_set == 0 {
         promote_branch(spec, tree, node_ids);
     } else {
-        assign_weapon_set(spec, tree, &new_ids, weapon_set)?;
+        assign_weapon_set(spec, tree, &new_ids, mode.weapon_set)?;
     }
     Ok(())
 }
@@ -276,6 +283,13 @@ fn preview_bundle_and_tree(
 }
 
 impl AppState {
+    const fn allocation_mode(&self, weapon_set: u32) -> AllocationMode {
+        AllocationMode {
+            weapon_set,
+            attribute: self.path_attribute,
+        }
+    }
+
     /// Allocates a passive node of the active spec, or unallocates it. Returns the new state.
     ///
     /// `weapon_set` is `0` for the main tree, or `1`/`2` for `PoE` 2 weapon-set points.
@@ -297,7 +311,13 @@ impl AppState {
                 .then(|| tree.and_then(|t| cluster_subgraphs_for(doc, t)))
                 .flatten();
             validate_node_target(tree, subgraphs.as_ref(), node_id)?;
-            let toggled = toggled_spec(doc, tree, subgraphs.as_ref(), node_id, weapon_set)?;
+            let toggled = toggled_spec(
+                doc,
+                tree,
+                subgraphs.as_ref(),
+                node_id,
+                state.allocation_mode(weapon_set),
+            )?;
             *active_spec_mut(state.active_build_mut()?)
                 .ok_or_else(|| not_found("passive tree spec"))? = toggled.spec;
             Ok(toggled.allocated)
@@ -323,7 +343,13 @@ impl AppState {
             .flatten();
         validate_node_target(Some(tree), subgraphs.as_ref(), node_id)?;
         let before = self.evaluate_cached_output(doc, bundle)?;
-        let toggled = toggled_spec(doc, Some(tree), subgraphs.as_ref(), node_id, weapon_set)?;
+        let toggled = toggled_spec(
+            doc,
+            Some(tree),
+            subgraphs.as_ref(),
+            node_id,
+            self.allocation_mode(weapon_set),
+        )?;
         let mut preview_doc = doc.clone();
         *active_spec_mut(&mut preview_doc).ok_or_else(|| not_found("passive tree spec"))? =
             toggled.spec;
@@ -365,7 +391,7 @@ impl AppState {
             let mut spec = active_spec(doc)
                 .cloned()
                 .ok_or_else(|| not_found("passive tree spec"))?;
-            apply_nodes_allocation(&mut spec, tree, node_ids, weapon_set)?;
+            apply_nodes_allocation(&mut spec, tree, node_ids, state.allocation_mode(weapon_set))?;
             *active_spec_mut(state.active_build_mut()?)
                 .ok_or_else(|| not_found("passive tree spec"))? = spec;
             Ok(())
@@ -401,7 +427,7 @@ impl AppState {
         let mut preview_doc = doc.clone();
         let spec =
             active_spec_mut(&mut preview_doc).ok_or_else(|| not_found("passive tree spec"))?;
-        apply_nodes_allocation(spec, Some(tree), node_ids, weapon_set)?;
+        apply_nodes_allocation(spec, Some(tree), node_ids, self.allocation_mode(weapon_set))?;
         let after = evaluate_build(&preview_doc, bundle)?;
         Ok(diff_outputs(target, true, Vec::new(), &before, &after))
     }
@@ -475,22 +501,6 @@ impl AppState {
         Ok(diff_outputs(node_id, true, Vec::new(), &before, &after))
     }
 
-    /// Encodes the active passive tree spec into an official passive skill tree URL.
-    ///
-    /// # Errors
-    ///
-    /// Returns an error if no build is imported, the build has no passive spec, or the spec cannot
-    /// be encoded into a tree URL (for example, missing `class_id`).
-    pub fn export_active_tree_url(&self) -> Result<String, AppError> {
-        let doc = self.active_build_ref()?;
-        let spec = active_spec(doc).ok_or_else(|| not_found("passive tree spec"))?;
-        let tree = self
-            .bundle(doc.game)
-            .map(|bundle| bundle.tree_for_version(spec.tree_version.as_deref()))
-            .transpose()?;
-        Ok(crate::export::encode_spec_url(spec, tree)?)
-    }
-
     /// Unallocates every node of the active spec except the class and ascendancy start nodes and
     /// clears the mastery selections and weapon-set lists, like upstream `PassiveSpec:ResetNodes`.
     /// `PoE` 1 tattoos and socketed jewels stay. `PoE` 2 attribute node choices reset, as the
@@ -525,47 +535,5 @@ impl AppState {
             }
             Ok(())
         })
-    }
-
-    /// Replaces the active passive tree spec's class, ascendancy, allocated nodes, masteries, and
-    /// weapon sets from an official passive skill tree URL, records an undo snapshot, and
-    /// re-evaluates the build.
-    ///
-    /// # Errors
-    ///
-    /// Returns an error if no build is imported, the game data of the build is not loaded, the
-    /// build has no passive spec, the URL cannot be decoded, the class, ascendancy, or secondary
-    /// ascendancy ID is invalid for the loaded tree, or evaluation fails.
-    pub fn import_tree_url(&mut self, url: &str) -> Result<UnifiedCalcOutput, AppError> {
-        let output = self.recorded(|state| {
-            let doc_ref = state.active_build_ref()?;
-            let game = doc_ref.game;
-            let bundle = state
-                .bundle_shared(game)
-                .ok_or(AppError::BundleNotLoaded(game))?;
-            let spec_version = active_spec(doc_ref)
-                .ok_or_else(|| not_found("passive tree spec"))?
-                .tree_version
-                .clone();
-            let decoded = decode_tree_url(game, url)?;
-            let tree = bundle.tree_for_version(spec_version.as_deref())?;
-            let update = resolve_decoded_tree_url(&decoded, tree)?;
-
-            let (doc, summary) = state.build.as_mut().ok_or(AppError::NoActiveBuild)?;
-            doc.meta.class_name = Some(update.class_name.clone());
-            doc.meta
-                .ascend_class_name
-                .clone_from(&update.ascend_class_name);
-            let spec = active_spec_mut(doc).ok_or_else(|| not_found("passive tree spec"))?;
-            apply_decoded_spec_update(game, spec, &decoded, update);
-            // Cluster jewels mount only on allocated sockets, so use the updated regular nodes.
-            let subgraphs = cluster_subgraphs_for(doc, tree);
-            let spec = active_spec_mut(doc).ok_or_else(|| not_found("passive tree spec"))?;
-            finish_decoded_spec_update(spec, &decoded, tree, subgraphs.as_ref());
-            *summary = BuildSummary::from_document(doc);
-            evaluate_build(state.active_build_ref()?, &bundle)
-        })?;
-        self.store_active_output(&output);
-        Ok(output)
     }
 }

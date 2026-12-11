@@ -193,9 +193,12 @@ fn data_load_reports_an_unknown_tree_version_of_the_open_build() -> TestResult {
     assert!(is_unknown_tree(&state.export_active_tree_url()));
     assert!(is_unknown_tree(&state.toggle_passive_node(2, 0)));
     assert!(is_unknown_tree(&state.reset_tree()));
-    assert!(is_unknown_tree(
-        &state.set_build_header(60, "Witch", None, None)
-    ));
+    assert!(is_unknown_tree(&state.set_build_header(
+        Some(60),
+        "Witch",
+        None,
+        None
+    )));
     assert_eq!(state.active_build(), before.as_ref());
 
     state.set_active_spec(1)?;

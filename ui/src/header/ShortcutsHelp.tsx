@@ -18,6 +18,11 @@ const SHORTCUTS: readonly { readonly combo: string; readonly action: string }[] 
   { action: "Pan the passive tree", combo: "Drag" },
   { action: "Zoom the passive tree", combo: "Mouse wheel" },
   { action: "Allocate a path, or unallocate a node", combo: "Click a node" },
+  {
+    action: "Choose Intelligence, Strength, or Dexterity for attribute nodes (PoE 2)",
+    combo: "Hold 1/I, 2/S, or 3/D and click a node",
+  },
+  { action: "Change the attribute, tattoo, or jewel of a node", combo: "Right-click a node" },
   { action: "Search nodes by name or stat", combo: "Search nodes box" },
 ];
 
