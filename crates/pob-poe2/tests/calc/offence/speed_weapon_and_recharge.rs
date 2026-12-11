@@ -8,7 +8,7 @@ use pob_poe2::calc::{CalcResult, calculate_build};
 use serde_json::{Value, json};
 
 /// Passive nodes, each with its stat lines. The node id is the index plus 2.
-const NODES: [&str; 11] = [
+const NODES: [&str; 12] = [
     "30% increased Movement Speed",
     "Ignore all Movement Penalties from Armour",
     "30% reduced Action Speed",
@@ -20,14 +20,25 @@ const NODES: [&str; 11] = [
     "Cannot Recharge Energy Shield",
     "12% more Energy Shield Recharge Rate\n13% more Energy Shield Recharge Rate",
     "20% increased Attack Speed",
+    "Can attack as though using a Quarterstaff while both of your hand slots are empty Unarmed Attacks that would use your Quarterstaff's damage gain: Physical Damage based on their Skill Level 10% more Attack Speed per 100 Item Evasion Rating on Equipped Armour Items +1% to Critical Hit Chance per 100 Item Energy Shield on Equipped Armour Items",
 ];
 
 fn tree() -> Result<PassiveTreeData, String> {
     let node = |id: usize, stats: &[&str]| {
         let mut node = serde_json::Map::new();
         node.insert("id".to_owned(), json!(id));
-        node.insert("name".to_owned(), json!("Node"));
-        node.insert("kind".to_owned(), json!("normal"));
+        node.insert(
+            "name".to_owned(),
+            json!(if id == 13 {
+                "Hollow Palm Technique"
+            } else {
+                "Node"
+            }),
+        );
+        node.insert(
+            "kind".to_owned(),
+            json!(if id == 13 { "keystone" } else { "normal" }),
+        );
         node.insert("stats".to_owned(), json!(stats));
         for key in [
             "ascendancy_name",
@@ -403,4 +414,29 @@ mod leech_and_hit_stats {
         assert_eq!(result.mods[0].name, "GemLevel");
         assert_ne!(result.mods[0].tags, [] as [pob_core::mod_db::ModTag; 0]);
     }
+}
+
+#[test]
+fn hollow_palm_requires_empty_hands() -> Result<(), String> {
+    let armour = format!(
+        "{}{}",
+        ROBE.replace("Implicit: 0", "Implicit: 0\n+1000 to Evasion Rating"),
+        ROBE_SLOT
+    );
+    let plain = run(&[], &armour)?;
+    let hollow = run(&[11], &armour)?;
+    assert!(num(&hollow, "Speed") > num(&plain, "Speed"));
+    assert!(num(&hollow, "CritChance") > num(&plain, "CritChance"));
+    let equipped = format!(
+        "{}<Item id=\"2\">Rarity: NORMAL\nTest Bow\nTest Bow</Item><ItemSet id=\"1\"><Slot name=\"Body Armour\" itemId=\"1\"/><Slot name=\"Weapon 1\" itemId=\"2\"/></ItemSet>",
+        ROBE.replace("Implicit: 0", "Implicit: 0\n+1000 to Evasion Rating")
+    );
+    let with_weapon = run(&[11], &equipped)?;
+    let without_keystone = run(&[], &equipped)?;
+    assert_eq!(num(&with_weapon, "Speed"), num(&without_keystone, "Speed"));
+    assert_eq!(
+        num(&with_weapon, "CritChance"),
+        num(&without_keystone, "CritChance")
+    );
+    Ok(())
 }
