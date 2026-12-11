@@ -13,6 +13,7 @@ const LOCAL_DEFENCES: &[&str] = &[
     "ArmourAndEvasion",
     "ArmourAndEnergyShield",
     "EvasionAndEnergyShield",
+    "Ward",
     "Defences",
     "EvasionPerLevel",
     "EnergyShieldPerLevel",
@@ -123,13 +124,15 @@ fn is_local_defence(m: &Mod, lower_text: &str) -> bool {
         && m.tags.is_empty()
         && !lower_text.contains("global")
         && !lower_text.contains("equipped")
+        && !lower_text.contains("increased maximum energy shield")
 }
 
 fn is_local_weapon(m: &Mod, lower_text: &str) -> bool {
-    if !m.tags.is_empty() || lower_text.contains("global") {
+    if !m.tags.is_empty() || !m.keyword_flags.is_empty() || lower_text.contains("global") {
         return false;
     }
     let is_damage_add = m.mod_type == ModType::Base
+        && m.flags.is_empty()
         && WEAPON_DAMAGE
             .iter()
             .any(|kind| m.name == format!("{kind}Min") || m.name == format!("{kind}Max"));

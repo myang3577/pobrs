@@ -4,6 +4,7 @@ mod base;
 mod breakdown;
 mod consumables;
 mod gear;
+mod item_counts;
 mod lines;
 mod local_mods;
 mod resist_modifiers;
@@ -279,6 +280,7 @@ fn apply_item(
         None
     };
     let base = find_base(data, &item);
+    item_counts::count_item(env, &item, base, slot.trim_end_matches(" Swap"));
     let filled_source = source_item.as_ref().unwrap_or(&item);
     let filled = filled_source
         .runes
