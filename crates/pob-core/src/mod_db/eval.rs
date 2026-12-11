@@ -100,7 +100,10 @@ fn accepts_skill(ctx: &dyn ModStore, tag: &ModTag, cfg: &EvalConfig) -> bool {
         ModTag::BaseFlag { base_flag, neg } => gate::base_flag(base_flag, *neg, cfg),
         ModTag::SlotName { slot_name, neg } => (cfg.slot_name.as_ref() == Some(slot_name)) != *neg,
         ModTag::SlotNameList { slot_names, neg } => {
-            cfg.slot_name.as_ref().is_some_and(|slot| slot_names.contains(slot)) != *neg
+            cfg.slot_name
+                .as_ref()
+                .is_some_and(|slot| slot_names.contains(slot))
+                != *neg
         }
         _ => true,
     }

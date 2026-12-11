@@ -17,6 +17,8 @@ mod skill_names;
 mod special;
 mod tables;
 mod tags;
+#[cfg(test)]
+mod upstream_tests;
 
 use pob_core::mod_db::{Mod, ModTag};
 

@@ -2,7 +2,7 @@
 
 use pob_core::mod_db::{ModFlags, ModTag};
 
-use crate::mod_parser::modifiers::{base, flag, inc, list, more, set};
+use crate::mod_parser::modifiers::{base, flag, inc, list, more, set, skill_data};
 use crate::mod_parser::tags::{
     TagFields, any_skill_type, condition, enemy_condition, per_stat, skill_type, slot_number,
     socketed_in, stat_at_least_stat,
@@ -177,6 +177,9 @@ special_lines! {
         ],
         "your curses can apply to hexproof enemies" => [flag("CursesIgnoreHexproof")],
         "your hexes can affect hexproof enemies" => [flag("CursesIgnoreHexproof")],
+        "([%a%s]+) can affect hexproof enemies" => [
+            skill_data("ignoreHexproof", true.into()).with_tag(ModTag::skill_name(&[c.text(1)])),
+        ],
         "hexes from socketed skills can apply (%d) additional curses" => [
             base("SocketedCursesHexLimitValue", c.num(1)),
             flag("SocketedCursesAdditionalLimit").with_tag(socketed_in("{SlotName}")),

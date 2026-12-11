@@ -28,7 +28,7 @@ special_lines! {
             base("EnemyShockChance", 100.0).with_tag(condition("Unbound")),
             base("EnemyIgniteChance", 100.0).with_tag(condition("Unbound")),
         ],
-        "attribute requirements of gems can be satisfied by your highest attribute" => [
+        "attribute requirements of gems can be sat%a+ by your highest attribute" => [
             flag("GemAttributeRequirementsSatisfiedByHighestAttribute"),
         ],
         "(%d+)%% more elemental damage while unbound" => [
