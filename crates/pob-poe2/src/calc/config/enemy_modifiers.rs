@@ -4,6 +4,7 @@ use pob_core::mod_db::{EvalConfig, Mod, ModStore, ModTag, ModType, ModValue};
 
 use super::super::setup::Env;
 use super::super::skill::minions::listed_mods;
+use super::effects::depends_on_player;
 
 /// Adds the `EnemyModifier` entries of the player to the enemy, and the Blind penalty of the enemy
 /// (`CalcPerform.lua:744-754`). The penalty scales with the `BlindEffect` of the enemy.
@@ -14,19 +15,14 @@ pub(in crate::calc) fn apply_enemy_modifiers(env: &mut Env) {
             env.enemy_db.add_mod(modifier);
         }
     }
+    apply_deferred_mods(env);
+    apply_covered_in_effects(env);
     // `CalcSetup.lua:87`: the Blind flag follows the Blinded condition, set by config or modifiers.
     env.enemy_db.add_mod(
         Mod::flag("Blind")
             .with_source("Base")
             .with_tag(ModTag::condition("Blinded")),
     );
-    // `ConfigTab.lua:1184` ignores a value of 0. `ifOption` only hides the field in the UI.
-    if let Some(value) = env.config.number("overrideBuffBlinded")
-        && value != 0.0
-    {
-        env.enemy_db
-            .add_mod(Mod::number("BlindEffect", ModType::Override, value).with_source("Config"));
-    }
     let blocked = env
         .enemy_db
         .flag(&["CannotBeBlinded", "IgnoreBlindHitChance"], &cfg);
@@ -52,6 +48,37 @@ pub(in crate::calc) fn apply_enemy_modifiers(env: &mut Env) {
     ]);
 }
 
+/// Adds the config modifiers of the enemy that depend on the conditions of the player.
+fn apply_deferred_mods(env: &mut Env) {
+    super::exposure::add_exposure_conditions(env);
+    for mut modifier in std::mem::take(&mut env.deferred_enemy_mods) {
+        if meets_player_conditions(env, &mut modifier) {
+            env.enemy_db.add_mod(modifier);
+        }
+    }
+}
+
+/// Covered in Ash and Covered in Frost increase the damage that the enemy takes
+/// (`CalcPerform.lua:891-898`).
+fn apply_covered_in_effects(env: &mut Env) {
+    for (effect, stat, source) in [
+        ("CoveredInAshEffect", "FireDamageTaken", "Covered in Ash"),
+        (
+            "CoveredInFrostEffect",
+            "ColdDamageTaken",
+            "Covered in Frost",
+        ),
+    ] {
+        let effect = env
+            .with_enemy()
+            .sum(ModType::Base, &[effect], &EvalConfig::default());
+        if effect > 0.0 {
+            env.enemy_db
+                .add_mod(Mod::number(stat, ModType::Inc, effect.min(20.0)).with_source(source));
+        }
+    }
+}
+
 /// Removes the conditions on the player, who is the enemy of the enemy, from the tags of an enemy
 /// modifier. Returns `false` when the player does not meet them.
 fn meets_player_conditions(env: &Env, modifier: &mut Mod) -> bool {
@@ -59,10 +86,10 @@ fn meets_player_conditions(env: &Env, modifier: &mut Mod) -> bool {
     let mut met = true;
     modifier.tags.retain(|tag| match tag {
         ModTag::ActorCondition {
-            actor: Some(actor),
             var: Some(var),
             neg,
-        } if actor == "enemy" => {
+            ..
+        } if depends_on_player(tag) => {
             let own = ModTag::Condition {
                 var: var.clone(),
                 neg: *neg,

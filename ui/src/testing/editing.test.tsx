@@ -12,6 +12,7 @@ import {
   importBuild,
   loadData,
   nodePoint,
+  openConfigTab,
   openTab,
   renderApp,
   renderLoadedPoe1,
@@ -100,17 +101,17 @@ describe("interactive editing", () => {
 
   it("edits boolean and number config inputs", async () => {
     const client = await renderLoadedPoe1();
-    openTab("Config");
+    await openConfigTab();
 
-    const power = screen.getByLabelText<HTMLInputElement>("Use power charges");
+    const power = screen.getByLabelText<HTMLInputElement>("Do you use Power Charges?");
     expect(power.checked).toBe(true);
     fireEvent.click(power);
-    await expectChecked("Use power charges", false);
+    await expectChecked("Do you use Power Charges?", false);
 
-    fireEvent.click(screen.getByLabelText("Use frenzy charges"));
-    await expectChecked("Use frenzy charges", true);
+    fireEvent.click(screen.getByLabelText("Do you use Frenzy Charges?"));
+    await expectChecked("Do you use Frenzy Charges?", true);
 
-    const level = screen.getByLabelText<HTMLInputElement>("Enemy level");
+    const level = screen.getByLabelText<HTMLInputElement>("Enemy Level:");
     expect(level.value).toBe("84");
     fireEvent.change(level, { target: { value: "90" } });
     fireEvent.blur(level);
@@ -126,7 +127,7 @@ describe("interactive editing", () => {
       value: "90",
     });
     expect(config.find((input) => input.name === "useFrenzyCharges")?.value).toBe("true");
-    expect(screen.getByLabelText<HTMLSelectElement>("Enemy boss tier").value).toBe("Pinnacle");
+    expect(screen.getByLabelText<HTMLSelectElement>("Is the enemy a Boss?").value).toBe("Pinnacle");
   });
 
   it("saves edited notes", async () => {

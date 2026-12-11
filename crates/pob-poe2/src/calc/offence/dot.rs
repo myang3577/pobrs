@@ -106,13 +106,9 @@ pub(super) fn cull_multiplier(
     hit_rate: f64,
 ) -> (f64, f64) {
     let game = &env.game_constants;
-    let thresh = if env.enemy_db.state.conditions.get("Unique") == Some(&true)
-        || env.enemy_db.flag(&["Condition:Unique"], cfg)
-    {
+    let thresh = if env.enemy_db.get_condition("Unique", cfg) {
         game.culling_strike_unique_threshold
-    } else if env.enemy_db.state.conditions.get("RareOrUnique") == Some(&true)
-        || env.enemy_db.flag(&["Condition:RareOrUnique"], cfg)
-    {
+    } else if env.enemy_db.get_condition("RareOrUnique", cfg) {
         game.culling_strike_rare_threshold
     } else {
         game.culling_strike_normal_threshold

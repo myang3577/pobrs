@@ -55,6 +55,8 @@ docker run --rm \
   -v "$SCRIPT_DIR:/tools:ro" \
   -v "$OUT_DIR:/out:rw" \
   -w /pob/src \
+  -e CI=true \
+  -e 'LUA_PATH=/pob/runtime/lua/?.lua;/pob/runtime/lua/?/init.lua;./?.lua;;' \
   -e "POB_GAME=$GAME" \
   -e "POB_COMMIT=$COMMIT" \
   -e "POB_SRC=/pob/src" \

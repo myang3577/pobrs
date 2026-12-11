@@ -29,6 +29,7 @@ fn game_data() -> Value {
         "runes": [{"name": "Rune", "slots": [{"slot": "boots", "kind": "Rune", "lines": [],
             "bonded": [], "can_socket_in_unique_items": true, "can_socket_in_jewellery": true}]}],
         "uniques": [],
+        "config_options": [],
         "item_affixes": [{"id": "affix", "affix_type": "prefix", "source": "explicit",
             "affix_name": "", "lines": [], "level": 1, "group": "", "mod_tags": [],
             "weight_keys": [], "weight_vals": []}],
@@ -83,7 +84,16 @@ fn game_data_without_an_exported_field_does_not_load() -> TestResult {
         &game_data(),
         |json| serde_json::from_value::<GameDataBundle>(json).map(drop),
         &[
-            ("", &["minions", "uniques", "item_affixes", "legion"]),
+            (
+                "",
+                &[
+                    "minions",
+                    "uniques",
+                    "item_affixes",
+                    "legion",
+                    "config_options",
+                ],
+            ),
             ("/bases/0", &["implicit_mod_types"]),
             ("/gems/0", &["additional_granted_effect_ids"]),
             ("/skills/0", &["quality_stats", "alt_quality_stats"]),

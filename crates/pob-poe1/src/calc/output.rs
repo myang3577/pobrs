@@ -15,6 +15,8 @@ pub struct Poe1CalcOutput {
     pub text: BTreeMap<String, String>,
     /// Contributions from skills included in Full DPS.
     pub full_dps_skills: Vec<FullDpsSkillRow>,
+    /// Config options whose visibility predicates match the build.
+    pub visible_config_options: Vec<String>,
 }
 
 impl Poe1CalcOutput {

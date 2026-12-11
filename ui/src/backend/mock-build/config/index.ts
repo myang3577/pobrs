@@ -1,7 +1,7 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 
-import type { BuildView, ConfigValue, CustomModBlockView } from "../types";
-import { upsertBy } from "./items";
+import type { BuildView, ConfigValue, CustomModBlockView } from "../../types";
+import { upsertBy } from "../items";
 
 function setConfig(build: BuildView, name: string, value: ConfigValue): BuildView {
   const trimmed = name.trim();

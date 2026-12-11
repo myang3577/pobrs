@@ -20,33 +20,6 @@ const FLAGGED_CHARGES: [(&str, &str); 3] = [
     ("Blitz", "BlitzCharge"),
 ];
 
-/// Config flags that become flag modifiers (`ConfigOptions.lua` `use*` checks).
-const USE_OPTIONS: [(&str, &str); 7] = [
-    ("usePowerCharges", "Condition:UsePowerCharges"),
-    ("useFrenzyCharges", "Condition:UseFrenzyCharges"),
-    ("useEnduranceCharges", "Condition:UseEnduranceCharges"),
-    ("useSiphoningCharges", "UseSiphoningCharges"),
-    ("useChallengerCharges", "UseChallengerCharges"),
-    ("useBlitzCharges", "UseBlitzCharges"),
-    ("useGhostShrouds", "UseGhostShrouds"),
-];
-
-/// Config counts that become override modifiers. The flag is `true` for `countAllowZero` inputs;
-/// a `count` input of zero is ignored.
-const OVERRIDE_OPTIONS: [(&str, &str, bool); 11] = [
-    ("overridePowerCharges", "PowerCharges", false),
-    ("overrideFrenzyCharges", "FrenzyCharges", false),
-    ("overrideEnduranceCharges", "EnduranceCharges", false),
-    ("overrideSiphoningCharges", "SiphoningCharges", false),
-    ("overrideChallengerCharges", "ChallengerCharges", false),
-    ("overrideBlitzCharges", "BlitzCharges", false),
-    ("overrideGhostShrouds", "GhostShrouds", false),
-    ("overrideCrabBarriers", "CrabBarriers", false),
-    ("overrideInspirationCharges", "InspirationCharges", true),
-    ("overrideBloodCharges", "BloodCharges", true),
-    ("overrideSpiritCharges", "SpiritCharges", true),
-];
-
 const SECONDARY_MAX: [&str; 7] = [
     "SiphoningChargesMax",
     "ChallengerChargesMax",
@@ -79,24 +52,6 @@ const MULTIPLIERS: [(&str, &str); 20] = [
     ("BloodCharge", "BloodCharges"),
     ("SpiritCharge", "SpiritCharges"),
 ];
-
-/// Translates `use*` and `override*` charge inputs from config into `env.db` once.
-pub(super) fn add_config_mods(env: &mut Env) {
-    let mut mods = Vec::new();
-    for (option, name) in USE_OPTIONS {
-        if env.config.flag(option) == Some(true) {
-            mods.push(Mod::flag(name).with_source("Config"));
-        }
-    }
-    for (option, name, allow_zero) in OVERRIDE_OPTIONS {
-        if let Some(value) = env.config.number(option).filter(|n| n.is_finite())
-            && (allow_zero || value != 0.0)
-        {
-            mods.push(Mod::number(name, ModType::Override, value).with_source("Config"));
-        }
-    }
-    env.db.add_list(&mods);
-}
 
 struct Charges<'a> {
     env: &'a Env<'a>,

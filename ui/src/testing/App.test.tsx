@@ -16,6 +16,7 @@ import {
   importBuild,
   loadData,
   nodePoint,
+  openConfigTab,
   openTab,
   renderApp,
   submitImport,
@@ -144,8 +145,8 @@ describe("workbench", () => {
     expect(screen.getByLabelText<HTMLSelectElement>("Slot of Main").value).toBe("Weapon 1");
     openTab("Items");
     expect(screen.getByLabelText("Item text").textContent).toContain("+10 to Strength");
-    openTab("Config");
-    expect(screen.getByLabelText<HTMLSelectElement>("Enemy boss tier").value).toBe("Pinnacle");
+    await openConfigTab();
+    expect(screen.getByText("Load game data to list config options.")).toBeInstanceOf(HTMLElement);
     openTab("Notes");
     expect(screen.getByText(/Passive points: 120/u)).toBeInstanceOf(HTMLElement);
   });

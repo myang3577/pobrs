@@ -77,7 +77,7 @@ pub fn cluster_subgraphs(doc: &BuildDocument, tree: &PassiveTreeData) -> Cluster
             ..ItemBase::default()
         });
     }
-    let ignore_jewel_limits = Config::from_document(doc).flag("ignoreJewelLimits");
+    let ignore_jewel_limits = Config::new(doc.active_config()).flag("ignoreJewelLimits");
     let clusters = cluster_specs(gear::socketed_jewels(
         doc,
         spec,

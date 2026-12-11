@@ -16,7 +16,9 @@ use self::cluster_view::{ClusterGraphView, cluster_graph_view};
 #[cfg(test)]
 pub(crate) use self::config_views::ConfigKind;
 pub(crate) use self::config_views::{ConfigView, CustomModBlockView};
-use self::config_views::{active_config_text, config_view, custom_mod_blocks_view};
+use self::config_views::{
+    active_config_text, config_placeholders_view, config_view, custom_mod_blocks_view,
+};
 pub(crate) use self::item_cache::ItemViewCache;
 use self::item_views::{BuildItemView, ItemView, all_items, item_title, items_view};
 use self::jewel_views::{JewelItemView, TreeJewelSocketView, jewel_items, jewel_sockets};
@@ -86,6 +88,10 @@ pub struct BuildView {
     pub all_items: Vec<BuildItemView>,
     /// Config inputs.
     pub config: Vec<ConfigView>,
+    /// Numbers that empty config fields stand for.
+    pub config_placeholders: Vec<ConfigView>,
+    /// Ids of the config options that the build uses.
+    pub visible_config_options: Vec<String>,
     /// Custom modifier blocks of the active config set.
     pub custom_mod_blocks: Vec<CustomModBlockView>,
     /// Build notes.
@@ -217,19 +223,28 @@ pub(crate) fn build_view(
     let evaluated = output.is_some();
     let data = bundle.map(|bundle| &bundle.data);
     let item_metas = item_cache.item_metas(doc, bundle);
-    let (stats, non_finite_stats, flags, strings, warnings, group_spirit, full_dps_skills) = output
-        .map_or_else(Default::default, |out| {
-            let (stats, non_finite_stats) = split_stats(out.stats);
-            (
-                stats,
-                non_finite_stats,
-                out.flags,
-                out.strings,
-                out.warnings,
-                out.group_spirit_reservations,
-                out.full_dps_skills,
-            )
-        });
+    let (
+        stats,
+        non_finite_stats,
+        flags,
+        strings,
+        warnings,
+        group_spirit,
+        full_dps_skills,
+        visible_config_options,
+    ) = output.map_or_else(Default::default, |out| {
+        let (stats, non_finite_stats) = split_stats(out.stats);
+        (
+            stats,
+            non_finite_stats,
+            out.flags,
+            out.strings,
+            out.warnings,
+            out.group_spirit_reservations,
+            out.full_dps_skills,
+            out.visible_config_options,
+        )
+    });
     Ok(BuildView {
         game: doc.game,
         class_name: doc.meta.class_name.clone(),
@@ -266,6 +281,8 @@ pub(crate) fn build_view(
         items: items_view(doc, &item_metas),
         all_items: all_items(doc, &item_metas),
         config: config_view(doc),
+        config_placeholders: config_placeholders_view(doc),
+        visible_config_options,
         custom_mod_blocks: custom_mod_blocks_view(doc),
         notes: doc.notes.clone().unwrap_or_default(),
         tree_version: active_spec(doc).and_then(|spec| spec.tree_version.clone()),
@@ -296,20 +313,15 @@ mod tests {
         let doc = BuildDocument::parse(
             "<PathOfBuilding><Build level=\"1\" className=\"Marauder\"/></PathOfBuilding>",
         )?;
-        let output = UnifiedCalcOutput {
-            game: Game::Poe1,
-            stats: BTreeMap::from([
-                ("Life".to_owned(), 100.0),
-                ("ChaosDotEHP".to_owned(), f64::INFINITY),
-                ("Down".to_owned(), f64::NEG_INFINITY),
-                ("SelfStunChance".to_owned(), f64::NAN),
-            ]),
-            flags: BTreeMap::new(),
-            strings: BTreeMap::new(),
-            warnings: Vec::new(),
-            group_spirit_reservations: None,
-            full_dps_skills: Vec::new(),
-        };
+        let mut output: UnifiedCalcOutput = serde_json::from_value(serde_json::json!({
+            "game": "poe1", "stats": {}, "flags": {}, "strings": {}, "warnings": [],
+        }))?;
+        output.stats = BTreeMap::from([
+            ("Life".to_owned(), 100.0),
+            ("ChaosDotEHP".to_owned(), f64::INFINITY),
+            ("Down".to_owned(), f64::NEG_INFINITY),
+            ("SelfStunChance".to_owned(), f64::NAN),
+        ]);
         let view = build_view(
             &doc,
             None,

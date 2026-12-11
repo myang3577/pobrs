@@ -6,9 +6,6 @@ use pob_data_gen::constants::Poe2Constants;
 
 use super::super::setup::Env;
 
-/// Distance to the enemy in tenths of a metre without a config value (`ConfigOptions.lua:1639`).
-pub(in crate::calc) const DEFAULT_ENEMY_DISTANCE: f64 = 20.0;
-
 pub(super) fn apply_enemy_config(env: &mut Env, constants: &Poe2Constants) {
     let boss = env
         .config
@@ -39,7 +36,6 @@ pub(super) fn apply_enemy_config(env: &mut Env, constants: &Poe2Constants) {
             .with_source("Base")
             .with_tag(ModTag::condition("Dazed")),
     );
-    apply_enemy_inputs(env);
 }
 
 fn seed_boss_presets(env: &mut Env, boss: &str) {
@@ -137,115 +133,6 @@ fn seed_enemy_defences(env: &mut Env, constants: &Poe2Constants, boss: &str, ene
     ]);
 }
 
-fn apply_enemy_scalars(env: &mut Env) {
-    if let Some(val) = env.config.number("enemyPhysicalReduction") {
-        env.enemy_db.add_mod(
-            Mod::number("PhysicalDamageReduction", ModType::Base, val).with_source("EnemyConfig"),
-        );
-    }
-    if env.config.flag("enemyMaxResist") == Some(true) {
-        env.enemy_db
-            .add_mod(Mod::flag("DoNotChangeMaxResFromConfig").with_source("EnemyConfig"));
-    }
-    if let Some(val) = env.config.number("enemyBlockChance") {
-        env.enemy_db
-            .add_mod(Mod::number("BlockChance", ModType::Base, val).with_source("Config"));
-    }
-    // `enemyDistance` is a `count` input, so 0 also uses the placeholder
-    // (`ConfigTab.lua:1184-1188`).
-    let distance = env
-        .config
-        .number("enemyDistance")
-        .filter(|distance| *distance != 0.0)
-        .unwrap_or(DEFAULT_ENEMY_DISTANCE);
-    env.db.state.set_multiplier("enemyDistance", distance);
-    for name in ["ShockStacks", "ChillStacks"] {
-        if let Some(stacks) = env.config.number(name) {
-            env.enemy_db.state.set_multiplier(name, stacks);
-        }
-    }
-    if let Some(val) = env.config.number("conditionShockEffect") {
-        env.enemy_db.add_mod(
-            Mod::number("ShockVal", ModType::Base, val)
-                .with_source("Shock")
-                .with_tag(ModTag::condition("ShockedConfig")),
-        );
-    }
-    if let Some(stacks) = env.config.number("multiplierWitheredStackCount") {
-        env.enemy_db.state.set_multiplier("WitheredStack", stacks);
-    }
-}
-
-fn apply_enemy_inputs(env: &mut Env) {
-    apply_enemy_scalars(env);
-    let delirium = env.config.text("deliriousPercentage");
-    if let Some((taken, dmg)) = match delirium {
-        Some("20Percent") => Some((-16.0, 6.0)),
-        Some("40Percent") => Some((-32.0, 12.0)),
-        Some("60Percent") => Some((-48.0, 18.0)),
-        Some("80Percent") => Some((-64.0, 24.0)),
-        Some("100Percent") => Some((-80.0, 30.0)),
-        _ => None,
-    } {
-        env.enemy_db
-            .add_mod(Mod::number("DamageTaken", ModType::More, taken).with_source("Delirious"));
-        env.enemy_db
-            .add_mod(Mod::number("Damage", ModType::Inc, dmg).with_source("Delirious"));
-    }
-    for (flag, stat) in [
-        ("conditionEnemyFireExposure", "FireExposure"),
-        ("conditionEnemyColdExposure", "ColdExposure"),
-        ("conditionEnemyLightningExposure", "LightningExposure"),
-    ] {
-        if env.config.flag(flag) == Some(true) {
-            env.enemy_db
-                .add_mod(Mod::number(stat, ModType::Base, 20.0).with_source("Config"));
-        }
-    }
-    if env.config.flag("conditionEnemyCriticalWeakness") == Some(true) {
-        let stacks = env
-            .config
-            .number("enemyCriticalWeaknessStacks")
-            .unwrap_or(10.0)
-            .clamp(0.0, 10.0);
-        env.enemy_db.add_mod(
-            Mod::number("SelfCritChance", ModType::Base, stacks).with_source("Critical Weakness"),
-        );
-    }
-    for (flag, stat, src) in [
-        (
-            "conditionEnemyCoveredInAsh",
-            "FireDamageTaken",
-            "Covered in Ash",
-        ),
-        (
-            "conditionEnemyCoveredInFrost",
-            "ColdDamageTaken",
-            "Covered in Frost",
-        ),
-    ] {
-        if env.config.flag(flag) == Some(true) {
-            env.enemy_db
-                .add_mod(Mod::number(stat, ModType::Inc, 20.0).with_source(src));
-        }
-    }
-    if env.config.flag("conditionEnemyArmourBroken") == Some(true) {
-        let break_val = env.config.number("multiplierArmourBreak").unwrap_or(0.0);
-        if break_val < 1.0 {
-            env.enemy_db.state.set_condition("ArmourFullyBroken", true);
-            env.enemy_db.add_mod(
-                Mod::new("Armour", ModType::Override, ModValue::Number(0.0))
-                    .with_source("ArmourBreak"),
-            );
-        } else {
-            env.enemy_db.state.set_condition("ArmourBroken", true);
-            env.enemy_db.add_mod(
-                Mod::number("Armour", ModType::Base, -break_val).with_source("ArmourBreak"),
-            );
-        }
-    }
-}
-
 /// `skill_mods` are the modifiers of the main skill and its supports. Upstream reads the ailment
 /// magnitude from the skill modifier list with the skill configuration (`CalcPerform.lua:3341`).
 pub(super) fn apply_enemy_debuffs(env: &mut Env, skill_mods: &[Mod], skill_cfg: &EvalConfig) {
@@ -263,11 +150,7 @@ pub(super) fn apply_enemy_debuffs(env: &mut Env, skill_mods: &[Mod], skill_cfg: 
 fn apply_withered(env: &mut Env, cfg: &EvalConfig) {
     let stacks = env
         .enemy_db
-        .state
-        .multipliers
-        .get("WitheredStack")
-        .copied()
-        .unwrap_or(0.0)
+        .get_multiplier("WitheredStack", cfg)
         .clamp(0.0, 10.0);
     if stacks <= 0.0 {
         return;
@@ -282,7 +165,7 @@ fn apply_withered(env: &mut Env, cfg: &EvalConfig) {
 }
 
 fn apply_armour_break(env: &mut Env, cfg: &EvalConfig) {
-    if env.enemy_db.state.conditions.get("ArmourFullyBroken") != Some(&true) {
+    if !env.enemy_db.get_condition("ArmourFullyBroken", cfg) {
         return;
     }
     let inc = env.db.sum(ModType::Inc, &["FullyBrokenArmourEffect"], cfg);
@@ -337,7 +220,7 @@ struct AilmentSpec<'a> {
 }
 
 fn compute_ailment_mag(env: &mut Env, cfg: &EvalConfig, spec: &AilmentSpec<'_>) -> Option<f64> {
-    let active = env.enemy_db.state.conditions.get(spec.condition) == Some(&true);
+    let active = env.enemy_db.get_condition(spec.condition, cfg);
     let val = env.enemy_db.sum(ModType::Base, &[spec.val_stat], cfg);
     let base_key = format!("{}Base", spec.prefix);
     let over_key = format!("{}Override", spec.prefix);
@@ -426,11 +309,7 @@ pub(in crate::calc) fn shock_stack_count(env: &Env, cfg: &EvalConfig) -> f64 {
         _ => env.db.sum(ModType::Base, &["ShockStacksMax"], cfg).max(1.0),
     };
     env.enemy_db
-        .state
-        .multipliers
-        .get("ShockStacks")
-        .copied()
-        .unwrap_or(1.0)
+        .get_multiplier("ShockStacks", cfg)
         .min(max_stacks)
 }
 

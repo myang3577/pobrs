@@ -5,6 +5,7 @@
 
 mod affixes;
 mod cluster_jewels;
+mod config_options;
 mod items;
 mod minions;
 mod runes;
@@ -24,6 +25,11 @@ use serde::{Deserialize, Serialize};
 
 pub use affixes::{AffixSource, AffixType, ItemAffixDef};
 pub use cluster_jewels::{ClusterJewelDef, ClusterJewelSkillDef};
+pub use config_options::{
+    ConfigAmount, ConfigChoice, ConfigEffect, ConfigMods, ConfigOption, ConfigOptionKind,
+    ConfigOptionValue, ConfigSection, ConfigVisibility, ConfigVisibilityRule, RequiredChoice,
+    config_mods, config_with_defaults,
+};
 pub use items::{ArmourStats, BaseItemDef, FlaskStats, TinctureStats, WeaponStats};
 pub use minions::MinionDef;
 pub use runes::{RuneDef, RuneSlotMods, parse_mod_runes};
@@ -52,6 +58,7 @@ struct RawGameDataBundle {
     runes: Vec<RuneDef>,
     uniques: Vec<UniqueItemDef>,
     item_affixes: Vec<ItemAffixDef>,
+    config_options: Vec<ConfigSection>,
     /// Only `PoE` 1 has cluster jewels.
     #[serde(default)]
     cluster_jewels: Vec<ClusterJewelDef>,
@@ -84,6 +91,8 @@ pub struct GameDataBundle {
     pub uniques: Vec<UniqueItemDef>,
     /// Rollable and craftable item affixes.
     pub item_affixes: Vec<ItemAffixDef>,
+    /// Configuration sections and controls, in upstream order.
+    pub config_options: Vec<ConfigSection>,
     /// Cluster jewel definitions. Only `PoE` 1 has them.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub cluster_jewels: Vec<ClusterJewelDef>,
@@ -201,6 +210,7 @@ impl TryFrom<RawGameDataBundle> for GameDataBundle {
             runes: raw.runes,
             uniques: raw.uniques,
             item_affixes: raw.item_affixes,
+            config_options: raw.config_options,
             cluster_jewels: raw.cluster_jewels,
             legion: raw.legion.with_abyss_notable_names(),
             timeless_index: raw.timeless_index,

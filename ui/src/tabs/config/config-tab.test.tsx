@@ -10,13 +10,13 @@ import {
   currentBuild,
   importBuild,
   loadData,
-  openTab,
+  openConfigTab,
   renderApp,
-} from "./test-support";
+} from "../../testing/test-support";
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, within } from "@testing-library/react";
-import { CustomModifiers } from "../tabs/config/CustomModifiers";
-import type { IpcClient } from "../backend/types";
+import { CustomModifiers } from "./CustomModifiers";
+import type { IpcClient } from "../../backend/types";
 import { createElement } from "react";
 
 const CUSTOM_MODS = "+100 to maximum Life\n50% increased Fire Damage";
@@ -25,7 +25,7 @@ async function openConfig(): Promise<IpcClient> {
   const client = await renderApp();
   await loadData("PoE 1");
   await importBuild(POE1_XML);
-  openTab("Config");
+  await openConfigTab();
   return client;
 }
 
@@ -50,7 +50,7 @@ async function lifeOf(client: IpcClient): Promise<number | null | undefined> {
 }
 
 function bossTier(): HTMLSelectElement {
-  return screen.getByLabelText<HTMLSelectElement>("Enemy boss tier");
+  return screen.getByLabelText<HTMLSelectElement>("Is the enemy a Boss?");
 }
 
 describe("config tab", () => {
@@ -70,36 +70,17 @@ describe("config tab", () => {
     });
   });
 
-  it.each([
-    ["250", "100"],
-    ["-4", "1"],
-    ["12.6", "13"],
-  ])("clamps enemy level %s to %s", async (typed, saved) => {
+  it("shows the sections of upstream and saves a checkbox", async () => {
     const client = await openConfig();
-    const level = screen.getByLabelText("Enemy level");
-
-    fireEvent.change(level, { target: { value: typed } });
-    fireEvent.blur(level);
-    await vi.waitFor(async () => {
-      await expect(configValue(client, "enemyLevel")).resolves.toBe(saved);
-    });
-  });
-
-  it("toggles the common combat conditions in groups", async () => {
-    const client = await openConfig();
-    const legends = screen
-      .getAllByRole("group")
-      .map((group) => group.querySelector("legend")?.textContent);
-
-    expect(legends).toStrictEqual(
-      expect.arrayContaining(["Enemy preset", "Charges", "Buffs", "Enemy", "Player"]),
+    const headings = [...document.querySelectorAll(".config-section summary")].map(
+      (heading) => heading.textContent,
     );
-    fireEvent.click(screen.getByLabelText("Onslaught"));
-    fireEvent.click(screen.getByLabelText("Enemy is Shocked"));
+
+    expect(headings).toStrictEqual(["General", "When In Combat", "Enemy Stats"]);
+    fireEvent.click(screen.getByLabelText("Do you have Onslaught?"));
     await expectConfig(client, "buffOnslaught", "true");
-    await expectConfig(client, "conditionEnemyShocked", "true");
     await vi.waitFor(() => {
-      expect(screen.getByLabelText<HTMLInputElement>("Onslaught").checked).toBe(true);
+      expect(screen.getByLabelText<HTMLInputElement>("Do you have Onslaught?").checked).toBe(true);
     });
   });
 
@@ -125,21 +106,12 @@ describe("config tab", () => {
     });
   });
 
-  it("keeps other config inputs in the general list", async () => {
-    await openConfig();
-    const table = within(screen.getByRole("table"));
-
-    expect(table.queryByText("enemyIsBoss")).toBeNull();
-    expect(table.queryByText("usePowerCharges")).toBeNull();
-    expect(screen.getByText("No other config options set.")).toBeInstanceOf(HTMLElement);
-  });
-
   it("recalculates stats when the bandit changes", async () => {
     const client = await openConfig();
     const base = await lifeOf(client);
 
-    expect(choice("Bandit quest").value).toBe("None");
-    fireEvent.change(choice("Bandit quest"), { target: { value: "Oak" } });
+    expect(choice("Bandit quest:").value).toBe("None");
+    fireEvent.change(choice("Bandit quest:"), { target: { value: "Oak" } });
     await vi.waitFor(async () => {
       expect(Number(await lifeOf(client)) - Number(base)).toBe(40);
     });
@@ -148,22 +120,22 @@ describe("config tab", () => {
   it("sets pantheon gods and undoes them", async () => {
     const client = await openConfig();
 
-    expect([...choice("Major God").options].map((option) => option.value)).toStrictEqual([
+    expect([...choice("Major God:").options].map((option) => option.value)).toStrictEqual([
       "None",
       "TheBrineKing",
       "Lunaris",
       "Solaris",
       "Arakaali",
     ]);
-    fireEvent.change(choice("Major God"), { target: { value: "Lunaris" } });
+    fireEvent.change(choice("Major God:"), { target: { value: "Lunaris" } });
     await vi.waitFor(() => {
-      expect(choice("Major God").value).toBe("Lunaris");
+      expect(choice("Major God:").value).toBe("Lunaris");
     });
-    fireEvent.change(choice("Minor God"), { target: { value: "Gruthkul" } });
+    fireEvent.change(choice("Minor God:"), { target: { value: "Gruthkul" } });
     await vi.waitFor(async () => {
       const build = await currentBuild(client);
       expect(build).toMatchObject({ pantheon_major: "Lunaris", pantheon_minor: "Gruthkul" });
-      expect(choice("Minor God").value).toBe("Gruthkul");
+      expect(choice("Minor God:").value).toBe("Gruthkul");
     });
 
     fireEvent.click(screen.getByRole("button", { name: /undo/iu }));
@@ -177,8 +149,8 @@ describe("config tab", () => {
     const client = await openConfig();
     const choicesSpy = vi.spyOn(client, "setCharacterChoices");
 
-    fireEvent.change(choice("Bandit quest"), { target: { value: "Oak" } });
-    fireEvent.change(choice("Major God"), { target: { value: "Lunaris" } });
+    fireEvent.change(choice("Bandit quest:"), { target: { value: "Oak" } });
+    fireEvent.change(choice("Major God:"), { target: { value: "Lunaris" } });
 
     await vi.waitFor(async () => {
       const build = await currentBuild(client);
@@ -209,10 +181,10 @@ describe("config tab", () => {
     await renderApp();
     await loadData("PoE 2");
     await importBuild(POE2_XML);
-    openTab("Config");
+    await openConfigTab();
 
-    expect(screen.queryByLabelText("Bandit quest")).toBeNull();
-    expect(screen.queryByLabelText("Major God")).toBeNull();
+    expect(screen.queryByLabelText("Bandit quest:")).toBeNull();
+    expect(screen.queryByLabelText("Major God:")).toBeNull();
   });
 });
 

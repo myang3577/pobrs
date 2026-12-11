@@ -1,9 +1,13 @@
 //! Config inputs and custom modifier blocks for the desktop build view.
 
+use pob_app::ConfigSectionView;
+use pob_core::Game;
 use pob_core::build_xml::{BuildDocument, ConfigInput};
 use serde::Serialize;
+use tauri::State;
 
 use super::active_by_id;
+use crate::{DesktopState, run_blocking};
 
 /// The legacy config input that holds custom modifier lines.
 const CUSTOM_MODS: &str = "customMods";
@@ -63,13 +67,24 @@ pub(super) fn config_view(doc: &BuildDocument) -> Vec<ConfigView> {
         set.inputs
             .iter()
             .filter(|input| input.name() != CUSTOM_MODS)
-            .map(|input| ConfigView {
-                name: input.name().to_owned(),
-                kind: config_kind(input),
-                value: config_value(input),
-            })
+            .map(input_view)
             .collect()
     })
+}
+
+pub(super) fn config_placeholders_view(doc: &BuildDocument) -> Vec<ConfigView> {
+    active_by_id(&doc.config_sets, doc.active_config_set, |set| set.id)
+        .map_or_else(Vec::new, |set| {
+            set.placeholders.iter().map(input_view).collect()
+        })
+}
+
+fn input_view(input: &ConfigInput) -> ConfigView {
+    ConfigView {
+        name: input.name().to_owned(),
+        kind: config_kind(input),
+        value: config_value(input),
+    }
 }
 
 pub(super) fn custom_mod_blocks_view(doc: &BuildDocument) -> Vec<CustomModBlockView> {
@@ -114,4 +129,15 @@ pub(super) fn active_config_text(doc: &BuildDocument, input_name: &str) -> Optio
             _ => None,
         })
     })
+}
+
+#[tauri::command]
+pub(crate) async fn list_config_options(
+    game: Game,
+    state: State<'_, DesktopState>,
+) -> Result<Vec<ConfigSectionView>, String> {
+    run_blocking(state, move |desktop| {
+        Ok(desktop.lock()?.list_config_options(game))
+    })
+    .await
 }

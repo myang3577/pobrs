@@ -67,7 +67,7 @@ test("round-trips edited build state through share code export and re-import", a
   await level.fill("96");
   await level.press("Enter");
   await openTab(page, "Config");
-  await page.getByLabel("Bandit quest").selectOption("Oak");
+  await page.getByLabel("Bandit quest:").selectOption("Oak");
 
   await openTab(page, "Items");
   await equipCustomItem(
@@ -94,7 +94,7 @@ test("round-trips edited build state through share code export and re-import", a
   await expectSidebarStat(page, "Life", "4,372");
 
   await openTab(page, "Config");
-  await expect(page.getByLabel("Bandit quest")).toHaveValue("Oak");
+  await expect(page.getByLabel("Bandit quest:")).toHaveValue("Oak");
 
   await openTab(page, "Skills");
   await expect(page.getByLabel("Enable skill group Roundtrip Aura")).toBeVisible();

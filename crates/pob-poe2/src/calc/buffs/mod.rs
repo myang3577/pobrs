@@ -381,9 +381,7 @@ fn apply_global_mod(
     collector: &mut BuffCollector,
 ) {
     let cond_ok = gm.effect_cond.as_deref().is_none_or(|cond| {
-        config::has_condition(env, cond, cfg)
-            || env.enemy_db.state.conditions.get(cond) == Some(&true)
-            || env.enemy_db.flag(&[&format!("Condition:{cond}")], cfg)
+        config::has_condition(env, cond, cfg) || env.enemy_db.get_condition(cond, cfg)
     });
     if !cond_ok {
         return;

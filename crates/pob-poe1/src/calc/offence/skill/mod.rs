@@ -248,7 +248,7 @@ impl<'a> MainSkill<'a> {
 
     /// Modifier store of the skill: the player modifiers and the stats of the active gem and the
     /// linked supports (`skillModList`).
-    pub(super) fn mod_db<'e>(&self, env: &'e Env<'_>) -> ModDB<'e> {
+    pub(in crate::calc) fn mod_db<'e>(&self, env: &'e Env<'_>) -> ModDB<'e> {
         self.mod_db_with_parent(env, &env.db)
     }
 
@@ -447,7 +447,7 @@ impl<'a> MainSkill<'a> {
     }
 
     /// Query context for the skill (`skillCfg`).
-    pub(in super::super) fn config(&self) -> EvalConfig {
+    pub(in crate::calc) fn config(&self) -> EvalConfig {
         let (flags, keywords) = self.base_flags_and_keywords();
         let mut conditions = std::collections::HashMap::new();
         if self.is_attack() {

@@ -73,9 +73,12 @@ const PANELS: Readonly<Record<Tab, (props: WorkspaceProps) => JSX.Element>> = {
     <ConfigTab
       key={workbench.buildGeneration}
       build={build}
+      game={workbench.status?.active_game ?? "poe1"}
+      loaded={isGameLoaded(workbench)}
       edits={workbench.edits}
       buildGeneration={workbench.buildGeneration}
       drafts={workbench.drafts}
+      listConfigOptions={workbench.listConfigOptions}
     />
   ),
   Import: ({ build, workbench, onImport, onImportFile }) => (

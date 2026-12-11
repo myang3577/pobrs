@@ -1,11 +1,51 @@
 //! Config inputs and wordings that name random elements, banners, and quests.
 
 use crate::common::builders::num;
-use crate::common::{eval_build, fire_spell, gem_slot};
+use crate::common::{eval_build, fire_spell, gem_slot, skill_def};
 use crate::skills::skill_base_mods::base_mod;
 use pob_core::mod_db::{ModTag, ModType};
 use pob_poe2::mod_parser::parse_mod;
 use serde_json::json;
+
+#[test]
+fn adrenaline_config_grants_damage_speed_and_physical_damage_reduction() -> Result<(), String> {
+    let skills = json!([fire_spell("TestSpell", 100.0, 100.0)]);
+    let group = gem_slot("TestSpell", false);
+    let base = eval_build(&skills, &json!([]), "", &group, "")?;
+    let out = eval_build(
+        &skills,
+        &json!([]),
+        "",
+        &group,
+        r#"<Input name="buffAdrenaline" boolean="true"/>"#,
+    )?;
+    assert_eq!(num(&out, "AverageHit")?, 2.0 * num(&base, "AverageHit")?);
+    assert_eq!(num(&out, "Speed")?, 1.25);
+    assert_eq!(num(&out, "MovementSpeedMod")?, 1.25);
+    assert_eq!(num(&out, "BasePhysicalDamageReduction")?, 10.0);
+    Ok(())
+}
+
+#[test]
+fn chaotic_might_config_gains_extra_chaos_from_physical_damage() -> Result<(), String> {
+    let skills = json!([skill_def(
+        "TestSpell",
+        Some(1.0),
+        &["Spell", "Damage"],
+        &["spell", "hit"],
+        &json!([{ "key": "min_phys", "value": 100.0 }, { "key": "max_phys", "value": 100.0 }]),
+    )]);
+    let group = gem_slot("TestSpell", false);
+    let out = eval_build(
+        &skills,
+        &json!([]),
+        "",
+        &group,
+        r#"<Input name="buffChaoticMight" boolean="true"/><Input name="enemyIsBoss" string="None"/>"#,
+    )?;
+    assert_eq!(num(&out, "ChaosHitAverage")?, 30.0);
+    Ok(())
+}
 
 fn has_close_range(tags: &[ModTag]) -> bool {
     tags.iter()

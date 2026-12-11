@@ -2,7 +2,6 @@
 
 use pob_core::mod_db::{EvalConfig, ModStore, ModType, ModValue};
 
-use super::super::config::DEFAULT_ENEMY_DISTANCE;
 use super::super::setup::Env;
 use super::skill_cfg::is_fake_hit;
 
@@ -69,11 +68,7 @@ pub(super) fn attack_hit_chance(env: &Env, db: &dyn ModStore, cfg: &EvalConfig) 
     } else {
         let dist = env
             .db
-            .state
-            .multipliers
-            .get("enemyDistance")
-            .copied()
-            .unwrap_or(DEFAULT_ENEMY_DISTANCE);
+            .get_multiplier("enemyDistance", &EvalConfig::default());
         let start = env.misc.accuracy_falloff_start;
         let end = env.misc.accuracy_falloff_end;
         let dist_clamped = dist.clamp(start, end);

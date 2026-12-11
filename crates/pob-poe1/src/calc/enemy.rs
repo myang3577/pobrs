@@ -192,7 +192,7 @@ impl Enemy {
             skill_time_ms: config.input_number("enemySpeed").unwrap_or_else(|| {
                 preset.map_or_else(|| config.number("enemySpeed").unwrap_or(700.0), |p| p.speed)
             }),
-            damage_taken_mult: defaults.damage_taken_mult * config.delirious().0,
+            damage_taken_mult: defaults.damage_taken_mult,
             ..Self::default()
         };
         for (i, kind) in RESIST_TYPES.iter().enumerate() {
@@ -281,7 +281,7 @@ mod tests {
             r#"<PathOfBuilding><Build className="Witch"/><Config>
             <Input name="enemyIsBoss" string="None"/></Config></PathOfBuilding>"#,
         )?;
-        let config = Config::from_document(&doc);
+        let config = Config::new(doc.active_config());
         assert_eq!(level(&config, 100, &constants), 85);
         assert_eq!(level(&config, 60, &constants), 60);
         assert_eq!(level(&Config::default(), 60, &constants), 84);

@@ -14,8 +14,6 @@ struct Ailment {
     name: &'static str,
     /// Enemy condition that enables the debuff.
     condition: &'static str,
-    /// Config input of the effect, such as `conditionShockEffect`.
-    effect_input: &'static str,
     max: f64,
     precision: i32,
 }
@@ -24,35 +22,30 @@ const AILMENTS: [Ailment; 5] = [
     Ailment {
         name: "Chill",
         condition: "Chilled",
-        effect_input: "conditionEnemyChilledEffect",
         max: 30.0,
         precision: 0,
     },
     Ailment {
         name: "Shock",
         condition: "Shocked",
-        effect_input: "conditionShockEffect",
         max: 50.0,
         precision: 0,
     },
     Ailment {
         name: "Scorch",
         condition: "Scorched",
-        effect_input: "conditionScorchedEffect",
         max: 30.0,
         precision: 0,
     },
     Ailment {
         name: "Brittle",
         condition: "Brittle",
-        effect_input: "conditionBrittleEffect",
         max: 6.0,
         precision: 2,
     },
     Ailment {
         name: "Sap",
         condition: "Sapped",
-        effect_input: "conditionSapEffect",
         max: 20.0,
         precision: 0,
     },
@@ -108,26 +101,6 @@ fn maximum(env: &Env<'_>, ailment: &Ailment) -> f64 {
         .map(|sums| base + sums.get(&name).copied().unwrap_or(0.0))
         .reduce(f64::max)
         .unwrap_or(base)
-}
-
-/// Enemy-side config of the ailment (`ConfigOptions.lua`): the `<Condition>Config` condition and
-/// the effect value that applies only while that condition holds.
-fn apply_config(env: &mut Env<'_>, ailment: &Ailment) {
-    let config_condition = format!("{}Config", ailment.condition);
-    if !env
-        .config
-        .flag(&format!("conditionEnemy{}", ailment.condition))
-    {
-        return;
-    }
-    env.enemy_db.state.set_condition(&config_condition, true);
-    if let Some(value) = env.config.number(ailment.effect_input) {
-        env.enemy_db.add_mod(
-            Mod::number(&format!("{}Val", ailment.name), ModType::Base, value)
-                .with_source("Config")
-                .with_tag(ModTag::condition(&config_condition)),
-        );
-    }
 }
 
 /// True when the enemy cannot receive the ailment (`Already<Condition>`, immunity, avoidance).
@@ -326,19 +299,12 @@ fn apply_ailment(env: &mut Env<'_>, ailment: &Ailment, out: &mut Poe1CalcOutput)
 
 /// Calculates the strongest non-damaging ailments and applies them to the enemy.
 pub(in crate::calc) fn apply(env: &mut Env<'_>, out: &mut Poe1CalcOutput) {
-    for (name, stacks_input) in [("Shock", "ShockStacks"), ("Scorch", "ScorchStacks")] {
+    for name in ["Shock", "Scorch"] {
         env.db.add_mod(
             Mod::number(&format!("{name}StacksMax"), ModType::Base, 1.0).with_source("Base"),
         );
-        if let Some(stacks) = env.config.number(stacks_input) {
-            env.enemy_db.add_mod(
-                Mod::number(&format!("Multiplier:{name}Stacks"), ModType::Base, stacks)
-                    .with_source("Config"),
-            );
-        }
     }
     for ailment in &AILMENTS {
-        apply_config(env, ailment);
         apply_ailment(env, ailment, out);
     }
     for (ailment, name) in [("Chill", "ChillEffect"), ("Shock", "ShockEffect")] {

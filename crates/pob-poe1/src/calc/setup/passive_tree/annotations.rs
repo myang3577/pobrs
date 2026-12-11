@@ -36,7 +36,7 @@ pub fn passive_tree_annotations(
         return Ok(PassiveTreeAnnotations::default());
     };
     let options = gear::item_bases(data);
-    let ignore_jewel_limits = Config::from_document(doc).flag("ignoreJewelLimits");
+    let ignore_jewel_limits = Config::new(doc.active_config()).flag("ignoreJewelLimits");
     let items = usable_items(doc, spec, tree, data, &options, ignore_jewel_limits);
     let class = find_class(tree, spec, doc).ok();
     let anointed_nodes = class.map_or_default(|class| {

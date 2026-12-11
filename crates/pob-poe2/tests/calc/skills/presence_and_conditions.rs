@@ -164,9 +164,9 @@ fn config_exposure_hit(chance: bool) -> Result<f64, String> {
 
 #[test]
 fn config_exposure_uses_the_exposure_effect_of_skills_that_can_apply_it() -> Result<(), String> {
-    // The configured 20% exposure is not scaled when no skill can apply fire exposure.
+    // The configured exposure needs a skill that can apply it.
     let plain = config_exposure_hit(false)?;
-    assert!((plain - 70.0).abs() < 1e-6, "{plain}");
+    assert!((plain - 50.0).abs() < 1e-6, "{plain}");
     // 50% increased exposure effect makes the exposure 30%, so 50% resistance becomes 20%.
     let scaled = config_exposure_hit(true)?;
     assert!((scaled - 80.0).abs() < 1e-6, "{scaled}");

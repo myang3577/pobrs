@@ -6,9 +6,21 @@ use serde_json::{Value, json};
 use crate::{Node, Spec, TestResult, build_xml, data, run, tree};
 
 use crate::calc::fixtures::{
-    START_NODE, SkillSpec, add_determination_quality, add_skill, eval_bundle, eval_groups,
-    mapping_entry,
+    START_NODE, SkillSpec, add_determination_quality, add_skill, assert_close, eval_bundle,
+    eval_groups, mapping_entry,
 };
+
+#[test]
+fn adrenaline_config_grants_movement_speed_and_physical_damage_reduction() -> TestResult {
+    let spec = Spec {
+        config: &[r#"<Input name="buffAdrenaline" boolean="true"/>"#],
+        ..Spec::default()
+    };
+    let out = run(&spec, &[START_NODE])?;
+    assert_close(out.stat("MovementSpeedMod"), 1.25);
+    assert_close(out.stat("BasePhysicalDamageReduction"), 10.0);
+    Ok(())
+}
 
 #[test]
 fn reservation_efficiency_of_zero_or_negative_100_does_not_divide_by_zero() -> TestResult {

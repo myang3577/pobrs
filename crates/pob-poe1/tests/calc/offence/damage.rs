@@ -294,26 +294,32 @@ fn leech_rate_keeps_caller_critical_strike_condition() -> TestResult {
     );
 
     let nodes = [START_NODE];
-    let eval_with_crit = |crit: bool| {
-        let mut cfg = Vec::new();
-        if crit {
-            cfg.push(r#"<Input name="conditionCriticalStrike" boolean="true"/>"#);
-        }
+    let mut crit_consts = consts.clone();
+    if let Some(mapping) = crit_consts.skill_stat_map.get_mut("crit_rate_stat") {
+        let flag = mapping_entry(
+            "Condition:CriticalStrike",
+            "FLAG",
+            &json!(true),
+            0,
+            &json!([]),
+        )?;
+        mapping.mods.extend(flag.mods);
+    }
+    let eval_with = |consts: &pob_data_gen::constants::Poe1Constants| {
         eval_main(
             &bundle,
-            &consts,
+            consts,
             &Spec {
                 gear: &gear,
                 groups: "<Skill enabled=\"true\" mainActiveSkill=\"1\" slot=\"\">\
                          <Gem nameSpec=\"CritStrikeAtk\" level=\"1\" quality=\"0\" enabled=\"true\" count=\"1\"/></Skill>",
-                config: &cfg,
                 ..Spec::default()
             },
             &nodes,
         )
     };
-    let no_crit = eval_with_crit(false)?;
-    let with_crit = eval_with_crit(true)?;
+    let no_crit = eval_with(&consts)?;
+    let with_crit = eval_with(&crit_consts)?;
     assert_close(
         with_crit.stat("LifeLeechInstanceRate") / no_crit.stat("LifeLeechInstanceRate"),
         2.0,

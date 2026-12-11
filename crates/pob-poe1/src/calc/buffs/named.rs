@@ -132,9 +132,35 @@ fn leeching_at_full_pool(env: &mut Env<'_>, cfg: &EvalConfig) {
     }
 }
 
+fn adrenaline(env: &mut Env<'_>, cfg: &EvalConfig) {
+    if !env.db.flag(&["Adrenaline"], cfg) && !has_condition(env, "Adrenaline") {
+        return;
+    }
+    let effect = 1.0 + env.db.sum(ModType::Inc, &["BuffEffectOnSelf"], cfg) / 100.0;
+    for (name, kind, amount, flags) in [
+        ("Damage", ModType::Inc, 100.0, ModFlags::NONE),
+        ("Speed", ModType::Inc, 25.0, ModFlags::ATTACK),
+        ("Speed", ModType::Inc, 25.0, ModFlags::CAST),
+        ("MovementSpeed", ModType::Inc, 25.0, ModFlags::NONE),
+        (
+            "PhysicalDamageReduction",
+            ModType::Base,
+            10.0,
+            ModFlags::NONE,
+        ),
+    ] {
+        env.db.add_mod(
+            Mod::number(name, kind, (amount * effect).floor())
+                .with_flags(flags)
+                .with_source("Adrenaline"),
+        );
+    }
+}
+
 pub(super) fn apply_named_buffs(env: &mut Env<'_>, out: &mut Poe1CalcOutput) {
     let cfg = EvalConfig::default();
     elusive(env, &cfg, out);
+    adrenaline(env, &cfg);
     leeching_at_full_pool(env, &cfg);
     // `DisableWeapons` (Manifested Dancing Dervishes) leaves the player unarmed
     // (`CalcPerform.lua:3585-3591`).

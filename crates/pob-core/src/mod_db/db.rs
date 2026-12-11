@@ -41,6 +41,11 @@ impl<'a> ModDB<'a> {
                 .extend(mods.iter().cloned());
         }
     }
+
+    /// Iterates the modifiers stored in this database.
+    pub fn mods(&self) -> impl Iterator<Item = &Mod> {
+        self.mods.values().flatten()
+    }
 }
 
 impl ModStore for ModDB<'_> {

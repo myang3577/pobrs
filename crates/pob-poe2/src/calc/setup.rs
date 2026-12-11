@@ -2,7 +2,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use pob_core::build_xml::{BuildDocument, ConfigSet, ItemSet};
+use pob_core::build_xml::{BuildDocument, ItemSet};
 use pob_core::mod_db::{
     EvalConfig, Mod, ModDB, ModFlags, ModStore, ModTag, ModType, MultiplierTag, PercentStatTag,
 };
@@ -66,6 +66,8 @@ pub(super) struct Env<'a> {
     pub enemy_level: u32,
     /// Config inputs of the active config set.
     pub config: ConfigView,
+    /// Enemy modifiers of config options that depend on the conditions of the player after buffs.
+    pub deferred_enemy_mods: Vec<Mod>,
     /// Defences and weapon data of the equipped items.
     pub gear: Gear,
     /// Names of notables or keystones that items allocate (`Allocates <name>`).
@@ -107,6 +109,7 @@ impl Env<'_> {
             level: 0,
             enemy_level: 0,
             config: ConfigView::default(),
+            deferred_enemy_mods: Vec::new(),
             gear: Gear::default(),
             allocates: Vec::new(),
             allocated_nodes: BTreeSet::new(),
@@ -168,8 +171,9 @@ pub(super) fn build_env(
     constants: &Poe2Constants,
 ) -> Env<'static> {
     let level = doc.meta.level.clamp(1, MAX_LEVEL);
-    let config_set = active_config(doc);
-    let view = ConfigView::new(config_set);
+    let config_set =
+        pob_data_gen::game_data::config_with_defaults(doc.active_config(), &data.config_options);
+    let view = ConfigView::new(config_set.as_deref());
     let mut env = Env {
         level,
         enemy_level: level.min(85),
@@ -188,7 +192,9 @@ pub(super) fn build_env(
     let deferred_bonded = items::apply_items(&mut env, doc, data);
     tree::apply_allocates(&mut env, tree_data);
     items::finalize_bonded_items(&mut env, deferred_bonded, data);
-    config::apply_config(&mut env, constants);
+    let config_mods = config::effects::mods(config_set.as_deref(), &data.config_options);
+    config::apply_config(&mut env, &config_mods, constants);
+    config::effects::apply_old_quest_rewards(&mut env, config_set.as_deref(), &data.config_options);
     tree::apply_pending_keystones(&mut env, tree_data);
     let hands_empty = active_item_set(doc).is_none_or(|set| {
         !set.slots.iter().any(|slot| {
@@ -374,13 +380,6 @@ pub(super) fn active_item_set(doc: &BuildDocument) -> Option<&ItemSet> {
         .or_else(|| doc.item_sets.first())
 }
 
-pub(super) fn active_config(doc: &BuildDocument) -> Option<&ConfigSet> {
-    doc.config_sets
-        .iter()
-        .find(|set| set.id == doc.active_config_set)
-        .or_else(|| doc.config_sets.first())
-}
-
 /// Finds the class by name, then by class ID.
 pub(super) fn resolve_class<'a>(
     doc: &BuildDocument,
@@ -540,6 +539,9 @@ fn seed_base(env: &mut Env, class: Option<&TreeClass>, constants: &Poe2Constants
             env.game_constants.base_ward_regeneration_percent_per_minute / 60.0,
         ),
         Mod::flag("ColdCannotHeavyStun").with_source("Base"),
+        Mod::flag("Condition:CanSprint")
+            .with_source("Base")
+            .with_tag(ModTag::not_condition("CannotSprint")),
         Mod::flag("Onslaught")
             .with_source("Base")
             .with_tag(ModTag::condition("Onslaught")),

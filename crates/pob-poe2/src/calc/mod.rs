@@ -24,7 +24,7 @@ use pob_core::breakdown::StatBreakdown;
 use pob_core::build_xml::BuildDocument;
 use pob_core::mod_db::{EvalConfig, ModStore, ModType};
 use pob_data_gen::constants::Poe2Constants;
-use pob_data_gen::game_data::GameDataBundle;
+use pob_data_gen::game_data::{ConfigVisibility, GameDataBundle};
 use pob_data_gen::tree::PassiveTreeData;
 
 pub use breakdown::{CalcError, SUPPORTED_BREAKDOWN_STATS, stat_breakdown};
@@ -136,9 +136,20 @@ fn calculate_with(
     if let Some(adopted) = &adopted {
         adopted.align_full_dps_rows(&mut out.full_dps_skills);
     }
+    let visible_config_options = if data.config_options.is_empty() {
+        Vec::new()
+    } else {
+        let mut visibility = ConfigVisibility::new(&env.db, &env.enemy_db, &skill_cfg);
+        visibility.record_skill_mods(&skill_mods);
+        for group in skill::active_groups(doc) {
+            visibility.record_group(data, group);
+        }
+        visibility.visible_options(doc, &data.config_options)
+    };
     CalcResult {
         output: out,
         warnings: env.warnings,
+        visible_config_options,
     }
 }
 
@@ -222,9 +233,10 @@ mod tests {
                 .sum(ModType::Base, &["Multiplier:GrandSpectrum"], &cfg),
             1.0
         );
-        let minion_mods = env
+        let mut minion_mods = env
             .db
             .tabulate(Some(ModType::List), &["MinionModifier"], &cfg);
+        minion_mods.retain(|entry| entry.source_mod.source.as_deref() != Some("Config"));
         assert_eq!(minion_mods.len(), 1);
         let ModValue::ListEntry(outer) = &minion_mods[0].value else {
             return Err("expected ListEntry".to_owned());

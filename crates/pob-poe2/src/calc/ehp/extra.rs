@@ -158,13 +158,7 @@ fn chill_stacks(env: &Env, cfg: &EvalConfig) -> f64 {
         Some(ModValue::Number(n)) => n,
         _ => sum(env, "ChillStacksMax"),
     };
-    let stacks = env
-        .enemy_db
-        .state
-        .multipliers
-        .get("ChillStacks")
-        .copied()
-        .unwrap_or(0.0);
+    let stacks = env.enemy_db.get_multiplier("ChillStacks", cfg);
     stacks.min(max_stacks)
 }
 
@@ -175,7 +169,7 @@ fn current_chill(env: &Env, max_chill: f64) -> f64 {
     let chill_effect = env
         .enemy_db
         .sum(ModType::Base, &["Multiplier:ChillEffect"], &c);
-    let chilled = env.enemy_db.state.conditions.get("Chilled") == Some(&true);
+    let chilled = env.enemy_db.get_condition("Chilled", &c);
     if !(chilled || chill_val > 0.0 || chill_effect > 0.0) {
         return 0.0;
     }
@@ -203,12 +197,14 @@ fn reqs_warcry_and_ailment_state(env: &Env, out: &mut CalcOutput) {
     out.set("MaximumShock", max_shock);
     out.set("CurrentChill", current_chill(env, max_chill));
     let shock_val = env.enemy_db.sum(ModType::Base, &["ShockVal"], &c);
-    let shock_cfg = EvalConfig {
-        source: Some("Shock".to_owned()),
-        ..EvalConfig::default()
-    };
-    let shock_taken = env.enemy_db.sum(ModType::Inc, &["DamageTaken"], &shock_cfg);
-    let shocked = env.enemy_db.state.conditions.get("Shocked") == Some(&true);
+    let shock_taken: f64 = env
+        .enemy_db
+        .tabulate(Some(ModType::Inc), &["DamageTaken"], &c)
+        .iter()
+        .filter(|entry| entry.source_mod.source.as_deref() == Some("Shock"))
+        .filter_map(|entry| entry.value.as_number())
+        .sum();
+    let shocked = env.enemy_db.get_condition("Shocked", &c);
     let cur_shock = if shocked || shock_val > 0.0 {
         let raw = if flag(env, "ShockCanStack") && shocked {
             shock_taken

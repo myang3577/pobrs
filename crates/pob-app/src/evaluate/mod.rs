@@ -43,6 +43,9 @@ pub struct UnifiedCalcOutput {
     /// Contributions of the skills included in Full DPS, with finite values only.
     #[serde(default)]
     pub full_dps_skills: Vec<FullDpsSkillRow>,
+    /// Config options whose visibility predicates match the build.
+    #[serde(default)]
+    pub visible_config_options: Vec<String>,
 }
 
 impl UnifiedCalcOutput {
@@ -82,6 +85,7 @@ impl UnifiedCalcOutput {
             warnings: Vec::new(),
             group_spirit_reservations: None,
             full_dps_skills: Vec::new(),
+            visible_config_options: Vec::new(),
         }
     }
 }
@@ -260,6 +264,7 @@ pub fn evaluate_build(
                 warnings: Vec::new(),
                 group_spirit_reservations: None,
                 full_dps_skills: finite_full_dps_rows(out.full_dps_skills),
+                visible_config_options: out.visible_config_options,
             })
         }
         GameConstants::Poe2(constants) => {
@@ -272,6 +277,7 @@ pub fn evaluate_build(
                 warnings: result.warnings,
                 group_spirit_reservations: Some(result.output.group_spirit_reservations),
                 full_dps_skills: finite_full_dps_rows(result.output.full_dps_skills),
+                visible_config_options: result.visible_config_options,
             })
         }
     }

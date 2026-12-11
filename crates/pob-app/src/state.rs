@@ -27,7 +27,7 @@ mod passive;
 mod sets;
 
 pub use base_items::{BaseItemOption, RuneOption, RuneSlotOption, UniqueItemOption};
-pub use config::CustomModifierInput;
+pub use config::{ConfigChoiceView, ConfigOptionView, ConfigSectionView, CustomModifierInput};
 use gems::SupportRankingCache;
 pub use gems::{
     ActiveSkillOption, GemCost, GemEffectTooltip, GemOption, GemPaste, GemPick, GemRequirements,

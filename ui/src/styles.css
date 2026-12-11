@@ -105,16 +105,26 @@ label.check {
   color: var(--accent);
 }
 
-.combat-toggles {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
-  gap: 0 0.75rem;
+.config-sections {
+  columns: 20rem;
+  column-gap: 0.75rem;
 }
 
-.combat-toggles .config-group {
-  flex-direction: column;
-  flex-wrap: nowrap;
-  gap: 0.35rem;
+.config-section {
+  display: block;
+}
+
+.config-section summary {
+  color: var(--accent);
+  cursor: pointer;
+}
+
+.config-option {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.2rem 0;
+  break-inside: avoid;
 }
 
 .custom-mods {

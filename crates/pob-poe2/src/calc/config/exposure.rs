@@ -54,6 +54,24 @@ pub(super) fn apply_exposure_debuffs(env: &mut Env, cfg: &EvalConfig) {
     }
 }
 
+/// Sets the conditions for the exposure of the config options: the player or a skill can apply it
+/// (`CalcPerform.lua:540-552`).
+pub(super) fn add_exposure_conditions(env: &mut Env) {
+    let cfg = EvalConfig::default();
+    for element in ["Fire", "Cold", "Lightning"] {
+        let stat = format!("{element}Exposure");
+        let chance = format!("{stat}Chance");
+        let skill = ("Config".to_owned(), stat.clone());
+        if env.db.sum(ModType::Base, &[&chance], &cfg) > 0.0
+            || env.db.has_mod(ModType::Flag, &["InflictExposure"], &cfg)
+            || env.skill_exposure_effect.contains_key(&skill)
+        {
+            env.db
+                .add_mod(Mod::flag(&format!("Condition:CanApply{stat}")).with_source("Exposure"));
+        }
+    }
+}
+
 /// Sums the increased `<stat>Effect` modifiers of a skill's own modifiers.
 fn exposure_effect_inc(skill_mods: &[Mod], stat: &str) -> f64 {
     let effect_name = format!("{stat}Effect");

@@ -7,8 +7,8 @@ import type {
   GemStatSet,
   GemStatValue,
   GemTooltip,
-} from "../types/gems";
-import type { SupportRankEntry, SupportRankStat, SupportRankingResult } from "../types";
+} from "../../types/gems";
+import type { SupportRankEntry, SupportRankStat, SupportRankingResult } from "../../types";
 import {
   expectArray,
   expectBoolean,
@@ -21,8 +21,8 @@ import {
   invalidResponse,
   parseGemColor,
   parseStringArray,
-} from "./primitives";
-import type { JsonObject } from "./primitives";
+} from "../primitives";
+import type { JsonObject } from "../primitives";
 
 const RANK_STATS: ReadonlySet<string> = new Set<SupportRankStat>([
   "combined_dps",

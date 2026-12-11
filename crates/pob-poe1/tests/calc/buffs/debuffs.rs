@@ -189,13 +189,21 @@ fn debuff_tag(extra: &Value) -> Value {
 }
 
 fn stack_count_mod() -> Value {
-    json!([base_mod(
-        "SkillData",
-        "LIST",
-        &json!({"key": "stackCount", "value": 1}),
-        &json!([{"type": "Multiplier", "var": "SpiderWebApplyStack",
+    json!([
+        base_mod(
+            "SkillData",
+            "LIST",
+            &json!({"key": "stackCount", "value": 1}),
+            &json!([{"type": "Multiplier", "var": "SpiderWebApplyStack",
             "limitVar": "SpiderWebApplyStackMax"}]),
-    )])
+        ),
+        base_mod(
+            "Multiplier:SpiderWebApplyStackMax",
+            "BASE",
+            &json!(5),
+            &json!([])
+        )
+    ])
 }
 
 /// `Aspect of the Spider`: the skill name makes the `aspectOfTheSpiderWebStacks` input apply.
@@ -209,13 +217,12 @@ fn spider_spec() -> SkillSpec<'static> {
 /// Debuff ratio with `stacks` web stacks configured and a maximum of 5.
 fn spider_ratio(stacks: u32) -> Result<f64, Box<dyn std::error::Error>> {
     let web = format!(r#"<Input name="aspectOfTheSpiderWebStacks" number="{stacks}"/>"#);
-    let max = r#"<Input name="multiplierSpiderWebApplyStackMax" number="5"/>"#;
     debuff_ratio(
         &mut data()?,
         &spider_spec(),
         Some(stack_count_mod()),
         &[START_NODE],
-        &[web.as_str(), max],
+        &[web.as_str()],
     )
 }
 

@@ -239,7 +239,7 @@ mod tests {
             <Placeholder name="enemyLightningDamage" number="5000"/>
             </ConfigSet></Config></PathOfBuilding>"#,
         )?;
-        let config = Config::from_document(&doc);
+        let config = Config::new(doc.active_config());
         let skill = BossSkill::from_config(&config).ok_or("missing preset")?;
         // The default 70% roll gives 2920.
         let [_, lightning, ..] = skill.damage(&config, 100.0);

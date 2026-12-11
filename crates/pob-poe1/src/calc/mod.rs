@@ -96,5 +96,32 @@ pub fn calculate_build(
     let mut out = Poe1CalcOutput::default();
     defence::calculate(&mut env, &mut out);
     offence::calculate(&env, &mut out);
+    if !data.config_options.is_empty() {
+        out.visible_config_options = visible_config_options(&env);
+    }
     Ok(out)
+}
+
+fn visible_config_options(env: &setup::Env<'_>) -> Vec<String> {
+    use buffs::gems::{active_skill_set, slot_in_active_set, use_second_weapon_set};
+    use pob_data_gen::game_data::ConfigVisibility;
+
+    let main = offence::skill::MainSkill::resolve(env);
+    let cfg = main
+        .as_ref()
+        .map_or_else(Default::default, offence::skill::MainSkill::config);
+    let mut visibility = ConfigVisibility::new(&env.db, &env.enemy_db, &cfg);
+    let second = use_second_weapon_set(env.doc);
+    for group in active_skill_set(env.doc)
+        .into_iter()
+        .flat_map(|set| &set.groups)
+    {
+        if group.enabled && slot_in_active_set(group.slot.as_deref(), second) {
+            visibility.record_group(env.data, group);
+        }
+    }
+    if let Some(main) = main {
+        visibility.record_skill_mods(main.mod_db(env).mods());
+    }
+    visibility.visible_options(env.doc, &env.data.config_options)
 }
