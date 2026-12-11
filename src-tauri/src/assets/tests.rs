@@ -330,7 +330,7 @@ fn bundled_startup_restore_also_tracks_asset_data_dir() -> TestResult {
     )?;
 
     let state = temp.state();
-    state.restore_data_dirs(&bundled);
+    state.restore_data_dirs(&Ok(bundled));
 
     let resp = handle_asset_request(&state, "pobrs-asset://localhost/poe2/ui/spirit.png");
     assert_eq!(resp.status, 200);

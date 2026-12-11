@@ -31,7 +31,7 @@ const VALID_STATUS = {
   loaded_games: [],
   poe1: { game: "poe1", target_tree_version: "3_30", upstream_repo: "pob1" },
   poe2: { game: "poe2", target_tree_version: "0_5", upstream_repo: "pob2" },
-  restore_errors: [],
+  restore_errors: [{ dir: null, game: "poe2", message: "no resource directory" }],
 };
 
 const VALID_IMPORT = {

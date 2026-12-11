@@ -6,7 +6,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use pob_core::Game;
 use pob_data_gen::default_tree_version;
 
-use super::settings::SettingsStore;
+use super::settings::{RestoreError, SettingsStore};
 use crate::DesktopState;
 use crate::tests::test_bundle_internal;
 
@@ -132,7 +132,7 @@ fn startup_restore_loads_remembered_directories() -> TestResult {
     temp.remember_both_games()?;
 
     let second = temp.state();
-    second.restore_data_dirs(&temp.0.join("bundled"));
+    second.restore_data_dirs(&Ok(temp.0.join("bundled")));
 
     assert_eq!(
         second.status()?.status.loaded_games,
@@ -148,7 +148,7 @@ fn startup_restore_ignores_moved_directories() -> TestResult {
     std::fs::remove_dir_all(temp.0.join("poe1"))?;
 
     let second = temp.state();
-    second.restore_data_dirs(&temp.0.join("bundled"));
+    second.restore_data_dirs(&Ok(temp.0.join("bundled")));
 
     let status = second.status()?;
     assert_eq!(status.status.loaded_games, vec![Game::Poe2]);
@@ -168,12 +168,12 @@ fn startup_restore_reports_failed_directories_until_a_load_works() -> TestResult
 
     let second = temp.state();
     assert_eq!(second.status()?.restore_errors, []);
-    second.restore_data_dirs(&temp.0.join("bundled"));
+    second.restore_data_dirs(&Ok(temp.0.join("bundled")));
 
     let errors = second.status()?.restore_errors;
     assert_eq!(errors.len(), 1, "only the moved directory fails");
     assert_eq!(errors[0].game, Game::Poe1);
-    assert_eq!(Some(errors[0].dir.as_str()), temp.0.join("poe1").to_str());
+    assert_eq!(errors[0].dir.as_deref(), temp.0.join("poe1").to_str());
     assert_ne!(errors[0].message, "");
 
     temp.write_game_data(Game::Poe1, "poe1")?;
@@ -237,7 +237,7 @@ fn invalid_settings_file_gives_defaults() -> TestResult {
 
     let store = SettingsStore::open(temp.settings_file());
     assert_eq!(store.snapshot().data_dir(Game::Poe1), None);
-    temp.state().restore_data_dirs(&temp.0.join("bundled"));
+    temp.state().restore_data_dirs(&Ok(temp.0.join("bundled")));
     Ok(())
 }
 
@@ -262,7 +262,7 @@ fn startup_restore_loads_bundled_data_without_mutating_settings() -> TestResult 
     let bundled = temp.0.join("bundled");
 
     let state = temp.state();
-    state.restore_data_dirs(&bundled);
+    state.restore_data_dirs(&Ok(bundled.clone()));
 
     assert_bundled_only_loaded(&state, &temp)
 }
@@ -281,7 +281,7 @@ fn saved_user_data_dir_takes_precedence_over_bundled_data() -> TestResult {
 
     // Valid user override for PoE 1 wins; PoE 2 falls back to bundled data.
     let second = temp.state();
-    second.restore_data_dirs(&bundled);
+    second.restore_data_dirs(&Ok(bundled.clone()));
     let status = second.status()?;
     assert_eq!(status.status.loaded_games, vec![Game::Poe1, Game::Poe2]);
     assert_eq!(status.poe1_data_dir.as_deref(), user_poe1.to_str());
@@ -291,15 +291,12 @@ fn saved_user_data_dir_takes_precedence_over_bundled_data() -> TestResult {
     // Removed user override records a restore error instead of silently masking it with bundled.
     std::fs::remove_dir_all(&user_poe1)?;
     let third = temp.state();
-    third.restore_data_dirs(&bundled);
+    third.restore_data_dirs(&Ok(bundled.clone()));
     let status = third.status()?;
     assert_eq!(status.status.loaded_games, vec![Game::Poe2]);
     assert_eq!(status.restore_errors.len(), 1);
     assert_eq!(status.restore_errors[0].game, Game::Poe1);
-    assert_eq!(
-        Some(status.restore_errors[0].dir.as_str()),
-        user_poe1.to_str()
-    );
+    assert_eq!(status.restore_errors[0].dir.as_deref(), user_poe1.to_str());
     Ok(())
 }
 
@@ -310,20 +307,40 @@ fn bundled_data_that_does_not_load_is_reported() -> TestResult {
     let bundled = temp.0.join("bundled");
 
     let state = temp.state();
-    state.restore_data_dirs(&bundled);
+    state.restore_data_dirs(&Ok(bundled.clone()));
     let status = state.status()?;
     assert_eq!(status.status.loaded_games, [Game::Poe1]);
     let [error] = status.restore_errors.as_slice() else {
         return Err("expected one restore error".into());
     };
     assert_eq!(error.game, Game::Poe2);
-    assert_eq!(Some(error.dir.as_str()), bundled.to_str());
+    assert_eq!(error.dir.as_deref(), bundled.to_str());
     assert!(
         error.message.contains("failed to read"),
         "{}",
         error.message
     );
     assert!(!temp.settings_file().exists());
+    Ok(())
+}
+
+#[test]
+fn a_missing_bundled_data_dir_is_reported_for_each_game_that_needs_it() -> TestResult {
+    let temp = TempDir::new("no_bundled_dir")?;
+    temp.write_game_data(Game::Poe1, "poe1")?;
+    temp.state()
+        .load_game_data(Game::Poe1, &temp.0.join("poe1"))?;
+
+    let state = temp.state();
+    state.restore_data_dirs(&Err("no resource directory".to_owned()));
+    let status = state.status()?;
+    assert_eq!(status.status.loaded_games, [Game::Poe1]);
+    let expected = RestoreError {
+        game: Game::Poe2,
+        dir: None,
+        message: "no resource directory".to_owned(),
+    };
+    assert_eq!(status.restore_errors, [expected]);
     Ok(())
 }
 

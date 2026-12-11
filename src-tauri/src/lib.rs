@@ -13,7 +13,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use persist::settings::{DesktopStatus, SettingsStore};
-use persist::{build_files, close_guard, saved_builds};
+use persist::{build_files, bundled_data, close_guard, saved_builds};
 use pob_app::{AppError, AppState, SavedBuildsStore, UnifiedCalcOutput};
 use pob_core::Game;
 use tauri::{Manager, State};
@@ -158,15 +158,6 @@ async fn get_build_view(state: State<'_, DesktopState>) -> Result<Option<BuildVi
     run_blocking(state, DesktopState::build_view).await
 }
 
-/// The game data directory that ships with the app. In development, `cargo run` sets
-/// `CARGO_MANIFEST_DIR`, and the app uses the exported data of the source checkout.
-fn bundled_data_dir(resource_dir: &Path) -> PathBuf {
-    std::env::var_os("CARGO_MANIFEST_DIR").map_or_else(
-        || resource_dir.join("data"),
-        |source_dir| Path::new(&source_dir).join("resources/data"),
-    )
-}
-
 fn desktop_builder() -> tauri::Builder<tauri::Wry> {
     let builder = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
@@ -192,7 +183,9 @@ fn desktop_builder() -> tauri::Builder<tauri::Wry> {
     builder.setup(|app| {
         let data_dir = app.path().app_data_dir()?;
         let state = DesktopState::new(data_dir.join("builds"), data_dir.join("settings.json"));
-        state.restore_data_dirs(&bundled_data_dir(&app.path().resource_dir()?));
+        // Only `tauri.release.conf.json` makes the bundle active.
+        let release = app.config().bundle.active;
+        state.restore_data_dirs(&bundled_data::dir(release, || app.path().resource_dir()));
         app.manage(state);
         Ok(())
     })
