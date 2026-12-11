@@ -195,15 +195,6 @@ pub(super) fn set_skill_data(skill_db: &mut ModDB<'_>, key: &str, value: f64) {
     skill_db.state.set_stat(&skill_data_stat(key), value);
 }
 
-/// A `SkillData` modifier that sets a skill data value.
-pub(super) fn skill_data(key: &str, value: f64) -> Mod {
-    let entry = BTreeMap::from([
-        ("key".to_owned(), ModValue::from(key)),
-        ("value".to_owned(), ModValue::Number(value)),
-    ]);
-    Mod::new("SkillData", ModType::List, ModValue::ListEntry(entry))
-}
-
 /// Values of the `SkillData` entries for `key` in `skill_db`, in order.
 fn skill_data_values(skill_db: &dyn ModStore, cfg: &EvalConfig, key: &str) -> Vec<ModValue> {
     if let Some(&value) = skill_db.state().stats.get(&skill_data_stat(key)) {
@@ -220,6 +211,15 @@ fn skill_data_values(skill_db: &dyn ModStore, cfg: &EvalConfig, key: &str) -> Ve
             _ => None,
         })
         .collect()
+}
+
+/// A `SkillData` entry of a skill.
+pub(super) fn skill_data(key: &str, value: ModValue) -> Mod {
+    let entry = BTreeMap::from([
+        ("key".to_owned(), ModValue::Text(key.to_owned())),
+        ("value".to_owned(), value),
+    ]);
+    Mod::new("SkillData", ModType::List, ModValue::ListEntry(entry))
 }
 
 /// Returns `true` when the last `SkillData` entry for `key` in `skill_db` is truthy.
@@ -349,22 +349,14 @@ mod tests {
         assert_eq!(support_cost_multiplier(1.0), 1.0);
     }
 
-    fn skill_data_mod(key: &str, value: bool) -> Mod {
-        let entry = BTreeMap::from([
-            ("key".to_owned(), ModValue::Text(key.to_owned())),
-            ("value".to_owned(), ModValue::Bool(value)),
-        ]);
-        Mod::new("SkillData", ModType::List, ModValue::ListEntry(entry))
-    }
-
     #[test]
     fn skill_data_flag_takes_the_last_entry() {
         let cfg = EvalConfig::default();
         let mut db = ModDB::new();
-        db.add_mod(skill_data_mod("showAverage", true));
+        db.add_mod(skill_data("showAverage", ModValue::Bool(true)));
         assert!(skill_data_flag(&db, &cfg, "showAverage"));
         // A later `skill("showAverage", false)` base mod overrides the stat-map `true`.
-        db.add_mod(skill_data_mod("showAverage", false));
+        db.add_mod(skill_data("showAverage", ModValue::Bool(false)));
         assert!(!skill_data_flag(&db, &cfg, "showAverage"));
         assert!(!skill_data_flag(&db, &cfg, "other"));
     }

@@ -13,6 +13,12 @@ impl MainSkill<'_> {
         (copy.effect.level, copy.effect.quality) = self.own_level_quality;
         copy.effect.add_support_bonus(support_lvl, support_qual);
         copy.level = copy.effect.level_def();
+        copy.used_by_mirage()
+    }
+
+    /// The skill, when only mirages use it.
+    pub(in super::super) fn used_by_mirage(&self) -> Self {
+        let mut copy = self.clone();
         copy.skill_types.insert("OtherThingUsesSkill".to_owned());
         copy
     }

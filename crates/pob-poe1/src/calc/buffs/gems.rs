@@ -3,7 +3,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use pob_core::build_xml::{GemSpec, SkillGroup};
-use pob_core::mod_db::{EvalConfig, KeywordFlags, Mod, ModDB, ModStore, ModType};
+use pob_core::mod_db::{EvalConfig, KeywordFlags, Mod, ModDB, ModStore, ModType, ModValue};
 use pob_data_gen::constants::{Poe1Constants, Poe1GameConstants, StatModTemplate};
 use pob_data_gen::game_data::{GameDataBundle, GemDef, SkillDef, SkillLevelDef, StatSetDef};
 
@@ -22,7 +22,7 @@ use super::skill_types::skill_type_id;
 use super::socket_quality;
 pub(in crate::calc) use super::stat_map::{GlobalEffectMeta, stat_map_entries, stat_map_mods};
 pub(in crate::calc) use super::supports::group_supports;
-use crate::calc::modlib::round;
+use crate::calc::modlib::{round, skill_data};
 
 /// `statInterpolation` value that interpolates a stat between two gem levels.
 const LINEAR_INTERPOLATION: u8 = 2;
@@ -286,10 +286,17 @@ pub(in crate::calc) fn resolve_gem<'a>(
     by_id.or(by_name)
 }
 
-/// Adds a support gem's level `mana_multiplier` as a local `SupportManaMultiplier MORE`
-/// modifier (`CalcActiveSkill.lua:558-561`).
-pub(in crate::calc) fn add_support_mana_multiplier(db: &mut ModDB<'_>, support: &GemEffect<'_>) {
-    if let Some(mult) = support.level_def().and_then(|l| l.mana_multiplier) {
+/// Adds the `mana_multiplier` of a support gem level as a local `SupportManaMultiplier MORE`
+/// modifier, and the mana that the level reserves (`CalcActiveSkill.lua:558-565`).
+pub(in crate::calc) fn add_support_level_mods(db: &mut ModDB<'_>, support: &GemEffect<'_>) {
+    const RESERVATION: &str = "manaReservationPercent";
+    let Some(level) = support.level_def() else {
+        return;
+    };
+    if let Some(reserved) = level.reservation.get(RESERVATION) {
+        db.add_mod(skill_data(RESERVATION, ModValue::Number(*reserved)));
+    }
+    if let Some(mult) = level.mana_multiplier {
         db.add_mod(
             Mod::number("SupportManaMultiplier", ModType::More, mult)
                 .with_source(&format!("Skill:{}", support.skill.name)),

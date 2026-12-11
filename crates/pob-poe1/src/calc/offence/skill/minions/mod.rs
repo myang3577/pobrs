@@ -10,11 +10,12 @@ mod player_conversion;
 
 use std::rc::Rc;
 
-use pob_core::mod_db::{EvalConfig, ModDB, ModFlags, ModStore, StoreState};
+use pob_core::mod_db::{EvalConfig, ModDB, ModFlags, ModStore, ModValue, StoreState};
 
 use super::super::ailments::AilmentSummary;
 use super::super::{calculate_skill, skill_misc};
 use super::MainSkill;
+use super::player::Player;
 use crate::calc::buffs::enemy_ailments::SkillAilments;
 use crate::calc::buffs::flasks::PendingFlaskRecoveries;
 use crate::calc::defence;
@@ -104,7 +105,8 @@ impl<'a> Minion<'a> {
     /// Skills that a minion uses when it appears hit at the rate `summons_per_second`.
     pub(in crate::calc::offence) fn set_summon_rate(&mut self, summons_per_second: f64) {
         if SKILLS_ON_SUMMON.contains(&self.skill.skill.id.as_str()) && summons_per_second > 0.0 {
-            let time = modlib::skill_data("hitTimeOverride", 1.0 / summons_per_second);
+            let time = ModValue::Number(1.0 / summons_per_second);
+            let time = modlib::skill_data("hitTimeOverride", time);
             self.skill.actor_mods.push(time);
         }
     }
@@ -121,9 +123,10 @@ impl<'a> Minion<'a> {
         with_hit_pool: bool,
     ) -> (Poe1CalcOutput, f64, AilmentSummary) {
         defence::calculate_minion(&mut self.env, with_hit_pool, &mut self.out);
-        let (total_dps, summary, _) =
-            calculate_skill(&self.env, &self.env.db, &self.skill, &mut self.out);
-        (self.out, total_dps, summary)
+        let actor = Player::new(&self.env, &self.env.db, &self.out);
+        let mut out = self.out.clone();
+        let (total_dps, summary, _) = calculate_skill(&self.env, &actor, &self.skill, &mut out);
+        (out, total_dps, summary)
     }
 
     /// Display name of the minion and its skill.

@@ -4,6 +4,7 @@
 //! sum of skill groups.
 
 use pob_core::mod_db::{EvalConfig, ModDB, ModStore, ModType};
+use pob_data_gen::game_data::SkillDef;
 
 use super::SERVER_TICK_RATE;
 use super::skill::MainSkill;
@@ -16,18 +17,28 @@ pub(super) mod full_dps;
 pub(super) mod mirage;
 mod pacts;
 mod self_hit;
+mod wand_damage;
 
 pub(super) use pacts::apply_pacts;
+pub(super) use wand_damage::wand_damage;
 
 pub(super) fn enabled_skills<'a, 'e>(
     env: &'e Env<'a>,
 ) -> impl Iterator<Item = (MainSkill<'a>, u32)> + use<'a, 'e> {
+    enabled_skills_where(env, |_| true)
+}
+
+/// The enabled skills that `accepts` selects. The other skills cost no time.
+pub(super) fn enabled_skills_where<'a, 'e, F: Fn(&SkillDef) -> bool + Copy>(
+    env: &'e Env<'a>,
+    accepts: F,
+) -> impl Iterator<Item = (MainSkill<'a>, u32)> + use<'a, 'e, F> {
     let use_second = gems::use_second_weapon_set(env.doc);
     gems::active_skill_set(env.doc)
         .into_iter()
         .flat_map(|set| &set.groups)
         .filter(move |group| gems::slot_in_active_set(group.slot.as_deref(), use_second))
-        .flat_map(move |group| MainSkill::resolve_group_all(env, group))
+        .flat_map(move |group| MainSkill::resolve_group_where(env, group, accepts))
 }
 
 /// Stored uses of a cooldown skill, including `AdditionalCooldownUses`.
@@ -427,25 +438,8 @@ pub(super) fn calculate(
         );
     }
     self_hit::calculate(db, out);
-    for name in [
-        "AilmentWarcryEffect",
-        "OffensiveWarcryEffect",
-        "MaxOffensiveWarcryEffect",
-        "TheoreticalOffensiveWarcryEffect",
-        "TheoreticalMaxOffensiveWarcryEffect",
-        "RallyingHitEffect",
-        "ReservationDpsMultiplier",
-    ] {
-        out.set(name, 1.0);
-    }
-    for name in [
-        "GlobalWarcryUptimeRatio",
-        "ExertedAttackUptimeRatio",
-        "FistOfWarCooldown",
-        "ReservationDPS",
-    ] {
-        out.set(name, 0.0);
-    }
+    out.set("ReservationDpsMultiplier", 1.0);
+    out.set("ReservationDPS", 0.0);
     for key in ["LifeFlaskRecovery", "LifeFlaskCharges"] {
         if let Some(&val) = env.db.state.multipliers.get(key)
             && val > 0.0

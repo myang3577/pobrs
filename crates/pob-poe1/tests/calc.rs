@@ -41,12 +41,14 @@ mod calc {
     }
     mod offence {
         mod config;
-        mod cost_warnings;
-        mod costs_leech;
+        mod costs {
+            mod leech;
+            mod life;
+            mod warnings;
+        }
         mod cull;
         mod damage;
         mod disabled_weapons;
-        mod life_cost;
         mod mines;
         mod minions;
         mod mirage;
@@ -54,6 +56,7 @@ mod calc {
         mod recent_conditions;
         mod skill_stats;
         mod totems;
+        mod warcries;
         mod weapons;
     }
     mod skills {

@@ -145,7 +145,7 @@ impl<'a> MainSkill<'a> {
         let effectiveness = skill_data_num(summon_db, cfg, "minionDamageEffectiveness");
         main.actor_mods.push(modlib::skill_data(
             "damageEffectiveness",
-            1.0 + effectiveness.unwrap_or(0.0) / 100.0,
+            ModValue::Number(1.0 + effectiveness.unwrap_or(0.0) / 100.0),
         ));
         main
     }

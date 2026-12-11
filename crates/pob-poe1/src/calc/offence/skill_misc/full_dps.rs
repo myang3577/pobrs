@@ -8,6 +8,7 @@ use super::super::ailments::AilmentSummary;
 use super::super::dot::{DOT_DPS_CAP, ground_dots};
 use super::super::skill::MainSkill;
 use super::super::skill::minions::Minion;
+use super::super::skill::player::Player;
 use super::super::{calculate_skill, seed_offence_pools, summon_rate};
 use crate::calc::buffs::gems;
 use crate::calc::output::Poe1CalcOutput;
@@ -96,7 +97,8 @@ pub(in super::super) fn calculate(env: &Env<'_>, out: &mut Poe1CalcOutput) {
         return;
     };
     let mut sums = FullDpsSums::default();
-    let player_db = env.full_dps_player_store();
+    let store = env.full_dps_player_store();
+    let player = Player::new(env, &store, out);
     let use_second = gems::use_second_weapon_set(env.doc);
     for (index, group) in set.groups.iter().enumerate().filter(|(_, group)| {
         group.enabled
@@ -111,7 +113,7 @@ pub(in super::super) fn calculate(env: &Env<'_>, out: &mut Poe1CalcOutput) {
         for (skill, count) in skills {
             add_skill(
                 env,
-                &player_db,
+                &player,
                 &skill,
                 (index, label, f64::from(count)),
                 &mut sums,
@@ -124,7 +126,7 @@ pub(in super::super) fn calculate(env: &Env<'_>, out: &mut Poe1CalcOutput) {
 
 fn add_skill(
     env: &Env<'_>,
-    player_db: &dyn ModStore,
+    player: &Player<'_>,
     skill: &MainSkill<'_>,
     (index, label, count): (usize, &str, f64),
     sums: &mut FullDpsSums,
@@ -132,9 +134,9 @@ fn add_skill(
 ) {
     let mut scratch = Poe1CalcOutput::default();
     seed_offence_pools(&mut scratch, out);
-    let (total_dps, summary, mirage) = calculate_skill(env, player_db, skill, &mut scratch);
+    let (total_dps, summary, mirage) = calculate_skill(env, player, skill, &mut scratch);
     let rate = summon_rate(&scratch);
-    let minion = add_minion(env, player_db, skill, (index, label, count, rate), sums);
+    let minion = add_minion(env, player.db, skill, (index, label, count, rate), sums);
     let count = if minion && counts_once(env, skill) {
         1.0
     } else {

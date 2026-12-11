@@ -68,7 +68,9 @@ pub(super) fn seed_actor(db: &mut ModDB<'_>) {
         ("EnduranceChargesMax", 3.0),
         ("InspirationChargesMax", 5.0),
         ("BloodChargesMax", 5.0),
+        ("TrapThrowingTime", 0.6),
         ("MineLayingTime", 0.3),
+        ("WarcryCastTime", 0.8),
         ("TotemPlacementTime", 0.6),
         ("BallistaPlacementTime", 0.5),
     ] {
@@ -246,6 +248,7 @@ fn seed_charges(db: &mut ModDB<'_>) {
     add(db, "MaximumRage", ModType::Base, 30.0, None);
     add(db, "MaximumFortification", ModType::Base, 20.0, None);
     add(db, "Multiplier:IntensityLimit", ModType::Base, 3.0, None);
+    add(db, "TrapThrowCount", ModType::Base, 1.0, None);
     add(db, "MineThrowCount", ModType::Base, 1.0, None);
     add(db, "ActiveBrandLimit", ModType::Base, 3.0, None);
     db.add_mod(

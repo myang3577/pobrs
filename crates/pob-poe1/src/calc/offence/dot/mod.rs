@@ -2,10 +2,12 @@
 
 mod combined;
 mod ignite;
+mod poison;
 mod skill_dot;
 
 pub(super) use self::combined::{finalize_combined_dps, show_average};
 pub(super) use self::ignite::calc_ignite;
+pub(super) use self::poison::calc_poison;
 pub(super) use self::skill_dot::{calc_skill_dot, ground_dots};
 
 use pob_core::mod_db::{EvalConfig, ModStore, ModType};

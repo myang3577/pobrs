@@ -75,8 +75,8 @@ const COOLDOWN_BYPASS: [(&str, Skill, bool); 4] = [
     ("VigilantStrikeBypassCD", ("Vigilant Strike", false), true),
 ];
 
-/// Inputs that set a multiplier, the condition that the multiplier needs, and the highest value.
-const MULTIPLIERS: [(&str, &str, Option<&str>, f64); 4] = [
+/// Inputs that set a number, the condition that the number needs, and the highest value.
+const NUMBERS: [(&str, &str, Option<&str>, f64); 7] = [
     (
         "MomentumStacks",
         "Multiplier:MomentumStacks",
@@ -100,6 +100,24 @@ const MULTIPLIERS: [(&str, &str, Option<&str>, f64); 4] = [
         "Multiplier:WoCDurationExpired",
         Some("Effective"),
         100.0,
+    ),
+    (
+        "configSnipeStages",
+        "Multiplier:SnipeStage",
+        None,
+        f64::INFINITY,
+    ),
+    (
+        "curseOverlaps",
+        "Multiplier:CurseOverlaps",
+        Some("Effective"),
+        f64::INFINITY,
+    ),
+    (
+        "linkedSourceRate",
+        "IntuitiveLinkSourceRate",
+        None,
+        f64::INFINITY,
     ),
 ];
 
@@ -135,12 +153,15 @@ pub(super) fn apply(db: &mut ModDB<'_>, config: &Config) {
             );
         }
     }
-    for (input, multiplier, condition, highest) in MULTIPLIERS {
+    for (input, name, condition, highest) in NUMBERS {
         if let Some(count) = config.count(input) {
-            let mut multiplier = Mod::number(multiplier, ModType::Base, count.min(highest));
-            multiplier.tags.extend(condition.map(ModTag::condition));
-            db.add_mod(multiplier.with_source("Config"));
+            let mut m = Mod::number(name, ModType::Base, count.min(highest));
+            m.tags.extend(condition.map(ModTag::condition));
+            db.add_mod(m.with_source("Config"));
         }
+    }
+    if let Some(power) = config.count("multiplierWarcryPower") {
+        db.add_mod(Mod::number("WarcryPower", ModType::Override, power).with_source("Config"));
     }
     if config.flag("waitForMaxSeals") {
         db.add_mod(

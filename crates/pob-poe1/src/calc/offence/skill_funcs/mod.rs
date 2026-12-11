@@ -13,6 +13,7 @@ mod traps;
 
 use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModTag, ModType};
 
+pub(super) use self::supports::unleash;
 use super::hit::ruthless::RuthlessBlows;
 use super::skill::MainSkill;
 use crate::calc::modlib::{set_skill_data, skill_data_flag, skill_data_num};
@@ -146,7 +147,7 @@ pub(super) fn pre_skill_type(func: &mut SkillFunc<'_, '_>) {
 /// Applies the rules of supports that change the speed of the skill.
 pub(super) fn before_speed(func: &mut SkillFunc<'_, '_>) {
     supports::momentum(func);
-    supports::unleash(func);
+    unleash(func);
 }
 
 /// Runs the `preDamageFunc` of the skill.

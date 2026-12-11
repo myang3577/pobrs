@@ -4,13 +4,13 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import type { Game, StatMap } from "../../backend/types";
-import type { BaselineStats } from "../../stats/stat-delta";
+import type { Game, StatMap } from "../../../backend/types";
+import type { BaselineStats } from "../../../stats/stat-delta";
 import type { CalcCard } from "./calc-cards";
 import type { JSX } from "react";
-import { StatRows } from "../../stats/StatRows";
-import type { StatSelection } from "../../stats/StatRows";
-import { visibleRows } from "../../stats/stat-row";
+import { StatRows } from "../../../stats/StatRows";
+import type { StatSelection } from "../../../stats/StatRows";
+import { visibleRows } from "../../../stats/stat-row";
 
 interface CalcCardViewProps {
   readonly card: CalcCard;
