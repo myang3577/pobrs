@@ -51,6 +51,18 @@ fn apply_stages(
     Some(stage)
 }
 
+/// Sets the mana that a skill which consumes a part of the current mana has, in percent. Without
+/// the option, the mana is full (`ConfigOptions.lua:117`).
+fn apply_current_mana(db: &mut ModDB<'_>, setup: &SkillSetup) {
+    let name = "Multiplier:CurrentManaPercentage";
+    let cfg = EvalConfig::default();
+    if setup.data.contains_key("currentManaPercentage")
+        && db.get_multiplier("CurrentManaPercentage", &cfg) == 0.0
+    {
+        db.add_mod(Mod::number(name, ModType::Base, 100.0).with_source("Config"));
+    }
+}
+
 /// Applies the stages and the `preDamageFunc` of a skill.
 pub(in crate::calc::offence) fn apply_skill_functions(
     main: &MainSkill<'_>,
@@ -59,6 +71,7 @@ pub(in crate::calc::offence) fn apply_skill_functions(
     setup: &mut SkillSetup,
 ) {
     let stage = apply_stages(main, base_db, base_cfg);
+    apply_current_mana(base_db, setup);
     let id = main.skill.id.as_str();
     let channel_percent = setup.data.get("channelPercentOfAttackTime").copied();
     let mut set = |key: &str, value: f64| setup.data.insert(key.to_owned(), value);

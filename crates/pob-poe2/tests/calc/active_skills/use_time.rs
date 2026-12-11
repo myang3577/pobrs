@@ -80,3 +80,17 @@ fn attack_can_use_its_cast_time() -> Result<(), String> {
     assert_eq!(num(&eval_skill(&attack)?, "Speed")?, 0.5);
     Ok(())
 }
+
+#[test]
+fn only_a_cooldown_of_a_self_cast_skill_hides_the_average() -> Result<(), String> {
+    let combined = |types: &[&str]| -> Result<f64, String> {
+        let show = super::skill_data("showAverage", &json!(true));
+        let mut spell = super::spell("SpellTest", types, &[show]);
+        spell["levels"][0]["cooldown"] = json!(5.0);
+        let out = eval_skill(&spell)?;
+        Ok(num(&out, "CombinedDPS")? / num(&out, "AverageDamage")?)
+    };
+    assert!(combined(&[])? < 0.5);
+    assert!(combined(&["Triggered"])? >= 1.0);
+    Ok(())
+}

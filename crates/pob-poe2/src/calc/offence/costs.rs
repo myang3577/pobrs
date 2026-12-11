@@ -375,8 +375,8 @@ fn per_second_costs(
     }
 }
 
-/// Publishes the upfront life and mana costs of the skill as the `LifeCost` and `ManaCost` stats.
-/// Upstream reads the costs before the damage, so `StatThreshold` tags see them
+/// Publishes the upfront costs of the skill as stats, for example `ManaCost`. Upstream reads the
+/// costs before the damage, so `StatThreshold` and `PerStat` tags see them
 /// (`CalcOffence.lua:2249`).
 pub(super) fn publish_costs(
     db: &mut ModDB<'_>,
@@ -393,7 +393,7 @@ pub(super) fn publish_costs(
         totem: false,
     };
     calculate(&input, &mut scratch);
-    for stat in ["LifeCost", "ManaCost"] {
+    for stat in ["LifeCost", "ManaCost", "ESCost", "RageCost", "WardCost"] {
         db.state.set_stat(stat, scratch.number(stat).unwrap_or(0.0));
     }
 }
@@ -419,15 +419,22 @@ pub(super) fn calculate(input: &CostInput, out: &mut CalcOutput) {
         0.0
     };
     out.set("ManaCostPayablePool", unreserved + shield);
-    record_cost_warnings(out);
+    record_cost_warnings(out, shield);
 }
 
-/// Sets `RageCostWarning` and `WardCostWarning` when the cost of the main skill is more than its
-/// pool. A missing pool counts as 0 (`Calcs.lua:545-560`).
-fn record_cost_warnings(out: &mut CalcOutput) {
-    for resource in ["Rage", "Ward"] {
+/// Sets `<Resource>CostWarning` when the cost of the main skill is more than its pool. A missing
+/// pool counts as 0 (`Calcs.lua:535-560`). `shield` is the energy shield that pays mana costs.
+fn record_cost_warnings(out: &mut CalcOutput, shield: f64) {
+    for (resource, pool) in [
+        ("Life", "LifeUnreserved"),
+        ("Mana", "ManaUnreserved"),
+        ("ES", "EnergyShield"),
+        ("Rage", "Rage"),
+        ("Ward", "Ward"),
+    ] {
         let cost = out.number(&format!("{resource}Cost")).unwrap_or(0.0);
-        if out.number(resource).unwrap_or(0.0) < cost {
+        let extra = if resource == "Mana" { shield } else { 0.0 };
+        if out.number(pool).unwrap_or(0.0) + extra < cost {
             out.set_flag(&format!("{resource}CostWarning"), true);
         }
     }
@@ -460,9 +467,23 @@ mod tests {
         out.set("RageCost", 10.0);
         out.set("WardCost", 10.0);
         out.set("Ward", 10.0);
-        record_cost_warnings(&mut out);
+        record_cost_warnings(&mut out, 0.0);
         assert_eq!(out.flag("RageCostWarning"), Some(true));
         assert_eq!(out.flag("WardCostWarning"), None);
+    }
+
+    #[test]
+    fn reserved_mana_and_the_paying_energy_shield_change_the_mana_warning() {
+        let warning = |shield: f64| {
+            let mut out = CalcOutput::default();
+            out.set("ManaCost", 80.0);
+            out.set("Mana", 100.0);
+            out.set("ManaUnreserved", 60.0);
+            record_cost_warnings(&mut out, shield);
+            out.flag("ManaCostWarning")
+        };
+        assert_eq!(warning(0.0), Some(true));
+        assert_eq!(warning(20.0), None);
     }
 
     #[test]

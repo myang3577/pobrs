@@ -168,7 +168,12 @@ fn record_channel_stats(inp: &SkillOutputs<'_>, o: &mut CalcOutput) {
         return;
     };
     let min_time = inp.setup.data.get("minChannelTime").copied().unwrap_or(0.0);
-    let speed = inp.comb.cast_rate;
+    // Upstream calculates the channel time of an attack again after the limits of its speed.
+    let speed = if inp.is_attack {
+        inp.comb.speed
+    } else {
+        inp.comb.cast_rate
+    };
     o.set("ChannelTime", (multiplier / speed).max(min_time));
     o.set("ChannelSpeed", speed);
 }

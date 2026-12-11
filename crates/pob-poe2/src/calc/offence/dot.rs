@@ -80,6 +80,10 @@ fn emit_damaging_ailment(o: &mut CalcOutput, name: &str, d: &DamagingAilmentOut)
     );
     o.set(&format!("{name}RollAverage"), d.roll_average);
     o.set(&format!("{name}MagnitudeEffect"), d.magnitude_effect);
+    if d.base_dps <= 0.0 {
+        // The skill inflicts the ailment, but does not hit with damage that it scales with.
+        return;
+    }
     o.set(&format!("{name}EffMult"), d.eff_mult);
     o.set(&format!("{name}DPS"), d.dps);
     o.set(&format!("{name}Damage"), d.damage);
@@ -407,6 +411,7 @@ pub(super) fn calculate_ailments_and_dots(
         ailment_mode_crit: inputs.env.config.text("ailmentMode") == Some("CRIT"),
         hit_speed: inputs.hits.rate(),
         summoned_totems: totems::active_count(inputs.env, inputs.setup, inputs.db, inputs.cfg),
+        skill_data: &inputs.setup.data,
     };
     let mut acc = CollectedAilments::default();
     let mut non_dmg = NonDamagingAilments::default();

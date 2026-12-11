@@ -36,7 +36,7 @@ use self::extra::{
 use self::full_dps::compute_full_dps;
 use self::hands::{CombinedHandStats, HandResult, PassContext};
 use self::hit::evaluate::{SkillEvaluation, evaluate_skill};
-use self::mechanics::{apply_crossbow_ammo_mods, build_enemy, unarmed_weapon};
+use self::mechanics::{apply_crossbow_ammo_mods, build_enemy, is_self_cast, unarmed_weapon};
 use self::skill_cfg::{is_ranged_weapon, resolve_skill_flags, skill_cfg};
 use self::triggers::TriggerContext;
 use super::items::Weapon;
@@ -209,7 +209,7 @@ fn average_flags(skill: &SkillDef, setup: &SkillSetup, first: &HandResult) -> (b
         flag("combinesHitsWhenDualWielding"),
         flag("showAverage")
             && first.reload.is_none()
-            && (!normal_speed || first.cooldown.is_none())
+            && (!normal_speed || first.cooldown.is_none() || !is_self_cast(setup))
             && !fixed_hit_time,
     )
 }

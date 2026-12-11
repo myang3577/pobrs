@@ -373,11 +373,10 @@ Attacks per Second: 1.00
     let clamped = eval_stage(r#" skillStageCount="9""#)?;
     let time = num(&one, "Time")?;
     let cd = num(&one, "Cooldown")?;
-    // The cooldown does not limit the channel time of a one second attack.
-    assert_eq!(num(&one, "ChannelTime")?, 1.0);
+    assert!((num(&one, "ChannelTime")? - time).abs() < 1e-9);
     assert!((num(&one, "HitTime")? - time).abs() < 1e-9);
     assert!((num(&one, "HitSpeed")? - 1.0 / (time + cd)).abs() < 1e-9);
-    assert_eq!(num(&four, "ChannelTime")?, 4.0);
+    assert!((num(&four, "ChannelTime")? - 4.0 * time).abs() < 1e-9);
     assert!((num(&four, "HitTime")? - 4.0 * time).abs() < 1e-9);
     // Attack hit speed adds cooldown (`CalcOffence.lua:3260`).
     assert!((num(&four, "HitSpeed")? - 1.0 / (4.0 * time + cd)).abs() < 1e-9);

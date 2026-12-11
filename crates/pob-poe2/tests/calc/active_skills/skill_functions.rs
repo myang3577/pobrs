@@ -95,3 +95,15 @@ fn skill_data_can_depend_on_the_stage() -> Result<(), String> {
     assert_eq!(num(&out, "AreaOfEffectRadius")?, 32.0);
     Ok(())
 }
+
+#[test]
+fn mana_flare_consumes_full_mana_without_the_option() -> Result<(), String> {
+    let mut fire = base_mod("FireMax", "BASE", 0.25);
+    fire["tags"] =
+        json!([{ "type": "PercentStat", "stat": "Mana", "percentVar": "CurrentManaPercentage" }]);
+    let mods = [fire, skill_data("currentManaPercentage", &json!(true))];
+    let out = eval_skill(&spell("ManaFlareTest", &[], &mods))?;
+    let added = num(&out, "FireMaxBase")? - num(&out, "FireMinBase")?;
+    assert!((added - 0.25 * num(&out, "Mana")?).abs() <= 1.0, "{added}");
+    Ok(())
+}
