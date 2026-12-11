@@ -1,9 +1,11 @@
 //! Slots of the active item set that the calculation uses.
 
 use pob_core::build_xml::{BuildDocument, ItemSet, SlotAssignment};
+use pob_core::mod_db::{EvalConfig, ModStore};
 use pob_data_gen::game_data::{BaseItemDef, GameDataBundle};
 
 use super::find_base;
+use crate::calc::setup::{Env, active_item_set};
 use crate::item::{Item, Rarity};
 
 /// Returns whether a slot counts for the active weapon set.
@@ -43,8 +45,10 @@ pub(in crate::calc) fn item_socketed_jewel(
 /// (`ItemsTabClass:IsItemValidForSlot`). Upstream unequips other items when it loads a build.
 ///
 /// The keystones that allow more pairs, such as Giant's Blood, count as allocated. Upstream also
-/// assumes that on load. An item with an unknown base is valid.
+/// assumes that on load, but a bow with a wand always needs its flag (`CalcSetup.lua:1248`). An
+/// item with an unknown base is valid.
 pub(super) fn valid_off_hand(
+    env: &Env,
     doc: &BuildDocument,
     set: &ItemSet,
     slot: &SlotAssignment,
@@ -68,18 +72,37 @@ pub(super) fn valid_off_hand(
         return true;
     };
     let main_id = set.slots.iter().find(|other| other.name == main_slot);
-    match main_id.and_then(|main| find_item(main.item_id)) {
-        None => fits_main_hand(None, off_base, off_hand.rarity),
-        Some(main) => find_base(data, &main)
-            .is_none_or(|main| fits_main_hand(Some(main), off_base, off_hand.rarity)),
-    }
+    let Some(main) = main_id.and_then(|main| find_item(main.item_id)) else {
+        return fits_main_hand(None, off_base, off_hand.rarity);
+    };
+    find_base(data, &main).is_none_or(|main| {
+        fits_main_hand(Some(main), off_base, off_hand.rarity)
+            || (main.item_type == "Bow"
+                && off_base.item_type == "Wand"
+                && env.db.flag(&["ArcaneArchery"], &EvalConfig::default()))
+    })
+}
+
+/// Returns whether no item is in the hands of the active weapon set.
+pub(in crate::calc) fn hands_empty(doc: &BuildDocument) -> bool {
+    active_item_set(doc).is_none_or(|set| {
+        !set.slots.iter().any(|slot| {
+            slot.item_id != 0
+                && slot_in_use(&slot.name, set.use_second_weapon_set)
+                && matches!(
+                    slot.name.as_str(),
+                    "Weapon 1" | "Weapon 2" | "Weapon 1 Swap" | "Weapon 2 Swap"
+                )
+                && doc.items.iter().any(|item| item.id == slot.item_id)
+        })
+    })
 }
 
 fn fits_main_hand(main: Option<&BaseItemDef>, off: &BaseItemDef, rarity: Rarity) -> bool {
     let main_type = main.map(|base| base.item_type.as_str());
     let off_type = off.item_type.as_str();
     match main_type {
-        Some("Bow") => matches!(off_type, "Quiver" | "Wand"),
+        Some("Bow") => off_type == "Quiver",
         Some("Talisman") => {
             off_type == "Sceptre" && !matches!(rarity, Rarity::Unique | Rarity::Relic)
         }
