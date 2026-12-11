@@ -65,6 +65,9 @@ impl AppState {
             Ok(value) => {
                 let changed = before.as_ref().map(|(doc, _)| doc) != self.active_build();
                 if let Some((doc, _)) = before.filter(|_| changed) {
+                    if let Some((edited, _)) = &mut self.build {
+                        edited.discard_orphaned_unmodelled();
+                    }
                     push_bounded(&mut self.history.undo, doc);
                     self.history.redo.clear();
                     self.invalidate_eval_caches();

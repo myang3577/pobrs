@@ -265,6 +265,7 @@ fn reset_tree_keeps_start_nodes_and_tattoos_and_undoes_in_one_step() -> TestResu
             icon: None,
             active_effect_image: None,
             lines: vec!["+12 to Strength".to_owned()],
+            unmodelled: pob_core::build_xml::Unmodelled::default(),
         });
     state.active_build_mut()?.specs[0].sockets.insert(2, 7);
     let before = state.active_build_ref()?.clone();

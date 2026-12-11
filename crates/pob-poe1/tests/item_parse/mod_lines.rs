@@ -213,6 +213,7 @@ fn mod_ranges_apply_in_list_order() {
             ModRange { id: 2, range: 0.2 },
             ModRange { id: 3, range: 0.3 },
         ],
+        unmodelled: pob_core::build_xml::Unmodelled::default(),
     };
     let item = ParsedItem::from_raw_item(&raw_item, &ItemBases::default());
     assert_eq!(item.implicit_mods[0].tags.range, Some(0.1));
@@ -290,6 +291,7 @@ fn raw_item_attributes_seed_variants() {
         text: "Rarity: Unique\nName\nPlate Vest\nVariant: a\nVariant: b\n{variant:2}+8 to Strength"
             .to_owned(),
         mod_ranges: Vec::new(),
+        unmodelled: pob_core::build_xml::Unmodelled::default(),
     };
     let item = ParsedItem::from_raw_item(&raw_item, &ItemBases::default());
     assert_eq!(item.selected_variant, Some(2));
