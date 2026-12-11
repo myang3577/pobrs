@@ -6,23 +6,10 @@ use serde::{Deserialize, Serialize};
 
 use crate::snapshot::{GoldenSnapshot, StatValue};
 
-/// Numeric tolerances matching upstream `PoB` 4-decimal test precision.
-#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
-pub struct ParityTolerance {
-    /// Absolute difference allowed for numeric comparisons.
-    pub abs_tol: f64,
-    /// Relative difference allowed for numeric comparisons.
-    pub rel_tol: f64,
-}
-
-impl Default for ParityTolerance {
-    fn default() -> Self {
-        Self {
-            abs_tol: 1e-4,
-            rel_tol: 1e-6,
-        }
-    }
-}
+/// Absolute tolerance for numeric comparisons.
+pub const ABS_TOLERANCE: f64 = 1e-4;
+/// Relative tolerance for numeric comparisons.
+pub const REL_TOLERANCE: f64 = 1e-6;
 
 /// Reason a single stat key failed parity verification.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -93,28 +80,24 @@ pub struct ParityScorecard {
     pub builds: Vec<BuildParityReport>,
 }
 
-/// Checks whether two numeric values match within [`ParityTolerance`].
+/// Checks whether two numeric values match within the fixed tolerances.
 #[must_use]
-pub fn numbers_match(expected: f64, actual: f64, tol: ParityTolerance) -> bool {
+pub fn numbers_match(expected: f64, actual: f64) -> bool {
     if !expected.is_finite() || !actual.is_finite() {
         return false;
     }
     let diff = (actual - expected).abs();
-    diff <= tol.abs_tol || diff <= tol.rel_tol * expected.abs()
+    diff <= ABS_TOLERANCE || diff <= REL_TOLERANCE * expected.abs()
 }
 
-fn compare_single_stat(
-    expected: &StatValue,
-    actual: &StatValue,
-    tol: ParityTolerance,
-) -> Option<MismatchKind> {
+fn compare_single_stat(expected: &StatValue, actual: &StatValue) -> Option<MismatchKind> {
     match (expected, actual) {
         (StatValue::Bool(e), StatValue::Bool(a)) => (e != a).then_some(MismatchKind::ValueDiff),
         (StatValue::Text(e), StatValue::Text(a)) => (e != a).then_some(MismatchKind::ValueDiff),
         (StatValue::Number(e), StatValue::Number(a)) => {
             if !e.is_finite() || !a.is_finite() {
                 Some(MismatchKind::NonFinite)
-            } else if numbers_match(*e, *a, tol) {
+            } else if numbers_match(*e, *a) {
                 None
             } else {
                 Some(MismatchKind::ValueDiff)
@@ -129,7 +112,6 @@ fn compare_single_stat(
 pub fn compare_snapshot(
     golden: &GoldenSnapshot,
     actual: &BTreeMap<String, StatValue>,
-    tol: ParityTolerance,
 ) -> BuildParityReport {
     let mut matched_keys = 0_usize;
     let mut covered_keys = 0_usize;
@@ -138,7 +120,7 @@ pub fn compare_snapshot(
     for (key, expected_val) in &golden.output {
         if let Some(actual_val) = actual.get(key) {
             covered_keys += 1;
-            if let Some(kind) = compare_single_stat(expected_val, actual_val, tol) {
+            if let Some(kind) = compare_single_stat(expected_val, actual_val) {
                 mismatches.push(StatMismatch {
                     key: key.clone(),
                     kind,

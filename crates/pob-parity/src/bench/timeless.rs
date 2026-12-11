@@ -6,7 +6,6 @@ use pob_data_gen::game_data::TimelessLuts;
 use super::load::CorpusBuild;
 use super::summary::{Workload, measure_passes};
 
-const FALLBACK_SOCKET: u32 = 26725;
 const SEARCHES: [(u8, &str, &str, usize); 2] = [
     (2, "Lethal Pride", "karui_notable_add_double_damage", 8001),
     (1, "Glorious Vanity", "vaal_notable_fire_damage_1", 7901),
@@ -63,13 +62,8 @@ fn select_socket(state: &AppState) -> Result<u32, String> {
     sockets
         .iter()
         .find(|socket| socket.allocated)
-        .or_else(|| {
-            sockets
-                .iter()
-                .find(|socket| socket.node_id == FALLBACK_SOCKET)
-        })
         .map(|socket| socket.node_id)
-        .ok_or_else(|| "no base-tree socket in PoE 1 timeless catalog".to_owned())
+        .ok_or_else(|| "no allocated socket in PoE 1 timeless catalog".to_owned())
 }
 
 fn measure_search(
