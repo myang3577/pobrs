@@ -377,7 +377,6 @@ pub(in crate::calc::offence) fn read_chances(
     skill: &MainSkill<'_>,
     db: &dyn ModStore,
     cfg: &EvalConfig,
-    crit_chance: f64,
     out: &mut Poe1CalcOutput,
 ) -> Chances {
     let can_hit = cfg.flags.contains(ModFlags::HIT);
@@ -451,10 +450,6 @@ pub(in crate::calc::offence) fn read_chances(
     out.set("ChaosPoisonChance", chaos_poison);
     out.set("IgniteChanceOnHit", ignite_hit);
     out.set("IgniteChanceOnCrit", ignite_crit);
-    let cc = crit_chance / 100.0;
-    if skill.is_attack() {
-        out.set("BleedChance", bleed_hit * (1.0 - cc) + bleed_crit * cc);
-    }
     out.set("ImpaleChance", impale_hit);
     out.set("ImpaleChanceOnCrit", impale_crit);
     Chances {

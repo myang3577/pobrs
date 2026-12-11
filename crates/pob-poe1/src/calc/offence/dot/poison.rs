@@ -9,7 +9,8 @@ use super::super::damage::TYPE_FLAGS;
 use super::super::{hit::misc::Chances, timing};
 use super::{DOT_DPS_CAP, dot_effective_mult, dot_multiplier};
 use crate::calc::breakdown::offence::AilmentOutput;
-use crate::calc::{modlib::modifier, output::Poe1CalcOutput, setup::Env, weapon::DAMAGE_TYPES};
+use crate::calc::modlib::{modifier, skill_data_flag, skill_data_num};
+use crate::calc::{output::Poe1CalcOutput, setup::Env, weapon::DAMAGE_TYPES};
 
 const POISON_DURATION_BASE: f64 = 2.0;
 const POISON_PERCENT_BASE: f64 = 0.3;
@@ -85,19 +86,39 @@ fn poison_duration(
     dot_cfg: &EvalConfig,
     rate_mod: f64,
 ) -> f64 {
-    let dur_mod = modifier(
-        db,
-        dot_cfg,
-        &[
-            "EnemyPoisonDuration",
-            "EnemyAilmentDuration",
-            "DamagingAilmentDuration",
-        ],
-    )
-    .max(0.0);
+    let mut names = vec![
+        "EnemyPoisonDuration",
+        "EnemyAilmentDuration",
+        "DamagingAilmentDuration",
+    ];
+    if skill_data_flag(db, cfg, "poisonIsSkillEffect") {
+        names.push("Duration");
+    }
+    let self_mod = modifier(
+        &env.enemy_db,
+        &EvalConfig::default(),
+        &["SelfPoisonDuration", "SelfAilmentDuration"],
+    );
+    let dur_mod = (modifier(db, dot_cfg, &names) * self_mod).max(0.0);
     let base = skill_duration(db, cfg, "poison", POISON_DURATION_BASE);
     duration_base(db, "PoisonDurationBase", base, dot_cfg) * dur_mod / rate_mod
         * timing::debuff_duration_mult(env, cfg)
+}
+
+/// Number of active poisons. A stack limit counts the poisons of the hit that reaches it.
+fn limited_stacks(
+    db: &dyn ModStore,
+    cfg: &EvalConfig,
+    state: &HitState<'_>,
+    per_hit: f64,
+    stacks: f64,
+) -> f64 {
+    let limit = db.min_val(&["PoisonStackLimit"], cfg).unwrap_or(0.0);
+    if state.speed > 0.0 && limit > 0.0 && stacks > limit {
+        stacks.min((limit / per_hit).ceil() * per_hit)
+    } else {
+        stacks
+    }
 }
 
 /// Number of poisons that one poisoning hit inflicts.
@@ -111,11 +132,9 @@ fn poisons_per_hit(db: &dyn ModStore, cfg: &EvalConfig) -> f64 {
 
 pub(in crate::calc::offence) fn calc_poison(
     env: &Env<'_>,
-    db: &dyn ModStore,
-    cfg: &EvalConfig,
+    (db, cfg): (&dyn ModStore, &mut EvalConfig),
     chances: Chances,
     state: &HitState<'_>,
-    emit_parts: bool,
     AilmentOutput { out, breakdown }: AilmentOutput<'_>,
 ) -> f64 {
     if (chances.poison_hit + chances.poison_crit + chances.chaos_poison) <= 0.0
@@ -123,10 +142,13 @@ pub(in crate::calc::offence) fn calc_poison(
     {
         return 0.0;
     }
-    let hit_dot_cfg = dot_cfg_for(cfg, KeywordFlags::POISON | KeywordFlags::CHAOS_DOT, false);
-    let crit_dot_cfg = dot_cfg_for(cfg, KeywordFlags::POISON | KeywordFlags::CHAOS_DOT, true);
-    let rate_mod = modifier(db, cfg, &["PoisonFaster"]).max(f64::EPSILON);
-    let duration = poison_duration(env, db, cfg, &crit_dot_cfg, rate_mod);
+    let keywords = KeywordFlags::POISON | KeywordFlags::CHAOS_DOT;
+    let global = EvalConfig::default();
+    let enemy_rate = env
+        .enemy_db
+        .sum(ModType::Inc, &["SelfPoisonFaster"], &global);
+    let rate_mod = (modifier(db, cfg, &["PoisonFaster"]) + enemy_rate / 100.0).max(f64::EPSILON);
+    let duration = poison_duration(env, db, cfg, &dot_cfg_for(cfg, keywords, true), rate_mod);
     out.set("PoisonDuration", duration);
 
     let chaos_has_dmg = out.stat("ChaosHitAverage") > 0.0;
@@ -144,7 +166,18 @@ pub(in crate::calc::offence) fn calc_poison(
         * poison_prob
         * additional
         * state.active(duration)
+        * skill_data_num(db, cfg, "stackMultiplier").unwrap_or(1.0)
         * state.quantity;
+    let mut stacks = limited_stacks(db, cfg, state, additional, stacks);
+    let configured = env.config.number("multiplierPoisonOnEnemy").unwrap_or(0.0);
+    if stacks < additional && configured == 0.0 {
+        cfg.conditions.insert("NonPoisonedOnly".to_owned(), true);
+    }
+    if db.get_condition("NonPoisonedOnly", cfg) {
+        stacks = stacks.min(additional);
+    }
+    let hit_dot_cfg = dot_cfg_for(cfg, keywords, false);
+    let crit_dot_cfg = dot_cfg_for(cfg, keywords, true);
     let never_crit = db.flag(&["AilmentsAreNeverFromCrit"], cfg);
 
     let hit_mult = if chaos_has_dmg && chances.chaos_poison > 0.0 && on_hit > 0.0 {
@@ -166,12 +199,10 @@ pub(in crate::calc::offence) fn calc_poison(
         state,
         crit_mult,
         never_crit,
-        emit_parts.then_some(&mut *out),
+        Some(&mut *out),
     );
-    if emit_parts {
-        out.set("PoisonDotMulti", hit_multi);
-        out.set("CritPoisonDotMulti", crit_multi);
-    }
+    out.set("PoisonDotMulti", hit_multi);
+    out.set("CritPoisonDotMulti", crit_multi);
     let (chance_out, base_avg) =
         weight_ailment(state.crit_chance, on_hit, on_crit, hit_avg, crit_avg);
     out.set("PoisonChance", chance_out);
@@ -179,11 +210,8 @@ pub(in crate::calc::offence) fn calc_poison(
     if base_dps <= 0.0 {
         return 0.0;
     }
-    if emit_parts {
-        let (_, dot_multi) =
-            weight_ailment(state.crit_chance, on_hit, on_crit, hit_multi, crit_multi);
-        out.set("PoisonDotMulti", dot_multi);
-    }
+    let (_, dot_multi) = weight_ailment(state.crit_chance, on_hit, on_crit, hit_multi, crit_multi);
+    out.set("PoisonDotMulti", dot_multi);
     let effect_mod = modifier(db, &crit_dot_cfg, &["AilmentEffect"]);
     let eff_mult = dot_effective_mult(env, &crit_dot_cfg, "Chaos");
     out.set("PoisonEffMult", eff_mult);

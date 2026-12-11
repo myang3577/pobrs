@@ -1,5 +1,4 @@
 poe1/config/conditionEnemyColdResZero
-poe1/config/conditionEnemyCursed
 poe1/config/conditionEnemyExcommunicated
 poe1/config/conditionEnemyFireResZero
 poe1/config/conditionEnemyHallowingFlame

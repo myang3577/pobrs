@@ -1,22 +1,8 @@
-poe1/mods/#% chance to Poison with Melee Weapons
-poe1/mods/#% chance to cause Bleeding with Melee Weapons
 poe1/mods/#% reduced Duration of Ailments inflicted on you per Fortification
-poe1/mods/Arrows that Pierce have #% chance to inflict Bleeding
-poe1/mods/Attacks with One Handed Melee Weapons deal #% increased Damage with Ailments
-poe1/mods/Attacks with One Handed Weapons deal #% increased Damage with Ailments
 poe1/mods/Cannot be Chilled while Burning
 poe1/mods/Damage over Time Multiplier for Ailments is equal to Critical Strike Multiplier
 poe1/mods/Drops Burning Ground while moving, dealing # Fire Damage per second for # seconds
 poe1/mods/Grants Level # Scorching Ray
 poe1/mods/Hits that would Ignite instead Scorch
 poe1/mods/Increases and reductions to Maximum Mana also apply to Shock Effect at #% of their value
-poe1/mods/Melee Attacks Poison on Hit
-poe1/mods/Melee Attacks cause Bleeding
-poe1/mods/Melee Attacks have #% chance to Poison on Hit
-poe1/mods/Melee Attacks have #% chance to cause Bleeding
-poe1/mods/Melee Critical Strikes Poison the Enemy
-poe1/mods/Melee Critical Strikes have #% chance to Poison the Enemy
-poe1/mods/Melee Critical Strikes have #% chance to cause Bleeding
-poe1/mods/Poisons inflicted by Sunder or Ground Slam on non-Poisoned Enemies deal #% increased Damage
-poe1/mods/Poisons you inflict on non-Poisoned Enemies deal #% increased Damage
 poe1/mods/Take # Fire Damage when you Ignite an Enemy

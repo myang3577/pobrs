@@ -7,21 +7,29 @@ use pob_core::mod_db::{EvalConfig, KeywordFlags, ModFlags, ModStore, ModType};
 use super::conversion::ConversionTable;
 use super::damage::{DamageCalc, base_range};
 use super::dot::{
-    DOT_DPS_CAP, ImpaleInput, calc_ignite, calc_impale, calc_poison, calc_skill_dot,
-    dot_effective_mult, dot_multiplier, finalize_combined_dps, show_average,
+    calc_bleed, calc_ignite, calc_poison, calc_skill_dot, finalize_combined_dps, impale_hit,
+    show_average,
 };
 use super::hit::hit_pass::quantity_multiplier;
-use super::hit::misc::{Chances, read_chances};
+use super::hit::misc::read_chances;
 use super::hit::ruthless::RuthlessBlows;
 use super::skill::MainSkill;
 use super::timing;
 use crate::calc::breakdown::offence::AilmentOutput;
-use crate::calc::modlib::{modifier, skill_data_flag, skill_data_num};
+use crate::calc::modlib::{skill_data_flag, skill_data_num};
 use crate::calc::output::Poe1CalcOutput;
 use crate::calc::setup::Env;
+use crate::mod_parser::weapons::WEAPON_1H;
 
-const BLEED_DURATION_BASE: f64 = 5.0;
-const BLEED_PERCENT_BASE: f64 = 70.0;
+/// Ailment damage per second of one hand, or of both.
+#[derive(Clone, Copy, Default)]
+pub(super) struct HandAilments {
+    pub(super) bleed_dps: f64,
+    pub(super) ignite_dps: f64,
+    pub(super) total_poison_dps: f64,
+    /// Damage that a hit adds to the impales on the enemy.
+    pub(super) impale_hit: f64,
+}
 
 #[derive(Debug, Clone, Copy, Default)]
 pub(super) struct AilmentSummary {
@@ -80,8 +88,8 @@ pub(in crate::calc) fn dot_cfg_for(
         ModFlags::NONE
     };
     let mut dot_cfg = cfg.clone();
-    dot_cfg.flags =
-        ModFlags::DOT | ModFlags::AILMENT | (cfg.flags & ModFlags::POE1_WEAPON_MASK) | melee_hit;
+    let weapon = ModFlags::POE1_WEAPON_MASK | WEAPON_1H;
+    dot_cfg.flags = ModFlags::DOT | ModFlags::AILMENT | (cfg.flags & weapon) | melee_hit;
     let base_kw = KeywordFlags::from_bits(cfg.keyword_flags.bits() & !KeywordFlags::HIT.bits());
     dot_cfg.keyword_flags = base_kw | kw | KeywordFlags::AILMENT;
     dot_cfg
@@ -160,125 +168,26 @@ pub(super) fn duration_base(db: &dyn ModStore, name: &str, base: f64, cfg: &Eval
         .unwrap_or(base)
 }
 
-/// Applies a configured stack potential override (`<Ailment>StackPotentialOverride`).
-pub(super) fn stacks_with_override(
+/// The stack potential of an ailment, and the roll of its damage in percent. The option
+/// `<ailment>StackPotentialOverride` replaces the potential only.
+pub(super) fn stack_potential(
     db: &dyn ModStore,
-    name: &str,
+    ailment: &str,
     stacks: f64,
-    cfg: &EvalConfig,
-) -> f64 {
-    // The override divided by the stack maximum is the potential, so it equals the stack count.
-    db.override_val(&[name], cfg)
+    max_stacks: f64,
+) -> (f64, f64) {
+    let name = format!("{ailment}StackPotentialOverride");
+    let potential = db
+        .override_val(&[&name], &EvalConfig::default())
         .and_then(|v| v.as_number())
         .unwrap_or(stacks)
-}
-
-pub(super) fn ailment_roll_avg(stacks: f64, max_stacks: f64) -> (f64, f64) {
-    let potential = stacks / max_stacks;
-    let roll_avg = if potential > 1.0 {
+        / max_stacks;
+    let roll = if potential > 1.0 {
         (stacks - (max_stacks - 1.0) / 2.0) / (stacks + 1.0) * 100.0
     } else {
         50.0
     };
-    (potential, roll_avg)
-}
-
-fn bleed_side_avg(
-    db: &dyn ModStore,
-    dot_cfg: &EvalConfig,
-    state: &HitState<'_>,
-    roll_avg: f64,
-    force_non_crit: bool,
-) -> f64 {
-    let (min, max) = source_range(db, dot_cfg, state, 0, 0);
-    let multi = dot_multiplier(db, dot_cfg, "PhysicalDotMultiplier", force_non_crit);
-    (min + (max - min) * roll_avg / 100.0) * multi
-}
-
-fn calc_bleed(
-    env: &Env<'_>,
-    db: &dyn ModStore,
-    cfg: &EvalConfig,
-    chances: Chances,
-    state: &HitState<'_>,
-    AilmentOutput { out, breakdown }: AilmentOutput<'_>,
-) -> f64 {
-    if (chances.bleed_hit + chances.bleed_crit) <= 0.0
-        || db.flag(&["DealNoPhysical", "DealNoDamage"], cfg)
-    {
-        return 0.0;
-    }
-    let hit_dot_cfg = dot_cfg_for(cfg, KeywordFlags::BLEED | KeywordFlags::PHYSICAL_DOT, false);
-    let crit_dot_cfg = dot_cfg_for(cfg, KeywordFlags::BLEED | KeywordFlags::PHYSICAL_DOT, true);
-    let max_stacks = db
-        .override_val(&["BleedStacksMax"], cfg)
-        .and_then(|v| v.as_number())
-        .unwrap_or_else(|| db.sum(ModType::Base, &["BleedStacksMax"], cfg))
-        .max(1.0);
-    let rate_mod = modifier(db, cfg, &["BleedFaster"]).max(f64::EPSILON);
-    let dur_mod = modifier(
-        db,
-        &crit_dot_cfg,
-        &[
-            "EnemyBleedDuration",
-            "EnemyAilmentDuration",
-            "DamagingAilmentDuration",
-        ],
-    )
-    .max(0.0);
-    let base = skill_duration(db, cfg, "bleed", BLEED_DURATION_BASE);
-    let duration = duration_base(db, "BleedDurationBase", base, &crit_dot_cfg) * dur_mod / rate_mod
-        * timing::debuff_duration_mult(env, cfg);
-    out.set("BleedStacksMax", max_stacks);
-    out.set("BleedDuration", duration);
-
-    let cc = state.crit_chance / 100.0;
-    let bleed_prob = (chances.bleed_hit * (1.0 - cc) + chances.bleed_crit * cc) / 100.0;
-    let bleed_stacks = state.hit_chance / 100.0 * bleed_prob * state.active(duration);
-    let override_potential = db
-        .override_val(&["BleedStackPotentialOverride"], cfg)
-        .and_then(|v| v.as_number())
-        .map(|v| v / max_stacks);
-    let potential = override_potential.unwrap_or(bleed_stacks / max_stacks);
-    let roll_avg = if potential > 1.0 {
-        (bleed_stacks - (max_stacks - 1.0) / 2.0) / (bleed_stacks + 1.0) * 100.0
-    } else {
-        50.0
-    };
-    out.set("BleedStackPotential", potential);
-    out.set("BleedRollAverage", roll_avg);
-    let never_crit = db.flag(&["AilmentsAreNeverFromCrit"], cfg);
-
-    let hit_avg = bleed_side_avg(db, &hit_dot_cfg, state, roll_avg, true);
-    let crit_avg = bleed_side_avg(db, &crit_dot_cfg, state, roll_avg, never_crit);
-    let ailment_crit = 100.0 * (1.0 - (1.0 - cc).powf(potential.max(1.0)));
-    let (chance_out, base_avg) = weight_ailment(
-        ailment_crit,
-        chances.bleed_hit,
-        chances.bleed_crit,
-        hit_avg,
-        crit_avg,
-    );
-    out.set("BleedChance", chance_out);
-    let base_dps = base_avg * BLEED_PERCENT_BASE / 100.0 * state.ailment_effect;
-    if base_dps <= 0.0 {
-        return 0.0;
-    }
-    let effect_mod = modifier(db, &crit_dot_cfg, &["AilmentEffect"]);
-    let eff_mult = dot_effective_mult(env, &crit_dot_cfg, "Physical");
-    out.set("BleedStacks", bleed_stacks);
-    out.set("BleedEffMult", eff_mult);
-    let applied_stacks = bleed_stacks.min(max_stacks);
-    if let Some(b) = breakdown {
-        b.add_ailment_dps_components(
-            (base_dps, effect_mod, rate_mod, eff_mult, applied_stacks),
-            DOT_DPS_CAP,
-        );
-    }
-    let dps = (base_dps * effect_mod * rate_mod * applied_stacks * eff_mult).min(DOT_DPS_CAP);
-    out.set("BleedDPS", dps);
-    out.set("BleedDamage", dps * duration);
-    dps
+    (potential, roll)
 }
 
 /// Cooldown that limits the ignites of a skill. Upstream does not see the one of a triggered
@@ -295,30 +204,42 @@ fn ignite_cooldown(
     out.stats.get("Cooldown").copied()
 }
 
-/// Calculates damaging ailments, Impale, `TotalDot`, `TotalDotDPS`, and `CombinedDPS`.
-pub(super) fn calculate(
+/// The pass of one weapon, or of a skill without a weapon.
+pub(super) struct Hand<'a, 'e> {
+    pub(super) skill: &'a MainSkill<'e>,
+    pub(super) db: &'a dyn ModStore,
+    pub(super) cfg: EvalConfig,
+}
+
+/// Damage conversion of the source damage of ailments. Upstream takes the one of the skill for
+/// both hands, and not the one of the hand (`CalcOffence.lua:77`).
+pub(super) fn conversion(main: &Hand<'_, '_>) -> ConversionTable {
+    let mut cfg = main.cfg.clone();
+    for hand in ["MainHandAttack", "OffHandAttack"] {
+        cfg.conditions.remove(hand);
+    }
+    ConversionTable::build(main.db, &cfg)
+}
+
+/// Runs the ailment pass of one hand. `hits` is the number of hits per second of the skill,
+/// which both hands share.
+pub(super) fn run_hand(
     env: &Env<'_>,
-    skill: &MainSkill<'_>,
-    db: &dyn ModStore,
-    cfg: &EvalConfig,
-    emit_poison_parts: bool,
+    hand: &mut Hand<'_, '_>,
+    (hits, table): (f64, &ConversionTable),
     out: &mut Poe1CalcOutput,
     breakdown: Option<&mut StatBreakdown>,
-) -> AilmentSummary {
-    let total_dps = out.stat("TotalDPS");
+) -> HandAilments {
+    let Hand { skill, db, cfg } = hand;
+    let (skill, db) = (*skill, *db);
     let crit_chance = out.stat("CritChance");
     let dps_multiplier = timing::dps_multiplier(db, cfg);
-    let speed = timing::hit_rate(out) * dps_multiplier;
-    let show_avg = show_average(skill, db, cfg, out);
-    let impale_stored = out.stat("impaleStoredHitAvg");
-
-    let table = ConversionTable::build(db, cfg);
     let mut base = [(0.0, 0.0); 5];
     for (idx, slot) in base.iter_mut().enumerate() {
         *slot = base_range(env, skill, db, cfg, idx);
     }
     let state = HitState {
-        speed,
+        speed: hits * dps_multiplier,
         dps_multiplier,
         ailment_effect: RuthlessBlows::new(env, db, cfg).ailment_effect()
             * timing::warcry::ailment_multiplier(db, out),
@@ -327,21 +248,30 @@ pub(super) fn calculate(
         quantity: quantity_multiplier(db, cfg, out),
         on_death: skill_data_flag(db, cfg, "triggeredOnDeath"),
         ignite_cooldown: ignite_cooldown(skill, db, cfg, out),
-        show_average: show_avg,
-        table: &table,
+        show_average: show_average(skill, db, cfg, out),
+        table,
         base,
     };
-
-    let chances = read_chances(env, skill, db, cfg, crit_chance, out);
+    let chances = read_chances(env, skill, db, cfg, out);
+    let totems = if skill.has_flag("totem") {
+        Some(totem_limit(env, db, cfg))
+    } else {
+        None
+    };
     let mut output = AilmentOutput { out, breakdown };
-    let bleed_dps = calc_bleed(env, db, cfg, chances, &state, output.for_stat("BleedDPS"));
-    let total_poison_dps = calc_poison(
+    let bleed_dps = calc_bleed(
         env,
-        db,
-        cfg,
+        (db, cfg),
         chances,
         &state,
-        emit_poison_parts,
+        totems,
+        output.for_stat("BleedDPS"),
+    );
+    let total_poison_dps = calc_poison(
+        env,
+        (db, cfg),
+        chances,
+        &state,
         output.for_stat("PoisonDPS"),
     );
     let ignite_dps = calc_ignite(
@@ -354,21 +284,46 @@ pub(super) fn calculate(
         output.for_stat("IgniteDPS"),
     );
     let out = output.out;
+    let impale_hit = impale_hit(env, db, cfg, (chances.impale_hit, chances.impale_crit), out);
+    HandAilments {
+        bleed_dps,
+        ignite_dps,
+        total_poison_dps,
+        impale_hit,
+    }
+}
+
+/// Totems that use the skill (`CalcOffence.lua:4502`).
+fn totem_limit(env: &Env<'_>, db: &dyn ModStore, cfg: &EvalConfig) -> f64 {
+    env.db
+        .override_val(&["TotemsSummoned"], &EvalConfig::default())
+        .and_then(|v| v.as_number())
+        .unwrap_or_else(|| {
+            db.sum(
+                ModType::Base,
+                &["ActiveTotemLimit", "ActiveBallistaLimit"],
+                cfg,
+            )
+        })
+}
+
+/// Sets Impale, `TotalDot`, `TotalDotDPS`, and `CombinedDPS` after the ailment passes.
+pub(super) fn finish(
+    env: &Env<'_>,
+    hand: &Hand<'_, '_>,
+    ailments: HandAilments,
+    out: &mut Poe1CalcOutput,
+) -> AilmentSummary {
+    let Hand { skill, db, cfg } = hand;
+    let (skill, db) = (*skill, *db);
+    let dps_multiplier = timing::dps_multiplier(db, cfg);
+    let speed = timing::hit_rate(out) * dps_multiplier;
     let show_avg = show_average(skill, db, cfg, out);
-    let impale_dps = calc_impale(
-        env,
-        db,
-        cfg,
-        ImpaleInput {
-            speed: state.quantity * if show_avg { dps_multiplier } else { speed },
-            hit_chance: state.hit_chance,
-            crit_chance,
-            stored_hit_avg: impale_stored,
-            on_hit: chances.impale_hit,
-            on_crit: chances.impale_crit,
-        },
-        out,
-    );
+    let uses = quantity_multiplier(db, cfg, out) * if show_avg { dps_multiplier } else { speed };
+    let impale_dps = ailments.impale_hit * uses;
+    if ailments.impale_hit > 0.0 {
+        out.set("ImpaleDPS", impale_dps);
+    }
     let total_dot = calc_skill_dot(env, skill, db, cfg, out);
     if show_avg {
         super::leech::set_gain_per_hit(out);
@@ -376,21 +331,20 @@ pub(super) fn calculate(
     let cull = finalize_combined_dps(
         db,
         cfg,
-        total_dps,
-        bleed_dps,
-        total_poison_dps,
-        ignite_dps,
+        out.stat("TotalDPS"),
+        ailments.bleed_dps,
+        ailments.total_poison_dps,
+        ailments.ignite_dps,
         impale_dps,
         total_dot,
         speed,
         show_avg,
         out,
     );
-
     AilmentSummary {
-        bleed_dps,
-        ignite_dps,
-        total_poison_dps,
+        bleed_dps: ailments.bleed_dps,
+        ignite_dps: ailments.ignite_dps,
+        total_poison_dps: ailments.total_poison_dps,
         impale_dps,
         total_dot,
         decay_dps: out.stat("DecayDPS"),

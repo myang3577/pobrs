@@ -3,8 +3,8 @@
 use pob_core::mod_db::{EvalConfig, KeywordFlags, ModStore, ModType};
 
 use super::super::ailments::{
-    HitState, ailment_roll_avg, dot_cfg_for, duration_base, source_range, stacks_with_override,
-    weight_ailment, weighted_ignite_dot_multi,
+    HitState, dot_cfg_for, duration_base, source_range, stack_potential, weight_ailment,
+    weighted_ignite_dot_multi,
 };
 use super::super::damage::TYPE_FLAGS;
 use super::super::hit::misc::Chances;
@@ -175,7 +175,12 @@ pub(in crate::calc::offence) fn calc_ignite(
     }
     let hit_dot_cfg = dot_cfg_for(cfg, KeywordFlags::IGNITE | KeywordFlags::FIRE_DOT, false);
     let crit_dot_cfg = dot_cfg_for(cfg, KeywordFlags::IGNITE | KeywordFlags::FIRE_DOT, true);
-    let rate_mod = (modifier(db, cfg, &["IgniteBurnFaster"])
+    let enemy_rate = env.enemy_db.sum(
+        ModType::Inc,
+        &["SelfIgniteBurnFaster"],
+        &EvalConfig::default(),
+    );
+    let rate_mod = ((modifier(db, cfg, &["IgniteBurnFaster"]) + enemy_rate / 100.0)
         / modifier(db, cfg, &["IgniteBurnSlower"]).max(f64::EPSILON))
     .max(f64::EPSILON);
     let duration = ignite_duration(env, db, cfg, &crit_dot_cfg, rate_mod);
@@ -188,8 +193,7 @@ pub(in crate::calc::offence) fn calc_ignite(
     out.set("IgniteChancePerHit", chance_per_hit);
     let active = active_hits(state, duration, out);
     let stacks = state.hit_chance / 100.0 * (chance_per_hit / 100.0) * active;
-    let stacks = stacks_with_override(db, "IgniteStackPotentialOverride", stacks, cfg);
-    let (potential, roll_avg) = ailment_roll_avg(stacks, max_stacks);
+    let (potential, roll_avg) = stack_potential(db, "Ignite", stacks, max_stacks);
     out.set("IgniteStackPotential", potential);
     out.set("IgniteRollAverage", roll_avg);
     let never_crit = db.flag(&["AilmentsAreNeverFromCrit"], cfg);
@@ -207,7 +211,7 @@ pub(in crate::calc::offence) fn calc_ignite(
             out.set(&format!("Ignite{}Max", DAMAGE_TYPES[idx]), max);
         }
     }
-    let ailment_crit = 100.0 * (1.0 - (1.0 - cc).powf(potential.max(1.0)));
+    let ailment_crit = 100.0 * (1.0 - (1.0 - cc).powf(stacks.max(1.0)));
     let (chance_out, base_avg) = weight_ailment(
         ailment_crit,
         chances.ignite_hit,

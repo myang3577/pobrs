@@ -1,16 +1,7 @@
 poe1/mods/# to # Added Attack Lightning Damage per # Accuracy Rating
-poe1/mods/# to # Added Cold Damage with Claw Attacks
-poe1/mods/# to # Added Cold Damage with Sword Attacks
-poe1/mods/# to # Added Fire Damage with Sword Attacks
-poe1/mods/# to # Added Lightning Damage with Claw Attacks
-poe1/mods/# to # Added Lightning Damage with Sword Attacks
 poe1/mods/#% chance to deal Double Damage if you've cast Vulnerability in the past # seconds
-poe1/mods/#% increased Accuracy Rating with Claws
-poe1/mods/#% increased Accuracy Rating with Swords
 poe1/mods/#% increased Unearth Damage
-poe1/mods/#% of Physical Damage from Hits with this Weapon is Converted to a random Element
 poe1/mods/#% reduced Lightning Damage
-poe1/mods/+# to Accuracy Rating with Swords
 poe1/mods/Gain #% of Physical Damage as a Random Element if you've cast Elemental Weakness in the past # seconds
 poe1/mods/Hits against you Overwhelm #% of Physical Damage Reduction
 poe1/mods/Hits have #% chance to ignore Enemy Physical Damage Reduction while you have Sacrificial Zeal

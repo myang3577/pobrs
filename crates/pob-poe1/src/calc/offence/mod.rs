@@ -20,8 +20,8 @@ mod timing;
 
 use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModType};
 
-use self::ailments::AilmentSummary;
 pub(super) use self::ailments::dot_cfg_for;
+use self::ailments::{AilmentSummary, Hand, HandAilments};
 pub(super) use self::dot::DOT_DPS_CAP;
 use self::hit::breakdown::{SkillStage, capture_skill};
 use self::hit::hands::{self, Passes};
@@ -34,48 +34,6 @@ use self::timing::Timing;
 pub(in crate::calc) use self::timing::warcry::exert_mods;
 use super::output::Poe1CalcOutput;
 use super::setup::Env;
-
-/// Secondary stats that upstream `combineStat` sets for a skill that hits with both weapons.
-/// Stats that neither hand produced (for example `ChillDuration` of a physical skill) end up `0`.
-const COMBINED_SECONDARY_STATS: &[&str] = &[
-    "PvpAverageDamage",
-    "PvpTotalDPS",
-    "BleedChance",
-    "PoisonChance",
-    "TotalPoisonDPS",
-    "TotalPoisonStacks",
-    "IgniteChance",
-    "ChillEffectMod",
-    "ChillDuration",
-    "ShockChance",
-    "ShockDuration",
-    "ShockEffectMod",
-    "FreezeChance",
-    "FreezeDurationMod",
-    "ScorchChance",
-    "ScorchEffectMod",
-    "ScorchDuration",
-    "BrittleChance",
-    "BrittleEffectMod",
-    "BrittleDuration",
-    "SapChance",
-    "SapEffectMod",
-    "SapDuration",
-    "ImpaleChance",
-    "ImpaleStoredDamage",
-];
-
-fn zero_unset_combined_stats(out: &mut Poe1CalcOutput, show_average: bool) {
-    for stat in COMBINED_SECONDARY_STATS {
-        // Upstream combines `TotalPoisonAverageDamage` instead of `TotalPoisonStacks` here.
-        if show_average && *stat == "TotalPoisonStacks" {
-            continue;
-        }
-        if !out.stats.contains_key(*stat) {
-            out.set(stat, 0.0);
-        }
-    }
-}
 
 fn seed_offence_pools(dst: &mut Poe1CalcOutput, src: &Poe1CalcOutput) {
     for key in [
@@ -240,14 +198,7 @@ fn calculate_enabled_skill(
     let passes = hands::run(env, (skill, &mut db, &cfg), off_hand, out, &mut capture);
     let primary = (skill, &db, &cfg);
     let total_dps = finish_hits(env, primary, &passes, out);
-    let summary = finish_skill_ailments(
-        env,
-        primary,
-        mirage.as_ref(),
-        (total_dps, passes.hands.is_some()),
-        out,
-        breakdown,
-    );
+    let summary = finish_skill_ailments(env, primary, mirage.as_ref(), passes, out, breakdown);
     (total_dps, summary, mirage)
 }
 
@@ -317,23 +268,19 @@ fn finish_skill_ailments(
     env: &Env<'_>,
     (skill, db, cfg): SkillStore<'_, '_>,
     mirage: Option<&skill_misc::mirage::MirageSummary>,
-    (total_dps, dual_wield): (f64, bool),
+    passes: Passes<'_, '_>,
     out: &mut Poe1CalcOutput,
     mut breakdown: Option<&mut pob_core::breakdown::StatBreakdown>,
 ) -> AilmentSummary {
-    let mut summary = ailments::calculate(
-        env,
+    let total_dps = out.stat("TotalDPS");
+    let mut hand = Hand {
         skill,
         db,
-        cfg,
-        !dual_wield,
-        out,
-        breakdown.as_deref_mut(),
-    );
+        cfg: cfg.clone(),
+    };
+    let inflicted = run_ailments(env, &mut hand, passes, out, breakdown.as_deref_mut());
+    let mut summary = ailments::finish(env, &hand, inflicted, out);
     let show_avg = dot::show_average(skill, db, cfg, out);
-    if dual_wield {
-        zero_unset_combined_stats(out, show_avg);
-    }
     if let Some(b) = breakdown.as_deref_mut() {
         super::breakdown::offence::capture_skill_ailment(b, db, cfg, out);
     }
@@ -378,6 +325,50 @@ fn finish_skill_ailments(
         }
     }
     summary
+}
+
+/// Runs the ailment passes of a skill, with one pass for each weapon of a dual wielded attack.
+fn run_ailments(
+    env: &Env<'_>,
+    main: &mut Hand<'_, '_>,
+    passes: Passes<'_, '_>,
+    out: &mut Poe1CalcOutput,
+    mut breakdown: Option<&mut pob_core::breakdown::StatBreakdown>,
+) -> HandAilments {
+    let table = ailments::conversion(main);
+    let hits = (timing::hit_rate(out), &table);
+    let Some((mut main_out, mut off)) = passes.hands else {
+        return ailments::run_hand(env, main, hits, out, breakdown);
+    };
+    hit::misc::calculate(env, main.skill, main.db, &main.cfg, &mut main_out);
+    let main_ailments =
+        ailments::run_hand(env, main, hits, &mut main_out, breakdown.as_deref_mut());
+    let mut off_hand = Hand {
+        skill: off.skill,
+        db: &off.db,
+        cfg: off.cfg,
+    };
+    // Both hands share the conditions that an ailment sets.
+    for condition in ["SingleBleed", "NonPoisonedOnly"] {
+        if let Some(active) = main.cfg.conditions.get(condition) {
+            off_hand
+                .cfg
+                .conditions
+                .insert(condition.to_owned(), *active);
+        }
+    }
+    hit::misc::calculate(env, off.skill, &off.db, &off_hand.cfg, &mut off.out);
+    let breakdown = breakdown.filter(|b| b.components.is_empty());
+    let off_ailments = ailments::run_hand(env, &mut off_hand, hits, &mut off.out, breakdown);
+    let show_average = dot::show_average(main.skill, main.db, &main.cfg, out);
+    let ignites_stack = main.db.flag(&["IgniteCanStack"], &main.cfg);
+    dot::combine_hands(
+        (&main_out, main_ailments),
+        (&off.out, off_ailments),
+        passes.double_hits,
+        (show_average, ignites_stack),
+        out,
+    )
 }
 
 pub(super) fn breakdown(
@@ -466,20 +457,4 @@ pub(super) fn calculate(env: &Env<'_>, out: &mut Poe1CalcOutput) {
         costs::set_warnings(env, skill, es_protects_mana, out);
     }
     skill_misc::full_dps::calculate(env, out);
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn show_average_leaves_total_poison_stacks_unset_for_dual_wield() {
-        let mut shown = Poe1CalcOutput::default();
-        zero_unset_combined_stats(&mut shown, true);
-        assert!(!shown.stats.contains_key("TotalPoisonStacks"));
-        assert!(shown.stats.contains_key("TotalPoisonDPS"));
-        let mut hidden = Poe1CalcOutput::default();
-        zero_unset_combined_stats(&mut hidden, false);
-        assert_eq!(hidden.stat("TotalPoisonStacks"), 0.0);
-    }
 }
