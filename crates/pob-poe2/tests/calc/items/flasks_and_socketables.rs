@@ -143,7 +143,7 @@ fn recoup_outputs_exist_without_finite_hits() -> Result<(), String> {
     );
     let out = eval_build(&json!([]), &json!([]), "", "", &config)?;
     // Enemies that deal no damage never kill the player, so the hits to die are infinite.
-    assert_eq!(out.number("TotalNumberOfHits"), None);
+    assert_eq!(out.number("TotalNumberOfHits"), Some(f64::INFINITY));
     assert_eq!(num(&out, "TotalLifeRecoupRecovery")?, 0.0);
     Ok(())
 }

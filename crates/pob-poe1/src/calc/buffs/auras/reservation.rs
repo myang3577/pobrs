@@ -1,6 +1,8 @@
 //! Reservations of the player's active skills.
 
+use pob_core::build_xml::SkillGroup;
 use pob_data_gen::constants::Poe1Constants;
+use pob_data_gen::game_data::SkillDef;
 
 use super::{lacks_required_item, skill_disabled};
 use crate::calc::buffs::gems::buff_effect::{build_skill_buff_setup, skill_cfg};
@@ -28,4 +30,21 @@ pub(super) fn reserved_by(
         return [Reserved::default(); 2];
     }
     skill_reservation(&setup, &types, &cfg)
+}
+
+/// Percentages of mana and life that the skill `skill` of the group `spec` reserves
+/// (`skillData.<pool>ReservedPercent`).
+pub(in crate::calc) fn reserved_percent(
+    env: &Env<'_>,
+    spec: &SkillGroup,
+    skill: &SkillDef,
+) -> [f64; 2] {
+    gems::enabled_groups(env)
+        .iter()
+        .filter(|group| std::ptr::eq(group.spec, spec))
+        .flat_map(|group| group.actives.iter().map(move |active| (group, active)))
+        .find(|(_, active)| active.effect.skill.id == skill.id)
+        .map_or([0.0; 2], |(group, active)| {
+            reserved_by(env, &active.effect, group, env.constants).map(|pool| pool.percent)
+        })
 }

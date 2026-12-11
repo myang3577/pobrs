@@ -204,16 +204,22 @@ pub(super) fn calculate_with(
             breakdown::capture_defence(b, stage, env);
         }
     };
-    for condition in super::offence::main_skill_conditions(env) {
-        env.db.state.set_condition(condition, true);
+    if env.mode.combat() {
+        for condition in super::offence::main_skill_conditions(env) {
+            env.db.state.set_condition(condition, true);
+        }
     }
-    for m in super::offence::exert_mods(env) {
-        env.db.add_mod(m);
+    if env.mode.buffs() {
+        for m in super::offence::exert_mods(env) {
+            env.db.add_mod(m);
+        }
     }
     if let Some(brands) = super::offence::active_brands(env) {
         env.db.state.set_multiplier("ActiveBrand", brands);
     }
-    super::shrines::apply(env);
+    if env.mode.combat() {
+        super::shrines::apply(env);
+    }
     charges::calculate(env, out, false);
     if let Some((limit, summoned)) = super::offence::totems_summoned(env) {
         out.set("ActiveTotemLimit", limit);
@@ -236,7 +242,9 @@ pub(super) fn calculate_with(
     life_and_mana(env, out);
     // Auras and the final life and mana can change charge limits and conditions.
     charges::calculate(env, out, true);
-    recoup_degen::fortify_and_rage(env, out);
+    if env.mode.combat() {
+        recoup_degen::fortify_and_rage(env, out);
+    }
     super::buffs::apply_enemy_effects(env, out);
     reservation::output_reservation(env, reserved, out);
     super::buffs::flasks::apply_tinctures(
@@ -274,7 +282,9 @@ pub(super) fn calculate_with(
 
 /// Calculates the attributes of a minion (`CalcPerform.lua:2036`).
 pub(super) fn minion_attributes(env: &mut Env<'_>, out: &mut Poe1CalcOutput) {
-    super::shrines::apply(env);
+    if env.mode.combat() {
+        super::shrines::apply(env);
+    }
     attributes(env, out, &mut |_, _| {});
 }
 
@@ -290,7 +300,9 @@ pub(super) fn calculate_minion(env: &mut Env<'_>, with_hit_pool: bool, out: &mut
     resistances::resistances(env, out, &mut capture);
     life_and_mana(env, out);
     charges::calculate(env, out, true);
-    recoup_degen::fortify_and_rage(env, out);
+    if env.mode.combat() {
+        recoup_degen::fortify_and_rage(env, out);
+    }
     super::buffs::apply_minion_effects(env, out);
     // The skills of a minion do not reserve.
     reservation::output_reservation(env, [reservation::Reserved::default(); 2], out);

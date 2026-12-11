@@ -6,8 +6,6 @@ import type {
   BuildImportSummary,
   BuildSummary,
   BuildView,
-  ConfigKind,
-  ConfigView,
   ExportedBuild,
   GameInfo,
   GemView,
@@ -34,12 +32,14 @@ import {
   parseStringArray,
   parseStringMap,
 } from "./primitives";
-import { parseFullDpsSkillRows, parseNonFiniteStats } from "./breakdown";
+import { parseFullDpsSkillRows, parseNonFiniteStats } from "./calcs/breakdown";
 import { parseTreeChoices, parseTreeFields } from "./tree";
 import { parseAllocationCounts } from "./tree/allocation-counts";
+import { parseConfigView } from "./config";
 import { parseGroupWeaponSets } from "./gems";
 import { parseItemView } from "./items";
 import { parseLoadouts } from "./compare/loadouts";
+import { parseSidebarView } from "./calcs/sidebar";
 
 function parseGameInfo(value: unknown, command: string, field: string): GameInfo {
   const obj = expectRecord(value, command, field);
@@ -189,22 +189,6 @@ function parseSkillGroupView(value: unknown, command: string, index: number): Sk
   };
 }
 
-function parseConfigKind(value: unknown, command: string): ConfigKind {
-  if (value === "bool" || value === "number" || value === "text") {
-    return value;
-  }
-  throw invalidResponse(command, "expected config 'kind' to be 'bool', 'number', or 'text'");
-}
-
-function parseConfigView(value: unknown, command: string, index: number): ConfigView {
-  const obj = expectRecord(value, command, `config[${index}]`);
-  return {
-    kind: parseConfigKind(obj["kind"], command),
-    name: expectString(obj, "name", command),
-    value: expectString(obj, "value", command),
-  };
-}
-
 function parseSetSummaries(
   obj: Readonly<Record<string, unknown>>,
   key: string,
@@ -255,6 +239,7 @@ function parseBuildView(value: unknown, command: string): BuildView {
     notes: expectString(obj, "notes", command),
     pantheon_major: expectNullableString(obj, "pantheon_major", command),
     pantheon_minor: expectNullableString(obj, "pantheon_minor", command),
+    sidebar: parseSidebarView(obj["sidebar"], command),
     skill_sets: parseSetSummaries(obj, "skill_sets", command),
     skills: expectArray(obj, "skills", command).map((entry, idx) =>
       parseSkillGroupView(entry, command, idx),
@@ -295,6 +280,6 @@ export {
   parseOptionalBuildView,
 };
 export { parseOptionalPath } from "./primitives";
+export { parseCalcsInspectView, parseOptionalStatBreakdown } from "./calcs/breakdown";
 export { parseConfigSections } from "./config";
-export { parseCalcsInspectView, parseOptionalStatBreakdown } from "./breakdown";
 export { parseItemDiffPreview, parseNodeDiffPreview, parseOptionalTreeGraphView } from "./tree";

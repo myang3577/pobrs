@@ -405,6 +405,8 @@ fn record_maximum_hits(
             } else if mh < second_min_hit {
                 second_min_hit = mh;
             }
+        } else {
+            out.set_unbounded(&key, f64::INFINITY);
         }
     }
     if second_min_hit.is_finite() {
@@ -443,18 +445,12 @@ fn record_ehp(
     );
     let enemy_skill_time = enemy_skill_time(env);
     out.set("enemySkillTime", enemy_skill_time);
-    // Upstream computes these without a finite check. Infinite values are not stored.
     let total_hits = mitigated_hits / (1.0 - configured_not_hit / 100.0);
     let survival = total_hits * enemy_skill_time;
-    if mitigated_hits.is_finite() && configured_not_hit < 100.0 {
-        let ehp = total_hits * total_damage;
-        out.set("NumberOfMitigatedDamagingHits", mitigated_hits);
-        if total_hits.is_finite() && ehp.is_finite() {
-            out.set("TotalNumberOfHits", total_hits);
-            out.set("TotalEHP", ehp);
-            out.set("EHPSurvivalTime", survival);
-        }
-    }
+    out.set_unbounded("NumberOfMitigatedDamagingHits", mitigated_hits);
+    out.set_unbounded("TotalNumberOfHits", total_hits);
+    out.set_unbounded("TotalEHP", total_hits * total_damage);
+    out.set_unbounded("EHPSurvivalTime", survival);
     if pools.life_loss.is_some() {
         record_life_loss(env, out, totals.life_loss, survival);
     }

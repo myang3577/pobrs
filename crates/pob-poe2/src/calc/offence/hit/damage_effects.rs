@@ -28,9 +28,12 @@ pub(in crate::calc::offence) fn damage_effects(
     let triple_chance = base("TripleDamageChance").min(100.0);
     let triple_effect = 2.0 * triple_chance / 100.0;
     let double_chance_on_crit = base("DoubleDamageChanceOnCrit").min(100.0);
-    let from_enemy = env
-        .enemy_db
-        .sum(ModType::Base, &["SelfDoubleDamageChance"], cfg);
+    let from_enemy = if env.mode.effective() {
+        env.enemy_db
+            .sum(ModType::Base, &["SelfDoubleDamageChance"], cfg)
+    } else {
+        0.0
+    };
     let any_double_chance =
         (base("DoubleDamageChance") + from_enemy + double_chance_on_crit * crit_chance / 100.0)
             .min(100.0);

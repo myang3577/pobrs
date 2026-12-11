@@ -12,11 +12,13 @@ mod player_conversion;
 use std::collections::BTreeMap;
 use std::rc::Rc;
 
-use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModFlags, ModStore, ModValue, StoreState};
+use pob_core::mod_db::{
+    EvalConfig, Mod, ModDB, ModFlags, ModQueries, ModStore, ModValue, StoreState,
+};
 
 use super::super::ailments::AilmentSummary;
 use super::super::timing::triggers::TriggerContext;
-use super::super::{SkillUse, calculate_skill_with, skill_misc};
+use super::super::{SkillDetails, SkillUse, calculate_skill_with, skill_misc};
 use super::MainSkill;
 use super::player::Player;
 use crate::calc::buffs::enemy_ailments::SkillAilments;
@@ -67,10 +69,7 @@ impl<'a> Minion<'a> {
         db.state.actors.insert("parent".to_owned(), &env.db);
         db.state.actors.insert("player".to_owned(), &env.db);
         db.state.actors.insert("enemy".to_owned(), &env.enemy_db);
-        // Calculations run in buffed, combat, and effective mode (`CalcSetup.lua:131-133`).
-        for condition in ["Buffed", "Combat", "Effective"] {
-            db.state.set_condition(condition, true);
-        }
+        env.mode.set_conditions(&mut db.state);
         // The repeat mode applies to the skills of every actor.
         for condition in ["averageRepeat", "alwaysFinalRepeat"] {
             if env.db.state.conditions.get(condition) == Some(&true) {
@@ -93,10 +92,12 @@ impl<'a> Minion<'a> {
             .filter(|skill| casts::can_cast(summon, skill))
             .map(uses)
             .collect();
-        for condition in skill_misc::recent_conditions(&skill) {
-            db.state.set_condition(condition, true);
+        if env.mode.combat() {
+            for condition in skill_misc::recent_conditions(&skill) {
+                db.state.set_condition(condition, true);
+            }
+            db.state.set_condition("UsedMinionSkillRecently", true);
         }
-        db.state.set_condition("UsedMinionSkillRecently", true);
         let limit = kind.def.limit.as_deref();
         let mut minion = Self {
             env: actor_env(env, db, items.gear),
@@ -144,6 +145,7 @@ impl<'a> Minion<'a> {
         mut self,
         player: &Player<'_>,
         with_hit_pool: bool,
+        mut queries: Option<&mut ModQueries<'_>>,
     ) -> (Poe1CalcOutput, f64, AilmentSummary) {
         defence::calculate_minion(&mut self.env, with_hit_pool, &mut self.out);
         let actor = Player::new(&self.env, &self.env.db, &self.out);
@@ -153,8 +155,15 @@ impl<'a> Minion<'a> {
             extra_mods: &trigger_mods,
             ..SkillUse::default()
         };
+        let details = SkillDetails {
+            breakdown: None,
+            queries: queries.as_deref_mut(),
+        };
         let (total_dps, summary, _) =
-            calculate_skill_with(&self.env, &actor, &self.skill, usage, &mut out, None);
+            calculate_skill_with(&self.env, &actor, &self.skill, usage, &mut out, details);
+        if let Some(queries) = queries {
+            queries.run_without_skill(&self.env.db, &self.env.enemy_db);
+        }
         (out, total_dps, summary)
     }
 
@@ -206,6 +215,7 @@ fn set_weapon_conditions(db: &mut ModDB<'_>, items: &MinionItems) {
     if items.weapon.item_type != "None" {
         worn.push(SlotItem {
             slot: "Weapon 1".to_owned(),
+            name: String::new(),
             item_type: items.weapon.item_type.clone(),
             defences: None,
             weapon: Some(items.weapon.clone()),
@@ -264,6 +274,7 @@ fn actor_env<'e>(env: &'e Env<'_>, db: ModDB<'e>, gear: Vec<SlotItem>) -> Env<'e
         enemy: env.enemy.clone(),
         class_id: env.class_id,
         gear,
+        mode: env.mode,
         doc: env.doc,
         data: env.data,
         parse_options: Rc::clone(&env.parse_options),

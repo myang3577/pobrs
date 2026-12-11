@@ -1,6 +1,7 @@
 //! Block chance replaced by a tree or item mod while holding a shield.
 
 use crate::common::{SHIELD_ITEMS, eval_build, gem_slot, global_mod_skill, shield_bases};
+use pob_core::CalcMode;
 use pob_core::build_xml::BuildDocument;
 use pob_poe2::calc::{Poe2GameData, stat_breakdown};
 use serde_json::json;
@@ -58,8 +59,10 @@ fn inherited_spell_block_uses_the_shield_and_attack_cap() -> Result<(), Box<dyn 
         data: &serde_json::from_value(data)?,
         constants: &crate::constants()?,
     };
-    let attack = stat_breakdown(&doc, &input, "BlockChance")?.ok_or("missing attack block")?;
-    let spell = stat_breakdown(&doc, &input, "SpellBlockChance")?.ok_or("missing spell block")?;
+    let attack = stat_breakdown(&doc, &input, CalcMode::Effective, "BlockChance")?
+        .ok_or("missing attack block")?;
+    let spell = stat_breakdown(&doc, &input, CalcMode::Effective, "SpellBlockChance")?
+        .ok_or("missing spell block")?;
     assert_eq!(attack.final_value.to_bits(), 55.0f64.to_bits());
     assert_eq!(spell.final_value.to_bits(), attack.final_value.to_bits());
     assert_eq!(spell.entries, attack.entries);

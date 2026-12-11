@@ -51,7 +51,7 @@ function statButtonOf(
     return undefined;
   }
   const button = target.closest(".stat-select-btn");
-  const stat = button?.closest<HTMLElement>(".stat-row")?.dataset["stat"];
+  const stat = button?.closest<HTMLElement>(".stat-row")?.dataset["breakdown"];
   if (button === null || stat === undefined) {
     return undefined;
   }

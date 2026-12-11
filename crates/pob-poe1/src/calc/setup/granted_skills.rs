@@ -1,5 +1,6 @@
 //! Skills that items and passives grant, and their socket groups (`CalcSetup.lua:1476-1625`).
 
+use std::cell::OnceCell;
 use std::collections::BTreeMap;
 
 use pob_core::build_xml::{BuildDocument, GemSpec, SkillGroup, SkillSet, Unmodelled};
@@ -204,10 +205,20 @@ fn find_group(groups: &[SkillGroup], taken: &[bool], skill: &GrantedSkill) -> Op
     find(&|group| group.gems[0].level == Some(skill.level)).or_else(|| find(&|_| true))
 }
 
+/// The build with exactly one socket group for each granted skill. `own_doc` keeps it when it is
+/// not `doc`.
+pub(super) fn doc_with_groups<'a>(
+    doc: &'a BuildDocument,
+    granted: &[GrantedSkill],
+    own_doc: &'a OnceCell<BuildDocument>,
+) -> &'a BuildDocument {
+    with_groups(doc, granted).map_or(doc, |with_groups| own_doc.get_or_init(|| with_groups))
+}
+
 /// The build with exactly one socket group for each granted skill. `None` when `doc` is this
 /// build. A group whose skill is not granted any more becomes empty, so that the position of the
 /// other groups stays.
-pub(super) fn with_groups(doc: &BuildDocument, granted: &[GrantedSkill]) -> Option<BuildDocument> {
+fn with_groups(doc: &BuildDocument, granted: &[GrantedSkill]) -> Option<BuildDocument> {
     let use_second = use_second_weapon_set(doc);
     let active = doc
         .skill_sets

@@ -67,7 +67,7 @@ pub use sets::{LoadoutSelection, NamedLoadout, SetKind, named_loadouts, set_disp
 use crate::evaluate::{active_spec, evaluate_with_auto_level};
 use crate::{
     AllocationCounts, AppError, BuildSummary, GameBundle, SavedKind, UnifiedCalcOutput,
-    allocation_counts, evaluate_build_with_config, import_build_input,
+    allocation_counts, evaluate_shown_build, import_build_input,
 };
 
 /// Snapshot of application status exposed to the desktop UI and CLI tools.
@@ -474,7 +474,7 @@ impl AppState {
         if let Some(output) = self.cached_active_output_arc() {
             return Ok(output);
         }
-        let output = Arc::new(evaluate_build_with_config(doc, bundle)?);
+        let output = Arc::new(evaluate_shown_build(doc, bundle)?);
         self.store_active_output_arc(Arc::clone(&output));
         Ok(output)
     }

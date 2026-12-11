@@ -44,7 +44,9 @@ pub use setup::{
 use std::cell::OnceCell;
 use std::collections::BTreeMap;
 
+use pob_core::CalcRequest;
 use pob_core::build_xml::BuildDocument;
+use pob_core::mod_db::{ModQueries, ModQueryResult};
 use pob_data_gen::constants::Poe1Constants;
 use pob_data_gen::game_data::{GameDataBundle, SkillDef};
 use pob_data_gen::tree::PassiveTreeData;
@@ -83,6 +85,17 @@ pub struct Poe1GameData<'a> {
     pub constants: &'a Poe1Constants,
 }
 
+/// What a [`CalcRequest`] gives.
+#[derive(Debug, Clone)]
+pub struct CalcResponse {
+    /// Stats, flags, and text.
+    pub output: Poe1CalcOutput,
+    /// Results of the queries of the request.
+    pub mods: Vec<ModQueryResult>,
+    /// How the build uses the config options, if the request asks for it.
+    pub config_usage: Option<ConfigUsage>,
+}
+
 /// Calculates the `mainOutput` stats of the active build configuration.
 ///
 /// # Errors
@@ -95,35 +108,37 @@ pub fn calculate_build(
     data: &GameDataBundle,
     constants: &Poe1Constants,
 ) -> CalcResult {
-    let own_doc = OnceCell::new();
-    calculate((doc, &own_doc), tree, data, constants).map(|(_, out)| out)
+    let data = Poe1GameData {
+        tree,
+        data,
+        constants,
+    };
+    calculate_request(doc, &data, &CalcRequest::default()).map(|result| result.output)
 }
 
-/// Calculates like [`calculate_build`], and tells how the build uses the config options.
+/// Calculates a build, and gives what `request` asks for.
 ///
 /// # Errors
 ///
 /// Returns the errors of [`calculate_build`].
-pub fn calculate_build_with_config(
+pub fn calculate_request(
     doc: &BuildDocument,
-    tree: &PassiveTreeData,
-    data: &GameDataBundle,
-    constants: &Poe1Constants,
-) -> Result<(Poe1CalcOutput, ConfigUsage), CalcError> {
+    data: &Poe1GameData<'_>,
+    request: &CalcRequest<'_>,
+) -> Result<CalcResponse, CalcError> {
     let own_doc = OnceCell::new();
-    let (env, out) = calculate((doc, &own_doc), tree, data, constants)?;
-    Ok((out, config::usage::of_build(&env)))
-}
-
-fn calculate<'a>(
-    (doc, own_doc): (&'a BuildDocument, &'a OnceCell<BuildDocument>),
-    tree: &PassiveTreeData,
-    data: &'a GameDataBundle,
-    constants: &'a Poe1Constants,
-) -> Result<(setup::Env<'a>, Poe1CalcOutput), CalcError> {
-    let mut env = setup::build_env(doc, own_doc, tree, data, constants)?;
-    let mut out = Poe1CalcOutput::default();
-    defence::calculate(&mut env, &mut out);
-    offence::calculate(&env, &mut out);
-    Ok((env, out))
+    let mut env = setup::build_env(doc, &own_doc, data, request.mode)?;
+    let mut output = Poe1CalcOutput::default();
+    defence::calculate(&mut env, &mut output);
+    let mut queries = ModQueries::new(request);
+    offence::calculate(&env, &mut output, &mut queries);
+    if request.lists_unpayable_skills {
+        offence::list_unpayable_skills(&env, &mut output);
+    }
+    let config_usage = request.config_usage.then(|| config::usage::of_build(&env));
+    Ok(CalcResponse {
+        output,
+        mods: queries.finish(),
+        config_usage,
+    })
 }

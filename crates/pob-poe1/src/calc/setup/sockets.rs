@@ -55,8 +55,20 @@ fn socketed_gems<'a>(doc: &BuildDocument, data: &'a GameDataBundle, slot: &str) 
         .collect()
 }
 
+/// Applies the sockets of the items and the gems in them.
+pub(super) fn apply(
+    db: &mut ModDB<'_>,
+    doc: &BuildDocument,
+    data: &GameDataBundle,
+    config: &Config,
+    items: &[SlotItem],
+) {
+    record_counts(db, doc, data, config, items);
+    add_properties(db, doc, data);
+}
+
 /// Records the gems and the sockets of the items as multipliers (`CalcSetup.lua:1347-1411`).
-pub(super) fn record_counts(
+fn record_counts(
     db: &mut ModDB<'_>,
     doc: &BuildDocument,
     data: &GameDataBundle,
@@ -118,7 +130,7 @@ pub(super) fn record_counts(
 
 /// Adds the modifiers that items have because of their gems (`SocketProperty` and
 /// `GroupProperty`).
-pub(super) fn add_properties(db: &mut ModDB<'_>, doc: &BuildDocument, data: &GameDataBundle) {
+fn add_properties(db: &mut ModDB<'_>, doc: &BuildDocument, data: &GameDataBundle) {
     let Some(set) = active_skill_set(doc) else {
         return;
     };

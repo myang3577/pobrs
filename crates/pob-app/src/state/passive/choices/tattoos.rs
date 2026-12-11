@@ -144,8 +144,8 @@ impl AppState {
             node_id,
             allocated,
             Vec::new(),
-            &before,
-            &after,
+            &bundle.display,
+            (&before, &after),
         ))
     }
 

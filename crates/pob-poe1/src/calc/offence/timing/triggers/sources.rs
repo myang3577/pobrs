@@ -5,7 +5,7 @@ use std::rc::Rc;
 use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModFlags};
 
 use super::super::super::skill::MainSkill;
-use super::super::super::{SkillUse, calculate_skill_with, seed_offence_pools};
+use super::super::super::{SkillDetails, SkillUse, calculate_skill_with, seed_offence_pools};
 use super::TriggerContext;
 use super::rotation::Package;
 use crate::calc::modlib::{skill_data_flag, skill_data_num};
@@ -81,13 +81,16 @@ pub(super) fn same_slot(a: &MainSkill<'_>, b: &MainSkill<'_>) -> bool {
 }
 
 /// An item or a passive that triggers the skill that it grants.
-pub(super) struct GrantedTrigger {
+pub(in super::super::super) struct GrantedTrigger {
     /// Trigger chance in percent.
     pub(super) chance: Option<f64>,
 }
 
 /// Returns the trigger of a skill that an item or a passive grants (`srcInstance.triggered`).
-pub(super) fn granted_trigger(env: &Env<'_>, skill: &MainSkill<'_>) -> Option<GrantedTrigger> {
+pub(in super::super::super) fn granted_trigger(
+    env: &Env<'_>,
+    skill: &MainSkill<'_>,
+) -> Option<GrantedTrigger> {
     let group = skill.group()?;
     if group.source.as_deref() == Some("Explode") {
         return Some(GrantedTrigger { chance: None });
@@ -146,7 +149,14 @@ impl<'e, 'p> TriggerContext<'e, 'p> {
             waiting: self.waiting + 1,
             ..SkillUse::default()
         };
-        calculate_skill_with(self.env, self.player, skill, usage, &mut out, None);
+        calculate_skill_with(
+            self.env,
+            self.player,
+            skill,
+            usage,
+            &mut out,
+            SkillDetails::default(),
+        );
         out
     }
 

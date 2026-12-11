@@ -112,7 +112,7 @@ fn full_life_loss_prevention_keeps_the_pools_out_of_the_output() -> TestResult {
     assert!(!out.stats.contains_key("PhysicalTotalHitPool"));
     assert!(!out.stats.contains_key("sharedMoMHitPool"));
     for (name, value) in &out.stats {
-        assert!(value.is_finite(), "{name} is not finite");
+        assert!(!value.is_nan(), "{name} is not a number");
     }
     Ok(())
 }

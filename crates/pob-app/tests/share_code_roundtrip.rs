@@ -66,6 +66,7 @@ fn minimal_bundle(game: Game) -> Result<GameBundle, Box<dyn std::error::Error>> 
             "game": game, "upstream_commit": "test", "bases": [], "gems": [], "skills": []
         })))?,
         constants: pob_fixtures::constants(game)?,
+        display: pob_fixtures::display(game)?,
         game,
         tree,
     })

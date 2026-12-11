@@ -295,3 +295,24 @@ fn an_item_or_a_passive_can_disable_an_item() -> TestResult {
     assert_eq!(armour("", &[2], &[ignore])?, 100.0);
     Ok(())
 }
+
+#[test]
+fn the_highest_attribute_requirement_names_its_item() -> TestResult {
+    let gear = [Gear {
+        slot: "Weapon 1",
+        text: item("Rusted Sword", &["+500 Strength Requirement"]),
+    }];
+    let spec = Spec {
+        gear: &gear,
+        ..Spec::default()
+    };
+    let out = run(&spec, &[START_NODE])?;
+    assert_eq!(out.stat("ReqStr"), 500.0);
+    let text = |name: &str| out.text.get(name).map(String::as_str);
+    assert_eq!(text("ReqStrItem.source"), Some("Item"));
+    assert_eq!(
+        text("ReqStrItem.sourceItem.name"),
+        Some("Test Item, Rusted Sword")
+    );
+    Ok(())
+}

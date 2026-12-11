@@ -418,9 +418,7 @@ fn total_pools(env: &Env, out: &mut CalcOutput, mom_hits: &[f64; 5]) {
         out.set(&format!("{name}TotalPool"), pool);
         out.set(&format!("{name}TotalHitPool"), hit_pool);
         let dot_mult = number(out, &format!("{name}TakenDotMult"));
-        if dot_mult > 0.0 {
-            out.set(&format!("{name}DotEHP"), pool / dot_mult);
-        }
+        out.set_unbounded(&format!("{name}DotEHP"), pool / dot_mult);
     }
 }
 

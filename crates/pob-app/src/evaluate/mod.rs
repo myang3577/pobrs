@@ -4,20 +4,25 @@ mod allocation;
 #[cfg(test)]
 mod allocation_tests;
 mod auto_level;
+mod calcs_tab;
+mod calcs_target;
+mod display;
+mod stat_value;
 #[cfg(test)]
 mod tree_version_tests;
 mod weapon_sets;
 
-use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::thread;
 
-use pob_core::Game;
-use pob_core::breakdown::{FullDpsSkillRow, StatBreakdown};
-use pob_core::build_xml::{BuildDocument, SkillGroup, TreeSpec};
+use pob_core::breakdown::{FullDpsPart, FullDpsSkillRow, StatBreakdown};
+use pob_core::build_xml::{BuildDocument, TreeSpec};
+use pob_core::mod_db::ModQueryResult;
 use pob_core::tree_annotations::PassiveTreeAnnotations;
+use pob_core::{CalcMode, CalcRequest, Game, SkillState};
 use pob_data_gen::constants::GameConstants;
+use pob_data_gen::display::DisplayData;
 use pob_data_gen::game_data::ConfigUsage;
 use pob_data_gen::tree::PassiveTreeData;
 pub use pob_poe2::calc::GroupSpiritReservation;
@@ -25,9 +30,17 @@ use serde::{Deserialize, Serialize};
 
 pub use allocation::{AllocationCounts, WeaponSetPointCounts, allocation_counts};
 pub(crate) use auto_level::evaluate_with_auto_level;
+pub use calcs_tab::{CalcsView, CellBreakdownPart, CellBreakdownView, calcs_view};
+pub use calcs_target::CalcsSkillTarget;
+use calcs_target::targeted_doc;
+pub(crate) use display::stat_deltas;
+pub use display::{
+    CalcCellView, CalcRowView, CalcSectionView, CalcSubSectionView, SidebarRow, SidebarSection,
+    SidebarView, TextSpan, sidebar_view,
+};
 pub use weapon_sets::{FixedWeaponSets, GroupWeaponSets, skill_group_weapon_sets};
 
-use crate::{AppError, GameBundle, group_active_skill_options};
+use crate::{AppError, GameBundle};
 
 /// Calculated `mainOutput` stats of one build, for either game.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -48,7 +61,16 @@ pub struct UnifiedCalcOutput {
     /// Contributions of the skills included in Full DPS, with finite values only.
     #[serde(default)]
     pub full_dps_skills: Vec<FullDpsSkillRow>,
-    /// How the build uses the config options. Only [`evaluate_build_with_config`] sets it.
+    /// Parts of Full DPS with a finite DPS above zero.
+    #[serde(default)]
+    pub full_dps_parts: Vec<FullDpsPart>,
+    /// State of the main skill of the player.
+    #[serde(default)]
+    pub skill: SkillState,
+    /// State of the skill of the minion of the main skill.
+    #[serde(default)]
+    pub minion_skill: SkillState,
+    /// How the build uses the config options. Only [`evaluate_shown_build`] sets it.
     #[serde(default)]
     pub config_usage: Option<ConfigUsage>,
 }
@@ -78,52 +100,36 @@ impl UnifiedCalcOutput {
     }
 }
 
-#[cfg(test)]
 impl UnifiedCalcOutput {
-    /// `PoE` 1 output with only numeric stats.
-    pub(crate) fn poe1_stats<const N: usize>(stats: [(&str, f64); N]) -> Self {
+    /// Returns an output without stats.
+    #[must_use]
+    pub fn empty(game: Game) -> Self {
         Self {
-            game: Game::Poe1,
-            stats: stats.map(|(k, v)| (k.to_owned(), v)).into(),
+            game,
+            stats: BTreeMap::new(),
             flags: BTreeMap::new(),
             strings: BTreeMap::new(),
             warnings: Vec::new(),
             group_spirit_reservations: None,
             full_dps_skills: Vec::new(),
+            full_dps_parts: Vec::new(),
+            skill: SkillState::default(),
+            minion_skill: SkillState::default(),
             config_usage: None,
         }
     }
 }
 
-/// Key stats reported in passive node and item hover diff previews.
-const DIFF_STATS: &[&str] = &[
-    "TotalDPS",
-    "CombinedDPS",
-    "FullDPS",
-    "BleedDPS",
-    "IgniteDPS",
-    "PoisonDPS",
-    "TotalDotDPS",
-    "Life",
-    "EnergyShield",
-    "Ward",
-    "Mana",
-    "Spirit",
-    "Armour",
-    "Evasion",
-    "TotalEHP",
-    "Str",
-    "Dex",
-    "Int",
-    "FireResist",
-    "ColdResist",
-    "LightningResist",
-    "ChaosResist",
-    "BlockChance",
-    "SpellBlockChance",
-    "SpellSuppressionChance",
-    "MovementSpeedMod",
-];
+#[cfg(test)]
+impl UnifiedCalcOutput {
+    /// `PoE` 1 output with only numeric stats.
+    pub(crate) fn poe1_stats<const N: usize>(stats: [(&str, f64); N]) -> Self {
+        Self {
+            stats: stats.map(|(k, v)| (k.to_owned(), v)).into(),
+            ..Self::empty(Game::Poe1)
+        }
+    }
+}
 
 /// Change in one calculated stat when previewing a passive node toggle.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -131,11 +137,18 @@ pub struct StatDelta {
     /// Stat name, for example `Life` or `TotalDPS`.
     pub stat: String,
     /// Value before toggling the node.
+    #[serde(with = "stat_value")]
     pub before: f64,
     /// Value after toggling the node.
+    #[serde(with = "stat_value")]
     pub after: f64,
     /// Difference `after - before`.
+    #[serde(with = "stat_value")]
     pub delta: f64,
+    /// The change as text, for example `+33 Total Life (+0.8%)`.
+    pub line: String,
+    /// Whether the change is an improvement.
+    pub improved: bool,
 }
 
 /// Non-mutating stat preview for toggling one passive node.
@@ -160,53 +173,19 @@ pub struct ItemDiffPreview {
     pub deltas: Vec<StatDelta>,
 }
 
-/// Computes non-zero headline stat changes between two calculation outputs.
-#[must_use]
-pub(crate) fn diff_stat_deltas(
-    before: &UnifiedCalcOutput,
-    after: &UnifiedCalcOutput,
-) -> Vec<StatDelta> {
-    DIFF_STATS
-        .iter()
-        .filter_map(|&key| {
-            let raw_prev = before.stat(key);
-            let raw_next = after.stat(key);
-            if raw_prev.is_some_and(|v| !v.is_finite()) || raw_next.is_some_and(|v| !v.is_finite())
-            {
-                return None;
-            }
-            if key == "TotalEHP" && (raw_prev.is_none() || raw_next.is_none()) {
-                return None;
-            }
-            if raw_prev.is_none() && raw_next.is_none() {
-                return None;
-            }
-            let prev_val = raw_prev.unwrap_or(0.0);
-            let next_val = raw_next.unwrap_or(0.0);
-            let delta = next_val - prev_val;
-            (delta.abs() > 1e-6).then(|| StatDelta {
-                stat: key.to_owned(),
-                before: prev_val,
-                after: next_val,
-                delta,
-            })
-        })
-        .collect()
-}
-
-/// Computes non-zero headline stat changes between two calculation outputs for a passive node.
+/// Returns the changes of the display stats between two calculations for a passive node.
 #[must_use]
 pub(crate) fn diff_outputs(
     node_id: u32,
     allocated: bool,
     removed_nodes: Vec<u32>,
-    before: &UnifiedCalcOutput,
-    after: &UnifiedCalcOutput,
+    display: &DisplayData,
+    (before, after): (&UnifiedCalcOutput, &UnifiedCalcOutput),
 ) -> NodeDiffPreview {
     NodeDiffPreview {
         node_id,
         allocated,
-        deltas: diff_stat_deltas(before, after),
+        deltas: stat_deltas(display, before, after),
         removed_nodes,
     }
 }
@@ -256,39 +235,45 @@ pub fn evaluate_build(
     doc: &BuildDocument,
     bundle: &GameBundle,
 ) -> Result<UnifiedCalcOutput, AppError> {
-    evaluate(doc, bundle, false)
+    evaluate_request(doc, bundle, &CalcRequest::default()).map(|(output, _)| output)
 }
 
-/// Calculates like [`evaluate_build`], and tells how the build uses the config options, which takes
-/// more time.
+/// Calculates like [`evaluate_build`], with what the app shows besides the stats: the skills that
+/// the player cannot pay, and how the build uses the config options. It takes more time.
 ///
 /// # Errors
 ///
 /// Returns the errors of [`evaluate_build`].
-pub fn evaluate_build_with_config(
+pub fn evaluate_shown_build(
     doc: &BuildDocument,
     bundle: &GameBundle,
 ) -> Result<UnifiedCalcOutput, AppError> {
-    evaluate(doc, bundle, true)
+    let request = CalcRequest {
+        lists_unpayable_skills: true,
+        config_usage: true,
+        ..CalcRequest::default()
+    };
+    evaluate_request(doc, bundle, &request).map(|(output, _)| output)
 }
 
-fn evaluate(
+/// Calculates a build, and returns the results of the queries of `request`.
+fn evaluate_request(
     doc: &BuildDocument,
     bundle: &GameBundle,
-    with_config: bool,
-) -> Result<UnifiedCalcOutput, AppError> {
+    request: &CalcRequest<'_>,
+) -> Result<(UnifiedCalcOutput, Vec<ModQueryResult>), AppError> {
     let tree = resolve_eval_tree(doc, bundle)?;
     let data = &bundle.data;
-    match &bundle.constants {
+    let (mut output, results) = match &bundle.constants {
         GameConstants::Poe1(constants) => {
-            let result = if with_config {
-                pob_poe1::calc::calculate_build_with_config(doc, tree, data, constants)
-                    .map(|(out, usage)| (out, Some(usage)))
-            } else {
-                pob_poe1::calc::calculate_build(doc, tree, data, constants).map(|out| (out, None))
+            let game = pob_poe1::calc::Poe1GameData {
+                tree,
+                data,
+                constants,
             };
-            let (out, usage) = result.map_err(|err| AppError::Calc(err.to_string()))?;
-            Ok(poe1_output(out, usage))
+            let result = pob_poe1::calc::calculate_request(doc, &game, request)
+                .map_err(|err| AppError::Calc(err.to_string()))?;
+            (poe1_output(result.output, result.config_usage), result.mods)
         }
         GameConstants::Poe2(constants) => {
             let game = pob_poe2::calc::Poe2GameData {
@@ -296,16 +281,16 @@ fn evaluate(
                 data,
                 constants,
             };
-            let (result, usage) = if with_config {
-                let (result, usage) = pob_poe2::calc::calculate_build_with_config(doc, game);
-                (result, Some(usage))
-            } else {
-                let result = pob_poe2::calc::calculate_build(doc, tree, data, constants);
-                (result, None)
-            };
-            Ok(poe2_output(result, usage))
+            let mut result = pob_poe2::calc::calculate_request(doc, &game, request);
+            let mods = std::mem::take(&mut result.mods);
+            (poe2_output(result), mods)
         }
+    };
+    // Upstream has the average hit of an attack for its weapons only.
+    if output.skill.has_flag("attack") {
+        output.stats.remove("AverageHit");
     }
+    Ok((output, results))
 }
 
 fn poe1_output(
@@ -320,14 +305,14 @@ fn poe1_output(
         warnings: Vec::new(),
         group_spirit_reservations: None,
         full_dps_skills: finite_full_dps_rows(out.full_dps_skills),
+        full_dps_parts: finite_full_dps_parts(out.full_dps_parts),
+        skill: out.skill,
+        minion_skill: out.minion_skill,
         config_usage,
     }
 }
 
-fn poe2_output(
-    result: pob_poe2::calc::CalcResult,
-    config_usage: Option<ConfigUsage>,
-) -> UnifiedCalcOutput {
+fn poe2_output(result: pob_poe2::calc::CalcResult) -> UnifiedCalcOutput {
     UnifiedCalcOutput {
         game: Game::Poe2,
         stats: result.output.numbers,
@@ -336,7 +321,10 @@ fn poe2_output(
         warnings: result.warnings,
         group_spirit_reservations: Some(result.output.group_spirit_reservations),
         full_dps_skills: finite_full_dps_rows(result.output.full_dps_skills),
-        config_usage,
+        full_dps_parts: finite_full_dps_parts(result.output.full_dps_parts),
+        skill: result.output.skill,
+        minion_skill: result.output.minion_skill,
+        config_usage: result.config_usage,
     }
 }
 
@@ -403,6 +391,16 @@ pub fn stat_breakdown(
     bundle: &GameBundle,
     stat: &str,
 ) -> Result<Option<StatBreakdown>, AppError> {
+    stat_breakdown_in_mode(doc, bundle, CalcMode::Effective, stat)
+}
+
+/// Calculates a breakdown as [`stat_breakdown`] does, in `mode`.
+fn stat_breakdown_in_mode(
+    doc: &BuildDocument,
+    bundle: &GameBundle,
+    mode: CalcMode,
+    stat: &str,
+) -> Result<Option<StatBreakdown>, AppError> {
     let tree = resolve_eval_tree(doc, bundle)?;
     let breakdown = match &bundle.constants {
         GameConstants::Poe1(constants) => {
@@ -411,7 +409,7 @@ pub fn stat_breakdown(
                 data: &bundle.data,
                 constants,
             };
-            pob_poe1::calc::stat_breakdown(doc, &data, stat)
+            pob_poe1::calc::stat_breakdown(doc, &data, mode, stat)
                 .map_err(|err| AppError::Calc(err.to_string()))?
         }
         GameConstants::Poe2(constants) => {
@@ -420,131 +418,11 @@ pub fn stat_breakdown(
                 data: &bundle.data,
                 constants,
             };
-            pob_poe2::calc::stat_breakdown(doc, &data, stat)
+            pob_poe2::calc::stat_breakdown(doc, &data, mode, stat)
                 .map_err(|err| AppError::Calc(err.to_string()))?
         }
     };
     Ok(breakdown.and_then(sanitize_breakdown))
-}
-
-/// Skill that the Calcs view calculates in place of the build's main skill. `None` fields keep
-/// the values of the build.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub struct CalcsSkillTarget {
-    /// Zero-based skill group index in the active skill set.
-    pub group_index: Option<usize>,
-    /// 1-based index of the active skill in the group, as in `main_active_skill`.
-    pub active_skill: Option<u32>,
-    /// 1-based part of the active skill.
-    pub skill_part: Option<u32>,
-}
-
-fn invalid(message: String) -> AppError {
-    AppError::InvalidInput(message)
-}
-
-fn clamped_index(raw: u32, len: usize) -> usize {
-    usize::try_from(raw).unwrap_or(1).clamp(1, len) - 1
-}
-
-/// Applies the active skill and skill part of `target` to the group that it inspects.
-fn apply_group_target(
-    game: Game,
-    bundle: &GameBundle,
-    group: &mut SkillGroup,
-    target: &CalcsSkillTarget,
-) -> Result<(), AppError> {
-    let options = group_active_skill_options(game, Some(&bundle.data), group);
-    let selected = if let Some(active) = target.active_skill {
-        let count = options.len();
-        let index = usize::try_from(active)
-            .ok()
-            .and_then(|v| v.checked_sub(1))
-            .filter(|&i| i < count)
-            .ok_or_else(|| invalid(format!("active skill {active} is not in 1..={count}")))?;
-        group.main_active_skill = active;
-        Some(index)
-    } else {
-        (!options.is_empty()).then(|| clamped_index(group.main_active_skill, options.len()))
-    };
-    let Some(part) = target.skill_part else {
-        return Ok(());
-    };
-    let option = selected
-        .and_then(|i| options.get(i))
-        .ok_or_else(|| invalid("the skill group has no active skill".to_owned()))?;
-    let gem_idx = option.gem_index;
-    let gem = group
-        .gems
-        .get_mut(gem_idx)
-        .ok_or_else(|| invalid(format!("gem {gem_idx} is not in the skill group")))?;
-    let max_part = option.part_count.max(1);
-    if part == 0 || part > max_part {
-        return Err(invalid(format!(
-            "skill part {part} is not in 1..={max_part}"
-        )));
-    }
-    gem.skill_part = Some(part);
-    Ok(())
-}
-
-/// Returns `doc` with the main skill of `target`. A default target borrows `doc` unchanged.
-fn targeted_doc<'a>(
-    doc: &'a BuildDocument,
-    bundle: &GameBundle,
-    target: &CalcsSkillTarget,
-) -> Result<Cow<'a, BuildDocument>, AppError> {
-    if *target == CalcsSkillTarget::default() {
-        return Ok(Cow::Borrowed(doc));
-    }
-    let mut copy = doc.clone();
-    let set_index = copy
-        .skill_sets
-        .iter()
-        .position(|set| set.id == copy.active_skill_set)
-        .unwrap_or(0);
-    let groups = copy
-        .skill_sets
-        .get_mut(set_index)
-        .map_or(&mut [][..], |set| set.groups.as_mut_slice());
-    let group_count = groups.len();
-    let group_index = target.group_index.unwrap_or_else(|| {
-        if copy.game == Game::Poe1 && group_count > 0 {
-            clamped_index(copy.meta.main_socket_group, group_count)
-        } else {
-            usize::try_from(copy.meta.main_socket_group)
-                .ok()
-                .and_then(|pos| pos.checked_sub(1))
-                .unwrap_or(usize::MAX)
-        }
-    });
-    let group = groups.get_mut(group_index).ok_or_else(|| {
-        invalid(format!(
-            "skill group {group_index} is not in 0..{group_count}"
-        ))
-    })?;
-    apply_group_target(copy.game, bundle, group, target)?;
-    copy.meta.main_socket_group = u32::try_from(group_index + 1)
-        .map_err(|_| invalid(format!("skill group {group_index} is too large")))?;
-    if copy.game == Game::Poe2 {
-        pob_poe2::calc::apply_adopted_group_target(&mut copy, &bundle.data);
-    }
-    Ok(Cow::Owned(copy))
-}
-
-/// Calculates `doc` with the main skill of `target`, without changing `doc`.
-///
-/// # Errors
-///
-/// Returns [`AppError::InvalidInput`] when `target` selects a group, active skill, or skill part
-/// that does not exist, and the errors of [`evaluate_build`].
-pub fn evaluate_calcs_target(
-    doc: &BuildDocument,
-    bundle: &GameBundle,
-    target: &CalcsSkillTarget,
-) -> Result<UnifiedCalcOutput, AppError> {
-    resolve_eval_tree(doc, bundle)?;
-    evaluate_build(&*targeted_doc(doc, bundle, target)?, bundle)
 }
 
 /// Calculates the modifier breakdown of one stat of `doc` with the main skill of `target`, without
@@ -552,7 +430,7 @@ pub fn evaluate_calcs_target(
 ///
 /// # Errors
 ///
-/// Returns the errors of [`evaluate_calcs_target`] and [`stat_breakdown`].
+/// Returns the errors of [`calcs_view`] and [`stat_breakdown`].
 pub fn stat_breakdown_for_target(
     doc: &BuildDocument,
     bundle: &GameBundle,
@@ -560,7 +438,8 @@ pub fn stat_breakdown_for_target(
     target: &CalcsSkillTarget,
 ) -> Result<Option<StatBreakdown>, AppError> {
     resolve_eval_tree(doc, bundle)?;
-    stat_breakdown(&*targeted_doc(doc, bundle, target)?, bundle, stat)
+    let doc = targeted_doc(doc, bundle, target)?;
+    stat_breakdown_in_mode(&doc, bundle, target.mode, stat)
 }
 
 /// Keeps the Full DPS rows whose values are all finite, as JSON has no form for the others.
@@ -577,6 +456,12 @@ fn finite_full_dps_rows(mut rows: Vec<FullDpsSkillRow>) -> Vec<FullDpsSkillRow> 
         .all(|value| value.is_finite())
     });
     rows
+}
+
+/// Keeps the Full DPS parts whose values are finite.
+fn finite_full_dps_parts(mut parts: Vec<FullDpsPart>) -> Vec<FullDpsPart> {
+    parts.retain(|part| part.dps.is_finite() && part.count.is_finite());
+    parts
 }
 
 /// Worker threads that one evaluation request uses on this host: the hardware parallelism, at
