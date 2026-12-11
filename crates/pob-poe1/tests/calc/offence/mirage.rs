@@ -1,5 +1,6 @@
 //! Mirage Archer: the mirage copy of the main skill and its share of combined and full DPS.
 
+use pob_data_gen::game_data::SkillLevelDef;
 use serde_json::{Value, json};
 
 use crate::calc::fixtures::{
@@ -106,11 +107,14 @@ fn mirage_gem_bonus_bundle()
         .iter_mut()
         .find(|s| s.id == "TestStrike")
         .ok_or("missing TestStrike")?;
-    strike.levels = serde_json::from_value(json!([
-        {"stat_interpolation": [], "level": 1, "level_requirement": 1, "base_multiplier": 1.0, "cost": {}, "reservation": {}},
-        {"stat_interpolation": [], "level": 2, "level_requirement": 2, "base_multiplier": 2.0, "cost": {}, "reservation": {}},
-        {"stat_interpolation": [], "level": 3, "level_requirement": 3, "base_multiplier": 3.0, "cost": {}, "reservation": {}}
-    ]))?;
+    strike.levels = (1..=3)
+        .map(|level| SkillLevelDef {
+            level,
+            level_requirement: level,
+            base_multiplier: Some(f64::from(level)),
+            ..SkillLevelDef::default()
+        })
+        .collect();
     strike.quality_stats = serde_json::from_value(json!([
         {"stat_set_indexes": [], "stat": "mirage_test_qual_dmg", "per_quality": 1.0}
     ]))?;

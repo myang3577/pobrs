@@ -182,22 +182,26 @@ fn aura_skill() -> Value {
     let mut mapping = stat_map("Armour", "BASE", &Value::Null);
     mapping["mods"][0]["tags"] = json!([{"type": "GlobalEffect", "effectType": "Aura"}]);
     stat_sets[0]["stat_map"] = json!({ stat: mapping });
-    json!({"quality_stats": [], "alt_quality_stats": [], "id": "Determination", "name": "Determination", "is_support": false,
+    pob_fixtures::complete_skill(
+        json!({"quality_stats": [], "alt_quality_stats": [], "id": "Determination", "name": "Determination", "is_support": false,
            "cast_time": 0, "base_effectiveness": null, "incremental_effectiveness": null,
            "damage_effectiveness": null, "skill_types": ["Aura", "HasReservation", "Spell"],
            "require_skill_types": [], "add_skill_types": [], "exclude_skill_types": [],
            "levels": skill_levels(&json!({"reservation": {"manaReservationPercent": 50}})),
-           "stat_sets": stat_sets})
+           "stat_sets": stat_sets}),
+    )
 }
 
 /// `TestAuraSupport`: 50 percent increased aura effect and a 30 percent more mana multiplier.
 fn support_skill() -> Value {
-    json!({"quality_stats": [], "alt_quality_stats": [], "id": "TestAuraSupport", "name": "TestAuraSupport", "is_support": true, "cast_time": null,
+    pob_fixtures::complete_skill(
+        json!({"quality_stats": [], "alt_quality_stats": [], "id": "TestAuraSupport", "name": "TestAuraSupport", "is_support": true, "cast_time": null,
            "base_effectiveness": null, "incremental_effectiveness": null,
            "damage_effectiveness": null, "skill_types": [], "require_skill_types": ["Aura"],
            "add_skill_types": [], "exclude_skill_types": [],
            "levels": skill_levels(&json!({"mana_multiplier": 30.0})),
-           "stat_sets": stat_set("aura_effect_+%", [50.0, 50.0])})
+           "stat_sets": stat_set("aura_effect_+%", [50.0, 50.0])}),
+    )
 }
 
 /// Awakened version of `TestAuraSupport`: 80 percent increased aura effect.
@@ -257,11 +261,13 @@ fn attack_support(name: &str, stat: &str, values: &[f64; 2]) -> Value {
             level["values"] = json!([values[0], values[0] * 2.0]);
         }
     }
-    json!({"quality_stats": [], "alt_quality_stats": [], "id": name, "name": name, "is_support": true, "cast_time": null,
+    pob_fixtures::complete_skill(
+        json!({"quality_stats": [], "alt_quality_stats": [], "id": name, "name": name, "is_support": true, "cast_time": null,
            "base_effectiveness": null, "incremental_effectiveness": null,
            "damage_effectiveness": null, "skill_types": [], "require_skill_types": ["Attack"],
            "add_skill_types": [], "exclude_skill_types": [],
-           "levels": skill_levels(&json!({})), "stat_sets": stats})
+           "levels": skill_levels(&json!({})), "stat_sets": stats}),
+    )
 }
 
 /// Game data with a Plate Vest, a Buckler, a Rusted Sword, and the `TestStrike` gem.

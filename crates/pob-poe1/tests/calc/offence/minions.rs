@@ -58,7 +58,7 @@ fn minion_data() -> Result<GameDataBundle, Box<dyn std::error::Error>> {
         }
     });
     let skills = val["skills"].as_array_mut().ok_or("skills")?;
-    skills.push(json!({
+    skills.push(pob_fixtures::complete_skill(json!({
         "quality_stats": [], "alt_quality_stats": [],
         "id": "MinionStrike", "name": "MinionStrike", "is_support": false, "cast_time": 1.0,
         "skill_types": ["Attack", "Melee"],
@@ -66,8 +66,8 @@ fn minion_data() -> Result<GameDataBundle, Box<dyn std::error::Error>> {
         "levels": [{"stat_interpolation": [], "level": 1, "level_requirement": 1, "base_multiplier": 1.0,
                     "cost": {}, "reservation": {}}],
         "stat_sets": [{"base_flags": ["attack", "melee"], "stat_map": {}, "stat_keys": [], "constant_stats": [], "levels": []}]
-    }));
-    skills.push(json!({
+    })));
+    skills.push(pob_fixtures::complete_skill(json!({
         "quality_stats": [], "alt_quality_stats": [],
         "id": "SummonTestMinion", "name": "SummonTestMinion", "is_support": false,
         "cast_time": 0.75, "skill_types": ["Spell", "Minion", "CreatesMinion"],
@@ -75,7 +75,7 @@ fn minion_data() -> Result<GameDataBundle, Box<dyn std::error::Error>> {
         "require_skill_types": [], "add_skill_types": [], "exclude_skill_types": [],
         "levels": [{"stat_interpolation": [], "level": 1, "level_requirement": 1, "cost": {}, "reservation": {}}],
         "stat_sets": [{"base_flags": [], "stat_map": {}, "stat_keys": [], "constant_stats": [], "levels": []}]
-    }));
+    })));
     val["gems"].as_array_mut().ok_or("gems")?.push(json!({
         "additional_granted_effect_ids": [],
         "id": "GemSummonTestMinion", "name": "SummonTestMinion",

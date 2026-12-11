@@ -42,7 +42,7 @@ pub(in crate::calc) fn add_dot_spell(
     bundle
         .gems
         .push(serde_json::from_value(aura_gem(id, false))?);
-    bundle.skills.push(serde_json::from_value(json!({
+    bundle.skills.push(serde_json::from_value(pob_fixtures::complete_skill(json!({
         "quality_stats": [], "alt_quality_stats": [],
         "id": id, "name": id, "is_support": false, "cast_time": 1.0,
         "base_effectiveness": null, "incremental_effectiveness": null,
@@ -53,7 +53,7 @@ pub(in crate::calc) fn add_dot_spell(
             "attack_speed_multiplier": null, "cooldown": null,
             "stored_uses": null, "cost": {}, "reservation": {}}],
         "stat_sets": sets
-    }))?);
+    })))?);
     Ok(())
 }
 

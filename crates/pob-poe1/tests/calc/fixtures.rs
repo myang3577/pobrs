@@ -122,7 +122,7 @@ pub(in crate::calc) fn add_skill(bundle: &mut GameDataBundle, spec: &SkillSpec<'
     stat_sets[0]["base_flags"] = json!(crate::skill_flags(spec.types));
     stat_sets[0]["stat_map"] = json!({ spec.stat_key: mapping });
     let levels = crate::skill_levels(&json!({"crit_chance": 6.0}));
-    let skill_json = json!({
+    let skill_json = pob_fixtures::complete_skill(json!({
         "quality_stats": [], "alt_quality_stats": [],
         "id": spec.id,
         "name": spec.id,
@@ -138,7 +138,7 @@ pub(in crate::calc) fn add_skill(bundle: &mut GameDataBundle, spec: &SkillSpec<'
         "exclude_skill_types": spec.excl,
         "levels": levels,
         "stat_sets": stat_sets,
-    });
+    }));
     let mut gem = aura_gem(spec.id, spec.is_support);
     gem["name"] = json!(spec.id);
     bundle.gems.push(serde_json::from_value(gem)?);
@@ -242,7 +242,7 @@ pub(in crate::calc) fn eval_main(
 
 /// A support for spells that adds one stat with the value 100.
 pub(in crate::calc) fn make_spell_support(id: &str, stat_key: &str) -> Value {
-    json!({
+    pob_fixtures::complete_skill(json!({
         "quality_stats": [], "alt_quality_stats": [],
         "id": id, "name": id, "is_support": true, "cast_time": null,
         "base_effectiveness": null, "incremental_effectiveness": null, "damage_effectiveness": null,
@@ -260,11 +260,11 @@ pub(in crate::calc) fn make_spell_support(id: &str, stat_key: &str) -> Value {
             "levels": [{"level": 1, "actor_level": null, "stat_interpolation": [1],
                         "values": [100.0]}]
         }]
-    })
+    }))
 }
 
 pub(in crate::calc) fn make_spell_skill(id: &str, elem_type: &str) -> Value {
-    json!({
+    pob_fixtures::complete_skill(json!({
         "quality_stats": [], "alt_quality_stats": [],
         "id": id,
         "name": id,
@@ -302,7 +302,7 @@ pub(in crate::calc) fn make_spell_skill(id: &str, elem_type: &str) -> Value {
                  "values": [25.0, 25.0]}
             ]
         }]
-    })
+    }))
 }
 
 pub(in crate::calc) fn assert_close(actual: f64, expected: f64) {

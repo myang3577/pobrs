@@ -50,14 +50,14 @@ fn minion_skill(
     level_req: u32,
     stat_set: &serde_json::Value,
 ) -> serde_json::Value {
-    json!({
+    pob_fixtures::complete_skill(json!({
         "quality_stats": [], "alt_quality_stats": [],
         "id": id, "name": name, "is_support": false, "cast_time": 0.75,
         "skill_types": skill_types, "minion_list": [minion],
         "require_skill_types": [], "add_skill_types": [], "exclude_skill_types": [],
         "levels": [{"stat_interpolation": [], "level": level, "level_requirement": level_req, "cost": {}, "reservation": {}}],
         "stat_sets": [stat_set]
-    })
+    }))
 }
 
 fn stone_golem_skill() -> serde_json::Value {
@@ -107,7 +107,7 @@ fn push_ally_skills(skills: &mut Vec<serde_json::Value>) {
             "levels": [{"level": 1, "stat_interpolation": [1], "values": [40.0]}]
         }),
     ));
-    skills.push(json!({
+    skills.push(pob_fixtures::complete_skill(json!({
         "alt_quality_stats": [],
         "id": "SupportCompanionship", "name": "Companionship", "is_support": true,
         "skill_types": [], "require_skill_types": ["CreatesMinion"],
@@ -137,7 +137,7 @@ fn push_ally_skills(skills: &mut Vec<serde_json::Value>) {
             },
             "levels": [{"level": 1, "stat_interpolation": [], "values": []}]
         }]
-    }));
+    })));
     skills.push(minion_skill(
         "SummonSentinelOfRadiance",
         "Summon Sentinel of Radiance",
