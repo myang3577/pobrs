@@ -14,7 +14,7 @@ use super::super::{
     SERVER_TICK_RATE, average_flags, build_enemy, costs, hands, is_dual_wield, is_trap_or_mine,
     outputs, prepare_skill_setup, skill_cfg, unarmed_weapon,
 };
-use super::breakdown;
+use super::{breakdown, leech};
 use crate::calc::output::CalcOutput;
 use crate::calc::setup::Env;
 use crate::calc::skill::{self, MainSkill};
@@ -105,7 +105,7 @@ pub(in crate::calc::offence) fn evaluate_skill(
             &passes,
             &comb,
             (is_attack, combines_hits, show_average),
-            o,
+            (o, breakdown.as_mut().map(|(_, b)| &mut **b)),
         );
     }
 
@@ -171,24 +171,25 @@ fn record_outputs(
     passes: &[HandResult],
     comb: &CombinedHandStats,
     (is_attack, combines_hits, show_average): (bool, bool, bool),
-    out: &mut CalcOutput,
+    (out, breakdown): (&mut CalcOutput, Option<&mut StatBreakdown>),
 ) {
-    outputs::record(
-        &outputs::SkillOutputs {
-            env: ctx.env,
-            db: ctx.db,
-            main: ctx.main,
-            setup: ctx.setup,
-            enemy: ctx.enemy,
-            constants,
-            level_def: ctx.level_def,
-            level,
-            passes,
-            comb,
-            is_attack,
-            combines_hits,
-            show_average,
-        },
-        out,
-    );
+    let input = outputs::SkillOutputs {
+        env: ctx.env,
+        db: ctx.db,
+        main: ctx.main,
+        setup: ctx.setup,
+        enemy: ctx.enemy,
+        constants,
+        level_def: ctx.level_def,
+        level,
+        passes,
+        comb,
+        is_attack,
+        combines_hits,
+        show_average,
+    };
+    outputs::record(&input, out);
+    if let Some(b) = breakdown {
+        leech::capture(b, &input.hit_stats(), out);
+    }
 }

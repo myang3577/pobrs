@@ -131,6 +131,22 @@ pub(super) struct SkillOutputs<'a> {
     pub show_average: bool,
 }
 
+impl SkillOutputs<'_> {
+    pub(super) fn hit_stats(&self) -> hit_stats::HitStatsInput<'_> {
+        hit_stats::HitStatsInput {
+            env: self.env,
+            db: self.db,
+            setup: self.setup,
+            constants: self.constants,
+            passes: self.passes,
+            comb: self.comb,
+            is_attack: self.is_attack,
+            combines_hits: self.combines_hits,
+            show_average: self.show_average,
+        }
+    }
+}
+
 /// Writes every output of the main skill that comes before the ailment and `DoT` stats.
 /// Gem level and quality of the main skill (`CalcPerform.lua:3652`). Upstream needs a source
 /// gem instance, which the unarmed fallback attack does not have.
@@ -170,19 +186,7 @@ pub(super) fn record(inp: &SkillOutputs<'_>, o: &mut CalcOutput) {
         inp.comb,
         inp.main.skill.cast_time,
     );
-    hit_stats::record(
-        &hit_stats::HitStatsInput {
-            env: inp.env,
-            db: inp.db,
-            setup: inp.setup,
-            passes: inp.passes,
-            comb: inp.comb,
-            is_attack: inp.is_attack,
-            combines_hits: inp.combines_hits,
-            show_average: inp.show_average,
-        },
-        o,
-    );
+    hit_stats::record(&inp.hit_stats(), o);
     skill_stats::record(inp.env, inp.db, &inp.passes[0].cfg, inp.setup, o);
     inp.passes[0].exerted.record(o);
     extra::record(
