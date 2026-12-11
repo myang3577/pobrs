@@ -5,7 +5,7 @@ use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore};
 use super::super::skill::MainSkill;
 use super::super::{seed_offence_pools, timing};
 use super::breakdown::SkillStage;
-use super::hit_pass::hit_pass;
+use super::hit_pass::{hit_pass, record_total_dps};
 use crate::calc::modlib;
 use crate::calc::output::Poe1CalcOutput;
 use crate::calc::setup::Env;
@@ -44,6 +44,7 @@ pub(in crate::calc::offence) fn run<'a, 'e>(
         record_hand("OffHand", &off.out, out);
         let off_hand_speed = db.flag(&["UseOffhandAttackSpeed"], cfg);
         combine_hands(out, &off.out, double_hits, off_hand_speed);
+        record_total_dps(skill, db, cfg, out);
         timing::warcry::reset_effects(out);
         (main, off)
     });
@@ -147,7 +148,6 @@ fn combine_hands(
     let total = out.stat("AverageDamage") + off.stat("AverageDamage");
     let average = if double_hits { total } else { total / 2.0 };
     out.set("AverageDamage", average);
-    out.set("TotalDPS", average * speed);
     let impale_total = out.stat("impaleStoredHitAvg") + off.stat("impaleStoredHitAvg");
     out.set(
         "impaleStoredHitAvg",

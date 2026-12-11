@@ -233,10 +233,20 @@ pub(in crate::calc::offence) fn hit_pass<'a>(
     capture(SkillStage::AverageHit(out), skill, db, cfg);
     out.set("AverageDamage", average);
     timing::frozen_sweep_timing(env, skill, cfg, out);
-    let hit_speed = out.stats.get("HitSpeed").copied().unwrap_or(skill_speed);
-    let multiplier = timing::dps_multiplier(skill, db, cfg) * quantity_multiplier(db, cfg, out);
-    out.set("TotalDPS", average * hit_speed * multiplier);
+    record_total_dps(skill, db, cfg, out);
     (timing, exerted)
+}
+
+/// Sets `TotalDPS` from the average damage and the hits per second (`CalcOffence.lua:3851`).
+pub(super) fn record_total_dps(
+    skill: &MainSkill<'_>,
+    db: &dyn ModStore,
+    cfg: &EvalConfig,
+    out: &mut Poe1CalcOutput,
+) {
+    let multiplier = timing::dps_multiplier(skill, db, cfg) * quantity_multiplier(db, cfg, out);
+    let hits = out.stat("AverageDamage") * timing::hit_rate(out);
+    out.set("TotalDPS", hits * multiplier);
 }
 
 /// Sets the uses per second of a skill that the player uses, throws as a trap or a mine, or that

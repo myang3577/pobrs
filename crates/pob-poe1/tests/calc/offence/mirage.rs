@@ -205,14 +205,18 @@ fn mirage_copy_drops_item_gem_bonuses_and_keeps_support_gem_bonuses() -> TestRes
     Ok(())
 }
 
-fn eval_with_sword(
+fn eval_with_swords(
+    slots: &[&'static str],
     groups: &str,
     bundle: &GameDataBundle,
 ) -> Result<pob_poe1::calc::Poe1CalcOutput, Box<dyn std::error::Error>> {
-    let gear = [Gear {
-        slot: "Weapon 1",
-        text: item("Rusted Sword", &["Quality: 0", "Physical Damage: 100"]),
-    }];
+    let gear: Vec<Gear> = slots
+        .iter()
+        .map(|slot| Gear {
+            slot,
+            text: item("Rusted Sword", &["Quality: 0", "Physical Damage: 100"]),
+        })
+        .collect();
     let spec = Spec {
         gear: &gear,
         groups,
@@ -243,7 +247,7 @@ fn the_mirage_warriors_of_the_saviour_use_the_best_sword_attack() -> TestResult 
         }))?);
     }
     let groups = format!("{}{GROUP}", spell_group("TestReflection", 1));
-    let out = eval_with_sword(&groups, &bundle)?;
+    let out = eval_with_swords(&["Weapon 1"], &groups, &bundle)?;
     assert_close(out.stat("QuantityMultiplier"), 2.0);
     assert_close(out.stat("TotalDPS"), strike.stat("TotalDPS") * 0.75 * 2.0);
     Ok(())
@@ -283,10 +287,12 @@ fn generals_cry_attacks_once_for_each_cooldown_with_all_mirages() -> TestResult 
         .map(gem)
         .concat();
     let groups = format!(r#"<Skill enabled="true" mainActiveSkill="1" slot="">{gems}</Skill>"#);
-    let out = eval_with_sword(&groups, &bundle)?;
-    assert_close(out.stat("HitSpeed"), 1.0);
     // A "more" modifier rounds to whole percent.
     let uses = (100.0 / ticks(3.0)).round() / 100.0;
-    assert_close(out.stat("TotalDPS"), out.stat("AverageDamage") * 5.0 * uses);
+    for slots in [&["Weapon 1"][..], &["Weapon 1", "Weapon 2"]] {
+        let out = eval_with_swords(slots, &groups, &bundle)?;
+        assert_close(out.stat("HitSpeed"), 1.0);
+        assert_close(out.stat("TotalDPS"), out.stat("AverageDamage") * 5.0 * uses);
+    }
     Ok(())
 }
