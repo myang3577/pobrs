@@ -235,6 +235,18 @@ function setBaseVariant(build: BuildView, item: BuildItemView, variantId: number
   return updateRawById(build, item.id, nextRaw);
 }
 
+function setVersion(build: BuildView, item: BuildItemView, versionId: number): BuildView {
+  if (!(item.controls.version?.options ?? []).some((opt) => opt.id === versionId)) {
+    throw new Error(`version ${versionId} is unavailable on item ${item.id}`);
+  }
+  const nextRaw = rewritePrefixedLine(item.raw, {
+    afterPrefix: "Version:",
+    nextLine: `Selected Version: ${versionId}`,
+    prefixes: ["Selected Version:"],
+  });
+  return updateRawById(build, item.id, nextRaw);
+}
+
 function setAltVariant(
   build: BuildView,
   item: BuildItemView,
@@ -266,6 +278,9 @@ function setMockItemVariantSlot(
   if (input.slot === "base") {
     return setBaseVariant(build, item, input.variantId);
   }
+  if (input.slot === "version") {
+    return setVersion(build, item, input.variantId);
+  }
   return setAltVariant(build, item, { altSlot: input.slot.alt, variantId: input.variantId });
 }
 
@@ -294,10 +309,7 @@ function formatHeaderLines(state: BuildItemView["craft_state"]): string[] {
   return lines;
 }
 
-function formatPoe1PropertyLines(game: Game, state: BuildItemView["craft_state"]): string[] {
-  if (game !== "poe1") {
-    return [];
-  }
+function formatPropertyLines(state: BuildItemView["craft_state"]): string[] {
   const lines = state.influences.map((influence) => `${influence} Item`);
   if (state.synthesised) {
     lines.push("Synthesised Item");
@@ -329,10 +341,10 @@ function formatModAndFlagLines(state: BuildItemView["craft_state"]): string[] {
   return lines;
 }
 
-function buildCraftedRaw(game: Game, state: BuildItemView["craft_state"]): string {
+function buildCraftedRaw(state: BuildItemView["craft_state"]): string {
   return [
     ...formatHeaderLines(state),
-    ...formatPoe1PropertyLines(game, state),
+    ...formatPropertyLines(state),
     ...formatModAndFlagLines(state),
   ].join("\n");
 }
@@ -379,14 +391,8 @@ function validateMockCraftPatch(game: Game, patch: ItemCraftPatch): void {
   if (game === "poe1" && patch.twice_corrupted !== undefined) {
     throw new Error("twice corrupted requires PoE 2");
   }
-  if (
-    game === "poe2" &&
-    (patch.influences !== undefined ||
-      patch.synthesised !== undefined ||
-      patch.catalyst !== undefined ||
-      patch.catalyst_quality !== undefined)
-  ) {
-    throw new Error("influences, synthesis, and catalysts require PoE 1");
+  if (game === "poe2" && (patch.influences !== undefined || patch.synthesised !== undefined)) {
+    throw new Error("influences and synthesis require PoE 1");
   }
   if (patch.influences !== undefined && patch.influences.length > 2) {
     throw new Error("select at most two influences");
@@ -455,6 +461,7 @@ function updateMockItemCraft(build: BuildView, itemId: number, patch: ItemCraftP
   const nextState: BuildItemView["craft_state"] = {
     ...nextCaps,
     anoint: resolveNullableField(patch.anoint, prev.anoint),
+    base_lines: prev.base_lines,
     base_name: patch.base_name ?? prev.base_name,
     catalyst,
     catalyst_quality: resolveCatalystQuality(
@@ -473,7 +480,7 @@ function updateMockItemCraft(build: BuildView, itemId: number, patch: ItemCraftP
     synthesised: patch.synthesised ?? prev.synthesised,
     twice_corrupted: twiceCorrupted,
   };
-  return updateRawById(build, itemId, buildCraftedRaw(build.game, nextState));
+  return updateRawById(build, itemId, buildCraftedRaw(nextState));
 }
 
 type ItemControlMockCommands = Pick<

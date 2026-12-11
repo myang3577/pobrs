@@ -7,12 +7,11 @@ use super::super::controls::{find_item_mut, find_item_ref};
 use super::affix_match::{
     ExistingModSummary, affix_group_key, affix_slot_limits, analyze_existing_mods,
 };
-use super::affix_pool::{
-    affix_spawn_weight, allowed_sources_for_base, effective_item_tags, rollable_affix_candidates,
-};
+use super::affix_pool::{affix_spawn_weight, effective_item_tags, rollable_affix_candidates};
 use super::identity::resolve_item_base;
+use super::source::item_sources;
 use super::text::CraftText;
-use super::{ItemCraftPatch, TaggedModLine, invalid};
+use super::{ItemCraftPatch, invalid};
 use crate::{AppError, AppState};
 
 /// Request to add a structured affix on an item.
@@ -22,17 +21,18 @@ pub struct ApplyAffixRequest {
     pub affix_id: String,
     /// Optional modifier tag override (`explicit`, `crafted`, or `fractured`).
     ///
-    /// Defaults to `crafted` for crafting-bench (`Master`) affixes and `explicit` otherwise.
+    /// Defaults to `crafted` for crafting-bench (`Master`) affixes, `desecrated` for `Desecrated`
+    /// affixes, and `explicit` otherwise. Affixes that are not prefixes or suffixes have no tag.
     #[serde(default)]
     pub tag: Option<String>,
 }
 
 fn resolved_tag(affix: &ItemAffixDef, requested: Option<&str>) -> Result<String, AppError> {
     let Some(tag) = requested else {
-        let default_tag = if affix.source == AffixSource::Master {
-            "crafted"
-        } else {
-            "explicit"
+        let default_tag = match affix.source {
+            AffixSource::Master => "crafted",
+            AffixSource::Desecrated => "desecrated",
+            _ => "explicit",
         };
         return Ok(default_tag.to_owned());
     };
@@ -79,6 +79,37 @@ fn validate_affix_slot_and_group(
     }
 }
 
+/// The tags before each line of an affix, for catalysts and magnitudes, and `flag`.
+pub(super) fn affix_line_prefix(affix: &ItemAffixDef, flag: &str) -> String {
+    let tags = if affix.mod_tags.is_empty() {
+        String::new()
+    } else {
+        format!("{{tags:{}}}", affix.mod_tags.join(","))
+    };
+    let slot = match affix.affix_type {
+        AffixType::Prefix => "{prefix}",
+        AffixType::Suffix => "{suffix}",
+        _ => "",
+    };
+    format!("{tags}{slot}{flag}")
+}
+
+impl CraftText {
+    /// Adds a prefix or a suffix.
+    fn insert_affix(&mut self, affix: &ItemAffixDef, tag: &str) {
+        let flag = if tag == "explicit" {
+            String::new()
+        } else {
+            format!("{{{tag}}}")
+        };
+        let prefix = affix_line_prefix(affix, &flag);
+        for line in &affix.lines {
+            self.insert_mod(format!("{prefix}{line}"), false);
+        }
+        self.refresh_implicit_header();
+    }
+}
+
 impl AppState {
     /// Applies a structured affix from the loaded game data bundle to `item_id`.
     ///
@@ -114,7 +145,7 @@ impl AppState {
                         editor.properties.base_name
                     ))
                 })?;
-            let sources = allowed_sources_for_base(game, base);
+            let sources = item_sources(game, base, &editor.properties);
             let tags = effective_item_tags(game, base, &editor.properties, &raw.text, data);
             if !sources.contains(&affix.source)
                 || affix_spawn_weight(affix, Some(base), &tags).is_none()
@@ -123,6 +154,21 @@ impl AppState {
                     "affix '{}' cannot be applied to '{}'",
                     affix.id, base.name
                 )));
+            }
+
+            if !matches!(affix.affix_type, AffixType::Prefix | AffixType::Suffix) {
+                let rivals: Vec<_> = data
+                    .item_affixes
+                    .iter()
+                    .filter(|other| {
+                        other.affix_type == affix.affix_type
+                            && affix_spawn_weight(other, Some(base), &tags).is_some()
+                    })
+                    .collect();
+                editor.insert_special(game, affix, &rivals, Some(data))?;
+                let updated = editor.finish(game, raw, Some(data));
+                *find_item_mut(state, item_id)? = updated;
+                return Ok(());
             }
 
             let effective_rarity = if editor.properties.rarity == "NORMAL" {
@@ -144,20 +190,11 @@ impl AppState {
                 affix_slot_limits(game, effective_rarity, base, editor.properties.corrupted);
 
             let remaining_mods = editor.affix_match_lines();
-            let candidates = rollable_affix_candidates(data, base, sources, &tags);
+            let candidates = rollable_affix_candidates(data, base, &sources, &tags);
             let existing = analyze_existing_mods(&remaining_mods, &candidates);
             validate_affix_slot_and_group(affix, &existing, max_prefixes, max_suffixes)?;
 
-            for line in &affix.lines {
-                let add = ItemCraftPatch {
-                    add_mod: Some(TaggedModLine {
-                        tag: tag.clone(),
-                        text: line.clone(),
-                    }),
-                    ..ItemCraftPatch::default()
-                };
-                editor.edit_mods(game, &add, None)?;
-            }
+            editor.insert_affix(affix, &tag);
 
             let updated = editor.finish(game, raw, Some(data));
             *find_item_mut(state, item_id)? = updated;

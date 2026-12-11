@@ -67,6 +67,7 @@ function makeControls(overrides: Partial<ItemControlsMeta> = {}): ItemControlsMe
       { id: 1, label: "Fire" },
       { id: 2, label: "Cold" },
     ],
+    version: null,
     ...overrides,
   };
 }
@@ -264,7 +265,7 @@ describe(ItemControls, () => {
     expect(handleSetItemModRange).toHaveBeenCalledTimes(2);
   });
 
-  it("marks grouped/versioned variants as raw-text-only and hides runes for PoE 1", () => {
+  it("hides the primary variant of a grouped item and hides runes for PoE 1", () => {
     const { handlers } = makeHandlers();
     render(
       <ItemControls
@@ -277,7 +278,6 @@ describe(ItemControls, () => {
     );
     expect(screen.queryByLabelText("Rune socket 1")).toBeNull();
     expect(screen.queryByLabelText("Primary item variant")).toBeNull();
-    expect(screen.getByText(/Uses versioned or grouped variants/u)).toBeDefined();
   });
 
   it("preserves imported or incompatible current runes in the selector so they can be cleared", () => {
@@ -309,6 +309,7 @@ const POOL_ITEM: BuildItemView = {
   controls: makeControls(),
   craft_state: {
     anoint: null,
+    base_lines: [],
     base_name: "Expert Hexer's Robe",
     can_anoint: false,
     can_catalyst: false,

@@ -173,6 +173,18 @@ pub(super) struct AugmentTypes {
 }
 
 impl AugmentTypes {
+    /// Tags that influence runes add (`Data.lua`, `runeInfluences`).
+    pub(super) fn influences(&self) -> &'static [&'static str] {
+        match (self.specific.as_str(), self.broad) {
+            ("boots", _) => &["chronomancy"],
+            ("gloves", _) => &["marksman", "decay"],
+            ("helmet", _) => &["berserking"],
+            ("body armour", _) => &["soul"],
+            (_, Some("weapon" | "caster")) => &["destruction"],
+            _ => &[],
+        }
+    }
+
     pub(super) fn slots<'a>(&self, rune: &'a RuneDef) -> impl Iterator<Item = &'a RuneSlotMods> {
         rune.slots.iter().filter(move |slot| {
             self.broad == Some(slot.slot.as_str())

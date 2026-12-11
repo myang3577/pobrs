@@ -20,6 +20,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use pob_core::Game;
+use pob_core::mod_scalability::ModScalability;
 use serde::{Deserialize, Serialize};
 
 pub use affixes::{AffixSource, AffixType, ItemAffixDef};
@@ -36,7 +37,7 @@ pub use timeless_abyss::{
 };
 pub use timeless_legion::{LegionLut, legion_seed_range};
 pub use timeless_lut::TimelessLuts;
-pub use uniques::{UniqueItemDef, parse_uniques_dir, parse_uniques_lua};
+pub use uniques::UniqueItemDef;
 
 /// Wire format. Converted to [`GameDataBundle`], which adds lookup indexes.
 #[derive(Deserialize)]
@@ -52,6 +53,7 @@ struct RawGameDataBundle {
     runes: Vec<RuneDef>,
     uniques: Vec<UniqueItemDef>,
     item_affixes: Vec<ItemAffixDef>,
+    mod_scalability: ModScalability,
     /// Only `PoE` 1 has cluster jewels.
     #[serde(default)]
     cluster_jewels: Vec<ClusterJewelDef>,
@@ -84,6 +86,8 @@ pub struct GameDataBundle {
     pub uniques: Vec<UniqueItemDef>,
     /// Rollable and craftable item affixes.
     pub item_affixes: Vec<ItemAffixDef>,
+    /// Roll and magnitude rules of modifier lines.
+    pub mod_scalability: ModScalability,
     /// Cluster jewel definitions. Only `PoE` 1 has them.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub cluster_jewels: Vec<ClusterJewelDef>,
@@ -201,6 +205,7 @@ impl TryFrom<RawGameDataBundle> for GameDataBundle {
             runes: raw.runes,
             uniques: raw.uniques,
             item_affixes: raw.item_affixes,
+            mod_scalability: raw.mod_scalability,
             cluster_jewels: raw.cluster_jewels,
             legion: raw.legion.with_abyss_notable_names(),
             timeless_index: raw.timeless_index,

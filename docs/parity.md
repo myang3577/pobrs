@@ -232,14 +232,6 @@ was `pobbin_vqrRJJWMme4D` on tree `0_5`.
 | `pob-parity`    |        8.2 |
 | `pobrs-desktop` |       22.3 |
 
-## Known Gaps
-
-- **Generated uniques**: `pob-data-gen` reads `Data/Uniques/*.lua` and
-  `Data/Uniques/Special/race.lua`. It does not read `Special/Generated.lua` or `Special/New.lua`.
-  Upstream builds the uniques of these files in code, for example Watcher's Eye, Forbidden Flame and
-  Forbidden Flesh, and Impossible Escape. The unique browser does not list them. A unique whose base
-  item is not in the data bundle is skipped, like upstream `Main.lua` does.
-
 ## PoE 2 Golden Capture
 
 `tools/parity/capture.lua` loads all builds of its input directory in one LuaJIT process. Upstream

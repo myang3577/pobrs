@@ -12,6 +12,15 @@ impl Item {
         self.variant_selection.uses_variant_groups
     }
 
+    /// Returns `true` when the item has versions and variants without groups
+    /// (`HasIndependentVariants`).
+    #[must_use]
+    pub fn has_independent_variants(&self) -> bool {
+        !self.versions.is_empty()
+            && !self.variants.is_empty()
+            && self.variant_selection.groups.is_empty()
+    }
+
     /// Returns `true` when the selected variant, version, and base variant show `line`.
     #[must_use]
     pub fn is_line_active(&self, line: &ModLine) -> bool {
@@ -40,11 +49,7 @@ impl Item {
             if let Some(active) = grouped {
                 return active;
             }
-            // Independent variants: versions and variants without groups.
-            let independent = !self.versions.is_empty()
-                && !self.variants.is_empty()
-                && self.variant_selection.groups.is_empty();
-            return match (&line.variants, independent) {
+            return match (&line.variants, self.has_independent_variants()) {
                 (Some(variants), true) => self
                     .selected_variant
                     .is_some_and(|selected| variants.contains(&selected)),

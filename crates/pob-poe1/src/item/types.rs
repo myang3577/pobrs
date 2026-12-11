@@ -2,6 +2,7 @@
 
 use std::collections::BTreeMap;
 
+use pob_core::mod_scalability::ModScalability;
 use serde::{Deserialize, Serialize};
 
 use pob_core::item_variant::VariantSelection;
@@ -238,6 +239,9 @@ pub struct ItemAffix {
     reason = "mirrors the upstream item flag set"
 )]
 pub struct ParsedItem {
+    /// Rules for the values of modifier lines.
+    #[serde(skip)]
+    pub(super) mod_scalability: ModScalability,
     /// Item rarity.
     pub rarity: ItemRarity,
     /// Name line of a rare or unique item. `None` for normal and magic items.
