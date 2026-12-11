@@ -1,8 +1,12 @@
 //! Constructors for the tags of the parser tables.
 
 use pob_core::mod_db::{
-    KeywordFlags, ModFlags, ModTag, MultiplierTag, MultiplierThresholdTag, PerStatTag,
-    PercentStatTag, SkillNameTag, SocketSpec, SocketedInTag, StatThresholdTag,
+    KeywordFlags, ModFlags, ModTag, MultiplierThresholdTag, SkillNameTag, SocketedInTag,
+    StatThresholdTag,
+};
+pub(super) use pob_core::mod_parser::tags::{
+    TagFields, actor_condition as actor_cond, enemy_condition as enemy_cond, global_limit,
+    multipliers as mults, on_actor as actor, per_stat, per_stats, percent_stat,
 };
 
 fn owned(names: &[&str]) -> Vec<String> {
@@ -50,27 +54,6 @@ pub(super) fn no_cond(vars: &[&str]) -> ModTag {
     }
 }
 
-/// The query is for `actor`.
-pub(super) fn actor(actor: &str) -> ModTag {
-    ModTag::ActorCondition {
-        actor: Some(actor.to_owned()),
-        var: None,
-        neg: false,
-    }
-}
-
-pub(super) fn actor_cond(actor: &str, var: &str) -> ModTag {
-    ModTag::ActorCondition {
-        actor: Some(actor.to_owned()),
-        var: Some(var.to_owned()),
-        neg: false,
-    }
-}
-
-pub(super) fn enemy_cond(var: &str) -> ModTag {
-    actor_cond("enemy", var)
-}
-
 pub(super) fn not_enemy_cond(var: &str) -> ModTag {
     ModTag::ActorCondition {
         actor: Some("enemy".to_owned()),
@@ -97,45 +80,6 @@ pub(super) fn no_enemy_cond(vars: &[&str]) -> ModTag {
 
 pub(super) fn mult(var: &str) -> ModTag {
     ModTag::multiplier(var)
-}
-
-/// Scales by the sum of several multipliers.
-pub(super) fn mults(vars: &[&str]) -> ModTag {
-    ModTag::Multiplier(MultiplierTag {
-        var_list: owned(vars),
-        ..MultiplierTag::default()
-    })
-}
-
-pub(super) fn per_stat(stat: &str) -> ModTag {
-    ModTag::PerStat(PerStatTag {
-        stat: stat.to_owned(),
-        ..PerStatTag::default()
-    })
-}
-
-/// Scales by the sum of several stats.
-pub(super) fn per_stats(stats: &[&str]) -> ModTag {
-    ModTag::PerStat(PerStatTag {
-        stat_list: owned(stats),
-        ..PerStatTag::default()
-    })
-}
-
-pub(super) fn percent_stat(stat: &str, percent: f64) -> ModTag {
-    ModTag::PercentStat(PercentStatTag {
-        stat: stat.to_owned(),
-        percent: Some(percent),
-        ..PercentStatTag::default()
-    })
-}
-
-/// Caps the sum of the modifiers that share `key`.
-pub(super) fn global_limit(limit: f64, key: &str) -> ModTag {
-    ModTag::GlobalLimit {
-        limit,
-        key: key.to_owned(),
-    }
 }
 
 fn stat_threshold(stat: &str, threshold: f64, upper: bool) -> ModTag {
@@ -336,100 +280,4 @@ pub(super) fn socketed_in(slot: &str) -> ModTag {
         slot_name: Some(slot.to_owned()),
         ..SocketedInTag::default()
     })
-}
-
-/// Optional fields of a tag. A tag that does not have the field stays unchanged.
-pub(super) trait TagFields: Sized {
-    /// Reads the multiplier or stat from another actor.
-    fn actor(self, actor: &str) -> Self;
-    fn div(self, div: f64) -> Self;
-    fn limit(self, limit: f64) -> Self;
-    /// The limit applies to the scaled value.
-    fn limit_total(self) -> Self;
-    /// The limit is a lower bound of the scaled value.
-    fn limit_neg_total(self) -> Self;
-    /// Rounds the scaled stat down before it multiplies the value.
-    fn floor(self) -> Self;
-    fn keyword(self, keyword: &str) -> Self;
-    fn color(self, color: &str) -> Self;
-    fn sockets(self, sockets: SocketSpec) -> Self;
-}
-
-impl TagFields for ModTag {
-    fn actor(mut self, name: &str) -> Self {
-        let name = Some(name.to_owned());
-        match &mut self {
-            Self::ActorCondition { actor, .. } => *actor = name,
-            Self::Multiplier(tag) => tag.actor = name,
-            Self::PerStat(tag) => tag.actor = name,
-            Self::PercentStat(tag) => tag.actor = name,
-            Self::MultiplierThreshold(tag) => tag.actor = name,
-            _ => {}
-        }
-        self
-    }
-
-    fn div(mut self, div: f64) -> Self {
-        match &mut self {
-            Self::Multiplier(tag) => tag.div = Some(div),
-            Self::PerStat(tag) => tag.div = Some(div),
-            _ => {}
-        }
-        self
-    }
-
-    fn limit(mut self, limit: f64) -> Self {
-        match &mut self {
-            Self::Multiplier(tag) => tag.limit = Some(limit),
-            Self::PerStat(tag) => tag.limit = Some(limit),
-            Self::PercentStat(tag) => tag.limit = Some(limit),
-            _ => {}
-        }
-        self
-    }
-
-    fn limit_total(mut self) -> Self {
-        match &mut self {
-            Self::Multiplier(tag) => tag.limit_total = true,
-            Self::PerStat(tag) => tag.limit_total = true,
-            Self::PercentStat(tag) => tag.limit_total = true,
-            _ => {}
-        }
-        self
-    }
-
-    fn limit_neg_total(mut self) -> Self {
-        if let Self::Multiplier(tag) = &mut self {
-            tag.limit_neg_total = true;
-        }
-        self
-    }
-
-    fn floor(mut self) -> Self {
-        if let Self::PercentStat(tag) = &mut self {
-            tag.floor = true;
-        }
-        self
-    }
-
-    fn keyword(mut self, keyword: &str) -> Self {
-        if let Self::SocketedIn(tag) = &mut self {
-            tag.keyword = Some(keyword.to_owned());
-        }
-        self
-    }
-
-    fn color(mut self, color: &str) -> Self {
-        if let Self::SocketedIn(tag) = &mut self {
-            tag.socket_color = Some(color.to_owned());
-        }
-        self
-    }
-
-    fn sockets(mut self, sockets: SocketSpec) -> Self {
-        if let Self::SocketedIn(tag) = &mut self {
-            tag.sockets = Some(sockets);
-        }
-        self
-    }
 }

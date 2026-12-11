@@ -247,6 +247,13 @@ pub enum ModTag {
     PercentStat(PercentStatTag),
     /// Requires a stat threshold.
     StatThreshold(StatThresholdTag),
+    /// Requires the sum of stats to reach a threshold (`StatThreshold` with `statList`).
+    StatSumThreshold {
+        /// Stat names.
+        stat_list: Vec<String>,
+        /// Least sum.
+        threshold: f64,
+    },
     /// Requires a multiplier threshold.
     MultiplierThreshold(MultiplierThresholdTag),
     /// Caps the value at a fixed number or at a multiplier.

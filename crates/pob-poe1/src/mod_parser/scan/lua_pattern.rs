@@ -3,6 +3,8 @@
 //! Supports character classes, sets, the quantifiers `*`, `+`, `-`, and `?`, and captures. The
 //! tables use no balanced matches, frontiers, or back references.
 
+use pob_core::mod_parser::lua_class::{in_class, in_set};
+
 /// Text of the captures of a match, in pattern order.
 #[derive(Debug, Default, Clone)]
 pub(in crate::mod_parser) struct Captures(Vec<String>);
@@ -237,38 +239,6 @@ impl<'a> Matcher<'a> {
             literal => literal == byte,
         }
     }
-}
-
-/// Matches `byte` with the class letter after `%`. Any other character is a literal.
-const fn in_class(byte: u8, class: u8) -> bool {
-    let matched = match class.to_ascii_lowercase() {
-        b'a' => byte.is_ascii_alphabetic(),
-        b'd' => byte.is_ascii_digit(),
-        b'l' => byte.is_ascii_lowercase(),
-        b's' => byte.is_ascii_whitespace(),
-        b'u' => byte.is_ascii_uppercase(),
-        b'w' => byte.is_ascii_alphanumeric(),
-        b'p' => byte.is_ascii_punctuation(),
-        _ => return class == byte,
-    };
-    matched != class.is_ascii_uppercase()
-}
-
-/// Matches `byte` with the members of a set, without its brackets.
-fn in_set(byte: u8, set: &[u8]) -> bool {
-    let (negated, mut members) = match set {
-        [b'^', rest @ ..] => (true, rest),
-        _ => (false, set),
-    };
-    let mut found = false;
-    while let Some((&first, rest)) = members.split_first() {
-        (found, members) = match (first, rest) {
-            (b'%', [class, rest @ ..]) => (found || in_class(byte, *class), rest),
-            (low, [b'-', high, rest @ ..]) => (found || (low..=*high).contains(&byte), rest),
-            _ => (found || first == byte, rest),
-        };
-    }
-    found != negated
 }
 
 #[cfg(test)]

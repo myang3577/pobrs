@@ -3,35 +3,12 @@
 use std::collections::BTreeMap;
 
 use pob_core::mod_db::{KeywordFlags, Mod, ModFlags, ModTag, ModType, ModValue};
+pub(super) use pob_core::mod_parser::modifiers::{base, flag, inc, max, more, over};
 
 use super::tag::Tags;
 
-pub(super) fn base(name: &str, value: f64) -> Mod {
-    Mod::number(name, ModType::Base, value)
-}
-
-pub(super) fn inc(name: &str, value: f64) -> Mod {
-    Mod::number(name, ModType::Inc, value)
-}
-
-pub(super) fn more(name: &str, value: f64) -> Mod {
-    Mod::number(name, ModType::More, value)
-}
-
-pub(super) fn over(name: &str, value: f64) -> Mod {
-    Mod::number(name, ModType::Override, value)
-}
-
-pub(super) fn max(name: &str, value: f64) -> Mod {
-    Mod::number(name, ModType::Max, value)
-}
-
 pub(super) fn min(name: &str, value: f64) -> Mod {
     Mod::number(name, ModType::Min, value)
-}
-
-pub(super) fn flag(name: &str) -> Mod {
-    Mod::flag(name)
 }
 
 /// A `LIST` modifier with a table value.

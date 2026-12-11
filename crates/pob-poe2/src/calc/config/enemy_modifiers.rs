@@ -3,37 +3,16 @@
 use pob_core::mod_db::{EvalConfig, Mod, ModStore, ModTag, ModType, ModValue};
 
 use super::super::setup::Env;
+use super::super::skill::minions::listed_mods;
 
 /// Adds the `EnemyModifier` entries of the player to the enemy, and the Blind penalty of the enemy
 /// (`CalcPerform.lua:744-754`). The penalty scales with the `BlindEffect` of the enemy.
 pub(in crate::calc) fn apply_enemy_modifiers(env: &mut Env) {
     let cfg = EvalConfig::default();
-    let entries = env
-        .db
-        .tabulate(Some(ModType::List), &["EnemyModifier"], &cfg);
-    for entry in entries {
-        let ModValue::ListEntry(outer) = &entry.source_mod.value else {
-            continue;
-        };
-        let Some(ModValue::ListEntry(inner)) = outer.get("mod") else {
-            continue;
-        };
-        let (Some(ModValue::Text(name)), Some(ModValue::Number(value))) =
-            (inner.get("name"), inner.get("value"))
-        else {
-            continue;
-        };
-        // The parser emits increased modifiers, and base ones for exposure.
-        let mod_type = match inner.get("type") {
-            Some(ModValue::Text(kind)) if kind == "BASE" => ModType::Base,
-            _ => ModType::Inc,
-        };
-        let source = entry.source_mod.source.clone().unwrap_or_default();
-        let mut enemy_mod = Mod::number(name, mod_type, *value).with_source(&source);
-        if let Some(ModValue::Text(var)) = inner.get("condition") {
-            enemy_mod = enemy_mod.with_tag(ModTag::condition(var));
+    for mut modifier in listed_mods(env, "EnemyModifier") {
+        if meets_player_conditions(env, &mut modifier) {
+            env.enemy_db.add_mod(modifier);
         }
-        env.enemy_db.add_mod(enemy_mod);
     }
     // `CalcSetup.lua:87`: the Blind flag follows the Blinded condition, set by config or modifiers.
     env.enemy_db.add_mod(
@@ -71,4 +50,28 @@ pub(in crate::calc) fn apply_enemy_modifiers(env: &mut Env) {
             .with_source("Blind")
             .with_tag(ModTag::condition("Blinded")),
     ]);
+}
+
+/// Removes the conditions on the player, who is the enemy of the enemy, from the tags of an enemy
+/// modifier. Returns `false` when the player does not meet them.
+fn meets_player_conditions(env: &Env, modifier: &mut Mod) -> bool {
+    let cfg = EvalConfig::default();
+    let mut met = true;
+    modifier.tags.retain(|tag| match tag {
+        ModTag::ActorCondition {
+            actor: Some(actor),
+            var: Some(var),
+            neg,
+        } if actor == "enemy" => {
+            let own = ModTag::Condition {
+                var: var.clone(),
+                neg: *neg,
+            };
+            let probe = Mod::flag(&modifier.name).with_tag(own);
+            met &= env.db.eval_mod(&probe, &cfg).is_some();
+            false
+        }
+        _ => true,
+    });
+    met
 }

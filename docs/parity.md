@@ -293,6 +293,27 @@ the modifiers of upstream `parseMod`, with these differences:
 Other modules read these lines from the item text, so the parser does not support them: radius
 jewels, timeless jewels, and the notables, keystones, and small passives of cluster jewels.
 
+## PoE 2 Modifier Parser
+
+`pob-poe2` `mod_parser` ports the tables and the scan of upstream `ModParser.lua`. The table keys are
+the Lua patterns of upstream. A line gives the same modifiers as upstream, except for these
+representations:
+
+- **List entries**: A modifier in a list entry (`MinionModifier`, `EnemyModifier`, `ExtraAura`,
+  `ExtraSkillMod`, and others) is JSON text in the `mod` field.
+- **Gem levels and quality**: A `GemProperty` entry is a `GemLevel` or an `ActiveGemQuality` modifier.
+  Gem tags are keyword flags or pseudo skill types, and attribute requirements are pseudo skill types.
+- **Tags**: `globalLimit` is a `GlobalLimit` tag, and `unscalable` is an `Unscalable` tag. A list of
+  conditions, skill types, slots, or stats has its own tag. `includeTransfigured`, `Global`,
+  and `DisablesItem` are not kept. `InSlot` is resolved against the item slot.
+- **Skills by name**: `Trigger <skill> on Critical Hit` and `<skill> has no Reservation` select the
+  skill by name. Upstream selects it by gem ID.
+- **Bloodbarrier**: The line sets the skill data of Bloodbarrier. Upstream sets skill stats.
+
+The parser does not read these lines, because another module reads them or they belong to removed
+content: `Grants Skill`, the conqueror lines of Timeless Jewels, the radius lines of jewels, and the
+lines about socketed gems, socket colors, and curses that an item casts.
+
 ## Passive Tree URL Divergences
 
 The passive tree URL codec (`pob-core` `tree_url`) differs from upstream `PassiveSpec.lua` in

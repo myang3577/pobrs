@@ -5,7 +5,9 @@
 
 use std::sync::LazyLock;
 
-use pob_core::mod_db::{KeywordFlags, Mod, ModType};
+use pob_core::mod_db::{Mod, ModType};
+use pob_core::mod_parser::forms::{self, AddedDamage, Form};
+use pob_core::mod_parser::words::{PENETRATION, SUFFIXES};
 
 use super::ParseResult;
 use super::nearby;
@@ -16,11 +18,11 @@ use super::skills::{SKILL_PHRASES, SKILL_STARTS};
 use super::specials;
 use super::tables::flag_names::{FLAG_NAMES, FlagName};
 use super::tables::flags::MOD_FLAGS;
-use super::tables::forms::{FORMS, Form};
+use super::tables::forms::FORMS;
 use super::tables::names::{NAME_TABLES, Name};
 use super::tables::pre_flags::PRE_FLAG_TABLES;
 use super::tables::tags::TAG_TABLES;
-use super::tables::words::{COSTS, PENETRATION, SUFFIXES, damage_type, resources};
+use super::tables::words::{COSTS, damage_type, resources};
 use super::tag::{cond, global_limit, mult};
 
 /// Builds the part of a phrase from the captures of its pattern.
@@ -34,7 +36,8 @@ static FLAGS: LazyLock<TextTable<BuildPart>> = LazyLock::new(|| TextTable::new(&
 static SUFFIX: LazyLock<TextTable<&str>> = LazyLock::new(|| TextTable::new(&[SUFFIXES]));
 static PENETRATIONS: LazyLock<TextTable<&str>> = LazyLock::new(|| TextTable::new(&[PENETRATION]));
 static COST: LazyLock<TextTable<&[&str]>> = LazyLock::new(|| TextTable::new(&[COSTS]));
-static FORM: LazyLock<PatternTable<Form>> = LazyLock::new(|| PatternTable::from_tables(&[FORMS]));
+static FORM: LazyLock<PatternTable<Form>> =
+    LazyLock::new(|| PatternTable::from_tables(&[forms::FORMS, FORMS]));
 static PRE_FLAGS: LazyLock<PatternTable<BuildPart>> =
     LazyLock::new(|| PatternTable::from_tables(PRE_FLAG_TABLES));
 static TAGS: LazyLock<PatternTable<BuildPart>> =
@@ -198,7 +201,7 @@ impl Stat {
 
 fn scan_stat(line: &mut String, form: Form) -> Result<Stat, Missing> {
     let stat = match form {
-        Form::Penetrate => {
+        Form::Penetration => {
             let (&name, _) = take!(line, PENETRATIONS).ok_or(Missing)?;
             Stat::named([name.to_owned()])
         }
@@ -247,7 +250,7 @@ fn form_stat(form: Form, captures: &Captures) -> Option<Vec<String>> {
         Form::RegenFlat | Form::RegenPercent => resource("Regen"),
         Form::DegenFlat | Form::DegenPercent => resource("Degen"),
         Form::Degen => damage(2, &["Degen"]),
-        Form::Damage | Form::DamageTo(_) => damage(3, &["Min", "Max"]),
+        Form::Damage(_) => damage(3, &["Min", "Max"]),
         _ => return None,
     })
 }
@@ -267,8 +270,10 @@ fn build_mods(
         stat = Stat::named(names);
     }
     let first = stat.names.first()?.clone();
-    if let Form::DamageTo(keywords) = form {
-        let keywords = || part().keywords(KeywordFlags::from_bits(keywords));
+    if let Form::Damage(damage) = form
+        && damage != AddedDamage::Hits
+    {
+        let keywords = || part().keywords(damage.keyword_flags());
         phrases.flag.get_or_insert_with(keywords);
     }
     let mut all = phrases.join(stat.part);
@@ -281,7 +286,7 @@ fn build_mods(
     }
     let (mod_type, value) = typed_value(form, captures.num(1));
     let last_value = match form {
-        Form::Damage | Form::DamageTo(_) => captures.num(2),
+        Form::Damage(_) => captures.num(2),
         _ => value,
     };
     let mods = stat.names.iter().enumerate().map(|(i, name)| {

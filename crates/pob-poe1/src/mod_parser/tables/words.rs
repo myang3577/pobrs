@@ -1,4 +1,4 @@
-//! Small lookup tables: damage types, suffixes, penetration, and resources.
+//! Small lookup tables: damage types and resources.
 
 use crate::mod_parser::scan::Entry;
 
@@ -17,55 +17,6 @@ pub(in crate::mod_parser) fn damage_type(word: &str) -> Option<&'static str> {
 /// Every damage type.
 pub(in crate::mod_parser) const DAMAGE_TYPES: [&str; 5] =
     ["Physical", "Lightning", "Cold", "Fire", "Chaos"];
-
-/// Stat name suffixes that follow a value (`suffixTypes`).
-pub(in crate::mod_parser) static SUFFIXES: &[Entry<&str>] = &[
-    ("as extra lightning damage", "GainAsLightning"),
-    ("added as lightning damage", "GainAsLightning"),
-    ("gained as extra lightning damage", "GainAsLightning"),
-    ("as extra cold damage", "GainAsCold"),
-    ("added as cold damage", "GainAsCold"),
-    ("gained as extra cold damage", "GainAsCold"),
-    ("as extra fire damage", "GainAsFire"),
-    ("added as fire damage", "GainAsFire"),
-    ("gained as extra fire damage", "GainAsFire"),
-    ("as extra chaos damage", "GainAsChaos"),
-    ("added as chaos damage", "GainAsChaos"),
-    ("gained as extra chaos damage", "GainAsChaos"),
-    ("converted to lightning", "ConvertToLightning"),
-    ("converted to lightning damage", "ConvertToLightning"),
-    ("converted to cold damage", "ConvertToCold"),
-    ("converted to fire damage", "ConvertToFire"),
-    ("converted to fire", "ConvertToFire"),
-    ("converted to chaos damage", "ConvertToChaos"),
-    ("added as energy shield", "GainAsEnergyShield"),
-    ("as extra maximum energy shield", "GainAsEnergyShield"),
-    ("converted to energy shield", "ConvertToEnergyShield"),
-    ("as extra armour", "GainAsArmour"),
-    ("as physical damage", "AsPhysical"),
-    ("as lightning damage", "AsLightning"),
-    ("as cold damage", "AsCold"),
-    ("as fire damage", "AsFire"),
-    ("as fire", "AsFire"),
-    ("as chaos damage", "AsChaos"),
-    ("leeched as life and mana", "Leech"),
-    ("leeched as life", "LifeLeech"),
-    ("is leeched as life", "LifeLeech"),
-    ("leeched as mana", "ManaLeech"),
-    ("is leeched as mana", "ManaLeech"),
-    ("leeched as energy shield", "EnergyShieldLeech"),
-    ("is leeched as energy shield", "EnergyShieldLeech"),
-];
-
-/// Penetration targets (`penTypes`).
-pub(in crate::mod_parser) static PENETRATION: &[Entry<&str>] = &[
-    ("lightning resistance", "LightningPenetration"),
-    ("cold resistance", "ColdPenetration"),
-    ("fire resistance", "FirePenetration"),
-    ("elemental resistance", "ElementalPenetration"),
-    ("elemental resistances", "ElementalPenetration"),
-    ("chaos resistance", "ChaosPenetration"),
-];
 
 /// Resources of a regeneration, loss, or cost, without `maximum ` (`resourceTypes`).
 static RESOURCES: &[(&str, &[&str])] = &[

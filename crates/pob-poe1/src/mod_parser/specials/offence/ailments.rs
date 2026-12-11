@@ -8,6 +8,9 @@ use crate::mod_parser::specials::effects::ailment_duration;
 use crate::mod_parser::tag::{cond, enemy_cond, skills, stat_at_least};
 use crate::mod_parser::text::title;
 
+/// The elemental ailments that deal no damage.
+const NON_DAMAGING_AILMENTS: [&str; 6] = ["Shock", "Chill", "Freeze", "Scorch", "Brittle", "Sap"];
+
 pub(super) static AILMENTS: &[Special] = &[
     // Generic Ailments
     (
@@ -347,27 +350,15 @@ pub(super) static AILMENTS: &[Special] = &[
     (
         "inflict non%-damaging ailments as though dealing (%d+)%% more damage",
         |c| {
-            vec![
-                more("ShockAsThoughDealing", c.num(1)),
-                more("ChillAsThoughDealing", c.num(1)),
-                more("FreezeAsThoughDealing", c.num(1)),
-                more("ScorchAsThoughDealing", c.num(1)),
-                more("BrittleAsThoughDealing", c.num(1)),
-                more("SapAsThoughDealing", c.num(1)),
-            ]
+            let stat = |ailment| more(&format!("{ailment}AsThoughDealing"), c.num(1));
+            NON_DAMAGING_AILMENTS.map(stat).into()
         },
     ),
     (
         "non%-damaging elemental ailments you inflict have (%d+)%% more effect",
         |c| {
-            vec![
-                more("EnemyShockEffect", c.num(1)),
-                more("EnemyChillEffect", c.num(1)),
-                more("EnemyFreezeEffect", c.num(1)),
-                more("EnemyScorchEffect", c.num(1)),
-                more("EnemyBrittleEffect", c.num(1)),
-                more("EnemySapEffect", c.num(1)),
-            ]
+            let stat = |ailment| more(&format!("Enemy{ailment}Effect"), c.num(1));
+            NON_DAMAGING_AILMENTS.map(stat).into()
         },
     ),
     (

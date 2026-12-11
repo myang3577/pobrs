@@ -46,16 +46,32 @@ pub(crate) fn actor_condition(
     matched != neg
 }
 
-/// Checks `ActorConditionList`: any listed condition holds on the actor, inverted by `neg`.
-pub(crate) fn actor_conditions(
+/// Checks `ActorConditionList`: any listed condition of `actor` holds, inverted by `neg`.
+pub(crate) fn actor_condition_list(
     ctx: &dyn ModStore,
     actor: &str,
     vars: &[String],
     neg: bool,
     cfg: &EvalConfig,
 ) -> bool {
-    let has = |var: &String| has_actor_condition(ctx, actor, var, cfg);
-    vars.iter().any(has) != neg
+    let matched = vars
+        .iter()
+        .any(|var| has_actor_condition(ctx, actor, var, cfg));
+    matched != neg
+}
+
+/// Checks `StatSumThreshold`.
+pub(crate) fn stat_sum_threshold(
+    ctx: &dyn ModStore,
+    stats: &[String],
+    threshold: f64,
+    cfg: &EvalConfig,
+) -> bool {
+    let sum: f64 = stats
+        .iter()
+        .map(|stat| query::get_stat(ctx, stat, cfg))
+        .sum();
+    sum >= threshold
 }
 
 /// Checks `StatThreshold`.

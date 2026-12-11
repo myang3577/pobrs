@@ -13,6 +13,7 @@ const LOCAL_DEFENCES: &[&str] = &[
     "ArmourAndEvasion",
     "ArmourAndEnergyShield",
     "EvasionAndEnergyShield",
+    "Ward",
     "Defences",
     "EvasionPerLevel",
     "EnergyShieldPerLevel",
@@ -123,13 +124,15 @@ fn is_local_defence(m: &Mod, lower_text: &str) -> bool {
         && m.tags.is_empty()
         && !lower_text.contains("global")
         && !lower_text.contains("equipped")
+        && !lower_text.contains("increased maximum energy shield")
 }
 
 fn is_local_weapon(m: &Mod, lower_text: &str) -> bool {
-    if !m.tags.is_empty() || lower_text.contains("global") {
+    if !m.tags.is_empty() || !m.keyword_flags.is_empty() || lower_text.contains("global") {
         return false;
     }
     let is_damage_add = m.mod_type == ModType::Base
+        && m.flags.is_empty()
         && WEAPON_DAMAGE
             .iter()
             .any(|kind| m.name == format!("{kind}Min") || m.name == format!("{kind}Max"));
@@ -145,4 +148,24 @@ fn is_local_weapon(m: &Mod, lower_text: &str) -> bool {
                 .iter()
                 .any(|kind| m.name == format!("Local{kind}Damage")));
     is_damage_add || is_phys_inc || is_speed || is_reload_speed || is_crit || is_local_inc
+}
+
+#[cfg(test)]
+mod tests {
+    use super::is_local_weapon;
+    use crate::mod_parser::parse_mod;
+
+    #[test]
+    fn only_plain_added_damage_is_local_to_a_weapon() {
+        let local = |line: &str| {
+            let mods = parse_mod(line).mods;
+            !mods.is_empty()
+                && mods
+                    .iter()
+                    .all(|m| is_local_weapon(m, &line.to_lowercase()))
+        };
+        assert!(local("Adds 4 to 8 Physical Damage"));
+        assert!(!local("Adds 4 to 8 Physical Damage to Attacks"));
+        assert!(!local("4 to 8 Physical Thorns damage"));
+    }
 }
