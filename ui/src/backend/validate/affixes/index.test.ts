@@ -42,6 +42,7 @@ const VALID_AFFIX_POOL = {
   max_prefixes: 3,
   max_suffixes: 3,
   prefix_count: 0,
+  sources: ["explicit", "essence"],
   suffix_count: 1,
   total_groups: 1,
   truncated: false,

@@ -1,17 +1,42 @@
 // Tauri IPC payloads serialize Rust `Option::None` as JSON null.
 
 /** Slot kind of an item affix. */
-type AffixType = "corrupted" | "enchant" | "implicit" | "prefix" | "suffix";
+type AffixType =
+  | "corrupted"
+  | "eater"
+  | "enchant"
+  | "exarch"
+  | "implicit"
+  | "prefix"
+  | "scourge_downside"
+  | "scourge_upside"
+  | "suffix"
+  | "synthesis";
 
-/** Upstream modifier table an affix originates from. */
+/** Crafting source of an affix. */
 type AffixSource =
   | "abyss_jewel"
+  | "beastcraft"
   | "charm"
   | "cluster_jewel"
+  | "corrupted"
+  | "delve"
+  | "desecrated"
+  | "eldritch"
+  | "emotion"
+  | "enchantment"
+  | "essence"
   | "explicit"
   | "flask"
+  | "glimpse_of_chaos"
+  | "incursion"
   | "jewel"
-  | "master";
+  | "master"
+  | "necropolis"
+  | "rune_influenced"
+  | "scourge"
+  | "synthesis"
+  | "veiled";
 
 /** Filter parameters for `available_item_affixes`. */
 interface AffixQuery {
@@ -44,6 +69,8 @@ interface ItemAffixPool {
   readonly item_id: number;
   readonly base_name: string;
   readonly item_level: number | null;
+  /** Sources that have modifiers for the item. */
+  readonly sources: readonly AffixSource[];
   readonly prefix_count: number;
   readonly suffix_count: number;
   readonly max_prefixes: number;

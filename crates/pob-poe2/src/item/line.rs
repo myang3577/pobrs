@@ -81,6 +81,8 @@ pub struct ModLine {
     pub bases: Option<BTreeSet<u32>>,
     /// Augment type (`Rune` or `SoulCore`) of a rune line rebuilt from the rune tables.
     pub augment_kind: Option<String>,
+    /// The text with resolved values, from [`super::Item::resolve_values`].
+    pub value_text: Option<String>,
 }
 
 impl ModLine {
@@ -92,10 +94,13 @@ impl ModLine {
 
     /// Returns the line text with its ranges resolved at the roll position.
     ///
-    /// A line without a `{range:...}` tag uses the default roll of 0.5.
+    /// A line without a `{range:...}` tag uses the default roll of 0.5. Without
+    /// [`super::Item::resolve_values`], the values have no magnitude.
     #[must_use]
     pub fn text(&self) -> String {
-        apply_range(&self.line, self.effective_range(), 1.0)
+        self.value_text
+            .clone()
+            .unwrap_or_else(|| apply_range(&self.line, self.effective_range(), 1.0))
     }
 
     pub(super) fn effective_range(&self) -> f64 {

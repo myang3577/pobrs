@@ -207,6 +207,7 @@ function parseBaseItemOptions(value: unknown, command: string): readonly BaseIte
     default_slot: expectNullableString(obj, "default_slot", command),
     item_type: expectString(obj, "item_type", command),
     label: expectString(obj, "label", command),
+    lines: parseStringArray(obj, "lines", command),
     name: expectString(obj, "name", command),
     req_level: expectNumber(obj, "req_level", command),
     sub_type: expectNullableString(obj, "sub_type", command),
@@ -215,6 +216,7 @@ function parseBaseItemOptions(value: unknown, command: string): readonly BaseIte
 
 function parseUniqueItemOptions(value: unknown, command: string): readonly UniqueItemOption[] {
   return expectRecords(value, command, "unique item").map((obj) => ({
+    base_lines: parseStringArray(obj, "base_lines", command),
     base_name: expectString(obj, "base_name", command),
     default_slot: expectNullableString(obj, "default_slot", command),
     item_type: expectString(obj, "item_type", command),

@@ -135,6 +135,7 @@ const VALID_TREE = {
 const VALID_BASES = [ringBase("Steel Ring")];
 const VALID_UNIQUES = [
   {
+    base_lines: [],
     base_name: "Leather Belt",
     default_slot: "Belt",
     item_type: "Belt",

@@ -32,6 +32,7 @@ fn game_data() -> Value {
         "item_affixes": [{"id": "affix", "affix_type": "prefix", "source": "explicit",
             "affix_name": "", "lines": [], "level": 1, "group": "", "mod_tags": [],
             "weight_keys": [], "weight_vals": []}],
+        "mod_scalability": {},
         "cluster_jewels": [{"base_name": "Small Cluster Jewel", "size": "Small", "min_nodes": 2,
             "max_nodes": 3, "max_notables": 1, "max_sockets": 0,
             "skills": [{"id": "id", "name": "Name", "tag": "tag", "stats": [], "enchant": []}]}],
@@ -86,7 +87,16 @@ fn game_data_without_an_exported_field_does_not_load() -> TestResult {
         &game_data(),
         |json| serde_json::from_value::<GameDataBundle>(json).map(drop),
         &[
-            ("", &["minions", "uniques", "item_affixes", "legion"]),
+            (
+                "",
+                &[
+                    "minions",
+                    "uniques",
+                    "item_affixes",
+                    "mod_scalability",
+                    "legion",
+                ],
+            ),
             ("/bases/0", &["implicit_mod_types"]),
             ("/gems/0", &["additional_granted_effect_ids"]),
             ("/skills/0", &["quality_stats", "alt_quality_stats"]),

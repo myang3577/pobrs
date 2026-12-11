@@ -91,7 +91,7 @@ pub(super) fn apply_tree(
     }
     for (socket, item_id) in &spec.sockets {
         if active_sockets.contains(socket) {
-            apply_jewel(env, doc, *item_id);
+            apply_jewel(env, doc, data, *item_id);
         }
     }
 }

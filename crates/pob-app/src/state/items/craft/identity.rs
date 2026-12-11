@@ -2,6 +2,7 @@
 
 use pob_core::Game;
 use pob_data_gen::game_data::{BaseItemDef, GameDataBundle};
+use pob_poe2::item::parse_mod_line;
 
 use super::properties::is_property;
 use super::text::CraftText;
@@ -216,6 +217,19 @@ pub(in crate::state::items) fn resolve_base<'a>(
         .find(|name| name.eq_ignore_ascii_case(stripped))
         .or_else(|| data.longest_base_name_in(stripped))?;
     data.base_by_name(name)
+}
+
+/// Returns the lines of item text that give the base of a variant (`baseLines` in `Item.lua`).
+pub(in crate::state) fn variant_base_lines(text: &str, data: &GameDataBundle) -> Vec<String> {
+    text.lines()
+        .map(str::trim)
+        .filter(|text| {
+            let line = parse_mod_line(text);
+            (line.variants.is_some() || line.versions.is_some())
+                && data.base_by_name(&line.line).is_some()
+        })
+        .map(str::to_owned)
+        .collect()
 }
 
 /// Returns the base of an item. Several `PoE 2` bases can share a name, so the whole item text

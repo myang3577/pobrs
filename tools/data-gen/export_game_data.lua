@@ -535,9 +535,12 @@ file:write(",\n")
 local skill_count = write_section(file, "skills", skills, encode_skill)
 file:write(",\n")
 local minion_count = write_map_section(file, "minions", minions, encode_minion)
-local affixes_json, clusters_json, affix_count, cluster_count =
-	dofile(script_dir .. "/export_item_mods.lua")(game, src, codec, array)
+local affixes_json, clusters_json, affix_count, cluster_count, scalability_json =
+	dofile(script_dir .. "/export_item_mods.lua")(
+		game, src, codec, array, dofile(script_dir .. "/export_craft_sources.lua")
+	)
 file:write(',\n"item_affixes":', affixes_json)
+file:write(',\n"mod_scalability":', scalability_json)
 if clusters_json then
 	file:write(',\n"cluster_jewels":', clusters_json)
 end
