@@ -207,6 +207,7 @@ function parseBaseItemOptions(value: unknown, command: string): readonly BaseIte
     default_slot: expectNullableString(obj, "default_slot", command),
     item_type: expectString(obj, "item_type", command),
     label: expectString(obj, "label", command),
+    lines: parseStringArray(obj, "lines", command),
     name: expectString(obj, "name", command),
     req_level: expectNumber(obj, "req_level", command),
     sub_type: expectNullableString(obj, "sub_type", command),

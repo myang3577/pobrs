@@ -195,16 +195,21 @@ impl CraftText {
             self.insert_mod(text, implicit);
         }
         if patch.remove_mod_index.is_some() || anoint_changed || patch.add_mod.is_some() {
-            let implicit_count = self
-                .sources
-                .iter()
-                .filter(|source| {
-                    source.implicit && self.index_of_original(source.lines.start).is_some()
-                })
-                .count();
-            self.update_implicit_header(implicit_count);
+            self.refresh_implicit_header();
         }
         Ok(())
+    }
+
+    /// Writes the number of implicit lines before the modifiers.
+    pub(super) fn refresh_implicit_header(&mut self) {
+        let count = self
+            .sources
+            .iter()
+            .filter(|source| {
+                source.implicit && self.index_of_original(source.lines.start).is_some()
+            })
+            .count();
+        self.update_implicit_header(count);
     }
 
     fn remove_source(&mut self, range: &Range<usize>) {
@@ -301,7 +306,7 @@ impl CraftText {
         changed
     }
 
-    fn insert_mod(&mut self, text: String, implicit: bool) {
+    pub(super) fn insert_mod(&mut self, text: String, implicit: bool) {
         let mut position = self.mod_position(implicit);
         if self.under_header(position) {
             // The header resets the flags and tags of the previous group.

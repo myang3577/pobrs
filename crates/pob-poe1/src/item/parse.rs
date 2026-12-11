@@ -103,6 +103,7 @@ impl<'a> Parser<'a> {
 
     fn new(raw: &str, options: &'a ItemBases, mut item: ParsedItem) -> Self {
         item.rarity = ItemRarity::Unique;
+        item.mod_scalability = options.mod_scalability.clone();
         let lines = non_blank_lines(&sanitise_text(raw));
         // Upstream writes the selection before the base lines. The unique texts have it after them.
         if let Some(variant) = lines

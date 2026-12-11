@@ -3,10 +3,10 @@
 use pob_core::Game;
 use pob_data_gen::game_data::GameDataBundle;
 use pob_poe1::item::{ItemInfluence, ParsedItem};
-use pob_poe2::item::{Item, ItemState};
+use pob_poe2::item::{CATALYSTS, Item, ItemState};
 
 use super::super::is_variant_line;
-use super::identity::{Identity, resolve_base};
+use super::identity::Identity;
 use super::text::CraftText;
 use super::{ItemCraftPatch, ItemCraftState, TaggedModLine, compute_capabilities, invalid};
 use crate::AppError;
@@ -77,6 +77,7 @@ impl ParsedProperties {
         reason = "checked nonnegative item quality in the u32 range"
     )]
     pub(super) fn poe2(item: Item, data: Option<&GameDataBundle>) -> Self {
+        let catalyst = item.catalyst.map(|id| CATALYSTS[id]);
         let quality = item
             .quality
             .filter(|&quality| (0.0..=f64::from(u32::MAX)).contains(&quality))
@@ -96,8 +97,11 @@ impl ParsedProperties {
             corrupted: item.states.contains(&ItemState::Corrupted),
             twice_corrupted: item.states.contains(&ItemState::DoubleCorrupted),
             mirrored: item.states.contains(&ItemState::Mirrored),
-            catalyst: None,
-            catalyst_quality: None,
+            catalyst: catalyst.map(|catalyst| catalyst.name.to_owned()),
+            catalyst_quality: catalyst.map(|_| {
+                item.catalyst_quality
+                    .map_or(20, |quality| quality.max(0.0) as u32)
+            }),
             influences: Vec::new(),
             synthesised: false,
             rune_sockets: item.sockets,
@@ -219,7 +223,7 @@ pub(super) fn is_property(line: &str) -> bool {
         || line.starts_with("Foil Unique (")
 }
 
-fn same_line_field(line: &str, key: &str) -> bool {
+pub(super) fn same_line_field(line: &str, key: &str) -> bool {
     line.strip_prefix(key)
         .is_some_and(|rest| rest.starts_with(':'))
 }
@@ -250,7 +254,7 @@ impl CraftText {
             let lines = checked_influences(influences)?;
             self.set_properties(is_influence, lines);
         }
-        self.edit_catalyst(patch, data)?;
+        self.edit_catalyst(game, patch, data)?;
         Ok(())
     }
 
@@ -294,87 +298,6 @@ impl CraftText {
         }
         Ok(())
     }
-
-    fn edit_catalyst(
-        &mut self,
-        patch: &ItemCraftPatch,
-        data: Option<&GameDataBundle>,
-    ) -> Result<(), AppError> {
-        if patch.catalyst.is_none() && patch.catalyst_quality.is_none() {
-            return Ok(());
-        }
-        let catalyst = match &patch.catalyst {
-            Some(catalyst) => catalyst.as_deref(),
-            None => self.properties.catalyst.as_deref(),
-        };
-        let base_name = patch
-            .base_name
-            .as_deref()
-            .unwrap_or(&self.properties.base_name);
-        let item_class = patch
-            .base_name
-            .is_none()
-            .then(|| self.item_class())
-            .flatten();
-        let jewellery = is_jewellery_base(base_name, item_class, data);
-        if (catalyst.is_some() || patch.catalyst_quality.is_some()) && !jewellery {
-            return Err(invalid("catalysts require a jewellery base"));
-        }
-        let quality = patch.catalyst_quality.or(self.properties.catalyst_quality);
-        let mut lines = Vec::new();
-        if let Some(name) = catalyst {
-            let name = ParsedItem::CATALYST_NAMES
-                .iter()
-                .find(|known| known.eq_ignore_ascii_case(name.trim()))
-                .ok_or_else(|| invalid(format!("unknown catalyst '{name}'")))?;
-            lines.push(format!("Catalyst: {name}"));
-            if let Some(quality) = quality {
-                if quality > 20 {
-                    return Err(invalid("catalyst quality must be in 0..=20"));
-                }
-                lines.push(format!("CatalystQuality: {quality}"));
-            }
-        } else if patch.catalyst_quality.is_some() {
-            return Err(invalid("catalyst quality requires a catalyst"));
-        }
-        self.set_properties(
-            |line| {
-                same_line_field(line, "Catalyst")
-                    || same_line_field(line, "CatalystQuality")
-                    || line.starts_with("Quality (") && line.contains(" Modifiers):")
-            },
-            lines,
-        );
-        Ok(())
-    }
-}
-
-fn is_jewellery_base(
-    base_name: &str,
-    item_class: Option<&str>,
-    data: Option<&GameDataBundle>,
-) -> bool {
-    if let Some(base) = data.and_then(|data| resolve_base(base_name, data)) {
-        return matches!(base.item_type.as_str(), "Ring" | "Amulet" | "Belt");
-    }
-    if item_class.is_some_and(|class| {
-        matches!(
-            class.to_ascii_lowercase().as_str(),
-            "rings" | "amulets" | "belts" | "ring" | "amulet" | "belt"
-        )
-    }) {
-        return true;
-    }
-    let lower = base_name.to_ascii_lowercase();
-    [
-        "ring", "amulet", "belt", "talisman", "vise", "sash", "obi", "hoop",
-    ]
-    .into_iter()
-    .any(|kind| {
-        lower
-            .split(|c: char| !c.is_ascii_alphabetic())
-            .any(|word| word == kind)
-    })
 }
 
 fn is_influence(line: &str) -> bool {
@@ -415,8 +338,8 @@ fn checked_sockets(game: Game, sockets: &str, jewels: u32) -> Result<String, App
     }
     if game == Game::Poe2 {
         let runes = groups.matches('S').count();
-        if runes > 3 || groups.chars().any(|c| c != 'S' && !c.is_ascii_whitespace()) {
-            return Err(invalid("PoE 2 accepts up to three S sockets"));
+        if runes > 6 || groups.chars().any(|c| c != 'S' && !c.is_ascii_whitespace()) {
+            return Err(invalid("PoE 2 accepts up to six S sockets"));
         }
         return Ok(format_socket_counts(
             u32::try_from(runes).unwrap_or(0),

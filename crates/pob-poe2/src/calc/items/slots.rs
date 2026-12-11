@@ -1,8 +1,10 @@
 //! Slots of the active item set that the calculation uses.
 
 use pob_core::build_xml::{BuildDocument, ItemSet, SlotAssignment};
+use pob_data_gen::game_data::{BaseItemDef, GameDataBundle};
 
-use super::read_item;
+use super::find_base;
+use crate::item::{Item, Rarity};
 
 /// Returns whether a slot counts for the active weapon set.
 pub(in crate::calc) fn slot_in_use(name: &str, second_set: bool) -> bool {
@@ -33,6 +35,75 @@ pub(in crate::calc) fn item_socketed_jewel(
         .iter()
         .find(|s| s.name == parent)
         .and_then(|s| doc.items.iter().find(|i| i.id == s.item_id))
-        .map_or(0, |raw| read_item(raw).jewel_sockets);
+        .map_or(0, |raw| Item::from_raw_item(raw).jewel_sockets);
     (number <= parent_sockets).then_some(slot.item_id)
+}
+
+/// Returns whether the item in an off-hand slot goes with the weapon in the main hand
+/// (`ItemsTabClass:IsItemValidForSlot`). Upstream unequips other items when it loads a build.
+///
+/// The keystones that allow more pairs, such as Giant's Blood, count as allocated. Upstream also
+/// assumes that on load. An item with an unknown base is valid.
+pub(super) fn valid_off_hand(
+    doc: &BuildDocument,
+    set: &ItemSet,
+    slot: &SlotAssignment,
+    data: &GameDataBundle,
+) -> bool {
+    let main_slot = match slot.name.as_str() {
+        "Weapon 2" => "Weapon 1",
+        "Weapon 2 Swap" => "Weapon 1 Swap",
+        _ => return true,
+    };
+    let find_item = |id: u32| {
+        doc.items
+            .iter()
+            .find(|raw| raw.id == id)
+            .map(Item::from_raw_item)
+    };
+    let Some(off_hand) = find_item(slot.item_id) else {
+        return true;
+    };
+    let Some(off_base) = find_base(data, &off_hand) else {
+        return true;
+    };
+    let main_id = set.slots.iter().find(|other| other.name == main_slot);
+    match main_id.and_then(|main| find_item(main.item_id)) {
+        None => fits_main_hand(None, off_base, off_hand.rarity),
+        Some(main) => find_base(data, &main)
+            .is_none_or(|main| fits_main_hand(Some(main), off_base, off_hand.rarity)),
+    }
+}
+
+fn fits_main_hand(main: Option<&BaseItemDef>, off: &BaseItemDef, rarity: Rarity) -> bool {
+    let main_type = main.map(|base| base.item_type.as_str());
+    let off_type = off.item_type.as_str();
+    match main_type {
+        Some("Bow") => matches!(off_type, "Quiver" | "Wand"),
+        Some("Talisman") => {
+            off_type == "Sceptre" && !matches!(rarity, Rarity::Unique | Rarity::Relic)
+        }
+        Some("Staff") => off_type == "Focus",
+        _ => {
+            main_type.is_none_or(|main| {
+                is_one_hand_weapon(main) || is_giants(main) || matches!(main, "Wand" | "Sceptre")
+            }) && (matches!(off_type, "Shield" | "Focus" | "Sceptre")
+                || (is_one_hand_weapon(off_type)
+                    && !matches!(main_type, Some("Wand" | "Sceptre"))
+                    && off_type != "Spear")
+                || is_giants(off_type))
+        }
+    }
+}
+
+/// Martial weapons for one hand (the `one_hand_weapon` tag).
+fn is_one_hand_weapon(item_type: &str) -> bool {
+    item_type.starts_with("One Hand") || matches!(item_type, "Claw" | "Dagger" | "Flail" | "Spear")
+}
+
+/// Weapons that Giant's Blood allows in one hand.
+fn is_giants(item_type: &str) -> bool {
+    ["Axe", "Mace", "Sword"]
+        .iter()
+        .any(|kind| item_type.ends_with(kind))
 }

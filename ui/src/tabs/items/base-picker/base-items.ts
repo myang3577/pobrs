@@ -29,8 +29,8 @@ function filterBases(
 }
 
 /**
- * The item text of a new item of the base. Items without a slot, such as jewels, get no
- * quality.
+ * The item text of a new item of the base, with its implicit modifiers. Items without a slot, such
+ * as jewels, get no quality.
  */
 function itemTemplate(base: BaseItemOption, rarity: Rarity): string {
   const lines = [`Rarity: ${rarity.toUpperCase()}`];
@@ -44,6 +44,7 @@ function itemTemplate(base: BaseItemOption, rarity: Rarity): string {
   if (base.default_slot !== null) {
     lines.push("Quality: 20");
   }
+  lines.push(...base.lines);
   return lines.join("\n");
 }
 

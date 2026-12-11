@@ -184,7 +184,7 @@ describe(ItemCraftWorkbench, () => {
     expect(onUpdateCraft).toHaveBeenCalledWith(7, { remove_mod_index: 0 });
   });
 
-  it("renders PoE 2 Twice Corrupted and Rune Sockets and hides PoE 1 catalysts/influences", () => {
+  it("renders PoE 2 Twice Corrupted, catalysts, and Rune Sockets and hides PoE 1 influences", () => {
     const onUpdateCraft = renderWorkbench({
       craft: { sockets: "S S" },
       game: "poe2",
@@ -192,13 +192,14 @@ describe(ItemCraftWorkbench, () => {
       open: true,
     });
 
-    expect(screen.queryByLabelText("Item catalyst")).toBeNull();
+    fireEvent.change(screen.getByLabelText("Item catalyst"), { target: { value: "Xoph's" } });
+    expect(onUpdateCraft).toHaveBeenCalledWith(9, { catalyst: "Xoph's", catalyst_quality: 20 });
     expect(screen.queryByRole("group", { name: "Item influences" })).toBeNull();
 
     fireEvent.click(screen.getByRole("checkbox", { name: "Twice Corrupted" }));
     expect(onUpdateCraft).toHaveBeenCalledWith(9, { twice_corrupted: true });
 
-    fireEvent.change(screen.getByLabelText("PoE 2 rune socket count"), { target: { value: "3" } });
-    expect(onUpdateCraft).toHaveBeenCalledWith(9, { sockets: "S S S" });
+    fireEvent.change(screen.getByLabelText("PoE 2 rune socket count"), { target: { value: "6" } });
+    expect(onUpdateCraft).toHaveBeenCalledWith(9, { sockets: "S S S S S S" });
   });
 });

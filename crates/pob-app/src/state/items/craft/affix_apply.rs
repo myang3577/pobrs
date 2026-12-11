@@ -12,7 +12,7 @@ use super::affix_pool::{
 };
 use super::identity::resolve_item_base;
 use super::text::CraftText;
-use super::{ItemCraftPatch, TaggedModLine, invalid};
+use super::{ItemCraftPatch, invalid};
 use crate::{AppError, AppState};
 
 /// Request to add a structured affix on an item.
@@ -76,6 +76,31 @@ fn validate_affix_slot_and_group(
             existing.suffix_count
         ))),
         _ => Ok(()),
+    }
+}
+
+impl CraftText {
+    /// Adds the lines of an affix, with the tags that catalysts and magnitudes read.
+    fn insert_affix(&mut self, affix: &ItemAffixDef, tag: &str) {
+        let mut prefix = if affix.mod_tags.is_empty() {
+            String::new()
+        } else {
+            format!("{{tags:{}}}", affix.mod_tags.join(","))
+        };
+        match affix.affix_type {
+            AffixType::Prefix => prefix.push_str("{prefix}"),
+            AffixType::Suffix => prefix.push_str("{suffix}"),
+            AffixType::Corrupted | AffixType::Implicit | AffixType::Enchant => {}
+        }
+        let flag = if tag == "explicit" {
+            String::new()
+        } else {
+            format!("{{{tag}}}")
+        };
+        for line in &affix.lines {
+            self.insert_mod(format!("{prefix}{flag}{line}"), false);
+        }
+        self.refresh_implicit_header();
     }
 }
 
@@ -148,16 +173,7 @@ impl AppState {
             let existing = analyze_existing_mods(&remaining_mods, &candidates);
             validate_affix_slot_and_group(affix, &existing, max_prefixes, max_suffixes)?;
 
-            for line in &affix.lines {
-                let add = ItemCraftPatch {
-                    add_mod: Some(TaggedModLine {
-                        tag: tag.clone(),
-                        text: line.clone(),
-                    }),
-                    ..ItemCraftPatch::default()
-                };
-                editor.edit_mods(game, &add, None)?;
-            }
+            editor.insert_affix(affix, &tag);
 
             let updated = editor.finish(game, raw, Some(data));
             *find_item_mut(state, item_id)? = updated;

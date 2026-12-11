@@ -44,6 +44,7 @@ function base(name: string, itemType: string, reqLevel: number): BaseItemOption 
     sub_type: null,
     req_level: reqLevel,
     default_slot: SLOT_OF_TYPE[itemType] ?? null,
+    lines: ["Implicits: 0"],
   };
 }
 

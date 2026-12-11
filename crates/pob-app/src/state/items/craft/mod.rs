@@ -7,6 +7,7 @@ mod affix_match_tests;
 mod affix_pool;
 #[cfg(test)]
 mod affix_tests;
+mod catalyst;
 mod cluster;
 #[cfg(test)]
 mod cluster_tests;
@@ -30,6 +31,7 @@ use pob_data_gen::game_data::GameDataBundle;
 use pob_data_gen::tree::{NodeKind, PassiveTreeData};
 use serde::{Deserialize, Deserializer, Serialize};
 
+use self::catalyst::takes_poe2_catalyst;
 use self::identity::{item_class_from_text, resolve_base, resolve_item_type};
 use self::text::CraftText;
 use super::controls::{find_item_mut, find_item_ref};
@@ -71,14 +73,15 @@ pub struct ItemCraftPatch {
         skip_serializing_if = "Option::is_none"
     )]
     pub anoint: Option<Option<String>>,
-    /// Catalyst for a `PoE` 1 jewellery item. An explicit null clears the catalyst and its quality.
+    /// Catalyst for a jewellery item or a `PoE` 2 jewel. An explicit null clears the catalyst and
+    /// its quality.
     #[serde(
         default,
         deserialize_with = "nullable",
         skip_serializing_if = "Option::is_none"
     )]
     pub catalyst: Option<Option<String>>,
-    /// Catalyst quality from 0 to 20.
+    /// Catalyst quality, from 0 to 20 in `PoE` 1 and to 50 in `PoE` 2.
     pub catalyst_quality: Option<u32>,
     /// Up to two influence names, for `PoE` 1 items.
     pub influences: Option<Vec<String>>,
@@ -129,7 +132,7 @@ pub struct ItemCraftState {
     pub sockets: String,
     /// Whether this item can receive an anoint (`PoE` 1) or instill (`PoE` 2).
     pub can_anoint: bool,
-    /// Whether this item can receive a `PoE` 1 jewellery catalyst.
+    /// Whether this item can receive a catalyst.
     pub can_catalyst: bool,
     /// Whether this item can receive `PoE` 1 influences or synthesis.
     pub can_influence: bool,
@@ -254,8 +257,10 @@ pub(super) fn compute_capabilities(
     let base = data.and_then(|bundle| resolve_base(base_name, bundle));
     let item_type = resolve_item_type(game, base_name, item_class, raw_text, data);
     let can_anoint = item_can_anoint(game, base_name, item_class, raw_text, mods, data, false);
-    let can_catalyst =
-        game == Game::Poe1 && matches!(item_type.as_deref(), Some("Ring" | "Amulet" | "Belt"));
+    let can_catalyst = match game {
+        Game::Poe1 => matches!(item_type.as_deref(), Some("Ring" | "Amulet" | "Belt")),
+        Game::Poe2 => takes_poe2_catalyst(item_type.as_deref(), raw_text),
+    };
     let can_influence = game == Game::Poe1
         && !matches!(
             item_type.as_deref(),
@@ -343,15 +348,8 @@ fn validate_game(game: Game, patch: &ItemCraftPatch) -> Result<(), AppError> {
     if game == Game::Poe1 && patch.twice_corrupted.is_some() {
         return Err(invalid("twice corrupted requires PoE 2"));
     }
-    if game == Game::Poe2
-        && (patch.influences.is_some()
-            || patch.synthesised.is_some()
-            || patch.catalyst.is_some()
-            || patch.catalyst_quality.is_some())
-    {
-        return Err(invalid(
-            "influences, synthesis, and catalysts require PoE 1",
-        ));
+    if game == Game::Poe2 && (patch.influences.is_some() || patch.synthesised.is_some()) {
+        return Err(invalid("influences and synthesis require PoE 1"));
     }
     Ok(())
 }

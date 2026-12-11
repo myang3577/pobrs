@@ -1,6 +1,7 @@
 -- Encodes item affix pools (`ModExplicit`, `ModMaster`, `ModJewel*`, `ModFlask`, `ModCharm`)
 -- and PoE 1 cluster jewel definitions (`ClusterJewels.lua`) as JSON fragments for the game data
--- bundle. Returns a function `(game, src, codec, array) -> affixes_json, clusters_json, counts`.
+-- bundle, and the value rules of modifier lines (`ModScalability.lua`). Returns a function
+-- `(game, src, codec, array) -> affixes_json, clusters_json, counts, scalability_json`.
 
 local AFFIX_TYPES = {
 	Prefix = "prefix",
@@ -218,11 +219,27 @@ local function export_cluster_jewels(src, codec, array)
 	return "[\n" .. table.concat(encoded, ",\n") .. "\n]", #encoded
 end
 
+-- The rules for rolls and magnitudes of each modifier line, as a JSON object.
+local function export_mod_scalability(src, codec, array)
+	local tbl = dofile(src .. "/Data/ModScalability.lua")
+	local function encode_rule(rule)
+		return encode_obj({
+			{ "scalable", rule.isScalable and "true" or "false" },
+			{ "formats", array(rule.formats or {}, codec.str) },
+		}, codec.str)
+	end
+	local encoded = {}
+	for i, line in ipairs(sorted_string_keys(tbl)) do
+		encoded[i] = codec.str(line) .. ":" .. array(tbl[line], encode_rule)
+	end
+	return "{\n" .. table.concat(encoded, ",\n") .. "\n}"
+end
+
 return function(game, src, codec, array)
 	local affixes_json, affix_count = export_affixes(game, src, codec, array)
 	local clusters_json, cluster_count = nil, 0
 	if game == "poe1" then
 		clusters_json, cluster_count = export_cluster_jewels(src, codec, array)
 	end
-	return affixes_json, clusters_json, affix_count, cluster_count
+	return affixes_json, clusters_json, affix_count, cluster_count, export_mod_scalability(src, codec, array)
 end

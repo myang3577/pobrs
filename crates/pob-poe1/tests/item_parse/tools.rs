@@ -1,8 +1,7 @@
 //! Range helpers (`TestItemTools_spec.lua`).
 
-use pob_poe1::item::{
-    RangeInput, apply_range, apply_value_scalar, is_mod_line_scalable, is_zero_value_line,
-};
+use pob_core::mod_scalability::Roll;
+use pob_poe1::item::{apply_range, apply_value_scalar, is_mod_line_scalable, is_zero_value_line};
 
 /// One `applyRange` case: line, range, value scalar, base value scalar, expected text.
 type Case = (&'static str, f64, f64, Option<f64>, &'static str);
@@ -236,7 +235,7 @@ const CASES: &[Case] = &[
 #[test]
 fn apply_range_matches_upstream_cases() {
     for (line, range, value_scalar, base, expected) in CASES {
-        let result = apply_range(line, RangeInput::One(*range), *value_scalar, *base);
+        let result = apply_range(line, Roll::One(*range), *value_scalar, *base);
         assert_eq!(
             &result, expected,
             "applyRange({line:?}, {range}, {value_scalar}, {base:?})"
@@ -247,10 +246,10 @@ fn apply_range_matches_upstream_cases() {
 #[test]
 fn per_range_roll_positions() {
     let line = "Adds (60-80) to (270-300) Physical Damage";
-    let result = apply_range(line, RangeInput::Each(&[0.0, 1.0]), 1.0, None);
+    let result = apply_range(line, Roll::Each(&[0.0, 1.0]), 1.0, None);
     assert_eq!(result, "Adds 60 to 300 Physical Damage");
     // Missing entries default to 0.5.
-    let result = apply_range(line, RangeInput::Each(&[1.0]), 1.0, None);
+    let result = apply_range(line, Roll::Each(&[1.0]), 1.0, None);
     assert_eq!(result, "Adds 80 to 285 Physical Damage");
 }
 
@@ -258,7 +257,7 @@ fn per_range_roll_positions() {
 fn detects_scalability_after_resolving_ranges() {
     assert!(is_mod_line_scalable(
         "+(10-20) to maximum Life",
-        RangeInput::One(1.0),
+        Roll::One(1.0),
         1.0
     ));
 }

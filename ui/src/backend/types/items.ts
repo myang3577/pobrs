@@ -11,6 +11,8 @@ interface BaseItemOption {
   readonly sub_type: string | null;
   readonly req_level: number;
   readonly default_slot: string | null;
+  /** Item text lines of a new item after the base name, such as the implicit modifiers. */
+  readonly lines: readonly string[];
 }
 
 /** A unique item that the unique browser offers. `raw` is the item text, ready to equip. */

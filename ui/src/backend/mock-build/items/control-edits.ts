@@ -309,10 +309,7 @@ function formatHeaderLines(state: BuildItemView["craft_state"]): string[] {
   return lines;
 }
 
-function formatPoe1PropertyLines(game: Game, state: BuildItemView["craft_state"]): string[] {
-  if (game !== "poe1") {
-    return [];
-  }
+function formatPropertyLines(state: BuildItemView["craft_state"]): string[] {
   const lines = state.influences.map((influence) => `${influence} Item`);
   if (state.synthesised) {
     lines.push("Synthesised Item");
@@ -344,10 +341,10 @@ function formatModAndFlagLines(state: BuildItemView["craft_state"]): string[] {
   return lines;
 }
 
-function buildCraftedRaw(game: Game, state: BuildItemView["craft_state"]): string {
+function buildCraftedRaw(state: BuildItemView["craft_state"]): string {
   return [
     ...formatHeaderLines(state),
-    ...formatPoe1PropertyLines(game, state),
+    ...formatPropertyLines(state),
     ...formatModAndFlagLines(state),
   ].join("\n");
 }
@@ -394,14 +391,8 @@ function validateMockCraftPatch(game: Game, patch: ItemCraftPatch): void {
   if (game === "poe1" && patch.twice_corrupted !== undefined) {
     throw new Error("twice corrupted requires PoE 2");
   }
-  if (
-    game === "poe2" &&
-    (patch.influences !== undefined ||
-      patch.synthesised !== undefined ||
-      patch.catalyst !== undefined ||
-      patch.catalyst_quality !== undefined)
-  ) {
-    throw new Error("influences, synthesis, and catalysts require PoE 1");
+  if (game === "poe2" && (patch.influences !== undefined || patch.synthesised !== undefined)) {
+    throw new Error("influences and synthesis require PoE 1");
   }
   if (patch.influences !== undefined && patch.influences.length > 2) {
     throw new Error("select at most two influences");
@@ -488,7 +479,7 @@ function updateMockItemCraft(build: BuildView, itemId: number, patch: ItemCraftP
     synthesised: patch.synthesised ?? prev.synthesised,
     twice_corrupted: twiceCorrupted,
   };
-  return updateRawById(build, itemId, buildCraftedRaw(build.game, nextState));
+  return updateRawById(build, itemId, buildCraftedRaw(nextState));
 }
 
 type ItemControlMockCommands = Pick<
