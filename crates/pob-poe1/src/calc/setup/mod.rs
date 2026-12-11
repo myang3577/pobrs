@@ -554,7 +554,7 @@ pub(super) fn build_env<'a>(
         data,
         (enemy_level, constants),
     );
-    let doc = granted_skills::doc_with_groups(doc, &granted_skills, own_doc);
+    let doc = granted_skills::doc_with_groups(doc, (&granted_skills, &db), own_doc);
     Ok(Env {
         db,
         cached_db,

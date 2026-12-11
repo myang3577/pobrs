@@ -3,6 +3,7 @@
 use pob_core::build_xml::{BuildDocument, SkillGroup};
 
 use super::super::super::buffs::gems;
+use super::MainSkill;
 
 /// Position of the main socket group in the active skill set (`build.mainSocketGroup`, clamped).
 pub(in crate::calc) fn main_group_index(doc: &BuildDocument) -> Option<usize> {
@@ -25,4 +26,15 @@ pub(in crate::calc) fn skill_groups(
             Some(*index) == main
                 || (group.enabled && gems::slot_in_active_set(group.slot.as_deref(), use_second))
         })
+}
+
+impl MainSkill<'_> {
+    /// Position of the gem of the skill in its socket group.
+    pub(in crate::calc) fn gem_index(&self) -> Option<usize> {
+        let gem = self.gem?;
+        self.group?
+            .gems
+            .iter()
+            .position(|other| std::ptr::eq(other, gem))
+    }
 }

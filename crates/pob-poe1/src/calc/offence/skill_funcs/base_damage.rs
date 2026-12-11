@@ -90,10 +90,7 @@ pub(super) fn explode_corpse(func: &mut SkillFunc<'_, '_>) {
     if !skill_data_flag(func.db, func.cfg, "explodeCorpse") {
         return;
     }
-    let life = func.data_opt("corpseLife").unwrap_or_else(|| {
-        let env = func.env;
-        env.constants.monster_tables.life.at_level(env.enemy_level)
-    });
+    let life = super::explosion::monster_life(func.env, func.db, func.cfg);
     let multiplier = func
         .data_opt("corpseExplosionLifeMultiplier")
         .unwrap_or_else(|| func.data("selfFireExplosionLifeMultiplier"));

@@ -4,6 +4,7 @@
 mod area_overlap;
 mod base_damage;
 mod brands;
+mod explosion;
 mod hit_time;
 mod projectiles;
 mod scaling;
@@ -14,6 +15,9 @@ mod traps;
 use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModTag, ModType};
 
 pub(super) use self::brands::attached as attached_brands;
+pub(super) use self::explosion::{
+    record_combined as record_explosion_combined, record_hit as record_explosion_hit,
+};
 pub(super) use self::supports::unleash;
 use super::hit::ruthless::RuthlessBlows;
 use super::skill::MainSkill;
@@ -161,6 +165,7 @@ pub(super) fn pre_damage(func: &mut SkillFunc<'_, '_>) {
     let handled = hit_time::apply(func)
         || traps::apply(func)
         || area_overlap::apply(func)
+        || explosion::apply(func)
         || base_damage::apply(func)
         || projectiles::apply(func);
     if !handled {

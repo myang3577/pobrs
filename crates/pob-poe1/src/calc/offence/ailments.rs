@@ -341,6 +341,7 @@ pub(super) fn finish(
         show_avg,
         out,
     );
+    super::skill_funcs::record_explosion_combined(env, skill, (db, cfg), out);
     AilmentSummary {
         bleed_dps: ailments.bleed_dps,
         ignite_dps: ailments.ignite_dps,
