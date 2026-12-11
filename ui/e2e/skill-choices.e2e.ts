@@ -1,11 +1,12 @@
 // E2E tests use Playwright's test/expect API with mutable page handles.
-/* oxlint-disable eslint/max-statements, vitest/prefer-importing-vitest-globals */
+/* oxlint-disable eslint/max-statements, eslint/no-magic-numbers */
+/* oxlint-disable vitest/prefer-importing-vitest-globals */
 
 // Playwright page fixtures are mutable browser handles.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
 import { expect, test } from "@playwright/test";
-import { openLoadedPoe2Build } from "./support";
+import { openLoadedBuild, openLoadedPoe2Build, openTab } from "./support";
 
 test("raises spectres and selects the spectre and its skill", async ({ page }) => {
   await openLoadedPoe2Build(page);
@@ -30,4 +31,17 @@ test("raises spectres and selects the spectre and its skill", async ({ page }) =
   await choices.getByLabel("Main skill minion skill").selectOption("Fire Breath");
   await expect(choices.getByLabel("Main skill stages")).toHaveValue("3");
   await expect(choices.getByLabel("Main skill stat set")).toHaveValue("2");
+});
+
+test("searches gems by abbreviation and by tag", async ({ page }) => {
+  await openLoadedBuild(page);
+  await openTab(page, "Skills");
+  await page.getByRole("button", { name: "Browse gems for Main" }).click();
+  const gems = page.getByRole("list", { name: "Gems for Main" }).getByRole("listitem");
+  const search = page.getByRole("searchbox", { name: "Search gems for Main" });
+  await search.fill("st");
+  await expect(gems.first()).toContainText("Spectral Throw");
+  await search.fill(":spell:-chaining");
+  await expect(gems).toHaveCount(1);
+  await expect(gems).toContainText("Fireball");
 });
