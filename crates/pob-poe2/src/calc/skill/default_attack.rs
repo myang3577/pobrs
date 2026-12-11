@@ -27,17 +27,36 @@ fn default_attack_id<'a>(
     }
 }
 
-/// Ids of the default attacks that a weapon pair grants. A weapon without its own default attack
-/// grants none.
-pub(super) fn weapon_attack_ids<'a>(
-    weapon_kind: Option<&str>,
-    offhand_kind: impl Fn() -> Option<&'a str>,
+/// Default attacks of each pair of main-hand and off-hand class (`CharacterMeleeSkills.lua`).
+/// Upstream has no gem for the other pairs, so they grant nothing (`Data.lua:1117-1125`).
+const CHARACTER_MELEE_SKILLS: [(&str, &str, &str); 15] = [
+    ("Bow", "Unarmed", "MeleeBowPlayer"),
+    ("Crossbow", "Unarmed", "MeleeCrossbowPlayer"),
+    ("One Hand Mace", "One Hand Mace", "MeleeMaceMacePlayer"),
+    ("One Hand Mace", "Two Hand Mace", "MeleeMaceMacePlayer"),
+    ("One Hand Mace", "Unarmed", "Melee1HMacePlayer"),
+    ("Spear", "Buckler", "MeleeSpearOffHandPlayer"),
+    ("Spear", "Buckler", "SpearThrowPlayer"),
+    ("Spear", "Unarmed", "MeleeSpearPlayer"),
+    ("Spear", "Unarmed", "SpearThrowPlayer"),
+    ("Two Hand Mace", "One Hand Mace", "MeleeMaceMacePlayer"),
+    ("Two Hand Mace", "Two Hand Mace", "MeleeMaceMacePlayer"),
+    ("Two Hand Mace", "Unarmed", "Melee2HMacePlayer"),
+    ("Unarmed", "One Hand Mace", "Melee1HMacePlayer"),
+    ("Unarmed", "Two Hand Mace", "Melee1HMacePlayer"),
+    ("Warstaff", "Unarmed", "MeleeQuarterstaffPlayer"),
+];
+
+/// Ids of the default attacks that the classes of a main hand and an off hand grant
+/// (`getCharacterMeleeSkillClass`, `CalcSetup.lua:707-716`).
+pub(super) fn weapon_attack_ids(
+    main_class: &str,
+    off_class: &str,
 ) -> impl Iterator<Item = &'static str> {
-    let melee = default_attack_id(weapon_kind, offhand_kind);
-    let thrown = (weapon_kind == Some("Spear")).then_some("SpearThrowPlayer");
-    std::iter::once(melee)
-        .filter(|id| *id != DEFAULT_ATTACK)
-        .chain(thrown)
+    CHARACTER_MELEE_SKILLS
+        .iter()
+        .filter(move |(main, off, _)| *main == main_class && *off == off_class)
+        .map(|(_, _, id)| *id)
 }
 
 /// Highest level up to `max_level` whose level requirement `meets` accepts. Some granted skills
@@ -83,4 +102,26 @@ pub(in crate::calc) fn default_attack<'a>(
         minion: None,
         granted_by_support: false,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::weapon_attack_ids;
+
+    fn attacks(main: &str, off: &str) -> Vec<&'static str> {
+        weapon_attack_ids(main, off).collect()
+    }
+
+    #[test]
+    fn only_the_classes_of_both_hands_grant_a_default_attack() {
+        assert_eq!(attacks("Warstaff", "Unarmed"), ["MeleeQuarterstaffPlayer"]);
+        assert_eq!(
+            attacks("Spear", "Buckler"),
+            ["MeleeSpearOffHandPlayer", "SpearThrowPlayer"]
+        );
+        // A shield is not a weapon, so its hand is unarmed. A buckler is no hand for a mace.
+        assert_eq!(attacks("One Hand Mace", "Unarmed"), ["Melee1HMacePlayer"]);
+        assert_eq!(attacks("Two Hand Mace", "Buckler"), [] as [&str; 0]);
+        assert_eq!(attacks("One Hand Sword", "Unarmed"), [] as [&str; 0]);
+    }
 }

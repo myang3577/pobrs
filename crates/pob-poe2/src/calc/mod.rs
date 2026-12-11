@@ -96,6 +96,8 @@ fn calculate_with(
     mut breakdown: Option<&mut StatBreakdown>,
     request: &CalcRequest<'_>,
 ) -> CalcResult {
+    let known = skill::with_known_gems(doc, game.data);
+    let doc = known.as_ref().unwrap_or(doc);
     // Adoption removes the merged granted groups, so the gem requirements must count the result.
     let group_count = skill::active_skill_set(doc).map_or(0, |set| set.groups.len());
     let granted = skill::with_item_groups(doc, game.data, |name| {

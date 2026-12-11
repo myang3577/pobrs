@@ -37,6 +37,8 @@ pub(in crate::calc) struct ItemGroups {
     set_index: usize,
     /// Whether an item grants the skill of each group.
     granted: Vec<bool>,
+    /// Index of the main group. `None` after its removal.
+    main: Option<usize>,
 }
 
 impl ItemGroups {
@@ -47,12 +49,14 @@ impl ItemGroups {
         // items (`CalcSetup.lua:1083`).
         let last = u32::try_from(count.max(1)).unwrap_or(u32::MAX);
         doc.meta.main_socket_group = doc.meta.main_socket_group.min(last);
+        let main = main_group_index(&doc);
         Self {
             doc,
             original_indices: (0..count).map(Some).collect(),
             group_indices: (0..count).map(Some).collect(),
             set_index,
             granted: vec![false; count],
+            main,
         }
     }
 
@@ -229,8 +233,10 @@ impl ItemGroups {
         for mapped in &mut self.group_indices {
             *mapped = mapped.and_then(remap);
         }
-        // The number of the main group stays when that group is removed.
-        if let Some(main) = main_group_index(&self.doc).and_then(remap) {
+        // The number of the main group follows the group. It stays when the group is removed
+        // (`CalcSetup.lua:2134-2150`).
+        self.main = self.main.and_then(remap);
+        if let Some(main) = self.main {
             self.doc.meta.main_socket_group = u32::try_from(main + 1).unwrap_or(1);
         }
     }

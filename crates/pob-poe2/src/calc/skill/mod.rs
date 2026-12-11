@@ -8,6 +8,7 @@ mod granted_effects;
 mod groups;
 pub(super) mod minions;
 pub(super) mod presence;
+mod saved_gems;
 mod scalar;
 mod stats;
 mod support_colors;
@@ -36,6 +37,7 @@ pub use groups::{AdoptingGroup, adopting_group};
 pub(super) use groups::{
     with_item_groups, with_tree_groups, with_usable_item_levels, without_unused_thorns,
 };
+pub(super) use saved_gems::with_known_gems;
 pub use stats::gem_instance_stats;
 pub(super) use stats::instance_stats;
 pub(super) use support_colors::{support_color, support_color_mods};

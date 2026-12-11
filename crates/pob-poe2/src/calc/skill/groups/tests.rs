@@ -380,6 +380,21 @@ fn group_of_an_item_that_no_longer_grants_the_skill_is_removed() -> Result<(), S
 }
 
 #[test]
+fn the_number_of_a_removed_main_group_stays() -> Result<(), String> {
+    let stale = r#"<Skill enabled="true" slot="Weapon 1" source="Item:3:Rattling Sceptre">
+        <Gem skillId="SigilOfPowerPlayer" nameSpec="Sigil" level="7"/></Skill>"#;
+    let groups = [stale, PLAIN, stale, PLAIN, PLAIN].concat();
+    let mut doc = build_with_item("", &groups)?;
+    doc.meta.main_socket_group = 3;
+    let granted = item_groups(&doc, &data(20)?).ok_or("no change")?;
+    // Upstream follows only a kept main group, so number 3 now selects the last plain group
+    // (`CalcSetup.lua:2134-2150`).
+    assert_eq!(granted.doc.skill_sets[0].groups.len(), 3);
+    assert_eq!(granted.doc.meta.main_socket_group, 3);
+    Ok(())
+}
+
+#[test]
 fn item_skill_has_a_level_that_the_attributes_allow() -> Result<(), String> {
     let mut bundle = data(20)?;
     bundle.gems[0].req_int = 100;
@@ -426,5 +441,33 @@ fn gems_of_different_variants_can_have_the_same_game_id() -> Result<(), String> 
     };
     let name = crate::calc::skill::gem_def(&data, &gem).map(|def| def.name.as_str());
     assert_eq!(name, Some("Siege Sigil"));
+    Ok(())
+}
+
+#[test]
+fn a_gem_with_an_unknown_game_id_has_no_item_skill() -> Result<(), String> {
+    let data: GameDataBundle =
+        serde_json::from_value(pob_fixtures::complete_game_data(serde_json::json!({
+            "game": "poe2", "upstream_commit": "t", "gems": [sigil_gem()], "bases": [],
+            "skills": [
+                skill_entry("SigilOfPowerPlayer", "Sigil", 20),
+                skill_entry("ItemSkillPlayer", "Item Skill", 1),
+            ]
+        })))
+        .map_err(|e| e.to_string())?;
+    let xml = r#"<PathOfBuilding2><Build level="80"/><Skills activeSkillSet="1"><SkillSet id="1">
+        <Skill enabled="true">
+          <Gem gemId="Metadata/Items/Gem/SkillGemItemSkill" skillId="ItemSkillPlayer"/>
+          <Gem gemId="Metadata/Items/Gem/SkillGemSigil" skillId="SigilOfPowerPlayer"/></Skill>
+        </SkillSet></Skills></PathOfBuilding2>"#;
+    let known = crate::calc::skill::with_known_gems(&parse(xml)?, &data).ok_or("no change")?;
+    let ids: Vec<_> = known.skill_sets[0].groups[0]
+        .gems
+        .iter()
+        .map(|gem| gem.skill_id.as_deref())
+        .collect();
+    // Upstream reads only the game ID. A gem grants the sigil, so that game ID is the one of a
+    // variant of a known gem (`SkillsTab.lua:310-331`).
+    assert_eq!(ids, [None, Some("SigilOfPowerPlayer")]);
     Ok(())
 }

@@ -200,22 +200,27 @@ impl<'a> SlotItems<'a, '_> {
         })
     }
 
-    /// Kind of the weapon in `slot` (`getCharacterMeleeSkillClass`).
-    fn weapon_kind(&self, slot: &str) -> Option<&'a str> {
-        let base = find_base(self.data, &Item::from_raw_item(self.equipped(slot)?))?;
-        let kind = if base.tags.iter().any(|tag| tag == "buckler") {
-            "Buckler"
-        } else {
-            base.weapon.as_ref().map(|_| base.item_type.as_str())?
-        };
-        self.is_valid(slot).then_some(kind)
+    /// Class of the item in `slot` for its default attack. An item that is not a weapon is unarmed
+    /// (`getCharacterMeleeSkillClass`, `CalcSetup.lua:707-716`).
+    fn weapon_class(&self, slot: &str) -> &'a str {
+        let base = self
+            .equipped(slot)
+            .filter(|_| self.is_valid(slot))
+            .and_then(|item| find_base(self.data, &Item::from_raw_item(item)));
+        match base {
+            Some(base) if base.tags.iter().any(|tag| tag == "buckler") => "Buckler",
+            Some(base) if base.weapon.is_some() => {
+                base.sub_type.as_deref().unwrap_or(&base.item_type)
+            }
+            _ => "Unarmed",
+        }
     }
 
     /// The default attacks of the weapons of both weapon sets (`CalcSetup.lua:1896-1913`).
     pub(super) fn default_attacks(&self) -> Vec<ItemSkill<'a>> {
         let mut skills = Vec::new();
         for [main, off] in WEAPON_SLOTS {
-            let attacks = weapon_attack_ids(self.weapon_kind(main), || self.weapon_kind(off));
+            let attacks = weapon_attack_ids(self.weapon_class(main), self.weapon_class(off));
             skills.extend(
                 attacks
                     .filter_map(|id| self.data.skill_by_id(id))
