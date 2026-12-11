@@ -20,6 +20,10 @@ use std::str::FromStr;
 
 use serde::{Deserialize, Serialize};
 
+/// Prefix of the output stats of the minion of the main skill, for example `Minion.Life`. Upstream
+/// keeps them in the `Minion` table of the output.
+pub const MINION_STAT_PREFIX: &str = "Minion.";
+
 /// Supported Path of Exile game variants.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]

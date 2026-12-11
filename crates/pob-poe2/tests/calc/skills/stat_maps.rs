@@ -334,6 +334,7 @@ fn spirit_reservation_handles_gates_multipliers_extra_percent_levels_and_global2
         granted_effect_id: "MainResPlayer".to_owned(),
         secondary_granted_effect_id: None,
         additional_granted_effect_ids: vec!["SecondaryResPlayer".to_owned()],
+        granted_effect_display_order: Vec::new(),
         tags: vec!["spell".to_owned()],
         gem_family: None,
         req_str: 0,

@@ -65,7 +65,8 @@ pub(in crate::calc) fn weapon_default_attacks<'a>(
             gem: None,
             default_level: granted_skill_level(skill, char_level),
             group_gems: &[],
-            summon_types: None,
+            minion: None,
+            granted_by_support: false,
         })
 }
 
@@ -88,6 +89,7 @@ pub(in crate::calc) fn default_attack<'a>(
         gem: None,
         default_level,
         group_gems: &[],
-        summon_types: None,
+        minion: None,
+        granted_by_support: false,
     })
 }

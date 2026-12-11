@@ -16,13 +16,14 @@ fn game_data() -> Value {
         "bases": [{"name": "Ring", "item_type": "Ring", "tags": [], "implicit_mod_types": [],
             "req_level": 0, "req_str": 0, "req_dex": 0, "req_int": 0, "hidden": false}],
         "gems": [{"id": "gem", "name": "Gem", "granted_effect_id": "skill", "tags": [],
-            "additional_granted_effect_ids": [], "req_str": 0, "req_dex": 0, "req_int": 0,
+            "additional_granted_effect_ids": [], "granted_effect_display_order": [], "req_str": 0, "req_dex": 0, "req_int": 0,
             "natural_max_level": 20, "is_support": false}],
         "skills": [{"id": "skill", "name": "Skill", "is_support": false, "skill_types": [],
             "require_skill_types": [], "add_skill_types": [], "exclude_skill_types": [],
             "levels": [level], "stat_sets": [stat_set], "alt_quality_stats": [],
+            "gem_families": [], "minion_uses": [], "minion_item_source": "player",
             "add_flags": [], "weapon_types": [], "minion_skill_types": [],
-            "ignore_minion_types": false, "cannot_be_supported": false,
+            "ignore_minion_types": false, "cannot_be_supported": false, "side_bar": "show",
             "parts": [{"name": "Part", "flags": {}}],
             "quality_stats": [{"stat": "s", "per_quality": 1, "stat_set_indexes": []}]}],
         "minions": {"minion": {"name": "Minion", "life": 1, "damage": 1, "attack_time": 1,
@@ -87,6 +88,52 @@ fn assert_required(
 }
 
 #[test]
+fn gem_or_skill_without_an_exported_field_does_not_load() -> TestResult {
+    assert_required(
+        &game_data(),
+        |json| serde_json::from_value::<GameDataBundle>(json).map(drop),
+        &[
+            (
+                "/gems/0",
+                &[
+                    "additional_granted_effect_ids",
+                    "granted_effect_display_order",
+                ],
+            ),
+            (
+                "/skills/0",
+                &[
+                    "quality_stats",
+                    "alt_quality_stats",
+                    "add_flags",
+                    "weapon_types",
+                    "minion_skill_types",
+                    "ignore_minion_types",
+                    "cannot_be_supported",
+                    "parts",
+                    "side_bar",
+                    "gem_families",
+                    "minion_uses",
+                    "minion_item_source",
+                ],
+            ),
+            (
+                "/skills/0/levels/0",
+                &[
+                    "stat_interpolation",
+                    "vaal_stored_uses",
+                    "soul_prevention_duration",
+                ],
+            ),
+            ("/skills/0/parts/0", &["name", "flags"]),
+            ("/skills/0/quality_stats/0", &["stat_set_indexes"]),
+            ("/skills/0/stat_sets/0", &["base_flags", "stat_map"]),
+            ("/skills/0/stat_sets/0/levels/0", &["stat_interpolation"]),
+        ],
+    )
+}
+
+#[test]
 fn game_data_without_an_exported_field_does_not_load() -> TestResult {
     assert_required(
         &game_data(),
@@ -105,32 +152,6 @@ fn game_data_without_an_exported_field_does_not_load() -> TestResult {
                 ],
             ),
             ("/bases/0", &["implicit_mod_types"]),
-            ("/gems/0", &["additional_granted_effect_ids"]),
-            (
-                "/skills/0",
-                &[
-                    "quality_stats",
-                    "alt_quality_stats",
-                    "add_flags",
-                    "weapon_types",
-                    "minion_skill_types",
-                    "ignore_minion_types",
-                    "cannot_be_supported",
-                    "parts",
-                ],
-            ),
-            (
-                "/skills/0/levels/0",
-                &[
-                    "stat_interpolation",
-                    "vaal_stored_uses",
-                    "soul_prevention_duration",
-                ],
-            ),
-            ("/skills/0/parts/0", &["name", "flags"]),
-            ("/skills/0/quality_stats/0", &["stat_set_indexes"]),
-            ("/skills/0/stat_sets/0", &["base_flags", "stat_map"]),
-            ("/skills/0/stat_sets/0/levels/0", &["stat_interpolation"]),
             (
                 "/minions/minion",
                 &[
@@ -190,11 +211,35 @@ fn game_data_without_legion_passives_does_not_load() -> TestResult {
     for game in ["poe1", "poe2"] {
         let mut data = game_data();
         data["game"] = json!(game);
+        data["minions"] = json!({});
         serde_json::from_value::<GameDataBundle>(data.clone())?;
         data["legion"]["nodes"] = json!([]);
         let err = serde_json::from_value::<GameDataBundle>(data).err();
         let err = err.map_or_default(|err| err.to_string());
         assert!(err.contains("no Legion passives"), "{game}: {err}");
+    }
+    Ok(())
+}
+
+#[test]
+fn poe2_minion_without_spectre_or_companion_stats_does_not_load() -> TestResult {
+    let load = |data: &Value| serde_json::from_value::<GameDataBundle>(data.clone());
+    let mut data = game_data();
+    load(&data)?;
+    data["game"] = json!("poe2");
+    data["minions"]["minion"]["spectre_reservation"] = json!(50);
+    let companion = json!({"fire_resist": 0, "cold_resist": 0, "lightning_resist": 0,
+        "chaos_resist": 0, "reservation": 30});
+    data["minions"]["minion"]["companion"] = companion;
+    load(&data)?;
+    for stat in ["spectre_reservation", "companion"] {
+        let mut partial = data.clone();
+        partial["minions"]["minion"][stat] = Value::Null;
+        let message = load(&partial).err().map_or_default(|err| err.to_string());
+        assert!(
+            message.contains(&format!("minion minion has no {stat}")),
+            "{message}"
+        );
     }
     Ok(())
 }

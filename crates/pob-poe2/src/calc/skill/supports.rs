@@ -10,11 +10,16 @@ use serde_json::Value;
 
 use super::super::stat_map;
 use super::{
-    SkillSetup, active_skill_set, gem_def, gem_skill, group_active_skills, instance_stats,
+    MinionUse, SkillSetup, active_skill_set, gem_def, gem_skill, group_active_skills,
+    instance_stats,
 };
 
 /// Evaluates a skill type postfix expression (`calcLib.doesTypeExpressionMatch`).
-fn does_type_expression_match(check_types: &[String], types: &BTreeSet<String>) -> bool {
+fn does_type_expression_match(
+    check_types: &[String],
+    types: &BTreeSet<String>,
+    minion_types: &[String],
+) -> bool {
     let mut stack: Vec<bool> = Vec::new();
     for token in check_types {
         match token.as_str() {
@@ -35,30 +40,29 @@ fn does_type_expression_match(check_types: &[String], types: &BTreeSet<String>) 
                     *a = !*a;
                 }
             }
-            name => stack.push(types.contains(name)),
+            name => {
+                stack.push(types.contains(name) || minion_types.iter().any(|kind| kind == name));
+            }
         }
     }
     stack.into_iter().any(|b| b)
 }
 
-/// Returns whether `support` can support a skill with `types`
-/// (`canGrantedEffectSupportActiveSkill`).
-pub(super) fn can_support(support: &SkillDef, types: &BTreeSet<String>) -> bool {
-    can_support_types(support, types, types)
-}
-
-fn can_support_types(
-    support: &SkillDef,
-    active_types: &BTreeSet<String>,
-    require_types: &BTreeSet<String>,
-) -> bool {
+/// Returns whether `support` can support a skill with `types` whose minions use skills with
+/// `minion_types` (`canGrantedEffectSupportActiveSkill`).
+fn can_support(support: &SkillDef, types: &BTreeSet<String>, minion_types: &[String]) -> bool {
     if !support.exclude_skill_types.is_empty()
-        && does_type_expression_match(&support.exclude_skill_types, active_types)
+        && does_type_expression_match(&support.exclude_skill_types, types, &[])
     {
         return false;
     }
+    let minion_types = if support.ignore_minion_types {
+        &[]
+    } else {
+        minion_types
+    };
     support.require_skill_types.is_empty()
-        || does_type_expression_match(&support.require_skill_types, require_types)
+        || does_type_expression_match(&support.require_skill_types, types, minion_types)
 }
 
 /// Support effects of a gem. Meta gems also grant their additional support effects to the
@@ -79,28 +83,67 @@ fn support_effects<'a>(
         .collect()
 }
 
-fn support_candidates<'a>(
+fn enabled_supports<'a>(
     group_gems: &'a [GemSpec],
     data: &'a GameDataBundle,
-) -> Vec<(&'a SkillDef, &'a GemSpec)> {
+) -> impl Iterator<Item = (&'a SkillDef, &'a GemSpec)> {
     group_gems
         .iter()
         .filter(|g| g.enabled)
         .flat_map(|g| support_effects(data, g))
-        .collect()
 }
 
-/// Links a minion's supports using the summoning skill for exclusions. Requirements can also
-/// match minion skill types (`CalcTools.lua:121-133`).
+/// The enabled supports of a group that can apply (`CalcSetup.lua:583-626`). Of equal supports,
+/// the one with the highest level and quality applies. A support replaces each earlier support
+/// that shares a family with it, so it applies twice when it replaces two supports.
+pub(super) fn support_candidates<'a>(
+    group_gems: &'a [GemSpec],
+    data: &'a GameDataBundle,
+) -> Vec<(&'a SkillDef, &'a GemSpec)> {
+    let rank = |gem: &GemSpec| (gem.level.unwrap_or(1), gem.quality.unwrap_or(0));
+    let mut best: Vec<(&SkillDef, &GemSpec)> = Vec::new();
+    for (support, gem) in enabled_supports(group_gems, data) {
+        let mut add = true;
+        for other in &mut best {
+            if other.0.id == support.id {
+                add = false;
+                if rank(gem) > rank(other.1) {
+                    *other = (support, gem);
+                }
+                break;
+            }
+            if support
+                .gem_families
+                .iter()
+                .any(|family| other.0.gem_families.contains(family))
+            {
+                add = false;
+                *other = (support, gem);
+            }
+        }
+        if add {
+            best.push((support, gem));
+        }
+    }
+    best
+}
+
+/// Links the supports of a minion skill. They match the types of the skill that summons the minion
+/// (`CalcTools.lua:121-133`).
 pub(super) fn link_minion_supports<'a>(
     group_gems: &'a [GemSpec],
     data: &'a GameDataBundle,
-    summon_types: &BTreeSet<String>,
+    minion: &MinionUse<'_>,
     types: &mut BTreeSet<String>,
 ) -> Vec<(&'a SkillDef, &'a GemSpec)> {
-    let require_types = summon_types.union(types).cloned().collect();
     let mut candidates = support_candidates(group_gems, data);
-    candidates.retain(|(support, _)| can_support_types(support, summon_types, &require_types));
+    candidates.retain(|(support, _)| {
+        can_support(
+            support,
+            minion.summon_types,
+            &minion.summon.minion_skill_types,
+        )
+    });
     types.extend(
         candidates
             .iter()
@@ -109,10 +152,12 @@ pub(super) fn link_minion_supports<'a>(
     candidates
 }
 
-/// Links compatible supports from `group_gems` in a fixpoint loop and updates `types`.
+/// Links compatible supports from `group_gems` to `skill`. A fixpoint loop adds the types of the
+/// supports to `types` first (`CalcActiveSkill.lua:187-237`).
 pub(in crate::calc) fn link_supports<'a>(
     group_gems: &'a [GemSpec],
     data: &'a GameDataBundle,
+    skill: &SkillDef,
     types: &mut BTreeSet<String>,
 ) -> Vec<(&'a SkillDef, &'a GemSpec)> {
     let candidates = support_candidates(group_gems, data);
@@ -120,7 +165,7 @@ pub(in crate::calc) fn link_supports<'a>(
     loop {
         let mut progress = false;
         for (i, (support, _)) in candidates.iter().enumerate() {
-            if !added[i] && can_support(support, types) {
+            if !added[i] && can_support(support, types, &skill.minion_skill_types) {
                 added[i] = true;
                 types.extend(support.add_skill_types.iter().cloned());
                 progress = true;
@@ -130,11 +175,10 @@ pub(in crate::calc) fn link_supports<'a>(
             break;
         }
     }
-    candidates
-        .into_iter()
-        .zip(added)
-        .filter_map(|(pair, ok)| ok.then_some(pair))
-        .collect()
+    // The types that a support adds can exclude a support that matched before them.
+    let mut linked = candidates;
+    linked.retain(|(support, _)| can_support(support, types, &skill.minion_skill_types));
+    linked
 }
 
 fn gem_matches_tag(tag_name: &str, active_gem: Option<&GemDef>, active_skill: &SkillDef) -> bool {
@@ -150,6 +194,7 @@ fn gem_matches_template(
     tpl: &StatModTemplate,
     active_gem: Option<&GemDef>,
     active_skill: &SkillDef,
+    support_count: f64,
 ) -> bool {
     if tpl.name != "SupportedGemProperty" || tpl.mod_type != "LIST" {
         return false;
@@ -158,6 +203,10 @@ fn gem_matches_template(
         return false;
     }
     tpl.tags.iter().all(|t| {
+        if stat_map::text(t, "var") == Some("SupportCount") {
+            // Upstream only counts the supports of these modifiers for an exact threshold.
+            return t.fields.get("threshold").and_then(Value::as_f64) == Some(support_count);
+        }
         if t.tag_type != "GemTag" {
             return false;
         }
@@ -174,15 +223,23 @@ fn collect_support_bonuses(
     active_gem: Option<&GemDef>,
     active_skill: &SkillDef,
     constants: &Poe2Constants,
-    include_alt_quality: bool,
-    base_eff: f64,
+    (include_alt_quality, base_eff): (bool, f64),
+    support_count: f64,
 ) -> (f64, f64) {
     let Some(set) = support.stat_sets.first() else {
         return (0.0, 0.0);
     };
     let level = gem_level(support, Some(spec), 0.0);
     let quality = spec.quality.unwrap_or(0);
-    let stats = instance_stats(support, set, level, quality, include_alt_quality, base_eff);
+    let stats = instance_stats(
+        support,
+        set,
+        level,
+        quality,
+        include_alt_quality,
+        base_eff,
+        None,
+    );
     let mut level_bonus = 0.0;
     let mut quality_bonus = 0.0;
     for (stat, val) in stats {
@@ -195,7 +252,7 @@ fn collect_support_bonuses(
         };
         let scaled = mapping.scaled_value(val);
         for tpl in &mapping.mods {
-            if !gem_matches_template(tpl, active_gem, active_skill) {
+            if !gem_matches_template(tpl, active_gem, active_skill, support_count) {
                 continue;
             }
             match tpl.value.get("key").and_then(Value::as_str) {
@@ -224,6 +281,12 @@ pub(super) fn support_gem_bonuses(
     base_eff: f64,
 ) -> (f64, u32) {
     let active_gem = active_spec.and_then(|g| gem_def(data, g));
+    // The hidden supports of meta gems do not count.
+    let support_count = linked
+        .iter()
+        .filter(|(_, spec)| gem_skill(data, spec).is_some_and(|skill| skill.is_support))
+        .count();
+    let support_count = f64::from(u32::try_from(support_count).unwrap_or(u32::MAX));
     let mut level_bonus = 0.0;
     let mut quality_bonus = 0.0;
     for (support, spec) in linked {
@@ -233,8 +296,8 @@ pub(super) fn support_gem_bonuses(
             active_gem,
             active_skill,
             constants,
-            include_alt_quality,
-            base_eff,
+            (include_alt_quality, base_eff),
+            support_count,
         );
         level_bonus += dl;
         quality_bonus += dq;
@@ -242,11 +305,14 @@ pub(super) fn support_gem_bonuses(
     (level_bonus, quality_bonus.max(0.0).trunc() as u32)
 }
 
+/// Level of a gem instance with its corruption level, with a floor of 1 (`CalcSetup.lua:2297`).
+pub(in crate::calc) fn instance_level(gem: &GemSpec) -> i32 {
+    (gem.level.unwrap_or(1).cast_signed() + gem.corrupt_level).max(1)
+}
+
 /// Level of a gem instance with `bonus` levels, kept inside the levels that the skill defines.
-/// The corruption level applies to the gem first, with a floor of 1 (`CalcSetup.lua:2297`).
 pub(in crate::calc) fn gem_level(skill: &SkillDef, gem: Option<&GemSpec>, bonus: f64) -> u32 {
-    let base = gem.map_or(1, |g| g.level.unwrap_or(1).cast_signed() + g.corrupt_level);
-    let wanted = f64::from(base.max(1)) + bonus;
+    let wanted = f64::from(gem.map_or(1, instance_level)) + bonus;
     #[expect(
         clippy::cast_possible_truncation,
         clippy::cast_sign_loss,
@@ -339,28 +405,15 @@ pub(in crate::calc) fn with_global_quality(
     Some(boosted)
 }
 
-/// Skill types that the exclusions and the requirements of a support check against.
-struct SupportTarget {
-    exclude_types: BTreeSet<String>,
-    require_types: BTreeSet<String>,
-}
-
-impl SupportTarget {
-    fn accepts(&self, support: &SkillDef) -> bool {
-        can_support_types(support, &self.exclude_types, &self.require_types)
-    }
-}
-
 /// Skill ids of the support gems that can support a skill of socket group `group_index` of the
 /// active skill set and are not in the group yet, sorted and without duplicates.
 ///
-/// A support qualifies when it can support an active skill of the group, or a skill of a minion
-/// that an active skill summons, with the skill types after the enabled supports of the group
-/// are linked. Supports that an enabled gem of the group grants are excluded. Legacy item-granted
-/// groups are adopted first so the check sees the same merged supports as `evaluate_build`.
-/// For a group that merges into a plain group, skill ids already in the merged group are
-/// excluded even when disabled. The list is empty when the group does not exist or has no
-/// enabled active skill.
+/// A support qualifies when it can support an active skill of the group with the skill types after
+/// the enabled supports of the group are linked. Supports that an enabled gem of the group grants
+/// are excluded. Legacy item-granted groups are adopted first so the check sees the same merged
+/// supports as `evaluate_build`. For a group that merges into a plain group, skill ids already in
+/// the merged group are excluded even when disabled. The list is empty when the group does not
+/// exist or has no enabled active skill.
 #[must_use]
 pub fn compatible_support_skill_ids(
     doc: &BuildDocument,
@@ -386,8 +439,7 @@ pub fn compatible_support_skill_ids(
     if targets.is_empty() {
         return Vec::new();
     }
-    let mut socketed: BTreeSet<&str> = support_candidates(&group.gems, data)
-        .into_iter()
+    let mut socketed: BTreeSet<&str> = enabled_supports(&group.gems, data)
         .map(|(support, _)| support.id.as_str())
         .collect();
     if merged {
@@ -399,49 +451,27 @@ pub fn compatible_support_skill_ids(
         .iter()
         .filter_map(|gem| data.skill_for_gem(gem).filter(|_| gem.is_support))
         .filter(|support| support.is_support && !socketed.contains(support.id.as_str()))
-        .filter(|support| targets.iter().any(|target| target.accepts(support)))
+        .filter(|support| {
+            targets
+                .iter()
+                .any(|(skill, types)| can_support(support, types, &skill.minion_skill_types))
+        })
         .map(|support| support.id.as_str())
         .collect();
     ids.into_iter().map(str::to_owned).collect()
 }
 
-/// Skills of the minions that `summon` creates.
-fn minion_skills<'a>(data: &'a GameDataBundle, summon: &SkillDef) -> Vec<&'a SkillDef> {
-    let mut skills = Vec::new();
-    for minion in summon
-        .minion_list
-        .iter()
-        .filter_map(|id| data.minions.get(id))
-    {
-        skills.extend(
-            minion
-                .skill_list
-                .iter()
-                .filter_map(|id| data.skill_by_id(id)),
-        );
-    }
-    skills
-}
-
-/// Effective skill types of each enabled active skill of a group and of each skill of the
-/// minions that they summon, after the enabled supports of the group are linked.
-fn support_targets(group: &SkillGroup, data: &GameDataBundle) -> Vec<SupportTarget> {
-    let mut targets = Vec::new();
-    for active in group_active_skills(group, data) {
-        let mut types: BTreeSet<String> = active.skill.skill_types.iter().cloned().collect();
-        link_supports(&group.gems, data, &mut types);
-        for minion_skill in minion_skills(data, active.skill) {
-            let mut minion_types = minion_skill.skill_types.iter().cloned().collect();
-            link_minion_supports(&group.gems, data, &types, &mut minion_types);
-            targets.push(SupportTarget {
-                exclude_types: types.clone(),
-                require_types: types.union(&minion_types).cloned().collect(),
-            });
-        }
-        targets.push(SupportTarget {
-            exclude_types: types.clone(),
-            require_types: types,
-        });
-    }
-    targets
+/// Each enabled active skill of a group, and its skill types after the enabled supports of the
+/// group are linked.
+fn support_targets<'a>(
+    group: &'a SkillGroup,
+    data: &'a GameDataBundle,
+) -> Vec<(&'a SkillDef, BTreeSet<String>)> {
+    group_active_skills(group, data)
+        .map(|active| {
+            let mut types = active.skill.skill_types.iter().cloned().collect();
+            link_supports(&group.gems, data, active.skill, &mut types);
+            (active.skill, types)
+        })
+        .collect()
 }

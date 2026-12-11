@@ -47,6 +47,24 @@ pub(super) struct SkillSummary {
     pub hits: SourceHits,
 }
 
+impl SkillSummary {
+    /// Whether the skill has any DPS.
+    pub(super) fn deals_damage(&self) -> bool {
+        [
+            self.total_dps,
+            self.bleed_dps,
+            self.ignite_dps,
+            self.burning_ground_dps,
+            self.poison_dps,
+            self.caustic_ground_dps,
+            self.corrupting_blood_dps,
+            self.total_dot,
+        ]
+        .iter()
+        .any(|dps| *dps > 0.0)
+    }
+}
+
 /// Inputs from hit passes needed to calculate ailments, `DoTs`, and `CombinedDPS`.
 pub(super) struct DotPassInputs<'a> {
     pub env: &'a Env<'a>,
@@ -80,6 +98,10 @@ fn emit_damaging_ailment(o: &mut CalcOutput, name: &str, d: &DamagingAilmentOut)
     );
     o.set(&format!("{name}RollAverage"), d.roll_average);
     o.set(&format!("{name}MagnitudeEffect"), d.magnitude_effect);
+    if d.base_dps <= 0.0 {
+        // The skill inflicts the ailment, but does not hit with damage that it scales with.
+        return;
+    }
     o.set(&format!("{name}EffMult"), d.eff_mult);
     o.set(&format!("{name}DPS"), d.dps);
     o.set(&format!("{name}Damage"), d.damage);
@@ -403,6 +425,7 @@ pub(super) fn calculate_ailments_and_dots(
         ailment_mode_crit: inputs.env.config.text("ailmentMode") == Some("CRIT"),
         hit_speed: inputs.hits.rate(),
         summoned_totems: totems::active_count(inputs.env, inputs.setup, inputs.db, inputs.cfg),
+        skill_data: &inputs.setup.data,
     };
     let mut acc = CollectedAilments::default();
     let mut non_dmg = NonDamagingAilments::default();

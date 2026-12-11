@@ -194,6 +194,7 @@ pub(super) fn double_triple(
     db: &dyn ModStore,
     cfg: &EvalConfig,
     crit_chance: f64,
+    out: &Poe1CalcOutput,
 ) -> (f64, f64) {
     let dd_on_crit = db
         .sum(ModType::Base, &["DoubleDamageChanceOnCrit"], cfg)
@@ -212,12 +213,23 @@ pub(super) fn double_triple(
             .sum(ModType::Base, &["SelfTripleDamageChance"], cfg)
         + td_on_crit * crit_chance / 100.0)
         .clamp(0.0, 100.0);
-    let dd = dd_base.clamp(0.0, 100.0);
+    let dd = match out.stats.get("IntimidatingUpTimeRatio") {
+        Some(_) if super::timing::warcry::max_hit(db) => 100.0,
+        Some(uptime) => dd_base + uptime,
+        None => dd_base,
+    };
+    let dd = dd.clamp(0.0, 100.0);
     ((dd - td * dd / 100.0).max(0.0), td)
 }
 
-fn double_triple_mult(env: &Env<'_>, db: &dyn ModStore, cfg: &EvalConfig, crit_chance: f64) -> f64 {
-    let (dd, td) = double_triple(env, db, cfg, crit_chance);
+fn double_triple_mult(
+    env: &Env<'_>,
+    db: &dyn ModStore,
+    cfg: &EvalConfig,
+    crit_chance: f64,
+    out: &Poe1CalcOutput,
+) -> f64 {
+    let (dd, td) = double_triple(env, db, cfg, crit_chance, out);
     1.0 + dd / 100.0 + 2.0 * td / 100.0
 }
 
@@ -370,8 +382,9 @@ pub(super) fn average_hit(
     for (index, slot) in base.iter_mut().enumerate() {
         *slot = base_range(env, skill, db, cfg, index);
     }
-    let hit_scale =
-        double_triple_mult(env, db, cfg, crit) * RuthlessBlows::new(env, db, cfg).hit_effect();
+    let hit_scale = double_triple_mult(env, db, cfg, crit, out)
+        * RuthlessBlows::new(env, db, cfg).hit_effect()
+        * super::timing::warcry::hit_multiplier(db, out);
     let base_calc = DamageCalc {
         db,
         cfg,

@@ -1,32 +1,33 @@
 //! Config set inputs (`ConfigOptions.lua` upstream): options, custom mods, charges, enemy
 //! defaults, and common `PoE` 2 buff effects.
 
-pub(super) mod boss_skill;
 mod charges;
 mod combat_buffs;
 pub(super) mod condition_effects;
 pub(super) mod curses;
 pub(super) mod effects;
 mod enemy;
-mod enemy_modifiers;
-mod exposure;
 mod flasks;
 mod mageblood;
+mod minions;
 #[cfg(test)]
 mod placeholder_tests;
 mod self_slows;
 mod view;
 
+use pob_core::build_xml::BuildDocument;
 use pob_core::mod_db::{EvalConfig, Mod, ModFlags, ModStore, ModTag, ModType, ModValue};
 use pob_data_gen::constants::Poe2Constants;
-use pob_data_gen::game_data::ConfigMods;
+use pob_data_gen::game_data::{ConfigMods, ConfigVisibility, GameDataBundle};
 
 pub(super) use self::charges::calculate as calculate_charges;
-pub(super) use self::enemy::{PINNACLE_LEVEL, shock_stack_count};
-pub(super) use self::enemy_modifiers::apply_enemy_modifiers;
-pub(super) use self::exposure::{record_config_exposure_effect, record_exposure_effect};
+pub(super) use self::enemy::exposure::{record_config_exposure_effect, record_exposure_effect};
+pub(super) use self::enemy::modifiers::apply_enemy_modifiers;
+pub(super) use self::enemy::{PINNACLE_LEVEL, boss_skill, shock_stack_count};
+pub(super) use self::minions::apply_minion_effects;
 pub(in crate::calc) use self::view::ConfigView;
 use super::setup::Env;
+use super::skill;
 
 /// Normalizes legacy `enemyIsBoss` names (`ConfigTab.lua:892-894`).
 fn normalize_boss_tier(raw: &str) -> &str {
@@ -72,6 +73,24 @@ pub(super) fn apply_buff_effects(env: &mut Env, skill_mods: &[Mod], skill_cfg: &
     apply_rage(env);
     flasks::apply_active_flasks_recovery(env);
     enemy::apply_enemy_debuffs(env, skill_mods, skill_cfg);
+}
+
+/// Names of the config options that the build uses.
+pub(super) fn visible_options(
+    env: &Env,
+    doc: &BuildDocument,
+    data: &GameDataBundle,
+    (skill_mods, skill_cfg): (&[Mod], &EvalConfig),
+) -> Vec<String> {
+    if data.config_options.is_empty() {
+        return Vec::new();
+    }
+    let mut visibility = ConfigVisibility::new(&env.db, &env.enemy_db, skill_cfg);
+    visibility.record_skill_mods(skill_mods);
+    for group in skill::enabled_groups(doc) {
+        visibility.record_group(data, group);
+    }
+    visibility.visible_options(doc, &data.config_options)
 }
 
 /// Adds the modifiers that the user writes in the config.

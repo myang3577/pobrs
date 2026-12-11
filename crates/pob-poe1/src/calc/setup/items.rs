@@ -465,6 +465,7 @@ mod tests {
             secondary_granted_effect_id: secondary.map(str::to_owned),
             additional_granted_effect_ids: Vec::new(),
             gem_family: None,
+            granted_effect_display_order: Vec::new(),
             tags: if vaal {
                 vec!["vaal".to_owned()]
             } else {

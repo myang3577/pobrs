@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 
-use pob_core::FullDpsSkillRow;
+use pob_core::{FullDpsSkillRow, MINION_STAT_PREFIX};
 
 use serde::{Deserialize, Serialize};
 
@@ -63,6 +63,25 @@ impl CalcOutput {
         } else {
             self.numbers.remove(name);
         }
+    }
+
+    /// Adds the stats of the minion of the main skill, with the prefix of minion stats.
+    pub fn add_minion(&mut self, minion: &Self) {
+        let key = |name: &String| format!("{MINION_STAT_PREFIX}{name}");
+        self.numbers.extend(
+            minion
+                .numbers
+                .iter()
+                .map(|(name, value)| (key(name), *value)),
+        );
+        self.flags
+            .extend(minion.flags.iter().map(|(name, value)| (key(name), *value)));
+        self.strings.extend(
+            minion
+                .strings
+                .iter()
+                .map(|(name, value)| (key(name), value.clone())),
+        );
     }
 
     /// Sets a boolean stat.

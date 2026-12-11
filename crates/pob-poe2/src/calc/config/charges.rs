@@ -249,11 +249,13 @@ fn other_counts(ch: &Charges<'_>, out: &mut CalcOutput) {
         };
         out.set(&name, count);
     }
-    let insp_max = max_of("InspirationCharges", out);
-    out.set(
-        "InspirationCharges",
-        ch.overridden("InspirationCharges").unwrap_or(insp_max),
-    );
+    let inspiration = if ch.env.is_minion {
+        0.0
+    } else {
+        ch.overridden("InspirationCharges")
+            .unwrap_or_else(|| max_of("InspirationCharges", out))
+    };
+    out.set("InspirationCharges", inspiration);
     let shrouds = if ch.flag("UseGhostShrouds") {
         ch.overridden("GhostShrouds").unwrap_or(3.0)
     } else {

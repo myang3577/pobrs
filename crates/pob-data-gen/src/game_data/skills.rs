@@ -20,6 +20,10 @@ pub struct GemDef {
     /// Ids of further [`SkillDef`]s the gem grants (`PoE 2` `additionalGrantedEffectId1..n`), in
     /// upstream order.
     pub additional_granted_effect_ids: Vec<String>,
+    /// Upstream `grantedEffectDisplayOrder` (`PoE 2`): the order of the skills that the gem
+    /// grants, as 0-based indexes into the granted effect followed by the additional ones. Empty
+    /// for a gem that keeps that order.
+    pub granted_effect_display_order: Vec<usize>,
     /// Sorted gem tags.
     pub tags: Vec<String>,
     /// Support gem family, when upstream assigns one (`PoE` 2).
@@ -152,6 +156,17 @@ pub struct QualityStatDef {
     pub stat_set_indexes: Vec<u32>,
 }
 
+/// Whether an effect can be an active skill of its socket group (upstream `hideFromSideBar`).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SideBar {
+    /// The effect is an active skill.
+    #[default]
+    Show,
+    /// The effect is not an active skill (`PoE 2`).
+    Hide,
+}
+
 /// A granted effect: an active skill or a support.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct SkillDef {
@@ -195,26 +210,45 @@ pub struct SkillDef {
     /// (for example an Awakened support) replaces when both apply to a group.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub plus_version_of: Option<String>,
+    /// Upstream `gemFamily` (`PoE` 2 supports): only one support of a family applies to a group.
+    pub gem_families: Vec<String>,
     /// Upstream `addFlags` (`PoE 1` supports): sorted skill flags that the support adds to the
     /// supported skill, for example `mine`.
     pub add_flags: Vec<String>,
-    /// Upstream `weaponTypes` (`PoE 1`): sorted item types of the weapons that can use the skill,
-    /// or that the support needs. Empty for no limit.
+    /// Upstream `weaponTypes`: sorted item types of the weapons that can use the skill, or that the
+    /// support needs. `"None"` is an unarmed hand. Empty for no limit.
     pub weapon_types: Vec<String>,
-    /// Upstream `minionSkillTypes` (`PoE 1`): sorted skill types of the skills that the minions of
-    /// the skill use.
+    /// Upstream `minionSkillTypes`: sorted skill types of the skills that the minions of the skill
+    /// use.
     pub minion_skill_types: Vec<String>,
-    /// Upstream `ignoreMinionTypes` (`PoE 1` supports): true when the skill types of the minions
-    /// of a skill do not let the support support the skill.
+    /// Upstream `ignoreMinionTypes` (supports): true when the skill types of the minions of a skill
+    /// do not let the support support the skill.
     pub ignore_minion_types: bool,
     /// Upstream `cannotBeSupported` (`PoE 1`): true when no support can support the skill.
     pub cannot_be_supported: bool,
     /// Upstream `parts` (`PoE 1` multi-part skills such as Tornado). Empty when the skill has no
     /// `parts` table.
     pub parts: Vec<SkillPartDef>,
+    /// Whether the effect can be an active skill of its socket group.
+    pub side_bar: SideBar,
     /// Upstream `minionList`: ids of the minion types that the skill summons.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub minion_list: Vec<String>,
+    /// Upstream `minionUses`: sorted names of the slots whose items the minions of the skill use.
+    pub minion_uses: Vec<String>,
+    /// Upstream `minionHasItemSet`: where the items of [`SkillDef::minion_uses`] come from.
+    pub minion_item_source: MinionItemSource,
+}
+
+/// Where the items that the minions of a skill use come from.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum MinionItemSource {
+    /// The items of the player.
+    #[default]
+    Player,
+    /// The item set that the gem selects.
+    ItemSet,
 }
 
 impl SkillDef {

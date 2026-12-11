@@ -37,7 +37,7 @@ fn gem_entry(
 ) -> serde_json::Value {
     json!({
         "id": id, "name": name, "granted_effect_id": granted,
-        "secondary_granted_effect_id": secondary, "additional_granted_effect_ids": [],
+        "secondary_granted_effect_id": secondary, "additional_granted_effect_ids": [], "granted_effect_display_order": [],
         "is_support": is_support, "natural_max_level": 20,
         "req_str": 0, "req_dex": 0, "req_int": 100, "tags": []
     })
@@ -424,5 +424,29 @@ fn gem_skill_id_resolves_from_loaded_game_data_only() -> TestResult {
     assert!(gems.iter().all(|gem| gem.skill_id.is_none()));
     let json = serde_json::to_value(&gems[0])?;
     assert!(json.get("skill_id").is_none());
+    Ok(())
+}
+
+#[test]
+fn poe2_groups_show_the_weapon_sets_that_the_calculation_uses() -> TestResult {
+    let xml = |root: &str| {
+        format!(
+            "<{root}><Build level=\"1\" className=\"Marauder\"/><Skills><SkillSet id=\"1\">\
+             <Skill enabled=\"true\" set1=\"false\" set2=\"true\"/>\
+             <Skill enabled=\"true\" source=\"Item:1:Bow\" slot=\"Weapon 1\" set1=\"false\" set2=\"true\"/>\
+             </SkillSet></Skills></{root}>"
+        )
+    };
+    let poe2 = view_for_xml(&xml("PathOfBuilding2"), &buff_data("poe2")?)?;
+    let sets: Vec<_> = poe2.skills.iter().map(|group| &group.weapon_sets).collect();
+    assert_eq!(
+        serde_json::to_value(sets)?,
+        json!([
+            {"sets": "set2", "set1_valid": true, "set2_valid": true, "fixed": null},
+            {"sets": "set1", "set1_valid": true, "set2_valid": false, "fixed": "item"}
+        ])
+    );
+    let poe1 = view_for_xml(&xml("PathOfBuilding"), &buff_data("poe1")?)?;
+    assert!(poe1.skills.iter().all(|group| group.weapon_sets.is_none()));
     Ok(())
 }

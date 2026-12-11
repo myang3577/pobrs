@@ -18,7 +18,7 @@ pub(super) fn apply(func: &mut SkillFunc<'_, '_>) -> bool {
             let rate = wave_rate(func, &[TRAP_SPEED, "SeismicPulseFrequency"]);
             func.out.set("WavePulseRate", rate);
             let pulses = pulse(func, rate);
-            let active = pulses / trap_cooldown(func);
+            let active = pulses / func.out.stat("TrapCooldown");
             waves(func, Some(active));
         }
         "SeismicTrapAltX" => waves(func, None),
@@ -30,22 +30,8 @@ pub(super) fn apply(func: &mut SkillFunc<'_, '_>) -> bool {
     true
 }
 
-/// Cooldown of the trap (`TrapCooldown`).
-fn trap_cooldown(func: &SkillFunc<'_, '_>) -> f64 {
-    let base = func
-        .data_opt("trapCooldown")
-        .or_else(|| func.skill.level?.cooldown)
-        .unwrap_or(0.0);
-    let fixed = func
-        .db
-        .override_val(&["CooldownRecovery"], func.cfg)
-        .and_then(|value| value.as_number());
-    let recovery = modifier(func.db, func.cfg, &["CooldownRecovery"]);
-    timing::tick_round(fixed.unwrap_or(base / recovery))
-}
-
 fn flamethrower(func: &mut SkillFunc<'_, '_>, has_parts: bool) {
-    let active = func.out.stat("Duration") / trap_cooldown(func);
+    let active = func.out.stat("Duration") / func.out.stat("TrapCooldown");
     func.out.set("AverageActiveTraps", active);
     let (slow, all) = (
         has_parts && matches!(func.part(), 2 | 4),
@@ -136,7 +122,7 @@ fn lightning_spire(func: &mut SkillFunc<'_, '_>, id: &str) {
     let time_per_trap = if id == "LightningSpireTrapAltX" {
         throw_time(func)
     } else {
-        trap_cooldown(func)
+        func.out.stat("TrapCooldown")
     };
     waves(func, Some(active_time / time_per_trap));
 }

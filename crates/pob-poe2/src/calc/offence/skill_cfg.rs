@@ -20,6 +20,12 @@ pub(super) fn is_fake_hit(cfg: &EvalConfig) -> bool {
     cfg.base_flags.contains("fakeHit")
 }
 
+/// Whether the skill hits with the damage, the speed, and the crit chance of a weapon or an unarmed
+/// hand. A non-weapon attack has the modifiers of attacks, and its own damage.
+pub(super) fn is_weapon_attack(cfg: &EvalConfig) -> bool {
+    cfg.base_flags.contains("attack")
+}
+
 fn weapon_flags(kind: &str) -> ModFlags {
     const MELEE: u64 = 0x1_0000_0000;
     const RANGED: u64 = 0x2_0000_0000;
@@ -80,22 +86,7 @@ fn disambiguate_weapon_range(
 pub(super) fn resolve_skill_flags(setup: &SkillSetup, weapon: Option<&Weapon>) -> BTreeSet<String> {
     let has_type = |name: &str| setup.types.contains(name);
     let mut flags = setup.skill_flags.clone();
-    let non_hit_utility = has_type("NoAttackOrCastTime") || has_type("OngoingSkill");
-    if flags.is_empty() && !non_hit_utility {
-        for (ty, fl) in [
-            ("Attack", "attack"),
-            ("Spell", "spell"),
-            ("Melee", "melee"),
-            ("Projectile", "projectile"),
-            ("Area", "area"),
-            ("Hit", "hit"),
-        ] {
-            if has_type(ty) {
-                flags.insert(fl.to_owned());
-            }
-        }
-    }
-    if !non_hit_utility && (has_type("Attack") || has_type("Damage") || has_type("Projectile")) {
+    if has_type("Attack") || has_type("Damage") || has_type("Projectile") {
         flags.insert("hit".to_owned());
     }
     disambiguate_weapon_range(&mut flags, weapon, has_type("Attack"));
@@ -209,7 +200,7 @@ pub(super) fn skill_cfg(
             .iter()
             .map(|t| skill::skill_type_id(t))
             .collect(),
-        slot_name,
+        slot_name: slot_name.map(|slot| slot.trim_end_matches(" Swap").to_owned()),
         base_flags: skill_flags,
         // `CalcActiveSkill.lua:688,702`: the effective mode uses the enemy distance.
         distance: Some(

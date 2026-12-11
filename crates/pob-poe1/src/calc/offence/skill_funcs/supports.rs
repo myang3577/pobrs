@@ -30,7 +30,7 @@ pub(super) fn momentum(func: &mut SkillFunc<'_, '_>) {
 }
 
 /// Seals of Unleash: the spell repeats once for each seal.
-pub(super) fn unleash(func: &mut SkillFunc<'_, '_>) {
+pub(in super::super) fn unleash(func: &mut SkillFunc<'_, '_>) {
     let has_seals = func.flag("HasSeals")
         && func.skill.has_type("CanRapidFire")
         && !func.flag("NoRepeatBonuses");

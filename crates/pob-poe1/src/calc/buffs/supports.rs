@@ -63,20 +63,30 @@ fn extra_supports<'a>(
                 )
         })
         .filter_map(|entry| {
+            let level = entry.get("level")?.as_number()?.max(1.0).round() as u32;
+            if let Some(ModValue::Text(id)) = entry.get("skillId") {
+                let skill = support_by_id(data, id)?;
+                return Some(vec![granted_effect(skill, level)]);
+            }
             let Some(ModValue::Text(name)) = entry.get("name") else {
                 return None;
             };
-            let level = entry.get("level")?.as_number()?.max(1.0).round() as u32;
             let gem = data.gem_by_name(name).or_else(|| {
                 data.gems
                     .iter()
                     .find(|g| g.is_support && g.name.eq_ignore_ascii_case(name))
             })?;
             let skills = gem_support_skills(data, gem);
-            Some(skills.map(move |skill| granted_effect(skill, level)))
+            Some(skills.map(|skill| granted_effect(skill, level)).collect())
         })
         .flatten()
         .collect()
+}
+
+/// The support effect with the id, or the support version of the skill with the id.
+fn support_by_id<'a>(data: &'a GameDataBundle, id: &str) -> Option<&'a SkillDef> {
+    let effect = data.skill_by_id(id).filter(|skill| skill.is_support);
+    effect.or_else(|| data.skill_by_id(&format!("Support{id}")))
 }
 
 /// Gem name without a trailing " Support", in lower case.

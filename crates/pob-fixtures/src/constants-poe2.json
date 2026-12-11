@@ -45,6 +45,8 @@
     "IgnitePercentBase": 0.2,
     "IgniteDurationBase": 4,
     "MinionRevivalTimeBase": 7.5,
+    "MinionBaseStunDuration": 1,
+    "SpectreBeastDamageFixup": 1.25,
     "maxHitSmoothingPasses": 8,
     "ehpCalcMaxIterationsToCalc": 50,
     "ehpCalcMaxDamage": 100000000,
@@ -88,7 +90,9 @@
   },
   "monster_constants": {
     "base_critical_hit_damage_bonus": 30,
-    "maximum_physical_damage_reduction_%": 75
+    "maximum_physical_damage_reduction_%": 75,
+    "melee_hit_damage_stun_multiplier_+%_final_from_ot": 33,
+    "physical_hit_damage_stun_multiplier_+%_final_from_ot": 100
   },
   "monster_tables": {
     "minionLevelTable": [1],
@@ -100,6 +104,7 @@
     "monsterPoiseThresholdTable": [100],
     "monsterLeechResistanceTable": [0],
     "monsterAllyLifeTable": [0],
+    "monsterLifeTable": [0],
     "monsterAllyDamageTable": [0]
   },
   "skill_stat_map": {},
