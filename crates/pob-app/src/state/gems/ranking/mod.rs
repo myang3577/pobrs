@@ -1,8 +1,8 @@
 //! Gem ranking: the stat change of adding each gem that can matter to a skill group: the compatible
 //! support gems, and the active gems with a global effect, such as auras (`GemSelectControl.lua`).
 //!
-//! Each delta matches adding the gem with the same level and quality to the group while the
-//! group is the enabled main socket group.
+//! Each delta is the change of the main skill of the build when the gem is added to the group with
+//! the same level and quality (`GemSelectControl.lua:70-115`).
 
 mod cache;
 mod stat;
@@ -142,13 +142,7 @@ impl GemRankingBatch {
     }
 }
 
-/// Copy of the active build, prepared for ranking, and its game data. It lets the evaluation
-/// run without the state.
-///
-/// The copy makes the ranked group the enabled main socket group, so that `CombinedDPS` and
-/// `TotalDPS` belong to its skill. `include_in_full_dps` of the group stays as it is, so a
-/// `FullDPS` delta is the change that adding the gem makes to the full DPS of the build: zero
-/// when the group is not in the full DPS.
+/// Copy of the active build and its game data. It lets the evaluation run without the state.
 #[derive(Debug, Clone)]
 pub struct GemRankingSnapshot {
     doc: BuildDocument,
@@ -225,14 +219,10 @@ impl AppState {
         quality_override: Option<u32>,
     ) -> Result<GemRankingSnapshot, AppError> {
         let key = self.gem_ranking_key(group_index, level_override, quality_override)?;
-        let mut doc = self.active_build_ref()?.clone();
+        let doc = self.active_build_ref()?.clone();
         let bundle = self
             .bundle_shared(doc.game)
             .ok_or(AppError::BundleNotLoaded(doc.game))?;
-        let main_socket_group = u32::try_from(group_index + 1)
-            .map_err(|_| not_found(format_args!("skill group {group_index}")))?;
-        skill_group_mut(&mut doc, group_index)?.enabled = true;
-        doc.meta.main_socket_group = main_socket_group;
         Ok(GemRankingSnapshot { doc, bundle, key })
     }
 }

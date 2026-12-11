@@ -196,14 +196,22 @@ fn socketed_supports_and_their_awakened_versions_are_not_ranked() -> Result<(), 
 }
 
 #[test]
-fn a_disabled_group_ranks_as_the_enabled_main_group() -> Result<(), Failure> {
-    let state = ranking_state(&[])?;
-    let result = rank(&state, 1, GemRankStat::CombinedDps)?;
-    assert!((result.baseline_value - 250.0).abs() < 1e-9);
-    assert!((result.entries[0].delta - 125.0).abs() < 1e-9);
-    // The group is not in the full DPS, so a support does not change it.
-    let full = rank(&state, 1, GemRankStat::FullDps)?;
-    assert!(full.entries.iter().all(|entry| entry.delta.abs() < 1e-9));
+fn a_gem_of_another_group_ranks_by_its_effect_on_the_main_skill() -> Result<(), Failure> {
+    let state = zeal_state()?;
+    for group in [0, 1] {
+        let result = rank(&state, group, GemRankStat::CombinedDps)?;
+        assert!((result.baseline_value - 100.0).abs() < 1e-9, "{group}");
+        let delta = |name: &str| {
+            let mut entries = result.entries.iter();
+            entries.find(|entry| entry.name == name).map(|e| e.delta)
+        };
+        let zeal = delta("Zeal").ok_or("Zeal is not ranked")?;
+        assert!((zeal - 25.0).abs() < 1e-9, "{group}: {zeal}");
+        // A support of the other group does not change the main skill.
+        let support = delta("Added Fire").ok_or("Added Fire is not ranked")?;
+        let expected = if group == 0 { 20.0 } else { 0.0 };
+        assert!((support - expected).abs() < 1e-9, "{group}: {support}");
+    }
     Ok(())
 }
 
@@ -435,8 +443,9 @@ fn ranks_and_caches_supports_for_poe2_legacy_groups() -> Result<(), Failure> {
     Ok(())
 }
 
-#[test]
-fn active_gems_with_a_global_effect_rank_and_unlisted_gems_do_not() -> Result<(), Failure> {
+/// A main `Firebolt` group and a `BigBolt` group, and the active gem `Zeal`, which adds 25 percent
+/// more damage to all skills. The gem `Controlled` is hidden.
+fn zeal_state() -> Result<AppState, Failure> {
     let buff = json!([{"name": "Damage", "mod_type": "MORE", "value": 25, "flags": 0,
         "keyword_flags": 0, "tags": [{"type": "GlobalEffect", "effectType": "Buff"}]}]);
     let game_bundle = ranking_bundle_with(|gems, skills| {
@@ -448,8 +457,13 @@ fn active_gems_with_a_global_effect_rank_and_unlisted_gems_do_not() -> Result<()
     })?;
     let mut state = AppState::new();
     state.load_bundle(game_bundle);
-    state.import_build(&ranking_xml(&[]))?;
-    let result = rank(&state, 0, GemRankStat::CombinedDps)?;
+    state.import_build(&ranking_xml(&[]).replace("enabled=\"false\"", "enabled=\"true\""))?;
+    Ok(state)
+}
+
+#[test]
+fn active_gems_with_a_global_effect_rank_and_unlisted_gems_do_not() -> Result<(), Failure> {
+    let result = rank(&zeal_state()?, 0, GemRankStat::CombinedDps)?;
     let zeal = result.entries.iter().find(|entry| entry.name == "Zeal");
     assert!(zeal.is_some_and(|entry| !entry.is_support));
     assert!(!names(&result).contains(&"Controlled"));
