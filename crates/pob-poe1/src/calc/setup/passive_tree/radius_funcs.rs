@@ -307,6 +307,9 @@ fn parse_per_stat(line: &str) -> Option<Func> {
 }
 
 fn parse_threshold(line: &str) -> Option<Func> {
+    if !line.contains("in radius") {
+        return None;
+    }
     let mut counted = None;
     let mut mods = Vec::new();
     for m in parse_line(line).mods {

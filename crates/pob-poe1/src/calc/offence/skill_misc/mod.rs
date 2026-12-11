@@ -8,7 +8,7 @@ use pob_data_gen::game_data::SkillDef;
 
 use super::SERVER_TICK_RATE;
 use super::skill::MainSkill;
-use super::skill_funcs::attached_brands as attached;
+use super::skill_funcs::attached_brands;
 use crate::calc::buffs::gems;
 use crate::calc::modlib::{modifier, set_skill_data, skill_data_flag, skill_data_num, value};
 use crate::calc::output::Poe1CalcOutput;
@@ -54,33 +54,33 @@ pub(super) fn stored_cooldown_uses(
         + db.sum(ModType::Base, &["AdditionalCooldownUses"], cfg)
 }
 
-/// The `ActiveBrand` multiplier: the configured number of active Brands, capped by the largest
-/// Brand limit of the Brand skills (`CalcPerform.lua:1397`). `None` without a Brand skill.
-pub(in crate::calc) fn active_brands(env: &Env<'_>) -> Option<f64> {
-    let configured = env.config.input_number("ActiveBrands").unwrap_or(0.0);
-    enabled_skills(env)
-        .filter(|(skill, _)| skill.has_type("Brand"))
-        .map(|(skill, _)| {
-            let limit =
-                skill
-                    .mod_db(env)
-                    .sum(ModType::Base, &["ActiveBrandLimit"], &skill.config());
-            configured.min(limit)
-        })
-        .reduce(f64::max)
+/// Numbers of Brands.
+pub(in crate::calc) struct BrandCounts {
+    /// The `ActiveBrand` multiplier: the configured number of active Brands, capped by the largest
+    /// Brand limit of the Brand skills (`CalcPerform.lua:1397`).
+    pub(in crate::calc) active: f64,
+    /// Brands attached to the enemy: the largest number of the Brand skills.
+    pub(in crate::calc) attached: f64,
 }
 
-/// The number of Brands attached to the enemy: the largest one of the Brand skills. `None`
-/// without a Brand skill.
-pub(in crate::calc) fn attached_brands(env: &Env<'_>) -> Option<f64> {
-    let configured = env
-        .config
-        .input_number("BrandsAttachedToEnemy")
-        .unwrap_or(0.0);
-    enabled_skills(env)
-        .filter(|(skill, _)| skill.has_type("Brand"))
-        .map(|(skill, _)| attached(configured, &skill.mod_db(env), &skill.config()))
-        .reduce(f64::max)
+/// The numbers of Brands. `None` without a Brand skill.
+pub(in crate::calc) fn count_brands(env: &Env<'_>) -> Option<BrandCounts> {
+    let configured = |name: &str| env.config.input_number(name).unwrap_or(0.0);
+    let active = configured("ActiveBrands");
+    let attached = configured("BrandsAttachedToEnemy");
+    enabled_skills_where(env, |skill| skill.skill_types.iter().any(|t| t == "Brand"))
+        .map(|(skill, _)| {
+            let (db, cfg) = (skill.mod_db(env), skill.config());
+            let limit = db.sum(ModType::Base, &["ActiveBrandLimit"], &cfg);
+            BrandCounts {
+                active: active.min(limit),
+                attached: attached_brands(attached, &db, &cfg),
+            }
+        })
+        .reduce(|a, b| BrandCounts {
+            active: a.active.max(b.active),
+            attached: a.attached.max(b.attached),
+        })
 }
 
 /// The `ActiveTotemLimit` and `TotemsSummoned` outputs, set when any active skill summons a

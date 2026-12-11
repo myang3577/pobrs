@@ -5,7 +5,7 @@ use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModType, ModValue};
 use super::super::SERVER_TICK_RATE;
 use super::super::skill::MainSkill;
 use super::super::timing;
-use super::{enabled_skills, is_chaining, stored_cooldown_uses};
+use super::{enabled_skills_where, is_chaining, stored_cooldown_uses};
 use crate::calc::modlib::modifier;
 use crate::calc::output::Poe1CalcOutput;
 use crate::calc::setup::Env;
@@ -48,7 +48,7 @@ pub(in crate::calc::offence) fn apply_pacts(
         ("PactOfKtash", "Ktash"),
     ] {
         if eligible_pact(skill, id)
-            && let Some((pact, _)) = enabled_skills(env).find(|(pact, _)| pact.skill.id == id)
+            && let Some((pact, _)) = enabled_skills_where(env, |pact| pact.id == id).next()
         {
             apply_pact(env, (skill, &pact), key, db, cfg, out);
         }

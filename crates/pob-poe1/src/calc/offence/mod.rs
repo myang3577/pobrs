@@ -33,7 +33,7 @@ use self::skill::minions::Minion;
 use self::skill::player::Player;
 use self::skill::{MainSkill, SkillActor};
 use self::skill_misc::skill_state::{self, CalculatedSkill};
-pub(in crate::calc) use self::skill_misc::{active_brands, attached_brands, totems_summoned};
+pub(in crate::calc) use self::skill_misc::{count_brands, totems_summoned};
 use self::timing::Timing;
 pub(in crate::calc) use self::timing::warcry::exert_mods;
 use super::output::Poe1CalcOutput;

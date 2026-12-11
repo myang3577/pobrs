@@ -95,9 +95,12 @@ fn her_embrace(env: &mut Env<'_>) {
 /// physical damage as fire damage (`CalcPerform.lua:3510`).
 pub(in crate::calc::buffs) fn share_hallowing_flame(env: &mut Env<'_>) {
     const PERCENT: f64 = 25.0;
-    let cfg = crate::calc::offence::main_skill_config(env);
     let inflicts = "Condition:CanInflictHallowingFlame";
-    if !env.db.flag(&[inflicts], &cfg) {
+    // The query of the main skill is slow, and most builds do not need it.
+    let mut can_inflict = false;
+    env.db.visit_mods(inflicts, &mut |_| can_inflict = true);
+    let cfg = || crate::calc::offence::main_skill_config(env);
+    if !can_inflict || !env.db.flag(&[inflicts], &cfg()) {
         return;
     }
     let name = ["HallowingFlameMagnitude"];

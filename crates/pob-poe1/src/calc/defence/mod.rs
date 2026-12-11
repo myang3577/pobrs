@@ -111,12 +111,14 @@ fn prepare_skills(env: &mut Env<'_>) {
     let warcry_power = derived_keys::warcry_power(env);
     env.db.state.set_stat("WarcryPower", warcry_power);
     env.db.state.set_multiplier("WarcryPower", warcry_power);
-    if let Some(brands) = super::offence::active_brands(env) {
-        env.db.state.set_multiplier("ActiveBrand", brands);
-    }
-    if let Some(brands) = super::offence::attached_brands(env) {
-        env.db.state.set_multiplier("BrandsAttachedToEnemy", brands);
-        env.enemy_db.state.set_multiplier("BrandsAttached", brands);
+    if let Some(brands) = super::offence::count_brands(env) {
+        env.db.state.set_multiplier("ActiveBrand", brands.active);
+        env.db
+            .state
+            .set_multiplier("BrandsAttachedToEnemy", brands.attached);
+        env.enemy_db
+            .state
+            .set_multiplier("BrandsAttached", brands.attached);
     }
     if env.mode.combat() {
         super::shrines::apply(env);
