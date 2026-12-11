@@ -41,7 +41,20 @@ for _, kind in ipairs(KINDS) do
 	io.stderr:write(string.format("[matrix:%s] %s: %d cases, %d without effect\n", game, kind, #found, #no_effect))
 end
 
-if #finder.failures > 0 then
-	io.stderr:write(table.concat(finder.failures, "\n"), "\n")
-	error(#finder.failures .. " builds failed upstream")
+-- Only the known cases may stop upstream.
+local expected, unexpected = {}, 0
+for _, id in ipairs(require("matrix.upstream_errors")[game]) do
+	expected[id] = true
 end
+for id, message in pairs(finder.failures) do
+	if not expected[id] then
+		unexpected = unexpected + 1
+		io.stderr:write(id, " on ", message, "\n")
+	end
+	expected[id] = nil
+end
+for id in pairs(expected) do
+	unexpected = unexpected + 1
+	io.stderr:write(id, " does not stop upstream\n")
+end
+assert(unexpected == 0, unexpected .. " differences to upstream_errors.lua")

@@ -1,0 +1,9 @@
+poe2/skills/support/Catha's Brilliance
+poe2/skills/support/Fire Penetration II
+poe2/skills/support/Hourglass
+poe2/skills/support/Inexorable Critical II
+poe2/skills/support/Nova Projectiles II
+poe2/skills/support/Uhtred's Constellation
+poe2/skills/support/Uhtred's Exodus
+poe2/skills/support/Uhtred's Rite
+poe2/skills/support/Zarokh's Revolt

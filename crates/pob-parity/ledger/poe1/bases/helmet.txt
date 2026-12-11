@@ -1,0 +1,3 @@
+poe1/bases/Atonement Mask
+poe1/bases/Penitent Mask
+poe1/bases/Sorrow Mask

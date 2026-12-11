@@ -1,0 +1,46 @@
+poe1/mods/#% increased Battlemage's Cry Buff Effect
+poe1/mods/#% increased Rallying Cry Buff Effect
+poe1/mods/#% increased Warcry Buff Effect
+poe1/mods/#% increased Warcry Cooldown Recovery Rate
+poe1/mods/#% increased Warcry Duration
+poe1/mods/#% increased Warcry Speed
+poe1/mods/#% increased Warcry Speed if you have not Warcried Recently
+poe1/mods/#% increased total Power counted by Warcries
+poe1/mods/#% more Warcry Duration
+poe1/mods/+# to Level of all Enduring Cry Gems
+poe1/mods/Enduring Cry has #% increased Cooldown Recovery Rate
+poe1/mods/Gain #% increased Armour per # Power for # seconds when you Warcry, up to a maximum of #%
+poe1/mods/General's Cry has #% increased Cooldown Recovery Rate
+poe1/mods/Grants Level # Enduring Cry
+poe1/mods/Grants Level # Intimidating Cry
+poe1/mods/Grants Level # Rallying Cry
+poe1/mods/Infernal Cry has #% increased Area of Effect
+poe1/mods/Infernal Cry has #% increased Cooldown Recovery Rate
+poe1/mods/Intimidating Cry has #% increased Area of Effect
+poe1/mods/Intimidating Cry has #% increased Cooldown Recovery Rate
+poe1/mods/Non-Instant Warcries ignore their Cooldown when Used
+poe1/mods/Trigger Level # Intimidating Cry on Hit
+poe1/mods/Trigger Level # Intimidating Cry when you lose Cat's Stealth
+poe1/mods/Warcries Cost +#% of Life
+poe1/mods/Warcries grant Arcane Surge to you and Allies, with #% increased effect per # power, up to #%
+poe1/mods/Warcry Skills have #% increased Area of Effect
+poe1/mods/Warcry Skills have #% reduced Area of Effect
+poe1/mods/Warcry Skills have +# seconds to Cooldown
+poe1/mods/Warcry Skills' Cooldown Time is # seconds
+poe1/mods/While a Pinnacle Atlas Boss is in your Presence, #% increased Battlemage's Cry Buff Effect
+poe1/mods/While a Pinnacle Atlas Boss is in your Presence, #% increased Rallying Cry Buff Effect
+poe1/mods/While a Pinnacle Atlas Boss is in your Presence, #% increased Warcry Buff Effect
+poe1/mods/While a Pinnacle Atlas Boss is in your Presence, #% increased Warcry Speed
+poe1/mods/While a Pinnacle Atlas Boss is in your Presence, Enduring Cry has #% increased Cooldown Recovery Rate
+poe1/mods/While a Pinnacle Atlas Boss is in your Presence, General's Cry has #% increased Cooldown Recovery Rate
+poe1/mods/While a Pinnacle Atlas Boss is in your Presence, Infernal Cry has #% increased Area of Effect
+poe1/mods/While a Pinnacle Atlas Boss is in your Presence, Intimidating Cry has #% increased Cooldown Recovery Rate
+poe1/mods/While a Unique Enemy is in your Presence, #% increased Battlemage's Cry Buff Effect
+poe1/mods/While a Unique Enemy is in your Presence, #% increased Rallying Cry Buff Effect
+poe1/mods/While a Unique Enemy is in your Presence, #% increased Warcry Buff Effect
+poe1/mods/While a Unique Enemy is in your Presence, #% increased Warcry Speed
+poe1/mods/While a Unique Enemy is in your Presence, Enduring Cry has #% increased Cooldown Recovery Rate
+poe1/mods/While a Unique Enemy is in your Presence, General's Cry has #% increased Cooldown Recovery Rate
+poe1/mods/While a Unique Enemy is in your Presence, Infernal Cry has #% increased Area of Effect
+poe1/mods/While a Unique Enemy is in your Presence, Intimidating Cry has #% increased Cooldown Recovery Rate
+poe1/mods/Your Warcries inflict Hallowing Flame

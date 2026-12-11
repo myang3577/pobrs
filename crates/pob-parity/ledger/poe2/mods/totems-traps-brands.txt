@@ -1,0 +1,14 @@
+poe2/mods/#% increased Attack and Cast Speed if you've summoned a Totem Recently
+poe2/mods/#% increased Ballista Critical Damage Bonus
+poe2/mods/#% increased Ballista Critical Hit Chance
+poe2/mods/#% increased Ballista damage
+poe2/mods/#% increased Movement Speed for # seconds on Throwing a Trap
+poe2/mods/#% increased Totem Damage
+poe2/mods/#% of Damage from Hits is taken from your nearest Totem's Life before you
+poe2/mods/#% reduced Totem Damage
+poe2/mods/+# to Level of all Siege Ballista Skills
+poe2/mods/+# to maximum number of Summoned Ballista Totems
+poe2/mods/Attack Skills have +# to maximum number of Summoned Totems
+poe2/mods/Attacks used by Ballistas have #% increased Attack Speed
+poe2/mods/Attacks used by Totems have #% increased Attack Speed
+poe2/mods/Totems you place grant Embankment Auras

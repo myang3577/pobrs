@@ -1,0 +1,36 @@
+poe2/skills/active/Archon of Chayula skill 2
+poe2/skills/active/Barrage
+poe2/skills/active/Bow Shot
+poe2/skills/active/Escape Shot
+poe2/skills/active/Escape Shot skill 2
+poe2/skills/active/Fragments Of The Past
+poe2/skills/active/Fragments Of The Past skill 2
+poe2/skills/active/Herald of Blood
+poe2/skills/active/Herald of Blood stat set 2
+poe2/skills/active/Herald of Ice
+poe2/skills/active/Herald of Ice stat set 2
+poe2/skills/active/Herald of Thunder
+poe2/skills/active/Herald of Thunder stat set 2
+poe2/skills/active/Ice-Tipped Arrows
+poe2/skills/active/Ice-Tipped Arrows skill 2
+poe2/skills/active/Mirage Archer
+poe2/skills/active/Mirage Deadeye
+poe2/skills/active/Poisonburst Arrow stat set 2
+poe2/skills/active/Rain of Blades
+poe2/skills/active/Rain of Blades skill 2
+poe2/skills/active/Shockwave Totem
+poe2/skills/active/Shockwave Totem skill 2
+poe2/skills/active/Shockwave Totem skill 2 stat set 2
+poe2/skills/active/Smash to Smithereens
+poe2/skills/active/Snipe
+poe2/skills/active/Snipe stat set 2
+poe2/skills/active/Snipe stat set 3
+poe2/skills/active/Toxic Domain
+poe2/skills/active/Toxic Domain stat set 2
+poe2/skills/active/Vivid Stampede
+poe2/skills/active/Void Illusion
+poe2/skills/active/Void Illusion skill 2
+poe2/skills/active/Voltaic Barrier
+poe2/skills/active/Voltaic Barrier skill 2
+poe2/skills/active/Wind Dancer
+poe2/skills/active/Wind Dancer skill 2

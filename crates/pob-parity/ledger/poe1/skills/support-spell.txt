@@ -1,0 +1,5 @@
+poe1/skills/support/Cast on Death
+poe1/skills/support/Cast on Ward Break
+poe1/skills/support/Cast when Stunned
+poe1/skills/support/Chance to Poison
+poe1/skills/support/Trap

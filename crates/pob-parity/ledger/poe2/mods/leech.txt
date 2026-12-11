@@ -1,0 +1,1 @@
+poe2/mods/Life Leech recovers based on your Lightning damage as well as Physical damage

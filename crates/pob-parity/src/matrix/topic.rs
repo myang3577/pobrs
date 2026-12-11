@@ -3,7 +3,8 @@
 use super::case::MatrixCase;
 
 /// Topic of the modifier lines that contain one of the words. The first match wins.
-const MOD_TOPICS: [(&str, &[&str]); 23] = [
+const MOD_TOPICS: [(&str, &[&str]); 24] = [
+    ("anoints", &["allocates "]),
     (
         "tree-and-jewels",
         &["passive", "allocate", "jewel", "keystone"],

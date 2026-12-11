@@ -1,0 +1,11 @@
+poe2/mods/#% increased Attack Speed per # Accuracy Rating, up to #%
+poe2/mods/#% increased Attack Speed per Enemy in Close Range
+poe2/mods/#% increased Attack Speed with Crossbows
+poe2/mods/#% increased Cast Speed with Cold Skills
+poe2/mods/#% increased Crossbow Reload Speed
+poe2/mods/#% increased Reload Speed
+poe2/mods/#% reduced Attack Speed with Crossbows
+poe2/mods/#% reduced Reload Speed
+poe2/mods/Allies in your Presence have #% increased Attack Speed
+poe2/mods/Allies in your Presence have #% increased Movement Speed
+poe2/mods/Gain #% to #% increased Movement Speed at random when Hit, until Hit again

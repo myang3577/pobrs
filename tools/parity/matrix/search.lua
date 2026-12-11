@@ -75,6 +75,7 @@ end
 
 --- Creates a search over loaded bases.
 function search.new(bases, jobs)
+	-- `failures` has the last message of each case that stops upstream.
 	local self = { failures = {} }
 	local controls = {}
 
@@ -82,7 +83,7 @@ function search.new(bases, jobs)
 		local results, failures = process.map(requests, jobs, work)
 		for index, request in ipairs(requests) do
 			if not results[index] then
-				self.failures[#self.failures + 1] = request.id .. " on " .. request.base .. ": " .. failures[index]
+				self.failures[request.id] = request.base .. ": " .. failures[index]
 			end
 		end
 		return results
@@ -110,7 +111,7 @@ function search.new(bases, jobs)
 		end
 		local results = run(requests)
 		for index, name in ipairs(bases.names) do
-			assert(results[index], self.failures[1])
+			assert(results[index], self.failures.base)
 			assert(not results[index].disabled, "the main skill of base " .. name .. " is disabled")
 			bases[name].flat = results[index].delta
 		end
@@ -122,7 +123,7 @@ function search.new(bases, jobs)
 			local key = placement_key(placement.base, placement.control)
 			if next(placement.control or {}) and not controls[key] then
 				controls[key] = { delta = {} }
-				requests[#requests + 1] = { id = placement.id .. " (control)", base = placement.base, set = placement.control }
+				requests[#requests + 1] = { id = placement.id, base = placement.base, set = placement.control }
 				keys[#keys + 1] = key
 			end
 		end
@@ -147,41 +148,60 @@ function search.new(bases, jobs)
 		end
 	end
 
+	--- Calculates the modifier lines of a group in one process.
+	local function screen_group(group)
+		local lines, counts = { "" }, {}
+		for _, placement in ipairs(group.placements) do
+			lines[#lines + 1] = placement.line
+		end
+		local control
+		evaluate.screen(base_build.render(bases[group.base], group.set), lines, function(index, flat, disabled)
+			if index == 1 then
+				control = flat
+				return
+			end
+			local all, top = count_effect(flat, control)
+			counts[#counts + 1] = string.format("%d %d %d", all, top, (top > 0 and not disabled) and 1 or 0)
+		end)
+		return table.concat(counts, "\n")
+	end
+
+	local function new_group(placement)
+		return { id = placement.id, base = placement.base, set = placement.control or {}, placements = {} }
+	end
+
 	--- Estimates the effect of placements that only add a modifier line.
 	local function screen(placements)
-		local groups, requests = {}, {}
+		local open, groups = {}, {}
 		for _, placement in ipairs(placements) do
 			local key = placement_key(placement.base, placement.control)
-			local group = groups[key]
+			local group = open[key]
 			if not group or #group.placements == SCREEN_LINES then
-				group = { id = placement.id, base = placement.base, set = placement.control or {}, placements = {} }
-				groups[key] = group
-				requests[#requests + 1] = group
+				group = new_group(placement)
+				open[key] = group
+				groups[#groups + 1] = group
 			end
 			table.insert(group.placements, placement)
 		end
-		local results = map(requests, function(request)
-			local lines, counts = { "" }, {}
-			for _, placement in ipairs(request.placements) do
-				lines[#lines + 1] = placement.line
+		local results = process.map(groups, jobs, screen_group)
+		-- One line that fails stops the group, so each line of the group gets its own process.
+		local failed = {}
+		for index, group in ipairs(groups) do
+			for _, placement in ipairs(results[index] and {} or group.placements) do
+				local single = new_group(placement)
+				single.placements[1] = placement
+				failed[#failed + 1] = single
 			end
-			local control
-			evaluate.screen(base_build.render(bases[request.base], request.set), lines, function(index, flat, disabled)
-				if index == 1 then
-					control = flat
-					return
+		end
+		local retried = map(failed, screen_group)
+		for _, pair in ipairs({ { groups, results }, { failed, retried } }) do
+			for index, group in ipairs(pair[1]) do
+				local order = 0
+				for all, top, usable in (pair[2][index] or ""):gmatch("(%d+) (%d+) (%d)") do
+					order = order + 1
+					local placement = group.placements[order]
+					placement.all, placement.top, placement.usable = tonumber(all), tonumber(top), usable == "1"
 				end
-				local all, top = count_effect(flat, control)
-				counts[#counts + 1] = string.format("%d %d %d", all, top, (top > 0 and not disabled) and 1 or 0)
-			end)
-			return table.concat(counts, "\n")
-		end)
-		for index, request in ipairs(requests) do
-			local order = 0
-			for all, top, usable in (results[index] or ""):gmatch("(%d+) (%d+) (%d)") do
-				order = order + 1
-				local placement = request.placements[order]
-				placement.all, placement.top, placement.usable = tonumber(all), tonumber(top), usable == "1"
 			end
 		end
 	end

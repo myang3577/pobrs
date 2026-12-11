@@ -1,0 +1,7 @@
+poe2/skills/support/Ambrosia
+poe2/skills/support/Ambrosia II
+poe2/skills/support/Caltrops
+poe2/skills/support/Poison I
+poe2/skills/support/Poison II
+poe2/skills/support/Poison III
+poe2/skills/support/Poison Spores

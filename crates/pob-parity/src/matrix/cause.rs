@@ -101,6 +101,8 @@ fn is_parsed(game: Game, line: &str) -> bool {
             let parsed = pob_poe1::mod_parser::parse_cached(line);
             parsed.is_complete() && !parsed.mods.is_empty()
         }
+        // The engine reads these lines outside the modifier parser.
+        Game::Poe2 if line.starts_with("Grants Skill: ") => true,
         Game::Poe2 => pob_poe2::mod_parser::parse_shared(line).is_complete(),
     }
 }
@@ -198,6 +200,15 @@ mod tests {
         );
         assert_eq!(wording("Adds 1.5 to (2-3) Damage."), "Adds # to # Damage.");
         assert_eq!(wording("(-10--5)% to X"), "-#% to X");
+    }
+
+    #[test]
+    fn finds_lines_that_the_engine_does_not_parse() {
+        for game in [Game::Poe1, Game::Poe2] {
+            assert!(is_parsed(game, "+10 to Strength"));
+            assert!(!is_parsed(game, "Unknown text"));
+        }
+        assert!(is_parsed(Game::Poe2, "Grants Skill: Level 5 Blink"));
     }
 
     #[test]

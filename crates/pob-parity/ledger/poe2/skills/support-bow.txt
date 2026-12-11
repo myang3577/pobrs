@@ -1,0 +1,19 @@
+poe2/skills/support/Armour Explosion
+poe2/skills/support/Brambleslam
+poe2/skills/support/Breachlord's Amalgam
+poe2/skills/support/Burning Inscription
+poe2/skills/support/Corrupting Cry I
+poe2/skills/support/Corrupting Cry II
+poe2/skills/support/Crater
+poe2/skills/support/Deadly Resolve
+poe2/skills/support/Decaying Hex
+poe2/skills/support/Derange
+poe2/skills/support/Fan The Flames
+poe2/skills/support/Fan The Flames II
+poe2/skills/support/Fiery Death
+poe2/skills/support/Mana Flare
+poe2/skills/support/Paquate's Pact
+poe2/skills/support/Projectile Acceleration III
+poe2/skills/support/Runeforged Blades
+poe2/skills/support/Ruthless
+poe2/skills/support/Stomping Ground

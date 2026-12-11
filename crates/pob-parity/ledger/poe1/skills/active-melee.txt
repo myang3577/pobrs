@@ -1,0 +1,7 @@
+poe1/skills/active/Blade Trap of Greatswords
+poe1/skills/active/Earthquake of Amplification part 2
+poe1/skills/active/Earthquake part 2
+poe1/skills/active/Infernal Blow of Immolation part 2
+poe1/skills/active/Infernal Blow part 2
+poe1/skills/active/Vaal Earthquake of Amplification part 2
+poe1/skills/active/Vaal Earthquake part 2

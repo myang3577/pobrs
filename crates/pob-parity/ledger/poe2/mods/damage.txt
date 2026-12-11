@@ -1,0 +1,19 @@
+poe2/mods/#% chance to deal Double Damage
+poe2/mods/#% increased Attack Damage while you have an Ally in your Presence
+poe2/mods/#% increased Damage with Crossbows for each type of Ammunition fired in the past # seconds
+poe2/mods/#% more damage against enemies with an Open Weakness
+poe2/mods/Adds # to # Lightning Damage to Spells while Unarmed
+poe2/mods/Allies in your Presence Gain #% of Damage as Extra Chaos Damage
+poe2/mods/Allies in your Presence Gain #% of Damage as Extra Fire Damage
+poe2/mods/Allies in your Presence deal # to # added Attack Chaos Damage
+poe2/mods/Allies in your Presence deal # to # added Attack Cold Damage
+poe2/mods/Allies in your Presence deal # to # added Attack Fire Damage
+poe2/mods/Allies in your Presence deal # to # added Attack Lightning Damage
+poe2/mods/Allies in your Presence deal # to # added Attack Physical Damage
+poe2/mods/Allies in your Presence deal #% increased Damage
+poe2/mods/Attacks with this Weapon gain #% of Physical damage as Extra damage of each Element
+poe2/mods/Deal #% increased Damage with Hits to Rare or Unique Enemies for each second they've ever been in your Presence, up to a maximum of #%
+poe2/mods/No Physical Damage
+poe2/mods/Spells for which this Sacrifice was fully made deal #% more Damage
+poe2/mods/You take # Chaos Damage per second for # seconds on Kill
+poe2/mods/Your Hits inflict Decay, dealing # Chaos Damage per second for # seconds

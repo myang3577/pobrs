@@ -1,0 +1,51 @@
+poe2/config/ChillStacks
+poe2/config/EverlastingSacrifice
+poe2/config/GamblesprintMovementSpeed=10
+poe2/config/GamblesprintMovementSpeed=30
+poe2/config/GamblesprintMovementSpeed=40
+poe2/config/HoarfrostStacks
+poe2/config/TotalCompanionLife
+poe2/config/TotalSpectreLife
+poe2/config/TotalTotemLife
+poe2/config/ailmentMode=CRIT
+poe2/config/arcLightningInfused
+poe2/config/armourCalculationMode=AVERAGE
+poe2/config/armourCalculationMode=MAX
+poe2/config/bannerPlanted
+poe2/config/buffAdrenaline
+poe2/config/buffAlchemistsGenius
+poe2/config/buffChaoticMight
+poe2/config/buffDivinity
+poe2/config/configMistRavenCount
+poe2/config/demonFormStacks
+poe2/config/eldritchEmpowermentSacrifice
+poe2/config/elementalConfluxElement=4
+poe2/config/embraceMadnessActive
+poe2/config/eyeOfWinterCold
+poe2/config/eyeOfWinterFire
+poe2/config/eyeOfWinterLightning
+poe2/config/minionBuffOnslaught
+poe2/config/minionbuffChaoticMight
+poe2/config/minionbuffUnholyMight
+poe2/config/onLeyline
+poe2/config/presetBossSkills=Atziri Flameblast
+poe2/config/presetBossSkills=Cortex Ground Degen
+poe2/config/presetBossSkills=Eater Beam
+poe2/config/presetBossSkills=Exarch Ball
+poe2/config/presetBossSkills=Maven Fireball
+poe2/config/presetBossSkills=Maven Memory Game
+poe2/config/presetBossSkills=Shaper Ball
+poe2/config/presetBossSkills=Shaper Beam
+poe2/config/presetBossSkills=Shaper Slam
+poe2/config/presetBossSkills=Sirus Meteor
+poe2/config/purpleFlameStacks
+poe2/config/repeatMode=FINAL
+poe2/config/reservedDarkness
+poe2/config/resourceGainMode=MAX
+poe2/config/touchedDebuffsCount
+poe2/config/twisterCold
+poe2/config/twisterFire
+poe2/config/twisterLightning
+poe2/config/warcryMode=MAX
+poe2/config/whirlwindBuffCold
+poe2/config/whirlwindBuffLightning

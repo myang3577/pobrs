@@ -1,0 +1,10 @@
+poe2/skills/support/Ancestral Call I
+poe2/skills/support/Ancestral Call II
+poe2/skills/support/Excise
+poe2/skills/support/Execrate
+poe2/skills/support/Expanse
+poe2/skills/support/Fist Of Kalguur
+poe2/skills/support/Inexorable Critical I
+poe2/skills/support/Olroth's Conviction
+poe2/skills/support/Rigwald's Ferocity
+poe2/skills/support/Tangmazu's Thurible

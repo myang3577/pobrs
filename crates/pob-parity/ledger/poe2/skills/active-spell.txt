@@ -1,0 +1,151 @@
+poe2/skills/active/Align Fate
+poe2/skills/active/Ancestral Spirits
+poe2/skills/active/Animus Exchange
+poe2/skills/active/Apocalypse
+poe2/skills/active/Apocalypse skill 2
+poe2/skills/active/Apocalypse skill 3
+poe2/skills/active/Apocalypse skill 4
+poe2/skills/active/Apocalypse skill 4 stat set 2
+poe2/skills/active/Arctic Armour
+poe2/skills/active/Azmerian Swarms
+poe2/skills/active/Azmerian Wolf
+poe2/skills/active/Azmerian Wolf skill 2
+poe2/skills/active/Ball Lightning stat set 3
+poe2/skills/active/Black Powder Blitz
+poe2/skills/active/Black Powder Blitz skill 2
+poe2/skills/active/Blink skill 2
+poe2/skills/active/Bloodhound's Mark
+poe2/skills/active/Bloodhound's Mark skill 2
+poe2/skills/active/Bone Blast
+poe2/skills/active/Bonestorm
+poe2/skills/active/Bonestorm stat set 2
+poe2/skills/active/Briarpatch
+poe2/skills/active/Bursting Fen Toad
+poe2/skills/active/Cackling Companions
+poe2/skills/active/Cast on Melee Kill
+poe2/skills/active/Cast on Melee Stun
+poe2/skills/active/Chaotic Surge
+poe2/skills/active/Conductive Runes
+poe2/skills/active/Conductive Runes stat set 2
+poe2/skills/active/Consecrate
+poe2/skills/active/Convalescence skill 2
+poe2/skills/active/Dark Effigy
+poe2/skills/active/Dark Effigy skill 2
+poe2/skills/active/Decompose (CorpseCloud)
+poe2/skills/active/Decompose (CorpsewadeCorpseCloud)
+poe2/skills/active/Defiance Banner
+poe2/skills/active/Demon Form
+poe2/skills/active/Despair
+poe2/skills/active/Detonate Dead
+poe2/skills/active/Detonate Living stat set 2
+poe2/skills/active/Detonate Minion
+poe2/skills/active/Dread Banner
+poe2/skills/active/Elemental Surge
+poe2/skills/active/Elemental Surge stat set 2
+poe2/skills/active/Elemental Surge stat set 3
+poe2/skills/active/Elemental Weakness
+poe2/skills/active/Enfeeble
+poe2/skills/active/Explosive Transmutation skill 2
+poe2/skills/active/Explosive Transmutation skill 2 stat set 2
+poe2/skills/active/Explosive Transmutation skill 2 stat set 3
+poe2/skills/active/Explosive Transmutation skill 2 stat set 4
+poe2/skills/active/Explosive Transmutation skill 2 stat set 5
+poe2/skills/active/Exsanguinate
+poe2/skills/active/Exsanguinate stat set 2
+poe2/skills/active/Eye of Winter
+poe2/skills/active/Flameblast
+poe2/skills/active/Fortifying Cry
+poe2/skills/active/Freezing Mark
+poe2/skills/active/Frost Bomb
+poe2/skills/active/Frost Wall
+poe2/skills/active/Frost Wall stat set 2
+poe2/skills/active/Fulmination
+poe2/skills/active/Gemini Surge
+poe2/skills/active/Gemini Surge stat set 2
+poe2/skills/active/Grim Feast skill 2
+poe2/skills/active/Herald of the Royal Queen
+poe2/skills/active/His Foul Emergence
+poe2/skills/active/His Winnowing Flame skill 2
+poe2/skills/active/Incinerate
+poe2/skills/active/Incinerate stat set 2
+poe2/skills/active/Inevitable Agony
+poe2/skills/active/Infernal Cry
+poe2/skills/active/Infernal Cry skill 2
+poe2/skills/active/Into the Breach
+poe2/skills/active/Iron Ward skill 2
+poe2/skills/active/Kelari's Malediction
+poe2/skills/active/Kelari's Malediction skill 2
+poe2/skills/active/Kelari, the Tainted Sands
+poe2/skills/active/Kelari, the Tainted Sands skill 2
+poe2/skills/active/Life Remnants
+poe2/skills/active/Lightning Conduit
+poe2/skills/active/Lingering Illusion skill 2
+poe2/skills/active/Mana Remnants
+poe2/skills/active/Mana Tempest
+poe2/skills/active/Meditate
+poe2/skills/active/Midnight Zenith
+poe2/skills/active/Midnight Zenith stat set 2
+poe2/skills/active/Mirror of Refraction
+poe2/skills/active/Mist Raven skill 2
+poe2/skills/active/Molten Shower
+poe2/skills/active/Moment of Vulnerability
+poe2/skills/active/Navira, the Last Mirage
+poe2/skills/active/Navira, the Last Mirage skill 2
+poe2/skills/active/Pinnacle of Power
+poe2/skills/active/Plague Bearer skill 2
+poe2/skills/active/Powered by Verisium
+poe2/skills/active/Raging Spirits
+poe2/skills/active/Raise Zombie
+poe2/skills/active/Ravenous Swarm
+poe2/skills/active/Refutation
+poe2/skills/active/Repulsion
+poe2/skills/active/Repulsion skill 2
+poe2/skills/active/Rhoa Mount
+poe2/skills/active/Rite of Restoration
+poe2/skills/active/Runic Tempering
+poe2/skills/active/Ruzhan, the Blazing Sword
+poe2/skills/active/Ruzhan, the Blazing Sword skill 2
+poe2/skills/active/Sacrifice
+poe2/skills/active/Savage Fury skill 2
+poe2/skills/active/Seismic Cry
+poe2/skills/active/Sigil of Power
+poe2/skills/active/Skeletal Arsonist
+poe2/skills/active/Skeletal Brute
+poe2/skills/active/Skeletal Cleric
+poe2/skills/active/Skeletal Frost Mage
+poe2/skills/active/Skeletal Reaver
+poe2/skills/active/Skeletal Sniper
+poe2/skills/active/Skeletal Storm Mage
+poe2/skills/active/Skeletal Warrior
+poe2/skills/active/Snap
+poe2/skills/active/Snap stat set 2
+poe2/skills/active/Snap stat set 3
+poe2/skills/active/Sniper's Mark
+poe2/skills/active/Spiraling Conspiracy
+poe2/skills/active/Spiraling Conspiracy skill 2
+poe2/skills/active/Summon Infernal Hound
+poe2/skills/active/Summon Spectre
+poe2/skills/active/Supporting Fire
+poe2/skills/active/Tamed Companion
+poe2/skills/active/Temporal Chains
+poe2/skills/active/Temporal Rift
+poe2/skills/active/The Stars Answer
+poe2/skills/active/The Stars Answer skill 2
+poe2/skills/active/The Stars Answer skill 2 stat set 2
+poe2/skills/active/Thrashing Vines
+poe2/skills/active/Time Freeze
+poe2/skills/active/Time Snap
+poe2/skills/active/Time of Need
+poe2/skills/active/Trail of Caltrops skill 2
+poe2/skills/active/Triskelion Cascade
+poe2/skills/active/Unearth
+poe2/skills/active/Unleash (Unleash)
+poe2/skills/active/Valako's Charge
+poe2/skills/active/Valako's Charge stat set 2
+poe2/skills/active/Verisium Manifestations skill 2
+poe2/skills/active/Voltaic Mark
+poe2/skills/active/Vulnerability
+poe2/skills/active/War Banner
+poe2/skills/active/Wardbound Minions
+poe2/skills/active/Wild Protector
+poe2/skills/active/Wolf Pack

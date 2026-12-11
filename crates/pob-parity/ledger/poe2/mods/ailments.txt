@@ -1,0 +1,28 @@
+poe2/mods/#% chance to Avoid Elemental Ailments while Phasing
+poe2/mods/#% chance to Cause Poison on Critical Hit
+poe2/mods/#% chance to Poison on Hit
+poe2/mods/#% chance to Poison on Hit against Enemies that are not Poisoned
+poe2/mods/#% chance to Poison on Hit with Spell Damage
+poe2/mods/#% chance to Shock
+poe2/mods/#% chance to Shock Attackers for # seconds on Block
+poe2/mods/#% increased Critical Damage Bonus while Shocked
+poe2/mods/#% increased Damage for each Poison on you up to a maximum of #%
+poe2/mods/#% increased Duration of Ailments against Enemies with Exposure
+poe2/mods/#% increased Movement Speed for each Poison on you up to a maximum of #%
+poe2/mods/#% increased Rarity of Items Dropped by Frozen Enemies
+poe2/mods/#% increased Rarity of Items Dropped by Slain Shocked Enemies
+poe2/mods/#% increased Spell Damage while Shocked
+poe2/mods/+#% to Chaos Resistance per Poison on you
+poe2/mods/Attacks with this Weapon deal Double Damage to Chilled Enemies
+poe2/mods/Cannot be Frozen if Dexterity is higher than Intelligence
+poe2/mods/Cannot be Ignited if Strength is higher than Dexterity
+poe2/mods/Cannot be Shocked if Intelligence is higher than Strength
+poe2/mods/Cold Skills have #% chance to Poison on Hit
+poe2/mods/Critical Hits Poison the enemy
+poe2/mods/Fire Skills have #% chance to Poison on Hit
+poe2/mods/Grants Skill: Level # Withering Presence
+poe2/mods/Non-Channelling Spells have #% increased Magnitude of Ailments per # maximum Life
+poe2/mods/Projectiles have #% chance to Shock
+poe2/mods/Shock Attackers for # seconds on Block
+poe2/mods/Targets can be affected by two of your Chills at the same time
+poe2/mods/You always Ignite while Burning

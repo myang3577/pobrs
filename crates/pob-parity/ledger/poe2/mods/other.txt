@@ -1,0 +1,26 @@
+poe2/mods/#% chance for Attack Hits to apply Incision
+poe2/mods/#% chance for Attack Hits to apply ten Incision
+poe2/mods/#% chance when you Reload a Crossbow to be immediate
+poe2/mods/#% increased bonuses gained from Equipped Rings
+poe2/mods/#% increased bonuses gained from Equipped Rings and Amulets
+poe2/mods/#% increased bonuses gained from left Equipped Ring
+poe2/mods/#% increased bonuses gained from right Equipped Ring
+poe2/mods/+# to Limit for Elemental Skills
+poe2/mods/+# to Weapon Range
+poe2/mods/Can't use other Rings
+poe2/mods/Counts as Dual Wielding
+poe2/mods/Crushes Enemies on Hit
+poe2/mods/Dance with Death
+poe2/mods/Everlasting Sacrifice
+poe2/mods/Every second Slam Skill you use yourself is Ancestrally Boosted
+poe2/mods/Far Shot
+poe2/mods/Gain Maddening Presence for # seconds when you Kill a Rare or Unique Enemy
+poe2/mods/Nearby Allies have Culling Strike
+poe2/mods/Nearby Enemies are Covered in Ash
+poe2/mods/Orb Skills have +# to Limit
+poe2/mods/Remnants you create have #% increased effect
+poe2/mods/Scarred Faith
+poe2/mods/Skills have +# to Limit
+poe2/mods/Soul Eater
+poe2/mods/You have Far Shot while you do not have Iron Reflexes
+poe2/mods/Your Spells are disabled

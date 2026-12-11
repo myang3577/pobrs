@@ -186,7 +186,24 @@ The matrix does not catch these gaps:
 
 ### Scores
 
-@@SCORES@@
+Each failing case is in the ledger.
+
+| Game | Kind      | Cases |  Pass |  Fail | Not compared | No effect |
+| ---- | --------- | ----: | ----: | ----: | -----------: | --------: |
+| poe1 | `bases`   | 1,088 | 1,080 |     8 |            0 |       183 |
+| poe1 | `config`  |   517 |   249 |   248 |           20 |       261 |
+| poe1 | `mods`    | 4,535 | 3,688 |   833 |           14 |     3,735 |
+| poe1 | `skills`  | 1,126 |   972 |   154 |            0 |         3 |
+| poe1 | `tree`    |   535 |   442 |    93 |            0 |       254 |
+| poe1 | `uniques` | 1,344 | 1,189 |   155 |            0 |         0 |
+| poe1 | All       | 9,145 | 7,620 | 1,491 |           34 |     4,436 |
+| poe2 | `bases`   | 2,422 | 2,289 |   133 |            0 |        24 |
+| poe2 | `config`  |   274 |   176 |    86 |           12 |       355 |
+| poe2 | `mods`    | 2,554 | 1,582 |   971 |            1 |     1,775 |
+| poe2 | `skills`  | 1,203 |   851 |   352 |            0 |         8 |
+| poe2 | `tree`    |   248 |   197 |    51 |            0 |       131 |
+| poe2 | `uniques` |   430 |   375 |    55 |            0 |        13 |
+| poe2 | All       | 7,131 | 5,470 | 1,648 |           13 |     2,306 |
 
 ## Benchmark
 
