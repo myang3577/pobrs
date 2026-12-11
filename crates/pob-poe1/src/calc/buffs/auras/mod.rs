@@ -1,5 +1,7 @@
 //! Auras, heralds, banners, and skill buffs (`CalcPerform` buff and reservation stages).
 
+mod minion_casts;
+
 use std::collections::{BTreeMap, BTreeSet};
 
 use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, StoreState};
@@ -442,6 +444,7 @@ pub(in crate::calc) fn apply(
     for ((group, active), reserved) in skills.into_iter().zip(reserved) {
         skill_effects(env, active, group, reserved, constants, &mut pass);
     }
+    minion_casts::add(env, &mut pass);
     commit_buff_pass(env, pass, out);
     super::apply_extra_auras(env);
     if let Some(guardian) = &guardian {

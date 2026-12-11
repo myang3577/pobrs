@@ -1,11 +1,11 @@
 //! Modifiers and buffs that the player gives to its minions (`addMinionModifiers` in
 //! `CalcPerform.lua:1270-1276`, and the buffs of `CalcPerform.lua:2429-2588` and `3523-3535`).
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModType, ModValue};
 
-use crate::calc::buffs::gems::minion_buffs::{MINION_AURA_EFFECT, MINION_BUFF_EFFECT};
+use crate::calc::buffs::gems::minion_buffs::{MINION_AURA_EFFECT, MINION_BUFF_EFFECT, MinionBuff};
 use crate::calc::buffs::{decode_aura_entry, merge_mods};
 use crate::calc::modlib::scale_mod_with;
 use crate::calc::setup::Env;
@@ -65,12 +65,20 @@ fn effect_on_self(db: &ModDB<'_>, names: &[&str]) -> (f64, f64) {
     (db.sum(ModType::Inc, names, &cfg), db.more(names, &cfg))
 }
 
-/// Gives the buffs and the auras of the skills of `player` to the minion with the modifiers `db`.
-pub(super) fn apply_buffs(player: &Env<'_>, db: &mut ModDB<'_>) {
+/// Gives the buffs and the auras of the skills of `player`, and the buffs `own`, to the minion
+/// with the modifiers `db`.
+pub(super) fn apply_buffs(player: &Env<'_>, own: &[MinionBuff], db: &mut ModDB<'_>) {
     let aura_effect = effect_on_self(db, &MINION_AURA_EFFECT);
     let buff_effect = effect_on_self(db, &MINION_BUFF_EFFECT);
     let mut merged: BTreeMap<String, Vec<Mod>> = BTreeMap::new();
-    for buff in &player.minion_buffs {
+    let mut from_player = BTreeSet::new();
+    for buff in player.minion_buffs.iter().chain(own) {
+        // The aura of a minion does not replace the same aura of the player.
+        if !buff.from_minion {
+            from_player.insert(&buff.name);
+        } else if buff.aura && from_player.contains(&buff.name) {
+            continue;
+        }
         let mut m = buff.m.clone();
         if !buff.unscalable {
             let (inc, more) = if buff.aura { aura_effect } else { buff_effect };
@@ -87,6 +95,7 @@ pub(super) fn apply_buffs(player: &Env<'_>, db: &mut ModDB<'_>) {
     for mods in merged.values() {
         db.add_list(mods);
     }
+    db.add_list(&player.spectre_mods);
 }
 
 /// Gives the auras of the modifiers of `player` to the minion with the modifiers `db`.

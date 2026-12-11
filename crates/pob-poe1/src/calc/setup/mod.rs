@@ -8,6 +8,7 @@ mod enemy_config;
 mod full_dps_store;
 mod items;
 mod keystones;
+mod minion_config;
 mod passive_tree;
 mod skill_config;
 pub(super) mod slot_mods;
@@ -76,6 +77,8 @@ pub(super) struct Env<'a> {
     pub(super) flask_recoveries: flasks::PendingFlaskRecoveries,
     /// Buffs and auras of the player's skills that affect minions (`minionBuffs`).
     pub(super) minion_buffs: Vec<MinionBuff>,
+    /// Modifiers that the spectres of the player give to its minions.
+    pub(super) spectre_mods: Vec<Mod>,
     /// Names of the keystones that the player has (`keystonesAdded`).
     pub(super) keystones: Vec<String>,
     /// Whether the actor is a minion of the player.
@@ -374,6 +377,7 @@ fn apply_config(db: &mut ModDB<'_>, enemy_db: &mut ModDB<'_>, config: &Config) {
     enemy_config::add_enemy_multipliers(enemy_db, config);
     config_mods::apply(db, enemy_db, config);
     skill_config::apply(db, config);
+    minion_config::apply(db, config);
     match config.text("repeatMode").unwrap_or("AVERAGE") {
         "FINAL" | "FINAL_DPS" => db.state.set_condition("alwaysFinalRepeat", true),
         "NONE" => {}
@@ -520,6 +524,7 @@ pub(super) fn build_env<'a>(
         applied_enemy_modifiers: Vec::new(),
         flask_recoveries,
         minion_buffs: Vec::new(),
+        spectre_mods: Vec::new(),
         keystones,
         is_minion: false,
     })

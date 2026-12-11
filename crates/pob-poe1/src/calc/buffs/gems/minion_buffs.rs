@@ -22,6 +22,8 @@ pub(in crate::calc) struct MinionBuff {
     pub(in crate::calc) name: String,
     /// True for an aura, false for a skill buff.
     pub(in crate::calc) aura: bool,
+    /// True when a minion casts the buff, false when the player does.
+    pub(in crate::calc) from_minion: bool,
     /// True when the modifier ignores aura and buff effect scaling (`unscalable = true`).
     pub(in crate::calc) unscalable: bool,
     pub(in crate::calc) m: Mod,
@@ -87,11 +89,17 @@ impl MinionBuffs {
         self.entries.push(MinionBuff {
             name: name.to_owned(),
             aura,
+            from_minion: false,
             unscalable: meta.unscalable,
             m: m.clone(),
             inc: store.sum(ModType::Inc, names, &store_cfg),
             more: store.more(names, &store_cfg),
         });
+    }
+
+    /// Adds a buff that a minion casts.
+    pub(in crate::calc::buffs) fn push(&mut self, buff: MinionBuff) {
+        self.entries.push(buff);
     }
 
     /// Stores the collected buffs for the minion calculations.

@@ -271,6 +271,11 @@ fn convert_tag(tag: &StatTag) -> Option<ModTag> {
             effect_type: str_field(tag, "effectType")?,
             effect_name: str_field(tag, "effectName").unwrap_or_default(),
         }),
+        // The modifiers of a minion have a condition for each tag of the monster.
+        "MonsterTag" => {
+            let name = str_field(tag, "monsterTag")?.to_lowercase();
+            Some(ModTag::condition(&format!("MonsterTag:{name}")))
+        }
         "Multiplier" => convert_multiplier(tag),
         "PerStat" => convert_per_stat(tag),
         "PercentStat" => convert_percent_stat(tag),

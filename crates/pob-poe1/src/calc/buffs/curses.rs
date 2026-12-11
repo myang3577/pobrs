@@ -61,6 +61,10 @@ pub(super) struct CursePass {
     /// Modifiers of the skill being processed, by curse name.
     building: BTreeMap<String, Vec<Mod>>,
     curses: Vec<Curse>,
+    /// Curses of the minions of the player.
+    minion_curses: Vec<Curse>,
+    /// Additional curses of the minions.
+    minion_limit: f64,
 }
 
 /// The skill whose curse modifiers a [`CursePass`] finishes.
@@ -86,6 +90,44 @@ impl CursePass {
             return;
         }
         list.push(m);
+    }
+
+    /// Queues a curse modifier of a minion skill with the skill types `types`.
+    pub(super) fn add_minion_curse(
+        &mut self,
+        env: &Env<'_>,
+        (name, m): (&str, &Mod),
+        (skill_db, cfg): (&dyn ModStore, &EvalConfig),
+        types: &BTreeSet<String>,
+    ) {
+        let global = EvalConfig::default();
+        if env.enemy_db.flag(&["Hexproof"], &global) && !types.contains("Mark") {
+            return;
+        }
+        let on_self = ["CurseEffectOnSelf"];
+        let inc = skill_db.sum(ModType::Inc, &["CurseEffect"], cfg)
+            + env.enemy_db.sum(ModType::Inc, &on_self, &global);
+        let more = skill_db.more(&["CurseEffect"], cfg) * env.enemy_db.more(&on_self, &global);
+        let mut m = m.clone();
+        scale_mod_in_place(&mut m, (1.0 + inc / 100.0) * more);
+        let curse = self.minion_curses.iter_mut().find(|c| c.name == name);
+        if let Some(curse) = curse {
+            curse.mods.push(m);
+            return;
+        }
+        self.minion_curses.push(Curse {
+            name: name.to_owned(),
+            is_mark: false,
+            priority: table_value(&CURSE_PRIORITY, name) + SOCKET_PRIORITY_BASE,
+            ignore_hex_limit: false,
+            socketed_limit: false,
+            mods: vec![m],
+        });
+    }
+
+    /// Lets the minions apply `count` more curses.
+    pub(super) fn add_minion_limit(&mut self, count: f64) {
+        self.minion_limit = count;
     }
 
     /// Scales the collected modifiers of one skill by its curse effect and queues them.
@@ -210,12 +252,20 @@ fn find_slot(slots: &[Curse], curse: &Curse, limit: usize, mark_slotted: bool) -
 }
 
 /// Assigns curses to the limited slots. Higher priority curses replace lower ones.
-fn assign_slots(curses: Vec<Curse>, limit: usize, extra_limit: usize) -> Vec<Curse> {
+fn assign_slots(
+    curses: Vec<Curse>,
+    limit: usize,
+    minion_curses: &[Curse],
+    minion_limit: usize,
+    extra_limit: usize,
+) -> Vec<Curse> {
     let mut slots: Vec<Curse> = Vec::new();
     let mut mark_slotted = false;
-    for curse in curses
-        .iter()
-        .filter(|c| !c.ignore_hex_limit && !c.socketed_limit)
+    let of_player = curses.iter().map(|curse| (curse, limit));
+    let of_minions = minion_curses.iter().map(|curse| (curse, minion_limit));
+    for (curse, limit) in of_player
+        .chain(of_minions)
+        .filter(|(c, _)| !c.ignore_hex_limit && !c.socketed_limit)
     {
         let Some(i) = find_slot(&slots, curse, limit, mark_slotted) else {
             continue;
@@ -261,7 +311,7 @@ fn add_beyond_limit(slots: &mut Vec<Curse>, curse: Curse, socketed_limit: usize)
 
 /// Puts the slotted curses on the enemy.
 pub(super) fn apply(env: &mut Env<'_>, pass: CursePass, out: &Poe1CalcOutput) {
-    if pass.curses.is_empty() {
+    if pass.curses.is_empty() && pass.minion_curses.is_empty() {
         return;
     }
     let limit = curse_limit(&env.db, out).max(0.0).floor();
@@ -271,7 +321,13 @@ pub(super) fn apply(env: &mut Env<'_>, pass: CursePass, out: &Poe1CalcOutput) {
             &["SocketedCursesHexLimitValue"],
             &EvalConfig::default(),
         );
-    let slots = assign_slots(pass.curses, float_to_count(limit), float_to_count(socketed));
+    let slots = assign_slots(
+        pass.curses,
+        float_to_count(limit),
+        &pass.minion_curses,
+        float_to_count(1.0 + pass.minion_limit),
+        float_to_count(socketed),
+    );
     env.db.state.set_multiplier(
         "CurseOnEnemy",
         f64::from(u32::try_from(slots.len()).unwrap_or(u32::MAX)),

@@ -1,0 +1,207 @@
+//! Effects of the minions of the player on the player, on its minions, and on the enemy
+//! (`CalcPerform.lua:2299-2361` and `2875-3092`).
+
+use std::collections::BTreeSet;
+
+use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModType};
+
+use super::super::MainSkill;
+use super::Minion;
+use crate::calc::buffs::decode_aura_entry;
+use crate::calc::buffs::gems::minion_buffs::MinionBuff;
+use crate::calc::buffs::gems::{self, GlobalEffectMeta};
+use crate::calc::buffs::stat_map::convert_static_mods;
+use crate::calc::modlib::skill_data_flag;
+use crate::calc::offence::skill_misc::enabled_skills;
+use crate::calc::setup::Env;
+
+/// The effects of a skill that a minion uses.
+pub(in crate::calc) struct MinionCast<'c> {
+    pub(in crate::calc) skill_db: &'c ModDB<'c>,
+    pub(in crate::calc) cfg: &'c EvalConfig,
+    pub(in crate::calc) types: &'c BTreeSet<String>,
+    effects: Vec<(Mod, GlobalEffectMeta)>,
+    /// Modifier source of the skill.
+    source: String,
+    skill_name: &'c str,
+}
+
+impl MinionCast<'_> {
+    fn has_data(&self, key: &str) -> bool {
+        skill_data_flag(self.skill_db, self.cfg, key)
+    }
+
+    /// The effects, with their names.
+    pub(in crate::calc) fn effects(&self) -> impl Iterator<Item = (&str, &Mod, &GlobalEffectMeta)> {
+        self.effects.iter().map(|(m, meta)| {
+            let name = meta.effect_name.as_deref().unwrap_or(self.skill_name);
+            (name, m, meta)
+        })
+    }
+
+    fn is_from_skill(&self, m: &Mod) -> bool {
+        m.source.as_deref() == Some(self.source.as_str())
+    }
+
+    /// Whether the player gets the buff that `m` belongs to.
+    pub(in crate::calc) fn affects_player(&self, m: &Mod) -> bool {
+        self.is_from_skill(m) && self.has_data("buffAllies")
+    }
+
+    /// Whether every minion gets the buff that `m` belongs to.
+    pub(in crate::calc) fn affects_minions(&self, m: &Mod, meta: &GlobalEffectMeta) -> bool {
+        meta.apply_minions
+            || self.affects_player(m)
+            || self.is_from_skill(m) && self.has_data("buffMinions")
+    }
+
+    /// The auras of the minion reach its allies.
+    pub(in crate::calc) fn shares_auras(&self) -> bool {
+        let global = EvalConfig::default();
+        let kept = [
+            "SelfAurasCannotAffectAllies",
+            "SelfAurasOnlyAffectYou",
+            "SelfAuraSkillsCannotAffectAllies",
+        ];
+        !self.skill_db.flag(&kept, &global)
+            && !self
+                .skill_db
+                .flag(&["SelfAurasAffectYouAndLinkedTarget"], self.cfg)
+    }
+
+    /// The buff or the aura that `m` gives to a minion.
+    pub(in crate::calc) fn minion_buff(
+        &self,
+        name: &str,
+        m: &Mod,
+        meta: &GlobalEffectMeta,
+    ) -> MinionBuff {
+        let aura = meta.effect_type == "Aura";
+        let names: &[&str] = if aura {
+            &["AuraEffect", "BuffEffect"]
+        } else {
+            &["BuffEffect"]
+        };
+        MinionBuff {
+            name: name.to_owned(),
+            aura,
+            from_minion: true,
+            unscalable: meta.unscalable,
+            m: m.clone(),
+            inc: self.skill_db.sum(ModType::Inc, names, self.cfg),
+            more: self.skill_db.more(names, self.cfg),
+        }
+    }
+}
+
+/// Calls `visit` for each skill of `minion` that has effects.
+fn visit_minion(minion: &Minion<'_>, visit: &mut dyn FnMut(&MinionCast<'_>)) {
+    let env = &minion.env;
+    for skill in &minion.casts {
+        let db = skill.mod_db_with_parent(env, &env.db);
+        let cfg = skill.config();
+        if !skill_data_flag(&db, &cfg, "enable") {
+            continue;
+        }
+        let holds = |condition: Option<&str>| {
+            condition.is_none_or(|name| db.flag(&[&format!("Condition:{name}")], &cfg))
+        };
+        let source = format!("Skill:{}", skill.skill.name);
+        let effects = global_effects(env, skill, &source)
+            .into_iter()
+            .filter(|(_, meta)| {
+                holds(meta.mod_cond.as_deref()) && holds(meta.effect_cond.as_deref())
+            })
+            .collect();
+        visit(&MinionCast {
+            skill_db: &db,
+            cfg: &cfg,
+            types: &skill.skill_types,
+            effects,
+            source,
+            skill_name: &skill.skill.name,
+        });
+    }
+}
+
+fn global_effects(
+    env: &Env<'_>,
+    skill: &MainSkill<'_>,
+    source: &str,
+) -> Vec<(Mod, GlobalEffectMeta)> {
+    gems::stat_map_entries(skill.skill, &skill.stats(env), env.constants, source)
+        .into_iter()
+        .filter_map(|(m, meta)| Some((m, meta?)))
+        .collect()
+}
+
+/// Calls `visit` for each skill of the minions of the player that has effects.
+pub(in crate::calc) fn visit_casts(env: &Env<'_>, visit: &mut dyn FnMut(&MinionCast<'_>)) {
+    for (summon, _) in enabled_skills(env) {
+        let casts = summon.minion_kind(env).is_some_and(|kind| {
+            let skills = kind.def.skill_list.iter();
+            let mut skills = skills.filter_map(|id| env.data.skill_by_id(id));
+            skills.any(gems::has_global_effect)
+        });
+        if casts && let Some(minion) = Minion::new(env, &env.db, &summon) {
+            visit_minion(&minion, visit);
+        }
+    }
+}
+
+/// The buffs that `minion` gives only to itself.
+pub(super) fn own_buffs(minion: &Minion<'_>) -> Vec<MinionBuff> {
+    let mut buffs = Vec::new();
+    visit_minion(minion, &mut |cast| {
+        for (name, m, meta) in cast.effects() {
+            if meta.effect_type == "Buff" && !cast.affects_minions(m, meta) {
+                buffs.push(cast.minion_buff(name, m, meta));
+            }
+        }
+    });
+    buffs
+}
+
+/// Modifiers that the spectres of the player give to their allies.
+#[derive(Default)]
+pub(in crate::calc) struct SpectreMods {
+    pub(in crate::calc) player: Vec<Mod>,
+    pub(in crate::calc) minions: Vec<Mod>,
+    /// Additional curses that the minions of the player can apply.
+    pub(in crate::calc) curse_limit: f64,
+    pub(in crate::calc) has_beast: bool,
+}
+
+/// The modifiers of the spectres that the player raises.
+pub(in crate::calc) fn spectre_mods(env: &Env<'_>) -> SpectreMods {
+    let mut mods = SpectreMods::default();
+    let mut seen = BTreeSet::new();
+    for (summon, _) in enabled_skills(env) {
+        let kind = summon.minion_kind(env);
+        let Some(kind) = kind.filter(|kind| kind.is_spectre && seen.insert(kind.id)) else {
+            continue;
+        };
+        mods.has_beast |= kind.def.monster_tags.iter().any(|tag| tag == "beast");
+        let source = format!("Spectre:{}", kind.def.name);
+        for listed in convert_static_mods(&kind.def.mod_list, &source) {
+            if listed.name == "EnemyCurseLimit" {
+                mods.curse_limit = listed.value.as_number().unwrap_or(0.0);
+                break;
+            }
+            let Some((m, _, _)) = decode_aura_entry(&listed.value) else {
+                continue;
+            };
+            let m = m.with_source(&source);
+            match listed.name.as_str() {
+                "AllyModifier" => {
+                    mods.player.push(m.clone());
+                    mods.minions.push(m);
+                }
+                "PlayerModifier" => mods.player.push(m),
+                "MinionModifier" => mods.minions.push(m),
+                _ => {}
+            }
+        }
+    }
+    mods
+}

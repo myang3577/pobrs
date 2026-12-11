@@ -69,28 +69,33 @@ impl<'a> MainSkill<'a> {
             .copied()
     }
 
-    /// The skill that the minion `kind` uses. `summon_db` and `cfg` belong to this skill, which
-    /// summons the minion.
-    pub(super) fn minion_skill(
+    /// The skills of the minion `kind`. `summon_db` and `cfg` belong to this skill, which summons
+    /// the minion.
+    pub(super) fn minion_skills(
         &self,
         env: &Env<'a>,
         kind: &MinionKind<'a>,
         (summon_db, cfg): (&dyn ModStore, &EvalConfig),
-        level: u32,
-        weapon: WeaponData,
-    ) -> Option<Self> {
+    ) -> Vec<&'a SkillDef> {
         let extra = extra_skills(summon_db, cfg);
         let ids = kind.def.skill_list.iter().chain(&extra);
         let mut skills: Vec<&SkillDef> = ids.filter_map(|id| env.data.skill_by_id(id)).collect();
         if skills.is_empty() {
-            skills.push(env.data.skill_by_id(FALLBACK_SKILL)?);
+            skills.extend(env.data.skill_by_id(FALLBACK_SKILL));
         }
-        let number = self.gem.and_then(|gem| gem.minion.skill).unwrap_or(1);
-        let index = usize::try_from(number).ok()?.clamp(1, skills.len()) - 1;
-        Some(self.used_by_minion(env, skills[index], kind, (summon_db, cfg), level, weapon))
+        skills
     }
 
-    fn used_by_minion(
+    /// The one of `skills` that the minion uses.
+    pub(super) fn chosen_minion_skill(&self, skills: &[&'a SkillDef]) -> Option<&'a SkillDef> {
+        let number = self.gem.and_then(|gem| gem.minion.skill).unwrap_or(1);
+        let last = skills.len().checked_sub(1)?;
+        let index = usize::try_from(number).map_or(last, |number| number.saturating_sub(1));
+        skills.get(index.min(last)).copied()
+    }
+
+    /// The skill `skill` when the minion `kind` uses it.
+    pub(super) fn used_by_minion(
         &self,
         env: &Env<'a>,
         skill: &'a SkillDef,
@@ -142,6 +147,7 @@ impl<'a> MainSkill<'a> {
         };
         main.resolve_flags(env);
         main.level = main.effect.level_def();
+        main.actor_mods.extend(player_skill_data(env, &main));
         let effectiveness = skill_data_num(summon_db, cfg, "minionDamageEffectiveness");
         main.actor_mods.push(modlib::skill_data(
             "damageEffectiveness",
@@ -149,6 +155,15 @@ impl<'a> MainSkill<'a> {
         ));
         main
     }
+}
+
+/// The skill data that the modifiers of the player give to the skill of a minion.
+fn player_skill_data(env: &Env<'_>, skill: &MainSkill<'_>) -> Vec<Mod> {
+    let values = env.db.list(&["SkillData"], &skill.config());
+    values
+        .into_iter()
+        .map(|value| Mod::new("SkillData", ModType::List, value))
+        .collect()
 }
 
 /// Skills that the modifiers of the summoning skill give to its minions.

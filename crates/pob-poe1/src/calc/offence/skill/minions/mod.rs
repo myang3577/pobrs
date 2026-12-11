@@ -4,6 +4,7 @@
 mod ally_life;
 mod base;
 mod buffs;
+mod casts;
 mod items;
 mod kind;
 mod player_conversion;
@@ -18,6 +19,7 @@ use super::MainSkill;
 use super::player::Player;
 use crate::calc::buffs::enemy_ailments::SkillAilments;
 use crate::calc::buffs::flasks::PendingFlaskRecoveries;
+use crate::calc::buffs::gems;
 use crate::calc::defence;
 use crate::calc::gear::SlotItem;
 use crate::calc::modlib;
@@ -25,6 +27,7 @@ use crate::calc::output::Poe1CalcOutput;
 use crate::calc::setup::{Env, weapon_conditions};
 use crate::calc::weapon::WeaponData;
 pub(in crate::calc) use ally_life::add_ally_life;
+pub(in crate::calc) use casts::{MinionCast, spectre_mods, visit_casts};
 use items::MinionItems;
 use kind::MinionKind;
 pub(super) use player_conversion::player_mods;
@@ -37,6 +40,8 @@ pub(in crate::calc) struct Minion<'a> {
     env: Env<'a>,
     kind: MinionKind<'a>,
     skill: MainSkill<'a>,
+    /// The skills of the minion that can have buffs, auras, curses, and debuffs.
+    casts: Vec<MainSkill<'a>>,
     /// The attributes of the minion.
     out: Poe1CalcOutput,
     /// How many of the minions can be active. `None` for a minion without a limit.
@@ -79,7 +84,14 @@ impl<'a> Minion<'a> {
         set_weapon_conditions(&mut db, &items);
         let mut weapon = items.weapon;
         inherit_crit_chance(env, &db, &mut weapon);
-        let skill = summon.minion_skill(env, &kind, source, level, weapon)?;
+        let skills = summon.minion_skills(env, &kind, source);
+        let uses = |skill| summon.used_by_minion(env, skill, &kind, source, level, weapon.clone());
+        let skill = uses(summon.chosen_minion_skill(&skills)?);
+        let casts = skills
+            .into_iter()
+            .filter(|skill| gems::has_global_effect(skill))
+            .map(uses)
+            .collect();
         for condition in skill_misc::recent_conditions(&skill) {
             db.state.set_condition(condition, true);
         }
@@ -89,6 +101,7 @@ impl<'a> Minion<'a> {
             env: actor_env(env, db, items.gear),
             kind,
             skill,
+            casts,
             out: Poe1CalcOutput::default(),
             limit: limit.map(|name| active_limit(env, &summon_db, &cfg, name)),
         };
@@ -98,7 +111,8 @@ impl<'a> Minion<'a> {
 
     /// Gives the minion the buffs and the auras of the player `env`.
     pub(in crate::calc) fn apply_buffs(&mut self, env: &Env<'_>) {
-        buffs::apply_buffs(env, &mut self.env.db);
+        let own = casts::own_buffs(self);
+        buffs::apply_buffs(env, &own, &mut self.env.db);
         buffs::apply_extra_auras(env, &mut self.env.db);
     }
 
@@ -227,6 +241,7 @@ fn actor_env<'e>(env: &'e Env<'_>, db: ModDB<'e>, gear: Vec<SlotItem>) -> Env<'e
         applied_enemy_modifiers: Vec::new(),
         flask_recoveries: PendingFlaskRecoveries::default(),
         minion_buffs: Vec::new(),
+        spectre_mods: Vec::new(),
         keystones: Vec::new(),
         is_minion: true,
     }
