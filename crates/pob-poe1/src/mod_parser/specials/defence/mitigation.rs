@@ -11,7 +11,6 @@ use crate::mod_parser::tag::{
 use crate::mod_parser::text::title;
 
 pub(super) static MITIGATION: &[Special] = &[
-    // Defences
     (
         "chaos damage t?a?k?e?n? ?does not bypass energy shield",
         |_| vec![flag("ChaosNotBypassEnergyShield")],

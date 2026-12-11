@@ -10,7 +10,6 @@ use crate::mod_parser::tag::{
 };
 
 pub(super) static ELEMENTALIST: &[Special] = &[
-    // Elementalist
     (
         "gain (%d+)%% increased area of effect for %d+ seconds",
         |c| vec![inc("AreaOfEffect", c.num(1)).tag(cond("PendulumOfDestructionAreaOfEffect"))],

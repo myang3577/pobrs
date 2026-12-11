@@ -14,7 +14,6 @@ use crate::mod_parser::tag::{
 };
 
 pub(super) static KEYSTONE_RULES: &[Special] = &[
-    // The node itself is detected by the code that handles it
     (
         "spend energy shield before mana for skill m?a?n?a? ?costs",
         |_| Vec::new(),
@@ -261,7 +260,6 @@ pub(super) static KEYSTONE_RULES: &[Special] = &[
     ("(%d+)%% increased maximum energy shield", |c| {
         vec![inc("EnergyShield", c.num(1)).tag(global())]
     }),
-    // Override as increased maximum is always global
     ("you are blind", |_| {
         vec![flag("Condition:Blinded").tag(not_cond("CannotBeBlinded"))]
     }),
@@ -396,7 +394,6 @@ pub(super) static KEYSTONE_RULES: &[Special] = &[
         "(%d+)%% chance to defend with (%d+)%% of armour for each time you've been hit by an enemy recently, up to (%d+)%%",
         |c| defend_per_hit(c.num(1), c.num(2), c.num(3)),
     ),
-    // Legacy support
     ("(%d+)%% chance to defend with double armour", |c| {
         defend(c.num(1), 200.0)
     }),

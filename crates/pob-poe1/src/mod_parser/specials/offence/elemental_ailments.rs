@@ -234,7 +234,6 @@ pub(super) static ELEMENTAL_AILMENTS: &[Special] = &[
         "chance to avoid being shocked applies to all elemental ailments",
         |_| vec![flag("ShockAvoidAppliesToElementalAilments")],
     ),
-    // typo / old wording change
     (
         "modifiers to chance to avoid being shocked apply to all elemental ailments",
         |_| vec![flag("ShockAvoidAppliesToElementalAilments")],

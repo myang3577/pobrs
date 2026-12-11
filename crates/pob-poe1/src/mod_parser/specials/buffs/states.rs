@@ -9,7 +9,6 @@ use crate::mod_parser::tag::{
 use crate::mod_parser::text::title;
 
 pub(super) static STATES: &[Special] = &[
-    // Buffs/debuffs
     ("phasing", |_| vec![flag("Condition:Phasing")]),
     ("onslaught", |_| vec![flag("Condition:Onslaught")]),
     ("rampage", |_| vec![flag("Condition:Rampage")]),

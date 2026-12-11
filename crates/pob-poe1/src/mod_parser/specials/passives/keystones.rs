@@ -13,7 +13,6 @@ use crate::mod_parser::tag::{
 use crate::mod_parser::text::title;
 
 pub(super) static KEYSTONES: &[Special] = &[
-    // Keystones
     (
         "(%d+) rage regenerated for every (%d+) mana regeneration per second",
         |c| {
@@ -273,7 +272,6 @@ pub(super) static KEYSTONES: &[Special] = &[
         "your travel skills critically strike once every 3 uses",
         |_| vec![flag("Every3UseCrit").tag(skill_type(TRAVEL))],
     ),
-    // lines
     (
         "every second time you cast each spell, gain mana equal to its upfront cost",
         |_| {

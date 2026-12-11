@@ -11,7 +11,6 @@ use crate::mod_parser::tag::{
 };
 
 pub(super) static CRITICAL_STRIKES: &[Special] = &[
-    // Crit
     ("your critical strike chance is lucky", |_| {
         vec![flag("CritChanceLucky")]
     }),
@@ -242,7 +241,6 @@ pub(super) static CRITICAL_STRIKES: &[Special] = &[
         "base critical strike chance of spells is the critical strike chance of y?o?u?r? ?main hand weapon",
         |_| vec![flag("BaseCritFromMainHand").flags(MF::SPELL)],
     ),
-    // old wordings
     (
         "base spell critical strike chance of spells is equal to that of main hand weapon",
         |_| vec![flag("BaseCritFromMainHand").flags(MF::SPELL)],

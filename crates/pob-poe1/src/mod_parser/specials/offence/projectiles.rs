@@ -12,7 +12,6 @@ use crate::mod_parser::tag::{
 use crate::mod_parser::text::title;
 
 pub(super) static PROJECTILES: &[Special] = &[
-    // Projectiles
     ("skills chain %+(%d) times", |c| {
         vec![base("ChainCountMax", c.num(1))]
     }),

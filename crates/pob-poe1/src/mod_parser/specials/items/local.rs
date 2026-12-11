@@ -9,7 +9,6 @@ use crate::mod_parser::specials::effects::{disabled_slot, unique_support};
 use crate::mod_parser::tag::{cond, enemy_cond, mult, skill_type, slot_number};
 
 pub(super) static LOCAL: &[Special] = &[
-    // Item local modifiers
     ("has no sockets", |_| vec![flag("NoSockets")]),
     (
         "gems socketed always have the quality bonus from socket colour",
@@ -267,7 +266,6 @@ pub(super) static LOCAL: &[Special] = &[
         "trigger a socketed spell when you attack with this weapon",
         |_| vec![unique_support("SupportTriggerSpellOnAttack", 1.0)],
     ),
-    // Misc
     ("can't use chest armour", |_| {
         vec![disabled_slot("Body Armour")]
     }),

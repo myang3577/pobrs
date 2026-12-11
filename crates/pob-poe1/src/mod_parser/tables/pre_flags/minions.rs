@@ -11,7 +11,6 @@ use crate::mod_parser::tag::{
 use crate::mod_parser::parse::PartEntry;
 
 pub(in crate::mod_parser) static MINIONS: &[PartEntry] = &[
-    // Add to minion
     ("^minions ", |_| part().wrap(Wrap::Minion)),
     ("^minions [hd][ae][va][el] ", |_| part().wrap(Wrap::Minion)),
     (

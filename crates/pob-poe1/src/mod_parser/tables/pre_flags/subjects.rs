@@ -137,7 +137,6 @@ pub(in crate::mod_parser) static SUBJECTS: &[PartEntry] = &[
     ("^enemies near your totems deal ", |_| {
         part().wrap(Wrap::Enemy)
     }),
-    // Other
     ("^players ", |_| part()),
     ("^your flasks grant ", |_| part()),
     ("^when hit, ", |_| part()),

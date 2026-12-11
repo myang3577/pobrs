@@ -3,7 +3,6 @@
 use super::{NameEntry, name};
 
 pub(super) static DAMAGE_TAKEN_NAMES: &[NameEntry] = &[
-    // Damage taken
     name("damage taken", &["DamageTaken"]),
     name("damage taken when hit", &["DamageTakenWhenHit"]),
     name("damage taken from hits", &["DamageTakenWhenHit"]),

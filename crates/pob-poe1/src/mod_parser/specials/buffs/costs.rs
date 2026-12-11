@@ -14,11 +14,9 @@ use crate::mod_parser::tag::{
 
 use crate::mod_parser::scan::Captures;
 pub(super) static COSTS: &[Special] = &[
-    // Mahuxotl's Machination Steel Kite Shield
     ("everlasting sacrifice", |_| {
         vec![flag("Condition:EverlastingSacrifice")]
     }),
-    // Self hit dmg
     ("take (%d+) (.+) damage when you ignite an enemy", |c| {
         vec![list(
             "EyeOfInnocenceSelfDamage",

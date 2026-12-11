@@ -10,7 +10,6 @@ use crate::mod_parser::text::title;
 use crate::mod_parser::parse::PartEntry;
 
 pub(in crate::mod_parser) static PLAYER: &[PartEntry] = &[
-    // Player status conditions
     ("if used while on low life", |_| part().tag(cond("LowLife"))),
     ("wh[ie][ln]e? on low life", |_| part().tag(cond("LowLife"))),
     ("on reaching low life", |_| part().tag(cond("LowLife"))),

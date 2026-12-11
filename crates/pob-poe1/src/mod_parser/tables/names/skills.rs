@@ -27,7 +27,6 @@ pub(super) static SKILLS_NAMES: &[NameEntry] = &[
     name("totem duration", &["TotemDuration"]),
     name("maximum number of summoned totems", &["ActiveTotemLimit"]),
     name("maximum number of summoned totems.", &["ActiveTotemLimit"]),
-    // Mark plz
     name_with(
         "maximum number of summoned ballista totems",
         &["ActiveBallistaLimit"],

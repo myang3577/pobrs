@@ -5,7 +5,6 @@ use crate::mod_parser::specials::Special;
 use crate::mod_parser::tag::{cond, mult, not_cond, percent_stat, stat_at_least};
 
 pub(super) static SUPPRESSION: &[Special] = &[
-    // Suppression
     ("y?o?u?r? ?chance to suppress spell damage is lucky", |_| {
         vec![flag("SpellSuppressionChanceIsLucky")]
     }),

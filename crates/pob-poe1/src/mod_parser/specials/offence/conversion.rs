@@ -13,7 +13,6 @@ use crate::mod_parser::tag::{
 use crate::mod_parser::text::{pascal, title};
 
 pub(super) static CONVERSION: &[Special] = &[
-    // Conversion
     (
         "increases and reductions to minion damage also affects? you",
         |_| vec![flag("MinionDamageAppliesToPlayer")],

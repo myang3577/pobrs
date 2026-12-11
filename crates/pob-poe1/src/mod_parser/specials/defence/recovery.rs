@@ -10,7 +10,6 @@ use crate::mod_parser::tag::{
 
 use crate::mod_parser::scan::Captures;
 pub(super) static RECOVERY: &[Special] = &[
-    // Leech/Gain on Hit/Kill
     ("cannot leech life", |_| vec![flag("CannotLeechLife")]),
     ("cannot leech mana", |_| vec![flag("CannotLeechMana")]),
     ("cannot leech when on low life", |_| {
@@ -423,7 +422,6 @@ pub(super) static RECOVERY: &[Special] = &[
         "regenerate (%d+) mana per second while any enemy is in your righteous fire or scorching ray",
         |c| vec![base("ManaRegen", c.num(1)).tag(cond("InRFOrScorchingRay"))],
     ),
-    // Pantheon: Soul of Tukohama support
     (
         "while stationary, gain ([%d%.]+)%% of life regenerated per second every second, up to a maximum of (%d+)%%",
         |c| {

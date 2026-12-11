@@ -13,7 +13,6 @@ use crate::mod_parser::tag::{
 };
 
 pub(super) static FLASKS: &[Special] = &[
-    // Flasks
     ("flasks do not apply to you", |_| {
         vec![flag("FlasksDoNotApplyToPlayer")]
     }),
@@ -312,7 +311,6 @@ pub(super) static FLASKS: &[Special] = &[
         "rightmost (%d+) magic utility flasks constantly apply their flask effects to you",
         |c| vec![base("RightActiveMagicUtilityFlasks", c.num(1))],
     ),
-    // Pantheon: Soul of Ryslatha support
     (
         "life flasks gain (%d+) charges? every (%d+) seconds if you haven't used a life flask recently",
         |c| {

@@ -4,7 +4,6 @@ use crate::mod_parser::specials::Special;
 use crate::mod_parser::specials::effects::{granted_skill, trigger_skill};
 
 pub(super) static GRANTED: &[Special] = &[
-    // Extra skill/support
     ("grants (%D+)", |c| granted_skill(c.text(1), 1.0, false)),
     ("grants level (%d+) (.+)", |c| {
         granted_skill(c.text(2), c.num(1), false)

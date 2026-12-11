@@ -9,7 +9,6 @@ use crate::mod_parser::specials::effects::{extra_support, trigger_skill, unique_
 use crate::mod_parser::tag::{skill_type, skills_exact, socketed};
 
 pub(super) static SUPPORTS: &[Special] = &[
-    // despite the wording, this can support item granted skills
     (
         "skills socketed in your (.+) are supported by level (%d+) (.+)",
         |c| extra_support(c.text(3), c.num(2), Some(c.text(1)), true),

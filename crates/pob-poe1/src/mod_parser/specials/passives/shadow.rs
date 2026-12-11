@@ -32,7 +32,6 @@ pub(super) static SHADOW: &[Special] = &[
             vec![inc("DamageTaken", -c.num(1)).tag(mult_at_least("NearbyRareOrUniqueEnemies", 2.0))]
         },
     ),
-    // Legacy variant pre-3.26
     (
         "(%d+)%% less damage taken while there are at least two rare or unique enemies nearby",
         |c| {

@@ -7,7 +7,6 @@ use crate::mod_parser::part::part;
 use super::{NameEntry, name, name_with};
 
 pub(super) static RECOVERY_NAMES: &[NameEntry] = &[
-    // On hit/kill/leech effects
     name("life gained on kill", &["LifeOnKill"]),
     name("life per enemy killed", &["LifeOnKill"]),
     name("life on kill", &["LifeOnKill"]),
@@ -155,7 +154,6 @@ pub(super) static RECOVERY_NAMES: &[NameEntry] = &[
     name("impale effect", &["ImpaleEffect"]),
     name("effect of impales you inflict", &["ImpaleEffect"]),
     name("effects of impale inflicted", &["ImpaleEffect"]),
-    // typo / old wording change
     name("effect of impales inflicted", &["ImpaleEffect"]),
     name("impale duration", &["ImpaleDuration"]),
 ];

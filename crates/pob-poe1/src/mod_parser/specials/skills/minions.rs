@@ -15,7 +15,6 @@ use crate::mod_parser::tag::{
 use crate::mod_parser::text::title;
 
 pub(super) static MINIONS: &[Special] = &[
-    // Minions
     ("your strength is added to your minions", |_| {
         vec![base("StrengthAddedToMinions", 100.0)]
     }),
@@ -219,7 +218,6 @@ pub(super) static MINIONS: &[Special] = &[
         "summoned skeleton warriors a?n?d? ?s?o?l?d?i?e?r?s? ?wield a? ?c?o?p?y? ?o?f? ?this weapon while in your main hand",
         |_| Vec::new(),
     ),
-    // just make the mod blue, handled in CalcSetup
     ("each summoned phantasm grants you phantasmal might", |_| {
         vec![flag("Condition:PhantasmalMight")]
     }),

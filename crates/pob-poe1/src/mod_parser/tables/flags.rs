@@ -316,7 +316,6 @@ pub(in crate::mod_parser) static MOD_FLAGS: &[PartEntry] = &[
     ("with cold damage", |_| part().tag(cond("ColdHasDamage"))),
     ("with fire damage", |_| part().tag(cond("FireHasDamage"))),
     ("with chaos damage", |_| part().tag(cond("ChaosHasDamage"))),
-    // Other
     ("global", |_| part().tag(global())),
     ("from equipped shield", |_| part().tag(slot("Weapon 2"))),
     ("from equipped armour items", |_| {

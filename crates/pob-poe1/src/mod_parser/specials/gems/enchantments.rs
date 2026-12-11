@@ -11,7 +11,6 @@ use crate::mod_parser::tag::{
 };
 
 pub(super) static ENCHANTMENTS: &[Special] = &[
-    // Skill-specific enchantment modifiers
     ("(%d+)%% increased decoy totem life", |c| {
         vec![inc("TotemLife", c.num(1)).tag(skill_exact("Decoy Totem"))]
     }),

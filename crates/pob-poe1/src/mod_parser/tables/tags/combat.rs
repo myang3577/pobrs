@@ -47,7 +47,6 @@ pub(in crate::mod_parser) static COMBAT: &[PartEntry] = &[
         "if you[' ]h?a?ve dealt a critical strike with this weapon recently",
         |_| part().tag(cond("CritRecently")),
     ),
-    // Replica Kongor's
     ("if you[' ]h?a?ve crit in the past 8 seconds", |_| {
         part().tag(cond("CritInPast8Sec"))
     }),

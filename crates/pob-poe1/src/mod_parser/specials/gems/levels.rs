@@ -6,7 +6,6 @@ use crate::mod_parser::specials::effects::{gem_property, scaled_gem_property, so
 use crate::mod_parser::tag::{TagFields, socketed};
 
 pub(super) static LEVELS: &[Special] = &[
-    // Global gem modifiers
     ("([%+%-]%d+)%%? to (%a+) of all (.+) gems", |c| {
         vec![scaled_gem_property(c.text(3), c.text(2), c.num(1))]
     }),

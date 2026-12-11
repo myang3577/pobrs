@@ -15,7 +15,6 @@ use crate::mod_parser::tag::{
 use crate::mod_parser::text::title;
 
 pub(super) static SOCKETED: &[Special] = &[
-    // Socketed gem modifiers
     ("([%+%-]%d+) to level of socketed gems", |c| {
         vec![gem_property("all", "level", c.num(1)).tag(socketed())]
     }),

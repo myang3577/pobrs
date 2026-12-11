@@ -108,7 +108,6 @@ pub(super) static ENEMIES: &[Special] = &[
         "enemies ignited by you during effect have malediction",
         |_| vec![enemy(flag("HasMalediction").tag(cond("Ignited")))],
     ),
-    // Use the existing nearby-enemy model; distance is not checked.
     ("enemies within ([%d%.]+) metres are scorched", |_| {
         vec![enemy(flag("Condition:Scorched")), base("ScorchBase", 10.0)]
     }),
