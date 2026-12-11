@@ -1,6 +1,6 @@
 //! Hit damage of the main skill (`calcDamage` and the hit loop of `CalcOffence.lua`).
 
-use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModFlags, ModStore, ModTag, ModType};
+use pob_core::mod_db::{EvalConfig, ModDB, ModFlags, ModStore, ModType};
 
 use super::conversion::{ConversionTable, apply_damage_conversions};
 use super::crit::{self, Crit};
@@ -27,14 +27,6 @@ pub(super) fn prepare_hit(
     crit: &Crit,
     out: &mut Poe1CalcOutput,
 ) {
-    if skill_misc::is_chaining(skill) {
-        skill_misc::calc_chaining(skill, db, cfg, out);
-    }
-    if skill.is_projectile() {
-        skill_misc::calc_projectile(env, skill, db, cfg, out);
-        tornado_shot_overlap(skill, db, cfg, out);
-        eye_of_winter_ramp(skill, db, cfg, out);
-    }
     skill_misc::apply_pacts(env, skill, db, cfg, out);
     // Skill modifiers (e.g. Arc `PerStat("ChainRemaining")`) read chain stats before hit damage.
     if out.stats.contains_key("ChainMax") {
@@ -43,121 +35,47 @@ pub(super) fn prepare_hit(
         }
     }
     crit::apply_pulse_damage(db, skill, cfg, crit);
-    concoction_life_flask_damage(env, skill, db, cfg);
     apply_damage_conversions(env, db, cfg);
 }
 
-/// Adds flat chaos damage from the best equipped life flask for Poisonous Concoction
-/// (`act_dex.lua:17426-17436, 17527-17537`, `CalcOffence.lua:569, 1930`).
-fn concoction_life_flask_damage(
-    env: &Env<'_>,
+/// Base damage of one type from the skill data, for example `FireMin` or `setOffHandPhysicalMin`.
+fn skill_range(
     skill: &MainSkill<'_>,
-    db: &mut ModDB<'_>,
-    cfg: &EvalConfig,
-) {
-    if !matches!(
-        skill.skill.id.as_str(),
-        "PoisonousConcoction" | "PoisonousConcoctionAltX"
-    ) {
-        return;
-    }
-    let multiplier = db.sum(ModType::Base, &["ChaosPerLifeFlaskPercent"], cfg);
-    let recovery = env
-        .db
-        .state
-        .multipliers
-        .get("LifeFlaskRecovery")
-        .copied()
-        .unwrap_or(0.0);
-    let added = recovery * (multiplier / 100.0);
-    if added != 0.0 {
-        for stat in ["ChaosMin", "ChaosMax"] {
-            db.add_mod(
-                Mod::number(stat, ModType::Base, added).with_source("Life Flask charges consumed"),
-            );
-        }
-    }
-}
-
-fn eye_of_winter_ramp(
-    skill: &MainSkill<'_>,
-    db: &mut ModDB<'_>,
-    cfg: &EvalConfig,
-    out: &Poe1CalcOutput,
-) {
-    if !matches!(
-        skill.skill.id.as_str(),
-        "EyeOfWinter" | "EyeOfWinterAltX" | "EyeOfWinterAltY"
-    ) {
-        return;
-    }
-    let ramp = db.sum(ModType::Base, &["EyeOfWinterRamp"], cfg);
-    if ramp != 0.0 {
-        let max_dist = 60.0 * out.stat("ProjectileSpeedMod");
-        db.add_mod(
-            Mod::number("Damage", ModType::More, ramp)
-                .with_source(&format!("Skill:{}", skill.skill.id))
-                .with_tag(ModTag::DistanceRamp {
-                    ramp: vec![(0.0, 0.0), (max_dist, 1.0)],
-                }),
-        );
-    }
-}
-
-fn tornado_shot_overlap(
-    skill: &MainSkill<'_>,
-    db: &mut ModDB<'_>,
-    cfg: &EvalConfig,
-    out: &Poe1CalcOutput,
-) {
-    if skill.skill.id != "TornadoShot" || cfg.skill_part != Some(2) {
-        return;
-    }
-    if let Some(more) = secondary_projectile_more(db, cfg, out) {
-        db.add_mod(Mod::number("DPS", ModType::More, more));
-    }
-}
-
-/// `DPS` more multiplier of the Tornado Shot secondary projectiles (`act_dex.lua:16054`).
-/// `None` when projectiles can return.
-fn secondary_projectile_more(
     db: &dyn ModStore,
     cfg: &EvalConfig,
-    out: &Poe1CalcOutput,
-) -> Option<f64> {
-    if out.stat("ReturnChance") != 0.0 {
-        return None;
-    }
-    let secondary = db.sum(ModType::Base, &["tornadoShotSecondaryProjectiles"], cfg);
-    let hit_chance = skill_data_num(db, cfg, "tornadoShotSecondaryHitChance")
-        .unwrap_or(20.0 * secondary)
-        .clamp(0.0, 100.0);
-    let sequential = db.flag(&["SequentialProjectiles"], cfg)
-        && !db.flag(
-            &[
-                "OneShotProj",
-                "NoAdditionalProjectiles",
-                "SingleProjectile",
-                "TriggeredBySnipe",
-            ],
-            cfg,
-        );
-    let primary = if sequential {
-        1.0
+    kind: &str,
+) -> (f64, f64) {
+    let prefix = if skill.has_flag("shieldAttack") {
+        "setOffHand"
     } else {
-        out.stat("ProjectileCount")
+        ""
     };
-    Some(hit_chance * (primary + out.stat("SplitCount")))
+    let value =
+        |suffix: &str| skill_data_num(db, cfg, &format!("{prefix}{kind}{suffix}")).unwrap_or(0.0);
+    if prefix.is_empty() {
+        (
+            value("Min") + value("BonusMin"),
+            value("Max") + value("BonusMax"),
+        )
+    } else {
+        (value("Min"), value("Max"))
+    }
 }
 
-/// Spell base damage from the skill stats (`spell_minimum_base_*_damage`).
-pub(super) fn spell_base(skill: &MainSkill<'_>, env: &Env<'_>, kind: &str) -> (f64, f64) {
-    let stats = skill.stats(env);
-    let value = |prefix: &str| {
-        let key = format!("{prefix}_{}_damage", kind.to_lowercase());
-        stats.get(&key).copied().unwrap_or(0.0)
-    };
-    (value("spell_minimum_base"), value("spell_maximum_base"))
+/// Base damage of the skill source, which is the weapon of an attack, for one type.
+pub(super) fn source_range(
+    skill: &MainSkill<'_>,
+    db: &dyn ModStore,
+    cfg: &EvalConfig,
+    index: usize,
+) -> (f64, f64) {
+    match skill.weapon.as_ref() {
+        Some(weapon) if skill.is_attack() && !skill.has_flag("shieldAttack") => {
+            weapon.damage[index]
+        }
+        None if skill.is_attack() => (0.0, 0.0),
+        _ => skill_range(skill, db, cfg, DAMAGE_TYPES[index]),
+    }
 }
 
 /// Base damage of the skill source and the added damage, for one type (`<Type>MinBase`).
@@ -169,14 +87,7 @@ pub(super) fn base_range(
     index: usize,
 ) -> (f64, f64) {
     let kind = DAMAGE_TYPES[index];
-    let (min, max) = if skill.is_attack() {
-        skill
-            .weapon
-            .as_ref()
-            .map_or((0.0, 0.0), |w| w.damage[index])
-    } else {
-        spell_base(skill, env, kind)
-    };
+    let (min, max) = source_range(skill, db, cfg, index);
     let multiplier = skill.level.and_then(|l| l.base_multiplier).unwrap_or(1.0);
     let effectiveness = skill
         .level
@@ -185,7 +96,11 @@ pub(super) fn base_range(
         .unwrap_or(1.0);
     let added_mult = modifier(db, cfg, &[&format!("Added{kind}Damage"), "AddedDamage"]);
     let added = |suffix: &str| {
-        db.sum(ModType::Base, &[&format!("{kind}{suffix}")], cfg) * effectiveness * added_mult
+        let own = db.sum(ModType::Base, &[&format!("{kind}{suffix}")], cfg);
+        let from_enemy = env
+            .enemy_db
+            .sum(ModType::Base, &[&format!("Self{kind}{suffix}")], cfg);
+        (own + from_enemy) * effectiveness * added_mult
     };
     (
         min * multiplier + added("Min"),
@@ -471,30 +386,4 @@ pub(super) fn average_hit(
         phys_raw_crit * chance + phys_raw_hit * (1.0 - chance),
     );
     hit_total * (1.0 - chance) + crit_total * chance
-}
-
-#[cfg(test)]
-mod tests {
-    use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModType};
-
-    use super::secondary_projectile_more;
-    use crate::calc::output::Poe1CalcOutput;
-
-    #[test]
-    fn tornado_shot_secondary_projectiles_overlap_only_without_returning() {
-        let mut db = ModDB::new();
-        db.add_mod(Mod::number(
-            "tornadoShotSecondaryProjectiles",
-            ModType::Base,
-            3.0,
-        ));
-        let mut out = Poe1CalcOutput::default();
-        out.set("ProjectileCount", 2.0);
-        out.set("SplitCount", 1.0);
-        let cfg = EvalConfig::default();
-        // 20% hit chance per secondary projectile, for each of 2 projectiles and 1 split.
-        assert_eq!(secondary_projectile_more(&db, &cfg, &out), Some(180.0));
-        out.set("ReturnChance", 50.0);
-        assert_eq!(secondary_projectile_more(&db, &cfg, &out), None);
-    }
 }

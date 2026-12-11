@@ -274,7 +274,7 @@ fn hand_stats(env: &Env<'_>, hand: &Hand<'_>, out: &Poe1CalcOutput) -> Poe1CalcO
     };
     let hit_rate = hit.stat("HitChance") / 100.0
         * timing::hit_rate(out)
-        * timing::dps_multiplier(hand.skill, hand.db, hand.cfg);
+        * timing::dps_multiplier(hand.db, hand.cfg);
     let (mut amounts, ghost_life) = leech.leech_per_use();
     let mut stats = Poe1CalcOutput::default();
     let mut instant = [0.0; 3];

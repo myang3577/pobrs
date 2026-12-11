@@ -23,7 +23,7 @@ const ONE_HANDED_MELEE: [&str; 5] = [
 impl MainSkill<'_> {
     /// True when the weapon type is allowed by the skill (`getWeaponFlags`).
     fn accepts(&self, weapon: &WeaponData) -> bool {
-        super::super::weapon_types::required(&self.skill.id).is_none_or(|types| {
+        super::weapon_types::required(&self.skill.id).is_none_or(|types| {
             types.contains(&weapon.item_type.as_str())
                 || (weapon.counts_as_all_1h
                     && ONE_HANDED_MELEE.iter().any(|name| types.contains(name)))

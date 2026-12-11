@@ -1,0 +1,152 @@
+//! Skills whose base damage comes from life, mana, or energy shield.
+
+use super::SkillFunc;
+use crate::calc::modlib::round;
+use pob_core::mod_db::{EvalConfig, ModStore, ModType};
+
+/// Casts that Dark Pact of Ruin needs for one Ruin stack of damage.
+const CASTS_TO_RUIN: f64 = 7.0;
+
+/// Sets the base damage. Returns false for a skill without such a rule.
+pub(super) fn apply(func: &mut SkillFunc<'_, '_>) -> bool {
+    let id = func.id().to_owned();
+    match id.as_str() {
+        "HeraldOfAsh" => {
+            let dot = func.data("hoaOverkill")
+                * (1.0 + func.data("hoaMoreBurn") / 100.0)
+                * func.data("hoaOverkillPercent");
+            func.set("FireDot", dot);
+        }
+        "MoltenShell" | "VaalMoltenShell" => {
+            let mitigated = func.data(&format!("{id}DamageMitigated"));
+            let reflected = mitigated * func.data("moltenShellReflect") / 100.0;
+            set_range(func, "Fire", "", reflected);
+        }
+        "RighteousFire" | "RighteousFireAltX" | "VaalRighteousFire" => righteous_fire(func, &id),
+        "Bodyswap" | "BodyswapAltX" if func.part() == 1 => explode(func, func.pool("Life")),
+        "DeathWish" if func.part() == 2 => explode(func, func.player_pool("Life")),
+        "DarkPact" => dark_pact(func),
+        "DarkPactAltX" => dark_pact_of_ruin(func),
+        "ForbiddenRite" | "ForbiddenRiteAltX" => forbidden_rite(func, id == "ForbiddenRite"),
+        "Manabond" => manabond(func),
+        _ => return false,
+    }
+    true
+}
+
+/// Sets the minimum and maximum base damage of one type.
+fn set_range(func: &mut SkillFunc<'_, '_>, kind: &str, part: &str, value: f64) {
+    for bound in ["Min", "Max"] {
+        func.set(&format!("{kind}{part}{bound}"), value);
+    }
+}
+
+fn add_range(func: &mut SkillFunc<'_, '_>, kind: &str, value: f64) {
+    for bound in ["Min", "Max"] {
+        let key = format!("{kind}{bound}");
+        let base = func.data(&key);
+        func.set(&key, base + value);
+    }
+}
+
+fn explode(func: &mut SkillFunc<'_, '_>, life: f64) {
+    let damage = life * func.data("selfFireExplosionLifeMultiplier");
+    set_range(func, "Fire", "Bonus", damage);
+}
+
+fn righteous_fire(func: &mut SkillFunc<'_, '_>, id: &str) {
+    let totem = func.skill.has_flag("totem");
+    let alive = func.player_pool("LifeUnreserved") > 1.0;
+    let dot = match id {
+        "VaalRighteousFire" => {
+            let pool = if totem {
+                func.pool("Life")
+            } else {
+                func.player_pool("Life") + func.player_pool("EnergyShield")
+            };
+            pool * func.data("percentSacrificed") * func.data("RFMultiplier")
+        }
+        "RighteousFireAltX" if alive => func.player_pool("Mana") * func.data("RFManaMultiplier"),
+        "RighteousFire" if totem || alive => {
+            func.pool("Life") * func.data("RFLifeMultiplier")
+                + func.pool("EnergyShield") * func.data("RFESMultiplier")
+        }
+        _ => return,
+    };
+    func.set("FireDot", dot);
+}
+
+fn dark_pact(func: &mut SkillFunc<'_, '_>) {
+    let life = if func.part() == 1 {
+        func.pool("Life")
+    } else {
+        func.data("skeletonLife")
+    };
+    let added = life * func.data("lifeDealtAsChaos") / 100.0;
+    add_range(func, "Chaos", added);
+}
+
+fn dark_pact_of_ruin(func: &mut SkillFunc<'_, '_>) {
+    let sacrificed = func.pool("Life") * func.data("percentageLifeSacrificed") / 100.0;
+    let added = sacrificed * func.data("percentageSacrificedDealtAsChaos") / 100.0;
+    let casts = if func.part() == 2 {
+        1.0
+    } else {
+        CASTS_TO_RUIN / (1.0 + func.data("additionalRuinChance").min(100.0) / 100.0)
+    };
+    add_range(func, "Chaos", (added / casts).floor());
+}
+
+/// Forbidden Rite deals a part of life and energy shield as chaos damage, also to the player.
+fn forbidden_rite(func: &mut SkillFunc<'_, '_>, with_life: bool) {
+    const TAKEN: [&str; 4] = [
+        "DamageTaken",
+        "ChaosDamageTaken",
+        "DamageTakenWhenHit",
+        "ChaosDamageTakenWhenHit",
+    ];
+    let global = EvalConfig::default();
+    let taken = ((1.0 + func.db.sum(ModType::Inc, &TAKEN, &global) / 100.0)
+        * func.db.more(&TAKEN, &global))
+    .max(0.0);
+    let flat = round(func.db.sum(ModType::Base, &TAKEN, &global) * taken).floor();
+    let resistance = if func.skill.has_flag("totem") {
+        func.out.stat("TotemChaosResist")
+    } else {
+        func.player_pool("ChaosResist")
+    };
+    let mut damage = 0.0;
+    let mut self_damage = flat;
+    for (pool, dealt, received) in [
+        ("Life", "lifeDealtAsChaos", "SelfDamageTakenLife"),
+        (
+            "EnergyShield",
+            "energyShieldDealtAsChaos",
+            "SelfDamageTakenES",
+        ),
+    ] {
+        if pool == "Life" && !with_life {
+            continue;
+        }
+        let amount = func.pool(pool);
+        damage += amount * func.data(dealt);
+        let hit = round(amount * func.data(received));
+        self_damage += (hit * (100.0 - resistance) / 100.0 * taken).floor();
+    }
+    add_range(func, "Chaos", damage);
+    if func.part() == 2 {
+        func.scale_dps(func.out.stat("ProjectileCount") + 1.0);
+    }
+    func.out.set("FRDamageTaken", self_damage);
+}
+
+fn manabond(func: &mut SkillFunc<'_, '_>) {
+    let missing = func
+        .data_opt("ManabondMissingUnreservedManaPercentage")
+        .unwrap_or(100.0);
+    let gained = func.data("ManabondMissingManaGainPercent") / 100.0;
+    let added = (gained * missing / 100.0 * func.player_pool("ManaUnreserved")).floor();
+    for bound in ["LightningMin", "LightningMax"] {
+        func.add(bound, ModType::Base, added);
+    }
+}

@@ -7,6 +7,7 @@ mod triggers;
 
 use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModType};
 
+pub(super) use self::area::tertiary_radii;
 use self::area::{area_mod, calc_radius};
 pub(super) use self::triggers::trigger_rate;
 use super::SERVER_TICK_RATE;
@@ -38,13 +39,12 @@ pub(super) fn hit_rate(out: &Poe1CalcOutput) -> f64 {
         .unwrap_or_else(|| out.stat("Speed"))
 }
 
-/// Final `skillData.dpsMultiplier` (`CalcOffence.lua:2521`): the skill's own multiplier (or the
-/// hit time override's stage count) times the "DPS" modifiers. Hits, leech, culling, and ailments
+/// Final `skillData.dpsMultiplier` (`CalcOffence.lua:2521`): the multiplier of the skill times the
+/// "DPS" modifiers. Hits, leech, culling, and ailments
 /// all use this value.
-pub(super) fn dps_multiplier(skill: &MainSkill<'_>, db: &dyn ModStore, cfg: &EvalConfig) -> f64 {
+pub(super) fn dps_multiplier(db: &dyn ModStore, cfg: &EvalConfig) -> f64 {
     let base = skill_data_num(db, cfg, "dpsMultiplier").unwrap_or(1.0);
-    let stages = hit_time_override(skill, db, cfg).map_or(1.0, |over| over.stages);
-    base * stages * (1.0 + db.sum(ModType::Inc, &["DPS"], cfg) / 100.0) * db.more(&["DPS"], cfg)
+    base * (1.0 + db.sum(ModType::Inc, &["DPS"], cfg) / 100.0) * db.more(&["DPS"], cfg)
 }
 
 fn can_repeat(skill: &MainSkill<'_>, db: &dyn ModStore, cfg: &EvalConfig) -> bool {
@@ -280,13 +280,6 @@ pub(super) fn calculate(
         apply_repeat_damage_mods(env, db, cfg, repeats);
     }
     calc_duration(env, db, cfg, out);
-    if cfg.skill_part == Some(2)
-        && matches!(skill.skill.id.as_str(), "Spark" | "SparkAltX" | "SparkAltY")
-    {
-        let hits = 1.0 + (out.stat("Duration") / 0.66).floor();
-        db.add_mod(Mod::number("DPS", ModType::More, (hits - 1.0) * 100.0));
-        out.set("SkillDPSMultiplier", hits);
-    }
     area::calculate(skill, db, cfg, out);
     if skill.has_type("Hex") || skill.has_type("Mark") {
         out.set("CurseEffectMod", modifier(db, cfg, &["CurseEffect"]));
@@ -306,37 +299,38 @@ pub(super) fn calculate(
     Timing { repeats, cooldown }
 }
 
-/// Skill id of Tornado of Elemental Turbulence.
-const TORNADO_SKILL_ID: &str = "TornadoAltY";
-
-/// Fixed hit time and stage count of a skill whose `preDamageFunc` sets `hitTimeOverride`
-/// (`act_dex.lua` Tornado of Elemental Turbulence: `damageInterval` and one hit per tornado).
-pub(super) struct HitTimeOverride {
-    pub(super) hit_time: f64,
-    pub(super) stages: f64,
-}
-
-/// Returns the hit time override of the main skill. `CalcActiveSkill.lua:686` uses the maximum
-/// stage count when the gem has no stage count, which is the only case the build XML parser
-/// exposes.
-pub(super) fn hit_time_override(
+/// Sets `HitTime` and `HitSpeed` of a skill that does not hit once for each use
+/// (`CalcOffence.lua`, `hitTimeOverride` and `hitTimeMultiplier`).
+pub(super) fn set_hit_time(
     skill: &MainSkill<'_>,
     db: &dyn ModStore,
     cfg: &EvalConfig,
-) -> Option<HitTimeOverride> {
-    if skill.skill.id != TORNADO_SKILL_ID {
-        return None;
+    out: &mut Poe1CalcOutput,
+) {
+    if skill_data_flag(db, cfg, "triggeredOnDeath") {
+        return;
     }
-    let hit_time = skill_data_num(db, cfg, "damageInterval").filter(|time| *time > 0.0)?;
-    let stages = db.sum(
-        ModType::Base,
-        &["Multiplier:TornadoofElementalTurbulenceMaxStages"],
-        cfg,
-    );
-    Some(HitTimeOverride {
-        hit_time,
-        stages: stages.max(1.0),
-    })
+    let cooldown = out.stats.get("Cooldown").copied().unwrap_or(0.0);
+    let (time, interval) = if let Some(time) = skill_data_num(db, cfg, "hitTimeOverride") {
+        (time, time)
+    } else if let Some(multiplier) = skill_data_num(db, cfg, "hitTimeMultiplier") {
+        let time = out.stat("Time") * multiplier;
+        let interval = if skill_data_flag(db, cfg, "triggered") {
+            time.max(cooldown)
+        } else {
+            time + cooldown
+        };
+        (time, interval)
+    } else {
+        return;
+    };
+    out.set("HitTime", time);
+    out.set("HitSpeed", 1.0 / interval);
+    let brand =
+        skill.has_type("Brand") && !db.flag(&["UnlimitedBrandDuration"], &EvalConfig::default());
+    if brand && skill_data_num(db, cfg, "hitTimeOverride").is_some() {
+        out.set("BrandTicks", (out.stat("Duration") / time).floor());
+    }
 }
 
 const DETONATION_RADIUS_BASE: f64 = 60.0;

@@ -17,6 +17,7 @@ use weapons::main_hand;
 mod active_list;
 mod copies;
 mod flags;
+mod weapon_types;
 mod weapons;
 
 pub(in crate::calc) use active_list::group_active_skills;

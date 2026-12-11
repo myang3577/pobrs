@@ -324,14 +324,7 @@ fn capture_base_damage(
         .and_then(|level| level.base_multiplier)
         .unwrap_or(1.0);
     for (index, name) in DAMAGE_TYPES.iter().enumerate() {
-        let (min, max) = if skill.is_attack() {
-            skill
-                .weapon
-                .as_ref()
-                .map_or((0.0, 0.0), |w| w.damage[index])
-        } else {
-            damage::spell_base(skill, env, name)
-        };
+        let (min, max) = damage::source_range(skill, db, cfg, index);
         let inherent = f64::midpoint(min, max) * mult;
         b.add_base_entry(&format!("{name}Damage"), inherent, &source);
         if !skill.is_off_hand() {

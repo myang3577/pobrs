@@ -14,9 +14,9 @@ mod hit;
 mod leech;
 mod mitigation;
 pub(super) mod skill;
+mod skill_funcs;
 mod skill_misc;
 mod timing;
-mod weapon_types;
 
 use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModType};
 
@@ -119,9 +119,13 @@ fn zero_unset_combined_stats(out: &mut Poe1CalcOutput, show_average: bool) {
 fn seed_offence_pools(dst: &mut Poe1CalcOutput, src: &Poe1CalcOutput) {
     for key in [
         "ActionSpeedMod",
+        "Life",
         "LifeUnreserved",
+        "Mana",
         "ManaUnreserved",
         "EnergyShield",
+        "ChaosResist",
+        "TotemChaosResist",
     ] {
         dst.set(key, src.stat(key));
     }
@@ -361,7 +365,7 @@ fn finish_skill_ailments(
     });
     if let Some(b) = breakdown {
         if b.stat_key == "ImpaleDPS" {
-            let rate = timing::hit_rate(out) * timing::dps_multiplier(skill, db, cfg);
+            let rate = timing::hit_rate(out) * timing::dps_multiplier(db, cfg);
             b.add_components(&[(
                 "Hits per second before accuracy",
                 rate,

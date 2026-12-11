@@ -4,9 +4,10 @@ use pob_core::mod_db::{EvalConfig, ModDB, ModStore, ModType};
 
 use super::super::crit::{Crit, crit};
 use super::super::skill::MainSkill;
-use super::super::{costs, damage, timing};
+use super::super::skill_funcs::{self, SkillFunc};
+use super::super::{costs, damage, skill_misc, timing};
 use super::breakdown::SkillStage;
-use crate::calc::modlib::{hit_chance, modifier, round};
+use crate::calc::modlib::{hit_chance, modifier, round, skill_data_flag};
 use crate::calc::output::Poe1CalcOutput;
 use crate::calc::setup::Env;
 
@@ -77,7 +78,11 @@ fn hit(
         out.set("Accuracy", accuracy(&["Accuracy"]));
     }
     let versus = accuracy(&["Accuracy", "AccuracyVsEnemy"]);
-    let evasion = if !skill.is_attack() || db.flag(&["CannotBeEvaded"], cfg) {
+    let always_hits = !skill.is_attack()
+        || db.flag(&["CannotBeEvaded"], cfg)
+        || skill_data_flag(db, cfg, "cannotBeEvaded")
+        || env.enemy_db.flag(&["CannotEvade"], &EvalConfig::default());
+    let evasion = if always_hits {
         None
     } else {
         Some(round(env.enemy.evasion).max(0.0))
@@ -136,6 +141,24 @@ fn record_crit(
     crit
 }
 
+/// Runs the rule of a single skill.
+fn run_skill_func(
+    rule: fn(&mut SkillFunc<'_, '_>),
+    env: &Env<'_>,
+    skill: &MainSkill<'_>,
+    db: &mut ModDB<'_>,
+    cfg: &EvalConfig,
+    out: &mut Poe1CalcOutput,
+) {
+    rule(&mut SkillFunc {
+        env,
+        skill,
+        db,
+        cfg,
+        out,
+    });
+}
+
 /// Speed, hit chance, critical strikes, and average damage of one weapon pass. Sets `TotalDPS`.
 pub(in crate::calc::offence) fn hit_pass(
     env: &Env<'_>,
@@ -146,7 +169,9 @@ pub(in crate::calc::offence) fn hit_pass(
     capture: &mut impl FnMut(SkillStage<'_>, &MainSkill<'_>, &ModDB<'_>, &EvalConfig),
 ) -> timing::Timing {
     let action_speed = out.stat("ActionSpeedMod").max(f64::EPSILON);
+    run_skill_func(skill_funcs::pre_skill_type, env, skill, db, cfg, out);
     let timing = timing::calculate(env, skill, db, cfg, out);
+    skill_misc::calc_projectiles_and_chains(env, skill, db, cfg, out);
     let totem_action = timing::totems::calculate(env, skill, db, cfg, action_speed, out);
     capture(SkillStage::Speed, skill, db, cfg);
     let (skill_speed, time, cast_rate) =
@@ -183,6 +208,7 @@ pub(in crate::calc::offence) fn hit_pass(
                 0.0
             },
     );
+    run_skill_func(skill_funcs::pre_damage, env, skill, db, cfg, out);
     let trigger = timing::trigger_rate(env, skill, db, cfg, timing.cooldown, out);
     let skill_speed = trigger.unwrap_or(skill_speed);
     if !skill.is_attack() {
@@ -204,6 +230,7 @@ pub(in crate::calc::offence) fn hit_pass(
     let crit = record_crit(db, skill, env, cfg, accuracy.accuracy_chance, out);
     let crit_chance = crit.chance;
     let crit_mult = crit.multiplier;
+    run_skill_func(skill_funcs::post_crit, env, skill, db, cfg, out);
     damage::prepare_hit(env, skill, db, cfg, &crit, out);
     // A skill with crit chance has crit in the past 8 seconds (`CalcOffence.lua:3316`).
     if crit_chance != 0.0 {
@@ -215,15 +242,12 @@ pub(in crate::calc::offence) fn hit_pass(
     out.set("AverageHit", average_hit);
     capture(SkillStage::AverageHit(out), skill, db, cfg);
     out.set("AverageDamage", average);
-    if let Some(over) = timing::hit_time_override(skill, db, cfg) {
-        out.set("HitTime", over.hit_time);
-        out.set("HitSpeed", 1.0 / over.hit_time);
-    }
+    timing::set_hit_time(skill, db, cfg, out);
     timing::frozen_sweep_timing(env, skill, cfg, out);
     let hit_speed = out.stats.get("HitSpeed").copied().unwrap_or(skill_speed);
     out.set(
         "TotalDPS",
-        average * hit_speed * timing::dps_multiplier(skill, db, cfg),
+        average * hit_speed * timing::dps_multiplier(db, cfg),
     );
     timing
 }

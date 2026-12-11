@@ -417,8 +417,8 @@ fn manaforged_source_rate(
         None,
         &cand_timing,
     );
-    let hit_rate = super::hit_time_override(cand, &cand_db, &cand_cfg)
-        .map_or(cand_speed, |over| 1.0 / over.hit_time);
+    let hit_rate = skill_data_num(&cand_db, &cand_cfg, "hitTimeOverride")
+        .map_or(cand_speed, |time| 1.0 / time);
     costs::calculate(cand, &cand_db, &cand_cfg, &mut scratch);
     Some((hit_rate, scratch.stat("ManaCostRaw")))
 }

@@ -3,12 +3,12 @@
 //! Also Mirage Archer copies of the main skill, minions of summoning skills, and the `FullDPS`
 //! sum of skill groups.
 
-use pob_core::mod_db::{EvalConfig, ModStore, ModType};
+use pob_core::mod_db::{EvalConfig, ModDB, ModStore, ModType};
 
 use super::SERVER_TICK_RATE;
 use super::skill::MainSkill;
 use crate::calc::buffs::gems;
-use crate::calc::modlib::{modifier, skill_data_flag, skill_data_num};
+use crate::calc::modlib::{modifier, set_skill_data, skill_data_flag, skill_data_num};
 use crate::calc::output::Poe1CalcOutput;
 use crate::calc::setup::Env;
 
@@ -144,7 +144,38 @@ fn chain_max(skill: &MainSkill<'_>, db: &dyn ModStore, cfg: &EvalConfig) -> Opti
     Some(chain_max * db.more(&["ChainCountMax"], cfg))
 }
 
-pub(super) fn calc_chaining(
+/// Sets the chain and projectile outputs, and the chain stats that skill modifiers read.
+pub(super) fn calc_projectiles_and_chains(
+    env: &Env<'_>,
+    skill: &MainSkill<'_>,
+    db: &mut ModDB<'_>,
+    cfg: &EvalConfig,
+    out: &mut Poe1CalcOutput,
+) {
+    if is_chaining(skill) {
+        calc_chaining(skill, db, cfg, out);
+    }
+    if skill.is_projectile() {
+        calc_projectile(env, skill, db, cfg, out);
+        // Projectiles that fire one after the other all hit the same target.
+        let sequential = db.flag(&["SequentialProjectiles"], cfg)
+            && !db.flag(
+                &[
+                    "OneShotProj",
+                    "NoAdditionalProjectiles",
+                    "SingleProjectile",
+                    "TriggeredBySnipe",
+                ],
+                cfg,
+            );
+        if sequential {
+            let count = db.sum(ModType::Base, &["ProjectileCount"], cfg);
+            set_skill_data(db, "dpsMultiplier", count);
+        }
+    }
+}
+
+fn calc_chaining(
     skill: &MainSkill<'_>,
     db: &dyn ModStore,
     cfg: &EvalConfig,
@@ -240,7 +271,7 @@ fn calc_pierce(env: &Env<'_>, db: &dyn ModStore, cfg: &EvalConfig, out: &mut Poe
     out.set("PiercedCount", pierced);
 }
 
-pub(super) fn calc_projectile(
+fn calc_projectile(
     env: &Env<'_>,
     skill: &MainSkill<'_>,
     db: &dyn ModStore,

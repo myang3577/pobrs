@@ -13,12 +13,37 @@ use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 
 /// Returns the JSON of all constants that the engine of `game` reads. The values are those of
-/// upstream, but the monster tables are flat and the skill stat map is empty.
+/// upstream, but the monster tables are flat and the skill stat map has no stats except the base
+/// damage of `PoE` 1 skills.
 const fn constants_json(game: Game) -> &'static str {
     match game {
         Game::Poe1 => include_str!("constants-poe1.json"),
         Game::Poe2 => include_str!("constants-poe2.json"),
     }
+}
+
+/// Returns the skill stat map of the base damage stats of `PoE` 1 skills.
+fn base_damage_stat_map() -> Value {
+    let mut map = serde_json::Map::new();
+    let mut add = |stat: String, key: String, div: Value| {
+        let entry = json!({"name": "SkillData", "mod_type": "LIST", "value": {"key": key},
+            "flags": 0, "keyword_flags": 0, "tags": []});
+        map.insert(
+            stat,
+            json!({"mods": [entry], "groups": [], "div": div, "mult": null, "value": null,
+                "base": null, "skill_flag": null}),
+        );
+    };
+    for kind in ["Physical", "Lightning", "Cold", "Fire", "Chaos"] {
+        let name = kind.to_lowercase();
+        for (bound, suffix) in [("minimum", "Min"), ("maximum", "Max")] {
+            let stat = format!("spell_{bound}_base_{name}_damage");
+            add(stat, format!("{kind}{suffix}"), Value::Null);
+        }
+        let stat = format!("base_{name}_damage_to_deal_per_minute");
+        add(stat, format!("{kind}Dot"), json!(60));
+    }
+    Value::Object(map)
 }
 
 /// Adds the fields of `overrides` to `base`, and replaces the values that `base` has.
@@ -37,7 +62,10 @@ fn load_constants<T: DeserializeOwned>(
     game: Game,
     overrides: Value,
 ) -> Result<T, serde_json::Error> {
-    let mut constants = serde_json::from_str(constants_json(game))?;
+    let mut constants: Value = serde_json::from_str(constants_json(game))?;
+    if game == Game::Poe1 {
+        constants["skill_stat_map"] = base_damage_stat_map();
+    }
     merge(&mut constants, overrides);
     serde_json::from_value(constants)
 }
