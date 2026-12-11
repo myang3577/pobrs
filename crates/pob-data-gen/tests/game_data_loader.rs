@@ -39,7 +39,7 @@ const FIXTURE: &str = r#"{
      "natural_max_level": 20, "is_support": true}
   ],
   "skills": [
-    {"quality_stats": [], "alt_quality_stats": [], "id": "Fireball", "name": "Fireball", "is_support": false, "cast_time": 0.75,
+    {"quality_stats": [], "alt_quality_stats": [], "id": "Fireball", "name": "Fireball", "color": null, "is_support": false, "cast_time": 0.75,
      "base_effectiveness": 2.2, "incremental_effectiveness": 0.0375, "damage_effectiveness": 1.5,
      "skill_types": ["Spell"], "require_skill_types": [], "add_skill_types": [],
      "exclude_skill_types": [],
@@ -51,7 +51,7 @@ const FIXTURE: &str = r#"{
                     "stat_keys": ["spell_minimum_base_fire_damage"],
                     "constant_stats": [{"key": "base_is_projectile", "value": 1}],
                     "levels": [{"stat_interpolation": [], "level": 1, "actor_level": null, "values": [3.5]}]}]},
-    {"quality_stats": [], "alt_quality_stats": [], "id": "SupportAddedFireDamage", "name": "Added Fire Damage", "is_support": true,
+    {"quality_stats": [], "alt_quality_stats": [], "id": "SupportAddedFireDamage", "name": "Added Fire Damage", "color": null, "is_support": true,
      "cast_time": null, "base_effectiveness": 0, "incremental_effectiveness": null,
      "damage_effectiveness": null, "skill_types": [], "require_skill_types": ["Damage"],
      "add_skill_types": [], "exclude_skill_types": [], "levels": [],
@@ -293,7 +293,7 @@ const EXPORTER_FIELDS_FIXTURE: &str = r#"{
                                 "values": [1, 2]}]}]},
     {"quality_stats": [], "alt_quality_stats": [], "stat_sets": [{"base_flags": [], "stat_map": {}, "stat_keys": [], "constant_stats": [], "levels": [], "label": null,
                     "base_effectiveness": null, "incremental_effectiveness": null}],
-     "id": "FlameTotem", "name": "Flame Totem", "is_support": false, "cast_time": null,
+     "id": "FlameTotem", "name": "Flame Totem", "color": null, "is_support": false, "cast_time": null,
      "base_effectiveness": null, "incremental_effectiveness": null, "damage_effectiveness": null,
      "skill_types": [], "require_skill_types": [], "add_skill_types": [], "exclude_skill_types": [],
      "levels": []}

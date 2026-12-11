@@ -284,7 +284,7 @@ pub fn complete_skill(mut skill: Value) -> Value {
         "ignore_minion_types": false, "cannot_be_supported": false, "parts": [], "side_bar": "show",
         "gem_families": [], "minion_uses": [], "minion_item_source": "player",
         "add_minion_list": [], "supported_actor": "any", "supported_skills": "any",
-        "origin": "gem"});
+        "origin": "gem", "color": null});
     add_defaults(&mut skill, defaults);
     skill
 }

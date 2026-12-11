@@ -482,7 +482,12 @@ local function encode_skill(id, skill)
 		{ "id", str(id) },
 		{ "name", str(skill.name) },
 		{ "is_support", skill.support == true and "true" or "false" },
-		{ "color", skill.color and str(GEM_COLORS[skill.color]) or nil },
+		{
+			"color",
+			opt(skill.color, function(color)
+				return str(assert(GEM_COLORS[color], "unknown skill color " .. tostring(color)))
+			end),
+		},
 		{ "cast_time", opt(skill.castTime, num) },
 		{ "base_effectiveness", opt(first_stat_set_value(skill, "baseEffectiveness"), num) },
 		{

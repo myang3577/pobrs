@@ -193,6 +193,7 @@ pub struct SkillDef {
     /// True for support effects.
     pub is_support: bool,
     /// Upstream `color`: the socket color of the effect. `None` for effects without a color.
+    #[serde(deserialize_with = "Option::deserialize")]
     pub color: Option<GemColor>,
     /// Cast time in seconds.
     pub cast_time: Option<f64>,
