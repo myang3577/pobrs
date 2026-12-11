@@ -62,6 +62,7 @@ fn tree() -> Result<PassiveTreeData, String> {
             node(15, "Channeller", &["40% increased Evasion Rating while Channelling"]),
             node(16, "Surrounded Evasion", &["30% increased Evasion Rating while Surrounded"]),
             node(17, "Crowd Seeker", &["Require 4 fewer enemies to be Surrounded"]),
+            node(18, "Grace", &["Cannot gain Spirit from Equipment"]),
             switchable_node(),
         ]
     });

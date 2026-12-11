@@ -433,6 +433,8 @@ fn finalize_item(
         let inc = locals.get("Spirit", ModType::Inc);
         Some((base_spirit * (1.0 + inc / 100.0)).round())
     });
+    // Only allocated passives can forbid the Spirit of items (`CalcSetup.lua:1739`).
+    let spirit_value = spirit_value.filter(|_| !env.tree_flag("CannotGainSpiritFromEquipment"));
     if let Some(spirit) = spirit_value {
         env.db
             .add_mod(Mod::number("Spirit", ModType::Base, spirit).with_source(&ctx.source));

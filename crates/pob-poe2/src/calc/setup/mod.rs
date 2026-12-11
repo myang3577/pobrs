@@ -142,11 +142,16 @@ impl Env<'_> {
     /// Whether the alternate gem quality stats apply. Only allocated passives enable them
     /// (`CalcSetup.lua:1142`).
     pub(super) fn gemling_quality(&self) -> bool {
+        self.tree_flag("GemlingQuality")
+    }
+
+    /// Whether allocated passives give the flag `name`.
+    pub(super) fn tree_flag(&self, name: &str) -> bool {
         let tree_cfg = EvalConfig {
             source: Some("Tree".to_owned()),
             ..EvalConfig::default()
         };
-        self.db.flag(&["GemlingQuality"], &tree_cfg)
+        self.db.flag(&[name], &tree_cfg)
     }
 
     /// Adds the mods of one modifier line. Lines that are not fully read are reported.
