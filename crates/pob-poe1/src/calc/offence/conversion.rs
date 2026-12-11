@@ -83,13 +83,22 @@ impl ConversionTable {
 /// Applies damage bonuses and modifier conversions to the skill.
 pub(super) fn apply_damage_conversions(env: &Env<'_>, db: &mut ModDB<'_>, cfg: &EvalConfig) {
     let global = EvalConfig::default();
-    if db.flag(&["IronWill"], &global) {
-        let strength = db.get_stat("StrDmgBonus", &global);
-        db.add_mod(
-            Mod::number("Damage", ModType::Inc, strength)
-                .with_flags(ModFlags::SPELL)
-                .with_source("Strength"),
-        );
+    let strength = db.get_stat("StrDmgBonus", &global);
+    for (flag, name, flags) in [
+        (
+            "IronGrip",
+            "PhysicalDamage",
+            ModFlags::ATTACK | ModFlags::PROJECTILE,
+        ),
+        ("IronWill", "Damage", ModFlags::SPELL),
+    ] {
+        if db.flag(&[flag], &global) {
+            db.add_mod(
+                Mod::number(name, ModType::Inc, strength)
+                    .with_flags(flags)
+                    .with_source("Strength"),
+            );
+        }
     }
     split_random_elements(env, db, cfg);
     let ratio = env.constants.misc.transfiguration;

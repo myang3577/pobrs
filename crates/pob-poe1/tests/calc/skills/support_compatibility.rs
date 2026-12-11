@@ -62,7 +62,10 @@ fn data() -> Result<GameDataBundle, serde_json::Error> {
     );
     for skill in &mut skills {
         match skill["id"].as_str() {
-            Some("RaiseZombie") => skill["minion_list"] = json!(["Zombie"]),
+            Some("RaiseZombie") => {
+                skill["minion_list"] = json!(["Zombie"]);
+                skill["minion_skill_types"] = json!(["Attack", "Melee"]);
+            }
             Some("AwakenedFireSupport") => skill["plus_version_of"] = json!("FireSupport"),
             _ => {}
         }

@@ -11,6 +11,7 @@ use super::dot::{
     dot_multiplier, finalize_combined_dps, show_average,
 };
 use super::hit::misc::{Chances, read_chances};
+use super::hit::ruthless::RuthlessBlows;
 use super::skill::MainSkill;
 use super::timing;
 use crate::calc::breakdown::offence::AilmentOutput;
@@ -31,6 +32,7 @@ pub(super) struct AilmentSummary {
     pub(super) total_poison_dps: f64,
     pub(super) impale_dps: f64,
     pub(super) total_dot: f64,
+    pub(super) decay_dps: f64,
     /// Whether the `DoT` of several gems stacks (`skillFlags.DotCanStack`).
     pub(super) dot_can_stack: bool,
     /// `CullMultiplier` of the skill.
@@ -41,6 +43,8 @@ pub(super) struct HitState<'a> {
     /// Hits per second, with the DPS multiplier.
     pub(super) speed: f64,
     pub(super) dps_multiplier: f64,
+    /// Average damage multiplier of ruthless blows.
+    pub(super) ailment_effect: f64,
     pub(super) hit_chance: f64,
     pub(super) crit_chance: f64,
     table: &'a ConversionTable,
@@ -238,7 +242,7 @@ fn calc_bleed(
         crit_avg,
     );
     out.set("BleedChance", chance_out);
-    let base_dps = base_avg * BLEED_PERCENT_BASE / 100.0;
+    let base_dps = base_avg * BLEED_PERCENT_BASE / 100.0 * state.ailment_effect;
     if base_dps <= 0.0 {
         return 0.0;
     }
@@ -404,7 +408,7 @@ fn calc_poison(
     let (chance_out, base_avg) =
         weight_ailment(state.crit_chance, on_hit, on_crit, hit_avg, crit_avg);
     out.set("PoisonChance", chance_out);
-    let base_dps = base_avg * POISON_PERCENT_BASE;
+    let base_dps = base_avg * POISON_PERCENT_BASE * state.ailment_effect;
     if base_dps <= 0.0 {
         return 0.0;
     }
@@ -447,6 +451,7 @@ pub(super) fn calculate(
     let state = HitState {
         speed,
         dps_multiplier: timing::dps_multiplier(db, cfg),
+        ailment_effect: RuthlessBlows::new(env, db, cfg).ailment_effect(),
         hit_chance,
         crit_chance,
         table: &table,
@@ -518,6 +523,7 @@ pub(super) fn calculate(
         total_poison_dps,
         impale_dps,
         total_dot,
+        decay_dps: out.stat("DecayDPS"),
         dot_can_stack: db.flag(&["DotCanStack"], &EvalConfig::default()),
         cull_multiplier: cull,
     }

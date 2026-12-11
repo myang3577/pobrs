@@ -8,10 +8,12 @@ mod hit_time;
 mod projectiles;
 mod scaling;
 mod stages;
+mod supports;
 mod traps;
 
 use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModTag, ModType};
 
+use super::hit::ruthless::RuthlessBlows;
 use super::skill::MainSkill;
 use crate::calc::modlib::{set_skill_data, skill_data_flag, skill_data_num};
 use crate::calc::output::Poe1CalcOutput;
@@ -141,9 +143,17 @@ pub(super) fn pre_skill_type(func: &mut SkillFunc<'_, '_>) {
     }
 }
 
+/// Applies the rules of supports that change the speed of the skill.
+pub(super) fn before_speed(func: &mut SkillFunc<'_, '_>) {
+    supports::momentum(func);
+    supports::unleash(func);
+}
+
 /// Runs the `preDamageFunc` of the skill.
 pub(super) fn pre_damage(func: &mut SkillFunc<'_, '_>) {
     brands::set_attached(func);
+    supports::projectile_distance(func);
+    supports::repeats(func);
     let handled = hit_time::apply(func)
         || traps::apply(func)
         || area_overlap::apply(func)
@@ -152,6 +162,8 @@ pub(super) fn pre_damage(func: &mut SkillFunc<'_, '_>) {
     if !handled {
         scaling::apply(func);
     }
+    let ruthless = RuthlessBlows::new(func.env, func.db, func.cfg).dps_share(func.env);
+    func.scale_dps(ruthless);
     stages::set_sustainable(func);
     base_damage::sacrifice_life(func);
     base_damage::explode_corpse(func);

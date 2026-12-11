@@ -5,10 +5,10 @@ use std::collections::BTreeSet;
 
 use pob_data_gen::game_data::SkillDef;
 
-use super::super::super::buffs::gems::{self, GemEffect};
+use super::super::super::buffs::gems::GemEffect;
 use super::super::super::setup::Env;
 use super::super::super::weapon::WeaponData;
-use super::{MainSkill, SkillActor, group_parts, support_gem_bonuses};
+use super::{MainSkill, SkillActor, support_gem_bonuses};
 
 impl<'a> MainSkill<'a> {
     /// The skill of the minion of this summoning skill at the highest level that `minion_level`
@@ -21,8 +21,10 @@ impl<'a> MainSkill<'a> {
         minion_level: u32,
         weapon: WeaponData,
     ) -> Self {
-        let candidates = self.group.map_or_default(|group| group_parts(env, group).1);
-        let (supports, skill_types) = gems::link_supports(&candidates, skill);
+        // A support of the summoning skill also supports the skills of its minions.
+        let supports = self.supports.clone();
+        let added = supports.iter().flat_map(|s| &s.skill.add_skill_types);
+        let skill_types = skill.skill_types.iter().chain(added).cloned().collect();
         let level = skill
             .levels
             .iter()
@@ -67,8 +69,8 @@ impl<'a> MainSkill<'a> {
     pub(in super::super) fn mirage_copy(&self, env: &Env<'_>) -> Self {
         let mut copy = self.clone();
         let (support_lvl, support_qual) = support_gem_bonuses(env, &copy.supports, &copy.config());
-        copy.effect.level = self.own_level_quality.0 + support_lvl;
-        copy.effect.quality = self.own_level_quality.1 + support_qual;
+        (copy.effect.level, copy.effect.quality) = self.own_level_quality;
+        copy.effect.add_support_bonus(support_lvl, support_qual);
         copy.level = copy.effect.level_def();
         copy.skill_types.insert("OtherThingUsesSkill".to_owned());
         copy

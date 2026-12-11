@@ -4,6 +4,7 @@ use pob_core::mod_db::{EvalConfig, ModDB, ModFlags, ModStore, ModType};
 
 use super::conversion::{ConversionTable, apply_damage_conversions};
 use super::crit::{self, Crit};
+use super::hit::ruthless::RuthlessBlows;
 use super::mitigation;
 use super::skill::MainSkill;
 use super::skill_misc;
@@ -358,7 +359,8 @@ pub(super) fn average_hit(
     for (index, slot) in base.iter_mut().enumerate() {
         *slot = base_range(env, skill, db, cfg, index);
     }
-    let hit_scale = double_triple_mult(env, db, cfg, crit);
+    let hit_scale =
+        double_triple_mult(env, db, cfg, crit) * RuthlessBlows::new(env, db, cfg).hit_effect();
     let base_calc = DamageCalc {
         db,
         cfg,

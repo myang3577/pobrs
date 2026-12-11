@@ -13,11 +13,6 @@ use crate::calc::buffs::gems;
 use crate::calc::output::Poe1CalcOutput;
 use crate::calc::setup::Env;
 
-/// Ground effects ([`ground_dots`]) and Decay of a skill.
-type GroundAndDecay = ([f64; 3], f64);
-
-const NO_DOTS: GroundAndDecay = ([0.0; 3], 0.0);
-
 /// Running sums of hit, stacking, and best-of damage over time.
 #[derive(Default)]
 struct FullDpsSums {
@@ -41,7 +36,7 @@ impl FullDpsSums {
         &mut self,
         hit_dps: f64,
         summary: &AilmentSummary,
-        (ground, decay): GroundAndDecay,
+        ground: [f64; 3],
         counts: [f64; 2],
         row_index: usize,
     ) {
@@ -50,7 +45,7 @@ impl FullDpsSums {
         let poison = summary.total_poison_dps * count;
         self.poison += poison;
         self.impale += summary.impale_dps * count;
-        let dot = summary.total_dot * dot_count + decay;
+        let dot = summary.total_dot * dot_count + summary.decay_dps;
         self.dot += dot;
         self.max_cull = self.max_cull.max(summary.cull_multiplier);
         let row = &mut self.rows[row_index];
@@ -144,14 +139,14 @@ fn add_skill(
     seed_offence_pools(&mut scratch, out);
     let (total_dps, summary, mirage) = calculate_skill(env, player_db, skill, &mut scratch);
     let dot_count = if summary.dot_can_stack { count } else { 1.0 };
-    let dots = (ground_dots(&scratch), scratch.stat("DecayDPS"));
+    let dots = ground_dots(&scratch);
     sums.add(total_dps, &summary, dots, [count, dot_count], row_index);
     // Upstream adds the minion `TotalDot` once (`Calcs.lua:207-209`).
     if let Some((minion_dps, minion_summary)) = minion::calculate(env, player_db, skill) {
         sums.add(
             minion_dps,
             &minion_summary,
-            NO_DOTS,
+            [0.0; 3],
             [count, 1.0],
             row_index,
         );
@@ -162,7 +157,7 @@ fn add_skill(
         sums.add(
             m.total_dps,
             &m.summary,
-            ([m.burning_ground_dps, 0.0, 0.0], 0.0),
+            [m.burning_ground_dps, 0.0, 0.0],
             [m_count, m_dot],
             row_index,
         );
@@ -172,8 +167,7 @@ fn add_skill(
 #[cfg(test)]
 mod tests {
     use super::{
-        AilmentSummary, DOT_DPS_CAP, FullDpsSkillRow, FullDpsSums, NO_DOTS, Poe1CalcOutput,
-        SkillDamage,
+        AilmentSummary, DOT_DPS_CAP, FullDpsSkillRow, FullDpsSums, Poe1CalcOutput, SkillDamage,
     };
 
     #[test]
@@ -193,8 +187,8 @@ mod tests {
             ignite_dps: DOT_DPS_CAP,
             ..AilmentSummary::default()
         };
-        sums.add(0.0, &poison, NO_DOTS, [3.0, 1.0], 0);
-        sums.add(0.0, &ignite, NO_DOTS, [1.0, 1.0], 1);
+        sums.add(0.0, &poison, [0.0; 3], [3.0, 1.0], 0);
+        sums.add(0.0, &ignite, [0.0; 3], [1.0, 1.0], 1);
         let mut out = Poe1CalcOutput::default();
         sums.finish(&mut out);
         let [poison, ignite] = out.full_dps_skills.as_slice() else {

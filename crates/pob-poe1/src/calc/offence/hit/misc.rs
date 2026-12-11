@@ -6,6 +6,7 @@ use pob_core::mod_db::{EvalConfig, ModFlags, ModStore, ModType};
 
 use super::super::damage::{base_range, double_triple};
 use super::super::skill::MainSkill;
+use super::ruthless::RuthlessBlows;
 use crate::calc::modlib::{modifier, round, skill_data_num};
 use crate::calc::output::Poe1CalcOutput;
 use crate::calc::setup::Env;
@@ -56,21 +57,13 @@ fn chilling_area(env: &Env<'_>, db: &dyn ModStore, cfg: &EvalConfig, out: &mut P
 
 fn non_attack_misc(env: &Env<'_>, db: &dyn ModStore, cfg: &EvalConfig, out: &mut Poe1CalcOutput) {
     out.set("FistOfWarDamageEffect", 1.0);
-    let max_count = db.sum(ModType::Base, &["RuthlessBlowMaxCount"], cfg);
-    let chance = if max_count > 0.0 {
-        round(100.0 / max_count)
-    } else {
-        0.0
-    };
-    let hit_mult = 1.0 + db.sum(ModType::Base, &["RuthlessBlowHitMultiplier"], cfg) / 100.0;
-    let ail_mult = 1.0 + db.sum(ModType::Base, &["RuthlessBlowAilmentMultiplier"], cfg) / 100.0;
-    let c = chance / 100.0;
-    out.set("RuthlessBlowMaxCount", max_count);
-    out.set("RuthlessBlowChance", chance);
-    out.set("RuthlessBlowHitMultiplier", hit_mult);
-    out.set("RuthlessBlowAilmentMultiplier", ail_mult);
-    out.set("RuthlessBlowHitEffect", 1.0 - c + c * hit_mult);
-    out.set("RuthlessBlowAilmentEffect", 1.0 - c + c * ail_mult);
+    let ruthless = RuthlessBlows::new(env, db, cfg);
+    out.set("RuthlessBlowMaxCount", ruthless.max_count);
+    out.set("RuthlessBlowChance", ruthless.chance);
+    out.set("RuthlessBlowHitMultiplier", ruthless.hit_multiplier);
+    out.set("RuthlessBlowAilmentMultiplier", ruthless.ailment_multiplier);
+    out.set("RuthlessBlowHitEffect", ruthless.hit_effect());
+    out.set("RuthlessBlowAilmentEffect", ruthless.ailment_effect());
 
     let cc = out.stat("CritChance") / 100.0;
     let kb_hit = out.stat("KnockbackChanceOnHit");

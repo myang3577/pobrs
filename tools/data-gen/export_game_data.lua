@@ -465,6 +465,10 @@ local function encode_skill(id, skill)
 		{ "base_mods", base_mods_json(skill) },
 		{ "plus_version_of", skill.plusVersionOf and str(skill.plusVersionOf) or nil },
 		{ "add_flags", skill.addFlags and array(true_keys(skill.addFlags), str) or nil },
+		{ "weapon_types", skill.weaponTypes and array(true_keys(skill.weaponTypes), str) or nil },
+		{ "minion_skill_types", skill.minionSkillTypes and skill_type_set(skill.minionSkillTypes) or nil },
+		{ "ignore_minion_types", skill.ignoreMinionTypes and "true" or nil },
+		{ "cannot_be_supported", skill.cannotBeSupported and "true" or nil },
 		{ "parts", skill.parts and array(skill.parts, encode_skill_part) or nil },
 		{ "minion_list", skill.minionList and array(skill.minionList, str) or nil },
 	})

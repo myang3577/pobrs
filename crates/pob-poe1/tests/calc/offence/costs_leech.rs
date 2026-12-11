@@ -8,7 +8,7 @@ use serde_json::{Value, json};
 use crate::{Gear, Node, Spec, TestResult, aura_gem, constants, data, item};
 
 use crate::calc::fixtures::{
-    START_NODE, assert_close, bundle_with_types, eval_main, run_with_mods,
+    START_NODE, assert_close, bundle_with_types, eval_main, run_with_mods, spell_group,
 };
 
 fn sword() -> [Gear; 1] {
@@ -37,6 +37,17 @@ fn add_copy(bundle: &mut GameDataBundle, id: &str) -> TestResult {
         .gems
         .push(serde_json::from_value(aura_gem(id, false))?);
     Ok(())
+}
+
+/// Adds a melee attack that needs a one handed sword or a two handed mace. Returns its group.
+fn add_heavy_strike(bundle: &mut GameDataBundle) -> Result<String, Box<dyn std::error::Error>> {
+    add_copy(bundle, "HeavyStrike")?;
+    if let Some(skill) = bundle.skills.last_mut() {
+        skill.weapon_types = ["One Handed Sword", "Two Handed Mace"]
+            .map(str::to_owned)
+            .into();
+    }
+    Ok(spell_group("HeavyStrike", 1))
 }
 
 fn run(
@@ -174,15 +185,12 @@ fn build_without_skill_uses_the_default_attack() -> TestResult {
 #[test]
 fn skill_without_a_usable_weapon_is_disabled() -> TestResult {
     let mut bundle = data()?;
-    add_copy(&mut bundle, "HeavyStrike")?;
-    let group = "<Skill enabled=\"true\" mainActiveSkill=\"1\" slot=\"\">\
-                 <Gem nameSpec=\"HeavyStrike\" level=\"1\" quality=\"0\" enabled=\"true\" count=\"1\"/>\
-                 </Skill>";
+    let group = add_heavy_strike(&mut bundle)?;
     let spec = Spec {
-        groups: group,
+        groups: &group,
         ..Spec::default()
     };
-    // Heavy Strike requires a mace, axe, sword, or staff, so it cannot attack unarmed.
+    // The skill requires a mace or sword, so it cannot attack unarmed.
     let unarmed = run(&bundle, &spec, &[START_NODE])?;
     assert_eq!(unarmed.stat("CombinedDPS"), 0.0);
     assert_eq!(unarmed.stat("FullDotDPS"), 0.0);
@@ -464,10 +472,7 @@ fn weapons_that_count_as_all_one_handed_types_use_those_skills() -> TestResult {
     "Crude Bow".clone_into(&mut bow.name);
     "Bow".clone_into(&mut bow.item_type);
     bundle.bases.push(bow);
-    add_copy(&mut bundle, "HeavyStrike")?;
-    let group = "<Skill enabled=\"true\" mainActiveSkill=\"1\" slot=\"\">\
-                 <Gem nameSpec=\"HeavyStrike\" level=\"1\" quality=\"0\" enabled=\"true\" count=\"1\"/>\
-                 </Skill>";
+    let group = add_heavy_strike(&mut bundle)?;
     let run_bow = |extra: &[&str]| {
         let mut lines = vec!["Quality: 0"];
         lines.extend_from_slice(extra);
@@ -479,7 +484,7 @@ fn weapons_that_count_as_all_one_handed_types_use_those_skills() -> TestResult {
             &bundle,
             &Spec {
                 gear: &gear,
-                groups: group,
+                groups: &group,
                 ..Spec::default()
             },
             &[START_NODE],

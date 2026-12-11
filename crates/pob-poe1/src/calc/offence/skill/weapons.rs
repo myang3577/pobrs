@@ -21,13 +21,20 @@ const ONE_HANDED_MELEE: [&str; 5] = [
 ];
 
 impl MainSkill<'_> {
-    /// True when the weapon type is allowed by the skill (`getWeaponFlags`).
+    /// True when the skill and each of its supports can use the weapon (`getWeaponFlags`).
     fn accepts(&self, weapon: &WeaponData) -> bool {
-        super::weapon_types::required(&self.skill.id).is_none_or(|types| {
-            types.contains(&weapon.item_type.as_str())
-                || (weapon.counts_as_all_1h
-                    && ONE_HANDED_MELEE.iter().any(|name| types.contains(name)))
-        })
+        let supports = self.supports.iter().map(|support| support.skill);
+        std::iter::once(self.skill)
+            .chain(supports)
+            .map(|skill| &skill.weapon_types)
+            .filter(|types| !types.is_empty())
+            .all(|types| {
+                types.contains(&weapon.item_type)
+                    || (weapon.counts_as_all_1h
+                        && types
+                            .iter()
+                            .any(|name| ONE_HANDED_MELEE.contains(&name.as_str())))
+            })
     }
 
     /// The wielded off hand weapon, if it is a real weapon (not a shield).

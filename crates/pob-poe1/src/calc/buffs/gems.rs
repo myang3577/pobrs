@@ -13,8 +13,10 @@ pub(in crate::calc) mod buff_effect;
 pub(in crate::calc) mod guardian;
 pub(in crate::calc) mod minion_buffs;
 mod properties;
+mod support_rules;
 
 pub(in crate::calc) use properties::{gem_level, quality_bonus, support_gem_bonus};
+pub(in crate::calc) use support_rules::{can_support, link_supports};
 
 use super::skill_types::skill_type_id;
 use super::socket_quality;
@@ -102,6 +104,12 @@ pub(in crate::calc) fn add_stage_modifiers(
 }
 
 impl<'a> GemEffect<'a> {
+    /// Adds the level and quality that supports give. They can be negative.
+    pub(in crate::calc) fn add_support_bonus(&mut self, level: i32, quality: i32) {
+        self.level = self.level.saturating_add_signed(level).max(1);
+        self.quality = self.quality.saturating_add_signed(quality);
+    }
+
     /// Level data of the gem level, or of the highest level below it.
     pub(in crate::calc) fn level_def(&self) -> Option<&'a SkillLevelDef> {
         let levels = &self.skill.levels;
@@ -406,63 +414,6 @@ pub(in crate::calc) fn enabled_groups<'a>(
         .filter(|g| g.enabled && slot_in_active_set(g.slot.as_deref(), use_second))
         .map(|group| collect_group(doc, group, data, db))
         .collect()
-}
-
-fn eval_type_expr(expr: &[String], active_types: &BTreeSet<String>) -> bool {
-    let mut stack: Vec<bool> = Vec::with_capacity(expr.len());
-    for token in expr {
-        match token.as_str() {
-            "NOT" => {
-                if let Some(top) = stack.last_mut() {
-                    *top = !*top;
-                }
-            }
-            "AND" | "OR" => {
-                let (Some(rhs), Some(lhs)) = (stack.pop(), stack.pop()) else {
-                    continue;
-                };
-                stack.push(if token == "AND" {
-                    lhs && rhs
-                } else {
-                    lhs || rhs
-                });
-            }
-            skill_type => stack.push(active_types.contains(skill_type)),
-        }
-    }
-    stack.into_iter().any(std::convert::identity)
-}
-
-pub(in crate::calc) fn can_support_types(support: &SkillDef, types: &BTreeSet<String>) -> bool {
-    let excluded = !support.exclude_skill_types.is_empty()
-        && eval_type_expr(&support.exclude_skill_types, types);
-    let required = support.require_skill_types.is_empty()
-        || eval_type_expr(&support.require_skill_types, types);
-    !excluded && required
-}
-
-/// Links compatible supports in a fixpoint loop (`CalcActiveSkill.lua`) and returns the linked
-/// supports together with the active skill's effective `SkillType` set.
-pub(in crate::calc) fn link_supports<'a>(
-    candidates: &[GemEffect<'a>],
-    active: &SkillDef,
-) -> (Vec<GemEffect<'a>>, BTreeSet<String>) {
-    let mut types: BTreeSet<String> = active.skill_types.iter().cloned().collect();
-    let mut seen = vec![false; candidates.len()];
-    while candidates.iter().enumerate().any(|(i, s)| {
-        if seen[i] || !can_support_types(s.skill, &types) {
-            return false;
-        }
-        seen[i] = true;
-        types.extend(s.skill.add_skill_types.iter().cloned());
-        true
-    }) {}
-    let linked = candidates
-        .iter()
-        .filter(|s| can_support_types(s.skill, &types))
-        .cloned()
-        .collect();
-    (linked, types)
 }
 
 fn effectiveness(skill: &SkillDef, actor_level: f64, scale: &Poe1SkillDamage) -> f64 {

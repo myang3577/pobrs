@@ -225,17 +225,38 @@ fn apply_repeat_damage_mods(env: &Env<'_>, db: &mut ModDB<'_>, cfg: &EvalConfig,
         &mut added,
     );
     collect_repeat_indexed(db, cfg, mode, repeats, more_total, &mut added);
-    let per_repeat = if mode == "AVERAGE" {
-        (repeats - 1.0) / 2.0
+    let (on_final, per_repeat) = if mode == "AVERAGE" {
+        (1.0 / repeats, (repeats - 1.0) / 2.0)
     } else {
-        repeats - 1.0
+        (1.0, repeats - 1.0)
     };
-    for entry in db.tabulate(Some(ModType::Inc), &["RepeatPerRepeatAreaOfEffect"], cfg) {
-        let mut area = entry.source_mod;
-        "AreaOfEffect".clone_into(&mut area.name);
-        if let pob_core::mod_db::ModValue::Number(value) = &mut area.value {
-            *value *= per_repeat;
-            added.push(area);
+    for (name, target, mod_type, scale) in [
+        (
+            "RepeatFinalAreaOfEffect",
+            "AreaOfEffect",
+            ModType::Inc,
+            on_final,
+        ),
+        (
+            "RepeatPerRepeatAreaOfEffect",
+            "AreaOfEffect",
+            ModType::Inc,
+            per_repeat,
+        ),
+        (
+            "RepeatFinalDoubleDamageChance",
+            "DoubleDamageChance",
+            ModType::Base,
+            on_final,
+        ),
+    ] {
+        for entry in db.tabulate(Some(mod_type), &[name], cfg) {
+            let mut repeat = entry.source_mod;
+            target.clone_into(&mut repeat.name);
+            if let pob_core::mod_db::ModValue::Number(value) = &mut repeat.value {
+                *value *= scale;
+                added.push(repeat);
+            }
         }
     }
     for m in added {

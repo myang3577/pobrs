@@ -17,7 +17,6 @@ use weapons::main_hand;
 mod active_list;
 mod copies;
 mod flags;
-mod weapon_types;
 mod weapons;
 
 pub(in crate::calc) use active_list::group_active_skills;
@@ -125,8 +124,7 @@ fn build_active_skill<'a>(
     main.resolve_flags(env);
     let cfg = main.config();
     let (support_lvl, support_qual) = support_gem_bonuses(env, &main.supports, &cfg);
-    main.effect.level += support_lvl;
-    main.effect.quality += support_qual;
+    main.effect.add_support_bonus(support_lvl, support_qual);
     main.level = main.effect.level_def();
     if main.has_flag("shieldAttack") {
         main.use_shield();
@@ -354,7 +352,7 @@ fn add_gem_stat_mods(
     }
 }
 
-fn support_gem_bonuses(env: &Env<'_>, supports: &[GemEffect<'_>], cfg: &EvalConfig) -> (u32, u32) {
+fn support_gem_bonuses(env: &Env<'_>, supports: &[GemEffect<'_>], cfg: &EvalConfig) -> (i32, i32) {
     let mut db = ModDB::with_parent(&env.db);
     for support in supports {
         add_gem_stat_mods(&mut db, support, env.constants);

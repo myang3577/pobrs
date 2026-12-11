@@ -157,6 +157,8 @@ pub(super) fn calc_projectiles_and_chains(
     }
     if skill.is_projectile() {
         calc_projectile(env, skill, db, cfg, out);
+        let count = out.stat("ProjectileCount");
+        db.state.set_stat("ProjectileCount", count);
         // Projectiles that fire one after the other all hit the same target.
         let sequential = db.flag(&["SequentialProjectiles"], cfg)
             && !db.flag(

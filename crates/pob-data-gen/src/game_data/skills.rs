@@ -197,6 +197,21 @@ pub struct SkillDef {
     /// supported skill, for example `mine`.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub add_flags: Vec<String>,
+    /// Upstream `weaponTypes` (`PoE 1`): sorted item types of the weapons that can use the skill,
+    /// or that the support needs. Empty for no limit.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub weapon_types: Vec<String>,
+    /// Upstream `minionSkillTypes` (`PoE 1`): sorted skill types of the skills that the minions of
+    /// the skill use.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub minion_skill_types: Vec<String>,
+    /// Upstream `ignoreMinionTypes` (`PoE 1` supports): true when the skill types of the minions
+    /// of a skill do not let the support support the skill.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub ignore_minion_types: bool,
+    /// Upstream `cannotBeSupported` (`PoE 1`): true when no support can support the skill.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub cannot_be_supported: bool,
     /// Upstream `parts` (`PoE 1` multi-part skills such as Tornado). Empty when the skill has no
     /// `parts` table.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
