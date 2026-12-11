@@ -1,26 +1,23 @@
 //! `PoE 1` modifier text parser, following `Modules/ModParser.lua` in `PathOfBuilding`.
 //!
-//! Each scan (pre-flag, form, tags, name, flags, suffix) removes the text it matches. Text left
-//! over is reported as [`ParseResult::unparsed_remainder`].
+//! A line is first looked up as a whole ([`specials`]). Otherwise the scans of [`parse`] each
+//! remove the phrase that they find. Text left over is in [`ParseResult::unparsed_remainder`].
 //!
-//! Known gaps against upstream: skill-name scans, jewel radius functions, cluster jewels,
-//! `nearby` rewrites, tags that need a threshold stat, and most `specialModList` entries.
+//! `docs/parity.md` lists where the modifiers differ from those of upstream on purpose.
 
-mod extra;
-mod flags;
-mod form;
-mod name_tables;
-mod names;
+mod modifier;
+mod nearby;
 mod normalize;
-mod pipeline;
-pub(crate) use pipeline::wrap_aura_mod;
-mod real_mods;
+mod parse;
+mod part;
 mod scan;
-pub(crate) mod spec;
-mod special;
+mod skill_type;
+mod skills;
 mod specials;
 mod tables;
-mod tags;
+mod tag;
+mod text;
+pub(crate) mod weapons;
 
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -29,7 +26,7 @@ use std::sync::{Arc, LazyLock, PoisonError, RwLock};
 
 use pob_core::mod_db::Mod;
 
-pub use special::KEYSTONE_STATS;
+pub(crate) use modifier::wrap_aura_mod;
 
 /// Result of parsing one line (`PoB` `parseMod` returns `(modList, extra)`).
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -60,27 +57,7 @@ impl ParseResult {
 /// Parses `line` without a cache.
 #[must_use]
 pub fn parse_mod(line: &str) -> ParseResult {
-    pipeline::parse_uncached(line)
-}
-
-/// Parses the stat lines of a keystone by name, ignoring case.
-///
-/// Returns `None` for keystones that are not in [`KEYSTONE_STATS`].
-#[must_use]
-pub fn parse_keystone(name: &str) -> Option<ParseResult> {
-    let (_, lines) = KEYSTONE_STATS
-        .iter()
-        .find(|(keystone, _)| keystone.eq_ignore_ascii_case(name))?;
-    let mut result = ParseResult::default();
-    for line in *lines {
-        let parsed = parse_line(line);
-        result.mods.extend(parsed.mods);
-        result.unparsed_remainder = match (result.unparsed_remainder, parsed.unparsed_remainder) {
-            (Some(a), Some(b)) => Some(format!("{a}; {b}")),
-            (a, b) => a.or(b),
-        };
-    }
-    Some(result)
+    parse::parse_uncached(line)
 }
 
 // Cache of parse results by line (`PoB` `parseModCache`). Parallel rankings parse the same lines

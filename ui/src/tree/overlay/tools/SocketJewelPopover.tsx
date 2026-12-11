@@ -13,8 +13,9 @@
 import type { JSX, RefObject } from "react";
 import type { JewelItemView, TreeNodeView } from "../../../backend/types";
 import type { Point, Size } from "../../tree-geometry";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 import { clampTooltipPosition } from "../../tree-geometry";
+import { useEscapeClose } from "../../choices/use-escape-close";
 
 const FALLBACK_POPOVER_SIZE: Size = { height: 180, width: 250 };
 
@@ -68,30 +69,19 @@ function usePopoverSize(ref: RefObject<HTMLElement | null>, measureKey: string):
 }
 
 function usePopoverDismiss(ref: RefObject<HTMLElement | null>, onClose: () => void): void {
-  const onCloseRef = useRef(onClose);
-  useEffect(() => {
-    onCloseRef.current = onClose;
-  }, [onClose]);
-
-  useEffect(() => {
-    function onKeyDown(event: KeyboardEvent): void {
-      if (event.key === "Escape" && !event.defaultPrevented) {
-        onCloseRef.current();
-      }
+  useEscapeClose(onClose);
+  const onMouseDown = useEffectEvent((event: MouseEvent): void => {
+    const element = ref.current;
+    if (element !== null && event.target instanceof Node && !element.contains(event.target)) {
+      onClose();
     }
-    function onMouseDown(event: MouseEvent): void {
-      const element = ref.current;
-      if (element !== null && event.target instanceof Node && !element.contains(event.target)) {
-        onCloseRef.current();
-      }
-    }
-    document.addEventListener("keydown", onKeyDown);
+  });
+  useEffect(() => {
     document.addEventListener("mousedown", onMouseDown);
     return (): void => {
-      document.removeEventListener("keydown", onKeyDown);
       document.removeEventListener("mousedown", onMouseDown);
     };
-  }, [ref]);
+  }, []);
 }
 
 /** Inline jewel picker opened by right-clicking an allocated jewel socket on the passive tree. */

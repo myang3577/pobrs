@@ -110,6 +110,11 @@ pub(super) fn calculate(
     // Upstream reserves right after the pools, so that `Low<Pool>` applies to later stages.
     reservation::calculate(env, doc, data, constants, out);
     resistances(env, out, breakdown.as_deref_mut());
+    for (name, value) in &out.numbers {
+        if name.contains("Resist") || name.contains("Reserved") {
+            env.db.state.set_stat(name, *value);
+        }
+    }
     energy_shield_armour_evasion(env, doc, out, &converted, breakdown.as_deref_mut());
     if let Some(b) = breakdown
         .as_deref_mut()
@@ -441,6 +446,7 @@ fn energy_shield_armour_evasion(
         out.set("EnergyShield", 0.0);
     }
     env.db.state.set_stat("EnergyShield", energy_shield);
+    env.db.state.set_stat("MaximumEnergyShield", energy_shield);
 }
 
 /// Action speed modifier (`calcs.actionSpeedMod`).

@@ -185,11 +185,18 @@ pub(super) fn build_env(
     }
     seed_base(&mut env, class, constants);
     tree::apply_tree(&mut env, doc, tree_data, data);
+    // The items read the flags of these modifiers.
+    config::apply_custom_mods(&mut env);
     let deferred_bonded = items::apply_items(&mut env, doc, data);
     tree::apply_allocates(&mut env, tree_data);
     items::finalize_bonded_items(&mut env, deferred_bonded, data);
     config::apply_config(&mut env, constants);
     tree::apply_pending_keystones(&mut env, tree_data);
+    if env.applied_keystones.contains("Hollow Palm Technique")
+        && items::hands_empty(&env, doc, data)
+    {
+        env.db.state.set_condition("HollowPalm", true);
+    }
     apply_gem_info(&mut env, doc, data);
     items::apply_quiver_bonus(&mut env);
     env
@@ -382,10 +389,7 @@ pub(super) fn resolve_class<'a>(
             .iter()
             .find(|class| class.name.eq_ignore_ascii_case(name))
     });
-    by_name.or_else(|| {
-        let id = spec?.class_id?;
-        tree_data.classes.iter().find(|class| class.id == id)
-    })
+    by_name.or_else(|| tree::spec_class(tree_data, spec?))
 }
 
 /// Creates a `Base` mod with the `Base` source.

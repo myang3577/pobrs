@@ -326,21 +326,27 @@ function previewNodesAllocation(
   return diffBetween(build, after, { allocated: true, nodeId: target, removedNodes: [] });
 }
 
+/** The stat change of a choice on a node. */
+function previewChoice(
+  build: BuildView,
+  next: BuildView,
+  context: PreviewContext & { readonly nodeId: number },
+): NodeDiffPreview {
+  const after = recalculate(next, context.baseStats, context.tree);
+  return diffBetween(build, after, { allocated: true, nodeId: context.nodeId, removedNodes: [] });
+}
+
 function previewMasteryEffect(
   build: BuildView,
   change: { readonly nodeId: number; readonly effectId: number },
   context: PreviewContext,
 ): NodeDiffPreview {
   const next = setMasteryEffect(build, change, context.tree);
-  const after = recalculate(next, context.baseStats, context.tree);
-  return diffBetween(build, after, {
-    allocated: true,
-    nodeId: change.nodeId,
-    removedNodes: [],
-  });
+  return previewChoice(build, next, { ...context, nodeId: change.nodeId });
 }
 
 export {
+  previewChoice,
   previewItemDiff,
   previewMasteryEffect,
   previewNodeDiff,

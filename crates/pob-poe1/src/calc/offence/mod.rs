@@ -209,7 +209,7 @@ fn calculate_enabled_skill(
     db.add_list(&trigger_mods);
     mods.extend(trigger_mods);
     // Upstream copies the keystone state for attacks only (`CalcOffence.lua:2029`).
-    if skill.is_attack() && db.flag(&["PreciseTechnique"], &cfg) {
+    if skill.is_attack() && env.keystones.iter().any(|name| name == "Precise Technique") {
         out.set_flag("PreciseTechnique", true);
     }
     let mut capture =

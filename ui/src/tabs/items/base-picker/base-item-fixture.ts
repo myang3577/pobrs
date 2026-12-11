@@ -10,6 +10,7 @@ function ringBase(name: string, overrides: Partial<BaseItemOption> = {}): BaseIt
     default_slot: "Ring 1",
     item_type: "Ring",
     label: name,
+    lines: ["Implicits: 0"],
     name,
     req_level: 1,
     sub_type: null,

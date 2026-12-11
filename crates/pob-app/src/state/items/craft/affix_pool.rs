@@ -4,12 +4,15 @@ use std::collections::{BTreeMap, HashSet};
 
 use pob_core::Game;
 use pob_data_gen::game_data::{AffixSource, AffixType, BaseItemDef, GameDataBundle, ItemAffixDef};
+use pob_poe2::calc::rune_influences;
+use pob_poe2::item::parse_item;
 use serde::{Deserialize, Serialize};
 
 use super::super::controls::find_item_ref;
 use super::ItemCraftState;
 use super::affix_match::{affix_group_key, affix_slot_limits, analyze_existing_mods};
 use super::identity::resolve_item_base;
+use super::source::{allows_base, is_pool, item_sources};
 use super::text::CraftText;
 use crate::{AppError, AppState};
 
@@ -19,10 +22,10 @@ pub const DEFAULT_AFFIX_GROUP_LIMIT: usize = 200;
 /// Filter parameters for [`AppState::available_item_affixes`].
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AffixQuery {
-    /// Restrict results to one affix type (defaults to `Prefix` and `Suffix` when `None`).
+    /// Restrict results to one affix type.
     #[serde(default)]
     pub affix_type: Option<AffixType>,
-    /// Restrict results to one modifier source table.
+    /// Restrict results to one source (defaults to the affix pools of the base when `None`).
     #[serde(default)]
     pub source: Option<AffixSource>,
     /// Case-insensitive substring matched against affix name, modifier lines, group, or tags.
@@ -71,6 +74,8 @@ pub struct ItemAffixPool {
     pub base_name: String,
     /// Item level parsed from the item text, if present.
     pub item_level: Option<u16>,
+    /// Sources that have modifiers for the item, with the affix pools of its base first.
+    pub sources: Vec<AffixSource>,
     /// Count of matched explicit/crafted/fractured prefixes currently on the item.
     pub prefix_count: usize,
     /// Count of matched explicit/crafted/fractured suffixes currently on the item.
@@ -92,6 +97,7 @@ pub struct ItemAffixPool {
 /// Effective spawn-weight tag sets for an item, tracking influence tags separately for Maven
 /// `Elevated` modifier weight evaluation.
 pub(super) struct EffectiveItemTags {
+    game: Game,
     /// All active tags (base tags, `default`, active influence tags, cluster skill tag).
     pub(super) all: HashSet<String>,
     /// Subset of `all` contributed by active item influences.
@@ -100,33 +106,12 @@ pub(super) struct EffectiveItemTags {
 
 impl EffectiveItemTags {
     /// Builds an [`EffectiveItemTags`] set with no active influences.
-    pub(super) fn from_tags(all: HashSet<String>) -> Self {
+    pub(super) fn from_tags(game: Game, all: HashSet<String>) -> Self {
         Self {
+            game,
             all,
             influence: HashSet::new(),
         }
-    }
-}
-
-/// Returns the modifier source tables eligible for `base` in `game`.
-///
-/// `PoE` 1 tinctures, grafts, and charm jewels do not yet have dedicated modifier tables exported.
-pub(super) fn allowed_sources_for_base(game: Game, base: &BaseItemDef) -> &'static [AffixSource] {
-    match base.item_type.as_str() {
-        "Jewel" => match base.sub_type.as_deref() {
-            Some("Cluster") => &[AffixSource::ClusterJewel],
-            Some("Abyss") => &[AffixSource::AbyssJewel],
-            _ => &[AffixSource::Jewel],
-        },
-        "Flask" => match game {
-            Game::Poe1 => &[AffixSource::Flask, AffixSource::Master],
-            Game::Poe2 => &[AffixSource::Flask],
-        },
-        "Charm" => &[AffixSource::Charm],
-        _ => match game {
-            Game::Poe1 => &[AffixSource::Explicit, AffixSource::Master],
-            Game::Poe2 => &[AffixSource::Explicit],
-        },
     }
 }
 
@@ -222,8 +207,11 @@ pub(super) fn effective_item_tags(
 ) -> EffectiveItemTags {
     let mut all: HashSet<String> = base.tags.iter().cloned().collect();
     all.insert("default".to_owned());
-    let mut tags = EffectiveItemTags::from_tags(all);
-    if game != Game::Poe1 {
+    let mut tags = EffectiveItemTags::from_tags(game, all);
+    if game == Game::Poe2 {
+        let influences = rune_influences(&parse_item(raw_text), base);
+        tags.all
+            .extend(influences.iter().map(|&tag| tag.to_owned()));
         return tags;
     }
     insert_influence_tags(base, &craft.influences, &mut tags);
@@ -244,24 +232,18 @@ fn is_elevated_affix(affix: &ItemAffixDef) -> bool {
 /// Mirrors upstream `ItemClass:GetModSpawnWeight`: the first matching key in `weight_keys` sets
 /// the base weight (0 prevents rolling; Maven `Elevated` affixes matched by an active influence
 /// tag receive weight 1000), and the first matching key in `weight_multiplier_keys` scales it by
-/// `multiplier / 100`. Crafting-bench (`Master`) modifiers match by `allowed_types`.
+/// `multiplier / 100`. Modifiers with `allowed_types` match by the base. Modifiers without both fit
+/// each item of their source.
 pub(super) fn affix_spawn_weight(
     affix: &ItemAffixDef,
     base: Option<&BaseItemDef>,
     tags: &EffectiveItemTags,
 ) -> Option<u32> {
-    if affix.source == AffixSource::Master {
-        let base = base?;
-        let matches_base = affix
-            .allowed_types
-            .iter()
-            .any(|allowed| allowed == &base.item_type)
-            || (base.tags.iter().any(|tag| tag == "rapier")
-                && affix
-                    .allowed_types
-                    .iter()
-                    .any(|allowed| allowed == "Thrusting One Handed Sword"));
-        return matches_base.then_some(1);
+    if !affix.allowed_types.is_empty() {
+        return allows_base(tags.game, affix, base?).then_some(1);
+    }
+    if affix.weight_keys.is_empty() {
+        return Some(1);
     }
     let elevated = is_elevated_affix(affix);
     let base_weight = affix
@@ -394,26 +376,14 @@ pub(super) fn group_affixes<'a>(
     groups
 }
 
-fn matches_query_filters(
-    affix: &ItemAffixDef,
-    query: &AffixQuery,
-    sources: &[AffixSource],
-    search: Option<&str>,
-) -> bool {
-    if !sources.contains(&affix.source) {
-        return false;
-    }
-    if query.source.is_some_and(|source| affix.source != source) {
-        return false;
-    }
-    let type_ok = match query.affix_type {
-        Some(expected) => affix.affix_type == expected,
-        None => matches!(affix.affix_type, AffixType::Prefix | AffixType::Suffix),
-    };
-    if !type_ok {
-        return false;
-    }
-    search.is_none_or(|needle| matches_search(affix, needle))
+fn matches_query_filters(affix: &ItemAffixDef, query: &AffixQuery, search: Option<&str>) -> bool {
+    query
+        .source
+        .map_or_else(|| is_pool(affix.source), |source| affix.source == source)
+        && query
+            .affix_type
+            .is_none_or(|affix_type| affix.affix_type == affix_type)
+        && search.is_none_or(|needle| matches_search(affix, needle))
 }
 
 impl AppState {
@@ -443,7 +413,7 @@ impl AppState {
                     craft.base_name
                 ))
             })?;
-        let sources = allowed_sources_for_base(doc.game, base);
+        let sources = item_sources(doc.game, base, craft);
         let tags = effective_item_tags(doc.game, base, craft, &raw.text, data);
         let search = query
             .search
@@ -452,19 +422,23 @@ impl AppState {
             .filter(|text| !text.is_empty())
             .map(str::to_ascii_lowercase);
 
-        let all_candidates = rollable_affix_candidates(data, base, sources, &tags);
+        let all_candidates = rollable_affix_candidates(data, base, &sources, &tags);
         let mod_lines = editor.affix_match_lines();
         let existing = analyze_existing_mods(&mod_lines, &all_candidates);
 
-        let matched: Vec<(&ItemAffixDef, u32)> = data
+        let available: Vec<(&ItemAffixDef, u32)> = data
             .item_affixes
             .iter()
-            .filter(|affix| matches_query_filters(affix, query, sources, search.as_deref()))
+            .filter(|affix| sources.contains(&affix.source))
             .filter_map(|affix| {
                 let weight = affix_spawn_weight(affix, Some(base), &tags)?;
                 Some((affix, weight))
             })
             .collect();
+        let matched = available
+            .iter()
+            .copied()
+            .filter(|(affix, _)| matches_query_filters(affix, query, search.as_deref()));
 
         let mut groups = group_affixes(matched);
         let total_groups = groups.len();
@@ -478,6 +452,10 @@ impl AppState {
             item_id,
             base_name: base.name.clone(),
             item_level: parse_item_level(&raw.text),
+            sources: sources
+                .into_iter()
+                .filter(|source| available.iter().any(|(affix, _)| affix.source == *source))
+                .collect(),
             prefix_count: existing.prefix_count,
             suffix_count: existing.suffix_count,
             max_prefixes,

@@ -6,6 +6,7 @@
 
 use std::collections::{BTreeSet, HashMap};
 
+use pob_core::mod_scalability::ModScalability;
 use pob_data_gen::game_data::{ArmourStats, BaseItemDef, GameDataBundle, WeaponStats};
 
 /// The parts of an item base that the parser reads.
@@ -65,13 +66,14 @@ impl ItemBase {
     }
 }
 
-/// Lookup table of item bases by name.
+/// Lookup table of item bases by name, with the rules for the values of modifier lines.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct ItemBases {
     bases: HashMap<String, ItemBase>,
     /// First byte and byte length of every base name. Limits the substrings that
     /// [`Self::find_in_name`] looks up.
     name_shapes: BTreeSet<(u8, usize)>,
+    pub(super) mod_scalability: ModScalability,
 }
 
 impl ItemBases {
@@ -85,7 +87,10 @@ impl ItemBases {
     /// `data.itemBases` keeps them.
     #[must_use]
     pub fn from_bundle(bundle: &GameDataBundle) -> Self {
-        let mut bases = Self::new();
+        let mut bases = Self {
+            mod_scalability: bundle.mod_scalability.clone(),
+            ..Self::new()
+        };
         for def in &bundle.bases {
             bases.insert(ItemBase::from_base_def(def));
         }

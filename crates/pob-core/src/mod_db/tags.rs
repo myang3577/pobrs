@@ -230,6 +230,15 @@ pub enum ModTag {
         /// Invert the result.
         neg: bool,
     },
+    /// Requires any listed condition on another actor (or none with `neg`).
+    ActorConditionList {
+        /// Actor name.
+        actor: String,
+        /// Condition names.
+        var_list: Vec<String>,
+        /// Invert the result.
+        neg: bool,
+    },
     /// Scales the value by a multiplier.
     Multiplier(MultiplierTag),
     /// Scales the value by a stat.
@@ -238,6 +247,13 @@ pub enum ModTag {
     PercentStat(PercentStatTag),
     /// Requires a stat threshold.
     StatThreshold(StatThresholdTag),
+    /// Requires the sum of stats to reach a threshold (`StatThreshold` with `statList`).
+    StatSumThreshold {
+        /// Stat names.
+        stat_list: Vec<String>,
+        /// Least sum.
+        threshold: f64,
+    },
     /// Requires a multiplier threshold.
     MultiplierThreshold(MultiplierThresholdTag),
     /// Caps the value at a fixed number or at a multiplier.
@@ -307,6 +323,13 @@ pub enum ModTag {
     SlotName {
         /// Slot name.
         slot_name: String,
+        /// Invert the result.
+        neg: bool,
+    },
+    /// Requires the item slot name to match any listed name (or none with `neg`).
+    SlotNameList {
+        /// Slot names.
+        slot_names: Vec<String>,
         /// Invert the result.
         neg: bool,
     },

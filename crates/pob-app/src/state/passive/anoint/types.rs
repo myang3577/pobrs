@@ -2,7 +2,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use super::super::node_power_types::{PowerStat, normalize_zero};
+use super::super::node_power::types::{PowerStat, normalize_zero};
 use crate::state::EvalCache;
 
 /// Stat change from anointing or instilling one passive tree notable.

@@ -7,8 +7,8 @@ use pob_data_gen::tree::PassiveTreeData;
 use pob_poe2::calc::{CalcResult, calculate_build};
 use serde_json::{Value, json};
 
-/// Passive nodes that each add one stat line. The node id is the index plus 2.
-const NODES: [&str; 11] = [
+/// Passive nodes, each with its stat lines. The node id is the index plus 2.
+const NODES: [&str; 12] = [
     "30% increased Movement Speed",
     "Ignore all Movement Penalties from Armour",
     "30% reduced Action Speed",
@@ -18,16 +18,27 @@ const NODES: [&str; 11] = [
     "10% increased Energy Shield Recharge Rate",
     "7% increased Energy Shield Recovery Rate",
     "Cannot Recharge Energy Shield",
-    "12.345% more Energy Shield Recharge Rate",
+    "12% more Energy Shield Recharge Rate\n13% more Energy Shield Recharge Rate",
     "20% increased Attack Speed",
+    "Can attack as though using a Quarterstaff while both of your hand slots are empty Unarmed Attacks that would use your Quarterstaff's damage gain: Physical Damage based on their Skill Level 10% more Attack Speed per 100 Item Evasion Rating on Equipped Armour Items +1% to Critical Hit Chance per 100 Item Energy Shield on Equipped Armour Items",
 ];
 
 fn tree() -> Result<PassiveTreeData, String> {
     let node = |id: usize, stats: &[&str]| {
         let mut node = serde_json::Map::new();
         node.insert("id".to_owned(), json!(id));
-        node.insert("name".to_owned(), json!("Node"));
-        node.insert("kind".to_owned(), json!("normal"));
+        node.insert(
+            "name".to_owned(),
+            json!(if id == 13 {
+                "Hollow Palm Technique"
+            } else {
+                "Node"
+            }),
+        );
+        node.insert(
+            "kind".to_owned(),
+            json!(if id == 13 { "keystone" } else { "normal" }),
+        );
         node.insert("stats".to_owned(), json!(stats));
         for key in [
             "ascendancy_name",
@@ -45,7 +56,12 @@ fn tree() -> Result<PassiveTreeData, String> {
         Value::Object(node)
     };
     let mut nodes = vec![node(1, &[])];
-    nodes.extend(NODES.iter().enumerate().map(|(i, s)| node(i + 2, &[*s])));
+    nodes.extend(
+        NODES
+            .iter()
+            .enumerate()
+            .map(|(i, s)| node(i + 2, &s.lines().collect::<Vec<_>>())),
+    );
     let class = json!({
         "id": 7, "name": "Sorceress", "start_node": 1, "ascendancies": [],
         "base_str": 7, "base_dex": 7, "base_int": 15
@@ -95,6 +111,7 @@ fn data() -> Result<GameDataBundle, String> {
         "bases": [
             base("Test Robe", "Body Armour", "armour", armour),
             base("Test Bow", "Bow", "weapon", weapon),
+            base("Test Quiver", "Quiver", "weapon", Value::Null),
         ]
     }));
     serde_json::from_value(bundle).map_err(|e| e.to_string())
@@ -398,4 +415,77 @@ mod leech_and_hit_stats {
         assert_eq!(result.mods[0].name, "GemLevel");
         assert_ne!(result.mods[0].tags, [] as [pob_core::mod_db::ModTag; 0]);
     }
+}
+
+#[test]
+fn hollow_palm_requires_empty_hands() -> Result<(), String> {
+    let armour = format!(
+        "{}{}",
+        ROBE.replace("Implicit: 0", "Implicit: 0\n+1000 to Evasion Rating"),
+        ROBE_SLOT
+    );
+    let plain = run(&[], &armour)?;
+    let hollow = run(&[11], &armour)?;
+    assert!(num(&hollow, "Speed") > num(&plain, "Speed"));
+    assert!(num(&hollow, "CritChance") > num(&plain, "CritChance"));
+    let equipped = format!(
+        "{}<Item id=\"2\">Rarity: NORMAL\nTest Bow\nTest Bow</Item><ItemSet id=\"1\"><Slot name=\"Body Armour\" itemId=\"1\"/><Slot name=\"Weapon 1\" itemId=\"2\"/></ItemSet>",
+        ROBE.replace("Implicit: 0", "Implicit: 0\n+1000 to Evasion Rating")
+    );
+    let with_weapon = run(&[11], &equipped)?;
+    let without_keystone = run(&[], &equipped)?;
+    assert_eq!(num(&with_weapon, "Speed"), num(&without_keystone, "Speed"));
+    assert_eq!(
+        num(&with_weapon, "CritChance"),
+        num(&without_keystone, "CritChance")
+    );
+    Ok(())
+}
+
+#[test]
+fn a_quiver_without_a_bow_leaves_the_hands_empty_for_hollow_palm() -> Result<(), String> {
+    let gear = |off_hand: &str| {
+        format!(
+            "{ROBE}<Item id=\"2\">Rarity: NORMAL\nTest Quiver</Item><ItemSet id=\"1\">\
+             <Slot name=\"Body Armour\" itemId=\"1\"/>{off_hand}</ItemSet>"
+        )
+    };
+    let empty = run(&[11], &gear(""))?;
+    let quiver = run(&[11], &gear(r#"<Slot name="Weapon 2" itemId="2"/>"#))?;
+    let no_keystone = run(&[], &gear(""))?;
+    assert!(num(&empty, "CritChance") > num(&no_keystone, "CritChance"));
+    for stat in ["CritChance", "Speed"] {
+        assert_eq!(num(&quiver, stat), num(&empty, stat), "{stat}");
+    }
+    Ok(())
+}
+
+#[test]
+fn hand_specific_damage_stays_local_to_the_matching_hand() -> Result<(), String> {
+    let bow = |line: &str, slot: &str| {
+        format!(
+            r#"<Item id="1">Rarity: RARE
+Test Bow
+Test Bow
+Implicit: 0
+{line}
+</Item><ItemSet id="1"><Slot name="{slot}" itemId="1"/></ItemSet>"#
+        )
+    };
+    let baseline = run(&[], &bow("", "Weapon 1"))?;
+    let wrong_hand = run(
+        &[],
+        &bow("Adds 270 to 315 Cold Damage in Off Hand", "Weapon 1"),
+    )?;
+    let right_hand = run(
+        &[],
+        &bow("Adds 270 to 315 Cold Damage in Main Hand", "Weapon 1"),
+    )?;
+    assert_eq!(
+        num(&wrong_hand, "ColdMinBase"),
+        num(&baseline, "ColdMinBase")
+    );
+    assert_eq!(num(&right_hand, "ColdMinBase"), 270.0);
+    assert_eq!(num(&right_hand, "ColdMaxBase"), 315.0);
+    Ok(())
 }

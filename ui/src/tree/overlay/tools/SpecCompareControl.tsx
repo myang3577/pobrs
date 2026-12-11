@@ -72,6 +72,8 @@ function SpecCompareControl({
           {" / "}
           <span className="compare-removed">-{state.diff.removed_nodes.length}</span>
           {" nodes"}
+          {state.diff.changed_overrides.length > 0 &&
+            `, ${state.diff.changed_overrides.length} changed`}
           {state.offGraphAdded > 0 && ` (${state.offGraphAdded} not on active tree)`}
         </span>
       )}

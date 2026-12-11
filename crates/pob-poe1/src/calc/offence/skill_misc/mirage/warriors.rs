@@ -11,7 +11,7 @@ use super::super::super::{SkillResult, SkillUse, calculate_skill_with, seed_offe
 use crate::calc::modlib::{modifier, skill_data};
 use crate::calc::output::Poe1CalcOutput;
 use crate::calc::setup::Env;
-use crate::mod_parser::spec::WEAPON_1H;
+use crate::mod_parser::weapons::WEAPON_1H;
 
 const REFLECTION: &str = "Reflection";
 const TAWHOAS_CHOSEN: &str = "Tawhoa's Chosen";
@@ -22,7 +22,7 @@ pub(in super::super::super) fn is_mirage_skill(skill: &MainSkill<'_>) -> bool {
 }
 
 fn is_one_handed_sword_attack(candidate: &Candidate<'_>) -> bool {
-    let sword = ModFlags::SWORD | ModFlags::from_bits(WEAPON_1H);
+    let sword = ModFlags::SWORD | WEAPON_1H;
     candidate.skill.has_type("Attack")
         && !candidate.skill.has_type("Totem")
         && !candidate.skill.has_type("SummonsTotem")

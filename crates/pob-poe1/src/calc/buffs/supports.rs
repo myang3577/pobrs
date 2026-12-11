@@ -63,7 +63,8 @@ fn extra_supports<'a>(
         .filter_map(|entry| {
             let level = entry.get("level")?.as_number()?.max(1.0).round() as u32;
             if let Some(ModValue::Text(id)) = entry.get("skillId") {
-                return support_by_id(data, id).map(|skill| granted_effect(skill, level));
+                let skill = support_by_id(data, id)?;
+                return Some(vec![granted_effect(skill, level)]);
             }
             let Some(ModValue::Text(name)) = entry.get("name") else {
                 return None;
@@ -73,9 +74,10 @@ fn extra_supports<'a>(
                     .iter()
                     .find(|g| g.is_support && g.name.eq_ignore_ascii_case(name))
             })?;
-            let skill = data.skill_for_gem(gem)?;
-            skill.is_support.then(|| granted_effect(skill, level))
+            let skills = gem_support_skills(data, gem);
+            Some(skills.map(|skill| granted_effect(skill, level)).collect())
         })
+        .flatten()
         .collect()
 }
 

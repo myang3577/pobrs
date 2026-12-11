@@ -59,6 +59,10 @@ impl DesktopState {
         self.edit(|state| state.rename_set(kind, set_id, title))
     }
 
+    pub(crate) fn move_tree_spec(&self, from: u32, to: u32) -> Result<BuildView, String> {
+        self.edit(|state| state.move_tree_spec(from, to))
+    }
+
     pub(crate) fn delete_set(&self, kind: SetKind, set_id: u32) -> Result<BuildView, String> {
         self.edit(|state| state.delete_set(kind, set_id))
     }
@@ -153,6 +157,15 @@ pub(crate) async fn rename_set(
         desktop.rename_set(kind, set_id, title)
     })
     .await
+}
+
+#[tauri::command]
+pub(crate) async fn move_tree_spec(
+    from: u32,
+    to: u32,
+    state: State<'_, DesktopState>,
+) -> Result<BuildView, String> {
+    run_blocking(state, move |desktop| desktop.move_tree_spec(from, to)).await
 }
 
 #[tauri::command]

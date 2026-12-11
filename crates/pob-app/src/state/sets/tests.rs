@@ -441,3 +441,35 @@ fn tree_spec_create_and_delete_undo_and_redo_restore_active_and_names() -> TestR
     assert_eq!(names(&state)?, (Some("Ranger"), None));
     Ok(())
 }
+
+#[test]
+fn moving_a_tree_spec_keeps_the_active_one() -> TestResult {
+    let mut state = state_with(SETS_XML)?;
+    state.create_set(SetKind::TreeSpec, Some("Third".to_owned()), false)?;
+    let order = |state: &AppState| -> Result<(Vec<usize>, u32), Box<dyn std::error::Error>> {
+        let build = doc(state)?;
+        // The specs have 2, 3, and 0 nodes.
+        let sizes = build.specs.iter().map(|spec| spec.nodes.len()).collect();
+        Ok((sizes, build.active_spec))
+    };
+    state.set_active_spec(2)?;
+    for (from, to, expected) in [
+        (1, 3, (vec![3, 0, 2], 1)),
+        (3, 1, (vec![2, 3, 0], 2)),
+        (2, 3, (vec![2, 0, 3], 3)),
+        (3, 2, (vec![2, 3, 0], 2)),
+        (1, 1, (vec![2, 3, 0], 2)),
+    ] {
+        state.move_tree_spec(from, to)?;
+        assert_eq!(order(&state)?, expected, "{from} to {to}");
+    }
+    state.undo()?;
+    assert_eq!(order(&state)?, (vec![2, 0, 3], 3));
+    for (from, to) in [(0, 1), (1, 4)] {
+        assert!(matches!(
+            state.move_tree_spec(from, to),
+            Err(AppError::NotFound(_))
+        ));
+    }
+    Ok(())
+}

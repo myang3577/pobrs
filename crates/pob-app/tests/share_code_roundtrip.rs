@@ -94,7 +94,7 @@ fn verify_game_roundtrip(game: Game) -> TestResult {
     let mut original = AppState::new();
     original.load_bundle(bundle.clone());
     original.import_build(starter_xml(game))?;
-    original.set_build_header(92, class_name, Some(ascendancy_name.to_owned()), bandit)?;
+    original.set_build_header(Some(92), class_name, Some(ascendancy_name), bandit)?;
     original.toggle_passive_node(2, 0)?;
     original.add_skill_group(Some("Utility".to_owned()), Some("Gloves".to_owned()))?;
     original.equip_custom_item(

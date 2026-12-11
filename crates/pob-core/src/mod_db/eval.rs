@@ -70,6 +70,15 @@ fn accepts(ctx: &dyn ModStore, tag: &ModTag, cfg: &EvalConfig) -> bool {
         ModTag::ActorCondition { actor, var, neg } => {
             gate::actor_condition(ctx, actor.as_deref(), var.as_deref(), *neg, cfg)
         }
+        ModTag::ActorConditionList {
+            actor,
+            var_list,
+            neg,
+        } => gate::actor_condition_list(ctx, actor, var_list, *neg, cfg),
+        ModTag::StatSumThreshold {
+            stat_list,
+            threshold,
+        } => gate::stat_sum_threshold(ctx, stat_list, *threshold, cfg),
         ModTag::ItemCondition(t) => item::item_condition(ctx, t, cfg),
         ModTag::SocketedIn(t) => item::socketed_in(t, cfg),
         _ => accepts_skill(ctx, tag, cfg),
@@ -85,12 +94,17 @@ fn accepts_skill(ctx: &dyn ModStore, tag: &ModTag, cfg: &EvalConfig) -> bool {
         ModTag::SkillId { skill_id } => cfg.skill_id.as_ref() == Some(skill_id),
         ModTag::SkillType { skill_type, neg } => cfg.skill_types.contains(skill_type) != *neg,
         ModTag::SkillTypeList { skill_types, neg } => {
-            let has = |skill_type| cfg.skill_types.contains(skill_type);
-            skill_types.iter().any(has) != *neg
+            skill_types.iter().any(|t| cfg.skill_types.contains(t)) != *neg
         }
         ModTag::SkillPart { skill_parts, neg } => gate::skill_part(skill_parts, *neg, cfg),
         ModTag::BaseFlag { base_flag, neg } => gate::base_flag(base_flag, *neg, cfg),
         ModTag::SlotName { slot_name, neg } => (cfg.slot_name.as_ref() == Some(slot_name)) != *neg,
+        ModTag::SlotNameList { slot_names, neg } => {
+            cfg.slot_name
+                .as_ref()
+                .is_some_and(|slot| slot_names.contains(slot))
+                != *neg
+        }
         _ => true,
     }
 }

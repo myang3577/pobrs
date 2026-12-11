@@ -15,6 +15,20 @@ pub(crate) fn condition(ctx: &dyn ModStore, vars: &[String], neg: bool, cfg: &Ev
     matched != neg
 }
 
+/// Reads a condition of another actor. A store without a link to the actor reads its own
+/// condition with the actor in the name, for example `EnemyChilled` for `Chilled` of `enemy`.
+fn has_actor_condition(ctx: &dyn ModStore, actor: &str, var: &str, cfg: &EvalConfig) -> bool {
+    if let Some(target) = query::find_actor(ctx, actor) {
+        return query::get_condition(target, var, cfg, false);
+    }
+    let mut own = actor.to_owned();
+    if let Some(first) = own.get_mut(..1) {
+        first.make_ascii_uppercase();
+    }
+    own.push_str(var);
+    cfg.actor.as_deref() == Some(actor) || query::get_condition(ctx, &own, cfg, false)
+}
+
 /// Checks `ActorCondition`.
 pub(crate) fn actor_condition(
     ctx: &dyn ModStore,
@@ -23,15 +37,41 @@ pub(crate) fn actor_condition(
     neg: bool,
     cfg: &EvalConfig,
 ) -> bool {
-    let target = match actor {
-        None => Some(ctx),
-        Some(name) => query::find_actor(ctx, name),
-    };
-    let matched = match (target, var) {
-        (Some(target), Some(var)) => query::get_condition(target, var, cfg, false),
-        _ => actor.is_some() && actor == cfg.actor.as_deref(),
+    let matched = match (actor, var) {
+        (Some(actor), Some(var)) => has_actor_condition(ctx, actor, var, cfg),
+        (None, Some(var)) => query::get_condition(ctx, var, cfg, false),
+        (Some(actor), None) => cfg.actor.as_deref() == Some(actor),
+        (None, None) => false,
     };
     matched != neg
+}
+
+/// Checks `ActorConditionList`: any listed condition of `actor` holds, inverted by `neg`.
+pub(crate) fn actor_condition_list(
+    ctx: &dyn ModStore,
+    actor: &str,
+    vars: &[String],
+    neg: bool,
+    cfg: &EvalConfig,
+) -> bool {
+    let matched = vars
+        .iter()
+        .any(|var| has_actor_condition(ctx, actor, var, cfg));
+    matched != neg
+}
+
+/// Checks `StatSumThreshold`.
+pub(crate) fn stat_sum_threshold(
+    ctx: &dyn ModStore,
+    stats: &[String],
+    threshold: f64,
+    cfg: &EvalConfig,
+) -> bool {
+    let sum: f64 = stats
+        .iter()
+        .map(|stat| query::get_stat(ctx, stat, cfg))
+        .sum();
+    sum >= threshold
 }
 
 /// Checks `StatThreshold`.

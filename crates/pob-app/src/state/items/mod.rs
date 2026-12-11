@@ -21,6 +21,7 @@ pub use controls::{
     AltVariantControl, ItemControlsMeta, ItemRollableMod, VariantSlot, item_controls_meta,
 };
 
+pub(in crate::state) use craft::identity::variant_base_lines;
 pub(in crate::state) use craft::rewrite_item_anoint;
 pub use craft::{
     AffixGroupOption, AffixQuery, AffixTierOption, ApplyAffixRequest, ClusterJewelAffixPool,

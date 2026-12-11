@@ -174,17 +174,6 @@ pub(in crate::calc::offence) fn hit_pass<'a>(
     let speeds = (action_speed, totem_action);
     let skill_speed = record_speed(env, skill, (db, cfg), speeds, &timing, out);
     costs::calculate(skill, db, cfg, out);
-    // Cost-based added damage (`PercentStat` on `LifeCost`) and Manaforged Arrows (`ManaCost`)
-    // read these from the skill store.
-    let life_cost = out.stat("LifeCost");
-    db.state.stats.insert("LifeCost".to_owned(), life_cost);
-    db.state
-        .stats
-        .insert("ManaCost".to_owned(), out.stat("ManaCost"));
-    db.state.stats.insert(
-        "LifeUnreservedAfterCost".to_owned(),
-        out.stat("LifeUnreserved") - life_cost,
-    );
     let shield_protects = env
         .db
         .flag(&["EnergyShieldProtectsMana"], &EvalConfig::default());
@@ -197,6 +186,15 @@ pub(in crate::calc::offence) fn hit_pass<'a>(
                 0.0
             },
     );
+    // Added damage that depends on the cost, and Manaforged Arrows, read these.
+    for stat in [
+        "LifeCost",
+        "LifeUnreserved",
+        "ManaCost",
+        "ManaCostPayablePool",
+    ] {
+        db.state.set_stat(stat, out.stat(stat));
+    }
     timing::hit_time::record(skill, db, cfg, out);
     let exerted = if skill.is_off_hand() {
         Vec::new()

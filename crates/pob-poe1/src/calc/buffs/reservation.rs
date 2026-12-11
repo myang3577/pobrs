@@ -1,10 +1,11 @@
 //! Reservation of life and mana by skills (`CalcPerform.lua:2090-2180`).
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 
 use pob_core::mod_db::{EvalConfig, ModDB, ModStore, ModType};
 
 use super::gems::GemEffect;
+use super::gems::buff_effect::SkillBuffSetup;
 use crate::calc::modlib::{round, skill_data_flag, skill_data_num, support_cost_multiplier};
 use crate::calc::output::Poe1CalcOutput;
 use crate::calc::setup::Env;
@@ -16,6 +17,15 @@ pub(in crate::calc) struct Reserved {
     pub(super) percent: f64,
     /// Part of `percent` from skills with `HasUncancellableReservation`.
     pub(super) uncancellable_percent: f64,
+}
+
+/// The sum of two reservations of mana and life.
+pub(super) fn add_reserved(total: [Reserved; 2], add: &[Reserved; 2]) -> [Reserved; 2] {
+    std::array::from_fn(|pool| Reserved {
+        flat: total[pool].flat + add[pool].flat,
+        percent: total[pool].percent + add[pool].percent,
+        uncancellable_percent: total[pool].uncancellable_percent + add[pool].uncancellable_percent,
+    })
 }
 
 fn reserve_one(
@@ -50,7 +60,7 @@ fn reserve_one(
     round(value / (1.0 + efficiency / 100.0) / efficiency_more).max(0.0)
 }
 
-pub(super) fn reservation(
+fn reservation(
     gem: &GemEffect<'_>,
     types: &BTreeSet<String>,
     skill_db: &dyn ModStore,
@@ -133,30 +143,33 @@ pub(super) fn reservation(
     ]
 }
 
-pub(in crate::calc) fn compute_skill_reservation(
-    skill_db: &mut ModDB<'_>,
-    active: &GemEffect<'_>,
-    effective_types: &BTreeSet<String>,
+/// Reservation of the active skill of `setup`.
+pub(super) fn skill_reservation(
+    setup: &SkillBuffSetup<'_>,
+    types: &BTreeSet<String>,
     cfg: &EvalConfig,
-    stats: &BTreeMap<String, f64>,
-    max_pools: [f64; 2],
 ) -> [Reserved; 2] {
-    let has_stat = |k: &str| stats.get(k).copied().unwrap_or(0.0) != 0.0;
-    let no_res_stat =
-        has_stat("base_skill_no_reservation") || has_stat("aura_skill_no_reservation");
-    let skill_reserved = if effective_types.contains("HasReservation") && !no_res_stat {
-        reservation(active, effective_types, skill_db, cfg)
-    } else {
-        [Reserved::default(); 2]
-    };
-    // `ModStore:GetStat`: floored, capped at 100, and 0 for an empty pool.
+    let has_stat = |k: &str| setup.stats.get(k).copied().unwrap_or(0.0) != 0.0;
+    if has_stat("base_skill_no_reservation") || has_stat("aura_skill_no_reservation") {
+        return [Reserved::default(); 2];
+    }
+    reservation(&setup.active, types, &setup.skill_db, cfg)
+}
+
+/// Sets the reservation that modifiers of the skill read (`ModStore:GetStat`): floored, capped
+/// at 100, and 0 for an empty pool.
+pub(super) fn set_reserved_stats(
+    skill_db: &mut ModDB<'_>,
+    reserved: [Reserved; 2],
+    max_pools: [f64; 2],
+) {
     for (idx, stat) in ["ManaReservedPercent", "LifeReservedPercent"]
         .into_iter()
         .enumerate()
     {
         let pool = max_pools[idx];
         let pct = if pool > 0.0 {
-            (skill_reserved[idx].percent + skill_reserved[idx].flat / pool * 100.0)
+            (reserved[idx].percent + reserved[idx].flat / pool * 100.0)
                 .floor()
                 .min(100.0)
         } else {
@@ -166,7 +179,6 @@ pub(in crate::calc) fn compute_skill_reservation(
             skill_db.state.set_stat(stat, pct);
         }
     }
-    skill_reserved
 }
 
 pub(in crate::calc) fn output_reservation(

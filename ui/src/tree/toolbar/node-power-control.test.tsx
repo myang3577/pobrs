@@ -17,7 +17,7 @@ import { createDeferred, openTab, renderLoadedPoe1 } from "../../testing/test-su
 import { demoBuild, demoTree } from "../../backend/mock-demo";
 import { describe, expect, it, vi } from "vitest";
 import type { PowerMode } from "../draw/node-power";
-import { mockNodePower } from "../../backend/mock-edits";
+import { mockNodePower } from "../../backend/mock-build/passive";
 import { useNodePower } from "./use-node-power";
 
 type Compute = (stat: PowerStat, weaponSet: AllocMode) => Promise<NodePowerResult>;

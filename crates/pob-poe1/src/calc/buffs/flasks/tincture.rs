@@ -6,7 +6,7 @@ use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModFlags, ModStore, ModType};
 
 use super::{PendingFlask, clamped_count, is_local_mod, merge_mods, mod_params_key, scale_mods};
 use crate::item::ItemRarity;
-use crate::mod_parser::spec::{WEAPON_MELEE, WEAPON_RANGED};
+use crate::mod_parser::weapons::{WEAPON_MELEE, WEAPON_RANGED};
 
 /// Active tincture data and pre-reservation tincture totals (`CalcPerform.lua:1910-1912`).
 #[derive(Default)]
@@ -94,13 +94,12 @@ pub(super) fn apply(db: &mut ModDB<'_>, pending: &PendingTinctures, mana_unreser
         );
     }
     let ranged = db.flag(&["TinctureRangedWeapons"], &cfg);
-    let melee_flag = ModFlags::from_bits(WEAPON_MELEE);
     for mods in merged.into_values() {
         for m in mods {
-            if ranged && m.flags.contains(melee_flag) {
+            if ranged && m.flags.contains(WEAPON_MELEE) {
                 let mut ranged_mod = m.clone();
-                ranged_mod.flags =
-                    ModFlags::from_bits((m.flags.bits() & !WEAPON_MELEE) | WEAPON_RANGED);
+                let other = ModFlags::from_bits(m.flags.bits() & !WEAPON_MELEE.bits());
+                ranged_mod.flags = other | WEAPON_RANGED;
                 db.add_mod(ranged_mod);
             }
             db.add_mod(m);

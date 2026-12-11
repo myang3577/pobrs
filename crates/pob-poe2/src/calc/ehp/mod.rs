@@ -117,10 +117,9 @@ fn enemy_crit(env: &Env, configured_evade: f64, out: &mut CalcOutput) -> f64 {
         .unwrap_or(ENEMY_CRIT_DAMAGE)
         + env.enemy_db.sum(ModType::Base, &["CritMultiplier"], &c);
     let crit_dmg_inc = 1.0
-        + (env
+        + env
             .enemy_db
             .sum(ModType::Inc, &["CritMultiplier"], &hit_cfg)
-            + env.db.sum(ModType::Inc, &["EnemyHitCritMultiplier"], &c))
             / 100.0;
     let enemy_crit_damage = (crit_dmg_base * crit_dmg_inc).max(0.0);
     let crit_effect =

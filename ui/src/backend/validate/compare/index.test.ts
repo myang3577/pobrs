@@ -17,6 +17,7 @@ const TREE = {
   added_nodes: [3],
   ascendancy_changed: true,
   changed_masteries: [{ from_effect: 1, node_id: 11, to_effect: 2 }],
+  changed_overrides: [],
   class_changed: false,
   removed_masteries: [],
   removed_nodes: [2],

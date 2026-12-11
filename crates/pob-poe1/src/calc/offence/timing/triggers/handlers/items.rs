@@ -6,7 +6,7 @@ use super::super::TriggerContext;
 use super::super::engine::{Rule, Trait};
 use super::super::sources::{Candidate, granted_trigger, same_slot, slots_match};
 use super::{Handler, attacks, hits, is_named};
-use crate::mod_parser::spec::WEAPON_1H;
+use crate::mod_parser::weapons::WEAPON_1H;
 
 /// Cooldown of skills that an item triggers with the effect of the gem, which has no cooldown.
 const GRANTED_GEM_COOLDOWN: f64 = 1.0;
@@ -192,7 +192,6 @@ fn socketed_by_cost<'h>(ctx: &TriggerContext<'_, '_>, key: &str) -> Option<Rule<
 
 /// Socketed spells that hits or kills trigger.
 fn socketed_on_hit<'h>(ctx: &'h TriggerContext<'_, '_>, key: &str) -> Option<Rule<'h>> {
-    let one_handed = ModFlags::from_bits(WEAPON_1H);
     let linked = move |flag: &'static str| {
         move |c: &Candidate<'_>| c.data_flag(flag) && slots_match(ctx.skill, &c.skill)
     };
@@ -201,7 +200,7 @@ fn socketed_on_hit<'h>(ctx: &'h TriggerContext<'_, '_>, key: &str) -> Option<Rul
         "mjolner" => Some(
             Rule::by_skill(move |c| {
                 hits(c)
-                    && c.has_flags(ModFlags::MACE | one_handed)
+                    && c.has_flags(ModFlags::MACE | WEAPON_1H)
                     && !slots_match(ctx.skill, &c.skill)
             })
             .shared_with(linked("triggeredByMjolner")),
@@ -214,7 +213,7 @@ fn socketed_on_hit<'h>(ctx: &'h TriggerContext<'_, '_>, key: &str) -> Option<Rul
         ),
         "cospri's malice" => Some(
             Rule::by_skill(move |c| {
-                c.has_type("Melee") && c.has_flags(ModFlags::SWORD | one_handed)
+                c.has_type("Melee") && c.has_flags(ModFlags::SWORD | WEAPON_1H)
             })
             .shared_with(|c| c.data_flag("triggeredByCospris") && same_slot(ctx.skill, &c.skill)),
         ),

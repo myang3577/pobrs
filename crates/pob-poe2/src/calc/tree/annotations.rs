@@ -40,7 +40,8 @@ pub fn passive_tree_annotations(
     let active = active_sockets(doc, spec, &skipped, ignore_limits);
     let (_, time_lost_radius_inc) = tree_node_inc_totals(tree, doc, spec, &skipped);
     PassiveTreeAnnotations {
-        anointed_nodes: anointed_nodes(doc, spec, tree, &active),
+        class_start_paths: Vec::new(),
+        anointed_nodes: anointed_nodes(doc, spec, (tree, bundle), &active),
         timeless_nodes: timeless_annotations(doc, spec, tree, bundle, &active),
         jewel_radii: jewel_radii(doc, spec, (tree, bundle), &active, time_lost_radius_inc),
     }
@@ -55,7 +56,7 @@ fn find_item(doc: &BuildDocument, id: u32) -> Option<&RawItem> {
 fn anointed_nodes(
     doc: &BuildDocument,
     spec: &TreeSpec,
-    tree: &PassiveTreeData,
+    (tree, bundle): (&PassiveTreeData, &GameDataBundle),
     active: &BTreeSet<u32>,
 ) -> Vec<AnointedNode> {
     let gear = active_item_set(doc).into_iter().flat_map(|set| {
@@ -72,7 +73,7 @@ fn anointed_nodes(
     let mut seen = BTreeSet::new();
     let mut anointed = Vec::new();
     for raw in gear.chain(jewels).filter_map(|id| find_item(doc, id)) {
-        let lines = enabled_lines(raw);
+        let lines = enabled_lines(raw, bundle);
         let nodes: Vec<_> = lines
             .iter()
             .filter_map(|text| allocated_node(tree, allocated_name(text)?))
