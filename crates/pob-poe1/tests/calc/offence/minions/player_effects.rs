@@ -135,3 +135,62 @@ fn friendly_minions_share_the_players_consecrated_ground() -> TestResult {
     assert_close(ground.stat("Minion.CurseEffectOnSelf"), 50.0);
     Ok(())
 }
+
+#[test]
+fn flasks_that_do_not_apply_to_the_player_can_apply_to_minions() -> TestResult {
+    let world = World::new()?;
+    let gear = [Gear {
+        slot: "Flask 1",
+        text: item("Granite Flask", &[]),
+    }];
+    let lines = &[
+        "Flasks do not apply to you",
+        "Your Minions use your Flasks when summoned",
+    ];
+    let spec = Spec {
+        gear: &gear,
+        nodes: &[2],
+        groups: SUMMON_GROUP,
+        ..Spec::default()
+    };
+    let nodes = [START_NODE, Node(2, "Belt", "normal", lines)];
+    let out = world.run_edited(&spec, &nodes, |_| {})?;
+    assert_close(out.stat("Armour"), 0.0);
+    assert_close(out.stat("Minion.Armour"), 1600.0);
+    Ok(())
+}
+
+#[test]
+fn hallowing_flame_adds_damage_to_the_hits_of_minions() -> TestResult {
+    let world = World::new()?;
+    let nodes = [
+        START_NODE,
+        Node(
+            2,
+            "Lines",
+            "normal",
+            &["Attacks with this weapon inflict Hallowing Flame on Hit"],
+        ),
+    ];
+    let config = [
+        ZERO_ENEMY_MITIGATION.as_slice(),
+        &[
+            r#"<Input name="conditionEnemyHallowingFlame" boolean="true"/>"#,
+            r#"<Input name="multiplierEnemyHallowingFlame" number="1"/>"#,
+        ],
+    ]
+    .concat();
+    let dps = |allocated: &[u32]| -> Result<f64, Box<dyn std::error::Error>> {
+        let spec = Spec {
+            nodes: allocated,
+            groups: SUMMON_GROUP,
+            config: &config,
+            ..Spec::default()
+        };
+        let out = world.run_edited(&spec, &nodes, |_| {})?;
+        Ok(out.stat("Minion.TotalDPS"))
+    };
+    // Physical hits gain 25% of their damage as fire damage.
+    assert_close(dps(&[2])?, dps(&[])? * 1.25);
+    Ok(())
+}

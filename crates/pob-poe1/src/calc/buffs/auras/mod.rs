@@ -439,6 +439,7 @@ pub(in crate::calc) fn apply(
     }
     minion_casts::add_spectre_mods(env, &mut pass);
     commit_buff_pass(env, pass, out);
+    super::named::share_hallowing_flame(env);
     super::apply_extra_auras(env);
     if let Some(guardian) = guardian.as_ref().filter(|_| env.mode.buffs()) {
         guardian.apply_extra_auras(env);

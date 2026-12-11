@@ -8,7 +8,7 @@ mod self_ailments;
 mod self_debuffs;
 mod states;
 
-pub(super) use states::apply_enemy_states;
+pub(super) use states::{apply_enemy_states, share_hallowing_flame};
 
 use pob_core::mod_db::{EvalConfig, Mod, ModFlags, ModStore, ModTag, ModType, MultiplierTag};
 

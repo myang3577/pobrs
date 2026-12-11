@@ -129,7 +129,7 @@ impl<'a> Minion<'a> {
         if self.uses_flasks {
             let flasks = &env.flask_recoveries;
             self.env.db.add_list(&flasks.minion_mods);
-            for condition in &flasks.conditions {
+            for condition in &flasks.minion_conditions {
                 self.env.db.state.set_condition(condition, true);
             }
         }

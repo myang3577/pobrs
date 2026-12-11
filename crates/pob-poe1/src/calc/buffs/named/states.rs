@@ -8,6 +8,7 @@ use pob_core::mod_db::{
 use super::has_condition;
 use crate::calc::buffs::skill_types;
 use crate::calc::setup::Env;
+use crate::mod_parser::wrap_aura_mod;
 
 /// Increased effect of buffs on the actor, as a factor.
 fn buff_effect(env: &Env<'_>) -> f64 {
@@ -41,7 +42,6 @@ pub(super) fn apply(env: &mut Env<'_>) {
     if env.db.flag(&["HerEmbrace"], &cfg) {
         her_embrace(env);
     }
-    hallowing_flame(env);
 }
 
 fn fanaticism(env: &mut Env<'_>) {
@@ -91,9 +91,9 @@ fn her_embrace(env: &mut Env<'_>) {
     add(env, "Her Embrace", mods);
 }
 
-/// Attacks against an enemy with Hallowing Flame gain physical damage as fire damage
-/// (`CalcPerform.lua:3510`).
-fn hallowing_flame(env: &mut Env<'_>) {
+/// Makes the attacks of the player and its allies against an enemy with Hallowing Flame gain
+/// physical damage as fire damage (`CalcPerform.lua:3510`).
+pub(in crate::calc::buffs) fn share_hallowing_flame(env: &mut Env<'_>) {
     const PERCENT: f64 = 25.0;
     let cfg = crate::calc::offence::main_skill_config(env);
     let inflicts = "Condition:CanInflictHallowingFlame";
@@ -109,6 +109,8 @@ fn hallowing_flame(env: &mut Env<'_>) {
         .unwrap_or_else(|| env.db.sum(ModType::Inc, &name, &global));
     let value = (PERCENT * (1.0 + magnitude / 100.0)).floor();
     let gain = Mod::number("PhysicalDamageGainAsFire", ModType::Base, value)
+        .with_source("Hallowing Flame")
+        .with_tag(ModTag::Unscalable)
         .with_tag(ModTag::ActorCondition {
             actor: Some("enemy".to_owned()),
             var: Some("HallowingFlame".to_owned()),
@@ -119,11 +121,8 @@ fn hallowing_flame(env: &mut Env<'_>) {
             actor: Some("enemy".to_owned()),
             ..MultiplierTag::default()
         }));
-    add(env, "Hallowing Flame", [gain]);
-    let buffs = env.db.state.multipliers.get("BuffOnSelf").copied();
     env.db
-        .state
-        .set_multiplier("BuffOnSelf", buffs.unwrap_or(0.0) + 1.0);
+        .add_mod(wrap_aura_mod(gain, "ExtraAura", false, Vec::new()));
 }
 
 /// States of the enemy that lower its damage or that make it take more damage.

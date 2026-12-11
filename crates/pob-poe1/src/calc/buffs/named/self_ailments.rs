@@ -6,7 +6,7 @@ use super::has_condition;
 use crate::calc::modlib::modifier;
 use crate::calc::setup::Env;
 
-/// An ailment, with the condition of an actor that has it.
+/// An ailment, with the condition of an actor that has it. The flag `name` also gives it.
 struct SelfAilment {
     name: &'static str,
     condition: &'static str,
@@ -74,7 +74,8 @@ impl SelfAilment {
     }
 
     fn mods(&self, env: &Env<'_>) -> Vec<Mod> {
-        if !has_condition(env, self.condition) {
+        let has_flag = env.db.flag(&[self.name], &EvalConfig::default());
+        if !has_flag && !has_condition(env, self.condition) {
             return Vec::new();
         }
         let effect = self.effect(env);

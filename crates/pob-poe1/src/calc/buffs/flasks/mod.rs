@@ -60,7 +60,7 @@ pub(in crate::calc) struct PendingFlaskRecoveries {
     tinctures: PendingTinctures,
     /// Modifiers that the flasks give to a minion, and the conditions of their use.
     pub(in crate::calc) minion_mods: Vec<Mod>,
-    pub(in crate::calc) conditions: Vec<String>,
+    pub(in crate::calc) minion_conditions: Vec<String>,
 }
 
 impl PendingFlaskRecoveries {
@@ -331,9 +331,6 @@ fn clamped_count(val: f64, max: usize) -> usize {
 
 fn resolve_active_flasks(db: &ModDB<'_>, pending: &[PendingFlask]) -> Vec<bool> {
     let cfg = EvalConfig::default();
-    if db.flag(&["FlasksDoNotApplyToPlayer"], &cfg) {
-        return vec![false; pending.len()];
-    }
     let mut active: Vec<bool> = pending.iter().map(|f| f.xml_active).collect();
     let left = db
         .sum(ModType::Base, &["LeftActiveMagicUtilityFlasks"], &cfg)
@@ -357,14 +354,18 @@ fn resolve_active_flasks(db: &ModDB<'_>, pending: &[PendingFlask]) -> Vec<bool> 
             active[idx] = true;
         }
     }
-    if db.flag(&["UtilityFlasksDoNotApplyToPlayer"], &cfg) {
-        for (slot_active, f) in active.iter_mut().zip(pending) {
-            if f.is_utility() {
-                *slot_active = false;
-            }
-        }
-    }
     active
+}
+
+/// Keeps the flasks that apply to the player. The other flasks can still apply to minions.
+fn retain_player_flasks(db: &ModDB<'_>, flasks: &mut Vec<PendingFlask>) {
+    let cfg = EvalConfig::default();
+    if db.flag(&["FlasksDoNotApplyToPlayer"], &cfg) {
+        flasks.clear();
+    }
+    if db.flag(&["UtilityFlasksDoNotApplyToPlayer"], &cfg) {
+        flasks.retain(|flask| !flask.is_utility());
+    }
 }
 
 fn snapshot_charge_gen(
@@ -458,11 +459,12 @@ pub(in crate::calc) fn apply(
         pending.clear();
         tinctures.items.clear();
     }
-    let conditions = active_conditions(&pending);
-    for condition in &conditions {
-        db.state.set_condition(condition, true);
-    }
     let minion_mods = minion_mods(db, &pending);
+    let minion_conditions = active_conditions(&pending);
+    retain_player_flasks(db, &mut pending);
+    for condition in active_conditions(&pending) {
+        db.state.set_condition(&condition, true);
+    }
     let mut merged: BTreeMap<String, Vec<Mod>> = BTreeMap::new();
     let mut flasks = Vec::new();
     for flask in pending {
@@ -492,7 +494,7 @@ pub(in crate::calc) fn apply(
         flasks,
         tinctures,
         minion_mods,
-        conditions,
+        minion_conditions,
     }
 }
 

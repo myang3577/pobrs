@@ -102,14 +102,25 @@ fn apply_pact(
         *value *= effect;
         db.add_mod(damage.with_source(&pact.skill.name));
     }
+    let pact_sum = |name: &str| pact_db.sum(ModType::Base, &[name], &cfg) * effect;
     if key == "Beidat" {
-        let pact_sum = |name: &str| pact_db.sum(ModType::Base, &[name], &cfg) * effect;
         let coverage = BeidatCoverage {
             projectiles: pact_sum("BeidatAdditionalProjectiles"),
             beam_chains: pact_sum("BeidatAdditionalBeamChains"),
             cascades: pact_sum("BeidatAdditionalCascades"),
         };
         apply_beidat_coverage(skill, db, skill_cfg, &coverage, out);
+    }
+    if key == "Ktash" {
+        out.set(
+            "KtashSoulRefundChance",
+            pact_sum("KtashPactSoulRefundChance"),
+        );
+        if let Some(&duration) = out.stats.get("SoulGainPreventionDuration") {
+            let scale = 1.0 + pact_sum("KtashPactSoulGainPrevention") / 100.0;
+            let duration = timing::tick_round(duration * scale).max(1.0 / SERVER_TICK_RATE);
+            out.set("SoulGainPreventionDuration", duration);
+        }
     }
 }
 
