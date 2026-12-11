@@ -3,7 +3,7 @@
 use pob_core::mod_db::{KeywordFlags, ModTag};
 
 use crate::mod_parser::modifiers::{base, capitalize, entry, flag, inc, list, more};
-use crate::mod_parser::special::captured::trigger_on_crit;
+use crate::mod_parser::special::captured::{bloodbarrier, trigger_on_crit};
 use crate::mod_parser::tags::{condition, skill_type, socketed_in};
 
 special_lines! {
@@ -79,6 +79,9 @@ special_lines! {
                 .with_tag(skill_type("Projectile"))
                 .with_tag(skill_type("Spell")),
         ],
+        "inflict corrupted blood for ([%d%.]+) seconds on block, dealing ([%d%.]+)%% of your maximum life as physical damage per second" => {
+            bloodbarrier(c)
+        },
         "your hits treat cold resistance as (%d+)%% higher than actual value" => [
             base("ColdPenetration", -c.num(1)).with_keyword_flags(KeywordFlags::HIT),
         ],

@@ -95,14 +95,19 @@ fn presence_damage_contributing_to_ignite_lets_every_other_type_ignite() {
         "All Damage from you and Allies in your Presence contributes to Flammability and Ignite Magnitudes",
     );
     assert!(result.is_complete());
-    let names: Vec<&str> = result.mods.iter().map(|m| m.name.as_str()).collect();
-    assert_eq!(
-        names,
-        [
-            "ColdCanIgnite",
-            "LightningCanIgnite",
-            "ChaosCanIgnite",
-            "PhysicalCanIgnite"
-        ]
-    );
+    for (modifier, name) in result.mods.iter().zip([
+        "ColdCanIgnite",
+        "LightningCanIgnite",
+        "ChaosCanIgnite",
+        "PhysicalCanIgnite",
+    ]) {
+        assert_eq!(modifier.name, "ExtraAura");
+        let pob_core::mod_db::ModValue::ListEntry(entry) = &modifier.value else {
+            panic!("{modifier:?}");
+        };
+        assert!(matches!(
+            entry.get("mod"),
+            Some(pob_core::mod_db::ModValue::Text(json)) if json.contains(name)
+        ));
+    }
 }

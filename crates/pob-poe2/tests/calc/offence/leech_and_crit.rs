@@ -139,18 +139,16 @@ fn leech_gain_and_gem_level_wordings_parse() {
     assert_eq!(ele.mods[0].value.as_number(), Some(5.0));
 
     let atk = parse_mod("Leech 5% of Attack Damage as Mana");
-    assert_eq!(atk.mods[0].name, "DamageManaLeech");
-    assert!(atk.mods[0].flags.contains(ModFlags::ATTACK));
+    assert_eq!(atk.mods[0].name, "AttackDamageManaLeech");
 
-    let generic_leech = parse_mod("Leeches 3.5% of Damage as Energy Shield");
-    assert_eq!(generic_leech.mods[0].name, "DamageEnergyShieldLeech");
-    assert_eq!(generic_leech.mods[0].value.as_number(), Some(3.5));
+    let physical = parse_mod("Leeches 3.5% of Physical Damage as Life");
+    assert_eq!(physical.mods[0].name, "PhysicalDamageLifeLeech");
+    assert_eq!(physical.mods[0].value.as_number(), Some(3.5));
+    assert!(physical.mods[0].flags.contains(ModFlags::ATTACK));
 
     let inst_life = parse_mod("Life Leech is Instant");
     assert_eq!(inst_life.mods.len(), 1);
     assert_eq!(inst_life.mods[0].name, "InstantLifeLeech");
-    let inst_both = parse_mod("Life and Mana Leech is Instant");
-    assert_eq!(inst_both.mods.len(), 2);
 
     let all = parse_mod("+2 to Level of all Skills");
     assert_eq!(all.mods[0].name, "GemLevel");

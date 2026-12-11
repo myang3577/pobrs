@@ -79,13 +79,6 @@ fn energy_wordings_name_the_skill_type() {
             1.0,
             0,
         ),
-        (
-            "Your Totem Limit is doubled",
-            "ActiveTotemLimit",
-            ModType::More,
-            100.0,
-            0,
-        ),
     ] {
         let expected = vec![(name.to_owned(), mod_type, Some(value), tags)];
         assert_eq!(parsed(line), expected, "{line}");

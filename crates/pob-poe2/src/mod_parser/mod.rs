@@ -25,7 +25,7 @@ mod special;
 mod tables;
 mod tags;
 
-use pob_core::mod_db::Mod;
+use pob_core::mod_db::{Mod, ModTag};
 
 pub use cache::parse_shared;
 pub(crate) use gem_level::with_gem_types;
@@ -71,7 +71,19 @@ pub fn parse_mod(line: &str) -> ParseResult {
 
 fn parse_uncached(line: &str) -> ParseResult {
     let line = squash(&line.to_lowercase());
-    special::parse_special(&line).unwrap_or_else(|| parse::parse_phrases(&line))
+    let result = special::parse_special(&line).unwrap_or_else(|| parse::parse_phrases(&line));
+    if result.mods.iter().any(divides_by_zero) {
+        return ParseResult::unparsed(&line);
+    }
+    result
+}
+
+fn divides_by_zero(modifier: &Mod) -> bool {
+    modifier.tags.iter().any(|tag| match tag {
+        ModTag::PerStat(tag) => tag.div == Some(0.0),
+        ModTag::Multiplier(tag) => tag.div == Some(0.0),
+        _ => false,
+    })
 }
 
 /// Parses a line and tags every mod with `source`, for example `Item:Foo`.

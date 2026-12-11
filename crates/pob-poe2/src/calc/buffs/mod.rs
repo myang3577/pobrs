@@ -1,5 +1,6 @@
 //! Persistent Spirit buffs, heralds, auras, and active-skill self-buffs (`CalcPerform.lua`).
 
+mod extra_auras;
 mod granted_effects;
 mod modifier_scaling;
 mod other_weapon_set;
@@ -15,6 +16,7 @@ use pob_data_gen::tree::PassiveTreeData;
 
 use crate::mod_parser::with_gem_types;
 
+pub(super) use extra_auras::apply_extra_auras;
 pub(super) use granted_effects::granted_effects;
 pub(in crate::calc) use modifier_scaling::{merge_mod, scale_in, scale_one};
 

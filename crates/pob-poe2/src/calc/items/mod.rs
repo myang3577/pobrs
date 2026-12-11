@@ -9,6 +9,7 @@ mod local_mods;
 mod resist_modifiers;
 mod rune_infer;
 mod runes;
+mod slot_tags;
 mod slots;
 
 pub use base::find_base;
@@ -223,6 +224,7 @@ enum Held {
 /// Facts about one item that decide where its modifier lines go.
 struct ItemContext {
     source: String,
+    slot: String,
     sockets: u32,
     is_armour: bool,
     is_shield: bool,
@@ -291,6 +293,7 @@ fn apply_item(
     };
     let ctx = ItemContext {
         source: format!("Item:{}", item.name),
+        slot: slot.trim_end_matches(" Swap").to_owned(),
         sockets: u32::try_from(filled.count()).unwrap_or(0),
         is_armour: base.is_some_and(|b| b.armour.is_some()),
         is_shield: base
@@ -483,6 +486,9 @@ fn apply_mod_body(
     }
     let lower = body.to_lowercase();
     for m in result.mods {
+        let Some(m) = slot_tags::resolve(m, &ctx.slot) else {
+            continue;
+        };
         // Upstream keeps the original modifier and adds a second one scaled by the effect
         // (`Item.lua:2831`). `PercentStat` rounds each of them up separately.
         let mut extra = m.clone();

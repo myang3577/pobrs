@@ -441,6 +441,7 @@ fn energy_shield_armour_evasion(
         out.set("EnergyShield", 0.0);
     }
     env.db.state.set_stat("EnergyShield", energy_shield);
+    env.db.state.set_stat("MaximumEnergyShield", energy_shield);
 }
 
 /// Action speed modifier (`calcs.actionSpeedMod`).

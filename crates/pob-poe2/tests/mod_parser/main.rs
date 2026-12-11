@@ -138,8 +138,7 @@ fn parses_speed_and_damage_with_flags() {
     let m = single("12% increased Attack Damage");
     assert_eq!((m.name.as_str(), m.flags), ("Damage", ModFlags::ATTACK));
     let m = single("20% increased Critical Hit Chance for Attacks");
-    assert_eq!(m.name, "CritChance");
-    assert_eq!(m.keyword_flags, KeywordFlags::ATTACK);
+    assert_eq!((m.name.as_str(), m.flags), ("CritChance", ModFlags::ATTACK));
 }
 
 #[test]
@@ -282,7 +281,7 @@ fn parses_conditions() {
 
 #[test]
 fn reports_unparsed_remainder() {
-    let result = parse_mod("Gain Tailwind on Skill use");
+    let result = parse_mod("Gain an unknown benefit on Skill use");
     assert_eq!(result.mods, [] as [Mod; 0]);
     assert!(result.unparsed_remainder.is_some());
     assert!(!result.is_complete());

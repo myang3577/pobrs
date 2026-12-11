@@ -7,7 +7,7 @@ use crate::mod_parser::modifiers::{
 };
 use crate::mod_parser::parse::damage_type;
 use crate::mod_parser::scan::Captures;
-use crate::mod_parser::tags::{TagFields, multiplier, skill_type};
+use crate::mod_parser::tags::{TagFields, multiplier, percent_stat, skill_id, skill_type};
 
 /// `convert #% of <type> damage of <flag> skills to <type> damage`.
 pub(super) fn convert_damage_of_skills(c: &Captures) -> Option<Vec<Mod>> {
@@ -141,4 +141,23 @@ pub(super) fn leech_based_only_on(c: &Captures) -> Option<Vec<Mod>> {
 pub(super) fn trigger_on_crit(skill: &str) -> Option<Vec<Mod>> {
     let data = |key| skill_data(key, 1.0.into()).with_tag(ModTag::skill_name(&[skill]));
     Some(vec![data("triggered"), data("triggerOnCrit")])
+}
+
+/// `inflict corrupted blood for # seconds on block, dealing #% of your maximum life ...`. Upstream
+/// sets skill stats, and the calculation reads the skill data that they set.
+pub(super) fn bloodbarrier(c: &Captures) -> Option<Vec<Mod>> {
+    let grant = entry(&[
+        ("skillId", "BloodbarrierPlayer".into()),
+        ("level", 1.0.into()),
+        ("noSupports", true.into()),
+        ("name", "Bloodbarrier".into()),
+    ]);
+    let skill = || skill_id("BloodbarrierPlayer");
+    Some(vec![
+        list("ExtraSkill", grant),
+        base("PrimaryDuration", c.num(1)).with_tag(skill()),
+        base("PhysicalDot", c.num(2))
+            .with_tag(skill())
+            .with_tag(percent_stat("Life", 1.0)),
+    ])
 }

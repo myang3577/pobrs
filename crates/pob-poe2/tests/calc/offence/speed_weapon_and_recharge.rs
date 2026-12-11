@@ -7,7 +7,7 @@ use pob_data_gen::tree::PassiveTreeData;
 use pob_poe2::calc::{CalcResult, calculate_build};
 use serde_json::{Value, json};
 
-/// Passive nodes that each add one stat line. The node id is the index plus 2.
+/// Passive nodes, each with its stat lines. The node id is the index plus 2.
 const NODES: [&str; 11] = [
     "30% increased Movement Speed",
     "Ignore all Movement Penalties from Armour",
@@ -18,7 +18,7 @@ const NODES: [&str; 11] = [
     "10% increased Energy Shield Recharge Rate",
     "7% increased Energy Shield Recovery Rate",
     "Cannot Recharge Energy Shield",
-    "12.345% more Energy Shield Recharge Rate",
+    "12% more Energy Shield Recharge Rate\n13% more Energy Shield Recharge Rate",
     "20% increased Attack Speed",
 ];
 
@@ -45,7 +45,12 @@ fn tree() -> Result<PassiveTreeData, String> {
         Value::Object(node)
     };
     let mut nodes = vec![node(1, &[])];
-    nodes.extend(NODES.iter().enumerate().map(|(i, s)| node(i + 2, &[*s])));
+    nodes.extend(
+        NODES
+            .iter()
+            .enumerate()
+            .map(|(i, s)| node(i + 2, &s.lines().collect::<Vec<_>>())),
+    );
     let class = json!({
         "id": 7, "name": "Sorceress", "start_node": 1, "ascendancies": [],
         "base_str": 7, "base_dex": 7, "base_int": 15
