@@ -1,7 +1,7 @@
 //! Macros for the tables of the parser. Each entry names the captures of its pattern `c`.
 
 /// A table of whole lines. An entry gives the modifiers of the line in brackets, or an expression
-/// in braces that gives an `Option<Vec<Mod>>`.
+/// in braces that gives them. A `None` there means that the line is not valid.
 macro_rules! special_lines {
     (
         $(#[$doc:meta])*
@@ -17,7 +17,7 @@ macro_rules! special_lines {
         ),)*];
     };
     (@mods [$($modifier:tt)*]) => { Some(vec![$($modifier)*]) };
-    (@mods $mods:block) => { $mods };
+    (@mods $mods:block) => { Option::<Vec<pob_core::mod_db::Mod>>::from($mods) };
 }
 
 /// A table of phrases. An entry gives the scope of the phrase.

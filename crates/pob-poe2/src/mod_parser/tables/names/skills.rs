@@ -6,7 +6,6 @@ use crate::mod_parser::scope::names;
 use crate::mod_parser::tags::skill_type;
 
 phrases! {
-    /// Projectiles, totems, minions, and other skill stats.
     pub(in crate::mod_parser) static SKILLS |c| {
         "projectile" => names(&["ProjectileCount"]),
         "projectiles" => names(&["ProjectileCount"]),

@@ -6,7 +6,6 @@ use crate::mod_parser::modifiers::{allies_aura, base, enemy, flag, more, pascal_
 use crate::mod_parser::tags::{at_least, condition, enemy_condition, stat_at_least_stat};
 
 special_lines! {
-    /// Knockback, culling strike, and Intimidate.
     pub(in crate::mod_parser) static STUN_AND_CULLING |c| {
         "cannot knock enemies back" => [flag("CannotKnockback")],
         "knocks enemies back on hit" => [flag("Knockback")],
@@ -67,7 +66,7 @@ special_lines! {
         "culling strike against enemies you mark" => [
             flag("CanCull").with_tag(enemy_condition("Marked")),
         ],
-        "nearby allies have culling strike" => [allies_aura(flag("CanCull"))],
+        "nearby allies have culling strike" => [allies_aura(&flag("CanCull"))],
         "hits that stun enemies have culling strike" => [
             flag("CanCull").with_tag(condition("AlwaysStunning")),
         ],
@@ -75,33 +74,33 @@ special_lines! {
             flag("CanCull").with_tag(condition("AlwaysHeavyStunning")),
         ],
         "permanently intimidate enemies on block" => [
-            enemy(flag("Condition:Intimidated")).with_tag(condition("BlockedRecently")),
+            enemy(&flag("Condition:Intimidated")).with_tag(condition("BlockedRecently")),
         ],
         "with a murderous eye jewel socketed, intimidate enemies for (%d) seconds on hit with attacks" => [
-            enemy(flag("Condition:Intimidated"))
+            enemy(&flag("Condition:Intimidated"))
                 .with_tag(condition("HaveMurderousEyeJewelIn{SlotName}")),
         ],
         "enemies taunted by your warcries are intimidated" => [
-            enemy(flag("Condition:Intimidated").with_tag(condition("Taunted")))
+            enemy(&flag("Condition:Intimidated").with_tag(condition("Taunted")))
                 .with_tag(condition("UsedWarcryRecently")),
         ],
         "intimidate enemies for (%d+) seconds on block while holding a shield" => [
-            enemy(flag("Condition:Intimidated"))
+            enemy(&flag("Condition:Intimidated"))
                 .with_tag(condition("BlockedRecently"))
                 .with_tag(condition("UsingShield")),
         ],
         "intimidate enemies on hit if you've cast (.-) in the past (%d+) seconds" => [
-            enemy(flag("Condition:Intimidated"))
+            enemy(&flag("Condition:Intimidated"))
                 .with_flags(ModFlags::HIT)
                 .with_tag(condition(&format!("SelfCast{}", pascal_case(c.text(1))))),
         ],
         "intimidate enemies for (%d+) seconds on hit with attacks while at maximum endurance charges" => [
-            enemy(flag("Condition:Intimidated"))
+            enemy(&flag("Condition:Intimidated"))
                 .with_tag(stat_at_least_stat("EnduranceCharges", "EnduranceChargesMax"))
                 .with_tag(condition("HitRecently")),
         ],
         "nearby enemies are intimidated while you have rage" => [
-            enemy(flag("Condition:Intimidated")).with_tag(at_least("RageStack", 1.0)),
+            enemy(&flag("Condition:Intimidated")).with_tag(at_least("RageStack", 1.0)),
         ],
     }
 }

@@ -3,7 +3,6 @@
 use crate::mod_parser::scope::names;
 
 phrases! {
-    /// Flasks, charms, and other stats.
     pub(in crate::mod_parser) static FLASKS_AND_MISC |c| {
         "movement speed" => names(&["MovementSpeed"]),
         "attack, cast and movement speed" => names(&["Speed", "MovementSpeed"]),

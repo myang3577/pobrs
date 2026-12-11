@@ -4,7 +4,6 @@ use crate::mod_parser::scope::names;
 use crate::mod_parser::tags::skill_type;
 
 phrases! {
-    /// Attributes, life, mana, spirit, and costs.
     pub(in crate::mod_parser) static ATTRIBUTES_AND_POOLS |c| {
         "strength" => names(&["Str"]),
         "dexterity" => names(&["Dex"]),

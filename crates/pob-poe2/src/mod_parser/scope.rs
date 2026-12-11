@@ -113,29 +113,29 @@ impl Scope {
         self
     }
 
-    pub(super) fn to_minions(self) -> Self {
+    pub(super) fn for_minions(self) -> Self {
         self.aimed(Target::Minions)
     }
 
-    pub(super) fn to_enemies(self) -> Self {
+    pub(super) fn for_enemies(self) -> Self {
         self.aimed(Target::Enemies)
     }
 
-    pub(super) fn to_skill(self, tag: ModTag) -> Self {
+    pub(super) fn for_skill(self, tag: ModTag) -> Self {
         self.aimed(Target::Skill(Box::new(tag)))
     }
 
-    pub(super) fn to_own_auras(self) -> Self {
+    pub(super) fn for_own_auras(self) -> Self {
         self.aimed(Target::OwnAuras {
             banners_only: false,
         })
     }
 
-    pub(super) fn to_own_banners(self) -> Self {
+    pub(super) fn for_own_banners(self) -> Self {
         self.aimed(Target::OwnAuras { banners_only: true })
     }
 
-    pub(super) fn as_aura(self) -> Self {
+    pub(super) fn for_aura(self) -> Self {
         self.aimed(Target::Aura)
     }
 

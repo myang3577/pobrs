@@ -11,7 +11,6 @@ use crate::mod_parser::tags::{
 };
 
 special_lines! {
-    /// Damage taken and avoidance.
     pub(in crate::mod_parser) static DAMAGE_TAKEN |c| {
         "chaos damage t?a?k?e?n? ?does not bypass energy shield" => [
             flag("ChaosNotBypassEnergyShield"),
@@ -29,16 +28,16 @@ special_lines! {
         "chaos damage is taken from mana before life" => [
             base("ChaosDamageTakenFromManaBeforeLife", 100.0),
         ],
-        "minions take (%d+)%% increased damage" => [minion(inc("DamageTaken", c.num(1)))],
-        "minions take (%d+)%% reduced damage" => [minion(inc("DamageTaken", -c.num(1)))],
+        "minions take (%d+)%% increased damage" => [minion(&inc("DamageTaken", c.num(1)))],
+        "minions take (%d+)%% reduced damage" => [minion(&inc("DamageTaken", -c.num(1)))],
         "you and your minions take (%d+)%% reduced reflected (%w+) damage" => [
             inc(&format!("{}ReflectedDamageTaken", capitalize(c.text(2))), -c.num(1))
                 .with_tag(ModTag::Unscalable),
-            minion(inc(&format!("{}ReflectedDamageTaken", capitalize(c.text(2))), -c.num(1)).with_tag(ModTag::Unscalable)),
+            minion(&inc(&format!("{}ReflectedDamageTaken", capitalize(c.text(2))), -c.num(1)).with_tag(ModTag::Unscalable)),
         ],
         "you and your minions take (%d+)%% reduced reflected damage" => [
             inc("ReflectedDamageTaken", -c.num(1)).with_tag(ModTag::Unscalable),
-            minion(inc("ReflectedDamageTaken", -c.num(1)).with_tag(ModTag::Unscalable)),
+            minion(&inc("ReflectedDamageTaken", -c.num(1)).with_tag(ModTag::Unscalable)),
         ],
         "damage cannot be reflected" => [
             more("ReflectedDamageTaken", -100.0).with_tag(ModTag::Unscalable),
@@ -65,7 +64,7 @@ special_lines! {
         "cannot block attack damage" => [flag("CannotBlockAttacks")],
         "cannot block spells" => [flag("CannotBlockSpells")],
         "cannot block spell damage" => [flag("CannotBlockSpells")],
-        "monsters cannot block your attacks" => [enemy(flag("CannotBlockAttacks"))],
+        "monsters cannot block your attacks" => [enemy(&flag("CannotBlockAttacks"))],
         "damage t?a?k?e?n? from blocked hits cannot bypass energy shield" => [
             flag("BlockedDamageDoesntBypassES").with_tag(condition("EVBypass").negated()),
         ],
@@ -136,7 +135,7 @@ special_lines! {
             flag("NoEnergyShieldRegen"),
         ],
         "enemies you (%a+) cannot recharge energy shield" => [
-            enemy(flag("NoEnergyShieldRecharge")).with_tag(condition(&capitalize(c.text(1)))),
+            enemy(&flag("NoEnergyShieldRecharge")).with_tag(condition(&capitalize(c.text(1)))),
         ],
         "left ring slot: you cannot recharge or regenerate energy shield" => [
             flag("NoEnergyShieldRecharge").with_tag(slot_number(1)),
@@ -186,7 +185,7 @@ special_lines! {
             set("LightningResist", 0.0),
         ],
         "chaos resistance is zero" => [set("ChaosResist", 0.0)],
-        "nearby enemies' chaos resistance is (%d+)" => [enemy(set("ChaosResist", c.num(1)))],
+        "nearby enemies' chaos resistance is (%d+)" => [enemy(&set("ChaosResist", c.num(1)))],
         "your maximum resistances are (%d+)%%" => [
             set("FireResistMax", c.num(1)),
             set("ColdResistMax", c.num(1)),
@@ -200,11 +199,11 @@ special_lines! {
             flag("ElementalResistMaxIsHighestResistMax"),
         ],
         "nearby enemies have (%d+)%% increased fire and cold resistances" => [
-            enemy(inc("FireResist", c.num(1))),
-            enemy(inc("ColdResist", c.num(1))),
+            enemy(&inc("FireResist", c.num(1))),
+            enemy(&inc("ColdResist", c.num(1))),
         ],
         "nearby enemies are blinded while physical aegis is not depleted" => [
-            enemy(flag("Condition:Blinded"))
+            enemy(&flag("Condition:Blinded"))
                 .with_tag(condition("PhysicalAegisDepleted").negated()),
         ],
         "armour is increased by uncapped fire resistance" => [
@@ -214,7 +213,7 @@ special_lines! {
             flag("ArmourIncreasedByOvercappedFireRes"),
         ],
         "minion life is increased by t?h?e?i?r? ?overcapped fire resistance" => [
-            minion(inc("Life", 1.0).with_tag(per_stat("FireResistOverCap").div(1.0))),
+            minion(&inc("Life", 1.0).with_tag(per_stat("FireResistOverCap").div(1.0))),
         ],
         "(%d+)%% to maximum fire resistance for each (%d+)%% uncapped fire resistance" => [
             base("FireResistMax", c.num(1)).with_tag(per_stat("FireResistTotal").div(c.num(2))),

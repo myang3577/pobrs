@@ -1,4 +1,4 @@
-//! Rules that fit no other topic.
+//! Reservation, disabled skills, added damage, and attributes.
 
 use pob_core::mod_db::{KeywordFlags, ModFlags, ModTag};
 
@@ -6,201 +6,14 @@ use crate::mod_parser::modifiers::{
     base, capitalize, enemy, entry, flag, inc, list, minion, more, nested, pascal_case, set,
     skill_data, skill_mod,
 };
-use crate::mod_parser::special::captured::no_reservation;
+use crate::mod_parser::special::captured::{no_banner_reservation, no_reservation};
 use crate::mod_parser::tags::{
-    TagFields, any_condition, any_skill_type, condition, enemy_condition, global_effect,
-    multiplier, per_stat, percent_stat, skill_type, slot_number, socketed_in, stat_at_least_stat,
+    TagFields, any_condition, condition, enemy_condition, global_effect, multiplier, per_stat,
+    percent_stat, skill_type,
 };
 
 special_lines! {
-    /// Rules that fit no other topic.
     pub(in crate::mod_parser) static RULES |c| {
-        "fully broken armour effects also apply to fire damage taken from hits" => [
-            flag("ArmourBreakFireDamageTaken"),
-        ],
-        "fully broken armour you inflict also increases fire damage taken from hits" => [
-            flag("ArmourBreakFireDamageTaken"),
-        ],
-        "fully broken armour you inflict also increases cold and lightning damage taken from hits" => [
-            flag("ArmourBreakColdDamageTaken"),
-            flag("ArmourBreakLightningDamageTaken"),
-        ],
-        "can't use c?h?e?s?t? ?b?o?d?y? ?armour" => [flag("CanNotUseBody")],
-        "can't use helmet" => [flag("CanNotUseHelmet")],
-        "can't use other rings" => [
-            flag("CanNotUseRightRing").with_tag(slot_number(1)),
-            flag("CanNotUseLeftRing").with_tag(slot_number(2)),
-        ],
-        "uses both hand slots" => [
-            flag("CanNotUseRightWeapon").with_tag(slot_number(1)),
-            flag("CanNotUseLeftWeapon").with_tag(slot_number(2)),
-        ],
-        "cannot use charms" => [set("CharmLimit", 0.0)],
-        "boneshatter has (%d+)%% chance to grant %+1 trauma" => [
-            base("ExtraTrauma", c.num(1)).with_tag(ModTag::skill_name(&["Boneshatter"])),
-        ],
-        "your minimum frenzy, endurance and power charges are equal to your maximum while you are stationary" => [
-            flag("MinimumFrenzyChargesIsMaximumFrenzyCharges").with_tag(condition("Stationary")),
-            flag("MinimumEnduranceChargesIsMaximumEnduranceCharges")
-                .with_tag(condition("Stationary")),
-            flag("MinimumPowerChargesIsMaximumPowerCharges").with_tag(condition("Stationary")),
-        ],
-        "minimum power charges equal to maximum while stationary" => [
-            flag("MinimumPowerChargesIsMaximumPowerCharges").with_tag(condition("Stationary")),
-        ],
-        "minimum frenzy charges equal to maximum while stationary" => [
-            flag("MinimumFrenzyChargesIsMaximumFrenzyCharges").with_tag(condition("Stationary")),
-        ],
-        "minimum endurance charges equal to maximum while stationary" => [
-            flag("MinimumEnduranceChargesIsMaximumEnduranceCharges")
-                .with_tag(condition("Stationary")),
-        ],
-        "count as having maximum number of power charges" => [flag("HaveMaximumPowerCharges")],
-        "count as having maximum number of frenzy charges" => [flag("HaveMaximumFrenzyCharges")],
-        "count as having maximum number of endurance charges" => [
-            flag("HaveMaximumEnduranceCharges"),
-        ],
-        "quarterstaff skills that consume power charges count as consuming an additional power charge" => [
-            base("Multiplier:ExtraConsumablePowerCharges", 1.0)
-                .with_flags(ModFlags::ATTACK)
-                .with_tag(condition("UsingStaff")),
-        ],
-        "leftmost (%d+) magic utility flasks constantly apply their flask effects to you" => [
-            base("ActiveMagicUtilityFlasks", c.num(1)),
-        ],
-        "marauder: melee skills have (%d+)%% increased area of effect" => [
-            inc("AreaOfEffect", c.num(1))
-                .with_tag(condition("ConnectedToMarauderStart"))
-                .with_tag(skill_type("Melee")),
-        ],
-        "intelligence provides no bonus to energy shield" => [flag("NoIntBonusToES")],
-        "intelligence provides no inherent bonus to energy shield" => [flag("NoIntBonusToES")],
-        "gain accuracy rating equal to your intelligence" => [
-            base("Accuracy", 1.0).with_tag(per_stat("Int")),
-        ],
-        "intelligence is added to accuracy rating with wands" => [
-            base("Accuracy", 1.0).with_flags(ModFlags::WAND).with_tag(per_stat("Int")),
-        ],
-        "dexterity's accuracy bonus instead grants %+(%d+) to accuracy rating per dexterity" => [
-            set("DexAccBonusOverride", c.num(1)),
-        ],
-        "(%d+)%% increased accuracy rating against enemies you mark" => [
-            inc("AccuracyVsEnemy", c.num(1)).with_tag(enemy_condition("Marked")),
-        ],
-        "(%d+)%% more accuracy rating against enemies you mark" => [
-            more("AccuracyVsEnemy", c.num(1)).with_tag(enemy_condition("Marked")),
-        ],
-        "%+(%d+) to accuracy against bleeding enemies" => [
-            base("AccuracyVsEnemy", c.num(1)).with_tag(enemy_condition("Bleeding")),
-        ],
-        "y?o?u? ?cannot recover energy shield to above armour" => [flag("ArmourESRecoveryCap")],
-        "cannot recover energy shield to above evasion rating" => [flag("EvasionESRecoveryCap")],
-        "warcries empower (%d+) additional attacks?" => [base("ExtraEmpoweredAttacks", c.num(1))],
-        "warcries empower an additional attack" => [base("ExtraEmpoweredAttacks", 1.0)],
-        "warcries have (%d+)%% chance to empower (%d+) additional attacks?" => [
-            base("ExtraEmpoweredAttacks", c.num(1) * c.num(2) / 100.0),
-        ],
-        "skills deal (%d+)%% more damage for each warcry exerting them" => [
-            more("EchoesExertAverageIncrease", c.num(1)),
-        ],
-        "iron reflexes while stationary" => [
-            list("Keystone", "Iron Reflexes".into()).with_tag(condition("Stationary")),
-        ],
-        "you have iron reflexes while at maximum frenzy charges" => [
-            list("Keystone", "Iron Reflexes".into())
-                .with_tag(stat_at_least_stat("FrenzyCharges", "FrenzyChargesMax")),
-        ],
-        "you have zealot's oath if you haven't been hit recently" => [
-            list("Keystone", "Zealot's Oath".into())
-                .with_tag(condition("BeenHitRecently").negated()),
-        ],
-        "deal no physical damage" => [flag("DealNoPhysical")],
-        "deal no cold damage" => [flag("DealNoCold")],
-        "deal no fire damage" => [flag("DealNoFire")],
-        "deal no lightning damage" => [flag("DealNoLightning")],
-        "deal no elemental damage" => [
-            flag("DealNoLightning"),
-            flag("DealNoCold"),
-            flag("DealNoFire"),
-        ],
-        "deal no chaos damage" => [flag("DealNoChaos")],
-        "deal no damage" => [
-            flag("DealNoLightning"),
-            flag("DealNoCold"),
-            flag("DealNoFire"),
-            flag("DealNoChaos"),
-            flag("DealNoPhysical"),
-        ],
-        "you can't deal damage with skills yourself" => [
-            flag("DealNoLightning")
-                .with_tag(any_skill_type(&["SummonsTotem", "RemoteMined", "Trapped"]).negated())
-                .with_tag(condition("usedByMirage").negated()),
-            flag("DealNoCold")
-                .with_tag(any_skill_type(&["SummonsTotem", "RemoteMined", "Trapped"]).negated())
-                .with_tag(condition("usedByMirage").negated()),
-            flag("DealNoFire")
-                .with_tag(any_skill_type(&["SummonsTotem", "RemoteMined", "Trapped"]).negated())
-                .with_tag(condition("usedByMirage").negated()),
-            flag("DealNoChaos")
-                .with_tag(any_skill_type(&["SummonsTotem", "RemoteMined", "Trapped"]).negated())
-                .with_tag(condition("usedByMirage").negated()),
-            flag("DealNoPhysical")
-                .with_tag(any_skill_type(&["SummonsTotem", "RemoteMined", "Trapped"]).negated())
-                .with_tag(condition("usedByMirage").negated()),
-        ],
-        "deal no non%-elemental damage" => [flag("DealNoPhysical"), flag("DealNoChaos")],
-        "deal no non%-lightning damage" => [
-            flag("DealNoPhysical"),
-            flag("DealNoCold"),
-            flag("DealNoFire"),
-            flag("DealNoChaos"),
-        ],
-        "deal no non%-physical damage" => [
-            flag("DealNoLightning"),
-            flag("DealNoCold"),
-            flag("DealNoFire"),
-            flag("DealNoChaos"),
-        ],
-        "cannot deal non%-chaos damage" => [
-            flag("DealNoPhysical"),
-            flag("DealNoCold"),
-            flag("DealNoFire"),
-            flag("DealNoLightning"),
-        ],
-        "deal no physical or elemental damage" => [
-            flag("DealNoPhysical"),
-            flag("DealNoCold"),
-            flag("DealNoFire"),
-            flag("DealNoLightning"),
-        ],
-        "deal no damage when not on low life" => [
-            flag("DealNoLightning").with_tag(condition("LowLife").negated()),
-            flag("DealNoCold").with_tag(condition("LowLife").negated()),
-            flag("DealNoFire").with_tag(condition("LowLife").negated()),
-            flag("DealNoChaos").with_tag(condition("LowLife").negated()),
-            flag("DealNoPhysical").with_tag(condition("LowLife").negated()),
-        ],
-        "your curses can apply to hexproof enemies" => [flag("CursesIgnoreHexproof")],
-        "your hexes can affect hexproof enemies" => [flag("CursesIgnoreHexproof")],
-        "hexes from socketed skills can apply (%d) additional curses" => [
-            base("SocketedCursesHexLimitValue", c.num(1)),
-            flag("SocketedCursesAdditionalLimit").with_tag(socketed_in("{SlotName}")),
-        ],
-        "hexes from socketed skills ignore curse limit" => [
-            base("SocketedCursesHexLimitValue", 5.0),
-            flag("SocketedCursesAdditionalLimit").with_tag(socketed_in("{SlotName}")),
-        ],
-        "reserves (%d+)%% of life" => [base("ExtraLifeReserved", c.num(1))],
-        "(%d+)%% of cold damage taken as lightning" => [
-            base("ColdDamageTakenAsLightning", c.num(1)),
-        ],
-        "(%d+)%% of fire damage taken as lightning" => [
-            base("FireDamageTakenAsLightning", c.num(1)),
-        ],
-        "(%d+)%% of fire and lightning damage from hits taken as cold damage during effect" => [
-            base("FireDamageFromHitsTakenAsCold", c.num(1)).with_tag(condition("UsingFlask")),
-            base("LightningDamageFromHitsTakenAsCold", c.num(1)).with_tag(condition("UsingFlask")),
-        ],
         "(%d+)%% of physical damage from hits taken as damage of a random element" => [
             base("PhysicalDamageFromHitsTakenAsFire", c.num(1) / 3.0),
             base("PhysicalDamageFromHitsTakenAsCold", c.num(1) / 3.0),
@@ -229,22 +42,8 @@ special_lines! {
                 .with_tag(skill_type("Herald")),
         ],
         "([%a%s]+) has no reservation" => { no_reservation(c.text(1)) },
-        "banner skills reserve no mana" => [
-            skill_data("manaReservationPercent", 0.0.into())
-                .with_tag(skill_type("Banner"))
-                .with_tag(skill_type("Blessing").negated()),
-            skill_data("lifeReservationPercent", 0.0.into())
-                .with_tag(skill_type("Banner"))
-                .with_tag(skill_type("Blessing").negated()),
-        ],
-        "banner skills have no reservation" => [
-            skill_data("manaReservationPercent", 0.0.into())
-                .with_tag(skill_type("Banner"))
-                .with_tag(skill_type("Blessing").negated()),
-            skill_data("lifeReservationPercent", 0.0.into())
-                .with_tag(skill_type("Banner"))
-                .with_tag(skill_type("Blessing").negated()),
-        ],
+        "banner skills reserve no mana" => { no_banner_reservation() },
+        "banner skills have no reservation" => { no_banner_reservation() },
         "skills reserve (%d+)%% less (.+)" => [
             more(&format!("{}Reserved", pascal_case(c.text(2))), -c.num(1)),
         ],
@@ -271,7 +70,7 @@ special_lines! {
                 .with_tag(skill_type("Banner")),
         ],
         "dread banner grants an additional %+(%d+) to maximum fortification when placing the banner" => [
-            skill_mod(base("MaximumFortification", c.num(1)).with_tag(global_effect("Buff", "")))
+            skill_mod(&base("MaximumFortification", c.num(1)).with_tag(global_effect("Buff", "")))
                 .with_tag(condition("BannerPlanted"))
                 .with_tag(ModTag::skill_name(&["Dread Banner"])),
         ],
@@ -420,17 +219,17 @@ special_lines! {
             flag("CannotPin"),
         ],
         "immobilise enemies at (%d+)%% buildup instead of (%d+)%%" => [
-            enemy(more("PoiseThreshold", c.num(1) - 100.0)),
+            enemy(&more("PoiseThreshold", c.num(1) - 100.0)),
         ],
         "the effect of blind on you is reversed" => [flag("BlindEffectReversed")],
         "blind does not affect your chance to hit" => [flag("IgnoreBlindHitChance")],
         "enemies blinded by you while you are blinded have malediction" => [
-            enemy(flag("HasMalediction").with_tag(condition("Blinded")))
+            enemy(&flag("HasMalediction").with_tag(condition("Blinded")))
                 .with_tag(condition("Blinded"))
                 .with_tag(condition("CannotBeBlinded").negated()),
         ],
         "enemies blinded by you have malediction" => [
-            enemy(flag("HasMalediction").with_tag(condition("Blinded"))),
+            enemy(&flag("HasMalediction").with_tag(condition("Blinded"))),
         ],
         "skills which throw traps have blood magic" => [
             flag("CostLifeInsteadOfMana").with_tag(skill_type("Trapped")),
@@ -457,7 +256,7 @@ special_lines! {
             flag("NoIntBonusToMana"),
         ],
         "with a ghastly eye jewel socketed, minions have %+(%d+) to accuracy rating" => [
-            minion(base("Accuracy", c.num(1)))
+            minion(&base("Accuracy", c.num(1)))
                 .with_tag(condition("HaveGhastlyEyeJewelIn{SlotName}")),
         ],
         "with a hypnotic eye jewel socketed, gain arcane surge on hit with spells" => [

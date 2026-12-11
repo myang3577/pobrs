@@ -9,7 +9,6 @@ use crate::mod_parser::tags::{
 };
 
 special_lines! {
-    /// Projectiles and strikes.
     pub(in crate::mod_parser) static PROJECTILES |c| {
         "skills chain %+(%d) times" => [base("ChainCountMax", c.num(1))],
         "arrows chain %+(%d) times" => [

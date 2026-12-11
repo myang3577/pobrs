@@ -9,7 +9,6 @@ use crate::mod_parser::tags::{
 };
 
 phrases! {
-    /// Conditions of the enemy.
     pub(in crate::mod_parser) static ENEMY |c| {
         "at close range" => Scope::default().tag(condition("AtCloseRange")),
         "against rare [ao][nr]d? unique enemies" =>

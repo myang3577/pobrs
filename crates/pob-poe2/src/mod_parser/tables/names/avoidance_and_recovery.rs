@@ -4,7 +4,6 @@ use crate::mod_parser::scope::names;
 use crate::mod_parser::tags::condition;
 
 phrases! {
-    /// Block, avoidance, recovery, and stun.
     pub(in crate::mod_parser) static AVOIDANCE_AND_RECOVERY |c| {
         "to dodge attacks" => names(&["AttackDodgeChance"]),
         "to dodge attack hits" => names(&["AttackDodgeChance"]),

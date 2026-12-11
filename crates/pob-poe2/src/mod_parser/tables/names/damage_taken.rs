@@ -3,7 +3,6 @@
 use crate::mod_parser::scope::names;
 
 phrases! {
-    /// Damage taken.
     pub(in crate::mod_parser) static DAMAGE_TAKEN |c| {
         "damage taken" => names(&["DamageTaken"]),
         "damage taken when hit" => names(&["DamageTakenWhenHit"]),

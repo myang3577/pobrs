@@ -76,5 +76,14 @@ pub(super) static FLAG_TYPES: LazyLock<Table<&'static str>> =
     LazyLock::new(|| Table::new(Keys::Patterns, &[words::FLAG_TYPES]));
 
 /// Resources of a regeneration or a cost (`resourceTypes` upstream).
-pub(super) static RESOURCES: LazyLock<Table<&'static [&'static str]>> =
-    LazyLock::new(|| Table::new(Keys::Plain, &[words::RESOURCES]));
+pub(super) static RESOURCES: LazyLock<Table<&'static [&'static str]>> = LazyLock::new(|| {
+    let maximum: Vec<(String, &[&str])> = words::RESOURCES
+        .iter()
+        .map(|(name, stats)| (format!("maximum {name}"), *stats))
+        .collect();
+    let maximum: Vec<(&str, &[&str])> = maximum
+        .iter()
+        .map(|(name, stats)| (name.as_str(), *stats))
+        .collect();
+    Table::new(Keys::Plain, &[words::RESOURCES, &maximum])
+});

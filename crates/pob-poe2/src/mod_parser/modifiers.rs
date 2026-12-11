@@ -52,34 +52,34 @@ fn wrapped(name: &str, inner: &Mod) -> Mod {
 }
 
 /// A modifier of the minions.
-pub(super) fn minion(inner: Mod) -> Mod {
-    wrapped("MinionModifier", &inner)
+pub(super) fn minion(inner: &Mod) -> Mod {
+    wrapped("MinionModifier", inner)
 }
 
 /// A modifier of the enemy.
-pub(super) fn enemy(inner: Mod) -> Mod {
-    wrapped("EnemyModifier", &inner)
+pub(super) fn enemy(inner: &Mod) -> Mod {
+    wrapped("EnemyModifier", inner)
 }
 
 /// A modifier of the player and the allies.
-pub(super) fn aura(inner: Mod) -> Mod {
-    wrapped("ExtraAura", &inner)
+pub(super) fn aura(inner: &Mod) -> Mod {
+    wrapped("ExtraAura", inner)
 }
 
 /// A modifier of the allies.
-pub(super) fn allies_aura(inner: Mod) -> Mod {
-    let fields = [("mod", nested(&inner)), ("onlyAllies", true.into())];
+pub(super) fn allies_aura(inner: &Mod) -> Mod {
+    let fields = [("mod", nested(inner)), ("onlyAllies", true.into())];
     list("ExtraAura", entry(&fields))
 }
 
 /// A modifier of the skills that the tags of the result select.
-pub(super) fn skill_mod(inner: Mod) -> Mod {
-    wrapped("ExtraSkillMod", &inner)
+pub(super) fn skill_mod(inner: &Mod) -> Mod {
+    wrapped("ExtraSkillMod", inner)
 }
 
 /// A modifier of the own auras.
-pub(super) fn own_aura_mod(inner: Mod) -> Mod {
-    wrapped("ExtraAuraEffect", &inner)
+pub(super) fn own_aura_mod(inner: &Mod) -> Mod {
+    wrapped("ExtraAuraEffect", inner)
 }
 
 fn data_entry(name: &str, key: &str, value: ModValue) -> Mod {

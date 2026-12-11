@@ -1,14 +1,7 @@
 //! `PoE` 2 modifier text parser (`ModParser.lua` upstream).
 //!
 //! A line is a special line ([`special`]) or a line of phrases ([`parse`]). The tables keep the
-//! Lua patterns of upstream. These results differ from upstream on purpose:
-//!
-//! - A modifier inside a list entry is JSON text in the `mod` field.
-//! - A `GlobalEffect` tag with `unscalable` is an `Unscalable` tag.
-//! - A `globalLimit` field is a `GlobalLimit` tag.
-//! - `includeTransfigured`, `Global`, and `DisablesItem` are not kept.
-//! - Gem levels and gem quality are `GemLevel` and `ActiveGemQuality` modifiers, not `GemProperty`.
-//! - A skill that a line triggers is found by its name, not by its gem.
+//! Lua patterns of upstream. `docs/parity.md` lists where the result differs on purpose.
 
 #[macro_use]
 mod macros;

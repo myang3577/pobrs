@@ -5,12 +5,12 @@ use pob_core::mod_db::{ModFlags, ModTag, ModType};
 use crate::mod_parser::modifiers::{
     base, capitalize, enemy, entry, flag, inc, leech_rate, list, max, minion, more, set, skill_data,
 };
+use crate::mod_parser::special::captured::armour_from_strength_requirements;
 use crate::mod_parser::tags::{
     TagFields, any_condition, at_least, condition, multiplier, per_stat, percent_stat, skill_type,
 };
 
 special_lines! {
-    /// Lines of keystones.
     pub(in crate::mod_parser) static KEYSTONES |c| {
         "dodge roll cannot avoid damage" => [],
         "(%d+)%% faster dodge roll" => [inc("DodgeRollSpeed", c.num(1))],
@@ -47,11 +47,11 @@ special_lines! {
         "dexterity provides no bonus to evasion rating" => [flag("NoDexBonusToEvasion")],
         "dexterity provides no inherent bonus to evasion rating" => [flag("NoDexBonusToEvasion")],
         "your hits can't be evaded" => [flag("CannotBeEvaded")],
-        "minion hits can't be evaded" => [minion(flag("CannotBeEvaded"))],
+        "minion hits can't be evaded" => [minion(&flag("CannotBeEvaded"))],
         "never deal critical hits" => [flag("NeverCrit"), flag("Condition:NeverCrit")],
         "minions never deal critical hits" => [
-            minion(flag("NeverCrit")),
-            minion(flag("Condition:NeverCrit")),
+            minion(&flag("NeverCrit")),
+            minion(&flag("Condition:NeverCrit")),
         ],
         "never deal critical hits with spells" => [
             flag("NeverCrit").with_flags(ModFlags::SPELL),
@@ -83,9 +83,9 @@ special_lines! {
             more("BlockChance", -30.0),
             more("SpellBlockChance", -30.0),
         ],
-        "(%d+)%% increased blind effect" => [enemy(inc("BlindEffect", c.num(1)))],
+        "(%d+)%% increased blind effect" => [enemy(&inc("BlindEffect", c.num(1)))],
         "(%d+)%% increased effect of blind from melee weapons" => [
-            enemy(inc("BlindEffect", c.num(1))),
+            enemy(&inc("BlindEffect", c.num(1))),
         ],
         "%+(%d+)%% chance to block spell damage for each (%d+)%% overcapped chance to block attack damage" => [
             base("SpellBlockChance", c.num(1))
@@ -215,9 +215,9 @@ special_lines! {
         ],
         "hits that deal elemental damage remove exposure to those elements and inflict exposure to other elements exposure inflicted this way applies (%-%d+)%% to resistances" => [
             flag("ElementalEquilibrium"),
-            enemy(base("FireExposure", c.num(1)).with_tag(any_condition(&["HitByColdDamage", "HitByLightningDamage"]))),
-            enemy(base("ColdExposure", c.num(1)).with_tag(any_condition(&["HitByFireDamage", "HitByLightningDamage"]))),
-            enemy(base("LightningExposure", c.num(1)).with_tag(any_condition(&["HitByFireDamage", "HitByColdDamage"]))),
+            enemy(&base("FireExposure", c.num(1)).with_tag(any_condition(&["HitByColdDamage", "HitByLightningDamage"]))),
+            enemy(&base("ColdExposure", c.num(1)).with_tag(any_condition(&["HitByFireDamage", "HitByLightningDamage"]))),
+            enemy(&base("LightningExposure", c.num(1)).with_tag(any_condition(&["HitByFireDamage", "HitByColdDamage"]))),
         ],
         "projectile attack hits deal up to 30%% more damage to targets at the start of their movement, dealing less damage to targets as the projectile travels farther" => [
             flag("PointBlank"),
@@ -249,7 +249,7 @@ special_lines! {
             flag("Condition:CannotAggravate"),
         ],
         "you and enemies in your presence count as moving while affected by elemental ailments" => [
-            enemy(flag("Condition:Moving").with_tag(any_condition(&["Frozen", "Chilled", "Shocked", "Ignited", "Scorched", "Brittle", "Sapped"]))),
+            enemy(&flag("Condition:Moving").with_tag(any_condition(&["Frozen", "Chilled", "Shocked", "Ignited", "Scorched", "Brittle", "Sapped"]))),
             flag("Condition:Moving")
                 .with_tag(any_condition(&["Frozen", "Chilled", "Shocked", "Ignited", "Scorched", "Brittle", "Sapped"])),
         ],
@@ -260,9 +260,9 @@ special_lines! {
         "base (%a+) duration is (%d+) seconds?" => [
             set(&format!("{}DurationBase", capitalize(&c.text(1).replace("ing", ""))), c.num(2)),
         ],
-        "bleeding you inflict is aggravated" => [enemy(flag("Condition:BleedAggravated"))],
+        "bleeding you inflict is aggravated" => [enemy(&flag("Condition:BleedAggravated"))],
         "bleeding you inflict on pinned enemies is aggravated" => [
-            enemy(flag("Condition:BleedAggravated").with_tag(condition("Pinned"))),
+            enemy(&flag("Condition:BleedAggravated").with_tag(condition("Pinned"))),
         ],
         "your minions spread caustic ground on death, dealing 20%% of their maximum life as chaos damage per second" => [
             list("ExtraMinionSkill", entry(&[("skillId", "SiegebreakerCausticGround".into())])),
@@ -443,16 +443,12 @@ special_lines! {
         "you can equip a wand while wielding a bow" => [flag("ArcaneArchery")],
         "you can equip a focus while wielding a staff" => [flag("InstrumentsOfPower")],
         "you can equip a non%-unique sceptre while wielding a talisman" => [flag("LordOfTheWilds")],
-        "gain armour equal to (%d+)%% of total strength requirements of equipped boots, gloves and helmet" => [
-            base("Armour", 1.0).with_tag(percent_stat("StrRequirementsOnBoots", c.num(1))),
-            base("Armour", 1.0).with_tag(percent_stat("StrRequirementsOnGloves", c.num(1))),
-            base("Armour", 1.0).with_tag(percent_stat("StrRequirementsOnHelmet", c.num(1))),
-        ],
-        "(%d+)%% of strength requirements from boots, gloves and helmets also added to armour" => [
-            base("Armour", 1.0).with_tag(percent_stat("StrRequirementsOnBoots", c.num(1))),
-            base("Armour", 1.0).with_tag(percent_stat("StrRequirementsOnGloves", c.num(1))),
-            base("Armour", 1.0).with_tag(percent_stat("StrRequirementsOnHelmet", c.num(1))),
-        ],
+        "gain armour equal to (%d+)%% of total strength requirements of equipped boots, gloves and helmet" => {
+            armour_from_strength_requirements(c.num(1))
+        },
+        "(%d+)%% of strength requirements from boots, gloves and helmets also added to armour" => {
+            armour_from_strength_requirements(c.num(1))
+        },
         "iron grip" => [
             inc("Damage", 1.0).with_flags(ModFlags::SPELL).with_tag(per_stat("Str").div(2.0)),
             flag("NoStrBonusToLife"),

@@ -6,7 +6,6 @@ use crate::mod_parser::modifiers::{allies_aura, base, flag, pascal_case};
 use crate::mod_parser::tags::{TagFields, condition, enemy_condition, per_stat, stat_at_least};
 
 special_lines! {
-    /// Item text without a modifier, and modifiers that upstream only shows.
     pub(in crate::mod_parser) static ITEM_TEXT |c| {
         "passives in radius are conquered by the (%D+)" => [],
         "historic" => [],
@@ -65,7 +64,7 @@ special_lines! {
             base("ReduceCritExtraDamage", c.num(1)).with_tag(enemy_condition("Cursed")),
         ],
         "nearby allies have (%d+)%% chance to block attack damage per (%d+) strength you have" => [
-            allies_aura(base("BlockChance", c.num(1))).with_tag(per_stat("Str").div(c.num(2))),
+            allies_aura(&base("BlockChance", c.num(1))).with_tag(per_stat("Str").div(c.num(2))),
         ],
         "you can socket an additional copy of each lineage support gem, in different skills" => [
             base("MaxLineageCount", 1.0),

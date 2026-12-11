@@ -6,7 +6,6 @@ use crate::mod_parser::modifiers::{base, flag, inc, max, more};
 use crate::mod_parser::tags::{TagFields, condition, enemy_condition, skill_type, stat_at_least};
 
 special_lines! {
-    /// Accuracy, defence, and exerted attack lines of passives.
     pub(in crate::mod_parser) static MASTERIES |c| {
         "(%d+)%% chance to defend with double armour" => [
             max("ArmourDefense", 100.0).with_tag(condition("ArmourMax")),

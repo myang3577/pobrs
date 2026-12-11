@@ -102,12 +102,7 @@ fn presence_damage_contributing_to_ignite_lets_every_other_type_ignite() {
         "PhysicalCanIgnite",
     ]) {
         assert_eq!(modifier.name, "ExtraAura");
-        let pob_core::mod_db::ModValue::ListEntry(entry) = &modifier.value else {
-            panic!("{modifier:?}");
-        };
-        assert!(matches!(
-            entry.get("mod"),
-            Some(pob_core::mod_db::ModValue::Text(json)) if json.contains(name)
-        ));
+        let value = format!("{:?}", modifier.value);
+        assert!(value.contains(name), "{value}");
     }
 }

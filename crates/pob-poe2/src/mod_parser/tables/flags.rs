@@ -6,7 +6,6 @@ use crate::mod_parser::scope::Scope;
 use crate::mod_parser::tags::{TagFields, any_slot, condition, skill_type, slot_name};
 
 phrases! {
-    /// Phrases that limit a modifier to a weapon or a kind of skill.
     pub(in crate::mod_parser) static FLAGS |c| {
         "with axes" => Scope::default().flags(ModFlags::AXE | ModFlags::HIT),
         "to axe attacks" => Scope::default().flags(ModFlags::AXE | ModFlags::HIT),
@@ -211,32 +210,32 @@ phrases! {
         "while shapeshifted" => Scope::default().tag(condition("Shapeshifted")),
         "with plant skills" => Scope::default().tag(skill_type("Plant")),
         "with storm skills" => Scope::default().tag(skill_type("Storm")),
-        "minion" => Scope::default().to_minions(),
-        "zombie" => Scope::default().to_minions().outer_tag(ModTag::skill_name(&["Raise Zombie"])),
+        "minion" => Scope::default().for_minions(),
+        "zombie" => Scope::default().for_minions().outer_tag(ModTag::skill_name(&["Raise Zombie"])),
         "raised zombie" =>
-            Scope::default().to_minions().outer_tag(ModTag::skill_name(&["Raise Zombie"])),
+            Scope::default().for_minions().outer_tag(ModTag::skill_name(&["Raise Zombie"])),
         "skeleton" =>
-            Scope::default().to_minions().outer_tag(ModTag::skill_name(&["Summon Skeletons"])),
+            Scope::default().for_minions().outer_tag(ModTag::skill_name(&["Summon Skeletons"])),
         "spectre" =>
-            Scope::default().to_minions().outer_tag(ModTag::skill_name(&["Raise Spectre"])),
+            Scope::default().for_minions().outer_tag(ModTag::skill_name(&["Raise Spectre"])),
         "raised spectre" =>
-            Scope::default().to_minions().outer_tag(ModTag::skill_name(&["Raise Spectre"])),
-        "golem" => Scope::default().to_minions().outer_tag(skill_type("Golem")),
+            Scope::default().for_minions().outer_tag(ModTag::skill_name(&["Raise Spectre"])),
+        "golem" => Scope::default().for_minions().outer_tag(skill_type("Golem")),
         "chaos golem" =>
-            Scope::default().to_minions().outer_tag(ModTag::skill_name(&["Summon Chaos Golem"])),
+            Scope::default().for_minions().outer_tag(ModTag::skill_name(&["Summon Chaos Golem"])),
         "flame golem" =>
-            Scope::default().to_minions().outer_tag(ModTag::skill_name(&["Summon Flame Golem"])),
+            Scope::default().for_minions().outer_tag(ModTag::skill_name(&["Summon Flame Golem"])),
         "increased flame golem" =>
-            Scope::default().to_minions().outer_tag(ModTag::skill_name(&["Summon Flame Golem"])),
+            Scope::default().for_minions().outer_tag(ModTag::skill_name(&["Summon Flame Golem"])),
         "ice golem" =>
-            Scope::default().to_minions().outer_tag(ModTag::skill_name(&["Summon Ice Golem"])),
+            Scope::default().for_minions().outer_tag(ModTag::skill_name(&["Summon Ice Golem"])),
         "lightning golem" => Scope::default()
-            .to_minions()
+            .for_minions()
             .outer_tag(ModTag::skill_name(&["Summon Lightning Golem"])),
         "stone golem" =>
-            Scope::default().to_minions().outer_tag(ModTag::skill_name(&["Summon Stone Golem"])),
+            Scope::default().for_minions().outer_tag(ModTag::skill_name(&["Summon Stone Golem"])),
         "animated guardian" =>
-            Scope::default().to_minions().outer_tag(ModTag::skill_name(&["Animate Guardian"])),
+            Scope::default().for_minions().outer_tag(ModTag::skill_name(&["Animate Guardian"])),
         "with physical damage" => Scope::default().tag(condition("PhysicalHasDamage")),
         "with lightning damage" => Scope::default().tag(condition("LightningHasDamage")),
         "with cold damage" => Scope::default().tag(condition("ColdHasDamage")),

@@ -6,7 +6,6 @@ use crate::mod_parser::modifiers::{base, capitalize, flag};
 use crate::mod_parser::special::captured::{leech_based_on, leech_based_only_on};
 
 special_lines! {
-    /// Rules of leech.
     pub(in crate::mod_parser) static LEECH_RULES |c| {
         "life leech is instant" => [base("InstantLifeLeech", 100.0)],
         "mana leech is instant" => [base("InstantManaLeech", 100.0)],

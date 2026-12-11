@@ -53,7 +53,7 @@ pub(super) fn take_skill_prefix(line: &mut String) -> Option<Scope> {
             .find_map(|article| rest.strip_prefix(article))
             .unwrap_or(rest);
         *line = rest.to_owned();
-        let scope = Scope::default().to_skill(skill.tag());
+        let scope = Scope::default().for_skill(skill.tag());
         return Some(scope.tag(global_effect("Buff", "")));
     }
     let totem = after
@@ -145,13 +145,13 @@ fn projectile_modifier(skill: &Skill, rest: &str) -> Option<Mod> {
     let object = object.strip_prefix("shard ").unwrap_or(object);
     match (verb, object) {
         ("chains", "time" | "times") if skill.has(Trait::Chaining) => {
-            Some(skill_mod(base("ChainCountMax", count)))
+            Some(skill_mod(&base("ChainCountMax", count)))
         }
         ("pierces", "target" | "targets") if skill.has(Trait::Projectile) => {
             Some(base("PierceCount", count))
         }
         ("fires", "projectile" | "projectiles") if skill.has(Trait::Projectile) => {
-            Some(skill_mod(base("ProjectileCount", count)))
+            Some(skill_mod(&base("ProjectileCount", count)))
         }
         _ => None,
     }

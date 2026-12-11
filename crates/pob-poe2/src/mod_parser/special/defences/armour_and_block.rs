@@ -5,12 +5,12 @@ use pob_core::mod_db::ModTag;
 use crate::mod_parser::modifiers::{
     allies_aura, base, capitalize, enemy, flag, inc, max, more, pascal_case, set,
 };
+use crate::mod_parser::special::captured::stun_threshold_from_armour;
 use crate::mod_parser::tags::{
     TagFields, at_least, condition, multiplier, per_stat, percent_stat, stat_at_least_stat,
 };
 
 special_lines! {
-    /// Armour, block, and energy shield.
     pub(in crate::mod_parser) static ARMOUR_AND_BLOCK |c| {
         "cannot be blinded while on full life" => [
             flag("Condition:CannotBeBlinded").with_tag(condition("FullLife")),
@@ -178,20 +178,14 @@ special_lines! {
                 .with_tag(percent_stat(&pascal_case(c.text(2)), c.num(1))),
         ],
         "your stun threshold is doubled" => [more("StunThreshold", 100.0)],
-        "(%d+)%% of base armour from equipment also added to stun threshold" => [
-            base("StunThreshold", 1.0).with_tag(percent_stat("ArmourOnHelmet", c.num(1))),
-            base("StunThreshold", 1.0).with_tag(percent_stat("ArmourOnGloves", c.num(1))),
-            base("StunThreshold", 1.0).with_tag(percent_stat("ArmourOnBoots", c.num(1))),
-            base("StunThreshold", 1.0).with_tag(percent_stat("ArmourOnBody Armour", c.num(1))),
-        ],
-        "gain additional stun threshold equal to (%d+)%% of (i?t?e?m? ?)armour on equipped armour items" => [
-            base("StunThreshold", 1.0).with_tag(percent_stat("ArmourOnHelmet", c.num(1))),
-            base("StunThreshold", 1.0).with_tag(percent_stat("ArmourOnGloves", c.num(1))),
-            base("StunThreshold", 1.0).with_tag(percent_stat("ArmourOnBoots", c.num(1))),
-            base("StunThreshold", 1.0).with_tag(percent_stat("ArmourOnBody Armour", c.num(1))),
-        ],
+        "(%d+)%% of base armour from equipment also added to stun threshold" => {
+            stun_threshold_from_armour(c.num(1))
+        },
+        "gain additional stun threshold equal to (%d+)%% of (i?t?e?m? ?)armour on equipped armour items" => {
+            stun_threshold_from_armour(c.num(1))
+        },
         "enemies inflict elemental ailments on you instead of nearby allies" => [
-            allies_aura(flag("ElementalAilmentImmune")),
+            allies_aura(&flag("ElementalAilmentImmune")),
         ],
         "unaffected by curses" => [more("CurseEffectOnSelf", -100.0).with_tag(ModTag::Unscalable)],
         "unaffected by curses while affected by zealotry" => [
@@ -243,7 +237,7 @@ special_lines! {
                 .with_tag(condition(&format!("SelfCast{}", pascal_case(c.text(1))))),
         ],
         "nearby allies' action speed cannot be modified to below base value" => [
-            allies_aura(max("MinimumActionSpeed", 100.0).with_tag(ModTag::Unscalable)),
+            allies_aura(&max("MinimumActionSpeed", 100.0).with_tag(ModTag::Unscalable)),
         ],
         "lightning resistance does not affect lightning damage taken" => [
             flag("SelfIgnoreLightningResistance"),
@@ -281,7 +275,7 @@ special_lines! {
             base("ESToStunThresholdPercent", c.num(1)),
         ],
         "heavy stuns enemies that are on full life" => [
-            enemy(flag("Condition:HeavyStunned").with_tag(condition("FullLife"))),
+            enemy(&flag("Condition:HeavyStunned").with_tag(condition("FullLife"))),
         ],
         "(%d+)%% increased armour per second you've been stationary, up to a maximum of (%d+)%%" => [
             inc("Armour", c.num(1))

@@ -14,7 +14,6 @@ use crate::mod_parser::tags::{
 };
 
 special_lines! {
-    /// Buffs, charges, and the effects that enemies get from hits.
     pub(in crate::mod_parser) static BUFFS |c| {
         "phasing" => [flag("Condition:Phasing")],
         "onslaught" => [flag("Condition:Onslaught")],
@@ -43,7 +42,7 @@ special_lines! {
                 .with_tag(skill_type("Hex")),
         ],
         "enemies cursed by you have malediction if (%d+)%% of curse duration expired" => [
-            enemy(flag("HasMalediction").with_tag(at_least("CurseExpired", c.num(1))).with_tag(own_condition("Cursed"))),
+            enemy(&flag("HasMalediction").with_tag(at_least("CurseExpired", c.num(1))).with_tag(own_condition("Cursed"))),
         ],
         "auras from your skills can only affect you" => [flag("SelfAurasOnlyAffectYou")],
         "aura buffs from skills have (%d+)%% increased effect on you for each herald affecting you" => [
@@ -70,7 +69,7 @@ special_lines! {
                 .with_tag(global_limit(c.num(3), "DarkIdeation")),
         ],
         "minions have %+(%d+)%% to damage over time multiplier per ghastly eye jewel affecting you, up to a maximum of %+(%d+)%%" => [
-            minion(base("DotMultiplier", c.num(1)).with_tag(multiplier("GhastlyEyeJewel").actor("parent")).with_tag(global_limit(c.num(2), "AmanamuGaze"))),
+            minion(&base("DotMultiplier", c.num(1)).with_tag(multiplier("GhastlyEyeJewel").actor("parent")).with_tag(global_limit(c.num(2), "AmanamuGaze"))),
         ],
         "(%d+)%% increased effect of arcane surge on you per hypnotic eye jewel affecting you, up to a maximum of (%d+)%%" => [
             inc("ArcaneSurgeEffect", c.num(1))
@@ -89,7 +88,9 @@ special_lines! {
                 .with_tag(global_limit(c.num(2), "TecrodGazeOffHand"))
                 .with_tag(condition("OffHandAttack")),
         ],
-        "nearby allies' damage with hits is lucky" => [allies_aura(base("LuckyHitsChance", 100.0))],
+        "nearby allies' damage with hits is lucky" => [
+            allies_aura(&base("LuckyHitsChance", 100.0)),
+        ],
         "damage with hits is lucky against heavy stunned enemies" => [
             base("LuckyHitsChance", 100.0).with_tag(enemy_condition("HeavyStunned")),
         ],
@@ -145,30 +146,30 @@ special_lines! {
             more("DoomEffect", 100.0),
         ],
         "nearby enemies have an additional (%d+)%% chance to receive a critical hit" => [
-            enemy(base("SelfExtraCritChance", c.num(1))),
+            enemy(&base("SelfExtraCritChance", c.num(1))),
         ],
         "nearby enemies have (%-%d+)%% to all resistances" => [
-            enemy(base("ElementalResist", c.num(1))),
-            enemy(base("ChaosResist", c.num(1))),
+            enemy(&base("ElementalResist", c.num(1))),
+            enemy(&base("ChaosResist", c.num(1))),
         ],
         "enemies ignited or chilled by you have (%-%d+)%% to elemental resistances" => [
-            enemy(base("ElementalResist", c.num(1)))
+            enemy(&base("ElementalResist", c.num(1)))
                 .with_tag(any_actor_condition("enemy", &["Ignited", "Chilled"])),
         ],
         "enemies in your presence have at least (%d+)%% of life reserved" => [
-            enemy(base("LifeReservationPercent", c.num(1)).with_tag(enemy_condition("EnemyInPresence"))),
+            enemy(&base("LifeReservationPercent", c.num(1)).with_tag(enemy_condition("EnemyInPresence"))),
         ],
         "targets cursed by you have at least (%d+)%% of life reserved" => [
-            enemy(base("LifeReservationPercent", c.num(1)).with_tag(condition("Cursed"))),
+            enemy(&base("LifeReservationPercent", c.num(1)).with_tag(condition("Cursed"))),
         ],
         "enemies in your presence count as being on low life" => [
-            enemy(flag("Condition:LowLife")).with_tag(condition("EnemyInPresence")),
+            enemy(&flag("Condition:LowLife")).with_tag(condition("EnemyInPresence")),
         ],
         "enemies in your presence are hindered" => [
-            enemy(flag("Condition:Hindered")).with_tag(condition("EnemyInPresence")),
+            enemy(&flag("Condition:Hindered")).with_tag(condition("EnemyInPresence")),
         ],
         "enemies in your presence have fire exposure" => [
-            enemy(base("FireExposure", 20.0).with_tag(enemy_condition("EnemyInPresence"))),
+            enemy(&base("FireExposure", 20.0).with_tag(enemy_condition("EnemyInPresence"))),
         ],
         "your hits inflict decay, dealing (%d+) chaos damage per second for %d+ seconds" => [
             list("SkillData", entry(&[("key", "decay".into()), ("value", c.num(1).into()), ("merge", "MAX".into())])),
@@ -205,18 +206,18 @@ special_lines! {
                 .with_tag(ModTag::skill_name(&["Aspect of the Avian"])),
         ],
         "aspect of the spider can inflict spider's web on enemies an additional time" => [
-            skill_mod(base("Multiplier:SpiderWebApplyStackMax", 1.0))
+            skill_mod(&base("Multiplier:SpiderWebApplyStackMax", 1.0))
                 .with_tag(ModTag::skill_name(&["Aspect of the Spider"])),
         ],
         "aspect of the avian also grants avian's might and avian's flight to nearby allies" => [
-            skill_mod(flag("BuffAppliesToAllies"))
+            skill_mod(&flag("BuffAppliesToAllies"))
                 .with_tag(ModTag::skill_name(&["Aspect of the Avian"])),
         ],
         "enemies you mark take (%d+)%% increased damage" => [
-            enemy(inc("DamageTaken", c.num(1))).with_tag(enemy_condition("Marked")),
+            enemy(&inc("DamageTaken", c.num(1))).with_tag(enemy_condition("Marked")),
         ],
         "enemies you mark have (%d+)%% reduced accuracy rating" => [
-            enemy(inc("Accuracy", -c.num(1))).with_tag(enemy_condition("Marked")),
+            enemy(&inc("Accuracy", -c.num(1))).with_tag(enemy_condition("Marked")),
         ],
         "you count as on low life while you are cursed with vulnerability" => [
             flag("Condition:LowLife").with_tag(condition("AffectedByVulnerability")),
@@ -225,10 +226,11 @@ special_lines! {
             flag("Condition:FullLife").with_tag(condition("AffectedByVulnerability")),
         ],
         "if you consumed a corpse recently, you and nearby allies regenerate (%d+)%% of life per second" => [
-            aura(base("LifeRegenPercent", c.num(1))).with_tag(condition("ConsumedCorpseRecently")),
+            aura(&base("LifeRegenPercent", c.num(1)))
+                .with_tag(condition("ConsumedCorpseRecently")),
         ],
         "if you have blocked recently, you and nearby allies regenerate (%d+)%% of life per second" => [
-            aura(base("LifeRegenPercent", c.num(1))).with_tag(condition("BlockedRecently")),
+            aura(&base("LifeRegenPercent", c.num(1))).with_tag(condition("BlockedRecently")),
         ],
         "you are at maximum chance to block attack damage if you have not blocked recently" => [
             flag("MaxBlockIfNotBlockedRecently").with_tag(condition("BlockedRecently").negated()),
@@ -265,13 +267,13 @@ special_lines! {
                 .with_tag(condition("Focused")),
         ],
         "nearby allies have (%d+)%% increased defences per (%d+) strength you have" => [
-            allies_aura(inc("Defences", c.num(1))).with_tag(per_stat("Str").div(c.num(2))),
+            allies_aura(&inc("Defences", c.num(1))).with_tag(per_stat("Str").div(c.num(2))),
         ],
         "nearby allies have %+(%d+)%% to critical damage bonus per (%d+) dexterity you have" => [
-            allies_aura(base("CritMultiplier", c.num(1))).with_tag(per_stat("Dex").div(c.num(2))),
+            allies_aura(&base("CritMultiplier", c.num(1))).with_tag(per_stat("Dex").div(c.num(2))),
         ],
         "nearby allies have (%d+)%% increased cast speed per (%d+) intelligence you have" => [
-            allies_aura(inc("Speed", c.num(1)).with_flags(ModFlags::CAST))
+            allies_aura(&inc("Speed", c.num(1)).with_flags(ModFlags::CAST))
                 .with_tag(per_stat("Int").div(c.num(2))),
         ],
         "quicksilver flasks you use also apply to nearby allies" => [
@@ -294,32 +296,32 @@ special_lines! {
             flag("CurseLimitIsMaximumPowerCharges"),
         ],
         "consecrated ground you create while affected by zealotry causes enemies to take (%d+)%% increased damage" => [
-            enemy(inc("DamageTakenConsecratedGround", c.num(1)))
+            enemy(&inc("DamageTakenConsecratedGround", c.num(1)))
                 .with_tag(enemy_condition("OnConsecratedGround"))
                 .with_tag(condition("AffectedByZealotry")),
         ],
         "if you've warcried recently, you and nearby allies have (%d+)%% increased attack, cast and movement speed" => [
-            aura(inc("Speed", c.num(1))).with_tag(condition("UsedWarcryRecently")),
-            aura(inc("MovementSpeed", c.num(1))).with_tag(condition("UsedWarcryRecently")),
+            aura(&inc("Speed", c.num(1))).with_tag(condition("UsedWarcryRecently")),
+            aura(&inc("MovementSpeed", c.num(1))).with_tag(condition("UsedWarcryRecently")),
         ],
         "(%d+)%% increased movement speed while on full life" => [
             inc("MovementSpeed", c.num(1)).with_tag(condition("FullLife")),
         ],
         "when you warcry, you and nearby allies gain onslaught for 4 seconds" => [
-            aura(flag("Onslaught")).with_tag(condition("UsedWarcryRecently")),
+            aura(&flag("Onslaught")).with_tag(condition("UsedWarcryRecently")),
         ],
         "warcries grant arcane surge to you and allies, with (%d+)%% increased effect per (%d+) power, up to (%d+)%%" => [
-            aura(flag("Condition:ArcaneSurge")).with_tag(condition("UsedWarcryRecently")),
+            aura(&flag("Condition:ArcaneSurge")).with_tag(condition("UsedWarcryRecently")),
             inc("ArcaneSurgeEffect", c.num(1))
                 .with_tag(per_stat("WarcryPower").div(c.num(2)))
                 .with_tag(global_limit(c.num(3), "Brinerot Flag"))
                 .with_tag(condition("UsedWarcryRecently")),
         ],
         "gain arcane surge after spending a total of (%d+) mana" => [
-            aura(flag("Condition:ArcaneSurge")).with_tag(at_least("ManaSpentRecently", c.num(1))),
+            aura(&flag("Condition:ArcaneSurge")).with_tag(at_least("ManaSpentRecently", c.num(1))),
         ],
         "gain arcane surge after spending a total of (%d+) life" => [
-            aura(flag("Condition:ArcaneSurge")).with_tag(at_least("LifeSpentRecently", c.num(1))),
+            aura(&flag("Condition:ArcaneSurge")).with_tag(at_least("LifeSpentRecently", c.num(1))),
         ],
         "arcane surge grants more life regeneration rate instead of mana regeneration rate" => [
             flag("ArcaneSurgeLifeRegen"),
@@ -333,14 +335,14 @@ special_lines! {
                 .with_tag(condition("HitRecently")),
         ],
         "enemies in your chilling areas take (%d+)%% increased lightning damage" => [
-            enemy(inc("LightningDamageTaken", c.num(1)))
+            enemy(&inc("LightningDamageTaken", c.num(1)))
                 .with_tag(enemy_condition("InChillingArea")),
         ],
         "warcries count as having (%d+) additional nearby enemies" => [
             base("Multiplier:WarcryNearbyEnemies", c.num(1)),
         ],
         "enemies taunted by your warcries take (%d+)%% increased damage" => [
-            enemy(inc("DamageTaken", c.num(1)).with_tag(condition("Taunted")))
+            enemy(&inc("DamageTaken", c.num(1)).with_tag(condition("Taunted")))
                 .with_tag(condition("UsedWarcryRecently")),
         ],
         "warcries have minimum of (%d+) power" => [flag("CryWolfMinimumPower")],
@@ -371,20 +373,20 @@ special_lines! {
         ],
         "minions have (%d+)%% chance to inflict withered on hit" => [flag("Condition:CanWither")],
         "enemies take (%d+)%% increased elemental damage from your hits for each withered you have inflicted on them" => [
-            enemy(inc("ElementalDamageTaken", c.num(1)).with_tag(multiplier("WitheredStack").limit(15.0))),
+            enemy(&inc("ElementalDamageTaken", c.num(1)).with_tag(multiplier("WitheredStack").limit(15.0))),
         ],
         "enemies you apply incision to take (%d+)%% increased physical damage per incision" => [
-            enemy(inc("PhysicalDamageTaken", c.num(1)).with_tag(multiplier("IncisionStack"))),
+            enemy(&inc("PhysicalDamageTaken", c.num(1)).with_tag(multiplier("IncisionStack"))),
         ],
         "your hits cannot penetrate or ignore elemental resistances" => [
             flag("CannotElePenIgnore"),
         ],
-        "nearby enemies have malediction" => [enemy(flag("HasMalediction"))],
+        "nearby enemies have malediction" => [enemy(&flag("HasMalediction"))],
         "gain shaper's presence for 10 seconds when you kill a rare or unique enemy" => [
-            aura(flag("HasShapersPresence")).with_tag(condition("KilledUniqueEnemy")),
+            aura(&flag("HasShapersPresence")).with_tag(condition("KilledUniqueEnemy")),
         ],
         "gain maddening presence for 10 seconds when you kill a rare or unique enemy" => [
-            enemy(flag("HasMaddeningPresence")).with_tag(condition("KilledUniqueEnemy")),
+            enemy(&flag("HasMaddeningPresence")).with_tag(condition("KilledUniqueEnemy")),
         ],
         "elemental damage you deal with hits is resisted by lowest elemental resistance instead" => [
             flag("ElementalDamageUsesLowestResistance"),
@@ -393,9 +395,9 @@ special_lines! {
             flag("ElementalDamageUsesLowestResistance").with_tag(condition("EnemyInPresence")),
         ],
         "enemies in your presence have no elemental resistances" => [
-            enemy(set("FireResist", 0.0).with_tag(enemy_condition("EnemyInPresence"))),
-            enemy(set("ColdResist", 0.0).with_tag(enemy_condition("EnemyInPresence"))),
-            enemy(set("LightningResist", 0.0).with_tag(enemy_condition("EnemyInPresence"))),
+            enemy(&set("FireResist", 0.0).with_tag(enemy_condition("EnemyInPresence"))),
+            enemy(&set("ColdResist", 0.0).with_tag(enemy_condition("EnemyInPresence"))),
+            enemy(&set("LightningResist", 0.0).with_tag(enemy_condition("EnemyInPresence"))),
         ],
     }
 }

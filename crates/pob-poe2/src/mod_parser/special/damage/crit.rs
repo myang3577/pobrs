@@ -9,7 +9,6 @@ use crate::mod_parser::tags::{
 };
 
 special_lines! {
-    /// Critical hits.
     pub(in crate::mod_parser) static CRIT |c| {
         "your critical hit chance is lucky" => [flag("CritChanceLucky")],
         "your critical hit chance is lucky while on low life" => [
@@ -24,7 +23,7 @@ special_lines! {
         "hits with this weapon have no critical damage bonus" => [
             flag("NoCritMultiplier").with_tag(condition("{Hand}Attack")),
         ],
-        "minion critical hits do not deal extra damage" => [minion(flag("NoCritMultiplier"))],
+        "minion critical hits do not deal extra damage" => [minion(&flag("NoCritMultiplier"))],
         "lightning damage with non%-critical hits is lucky" => [flag("LightningNoCritLucky")],
         "your damage with critical hits is lucky" => [flag("CritLucky")],
         "forks critical hits" => [flag("BifurcateCrit")],
@@ -106,12 +105,12 @@ special_lines! {
                 .with_tag(stat_at_least_stat("FrenzyCharges", "FrenzyChargesMax")),
         ],
         "enemies poisoned by you cannot deal critical hits" => [
-            enemy(flag("NeverCrit").with_tag(condition("Poisoned"))),
-            enemy(flag("Condition:NeverCrit").with_tag(condition("Poisoned"))),
+            enemy(&flag("NeverCrit").with_tag(condition("Poisoned"))),
+            enemy(&flag("Condition:NeverCrit").with_tag(condition("Poisoned"))),
         ],
         "pinned enemies cannot deal critical hits" => [
-            enemy(flag("NeverCrit").with_tag(condition("Pinned"))),
-            enemy(flag("Condition:NeverCrit").with_tag(condition("Pinned"))),
+            enemy(&flag("NeverCrit").with_tag(condition("Pinned"))),
+            enemy(&flag("Condition:NeverCrit").with_tag(condition("Pinned"))),
         ],
         "physical spell critical hits build pin" => [
             flag("CanPin")
@@ -120,20 +119,20 @@ special_lines! {
                 .with_tag(condition("CriticalStrike")),
         ],
         "enemies you mark cannot deal critical hits" => [
-            enemy(flag("NeverCrit").with_tag(condition("Marked"))),
-            enemy(flag("Condition:NeverCrit").with_tag(condition("Marked"))),
+            enemy(&flag("NeverCrit").with_tag(condition("Marked"))),
+            enemy(&flag("Condition:NeverCrit").with_tag(condition("Marked"))),
         ],
         "hits against you cannot be critical hits if you've been stunned recently" => [
-            enemy(flag("NeverCrit")).with_tag(condition("StunnedRecently")),
-            enemy(flag("Condition:NeverCrit")).with_tag(condition("StunnedRecently")),
+            enemy(&flag("NeverCrit")).with_tag(condition("StunnedRecently")),
+            enemy(&flag("Condition:NeverCrit")).with_tag(condition("StunnedRecently")),
         ],
         "nearby enemies cannot deal critical hits" => [
-            enemy(flag("NeverCrit")),
-            enemy(flag("Condition:NeverCrit")),
+            enemy(&flag("NeverCrit")),
+            enemy(&flag("Condition:NeverCrit")),
         ],
         "hits against you are always critical hits" => [
-            enemy(flag("AlwaysCrit")),
-            enemy(flag("Condition:AlwaysCrit")),
+            enemy(&flag("AlwaysCrit")),
+            enemy(&flag("Condition:AlwaysCrit")),
         ],
         "your hits are always critical hits" => [set("CritChance", 100.0)],
         "always deals critical hits against heavy stunned enemies" => [

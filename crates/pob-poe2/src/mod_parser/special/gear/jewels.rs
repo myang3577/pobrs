@@ -8,7 +8,6 @@ use crate::mod_parser::modifiers::{
 use crate::mod_parser::tags::{enemy_condition, multiplier, on_actor};
 
 special_lines! {
-    /// Jewels.
     pub(in crate::mod_parser) static JEWELS |c| {
         "passives in radius of ([%a%s']+) can be allocated without being connected to your tree" => [
             jewel_data("fromNothingKeystone", c.text(1).into()),

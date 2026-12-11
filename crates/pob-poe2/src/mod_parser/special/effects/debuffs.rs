@@ -12,7 +12,6 @@ use crate::mod_parser::tags::{
 };
 
 special_lines! {
-    /// Debuffs, curses, and the conditions that lines grant.
     pub(in crate::mod_parser) static DEBUFFS |c| {
         "you take (%d+) chaos damage per second for 3 seconds on kill" => [
             base("ChaosDegen", c.num(1)).with_tag(condition("KilledLast3Seconds")),
@@ -24,7 +23,7 @@ special_lines! {
             base("LifeRegen", c.num(1)).with_tag(condition("CastLast1Seconds")),
         ],
         "and nearby allies regenerate (%d+) life per second" => [
-            aura(base("LifeRegen", c.num(1))).with_tag(condition("KilledPoisonedLast2Seconds")),
+            aura(&base("LifeRegen", c.num(1))).with_tag(condition("KilledPoisonedLast2Seconds")),
         ],
         "(%d+)%% increased life regeneration rate" => [inc("LifeRegen", c.num(1))],
         "every (%d+) seconds, regenerate life equal to (%d+)%% of armour and evasion rating over (%d+) second" => [
@@ -73,7 +72,7 @@ special_lines! {
             base("ColdExposureChance", c.num(1)),
         ],
         "inflict abyssal wasting on hit" => [
-            enemy(flag("AbyssalWasted").with_flags(ModFlags::HIT).with_tag(condition("Effective"))),
+            enemy(&flag("AbyssalWasted").with_flags(ModFlags::HIT).with_tag(condition("Effective"))),
         ],
         "targets affected by abyssal wasting you inflict are (%a+)" => {
             abyssal_wasting_condition(c.text(1))
@@ -126,80 +125,80 @@ special_lines! {
             base("LightningExposureChance", 100.0).with_tag(condition("Effective")),
         ],
         "nearby enemies have fire exposure" => [
-            enemy(base("FireExposure", 20.0)).with_tag(condition("Effective")),
+            enemy(&base("FireExposure", 20.0)).with_tag(condition("Effective")),
         ],
         "nearby enemies have cold exposure" => [
-            enemy(base("ColdExposure", 20.0)).with_tag(condition("Effective")),
+            enemy(&base("ColdExposure", 20.0)).with_tag(condition("Effective")),
         ],
         "nearby enemies have lightning exposure" => [
-            enemy(base("LightningExposure", 20.0)).with_tag(condition("Effective")),
+            enemy(&base("LightningExposure", 20.0)).with_tag(condition("Effective")),
         ],
         "nearby enemies have fire exposure while you are affected by herald of ash" => [
-            enemy(base("FireExposure", 20.0))
+            enemy(&base("FireExposure", 20.0))
                 .with_tag(condition("Effective"))
                 .with_tag(condition("AffectedByHeraldofAsh")),
         ],
         "nearby enemies have cold exposure while you are affected by herald of ice" => [
-            enemy(base("ColdExposure", 20.0))
+            enemy(&base("ColdExposure", 20.0))
                 .with_tag(condition("Effective"))
                 .with_tag(condition("AffectedByHeraldofIce")),
         ],
         "nearby enemies have lightning exposure while you are affected by herald of thunder" => [
-            enemy(base("LightningExposure", 20.0))
+            enemy(&base("LightningExposure", 20.0))
                 .with_tag(condition("Effective"))
                 .with_tag(condition("AffectedByHeraldofThunder")),
         ],
         "i?n?f?l?i?c?t? ?(%a-) exposure on hit if you've cast (.-) in the past (%d+) seconds" => [
-            enemy(base(&format!("{}Exposure", capitalize(c.text(1))), 20.0))
+            enemy(&base(&format!("{}Exposure", capitalize(c.text(1))), 20.0))
                 .with_flags(ModFlags::HIT)
                 .with_tag(condition(&format!("SelfCast{}", pascal_case(c.text(2)))))
                 .with_tag(condition("Effective")),
         ],
         "inflict fire, cold and lightning exposure on nearby enemies when used" => [
-            enemy(base("FireExposure", 20.0))
+            enemy(&base("FireExposure", 20.0))
                 .with_tag(condition("Effective"))
                 .with_tag(condition("UsingFlask")),
-            enemy(base("ColdExposure", 20.0))
+            enemy(&base("ColdExposure", 20.0))
                 .with_tag(condition("Effective"))
                 .with_tag(condition("UsingFlask")),
-            enemy(base("LightningExposure", 20.0))
+            enemy(&base("LightningExposure", 20.0))
                 .with_tag(condition("Effective"))
                 .with_tag(condition("UsingFlask")),
         ],
         "inflict elemental exposure on hit, lowering total elemental resistances by (%d+)%%" => [
-            enemy(base("FireExposure", c.num(1))),
-            enemy(base("ColdExposure", c.num(1))),
-            enemy(base("LightningExposure", c.num(1))),
+            enemy(&base("FireExposure", c.num(1))),
+            enemy(&base("ColdExposure", c.num(1))),
+            enemy(&base("LightningExposure", c.num(1))),
             flag("Condition:CanApplyFireExposure"),
             flag("Condition:CanApplyColdExposure"),
             flag("Condition:CanApplyLightningExposure"),
         ],
         "enemies near your linked targets have fire, cold and lightning exposure" => [
-            enemy(base("FireExposure", 20.0).with_tag(condition("NearLinkedTarget")))
+            enemy(&base("FireExposure", 20.0).with_tag(condition("NearLinkedTarget")))
                 .with_tag(condition("Effective")),
-            enemy(base("ColdExposure", 20.0).with_tag(condition("NearLinkedTarget")))
+            enemy(&base("ColdExposure", 20.0).with_tag(condition("NearLinkedTarget")))
                 .with_tag(condition("Effective")),
-            enemy(base("LightningExposure", 20.0).with_tag(condition("NearLinkedTarget")))
+            enemy(&base("LightningExposure", 20.0).with_tag(condition("NearLinkedTarget")))
                 .with_tag(condition("Effective")),
         ],
         "inflict (%w+) exposure on hit, applying %-(%d+)%% to (%w+) resistance" => [
             base(&format!("{}ExposureChance", capitalize(c.text(1))), 100.0)
                 .with_tag(condition("Effective")),
-            enemy(base(&format!("{}Exposure", capitalize(c.text(3))), c.num(2)))
+            enemy(&base(&format!("{}Exposure", capitalize(c.text(3))), c.num(2)))
                 .with_tag(condition("Effective")),
         ],
         "while a unique enemy is in your presence, inflict (%w+) exposure on hit, applying %-(%d+)%% to (%w+) resistance" => [
             base(&format!("{}ExposureChance", capitalize(c.text(1))), 100.0)
                 .with_tag(enemy_condition("RareOrUnique"))
                 .with_tag(condition("Effective")),
-            enemy(base(&format!("{}Exposure", capitalize(c.text(3))), c.num(2)).with_tag(condition("RareOrUnique")))
+            enemy(&base(&format!("{}Exposure", capitalize(c.text(3))), c.num(2)).with_tag(condition("RareOrUnique")))
                 .with_tag(condition("Effective")),
         ],
         "while a pinnacle atlas boss is in your presence, inflict (%w+) exposure on hit, applying %-(%d+)%% to (%w+) resistance" => [
             base(&format!("{}ExposureChance", capitalize(c.text(1))), 100.0)
                 .with_tag(enemy_condition("PinnacleBoss"))
                 .with_tag(condition("Effective")),
-            enemy(base(&format!("{}Exposure", capitalize(c.text(3))), c.num(2)).with_tag(condition("PinnacleBoss")))
+            enemy(&base(&format!("{}Exposure", capitalize(c.text(3))), c.num(2)).with_tag(condition("PinnacleBoss")))
                 .with_tag(condition("Effective")),
         ],
         "fire exposure you inflict applies an extra (%-?%d+)%% to fire resistance" => [
@@ -332,15 +331,15 @@ special_lines! {
             flag("Condition:Adrenaline").with_tag(condition("StanceChangeLastSecond")),
         ],
         "with a searching eye jewel socketed, maim enemies for (%d) seconds on hit with attacks" => [
-            enemy(flag("Condition:Maimed").with_flags(ModFlags::ATTACK))
+            enemy(&flag("Condition:Maimed").with_flags(ModFlags::ATTACK))
                 .with_tag(condition("HaveSearchingEyeJewelIn{SlotName}")),
         ],
         "with a searching eye jewel socketed, blind enemies for (%d) seconds on hit with attacks" => [
-            enemy(flag("Condition:Blinded").with_flags(ModFlags::ATTACK))
+            enemy(&flag("Condition:Blinded").with_flags(ModFlags::ATTACK))
                 .with_tag(condition("HaveSearchingEyeJewelIn{SlotName}")),
         ],
         "enemies maimed by you take (%d+)%% increased damage over time" => [
-            enemy(inc("DamageTakenOverTime", c.num(1))).with_tag(enemy_condition("Maimed")),
+            enemy(&inc("DamageTakenOverTime", c.num(1))).with_tag(enemy_condition("Maimed")),
         ],
         "(%d+)%% increased defences while you have at least four linked targets" => [
             inc("Defences", c.num(1)).with_tag(at_least("LinkedTargets", 4.0)),

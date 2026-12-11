@@ -4,7 +4,6 @@ use crate::mod_parser::modifiers::{base, enemy, explode, flag};
 use crate::mod_parser::tags::{at_least, condition, enemy_condition};
 
 special_lines! {
-    /// Enemies and corpses that explode.
     pub(in crate::mod_parser) static EXPLOSIONS |c| {
         "enemies you kill have a (%d+)%% chance to explode, dealing a (.+) of their maximum life as (.+) damage" => {
             explode(c.num(1), c.text(2), c.text(3), vec![])
@@ -64,7 +63,7 @@ special_lines! {
         },
         "non-aura curses you inflict are not removed from dying enemies" => [],
         "enemies near corpses affected by your curses are blinded" => [
-            enemy(flag("Condition:Blinded"))
+            enemy(&flag("Condition:Blinded"))
                 .with_tag(at_least("NearbyCorpse", 1.0))
                 .with_tag(enemy_condition("Cursed")),
         ],

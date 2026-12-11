@@ -7,8 +7,7 @@ use crate::mod_parser::special::captured::{bloodbarrier, trigger_on_crit};
 use crate::mod_parser::tags::{condition, skill_type, socketed_in};
 
 special_lines! {
-    /// Skill levels, skill limits, and energy.
-    pub(in crate::mod_parser) static SKILLS |c| {
+    pub(in crate::mod_parser) static LEVELS |c| {
         "([%+%-]%d+)%%? to level of ([%a%s]+) skills" => [
             list("SupportedGemProperty", entry(&[("keyword", "grants_active_skill".into()), ("key", "level".into()), ("value", c.num(1).into())]))
                 .with_tag(ModTag::skill_name(&[&capitalize(c.text(2))])),

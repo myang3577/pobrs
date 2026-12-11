@@ -3,26 +3,16 @@
 use pob_core::mod_db::{KeywordFlags, ModFlags, ModTag};
 
 use crate::mod_parser::modifiers::{base, capitalize, enemy, flag, inc, more, pascal_case, set};
-use crate::mod_parser::special::captured::elemental_ailment_magnitude;
+use crate::mod_parser::special::captured::{damage_taken_per_ailment, elemental_ailment_magnitude};
 use crate::mod_parser::tags::{
     TagFields, condition, enemy_condition, multiplier, per_stat, skill_type, stat_at_least,
 };
 
 special_lines! {
-    /// Elemental ailments and ailments in general.
     pub(in crate::mod_parser) static ELEMENTAL |c| {
-        "enemies take (%d+)%% increased damage for each type of ailment you have inflicted on them" => [
-            enemy(inc("DamageTaken", c.num(1))).with_tag(enemy_condition("Frozen")),
-            enemy(inc("DamageTaken", c.num(1))).with_tag(enemy_condition("Chilled")),
-            enemy(inc("DamageTaken", c.num(1))).with_tag(enemy_condition("Ignited")),
-            enemy(inc("DamageTaken", c.num(1))).with_tag(enemy_condition("Shocked")),
-            enemy(inc("DamageTaken", c.num(1))).with_tag(enemy_condition("Scorched")),
-            enemy(inc("DamageTaken", c.num(1))).with_tag(enemy_condition("Brittle")),
-            enemy(inc("DamageTaken", c.num(1))).with_tag(enemy_condition("Sapped")),
-            enemy(inc("DamageTaken", c.num(1))).with_tag(enemy_condition("Bleeding")),
-            enemy(inc("DamageTaken", c.num(1))).with_tag(enemy_condition("Poisoned")),
-            enemy(inc("DamageTaken", c.num(1))).with_tag(enemy_condition("Electrocuted")),
-        ],
+        "enemies take (%d+)%% increased damage for each type of ailment you have inflicted on them" => {
+            damage_taken_per_ailment(c.num(1), &["Frozen", "Chilled", "Ignited", "Shocked", "Scorched", "Brittle", "Sapped", "Bleeding", "Poisoned", "Electrocuted"])
+        },
         "non%-channelling spells have (%d+)%% increased magnitude of ailments per (%d+) maximum life" => [
             inc("AilmentMagnitude", c.num(1))
                 .with_keyword_flags(KeywordFlags::SPELL)
@@ -41,16 +31,9 @@ special_lines! {
         "(%d+)%% (%a+) magnitude of elemental ailments you inflict with spells" => {
             elemental_ailment_magnitude(c, KeywordFlags::SPELL)
         },
-        "enemies take (%d+)%% increased damage for each elemental ailment type among your ailments on them" => [
-            enemy(inc("DamageTaken", c.num(1))).with_tag(enemy_condition("Frozen")),
-            enemy(inc("DamageTaken", c.num(1))).with_tag(enemy_condition("Chilled")),
-            enemy(inc("DamageTaken", c.num(1))).with_tag(enemy_condition("Ignited")),
-            enemy(inc("DamageTaken", c.num(1))).with_tag(enemy_condition("Shocked")),
-            enemy(inc("DamageTaken", c.num(1))).with_tag(enemy_condition("Scorched")),
-            enemy(inc("DamageTaken", c.num(1))).with_tag(enemy_condition("Brittle")),
-            enemy(inc("DamageTaken", c.num(1))).with_tag(enemy_condition("Sapped")),
-            enemy(inc("DamageTaken", c.num(1))).with_tag(enemy_condition("Electrocuted")),
-        ],
+        "enemies take (%d+)%% increased damage for each elemental ailment type among your ailments on them" => {
+            damage_taken_per_ailment(c.num(1), &["Frozen", "Chilled", "Ignited", "Shocked", "Scorched", "Brittle", "Sapped", "Electrocuted"])
+        },
         "(%d+)%% increased damage for each type of elemental ailment on enemy" => [
             inc("Damage", c.num(1)).with_tag(enemy_condition("Electrocuted")),
             inc("Damage", c.num(1)).with_tag(enemy_condition("Frozen")),
@@ -208,7 +191,7 @@ special_lines! {
             base("PoisonStacks", c.num(1)),
         ],
         "enemies chilled by you take (%d+)%% increased burning damage" => [
-            enemy(inc("FireDamageTakenOverTime", c.num(1))).with_tag(enemy_condition("Chilled")),
+            enemy(&inc("FireDamageTakenOverTime", c.num(1))).with_tag(enemy_condition("Chilled")),
         ],
         "damaging ailments deal damage (%d+)%% faster" => [
             inc("IgniteFaster", c.num(1)),
@@ -245,7 +228,7 @@ special_lines! {
                 .with_tag(ModTag::skill_name(&["Shock Nova", "Storm Call"])),
         ],
         "enemies ignited by you during f?l?a?s?k? ?effect take (%d+)%% increased damage" => [
-            enemy(inc("DamageTaken", c.num(1))).with_tag(enemy_condition("Ignited")),
+            enemy(&inc("DamageTaken", c.num(1))).with_tag(enemy_condition("Ignited")),
         ],
         "enemies ignited by you take chaos damage instead of fire damage from ignite" => [
             flag("IgniteToChaos"),
@@ -253,7 +236,7 @@ special_lines! {
         "ignite you inflict deals chaos damage instead of fire damage" => [flag("IgniteToChaos")],
         "enemies chilled by your hits are shocked" => [
             base("ShockBase", 20.0).with_tag(enemy_condition("ChilledByYourHits")),
-            enemy(flag("Condition:Shocked").with_tag(condition("ChilledByYourHits"))),
+            enemy(&flag("Condition:Shocked").with_tag(condition("ChilledByYourHits"))),
         ],
         "cannot inflict ignite" => [flag("CannotIgnite")],
         "cannot inflict freeze or chill" => [flag("CannotFreeze"), flag("CannotChill")],
@@ -317,11 +300,11 @@ special_lines! {
         "(%d+)%% chance to shock attackers for (%d+) seconds on block" => [base("ShockBase", 20.0)],
         "shock attackers for (%d+) seconds on block" => [
             base("ShockBase", 20.0).with_tag(condition("BlockedRecently")),
-            enemy(flag("Condition:Shocked")).with_tag(condition("BlockedRecently")),
+            enemy(&flag("Condition:Shocked")).with_tag(condition("BlockedRecently")),
         ],
         "shock nearby enemies for (%d+) seconds when you focus" => [
             base("ShockBase", 20.0).with_tag(condition("Focused")),
-            enemy(flag("Condition:Shocked")).with_tag(condition("Focused")),
+            enemy(&flag("Condition:Shocked")).with_tag(condition("Focused")),
         ],
         "shock yourself for (%d+) seconds when you focus" => [
             base("ShockBase", 20.0).with_tag(condition("Focused")),
@@ -420,10 +403,10 @@ special_lines! {
             flag("ShockAvoidAppliesToElementalAilments"),
         ],
         "enemies permanently take (%d+)%% increased damage for each second they've ever been frozen by you, up to a maximum of (%d+)%%" => [
-            enemy(inc("DamageTaken", c.num(1)).with_tag(condition("FrozenByYou")).with_tag(multiplier("FrozenByYouSeconds").limit(c.num(2) / c.num(1)))),
+            enemy(&inc("DamageTaken", c.num(1)).with_tag(condition("FrozenByYou")).with_tag(multiplier("FrozenByYouSeconds").limit(c.num(2) / c.num(1)))),
         ],
         "enemies permanently take (%d+)%% increased damage for each second they've ever been chilled by you, up to a maximum of (%d+)%%" => [
-            enemy(inc("DamageTaken", c.num(1)).with_tag(condition("ChilledByYou")).with_tag(multiplier("ChilledByYouSeconds").limit(c.num(2) / c.num(1)))),
+            enemy(&inc("DamageTaken", c.num(1)).with_tag(condition("ChilledByYou")).with_tag(multiplier("ChilledByYouSeconds").limit(c.num(2) / c.num(1)))),
         ],
         "modifiers to chance to suppress spell damage also apply to chance to avoid elemental ailments at (%d+)%% of their value" => [
             base("SpellSuppressionAppliesToAilmentAvoidancePercent", c.num(1)),

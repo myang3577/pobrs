@@ -91,77 +91,29 @@ pub(super) static FLAG_TYPES: &[(&str, &str)] = &[
     ("malediction", "HasMalediction"),
 ];
 
+const LIFE_AND_MANA: &[&str] = &["Life", "Mana"];
+const LIFE_AND_ENERGY_SHIELD: &[&str] = &["Life", "EnergyShield"];
+const MANA_AND_ENERGY_SHIELD: &[&str] = &["Mana", "EnergyShield"];
+const ALL_POOLS: &[&str] = &["Life", "Mana", "EnergyShield"];
+
 pub(super) static RESOURCES: &[(&str, &[&str])] = &[
     ("life", &["Life"]),
     ("mana", &["Mana"]),
     ("energy shield", &["EnergyShield"]),
     ("runic ward", &["Ward"]),
-    ("life and mana", &["Life", "Mana"]),
-    ("life and energy shield", &["Life", "EnergyShield"]),
-    (
-        "life, mana and energy shield",
-        &["Life", "Mana", "EnergyShield"],
-    ),
-    (
-        "life, energy shield and mana",
-        &["Life", "Mana", "EnergyShield"],
-    ),
-    ("mana and life", &["Life", "Mana"]),
-    ("mana and energy shield", &["Mana", "EnergyShield"]),
-    (
-        "mana, life and energy shield",
-        &["Life", "Mana", "EnergyShield"],
-    ),
-    (
-        "mana, energy shield and life",
-        &["Life", "Mana", "EnergyShield"],
-    ),
-    ("energy shield and life", &["Life", "EnergyShield"]),
-    ("energy shield and mana", &["Mana", "EnergyShield"]),
-    (
-        "energy shield, life and mana",
-        &["Life", "Mana", "EnergyShield"],
-    ),
-    (
-        "energy shield, mana and life",
-        &["Life", "Mana", "EnergyShield"],
-    ),
     ("rage", &["Rage"]),
-    ("maximum life", &["Life"]),
-    ("maximum mana", &["Mana"]),
-    ("maximum energy shield", &["EnergyShield"]),
-    ("maximum runic ward", &["Ward"]),
-    ("maximum life and mana", &["Life", "Mana"]),
-    ("maximum life and energy shield", &["Life", "EnergyShield"]),
-    (
-        "maximum life, mana and energy shield",
-        &["Life", "Mana", "EnergyShield"],
-    ),
-    (
-        "maximum life, energy shield and mana",
-        &["Life", "Mana", "EnergyShield"],
-    ),
-    ("maximum mana and life", &["Life", "Mana"]),
-    ("maximum mana and energy shield", &["Mana", "EnergyShield"]),
-    (
-        "maximum mana, life and energy shield",
-        &["Life", "Mana", "EnergyShield"],
-    ),
-    (
-        "maximum mana, energy shield and life",
-        &["Life", "Mana", "EnergyShield"],
-    ),
-    ("maximum energy shield and life", &["Life", "EnergyShield"]),
-    ("maximum energy shield and mana", &["Mana", "EnergyShield"]),
-    (
-        "maximum energy shield, life and mana",
-        &["Life", "Mana", "EnergyShield"],
-    ),
-    (
-        "maximum energy shield, mana and life",
-        &["Life", "Mana", "EnergyShield"],
-    ),
-    ("maximum rage", &["Rage"]),
+    ("mana and life", LIFE_AND_MANA),
+    ("mana and energy shield", MANA_AND_ENERGY_SHIELD),
+    ("life and mana", LIFE_AND_MANA),
+    ("life and energy shield", LIFE_AND_ENERGY_SHIELD),
+    ("energy shield and mana", MANA_AND_ENERGY_SHIELD),
+    ("energy shield and life", LIFE_AND_ENERGY_SHIELD),
+    ("mana, life and energy shield", ALL_POOLS),
+    ("mana, energy shield and life", ALL_POOLS),
+    ("life, mana and energy shield", ALL_POOLS),
+    ("life, energy shield and mana", ALL_POOLS),
+    ("energy shield, mana and life", ALL_POOLS),
+    ("energy shield, life and mana", ALL_POOLS),
 ];
 
 /// Passive keystones (`data.keystones` upstream).

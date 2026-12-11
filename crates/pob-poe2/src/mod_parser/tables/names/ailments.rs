@@ -5,7 +5,6 @@ use pob_core::mod_db::{KeywordFlags, ModFlags};
 use crate::mod_parser::scope::names;
 
 phrases! {
-    /// Ailments and buildup.
     pub(in crate::mod_parser) static AILMENTS |c| {
         "to shock" => names(&["EnemyShockChance"]),
         "shock chance" => names(&["EnemyShockChance"]),

@@ -8,7 +8,6 @@ use crate::mod_parser::tags::{
 };
 
 phrases! {
-    /// Conditions of what the player did.
     pub(in crate::mod_parser) static PLAYER_EVENTS |c| {
         "if you[' ]h?a?ve dealt a critical hit with this weapon recently" =>
             Scope::default().tag(condition("CritRecently")),

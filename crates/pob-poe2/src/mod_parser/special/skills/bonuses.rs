@@ -8,8 +8,7 @@ use crate::mod_parser::tags::{
 };
 
 special_lines! {
-    /// Modifiers of named skills.
-    pub(in crate::mod_parser) static SKILL_BONUSES |c| {
+    pub(in crate::mod_parser) static BONUSES |c| {
         "(%d+)%% increased decoy totem life" => [
             inc("TotemLife", c.num(1)).with_tag(ModTag::skill_name(&["Decoy Totem"])),
         ],
@@ -24,7 +23,7 @@ special_lines! {
                 .with_tag(skill_parts(&[1])),
         ],
         "enemies affected by bear trap take (%d+)%% increased damage from trap or mine hits" => [
-            skill_mod(enemy(inc("TrapMineDamageTaken", c.num(1)).with_tag(global_effect("Debuff", ""))))
+            skill_mod(&enemy(&inc("TrapMineDamageTaken", c.num(1)).with_tag(global_effect("Debuff", ""))))
                 .with_tag(ModTag::skill_name(&["Bear Trap"])),
         ],
         "blade vortex has %+(%d+)%% to critical damage bonus for each blade" => [
@@ -82,15 +81,15 @@ special_lines! {
                 .with_tag(ModTag::skill_name(&["Arcane Cloak"])),
         ],
         "arcane cloak grants life regeneration equal to (%d+)%% of mana spent per second" => [
-            skill_mod(base("LifeRegen", c.num(1) / 100.0).with_tag(multiplier("ArcaneCloakConsumedMana")).with_tag(global_effect("Buff", "")))
+            skill_mod(&base("LifeRegen", c.num(1) / 100.0).with_tag(multiplier("ArcaneCloakConsumedMana")).with_tag(global_effect("Buff", "")))
                 .with_tag(ModTag::skill_name(&["Arcane Cloak"])),
         ],
         "caustic arrow has (%d+)%% chance to inflict withered on hit for (%d+) seconds base duration" => [
-            skill_mod(flag("Condition:CanWither"))
+            skill_mod(&flag("Condition:CanWither"))
                 .with_tag(ModTag::skill_name(&["Caustic Arrow"])),
         ],
         "venom gyre has a (%d+)%% chance to inflict withered for (%d+) seconds on hit" => [
-            skill_mod(flag("Condition:CanWither")).with_tag(ModTag::skill_name(&["Venom Gyre"])),
+            skill_mod(&flag("Condition:CanWither")).with_tag(ModTag::skill_name(&["Venom Gyre"])),
         ],
         "sigil of power's buff also grants (%d+)%% increased critical hit chance per stage" => [
             inc("CritChance", c.num(1))
@@ -98,7 +97,7 @@ special_lines! {
                 .with_tag(global_effect("Buff", "Sigil of Power")),
         ],
         "cobra lash chains (%d+) additional times" => [
-            skill_mod(base("ChainCountMax", c.num(1)))
+            skill_mod(&base("ChainCountMax", c.num(1)))
                 .with_tag(ModTag::skill_name(&["Cobra Lash"])),
         ],
         "general's cry has ([%+%-]%d) to maximum number of mirage warriors" => [
@@ -133,7 +132,7 @@ special_lines! {
             inc("EarthquakeDurationIncDamage", c.num(1)),
         ],
         "consecrated ground from holy flame totem applies (%d+)%% increased damage taken to enemies" => [
-            enemy(inc("DamageTakenConsecratedGround", c.num(1)).with_tag(condition("OnConsecratedGround"))),
+            enemy(&inc("DamageTakenConsecratedGround", c.num(1)).with_tag(condition("OnConsecratedGround"))),
         ],
         "consecrated ground from purifying flame applies (%d+)%% increased damage taken to enemies" => [
             list("ExtraSkillStat", entry(&[("key", "consecrated_ground_enemy_damage_taken_+%".into()), ("value", c.num(1).into())]))
@@ -162,7 +161,7 @@ special_lines! {
                 .with_tag(ModTag::skill_name(&["Lightning Trap"])),
         ],
         "wild strike's beam chains an additional (%d+) times" => [
-            skill_mod(base("ChainCountMax", c.num(1)))
+            skill_mod(&base("ChainCountMax", c.num(1)))
                 .with_tag(ModTag::skill_name(&["Wild Strike"]))
                 .with_tag(skill_parts(&[4])),
         ],

@@ -6,7 +6,6 @@ use crate::mod_parser::scope::names;
 use crate::mod_parser::tags::{TagFields, condition, skill_type, socketed_in};
 
 phrases! {
-    /// Auras, curses, buffs, charges, and effects of hits and kills.
     pub(in crate::mod_parser) static EFFECTS |c| {
         "aura effect" => names(&["AuraEffect"]),
         "effect of auras from your aura skills" => names(&["AuraEffect"]).tag(skill_type("Aura")),
@@ -19,12 +18,12 @@ phrases! {
         "effect of non-curse auras from your skills on your minions" => names(&["AuraEffectOnSelf"])
             .tag(skill_type("Aura"))
             .tag(skill_type("AppliesCurse").negated())
-            .to_minions(),
+            .for_minions(),
         "effect of non-curse auras" =>
             names(&["AuraEffect"]).tag(skill_type("AppliesCurse").negated()),
         "effect of your curses" => names(&["CurseEffect"]),
         "effect of auras on you" => names(&["AuraEffectOnSelf"]),
-        "effect of auras on your minions" => names(&["AuraEffectOnSelf"]).to_minions(),
+        "effect of auras on your minions" => names(&["AuraEffectOnSelf"]).for_minions(),
         "effect of auras from mines" => names(&["AuraEffect"]).keywords(KeywordFlags::MINE),
         "effect of consecrated ground you create" => names(&["ConsecratedGroundEffect"]),
         "curse effect" => names(&["CurseEffect"]),
@@ -41,7 +40,7 @@ phrases! {
         "effect of buffs on you" => names(&["BuffEffectOnSelf"]),
         "effect of buffs granted by your golems" => names(&["BuffEffect"]).tag(skill_type("Golem")),
         "effect of buffs granted by socketed golem skills" =>
-            names(&["BuffEffect"]).to_skill(socketed_in("{SlotName}").keyword("golem")),
+            names(&["BuffEffect"]).for_skill(socketed_in("{SlotName}").keyword("golem")),
         "effect of the buff granted by your stone golems" =>
             names(&["BuffEffect"]).tag(ModTag::skill_name(&["Summon Stone Golem"])),
         "effect of the buff granted by your lightning golems" =>

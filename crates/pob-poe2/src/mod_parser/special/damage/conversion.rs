@@ -9,7 +9,6 @@ use crate::mod_parser::tags::{
 };
 
 special_lines! {
-    /// Modifiers that also apply to another stat, and conversion of damage.
     pub(in crate::mod_parser) static CONVERSION |c| {
         "increases and reductions to minion damage also affects? you" => [
             flag("MinionDamageAppliesToPlayer"),
@@ -181,13 +180,13 @@ special_lines! {
             base("PhysicalDamageConvertToRandom", c.num(1)),
         ],
         "nearby enemies convert (%d+)%% of their (%a+) damage to (%a+)" => [
-            enemy(base(&format!("{}DamageConvertTo{}", capitalize(c.text(2)), capitalize(c.text(3))), c.num(1))),
+            enemy(&base(&format!("{}DamageConvertTo{}", capitalize(c.text(2)), capitalize(c.text(3))), c.num(1))),
         ],
         "enemies ignited by you have (%d+)%% of (%a+) damage they deal converted to (%a+)" => [
-            enemy(base(&format!("{}DamageConvertTo{}", capitalize(c.text(2)), capitalize(c.text(3))), c.num(1)).with_tag(condition("Ignited"))),
+            enemy(&base(&format!("{}DamageConvertTo{}", capitalize(c.text(2)), capitalize(c.text(3))), c.num(1)).with_tag(condition("Ignited"))),
         ],
         "enemies shocked by you have (%d+)%% of (%a+) damage they deal converted to (%a+)" => [
-            enemy(base(&format!("{}DamageConvertTo{}", capitalize(c.text(2)), capitalize(c.text(3))), c.num(1)).with_tag(condition("Shocked"))),
+            enemy(&base(&format!("{}DamageConvertTo{}", capitalize(c.text(2)), capitalize(c.text(3))), c.num(1)).with_tag(condition("Shocked"))),
         ],
         "shield crush and spectral shield throw do not gain added physical damage based on armour or evasion on shield" => [
             flag("Condition:ShieldThrowCrushNoArmourEvasion")

@@ -8,7 +8,6 @@ use crate::mod_parser::tags::{
 };
 
 special_lines! {
-    /// Flasks and charms.
     pub(in crate::mod_parser) static FLASKS |c| {
         "flasks do not apply to you" => [flag("FlasksDoNotApplyToPlayer")],
         "flasks apply to your zombies and spectres" => [
@@ -115,7 +114,7 @@ special_lines! {
             flag("LifeFlaskAppliesToEnergyShield").with_tag(condition("UsingFlask")),
         ],
         "consecrated ground created during effect applies (%d+)%% increased damage taken to enemies" => [
-            enemy(inc("DamageTakenConsecratedGround", c.num(1)).with_tag(condition("OnConsecratedGround")))
+            enemy(&inc("DamageTakenConsecratedGround", c.num(1)).with_tag(condition("OnConsecratedGround")))
                 .with_tag(condition("UsingFlask")),
         ],
         "gain alchemist's genius when you use a flask" => [

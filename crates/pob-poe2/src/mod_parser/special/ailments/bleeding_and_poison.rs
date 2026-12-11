@@ -11,7 +11,6 @@ use crate::mod_parser::tags::{
 };
 
 special_lines! {
-    /// Bleeding, poison, spell suppression, and deflection.
     pub(in crate::mod_parser) static BLEEDING_AND_POISON |c| {
         "melee attacks cause bleeding" => [base("BleedChance", 100.0).with_flags(ModFlags::MELEE)],
         "attacks cause bleeding when hitting cursed enemies" => [
@@ -139,16 +138,16 @@ special_lines! {
                 .with_tag(ModTag::skill_name(&["Freezing Pulse", "Eye of Winter"])),
         ],
         "all damage from you and allies in your presence contributes to ignite chance and magnitude" => [
-            aura(flag("ColdCanIgnite")),
-            aura(flag("LightningCanIgnite")),
-            aura(flag("ChaosCanIgnite")),
-            aura(flag("PhysicalCanIgnite")),
+            aura(&flag("ColdCanIgnite")),
+            aura(&flag("LightningCanIgnite")),
+            aura(&flag("ChaosCanIgnite")),
+            aura(&flag("PhysicalCanIgnite")),
         ],
         "all damage from you and allies in your presence contributes to flammability and ignite magnitudes" => [
-            aura(flag("ColdCanIgnite")),
-            aura(flag("LightningCanIgnite")),
-            aura(flag("ChaosCanIgnite")),
-            aura(flag("PhysicalCanIgnite")),
+            aura(&flag("ColdCanIgnite")),
+            aura(&flag("LightningCanIgnite")),
+            aura(&flag("ChaosCanIgnite")),
+            aura(&flag("PhysicalCanIgnite")),
         ],
         "your chaos damage poisons enemies" => [base("ChaosPoisonChance", 100.0)],
         "your chaos damage has (%d+)%% chance to poison enemies" => [
@@ -256,13 +255,13 @@ special_lines! {
                 .with_tag(multiplier("HitsSuppressedRecently")),
         ],
         "inflict fire, cold and lightning exposure on enemies when you suppress their spell damage" => [
-            enemy(base("FireExposure", 20.0))
+            enemy(&base("FireExposure", 20.0))
                 .with_tag(condition("Effective"))
                 .with_tag(condition("SuppressedRecently")),
-            enemy(base("ColdExposure", 20.0))
+            enemy(&base("ColdExposure", 20.0))
                 .with_tag(condition("Effective"))
                 .with_tag(condition("SuppressedRecently")),
-            enemy(base("LightningExposure", 20.0))
+            enemy(&base("LightningExposure", 20.0))
                 .with_tag(condition("Effective"))
                 .with_tag(condition("SuppressedRecently")),
         ],

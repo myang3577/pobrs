@@ -80,8 +80,10 @@ fn parse_in_order(line: &str, order: SkillName) -> Option<ParseResult> {
     if order == SkillName::BeforeName && skill.is_none() {
         skill = take_skill_name(&mut line);
     }
-    let Some(name) = take_name(form, &mut line)? else {
-        return Some(incomplete(&line));
+    let name = match take_name(form, &mut line) {
+        Name::Found(scope) => scope,
+        Name::Missing => return Some(incomplete(&line)),
+        Name::Invalid => return None,
     };
     if order == SkillName::AfterName && skill.is_none() {
         skill = take_skill_name(&mut line);
@@ -122,23 +124,32 @@ fn take_phrase(table: &super::scan::Table<tables::Phrase>, line: &mut String) ->
     Some(phrase(&captures))
 }
 
-/// Reads the modifier name that `form` needs. The outer `None` means that the line is not valid,
-/// the inner `None` that the name is missing.
-fn take_name(form: Form, line: &mut String) -> Option<Option<Scope>> {
+/// The modifier name that a form needs.
+enum Name {
+    Found(Scope),
+    /// The line has no name.
+    Missing,
+    /// The line is not valid without the name.
+    Invalid,
+}
+
+/// Reads the modifier name that `form` needs.
+fn take_name(form: Form, line: &mut String) -> Name {
     let own = match form {
         Form::Penetration => PENETRATION.take(line).map(|(name, _)| names(&[name])),
         Form::BaseCost => take_resource(line, "CostNoMult"),
         Form::TotalCost => take_resource(line, "Cost"),
-        Form::Flag => Some(FLAG_TYPES.take(line).map(|(name, _)| names(&[name]))?),
-        _ => {
-            let name = take_phrase(&NAMES, line).unwrap_or_default();
-            return Some(Some(name));
-        }
+        Form::Flag => match FLAG_TYPES.take(line) {
+            Some((name, _)) => Some(names(&[name])),
+            None => return Name::Invalid,
+        },
+        _ => return Name::Found(take_phrase(&NAMES, line).unwrap_or_default()),
     };
-    if own.is_some() {
-        take_phrase(&NAMES, line);
-    }
-    Some(own)
+    let Some(own) = own else {
+        return Name::Missing;
+    };
+    take_phrase(&NAMES, line);
+    Name::Found(own)
 }
 
 fn take_resource(line: &mut String, suffix: &str) -> Option<Scope> {
@@ -366,7 +377,7 @@ fn aim(mut modifier: Mod, scope: &Scope) -> Mod {
     match &scope.target {
         None => modifier,
         Some(Target::OwnAuras { banners_only }) => {
-            let outer = own_aura_mod(modifier);
+            let outer = own_aura_mod(&modifier);
             if *banners_only {
                 outer.with_tag(skill_type("Banner"))
             } else {
@@ -376,22 +387,22 @@ fn aim(mut modifier: Mod, scope: &Scope) -> Mod {
         Some(Target::Aura) => {
             let tags = std::mem::take(&mut modifier.tags);
             let mut outer = if scope.only_allies {
-                allies_aura(modifier)
+                allies_aura(&modifier)
             } else {
-                aura(modifier)
+                aura(&modifier)
             };
             outer.tags = tags;
             outer
         }
-        Some(Target::Minions) => with_outer_tags(minion(modifier), scope),
-        Some(Target::Skill(tag)) => skill_mod(modifier).with_tag(ModTag::clone(tag)),
+        Some(Target::Minions) => with_outer_tags(minion(&modifier), scope),
+        Some(Target::Skill(tag)) => skill_mod(&modifier).with_tag(ModTag::clone(tag)),
         Some(Target::Enemies) => {
             if scope.enemy_actor
                 && let Some(first) = modifier.tags.first_mut()
             {
                 *first = first.clone().actor("enemy");
             }
-            with_outer_tags(enemy(modifier), scope)
+            with_outer_tags(enemy(&modifier), scope)
         }
     }
 }

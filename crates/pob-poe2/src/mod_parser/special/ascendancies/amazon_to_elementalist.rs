@@ -1,20 +1,19 @@
-//! Lines of the ascendancies from Amazon to Guardian.
+//! Lines of the ascendancies from Amazon to Elementalist.
 
 use pob_core::mod_db::{KeywordFlags, ModFlags, ModTag, ModValue};
 
 use crate::mod_parser::modifiers::{
-    allies_aura, aura, base, capitalize, enemy, entry, flag, inc, list, max, minion, more, nested,
-    set,
+    allies_aura, aura, base, capitalize, enemy, entry, flag, inc, list, minion, more, set,
 };
+use crate::mod_parser::special::captured::attack_damage_from_accuracy;
 use crate::mod_parser::tags::{
-    TagFields, any_slot, at_least, condition, distance_ramp, enemy_condition, global_effect,
-    global_limit, item_condition, multiplier, own_condition, per_stat, percent_stat, skill_type,
-    slot_name, stat_at_least_stat,
+    TagFields, any_slot, at_least, condition, distance_ramp, enemy_condition, global_limit,
+    item_condition, multiplier, own_condition, per_stat, percent_stat, skill_type, slot_name,
+    stat_at_least_stat,
 };
 
 special_lines! {
-    /// Lines of the ascendancies from Amazon to Guardian.
-    pub(in crate::mod_parser) static AMAZON_TO_GUARDIAN |c| {
+    pub(in crate::mod_parser) static AMAZON_TO_ELEMENTALIST |c| {
         "chance to hit with attacks can exceed 100%%" => [
             flag("Condition:HitChanceCanExceed100").with_tag(skill_type("Attack")),
         ],
@@ -23,28 +22,9 @@ special_lines! {
                 .with_tag(multiplier("ExcessHitChance"))
                 .with_tag(skill_type("Attack")),
         ],
-        "attacks using your weapons have added (%a+) damage equal to (%d+)%% of the accuracy rating on the weapon" => [
-            base(&format!("{}Min", capitalize(c.text(1))), 1.0)
-                .with_flags(ModFlags::ATTACK)
-                .with_tag(percent_stat("AccuracyOnWeapon 1", c.num(2)))
-                .with_tag(skill_type("NonWeaponAttack").negated())
-                .with_tag(condition("MainHandAttack")),
-            base(&format!("{}Max", capitalize(c.text(1))), 1.0)
-                .with_flags(ModFlags::ATTACK)
-                .with_tag(percent_stat("AccuracyOnWeapon 1", c.num(2)))
-                .with_tag(skill_type("NonWeaponAttack").negated())
-                .with_tag(condition("MainHandAttack")),
-            base(&format!("{}Min", capitalize(c.text(1))), 1.0)
-                .with_flags(ModFlags::ATTACK)
-                .with_tag(percent_stat("AccuracyOnWeapon 2", c.num(2)))
-                .with_tag(skill_type("NonWeaponAttack").negated())
-                .with_tag(condition("OffHandAttack")),
-            base(&format!("{}Max", capitalize(c.text(1))), 1.0)
-                .with_flags(ModFlags::ATTACK)
-                .with_tag(percent_stat("AccuracyOnWeapon 2", c.num(2)))
-                .with_tag(skill_type("NonWeaponAttack").negated())
-                .with_tag(condition("OffHandAttack")),
-        ],
+        "attacks using your weapons have added (%a+) damage equal to (%d+)%% of the accuracy rating on the weapon" => {
+            attack_damage_from_accuracy(c)
+        },
         "evasion rating from equipped helmet, gloves and boots is doubled" => [
             more("Evasion", 100.0).with_tag(any_slot(&["Helmet", "Boots", "Gloves"])),
         ],
@@ -53,10 +33,10 @@ special_lines! {
         ],
         "grants (%d+) passive skill points?" => [base("ExtraPoints", c.num(1))],
         "can allocate passives from the (%a+)'s starting point" => [
-            list("AlternateClassStart", ModValue::Text(capitalize(c.text(1)).into())),
+            list("AlternateClassStart", ModValue::Text(capitalize(c.text(1)))),
         ],
         "can allocate passive skills from the (%a+)'s starting point" => [
-            list("AlternateClassStart", ModValue::Text(capitalize(c.text(1)).into())),
+            list("AlternateClassStart", ModValue::Text(capitalize(c.text(1)))),
         ],
         "projectiles gain damage as they travel farther, dealing up to (%d+)%% increased damage with hits to targets" => [
             inc("Damage", c.num(1))
@@ -117,7 +97,7 @@ special_lines! {
                 .with_tag(multiplier("RageEffect")),
         ],
         "if you've warcried recently, you and nearby allies have (%d+)%% increased attack speed" => [
-            aura(inc("Speed", c.num(1)).with_flags(ModFlags::ATTACK))
+            aura(&inc("Speed", c.num(1)).with_flags(ModFlags::ATTACK))
                 .with_tag(condition("UsedWarcryRecently")),
         ],
         "gain (%d+)%% increased armour per (%d+) power for 8 seconds when you warcry, up to a maximum of (%d+)%%" => [
@@ -147,7 +127,7 @@ special_lines! {
             base("Life", 1.0).with_tag(percent_stat("EnergyShieldOnBody Armour", c.num(1))),
         ],
         "bleeding you inflict on cursed targets is aggravated" => [
-            enemy(flag("Condition:BleedAggravated").with_tag(condition("Cursed"))),
+            enemy(&flag("Condition:BleedAggravated").with_tag(condition("Cursed"))),
         ],
         "critical hits ignore monster armour" => [
             flag("IgnoreEnemyArmour").with_tag(condition("CriticalStrike")),
@@ -168,29 +148,29 @@ special_lines! {
         "fortify" => [flag("Condition:Fortified")],
         "you have (%d+) fortification" => [base("MinimumFortification", c.num(1))],
         "nearby allies count as having fortification equal to yours" => [
-            allies_aura(flag("YourFortifyEqualToParent").with_tag(ModTag::Unscalable)),
+            allies_aura(&flag("YourFortifyEqualToParent").with_tag(ModTag::Unscalable)),
         ],
         "enemies taunted by you cannot evade attacks" => [
-            enemy(flag("CannotEvade").with_tag(condition("Taunted"))),
+            enemy(&flag("CannotEvade").with_tag(condition("Taunted"))),
         ],
         "targets that are blinded, maimed, and bleeding cannot evade your hits" => [
-            enemy(flag("CannotEvade").with_tag(own_condition("Blinded")).with_tag(own_condition("Maimed")).with_tag(own_condition("Bleeding"))),
+            enemy(&flag("CannotEvade").with_tag(own_condition("Blinded")).with_tag(own_condition("Maimed")).with_tag(own_condition("Bleeding"))),
         ],
         "if you've impaled an enemy recently, you and nearby allies have %+(%d+) to armour" => [
-            aura(base("Armour", c.num(1))).with_tag(condition("ImpaledRecently")),
+            aura(&base("Armour", c.num(1))).with_tag(condition("ImpaledRecently")),
         ],
         "your hits permanently intimidate enemies that are on full life" => [
-            enemy(flag("Condition:Intimidated").with_tag(condition("ChampionIntimidate"))),
+            enemy(&flag("Condition:Intimidated").with_tag(condition("ChampionIntimidate"))),
         ],
         "you and allies affected by your placed banners regenerate ([%d%.]+)%% of life per second for each stage" => [
-            aura(base("LifeRegenPercent", c.num(1)).with_tag(condition("AffectedByPlacedBanner")).with_tag(multiplier("BannerValour"))),
+            aura(&base("LifeRegenPercent", c.num(1)).with_tag(condition("AffectedByPlacedBanner")).with_tag(multiplier("BannerValour"))),
         ],
         "you and allies near your banner regenerate ([%d%.]+)%% of life per second for each valour consumed for that banner" => [
-            aura(base("LifeRegenPercent", c.num(1)).with_tag(condition("AffectedByPlacedBanner")).with_tag(multiplier("BannerValour"))),
+            aura(&base("LifeRegenPercent", c.num(1)).with_tag(condition("AffectedByPlacedBanner")).with_tag(multiplier("BannerValour"))),
         ],
         "enemies near your totems take (%d+)%% increased physical and fire damage" => [
-            enemy(inc("PhysicalDamageTaken", c.num(1))),
-            enemy(inc("FireDamageTaken", c.num(1))),
+            enemy(&inc("PhysicalDamageTaken", c.num(1))),
+            enemy(&inc("FireDamageTaken", c.num(1))),
         ],
         "every (%d+) seconds, gain (%d+)%% of physical damage as extra fire damage for (%d+) seconds" => [
             base("PhysicalDamageGainAsFire", c.num(2)).with_tag(condition("NgamahuFlamesAdvance")),
@@ -203,15 +183,15 @@ special_lines! {
             more("Damage", c.num(1)).with_tag(condition("LostEnduranceChargeInPast8Sec")),
         ],
         "non%-unique jewels cause increases and reductions to other damage types in a (%a+) radius to be transformed to apply to (%a+) damage" => [
-            list("ExtraJewelFunc", entry(&[("radius", ModValue::Text(capitalize(c.text(1)).into())), ("type", "Other".into())]))
+            list("ExtraJewelFunc", entry(&[("radius", ModValue::Text(capitalize(c.text(1)))), ("type", "Other".into())]))
                 .with_tag(item_condition("{SlotName}").rarity("UNIQUE").negated()),
         ],
         "non%-unique jewels cause small and notable passive skills in a (%a+) radius to also grant %+(%d+) to (%a+)" => [
-            list("ExtraJewelFunc", entry(&[("radius", ModValue::Text(capitalize(c.text(1)).into())), ("type", "Other".into())]))
+            list("ExtraJewelFunc", entry(&[("radius", ModValue::Text(capitalize(c.text(1)))), ("type", "Other".into())]))
                 .with_tag(item_condition("{SlotName}").rarity("UNIQUE").negated()),
         ],
         "enemies in your presence are slowed by (%d+)%%" => [
-            enemy(inc("ActionSpeed", c.num(1) * -1.0)).with_tag(condition("EnemyInPresence")),
+            enemy(&inc("ActionSpeed", -c.num(1))).with_tag(condition("EnemyInPresence")),
         ],
         "projectiles pierce all nearby targets" => [flag("PierceAllTargets")],
         "you have no accuracy penalty at distance" => [flag("NoAccuracyDistancePenalty")],
@@ -269,7 +249,7 @@ special_lines! {
             base(&format!("Multiplier:Consumed{}ChargeEffect", capitalize(c.text(1))), c.num(2)),
         ],
         "companions gain added attack damage equal to (%d+)%% of your main hand weapon's damage" => [
-            minion(flag("GainMainHandDmgFromParent")).with_tag(skill_type("CreatesCompanion")),
+            minion(&flag("GainMainHandDmgFromParent")).with_tag(skill_type("CreatesCompanion")),
             base("Multiplier:MainHandDamageToAllies", c.num(1)),
         ],
         "(%d+)%% of your current energy shield is added to your armour for determining your physical damage reduction from armour" => [
@@ -356,11 +336,11 @@ special_lines! {
             flag("ElementalAilmentImmune").with_tag(condition("Focused")),
         ],
         "summoned golems are immune to elemental damage" => [
-            minion(flag("Elemancer")).with_tag(skill_type("Golem")),
-            minion(more("ElementalDamageTaken", -100.0)).with_tag(skill_type("Golem")),
+            minion(&flag("Elemancer")).with_tag(skill_type("Golem")),
+            minion(&more("ElementalDamageTaken", -100.0)).with_tag(skill_type("Golem")),
         ],
         "(%d+)%% increased golem damage per summoned golem" => [
-            minion(inc("Damage", c.num(1)))
+            minion(&inc("Damage", c.num(1)))
                 .with_tag(skill_type("Golem"))
                 .with_tag(per_stat("ActiveGolemLimit")),
         ],
@@ -405,136 +385,6 @@ special_lines! {
             flag("FireCanShock"),
             flag("ColdCanShock"),
             flag("ChaosCanShock"),
-        ],
-        "fire damage from hits contributes to shock chance instead of flammability and ignite magnitudes" => [
-            flag("FireCanShock"),
-            flag("FireCannotIgnite"),
-        ],
-        "cold damage from hits contributes to flammability and ignite magnitudes instead of chill magnitude or freeze buildup" => [
-            flag("ColdCanIgnite"),
-            flag("ColdCannotChill"),
-            flag("ColdCannotFreeze"),
-        ],
-        "lightning damage from hits contributes to freeze buildup instead of shock chance" => [
-            flag("LightningCanFreeze"),
-            flag("LightningCannotShock"),
-        ],
-        "all damage from hits contributes to (%a+) magnitude" => [
-            flag(&format!("Can{}", capitalize(c.text(1)))),
-        ],
-        "all damage from hits with this weapon contributes to (%a+) magnitude" => [
-            flag(&format!("Can{}", capitalize(c.text(1))))
-                .with_tag(condition("{Hand}Attack"))
-                .with_tag(skill_type("Attack")),
-        ],
-        "all damage from hits against (%a+) targets contributes to (%a+) magnitude" => [
-            flag(&format!("Can{}", capitalize(c.text(2))))
-                .with_tag(enemy_condition(&capitalize(c.text(1)))),
-        ],
-        "primal aegis can take (%d+) elemental damage per allocated notable passive skill" => [
-            max("ElementalAegisValue", c.num(1))
-                .with_tag(multiplier("AllocatedNotable"))
-                .with_tag(global_effect("Buff", ""))
-                .with_tag(ModTag::Unscalable),
-        ],
-        "chance to block spell damage is equal to chance to block attack damage" => [
-            flag("SpellBlockChanceIsBlockChance"),
-        ],
-        "maximum chance to block spell damage is equal to maximum chance to block attack damage" => [
-            flag("SpellBlockChanceMaxIsBlockChanceMax"),
-        ],
-        "attack damage is lucky if you[' ]h?a?ve blocked in the past (%d+) seconds" => [
-            base("LuckyHitsChance", 100.0)
-                .with_flags(ModFlags::ATTACK)
-                .with_tag(condition("BlockedRecently")),
-        ],
-        "attack damage while dual wielding is lucky if you[' ]h?a?ve blocked in the past (%d+) seconds" => [
-            base("LuckyHitsChance", 100.0)
-                .with_flags(ModFlags::ATTACK)
-                .with_tag(condition("BlockedRecently"))
-                .with_tag(condition("DualWielding")),
-        ],
-        "hits ignore enemy monster physical damage reduction if you[' ]h?a?ve blocked in the past (%d+) seconds" => [
-            flag("IgnoreEnemyPhysicalDamageReduction").with_tag(condition("BlockedRecently")),
-        ],
-        "(%d+)%% more attack and movement speed per challenger charge" => [
-            more("Speed", c.num(1))
-                .with_flags(ModFlags::ATTACK)
-                .with_tag(multiplier("ChallengerCharge")),
-            more("MovementSpeed", c.num(1)).with_tag(multiplier("ChallengerCharge")),
-        ],
-        "gain (%d+)%% chance to block from equipped shield instead of the shield's value" => [
-            set("ReplaceShieldBlock", c.num(1)).with_tag(condition("UsingShield")),
-        ],
-        "gain (%d+)%% base chance to block from equipped shield instead of the shield's value" => [
-            set("ReplaceShieldBlock", c.num(1)).with_tag(condition("UsingShield")),
-        ],
-        "deal (%d+)%% more damage with hits and ailments to rare and unique enemies for each second they've ever been in your presence, up to a maximum of (%d+)%%" => [
-            more("Damage", c.num(1))
-                .with_keyword_flags(KeywordFlags::HIT | KeywordFlags::AILMENT)
-                .with_tag(multiplier("EnemyPresenceSeconds").actor("enemy").limit(c.num(2)))
-                .with_tag(enemy_condition("RareOrUnique")),
-        ],
-        "deal (%d+)%% more damage with hits and ailments to rare and unique enemies for every (%d+) seconds they've ever been in your presence, up to a maximum of (%d+)%%" => [
-            more("Damage", c.num(1))
-                .with_keyword_flags(KeywordFlags::HIT | KeywordFlags::AILMENT)
-                .with_tag(multiplier("EnemyPresenceSeconds").actor("enemy").div(c.num(2)).limit(c.num(3)))
-                .with_tag(enemy_condition("RareOrUnique")),
-        ],
-        "(%d+)%% more damage with hits and ailments against enemies that are on low life while you are wielding an axe" => [
-            more("Damage", c.num(1))
-                .with_keyword_flags(KeywordFlags::HIT | KeywordFlags::AILMENT)
-                .with_tag(enemy_condition("LowLife"))
-                .with_tag(condition("UsingAxe")),
-        ],
-        "retaliation skills have (%d+)%% increased speed" => [
-            inc("Speed", c.num(1)).with_tag(skill_type("Retaliation")),
-            inc("WarcrySpeed", c.num(1))
-                .with_keyword_flags(KeywordFlags::WARCRY)
-                .with_tag(skill_type("Retaliation")),
-        ],
-        "grants armour equal to (%d+)%% of your reserved life to you and nearby allies" => [
-            list("GrantReservedLifeAsAura", entry(&[("mod", nested(&base("Armour", c.num(1) / 100.0)))])),
-        ],
-        "grants armour equal to (%d+)%% of your reserved mana to you and nearby allies" => [
-            list("GrantReservedManaAsAura", entry(&[("mod", nested(&base("Armour", c.num(1) / 100.0)))])),
-        ],
-        "grants maximum energy shield equal to (%d+)%% of your reserved mana to you and nearby allies" => [
-            list("GrantReservedManaAsAura", entry(&[("mod", nested(&base("EnergyShield", c.num(1) / 100.0)))])),
-        ],
-        "warcries cost no mana" => [
-            more("ManaCost", -100.0).with_keyword_flags(KeywordFlags::WARCRY),
-        ],
-        "%+(%d+)%% chance to block attack damage for %d seconds? every %d seconds" => [
-            base("BlockChance", c.num(1)).with_tag(condition("BastionOfHopeActive")),
-        ],
-        "if you've blocked in the past %d+ seconds, you and nearby allies cannot be stunned" => [
-            aura(flag("StunImmune"))
-                .with_tag(condition("BlockedRecently"))
-                .with_tag(ModTag::Unscalable),
-        ],
-        "if you've attacked recently, you and nearby allies have %+(%d+)%% chance to block attack damage" => [
-            aura(base("BlockChance", c.num(1))).with_tag(condition("AttackedRecently")),
-        ],
-        "if you've cast a spell recently, you and nearby allies have %+(%d+)%% chance to block spell damage" => [
-            aura(base("SpellBlockChance", c.num(1))).with_tag(condition("CastSpellRecently")),
-        ],
-        "while there is at least one nearby ally, you and nearby allies deal (%d+)%% more damage" => [
-            aura(more("Damage", c.num(1))).with_tag(at_least("NearbyAlly", 1.0)),
-        ],
-        "while there are at least five nearby allies, you and nearby allies have onslaught" => [
-            aura(flag("Onslaught")).with_tag(at_least("NearbyAlly", 5.0)),
-        ],
-        "linked targets and allies in your link beams have %+(%d+)%% to all maximum elemental resistances" => [
-            allies_aura(base("ElementalResistMax", c.num(1)).with_tag(condition("AffectedByLink").negated()))
-                .with_tag(at_least("LinkedTargets", 1.0)),
-            list("ExtraLinkEffect", entry(&[("mod", nested(&base("ElementalResistMax", c.num(1)).with_tag(ModTag::Unscalable)))])),
-        ],
-        "enemies in your link beams cannot apply elemental ailments" => [
-            flag("ElementalAilmentImmune").with_tag(enemy_condition("BetweenYouAndLinkedTarget")),
-        ],
-        "(%d+)%% of damage from hits is taken from your sentinel of radiance's life before you" => [
-            base("takenFromRadianceSentinelBeforeYou", c.num(1)),
         ],
     }
 }

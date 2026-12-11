@@ -8,8 +8,7 @@ use crate::mod_parser::tags::{
 };
 
 special_lines! {
-    /// Life, mana, and energy shield that hits, kills, and blocks grant.
-    pub(in crate::mod_parser) static RECOVERY |c| {
+    pub(in crate::mod_parser) static GAINS |c| {
         "cannot leech life" => [flag("CannotLeechLife")],
         "cannot leech mana" => [flag("CannotLeechMana")],
         "cannot leech when on low life" => [
@@ -134,7 +133,7 @@ special_lines! {
                 .with_tag(multiplier("WitheredStack").actor("enemy").limit(15.0)),
         ],
         "minions recover (%d+)%% of life on killing a poisoned enemy" => [
-            minion(base("LifeOnKill", 1.0).with_tag(percent_stat("Life", c.num(1))).with_tag(at_least("PoisonStack", 1.0).actor("enemy"))),
+            minion(&base("LifeOnKill", 1.0).with_tag(percent_stat("Life", c.num(1))).with_tag(at_least("PoisonStack", 1.0).actor("enemy"))),
         ],
         "recover (%d+)%% of mana when you kill a cursed enemy" => [
             base("ManaOnKill", 1.0)

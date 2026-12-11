@@ -11,7 +11,6 @@ use crate::mod_parser::tags::{
 };
 
 phrases! {
-    /// Conditions of slots and equipment.
     pub(in crate::mod_parser) static EQUIPMENT |c| {
         "when in main hand" => Scope::default().tag(slot_number(1)),
         "when in off hand" => Scope::default().tag(slot_number(2)),

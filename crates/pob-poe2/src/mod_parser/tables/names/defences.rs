@@ -3,7 +3,6 @@
 use crate::mod_parser::scope::names;
 
 phrases! {
-    /// Defences and resistances.
     pub(in crate::mod_parser) static DEFENCES |c| {
         "maximum energy shield" => names(&["EnergyShield"]),
         "energy shield recharge rate" => names(&["EnergyShieldRecharge"]),

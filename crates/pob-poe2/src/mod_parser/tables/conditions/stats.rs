@@ -10,7 +10,6 @@ use crate::mod_parser::tags::{
 };
 
 phrases! {
-    /// Phrases that scale a modifier with a stat, or need a stat.
     pub(in crate::mod_parser) static STATS |c| {
         "per (%d+)%% of maximum mana they reserve" =>
             Scope::default().tag(per_stat("ManaReservedPercent").div(c.num(1))),

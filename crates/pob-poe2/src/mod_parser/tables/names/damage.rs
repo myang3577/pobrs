@@ -6,7 +6,6 @@ use crate::mod_parser::scope::names;
 use crate::mod_parser::tags::{multiplier, skill_type};
 
 phrases! {
-    /// Damage, accuracy, critical hits, and speed.
     pub(in crate::mod_parser) static DAMAGE |c| {
         "onslaught effect" => names(&["OnslaughtEffect"]),
         "effect of onslaught on you" => names(&["OnslaughtEffect"]),
@@ -87,7 +86,7 @@ phrases! {
         "thorns critical damage bonus" => names(&["CritMultiplier"]).flags(ModFlags::THORNS),
         "accuracy" => names(&["Accuracy"]),
         "accuracy rating" => names(&["Accuracy"]),
-        "minion accuracy rating" => names(&["Accuracy"]).to_minions(),
+        "minion accuracy rating" => names(&["Accuracy"]).for_minions(),
         "attack speed" => names(&["Speed"]).flags(ModFlags::ATTACK),
         "cast speed" => names(&["Speed"]).flags(ModFlags::CAST),
         "warcry speed" => names(&["WarcrySpeed"]).keywords(KeywordFlags::WARCRY),

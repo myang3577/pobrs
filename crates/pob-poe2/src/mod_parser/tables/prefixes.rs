@@ -10,7 +10,6 @@ use crate::mod_parser::tags::{
 };
 
 phrases! {
-    /// Phrases at the start of a line.
     pub(in crate::mod_parser) static PREFIXES |c| {
         "^axe attacks [hd][ae][va][el] " => Scope::default().flags(ModFlags::AXE),
         "^axe or sword attacks [hd][ae][va][el] " =>
@@ -48,96 +47,101 @@ phrases! {
         "^poisons you inflict with critical hits have " => Scope::default()
             .keywords(KeywordFlags::POISON | KeywordFlags::MATCH_ALL)
             .tag(condition("CriticalStrike")),
-        "^minions " => Scope::default().to_minions(),
-        "^minions [cthd][ae][ukva][sel]e? " => Scope::default().to_minions(),
+        "^minions " => Scope::default().for_minions(),
+        "^minions [cthd][ae][ukva][sel]e? " => Scope::default().for_minions(),
         "^while a unique enemy is in your presence, minions [hd][ae][va][el] " =>
-            Scope::default().to_minions().outer_tag(enemy_condition("RareOrUnique")),
+            Scope::default().for_minions().outer_tag(enemy_condition("RareOrUnique")),
         "^while a pinnacle atlas boss is in your presence, minions [hd][ae][va][el] " =>
-            Scope::default().to_minions().outer_tag(enemy_condition("PinnacleBoss")),
-        "^minions leech " => Scope::default().to_minions(),
-        "^minions' attacks deal " => Scope::default().to_minions().flags(ModFlags::ATTACK),
+            Scope::default().for_minions().outer_tag(enemy_condition("PinnacleBoss")),
+        "^minions leech " => Scope::default().for_minions(),
+        "^minions' attacks deal " => Scope::default().for_minions().flags(ModFlags::ATTACK),
         "^undead minions [thd][ae][kva][el] " =>
-            Scope::default().to_minions().outer_tag(skill_type("CreatesUndeadMinion")),
-        "^golems [hd][ae][va][el] " => Scope::default().to_minions().outer_tag(skill_type("Golem")),
+            Scope::default().for_minions().outer_tag(skill_type("CreatesUndeadMinion")),
+        "^golems [hd][ae][va][el] " =>
+            Scope::default().for_minions().outer_tag(skill_type("Golem")),
         "^summoned golems [hd][ae][va][el] " =>
-            Scope::default().to_minions().outer_tag(skill_type("Golem")),
+            Scope::default().for_minions().outer_tag(skill_type("Golem")),
         "^golem skills have " => Scope::default().tag(skill_type("Golem")),
         "^non%-minion skills have " => Scope::default().tag(skill_type("Minion").negated()),
         "^zombies [hd][ae][va][el] " =>
-            Scope::default().to_minions().outer_tag(ModTag::skill_name(&["Raise Zombie"])),
+            Scope::default().for_minions().outer_tag(ModTag::skill_name(&["Raise Zombie"])),
         "^raised zombies [hd][ae][va][el] " =>
-            Scope::default().to_minions().outer_tag(ModTag::skill_name(&["Raise Zombie"])),
+            Scope::default().for_minions().outer_tag(ModTag::skill_name(&["Raise Zombie"])),
         "^skeletons [hd][ae][va][el] " =>
-            Scope::default().to_minions().outer_tag(ModTag::skill_name(&["Summon Skeletons"])),
-        "^raging spirits [hd][ae][va][el] " =>
-            Scope::default().to_minions().outer_tag(ModTag::skill_name(&["Summon Raging Spirit"])),
-        "^summoned raging spirits [hd][ae][va][el] " =>
-            Scope::default().to_minions().outer_tag(ModTag::skill_name(&["Summon Raging Spirit"])),
+            Scope::default().for_minions().outer_tag(ModTag::skill_name(&["Summon Skeletons"])),
+        "^raging spirits [hd][ae][va][el] " => Scope::default()
+            .for_minions()
+            .outer_tag(ModTag::skill_name(&["Summon Raging Spirit"])),
+        "^summoned raging spirits [hd][ae][va][el] " => Scope::default()
+            .for_minions()
+            .outer_tag(ModTag::skill_name(&["Summon Raging Spirit"])),
         "^spectres [hd][ae][va][el] " =>
-            Scope::default().to_minions().outer_tag(ModTag::skill_name(&["Raise Spectre"])),
+            Scope::default().for_minions().outer_tag(ModTag::skill_name(&["Raise Spectre"])),
         "^chaos golems [hd][ae][va][el] " =>
-            Scope::default().to_minions().outer_tag(ModTag::skill_name(&["Summon Chaos Golem"])),
+            Scope::default().for_minions().outer_tag(ModTag::skill_name(&["Summon Chaos Golem"])),
         "^summoned chaos golems [hd][ae][va][el] " =>
-            Scope::default().to_minions().outer_tag(ModTag::skill_name(&["Summon Chaos Golem"])),
+            Scope::default().for_minions().outer_tag(ModTag::skill_name(&["Summon Chaos Golem"])),
         "^flame golems [hd][ae][va][el] " =>
-            Scope::default().to_minions().outer_tag(ModTag::skill_name(&["Summon Flame Golem"])),
+            Scope::default().for_minions().outer_tag(ModTag::skill_name(&["Summon Flame Golem"])),
         "^summoned flame golems [hd][ae][va][el] " =>
-            Scope::default().to_minions().outer_tag(ModTag::skill_name(&["Summon Flame Golem"])),
+            Scope::default().for_minions().outer_tag(ModTag::skill_name(&["Summon Flame Golem"])),
         "^ice golems [hd][ae][va][el] " =>
-            Scope::default().to_minions().outer_tag(ModTag::skill_name(&["Summon Ice Golem"])),
+            Scope::default().for_minions().outer_tag(ModTag::skill_name(&["Summon Ice Golem"])),
         "^summoned ice golems [hd][ae][va][el] " =>
-            Scope::default().to_minions().outer_tag(ModTag::skill_name(&["Summon Ice Golem"])),
+            Scope::default().for_minions().outer_tag(ModTag::skill_name(&["Summon Ice Golem"])),
         "^lightning golems [hd][ae][va][el] " => Scope::default()
-            .to_minions()
+            .for_minions()
             .outer_tag(ModTag::skill_name(&["Summon Lightning Golem"])),
         "^summoned lightning golems [hd][ae][va][el] " => Scope::default()
-            .to_minions()
+            .for_minions()
             .outer_tag(ModTag::skill_name(&["Summon Lightning Golem"])),
         "^stone golems [hd][ae][va][el] " =>
-            Scope::default().to_minions().outer_tag(ModTag::skill_name(&["Summon Stone Golem"])),
+            Scope::default().for_minions().outer_tag(ModTag::skill_name(&["Summon Stone Golem"])),
         "^summoned stone golems [hd][ae][va][el] " =>
-            Scope::default().to_minions().outer_tag(ModTag::skill_name(&["Summon Stone Golem"])),
-        "^summoned carrion golems [hd][ae][va][el] " =>
-            Scope::default().to_minions().outer_tag(ModTag::skill_name(&["Summon Carrion Golem"])),
-        "^summoned skitterbots [hd][ae][va][el] " =>
-            Scope::default().to_minions().outer_tag(ModTag::skill_name(&["Summon Carrion Golem"])),
+            Scope::default().for_minions().outer_tag(ModTag::skill_name(&["Summon Stone Golem"])),
+        "^summoned carrion golems [hd][ae][va][el] " => Scope::default()
+            .for_minions()
+            .outer_tag(ModTag::skill_name(&["Summon Carrion Golem"])),
+        "^summoned skitterbots [hd][ae][va][el] " => Scope::default()
+            .for_minions()
+            .outer_tag(ModTag::skill_name(&["Summon Carrion Golem"])),
         "^blink arrow and blink arrow clones [hd][ae][va][el] " =>
-            Scope::default().to_minions().outer_tag(ModTag::skill_name(&["Blink Arrow"])),
+            Scope::default().for_minions().outer_tag(ModTag::skill_name(&["Blink Arrow"])),
         "^mirror arrow and mirror arrow clones [hd][ae][va][el] " =>
-            Scope::default().to_minions().outer_tag(ModTag::skill_name(&["Mirror Arrow"])),
+            Scope::default().for_minions().outer_tag(ModTag::skill_name(&["Mirror Arrow"])),
         "^animated weapons [hd][ae][va][el] " =>
-            Scope::default().to_minions().outer_tag(ModTag::skill_name(&["Animate Weapon"])),
+            Scope::default().for_minions().outer_tag(ModTag::skill_name(&["Animate Weapon"])),
         "^animated guardians? deals? " =>
-            Scope::default().to_minions().outer_tag(ModTag::skill_name(&["Animate Guardian"])),
+            Scope::default().for_minions().outer_tag(ModTag::skill_name(&["Animate Guardian"])),
         "^summoned holy relics [hd][ae][va][el] " =>
-            Scope::default().to_minions().outer_tag(ModTag::skill_name(&["Summon Holy Relic"])),
+            Scope::default().for_minions().outer_tag(ModTag::skill_name(&["Summon Holy Relic"])),
         "^summoned reaper [dh][ea][as]l?s? " =>
-            Scope::default().to_minions().outer_tag(ModTag::skill_name(&["Summon Reaper"])),
+            Scope::default().for_minions().outer_tag(ModTag::skill_name(&["Summon Reaper"])),
         "^summoned arbalists [hgdf][aei][vair][eln] " =>
-            Scope::default().to_minions().outer_tag(ModTag::skill_name(&["Summon Arbalists"])),
+            Scope::default().for_minions().outer_tag(ModTag::skill_name(&["Summon Arbalists"])),
         "^summoned arbalists' attacks have " =>
-            Scope::default().to_minions().outer_tag(ModTag::skill_name(&["Summon Arbalists"])),
+            Scope::default().for_minions().outer_tag(ModTag::skill_name(&["Summon Arbalists"])),
         "^herald skills [hd][ae][va][el] " => Scope::default().tag(skill_type("Herald")),
         "^shapeshift skills [hd][ae][va][el] " => Scope::default().tag(skill_type("Shapeshift")),
         "^agony crawler deals " =>
-            Scope::default().to_minions().outer_tag(ModTag::skill_name(&["Herald of Agony"])),
+            Scope::default().for_minions().outer_tag(ModTag::skill_name(&["Herald of Agony"])),
         "^summoned agony crawler fires " =>
-            Scope::default().to_minions().outer_tag(ModTag::skill_name(&["Herald of Agony"])),
+            Scope::default().for_minions().outer_tag(ModTag::skill_name(&["Herald of Agony"])),
         "^sentinels of purity deal " =>
-            Scope::default().to_minions().outer_tag(ModTag::skill_name(&["Herald of Purity"])),
+            Scope::default().for_minions().outer_tag(ModTag::skill_name(&["Herald of Purity"])),
         "^summoned sentinels of absolution have " =>
-            Scope::default().to_minions().outer_tag(ModTag::skill_name(&["Absolution"])),
+            Scope::default().for_minions().outer_tag(ModTag::skill_name(&["Absolution"])),
         "^summoned sentinels have " => Scope::default()
-            .to_minions()
+            .for_minions()
             .outer_tag(ModTag::skill_name(&["Herald of Purity", "Dominating Blow", "Absolution"])),
         "^raised zombies' slam attack has " =>
-            Scope::default().to_minions().tag(skill_id("ZombieSlam")),
+            Scope::default().for_minions().tag(skill_id("ZombieSlam")),
         "^raised spectres, raised zombies, and summoned skeletons have " => Scope::default()
-            .to_minions()
+            .for_minions()
             .outer_tag(ModTag::skill_name(&["Raise Spectre", "Raise Zombie", "Summon Skeletons"])),
         "^companions [hd][ae][va][el] " =>
-            Scope::default().to_minions().outer_tag(skill_type("CreatesCompanion")),
-        "^companions " => Scope::default().to_minions().outer_tag(skill_type("CreatesCompanion")),
+            Scope::default().for_minions().outer_tag(skill_type("CreatesCompanion")),
+        "^companions " => Scope::default().for_minions().outer_tag(skill_type("CreatesCompanion")),
         "^attacks used by totems have " =>
             Scope::default().flags(ModFlags::ATTACK).keywords(KeywordFlags::TOTEM),
         "^spells cast by totems [hd][ae][va][el] " =>
@@ -245,93 +249,94 @@ phrases! {
         "^left ring slot: " => Scope::default().tag(slot_number(1)),
         "^right ring slot: " => Scope::default().tag(slot_number(2)),
         "^socketed gems [hgd][ae][via][enl] " =>
-            Scope::default().to_skill(socketed_in("{SlotName}")),
+            Scope::default().for_skill(socketed_in("{SlotName}")),
         "^socketed skills [hgd][ae][via][enl] " =>
-            Scope::default().to_skill(socketed_in("{SlotName}")),
+            Scope::default().for_skill(socketed_in("{SlotName}")),
         "^socketed travel skills [hgd][ae][via][enl] " =>
-            Scope::default().to_skill(socketed_in("{SlotName}").keyword("travel")),
+            Scope::default().for_skill(socketed_in("{SlotName}").keyword("travel")),
         "^socketed warcry skills [hgd][ae][via][enl] " =>
-            Scope::default().to_skill(socketed_in("{SlotName}").keyword("warcry")),
+            Scope::default().for_skill(socketed_in("{SlotName}").keyword("warcry")),
         "^socketed attacks [hgd][ae][via][enl] " =>
-            Scope::default().to_skill(socketed_in("{SlotName}").keyword("attack")),
+            Scope::default().for_skill(socketed_in("{SlotName}").keyword("attack")),
         "^socketed spells [hgd][ae][via][enl] " =>
-            Scope::default().to_skill(socketed_in("{SlotName}").keyword("spell")),
+            Scope::default().for_skill(socketed_in("{SlotName}").keyword("spell")),
         "^socketed curse gems [hgd][ae][via][enl] " =>
-            Scope::default().to_skill(socketed_in("{SlotName}").keyword("curse")),
+            Scope::default().for_skill(socketed_in("{SlotName}").keyword("curse")),
         "^socketed melee gems [hgd][ae][via][enl] " =>
-            Scope::default().to_skill(socketed_in("{SlotName}").keyword("melee")),
+            Scope::default().for_skill(socketed_in("{SlotName}").keyword("melee")),
         "^socketed golem gems [hgd][ae][via][enl] " =>
-            Scope::default().to_skill(socketed_in("{SlotName}").keyword("golem")),
+            Scope::default().for_skill(socketed_in("{SlotName}").keyword("golem")),
         "^socketed golem skills [hgd][ae][via][enl] " =>
-            Scope::default().to_skill(socketed_in("{SlotName}").keyword("golem")),
+            Scope::default().for_skill(socketed_in("{SlotName}").keyword("golem")),
         "^socketed golem skills have minions " =>
-            Scope::default().to_skill(socketed_in("{SlotName}").keyword("golem")),
+            Scope::default().for_skill(socketed_in("{SlotName}").keyword("golem")),
         "^socketed vaal skills [hgd][ae][via][enl] " =>
-            Scope::default().to_skill(socketed_in("{SlotName}").keyword("vaal")),
+            Scope::default().for_skill(socketed_in("{SlotName}").keyword("vaal")),
         "^socketed projectile spells [hgdf][aei][viar][enl] " => Scope::default()
-            .to_skill(socketed_in("{SlotName}"))
+            .for_skill(socketed_in("{SlotName}"))
             .tag(skill_type("Projectile"))
             .tag(skill_type("Spell")),
         "^enemies withered by you [th]a[vk]e " =>
-            Scope::default().tag(at_least("WitheredStack", 1.0)).to_enemies(),
+            Scope::default().tag(at_least("WitheredStack", 1.0)).for_enemies(),
         "^enemies (%a+) by you take " =>
-            Scope::default().tag(condition(&capitalize(c.text(1)))).to_enemies().suffix("Taken"),
+            Scope::default().tag(condition(&capitalize(c.text(1)))).for_enemies().suffix("Taken"),
         "^enemies (%a+) by " =>
-            Scope::default().tag(condition(&capitalize(c.text(1)))).to_enemies(),
+            Scope::default().tag(condition(&capitalize(c.text(1)))).for_enemies(),
         "^enemies (%a+) by you have " =>
-            Scope::default().tag(condition(&capitalize(c.text(1)))).to_enemies(),
+            Scope::default().tag(condition(&capitalize(c.text(1)))).for_enemies(),
         "^enemies you (%a+) have " =>
-            Scope::default().tag(condition(&capitalize(c.text(1)))).to_enemies(),
+            Scope::default().tag(condition(&capitalize(c.text(1)))).for_enemies(),
         "^while a pinnacle atlas boss is in your presence, enemies you've hit recently have " =>
             Scope::default()
                 .outer_tag(condition("HitRecently"))
                 .outer_tag(enemy_condition("PinnacleBoss"))
-                .to_enemies(),
+                .for_enemies(),
         "^while a unique enemy is in your presence, enemies you've hit recently have " =>
             Scope::default()
                 .outer_tag(condition("HitRecently"))
                 .outer_tag(enemy_condition("RareOrUnique"))
-                .to_enemies(),
+                .for_enemies(),
         "^enemies you've hit recently have " =>
-            Scope::default().outer_tag(condition("HitRecently")).to_enemies(),
+            Scope::default().outer_tag(condition("HitRecently")).for_enemies(),
         "^hits against enemies (%a+) by you have " =>
             Scope::default().tag(enemy_condition(&capitalize(c.text(1)))),
         "^enemies shocked or frozen by you take " => Scope::default()
             .tag(any_condition(&["Shocked", "Frozen"]))
-            .to_enemies()
+            .for_enemies()
             .suffix("Taken"),
         "^enemies affected by your spider's webs [thd][ae][avk][el] " =>
-            Scope::default().tag(at_least("Spider's WebStack", 1.0)).to_enemies(),
+            Scope::default().tag(at_least("Spider's WebStack", 1.0)).for_enemies(),
         "^enemies you curse take " =>
-            Scope::default().tag(condition("Cursed")).to_enemies().suffix("Taken"),
-        "^enemies you curse " => Scope::default().tag(condition("Cursed")).to_enemies(),
+            Scope::default().tag(condition("Cursed")).for_enemies().suffix("Taken"),
+        "^enemies you curse " => Scope::default().tag(condition("Cursed")).for_enemies(),
         "^targets cursed by you [hgd][ae][via][enl] " =>
-            Scope::default().tag(condition("Cursed")).to_enemies(),
+            Scope::default().tag(condition("Cursed")).for_enemies(),
         "^enemies you electrocute have " =>
-            Scope::default().tag(condition("Electrocuted")).to_enemies(),
-        "^nearby enemies take " => Scope::default().suffix("Taken").to_enemies(),
-        "^nearby enemies have " => Scope::default().to_enemies(),
-        "^nearby enemies deal " => Scope::default().to_enemies(),
-        "^nearby enemies'? " => Scope::default().to_enemies(),
-        "^nearby enemy monsters' " => Scope::default().to_enemies(),
-        "against you" => Scope::default().to_enemies().on_enemy_actor(),
-        "^hits against you " => Scope::default().to_enemies().flags(ModFlags::HIT),
-        "^hits against you [hd][ae][va][el] " => Scope::default().to_enemies().flags(ModFlags::HIT),
-        "^enemies near your totems deal " => Scope::default().to_enemies(),
+            Scope::default().tag(condition("Electrocuted")).for_enemies(),
+        "^nearby enemies take " => Scope::default().suffix("Taken").for_enemies(),
+        "^nearby enemies have " => Scope::default().for_enemies(),
+        "^nearby enemies deal " => Scope::default().for_enemies(),
+        "^nearby enemies'? " => Scope::default().for_enemies(),
+        "^nearby enemy monsters' " => Scope::default().for_enemies(),
+        "against you" => Scope::default().for_enemies().on_enemy_actor(),
+        "^hits against you " => Scope::default().for_enemies().flags(ModFlags::HIT),
+        "^hits against you [hd][ae][va][el] " =>
+            Scope::default().for_enemies().flags(ModFlags::HIT),
+        "^enemies near your totems deal " => Scope::default().for_enemies(),
         "^enemies affected by your hazards recently [hgd][ae][via][enl] " =>
-            Scope::default().to_enemies().tag(own_condition("AffectedByHazardRecently")),
+            Scope::default().for_enemies().tag(own_condition("AffectedByHazardRecently")),
         "^your flasks grant " => Scope::default(),
         "^when hit, " => Scope::default(),
         "^you and allies [hgd][ae][via][enl] " => Scope::default(),
-        "^auras from your skills grant " => Scope::default().to_own_auras(),
-        "^auras grant " => Scope::default().to_own_auras(),
-        "^banners also grant " => Scope::default().to_own_auras().to_own_banners(),
-        "^you and nearby allies " => Scope::default().as_aura(),
-        "^you and nearby allies [hgd][ae][via][enl] " => Scope::default().as_aura(),
-        "^nearby allies [hgd][ae][via][enl] " => Scope::default().as_aura().only_allies(),
-        "allies in your presence " => Scope::default().as_aura().only_allies(),
-        "allies in your presence [hgd][ae][via][enl] " => Scope::default().as_aura().only_allies(),
-        "^you and allies in your presence [hgd][ae][via][enl] " => Scope::default().as_aura(),
+        "^auras from your skills grant " => Scope::default().for_own_auras(),
+        "^auras grant " => Scope::default().for_own_auras(),
+        "^banners also grant " => Scope::default().for_own_auras().for_own_banners(),
+        "^you and nearby allies " => Scope::default().for_aura(),
+        "^you and nearby allies [hgd][ae][via][enl] " => Scope::default().for_aura(),
+        "^nearby allies [hgd][ae][via][enl] " => Scope::default().for_aura().only_allies(),
+        "allies in your presence " => Scope::default().for_aura().only_allies(),
+        "allies in your presence [hgd][ae][via][enl] " => Scope::default().for_aura().only_allies(),
+        "^you and allies in your presence [hgd][ae][via][enl] " => Scope::default().for_aura(),
         "^every rage also grants " => Scope::default().tag(multiplier("RageEffect")),
         "^each rage also grants " => Scope::default().tag(multiplier("RageEffect")),
         "^every (%d+) rage also grants " =>
@@ -356,7 +361,7 @@ phrases! {
             Scope::default().flags(ModFlags::ATTACK).tag(condition("AffectedByEnergyBlade")),
         "^for each nearby corpse, " => Scope::default().tag(multiplier("NearbyCorpse")),
         "^enemies in your link beams have " =>
-            Scope::default().tag(condition("BetweenYouAndLinkedTarget")).to_enemies(),
+            Scope::default().tag(condition("BetweenYouAndLinkedTarget")).for_enemies(),
         "^consecrated ground you create also grants " =>
             Scope::default().tag(condition("OnConsecratedGround")),
         "^while a unique enemy is in your presence, " =>
@@ -364,9 +369,9 @@ phrases! {
         "^while a pinnacle atlas boss is in your presence, " =>
             Scope::default().tag(enemy_condition("PinnacleBoss")),
         "^enemies in your presence " =>
-            Scope::default().to_enemies().tag(enemy_condition("EnemyInPresence")),
+            Scope::default().for_enemies().tag(enemy_condition("EnemyInPresence")),
         "^enemies in your presence [hgd][ae][via][enl] " =>
-            Scope::default().to_enemies().tag(enemy_condition("EnemyInPresence")),
+            Scope::default().for_enemies().tag(enemy_condition("EnemyInPresence")),
         "^body armour grants " =>
             Scope::default().tag(item_condition("Body Armour").rarity("NORMAL")),
     }

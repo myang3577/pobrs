@@ -2,27 +2,15 @@
 
 mod ailments;
 mod ascendancies;
-pub(super) mod captured;
-mod conversion;
-mod crit;
+mod captured;
+mod damage;
 mod defences;
 mod effects;
-mod explosions;
-mod flasks;
+mod gear;
 mod general;
-mod item_text;
-mod items;
-mod jewels;
-mod keystones;
-mod leech_rules;
-mod masteries;
-mod minions;
-mod projectiles;
+mod passives;
 mod recovery;
-mod skill_bonuses;
 mod skills;
-mod stun_and_culling;
-mod traps_and_totems;
 
 use std::sync::LazyLock;
 
@@ -42,31 +30,34 @@ static LINES: LazyLock<Table<Special>> = LazyLock::new(|| {
         &[
             ailments::BLEEDING_AND_POISON,
             ailments::ELEMENTAL,
-            ascendancies::AMAZON_TO_GUARDIAN,
-            ascendancies::HIEROPHANT_TO_ORACLE,
-            conversion::CONVERSION,
-            crit::CRIT,
+            ascendancies::AMAZON_TO_ELEMENTALIST,
+            ascendancies::GLADIATOR_TO_LICH,
+            ascendancies::MERCENARY_TO_TRICKSTER,
+            ascendancies::WARDEN_TO_ORACLE,
+            damage::CONVERSION,
+            damage::CRIT,
+            damage::EXPLOSIONS,
+            damage::PROJECTILES,
+            damage::STUN_AND_CULLING,
             defences::ARMOUR_AND_BLOCK,
             defences::DAMAGE_TAKEN,
             effects::BUFFS,
             effects::DEBUFFS,
-            explosions::EXPLOSIONS,
-            flasks::FLASKS,
+            gear::FLASKS,
+            gear::ITEMS,
+            gear::ITEM_TEXT,
+            gear::JEWELS,
             general::CONDITIONAL,
+            general::RESTRICTIONS,
             general::RULES,
-            item_text::ITEM_TEXT,
-            items::ITEMS,
-            jewels::JEWELS,
-            keystones::KEYSTONES,
-            leech_rules::LEECH_RULES,
-            masteries::MASTERIES,
-            minions::MINIONS,
-            projectiles::PROJECTILES,
-            recovery::RECOVERY,
-            skill_bonuses::SKILL_BONUSES,
-            skills::SKILLS,
-            stun_and_culling::STUN_AND_CULLING,
-            traps_and_totems::TRAPS_AND_TOTEMS,
+            passives::KEYSTONES,
+            passives::MASTERIES,
+            recovery::GAINS,
+            recovery::LEECH_RULES,
+            skills::BONUSES,
+            skills::LEVELS,
+            skills::MINIONS,
+            skills::TRAPS_AND_TOTEMS,
         ],
     )
 });

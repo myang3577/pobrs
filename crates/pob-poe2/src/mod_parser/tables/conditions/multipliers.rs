@@ -7,7 +7,6 @@ use crate::mod_parser::tags::{
 };
 
 phrases! {
-    /// Phrases that scale a modifier with a multiplier.
     pub(in crate::mod_parser) static MULTIPLIERS |c| {
         "on enemies" => Scope::default(),
         "while active" => Scope::default(),
@@ -17,7 +16,7 @@ phrases! {
         "from critical hits" => Scope::default().tag(condition("CriticalStrike")),
         "with critical hits" => Scope::default().tag(condition("CriticalStrike")),
         "while affected by auras you cast" => Scope::default().tag(condition("AffectedByAura")),
-        "for you and nearby allies" => Scope::default().as_aura(),
+        "for you and nearby allies" => Scope::default().for_aura(),
         "per power charge" => Scope::default().tag(multiplier("PowerCharge")),
         "if you've consumed an? (%D+) charge recently" => Scope::default()
             .tag(multiplier(&format!("Removable{}Charge", capitalize(c.text(1)))).limit(1.0)),

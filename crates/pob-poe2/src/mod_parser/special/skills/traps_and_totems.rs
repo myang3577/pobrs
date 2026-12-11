@@ -3,30 +3,24 @@
 use pob_core::mod_db::{KeywordFlags, ModFlags, ModTag};
 
 use crate::mod_parser::modifiers::{base, capitalize, enemy, flag, inc};
+use crate::mod_parser::special::captured::trap_and_mine_damage;
 use crate::mod_parser::tags::{
     TagFields, condition, global_limit, multiplier, per_stat, percent_stat, skill_type,
 };
 
 special_lines! {
-    /// Traps, mines, hazards, and totems.
     pub(in crate::mod_parser) static TRAPS_AND_TOTEMS |c| {
-        "traps and mines deal (%d+)%-(%d+) additional physical damage" => [
-            base("PhysicalMin", c.num(1))
-                .with_keyword_flags(KeywordFlags::TRAP | KeywordFlags::MINE),
-            base("PhysicalMax", c.num(2))
-                .with_keyword_flags(KeywordFlags::TRAP | KeywordFlags::MINE),
-        ],
-        "traps and mines deal (%d+) to (%d+) additional physical damage" => [
-            base("PhysicalMin", c.num(1))
-                .with_keyword_flags(KeywordFlags::TRAP | KeywordFlags::MINE),
-            base("PhysicalMax", c.num(2))
-                .with_keyword_flags(KeywordFlags::TRAP | KeywordFlags::MINE),
-        ],
+        "traps and mines deal (%d+)%-(%d+) additional physical damage" => {
+            trap_and_mine_damage(c)
+        },
+        "traps and mines deal (%d+) to (%d+) additional physical damage" => {
+            trap_and_mine_damage(c)
+        },
         "each mine applies (%d+)%% increased damage taken to enemies near it, up to (%d+)%%" => [
-            enemy(inc("DamageTaken", c.num(1)).with_tag(multiplier("ActiveMineCount").limit(c.num(2) / c.num(1)))),
+            enemy(&inc("DamageTaken", c.num(1)).with_tag(multiplier("ActiveMineCount").limit(c.num(2) / c.num(1)))),
         ],
         "each mine applies (%d+)%% reduced damage dealt to enemies near it, up to (%d+)%%" => [
-            enemy(inc("Damage", -c.num(1)).with_tag(multiplier("ActiveMineCount").limit(c.num(2) / c.num(1)))),
+            enemy(&inc("Damage", -c.num(1)).with_tag(multiplier("ActiveMineCount").limit(c.num(2) / c.num(1)))),
         ],
         "stormblast, icicle and pyroclast mine have (%d+)%% increased aura effect" => [
             inc("AuraEffect", c.num(1))
@@ -105,10 +99,10 @@ special_lines! {
                 .with_tag(percent_stat("LifeFlaskRecovery", c.num(2))),
         ],
         "each totem applies (%d+)%% increased damage taken to enemies near it" => [
-            enemy(inc("DamageTaken", c.num(1)).with_tag(multiplier("TotemsSummoned"))),
+            enemy(&inc("DamageTaken", c.num(1)).with_tag(multiplier("TotemsSummoned"))),
         ],
         "each totem applies (%d+)%% increased damage taken to enemies in their presence" => [
-            enemy(inc("DamageTaken", c.num(1)).with_tag(multiplier("TotemsSummoned"))),
+            enemy(&inc("DamageTaken", c.num(1)).with_tag(multiplier("TotemsSummoned"))),
         ],
         "totems gain %+(%d+)%% to (%w+) resistance" => [
             base(&format!("Totem{}Resist", capitalize(c.text(2))), c.num(1)),

@@ -6,7 +6,7 @@ use crate::mod_parser::modifiers::{
     aura, base, capitalize, enemy, entry, flag, inc, list, max, minion, more, set, skill_data,
     skill_mod,
 };
-use crate::mod_parser::special::captured::{facebreaker_damage, skill_limit};
+use crate::mod_parser::special::captured::{facebreaker_damage, hollow_palm, skill_limit};
 use crate::mod_parser::tags::{
     TagFields, any_actor_condition, any_condition, any_skill_type, at_least, condition,
     enemy_condition, global_effect, global_limit, multiplier, per_stat, percent_stat, skill_type,
@@ -14,7 +14,6 @@ use crate::mod_parser::tags::{
 };
 
 special_lines! {
-    /// Conditional modifiers that fit no other topic.
     pub(in crate::mod_parser) static CONDITIONAL |c| {
         "hits with this weapon have %+(%d+)%% to critical damage bonus per enemy power" => [
             base("CritMultiplier", c.num(1))
@@ -75,20 +74,20 @@ special_lines! {
             flag("IgnoreEnemyImpalePhysicalDamageReduction"),
         ],
         "nearby enemies are crushed while you have ?a?t? least (%d+) rage" => [
-            enemy(flag("Condition:Crushed")).with_tag(at_least("RageStack", c.num(1))),
+            enemy(&flag("Condition:Crushed")).with_tag(at_least("RageStack", c.num(1))),
         ],
         "you are crushed" => [flag("Condition:Crushed")],
-        "nearby enemies are crushed" => [enemy(flag("Condition:Crushed"))],
+        "nearby enemies are crushed" => [enemy(&flag("Condition:Crushed"))],
         "crush enemies on hit with maces and sceptres" => [
-            enemy(flag("Condition:Crushed")).with_tag(condition("UsingMace")),
+            enemy(&flag("Condition:Crushed")).with_tag(condition("UsingMace")),
         ],
-        "crushes enemies on hit" => [enemy(flag("Condition:Crushed"))],
+        "crushes enemies on hit" => [enemy(&flag("Condition:Crushed"))],
         "you have fungal ground around you while stationary" => [
-            aura(base("ChaosResist", 25.0))
+            aura(&base("ChaosResist", 25.0))
                 .with_tag(any_condition(&["OnFungalGround", "Stationary"])),
-            enemy(base("ChaosResist", -10.0))
+            enemy(&base("ChaosResist", -10.0))
                 .with_tag(any_actor_condition("enemy", &["OnFungalGround", "Stationary"])),
-            enemy(base("ElementalResist", -10.0))
+            enemy(&base("ElementalResist", -10.0))
                 .with_tag(any_actor_condition("enemy", &["OnFungalGround", "Stationary"])),
         ],
         "create fungal ground instead of consecrated ground" => [
@@ -114,26 +113,12 @@ special_lines! {
         "you count as dual wielding while you are unencumbered" => [
             flag("Condition:DualWielding").with_tag(condition("Unencumbered")),
         ],
-        "can attack as though using a quarterstaff while both of your hand slots are empty unarmed attacks that would use your quarterstaff's damage gain: physical damage based on their skill level (%d+)%% more attack speed per (%d+) item evasion rating on equipped armour items %+(%d+%.?%d*)%% to critical hit chance per (%d+) item energy shield on equipped armour items" => [
-            more("Speed", c.num(1))
-                .with_flags(ModFlags::ATTACK)
-                .with_tag(condition("HollowPalm"))
-                .with_tag(per_stat("EvasionOnAllArmourItems").div(c.num(2))),
-            base("CritChance", c.num(3))
-                .with_flags(ModFlags::ATTACK)
-                .with_tag(condition("HollowPalm"))
-                .with_tag(per_stat("EnergyShieldOnAllArmourItems").div(c.num(4))),
-        ],
-        "can attack as though using a quarterstaff while both of your hand slots are empty unarmed attacks that would use an equipped quarterstaff's damage have: base unarmed physical damage replaced with damage based on their skill level (%d+)%% more attack speed per (%d+) item evasion on equipped armour items %+(%d+%.?%d*)%% to critical hit chance per (%d+) item energy shield on equipped armour items" => [
-            more("Speed", c.num(1))
-                .with_flags(ModFlags::ATTACK)
-                .with_tag(condition("HollowPalm"))
-                .with_tag(per_stat("EvasionOnAllArmourItems").div(c.num(2))),
-            base("CritChance", c.num(3))
-                .with_flags(ModFlags::ATTACK)
-                .with_tag(condition("HollowPalm"))
-                .with_tag(per_stat("EnergyShieldOnAllArmourItems").div(c.num(4))),
-        ],
+        "can attack as though using a quarterstaff while both of your hand slots are empty unarmed attacks that would use your quarterstaff's damage gain: physical damage based on their skill level (%d+)%% more attack speed per (%d+) item evasion rating on equipped armour items %+(%d+%.?%d*)%% to critical hit chance per (%d+) item energy shield on equipped armour items" => {
+            hollow_palm(c)
+        },
+        "can attack as though using a quarterstaff while both of your hand slots are empty unarmed attacks that would use an equipped quarterstaff's damage have: base unarmed physical damage replaced with damage based on their skill level (%d+)%% more attack speed per (%d+) item evasion on equipped armour items %+(%d+%.?%d*)%% to critical hit chance per (%d+) item energy shield on equipped armour items" => {
+            hollow_palm(c)
+        },
         "has (%d+) to (%d+) (%a+) damage, %+(%d+) to %+(%d+) per boss's face broken" => {
             facebreaker_damage(c)
         },
@@ -324,10 +309,10 @@ special_lines! {
                 .with_tag(condition("SacrificialZeal")),
         ],
         "minions attacks overwhelm (%d+)%% physical damage reduction" => [
-            minion(base("EnemyPhysicalDamageReduction", -c.num(1)).with_tag(skill_type("Attack"))),
+            minion(&base("EnemyPhysicalDamageReduction", -c.num(1)).with_tag(skill_type("Attack"))),
         ],
         "minions hits have (%d+)%% chance to ignore enemy physical damage reduction" => [
-            minion(base("ChanceToIgnoreEnemyPhysicalDamageReduction", c.num(1))),
+            minion(&base("ChanceToIgnoreEnemyPhysicalDamageReduction", c.num(1))),
         ],
         "focus has (%d+)%% increased cooldown recovery rate" => [
             inc("FocusCooldownRecovery", c.num(1)).with_tag(condition("Focused")),
@@ -360,7 +345,7 @@ special_lines! {
                 .with_tag(ModTag::Unscalable),
         ],
         "%+([%d%.]+) seconds to flameblast and incinerate cooldown" => [
-            skill_mod(skill_data("cooldown", 0.0.into()))
+            skill_mod(&skill_data("cooldown", 0.0.into()))
                 .with_tag(ModTag::skill_name(&["Incinerate", "Flameblast"])),
             base("CooldownRecovery", c.num(1))
                 .with_tag(ModTag::skill_name(&["Incinerate", "Flameblast"])),
@@ -375,7 +360,7 @@ special_lines! {
             inc("NightbladeSupportedElusiveEffect", c.num(1)),
         ],
         "nearby enemies are scorched" => [
-            enemy(flag("Condition:Scorched")),
+            enemy(&flag("Condition:Scorched")),
             base("ScorchBase", 10.0),
         ],
         "hits have (%d+)%% chance to ignore enemy monster physical damage reduction" => [

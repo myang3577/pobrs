@@ -6,7 +6,6 @@ use crate::mod_parser::modifiers::{base, entry, flag, inc, list, more};
 use crate::mod_parser::tags::{TagFields, condition, enemy_condition, multiplier, skill_type};
 
 special_lines! {
-    /// Local modifiers of items.
     pub(in crate::mod_parser) static ITEMS |c| {
         "has no sockets" => [flag("NoSockets")],
         "has ([%+%-]%d+) to evasion rating per player level" => [base("EvasionPerLevel", c.num(1))],

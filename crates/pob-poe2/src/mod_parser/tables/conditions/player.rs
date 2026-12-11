@@ -7,7 +7,6 @@ use crate::mod_parser::tags::{
 };
 
 phrases! {
-    /// Conditions of the player.
     pub(in crate::mod_parser) static PLAYER |c| {
         "if you have shapeshifted to an animal form recently" =>
             Scope::default().tag(condition("ShapeshiftToAnimal")),
