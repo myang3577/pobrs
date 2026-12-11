@@ -55,9 +55,21 @@ function uptime(key: string, label: string): StatRow {
   return { ...row(key, label, "percent"), positiveOnly: true };
 }
 
+/** A radius in metres that only some skills have. */
+function radius(key: string, label: string): StatRow {
+  return { ...row(`${key}RadiusMetre`, `${label} Radius (m)`, "dec1"), positiveOnly: true };
+}
+
+/** The exert count of a warcry, with the prefix of its stat key. */
+function exerts(prefix: string, warcry: string): StatRow {
+  return { ...row(`${prefix}ExertsCount`, `${warcry} Exerts`, "int"), positiveOnly: true };
+}
+
 /** Every row that the sidebar and the calcs cards show, by name. */
 const STAT = {
   accuracyHitChance: row("AccuracyHitChance", "Accuracy Hit Chance", "percent"),
+  ancestralExerts: exerts("Ancestral", "Ancestral Cry"),
+  ancestralUptime: uptime("AncestralUpTimeRatio", "Ancestral Cry Uptime"),
   armour: row("Armour", "Armour", "int"),
   attackDodgeChance: {
     ...overcapChance("AttackDodgeChance", "Attack Dodge Chance"),
@@ -66,6 +78,8 @@ const STAT = {
   averageBurstDamage: ailment("AverageBurstDamage", "Average Burst Damage"),
   averageDamage: compactDps("AverageDamage", "Average Damage"),
   averageHit: compactDps("AverageHit", "Average Hit"),
+  battlemageExerts: exerts("BattleCry", "Battlemage's Cry"),
+  battlemageUptime: uptime("BattlemageUpTimeRatio", "Battlemage's Cry Uptime"),
   bleedDps: ailment("BleedDPS", "Bleed DPS", "phys"),
   blockChance: overcapChance("BlockChance", "Block Chance"),
   channelTimeToTrigger: skillDetail("ChannelTimeToTrigger", "Channel Time (s)"),
@@ -105,7 +119,11 @@ const STAT = {
   hitSpeed: { ...row("HitSpeed", "Hit Rate", "dec2"), positiveOnly: true },
   igniteDps: ailment("IgniteDPS", "Ignite DPS", "fire"),
   impaleDps: ailment("ImpaleDPS", "Impale DPS"),
+  infernalExerts: exerts("Infernal", "Infernal Cry"),
+  infernalUptime: uptime("InfernalUpTimeRatio", "Infernal Cry Uptime"),
   int: row("Int", "Intelligence", "int"),
+  intimidatingExerts: exerts("Intimidating", "Intimidating Cry"),
+  intimidatingUptime: uptime("IntimidatingUpTimeRatio", "Intimidating Cry Uptime"),
   life: {
     ...row("Life", "Life", "int"),
     compact: true,
@@ -128,6 +146,9 @@ const STAT = {
   manaLeechRate: leech("ManaLeechGainRate", "Mana Leech / On Hit", "mana"),
   manaRegen: regen("ManaRegen", "Mana Regeneration", "mana"),
   meleeEvadeChance: row("MeleeEvadeChance", "Melee Evade Chance", "percent"),
+  mineAuraRadius: radius("MineAura", "Mine Aura"),
+  mineDetonationRadius: radius("MineDetonation", "Mine Detonation"),
+  mineLayingSpeed: skillDetail("MineLayingSpeed", "Mine Throw Rate"),
   mineLayingTime: skillDetail("MineLayingTime", "Mine Throwing Time (s)"),
   mineThrowCount: skillDetail("MineThrowCount", "Avg. Mines per Throw"),
   mirageDps: ailment("MirageDPS", "Mirage DPS"),
@@ -138,9 +159,17 @@ const STAT = {
   physicalDamageReduction: row("PhysicalDamageReduction", "Physical Damage Reduction", "percent"),
   physicalMaxHit: maxHit("Physical", "Phys", "phys"),
   poisonDps: ailment("PoisonDPS", "Poison DPS", "chaos"),
+  quantityMultiplier: {
+    ...row("QuantityMultiplier", "Quantity Multiplier", "int"),
+    positiveOnly: true,
+  },
   rage: { ...row("Rage", "Rage", "int"), positiveOnly: true, tone: "rage" },
   rageCost: cost("RageCost", "Rage Cost", "rage"),
+  rallyingExerts: exerts("Rallying", "Rallying Cry"),
+  rallyingUptime: uptime("RallyingUpTimeRatio", "Rallying Cry Uptime"),
   sealCooldown: skillDetail("SealCooldown", "Seal Gain Frequency (s)"),
+  seismicExerts: exerts("Seismic", "Seismic Cry"),
+  seismicUptime: uptime("SeismicUpTimeRatio", "Seismic Cry Uptime"),
   skillDotDps: ailment("TotalDot", "DoT DPS"),
   skillTriggerRate: skillDetail("SkillTriggerRate", "Skill Trigger Rate"),
   soulCost: cost("SoulCost", "Soul Cost", "rage"),
@@ -166,7 +195,9 @@ const STAT = {
   totalPoisonDps: ailment("TotalPoisonDPS", "Total Poison DPS", "chaos"),
   trapCooldown: skillDetail("TrapCooldown", "Trap Cooldown (s)"),
   trapThrowCount: skillDetail("TrapThrowCount", "Avg. Traps per Throw"),
+  trapThrowingSpeed: skillDetail("TrapThrowingSpeed", "Trap Throw Rate"),
   trapThrowingTime: skillDetail("TrapThrowingTime", "Trap Throwing Time (s)"),
+  trapTriggerRadius: radius("TrapTrigger", "Trap Trigger"),
   triggerRateCap: skillDetail("TriggerRateCap", "Trigger Rate Cap"),
   warcryCastTime: skillDetail("WarcryCastTime", "Warcry Cast Time (s)"),
   warcryEffect: { ...row("WarcryEffectMod", "Warcry Effect", "ratio"), positiveOnly: true },
