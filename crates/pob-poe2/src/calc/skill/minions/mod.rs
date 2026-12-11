@@ -7,6 +7,7 @@ mod buffs;
 mod kind;
 #[cfg(test)]
 mod tests;
+mod umbral_well;
 
 use std::collections::BTreeSet;
 
@@ -25,6 +26,7 @@ pub(in crate::calc) use buffs::list_entry_mod;
 pub(in crate::calc) use buffs::{MinionBuff, listed_mods, minion_modifiers};
 pub(in crate::calc) use kind::{MinionKind, Origin, RaisedMinions, minion_kind};
 use kind::{MinionSkill, minion_skill};
+pub(in crate::calc) use umbral_well::apply_umbral_souls;
 
 /// A minion and the skill that it uses.
 pub(in crate::calc) struct Minion<'a> {
@@ -153,6 +155,9 @@ fn minion_env<'a>(
         &resolved.cfg,
     ));
     db.add_list(&config::minion_conditions(&env.config));
+    if umbral_well::soul_effect(env, kind, resolved).is_some() {
+        db.add_mod(Mod::flag("DealNoDamage").with_source("Umbral Well"));
+    }
     if db.flag(&["Gigantic"], &EvalConfig::default()) {
         db.add_list(
             &["Life", "Damage"]

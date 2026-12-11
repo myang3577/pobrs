@@ -93,6 +93,7 @@ fn calculate_with(
     ehp::apply_proximity_conditions(&mut env);
     config::apply_consumable_buffs(&mut env);
     apply_mana_regen_to_rage(&mut env);
+    skill::minions::apply_umbral_souls(&mut env, doc, data, constants);
     buffs::apply_buffs(&mut env, doc, tree, data, constants);
     buffs::apply_extra_auras(&mut env);
     let (skill_mods, skill_cfg) = offence::main_skill_mods(&env, doc, data, constants);
