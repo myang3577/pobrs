@@ -2,7 +2,6 @@ poe1/tree/mastery/+0.3 metres to Melee Strike Range
 poe1/tree/mastery/+0.3 metres to Melee Strike Range with Swords
 poe1/tree/mastery/+1% Chance to Block Attack Damage per 5% Chance to Block on Equipped Shield
 poe1/tree/mastery/+1% to all maximum Elemental Resistances if Equipped Helmet, Body Armour, Gloves, and Boots all have Armour
-poe1/tree/mastery/+20% chance to Ignite, Freeze, Shock, and Poison Cursed Enemies
 poe1/tree/mastery/10% of Life Leech is Instant per Equipped Claw
 poe1/tree/mastery/10% reduced Damage over Time Taken while you have at least 20 Fortification
 poe1/tree/mastery/120% increased Critical Strike Chance with Swords / -20% to Critical Strike Multiplier with Swords

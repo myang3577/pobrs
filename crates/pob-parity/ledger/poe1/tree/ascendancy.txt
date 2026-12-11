@@ -1,7 +1,4 @@
-poe1/tree/ascendancy/Assassin/Critical Strike Chance, Poison Chance
 poe1/tree/ascendancy/Assassin/Deathmarked
-poe1/tree/ascendancy/Assassin/Infused Toxins
-poe1/tree/ascendancy/Assassin/Toxic Delivery
 poe1/tree/ascendancy/Champion/Master of Metal
 poe1/tree/ascendancy/Chieftain/Ramako, Sun's Light
 poe1/tree/ascendancy/Farrul/Huntleader

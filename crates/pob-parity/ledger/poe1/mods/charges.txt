@@ -1,4 +1,3 @@
-poe1/mods/#% chance to Poison per Power Charge
 poe1/mods/#% chance to gain a Brine Charge instead of an Endurance Charge
 poe1/mods/+# metres to Melee Strike Range while at Maximum Frenzy Charges
 poe1/mods/Adds # to # Cold Damage to Hits against you per Frenzy Charge

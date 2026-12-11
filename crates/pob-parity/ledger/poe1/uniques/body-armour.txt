@@ -1,5 +1,4 @@
 poe1/uniques/Chains of Command
-poe1/uniques/Cospri's Will
 poe1/uniques/Craiceann's Carapace
 poe1/uniques/Dendrobate
 poe1/uniques/Iron Heart
