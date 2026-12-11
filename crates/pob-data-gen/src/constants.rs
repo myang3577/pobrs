@@ -28,8 +28,10 @@ pub use poe2::{
 
 /// Tag attached to a [`StatModTemplate`], such as `Condition`, `Multiplier`, or `SkillType`.
 ///
-/// Fields other than `type` depend on the tag type. `SkillType` values are skill type names.
+/// Fields other than `type` depend on the tag type. `SkillType` values are skill type names. A
+/// `SkillType` tag without a skill type does not load.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(try_from = "RawStatTag")]
 pub struct StatTag {
     /// Upstream tag type name.
     #[serde(rename = "type")]
@@ -37,6 +39,36 @@ pub struct StatTag {
     /// All other tag fields, for example `var`, `stat`, `div`, or `skillType`.
     #[serde(flatten)]
     pub fields: BTreeMap<String, Value>,
+}
+
+#[derive(Deserialize)]
+struct RawStatTag {
+    #[serde(rename = "type")]
+    tag_type: String,
+    #[serde(flatten)]
+    fields: BTreeMap<String, Value>,
+}
+
+impl TryFrom<RawStatTag> for StatTag {
+    type Error = String;
+
+    fn try_from(RawStatTag { tag_type, fields }: RawStatTag) -> Result<Self, String> {
+        if tag_type == "SkillType" && !has_skill_type(&fields) {
+            let fields = Value::from_iter(fields);
+            return Err(format!("a SkillType tag has no valid skill type: {fields}"));
+        }
+        Ok(Self { tag_type, fields })
+    }
+}
+
+/// Whether the fields of a `SkillType` tag name one skill type, or a list of them.
+fn has_skill_type(fields: &BTreeMap<String, Value>) -> bool {
+    let is_name = |value: &Value| value.as_str().is_some_and(|name| !name.is_empty());
+    match (fields.get("skillType"), fields.get("skillTypeList")) {
+        (Some(name), None) => is_name(name),
+        (None, Some(Value::Array(names))) => !names.is_empty() && names.iter().all(is_name),
+        _ => false,
+    }
 }
 
 /// Modifier created from a skill stat value.

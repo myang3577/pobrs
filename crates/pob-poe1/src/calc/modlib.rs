@@ -213,6 +213,15 @@ fn skill_data_values(skill_db: &dyn ModStore, cfg: &EvalConfig, key: &str) -> Ve
         .collect()
 }
 
+/// A `SkillData` entry of a skill.
+pub(super) fn skill_data(key: &str, value: ModValue) -> Mod {
+    let entry = BTreeMap::from([
+        ("key".to_owned(), ModValue::Text(key.to_owned())),
+        ("value".to_owned(), value),
+    ]);
+    Mod::new("SkillData", ModType::List, ModValue::ListEntry(entry))
+}
+
 /// Returns `true` when the last `SkillData` entry for `key` in `skill_db` is truthy.
 pub(super) fn skill_data_flag(skill_db: &dyn ModStore, cfg: &EvalConfig, key: &str) -> bool {
     skill_data_values(skill_db, cfg, key)
@@ -340,22 +349,14 @@ mod tests {
         assert_eq!(support_cost_multiplier(1.0), 1.0);
     }
 
-    fn skill_data_mod(key: &str, value: bool) -> Mod {
-        let entry = BTreeMap::from([
-            ("key".to_owned(), ModValue::Text(key.to_owned())),
-            ("value".to_owned(), ModValue::Bool(value)),
-        ]);
-        Mod::new("SkillData", ModType::List, ModValue::ListEntry(entry))
-    }
-
     #[test]
     fn skill_data_flag_takes_the_last_entry() {
         let cfg = EvalConfig::default();
         let mut db = ModDB::new();
-        db.add_mod(skill_data_mod("showAverage", true));
+        db.add_mod(skill_data("showAverage", ModValue::Bool(true)));
         assert!(skill_data_flag(&db, &cfg, "showAverage"));
         // A later `skill("showAverage", false)` base mod overrides the stat-map `true`.
-        db.add_mod(skill_data_mod("showAverage", false));
+        db.add_mod(skill_data("showAverage", ModValue::Bool(false)));
         assert!(!skill_data_flag(&db, &cfg, "showAverage"));
         assert!(!skill_data_flag(&db, &cfg, "other"));
     }

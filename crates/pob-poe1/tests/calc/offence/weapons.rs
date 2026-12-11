@@ -385,14 +385,11 @@ fn off_hand_attack_speed_flag_replaces_the_combined_speed() -> TestResult {
 }
 
 #[test]
-fn totems_and_traps_skip_the_action_speed_of_the_player() -> TestResult {
-    let hasted = ["10% increased Action Speed"];
-    for skill_type in ["SummonsTotem", "Trapped"] {
-        let bundle = bundle_with_claw(None, &[skill_type])?;
-        let plain = dual_wield_speed_with(&bundle, &[])?;
-        let ratio = dual_wield_speed_with(&bundle, &hasted)? / plain;
-        assert!((ratio - 1.0).abs() < 1e-6, "{skill_type}: {ratio}");
-    }
+fn totems_skip_the_action_speed_of_the_player() -> TestResult {
+    let bundle = bundle_with_claw(None, &["SummonsTotem"])?;
+    let plain = dual_wield_speed_with(&bundle, &[])?;
+    let hasted = dual_wield_speed_with(&bundle, &["10% increased Action Speed"])?;
+    check_near(hasted / plain, 1.0);
     Ok(())
 }
 

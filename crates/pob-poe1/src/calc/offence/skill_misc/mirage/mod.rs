@@ -1,13 +1,20 @@
-//! Mirage Archer DPS calculation (`CalcMirages.lua:60-119`, `CalcOffence.lua:6271-6322`).
+//! Mirages that use the skills of the player (`CalcMirages.lua`, `CalcOffence.lua:6271-6322`).
+
+mod generals_cry;
+mod warriors;
 
 use pob_core::BreakdownUnit::PerSecond;
 use pob_core::breakdown::StatBreakdown;
 use pob_core::mod_db::{EvalConfig, Mod, ModStore, ModType};
 
+pub(in super::super) use self::generals_cry::{exclusive_mods, is_only_used_by_mirages};
+pub(in super::super) use self::warriors::{is_mirage_skill, use_skill};
 use super::super::ailments::AilmentSummary;
 use super::super::dot::DOT_DPS_CAP;
 use super::super::skill::MainSkill;
-use super::super::{calculate_skill_with_mods, seed_offence_pools};
+use super::super::skill::player::Player;
+use super::super::{SkillUse, calculate_skill_with, seed_offence_pools};
+use super::enabled_skills_where;
 use crate::calc::modlib::skill_data_flag;
 use crate::calc::output::Poe1CalcOutput;
 use crate::calc::setup::Env;
@@ -39,36 +46,69 @@ impl MirageSummary {
     }
 }
 
-/// Evaluates Mirage Archer when the skill has `triggeredByMirageArcher` (`CalcMirages.lua:67-119`).
+/// Number of mirages, and the changes to the damage and the speed of the skill in percent.
+struct Mirages {
+    source: &'static str,
+    count: f64,
+    damage: f64,
+    speed: f64,
+}
+
+/// The mirages that use the skill besides the player.
+fn mirages(env: &Env<'_>, db: &dyn ModStore, cfg: &EvalConfig) -> Option<Mirages> {
+    let sum = |name: &str| db.sum(ModType::Base, &[name], cfg);
+    if skill_data_flag(db, cfg, "triggeredByMirageArcher") {
+        return Some(Mirages {
+            source: "Mirage Archer",
+            count: sum("MirageArcherMaxCount"),
+            damage: sum("MirageArcherLessDamage"),
+            speed: sum("MirageArcherLessAttackSpeed"),
+        });
+    }
+    if !skill_data_flag(db, cfg, "triggeredBySacredWisps") {
+        return None;
+    }
+    let (wisps, _) =
+        enabled_skills_where(env, |skill| skill.name == "Summon Sacred Wisps").next()?;
+    let wisps = wisps.mod_db(env);
+    let chance = wisps.sum(ModType::Base, &["SacredWispsChance"], cfg);
+    Some(Mirages {
+        source: "Sacred Wisps",
+        count: wisps.sum(ModType::Base, &["SacredWispsMaxCount"], cfg),
+        damage: sum("SacredWispsLessDamage"),
+        speed: chance - 100.0,
+    })
+}
+
+/// Evaluates the mirages that use the skill besides the player (`CalcMirages.lua:67-119,287`).
 pub(in super::super) fn calculate(
     env: &Env<'_>,
-    player_db: &dyn ModStore,
+    player: &Player<'_>,
     skill: &MainSkill<'_>,
     db: &dyn ModStore,
     cfg: &EvalConfig,
     out: &Poe1CalcOutput,
 ) -> Option<MirageSummary> {
-    if !skill_data_flag(db, cfg, "triggeredByMirageArcher") {
-        return None;
-    }
-    let more_damage = db.sum(ModType::Base, &["MirageArcherLessDamage"], cfg);
-    let more_speed = db.sum(ModType::Base, &["MirageArcherLessAttackSpeed"], cfg);
-    let count = db.sum(ModType::Base, &["MirageArcherMaxCount"], cfg);
-
+    let mirages = mirages(env, db, cfg)?;
     // Upstream passes the undefined `mainSkill.ModFlags`, so these modifiers have no flags.
     let extra_mods = [
-        Mod::number("Damage", ModType::More, more_damage).with_source("Mirage Archer"),
-        Mod::number("Speed", ModType::More, more_speed).with_source("Mirage Archer"),
+        Mod::number("Damage", ModType::More, mirages.damage).with_source(mirages.source),
+        Mod::number("Speed", ModType::More, mirages.speed).with_source(mirages.source),
         Mod::flag("HasNoCost").with_source("Used by mirage"),
     ];
 
     let copy = skill.mirage_copy(env);
     let mut mirage_out = Poe1CalcOutput::default();
     seed_offence_pools(&mut mirage_out, out);
+    let usage = SkillUse {
+        extra_mods: &extra_mods,
+        mirage: true,
+        ..SkillUse::default()
+    };
     let (total_dps, summary, _) =
-        calculate_skill_with_mods(env, player_db, &copy, &extra_mods, true, &mut mirage_out);
+        calculate_skill_with(env, player, &copy, usage, &mut mirage_out, None);
     Some(MirageSummary {
-        count,
+        count: mirages.count,
         total_dps,
         summary,
         burning_ground_dps: mirage_out.stat("BurningGroundDPS"),
@@ -129,8 +169,12 @@ pub(in super::super) fn apply(
         .min(DOT_DPS_CAP);
     out.set("TotalDotDPS", total_dot_dps);
 
-    let plain =
-        total_dps + summary.impale_dps + combined_add + if show_avg { 0.0 } else { total_dot_dps };
+    let own = if show_avg {
+        out.stat("AverageDamage")
+    } else {
+        total_dps + total_dot_dps
+    };
+    let plain = own + summary.impale_dps + combined_add;
     let best_cull = summary.cull_multiplier.max(mirage.summary.cull_multiplier);
     out.set("CullingDPS", plain * (best_cull - 1.0));
     out.set("CombinedDPS", plain * best_cull);

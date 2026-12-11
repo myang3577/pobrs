@@ -5,11 +5,12 @@ use pob_core::breakdown::StatBreakdown;
 use pob_core::mod_db::{EvalConfig, KeywordFlags, ModFlags, ModStore, ModType};
 
 use super::conversion::ConversionTable;
-use super::damage::{DamageCalc, TYPE_FLAGS, base_range};
+use super::damage::{DamageCalc, base_range};
 use super::dot::{
-    DOT_DPS_CAP, ImpaleInput, calc_ignite, calc_impale, calc_skill_dot, dot_effective_mult,
-    dot_multiplier, finalize_combined_dps, show_average,
+    DOT_DPS_CAP, ImpaleInput, calc_ignite, calc_impale, calc_poison, calc_skill_dot,
+    dot_effective_mult, dot_multiplier, finalize_combined_dps, show_average,
 };
+use super::hit::hit_pass::quantity_multiplier;
 use super::hit::misc::{Chances, read_chances};
 use super::hit::ruthless::RuthlessBlows;
 use super::skill::MainSkill;
@@ -18,12 +19,9 @@ use crate::calc::breakdown::offence::AilmentOutput;
 use crate::calc::modlib::{modifier, skill_data_flag, skill_data_num};
 use crate::calc::output::Poe1CalcOutput;
 use crate::calc::setup::Env;
-use crate::calc::weapon::DAMAGE_TYPES;
 
 const BLEED_DURATION_BASE: f64 = 5.0;
 const BLEED_PERCENT_BASE: f64 = 70.0;
-const POISON_DURATION_BASE: f64 = 2.0;
-const POISON_PERCENT_BASE: f64 = 0.3;
 
 #[derive(Debug, Clone, Copy, Default)]
 pub(super) struct AilmentSummary {
@@ -43,12 +41,32 @@ pub(super) struct HitState<'a> {
     /// Hits per second, with the DPS multiplier.
     pub(super) speed: f64,
     pub(super) dps_multiplier: f64,
-    /// Average damage multiplier of ruthless blows.
+    /// Average damage multiplier of ruthless blows, warcries, and Fist of War.
     pub(super) ailment_effect: f64,
     pub(super) hit_chance: f64,
     pub(super) crit_chance: f64,
+    /// Number of copies of the skill that hit at the same time.
+    pub(super) quantity: f64,
+    /// The skill triggers when the player dies.
+    pub(super) on_death: bool,
+    /// Cooldown that limits the ignites.
+    pub(super) ignite_cooldown: Option<f64>,
+    /// The skill shows the damage of one use instead of its DPS.
+    pub(super) show_average: bool,
     table: &'a ConversionTable,
     base: [(f64, f64); 5],
+}
+
+impl HitState<'_> {
+    /// Number of hits of which an ailment with the duration is active. A skill without a cast
+    /// time, attack time, or cooldown is used once.
+    pub(super) fn active(&self, duration: f64) -> f64 {
+        if self.speed > 0.0 {
+            duration * self.speed
+        } else {
+            self.dps_multiplier
+        }
+    }
 }
 
 pub(in crate::calc) fn dot_cfg_for(
@@ -128,7 +146,7 @@ pub(super) fn weighted_ignite_dot_multi(
 }
 
 /// The base duration of an ailment, or the duration of a skill that sets it.
-fn skill_duration(db: &dyn ModStore, cfg: &EvalConfig, ailment: &str, base: f64) -> f64 {
+pub(super) fn skill_duration(db: &dyn ModStore, cfg: &EvalConfig, ailment: &str, base: f64) -> f64 {
     let flag = format!("{ailment}DurationIsSkillDuration");
     skill_data_num(db, cfg, "duration")
         .filter(|_| skill_data_flag(db, cfg, &flag))
@@ -216,7 +234,7 @@ fn calc_bleed(
 
     let cc = state.crit_chance / 100.0;
     let bleed_prob = (chances.bleed_hit * (1.0 - cc) + chances.bleed_crit * cc) / 100.0;
-    let bleed_stacks = state.hit_chance / 100.0 * bleed_prob * duration * state.speed.max(0.0);
+    let bleed_stacks = state.hit_chance / 100.0 * bleed_prob * state.active(duration);
     let override_potential = db
         .override_val(&["BleedStackPotentialOverride"], cfg)
         .and_then(|v| v.as_number())
@@ -263,168 +281,18 @@ fn calc_bleed(
     dps
 }
 
-fn poison_source_sum(
-    db: &dyn ModStore,
-    dot_cfg: &EvalConfig,
-    cfg: &EvalConfig,
-    state: &HitState<'_>,
-    non_chaos_mult: f64,
-    emit: Option<&mut Poe1CalcOutput>,
-) -> (f64, f64) {
-    let mut emit = emit;
-    let mut total_min = 0.0;
-    let mut total_max = 0.0;
-    if !db.flag(&["DealNoChaos", "DealNoDamage"], cfg) {
-        let (min, max) = source_range(db, dot_cfg, state, 4, 0);
-        if let Some(out) = emit.as_deref_mut() {
-            out.set("PoisonChaosMin", min);
-            out.set("PoisonChaosMax", max);
-        }
-        total_min += min;
-        total_max += max;
-    }
-    if !db.flag(&["DealNoPhysical", "DealNoDamage"], cfg) {
-        let (min, max) = source_range(db, dot_cfg, state, 0, TYPE_FLAGS[4]);
-        if let Some(out) = emit.as_deref_mut() {
-            out.set("PoisonPhysicalMin", min);
-            out.set("PoisonPhysicalMax", max);
-        }
-        total_min += min * non_chaos_mult;
-        total_max += max * non_chaos_mult;
-    }
-    for (idx, flag_name) in [
-        (1usize, "LightningCanPoison"),
-        (2usize, "ColdCanPoison"),
-        (3usize, "FireCanPoison"),
-    ] {
-        let kind = DAMAGE_TYPES[idx];
-        if db.flag(&[flag_name, "AllDamageCanPoison"], cfg)
-            && !db.flag(&[&format!("DealNo{kind}"), "DealNoDamage"], cfg)
-        {
-            let (min, max) = source_range(db, dot_cfg, state, idx, TYPE_FLAGS[4]);
-            if let Some(out) = emit.as_deref_mut() {
-                out.set(&format!("Poison{kind}Min"), min);
-                out.set(&format!("Poison{kind}Max"), max);
-            }
-            total_min += min * non_chaos_mult;
-            total_max += max * non_chaos_mult;
-        }
-    }
-    (total_min, total_max)
-}
-
-fn poison_side_avg(
-    db: &dyn ModStore,
-    dot_cfg: &EvalConfig,
-    cfg: &EvalConfig,
-    state: &HitState<'_>,
-    non_chaos_mult: f64,
-    force_non_crit: bool,
-    emit: Option<&mut Poe1CalcOutput>,
-) -> (f64, f64) {
-    let (min, max) = poison_source_sum(db, dot_cfg, cfg, state, non_chaos_mult, emit);
-    let multi = dot_multiplier(db, dot_cfg, "ChaosDotMultiplier", force_non_crit);
-    (f64::midpoint(min, max) * multi, multi)
-}
-
-fn calc_poison(
-    env: &Env<'_>,
+/// Cooldown that limits the ignites of a skill. Upstream does not see the one of a triggered
+/// attack.
+fn ignite_cooldown(
+    skill: &MainSkill<'_>,
     db: &dyn ModStore,
     cfg: &EvalConfig,
-    chances: Chances,
-    state: &HitState<'_>,
-    emit_parts: bool,
-    AilmentOutput { out, breakdown }: AilmentOutput<'_>,
-) -> f64 {
-    if (chances.poison_hit + chances.poison_crit + chances.chaos_poison) <= 0.0
-        || db.flag(&["DealNoChaos", "DealNoDamage"], cfg)
-    {
-        return 0.0;
+    out: &Poe1CalcOutput,
+) -> Option<f64> {
+    if skill.is_attack() && timing::triggers::triggered_speed(db, cfg).is_some() {
+        return None;
     }
-    let hit_dot_cfg = dot_cfg_for(cfg, KeywordFlags::POISON | KeywordFlags::CHAOS_DOT, false);
-    let crit_dot_cfg = dot_cfg_for(cfg, KeywordFlags::POISON | KeywordFlags::CHAOS_DOT, true);
-    let rate_mod = modifier(db, cfg, &["PoisonFaster"]).max(f64::EPSILON);
-    let dur_mod = modifier(
-        db,
-        &crit_dot_cfg,
-        &[
-            "EnemyPoisonDuration",
-            "EnemyAilmentDuration",
-            "DamagingAilmentDuration",
-        ],
-    )
-    .max(0.0);
-    let base = skill_duration(db, cfg, "poison", POISON_DURATION_BASE);
-    let duration = duration_base(db, "PoisonDurationBase", base, &crit_dot_cfg) * dur_mod
-        / rate_mod
-        * timing::debuff_duration_mult(env, cfg);
-    out.set("PoisonDuration", duration);
-
-    let chaos_has_dmg = out.stat("ChaosHitAverage") > 0.0;
-    let extra_c = if chaos_has_dmg {
-        chances.chaos_poison
-    } else {
-        0.0
-    };
-    let on_hit = (chances.poison_hit + extra_c).min(100.0);
-    let on_crit = (chances.poison_crit + extra_c).min(100.0);
-    let cc = state.crit_chance / 100.0;
-    let poison_prob = (on_hit * (1.0 - cc) + on_crit * cc) / 100.0;
-    let additional = if db.flag(&["CannotMultiplePoison"], cfg) {
-        1.0
-    } else {
-        1.0 + (db.sum(ModType::Base, &["AdditionalPoisonChance"], cfg) / 100.0).min(1.0)
-            + db.sum(ModType::Base, &["AdditionalPoisonStacks"], cfg)
-    };
-    let stacks =
-        state.hit_chance / 100.0 * poison_prob * additional * duration * state.speed.max(0.0);
-    let never_crit = db.flag(&["AilmentsAreNeverFromCrit"], cfg);
-
-    let hit_mult = if chaos_has_dmg && chances.chaos_poison > 0.0 && on_hit > 0.0 {
-        chances.poison_hit / on_hit
-    } else {
-        1.0
-    };
-    let crit_mult = if chaos_has_dmg && chances.chaos_poison > 0.0 && on_crit > 0.0 {
-        chances.poison_crit / on_crit
-    } else {
-        1.0
-    };
-
-    let (hit_avg, hit_multi) = poison_side_avg(db, &hit_dot_cfg, cfg, state, hit_mult, true, None);
-    let (crit_avg, crit_multi) = poison_side_avg(
-        db,
-        &crit_dot_cfg,
-        cfg,
-        state,
-        crit_mult,
-        never_crit,
-        emit_parts.then_some(&mut *out),
-    );
-    if emit_parts {
-        out.set("PoisonDotMulti", hit_multi);
-        out.set("CritPoisonDotMulti", crit_multi);
-    }
-    let (chance_out, base_avg) =
-        weight_ailment(state.crit_chance, on_hit, on_crit, hit_avg, crit_avg);
-    out.set("PoisonChance", chance_out);
-    let base_dps = base_avg * POISON_PERCENT_BASE * state.ailment_effect;
-    if base_dps <= 0.0 {
-        return 0.0;
-    }
-    let effect_mod = modifier(db, &crit_dot_cfg, &["AilmentEffect"]);
-    let eff_mult = dot_effective_mult(env, &crit_dot_cfg, "Chaos");
-    out.set("PoisonEffMult", eff_mult);
-    if let Some(b) = breakdown {
-        b.add_ailment_dps_components((base_dps, effect_mod, rate_mod, eff_mult, 1.0), DOT_DPS_CAP);
-    }
-    let single_dps = (base_dps * effect_mod * rate_mod * eff_mult).min(DOT_DPS_CAP);
-    let total_dps = (single_dps * stacks).min(DOT_DPS_CAP);
-    out.set("PoisonDPS", single_dps);
-    out.set("PoisonDamage", single_dps * duration);
-    out.set("PoisonStacks", stacks);
-    out.set("TotalPoisonDPS", total_dps);
-    total_dps
+    out.stats.get("Cooldown").copied()
 }
 
 /// Calculates damaging ailments, Impale, `TotalDot`, `TotalDotDPS`, and `CombinedDPS`.
@@ -438,9 +306,10 @@ pub(super) fn calculate(
     breakdown: Option<&mut StatBreakdown>,
 ) -> AilmentSummary {
     let total_dps = out.stat("TotalDPS");
-    let hit_chance = out.stat("HitChance");
     let crit_chance = out.stat("CritChance");
-    let speed = timing::hit_rate(out) * timing::dps_multiplier(db, cfg);
+    let dps_multiplier = timing::dps_multiplier(db, cfg);
+    let speed = timing::hit_rate(out) * dps_multiplier;
+    let show_avg = show_average(skill, db, cfg, out);
     let impale_stored = out.stat("impaleStoredHitAvg");
 
     let table = ConversionTable::build(db, cfg);
@@ -450,10 +319,15 @@ pub(super) fn calculate(
     }
     let state = HitState {
         speed,
-        dps_multiplier: timing::dps_multiplier(db, cfg),
-        ailment_effect: RuthlessBlows::new(env, db, cfg).ailment_effect(),
-        hit_chance,
+        dps_multiplier,
+        ailment_effect: RuthlessBlows::new(env, db, cfg).ailment_effect()
+            * timing::warcry::ailment_multiplier(db, out),
+        hit_chance: out.stat("HitChance"),
         crit_chance,
+        quantity: quantity_multiplier(db, cfg, out),
+        on_death: skill_data_flag(db, cfg, "triggeredOnDeath"),
+        ignite_cooldown: ignite_cooldown(skill, db, cfg, out),
+        show_average: show_avg,
         table: &table,
         base,
     };
@@ -486,12 +360,8 @@ pub(super) fn calculate(
         db,
         cfg,
         ImpaleInput {
-            speed: if show_avg {
-                timing::dps_multiplier(db, cfg)
-            } else {
-                speed
-            },
-            hit_chance,
+            speed: state.quantity * if show_avg { dps_multiplier } else { speed },
+            hit_chance: state.hit_chance,
             crit_chance,
             stored_hit_avg: impale_stored,
             on_hit: chances.impale_hit,

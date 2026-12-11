@@ -2,11 +2,11 @@
 //! summoning skills (`Calcs.lua:176-330`).
 
 use pob_core::FullDpsSkillRow;
-use pob_core::mod_db::ModStore;
 
 use super::super::ailments::AilmentSummary;
 use super::super::dot::{DOT_DPS_CAP, ground_dots};
 use super::super::skill::MainSkill;
+use super::super::skill::player::Player;
 use super::super::{calculate_skill, seed_offence_pools};
 use super::minion;
 use crate::calc::buffs::gems;
@@ -96,7 +96,8 @@ pub(in super::super) fn calculate(env: &Env<'_>, out: &mut Poe1CalcOutput) {
         return;
     };
     let mut sums = FullDpsSums::default();
-    let player_db = env.full_dps_player_store();
+    let store = env.full_dps_player_store();
+    let player = Player::new(env, &store, out);
     let use_second = gems::use_second_weapon_set(env.doc);
     for (index, group) in set.groups.iter().enumerate().filter(|(_, group)| {
         group.enabled
@@ -111,7 +112,7 @@ pub(in super::super) fn calculate(env: &Env<'_>, out: &mut Poe1CalcOutput) {
         for (skill, count) in skills {
             add_skill(
                 env,
-                &player_db,
+                &player,
                 &skill,
                 (index, label, f64::from(count)),
                 &mut sums,
@@ -124,7 +125,7 @@ pub(in super::super) fn calculate(env: &Env<'_>, out: &mut Poe1CalcOutput) {
 
 fn add_skill(
     env: &Env<'_>,
-    player_db: &dyn ModStore,
+    player: &Player<'_>,
     skill: &MainSkill<'_>,
     (index, label, count): (usize, &str, f64),
     sums: &mut FullDpsSums,
@@ -137,12 +138,12 @@ fn add_skill(
     });
     let mut scratch = Poe1CalcOutput::default();
     seed_offence_pools(&mut scratch, out);
-    let (total_dps, summary, mirage) = calculate_skill(env, player_db, skill, &mut scratch);
+    let (total_dps, summary, mirage) = calculate_skill(env, player, skill, &mut scratch);
     let dot_count = if summary.dot_can_stack { count } else { 1.0 };
     let dots = ground_dots(&scratch);
     sums.add(total_dps, &summary, dots, [count, dot_count], row_index);
     // Upstream adds the minion `TotalDot` once (`Calcs.lua:207-209`).
-    if let Some((minion_dps, minion_summary)) = minion::calculate(env, player_db, skill) {
+    if let Some((minion_dps, minion_summary)) = minion::calculate(env, player.db, skill) {
         sums.add(
             minion_dps,
             &minion_summary,
