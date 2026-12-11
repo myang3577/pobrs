@@ -21,7 +21,12 @@ interface BuildsModalProps {
   readonly canSave: boolean;
   /** Path of the saved build that is active, or `null` for an untitled build. */
   readonly activeBuildName: string | null;
-  /** Loads a build after the question about unsaved changes, when there is one. */
+  /**
+   * Whether a load drops changes of the active build, so that it needs the question first. It reads
+   * the state when the user clicks, because a draft does not render the dialog again.
+   */
+  readonly hasUnsavedChanges: () => boolean;
+  /** Loads a build after the question about unsaved changes. */
   readonly onGuardedLoad: (name: string) => void;
   /** Runs after a save from the dialog. */
   readonly onSaved?: (() => void) | undefined;

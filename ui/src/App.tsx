@@ -6,6 +6,7 @@
 
 import type { AppStatus, BuildView, Game, IpcClient } from "./backend/types";
 import {
+  hasUnsavedChanges,
   hasUnsavedText,
   hasUnsavedWork,
   useUnsavedGuard,
@@ -143,6 +144,7 @@ function App({ client }: AppProps): JSX.Element {
           onNewBuild={() => {
             replaceBuild(async () => workbench.handleNewBuild(game));
           }}
+          hasUnsavedChanges={() => hasUnsavedChanges(workbench)}
           onGuardedLoad={guardedLoad}
         />
         <div className="app-body">

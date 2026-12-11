@@ -8,6 +8,7 @@ import { useEffect, useState } from "react";
 import { BuildsModal } from "./builds/BuildsModal";
 import type { JSX } from "react";
 import type { Workbench } from "../../state/use-workbench";
+import { hasUnsavedChanges } from "../../state/saved-builds/use-unsaved-guard";
 
 interface SaveAndCloseProps {
   readonly workbench: Workbench;
@@ -37,6 +38,7 @@ function SaveAndClose({ workbench, onGuardedLoad }: SaveAndCloseProps): JSX.Elem
       savedBuilds={workbench.savedBuilds}
       canSave={workbench.build !== undefined}
       activeBuildName={workbench.build?.active_build_name ?? null}
+      hasUnsavedChanges={() => hasUnsavedChanges(workbench)}
       onGuardedLoad={onGuardedLoad}
       onSaved={() => {
         void workbench.closeApp();

@@ -59,6 +59,7 @@ function UnsavedQuestion({ guard, workbench, onGuardedLoad }: UnsavedQuestionPro
         savedBuilds={workbench.savedBuilds}
         canSave={workbench.build !== undefined}
         activeBuildName={name}
+        hasUnsavedChanges={() => true}
         onGuardedLoad={onGuardedLoad}
         onSaved={() => {
           guard.confirm();

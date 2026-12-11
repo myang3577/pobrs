@@ -28,6 +28,11 @@ function hasUnsavedText({
   return build !== undefined && hasUnsavedDrafts(drafts, buildGeneration, build);
 }
 
+/** Whether the build has changes that a replacement drops: unsaved edits or an unsaved draft. */
+function hasUnsavedChanges(work: Omit<UnsavedWork, "imported">): boolean {
+  return (work.build?.is_dirty ?? false) || hasUnsavedText(work);
+}
+
 /**
  * Whether a game switch would lose work that `is_dirty` does not cover: an imported build without
  * a saved name, or an unsaved draft.
@@ -61,5 +66,5 @@ function useUnsavedGuard(dirty: boolean): UnsavedGuard {
   return { cancel, confirm, pending, request };
 }
 
-export { hasUnsavedText, hasUnsavedWork, useUnsavedGuard };
+export { hasUnsavedChanges, hasUnsavedText, hasUnsavedWork, useUnsavedGuard };
 export type { UnsavedGuard };

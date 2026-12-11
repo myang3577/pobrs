@@ -30,6 +30,8 @@ interface HeaderProps {
   readonly onOpenImport: () => void;
   /** Starts a clean build of the active game. */
   readonly onNewBuild: () => void;
+  /** Whether a load drops changes of the active build. */
+  readonly hasUnsavedChanges: () => boolean;
   /** Guarded load callback invoked when loading a saved build over unsaved changes. */
   readonly onGuardedLoad: (name: string) => void;
 }
@@ -70,6 +72,7 @@ function Header({
   onSwitchGame,
   onOpenImport,
   onNewBuild,
+  hasUnsavedChanges,
   onGuardedLoad,
 }: HeaderProps): JSX.Element {
   const game = status?.active_game ?? "poe1";
@@ -133,6 +136,7 @@ function Header({
           savedBuilds={savedBuilds}
           canSave={build !== undefined}
           activeBuildName={build?.active_build_name ?? null}
+          hasUnsavedChanges={hasUnsavedChanges}
           onGuardedLoad={onGuardedLoad}
           onClose={() => {
             setBuildsOpen(false);
