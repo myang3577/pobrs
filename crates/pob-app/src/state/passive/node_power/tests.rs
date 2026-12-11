@@ -1,12 +1,10 @@
 use pob_core::Game;
 use serde_json::json;
 
-use super::cluster_tests::{CLUSTER_XML, cluster_bundle};
-use super::node_power::{
-    MAX_POWER_CANDIDATES, MAX_POWER_PATH_POINTS, MAX_POWER_WORKERS, finite_stat,
-};
-use super::node_power_types::read_resolved;
-use super::tests::{TestResult, test_bundle, test_class, test_node};
+use super::super::cluster_tests::{CLUSTER_XML, cluster_bundle};
+use super::super::tests::{TestResult, test_bundle, test_class, test_node};
+use super::types::read_resolved;
+use super::{MAX_POWER_CANDIDATES, MAX_POWER_PATH_POINTS, MAX_POWER_WORKERS, finite_stat};
 use crate::{AppState, GameBundle, NodePowerResult, PowerStat, UnifiedCalcOutput, evaluate_build};
 
 /// First node of a chain from the start that ends with a notable past the path limit.

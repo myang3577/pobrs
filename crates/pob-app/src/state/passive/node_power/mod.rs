@@ -3,6 +3,13 @@
 //! Each delta includes the complete allocation path to the node, so it matches a path preview
 //! of the same nodes.
 
+mod cache;
+#[cfg(test)]
+mod cache_tests;
+#[cfg(test)]
+mod tests;
+pub(super) mod types;
+
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::Arc;
 
@@ -10,27 +17,28 @@ use pob_core::build_xml::{BuildDocument, TreeSpec};
 use pob_data_gen::tree::{NodeKind, PassiveTreeData};
 use pob_poe1::calc::ClusterSubgraphs;
 
-use super::node_power_types::{
-    NodePowerBatch, NodePowerCacheKey, NodePowerEntry, NodePowerResult, PowerSlots, PowerStat,
-    PowerValues, ResolvedBaselines, normalize_zero, read_resolved,
-};
 use super::weapon_sets::{node_weapon_set, stays_main, validate_weapon_set};
 use super::{
-    apply_nodes_allocation, cluster_subgraphs_for, neighbors_with_clusters, root_nodes,
-    spec_and_tree,
+    AllocationMode, PassiveAttribute, apply_nodes_allocation, cluster_subgraphs_for,
+    neighbors_with_clusters, root_nodes, spec_and_tree,
 };
 use crate::evaluate::{available_workers, evaluate_parallel};
 use crate::state::edit::active_spec_mut;
 use crate::{AppError, AppState, GameBundle, evaluate_build};
+pub(in crate::state) use cache::NodePowerCache;
+pub use types::{NodePowerBatch, NodePowerEntry, NodePowerResult, PowerStat};
+use types::{
+    NodePowerCacheKey, PowerSlots, PowerValues, ResolvedBaselines, normalize_zero, read_resolved,
+};
 
 /// Longest allocation path, in points, that a candidate can need. It keeps the evaluation fast.
-pub(super) const MAX_POWER_PATH_POINTS: usize = 10;
+pub(in crate::state::passive) const MAX_POWER_PATH_POINTS: usize = 10;
 
 /// Most candidates that one request evaluates. The nearest candidates come first.
-pub(super) const MAX_POWER_CANDIDATES: usize = 256;
+pub(in crate::state::passive) const MAX_POWER_CANDIDATES: usize = 256;
 
 /// Most worker threads that one request uses.
-pub(super) const MAX_POWER_WORKERS: usize = 16;
+pub(in crate::state::passive) const MAX_POWER_WORKERS: usize = 16;
 
 /// Worker threads that one node power request uses on this host: the hardware parallelism, at
 /// most `MAX_POWER_WORKERS`.
@@ -46,6 +54,7 @@ pub struct NodePowerSnapshot {
     bundle: Arc<GameBundle>,
     build_generation: u64,
     revision: u64,
+    attribute: PassiveAttribute,
 }
 
 impl AppState {
@@ -64,6 +73,7 @@ impl AppState {
             bundle,
             build_generation: self.build_generation,
             revision: self.revision,
+            attribute: self.path_attribute,
         })
     }
 }
@@ -277,6 +287,7 @@ impl NodePowerSnapshot {
             revision: self.revision,
             tree_version: tree.tree_version.clone(),
             weapon_set,
+            attribute: self.attribute,
         };
         let baseline = evaluate_build(&self.doc, &self.bundle)?;
         let resolved = PowerStat::resolve_all(&baseline);
@@ -343,7 +354,11 @@ impl NodePowerSnapshot {
         let node_id = *path.last()?;
         let spec = active_spec_mut(doc)?;
         *spec = base_spec.clone();
-        apply_nodes_allocation(spec, Some(tree), path, weapon_set).ok()?;
+        let mode = AllocationMode {
+            weapon_set,
+            attribute: self.attribute,
+        };
+        apply_nodes_allocation(spec, Some(tree), path, mode).ok()?;
         let after = evaluate_build(doc, &self.bundle).ok()?;
         Some(PathRow {
             node_id,

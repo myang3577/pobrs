@@ -20,6 +20,7 @@ use self::config_views::{active_config_text, config_view, custom_mod_blocks_view
 pub(crate) use self::item_cache::ItemViewCache;
 use self::item_views::{BuildItemView, ItemView, all_items, item_title, items_view};
 use self::jewel_views::{JewelItemView, TreeJewelSocketView, jewel_items, jewel_sockets};
+use self::override_views::{NodeOverrideView, node_overrides};
 pub use self::session_view::SessionView;
 use self::set_views::{SetViews, set_views};
 use self::skill_views::{SkillGroupView, skills_view};
@@ -34,6 +35,7 @@ pub(crate) mod item_cache;
 mod item_cache_tests;
 pub(crate) mod item_views;
 pub(crate) mod jewel_views;
+pub(crate) mod override_views;
 pub(crate) mod session_view;
 pub(crate) mod set_views;
 pub(crate) mod skill_views;
@@ -98,6 +100,8 @@ pub struct BuildView {
     pub allocation_counts: AllocationCounts,
     /// Selected mastery effect id per allocated mastery node id.
     pub mastery_effects: BTreeMap<u32, u32>,
+    /// Nodes of the active tree spec that a tattoo, a runegraft, or an attribute choice replaces.
+    pub node_overrides: Vec<NodeOverrideView>,
     /// Nodes allocated for weapon set 1 in the active tree spec (`PoE` 2).
     pub weapon_set1_nodes: Vec<u32>,
     /// Nodes allocated for weapon set 2 in the active tree spec (`PoE` 2).
@@ -272,6 +276,7 @@ pub(crate) fn build_view(
         allocated_nodes: allocated_nodes(doc),
         allocation_counts,
         mastery_effects: mastery_effects(doc),
+        node_overrides: node_overrides(doc, tree),
         weapon_set1_nodes: weapon_set_nodes(doc, 1),
         weapon_set2_nodes: weapon_set_nodes(doc, 2),
         jewel_sockets: jewel_sockets(doc, tree),

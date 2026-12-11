@@ -14,12 +14,17 @@ use pob_data_gen::game_data::{
     LegionData, LegionNodeDef, TimelessIndex, TimelessLuts, TimelessNodeIndex,
 };
 
+use super::tree_choices::TreeChoicePreview;
 use crate::DesktopState;
 use crate::build_view::tree_annotations_tests::positioned_bundle;
 use crate::edit_tests::mastery_test_bundle;
 use crate::tests::{loaded_state, test_bundle_internal, test_state};
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
+
+const fn mastery(node_id: u32, effect_id: u32) -> TreeChoicePreview {
+    TreeChoicePreview::Mastery { node_id, effect_id }
+}
 
 #[test]
 fn tree_viewport_data_requires_loaded_bundle() -> TestResult {
@@ -96,7 +101,7 @@ fn preview_mastery_effect_reports_deltas_without_changing_the_build() -> TestRes
     )?;
     let before = state.build_view()?.ok_or("missing build view")?;
 
-    let preview = state.preview_mastery_effect(4, 101)?;
+    let preview = state.preview_tree_choice(mastery(4, 101))?;
     assert_eq!((preview.node_id, preview.allocated), (4, true));
     let life = preview
         .deltas
@@ -113,17 +118,17 @@ fn preview_mastery_effect_reports_deltas_without_changing_the_build() -> TestRes
 
     assert!(
         state
-            .preview_mastery_effect(99, 101)
+            .preview_tree_choice(mastery(99, 101))
             .is_err_and(|e| e.contains("99"))
     );
     assert!(
         state
-            .preview_mastery_effect(2, 101)
+            .preview_tree_choice(mastery(2, 101))
             .is_err_and(|e| e.contains("mastery"))
     );
     assert!(
         state
-            .preview_mastery_effect(4, 999)
+            .preview_tree_choice(mastery(4, 999))
             .is_err_and(|e| e.contains("999"))
     );
     Ok(())

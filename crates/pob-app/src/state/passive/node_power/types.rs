@@ -2,7 +2,8 @@
 
 use serde::{Deserialize, Serialize};
 
-use super::node_power::finite_stat;
+use super::super::PassiveAttribute;
+use super::finite_stat;
 use crate::UnifiedCalcOutput;
 
 /// Stat that the node power heatmap compares.
@@ -69,7 +70,7 @@ impl PowerStat {
     ];
 
     /// Position of the stat in `PowerStat::ALL`.
-    pub(super) const fn index(self) -> usize {
+    pub(in crate::state::passive) const fn index(self) -> usize {
         match self {
             Self::Dps => 0,
             Self::CombinedDps => 1,
@@ -89,7 +90,10 @@ impl PowerStat {
     ///
     /// Combined DPS reads `TotalDPS` only when `CombinedDPS` is missing, so a present but
     /// non-finite `CombinedDPS` does not fall back.
-    pub(super) fn resolve(self, output: &UnifiedCalcOutput) -> Option<(&'static str, f64)> {
+    pub(in crate::state::passive) fn resolve(
+        self,
+        output: &UnifiedCalcOutput,
+    ) -> Option<(&'static str, f64)> {
         let key = match self {
             Self::CombinedDps if output.stat(self.output_key()).is_none() => Self::Dps.output_key(),
             _ => self.output_key(),
@@ -98,14 +102,14 @@ impl PowerStat {
     }
 
     /// Resolved key and finite value of every stat in `output`, in `PowerStat::ALL` order.
-    pub(super) fn resolve_all(output: &UnifiedCalcOutput) -> ResolvedBaselines {
+    pub(in crate::state::passive) fn resolve_all(output: &UnifiedCalcOutput) -> ResolvedBaselines {
         Self::ALL.map(|stat| stat.resolve(output))
     }
 }
 
 /// Reads each stat from `output` with the exact key resolved on the baseline, so a candidate
 /// never subtracts a fallback key from a different baseline key.
-pub(super) fn read_resolved(
+pub(in crate::state::passive) fn read_resolved(
     output: &UnifiedCalcOutput,
     baselines: &ResolvedBaselines,
 ) -> PowerValues {
@@ -113,7 +117,7 @@ pub(super) fn read_resolved(
 }
 
 /// Normalizes `-0.0` to `+0.0` so JSON output and sorting treat zero consistently.
-pub(super) fn normalize_zero(value: f64) -> f64 {
+pub(in crate::state::passive) fn normalize_zero(value: f64) -> f64 {
     if value == 0.0 { 0.0 } else { value }
 }
 
@@ -121,10 +125,11 @@ pub(super) fn normalize_zero(value: f64) -> f64 {
 const POWER_STAT_COUNT: usize = 11;
 
 /// Finite value of each stat, in `PowerStat::ALL` order.
-pub(super) type PowerValues = [Option<f64>; POWER_STAT_COUNT];
+pub(in crate::state::passive) type PowerValues = [Option<f64>; POWER_STAT_COUNT];
 
 /// Resolved output key and finite baseline value of each stat, in `PowerStat::ALL` order.
-pub(super) type ResolvedBaselines = [Option<(&'static str, f64)>; POWER_STAT_COUNT];
+pub(in crate::state::passive) type ResolvedBaselines =
+    [Option<(&'static str, f64)>; POWER_STAT_COUNT];
 
 /// Stat change of allocating one candidate node and its path.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -151,7 +156,7 @@ pub struct NodePowerResult {
 }
 
 impl NodePowerResult {
-    pub(super) fn from_entries(
+    pub(in crate::state::passive) fn from_entries(
         stat: PowerStat,
         baseline: Option<f64>,
         entries: Vec<NodePowerEntry>,
@@ -170,23 +175,24 @@ impl NodePowerResult {
 }
 
 /// Result of each stat, in `PowerStat::ALL` order. `None` when the stat was not calculated.
-pub(super) type PowerSlots = [Option<NodePowerResult>; POWER_STAT_COUNT];
+pub(in crate::state::passive) type PowerSlots = [Option<NodePowerResult>; POWER_STAT_COUNT];
 
-/// Build state, tree version, and weapon set that a node power result belongs to.
+/// Build state, tree version, and allocation choices that a node power result belongs to.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(in crate::state) struct NodePowerCacheKey {
-    pub(super) build_generation: u64,
-    pub(super) revision: u64,
-    pub(super) tree_version: String,
-    pub(super) weapon_set: u32,
+    pub(in crate::state::passive) build_generation: u64,
+    pub(in crate::state::passive) revision: u64,
+    pub(in crate::state::passive) tree_version: String,
+    pub(in crate::state::passive) weapon_set: u32,
+    pub(in crate::state::passive) attribute: PassiveAttribute,
 }
 
 /// Node power of one request. It holds every stat when the requested stat has a finite
 /// baseline, and only the requested stat otherwise.
 #[derive(Debug, Clone)]
 pub struct NodePowerBatch {
-    pub(super) key: NodePowerCacheKey,
-    pub(super) results: PowerSlots,
+    pub(in crate::state::passive) key: NodePowerCacheKey,
+    pub(in crate::state::passive) results: PowerSlots,
 }
 
 impl NodePowerBatch {

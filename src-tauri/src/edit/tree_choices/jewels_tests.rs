@@ -1,5 +1,6 @@
 //! Tests for the desktop command that sockets tree jewels.
 
+use super::TreeChoice;
 use crate::tests::loaded_state;
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
@@ -10,6 +11,10 @@ const XML: &str = "<PathOfBuilding><Build level=\"30\" className=\"Marauder\"/>\
     <Item id=\"1\">Rarity: RARE\nBrood Eye\nCobalt Jewel\n+25 to Strength</Item>\
     <Item id=\"2\">Rarity: RARE\nDoom Bite\nSteel Ring\n+10 to Strength</Item>\
     <ItemSet id=\"1\"><Slot name=\"Ring 1\" itemId=\"2\"/></ItemSet></Items></PathOfBuilding>";
+
+const fn jewel(node_id: u32, item_id: Option<u32>) -> TreeChoice {
+    TreeChoice::Jewel { node_id, item_id }
+}
 
 fn strength(view: &crate::BuildView) -> Option<f64> {
     view.stats.get("Str").copied()
@@ -32,12 +37,12 @@ fn view_lists_allocated_sockets_and_jewel_items() -> TestResult {
 }
 
 #[test]
-fn set_tree_jewel_updates_view_and_stats_and_can_be_undone() -> TestResult {
+fn socketing_a_jewel_updates_view_and_stats_and_can_be_undone() -> TestResult {
     let state = loaded_state()?;
     state.import_build(XML)?;
     let base = state.build_view()?.ok_or("missing view")?;
 
-    let socketed = state.set_tree_jewel(5, Some(1))?;
+    let socketed = state.make_tree_choice(&jewel(5, Some(1)))?;
     assert_eq!(socketed.jewel_sockets[0].item_id, Some(1));
     assert_eq!(
         socketed.jewel_sockets[0].item_title.as_deref(),
@@ -45,7 +50,7 @@ fn set_tree_jewel_updates_view_and_stats_and_can_be_undone() -> TestResult {
     );
     assert!(strength(&socketed) > strength(&base));
 
-    let cleared = state.set_tree_jewel(5, None)?;
+    let cleared = state.make_tree_choice(&jewel(5, None))?;
     assert_eq!(cleared.jewel_sockets[0].item_id, None);
     assert_eq!(strength(&cleared), strength(&base));
 
@@ -55,12 +60,12 @@ fn set_tree_jewel_updates_view_and_stats_and_can_be_undone() -> TestResult {
 }
 
 #[test]
-fn set_tree_jewel_rejects_unallocated_nodes_and_unknown_items() -> TestResult {
+fn socketing_a_jewel_rejects_unallocated_nodes_and_unknown_items() -> TestResult {
     let state = loaded_state()?;
-    assert!(state.set_tree_jewel(5, Some(1)).is_err());
+    assert!(state.make_tree_choice(&jewel(5, Some(1))).is_err());
     state.import_build(XML)?;
-    assert!(state.set_tree_jewel(2, Some(1)).is_err());
-    assert!(state.set_tree_jewel(5, Some(99)).is_err());
+    assert!(state.make_tree_choice(&jewel(2, Some(1))).is_err());
+    assert!(state.make_tree_choice(&jewel(5, Some(99))).is_err());
     Ok(())
 }
 
@@ -76,6 +81,6 @@ fn view_does_not_list_items_whose_mods_name_jewels() -> TestResult {
     let view = state.build_view()?.ok_or("missing view")?;
     let jewels: Vec<_> = view.jewel_items.iter().map(|item| item.id).collect();
     assert_eq!(jewels, [1]);
-    assert!(state.set_tree_jewel(5, Some(3)).is_err());
+    assert!(state.make_tree_choice(&jewel(5, Some(3))).is_err());
     Ok(())
 }

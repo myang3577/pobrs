@@ -8,6 +8,7 @@ use pob_app::GemPick;
 
 use crate::ConfigValuePayload;
 use crate::build_view::ConfigKind;
+use crate::edit::tree_choices::TreeChoice;
 use crate::tests::{loaded_state, test_bundle_internal};
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
@@ -353,7 +354,10 @@ fn desktop_mastery_effect_and_cluster_counts_update_view_and_undo() -> TestResul
         .copied()
         .ok_or("missing cluster Life")?;
 
-    let with_effect = state.set_mastery_effect(4, Some(101))?;
+    let with_effect = state.make_tree_choice(&TreeChoice::Mastery {
+        node_id: 4,
+        effect_id: Some(101),
+    })?;
     assert_eq!(with_effect.mastery_effects.get(&4), Some(&101));
     let life_after = with_effect
         .stats

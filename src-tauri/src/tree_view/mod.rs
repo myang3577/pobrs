@@ -6,7 +6,7 @@ mod tests;
 use std::collections::{HashMap, HashSet};
 use std::f64::consts::TAU;
 
-use pob_app::{expansion_socket_max_size, is_child_expansion_socket};
+use pob_app::{expansion_socket_max_size, is_attribute_node, is_child_expansion_socket};
 use pob_core::Game;
 use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeGroup, TreeNode};
 use serde::Serialize;
@@ -75,6 +75,14 @@ pub struct MasteryEffectView {
     pub stats: Vec<String>,
 }
 
+/// A choice that a passive node offers besides a mastery effect or a jewel.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum NodeChoice {
+    /// The attribute that the node gives (`PoE` 2).
+    Attribute,
+}
+
 /// A positioned passive node.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct TreeNodeView {
@@ -125,6 +133,9 @@ pub struct TreeNodeView {
     /// Whether the node is an outer cluster (expansion) jewel socket (`PoE` 1).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub is_expansion_socket: bool,
+    /// What the user can choose on the node.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub choice: Option<NodeChoice>,
 }
 
 /// Decorative background art drawn behind a passive tree group (`PoE` 1).
@@ -348,6 +359,7 @@ pub(crate) fn tree_graph_view(tree: &PassiveTreeData) -> TreeGraphView {
                 unlock_constraint: node.unlock_constraint,
                 is_expansion_socket: tree.game == Game::Poe1
                     && expansion_socket_max_size(node.id).is_some(),
+                choice: is_attribute_node(node).then_some(NodeChoice::Attribute),
             })
         })
         .collect();

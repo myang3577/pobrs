@@ -8,8 +8,8 @@ use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeClass, TreeNode};
 use pob_poe1::calc::ClusterSubgraphs;
 
 use super::cluster::neighbors_with_clusters;
-use super::weapon_sets::{reachable_allocated_with, remove_from_weapon_sets};
-use super::{root_nodes, root_nodes_for};
+use super::weapon_sets::reachable_allocated_with;
+use super::{forget_node_choices, root_nodes, root_nodes_for};
 use crate::AppError;
 use crate::evaluate::active_spec;
 
@@ -173,9 +173,7 @@ pub(in crate::state) fn migrate_class_nodes(
         .filter(|id| !spec.nodes.contains(id))
         .collect();
     if !removed.is_empty() {
-        remove_from_weapon_sets(spec, &removed);
-        spec.mastery_effects
-            .retain(|(mastery, _)| !removed.contains(mastery));
+        forget_node_choices(spec, &removed);
     }
 }
 

@@ -1,8 +1,8 @@
 //! Bounded cache of node power results for the current build state.
 
-use super::node_power_types::{NodePowerBatch, NodePowerCacheKey};
-use super::spec_and_tree;
-use super::weapon_sets::validate_weapon_set;
+use super::super::spec_and_tree;
+use super::super::weapon_sets::validate_weapon_set;
+use super::types::{NodePowerBatch, NodePowerCacheKey};
 use crate::state::EvalCache;
 use crate::{AppError, AppState, NodePowerResult, PowerStat};
 
@@ -24,6 +24,7 @@ impl AppState {
             revision: self.revision,
             tree_version: tree.tree_version.clone(),
             weapon_set,
+            attribute: self.path_attribute(),
         })
     }
 

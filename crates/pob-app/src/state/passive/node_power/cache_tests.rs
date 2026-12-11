@@ -1,9 +1,10 @@
 use pob_core::Game;
 
+use super::super::PassiveAttribute;
+use super::super::tests::TestResult;
 use super::NodePowerCache;
-use super::node_power_tests::{POE1_XML, poe1_bundle, poe1_state};
-use super::node_power_types::{NodePowerCacheKey, PowerSlots};
-use super::tests::TestResult;
+use super::tests::{POE1_XML, poe1_bundle, poe1_state};
+use super::types::{NodePowerCacheKey, PowerSlots};
 use crate::state::EVAL_CACHE_CAPACITY;
 use crate::{AppError, AppState, NodePowerResult, PowerStat, SetKind};
 
@@ -115,6 +116,7 @@ fn cache_key(revision: u64) -> NodePowerCacheKey {
         revision,
         tree_version: "test".to_owned(),
         weapon_set: 0,
+        attribute: PassiveAttribute::Strength,
     }
 }
 

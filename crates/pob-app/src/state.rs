@@ -53,8 +53,8 @@ pub use jewels::{
 pub(crate) use passive::is_start_node;
 pub use passive::{
     AnointRankEntry, AnointRankResult, AnointRankingBatch, AnointRankingSnapshot, NodePowerBatch,
-    NodePowerEntry, NodePowerResult, NodePowerSnapshot, PowerStat, anoint_ranking_workers,
-    node_power_workers, rank_anoints,
+    NodePowerEntry, NodePowerResult, NodePowerSnapshot, PassiveAttribute, PowerStat,
+    anoint_ranking_workers, is_attribute_node, node_power_workers, rank_anoints,
 };
 use passive::{AnointRankingCache, NodePowerCache};
 pub use sets::{LoadoutSelection, SetKind, set_display_title};
@@ -115,6 +115,8 @@ pub struct AppState {
     /// Count of active build and game data changes. A node power or support ranking result of
     /// an older revision is stale.
     revision: u64,
+    /// Attribute of newly allocated `PoE` 2 attribute nodes.
+    path_attribute: PassiveAttribute,
     node_power_cache: NodePowerCache,
     anoint_ranking_cache: AnointRankingCache,
     support_ranking_cache: SupportRankingCache,
@@ -199,6 +201,7 @@ impl AppState {
             history: History::new(),
             build_generation: 0,
             revision: 0,
+            path_attribute: PassiveAttribute::Strength,
             node_power_cache: NodePowerCache::new(),
             anoint_ranking_cache: AnointRankingCache::new(),
             support_ranking_cache: SupportRankingCache::new(),
@@ -375,6 +378,7 @@ impl AppState {
         self.history.clear();
         self.history.mark_clean(&doc);
         self.build = Some((doc, summary));
+        self.path_attribute = PassiveAttribute::default();
         self.build_generation = self.build_generation.wrapping_add(1);
         self.invalidate_eval_caches();
     }

@@ -14,13 +14,10 @@ pub(crate) mod config;
 mod config_tests;
 #[cfg(test)]
 mod history_tests;
-pub(crate) mod jewels;
 
 #[cfg(test)]
 mod imbued_tests;
 pub(crate) mod items;
-#[cfg(test)]
-mod jewels_tests;
 pub(crate) mod passive;
 #[cfg(test)]
 mod passive_tests;
@@ -32,6 +29,7 @@ mod skill_part_tests;
 pub(crate) mod skills;
 #[cfg(test)]
 mod skills_tests;
+pub(crate) mod tree_choices;
 
 pub use config::ConfigValuePayload;
 
