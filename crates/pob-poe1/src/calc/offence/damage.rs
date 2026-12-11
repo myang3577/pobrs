@@ -215,7 +215,7 @@ fn type_average(
     index: usize,
     crit_mult: Option<f64>,
     hit_scale: f64,
-) -> (f64, f64, f64, f64, f64, bool) {
+) -> (f64, f64, f64, f64, f64) {
     let kind = DAMAGE_TYPES[index];
     let (min, max) = calc.damage(index, 0, false);
     let kept = calc.table.kept[index];
@@ -232,17 +232,10 @@ fn type_average(
         not_lucky * (1.0 - abs) + unlucky * abs
     };
     if raw_avg == 0.0 {
-        return (0.0, 0.0, 0.0, 0.0, rolls, min != 0.0 || max != 0.0);
+        return (0.0, 0.0, 0.0, 0.0, rolls);
     }
     let mit = mitigation::multiplier(env, calc.db, calc.cfg, kind, raw_avg);
-    (
-        raw_avg * mit,
-        raw_avg,
-        raw_min * mit,
-        raw_max * mit,
-        rolls,
-        true,
-    )
+    (raw_avg * mit, raw_avg, raw_min * mit, raw_max * mit, rolls)
 }
 
 fn damage_rolls(db: &dyn ModStore, cfg: &EvalConfig, kind: &str, is_crit: bool) -> (f64, f64, f64) {
@@ -316,12 +309,12 @@ fn eval_hit_pass(
             || base_calc
                 .db
                 .flag(&[&format!("DealNo{kind}"), "DealNoDamage"], &pass_cfg);
-        let (average, raw_avg, min, max, rolls, can_deal) = if blocked {
-            (0.0, 0.0, 0.0, 0.0, 0.0, false)
+        let (average, raw_avg, min, max, rolls) = if blocked {
+            (0.0, 0.0, 0.0, 0.0, 0.0)
         } else {
             type_average(&calc, env, index, crit_mult, hit_scale)
         };
-        if !skill.is_attack() && can_hit && can_deal {
+        if !skill.is_attack() && !blocked {
             out.set("allMult", base_calc.table.kept[index] * hit_scale);
             out.set("DamageRolls", rolls);
             if crit_mult.is_some() {

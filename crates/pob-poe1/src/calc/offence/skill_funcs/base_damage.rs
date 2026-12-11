@@ -1,7 +1,7 @@
 //! Skills whose base damage comes from life, mana, or energy shield.
 
 use super::SkillFunc;
-use crate::calc::modlib::round;
+use crate::calc::modlib::{round, skill_data_flag, skill_data_text};
 use pob_core::mod_db::{EvalConfig, ModStore, ModType};
 
 /// Casts that Dark Pact of Ruin needs for one Ruin stack of damage.
@@ -32,6 +32,39 @@ pub(super) fn apply(func: &mut SkillFunc<'_, '_>) -> bool {
         _ => return false,
     }
     true
+}
+
+/// Adds chaos damage for the life that a Sacrifice support consumes.
+pub(super) fn sacrifice_life(func: &mut SkillFunc<'_, '_>) {
+    let Some(percent) = func.data_opt("sacrificeLifePercent") else {
+        return;
+    };
+    let life = if func.skill.has_flag("totem") {
+        func.pool("Life")
+    } else {
+        func.player_pool("LifeUnreserved")
+    };
+    let added = (life * percent / 100.0 * func.data("sacrificeLifeAsChaos") / 100.0).floor();
+    for bound in ["ChaosMin", "ChaosMax"] {
+        func.add(bound, ModType::Base, added);
+    }
+}
+
+/// Adds a part of the life of a corpse to the base damage of a skill that explodes it.
+pub(super) fn explode_corpse(func: &mut SkillFunc<'_, '_>) {
+    if !skill_data_flag(func.db, func.cfg, "explodeCorpse") {
+        return;
+    }
+    let life = func.data_opt("corpseLife").unwrap_or_else(|| {
+        let env = func.env;
+        env.constants.monster_tables.life.at_level(env.enemy_level)
+    });
+    let multiplier = func
+        .data_opt("corpseExplosionLifeMultiplier")
+        .unwrap_or_else(|| func.data("selfFireExplosionLifeMultiplier"));
+    let kind = skill_data_text(func.db, func.cfg, "corpseExplosionDamageType")
+        .unwrap_or_else(|| "Fire".to_owned());
+    set_range(func, &kind, "Bonus", life * multiplier);
 }
 
 /// Sets the minimum and maximum base damage of one type.

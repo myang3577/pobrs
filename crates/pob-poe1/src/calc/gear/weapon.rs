@@ -23,6 +23,8 @@ pub(in crate::calc) struct WeaponData {
     pub(in crate::calc) damage: [(f64, f64); 5],
     /// Attacks per second.
     pub(in crate::calc) attack_rate: f64,
+    /// Increased attack speed of the weapon itself, in percent (`AttackSpeedInc`).
+    pub(in crate::calc) attack_speed_inc: f64,
     /// Critical strike chance in percent.
     pub(in crate::calc) crit_chance: f64,
     /// Base weapon reach (`range`), if present.
@@ -173,6 +175,7 @@ pub(in crate::calc) fn build(
         item_type: item_type.to_owned(),
         damage,
         attack_rate,
+        attack_speed_inc: speed_inc,
         crit_chance,
         range: Some(base.range),
         counts_as_all_1h: mods

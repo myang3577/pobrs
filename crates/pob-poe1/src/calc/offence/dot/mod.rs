@@ -1,8 +1,10 @@
 //! Shared `DoT` multipliers, `Impale`, and skill-based `TotalDot` (`CalcOffence.lua`).
 
+mod combined;
 mod ignite;
 mod skill_dot;
 
+pub(super) use self::combined::{finalize_combined_dps, show_average};
 pub(super) use self::ignite::calc_ignite;
 pub(super) use self::skill_dot::{calc_skill_dot, ground_dots};
 
@@ -115,60 +117,5 @@ pub(super) fn calc_impale(
     out.set("ImpaleStoredDamage", stored_dmg * 100.0);
     out.set("ImpaleModifier", impale_mult);
     out.set("ImpaleDPS", dps);
-    out.set("WithImpaleDPS", out.stat("TotalDPS") + dps);
     dps
-}
-
-/// Sets `WithBleedDPS`, `WithIgniteDPS`, `WithPoisonDPS`, `TotalDot*`, `CombinedAvg`,
-/// `CullingDPS`, and `CombinedDPS`.
-#[expect(
-    clippy::too_many_arguments,
-    reason = "final offence aggregation passes the computed ailment DPS scalars cleanly"
-)]
-pub(super) fn finalize_combined_dps(
-    db: &dyn ModStore,
-    cfg: &EvalConfig,
-    total_dps: f64,
-    bleed_dps: f64,
-    total_poison_dps: f64,
-    ignite_dps: f64,
-    impale_dps: f64,
-    total_dot: f64,
-    hit_speed: f64,
-    show_avg: bool,
-    out: &mut Poe1CalcOutput,
-) -> f64 {
-    let ground: f64 = ground_dots(out).iter().sum();
-    let total_dot_dps =
-        (total_dot + total_poison_dps + ignite_dps + bleed_dps + ground + out.stat("DecayDPS"))
-            .min(DOT_DPS_CAP);
-    let cull = super::cull::multiplier(db, cfg, out, hit_speed);
-    let plain_dps = total_dps + impale_dps + total_dot_dps;
-    let base_dps = if show_avg {
-        out.stat("AverageDamage")
-    } else {
-        total_dps
-    };
-    let poison_avg = out.stat("PoisonDamage") * out.stat("PoisonStacks").max(1.0);
-    let mut combined_avg = base_dps;
-    if show_avg {
-        combined_avg +=
-            poison_avg + out.stat("IgniteDamage") + out.stat("BleedDamage") + impale_dps;
-    }
-
-    for (key, avg_val, dps_val) in [
-        ("WithBleedDPS", out.stat("BleedDamage"), bleed_dps),
-        ("WithIgniteDPS", out.stat("IgniteDamage"), ignite_dps),
-        ("WithPoisonDPS", poison_avg, total_poison_dps),
-    ] {
-        out.set(key, base_dps + if show_avg { avg_val } else { dps_val });
-    }
-    if out.stat("TotalDotInstance") > 0.0 {
-        out.set("WithDotDPS", base_dps + total_dot);
-    }
-    out.set("TotalDotDPS", total_dot_dps);
-    out.set("CombinedAvg", combined_avg);
-    out.set("CullingDPS", plain_dps * (cull - 1.0));
-    out.set("CombinedDPS", plain_dps * cull);
-    cull
 }

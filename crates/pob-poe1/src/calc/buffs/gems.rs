@@ -67,17 +67,11 @@ pub(in crate::calc) fn add_stage_modifiers(
     stage_count: Option<u32>,
 ) {
     let name = skill.name.replace(' ', "");
-    let max_stages = if cfg.skill_part == Some(2)
-        && matches!(skill.id.as_str(), "ScorchingRay" | "ScorchingRayAltX")
-    {
-        8.0
-    } else {
-        db.sum(
-            ModType::Base,
-            &[&format!("Multiplier:{name}MaxStages")],
-            cfg,
-        )
-    };
+    let max_stages = db.sum(
+        ModType::Base,
+        &[&format!("Multiplier:{name}MaxStages")],
+        cfg,
+    );
     if max_stages > 0.0 {
         let min_stages = 1.0
             + db.sum(

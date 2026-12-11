@@ -159,7 +159,7 @@ fn off_hand_hit_pass<'a>(
         off_db.state.set_condition("CritInPast8Sec", true);
     }
     let mut off_cfg = off_skill.config();
-    off_cfg.distance = off_skill.skill_distance(env);
+    off_cfg.distance = Some(off_skill.skill_distance(env));
     hit_pass(env, off_skill, &mut off_db, &off_cfg, &mut off, capture);
     (off, off_db, off_cfg)
 }
@@ -222,6 +222,8 @@ fn record_gem(skill: &MainSkill<'_>, out: &mut Poe1CalcOutput) {
         out.set_flag("GemHasLevel", true);
         out.set("GemLevel", f64::from(level));
         out.set_flag("GemHasQuality", true);
+        // The modifiers of a disabled skill, which include its quality, do not apply.
+        let quality = if skill.enabled { quality } else { 0 };
         out.set("GemQuality", f64::from(quality));
     }
 }
@@ -256,7 +258,7 @@ fn calculate_skill_with(
     }
     db.state.actors.insert("enemy".to_owned(), &env.enemy_db);
     let mut cfg = skill.config();
-    cfg.distance = skill.skill_distance(env);
+    cfg.distance = Some(skill.skill_distance(env));
     let mirage = if is_mirage {
         None
     } else {
@@ -346,17 +348,22 @@ fn finish_skill_ailments(
         out,
         breakdown.as_deref_mut(),
     );
-    let show_avg = ailments::show_average(skill, db, cfg, out);
+    let show_avg = dot::show_average(skill, db, cfg, out);
     if dual_wield {
         zero_unset_combined_stats(out, show_avg);
     }
     if let Some(b) = breakdown.as_deref_mut() {
         super::breakdown::offence::capture_skill_ailment(b, db, cfg, out);
     }
+    let base_dps = if show_avg {
+        out.stat("AverageDamage")
+    } else {
+        total_dps
+    };
     let mirage_dps = mirage.map(|mirage_sum| {
         skill_misc::mirage::apply(
             mirage_sum,
-            total_dps,
+            base_dps,
             &mut summary,
             show_avg,
             out,
@@ -376,14 +383,14 @@ fn finish_skill_ailments(
             let affected = mirage.map_or(summary.cull_multiplier, |m| {
                 summary.cull_multiplier.max(m.summary.cull_multiplier)
             });
-            let dot = if mirage.is_some() && show_avg {
+            let dot = if show_avg {
                 0.0
             } else {
                 out.stat("TotalDotDPS")
             };
             super::breakdown::offence::capture_combined(
                 b,
-                (total_dps, summary.impale_dps, dot, affected),
+                (base_dps, summary.impale_dps, dot, affected),
                 mirage_dps,
             );
         }

@@ -228,6 +228,21 @@ pub(super) fn skill_data_num(skill_db: &dyn ModStore, cfg: &EvalConfig, key: &st
         .next_back()
 }
 
+/// Returns the last text `SkillData` entry matching `key` in `skill_db`.
+pub(super) fn skill_data_text(
+    skill_db: &dyn ModStore,
+    cfg: &EvalConfig,
+    key: &str,
+) -> Option<String> {
+    skill_data_values(skill_db, cfg, key)
+        .into_iter()
+        .filter_map(|value| match value {
+            ModValue::Text(text) => Some(text),
+            _ => None,
+        })
+        .next_back()
+}
+
 /// Scales the cap of a `limit_total` tag of a converted modifier (`calcLib.getConvertedModTags`).
 pub(super) fn scale_limit_tag(tag: &mut ModTag, multiplier: f64) {
     let (limit, limit_total) = match tag {

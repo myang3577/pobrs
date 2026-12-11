@@ -8,7 +8,7 @@ use super::conversion::ConversionTable;
 use super::damage::{DamageCalc, TYPE_FLAGS, base_range};
 use super::dot::{
     DOT_DPS_CAP, ImpaleInput, calc_ignite, calc_impale, calc_skill_dot, dot_effective_mult,
-    dot_multiplier, finalize_combined_dps,
+    dot_multiplier, finalize_combined_dps, show_average,
 };
 use super::hit::misc::{Chances, read_chances};
 use super::skill::MainSkill;
@@ -121,6 +121,14 @@ pub(super) fn weighted_ignite_dot_multi(
     (hit_multi * from_hit + crit_multi * from_crit) / total
 }
 
+/// The base duration of an ailment, or the duration of a skill that sets it.
+fn skill_duration(db: &dyn ModStore, cfg: &EvalConfig, ailment: &str, base: f64) -> f64 {
+    let flag = format!("{ailment}DurationIsSkillDuration");
+    skill_data_num(db, cfg, "duration")
+        .filter(|_| skill_data_flag(db, cfg, &flag))
+        .unwrap_or(base)
+}
+
 /// The base duration of an ailment, unless a modifier overrides it.
 pub(super) fn duration_base(db: &dyn ModStore, name: &str, base: f64, cfg: &EvalConfig) -> f64 {
     db.override_val(&[name], cfg)
@@ -194,9 +202,8 @@ fn calc_bleed(
         ],
     )
     .max(0.0);
-    let duration = duration_base(db, "BleedDurationBase", BLEED_DURATION_BASE, &crit_dot_cfg)
-        * dur_mod
-        / rate_mod
+    let base = skill_duration(db, cfg, "bleed", BLEED_DURATION_BASE);
+    let duration = duration_base(db, "BleedDurationBase", base, &crit_dot_cfg) * dur_mod / rate_mod
         * timing::debuff_duration_mult(env, cfg);
     out.set("BleedStacksMax", max_stacks);
     out.set("BleedDuration", duration);
@@ -341,12 +348,8 @@ fn calc_poison(
         ],
     )
     .max(0.0);
-    let duration = duration_base(
-        db,
-        "PoisonDurationBase",
-        POISON_DURATION_BASE,
-        &crit_dot_cfg,
-    ) * dur_mod
+    let base = skill_duration(db, cfg, "poison", POISON_DURATION_BASE);
+    let duration = duration_base(db, "PoisonDurationBase", base, &crit_dot_cfg) * dur_mod
         / rate_mod
         * timing::debuff_duration_mult(env, cfg);
     out.set("PoisonDuration", duration);
@@ -418,27 +421,6 @@ fn calc_poison(
     total_dps
 }
 
-/// Whether the skill displays average hit damage instead of DPS (`CalcOffence.lua:1259,2325`).
-pub(super) fn show_average(
-    skill: &MainSkill<'_>,
-    db: &dyn ModStore,
-    cfg: &EvalConfig,
-    out: &Poe1CalcOutput,
-) -> bool {
-    if out.stat("SkillTriggerRate") > 0.0
-        || matches!(skill.skill.id.as_str(), "FrozenSweep" | "FrozenSweepAltX")
-    {
-        return false;
-    }
-    let has_cooldown = skill_data_num(db, cfg, "trapCooldown").is_some()
-        || skill.level.and_then(|l| l.cooldown).is_some()
-        || skill_data_num(db, cfg, "cooldown").is_some();
-    if (skill.has_flag("trap") || skill.has_flag("mine")) && !has_cooldown {
-        return false;
-    }
-    skill_data_flag(db, cfg, "showAverage")
-}
-
 /// Calculates damaging ailments, Impale, `TotalDot`, `TotalDotDPS`, and `CombinedDPS`.
 pub(super) fn calculate(
     env: &Env<'_>,
@@ -490,12 +472,17 @@ pub(super) fn calculate(
         output.for_stat("IgniteDPS"),
     );
     let out = output.out;
+    let show_avg = show_average(skill, db, cfg, out);
     let impale_dps = calc_impale(
         env,
         db,
         cfg,
         ImpaleInput {
-            speed,
+            speed: if show_avg {
+                timing::dps_multiplier(db, cfg)
+            } else {
+                speed
+            },
             hit_chance,
             crit_chance,
             stored_hit_avg: impale_stored,
@@ -505,7 +492,9 @@ pub(super) fn calculate(
         out,
     );
     let total_dot = calc_skill_dot(env, skill, db, cfg, out);
-    let show_avg = show_average(skill, db, cfg, out);
+    if show_avg {
+        super::leech::set_gain_per_hit(out);
+    }
     let cull = finalize_combined_dps(
         db,
         cfg,

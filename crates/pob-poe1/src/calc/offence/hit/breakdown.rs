@@ -119,7 +119,7 @@ fn speed(
     if skill.has_flag("mine") {
         mine_speed(b, db, cfg, primary);
     } else {
-        let time = skill.base_time(env);
+        let time = skill.base_time(db, cfg);
         if time > 0.0 {
             let source = skill_source(env, skill);
             if primary {
@@ -202,11 +202,7 @@ fn crit_chance(
     let primary = b.stat_key == "CritChance" && !skill.is_off_hand();
     let enemy_cfg = EvalConfig::default();
     if primary {
-        b.add_base(
-            "CritChance",
-            skill.base_crit(env),
-            &skill_source(env, skill),
-        );
+        b.add_base("CritChance", skill.base_crit(), &skill_source(env, skill));
         b.add_query(db, ModType::Override, &["CritChance"], cfg);
     } else {
         b.add_entries(db, ModType::Override, &["CritChance"], cfg);

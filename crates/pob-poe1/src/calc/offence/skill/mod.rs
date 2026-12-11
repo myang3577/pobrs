@@ -3,13 +3,13 @@
 use std::collections::BTreeSet;
 
 use pob_core::build_xml::{GemSpec, SkillGroup};
-use pob_core::mod_db::{EvalConfig, ModDB, ModStore};
+use pob_core::mod_db::{EvalConfig, ModDB, ModStore, ModType};
 use pob_data_gen::game_data::{SkillDef, SkillLevelDef};
 
 use super::super::buffs::auras;
 use super::super::buffs::gems::{self, GemEffect};
 use super::super::buffs::socket_quality;
-use super::super::modlib;
+use super::super::modlib::{self, skill_data_num};
 use super::super::setup::Env;
 use super::super::weapon::WeaponData;
 use weapons::main_hand;
@@ -290,11 +290,10 @@ impl<'a> MainSkill<'a> {
     /// Stored uses of the skill: its own level, else the last support that has them
     /// (`CalcActiveSkill.lua:578-580, 633`).
     pub(super) fn stored_uses(&self) -> Option<u32> {
-        self.level.and_then(|l| l.stored_uses).or_else(|| {
-            self.supports
-                .iter()
-                .rev()
-                .find_map(|s| s.level_def()?.stored_uses)
+        let uses = |level: &SkillLevelDef| level.stored_uses.or(level.vaal_stored_uses);
+        self.level.and_then(uses).or_else(|| {
+            let supports = self.supports.iter().rev();
+            supports.filter_map(GemEffect::level_def).find_map(uses)
         })
     }
 
@@ -315,19 +314,26 @@ impl<'a> MainSkill<'a> {
         }
     }
 
-    /// Time of one use at the base rate, in seconds.
-    pub(super) fn base_time(&self, _env: &Env<'_>) -> f64 {
-        if self.is_attack() {
-            self.weapon.as_ref().map_or(0.0, |w| {
-                1.0 / (w.attack_rate * self.attack_rate_multiplier())
-            })
-        } else {
-            self.skill.cast_time.unwrap_or(0.0)
+    /// Time of one use at the base rate, in seconds. Zero for an instant skill.
+    pub(super) fn base_time(&self, db: &dyn ModStore, cfg: &EvalConfig) -> f64 {
+        let cast_time = self.skill.cast_time.unwrap_or(1.0);
+        if cast_time == 0.0 && skill_data_num(db, cfg, "castTimeOverride").is_none() {
+            return 0.0;
         }
+        let Some(weapon) = self.weapon.as_ref().filter(|_| self.is_attack()) else {
+            return skill_data_num(db, cfg, "castTimeOverride").unwrap_or(cast_time);
+        };
+        if modlib::skill_data_flag(db, cfg, "castTimeOverridesAttackTime") {
+            return cast_time / (1.0 + weapon.attack_speed_inc / 100.0);
+        }
+        let time = 1.0 / (weapon.attack_rate * self.attack_rate_multiplier())
+            + db.sum(ModType::Base, &["Speed"], cfg);
+        let scale = modlib::modifier(db, cfg, &["SkillAttackTime"]);
+        if scale > 0.0 { time * scale } else { time }
     }
 
     /// Base critical strike chance in percent.
-    pub(super) fn base_crit(&self, _env: &Env<'_>) -> f64 {
+    pub(super) fn base_crit(&self) -> f64 {
         if self.is_attack() {
             self.weapon.as_ref().map_or(0.0, |w| w.crit_chance)
         } else {

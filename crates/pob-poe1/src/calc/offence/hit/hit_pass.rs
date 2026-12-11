@@ -5,6 +5,7 @@ use pob_core::mod_db::{EvalConfig, ModDB, ModStore, ModType};
 use super::super::crit::{Crit, crit};
 use super::super::skill::MainSkill;
 use super::super::skill_funcs::{self, SkillFunc};
+use super::super::timing::trauma::TraumaRates;
 use super::super::{costs, damage, skill_misc, timing};
 use super::breakdown::SkillStage;
 use crate::calc::modlib::{hit_chance, modifier, round, skill_data_flag};
@@ -16,17 +17,20 @@ pub(in crate::calc::offence) const SERVER_TICK_RATE: f64 = 1.0 / 0.033;
 pub(in crate::calc::offence) fn speed(
     db: &dyn ModStore,
     skill: &MainSkill<'_>,
-    env: &Env<'_>,
     cfg: &EvalConfig,
     action: f64,
     totem_action: Option<f64>,
     timing: &timing::Timing,
 ) -> (f64, f64, f64) {
     let (cooldown, repeats) = (timing.cooldown, timing.repeats);
+    if skill_data_flag(db, cfg, "fixedCastTime") {
+        let time = skill.skill.cast_time.unwrap_or(1.0);
+        return (1.0 / time, time, 1.0 / time);
+    }
     let inc = db.sum(ModType::Inc, &["Speed"], cfg);
     let more = db.more(&["Speed"], cfg);
     let rate = round((1.0 + inc / 100.0) * more * 100.0) / 100.0;
-    let base_time = skill.base_time(env);
+    let base_time = skill.base_time(db, cfg);
     if base_time <= 0.0 {
         return (0.0, 0.0, 0.0);
     }
@@ -45,7 +49,9 @@ pub(in crate::calc::offence) fn speed(
     if let Some(cd) = cooldown.filter(|c| *c > 0.0) {
         final_speed = final_speed.min(repeats / cd);
     }
-    final_speed = final_speed.min(SERVER_TICK_RATE * repeats);
+    if !skill.has_type("Channel") {
+        final_speed = final_speed.min(SERVER_TICK_RATE * repeats);
+    }
     let time = if final_speed == 0.0 {
         0.0
     } else {
@@ -173,9 +179,16 @@ pub(in crate::calc::offence) fn hit_pass(
     let timing = timing::calculate(env, skill, db, cfg, out);
     skill_misc::calc_projectiles_and_chains(env, skill, db, cfg, out);
     let totem_action = timing::totems::calculate(env, skill, db, cfg, action_speed, out);
+    let accuracy = hit(db, skill, env, cfg, out);
+    let rates = TraumaRates {
+        base_time: skill.base_time(db, cfg),
+        action_speed,
+        repeats: timing.repeats,
+        dual_wield: skill.is_off_hand() || skill.off_hand_pass(env).is_some(),
+    };
+    timing::trauma::apply(db, cfg, &rates, out);
     capture(SkillStage::Speed, skill, db, cfg);
-    let (skill_speed, time, cast_rate) =
-        speed(db, skill, env, cfg, action_speed, totem_action, &timing);
+    let (skill_speed, time, cast_rate) = speed(db, skill, cfg, action_speed, totem_action, &timing);
     let (skill_speed, time) = timing::mine_time(skill, db, cfg, action_speed, timing.cooldown, out)
         .map_or((skill_speed, time), |laid| {
             let time = timing.cooldown.map_or(laid, |cooldown| laid.max(cooldown));
@@ -214,7 +227,7 @@ pub(in crate::calc::offence) fn hit_pass(
     if !skill.is_attack() {
         out.set("CastRate", cast_rate);
     }
-    let accuracy = hit(db, skill, env, cfg, out);
+    run_skill_func(skill_funcs::after_speed, env, skill, db, cfg, out);
     capture(SkillStage::Accuracy(&accuracy), skill, db, cfg);
     if skill.is_attack() {
         let acc = out.stats.get("Accuracy").copied().unwrap_or(0.0);

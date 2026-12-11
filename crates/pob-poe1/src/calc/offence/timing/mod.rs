@@ -2,13 +2,16 @@
 //! `DurationMod`, `AreaOfEffect*`, `Totem*`, and `SkillTriggerRate`.
 
 mod area;
+mod duration;
 pub(super) mod totems;
+pub(super) mod trauma;
 mod triggers;
 
 use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModType};
 
-pub(super) use self::area::tertiary_radii;
 use self::area::{area_mod, calc_radius};
+pub(super) use self::area::{calculate as update_area, tertiary_radii};
+pub(super) use self::duration::raw_duration;
 pub(super) use self::triggers::trigger_rate;
 use super::SERVER_TICK_RATE;
 use super::skill::MainSkill;
@@ -60,34 +63,13 @@ fn can_repeat(skill: &MainSkill<'_>, db: &dyn ModStore, cfg: &EvalConfig) -> boo
         && !EXCLUDE.iter().any(|t| skill.has_type(t))
 }
 
-fn calc_duration(env: &Env<'_>, db: &dyn ModStore, cfg: &EvalConfig, out: &mut Poe1CalcOutput) {
-    let duration_mod = modifier(db, cfg, &["Duration", "PrimaryDuration"]).max(0.0);
-    out.set("DurationMod", duration_mod);
-    let duration_base = skill_data_num(db, cfg, "duration").unwrap_or(0.0)
-        + db.sum(ModType::Base, &["Duration", "PrimaryDuration"], cfg);
-    if duration_base <= 0.0 {
-        return;
-    }
-    let debuff = skill_data_flag(db, cfg, "debuff");
-    let debuff_mult = if debuff {
-        debuff_duration_mult(env, cfg)
-    } else {
-        1.0
-    };
-    let dur = duration_base * duration_mod * debuff_mult;
-    out.set(
-        "Duration",
-        (dur * SERVER_TICK_RATE).ceil() / SERVER_TICK_RATE,
-    );
-}
-
 pub(super) fn raw_cooldown(
     skill: &MainSkill<'_>,
     db: &dyn ModStore,
     cfg: &EvalConfig,
 ) -> Option<f64> {
     let added = db.sum(ModType::Base, &["CooldownRecovery"], cfg);
-    let base = skill.level.and_then(|l| l.cooldown);
+    let base = skill_data_num(db, cfg, "cooldown").or_else(|| skill.level?.cooldown);
     if base.is_none() && added == 0.0 {
         return None;
     }
@@ -279,7 +261,7 @@ pub(super) fn calculate(
         out.set("RepeatCount", repeats);
         apply_repeat_damage_mods(env, db, cfg, repeats);
     }
-    calc_duration(env, db, cfg, out);
+    duration::calculate(env, skill, db, cfg, out);
     area::calculate(skill, db, cfg, out);
     if skill.has_type("Hex") || skill.has_type("Mark") {
         out.set("CurseEffectMod", modifier(db, cfg, &["CurseEffect"]));
@@ -296,6 +278,7 @@ pub(super) fn calculate(
         );
         out.set("StoredUses", f64::from(base_uses) + additional);
     }
+    duration::set_uptimes(skill, db, cfg, out);
     Timing { repeats, cooldown }
 }
 

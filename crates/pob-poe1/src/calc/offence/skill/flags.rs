@@ -10,6 +10,9 @@ use super::super::super::weapon::{self, WeaponData};
 use super::{MainSkill, SkillActor};
 use crate::mod_parser::spec::{WEAPON_1H, WEAPON_2H, WEAPON_MELEE, WEAPON_RANGED};
 
+const DEFAULT_MELEE_DISTANCE: f64 = 15.0;
+const DEFAULT_PROJECTILE_DISTANCE: f64 = 40.0;
+
 /// Weapon flags of a weapon that counts as every one handed melee weapon type.
 const ALL_ONE_HANDED: [ModFlags; 5] = [
     ModFlags::AXE,
@@ -230,13 +233,13 @@ impl MainSkill<'_> {
 
     /// Effective skill distance for `DistanceRamp` and `MeleeProximity`
     /// (`CalcActiveSkill.lua:491`).
-    pub(in super::super) fn skill_distance(&self, env: &Env<'_>) -> Option<f64> {
-        let key = if self.is_melee() {
-            "meleeDistance"
+    pub(in super::super) fn skill_distance(&self, env: &Env<'_>) -> f64 {
+        let (key, default) = if self.is_melee() {
+            ("meleeDistance", DEFAULT_MELEE_DISTANCE)
         } else {
-            "projectileDistance"
+            ("projectileDistance", DEFAULT_PROJECTILE_DISTANCE)
         };
-        env.config.number(key)
+        env.config.number(key).unwrap_or(default)
     }
 
     /// True when the skill uses melee flags (and is not overridden to ranged by a ranged weapon).

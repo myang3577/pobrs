@@ -7,6 +7,7 @@ mod brands;
 mod hit_time;
 mod projectiles;
 mod scaling;
+mod stages;
 mod traps;
 
 use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModTag, ModType};
@@ -147,6 +148,16 @@ pub(super) fn pre_damage(func: &mut SkillFunc<'_, '_>) {
         || projectiles::apply(func);
     if !handled {
         scaling::apply(func);
+    }
+    stages::set_sustainable(func);
+    base_damage::sacrifice_life(func);
+    base_damage::explode_corpse(func);
+}
+
+/// Runs the rules that need the speed and the hit chance of the skill.
+pub(super) fn after_speed(func: &mut SkillFunc<'_, '_>) {
+    if func.id() == "ExplosiveArrow" {
+        stages::explosive_arrow(func);
     }
 }
 

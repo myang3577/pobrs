@@ -365,6 +365,15 @@ pub(super) fn calculate(
     finish(main.db, &mut rates, out);
 }
 
+/// Sets the recovery from leech and on hit for each hit of a skill that shows its average damage.
+pub(super) fn set_gain_per_hit(out: &mut Poe1CalcOutput) {
+    for r in &RESOURCES {
+        let n = r.name;
+        let gain = out.stat(&format!("{n}LeechPerHit")) + out.stat(&format!("{n}OnHit"));
+        out.set(&format!("{n}LeechGainPerHit"), gain);
+    }
+}
+
 /// Applies Immortal Ambition and the instant-only life leech, then sets the final leech rates.
 fn finish(db: &dyn ModStore, rates: &mut [Rates; 3], out: &mut Poe1CalcOutput) {
     let global_flag = |name: &str| db.flag(&[name], &EvalConfig::default());

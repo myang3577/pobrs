@@ -60,8 +60,8 @@ fn apply_pact(
     let Some(cooldown) = timing::calc_cooldown(pact, &pact_db, &cfg) else {
         return;
     };
-    let cast_rate =
-        modifier(&pact_db, &cfg, &["Speed"]) * out.stat("ActionSpeedMod") / pact.base_time(env);
+    let cast_rate = modifier(&pact_db, &cfg, &["Speed"]) * out.stat("ActionSpeedMod")
+        / pact.base_time(&pact_db, &cfg);
     let cast_time = 1.0 / cast_rate.min(SERVER_TICK_RATE);
     let count = pact_db.sum(ModType::Base, &[&format!("{key}EmpoweredSpells")], &cfg);
     let stored = stored_cooldown_uses(pact, &pact_db, &cfg);

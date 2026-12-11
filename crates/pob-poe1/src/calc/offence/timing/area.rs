@@ -125,7 +125,7 @@ fn calc_tertiary(
 }
 
 /// Computes primary, secondary, and tertiary `AoE` modifiers and radii (`CalcOffence.lua:374-481`).
-pub(super) fn calculate(
+pub(in crate::calc::offence) fn calculate(
     skill: &MainSkill<'_>,
     db: &dyn ModStore,
     cfg: &EvalConfig,
