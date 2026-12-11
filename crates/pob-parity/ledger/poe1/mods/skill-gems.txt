@@ -1,8 +1,6 @@
 poe1/mods/#% increased Sentinel of Dominance Duration
 poe1/mods/#% increased Static Strike Duration
 poe1/mods/#% increased Viper Strike Duration
-poe1/mods/+# to Level of all Cold Skill Gems
-poe1/mods/+# to Level of all Cold Spell Skill Gems
 poe1/mods/Dash has +# Cooldown Use
 poe1/mods/Dash has +# Cooldown Uses
 poe1/mods/Explosive Arrow has #% increased Duration

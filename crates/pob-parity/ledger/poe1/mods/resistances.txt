@@ -1,1 +1,0 @@
-poe1/mods/Your Hits treat Cold Resistance as #% higher than actual value

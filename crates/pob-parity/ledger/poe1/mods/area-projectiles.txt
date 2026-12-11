@@ -17,4 +17,3 @@ poe1/mods/Kinetic Bolt has #% increased Attack Speed
 poe1/mods/Kinetic Bolt has #% increased Projectile Speed
 poe1/mods/Pestilent Strike has #% increased Area of Effect
 poe1/mods/Spectral Shield Throw fires # additional Shard Projectiles
-poe1/mods/Tempest Shield chains an additional # times

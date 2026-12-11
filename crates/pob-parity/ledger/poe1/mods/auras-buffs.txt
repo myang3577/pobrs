@@ -1,6 +1,1 @@
-poe1/mods/#% increased Area of Effect of Aura Skills
-poe1/mods/Auras from your Skills grant #% increased Damage to you and Allies
-poe1/mods/Tempest Shield has #% increased Buff Effect
 poe1/mods/Temporal Rift has no Reservation
-poe1/mods/While a Pinnacle Atlas Boss is in your Presence, Tempest Shield has #% increased Buff Effect
-poe1/mods/While a Unique Enemy is in your Presence, Tempest Shield has #% increased Buff Effect

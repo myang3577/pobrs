@@ -14,7 +14,6 @@ poe1/mods/#% increased Spectral Helix Damage
 poe1/mods/#% increased Spectral Shield Throw Damage
 poe1/mods/#% increased Spectral Throw Damage
 poe1/mods/#% increased Static Strike Damage
-poe1/mods/#% increased Tempest Shield Damage
 poe1/mods/#% increased Vigilant Strike Damage
 poe1/mods/#% increased Viper Strike Damage
 poe1/mods/#% increased Whirling Blades Damage

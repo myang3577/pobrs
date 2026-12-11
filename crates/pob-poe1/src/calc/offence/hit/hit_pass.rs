@@ -374,9 +374,8 @@ fn record_speed(
     // A spell that never triggers has an infinite time, which the outputs do not keep.
     let never_attacks = skill.is_attack() && skill_speed == 0.0;
     out.set("Time", if never_attacks { 0.0 } else { time });
-    // The speed label of the UI reads `CastRate`.
-    if !skill.is_attack() {
-        out.set("CastRate", cast_rate.unwrap_or(skill_speed));
+    if let Some(rate) = cast_rate.filter(|_| !skill.is_attack()) {
+        out.set("CastRate", rate);
     }
     skill_speed
 }
