@@ -4,24 +4,14 @@ poe1/mods/#% chance to Poison on Hit during Effect
 poe1/mods/#% chance to Poison on Hit with Spell Damage
 poe1/mods/#% chance to Poison with Melee Weapons
 poe1/mods/#% chance to cause Bleeding with Melee Weapons
-poe1/mods/#% increased Damage for each Poison on you up to a maximum of #%
-poe1/mods/#% increased Global Physical Damage while Frozen
-poe1/mods/#% increased Movement Speed for each Poison on you up to a maximum of #%
-poe1/mods/#% more Damage with Hits and Ailments against Enemies affected by at least # Poisons
 poe1/mods/#% reduced Duration of Ailments inflicted on you per Fortification
-poe1/mods/+# to Armour while Frozen
-poe1/mods/+#% to Chaos Resistance per Poison on you
 poe1/mods/All Damage inflicts Poison against Enemies affected by at least # Grasping Vines
 poe1/mods/Arrows that Pierce have #% chance to inflict Bleeding
 poe1/mods/Attacks with One Handed Melee Weapons deal #% increased Damage with Ailments
 poe1/mods/Attacks with One Handed Weapons deal #% increased Damage with Ailments
 poe1/mods/Cannot be Chilled while Burning
 poe1/mods/Damage over Time Multiplier for Ailments is equal to Critical Strike Multiplier
-poe1/mods/Drops Brittle Ground while moving, lasting # seconds
 poe1/mods/Drops Burning Ground while moving, dealing # Fire Damage per second for # seconds
-poe1/mods/Drops Sapped Ground while moving, lasting # seconds
-poe1/mods/Drops Scorched Ground while moving, lasting # seconds
-poe1/mods/Drops Shocked Ground while moving, lasting # seconds
 poe1/mods/Enemies inflict Elemental Ailments on you instead of Allies within # metres
 poe1/mods/Fire Skills have #% chance to Poison on Hit
 poe1/mods/Grants Level # Scorching Ray
@@ -36,14 +26,6 @@ poe1/mods/Melee Critical Strikes have #% chance to Poison the Enemy
 poe1/mods/Melee Critical Strikes have #% chance to cause Bleeding
 poe1/mods/Poisons inflicted by Sunder or Ground Slam on non-Poisoned Enemies deal #% increased Damage
 poe1/mods/Poisons you inflict on non-Poisoned Enemies deal #% increased Damage
-poe1/mods/Projectiles deal #% increased Damage with Hits and Ailments for each Enemy Pierced
 poe1/mods/Take # Fire Damage when you Ignite an Enemy
 poe1/mods/While a Pinnacle Atlas Boss is in your Presence, #% chance to Poison on Hit
-poe1/mods/While a Pinnacle Atlas Boss is in your Presence, Drops Brittle Ground while moving, lasting # seconds
-poe1/mods/While a Pinnacle Atlas Boss is in your Presence, Drops Sapped Ground while moving, lasting # seconds
-poe1/mods/While a Pinnacle Atlas Boss is in your Presence, Drops Scorched Ground while moving, lasting # seconds
 poe1/mods/While a Unique Enemy is in your Presence, #% chance to Poison on Hit
-poe1/mods/While a Unique Enemy is in your Presence, Drops Brittle Ground while moving, lasting # seconds
-poe1/mods/While a Unique Enemy is in your Presence, Drops Sapped Ground while moving, lasting # seconds
-poe1/mods/While a Unique Enemy is in your Presence, Drops Scorched Ground while moving, lasting # seconds
-poe1/mods/You cannot be Shocked while Frozen

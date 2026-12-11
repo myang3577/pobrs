@@ -1,4 +1,3 @@
-poe2/mods/#% increased Damage for each time you've Warcried Recently
 poe2/mods/+# to Level of all Infernal Cry Skills
 poe2/mods/Cannot use Warcries
 poe2/mods/Ignore Warcry Cooldowns

@@ -30,12 +30,12 @@ pub(in crate::calc::offence) fn show_average(
     if matches!(skill.skill.id.as_str(), "FrozenSweep" | "FrozenSweepAltX") {
         return false;
     }
+    if timing::warcry::exertable(skill) && timing::warcry::max_hit(db) {
+        return true;
+    }
     let thrown = skill.has_flag("trap") || skill.has_flag("mine");
     if thrown && !timing::traps::has_cooldown(skill, db, cfg) {
         return false;
-    }
-    if timing::warcry::exertable(skill) && timing::warcry::max_hit(db) {
-        return true;
     }
     if timing::triggers::trigger_rate(db, cfg).is_some() || waits_for_cooldown(skill, db, cfg, out)
     {

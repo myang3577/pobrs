@@ -65,6 +65,23 @@ fn an_automatic_level_follows_the_allocated_points() -> TestResult {
 }
 
 #[test]
+fn the_calculation_of_the_active_build_has_its_use_of_the_config_options() -> TestResult {
+    for auto in [true, false] {
+        let mut state = state(auto)?;
+        let has_usage = |state: &AppState| -> Result<bool, AppError> {
+            let output = state.evaluate_active_build()?;
+            Ok(output.is_some_and(|output| output.config_usage.is_some()))
+        };
+        assert!(has_usage(&state)?, "import");
+        state.allocate_passive_nodes(&[4, 5], 0)?;
+        assert!(has_usage(&state)?, "edit");
+        state.undo()?;
+        assert!(has_usage(&state)?, "undo");
+    }
+    Ok(())
+}
+
+#[test]
 fn a_level_of_the_user_ends_the_automatic_level() -> TestResult {
     let mut state = state(true)?;
     let mut set = |level| -> Result<(), AppError> {

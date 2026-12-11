@@ -1,15 +1,14 @@
 //! Calculation environment (`calcs.initEnv` in `Modules/CalcSetup.lua`).
 
-pub(super) mod boss_skill;
-mod config_mods;
+mod boss_skill;
+mod condition_effects;
+mod config_effects;
 #[cfg(test)]
 mod config_mods_tests;
-mod enemy_config;
 mod full_dps_store;
 mod items;
 mod keystones;
 mod passive_tree;
-mod skill_config;
 pub(super) mod slot_mods;
 #[cfg(test)]
 pub(super) mod test_env;
@@ -18,14 +17,14 @@ mod weapon_conditions;
 pub(super) use items::socket_color_mods;
 
 use std::cell::{OnceCell, RefCell};
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::rc::Rc;
 
 use pob_core::Game;
 use pob_core::build_xml::{BuildDocument, NodeOverride, TreeSpec};
-use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModTag, ModType, ModValue, StoreState};
+use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModType, StoreState};
 use pob_data_gen::constants::{Poe1Constants, register_high_precision_mods};
-use pob_data_gen::game_data::GameDataBundle;
+use pob_data_gen::game_data::{ConfigMods, GameDataBundle};
 use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeClass, TreeNode};
 
 use super::buffs::enemy_ailments::SkillAilments;
@@ -34,7 +33,7 @@ use super::buffs::gems::minion_buffs::MinionBuff;
 use super::cluster;
 use super::config::Config;
 use super::constants;
-use super::enemy;
+use super::enemy::{self, Enemy};
 use super::error::CalcError;
 use super::gear::{self, SlotItem};
 use crate::item::ItemBases;
@@ -60,7 +59,7 @@ pub(super) struct Env<'a> {
     pub(super) enemy_db: ModDB<'static>,
     pub(super) config: Config,
     pub(super) enemy_level: u32,
-    pub(super) enemy: enemy::Enemy,
+    pub(super) enemy: Enemy,
     pub(super) class_id: u32,
     pub(super) gear: Vec<SlotItem>,
     pub(super) doc: &'a BuildDocument,
@@ -263,70 +262,6 @@ fn add_custom_mods(db: &mut ModDB<'_>, config: &Config) {
     }
 }
 
-fn apply_config_buff_flags(db: &mut ModDB<'_>, config: &Config) {
-    for (flag_name, cond_name) in [
-        ("buffOnslaught", "Onslaught"),
-        ("buffArcaneSurge", "AffectedByArcaneSurge"),
-        ("buffFortification", "Fortified"),
-        ("buffTailwind", "Tailwind"),
-        ("buffPhasing", "Phasing"),
-        ("buffAdrenaline", "Adrenaline"),
-        ("buffUnholyMight", "UnholyMight"),
-        ("buffChaoticMight", "ChaoticMight"),
-        ("buffAccelerationShrine", "AccelerationShrine"),
-        ("buffBrutalShrine", "BrutalShrine"),
-        ("buffDiamondShrine", "DiamondShrine"),
-        ("buffDivineShrine", "DivineShrine"),
-        ("buffEchoingShrine", "EchoingShrine"),
-        ("buffGloomShrine", "GloomShrine"),
-        ("buffGreaterFreezingShrine", "GreaterFreezingShrine"),
-        ("buffGreaterShockingShrine", "GreaterShockingShrine"),
-        ("buffGreaterSkeletalShrine", "GreaterSkeletalShrine"),
-        ("buffImpenetrableShrine", "ImpenetrableShrine"),
-        ("buffMassiveShrine", "MassiveShrine"),
-        ("buffReplenishingShrine", "ReplenishingShrine"),
-        ("buffResistanceShrine", "ResistanceShrine"),
-        ("buffResonatingShrine", "ResonatingShrine"),
-        ("buffLesserAccelerationShrine", "LesserAccelerationShrine"),
-        ("buffLesserBrutalShrine", "LesserBrutalShrine"),
-        ("buffLesserImpenetrableShrine", "LesserImpenetrableShrine"),
-        ("buffLesserMassiveShrine", "LesserMassiveShrine"),
-        ("buffLesserReplenishingShrine", "LesserReplenishingShrine"),
-        ("buffLesserResistanceShrine", "LesserResistanceShrine"),
-        ("buffBloodShrineOfRats", "BloodShrineOfRats"),
-        ("buffBloodShrineOfLocusts", "BloodShrineOfLocusts"),
-        ("buffBloodShrineOfToads", "BloodShrineOfToads"),
-        ("buffBloodShrineOfCrows", "BloodShrineOfCrows"),
-        ("buffBloodShrineOfBats", "BloodShrineOfBats"),
-    ] {
-        if config.flag(flag_name) {
-            db.state.set_condition(cond_name, true);
-        }
-    }
-    if config.flag("buffElusive") {
-        for name in ["Condition:Elusive", "Elusive"] {
-            db.add_mod(
-                Mod::flag(name)
-                    .with_source("Config")
-                    .with_tag(ModTag::condition("Combat"))
-                    .with_tag(ModTag::condition("CanBeElusive")),
-            );
-        }
-        if let Some(effect) = config.input_number("overrideBuffElusive") {
-            db.add_mod(
-                Mod::number("ElusiveEffect", ModType::Override, effect).with_source("Config"),
-            );
-        }
-    }
-    if let Some(fort) = config.input_number("overrideFortification")
-        && fort > 0.0
-    {
-        db.add_mod(
-            Mod::number("FortificationStacks", ModType::Override, fort).with_source("Config"),
-        );
-    }
-}
-
 /// Sets a condition of the enemy, also for player queries that have no link to the enemy.
 fn set_enemy_condition(db: &mut ModDB<'_>, enemy_db: &mut ModDB<'_>, condition: &str) {
     enemy_db.state.set_condition(condition, true);
@@ -334,22 +269,6 @@ fn set_enemy_condition(db: &mut ModDB<'_>, enemy_db: &mut ModDB<'_>, condition: 
 }
 
 fn apply_config(db: &mut ModDB<'_>, enemy_db: &mut ModDB<'_>, config: &Config) {
-    for (name, value) in config.conditions() {
-        if !value || name == "Stationary" {
-            continue;
-        }
-        db.add_mod(Mod::flag(&format!("Condition:{name}")).with_source("Config"));
-        if let Some(enemy_cond) = name.strip_prefix("Enemy") {
-            enemy_db.add_mod(Mod::flag(&format!("Condition:{enemy_cond}")).with_source("Config"));
-        }
-    }
-    if config.stationary_seconds() > 0.0 {
-        db.add_mod(Mod::flag("Condition:Stationary").with_source("Config"));
-    }
-    // `conditionCritRecently` also sets `SkillCritRecently` (`ConfigOptions.lua:1274-1277`).
-    if config.flag("conditionCritRecently") {
-        db.add_mod(Mod::flag("Condition:SkillCritRecently").with_source("Config"));
-    }
     // Boss configurations count as unique enemies (`ConfigOptions.lua:2151,2185,2218`).
     let boss = config.text("enemyIsBoss").unwrap_or("Pinnacle");
     if matches!(boss, "Boss" | "Pinnacle" | "Uber") {
@@ -368,17 +287,6 @@ fn apply_config(db: &mut ModDB<'_>, enemy_db: &mut ModDB<'_>, config: &Config) {
     // The default buff mode is effective DPS (`CalcSetup.lua:131`).
     db.state.set_condition("Effective", true);
     enemy_db.state.set_condition("Effective", true);
-    apply_config_buff_flags(db, config);
-    config_mods::apply_multipliers(db, enemy_db, config);
-    enemy_config::add_covered_in_effects(db, config);
-    enemy_config::add_enemy_multipliers(enemy_db, config);
-    config_mods::apply(db, enemy_db, config);
-    skill_config::apply(db, config);
-    match config.text("repeatMode").unwrap_or("AVERAGE") {
-        "FINAL" | "FINAL_DPS" => db.state.set_condition("alwaysFinalRepeat", true),
-        "NONE" => {}
-        _ => db.state.set_condition("averageRepeat", true),
-    }
 }
 
 /// Pinnacle bosses give a high warcry power.
@@ -386,6 +294,13 @@ fn add_pinnacle_boss(db: &mut ModDB<'_>, config: &Config) {
     if config.text("enemyIsBoss").unwrap_or("Pinnacle") != "None" {
         db.add_mod(Mod::number("WarcryPower", ModType::Base, 20.0).with_source("Boss"));
         db.state.set_multiplier("EnemyPower", 20.0);
+    }
+}
+
+fn add_infinite_warcry_power(db: &mut ModDB<'_>) {
+    if db.flag(&["WarcryInfinitePower"], &EvalConfig::default()) {
+        db.add_mod(Mod::number("WarcryPower", ModType::Override, 999_999.0));
+        db.state.set_multiplier("WarcryPower", 999_999.0);
     }
 }
 
@@ -403,7 +318,7 @@ fn build_cached_player_db(
     doc: &BuildDocument,
     class: &TreeClass,
     level: u32,
-    config: &Config,
+    (config, config_mods): (&Config, &ConfigMods),
     constants: &Poe1Constants,
     enemy_db: &mut ModDB<'_>,
 ) -> ModDB<'static> {
@@ -426,9 +341,50 @@ fn build_cached_player_db(
         doc.meta.pantheon_major_god.as_deref(),
         doc.meta.pantheon_minor_god.as_deref(),
     );
+    condition_effects::add_player_effects(&mut cached);
     add_custom_mods(&mut cached, config);
     apply_config(&mut cached, enemy_db, config);
+    config_mods
+        .player
+        .iter()
+        .for_each(|m| cached.add_mod(m.clone()));
+    for m in &config_mods.enemy {
+        if let Some(condition) = m.name.strip_prefix("Condition:") {
+            let mut own = m.clone();
+            own.name = format!("Condition:Enemy{condition}");
+            cached.add_mod(own);
+        }
+        enemy_db.add_mod(m.clone());
+    }
     cached
+}
+
+/// Reads the enemy from the config and the selected boss skill, and adds its modifiers.
+fn set_up_enemy(
+    (db, enemy_db): (&mut ModDB<'_>, &mut ModDB<'_>),
+    config: &mut Config,
+    data: &GameDataBundle,
+    (enemy_level, constants): (u32, &Poe1Constants),
+) -> Enemy {
+    add_pinnacle_boss(db, config);
+    boss_skill::apply((db, enemy_db), config, data, (enemy_level, constants));
+    let enemy = Enemy::from_config(config, enemy_level, constants);
+    for m in enemy.mods() {
+        enemy_db.add_mod(m);
+    }
+    enemy
+}
+
+/// The numbers that apply while the enemy options are empty, by input name.
+pub(super) fn enemy_defaults(env: &Env<'_>) -> BTreeMap<String, f64> {
+    let mut config = env.config.clone();
+    for name in env.enemy.option_numbers(env.enemy_level).keys() {
+        config.clear_number(name);
+    }
+    let level = enemy::level(&config, env.doc.meta.level.clamp(1, 100), env.constants);
+    let enemy_level = (env.enemy_level, env.constants);
+    boss_skill::set_defaults(&mut config, env.data, enemy_level);
+    Enemy::from_config(&config, env.enemy_level, env.constants).option_numbers(level)
 }
 
 /// Builds the player environment from the active tree spec, item set, and config set.
@@ -444,11 +400,18 @@ pub(super) fn build_env<'a>(
     let spec = active_spec(doc).ok_or(CalcError::NoTreeSpec)?;
     let class = find_class(tree, spec, doc)?;
     let level = doc.meta.level.clamp(1, 100);
-    let config = Config::from_document(doc);
+    let resolved = config_effects::resolve(doc, data);
+    let mut config = Config::new(resolved.set.as_ref());
     let mut enemy_db = ModDB::new();
-    enemy_config::add_condition_effects(&mut enemy_db);
-    let mut cached_db =
-        build_cached_player_db(doc, class, level, &config, constants, &mut enemy_db);
+    condition_effects::add_enemy_effects(&mut enemy_db);
+    let mut cached_db = build_cached_player_db(
+        doc,
+        class,
+        level,
+        (&config, &resolved.mods),
+        constants,
+        &mut enemy_db,
+    );
     let mut db = ModDB::new();
     db.state = std::mem::take(&mut cached_db.state);
     db.add_db(&cached_db);
@@ -474,10 +437,6 @@ pub(super) fn build_env<'a>(
         &geometry,
     )?;
     add_nodes(&mut db, tree, spec, radius, &conquests, data);
-    for keystone in config.granted_keystones() {
-        let granted = Mod::new("Keystone", ModType::List, ModValue::from(keystone));
-        db.add_mod(granted.with_source("Config"));
-    }
     add_masteries(&mut db, tree, spec);
     add_tree_multipliers(&mut db, tree, spec);
     let adorned_inc = adorned_jewel_effect(&item_entries);
@@ -499,10 +458,14 @@ pub(super) fn build_env<'a>(
     let allocated = keystones::allocated(tree, data, spec, &conquests);
     let keystones = keystones::merge(&mut db, tree, data, allocated);
     let enemy_level = enemy::level(&config, level, constants);
-    add_pinnacle_boss(&mut db, &config);
-    config_mods::add_infinite_warcry_power(&mut db);
+    add_infinite_warcry_power(&mut db);
     let flask_recoveries = flasks::apply(&mut db, doc, data, &options);
-    let enemy = boss_skill::setup(&mut db, &mut enemy_db, &config, enemy_level, constants);
+    let enemy = set_up_enemy(
+        (&mut db, &mut enemy_db),
+        &mut config,
+        data,
+        (enemy_level, constants),
+    );
     Ok(Env {
         db,
         cached_db,

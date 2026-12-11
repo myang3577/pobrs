@@ -2439,6 +2439,7 @@ dependencies = [
  "base64 0.23.1",
  "flate2",
  "roxmltree",
+ "rustc-hash",
  "serde",
  "serde_json",
 ]

@@ -362,13 +362,19 @@ fn apply_template_tag(m: &mut Mod, tag: &StatTag) -> Option<()> {
     Some(())
 }
 
-fn template_mod(template: &StatModTemplate, value: f64) -> Option<(Mod, Option<GlobalEffectMeta>)> {
+/// Converts a modifier template, and returns the metadata of its `GlobalEffect` tag. `value` takes
+/// the place of a `null` value.
+pub(in crate::calc) fn template_mod(
+    template: &StatModTemplate,
+    value: f64,
+) -> Option<(Mod, Option<GlobalEffectMeta>)> {
     let kind = ModType::from_pob_name(&template.mod_type)
         .or_else(|| (template.mod_type == "CHANCE").then_some(ModType::Base))?;
     let mod_value = match (&template.value, kind) {
         (serde_json::Value::Bool(b), ModType::Flag) => ModValue::Bool(*b),
         (_, ModType::Flag) => ModValue::Bool(true),
         (serde_json::Value::Object(obj), ModType::List) => list_entry_value(obj, value)?,
+        (serde_json::Value::String(text), ModType::List) => ModValue::Text(text.clone()),
         (_, ModType::List) => return None,
         (serde_json::Value::Null, _) => ModValue::Number(value),
         (serde_json::Value::Number(n), _) => ModValue::Number(n.as_f64()?),
@@ -380,8 +386,8 @@ fn template_mod(template: &StatModTemplate, value: f64) -> Option<(Mod, Option<G
         .with_keyword_flags(KeywordFlags::from_bits(u64::from(template.keyword_flags)));
     let mut global = None;
     for tag in &template.tags {
-        // Upstream `ModStore:EvalMod` has no `Skill` branch, so the tag never restricts the mod.
-        if tag.tag_type == "Skill" {
+        // Upstream `ModStore:EvalMod` has no branch for these tags, so they never restrict the mod.
+        if matches!(tag.tag_type.as_str(), "Skill" | "IgnoreCond") {
             continue;
         }
         if let Some(meta) = GlobalEffectMeta::from_tag(tag) {

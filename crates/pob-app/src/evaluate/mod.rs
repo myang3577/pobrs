@@ -18,6 +18,7 @@ use pob_core::breakdown::{FullDpsSkillRow, StatBreakdown};
 use pob_core::build_xml::{BuildDocument, SkillGroup, TreeSpec};
 use pob_core::tree_annotations::PassiveTreeAnnotations;
 use pob_data_gen::constants::GameConstants;
+use pob_data_gen::game_data::ConfigUsage;
 use pob_data_gen::tree::PassiveTreeData;
 pub use pob_poe2::calc::GroupSpiritReservation;
 use serde::{Deserialize, Serialize};
@@ -47,6 +48,9 @@ pub struct UnifiedCalcOutput {
     /// Contributions of the skills included in Full DPS, with finite values only.
     #[serde(default)]
     pub full_dps_skills: Vec<FullDpsSkillRow>,
+    /// How the build uses the config options. Only [`evaluate_build_with_config`] sets it.
+    #[serde(default)]
+    pub config_usage: Option<ConfigUsage>,
 }
 
 impl UnifiedCalcOutput {
@@ -86,6 +90,7 @@ impl UnifiedCalcOutput {
             warnings: Vec::new(),
             group_spirit_reservations: None,
             full_dps_skills: Vec::new(),
+            config_usage: None,
         }
     }
 }
@@ -251,33 +256,87 @@ pub fn evaluate_build(
     doc: &BuildDocument,
     bundle: &GameBundle,
 ) -> Result<UnifiedCalcOutput, AppError> {
+    evaluate(doc, bundle, false)
+}
+
+/// Calculates like [`evaluate_build`], and tells how the build uses the config options, which takes
+/// more time.
+///
+/// # Errors
+///
+/// Returns the errors of [`evaluate_build`].
+pub fn evaluate_build_with_config(
+    doc: &BuildDocument,
+    bundle: &GameBundle,
+) -> Result<UnifiedCalcOutput, AppError> {
+    evaluate(doc, bundle, true)
+}
+
+fn evaluate(
+    doc: &BuildDocument,
+    bundle: &GameBundle,
+    with_config: bool,
+) -> Result<UnifiedCalcOutput, AppError> {
     let tree = resolve_eval_tree(doc, bundle)?;
+    let data = &bundle.data;
     match &bundle.constants {
         GameConstants::Poe1(constants) => {
-            let out = pob_poe1::calc::calculate_build(doc, tree, &bundle.data, constants)
-                .map_err(|err| AppError::Calc(err.to_string()))?;
-            Ok(UnifiedCalcOutput {
-                game: Game::Poe1,
-                stats: out.stats,
-                flags: out.flags,
-                strings: out.text,
-                warnings: Vec::new(),
-                group_spirit_reservations: None,
-                full_dps_skills: finite_full_dps_rows(out.full_dps_skills),
-            })
+            let result = if with_config {
+                pob_poe1::calc::calculate_build_with_config(doc, tree, data, constants)
+                    .map(|(out, usage)| (out, Some(usage)))
+            } else {
+                pob_poe1::calc::calculate_build(doc, tree, data, constants).map(|out| (out, None))
+            };
+            let (out, usage) = result.map_err(|err| AppError::Calc(err.to_string()))?;
+            Ok(poe1_output(out, usage))
         }
         GameConstants::Poe2(constants) => {
-            let result = pob_poe2::calc::calculate_build(doc, tree, &bundle.data, constants);
-            Ok(UnifiedCalcOutput {
-                game: Game::Poe2,
-                stats: result.output.numbers,
-                flags: result.output.flags,
-                strings: result.output.strings,
-                warnings: result.warnings,
-                group_spirit_reservations: Some(result.output.group_spirit_reservations),
-                full_dps_skills: finite_full_dps_rows(result.output.full_dps_skills),
-            })
+            let game = pob_poe2::calc::Poe2GameData {
+                tree,
+                data,
+                constants,
+            };
+            let (result, usage) = if with_config {
+                let (result, usage) = pob_poe2::calc::calculate_build_with_config(doc, game);
+                (result, Some(usage))
+            } else {
+                let result = pob_poe2::calc::calculate_build(doc, tree, data, constants);
+                (result, None)
+            };
+            Ok(poe2_output(result, usage))
         }
+    }
+}
+
+fn poe1_output(
+    out: pob_poe1::calc::Poe1CalcOutput,
+    config_usage: Option<ConfigUsage>,
+) -> UnifiedCalcOutput {
+    UnifiedCalcOutput {
+        game: Game::Poe1,
+        stats: out.stats,
+        flags: out.flags,
+        strings: out.text,
+        warnings: Vec::new(),
+        group_spirit_reservations: None,
+        full_dps_skills: finite_full_dps_rows(out.full_dps_skills),
+        config_usage,
+    }
+}
+
+fn poe2_output(
+    result: pob_poe2::calc::CalcResult,
+    config_usage: Option<ConfigUsage>,
+) -> UnifiedCalcOutput {
+    UnifiedCalcOutput {
+        game: Game::Poe2,
+        stats: result.output.numbers,
+        flags: result.output.flags,
+        strings: result.output.strings,
+        warnings: result.warnings,
+        group_spirit_reservations: Some(result.output.group_spirit_reservations),
+        full_dps_skills: finite_full_dps_rows(result.output.full_dps_skills),
+        config_usage,
     }
 }
 

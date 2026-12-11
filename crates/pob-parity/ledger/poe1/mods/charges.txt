@@ -6,4 +6,3 @@ poe1/mods/Gain Absorption Charges instead of Power Charges
 poe1/mods/Gain Affliction Charges instead of Frenzy Charges
 poe1/mods/Gain Brutal Charges instead of Endurance Charges
 poe1/mods/Gain Fanaticism for # seconds on reaching Maximum Fanatic Charges
-poe1/mods/You gain Divinity for # seconds on reaching maximum Divine Charges

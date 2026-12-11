@@ -211,6 +211,7 @@ fn command_handler() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'sta
         base_items::list_uniques,
         base_items::list_runes,
         base_items::rank_uniques_for_slot,
+        build_view::config_views::list_config_options,
         gems::list_gems,
         gems::rank_support_gems,
         gems::get_gem_tooltip,

@@ -5,7 +5,6 @@ poe1/uniques/Balefire
 poe1/uniques/Bane of the Apostate
 poe1/uniques/Beltimber Blade
 poe1/uniques/Bloodplay
-poe1/uniques/Broken Faith
 poe1/uniques/Cadigan's Authority
 poe1/uniques/Chernobog's Pillar
 poe1/uniques/Clayshaper
@@ -49,7 +48,6 @@ poe1/uniques/Taproot
 poe1/uniques/The Blood Thorn
 poe1/uniques/The Broken Elegy
 poe1/uniques/The Consuming Dark
-poe1/uniques/The Covetous Dark
 poe1/uniques/The Dancing Dervish
 poe1/uniques/The Dancing Duo
 poe1/uniques/The Deep One's Hide
@@ -57,7 +55,6 @@ poe1/uniques/The Ghastly Theatre
 poe1/uniques/The Goddess Bound
 poe1/uniques/The Goddess Scorned
 poe1/uniques/The Goddess Unleashed
-poe1/uniques/The Iron Mass
 poe1/uniques/The Scales of Justice
 poe1/uniques/The Scourge
 poe1/uniques/The Tempest

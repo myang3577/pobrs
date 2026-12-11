@@ -484,6 +484,7 @@ fn commit_buff_pass(env: &mut Env<'_>, mut pass: BuffPass, out: &mut Poe1CalcOut
     }
     pass.global_db.into_iter().for_each(|m| env.db.add_mod(m));
     pass.ailment_sources.commit(env);
+    curses::extra::collect(env, &mut pass.curses);
     curses::apply(env, pass.curses, out);
     pass.debuffs.apply(env);
     pass.totem_auras.apply(&mut env.db);

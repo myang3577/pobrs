@@ -1,0 +1,92 @@
+// Tauri IPC payloads serialize Rust `Option::None` as JSON null.
+
+import type {
+  ConfigChoice,
+  ConfigOption,
+  ConfigOptionKind,
+  ConfigScalar,
+  ConfigSection,
+} from "../types/config";
+import {
+  expectArray,
+  expectBoolean,
+  expectNullableNumber,
+  expectNullableString,
+  expectRecord,
+  expectString,
+  invalidResponse,
+} from "./primitives";
+
+const KINDS: readonly ConfigOptionKind[] = [
+  "check",
+  "count",
+  "countAllowZero",
+  "float",
+  "integer",
+  "list",
+];
+
+function parseKind(value: unknown, command: string): ConfigOptionKind {
+  const kind = KINDS.find((known) => known === value);
+  if (kind === undefined) {
+    throw invalidResponse(command, "unknown config option kind");
+  }
+  return kind;
+}
+
+function parseScalar(value: unknown, command: string): ConfigScalar {
+  if (typeof value === "boolean" || typeof value === "string" || typeof value === "number") {
+    return value;
+  }
+  throw invalidResponse(command, "expected a config value");
+}
+
+function parseDefault(value: unknown, command: string): ConfigScalar | null {
+  if (value === null) {
+    return value;
+  }
+  return parseScalar(value, command);
+}
+
+function parseChoice(value: unknown, command: string): ConfigChoice {
+  const obj = expectRecord(value, command, "config choice");
+  return {
+    label: expectString(obj, "label", command),
+    tooltip: expectNullableString(obj, "tooltip", command),
+    value: parseScalar(obj["value"], command),
+  };
+}
+
+function parseConfigOption(value: unknown, command: string): ConfigOption {
+  const obj = expectRecord(value, command, "config option");
+  return {
+    choices: expectArray(obj, "choices", command).map((choice) => parseChoice(choice, command)),
+    default: parseDefault(obj["default"], command),
+    heading: expectNullableString(obj, "heading", command),
+    hide_if_invalid: expectBoolean(obj, "hide_if_invalid", command),
+    id: expectString(obj, "id", command),
+    kind: parseKind(obj["kind"], command),
+    label: expectString(obj, "label", command),
+    name: expectString(obj, "name", command),
+    placeholder: expectNullableNumber(obj, "placeholder", command),
+    tooltip: expectNullableString(obj, "tooltip", command),
+  };
+}
+
+/** Validates the `list_config_options` IPC response. */
+function parseConfigSections(value: unknown, command: string): readonly ConfigSection[] {
+  if (!Array.isArray(value)) {
+    throw invalidResponse(command, "expected an array of config sections");
+  }
+  return value.map((entry: unknown) => {
+    const section = expectRecord(entry, command, "config section");
+    return {
+      name: expectString(section, "name", command),
+      options: expectArray(section, "options", command).map((option) =>
+        parseConfigOption(option, command),
+      ),
+    };
+  });
+}
+
+export { parseConfigSections };

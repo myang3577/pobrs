@@ -1,9 +1,15 @@
 //! Config inputs and custom modifier blocks for the desktop build view.
 
+use std::collections::BTreeMap;
+
+use pob_app::ConfigSectionView;
+use pob_core::Game;
 use pob_core::build_xml::{BuildDocument, ConfigInput};
 use serde::Serialize;
+use tauri::State;
 
 use super::active_by_id;
+use crate::{DesktopState, run_blocking};
 
 /// The legacy config input that holds custom modifier lines.
 const CUSTOM_MODS: &str = "customMods";
@@ -63,13 +69,38 @@ pub(super) fn config_view(doc: &BuildDocument) -> Vec<ConfigView> {
         set.inputs
             .iter()
             .filter(|input| input.name() != CUSTOM_MODS)
-            .map(|input| ConfigView {
-                name: input.name().to_owned(),
-                kind: config_kind(input),
-                value: config_value(input),
-            })
+            .map(input_view)
             .collect()
     })
+}
+
+/// Numbers that empty fields stand for: the saved ones and, instead of the saved ones of the enemy,
+/// `enemy_defaults` of the calculation.
+pub(super) fn config_placeholders_view(
+    doc: &BuildDocument,
+    enemy_defaults: &BTreeMap<String, f64>,
+) -> Vec<ConfigView> {
+    let saved = active_by_id(&doc.config_sets, doc.active_config_set, |set| set.id);
+    let calculated = enemy_defaults.iter().map(|(name, value)| ConfigView {
+        name: name.clone(),
+        kind: ConfigKind::Number,
+        value: value.to_string(),
+    });
+    saved
+        .into_iter()
+        .flat_map(|set| &set.placeholders)
+        .filter(|input| !enemy_defaults.contains_key(input.name()))
+        .map(input_view)
+        .chain(calculated)
+        .collect()
+}
+
+fn input_view(input: &ConfigInput) -> ConfigView {
+    ConfigView {
+        name: input.name().to_owned(),
+        kind: config_kind(input),
+        value: config_value(input),
+    }
 }
 
 pub(super) fn custom_mod_blocks_view(doc: &BuildDocument) -> Vec<CustomModBlockView> {
@@ -114,4 +145,15 @@ pub(super) fn active_config_text(doc: &BuildDocument, input_name: &str) -> Optio
             _ => None,
         })
     })
+}
+
+#[tauri::command]
+pub(crate) async fn list_config_options(
+    game: Game,
+    state: State<'_, DesktopState>,
+) -> Result<Vec<ConfigSectionView>, String> {
+    run_blocking(state, move |desktop| {
+        Ok(desktop.lock()?.list_config_options(game))
+    })
+    .await
 }

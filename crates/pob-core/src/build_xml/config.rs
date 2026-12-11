@@ -2,10 +2,21 @@
 
 use super::reader::Reader;
 use super::unmodelled::{Unmodelled, part_key};
-use super::{BuildXmlError, ConfigInput, ConfigSet, CustomModifierBlock};
+use super::{BuildDocument, BuildXmlError, ConfigInput, ConfigSet, CustomModifierBlock};
 
 /// Config section values: active config set ID and config sets.
 pub(super) type ConfigSection = (u32, Vec<ConfigSet>);
+
+impl BuildDocument {
+    /// Returns the active config set, or else the first one.
+    #[must_use]
+    pub fn active_config(&self) -> Option<&ConfigSet> {
+        self.config_sets
+            .iter()
+            .find(|set| set.id == self.active_config_set)
+            .or_else(|| self.config_sets.first())
+    }
+}
 
 /// Reads a `<Config>` element.
 ///

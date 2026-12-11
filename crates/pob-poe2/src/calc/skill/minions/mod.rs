@@ -20,7 +20,7 @@ use pob_data_gen::game_data::{GameDataBundle, SkillDef};
 use super::{MainSkill, MinionUse, enabled_groups, group_active_skills};
 use crate::calc::offence::{ResolvedSkill, apply_minion_skill_conditions, resolve_skill};
 use crate::calc::setup::Env;
-use crate::calc::{config, defence, ehp};
+use crate::calc::{defence, ehp};
 #[cfg(test)]
 pub(in crate::calc) use buffs::list_entry_mod;
 pub(in crate::calc) use buffs::{MinionBuff, inner_mods, listed_mods, minion_modifiers};
@@ -168,7 +168,6 @@ fn minion_env<'a>(
         &resolved.setup,
         &resolved.cfg,
     ));
-    db.add_list(&config::minion_conditions(&env.config));
     if umbral_well::soul_effect(env, kind, resolved).is_some() {
         db.add_mod(Mod::flag("DealNoDamage").with_source("Umbral Well"));
     }

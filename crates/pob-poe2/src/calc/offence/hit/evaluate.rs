@@ -8,6 +8,7 @@ use pob_data_gen::game_data::GameDataBundle;
 use super::super::dot::{
     DotPassInputs, SkillSummary, calculate_ailments_and_dots, cull_multiplier,
 };
+use super::super::extra::{publish_projectiles, shows_max_hit};
 use super::super::hands::{CombinedHandStats, HandResult, PassContext, build_hand_passes};
 use super::super::mechanics::ammo_skill;
 use super::super::skill_cfg::{is_fake_hit, is_weapon_attack};
@@ -71,6 +72,7 @@ pub(in crate::calc::offence) fn evaluate_skill(
     skill::totems::publish_summoned(env, &setup, &mut base_db, &mh_cfg);
     let cost_def = ammo_skill(main, data).map_or(level_def, |ammo| skill::level_def(ammo, level));
     costs::publish_costs(&mut base_db, &mh_cfg, cost_def.map(|l| &l.cost));
+    publish_projectiles(&mut base_db, &mh_cfg, &setup, env);
     let is_attack = is_weapon_attack(&mh_cfg);
     let shield_attack = is_attack && setup.skill_flags.contains("shieldAttack");
     if main.minion.is_none() && weapon_disabled(main.skill, &setup, env) {
@@ -120,6 +122,8 @@ fn evaluate_passes(
 ) -> SkillSummary {
     let passes = build_hand_passes(ctx, main_weapon, is_attack, dual_wield, shield_attack);
     let (combines_hits, show_average) = average_flags(ctx.main, ctx.setup, &passes[0]);
+    let max_hit = passes[0].reload.is_none() && shows_max_hit(ctx, &passes[0].cfg);
+    let show_average = show_average || max_hit;
     if let Some((doc, breakdown)) = breakdown.as_mut() {
         breakdown::capture(
             breakdown,

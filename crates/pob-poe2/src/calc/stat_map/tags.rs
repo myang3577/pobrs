@@ -16,7 +16,7 @@ use crate::calc::skill::skill_type_id;
     clippy::large_enum_variant,
     reason = "The value lives for one call, so boxing only adds an allocation."
 )]
-enum TagOut {
+pub(in crate::calc) enum TagOut {
     Keep(ModTag),
     Drop,
     Reject,
@@ -41,7 +41,7 @@ fn number(tag: &StatTag, key: &str) -> Option<f64> {
     tag.fields.get(key).and_then(Value::as_f64)
 }
 
-pub(super) fn flag_field(tag: &StatTag, key: &str) -> bool {
+pub(in crate::calc) fn flag_field(tag: &StatTag, key: &str) -> bool {
     tag.fields.get(key).and_then(Value::as_bool) == Some(true)
 }
 
@@ -280,6 +280,11 @@ fn convert_tag(
         "GlobalEffect" | "GemTag" => TagOut::Drop,
         _ => TagOut::Reject,
     }
+}
+
+/// Converts a tag that does not depend on the types of a skill.
+pub(in crate::calc) fn convert_static_tag(tag: &StatTag) -> TagOut {
+    convert_tag(tag, &BTreeSet::new(), false, &mut Vec::new())
 }
 
 pub(super) fn build_tags_for(

@@ -3,17 +3,8 @@
 use crate::{NO_QUESTS, build, num, run};
 
 #[test]
-fn tree_evasion_total_keeps_runtime_conditions_and_skips_config_flags() -> Result<(), String> {
-    // `Channelling` is a runtime condition, so the matching config checkbox must not hide it.
-    let config = format!(
-        "{NO_QUESTS}<Input name=\"conditionChannelling\" boolean=\"true\"/>\
-         <Input name=\"multiplierChannelling\" number=\"1\"/>"
-    );
-    let out = run(&build(1, "1,14,15", "", "", &config)?)?;
-    assert_eq!(num(&out, "Spec:EvasionInc"), 25.0 + 40.0);
-
-    // Without the runtime condition, the config flag alone does not count as a tree condition.
-    let config = format!("{NO_QUESTS}<Input name=\"conditionChannelling\" boolean=\"true\"/>");
+fn tree_evasion_total_skips_config_flags() -> Result<(), String> {
+    let config = format!("{NO_QUESTS}<Input name=\"multiplierChannelling\" number=\"1\"/>");
     let out = run(&build(1, "1,14,15", "", "", &config)?)?;
     assert_eq!(num(&out, "Spec:EvasionInc"), 25.0);
     Ok(())

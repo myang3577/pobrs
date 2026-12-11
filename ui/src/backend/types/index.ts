@@ -27,6 +27,7 @@ import type {
   NodeOverrideView,
   NodePowerResult,
   PassiveAttribute,
+  PassiveTreeAnnotations,
   PowerStat,
   RankAnointsInput,
   TreeGraphView,
@@ -50,9 +51,9 @@ import type {
   CalcsSkillTarget,
   FullDpsSkillRow,
 } from "./calcs";
+import type { ConfigSection, ConfigValue, ConfigView, CustomModBlockView } from "./config";
 import type { LoadoutSelection, NamedLoadout, TreeSpecDiff } from "./compare";
 import type { GameAssetManifest } from "./assets";
-import type { PassiveTreeAnnotations } from "../tree-annotations";
 import type { TopicCommands } from "./commands";
 
 /** Supported Path of Exile game variants. */
@@ -188,27 +189,6 @@ interface SkillGroupView {
   readonly is_persistent_buff: boolean;
 }
 
-type ConfigKind = "bool" | "number" | "text";
-
-interface ConfigView {
-  readonly name: string;
-  readonly kind: ConfigKind;
-  readonly value: string;
-}
-
-/** A custom modifier block of the active config set. */
-interface CustomModBlockView {
-  readonly title: string;
-  readonly enabled: boolean;
-  readonly text: string;
-}
-
-/** A config value sent to `set_config_input`. */
-type ConfigValue =
-  | { readonly type: "bool"; readonly value: boolean }
-  | { readonly type: "number"; readonly value: number }
-  | { readonly type: "text"; readonly value: string };
-
 /** The active build as PoB XML and as a share code. */
 interface ExportedBuild {
   readonly xml: string;
@@ -259,6 +239,10 @@ interface BuildView {
   /** All items in the build (equipped and unequipped), in build order. */
   readonly all_items: readonly BuildItemView[];
   readonly config: readonly ConfigView[];
+  /** Numbers that empty config fields stand for, for example from the boss preset. */
+  readonly config_placeholders: readonly ConfigView[];
+  /** Ids of the config options that the build uses. */
+  readonly visible_config_options: readonly string[];
   readonly custom_mod_blocks: readonly CustomModBlockView[];
   readonly notes: string;
   readonly allocated_nodes: readonly number[];
@@ -372,6 +356,8 @@ interface IpcClient extends TopicCommands {
   /** Ranks catalog uniques by stat impact when equipped in a target slot. */
   rankUniquesForSlot: (input: RankUniquesInput) => Promise<UniqueRankingResult>;
   /** The `PoE` 2 runes and soul cores, sorted by name. Empty for `PoE` 1 or unloaded data. */
+  /** Lists the config options of a game. The list is empty when no data is loaded. */
+  listConfigOptions: (game: Game) => Promise<readonly ConfigSection[]>;
   listRunes: (game: Game) => Promise<readonly RuneOption[]>;
   /** The gems of the game, sorted by name. Empty when its data is not loaded. */
   listGems: (game: Game) => Promise<readonly GemOption[]>;
@@ -492,10 +478,6 @@ export type {
   BuildImportSummary,
   BuildSummary,
   BuildView,
-  ConfigKind,
-  ConfigValue,
-  ConfigView,
-  CustomModBlockView,
   DuplicateSetInput,
   ExportedBuild,
   Game,
@@ -536,6 +518,7 @@ export type {
   CalcsSkillTarget,
   FullDpsSkillRow,
 } from "./calcs";
+export type { ConfigKind, ConfigValue, ConfigView, CustomModBlockView } from "./config";
 export type {
   AddGemInput,
   GemColor,

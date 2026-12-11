@@ -117,6 +117,40 @@ pub(crate) fn eval_build_with_raised_minions(
     skill_block: &str,
     config_block: &str,
 ) -> Result<pob_poe2::calc::CalcOutput, String> {
+    let (doc, tree, data) = build_inputs(data, raised, items, skill_block, config_block)?;
+    Ok(pob_poe2::calc::calculate_build(&doc, &tree, &data, &standard_constants()?).output)
+}
+
+/// How a build uses the config options.
+pub(crate) fn config_usage(
+    data: &Value,
+    skill_block: &str,
+    config_block: &str,
+) -> Result<pob_data_gen::game_data::ConfigUsage, String> {
+    let (doc, tree, data) = build_inputs(data, "", "", skill_block, config_block)?;
+    let game = pob_poe2::calc::Poe2GameData {
+        tree: &tree,
+        data: &data,
+        constants: &standard_constants()?,
+    };
+    Ok(pob_poe2::calc::calculate_build_with_config(&doc, game).1)
+}
+
+/// The build, the passive tree, and the game data of a test.
+fn build_inputs(
+    data: &Value,
+    raised: &str,
+    items: &str,
+    skill_block: &str,
+    config_block: &str,
+) -> Result<
+    (
+        pob_core::build_xml::BuildDocument,
+        pob_data_gen::tree::PassiveTreeData,
+        pob_data_gen::game_data::GameDataBundle,
+    ),
+    String,
+> {
     let tree_json = r#"{"mastery_effects": {}, "game":"poe2","tree_version":"0_5","upstream_commit":"t","groups":[],"nodes":[{"mastery_effect_ids": [], "id":1,"name":"R","kind":"normal","stats":[],"in_edges":[],"out_edges":[],"grant_passive_points":0}],"classes":[{"id":7,"name":"Sorceress","start_node":1,"ascendancies":[],"base_str":7,"base_dex":7,"base_int":15}]}"#;
     let tree: pob_data_gen::tree::PassiveTreeData =
         serde_json::from_str(tree_json).map_err(|e| e.to_string())?;
@@ -134,7 +168,7 @@ pub(crate) fn eval_build_with_raised_minions(
          </PathOfBuilding2>"
     );
     let doc = pob_core::build_xml::BuildDocument::parse(&xml).map_err(|e| e.to_string())?;
-    Ok(pob_poe2::calc::calculate_build(&doc, &tree, &data, &standard_constants()?).output)
+    Ok((doc, tree, data))
 }
 
 pub(crate) fn eval_simple(

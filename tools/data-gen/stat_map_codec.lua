@@ -82,7 +82,7 @@ end
 
 function encode(value)
 	local kind = type(value)
-	if value == nil then
+	if value == nil or value == codec.null then
 		return "null"
 	elseif kind == "boolean" then
 		return tostring(value)
@@ -107,6 +107,10 @@ function encode(value)
 	end
 	return "{" .. table.concat(parts, ",") .. "}"
 end
+
+codec.encode = encode
+-- Encodes as `null`. It keeps the key of a field that has no value.
+codec.null = {}
 
 -- Same shape as `makeSkillMod`, `makeFlagMod`, and `makeSkillDataMod` in upstream Data.lua. Some
 -- upstream mods pass a tag where `flags` or `keywordFlags` belong. Treat those as leading tags.

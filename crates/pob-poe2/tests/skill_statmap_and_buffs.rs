@@ -450,8 +450,11 @@ fn config_buffs_onslaught_arcane_surge_tailwind_and_rage() -> Result<(), String>
     let out_atk_rage = run(
         vec![skill_group("AttackStrikePlayer", 0)],
         vec![
-            bool_input("useRage", true),
             num_input("multiplierRage", 25.0),
+            ConfigInput::Text {
+                name: "customMods".to_owned(),
+                value: "Gain 1 Rage on Melee Hit".to_owned(),
+            },
         ],
     )?;
     let rage_hit = out_atk_rage
@@ -464,7 +467,7 @@ fn config_buffs_onslaught_arcane_surge_tailwind_and_rage() -> Result<(), String>
     let out_extra = run(
         vec![skill_group("OverrideSpellPlayer", 0)],
         vec![
-            bool_input("buffConsecratedGround", true),
+            bool_input("conditionOnConsecratedGround", true),
             bool_input("buffUnholyMight", true),
         ],
     )?;

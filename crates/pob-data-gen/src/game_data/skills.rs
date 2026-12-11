@@ -26,6 +26,8 @@ pub struct GemDef {
     pub granted_effect_display_order: Vec<usize>,
     /// Sorted gem tags.
     pub tags: Vec<String>,
+    /// Support gem family, when upstream assigns one (`PoE` 2).
+    pub gem_family: Option<String>,
     /// Strength requirement weight.
     pub req_str: u32,
     /// Dexterity requirement weight.

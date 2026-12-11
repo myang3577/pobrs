@@ -1,0 +1,215 @@
+//! Constants of a new character (`calcs.initModDB` and `calcs.buildOutput` upstream).
+
+use pob_core::mod_db::{
+    Mod, ModFlags, ModStore, ModTag, ModType, MultiplierTag, PerStatTag, PercentStatTag,
+};
+use pob_data_gen::constants::Poe2Constants;
+use pob_data_gen::tree::TreeClass;
+
+use super::Env;
+use crate::calc::offence;
+
+/// Life per character level (`life_per_level`).
+const LIFE_PER_LEVEL: f64 = 12.0;
+/// Life that comes with the level multiplier: `12 * level + 16`.
+const LIFE_BASE: f64 = 16.0;
+/// Mana per character level (`mana_per_level`).
+const MANA_PER_LEVEL: f64 = 4.0;
+/// Mana that comes with the level multiplier: `4 * level + 30`.
+const MANA_BASE: f64 = 30.0;
+/// Accuracy per character level (`accuracy_rating_per_level`).
+const ACCURACY_PER_LEVEL: f64 = 6.0;
+/// Base evasion rating (`base_evasion_rating`).
+const BASE_EVASION: f64 = 7.0;
+/// Base critical damage bonus in percent (`base_critical_hit_damage_bonus`).
+const BASE_CRIT_BONUS: f64 = 100.0;
+/// Highest critical hit chance in percent.
+const CRIT_CHANCE_CAP: f64 = 100.0;
+/// Base maximum resistance in percent (`base_maximum_all_resistances_%`).
+const BASE_MAX_RESIST: f64 = 75.0;
+/// Base maximum block chance in percent.
+const BASE_MAX_BLOCK: f64 = 50.0;
+/// Resistance penalty of the final act, used when the config sets none.
+const DEFAULT_RESIST_PENALTY: f64 = -60.0;
+/// Mana regeneration per mana per second (`ManaRegenBase`): 240% per minute.
+const MANA_REGEN_BASE: f64 = 240.0 / 60.0 / 100.0;
+
+/// Creates a `Base` mod with the `Base` source.
+fn base(name: &str, value: f64) -> Mod {
+    Mod::number(name, ModType::Base, value).with_source("Base")
+}
+
+/// Creates a `Base` mod that scales with the character level: `value * level + offset`.
+fn per_level(name: &str, value: f64, offset: f64) -> Mod {
+    base(name, value).with_tag(ModTag::Multiplier(MultiplierTag {
+        var: "Level".to_owned(),
+        base: offset,
+        ..MultiplierTag::default()
+    }))
+}
+
+/// Trap and mine limits of a new character.
+fn trap_and_mine_limit_mods(constants: &Poe2Constants) -> Vec<Mod> {
+    let character = &constants.character;
+    vec![
+        base("ActiveTrapLimit", character.base_number_of_traps_allowed),
+        base(
+            "ActiveMineLimit",
+            character.base_number_of_remote_mines_allowed,
+        ),
+    ]
+}
+
+/// Constants of totems, dodge, and stun buildup of a new character.
+fn combat_constant_mods(constants: &Poe2Constants) -> Vec<Mod> {
+    let character = &constants.character;
+    vec![
+        base("TotemPlacementTime", 0.6),
+        base("TotemFireResist", 40.0),
+        base("TotemColdResist", 40.0),
+        base("TotemLightningResist", 40.0),
+        base("TotemChaosResist", 20.0),
+        base("SpellDodgeChanceMax", 75.0),
+        base("Devotion", 0.0),
+        base("Tribute", 0.0),
+        base("ProjectileCount", 1.0),
+        Mod::number(
+            "PhysicalHeavyStunBuildup",
+            ModType::More,
+            character.physical_hit_damage_stun_multiplier,
+        )
+        .with_source("Physical Damage"),
+        Mod::number(
+            "EnemyHeavyStunBuildup",
+            ModType::More,
+            character.melee_hit_damage_stun_multiplier,
+        )
+        .with_source("Melee Damage")
+        .with_flags(ModFlags::MELEE),
+    ]
+}
+
+/// Mods that scale with the `Tailwind` multiplier, which is limited to 10.
+fn tailwind_mods() -> Vec<Mod> {
+    let tag = ModTag::Multiplier(MultiplierTag {
+        var: "Tailwind".to_owned(),
+        limit: Some(10.0),
+        ..MultiplierTag::default()
+    });
+    vec![
+        Mod::number("Speed", ModType::Inc, 2.0)
+            .with_source("Base")
+            .with_flags(ModFlags::ATTACK)
+            .with_tag(tag.clone()),
+        Mod::number("Speed", ModType::Inc, 2.0)
+            .with_source("Base")
+            .with_flags(ModFlags::CAST)
+            .with_tag(tag.clone()),
+        Mod::number("MovementSpeed", ModType::Inc, 1.0)
+            .with_source("Base")
+            .with_tag(tag.clone()),
+        Mod::number("DeflectEffect", ModType::Inc, 1.0)
+            .with_source("Base")
+            .with_tag(tag.clone()),
+        Mod::number("Evasion", ModType::Inc, 10.0)
+            .with_source("Base")
+            .with_tag(tag),
+    ]
+}
+
+/// Constants that the player and the minions have (`calcs.initModDB` upstream).
+pub(in crate::calc) fn actor_base_mods(env: &Env, constants: &Poe2Constants) -> Vec<Mod> {
+    let character = &constants.character;
+    let mut mods = vec![
+        base("CritChanceCap", CRIT_CHANCE_CAP),
+        base("BaseBlockChanceMax", BASE_MAX_BLOCK),
+        base("BaseSpellBlockChanceMax", BASE_MAX_BLOCK),
+        base("ShockStacksMax", 1.0),
+        base("ChillStacksMax", 1.0),
+        base("ChargeDuration", 15.0),
+        base("InspirationChargesMax", 5.0),
+        base("BloodChargesMax", 5.0),
+        base("AilmentThreshold", 50.0).with_tag(ModTag::PercentStat(PercentStatTag {
+            stat: "Life".to_owned(),
+            percent: Some(1.0),
+            ..PercentStatTag::default()
+        })),
+        base("PowerChargesMax", character.max_power_charges),
+        base("FrenzyChargesMax", character.max_frenzy_charges),
+        base("EnduranceChargesMax", character.max_endurance_charges),
+        base("MaximumRage", env.game_constants.base_maximum_rage),
+        base("WarcryCastTime", 0.8),
+        Mod::flag("ColdCannotHeavyStun").with_source("Base"),
+        Mod::flag("Condition:CanSprint")
+            .with_source("Base")
+            .with_tag(ModTag::not_condition("CannotSprint")),
+        Mod::flag("Onslaught")
+            .with_source("Base")
+            .with_tag(ModTag::condition("Onslaught")),
+        Mod::flag("UnholyMight")
+            .with_source("Base")
+            .with_tag(ModTag::condition("UnholyMight")),
+        base("PresenceRadius", character.base_presence_radius),
+        base("SurroundedRadius", env.misc.surrounded_radius_base),
+        base(
+            "SurroundedMinimum",
+            env.game_constants
+                .base_required_enemies_to_be_considered_surrounded,
+        ),
+    ];
+    for kind in ["Fire", "Cold", "Lightning", "Chaos"] {
+        mods.push(base(&format!("{kind}ResistMax"), BASE_MAX_RESIST));
+        mods.push(base(&format!("Totem{kind}ResistMax"), BASE_MAX_RESIST));
+    }
+    mods
+}
+
+/// Seeds the database with the constants of a new character (`calcs.initModDB` and
+/// `calcs.buildOutput` upstream).
+pub(super) fn seed_base(env: &mut Env, class: Option<&TreeClass>, constants: &Poe2Constants) {
+    let level = f64::from(env.level);
+    env.db.state.set_multiplier("Level", level);
+    let (str_, dex, int) = class.map_or((0, 0, 0), |c| (c.base_str, c.base_dex, c.base_int));
+    let penalty = env
+        .config
+        .number("resistancePenalty")
+        .unwrap_or(DEFAULT_RESIST_PENALTY);
+    let mut mods = vec![
+        base("Str", f64::from(str_)),
+        base("Dex", f64::from(dex)),
+        base("Int", f64::from(int)),
+        per_level("Life", LIFE_PER_LEVEL, LIFE_BASE),
+        per_level("Mana", MANA_PER_LEVEL, MANA_BASE),
+        base("Spirit", 0.0),
+        base("Evasion", BASE_EVASION),
+        per_level("Accuracy", ACCURACY_PER_LEVEL, -ACCURACY_PER_LEVEL),
+        base("CritMultiplier", BASE_CRIT_BONUS),
+        base("ChaosResist", 0.0),
+        base("EnemyCurseLimit", 1.0),
+        base("EnemyMarkLimit", 1.0),
+        base("CharmLimit", 0.0),
+        base(
+            "WardRegenPercent",
+            env.game_constants.base_ward_regeneration_percent_per_minute / 60.0,
+        ),
+        Mod::number("MovementSpeed", ModType::Inc, 50.0)
+            .with_source("Base")
+            .with_tag(ModTag::condition("Sprinting")),
+        base("ManaRegen", MANA_REGEN_BASE)
+            .with_tag(ModTag::PerStat(PerStatTag {
+                stat: "Mana".to_owned(),
+                div: Some(1.0),
+                ..PerStatTag::default()
+            }))
+            .with_tag(ModTag::not_condition("NoInherentManaRegen")),
+    ];
+    mods.extend(actor_base_mods(env, constants));
+    mods.extend(trap_and_mine_limit_mods(constants));
+    mods.extend(tailwind_mods());
+    mods.extend(offence::ancestral_boost_mods());
+    mods.extend(combat_constant_mods(constants));
+    for element in ["Fire", "Cold", "Lightning"] {
+        mods.push(base(&format!("{element}Resist"), penalty));
+    }
+    env.db.add_list(&mods);
+}

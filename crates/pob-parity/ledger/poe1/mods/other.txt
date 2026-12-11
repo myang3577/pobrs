@@ -1,5 +1,3 @@
-poe1/mods/#% chance to gain Chaotic Might for # seconds on Kill
-poe1/mods/#% chance to gain Unholy Might for # seconds on Kill
 poe1/mods/#% chance to inflict Corrosion on Hit with Attacks
 poe1/mods/#% increased bonuses gained from Equipped Gloves
 poe1/mods/#% reduced bonuses gained from Equipped Boots
@@ -16,22 +14,13 @@ poe1/mods/Can't use Helmets
 poe1/mods/Can't use other Rings
 poe1/mods/Counts as Dual Wielding
 poe1/mods/Duelist: +# to Melee Strike Range
-poe1/mods/Everlasting Sacrifice
 poe1/mods/Excommunicate Enemies on Melee Hit for # seconds
-poe1/mods/Gain Adrenaline for # seconds on Kill
 poe1/mods/Gain Convergence when you Hit a Unique Enemy, no more than once every # seconds
 poe1/mods/Gain Maddening Presence for # seconds when you Kill a Rare or Unique Enemy
-poe1/mods/Ghost Dance
 poe1/mods/Inflict Hallowing Flame on Melee Hit
 poe1/mods/Lone Messenger
 poe1/mods/Maximum number of Animated Weapons is Doubled
 poe1/mods/Perfect Agony
-poe1/mods/Profane Ground you create also affects you and your Allies, granting Chaotic Might
 poe1/mods/Supreme Ego
 poe1/mods/Unearth Spawns corpses with +# Level
-poe1/mods/Unholy Might
-poe1/mods/Unholy Might during Effect
 poe1/mods/Uses both hand slots
-poe1/mods/You are Crushed
-poe1/mods/You are Debilitated
-poe1/mods/gain Unholy Might on Hit with Spells

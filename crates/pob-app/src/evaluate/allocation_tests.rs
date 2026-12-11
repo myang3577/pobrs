@@ -1,7 +1,5 @@
 //! Tests for the passive point budgets of the active spec.
 
-use std::collections::BTreeMap;
-
 use pob_core::Game;
 
 use super::{AllocationCounts, UnifiedCalcOutput, WeaponSetPointCounts};
@@ -15,15 +13,7 @@ fn point_budgets_follow_upstream_build_progress() -> TestResult {
     let poe1 = state_with(
         r#"<PathOfBuilding><Build level="80"/><Tree activeSpec="1"><Spec nodes="1,2"/></Tree></PathOfBuilding>"#,
     )?;
-    let mut output = UnifiedCalcOutput {
-        game: Game::Poe1,
-        stats: [("ExtraPoints".to_owned(), 3.0)].into(),
-        flags: BTreeMap::new(),
-        strings: BTreeMap::new(),
-        warnings: Vec::new(),
-        group_spirit_reservations: None,
-        full_dps_skills: Vec::new(),
-    };
+    let mut output = UnifiedCalcOutput::poe1_stats([("ExtraPoints", 3.0)]);
     let counts = poe1.allocation_counts(Some(&output))?;
     assert_eq!((counts.max_points, counts.max_ascendancy), (125, 8));
     assert_eq!(counts.weapon_sets, None);
