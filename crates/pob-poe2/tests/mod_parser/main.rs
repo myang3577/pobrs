@@ -1,6 +1,7 @@
 //! Modifier parser tests.
 
 mod ailment_duration_wordings;
+mod ailment_magnitude_wordings;
 mod buff_and_movement_wordings;
 mod cost_and_presence_wordings;
 mod damage_gain_wordings;
@@ -11,6 +12,7 @@ mod gem_level_and_totem_wordings;
 mod leech_wordings;
 mod minion_and_ally_wordings;
 mod reservation_wordings;
+mod unique_modifier_wordings;
 mod warcry_and_distance_wordings;
 
 use pob_core::mod_db::{

@@ -54,6 +54,19 @@ fn parse_cost_base(lower: &str) -> Option<ParseResult> {
     ]))
 }
 
+/// Parses `skills from corrupted gems have #% increased cost efficiency during any flask effect`
+/// (`ModParser.lua:6183`).
+fn parse_corrupted_gem_cost_efficiency(lower: &str) -> Option<ParseResult> {
+    let num = lower
+        .strip_prefix("skills from corrupted gems have ")?
+        .strip_suffix("% increased cost efficiency during any flask effect")?;
+    Some(parsed(vec![
+        Mod::number("CostEfficiency", ModType::Inc, num.parse().ok()?)
+            .with_tag(ModTag::condition("GemCorrupted"))
+            .with_tag(ModTag::condition("UsingFlask")),
+    ]))
+}
+
 /// Parses the lines of this module. Returns `None` for other lines.
 pub(super) fn parse_cost_wording(lower: &str) -> Option<ParseResult> {
     match lower {
@@ -63,6 +76,6 @@ pub(super) fn parse_cost_wording(lower: &str) -> Option<ParseResult> {
         "increases and reductions to mana regeneration rate also apply to rage regeneration rate" => {
             Some(parsed(vec![Mod::flag("ManaRegenAppliesToRageRegen")]))
         }
-        _ => parse_cost_base(lower),
+        _ => parse_cost_base(lower).or_else(|| parse_corrupted_gem_cost_efficiency(lower)),
     }
 }

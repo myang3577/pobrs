@@ -28,7 +28,7 @@ fn sorceress_tree(extra_nodes: &[Value], base_attr: (u32, u32, u32)) -> Value {
     })
 }
 
-fn plain_base(name: &str, item_type: &str) -> Value {
+pub(crate) fn plain_base(name: &str, item_type: &str) -> Value {
     json!({
         "name": name, "item_type": item_type, "tags": [],
         "req_level": 1, "req_str": 0, "req_dex": 0, "req_int": 0, "hidden": false

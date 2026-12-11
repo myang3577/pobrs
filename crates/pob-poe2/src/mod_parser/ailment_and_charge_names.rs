@@ -12,6 +12,15 @@ const fn names(names: &'static [&'static str]) -> NameEntry {
     }
 }
 
+/// `AilmentMagnitude` of the ailments that deal damage.
+const DAMAGING_MAGNITUDE: NameEntry = NameEntry {
+    names: &["AilmentMagnitude"],
+    flags: ModFlags::NONE,
+    keyword_flags: KeywordFlags::from_bits(
+        KeywordFlags::POISON.bits() | KeywordFlags::BLEED.bits() | KeywordFlags::IGNITE.bits(),
+    ),
+};
+
 const SHOCK: &[&str] = &["EnemyShockMagnitude"];
 const CHILL: &[&str] = &["EnemyChillMagnitude"];
 const NON_DAMAGING: &[&str] = &[
@@ -93,6 +102,11 @@ pub(super) static AILMENT_NAMES: &[(&str, NameEntry)] = &[
     ("effect of lightning ailments", names(SHOCK)),
     ("magnitude of chill", names(CHILL)),
     ("magnitude of chill you inflict", names(CHILL)),
+    ("magnitude of damaging ailments", DAMAGING_MAGNITUDE),
+    (
+        "magnitude of damaging ailments you inflict",
+        DAMAGING_MAGNITUDE,
+    ),
     ("chill effect", names(CHILL)),
     ("effect of cold ailments", names(CHILL)),
     ("effect of non-damaging ailments", names(NON_DAMAGING)),
