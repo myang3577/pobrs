@@ -185,7 +185,13 @@ pub(crate) fn skill_type_id(name: &str) -> u32 {
 /// Resolves the gem definition of a gem instance, if available.
 pub(super) fn gem_def<'a>(data: &'a GameDataBundle, gem: &GemSpec) -> Option<&'a GemDef> {
     let by_id = gem.gem_id.as_deref().and_then(|id| data.gem_by_id(id));
-    by_id.or_else(|| {
+    // Gems of different variants can have the same game ID.
+    let of_variant = |def: &&GemDef| {
+        gem.skill_id
+            .as_ref()
+            .is_none_or(|id| *id == def.granted_effect_id)
+    };
+    by_id.filter(of_variant).or_else(|| {
         let named = data.gem_by_name(&gem.name_spec);
         let Some(skill_id) = gem.skill_id.as_deref() else {
             return named;

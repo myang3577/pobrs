@@ -185,15 +185,16 @@ fn convert_skill_type_tag(
             TagOut::Drop
         };
     }
-    let unique: BTreeSet<String> = wanted.into_iter().collect();
-    if unique.is_empty() || (!neg && unique.len() > 1) {
-        return TagOut::Reject;
-    }
-    for name in unique {
-        extra.push(ModTag::SkillType {
-            skill_type: skill_type_id(&name),
-            neg,
-        });
+    let unique: BTreeSet<u32> = wanted.iter().map(|name| skill_type_id(name)).collect();
+    let mut skill_types: Vec<u32> = unique.into_iter().collect();
+    match skill_types.len() {
+        0 => return TagOut::Reject,
+        1 => extra.extend(
+            skill_types
+                .pop()
+                .map(|skill_type| ModTag::SkillType { skill_type, neg }),
+        ),
+        _ => extra.push(ModTag::SkillTypeList { skill_types, neg }),
     }
     TagOut::Drop
 }

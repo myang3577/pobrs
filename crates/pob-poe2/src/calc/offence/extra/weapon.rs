@@ -75,8 +75,9 @@ pub(in crate::calc) fn skill_disabled(skill: &SkillDef, setup: &SkillSetup, env:
     weapon_disabled(skill, setup, env) || flag("DisableSkill") && !flag("EnableSkill")
 }
 
-/// Attack rate of a shield attack without a level `attackTime`.
-const DEFAULT_SHIELD_ATTACK_RATE: f64 = 1.2;
+/// Attack rate of a shield attack without a level `attackTime`. A shield has no attack rate, so
+/// the attack takes one second (`CalcOffence.lua:3034`).
+const DEFAULT_SHIELD_ATTACK_RATE: f64 = 1.0;
 
 pub(in crate::calc::offence) fn shield_weapon(
     setup: &SkillSetup,

@@ -32,8 +32,8 @@ use self::extra::calculate_minion;
 pub(super) use self::extra::{Warcries, warcries};
 use self::extra::{
     apply_cast_speed_to_projectile_speed, apply_corpse_explosion, apply_corrupted_cry_mods,
-    apply_far_shot, apply_projectile_speed_to_bow_damage, apply_skill_functions,
-    has_fixed_hit_time, has_fixed_use_time, has_normal_speed,
+    apply_far_shot, apply_projectile_speed_to_damage, apply_skill_functions, has_fixed_hit_time,
+    has_fixed_use_time, has_normal_speed,
 };
 pub(super) use self::extra::{skill_disabled, weapon_disabled};
 use self::full_dps::compute_full_dps;
@@ -140,7 +140,7 @@ fn prepare_skill_setup<'a>(
     base_db.add_list(&skill::support_color_mods(main, data, &base_db));
     apply_minion_damage(&mut base_db, &base_cfg);
     apply_cast_speed_to_projectile_speed(&mut base_db);
-    apply_projectile_speed_to_bow_damage(&mut base_db);
+    apply_projectile_speed_to_damage(&mut base_db);
     apply_far_shot(&mut base_db, &setup);
     apply_barrage_repeats(&mut base_db, &setup, &base_cfg);
     apply_repeats(

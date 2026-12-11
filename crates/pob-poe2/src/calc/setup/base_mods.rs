@@ -224,6 +224,7 @@ pub(super) fn seed_base(env: &mut Env, class: Option<&TreeClass>, constants: &Po
         per_level("Accuracy", ACCURACY_PER_LEVEL, -ACCURACY_PER_LEVEL),
         base("CritMultiplier", BASE_CRIT_BONUS),
         base("ChaosResist", 0.0),
+        base("Multiplier:DemonFlameMaximum", 10.0),
         base("EnemyCurseLimit", 1.0),
         base("EnemyMarkLimit", 1.0),
         base("CharmLimit", 0.0),

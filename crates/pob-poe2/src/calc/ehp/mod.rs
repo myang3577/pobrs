@@ -366,7 +366,7 @@ fn enemy_accuracy(env: &Env, constants: &Poe2Constants) -> f64 {
         .accuracy
         .at_level(env.enemy_level)
         .round();
-    let v = env.enemy_db.combine(&["Accuracy"], &cfg());
+    let v = env.enemy_db.combine(&["Accuracy"], &cfg()).round();
     if v > 0.0 { v } else { table_acc }
 }
 
