@@ -8,6 +8,7 @@ use pob_data_gen::game_data::SkillDef;
 
 use super::SERVER_TICK_RATE;
 use super::skill::MainSkill;
+use super::skill_funcs::attached_brands as attached;
 use crate::calc::buffs::gems;
 use crate::calc::modlib::{modifier, set_skill_data, skill_data_flag, skill_data_num, value};
 use crate::calc::output::Poe1CalcOutput;
@@ -64,6 +65,19 @@ pub(in crate::calc) fn active_brands(env: &Env<'_>) -> Option<f64> {
                     .sum(ModType::Base, &["ActiveBrandLimit"], &skill.config());
             configured.min(limit)
         })
+        .reduce(f64::max)
+}
+
+/// The number of Brands attached to the enemy: the largest one of the Brand skills. `None`
+/// without a Brand skill.
+pub(in crate::calc) fn attached_brands(env: &Env<'_>) -> Option<f64> {
+    let configured = env
+        .config
+        .input_number("BrandsAttachedToEnemy")
+        .unwrap_or(0.0);
+    enabled_skills(env)
+        .filter(|(skill, _)| skill.has_type("Brand"))
+        .map(|(skill, _)| attached(configured, &skill.mod_db(env), &skill.config()))
         .reduce(f64::max)
 }
 

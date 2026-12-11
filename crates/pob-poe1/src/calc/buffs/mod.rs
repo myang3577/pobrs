@@ -107,7 +107,7 @@ pub(super) fn apply_enemy_effects(env: &mut Env<'_>, out: &mut Poe1CalcOutput) {
     apply_covered_effects(env);
     apply_enemy_modifiers(env);
     enemy_ailments::apply(env, out);
-    apply_malediction(env);
+    named::apply_enemy_states(&mut env.enemy_db);
     apply_exposures(env);
     named::consecrated_ground_on_enemy(env);
 }
@@ -137,19 +137,6 @@ fn apply_covered_effects(env: &mut Env<'_>) {
                 Mod::number(damage_taken, ModType::Inc, effect.min(20.0)).with_source(source),
             );
         }
-    }
-}
-
-/// Malediction makes the enemy deal less and take more damage (`CalcPerform.lua:973`).
-fn apply_malediction(env: &mut Env<'_>) {
-    if env
-        .enemy_db
-        .flag(&["HasMalediction"], &EvalConfig::default())
-    {
-        env.enemy_db
-            .add_mod(Mod::number("DamageTaken", ModType::Inc, 10.0).with_source("Malediction"));
-        env.enemy_db
-            .add_mod(Mod::number("Damage", ModType::Inc, -10.0).with_source("Malediction"));
     }
 }
 

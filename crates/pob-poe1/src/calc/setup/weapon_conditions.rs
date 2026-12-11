@@ -100,6 +100,7 @@ mod tests {
                 attack_speed_inc: 0.0,
                 crit_chance: 5.0,
                 range: None,
+                range_bonus: 0.0,
                 counts_as_all_1h,
             }),
             off_weapon: None,

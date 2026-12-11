@@ -193,6 +193,7 @@ pub(super) fn own_weapon(kind: &MinionKind<'_>, level: u32, env: &Env<'_>) -> We
         attack_speed_inc: 0.0,
         crit_chance: ATTACK_CRIT_CHANCE,
         range: def.attack_range,
+        range_bonus: 0.0,
         counts_as_all_1h: false,
     };
     weapon.damage[0] = (

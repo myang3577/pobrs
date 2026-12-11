@@ -1,11 +1,5 @@
 poe1/mods/#% chance to Trigger Level # Summon Spectral Wolf on Critical Strike with this Weapon
 poe1/mods/#% increased Attack Critical Strike Chance per # Accuracy Rating
 poe1/mods/Arrows that Pierce have +#% to Critical Strike Multiplier
-poe1/mods/Base Critical Strike Chance for Attacks with Weapons is #%
-poe1/mods/Base Spell Critical Strike Chance of Spells is equal to that of Main Hand Weapon
-poe1/mods/Maximum Critical Strike Chance is #%
-poe1/mods/Spell Skills cannot deal Critical Strikes except on final Repeat
 poe1/mods/Trigger Level # Summon Spectral Tiger on Critical Strike
 poe1/mods/Trigger Level # Summon Spectral Wolf on Critical Strike with Cleave or Reave
-poe1/mods/You have Perfect Agony if you've dealt a Critical Strike recently
-poe1/mods/You take #% increased Extra Damage from Critical Strikes

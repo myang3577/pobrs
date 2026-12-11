@@ -89,6 +89,7 @@ impl MainSkill<'_> {
             attack_speed_inc: 0.0,
             crit_chance: self.level.and_then(|l| l.crit_chance).unwrap_or(0.0),
             range: None,
+            range_bonus: 0.0,
             counts_as_all_1h: false,
         });
     }
@@ -122,6 +123,7 @@ pub(in crate::calc) fn main_hand(env: &Env<'_>) -> Option<WeaponData> {
         attack_speed_inc: 0.0,
         crit_chance: 0.0,
         range: None,
+        range_bonus: 0.0,
         counts_as_all_1h: false,
     })
 }

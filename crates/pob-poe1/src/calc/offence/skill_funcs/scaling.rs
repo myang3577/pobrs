@@ -1,6 +1,7 @@
 //! Skills whose damage scales with their duration, stages, or distance.
 
 use super::SkillFunc;
+use crate::calc::offence::skill::MainSkill;
 use crate::calc::offence::timing;
 use pob_core::mod_db::{EvalConfig, Mod, ModFlags, ModStore, ModTag, ModType, MultiplierTag};
 
@@ -178,6 +179,29 @@ pub(super) fn arrow_speed_to_area(func: &mut SkillFunc<'_, '_>) {
         "AreaOfEffect".clone_into(&mut area.name);
         func.db.add_mod(area);
     }
+}
+
+/// Additional range of the weapons of Cyclone. Two weapons give their average.
+pub(super) fn melee_range(func: &mut SkillFunc<'_, '_>) {
+    let db = &*func.db;
+    let bonus = |skill: &MainSkill<'_>, cfg: &EvalConfig| {
+        let sum = |names: [&str; 2]| {
+            let [flat, metres] = names.map(|name| db.sum(ModType::Base, &[name], cfg));
+            flat + 10.0 * metres
+        };
+        match skill.weapon.as_ref() {
+            Some(weapon) if weapon.range.is_some() => {
+                weapon.range_bonus + sum(["MeleeWeaponRange", "MeleeWeaponRangeMetre"])
+            }
+            _ => sum(["UnarmedRange", "UnarmedRangeMetre"]),
+        }
+    };
+    let main = bonus(func.skill, func.cfg);
+    let range = func
+        .skill
+        .off_hand_pass(func.env)
+        .map_or(main, |off| f64::midpoint(main, bonus(&off, &off.config())));
+    func.add("Multiplier:AdditionalMeleeRange", ModType::Base, range);
 }
 
 /// Rage that Rage Vortex sacrifices.

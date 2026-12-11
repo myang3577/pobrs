@@ -29,7 +29,7 @@ use self::hit::hit_pass::SERVER_TICK_RATE;
 use self::skill::minions::Minion;
 use self::skill::player::Player;
 use self::skill::{MainSkill, SkillActor};
-pub(in crate::calc) use self::skill_misc::{active_brands, totems_summoned};
+pub(in crate::calc) use self::skill_misc::{active_brands, attached_brands, totems_summoned};
 use self::timing::Timing;
 pub(in crate::calc) use self::timing::warcry::exert_mods;
 use super::output::Poe1CalcOutput;
@@ -403,6 +403,17 @@ pub(super) fn main_skill_supported_by(env: &Env<'_>, support_id: &str) -> bool {
 /// Whether the selected skill is used by a totem.
 pub(super) fn main_skill_is_totem(env: &Env<'_>) -> bool {
     MainSkill::resolve(env).is_some_and(|main| main.has_flag("totem"))
+}
+
+/// Whether the player itself uses the selected skill.
+pub(super) fn main_skill_is_self_cast(env: &Env<'_>) -> bool {
+    MainSkill::resolve(env)
+        .is_some_and(|main| !main.is_ground_skill() && !main.has_type("Triggered"))
+}
+
+/// The query of the selected skill.
+pub(super) fn main_skill_config(env: &Env<'_>) -> EvalConfig {
+    MainSkill::resolve(env).map_or_default(|main| main.config())
 }
 
 /// Conditions that the main skill implies in combat, such as `AttackedRecently`.

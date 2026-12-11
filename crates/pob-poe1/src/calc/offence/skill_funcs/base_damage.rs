@@ -2,7 +2,7 @@
 
 use super::SkillFunc;
 use crate::calc::modlib::{round, skill_data_flag, skill_data_text};
-use pob_core::mod_db::{EvalConfig, ModStore, ModType};
+use pob_core::mod_db::{EvalConfig, Mod, ModFlags, ModStore, ModType};
 
 /// Casts that Dark Pact of Ruin needs for one Ruin stack of damage.
 const CASTS_TO_RUIN: f64 = 7.0;
@@ -47,6 +47,21 @@ pub(super) fn sacrifice_life(func: &mut SkillFunc<'_, '_>) {
     let added = (life * percent / 100.0 * func.data("sacrificeLifeAsChaos") / 100.0).floor();
     for bound in ["ChaosMin", "ChaosMax"] {
         func.add(bound, ModType::Base, added);
+    }
+}
+
+/// Sacrificial Zeal adds a quarter of the mana cost as physical damage of spells.
+pub(super) fn sacrificial_zeal(func: &mut SkillFunc<'_, '_>) {
+    if !func.flag("Condition:SacrificialZeal") {
+        return;
+    }
+    let added = (func.out.stat("ManaCost") / 4.0).floor();
+    for bound in ["PhysicalMin", "PhysicalMax"] {
+        func.db.add_mod(
+            Mod::number(bound, ModType::Base, added)
+                .with_flags(ModFlags::SPELL)
+                .with_source("Sacrificial Zeal"),
+        );
     }
 }
 

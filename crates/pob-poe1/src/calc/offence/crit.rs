@@ -5,7 +5,7 @@ use pob_core::mod_db::{EvalConfig, KeywordFlags, Mod, ModDB, ModStore, ModType};
 
 use super::super::modlib::{round, skill_data_num};
 use super::super::setup::Env;
-use super::MainSkill;
+use super::skill::{MainSkill, main_hand};
 
 /// Critical strike chances of a skill at each stage of `CalcOffence` and the critical strike
 /// multiplier.
@@ -112,6 +112,50 @@ fn crit_rolls(
     (pre_bifurcate, chance, use_chance)
 }
 
+/// Base critical strike chance in percent, before modifiers.
+fn base_chance(db: &dyn ModStore, skill: &MainSkill<'_>, env: &Env<'_>, cfg: &EvalConfig) -> f64 {
+    if db.flag(&["BaseCritFromMainHand"], cfg) {
+        return main_hand(env).map_or(0.0, |weapon| weapon.crit_chance);
+    }
+    let armed = skill
+        .weapon
+        .as_ref()
+        .is_some_and(|weapon| weapon.item_type != "None");
+    let weapon_chance = db
+        .override_val(&["WeaponBaseCritChance"], cfg)
+        .and_then(|value| value.as_number());
+    match weapon_chance {
+        Some(chance) if armed && skill.is_attack() => chance,
+        _ => skill.base_crit(),
+    }
+}
+
+/// Critical strike chance in percent of a spell that only deals critical strikes on its final
+/// repeat. `None` for other skills.
+fn final_repeat_chance(
+    db: &dyn ModStore,
+    env: &Env<'_>,
+    cfg: &EvalConfig,
+    repeats: f64,
+) -> Option<f64> {
+    if !db.flag(
+        &["SpellSkillsCannotDealCriticalStrikesExceptOnFinalRepeat"],
+        cfg,
+    ) {
+        return None;
+    }
+    if repeats <= 1.0 {
+        return Some(0.0);
+    }
+    if !db.flag(&["SpellSkillsAlwaysDealCriticalStrikesOnFinalRepeat"], cfg) {
+        return None;
+    }
+    Some(match env.config.text("repeatMode").unwrap_or("AVERAGE") {
+        "AVERAGE" => 100.0 / repeats,
+        _ => 100.0,
+    })
+}
+
 /// `SelfCritChance` base, increased, and more modifiers of the enemy (for example Brittle), which
 /// add to the critical strike chance of hits against it.
 fn self_crit_mods(enemy_db: &dyn ModStore) -> (f64, f64, f64) {
@@ -166,9 +210,13 @@ pub(super) fn crit(
     skill: &MainSkill<'_>,
     env: &Env<'_>,
     cfg: &EvalConfig,
-    accuracy_chance: f64,
+    (accuracy_chance, repeats): (f64, f64),
 ) -> Option<Crit> {
     if db.flag(&["NeverCrit"], cfg) {
+        return None;
+    }
+    let final_repeat = final_repeat_chance(db, env, cfg, repeats);
+    if final_repeat == Some(0.0) {
         return None;
     }
     let chance_override = db
@@ -184,16 +232,20 @@ pub(super) fn crit(
         } else {
             let (self_base, self_inc, self_more) = self_crit_mods(&env.enemy_db);
             (
-                skill.base_crit(),
+                base_chance(db, skill, env, cfg),
                 db.sum(ModType::Base, &["CritChance"], cfg) + self_base,
                 db.sum(ModType::Inc, &["CritChance"], cfg) + self_inc,
                 db.more(&["CritChance"], cfg) * self_more,
             )
         };
+        let cap = ["CritChanceCap"];
+        let global = EvalConfig::default();
         let cap = db
-            .sum(ModType::Base, &["CritChanceCap"], &EvalConfig::default())
+            .override_val(&cap, &global)
+            .and_then(|value| value.as_number())
+            .unwrap_or_else(|| db.sum(ModType::Base, &cap, &global))
             .max(0.0);
-        let chance = scaled_chance(base, added, inc, more, cap);
+        let chance = final_repeat.unwrap_or_else(|| scaled_chance(base, added, inc, more, cap));
         let (pre_bifurcate, effective, use_chance) = crit_rolls(
             db,
             cfg,

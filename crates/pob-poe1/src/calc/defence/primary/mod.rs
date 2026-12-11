@@ -295,6 +295,16 @@ fn slot_outputs(env: &mut Env<'_>, out: &mut Poe1CalcOutput) {
             "Evasion",
             "ColdResistOverCap",
         ),
+        (
+            "EnergyShieldIncreasedByChanceToBlockSpellDamage",
+            "EnergyShield",
+            "SpellBlockChance",
+        ),
+        (
+            "EnergyShieldIncreasedByChaosResistance",
+            "EnergyShield",
+            "ChaosResist",
+        ),
     ] {
         if flag(env, flag_name) {
             env.db

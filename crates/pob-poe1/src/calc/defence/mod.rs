@@ -109,6 +109,10 @@ pub(super) fn calculate_with(
     if let Some(brands) = super::offence::active_brands(env) {
         env.db.state.set_multiplier("ActiveBrand", brands);
     }
+    if let Some(brands) = super::offence::attached_brands(env) {
+        env.db.state.set_multiplier("BrandsAttachedToEnemy", brands);
+        env.enemy_db.state.set_multiplier("BrandsAttached", brands);
+    }
     super::shrines::apply(env);
     charges::calculate(env, out, false);
     if let Some((limit, summoned)) = super::offence::totems_summoned(env) {

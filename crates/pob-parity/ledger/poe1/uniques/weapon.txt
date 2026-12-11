@@ -32,7 +32,6 @@ poe1/uniques/The Goddess Scorned
 poe1/uniques/The Goddess Unleashed
 poe1/uniques/The Scales of Justice
 poe1/uniques/The Whispering Ice
-poe1/uniques/The Winds of Fate
 poe1/uniques/United in Dream
 poe1/uniques/Uul-Netol's Kiss
 poe1/uniques/Vix Lunaris

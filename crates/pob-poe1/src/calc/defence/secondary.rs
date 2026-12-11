@@ -267,7 +267,7 @@ fn dodge_and_avoidance(
         "CritExtraDamageReduction",
         env.db
             .sum(ModType::Base, &["ReduceCritExtraDamage"], cfg)
-            .clamp(0.0, 100.0),
+            .min(100.0),
     );
 }
 

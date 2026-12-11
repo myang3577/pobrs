@@ -51,7 +51,6 @@ poe1/mods/Grants Level # Vulnerability
 poe1/mods/Grants Level # Witchhunter's Pyre
 poe1/mods/Grants Level # Wrath
 poe1/mods/Grants Level # Zealotry
-poe1/mods/Grants Perfect Agony during effect
 poe1/mods/Righteous Fire grants #% increased Spell Damage
 poe1/mods/Steelskin grants #% additional Physical Damage Reduction
 poe1/mods/Trigger Commandment of Spite when Hit

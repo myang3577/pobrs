@@ -8,6 +8,7 @@ use super::super::skill_funcs::{self, SkillFunc};
 use super::super::timing::trauma::TraumaRates;
 use super::super::{costs, damage, skill_misc, timing};
 use super::breakdown::SkillStage;
+use super::crit_dot;
 use crate::calc::modlib::{self, hit_chance, modifier, round, skill_data_flag};
 use crate::calc::output::Poe1CalcOutput;
 use crate::calc::setup::Env;
@@ -155,10 +156,10 @@ fn record_crit(
     skill: &MainSkill<'_>,
     env: &Env<'_>,
     cfg: &EvalConfig,
-    accuracy_chance: f64,
+    (accuracy_chance, repeats): (f64, f64),
     out: &mut Poe1CalcOutput,
 ) -> Crit {
-    let crit = crit(db, skill, env, cfg, accuracy_chance).unwrap_or(Crit {
+    let crit = crit(db, skill, env, cfg, (accuracy_chance, repeats)).unwrap_or(Crit {
         pre_effective: 0.0,
         pre_bifurcate: 0.0,
         chance: 0.0,
@@ -278,9 +279,17 @@ pub(in crate::calc::offence) fn hit_pass<'a>(
         db.state.set_condition(cond, acc > life);
     }
     capture(SkillStage::Critical, skill, db, cfg);
-    let crit = record_crit(db, skill, env, cfg, accuracy.accuracy_chance, out);
+    let crit = record_crit(
+        db,
+        skill,
+        env,
+        cfg,
+        (accuracy.accuracy_chance, timing.repeats),
+        out,
+    );
     let crit_chance = crit.chance;
     let crit_mult = crit.multiplier;
+    crit_dot::apply(env, db, cfg);
     run_skill_func(skill_funcs::post_crit, env, skill, db, cfg, out);
     damage::prepare_hit(env, skill, db, cfg, &crit, out);
     // A skill with crit chance has crit in the past 8 seconds (`CalcOffence.lua:3316`).

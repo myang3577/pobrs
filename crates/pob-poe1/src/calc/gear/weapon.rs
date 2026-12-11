@@ -29,6 +29,8 @@ pub(in crate::calc) struct WeaponData {
     pub(in crate::calc) crit_chance: f64,
     /// Base weapon reach (`range`), if present.
     pub(in crate::calc) range: Option<f64>,
+    /// Range that the modifiers of the weapon add.
+    pub(in crate::calc) range_bonus: f64,
     /// Whether the weapon counts as every one handed melee weapon type (`countsAsAll1H`).
     pub(in crate::calc) counts_as_all_1h: bool,
 }
@@ -214,8 +216,7 @@ pub(in crate::calc) fn build(
     let crit_inc = local(mods, "CritChance", ModType::Inc, ModFlags::NONE)
         + alternate_quality("AlternateQualityLocalCritChancePer4Quality", 4.0);
     let crit_chance = (crit_base * (1.0 + crit_inc / 100.0) * 100.0).round() / 100.0;
-    let range = base.range
-        + local(mods, "WeaponRange", ModType::Base, ModFlags::NONE)
+    let range_bonus = local(mods, "WeaponRange", ModType::Base, ModFlags::NONE)
         + 10.0 * local(mods, "WeaponRangeMetre", ModType::Base, ModFlags::NONE);
     let mut weapon = WeaponData {
         item_type: item_type.to_owned(),
@@ -223,7 +224,8 @@ pub(in crate::calc) fn build(
         attack_rate,
         attack_speed_inc: speed_inc,
         crit_chance,
-        range: Some(range),
+        range: Some(base.range + range_bonus),
+        range_bonus,
         counts_as_all_1h: false,
     };
     for (key, value) in data_entries(mods, "WeaponData") {
