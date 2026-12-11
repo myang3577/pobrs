@@ -113,7 +113,7 @@ fn intimidating_cry_gives_exerted_attacks_double_damage() -> TestResult {
     let plain = evaluate(bundle_with_cry("Other Cry", &[])?, 1, &[], &[])?;
     let out = evaluate(bundle_with_cry("Intimidating Cry", &mods)?, 1, &[], &[])?;
     let uptime = uptime(&out, 5.0);
-    assert_close(out.stat("DoubleDamageChance"), uptime * 100.0);
+    assert_close(out.stat("MainHand.DoubleDamageChance"), uptime * 100.0);
     assert_close(out.stat("TotalDPS") / plain.stat("TotalDPS"), 1.0 + uptime);
     Ok(())
 }

@@ -82,6 +82,8 @@
 {"name":"ShockStacks","kind":"count","placeholder":1,"effects":[{"modifier":{"mod_type":"BASE","name":"Multiplier:ShockStacks","tags":[{"type":"Condition","var":"Effective"}]},"enemy":true,"amount":{"input":"ShockStacks","scale":1}}]}
 {"name":"conditionEnemyIntimidated","effects":[{"modifier":{"name":"Condition:Intimidated","tags":[{"type":"Condition","var":"Effective"}],"value":true},"enemy":true}]}
 {"name":"conditionEnemyCrushed","effects":[{"modifier":{"name":"Condition:Crushed","tags":[{"type":"Condition","var":"Effective"}],"value":true},"enemy":true}]}
+{"name":"conditionEnemyHallowingFlame","effects":[{"modifier":{"name":"Condition:HallowingFlame","tags":[{"type":"Condition","var":"Effective"}],"value":true},"enemy":true}]}
+{"name":"multiplierEnemyHallowingFlame","kind":"count","effects":[{"modifier":{"mod_type":"BASE","name":"Multiplier:HallowingFlame","tags":[{"type":"Condition","var":"Effective"}]},"amount":{"input":"multiplierEnemyHallowingFlame","scale":1},"enemy":true}]}
 {"name":"conditionEnemyUnnerved","effects":[{"modifier":{"name":"Condition:Unnerved","tags":[{"type":"Condition","var":"Effective"}],"value":true},"enemy":true}]}
 {"name":"conditionEnemyCoveredInAsh","effects":[{"modifier":{"mod_type":"BASE","name":"CoveredInAshEffect","value":20},"source":"Covered in Ash"}]}
 {"name":"conditionEnemyCoveredInFrost","effects":[{"modifier":{"mod_type":"BASE","name":"CoveredInFrostEffect","value":20},"source":"Covered in Frost"}]}

@@ -78,7 +78,7 @@ pub(in crate::calc::offence) fn finalize_combined_dps(
     if impale_dps > 0.0 {
         out.set("WithImpaleDPS", base_dps + impale_dps);
     }
-    let poison_avg = out.stat("PoisonDamage");
+    let poison_avg = out.stat("TotalPoisonAverageDamage");
     let mut combined_avg = base_dps;
     if show_avg {
         combined_avg +=

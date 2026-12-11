@@ -1,4 +1,4 @@
-//! Pact of Lycia and Pact of Beidat empowerment of eligible spells.
+//! Empowerment of eligible spells by pacts.
 
 use pob_data_gen::game_data::GameDataBundle;
 use pob_poe1::calc::Poe1CalcOutput;
@@ -190,5 +190,32 @@ fn beidat_adds_cascades_to_cascadable_spells() -> TestResult {
         average.stat("BeidatUpTimeRatio") / 100.0,
     );
     assert_eq!(maximum.stat("BeidatAdditionalCascades"), 1.0);
+    Ok(())
+}
+
+#[test]
+fn ktash_refunds_souls_and_shortens_the_soul_gain_prevention() -> TestResult {
+    let spell = SkillSpec {
+        types: &["Spell", "Damage", "Vaal"],
+        ..SkillSpec::spell("VaalSpell", "spell_damage", [100.0, 100.0], "FireMax")
+    };
+    let mut bundle = pact_bundle(
+        spell,
+        "PactOfKtash",
+        &[
+            ("KtashPactSoulRefundChance", "BASE", json!(100)),
+            ("KtashPactSoulGainPrevention", "BASE", json!(-50)),
+        ],
+    )?;
+    let skills = bundle.skills.iter_mut();
+    for skill in skills.filter(|skill| skill.id == "VaalSpell") {
+        skill.levels[0].soul_prevention_duration = Some(6.0);
+    }
+    let [normal, average, maximum] = pact_outputs(&bundle, "VaalSpell", "PactOfKtash")?;
+    let uptime = average.stat("KtashUpTimeRatio");
+    assert_close(average.stat("KtashSoulRefundChance"), uptime);
+    assert_close(maximum.stat("KtashSoulRefundChance"), 100.0);
+    assert_close(normal.stat("SoulGainPreventionDuration"), 6.006);
+    assert_close(maximum.stat("SoulGainPreventionDuration"), 3.003);
     Ok(())
 }

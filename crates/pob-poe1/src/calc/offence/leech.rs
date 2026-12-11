@@ -368,11 +368,13 @@ pub(super) fn calculate(
 }
 
 /// Sets the recovery from leech and on hit for each hit of a skill that shows its average damage.
+/// Such a skill has no recovery per second.
 pub(super) fn set_gain_per_hit(out: &mut Poe1CalcOutput) {
     for r in &RESOURCES {
         let n = r.name;
         let gain = out.stat(&format!("{n}LeechPerHit")) + out.stat(&format!("{n}OnHit"));
         out.set(&format!("{n}LeechGainPerHit"), gain);
+        out.stats.remove(&format!("{n}LeechGainRate"));
     }
 }
 

@@ -401,13 +401,17 @@ fn hits_to_die_inner(
         spec_run.ward = 0.0;
     }
     let mut pool = PoolState::from_spec(&spec_run);
+    let mut arctic_hits = if cycles > 1.0 { 0.0 } else { spec.arctic_hits };
     let mut num_hits = 0.0;
     let mut mult = 1.0;
     let mut cycles_ran = false;
     let mut damage_total = 0.0;
     while pool.life > 0.0 && *iterations < MAX_EHP_ITERATIONS {
         *iterations += 1;
-        let (dmg, total) = scaled_step_damage(damage_in, mult);
+        let arctic_share = (arctic_hits / mult).clamp(0.0, 1.0);
+        arctic_hits -= mult;
+        let taken = 1.0 - spec.arctic_mitigation * arctic_share;
+        let (dmg, total) = scaled_step_damage(damage_in, mult * taken);
         damage_total = total;
         gain.apply_pre_hit(&mut pool, &spec_run, mult, cycles);
         pool = reduce_pools_by_damage(Some(pool), dmg, &spec_run);

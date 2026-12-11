@@ -21,7 +21,7 @@ use super::super::timing::triggers::TriggerContext;
 use super::super::{SkillDetails, SkillUse, calculate_skill_with, skill_misc};
 use super::MainSkill;
 use super::player::Player;
-use crate::calc::buffs::enemy_ailments::SkillAilments;
+use crate::calc::buffs::enemy::ailments::SkillAilments;
 use crate::calc::buffs::flasks::PendingFlaskRecoveries;
 use crate::calc::defence;
 use crate::calc::gear::SlotItem;
@@ -47,6 +47,8 @@ pub(in crate::calc) struct Minion<'a> {
     casts: Vec<MainSkill<'a>>,
     /// The attributes of the minion.
     out: Poe1CalcOutput,
+    /// Whether the flasks of the player apply to the minion.
+    uses_flasks: bool,
     /// How many of the minions can be active. `None` for a minion without a limit.
     pub(in crate::calc) limit: Option<f64>,
 }
@@ -80,6 +82,7 @@ impl<'a> Minion<'a> {
         db.add_list(&modlib::extra_skill_mods(&summon_db, &cfg));
         db.add_list(&items.mods);
         base::add_strength(&mut db, env);
+        base::add_resistances(&mut db, env);
         db.add_list(&buffs::minion_modifiers(env, &summon_db, &cfg, kind.id));
         set_weapon_conditions(&mut db, &items);
         let mut weapon = items.weapon;
@@ -105,6 +108,7 @@ impl<'a> Minion<'a> {
             skill,
             casts,
             out: Poe1CalcOutput::default(),
+            uses_flasks: summon_db.flag(&["FlasksApplyToMinion"], &cfg),
             limit: limit.map(|name| active_limit(env, &summon_db, &cfg, name)),
         };
         if minion.kind.id == buffs::GUARDIAN
@@ -122,6 +126,13 @@ impl<'a> Minion<'a> {
         let own = casts::own_buffs(self);
         buffs::apply_buffs(env, &own, &mut self.env.db);
         buffs::apply_extra_auras(env, self.kind.id, &mut self.env.db);
+        if self.uses_flasks {
+            let flasks = &env.flask_recoveries;
+            self.env.db.add_list(&flasks.minion_mods);
+            for condition in &flasks.minion_conditions {
+                self.env.db.state.set_condition(condition, true);
+            }
+        }
     }
 
     /// Skills that a minion uses when it appears hit at the rate `summons_per_second`.
@@ -219,6 +230,7 @@ fn set_weapon_conditions(db: &mut ModDB<'_>, items: &MinionItems) {
             item_type: items.weapon.item_type.clone(),
             defences: None,
             weapon: Some(items.weapon.clone()),
+            off_weapon: None,
             abyssal_sockets: 0,
             sockets: Vec::new(),
             req: [0.0; 3],
@@ -273,6 +285,7 @@ fn actor_env<'e>(env: &'e Env<'_>, db: ModDB<'e>, gear: Vec<SlotItem>) -> Env<'e
         enemy_level: env.enemy_level,
         enemy: env.enemy.clone(),
         class_id: env.class_id,
+        class_attributes: env.class_attributes,
         gear,
         mode: env.mode,
         doc: env.doc,

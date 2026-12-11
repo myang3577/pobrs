@@ -4,8 +4,10 @@
 use pob_core::mod_db::{EvalConfig, ModStore, ModType};
 
 use super::super::skill::MainSkill;
+use super::super::skill_misc::weapon_range_for;
 use crate::calc::modlib::{modifier, round, skill_data_flag, skill_data_num};
 use crate::calc::output::Poe1CalcOutput;
+use crate::calc::setup::Env;
 
 /// `calcAreaMod`: the area modifier in whole percent steps.
 pub(super) fn area_mod(inc: f64, more: f64) -> f64 {
@@ -124,14 +126,28 @@ fn calc_tertiary(
     out.set("AreaOfEffectRadiusTertiaryMetres", final_radius / 10.0);
 }
 
+/// Radius of a skill that hits with the range of the weapons.
+fn weapon_radius(env: &Env<'_>, skill: &MainSkill<'_>, db: &dyn ModStore, cfg: &EvalConfig) -> f64 {
+    let main = weapon_range_for(skill, db, cfg);
+    let off = skill
+        .off_hand_pass(env)
+        .map_or(0.0, |off| weapon_range_for(&off, db, &off.config()));
+    main.max(off) + 2.0
+}
+
 /// Computes primary, secondary, and tertiary `AoE` modifiers and radii (`CalcOffence.lua:374-481`).
 pub(in crate::calc::offence) fn calculate(
+    env: &Env<'_>,
     skill: &MainSkill<'_>,
     db: &dyn ModStore,
     cfg: &EvalConfig,
     out: &mut Poe1CalcOutput,
 ) {
-    let radius_base = skill_data_num(db, cfg, "radius");
+    let radius_base = if skill_data_flag(db, cfg, "radiusIsWeaponRange") {
+        Some(weapon_radius(env, skill, db, cfg))
+    } else {
+        skill_data_num(db, cfg, "radius")
+    };
     // Aura mines need the area modifier for their aura radius (`CalcOffence.lua:1191`).
     let aura_mine = skill.has_flag("mine") && skill.has_type("Aura");
     if !(skill.has_flag("area") || radius_base.is_some() || aura_mine) {

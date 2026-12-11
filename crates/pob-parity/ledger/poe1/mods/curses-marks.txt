@@ -1,5 +1,0 @@
-poe1/mods/#% chance to Poison on Hit against Cursed Enemies
-poe1/mods/+#% chance to Ignite, Freeze, Shock, and Poison Cursed Enemies
-poe1/mods/Always Poison on Hit against Cursed Enemies
-poe1/mods/Grants Level # Vulnerability Curse Aura during Effect
-poe1/mods/Poison Cursed Enemies on hit

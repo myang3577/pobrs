@@ -1,3 +1,0 @@
-poe1/mods/Gain #% increased Armour per # Power for # seconds when you Warcry, up to a maximum of #%
-poe1/mods/Warcries grant Arcane Surge to you and Allies, with #% increased effect per # power, up to #%
-poe1/mods/Your Warcries inflict Hallowing Flame

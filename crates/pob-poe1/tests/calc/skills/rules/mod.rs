@@ -2,6 +2,7 @@
 
 mod base_damage;
 mod config_options;
+mod corpse;
 mod damage_over_time;
 mod explosive_arrow;
 mod flags;

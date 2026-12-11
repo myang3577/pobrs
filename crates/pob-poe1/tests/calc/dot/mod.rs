@@ -6,6 +6,7 @@ use serde_json::json;
 
 mod bleed_impale;
 mod full_dps;
+mod hands;
 mod poison_ignite;
 
 use crate::calc::fixtures::{eval_main, mapping_entry, set_skill_data};

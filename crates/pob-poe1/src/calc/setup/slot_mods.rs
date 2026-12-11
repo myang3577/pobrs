@@ -1,6 +1,27 @@
 //! Slot-specific changes of item modifiers: hand conditions, socketed-in slots, and slot numbers.
 
-use pob_core::mod_db::{Mod, ModTag, SocketedInTag};
+use pob_core::mod_db::{KeywordFlags, Mod, ModFlags, ModTag, SocketedInTag};
+
+/// Whether a modifier of a weapon only applies to attacks with it (`Item.lua`, "Convert accuracy,
+/// L/MGoH and PAD Leech modifiers to local").
+fn applies_to_hand(m: &Mod) -> bool {
+    let keywords = m.keyword_flags.is_empty() || m.keyword_flags == KeywordFlags::ATTACK;
+    match m.name.as_str() {
+        "Accuracy" => m.flags.is_empty() && keywords && m.tags.is_empty(),
+        "ImpaleChance" => m.flags != ModFlags::SPELL && keywords && m.tags.is_empty(),
+        "LifeOnHit" | "ManaOnHit" | "PhysicalDamageLifeLeech" | "PhysicalDamageManaLeech" => {
+            m.flags == ModFlags::ATTACK && keywords && m.tags.is_empty()
+        }
+        "PoisonChance" | "BleedChance" => {
+            let critical = matches!(
+                &m.tags[..],
+                [ModTag::Condition { var, .. }] if var == "CriticalStrike"
+            );
+            m.flags != ModFlags::SPELL && (m.tags.is_empty() || critical)
+        }
+        _ => false,
+    }
+}
 
 /// Weapon accuracy and weapon-local attack scaling only apply to that hand (`MainHandAttack`,
 /// `OffHandAttack`).
@@ -19,10 +40,6 @@ pub(in crate::calc) fn hand_conditions(slot: &str, mods: Vec<Mod>) -> Vec<Mod> {
                     condition.clone_into(var);
                 }
             }
-            let is_hand_accuracy = m.name == "Accuracy"
-                && m.flags.is_empty()
-                && m.keyword_flags.is_empty()
-                && m.tags.is_empty();
             let is_hand_attack_percent = m.tags.iter().any(|t| matches!(t, ModTag::PercentStat(_)))
                 && m.tags.iter().any(|t| {
                     matches!(
@@ -33,7 +50,7 @@ pub(in crate::calc) fn hand_conditions(slot: &str, mods: Vec<Mod>) -> Vec<Mod> {
                         }
                     )
                 });
-            if is_hand_accuracy || is_hand_attack_percent {
+            if applies_to_hand(&m) || is_hand_attack_percent {
                 m.with_tag(ModTag::condition(condition))
             } else {
                 m

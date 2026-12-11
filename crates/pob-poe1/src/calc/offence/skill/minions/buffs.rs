@@ -70,21 +70,23 @@ fn unpack(
 }
 
 /// The effect of buffs on the minion: increased effect in percent and the more multiplier.
-fn effect_on_self(db: &ModDB<'_>, names: &[&str]) -> (f64, f64) {
-    let cfg = EvalConfig::default();
-    (db.sum(ModType::Inc, names, &cfg), db.more(names, &cfg))
+fn effect_on_self(db: &ModDB<'_>, names: &[&str], cfg: &EvalConfig) -> (f64, f64) {
+    (db.sum(ModType::Inc, names, cfg), db.more(names, cfg))
 }
 
 /// Gives the buffs and the auras of the skills of `player`, and the buffs `own`, to the minion
 /// with the modifiers `db`.
 pub(super) fn apply_buffs(player: &Env<'_>, own: &[MinionBuff], db: &mut ModDB<'_>) {
-    let aura_effect = effect_on_self(db, &MINION_AURA_EFFECT);
-    let buff_effect = effect_on_self(db, &MINION_BUFF_EFFECT);
     let mut merged: BTreeMap<String, Vec<Mod>> = BTreeMap::new();
     for buff in player.minion_buffs.iter().chain(own) {
         let mut m = buff.m.clone();
         if !buff.unscalable {
-            let (inc, more) = if buff.aura { aura_effect } else { buff_effect };
+            let names: &[&str] = if buff.aura {
+                &MINION_AURA_EFFECT
+            } else {
+                &MINION_BUFF_EFFECT
+            };
+            let (inc, more) = effect_on_self(db, names, &buff.cfg);
             let scale = (1.0 + (buff.inc + inc) / 100.0) * buff.more * more;
             scale_mod_with(&mut m, scale, &player.db.state);
         }
@@ -124,7 +126,7 @@ pub(super) fn apply_extra_auras(player: &Env<'_>, minion_id: &str, db: &mut ModD
 }
 
 fn add_auras(player: &Env<'_>, auras: impl Iterator<Item = Mod>, db: &mut ModDB<'_>) {
-    let (inc, more) = effect_on_self(db, &MINION_AURA_EFFECT);
+    let (inc, more) = effect_on_self(db, &MINION_AURA_EFFECT, &EvalConfig::default());
     let scale = (1.0 + inc / 100.0) * more;
     for mut m in auras {
         scale_mod_with(&mut m, scale, &player.db.state);

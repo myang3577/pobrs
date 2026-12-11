@@ -1,8 +1,10 @@
 //! Item defences, resistances, and defensive keystones.
 
-use crate::{Gear, Node, Spec, TestResult, item, run};
+use serde_json::{Value, json};
 
-use crate::calc::fixtures::START_NODE;
+use crate::{Gear, Node, Spec, TestResult, base_json, data, item, run};
+
+use crate::calc::fixtures::{START_NODE, eval_bundle};
 
 #[test]
 fn configured_stationary_armour_is_excluded_from_tree_increases() -> TestResult {
@@ -244,5 +246,45 @@ fn against_you_attack_damage_mod_raises_enemy_physical_damage() -> TestResult {
     let diff = boosted.stat("totalEnemyDamageIn") - base.stat("totalEnemyDamageIn");
     assert!((diff - 6.0).abs() < 1e-6, "diff={diff}");
     assert!(boosted.stat("PhysicalEnemyDamage") > base.stat("PhysicalEnemyDamage"));
+    Ok(())
+}
+
+#[test]
+fn maximum_resistance_can_need_armour_on_all_items() -> TestResult {
+    let mut bundle = data()?;
+    let armour = json!({
+        "armour_min": 50, "armour_max": 50, "evasion_min": 0, "evasion_max": 0,
+        "energy_shield_min": 0, "energy_shield_max": 0, "ward_min": 0, "ward_max": 0,
+        "block_chance": 0, "movement_penalty": 0
+    });
+    for kind in ["Helmet", "Gloves", "Boots"] {
+        let base = base_json(&format!("Test {kind}"), kind, &armour, &Value::Null);
+        bundle.bases.push(serde_json::from_value(base)?);
+    }
+    let worn = |slot, base: &str| Gear {
+        slot,
+        text: item(base, &[]),
+    };
+    let gear = [
+        worn("Body Armour", "Plate Vest"),
+        worn("Helmet", "Test Helmet"),
+        worn("Gloves", "Test Gloves"),
+        worn("Boots", "Test Boots"),
+    ];
+    let fire = |gear: &[Gear]| -> Result<f64, Box<dyn std::error::Error>> {
+        let line = &[
+            "+1% to all maximum Elemental Resistances if Equipped Helmet, Body Armour, Gloves, and Boots all have Armour",
+            "+300% to Fire Resistance",
+        ];
+        let spec = Spec {
+            gear,
+            nodes: &[2],
+            ..Spec::default()
+        };
+        let nodes = [START_NODE, Node(2, "Armour", "notable", line)];
+        Ok(eval_bundle(&spec, &nodes, &bundle)?.stat("FireResist"))
+    };
+    assert_eq!(fire(&gear[..3])?, 75.0);
+    assert_eq!(fire(&gear)?, 76.0);
     Ok(())
 }

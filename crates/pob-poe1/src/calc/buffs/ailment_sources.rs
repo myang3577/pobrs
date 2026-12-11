@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModTag, ModType, MultiplierTag};
 
-use super::enemy_ailments::{self, SkillAilments};
+use super::enemy::ailments::{self, SkillAilments};
 use super::gems::GemEffect;
 use crate::calc::modlib::modifier;
 use crate::calc::setup::Env;
@@ -51,7 +51,7 @@ pub(super) fn collect(
     let name = active.skill.name.as_str();
     sources
         .max_sums
-        .push(enemy_ailments::skill_max_sums(skill_db, player_db));
+        .push(ailments::skill_max_sums(skill_db, player_db));
     if skill_db.flag(&["Condition:CanWither"], cfg) {
         wither_source(sources, player_db, cfg);
     }

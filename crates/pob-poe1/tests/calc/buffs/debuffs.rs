@@ -44,7 +44,7 @@ fn enemy_consecrated_ground_scales_tree_and_active_flask_damage_taken() -> TestR
         ..Spec::default()
     };
     let nodes = &[START_NODE, node];
-    let baseline = run(&spec, nodes)?.stat("PhysicalHitAverage");
+    let baseline = run(&spec, nodes)?.stat("MainHand.PhysicalHitAverage");
     let spec = Spec {
         config: &[ground],
         ..spec
@@ -57,8 +57,8 @@ fn enemy_consecrated_ground_scales_tree_and_active_flask_damage_taken() -> TestR
         },
         nodes,
     )?;
-    assert_ratio(no_flask.stat("PhysicalHitAverage"), baseline, 1.18);
-    assert_ratio(active.stat("PhysicalHitAverage"), baseline, 1.31);
+    assert_ratio(no_flask.stat("MainHand.PhysicalHitAverage"), baseline, 1.18);
+    assert_ratio(active.stat("MainHand.PhysicalHitAverage"), baseline, 1.31);
     Ok(())
 }
 

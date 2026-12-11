@@ -1,8 +1,2 @@
-poe1/uniques/Aukuna's Will
-poe1/uniques/Haemophilia
+# upstream error: a hole in its tag list makes the modifier apply without Sacrificial Zeal
 poe1/uniques/Hand of the Fervent
-poe1/uniques/Hrimburn
-poe1/uniques/Kaom's Spirit
-poe1/uniques/Nightgrip
-poe1/uniques/Snakebite
-poe1/uniques/The Celestial Brace

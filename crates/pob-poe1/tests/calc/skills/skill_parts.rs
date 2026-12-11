@@ -243,15 +243,15 @@ fn concoction_adds_life_flask_chaos_damage_only_on_part_two_with_flask() -> Test
     };
     // Divine Life Flask: 2400 * 1.20 * 1.65 = 4752; 20% = 950.4 added chaos.
     let part2 = eval_part(2, &flask_gear)?;
-    assert_close(part2.stat("ChaosMinBase"), 100.0 + 950.4);
-    assert_close(part2.stat("ChaosMaxBase"), 200.0 + 950.4);
+    assert_close(part2.stat("MainHand.ChaosMinBase"), 100.0 + 950.4);
+    assert_close(part2.stat("MainHand.ChaosMaxBase"), 200.0 + 950.4);
     // Part 1 ("No Flask") and absent life flask contribute 0.
     let part1 = eval_part(1, &flask_gear)?;
-    assert_close(part1.stat("ChaosMinBase"), 100.0);
-    assert_close(part1.stat("ChaosMaxBase"), 200.0);
+    assert_close(part1.stat("MainHand.ChaosMinBase"), 100.0);
+    assert_close(part1.stat("MainHand.ChaosMaxBase"), 200.0);
     let no_flask = eval_part(2, &[])?;
-    assert_close(no_flask.stat("ChaosMinBase"), 100.0);
-    assert_close(no_flask.stat("ChaosMaxBase"), 200.0);
+    assert_close(no_flask.stat("MainHand.ChaosMinBase"), 100.0);
+    assert_close(no_flask.stat("MainHand.ChaosMaxBase"), 200.0);
     assert!(part2.stat("PoisonDPS") > part1.stat("PoisonDPS"));
     Ok(())
 }
@@ -284,8 +284,8 @@ fn concoction_excludes_hybrid_flask_life_recovery() -> TestResult {
         ..Spec::default()
     })?;
     let out = calculate_build(&doc, &tree(&[START_NODE])?, &bundle, &consts)?;
-    assert_close(out.stat("ChaosMinBase"), 100.0);
-    assert_close(out.stat("ChaosMaxBase"), 200.0);
+    assert_close(out.stat("MainHand.ChaosMinBase"), 100.0);
+    assert_close(out.stat("MainHand.ChaosMaxBase"), 200.0);
     assert_eq!(out.stat("LifeFlaskRecovery"), 0.0);
     Ok(())
 }

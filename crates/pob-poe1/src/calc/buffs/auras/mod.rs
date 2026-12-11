@@ -13,7 +13,7 @@ use pob_data_gen::constants::Poe1Constants;
 
 use super::ailment_sources::{self, AilmentSources};
 use super::curses::{self, CursePass, CurseSource};
-use super::debuffs::DebuffPass;
+use super::enemy::debuffs::DebuffPass;
 use super::gems::buff_effect::{
     ActiveSkillMeta, TotemAuras, aura_scale, buff_scale, build_skill_buff_setup, skill_cfg,
     warcry_scale,
@@ -204,7 +204,8 @@ impl BuffPass {
             return;
         }
         if matches!(meta.effect_type.as_str(), "Debuff" | "AuraDebuff") {
-            self.debuffs.add(buff_name, m, meta, skill_db, cfg);
+            let stores = (player_db.as_dyn(), skill_db.as_dyn());
+            self.debuffs.add(buff_name, m, meta, stores, cfg);
             return;
         }
         if meta.effect_type == "Warcry" {
@@ -411,7 +412,7 @@ pub(in crate::calc) fn apply(
         );
     }
     // Curse effect on the enemy must be known before the curses are scaled.
-    super::apply_enemy_modifiers(env);
+    super::enemy::modifiers::apply(env);
     let guardian = Guardian::find(env);
     if let Some(guardian) = guardian.as_ref().filter(|_| env.mode.effective()) {
         guardian.apply_enemy_modifiers(env);
@@ -439,6 +440,7 @@ pub(in crate::calc) fn apply(
     }
     minion_casts::add_spectre_mods(env, &mut pass);
     commit_buff_pass(env, pass, out);
+    super::named::share_hallowing_flame(env);
     super::apply_extra_auras(env);
     if let Some(guardian) = guardian.as_ref().filter(|_| env.mode.buffs()) {
         guardian.apply_extra_auras(env);
@@ -482,7 +484,6 @@ fn commit_buff_pass(env: &mut Env<'_>, mut pass: BuffPass, out: &mut Poe1CalcOut
     pass.ailment_sources.commit(env);
     curses::extra::collect(env, &mut pass.curses);
     curses::apply(env, pass.curses, out);
-    pass.debuffs.apply(env);
     pass.totem_auras.apply(&mut env.db);
     pass.minion_buffs.commit(env);
     // Each merged self buff counts once, except buffs of `thisIsNotABuff` skills
@@ -507,6 +508,8 @@ fn commit_buff_pass(env: &mut Env<'_>, mut pass: BuffPass, out: &mut Poe1CalcOut
         .into_values()
         .flatten()
         .for_each(|m| env.db.add_mod(m));
+    // A debuff can depend on the buffs of its skill.
+    pass.debuffs.apply(env);
     ailment_sources::wither_player(env);
     // After the buffs, so that chilling areas benefit from them (`CalcPerform.lua:3477`).
     for m in pass.ailment_sources.chill_overrides(&env.db) {

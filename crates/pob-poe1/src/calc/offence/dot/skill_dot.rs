@@ -157,6 +157,7 @@ pub(in crate::calc::offence) fn calc_skill_dot(
 ) -> f64 {
     let global = EvalConfig::default();
     calc_decay(env, skill, db, cfg, out);
+    calc_dropped_burning_ground(env, db, cfg, out);
     let instance = dot_instance(env, skill, db, cfg, out);
     out.set("TotalDotInstance", instance);
     let ground = GROUND_DOTS
@@ -184,6 +185,36 @@ pub(in crate::calc::offence) fn calc_skill_dot(
     let shown = if ground.is_some() { instance } else { total };
     out.set("TotalDotCalcSection", shown);
     total
+}
+
+/// Burning ground that the player drops while moving.
+fn calc_dropped_burning_ground(
+    env: &Env<'_>,
+    db: &dyn ModStore,
+    cfg: &EvalConfig,
+    out: &mut Poe1CalcOutput,
+) {
+    let global = EvalConfig::default();
+    let base = env.db.sum(ModType::Base, &["DropsBurningGround"], &global);
+    if base <= 0.0 || db.flag(&["DealNoFire", "DealNoDamage"], cfg) {
+        return;
+    }
+    let taken_cfg = EvalConfig {
+        flags: ModFlags::DOT,
+        ..EvalConfig::default()
+    };
+    let dot_cfg = EvalConfig {
+        keyword_flags: KeywordFlags::FIRE_DOT,
+        ..taken_cfg.clone()
+    };
+    let damage = base
+        * damage_mods(&env.db, &dot_cfg, "Fire", 0.0)
+        * dot_multiplier(&env.db, &dot_cfg, "FireDotMultiplier", false)
+        * dot_effective_mult_with_taken_cfg(env, &dot_cfg, &taken_cfg, "Fire");
+    if damage > out.stat("BurningGroundDPS") {
+        out.set("BurningGroundDPS", damage);
+        out.set_flag("BurningGroundFromIgnite", false);
+    }
 }
 
 /// Decay of the Essence of Delirium (`DecayDPS`).

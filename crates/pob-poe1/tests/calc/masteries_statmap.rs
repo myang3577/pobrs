@@ -167,7 +167,7 @@ fn per_skill_stat_map_overrides_global_and_drives_buffs_and_supports() -> TestRe
     )?;
     assert_eq!(out.stat("Armour"), 100.0);
     // 16 base physical hit * 1.50 (overridden Brutality) = 24.
-    assert_eq!(out.stat("PhysicalHitAverage"), 24.0);
+    assert_eq!(out.stat("MainHand.PhysicalHitAverage"), 24.0);
     Ok(())
 }
 
