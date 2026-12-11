@@ -313,6 +313,8 @@ fn skill_effects(
         &effective_types,
     ) || lacks_required_item(env, &effective_types)
     {
+        // A disabled skill still counts as an aura (`CalcPerform.lua:2257`). It has no skill data.
+        record_skill_category(&effective_types, &active.skill.name, false, pass);
         return;
     }
     if let Some(mines) = setup.active_mine_count {
@@ -397,11 +399,9 @@ pub(in crate::calc) fn apply(
         .iter()
         .flat_map(|g| g.actives.iter().map(move |a| (&a.effect, g)))
         .filter_map(|(a, group)| {
+            // A disabled herald counts too (`CalcPerform.lua:2257`).
             let types = gems::link_supports(&group.supports, a.skill, &env.gear).1;
-            let cfg = skill_cfg(a, &types, group.slot.as_deref());
-            (types.contains("Herald")
-                && !skill_disabled(&env.db, &cfg, group.spec.source.is_some(), &types))
-            .then_some(a.skill.name.as_str())
+            types.contains("Herald").then_some(a.skill.name.as_str())
         })
         .collect();
     if env.mode.buffs() && !active_heralds.is_empty() {

@@ -13,6 +13,7 @@ mod calc {
     mod skill_fixtures;
     mod buffs {
         mod animate_guardian;
+        mod aura_counts;
         mod auras;
         mod curses;
         mod debuffs;
