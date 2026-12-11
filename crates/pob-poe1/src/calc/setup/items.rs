@@ -479,6 +479,7 @@ mod tests {
             req_int: 0,
             natural_max_level: 20,
             is_support: false,
+            listing: pob_data_gen::game_data::GemListing::Listed,
         }
     }
 

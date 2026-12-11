@@ -79,6 +79,12 @@ fn accepts_defaults_only_where_the_model_has_them() -> TestResult {
         diff("", r#"<Tree activeSpec="1"/><Config activeConfigSet="1"/>"#)?,
         NONE
     );
+    // Upstream reads the Calcs choice `nil` as 1, and any other choice is data.
+    let group = |choice: &str| {
+        format!(r#"<Skills><SkillSet><Skill mainActiveSkillCalcs="{choice}"/></SkillSet></Skills>"#)
+    };
+    assert_eq!(diff(&group("nil"), &group("1"))?, NONE);
+    assert_eq!(diff(&group("2"), &group("1"))?.len(), 1);
     for (loaded, saved) in [
         (r#"enabled="false""#, ""),
         (r#"enabled="nil""#, ""),

@@ -38,7 +38,10 @@ function hasGemPatchField(input: UpdateGemInput): boolean {
     input.quality !== undefined ||
     input.count !== undefined ||
     input.skillMineCount !== undefined ||
-    input.skillStageCount !== undefined
+    input.skillStageCount !== undefined ||
+    input.enableGlobal1 !== undefined ||
+    input.enableGlobal2 !== undefined ||
+    input.corruption !== undefined
   );
 }
 
@@ -72,13 +75,19 @@ function resolveOptionalCount(
 function updateGem(build: BuildView, input: UpdateGemInput): BuildView {
   validateGemUpdate(input);
   const { count, gemIndex, groupIndex, level, quality, skillMineCount, skillStageCount } = input;
+  const enabled = [input.enableGlobal1, input.enableGlobal2];
   return updateGemAt(build, [groupIndex, gemIndex], (gem) => ({
     ...gem,
+    corruption: input.corruption ?? gem.corruption,
     count: count ?? gem.count,
     level: level ?? gem.level,
     quality: quality ?? gem.quality,
     skill_mine_count: resolveOptionalCount(gem.skill_mine_count, skillMineCount),
     skill_stage_count: resolveOptionalCount(gem.skill_stage_count, skillStageCount),
+    vaal_skills: gem.vaal_skills.map((skill, index) => ({
+      ...skill,
+      enabled: enabled[index] ?? skill.enabled,
+    })),
   }));
 }
 

@@ -1,6 +1,7 @@
 // Sidebar rows, stat formula components, Full DPS rows, and Calcs skill inspection payloads.
 
 import type { NonFiniteKind, StatMap } from "./index";
+import type { SkillChoices, SkillChoicesUpdate } from "./skill-choices";
 
 /** Display unit of a stat formula component. */
 type BreakdownUnit = "multiplier" | "number" | "per_second" | "percent";
@@ -28,21 +29,23 @@ interface FullDpsSkillRow {
   readonly share_percent: number;
 }
 
-/**
- * Skill that the Calcs tab calculates in place of the main skill. Absent fields keep the values
- * of the build.
- */
+/** What the Calcs tab calculates. Without a group, it is the main skill. */
 interface CalcsSkillTarget {
   /** Zero-based skill group index in the active skill set. */
   readonly group_index?: number;
-  /** 1-based index in the `active_skills` of the group. */
-  readonly active_skill?: number;
-  /** 1-based part of the active skill. */
-  readonly skill_part?: number;
   /** Effects that apply. Absent for `effective`. */
   readonly mode?: CalcMode;
   /** Shows the minion of the skill in place of the player. */
   readonly show_minion?: boolean;
+}
+
+/** Choices of the Calcs tab about a skill group to change. */
+interface CalcsSkillChoicesInput {
+  readonly groupIndex: number;
+  /** 1-based index in the `active_skills` of the group. Absent keeps the active skill. */
+  readonly activeSkill?: number;
+  /** Choices of the active skill. */
+  readonly choices: SkillChoicesUpdate;
 }
 
 /** Effects that apply to a calculation. Each mode adds effects to the one before it. */
@@ -104,6 +107,8 @@ interface CalcsInspectView {
   readonly flags: Readonly<Record<string, boolean>>;
   readonly strings: Readonly<Record<string, string>>;
   readonly full_dps_skills: readonly FullDpsSkillRow[];
+  /** Choices of the skill. `null` when no gem grants it. */
+  readonly skill_choices: SkillChoices | null;
   readonly warnings: readonly string[];
   readonly sections: readonly CalcSectionView[];
   /** Whether the skill has a minion to show. */
@@ -188,6 +193,7 @@ export type {
   BreakdownModType,
   BreakdownUnit,
   CalcsInspectView,
+  CalcsSkillChoicesInput,
   CalcsSkillTarget,
   FullDpsSkillRow,
   SidebarRow,

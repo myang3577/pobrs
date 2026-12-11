@@ -53,7 +53,7 @@ impl MinionChoiceNames {
         skill: "skillMinionSkill",
         stat_sets: "MinionSkillIndexLookup",
     };
-    /// Names of [`GemSpec::minion_calcs`].
+    /// Names of [`super::CalcsChoices::minion`].
     pub const CALCS: Self = Self {
         minion: "skillMinionCalcs",
         skill: "skillMinionSkillCalcs",
@@ -110,7 +110,7 @@ impl GemSpec {
     pub fn minion_choices(&self) -> [(MinionChoiceNames, &MinionChoice); 2] {
         [
             (MinionChoiceNames::MAIN, &self.minion),
-            (MinionChoiceNames::CALCS, &self.minion_calcs),
+            (MinionChoiceNames::CALCS, &self.calcs.minion),
         ]
     }
 }
@@ -149,11 +149,11 @@ mod tests {
         assert_eq!(gems[0].minion.stat_set("SummonSpectrePlayer", 2), Some(4));
         assert_eq!(gems[0].minion.stat_set("SummonSpectrePlayer", 1), None);
         assert_eq!(
-            gems[0].minion_calcs.minion.as_deref(),
+            gems[0].calcs.minion.minion.as_deref(),
             Some("Metadata/Monsters/A")
         );
-        assert_eq!(gems[0].minion_calcs.skill, Some(3));
-        assert!(gems[1].minion.is_empty() && gems[1].minion_calcs.is_empty());
+        assert_eq!(gems[0].calcs.minion.skill, Some(3));
+        assert!(gems[1].minion.is_empty() && gems[1].calcs.is_empty());
         Ok(())
     }
 }

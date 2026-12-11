@@ -44,8 +44,10 @@ function demoGem(nameSpec: string, isSupport: boolean, quality: number): GemView
   return {
     // Both demo gems are Strength gems.
     color: "str",
+    corruption: null,
     count: 1,
     enabled: !isSupport,
+    is_granted: false,
     is_support: isSupport,
     level: 20,
     name_spec: nameSpec,
@@ -54,6 +56,7 @@ function demoGem(nameSpec: string, isSupport: boolean, quality: number): GemView
     skill_mine_count: null,
     skill_part: null,
     skill_stage_count: null,
+    vaal_skills: [],
   };
 }
 
@@ -116,12 +119,14 @@ function demoSkillGroups(game: Game, evaluated: boolean): readonly SkillGroupVie
       ...demoSpirit(game, evaluated),
       enabled: true,
       gems,
+      granted_by: null,
       group_count: null,
       imbued_support: null,
       include_in_full_dps: false,
       is_persistent_buff: false,
       label: "Main",
       main_active_skill: 1,
+      main_active_skill_calcs: 1,
       slot: "Weapon 1",
       source: null,
       weapon_sets: mockWeaponSets(game),

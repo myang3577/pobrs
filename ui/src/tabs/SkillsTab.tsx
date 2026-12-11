@@ -7,7 +7,7 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 
 import type { BuildView, Game, GemOption, IpcClient } from "../backend/types";
-import type { RankSupportGems, SupportRanker } from "./skills/ranking/format-rank";
+import type { GemRanker, RankGems } from "./skills/ranking/format-rank";
 import { AddSkillGroupForm } from "./skills/AddSkillGroupForm";
 import type { BuildEdits } from "../state/use-build-edits";
 import type { JSX } from "react";
@@ -25,7 +25,7 @@ interface SkillsTabProps {
   readonly edits: BuildEdits;
   readonly listGems: (game: Game) => Promise<readonly GemOption[]>;
   readonly getGemTooltip: IpcClient["getGemTooltip"];
-  readonly rankSupportGems: RankSupportGems;
+  readonly rankGems: RankGems;
   /** Changes with each build edit. */
   readonly buildRevision: number;
 }
@@ -39,13 +39,13 @@ function SkillsTab({
   edits,
   listGems,
   getGemTooltip,
-  rankSupportGems,
+  rankGems,
   buildRevision,
 }: SkillsTabProps): JSX.Element {
   const gems = useGameList(listGems, game, { enabled: build !== undefined, loaded });
-  const ranker = useMemo<SupportRanker>(
-    () => ({ buildRevision, game, rank: rankSupportGems }),
-    [buildRevision, game, rankSupportGems],
+  const ranker = useMemo<GemRanker>(
+    () => ({ buildRevision, game, rank: rankGems }),
+    [buildRevision, game, rankGems],
   );
   return (
     <section aria-label="Skills" className="tab-panel">

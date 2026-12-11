@@ -11,7 +11,7 @@ type Failure = Box<dyn std::error::Error>;
 
 fn gem(name: &str, support: bool, req: [u32; 3], max_level: u32) -> serde_json::Value {
     json!({
-        "additional_granted_effect_ids": [], "granted_effect_display_order": [],
+        "additional_granted_effect_ids": [], "granted_effect_display_order": [], "listing": "listed",
         "id": format!("Gems/{name}{support}"), "name": name,
         "granted_effect_id": format!("{name}Id"), "tags": ["fire", "spell"],
         "req_str": req[0], "req_dex": req[1], "req_int": req[2],
@@ -89,6 +89,45 @@ fn is_empty_when_the_game_is_not_loaded() -> Result<(), Failure> {
     Ok(())
 }
 
+#[test]
+fn legacy_gems_are_in_the_gem_list_and_hidden_gems_are_not() -> Result<(), Failure> {
+    let listed = |name: &str, id: &str, listing: &str| {
+        let mut gem = gem(name, true, [0, 0, 100], 5);
+        gem["id"] = json!(id);
+        gem["granted_effect_id"] = json!(id);
+        gem["listing"] = json!(listing);
+        gem
+    };
+    let mut game_bundle = bundle(Game::Poe1)?;
+    game_bundle.data.gems = serde_json::from_value(json!([
+        listed("Cold Penetration", "AnOldColdPenetration", "legacy"),
+        listed("Cold Penetration", "ColdPenetration", "listed"),
+        listed(
+            "Awakened Cold Penetration",
+            "AwakenedColdPenetration",
+            "legacy"
+        ),
+        listed("Imbued Only", "ImbuedOnly", "imbued"),
+        listed("Item Only", "ItemOnly", "hidden"),
+    ]))?;
+    let mut state = AppState::default();
+    state.load_bundle(game_bundle);
+    let gems = state.list_gems(Game::Poe1);
+    let gems: Vec<_> = gems
+        .iter()
+        .map(|gem| (gem.skill_id.as_str(), gem.listing, gem.can_imbue))
+        .collect();
+    assert_eq!(
+        gems,
+        [
+            ("AwakenedColdPenetration", GemListing::Legacy, false),
+            ("ColdPenetration", GemListing::Listed, true),
+            ("ImbuedOnly", GemListing::Imbued, true),
+        ]
+    );
+    Ok(())
+}
+
 const TORNADO_BUILD: &str = r#"<PathOfBuilding><Build level="30" className="Marauder"/>
 <Tree activeSpec="1"><Spec classId="1" nodes="1"/></Tree>
 <Skills activeSkillSet="1"><SkillSet id="1"><Skill enabled="true">
@@ -112,7 +151,7 @@ fn skill(id: &str, part_count: usize) -> serde_json::Value {
 
 fn part_gem(name: &str, skill_id: &str) -> serde_json::Value {
     json!({
-        "additional_granted_effect_ids": [], "granted_effect_display_order": [],
+        "additional_granted_effect_ids": [], "granted_effect_display_order": [], "listing": "listed",
         "id": format!("Gems/{name}"), "name": name, "granted_effect_id": skill_id,
         "tags": [], "req_str": 0, "req_dex": 0, "req_int": 0,
         "natural_max_level": 20, "is_support": false,
