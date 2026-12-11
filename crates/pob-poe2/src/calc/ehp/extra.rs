@@ -172,23 +172,15 @@ fn chill_stacks(env: &Env, cfg: &EvalConfig) -> f64 {
 fn current_chill(env: &Env, max_chill: f64) -> f64 {
     let c = cfg();
     let chill_val = env.enemy_db.sum(ModType::Base, &["ChillVal"], &c);
-    let chill_cfg = EvalConfig {
-        source: Some("Chill".to_owned()),
-        ..EvalConfig::default()
-    };
-    let can_stack = flag(env, "ChillCanStack");
-    let chill_slow = if can_stack {
-        env.enemy_db
-            .sum(ModType::Base, &["Multiplier:ChillEffect"], &c)
-    } else {
-        -env.enemy_db.sum(ModType::Inc, &["ActionSpeed"], &chill_cfg)
-    };
+    let chill_effect = env
+        .enemy_db
+        .sum(ModType::Base, &["Multiplier:ChillEffect"], &c);
     let chilled = env.enemy_db.state.conditions.get("Chilled") == Some(&true);
-    if !(chilled || chill_val > 0.0 || chill_slow > 0.0) {
+    if !(chilled || chill_val > 0.0 || chill_effect > 0.0) {
         return 0.0;
     }
-    let current = chill_val.max(chill_slow).min(max_chill).max(0.0).floor();
-    if can_stack {
+    let current = chill_val.max(chill_effect).min(max_chill).max(0.0).floor();
+    if flag(env, "ChillCanStack") {
         current * chill_stacks(env, &c)
     } else {
         current

@@ -3,6 +3,7 @@
 use pob_core::mod_db::{ModStore, ModType};
 
 use super::ExtraOffenceInput;
+use crate::calc::damage::TYPES;
 use crate::calc::offence::accuracy::enemy_block_chance;
 use crate::calc::output::CalcOutput;
 
@@ -57,6 +58,12 @@ pub(super) fn record_spell_hit_scaling(inp: &ExtraOffenceInput<'_>, out: &mut Ca
     out.set("AncestralEmpowermentDamageEffect", 1.0);
     out.set("AncestralEmpowermentCombinedDamageEffect", 1.0);
     out.set("allMult", scaled_effect);
+
+    for (index, kind) in TYPES.iter().enumerate() {
+        if pass.hits.stored_hit_max[index] != 0.0 {
+            out.set(&format!("{kind}EffMult"), pass.hits.normal_mult[index]);
+        }
+    }
 
     out.set(
         "EnemyLifeRegen",

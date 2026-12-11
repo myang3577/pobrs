@@ -193,14 +193,8 @@ fn collect_pass_ailments(
     let (b_hit, b_crit) = flat_ailment_chances(ctx.env, ctx.db, pcfg, "Bleed", ctx.is_hit);
     let (p_hit, p_crit) = flat_ailment_chances(ctx.env, ctx.db, pcfg, "Poison", ctx.is_hit);
     let ignite_mult = ctx.env.game_const("IgniteChanceMultiplier", 20.0);
-    let (ignite_hit, ignite_crit) = threshold_ailment_chances(
-        ctx,
-        pcfg,
-        &pass.hits,
-        "Ignite",
-        IGNITE_SPEC.scales_from,
-        ignite_mult,
-    );
+    let (ignite_hit, ignite_crit) =
+        threshold_ailment_chances(ctx, pass, "Ignite", IGNITE_SPEC.scales_from, ignite_mult);
     let pass_div = if combines_hits || pass_count <= 1 {
         1.0
     } else {

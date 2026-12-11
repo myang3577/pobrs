@@ -11,6 +11,7 @@ mod implied_conditions;
 mod mageblood;
 #[cfg(test)]
 mod placeholder_tests;
+mod self_slows;
 mod view;
 
 use pob_core::mod_db::{EvalConfig, Mod, ModFlags, ModStore, ModTag, ModType, ModValue};

@@ -228,11 +228,10 @@ fn apply_enemy_inputs(env: &mut Env) {
         let stacks = env
             .config
             .number("enemyCriticalWeaknessStacks")
-            .unwrap_or(20.0)
-            .clamp(0.0, 20.0);
+            .unwrap_or(10.0)
+            .clamp(0.0, 10.0);
         env.enemy_db.add_mod(
-            Mod::number("SelfCritChance", ModType::Base, stacks / 2.0)
-                .with_source("Critical Weakness"),
+            Mod::number("SelfCritChance", ModType::Base, stacks).with_source("Critical Weakness"),
         );
     }
     for (flag, stat, src) in [
@@ -279,7 +278,7 @@ pub(super) fn apply_enemy_debuffs(env: &mut Env, skill_mods: &[Mod], skill_cfg: 
     apply_armour_break(env, &cfg);
     apply_chill_debuff(env, &cfg, skill_cfg, &skill_db);
     apply_shock_debuff(env, &cfg, skill_cfg, &skill_db);
-    super::enemy_modifiers::apply_enemy_self_slows(env);
+    super::self_slows::apply_self_slows(env);
     super::exposure::apply_exposure_debuffs(env, &cfg);
 }
 
@@ -297,7 +296,8 @@ fn apply_withered(env: &mut Env, cfg: &EvalConfig) {
     }
     let per_stack = env.db.max_val(&["WitherEffectStack"], cfg).unwrap_or(5.0);
     env.enemy_db.add_mod(
-        Mod::number("ChaosDamageTaken", ModType::Inc, per_stack * stacks).with_source("Withered"),
+        Mod::number("DamageTakenOverTime", ModType::Inc, per_stack * stacks)
+            .with_source("Withered"),
     );
 }
 
@@ -306,7 +306,7 @@ fn apply_armour_break(env: &mut Env, cfg: &EvalConfig) {
         return;
     }
     let inc = env.db.sum(ModType::Inc, &["FullyBrokenArmourEffect"], cfg);
-    let eff = 20.0 * (1.0 + inc / 100.0);
+    let eff = 25.0 * (1.0 + inc / 100.0);
     let stat = if env
         .db
         .flag(&["FullyBrokenArmourIncreasesAllDamageFromHits"], cfg)
@@ -415,10 +415,12 @@ fn apply_chill_debuff(
     let Some(mag) = compute_ailment_mag(env, cfg, &spec) else {
         return;
     };
-    // Stacking chill adds no slow, only the `CurrentChill` output (`CalcPerform.lua:3281`).
+    // Stacking chill adds no slow, only the `CurrentChill` output (`CalcPerform.lua:3349`).
     if !env.db.flag(&["ChillCanStack"], cfg) {
+        // The slowing potency of the enemy scales the slow but not the chill magnitude.
+        let slow = mag * super::self_slows::slow_effect_on_self(&env.enemy_db);
         env.enemy_db.add_mod(
-            Mod::number("ActionSpeed", ModType::Inc, -mag)
+            Mod::number("ActionSpeed", ModType::Inc, -slow)
                 .with_source("Chill")
                 .with_tag(ModTag::condition("Chilled")),
         );

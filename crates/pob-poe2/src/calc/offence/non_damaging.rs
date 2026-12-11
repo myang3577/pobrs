@@ -103,8 +103,7 @@ fn eval_shock_pass(ctx: &AilmentEnv<'_>, pass: &HandResult, res: &mut NonDamagin
     let shock_mult = ctx.env.game_const("ShockChanceMultiplier", 25.0);
     let (s_hit_raw, s_crit) = threshold_ailment_chances(
         ctx,
-        cfg,
-        &pass.hits,
+        pass,
         "Shock",
         [false, true, false, false, false],
         shock_mult,
