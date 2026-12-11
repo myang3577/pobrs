@@ -84,6 +84,10 @@ fn accepts_skill(ctx: &dyn ModStore, tag: &ModTag, cfg: &EvalConfig) -> bool {
         ModTag::SkillName(t) => gate::skill_name(ctx, t, cfg),
         ModTag::SkillId { skill_id } => cfg.skill_id.as_ref() == Some(skill_id),
         ModTag::SkillType { skill_type, neg } => cfg.skill_types.contains(skill_type) != *neg,
+        ModTag::SkillTypeList { skill_types, neg } => {
+            let has = |skill_type| cfg.skill_types.contains(skill_type);
+            skill_types.iter().any(has) != *neg
+        }
         ModTag::SkillPart { skill_parts, neg } => gate::skill_part(skill_parts, *neg, cfg),
         ModTag::BaseFlag { base_flag, neg } => gate::base_flag(base_flag, *neg, cfg),
         ModTag::SlotName { slot_name, neg } => (cfg.slot_name.as_ref() == Some(slot_name)) != *neg,

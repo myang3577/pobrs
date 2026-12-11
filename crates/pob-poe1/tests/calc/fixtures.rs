@@ -393,14 +393,14 @@ pub(in crate::calc) fn set_skill_data(
         .iter_mut()
         .find(|skill| skill.id == id)
         .ok_or("missing skill")?;
-    skill.base_mods = serde_json::from_value(json!([{
+    skill.base_mods.push(serde_json::from_value(json!({
         "name": "SkillData",
         "mod_type": "LIST",
         "value": {"key": key, "value": value},
         "flags": 0,
         "keyword_flags": 0,
         "tags": [],
-    }]))?;
+    }))?);
     Ok(())
 }
 

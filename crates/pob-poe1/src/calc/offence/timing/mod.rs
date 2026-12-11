@@ -1,18 +1,21 @@
-//! Skill timing, area, totems, and triggers: `Repeats`, `Cooldown`, `StoredUses`, `Duration`,
-//! `DurationMod`, `AreaOfEffect*`, `Totem*`, and `SkillTriggerRate`.
+//! Skill timing, area, totems, traps, warcries, and triggers: `Repeats`, `Cooldown`,
+//! `StoredUses`, `Duration`, `DurationMod`, `AreaOfEffect*`, `Totem*`, and `SkillTriggerRate`.
 
 mod area;
+mod duration;
+pub(super) mod hit_time;
+mod seals;
 pub(super) mod totems;
-mod triggers;
+pub(super) mod traps;
+pub(super) mod triggers;
+pub(super) mod warcry;
 
 use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModType};
 
-use self::area::{area_mod, calc_radius};
-pub(super) use self::triggers::trigger_rate;
 use super::SERVER_TICK_RATE;
 use super::skill::MainSkill;
 use crate::calc::buffs::gems;
-use crate::calc::modlib::{modifier, skill_data_flag, skill_data_num, value};
+use crate::calc::modlib::{modifier, skill_data_num};
 use crate::calc::output::Poe1CalcOutput;
 use crate::calc::setup::Env;
 
@@ -43,7 +46,7 @@ pub(super) fn hit_rate(out: &Poe1CalcOutput) -> f64 {
 /// all use this value.
 pub(super) fn dps_multiplier(skill: &MainSkill<'_>, db: &dyn ModStore, cfg: &EvalConfig) -> f64 {
     let base = skill_data_num(db, cfg, "dpsMultiplier").unwrap_or(1.0);
-    let stages = hit_time_override(skill, db, cfg).map_or(1.0, |over| over.stages);
+    let stages = hit_time::hit_time_override(skill, db, cfg).map_or(1.0, |over| over.stages);
     base * stages * (1.0 + db.sum(ModType::Inc, &["DPS"], cfg) / 100.0) * db.more(&["DPS"], cfg)
 }
 
@@ -60,25 +63,9 @@ fn can_repeat(skill: &MainSkill<'_>, db: &dyn ModStore, cfg: &EvalConfig) -> boo
         && !EXCLUDE.iter().any(|t| skill.has_type(t))
 }
 
-fn calc_duration(env: &Env<'_>, db: &dyn ModStore, cfg: &EvalConfig, out: &mut Poe1CalcOutput) {
-    let duration_mod = modifier(db, cfg, &["Duration", "PrimaryDuration"]).max(0.0);
-    out.set("DurationMod", duration_mod);
-    let duration_base = skill_data_num(db, cfg, "duration").unwrap_or(0.0)
-        + db.sum(ModType::Base, &["Duration", "PrimaryDuration"], cfg);
-    if duration_base <= 0.0 {
-        return;
-    }
-    let debuff = skill_data_flag(db, cfg, "debuff");
-    let debuff_mult = if debuff {
-        debuff_duration_mult(env, cfg)
-    } else {
-        1.0
-    };
-    let dur = duration_base * duration_mod * debuff_mult;
-    out.set(
-        "Duration",
-        (dur * SERVER_TICK_RATE).ceil() / SERVER_TICK_RATE,
-    );
+/// Cooldown recovery factor.
+fn cooldown_recovery(db: &dyn ModStore, cfg: &EvalConfig) -> f64 {
+    modifier(db, cfg, &["CooldownRecovery"])
 }
 
 pub(super) fn raw_cooldown(
@@ -95,7 +82,7 @@ pub(super) fn raw_cooldown(
         .override_val(&["CooldownRecovery"], cfg)
         .and_then(|v| v.as_number());
     Some(overridden.unwrap_or_else(|| {
-        let recovery = modifier(db, cfg, &["CooldownRecovery"]);
+        let recovery = cooldown_recovery(db, cfg);
         if recovery <= 0.0 {
             f64::INFINITY
         } else {
@@ -279,7 +266,7 @@ pub(super) fn calculate(
         out.set("RepeatCount", repeats);
         apply_repeat_damage_mods(env, db, cfg, repeats);
     }
-    calc_duration(env, db, cfg, out);
+    duration::calculate(env, db, cfg, out);
     if cfg.skill_part == Some(2)
         && matches!(skill.skill.id.as_str(), "Spark" | "SparkAltX" | "SparkAltY")
     {
@@ -291,10 +278,16 @@ pub(super) fn calculate(
     if skill.has_type("Hex") || skill.has_type("Mark") {
         out.set("CurseEffectMod", modifier(db, cfg, &["CurseEffect"]));
     }
-    let cooldown = calc_cooldown(skill, db, cfg);
+    let (cooldown, key) = if skill.has_type("Trapped") {
+        (traps::trap_cooldown(skill, db, cfg), "TrapCooldown")
+    } else {
+        (calc_cooldown(skill, db, cfg), "Cooldown")
+    };
     if let Some(cooldown) = cooldown {
-        out.set("Cooldown", cooldown);
+        out.set(key, cooldown);
     }
+    warcry::record(env, skill, db, cfg, out);
+    seals::calculate(skill, db, cfg, out);
     if let Some(base_uses) = skill.stored_uses() {
         let additional = db.sum(
             ModType::Base,
@@ -304,94 +297,6 @@ pub(super) fn calculate(
         out.set("StoredUses", f64::from(base_uses) + additional);
     }
     Timing { repeats, cooldown }
-}
-
-/// Skill id of Tornado of Elemental Turbulence.
-const TORNADO_SKILL_ID: &str = "TornadoAltY";
-
-/// Fixed hit time and stage count of a skill whose `preDamageFunc` sets `hitTimeOverride`
-/// (`act_dex.lua` Tornado of Elemental Turbulence: `damageInterval` and one hit per tornado).
-pub(super) struct HitTimeOverride {
-    pub(super) hit_time: f64,
-    pub(super) stages: f64,
-}
-
-/// Returns the hit time override of the main skill. `CalcActiveSkill.lua:686` uses the maximum
-/// stage count when the gem has no stage count, which is the only case the build XML parser
-/// exposes.
-pub(super) fn hit_time_override(
-    skill: &MainSkill<'_>,
-    db: &dyn ModStore,
-    cfg: &EvalConfig,
-) -> Option<HitTimeOverride> {
-    if skill.skill.id != TORNADO_SKILL_ID {
-        return None;
-    }
-    let hit_time = skill_data_num(db, cfg, "damageInterval").filter(|time| *time > 0.0)?;
-    let stages = db.sum(
-        ModType::Base,
-        &["Multiplier:TornadoofElementalTurbulenceMaxStages"],
-        cfg,
-    );
-    Some(HitTimeOverride {
-        hit_time,
-        stages: stages.max(1.0),
-    })
-}
-
-const DETONATION_RADIUS_BASE: f64 = 60.0;
-const AURA_RADIUS_BASE: f64 = 35.0;
-/// Throwing mines takes this much longer for each additional mine thrown.
-const EXTRA_THROW_TIME: f64 = 0.1;
-
-/// Sets the mine outputs of a mine skill (`CalcOffence.lua:1352-1412`). Returns the time that
-/// one mine takes (`timeOverride`), or `None` for a skill that is not a mine.
-pub(super) fn mine_time(
-    skill: &MainSkill<'_>,
-    db: &dyn ModStore,
-    cfg: &EvalConfig,
-    action_speed: f64,
-    cooldown: Option<f64>,
-    out: &mut Poe1CalcOutput,
-) -> Option<f64> {
-    if !skill.has_type("RemoteMined") {
-        return None;
-    }
-    let mut base_speed = 1.0 / db.sum(ModType::Base, &["MineLayingTime"], cfg);
-    let time_mod = modifier(db, cfg, &["SkillMineThrowingTime"]);
-    if time_mod > 0.0 {
-        base_speed /= time_mod;
-    }
-    let mut speed = base_speed * modifier(db, cfg, &["MineLayingSpeed"]) * action_speed;
-    let throw_count = if cooldown.is_some() {
-        1.0
-    } else {
-        value(db, cfg, "MineThrowCount")
-    };
-    let throw_count = db
-        .override_val(&["MineThrowCount"], cfg)
-        .and_then(|v| v.as_number())
-        .unwrap_or(throw_count);
-    out.set("MineThrowCount", throw_count);
-    if throw_count >= 1.0 {
-        speed /= 1.0 + (throw_count - 1.0) * EXTRA_THROW_TIME;
-    }
-    speed = speed.min(SERVER_TICK_RATE);
-    let laying_time = 1.0 / speed;
-    out.set("MineLayingSpeed", speed);
-    out.set("MineLayingTime", laying_time);
-
-    let inc = 1.0 + db.sum(ModType::Inc, &["MineDetonationAreaOfEffect"], cfg) / 100.0;
-    let more = db.more(&["MineDetonationAreaOfEffect"], cfg);
-    let detonation = calc_radius(DETONATION_RADIUS_BASE, area_mod(inc, more), 1.0);
-    out.set("MineDetonationRadius", detonation);
-    out.set("MineDetonationRadiusMetre", detonation / 10.0);
-    if skill.has_type("Aura") {
-        let aura = calc_radius(AURA_RADIUS_BASE, out.stat("AreaOfEffectMod"), 1.0);
-        out.set("MineAuraRadius", aura);
-        out.set("MineAuraRadiusMetre", aura / 10.0);
-    }
-    Some(laying_time / throw_count)
 }
 
 /// Frozen Sweep hits once per available Frozen Legion cooldown use.

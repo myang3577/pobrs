@@ -166,8 +166,12 @@ pub(in crate::calc::offence) fn calc_ignite(
     let cc = state.crit_chance / 100.0;
     let chance_per_hit = chances.ignite_hit * (1.0 - cc) + chances.ignite_crit * cc;
     out.set("IgniteChancePerHit", chance_per_hit);
-    let stacks =
-        state.hit_chance / 100.0 * (chance_per_hit / 100.0) * duration * state.speed.max(0.0);
+    let active = if state.on_death {
+        1.0
+    } else {
+        state.active(duration)
+    };
+    let stacks = state.hit_chance / 100.0 * (chance_per_hit / 100.0) * active;
     let stacks = stacks_with_override(db, "IgniteStackPotentialOverride", stacks, cfg);
     let (potential, roll_avg) = ailment_roll_avg(stacks, max_stacks);
     out.set("IgniteStackPotential", potential);
@@ -196,7 +200,7 @@ pub(in crate::calc::offence) fn calc_ignite(
         crit_avg,
     );
     out.set("IgniteChance", chance_out);
-    let base_dps = base_avg * IGNITE_PERCENT_BASE;
+    let base_dps = base_avg * IGNITE_PERCENT_BASE * state.exerted;
     if base_dps <= 0.0 {
         return 0.0;
     }

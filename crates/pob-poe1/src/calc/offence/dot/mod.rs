@@ -1,8 +1,10 @@
 //! Shared `DoT` multipliers, `Impale`, and skill-based `TotalDot` (`CalcOffence.lua`).
 
 mod ignite;
+mod poison;
 
 pub(super) use self::ignite::calc_ignite;
+pub(super) use self::poison::calc_poison;
 
 use pob_core::mod_db::{EvalConfig, KeywordFlags, ModFlags, ModStore, ModType};
 
@@ -275,11 +277,11 @@ pub(super) fn finalize_combined_dps(
         (total_dot + total_poison_dps + ignite_dps + bleed_dps + out.stat("BurningGroundDPS"))
             .min(DOT_DPS_CAP);
     let cull = super::cull::multiplier(db, cfg, out, hit_speed);
-    let plain_dps = total_dps + impale_dps + total_dot_dps;
-    let base_dps = if show_avg {
-        out.stat("AverageDamage")
+    let (base_dps, plain_dps) = if show_avg {
+        let average = out.stat("AverageDamage");
+        (average, average + impale_dps)
     } else {
-        total_dps
+        (total_dps, total_dps + impale_dps + total_dot_dps)
     };
     let poison_avg = out.stat("PoisonDamage") * out.stat("PoisonStacks").max(1.0);
     let mut combined_avg = base_dps;

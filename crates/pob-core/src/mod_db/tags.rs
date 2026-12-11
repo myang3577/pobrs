@@ -277,6 +277,13 @@ pub enum ModTag {
         /// Invert the result.
         neg: bool,
     },
+    /// Requires the skill to have any listed skill type (or none with `neg`).
+    SkillTypeList {
+        /// Skill type ids.
+        skill_types: Vec<u32>,
+        /// Invert the result.
+        neg: bool,
+    },
     /// Requires a skill part to match.
     SkillPart {
         /// Accepted skill parts. A single `skillPart` is a list of one.

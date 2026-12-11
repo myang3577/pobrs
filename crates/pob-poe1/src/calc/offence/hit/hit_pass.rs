@@ -1,6 +1,6 @@
 //! Speed, accuracy, critical strikes, and damage for one hit pass.
 
-use pob_core::mod_db::{EvalConfig, ModDB, ModStore, ModType};
+use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModType};
 
 use super::super::crit::{Crit, crit};
 use super::super::skill::MainSkill;
@@ -12,7 +12,7 @@ use crate::calc::setup::Env;
 
 pub(in crate::calc::offence) const SERVER_TICK_RATE: f64 = 1.0 / 0.033;
 
-pub(in crate::calc::offence) fn speed(
+fn speed(
     db: &dyn ModStore,
     skill: &MainSkill<'_>,
     env: &Env<'_>,
@@ -51,6 +51,27 @@ pub(in crate::calc::offence) fn speed(
         1.0 / final_speed
     };
     (final_speed, time, cast_rate)
+}
+
+/// Uses per second of an attack that alternates between both hands.
+fn both_hands_speed(
+    env: &Env<'_>,
+    off_hand: &MainSkill<'_>,
+    off_db: &ModDB<'_>,
+    main_speed: f64,
+    (action, totem_action): (f64, Option<f64>),
+    timing: &timing::Timing,
+) -> f64 {
+    let cfg = off_hand.config();
+    let off_speed = timing::triggers::triggered_speed(off_db, &cfg).map_or_else(
+        || speed(off_db, off_hand, env, &cfg, action, totem_action, timing).0,
+        |(speed, _)| speed,
+    );
+    if main_speed == 0.0 || off_speed == 0.0 {
+        0.0
+    } else {
+        2.0 / (1.0 / main_speed + 1.0 / off_speed)
+    }
 }
 
 /// Sets `Accuracy`, `AccuracyHitChance`, and `HitChance`. Returns the accuracy hit chance.
@@ -137,28 +158,40 @@ fn record_crit(
 }
 
 /// Speed, hit chance, critical strikes, and average damage of one weapon pass. Sets `TotalDPS`.
-pub(in crate::calc::offence) fn hit_pass(
-    env: &Env<'_>,
-    skill: &MainSkill<'_>,
+/// `off_hand` is the other pass of the first pass of two. Returns the modifiers of attacks that
+/// warcries exert, which the other pass also gets.
+pub(in crate::calc::offence) fn hit_pass<'a>(
+    env: &Env<'a>,
+    (skill, off_hand): (&MainSkill<'a>, Option<(&MainSkill<'a>, &ModDB<'_>)>),
     db: &mut ModDB<'_>,
     cfg: &EvalConfig,
     out: &mut Poe1CalcOutput,
     capture: &mut impl FnMut(SkillStage<'_>, &MainSkill<'_>, &ModDB<'_>, &EvalConfig),
-) -> timing::Timing {
+) -> (timing::Timing, Vec<Mod>) {
     let action_speed = out.stat("ActionSpeedMod").max(f64::EPSILON);
     let timing = timing::calculate(env, skill, db, cfg, out);
     let totem_action = timing::totems::calculate(env, skill, db, cfg, action_speed, out);
     capture(SkillStage::Speed, skill, db, cfg);
-    let (skill_speed, time, cast_rate) =
-        speed(db, skill, env, cfg, action_speed, totem_action, &timing);
-    let (skill_speed, time) = timing::mine_time(skill, db, cfg, action_speed, timing.cooldown, out)
-        .map_or((skill_speed, time), |laid| {
-            let time = timing.cooldown.map_or(laid, |cooldown| laid.max(cooldown));
-            (1.0 / time, time)
-        });
-    out.set("Speed", skill_speed);
-    out.set("Time", time);
-    timing::totems::apply_fire_once(skill, db, cfg, cast_rate, out);
+    let throw_time = timing::traps::throw_time(env, skill, db, cfg, action_speed, out);
+    let skill_speed = if let Some(thrown) = throw_time {
+        let time = timing
+            .cooldown
+            .map_or(thrown, |cooldown| thrown.max(cooldown));
+        set_speed(1.0 / time, out);
+        out.stat("Speed")
+    } else if let Some((speed, time)) = timing::triggers::triggered_speed(db, cfg) {
+        set_speed(speed, out);
+        out.set("TriggerTime", time);
+        speed
+    } else {
+        let (speed, _, cast_rate) = speed(db, skill, env, cfg, action_speed, totem_action, &timing);
+        set_speed(speed, out);
+        timing::totems::apply_fire_once(skill, db, cfg, cast_rate, out);
+        if !skill.is_attack() {
+            out.set("CastRate", cast_rate);
+        }
+        speed
+    };
     costs::calculate(skill, db, cfg, out);
     // Cost-based added damage (`PercentStat` on `LifeCost`) and Manaforged Arrows (`ManaCost`)
     // read these from the skill store.
@@ -183,11 +216,16 @@ pub(in crate::calc::offence) fn hit_pass(
                 0.0
             },
     );
-    let trigger = timing::trigger_rate(env, skill, db, cfg, timing.cooldown, out);
-    let skill_speed = trigger.unwrap_or(skill_speed);
-    if !skill.is_attack() {
-        out.set("CastRate", cast_rate);
-    }
+    timing::hit_time::record(skill, db, cfg, out);
+    let exerted = if skill.is_off_hand() {
+        Vec::new()
+    } else {
+        let uses = off_hand.map_or(skill_speed, |(off, off_db)| {
+            let action = (action_speed, totem_action);
+            both_hands_speed(env, off, off_db, skill_speed, action, &timing)
+        });
+        timing::warcry::exert(env, skill, db, cfg, uses, out)
+    };
     let accuracy = hit(db, skill, env, cfg, out);
     capture(SkillStage::Accuracy(&accuracy), skill, db, cfg);
     if skill.is_attack() {
@@ -215,15 +253,28 @@ pub(in crate::calc::offence) fn hit_pass(
     out.set("AverageHit", average_hit);
     capture(SkillStage::AverageHit(out), skill, db, cfg);
     out.set("AverageDamage", average);
-    if let Some(over) = timing::hit_time_override(skill, db, cfg) {
-        out.set("HitTime", over.hit_time);
-        out.set("HitSpeed", 1.0 / over.hit_time);
-    }
     timing::frozen_sweep_timing(env, skill, cfg, out);
     let hit_speed = out.stats.get("HitSpeed").copied().unwrap_or(skill_speed);
-    out.set(
-        "TotalDPS",
-        average * hit_speed * timing::dps_multiplier(skill, db, cfg),
-    );
-    timing
+    let multiplier = timing::dps_multiplier(skill, db, cfg) * quantity_multiplier(db, cfg, out);
+    out.set("TotalDPS", average * hit_speed * multiplier);
+    (timing, exerted)
+}
+
+/// Sets the uses per second, and the time of one use.
+fn set_speed(speed: f64, out: &mut Poe1CalcOutput) {
+    out.set("Speed", speed);
+    out.set("Time", if speed == 0.0 { 0.0 } else { 1.0 / speed });
+}
+
+/// Number of copies of the skill that hit at the same time (`QuantityMultiplier`).
+pub(in crate::calc::offence) fn quantity_multiplier(
+    db: &dyn ModStore,
+    cfg: &EvalConfig,
+    out: &mut Poe1CalcOutput,
+) -> f64 {
+    let quantity = db.sum(ModType::Base, &["QuantityMultiplier"], cfg).max(1.0);
+    if quantity > 1.0 {
+        out.set("QuantityMultiplier", quantity);
+    }
+    quantity
 }

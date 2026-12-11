@@ -143,6 +143,12 @@ fn manaforged_output(main: &str, trigger_cooldown: f64) -> CalcResult {
         "ManaForgedArrowsPercentThreshold",
         &json!(1.0),
     )?;
+    set_skill_data(
+        &mut bundle,
+        "ForgedShot",
+        "triggeredByManaforged",
+        &json!(true),
+    )?;
     set_skill_data(&mut bundle, "TriggeredShot", "triggered", &json!(true))?;
     set_skill_data(
         &mut bundle,
@@ -191,7 +197,8 @@ fn manaforged_arrows_uses_the_fastest_plain_bow_attack_as_source() -> TestResult
         "{} != {expected}",
         out.stat("EffectiveSourceRate")
     );
-    assert!((out.stat("SkillTriggerRate") / expected - 1.0).abs() < 1e-3);
+    // The simulation fits one more trigger into its last interval.
+    assert_close(out.stat("SkillTriggerRate"), expected * 1.001);
     Ok(())
 }
 

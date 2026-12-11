@@ -16,10 +16,12 @@ pub(super) mod full_dps;
 mod minion;
 pub(super) mod mirage;
 mod pacts;
+mod wand_damage;
 
 pub(super) use pacts::apply_pacts;
+pub(super) use wand_damage::wand_damage;
 
-fn enabled_skills<'a, 'e>(
+pub(super) fn enabled_skills<'a, 'e>(
     env: &'e Env<'a>,
 ) -> impl Iterator<Item = (MainSkill<'a>, u32)> + use<'a, 'e> {
     let use_second = gems::use_second_weapon_set(env.doc);
@@ -374,25 +376,8 @@ pub(super) fn calculate(
     out: &mut Poe1CalcOutput,
 ) {
     calculate_burst(skill, db, cfg, last_average, out);
-    for name in [
-        "AilmentWarcryEffect",
-        "OffensiveWarcryEffect",
-        "MaxOffensiveWarcryEffect",
-        "TheoreticalOffensiveWarcryEffect",
-        "TheoreticalMaxOffensiveWarcryEffect",
-        "RallyingHitEffect",
-        "ReservationDpsMultiplier",
-    ] {
-        out.set(name, 1.0);
-    }
-    for name in [
-        "GlobalWarcryUptimeRatio",
-        "ExertedAttackUptimeRatio",
-        "FistOfWarCooldown",
-        "ReservationDPS",
-    ] {
-        out.set(name, 0.0);
-    }
+    out.set("ReservationDpsMultiplier", 1.0);
+    out.set("ReservationDPS", 0.0);
     for key in ["LifeFlaskRecovery", "LifeFlaskCharges"] {
         if let Some(&val) = env.db.state.multipliers.get(key)
             && val > 0.0

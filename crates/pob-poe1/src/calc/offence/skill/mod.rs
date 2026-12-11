@@ -136,7 +136,8 @@ fn build_active_skill<'a>(
     main.effect.quality += support_qual;
     main.level = main.effect.level_def();
     let disabled = auras::skill_disabled(&env.db, &cfg, group.source.is_some(), &main.skill_types);
-    main.enabled = !disabled && (!main.is_attack() || main.weapons_usable(env));
+    main.enabled =
+        !disabled && !main.has_two_triggers() && (!main.is_attack() || main.weapons_usable(env));
     main
 }
 
@@ -264,7 +265,7 @@ impl<'a> MainSkill<'a> {
         add_gem_stat_mods(&mut db, &self.effect, env.constants);
         for support in &self.supports {
             add_gem_stat_mods(&mut db, support, env.constants);
-            gems::add_support_mana_multiplier(&mut db, support);
+            gems::add_support_level_mods(&mut db, support);
         }
         let cfg = self.config();
         modlib::add_extra_skill_mods(&mut db, &cfg);
@@ -344,6 +345,13 @@ impl<'a> MainSkill<'a> {
             .find(|s| s.skill.add_skill_types.iter().any(|t| t == "Triggered"))
     }
 
+    /// Whether more than one support gem triggers the skill, which disables it.
+    fn has_two_triggers(&self) -> bool {
+        let triggers =
+            |s: &&GemEffect<'_>| s.skill.add_skill_types.iter().any(|t| t == "Triggered");
+        self.supports.iter().filter(triggers).count() > 1
+    }
+
     /// Stored uses of the skill: its own level, else the last support that has them
     /// (`CalcActiveSkill.lua:578-580, 633`).
     pub(super) fn stored_uses(&self) -> Option<u32> {
@@ -353,6 +361,11 @@ impl<'a> MainSkill<'a> {
                 .rev()
                 .find_map(|s| s.level_def()?.stored_uses)
         })
+    }
+
+    /// Skill types, with those that the linked supports add.
+    pub(super) const fn types(&self) -> &BTreeSet<String> {
+        &self.skill_types
     }
 
     pub(super) fn has_type(&self, name: &str) -> bool {
