@@ -32,10 +32,10 @@ pub struct ItemRollableMod {
     pub range_from_value: bool,
 }
 
-/// One alternate or base variant selector.
+/// One alternate, base, or version selector.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AltVariantControl {
-    /// Alternate slot (1 to 5), or 0 for the base selector.
+    /// Alternate slot (1 to 5), or 0 for the base and version selectors.
     pub slot: u8,
     /// Effective variant ID.
     pub selected: Option<u32>,
@@ -53,6 +53,8 @@ pub enum VariantSlot {
     Alt(u8),
     /// Independent `PoE` 2 base variant.
     Base,
+    /// Item version.
+    Version,
 }
 
 fn alternate_controls(
@@ -86,6 +88,17 @@ fn alternate_controls(
         .collect()
 }
 
+fn version_control(
+    options: Vec<VariantOption>,
+    selection: &VariantSelection,
+) -> Option<AltVariantControl> {
+    (options.len() > 1).then_some(AltVariantControl {
+        slot: 0,
+        selected: selection.selected_version,
+        options,
+    })
+}
+
 /// Variant selections, rollable modifier lines, and `PoE` 2 rune socket state for one item.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct ItemControlsMeta {
@@ -93,7 +106,7 @@ pub struct ItemControlsMeta {
     pub variant_options: Vec<VariantOption>,
     /// Effective primary variant selection, if any.
     pub selected_variant: Option<u32>,
-    /// Whether the item uses versioned or grouped variants (`Version:` or `{group:}`).
+    /// Whether versions or groups (`Version:` or `{group:}`) replace the primary variant.
     pub uses_variant_groups: bool,
     /// Whether the item defines alternate variant slots (`Has Alt Variant*`).
     pub has_alt_variants: bool,
@@ -105,6 +118,8 @@ pub struct ItemControlsMeta {
     /// Independent base selector, when defined on a `PoE` 2 item.
     #[serde(default)]
     pub base_variant: Option<AltVariantControl>,
+    /// Version selector, when the item has more than one version.
+    pub version: Option<AltVariantControl>,
     /// Active rollable modifiers in parser saved ID order.
     pub rollable_mods: Vec<ItemRollableMod>,
     /// Number of rune sockets on the item (`PoE` 2 only; `0` for `PoE` 1).
@@ -168,6 +183,7 @@ pub(super) fn poe1_controls_meta(raw: &RawItem, options: &ItemBases) -> ItemCont
         has_alt_variants: meta.has_alt_variant.into_iter().any(|enabled| enabled),
         has_base_variants: false,
         base_variant: None,
+        version: version_control(meta.version_options, &meta.variant_selection),
         rollable_mods,
         rune_sockets: 0,
         runes: Vec::new(),
@@ -258,7 +274,9 @@ pub(super) fn poe2_controls_meta(raw: &RawItem, data: Option<&GameDataBundle>) -
         ),
         has_base_variants,
         has_alt_variants: meta.has_alt_variant.contains(&true),
-        uses_variant_groups: meta.variant_selection.uses_variant_groups,
+        uses_variant_groups: meta.variant_selection.uses_variant_groups
+            && !parsed.has_independent_variants(),
+        version: version_control(meta.version_options, &meta.variant_selection),
         selected_variant: meta.selected_variant,
         variant_options: meta.variant_options,
         rollable_mods,
@@ -392,10 +410,10 @@ impl AppState {
         self.set_item_variant_slot(item_id, VariantSlot::Alt(alt_slot), variant_id)
     }
 
-    /// Sets a primary, alternate, or base variant and records the edit for undo.
+    /// Sets a primary, alternate, or base variant or a version and records the edit for undo.
     ///
     /// Alternate selections are saved in the XML variant attributes and item text.
-    /// The base selection is stored in the item text.
+    /// The base and version selections are stored in the item text.
     ///
     /// # Errors
     ///
@@ -417,6 +435,7 @@ impl AppState {
                 VariantSlot::Primary => None,
                 VariantSlot::Alt(slot) => meta.alt_variants.iter().find(|s| s.slot == slot),
                 VariantSlot::Base => meta.base_variant.as_ref(),
+                VariantSlot::Version => meta.version.as_ref(),
             };
             if !selector.is_some_and(|s| s.options.iter().any(|opt| opt.id == variant_id)) {
                 return Err(AppError::InvalidInput(format!(

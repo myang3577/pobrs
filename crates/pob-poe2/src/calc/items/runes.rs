@@ -102,6 +102,13 @@ pub fn compatible_runes<'a>(item: &Item, data: &'a GameDataBundle) -> Vec<&'a Ru
         .collect()
 }
 
+/// Returns the tags of the modifiers that the influence runes of an item allow
+/// (`data.runeInfluences`).
+#[must_use]
+pub fn rune_influences(item: &Item, base: &BaseItemDef) -> &'static [&'static str] {
+    item_types(base, item).influences()
+}
+
 /// Returns one entry per rune socket, with `None` for an empty socket.
 /// Explicit names take precedence over inferred runes, even if absent from the catalog.
 ///

@@ -147,3 +147,32 @@ fn alt_variant_numeric_enable_word_alias_and_empty_spec_preserve_selections() ->
     }
     Ok(())
 }
+
+#[test]
+fn version_is_selected_in_both_games() -> TestResult {
+    for (game, root) in [
+        (Game::Poe1, "PathOfBuilding"),
+        (Game::Poe2, "PathOfBuilding2"),
+    ] {
+        let xml = format!(
+            "<{root}><Build/><Items><Item id=\"1\">Rarity: UNIQUE\nTest Amulet\nJade Amulet\n\
+             Version: Old\nVersion: Current\nImplicits: 0\n\
+             {{version:1}}+(10-20) to maximum Life\n\
+             {{version:2}}+(30-40) to maximum Life</Item></Items></{root}>"
+        );
+        let mut state = state_with(&xml)?;
+        let before = item_controls_meta(game, &doc(&state)?.items[0], None);
+        assert_eq!(before.version.ok_or("missing versions")?.selected, Some(2));
+        assert_eq!(before.rollable_mods[0].text, "+(30-40) to maximum Life");
+        assert!(
+            state
+                .set_item_variant_slot(1, VariantSlot::Version, 3)
+                .is_err()
+        );
+        state.set_item_variant_slot(1, VariantSlot::Version, 1)?;
+        let after = item_controls_meta(game, &doc(&state)?.items[0], None);
+        assert_eq!(after.version.ok_or("missing versions")?.selected, Some(1));
+        assert_eq!(after.rollable_mods[0].text, "+(10-20) to maximum Life");
+    }
+    Ok(())
+}

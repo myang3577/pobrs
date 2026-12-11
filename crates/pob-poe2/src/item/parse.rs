@@ -9,7 +9,7 @@ use crate::mod_parser::parse_shared;
 use super::line::parse_mod_line;
 use super::spec::{parse_spec, spec_damage_pairs, spec_number};
 use super::stage::StageTracker;
-use super::{Affix, Item, ItemState, LineFlag, ModLine, Rarity, Requirements};
+use super::{Affix, CATALYSTS, Catalyst, Item, ItemState, LineFlag, ModLine, Rarity, Requirements};
 
 /// Line between item sections in the in-game copy format.
 const SEPARATOR: &str = "--------";
@@ -211,7 +211,7 @@ impl<'a> Parser<'a, '_> {
         self.apply_basic_spec(name, value)
             || self.apply_stat_spec(name, value)
             || self.apply_variant_spec(name, value)
-            || name.starts_with("Quality (")
+            || self.apply_catalyst_spec(name, value)
             || IGNORED_SPECS.contains(&name)
     }
 
@@ -255,6 +255,25 @@ impl<'a> Parser<'a, '_> {
             }
             "Prefix" => item.prefixes.push(parse_affix(value)),
             "Suffix" => item.suffixes.push(parse_affix(value)),
+            _ => return false,
+        }
+        true
+    }
+
+    fn apply_catalyst_spec(&mut self, name: &str, value: &str) -> bool {
+        let position = |matches: &dyn Fn(&Catalyst) -> bool| CATALYSTS.iter().position(matches);
+        let item = &mut self.item;
+        if let Some(descriptor) = name.strip_prefix("Quality (") {
+            let descriptor = descriptor.strip_suffix(" Modifiers)");
+            item.catalyst = position(&|c| Some(c.descriptor) == descriptor).or(item.catalyst);
+            item.catalyst_quality = spec_number(value);
+            return true;
+        }
+        match name {
+            "Catalyst" => {
+                item.catalyst = position(&|c| c.name == value).or(item.catalyst);
+            }
+            "CatalystQuality" => item.catalyst_quality = spec_number(value),
             _ => return false,
         }
         true

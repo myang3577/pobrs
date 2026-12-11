@@ -1,9 +1,11 @@
 //! Range interpolation for item mod lines (`itemLib.applyRange` in upstream `ItemTools.lua`).
 //!
-//! The upstream scalability-table path needs game data and is not ported. This module follows
-//! the upstream fallback path, which `PoE 2` uses for lines without scalability data.
+//! This module follows the upstream fallback path, which `PoE 2` uses for lines without
+//! scalability data. [`pob_core::mod_scalability`] has the other path.
 
 use std::fmt::Write as _;
+
+use pob_core::mod_scalability::antonym;
 
 /// Default precision, in decimal places, for lines with decimals (`data.defaultHighPrecision`).
 const DEFAULT_HIGH_PRECISION: i32 = 1;
@@ -122,17 +124,6 @@ fn replace_ranges(line: &str, mut resolve: impl FnMut(&RangeMatch) -> f64) -> St
     out
 }
 
-/// Returns the antonym of an increase/decrease word.
-fn antonym(word: &str) -> Option<&'static str> {
-    match word {
-        "increased" => Some("reduced"),
-        "reduced" => Some("increased"),
-        "more" => Some("less"),
-        "less" => Some("more"),
-        _ => None,
-    }
-}
-
 /// Appends the character at byte index `i` to `out` and returns the next index.
 fn push_char(out: &mut String, line: &str, i: usize) -> usize {
     let len = line
@@ -186,9 +177,18 @@ fn antonym_match_len(line: &str, i: usize) -> Option<usize> {
     (j > word_start).then_some(j - i)
 }
 
+fn is_one(value: f64) -> bool {
+    (value - 1.0).abs() < f64::EPSILON
+}
+
 /// Scales numbers in `line`. Matches upstream `itemLib.applyValueScalar`.
-fn apply_value_scalar(line: &str, scalar: f64, count: usize, precision: Option<i32>) -> String {
-    if (scalar - 1.0).abs() < f64::EPSILON {
+fn apply_value_scalar(
+    line: &str,
+    (scalar, base_scalar): (f64, f64),
+    count: usize,
+    precision: Option<i32>,
+) -> String {
+    if is_one(scalar) && is_one(base_scalar) {
         return line.to_owned();
     }
     let bytes = line.as_bytes();
@@ -199,6 +199,11 @@ fn apply_value_scalar(line: &str, scalar: f64, count: usize, precision: Option<i
         let Some((value, end)) = digit_run.then(|| parse_number(bytes, i)).flatten() else {
             i = push_char(&mut out, line, i);
             continue;
+        };
+        let value = if is_one(base_scalar) {
+            value
+        } else {
+            round_half_up(value * base_scalar, 10f64.powi(precision.unwrap_or(0)))
         };
         let is_decimal = line.get(i..end).is_some_and(|t| t.contains('.'));
         let next = bytes.get(end).copied();
@@ -256,6 +261,16 @@ fn scalable_count(ranges: usize, line: &str) -> usize {
 /// swap when the result is negative. `value_scalar` models quality and magnitude effects.
 #[must_use]
 pub fn apply_range(line: &str, range: f64, value_scalar: f64) -> String {
+    apply_corrupted_range(line, range, value_scalar, 1.0)
+}
+
+/// Applies a roll like [`apply_range`], with the factor of a corrupted value.
+pub(super) fn apply_corrupted_range(
+    line: &str,
+    range: f64,
+    value_scalar: f64,
+    base_scalar: f64,
+) -> String {
     let ranges = find_ranges(line);
     let interpolate = |m: &RangeMatch| m.min + range * (m.max - m.min);
     let mut precision_same = true;
@@ -267,7 +282,7 @@ pub fn apply_range(line: &str, range: f64, value_scalar: f64) -> String {
         }
         rounded
     });
-    if precision_same && (value_scalar - 1.0).abs() < f64::EPSILON {
+    if precision_same && is_one(value_scalar) && is_one(base_scalar) {
         return apply_antonyms(&test_line);
     }
     let precision = has_decimals(line).then_some(DEFAULT_HIGH_PRECISION);
@@ -275,5 +290,5 @@ pub fn apply_range(line: &str, range: f64, value_scalar: f64) -> String {
     let resolved = replace_ranges(line, |m| round_half_up(interpolate(m), power));
     let resolved = apply_antonyms(&resolved);
     let count = scalable_count(ranges.len(), &resolved);
-    apply_value_scalar(&resolved, value_scalar, count, precision)
+    apply_value_scalar(&resolved, (value_scalar, base_scalar), count, precision)
 }

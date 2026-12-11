@@ -2,7 +2,8 @@
 //!
 //! The parser reads both the in-game copy format and the `PoB` export format. It does not read
 //! game data, so it cannot resolve magic item bases or rebuild rune lines, and it does not port
-//! advanced copy (`{ Prefix Modifier ... }`) headers.
+//! advanced copy (`{ Prefix Modifier ... }`) headers. [`Item::resolve_values`] resolves the rolls
+//! with game data.
 
 mod controls;
 mod line;
@@ -11,6 +12,7 @@ mod range;
 mod raw;
 mod spec;
 mod stage;
+mod value;
 mod variant;
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -24,6 +26,7 @@ pub use pob_core::item_variant::VariantOption;
 pub use range::apply_range;
 pub use raw::CraftModSource;
 pub use spec::{parse_spec, spec_damage_pairs, spec_number};
+pub use value::{CATALYSTS, Catalyst};
 
 /// Item rarity.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -146,6 +149,10 @@ pub struct Item {
     pub quality: Option<f64>,
     /// Item level.
     pub item_level: Option<u32>,
+    /// Zero-based position of the catalyst in [`CATALYSTS`].
+    pub catalyst: Option<usize>,
+    /// Catalyst quality in percent.
+    pub catalyst_quality: Option<f64>,
     /// Level and attribute requirements.
     pub requirements: Requirements,
     /// Class restriction from `Requires Class`.

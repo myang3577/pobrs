@@ -5,9 +5,9 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
 import type { AffixSourceFilter, AffixTypeFilter } from "./use-affix-pool";
+import { affixSourceLabel, canFracture } from "./use-affix-pool";
 import type { AffixSource } from "../../../../../backend/types";
 import type { JSX } from "react";
-import { affixSourceLabel } from "./use-affix-pool";
 
 const AFFIX_TYPE_OPTIONS: readonly { readonly label: string; readonly value: AffixTypeFilter }[] = [
   { label: "All", value: "" },
@@ -80,7 +80,7 @@ function AffixFilterBar({
           }
         }}
       >
-        <option value="">All sources</option>
+        <option value="">Affix pool</option>
         {availableSources.map((src) => (
           <option key={src} value={src}>
             {affixSourceLabel(src)}
@@ -97,7 +97,7 @@ function AffixFilterBar({
           onSearchChange(event.target.value);
         }}
       />
-      {source !== "master" && (
+      {(source === "" || canFracture(source)) && (
         <label className="craft-checkbox">
           <input
             type="checkbox"

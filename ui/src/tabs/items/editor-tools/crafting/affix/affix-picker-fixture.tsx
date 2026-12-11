@@ -1,5 +1,3 @@
-// Test fixtures mirror Rust Option<T> null payloads and IPC numbers.
-/* oxlint-disable unicorn/no-null */
 import type {
   AffixQuery,
   ApplyAffixRequest,
@@ -7,31 +5,13 @@ import type {
   ItemCraftState,
 } from "../../../../../backend/types";
 import { AffixPicker } from "./AffixPicker";
+import { parseMockItemCraftState } from "../../../../../backend/mock-build/item-controls";
 import { render } from "@testing-library/react";
 import { vi } from "vitest";
 
 function makeCraftState(overrides: Partial<ItemCraftState> = {}): ItemCraftState {
-  return {
-    anoint: null,
-    base_name: "Steel Ring",
-    can_anoint: false,
-    can_catalyst: true,
-    can_influence: true,
-    can_socket: false,
-    catalyst: null,
-    catalyst_quality: null,
-    corrupted: false,
-    influences: [],
-    mirrored: false,
-    mods: [{ tag: "explicit", text: "+15 to Strength" }],
-    name: "Doom Bite",
-    quality: 0,
-    rarity: "RARE",
-    sockets: "",
-    synthesised: false,
-    twice_corrupted: false,
-    ...overrides,
-  };
+  const raw = "Rarity: RARE\nDoom Bite\nSteel Ring\n+15 to Strength";
+  return { ...parseMockItemCraftState("poe1", raw), ...overrides };
 }
 
 const SAMPLE_POOL: ItemAffixPool = {
@@ -99,6 +79,7 @@ const SAMPLE_POOL: ItemAffixPool = {
   max_prefixes: 3,
   max_suffixes: 3,
   prefix_count: 0,
+  sources: ["explicit", "master"],
   suffix_count: 1,
   total_groups: 3,
   truncated: false,
@@ -130,7 +111,6 @@ function renderPicker(
   function buildElement(craft?: Partial<ItemCraftState>): ReturnType<typeof AffixPicker> {
     return (
       <AffixPicker
-        game="poe1"
         loaded
         buildRevision={1}
         itemId={1}
