@@ -4,6 +4,7 @@ use pob_core::mod_db::{EvalConfig, ModStore, ModType, ModValue};
 
 use super::super::config::DEFAULT_ENEMY_DISTANCE;
 use super::super::setup::Env;
+use super::skill_cfg::is_fake_hit;
 
 /// Hit chance evaluation outputs for one weapon/spell pass.
 pub(super) struct HitChanceResult {
@@ -45,7 +46,7 @@ pub(super) fn enemy_block_chance(
     is_attack: bool,
 ) -> f64 {
     let enemy_cfg = EvalConfig::default();
-    if is_attack && env.enemy_db.flag(&["CannotBlockAttacks"], &enemy_cfg) {
+    if is_attack && env.enemy_db.flag(&["CannotBlockAttacks"], &enemy_cfg) || is_fake_hit(cfg) {
         return 0.0;
     }
     (env.enemy_db

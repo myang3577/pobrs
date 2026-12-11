@@ -151,7 +151,9 @@ impl Sink<'_> {
             match template.name.as_str() {
                 "SkillData" => return self.add_skill_data(template, value),
                 "SupportedGemProperty" => return,
-                "MinionModifier" => return self.add_minion_template(template, value, global),
+                "MinionModifier" | "TriggeredSkillMod" => {
+                    return self.add_nested_template(template, value, global);
+                }
                 _ => {}
             }
         }
@@ -187,8 +189,9 @@ impl Sink<'_> {
         self.setup.mods.push(m);
     }
 
-    /// Converts a `MinionModifier` list entry (`CalcPerform.lua` `addMinionModifiers`).
-    fn add_minion_template(
+    /// Converts a list entry that holds a modifier for the minions of the skill
+    /// (`CalcPerform.lua` `addMinionModifiers`) or for the skills that it triggers.
+    fn add_nested_template(
         &mut self,
         template: &StatModTemplate,
         value: f64,
@@ -235,7 +238,11 @@ impl Sink<'_> {
                 template,
                 outer_tags,
             );
-            self.setup.minion_mods.push(m);
+            if template.name == "MinionModifier" {
+                self.setup.minion_mods.push(m);
+            } else {
+                self.setup.mods.push(m);
+            }
         }
     }
 

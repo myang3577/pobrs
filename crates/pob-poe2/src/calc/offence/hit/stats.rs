@@ -3,6 +3,7 @@
 
 use pob_core::mod_db::{EvalConfig, ModFlags, ModStore, ModType};
 
+use super::super::skill_cfg::is_fake_hit;
 use super::super::{CombinedHandStats, HandResult};
 use crate::calc::damage::{TYPES, is_elemental};
 use crate::calc::output::CalcOutput;
@@ -201,13 +202,16 @@ fn on_hit_and_kill(inp: &HitStatsInput<'_>, cfg: &EvalConfig, slot: usize) -> (f
     if outside {
         return (0.0, 0.0);
     }
-    let on_hit = inp
-        .db
-        .sum(ModType::Base, &[&format!("{resource}OnHit")], cfg)
-        + inp
-            .env
-            .enemy_db
-            .sum(ModType::Base, &[&format!("Self{resource}OnHit")], cfg);
+    let on_hit = if is_fake_hit(cfg) {
+        0.0
+    } else {
+        inp.db
+            .sum(ModType::Base, &[&format!("{resource}OnHit")], cfg)
+            + inp
+                .env
+                .enemy_db
+                .sum(ModType::Base, &[&format!("Self{resource}OnHit")], cfg)
+    };
     let on_kill = inp
         .db
         .sum(ModType::Base, &[&format!("{resource}OnKill")], cfg)

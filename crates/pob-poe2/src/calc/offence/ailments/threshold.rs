@@ -5,6 +5,7 @@ use pob_core::mod_db::{EvalConfig, ModStore, ModType};
 use super::{AilmentEnv, IGNITE_SPEC, ailment_source_damage};
 use crate::calc::damage::{HitPass, TYPES};
 use crate::calc::offence::HandResult;
+use crate::calc::offence::skill_cfg::is_fake_hit;
 
 /// How the chance of a threshold ailment depends on the damage of a hit.
 #[derive(Debug, Clone, Copy)]
@@ -76,7 +77,11 @@ pub(in crate::calc::offence) fn threshold_ailment_chances(
     spec: &ThresholdAilment,
 ) -> (f64, f64) {
     let (cfg, ailment) = (&pass.cfg, spec.name);
-    if !ctx.is_hit || ctx.db.flag(&[&format!("Cannot{ailment}")], cfg) || ctx.enemy_threshold <= 0.0
+    let fake_shock = ailment == "Shock" && is_fake_hit(cfg);
+    if !ctx.is_hit
+        || fake_shock
+        || ctx.db.flag(&[&format!("Cannot{ailment}")], cfg)
+        || ctx.enemy_threshold <= 0.0
     {
         return (0.0, 0.0);
     }

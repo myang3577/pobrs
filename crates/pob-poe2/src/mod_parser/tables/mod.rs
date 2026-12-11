@@ -306,6 +306,8 @@ pub(super) static NAMES: &[(&str, NameEntry)] = &[
         },
     ),
     ("totem duration", n(&["TotemDuration"])),
+    ("metres to dodge roll distance", n(&["DodgeRollDistance"])),
+    ("metre to dodge roll distance", n(&["DodgeRollDistance"])),
     (
         "maximum number of summoned totems",
         n(&["ActiveTotemLimit"]),

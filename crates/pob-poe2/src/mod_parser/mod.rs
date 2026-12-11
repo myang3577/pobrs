@@ -11,6 +11,7 @@ mod cost;
 mod defence;
 mod forms;
 mod gem_level;
+mod meta_skills;
 mod on_kill;
 mod projectiles;
 mod scan;
@@ -173,7 +174,9 @@ fn parse_special(lower: &str) -> Option<ParseResult> {
     if let Some(result) = parse_gem_level_line(lower) {
         return Some(result);
     }
-    if let Some(result) = parse_special_line(lower) {
+    if let Some(result) =
+        meta_skills::parse_meta_skill_wording(lower).or_else(|| parse_special_line(lower))
+    {
         return Some(result);
     }
     if lower == "cannot use charms" {

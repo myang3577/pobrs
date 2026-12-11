@@ -25,7 +25,7 @@ pub(super) use warcry::{
     ExertedAttacks, apply_corrupted_cry_mods, exerted_attacks, warcry_cast_time,
 };
 pub(in crate::calc) use warcry::{Warcries, warcries};
-pub(super) use weapon::weapon_disabled;
+pub(super) use weapon::{shield_weapon, weapon_disabled};
 
 use pob_core::mod_db::{EvalConfig, ModDB, ModStore, ModType};
 use pob_data_gen::constants::GameConstantsBundle;

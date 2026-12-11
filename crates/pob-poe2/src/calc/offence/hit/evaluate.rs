@@ -10,19 +10,31 @@ use super::super::dot::{
     DotPassInputs, SkillSummary, calculate_ailments_and_dots, cull_multiplier,
 };
 use super::super::hands::{CombinedHandStats, HandResult, PassContext, build_hand_passes};
+use super::super::skill_cfg::is_fake_hit;
+use super::super::triggers::{SourceHits, TriggerEffect};
 use super::super::{
     SERVER_TICK_RATE, average_flags, build_enemy, costs, hands, is_dual_wield, is_trap_or_mine,
     outputs, prepare_skill_setup, skill_cfg, unarmed_weapon,
 };
 use super::breakdown;
+use crate::calc::items::Weapon;
 use crate::calc::output::CalcOutput;
 use crate::calc::setup::Env;
-use crate::calc::skill::{self, MainSkill};
+use crate::calc::skill::{self, MainSkill, SkillSetup};
 
+/// What the evaluation of a skill writes, and the trigger that it applies.
 #[derive(Default)]
-pub(in crate::calc::offence) struct SkillEvaluationOutput<'a> {
+pub(in crate::calc::offence) struct SkillEvaluation<'a> {
     pub stats: Option<&'a mut CalcOutput>,
     pub breakdown: Option<(&'a BuildDocument, &'a mut StatBreakdown)>,
+    pub trigger: Option<&'a TriggerEffect>,
+}
+
+fn double_hits_when_dual_wielding(setup: &SkillSetup) -> bool {
+    setup
+        .data
+        .get("doubleHitsWhenDualWielding")
+        .is_some_and(|value| *value != 0.0)
 }
 
 pub(in crate::calc::offence) fn evaluate_skill(
@@ -32,15 +44,19 @@ pub(in crate::calc::offence) fn evaluate_skill(
     data: &GameDataBundle,
     constants: Option<&GameConstantsBundle>,
     action_speed: f64,
-    SkillEvaluationOutput {
-        stats: mut out,
-        mut breakdown,
-    }: SkillEvaluationOutput<'_>,
+    SkillEvaluation {
+        stats: out,
+        breakdown,
+        trigger,
+    }: SkillEvaluation<'_>,
 ) -> (SkillSummary, u32) {
     let unarmed = unarmed_weapon(env, constants);
     let main_weapon = env.gear.weapon.as_ref().unwrap_or(&unarmed);
-    let (mut base_db, setup, level) =
+    let (mut base_db, mut setup, level) =
         prepare_skill_setup(env, main, main_weapon, group_slot, data, constants);
+    if let Some(trigger) = trigger {
+        trigger.apply(&mut base_db, &mut setup);
+    }
     let level_def = skill::level_def(main.skill, level);
     let enemy = build_enemy(env, constants);
 
@@ -52,7 +68,7 @@ pub(in crate::calc::offence) fn evaluate_skill(
         Some("MainHandAttack"),
         group_slot.map(str::to_owned),
     );
-    let is_totem = skill::totems::publish_summoned(env, &setup, &mut base_db, &mh_cfg);
+    skill::totems::publish_summoned(env, &setup, &mut base_db, &mh_cfg);
     costs::publish_life_cost(&mut base_db, &mh_cfg, level_def.map(|l| &l.cost));
     let is_attack = mh_cfg.flags.contains(ModFlags::ATTACK);
     let shield_attack = is_attack && setup.skill_flags.contains("shieldAttack");
@@ -77,29 +93,58 @@ pub(in crate::calc::offence) fn evaluate_skill(
         tick_rate: env.misc("ServerTickRate", SERVER_TICK_RATE),
         is_trap_or_mine: is_trap_or_mine(&setup),
     };
-    let passes = build_hand_passes(&pass_ctx, main_weapon, is_attack, dual_wield, shield_attack);
-    let (combines_hits, show_average) = average_flags(&setup, &passes[0]);
+    let summary = evaluate_passes(
+        &pass_ctx,
+        main_weapon,
+        (is_attack, dual_wield, shield_attack),
+        (constants, level),
+        SkillEvaluation {
+            stats: out,
+            breakdown,
+            trigger,
+        },
+    );
+    (summary, level)
+}
+
+/// Evaluates the hands of a skill, and then its Ailments and damage over time.
+fn evaluate_passes(
+    ctx: &PassContext<'_>,
+    main_weapon: &Weapon,
+    (is_attack, dual_wield, shield_attack): (bool, bool, bool),
+    (constants, level): (Option<&GameConstantsBundle>, u32),
+    SkillEvaluation {
+        stats: mut out,
+        mut breakdown,
+        trigger,
+    }: SkillEvaluation<'_>,
+) -> SkillSummary {
+    let passes = build_hand_passes(ctx, main_weapon, is_attack, dual_wield, shield_attack);
+    let (combines_hits, show_average) = average_flags(ctx.setup, &passes[0]);
     if let Some((doc, breakdown)) = breakdown.as_mut() {
         breakdown::capture(
             breakdown,
             doc,
-            &pass_ctx,
+            ctx,
             &passes,
             main_weapon,
             (shield_attack, combines_hits),
         );
     }
-    let comb = hands::combine_hand_passes(&passes, combines_hits, &setup);
-    let (cull_percent, cull_mult) = skill_cull(&pass_ctx, &passes[0], &comb, constants);
+    let comb = hands::combine_hand_passes(&passes, combines_hits, ctx.setup);
+    let (cull_percent, cull_mult) = skill_cull(ctx, &passes[0], &comb, constants);
 
     // The totem placement speed sets the cost per second of totem skills.
-    if let Some(o) = out.as_deref_mut().filter(|_| is_totem) {
-        skill::totems::record(o, env, &base_db, &passes[0].cfg, &setup, constants);
+    if let Some(o) = out
+        .as_deref_mut()
+        .filter(|_| ctx.setup.skill_flags.contains("totem"))
+    {
+        skill::totems::record(o, ctx.env, ctx.db, &passes[0].cfg, ctx.setup, constants);
     }
 
     if let Some(o) = out.as_deref_mut() {
         record_outputs(
-            &pass_ctx,
+            ctx,
             constants,
             level,
             &passes,
@@ -107,28 +152,32 @@ pub(in crate::calc::offence) fn evaluate_skill(
             (is_attack, combines_hits, show_average),
             o,
         );
+        if let Some(trigger) = trigger {
+            trigger.record(o);
+        }
     }
 
     let dot_inputs = DotPassInputs {
-        env,
-        db: &base_db,
+        env: ctx.env,
+        db: ctx.db,
         cfg: &passes[0].cfg,
-        setup: &setup,
-        enemy: &enemy,
+        setup: ctx.setup,
+        enemy: ctx.enemy,
         constants,
         passes: &passes,
         combines_hits,
         show_average,
         average_damage: comb.average_damage,
         total_dps: comb.total_dps,
-        hit_speed: comb.hit_speed.unwrap_or(comb.speed),
+        hits: SourceHits::new(
+            &passes,
+            &comb,
+            (combines_hits, double_hits_when_dual_wielding(ctx.setup)),
+        ),
         cull_mult,
         cull_percent,
     };
-    (
-        calculate_ailments_and_dots(&dot_inputs, out, breakdown.map(|(_, b)| b)),
-        level,
-    )
+    calculate_ailments_and_dots(&dot_inputs, out, breakdown.map(|(_, b)| b))
 }
 
 fn record_unusable_skill(
@@ -153,6 +202,9 @@ fn skill_cull(
     comb: &CombinedHandStats,
     constants: Option<&GameConstantsBundle>,
 ) -> (f64, f64) {
+    if is_fake_hit(&hand.cfg) {
+        return (0.0, 1.0);
+    }
     let hit_rate =
         comb.hit_chance / 100.0 * comb.hit_speed.unwrap_or(comb.speed) * comb.dps_multiplier;
     cull_multiplier(

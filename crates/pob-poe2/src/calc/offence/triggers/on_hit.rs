@@ -1,0 +1,365 @@
+//! Skills that trigger when another skill of the player is used or hits (`defaultTriggerHandler`).
+
+use pob_core::mod_db::{ModStore, ModType};
+use pob_data_gen::game_data::SkillDef;
+
+use super::sources::{Source, SourceKind, SourceRule};
+use super::{PreparedSkill, SkillInstance, SkillKey, TriggerContext, TriggerEffect};
+use crate::calc::offence::mechanics::skill_cooldown;
+use crate::calc::offence::{SERVER_TICK_RATE, skill_stats};
+use crate::calc::output::CalcOutput;
+use crate::calc::skill;
+
+/// Tolerance of counts that should be whole numbers.
+const EPSILON: f64 = 1e-9;
+
+/// How the source of a trigger is selected.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Best {
+    /// The skill with the highest rate.
+    Fastest,
+    /// The skill with the most critical hits.
+    Critical,
+    /// The skill with the most critical hits that deal elemental damage.
+    ElementalCritical,
+}
+
+/// What triggers a skill.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Event {
+    /// A hit of the source.
+    Hit,
+    /// A critical hit of the source.
+    CriticalHit,
+    /// The use of the source, so its hits do not matter.
+    Use,
+}
+
+/// Chance to trigger a skill.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Chance {
+    /// The skill has no chance of its own.
+    Always,
+    /// `TriggerChance` modifiers.
+    Modifiers,
+    /// Each stat set has a share that is proportional to its attribute.
+    Attribute,
+}
+
+/// How a skill is triggered.
+#[derive(Debug, Clone, Copy)]
+pub(super) struct TriggerConfig {
+    best: Best,
+    kind: SourceKind,
+    event: Event,
+    chance: Chance,
+    /// The triggered skill keeps hitting for its duration and overlaps earlier triggers.
+    overlaps: bool,
+    /// Only skills that the gem of the triggered skill supports can trigger it.
+    from_support: bool,
+    /// Skills that are themselves triggered can trigger it.
+    allow_triggered: bool,
+}
+
+/// A trigger on any hit of the player.
+const ON_HIT: TriggerConfig = TriggerConfig {
+    best: Best::Fastest,
+    kind: SourceKind::Any,
+    event: Event::Hit,
+    chance: Chance::Always,
+    overlaps: false,
+    from_support: false,
+    allow_triggered: true,
+};
+
+/// A trigger on any critical hit of the player. Some skills set `triggerOnCrit` with a stat, and
+/// others with the passive skill that grants the trigger.
+const ON_CRIT: TriggerConfig = TriggerConfig {
+    best: Best::Critical,
+    event: Event::CriticalHit,
+    ..ON_HIT
+};
+
+/// A trigger on the use of a supported skill.
+const ON_SUPPORTED_USE: TriggerConfig = TriggerConfig {
+    event: Event::Use,
+    from_support: true,
+    ..ON_HIT
+};
+
+/// A trigger on a hit of a supported skill, with a chance from modifiers.
+const ON_SUPPORTED_HIT: TriggerConfig = TriggerConfig {
+    from_support: true,
+    chance: Chance::Modifiers,
+    ..ON_HIT
+};
+
+/// Trigger of a skill by its id (`configTable`).
+pub(super) fn config(skill_id: &str) -> Option<TriggerConfig> {
+    Some(match skill_id {
+        "ElementalExpressionTriggeredPlayer" => TriggerConfig {
+            kind: SourceKind::MeleeAttack,
+            chance: Chance::Attribute,
+            ..ON_CRIT
+        },
+        "ElementalStormPlayer" => TriggerConfig {
+            best: Best::ElementalCritical,
+            kind: SourceKind::Spell,
+            overlaps: true,
+            ..ON_CRIT
+        },
+        "HollowResonancePlayer" | "UniqueBreachLightningBoltPlayer" => ON_CRIT,
+        "RainOfBladesTriggeredPlayer" => TriggerConfig {
+            kind: SourceKind::ProjectileAttack,
+            ..ON_HIT
+        },
+        "UniqueDuskVigilTriggeredBlazingClusterPlayer" => TriggerConfig {
+            kind: SourceKind::Spell,
+            event: Event::Use,
+            ..ON_HIT
+        },
+        "UniqueEarthboundTriggeredSparkPlayer" => TriggerConfig {
+            chance: Chance::Modifiers,
+            ..ON_HIT
+        },
+        "TriggeredManaFlarePlayer" => TriggerConfig {
+            from_support: true,
+            allow_triggered: false,
+            ..ON_CRIT
+        },
+        "DoomBlastPlayer" => TriggerConfig {
+            allow_triggered: false,
+            ..ON_SUPPORTED_USE
+        },
+        "TriggeredDecayingHexPlayer"
+        | "TriggeredCorruptingCryPlayer"
+        | "TriggeredCorruptingCryTwoPlayer"
+        | "TriggeredCorruptingCryThreePlayer"
+        | "TriggeredBrambleslamPlayer"
+        | "TriggeredCraterPlayer" => ON_SUPPORTED_USE,
+        "TriggeredVolcanicEruptionPlayer" => TriggerConfig {
+            allow_triggered: false,
+            ..ON_SUPPORTED_HIT
+        },
+        "TriggeredFieryDeathPlayer"
+        | "TriggeredLightningDetonateDeadPlayer"
+        | "TriggeredSupportFrozenSpiteIceFragmentPlayer"
+        | "TriggeredBoneShrapnelPlayer"
+        | "TriggeredFanTheFlamesPlayer"
+        | "TriggeredFanTheFlamesPlayerTwo" => ON_SUPPORTED_HIT,
+        _ => return None,
+    })
+}
+
+impl TriggerConfig {
+    /// Whether `source` is a better source than `current`.
+    fn is_better(self, source: &Source<'_>, current: Option<&Source<'_>>) -> bool {
+        match (self.best, current) {
+            (Best::ElementalCritical, _) if !source.hits.elemental => false,
+            (_, None) => true,
+            (Best::Fastest, Some(current)) => source.hits.rate() > current.hits.rate(),
+            (_, Some(current)) => source.hits.crit_rate() > current.hits.crit_rate(),
+        }
+    }
+
+    /// Chance in percent that one use or hit of the source triggers the skill.
+    fn chance(self, triggered: &PreparedSkill<'_>, source: &Source<'_>) -> f64 {
+        let mut own = (self.chance == Chance::Modifiers).then(|| {
+            triggered
+                .db
+                .sum(ModType::Base, &["TriggerChance"], &triggered.cfg)
+        });
+        let on_crit = self.event == Event::CriticalHit || triggered.data("triggerOnCrit") != 0.0;
+        let attack = source.skill.has_type("Melee") || source.skill.has_type("Attack");
+        let mut chance = 100.0;
+        if (attack || on_crit) && self.event != Event::Use {
+            let hits = &source.hits;
+            let (single, both) = if on_crit {
+                let stat = |skill: &PreparedSkill<'_>| {
+                    skill.setup.data.get("chanceToTriggerOnCrit").copied()
+                };
+                own = own
+                    .or_else(|| stat(triggered))
+                    .or_else(|| stat(&source.skill));
+                (hits.crit_chance, hits.both_hands_crit_chance)
+            } else {
+                (hits.hit_chance, hits.both_hands_hit_chance)
+            };
+            // The critical hit chance already includes the hit chance.
+            chance = both.unwrap_or(single);
+        }
+        chance * own.unwrap_or(100.0) / 100.0
+    }
+}
+
+/// Trigger rate of a source with a cooldown on the triggered skill. The source wastes its events
+/// during the cooldown, so the cooldown rounds up to a whole number of events. The chance then
+/// adds the expected wait of a geometric distribution.
+fn cooldown_aligned_rate(source_rate: f64, cooldown: f64, chance: f64, keeps_cooldown: f64) -> f64 {
+    let interval = 1.0 / source_rate;
+    let events = (cooldown / interval - EPSILON).ceil().max(1.0);
+    1.0 / ((events - 1.0) * interval * (1.0 - keeps_cooldown) + interval / chance * 100.0)
+}
+
+impl TriggerContext<'_> {
+    /// Trigger of a skill that other skills of the player trigger.
+    pub(super) fn skill_trigger(
+        &self,
+        triggered: &SkillInstance<'_, '_>,
+        config: TriggerConfig,
+        waiting: &[SkillKey],
+    ) -> Option<TriggerEffect> {
+        let rule = SourceRule {
+            kind: config.kind,
+            needs_hit: config.event != Event::Use,
+            allow_fake_hit: false,
+            allow_triggered: config.allow_triggered,
+        };
+        let mut best: Option<Source<'_>> = None;
+        for source in self.sources(rule, waiting) {
+            if (!config.from_support || self.is_supported(&source, triggered))
+                && config.is_better(&source, best.as_ref())
+            {
+                best = Some(source);
+            }
+        }
+        let source = best?;
+        let mods = source.skill.triggered_skill_mods();
+        let mut prepared = self.prepare(triggered.main, triggered.slot);
+        prepared.db.add_list(&mods);
+        let source_rate = if config.event == Event::Use {
+            source.hits.speed
+        } else {
+            source.hits.rate()
+        };
+        let (mut rate, cap) = self.trigger_rate(triggered, &prepared, config, &source, source_rate);
+        if config.chance == Chance::Attribute {
+            rate *= self.attribute_share(triggered.main.skill, &prepared);
+        }
+        let mut outputs = vec![
+            ("EffectiveSourceRate", source_rate),
+            ("SkillTriggerRate", rate),
+        ];
+        outputs.extend(cap.map(|cap| ("TriggerRateCap", cap)));
+        Some(TriggerEffect {
+            rate,
+            overlaps: config
+                .overlaps
+                .then(|| self.duration(&prepared))
+                .flatten()
+                .map(|duration| rate * duration),
+            mods,
+            outputs,
+        })
+    }
+
+    /// Trigger rate, and the highest rate that the cooldown allows.
+    fn trigger_rate(
+        &self,
+        triggered: &SkillInstance<'_, '_>,
+        prepared: &PreparedSkill<'_>,
+        config: TriggerConfig,
+        source: &Source<'_>,
+        source_rate: f64,
+    ) -> (f64, Option<f64>) {
+        let tick_rate = self.env.misc("ServerTickRate", SERVER_TICK_RATE);
+        let cooldown = skill_cooldown(
+            &prepared.db,
+            &prepared.cfg,
+            &prepared.setup,
+            prepared.level_def(triggered.main.skill),
+            tick_rate,
+        );
+        // The chance to keep the cooldown only matters for average cooldowns.
+        let keeps_cooldown = if self.env.config.text("cooldownMode") == Some("AVERAGE") {
+            prepared
+                .db
+                .sum(ModType::Base, &["CooldownChanceNotConsume"], &prepared.cfg)
+                .clamp(0.0, 1.0)
+        } else {
+            0.0
+        };
+        let per_tick = prepared.data("ignoresTickRate") == 0.0
+            && cooldown.is_none_or(|cooldown| cooldown.rounded);
+        let time = cooldown.map_or(0.0, |cooldown| {
+            if per_tick {
+                cooldown.value
+            } else {
+                cooldown.unrounded
+            }
+        });
+        let cap = (time > 0.0).then(|| 1.0 / (time * (1.0 - keeps_cooldown)));
+        let chance = config.chance(prepared, source);
+        let rate = if source_rate == 0.0 || chance <= 0.0 {
+            0.0
+        } else if per_tick {
+            cooldown_aligned_rate(source_rate, time, chance, keeps_cooldown)
+        } else {
+            let rate = source_rate * chance / 100.0;
+            cap.map_or(rate, |cap| rate.min(cap))
+        };
+        (rate, cap)
+    }
+
+    /// Whether the gem that grants the triggered skill supports the source.
+    fn is_supported(&self, source: &Source<'_>, triggered: &SkillInstance<'_, '_>) -> bool {
+        let Some(gem) = triggered.gem else {
+            return false;
+        };
+        let mut types = source.main.skill.skill_types.iter().cloned().collect();
+        skill::link_supports(source.main.group_gems, self.data, &mut types)
+            .iter()
+            .any(|(_, support_gem)| std::ptr::eq(*support_gem, gem))
+    }
+
+    /// Share of the triggers that use the selected effect of Elemental Expression.
+    fn attribute_share(&self, skill: &SkillDef, prepared: &PreparedSkill<'_>) -> f64 {
+        let label = skill
+            .stat_sets
+            .get(prepared.setup.stat_set_index)
+            .and_then(|set| set.label.as_deref());
+        let attribute = match label {
+            Some("Fiery Explosion") => "Str",
+            Some("Icy Wave") => "Int",
+            Some("Arcing Bolt") => "Dex",
+            _ => return 1.0,
+        };
+        let value = |name: &str| self.defence.number(name).unwrap_or(0.0);
+        let total = value("Str") + value("Dex") + value("Int");
+        if total > 0.0 {
+            value(attribute) / total
+        } else {
+            1.0 / 3.0
+        }
+    }
+
+    fn duration(&self, skill: &PreparedSkill<'_>) -> Option<f64> {
+        let mut out = CalcOutput::default();
+        skill_stats::record(self.env, &skill.db, &skill.cfg, &skill.setup, &mut out);
+        out.number("Duration")
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::cooldown_aligned_rate;
+
+    fn near(actual: f64, expected: f64) -> bool {
+        (actual - expected).abs() < 1e-9
+    }
+
+    #[test]
+    fn cooldown_rounds_up_to_source_events() {
+        // A source with 4 events per second wastes the event at 0.25 s of a 0.3 s cooldown.
+        assert!(near(cooldown_aligned_rate(4.0, 0.3, 100.0, 0.0), 2.0));
+        assert!(near(cooldown_aligned_rate(4.0, 0.0, 100.0, 0.0), 4.0));
+    }
+
+    #[test]
+    fn chance_adds_the_expected_wait() {
+        assert!(near(cooldown_aligned_rate(4.0, 0.0, 50.0, 0.0), 2.0));
+        assert!(near(cooldown_aligned_rate(4.0, 0.3, 50.0, 0.0), 1.0 / 0.75));
+        // A trigger that never starts the cooldown loses no events.
+        assert!(near(cooldown_aligned_rate(4.0, 0.3, 50.0, 1.0), 2.0));
+    }
+}

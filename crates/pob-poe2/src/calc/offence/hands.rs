@@ -7,13 +7,14 @@ use super::accuracy::{AttackAccuracy, HitChanceResult, attack_hit_chance, enemy_
 use super::burst;
 use super::extra::{
     ExertedAttacks, HitTiming, HitTimingInput, exerted_attacks, hit_rate, hit_timing,
-    warcry_cast_time,
+    shield_weapon, warcry_cast_time,
 };
 use super::mechanics::{
-    ReloadStats, SpeedInput, base_damage, compute_cooldown, crossbow_reload, eval_crit,
-    is_self_cast, round_to, speed,
+    ReloadStats, SpeedInput, base_damage, crossbow_reload, eval_crit, is_self_cast, round_to,
+    skill_cooldown, speed,
 };
-use super::skill_cfg::skill_cfg;
+use super::skill_cfg::{is_fake_hit, skill_cfg};
+use super::triggers::trigger_rate;
 use crate::calc::damage::{self, Damage, Enemy, HitPass};
 use crate::calc::items::Weapon;
 use crate::calc::setup::Env;
@@ -112,13 +113,18 @@ fn eval_hand_speed(
     weapon: Option<&Weapon>,
     is_attack: bool,
 ) -> HandSpeed {
-    let cooldown = compute_cooldown(ctx.db, cfg, ctx.setup, ctx.level_def, ctx.tick_rate);
-    if let Some(time) = ctx.setup.data.get("timeOverride").filter(|t| **t > 0.0) {
+    let cooldown = skill_cooldown(ctx.db, cfg, ctx.setup, ctx.level_def, ctx.tick_rate)
+        .map(|cooldown| cooldown.value);
+    let time_override = ctx.setup.data.get("timeOverride").filter(|t| **t > 0.0);
+    if let Some(speed) = time_override
+        .map(|time| 1.0 / time)
+        .or_else(|| trigger_rate(ctx.setup))
+    {
         // Upstream computes `globalOutput.Cooldown` before the pass loop, while `timeOverride`
         // skips the normal speed branch. Attacks use a separate pass output, so their pass
         // cooldown stays `None`, whereas spells share `globalOutput`.
         return HandSpeed {
-            speed: 1.0 / time,
+            speed,
             skill_cooldown: cooldown,
             pass_cooldown: (!is_attack).then_some(cooldown).flatten(),
             reload: None,
@@ -202,7 +208,8 @@ fn dps_multiplier(ctx: &PassContext<'_>, cfg: &EvalConfig) -> f64 {
     } else {
         round_to(dps_more * extra_more, 2)
     };
-    ctx.setup.data.get("dpsMultiplier").copied().unwrap_or(1.0) * dps_more
+    let data = |key: &str| ctx.setup.data.get(key).copied().unwrap_or(1.0);
+    data("dpsMultiplier") * dps_more * data("triggerOverlaps")
 }
 
 /// Base, summed, and mitigated hit damage of a pass. The exerted attacks add their modifiers.
@@ -302,8 +309,12 @@ pub(super) fn eval_hand_pass(
     let exerted = exerted_attacks(ctx, &cfg, exert_speed.unwrap_or(spd));
     let (skill_base, summed, hits) =
         evaluate_hit_damage(ctx, &cfg, weapon, &exerted, crit_multiplier);
-    let average_hit = hits.crit_mitigated * crit_chance / 100.0
-        + hits.normal_mitigated * (1.0 - crit_chance / 100.0);
+    let average_hit = if is_fake_hit(&cfg) {
+        0.0
+    } else {
+        hits.crit_mitigated * crit_chance / 100.0
+            + hits.normal_mitigated * (1.0 - crit_chance / 100.0)
+    };
     let average_damage = average_hit * hit_chance / 100.0;
     let dps_multiplier = dps_multiplier(ctx, &cfg);
     let channel_release = ctx.setup.skill_flags.contains("channelRelease")
@@ -417,52 +428,6 @@ pub(super) fn combine_hand_passes(
         average_damage: a.average_damage,
         total_dps: a.total_dps,
         dps_multiplier: a.dps_multiplier,
-    }
-}
-
-/// Attack rate of a shield attack without a level `attackTime`.
-const DEFAULT_SHIELD_ATTACK_RATE: f64 = 1.2;
-
-pub(super) fn shield_weapon(
-    setup: &SkillSetup,
-    level_def: Option<&SkillLevelDef>,
-    skill_crit_chance: Option<f64>,
-) -> Weapon {
-    let damage = ["Physical", "Fire", "Cold", "Lightning", "Chaos"]
-        .into_iter()
-        .map(|kind| {
-            let min = setup
-                .data
-                .get(&format!("setOffHand{kind}Min"))
-                .copied()
-                .unwrap_or(0.0);
-            let max = setup
-                .data
-                .get(&format!("setOffHand{kind}Max"))
-                .copied()
-                .unwrap_or(0.0);
-            (min, max)
-        })
-        .collect();
-    let crit_chance = setup
-        .data
-        .get("setOffHandBaseCritChance")
-        .copied()
-        .or_else(|| setup.data.get("CritChance").copied())
-        .or(skill_crit_chance)
-        .unwrap_or(0.0);
-    let attack_rate = level_def
-        .and_then(|l| l.attack_time)
-        .filter(|ms| *ms > 0.0)
-        .map_or(DEFAULT_SHIELD_ATTACK_RATE, |ms| 1000.0 / ms);
-    Weapon {
-        kind: "None".to_owned(),
-        damage,
-        crit_chance,
-        attack_rate,
-        range: 0.0,
-        reload_time: None,
-        accuracy: 0.0,
     }
 }
 

@@ -8,6 +8,7 @@ use crate::calc::damage::TYPES;
 use crate::calc::offence::ailments::{
     buildup_more_and_hit_override, can_do_ailment, mod_mult, number_override,
 };
+use crate::calc::offence::skill_cfg::is_fake_hit;
 use crate::calc::output::CalcOutput;
 
 const POISE_SCALES: [(&str, [bool; 5], f64); 4] = [
@@ -156,11 +157,13 @@ pub(super) fn record_buildups(inp: &ExtraOffenceInput<'_>, out: &mut CalcOutput)
             let scale = inp
                 .env
                 .game_const(&format!("{ailment}DamageScale"), default_scale);
-            let avg_buildup = if is_hit && !inp.db.flag(&[&format!("Cannot{ailment}")], cfg) {
-                poise_avg * (scale / enemy_poise * (1.0 + inc / 100.0) * more * 100.0)
-            } else {
-                0.0
-            };
+            let avg_buildup =
+                if is_hit && !is_fake_hit(cfg) && !inp.db.flag(&[&format!("Cannot{ailment}")], cfg)
+                {
+                    poise_avg * (scale / enemy_poise * (1.0 + inc / 100.0) * more * 100.0)
+                } else {
+                    0.0
+                };
             out.set(&format!("{ailment}BuildupAvg"), avg_buildup);
         }
     }

@@ -18,6 +18,7 @@ use super::ailments::{
     calc_damaging_ailment, flat_ailment_chances, mod_mult, resolve_dmg_type,
 };
 use super::extra::{SkillDot, generic_skill_dot};
+use super::triggers::SourceHits;
 
 /// Aggregated offence output of one skill (used for both main skill output and `FullDPS`).
 #[derive(Debug, Clone, Default)]
@@ -42,6 +43,8 @@ pub(super) struct SkillSummary {
     pub dot_can_stack: bool,
     /// Culling strike DPS multiplier (`>= 1.0`).
     pub cull_multiplier: f64,
+    /// Use and hit rates of the skill.
+    pub hits: SourceHits,
 }
 
 /// Inputs from hit passes needed to calculate ailments, `DoTs`, and `CombinedDPS`.
@@ -57,8 +60,7 @@ pub(super) struct DotPassInputs<'a> {
     pub show_average: bool,
     pub average_damage: f64,
     pub total_dps: f64,
-    /// Hits per second before the hit chance.
-    pub hit_speed: f64,
+    pub hits: SourceHits,
     pub cull_mult: f64,
     /// Culling strike threshold in percent (`CullPercent`).
     pub cull_percent: f64,
@@ -355,6 +357,7 @@ fn record_combined_outputs(
         total_dot: skill_dot.total,
         dot_can_stack: skill_dot.can_stack,
         cull_multiplier: inputs.cull_mult,
+        hits: inputs.hits,
     };
     if let Some(o) = out {
         let stats = CombinedStats {
@@ -411,7 +414,7 @@ pub(super) fn calculate_ailments_and_dots(
         debuff_dur_mult,
         is_hit: inputs.cfg.flags.contains(ModFlags::HIT),
         ailment_mode_crit: inputs.env.config.text("ailmentMode") == Some("CRIT"),
-        hit_speed: inputs.hit_speed,
+        hit_speed: inputs.hits.rate(),
         summoned_totems: totems::active_count(inputs.env, inputs.setup, inputs.db, inputs.cfg),
     };
     let mut acc = CollectedAilments::default();
