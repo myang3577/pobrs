@@ -94,14 +94,7 @@ fn hit(
             .floor()
             .max(0.0)
     };
-    // Upstream reports `Accuracy` for spells and wielded weapons (not unarmed attacks).
-    if !skill.is_attack()
-        || env
-            .item("Weapon 1")
-            .is_some_and(|item| item.weapon.is_some())
-    {
-        out.set("Accuracy", accuracy(&["Accuracy"]));
-    }
+    out.set("Accuracy", accuracy(&["Accuracy"]));
     let versus = accuracy(&["Accuracy", "AccuracyVsEnemy"]);
     let always_hits = !skill.is_attack()
         || db.flag(&["CannotBeEvaded"], cfg)

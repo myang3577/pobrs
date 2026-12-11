@@ -45,3 +45,24 @@ fn each_hand_has_the_modifiers_of_its_own_hit() -> TestResult {
     assert_eq!(more_damage(accurate, plain)?, [1.4, 1.0]);
     Ok(())
 }
+
+#[test]
+fn unarmed_attacks_have_the_accuracy_of_the_main_hand() -> TestResult {
+    let gear = [Gear {
+        slot: "Weapon 1",
+        text: item("Rusted Sword", &["Quality: 0"]),
+    }];
+    let accuracy = |gear: &[Gear]| {
+        let spec = Spec {
+            gear,
+            skill: true,
+            ..Spec::default()
+        };
+        let output = calculate(&spec, &[START_NODE], &CalcRequest::default())?.output;
+        Ok::<_, Box<dyn std::error::Error>>(output.stat("MainHand.Accuracy"))
+    };
+    let unarmed = accuracy(&[])?;
+    assert!(unarmed > 0.0);
+    assert_eq!(unarmed, accuracy(&gear)?);
+    Ok(())
+}
