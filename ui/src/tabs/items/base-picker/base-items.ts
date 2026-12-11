@@ -1,4 +1,4 @@
-import type { BaseItemOption, Game } from "../../../backend/types";
+import type { BaseItemOption, Game, ItemCraftPatch } from "../../../backend/types";
 import { catalogItemMatchesSlot } from "../uniques/unique-items";
 import { pickerCompareSlots } from "../card/slot-diff";
 
@@ -23,7 +23,7 @@ function filterBases(
     (base) =>
       (itemType === "" || base.item_type === itemType) &&
       (needle === "" ||
-        base.name.toLowerCase().includes(needle) ||
+        base.label.toLowerCase().includes(needle) ||
         base.item_type.toLowerCase().includes(needle)),
   );
 }
@@ -38,10 +38,21 @@ function itemTemplate(base: BaseItemOption, rarity: Rarity): string {
     lines.push("New Item");
   }
   lines.push(base.name);
+  if (base.base_type_id !== null) {
+    lines.push(`Base Type Id: ${base.base_type_id}`);
+  }
   if (base.default_slot !== null) {
     lines.push("Quality: 20");
   }
   return lines.join("\n");
+}
+
+/** The crafting update that swaps an item to the base. */
+function baseSwapPatch(base: BaseItemOption): ItemCraftPatch {
+  if (base.base_type_id === null) {
+    return { base_name: base.name };
+  }
+  return { base_name: base.name, base_type_id: base.base_type_id };
 }
 
 /** Slots to compare for a hovered base: its active default slot and matching sibling slots. */
@@ -59,5 +70,5 @@ function baseCompareSlots(
   });
 }
 
-export { RARITIES, baseCompareSlots, filterBases, itemTemplate, itemTypesOf };
+export { RARITIES, baseCompareSlots, baseSwapPatch, filterBases, itemTemplate, itemTypesOf };
 export type { Rarity };

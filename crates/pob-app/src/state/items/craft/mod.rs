@@ -54,6 +54,8 @@ pub struct ItemCraftPatch {
     pub name: Option<String>,
     /// Base to use in the item header.
     pub base_name: Option<String>,
+    /// Upstream id of the new base, when several `PoE` 2 bases share `base_name`.
+    pub base_type_id: Option<String>,
     /// Item quality from 0 to 30.
     pub quality: Option<u32>,
     /// Whether the item is corrupted. Clearing this flag also clears twice corrupted.

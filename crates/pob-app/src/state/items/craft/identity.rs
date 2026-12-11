@@ -209,15 +209,28 @@ pub(in crate::state::items) fn resolve_base<'a>(
     let trimmed = base_name.trim();
     let stripped = trimmed.strip_prefix("Synthesised ").unwrap_or(trimmed);
     let stripped = stripped.strip_prefix("Superior ").unwrap_or(stripped);
-    data.bases
+    let name = data
+        .bases
         .iter()
-        .find(|base| base.name.eq_ignore_ascii_case(stripped))
-        .or_else(|| {
-            data.bases
-                .iter()
-                .filter(|base| stripped.contains(&base.name))
-                .max_by_key(|base| base.name.len())
-        })
+        .map(|base| base.name.as_str())
+        .find(|name| name.eq_ignore_ascii_case(stripped))
+        .or_else(|| data.longest_base_name_in(stripped))?;
+    data.base_by_name(name)
+}
+
+/// Returns the base of an item. Several `PoE 2` bases can share a name, so the whole item text
+/// selects the base.
+pub(super) fn resolve_item_base<'a>(
+    game: Game,
+    raw_text: &str,
+    base_name: &str,
+    data: &'a GameDataBundle,
+) -> Option<&'a BaseItemDef> {
+    match game {
+        Game::Poe1 => resolve_base(base_name, data),
+        Game::Poe2 => pob_poe2::calc::find_base(data, &pob_poe2::item::parse_item(raw_text))
+            .or_else(|| resolve_base(base_name, data)),
+    }
 }
 
 pub(in crate::state::items) fn item_class_from_text(text: &str) -> Option<&str> {

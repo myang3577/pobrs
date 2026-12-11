@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 use super::super::controls::find_item_ref;
 use super::ItemCraftState;
 use super::affix_match::{affix_group_key, affix_slot_limits, analyze_existing_mods};
-use super::identity::resolve_base;
+use super::identity::resolve_item_base;
 use super::text::CraftText;
 use crate::{AppError, AppState};
 
@@ -445,12 +445,13 @@ impl AppState {
         let data = &bundle.data;
         let editor = CraftText::new(doc.game, raw, Some(data));
         let craft = &editor.properties;
-        let base = resolve_base(&craft.base_name, data).ok_or_else(|| {
-            AppError::InvalidInput(format!(
-                "unknown base item '{}' for affix lookup",
-                craft.base_name
-            ))
-        })?;
+        let base =
+            resolve_item_base(doc.game, &raw.text, &craft.base_name, data).ok_or_else(|| {
+                AppError::InvalidInput(format!(
+                    "unknown base item '{}' for affix lookup",
+                    craft.base_name
+                ))
+            })?;
         let sources = allowed_sources_for_base(doc.game, base);
         let tags = effective_item_tags(doc.game, base, craft, &raw.text, data);
         let search = query

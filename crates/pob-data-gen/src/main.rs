@@ -193,6 +193,12 @@ fn merge_runes(data_path: &Path, runes_path: &Path) -> Result<(), String> {
 fn merge_uniques(data_path: &Path, uniques_dir: &Path) -> Result<usize, String> {
     let bases = GameDataBundle::from_path(data_path)?.bases;
     let uniques = parse_uniques_dir(uniques_dir, &bases)?;
+    if uniques.is_empty() {
+        return Err(format!(
+            "no unique in {} has a known base",
+            uniques_dir.display()
+        ));
+    }
     replace_table(data_path, "uniques", &uniques)?;
     Ok(uniques.len())
 }

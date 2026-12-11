@@ -28,7 +28,7 @@ use pob_data_gen::game_data::GameDataBundle;
 use pob_data_gen::tree::PassiveTreeData;
 
 pub use breakdown::{CalcError, SUPPORTED_BREAKDOWN_STATS, stat_breakdown};
-pub use items::{compatible_runes, resolved_runes};
+pub use items::{compatible_runes, find_base, resolved_runes};
 pub use output::{CalcOutput, CalcResult, GroupSpiritReservation};
 pub use setup::gem_stat_requirement;
 pub(crate) use skill::skill_type_id;

@@ -135,6 +135,38 @@ fn gem_names_resolve_to_first_duplicate() {
 }
 
 #[test]
+fn poe2_base_names_resolve_to_the_default_base() {
+    let fixture = FIXTURE.replace("\"game\": \"poe1\"", "\"game\": \"poe2\"");
+    let shared = fixture.replace("\"name\": \"Plate Vest\"", "\"name\": \"Rusted Sword\"");
+    let default_type = |json: &str| {
+        load(json).map(|data| {
+            let types: Vec<_> = data
+                .bases_by_name("Rusted Sword")
+                .map(|base| base.item_type.clone())
+                .collect();
+            let default = data.base_by_name("Rusted Sword");
+            (types, default.map(|base| base.item_type.clone()))
+        })
+    };
+    let expected =
+        |types: [&str; 2]| Ok((types.map(str::to_owned).to_vec(), Some(types[0].to_owned())));
+    let (sword, vest) = ("One Handed Sword", "Body Armour");
+    assert_eq!(default_type(&shared), expected([vest, sword]));
+
+    let higher_level = shared.replace("\"req_level\": 1", "\"req_level\": 5");
+    assert_eq!(default_type(&higher_level), expected([sword, vest]));
+
+    let hidden = higher_level.replacen("\"hidden\": false", "\"hidden\": true", 1);
+    assert_eq!(default_type(&hidden), expected([vest, sword]));
+
+    let same_id = shared.replace(
+        "\"base_id\": null",
+        "\"base_id\": \"Metadata/Items/Weapons/OneHandSword1\"",
+    );
+    assert!(load_err(&same_id).contains("duplicate base item Rusted Sword"));
+}
+
+#[test]
 fn rejects_duplicate_keys() {
     let base = FIXTURE.replace("\"name\": \"Plate Vest\"", "\"name\": \"Rusted Sword\"");
     assert!(load_err(&base).contains("duplicate base item Rusted Sword"));
