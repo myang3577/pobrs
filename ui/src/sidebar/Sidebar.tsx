@@ -8,17 +8,16 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
 import type { BuildView, Game, IpcClient } from "../backend/types";
-import { SIDEBAR_SECTIONS, emptySidebarMessage } from "./sidebar-sections";
 import { useMemo, useRef } from "react";
 import type { BaselineStats } from "../stats/stat-delta";
+import { GAME_LABELS } from "../shared/game-labels";
 import type { JSX } from "react";
 import { PersistentBuffs } from "./PersistentBuffs";
 import { SidebarBreakdownPopover } from "./SidebarBreakdownPopover";
-import { StatRows } from "../stats/StatRows";
+import { SidebarStats } from "./SidebarStats";
 import type { StatSelection } from "../stats/StatRows";
 import { isToggleableConsumableSlot } from "../header/game-metadata";
 import { mergedStats } from "../stats/merged-stats";
-import { visibleRows } from "../stats/stat-row";
 
 /** The build edits behind the sidebar toggles. */
 interface SidebarToggles {
@@ -78,6 +77,14 @@ function useSidebarSelection(
   );
 }
 
+/** Sidebar text when it has no stat to show. */
+function emptySidebarMessage(game: Game, build: BuildView | undefined): string {
+  if (build === undefined) {
+    return `No ${GAME_LABELS[game]} build imported.`;
+  }
+  return "Load game data for this game to calculate stats.";
+}
+
 function consumablesLabel(game: Game): string {
   if (game === "poe2") {
     return "Active Flasks & Charms";
@@ -107,13 +114,10 @@ function Sidebar({
     isToggleableConsumableSlot(activeGame, item.slot),
   );
   const consumablesHeading = consumablesLabel(activeGame);
-  const groups = SIDEBAR_SECTIONS.map((group) => ({
-    group,
-    rows: visibleRows(group.rows, game, stats),
-  })).filter(({ rows }) => rows.length > 0);
+  const empty = build === undefined || build.sidebar.player.length === 0;
   return (
     <aside ref={sidebarRef} aria-label="Build stats" className="sidebar">
-      {groups.length === 0 && <p className="muted">{emptySidebarMessage(game, build)}</p>}
+      {empty && <p className="muted">{emptySidebarMessage(game, build)}</p>}
       {consumables.length > 0 && (
         <section aria-label={consumablesHeading} className="stat-group">
           <h3>{consumablesHeading}</h3>
@@ -143,12 +147,14 @@ function Sidebar({
       {build !== undefined && toggles !== undefined && (
         <PersistentBuffs build={build} onToggleGroup={toggles.handleToggleGroup} />
       )}
-      {groups.map(({ group, rows }) => (
-        <section key={group.title} aria-label={group.title} className="stat-group">
-          <h3>{group.title}</h3>
-          <StatRows rows={rows} stats={stats} baseline={baseline} selection={selection} compact />
-        </section>
-      ))}
+      {build !== undefined && (
+        <SidebarStats
+          sidebar={build.sidebar}
+          stats={stats}
+          baseline={baseline}
+          selection={selection}
+        />
+      )}
       {getStatBreakdown !== undefined && (
         <SidebarBreakdownPopover
           sidebarRef={sidebarRef}

@@ -12,7 +12,7 @@ type DeltaDirection = "negative" | "neutral" | "positive";
 interface StatDelta {
   /** Signed text, for example `+124 (+4.2%)`. Empty when the direction is neutral. */
   readonly text: string;
-  /** The sign of the change. A lower value is not always worse, so this is not a judgement. */
+  /** Whether the change is an improvement. The text has the sign of the change. */
   readonly direction: DeltaDirection;
 }
 
@@ -107,10 +107,29 @@ function toNonFinite(current: StatValue, previous: number | undefined): StatDelt
   return undefined;
 }
 
-function changeOf(current: number, previous: number): StatDelta | undefined {
-  const delta = formatStatDelta(current, previous);
+/** A stat whose change shows. */
+interface DeltaStat {
+  readonly key: string;
+  /** Factor from the change of the stat to the change that shows. */
+  readonly scale: number;
+  /** Whether a decrease is an improvement. */
+  readonly lower_is_better: boolean;
+}
+
+function opposite(direction: DeltaDirection): DeltaDirection {
+  if (direction === "positive") {
+    return "negative";
+  }
+  return "positive";
+}
+
+function changeOf(current: number, previous: number, stat: DeltaStat): StatDelta | undefined {
+  const delta = formatStatDelta(current * stat.scale, previous * stat.scale);
   if (delta.direction === "neutral") {
     return undefined;
+  }
+  if (stat.lower_is_better) {
+    return { ...delta, direction: opposite(delta.direction) };
   }
   return delta;
 }
@@ -123,21 +142,26 @@ function changeOf(current: number, previous: number): StatDelta | undefined {
 function statDelta(
   stats: StatMap,
   baseline: BaselineStats | undefined,
-  key: string,
+  stat: DeltaStat,
 ): StatDelta | undefined {
   if (baseline === undefined) {
     return undefined;
   }
-  const current = stats[key];
-  const previous = baseline[key];
+  const current = stats[stat.key];
+  const previous = baseline[stat.key];
   if (previous !== undefined && !Number.isFinite(previous)) {
     return fromNonFinite(current, previous);
   }
   if (!isFiniteNumber(current)) {
     return toNonFinite(current, previous);
   }
-  return changeOf(current, previous ?? 0);
+  return changeOf(current, previous ?? 0, stat);
 }
 
-export { formatStatDelta, statDelta };
+/** A stat that shows as it is, and whose increase is an improvement. */
+function plainStat(key: string): DeltaStat {
+  return { key, lower_is_better: false, scale: 1 };
+}
+
+export { formatStatDelta, plainStat, statDelta };
 export type { BaselineStats, StatDelta };

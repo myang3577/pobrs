@@ -252,8 +252,8 @@ impl<'a> TriggerContext<'a> {
                 self.action_speed,
                 SkillEvaluation {
                     stats: Some(&mut out),
-                    breakdown: None,
                     trigger: trigger.as_ref(),
+                    ..SkillEvaluation::default()
                 },
             );
             Some(Source {

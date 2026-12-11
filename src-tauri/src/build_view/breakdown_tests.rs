@@ -1,7 +1,7 @@
 //! Tests for the desktop stat breakdown command and `BuildView.supported_breakdown_stats`.
 
 use pob_app::{CalcsSkillTarget, SkillChoicesUpdate};
-use pob_core::Game;
+use pob_core::{CalcMode, Game};
 use serde_json::json;
 
 use crate::DesktopState;
@@ -22,7 +22,7 @@ fn assert_game_breakdown(
     assert!(!supported.iter().any(|s| s == absent_stat));
 
     let breakdown = state
-        .stat_breakdown("Str", None)?
+        .stat_breakdown("Str", &CalcsSkillTarget::default())?
         .ok_or("missing Str breakdown")?;
     assert_eq!(breakdown.stat_key, "Str");
     assert_eq!(Some(breakdown.final_value), view.stats.get("Str").copied());
@@ -45,12 +45,18 @@ fn assert_game_breakdown(
 #[test]
 fn stat_breakdown_returns_none_without_build_or_bundle() -> TestResult {
     let state = test_state();
-    assert_eq!(state.stat_breakdown("Life", None)?, None);
+    assert_eq!(
+        state.stat_breakdown("Life", &CalcsSkillTarget::default())?,
+        None
+    );
 
     state.import_build(
         "<PathOfBuilding><Build level=\"1\" className=\"Marauder\"/></PathOfBuilding>",
     )?;
-    assert_eq!(state.stat_breakdown("Life", None)?, None);
+    assert_eq!(
+        state.stat_breakdown("Life", &CalcsSkillTarget::default())?,
+        None
+    );
     Ok(())
 }
 
@@ -58,7 +64,10 @@ fn stat_breakdown_returns_none_without_build_or_bundle() -> TestResult {
 fn stat_breakdown_reads_poe1_sources_and_reports_supported_stats() -> TestResult {
     let state = loaded_state()?;
     assert_game_breakdown(&state, "SpellBlockChance", "Spirit", true)?;
-    assert_eq!(state.stat_breakdown("NotAStat", None)?, None);
+    assert_eq!(
+        state.stat_breakdown("NotAStat", &CalcsSkillTarget::default())?,
+        None
+    );
     Ok(())
 }
 
@@ -92,8 +101,11 @@ fn part(number: u32) -> SkillChoicesUpdate {
     }
 }
 
-const fn group_target(group_index: usize) -> CalcsSkillTarget {
-    CalcsSkillTarget { group_index }
+fn group_target(group_index: usize) -> CalcsSkillTarget {
+    CalcsSkillTarget {
+        group_index: Some(group_index),
+        ..CalcsSkillTarget::default()
+    }
 }
 
 #[test]
@@ -106,17 +118,20 @@ fn inspect_calcs_of_another_group_keeps_the_build_unchanged() -> TestResult {
         .copied()
         .ok_or("missing TotalDPS")?;
 
-    let inspected = state.inspect_calcs(group_target(1))?;
+    let inspected = state.inspect_calcs(&group_target(1), None)?;
     let other_dps = inspected
         .stats
         .get("TotalDPS")
         .copied()
         .ok_or("missing TotalDPS")?;
     assert!(other_dps > main_dps, "{other_dps} <= {main_dps}");
-    assert_eq!(state.inspect_calcs(group_target(0))?.stats, before.stats);
+    assert_eq!(
+        state.inspect_calcs(&group_target(0), None)?.stats,
+        before.stats
+    );
 
     let breakdown = state
-        .stat_breakdown("TotalDPS", Some(group_target(1)))?
+        .stat_breakdown("TotalDPS", &group_target(1))?
         .ok_or("missing TotalDPS breakdown")?;
     assert_eq!(breakdown.final_value, other_dps);
 
@@ -124,6 +139,29 @@ fn inspect_calcs_of_another_group_keeps_the_build_unchanged() -> TestResult {
     assert_eq!(after.main_socket_group, 1);
     assert_eq!(after.stats, before.stats);
     assert!(!state.is_dirty());
+    Ok(())
+}
+
+#[test]
+fn the_breakdown_of_a_stat_has_the_calculation_mode() -> TestResult {
+    let state = two_spell_state()?;
+    state
+        .lock()?
+        .set_config_number("enemyFireResist".to_owned(), 50.0)?;
+    let total_dps = |mode| {
+        let target = CalcsSkillTarget {
+            mode,
+            ..CalcsSkillTarget::default()
+        };
+        let breakdown = state
+            .stat_breakdown("TotalDPS", &target)?
+            .ok_or("missing TotalDPS breakdown")?;
+        let view = state.inspect_calcs(&target, None)?;
+        assert_eq!(Some(&breakdown.final_value), view.stats.get("TotalDPS"));
+        Ok::<_, Box<dyn std::error::Error>>(breakdown.final_value)
+    };
+    // Only Effective DPS includes the resistance of the enemy.
+    assert!(total_dps(CalcMode::Effective)? < total_dps(CalcMode::Unbuffed)?);
     Ok(())
 }
 
@@ -156,7 +194,7 @@ fn full_dps_skill_rows_reach_the_build_view_and_inspection() -> TestResult {
     assert_eq!(json["full_dps_skills"][1]["skill_name"], "Blaze");
     assert_eq!(json["skills"][1]["active_skill_gems"], json!([0]));
     assert_eq!(
-        state.inspect_calcs(group_target(1))?.full_dps_skills,
+        state.inspect_calcs(&group_target(1), None)?.full_dps_skills,
         view.full_dps_skills
     );
     Ok(())
@@ -165,7 +203,7 @@ fn full_dps_skill_rows_reach_the_build_view_and_inspection() -> TestResult {
 #[test]
 fn inspect_calcs_rejects_targets_that_do_not_exist() -> TestResult {
     let state = two_spell_state()?;
-    assert!(state.inspect_calcs(group_target(2)).is_err());
+    assert!(state.inspect_calcs(&group_target(2), None).is_err());
     for (group_index, active_skill, choices) in [
         (2, None, part(1)),
         (0, Some(2), part(1)),
@@ -177,7 +215,7 @@ fn inspect_calcs_rejects_targets_that_do_not_exist() -> TestResult {
     assert!(!state.is_dirty());
     state.update_calcs_skill_choices(1, Some(1), &part(1))?;
     assert!(state.is_dirty());
-    assert!(test_state().inspect_calcs(group_target(0)).is_err());
+    assert!(test_state().inspect_calcs(&group_target(0), None).is_err());
     Ok(())
 }
 
@@ -229,10 +267,10 @@ fn dual_skill_gem_exposes_and_validates_per_skill_part_counts() -> TestResult {
     state.update_calcs_skill_choices(0, Some(2), &part(2))?;
     assert!(
         state
-            .stat_breakdown("TotalDPS", Some(group_target(0)))?
+            .stat_breakdown("TotalDPS", &group_target(0))?
             .is_some()
     );
-    let inspected = state.inspect_calcs(group_target(0))?.skill_choices;
+    let inspected = state.inspect_calcs(&group_target(0), None)?.skill_choices;
     assert_eq!(inspected.map(|choices| choices.part), Some(2));
     let view = state.build_view()?.ok_or("missing build view")?;
     let group = &view.skills[0];
@@ -330,7 +368,7 @@ fn a_choice_about_an_item_group_changes_the_group_that_adopts_it() -> TestResult
     // The adopting group has the granted skill after its own two skills.
     assert_eq!(selected.collect::<Vec<_>>(), [3, 2]);
     let inspected_dps = state
-        .inspect_calcs(group_target(1))?
+        .inspect_calcs(&group_target(1), None)?
         .stats
         .get("TotalDPS")
         .copied()

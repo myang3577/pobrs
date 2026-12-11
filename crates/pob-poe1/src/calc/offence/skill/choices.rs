@@ -2,7 +2,7 @@
 
 use pob_core::build_xml::GemSpec;
 use pob_core::mod_db::{ModStore, ModValue};
-use pob_core::skill_choices::{
+use pob_core::skills::choices::{
     MinionChoices, MinionOption, MinionSource, SkillChoices, choice_names,
 };
 use pob_data_gen::game_data::{MinionDef, MinionItemSource};

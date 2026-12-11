@@ -1,8 +1,8 @@
 //! `FullDPS` and `FullDotDPS` across the skills included in Full DPS, with the minions of
 //! summoning skills (`Calcs.lua:176-330`).
 
-use pob_core::FullDpsSkillRow;
 use pob_core::mod_db::{EvalConfig, ModStore};
+use pob_core::{FullDpsPart, FullDpsSkillRow};
 
 use super::super::ailments::AilmentSummary;
 use super::super::dot::{DOT_DPS_CAP, ground_dots};
@@ -14,6 +14,15 @@ use crate::calc::buffs::gems;
 use crate::calc::output::Poe1CalcOutput;
 use crate::calc::setup::Env;
 
+/// Names of the effects of [`FullDpsSums::best_dot`].
+const BEST_DOTS: [&str; 5] = [
+    "Best Bleed DPS",
+    "Best Ignite DPS",
+    "Best Burning Ground DPS",
+    "Best Caustic Ground DPS",
+    "Corrupting Blood DPS",
+];
+
 /// Running sums of hit, stacking, and best-of damage over time.
 #[derive(Default)]
 struct FullDpsSums {
@@ -21,8 +30,10 @@ struct FullDpsSums {
     poison: f64,
     impale: f64,
     dot: f64,
+    decay: f64,
     best_dot: [(f64, usize); 5],
     rows: Vec<SkillDamage>,
+    parts: Vec<FullDpsPart>,
     max_cull: f64,
 }
 
@@ -32,10 +43,10 @@ struct SkillDamage {
 }
 
 impl FullDpsSums {
-    /// Adds `count` copies of one skill. `dot_count` copies of its `TotalDot` stack.
+    /// Adds `count` copies of the skill `name`. `dot_count` copies of its `TotalDot` stack.
     fn add(
         &mut self,
-        hit_dps: f64,
+        (name, hit_dps): (&str, f64),
         summary: &AilmentSummary,
         ground: [f64; 3],
         counts: [f64; 2],
@@ -43,11 +54,13 @@ impl FullDpsSums {
     ) {
         let [count, dot_count] = counts;
         self.hit += hit_dps * count;
+        self.parts.push(FullDpsPart::skill(name, count, hit_dps));
         let poison = summary.total_poison_dps * count;
         self.poison += poison;
         self.impale += summary.impale_dps * count;
         let dot = summary.total_dot * dot_count + summary.decay_dps;
         self.dot += dot;
+        self.decay += summary.decay_dps;
         self.max_cull = self.max_cull.max(summary.cull_multiplier);
         let row = &mut self.rows[row_index];
         row.row.hit_dps += (hit_dps + summary.impale_dps) * count;
@@ -83,6 +96,18 @@ impl FullDpsSums {
                 row
             })
             .collect();
+        out.full_dps_parts = FullDpsPart::list(
+            self.parts,
+            (&BEST_DOTS, &self.best_dot),
+            &rows,
+            &[
+                ("Full Poison DPS", capped_poison),
+                ("Full Impale DPS", self.impale),
+                ("Full Decay DPS", self.decay),
+                ("Full DoT DPS", self.dot - self.decay),
+                ("Full Culling DPS", full_dps * (1.0 - 1.0 / cull)),
+            ],
+        );
         FullDpsSkillRow::finish(&mut rows, &self.best_dot, total_dot, cull, full_dps);
         out.set("FullDPS", full_dps);
         out.set("FullDotDPS", total_dot);
@@ -149,12 +174,18 @@ fn add_skill(
     });
     let dot_count = if summary.dot_can_stack { count } else { 1.0 };
     let dots = ground_dots(&scratch);
-    sums.add(total_dps, &summary, dots, [count, dot_count], row_index);
+    sums.add(
+        (&skill.skill.name, total_dps),
+        &summary,
+        dots,
+        [count, dot_count],
+        row_index,
+    );
     if let Some(m) = mirage {
         let m_count = m.count * count;
         let m_dot = m.dot_count(&summary, m_count);
         sums.add(
-            m.total_dps,
+            (&format!("{} (Mirage)", skill.skill.name), m.total_dps),
             &m.summary,
             [m.burning_ground_dps, 0.0, 0.0],
             [m_count, m_dot],
@@ -181,9 +212,10 @@ fn add_minion(
         row: FullDpsSkillRow::new(index, label, &minion.label(), count),
         poison: 0.0,
     });
-    let (_, total_dps, summary) = minion.calculate(player, false);
+    let (_, total_dps, summary) = minion.calculate(player, false, None);
     // Upstream adds the minion `TotalDot` once (`Calcs.lua:207-209`).
-    sums.add(total_dps, &summary, [0.0; 3], [count, 1.0], row_index);
+    let hits = (skill.skill.name.as_str(), total_dps);
+    sums.add(hits, &summary, [0.0; 3], [count, 1.0], row_index);
     true
 }
 
@@ -227,8 +259,8 @@ mod tests {
             ignite_dps: DOT_DPS_CAP,
             ..AilmentSummary::default()
         };
-        sums.add(0.0, &poison, [0.0; 3], [3.0, 1.0], 0);
-        sums.add(0.0, &ignite, [0.0; 3], [1.0, 1.0], 1);
+        sums.add(("Poison", 0.0), &poison, [0.0; 3], [3.0, 1.0], 0);
+        sums.add(("Ignite", 0.0), &ignite, [0.0; 3], [1.0, 1.0], 1);
         let mut out = Poe1CalcOutput::default();
         sums.finish(&mut out);
         let [poison, ignite] = out.full_dps_skills.as_slice() else {

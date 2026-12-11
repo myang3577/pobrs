@@ -49,12 +49,21 @@ fn pre_effective_crit(
     let (base, inc, more, total) = if crit_override.is_some() {
         (0.0, 0.0, 1.0, 0.0)
     } else {
+        let (enemy_base, enemy_inc, enemy_more) = if env.mode.effective() {
+            let names = &["SelfCritChance"];
+            (
+                env.enemy_db.sum(ModType::Base, names, cfg),
+                env.enemy_db.sum(ModType::Inc, names, cfg),
+                env.enemy_db.more(names, cfg),
+            )
+        } else {
+            (0.0, 0.0, 1.0)
+        };
         (
             db.sum(ModType::Base, &["CritChance"], cfg),
-            db.sum(ModType::Inc, &["CritChance"], cfg)
-                + env.enemy_db.sum(ModType::Inc, &["SelfCritChance"], cfg),
-            db.more(&["CritChance"], cfg) * env.enemy_db.more(&["SelfCritChance"], cfg),
-            env.enemy_db.sum(ModType::Base, &["SelfCritChance"], cfg),
+            db.sum(ModType::Inc, &["CritChance"], cfg) + enemy_inc,
+            db.more(&["CritChance"], cfg) * enemy_more,
+            enemy_base,
         )
     };
     let value = round_to((base_crit + base) * (1.0 + inc / 100.0) * more + total, 2);
@@ -96,7 +105,8 @@ fn eval_crit_roll(
     base_crit: f64,
     hit: f64,
 ) -> CritRoll {
-    let (pre_eff, roll_confirm) = pre_effective_crit(env, db, cfg, base_crit);
+    let (pre_eff, rolls) = pre_effective_crit(env, db, cfg, base_crit);
+    let roll_confirm = rolls && env.mode.effective();
     let mut chance = if roll_confirm {
         pre_eff * hit / 100.0
     } else {
@@ -162,6 +172,9 @@ fn eval_crit_multiplier(
     if roll.bifurcate && !roll.inevitable && roll.chance > 0.0 {
         let cond_bif = (roll.pre_bifurcate * roll.pre_bifurcate / 100.0) / roll.chance;
         extra *= 1.0 + cond_bif;
+    }
+    if !env.mode.effective() {
+        return (1.0 + extra.max(0.0), Some(pre_effective));
     }
     let enemy_cfg = EvalConfig::default();
     extra += env

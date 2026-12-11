@@ -1,15 +1,24 @@
 //! Breakdown of the critical hit chance.
 
+use pob_core::CalcMode;
 use pob_core::breakdown::StatBreakdown;
-use pob_poe2::calc::Poe2GameData;
+use pob_poe2::calc::{Poe2GameData, stat_breakdown};
 use serde_json::json;
 
-use crate::breakdown::{TestResult, data_with_skill, required_breakdown, set_skill};
+use crate::breakdown::{TestResult, data_with_skill, set_skill};
 use crate::common::builders::mapped_skill;
 use crate::{build, tree};
 
 /// Crit chance breakdown of a spell with a 5% base crit chance and 50% increased crit chance.
 fn crit_breakdown(
+    inputs: &str,
+    custom_mods: &str,
+) -> Result<StatBreakdown, Box<dyn std::error::Error>> {
+    crit_breakdown_in(CalcMode::Effective, inputs, custom_mods)
+}
+
+fn crit_breakdown_in(
+    mode: CalcMode,
     inputs: &str,
     custom_mods: &str,
 ) -> Result<StatBreakdown, Box<dyn std::error::Error>> {
@@ -34,7 +43,7 @@ fn crit_breakdown(
         data: &data,
         constants: &crate::constants()?,
     };
-    required_breakdown(&doc, &input, "CritChance")
+    stat_breakdown(&doc, &input, mode, "CritChance")?.ok_or_else(|| "no CritChance".into())
 }
 
 #[test]
@@ -62,5 +71,14 @@ fn critical_weakness_adds_after_scaling() -> TestResult {
             .iter()
             .any(|row| !row.primary && row.source == "Critical Weakness")
     );
+    Ok(())
+}
+
+#[test]
+fn only_effective_dps_includes_the_crit_chance_of_the_enemy() -> TestResult {
+    let weak = r#"<Input name="conditionEnemyCriticalWeakness" boolean="true"/>"#;
+    for (mode, chance) in [(CalcMode::Effective, 17.5), (CalcMode::Combat, 7.5)] {
+        assert_eq!(crit_breakdown_in(mode, weak, "")?.final_value, chance);
+    }
     Ok(())
 }

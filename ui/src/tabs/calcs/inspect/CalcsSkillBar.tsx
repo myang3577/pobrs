@@ -5,8 +5,8 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
 import type { CalcsSkillTarget, SkillGroupView } from "../../../backend/types";
+import type { JSX, ReactNode } from "react";
 import type { CalcsSkillChoicesInput } from "../../../backend/types/calcs";
-import type { JSX } from "react";
 import { SkillChoiceControls } from "../../../shared/skill-choices/SkillChoiceControls";
 import type { SkillChoices } from "../../../backend/types/skill-choices";
 import { withKeys } from "../../with-keys";
@@ -23,6 +23,8 @@ interface CalcsSkillBarProps {
   readonly onChange: (target?: CalcsSkillTarget) => void;
   /** Changes the choices of the Calcs tab. */
   readonly onUpdate: (input: CalcsSkillChoicesInput) => Promise<boolean>;
+  /** Other controls of the calculation. */
+  readonly children?: ReactNode;
 }
 
 /** The group that the bar inspects, with its position in the active skill set. */
@@ -130,10 +132,10 @@ function renderStatus(
 
 function inspectedGroup(props: CalcsSkillBarProps): InspectedGroup | undefined {
   const { skills, target, onUpdate } = props;
-  if (target === undefined) {
+  const groupIndex = target?.group_index;
+  if (groupIndex === undefined) {
     return undefined;
   }
-  const groupIndex = target.group_index;
   const group = skills[groupIndex];
   if (group === undefined) {
     return undefined;
@@ -175,6 +177,7 @@ function CalcsSkillBar(props: CalcsSkillBarProps): JSX.Element {
         </select>
       </label>
       {inspected !== undefined && renderTargetSelects(inspected, props.choices)}
+      {props.children}
       {renderStatus(props.status, props.error)}
     </div>
   );

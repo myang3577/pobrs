@@ -149,12 +149,13 @@ const fn is_url_only(spec: &TreeSpec) -> bool {
     spec.url.is_some() && spec.class_id.is_none() && spec.nodes.is_empty()
 }
 
-/// Extracts finite standard `<PlayerStat>` entries from `output` in deterministic key order.
+/// Extracts standard `<PlayerStat>` entries from `output` in deterministic key order. Upstream
+/// writes an infinite value as `inf`.
 fn export_player_stats(output: &UnifiedCalcOutput) -> BTreeMap<String, String> {
     let mut stats = BTreeMap::new();
     for &key in EXPORT_PLAYER_STATS {
         if let Some(value) = output.stat(key)
-            && value.is_finite()
+            && !value.is_nan()
         {
             let normalized = if value == 0.0 { 0.0 } else { value };
             stats.insert(key.to_owned(), normalized.to_string());

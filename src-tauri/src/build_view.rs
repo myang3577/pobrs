@@ -4,9 +4,9 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use pob_app::{
-    AllocationCounts, AppError, FullDpsSkillRow, GameBundle, PassiveTreeAnnotations, SkillChoices,
-    UnifiedCalcOutput, active_spec, passive_tree_annotations, skill_group_weapon_sets,
-    supported_breakdown_stats,
+    AllocationCounts, AppError, FullDpsSkillRow, GameBundle, PassiveTreeAnnotations, SidebarView,
+    SkillChoices, UnifiedCalcOutput, active_spec, passive_tree_annotations, sidebar_view,
+    skill_group_weapon_sets, supported_breakdown_stats,
 };
 use pob_core::Game;
 use pob_core::build_xml::{BuildDocument, TreeSpec};
@@ -93,6 +93,8 @@ pub struct BuildView {
     pub spectres: Vec<String>,
     /// Minion types of the tamed beasts of the build (`PoE` 2).
     pub beast_companions: Vec<String>,
+    /// Rows of the stat sidebar. Empty when the build was not calculated.
+    pub sidebar: SidebarView,
     /// Skill groups.
     pub skills: Vec<SkillGroupView>,
     /// Equipped items of the active item set.
@@ -219,6 +221,11 @@ pub(crate) fn split_stats(
     (finite, non_finite)
 }
 
+/// A choice of the character, which newer builds keep in the config input `input`.
+fn character_choice(doc: &BuildDocument, saved: Option<&String>, input: &str) -> Option<String> {
+    saved.cloned().or_else(|| active_config_text(doc, input))
+}
+
 /// Builds the UI view of a build. `output` is `None` when the build was not calculated. `tree` and
 /// `bundle` are `None` when the game data is not loaded. `item_cache` keeps the item metadata for
 /// the next view.
@@ -237,6 +244,10 @@ pub(crate) fn build_view(
 ) -> Result<BuildView, AppError> {
     let evaluated = output.is_some();
     let data = bundle.map(|bundle| &bundle.data);
+    let sidebar = match (&output, bundle) {
+        (Some(output), Some(bundle)) => sidebar_view(&bundle.display, output, &allocation_counts),
+        _ => SidebarView::default(),
+    };
     let item_metas = item_cache.item_metas(doc, bundle);
     let output = output.unwrap_or_else(|| UnifiedCalcOutput::empty(doc.game));
     let (stats, non_finite_stats) = split_stats(output.stats);
@@ -253,21 +264,17 @@ pub(crate) fn build_view(
             .map_or(0, |spec| spec.secondary_ascend_class_id),
         level: doc.meta.level,
         level_auto: doc.meta.character_level_auto_mode,
-        bandit: doc
-            .meta
-            .bandit
-            .clone()
-            .or_else(|| active_config_text(doc, "bandit")),
-        pantheon_major: doc
-            .meta
-            .pantheon_major_god
-            .clone()
-            .or_else(|| active_config_text(doc, "pantheonMajorGod")),
-        pantheon_minor: doc
-            .meta
-            .pantheon_minor_god
-            .clone()
-            .or_else(|| active_config_text(doc, "pantheonMinorGod")),
+        bandit: character_choice(doc, doc.meta.bandit.as_ref(), "bandit"),
+        pantheon_major: character_choice(
+            doc,
+            doc.meta.pantheon_major_god.as_ref(),
+            "pantheonMajorGod",
+        ),
+        pantheon_minor: character_choice(
+            doc,
+            doc.meta.pantheon_minor_god.as_ref(),
+            "pantheonMinorGod",
+        ),
         main_socket_group: doc.meta.main_socket_group,
         evaluated,
         warnings: output.warnings,
@@ -289,6 +296,7 @@ pub(crate) fn build_view(
             output.group_spirit_reservations.as_deref(),
             weapon_sets.as_deref(),
         ),
+        sidebar,
         items: items_view(doc, &item_metas),
         all_items: all_items(doc, &item_metas),
         config: config_view(doc),
@@ -325,15 +333,13 @@ mod tests {
         let doc = BuildDocument::parse(
             "<PathOfBuilding><Build level=\"1\" className=\"Marauder\"/></PathOfBuilding>",
         )?;
-        let output = UnifiedCalcOutput {
-            stats: BTreeMap::from([
-                ("Life".to_owned(), 100.0),
-                ("ChaosDotEHP".to_owned(), f64::INFINITY),
-                ("Down".to_owned(), f64::NEG_INFINITY),
-                ("SelfStunChance".to_owned(), f64::NAN),
-            ]),
-            ..UnifiedCalcOutput::empty(Game::Poe1)
-        };
+        let mut output = UnifiedCalcOutput::empty(Game::Poe1);
+        output.stats = BTreeMap::from([
+            ("Life".to_owned(), 100.0),
+            ("ChaosDotEHP".to_owned(), f64::INFINITY),
+            ("Down".to_owned(), f64::NEG_INFINITY),
+            ("SelfStunChance".to_owned(), f64::NAN),
+        ]);
         let view = build_view(
             &doc,
             None,

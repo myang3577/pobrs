@@ -1,7 +1,7 @@
 //! What the user can choose about the main skill (`Build.lua:2059-2195`).
 
 use pob_core::build_xml::BuildDocument;
-use pob_core::skill_choices::{
+use pob_core::skills::choices::{
     MinionChoices, MinionOption, MinionSource, SkillChoices, choice_names,
 };
 use pob_data_gen::constants::Poe2Constants;

@@ -42,8 +42,24 @@ fn gem_req_triple(gem: &GemDef, skill: &SkillDef, level: u32) -> [f64; 3] {
     ]
 }
 
-fn collect_requirements(env: &Env<'_>) -> Vec<[f64; 3]> {
-    let mut list: Vec<[f64; 3]> = env.gear.iter().map(|item| item.req).collect();
+/// An item or a gem that requires attributes.
+struct Requirement<'a> {
+    attributes: [f64; 3],
+    name: &'a str,
+    /// The gem fields of the output hold the name instead of the item fields.
+    is_gem: bool,
+}
+
+fn collect_requirements<'a>(env: &'a Env<'_>) -> Vec<Requirement<'a>> {
+    let mut list: Vec<_> = env
+        .gear
+        .iter()
+        .map(|item| Requirement {
+            attributes: item.req,
+            name: &item.name,
+            is_gem: false,
+        })
+        .collect();
     let use_second = use_second_weapon_set(env.doc);
     let main_idx = usize::try_from(env.doc.meta.main_socket_group)
         .unwrap_or(1)
@@ -67,36 +83,51 @@ fn collect_requirements(env: &Env<'_>) -> Vec<[f64; 3]> {
             let Some(skill) = env.data.skill_for_gem(gem) else {
                 continue;
             };
-            list.push(gem_req_triple(gem, skill, spec.level.unwrap_or(1)));
+            list.push(Requirement {
+                attributes: gem_req_triple(gem, skill, spec.level.unwrap_or(1)),
+                name: &spec.name_spec,
+                is_gem: true,
+            });
         }
     }
     list
 }
 
-fn max_req_for_attr(
-    sources: &[[f64; 3]],
+/// The highest requirement of an attribute, and its source.
+fn max_req_for_attr<'a>(
+    sources: &'a [Requirement<'a>],
     idx: Option<usize>,
     req_mult: f64,
     omni_mult: Option<f64>,
-) -> f64 {
-    let Some(i) = idx else {
-        return 0.0;
-    };
-    let mut best = 0.0_f64;
-    for triple in sources {
-        if triple[i] <= 0.0 {
-            continue;
-        }
-        let mut req = (triple[i] * req_mult).floor();
+) -> Option<(f64, &'a Requirement<'a>)> {
+    let i = idx?;
+    let mut best: Option<(f64, &Requirement<'_>)> = None;
+    for source in sources {
+        let mut req = (source.attributes[i] * req_mult).floor();
         if let Some(omni) = omni_mult {
             req = (req / (omni - 1.0)).floor();
         }
-        best = best.max(req);
+        if req > best.map_or(0.0, |(highest, _)| highest) {
+            best = Some((req, source));
+        }
     }
     best
 }
 
-fn write_req_output(out: &mut Poe1CalcOutput, target: &str, best: f64) {
+fn write_req_output(
+    out: &mut Poe1CalcOutput,
+    target: &str,
+    (best, source): (f64, &Requirement<'_>),
+) {
+    let item = format!("Req{target}Item");
+    let (kind, name) = if source.is_gem {
+        ("Gem", "sourceGem.nameSpec")
+    } else {
+        ("Item", "sourceItem.name")
+    };
+    out.text.insert(format!("{item}.source"), kind.to_owned());
+    out.text
+        .insert(format!("{item}.{name}"), source.name.to_owned());
     out.set(&format!("Req{target}"), best);
     let key = format!("Req{target}String");
     if best > out.stat(target) {
@@ -140,7 +171,7 @@ fn attribute_requirements(env: &Env<'_>, out: &mut Poe1CalcOutput) {
         let target = if omni_mult.is_some() { "Omni" } else { attr };
         let best = max_req_for_attr(&sources, idx, req_mult, omni_mult);
         out.set(&format!("Req{attr}String"), 0.0);
-        if best > out.stat(&format!("Req{target}")) {
+        if let Some(best) = best.filter(|(req, _)| *req > out.stat(&format!("Req{target}"))) {
             write_req_output(out, target, best);
         }
     }

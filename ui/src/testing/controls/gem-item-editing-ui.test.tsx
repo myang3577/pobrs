@@ -18,12 +18,12 @@ import {
   importBuild,
   loadData,
   openTab,
-  plainGem,
   renderApp,
 } from "../test-support";
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { GemRow } from "../../tabs/skills/gem-row/GemRow";
+import { plainGem } from "../fixtures/gems";
 import { updateGem } from "../../backend/mock-edits";
 import { updateItemText } from "../../backend/mock-build/items";
 

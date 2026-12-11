@@ -1,16 +1,17 @@
 import type { BuildView, IpcClient } from "../backend/types";
 import type { BaselineStats } from "../stats/stat-delta";
+import { CalcsOptions } from "./calcs/sections/CalcsOptions";
 import { CalcsSkillBar } from "./calcs/inspect/CalcsSkillBar";
+import { CellBreakdownPanel } from "./calcs/sections/CellBreakdownPanel";
 import { InspectedCalcs } from "./calcs/inspect/InspectedCalcs";
 import type { JSX } from "react";
 import type { SkillChoiceEdits } from "../shared/skill-choices/skill-choice-edits";
 import { StatBreakdownPanel } from "./calcs/StatBreakdownPanel";
-import { useCalcsInspect } from "./calcs/inspect/use-calcs-inspect";
-import { useStatBreakdown } from "./calcs/use-stat-breakdown";
+import { useCalcsTab } from "./calcs/use-calcs-tab";
 
 /**
- * Breakdown cards of the main skill or another selected skill, the calculation warnings, and the
- * inspector of all stats.
+ * The calculation of the main skill or another selected skill in the sections of upstream, the
+ * calculation warnings, and the inspector of all stats.
  */
 interface CalcsTabProps {
   readonly build: BuildView | undefined;
@@ -20,7 +21,7 @@ interface CalcsTabProps {
   readonly buildRevision: number;
   /** Backend query for opt-in modifier breakdowns. */
   readonly getStatBreakdown: IpcClient["getStatBreakdown"];
-  /** Backend query that calculates the build with another main skill. */
+  /** Backend query that calculates the build for the tab. */
   readonly inspectCalcs: IpcClient["inspectCalcs"];
   /** Changes the choices of the Calcs tab about a skill. */
   readonly onUpdateChoices: SkillChoiceEdits["handleUpdateCalcsSkillChoices"];
@@ -32,28 +33,11 @@ interface CalcsTabProps {
   readonly onSelectedStatChange: (stat?: string) => void;
 }
 
-function CalcsTab({
-  build,
-  baseline,
-  buildRevision,
-  getStatBreakdown,
-  inspectCalcs,
-  onUpdateChoices,
-  selectedStat,
-  targetResetCount,
-  onSelectedStatChange,
-}: CalcsTabProps): JSX.Element {
-  const inspected = useCalcsInspect({ build, buildRevision, inspectCalcs, targetResetCount });
+function CalcsTab(props: CalcsTabProps): JSX.Element {
+  const { build, baseline, onUpdateChoices } = props;
+  const { breakdown, cells, closeCell, inspected, options, setOptions } = useCalcsTab(props);
+  const { closeBreakdown, selection, state } = breakdown;
   const { setTarget } = inspected;
-  const { closeBreakdown, selection, state } = useStatBreakdown({
-    build,
-    buildRevision,
-    getStatBreakdown,
-    onSelectedStatChange,
-    selectedStat,
-    target: inspected.target,
-  });
-  const showInspected = build === undefined || inspected.build !== undefined;
   return (
     <section aria-label="Calcs" className="tab-panel">
       {build?.evaluated === true && (
@@ -65,7 +49,9 @@ function CalcsTab({
           error={inspected.error}
           onChange={setTarget}
           onUpdate={onUpdateChoices}
-        />
+        >
+          <CalcsOptions values={options} hasMinion={inspected.hasMinion} onChange={setOptions} />
+        </CalcsSkillBar>
       )}
       {selection.selectedStat !== undefined && (
         <StatBreakdownPanel
@@ -76,8 +62,17 @@ function CalcsTab({
           onClose={closeBreakdown}
         />
       )}
-      {showInspected && (
-        <InspectedCalcs build={inspected.build} baseline={baseline} selection={selection} />
+      {inspected.cellBreakdown !== undefined && (
+        <CellBreakdownPanel breakdown={inspected.cellBreakdown} onClose={closeCell} />
+      )}
+      {(build === undefined || inspected.build !== undefined) && (
+        <InspectedCalcs
+          build={inspected.build}
+          sections={inspected.sections}
+          baseline={baseline}
+          cells={cells}
+          selection={selection}
+        />
       )}
     </section>
   );

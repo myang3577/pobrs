@@ -1,4 +1,4 @@
-// Stat formula components, Full DPS rows, and Calcs skill inspection payloads.
+// Sidebar rows, stat formula components, Full DPS rows, and Calcs skill inspection payloads.
 
 import type { NonFiniteKind, StatMap } from "./index";
 import type { SkillChoices, SkillChoicesUpdate } from "./skill-choices";
@@ -29,10 +29,14 @@ interface FullDpsSkillRow {
   readonly share_percent: number;
 }
 
-/** Skill group that the Calcs tab calculates in place of the main group. */
+/** What the Calcs tab calculates. Without a group, it is the main skill. */
 interface CalcsSkillTarget {
   /** Zero-based skill group index in the active skill set. */
-  readonly group_index: number;
+  readonly group_index?: number;
+  /** Effects that apply. Absent for `effective`. */
+  readonly mode?: CalcMode;
+  /** Shows the minion of the skill in place of the player. */
+  readonly show_minion?: boolean;
 }
 
 /** Choices of the Calcs tab about a skill group to change. */
@@ -42,6 +46,58 @@ interface CalcsSkillChoicesInput {
   readonly activeSkill?: number;
   /** Choices of the active skill. */
   readonly choices: SkillChoicesUpdate;
+}
+
+/** Effects that apply to a calculation. Each mode adds effects to the one before it. */
+type CalcMode = "buffed" | "combat" | "effective" | "unbuffed";
+
+/** Text in one color. */
+interface TextSpan {
+  readonly text: string;
+  /** Upstream color name, for example `FIRE`. */
+  readonly color: string | null;
+}
+
+interface CalcCellView {
+  readonly text: readonly TextSpan[];
+  /** Id of the cell. `null` when it has no breakdown. */
+  readonly id: string | null;
+}
+
+interface CalcRowView {
+  /** `null` for the headers of the columns. */
+  readonly label: string | null;
+  readonly color: string | null;
+  readonly cells: readonly CalcCellView[];
+}
+
+/** A part of a section that collapses on its own. */
+interface CalcSubSectionView {
+  readonly label: string;
+  /** Summary next to the label. */
+  readonly extra: readonly TextSpan[];
+  readonly collapsed: boolean;
+  readonly rows: readonly CalcRowView[];
+}
+
+/** A section of the Calcs tab. */
+interface CalcSectionView {
+  readonly id: string;
+  /** Width in columns. */
+  readonly width: number;
+  readonly sub_sections: readonly CalcSubSectionView[];
+}
+
+/** Breakdown of a cell of the Calcs tab. */
+interface CellBreakdown {
+  readonly label: string;
+  readonly parts: readonly CellBreakdownPart[];
+}
+
+interface CellBreakdownPart {
+  readonly label: string | null;
+  readonly stat: StatBreakdown | undefined;
+  readonly mods: readonly BreakdownEntry[];
 }
 
 /** Calculated stats of the build with the main skill of a `CalcsSkillTarget`. */
@@ -54,13 +110,94 @@ interface CalcsInspectView {
   /** Choices of the skill. `null` when no gem grants it. */
   readonly skill_choices: SkillChoices | null;
   readonly warnings: readonly string[];
+  readonly sections: readonly CalcSectionView[];
+  /** Whether the skill has a minion to show. */
+  readonly has_minion: boolean;
+  /** Breakdown of the open cell. */
+  readonly cell_breakdown: CellBreakdown | undefined;
+}
+
+/** Kind of numeric modifier in a stat breakdown, matching Rust `ModType`. */
+type BreakdownModType = "BASE" | "FLAG" | "INC" | "LIST" | "MAX" | "MIN" | "MORE" | "OVERRIDE";
+
+/** One evaluated modifier contributor or inherent base value in a stat breakdown. */
+interface BreakdownEntry {
+  readonly mod_name: string;
+  readonly mod_type: BreakdownModType;
+  readonly value: number;
+  readonly source: string;
+  readonly primary: boolean;
+}
+
+/** Modifier contributors and calculated totals for one output stat. */
+interface StatBreakdown {
+  readonly stat_key: string;
+  readonly final_value: number;
+  readonly base_total: number;
+  readonly inc_total: number;
+  readonly more_mult: number;
+  readonly post_scaling_total: number;
+  readonly override_value: number | null;
+  readonly entries: readonly BreakdownEntry[];
+  /** Inputs and intermediate values of a composite stat formula. */
+  readonly components?: readonly BreakdownComponent[];
+}
+
+/** A row of the sidebar. */
+interface SidebarRow {
+  /** Output name, for example `Life` or `Minion.Life`. */
+  readonly key: string;
+  readonly label: string;
+  /** Upstream color name of the label, for example `FIRE`. */
+  readonly color: string | null;
+  /** Formatted value. */
+  readonly text: string;
+  /** Text in parentheses after the value. */
+  readonly note: string | null;
+  /** Whether the value is bad, for example a negative resistance. */
+  readonly negative: boolean;
+  /** Stat whose breakdown explains the value. */
+  readonly breakdown: string | null;
+  /** Factor from a difference of the stat to the difference that shows. */
+  readonly scale: number;
+  readonly lower_is_better: boolean;
+}
+
+interface SidebarSection {
+  readonly title: string;
+  /** Rows in blocks, with a gap between two blocks. */
+  readonly blocks: readonly (readonly SidebarRow[])[];
+}
+
+interface SidebarView {
+  /** Sections of the minion of the main skill. Empty without a minion. */
+  readonly minion: readonly SidebarSection[];
+  readonly player: readonly SidebarSection[];
+  /** Whether the main skill cannot be used. */
+  readonly skill_disabled: boolean;
+  /** Problems of the build. */
+  readonly warnings: readonly string[];
 }
 
 export type {
+  CalcCellView,
+  CalcMode,
+  CalcRowView,
+  CalcSectionView,
+  CalcSubSectionView,
+  CellBreakdown,
+  CellBreakdownPart,
+  TextSpan,
   BreakdownComponent,
+  BreakdownEntry,
+  BreakdownModType,
   BreakdownUnit,
   CalcsInspectView,
   CalcsSkillChoicesInput,
   CalcsSkillTarget,
   FullDpsSkillRow,
+  SidebarRow,
+  SidebarSection,
+  SidebarView,
+  StatBreakdown,
 };

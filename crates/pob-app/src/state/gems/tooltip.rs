@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 
 use pob_core::Game;
-use pob_core::gem_state::GemState;
+use pob_core::skills::gem_state::GemState;
 use pob_data_gen::constants::GameConstants;
 use pob_data_gen::game_data::{GameDataBundle, GemDef, SkillDef, SkillLevelDef};
 use serde::{Deserialize, Serialize};

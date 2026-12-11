@@ -5,13 +5,14 @@
 /* oxlint-disable unicorn/no-null */
 
 import type { GemOption, GemView, SkillGroupView } from "../../../backend/types";
-import { POE1_XML, evaluatedBuild, plainGem, stubRanker } from "../../../testing/test-support";
+import { POE1_XML, evaluatedBuild, stubRanker } from "../../../testing/test-support";
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import type { GameList } from "../../use-game-list";
 import { GemRow } from "./GemRow";
 import type { Mock } from "vitest";
 import { SkillGroupCard } from "../SkillGroupCard";
+import { plainGem } from "../../../testing/fixtures/gems";
 
 async function ok(): Promise<boolean> {
   await Promise.resolve();

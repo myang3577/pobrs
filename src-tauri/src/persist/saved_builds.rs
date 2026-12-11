@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use pob_app::{
     AppError, BuildDiff, GameBundle, SavedBuildList, SavedKind, active_spec, allocation_counts,
-    evaluate_build, evaluate_build_with_config, import_build_input,
+    evaluate_build, evaluate_shown_build, import_build_input,
 };
 use pob_core::Game;
 use pob_core::build_xml::BuildDocument;
@@ -100,7 +100,7 @@ impl DesktopState {
     /// The calculation runs outside the state lock.
     pub(crate) fn evaluate_saved_build(&self, name: &str) -> Result<BuildView, String> {
         let (doc, bundle) = self.saved_build_with_bundle(name)?;
-        let output = evaluate_build_with_config(&doc, &bundle).map_err(|err| err.to_string())?;
+        let output = evaluate_shown_build(&doc, &bundle).map_err(|err| err.to_string())?;
         let spec_version = active_spec(&doc).and_then(|spec| spec.tree_version.as_deref());
         let tree = bundle
             .tree_for_version(spec_version)

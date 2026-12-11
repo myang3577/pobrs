@@ -1,7 +1,8 @@
 //! The level and the quality of the gems of a socket group, and why a gem does nothing.
 
+use pob_core::CalcMode;
 use pob_core::build_xml::{BuildDocument, GemSpec, SkillGroup};
-use pob_core::gem_state::{GemBonusSource, GemState, InactiveGem, gem_bonuses};
+use pob_core::skills::gem_state::{GemBonusSource, GemState, InactiveGem, gem_bonuses};
 use pob_data_gen::game_data::SkillDef;
 
 use super::super::super::Poe1GameData;
@@ -22,7 +23,7 @@ pub fn gem_states(
     game: Poe1GameData<'_>,
     group_index: usize,
 ) -> Result<Vec<GemState>, CalcError> {
-    let env = setup::build_env(doc, game.tree, game.data, game.constants)?;
+    let env = setup::build_env(doc, &game, CalcMode::Effective)?;
     let set = gems::active_skill_set(doc);
     let Some(group) = set.and_then(|set| set.groups.get(group_index)) else {
         return Ok(Vec::new());

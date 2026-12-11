@@ -106,6 +106,11 @@ impl MainSkill<'_> {
             })
     }
 
+    /// The skill flags (`skillFlags`).
+    pub(in super::super) const fn flags(&self) -> &BTreeSet<String> {
+        &self.flags
+    }
+
     /// True when the skill has a skill flag (`skillFlags`).
     pub(in super::super) fn has_flag(&self, name: &str) -> bool {
         self.flags.contains(name)
@@ -233,14 +238,16 @@ impl MainSkill<'_> {
     }
 
     /// Effective skill distance for `DistanceRamp` and `MeleeProximity`
-    /// (`CalcActiveSkill.lua:491`).
-    pub(in super::super) fn skill_distance(&self, env: &Env<'_>) -> f64 {
+    /// (`CalcActiveSkill.lua:491,510`). `None` when the mode leaves out effects on the enemy.
+    pub(in super::super) fn skill_distance(&self, env: &Env<'_>) -> Option<f64> {
         let (key, default) = if self.is_melee() {
             ("meleeDistance", DEFAULT_MELEE_DISTANCE)
         } else {
             ("projectileDistance", DEFAULT_PROJECTILE_DISTANCE)
         };
-        env.config.number(key).unwrap_or(default)
+        env.mode
+            .effective()
+            .then(|| env.config.number(key).unwrap_or(default))
     }
 
     /// True when the skill uses melee flags (and is not overridden to ranged by a ranged weapon).

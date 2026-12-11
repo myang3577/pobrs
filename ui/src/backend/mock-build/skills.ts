@@ -13,6 +13,7 @@ import type {
   SkillGroupView,
   StatMap,
 } from "../types";
+import { mockCalcSections, mockCellBreakdown } from "./stats";
 import type { CalcsSkillChoicesInput } from "../types/calcs";
 
 const INSPECTED_OFFENCE_STATS: readonly string[] = [
@@ -62,8 +63,7 @@ function groupAt(build: BuildView, groupIndex: number): SkillGroupView {
 }
 
 /** Mirrors the desktop validation of a Calcs skill target. */
-function resolveTarget(build: BuildView, target: CalcsSkillTarget): ResolvedTarget {
-  const groupIndex = target.group_index;
+function resolveTarget(build: BuildView, groupIndex: number): ResolvedTarget {
   const group = groupAt(build, groupIndex);
   const active = clampedSkill(group, group.main_active_skill_calcs);
   return { active, groupIndex, skillName: activeSkillName(group, active) };
@@ -138,6 +138,21 @@ function mockFullDpsSkills(
   });
 }
 
+function inspectViewOf(build: BuildView): CalcsInspectView {
+  return {
+    cell_breakdown: undefined,
+    flags: build.flags,
+    full_dps_skills: build.full_dps_skills,
+    has_minion: false,
+    non_finite_stats: build.non_finite_stats,
+    sections: mockCalcSections(build, build.stats),
+    skill_choices: build.skill_choices,
+    stats: build.stats,
+    strings: build.strings,
+    warnings: build.warnings,
+  };
+}
+
 function inspectResolved(build: BuildView, resolved: ResolvedTarget): CalcsInspectView {
   const stats = scaledStats(build.stats, targetScale(build, resolved));
   const mainDps = stats["TotalDPS"] ?? 0;
@@ -147,9 +162,12 @@ function inspectResolved(build: BuildView, resolved: ResolvedTarget): CalcsInspe
     strings["MainSkillName"] = resolved.skillName;
   }
   return {
+    cell_breakdown: undefined,
     flags: build.flags,
     full_dps_skills: fullDpsSkills,
+    has_minion: false,
     non_finite_stats: build.non_finite_stats,
+    sections: mockCalcSections(build, stats),
     // The mock has only the choices of the main output.
     skill_choices: null,
     stats: { ...stats, FullDPS: fullDpsTotal(fullDpsSkills) },
@@ -170,7 +188,10 @@ function mockInspectCalcs(
   if (!loaded.has(build.game)) {
     throw new Error(`game data for ${build.game} is not loaded`);
   }
-  return inspectResolved(build, resolveTarget(build, target));
+  if (target.group_index === undefined) {
+    return inspectViewOf(build);
+  }
+  return inspectResolved(build, resolveTarget(build, target.group_index));
 }
 
 /** Mirrors `update_calcs_skill_choices` for the active skill. */
@@ -185,6 +206,18 @@ function updateCalcsSkillChoices(build: BuildView, input: CalcsSkillChoicesInput
   }
   const updated = { ...group, main_active_skill_calcs: activeSkill };
   return { ...build, skills: build.skills.with(groupIndex, updated) };
+}
+
+/** Adds the breakdown of `cell` to a mock calculation of `build`. */
+function withCellBreakdown(
+  build: BuildView | undefined,
+  view: CalcsInspectView,
+  cell: string | undefined,
+): CalcsInspectView {
+  if (build === undefined || cell === undefined) {
+    return view;
+  }
+  return { ...view, cell_breakdown: mockCellBreakdown({ ...build, ...view }, cell) };
 }
 
 /** The build with the stats of `target`, for breakdowns of another skill. */
@@ -206,4 +239,6 @@ export {
   mockFullDpsSkills,
   mockInspectCalcs,
   updateCalcsSkillChoices,
+  withCellBreakdown,
 };
+export { mockCalcSections } from "./stats";

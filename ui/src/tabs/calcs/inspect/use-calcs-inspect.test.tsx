@@ -91,7 +91,7 @@ async function deleteInspectedGroup(
   );
   pickGroup("1");
   await vi.waitFor(() => {
-    expect(inspectCalcs).toHaveBeenCalledExactlyOnceWith({ group_index: 1 });
+    expect(inspectCalcs).toHaveBeenLastCalledWith({ group_index: 1 });
   });
   rerender(calcsElement({ build: { ...build, skills: after }, buildRevision: 2 }, inspectCalcs));
   return [pickerValue(), inspectCalcs.mock.calls.length];
@@ -104,7 +104,7 @@ describe("calcs inspection invalidation and pending state", () => {
     const groupC = skillGroupFrom(main, "Group C", { name: "Arc" });
     await expect(
       deleteInspectedGroup(build, [main, groupB, groupC], [main, groupC]),
-    ).resolves.toStrictEqual(["main", 1]);
+    ).resolves.toStrictEqual(["main", 3]);
   });
 
   it("clears the target when deleting a same-name group whose sibling shifts into its index", async () => {
@@ -113,7 +113,7 @@ describe("calcs inspection invalidation and pending state", () => {
     const groupC = skillGroupFrom(main, null, { level: 1, name: "Fireball" });
     await expect(
       deleteInspectedGroup(build, [main, groupB, groupC], [main, groupC]),
-    ).resolves.toStrictEqual(["main", 1]);
+    ).resolves.toStrictEqual(["main", 3]);
   });
 
   it("genuinely clears stored state when the last group is deleted so undo cannot reactivate it", async () => {
@@ -126,15 +126,15 @@ describe("calcs inspection invalidation and pending state", () => {
     const { rerender } = render(calcsElement({ build: withTwo, buildRevision: 1 }, inspectCalcs));
     pickGroup("1");
     await vi.waitFor(() => {
-      expect(inspectCalcs).toHaveBeenCalledExactlyOnceWith({ group_index: 1 });
+      expect(inspectCalcs).toHaveBeenLastCalledWith({ group_index: 1 });
     });
     rerender(calcsElement({ build: { ...build, skills: [main] }, buildRevision: 2 }, inspectCalcs));
     expect(pickerValue()).toBe("main");
     rerender(calcsElement({ build: withTwo, buildRevision: 3 }, inspectCalcs));
-    expect([pickerValue(), inspectCalcs.mock.calls.length]).toStrictEqual(["main", 1]);
+    expect([pickerValue(), inspectCalcs.mock.calls.length]).toStrictEqual(["main", 4]);
   });
 
-  it("does not display target A's cards while target B is pending", async () => {
+  it("does not display target A's sections while target B is pending", async () => {
     const { build, main } = await baseDemoBuild();
     const withTwo: BuildView = {
       ...build,
@@ -143,25 +143,26 @@ describe("calcs inspection invalidation and pending state", () => {
     const pendingB = createDeferred<CalcsInspectView>();
     const inspectCalcs = vi
       .fn<Inspect>()
+      .mockResolvedValueOnce(stubInspection(withTwo, 1111))
       .mockResolvedValueOnce(stubInspection(withTwo, 2222))
       .mockImplementationOnce(async () => pendingB.promise);
 
     render(calcsElement({ build: withTwo, buildRevision: 1 }, inspectCalcs));
     pickGroup("0");
     await vi.waitFor(() => {
-      expect(screen.getByRole("region", { name: "Skill Offence card" }).textContent).toContain(
-        "2,222.0",
+      expect(screen.getByRole("region", { name: "Skill Hit Damage" }).textContent).toContain(
+        "2,222",
       );
     });
     pickGroup("1");
     expect([
       screen.getByRole("status").textContent,
-      screen.queryByRole("region", { name: "Skill Offence card" }),
+      screen.queryByRole("region", { name: "Skill Hit Damage" }),
     ]).toStrictEqual(["Calculating…", null]);
     pendingB.resolve(stubInspection(withTwo, 8888));
     await vi.waitFor(() => {
-      expect(screen.getByRole("region", { name: "Skill Offence card" }).textContent).toContain(
-        "8,888.0",
+      expect(screen.getByRole("region", { name: "Skill Hit Damage" }).textContent).toContain(
+        "8,888",
       );
     });
   });

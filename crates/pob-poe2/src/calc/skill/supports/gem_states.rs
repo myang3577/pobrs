@@ -1,7 +1,7 @@
 //! The level and the quality of the gems of a skill group, and why a gem does nothing.
 
 use pob_core::build_xml::{BuildDocument, GemSpec, SkillGroup};
-use pob_core::gem_state::{GemBonusSource, GemState, InactiveGem, gem_bonuses};
+use pob_core::skills::gem_state::{GemBonusSource, GemState, InactiveGem, gem_bonuses};
 use pob_data_gen::game_data::SkillDef;
 
 use super::super::granted_effects::active_skills;
@@ -19,7 +19,7 @@ pub fn gem_states(
     game: Poe2GameData<'_>,
     group_index: usize,
 ) -> Vec<GemState> {
-    let (resolved, env) = weapon_sets::resolve(doc, game);
+    let (resolved, env) = weapon_sets::resolve(doc, game, pob_core::CalcMode::Effective);
     let changed = with_changed_gems(&resolved, &env, game);
     let group = |doc| active_skill_set(doc).and_then(|set| set.groups.get(group_index));
     let (Some(own), Some(group)) = (group(doc), group(changed.as_ref())) else {

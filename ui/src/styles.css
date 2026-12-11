@@ -22,6 +22,10 @@
   --stat-cold: #6ba8f0;
   --stat-lightning: #ebd960;
   --stat-chaos: #eb6db8;
+  --stat-evasion: #6fd98a;
+  --stat-rare: #f0e68c;
+  --stat-currency: #c9bb94;
+  --stat-custom: #7fe0b8;
   --stat-negative: #ff6b6b;
 }
 
@@ -145,11 +149,38 @@ label.check {
   align-items: flex-start;
 }
 
-.calc-cards {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr));
-  gap: 0.75rem;
+.calc-sections {
   margin-bottom: 1rem;
+}
+
+.calc-columns {
+  columns: 17rem;
+  column-gap: 0.75rem;
+  margin-bottom: 0.75rem;
+}
+
+.calc-section {
+  margin-bottom: 0.75rem;
+  break-inside: avoid;
+}
+
+.calc-section[data-wide="true"] {
+  column-span: all;
+  overflow-x: auto;
+}
+
+.calc-section section + section {
+  margin-top: 0.5rem;
+}
+
+.calc-section summary {
+  cursor: pointer;
+}
+
+.calc-extra {
+  color: var(--muted);
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
 }
 
 .calc-card {
@@ -166,64 +197,67 @@ label.check {
   color: var(--accent);
 }
 
-.calc-card h4 {
-  margin: 0.6rem 0 0.1rem;
-  font-size: 0.75rem;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: var(--muted);
-}
-
-.stat-row dt[data-tone="life"] {
+[data-tone="life"],
+[data-tone="strength"] {
   color: var(--stat-life);
 }
 
-.stat-row dt[data-tone="mana"] {
+[data-tone="mana"],
+[data-tone="intelligence"] {
   color: var(--stat-mana);
 }
 
-.stat-row dt[data-tone="es"] {
+[data-tone="es"] {
   color: var(--stat-es);
 }
 
-.stat-row dt[data-tone="ward"] {
+[data-tone="ward"] {
   color: var(--stat-ward);
 }
 
-.stat-row dt[data-tone="spirit"] {
+[data-tone="spirit"] {
   color: var(--stat-spirit);
 }
 
-.stat-row dt[data-tone="rage"] {
+[data-tone="rage"] {
   color: var(--stat-rage);
 }
 
-.stat-row dt[data-tone="phys"] {
+[data-tone="phys"] {
   color: var(--stat-phys);
 }
 
-.stat-row dt[data-tone="fire"] {
+[data-tone="fire"] {
   color: var(--stat-fire);
 }
 
-.stat-row dt[data-tone="cold"] {
+[data-tone="cold"] {
   color: var(--stat-cold);
 }
 
-.stat-row dt[data-tone="lightning"] {
+[data-tone="lightning"] {
   color: var(--stat-lightning);
 }
 
-.stat-row dt[data-tone="chaos"] {
+[data-tone="chaos"] {
   color: var(--stat-chaos);
 }
 
-.stat-row dd[data-cap="capped"] {
-  color: var(--ok);
+[data-tone="evasion"],
+[data-tone="dexterity"] {
+  color: var(--stat-evasion);
 }
 
-.stat-row dd[data-cap="uncapped"] {
-  color: var(--warn);
+[data-tone="rare"] {
+  color: var(--stat-rare);
+}
+
+[data-tone="currency"] {
+  color: var(--stat-currency);
+}
+
+[data-tone="custom"] {
+  color: var(--stat-custom);
 }
 
 .stat-row dd[data-negative="true"] {
@@ -462,7 +496,7 @@ th button {
   cursor: pointer;
 }
 
-.persistent-buffs-title {
+.stat-group-title {
   display: inline-block;
 }
 
@@ -477,8 +511,22 @@ th button {
   padding: 0.1rem 0;
 }
 
-.stat-row dt {
+.stat-row dt:not([data-tone]) {
   color: var(--muted);
+}
+
+.stat-note {
+  color: var(--muted);
+}
+
+.stat-group dl + dl {
+  margin-top: 0.4rem;
+}
+
+.build-warnings ul {
+  margin: 0;
+  padding-left: 1rem;
+  color: var(--warn);
 }
 
 .stat-row dd {
@@ -1842,7 +1890,13 @@ button.danger {
   font-weight: 600;
 }
 
+/* It stays in view, as a cell far down the tab opens it. */
 .stat-breakdown-panel {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  max-height: 45vh;
+  overflow-y: auto;
   margin-bottom: 1rem;
   padding: 0.75rem 1rem;
   background: var(--panel);
@@ -1913,6 +1967,28 @@ button.danger {
   font-size: 0.75rem;
   text-transform: uppercase;
   letter-spacing: 0.06em;
+  color: var(--muted);
+}
+
+.calc-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.85rem;
+}
+
+.calc-table th,
+.calc-table td {
+  padding: 0.1rem 0.5rem 0.1rem 0;
+  text-align: left;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+
+.calc-table th[scope="row"] {
+  width: 9.5rem;
+}
+
+.calc-table th[scope="row"]:not([data-tone]) {
   color: var(--muted);
 }
 

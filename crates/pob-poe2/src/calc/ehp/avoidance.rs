@@ -208,11 +208,12 @@ pub(super) fn evasion(
 
 fn lucky_unlucky(env: &Env, mut chance: f64, prefix: &str) -> f64 {
     let c = cfg();
-    let mut luck = (if env.db.flag(&[&format!("{prefix}IsLucky")], &c) {
+    let effective = env.mode.effective();
+    let mut luck = (if effective && env.db.flag(&[&format!("{prefix}IsLucky")], &c) {
         2.0
     } else {
         1.0
-    }) / (if env.db.flag(&[&format!("{prefix}IsUnlucky")], &c) {
+    }) / (if effective && env.db.flag(&[&format!("{prefix}IsUnlucky")], &c) {
         2.0
     } else {
         1.0
@@ -287,7 +288,7 @@ fn dodge_and_suppression(
     } else {
         (spell_total - enemy_red).clamp(0.0, spell_max)
     };
-    if env.db.flag(&["DodgeChanceIsUnlucky"], &c) {
+    if env.mode.effective() && env.db.flag(&["DodgeChanceIsUnlucky"], &c) {
         eff_atk = eff_atk / 100.0 * eff_atk;
         eff_spell = eff_spell / 100.0 * eff_spell;
     }

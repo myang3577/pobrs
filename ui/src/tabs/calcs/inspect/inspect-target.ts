@@ -26,11 +26,8 @@ interface StoredSelection {
 }
 
 /** String key of a skill target. */
-function calcsTargetKey(target: CalcsSkillTarget | undefined): string {
-  if (target === undefined) {
-    return "main";
-  }
-  return String(target.group_index);
+function calcsTargetKey(target: CalcsSkillTarget = {}): string {
+  return `${target.group_index ?? "main"}:${target.mode ?? ""}:${target.show_minion ?? false}`;
 }
 
 function sameStrings(left: readonly string[], right: readonly string[]): boolean {
@@ -71,6 +68,16 @@ function matchesGroupIdentity(
   );
 }
 
+function targetGroup(
+  build: BuildView,
+  { group_index: groupIndex }: CalcsSkillTarget,
+): SkillGroupView | undefined {
+  if (groupIndex === undefined) {
+    return undefined;
+  }
+  return build.skills[groupIndex];
+}
+
 function isSelectionValid(
   selection: StoredSelection | undefined,
   build: BuildView | undefined,
@@ -79,7 +86,7 @@ function isSelectionValid(
   if (selection === undefined || build === undefined || selection.resetCount !== resetCount) {
     return false;
   }
-  const group = build.skills[selection.target.group_index];
+  const group = targetGroup(build, selection.target);
   return group !== undefined && matchesGroupIdentity(build, group, selection.fingerprint);
 }
 
@@ -91,7 +98,7 @@ function createSelection(
   if (build === undefined || target === undefined) {
     return undefined;
   }
-  const group = build.skills[target.group_index];
+  const group = targetGroup(build, target);
   if (group === undefined) {
     return undefined;
   }

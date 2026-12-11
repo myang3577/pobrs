@@ -31,10 +31,15 @@ import {
   updateGem,
   updateSkillGroup,
 } from "../mock-edits";
-import { buildForTarget, mockInspectCalcs, updateCalcsSkillChoices } from "./skills";
+import {
+  buildForTarget,
+  mockInspectCalcs,
+  updateCalcsSkillChoices,
+  withCellBreakdown,
+} from "./skills";
 import { duplicateSkillGroup, moveSkillGroup, pasteSkillGroup } from "./gems/groups";
 import { mockMonsters, setMonsterLibrary, updateSkillChoices } from "./gems/choices";
-import { demoStatBreakdown } from "./breakdown";
+import { demoStatBreakdown } from "./stats/breakdown";
 import { findMockGem } from "./gems";
 
 /** Sample requirements. A support needs half of the attribute, like `PoE` 1 upstream. */
@@ -179,7 +184,8 @@ function createSkillMockCommands(
   return {
     getStatBreakdown: async (stat, target) =>
       demoStatBreakdown(buildForTarget(currentBuild(), loaded, target), loaded, stat),
-    inspectCalcs: async (target) => mockInspectCalcs(currentBuild(), loaded, target),
+    inspectCalcs: async (target, cell) =>
+      withCellBreakdown(currentBuild(), mockInspectCalcs(currentBuild(), loaded, target), cell),
     addGem: async (input) => edit((build) => addGem(build, input)),
     addSkillGroup: async (label, slot) => edit((build) => addSkillGroup(build, label, slot)),
     duplicateSkillGroup: async (groupIndex) =>

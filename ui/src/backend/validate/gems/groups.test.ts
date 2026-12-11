@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from "vitest";
 import { parseSkillGroupView } from "./groups";
-import { plainGem } from "../../../testing/test-support";
+import { plainGem } from "../../../testing/fixtures/gems";
 
 const GROUP = {
   active_skill_gems: [],

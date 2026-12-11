@@ -24,6 +24,9 @@ const BUFF_EXPIRATION_SLOW_CAP: f64 = 0.25;
 
 /// Duration multiplier of debuffs on the enemy, such as ailments (`debuffDurationMult`).
 pub(super) fn debuff_duration_mult(env: &Env<'_>, cfg: &EvalConfig) -> f64 {
+    if !env.mode.effective() {
+        return 1.0;
+    }
     1.0 / modifier(&env.enemy_db, cfg, &["BuffExpireFaster"]).max(BUFF_EXPIRATION_SLOW_CAP)
 }
 

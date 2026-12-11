@@ -148,6 +148,7 @@ pub(super) fn seed(db: &mut ModDB<'_>, attributes: [u32; 3], level: u32, config:
         Some(ModTag::condition("CriticalStrike")),
     );
     add(db, "ProjectileCount", ModType::Base, 1.0, None);
+    add(db, "TinctureLimit", ModType::Base, 1.0, None);
     for element in ELEMENTS {
         add(
             db,

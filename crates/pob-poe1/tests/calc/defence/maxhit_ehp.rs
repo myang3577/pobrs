@@ -237,8 +237,8 @@ fn not_hit_100_and_prevented_life_loss_do_not_produce_nan() -> TestResult {
         &[START_NODE],
     )?;
     assert_eq!(dodge_out.stat("ConfiguredNotHitChance"), 100.0);
-    assert!(!dodge_out.stats.contains_key("TotalEHP"));
-    assert!(!dodge_out.stats.contains_key("TotalNumberOfHits"));
+    assert_eq!(dodge_out.stat("TotalEHP"), f64::INFINITY);
+    assert_eq!(dodge_out.stat("TotalNumberOfHits"), f64::INFINITY);
 
     let prev_group = "<Skill enabled=\"true\" mainActiveSkill=\"1\" slot=\"\">\
                       <Gem nameSpec=\"FullPrevAura\" level=\"1\" quality=\"0\" enabled=\"true\" count=\"1\" enableGlobal1=\"true\"/>\

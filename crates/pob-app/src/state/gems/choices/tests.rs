@@ -6,7 +6,7 @@ use serde_json::json;
 use super::super::*;
 use crate::edit_tests::{doc, state_with};
 use crate::tests::bundle;
-use crate::{CalcsSkillTarget, MinionChoices, MinionSource, SkillChoices, evaluate_calcs_target};
+use crate::{CalcsSkillTarget, MinionChoices, MinionSource, SkillChoices, calcs_view};
 
 type Failure = Box<dyn std::error::Error>;
 type TestResult = Result<(), Failure>;
@@ -169,8 +169,12 @@ fn choices_that_do_not_exist_are_errors() -> TestResult {
 /// The choices that the Calcs tab shows for a group of the active build.
 fn calcs_choices(state: &AppState, group_index: usize) -> Result<SkillChoices, Failure> {
     let game = state.bundle(Game::Poe2).ok_or("no bundle")?;
-    let out = evaluate_calcs_target(doc(state)?, game, CalcsSkillTarget { group_index })?;
-    Ok(out.skill_choices.ok_or("no choices")?)
+    let target = CalcsSkillTarget {
+        group_index: Some(group_index),
+        ..CalcsSkillTarget::default()
+    };
+    let view = calcs_view(doc(state)?, game, &target, None)?;
+    Ok(view.output.skill_choices.ok_or("no choices")?)
 }
 
 #[test]

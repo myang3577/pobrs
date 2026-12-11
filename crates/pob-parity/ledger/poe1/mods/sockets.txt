@@ -114,6 +114,7 @@ poe1/mods/Socketed Gems are Supported by Level # Pulverise Support
 poe1/mods/Socketed Gems are Supported by Level # Rage Support
 poe1/mods/Socketed Gems are Supported by Level # Rupture Support
 poe1/mods/Socketed Gems are Supported by Level # Sadism Support
+poe1/mods/Socketed Gems are Supported by Level # Stun Support
 poe1/mods/Socketed Gems are Supported by Level # Summon Phantasm Support
 poe1/mods/Socketed Gems are Supported by Level # Swift Affliction Support
 poe1/mods/Socketed Gems are Supported by Level # Taxation

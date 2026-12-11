@@ -153,7 +153,7 @@ test("allocates a Mastery node and selects, clears, and unallocates its mastery 
   await expect(panel).toBeVisible();
 
   await panel.getByRole("button", { name: "+50 to maximum Life" }).click();
-  await expectSidebarStat(page, "Life", "4,270");
+  await expectSidebarStat(page, "Total Life", "4,270");
 
   await panel.getByRole("button", { name: "+30 to Strength" }).click();
   await expectSidebarStat(page, "Strength", "250");
@@ -163,7 +163,7 @@ test("allocates a Mastery node and selects, clears, and unallocates its mastery 
 
   await panel.getByRole("button", { name: "Unallocate mastery" }).click();
   await expect(panel).toBeHidden();
-  await expectSidebarStat(page, "Life", "4,210");
+  await expectSidebarStat(page, "Total Life", "4,210");
 });
 
 test("allocates a Jewel Socket, slots a regular jewel, and slots a radius jewel", async ({

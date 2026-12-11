@@ -7,7 +7,7 @@ use pob_core::tree_url::{TREE_URL_PREFIX, decode_tree_url, encode_tree_url};
 use serde_json::{Value, json};
 
 use crate::tests::bundle_with_tree;
-use crate::{AppError, AppState, GameBundle, export};
+use crate::{AppError, AppState, GameBundle, UnifiedCalcOutput, export};
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
@@ -168,6 +168,20 @@ fn xml_and_share_code_export_refresh_spec_urls_and_player_stats() -> TestResult 
     state.undo()?;
     let undone = BuildDocument::parse(&state.export_build_xml()?)?;
     assert!((exported_stat(&undone, "Life")? - life_before).abs() < 1e-6);
+    Ok(())
+}
+
+#[test]
+fn an_infinite_stat_exports_as_upstream_writes_it() -> TestResult {
+    let doc = BuildDocument::parse("<PathOfBuilding><Build level=\"1\"/></PathOfBuilding>")?;
+    let output = UnifiedCalcOutput::poe1_stats([
+        ("ChaosMaximumHitTaken", f64::INFINITY),
+        ("Life", f64::NAN),
+    ]);
+    let xml = export::export_xml(&doc, None, Ok(Some(output)));
+    let stats = BuildDocument::parse(&xml)?.meta.player_stats;
+    let expected = [("ChaosMaximumHitTaken".to_owned(), "inf".to_owned())];
+    assert_eq!(stats, expected.into());
     Ok(())
 }
 

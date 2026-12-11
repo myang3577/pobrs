@@ -2,15 +2,8 @@
 /* oxlint-disable eslint/no-magic-numbers */
 
 import type { BreakdownEntry, BreakdownModType, BreakdownUnit } from "../../backend/types";
-import { STAT } from "../../stats/stat-catalog";
-import type { StatRow } from "../../stats/stat-row";
-import { formatStat } from "../../stats/format";
 
 const LOCALE = "en-US";
-
-const STAT_BY_KEY: ReadonlyMap<string, StatRow> = new Map(
-  Object.values(STAT).map((entry) => [entry.key, entry]),
-);
 
 const MOD_TYPE_LABEL: Readonly<Record<BreakdownModType, string>> = {
   BASE: "Base",
@@ -22,24 +15,6 @@ const MOD_TYPE_LABEL: Readonly<Record<BreakdownModType, string>> = {
   MORE: "More",
   OVERRIDE: "Override",
 };
-
-/** Human-readable label for a calculated output stat key. */
-function breakdownStatLabel(statKey: string): string {
-  const fromCatalog = STAT_BY_KEY.get(statKey);
-  if (fromCatalog !== undefined) {
-    return fromCatalog.label;
-  }
-  return statKey;
-}
-
-/** Formats a numeric value using the stat catalog format when known. */
-function formatBreakdownFinal(statKey: string, value: number): string {
-  const fromCatalog = STAT_BY_KEY.get(statKey);
-  if (fromCatalog !== undefined) {
-    return formatStat(value, fromCatalog.format);
-  }
-  return value.toLocaleString(LOCALE, { maximumFractionDigits: 4 });
-}
 
 function formatPlainNumber(value: number): string {
   return value.toLocaleString(LOCALE, { maximumFractionDigits: 4 });
@@ -106,8 +81,6 @@ function partitionEntries(entries: readonly BreakdownEntry[]): PartitionedEntrie
 
 export {
   MOD_TYPE_LABEL,
-  breakdownStatLabel,
-  formatBreakdownFinal,
   formatComponentValue,
   formatEntryValue,
   formatMoreMult,
