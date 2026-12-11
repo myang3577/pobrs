@@ -161,6 +161,32 @@ fn non_finite_combined_dps_does_not_fall_back_and_zero_is_positive() {
 }
 
 #[test]
+fn skill_damage_counts_the_minion_of_the_main_skill() {
+    let baseline = UnifiedCalcOutput::poe1_stats([
+        ("TotalDPS", 1.0),
+        ("CombinedDPS", 2.0),
+        ("FullDPS", 40.0),
+        ("Life", 100.0),
+        ("Minion.TotalDPS", 10.0),
+        ("Minion.CombinedDPS", 20.0),
+        ("Minion.FullDPS", 30.0),
+        ("Minion.Life", 500.0),
+    ]);
+    let resolved = PowerStat::resolve_all(&baseline);
+    let value = |stat: PowerStat| resolved[stat.index()].map(|(_, value)| value);
+    assert_eq!(value(PowerStat::Dps), Some(11.0));
+    assert_eq!(value(PowerStat::CombinedDps), Some(22.0));
+    assert_eq!(value(PowerStat::FullDps), Some(40.0));
+    assert_eq!(value(PowerStat::Life), Some(100.0));
+
+    let candidate =
+        UnifiedCalcOutput::poe1_stats([("CombinedDPS", 0.0), ("Minion.CombinedDPS", 35.0)]);
+    let after = read_resolved(&candidate, &resolved);
+    assert_eq!(after[PowerStat::CombinedDps.index()], Some(35.0));
+    assert_eq!(after[PowerStat::Dps.index()], None);
+}
+
+#[test]
 fn candidates_read_the_key_that_the_baseline_resolved() {
     let fallback = PowerStat::resolve_all(&UnifiedCalcOutput::poe1_stats([("TotalDPS", 10.0)]));
     let primary = PowerStat::resolve_all(&UnifiedCalcOutput::poe1_stats([

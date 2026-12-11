@@ -1,5 +1,6 @@
 //! Stats, results, and cache keys of the node power heatmap.
 
+use pob_core::MINION_STAT_PREFIX;
 use serde::{Deserialize, Serialize};
 
 use super::node_power::finite_stat;
@@ -9,10 +10,11 @@ use crate::UnifiedCalcOutput;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum PowerStat {
-    /// Total damage per second (`TotalDPS`).
+    /// Total damage per second (`TotalDPS`), with the minion of the main skill.
     Dps,
-    /// Combined damage per second (`CombinedDPS`), or `TotalDPS` when the baseline output has no
-    /// `CombinedDPS`. Candidates read the key that the baseline resolved.
+    /// Combined damage per second (`CombinedDPS`), with the minion of the main skill, or `TotalDPS`
+    /// when the baseline output has no `CombinedDPS`. Candidates read the key that the baseline
+    /// resolved.
     CombinedDps,
     /// Damage per second of every skill in the full DPS list (`FullDPS`).
     FullDps,
@@ -94,7 +96,7 @@ impl PowerStat {
             Self::CombinedDps if output.stat(self.output_key()).is_none() => Self::Dps.output_key(),
             _ => self.output_key(),
         };
-        finite_stat(output, key).map(|value| (key, normalize_zero(value)))
+        power_value(output, key).map(|value| (key, normalize_zero(value)))
     }
 
     /// Resolved key and finite value of every stat in `output`, in `PowerStat::ALL` order.
@@ -109,7 +111,17 @@ pub(super) fn read_resolved(
     output: &UnifiedCalcOutput,
     baselines: &ResolvedBaselines,
 ) -> PowerValues {
-    baselines.map(|resolved| finite_stat(output, resolved?.0))
+    baselines.map(|resolved| power_value(output, resolved?.0))
+}
+
+/// Finite value of the stat `key` in `output`. The damage per second of a skill includes the
+/// minion of the main skill (`Data.lua:196-222`). `FullDPS` already counts the minions.
+fn power_value(output: &UnifiedCalcOutput, key: &str) -> Option<f64> {
+    let value = finite_stat(output, key)?;
+    let minion = matches!(key, "TotalDPS" | "CombinedDPS")
+        .then(|| finite_stat(output, &format!("{MINION_STAT_PREFIX}{key}")))
+        .flatten();
+    Some(value + minion.unwrap_or(0.0))
 }
 
 /// Normalizes `-0.0` to `+0.0` so JSON output and sorting treat zero consistently.
