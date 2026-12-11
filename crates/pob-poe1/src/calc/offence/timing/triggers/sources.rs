@@ -81,13 +81,16 @@ pub(super) fn same_slot(a: &MainSkill<'_>, b: &MainSkill<'_>) -> bool {
 }
 
 /// An item or a passive that triggers the skill that it grants.
-pub(super) struct GrantedTrigger {
+pub(in super::super::super) struct GrantedTrigger {
     /// Trigger chance in percent.
     pub(super) chance: Option<f64>,
 }
 
 /// Returns the trigger of a skill that an item or a passive grants (`srcInstance.triggered`).
-pub(super) fn granted_trigger(env: &Env<'_>, skill: &MainSkill<'_>) -> Option<GrantedTrigger> {
+pub(in super::super::super) fn granted_trigger(
+    env: &Env<'_>,
+    skill: &MainSkill<'_>,
+) -> Option<GrantedTrigger> {
     let source = skill.group()?.source.as_deref()?;
     if source == "Explode" {
         return Some(GrantedTrigger { chance: None });

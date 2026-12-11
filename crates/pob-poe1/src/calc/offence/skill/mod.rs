@@ -12,6 +12,7 @@ use super::super::buffs::socket_quality;
 use super::super::modlib::{self, skill_data_num};
 use super::super::setup::Env;
 use super::super::weapon::WeaponData;
+use super::timing::triggers::sources::granted_trigger;
 use weapons::has_shield;
 pub(in crate::calc) use weapons::main_hand;
 
@@ -141,6 +142,9 @@ fn build_active_skill<'a>(
     if main.has_flag("shieldAttack") {
         main.use_shield();
     }
+    if granted_trigger(env, &main).is_some() {
+        main.remove_cost();
+    }
     let disabled = auras::skill_disabled(&env.db, &cfg, group.source.is_some(), &main.skill_types);
     let lacks_item = auras::lacks_required_item(env, &main.skill_types)
         || (main.has_flag("shieldAttack") && !has_shield(env));
@@ -149,6 +153,19 @@ fn build_active_skill<'a>(
 }
 
 impl<'a> MainSkill<'a> {
+    /// Removes the cost of the skill. A skill that an item triggers has none
+    /// (`SkillsTab:ProcessSocketGroup`).
+    fn remove_cost(&mut self) {
+        let costs = self.level.iter().flat_map(|level| level.cost.keys());
+        self.actor_mods.extend(costs.map(|resource| {
+            Mod::number(
+                &format!("Base{resource}CostOverride"),
+                ModType::Override,
+                0.0,
+            )
+        }));
+    }
+
     /// Finds the active skill of the main socket group, or the default attack when the build has
     /// none. Disabled skills still carry `enabled == false` so gem metadata emits.
     pub(in super::super) fn resolve(env: &Env<'a>) -> Option<Self> {

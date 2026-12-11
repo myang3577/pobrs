@@ -26,6 +26,7 @@ use crate::calc::modlib::{scale_mod_with, skill_data_flag};
 use crate::calc::output::Poe1CalcOutput;
 use crate::calc::setup::Env;
 use reservation::reserved_by;
+pub(in crate::calc) use reservation::reserved_percent;
 
 /// True without a condition, or when the skill sets `Condition:<name>`.
 fn condition_holds(skill_db: &ModDB<'_>, cfg: &EvalConfig, cond: Option<&str>) -> bool {

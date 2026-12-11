@@ -3,7 +3,8 @@
 use pob_core::mod_db::{EvalConfig, ModStore, ModType};
 
 use super::skill::MainSkill;
-use super::skill_misc::enabled_skills;
+use super::skill::player::Player;
+use crate::calc::buffs::auras::reserved_percent;
 use crate::calc::modlib::{modifier, round, skill_data_num};
 use crate::calc::output::Poe1CalcOutput;
 use crate::calc::setup::Env;
@@ -385,20 +386,19 @@ pub(super) fn set_warnings(env: &Env<'_>, skill: &MainSkill<'_>, out: &mut Poe1C
 /// Sets the lists of the skills that cost more than the pools that pay them
 /// (`Calcs.lua:425-455`).
 pub(in crate::calc) fn list_unpayable_skills(env: &Env<'_>, out: &mut Poe1CalcOutput) {
-    for (skill, _) in enabled_skills(env) {
+    let player = Player::new(env, &env.db, out);
+    for (index, candidate) in player.candidates().iter().enumerate() {
+        let skill = &candidate.skill;
         let mut costs = Poe1CalcOutput::default();
-        calculate(&skill, &skill.mod_db(env), &skill.config(), &mut costs);
-        let flat = unpayable_costs((&skill, env), out, &costs)
-            .into_iter()
-            .map(|cost| format!("{cost}WarningList"));
-        let percent = ["Life", "Mana"]
-            .into_iter()
-            .filter(|pool| {
-                let cost = costs.stat(&format!("{pool}PercentCost"));
-                out.stat(&format!("{pool}UnreservedPercent")) < cost
-            })
-            .map(|pool| format!("{pool}PercentCostPercentCostWarningList"));
-        for list in flat.chain(percent).collect::<Vec<_>>() {
+        calculate(skill, &candidate.db, &candidate.cfg, &mut costs);
+        let lists = warning_lists((skill, env), out, &costs);
+        if lists.is_empty() {
+            continue;
+        }
+        // Triggers and mirages change the cost. The calculation of the skill has them, but it
+        // takes time.
+        let calculated = warning_lists((skill, env), out, &player.outputs((index, candidate), 0));
+        for list in lists.into_iter().filter(|list| calculated.contains(list)) {
             let names = out.text.entry(list).or_default();
             if !names.is_empty() {
                 names.push_str(", ");
@@ -408,38 +408,63 @@ pub(in crate::calc) fn list_unpayable_skills(env: &Env<'_>, out: &mut Poe1CalcOu
     }
 }
 
-/// The names of the `costs` of a skill that are more than the pools in `out`.
+/// The names of the warning lists that a skill with the costs `costs` belongs to.
+fn warning_lists(
+    skill: (&MainSkill<'_>, &Env<'_>),
+    out: &Poe1CalcOutput,
+    costs: &Poe1CalcOutput,
+) -> Vec<String> {
+    let flat = unpayable_costs(skill, out, costs)
+        .into_iter()
+        .map(|cost| format!("{cost}WarningList"));
+    let percent = ["Life", "Mana"]
+        .into_iter()
+        .filter(|pool| {
+            let left = out.stat(&format!("{pool}UnreservedPercent"));
+            let cost = costs.stats.get(&format!("{pool}PercentCost"));
+            cost.is_some_and(|&cost| left < cost)
+        })
+        .map(|pool| format!("{pool}PercentCostPercentCostWarningList"));
+    flat.chain(percent).collect()
+}
+
+/// The names of the `costs` of a skill that are more than the pools in `out`. The skill also pays
+/// with what it reserves.
 fn unpayable_costs(
     (skill, env): (&MainSkill<'_>, &Env<'_>),
     out: &Poe1CalcOutput,
     costs: &Poe1CalcOutput,
 ) -> Vec<&'static str> {
     let shield = paying_shield(out);
-    let is_unpayable = |pool: &str, cost_key: &str| {
-        let Some(&cost) = costs.stats.get(cost_key) else {
-            return false;
-        };
-        let extra = if cost_key == "ManaCost" { shield } else { 0.0 };
-        let total = extra + out.stat(pool);
-        if total >= cost {
-            return false;
-        }
-        let pool = pool.trim_end_matches("Unreserved");
-        let reserved = skill_data_num(
-            &skill.mod_db(env),
-            &skill.config(),
-            &format!("{pool}ReservedPercent"),
-        );
-        let reserved = reserved.map_or(0.0, |percent| (out.stat(pool) * percent / 100.0).ceil());
-        total + reserved < cost
-    };
-    [
+    let mut unpayable = Vec::new();
+    for (pool, cost) in [
         ("LifeUnreserved", "LifeCost"),
         ("ManaUnreserved", "ManaCost"),
         ("Rage", "RageCost"),
         ("EnergyShield", "ESCost"),
-    ]
-    .into_iter()
-    .filter_map(|(pool, cost)| is_unpayable(pool, cost).then_some(cost))
-    .collect()
+    ] {
+        let extra = if cost == "ManaCost" { shield } else { 0.0 };
+        let missing = costs
+            .stats
+            .get(cost)
+            .map_or(0.0, |cost| cost - extra - out.stat(pool));
+        if missing > 0.0 && reserved(env, skill, pool, out) < missing {
+            unpayable.push(cost);
+        }
+    }
+    unpayable
+}
+
+/// How much of the unreserved pool `pool` the skill reserves as a percentage.
+fn reserved(env: &Env<'_>, skill: &MainSkill<'_>, pool: &str, out: &Poe1CalcOutput) -> f64 {
+    let index = match pool {
+        "ManaUnreserved" => 0,
+        "LifeUnreserved" => 1,
+        _ => return 0.0,
+    };
+    let Some(group) = skill.group() else {
+        return 0.0;
+    };
+    let percent = reserved_percent(env, group, skill.skill)[index];
+    (out.stat(["Mana", "Life"][index]) * percent / 100.0).ceil()
 }
