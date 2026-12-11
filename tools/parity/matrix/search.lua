@@ -316,7 +316,7 @@ function search.new(bases, jobs)
 						set = placement.set,
 						delta = placement.delta,
 					}
-				else
+				elseif not self.failures[case.id] then
 					no_effect[#no_effect + 1] = case.id
 				end
 			end

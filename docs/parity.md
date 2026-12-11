@@ -151,6 +151,9 @@ base, and takes the one on which the most values change. If no base changes, it 
 the line depends on, then the skill that the line names, then the skills of other mechanics, and
 then puts the line on an item.
 
+`matrix/upstream_errors.lua` lists the changes that stop upstream with an error in Lua. They are not
+cases. The capture fails for any other change that stops upstream.
+
 Upstream keeps state between builds in one Lua process. Each case runs in a new process, which is a
 copy of a process that has loaded the data but no build. Thus no case can change another case.
 
