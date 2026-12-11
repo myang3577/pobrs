@@ -30,9 +30,9 @@ pub use affixes::{AffixSource, AffixType, ItemAffixDef};
 pub use boss_skills::{BossSkillDamage, BossSkillDef, BossSkillVersion};
 pub use cluster_jewels::{ClusterJewelDef, ClusterJewelSkillDef};
 pub use config_options::{
-    ConfigAmount, ConfigChoice, ConfigEffect, ConfigMods, ConfigOption, ConfigOptionKind,
-    ConfigOptionValue, ConfigSection, ConfigSkill, ConfigUsage, ConfigVisibility,
-    ConfigVisibilityRule, RequiredChoice, config_mods, config_with_defaults,
+    ConfigAmount, ConfigCache, ConfigChoice, ConfigEffect, ConfigMods, ConfigOption,
+    ConfigOptionKind, ConfigOptionValue, ConfigSection, ConfigSkill, ConfigUsage, ConfigVisibility,
+    ConfigVisibilityRule, RequiredChoice, ResolvedConfig, config_mods, config_with_defaults,
 };
 pub use items::{ArmourStats, BaseItemDef, FlaskStats, TinctureStats, WeaponStats};
 pub use minions::{CompanionDef, MinionDef};
@@ -132,6 +132,8 @@ pub struct GameDataBundle {
     skill_index: HashMap<String, usize>,
     #[serde(skip)]
     affix_index: HashMap<String, usize>,
+    #[serde(skip)]
+    config_cache: ConfigCache,
 }
 
 /// Maps each key to its position. Returns an error naming the first duplicate key.
@@ -260,6 +262,7 @@ impl TryFrom<RawGameDataBundle> for GameDataBundle {
             gem_id_index,
             skill_index,
             affix_index,
+            config_cache: ConfigCache::default(),
         })
     }
 }

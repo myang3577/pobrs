@@ -170,9 +170,11 @@ pub(super) fn build_env(
     constants: &Poe2Constants,
 ) -> Env<'static> {
     let level = doc.meta.level.clamp(1, MAX_LEVEL);
-    let config_set =
-        pob_data_gen::game_data::config_with_defaults(doc.active_config(), &data.config_options);
-    let view = ConfigView::new(config_set.as_deref());
+    let resolved = data.resolved_config(doc.active_config(), |set| {
+        config::effects::mods(set, &data.config_options)
+    });
+    let config_set = resolved.set.as_ref();
+    let view = ConfigView::new(config_set);
     let mut env = Env {
         level,
         enemy_level: level.min(85),
@@ -198,10 +200,9 @@ pub(super) fn build_env(
     let deferred_bonded = items::apply_items(&mut env, doc, data);
     tree::apply_allocates(&mut env, tree_data);
     items::finalize_bonded_items(&mut env, deferred_bonded, data);
-    let config_mods = config::effects::mods(config_set.as_deref(), &data.config_options);
-    config::apply_config(&mut env, &config_mods, constants);
+    config::apply_config(&mut env, &resolved.mods, constants);
     config::boss_skill::apply(&mut env, &data.boss_skills, constants);
-    config::effects::apply_old_quest_rewards(&mut env, config_set.as_deref(), &data.config_options);
+    config::effects::apply_old_quest_rewards(&mut env, config_set, &data.config_options);
     tree::apply_pending_keystones(&mut env, tree_data);
     if env.applied_keystones.contains("Hollow Palm Technique")
         && items::hands_empty(&env, doc, data)

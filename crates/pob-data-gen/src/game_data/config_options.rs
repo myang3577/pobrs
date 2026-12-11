@@ -1,5 +1,6 @@
 //! Configuration controls exported from upstream `ConfigOptions.lua`.
 
+mod cache;
 mod effects;
 mod visibility;
 
@@ -9,6 +10,7 @@ use std::collections::{BTreeMap, HashSet};
 use pob_core::build_xml::{ConfigInput, ConfigSet, Unmodelled};
 use serde::{Deserialize, Serialize};
 
+pub use cache::{ConfigCache, ResolvedConfig};
 pub use effects::{ConfigAmount, ConfigEffect, ConfigMods, RequiredChoice, config_mods};
 pub use visibility::{ConfigSkill, ConfigVisibility};
 

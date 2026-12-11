@@ -24,16 +24,14 @@ const CALCULATED_OPTIONS: [&str; 6] = [
     "enemyLightningResist",
 ];
 
-/// Returns the modifiers of the active config set with its defaults.
-pub(in crate::calc) fn mods(set: Option<&ConfigSet>, sections: &[ConfigSection]) -> ConfigMods {
-    set.map_or_default(|set| {
-        config_mods(
-            set,
-            sections,
-            |option| CALCULATED_OPTIONS.contains(&option),
-            convert,
-        )
-    })
+/// Returns the modifiers of a config set that has the defaults.
+pub(in crate::calc) fn mods(set: &ConfigSet, sections: &[ConfigSection]) -> ConfigMods {
+    config_mods(
+        set,
+        sections,
+        |option| CALCULATED_OPTIONS.contains(&option),
+        convert,
+    )
 }
 
 /// Adds the modifiers of the config options to the player and the enemy. The modifiers of the enemy

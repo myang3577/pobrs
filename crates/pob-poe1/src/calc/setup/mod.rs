@@ -24,7 +24,7 @@ use pob_core::Game;
 use pob_core::build_xml::{BuildDocument, NodeOverride, TreeSpec};
 use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModType, StoreState};
 use pob_data_gen::constants::{Poe1Constants, register_high_precision_mods};
-use pob_data_gen::game_data::{ConfigMods, GameDataBundle, config_with_defaults};
+use pob_data_gen::game_data::{ConfigMods, GameDataBundle};
 use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeClass, TreeNode};
 
 use super::buffs::enemy_ailments::SkillAilments;
@@ -400,16 +400,15 @@ pub(super) fn build_env<'a>(
     let spec = active_spec(doc).ok_or(CalcError::NoTreeSpec)?;
     let class = find_class(tree, spec, doc)?;
     let level = doc.meta.level.clamp(1, 100);
-    let config_set = config_with_defaults(doc.active_config(), &data.config_options);
-    let mut config = Config::new(config_set.as_deref());
-    let config_mods = config_effects::mods(config_set.as_deref(), &data.config_options);
+    let resolved = config_effects::resolve(doc, data);
+    let mut config = Config::new(resolved.set.as_ref());
     let mut enemy_db = ModDB::new();
     condition_effects::add_enemy_effects(&mut enemy_db);
     let mut cached_db = build_cached_player_db(
         doc,
         class,
         level,
-        (&config, &config_mods),
+        (&config, &resolved.mods),
         constants,
         &mut enemy_db,
     );

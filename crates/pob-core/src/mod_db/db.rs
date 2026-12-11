@@ -1,6 +1,6 @@
 //! [`ModDB`]: modifiers indexed by stat name.
 
-use std::collections::HashMap;
+use rustc_hash::FxHashMap;
 
 use super::store::{ModStore, StoreState, impl_store_access};
 use super::types::Mod;
@@ -10,7 +10,7 @@ use super::types::Mod;
 pub struct ModDB<'a> {
     /// Conditions, multipliers, stats, actors, and parent.
     pub state: StoreState<'a>,
-    mods: HashMap<String, Vec<Mod>>,
+    mods: FxHashMap<String, Vec<Mod>>,
 }
 
 impl<'a> ModDB<'a> {
@@ -28,7 +28,7 @@ impl<'a> ModDB<'a> {
                 parent: Some(parent),
                 ..StoreState::default()
             },
-            mods: HashMap::new(),
+            mods: FxHashMap::default(),
         }
     }
 

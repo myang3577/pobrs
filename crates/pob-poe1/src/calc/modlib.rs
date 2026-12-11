@@ -177,12 +177,11 @@ fn skill_data_values(skill_db: &dyn ModStore, cfg: &EvalConfig, key: &str) -> Ve
         return vec![ModValue::Number(value)];
     }
     skill_db
-        .list(&["SkillData"], cfg)
-        .iter()
-        .filter_map(|v| match v {
-            ModValue::ListEntry(entry) => {
-                matches!(entry.get("key"), Some(ModValue::Text(k)) if k == key)
-                    .then(|| entry.get("value").cloned().unwrap_or(ModValue::Bool(false)))
+        .list_entries("SkillData", key, cfg)
+        .into_iter()
+        .filter_map(|value| match value {
+            ModValue::ListEntry(mut entry) => {
+                Some(entry.remove("value").unwrap_or(ModValue::Bool(false)))
             }
             _ => None,
         })
