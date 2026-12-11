@@ -1,7 +1,7 @@
 //! Tests for the socket groups of the skills that items grant.
 
 use pob_core::FullDpsSkillRow;
-use pob_core::build_xml::BuildDocument;
+use pob_core::build_xml::{BuildDocument, GemSpec};
 use pob_core::mod_db::{Mod, ModStore, ModType};
 use pob_data_gen::game_data::GameDataBundle;
 
@@ -414,5 +414,28 @@ fn item_skill_has_a_level_that_the_attributes_allow() -> Result<(), String> {
     env.level = 80;
     env.db.add_mod(Mod::number("Int", ModType::Base, 100.0));
     assert_eq!(level(&env), Some(15));
+    Ok(())
+}
+
+#[test]
+fn gems_of_different_variants_can_have_the_same_game_id() -> Result<(), String> {
+    let mut variant = sigil_gem();
+    variant["id"] = "SkillGemSigilVariant".into();
+    variant["name"] = "Siege Sigil".into();
+    variant["granted_effect_id"] = "SiegeSigilPlayer".into();
+    let data: GameDataBundle =
+        serde_json::from_value(pob_fixtures::complete_game_data(serde_json::json!({
+            "game": "poe2", "upstream_commit": "t", "gems": [sigil_gem(), variant], "bases": [],
+            "skills": [skill_entry("SigilOfPowerPlayer", "Sigil", 1),
+                skill_entry("SiegeSigilPlayer", "Siege Sigil", 1)]
+        })))
+        .map_err(|e| e.to_string())?;
+    let gem = GemSpec {
+        gem_id: Some("SkillGemSigil".to_owned()),
+        skill_id: Some("SiegeSigilPlayer".to_owned()),
+        ..GemSpec::default()
+    };
+    let name = crate::calc::skill::gem_def(&data, &gem).map(|def| def.name.as_str());
+    assert_eq!(name, Some("Siege Sigil"));
     Ok(())
 }

@@ -94,6 +94,21 @@ mod tests {
     }
 
     #[test]
+    fn player_can_turn_a_switch_of_the_skill_off() {
+        let entry = [
+            ("key".to_owned(), ModValue::Text("buffNotPlayer".to_owned())),
+            ("value".to_owned(), ModValue::Bool(false)),
+        ];
+        let value = ModValue::ListEntry(entry.into_iter().collect());
+        let mut db = ModDB::new();
+        db.add_mod(Mod::new("SkillData", ModType::List, value));
+        let mut setup = SkillSetup::default();
+        setup.data.insert("buffNotPlayer".to_owned(), 1.0);
+        setup.apply_skill_data(&db, &EvalConfig::default());
+        assert_eq!(setup.data.get("buffNotPlayer"), Some(&0.0));
+    }
+
+    #[test]
     fn skill_granted_effect_adds_to_the_player_scalar() {
         let mut setup = SkillSetup::default();
         setup.mods.push(multiplier_mod(100.0));

@@ -47,3 +47,24 @@ pub(super) fn buff(
         scalar: None,
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModType};
+
+    use super::chaos_gain_per_flame;
+
+    #[test]
+    fn remnant_effect_and_doubled_flames_increase_the_chaos_damage() {
+        let cfg = EvalConfig::default();
+        let mut db = ModDB::new();
+        db.add_mod(Mod::number("BreachFlameChaosGain", ModType::Base, 3.0));
+        assert_eq!(chaos_gain_per_flame(&db, &cfg), 3.0);
+        db.add_mod(Mod::number("RemnantEffect", ModType::Inc, 50.0));
+        assert_eq!(chaos_gain_per_flame(&db, &cfg), 4.0);
+        db.add_mod(Mod::flag("BreachFlameEffectDoubled"));
+        assert_eq!(chaos_gain_per_flame(&db, &cfg), 9.0);
+        db.add_mod(Mod::flag("RemnantsAffectAllies"));
+        assert_eq!(chaos_gain_per_flame(&db, &cfg), 4.0);
+    }
+}

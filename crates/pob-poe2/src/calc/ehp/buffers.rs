@@ -94,3 +94,40 @@ impl Buffers {
         self.shared_guard.absorb(damage)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::{Buffers, CalcOutput};
+
+    fn buffers(outputs: &[(&str, f64)]) -> Buffers {
+        let mut out = CalcOutput::default();
+        for (name, value) in outputs {
+            out.set(name, *value);
+        }
+        Buffers::new(&out)
+    }
+
+    #[test]
+    fn allies_take_their_share_until_their_life_is_gone() {
+        let mut buffers = buffers(&[
+            ("SpectreAllyDamageMitigation", 10.0),
+            ("TotalSpectreLife", 150.0),
+        ]);
+        assert_eq!(buffers.take_by_allies(1000.0), 900.0);
+        assert_eq!(buffers.take_by_allies(1000.0), 950.0);
+        assert_eq!(buffers.take_by_allies(1000.0), 1000.0);
+    }
+
+    #[test]
+    fn an_aegis_takes_all_damage_of_its_type_before_the_guard() {
+        let mut buffers = buffers(&[
+            ("FireAegis", 100.0),
+            ("sharedGuardAbsorbRate", 50.0),
+            ("sharedGuardAbsorb", 1000.0),
+        ]);
+        let (physical, fire) = (0, 3);
+        assert_eq!(buffers.take_by_skills(physical, 200.0), 100.0);
+        assert_eq!(buffers.take_by_skills(fire, 200.0), 50.0);
+        assert_eq!(buffers.take_by_skills(fire, 200.0), 100.0);
+    }
+}
