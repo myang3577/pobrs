@@ -96,13 +96,16 @@ impl UnifiedCalcOutput {
     /// Returns the finite value of the stat `key`. The damage of a skill includes the minion of the
     /// main skill (`Data.lua:196-222`). `FullDPS` already counts the minions.
     pub(crate) fn stat_with_minion(&self, key: &str) -> Option<f64> {
-        let finite = |key: &str| self.stat(key).filter(|value| value.is_finite());
-        let value = finite(key)?;
-        let minion = MINION_DAMAGE_STATS
-            .contains(&key)
-            .then(|| finite(&format!("{MINION_STAT_PREFIX}{key}")))
-            .flatten();
-        Some(value + minion.unwrap_or(0.0))
+        let is_damage = MINION_DAMAGE_STATS.contains(&key);
+        let minion = is_damage.then(|| self.stat(&format!("{MINION_STAT_PREFIX}{key}")));
+        let minion = minion.flatten().filter(|value| value.is_finite());
+        match self.stat(key) {
+            Some(value) => value
+                .is_finite()
+                .then(|| value + minion.unwrap_or_default()),
+            // A skill that only its minion uses.
+            None => minion,
+        }
     }
 
     /// Returns all stats as JSON values keyed like a golden `mainOutput`.

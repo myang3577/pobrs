@@ -37,7 +37,7 @@ pub(super) fn ranking_bundle() -> Result<GameBundle, Failure> {
 }
 
 /// The ranking bundle after `change` changes its gems and its skills.
-fn ranking_bundle_with(
+pub(super) fn ranking_bundle_with(
     change: impl FnOnce(&mut Vec<Value>, &mut Vec<Value>),
 ) -> Result<GameBundle, Failure> {
     let mut game_bundle = bundle(Game::Poe1)?;

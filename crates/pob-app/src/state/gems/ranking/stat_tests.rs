@@ -1,12 +1,12 @@
 //! Tests for the stats that a gem ranking compares.
 
-use serde_json::Value;
+use serde_json::{Value, json};
 
 use super::stat::read_resolved;
 use super::stat_deltas;
-use super::tests::{gem_xml, rank, ranking_bundle};
-use crate::state::gems::edits_tests::skill_xml;
-use crate::{AppState, GemRankStat, UnifiedCalcOutput};
+use super::tests::{gem_xml, rank, ranking_bundle, ranking_bundle_with};
+use crate::state::gems::edits_tests::{active_gem, eval_stat, skill_xml, spell_skill};
+use crate::{AppState, GemPick, GemRankStat, UnifiedCalcOutput};
 
 type Failure = Box<dyn std::error::Error>;
 
@@ -133,11 +133,63 @@ fn damage_counts_the_minion_of_the_skill() {
         ("CombinedDPS", 3.0),
         ("IgniteDPS", 7.0),
         ("Minion.CombinedDPS", 30.0),
+        ("Minion.BleedDPS", 4.0),
     ]);
     let after = read_resolved(&candidate, &resolved);
     assert_eq!(after[GemRankStat::CombinedDps.index()], Some(33.0));
     // A gem can add an ailment that the skill did not have.
     assert_eq!(value(GemRankStat::Ignite), Some(0.0));
     assert_eq!(after[GemRankStat::Ignite.index()], Some(7.0));
-    assert_eq!(after[GemRankStat::Bleed.index()], Some(0.0));
+    assert_eq!(after[GemRankStat::Bleed.index()], Some(4.0));
+    assert_eq!(after[GemRankStat::Poison.index()], Some(0.0));
+}
+
+/// A `PoE` 1 build whose main skill summons a minion that deals all the damage.
+fn minion_state() -> Result<AppState, Failure> {
+    let mut game_bundle = ranking_bundle_with(|gems, skills| {
+        let empty = json!([]);
+        let mut strike = spell_skill("MinionBolt", 100.0, &[], &empty);
+        strike["id"] = json!("MinionBolt");
+        let mut summon = spell_skill("Summon", 0.0, &[], &empty);
+        summon["skill_types"] = json!(["Spell", "Minion", "CreatesMinion"]);
+        summon["minion_list"] = json!(["Imp"]);
+        summon["stat_sets"][0]["base_flags"] = json!([]);
+        skills.extend([strike, summon]);
+        gems.push(active_gem("Summon", "Summon"));
+    })?;
+    game_bundle.data.minions = serde_json::from_value(json!({"Imp": {
+        "name": "Imp", "life": 1, "damage": 1, "damage_spread": 0, "attack_time": 1,
+        "fire_resist": 0, "cold_resist": 0, "lightning_resist": 0, "chaos_resist": 0,
+        "base_damage_ignores_attack_speed": false, "hostile": false, "monster_tags": [],
+        "skill_list": ["MinionBolt"], "mod_list": [],
+    }}))?;
+    let mut state = AppState::new();
+    state.load_bundle(game_bundle);
+    let groups = format!("<Skill enabled=\"true\">{}</Skill>", gem_xml("Summon"));
+    state.import_build(&skill_xml(&groups, true))?;
+    Ok(state)
+}
+
+#[test]
+fn a_support_of_a_poe1_minion_skill_ranks_by_the_damage_of_the_minion() -> Result<(), Failure> {
+    let state = minion_state()?;
+    assert_eq!(eval_stat(&state, "CombinedDPS")?, 0.0);
+    let before = eval_stat(&state, "Minion.CombinedDPS")?;
+    assert!(before > 0.0);
+    for stat in [GemRankStat::CombinedDps, GemRankStat::HitDps] {
+        let result = rank(&state, 0, stat)?;
+        assert!((result.baseline_value - before).abs() < 1e-9);
+        let top = result.entries.first().ok_or("no entries")?;
+        let mut added = minion_state()?;
+        let pick = GemPick {
+            name: &top.name,
+            gem_id: Some(&top.gem_id),
+            skill_id: Some(&top.skill_id),
+        };
+        added.add_gem(0, &pick, top.level, top.quality)?;
+        let after = eval_stat(&added, "Minion.CombinedDPS")?;
+        assert!(after > before, "{}", top.name);
+        assert!((top.delta - (after - before)).abs() < 1e-9, "{}", top.name);
+    }
+    Ok(())
 }

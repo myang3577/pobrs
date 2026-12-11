@@ -8,21 +8,21 @@ use crate::UnifiedCalcOutput;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum GemRankStat {
-    /// Combined damage per second of the group skill (`CombinedDPS`, else `TotalDPS`).
+    /// Combined damage per second of the main skill (`CombinedDPS`, else `TotalDPS`).
     CombinedDps,
-    /// Hit damage per second of the group skill (`TotalDPS`).
+    /// Hit damage per second of the main skill (`TotalDPS`).
     HitDps,
     /// Damage per second of all skills in the full DPS (`FullDPS`).
     FullDps,
-    /// Average hit of the group skill (`AverageDamage`).
+    /// Average hit of the main skill (`AverageDamage`).
     AverageHit,
-    /// Damage over time of the group skill (`TotalDot`).
+    /// Damage over time of the main skill (`TotalDot`).
     Dot,
-    /// Bleeding damage per second of the group skill (`BleedDPS`).
+    /// Bleeding damage per second of the main skill (`BleedDPS`).
     Bleed,
-    /// Ignite damage per second of the group skill (`IgniteDPS`).
+    /// Ignite damage per second of the main skill (`IgniteDPS`).
     Ignite,
-    /// Poison damage per second of the group skill (`TotalPoisonDPS`, else
+    /// Poison damage per second of the main skill (`TotalPoisonDPS`, else
     /// `PoisonDPS`).
     Poison,
     /// Total effective hit pool (`TotalEHP`).
@@ -93,8 +93,9 @@ impl GemRankStat {
     /// Key and finite value of the stat in `output`, or `None` when it is missing or not finite.
     pub(super) fn resolve(self, output: &UnifiedCalcOutput) -> Option<(&'static str, f64)> {
         let keys = self.output_keys();
-        let key = keys.iter().find(|key| output.stat(key).is_some());
-        let Some(&key) = key else {
+        let has_stat =
+            |key: &&&str| output.stat(key).is_some() || output.stat_with_minion(key).is_some();
+        let Some(&key) = keys.iter().find(has_stat) else {
             return self.starts_at_zero().then_some((keys[0], 0.0));
         };
         output
@@ -119,10 +120,9 @@ pub(super) fn read_resolved(
     let mut values = [None; RANK_STAT_COUNT];
     for (stat, resolved) in GemRankStat::ALL.into_iter().zip(baselines) {
         values[stat.index()] = resolved.and_then(|(key, _)| {
-            if stat.starts_at_zero() && output.stat(key).is_none() {
-                return Some(0.0);
-            }
-            output.stat_with_minion(key)
+            let is_missing = output.stat(key).is_none();
+            let missing = (stat.starts_at_zero() && is_missing).then_some(0.0);
+            output.stat_with_minion(key).or(missing)
         });
     }
     values
