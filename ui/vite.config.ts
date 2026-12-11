@@ -23,10 +23,6 @@ export default defineConfig({
     },
   },
   plugins: [react()],
-  server: {
-    port: 1420,
-    strictPort: true,
-  },
   test: {
     // A `.test.ts` file that needs a DOM starts with `// @vitest-environment jsdom`.
     pool: "threads",

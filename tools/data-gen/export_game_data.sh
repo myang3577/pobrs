@@ -7,33 +7,16 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
-PINS_FILE="$REPO_ROOT/docs/upstream-pins.toml"
-IMAGE="${POBRS_PARITY_IMAGE:-pobrs-lua-parity:latest}"
-
-ALLOW_UNPINNED=0
-PREBUILT=0
-while [[ $# -gt 0 ]]; do
-  case "$1" in
-    --allow-unpinned)
-      ALLOW_UNPINNED=1
-      shift
-      ;;
-    --prebuilt)
-      PREBUILT=1
-      shift
-      ;;
-    *)
-      break
-      ;;
-  esac
-done
+# shellcheck source-path=SCRIPTDIR
+source "$SCRIPT_DIR/pins.sh"
+IMAGE="pobrs-lua-parity:latest"
 
 GAME="${1:-}"
 POB_REPO_RAW="${2:-}"
 OUT_DIR_RAW="${3:-}"
 
 if [[ -z "$GAME" || -z "$POB_REPO_RAW" || -z "$OUT_DIR_RAW" ]]; then
-  echo "Usage: $0 [--allow-unpinned] [--prebuilt] <poe1|poe2> <pob_repo_path> <out_dir>" >&2
+  echo "Usage: $0 <poe1|poe2> <pob_repo_path> <out_dir>" >&2
   exit 2
 fi
 
@@ -48,30 +31,12 @@ esac
 POB_REPO="$(cd "$POB_REPO_RAW" && pwd)"
 COMMIT="$(git -C "$POB_REPO" rev-parse HEAD)"
 
-if [[ "$ALLOW_UNPINNED" -eq 0 ]]; then
-  if [[ -n "$(git -C "$POB_REPO" status --porcelain)" ]]; then
-    echo "ERROR: $POB_REPO has uncommitted changes (pass --allow-unpinned to override)" >&2
-    exit 1
-  fi
-  if [[ -f "$PINS_FILE" ]]; then
-    pinned="$(awk -v sec="[$GAME]" '
-      $0 == sec { in_sec = 1; next }
-      /^\[/ { in_sec = 0 }
-      in_sec && /^commit = / { gsub(/"/, "", $3); print $3; exit }
-    ' "$PINS_FILE")"
-    if [[ -n "$pinned" && "$COMMIT" != "$pinned" ]]; then
-      echo "ERROR: $POB_REPO HEAD ($COMMIT) does not match pin ($pinned) in $PINS_FILE" >&2
-      exit 1
-    fi
-  fi
-fi
+check_pinned_checkout "$GAME" "$POB_REPO"
 
-if [[ "$PREBUILT" -eq 1 ]]; then
-  PREBUILT_BIN="${CARGO_TARGET_DIR:-$REPO_ROOT/target}/release/pob-data-gen"
-  if [[ ! -x "$PREBUILT_BIN" ]]; then
-    echo "ERROR: prebuilt binary not found at $PREBUILT_BIN (build pob-data-gen --release first)" >&2
-    exit 1
-  fi
+DATA_GEN_BIN="$REPO_ROOT/target/release/pob-data-gen"
+if [[ ! -x "$DATA_GEN_BIN" ]]; then
+  echo "ERROR: $DATA_GEN_BIN not found (build pob-data-gen --release first)" >&2
+  exit 1
 fi
 
 if ! docker image inspect "$IMAGE" >/dev/null 2>&1; then
@@ -109,18 +74,10 @@ if [[ "$GAME" == "poe1" ]]; then
   done
 fi
 
-run_data_gen() {
-  if [[ "$PREBUILT" -eq 1 ]]; then
-    "$PREBUILT_BIN" "$@"
-  else
-    (cd "$REPO_ROOT" && cargo run --quiet --release --locked -p pob-data-gen -- "$@")
-  fi
-}
-
 # The Lua exporter does not emit runes or uniques, so re-merge them on every export.
 if [[ "$GAME" == "poe2" ]]; then
-  run_data_gen merge-runes "$OUT_DIR/$OUT_NAME" "$POB_REPO/src/Data/ModRunes.lua"
+  "$DATA_GEN_BIN" merge-runes "$OUT_DIR/$OUT_NAME" "$POB_REPO/src/Data/ModRunes.lua"
 fi
-run_data_gen merge-uniques "$OUT_DIR/$OUT_NAME" "$POB_REPO/src/Data/Uniques"
+"$DATA_GEN_BIN" merge-uniques "$OUT_DIR/$OUT_NAME" "$POB_REPO/src/Data/Uniques"
 
 echo "Wrote $OUT_DIR/$OUT_NAME" >&2

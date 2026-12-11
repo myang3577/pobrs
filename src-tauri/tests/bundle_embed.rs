@@ -1,7 +1,6 @@
-//! Verifies that the default desktop build embeds the built frontend assets.
+//! Verifies that the desktop build embeds the built frontend assets.
 
 #[test]
-#[cfg(feature = "custom-protocol")]
 fn release_context_embeds_frontend_bundle() {
     const {
         assert!(!cfg!(dev), "custom-protocol must disable dev-server mode");

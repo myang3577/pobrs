@@ -118,7 +118,7 @@ compiled game data (`src-tauri/resources/data/`), and never merge a pull request
    ```sh
    mise exec -- task lint
    mise exec -- task test
-   CI=1 mise exec -- task test:e2e
+   mise exec -- task test:e2e
    ```
 
 2. Optionally refresh LuaJIT vs `pobrs` benchmarks with `tools/bench/compare_luajit.sh` and update
