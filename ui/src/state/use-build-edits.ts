@@ -23,13 +23,15 @@ import type { ExportEntry, ItemEditRunners, ItemEdits } from "./item-edits";
 import { createItemEdits, currentExport, useApplyBuild } from "./item-edits";
 import { useCallback, useMemo, useRef, useState } from "react";
 import type { MutationQueue } from "./mutation-queue";
+import type { SkillChoiceEdits } from "../shared/skill-choices/skill-choice-edits";
 import type { SkillGroupPaste } from "../backend/types/gems";
 import type { TreeChoiceEdits } from "../tree/choices/tree-choice-edits";
+import { createSkillChoiceEdits } from "../shared/skill-choices/skill-choice-edits";
 import { createTreeChoiceEdits } from "../tree/choices/tree-choice-edits";
 import { errorMessage } from "../backend/ipc";
 
 /** Edits of the active build and its export. Each edit updates the whole workbench. */
-interface BuildEdits extends ItemEdits, TreeChoiceEdits {
+interface BuildEdits extends ItemEdits, SkillChoiceEdits, TreeChoiceEdits {
   readonly handleAllocateNodes: (
     nodeIds: readonly number[],
     weaponSet: AllocMode,
@@ -210,6 +212,7 @@ function useBuildEdits(context: BuildEditsContext): BuildEdits {
   return useMemo(
     () => ({
       ...createItemEdits(client, { edit, editBatch, editWithError }),
+      ...createSkillChoiceEdits(client, { edit, editWithError }),
       ...createTreeChoiceEdits(client, edit),
       exportBuild,
       exported,

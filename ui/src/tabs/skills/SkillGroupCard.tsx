@@ -18,9 +18,8 @@ import type {
 import type { ComponentProps, JSX } from "react";
 import { AddGemForm } from "./AddGemForm";
 import type { GameList } from "../use-game-list";
-import { GemRow } from "./GemRow";
+import { GemRow } from "./gem-row/GemRow";
 import { ImbuedSupportField } from "./ImbuedSupportField";
-import type { SetGemSkillPart } from "./GemRow";
 import { SkillGroupActions } from "./controls/SkillGroupActions";
 import { SkillGroupControls } from "./controls/SkillGroupControls";
 import type { SkillGroupOrder } from "./controls/SkillGroupActions";
@@ -94,7 +93,7 @@ interface SkillGroupCardProps {
   readonly onAddGem: (input: AddGemInput) => Promise<boolean>;
   readonly onRemoveGem: (groupIndex: number, gemIndex: number) => Promise<boolean>;
   readonly onUpdateGem: (input: UpdateGemInput) => Promise<boolean>;
-  readonly onSetGemSkillPart: SetGemSkillPart;
+  readonly onSetGemSkillPart: ComponentProps<typeof GemRow>["onSetGemSkillPart"];
 }
 
 /** One skill group with its gems, Main badge, order and Full DPS controls, and Add Gem form. */
@@ -185,13 +184,15 @@ function SkillGroupCard({
           />
         ))}
       </ul>
-      <AddGemForm
-        groupIndex={groupIndex}
-        groupTitle={title}
-        gems={gems}
-        ranker={ranker}
-        onAddGem={onAddGem}
-      />
+      {(group.granted_by === null || game === "poe2") && (
+        <AddGemForm
+          groupIndex={groupIndex}
+          groupTitle={title}
+          gems={gems}
+          ranker={ranker}
+          onAddGem={onAddGem}
+        />
+      )}
     </article>
   );
 }

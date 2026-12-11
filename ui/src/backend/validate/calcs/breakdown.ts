@@ -28,6 +28,7 @@ import {
 } from "../primitives";
 import { isNonFiniteKind } from "./stat-number";
 import { parseSections } from "./sections";
+import { parseSkillChoices } from "../gems/choices";
 
 const BREAKDOWN_MOD_TYPES: ReadonlySet<unknown> = new Set([
   "BASE",
@@ -211,6 +212,7 @@ function parseCalcsInspectView(value: unknown, command: string): CalcsInspectVie
     flags: parseBooleanMap(obj, "flags", command),
     full_dps_skills: parseFullDpsSkillRows(obj, command),
     non_finite_stats: parseNonFiniteStats(obj, command),
+    skill_choices: parseSkillChoices(obj, command),
     stats: parseStatMap(obj, "stats", command),
     strings: parseStringMap(obj, "strings", command),
     warnings: parseStringArray(obj, "warnings", command),

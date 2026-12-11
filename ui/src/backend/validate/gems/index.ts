@@ -1,20 +1,23 @@
-// Validators of the gem tooltip, support gem ranking, and skill group weapon set payloads.
+// Validators of the gem tooltip, gem ranking, and skill group weapon set payloads.
 
 // Tauri IPC payloads serialize Rust `Option::None` as JSON null.
 /* oxlint-disable unicorn/no-null */
 
 import type {
   FixedWeaponSets,
+  GemCorruption,
   GemCost,
   GemEffectTooltip,
   GemReservation,
   GemStatSet,
   GemStatValue,
   GemTooltip,
+  GroupSource,
   GroupWeaponSets,
   SkillWeaponSets,
+  VaalSkill,
 } from "../../types/gems";
-import type { SupportRankEntry, SupportRankStat, SupportRankingResult } from "../../types";
+import type { GemRankEntry, GemRankStat, GemRankingResult } from "../../types";
 import {
   expectArray,
   expectBoolean,
@@ -26,29 +29,38 @@ import {
   expectString,
   invalidResponse,
   parseGemColor,
+  parseGemListing,
   parseStringArray,
 } from "../primitives";
 import type { JsonObject } from "../primitives";
+import { parseGemState } from "./state";
 
-const RANK_STATS: ReadonlySet<string> = new Set<SupportRankStat>([
+const RANK_STATS: ReadonlySet<string> = new Set<GemRankStat>([
+  "average_hit",
+  "bleed",
   "combined_dps",
+  "dot",
   "ehp",
   "full_dps",
   "hit_dps",
+  "ignite",
   "max_hit",
+  "poison",
 ]);
 
-function isSupportRankStat(value: unknown): value is SupportRankStat {
+function isGemRankStat(value: unknown): value is GemRankStat {
   return typeof value === "string" && RANK_STATS.has(value);
 }
 
-function parseSupportRankEntry(value: unknown, command: string, index: number): SupportRankEntry {
+function parseGemRankEntry(value: unknown, command: string, index: number): GemRankEntry {
   const obj = expectRecord(value, command, `entries[${index}]`);
   return {
     color: parseGemColor(obj, command),
     delta: expectNumber(obj, "delta", command),
     gem_id: expectString(obj, "gem_id", command),
+    is_support: expectBoolean(obj, "is_support", command),
     level: expectCount(obj, "level", command),
+    listing: parseGemListing(obj, command),
     name: expectString(obj, "name", command),
     quality: expectCount(obj, "quality", command),
     relative_delta: expectNumber(obj, "relative_delta", command),
@@ -57,17 +69,17 @@ function parseSupportRankEntry(value: unknown, command: string, index: number): 
   };
 }
 
-/** Validates the response of `rank_support_gems`. */
-function parseSupportRankingResult(value: unknown, command: string): SupportRankingResult {
+/** Validates the response of `rank_gems`. */
+function parseGemRankingResult(value: unknown, command: string): GemRankingResult {
   const obj = expectRecord(value, command, "response");
   const { stat } = obj;
-  if (!isSupportRankStat(stat)) {
-    throw invalidResponse(command, "expected 'stat' to be a support rank stat");
+  if (!isGemRankStat(stat)) {
+    throw invalidResponse(command, "expected 'stat' to be a gem rank stat");
   }
   return {
     baseline_value: expectNumber(obj, "baseline_value", command),
     entries: expectArray(obj, "entries", command).map((entry, idx) =>
-      parseSupportRankEntry(entry, command, idx),
+      parseGemRankEntry(entry, command, idx),
     ),
     group_index: expectCount(obj, "group_index", command),
     stat,
@@ -164,6 +176,7 @@ function parseGemTooltip(value: unknown, command: string): GemTooltip {
       str: expectCount(requirements, "str", command),
     },
     skill_id: expectString(obj, "skill_id", command),
+    state: parseGemState(obj["state"], command),
     tags: parseStringArray(obj, "tags", command),
   };
 }
@@ -200,4 +213,45 @@ function parseGroupWeaponSets(value: unknown, command: string): GroupWeaponSets 
   };
 }
 
-export { parseGemTooltip, parseGroupWeaponSets, parseSupportRankingResult };
+const CORRUPTIONS: readonly GemCorruption[] = ["corrupted", "level_down", "level_up", "none"];
+
+/** Validates the corruption of a gem. `null` for a gem that cannot have one. */
+function parseGemCorruption(value: unknown, command: string): GemCorruption | null {
+  if (value === null) {
+    return null;
+  }
+  const corruption = CORRUPTIONS.find((entry) => entry === value);
+  if (corruption === undefined) {
+    throw invalidResponse(command, "expected 'corruption' to be a gem corruption or null");
+  }
+  return corruption;
+}
+
+/** Validates the skills of a Vaal gem. */
+function parseVaalSkills(obj: JsonObject, command: string): readonly VaalSkill[] {
+  return parseRecords(obj, { command, key: "vaal_skills" }, (skill) => ({
+    enabled: expectBoolean(skill, "enabled", command),
+    name: expectString(skill, "name", command),
+  }));
+}
+
+/** Validates what grants a skill group. `null` for a group of the user. */
+function parseGroupSource(value: unknown, command: string): GroupSource | null {
+  if (value === null) {
+    return null;
+  }
+  const obj = expectRecord(value, command, "granted_by");
+  return {
+    in_use: expectBoolean(obj, "in_use", command),
+    name: expectString(obj, "name", command),
+  };
+}
+
+export {
+  parseGemCorruption,
+  parseGemTooltip,
+  parseGroupSource,
+  parseGroupWeaponSets,
+  parseGemRankingResult,
+  parseVaalSkills,
+};

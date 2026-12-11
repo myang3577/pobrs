@@ -30,21 +30,18 @@ fn names(elements: &[XmlElement]) -> Vec<&str> {
 #[test]
 fn keeps_unread_attributes_and_elements_on_their_element() -> TestResult {
     let doc = parse(
-        r#"<Skills activeSkillSet="1" sortGemsByDPS="true"><SkillSet id="1"><Skill enabled="true" mainActiveSkillCalcs="2">
+        r#"<Skills activeSkillSet="1" sortGemsByDPS="true"><SkillSet id="1"><Skill enabled="true" note="group">
             <Gem nameSpec="Spark" pvpOnly="Zombie"><StatSetIndex grantedEffect="A" index="1" note="x"/>
-              <StatSetCalcsIndex grantedEffect="A" index="2"/></Gem>
+              <Future grantedEffect="A" index="2"/></Gem>
             <Gem nameSpec="Arc"/></Skill></SkillSet></Skills>
         <Calcs><Input name="skill_number" number="2"/></Calcs>
         <Party destination="All"/>"#,
     )?;
     let group = &doc.skill_sets[0].groups[0];
-    assert_eq!(
-        attributes(&group.unmodelled),
-        [("mainActiveSkillCalcs", "2")]
-    );
+    assert_eq!(attributes(&group.unmodelled), [("note", "group")]);
     let gem = &group.gems[0].unmodelled;
     assert_eq!(attributes(gem), [("pvpOnly", "Zombie")]);
-    assert_eq!(names(&gem.children), ["StatSetCalcsIndex"]);
+    assert_eq!(names(&gem.children), ["Future"]);
     assert_eq!(
         attributes(&gem.parts[&part_key("StatSetIndex", "A")]),
         [("note", "x")]

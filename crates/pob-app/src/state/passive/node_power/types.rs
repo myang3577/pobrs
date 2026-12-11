@@ -1,10 +1,8 @@
 //! Stats, results, and cache keys of the node power heatmap.
 
-use pob_core::MINION_STAT_PREFIX;
 use serde::{Deserialize, Serialize};
 
 use super::super::PassiveAttribute;
-use super::finite_stat;
 use crate::UnifiedCalcOutput;
 
 /// Stat that the node power heatmap compares.
@@ -100,7 +98,9 @@ impl PowerStat {
             Self::CombinedDps if output.stat(self.output_key()).is_none() => Self::Dps.output_key(),
             _ => self.output_key(),
         };
-        power_value(output, key).map(|value| (key, normalize_zero(value)))
+        output
+            .stat_with_minion(key)
+            .map(|value| (key, normalize_zero(value)))
     }
 
     /// Resolved key and finite value of every stat in `output`, in `PowerStat::ALL` order.
@@ -115,17 +115,7 @@ pub(in crate::state::passive) fn read_resolved(
     output: &UnifiedCalcOutput,
     baselines: &ResolvedBaselines,
 ) -> PowerValues {
-    baselines.map(|resolved| power_value(output, resolved?.0))
-}
-
-/// Finite value of the stat `key` in `output`. The damage per second of a skill includes the
-/// minion of the main skill (`Data.lua:196-222`). `FullDPS` already counts the minions.
-fn power_value(output: &UnifiedCalcOutput, key: &str) -> Option<f64> {
-    let value = finite_stat(output, key)?;
-    let minion = matches!(key, "TotalDPS" | "CombinedDPS")
-        .then(|| finite_stat(output, &format!("{MINION_STAT_PREFIX}{key}")))
-        .flatten();
-    Some(value + minion.unwrap_or(0.0))
+    baselines.map(|resolved| output.stat_with_minion(resolved?.0))
 }
 
 /// Normalizes `-0.0` to `+0.0` so JSON output and sorting treat zero consistently.

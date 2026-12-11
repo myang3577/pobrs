@@ -58,6 +58,7 @@ const INSPECTION = {
       width: 1,
     },
   ],
+  skill_choices: null,
   stats: { TotalDPS: 2000 },
   strings: { MainSkillName: "Fireball" },
   warnings: ["unknown mod"],
@@ -78,13 +79,13 @@ describe("calcs IPC", () => {
     const client = createIpcClient();
 
     await client.getStatBreakdown("Life");
-    await client.getStatBreakdown("FullDPS", { group_index: 1, skill_part: 2 });
+    await client.getStatBreakdown("FullDPS", { group_index: 1 });
     await expect(client.inspectCalcs({ group_index: 1 }, "1.0.0.0")).resolves.toStrictEqual(
       INSPECTION,
     );
     expect(invoke.mock.calls).toStrictEqual([
       ["get_stat_breakdown", { stat: "Life", target: undefined }],
-      ["get_stat_breakdown", { stat: "FullDPS", target: { group_index: 1, skill_part: 2 } }],
+      ["get_stat_breakdown", { stat: "FullDPS", target: { group_index: 1 } }],
       ["inspect_calcs", { cell: "1.0.0.0", target: { group_index: 1 } }],
     ]);
   });

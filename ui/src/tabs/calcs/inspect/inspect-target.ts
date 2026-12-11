@@ -25,13 +25,9 @@ interface StoredSelection {
   readonly resetCount: number;
 }
 
-const FIRST = 1;
-const ZERO = 0;
-
-/** Canonical string key for a skill target, independent of object property order. */
+/** String key of a skill target. */
 function calcsTargetKey(target: CalcsSkillTarget = {}): string {
-  const { active_skill: skill, group_index: group, mode, skill_part: part } = target;
-  return `${group ?? ""}:${skill ?? ""}:${part ?? ""}:${mode ?? ""}:${target.show_minion ?? false}`;
+  return `${target.group_index ?? "main"}:${target.mode ?? ""}:${target.show_minion ?? false}`;
 }
 
 function sameStrings(left: readonly string[], right: readonly string[]): boolean {
@@ -72,39 +68,14 @@ function matchesGroupIdentity(
   );
 }
 
-function gemForActiveIndex(group: SkillGroupView, index: number): GemView | undefined {
-  const gemIndex = group.active_skill_gems[index];
-  if (gemIndex === undefined) {
+function targetGroup(
+  build: BuildView,
+  { group_index: groupIndex }: CalcsSkillTarget,
+): SkillGroupView | undefined {
+  if (groupIndex === undefined) {
     return undefined;
   }
-  return group.gems[gemIndex];
-}
-
-function activeSkillMaxPart(group: SkillGroupView, target: CalcsSkillTarget): number | undefined {
-  const count = group.active_skills.length;
-  if (count === ZERO) {
-    return undefined;
-  }
-  const index =
-    (target.active_skill ?? Math.min(Math.max(group.main_active_skill, FIRST), count)) - FIRST;
-  const gem = gemForActiveIndex(group, index);
-  const partCount = group.active_skill_part_counts[index];
-  if (gem === undefined || partCount === undefined) {
-    return undefined;
-  }
-  return Math.max(partCount, FIRST);
-}
-
-function isTargetInBounds(group: SkillGroupView, target: CalcsSkillTarget): boolean {
-  const active = target.active_skill;
-  if (active !== undefined && (active < FIRST || active > group.active_skills.length)) {
-    return false;
-  }
-  if (target.skill_part === undefined) {
-    return true;
-  }
-  const maxPart = activeSkillMaxPart(group, target);
-  return maxPart !== undefined && target.skill_part >= FIRST && target.skill_part <= maxPart;
+  return build.skills[groupIndex];
 }
 
 function isSelectionValid(
@@ -115,15 +86,8 @@ function isSelectionValid(
   if (selection === undefined || build === undefined || selection.resetCount !== resetCount) {
     return false;
   }
-  const groupIndex = selection.target.group_index;
-  if (groupIndex === undefined) {
-    return false;
-  }
-  const group = build.skills[groupIndex];
-  if (group === undefined || !matchesGroupIdentity(build, group, selection.fingerprint)) {
-    return false;
-  }
-  return isTargetInBounds(group, selection.target);
+  const group = targetGroup(build, selection.target);
+  return group !== undefined && matchesGroupIdentity(build, group, selection.fingerprint);
 }
 
 function createSelection(
@@ -131,10 +95,10 @@ function createSelection(
   target: CalcsSkillTarget | undefined,
   resetCount: number,
 ): StoredSelection | undefined {
-  if (build === undefined || target?.group_index === undefined) {
+  if (build === undefined || target === undefined) {
     return undefined;
   }
-  const group = build.skills[target.group_index];
+  const group = targetGroup(build, target);
   if (group === undefined) {
     return undefined;
   }

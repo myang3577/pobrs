@@ -5,6 +5,7 @@ import { CalcsSkillBar } from "./calcs/inspect/CalcsSkillBar";
 import { CellBreakdownPanel } from "./calcs/sections/CellBreakdownPanel";
 import { InspectedCalcs } from "./calcs/inspect/InspectedCalcs";
 import type { JSX } from "react";
+import type { SkillChoiceEdits } from "../shared/skill-choices/skill-choice-edits";
 import { StatBreakdownPanel } from "./calcs/StatBreakdownPanel";
 import { useCalcsTab } from "./calcs/use-calcs-tab";
 
@@ -22,6 +23,8 @@ interface CalcsTabProps {
   readonly getStatBreakdown: IpcClient["getStatBreakdown"];
   /** Backend query that calculates the build for the tab. */
   readonly inspectCalcs: IpcClient["inspectCalcs"];
+  /** Changes the choices of the Calcs tab about a skill. */
+  readonly onUpdateChoices: SkillChoiceEdits["handleUpdateCalcsSkillChoices"];
   /** Stat whose breakdown is open. */
   readonly selectedStat: string | undefined;
   /** Increments when external navigation (e.g. Sidebar) resets Calcs to Main Skill. */
@@ -31,7 +34,7 @@ interface CalcsTabProps {
 }
 
 function CalcsTab(props: CalcsTabProps): JSX.Element {
-  const { build, baseline } = props;
+  const { build, baseline, onUpdateChoices } = props;
   const { breakdown, cells, closeCell, inspected, options, setOptions } = useCalcsTab(props);
   const { closeBreakdown, selection, state } = breakdown;
   const { setTarget } = inspected;
@@ -41,9 +44,11 @@ function CalcsTab(props: CalcsTabProps): JSX.Element {
         <CalcsSkillBar
           skills={build.skills}
           target={inspected.target}
+          choices={inspected.build?.skill_choices}
           status={inspected.status}
           error={inspected.error}
           onChange={setTarget}
+          onUpdate={onUpdateChoices}
         >
           <CalcsOptions values={options} hasMinion={inspected.hasMinion} onChange={setOptions} />
         </CalcsSkillBar>

@@ -34,6 +34,7 @@ interface SkillGroupOrderButtonsProps {
   readonly groupIndex: number;
   readonly groupTitle: string;
   readonly order: SkillGroupOrder;
+  readonly canCopy: boolean;
 }
 
 /** Move Up, Move Down, and Duplicate of a skill group. */
@@ -41,6 +42,7 @@ function SkillGroupOrderButtons({
   groupIndex,
   groupTitle,
   order,
+  canCopy,
 }: SkillGroupOrderButtonsProps): JSX.Element {
   return (
     <>
@@ -64,25 +66,29 @@ function SkillGroupOrderButtons({
       >
         Move Down
       </button>
-      <button
-        type="button"
-        aria-label={`Duplicate skill group ${groupTitle}`}
-        onClick={() => {
-          void order.onDuplicate(groupIndex);
-        }}
-      >
-        Duplicate
-      </button>
+      {canCopy && (
+        <button
+          type="button"
+          aria-label={`Duplicate skill group ${groupTitle}`}
+          onClick={() => {
+            void order.onDuplicate(groupIndex);
+          }}
+        >
+          Duplicate
+        </button>
+      )}
     </>
   );
 }
 
 /**
  * The Include in Full DPS toggle, the order buttons, Copy, and Delete Group of a skill group.
- * Deleting a group with gems asks first.
+ * Deleting a group with gems asks first. A group that an item or a passive grants has no copy, and
+ * the user cannot delete it while the build uses the source.
  */
 function SkillGroupActions(props: SkillGroupActionsProps): JSX.Element {
   const { group, groupIndex, groupTitle, onSetFullDps, onRemoveGroup } = props;
+  const canCopy = group.granted_by === null;
   return (
     <div className="skill-group-actions">
       <label className="check">
@@ -101,19 +107,22 @@ function SkillGroupActions(props: SkillGroupActionsProps): JSX.Element {
           groupIndex={groupIndex}
           groupTitle={groupTitle}
           order={props.order}
+          canCopy={canCopy}
         />
       )}
-      <CopyButton label={`skill group ${groupTitle}`} text={formatSkillGroup(group)} />
-      <ConfirmButton
-        label="Delete Group"
-        ariaLabel={`Delete skill group ${groupTitle}`}
-        confirmLabel="Confirm Delete?"
-        confirmAriaLabel={`Confirm delete skill group ${groupTitle}`}
-        needsConfirm={group.gems.length > 0}
-        onConfirm={() => {
-          void onRemoveGroup(groupIndex);
-        }}
-      />
+      {canCopy && <CopyButton label={`skill group ${groupTitle}`} text={formatSkillGroup(group)} />}
+      {group.granted_by?.in_use !== true && (
+        <ConfirmButton
+          label="Delete Group"
+          ariaLabel={`Delete skill group ${groupTitle}`}
+          confirmLabel="Confirm Delete?"
+          confirmAriaLabel={`Confirm delete skill group ${groupTitle}`}
+          needsConfirm={group.gems.length > 0}
+          onConfirm={() => {
+            void onRemoveGroup(groupIndex);
+          }}
+        />
+      )}
     </div>
   );
 }

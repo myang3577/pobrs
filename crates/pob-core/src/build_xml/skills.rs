@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use super::minion::MinionChoiceNames;
 use super::reader::Reader;
 use super::unmodelled::{Unmodelled, part_key};
-use super::{BuildXmlError, GemSpec, SkillGroup, SkillSet, SkillWeaponSets};
+use super::{BuildXmlError, CalcsChoices, GemSpec, SkillGroup, SkillSet, SkillWeaponSets};
 
 /// Skills section values: active skill set ID and skill sets.
 pub(super) type SkillsSection = (u32, Vec<SkillSet>);
@@ -71,6 +71,7 @@ fn read_group(mut node: Reader<'_, '_>) -> Result<SkillGroup, BuildXmlError> {
         source: node.text("source"),
         imbued_support: node.text("imbuedSupport").filter(|s| !s.is_empty()),
         main_active_skill: node.parse_or("mainActiveSkill", 1)?,
+        main_active_skill_calcs: node.parse_or("mainActiveSkillCalcs", 1)?,
         include_in_full_dps: node.flag("includeInFullDPS", false),
         group_count: node.parse("groupCount")?,
         weapon_sets: SkillWeaponSets::from_flags(node.flag("set1", true), node.flag("set2", true)),
@@ -91,9 +92,10 @@ fn integral_i32(value: &str) -> Option<i32> {
 }
 
 fn read_gem(mut node: Reader<'_, '_>) -> Result<GemSpec, BuildXmlError> {
-    let (stat_set_indexes, mut parts) = read_stat_set_indexes(&mut node)?;
+    let mut parts = Unmodelled::default();
+    let stat_set_indexes = read_stat_set_indexes(&mut node, "StatSetIndex", &mut parts)?;
     let minion = MinionChoiceNames::MAIN.read(&mut node, &mut parts)?;
-    let minion_calcs = MinionChoiceNames::CALCS.read(&mut node, &mut parts)?;
+    let calcs = read_calcs_choices(&mut node, &mut parts)?;
     Ok(GemSpec {
         name_spec: node.text("nameSpec").unwrap_or_default(),
         skill_id: node.text("skillId"),
@@ -114,7 +116,7 @@ fn read_gem(mut node: Reader<'_, '_>) -> Result<GemSpec, BuildXmlError> {
         enable_global2: node.flag("enableGlobal2", false),
         skill_part: node.parse("skillPart")?,
         minion,
-        minion_calcs,
+        calcs,
         skill_minion_item_set: node.parse("skillMinionItemSet")?,
         skill_mine_count: node.parse("skillMineCount")?,
         skill_stage_count: node.parse("skillStageCount")?,
@@ -126,23 +128,36 @@ fn read_gem(mut node: Reader<'_, '_>) -> Result<GemSpec, BuildXmlError> {
     })
 }
 
+fn read_calcs_choices(
+    node: &mut Reader<'_, '_>,
+    parts: &mut Unmodelled,
+) -> Result<CalcsChoices, BuildXmlError> {
+    Ok(CalcsChoices {
+        skill_part: node.parse("skillPartCalcs")?,
+        minion: MinionChoiceNames::CALCS.read(node, parts)?,
+        skill_minion_item_set: node.parse("skillMinionItemSetCalcs")?,
+        skill_mine_count: node.parse("skillMineCountCalcs")?,
+        skill_stage_count: node.parse("skillStageCountCalcs")?,
+        stat_set_indexes: read_stat_set_indexes(node, "StatSetCalcsIndex", parts)?,
+    })
+}
+
+/// Reads the child elements `name`. It adds the data that the model does not read to `parts`.
 fn read_stat_set_indexes(
     node: &mut Reader<'_, '_>,
-) -> Result<(BTreeMap<String, u32>, Unmodelled), BuildXmlError> {
+    name: &str,
+    parts: &mut Unmodelled,
+) -> Result<BTreeMap<String, u32>, BuildXmlError> {
     let mut indexes = BTreeMap::new();
-    let mut parts = Unmodelled::default();
-    for mut child in node.children("StatSetIndex") {
+    for mut child in node.children(name) {
         let granted_effect = child.text("grantedEffect").filter(|s| !s.is_empty());
         let index = child.parse("index")?;
         if let (Some(granted_effect), Some(index)) = (granted_effect, index) {
-            parts.add_part(
-                part_key("StatSetIndex", &granted_effect),
-                child.unmodelled()?,
-            );
+            parts.add_part(part_key(name, &granted_effect), child.unmodelled()?);
             indexes.insert(granted_effect, index);
         }
     }
-    Ok((indexes, parts))
+    Ok(indexes)
 }
 
 #[cfg(test)]

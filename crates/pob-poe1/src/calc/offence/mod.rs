@@ -470,6 +470,7 @@ pub(super) fn calculate(env: &Env<'_>, out: &mut Poe1CalcOutput, queries: &mut M
     out.set("CombinedDPS", 0.0);
     out.set("FullDotDPS", 0.0);
     let main_skill = MainSkill::resolve(env);
+    out.skill_choices = main_skill.as_ref().and_then(|skill| skill.choices(env));
     if let Some(ref skill) = main_skill {
         let player = Player::new(env, &env.db, out);
         let minion = Minion::new(env, &env.db, skill);

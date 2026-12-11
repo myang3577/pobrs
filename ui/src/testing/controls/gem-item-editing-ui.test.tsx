@@ -22,22 +22,12 @@ import {
 } from "../test-support";
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
-import { GemRow } from "../../tabs/skills/GemRow";
+import { GemRow } from "../../tabs/skills/gem-row/GemRow";
+import { plainGem } from "../fixtures/gems";
 import { updateGem } from "../../backend/mock-edits";
 import { updateItemText } from "../../backend/mock-build/items";
 
-const UNSET_LEVEL_GEM: GemView = {
-  count: 1,
-  enabled: true,
-  is_support: false,
-  level: null,
-  name_spec: "Frostblink",
-  part_count: 0,
-  quality: 0,
-  skill_mine_count: null,
-  skill_part: null,
-  skill_stage_count: null,
-};
+const UNSET_LEVEL_GEM: GemView = { ...plainGem("Frostblink"), level: null };
 
 function buildWithUnsetGem(base: BuildView): BuildView {
   const [firstGroup] = base.skills;

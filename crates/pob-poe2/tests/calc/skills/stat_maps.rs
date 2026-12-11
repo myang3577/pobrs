@@ -342,6 +342,7 @@ fn spirit_reservation_handles_gates_multipliers_extra_percent_levels_and_global2
         req_int: 0,
         natural_max_level: 20,
         is_support: false,
+        listing: pob_data_gen::game_data::GemListing::Listed,
     };
     let xml = build_xml(
         1,
