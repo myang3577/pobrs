@@ -1,0 +1,218 @@
+//! The minion that a skill summons, its level, and the skill that it uses
+//! (`CalcActiveSkill.lua:711-775` and `894-973`).
+
+use std::collections::BTreeSet;
+
+use pob_core::mod_db::{EvalConfig, Mod, ModFlags, ModStore, ModType, ModValue};
+use pob_data_gen::game_data::{MinionDef, SkillDef};
+
+use super::super::{MainSkill, SkillActor};
+use crate::calc::buffs::gems::GemEffect;
+use crate::calc::modlib::{self, skill_data_flag, skill_data_num};
+use crate::calc::setup::Env;
+use crate::calc::weapon::WeaponData;
+
+/// Skill of a minion that has no other skill.
+const FALLBACK_SKILL: &str = "Melee";
+
+/// A minion type that a skill summons.
+#[derive(Clone, Copy)]
+pub(super) struct MinionKind<'a> {
+    pub(super) id: &'a str,
+    pub(super) def: &'a MinionDef,
+    /// Whether the minion is a spectre of the build.
+    pub(super) is_spectre: bool,
+    /// Minion level that the support gives that adds the minion to the skill.
+    support_level: Option<u32>,
+}
+
+impl<'a> MainSkill<'a> {
+    /// The minion types that the skill summons: those of the skill, then those of its supports.
+    /// The spectres of the build are the minion types of a skill that raises spectres.
+    pub(super) fn minion_kinds(&self, env: &Env<'a>) -> Vec<MinionKind<'a>> {
+        let is_spectre = self.has_flag("spectre");
+        let own = if is_spectre {
+            &env.doc.meta.spectres
+        } else {
+            &self.skill.minion_list
+        };
+        let mut ids: Vec<(&str, Option<u32>)> = own.iter().map(|id| (id.as_str(), None)).collect();
+        for support in &self.supports {
+            for id in &support.skill.add_minion_list {
+                if ids.iter().all(|(other, _)| other != id) {
+                    let level = support.level_def().map(|level| level.level_requirement);
+                    ids.push((id, level));
+                }
+            }
+        }
+        ids.into_iter()
+            .filter_map(|(id, support_level)| {
+                let (id, def) = env.data.minions.get_key_value(id)?;
+                Some(MinionKind {
+                    id,
+                    def,
+                    is_spectre,
+                    support_level,
+                })
+            })
+            .collect()
+    }
+
+    /// The minion that the skill summons: the one that the gem selects, or else the first one.
+    pub(super) fn minion_kind(&self, env: &Env<'a>) -> Option<MinionKind<'a>> {
+        let kinds = self.minion_kinds(env);
+        let chosen = self.gem.and_then(|gem| gem.minion.minion.as_deref());
+        kinds
+            .iter()
+            .find(|kind| Some(kind.id) == chosen)
+            .or_else(|| kinds.first())
+            .copied()
+    }
+
+    /// The skill that the minion `kind` uses. `summon_db` and `cfg` belong to this skill, which
+    /// summons the minion.
+    pub(super) fn minion_skill(
+        &self,
+        env: &Env<'a>,
+        kind: &MinionKind<'a>,
+        (summon_db, cfg): (&dyn ModStore, &EvalConfig),
+        level: u32,
+        weapon: WeaponData,
+    ) -> Option<Self> {
+        let extra = extra_skills(summon_db, cfg);
+        let ids = kind.def.skill_list.iter().chain(&extra);
+        let mut skills: Vec<&SkillDef> = ids.filter_map(|id| env.data.skill_by_id(id)).collect();
+        if skills.is_empty() {
+            skills.push(env.data.skill_by_id(FALLBACK_SKILL)?);
+        }
+        let number = self.gem.and_then(|gem| gem.minion.skill).unwrap_or(1);
+        let index = usize::try_from(number).ok()?.clamp(1, skills.len()) - 1;
+        Some(self.used_by_minion(env, skills[index], kind, (summon_db, cfg), level, weapon))
+    }
+
+    fn used_by_minion(
+        &self,
+        env: &Env<'a>,
+        skill: &'a SkillDef,
+        kind: &MinionKind<'_>,
+        (summon_db, cfg): (&dyn ModStore, &EvalConfig),
+        minion_level: u32,
+        weapon: WeaponData,
+    ) -> Self {
+        // A support of the summoning skill also supports the skills of its minions, but a minion
+        // cannot trigger its skills.
+        let supports: Vec<_> = if skill.cannot_be_supported {
+            Vec::new()
+        } else {
+            let supports = self.supports.iter().filter(|s| !s.skill.is_trigger);
+            supports.cloned().collect()
+        };
+        let added = supports.iter().flat_map(|s| &s.skill.add_skill_types);
+        let skill_types = skill.skill_types.iter().chain(added).cloned().collect();
+        let level = skill_level(skill, minion_level);
+        let mut main = MainSkill {
+            skill,
+            level: None,
+            weapon: Some(weapon),
+            skill_types,
+            flags: BTreeSet::new(),
+            slot: None,
+            group: None,
+            gem_keywords: BTreeSet::new(),
+            is_default_attack: false,
+            actor: SkillActor::Minion,
+            enabled: true,
+            off_hand: false,
+            effect: GemEffect {
+                skill,
+                level,
+                quality: 0,
+                enable_global: true,
+                skill_part: None,
+                skill_mine_count: None,
+                skill_stage_count: None,
+                actor_level: Some(minion_level),
+            },
+            own_level_quality: (level, 0),
+            supports,
+            gem: None,
+            summon_name: Some(self.skill.name.clone()),
+            actor_mods: damage_fixup(kind.def),
+        };
+        main.resolve_flags(env);
+        main.level = main.effect.level_def();
+        let effectiveness = skill_data_num(summon_db, cfg, "minionDamageEffectiveness");
+        main.actor_mods.push(modlib::skill_data(
+            "damageEffectiveness",
+            1.0 + effectiveness.unwrap_or(0.0) / 100.0,
+        ));
+        main
+    }
+}
+
+/// Skills that the modifiers of the summoning skill give to its minions.
+fn extra_skills(summon_db: &dyn ModStore, cfg: &EvalConfig) -> Vec<String> {
+    let entries = summon_db.list(&["ExtraMinionSkill"], cfg);
+    entries
+        .into_iter()
+        .filter_map(|value| match value {
+            ModValue::ListEntry(mut entry) => match entry.remove("skillId")? {
+                ModValue::Text(id) => Some(id),
+                _ => None,
+            },
+            _ => None,
+        })
+        .collect()
+}
+
+/// Level of a skill of a minion of level `minion_level`: the last one that the minion meets the
+/// requirement of.
+fn skill_level(skill: &SkillDef, minion_level: u32) -> u32 {
+    skill
+        .levels
+        .iter()
+        .take_while(|level| level.level_requirement <= minion_level)
+        .last()
+        .map_or(1, |level| level.level)
+}
+
+/// Some monsters attack faster and deal less damage (`CalcActiveSkill.lua:532-537`).
+fn damage_fixup(def: &MinionDef) -> Vec<Mod> {
+    let Some(share) = def.damage_fixup else {
+        return Vec::new();
+    };
+    [("Damage", -100.0), ("Speed", 100.0)]
+        .map(|(name, factor)| {
+            Mod::number(name, ModType::More, factor * share)
+                .with_source("Damage Fixup")
+                .with_flags(ModFlags::ATTACK)
+        })
+        .to_vec()
+}
+
+/// Level of the minion `kind` that the skill `summon` with the modifiers `summon_db` summons.
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    reason = "the minion level is clamped to 1..=100"
+)]
+pub(super) fn minion_level(
+    env: &Env<'_>,
+    summon: &MainSkill<'_>,
+    kind: &MinionKind<'_>,
+    summon_db: &dyn ModStore,
+    cfg: &EvalConfig,
+) -> u32 {
+    let own = || {
+        let requirement = summon.level.map_or(1, |level| level.level_requirement);
+        skill_data_num(summon_db, cfg, "minionLevel").unwrap_or_else(|| f64::from(requirement))
+    };
+    let level = if skill_data_flag(summon_db, cfg, "minionLevelIsEnemyLevel") {
+        f64::from(env.enemy_level)
+    } else if let Some(limit) = skill_data_num(summon_db, cfg, "minionLevelIsPlayerLevel") {
+        f64::from(env.doc.meta.level).min(limit)
+    } else {
+        kind.support_level.map_or_else(own, f64::from)
+    };
+    level.clamp(1.0, 100.0) as u32
+}

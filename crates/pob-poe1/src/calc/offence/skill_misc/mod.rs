@@ -13,14 +13,13 @@ use crate::calc::output::Poe1CalcOutput;
 use crate::calc::setup::Env;
 
 pub(super) mod full_dps;
-mod minion;
 pub(super) mod mirage;
 mod pacts;
 mod self_hit;
 
 pub(super) use pacts::apply_pacts;
 
-fn enabled_skills<'a, 'e>(
+pub(super) fn enabled_skills<'a, 'e>(
     env: &'e Env<'a>,
 ) -> impl Iterator<Item = (MainSkill<'a>, u32)> + use<'a, 'e> {
     let use_second = gems::use_second_weapon_set(env.doc);

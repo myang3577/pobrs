@@ -129,7 +129,7 @@ pub fn poe2_constants_with(overrides: Value) -> Result<Poe2Constants, serde_json
 
 /// Adds a table to the game data JSON `tables` for each table that it lacks: the Legion table with
 /// one passive, the `PoE` 1 tattoos with one entry, and the other tables empty. Also completes the
-/// skills.
+/// skills and the minions.
 #[must_use]
 pub fn complete_game_data(tables: Value) -> Value {
     let mut data = json!({
@@ -157,6 +157,10 @@ pub fn complete_game_data(tables: Value) -> Value {
     for skill in data["skills"].as_array_mut().into_iter().flatten() {
         *skill = complete_skill(skill.take());
     }
+    for (_, minion) in data["minions"].as_object_mut().into_iter().flatten() {
+        let given = std::mem::replace(minion, json!({"monster_tags": []}));
+        merge(minion, given);
+    }
     data
 }
 
@@ -174,7 +178,9 @@ pub fn complete_skill(mut skill: Value) -> Value {
         add(level, defaults);
     }
     let defaults = json!({"add_flags": [], "weapon_types": [], "minion_skill_types": [],
-        "ignore_minion_types": false, "cannot_be_supported": false, "parts": []});
+        "ignore_minion_types": false, "cannot_be_supported": false, "parts": [],
+        "minion_uses": [], "minion_has_item_set": false, "add_minion_list": [],
+        "is_trigger": false});
     add(&mut skill, defaults);
     skill
 }

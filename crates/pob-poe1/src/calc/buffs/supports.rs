@@ -25,7 +25,7 @@ fn granted_effect(skill: &SkillDef, level: u32) -> GemEffect<'_> {
         skill_part: None,
         skill_mine_count: None,
         skill_stage_count: None,
-        skill_minion_item_set: None,
+        actor_level: None,
     }
 }
 
@@ -249,7 +249,7 @@ fn own_supports<'a>(
                 skill_part: None,
                 skill_mine_count: None,
                 skill_stage_count: None,
-                skill_minion_item_set: None,
+                actor_level: None,
             };
             add_best_support(&mut list, effect);
         }

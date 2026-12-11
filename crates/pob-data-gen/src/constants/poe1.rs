@@ -18,8 +18,7 @@ pub struct Poe1Constants {
     #[serde(rename = "misc_constants")]
     pub misc: Poe1MiscConstants,
     /// Upstream `data.gameConstants`.
-    #[serde(rename = "game_constants")]
-    pub skill_damage: Poe1SkillDamage,
+    pub game_constants: Poe1GameConstants,
     /// Upstream `data.monsterConstants`.
     #[serde(rename = "monster_constants")]
     pub monster: Poe1MonsterConstants,
@@ -92,14 +91,16 @@ pub struct Poe1MiscConstants {
     pub ward_recharge_delay: f64,
 }
 
-/// Entries of upstream `data.gameConstants` that scale skill damage by level.
+/// Entries of upstream `data.gameConstants`.
 #[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
 #[serde(rename_all = "PascalCase")]
-pub struct Poe1SkillDamage {
+pub struct Poe1GameConstants {
     /// Base damage of a skill at level 1.
     pub skill_damage_base_effectiveness: f64,
     /// Base damage that a skill gains per level.
     pub skill_damage_incremental_effectiveness: f64,
+    /// Energy shield of a monster in percent of its life, for an energy shield multiplier of 1.
+    pub energy_shield_ratio_of_life: f64,
 }
 
 /// Entries of upstream `data.monsterConstants`.
@@ -141,6 +142,12 @@ pub struct Poe1MonsterTables {
     /// Life.
     #[serde(rename = "monsterLifeTable")]
     pub life: MonsterTable,
+    /// Life of a monster with the life scaling `AltLife1`.
+    #[serde(rename = "monsterLifeTable2")]
+    pub life_alt_1: MonsterTable,
+    /// Life of a monster with the life scaling `AltLife2`.
+    #[serde(rename = "monsterLifeTable3")]
+    pub life_alt_2: MonsterTable,
     /// Armour.
     #[serde(rename = "monsterArmourTable")]
     pub armour: MonsterTable,

@@ -13,12 +13,12 @@ mod skill_config;
 pub(super) mod slot_mods;
 #[cfg(test)]
 pub(super) mod test_env;
-mod weapon_conditions;
+pub(super) mod weapon_conditions;
 
 pub(super) use items::socket_color_mods;
 
-use std::cell::{OnceCell, RefCell};
-use std::collections::{HashMap, HashSet};
+use std::cell::OnceCell;
+use std::collections::HashSet;
 use std::rc::Rc;
 
 use pob_core::Game;
@@ -67,8 +67,6 @@ pub(super) struct Env<'a> {
     pub(super) data: &'a GameDataBundle,
     /// Item parser input. The base table is costly to build, so one calculation shares it.
     pub(super) parse_options: Rc<ItemBases>,
-    /// Guardian item modifiers by item set id. Auras and minion life read the same items.
-    pub(super) guardian_item_mods: RefCell<HashMap<Option<u32>, Vec<Mod>>>,
     pub(super) constants: &'a Poe1Constants,
     /// Facts about the active skills that the enemy ailments read.
     pub(super) skill_ailments: SkillAilments,
@@ -80,6 +78,8 @@ pub(super) struct Env<'a> {
     pub(super) minion_buffs: Vec<MinionBuff>,
     /// Names of the keystones that the player has (`keystonesAdded`).
     pub(super) keystones: Vec<String>,
+    /// Whether the actor is a minion of the player.
+    pub(super) is_minion: bool,
 }
 
 impl Env<'_> {
@@ -515,12 +515,12 @@ pub(super) fn build_env<'a>(
         doc,
         data,
         parse_options: Rc::new(options),
-        guardian_item_mods: RefCell::default(),
         constants,
         skill_ailments: SkillAilments::default(),
         applied_enemy_modifiers: Vec::new(),
         flask_recoveries,
         minion_buffs: Vec::new(),
         keystones,
+        is_minion: false,
     })
 }

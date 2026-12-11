@@ -195,6 +195,15 @@ pub(super) fn set_skill_data(skill_db: &mut ModDB<'_>, key: &str, value: f64) {
     skill_db.state.set_stat(&skill_data_stat(key), value);
 }
 
+/// A `SkillData` modifier that sets a skill data value.
+pub(super) fn skill_data(key: &str, value: f64) -> Mod {
+    let entry = BTreeMap::from([
+        ("key".to_owned(), ModValue::from(key)),
+        ("value".to_owned(), ModValue::Number(value)),
+    ]);
+    Mod::new("SkillData", ModType::List, ModValue::ListEntry(entry))
+}
+
 /// Values of the `SkillData` entries for `key` in `skill_db`, in order.
 fn skill_data_values(skill_db: &dyn ModStore, cfg: &EvalConfig, key: &str) -> Vec<ModValue> {
     if let Some(&value) = skill_db.state().stats.get(&skill_data_stat(key)) {

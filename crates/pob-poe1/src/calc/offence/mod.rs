@@ -25,6 +25,7 @@ pub(super) use self::ailments::dot_cfg_for;
 pub(super) use self::dot::DOT_DPS_CAP;
 use self::hit::breakdown::{SkillStage, capture_skill};
 use self::hit::hit_pass::{SERVER_TICK_RATE, hit_pass, speed};
+use self::skill::minions::Minion;
 use self::skill::{MainSkill, SkillActor};
 pub(in crate::calc) use self::skill_misc::{active_brands, totems_summoned};
 use super::modlib;
@@ -453,6 +454,15 @@ pub(super) fn calculate(env: &Env<'_>, out: &mut Poe1CalcOutput) {
     let main_skill = MainSkill::resolve(env);
     if let Some(ref skill) = main_skill {
         calculate_skill(env, &env.db, skill, out);
+        if let Some(mut minion) = Minion::new(env, &env.db, skill) {
+            minion.apply_buffs(env);
+            let limit = minion.limit;
+            let (minion_out, _, _) = minion.calculate(true);
+            out.add_minion(&minion_out);
+            if let Some(limit) = limit {
+                out.set("ActiveMinionLimit", limit);
+            }
+        }
     }
     // Upstream sets it inside the `activeSkillList` loop (`Calcs.lua:419-425`), which always
     // includes Default Attack even on gemless builds; only `true` is kept.

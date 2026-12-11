@@ -16,10 +16,11 @@ use super::{
 };
 use crate::calc::buffs::auras::skill_disabled;
 use crate::calc::buffs::{buff_effect_scale, decode_aura_entry};
-use crate::calc::gear;
+use crate::calc::gear::{self, SlotItem};
 use crate::calc::modlib::scale_mod_in_place;
 use crate::calc::offence::skill::group_active_skills;
 use crate::calc::setup::{Env, socket_color_mods};
+use crate::item::ParsedItem;
 
 /// Granted effects that animate the equipment of an item set (`minionList = AnimatedArmour`).
 const GUARDIAN_SKILLS: [&str; 2] = ["AnimateGuardian", "AnimateGuardianAltX"];
@@ -95,8 +96,8 @@ fn main_guardian<'a>(env: &Env<'a>, group: &'a SkillGroup) -> Option<&'a GemSpec
     usable(env, group, spec, skill).then_some(spec)
 }
 
-/// The item set of the Guardian, or the first item set when none is selected.
-fn item_set(doc: &BuildDocument, id: Option<u32>) -> Option<&ItemSet> {
+/// The item set `id`, or the first item set when there is no such set.
+pub(in crate::calc) fn item_set(doc: &BuildDocument, id: Option<u32>) -> Option<&ItemSet> {
     id.and_then(|id| doc.item_sets.iter().find(|set| set.id == id))
         .or_else(|| doc.item_sets.first())
 }
@@ -111,29 +112,32 @@ fn slot_item<'a>(doc: &'a BuildDocument, set: &ItemSet, slot: &str) -> Option<&'
     doc.items.iter().find(|item| item.id == assigned.item_id)
 }
 
-/// Collects the item modifiers of the Guardian item set `set_id` (falling back to the first
-/// item set, matching `CalcActiveSkill.lua:779-782`).
-pub(in crate::calc) fn item_set_mods(env: &Env<'_>, set_id: Option<u32>) -> Vec<Mod> {
-    env.guardian_item_mods
-        .borrow_mut()
-        .entry(set_id)
-        .or_insert_with(|| parse_item_set(env, set_id))
-        .clone()
+/// The active item set, or the first one.
+pub(in crate::calc) fn active_item_set(doc: &BuildDocument) -> Option<&ItemSet> {
+    item_set(doc, Some(doc.active_item_set))
 }
 
-fn parse_item_set(env: &Env<'_>, set_id: Option<u32>) -> Vec<Mod> {
-    let Some(set) = item_set(env.doc, set_id) else {
-        return Vec::new();
-    };
-    let mut out = Vec::new();
-    for slot in GUARDIAN_SLOTS {
-        if let Some(raw) = slot_item(env.doc, set, slot) {
-            let (_, parsed, mods) = gear::process(slot, raw, env.data, &env.parse_options);
-            out.extend(mods);
-            out.extend(socket_color_mods(slot, &parsed));
-        }
-    }
-    out
+/// The items of `set` in `slots`, with their modifiers.
+pub(in crate::calc) fn set_items<'s>(
+    env: &Env<'_>,
+    set: &ItemSet,
+    slots: impl IntoIterator<Item = &'s str>,
+) -> Vec<(SlotItem, Vec<Mod>)> {
+    slots
+        .into_iter()
+        .filter_map(|slot| {
+            let raw = slot_item(env.doc, set, slot)?;
+            let (item, parsed, mut mods) = gear::process(slot, raw, env.data, &env.parse_options);
+            mods.extend(socket_color_mods(slot, &parsed));
+            Some((item, mods))
+        })
+        .collect()
+}
+
+/// Full name of the item of `set` in `slot`.
+pub(in crate::calc) fn item_name(env: &Env<'_>, set: &ItemSet, slot: &str) -> Option<String> {
+    let raw = slot_item(env.doc, set, slot)?;
+    Some(ParsedItem::from_raw_item(raw, &env.parse_options).name)
 }
 
 impl Guardian {
@@ -141,7 +145,11 @@ impl Guardian {
     pub(in crate::calc) fn find(env: &Env<'_>) -> Option<Self> {
         let gem = find_gem(env)?;
         let mut db = ModDB::new();
-        db.add_list(&item_set_mods(env, gem.skill_minion_item_set));
+        if let Some(set) = item_set(env.doc, gem.skill_minion_item_set) {
+            for (_, mods) in set_items(env, set, GUARDIAN_SLOTS) {
+                db.add_list(&mods);
+            }
+        }
         Some(Self { db })
     }
 

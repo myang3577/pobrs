@@ -213,6 +213,17 @@ pub struct SkillDef {
     /// Upstream `minionList`: ids of the minion types that the skill summons.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub minion_list: Vec<String>,
+    /// Upstream `minionUses`: sorted names of the slots whose items the minions of the skill use.
+    pub minion_uses: Vec<String>,
+    /// Upstream `minionHasItemSet`: the gem selects the item set of [`SkillDef::minion_uses`].
+    /// Otherwise the minions use the items of the player.
+    pub minion_has_item_set: bool,
+    /// Upstream `addMinionList` (`PoE 1` supports): ids of the minion types that the support adds
+    /// to the supported skill.
+    pub add_minion_list: Vec<String>,
+    /// Upstream `isTrigger` (`PoE 1` supports): true when the support triggers the skill, which it
+    /// cannot do for the skills of minions.
+    pub is_trigger: bool,
 }
 
 impl SkillDef {

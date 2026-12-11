@@ -1,0 +1,97 @@
+//! Modifiers and buffs that the player gives to its minions (`addMinionModifiers` in
+//! `CalcPerform.lua:1270-1276`, and the buffs of `CalcPerform.lua:2429-2588` and `3523-3535`).
+
+use std::collections::BTreeMap;
+
+use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModType, ModValue};
+
+use crate::calc::buffs::gems::minion_buffs::{MINION_AURA_EFFECT, MINION_BUFF_EFFECT};
+use crate::calc::buffs::{decode_aura_entry, merge_mods};
+use crate::calc::modlib::scale_mod_with;
+use crate::calc::setup::Env;
+
+/// Modifiers of the `MinionModifier` lists in `summon_db` for the minion `minion_id`.
+pub(super) fn minion_modifiers(
+    env: &Env<'_>,
+    summon_db: &dyn ModStore,
+    cfg: &EvalConfig,
+    minion_id: &str,
+) -> Vec<Mod> {
+    let mut view = ModDB::with_parent(summon_db);
+    view.state.actors.insert("enemy".to_owned(), &env.enemy_db);
+    view.tabulate(Some(ModType::List), &["MinionModifier"], cfg)
+        .into_iter()
+        .filter_map(|entry| unpack(&view, entry.source_mod, cfg, minion_id))
+        .collect()
+}
+
+fn unpack(
+    db: &dyn ModStore,
+    mut source_mod: Mod,
+    cfg: &EvalConfig,
+    minion_id: &str,
+) -> Option<Mod> {
+    let ModValue::ListEntry(fields) = &source_mod.value else {
+        return None;
+    };
+    if let Some(ModValue::Text(only_type)) = fields.get("type")
+        && only_type != minion_id
+    {
+        return None;
+    }
+    let ModValue::Text(payload) = fields.get("mod")? else {
+        return None;
+    };
+    let mut inner: Mod = serde_json::from_str(payload).ok()?;
+    if !source_mod.tags.is_empty() {
+        source_mod.value = inner.value;
+        inner.value = db.eval_mod(&source_mod, cfg)?;
+    }
+    Some(inner)
+}
+
+/// The effect of buffs on the minion: increased effect in percent and the more multiplier.
+fn effect_on_self(db: &ModDB<'_>, names: &[&str]) -> (f64, f64) {
+    let cfg = EvalConfig::default();
+    (db.sum(ModType::Inc, names, &cfg), db.more(names, &cfg))
+}
+
+/// Gives the buffs and the auras of the skills of `player` to the minion with the modifiers `db`.
+pub(super) fn apply_buffs(player: &Env<'_>, db: &mut ModDB<'_>) {
+    let aura_effect = effect_on_self(db, &MINION_AURA_EFFECT);
+    let buff_effect = effect_on_self(db, &MINION_BUFF_EFFECT);
+    let mut merged: BTreeMap<String, Vec<Mod>> = BTreeMap::new();
+    for buff in &player.minion_buffs {
+        let mut m = buff.m.clone();
+        if !buff.unscalable {
+            let (inc, more) = if buff.aura { aura_effect } else { buff_effect };
+            let scale = (1.0 + (buff.inc + inc) / 100.0) * buff.more * more;
+            scale_mod_with(&mut m, scale, &player.db.state);
+        }
+        merge_mods(&mut merged, buff.name.clone(), vec![m]);
+        let name = buff.name.replace(' ', "");
+        db.state.set_condition(&format!("AffectedBy{name}"), true);
+        if buff.aura {
+            db.state.set_condition("AffectedByAura", true);
+        }
+    }
+    for mods in merged.values() {
+        db.add_list(mods);
+    }
+}
+
+/// Gives the auras of the modifiers of `player` to the minion with the modifiers `db`.
+pub(super) fn apply_extra_auras(player: &Env<'_>, db: &mut ModDB<'_>) {
+    let global = EvalConfig::default();
+    if player.db.flag(&["SelfAurasCannotAffectAllies"], &global) {
+        return;
+    }
+    let (inc, more) = effect_on_self(db, &MINION_AURA_EFFECT);
+    let scale = (1.0 + inc / 100.0) * more;
+    for value in player.db.list(&["ExtraAura"], &global) {
+        if let Some((mut m, _, _)) = decode_aura_entry(&value) {
+            scale_mod_with(&mut m, scale, &player.db.state);
+            db.add_mod(m);
+        }
+    }
+}

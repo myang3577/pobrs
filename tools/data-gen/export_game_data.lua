@@ -490,6 +490,10 @@ local function encode_skill(id, skill)
 		{ "cannot_be_supported", tostring(skill.cannotBeSupported == true) },
 		{ "parts", array(skill.parts or {}, encode_skill_part) },
 		{ "minion_list", skill.minionList and array(skill.minionList, str) or nil },
+		{ "minion_uses", array(true_keys(skill.minionUses or {}), str) },
+		{ "minion_has_item_set", tostring(skill.minionHasItemSet == true) },
+		{ "add_minion_list", array(skill.addMinionList or {}, str) },
+		{ "is_trigger", tostring(skill.isTrigger == true) },
 	})
 end
 
@@ -507,6 +511,19 @@ end
 
 -- Minions ----------------------------------------------------------------------------------
 
+-- The tags of PoE 1 monsters that upstream rules read.
+local MONSTER_TAGS = { beast = true, construct = true }
+
+local function monster_tags(minion)
+	local tags = {}
+	for _, tag in ipairs(minion.monsterTags or {}) do
+		if MONSTER_TAGS[tag] then
+			tags[#tags + 1] = tag
+		end
+	end
+	return tags
+end
+
 local function encode_minion(minion)
 	local mod_list = codec.encode_mod_list(minion.modList)
 	return obj({
@@ -522,17 +539,31 @@ local function encode_minion(minion)
 		{ "damage", num(minion.damage or 1) },
 		{ "damage_spread", num(minion.damageSpread or 0) },
 		{ "attack_time", num(minion.attackTime or 1) },
+		{ "attack_range", opt(minion.attackRange, num) },
+		{ "weapon_type", opt(minion.weaponType1, str) },
 		{ "base_damage_ignores_attack_speed", minion.baseDamageIgnoresAttackSpeed and "true" or "false" },
 		{ "crit_chance", opt(minion.critChance, num) },
 		{ "hostile", minion.hostile and "true" or "false" },
 		{ "limit", opt(minion.limit, str) },
+		{ "life_scaling", opt(minion.lifeScaling, str) },
+		{ "damage_fixup", opt(minion.damageFixup, num) },
+		{ "monster_tags", array(monster_tags(minion), str) },
 		{ "skill_list", array(minion.skillList or {}, str) },
 		{ "mod_list", mod_list },
 	})
 end
 
+-- Like upstream `Data.lua`, a spectre is a minion with the spectre limit, and it replaces a minion
+-- with the same id. The PoE 2 engine does not read spectres yet.
 local function load_minions()
-	return dofile(src .. "/Data/Minions.lua")(codec.make_mod, codec.make_flag)
+	local minions = dofile(src .. "/Data/Minions.lua")(codec.make_mod, codec.make_flag)
+	if game == "poe1" then
+		for id, spectre in pairs(dofile(src .. "/Data/Spectres.lua")(codec.make_mod, codec.make_flag)) do
+			spectre.limit = "ActiveSpectreLimit"
+			minions[id] = spectre
+		end
+	end
+	return minions
 end
 
 -- Output -----------------------------------------------------------------------------------

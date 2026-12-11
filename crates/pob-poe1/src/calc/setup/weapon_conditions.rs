@@ -5,7 +5,7 @@ use pob_core::mod_db::{ModDB, ModFlags};
 use crate::calc::gear::SlotItem;
 use crate::calc::weapon::{self, WeaponData};
 
-pub(super) fn apply(db: &mut ModDB<'_>, gear: &[SlotItem]) {
+pub(in crate::calc) fn apply(db: &mut ModDB<'_>, gear: &[SlotItem]) {
     let slot = |name: &str| gear.iter().find(|item| item.slot == name);
     let main = slot("Weapon 1").and_then(|item| item.weapon.as_ref());
     let off = slot("Weapon 2");

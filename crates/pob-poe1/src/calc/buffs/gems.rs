@@ -4,14 +4,14 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use pob_core::build_xml::{GemSpec, SkillGroup};
 use pob_core::mod_db::{EvalConfig, KeywordFlags, Mod, ModDB, ModStore, ModType};
-use pob_data_gen::constants::{Poe1Constants, Poe1SkillDamage, StatModTemplate};
+use pob_data_gen::constants::{Poe1Constants, Poe1GameConstants, StatModTemplate};
 use pob_data_gen::game_data::{GameDataBundle, GemDef, SkillDef, SkillLevelDef};
 
-pub(in crate::calc) mod ally_life;
 pub(in crate::calc) mod ally_pools;
 pub(in crate::calc) mod buff_effect;
 pub(in crate::calc) mod guardian;
 pub(in crate::calc) mod minion_buffs;
+pub(in crate::calc) mod minion_counts;
 mod properties;
 mod support_rules;
 
@@ -37,7 +37,8 @@ pub(in crate::calc) struct GemEffect<'a> {
     pub(in crate::calc) skill_part: Option<u32>,
     pub(in crate::calc) skill_mine_count: Option<u32>,
     pub(in crate::calc) skill_stage_count: Option<u32>,
-    pub(in crate::calc) skill_minion_item_set: Option<u32>,
+    /// Level of the minion that uses the skill. `None` for the player.
+    pub(in crate::calc) actor_level: Option<u32>,
 }
 
 /// Selected part of a multi-part skill. Upstream leaves single-part skills unset.
@@ -378,7 +379,7 @@ fn collect_group<'a>(
                 skill_part: gem_skill_part(skill, spec),
                 skill_mine_count: spec.skill_mine_count,
                 skill_stage_count: spec.skill_stage_count,
-                skill_minion_item_set: spec.skill_minion_item_set,
+                actor_level: None,
             });
         }
     }
@@ -431,7 +432,7 @@ pub(in crate::calc) fn enabled_groups<'a>(
         .collect()
 }
 
-fn effectiveness(skill: &SkillDef, actor_level: f64, scale: &Poe1SkillDamage) -> f64 {
+fn effectiveness(skill: &SkillDef, actor_level: f64, scale: &Poe1GameConstants) -> f64 {
     (scale.skill_damage_base_effectiveness
         + scale.skill_damage_incremental_effectiveness * (actor_level - 1.0))
         * skill.base_effectiveness.unwrap_or(1.0)
@@ -469,12 +470,16 @@ fn add_set_level_stats(
         return;
     };
     let requirement = gem.level_def().map_or(1, |l| l.level_requirement);
-    let actor = level.actor_level.unwrap_or_else(|| f64::from(requirement));
+    let actor = gem
+        .actor_level
+        .map(f64::from)
+        .or(level.actor_level)
+        .unwrap_or_else(|| f64::from(requirement));
     for (index, key) in set.stat_keys.iter().enumerate() {
         let raw = level.values.get(index).copied().unwrap_or(1.0);
         let kind = level.stat_interpolation.get(index).copied().unwrap_or(1);
         let value = if kind == EFFECTIVENESS_INTERPOLATION {
-            round(effectiveness(gem.skill, actor, &constants.skill_damage) * raw)
+            round(effectiveness(gem.skill, actor, &constants.game_constants) * raw)
         } else {
             raw
         };

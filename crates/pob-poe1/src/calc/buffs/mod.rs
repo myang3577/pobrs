@@ -112,6 +112,13 @@ pub(super) fn apply_enemy_effects(env: &mut Env<'_>, out: &mut Poe1CalcOutput) {
     named::consecrated_ground_on_enemy(env);
 }
 
+/// Applies the buff effects of a minion (`doActorMisc`).
+pub(super) fn apply_minion_effects(env: &mut Env<'_>, out: &mut Poe1CalcOutput) {
+    named::apply_named_buffs(env, out);
+    apply_covered_effects(env);
+    apply_enemy_modifiers(env);
+}
+
 /// Covered in Ash and Covered in Frost (`CalcPerform.lua:965-972`).
 fn apply_covered_effects(env: &mut Env<'_>) {
     let cfg = EvalConfig::default();
