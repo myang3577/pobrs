@@ -1,17 +1,19 @@
 ---
 name: sync-upstream
 description: >-
-  Sync pobrs with newer upstream commits or game patches from PathOfBuilding (PoE 1) and
+  Sync pobrs with the latest default branch commits of PathOfBuilding (PoE 1) and
   PathOfBuilding-PoE2 (PoE 2). Use when updating docs/upstream-pins.toml, re-exporting game data
   or passive trees, refreshing pobrs-parity golden snapshots, or porting upstream Lua calculation
   changes.
-argument-hint: "[poe1 | poe2 | all] [optional commit or tag]"
+argument-hint: "[poe1 | poe2 | all]"
 ---
 
 # Sync Upstream PathOfBuilding Repos
 
-Argument: target game (`poe1`, `poe2`, or `all`, default `all`) and an optional upstream commit
-SHA or tag.
+Argument: target game (`poe1`, `poe2`, or `all`, default `all`).
+
+Always sync to the latest commit of the upstream GitHub default branch. Do not sync to release tags
+or older commits, and do not ask which commit to pin.
 
 Follow `AGENTS.md`: work in an isolated worktree, keep PoE 1 and PoE 2 rules separate, never commit
 compiled game data (`src-tauri/resources/data/`), and never merge a pull request automatically.
@@ -30,25 +32,30 @@ compiled game data (`src-tauri/resources/data/`), and never merge a pull request
 
 1. Read `docs/upstream-pins.toml` for the pinned `[poe1]`, `[poe2]`, and `[parity]` commits and
    target tree versions.
-2. Fetch remotes in the upstream repo(s) without modifying local uncommitted work:
+2. Fetch each selected upstream repo and resolve the target SHA from its GitHub default branch:
 
    ```sh
-   git -C ../PathOfBuilding fetch origin --tags
-   git -C ../PathOfBuilding-PoE2 fetch origin --tags
+   branch="$(gh repo view PathOfBuildingCommunity/<repo> \
+     --json defaultBranchRef --jq .defaultBranchRef.name)"
+   git -C ../<repo> fetch origin --tags
+   git -C ../<repo> rev-parse "origin/$branch"
    ```
 
-3. Inspect `git log --stat <old_commit>..<target>` for each selected game and classify changes:
+3. Resolve each target SHA once and use it for the whole sync. The default branch can move during
+   the work. Leave later commits for the next sync.
+4. If a game's pin equals its target SHA, skip that game. If no game has new commits, report that and
+   stop.
+5. Inspect `git log --stat <pin>..<target>` for each remaining game and classify changes:
    - **Data and assets**: `src/Data/`, `src/TreeData/`, `src/Assets/`, `src/Export/` (gems, items,
      uniques, passives, timeless LUTs, sprite sheets, and `.dds.zst` atlases).
    - **Tree version bump**: new version directory under `src/TreeData/<version>/tree.lua`.
    - **Engine or rule changes**: `src/Modules/Calc*.lua`, `ModParser.lua`, `Item.lua`,
      `PassiveSpec.lua`, `Data*LookUpTableHelper.lua`, or `src/Classes/TreeTab.lua`.
-4. Report the summary (old pin, target SHA/tag, changed areas, tree version change) to the user and
-   confirm which commit(s) to pin before editing files.
+6. Report the summary (old pin, target SHA, changed areas, tree version change) and continue.
 
 ### 2. Update upstream checkouts and pins
 
-1. Check out the confirmed clean commit(s) in `../PathOfBuilding` and/or `../PathOfBuilding-PoE2`.
+1. Check out the target SHA(s) in `../PathOfBuilding` and/or `../PathOfBuilding-PoE2`.
 2. Update `commit` (and `target_tree` if bumped) in `docs/upstream-pins.toml`.
 3. If `target_tree` changed, update every default tree version reference:
    - `crates/pob-poe1/src/lib.rs` (`TARGET_TREE_VERSION`) or `crates/pob-poe2/src/lib.rs`
@@ -77,7 +84,10 @@ compiled game data (`src-tauri/resources/data/`), and never merge a pull request
    ./tools/data-gen/export_tree.sh <poe1|poe2> <pob_repo> src-tauri/resources/data <tree_version>
    ```
 
-3. If any Lua exporter (`tools/data-gen/export_*.lua`) or Rust loader (`crates/pob-data-gen`) fails
+3. Compare the entry counts of the new bundles (bases, uniques, gems, skills, affixes, and runes)
+   with the pinned bundles. An upstream schema change can drop entries without an exporter error.
+   Explain every decrease before you continue.
+4. If any Lua exporter (`tools/data-gen/export_*.lua`) or Rust loader (`crates/pob-data-gen`) fails
    due to upstream schema changes, update the exporter and `pob-data-gen` first and add unit tests.
 
 ### 4. Port upstream Lua calculation and parser changes
@@ -89,6 +99,8 @@ compiled game data (`src-tauri/resources/data/`), and never merge a pull request
    `crates/pob-core` (only for game-neutral primitives).
 3. Add domain-named regression tests (`offence/`, `defence/`, `skills/`, `jewels/`, `mod_parser/`)
    covering each changed rule.
+4. Parity only verifies mechanics that a corpus build uses. For each changed mechanic that no golden
+   snapshot covers, port the upstream `spec/System/` tests and add a build to `pobrs-parity`.
 
 ### 5. Refresh golden snapshots and verify parity
 
