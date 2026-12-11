@@ -24,7 +24,7 @@ use std::borrow::Cow;
 
 use pob_core::breakdown::StatBreakdown;
 use pob_core::build_xml::BuildDocument;
-use pob_core::mod_db::{EvalConfig, Mod, ModStore, ModType};
+use pob_core::mod_db::{EvalConfig, ModStore, ModType};
 use pob_data_gen::constants::Poe2Constants;
 use pob_data_gen::game_data::GameDataBundle;
 use pob_data_gen::tree::PassiveTreeData;
@@ -88,8 +88,6 @@ fn calculate_with(
         doc,
         env,
         output: mut out,
-        skill_mods,
-        skill_cfg,
     } = perform(&resolved, env, game, breakdown.as_deref_mut());
     let other_set = OtherWeaponSet {
         doc: &resolved,
@@ -100,8 +98,7 @@ fn calculate_with(
         adopted.align_reservations(&mut out.group_spirit_reservations);
         adopted.align_full_dps_rows(&mut out.full_dps_skills);
     }
-    let visible_config_options =
-        config::visible_options(&env, &doc, game.data, (&skill_mods, &skill_cfg));
+    let visible_config_options = config::visible_options(&env, &doc, game);
     CalcResult {
         output: out,
         warnings: env.warnings,
@@ -115,9 +112,6 @@ struct Performed<'a> {
     doc: Cow<'a, BuildDocument>,
     env: setup::Env<'static>,
     output: CalcOutput,
-    /// The modifiers and the configuration of the main skill.
-    skill_mods: Vec<Mod>,
-    skill_cfg: EvalConfig,
 }
 
 /// Calculates the skills of the weapon set that the main skill does not use.
@@ -134,10 +128,11 @@ impl OtherWeaponSet<'_> {
     fn perform(&self, group_index: usize, skill_index: usize) -> Performed<'static> {
         let (doc, env) =
             weapon_sets::with_main_skill(self.doc, (group_index, skill_index), self.game);
-        let performed = perform(&doc, env, self.game, None);
+        let Performed { doc, env, output } = perform(&doc, env, self.game, None);
         Performed {
-            doc: Cow::Owned(performed.doc.into_owned()),
-            ..performed
+            doc: Cow::Owned(doc.into_owned()),
+            env,
+            output,
         }
     }
 }
@@ -233,8 +228,6 @@ fn perform<'a>(
         doc: changed,
         env,
         output: out,
-        skill_mods,
-        skill_cfg,
     }
 }
 

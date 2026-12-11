@@ -1,18 +1,33 @@
 //! Visibility predicates driven by the active skills and modifier stores.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 
+use pob_core::Game;
 use pob_core::build_xml::{BuildDocument, ConfigInput, SkillGroup};
 use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModTag, ModValue};
 
 use super::{ConfigSection, ConfigVisibilityRule, config_with_defaults};
 use crate::game_data::GameDataBundle;
 
+/// The actor whose modifiers the predicates read.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Actor {
     Player,
-    Enemy,
     Minion,
+}
+
+/// An active skill of the build.
+pub struct ConfigSkill<'a> {
+    /// Skill types with the types that supports add.
+    pub types: &'a BTreeSet<String>,
+    /// Skill flags.
+    pub flags: &'a BTreeSet<String>,
+    /// Names of the linked supports.
+    pub supports: Vec<&'a str>,
+    /// Modifiers of the gem and its supports.
+    pub mods: Vec<&'a Mod>,
+    /// Keys of the skill data that are not in `mods`.
+    pub data_keys: Vec<&'a str>,
 }
 
 /// Use of skills, conditions, and modifiers by a build.
@@ -24,20 +39,27 @@ pub struct ConfigVisibility<'a> {
 }
 
 impl<'a> ConfigVisibility<'a> {
-    /// Reads the modifier stores used by the calculation.
+    /// Reads the modifier stores of the calculation. `has_minion` tells whether the main skill has
+    /// a minion.
     #[must_use]
-    pub fn new(player: &'a ModDB<'a>, enemy: &ModDB<'_>, main: &'a EvalConfig) -> Self {
+    pub fn new(
+        game: Game,
+        player: &'a ModDB<'a>,
+        enemy: &ModDB<'_>,
+        main: &'a EvalConfig,
+        has_minion: bool,
+    ) -> Self {
         let mut visibility = Self {
             player,
             main,
             usage: HashMap::new(),
-            has_minion: false,
+            has_minion,
         };
         for modifier in player.mods() {
             visibility.record_mod(modifier, Actor::Player);
         }
         for modifier in enemy.mods() {
-            visibility.record_mod(modifier, Actor::Enemy);
+            visibility.record_enemy_mod(game, modifier);
         }
         visibility
     }
@@ -46,60 +68,42 @@ impl<'a> ConfigVisibility<'a> {
         self.usage.entry(kind).or_default().insert(value.to_owned());
     }
 
-    fn condition(&mut self, actor: Actor, name: &str) {
-        let key = match actor {
-            Actor::Player => "ifCond",
-            Actor::Enemy => "ifEnemyCond",
-            Actor::Minion => "ifMinionCond",
-        };
-        self.insert(key, name);
-    }
-
-    fn multiplier(&mut self, actor: Actor, var: &str, vars: &[String]) {
-        let key = match actor {
-            Actor::Player => "ifMult",
-            Actor::Enemy => "ifEnemyMult",
-            Actor::Minion => return,
-        };
-        for name in vars
-            .iter()
-            .map(String::as_str)
-            .chain([var])
-            .filter(|name| !name.is_empty())
-        {
-            self.insert(key, name);
+    fn insert_vars(&mut self, kind: &'static str, var: &str, vars: &[String]) {
+        for name in vars.iter().map(String::as_str).chain([var]) {
+            if !name.is_empty() {
+                self.insert(kind, name);
+            }
         }
     }
 
-    fn per_stat(&mut self, actor: Actor, stat: &str, stats: &[String]) {
-        let key = match actor {
-            Actor::Player => "ifStat",
-            Actor::Enemy => "ifEnemyStat",
-            Actor::Minion => return,
-        };
-        for name in stats
-            .iter()
-            .map(String::as_str)
-            .chain([stat])
-            .filter(|name| !name.is_empty())
-        {
-            self.insert(key, name);
-        }
-    }
-
+    /// Records a modifier of the player or the minion (`addModTags` in `Calcs.lua`).
     fn record_mod(&mut self, modifier: &Mod, actor: Actor) {
         if modifier.source.as_deref() == Some("Base") {
             return;
         }
-        if actor != Actor::Enemy {
-            self.insert("ifMod", &modifier.name);
+        self.insert("ifMod", &modifier.name);
+        for condition in implied_enemy_conditions(&modifier.name) {
+            self.insert("ifEnemyCond", condition);
         }
+        self.record_skill_data(modifier);
+        if self.has_minion {
+            self.record_minion_mod(modifier);
+        }
+        for tag in &modifier.tags {
+            self.record_tag(tag, actor);
+        }
+    }
+
+    fn record_skill_data(&mut self, modifier: &Mod) {
         if modifier.name == "SkillData"
             && let ModValue::ListEntry(value) = &modifier.value
             && let Some(ModValue::Text(key)) = value.get("key")
         {
             self.insert("ifSkillData", key);
         }
+    }
+
+    fn record_minion_mod(&mut self, modifier: &Mod) {
         if modifier.name == "MinionModifier"
             && let ModValue::ListEntry(value) = &modifier.value
             && let Some(ModValue::Text(encoded)) = value.get("mod")
@@ -110,51 +114,128 @@ impl<'a> ConfigVisibility<'a> {
             }
             self.record_mod(&inner, Actor::Minion);
         }
+    }
+
+    fn record_tag(&mut self, tag: &ModTag, actor: Actor) {
+        match tag {
+            ModTag::Condition { var, .. } => self.record_condition(actor, var, &[]),
+            ModTag::ConditionList { var_list, .. } => self.record_condition(actor, "", var_list),
+            ModTag::ActorCondition {
+                actor: target,
+                var: Some(var),
+                ..
+            } => {
+                let enemy = target.as_deref() == Some("enemy");
+                self.insert(if enemy { "ifEnemyCond" } else { "ifCond" }, var);
+            }
+            ModTag::Multiplier(tag) => {
+                self.record_multiplier(actor, tag.actor.as_deref(), &tag.var, &tag.var_list);
+            }
+            ModTag::MultiplierThreshold(tag) => {
+                self.record_multiplier(actor, tag.actor.as_deref(), &tag.var, &tag.var_list);
+            }
+            ModTag::PerStat(tag) => match tag.actor.as_deref() {
+                None if actor == Actor::Player => self.insert_vars("ifStat", &tag.stat, &[]),
+                Some("enemy") => self.insert_vars("ifEnemyStat", &tag.stat, &[]),
+                _ => {}
+            },
+            ModTag::StatThreshold(tag) if actor == Actor::Player => {
+                self.insert_vars("ifStat", &tag.stat, &[]);
+            }
+            ModTag::DistanceRamp { .. } => self.insert("ifTagType", "DistanceRamp"),
+            ModTag::MeleeProximity { .. } => self.insert("ifTagType", "MeleeProximity"),
+            _ => {}
+        }
+    }
+
+    fn record_condition(&mut self, actor: Actor, var: &str, vars: &[String]) {
+        let kind = match actor {
+            Actor::Player => "ifCond",
+            Actor::Minion => "ifMinionCond",
+        };
+        self.insert_vars(kind, var, vars);
+    }
+
+    fn record_multiplier(
+        &mut self,
+        actor: Actor,
+        target: Option<&str>,
+        var: &str,
+        vars: &[String],
+    ) {
+        match target {
+            None if actor == Actor::Player => self.insert_vars("ifMult", var, vars),
+            Some("enemy") => self.insert_vars("ifEnemyMult", var, vars),
+            _ => {}
+        }
+    }
+
+    /// Records a modifier of the enemy, whose tags read the enemy without an actor.
+    fn record_enemy_mod(&mut self, game: Game, modifier: &Mod) {
+        if modifier.source.as_deref() == Some("Base") {
+            return;
+        }
         for tag in &modifier.tags {
-            match tag {
-                ModTag::Condition { var, .. } => self.condition(actor, var),
+            let (target, var, vars) = match tag {
+                ModTag::Condition { var, .. } => {
+                    self.insert("ifEnemyCond", var);
+                    continue;
+                }
                 ModTag::ConditionList { var_list, .. } => {
-                    for var in var_list {
-                        self.condition(actor, var);
-                    }
+                    self.insert_vars("ifEnemyCond", "", var_list);
+                    continue;
                 }
                 ModTag::ActorCondition {
-                    actor: target,
+                    actor,
                     var: Some(var),
                     ..
                 } => {
-                    self.condition(target_actor(target.as_deref(), actor), var);
+                    let other = matches!(actor.as_deref(), Some("enemy" | "player"));
+                    self.insert(if other { "ifCond" } else { "ifEnemyCond" }, var);
+                    continue;
                 }
-                ModTag::Multiplier(tag) => self.multiplier(
-                    target_actor(tag.actor.as_deref(), actor),
-                    &tag.var,
-                    &tag.var_list,
-                ),
-                ModTag::MultiplierThreshold(tag) => self.multiplier(
-                    target_actor(tag.actor.as_deref(), actor),
-                    &tag.var,
-                    &tag.var_list,
-                ),
-                ModTag::PerStat(tag) => self.per_stat(
-                    target_actor(tag.actor.as_deref(), actor),
-                    &tag.stat,
-                    &tag.stat_list,
-                ),
-                ModTag::StatThreshold(tag) => self.per_stat(actor, &tag.stat, &[]),
-                ModTag::DistanceRamp { .. } => self.insert("ifTagType", "DistanceRamp"),
-                ModTag::MeleeProximity { .. } => self.insert("ifTagType", "MeleeProximity"),
+                ModTag::Multiplier(tag) => (tag.actor.as_deref(), &tag.var, &tag.var_list),
+                ModTag::MultiplierThreshold(tag) => (tag.actor.as_deref(), &tag.var, &tag.var_list),
+                _ => continue,
+            };
+            match target {
+                None => self.insert_vars("ifEnemyMult", var, vars),
+                Some("enemy" | "player") if game == Game::Poe2 => {
+                    self.insert_vars("ifMult", var, vars);
+                }
                 _ => {}
             }
         }
     }
 
-    /// Reads the resolved modifiers of a skill.
-    pub fn record_skill_mods<'m>(&mut self, mods: impl IntoIterator<Item = &'m Mod>) {
-        for modifier in mods {
+    /// Reads an active skill of the build.
+    pub fn record_skill(&mut self, skill: &ConfigSkill<'_>) {
+        for name in skill.types {
+            self.insert("ifSkillType", name);
+        }
+        for name in skill.flags {
+            self.insert("ifSkillFlag", name);
+        }
+        for name in &skill.supports {
+            self.insert("ifSkill", name);
+        }
+        for key in &skill.data_keys {
+            self.insert("ifSkillData", key);
+        }
+        for modifier in &skill.mods {
+            self.record_mod(modifier, Actor::Player);
+        }
+    }
+
+    /// Reads the flags of the main skill, which must also pass through [`Self::record_skill`].
+    pub fn record_main_skill(&mut self, skill: &ConfigSkill<'_>) {
+        for name in skill.flags {
+            self.insert("ifFlag", name);
+        }
+        for modifier in &skill.mods {
             if modifier.value == ModValue::Bool(true) {
                 self.insert("ifFlag", &modifier.name);
             }
-            self.record_mod(modifier, Actor::Player);
         }
     }
 
@@ -177,13 +258,6 @@ impl<'a> ConfigVisibility<'a> {
                 self.insert("ifSkill", &skill.name);
                 self.insert("ifSkill", &skill.name.to_lowercase());
                 self.insert("ifSkill", &skill.id);
-                for name in &skill.skill_types {
-                    self.insert("ifSkillType", name);
-                }
-                for name in &skill.stat_sets[0].base_flags {
-                    self.insert("ifSkillFlag", name);
-                }
-                self.has_minion |= !skill.minion_list.is_empty();
             }
             if let Some(family) = entry.and_then(|gem| gem.gem_family.as_deref()) {
                 self.insert("ifGemFamily", family);
@@ -258,11 +332,22 @@ impl<'a> ConfigVisibility<'a> {
     }
 }
 
-fn target_actor(target: Option<&str>, default: Actor) -> Actor {
-    match target {
-        Some("enemy") => Actor::Enemy,
-        Some("parent" | "player") => Actor::Player,
-        Some("minion") => Actor::Minion,
-        _ => default,
-    }
+/// Conditions of the enemy that the name of a modifier implies, so that their options show before
+/// an ailment applies.
+fn implied_enemy_conditions(name: &str) -> impl Iterator<Item = &'static str> {
+    let name = name.to_ascii_lowercase();
+    let contains = |pattern: [&[u8]; 4]| {
+        name.as_bytes().windows(pattern.len()).any(|window| {
+            window
+                .iter()
+                .zip(pattern)
+                .all(|(byte, accepted)| accepted.contains(byte))
+        })
+    };
+    // The Lua patterns `[fi][ig][rn][ei]` (fire, ignite) and `[cf][or][le][de]` (cold, freeze).
+    let fire = contains([b"fi", b"ig", b"rn", b"ei"]);
+    let cold = contains([b"cf", b"or", b"le", b"de"]);
+    [("Ignited", fire), ("Burning", fire), ("Frozen", cold)]
+        .into_iter()
+        .filter_map(|(condition, implied)| implied.then_some(condition))
 }

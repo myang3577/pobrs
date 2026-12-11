@@ -1,0 +1,63 @@
+//! The config options that the build uses.
+
+use pob_core::Game;
+use pob_core::build_xml::BuildDocument;
+use pob_core::mod_db::EvalConfig;
+use pob_data_gen::game_data::{ConfigSkill, ConfigVisibility};
+
+use super::super::buffs;
+use super::super::offence;
+use super::super::setup::Env;
+use super::super::skill::minions::minion_kind;
+use super::super::skill::{self, SkillSetup};
+use crate::calc::Poe2GameData;
+
+/// Ids of the config options that the build uses.
+pub(in crate::calc) fn visible_options(
+    env: &Env,
+    doc: &BuildDocument,
+    game: Poe2GameData<'_>,
+) -> Vec<String> {
+    let Poe2GameData {
+        tree,
+        data,
+        constants,
+    } = game;
+    let (setup, cfg) = offence::main_skill_setup(env, doc, data, constants).map_or_else(
+        || (None, EvalConfig::default()),
+        |(setup, cfg)| (Some(setup), cfg),
+    );
+    let has_minion = offence::resolve_main_skill(env, doc, data)
+        .and_then(|main| minion_kind(env, main.skill, main.gem.map(|gem| &gem.minion), data))
+        .is_some();
+    let mut visibility =
+        ConfigVisibility::new(Game::Poe2, &env.db, &env.enemy_db, &cfg, has_minion);
+    for group in skill::enabled_groups(doc) {
+        visibility.record_group(data, group);
+    }
+    buffs::visit_skills(env, doc, tree, data, &mut |env, main| {
+        let (setup, _) = buffs::build_group_skill(env, main, data, constants);
+        if !offence::weapon_disabled(main.skill, &setup, env) {
+            visibility.record_skill(&config_skill(&setup));
+        }
+    });
+    if let Some(setup) = &setup {
+        visibility.record_main_skill(&config_skill(setup));
+    }
+    visibility.visible_options(doc, &data.config_options)
+}
+
+fn config_skill(setup: &SkillSetup) -> ConfigSkill<'_> {
+    ConfigSkill {
+        types: &setup.types,
+        flags: &setup.skill_flags,
+        supports: setup.supports.iter().map(String::as_str).collect(),
+        mods: setup.mods.iter().collect(),
+        data_keys: setup
+            .data
+            .keys()
+            .chain(setup.text_data.keys())
+            .map(String::as_str)
+            .collect(),
+    }
+}

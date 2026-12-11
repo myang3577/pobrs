@@ -10,7 +10,7 @@ use pob_core::build_xml::{ConfigInput, ConfigSet, Unmodelled};
 use serde::{Deserialize, Serialize};
 
 pub use effects::{ConfigAmount, ConfigEffect, ConfigMods, RequiredChoice, config_mods};
-pub use visibility::ConfigVisibility;
+pub use visibility::{ConfigSkill, ConfigVisibility};
 
 /// A section of the configuration tab, in upstream order.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

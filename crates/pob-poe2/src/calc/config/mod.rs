@@ -14,11 +14,11 @@ mod minions;
 mod placeholder_tests;
 mod self_slows;
 mod view;
+mod visibility;
 
-use pob_core::build_xml::BuildDocument;
 use pob_core::mod_db::{EvalConfig, Mod, ModFlags, ModStore, ModTag, ModType, ModValue};
 use pob_data_gen::constants::Poe2Constants;
-use pob_data_gen::game_data::{ConfigMods, ConfigVisibility, GameDataBundle};
+use pob_data_gen::game_data::ConfigMods;
 
 pub(super) use self::charges::calculate as calculate_charges;
 pub(super) use self::enemy::exposure::{record_config_exposure_effect, record_exposure_effect};
@@ -26,8 +26,8 @@ pub(super) use self::enemy::modifiers::apply_enemy_modifiers;
 pub(super) use self::enemy::{PINNACLE_LEVEL, boss_skill, shock_stack_count};
 pub(super) use self::minions::apply_minion_effects;
 pub(in crate::calc) use self::view::ConfigView;
+pub(super) use self::visibility::visible_options;
 use super::setup::Env;
-use super::skill;
 
 /// Normalizes legacy `enemyIsBoss` names (`ConfigTab.lua:892-894`).
 fn normalize_boss_tier(raw: &str) -> &str {
@@ -73,24 +73,6 @@ pub(super) fn apply_buff_effects(env: &mut Env, skill_mods: &[Mod], skill_cfg: &
     apply_rage(env);
     flasks::apply_active_flasks_recovery(env);
     enemy::apply_enemy_debuffs(env, skill_mods, skill_cfg);
-}
-
-/// Names of the config options that the build uses.
-pub(super) fn visible_options(
-    env: &Env,
-    doc: &BuildDocument,
-    data: &GameDataBundle,
-    (skill_mods, skill_cfg): (&[Mod], &EvalConfig),
-) -> Vec<String> {
-    if data.config_options.is_empty() {
-        return Vec::new();
-    }
-    let mut visibility = ConfigVisibility::new(&env.db, &env.enemy_db, skill_cfg);
-    visibility.record_skill_mods(skill_mods);
-    for group in skill::enabled_groups(doc) {
-        visibility.record_group(data, group);
-    }
-    visibility.visible_options(doc, &data.config_options)
 }
 
 /// Adds the modifiers that the user writes in the config.

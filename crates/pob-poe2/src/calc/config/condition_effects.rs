@@ -35,7 +35,7 @@ pub(in crate::calc) fn add_effects(db: &mut ModDB<'_>) {
 /// `BlindEffect` (`CalcPerform.lua:813-825`).
 pub(super) fn apply_blind(db: &mut ModDB<'_>) {
     let cfg = EvalConfig::default();
-    if db.flag(&["CannotBeBlinded", "IgnoreBlindHitChance"], &cfg) {
+    if !db.flag(&["Blind"], &cfg) || db.flag(&["CannotBeBlinded", "IgnoreBlindHitChance"], &cfg) {
         return;
     }
     let mut effect = 1.0 + db.sum(ModType::Inc, &["BlindEffect", "BuffEffectOnSelf"], &cfg) / 100.0;
@@ -49,10 +49,6 @@ pub(super) fn apply_blind(db: &mut ModDB<'_>) {
     };
     let penalty = (base * effect).floor();
     for stat in ["Accuracy", "Evasion"] {
-        db.add_mod(
-            Mod::number(stat, ModType::More, penalty)
-                .with_source("Blind")
-                .with_tag(ModTag::condition("Blinded")),
-        );
+        db.add_mod(Mod::number(stat, ModType::More, penalty).with_source("Blind"));
     }
 }
