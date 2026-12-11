@@ -1,7 +1,1 @@
-poe2/skills/active/Crossbow Shot
-poe2/skills/active/Crossbow Shot skill 2
-poe2/skills/active/Mace Strike (PlayerDefault1HMace)
-poe2/skills/active/Mace Strike (PlayerDefault2HMace)
 poe2/skills/active/Mace Strike (PlayerDefaultMaceMace)
-poe2/skills/active/Magma Barrier skill 2
-poe2/skills/active/Quarterstaff Strike

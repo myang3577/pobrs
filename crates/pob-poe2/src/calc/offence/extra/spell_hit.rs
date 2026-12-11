@@ -1,6 +1,6 @@
 //! Damage multiplier chances and enemy regeneration outputs of spell hits.
 
-use pob_core::mod_db::{ModStore, ModType};
+use pob_core::mod_db::{ModFlags, ModStore, ModType};
 
 use super::ExtraOffenceInput;
 use crate::calc::offence::accuracy::enemy_block_chance;
@@ -29,7 +29,10 @@ pub(super) fn record_spell_hit_scaling(inp: &ExtraOffenceInput<'_>, out: &mut Ca
     out.set("AncestralCallDamageEffect", 1.0);
     out.set("AncestralEmpowermentDamageEffect", 1.0);
     out.set("AncestralEmpowermentCombinedDamageEffect", 1.0);
-    out.set("allMult", effects.scaled);
+    // Only the damage of a hit has the multiplier (`CalcOffence.lua:4370-4407`).
+    if cfg.flags.intersects(ModFlags::HIT) && pass.hits.can_deal.contains(&true) {
+        out.set("allMult", effects.scaled);
+    }
 
     out.set(
         "EnemyLifeRegen",

@@ -29,6 +29,8 @@ pub(in crate::calc) struct MinionBuff {
     pub(in crate::calc) inc: f64,
     /// `MORE` effect from the skill.
     pub(in crate::calc) more: f64,
+    /// Query of the skill, for the minion side of the effect.
+    pub(in crate::calc) cfg: EvalConfig,
 }
 
 /// Collects the minion buffs during the buff pass.
@@ -91,6 +93,7 @@ impl MinionBuffs {
             m: m.clone(),
             inc: store.sum(ModType::Inc, names, &store_cfg),
             more: store.more(names, &store_cfg),
+            cfg: store_cfg,
         });
     }
 

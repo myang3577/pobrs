@@ -1,10 +1,11 @@
 //! Slots of the active item set that the calculation uses.
 
+use std::collections::{BTreeMap, BTreeSet};
+
 use pob_core::build_xml::{BuildDocument, ItemSet, SlotAssignment};
-use pob_core::mod_db::{EvalConfig, ModStore};
 use pob_data_gen::game_data::{BaseItemDef, GameDataBundle};
 
-use super::find_base;
+use super::{enabled_lines, find_base};
 use crate::calc::output::CalcOutput;
 use crate::calc::setup::{Env, active_item_set};
 use crate::item::{Item, Rarity};
@@ -12,7 +13,7 @@ use crate::item::{Item, Rarity};
 /// Records which of the slots that a modifier gives the build has.
 pub(in crate::calc) fn record_slot_flags(env: &Env, out: &mut CalcOutput) {
     for name in ["AdditionalRingSlot", "SocketRunesOnCharacter"] {
-        if env.db.flag(&[name], &EvalConfig::default()) {
+        if env.has_flag(name) {
             out.set_flag(name, true);
         }
     }
@@ -51,18 +52,105 @@ pub(in crate::calc) fn item_socketed_jewel(
     (number <= parent_sockets).then_some(slot.item_id)
 }
 
+/// The slot that a line of an item in `slot` turns off.
+fn disabled_by_line(line: &str, slot: &str) -> Option<&'static str> {
+    let line = line.trim().to_lowercase();
+    // The number of the slot decides, also for an item that is not a ring or a weapon.
+    let other = |first, second| if slot.ends_with('2') { first } else { second };
+    Some(match line.as_str() {
+        "can't use body armour" | "can't use chest armour" => "Body Armour",
+        "can't use helmet" => "Helmet",
+        "can't use other rings" => other("Ring 1", "Ring 2"),
+        "uses both hand slots" => other("Weapon 1", "Weapon 2"),
+        _ => return None,
+    })
+}
+
+/// The slot of an item, without the weapon set. A jewel in an item has the slot of that item.
+pub(super) fn item_slot(name: &str) -> &str {
+    let slot = name.split(" Jewel Socket ").next().unwrap_or_default();
+    slot.trim_end_matches(" Swap")
+}
+
+/// The slots of the items that turn off another slot, each with that slot.
+fn disabling_items(
+    doc: &BuildDocument,
+    set: &ItemSet,
+    data: &GameDataBundle,
+) -> BTreeMap<String, &'static str> {
+    let mut targets = BTreeMap::new();
+    for slot in &set.slots {
+        let raw = doc.items.iter().find(|item| item.id == slot.item_id);
+        let Some(raw) = raw.filter(|_| slot_in_use(&slot.name, set.use_second_weapon_set)) else {
+            continue;
+        };
+        let text = raw.text.to_lowercase();
+        if !text.contains("can't use ") && !text.contains("uses both hand slots") {
+            continue;
+        }
+        let name = item_slot(&slot.name);
+        let lines = enabled_lines(raw, data);
+        if let Some(target) = lines.iter().find_map(|line| disabled_by_line(line, name)) {
+            targets.insert(name.to_owned(), target);
+        }
+    }
+    targets
+}
+
+/// Slots whose items have no effect because of a line of another item, such as `Can't use Body
+/// Armour`. A disabled item disables no item (`CalcSetup.lua:1399-1458`).
+pub(super) fn disabled_slots(
+    env: &Env,
+    doc: &BuildDocument,
+    set: &ItemSet,
+    data: &GameDataBundle,
+) -> BTreeSet<&'static str> {
+    if env.config.flag("ignoreItemDisablers") == Some(true) {
+        return BTreeSet::new();
+    }
+    let targets = disabling_items(doc, set, data);
+    // The items that no item disables come first. Then every second item of a chain is disabled.
+    let is_start = |slot: &&String| !targets.values().any(|target| target == slot);
+    let mut off = BTreeSet::new();
+    for start in targets.keys().filter(is_start).chain(targets.keys()) {
+        let mut next = Some(start.as_str());
+        while let Some(slot) = next.filter(|slot| !off.contains(slot)) {
+            let Some(target) = targets.get(slot).filter(|target| off.insert(**target)) else {
+                break;
+            };
+            next = targets.get(*target).copied();
+        }
+    }
+    off
+}
+
+/// Whether the item in `slot` counts. `has_flag` tells whether the passives set a flag.
+pub(in crate::calc) fn valid_slot(
+    doc: &BuildDocument,
+    set: &ItemSet,
+    slot: &SlotAssignment,
+    data: &GameDataBundle,
+    has_flag: impl FnOnce(&str) -> bool,
+) -> bool {
+    if slot.name == "Ring 3" {
+        has_flag("AdditionalRingSlot")
+    } else {
+        valid_off_hand(doc, set, slot, data, has_flag)
+    }
+}
+
 /// Returns whether the item in an off-hand slot goes with the weapon in the main hand
 /// (`ItemsTabClass:IsItemValidForSlot`). Upstream unequips other items when it loads a build.
 ///
 /// The keystones that allow more pairs, such as Giant's Blood, count as allocated. Upstream also
 /// assumes that on load, but a bow with a wand always needs its flag (`CalcSetup.lua:1248`). An
 /// item with an unknown base is valid.
-pub(super) fn valid_off_hand(
-    env: &Env,
+fn valid_off_hand(
     doc: &BuildDocument,
     set: &ItemSet,
     slot: &SlotAssignment,
     data: &GameDataBundle,
+    has_flag: impl FnOnce(&str) -> bool,
 ) -> bool {
     let main_slot = match slot.name.as_str() {
         "Weapon 2" => "Weapon 1",
@@ -89,7 +177,7 @@ pub(super) fn valid_off_hand(
         fits_main_hand(Some(main), off_base, off_hand.rarity)
             || (main.item_type == "Bow"
                 && off_base.item_type == "Wand"
-                && env.db.flag(&["ArcaneArchery"], &EvalConfig::default()))
+                && has_flag("ArcaneArchery"))
     })
 }
 
@@ -104,7 +192,7 @@ pub(in crate::calc) fn hands_empty(env: &Env, doc: &BuildDocument, data: &GameDa
                     "Weapon 1" | "Weapon 2" | "Weapon 1 Swap" | "Weapon 2 Swap"
                 )
                 && doc.items.iter().any(|item| item.id == slot.item_id)
-                && valid_off_hand(env, doc, set, slot, data)
+                && valid_slot(doc, set, slot, data, |name| env.has_flag(name))
         })
     })
 }

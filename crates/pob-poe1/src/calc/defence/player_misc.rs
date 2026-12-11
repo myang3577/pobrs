@@ -45,6 +45,7 @@ fn gem_req_triple(gem: &GemDef, skill: &SkillDef, level: u32) -> [f64; 3] {
 
 /// An item or a gem that requires attributes.
 struct Requirement<'a> {
+    /// The attributes, with the modifiers of the requirements.
     attributes: [f64; 3],
     name: &'a str,
     /// The gem fields of the output hold the name instead of the item fields.
@@ -52,11 +53,14 @@ struct Requirement<'a> {
 }
 
 fn collect_requirements<'a>(env: &'a Env<'_>) -> Vec<Requirement<'a>> {
+    const REQUIREMENTS: [&str; 1] = ["GlobalAttributeRequirements"];
+    let all = modifier(&env.db, &EvalConfig::default(), &REQUIREMENTS);
+    let scaled = |req: [f64; 3], multiplier: f64| req.map(|value| (value * multiplier).floor());
     let mut list: Vec<_> = env
         .gear
         .iter()
         .map(|item| Requirement {
-            attributes: item.req,
+            attributes: scaled(item.req, all),
             name: &item.name,
             is_gem: false,
         })
@@ -90,7 +94,7 @@ fn collect_requirements<'a>(env: &'a Env<'_>) -> Vec<Requirement<'a>> {
             let more = requirement_more(env, &supports, skill);
             let own = gem_req_triple(gem, skill, spec.level.unwrap_or(1));
             list.push(Requirement {
-                attributes: own.map(|requirement| requirement * more),
+                attributes: scaled(own, all * more),
                 name: &spec.name_spec,
                 is_gem: true,
             });
@@ -99,16 +103,30 @@ fn collect_requirements<'a>(env: &'a Env<'_>) -> Vec<Requirement<'a>> {
     list
 }
 
-/// Supports of a group that can change the attribute requirements of its gems. Only imbued supports
-/// and supports of items do this.
+/// Supports of a group that can change the attribute requirements of its gems.
 fn requirement_supports<'a>(env: &Env<'a>, group: &SkillGroup) -> Vec<GemEffect<'a>> {
     let has_extra = || !env.db.list(&["ExtraSupport"], &cfg_in(group)).is_empty();
-    if group.source.is_some() || !(group.imbued_support.is_some() || has_extra()) {
+    let has_gem = || {
+        let gems = group.gems.iter().filter(|spec| spec.enabled);
+        gems.filter_map(|spec| env.data.skill_for_gem(gems::resolve_gem(env.data, spec)?))
+            .any(changes_requirements)
+    };
+    if group.source.is_some() || !(group.imbued_support.is_some() || has_gem() || has_extra()) {
         return Vec::new();
     }
     let mut supports = gems::group_supports(env.socketing(), group);
     supports.retain(|support| requirement_mod(env, support).is_some());
     supports
+}
+
+/// Whether a support has a modifier of the attribute requirements.
+fn changes_requirements(skill: &SkillDef) -> bool {
+    let mut maps = skill.stat_sets.iter().flat_map(|set| set.stat_map.values());
+    skill.is_support
+        && maps.any(|map| {
+            let mut mods = map.mods.iter();
+            mods.any(|m| m.name == "GlobalAttributeRequirements")
+        })
 }
 
 fn cfg_in(group: &SkillGroup) -> EvalConfig {
@@ -144,13 +162,12 @@ fn requirement_more(env: &Env<'_>, supports: &[GemEffect<'_>], skill: &SkillDef)
 fn max_req_for_attr<'a>(
     sources: &'a [Requirement<'a>],
     idx: Option<usize>,
-    req_mult: f64,
     omni_mult: Option<f64>,
 ) -> Option<(f64, &'a Requirement<'a>)> {
     let i = idx?;
     let mut best: Option<(f64, &Requirement<'_>)> = None;
     for source in sources {
-        let mut req = (source.attributes[i] * req_mult).floor();
+        let mut req = source.attributes[i];
         if let Some(omni) = omni_mult {
             req = (req / (omni - 1.0)).floor();
         }
@@ -193,7 +210,6 @@ fn write_req_output(
 
 fn attribute_requirements(env: &Env<'_>, out: &mut Poe1CalcOutput) {
     let cfg = EvalConfig::default();
-    let req_mult = modifier(&env.db, &cfg, &["GlobalAttributeRequirements"]);
     let omni_mult = env
         .db
         .flag(&["OmniscienceRequirements"], &cfg)
@@ -216,7 +232,7 @@ fn attribute_requirements(env: &Env<'_>, out: &mut Poe1CalcOutput) {
     };
     for &(attr, idx) in attrs {
         let target = if omni_mult.is_some() { "Omni" } else { attr };
-        let best = max_req_for_attr(&sources, idx, req_mult, omni_mult);
+        let best = max_req_for_attr(&sources, idx, omni_mult);
         out.set(&format!("Req{attr}String"), 0.0);
         if let Some(best) = best.filter(|(req, _)| *req > out.stat(&format!("Req{target}"))) {
             write_req_output(out, target, best);

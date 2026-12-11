@@ -256,7 +256,7 @@ pub(super) fn armour_es_to_life(env: &mut Env<'_>) {
 }
 
 /// Sets `<Defence>On<Slot>` for the base defences of the armour slots (`CalcDefence.lua:484`).
-fn slot_outputs(env: &mut Env<'_>, out: &mut Poe1CalcOutput) {
+pub(super) fn slot_outputs(env: &mut Env<'_>, out: &mut Poe1CalcOutput) {
     for slot in ARMOUR_SLOTS {
         let Some(d) = env.item(slot).and_then(|item| item.defences) else {
             continue;
@@ -274,6 +274,10 @@ fn slot_outputs(env: &mut Env<'_>, out: &mut Poe1CalcOutput) {
             }
         }
     }
+}
+
+/// Adds the increases of a defence that another stat gives.
+fn add_defence_increases(env: &mut Env<'_>, out: &Poe1CalcOutput) {
     for (flag_name, target, res_key) in [
         (
             "ArmourIncreasedByUncappedFireRes",
@@ -295,10 +299,24 @@ fn slot_outputs(env: &mut Env<'_>, out: &mut Poe1CalcOutput) {
             "Evasion",
             "ColdResistOverCap",
         ),
+        (
+            "EnergyShieldIncreasedByChanceToBlockSpellDamage",
+            "EnergyShield",
+            "SpellBlockChance",
+        ),
+        (
+            "EnergyShieldIncreasedByChaosResistance",
+            "EnergyShield",
+            "ChaosResist",
+        ),
     ] {
-        if flag(env, flag_name) {
-            env.db
-                .add_mod(Mod::number(target, ModType::Inc, out.stat(res_key)));
+        let found = env
+            .db
+            .tabulate(Some(ModType::Flag), &[flag_name], &EvalConfig::default());
+        if let Some(entry) = found.first() {
+            let mut increase = Mod::number(target, ModType::Inc, out.stat(res_key));
+            increase.source.clone_from(&entry.source_mod.source);
+            env.db.add_mod(increase);
         }
     }
 }
@@ -310,7 +328,7 @@ pub(super) fn calculate(
     capture: &mut impl FnMut(DefenceStage<'_>, &Env<'_>),
 ) {
     let rules = Rules::read(env);
-    slot_outputs(env, out);
+    add_defence_increases(env, out);
     let mut totals = Totals::default();
     gear_defences(env, rules, &mut totals);
     global_defences(env, rules, &mut totals);
@@ -360,4 +378,5 @@ pub(super) fn calculate(
     env.db.state.set_stat("EnergyShield", es);
     env.db.state.set_stat("Armour", armour);
     env.db.state.set_stat("Evasion", evasion);
+    env.db.state.set_stat("Ward", out.stat("Ward"));
 }

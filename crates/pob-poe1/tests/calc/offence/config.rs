@@ -291,7 +291,7 @@ fn withering_presence_enables_configured_wither_stacks() -> TestResult {
         ..Spec::default()
     };
     let tree = &[START_NODE, node];
-    let baseline = run(&spec, tree)?.stat("ChaosHitAverage");
+    let baseline = run(&spec, tree)?.stat("MainHand.ChaosHitAverage");
     let withered = run(
         &Spec {
             config: &[r#"<Input name="multiplierWitheredStackCount" number="15"/>"#],
@@ -300,7 +300,7 @@ fn withering_presence_enables_configured_wither_stacks() -> TestResult {
         tree,
     )?;
     assert!(baseline > 0.0);
-    assert_close(withered.stat("ChaosHitAverage"), baseline * 1.9);
+    assert_close(withered.stat("MainHand.ChaosHitAverage"), baseline * 1.9);
     Ok(())
 }
 
@@ -377,7 +377,7 @@ fn enemy_presence_seconds_scale_war_of_attrition() -> TestResult {
             gear: &gear,
             ..Spec::default()
         };
-        hits.push(run(&spec, &[START_NODE, ATTRITION])?.stat("FireHitAverage"));
+        hits.push(run(&spec, &[START_NODE, ATTRITION])?.stat("MainHand.FireHitAverage"));
     }
     let [base, presence_hit, capped_hit] = hits.as_slice() else {
         return Err("expected three hits".into());

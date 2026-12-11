@@ -261,6 +261,8 @@ pub struct SkillDef {
     pub supported_actor: SupportedActor,
     /// Upstream `supportGemsOnly` (supports): the kind of skills that the support can support.
     pub supported_skills: SupportedSkills,
+    /// Upstream `fromItem` and `fromTree`: what gives the skill to the player.
+    pub origin: SkillOrigin,
 }
 
 /// Where the items that the minions of a skill use come from.
@@ -294,6 +296,19 @@ pub enum SupportedSkills {
     Any,
     /// Skills of gems.
     Gems,
+}
+
+/// What gives a skill to the player.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SkillOrigin {
+    /// A gem that the player can socket.
+    #[default]
+    Gem,
+    /// An item.
+    Item,
+    /// A passive node.
+    Passive,
 }
 
 impl SkillDef {

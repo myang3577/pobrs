@@ -1,20 +1,26 @@
-//! Pact of Lycia and Pact of Beidat empowerment of eligible spells (`CalcOffence.lua:2920`).
+//! Empowerment of eligible spells by pacts (`CalcOffence.lua:2920`).
 
 use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModType, ModValue};
 
 use super::super::SERVER_TICK_RATE;
 use super::super::skill::MainSkill;
 use super::super::timing;
-use super::{enabled_skills, is_chaining, stored_cooldown_uses};
+use super::{enabled_skills_where, is_chaining, stored_cooldown_uses};
 use crate::calc::modlib::modifier;
 use crate::calc::output::Poe1CalcOutput;
 use crate::calc::setup::Env;
 
 fn eligible_pact(skill: &MainSkill<'_>, pact: &str) -> bool {
-    if !skill.has_type("Spell") || skill.has_type("Brand") || skill.has_type("Vaal") {
+    if !skill.has_type("Spell") || skill.has_type("Brand") {
+        return false;
+    }
+    // Pact of K'Tash is for Vaal skills, and the other pacts are for other skills.
+    if skill.has_type("Vaal") != (pact == "PactOfKtash") {
         return false;
     }
     match pact {
+        "PactOfGhorr" => skill.has_type("DamageOverTime"),
+        "PactOfKtash" => skill.has_type("Damage") || skill.has_type("DamageOverTime"),
         "PactOfLycia" => {
             skill.has_type("Channel") && !skill.is_ground_skill() && !skill.has_type("Triggered")
         }
@@ -35,9 +41,14 @@ pub(in crate::calc::offence) fn apply_pacts(
     cfg: &EvalConfig,
     out: &mut Poe1CalcOutput,
 ) {
-    for (id, key) in [("PactOfLycia", "Lycia"), ("PactOfBeidat", "Beidat")] {
+    for (id, key) in [
+        ("PactOfLycia", "Lycia"),
+        ("PactOfBeidat", "Beidat"),
+        ("PactOfGhorr", "Ghorr"),
+        ("PactOfKtash", "Ktash"),
+    ] {
         if eligible_pact(skill, id)
-            && let Some((pact, _)) = enabled_skills(env).find(|(pact, _)| pact.skill.id == id)
+            && let Some((pact, _)) = enabled_skills_where(env, |pact| pact.id == id).next()
         {
             apply_pact(env, (skill, &pact), key, db, cfg, out);
         }
@@ -91,14 +102,25 @@ fn apply_pact(
         *value *= effect;
         db.add_mod(damage.with_source(&pact.skill.name));
     }
+    let pact_sum = |name: &str| pact_db.sum(ModType::Base, &[name], &cfg) * effect;
     if key == "Beidat" {
-        let pact_sum = |name: &str| pact_db.sum(ModType::Base, &[name], &cfg) * effect;
         let coverage = BeidatCoverage {
             projectiles: pact_sum("BeidatAdditionalProjectiles"),
             beam_chains: pact_sum("BeidatAdditionalBeamChains"),
             cascades: pact_sum("BeidatAdditionalCascades"),
         };
         apply_beidat_coverage(skill, db, skill_cfg, &coverage, out);
+    }
+    if key == "Ktash" {
+        out.set(
+            "KtashSoulRefundChance",
+            pact_sum("KtashPactSoulRefundChance"),
+        );
+        if let Some(&duration) = out.stats.get("SoulGainPreventionDuration") {
+            let scale = 1.0 + pact_sum("KtashPactSoulGainPrevention") / 100.0;
+            let duration = timing::tick_round(duration * scale).max(1.0 / SERVER_TICK_RATE);
+            out.set("SoulGainPreventionDuration", duration);
+        }
     }
 }
 

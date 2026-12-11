@@ -185,15 +185,16 @@ fn convert_skill_type_tag(
             TagOut::Drop
         };
     }
-    let unique: BTreeSet<String> = wanted.into_iter().collect();
-    if unique.is_empty() || (!neg && unique.len() > 1) {
-        return TagOut::Reject;
-    }
-    for name in unique {
-        extra.push(ModTag::SkillType {
-            skill_type: skill_type_id(&name),
-            neg,
-        });
+    let unique: BTreeSet<u32> = wanted.iter().map(|name| skill_type_id(name)).collect();
+    let mut skill_types: Vec<u32> = unique.into_iter().collect();
+    match skill_types.len() {
+        0 => return TagOut::Reject,
+        1 => extra.extend(
+            skill_types
+                .pop()
+                .map(|skill_type| ModTag::SkillType { skill_type, neg }),
+        ),
+        _ => extra.push(ModTag::SkillTypeList { skill_types, neg }),
     }
     TagOut::Drop
 }
@@ -301,4 +302,34 @@ pub(super) fn build_tags_for(
         }
     }
     Some(tags)
+}
+
+#[cfg(test)]
+mod tests {
+    use std::collections::BTreeSet;
+
+    use pob_core::mod_db::ModTag;
+    use pob_data_gen::constants::StatModTemplate;
+    use serde_json::json;
+
+    use super::build_tags_for;
+    use crate::calc::skill::skill_type_id;
+
+    #[test]
+    fn global_modifier_can_need_one_of_several_skill_types() -> Result<(), serde_json::Error> {
+        let template: StatModTemplate = serde_json::from_value(json!({
+            "name": "Damage", "mod_type": "MORE", "value": null, "flags": 0, "keyword_flags": 0,
+            "tags": [{ "type": "SkillType", "skillTypeList": ["Fire", "Cold"] }]
+        }))?;
+        let mut skill_types = ["Fire", "Cold"].map(skill_type_id).to_vec();
+        skill_types.sort_unstable();
+        assert_eq!(
+            build_tags_for(&template, &BTreeSet::new(), true),
+            Some(vec![ModTag::SkillTypeList {
+                skill_types,
+                neg: false
+            }])
+        );
+        Ok(())
+    }
 }

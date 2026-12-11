@@ -298,8 +298,8 @@ fn consecrated_ground_gives_regeneration_accuracy_and_curse_protection() -> Test
     assert_eq!(on.stat("LifeRegen"), 5.0);
     assert_eq!(off.stat("LifeRegen"), 0.0);
     // floor(20 * 1.5) = 30% increased accuracy: floor(28 * 1.3).
-    assert_eq!(off.stat("Accuracy"), 28.0);
-    assert_eq!(on.stat("Accuracy"), 36.0);
+    assert_eq!(off.stat("MainHand.Accuracy"), 28.0);
+    assert_eq!(on.stat("MainHand.Accuracy"), 36.0);
     // -50 * 1.5 = -75% effect of curses on the player.
     assert_eq!(on.stat("CurseEffectOnSelf"), 25.0);
     assert_eq!(off.stat("CurseEffectOnSelf"), 100.0);
@@ -372,10 +372,13 @@ fn force_enable_curse_application_keeps_item_curse_enabled_under_disabled_spells
     };
     // Added Fire grants 10-20 (15 avg) fire hit damage.
     // Socketed curse spell is disabled by Gruthkul's Pelt -> enemy 50% res -> 7.5 fire hit.
-    assert_close(run_curse(&socketed, "")?.stat("FireHitAverage"), 7.5);
+    assert_close(
+        run_curse(&socketed, "")?.stat("MainHand.FireHitAverage"),
+        7.5,
+    );
     // Item-granted curse stays enabled under `ForceEnableCurseApplication` -> 25% res -> 11.25.
     assert_close(
-        run_curse("", "Curse Enemies with TestCurse on Hit")?.stat("FireHitAverage"),
+        run_curse("", "Curse Enemies with TestCurse on Hit")?.stat("MainHand.FireHitAverage"),
         11.25,
     );
     Ok(())
@@ -424,6 +427,27 @@ fn disabled_herald_clears_affected_by_herald_and_herald_multiplier() -> TestResu
         &bundle,
     )?;
     assert_eq!(disabled.stat("Armour"), 0.0);
+    Ok(())
+}
+
+#[test]
+fn a_curse_that_the_player_casts_counts_as_cast_in_the_past() -> TestResult {
+    let bundle = bundle_with_hexes(&[("Vulnerability", 25.0)])?;
+    let chance = |groups: &str| -> Result<f64, Box<dyn std::error::Error>> {
+        let groups = format!("{SPELL}{groups}");
+        let spec = Spec {
+            groups: &groups,
+            nodes: &[2],
+            ..Spec::default()
+        };
+        let lines = &[
+            "20% chance to deal Double Damage if you've cast Vulnerability in the past 10 seconds",
+        ];
+        let nodes = [START_NODE, Node(2, "Lines", "normal", lines)];
+        Ok(eval_bundle(&spec, &nodes, &bundle)?.stat("DoubleDamageChance"))
+    };
+    assert_close(chance("")?, 0.0);
+    assert_close(chance(&hex_group("Vulnerability", ""))?, 20.0);
     Ok(())
 }
 

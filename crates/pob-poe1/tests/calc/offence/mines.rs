@@ -214,10 +214,10 @@ fn active_mine_count_reserves_cost_and_applies_mine_debuffs() -> TestResult {
     // round(223 / 1.2) = 186 per mine -> 930 for 5 mines; (40 + 10) * 5 = 250 mana.
     assert_close(five.stat("LifeReserved"), 930.0);
     assert_close(five.stat("ManaReserved"), 250.0);
-    assert_close(five.stat("DoubleDamageChance"), 10.0);
+    assert_close(five.stat("MainHand.DoubleDamageChance"), 10.0);
     assert_close(zero.stat("LifeReserved"), 0.0);
     assert_close(zero.stat("ManaReserved"), 0.0);
-    assert_close(zero.stat("DoubleDamageChance"), 0.0);
+    assert_close(zero.stat("MainHand.DoubleDamageChance"), 0.0);
     // 5 mines apply 10% increased enemy damage taken and 10% double damage (1.1 * 1.1 = 1.21x).
     assert_close(five.stat("AverageHit"), zero.stat("AverageHit") * 1.1 * 1.1);
     Ok(())

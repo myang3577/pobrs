@@ -1,6 +1,6 @@
 //! Counts of the equipped items by rarity, corruption, and type (`CalcSetup.lua:1742-1762`).
 
-use pob_data_gen::game_data::BaseItemDef;
+use pob_data_gen::game_data::{BaseItemDef, RuneDef};
 
 use crate::calc::setup::Env;
 use crate::item::{Item, ItemState, Rarity};
@@ -34,6 +34,32 @@ pub(super) fn count_item(env: &mut Env, item: &Item, base: Option<&BaseItemDef>,
     env.db
         .state
         .set_condition(&format!("{rarity}In{slot}"), true);
+}
+
+/// Adds the socketed augments of an item to the counts, and its quality
+/// (`CalcSetup.lua:1545-1571`).
+pub(super) fn count_augments(env: &mut Env, item: &Item, slot: &str, runes: &[RuneDef]) {
+    for name in item.runes.iter().filter(|name| *name != "None") {
+        let rune = runes.iter().find(|rune| rune.name == *name);
+        let Some(kind) = rune.and_then(|rune| rune.slots.first()).map(|s| &s.kind) else {
+            continue;
+        };
+        let count = if kind == "Idol" {
+            "IdolsInEquipment"
+        } else {
+            "NonIdolAugmentsInEquipment"
+        };
+        *env.db
+            .state
+            .multipliers
+            .entry(count.to_owned())
+            .or_insert(0.0) += 1.0;
+    }
+    if let Some(quality) = item.quality {
+        env.db
+            .state
+            .set_multiplier(&format!("QualityOn{slot}"), quality);
+    }
 }
 
 #[cfg(test)]

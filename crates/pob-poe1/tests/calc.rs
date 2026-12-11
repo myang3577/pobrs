@@ -22,10 +22,12 @@ mod calc {
         mod self_buffs;
         mod self_debuffs;
         mod shrines;
+        mod states;
         pub(super) mod tinctures;
     }
     mod defence {
         mod ally_pools;
+        mod attributes;
         mod block;
         mod boss_skills;
         mod damage_taken;
@@ -54,7 +56,6 @@ mod calc {
         }
         mod cull;
         mod damage;
-        mod disabled_weapons;
         mod mines;
         mod minions;
         mod mirage;
@@ -63,7 +64,11 @@ mod calc {
         mod skill_stats;
         mod totems;
         mod warcries;
-        mod weapons;
+        mod weapons {
+            mod disabled;
+            mod item_lines;
+            mod wielded;
+        }
     }
     mod skills {
         mod cooldown;

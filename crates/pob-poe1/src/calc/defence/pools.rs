@@ -65,6 +65,9 @@ pub(super) struct PoolSpec {
     pub(super) typed_guard: [f64; 5],
     pub(super) typed_guard_rate: [f64; 5],
     pub(super) ally_pools: Vec<AllyPool>,
+    /// Number of hits that Vaal Arctic Armour weakens, and the share of them that it prevents.
+    pub(super) arctic_hits: f64,
+    pub(super) arctic_mitigation: f64,
 }
 
 pub(super) fn build_shift_table(env: &Env<'_>) -> [[f64; 5]; 5] {
@@ -356,6 +359,17 @@ fn life_recoverable(env: &Env<'_>, out: &mut Poe1CalcOutput) -> f64 {
     recoverable.max(1.0)
 }
 
+/// Percentage of damage that bypasses ward, and the chance that ward does not break.
+fn read_ward(env: &Env<'_>, cfg: &EvalConfig) -> (f64, f64) {
+    let sum = |name: &str| env.db.sum(ModType::Base, &[name], cfg);
+    let avoid_break = if flag(env, "Condition:WardNotBreak") {
+        1.0
+    } else {
+        (sum("WardAvoidBreakChance") / 100.0).min(1.0)
+    };
+    (sum("WardBypass").clamp(0.0, 100.0), avoid_break)
+}
+
 /// Builds pool state and `<Type>TotalHitPool` (`CalcDefence.lua` lines 2289-2640, 3196-3236).
 pub(super) fn build_pools(env: &Env<'_>, out: &mut Poe1CalcOutput) -> (PoolSpec, [f64; 5]) {
     let cfg = cfg();
@@ -404,15 +418,7 @@ pub(super) fn build_pools(env: &Env<'_>, out: &mut Poe1CalcOutput) -> (PoolSpec,
         },
     );
     let ward = out.stat("Ward").max(0.0);
-    let ward_bypass = env
-        .db
-        .sum(ModType::Base, &["WardBypass"], &cfg)
-        .clamp(0.0, 100.0);
-    let ward_avoid_break = if flag(env, "Condition:WardNotBreak") {
-        1.0
-    } else {
-        (env.db.sum(ModType::Base, &["WardAvoidBreakChance"], &cfg) / 100.0).min(1.0)
-    };
+    let (ward_bypass, ward_avoid_break) = read_ward(env, &cfg);
     let (shared_aegis, shared_ele_aegis, typed_aegis) = read_aegis(env, &cfg);
     let (shared_guard, shared_guard_rate, typed_guard, typed_guard_rate) = read_guard(env, &cfg);
     let spec = PoolSpec {
@@ -439,6 +445,8 @@ pub(super) fn build_pools(env: &Env<'_>, out: &mut Poe1CalcOutput) -> (PoolSpec,
         typed_guard,
         typed_guard_rate,
         ally_pools: active_ally_pools(out),
+        arctic_hits: out.stat("VaalArcticArmourLife"),
+        arctic_mitigation: out.stat("VaalArcticArmourMitigation"),
     };
     let mut total_hit_pools = [0.0; 5];
     for (i, kind) in DAMAGE_TYPES.iter().enumerate() {

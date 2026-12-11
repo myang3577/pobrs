@@ -1,2 +1,0 @@
-poe2/skills/active/Bow Shot
-poe2/skills/active/Voltaic Barrier skill 2

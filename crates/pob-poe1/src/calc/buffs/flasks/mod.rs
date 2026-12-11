@@ -58,9 +58,17 @@ pub(in crate::calc) struct PendingFlaskRecoveries {
     pub(in crate::calc) charge_gen: FlaskChargeGen,
     flasks: Vec<ActiveFlaskRecovery>,
     tinctures: PendingTinctures,
+    /// Modifiers that the flasks give to a minion, and the conditions of their use.
+    pub(in crate::calc) minion_mods: Vec<Mod>,
+    pub(in crate::calc) minion_conditions: Vec<String>,
 }
 
 impl PendingFlaskRecoveries {
+    /// Increased effect of tinctures, without the conditions of the active flasks.
+    pub(in crate::calc) fn tincture_effect(&self) -> f64 {
+        self.tinctures.effect_inc
+    }
+
     /// Highest number of active tinctures.
     pub(in crate::calc) const fn tincture_limit(&self) -> f64 {
         self.tinctures.limit
@@ -269,13 +277,8 @@ fn flask_effect_inc(
     inc
 }
 
-fn merge_flask(
-    db: &mut ModDB<'_>,
-    flask: PendingFlask,
-    inc: f64,
-    merged: &mut BTreeMap<String, Vec<Mod>>,
-) {
-    let scale = (1.0 + inc / 100.0).max(0.0);
+/// Keeps the largest effect of the Silver Flasks, which scales Onslaught.
+fn record_silver_flask(db: &mut ModDB<'_>, flask: &PendingFlask, inc: f64) {
     if flask.base_name == "Silver Flask" {
         let current = db
             .state
@@ -287,11 +290,20 @@ fn merge_flask(
             db.state.set_stat("SilverFlaskEffectInc", inc);
         }
     }
+}
+
+fn merge_flask(
+    db: &ModDB<'_>,
+    flask: &PendingFlask,
+    inc: f64,
+    merged: &mut BTreeMap<String, Vec<Mod>>,
+) {
+    let scale = (1.0 + inc / 100.0).max(0.0);
     if !flask.buff_mods.is_empty() {
         merge_mods(
             merged,
             format!("buff:{}", flask.base_name),
-            scale_mods(flask.buff_mods, scale, db),
+            scale_mods(flask.buff_mods.clone(), scale, db),
         );
     }
     if !flask.global.is_empty() {
@@ -300,7 +312,11 @@ fn merge_flask(
         } else {
             format!("item:{}", mod_params_key(&flask.global))
         };
-        merge_mods(merged, item_key, scale_mods(flask.global, scale, db));
+        merge_mods(
+            merged,
+            item_key,
+            scale_mods(flask.global.clone(), scale, db),
+        );
     }
 }
 
@@ -315,9 +331,6 @@ fn clamped_count(val: f64, max: usize) -> usize {
 
 fn resolve_active_flasks(db: &ModDB<'_>, pending: &[PendingFlask]) -> Vec<bool> {
     let cfg = EvalConfig::default();
-    if db.flag(&["FlasksDoNotApplyToPlayer"], &cfg) {
-        return vec![false; pending.len()];
-    }
     let mut active: Vec<bool> = pending.iter().map(|f| f.xml_active).collect();
     let left = db
         .sum(ModType::Base, &["LeftActiveMagicUtilityFlasks"], &cfg)
@@ -341,14 +354,18 @@ fn resolve_active_flasks(db: &ModDB<'_>, pending: &[PendingFlask]) -> Vec<bool> 
             active[idx] = true;
         }
     }
-    if db.flag(&["UtilityFlasksDoNotApplyToPlayer"], &cfg) {
-        for (slot_active, f) in active.iter_mut().zip(pending) {
-            if f.is_utility() {
-                *slot_active = false;
-            }
-        }
-    }
     active
+}
+
+/// Keeps the flasks that apply to the player. The other flasks can still apply to minions.
+fn retain_player_flasks(db: &ModDB<'_>, flasks: &mut Vec<PendingFlask>) {
+    let cfg = EvalConfig::default();
+    if db.flag(&["FlasksDoNotApplyToPlayer"], &cfg) {
+        flasks.clear();
+    }
+    if db.flag(&["UtilityFlasksDoNotApplyToPlayer"], &cfg) {
+        flasks.retain(|flask| !flask.is_utility());
+    }
 }
 
 fn snapshot_charge_gen(
@@ -370,25 +387,27 @@ fn snapshot_charge_gen(
     }
 }
 
-fn set_active_conditions(db: &mut ModDB<'_>, pending: &[PendingFlask]) {
+/// Conditions of the use of the active flasks.
+fn active_conditions(pending: &[PendingFlask]) -> Vec<String> {
+    let mut conditions = Vec::new();
     if !pending.is_empty() {
-        db.state.set_condition("UsingFlask", true);
+        conditions.push("UsingFlask".to_owned());
     }
     for f in pending {
         if !f.clean_base.is_empty() {
-            db.state
-                .set_condition(&format!("Using{}", f.clean_base), true);
+            conditions.push(format!("Using{}", f.clean_base));
         }
         if f.is_life() {
-            db.state.set_condition("UsingLifeFlask", true);
+            conditions.push("UsingLifeFlask".to_owned());
         }
         if f.is_mana() {
-            db.state.set_condition("UsingManaFlask", true);
+            conditions.push("UsingManaFlask".to_owned());
         }
         if f.base_name == "Silver Flask" {
-            db.state.set_condition("Onslaught", true);
+            conditions.push("Onslaught".to_owned());
         }
     }
+    conditions
 }
 
 pub(in crate::calc) fn apply(
@@ -440,7 +459,12 @@ pub(in crate::calc) fn apply(
         pending.clear();
         tinctures.items.clear();
     }
-    set_active_conditions(db, &pending);
+    let minion_mods = minion_mods(db, &pending);
+    let minion_conditions = active_conditions(&pending);
+    retain_player_flasks(db, &mut pending);
+    for condition in active_conditions(&pending) {
+        db.state.set_condition(&condition, true);
+    }
     let mut merged: BTreeMap<String, Vec<Mod>> = BTreeMap::new();
     let mut flasks = Vec::new();
     for flask in pending {
@@ -454,7 +478,8 @@ pub(in crate::calc) fn apply(
                 recovery: flask.recovery.clone(),
             });
         }
-        merge_flask(db, flask, inc, &mut merged);
+        record_silver_flask(db, &flask, inc);
+        merge_flask(db, &flask, inc, &mut merged);
     }
     for mods in merged.into_values() {
         for m in mods {
@@ -468,7 +493,23 @@ pub(in crate::calc) fn apply(
         charge_gen,
         flasks,
         tinctures,
+        minion_mods,
+        minion_conditions,
     }
+}
+
+/// Modifiers that the flasks give to a minion. Effects that only apply to the player do not scale
+/// them (`effectModNonPlayer`).
+fn minion_mods(db: &ModDB<'_>, flasks: &[PendingFlask]) -> Vec<Mod> {
+    let cfg = EvalConfig::default();
+    let inc = |name: &str| db.sum(ModType::Inc, &[name], &cfg);
+    let (all, magic_utility) = (inc("FlaskEffect"), inc("MagicUtilityFlaskEffect"));
+    let mut merged = BTreeMap::new();
+    for flask in flasks {
+        let inc = flask_effect_inc(db, flask, &cfg, all, magic_utility);
+        merge_flask(db, flask, inc, &mut merged);
+    }
+    merged.into_values().flatten().collect()
 }
 
 /// Applies active tinctures after mana reservation (`CalcPerform.lua:2187`).

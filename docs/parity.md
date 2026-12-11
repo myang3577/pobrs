@@ -224,20 +224,20 @@ Each failing case is in the ledger.
 
 | Game | Kind      | Cases |  Pass | Fail | Not compared | No effect |
 | ---- | --------- | ----: | ----: | ---: | -----------: | --------: |
-| poe1 | `bases`   | 1,088 | 1,083 |    5 |            0 |       183 |
-| poe1 | `config`  |   517 |   460 |   36 |           21 |       261 |
-| poe1 | `mods`    | 4,557 | 4,185 |  365 |            7 |     3,708 |
-| poe1 | `skills`  | 1,126 |   879 |  247 |            0 |         3 |
-| poe1 | `tree`    |   535 |   479 |   56 |            0 |       254 |
-| poe1 | `uniques` | 1,344 | 1,267 |   77 |            0 |         0 |
-| poe1 | All       | 9,167 | 8,353 |  786 |           28 |     4,409 |
-| poe2 | `bases`   | 2,422 | 2,320 |  102 |            0 |        24 |
-| poe2 | `config`  |   274 |   236 |   26 |           12 |       355 |
-| poe2 | `mods`    | 2,555 | 2,249 |  305 |            1 |     1,760 |
-| poe2 | `skills`  | 1,203 | 1,005 |  198 |            0 |         8 |
-| poe2 | `tree`    |   248 |   200 |   48 |            0 |       131 |
-| poe2 | `uniques` |   430 |   390 |   40 |            0 |        13 |
-| poe2 | All       | 7,132 | 6,400 |  719 |           13 |     2,291 |
+| poe1 | `bases`   | 1,088 | 1,088 |    0 |            0 |       183 |
+| poe1 | `config`  |   517 |   494 |    2 |           21 |       261 |
+| poe1 | `mods`    | 4,557 | 4,545 |    5 |            7 |     3,708 |
+| poe1 | `skills`  | 1,126 | 1,125 |    1 |            0 |         3 |
+| poe1 | `tree`    |   535 |   535 |    0 |            0 |       254 |
+| poe1 | `uniques` | 1,344 | 1,343 |    1 |            0 |         0 |
+| poe1 | All       | 9,167 | 9,130 |    9 |           28 |     4,409 |
+| poe2 | `bases`   | 2,422 | 2,422 |    0 |            0 |        24 |
+| poe2 | `config`  |   274 |   262 |    0 |           12 |       355 |
+| poe2 | `mods`    | 2,555 | 2,552 |    2 |            1 |     1,760 |
+| poe2 | `skills`  | 1,203 | 1,185 |   18 |            0 |         8 |
+| poe2 | `tree`    |   248 |   248 |    0 |            0 |       131 |
+| poe2 | `uniques` |   430 |   430 |    0 |            0 |        13 |
+| poe2 | All       | 7,132 | 7,099 |   20 |           13 |     2,291 |
 
 ## Benchmark
 
@@ -438,6 +438,7 @@ representations:
 - **List entries**: A modifier in a list entry (`MinionModifier`, `EnemyModifier`, `ExtraAura`,
   `ExtraSkillMod`, and others) is JSON text in the `mod` field.
 - **Gem levels and quality**: A `GemProperty` entry is a `GemLevel` or an `ActiveGemQuality` modifier.
+  A `SupportedGemProperty` entry is a `GemLevel` modifier.
   Gem tags are keyword flags or pseudo skill types, and attribute requirements are pseudo skill types.
 - **Tags**: `globalLimit` is a `GlobalLimit` tag, and `unscalable` is an `Unscalable` tag. A list of
   conditions, skill types, slots, or stats has its own tag. `includeTransfigured`, `Global`,

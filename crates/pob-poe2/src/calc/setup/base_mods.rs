@@ -1,12 +1,14 @@
 //! Constants of a new character (`calcs.initModDB` and `calcs.buildOutput` upstream).
 
 use pob_core::mod_db::{
-    Mod, ModFlags, ModStore, ModTag, ModType, MultiplierTag, PerStatTag, PercentStatTag,
+    KeywordFlags, Mod, ModFlags, ModStore, ModTag, ModType, MultiplierTag, PerStatTag,
+    PercentStatTag,
 };
 use pob_data_gen::constants::Poe2Constants;
 use pob_data_gen::tree::TreeClass;
 
 use super::Env;
+use crate::calc::config::condition_effects::implied_conditions;
 use crate::calc::offence;
 
 /// Life per character level (`life_per_level`).
@@ -117,6 +119,34 @@ fn tailwind_mods() -> Vec<Mod> {
     ]
 }
 
+/// Attack and cast speed from Soul Eater.
+fn soul_eater_mods() -> Vec<Mod> {
+    let speed = |flags| {
+        Mod::number("Speed", ModType::Inc, 5.0)
+            .with_source("Base")
+            .with_flags(flags)
+            .with_tag(ModTag::multiplier("SoulEater"))
+    };
+    vec![
+        base("SoulEaterMax", 45.0),
+        speed(ModFlags::ATTACK),
+        speed(ModFlags::CAST),
+    ]
+}
+
+/// Bleeding deals more damage to a moving enemy, and when it is aggravated.
+fn aggravated_bleed_mod() -> Mod {
+    Mod::number("AilmentMagnitude", ModType::More, 100.0)
+        .with_source("Base")
+        .with_keyword_flags(KeywordFlags::BLEED)
+        .with_tag(ModTag::ActorConditionList {
+            actor: "enemy".to_owned(),
+            var_list: vec!["Moving".to_owned(), "BleedAggravated".to_owned()],
+            neg: false,
+        })
+        .with_tag(ModTag::not_condition("NoExtraBleedDamageToMovingEnemy"))
+}
+
 /// Constants that the player and the minions have (`calcs.initModDB` upstream).
 pub(in crate::calc) fn actor_base_mods(env: &Env, constants: &Poe2Constants) -> Vec<Mod> {
     let character = &constants.character;
@@ -157,6 +187,7 @@ pub(in crate::calc) fn actor_base_mods(env: &Env, constants: &Poe2Constants) -> 
                 .base_required_enemies_to_be_considered_surrounded,
         ),
     ];
+    mods.extend(implied_conditions());
     for kind in ["Fire", "Cold", "Lightning", "Chaos"] {
         mods.push(base(&format!("{kind}ResistMax"), BASE_MAX_RESIST));
         mods.push(base(&format!("Totem{kind}ResistMax"), BASE_MAX_RESIST));
@@ -185,6 +216,7 @@ pub(super) fn seed_base(env: &mut Env, class: Option<&TreeClass>, constants: &Po
         per_level("Accuracy", ACCURACY_PER_LEVEL, -ACCURACY_PER_LEVEL),
         base("CritMultiplier", BASE_CRIT_BONUS),
         base("ChaosResist", 0.0),
+        base("Multiplier:DemonFlameMaximum", 10.0),
         base("EnemyCurseLimit", 1.0),
         base("EnemyMarkLimit", 1.0),
         base("CharmLimit", 0.0),
@@ -206,6 +238,8 @@ pub(super) fn seed_base(env: &mut Env, class: Option<&TreeClass>, constants: &Po
     mods.extend(actor_base_mods(env, constants));
     mods.extend(trap_and_mine_limit_mods(constants));
     mods.extend(tailwind_mods());
+    mods.extend(soul_eater_mods());
+    mods.push(aggravated_bleed_mod());
     mods.extend(offence::ancestral_boost_mods());
     mods.extend(combat_constant_mods(constants));
     for element in ["Fire", "Cold", "Lightning"] {

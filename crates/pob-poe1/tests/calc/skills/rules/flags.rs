@@ -72,9 +72,42 @@ fn shield_attacks_use_the_attack_time_of_the_gem_and_need_a_shield() -> TestResu
     };
     let armed = run("Weapon 2", "Buckler")?;
     assert_eq!(armed.stat("Speed"), 2.0);
-    assert_eq!(armed.stat("PhysicalMinBase"), 100.0);
+    assert_eq!(armed.stat("OffHand.PhysicalMinBase"), 100.0);
     assert_eq!(armed.stat("PreEffectiveCritChance"), 5.0);
     let unarmed = run("Weapon 1", "Rusted Sword")?;
     assert_eq!(unarmed.stat("CombinedDPS"), 0.0);
+    Ok(())
+}
+
+#[test]
+fn a_skill_with_a_fixed_time_has_no_cast_rate() -> TestResult {
+    for (fixed, has_rate) in [(false, true), (true, false)] {
+        let bundle = bundle_with("Blink", |skill| {
+            if fixed {
+                skill["base_mods"] = json!(skill_data(&[("fixedCastTime", json!(true))]));
+            }
+        })?;
+        let out = calculate_with(&bundle, "Blink", 1, &[])?;
+        assert_eq!(out.stat("Speed"), 1.0);
+        assert_eq!(out.stats.contains_key("CastRate"), has_rate, "{fixed}");
+    }
+    Ok(())
+}
+
+#[test]
+fn a_skill_that_shows_its_average_damage_gains_leech_per_hit() -> TestResult {
+    let gear = rusted_sword();
+    let spec = Spec {
+        gear: &gear,
+        skill: true,
+        ..Spec::default()
+    };
+    let mut bundle = data()?;
+    let plain = eval_bundle(&spec, &[START_NODE], &bundle)?;
+    assert!(plain.stats.contains_key("LifeLeechGainRate"));
+    set_skill_data(&mut bundle, "TestStrike", "showAverage", &json!(true))?;
+    let average = eval_bundle(&spec, &[START_NODE], &bundle)?;
+    assert!(average.stats.contains_key("LifeLeechGainPerHit"));
+    assert!(!average.stats.contains_key("LifeLeechGainRate"));
     Ok(())
 }

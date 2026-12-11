@@ -8,10 +8,13 @@ mod common;
 mod config_and_wordings;
 mod config_usage;
 mod crit_breakdown;
+mod damage;
 mod defence;
+mod equipment;
 mod items;
 mod offence;
 mod skills;
+mod survivability;
 mod switchable_nodes;
 
 use pob_core::build_xml::BuildDocument;

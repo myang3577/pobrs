@@ -9,8 +9,7 @@ use crate::mod_parser::tags::{condition, skill_type, socketed_in};
 special_lines! {
     pub(in crate::mod_parser) static LEVELS |c| {
         "([%+%-]%d+)%%? to level of ([%a%s]+) skills" => [
-            list("SupportedGemProperty", entry(&[("keyword", "grants_active_skill".into()), ("key", "level".into()), ("value", c.num(1).into())]))
-                .with_tag(ModTag::skill_name(&[&capitalize(c.text(2))])),
+            base("GemLevel", c.num(1)).with_tag(ModTag::skill_name(&[&capitalize(c.text(2))])),
         ],
         "([%+%-]%d+)%% to quality of all skills" => [
             list("GemProperty", entry(&[("keyword", "grants_active_skill".into()), ("key", "quality".into()), ("value", c.num(1).into()), ("keyOfScaledMod", "value".into())])),
@@ -70,6 +69,8 @@ special_lines! {
         "grants skill: spear throw" => [],
         "trigger (.+) on melee critical hit" => { trigger_on_crit(c.text(1)) },
         "trigger (.+) on critical hit with spells" => { trigger_on_crit(c.text(1)) },
+        // The item grants the skill.
+        "curse enemies with (%D+) on %a+" => [],
         "trigger (.+) skill on .+" => [],
         "trigger (.+) every [%d%.]+ metres travelled" => [],
         "socketed projectile spells have %+([%d%.]+) seconds to cooldown" => [

@@ -42,11 +42,23 @@ impl SkillSetup {
         for value in db.list(&["SkillData"], cfg) {
             if let ModValue::ListEntry(entry) = value
                 && let Some(ModValue::Text(key)) = entry.get("key")
-                && let Some(number) = entry.get("value").and_then(ModValue::as_number)
+                && let Some(number) = entry.get("value").and_then(skill_data_number)
             {
+                let highest = entry.get("merge") == Some(&ModValue::Text("MAX".to_owned()));
+                let current = self.data.get(key).filter(|_| highest);
+                let number = current.map_or(number, |current| current.max(number));
                 self.data.insert(key.clone(), number);
             }
         }
+    }
+}
+
+/// Value of a `SkillData` entry. A switch is 1 or 0.
+const fn skill_data_number(value: &ModValue) -> Option<f64> {
+    match value {
+        ModValue::Number(number) => Some(*number),
+        ModValue::Bool(on) => Some(if *on { 1.0 } else { 0.0 }),
+        _ => None,
     }
 }
 
@@ -79,6 +91,21 @@ mod tests {
         setup.apply_scalars(&db);
         assert_eq!(setup.mods[0].value, ModValue::Number(30.0));
         assert_eq!(setup.mods[1].value, ModValue::Number(10.0));
+    }
+
+    #[test]
+    fn player_can_turn_a_switch_of_the_skill_off() {
+        let entry = [
+            ("key".to_owned(), ModValue::Text("buffNotPlayer".to_owned())),
+            ("value".to_owned(), ModValue::Bool(false)),
+        ];
+        let value = ModValue::ListEntry(entry.into_iter().collect());
+        let mut db = ModDB::new();
+        db.add_mod(Mod::new("SkillData", ModType::List, value));
+        let mut setup = SkillSetup::default();
+        setup.data.insert("buffNotPlayer".to_owned(), 1.0);
+        setup.apply_skill_data(&db, &EvalConfig::default());
+        assert_eq!(setup.data.get("buffNotPlayer"), Some(&0.0));
     }
 
     #[test]

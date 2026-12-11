@@ -7,6 +7,7 @@ use pob_core::mod_db::{ModStore, ModType};
 
 use super::super::output::CalcOutput;
 use super::super::setup::Env;
+use super::buffers::Buffers;
 use super::life_loss::{HitTotals, LifeLossRule};
 use super::reduce::{HitState, reduce_pools_one_hit};
 use super::{ARMOUR_RATIO, Mitigation, TYPE_COUNT, TYPE_NAMES, cfg, number};
@@ -23,15 +24,8 @@ pub(super) struct PoolInfo {
     pub eternal_life: bool,
     /// Life loss that is taken over time instead. `None` when the character prevents none.
     pub life_loss: Option<LifeLossRule>,
-    /// Companions that take a part of each hit before the player.
-    pub companion: AllyPool,
-}
-
-/// Ally that takes `percent` of each hit before the player until it loses `life`.
-#[derive(Debug, Clone, Copy, Default)]
-pub(super) struct AllyPool {
-    pub life: f64,
-    pub percent: f64,
+    /// What takes damage before the player.
+    pub buffers: Buffers,
 }
 
 pub(super) fn pools_info(env: &Env, out: &CalcOutput) -> PoolInfo {
@@ -71,10 +65,7 @@ pub(super) fn pools_info(env: &Env, out: &CalcOutput) -> PoolInfo {
         chaos_double,
         eternal_life: env.db.flag(&["EternalLife"], &c),
         life_loss: LifeLossRule::from_output(env, out),
-        companion: AllyPool {
-            life: number(out, "TotalCompanionLife"),
-            percent: number(out, "CompanionAllyDamageMitigation") / 100.0,
-        },
+        buffers: Buffers::new(out),
     }
 }
 
@@ -87,6 +78,9 @@ fn solve_part_max_hit(
     src_max_reduction: f64,
 ) -> (f64, bool) {
     let dr_kept = 1.0 - mit.total_dr / 100.0;
+    if convert_mult <= 0.0 && mit.flat.max(0.0) * mit.taken >= pool {
+        return (0.0, false);
+    }
     if mit.taken <= 0.0 || mit.resist_mult <= 0.0 || convert_mult <= 0.0 {
         return (f64::INFINITY, false);
     }
@@ -95,12 +89,12 @@ fn solve_part_max_hit(
             return (f64::INFINITY, false);
         }
         return (
-            (pool / convert_mult / (mit.resist_mult * dr_kept) / mit.taken).max(0.0),
+            (pool / convert_mult / (mit.resist_mult * dr_kept) - mit.flat).max(0.0) / mit.taken,
             false,
         );
     }
     let one_minus_flat_plus_ovw = 1.0 - mit.flat_reduction / 100.0 + mit.overwhelm / 100.0;
-    let hp_term = pool / mit.taken / (convert_mult * mit.resist_mult);
+    let hp_term = (pool / mit.taken - mit.flat) / (convert_mult * mit.resist_mult);
     let quad_a = ARMOUR_RATIO * convert_mult * one_minus_flat_plus_ovw;
     let quad_b = mit.applied_armour * (one_minus_flat_plus_ovw - 1.0)
         - hp_term * ARMOUR_RATIO * convert_mult;
@@ -111,7 +105,8 @@ fn solve_part_max_hit(
         let disc = (quad_b * quad_b - 4.0 * quad_a * quad_c).max(0.0).sqrt();
         (disc - quad_b) / (2.0 * quad_a)
     };
-    let no_dr_max_hit = pool / convert_mult / mit.resist_mult / mit.taken;
+    let no_dr_max_hit =
+        pool / convert_mult / mit.resist_mult / mit.taken * (1.0 - mit.flat * mit.taken / pool);
     let max_dr_kept = 1.0 - (src_max_reduction - mit.overwhelm) / 100.0;
     let max_dr_max_hit = if max_dr_kept > 0.0 {
         no_dr_max_hit / max_dr_kept
@@ -136,7 +131,7 @@ fn mom_and_bypass(out: &CalcOutput) -> ([f64; TYPE_COUNT], [f64; TYPE_COUNT]) {
 
 struct SmoothCtx<'a> {
     out: &'a CalcOutput,
-    pools: PoolInfo,
+    pools: &'a PoolInfo,
     mits: &'a [Mitigation; TYPE_COUNT],
     shares: &'a [f64; TYPE_COUNT],
     mom: &'a [f64; TYPE_COUNT],
@@ -151,9 +146,8 @@ fn smoothing_step(
 ) -> (f64, f64) {
     let mut taken = [0.0; TYPE_COUNT];
     for (dst, &share) in ctx.shares.iter().enumerate() {
-        if share > 0.0 {
-            let conv = incoming * share;
-            taken[dst] = (conv * ctx.mits[dst].mult_for_raw(conv)).round();
+        if share > 0.0 || ctx.mits[dst].flat != 0.0 {
+            taken[dst] = ctx.mits[dst].damage_taken(incoming * share);
         }
     }
     let mut state = HitState::new(ctx.pools);
@@ -185,7 +179,7 @@ fn smoothing_step(
 fn smooth_converted_max_hit(
     env: &Env,
     out: &CalcOutput,
-    pools: PoolInfo,
+    pools: &PoolInfo,
     mits: &[Mitigation; TYPE_COUNT],
     shares: &[f64; TYPE_COUNT],
     initial: f64,
@@ -222,7 +216,7 @@ fn smooth_converted_max_hit(
 pub(super) fn max_hit_for_type(
     env: &Env,
     out: &CalcOutput,
-    pools: PoolInfo,
+    pools: &PoolInfo,
     mits: &[Mitigation; TYPE_COUNT],
     shares: &[f64; TYPE_COUNT],
     (src, enemy_damage_mult): (usize, f64),
@@ -234,7 +228,7 @@ pub(super) fn max_hit_for_type(
     let mut part_min = f64::INFINITY;
     let mut use_smoothing = false;
     for (dst, &share) in shares.iter().enumerate() {
-        if share > 0.0 {
+        if share > 0.0 || mits[dst].flat != 0.0 {
             // An omitted TotalHitPool indicates an infinite hit pool (e.g. 100% LifeLossPrevented).
             let Some(total_hit_pool) = out.number(&format!("{}TotalHitPool", TYPE_NAMES[dst]))
             else {
@@ -295,8 +289,8 @@ pub(super) fn max_hit_for_type(
 /// Life below this value is a rounding remainder of the pool depletion.
 const LIFE_ROUNDING_LIMIT: f64 = 1e-9;
 
-struct HitParams {
-    pools: PoolInfo,
+struct HitParams<'a> {
+    pools: &'a PoolInfo,
     mom: [f64; TYPE_COUNT],
     bypass: [f64; TYPE_COUNT],
     max_damage: f64,
@@ -306,7 +300,7 @@ struct HitParams {
 }
 
 fn next_accel_mult(
-    params: &HitParams,
+    params: &HitParams<'_>,
     taken: &[f64; TYPE_COUNT],
     cycles: f64,
     iterations: &mut usize,
@@ -348,7 +342,7 @@ fn discard_rounding_remainder(state: &mut HitState) {
 
 fn simulate_hit(
     state: &mut HitState,
-    params: &HitParams,
+    params: &HitParams<'_>,
     taken: &[f64; TYPE_COUNT],
     hit_count: f64,
 ) -> (f64, [f64; TYPE_COUNT]) {
@@ -364,7 +358,7 @@ fn simulate_hit(
 }
 
 fn hits_to_die_rec(
-    params: &HitParams,
+    params: &HitParams<'_>,
     taken: &[f64; TYPE_COUNT],
     cycles: f64,
     iterations: &mut usize,
@@ -421,7 +415,7 @@ fn hits_to_die_rec(
 pub(super) fn number_of_hits_to_die(
     env: &Env,
     out: &CalcOutput,
-    pools: PoolInfo,
+    pools: &PoolInfo,
     taken: &[f64; TYPE_COUNT],
 ) -> f64 {
     hits_to_die(env, out, pools, taken, [0.0; 4], None)
@@ -433,7 +427,7 @@ pub(super) fn number_of_hits_to_die(
 pub(super) fn mitigated_hits_to_die(
     env: &Env,
     out: &CalcOutput,
-    pools: PoolInfo,
+    pools: &PoolInfo,
     taken: &[f64; TYPE_COUNT],
     gain_on_hit: [f64; 4],
     totals: Option<&mut HitTotals>,
@@ -444,7 +438,7 @@ pub(super) fn mitigated_hits_to_die(
 fn hits_to_die(
     env: &Env,
     out: &CalcOutput,
-    pools: PoolInfo,
+    pools: &PoolInfo,
     taken: &[f64; TYPE_COUNT],
     gain_on_hit: [f64; 4],
     totals: Option<&mut HitTotals>,

@@ -35,9 +35,7 @@ fn visible_options(
     out: &CalcOutput,
 ) -> Vec<String> {
     let Poe2GameData {
-        tree,
-        data,
-        constants,
+        data, constants, ..
     } = game;
     let (setup, cfg) = offence::main_skill_setup(env, doc, data, constants).map_or_else(
         || (None, EvalConfig::default()),
@@ -51,9 +49,9 @@ fn visible_options(
     for group in skill::enabled_groups(doc) {
         visibility.record_group(data, group);
     }
-    buffs::visit_skills(env, doc, tree, data, &mut |env, main| {
+    buffs::visit_skills(env, doc, data, &mut |env, _, main| {
         let (setup, _) = buffs::build_group_skill(env, main, data, constants);
-        if !offence::weapon_disabled(main.skill, &setup, env) {
+        if !offence::skill_disabled(main.skill, &setup, env) {
             visibility.record_skill(&config_skill(&setup));
         }
     });

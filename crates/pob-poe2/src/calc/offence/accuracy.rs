@@ -55,6 +55,15 @@ pub(super) fn enemy_block_chance(
     .max(0.0)
 }
 
+/// Accuracy rating, which modifiers can read (`output.Accuracy`).
+pub(super) fn accuracy_rating(db: &dyn ModStore, cfg: &EvalConfig) -> f64 {
+    let base = db.sum(ModType::Base, &["Accuracy"], cfg);
+    let inc = db.sum(ModType::Inc, &["Accuracy"], cfg);
+    (base * (1.0 + inc / 100.0) * db.more(&["Accuracy"], cfg))
+        .floor()
+        .max(0.0)
+}
+
 /// Attack accuracy hit chance, uncapped excess hit chance, and post-block hit chance.
 /// `always_hits` is the `cannotBeEvaded` data of the skill.
 pub(super) fn attack_hit_chance(

@@ -7,8 +7,10 @@ use crate::common::{calc_jewel_build, eval_build, fire_spell};
 use crate::skills::skill_base_mods::base_mod;
 
 /// One node of the test tree: `(id, name, kind, stat, x)`. The jewel socket is node 2 at the
-/// origin. Every node is allocated.
+/// origin. Every node without the name [`UNALLOCATED`] is allocated.
 type TestNode = (u32, &'static str, &'static str, &'static str, f64);
+
+const UNALLOCATED: &str = "Unallocated";
 
 fn calc(
     nodes: &[TestNode],
@@ -32,6 +34,7 @@ fn calc(
     .map_err(|e| e.to_string())?;
     let allocated = nodes
         .iter()
+        .filter(|node| node.1 != UNALLOCATED)
         .map(|n| n.0.to_string())
         .chain(["2".to_owned()])
         .collect::<Vec<_>>()
@@ -61,6 +64,20 @@ fn upgrades_radius_overrides_the_label_without_a_warning() -> Result<(), String>
         "{:?}",
         result.warnings
     );
+    Ok(())
+}
+
+#[test]
+fn jewel_can_grant_the_unallocated_small_nodes() -> Result<(), String> {
+    let nodes = [
+        (3, "Near", "normal", "+10 to Strength", 100.0),
+        (4, UNALLOCATED, "normal", "+100 to Strength", 200.0),
+        (5, UNALLOCATED, "notable", "+1000 to Strength", 300.0),
+        (6, UNALLOCATED, "normal", "+1000 to Strength", 3000.0),
+    ];
+    let line = "Grants all bonuses of Unallocated Small Passive Skills in Radius";
+    assert_eq!(strength(&nodes, "", "Small")?, 17.0);
+    assert_eq!(strength(&nodes, line, "Small")?, 117.0);
     Ok(())
 }
 

@@ -47,12 +47,15 @@ impl RegenCarry {
 }
 
 /// Sets the recovery stats of the player.
-pub(in crate::calc) fn calculate(env: &Env, out: &mut CalcOutput) {
+pub(in crate::calc) fn calculate(env: &mut Env, out: &mut CalcOutput) {
     recovery_cap(env, out);
     recovery_rates(env, out);
     let mut carry = RegenCarry::default();
     for resource in RESOURCES {
         regeneration(env, out, resource, &mut carry);
+        // The regeneration of a later resource can depend on it.
+        let name = format!("{resource}Regen");
+        env.db.state.set_stat(&name, number(out, &name));
     }
     recharge(env, out);
     recoup(env, out);

@@ -9,7 +9,7 @@ use pob_core::mod_db::{ItemInfo, Mod, ModDB, ModList, ModStore, ModTag, ModValue
 use pob_data_gen::game_data::{GameDataBundle, GemDef};
 use pob_data_gen::tree::{PassiveTreeData, TreeClass};
 
-use super::{node_mods, tree_allows_third_ring};
+use super::{NECROMANTIC_AEGIS, node_mods, tree_allows_third_ring};
 use crate::calc::cluster::{SubgraphLinks, class_start_id, path_to_class_start, subgraph_links};
 use crate::calc::config::Config;
 use crate::calc::gear::tables::tables;
@@ -123,13 +123,37 @@ pub(super) fn mirror_kalandras_touch(entries: &mut [(SlotItem, ParsedItem, Vec<M
                 entries[other]
                     .2
                     .iter()
-                    .filter(|m| !m.tags.iter().any(|t| matches!(t, ModTag::SocketedIn(_))))
+                    .filter(|m| !is_for_sockets(m))
                     .cloned()
                     .map(|m| m.with_source(&source))
                     .collect()
             });
         entries[idx].2.retain(|m| m.name == "ExtraSkill");
         entries[idx].2.extend(mirrored);
+    }
+}
+
+/// Whether the modifier applies to the gems in the item.
+pub(in crate::calc) fn is_for_sockets(m: &Mod) -> bool {
+    m.tags
+        .iter()
+        .any(|tag| matches!(tag, ModTag::SocketedIn(_)))
+}
+
+/// Takes the defences and modifiers of the shield from the player if the player has allocated
+/// Necromantic Aegis.
+pub(super) fn give_shield_to_minions(
+    allocated: &[String],
+    entries: &mut [(SlotItem, ParsedItem, Vec<Mod>)],
+) {
+    if !allocated.iter().any(|name| name == NECROMANTIC_AEGIS) {
+        return;
+    }
+    for (slot_item, _, mods) in entries {
+        if slot_item.item_type == "Shield" {
+            slot_item.defences = None;
+            mods.retain(is_for_sockets);
+        }
     }
 }
 
@@ -390,6 +414,7 @@ mod tests {
             item_type: item_type.to_owned(),
             defences: None,
             weapon: None,
+            off_weapon: None,
             abyssal_sockets: 0,
             sockets: Vec::new(),
             req: [0.0; 3],

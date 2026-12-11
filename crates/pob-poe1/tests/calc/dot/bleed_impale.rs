@@ -72,7 +72,7 @@ fn bleed_moving_and_enemy_physical_reduction() -> TestResult {
         &mk_nodes(),
     )?;
     // 20% enemy PDR reduces Hit, Bleed, and Impale by 20%.
-    assert!((pdr_out.stat("PhysicalHitAverage") - 106.0 * 0.8).abs() < 1e-6);
+    assert!((pdr_out.stat("MainHand.PhysicalHitAverage") - 106.0 * 0.8).abs() < 1e-6);
     assert!((pdr_out.stat("BleedDPS") - 210.0 * 0.8).abs() < 1e-6);
     assert!((pdr_out.stat("ImpaleDPS") - (106.0 * 0.5 * 1.5 * 0.8)).abs() < 1e-6);
     Ok(())

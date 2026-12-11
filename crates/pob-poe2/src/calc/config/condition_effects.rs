@@ -2,6 +2,7 @@
 
 use pob_core::mod_db::{
     EvalConfig, Mod, ModDB, ModFlags, ModStore, ModTag, ModType, ModValue, MultiplierTag,
+    MultiplierThresholdTag,
 };
 
 /// Adds the effects of the conditions of an actor.
@@ -29,6 +30,22 @@ pub(in crate::calc) fn add_effects(db: &mut ModDB<'_>) {
                 ..MultiplierTag::default()
             })),
     ]);
+}
+
+/// Conditions of an actor that its ailments imply.
+pub(in crate::calc) fn implied_conditions() -> [Mod; 2] {
+    [
+        Mod::flag("Condition:Burning")
+            .with_source("Base")
+            .with_tag(ModTag::condition("Ignited")),
+        Mod::flag("Condition:Poisoned")
+            .with_source("Base")
+            .with_tag(ModTag::MultiplierThreshold(MultiplierThresholdTag {
+                var: "PoisonStack".to_owned(),
+                threshold: Some(1.0),
+                ..MultiplierThresholdTag::default()
+            })),
+    ]
 }
 
 /// Adds the penalty of Blind to the accuracy and evasion of an actor, which scales with its

@@ -15,6 +15,9 @@ use crate::calc::gear;
 use crate::calc::modlib::scale_mod_with;
 use crate::item::ParsedItem;
 
+/// Attributes in radius that a threshold jewel needs.
+const THRESHOLD: f64 = 40.0;
+
 /// One radius function of a jewel socketed in the tree.
 struct Entry {
     func: Func,
@@ -124,6 +127,7 @@ impl RadiusJewels {
                 Kind::Other => false,
                 Kind::SelfAllocated => allocated,
                 Kind::SelfUnallocated => !allocated,
+                Kind::Threshold => true,
             };
             if counts {
                 entry.count_node(node.kind, &out);
@@ -194,6 +198,9 @@ impl RadiusJewels {
                 Func::PerStat(per) if entry.total != 0.0 => {
                     mods.push(per_stat_mod(&per, entry.total, &entry.source));
                 }
+                Func::Threshold { mods: added, .. } if entry.total >= THRESHOLD => {
+                    mods.extend(added.into_iter().map(|m| m.with_source(&entry.source)));
+                }
                 Func::UnallocatedBonuses(_) => mods.extend(entry.bonuses),
                 _ => {}
             }
@@ -205,7 +212,15 @@ impl RadiusJewels {
 impl Entry {
     fn count_node(&mut self, kind: NodeKind, mods: &[Mod]) {
         match &self.func {
-            Func::PerStat(per) => self.total += sum_base(mods, per.stat),
+            Func::PerStat(per) => {
+                let stats = per.stats.iter();
+                self.total += stats.map(|stat| sum_base(mods, stat)).sum::<f64>();
+            }
+            Func::Threshold { attributes, .. } => {
+                let stats = ["Str", "Dex", "Int"].into_iter();
+                let counted = stats.filter(|stat| attributes.contains(stat));
+                self.total += counted.map(|stat| sum_base(mods, stat)).sum::<f64>();
+            }
             Func::UnallocatedBonuses(wanted) if *wanted == kind => {
                 let kept = mods
                     .iter()

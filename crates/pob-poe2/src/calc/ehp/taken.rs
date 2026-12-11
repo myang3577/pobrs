@@ -53,6 +53,7 @@ fn physical_conversion(env: &Env, damage: f64) -> (f64, [f64; TYPE_COUNT]) {
     }
     let total_skill: f64 = skill.iter().sum();
     let total_plain: f64 = plain.iter().sum();
+    let converted = (total_skill + total_plain).min(100.0);
     if total_skill > 100.0 {
         let mult = 100.0 / total_skill;
         for v in &mut skill {
@@ -65,7 +66,6 @@ fn physical_conversion(env: &Env, damage: f64) -> (f64, [f64; TYPE_COUNT]) {
             *v *= mult;
         }
     }
-    let converted = skill.iter().sum::<f64>() + plain.iter().sum::<f64>();
     let mut gained = [0.0; TYPE_COUNT];
     for (idx, to) in TYPE_NAMES.iter().enumerate() {
         let gain = env.enemy_db.sum(
@@ -273,7 +273,7 @@ pub(super) fn applied_defence(env: &Env, out: &CalcOutput, idx: usize) -> f64 {
 }
 
 /// Flat damage taken of a type (`<Type>takenFlat`).
-fn taken_flat(env: &Env, name: &str, cat: &str) -> f64 {
+pub(super) fn taken_flat(env: &Env, name: &str) -> f64 {
     let c = cfg();
     let sum = |names: &[&str]| env.db.sum(ModType::Base, names, &c);
     let t = |suffix: &str| format!("{name}{suffix}");
@@ -285,7 +285,8 @@ fn taken_flat(env: &Env, name: &str, cat: &str) -> f64 {
     ]);
     let attacks = sum(&["DamageTakenFromAttacks", &t("DamageTakenFromAttacks")]);
     let spells = sum(&["DamageTakenFromSpells", &t("DamageTakenFromSpells")]);
-    flat += match cat {
+    let cat = category(env);
+    flat += match cat.as_str() {
         "Melee" | "Projectile" => attacks + sum(&[&format!("{name}DamageTakenFrom{cat}Attacks")]),
         "Spell" | "SpellProjectile" => spells + sum(&[&t("DamageTakenFromSpellProjectiles")]),
         "Average" => {
@@ -464,7 +465,7 @@ fn hit_of_type(
         1.0
     };
     let after_reduction = taken_mult * suppress_mult * deflect;
-    let flat = taken_flat(env, name, cat);
+    let flat = taken_flat(env, name);
     let base_mult = res_mult * reduct_mult;
     let hit = (damage * base_mult + flat).max(0.0) * after_reduction + impale;
     out.set(&format!("{name}takenFlat"), flat);

@@ -1,11 +1,15 @@
 //! Shared `DoT` multipliers, `Impale`, and skill-based `TotalDot` (`CalcOffence.lua`).
 
+mod bleed;
 mod combined;
+mod hands;
 mod ignite;
 mod poison;
 mod skill_dot;
 
+pub(super) use self::bleed::calc_bleed;
 pub(super) use self::combined::{finalize_combined_dps, show_average};
+pub(super) use self::hands::combine as combine_hands;
 pub(super) use self::ignite::calc_ignite;
 pub(super) use self::poison::calc_poison;
 pub(super) use self::skill_dot::{calc_skill_dot, ground_dots};
@@ -65,28 +69,21 @@ pub(super) fn dot_multiplier(
     1.0 + val / 100.0
 }
 
-#[derive(Clone, Copy)]
-pub(super) struct ImpaleInput {
-    pub(super) speed: f64,
-    pub(super) hit_chance: f64,
-    pub(super) crit_chance: f64,
-    pub(super) stored_hit_avg: f64,
-    pub(super) on_hit: f64,
-    pub(super) on_crit: f64,
-}
-
-pub(super) fn calc_impale(
+/// Sets the impale outputs of one hand. Returns the damage that a hit adds to the impales on the
+/// enemy, with the chance to hit.
+pub(super) fn impale_hit(
     env: &Env<'_>,
     db: &dyn ModStore,
     cfg: &EvalConfig,
-    input: ImpaleInput,
+    (on_hit, on_crit): (f64, f64),
     out: &mut Poe1CalcOutput,
 ) -> f64 {
-    if input.stored_hit_avg <= 0.0 || (input.on_hit + input.on_crit) <= 0.0 {
+    let stored_hit_avg = out.stat("impaleStoredHitAvg");
+    if stored_hit_avg <= 0.0 || (on_hit + on_crit) <= 0.0 {
         return 0.0;
     }
-    let cc = input.crit_chance / 100.0;
-    let impale_prob = (input.on_hit / 100.0 * (1.0 - cc) + input.on_crit / 100.0 * cc).min(1.0);
+    let cc = out.stat("CritChance") / 100.0;
+    let impale_prob = (on_hit / 100.0 * (1.0 - cc) + on_crit / 100.0 * cc).min(1.0);
     let max_stacks = db.sum(ModType::Base, &["ImpaleStacksMax"], cfg)
         * (1.0 + db.sum(ModType::Base, &["ImpaleAdditionalDurationChance"], cfg) / 100.0);
     // The buff pass sets the default and the cap on the enemy (`normalize_impale_stacks`).
@@ -106,7 +103,7 @@ pub(super) fn calc_impale(
     } else {
         let armour_dr = mitigation::armour_reduction(
             modlib::value(&env.enemy_db, &EvalConfig::default(), "Armour").max(0.0),
-            hit_mod * input.stored_hit_avg,
+            hit_mod * stored_hit_avg,
         );
         (env.enemy_db.sum(
             ModType::Base,
@@ -118,11 +115,15 @@ pub(super) fn calc_impale(
     };
     let taken = mitigation::impale_damage_taken(env);
     let impale_mult = 1.0 + hit_mod * (1.0 - resist / 100.0) * impale_prob * taken;
-    let dps = input.stored_hit_avg * (impale_mult - 1.0) * input.hit_chance / 100.0 * input.speed;
     out.set("ImpaleStacksMax", max_stacks);
     out.set("ImpaleStacks", stacks);
     out.set("ImpaleStoredDamage", stored_dmg * 100.0);
     out.set("ImpaleModifier", impale_mult);
-    out.set("ImpaleDPS", dps);
-    dps
+    impale_hit_damage(out)
+}
+
+/// Damage of a hit to the impales of the outputs.
+fn impale_hit_damage(out: &Poe1CalcOutput) -> f64 {
+    let modifier = out.stats.get("ImpaleModifier").copied().unwrap_or(1.0);
+    out.stat("impaleStoredHitAvg") * (modifier - 1.0) * out.stat("HitChance") / 100.0
 }

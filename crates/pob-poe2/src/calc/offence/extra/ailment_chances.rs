@@ -97,6 +97,10 @@ fn record_knockback(inp: &ExtraOffenceInput<'_>, pass: &HandResult, out: &mut Ca
     out.set("KnockbackChanceOnHit", kb);
     out.set("KnockbackChanceOnCrit", kb);
     out.set("KnockbackChance", kb_chance);
+    if kb_chance > 0.0 {
+        let distance = 4.0 * mod_mult(inp.db, &pass.cfg, &["EnemyKnockbackDistance"]);
+        out.set("KnockbackDistance", distance.round());
+    }
 }
 
 /// Minimum and maximum hit damage that can inflict an ailment, per damage type.

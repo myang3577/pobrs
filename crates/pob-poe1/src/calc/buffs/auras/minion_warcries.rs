@@ -39,6 +39,7 @@ impl BuffPass {
         }
         let effect = power_bonus(player_db, meta) * warcry_uptime(player_db, skill_db, active, cfg);
         self.minion_buffs.push(MinionBuff {
+            cfg: EvalConfig::default(),
             name: name.to_owned(),
             aura: false,
             unscalable: false,
@@ -77,6 +78,7 @@ impl BuffPass {
                     .with_source(name)
                     .with_keyword_flags(KeywordFlags::ATTACK);
                 self.minion_buffs.push(MinionBuff {
+                    cfg: EvalConfig::default(),
                     name: name.to_owned(),
                     aura: false,
                     unscalable: false,

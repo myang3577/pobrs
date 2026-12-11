@@ -5,7 +5,8 @@ use serde_json::{Value, json};
 
 use crate::{Node, Spec, TestResult, data, run};
 
-use crate::calc::fixtures::{START_NODE, SkillSpec, add_skill, assert_close, eval_bundle};
+use crate::calc::ailments::skitterbot_bundle;
+use crate::calc::fixtures::{START_NODE, SkillSpec, add_skill, assert_close, eval_bundle, group};
 
 type Output = Result<Poe1CalcOutput, Box<dyn std::error::Error>>;
 
@@ -84,5 +85,32 @@ fn a_configured_curse_affects_the_player_unless_immune() -> TestResult {
     let plain = cursed_fire_resistance(&[])?;
     assert_close(cursed_fire_resistance(&[cursed])?, plain - 10.0);
     assert_close(cursed_fire_resistance(&[cursed, immune])?, plain);
+    Ok(())
+}
+
+#[test]
+fn skitterbots_that_affect_the_player_chill_and_shock_it() -> TestResult {
+    let bundle = skitterbot_bundle()?;
+    let groups = group(&["Summon Skitterbots"]);
+    let affected = |lines: &'static [&'static str]| -> Output {
+        let spec = Spec {
+            groups: &groups,
+            nodes: &[2],
+            ..Spec::default()
+        };
+        eval_bundle(
+            &spec,
+            &[START_NODE, Node(2, "Belt", "normal", lines)],
+            &bundle,
+        )
+    };
+    let out = affected(&["Summoned Skitterbots' Auras affect you as well as Enemies"])?;
+    assert_close(out.stat("ActionSpeedMod"), 0.9);
+    assert_close(out.stat("AttackTakenHitMult"), 1.15);
+    let reversed = affected(&[
+        "Summoned Skitterbots' Auras affect you as well as Enemies",
+        "The Effect of Chill on you is reversed",
+    ])?;
+    assert_close(reversed.stat("ActionSpeedMod"), 1.1);
     Ok(())
 }

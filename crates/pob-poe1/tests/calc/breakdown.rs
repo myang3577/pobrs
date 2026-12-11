@@ -58,7 +58,9 @@ fn check_supported_stats(
             continue;
         }
         let detail = detail.ok_or(key)?;
-        assert_eq!(out.stats.get(key), Some(&detail.final_value), "{key}");
+        let hand = if key == "Accuracy" { "MainHand." } else { "" };
+        let value = out.stats.get(&format!("{hand}{key}"));
+        assert_eq!(value, Some(&detail.final_value), "{key}");
         if composite_stats().contains(&key) {
             assert!(!detail.components.is_empty(), "{key}");
             assert!(

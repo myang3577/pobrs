@@ -8,9 +8,14 @@ use super::super::skill_funcs::{self, SkillFunc};
 use super::super::timing::trauma::TraumaRates;
 use super::super::{costs, damage, skill_misc, timing};
 use super::breakdown::SkillStage;
+use super::crit_dot;
 use crate::calc::modlib::{self, hit_chance, modifier, round, skill_data_flag};
 use crate::calc::output::Poe1CalcOutput;
 use crate::calc::setup::Env;
+
+/// Stats with the accuracy of the main hand, and its accuracy against the enemy, which the off
+/// hand pass gets.
+pub(super) const MAIN_HAND_ACCURACY: [&str; 2] = ["MainHandAccuracy", "MainHandAccuracyVsEnemy"];
 
 pub(in crate::calc::offence) const SERVER_TICK_RATE: f64 = 1.0 / 0.033;
 
@@ -21,18 +26,18 @@ fn speed(
     action: f64,
     totem_action: Option<f64>,
     timing: &timing::Timing,
-) -> (f64, f64) {
+) -> (f64, Option<f64>) {
     let (cooldown, repeats) = (timing.cooldown, timing.repeats);
     if skill_data_flag(db, cfg, "fixedCastTime") {
         let time = skill.skill.cast_time.unwrap_or(1.0);
-        return (1.0 / time, 1.0 / time);
+        return (1.0 / time, None);
     }
     let inc = db.sum(ModType::Inc, &["Speed"], cfg);
     let more = db.more(&["Speed"], cfg);
     let rate = round((1.0 + inc / 100.0) * more * 100.0) / 100.0;
     let base_time = skill.base_time(db, cfg);
     if base_time <= 0.0 {
-        return (0.0, 0.0);
+        return (0.0, None);
     }
     let raw_rate = if skill.has_type("Warcry") {
         1.0 / timing::warcry::cast_time(db, cfg, action)
@@ -56,7 +61,7 @@ fn speed(
     if !skill.has_type("Channel") {
         final_speed = final_speed.min(SERVER_TICK_RATE * repeats);
     }
-    (final_speed, cast_rate)
+    (final_speed, Some(cast_rate))
 }
 
 /// Uses per second of an attack that alternates between both hands.
@@ -79,6 +84,18 @@ fn both_hands_speed(
     }
 }
 
+/// Accuracy of the main hand, and its accuracy against the enemy, if attacks of the off hand use
+/// them.
+fn main_hand_accuracy(skill: &MainSkill<'_>, db: &dyn ModStore) -> Option<[f64; 2]> {
+    let flag = ["Condition:OffHandAccuracyIsMainHandAccuracy"];
+    if !skill.is_off_hand() || !db.flag(&flag, &EvalConfig::default()) {
+        return None;
+    }
+    let stats = &db.state().stats;
+    let [accuracy, versus] = MAIN_HAND_ACCURACY.map(|name| stats.get(name).copied());
+    Some([accuracy?, versus?])
+}
+
 /// Sets `Accuracy`, `AccuracyHitChance`, and `HitChance`. Returns the accuracy hit chance.
 fn hit(
     db: &dyn ModStore,
@@ -94,8 +111,9 @@ fn hit(
             .floor()
             .max(0.0)
     };
-    out.set("Accuracy", accuracy(&["Accuracy"]));
-    let versus = accuracy(&["Accuracy", "AccuracyVsEnemy"]);
+    let [own, versus] = main_hand_accuracy(skill, db)
+        .unwrap_or_else(|| [&["Accuracy"][..], &["Accuracy", "AccuracyVsEnemy"]].map(accuracy));
+    out.set("Accuracy", own);
     let always_hits = !skill.is_attack()
         || db.flag(&["CannotBeEvaded"], cfg)
         || skill_data_flag(db, cfg, "cannotBeEvaded")
@@ -148,10 +166,10 @@ fn record_crit(
     skill: &MainSkill<'_>,
     env: &Env<'_>,
     cfg: &EvalConfig,
-    accuracy_chance: f64,
+    (accuracy_chance, repeats): (f64, f64),
     out: &mut Poe1CalcOutput,
 ) -> Crit {
-    let crit = crit(db, skill, env, cfg, accuracy_chance).unwrap_or(Crit {
+    let crit = crit(db, skill, env, cfg, (accuracy_chance, repeats)).unwrap_or(Crit {
         pre_effective: 0.0,
         pre_bifurcate: 0.0,
         chance: 0.0,
@@ -213,12 +231,19 @@ pub(in crate::calc::offence) fn hit_pass<'a>(
     run_skill_func(skill_funcs::pre_skill_type, env, skill, db, cfg, out);
     let timing = timing::calculate(env, skill, db, cfg, out);
     skill_misc::calc_projectiles_and_chains(env, skill, db, cfg, out);
+    damage::share_projectile_stats(db, out);
     run_skill_func(skill_funcs::before_speed, env, skill, db, cfg, out);
     let totem_action = timing::totems::calculate(env, skill, db, cfg, action_speed, out);
     let accuracy = hit(db, skill, env, cfg, out);
     // Modifiers such as attack speed per accuracy read the accuracy of the hand.
-    if let Some(&rating) = out.stats.get("Accuracy") {
-        db.state.set_stat("Accuracy", rating);
+    if skill.is_attack() {
+        db.state.set_stat("Accuracy", out.stat("Accuracy"));
+        if !skill.is_off_hand() {
+            let values = [out.stat("Accuracy"), accuracy.versus];
+            for (name, value) in MAIN_HAND_ACCURACY.into_iter().zip(values) {
+                db.state.set_stat(name, value);
+            }
+        }
     }
     let rates = TraumaRates {
         base_time: skill.base_time(db, cfg),
@@ -265,19 +290,20 @@ pub(in crate::calc::offence) fn hit_pass<'a>(
     run_skill_func(skill_funcs::after_speed, env, skill, db, cfg, out);
     capture(SkillStage::Accuracy(&accuracy), skill, db, cfg);
     if skill.is_attack() {
-        let acc = out.stats.get("Accuracy").copied().unwrap_or(0.0);
-        let life = env.db.state.stats.get("Life").copied().unwrap_or(0.0);
-        let cond = if skill.is_off_hand() {
-            "OffHandAccRatingHigherThanMaxLife"
-        } else {
-            "MainHandAccRatingHigherThanMaxLife"
-        };
-        db.state.set_condition(cond, acc > life);
+        compare_accuracy_to_life(env, skill, db, out);
     }
     capture(SkillStage::Critical, skill, db, cfg);
-    let crit = record_crit(db, skill, env, cfg, accuracy.accuracy_chance, out);
+    let crit = record_crit(
+        db,
+        skill,
+        env,
+        cfg,
+        (accuracy.accuracy_chance, timing.repeats),
+        out,
+    );
     let crit_chance = crit.chance;
     let crit_mult = crit.multiplier;
+    crit_dot::apply(env, db, cfg);
     run_skill_func(skill_funcs::post_crit, env, skill, db, cfg, out);
     damage::prepare_hit(env, skill, db, cfg, &crit, out);
     // A skill with crit chance has crit in the past 8 seconds (`CalcOffence.lua:3316`).
@@ -294,6 +320,23 @@ pub(in crate::calc::offence) fn hit_pass<'a>(
     timing::frozen_sweep_timing(env, skill, cfg, out);
     record_total_dps(db, cfg, out);
     (timing, exerted)
+}
+
+/// Sets the condition that the accuracy rating of the hand is higher than maximum life.
+fn compare_accuracy_to_life(
+    env: &Env<'_>,
+    skill: &MainSkill<'_>,
+    db: &mut ModDB<'_>,
+    out: &Poe1CalcOutput,
+) {
+    let accuracy = out.stats.get("Accuracy").copied().unwrap_or(0.0);
+    let life = env.db.state.stats.get("Life").copied().unwrap_or(0.0);
+    let condition = if skill.is_off_hand() {
+        "OffHandAccRatingHigherThanMaxLife"
+    } else {
+        "MainHandAccRatingHigherThanMaxLife"
+    };
+    db.state.set_condition(condition, accuracy > life);
 }
 
 /// Sets `TotalDPS` from the average damage and the hits per second (`CalcOffence.lua:3851`).
@@ -323,17 +366,21 @@ fn record_speed(
         (speed, time)
     } else {
         let (speed, rate) = speed(db, skill, cfg, action_speed, totem_action, timing);
-        timing::totems::apply_fire_once(skill, db, cfg, rate, out);
-        cast_rate = Some(rate);
+        if let Some(rate) = rate {
+            timing::totems::apply_fire_once(skill, db, cfg, rate, out);
+        }
+        if let Some(totem) = totem_action {
+            out.set("TotemActionSpeed", totem);
+        }
+        cast_rate = rate;
         (speed, if speed == 0.0 { 0.0 } else { 1.0 / speed })
     };
     out.set("Speed", skill_speed);
     // A spell that never triggers has an infinite time, which the outputs do not keep.
     let never_attacks = skill.is_attack() && skill_speed == 0.0;
     out.set("Time", if never_attacks { 0.0 } else { time });
-    // The speed label of the UI reads `CastRate`.
-    if !skill.is_attack() {
-        out.set("CastRate", cast_rate.unwrap_or(skill_speed));
+    if let Some(rate) = cast_rate.filter(|_| !skill.is_attack()) {
+        out.set("CastRate", rate);
     }
     skill_speed
 }

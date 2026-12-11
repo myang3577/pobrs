@@ -1,14 +1,3 @@
+# upstream error: a hole in its tag list makes the modifier apply without Sacrificial Zeal
 poe1/config/ChanceToIgnoreEnemyPhysicalDamageReductionMode=MAX
 poe1/config/PvpScaling
-poe1/config/buffAlchemistsGenius
-poe1/config/buffFanaticism
-poe1/config/buffSacrificialZeal
-poe1/config/fleshrendStacks
-poe1/config/overrideIgniteStackPotential
-poe1/config/overrideSpiritInfusion
-poe1/config/presetBossSkills=Cortex Ground Degen
-poe1/config/presetBossSkills=Shaper Beam
-poe1/config/sigilOfPowerStages
-poe1/config/siphoningTrapAffectedEnemies
-poe1/config/useBrineCharges
-poe1/config/warcryMode=MAX

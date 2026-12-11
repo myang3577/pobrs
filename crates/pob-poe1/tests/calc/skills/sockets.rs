@@ -101,7 +101,7 @@ fn socketed_supports_can_have_no_effect() -> TestResult {
 #[test]
 fn a_line_can_count_the_socketed_skill_gems() -> TestResult {
     let hit = |line: &str, gems: &[&str]| -> Res<f64> {
-        Ok(body("R-R-R", line, gems)?.stat("PhysicalHitAverage"))
+        Ok(body("R-R-R", line, gems)?.stat("MainHand.PhysicalHitAverage"))
     };
     let line = "Socketed Gems deal 20% more damage per Socketed Skill Gem";
     let gems = ["TestStrike", "Determination", "Brutality"];

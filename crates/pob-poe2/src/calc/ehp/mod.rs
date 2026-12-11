@@ -1,9 +1,10 @@
 //! Evasion, damage reduction, maximum hit, and effective hit pool (`CalcDefence.lua`).
 
 mod avoidance;
+mod buffers;
 mod damage_chance;
+mod degen;
 mod enemy_defaults;
-mod enemy_degen;
 mod extra;
 mod hitpool;
 mod life_loss;
@@ -81,10 +82,15 @@ fn armour_reduction_fractional(armour: f64, raw: f64) -> f64 {
     armour / (armour + raw * ARMOUR_RATIO) * 100.0
 }
 
+/// Whether the enemy only deals damage over time, and has no hits.
+fn damage_over_time(env: &Env) -> bool {
+    env.config.text("enemyDamageType") == Some("DamageOverTime")
+}
+
 fn enemy_crit(env: &Env, configured_evade: f64, out: &mut CalcOutput) -> f64 {
     let c = cfg();
     let crit_extra_red = env
-        .db
+        .with_enemy()
         .sum(ModType::Base, &["ReduceCritExtraDamage"], &c)
         .min(100.0);
     out.set("CritExtraDamageReduction", crit_extra_red);
@@ -127,8 +133,10 @@ fn enemy_crit(env: &Env, configured_evade: f64, out: &mut CalcOutput) -> f64 {
     let enemy_crit_damage = (crit_dmg_base * crit_dmg_inc).max(0.0);
     let crit_effect =
         1.0 + crit_chance / 100.0 * (enemy_crit_damage / 100.0) * (1.0 - crit_extra_red / 100.0);
-    out.set("EnemyCritChance", crit_chance);
-    out.set("EnemyCritEffect", crit_effect);
+    if !damage_over_time(env) {
+        out.set("EnemyCritChance", crit_chance);
+        out.set("EnemyCritEffect", crit_effect);
+    }
     crit_effect
 }
 
@@ -141,15 +149,19 @@ pub(super) struct Mitigation {
     pub max_reduction: f64,
     pub total_dr: f64,
     pub overwhelm: f64,
+    /// Flat damage taken of the type.
+    pub flat: f64,
 }
 
 impl Mitigation {
-    pub(super) fn mult_for_raw(self, raw_damage: f64) -> f64 {
+    /// Damage taken from `raw_damage` of the type (`calcs.takenHitFromDamage`).
+    pub(super) fn damage_taken(self, raw_damage: f64) -> f64 {
         let total_reduct = (armour_reduction_fractional(self.applied_armour, raw_damage)
             + self.flat_reduction)
             .min(self.max_reduction);
         let dr = (total_reduct - self.overwhelm).clamp(0.0, self.max_reduction);
-        self.resist_mult * (1.0 - dr / 100.0) * self.taken
+        let reduced = raw_damage * self.resist_mult * (1.0 - dr / 100.0);
+        ((reduced + self.flat).max(0.0) * self.taken).round()
     }
 }
 
@@ -273,6 +285,7 @@ fn mitigation_of(
         max_reduction,
         total_dr,
         overwhelm: ovw,
+        flat: taken::taken_flat(env, name),
     }
 }
 
@@ -322,6 +335,7 @@ pub(super) fn calculate(
         max_reduction: 90.0,
         total_dr: 0.0,
         overwhelm: 0.0,
+        flat: 0.0,
     }; TYPE_COUNT];
     for dst in 0..TYPE_COUNT {
         let m = mitigation_of(env, out, dst, converted[dst], overwhelm, deflect_multi);
@@ -331,10 +345,13 @@ pub(super) fn calculate(
 
     taken::taken_multipliers(env, out);
     taken::taken_hits(env, out, &converted, detail.as_deref_mut());
+    for (mit, name) in mits.iter_mut().zip(TYPE_NAMES) {
+        mit.taken = number(out, &format!("{name}AfterReductionTakenHitMulti"));
+    }
     hitpool::calculate(env, out);
     misc::stun_avoid_chance(env, out, number(out, "totalTakenHit"));
     extra::emit_extra(env, out);
-    let pools = pools_info(env, out);
+    let pools = &pools_info(env, out);
     record_maximum_hits(env, out, pools, &mits, &matrix, &enemy_dmg_mult, detail);
 
     let taken_hits: [f64; TYPE_COUNT] =
@@ -347,7 +364,7 @@ pub(super) fn calculate(
         &taken_hits,
         (configured_not_hit, effective_deflect_multi, total_damage),
     );
-    enemy_degen::calculate(env, &damages, out);
+    degen::calculate(env, &damages, out);
 }
 
 fn enemy_accuracy(env: &Env, constants: &Poe2Constants) -> f64 {
@@ -356,7 +373,7 @@ fn enemy_accuracy(env: &Env, constants: &Poe2Constants) -> f64 {
         .accuracy
         .at_level(env.enemy_level)
         .round();
-    let v = env.enemy_db.combine(&["Accuracy"], &cfg());
+    let v = env.enemy_db.combine(&["Accuracy"], &cfg()).round();
     if v > 0.0 { v } else { table_acc }
 }
 
@@ -378,7 +395,7 @@ fn convert_damage(
 fn record_maximum_hits(
     env: &Env,
     out: &mut CalcOutput,
-    pools: PoolInfo,
+    pools: &PoolInfo,
     mits: &[Mitigation; TYPE_COUNT],
     matrix: &[[f64; TYPE_COUNT]; TYPE_COUNT],
     enemy_dmg_mult: &[f64; TYPE_COUNT],
@@ -419,7 +436,7 @@ fn record_maximum_hits(
 fn record_ehp(
     env: &Env,
     out: &mut CalcOutput,
-    pools: PoolInfo,
+    pools: &PoolInfo,
     taken_hits: &[f64; TYPE_COUNT],
     chances: (f64, f64, f64),
 ) {
@@ -429,7 +446,9 @@ fn record_ehp(
         out.set("NumberOfDamagingHits", dmg_hits);
     }
     let dmg_info = configured_damage_chance(env, out, effective_deflect_multi);
-    out.set("ConfiguredDamageChance", dmg_info.configured_damage_chance);
+    if !damage_over_time(env) {
+        out.set("ConfiguredDamageChance", dmg_info.configured_damage_chance);
+    }
     let mitigated_taken: [f64; TYPE_COUNT] =
         std::array::from_fn(|i| taken_hits[i] * dmg_info.per_type_mult[i]);
     let track_recoup = number(out, "anyRecoup") > 0.0;

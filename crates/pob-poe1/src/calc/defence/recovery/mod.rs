@@ -295,6 +295,7 @@ fn regeneration_of(
         .unwrap_or(1.0);
     let (regen, inc) = regen_rate(env, out, index, breakdown);
     out.set(&format!("{resource}Regen"), regen);
+    env.db.state.set_stat(&format!("{resource}Regen"), regen);
     out.set(&format!("{resource}RegenInc"), inc);
 
     let (degen, recovery, unaffected) = with_enemy(env, |db| {

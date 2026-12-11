@@ -393,6 +393,7 @@ fn ranks_and_caches_supports_for_poe2_legacy_groups() -> Result<(), Failure> {
         "spell_minimum_base_fire_damage": skill_data("FireMin"),
         "spell_maximum_base_fire_damage": skill_data("FireMax"),
     });
+    spark["origin"] = json!("item");
     let mut gems = vec![active_gem("Spark", "Spark")];
     let mut skills = vec![spark];
     for (name, require, more, max_level, add) in [
@@ -423,7 +424,10 @@ fn ranks_and_caches_supports_for_poe2_legacy_groups() -> Result<(), Failure> {
           <Gem nameSpec="ProjectilePower" skillId="ProjectilePower" enabled="false"/>
         </Skill>
         <Skill enabled="true" source="Item:1:Staff" slot="Weapon 1">{spark}</Skill>
-        </SkillSet></Skills><Config><Input name="enemyFireResist" number="0"/></Config></PathOfBuilding2>"#,
+        </SkillSet></Skills><Items activeItemSet="1"><Item id="1">Rarity: NORMAL
+Staff
+Grants Skill: Level 1 Spark</Item><ItemSet id="1"><Slot name="Weapon 1" itemId="1"/></ItemSet></Items>
+        <Config><Input name="enemyFireResist" number="0"/></Config></PathOfBuilding2>"#,
         gem_xml("Minor")
     );
     state.import_build(&xml)?;

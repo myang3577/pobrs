@@ -123,16 +123,11 @@ special_lines! {
             base("PhysicalDamageGainAsCold", c.num(1)).with_flags(ModFlags::WEAPON),
             base("PhysicalDamageGainAsFire", c.num(1)).with_flags(ModFlags::WEAPON),
         ],
+        // Upstream reads the conditions of these modifiers as their flags, so they have none.
         "attacks with this weapon gain (%d+)%% of physical damage as extra damage of each element" => [
-            base("PhysicalDamageGainAsLightning", c.num(1))
-                .with_tag(condition("{Hand}Attack"))
-                .with_tag(skill_type("Attack")),
-            base("PhysicalDamageGainAsCold", c.num(1))
-                .with_tag(condition("{Hand}Attack"))
-                .with_tag(skill_type("Attack")),
-            base("PhysicalDamageGainAsFire", c.num(1))
-                .with_tag(condition("{Hand}Attack"))
-                .with_tag(skill_type("Attack")),
+            base("PhysicalDamageGainAsLightning", c.num(1)),
+            base("PhysicalDamageGainAsCold", c.num(1)),
+            base("PhysicalDamageGainAsFire", c.num(1)),
         ],
         "gain (%d+)%% of physical damage as extra damage of each element per spirit charge" => [
             base("PhysicalDamageGainAsLightning", c.num(1)).with_tag(multiplier("SpiritCharge")),

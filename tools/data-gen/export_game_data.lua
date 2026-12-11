@@ -245,9 +245,13 @@ local function additional_granted_effect_ids(gem)
 	return ids
 end
 
+local function skill_origin(skill)
+	return skill.fromItem and "item" or skill.fromTree and "passive" or "gem"
+end
+
 -- Which gem lists of upstream offer a gem (`GemSelectControl.lua`, `PopulateGemList`).
 local function gem_listing(skill)
-	local from_source = game == "poe2" and (skill.fromItem or skill.fromTree)
+	local from_source = game == "poe2" and skill_origin(skill) ~= "gem"
 	if skill.hideFromGemList or from_source or (skill.imbuedOnly and skill.legacy) then
 		return "hidden"
 	end
@@ -509,6 +513,7 @@ local function encode_skill(id, skill)
 		{ "minion_item_source", str(skill.minionHasItemSet and "item_set" or "player") },
 		{ "add_minion_list", array(skill.addMinionList or {}, str) },
 		{ "supported_actor", str(skill.isTrigger and "player" or "any") },
+		{ "origin", str(skill_origin(skill)) },
 	})
 end
 

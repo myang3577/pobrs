@@ -20,22 +20,22 @@ fn sum(env: &Env<'_>, kind: ModType, names: &[&str], cfg: &EvalConfig) -> f64 {
     env.db.sum(kind, names, cfg)
 }
 
+/// Power of the enemies that a warcry counts.
+pub(super) fn warcry_power(env: &Env<'_>) -> f64 {
+    let cfg = cfg();
+    env.db
+        .override_val(&["WarcryPower"], &cfg)
+        .and_then(|v| v.as_number())
+        .unwrap_or_else(|| sum(env, ModType::Base, &["WarcryPower"], &cfg))
+}
+
 /// Sets the outputs that need no earlier stage.
 pub(super) fn calculate(env: &Env<'_>, out: &mut Poe1CalcOutput) {
     let cfg = cfg();
-    let base = |name: &str| sum(env, ModType::Base, &[name], &cfg);
-    let warcry = env
-        .db
-        .override_val(&["WarcryPower"], &cfg)
-        .and_then(|v| v.as_number())
-        .unwrap_or_else(|| base("WarcryPower"));
-    out.set("WarcryPower", warcry);
+    out.set("WarcryPower", warcry_power(env));
     loot(env, out);
     flasks(env, out);
-    out.set(
-        "TinctureEffect",
-        sum(env, ModType::Inc, &["TinctureEffect"], &player_cfg()),
-    );
+    out.set("TinctureEffect", env.flask_recoveries.tincture_effect());
     out.set_flag(
         "GuardSkillActive",
         env.db.state.conditions.get("AffectedByGuardSkill") == Some(&true),
@@ -111,6 +111,9 @@ fn flasks(env: &Env<'_>, out: &mut Poe1CalcOutput) {
 
 /// `enemySkillTime` and `EHPSurvivalTime` (`CalcDefence.lua:2993`). Needs `TotalNumberOfHits`.
 pub(super) fn survival_time(env: &Env<'_>, out: &mut Poe1CalcOutput) {
+    if env.enemy.damage_type == "DamageOverTime" {
+        return;
+    }
     let cfg = cfg();
     let speed = env.enemy.skill_time_ms;
     let speed_inc = env.enemy_db.sum(ModType::Inc, &["Speed"], &cfg);

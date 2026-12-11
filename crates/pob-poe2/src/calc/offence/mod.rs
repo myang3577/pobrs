@@ -19,7 +19,7 @@ mod triggers;
 
 use pob_core::breakdown::StatBreakdown;
 use pob_core::build_xml::BuildDocument;
-use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModQueries, ModStore, ModType};
+use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModQueries, ModStore, ModType, ModValue};
 use pob_data_gen::constants::Poe2Constants;
 use pob_data_gen::game_data::GameDataBundle;
 
@@ -30,13 +30,13 @@ use self::burst::{apply_repeats, apply_seals};
 pub(in crate::calc) use self::costs::list_unpayable_skills;
 pub(super) use self::extra::ancestral_boost::base_mods as ancestral_boost_mods;
 use self::extra::calculate_minion;
-pub(super) use self::extra::weapon_disabled;
 pub(super) use self::extra::{Warcries, warcries};
 use self::extra::{
     apply_cast_speed_to_projectile_speed, apply_corpse_explosion, apply_corrupted_cry_mods,
-    apply_projectile_speed_to_bow_damage, apply_skill_functions, has_fixed_hit_time,
+    apply_far_shot, apply_projectile_speed_to_damage, apply_skill_functions, has_fixed_hit_time,
     has_fixed_use_time, has_normal_speed, max_stages,
 };
+pub(super) use self::extra::{skill_disabled, weapon_disabled};
 use self::full_dps::compute_full_dps;
 use self::hands::{CombinedHandStats, HandResult, PassContext};
 use self::hit::evaluate::{SkillEvaluation, evaluate_skill};
@@ -46,7 +46,8 @@ use self::triggers::TriggerContext;
 use super::items::Weapon;
 use super::output::CalcOutput;
 use super::setup::Env;
-use super::skill::minions::Minion;
+use super::skill::extra_skill_mods;
+use super::skill::minions::{Minion, list_entry_mod};
 use super::skill::{self, MainSkill, SkillSetup};
 use super::{OtherWeaponSet, Poe2GameData};
 
@@ -118,6 +119,7 @@ fn prepare_skill_setup<'a>(
             .insert("totemLifeMult".to_owned(), totem.life_mult);
     }
     setup.apply_scalars(&base_db);
+    setup.mods.extend(extra_skill_mods(&base_db, &base_cfg));
     base_db.add_list(&setup.mods);
     setup.apply_skill_data(&base_db, &base_cfg);
     apply_corrupted_cry_mods(env, &mut base_db, &base_cfg);
@@ -136,8 +138,11 @@ fn prepare_skill_setup<'a>(
         (level_bonus, env.gemling_quality()),
         &mut base_db,
     );
+    base_db.add_list(&skill::support_color_mods(main, data, &base_db));
+    apply_minion_damage(&mut base_db, &base_cfg);
     apply_cast_speed_to_projectile_speed(&mut base_db);
-    apply_projectile_speed_to_bow_damage(&mut base_db);
+    apply_projectile_speed_to_damage(&mut base_db);
+    apply_far_shot(&mut base_db, &setup);
     apply_barrage_repeats(&mut base_db, &setup, &base_cfg);
     apply_repeats(
         &mut base_db,
@@ -194,7 +199,7 @@ pub(super) fn resolve_skill(
         group_slot.map(str::to_owned),
     );
     let has_stages = max_stages(main, &db, &cfg).is_some();
-    let disabled = weapon_disabled(main.skill, &setup, env);
+    let disabled = skill_disabled(main.skill, &setup, env);
     ResolvedSkill {
         setup,
         level,
@@ -202,6 +207,27 @@ pub(super) fn resolve_skill(
         disabled,
         has_stages,
     }
+}
+
+/// Adds the increases of minion damage that also affect the player (`CalcOffence.lua:1017-1027`).
+fn apply_minion_damage(db: &mut ModDB<'_>, cfg: &EvalConfig) {
+    if !db.flag(&["MinionDamageAppliesToPlayer"], cfg) {
+        return;
+    }
+    let share = db.max_val(&["ImprovedMinionDamageAppliesToPlayer"], cfg);
+    let share = share.unwrap_or(100.0) / 100.0;
+    let increases: Vec<Mod> = db
+        .tabulate(Some(ModType::List), &["MinionModifier"], cfg)
+        .into_iter()
+        .filter_map(|entry| list_entry_mod(&*db, entry.source_mod, cfg, ""))
+        .filter(|modifier| modifier.name == "Damage" && modifier.mod_type == ModType::Inc)
+        .filter_map(|mut modifier| {
+            let value = modifier.value.as_number()?;
+            modifier.value = ModValue::Number(value * share);
+            Some(modifier)
+        })
+        .collect();
+    db.add_list(&increases);
 }
 
 /// Adds the `DPS` more modifier for the repeats of a sequential projectile skill, such as one
@@ -323,18 +349,9 @@ pub(super) fn main_skill_setup(
 }
 
 /// Whether any enabled active skill of the build is a totem skill (`CalcPerform.lua:1281-1303`).
-fn any_active_skill_is_totem(
-    env: &Env,
-    doc: &BuildDocument,
-    data: &GameDataBundle,
-    constants: &Poe2Constants,
-) -> bool {
+fn any_active_skill_is_totem(doc: &BuildDocument, data: &GameDataBundle) -> bool {
     skill::enabled_groups(doc).any(|group| {
-        let env = env.of_group(doc, group);
-        skill::group_active_skills(group, data).any(|entry| {
-            let setup = skill::build(&entry, data, constants, 0.0, env.gemling_quality());
-            resolve_skill_flags(&setup, env.gear.weapon.as_ref()).contains("totem")
-        })
+        skill::group_active_skills(group, data).any(|main| skill::totems::is_totem(&main, data))
     })
 }
 
@@ -370,7 +387,7 @@ pub(super) fn apply_main_skill_hit_conditions(
     };
     let setup = skill::build(&main, data, constants, 0.0, env.gemling_quality());
     apply_use_conditions(env, &setup);
-    if any_active_skill_is_totem(env, doc, data, constants) {
+    if any_active_skill_is_totem(doc, data) {
         publish_totems_summoned(env, &main, data, constants, out);
     }
 }
@@ -387,21 +404,23 @@ fn apply_use_conditions(env: &mut Env, setup: &SkillSetup) {
     // does not (`CalcPerform.lua:378`). Non-minion on-death skills get the value at `:1417`.
     let set = |key: &str| setup.data.get(key).is_some_and(|v| *v != 0.0);
     let triggered = set("triggered") || (set("triggeredOnDeath") && !has("minion"));
-    if !triggered && !has("trap") && !has("mine") && !has("totem") {
-        // `CalcPerform.lua:378-383`
-        if has("attack") {
-            env.db.state.set_condition("AttackedRecently", true);
-        } else if has("spell") {
-            env.db.state.set_condition("CastSpellRecently", true);
-        }
-        if setup.types.contains("Channel") {
-            env.db.state.set_condition("Channelling", true);
-        }
-    }
-    if has("hit") && !has("fakeHit") && !has("trap") && !has("mine") && !has("totem") {
-        env.db.state.set_condition("HitRecently", true);
-        if has("spell") {
-            env.db.state.set_condition("HitSpellRecently", true);
+    let in_person = !has("trap") && !has("mine") && !has("totem");
+    let uses = in_person && !triggered;
+    let hits = has("hit") && !has("fakeHit") && in_person;
+    let totem_hits = has("totem") && has("hit");
+    for (condition, met) in [
+        ("AttackedRecently", uses && has("attack")),
+        ("CastSpellRecently", uses && !has("attack") && has("spell")),
+        ("Channelling", uses && setup.types.contains("Channel")),
+        ("HitRecently", hits),
+        ("HitSpellRecently", hits && has("spell")),
+        ("HaveTotem", has("totem")),
+        ("SummonedTotemRecently", has("totem")),
+        ("TotemsHitRecently", totem_hits),
+        ("TotemsSpellHitRecently", totem_hits && has("spell")),
+    ] {
+        if met {
+            env.db.state.set_condition(condition, true);
         }
     }
 }

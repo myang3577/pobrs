@@ -1,9 +1,11 @@
 //! Per-hand and offhand shield pass evaluation and dual-wield combination.
 
-use pob_core::mod_db::{EvalConfig, ModDB, ModStore, ModType};
+use pob_core::mod_db::{EvalConfig, ModDB, ModStore, ModType, ModValue};
 use pob_data_gen::game_data::SkillLevelDef;
 
-use super::accuracy::{AttackAccuracy, HitChanceResult, attack_hit_chance, enemy_block_chance};
+use super::accuracy::{
+    AttackAccuracy, HitChanceResult, accuracy_rating, attack_hit_chance, enemy_block_chance,
+};
 use super::burst::{dps_multiplier, repeats};
 use super::extra::has_no_use_time;
 use super::extra::{
@@ -17,7 +19,7 @@ use super::mechanics::{
 };
 use super::skill_cfg::{is_fake_hit, is_weapon_attack, skill_cfg};
 use super::triggers::trigger_rate;
-use crate::calc::damage::{Damage, Enemy, HitPass};
+use crate::calc::damage::{Damage, Enemy, HitPass, TYPES};
 use crate::calc::items::Weapon;
 use crate::calc::setup::Env;
 use crate::calc::skill::{self, MainSkill, SkillSetup};
@@ -263,13 +265,25 @@ fn hit_chance_result(ctx: &PassContext<'_>, cfg: &EvalConfig) -> HitChanceResult
     }
 }
 
+/// Base critical hit chance of a weapon. `WeaponBaseCritChance` replaces it
+/// (`CalcOffence.lua:2670-2690`).
+fn weapon_crit_chance(ctx: &PassContext<'_>, weapon: &Weapon) -> f64 {
+    let base_chance = ctx
+        .db
+        .override_val(&["WeaponBaseCritChance"], &EvalConfig::default());
+    match base_chance {
+        Some(ModValue::Number(chance)) if weapon.kind != "None" => chance,
+        _ => weapon.crit_chance,
+    }
+}
+
 pub(super) fn eval_hand_pass(
     ctx: &PassContext<'_>,
     weapon: Option<&Weapon>,
     hand_cond: Option<&str>,
     exert_speed: Option<f64>,
 ) -> HandResult {
-    let cfg = skill_cfg(
+    let mut cfg = skill_cfg(
         ctx.env,
         ctx.main.skill,
         ctx.setup,
@@ -278,6 +292,10 @@ pub(super) fn eval_hand_pass(
         ctx.group_slot.map(str::to_owned),
     );
     let is_attack = is_weapon_attack(&cfg);
+    if is_attack {
+        cfg.stats
+            .insert("Accuracy".to_owned(), accuracy_rating(ctx.db, &cfg));
+    }
     let hand_speed = eval_hand_speed(ctx, &cfg, weapon, is_attack);
     let spd = hand_speed.speed;
     let cooldown = hand_speed.pass_cooldown;
@@ -290,7 +308,7 @@ pub(super) fn eval_hand_pass(
     // (`CalcOffence.lua:2540-2542`).
     let base_crit = if is_attack {
         ctx.skill_crit_chance()
-            .unwrap_or_else(|| weapon.map_or(0.0, |w| w.crit_chance))
+            .unwrap_or_else(|| weapon.map_or(0.0, |w| weapon_crit_chance(ctx, w)))
     } else {
         ctx.skill_crit_chance().unwrap_or(0.0)
     };
@@ -307,6 +325,11 @@ pub(super) fn eval_hand_pass(
         (&exerted, reload.as_ref()),
         (crit_chance, crit_multiplier),
     );
+    for (idx, kind) in TYPES.iter().enumerate() {
+        if hits.mitigated_hit(idx).average > 0.0 {
+            cfg.conditions.insert(format!("{kind}HasDamage"), true);
+        }
+    }
     let average_hit = if is_fake_hit(&cfg) {
         0.0
     } else {

@@ -1,4 +1,4 @@
-//! Blind of the player and the enemy, and Freeze and Mana Burn of the player (`doActorMisc`,
+//! Blind of an actor, and Freeze and Mana Burn of the player (`doActorMisc`,
 //! `CalcPerform.lua:873-964`).
 
 use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModType};
@@ -9,13 +9,12 @@ use crate::calc::setup::Env;
 
 pub(super) fn apply(env: &mut Env<'_>) {
     blind(&mut env.db);
-    blind(&mut env.enemy_db);
     freeze(env);
     mana_burn(env);
 }
 
 /// Blind of an actor lowers its accuracy and evasion.
-fn blind(db: &mut ModDB<'_>) {
+pub(super) fn blind(db: &mut ModDB<'_>) {
     let cfg = EvalConfig::default();
     if !(db.flag(&["Blind"], &cfg) || db.get_condition("Blinded", &cfg))
         || db.flag(&["CannotBeBlinded", "UnaffectedByBlind"], &cfg)

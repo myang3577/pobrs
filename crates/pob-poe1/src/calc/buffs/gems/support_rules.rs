@@ -98,6 +98,12 @@ pub(in crate::calc) fn link_supports<'a>(
     gear: &[SlotItem],
 ) -> (Vec<GemEffect<'a>>, BTreeSet<String>) {
     let mut types: BTreeSet<String> = active.skill_types.iter().cloned().collect();
+    // Constriction prevents all other supports (`CalcActiveSkill.lua:114`).
+    let constriction = candidates.iter().find(|support| {
+        support.skill.id == "SupportConstriction"
+            && can_support(support.skill, active, &types, gear)
+    });
+    let candidates = constriction.map_or(candidates, std::slice::from_ref);
     let mut seen = vec![false; candidates.len()];
     while candidates.iter().enumerate().any(|(i, s)| {
         if seen[i] || !can_support(s.skill, active, &types, gear) {

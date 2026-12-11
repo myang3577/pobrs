@@ -36,7 +36,7 @@ fn enemy_penetration_is_not_granted_to_player() -> TestResult {
         },
         &[Node(START, "Marauder", "class_start", &[]), rt],
     )?;
-    assert!((out.stat("FireHitAverage") - 50.0).abs() < 1e-9);
+    assert!((out.stat("MainHand.FireHitAverage") - 50.0).abs() < 1e-9);
     Ok(())
 }
 
@@ -69,7 +69,7 @@ fn prototype_uses_player_resistance_and_nebulis_caps_missing_resistance_damage()
         &[START_NODE, node],
     )?;
     assert_eq!(out.stat("LightningResist"), -60.0);
-    assert_close(out.stat("LightningHitAverage"), 100.0 * 5.5 * 1.6);
+    assert_close(out.stat("MainHand.LightningHitAverage"), 100.0 * 5.5 * 1.6);
     Ok(())
 }
 
@@ -97,7 +97,7 @@ fn dual_wielded_nebulis_sceptres_share_the_missing_resistance_cap() -> TestResul
     )?;
     // 135% missing resistance gives 1350% per sceptre, but both share one 450% cap.
     assert_eq!(out.stat("MissingLightningResist"), 135.0);
-    assert_close(out.stat("LightningHitAverage"), 100.0 * 5.5);
+    assert_close(out.stat("MainHand.LightningHitAverage"), 100.0 * 5.5);
     Ok(())
 }
 
@@ -251,7 +251,7 @@ fn double_damage_on_crit_is_capped_and_enemy_self_double_applies() -> TestResult
         ],
     )?;
     // 200% DoubleDamageChanceOnCrit clamps to 100% -> 100% * 50% crit = 50% double damage.
-    assert_close(base_out.stat("DoubleDamageChance"), 50.0);
+    assert_close(base_out.stat("MainHand.DoubleDamageChance"), 50.0);
     Ok(())
 }
 

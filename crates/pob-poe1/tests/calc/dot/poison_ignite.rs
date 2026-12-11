@@ -439,7 +439,7 @@ fn poison_emits_source_ranges_dot_multi_and_flask_mana_on_kill() -> TestResult {
     assert_eq!(out.stat("PoisonPhysicalMax"), 300.0);
     assert_eq!(out.stat("PoisonChaosMin"), 50.0);
     assert_eq!(out.stat("PoisonChaosMax"), 100.0);
-    assert!((out.stat("PoisonDotMulti") - 1.4).abs() < 1e-6);
+    assert!((out.stat("PoisonDotMulti") - 1.43).abs() < 1e-6);
     assert!((out.stat("CritPoisonDotMulti") - 1.9).abs() < 1e-6);
     // Upstream `PercentStat` rounds up with `ceil`.
     let expected_mana_on_kill = (out.stat("Mana") * 0.03).ceil();

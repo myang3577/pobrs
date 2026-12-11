@@ -88,7 +88,7 @@ fn support_effects<'a>(
         .collect()
 }
 
-fn enabled_supports<'a>(
+pub(super) fn enabled_supports<'a>(
     group_gems: &'a [GemSpec],
     data: &'a GameDataBundle,
 ) -> impl Iterator<Item = (&'a SkillDef, &'a GemSpec)> {
@@ -325,7 +325,12 @@ pub(in crate::calc) fn gem_level(skill: &SkillDef, gem: Option<&GemSpec>, bonus:
     )]
     let wanted = wanted.clamp(1.0, 40.0).round() as u32;
     let highest = skill.levels.iter().map(|l| l.level).max().unwrap_or(1);
-    wanted.min(highest).max(1)
+    let level = wanted.min(highest).max(1);
+    // A skill without the level, such as one with only level 20, has its first level.
+    match skill.levels.first() {
+        Some(first) if first.level > level => first.level,
+        _ => level,
+    }
 }
 
 /// Returns a copy of `doc` where the gems of item, tree, and default attack socket groups are not
@@ -428,14 +433,16 @@ pub fn compatible_support_skill_ids(
     if group_index >= active_skill_set(doc).map_or(0, |set| set.groups.len()) {
         return Vec::new();
     }
-    let adopted = super::with_adopted_legacy_groups(doc, data);
-    let (effective_doc, mapped_index, merged) =
-        adopted
-            .as_ref()
-            .map_or((doc, group_index, false), |adopted| {
-                let (index, merged) = adopted.map_group_index(group_index);
-                (&adopted.doc, index, merged)
-            });
+    let granted = super::with_item_groups(doc, data, |_| true);
+    let mapped = granted.as_ref().map(|granted| {
+        let (index, merged) = granted.map_group_index(group_index)?;
+        Some((&granted.doc, index, merged))
+    });
+    let Some((effective_doc, mapped_index, merged)) =
+        mapped.unwrap_or(Some((doc, group_index, false)))
+    else {
+        return Vec::new();
+    };
     let Some(group) = active_skill_set(effective_doc).and_then(|set| set.groups.get(mapped_index))
     else {
         return Vec::new();
