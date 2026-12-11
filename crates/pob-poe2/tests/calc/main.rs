@@ -5,6 +5,7 @@ mod breakdown;
 #[path = "../common/mod.rs"]
 mod common;
 mod config_and_wordings;
+mod config_usage;
 mod crit_breakdown;
 mod defence;
 mod items;

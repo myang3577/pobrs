@@ -4,13 +4,22 @@ mod effects;
 mod visibility;
 
 use std::borrow::Cow;
-use std::collections::HashSet;
+use std::collections::{BTreeMap, HashSet};
 
 use pob_core::build_xml::{ConfigInput, ConfigSet, Unmodelled};
 use serde::{Deserialize, Serialize};
 
 pub use effects::{ConfigAmount, ConfigEffect, ConfigMods, RequiredChoice, config_mods};
 pub use visibility::{ConfigSkill, ConfigVisibility};
+
+/// How a build uses the options of the configuration tab.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct ConfigUsage {
+    /// Ids of the options that the build uses.
+    pub visible_options: Vec<String>,
+    /// Numbers that apply while the number options of the enemy are empty, by input name.
+    pub enemy_defaults: BTreeMap<String, f64>,
+}
 
 /// A section of the configuration tab, in upstream order.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

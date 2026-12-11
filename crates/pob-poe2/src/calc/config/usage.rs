@@ -1,23 +1,32 @@
-//! The config options that the build uses.
+//! How a build uses the config options.
 
 use pob_core::Game;
 use pob_core::build_xml::BuildDocument;
 use pob_core::mod_db::EvalConfig;
-use pob_data_gen::game_data::{ConfigSkill, ConfigVisibility};
+use pob_data_gen::game_data::{ConfigSkill, ConfigUsage, ConfigVisibility};
 
 use super::super::buffs;
 use super::super::offence;
 use super::super::setup::Env;
 use super::super::skill::minions::minion_kind;
 use super::super::skill::{self, SkillSetup};
+use super::enemy;
 use crate::calc::Poe2GameData;
 
-/// Ids of the config options that the build uses.
-pub(in crate::calc) fn visible_options(
+/// Returns how the calculated build uses the config options.
+pub(in crate::calc) fn of_build(
     env: &Env,
     doc: &BuildDocument,
     game: Poe2GameData<'_>,
-) -> Vec<String> {
+) -> ConfigUsage {
+    ConfigUsage {
+        visible_options: visible_options(env, doc, game),
+        enemy_defaults: enemy::defaults::of_build(env, game),
+    }
+}
+
+/// Ids of the config options that the build uses.
+fn visible_options(env: &Env, doc: &BuildDocument, game: Poe2GameData<'_>) -> Vec<String> {
     let Poe2GameData {
         tree,
         data,

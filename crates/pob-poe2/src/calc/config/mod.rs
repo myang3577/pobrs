@@ -13,8 +13,8 @@ mod minions;
 #[cfg(test)]
 mod placeholder_tests;
 mod self_slows;
+pub(super) mod usage;
 mod view;
-mod visibility;
 
 use pob_core::mod_db::{EvalConfig, Mod, ModFlags, ModStore, ModTag, ModType, ModValue};
 use pob_data_gen::constants::Poe2Constants;
@@ -23,10 +23,11 @@ use pob_data_gen::game_data::ConfigMods;
 pub(super) use self::charges::calculate as calculate_charges;
 pub(super) use self::enemy::exposure::{record_config_exposure_effect, record_exposure_effect};
 pub(super) use self::enemy::modifiers::apply_enemy_modifiers;
-pub(super) use self::enemy::{PINNACLE_LEVEL, boss_skill, shock_stack_count};
+pub(super) use self::enemy::{
+    boss_skill, boss_tier, defence_level as enemy_defence_level, shock_stack_count,
+};
 pub(super) use self::minions::apply_minion_effects;
 pub(in crate::calc) use self::view::ConfigView;
-pub(super) use self::visibility::visible_options;
 use super::setup::Env;
 
 /// Normalizes legacy `enemyIsBoss` names (`ConfigTab.lua:892-894`).

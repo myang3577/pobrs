@@ -1,5 +1,7 @@
 //! Active `ConfigSet` inputs (`ConfigTab` variables).
 
+pub(in crate::calc) mod usage;
+
 use std::collections::HashMap;
 
 use pob_core::build_xml::{ConfigInput, ConfigSet};
@@ -30,7 +32,7 @@ fn normalize_boss_tier(value: &str) -> String {
 
 /// Values of the active config set.
 #[derive(Debug, Clone, Default)]
-pub(super) struct Config {
+pub(in crate::calc) struct Config {
     numbers: HashMap<String, f64>,
     bools: HashMap<String, bool>,
     texts: HashMap<String, String>,
@@ -40,7 +42,7 @@ pub(super) struct Config {
 
 impl Config {
     /// Reads the inputs of `set`.
-    pub(super) fn new(set: Option<&ConfigSet>) -> Self {
+    pub(in crate::calc) fn new(set: Option<&ConfigSet>) -> Self {
         let mut config = Self::default();
         for input in set.map_or(&[][..], |set| set.inputs.as_slice()) {
             match input {
@@ -73,13 +75,13 @@ impl Config {
 
     /// Returns a number from the input, or else its placeholder. A numeric text value is
     /// accepted.
-    pub(super) fn number(&self, name: &str) -> Option<f64> {
+    pub(in crate::calc) fn number(&self, name: &str) -> Option<f64> {
         self.input_number(name)
             .or_else(|| self.placeholders.get(name).copied())
     }
 
     /// Returns a number that the user entered, ignoring placeholders.
-    pub(super) fn input_number(&self, name: &str) -> Option<f64> {
+    pub(in crate::calc) fn input_number(&self, name: &str) -> Option<f64> {
         self.numbers
             .get(name)
             .copied()
@@ -87,40 +89,46 @@ impl Config {
     }
 
     /// Sets the value of a number that the user did not enter.
-    pub(super) fn set_default(&mut self, name: &str, value: f64) {
+    pub(in crate::calc) fn set_default(&mut self, name: &str, value: f64) {
         if self.input_number(name).is_none() {
             self.numbers.insert(name.to_owned(), value);
         }
     }
 
+    /// Removes the number that the user entered.
+    pub(in crate::calc) fn clear_number(&mut self, name: &str) {
+        self.numbers.remove(name);
+        self.texts.remove(name);
+    }
+
     /// Sets a text value.
-    pub(super) fn set_text(&mut self, name: &str, value: &str) {
+    pub(in crate::calc) fn set_text(&mut self, name: &str, value: &str) {
         self.texts.insert(name.to_owned(), value.to_owned());
     }
 
     /// Returns a boolean.
-    pub(super) fn flag(&self, name: &str) -> bool {
+    pub(in crate::calc) fn flag(&self, name: &str) -> bool {
         self.flag_or(name, false)
     }
 
     /// Returns a boolean input, or `default` when omitted.
-    pub(super) fn flag_or(&self, name: &str, default: bool) -> bool {
+    pub(in crate::calc) fn flag_or(&self, name: &str, default: bool) -> bool {
         self.bools.get(name).copied().unwrap_or(default)
     }
 
     /// Returns a text value.
-    pub(super) fn text(&self, name: &str) -> Option<&str> {
+    pub(in crate::calc) fn text(&self, name: &str) -> Option<&str> {
         self.texts.get(name).map(String::as_str)
     }
 
     /// Resistance penalty added to every resistance (`resistancePenalty`).
-    pub(super) fn resistance_penalty(&self) -> f64 {
+    pub(in crate::calc) fn resistance_penalty(&self) -> f64 {
         self.number("resistancePenalty")
             .unwrap_or(DEFAULT_RESISTANCE_PENALTY)
     }
 
     /// Enemy level override (`enemyLevel`). The caller caps it at the maximum enemy level.
-    pub(super) fn enemy_level(&self) -> Option<u32> {
+    pub(in crate::calc) fn enemy_level(&self) -> Option<u32> {
         let level = self
             .input_number("enemyLevel")
             .filter(|level| *level >= 1.0)?;
@@ -128,7 +136,7 @@ impl Config {
     }
 
     /// Custom modifier lines from `customMods`, with colour escapes stripped and comments removed.
-    pub(super) fn custom_mods(&self) -> Vec<String> {
+    pub(in crate::calc) fn custom_mods(&self) -> Vec<String> {
         self.text("customMods")
             .unwrap_or_default()
             .lines()

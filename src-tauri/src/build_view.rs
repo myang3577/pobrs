@@ -240,7 +240,7 @@ pub(crate) fn build_view(
         warnings,
         group_spirit,
         full_dps_skills,
-        visible_config_options,
+        config_usage,
     ) = output.map_or_else(Default::default, |out| {
         let (stats, non_finite_stats) = split_stats(out.stats);
         (
@@ -251,7 +251,7 @@ pub(crate) fn build_view(
             out.warnings,
             out.group_spirit_reservations,
             out.full_dps_skills,
-            out.visible_config_options,
+            out.config_usage.unwrap_or_default(),
         )
     });
     let weapon_sets = bundle
@@ -297,8 +297,8 @@ pub(crate) fn build_view(
         items: items_view(doc, &item_metas),
         all_items: all_items(doc, &item_metas),
         config: config_view(doc),
-        config_placeholders: config_placeholders_view(doc),
-        visible_config_options,
+        config_placeholders: config_placeholders_view(doc, &config_usage.enemy_defaults),
+        visible_config_options: config_usage.visible_options,
         custom_mod_blocks: custom_mod_blocks_view(doc),
         notes: doc.notes.clone().unwrap_or_default(),
         tree_version: active_spec(doc).and_then(|spec| spec.tree_version.clone()),

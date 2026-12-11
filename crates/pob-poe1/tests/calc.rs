@@ -28,6 +28,7 @@ mod calc {
         mod boss_skills;
         mod damage_taken;
         mod defences;
+        mod enemy_defaults;
         mod life_pools;
         mod map_affixes;
         mod maxhit_ehp;

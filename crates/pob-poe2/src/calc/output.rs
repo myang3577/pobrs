@@ -114,6 +114,4 @@ pub struct CalcResult {
     pub output: CalcOutput,
     /// Messages about input that the calculation could not use.
     pub warnings: Vec<String>,
-    /// Config options whose visibility predicates match the build.
-    pub visible_config_options: Vec<String>,
 }

@@ -1,5 +1,7 @@
 //! Enemy defences and monster tables.
 
+use std::collections::BTreeMap;
+
 use pob_core::mod_db::{Mod, ModType};
 use pob_data_gen::constants::Poe1Constants;
 
@@ -194,6 +196,30 @@ impl Enemy {
                 .unwrap_or(defaults.player_pen[i]);
         }
         enemy
+    }
+
+    /// The numbers of the enemy options, by input name.
+    pub(super) fn option_numbers(&self, level: u32) -> BTreeMap<String, f64> {
+        let mut numbers = BTreeMap::from(
+            [
+                ("enemyLevel", f64::from(level)),
+                ("enemyArmour", self.armour),
+                ("enemyEvasion", self.evasion),
+                ("enemyCritChance", self.crit_chance),
+                ("enemyCritDamage", self.crit_damage),
+                ("enemyPhysicalOverwhelm", self.physical_overwhelm),
+                ("enemySpeed", self.skill_time_ms),
+            ]
+            .map(|(name, value)| (name.to_owned(), value)),
+        );
+        for (kind, value) in DAMAGE_TYPES.iter().zip(self.damage) {
+            numbers.insert(format!("enemy{kind}Damage"), value);
+        }
+        for (i, kind) in RESIST_TYPES.iter().enumerate() {
+            numbers.insert(format!("enemy{kind}Resist"), self.resist[i]);
+            numbers.insert(format!("enemy{kind}Pen"), self.player_pen[i]);
+        }
+        numbers
     }
 
     /// The modifiers of the enemy for its defences and the damage that it takes.

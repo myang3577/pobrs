@@ -2,6 +2,7 @@
 //! and `CalcPerform.lua` upstream).
 
 pub(in crate::calc) mod boss_skill;
+pub(super) mod defaults;
 pub(super) mod exposure;
 pub(super) mod modifiers;
 
@@ -20,36 +21,46 @@ fn whole_level(level: f64) -> u32 {
 }
 
 /// Level of a Pinnacle or Uber boss without a config value.
-pub(in crate::calc) const PINNACLE_LEVEL: u32 = 82;
+const PINNACLE_LEVEL: u32 = 82;
 
-pub(super) fn apply_enemy_config(env: &mut Env, constants: &Poe2Constants) {
-    let boss = env
-        .config
-        .text("enemyIsBoss")
-        .unwrap_or("Pinnacle")
-        .to_owned();
-    let max_enemy = env.misc.max_enemy_level;
-    // The tier sets the default level, and a lower level does not lower the defences of the boss
-    // (`ConfigTab:UpdateLevel`).
-    let is_pinnacle = matches!(boss.as_str(), "Pinnacle" | "Uber");
-    let default_level = if is_pinnacle {
+/// The boss tier of the enemy.
+pub(in crate::calc) fn boss_tier<'a>(env: &'a Env<'_>) -> &'a str {
+    env.config.text("enemyIsBoss").unwrap_or("Pinnacle")
+}
+
+/// Whether the tier has at least [`PINNACLE_LEVEL`].
+fn is_pinnacle(boss: &str) -> bool {
+    matches!(boss, "Pinnacle" | "Uber")
+}
+
+/// Level of the enemy without a config value.
+fn default_level(env: &Env) -> u32 {
+    if is_pinnacle(boss_tier(env)) {
         PINNACLE_LEVEL
     } else {
         env.level
-    };
-    let enemy_level = env
+    }
+}
+
+/// Level of the enemy defences. A lower enemy level does not lower the defences of the boss
+/// (`ConfigTab:UpdateLevel`).
+pub(in crate::calc) fn defence_level(env: &Env) -> u32 {
+    if is_pinnacle(boss_tier(env)) {
+        env.enemy_level.max(PINNACLE_LEVEL)
+    } else {
+        env.enemy_level
+    }
+}
+
+pub(super) fn apply_enemy_config(env: &mut Env, constants: &Poe2Constants) {
+    let boss = boss_tier(env).to_owned();
+    env.enemy_level = env
         .config
         .number("enemyLevel")
         .filter(|level| *level > 0.0)
-        .map_or(default_level, whole_level)
-        .min(max_enemy);
-    let defence_level = if is_pinnacle {
-        enemy_level.max(PINNACLE_LEVEL)
-    } else {
-        enemy_level
-    };
-    env.enemy_level = enemy_level;
-    seed_enemy_base(env, constants, &boss, (enemy_level, defence_level));
+        .map_or(default_level(env), whole_level)
+        .min(env.misc.max_enemy_level);
+    seed_enemy_base(env, constants, &boss);
 }
 
 fn seed_boss_presets(env: &mut Env, boss: &str) {
@@ -84,58 +95,55 @@ fn seed_boss_presets(env: &mut Env, boss: &str) {
     }
 }
 
-fn seed_enemy_base(
-    env: &mut Env,
-    constants: &Poe2Constants,
-    boss: &str,
-    (enemy_level, defence_level): (u32, u32),
-) {
-    let acc = constants.monster_tables.accuracy.at_level(enemy_level);
+fn seed_enemy_base(env: &mut Env, constants: &Poe2Constants, boss: &str) {
+    let accuracy = &constants.monster_tables.accuracy;
+    let acc = accuracy.at_level(env.enemy_level);
     env.enemy_db
         .add_mod(Mod::number("Accuracy", ModType::Base, acc).with_source("Base"));
     super::condition_effects::add_effects(&mut env.enemy_db);
     seed_boss_presets(env, boss);
-    let default_ele = match boss {
-        "Boss" => Some(30.0),
-        "Pinnacle" | "Uber" => Some(50.0),
-        _ => None,
-    };
-    for (input, stat) in [
-        ("enemyFireResist", "FireResist"),
-        ("enemyColdResist", "ColdResist"),
-        ("enemyLightningResist", "LightningResist"),
+    let (elemental, chaos) = default_resists(boss);
+    for (input, stat, default) in [
+        ("enemyFireResist", "FireResist", elemental),
+        ("enemyColdResist", "ColdResist", elemental),
+        ("enemyLightningResist", "LightningResist", elemental),
+        ("enemyChaosResist", "ChaosResist", chaos),
     ] {
-        if let Some(val) = env.config.number(input).or(default_ele) {
-            env.enemy_db
-                .add_mod(Mod::number(stat, ModType::Base, val).with_source("EnemyConfig"));
-        }
-    }
-    let chaos =
-        env.config
-            .number("enemyChaosResist")
-            .or(matches!(boss, "Boss" | "Pinnacle" | "Uber").then_some(0.0));
-    if let Some(val) = chaos {
+        let value = env.config.number(input).unwrap_or(default);
         env.enemy_db
-            .add_mod(Mod::number("ChaosResist", ModType::Base, val).with_source("EnemyConfig"));
+            .add_mod(Mod::number(stat, ModType::Base, value).with_source("EnemyConfig"));
     }
-    seed_enemy_defences(env, constants, boss, defence_level);
+    seed_enemy_defences(env, constants, boss);
 }
 
-fn seed_enemy_defences(env: &mut Env, constants: &Poe2Constants, boss: &str, enemy_level: u32) {
+/// Elemental and chaos resistance of the enemy without config values.
+fn default_resists(boss: &str) -> (f64, f64) {
+    let elemental = match boss {
+        "Boss" => 30.0,
+        "Pinnacle" | "Uber" => 50.0,
+        _ => 0.0,
+    };
+    (elemental, 0.0)
+}
+
+/// Armour and evasion of the enemy without config values.
+fn default_defences(constants: &Poe2Constants, boss: &str, level: u32) -> (f64, f64) {
     let (armour_mult, evasion_mult) = match boss {
         "Pinnacle" => (1.5, 1.249_090_909_090_909),
         "Uber" => (1.25, 1.165_714_285_714_285_7),
         _ => (1.0, 1.0),
     };
     let tables = &constants.monster_tables;
-    let armour = env
-        .config
-        .number("enemyArmour")
-        .unwrap_or_else(|| (tables.armour.at_level(enemy_level) * armour_mult).round());
-    let evasion = env
-        .config
-        .number("enemyEvasion")
-        .unwrap_or_else(|| (tables.evasion.at_level(enemy_level) * evasion_mult).round());
+    (
+        (tables.armour.at_level(level) * armour_mult).round(),
+        (tables.evasion.at_level(level) * evasion_mult).round(),
+    )
+}
+
+fn seed_enemy_defences(env: &mut Env, constants: &Poe2Constants, boss: &str) {
+    let (armour, evasion) = default_defences(constants, boss, defence_level(env));
+    let armour = env.config.number("enemyArmour").unwrap_or(armour);
+    let evasion = env.config.number("enemyEvasion").unwrap_or(evasion);
     env.enemy_db.add_list(&[
         Mod::number("Armour", ModType::Base, armour).with_source("Config"),
         Mod::number("Evasion", ModType::Base, evasion).with_source("Config"),

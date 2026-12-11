@@ -31,8 +31,8 @@ pub use boss_skills::{BossSkillDamage, BossSkillDef, BossSkillVersion};
 pub use cluster_jewels::{ClusterJewelDef, ClusterJewelSkillDef};
 pub use config_options::{
     ConfigAmount, ConfigChoice, ConfigEffect, ConfigMods, ConfigOption, ConfigOptionKind,
-    ConfigOptionValue, ConfigSection, ConfigSkill, ConfigVisibility, ConfigVisibilityRule,
-    RequiredChoice, config_mods, config_with_defaults,
+    ConfigOptionValue, ConfigSection, ConfigSkill, ConfigUsage, ConfigVisibility,
+    ConfigVisibilityRule, RequiredChoice, config_mods, config_with_defaults,
 };
 pub use items::{ArmourStats, BaseItemDef, FlaskStats, TinctureStats, WeaponStats};
 pub use minions::{CompanionDef, MinionDef};

@@ -17,7 +17,7 @@ mod weapon_conditions;
 pub(super) use items::socket_color_mods;
 
 use std::cell::{OnceCell, RefCell};
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::rc::Rc;
 
 use pob_core::Game;
@@ -373,6 +373,18 @@ fn set_up_enemy(
         enemy_db.add_mod(m);
     }
     enemy
+}
+
+/// The numbers that apply while the enemy options are empty, by input name.
+pub(super) fn enemy_defaults(env: &Env<'_>) -> BTreeMap<String, f64> {
+    let mut config = env.config.clone();
+    for name in env.enemy.option_numbers(env.enemy_level).keys() {
+        config.clear_number(name);
+    }
+    let level = enemy::level(&config, env.doc.meta.level.clamp(1, 100), env.constants);
+    let enemy_level = (env.enemy_level, env.constants);
+    boss_skill::set_defaults(&mut config, env.data, enemy_level);
+    Enemy::from_config(&config, env.enemy_level, env.constants).option_numbers(level)
 }
 
 /// Builds the player environment from the active tree spec, item set, and config set.
