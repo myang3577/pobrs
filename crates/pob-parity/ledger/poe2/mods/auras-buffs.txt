@@ -1,6 +1,2 @@
 poe2/mods/Adds # to # Fire Attack Damage per Buff on you
-poe2/mods/Grants Skill: Level # Blink
-poe2/mods/Grants Skill: Level # Herald of Ash
-poe2/mods/Grants Skill: Level # Herald of Ice
-poe2/mods/Grants Skill: Level # Herald of Thunder
 poe2/mods/Regenerate # Life per second per Buff on you

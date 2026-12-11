@@ -11,17 +11,5 @@ poe2/mods/Grants #% increased Area of Effect per #% Quality
 poe2/mods/Grants #% increased Elemental Damage per #% Quality
 poe2/mods/Grants Skill: Demon Form
 poe2/mods/Grants Skill: Into the Breach
-poe2/mods/Grants Skill: Kelari's Malediction
-poe2/mods/Grants Skill: Level # Azmerian Swarms
-poe2/mods/Grants Skill: Level # Discipline
-poe2/mods/Grants Skill: Level # Galvanic Field
-poe2/mods/Grants Skill: Level # Impurity
-poe2/mods/Grants Skill: Level # Purity of Fire
-poe2/mods/Grants Skill: Level # Purity of Ice
-poe2/mods/Grants Skill: Level # Purity of Lightning
-poe2/mods/Grants Skill: Level # Runic Tempering
-poe2/mods/Grants Skill: Level # Sanguine Revelry
-poe2/mods/Grants Skill: Level # Sigil of Power
 poe2/mods/Grants Skill: Pinnacle of Power
-poe2/mods/Grants Skill: Virtuous Barrier
 poe2/mods/Grants Unravelling

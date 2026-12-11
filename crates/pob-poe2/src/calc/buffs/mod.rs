@@ -2,7 +2,6 @@
 
 mod extra_auras;
 mod modifier_scaling;
-mod tree_groups;
 mod wither;
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -11,14 +10,12 @@ use pob_core::build_xml::BuildDocument;
 use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModType};
 use pob_data_gen::constants::Poe2Constants;
 use pob_data_gen::game_data::{GameDataBundle, SkillDef};
-use pob_data_gen::tree::PassiveTreeData;
 
 use crate::mod_parser::with_gem_types;
 
 pub(super) use extra_auras::{apply_extra_auras, apply_extra_auras_to_totems};
 pub(in crate::calc) use modifier_scaling::{merge_mod, scale_in, scale_one};
 
-use self::tree_groups::tree_granted_groups;
 use super::config;
 use super::offence;
 use super::setup::Env;
@@ -49,12 +46,11 @@ struct BuffCollector {
 pub(super) fn apply_buffs(
     env: &mut Env,
     doc: &BuildDocument,
-    tree: &PassiveTreeData,
     data: &GameDataBundle,
     constants: &Poe2Constants,
 ) {
     let mut collector = BuffCollector::default();
-    visit_skills(env, doc, tree, data, &mut |skill_env, main| {
+    visit_skills(env, doc, data, &mut |skill_env, main| {
         let envs = BuffEnvs {
             apply: env,
             skill: skill_env,
@@ -82,19 +78,10 @@ pub(super) fn apply_buffs(
 pub(super) fn visit_skills(
     env: &Env,
     doc: &BuildDocument,
-    tree: &PassiveTreeData,
     data: &GameDataBundle,
     visit: &mut dyn FnMut(&Env, &MainSkill<'_>),
 ) {
-    let (granted, replaced) = tree_granted_groups(env, doc, tree, data);
-    // The regenerated gem of a granted group replaces the gem values stored in the group.
-    let stored = skill::enabled_groups(doc).filter(|group| {
-        group
-            .source
-            .as_ref()
-            .is_none_or(|source| !replaced.contains(source))
-    });
-    for group in stored.chain(&granted) {
+    for group in skill::enabled_groups(doc) {
         let env = env.of_group(doc, group);
         for main in skill::group_active_skills(group, data) {
             visit(env, &main);

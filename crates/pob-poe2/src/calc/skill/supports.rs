@@ -423,14 +423,16 @@ pub fn compatible_support_skill_ids(
     if group_index >= active_skill_set(doc).map_or(0, |set| set.groups.len()) {
         return Vec::new();
     }
-    let adopted = super::with_adopted_legacy_groups(doc, data);
-    let (effective_doc, mapped_index, merged) =
-        adopted
-            .as_ref()
-            .map_or((doc, group_index, false), |adopted| {
-                let (index, merged) = adopted.map_group_index(group_index);
-                (&adopted.doc, index, merged)
-            });
+    let granted = super::with_item_groups(doc, data);
+    let mapped = granted.as_ref().map(|granted| {
+        let (index, merged) = granted.map_group_index(group_index)?;
+        Some((&granted.doc, index, merged))
+    });
+    let Some((effective_doc, mapped_index, merged)) =
+        mapped.unwrap_or(Some((doc, group_index, false)))
+    else {
+        return Vec::new();
+    };
     let Some(group) = active_skill_set(effective_doc).and_then(|set| set.groups.get(mapped_index))
     else {
         return Vec::new();

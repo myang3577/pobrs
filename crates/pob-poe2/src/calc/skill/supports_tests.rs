@@ -345,7 +345,10 @@ fn legacy_item_group_uses_plain_group_supports_without_offering_disabled_duplica
             <Gem nameSpec="BallistaSupport" skillId="BallistaSupport" enabled="true"/>
             <Gem nameSpec="ProjectilePowerSupport" skillId="ProjectilePowerSupport" enabled="false"/>
         </Skill>
-        </Skills></PathOfBuilding2>"#;
+        </Skills><Items activeItemSet="1"><Item id="1">Rarity: NORMAL
+Staff
+Grants Skill: Level 1 Spark</Item><ItemSet id="1"><Slot name="Weapon 1" itemId="1"/></ItemSet></Items>
+        </PathOfBuilding2>"#;
     let doc = BuildDocument::parse(xml).map_err(|e| e.to_string())?;
     assert_eq!(
         super::compatible_support_skill_ids(&doc, 0, &data),

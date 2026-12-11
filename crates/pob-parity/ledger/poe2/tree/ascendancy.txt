@@ -6,11 +6,6 @@ poe2/tree/ascendancy/Blood Mage/Gore Spike
 poe2/tree/ascendancy/Gemling Legionnaire/Gem Studded
 poe2/tree/ascendancy/Gemling Legionnaire/Integrated Efficiency
 poe2/tree/ascendancy/Infernalist/Demonic Possession
-poe2/tree/ascendancy/Pathfinder/Acidic Concoction
-poe2/tree/ascendancy/Pathfinder/Bleeding Concoction
-poe2/tree/ascendancy/Pathfinder/Explosive Concoction
-poe2/tree/ascendancy/Pathfinder/Fulminating Concoction
-poe2/tree/ascendancy/Pathfinder/Shattering Concoction
 poe2/tree/ascendancy/Smith of Kitava/Coal Stoker
 poe2/tree/ascendancy/Smith of Kitava/Dedication to Kitava
 poe2/tree/ascendancy/Smith of Kitava/Flowing Metal

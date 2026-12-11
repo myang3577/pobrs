@@ -5,8 +5,8 @@ use pob_core::mod_db::{ModDB, ModFlags, ModStore, ModType};
 use pob_data_gen::constants::{Poe2Constants, StatModTemplate};
 use pob_data_gen::game_data::{GameDataBundle, SkillDef};
 
-use super::{active_skill_set, gem_effects};
 use crate::calc::damage::TYPES;
+use crate::calc::skill::{active_skill_set, gem_effects};
 
 const SOURCE: &str = "Thorns";
 

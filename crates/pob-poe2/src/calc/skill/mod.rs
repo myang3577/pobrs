@@ -4,10 +4,7 @@
 mod default_attack;
 mod forms;
 mod granted_effects;
-mod item_triggers;
-mod legacy_groups;
-#[cfg(test)]
-mod legacy_groups_tests;
+mod groups;
 pub(super) mod minions;
 pub(super) mod presence;
 mod scalar;
@@ -15,7 +12,6 @@ mod stats;
 mod supports;
 #[cfg(test)]
 mod supports_tests;
-mod thorns;
 pub(super) mod totems;
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -30,12 +26,14 @@ use pob_data_gen::game_data::{
 use super::setup::weapon_sets;
 use super::stat_map::{self, Sink};
 use default_attack::DEFAULT_ATTACK;
-pub(super) use default_attack::{default_attack, granted_skill_level, weapon_default_attacks};
+use default_attack::granted_skill_level;
+pub(super) use default_attack::{default_attack, weapon_default_attacks};
 pub(super) use forms::apply_form;
 pub(super) use granted_effects::{gem_effects, supported_skill};
-pub(super) use item_triggers::with_item_triggered_skills;
-pub use legacy_groups::apply_adopted_group_target;
-pub(super) use legacy_groups::with_adopted_legacy_groups;
+pub use groups::apply_adopted_group_target;
+pub(super) use groups::{
+    with_item_groups, with_tree_groups, with_usable_item_levels, without_unused_thorns,
+};
 pub use stats::gem_instance_stats;
 pub(super) use stats::instance_stats;
 pub use supports::compatible_support_skill_ids;
@@ -43,7 +41,6 @@ use supports::support_gem_bonuses;
 pub(super) use supports::{
     gem_level, instance_level, link_supports, with_global_quality, without_granted_corruption,
 };
-pub(super) use thorns::without_unused_thorns;
 
 /// The skill that the build marks as main skill, with the gems of its socket group.
 pub(super) struct MainSkill<'a> {

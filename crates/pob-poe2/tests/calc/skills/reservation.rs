@@ -1,7 +1,7 @@
 //! Skill reservation multipliers and recent-hit conditions.
 
 use crate::common::builders::num;
-use crate::common::{eval_build, fire_spell, skill_def};
+use crate::common::{eval_build, eval_build_with_gems, fire_spell, skill_def};
 use pob_poe2::calc::{CalcOutput, GroupSpiritReservation};
 use serde_json::{Value, json};
 
@@ -184,10 +184,21 @@ fn granted_groups_output(first: &str, slot: &str, granted: usize) -> Result<Calc
         1,
     );
     let skills = format!("{first}{group}{}", generated.repeat(granted));
-    eval_build(
+    let gem = json!({
+        "id": "Reserve", "name": "ReserveSkill", "granted_effect_id": "ReserveSkill",
+        "is_support": false, "natural_max_level": 20, "req_str": 0, "req_dex": 0, "req_int": 0,
+        "additional_granted_effect_ids": [], "secondary_granted_effect_id": null, "tags": []
+    });
+    let lines = "Grants Skill: Level 1 ReserveSkill\n".repeat(granted);
+    let items = format!(
+        "<Items activeItemSet=\"1\"><Item id=\"1\">Rarity: NORMAL\nTest\n{lines}</Item>\
+         <ItemSet id=\"1\"><Slot name=\"{slot}\" itemId=\"1\"/></ItemSet></Items>"
+    );
+    eval_build_with_gems(
         &json!([skill]),
+        &json!([gem]),
         &json!([]),
-        "",
+        &items,
         &skills,
         &custom_mods(&[SPIRIT]),
     )
