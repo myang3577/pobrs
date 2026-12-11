@@ -33,7 +33,6 @@ end
 
 local function describe(id, item)
 	local weapon = item.base.weapon and data.weaponTypeInfo[item.base.type]
-	local subtype = item.base.subType
 	return {
 		id = id,
 		raw = item:BuildRaw(),
@@ -41,7 +40,6 @@ local function describe(id, item)
 		weapon = weapon and item.base.type or nil,
 		two_handed = weapon and not weapon.oneHand or false,
 		quiver = item.type == "Quiver",
-		cluster = item.clusterJewel ~= nil or subtype == "Blightcore",
 	}
 end
 
