@@ -3,11 +3,11 @@
 use pob_core::mod_db::{KeywordFlags as KF, Mod};
 
 use crate::mod_parser::modifier::{ModFields, base, enemy, flag, inc};
+use crate::mod_parser::scan::Captures;
 use crate::mod_parser::specials::Special;
 use crate::mod_parser::tag::{TagFields, cond, mult, per_stat, skill, skills};
 use crate::mod_parser::text::title;
 
-use crate::mod_parser::scan::Captures;
 pub(super) static PLACED: &[Special] = &[
     // Traps, Mines
     (

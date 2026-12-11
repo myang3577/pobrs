@@ -3,6 +3,7 @@
 use pob_core::mod_db::{KeywordFlags as KF, Mod, ModFlags as MF};
 
 use crate::mod_parser::modifier::{ModFields, aura, base, flag, inc, more};
+use crate::mod_parser::scan::Captures;
 use crate::mod_parser::skill_type::{
     ATTACK, CHANNEL, COLD, FIRE, LIGHTNING, REMOTE_MINED, SPELL, SUMMONS_TOTEM, TRAPPED, TRAVEL,
 };
@@ -13,7 +14,6 @@ use crate::mod_parser::tag::{
     percent_stat, skill, skill_type, skills, stat_at_least, stat_at_least_stat,
 };
 
-use crate::mod_parser::scan::Captures;
 pub(super) static DAMAGE: &[Special] = &[
     ("deal no physical damage", |_| vec![flag("DealNoPhysical")]),
     ("deal no cold damage", |_| vec![flag("DealNoCold")]),

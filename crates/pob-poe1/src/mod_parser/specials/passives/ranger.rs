@@ -3,6 +3,7 @@
 use pob_core::mod_db::{KeywordFlags as KF, Mod, ModFlags as MF};
 
 use crate::mod_parser::modifier::{ModFields, aura, base, enemy, flag, inc, more, over};
+use crate::mod_parser::scan::Captures;
 use crate::mod_parser::skill_type::{CHANNEL, PROJECTILE, TRIGGERED};
 use crate::mod_parser::specials::Special;
 use crate::mod_parser::tag::{
@@ -10,7 +11,6 @@ use crate::mod_parser::tag::{
     not_skill_type, per_stat, percent_stat, skill_type, skills, slot, stat_at_least_stat,
 };
 
-use crate::mod_parser::scan::Captures;
 pub(super) static RANGER: &[Special] = &[
     // Deadeye
     ("projectiles pierce all nearby targets", |_| {

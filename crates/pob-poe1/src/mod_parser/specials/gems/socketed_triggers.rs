@@ -3,10 +3,10 @@
 use pob_core::mod_db::Mod;
 
 use crate::mod_parser::modifier::base;
+use crate::mod_parser::scan::Captures;
 use crate::mod_parser::specials::Special;
 use crate::mod_parser::specials::effects::unique_support;
 
-use crate::mod_parser::scan::Captures;
 pub(super) static SOCKETED_TRIGGERS: &[Special] = &[
     (
         "trigger a socketed spell when you attack with this weapon, with a ([%d%.]+) second cooldown",

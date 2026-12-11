@@ -3,12 +3,12 @@
 use pob_core::mod_db::Mod;
 
 use crate::mod_parser::modifier::{ModFields, base, enemy, flag, inc, minion, over};
+use crate::mod_parser::scan::Captures;
 use crate::mod_parser::specials::Special;
 use crate::mod_parser::specials::effects::curse_exposure;
 use crate::mod_parser::tag::{TagFields, cond, enemy_cond, mult, mult_at_least};
 use crate::mod_parser::text::{pascal, title};
 
-use crate::mod_parser::scan::Captures;
 pub(super) static EXPOSURE: &[Special] = &[
     (
         "(%d+)%% chance to inflict withered for (%d+) seconds on hit",

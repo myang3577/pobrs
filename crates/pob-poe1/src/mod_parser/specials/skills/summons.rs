@@ -3,6 +3,7 @@
 use pob_core::mod_db::{ItemConditionTag, Mod, ModTag};
 
 use crate::mod_parser::modifier::{ModFields, base, flag, inc, minion, more, over, text_list};
+use crate::mod_parser::scan::Captures;
 use crate::mod_parser::skill_type::{COLD, FIRE, GOLEM, LIGHTNING};
 use crate::mod_parser::specials::Special;
 use crate::mod_parser::specials::effects::{converted, deal_only};
@@ -12,7 +13,6 @@ use crate::mod_parser::tag::{
 };
 use crate::mod_parser::text::title;
 
-use crate::mod_parser::scan::Captures;
 pub(super) static SUMMONS: &[Special] = &[
     ("%+(%d) to maximum number of sentinels of purity", |c| {
         vec![base("ActiveSentinelOfPurityLimit", c.num(1))]

@@ -3,6 +3,7 @@
 use pob_core::mod_db::{Mod, ModFlags as MF, ModValue};
 
 use crate::mod_parser::modifier::{ModFields, base, flag, inc, list, skill_data};
+use crate::mod_parser::scan::Captures;
 use crate::mod_parser::skill_type::{
     AURA, BANNER, BLESSING, HERALD, REMOTE_MINED, SPELL, TRAPPED, TRAVEL, WARCRY,
 };
@@ -12,7 +13,6 @@ use crate::mod_parser::tag::{
     TagFields, cond, not_skill_type, percent_stat, skill_exact, skill_type, skills,
 };
 
-use crate::mod_parser::scan::Captures;
 pub(super) static COSTS: &[Special] = &[
     ("everlasting sacrifice", |_| {
         vec![flag("Condition:EverlastingSacrifice")]

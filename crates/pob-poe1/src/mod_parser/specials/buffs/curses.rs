@@ -5,6 +5,7 @@ use pob_core::mod_db::{Mod, ModValue};
 use crate::mod_parser::modifier::{
     ModFields, aura, base, enemy, flag, inc, list, more, skill_data, skill_mod,
 };
+use crate::mod_parser::scan::Captures;
 use crate::mod_parser::skill_type::{AURA, HEX};
 use crate::mod_parser::specials::Special;
 use crate::mod_parser::specials::effects::curse_on_self;
@@ -14,7 +15,6 @@ use crate::mod_parser::tag::{
 };
 use crate::mod_parser::text::{title, title_words};
 
-use crate::mod_parser::scan::Captures;
 pub(super) static CURSES: &[Special] = &[
     (
         "your curses have (%d+)%% increased effect if (%d+)%% of curse duration expired",

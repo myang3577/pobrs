@@ -3,12 +3,12 @@
 use pob_core::mod_db::{Mod, ModFlags as MF};
 
 use crate::mod_parser::modifier::{ModFields, aura, base, flag, inc, minion, text_list};
+use crate::mod_parser::scan::Captures;
 use crate::mod_parser::specials::Special;
 use crate::mod_parser::tag::{
     TagFields, cond, enemy_cond, mult, mult_at_least, per_stat, percent_stat, stat_at_least_stat,
 };
 
-use crate::mod_parser::scan::Captures;
 pub(super) static RECOVERY: &[Special] = &[
     ("cannot leech life", |_| vec![flag("CannotLeechLife")]),
     ("cannot leech mana", |_| vec![flag("CannotLeechMana")]),
