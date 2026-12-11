@@ -206,6 +206,21 @@ fn merge_runes(data_path: &Path, runes_path: &Path) -> Result<(), String> {
     replace_table(data_path, "runes", &parse_mod_runes(&lua)?)
 }
 
+/// Checks that the text of each unique has its name as the title and its base below it.
+fn check_unique_texts(uniques: &[UniqueItemDef]) -> Result<(), String> {
+    for unique in uniques {
+        let mut header = unique.raw.lines().skip(1);
+        let (title, base) = (header.next(), header.next());
+        if title != Some(unique.name.as_str()) || base != Some(unique.base_name.as_str()) {
+            return Err(format!(
+                "the text of unique '{}' ({}) starts with title {title:?} and base {base:?}",
+                unique.name, unique.base_name
+            ));
+        }
+    }
+    Ok(())
+}
+
 /// Replaces the `uniques` table of a game data file with the uniques of `export_uniques.lua`.
 /// This completes the file, so it then validates the whole file.
 fn merge_uniques(data_path: &Path, uniques_path: &Path) -> Result<usize, String> {
@@ -216,6 +231,7 @@ fn merge_uniques(data_path: &Path, uniques_path: &Path) -> Result<usize, String>
     if uniques.is_empty() {
         return Err(format!("no unique in {}", uniques_path.display()));
     }
+    check_unique_texts(&uniques)?;
     replace_table(data_path, "uniques", &uniques)?;
     GameDataBundle::from_path(data_path)?;
     Ok(uniques.len())
@@ -317,5 +333,25 @@ mod tests {
         assert!(fs::read_to_string(&target)?.contains("\"uniques\":[]"));
         let _ = fs::remove_dir_all(&dir);
         Ok(())
+    }
+
+    #[test]
+    fn unique_text_must_start_with_its_title_and_base() {
+        let unique = |raw: &str| UniqueItemDef {
+            name: "That Which Was Taken".to_owned(),
+            base_name: "Crimson Jewel".to_owned(),
+            item_type: "Jewel".to_owned(),
+            raw: raw.to_owned(),
+        };
+        let good = unique("Rarity: UNIQUE\nThat Which Was Taken\nCrimson Jewel\nLimited to: 1");
+        let wrong_title =
+            unique("Rarity: UNIQUE\nItem Class: Jewels\nCrimson Jewel\nThat Which Was Taken");
+        let wrong_base = unique("Rarity: UNIQUE\nThat Which Was Taken\nLimited to: 1");
+        assert_eq!(check_unique_texts(std::slice::from_ref(&good)), Ok(()));
+        assert!(
+            check_unique_texts(&[good.clone(), wrong_title])
+                .is_err_and(|error| error.contains("Item Class: Jewels"))
+        );
+        assert!(check_unique_texts(&[good, wrong_base]).is_err());
     }
 }

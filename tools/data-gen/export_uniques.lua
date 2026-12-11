@@ -24,10 +24,11 @@ local function item_text(raw, item, base_name)
 	for line in raw:gmatch("[^\r\n]+") do
 		line = line:match("^%s*(.-)%s*$")
 		local text = line:gsub("{[^}]*}", "")
-		if line == "" or line:match("^Rarity: ") then
-			-- Written below.
+		if line == "" or line:match("^Rarity: ") or line:match("^Item Class: ") then
+			-- The header lines are not part of the text, except the rarity, which is written below.
 		elseif not title then
-			title = line
+			-- `Item` converts its text in the same way.
+			title = sanitiseText(line)
 		elseif not item.baseLines[text] then
 			body[#body + 1] = line
 		elseif text ~= line then
