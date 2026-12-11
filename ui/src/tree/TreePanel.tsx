@@ -5,10 +5,10 @@
 /* oxlint-disable react-perf/jsx-no-new-array-as-prop, react-perf/jsx-no-new-function-as-prop */
 /* oxlint-disable react-perf/jsx-no-new-object-as-prop */
 
+import { nodeChoicesOf, removeTattoosOf } from "./choices/tree-choice-edits";
 import type { JSX } from "react";
 import { TreeTab } from "./TreeTab";
 import type { Workbench } from "../state/use-workbench";
-import { attributeChoicesOf } from "./choices/tree-choice-edits";
 
 type Build = NonNullable<Workbench["build"]>;
 
@@ -53,7 +53,7 @@ function TreePanel({ build, workbench }: TreePanelProps): JSX.Element {
       allocationCounts={build?.allocation_counts}
       masteryEffects={build?.mastery_effects}
       nodeOverrides={build?.node_overrides}
-      attributeChoices={attributeChoicesOf(build, workbench.edits)}
+      nodeChoices={nodeChoicesOf(build, workbench.edits)}
       weaponSet1Nodes={build?.weapon_set1_nodes}
       weaponSet2Nodes={build?.weapon_set2_nodes}
       jewelSockets={build?.jewel_sockets}
@@ -65,6 +65,7 @@ function TreePanel({ build, workbench }: TreePanelProps): JSX.Element {
       onResetTree={() => {
         void workbench.edits.handleResetTree();
       }}
+      onRemoveTattoos={removeTattoosOf(build, workbench.edits)}
       hasBuild={build !== undefined}
       buildGeneration={workbench.buildGeneration}
       buildRevision={workbench.buildRevision}

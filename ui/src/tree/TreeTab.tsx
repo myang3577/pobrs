@@ -167,7 +167,7 @@ function TreeTab(props: TreeTabProps): JSX.Element {
           onPreviewPath={props.onPreviewPath}
           computeNodePower={props.computeNodePower}
           specCompare={view.specCompare.overlay}
-          attributeChoices={props.attributeChoices}
+          nodeChoices={props.nodeChoices}
           toolbarExtras={extras}
         />
       </TreeArtContext>

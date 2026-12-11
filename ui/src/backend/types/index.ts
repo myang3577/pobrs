@@ -623,6 +623,7 @@ export type {
   PassiveAttribute,
   PowerStat,
   RankAnointsInput,
+  TattooView,
   TreeArcView,
   TreeClassBackgroundView,
   TreeGraphView,

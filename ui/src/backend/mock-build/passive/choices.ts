@@ -1,5 +1,5 @@
 // The override fixtures mirror the Rust `Option::None` payloads.
-/* oxlint-disable unicorn/no-null */
+/* oxlint-disable eslint/no-ternary, unicorn/no-null */
 
 import type { BuildView, NodeOverrideView, PassiveAttribute, TreeGraphView } from "../../types";
 
@@ -14,7 +14,7 @@ function attributeNodes(
   ids: readonly number[],
 ): readonly number[] {
   const choices = new Set(
-    (tree?.nodes ?? []).filter((node) => node.choice === "attribute").map((node) => node.id),
+    (tree?.nodes ?? []).filter((node) => node.choice?.kind === "attribute").map((node) => node.id),
   );
   return ids.filter((id) => choices.has(id));
 }
@@ -74,4 +74,32 @@ function setNodeAttribute(
   };
 }
 
-export { setNodeAttribute, withAttributes, withoutUnallocatedAttributes };
+/** Sets or clears the tattoo of a node in the mock build. */
+function setNodeTattoo(
+  build: BuildView,
+  nodeId: number,
+  choice: { readonly name: string | null; readonly tree: TreeGraphView },
+): BuildView {
+  const rest = build.node_overrides.filter((entry) => entry.node_id !== nodeId);
+  if (choice.name === null) {
+    return { ...build, node_overrides: rest };
+  }
+  const offered = choice.tree.nodes.find((node) => node.id === nodeId)?.choice;
+  const tattoo =
+    offered?.kind === "tattoo"
+      ? choice.tree.tattoo_groups?.[offered.group]?.find((entry) => entry.name === choice.name)
+      : undefined;
+  if (tattoo === undefined) {
+    throw new Error(`node ${nodeId} does not accept the tattoo '${choice.name}'`);
+  }
+  const { name, stats } = tattoo;
+  return {
+    ...build,
+    node_overrides: [
+      ...rest,
+      { active_effect_image: null, icon: null, name, node_id: nodeId, stats },
+    ],
+  };
+}
+
+export { setNodeTattoo, setNodeAttribute, withAttributes, withoutUnallocatedAttributes };

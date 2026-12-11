@@ -1,6 +1,7 @@
 // Inline handlers and props are idiomatic React. Memoizing each one adds code, not speed.
 /* oxlint-disable react-perf/jsx-no-new-function-as-prop */
 
+import { ChoicePanel } from "./ChoicePanel";
 import type { JSX } from "react";
 import type { PassiveAttribute } from "../../backend/types";
 
@@ -18,13 +19,7 @@ interface AttributePickerProps {
 /** Allocates an attribute node with the attribute that the user chooses. */
 function AttributePicker({ onChoose, onClose }: AttributePickerProps): JSX.Element {
   return (
-    <aside className="mastery-panel" aria-label="Choose attribute">
-      <div className="mastery-panel-head">
-        <strong>Choose attribute</strong>
-        <button type="button" onClick={onClose}>
-          Close
-        </button>
-      </div>
+    <ChoicePanel label="Choose attribute" title="Choose attribute" onClose={onClose}>
       <ul className="mastery-options">
         {ATTRIBUTES.map(({ label, value }) => (
           <li key={value}>
@@ -44,7 +39,7 @@ function AttributePicker({ onChoose, onClose }: AttributePickerProps): JSX.Eleme
         Hold 1 or I for Intelligence, 2 or S for Strength, 3 or D for Dexterity when you click a
         node. Right-click an attribute node to change its attribute.
       </p>
-    </aside>
+    </ChoicePanel>
   );
 }
 

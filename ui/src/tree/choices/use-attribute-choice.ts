@@ -131,7 +131,7 @@ function useAttributeChoice(options: AttributeChoiceOptions): AttributeChoiceCon
       const reachable = choices !== undefined && pathTo(nodeId) !== undefined;
       const action = leftClickAction({
         allocated: allocated.has(nodeId),
-        attributeNode: reachable && nodeById.get(nodeId)?.choice === "attribute",
+        attributeNode: reachable && nodeById.get(nodeId)?.choice?.kind === "attribute",
         held: reachable ? heldAttribute() : undefined,
       });
       if (action.kind === "ask") {
@@ -146,7 +146,7 @@ function useAttributeChoice(options: AttributeChoiceOptions): AttributeChoiceCon
 
   const handleNodeContextMenu = useCallback(
     (node: TreeNodeView): boolean => {
-      if (choices === undefined || node.choice !== "attribute") {
+      if (choices === undefined || node.choice?.kind !== "attribute") {
         return false;
       }
       setPicker(undefined);

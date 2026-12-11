@@ -6,8 +6,13 @@ function overriddenNode(node: TreeNodeView, override: NodeOverrideView): TreeNod
   return {
     ...node,
     name: override.name,
+    replaced: true,
     stats: override.stats,
-    ...(override.icon !== null && { icon: override.icon }),
+    ...(override.icon !== null && {
+      active_icon: override.icon,
+      icon: override.icon,
+      inactive_icon: override.icon,
+    }),
     ...(override.active_effect_image !== null && {
       active_effect_image: override.active_effect_image,
     }),

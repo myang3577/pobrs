@@ -6,14 +6,15 @@
 import type { BuildView, IpcClient, StatMap, TreeGraphView } from "../../types";
 import { allocateNodes, mockNodePower, toggleNode } from "./index";
 import {
+  previewChoice,
   previewMasteryEffect,
   previewNodeDiff,
   previewNodesAllocation,
   recalculate,
   setMasteryEffect,
 } from "../../mock-stats";
-import { demoTree } from "../../mock-demo";
-import { setNodeAttribute } from "./choices";
+import { setNodeAttribute, setNodeTattoo } from "./choices";
+import { demoTree } from "./demo-tree";
 import { setTreeJewel } from "../../mock-edits";
 
 type PassiveMockCommands = Pick<
@@ -21,10 +22,13 @@ type PassiveMockCommands = Pick<
   | "allocatePassiveNodes"
   | "computeNodePower"
   | "previewMasteryEffect"
+  | "previewNodeTattoo"
   | "previewNodeToggle"
   | "previewNodesAllocation"
+  | "removeAllTattoos"
   | "setMasteryEffect"
   | "setNodeAttribute"
+  | "setNodeTattoo"
   | "setPathAttribute"
   | "setTreeJewel"
   | "togglePassiveNode"
@@ -61,6 +65,11 @@ function createPassiveMockCommands(context: PassiveMockContext): PassiveMockComm
       const loaded = loadedContext();
       return previewMasteryEffect(loaded.build, { effectId, nodeId }, loaded);
     },
+    previewNodeTattoo: async (nodeId, name) => {
+      const loaded = loadedContext();
+      const next = setNodeTattoo(loaded.build, nodeId, { name, tree: loaded.tree });
+      return previewChoice(loaded.build, next, { ...loaded, nodeId });
+    },
     previewNodeToggle: async (nodeId, weaponSet) => {
       const loaded = loadedContext();
       return previewNodeDiff(loaded.build, nodeId, { ...loaded, weaponSet });
@@ -69,10 +78,13 @@ function createPassiveMockCommands(context: PassiveMockContext): PassiveMockComm
       const loaded = loadedContext();
       return previewNodesAllocation(loaded.build, nodeIds, { ...loaded, weaponSet });
     },
+    removeAllTattoos: async () => edit((build) => ({ ...build, node_overrides: [] })),
     setMasteryEffect: async (nodeId, effectId) =>
       edit((build) => setMasteryEffect(build, { effectId, nodeId }, demoTree(build.game))),
     setNodeAttribute: async (nodeId, attribute) =>
       edit((build) => setNodeAttribute(build, nodeId, { attribute, tree: demoTree(build.game) })),
+    setNodeTattoo: async (nodeId, name) =>
+      edit((build) => setNodeTattoo(build, nodeId, { name, tree: demoTree(build.game) })),
     setPathAttribute: async (attribute) =>
       keepChoice({ ...requireBuild(), path_attribute: attribute }),
     setTreeJewel: async (nodeId, itemId) => edit((build) => setTreeJewel(build, nodeId, itemId)),

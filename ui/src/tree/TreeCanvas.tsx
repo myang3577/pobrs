@@ -4,7 +4,7 @@
 import type { JSX, RefObject } from "react";
 import { TREE_KEY_HELP, useTreeShortcuts } from "./toolbar/use-tree-view";
 import type { TreeCanvasProps, TreeInteraction } from "./use-tree-interaction";
-import { AttributePicker } from "./choices/AttributePicker";
+import { NodeChoicePickers } from "./choices/NodeChoicePickers";
 import type { TreeDrawing } from "./use-tree-drawing";
 import { TreeOverlay } from "./overlay/TreeOverlay";
 import { TreeToolbar } from "./toolbar/TreeToolbar";
@@ -53,15 +53,14 @@ function TreeCanvas(props: TreeCanvasProps): JSX.Element {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
   const state = useTreeInteraction(props, stageRef, canvasRef);
-  const { attribute, controls, mastery, report, search, socketPopover } = state;
+  const { choices, controls, report, search, socketPopover } = state;
   useCanvasDrawing(canvasRef, props, state);
   const handleKeyDown = useTreeShortcuts({
     hoveredNode: state.pointer.hover?.node,
     masteryEffects: props.masteryEffects ?? EMPTY_MASTERY_EFFECTS,
     onEscape: () => {
       search.handleClear();
-      mastery.handleCloseMastery();
-      attribute.handleClose();
+      choices.handleClose();
       socketPopover.handleClose();
       report.clearFocus();
     },
@@ -99,18 +98,16 @@ function TreeCanvas(props: TreeCanvasProps): JSX.Element {
           power={state.power.result}
           report={report.panel}
           masteryEffects={props.masteryEffects ?? EMPTY_MASTERY_EFFECTS}
-          selectedMastery={mastery.selectedMastery}
+          selectedMastery={choices.mastery.selectedMastery}
           onSetMasteryEffect={props.onSetMasteryEffect}
           previewMasteryEffect={props.previewMasteryEffect}
-          onUnallocateMastery={mastery.handleUnallocateMastery}
-          onCloseMastery={mastery.handleCloseMastery}
+          onUnallocateMastery={choices.mastery.handleUnallocateMastery}
+          onCloseMastery={choices.mastery.handleCloseMastery}
           socketPopover={socketPopover.target}
           onSetTreeJewel={props.onSetTreeJewel}
           onCloseSocketPopover={socketPopover.handleClose}
         />
-        {attribute.target !== undefined && (
-          <AttributePicker onChoose={attribute.handleChoose} onClose={attribute.handleClose} />
-        )}
+        <NodeChoicePickers choices={props.nodeChoices} state={choices} />
       </div>
       <TreeToolbar
         extras={props.toolbarExtras}

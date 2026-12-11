@@ -2,6 +2,7 @@
 
 import type {
   MasteryEffectView,
+  TattooView,
   TreeArcView,
   TreeClassBackgroundView,
   TreeGraphView,
@@ -74,8 +75,12 @@ function parseNodeChoice(value: unknown, command: string): Pick<TreeNodeView, "c
   if (value === undefined) {
     return {};
   }
-  if (value === "attribute") {
-    return { choice: value };
+  const obj = expectRecord(value, command, "choice");
+  if (obj["kind"] === "attribute") {
+    return { choice: { kind: "attribute" } };
+  }
+  if (obj["kind"] === "tattoo") {
+    return { choice: { group: expectNumber(obj, "group", command), kind: "tattoo" } };
   }
   throw invalidResponse(command, "expected 'choice' to be a node choice");
 }
@@ -213,6 +218,29 @@ function parseClassBackgrounds(
   );
 }
 
+function parseTattoo(value: unknown, command: string): TattooView {
+  const obj = expectRecord(value, command, "tattoo");
+  return {
+    legacy: expectBoolean(obj, "legacy", command),
+    name: expectString(obj, "name", command),
+    stats: parseStringArray(obj, "stats", command),
+  };
+}
+
+function parseTattooGroups(obj: JsonObject, command: string): Pick<TreeGraphView, "tattoo_groups"> {
+  if (obj["tattoo_groups"] === undefined) {
+    return {};
+  }
+  return {
+    tattoo_groups: expectArray(obj, "tattoo_groups", command).map((group) => {
+      if (!Array.isArray(group)) {
+        throw invalidResponse(command, "expected 'tattoo_groups' to be arrays");
+      }
+      return group.map((tattoo: unknown) => parseTattoo(tattoo, command));
+    }),
+  };
+}
+
 function parseOptionalTreeGraphView(value: unknown, command: string): TreeGraphView | undefined {
   if (value === null || value === undefined) {
     return undefined;
@@ -230,6 +258,7 @@ function parseOptionalTreeGraphView(value: unknown, command: string): TreeGraphV
       parseTreeNodeView(node, command, idx),
     ),
     version: expectString(obj, "version", command),
+    ...parseTattooGroups(obj, command),
   };
 }
 

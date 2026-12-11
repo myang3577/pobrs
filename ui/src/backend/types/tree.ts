@@ -1,11 +1,24 @@
 // Tauri payloads serialize Rust Option::None as JSON null.
 
-import type { BuildView } from "./index";
+import type { BuildView, NodeDiffPreview } from "./index";
 
 type TreeNodeKind = "normal" | "notable" | "keystone" | "mastery" | "socket" | "start";
 
-/** `attribute`: the attribute that a `PoE` 2 node gives. */
-type NodeChoice = "attribute";
+/**
+ * A choice that a node offers: the attribute that a `PoE` 2 node gives, or a `PoE` 1 tattoo of one
+ * of the groups of the tree.
+ */
+type NodeChoice =
+  | { readonly kind: "attribute" }
+  | { readonly group: number; readonly kind: "tattoo" };
+
+/** A `PoE` 1 tattoo or runegraft. */
+interface TattooView {
+  readonly name: string;
+  readonly stats: readonly string[];
+  /** Whether players cannot get it any more. */
+  readonly legacy: boolean;
+}
 
 /** A mastery effect offered by a mastery passive node. */
 interface MasteryEffectView {
@@ -43,6 +56,8 @@ interface TreeNodeView {
   readonly flavour_text?: readonly string[] | undefined;
   /** A choice that the node offers besides a mastery effect or a jewel. */
   readonly choice?: NodeChoice | undefined;
+  /** Set by the UI when a choice of the user replaces the text and art of the node. */
+  readonly replaced?: boolean | undefined;
   /** Whether a `PoE` 2 node has an Oracle unlock constraint (selects Oracle header art). */
   readonly unlock_constraint?: boolean | undefined;
 }
@@ -99,6 +114,8 @@ interface TreeGraphView {
   readonly group_backgrounds?: readonly TreeGroupBackgroundView[];
   /** Positioned class and ascendancy backgrounds (`PoE` 2). Absent when empty. */
   readonly class_backgrounds?: readonly TreeClassBackgroundView[];
+  /** The lists of tattoos that nodes accept (`PoE` 1). Absent when empty. */
+  readonly tattoo_groups?: readonly (readonly TattooView[])[];
 }
 
 /** Stat that the passive tree power heatmap compares. */
@@ -196,6 +213,12 @@ interface NodeOverrideView {
 interface TreeChoiceCommands {
   /** Sets the attribute that newly allocated `PoE` 2 attribute nodes give. */
   setPathAttribute: (attribute: PassiveAttribute) => Promise<BuildView>;
+  /** Puts a tattoo or runegraft on a `PoE` 1 node, or removes it with `null`. */
+  setNodeTattoo: (nodeId: number, name: string | null) => Promise<BuildView>;
+  /** The stat change of `setNodeTattoo`. */
+  previewNodeTattoo: (nodeId: number, name: string) => Promise<NodeDiffPreview>;
+  /** Removes every tattoo and runegraft of the active tree spec. */
+  removeAllTattoos: () => Promise<BuildView>;
   /** Sets the attribute of an allocated `PoE` 2 attribute node. */
   setNodeAttribute: (nodeId: number, attribute: PassiveAttribute) => Promise<BuildView>;
 }
@@ -213,6 +236,7 @@ export type {
   PassiveAttribute,
   PowerStat,
   RankAnointsInput,
+  TattooView,
   TreeArcView,
   TreeChoiceCommands,
   TreeClassBackgroundView,

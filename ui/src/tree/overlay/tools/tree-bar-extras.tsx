@@ -11,6 +11,7 @@ import type {
   TreeJewelSocketView,
 } from "../../../backend/types";
 import type { TreeSpecBarProps, TreeSpecHandlers } from "./TreeSpecBar";
+import { ConfirmButton } from "../../../shared/ConfirmButton";
 import type { JSX } from "react";
 import { JewelSockets } from "./JewelSockets";
 import { ResetTreeControl } from "./ResetTreeControl";
@@ -38,6 +39,8 @@ interface TreeBarExtrasProps {
   readonly jewelSockets?: readonly TreeJewelSocketView[] | undefined;
   readonly jewelItems?: readonly JewelItemView[] | undefined;
   readonly onSetTreeJewel?: ((nodeId: number, itemId: number | null) => void) | undefined;
+  /** Removes every tattoo and runegraft. Hidden when omitted. */
+  readonly onRemoveTattoos?: (() => void) | undefined;
   /** Unallocates all nodes except the class starts. Hidden when omitted. */
   readonly onResetTree?: (() => void) | undefined;
 }
@@ -83,6 +86,15 @@ function treeBarExtras(props: TreeBarExtrasProps): JSX.Element {
         <ResetTreeControl
           key={`${props.buildGeneration ?? INITIAL_VERSION}:${specs?.active ?? DEFAULT_SPEC_INDEX}`}
           onReset={props.onResetTree}
+        />
+      )}
+      {hasBuild && props.onRemoveTattoos !== undefined && (
+        <ConfirmButton
+          label="Remove All Tattoos"
+          confirmLabel="Confirm Remove?"
+          confirmAriaLabel="Confirm remove all tattoos"
+          hint="Ctrl+Z undoes the removal."
+          onConfirm={props.onRemoveTattoos}
         />
       )}
     </>

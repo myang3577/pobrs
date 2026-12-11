@@ -194,9 +194,24 @@ function useTooltipSize(tipRef: RefObject<HTMLDivElement | null>, props: TreeToo
   return tipSize;
 }
 
+/** How the user changes the choice of the node. */
+function nodeChoiceTip(node: TreeNodeView): string | undefined {
+  if (node.choice === undefined) {
+    return undefined;
+  }
+  if (node.choice.kind === "attribute") {
+    return "Right-click to change the attribute";
+  }
+  if (node.kind === "mastery") {
+    return "Right-click to edit the runegraft";
+  }
+  return "Right-click to edit the tattoo";
+}
+
 function renderNodeBody(props: TreeTooltipProps): JSX.Element {
   const { hover, pathLength, preview, masteryEffectStats, takenMasteryEffectIds } = props;
   const { anointed, canEditJewel, isAllocatedSocket, timeless, power } = props;
+  const choiceTip = nodeChoiceTip(hover.node);
   const showInsertTip =
     hover.node.kind === "socket" && isAllocatedSocket === true && canEditJewel === true;
   return (
@@ -207,13 +222,15 @@ function renderNodeBody(props: TreeTooltipProps): JSX.Element {
         <div className="tree-annotation-source">Granted by: {anointed.source}</div>
       )}
       {timeless !== undefined && <TimelessDetails change={timeless} />}
-      {renderMasterySection(masteryEffectStats, hover.node.mastery_effects, takenMasteryEffectIds)}
+      {hover.node.replaced !== true &&
+        renderMasterySection(masteryEffectStats, hover.node.mastery_effects, takenMasteryEffectIds)}
       {renderTextSection(hover.node.reminder_text, "tree-tooltip-reminder")}
       {renderTextSection(hover.node.flavour_text, "tree-tooltip-flavour")}
       {pathLength > 0 && <div className="tree-path-length">{pathLabel(pathLength)}</div>}
       {power !== undefined && <PowerDetails power={power} />}
       {renderPreviewSection(preview)}
       {showInsertTip && <div className="tree-tooltip-tip">{SOCKET_JEWEL_INSERT_TIP}</div>}
+      {choiceTip !== undefined && <div className="tree-tooltip-tip">{choiceTip}</div>}
     </div>
   );
 }

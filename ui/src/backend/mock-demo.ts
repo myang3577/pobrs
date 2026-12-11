@@ -5,23 +5,14 @@
 /* oxlint-disable eslint/no-magic-numbers */
 
 import { BLANK_SETS, DEMO_SETS } from "./mock-build/sets";
-import type {
-  BuildView,
-  Game,
-  MasteryEffectView,
-  StatMap,
-  TreeGraphView,
-  TreeNodeKind,
-  TreeNodeView,
-} from "./types";
+import type { BuildView, Game, StatMap } from "./types";
 import { parseMockItemControls, parseMockItemCraftState } from "./mock-build/item-controls";
 import { EMPTY_TREE_COUNTS } from "./mock-build/sets/snapshots";
+import { TREE_VERSIONS } from "./mock-build/passive/demo-tree";
 import { compatibleSlotsForItem } from "../header/item-slots";
 import { demoSkillGroups } from "./mock-build/skill-groups";
 import { recalculate } from "./mock-stats";
 import { supportedBreakdownStatsForGame } from "./mock-build/breakdown";
-
-const TREE_VERSIONS: Readonly<Record<Game, string>> = { poe1: "3_30", poe2: "0_5" };
 
 const BASE_STATS: StatMap = {
   AccuracyHitChance: 95,
@@ -69,25 +60,10 @@ const GAME_STATS: Readonly<Record<Game, StatMap>> = {
   poe2: { DeflectChance: 12, SpellSuppressionChance: 0, Spirit: 100, SpiritUnreserved: 40 },
 };
 
-const TREE_KINDS: readonly TreeNodeKind[] = [
-  "start",
-  "normal",
-  "normal",
-  "notable",
-  "normal",
-  "keystone",
-  "normal",
-  "socket",
-  "mastery",
-];
-
 const CLASSES: Readonly<Record<Game, readonly [string, string]>> = {
   poe1: ["Marauder", "Juggernaut"],
   poe2: ["Sorceress", "Stormweaver"],
 };
-
-/** The `PoE` 2 demo node whose attribute the user chooses. */
-const DEMO_ATTRIBUTE_NODE = 7;
 
 /** The id of the first node of the demo tree, which has the kind `start`. */
 const CLASS_START_NODE = 1;
@@ -108,48 +84,6 @@ const DEMO_JEWELS: BuildView["jewel_items"] = [
     title: "Doom Glint — Crimson Jewel",
   },
 ];
-
-const DEMO_MASTERY_EFFECTS: readonly MasteryEffectView[] = [
-  { id: 901, stats: ["+50 to maximum Life"] },
-  { id: 902, stats: ["+30 to Strength"] },
-];
-
-/** A small ring of nodes. The real tree has thousands. */
-function demoTree(game: Game): TreeGraphView {
-  const nodes = TREE_KINDS.map((kind, index): TreeNodeView => {
-    const angle = (index / TREE_KINDS.length) * Math.PI * 2;
-    const attribute = game === "poe2" && index + 1 === DEMO_ATTRIBUTE_NODE;
-    return {
-      // The last node stands in for an ascendancy node.
-      ascendancy: index === TREE_KINDS.length - 1,
-      ascendancy_name: index === TREE_KINDS.length - 1 ? "Juggernaut" : null,
-      choice: attribute ? "attribute" : undefined,
-      id: index + 1,
-      kind,
-      mastery_effects: game === "poe1" && kind === "mastery" ? DEMO_MASTERY_EFFECTS : [],
-      name: attribute ? "Attribute" : `${kind} ${index + 1}`,
-      stats: [attribute ? "+5 to any Attribute" : `${kind} stat line`],
-      x: Math.round(Math.cos(angle) * 400),
-      y: Math.round(Math.sin(angle) * 400),
-    };
-  });
-  const edges = nodes.map((node, index): readonly [number, number] => [
-    node.id,
-    nodes[(index + 1) % nodes.length]?.id ?? node.id,
-  ]);
-  // The ring is one orbit around the origin. The ascendancy node joins by straight lines.
-  const ringNodes = new Set(nodes.filter((node) => !node.ascendancy).map((node) => node.id));
-  const arcs = edges
-    .filter(([from, to]) => ringNodes.has(from) && ringNodes.has(to))
-    .map(([from, to]) => ({
-      from: Math.min(from, to),
-      radius: 400,
-      to: Math.max(from, to),
-      x: 0,
-      y: 0,
-    }));
-  return { arcs, edges, nodes, version: TREE_VERSIONS[game] };
-}
 
 function demoAllItems(game: Game): BuildView["all_items"] {
   const ringRaw = "Rarity: RARE\nDoom Bite\nSteel Ring\n+10 to Strength";
@@ -287,4 +221,5 @@ function blankBuild(game: Game, evaluated: boolean): BuildView {
   return recalculate(blank, { ...BASE_STATS, ...GAME_STATS[game] });
 }
 
-export { BASE_STATS, GAME_STATS, TREE_VERSIONS, blankBuild, demoBuild, demoTree };
+export { BASE_STATS, GAME_STATS, blankBuild, demoBuild };
+export { TREE_VERSIONS, demoTree } from "./mock-build/passive/demo-tree";

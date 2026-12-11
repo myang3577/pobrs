@@ -17,16 +17,15 @@ import type {
 import {
   MAIN_WEAPON_SET,
   useAllocMode,
-  useMasterySelection,
   useNodePath,
   useSocketPopover,
   useTreePreviewAndPower,
 } from "./path/use-tree-path";
 import type { ReactNode, RefObject } from "react";
-import type { AttributeChoices } from "./choices/use-attribute-choice";
+import type { NodeChoices } from "./choices/tree-choice-edits";
 import type { TreeDrawing } from "./use-tree-drawing";
-import { useAttributeChoice } from "./choices/use-attribute-choice";
 import { useCanvasSize } from "./use-canvas-size";
+import { useNodeChoices } from "./choices/use-node-choices";
 import { useTreeHitOptions } from "./use-tree-drawing";
 import { useTreePointer } from "./pointer/use-tree-pointer";
 import { useTreeSearch } from "./search/use-tree-search";
@@ -72,18 +71,17 @@ interface TreeCanvasProps {
     | undefined;
   readonly computeNodePower?: IpcClient["computeNodePower"] | undefined;
   readonly specCompare?: TreeDrawing["specCompare"] | undefined;
-  /** The attribute choices of a `PoE` 2 build. */
-  readonly attributeChoices?: AttributeChoices | undefined;
+  /** The choices that the nodes of the game offer. */
+  readonly nodeChoices?: NodeChoices | undefined;
   /** Controls of the tab at the start of the bar under the tree. */
   readonly toolbarExtras?: ReactNode;
 }
 
 interface TreeInteraction {
   readonly allocMode: AllocMode;
-  readonly attribute: ReturnType<typeof useAttributeChoice>;
+  readonly choices: ReturnType<typeof useNodeChoices>;
   readonly handleAllocMode: (mode: AllocMode) => void;
   readonly controls: ReturnType<typeof useTreeView>;
-  readonly mastery: ReturnType<typeof useMasterySelection>;
   readonly path: readonly number[];
   readonly pathLength: number;
   readonly pointer: ReturnType<typeof useTreePointer>;
@@ -120,20 +118,14 @@ function useTreeInteraction(
     onSelect: controls.handleCenterOn,
     timeless: props.annotations?.timeless,
   });
-  const attribute = useAttributeChoice({
-    allocated: allocatedSet,
-    buildGeneration,
-    choices: props.attributeChoices,
-    nodes: tree.nodes,
-    onNodeClick: handleNodeClick,
-    pathTo,
-  });
-  const mastery = useMasterySelection({
+  const choices = useNodeChoices({
     allocated,
+    allocatedSet,
     buildGeneration,
+    choices: props.nodeChoices,
     hasBuild,
-    onPathNodeClick: attribute.handleNodeClick,
-    onToggleNode: (nodeId) => props.onToggleNode(nodeId, MAIN_WEAPON_SET),
+    onNodeClick: handleNodeClick,
+    onUnallocate: (nodeId) => props.onToggleNode(nodeId, MAIN_WEAPON_SET),
     pathTo,
     tree,
   });
@@ -150,10 +142,10 @@ function useTreeInteraction(
     nodes: tree.nodes,
     onNodeClick: (nodeId) => {
       socketPopover.handleClose();
-      mastery.handleCanvasNodeClick(nodeId);
+      choices.handleNodeClick(nodeId);
     },
     onNodeContextMenu: (node, point) =>
-      attribute.handleNodeContextMenu(node) || socketPopover.handleNodeContextMenu(node, point),
+      choices.handleNodeContextMenu(node) || socketPopover.handleNodeContextMenu(node, point),
     onViewportChange: socketPopover.handleClose,
     setView: controls.setView,
     skipHiddenClassStarts: hitOptions.skipHiddenClassStarts,
@@ -178,10 +170,9 @@ function useTreeInteraction(
   return {
     ...previewAndPower,
     allocMode,
-    attribute,
+    choices,
     controls,
     handleAllocMode,
-    mastery,
     pointer,
     search,
     size,

@@ -15,7 +15,6 @@ import type {
   Game,
   IpcClient,
   LoadoutSelection,
-  PassiveAttribute,
   PickRequest,
   RankSupportGemsInput,
   RankUniquesInput,
@@ -29,6 +28,7 @@ import {
   createItemCommands,
   createPassiveCommands,
   createSkillCommands,
+  createTreeChoiceCommands,
   invokeDialog,
 } from "./ipc-commands";
 import {
@@ -102,6 +102,7 @@ function createEditCommands(invoke: Invoke): EditCommands {
     ...createItemCommands(invoke, edit),
     ...createPassiveCommands(invoke, edit),
     ...createSkillCommands(invoke, edit),
+    ...createTreeChoiceCommands(invoke, edit),
     addGem: async (input: AddGemInput) => edit("add_gem", { ...input }),
     addSkillGroup: async (label: string | null, slot: string | null) =>
       edit("add_skill_group", { label, slot }),
@@ -149,22 +150,8 @@ function createEditCommands(invoke: Invoke): EditCommands {
       edit("set_imbued_support", { groupIndex, imbuedSupport }),
     setMainSocketGroup: async (mainSocketGroup: number) =>
       edit("set_main_socket_group", { mainSocketGroup }),
-    setMasteryEffect: async (nodeId: number, effectId: number | null) =>
-      edit("make_tree_choice", {
-        choice: { effect_id: effectId, kind: "mastery", node_id: nodeId },
-      }),
-    setNodeAttribute: async (nodeId: number, attribute: PassiveAttribute) =>
-      edit("make_tree_choice", {
-        choice: { attribute, kind: "node_attribute", node_id: nodeId },
-      }),
-    setPathAttribute: async (attribute: PassiveAttribute) =>
-      edit("make_tree_choice", { choice: { attribute, kind: "path_attribute" } }),
     setSkillGroupFullDps: async (groupIndex: number, includeInFullDps: boolean) =>
       edit("set_skill_group_full_dps", { groupIndex, includeInFullDps }),
-    setTreeJewel: async (nodeId: number, itemId: number | null) =>
-      edit("make_tree_choice", {
-        choice: { item_id: itemId, kind: "jewel", node_id: nodeId },
-      }),
     setWeaponSwap: async (useSecondWeaponSet: boolean) =>
       edit("set_weapon_swap", { useSecondWeaponSet }),
     switchLoadout: async (selection: LoadoutSelection) => edit("switch_loadout", { selection }),
