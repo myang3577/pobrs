@@ -28,7 +28,6 @@ function button(name: string): HTMLButtonElement {
 async function saveNotes(text: string): Promise<void> {
   openTab("Notes");
   fireEvent.change(screen.getByLabelText("Build notes"), { target: { value: text } });
-  fireEvent.click(button("Save notes"));
   await vi.waitFor(() => {
     expect(button("Undo").disabled).toBe(false);
   });
@@ -189,27 +188,13 @@ describe("undo and redo with dialogs, checkboxes, and game switches", () => {
     expect(switchGame).not.toHaveBeenCalled();
 
     fireEvent.click(screen.getByRole("button", { name: "PoE 2" }));
-    const dialog = await screen.findByRole("dialog", { name: "Discard unsaved changes?" });
-    fireEvent.click(within(dialog).getByRole("button", { name: "Discard changes" }));
+    const dialog = await screen.findByRole("dialog", { name: "Save changes" });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Don't Save" }));
     await screen.findByRole("button", { name: "PoE 2", pressed: true });
     const switched = await currentBuild(client);
     expect(switched.can_undo).toBe(false);
     await vi.waitFor(() => {
       expect(button("Undo").disabled).toBe(true);
-    });
-  });
-
-  it("reset the unsaved notes when a new build replaces the build", async () => {
-    const client = await renderApp();
-    await importBuild(POE1_XML);
-    openTab("Notes");
-    fireEvent.change(screen.getByLabelText("Build notes"), { target: { value: "Unsaved draft" } });
-
-    fireEvent.click(button("New Build"));
-
-    await vi.waitFor(async () => {
-      expect(screen.getByLabelText<HTMLTextAreaElement>("Build notes").value).toBe("");
-      await expect(currentNotes(client)).resolves.toBe("");
     });
   });
 

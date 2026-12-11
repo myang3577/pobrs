@@ -99,7 +99,8 @@ function useBanners(
   useEffect(() => {
     async function load(): Promise<void> {
       try {
-        await queue.enqueue(refresh);
+        const status = await queue.enqueue(refresh);
+        setError((current) => status.last_build_error ?? current);
       } catch (error_) {
         setError(errorMessage(error_));
       }

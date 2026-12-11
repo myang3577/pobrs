@@ -13,7 +13,7 @@ use super::types::{Mod, ModValue};
 /// Running totals for `GlobalLimit` tags, keyed by limit key.
 pub type GlobalLimits = HashMap<String, f64>;
 
-/// Applies the tags of `m` in order. Returns `None` when a tag rejects the modifier.
+/// Applies the tags of `m`. Returns `None` when a tag rejects the modifier.
 ///
 /// `limits` is `Some` for the queries that track `GlobalLimit` tags.
 pub(crate) fn eval_mod(
@@ -22,9 +22,13 @@ pub(crate) fn eval_mod(
     cfg: &EvalConfig,
     limits: Option<&mut GlobalLimits>,
 ) -> Option<ModValue> {
+    // The gates do not read the value, and a list entry is slow to copy.
+    if !m.tags.iter().all(|tag| accepts(ctx, tag, cfg)) {
+        return None;
+    }
     let mut value = m.value.clone();
     for tag in &m.tags {
-        if !apply_tag(ctx, tag, cfg, &mut value) {
+        if !scale_value(ctx, tag, cfg, &mut value) {
             return None;
         }
     }
@@ -34,8 +38,8 @@ pub(crate) fn eval_mod(
     Some(value)
 }
 
-/// Returns `false` when `tag` rejects the modifier.
-fn apply_tag(ctx: &dyn ModStore, tag: &ModTag, cfg: &EvalConfig, value: &mut ModValue) -> bool {
+/// Applies a `tag` that scales the value. Returns `false` when it rejects the modifier.
+fn scale_value(ctx: &dyn ModStore, tag: &ModTag, cfg: &EvalConfig, value: &mut ModValue) -> bool {
     match tag {
         ModTag::Multiplier(t) => scale::multiplier(ctx, t, cfg, value),
         ModTag::PerStat(t) => scale::per_stat(ctx, t, cfg, value),
@@ -50,11 +54,7 @@ fn apply_tag(ctx: &dyn ModStore, tag: &ModTag, cfg: &EvalConfig, value: &mut Mod
             scale::limit(ctx, (*limit, limit_var.as_deref()), *neg, cfg, value);
             true
         }
-        ModTag::GlobalEffect { .. }
-        | ModTag::GlobalLimit { .. }
-        | ModTag::Unscalable
-        | ModTag::SlotNumber { .. } => true,
-        _ => accepts(ctx, tag, cfg),
+        _ => true,
     }
 }
 

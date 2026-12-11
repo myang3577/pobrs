@@ -152,10 +152,16 @@ fn base_armour_movement_penalty_lowers_movement_speed() -> TestResult {
     assert!((run(&spec, &[START_NODE])?.stat("MovementSpeedMod") - 0.95).abs() < 1e-9);
     let ignore = Spec {
         gear: &gear,
-        config: &[r#"<Input name="conditionIgnoreMovementPenalties" boolean="true"/>"#],
+        nodes: &[2],
         ..Spec::default()
     };
-    assert!((run(&ignore, &[START_NODE])?.stat("MovementSpeedMod") - 1.0).abs() < 1e-9);
+    let node = crate::Node(
+        2,
+        "Unburdened",
+        "notable",
+        &["Ignore all Movement Penalties from Armour"],
+    );
+    assert!((run(&ignore, &[START_NODE, node])?.stat("MovementSpeedMod") - 1.0).abs() < 1e-9);
     Ok(())
 }
 

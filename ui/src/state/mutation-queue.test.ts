@@ -130,7 +130,7 @@ describe(createMutationQueue, () => {
     const { result } = renderEditsHook({ client, initialBuild, queue });
 
     await act(async () => {
-      const savePromise = result.current.edits.handleSaveNotes("edited-before-export");
+      const savePromise = result.current.edits.handleSaveNotes(() => "edited-before-export");
       const exportPromise = result.current.edits.exportBuild();
       editDeferred.resolve(updatedBuild);
       await Promise.all([savePromise, exportPromise]);

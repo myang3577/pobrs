@@ -5,7 +5,8 @@ mod base_items;
 mod build_view;
 mod edit;
 mod gems;
-mod import_summary;
+mod import;
+#[macro_use]
 mod persist;
 mod tree_view;
 
@@ -13,14 +14,14 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use persist::settings::{DesktopStatus, SettingsStore};
-use persist::{build_files, bundled_data, close_guard, saved_builds};
-use pob_app::{AppError, AppState, SavedBuildsStore, UnifiedCalcOutput};
+use persist::{build_files, bundled_data, close_guard, saved_builds, shared_items};
+use pob_app::{AppError, AppState, SavedBuildsStore, SharedItemsStore, UnifiedCalcOutput};
 use pob_core::Game;
 use tauri::{Manager, State};
 
 pub use build_view::{BuildView, SessionView};
 pub use edit::{ConfigValuePayload, ExportedBuild};
-pub use import_summary::BuildImportSummary;
+pub use import::BuildImportSummary;
 pub use tree_view::TreeGraphView;
 
 /// Shared desktop application state managed by Tauri.
@@ -30,6 +31,7 @@ pub struct DesktopState {
     /// Item view metadata of the last view of the active build.
     item_views: Arc<Mutex<build_view::ItemViewCache>>,
     builds: SavedBuildsStore,
+    shared_items: SharedItemsStore,
     settings: SettingsStore,
     assets: assets::AssetStore,
 }
@@ -47,7 +49,8 @@ pub(crate) async fn run_blocking<T: Send + 'static>(
 
 impl DesktopState {
     /// Creates a new desktop state initialized to Path of Exile 1 with a clean Level 1 build.
-    /// Saved builds live in `builds_dir`. Settings live in the file `settings_path`.
+    /// Saved builds live in `builds_dir`, and shared items next to it. Settings live in the file
+    /// `settings_path`.
     #[must_use]
     pub fn new(builds_dir: PathBuf, settings_path: PathBuf) -> Self {
         let mut session = AppState::new();
@@ -55,6 +58,7 @@ impl DesktopState {
         Self {
             session: Arc::new(Mutex::new(session)),
             item_views: Arc::default(),
+            shared_items: SharedItemsStore::new(builds_dir.with_file_name("shared-items")),
             builds: SavedBuildsStore::new(builds_dir),
             settings: SettingsStore::open(settings_path),
             assets: assets::AssetStore::default(),
@@ -68,10 +72,9 @@ impl DesktopState {
     }
 
     fn import_build(&self, input: &str) -> Result<BuildImportSummary, String> {
-        let import = self
-            .lock()?
-            .import_build(input)
-            .map_err(|err| err.to_string())?;
+        let mut state = self.lock()?;
+        let import = state.import_build(input).map_err(|err| err.to_string())?;
+        self.remember_last_build(&state);
         Ok(import.into())
     }
 
@@ -186,6 +189,7 @@ fn desktop_builder() -> tauri::Builder<tauri::Wry> {
         // Only `tauri.release.conf.json` makes the bundle active.
         let release = app.config().bundle.active;
         state.restore_data_dirs(&bundled_data::dir(release, || app.path().resource_dir()));
+        state.reopen_last_build();
         app.manage(state);
         Ok(())
     })
@@ -193,7 +197,7 @@ fn desktop_builder() -> tauri::Builder<tauri::Wry> {
 
 /// The handler of every desktop command.
 fn command_handler() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
-    tauri::generate_handler![
+    with_build_file_commands![
         get_app_status,
         switch_game,
         import_build,
@@ -207,6 +211,7 @@ fn command_handler() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'sta
         base_items::list_uniques,
         base_items::list_runes,
         base_items::rank_uniques_for_slot,
+        build_view::config_views::list_config_options,
         gems::list_gems,
         gems::rank_support_gems,
         gems::get_gem_tooltip,
@@ -282,14 +287,6 @@ fn command_handler() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'sta
         edit::undo_build,
         edit::redo_build,
         edit::export_build,
-        saved_builds::list_saved_builds,
-        saved_builds::save_build,
-        saved_builds::load_saved_build,
-        saved_builds::evaluate_saved_build,
-        saved_builds::compare_saved_build,
-        saved_builds::delete_saved_build,
-        build_files::import_build_file,
-        build_files::export_build_file
     ]
 }
 

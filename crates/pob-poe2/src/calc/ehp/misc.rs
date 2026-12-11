@@ -2,7 +2,6 @@
 
 use pob_core::mod_db::{ModStore, ModType};
 
-use super::super::config::DEFAULT_ENEMY_DISTANCE;
 use super::super::output::CalcOutput;
 use super::super::setup::Env;
 use super::{TYPE_NAMES, cfg, is_ele, number};
@@ -332,18 +331,7 @@ fn buff_radius(env: &Env, key: &str) -> BuffRadius {
 
 /// Sets the `EnemyInPresence` and `Surrounded` conditions (`CalcPerform.lua:521-527`).
 pub(in crate::calc) fn apply_proximity_conditions(env: &mut Env) {
-    let base_dist = env
-        .db
-        .state
-        .multipliers
-        .get("enemyDistance")
-        .copied()
-        .unwrap_or(DEFAULT_ENEMY_DISTANCE);
-    let distance = (base_dist
-        + env
-            .db
-            .sum(ModType::Base, &["Multiplier:enemyDistance"], &cfg()))
-    .max(0.0);
+    let distance = env.db.get_multiplier("enemyDistance", &cfg()).max(0.0);
     let minimum = env
         .db
         .sum(ModType::Base, &["SurroundedMinimum"], &cfg())

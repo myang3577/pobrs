@@ -334,7 +334,11 @@ pub(super) fn calculate(
     if flag(env, "EvasionESRecoveryCap") {
         es_cap = es_cap.min(evasion);
     }
-    if env.config.flag("conditionLowEnergyShield") {
+    let low_energy_shield = env.config.flag("conditionLowEnergyShield");
+    if es_cap < es || low_energy_shield {
+        out.set_flag("CappingES", true);
+    }
+    if low_energy_shield {
         es_cap = es_cap.min(es * env.constants.misc.low_pool_threshold);
     }
     out.set("EnergyShield", es);

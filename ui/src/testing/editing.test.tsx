@@ -12,6 +12,7 @@ import {
   importBuild,
   loadData,
   nodePoint,
+  openConfigTab,
   openTab,
   renderApp,
   renderLoadedPoe1,
@@ -100,17 +101,17 @@ describe("interactive editing", () => {
 
   it("edits boolean and number config inputs", async () => {
     const client = await renderLoadedPoe1();
-    openTab("Config");
+    await openConfigTab();
 
-    const power = screen.getByLabelText<HTMLInputElement>("Use power charges");
+    const power = screen.getByLabelText<HTMLInputElement>("Do you use Power Charges?");
     expect(power.checked).toBe(true);
     fireEvent.click(power);
-    await expectChecked("Use power charges", false);
+    await expectChecked("Do you use Power Charges?", false);
 
-    fireEvent.click(screen.getByLabelText("Use frenzy charges"));
-    await expectChecked("Use frenzy charges", true);
+    fireEvent.click(screen.getByLabelText("Do you use Frenzy Charges?"));
+    await expectChecked("Do you use Frenzy Charges?", true);
 
-    const level = screen.getByLabelText<HTMLInputElement>("Enemy level");
+    const level = screen.getByLabelText<HTMLInputElement>("Enemy Level:");
     expect(level.value).toBe("84");
     fireEvent.change(level, { target: { value: "90" } });
     fireEvent.blur(level);
@@ -126,29 +127,7 @@ describe("interactive editing", () => {
       value: "90",
     });
     expect(config.find((input) => input.name === "useFrenzyCharges")?.value).toBe("true");
-    expect(screen.getByLabelText<HTMLSelectElement>("Enemy boss tier").value).toBe("Pinnacle");
-  });
-
-  it("saves edited notes", async () => {
-    const client = await renderLoadedPoe1();
-    openTab("Notes");
-
-    const notes = screen.getByLabelText<HTMLTextAreaElement>("Build notes");
-    const save = screen.getByRole<HTMLButtonElement>("button", { name: "Save notes" });
-    expect(save.disabled).toBe(true);
-    fireEvent.change(notes, { target: { value: "Edited notes" } });
-    expect(save.disabled).toBe(false);
-    fireEvent.click(save);
-
-    await vi.waitFor(async () => {
-      const build = await currentBuild(client);
-      expect(build.notes).toBe("Edited notes");
-    });
-    await vi.waitFor(() => {
-      expect(screen.getByRole<HTMLButtonElement>("button", { name: "Save notes" }).disabled).toBe(
-        true,
-      );
-    });
+    expect(screen.getByLabelText<HTMLSelectElement>("Is the enemy a Boss?").value).toBe("Pinnacle");
   });
 
   it("exports the active build as a share code and XML", async () => {
@@ -164,72 +143,5 @@ describe("interactive editing", () => {
     // A later import makes the export stale.
     await importBuild(POE1_XML);
     expect(screen.queryByLabelText("Share code")).toBeNull();
-  });
-});
-
-function notesValue(): string {
-  return screen.getByLabelText<HTMLTextAreaElement>("Build notes").value;
-}
-
-/** Opens the Notes tab, types a draft, and returns the saved notes before the draft. */
-function typeNotesDraft(text: string): string {
-  openTab("Notes");
-  const saved = notesValue();
-  fireEvent.change(screen.getByLabelText("Build notes"), { target: { value: text } });
-  return saved;
-}
-
-function switchAwayAndBack(): void {
-  openTab("Items");
-  openTab("Notes");
-}
-
-describe("unsaved notes draft", () => {
-  it("keeps the draft across tab switches until it is saved", async () => {
-    const client = await renderLoadedPoe1();
-    typeNotesDraft("Plan A");
-    expect(screen.getByText("Unsaved draft")).toBeInstanceOf(HTMLElement);
-
-    switchAwayAndBack();
-    expect(notesValue()).toBe("Plan A");
-    fireEvent.click(screen.getByRole("button", { name: "Save notes" }));
-
-    await vi.waitFor(async () => {
-      const build = await currentBuild(client);
-      expect(build.notes).toBe("Plan A");
-    });
-    expect(screen.queryByText("Unsaved draft")).toBeNull();
-  });
-
-  it("does not restore a saved draft when undo and redo change the saved notes", async () => {
-    await renderLoadedPoe1();
-    const original = typeNotesDraft("Plan A");
-    fireEvent.click(screen.getByRole("button", { name: "Save notes" }));
-    await vi.waitFor(() => {
-      expect(screen.queryByText("Unsaved draft")).toBeNull();
-    });
-
-    fireEvent.click(screen.getByRole("button", { name: "Undo" }));
-    await vi.waitFor(() => {
-      expect(notesValue()).toBe(original);
-    });
-    fireEvent.change(screen.getByLabelText("Build notes"), { target: { value: "Plan B" } });
-    fireEvent.click(screen.getByRole("button", { name: "Redo" }));
-
-    await vi.waitFor(() => {
-      expect(notesValue()).toBe("Plan A");
-    });
-    expect(screen.queryByText("Unsaved draft")).toBeNull();
-  });
-
-  it("drops the draft when an import replaces the build", async () => {
-    await renderLoadedPoe1();
-    const original = typeNotesDraft("Plan C");
-    openTab("Import/Export");
-    await importBuild(POE1_XML);
-
-    openTab("Notes");
-
-    expect(notesValue()).toBe(original);
   });
 });

@@ -4,7 +4,7 @@ use std::collections::BTreeSet;
 
 use pob_core::build_xml::{GemSpec, SkillGroup};
 use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModType};
-use pob_data_gen::game_data::{SkillDef, SkillLevelDef};
+use pob_data_gen::game_data::{ConfigSkill, SkillDef, SkillLevelDef};
 
 use super::super::buffs::auras;
 use super::super::buffs::gems::{self, GemEffect};
@@ -223,6 +223,26 @@ impl<'a> MainSkill<'a> {
         main.weapons_usable(env).then_some(main)
     }
 
+    /// Whether the skill has a minion.
+    pub(in crate::calc) fn has_minion(&self) -> bool {
+        !self.skill.minion_list.is_empty()
+    }
+
+    /// The values that decide which config options show. `db` is the modifier store of the skill.
+    pub(in crate::calc) fn config_skill<'s>(&'s self, db: &'s ModDB<'_>) -> ConfigSkill<'s> {
+        ConfigSkill {
+            types: &self.skill_types,
+            flags: &self.flags,
+            supports: self
+                .supports
+                .iter()
+                .map(|s| s.skill.name.as_str())
+                .collect(),
+            mods: db.mods().collect(),
+            data_keys: Vec::new(),
+        }
+    }
+
     /// Whether a linked support gem has the skill id `support_id`.
     pub(super) fn is_supported_by(&self, support_id: &str) -> bool {
         self.supports.iter().any(|s| s.skill.id == support_id)
@@ -234,7 +254,10 @@ impl<'a> MainSkill<'a> {
     }
 
     /// Resolves every enabled active skill in an enabled socket group, paired with its gem count.
-    pub(super) fn resolve_group_all(env: &Env<'a>, group: &'a SkillGroup) -> Vec<(Self, u32)> {
+    pub(in crate::calc) fn resolve_group_all(
+        env: &Env<'a>,
+        group: &'a SkillGroup,
+    ) -> Vec<(Self, u32)> {
         Self::resolve_group_where(env, group, |_| true)
     }
 
@@ -275,7 +298,7 @@ impl<'a> MainSkill<'a> {
 
     /// Modifier store of the skill: the player modifiers and the stats of the active gem and the
     /// linked supports (`skillModList`).
-    pub(super) fn mod_db<'e>(&self, env: &'e Env<'_>) -> ModDB<'e> {
+    pub(in crate::calc) fn mod_db<'e>(&self, env: &'e Env<'_>) -> ModDB<'e> {
         self.mod_db_with_parent(env, &env.db)
     }
 

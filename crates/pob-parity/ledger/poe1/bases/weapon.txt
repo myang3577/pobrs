@@ -1,0 +1,3 @@
+poe1/bases/Anarchic Spiritblade
+poe1/bases/Capricious Spiritblade
+poe1/bases/Fickle Spiritblade

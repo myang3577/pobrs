@@ -204,7 +204,6 @@ pub(super) fn calculate_with(
             breakdown::capture_defence(b, stage, env);
         }
     };
-    charges::add_config_mods(env);
     for condition in super::offence::main_skill_conditions(env) {
         env.db.state.set_condition(condition, true);
     }

@@ -109,7 +109,6 @@ async function renderNamedBuild(): Promise<IpcClient> {
   // A UI edit refreshes the view with the saved build name.
   openTab("Notes");
   fireEvent.change(screen.getByLabelText("Build notes"), { target: { value: "Draft" } });
-  fireEvent.click(screen.getByRole("button", { name: "Save notes" }));
   await screen.findByText("Named");
   return client;
 }

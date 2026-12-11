@@ -10,6 +10,11 @@ use crate::calc::output::Poe1CalcOutput;
 use crate::calc::setup::Env;
 
 const BASE_FORTIFY_DURATION: f64 = 6.0;
+/// Crit chance of the enemy above which its critical hits count as a source of Ignite.
+const ENEMY_CRIT_THRESHOLD: f64 = 10.1;
+/// Damage per second of Ignite and Poison as a share of the hit damage (`data.misc`).
+const IGNITE_PERCENT_BASE: f64 = 0.9;
+const POISON_PERCENT_BASE: f64 = 0.3;
 const RECOUP_TYPES: [&str; 3] = ["Life", "Mana", "EnergyShield"];
 
 /// Evaluates Rage stacks, effects, and loss (`CalcPerform.lua:930-950`).
@@ -402,16 +407,70 @@ fn calc_build_degen(env: &Env<'_>, out: &mut Poe1CalcOutput) {
     out.set("TotalNetRegen", net_life + net_mana + net_es);
 }
 
-/// Adds the configured enemy damage over time to `TotalDegen` and the comprehensive net regen.
-fn calc_enemy_degen(env: &Env<'_>, out: &mut Poe1CalcOutput) {
-    if env.enemy.damage_type != "DamageOverTime" {
-        return;
+/// Damage over time from the ailments that the hits of the enemy inflict
+/// (`CalcDefence.lua:3561-3657`).
+fn enemy_ailment_damage(env: &Env<'_>, out: &Poe1CalcOutput) -> [f64; 5] {
+    let c = cfg();
+    let avoided = |ailment: &str| out.stat(&format!("{ailment}AvoidChance"));
+    let effect = |ailment: &str| out.stat(&format!("Self{ailment}Effect"));
+    let crit_chance = out.stat("EnemyCritChance");
+    let crit_effect =
+        1.0 + crit_chance / 100.0 * 0.5 * (1.0 - out.stat("CritExtraDamageReduction") / 100.0);
+    let scale = crit_effect / out.stat("EnemyCritEffect");
+    let taken = |types: &[&str]| -> f64 {
+        types
+            .iter()
+            .map(|kind| out.stat(&format!("{kind}TakenDamage")))
+            .sum()
+    };
+    let base_chance = env.enemy_db.sum(
+        ModType::Base,
+        &["IgniteChance", "ElementalAilmentChance"],
+        &c,
+    );
+    let crits_ignite = (crit_chance > ENEMY_CRIT_THRESHOLD || base_chance > 0.0)
+        && crit_chance > 0.0
+        && !flag(env, "CritsOnYouDontAlwaysApplyElementalAilments");
+    let mut damage = [0.0; 5];
+    for (kind, value) in DAMAGE_TYPES.iter().zip(&mut damage) {
+        *value = match *kind {
+            "Fire"
+                if (base_chance > 0.0 || crits_ignite)
+                    && avoided("Ignite") < 100.0
+                    && out.stat("SelfIgniteDuration") != 0.0 =>
+            {
+                let sources = if env.enemy_db.flag(&["AllDamageIgnites"], &c) {
+                    DAMAGE_TYPES.as_slice()
+                } else {
+                    &["Fire"]
+                };
+                taken(sources) * IGNITE_PERCENT_BASE * scale * effect("Ignite") / 100.0
+            }
+            "Chaos"
+                if env.enemy_db.sum(ModType::Base, &["PoisonChance"], &c) > 0.0
+                    && avoided("Poison") < 100.0
+                    && out.stat("SelfPoisonDuration") != 0.0 =>
+            {
+                taken(&["Physical", "Chaos"]) * POISON_PERCENT_BASE * scale * effect("Poison")
+                    / 100.0
+            }
+            _ => 0.0,
+        };
     }
+    damage
+}
+
+/// Adds the damage over time of the enemy to `TotalDegen` and the comprehensive net regen.
+fn calc_enemy_degen(env: &Env<'_>, out: &mut Poe1CalcOutput) {
+    let base = if env.enemy.damage_type == "DamageOverTime" {
+        DAMAGE_TYPES.map(|kind| env.enemy.damage(kind))
+    } else {
+        enemy_ailment_damage(env, out)
+    };
     let shift = dot_shift_table(env);
     let mut enemy_degen = [0.0; 5];
     let mut has_enemy_degen = [false; 5];
-    for (from_i, from) in DAMAGE_TYPES.iter().enumerate() {
-        let base_val = env.enemy.damage(from);
+    for (from_i, base_val) in base.into_iter().enumerate() {
         if base_val <= 0.0 {
             continue;
         }

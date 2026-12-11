@@ -53,7 +53,7 @@ pub struct BuildItemView {
 }
 
 /// Returns the item name lines, stripping `Item Class:`, `Rarity:`, and section separators.
-pub(super) fn item_title(raw: &str) -> String {
+pub(crate) fn item_title(raw: &str) -> String {
     raw.lines()
         .map(str::trim)
         .filter(|line| {

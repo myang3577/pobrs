@@ -46,7 +46,7 @@ impl DesktopState {
     /// Applies an edit, then returns the view of the edited build.
     ///
     /// The edit stays when the calculation of the view fails, because the build is still valid.
-    fn edit<T>(
+    pub(crate) fn edit<T>(
         &self,
         edit: impl FnOnce(&mut AppState) -> Result<T, AppError>,
     ) -> Result<BuildView, String> {
@@ -57,7 +57,11 @@ impl DesktopState {
     }
 
     pub(crate) fn new_build(&self, game: Game) -> Result<BuildView, String> {
-        self.edit(|state| state.new_build(game))
+        self.edit(|state| {
+            state.new_build(game)?;
+            self.remember_last_build(state);
+            Ok(())
+        })
     }
 
     pub(crate) fn set_build_header(

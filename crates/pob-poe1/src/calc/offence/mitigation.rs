@@ -2,6 +2,7 @@
 
 use pob_core::mod_db::{EvalConfig, KeywordFlags, ModFlags, ModStore, ModType};
 
+use crate::calc::modlib;
 use crate::calc::setup::Env;
 
 const ELEMENTAL: [&str; 3] = ["Lightning", "Cold", "Fire"];
@@ -26,7 +27,7 @@ fn physical_resist(env: &Env<'_>, db: &dyn ModStore, cfg: &EvalConfig, average: 
     if ignore >= 100.0 {
         return 0.0;
     }
-    let armour = env.enemy.armour.max(0.0);
+    let armour = modlib::value(&env.enemy_db, &EvalConfig::default(), "Armour").max(0.0);
     let raw = average * db.more(&["CalcArmourAsThoughDealing"], cfg);
     let cap = env.constants.misc.enemy_physical_damage_reduction_cap;
     let reduction = env.enemy_db.sum(
@@ -198,7 +199,6 @@ pub(super) fn multiplier(
 ) -> f64 {
     if kind == "Physical" {
         return (1.0 - physical_resist(env, db, cfg, average) / 100.0)
-            * env.enemy.damage_taken_mult
             * damage_taken(env, cfg, kind);
     }
     let (element, resist) = resisted_by(env, db, cfg, kind);
@@ -236,7 +236,7 @@ pub(super) fn multiplier(
     } else {
         (resist - pen) * use_res
     };
-    (1.0 - effective / 100.0) * env.enemy.damage_taken_mult * damage_taken(env, cfg, kind)
+    (1.0 - effective / 100.0) * damage_taken(env, cfg, kind)
 }
 
 /// Enemy damage taken multiplier of impales: the hit damage taken modifiers
@@ -247,7 +247,5 @@ pub(super) fn impale_damage_taken(env: &Env<'_>) -> f64 {
         flags: ModFlags::HIT,
         ..EvalConfig::default()
     };
-    (1.0 + env.enemy_db.sum(ModType::Inc, &names, &cfg) / 100.0)
-        * env.enemy_db.more(&names, &cfg)
-        * env.enemy.damage_taken_mult
+    (1.0 + env.enemy_db.sum(ModType::Inc, &names, &cfg) / 100.0) * env.enemy_db.more(&names, &cfg)
 }

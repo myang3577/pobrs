@@ -16,6 +16,7 @@ import {
   importBuild,
   loadData,
   nodePoint,
+  openConfigTab,
   openTab,
   renderApp,
   submitImport,
@@ -109,18 +110,17 @@ describe("workbench", () => {
     await importBuild(POE1_XML);
     openTab("Notes");
     fireEvent.change(screen.getByLabelText("Build notes"), { target: { value: "Edited" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save notes" }));
     await screen.findByText("Unsaved changes");
     const switchGame = vi.spyOn(client, "switchGame");
 
     fireEvent.click(screen.getByRole("button", { name: "PoE 2" }));
-    const dialog = await screen.findByRole("dialog", { name: "Discard unsaved changes?" });
+    const dialog = await screen.findByRole("dialog", { name: "Save changes" });
     fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
     expect(switchGame).not.toHaveBeenCalled();
 
     fireEvent.click(screen.getByRole("button", { name: "PoE 2" }));
-    const again = await screen.findByRole("dialog", { name: "Discard unsaved changes?" });
-    fireEvent.click(within(again).getByRole("button", { name: "Discard changes" }));
+    const again = await screen.findByRole("dialog", { name: "Save changes" });
+    fireEvent.click(within(again).getByRole("button", { name: "Don't Save" }));
     await findHeader({ className: "Warrior", level: 1 });
     expect(switchGame).toHaveBeenCalledExactlyOnceWith("poe2");
   });
@@ -144,10 +144,12 @@ describe("workbench", () => {
     expect(screen.getByLabelText<HTMLSelectElement>("Slot of Main").value).toBe("Weapon 1");
     openTab("Items");
     expect(screen.getByLabelText("Item text").textContent).toContain("+10 to Strength");
-    openTab("Config");
-    expect(screen.getByLabelText<HTMLSelectElement>("Enemy boss tier").value).toBe("Pinnacle");
+    await openConfigTab();
+    expect(screen.getByText("Load game data to list config options.")).toBeInstanceOf(HTMLElement);
     openTab("Notes");
-    expect(screen.getByText(/Passive points: 120/u)).toBeInstanceOf(HTMLElement);
+    expect(screen.getByLabelText<HTMLTextAreaElement>("Build notes").value).toContain(
+      "Passive points: 120",
+    );
   });
 
   it("filters and sorts the calcs table", async () => {

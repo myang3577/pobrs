@@ -4,14 +4,14 @@
 // Indexes, zero, one, and geometry or format values read clearer as literals.
 /* oxlint-disable eslint/no-magic-numbers */
 
-import { BLANK_SETS, DEMO_SETS } from "./mock-build/sets";
+import { BLANK_SETS, DEMO_SETS, EMPTY_TREE_COUNTS } from "./mock-build/sets";
 import type { BuildView, Game, StatMap } from "./types";
 import { parseMockItemControls, parseMockItemCraftState } from "./mock-build/item-controls";
-import { EMPTY_TREE_COUNTS } from "./mock-build/sets/snapshots";
 import { TREE_VERSIONS } from "./mock-build/passive/demo-tree";
 import { classesForGame } from "../header/game-metadata";
 import { compatibleSlotsForItem } from "../header/item-slots";
 import { demoSkillGroups } from "./mock-build/skill-groups";
+import { mockVisibleOptions } from "./mock-build/config/options";
 import { recalculate } from "./mock-stats";
 import { supportedBreakdownStatsForGame } from "./mock-build/breakdown";
 
@@ -156,6 +156,8 @@ function demoBuild(game: Game, evaluated: boolean): BuildView {
       { kind: "bool", name: "usePowerCharges", value: "true" },
       { kind: "number", name: "enemyLevel", value: "84" },
     ],
+    config_placeholders: [],
+    visible_config_options: mockVisibleOptions(game),
     custom_mod_blocks: [],
     evaluated,
     flags: evaluated ? { Pathfinder: false, ChaosInoculation: false } : {},
@@ -234,3 +236,4 @@ function blankBuild(game: Game, evaluated: boolean): BuildView {
 
 export { BASE_STATS, GAME_STATS, blankBuild, demoBuild };
 export { TREE_VERSIONS, demoTree } from "./mock-build/passive/demo-tree";
+export { mockConfigOptions } from "./mock-build/config/options";

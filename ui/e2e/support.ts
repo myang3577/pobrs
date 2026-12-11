@@ -60,7 +60,7 @@ async function loadGameData(page: Page, game: "PoE 1" | "PoE 2"): Promise<void> 
 
 /** Imports build XML or a share code on the Import tab. */
 async function submitImportText(page: Page, input: string): Promise<void> {
-  await page.getByLabel("Build share code or XML").fill(input);
+  await page.getByLabel("Build share code, link, or XML").fill(input);
   await page.getByRole("button", { exact: true, name: "Import" }).click();
 }
 
@@ -100,7 +100,7 @@ async function saveBuildAs(page: Page, name: string): Promise<void> {
 /** Makes the active PoE 1 build dirty by changing the Bandit quest in Config. */
 async function makeDirtyViaBandit(page: Page, bandit = "Oak"): Promise<void> {
   await openTab(page, "Config");
-  await page.getByLabel("Bandit quest").selectOption(bandit);
+  await page.getByLabel("Bandit quest:").selectOption(bandit);
   await expect(page.getByText("Unsaved changes")).toBeVisible();
 }
 
@@ -180,7 +180,7 @@ function escapeRegExp(text: string): string {
 /** Confirms discarding unsaved changes via New Build and asserts the blank Lv 1 build loads. */
 async function discardToNewBuild(page: Page): Promise<void> {
   await page.getByRole("button", { name: "New Build" }).click();
-  await page.getByRole("button", { name: "Discard changes" }).click();
+  await page.getByRole("button", { name: "Don't Save" }).click();
   await expectHeader(page, { className: "Marauder", level: 1 });
   await expect(page.getByText("Unsaved changes")).toBeHidden();
 }

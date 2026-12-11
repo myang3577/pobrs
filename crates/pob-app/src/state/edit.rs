@@ -432,14 +432,20 @@ impl AppState {
 
     /// Replaces the notes of the active build. Blank notes remove them.
     ///
+    /// The UI calls this while the user types, so all changes of the notes between two other
+    /// edits are one undo entry. The notes do not change the calculation, so it stays valid.
+    ///
     /// # Errors
     ///
     /// Returns an error if no build is imported.
     pub fn update_notes(&mut self, notes: String) -> Result<(), AppError> {
-        self.recorded(|state| {
-            state.active_build_mut()?.notes = (!notes.trim().is_empty()).then_some(notes);
-            Ok(())
-        })
+        let (doc, _) = self.build.as_mut().ok_or(AppError::NoActiveBuild)?;
+        let notes = (!notes.trim().is_empty()).then_some(notes);
+        if doc.notes != notes {
+            self.history.record_notes(doc);
+            doc.notes = notes;
+        }
+        Ok(())
     }
 
     /// Writes the active build as `PoB` XML with refreshed `<Spec><URL>` links and `<PlayerStat>`

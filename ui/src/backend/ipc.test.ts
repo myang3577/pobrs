@@ -16,6 +16,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createIpcClient, errorMessage } from "./ipc";
 import type { Mock } from "vitest";
+import { VALID_BUILD_VIEW } from "../testing/build-view";
 import { ringBase } from "../tabs/items/base-picker/base-item-fixture";
 
 afterEach(() => {
@@ -28,6 +29,7 @@ type MockInvoke = Mock<InvokeFn>;
 const VALID_STATUS = {
   active_build: null,
   active_game: "poe1",
+  last_build_error: null,
   loaded_games: [],
   poe1: { game: "poe1", target_tree_version: "3_30", upstream_repo: "pob1" },
   poe2: { game: "poe2", target_tree_version: "0_5", upstream_repo: "pob2" },
@@ -58,60 +60,6 @@ const VALID_SKILL_GROUP = {
   main_active_skill: 1,
   slot: null,
   source: null,
-};
-
-const VALID_BUILD_VIEW = {
-  active_build_name: null,
-  active_config_set: 1,
-  active_item_set: 1,
-  active_skill_set: 1,
-  active_spec: 1,
-  all_items: [],
-  allocated_nodes: [1],
-  allocation_counts: { ascendancy: 0, points: 0, total: 1 },
-  ascend_class_name: null,
-  bandit: null,
-  can_redo: false,
-  can_undo: true,
-  class_name: "Marauder",
-  cluster_graph: { edges: [], nodes: [] },
-  config: [],
-  config_sets: [{ id: 1, title: "Default" }],
-  connected_classes: ["Marauder"],
-  custom_mod_blocks: [],
-  evaluated: true,
-  flags: {},
-  full_dps_skills: [],
-  game: "poe1",
-  is_dirty: false,
-  item_sets: [{ id: 1, title: "Default" }],
-  items: [],
-  jewel_items: [{ id: 3, raw: "Rarity: RARE\nBrood Eye\nCobalt Jewel", title: "Brood Eye" }],
-  jewel_sockets: [{ item_id: null, item_title: null, node_id: 7, node_name: "Jewel Socket" }],
-  level: 90,
-  level_auto: false,
-  main_socket_group: 1,
-  mastery_effects: {},
-  node_overrides: [],
-  notes: "",
-  pantheon_major: null,
-  pantheon_minor: null,
-  path_attribute: "strength",
-  secondary_ascendancy: 0,
-  skill_sets: [{ id: 1, title: "Default" }],
-  skills: [],
-  stats: { Life: 100 },
-  strings: {},
-  supported_breakdown_stats: ["Life"],
-  tree_annotations: {
-    anointed_nodes: [],
-    class_start_paths: [],
-    jewel_radii: [],
-    timeless_nodes: [],
-  },
-  tree_specs: [{ id: 1, title: "Default" }],
-  use_second_weapon_set: false,
-  warnings: [],
 };
 
 const VALID_TREE = {
@@ -183,11 +131,6 @@ function responseFor(command: string): unknown {
     }
     case "list_gems": {
       return VALID_GEMS;
-    }
-    case "list_saved_builds":
-    case "save_build":
-    case "delete_saved_build": {
-      return ["alpha", "beta"];
     }
     case "export_build": {
       return VALID_EXPORT;
@@ -288,10 +231,6 @@ describe("ipc client", () => {
     await client.exportBuild();
     await client.undoBuild();
     await client.redoBuild();
-    await expect(client.listSavedBuilds()).resolves.toStrictEqual(["alpha", "beta"]);
-    await client.saveBuild("alpha");
-    await client.loadSavedBuild("alpha");
-    await client.deleteSavedBuild("alpha");
 
     expect(invoke.mock.calls).toStrictEqual([
       ["toggle_passive_node", { nodeId: 42, weaponSet: 1 }],
@@ -333,10 +272,6 @@ describe("ipc client", () => {
       ["export_build"],
       ["undo_build", {}],
       ["redo_build", {}],
-      ["list_saved_builds"],
-      ["save_build", { name: "alpha" }],
-      ["load_saved_build", { name: "alpha" }],
-      ["delete_saved_build", { name: "alpha" }],
     ]);
   });
 

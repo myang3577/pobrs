@@ -91,8 +91,8 @@ compiled game data (`src-tauri/resources/data/`), and never merge a pull request
    `crates/pob-poe1/src/mod_parser/skills.txt`.
 3. Add domain-named regression tests (`offence/`, `defence/`, `skills/`, `jewels/`, `mod_parser/`)
    covering each changed rule.
-4. Parity only verifies mechanics that a corpus build uses. For each changed mechanic that no golden
-   snapshot covers, port the upstream `spec/System/` tests and add a build to `pobrs-parity`.
+4. Parity only verifies mechanics that a corpus build or an effect matrix case uses. For each changed
+   mechanic that neither covers, port the upstream `spec/System/` tests and add a build to `pobrs-parity`.
 
 ### 5. Refresh golden snapshots and verify parity
 
@@ -101,13 +101,16 @@ compiled game data (`src-tauri/resources/data/`), and never merge a pull request
    - **Important for PoE 2**: capture each build in an isolated LuaJIT process (one XML per
      `capture.sh` call, e.g. parallelized with `xargs -0 -I {} -P 6`) to avoid upstream cross-build
      state leaks documented in `docs/parity.md`.
+   - Capture the effect matrix of both games again with `tools/parity/capture_matrix.sh`. Then write
+     the ledger with `pob-parity write-ledger`. See `docs/parity.md`.
 2. Run full parity verification against the refreshed data and goldens (passing the worktree path
    to `--corpus`):
 
    ```sh
    mise exec -- cargo run --release --locked -p pob-parity -- verify \
      --corpus <pobrs-parity-dir> \
-     --data src-tauri/resources/data
+     --data src-tauri/resources/data \
+     --ledger crates/pob-parity/ledger
    ```
 
 3. Resolve every mismatch, unimplemented key, and build failure until verification succeeds.

@@ -3,6 +3,8 @@
 use std::path::PathBuf;
 use std::time::{SystemTime, UNIX_EPOCH};
 
+use pob_app::{SavedBuildList, SavedKind};
+
 use crate::DesktopState;
 use crate::tests::loaded_state;
 
@@ -67,15 +69,16 @@ fn failed_edit_does_not_change_history() -> TestResult {
 fn saved_builds_round_trip_and_clear_history() -> TestResult {
     let dir = TempBuilds::new("saved")?;
     let state = DesktopState::new(dir.0.clone(), dir.0.join("settings.json"));
-    assert_eq!(state.list_saved_builds()?, Vec::<String>::new());
+    assert_eq!(state.list_saved_builds()?, SavedBuildList::default());
 
     let loaded = loaded_state()?;
     loaded.toggle_passive_node(3, 0)?;
     let xml = loaded.export_build()?.xml;
     state.import_build(&xml)?;
     state.update_notes("saved notes".to_owned())?;
-    assert_eq!(state.save_build("My build")?, vec!["My build"]);
-    assert_eq!(state.list_saved_builds()?, vec!["My build"]);
+    let list = state.save_build("My build")?;
+    assert_eq!(state.list_saved_builds()?, list);
+    assert_eq!(list.builds[0].path, "My build");
 
     state.toggle_passive_node(2, 0)?;
     let view = state.load_saved_build("My build")?;
@@ -86,8 +89,9 @@ fn saved_builds_round_trip_and_clear_history() -> TestResult {
     assert!(state.load_saved_build("missing").is_err());
     assert!(state.load_saved_build("../My build").is_err());
     assert!(state.save_build("../escape").is_err());
-    assert!(state.delete_saved_build("../My build").is_err());
-    assert_eq!(state.delete_saved_build("My build")?, Vec::<String>::new());
-    assert!(state.delete_saved_build("My build").is_err());
+    let delete = |path| state.delete_saved(SavedKind::Build, path);
+    assert!(delete("../My build").is_err());
+    assert_eq!(delete("My build")?, SavedBuildList::default());
+    assert!(delete("My build").is_err());
     Ok(())
 }

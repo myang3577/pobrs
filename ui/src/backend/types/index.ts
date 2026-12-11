@@ -7,7 +7,6 @@ import type {
   GemOption,
   GroupWeaponSets,
   RankSupportGemsInput,
-  SkillCommands,
   SupportRankingResult,
   UpdateGemInput,
   UpdateSkillGroupInput,
@@ -28,9 +27,9 @@ import type {
   NodeOverrideView,
   NodePowerResult,
   PassiveAttribute,
+  PassiveTreeAnnotations,
   PowerStat,
   RankAnointsInput,
-  TreeChoiceCommands,
   TreeGraphView,
 } from "./tree";
 import type {
@@ -52,11 +51,10 @@ import type {
   CalcsSkillTarget,
   FullDpsSkillRow,
 } from "./calcs";
-import type { BuildDiff, LoadoutSelection, TreeSpecDiff } from "./compare";
-import type { CharacterCommands } from "./character";
+import type { ConfigSection, ConfigValue, ConfigView, CustomModBlockView } from "./config";
+import type { LoadoutSelection, NamedLoadout, TreeSpecDiff } from "./compare";
 import type { GameAssetManifest } from "./assets";
-import type { PassiveTreeAnnotations } from "../tree-annotations";
-import type { TimelessCommands } from "./timeless";
+import type { TopicCommands } from "./commands";
 
 /** Supported Path of Exile game variants. */
 type Game = "poe1" | "poe2";
@@ -89,6 +87,8 @@ interface AppStatus {
   readonly poe2_data_dir: string | null;
   /** Data directories that did not load at startup. */
   readonly restore_errors: readonly RestoreError[];
+  /** Why the build of the last launch did not open. `null` when it opened or there was none. */
+  readonly last_build_error: string | null;
 }
 
 /** Game data that did not load at startup. */
@@ -189,27 +189,6 @@ interface SkillGroupView {
   readonly is_persistent_buff: boolean;
 }
 
-type ConfigKind = "bool" | "number" | "text";
-
-interface ConfigView {
-  readonly name: string;
-  readonly kind: ConfigKind;
-  readonly value: string;
-}
-
-/** A custom modifier block of the active config set. */
-interface CustomModBlockView {
-  readonly title: string;
-  readonly enabled: boolean;
-  readonly text: string;
-}
-
-/** A config value sent to `set_config_input`. */
-type ConfigValue =
-  | { readonly type: "bool"; readonly value: boolean }
-  | { readonly type: "number"; readonly value: number }
-  | { readonly type: "text"; readonly value: string };
-
 /** The active build as PoB XML and as a share code. */
 interface ExportedBuild {
   readonly xml: string;
@@ -260,6 +239,10 @@ interface BuildView {
   /** All items in the build (equipped and unequipped), in build order. */
   readonly all_items: readonly BuildItemView[];
   readonly config: readonly ConfigView[];
+  /** Numbers that empty config fields stand for, for example from the boss preset. */
+  readonly config_placeholders: readonly ConfigView[];
+  /** Ids of the config options that the build uses. */
+  readonly visible_config_options: readonly string[];
   readonly custom_mod_blocks: readonly CustomModBlockView[];
   readonly notes: string;
   readonly allocated_nodes: readonly number[];
@@ -290,6 +273,7 @@ interface BuildView {
   readonly skill_sets: readonly NamedSetSummary[];
   readonly active_skill_set: number;
   readonly config_sets: readonly NamedSetSummary[];
+  readonly loadouts: readonly NamedLoadout[];
   readonly active_config_set: number;
   readonly active_build_name: string | null;
   readonly can_undo: boolean;
@@ -347,7 +331,7 @@ interface PickRequest {
 }
 
 /** Typed client for the Tauri commands. */
-interface IpcClient extends TimelessCommands, SkillCommands, TreeChoiceCommands, CharacterCommands {
+interface IpcClient extends TopicCommands {
   /** `true` for the in-memory demo backend, which does not run the Rust engine. */
   readonly isMock: boolean;
   getAppStatus: () => Promise<AppStatus>;
@@ -372,6 +356,8 @@ interface IpcClient extends TimelessCommands, SkillCommands, TreeChoiceCommands,
   /** Ranks catalog uniques by stat impact when equipped in a target slot. */
   rankUniquesForSlot: (input: RankUniquesInput) => Promise<UniqueRankingResult>;
   /** The `PoE` 2 runes and soul cores, sorted by name. Empty for `PoE` 1 or unloaded data. */
+  /** Lists the config options of a game. The list is empty when no data is loaded. */
+  listConfigOptions: (game: Game) => Promise<readonly ConfigSection[]>;
   listRunes: (game: Game) => Promise<readonly RuneOption[]>;
   /** The gems of the game, sorted by name. Empty when its data is not loaded. */
   listGems: (game: Game) => Promise<readonly GemOption[]>;
@@ -483,24 +469,6 @@ interface IpcClient extends TimelessCommands, SkillCommands, TreeChoiceCommands,
   undoBuild: () => Promise<BuildView>;
   /** Applies the last undone edit again. */
   redoBuild: () => Promise<BuildView>;
-  /** Names of the saved builds in alphabetical order. */
-  listSavedBuilds: () => Promise<readonly string[]>;
-  /** Saves the active build under the name. Returns the names of all saved builds. */
-  saveBuild: (name: string) => Promise<readonly string[]>;
-  /** Makes a saved build the active build. It clears the undo history. */
-  loadSavedBuild: (name: string) => Promise<BuildView>;
-  /** Evaluates a saved build for comparison without modifying the active build or history. */
-  evaluateSavedBuild: (name: string) => Promise<BuildView>;
-  /** Structural diff from the active build to a saved build. Changes nothing. */
-  compareSavedBuild: (name: string) => Promise<BuildDiff>;
-  /** Deletes a saved build. Returns the names of the remaining saved builds. */
-  deleteSavedBuild: (name: string) => Promise<readonly string[]>;
-  /** Opens a native OS picker dialog. Returns `undefined` when the user cancels. */
-  pickPath: (request: PickRequest) => Promise<string | undefined>;
-  /** Imports a build from an XML or share-code file on disk. */
-  importBuildFile: (path: string) => Promise<BuildImportSummary>;
-  /** Writes the active build XML to a file on disk without marking it as a saved build. */
-  exportBuildFile: (path: string) => Promise<void>;
 }
 
 export type {
@@ -510,10 +478,6 @@ export type {
   BuildImportSummary,
   BuildSummary,
   BuildView,
-  ConfigKind,
-  ConfigValue,
-  ConfigView,
-  CustomModBlockView,
   DuplicateSetInput,
   ExportedBuild,
   Game,
@@ -542,6 +506,7 @@ export type {
   ItemSlotDiff,
   LoadoutSelection,
   MasteryChange,
+  NamedLoadout,
   SkillGroupDiff,
   TreeSpecDiff,
   WeaponSetDiff,
@@ -553,6 +518,7 @@ export type {
   CalcsSkillTarget,
   FullDpsSkillRow,
 } from "./calcs";
+export type { ConfigKind, ConfigValue, ConfigView, CustomModBlockView } from "./config";
 export type {
   AddGemInput,
   GemColor,
@@ -587,6 +553,15 @@ export type {
   VariantOption,
   VariantSlot,
 } from "./items";
+export type {
+  BuildFileCommands,
+  BuildLink,
+  SavedBuildEntry,
+  SavedBuildList,
+  SavedKind,
+  SharedItem,
+  SharedItemCommands,
+} from "./build-files";
 export type { ClassChangeInput, SetBuildHeaderInput, SetCharacterChoicesInput } from "./character";
 export type { ExtraTreeImage, GameAssetManifest, SpriteRect } from "./assets";
 export type {

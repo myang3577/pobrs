@@ -1,0 +1,8 @@
+poe1/mods/#% increased Firestorm explosion Area of Effect
+poe1/mods/#% reduced Essence Drain and Soulrend Projectile Speed
+poe1/mods/Arrow Dancing
+poe1/mods/Caustic Arrow and Scourge Arrow fire #% more projectiles
+poe1/mods/Essence Drain and Soulrend fire # additional Projectiles
+poe1/mods/Mirror Arrow and Mirror Arrow Clones deal #% increased Damage
+poe1/mods/Mirror Arrow and Mirror Arrow Clones have #% increased Attack Speed
+poe1/mods/Summoned Agony Crawler fires # additional Projectiles

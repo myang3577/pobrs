@@ -21,6 +21,30 @@ fn loaded_state_with_config(config_set: &str) -> Result<DesktopState, Box<dyn st
 }
 
 #[test]
+fn the_boss_tier_replaces_the_saved_placeholders_of_the_enemy() -> TestResult {
+    let state = loaded_state_with_config(
+        r#"<Placeholder name="enemyFireResist" number="50"/>
+        <Placeholder name="ScorchStacks" number="1"/>"#,
+    )?;
+    let view = state.set_config_input(
+        "enemyIsBoss".to_owned(),
+        ConfigValuePayload::Text {
+            value: "None".to_owned(),
+        },
+    )?;
+    let values = |name: &str| -> Vec<&str> {
+        let placeholders = view.config_placeholders.iter();
+        placeholders
+            .filter(|entry| entry.name == name)
+            .map(|entry| entry.value.as_str())
+            .collect()
+    };
+    assert_eq!(values("enemyFireResist"), ["0"]);
+    assert_eq!(values("ScorchStacks"), ["1"]);
+    Ok(())
+}
+
+#[test]
 fn set_config_input_updates_and_appends_inputs() -> TestResult {
     let state = loaded_state()?;
     let view = state.set_config_input(

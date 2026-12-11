@@ -100,20 +100,28 @@ fn wither_source(sources: &mut AilmentSources, player_db: &ModDB<'_>, cfg: &Eval
         .push(Mod::number("WitherEffectStack", ModType::Max, effect).with_source("Wither"));
 }
 
-/// Makes the enemy take increased chaos damage for each Withered stack, up to the stack limit
-/// (`CalcPerform.lua:861-865`).
+/// Makes the enemy and the player take increased chaos damage for each Withered stack, up to the
+/// stack limit (`CalcPerform.lua:861-869`).
 fn apply_wither(env: &mut Env<'_>) {
     let cfg = EvalConfig::default();
-    let Some(effect) = env.db.max_val(&["WitherEffectStack"], &cfg) else {
-        return;
-    };
-    env.db
-        .add_mod(Mod::flag("Condition:CanWither").with_source("Config"));
     let stacks = ModTag::Multiplier(MultiplierTag {
         limit: Some(WITHER_STACK_LIMIT),
         var: "WitheredStack".to_owned(),
         ..MultiplierTag::default()
     });
+    if env.db.flag(&["Condition:CanBeWithered"], &cfg) {
+        let effect = WITHER_STACK_EFFECT * modifier(&env.db, &cfg, &["WitherEffectOnSelf"]);
+        env.db.add_mod(
+            Mod::number("ChaosDamageTaken", ModType::Inc, effect)
+                .with_source("Withered")
+                .with_tag(stacks.clone()),
+        );
+    }
+    let Some(effect) = env.db.max_val(&["WitherEffectStack"], &cfg) else {
+        return;
+    };
+    env.db
+        .add_mod(Mod::flag("Condition:CanWither").with_source("Config"));
     env.enemy_db.add_mod(
         Mod::number("ChaosDamageTaken", ModType::Inc, effect)
             .with_source("Withered")

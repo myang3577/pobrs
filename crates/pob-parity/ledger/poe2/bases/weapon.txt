@@ -1,0 +1,90 @@
+poe2/bases/Adept Rune in caster
+poe2/bases/Aldur's Legacy in caster
+poe2/bases/Ancient Rune of the Horde in sceptre
+poe2/bases/Aromatic Sceptre
+poe2/bases/Astrid's Creativity in caster
+poe2/bases/Bear Idol in sceptre
+poe2/bases/Betrayal of Aldur in caster
+poe2/bases/Boar Idol in sceptre
+poe2/bases/Breath of Aldur in caster
+poe2/bases/Cat Idol in sceptre
+poe2/bases/Chiming Staff
+poe2/bases/Devotional Sceptre
+poe2/bases/Devouring Sceptre
+poe2/bases/Fox Idol in sceptre
+poe2/bases/Greater Adept Rune in caster
+poe2/bases/Greater Resolve Rune in caster
+poe2/bases/Greater Robust Rune in caster
+poe2/bases/Hallowed Sceptre
+poe2/bases/Hawk Idol in sceptre
+poe2/bases/Idol of Alira in sceptre
+poe2/bases/Idol of Eeshta in sceptre
+poe2/bases/Idol of Egrin in sceptre
+poe2/bases/Idol of Eramir in sceptre
+poe2/bases/Idol of Greust in sceptre
+poe2/bases/Idol of Grold in sceptre
+poe2/bases/Idol of Kraityn in sceptre
+poe2/bases/Idol of Maxarius in sceptre
+poe2/bases/Idol of Oak in sceptre
+poe2/bases/Idol of Ralakesh in sceptre
+poe2/bases/Idol of Silk in sceptre
+poe2/bases/Idol of Sirrius in sceptre
+poe2/bases/Idol of Thruldana in sceptre
+poe2/bases/Idol of Yeena in sceptre
+poe2/bases/Idol of the Martyr in sceptre
+poe2/bases/Idol of the Pharisee in sceptre
+poe2/bases/Idol of the Sycophant in sceptre
+poe2/bases/Ire of Aldur in caster
+poe2/bases/Jiquani's Soul Core of Abundance in caster
+poe2/bases/Jiquani's Soul Core of Automation in caster
+poe2/bases/Jiquani's Soul Core of Malediction in caster
+poe2/bases/Jiquani's Soul Core of Munitions in caster
+poe2/bases/Jiquani's Soul Core of Quaking in caster
+poe2/bases/Jiquani's Soul Core of Radiance in caster
+poe2/bases/Jiquani's Soul Core of Rallying in caster
+poe2/bases/Jiquani's Soul Core of Rippling in caster
+poe2/bases/Jiquani's Soul Core of Severing in caster
+poe2/bases/Jiquani's Soul Core of Snares in caster
+poe2/bases/Jiquani's Soul Core of Squalls in caster
+poe2/bases/Jiquani's Soul Core of Targeting in caster
+poe2/bases/Jiquani's Soul Core of Thundering in caster
+poe2/bases/Legacy of Rondel de Ezo in buckler
+poe2/bases/Lesser Adept Rune in caster
+poe2/bases/Lesser Resolve Rune in caster
+poe2/bases/Lesser Robust Rune in caster
+poe2/bases/Lupine Sceptre
+poe2/bases/Masterwork Rune in caster
+poe2/bases/Ochre Sceptre
+poe2/bases/Owl Idol in sceptre
+poe2/bases/Ox Idol in sceptre
+poe2/bases/Panther Idol in sceptre
+poe2/bases/Passion of Aldur in caster
+poe2/bases/Perfect Adept Rune in caster
+poe2/bases/Perfect Resolve Rune in caster
+poe2/bases/Perfect Robust Rune in caster
+poe2/bases/Pious Sceptre
+poe2/bases/Primate Idol in sceptre
+poe2/bases/Rabbit Idol in sceptre
+poe2/bases/Rattling Sceptre
+poe2/bases/Resolve Rune in caster
+poe2/bases/Robust Rune in caster
+poe2/bases/Rune of Acrobatics in caster
+poe2/bases/Rune of Consistency in caster
+poe2/bases/Rune of Renown in caster
+poe2/bases/Rune of Vitality in caster
+poe2/bases/Rune of the Hunt in sceptre
+poe2/bases/Serle's Triumph in caster
+poe2/bases/Shrine Sceptre, FourSceptre6a
+poe2/bases/Shrine Sceptre, FourSceptre6b
+poe2/bases/Shrine Sceptre, FourSceptre6c
+poe2/bases/Snake Idol in sceptre
+poe2/bases/Stag Idol in sceptre
+poe2/bases/Stoat Idol in sceptre
+poe2/bases/Stoic Sceptre
+poe2/bases/Thrud's Might in caster
+poe2/bases/Warding Rune of Bodyguards in sceptre
+poe2/bases/Warding Rune of Equinox in caster
+poe2/bases/Warding Rune of Hollowing in caster
+poe2/bases/Warding Rune of Salvaging in sceptre
+poe2/bases/Wolf Idol in sceptre
+poe2/bases/Xipocado's Soul Core of Dominion in sceptre

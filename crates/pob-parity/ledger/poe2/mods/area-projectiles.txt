@@ -1,0 +1,3 @@
+poe2/mods/#% increased Area of Effect while Unarmed
+poe2/mods/#% increased Projectile Attack Damage per # Accuracy Rating
+poe2/mods/Cannot use Projectile Attacks

@@ -26,7 +26,7 @@ use pob_core::breakdown::StatBreakdown;
 use pob_core::build_xml::BuildDocument;
 use pob_core::mod_db::{EvalConfig, ModStore, ModType};
 use pob_data_gen::constants::Poe2Constants;
-use pob_data_gen::game_data::GameDataBundle;
+use pob_data_gen::game_data::{ConfigUsage, GameDataBundle};
 use pob_data_gen::tree::PassiveTreeData;
 
 pub use breakdown::{CalcError, SUPPORTED_BREAKDOWN_STATS, stat_breakdown};
@@ -72,13 +72,25 @@ pub fn calculate_build(
         data,
         constants,
     };
-    calculate_with(doc, game, None)
+    calculate_with(doc, game, None, None)
+}
+
+/// Calculates like [`calculate_build`], and tells how the build uses the config options.
+#[must_use]
+pub fn calculate_build_with_config(
+    doc: &BuildDocument,
+    game: Poe2GameData<'_>,
+) -> (CalcResult, ConfigUsage) {
+    let mut usage = ConfigUsage::default();
+    let result = calculate_with(doc, game, None, Some(&mut usage));
+    (result, usage)
 }
 
 fn calculate_with(
     doc: &BuildDocument,
     game: Poe2GameData<'_>,
     mut breakdown: Option<&mut StatBreakdown>,
+    config_usage: Option<&mut ConfigUsage>,
 ) -> CalcResult {
     // Adoption removes the merged granted groups, so the gem requirements must count the result.
     let adopted = skill::with_adopted_legacy_groups(doc, game.data);
@@ -97,6 +109,9 @@ fn calculate_with(
     if let Some(adopted) = &adopted {
         adopted.align_reservations(&mut out.group_spirit_reservations);
         adopted.align_full_dps_rows(&mut out.full_dps_skills);
+    }
+    if let Some(usage) = config_usage {
+        *usage = config::usage::of_build(&env, &doc, game, &out);
     }
     CalcResult {
         output: out,
@@ -309,9 +324,10 @@ mod tests {
                 .sum(ModType::Base, &["Multiplier:GrandSpectrum"], &cfg),
             1.0
         );
-        let minion_mods = env
+        let mut minion_mods = env
             .db
             .tabulate(Some(ModType::List), &["MinionModifier"], &cfg);
+        minion_mods.retain(|entry| entry.source_mod.source.as_deref() != Some("Config"));
         assert_eq!(minion_mods.len(), 1);
         let ModValue::ListEntry(outer) = &minion_mods[0].value else {
             return Err("expected ListEntry".to_owned());

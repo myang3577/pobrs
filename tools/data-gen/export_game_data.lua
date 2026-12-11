@@ -254,6 +254,7 @@ local function encode_gem(id, gem)
 		{ "additional_granted_effect_ids", array(additional_granted_effect_ids(gem), str) },
 		{ "granted_effect_display_order", array(gem.grantedEffectDisplayOrder or {}, num) },
 		{ "tags", array(true_keys(gem.tags), str) },
+		{ "gem_family", opt(gem.gemFamily, str) },
 		{ "req_str", num(gem.reqStr or 0) },
 		{ "req_dex", num(gem.reqDex or 0) },
 		{ "req_int", num(gem.reqInt or 0) },
@@ -636,6 +637,8 @@ file:write(',\n"legion":', legion_json)
 if index_json then
 	file:write(',\n"timeless_index":', index_json)
 end
+file:write(',\n"boss_skills":', dofile(script_dir .. "/export_boss_skills.lua")(src, codec))
+file:write(',\n"config_options":', dofile(script_dir .. "/export_config_options.lua")(codec, game, script_dir))
 file:write("\n}\n")
 file:close()
 

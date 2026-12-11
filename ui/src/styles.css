@@ -105,16 +105,38 @@ label.check {
   color: var(--accent);
 }
 
-.combat-toggles {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
-  gap: 0 0.75rem;
+.config-sections {
+  columns: 20rem;
+  column-gap: 0.75rem;
 }
 
-.combat-toggles .config-group {
-  flex-direction: column;
-  flex-wrap: nowrap;
-  gap: 0.35rem;
+.config-section {
+  display: block;
+}
+
+.config-section summary {
+  color: var(--accent);
+  cursor: pointer;
+}
+
+.config-heading {
+  break-inside: avoid;
+}
+
+.config-heading h4 {
+  margin: 0.4rem 0 0.1rem;
+}
+
+.config-option {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.2rem 0;
+  break-inside: avoid;
+}
+
+.config-heading .config-option {
+  padding-left: 0.75rem;
 }
 
 .custom-mods {
@@ -1130,14 +1152,64 @@ td {
   font-variant-numeric: tabular-nums;
 }
 
+.notes-toolbar,
+.notes-color-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.notes-text {
+  display: grid;
+  max-height: 65vh;
+  min-height: 16rem;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  background: var(--panel);
+}
+
+/* The text area lies over the colored text. Both must wrap the text at the same places. */
+.notes-text > pre,
+.notes-text > textarea {
+  grid-area: 1 / 1;
+  margin: 0;
+  padding: 0.5rem;
+  overflow: hidden;
+  border: 0;
+  background: transparent;
+  color: #fff;
+  font: inherit;
+  letter-spacing: normal;
+  line-height: 1.4;
+  overflow-wrap: break-word;
+  resize: none;
+  tab-size: 4;
+  white-space: pre-wrap;
+}
+
+.notes-text > textarea {
+  color: transparent;
+  caret-color: #fff;
+}
+
+.notes-code {
+  opacity: 0.55;
+}
+
 .builds-save {
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-end;
   gap: 0.5rem;
 }
 
 .builds-save label {
   flex: 1;
+}
+
+.builds-save [role="note"] {
+  flex-basis: 100%;
+  margin: 0;
 }
 
 .builds-list {
@@ -1151,11 +1223,40 @@ td {
 
 .builds-list li {
   display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.builds-list li[data-kind="folder"] .builds-row > span::before {
+  content: "📁 ";
+}
+
+.builds-row,
+.builds-entry-form,
+.builds-toolbar,
+.builds-new-folder,
+.builds-path {
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem;
 }
 
-.builds-list li span {
+.builds-entry-form {
+  align-items: flex-end;
+  padding: 0.5rem;
+  border: 1px solid var(--border);
+}
+
+.builds-path {
+  flex-basis: 100%;
+}
+
+.builds-path [aria-current="true"] {
+  font-weight: bold;
+}
+
+.builds-row > span {
   flex: 1;
   overflow-wrap: anywhere;
 }

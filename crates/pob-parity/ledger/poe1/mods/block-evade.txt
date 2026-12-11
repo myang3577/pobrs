@@ -1,0 +1,8 @@
+poe1/mods/#% more chance to Evade Melee Attacks
+poe1/mods/+# to Armour and Evasion Rating per #% Chance to Block Attack Damage
+poe1/mods/+#% Chance to Block Attack Damage per #% Chance to Block on Equipped Shield
+poe1/mods/+#% chance to Suppress Spell Damage per Fortification
+poe1/mods/Chance to Evade Hits is based off of #% of your Ward instead of your Evasion Rating
+poe1/mods/Maximum Energy Shield is increased by Chance to Block Spell Damage
+poe1/mods/Templar: +#% Chance to Block Attack and Spell Damage
+poe1/mods/Trigger Level # Shield Shatter when you Block

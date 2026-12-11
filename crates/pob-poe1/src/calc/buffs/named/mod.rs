@@ -1,7 +1,8 @@
 //! Named global buffs applied after skills and flasks (`Onslaught`, `Arcane Surge`, and
 //! `Consecrated Ground`).
 
-mod might;
+mod convergence;
+mod self_debuffs;
 
 use pob_core::mod_db::{EvalConfig, Mod, ModFlags, ModStore, ModTag, ModType, MultiplierTag};
 
@@ -134,10 +135,68 @@ fn leeching_at_full_pool(env: &mut Env<'_>, cfg: &EvalConfig) {
     }
 }
 
+fn adrenaline(env: &mut Env<'_>, cfg: &EvalConfig) {
+    if !env.db.flag(&["Adrenaline"], cfg) && !has_condition(env, "Adrenaline") {
+        return;
+    }
+    let effect = 1.0 + env.db.sum(ModType::Inc, &["BuffEffectOnSelf"], cfg) / 100.0;
+    for (name, kind, amount, flags) in [
+        ("Damage", ModType::Inc, 100.0, ModFlags::NONE),
+        ("Speed", ModType::Inc, 25.0, ModFlags::ATTACK),
+        ("Speed", ModType::Inc, 25.0, ModFlags::CAST),
+        ("MovementSpeed", ModType::Inc, 25.0, ModFlags::NONE),
+        (
+            "PhysicalDamageReduction",
+            ModType::Base,
+            10.0,
+            ModFlags::NONE,
+        ),
+    ] {
+        env.db.add_mod(
+            Mod::number(name, kind, (amount * effect).floor())
+                .with_flags(flags)
+                .with_source("Adrenaline"),
+        );
+    }
+}
+
+/// Unholy Might converts physical damage to chaos damage, and Chaotic Might adds it as extra chaos
+/// damage (`CalcPerform.lua:765-780`).
+fn mights(env: &mut Env<'_>, cfg: &EvalConfig) {
+    let effect = 1.0 + env.db.sum(ModType::Inc, &["BuffEffectOnSelf"], cfg) / 100.0;
+    if env.db.flag(&["UnholyMight"], cfg) || has_condition(env, "UnholyMight") {
+        let source = "Unholy Might";
+        let penetration = env
+            .db
+            .sum(ModType::Base, &["UnholyMightAlsoChaosPenetration"], cfg);
+        for m in [
+            Mod::number(
+                "PhysicalDamageConvertToChaos",
+                ModType::Base,
+                (100.0 * effect).floor(),
+            ),
+            Mod::number("ChaosPenetration", ModType::Base, penetration * effect),
+            Mod::flag("Condition:CanWither"),
+        ] {
+            env.db.add_mod(m.with_source(source));
+        }
+    }
+    if env.db.flag(&["ChaoticMight"], cfg) || has_condition(env, "ChaoticMight") {
+        let gain = (30.0 * effect).floor();
+        env.db.add_mod(
+            Mod::number("PhysicalDamageGainAsChaos", ModType::Base, gain)
+                .with_source("Chaotic Might"),
+        );
+    }
+}
+
 pub(super) fn apply_named_buffs(env: &mut Env<'_>, out: &mut Poe1CalcOutput) {
     let cfg = EvalConfig::default();
     elusive(env, &cfg, out);
+    adrenaline(env, &cfg);
+    mights(env, &cfg);
     leeching_at_full_pool(env, &cfg);
+    self_debuffs::apply(env);
     // `DisableWeapons` (Manifested Dancing Dervishes) leaves the player unarmed
     // (`CalcPerform.lua:3585-3591`).
     if env.db.flag(&["DisableWeapons"], &cfg) {
@@ -172,7 +231,7 @@ pub(super) fn apply_named_buffs(env: &mut Env<'_>, out: &mut Poe1CalcOutput) {
             .add_mod(Mod::number("MovementSpeed", ModType::Inc, effect).with_source("Onslaught"));
     }
     tailwind(env, &cfg);
-    might::apply(env);
+    convergence::apply(env, &cfg);
     if has_condition(env, "CanHaveSoulEater") {
         soul_eater(env, &cfg);
     }
@@ -262,8 +321,5 @@ fn apply_consecrated_ground(env: &mut Env<'_>) {
         .add_mod(Mod::number("LifeRegenPercent", ModType::Base, 5.0 * effect).with_source(source));
     env.db.add_mod(
         Mod::number("Accuracy", ModType::Inc, (accuracy * effect).floor()).with_source(source),
-    );
-    env.db.add_mod(
-        Mod::number("CurseEffectOnSelf", ModType::Inc, -50.0 * effect).with_source(source),
     );
 }

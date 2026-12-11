@@ -22,6 +22,7 @@ import {
 import type { LoadoutKey, LoadoutPreset, LoadoutSets } from "./loadout-presets";
 import { useRef, useState } from "react";
 import { Modal } from "../Modal";
+import { NamedLoadouts } from "./NamedLoadouts";
 import { PresetList } from "./PresetList";
 
 interface LoadoutModalProps {
@@ -139,6 +140,14 @@ function LoadoutModal({ build, onApply, onClose }: LoadoutModalProps): JSX.Eleme
 
   return (
     <Modal title="Loadout" onClose={onClose}>
+      <NamedLoadouts
+        loadouts={build.loadouts}
+        busy={busy}
+        blockedReason={blockedReason}
+        onApply={(loadout) => {
+          void apply(loadout);
+        }}
+      />
       {renderPickers({
         build,
         disabled: busy,

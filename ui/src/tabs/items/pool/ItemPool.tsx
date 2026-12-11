@@ -60,6 +60,7 @@ interface ItemPoolProps extends Omit<
   readonly onDeleteItems?: ((itemIds: readonly number[]) => Promise<boolean>) | undefined;
   readonly onEquipPoolItem?: ((itemId: number, slot: string) => Promise<boolean>) | undefined;
   readonly onDuplicatePoolItem?: ((itemId: number) => Promise<boolean>) | undefined;
+  readonly onShareItem?: ((itemId: number) => void) | undefined;
   readonly onPreviewEquip?: PreviewEquipFn | undefined;
 }
 
@@ -195,6 +196,7 @@ function ItemPool(props: ItemPoolProps): JSX.Element {
               onEdit={actions.handleEdit}
               onEquipToSlot={wrapRowAction(props.onEquipPoolItem, runExclusive)}
               onDuplicate={wrapRowAction(props.onDuplicatePoolItem, runExclusive)}
+              onShare={props.onShareItem}
               onRequestDelete={actions.handleRequestDelete}
               onConfirmDelete={actions.handleConfirmDelete}
               onCancelDelete={actions.handleCancelDelete}

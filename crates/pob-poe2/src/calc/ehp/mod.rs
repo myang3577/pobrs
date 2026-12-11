@@ -2,6 +2,8 @@
 
 mod avoidance;
 mod damage_chance;
+mod enemy_defaults;
+mod enemy_degen;
 mod extra;
 mod hitpool;
 mod life_loss;
@@ -18,6 +20,7 @@ use pob_data_gen::constants::Poe2Constants;
 
 use self::avoidance::{deflection, evasion};
 use self::damage_chance::configured_damage_chance;
+pub(in crate::calc) use self::enemy_defaults::options as enemy_option_defaults;
 pub(in crate::calc) use self::extra::emit_pre_defence_gear;
 pub(super) use self::hitpool::life_recoverable as calculate_life_recoverable;
 pub(super) use self::hitpool::reservations as calculate_reservations;
@@ -30,10 +33,6 @@ pub(super) use self::recovery::calculate as calculate_recovery;
 use super::output::CalcOutput;
 use super::setup::Env;
 
-/// Default enemy critical hit chance in percent.
-const ENEMY_CRIT_CHANCE: f64 = 5.0;
-/// Default enemy critical damage bonus in percent.
-const ENEMY_CRIT_DAMAGE: f64 = 30.0;
 /// Armour ratio of the armour formula (`data.misc.ArmourRatio`).
 pub(super) const ARMOUR_RATIO: f64 = 10.0;
 /// Number of incoming hit damage types in `[Physical, Lightning, Cold, Fire, Chaos]`.
@@ -68,6 +67,10 @@ pub(super) fn number(out: &CalcOutput, name: &str) -> f64 {
 }
 
 fn armour_reduction(armour: f64, raw: f64) -> f64 {
+    // Armour removes all of a hit without damage (`calcs.armourReductionF`).
+    if armour > 0.0 && raw <= 0.0 {
+        return 100.0;
+    }
     armour_reduction_fractional(armour, raw).round()
 }
 
@@ -96,7 +99,7 @@ fn enemy_crit(env: &Env, configured_evade: f64, out: &mut CalcOutput) -> f64 {
             _ => env
                 .config
                 .number("enemyCritChance")
-                .unwrap_or(ENEMY_CRIT_CHANCE),
+                .unwrap_or(enemy_defaults::CRIT_CHANCE),
         };
         let inc = 1.0
             + env.db.sum(ModType::Inc, &["EnemyCritChance"], &c) / 100.0
@@ -114,7 +117,7 @@ fn enemy_crit(env: &Env, configured_evade: f64, out: &mut CalcOutput) -> f64 {
     let crit_dmg_base = env
         .config
         .number("enemyCritDamage")
-        .unwrap_or(ENEMY_CRIT_DAMAGE)
+        .unwrap_or(enemy_defaults::CRIT_DAMAGE)
         + env.enemy_db.sum(ModType::Base, &["CritMultiplier"], &c);
     let crit_dmg_inc = 1.0
         + env
@@ -151,31 +154,12 @@ impl Mitigation {
 }
 
 fn enemy_damages(env: &Env, constants: &Poe2Constants) -> ([f64; TYPE_COUNT], f64) {
-    let boss = env.config.text("enemyIsBoss").unwrap_or("Pinnacle");
-    let dps_mult = match boss {
-        "None" => env.misc.normal_enemy_dps_mult,
-        "Boss" => env.misc.std_boss_dps_mult,
-        "Uber" => env.misc.uber_boss_dps_mult,
-        _ => env.misc.pinnacle_boss_dps_mult,
-    };
-    let chaos_div = if boss == "Uber" { 4.0 } else { 2.5 };
-    let base = constants.monster_tables.damage.at_level(env.enemy_level);
-    let default_ele = (base * 1.5 * dps_mult).round();
-    let default_chaos = (default_ele / chaos_div).round();
-    let mut damages = [0.0; TYPE_COUNT];
-    for (idx, name) in TYPE_NAMES.iter().enumerate() {
-        let fallback = if idx == 4 { default_chaos } else { default_ele };
-        damages[idx] = env
-            .config
-            .number(&format!("enemy{name}Damage"))
-            .unwrap_or(fallback)
-            .max(0.0);
+    let (defaults, default_pen) = enemy_defaults::damages(env, constants);
+    let mut damages = defaults;
+    for (damage, name) in damages.iter_mut().zip(TYPE_NAMES) {
+        let configured = env.config.number(&format!("enemy{name}Damage"));
+        *damage = configured.unwrap_or(*damage).max(0.0);
     }
-    let default_pen = match boss {
-        "Pinnacle" => env.misc.pinnacle_boss_pen,
-        "Uber" => env.misc.uber_boss_pen,
-        _ => 0.0,
-    };
     (damages, default_pen)
 }
 
@@ -363,6 +347,7 @@ pub(super) fn calculate(
         &taken_hits,
         (configured_not_hit, effective_deflect_multi, total_damage),
     );
+    enemy_degen::calculate(env, &damages, out);
 }
 
 fn enemy_accuracy(env: &Env, constants: &Poe2Constants) -> f64 {
@@ -481,7 +466,10 @@ fn record_ehp(
 
 fn enemy_skill_time(env: &Env) -> f64 {
     let c = cfg();
-    let base_ms = env.config.number("enemySpeed").unwrap_or(700.0);
+    let base_ms = env
+        .config
+        .number("enemySpeed")
+        .unwrap_or(enemy_defaults::SKILL_TIME);
     let speed_inc = env.enemy_db.sum(ModType::Inc, &["Speed"], &c);
     let chains_cap = env.misc.temporal_chains_effect_cap;
     let unaffected = env.enemy_db.flag(&["UnaffectedBySlows"], &c);

@@ -39,6 +39,7 @@ import { parseTreeChoices, parseTreeFields } from "./tree";
 import { parseAllocationCounts } from "./tree/allocation-counts";
 import { parseGroupWeaponSets } from "./gems";
 import { parseItemView } from "./items";
+import { parseLoadouts } from "./compare/loadouts";
 
 function parseGameInfo(value: unknown, command: string, field: string): GameInfo {
   const obj = expectRecord(value, command, field);
@@ -80,6 +81,7 @@ function parseAppStatus(value: unknown, command: string): AppStatus {
   return {
     active_build: parseBuildSummary(obj["active_build"], command),
     active_game: parseGameValue(obj["active_game"], command, "active_game"),
+    last_build_error: expectNullableString(obj, "last_build_error", command),
     loaded_games: loadedGames,
     poe1: parseGameInfo(obj["poe1"], command, "poe1"),
     poe1_data_dir: expectNullableString(obj, "poe1_data_dir", command),
@@ -232,6 +234,9 @@ function parseBuildView(value: unknown, command: string): BuildView {
     config: expectArray(obj, "config", command).map((entry, idx) =>
       parseConfigView(entry, command, idx),
     ),
+    config_placeholders: expectArray(obj, "config_placeholders", command).map((entry, idx) =>
+      parseConfigView(entry, command, idx),
+    ),
     config_sets: parseSetSummaries(obj, "config_sets", command),
     evaluated: expectBoolean(obj, "evaluated", command),
     flags: parseBooleanMap(obj, "flags", command),
@@ -243,6 +248,7 @@ function parseBuildView(value: unknown, command: string): BuildView {
       parseItemView(entry, command, idx),
     ),
     level: expectNumber(obj, "level", command),
+    loadouts: parseLoadouts(obj, command),
     main_socket_group: expectNumber(obj, "main_socket_group", command),
     mastery_effects: parseNumberMap(obj, "mastery_effects", command),
     non_finite_stats: parseNonFiniteStats(obj, command),
@@ -259,6 +265,7 @@ function parseBuildView(value: unknown, command: string): BuildView {
     tree_specs: parseSetSummaries(obj, "tree_specs", command),
     tree_version: expectNullableString(obj, "tree_version", command),
     use_second_weapon_set: expectBoolean(obj, "use_second_weapon_set", command),
+    visible_config_options: parseStringArray(obj, "visible_config_options", command),
     warnings: parseStringArray(obj, "warnings", command),
     ...parseTreeChoices(obj, command),
     ...parseTreeFields(obj, command),
@@ -287,6 +294,7 @@ export {
   parseExportedBuild,
   parseOptionalBuildView,
 };
-export { parseOptionalPath, parseSavedBuildNames } from "./primitives";
+export { parseOptionalPath } from "./primitives";
+export { parseConfigSections } from "./config";
 export { parseCalcsInspectView, parseOptionalStatBreakdown } from "./breakdown";
 export { parseItemDiffPreview, parseNodeDiffPreview, parseOptionalTreeGraphView } from "./tree";

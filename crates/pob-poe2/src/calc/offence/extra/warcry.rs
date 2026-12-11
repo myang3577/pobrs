@@ -231,6 +231,18 @@ pub(in crate::calc::offence) struct ExertedAttacks {
     max_hit: bool,
 }
 
+/// Whether warcries can exert the skill.
+fn exertable(ctx: &PassContext<'_>) -> bool {
+    !NEVER_EXERTED_TYPES
+        .iter()
+        .any(|kind| ctx.setup.types.contains(*kind))
+}
+
+/// Whether the config shows the hit with all warcries instead of the damage per second.
+pub(in crate::calc::offence) fn shows_max_hit(ctx: &PassContext<'_>, cfg: &EvalConfig) -> bool {
+    exertable(ctx) && ctx.db.flag(&["Condition:WarcryMaxHit"], cfg)
+}
+
 /// Calculates the exerted attacks of an attack pass. `speed` is the combined attack rate of all
 /// hands (`globalOutput.Speed`). The empowered uptime override applies without an Infernal Cry
 /// (`CalcOffence.lua:3730-3767`).
@@ -239,9 +251,7 @@ pub(in crate::calc::offence) fn exerted_attacks(
     cfg: &EvalConfig,
     speed: f64,
 ) -> ExertedAttacks {
-    let exertable = !NEVER_EXERTED_TYPES
-        .iter()
-        .any(|kind| ctx.setup.types.contains(*kind));
+    let exertable = exertable(ctx);
     let infernal = ctx
         .env
         .warcries

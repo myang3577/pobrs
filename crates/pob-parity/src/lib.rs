@@ -3,6 +3,7 @@
 pub mod bench;
 pub mod cli;
 pub mod diff;
+pub mod matrix;
 pub mod snapshot;
 pub mod synthetic;
 pub mod verify;

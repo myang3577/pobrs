@@ -3,8 +3,8 @@
 use std::sync::Arc;
 
 use pob_app::{
-    AppError, BuildDiff, GameBundle, active_spec, allocation_counts, evaluate_build,
-    import_build_input,
+    AppError, BuildDiff, GameBundle, SavedBuildList, SavedKind, active_spec, allocation_counts,
+    evaluate_build, evaluate_build_with_config, import_build_input,
 };
 use pob_core::Game;
 use pob_core::build_xml::BuildDocument;
@@ -21,42 +21,52 @@ const fn game_label(game: Game) -> &'static str {
 }
 
 impl DesktopState {
-    pub(crate) fn list_saved_builds(&self) -> Result<Vec<String>, String> {
+    pub(crate) fn list_saved_builds(&self) -> Result<SavedBuildList, String> {
         self.builds.list().map_err(|err| err.to_string())
     }
 
-    /// Saves the active build under `name`. Returns the names of all saved builds.
+    /// Saves the active build at `path`. Returns the list of saved builds.
     ///
     /// It replaces the saved build of the active build. Like upstream, it does not replace
     /// another saved build.
     ///
     /// The exported document becomes the clean state, so an edit made while the file is written
     /// stays unsaved. A build that replaced the active build in that time keeps its own state.
-    /// The store trims `name`, so the active build uses the trimmed name too.
-    pub(crate) fn save_build(&self, name: &str) -> Result<Vec<String>, String> {
-        let name = name.trim();
-        let (snapshot, is_active_name) = {
+    pub(crate) fn save_build(&self, path: &str) -> Result<SavedBuildList, String> {
+        let (snapshot, own_path) = {
             let state = self.lock()?;
             let snapshot = state.save_snapshot().map_err(|err| err.to_string())?;
-            (snapshot, state.active_build_name() == Some(name))
+            let own_path = state
+                .active_build_name()
+                .filter(|own| *own == path || *own == path.trim())
+                .map(str::to_owned);
+            (snapshot, own_path)
         };
-        if is_active_name {
-            self.builds.save(name, &snapshot.xml)
-        } else {
-            self.builds.save_new(name, &snapshot.xml)
+        let path = match own_path {
+            Some(own) => self.builds.save(&own, &snapshot.xml).map(|()| own),
+            None => self.builds.save_new(path, &snapshot.xml),
         }
         .map_err(|err| err.to_string())?;
-        self.lock()?.mark_saved_snapshot(name, &snapshot);
+        let mut state = self.lock()?;
+        state.mark_saved_snapshot(&path, &snapshot);
+        self.remember_last_build(&state);
+        drop(state);
         self.list_saved_builds()
+    }
+
+    /// Saves the active build at its own path. Returns `false` when it has no saved build yet.
+    pub(crate) fn save_active_build(&self) -> Result<bool, String> {
+        let path = self.lock()?.active_build_name().map(str::to_owned);
+        path.map_or(Ok(false), |path| self.save_build(&path).map(|_| true))
     }
 
     /// Makes a saved build the active build. It clears the undo history.
     pub(crate) fn load_saved_build(&self, name: &str) -> Result<BuildView, String> {
-        let name = name.trim();
         let xml = self.builds.load(name).map_err(|err| err.to_string())?;
         let mut state = self.lock()?;
         let import = state.import_build(&xml).map_err(|err| err.to_string())?;
         state.mark_saved(name);
+        self.remember_last_build(&state);
         self.view_with_output(&state, import.output)
             .map_err(|err| err.to_string())
     }
@@ -89,8 +99,8 @@ impl DesktopState {
     /// Evaluates a saved build without modifying the active build, history, or dirty state.
     /// The calculation runs outside the state lock.
     pub(crate) fn evaluate_saved_build(&self, name: &str) -> Result<BuildView, String> {
-        let (doc, bundle) = self.saved_build_with_bundle(name.trim())?;
-        let output = evaluate_build(&doc, &bundle).map_err(|err| err.to_string())?;
+        let (doc, bundle) = self.saved_build_with_bundle(name)?;
+        let output = evaluate_build_with_config(&doc, &bundle).map_err(|err| err.to_string())?;
         let spec_version = active_spec(&doc).and_then(|spec| spec.tree_version.as_deref());
         let tree = bundle
             .tree_for_version(spec_version)
@@ -116,7 +126,6 @@ impl DesktopState {
         if self.lock()?.active_build().is_none() {
             return Err(AppError::NoActiveBuild.to_string());
         }
-        let name = name.trim();
         let xml = self.builds.load(name).map_err(|err| err.to_string())?;
         let target_doc = import_build_input(&xml).map_err(|err| err.to_string())?;
         let (base_doc, cached_base_output, bundle) = {
@@ -149,13 +158,66 @@ impl DesktopState {
         ))
     }
 
-    /// Deletes a saved build. Returns the names of the remaining saved builds.
+    /// Creates a folder of saved builds.
+    pub(crate) fn create_saved_folder(&self, path: &str) -> Result<SavedBuildList, String> {
+        self.builds
+            .create_folder(path)
+            .map_err(|err| err.to_string())?;
+        self.list_saved_builds()
+    }
+
+    /// Renames or moves a saved build or folder. The active build keeps its saved build.
+    pub(crate) fn rename_saved(
+        &self,
+        kind: SavedKind,
+        from: &str,
+        to: &str,
+    ) -> Result<SavedBuildList, String> {
+        let to = match kind {
+            SavedKind::Build => self.builds.rename(from, to),
+            SavedKind::Folder => self.builds.rename_folder(from, to),
+        }
+        .map_err(|err| err.to_string())?;
+        let mut state = self.lock()?;
+        state.rename_saved(kind, from, &to);
+        self.remember_last_build(&state);
+        drop(state);
+        self.list_saved_builds()
+    }
+
+    /// Copies a saved build or folder.
+    pub(crate) fn copy_saved(
+        &self,
+        kind: SavedKind,
+        from: &str,
+        to: &str,
+    ) -> Result<SavedBuildList, String> {
+        match kind {
+            SavedKind::Build => self.builds.copy(from, to),
+            SavedKind::Folder => self.builds.copy_folder(from, to),
+        }
+        .map_err(|err| err.to_string())?;
+        self.list_saved_builds()
+    }
+
+    /// Deletes a saved build, or a folder with all its builds.
     ///
-    /// When it is the active build, the active build has no saved name and becomes unsaved.
-    pub(crate) fn delete_saved_build(&self, name: &str) -> Result<Vec<String>, String> {
-        let name = name.trim();
-        self.builds.delete(name).map_err(|err| err.to_string())?;
-        self.lock()?.forget_saved_name(name);
+    /// When this deletes the saved build of the active build, the active build has no saved name
+    /// and becomes unsaved.
+    pub(crate) fn delete_saved(
+        &self,
+        kind: SavedKind,
+        path: &str,
+    ) -> Result<SavedBuildList, String> {
+        match kind {
+            SavedKind::Build => self.builds.delete(path),
+            SavedKind::Folder => self.builds.delete_folder(path),
+        }
+        .map_err(|err| err.to_string())?;
+        let mut state = self.lock()?;
+        state.forget_saved(kind, path);
+        self.remember_last_build(&state);
+        drop(state);
         self.list_saved_builds()
     }
 }
@@ -163,7 +225,7 @@ impl DesktopState {
 #[tauri::command]
 pub(crate) async fn list_saved_builds(
     state: State<'_, DesktopState>,
-) -> Result<Vec<String>, String> {
+) -> Result<SavedBuildList, String> {
     run_blocking(state, DesktopState::list_saved_builds).await
 }
 
@@ -171,7 +233,7 @@ pub(crate) async fn list_saved_builds(
 pub(crate) async fn save_build(
     name: String,
     state: State<'_, DesktopState>,
-) -> Result<Vec<String>, String> {
+) -> Result<SavedBuildList, String> {
     run_blocking(state, move |desktop| desktop.save_build(&name)).await
 }
 
@@ -200,9 +262,38 @@ pub(crate) async fn compare_saved_build(
 }
 
 #[tauri::command]
-pub(crate) async fn delete_saved_build(
-    name: String,
+pub(crate) async fn create_saved_folder(
+    path: String,
     state: State<'_, DesktopState>,
-) -> Result<Vec<String>, String> {
-    run_blocking(state, move |desktop| desktop.delete_saved_build(&name)).await
+) -> Result<SavedBuildList, String> {
+    run_blocking(state, move |desktop| desktop.create_saved_folder(&path)).await
+}
+
+#[tauri::command]
+pub(crate) async fn rename_saved(
+    kind: SavedKind,
+    from: String,
+    to: String,
+    state: State<'_, DesktopState>,
+) -> Result<SavedBuildList, String> {
+    run_blocking(state, move |desktop| desktop.rename_saved(kind, &from, &to)).await
+}
+
+#[tauri::command]
+pub(crate) async fn copy_saved(
+    kind: SavedKind,
+    from: String,
+    to: String,
+    state: State<'_, DesktopState>,
+) -> Result<SavedBuildList, String> {
+    run_blocking(state, move |desktop| desktop.copy_saved(kind, &from, &to)).await
+}
+
+#[tauri::command]
+pub(crate) async fn delete_saved(
+    kind: SavedKind,
+    path: String,
+    state: State<'_, DesktopState>,
+) -> Result<SavedBuildList, String> {
+    run_blocking(state, move |desktop| desktop.delete_saved(kind, &path)).await
 }

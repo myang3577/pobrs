@@ -1,0 +1,5 @@
+poe1/mods/#% increased Attack Speed per Fortification
+poe1/mods/#% reduced Damage over Time Taken while you have at least # Fortification
+poe1/mods/Allies within # metres have +# Fortification
+poe1/mods/Enemies within # metres take #% increased Physical Damage per two Fortification on you
+poe1/mods/You do not inherently take less Damage for having Fortification

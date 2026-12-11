@@ -1,0 +1,8 @@
+poe2/config/ChillStacks
+poe2/config/TotalSpectreLife
+poe2/config/TotalTotemLife
+poe2/config/ailmentMode=CRIT
+poe2/config/buffAlchemistsGenius
+poe2/config/demonFormStacks
+poe2/config/presetBossSkills=Maven Memory Game
+poe2/config/purpleFlameStacks

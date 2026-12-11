@@ -4,7 +4,9 @@
 //! data.
 
 mod affixes;
+mod boss_skills;
 mod cluster_jewels;
+mod config_options;
 mod items;
 mod minions;
 mod runes;
@@ -25,7 +27,13 @@ use pob_core::mod_scalability::ModScalability;
 use serde::{Deserialize, Serialize};
 
 pub use affixes::{AffixSource, AffixType, ItemAffixDef};
+pub use boss_skills::{BossSkillDamage, BossSkillDef, BossSkillVersion};
 pub use cluster_jewels::{ClusterJewelDef, ClusterJewelSkillDef};
+pub use config_options::{
+    ConfigAmount, ConfigCache, ConfigChoice, ConfigEffect, ConfigMods, ConfigOption,
+    ConfigOptionKind, ConfigOptionValue, ConfigSection, ConfigSkill, ConfigUsage, ConfigVisibility,
+    ConfigVisibilityRule, RequiredChoice, ResolvedConfig, config_mods, config_with_defaults,
+};
 pub use items::{ArmourStats, BaseItemDef, FlaskStats, TinctureStats, WeaponStats};
 pub use minions::{CompanionDef, MinionDef};
 pub use runes::{RuneDef, RuneSlotMods, parse_mod_runes};
@@ -56,6 +64,8 @@ struct RawGameDataBundle {
     runes: Vec<RuneDef>,
     uniques: Vec<UniqueItemDef>,
     item_affixes: Vec<ItemAffixDef>,
+    config_options: Vec<ConfigSection>,
+    boss_skills: BTreeMap<String, BossSkillDef>,
     mod_scalability: ModScalability,
     /// Only `PoE` 1 has cluster jewels.
     #[serde(default)]
@@ -92,6 +102,10 @@ pub struct GameDataBundle {
     pub uniques: Vec<UniqueItemDef>,
     /// Rollable and craftable item affixes.
     pub item_affixes: Vec<ItemAffixDef>,
+    /// Configuration sections and controls, in upstream order.
+    pub config_options: Vec<ConfigSection>,
+    /// Boss skills by the value of the `presetBossSkills` option.
+    pub boss_skills: BTreeMap<String, BossSkillDef>,
     /// Roll and magnitude rules of modifier lines.
     pub mod_scalability: ModScalability,
     /// Cluster jewel definitions. Only `PoE` 1 has them.
@@ -118,6 +132,8 @@ pub struct GameDataBundle {
     skill_index: HashMap<String, usize>,
     #[serde(skip)]
     affix_index: HashMap<String, usize>,
+    #[serde(skip)]
+    config_cache: ConfigCache,
 }
 
 /// Maps each key to its position. Returns an error naming the first duplicate key.
@@ -233,6 +249,8 @@ impl TryFrom<RawGameDataBundle> for GameDataBundle {
             runes: raw.runes,
             uniques: raw.uniques,
             item_affixes: raw.item_affixes,
+            config_options: raw.config_options,
+            boss_skills: raw.boss_skills,
             mod_scalability: raw.mod_scalability,
             cluster_jewels: raw.cluster_jewels,
             tattoos: raw.tattoos,
@@ -244,6 +262,7 @@ impl TryFrom<RawGameDataBundle> for GameDataBundle {
             gem_id_index,
             skill_index,
             affix_index,
+            config_cache: ConfigCache::default(),
         })
     }
 }

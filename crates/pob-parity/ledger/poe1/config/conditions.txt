@@ -1,0 +1,10 @@
+poe1/config/conditionAttackedRecently
+poe1/config/conditionChilledEffect
+poe1/config/conditionConvergence
+poe1/config/conditionKilledUniqueEnemy
+poe1/config/conditionOnFungalGround
+poe1/config/conditionUsedWarcryInPast8Seconds
+poe1/config/multiplierBleedsOnEnemy
+poe1/config/multiplierCorrosionStackCount
+poe1/config/multiplierEnsnaredStackCount
+poe1/config/multiplierNearbyCorpse

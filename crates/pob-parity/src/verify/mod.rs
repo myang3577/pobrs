@@ -14,6 +14,7 @@ use pob_core::Game;
 use pob_core::build_xml::BuildDocument;
 
 use crate::diff::{MismatchKind, compare_snapshot};
+use crate::matrix::verify_matrix;
 use crate::snapshot::{GoldenSnapshot, StatValue};
 
 pub use build_diff::{DiffOptions, diff_build, format_diff};
@@ -32,16 +33,18 @@ pub struct VerifyOptions {
     pub corpus: PathBuf,
     /// Directory with the exported game data files.
     pub data: PathBuf,
+    /// Directory of the effect matrix ledger.
+    pub ledger: PathBuf,
 }
 
-/// Verifies the real and synthetic corpus builds of both games.
+/// Verifies the real and synthetic corpus builds and the effect matrix of both games.
 ///
 /// Builds that fail to parse, calculate, load their golden file, or keep their data on a save are
 /// recorded in the report.
 ///
 /// # Errors
 ///
-/// Returns a message if a game bundle or a corpus directory cannot be read.
+/// Returns a message if a game bundle, a corpus directory, or the ledger cannot be read.
 pub fn verify_corpus(options: &VerifyOptions) -> Result<VerifyReport, String> {
     let bundles = [Game::Poe1, Game::Poe2]
         .iter()
@@ -53,7 +56,11 @@ pub fn verify_corpus(options: &VerifyOptions) -> Result<VerifyReport, String> {
             games.push(verify_game(bundle, kind, options)?);
         }
     }
-    Ok(VerifyReport::new(games))
+    let matrix = bundles
+        .iter()
+        .map(|bundle| verify_matrix(&options.corpus, &options.ledger, bundle))
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok(VerifyReport::new(games, matrix))
 }
 
 fn verify_game(
@@ -124,7 +131,7 @@ fn list_files(dir: &Path, extension: &str) -> Result<Vec<PathBuf>, String> {
 }
 
 /// Stage and message of a build that could not be compared.
-type Failure = (FailureStage, String);
+pub(crate) type Failure = (FailureStage, String);
 
 fn verify_build(
     build_path: &Path,
@@ -148,7 +155,15 @@ pub(super) fn evaluate_output(
             format!("{}: {e}", build_path.display()),
         )
     })?;
-    let doc = BuildDocument::parse(&xml).map_err(|e| (FailureStage::Parse, e.to_string()))?;
+    evaluate_xml(&xml, bundle)
+}
+
+/// Calculates a build file. It returns the stat values and the calculation warnings.
+pub(crate) fn evaluate_xml(
+    xml: &str,
+    bundle: &GameBundle,
+) -> Result<(BTreeMap<String, StatValue>, Vec<String>), Failure> {
+    let doc = BuildDocument::parse(xml).map_err(|e| (FailureStage::Parse, e.to_string()))?;
     let output = evaluate_build(&doc, bundle).map_err(|e| (FailureStage::Calc, e.to_string()))?;
     Ok((actual_values(&output), output.warnings.clone()))
 }
