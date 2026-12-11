@@ -210,6 +210,28 @@ pub(in crate::calc) fn list_entry_mod(
     Some(inner)
 }
 
+/// The modifiers in the list entries `name` of the player, such as `EnemyModifier`. Entries that
+/// only affect allies are left out.
+pub(in crate::calc) fn listed_mods(env: &Env, name: &str) -> Vec<Mod> {
+    let cfg = EvalConfig::default();
+    let db = env.with_enemy();
+    db.tabulate(Some(ModType::List), &[name], &cfg)
+        .into_iter()
+        .filter(|entry| !only_affects_allies(&entry.source_mod))
+        .filter_map(|entry| {
+            let source = entry.source_mod.source.clone();
+            let mut inner = list_entry_mod(&db, entry.source_mod, &cfg, "")?;
+            inner.source = inner.source.or(source);
+            Some(inner)
+        })
+        .collect()
+}
+
+fn only_affects_allies(entry: &Mod) -> bool {
+    matches!(&entry.value, ModValue::ListEntry(fields)
+        if fields.get("onlyAllies") == Some(&ModValue::Bool(true)))
+}
+
 fn decode_list_mod(value: &ModValue) -> Option<Mod> {
     let inner = match value {
         ModValue::Text(json) => return serde_json::from_str(json).ok(),

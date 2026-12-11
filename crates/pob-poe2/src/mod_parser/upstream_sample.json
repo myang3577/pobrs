@@ -1,0 +1,1291 @@
+[
+  {
+    "line": "+1 Life per 4 Dexterity",
+    "mods": [
+      {
+        "name": "Life",
+        "type": "BASE",
+        "value": 1,
+        "tags": [{ "type": "PerStat", "div": 4, "stat": "Dex" }]
+      }
+    ]
+  },
+  {
+    "line": "+1 Mana per 4 Strength",
+    "mods": [
+      {
+        "name": "Mana",
+        "type": "BASE",
+        "value": 1,
+        "tags": [{ "type": "PerStat", "div": 4, "stat": "Str" }]
+      }
+    ]
+  },
+  {
+    "line": "+100 Intelligence Requirement",
+    "mods": [{ "name": "IntRequirement", "type": "BASE", "value": 100 }]
+  },
+  {
+    "line": "+14% to Critical Damage Bonus with Elemental Skills",
+    "mods": [{ "name": "CritMultiplier", "type": "BASE", "value": 14, "keywordFlags": 224 }]
+  },
+  {
+    "line": "+2 to Limit for Elemental Skills",
+    "mods": [
+      {
+        "name": "AdditionalCooldownUses",
+        "type": "BASE",
+        "value": 2,
+        "tags": [{ "type": "SkillType", "skillTypeList": ["Cold", "Fire", "Lightning"] }]
+      }
+    ]
+  },
+  {
+    "line": "+26% to Vaal Skill Critical Damage Bonus",
+    "mods": [{ "name": "CritMultiplier", "type": "BASE", "value": 26, "keywordFlags": 512 }]
+  },
+  {
+    "line": "+3 to Spirit per Idol socketed in your Equipment",
+    "mods": [
+      {
+        "name": "Spirit",
+        "type": "BASE",
+        "value": 3,
+        "tags": [{ "type": "Multiplier", "actor": "player", "var": "IdolsInEquipment" }]
+      }
+    ]
+  },
+  {
+    "line": "+4 to Level of Despair Skills",
+    "mods": [
+      {
+        "name": "SupportedGemProperty",
+        "type": "LIST",
+        "value": { "key": "level", "keyword": "grants_active_skill", "value": 4 },
+        "tags": [{ "type": "SkillName", "skillNameList": ["despair"] }]
+      }
+    ]
+  },
+  {
+    "line": "+4% to Fire Spell Critical Hit Chance",
+    "mods": [{ "name": "CritChance", "type": "BASE", "value": 4, "flags": 2, "keywordFlags": 32 }]
+  },
+  {
+    "line": "+4% to Unarmed Melee Attack Critical Hit Chance",
+    "mods": [{ "name": "CritChance", "type": "BASE", "value": 4, "flags": 16777477 }]
+  },
+  {
+    "line": "+7% to Melee Critical Damage Bonus while holding a Shield",
+    "mods": [
+      {
+        "name": "CritMultiplier",
+        "type": "BASE",
+        "value": 7,
+        "flags": 256,
+        "tags": [{ "type": "Condition", "varList": ["UsingShield"] }]
+      }
+    ]
+  },
+  {
+    "line": "1% additional Physical Damage Reduction for each nearby Enemy, up to 8%",
+    "mods": [
+      {
+        "name": "PhysicalDamageReduction",
+        "type": "BASE",
+        "value": 1,
+        "tags": [{ "type": "Multiplier", "limit": 8, "limitTotal": true, "var": "NearbyEnemies" }]
+      }
+    ]
+  },
+  {
+    "line": "1% increased Attack Speed per 400 Accuracy Rating, up to 20%",
+    "mods": [
+      {
+        "name": "Speed",
+        "type": "INC",
+        "value": 1,
+        "flags": 1,
+        "tags": [
+          { "type": "PerStat", "div": 400, "limit": 20, "limitTotal": true, "stat": "Accuracy" }
+        ]
+      }
+    ]
+  },
+  {
+    "line": "1% more Unarmed Damage per 5 Strength",
+    "mods": [
+      {
+        "name": "Damage",
+        "type": "MORE",
+        "value": 1,
+        "flags": 16777220,
+        "tags": [{ "type": "PerStat", "div": 5, "stat": "Str" }]
+      }
+    ]
+  },
+  {
+    "line": "10% chance to Defend with 200% of Armour",
+    "mods": [
+      {
+        "name": "ArmourDefense",
+        "type": "MAX",
+        "value": 0,
+        "tags": [
+          { "type": "Condition", "neg": true, "var": "ArmourAvg" },
+          { "type": "Condition", "neg": true, "var": "ArmourMax" }
+        ]
+      },
+      {
+        "name": "ArmourDefense",
+        "type": "MAX",
+        "value": 10,
+        "tags": [{ "type": "Condition", "var": "ArmourAvg" }]
+      },
+      {
+        "name": "ArmourDefense",
+        "type": "MAX",
+        "value": 100,
+        "tags": [{ "type": "Condition", "var": "ArmourMax" }]
+      }
+    ]
+  },
+  {
+    "line": "10% increased Damage with One Handed Weapons",
+    "mods": [{ "name": "Damage", "type": "INC", "value": 10, "flags": 17179869188 }]
+  },
+  {
+    "line": "10% increased Trap Damage",
+    "mods": [{ "name": "Damage", "type": "INC", "value": 10, "keywordFlags": 4096 }]
+  },
+  {
+    "line": "10% reduced Spell Area Damage",
+    "mods": [{ "name": "Damage", "type": "INC", "value": -10, "flags": 514 }]
+  },
+  {
+    "line": "11% increased Damage with Quarterstaves",
+    "mods": [{ "name": "Damage", "type": "INC", "value": 11, "flags": 2097156 }]
+  },
+  {
+    "line": "12% increased Crossbow Reload Speed",
+    "mods": [{ "name": "ReloadSpeed", "type": "INC", "value": 12, "flags": 67108865 }]
+  },
+  {
+    "line": "12% increased Physical Damage with Ranged Weapons",
+    "mods": [{ "name": "PhysicalDamage", "type": "INC", "value": 12, "flags": 8589934596 }]
+  },
+  {
+    "line": "15% reduced Attack Speed with Crossbows",
+    "mods": [{ "name": "Speed", "type": "INC", "value": -15, "flags": 67108869 }]
+  },
+  {
+    "line": "175% increased Critical Hit Chance with arrows that Fork",
+    "mods": [
+      {
+        "name": "CritChance",
+        "type": "INC",
+        "value": 175,
+        "keywordFlags": 2048,
+        "tags": [
+          { "type": "StatThreshold", "stat": "ForkRemaining", "threshold": 1 },
+          { "type": "StatThreshold", "stat": "PierceCount", "threshold": 0, "upper": true }
+        ]
+      }
+    ]
+  },
+  {
+    "line": "18% increased Burning Damage",
+    "mods": [{ "name": "FireDamage", "type": "INC", "value": 18, "keywordFlags": 134217728 }]
+  },
+  {
+    "line": "2% increased Area of Effect per 25 Rampage Kills",
+    "mods": [
+      {
+        "name": "AreaOfEffect",
+        "type": "INC",
+        "value": 2,
+        "tags": [
+          { "type": "Multiplier", "div": 25, "limit": 40, "limitTotal": true, "var": "Rampage" }
+        ]
+      }
+    ]
+  },
+  {
+    "line": "2% increased Mana Reservation Efficiency of Skills per 250 total Attributes",
+    "mods": [
+      {
+        "name": "ManaReservationEfficiency",
+        "type": "INC",
+        "value": 2,
+        "tags": [{ "type": "PerStat", "div": 250, "statList": ["Str", "Dex", "Int"] }]
+      }
+    ]
+  },
+  {
+    "line": "2% increased Physical Damage Over Time per 10 Dexterity",
+    "mods": [
+      {
+        "name": "PhysicalDamage",
+        "type": "INC",
+        "value": 2,
+        "keywordFlags": 16777216,
+        "tags": [{ "type": "PerStat", "div": 10, "stat": "Dex" }]
+      }
+    ]
+  },
+  {
+    "line": "20% increased effect of Non-Curse Auras from your Skills on your Minions",
+    "mods": [
+      {
+        "name": "MinionModifier",
+        "type": "LIST",
+        "value": {
+          "mod": {
+            "name": "AuraEffectOnSelf",
+            "type": "INC",
+            "value": 20,
+            "tags": [
+              { "type": "SkillType", "neg": true, "skillType": "AppliesCurse" },
+              { "type": "SkillType", "skillType": "Aura" }
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "line": "20% more Damage against Heavy Stunned Enemies with Maces",
+    "mods": [
+      {
+        "name": "Damage",
+        "type": "MORE",
+        "value": 20,
+        "flags": 1048580,
+        "tags": [{ "type": "ActorCondition", "actor": "enemy", "var": "HeavyStunned" }]
+      }
+    ]
+  },
+  {
+    "line": "25% faster Dodge Roll",
+    "mods": [{ "name": "DodgeRollSpeed", "type": "INC", "value": 25 }]
+  },
+  {
+    "line": "25% increased Magnitude of Ignite if you've consumed an Endurance Charge Recently",
+    "mods": [
+      {
+        "name": "AilmentMagnitude",
+        "type": "INC",
+        "value": 25,
+        "keywordFlags": 8388608,
+        "tags": [{ "type": "Multiplier", "limit": 1, "var": "RemovableEnduranceCharge" }]
+      }
+    ]
+  },
+  {
+    "line": "250 Physical Damage taken on Minion Death",
+    "mods": [
+      {
+        "name": "HeartboundLoopSelfDamage",
+        "type": "LIST",
+        "value": { "baseDamage": 250, "damageType": "physical" }
+      }
+    ]
+  },
+  {
+    "line": "3% increased Attack Speed with Bows",
+    "mods": [{ "name": "Speed", "type": "INC", "value": 3, "flags": 131077 }]
+  },
+  {
+    "line": "3% increased Attack Speed with Quarterstaves",
+    "mods": [{ "name": "Speed", "type": "INC", "value": 3, "flags": 2097157 }]
+  },
+  {
+    "line": "3% increased Curse Duration per 10 Tribute",
+    "mods": [
+      {
+        "name": "Duration",
+        "type": "INC",
+        "value": 3,
+        "keywordFlags": 2,
+        "tags": [{ "type": "PerStat", "actor": "parent", "div": 10, "stat": "Tribute" }]
+      }
+    ]
+  },
+  {
+    "line": "3% increased Melee Attack Speed",
+    "mods": [{ "name": "Speed", "type": "INC", "value": 3, "flags": 257 }]
+  },
+  {
+    "line": "30% chance to Poison on Hit against Enemies that are not Poisoned",
+    "mods": [
+      {
+        "name": "PoisonChance",
+        "type": "BASE",
+        "value": 30,
+        "tags": [
+          {
+            "type": "MultiplierThreshold",
+            "actor": "enemy",
+            "threshold": 1,
+            "upper": true,
+            "var": "PoisonStacks"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "line": "35% less Mine Damage",
+    "mods": [{ "name": "Damage", "type": "MORE", "value": -35, "keywordFlags": 8192 }]
+  },
+  {
+    "line": "4% increased Cast Speed with Chaos Skills",
+    "mods": [{ "name": "Speed", "type": "INC", "value": 4, "flags": 16, "keywordFlags": 256 }]
+  },
+  {
+    "line": "5% increased Area Damage",
+    "mods": [{ "name": "Damage", "type": "INC", "value": 5, "flags": 512 }]
+  },
+  {
+    "line": "5% of Spell Damage Leeched as Life",
+    "mods": [{ "name": "DamageLifeLeech", "type": "BASE", "value": 5, "flags": 2 }]
+  },
+  {
+    "line": "50% more Armour from Equipped Body Armour",
+    "mods": [
+      {
+        "name": "Armour",
+        "type": "MORE",
+        "value": 50,
+        "tags": [{ "type": "SlotName", "slotName": "Body Armour" }]
+      }
+    ]
+  },
+  {
+    "line": "55% reduced Charges",
+    "mods": [{ "name": "FlaskCharges", "type": "INC", "value": -55 }]
+  },
+  {
+    "line": "6% increased Attack Area Damage",
+    "mods": [{ "name": "Damage", "type": "INC", "value": 6, "flags": 513 }]
+  },
+  {
+    "line": "6% increased Spell Damage with Spells that cost Life",
+    "mods": [
+      {
+        "name": "Damage",
+        "type": "INC",
+        "value": 6,
+        "flags": 2,
+        "keywordFlags": 131072,
+        "tags": [
+          { "type": "StatThreshold", "statList": ["LifeCost", "LifePerSecondCost"], "threshold": 1 }
+        ]
+      }
+    ]
+  },
+  {
+    "line": "7% increased Attack Speed with Claws",
+    "mods": [{ "name": "Speed", "type": "INC", "value": 7, "flags": 262149 }]
+  },
+  {
+    "line": "75% increased Melee Damage with Spears while Surrounded",
+    "mods": [
+      {
+        "name": "Damage",
+        "type": "INC",
+        "value": 75,
+        "flags": 268435716,
+        "tags": [{ "type": "Condition", "var": "Surrounded" }]
+      }
+    ]
+  },
+  {
+    "line": "8% increased Bolt Speed",
+    "mods": [{ "name": "ProjectileSpeed", "type": "INC", "value": 8, "flags": 67108864 }]
+  },
+  {
+    "line": "8% increased Warcry Speed",
+    "mods": [{ "name": "WarcrySpeed", "type": "INC", "value": 8, "keywordFlags": 4 }]
+  },
+  {
+    "line": "Abyssal Wasting also applies -12% to Cold Resistance",
+    "mods": [
+      {
+        "name": "AbyssalWastingAlsoGrants",
+        "type": "LIST",
+        "value": {
+          "applyToEnemy": true,
+          "mod": { "name": "ColdResist", "type": "BASE", "value": -12 }
+        }
+      }
+    ]
+  },
+  {
+    "line": "Adds 1 to 5 Lightning Damage to Attacks with this Weapon per 10 Intelligence",
+    "mods": [
+      {
+        "name": "LightningMax",
+        "type": "BASE",
+        "value": 5,
+        "flags": 8192,
+        "keywordFlags": 65536,
+        "tags": [
+          { "type": "PerStat", "div": 10, "stat": "Int" },
+          { "type": "SkillType", "neg": true, "skillType": "NonWeaponAttack" },
+          { "type": "Condition", "var": "{Hand}Attack" }
+        ]
+      },
+      {
+        "name": "LightningMin",
+        "type": "BASE",
+        "value": 1,
+        "flags": 8192,
+        "keywordFlags": 65536,
+        "tags": [
+          { "type": "PerStat", "div": 10, "stat": "Int" },
+          { "type": "SkillType", "neg": true, "skillType": "NonWeaponAttack" },
+          { "type": "Condition", "var": "{Hand}Attack" }
+        ]
+      }
+    ]
+  },
+  {
+    "line": "Adds 44 to 66 Cold Damage to Unarmed Melee Hits",
+    "mods": [
+      { "name": "ColdMax", "type": "BASE", "value": 66, "flags": 16777476 },
+      { "name": "ColdMin", "type": "BASE", "value": 44, "flags": 16777476 }
+    ]
+  },
+  {
+    "line": "Adds 6 to 14 Cold Damage to Spells and Attacks",
+    "mods": [
+      { "name": "ColdMax", "type": "BASE", "value": 14, "keywordFlags": 196608 },
+      { "name": "ColdMin", "type": "BASE", "value": 6, "keywordFlags": 196608 }
+    ]
+  },
+  {
+    "line": "Allies in your Presence deal 2 to 4 added Attack Cold Damage",
+    "mods": [
+      {
+        "name": "ExtraAura",
+        "type": "LIST",
+        "value": {
+          "mod": { "name": "ColdMax", "type": "BASE", "value": 4, "keywordFlags": 65536 },
+          "onlyAllies": true
+        }
+      },
+      {
+        "name": "ExtraAura",
+        "type": "LIST",
+        "value": {
+          "mod": { "name": "ColdMin", "type": "BASE", "value": 2, "keywordFlags": 65536 },
+          "onlyAllies": true
+        }
+      }
+    ]
+  },
+  {
+    "line": "Allocates 2 Sinister Jewel sockets",
+    "mods": [
+      {
+        "name": "GrantedPassive",
+        "type": "LIST",
+        "value": { "count": 2, "type": "SinisterJewelSockets" }
+      }
+    ]
+  },
+  {
+    "line": "Arrows deal 50% increased Damage with Hits to Targets they Pierce",
+    "mods": [
+      {
+        "name": "Damage",
+        "type": "INC",
+        "value": 50,
+        "keywordFlags": 262144,
+        "tags": [
+          { "type": "KeywordFlagAnd", "keywordFlags": 2048 },
+          { "type": "StatThreshold", "stat": "PierceCount", "threshold": 1 }
+        ]
+      }
+    ]
+  },
+  {
+    "line": "Attacks Gain 6% of Damage as Extra Cold Damage",
+    "mods": [{ "name": "DamageGainAsCold", "type": "BASE", "value": 6, "flags": 1 }]
+  },
+  {
+    "line": "Attacks cost an additional 6% of your maximum Mana",
+    "mods": [
+      {
+        "name": "ManaCostBase",
+        "type": "BASE",
+        "value": 1,
+        "keywordFlags": 65536,
+        "tags": [{ "type": "PercentStat", "floor": true, "percent": 6, "stat": "Mana" }]
+      }
+    ]
+  },
+  {
+    "line": "Body Armour grants 100% increased Thorns damage",
+    "mods": [
+      {
+        "name": "Damage",
+        "type": "INC",
+        "value": 100,
+        "flags": 32,
+        "tags": [{ "type": "ItemCondition", "itemSlot": "Body Armour", "rarityCond": "NORMAL" }]
+      }
+    ]
+  },
+  {
+    "line": "Bow Attacks have Culling Strike",
+    "mods": [{ "name": "CanCull", "type": "FLAG", "value": true, "flags": 131073 }]
+  },
+  {
+    "line": "Bow Knockback at Close Range",
+    "mods": [
+      {
+        "name": "EnemyKnockbackChance",
+        "type": "BASE",
+        "value": 100,
+        "flags": 131072,
+        "tags": [{ "type": "Condition", "var": "AtCloseRange" }]
+      }
+    ]
+  },
+  {
+    "line": "Break 6% increased Armour",
+    "mods": [{ "name": "ArmourBreakPerHit", "type": "INC", "value": 6 }]
+  },
+  {
+    "line": "Can Allocate Passive Skills from the Ranger's starting point",
+    "mods": [{ "name": "AlternateClassStart", "type": "LIST", "value": "Ranger" }]
+  },
+  {
+    "line": "Cannot be Blinded",
+    "mods": [
+      { "name": "BlindImmune", "type": "FLAG", "value": true },
+      { "name": "Condition:CannotBeBlinded", "type": "FLAG", "value": true }
+    ]
+  },
+  {
+    "line": "Chaos Resistance is doubled",
+    "mods": [
+      {
+        "name": "ChaosResist",
+        "type": "MORE",
+        "value": 100,
+        "tags": [
+          { "type": "GlobalLimit", "key": "ChaosResistDoubledLimit", "limit": 100 },
+          { "type": "Multiplier", "var": "ChaosResistDoubled" }
+        ]
+      },
+      { "name": "Multiplier:ChaosResistDoubled", "type": "OVERRIDE", "value": 1 }
+    ]
+  },
+  {
+    "line": "Charms gain 1 charge per Second",
+    "mods": [{ "name": "CharmChargesGenerated", "type": "BASE", "value": 1 }]
+  },
+  {
+    "line": "Companions gain your Strength",
+    "mods": [{ "name": "StrengthAddedToCompanions", "type": "FLAG", "value": true }]
+  },
+  {
+    "line": "Companions have 6% increased Attack Speed",
+    "mods": [
+      {
+        "name": "MinionModifier",
+        "type": "LIST",
+        "value": { "mod": { "name": "Speed", "type": "INC", "value": 6, "flags": 1 } },
+        "tags": [{ "type": "SkillType", "skillType": "CreatesCompanion" }]
+      }
+    ]
+  },
+  {
+    "line": "Critical Hits with Daggers have a 25% chance to Poison the Enemy",
+    "mods": [
+      {
+        "name": "PoisonChance",
+        "type": "BASE",
+        "value": 25,
+        "flags": 524288,
+        "tags": [{ "type": "Condition", "var": "CriticalStrike" }]
+      }
+    ]
+  },
+  {
+    "line": "Damage Penetrates 3% Cold Resistance",
+    "mods": [{ "name": "ColdPenetration", "type": "BASE", "value": 3 }]
+  },
+  {
+    "line": "Debuffs on you expire 3% faster",
+    "mods": [{ "name": "SelfDebuffExpirationRate", "type": "BASE", "value": 3 }]
+  },
+  {
+    "line": "During Effect, 6% reduced Damage taken of each Element for which your Uncapped Elemental Resistance is lowest",
+    "mods": [
+      {
+        "name": "ColdDamageTaken",
+        "type": "INC",
+        "value": -6,
+        "tags": [
+          {
+            "type": "StatThreshold",
+            "stat": "ColdResistTotal",
+            "thresholdStat": "FireResistTotal",
+            "upper": true
+          },
+          {
+            "type": "StatThreshold",
+            "stat": "ColdResistTotal",
+            "thresholdStat": "LightningResistTotal",
+            "upper": true
+          }
+        ]
+      },
+      {
+        "name": "FireDamageTaken",
+        "type": "INC",
+        "value": -6,
+        "tags": [
+          {
+            "type": "StatThreshold",
+            "stat": "FireResistTotal",
+            "thresholdStat": "ColdResistTotal",
+            "upper": true
+          },
+          {
+            "type": "StatThreshold",
+            "stat": "FireResistTotal",
+            "thresholdStat": "LightningResistTotal",
+            "upper": true
+          }
+        ]
+      },
+      {
+        "name": "LightningDamageTaken",
+        "type": "INC",
+        "value": -6,
+        "tags": [
+          {
+            "type": "StatThreshold",
+            "stat": "LightningResistTotal",
+            "thresholdStat": "ColdResistTotal",
+            "upper": true
+          },
+          {
+            "type": "StatThreshold",
+            "stat": "LightningResistTotal",
+            "thresholdStat": "FireResistTotal",
+            "upper": true
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "line": "Enemies affected by your Hazards Recently have 25% reduced Armour",
+    "mods": [
+      {
+        "name": "EnemyModifier",
+        "type": "LIST",
+        "value": {
+          "mod": {
+            "name": "Armour",
+            "type": "INC",
+            "value": -25,
+            "tags": [{ "type": "ActorCondition", "var": "AffectedByHazardRecently" }]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "line": "Enemies in your Presence have no Elemental Resistances",
+    "mods": [
+      {
+        "name": "EnemyModifier",
+        "type": "LIST",
+        "value": {
+          "mod": {
+            "name": "ColdResist",
+            "type": "OVERRIDE",
+            "value": 0,
+            "tags": [{ "type": "ActorCondition", "actor": "enemy", "var": "EnemyInPresence" }]
+          }
+        }
+      },
+      {
+        "name": "EnemyModifier",
+        "type": "LIST",
+        "value": {
+          "mod": {
+            "name": "FireResist",
+            "type": "OVERRIDE",
+            "value": 0,
+            "tags": [{ "type": "ActorCondition", "actor": "enemy", "var": "EnemyInPresence" }]
+          }
+        }
+      },
+      {
+        "name": "EnemyModifier",
+        "type": "LIST",
+        "value": {
+          "mod": {
+            "name": "LightningResist",
+            "type": "OVERRIDE",
+            "value": 0,
+            "tags": [{ "type": "ActorCondition", "actor": "enemy", "var": "EnemyInPresence" }]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "line": "Enemies you Mark cannot deal Critical Hits",
+    "mods": [
+      {
+        "name": "EnemyModifier",
+        "type": "LIST",
+        "value": {
+          "mod": {
+            "name": "Condition:NeverCrit",
+            "type": "FLAG",
+            "value": true,
+            "tags": [{ "type": "Condition", "var": "Marked" }]
+          }
+        }
+      },
+      {
+        "name": "EnemyModifier",
+        "type": "LIST",
+        "value": {
+          "mod": {
+            "name": "NeverCrit",
+            "type": "FLAG",
+            "value": true,
+            "tags": [{ "type": "Condition", "var": "Marked" }]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "line": "Evasion Rating from Equipped Helmet, Gloves and Boots is doubled",
+    "mods": [
+      {
+        "name": "Evasion",
+        "type": "MORE",
+        "value": 100,
+        "tags": [{ "type": "SlotName", "slotNameList": ["Helmet", "Boots", "Gloves"] }]
+      }
+    ]
+  },
+  {
+    "line": "Every Rage also grants you 1% increased Minion Damage",
+    "mods": [
+      {
+        "name": "MinionModifier",
+        "type": "LIST",
+        "value": {
+          "mod": {
+            "name": "Damage",
+            "type": "INC",
+            "value": 1,
+            "tags": [{ "type": "Multiplier", "actor": "player", "var": "RageEffect" }]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "line": "Flasks applied to you have 8% increased Effect",
+    "mods": [
+      {
+        "name": "FlaskEffect",
+        "type": "INC",
+        "value": 8,
+        "tags": [{ "type": "ActorCondition", "actor": "player" }]
+      }
+    ]
+  },
+  {
+    "line": "Gain 3 Life per Enemy Hit with Spells",
+    "mods": [
+      { "name": "LifeOnHit", "type": "BASE", "value": 3, "flags": 4, "keywordFlags": 131072 }
+    ]
+  },
+  {
+    "line": "Grants 1% increased Accuracy per 2% Quality",
+    "mods": [
+      {
+        "name": "Accuracy",
+        "type": "INC",
+        "value": 1,
+        "tags": [{ "type": "Multiplier", "div": 2, "var": "QualityOn{SlotName}" }]
+      }
+    ]
+  },
+  { "line": "Has 3 Sockets", "mods": [{ "name": "SocketCount", "type": "BASE", "value": 3 }] },
+  {
+    "line": "Hits Break 30% increased Armour on targets with Ailments",
+    "mods": [
+      {
+        "name": "ArmourBreakPerHit",
+        "type": "INC",
+        "value": 30,
+        "tags": [
+          {
+            "type": "ActorCondition",
+            "actor": "enemy",
+            "varList": [
+              "Frozen",
+              "Chilled",
+              "Shocked",
+              "Electrocuted",
+              "Ignited",
+              "Poisoned",
+              "Bleeding"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "line": "Hits against you have 18% reduced Critical Damage Bonus per Socket filled",
+    "mods": [
+      {
+        "name": "EnemyModifier",
+        "type": "LIST",
+        "value": {
+          "mod": {
+            "name": "CritMultiplier",
+            "type": "INC",
+            "value": -18,
+            "flags": 4,
+            "tags": [{ "type": "Multiplier", "var": "RunesSocketedIn{SlotName}" }]
+          }
+        }
+      }
+    ]
+  },
+  { "line": "Immune to Shock", "mods": [{ "name": "ShockImmune", "type": "FLAG", "value": true }] },
+  {
+    "line": "Iron Will",
+    "mods": [
+      {
+        "name": "Damage",
+        "type": "INC",
+        "value": 1,
+        "flags": 1025,
+        "tags": [{ "type": "PerStat", "div": 2, "stat": "Str" }]
+      },
+      { "name": "NoStrBonusToLife", "type": "FLAG", "value": true }
+    ]
+  },
+  {
+    "line": "Knocks Back Enemies if you get a Critical Hit with a Quarterstaff",
+    "mods": [
+      {
+        "name": "EnemyKnockbackChance",
+        "type": "BASE",
+        "value": 100,
+        "flags": 2097152,
+        "tags": [{ "type": "Condition", "var": "CriticalStrike" }]
+      }
+    ]
+  },
+  {
+    "line": "Leech 30% faster",
+    "mods": [
+      { "name": "EnergyShieldLeechRate", "type": "INC", "value": 30 },
+      { "name": "LifeLeechRate", "type": "INC", "value": 30 },
+      { "name": "ManaLeechRate", "type": "INC", "value": 30 }
+    ]
+  },
+  {
+    "line": "Leech Life 5% slower",
+    "mods": [{ "name": "LifeLeechRate", "type": "INC", "value": -5 }]
+  },
+  {
+    "line": "Left ring slot: Projectiles from Spells Fork",
+    "mods": [
+      {
+        "name": "ForkCountMax",
+        "type": "BASE",
+        "value": 1,
+        "flags": 1026,
+        "tags": [{ "type": "SlotNumber", "num": 1 }]
+      },
+      {
+        "name": "ForkOnce",
+        "type": "FLAG",
+        "value": true,
+        "flags": 1026,
+        "tags": [{ "type": "SlotNumber", "num": 1 }]
+      }
+    ]
+  },
+  {
+    "line": "Lose 3 Mana per enemy killed",
+    "mods": [{ "name": "ManaOnKill", "type": "BASE", "value": -3 }]
+  },
+  {
+    "line": "Mana Reservation of Herald Skills is always 45%",
+    "mods": [
+      {
+        "name": "SkillData",
+        "type": "LIST",
+        "value": { "key": "ManaReservationPercentForced", "value": 45 },
+        "tags": [{ "type": "SkillType", "skillType": "Herald" }]
+      }
+    ]
+  },
+  {
+    "line": "Minions Revive 2% faster",
+    "mods": [{ "name": "MinionRevivalSpeed", "type": "INC", "value": 2 }]
+  },
+  {
+    "line": "Minions deal 1% increased damage per 10 Tribute",
+    "mods": [
+      {
+        "name": "MinionModifier",
+        "type": "LIST",
+        "value": {
+          "mod": {
+            "name": "Damage",
+            "type": "INC",
+            "value": 1,
+            "tags": [{ "type": "PerStat", "actor": "parent", "div": 10, "stat": "Tribute" }]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "line": "Minions gain 12% of their maximum Life as Extra maximum Energy Shield",
+    "mods": [
+      {
+        "name": "MinionModifier",
+        "type": "LIST",
+        "value": {
+          "mod": {
+            "name": "EnergyShield",
+            "type": "BASE",
+            "value": 1,
+            "tags": [{ "type": "PercentStat", "percent": 12, "stat": "Life" }]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "line": "Minions have 15% reduced Cast Speed",
+    "mods": [
+      {
+        "name": "MinionModifier",
+        "type": "LIST",
+        "value": { "mod": { "name": "Speed", "type": "INC", "value": -15, "flags": 16 } }
+      }
+    ]
+  },
+  {
+    "line": "Minions have 40% increased Magnitude of Damaging Ailments",
+    "mods": [
+      {
+        "name": "MinionModifier",
+        "type": "LIST",
+        "value": {
+          "mod": {
+            "name": "AilmentMagnitude",
+            "type": "INC",
+            "value": 40,
+            "keywordFlags": 14680064
+          }
+        }
+      }
+    ]
+  },
+  {
+    "line": "Modifiers to Maximum Fire Resistance also grant Maximum Cold and Lightning Resistance",
+    "mods": [
+      { "name": "FireMaxResConvertToCold", "type": "BASE", "value": 100 },
+      { "name": "FireMaxResConvertToLightning", "type": "BASE", "value": 100 }
+    ]
+  },
+  {
+    "line": "Movement Skills Cost no Mana",
+    "mods": [{ "name": "ManaCost", "type": "MORE", "value": -100, "keywordFlags": 8 }]
+  },
+  {
+    "line": "Nearby Allies' Action Speed cannot be modified to below base value",
+    "mods": [
+      {
+        "name": "ExtraAura",
+        "type": "LIST",
+        "value": {
+          "mod": {
+            "name": "MinimumActionSpeed",
+            "type": "MAX",
+            "value": 100,
+            "tags": [{ "type": "Unscalable" }]
+          },
+          "onlyAllies": true
+        }
+      }
+    ]
+  },
+  {
+    "line": "Physical Spell Critical Hits build Pin",
+    "mods": [
+      {
+        "name": "CanPin",
+        "type": "FLAG",
+        "value": true,
+        "flags": 2,
+        "keywordFlags": 16,
+        "tags": [{ "type": "Condition", "var": "CriticalStrike" }]
+      }
+    ]
+  },
+  {
+    "line": "Projectiles deal 15% increased Damage with Hits against Enemies within 2m",
+    "mods": [
+      {
+        "name": "Damage",
+        "type": "INC",
+        "value": 15,
+        "flags": 1024,
+        "keywordFlags": 262144,
+        "tags": [
+          { "type": "MultiplierThreshold", "threshold": 20, "upper": true, "var": "enemyDistance" }
+        ]
+      }
+    ]
+  },
+  {
+    "line": "Projectiles have 12% increased Critical Hit Chance against Enemies further than 6m",
+    "mods": [
+      {
+        "name": "CritChance",
+        "type": "INC",
+        "value": 12,
+        "flags": 1024,
+        "tags": [{ "type": "MultiplierThreshold", "threshold": 60, "var": "enemyDistance" }]
+      }
+    ]
+  },
+  {
+    "line": "Recover 5 Life when you Block",
+    "mods": [{ "name": "LifeOnBlock", "type": "BASE", "value": 5 }]
+  },
+  {
+    "line": "Regenerate 5 Rage per second",
+    "mods": [
+      { "name": "Condition:CanGainRage", "type": "FLAG", "value": true },
+      { "name": "RageRegen", "type": "BASE", "value": 5 }
+    ]
+  },
+  {
+    "line": "Skills have +1 to Limit",
+    "mods": [{ "name": "AdditionalCooldownUses", "type": "BASE", "value": 1 }]
+  },
+  {
+    "line": "Socketed Projectile Spells fire 4 additional Projectiles",
+    "mods": [
+      {
+        "name": "ExtraSkillMod",
+        "type": "LIST",
+        "value": {
+          "mod": {
+            "name": "ProjectileCount",
+            "type": "BASE",
+            "value": 4,
+            "tags": [
+              { "type": "SkillType", "skillType": "Projectile" },
+              { "type": "SkillType", "skillType": "Spell" }
+            ]
+          }
+        },
+        "tags": [{ "type": "SocketedIn", "slotName": "{SlotName}" }]
+      }
+    ]
+  },
+  {
+    "line": "Socketed Warcry Skills have +1 Cooldown Use",
+    "mods": [
+      {
+        "name": "ExtraSkillMod",
+        "type": "LIST",
+        "value": { "mod": { "name": "AdditionalCooldownUses", "type": "BASE", "value": 1 } },
+        "tags": [{ "type": "SocketedIn", "keyword": "warcry", "slotName": "{SlotName}" }]
+      }
+    ]
+  },
+  {
+    "line": "Spells Cast by Totems have 3% increased Cast Speed per Summoned Totem",
+    "mods": [
+      {
+        "name": "Speed",
+        "type": "INC",
+        "value": 3,
+        "flags": 18,
+        "keywordFlags": 16384,
+        "tags": [{ "type": "PerStat", "stat": "TotemsSummoned" }]
+      }
+    ]
+  },
+  {
+    "line": "Take 100 Fire Damage when you Ignite an Enemy",
+    "mods": [
+      {
+        "name": "EyeOfInnocenceSelfDamage",
+        "type": "LIST",
+        "value": { "baseDamage": 100, "damageType": "fire" }
+      }
+    ]
+  },
+  {
+    "line": "Take 20% less Damage over time",
+    "mods": [{ "name": "DamageTaken", "type": "MORE", "value": -20, "flags": 8 }]
+  },
+  {
+    "line": "Temporary Minion Skills have +1 to Limit of Minions summoned",
+    "mods": [
+      {
+        "name": "ActiveMinionLimit",
+        "type": "BASE",
+        "value": 1,
+        "tags": [{ "type": "BaseFlag", "baseFlag": "duration", "neg": true }]
+      }
+    ]
+  },
+  {
+    "line": "Traps and Mines have a 25% chance to Poison on Hit",
+    "mods": [{ "name": "PoisonChance", "type": "BASE", "value": 25, "keywordFlags": 12288 }]
+  },
+  {
+    "line": "Undead Minions have 25% less maximum Life",
+    "mods": [
+      {
+        "name": "MinionModifier",
+        "type": "LIST",
+        "value": { "mod": { "name": "Life", "type": "MORE", "value": -25 } },
+        "tags": [{ "type": "SkillType", "skillType": "CreatesUndeadMinion" }]
+      }
+    ]
+  },
+  {
+    "line": "Warcries Explode Corpses dealing 10% of their Life as Physical Damage",
+    "mods": [
+      { "name": "CanExplode", "type": "FLAG", "value": true },
+      {
+        "name": "ExplodeMod",
+        "type": "LIST",
+        "value": { "amount": 10, "keyOfScaledMod": "value", "type": "Physical", "value": 100 }
+      }
+    ]
+  },
+  {
+    "line": "While not on Full Life, Sacrifice 1% of maximum Mana per Second to Recover that much Life",
+    "mods": [
+      {
+        "name": "LifeRecovery",
+        "type": "BASE",
+        "value": 1,
+        "tags": [
+          { "type": "Condition", "neg": true, "var": "FullLife" },
+          { "type": "PercentStat", "percent": 1, "stat": "Mana" }
+        ]
+      },
+      {
+        "name": "ManaDegenPercent",
+        "type": "BASE",
+        "value": 1,
+        "tags": [{ "type": "Condition", "neg": true, "var": "FullLife" }]
+      }
+    ]
+  },
+  {
+    "line": "You and your Minions take 50% reduced Reflected Damage",
+    "mods": [
+      {
+        "name": "MinionModifier",
+        "type": "LIST",
+        "value": {
+          "mod": {
+            "name": "ReflectedDamageTaken",
+            "type": "INC",
+            "value": -50,
+            "tags": [{ "type": "Unscalable" }]
+          }
+        }
+      },
+      {
+        "name": "ReflectedDamageTaken",
+        "type": "INC",
+        "value": -50,
+        "tags": [{ "type": "Unscalable" }]
+      }
+    ]
+  },
+  {
+    "line": "You can Break Enemy Armour to below 0",
+    "mods": [
+      {
+        "name": "Condition:CanArmourBreakBelowZero",
+        "type": "FLAG",
+        "value": true,
+        "tags": [{ "type": "GlobalEffect", "effectName": "ImplodingImpacts", "effectType": "Buff" }]
+      }
+    ]
+  },
+  {
+    "line": "You cannot Sprint",
+    "mods": [{ "name": "Condition:CannotSprint", "type": "FLAG", "value": true }]
+  },
+  {
+    "line": "You have Iron Reflexes while at maximum Frenzy Charges",
+    "mods": [
+      {
+        "name": "Keystone",
+        "type": "LIST",
+        "value": "Iron Reflexes",
+        "tags": [
+          { "type": "StatThreshold", "stat": "FrenzyCharges", "thresholdStat": "FrenzyChargesMax" }
+        ]
+      }
+    ]
+  },
+  {
+    "line": "Your Curses have 20% increased Magnitudes if 50% of Curse Duration expired",
+    "mods": [
+      {
+        "name": "Magnitude",
+        "type": "INC",
+        "value": 20,
+        "tags": [
+          {
+            "type": "MultiplierThreshold",
+            "actor": "enemy",
+            "threshold": 50,
+            "var": "CurseExpired"
+          },
+          { "type": "SkillType", "skillType": "AppliesCurse" }
+        ]
+      }
+    ]
+  },
+  {
+    "line": "Your Minions spread Caustic Ground on Death, dealing 20% of their maximum Life as Chaos Damage per second",
+    "mods": [
+      {
+        "name": "ExtraMinionSkill",
+        "type": "LIST",
+        "value": { "skillId": "SiegebreakerCausticGround" }
+      }
+    ]
+  }
+]

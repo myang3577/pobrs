@@ -262,7 +262,7 @@ fn crossbow_local_reload_speed_scales_weapon_reload_time() -> Result<(), String>
 }
 
 #[test]
-fn config_ailment_stacks_set_enemy_multipliers_and_conditions() -> Result<(), String> {
+fn config_ailment_stacks_set_enemy_multipliers() -> Result<(), String> {
     let skill = sk(
         "AilAtk",
         Some(1.0),

@@ -22,7 +22,7 @@ use crate::calc::setup::Env;
 use crate::calc::{config, defence, ehp};
 #[cfg(test)]
 pub(in crate::calc) use buffs::list_entry_mod;
-pub(in crate::calc) use buffs::{MinionBuff, minion_modifiers};
+pub(in crate::calc) use buffs::{MinionBuff, listed_mods, minion_modifiers};
 pub(in crate::calc) use kind::{MinionKind, Origin, RaisedMinions, minion_kind};
 use kind::{MinionSkill, minion_skill};
 
