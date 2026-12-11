@@ -162,6 +162,26 @@ fn apply_reduction_ignore_chance(
     1.0 - reduction / 100.0
 }
 
+/// Whether hits ignore the resistance of the enemy to a damage type (`CalcOffence.lua:3575`).
+fn ignores_resistance(
+    db: &dyn ModStore,
+    cfg: &EvalConfig,
+    enemy: &Enemy<'_>,
+    index: usize,
+) -> bool {
+    let kind = TYPES[index];
+    let elemental = is_elemental(index);
+    if elemental && db.flag(&["CannotElePenIgnore"], cfg) {
+        return false;
+    }
+    db.flag(&[&format!("Ignore{kind}Resistance")], cfg)
+        || elemental && db.flag(&["IgnoreElementalResistances"], cfg)
+        || enemy.db.flag(
+            &[&format!("SelfIgnore{kind}Resistance")],
+            &EvalConfig::default(),
+        )
+}
+
 /// Enemy damage multiplier of one type (resistance/armour and `DamageTaken` INC/MORE).
 pub(super) fn mitigation(
     db: &dyn ModStore,
@@ -186,7 +206,13 @@ pub(super) fn mitigation(
     }
     let pen = db.sum(ModType::Base, &as_strs(&pen_names), cfg);
     let minimum = db.sum(ModType::Base, &as_strs(&min_names), cfg);
-    let ignore = is_elemental(index) && db.flag(&["IgnoreNonNegativeEleRes"], cfg);
+    let full_resist = is_elemental(index) && db.flag(&["CannotElePenIgnore"], cfg);
+    let (ignore, minimum, pen) = if full_resist {
+        (false, 0.0, 0.0)
+    } else {
+        let ignore = is_elemental(index) && db.flag(&["IgnoreNonNegativeEleRes"], cfg);
+        (ignore, minimum, pen)
+    };
     let normal = hit_resist(resist, minimum, pen, ignore);
     let invert = if is_elemental(index) {
         db.sum(ModType::Base, &["HitsInvertEleResChance"], cfg)
@@ -200,5 +226,9 @@ pub(super) fn mitigation(
     } else {
         normal
     };
-    (1.0 - effective / 100.0) * eff_taken
+    if ignores_resistance(db, cfg, enemy, index) {
+        eff_taken
+    } else {
+        (1.0 - effective / 100.0) * eff_taken
+    }
 }

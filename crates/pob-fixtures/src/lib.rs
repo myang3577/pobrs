@@ -129,7 +129,7 @@ pub fn poe2_constants_with(overrides: Value) -> Result<Poe2Constants, serde_json
 
 /// Adds a table to the game data JSON `tables` for each table that it lacks: the Legion table with
 /// one passive, the `PoE` 1 tattoos with one entry, and the other tables empty. Also completes the
-/// skills.
+/// gems and the skills.
 #[must_use]
 pub fn complete_game_data(tables: Value) -> Value {
     let mut data = json!({
@@ -154,28 +154,33 @@ pub fn complete_game_data(tables: Value) -> Value {
     if let (Value::Object(data), Value::Object(tables)) = (&mut data, tables) {
         data.extend(tables);
     }
+    for gem in data["gems"].as_array_mut().into_iter().flatten() {
+        add_defaults(gem, json!({"granted_effect_display_order": []}));
+    }
     for skill in data["skills"].as_array_mut().into_iter().flatten() {
         *skill = complete_skill(skill.take());
     }
     data
 }
 
+/// Adds the fields of `defaults` that `object` lacks.
+fn add_defaults(object: &mut Value, defaults: Value) {
+    let given = std::mem::replace(object, defaults);
+    merge(object, given);
+}
+
 /// Adds the fields that the skill JSON `skill` lacks, with the values of a skill that does not use
 /// them.
 #[must_use]
 pub fn complete_skill(mut skill: Value) -> Value {
-    let add = |object: &mut Value, defaults: Value| {
-        let given = std::mem::replace(object, defaults);
-        merge(object, given);
-    };
     let levels = skill.get_mut("levels").and_then(Value::as_array_mut);
     for level in levels.into_iter().flatten() {
         let defaults = json!({"vaal_stored_uses": null, "soul_prevention_duration": null});
-        add(level, defaults);
+        add_defaults(level, defaults);
     }
     let defaults = json!({"add_flags": [], "weapon_types": [], "minion_skill_types": [],
-        "ignore_minion_types": false, "cannot_be_supported": false, "parts": []});
-    add(&mut skill, defaults);
+        "ignore_minion_types": false, "cannot_be_supported": false, "parts": [], "side_bar": "show"});
+    add_defaults(&mut skill, defaults);
     skill
 }
 

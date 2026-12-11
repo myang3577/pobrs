@@ -1,76 +1,7 @@
 //! Time between hits of skills with a fixed hit time or a channelled hit time
 //! (`CalcOffence.lua:3133-3158` and `3247-3263`).
 
-use pob_core::mod_db::{EvalConfig, ModDB, ModStore, ModType};
-
-use crate::calc::skill::{MainSkill, SkillSetup};
-
-/// Skills whose `preDamageFunc` sets `hitTimeMultiplier` and `channelTimeMultiplier` to
-/// `channelPercentOfAttackTime` (`act_dex.lua:7277`, `act_int.lua:10497`, `act_str.lua:15070`).
-/// Other skills with that stat, such as Plasma Blast, keep their normal hit rate.
-const CHANNEL_PERCENT_HIT_TIME_SKILLS: [&str; 3] =
-    ["SnipePlayer", "GatheringStormPlayer", "PerfectStrikePlayer"];
-
-/// Applies the `preDamageFunc` of the skills that release a channel after a percent of their
-/// attack time.
-pub(in crate::calc::offence) fn apply_channel_hit_time(skill_id: &str, setup: &mut SkillSetup) {
-    if !CHANNEL_PERCENT_HIT_TIME_SKILLS.contains(&skill_id) {
-        return;
-    }
-    let Some(percent) = setup.data.get("channelPercentOfAttackTime").copied() else {
-        return;
-    };
-    setup.data.insert("hitTimeMultiplier".to_owned(), percent);
-    setup
-        .data
-        .insert("channelTimeMultiplier".to_owned(), percent);
-}
-
-/// Applies stage multipliers for multi-stage skills (`CalcActiveSkill.lua:890-900`), defaulting to
-/// stage 1 when no saved `skillStageCount` is present, and configures Detonating Arrow timing
-/// (`act_dex.lua:1186`).
-pub(in crate::calc::offence) fn apply_stage_modifiers(
-    main: &MainSkill<'_>,
-    base_db: &mut ModDB<'_>,
-    base_cfg: &EvalConfig,
-    setup: &mut SkillSetup,
-) {
-    let skill_tag = main.skill.name.replace(' ', "");
-    let max_stages = base_db.sum(
-        ModType::Base,
-        &[&format!("Multiplier:{skill_tag}MaxStages")],
-        base_cfg,
-    );
-    if max_stages <= 0.0 {
-        return;
-    }
-    let min_stage = 1.0
-        + base_db.sum(
-            ModType::Base,
-            &[&format!("Multiplier:{skill_tag}MinimumStage")],
-            base_cfg,
-        );
-    let saved = main
-        .gem
-        .and_then(|g| g.skill_stage_count)
-        .map_or(1.0, f64::from);
-    let raw_stage = saved.max(min_stage);
-    if raw_stage <= 0.0 {
-        return;
-    }
-    let stage = raw_stage.min(max_stages);
-    base_db
-        .state
-        .set_multiplier(&format!("{skill_tag}Stage"), stage);
-    base_db.state.set_multiplier(
-        &format!("{skill_tag}StageAfterFirst"),
-        (raw_stage - 1.0).clamp(0.0, (max_stages - 1.0).max(0.0)),
-    );
-    if main.skill.id == "DetonatingArrowPlayer" {
-        setup.data.insert("hitTimeMultiplier".to_owned(), stage);
-        setup.data.insert("channelTimeMultiplier".to_owned(), stage);
-    }
-}
+use crate::calc::skill::SkillSetup;
 
 /// The time between hits and the hit rate of a skill (`output.HitTime` and `output.HitSpeed`).
 #[derive(Debug, Clone, Copy, PartialEq)]

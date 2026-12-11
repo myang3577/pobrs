@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use pob_core::Game;
 use pob_core::build_xml::{
     BuildDocument, BuildMeta, ConfigInput, ConfigSet, GemSpec, ItemSet, RawItem, SkillGroup,
-    SkillSet, TreeSpec, part_key,
+    SkillSet, SkillWeaponSets, TreeSpec, part_key,
 };
 use pob_core::tree_url::{TreeUrlError, decode_tree_url, encode_tree_url_excluding};
 use pob_data_gen::tree::PassiveTreeData;
@@ -339,18 +339,23 @@ fn overrides_element(spec: &TreeSpec) -> Element {
 fn skills_element(doc: &BuildDocument) -> Element {
     Element::new("Skills")
         .attr("activeSkillSet", doc.active_skill_set)
-        .children(doc.skill_sets.iter().map(skill_set_element))
+        .children(
+            doc.skill_sets
+                .iter()
+                .map(|set| skill_set_element(doc.game, set)),
+        )
 }
 
-fn skill_set_element(set: &SkillSet) -> Element {
+fn skill_set_element(game: Game, set: &SkillSet) -> Element {
     Element::new("SkillSet")
         .attr("id", set.id)
         .attr_opt("title", set.title.as_ref())
-        .children(set.groups.iter().map(group_element))
+        .children(set.groups.iter().map(|group| group_element(game, group)))
         .unmodelled(&set.unmodelled)
 }
 
-fn group_element(group: &SkillGroup) -> Element {
+fn group_element(game: Game, group: &SkillGroup) -> Element {
+    let sets = (game == Game::Poe2).then_some(group.weapon_sets);
     Element::new("Skill")
         .attr_opt("slot", group.slot.as_ref())
         .attr("enabled", group.enabled)
@@ -360,6 +365,8 @@ fn group_element(group: &SkillGroup) -> Element {
         .attr("mainActiveSkill", group.main_active_skill)
         .attr("includeInFullDPS", group.include_in_full_dps)
         .attr_opt("groupCount", group.group_count.as_ref())
+        .attr_opt("set1", sets.map(SkillWeaponSets::set1).as_ref())
+        .attr_opt("set2", sets.map(SkillWeaponSets::set2).as_ref())
         .children(group.gems.iter().map(gem_element))
         .unmodelled(&group.unmodelled)
 }

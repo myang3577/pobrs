@@ -1,6 +1,6 @@
 //! Edits for gem and skill group calculation controls.
 
-use pob_core::build_xml::SkillGroup;
+use pob_core::build_xml::{SkillGroup, SkillWeaponSets};
 use serde::Deserialize;
 
 use super::super::AppState;
@@ -140,6 +140,8 @@ pub struct SkillGroupUpdate {
     /// New 1-based main active skill index (must be at least 1). The calculation clamps indexes
     /// above the group's active skill count.
     pub main_active_skill: Option<u32>,
+    /// New weapon sets (`PoE` 2).
+    pub weapon_sets: Option<SkillWeaponSets>,
 }
 
 impl SkillGroupUpdate {
@@ -148,6 +150,7 @@ impl SkillGroupUpdate {
             && self.slot.is_keep()
             && self.group_count.is_keep()
             && self.main_active_skill.is_none()
+            && self.weapon_sets.is_none()
     }
 
     fn validate(&self) -> Result<(), AppError> {
@@ -300,6 +303,9 @@ impl AppState {
                 update.group_count,
                 update.main_active_skill,
             );
+            if let Some(weapon_sets) = update.weapon_sets {
+                group.weapon_sets = weapon_sets;
+            }
             Ok(())
         })
     }

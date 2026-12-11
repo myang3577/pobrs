@@ -2,8 +2,8 @@
 
 use std::collections::BTreeSet;
 
-use pob_app::{AppState, SetKind};
-use pob_core::build_xml::BuildDocument;
+use pob_app::{AppState, SetKind, SkillGroupUpdate};
+use pob_core::build_xml::{BuildDocument, SkillWeaponSets};
 use pob_core::tree_url::decode_tree_url;
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
@@ -250,6 +250,41 @@ fn the_second_weapon_set_of_the_items_section_follows_the_active_item_set() -> T
     state.set_weapon_swap(true)?;
     assert_eq!(saved_count(&state, "useSecondWeaponSet=\"true\"")?, 2);
     assert_eq!(saved_count(&state, "useSecondWeaponSet=\"false\"")?, 0);
+    Ok(())
+}
+
+#[test]
+fn a_poe2_skill_group_saves_its_weapon_sets() -> TestResult {
+    use SkillWeaponSets::{Both, Set1, Set2};
+    let groups = r#"<Skill set1="false" set2="true"/><Skill set1="true" set2="false"/><Skill/>
+        <Skill set1="false" set2="false"/>"#;
+    let xml = |root: &str| {
+        format!("<{root}><Build/><Skills><SkillSet id=\"1\">{groups}</SkillSet></Skills></{root}>")
+    };
+    let mut state = state_with(&xml("PathOfBuilding2"))?;
+    let saved_sets = |state: &AppState| -> Result<Vec<_>, Box<dyn std::error::Error>> {
+        let doc = BuildDocument::parse(&state.export_build_xml()?)?;
+        let groups = &doc.skill_sets[0].groups;
+        Ok(groups.iter().map(|group| group.weapon_sets).collect())
+    };
+    // A group without a set uses both, like upstream.
+    assert_eq!(saved_sets(&state)?, [Set2, Set1, Both, Both]);
+    assert_eq!(saved_count(&state, "set1=\"false\" set2=\"true\"")?, 1);
+    state.update_skill_group(
+        0,
+        SkillGroupUpdate {
+            weapon_sets: Some(Both),
+            ..SkillGroupUpdate::default()
+        },
+    )?;
+    assert_eq!(saved_sets(&state)?, [Both, Set1, Both, Both]);
+    assert_eq!(saved_count(&state, "set1=\"true\" set2=\"true\"")?, 3);
+    state.undo()?;
+    assert_eq!(saved_sets(&state)?, [Set2, Set1, Both, Both]);
+    assert_eq!(
+        saved_count(&state_with(&xml("PathOfBuilding"))?, "set1=")?,
+        0
+    );
     Ok(())
 }
 

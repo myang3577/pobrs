@@ -1,7 +1,9 @@
 //! Skill group reorder, duplicate, and paste edits that keep `main_socket_group` on the same
 //! logical group.
 
-use pob_core::build_xml::{BuildDocument, GemSpec, SkillGroup, SkillSet, Unmodelled};
+use pob_core::build_xml::{
+    BuildDocument, GemSpec, SkillGroup, SkillSet, SkillWeaponSets, Unmodelled,
+};
 use serde::{Deserialize, Serialize};
 
 use super::{GemPick, MAX_FORM_LEVEL, MAX_SKILL_COUNT};
@@ -43,6 +45,8 @@ pub struct SkillGroupPaste {
     pub enabled: bool,
     /// Whether the group counts toward Full DPS.
     pub include_in_full_dps: bool,
+    /// Weapon sets that the group uses. `PoE` 2 only.
+    pub weapon_sets: SkillWeaponSets,
     /// Gems in order. Must not be empty.
     pub gems: Vec<GemPaste>,
 }
@@ -174,6 +178,7 @@ impl AppState {
                 main_active_skill: 1,
                 include_in_full_dps: paste.include_in_full_dps,
                 group_count: None,
+                weapon_sets: paste.weapon_sets,
                 gems,
                 unmodelled: Unmodelled::default(),
             });

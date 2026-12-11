@@ -138,6 +138,54 @@ interface GemTooltipRequest {
   readonly quality: number;
 }
 
+/** Weapon sets that a skill group uses. PoE 2 only. */
+type SkillWeaponSets = "both" | "set1" | "set2";
+
+/** Reason that the user cannot choose the weapon sets of a skill group. */
+type FixedWeaponSets = "default_attack" | "item" | "reserves_in_all_sets";
+
+/** The weapon sets of a skill group, and which sets can use its main skill. */
+interface GroupWeaponSets {
+  readonly sets: SkillWeaponSets;
+  readonly set1_valid: boolean;
+  readonly set2_valid: boolean;
+  /** `null` when the user can choose the sets. */
+  readonly fixed: FixedWeaponSets | null;
+}
+
+/** Parameters for `addGem`. */
+interface AddGemInput {
+  readonly groupIndex: number;
+  readonly nameSpec: string;
+  /** Gem id of the picked `GemOption`. An active and a support gem can share a name. */
+  readonly gemId?: string;
+  /** Skill id of the picked `GemOption`. Used when `gemId` is missing or unknown. */
+  readonly skillId?: string;
+  readonly level: number;
+  readonly quality: number;
+}
+
+/** Parameters for `updateGem`. At least one editable field must be provided. */
+interface UpdateGemInput {
+  readonly groupIndex: number;
+  readonly gemIndex: number;
+  readonly level?: number;
+  readonly quality?: number;
+  readonly count?: number;
+  readonly skillMineCount?: number | null;
+  readonly skillStageCount?: number | null;
+}
+
+/** Parameters for `updateSkillGroup`. At least one editable field must be provided. */
+interface UpdateSkillGroupInput {
+  readonly groupIndex: number;
+  readonly label?: string | null;
+  readonly slot?: string | null;
+  readonly groupCount?: number | null;
+  readonly mainActiveSkill?: number;
+  readonly weaponSets?: SkillWeaponSets;
+}
+
 /** One gem of a pasted skill group. */
 interface SkillGroupPasteGem {
   readonly name_spec: string;
@@ -155,6 +203,7 @@ interface SkillGroupPaste {
   readonly slot?: string | null;
   readonly enabled: boolean;
   readonly include_in_full_dps: boolean;
+  readonly weapon_sets: SkillWeaponSets;
   readonly gems: readonly SkillGroupPasteGem[];
 }
 
@@ -170,6 +219,8 @@ interface SkillCommands {
 }
 
 export type {
+  AddGemInput,
+  FixedWeaponSets,
   GemColor,
   GemCost,
   GemEffectTooltip,
@@ -180,11 +231,15 @@ export type {
   GemStatValue,
   GemTooltip,
   GemTooltipRequest,
+  GroupWeaponSets,
   RankSupportGemsInput,
   SkillCommands,
   SkillGroupPaste,
   SkillGroupPasteGem,
+  SkillWeaponSets,
   SupportRankEntry,
   SupportRankStat,
   SupportRankingResult,
+  UpdateGemInput,
+  UpdateSkillGroupInput,
 };

@@ -417,12 +417,13 @@ fn avg_roll(min: f64, max: f64, lucky: f64) -> f64 {
 }
 
 /// Evaluates pre-mitigation ranges and mitigated normal/crit hit totals (`calcDamage` + `effMult`).
+/// `hit_multiplier` applies to every hit, and `crit_multiplier` also to critical hits.
 pub(super) fn evaluate_hits(
     db: &dyn ModStore,
     cfg: &EvalConfig,
     enemy: &Enemy<'_>,
     damage: &Damage,
-    crit_multiplier: f64,
+    (hit_multiplier, crit_multiplier): (f64, f64),
     is_trap_or_mine: bool,
 ) -> HitPass {
     let mut pass = HitPass::default();
@@ -442,8 +443,8 @@ pub(super) fn evaluate_hits(
         if !pass.can_deal[index] || (*low == 0.0 && *high == 0.0) {
             continue;
         }
-        let hit_min = *low;
-        let hit_max = *high;
+        let hit_min = *low * hit_multiplier;
+        let hit_max = *high * hit_multiplier;
         let hit_avg = avg_roll(hit_min, hit_max, lucky_chance(db, cfg, index, false));
         pass.stored_hit_min[index] = hit_min;
         pass.stored_hit_max[index] = hit_max;

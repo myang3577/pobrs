@@ -13,6 +13,7 @@ use super::setup::Env;
 mod armour_items;
 mod block;
 pub(super) mod reservation;
+mod runic_ward;
 
 /// Lowest resistance (`data.misc.ResistFloor`).
 const RESIST_FLOOR: f64 = -200.0;
@@ -103,6 +104,7 @@ pub(super) fn calculate(
     env.db.state.set_stat("EmptyCharms", empty_charms);
     let warcry = warcry_power(env);
     env.db.state.set_multiplier("WarcryPower", warcry);
+    runic_ward::convert_body_armour_to_ward(env);
     // Pools first, so that `per Spirit` and similar mods see them. Conversion adds to them.
     pools(env, out, None);
     let converted = conversion::convert(env);
@@ -141,35 +143,7 @@ pub(super) fn calculate(
     if let Some(b) = breakdown.filter(|b| b.stat_key == "Ward") {
         breakdown::capture_rating(b, env, doc, &converted);
     }
-    ward(env, out, &converted);
-}
-
-/// Runic ward: converted/global/per-slot value with its increases (`Ward`, `Gear:Ward`).
-fn ward(env: &Env, out: &mut CalcOutput, converted: &[Resource]) {
-    let c = cfg();
-    let mut inc_names = vec!["Ward", "Defences"];
-    if env.db.flag(&["EnergyShieldToWard"], &c) {
-        inc_names.push("EnergyShield");
-    }
-    let more_names = ["Ward", "Defences"];
-    let raw = conversion::find(converted, "Ward").map_or(0.0, |res| {
-        scaled_converted_defence(env, res, &inc_names, &more_names, &c)
-    });
-    let double_body = env.db.flag(&["DoubleBodyArmourDefence"], &c);
-    let gear_ward: f64 = env
-        .gear
-        .slots
-        .iter()
-        .map(|slot| {
-            if slot.slot == "Body Armour" && double_body {
-                slot.ward * 2.0
-            } else {
-                slot.ward
-            }
-        })
-        .sum();
-    out.set("Ward", round(raw).max(0.0));
-    out.set("Gear:Ward", gear_ward);
+    runic_ward::ward(env, out, &converted);
 }
 
 fn attributes(
@@ -402,6 +376,7 @@ fn energy_shield_armour_evasion(
     mut breakdown: Option<&mut pob_core::breakdown::StatBreakdown>,
 ) {
     let c = cfg();
+    let ward_share = runic_ward::body_armour_to_ward(env);
     let defences = [
         ("Armour", &["Armour", "ArmourAndEvasion", "Defences"][..]),
         ("Evasion", &["Evasion", "ArmourAndEvasion", "Defences"][..]),
@@ -419,10 +394,17 @@ fn energy_shield_armour_evasion(
             .gear
             .slots
             .iter()
-            .map(|slot| match name {
-                "Armour" => slot.armour,
-                "Evasion" => slot.evasion,
-                _ => slot.energy_shield,
+            .map(|slot| {
+                let kept = if slot.slot == "Body Armour" {
+                    1.0 - ward_share
+                } else {
+                    1.0
+                };
+                match name {
+                    "Armour" => slot.armour * kept,
+                    "Evasion" => slot.evasion * kept,
+                    _ => slot.energy_shield,
+                }
             })
             .sum();
         let value = match env.db.override_val(&[name], &c) {

@@ -56,6 +56,7 @@ fn minion_weapon(minion: &MinionDef, level: u32, constants: &Poe2Constants) -> W
         damage: damages,
         crit_chance: minion.crit_chance.unwrap_or_default(),
         attack_rate: 1.0 / minion.attack_time,
+        local_speed_inc: 0.0,
         range: 0.0,
         reload_time: None,
         accuracy: 0.0,
