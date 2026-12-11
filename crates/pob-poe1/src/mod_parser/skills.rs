@@ -7,12 +7,12 @@ use pob_core::mod_db::{KeywordFlags, Mod};
 
 use super::modifier::{ModFields, base, inc, skill_mod};
 use super::part::{Part, part};
-use super::scan::Captures;
-use super::scan::PatternTable;
+use super::scan::{Captures, PatternTable};
 use super::tag::{cond, global_effect, skill};
 use super::text::pascal;
 
-/// Every active skill gem and the kinds that its lines depend on.
+/// Every active skill gem that is not hidden, with the gem tags that its lines depend on. `aura`
+/// includes heralds, and `buff` is the `Buff` skill type.
 const SKILLS: &str = include_str!("skills.txt");
 
 /// A skill gem.
@@ -146,7 +146,7 @@ pub(super) fn skill_lines() -> impl Iterator<Item = (String, SkillLine)> {
     skills().flat_map(|skill| {
         let lines = SKILL_LINES
             .iter()
-            .filter(move |(kind, _, _)| skill.is(kind));
+            .filter(move |line| line.0.iter().any(|kind| skill.is(kind)));
         lines.map(move |&(_, pattern, build)| {
             let name = skill.name;
             let pattern = pattern.replace("{}", &name.to_lowercase());
@@ -167,48 +167,47 @@ fn arrows(count: f64) -> Mod {
     skill_mod(base("ProjectileCount", count).keywords(KeywordFlags::ARROW))
 }
 
-/// Skill kind, pattern with `{}` for the skill name, and modifier.
-static SKILL_LINES: &[(&str, &str, BuildLine)] = &[
-    ("mine", "{} has (%d+)%% increased throwing speed", |c| {
+/// Skill kinds, pattern with `{}` for the skill name, and modifier.
+static SKILL_LINES: &[(&[&str], &str, BuildLine)] = &[
+    (&["mine"], "{} has (%d+)%% increased throwing speed", |c| {
         skill_mod(inc("MineLayingSpeed", c.num(1)))
     }),
-    ("trap", "(%d+)%% increased {} throwing speed", |c| {
+    (&["trap"], "(%d+)%% increased {} throwing speed", |c| {
         skill_mod(inc("TrapThrowingSpeed", c.num(1)))
     }),
-    ("chaining", "{} chains an additional time", |_| chains(1.0)),
-    ("chaining", "{} chains an additional (%d+) times", |c| {
+    (&["chaining"], "{} chains an additional time", |_| {
+        chains(1.0)
+    }),
+    (&["chaining"], "{} chains an additional (%d+) times", |c| {
         chains(c.num(1))
     }),
-    ("chaining", "{} chains (%d+) additional times", |c| {
+    (&["chaining"], "{} chains (%d+) additional times", |c| {
         chains(c.num(1))
     }),
-    ("bow", "{} fires an additional arrow", |_| arrows(1.0)),
-    ("bow", "{} fires (%d+) additional arrows?", |c| {
+    (&["bow"], "{} fires an additional arrow", |_| arrows(1.0)),
+    (&["bow"], "{} fires (%d+) additional arrows?", |c| {
         arrows(c.num(1))
     }),
-    ("projectile", "{} pierces an additional target", |_| {
+    (&["projectile"], "{} pierces an additional target", |_| {
         base("PierceCount", 1.0)
     }),
-    ("projectile", "{} pierces (%d+) additional targets?", |c| {
-        base("PierceCount", c.num(1))
-    }),
-    ("bow", "{} fires an additional projectile", |_| {
-        projectiles(1.0)
-    }),
-    ("bow", "{} fires (%d+) additional projectiles", |c| {
-        projectiles(c.num(1))
-    }),
-    ("bow", "{} fires (%d+) additional shard projectiles", |c| {
-        projectiles(c.num(1))
-    }),
-    ("projectile", "{} fires an additional projectile", |_| {
-        projectiles(1.0)
-    }),
-    ("projectile", "{} fires (%d+) additional projectiles", |c| {
-        projectiles(c.num(1))
-    }),
     (
-        "projectile",
+        &["projectile"],
+        "{} pierces (%d+) additional targets?",
+        |c| base("PierceCount", c.num(1)),
+    ),
+    (
+        &["bow", "projectile"],
+        "{} fires an additional projectile",
+        |_| projectiles(1.0),
+    ),
+    (
+        &["bow", "projectile"],
+        "{} fires (%d+) additional projectiles",
+        |c| projectiles(c.num(1)),
+    ),
+    (
+        &["bow", "projectile"],
         "{} fires (%d+) additional shard projectiles",
         |c| projectiles(c.num(1)),
     ),
