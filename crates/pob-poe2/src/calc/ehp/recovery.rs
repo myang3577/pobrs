@@ -1,4 +1,4 @@
-//! Recovery, regeneration, degeneration, leech caps, recharge, and recoup (`CalcDefence.lua`).
+//! Recovery, regeneration, degeneration, recharge, and recoup (`CalcDefence.lua`).
 
 use pob_core::mod_db::{EvalConfig, ModStore, ModType, ModValue};
 
@@ -24,7 +24,6 @@ fn round_to(value: f64, places: i32) -> f64 {
 pub(in crate::calc) fn calculate(env: &Env, out: &mut CalcOutput) {
     recovery_cap(env, out);
     recovery_rates(env, out);
-    leech_caps(env, out);
     let mut zealot_es_overflow = 0.0;
     for resource in RESOURCES {
         regeneration(env, out, resource, &mut zealot_es_overflow);
@@ -75,41 +74,6 @@ fn recovery_rates(env: &Env, out: &mut CalcOutput) {
     out.set(
         "EnergyShieldRecoveryRateMod",
         modifier(env, &["EnergyShieldRecoveryRate"]),
-    );
-}
-
-/// `calcLib.val`: the base, increased and more value of a stat, or its override.
-fn val(env: &Env, name: &str) -> f64 {
-    env.db.combine(&[name], &cfg())
-}
-
-/// Maximum leech per instance and per second.
-fn leech_caps(env: &Env, out: &mut CalcOutput) {
-    let life = number(out, "Life");
-    let mana = number(out, "Mana");
-    let energy_shield = number(out, "EnergyShield");
-    out.set(
-        "MaxLifeLeechInstance",
-        life * val(env, "MaxLifeLeechInstance") / 100.0,
-    );
-    let life_rate = val(env, "MaxLifeLeechRate");
-    out.set("MaxLifeLeechRatePercent", life_rate);
-    out.set("MaxLifeLeechRate", life * life_rate / 100.0);
-    out.set(
-        "MaxManaLeechInstance",
-        mana * val(env, "MaxManaLeechInstance") / 100.0,
-    );
-    out.set(
-        "MaxManaLeechRate",
-        mana * val(env, "MaxManaLeechRate") / 100.0,
-    );
-    out.set(
-        "MaxEnergyShieldLeechInstance",
-        energy_shield * val(env, "MaxEnergyShieldLeechInstance") / 100.0,
-    );
-    out.set(
-        "MaxEnergyShieldLeechRate",
-        energy_shield * val(env, "MaxEnergyShieldLeechRate") / 100.0,
     );
 }
 

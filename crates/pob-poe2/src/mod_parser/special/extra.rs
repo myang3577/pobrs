@@ -224,69 +224,6 @@ fn parse_recoup(lower: &str) -> Option<ParseResult> {
     Some(parsed(mods))
 }
 
-/// Parses `leech[es] #% of [<type>] [attack] damage as <resource>` (`ModParser.lua:2718`).
-fn parse_leech(lower: &str) -> Option<ParseResult> {
-    let rest = lower
-        .strip_prefix("leeches ")
-        .or_else(|| lower.strip_prefix("leech "))?;
-    let (num, rest) = rest.split_once("% of ")?;
-    let (source, resource) = if let Some(tail) = rest.strip_prefix("damage as ") {
-        ("", tail)
-    } else {
-        rest.split_once(" damage as ")?
-    };
-    let (kind, attack) = if source == "attack" {
-        ("", true)
-    } else if let Some(kind) = source.strip_suffix(" attack") {
-        (kind, true)
-    } else {
-        (source, false)
-    };
-    let name = match resource {
-        "life" => "Life",
-        "mana" => "Mana",
-        "energy shield" => "EnergyShield",
-        _ => return None,
-    };
-    let prefix = match kind {
-        "" => "",
-        "elemental" => "Elemental",
-        other => damage_type_name(other)?,
-    };
-    let mut leech = Mod::number(
-        &format!("{prefix}Damage{name}Leech"),
-        ModType::Base,
-        number(num)?,
-    );
-    if attack {
-        leech.flags = ModFlags::ATTACK;
-    }
-    Some(parsed(vec![leech]))
-}
-
-/// Parses `[#% of] [<resource>] leech is instant` (`ModParser.lua:589-595, 2715-2716`). Without
-/// the `#% of` prefix the proportion is 100.
-fn parse_instant_leech(lower: &str) -> Option<ParseResult> {
-    let (value, phrase) = match lower.split_once("% of ") {
-        Some((num, phrase)) => (number(num)?, phrase),
-        None => (100.0, lower),
-    };
-    let names: &[&str] = match phrase {
-        "leech is instant" => &["EnergyShield", "Mana", "Life"],
-        "life leech is instant" => &["Life"],
-        "mana leech is instant" => &["Mana"],
-        "energy shield leech is instant" => &["EnergyShield"],
-        "life and mana leech is instant" => &["Mana", "Life"],
-        _ => return None,
-    };
-    Some(parsed(
-        names
-            .iter()
-            .map(|name| Mod::number(&format!("Instant{name}Leech"), ModType::Base, value))
-            .collect(),
-    ))
-}
-
 /// Parses `gain # <resource> per enemy killed` and `per enemy hit` (`ModParser.lua:2540`).
 fn parse_gain_on_event(lower: &str) -> Option<ParseResult> {
     let rest = lower.strip_prefix("gain ")?;
@@ -528,8 +465,7 @@ pub(super) fn parse_real_build_line(lower: &str) -> Option<ParseResult> {
         .or_else(|| parse_flask_life_recovery(lower))
         .or_else(|| parse_shock_minimum(lower))
         .or_else(|| parse_recoup(lower))
-        .or_else(|| parse_leech(lower))
-        .or_else(|| parse_instant_leech(lower))
+        .or_else(|| super::super::leech::parse_leech_line(lower))
         .or_else(|| parse_gain_on_event(lower))
         .or_else(|| super::super::on_kill::parse_percent_on_kill(lower))
         .or_else(|| parse_crimson_power(lower))

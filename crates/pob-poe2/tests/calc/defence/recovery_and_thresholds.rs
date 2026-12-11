@@ -1,4 +1,4 @@
-//! Recovery, leech, recoup, threshold, charge, and cost outputs.
+//! Recovery, recoup, threshold, charge, and cost outputs.
 
 use crate::common::builders::sorceress_class;
 use crate::common::{eval_simple, fire_spell, gem_slot, global_mod_skill};
@@ -288,7 +288,7 @@ fn assert_close(actual: f64, expected: f64, what: &str) {
 }
 
 #[test]
-fn regeneration_recovery_and_leech_caps() -> Result<(), String> {
+fn regeneration_and_recovery_rates() -> Result<(), String> {
     let out = eval_lines(
         &json!([]),
         "",
@@ -311,23 +311,6 @@ fn regeneration_recovery_and_leech_caps() -> Result<(), String> {
         num(&out, "ManaRecoveryRateMod")?,
         1.0,
         "ManaRecoveryRateMod",
-    );
-    assert_close(num(&out, "MaxLifeLeechRatePercent")?, 20.0, "leech percent");
-    assert_close(
-        num(&out, "MaxLifeLeechRate")?,
-        life * 0.2,
-        "MaxLifeLeechRate",
-    );
-    assert_close(
-        num(&out, "MaxLifeLeechInstance")?,
-        life * 0.1,
-        "MaxLifeLeechInstance",
-    );
-    let mana = num(&out, "Mana")?;
-    assert_close(
-        num(&out, "MaxManaLeechRate")?,
-        mana * 0.2,
-        "MaxManaLeechRate",
     );
     Ok(())
 }

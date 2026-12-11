@@ -182,6 +182,12 @@ static SPECIALS: &[(&str, Special)] = &[
         Special::Base(&["LifeOnBlock"]),
     ),
     ("cannot leech mana", Special::Flags(&["CannotLeechMana"])),
+    ("cannot gain life", Special::Flags(&["CannotGainLife"])),
+    ("cannot gain mana", Special::Flags(&["CannotGainMana"])),
+    (
+        "cannot gain energy shield",
+        Special::Flags(&["CannotGainEnergyShield"]),
+    ),
     (
         "increases and reductions to projectile speed also apply to damage with bows",
         Special::Flags(&["ProjectileSpeedAppliesToBowDamage"]),

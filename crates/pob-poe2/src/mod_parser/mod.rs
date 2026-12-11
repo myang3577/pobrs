@@ -11,6 +11,7 @@ mod cost;
 mod defence;
 mod forms;
 mod gem_level;
+mod leech;
 mod on_kill;
 mod projectiles;
 mod scan;

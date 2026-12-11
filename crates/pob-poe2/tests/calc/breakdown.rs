@@ -37,6 +37,9 @@ fn composite_stats() -> &'static [&'static str] {
         "CombinedDPS",
         "FullDPS",
         "TotalDotDPS",
+        "LifeLeechGainRate",
+        "ManaLeechGainRate",
+        "EnergyShieldLeechGainRate",
     ]
 }
 

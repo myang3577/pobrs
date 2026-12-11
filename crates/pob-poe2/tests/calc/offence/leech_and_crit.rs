@@ -33,13 +33,6 @@ fn instant_es_leech_clamp_and_pre_crit_mult() -> Result<(), String> {
             &json!(10.0),
             &empty
         ),
-        mod_json("MaxEnergyShieldLeechRate", "BASE", &json!(100.0), &empty),
-        mod_json(
-            "MaxEnergyShieldLeechInstance",
-            "BASE",
-            &json!(100.0),
-            &empty
-        ),
         mod_json("BifurcateCrit", "FLAG", &json!(true), &empty)
     ]);
     let (tree, constants) = tree_and_constants(&[("leech_and_crit", mods)])?;
@@ -73,7 +66,7 @@ fn instant_es_leech_clamp_and_pre_crit_mult() -> Result<(), String> {
     assert_eq!(num(&out, "EnergyShieldLeechInstantProportion")?, 1.0);
     assert_eq!(num(&out, "EnergyShieldLeechDuration")?, 0.0);
     assert_eq!(num(&out, "EnergyShieldLeechInstances")?, 0.0);
-    assert!(num(&out, "EnergyShieldLeechRate")? > 0.0);
+    assert!(num(&out, "EnergyShieldLeechRateTotal")? > 0.0);
     // PreEffectiveCritMultiplier is captured before BifurcateCrit (2.0);
     // CritMultiplier includes the bifurcation bonus (> 2.0).
     assert!((num(&out, "PreEffectiveCritMultiplier")? - 2.0).abs() < 1e-6);
@@ -85,11 +78,12 @@ fn instant_es_leech_clamp_and_pre_crit_mult() -> Result<(), String> {
 fn dual_wield_speed_crit_condition_and_never_crit_omits_pre_mult() -> Result<(), String> {
     let empty = json!([]);
     let cond = json!([{ "type": "Condition", "var": "CriticalStrike", "neg": false }]);
-    let mods = json!([
-        mod_json("PhysicalDamageLifeLeech", "BASE", &json!(10.0), &cond),
-        mod_json("MaxLifeLeechRate", "BASE", &json!(100.0), &empty),
-        mod_json("MaxLifeLeechInstance", "BASE", &json!(100.0), &empty)
-    ]);
+    let mods = json!([mod_json(
+        "PhysicalDamageLifeLeech",
+        "BASE",
+        &json!(10.0),
+        &cond
+    )]);
     let (tree, constants) = tree_and_constants(&[("crit_leech_cond", mods)])?;
     // Conditional CriticalStrike leech must apply on the crit pass (non-zero leech rate).
     let atk = mapped_skill(
@@ -113,7 +107,7 @@ fn dual_wield_speed_crit_condition_and_never_crit_omits_pre_mult() -> Result<(),
         "",
     )?;
     // Conditional CriticalStrike leech must apply on the crit pass.
-    assert!(num(&out, "LifeLeechRate")? > 0.0);
+    assert!(num(&out, "LifeLeechRateTotal")? > 0.0);
     assert!((num(&out, "Speed")? - 1.5).abs() < 1e-6);
 
     let nc = eval_build(
@@ -245,7 +239,7 @@ fn buff_gem_level_hit_gating_enemy_resv_and_level_clamp() -> Result<(), String> 
 Gain 20 Life per Enemy Hit</CustomModifierBlock>"#,
     )?;
     assert_eq!(num(&out2, "AverageHit")?, 0.0);
-    assert_eq!(num(&out2, "LifeLeechRate")?, 0.0);
+    assert_eq!(num(&out2, "LifeLeechRateTotal")?, 0.0);
     assert_eq!(num(&out2, "LifeOnHit")?, 0.0);
     assert!(num(&out2, "TotalDot")? > 0.0);
     assert!((num(&out2, "CombinedDPS")? - num(&out2, "TotalDot")?).abs() < 1e-6);

@@ -62,6 +62,9 @@ pub const SUPPORTED_BREAKDOWN_STATS: &[&str] = &[
     "EnergyShieldRegen",
     "LifeRecharge",
     "EnergyShieldRecharge",
+    "LifeLeechGainRate",
+    "ManaLeechGainRate",
+    "EnergyShieldLeechGainRate",
 ];
 
 /// Reason a build cannot be used for a stat breakdown.
