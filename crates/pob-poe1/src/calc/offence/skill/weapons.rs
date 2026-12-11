@@ -125,12 +125,13 @@ pub(super) fn has_shield(env: &Env<'_>) -> bool {
 
 /// Main hand weapon, or the class unarmed attack.
 pub(in crate::calc) fn main_hand(env: &Env<'_>) -> Option<WeaponData> {
+    let wielded = env.item("Weapon 1").and_then(|item| item.weapon.clone());
     // Manifested Dancing Dervishes replace the main hand with the class unarmed attack
-    // (`CalcPerform.lua:3584-3590`).
-    if !env.db.flag(&["DisableWeapons"], &EvalConfig::default())
-        && let Some(weapon) = env.item("Weapon 1").and_then(|item| item.weapon.clone())
-    {
-        return Some(weapon);
+    // (`CalcPerform.lua:3584-3590`). The skill keeps the flags of the wielded weapon, which
+    // upstream sets before.
+    let disabled = env.db.flag(&["DisableWeapons"], &EvalConfig::default());
+    if let Some(weapon) = wielded.as_ref().filter(|_| !disabled) {
+        return Some(weapon.clone());
     }
     let max = usize::try_from(env.class_id)
         .ok()
@@ -138,14 +139,18 @@ pub(in crate::calc) fn main_hand(env: &Env<'_>) -> Option<WeaponData> {
         .copied()?;
     let mut damage = [(0.0, 0.0); 5];
     damage[0] = (UNARMED_MIN, max);
+    let (item_type, counts_as_all_1h) = wielded.map_or_else(
+        || ("None".to_owned(), false),
+        |weapon| (weapon.item_type, weapon.counts_as_all_1h),
+    );
     Some(WeaponData {
-        item_type: "None".to_owned(),
+        item_type,
         damage,
         attack_rate: UNARMED_RATE,
         attack_speed_inc: 0.0,
         crit_chance: 0.0,
         range: None,
         range_bonus: 0.0,
-        counts_as_all_1h: false,
+        counts_as_all_1h,
     })
 }
