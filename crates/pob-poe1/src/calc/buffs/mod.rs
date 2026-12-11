@@ -114,6 +114,7 @@ pub(super) fn apply_enemy_effects(env: &mut Env<'_>, out: &mut Poe1CalcOutput) {
 
 /// Applies the buff effects of a minion (`doActorMisc`).
 pub(super) fn apply_minion_effects(env: &mut Env<'_>, out: &mut Poe1CalcOutput) {
+    named::consecrated_ground_curse_effect(env);
     named::apply_named_buffs(env, out);
     apply_covered_effects(env);
     apply_enemy_modifiers(env);

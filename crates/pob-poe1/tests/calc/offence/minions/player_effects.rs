@@ -114,3 +114,24 @@ fn the_effect_of_a_jewel_scales_its_minion_modifiers() -> TestResult {
     assert_close(out.stat("Minion.TotalDPS"), 142.1);
     Ok(())
 }
+
+#[test]
+fn friendly_minions_share_the_players_consecrated_ground() -> TestResult {
+    let world = World::new()?;
+    let dry = world.run(SUMMON_GROUP)?;
+    assert_close(dry.stat("Minion.LifeRegen"), 0.0);
+    assert_close(dry.stat("Minion.CurseEffectOnSelf"), 100.0);
+
+    let spec = Spec {
+        groups: SUMMON_GROUP,
+        config: &[r#"<Input name="conditionOnConsecratedGround" boolean="true"/>"#],
+        ..Spec::default()
+    };
+    let ground = world.run_edited(&spec, &[START_NODE], |_| {})?;
+    assert_close(
+        ground.stat("Minion.LifeRegen"),
+        ground.stat("Minion.Life") * 0.05,
+    );
+    assert_close(ground.stat("Minion.CurseEffectOnSelf"), 50.0);
+    Ok(())
+}
