@@ -1,6 +1,6 @@
 //! Tree-only totals (`Spec:*`) read with a `Tree` source filter.
 
-use crate::{NO_QUESTS, build, num, run_with_constants};
+use crate::{NO_QUESTS, build, num, run};
 
 #[test]
 fn tree_evasion_total_keeps_runtime_conditions_and_skips_config_flags() -> Result<(), String> {
@@ -9,12 +9,12 @@ fn tree_evasion_total_keeps_runtime_conditions_and_skips_config_flags() -> Resul
         "{NO_QUESTS}<Input name=\"conditionChannelling\" boolean=\"true\"/>\
          <Input name=\"multiplierChannelling\" number=\"1\"/>"
     );
-    let out = run_with_constants(&build(1, "1,14,15", "", "", &config)?)?;
+    let out = run(&build(1, "1,14,15", "", "", &config)?)?;
     assert_eq!(num(&out, "Spec:EvasionInc"), 25.0 + 40.0);
 
     // Without the runtime condition, the config flag alone does not count as a tree condition.
     let config = format!("{NO_QUESTS}<Input name=\"conditionChannelling\" boolean=\"true\"/>");
-    let out = run_with_constants(&build(1, "1,14,15", "", "", &config)?)?;
+    let out = run(&build(1, "1,14,15", "", "", &config)?)?;
     assert_eq!(num(&out, "Spec:EvasionInc"), 25.0);
     Ok(())
 }
@@ -23,7 +23,7 @@ fn tree_evasion_total_keeps_runtime_conditions_and_skips_config_flags() -> Resul
 fn surrounded_needs_the_minimum_enemy_count_to_drop_to_one() -> Result<(), String> {
     let spec = |nodes: &str, extra_cfg: &str| -> Result<f64, String> {
         let cfg = format!("{NO_QUESTS}{extra_cfg}");
-        let out = run_with_constants(&build(1, nodes, "", "", &cfg)?)?;
+        let out = run(&build(1, nodes, "", "", &cfg)?)?;
         Ok(num(&out, "Spec:EvasionInc"))
     };
     assert_eq!(spec("1,16", "")?, 0.0);

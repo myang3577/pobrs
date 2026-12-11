@@ -111,7 +111,7 @@ fn doc(jewels: &[(u32, &str)], config: &str) -> Result<BuildDocument, String> {
 fn stats(jewels: &[(u32, &str)], config: &str, with_legion: bool) -> Result<[f64; 2], String> {
     let tree = tree().map_err(|e| e.to_string())?;
     let data = data(with_legion).map_err(|e| e.to_string())?;
-    let output = calculate_build(&doc(jewels, config)?, &tree, &data).output;
+    let output = calculate_build(&doc(jewels, config)?, &tree, &data, &crate::constants()?).output;
     Ok(["Str", "Dex"].map(|stat| output.number(stat).unwrap_or_default()))
 }
 
@@ -166,7 +166,12 @@ fn only_one_historic_jewel_has_an_effect() -> Result<(), String> {
     // produce unparsed modifier warnings.
     let tree = tree().map_err(|e| e.to_string())?;
     let bundle = data(true).map_err(|e| e.to_string())?;
-    let out = calculate_build(&doc(&[(2, HEROIC_TRAGEDY)], "")?, &tree, &bundle);
+    let out = calculate_build(
+        &doc(&[(2, HEROIC_TRAGEDY)], "")?,
+        &tree,
+        &bundle,
+        &crate::constants()?,
+    );
     assert!(
         !out.warnings
             .iter()

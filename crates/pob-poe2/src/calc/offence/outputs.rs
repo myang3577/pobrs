@@ -10,7 +10,7 @@ use crate::calc::damage::{Damage, Enemy, TYPES};
 use crate::calc::output::CalcOutput;
 use crate::calc::setup::Env;
 use crate::calc::skill::{MainSkill, SkillSetup};
-use pob_data_gen::constants::GameConstantsBundle;
+use pob_data_gen::constants::Poe2Constants;
 use pob_data_gen::game_data::SkillLevelDef;
 
 fn record_base_damage(out: &mut CalcOutput, base: &Damage, summed: &Damage) {
@@ -122,7 +122,7 @@ pub(super) struct SkillOutputs<'a> {
     pub main: &'a MainSkill<'a>,
     pub setup: &'a SkillSetup,
     pub enemy: &'a Enemy<'a>,
-    pub constants: Option<&'a GameConstantsBundle>,
+    pub constants: &'a Poe2Constants,
     pub level_def: Option<&'a SkillLevelDef>,
     pub level: u32,
     pub passes: &'a [HandResult],

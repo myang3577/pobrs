@@ -14,7 +14,7 @@ mod taken;
 
 use pob_core::breakdown::StatBreakdown;
 use pob_core::mod_db::{EvalConfig, ModFlags, ModStore, ModType, ModValue};
-use pob_data_gen::constants::GameConstantsBundle;
+use pob_data_gen::constants::Poe2Constants;
 
 use self::avoidance::{deflection, evasion};
 use self::damage_chance::configured_damage_chance;
@@ -26,14 +26,10 @@ pub(super) use self::misc::{apply_proximity_conditions, emit_misc_defence};
 use self::pools::{
     PoolInfo, max_hit_for_type, mitigated_hits_to_die, number_of_hits_to_die, pools_info,
 };
-pub(super) use self::recovery::{ES_RECHARGE_BASE, calculate as calculate_recovery};
+pub(super) use self::recovery::calculate as calculate_recovery;
 use super::output::CalcOutput;
 use super::setup::Env;
 
-/// Default enemy damage of the config placeholders when `monsterDamageTable` is absent.
-const FALLBACK_ENEMY_DAMAGE: f64 = 965.0;
-/// Default enemy chaos damage: 40% of the fallback main damage.
-const FALLBACK_CHAOS_DAMAGE: f64 = 386.0;
 /// Default enemy critical hit chance in percent.
 const ENEMY_CRIT_CHANCE: f64 = 5.0;
 /// Default enemy critical damage bonus in percent.
@@ -155,21 +151,18 @@ impl Mitigation {
     }
 }
 
-fn enemy_damages(env: &Env, constants: &GameConstantsBundle) -> ([f64; TYPE_COUNT], f64) {
+fn enemy_damages(env: &Env, constants: &Poe2Constants) -> ([f64; TYPE_COUNT], f64) {
     let boss = env.config.text("enemyIsBoss").unwrap_or("Pinnacle");
     let dps_mult = match boss {
-        "None" => env.misc("normalEnemyDPSMult", 0.227_272_727_272_727_27),
-        "Boss" => env.misc("stdBossDPSMult", 0.909_090_909_090_909_1),
-        "Uber" => env.misc("uberBossDPSMult", 2.352_941_176_470_588_3),
-        _ => env.misc("pinnacleBossDPSMult", 1.818_181_818_181_818_1),
+        "None" => env.misc.normal_enemy_dps_mult,
+        "Boss" => env.misc.std_boss_dps_mult,
+        "Uber" => env.misc.uber_boss_dps_mult,
+        _ => env.misc.pinnacle_boss_dps_mult,
     };
     let chaos_div = if boss == "Uber" { 4.0 } else { 2.5 };
-    let (default_ele, default_chaos) = constants
-        .monster_stat_at_level("monsterDamageTable", env.enemy_level)
-        .map_or((FALLBACK_ENEMY_DAMAGE, FALLBACK_CHAOS_DAMAGE), |base| {
-            let ele = (base * 1.5 * dps_mult).round();
-            (ele, (ele / chaos_div).round())
-        });
+    let base = constants.monster_tables.damage.at_level(env.enemy_level);
+    let default_ele = (base * 1.5 * dps_mult).round();
+    let default_chaos = (default_ele / chaos_div).round();
     let mut damages = [0.0; TYPE_COUNT];
     for (idx, name) in TYPE_NAMES.iter().enumerate() {
         let fallback = if idx == 4 { default_chaos } else { default_ele };
@@ -180,8 +173,8 @@ fn enemy_damages(env: &Env, constants: &GameConstantsBundle) -> ([f64; TYPE_COUN
             .max(0.0);
     }
     let default_pen = match boss {
-        "Pinnacle" => env.misc("pinnacleBossPen", 3.0),
-        "Uber" => env.misc("uberBossPen", 8.0),
+        "Pinnacle" => env.misc.pinnacle_boss_pen,
+        "Uber" => env.misc.uber_boss_pen,
         _ => 0.0,
     };
     (damages, default_pen)
@@ -258,7 +251,7 @@ fn mitigation_of(
     let c = cfg();
     let name = TYPE_NAMES[index];
     let applied_armour = taken::applied_defence(env, out, index);
-    let cap = env.misc("DamageReductionCap", 90.0);
+    let cap = env.misc.damage_reduction_cap;
     let global_max = env.db.max_val(&["DamageReductionMax"], &c).unwrap_or(cap);
     let max_reduction = env
         .db
@@ -315,19 +308,15 @@ fn enemy_damage_mult(env: &Env, idx: usize) -> f64 {
 /// Sets damage reduction, maximum hit, and effective hit pool.
 pub(super) fn calculate(
     env: &Env,
-    constants: &GameConstantsBundle,
+    constants: &Poe2Constants,
     out: &mut CalcOutput,
     mut detail: Option<&mut StatBreakdown>,
 ) {
     let enemy_acc = enemy_accuracy(env, constants);
-    let max_evade = constants
-        .game_constants
-        .get("DefaultMaxEvadeChancePercent")
-        .copied()
-        .unwrap_or(95.0);
+    let max_evade = env.game_constants.default_max_evade_chance_percent;
     let (configured_evade, configured_not_hit) =
         evasion(env, enemy_acc, max_evade, out, detail.as_deref_mut());
-    let (deflect_multi, effective_deflect_multi) = deflection(env, enemy_acc, constants, out);
+    let (deflect_multi, effective_deflect_multi) = deflection(env, enemy_acc, out);
     let crit_effect = enemy_crit(env, configured_evade, out);
 
     let (damages, default_pen) = enemy_damages(env, constants);
@@ -377,10 +366,11 @@ pub(super) fn calculate(
     );
 }
 
-fn enemy_accuracy(env: &Env, constants: &GameConstantsBundle) -> f64 {
+fn enemy_accuracy(env: &Env, constants: &Poe2Constants) -> f64 {
     let table_acc = constants
-        .monster_stat_at_level("monsterAccuracyTable", env.enemy_level)
-        .unwrap_or(0.0)
+        .monster_tables
+        .accuracy
+        .at_level(env.enemy_level)
         .round();
     let v = env.enemy_db.combine(&["Accuracy"], &cfg());
     if v > 0.0 { v } else { table_acc }
@@ -494,7 +484,7 @@ fn enemy_skill_time(env: &Env) -> f64 {
     let c = cfg();
     let base_ms = env.config.number("enemySpeed").unwrap_or(700.0);
     let speed_inc = env.enemy_db.sum(ModType::Inc, &["Speed"], &c);
-    let chains_cap = env.misc("TemporalChainsEffectCap", 75.0);
+    let chains_cap = env.misc.temporal_chains_effect_cap;
     let unaffected = env.enemy_db.flag(&["UnaffectedBySlows"], &c);
     let inc_of = |name: &str| {
         if unaffected {

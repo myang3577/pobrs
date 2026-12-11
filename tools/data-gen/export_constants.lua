@@ -1,4 +1,4 @@
--- Exports a normalized `GameConstantsBundle` JSON file from an upstream PoB `Data/Misc.lua` and
+-- Exports a normalized constants JSON file from an upstream PoB `Data/Misc.lua` and
 -- `Data/SkillStatMap.lua`.
 -- Run inside the pobrs-lua-parity Docker image (see export_constants.sh):
 --   POB_GAME=poe1 POB_COMMIT=<sha> POB_SRC=/pob/src CONSTANTS_OUT=/out/constants-poe1.json \

@@ -3,7 +3,6 @@
 
 use pob_core::mod_db::{EvalConfig, ModStore, ModType, ModValue};
 
-use super::SERVER_TICK_RATE;
 use crate::calc::output::CalcOutput;
 use crate::calc::setup::Env;
 use crate::calc::skill::SkillSetup;
@@ -146,9 +145,6 @@ fn record_effect_mods(
     }
 }
 
-/// Base time for a minion to revive, `global_resummon_time_ms` in seconds (`Data.lua:281`).
-const MINION_REVIVAL_TIME_BASE: f64 = 7.5;
-
 /// Emits the revival time of the minions of a skill whose minions revive
 /// (`CalcOffence.lua:1614-1617`). `default_base` is `data.misc.MinionRevivalTimeBase`.
 fn record_minion_revival(
@@ -211,12 +207,12 @@ pub(super) fn record(
         out.set("IceCrystalLife", crystal_life);
     }
     record_effect_mods(db, cfg, setup, out);
-    let revival_base = env.misc("MinionRevivalTimeBase", MINION_REVIVAL_TIME_BASE);
+    let revival_base = env.misc.minion_revival_time_base;
     record_minion_revival(db, cfg, revival_base, out);
-    let tick = env.misc("ServerTickRate", SERVER_TICK_RATE);
+    let tick = env.misc.server_tick_rate;
     let debuff_mult = 1.0
         / calc_mod(&env.enemy_db, cfg, &["BuffExpireFaster"])
-            .max(env.misc("BuffExpirationSlowCap", 0.25));
+            .max(env.misc.buff_expiration_slow_cap);
     for spec in [
         DurationSpec {
             out_key: "Duration",

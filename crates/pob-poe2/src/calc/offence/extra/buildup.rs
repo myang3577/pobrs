@@ -1,6 +1,7 @@
 //! Poise-based buildups: freeze, electrocute, heavy stun, and pin (`CalcOffence.lua:5569`).
 
 use pob_core::mod_db::{EvalConfig, ModFlags, ModStore, ModType};
+use pob_data_gen::constants::Poe2GameConstants;
 
 use super::super::HandResult;
 use super::ExtraOffenceInput;
@@ -11,11 +12,18 @@ use crate::calc::offence::ailments::{
 use crate::calc::offence::skill_cfg::is_fake_hit;
 use crate::calc::output::CalcOutput;
 
-const POISE_SCALES: [(&str, [bool; 5], f64); 4] = [
-    ("Freeze", [false, false, true, false, false], 2.1),
-    ("Electrocute", [false; 5], 1.7),
-    ("HeavyStun", [true; 5], 0.58),
-    ("Pin", [false; 5], 4.2),
+/// Reads the buildup per damage of one ailment.
+type DamageScale = fn(&Poe2GameConstants) -> f64;
+
+const POISE_SCALES: [(&str, [bool; 5], DamageScale); 4] = [
+    ("Freeze", [false, false, true, false, false], |game| {
+        game.freeze_damage_scale
+    }),
+    ("Electrocute", [false; 5], |game| {
+        game.electrocute_damage_scale
+    }),
+    ("HeavyStun", [true; 5], |game| game.heavy_stun_damage_scale),
+    ("Pin", [false; 5], |game| game.pin_damage_scale),
 ];
 
 fn poise_source_damage(
@@ -141,8 +149,9 @@ pub(super) fn record_freeze_duration(inp: &ExtraOffenceInput<'_>, out: &mut Calc
 pub(super) fn record_buildups(inp: &ExtraOffenceInput<'_>, out: &mut CalcOutput) {
     let table_base = inp
         .constants
-        .and_then(|c| c.monster_stat_at_level("monsterPoiseThresholdTable", inp.env.enemy_level))
-        .unwrap_or(100.0);
+        .monster_tables
+        .poise_threshold
+        .at_level(inp.env.enemy_level);
 
     for (pass_idx, pass) in inp.passes.iter().enumerate() {
         let cfg = &pass.cfg;
@@ -150,13 +159,11 @@ pub(super) fn record_buildups(inp: &ExtraOffenceInput<'_>, out: &mut CalcOutput)
         let emit_min_max = !inp.is_attack && pass_idx == 0;
         let buildup_cfg = ailment_cfg(inp, pass);
 
-        for (ailment, scales_from, default_scale) in POISE_SCALES {
+        for (ailment, scales_from, scale) in POISE_SCALES {
             let poise_avg = poise_source_damage(inp, pass, ailment, scales_from, emit_min_max, out);
             let enemy_poise = enemy_poise_threshold(inp, ailment, table_base);
             let (inc, more) = buildup_modifiers(inp, &buildup_cfg, ailment);
-            let scale = inp
-                .env
-                .game_const(&format!("{ailment}DamageScale"), default_scale);
+            let scale = scale(&inp.env.game_constants);
             let avg_buildup =
                 if is_hit && !is_fake_hit(cfg) && !inp.db.flag(&[&format!("Cannot{ailment}")], cfg)
                 {

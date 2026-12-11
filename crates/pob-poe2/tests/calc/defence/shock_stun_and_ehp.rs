@@ -6,7 +6,7 @@ use crate::common::builders::{
 use crate::common::{eval_build, gem_slot, skill_def, standard_constants};
 use pob_core::build_xml::BuildDocument;
 use pob_data_gen::{game_data::GameDataBundle, tree::PassiveTreeData};
-use pob_poe2::calc::{CalcOutput, calculate_build_with_constants};
+use pob_poe2::calc::{CalcOutput, calculate_build};
 use serde_json::{Value, json};
 
 fn buff_fixture(
@@ -111,7 +111,7 @@ fn record_stun_guards_negative_100_recovery() -> Result<(), String> {
         );
         // Also verify enemy-side -100% StunRecovery directly via enemy config / skill_stat_map.
         let doc = BuildDocument::parse(&xml).map_err(|e| e.to_string())?;
-        let out = calculate_build_with_constants(&doc, &tree, &data, &constants).output;
+        let out = calculate_build(&doc, &tree, &data, &constants).output;
         assert!(out.numbers.values().all(|v| v.is_finite()));
     }
 
@@ -320,13 +320,13 @@ fn bonded_item_order_and_anoint() -> Result<(), String> {
         <Input name=\"questInterlude 2Khari CrossingMolten Shrine\" boolean=\"false\"/>\
         </ConfigSet></Config></PathOfBuilding2>";
     let doc = BuildDocument::parse(xml).map_err(|e| e.to_string())?;
-    let res = calculate_build_with_constants(&doc, &tree, &data, &constants);
+    let res = calculate_build(&doc, &tree, &data, &constants);
     let out = res.output;
 
     // Compare against same build without Bonded Precision anoint.
     let xml_no_anoint = xml.replace("Allocates Bonded Precision", "");
     let doc_no = BuildDocument::parse(&xml_no_anoint).map_err(|e| e.to_string())?;
-    let res_no = calculate_build_with_constants(&doc_no, &tree, &data, &constants);
+    let res_no = calculate_build(&doc_no, &tree, &data, &constants);
     let out_no = res_no.output;
 
     let l1 = num(&out, "Life")?;
@@ -358,9 +358,7 @@ fn split_evade_emits_base_evade_chance() -> Result<(), String> {
     ]);
     let (mut tree, mut constants) = tree_and_constants(&[("split_evade", mods)])?;
     let _ = &mut tree;
-    constants
-        .monster_tables
-        .insert("monsterAccuracyTable".to_owned(), vec![2000.0; 100]);
+    constants.monster_tables.accuracy = vec![2000.0].try_into()?;
     let entry = constants.skill_stat_map["split_evade"].clone();
     let buff = stat_buff_skill("TestBuff", "split_evade", &entry);
     let out = eval_fixture(

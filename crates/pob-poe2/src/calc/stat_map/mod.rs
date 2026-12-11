@@ -5,7 +5,7 @@ mod tags;
 use std::collections::{BTreeMap, BTreeSet};
 
 use pob_core::mod_db::{KeywordFlags, Mod, ModFlags, ModTag, ModType, ModValue};
-use pob_data_gen::constants::{GameConstantsBundle, SkillStatMapping, StatModTemplate};
+use pob_data_gen::constants::{Poe2Constants, SkillStatMapping, StatModTemplate};
 use pob_data_gen::game_data::StatSetDef;
 use serde_json::Value;
 
@@ -304,14 +304,14 @@ impl Sink<'_> {
 pub(super) fn merge_stats(
     set: &StatSetDef,
     stats: &BTreeMap<String, f64>,
-    constants: Option<&GameConstantsBundle>,
+    constants: &Poe2Constants,
     sink: &mut Sink<'_>,
 ) {
     for (stat, value) in stats {
         let mapping = set
             .stat_map
             .get(stat)
-            .or_else(|| constants.and_then(|c| c.skill_stat(stat)));
+            .or_else(|| constants.skill_stat_map.get(stat));
         if let Some(mapping) = mapping {
             sink.add_stat(stat, mapping, *value);
         }

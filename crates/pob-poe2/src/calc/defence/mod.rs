@@ -2,7 +2,7 @@
 
 use pob_core::build_xml::BuildDocument;
 use pob_core::mod_db::{EvalConfig, Mod, ModStore, ModType, ModValue};
-use pob_data_gen::constants::GameConstantsBundle;
+use pob_data_gen::constants::Poe2Constants;
 use pob_data_gen::game_data::GameDataBundle;
 
 use super::breakdown::defence as breakdown;
@@ -18,17 +18,12 @@ pub(super) mod reservation;
 const RESIST_FLOOR: f64 = -200.0;
 /// Highest value of a maximum resistance (`data.misc.MaxResistCap`).
 const MAX_RESIST_CAP: f64 = 90.0;
-/// Highest value of the maximum block chance (`data.misc.BlockChanceCap`).
-const BLOCK_CHANCE_CAP: f64 = 90.0;
 /// Accuracy per dexterity (`data.misc.AccuracyPerDexBase`).
 const ACCURACY_PER_DEX: f64 = 6.0;
 /// Life per strength.
 const LIFE_PER_STR: f64 = 2.0;
 /// Mana per intelligence.
 const MANA_PER_INT: f64 = 2.0;
-/// Highest reduction of action speed by Temporal Chains in percent
-/// (`data.misc.TemporalChainsEffectCap`).
-const TEMPORAL_CHAINS_CAP: f64 = 75.0;
 /// Resistance types in upstream order, with a flag for the elemental ones.
 const RESISTS: &[(&str, bool)] = &[
     ("Fire", true),
@@ -97,7 +92,7 @@ pub(super) fn calculate(
     env: &mut Env,
     doc: &BuildDocument,
     data: &GameDataBundle,
-    constants: Option<&GameConstantsBundle>,
+    constants: &Poe2Constants,
     out: &mut CalcOutput,
     mut breakdown: Option<&mut pob_core::breakdown::StatBreakdown>,
 ) {
@@ -464,7 +459,7 @@ fn action_speed_mod(env: &Env) -> f64 {
             env.db.sum(ModType::Inc, &[name], &c)
         }
     };
-    let chains_cap = env.misc("TemporalChainsEffectCap", TEMPORAL_CHAINS_CAP);
+    let chains_cap = env.misc.temporal_chains_effect_cap;
     let chains = increased("TemporalChainsActionSpeed").max(-chains_cap);
     let mut value = 1.0 + (chains + increased("ActionSpeed")) / 100.0;
     let minimum = env

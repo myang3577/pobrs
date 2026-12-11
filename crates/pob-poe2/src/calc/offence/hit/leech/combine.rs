@@ -1,7 +1,6 @@
 //! Combination of the leech of both hands (`CalcOffence.lua:5128-5206`).
 
 use super::super::stats::HitStatsInput;
-use super::DAMAGE_CAP;
 use super::hand::{Amount, HandLeech, active_leech};
 
 fn has_flag(inp: &HitStatsInput<'_>, name: &str) -> bool {
@@ -43,7 +42,7 @@ fn combine_single_hit(
     off: &HandLeech,
     combined: &mut CombinedLeech,
 ) {
-    let cap = inp.env.misc("LeechDmgCap", DAMAGE_CAP);
+    let cap = inp.env.misc.leech_dmg_cap;
     let (main_hit, off_hit) = (inp.passes[0].average_hit, inp.passes[1].average_hit);
     let (mut main_scale, mut off_scale) = (1.0, 1.0);
     if main_hit + off_hit > cap && main_hit > 0.0 && off_hit > 0.0 {

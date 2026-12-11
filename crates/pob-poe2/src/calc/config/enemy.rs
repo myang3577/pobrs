@@ -2,25 +2,20 @@
 //! and `CalcPerform.lua` upstream).
 
 use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModFlags, ModStore, ModTag, ModType, ModValue};
-use pob_data_gen::constants::GameConstantsBundle;
+use pob_data_gen::constants::Poe2Constants;
 
 use super::super::setup::Env;
 
 /// Distance to the enemy in tenths of a metre without a config value (`ConfigOptions.lua:1639`).
 pub(in crate::calc) const DEFAULT_ENEMY_DISTANCE: f64 = 20.0;
 
-pub(super) fn apply_enemy_config(env: &mut Env, constants: Option<&GameConstantsBundle>) {
+pub(super) fn apply_enemy_config(env: &mut Env, constants: &Poe2Constants) {
     let boss = env
         .config
         .text("enemyIsBoss")
         .unwrap_or("Pinnacle")
         .to_owned();
-    #[expect(
-        clippy::cast_possible_truncation,
-        clippy::cast_sign_loss,
-        reason = "Level clamped."
-    )]
-    let max_enemy = env.misc("MaxEnemyLevel", 85.0) as u32;
+    let max_enemy = env.misc.max_enemy_level;
     #[expect(
         clippy::cast_possible_truncation,
         clippy::cast_sign_loss,
@@ -79,15 +74,8 @@ fn seed_boss_presets(env: &mut Env, boss: &str) {
     }
 }
 
-fn seed_enemy_base(
-    env: &mut Env,
-    constants: Option<&GameConstantsBundle>,
-    boss: &str,
-    enemy_level: u32,
-) {
-    let acc = constants
-        .and_then(|c| c.monster_stat_at_level("monsterAccuracyTable", enemy_level))
-        .unwrap_or(0.0);
+fn seed_enemy_base(env: &mut Env, constants: &Poe2Constants, boss: &str, enemy_level: u32) {
+    let acc = constants.monster_tables.accuracy.at_level(enemy_level);
     env.enemy_db.add_list(&[
         Mod::number("Accuracy", ModType::Base, acc).with_source("Base"),
         Mod::number("DamageTaken", ModType::Inc, 10.0)
@@ -128,35 +116,25 @@ fn seed_enemy_base(
     seed_enemy_defences(env, constants, boss, enemy_level);
 }
 
-fn seed_enemy_defences(
-    env: &mut Env,
-    constants: Option<&GameConstantsBundle>,
-    boss: &str,
-    enemy_level: u32,
-) {
+fn seed_enemy_defences(env: &mut Env, constants: &Poe2Constants, boss: &str, enemy_level: u32) {
     let (armour_mult, evasion_mult) = match boss {
         "Pinnacle" => (1.5, 1.249_090_909_090_909),
         "Uber" => (1.25, 1.165_714_285_714_285_7),
         _ => (1.0, 1.0),
     };
-    let armour = env.config.number("enemyArmour").or_else(|| {
-        constants
-            .and_then(|c| c.monster_stat_at_level("monsterArmourTable", enemy_level))
-            .map(|base| (base * armour_mult).round())
-    });
-    if let Some(val) = armour {
-        env.enemy_db
-            .add_mod(Mod::number("Armour", ModType::Base, val).with_source("Config"));
-    }
-    let evasion = env.config.number("enemyEvasion").or_else(|| {
-        constants
-            .and_then(|c| c.monster_stat_at_level("monsterEvasionTable", enemy_level))
-            .map(|base| (base * evasion_mult).round())
-    });
-    if let Some(val) = evasion {
-        env.enemy_db
-            .add_mod(Mod::number("Evasion", ModType::Base, val).with_source("Config"));
-    }
+    let tables = &constants.monster_tables;
+    let armour = env
+        .config
+        .number("enemyArmour")
+        .unwrap_or_else(|| (tables.armour.at_level(enemy_level) * armour_mult).round());
+    let evasion = env
+        .config
+        .number("enemyEvasion")
+        .unwrap_or_else(|| (tables.evasion.at_level(enemy_level) * evasion_mult).round());
+    env.enemy_db.add_list(&[
+        Mod::number("Armour", ModType::Base, armour).with_source("Config"),
+        Mod::number("Evasion", ModType::Base, evasion).with_source("Config"),
+    ]);
 }
 
 fn apply_enemy_scalars(env: &mut Env) {
@@ -405,7 +383,7 @@ fn apply_chill_debuff(
         "EnemyChillMagnitude",
         "SelfChillMagnitude",
     );
-    let max_limit = ailment_max_limit(env, cfg, "ChillMax", env.game_const("ChillMaxEffect", 50.0));
+    let max_limit = ailment_max_limit(env, cfg, "ChillMax", env.game_constants.chill_max_effect);
     let spec = AilmentSpec {
         condition: "Chilled",
         val_stat: "ChillVal",
@@ -470,7 +448,7 @@ fn apply_shock_debuff(
         "SelfShockMagnitude",
     );
     let max_limit = ailment_max_limit(env, cfg, "ShockMax", 100.0);
-    let base_shock = env.game_const("BaseShockMagnitude", 20.0);
+    let base_shock = env.game_constants.base_shock_magnitude;
     let spec = AilmentSpec {
         condition: "Shocked",
         val_stat: "ShockVal",

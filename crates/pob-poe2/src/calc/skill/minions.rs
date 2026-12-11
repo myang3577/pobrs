@@ -3,7 +3,7 @@
 
 use pob_core::build_xml::BuildDocument;
 use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModType, ModValue};
-use pob_data_gen::constants::GameConstantsBundle;
+use pob_data_gen::constants::Poe2Constants;
 use pob_data_gen::game_data::{GameDataBundle, MinionDef};
 
 use super::super::offence::skill_setup_and_level;
@@ -25,14 +25,14 @@ pub(in crate::calc) fn innate_mods(minion: &MinionDef) -> Vec<Mod> {
 pub(in crate::calc) fn minion_level(
     setup: &SkillSetup,
     skill_level: u32,
-    constants: &GameConstantsBundle,
+    constants: &Poe2Constants,
 ) -> u32 {
     let level = setup
         .data
         .get("minionLevel")
         .copied()
-        .or_else(|| constants.monster_stat_at_level("minionLevelTable", skill_level));
-    level.unwrap_or(1.0).clamp(1.0, 100.0) as u32
+        .unwrap_or_else(|| constants.monster_tables.minion_level.at_level(skill_level));
+    level.clamp(1.0, 100.0) as u32
 }
 
 /// Extracts the modifier a player list entry gives to the minion and applies outer tags
@@ -103,11 +103,9 @@ pub(in crate::calc) fn minion_life(
     minion: &MinionDef,
     level: u32,
     mods: &[Mod],
-    constants: &GameConstantsBundle,
+    constants: &Poe2Constants,
 ) -> f64 {
-    let table = constants
-        .monster_stat_at_level("monsterAllyLifeTable", level)
-        .unwrap_or(0.0);
+    let table = constants.monster_tables.ally_life.at_level(level);
     let mut db = ModDB::new();
     db.add_mod(
         Mod::number("Life", ModType::Base, (table * minion.life).floor()).with_source("Base"),
@@ -152,7 +150,7 @@ pub(in crate::calc) fn add_companion_life(
     env: &mut Env,
     doc: &BuildDocument,
     data: &GameDataBundle,
-    constants: Option<&GameConstantsBundle>,
+    constants: &Poe2Constants,
 ) {
     let cfg = EvalConfig::default();
     let names = [
@@ -164,9 +162,6 @@ pub(in crate::calc) fn add_companion_life(
     {
         return;
     }
-    let Some(constants) = constants else {
-        return;
-    };
     let mut total = 0.0;
     for group in active_groups(doc) {
         for entry in group_active_skills(group, data) {
@@ -177,7 +172,7 @@ pub(in crate::calc) fn add_companion_life(
                 continue;
             };
             let (setup, level) =
-                skill_setup_and_level(env, &entry, group.slot.as_deref(), data, Some(constants));
+                skill_setup_and_level(env, &entry, group.slot.as_deref(), data, constants);
             if !setup.types.contains("Companion") || setup.types.contains("MinionsAreUndamagable") {
                 continue;
             }
@@ -195,7 +190,6 @@ mod tests {
     use std::collections::BTreeMap;
 
     use pob_core::mod_db::{Mod, ModStore, ModType, ModValue};
-    use pob_data_gen::constants::GameConstantsBundle;
     use pob_data_gen::game_data::MinionDef;
     use serde_json::json;
 
@@ -205,15 +199,8 @@ mod tests {
 
     #[test]
     fn minion_life_applies_innate_mod_list() -> Result<(), String> {
-        let constants: GameConstantsBundle = serde_json::from_value(json!({
-            "game": "poe2",
-            "upstream_commit": "t",
-            "character_constants": {},
-            "monster_constants": {},
-            "game_constants": {},
-            "misc_constants": {},
-            "monster_tables": { "monsterAllyLifeTable": [500.0] },
-            "skill_stat_map": {}
+        let constants = pob_fixtures::poe2_constants_with(json!({
+            "monster_tables": { "monsterAllyLifeTable": [500.0] }
         }))
         .map_err(|e| e.to_string())?;
         let minion: MinionDef = serde_json::from_value(json!({
@@ -233,7 +220,8 @@ mod tests {
 
     #[test]
     fn minion_modifiers_filters_entries_by_minion_type() -> Result<(), String> {
-        let mut env = Env::default();
+        let constants = pob_fixtures::poe2_constants().map_err(|e| e.to_string())?;
+        let mut env = Env::new(&constants);
         let make_entry =
             |name: &str, value: f64, minion_type: Option<&str>| -> Result<Mod, String> {
                 let json = serde_json::to_string(&Mod::number(name, ModType::Inc, value))

@@ -11,13 +11,9 @@ fn stat_entry(name: &str, mod_type: &str, key: Option<&str>, flags: u64) -> Valu
     })
 }
 
-fn test_constants() -> Result<pob_data_gen::constants::GameConstantsBundle, String> {
+fn test_constants() -> Result<pob_data_gen::constants::Poe2Constants, String> {
     let bundle = json!({
-        "game": "poe2",
-        "upstream_commit": "test",
-        "character_constants": { "base_critical_strike_damage_bonus": 100.0 },
-        "monster_constants": {},
-        "game_constants": { "SkillDamageBaseEffectiveness": 1.0, "IgniteChanceMultiplier": 20.0 },
+        "game_constants": { "SkillDamageBaseEffectiveness": 1.0 },
         "monster_tables": { "monsterAilmentThresholdTable": [100.0, 100.0] },
         "skill_stat_map": {
             "spell_minimum_base_fire_damage": stat_entry("SkillData", "LIST", Some("FireMin"), 0),
@@ -29,7 +25,7 @@ fn test_constants() -> Result<pob_data_gen::constants::GameConstantsBundle, Stri
             "test_area_damage": stat_entry("Damage", "MORE", None, 512)
         }
     });
-    serde_json::from_value(bundle).map_err(|e| e.to_string())
+    pob_fixtures::poe2_constants_with(bundle).map_err(|e| e.to_string())
 }
 
 fn run_case(
@@ -72,10 +68,7 @@ fn run_case(
 </PathOfBuilding2>"#
     );
     let doc = pob_core::build_xml::BuildDocument::parse(&xml).map_err(|e| e.to_string())?;
-    Ok(
-        pob_poe2::calc::calculate_build_with_constants(&doc, &tree, &data, &test_constants()?)
-            .output,
-    )
+    Ok(pob_poe2::calc::calculate_build(&doc, &tree, &data, &test_constants()?).output)
 }
 
 fn make_skill(

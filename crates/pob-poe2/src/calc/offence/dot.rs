@@ -3,7 +3,7 @@
 use pob_core::BreakdownUnit::PerSecond;
 use pob_core::breakdown::StatBreakdown;
 use pob_core::mod_db::{EvalConfig, ModFlags, ModStore, ModType, ModValue};
-use pob_data_gen::constants::GameConstantsBundle;
+use pob_data_gen::constants::Poe2Constants;
 
 use super::super::breakdown::offence as breakdown;
 use super::super::damage::Enemy;
@@ -14,8 +14,8 @@ use super::HandResult;
 use super::ailments::non_damaging::{NonDamagingAilments, eval_shock_and_chill};
 use super::ailments::threshold::{IGNITE_THRESHOLD, threshold_ailment_chances};
 use super::ailments::{
-    AilmentEnv, BLEED_SPEC, DOT_DPS_CAP, DamagingAilmentOut, IGNITE_SPEC, POISON_SPEC,
-    calc_damaging_ailment, flat_ailment_chances, mod_mult, resolve_dmg_type,
+    AilmentEnv, BLEED_SPEC, DamagingAilmentOut, IGNITE_SPEC, POISON_SPEC, calc_damaging_ailment,
+    flat_ailment_chances, mod_mult, resolve_dmg_type,
 };
 use super::extra::{SkillDot, generic_skill_dot};
 use super::triggers::SourceHits;
@@ -54,7 +54,7 @@ pub(super) struct DotPassInputs<'a> {
     pub cfg: &'a EvalConfig,
     pub setup: &'a SkillSetup,
     pub enemy: &'a Enemy<'a>,
-    pub constants: Option<&'a GameConstantsBundle>,
+    pub constants: &'a Poe2Constants,
     pub passes: &'a [HandResult],
     pub combines_hits: bool,
     pub show_average: bool,
@@ -104,27 +104,19 @@ pub(super) fn cull_multiplier(
     cfg: &EvalConfig,
     crit_chance: f64,
     hit_rate: f64,
-    constants: Option<&GameConstantsBundle>,
 ) -> (f64, f64) {
-    let rarity = if env.enemy_db.state.conditions.get("Unique") == Some(&true)
+    let game = &env.game_constants;
+    let thresh = if env.enemy_db.state.conditions.get("Unique") == Some(&true)
         || env.enemy_db.flag(&["Condition:Unique"], cfg)
     {
-        "Unique"
+        game.culling_strike_unique_threshold
     } else if env.enemy_db.state.conditions.get("RareOrUnique") == Some(&true)
         || env.enemy_db.flag(&["Condition:RareOrUnique"], cfg)
     {
-        "Rare"
+        game.culling_strike_rare_threshold
     } else {
-        "Normal"
+        game.culling_strike_normal_threshold
     };
-    let key = format!("CullingStrike{rarity}Threshold");
-    let thresh = constants
-        .and_then(|c| c.game_constants.get(&key).copied())
-        .unwrap_or(match rarity {
-            "Unique" => 5.0,
-            "Rare" => 10.0,
-            _ => 35.0,
-        });
     let raw_crit_cull = match db.override_val(&["CriticalCullPercent"], cfg) {
         Some(ModValue::Number(n)) => n,
         _ if db.flag(&["CritCanCull"], cfg) => thresh,
@@ -386,18 +378,17 @@ pub(super) fn calculate_ailments_and_dots(
     mut out: Option<&mut CalcOutput>,
     breakdown: Option<&mut StatBreakdown>,
 ) -> SkillSummary {
-    let dot_cap = inputs.env.misc("DotDpsCap", DOT_DPS_CAP);
+    let dot_cap = inputs.env.misc.dot_dps_cap;
     let debuff_dur_mult = 1.0
         / mod_mult(&inputs.env.enemy_db, inputs.cfg, &["BuffExpireFaster"])
-            .max(inputs.env.misc("BuffExpirationSlowCap", 0.25));
+            .max(inputs.env.misc.buff_expiration_slow_cap);
     let total_dot = generic_skill_dot(inputs, debuff_dur_mult, &mut out);
 
     let threshold_base = inputs
         .constants
-        .and_then(|c| {
-            c.monster_stat_at_level("monsterAilmentThresholdTable", inputs.env.enemy_level)
-        })
-        .unwrap_or(0.0);
+        .monster_tables
+        .ailment_threshold
+        .at_level(inputs.env.enemy_level);
     let enemy_threshold =
         threshold_base * mod_mult(&inputs.env.enemy_db, inputs.cfg, &["EnemyAilmentThreshold"]);
     if let Some(o) = out.as_deref_mut()

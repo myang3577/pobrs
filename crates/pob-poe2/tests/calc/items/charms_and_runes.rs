@@ -3,9 +3,7 @@
 use crate::common::builders::{life_flask, num, weapon_base};
 use crate::common::{eval_build, gem_slot, skill_def, standard_constants};
 use pob_core::build_xml::BuildDocument;
-use pob_poe2::calc::{
-    CalcOutput, calculate_build_with_constants, compatible_runes, resolved_runes,
-};
+use pob_poe2::calc::{CalcOutput, calculate_build, compatible_runes, resolved_runes};
 use pob_poe2::item::parse_item;
 use serde_json::{Value, json};
 
@@ -155,7 +153,7 @@ pub(crate) fn eval_wand_with(item_text: &str, extra_runes: &[Value]) -> Result<C
          </PathOfBuilding2>"
     );
     let doc = BuildDocument::parse(&xml).map_err(|e| e.to_string())?;
-    Ok(calculate_build_with_constants(&doc, &tree, &data, &standard_constants()?).output)
+    Ok(calculate_build(&doc, &tree, &data, &standard_constants()?).output)
 }
 
 fn wand_text(runes: &str, rune_lines: &str) -> String {

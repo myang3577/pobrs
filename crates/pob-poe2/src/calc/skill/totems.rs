@@ -9,7 +9,7 @@ use crate::calc::setup::Env;
 use super::{MainSkill, SkillSetup, gem_def, gem_level, gem_skill, instance_stats, link_supports};
 use crate::calc::buffs::{merge_mod, scale_in, skill_cfg};
 use crate::mod_parser::with_gem_types;
-use pob_data_gen::constants::GameConstantsBundle;
+use pob_data_gen::constants::{MonsterTable, Poe2Constants};
 use pob_data_gen::game_data::{GameDataBundle, SkillDef};
 use std::collections::BTreeSet;
 
@@ -107,7 +107,7 @@ fn spell_totem_limit(
 pub(in crate::calc) fn totem_monster(
     main: &MainSkill<'_>,
     data: &GameDataBundle,
-    constants: Option<&GameConstantsBundle>,
+    constants: &Poe2Constants,
     db: &ModDB<'_>,
     item_levels: f64,
     include_alt_quality: bool,
@@ -146,9 +146,10 @@ pub(in crate::calc) fn totem_monster(
     let is_ancestral_warrior =
         main.skill.id == ANCESTRAL_WARRIOR_TOTEM || base == Some(ANCESTRAL_WARRIOR_TOTEM);
     TotemMonster {
-        level: level
-            .and_then(|level| constants?.monster_stat_at_level("minionLevelTable", level))
-            .unwrap_or(1.0),
+        // A skill without a totem of a known level gives a totem of monster level 1.
+        level: level.map_or(1.0, |level| {
+            constants.monster_tables.minion_level.at_level(level)
+        }),
         life_mult: if is_ancestral_warrior {
             ANCESTRAL_WARRIOR_TOTEM_LIFE_MULT
         } else {
@@ -164,8 +165,8 @@ struct TotemLife<'a> {
     level: Option<f64>,
     /// `data.totemLifeMult` of the totem type.
     life_mult: f64,
-    /// Game constants with the monster life tables.
-    constants: Option<&'a GameConstantsBundle>,
+    /// Life of allied monsters by level.
+    ally_life: &'a MonsterTable,
 }
 
 impl TotemLife<'_> {
@@ -178,10 +179,7 @@ impl TotemLife<'_> {
     )]
     fn base(&self) -> Option<f64> {
         let level = self.level?.round() as u32;
-        let life = self
-            .constants?
-            .monster_stat_at_level("monsterAllyLifeTable", level)?;
-        Some((life * self.life_mult).floor())
+        Some((self.ally_life.at_level(level) * self.life_mult).floor())
     }
 }
 
@@ -192,12 +190,12 @@ pub(in crate::calc) fn record(
     db: &dyn ModStore,
     cfg: &EvalConfig,
     setup: &SkillSetup,
-    constants: Option<&GameConstantsBundle>,
+    constants: &Poe2Constants,
 ) {
     let life = TotemLife {
         level: setup.data.get("totemLevel").copied(),
         life_mult: setup.data.get("totemLifeMult").copied().unwrap_or(1.0),
-        constants,
+        ally_life: &constants.monster_tables.ally_life,
     };
     let base_time = db.sum(ModType::Base, &["TotemPlacementTime"], cfg);
     let speed = if base_time > 0.0 {

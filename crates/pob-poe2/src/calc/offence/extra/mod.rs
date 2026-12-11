@@ -28,7 +28,7 @@ pub(in crate::calc) use warcry::{Warcries, warcries};
 pub(super) use weapon::{shield_weapon, weapon_disabled};
 
 use pob_core::mod_db::{EvalConfig, ModDB, ModStore, ModType};
-use pob_data_gen::constants::GameConstantsBundle;
+use pob_data_gen::constants::Poe2Constants;
 
 use super::{CombinedHandStats, HandResult};
 use crate::calc::damage::Enemy;
@@ -43,7 +43,7 @@ pub(super) struct ExtraOffenceInput<'a> {
     pub setup: &'a SkillSetup,
     pub skill_id: &'a str,
     pub enemy: &'a Enemy<'a>,
-    pub constants: Option<&'a GameConstantsBundle>,
+    pub constants: &'a Poe2Constants,
     pub passes: &'a [HandResult],
     pub comb: &'a CombinedHandStats,
     pub is_attack: bool,

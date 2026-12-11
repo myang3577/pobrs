@@ -241,7 +241,7 @@ Radius: Small
             <Skills activeSkillSet="1"><SkillSet id="1"/></Skills><Config activeConfigSet="1"><ConfigSet id="1"/></Config></PathOfBuilding2>"#
         );
         let doc = BuildDocument::parse(&xml).map_err(|e| e.to_string())?;
-        let res = calculate_build(&doc, &tree, &data);
+        let res = calculate_build(&doc, &tree, &data, &crate::constants()?);
         let str_val = res.output.number("Str").ok_or("Str is missing")?;
         let ann = passive_tree_annotations(&doc, &tree, &data);
         let ring = ann.jewel_radii.first().ok_or("missing jewel radius")?;

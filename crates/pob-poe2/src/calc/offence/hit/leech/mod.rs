@@ -18,8 +18,6 @@ const RESOURCES: [&str; 3] = ["Life", "Mana", "EnergyShield"];
 const LIFE: usize = 0;
 const MANA: usize = 1;
 const ENERGY_SHIELD: usize = 2;
-/// Default `data.misc.LeechDmgCap`: the hit damage that leech can use.
-const DAMAGE_CAP: f64 = 40_000.0;
 
 fn modifier(inp: &HitStatsInput<'_>, name: &str, cfg: &EvalConfig) -> f64 {
     (1.0 + inp.db.sum(ModType::Inc, &[name], cfg) / 100.0) * inp.db.more(&[name], cfg)
@@ -37,8 +35,9 @@ fn combine_resources(
 fn enemy_resistance_mod(inp: &HitStatsInput<'_>) -> f64 {
     let resistance = inp
         .constants
-        .and_then(|c| c.monster_stat_at_level("monsterLeechResistanceTable", inp.env.enemy_level))
-        .unwrap_or(0.0)
+        .monster_tables
+        .leech_resistance
+        .at_level(inp.env.enemy_level)
         / 100.0;
     ((100.0 - resistance) / 100.0).max(0.0)
 }

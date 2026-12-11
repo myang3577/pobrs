@@ -2,8 +2,7 @@
 
 use pob_core::mod_db::{EvalConfig, KeywordFlags, ModFlags, ModType, ModValue};
 
-use super::super::SERVER_TICK_RATE;
-use super::super::ailments::{DOT_DPS_CAP, dmg_dot_keyword, enemy_dot_eff_mult, mod_mult};
+use super::super::ailments::{dmg_dot_keyword, enemy_dot_eff_mult, mod_mult};
 use super::super::dot::DotPassInputs;
 use crate::calc::damage::{TYPES, is_elemental};
 use crate::calc::output::CalcOutput;
@@ -88,10 +87,7 @@ pub(in crate::calc::offence) fn generic_skill_dot(
     debuff_dur_mult: f64,
     out: &mut Option<&mut CalcOutput>,
 ) -> SkillDot {
-    let dot_cap = inputs
-        .constants
-        .and_then(|c| c.misc_constants.get("DotDpsCap").copied())
-        .unwrap_or(DOT_DPS_CAP);
+    let dot_cap = inputs.env.misc.dot_dps_cap;
     let (total_instance, deals_dot) = collect_instance(inputs, dot_cap, out);
     let can_stack = inputs.db.flag(&["DotCanStack"], inputs.cfg);
     let corrupting_blood = !can_stack && inputs.db.flag(&["dotIsCorruptingBlood"], inputs.cfg);
@@ -158,7 +154,7 @@ fn stack_multiplier(inputs: &DotPassInputs<'_>, debuff_dur_mult: f64) -> f64 {
         inputs.cfg,
         &["Duration", "PrimaryDuration", "DamagingAilmentDuration"],
     );
-    let tick_rate = inputs.env.misc("ServerTickRate", SERVER_TICK_RATE);
+    let tick_rate = inputs.env.misc.server_tick_rate;
     let duration = if base_dur > 0.0 {
         let mut dur = base_dur * dur_mod;
         if inputs.setup.data.get("debuff").copied().unwrap_or(0.0) != 0.0 {

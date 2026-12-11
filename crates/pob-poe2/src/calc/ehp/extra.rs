@@ -193,7 +193,7 @@ fn reqs_warcry_and_ailment_state(env: &Env, out: &mut CalcOutput) {
 
     let max_chill = match env.db.override_val(&["ChillMax"], &c) {
         Some(ModValue::Number(n)) => n,
-        _ => env.game_const("ChillMaxEffect", 50.0) + sum(env, "ChillMax"),
+        _ => env.game_constants.chill_max_effect + sum(env, "ChillMax"),
     };
     let max_shock = match env.db.override_val(&["ShockMax"], &c) {
         Some(ModValue::Number(n)) => n,

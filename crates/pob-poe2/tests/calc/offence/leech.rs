@@ -137,9 +137,7 @@ fn per_type_outputs_give_the_mitigated_range() -> TestResult {
 #[test]
 fn enemy_leech_resistance_reduces_leech_but_not_gain_on_hit() -> TestResult {
     let (tree, mut constants) = tree_and_constants(&[])?;
-    constants
-        .monster_tables
-        .insert("monsterLeechResistanceTable".to_owned(), vec![0.0, 9000.0]);
+    constants.monster_tables.leech_resistance = vec![0.0, 9000.0].try_into()?;
     let eval = |level: u32| {
         eval_fixture(
             &tree,

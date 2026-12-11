@@ -3,7 +3,7 @@
 use pob_poe2::calc::CalcOutput;
 use serde_json::{Map, Value, json};
 
-fn build_constants(cap: f64) -> Result<pob_data_gen::constants::GameConstantsBundle, String> {
+fn build_constants(cap: f64) -> Result<pob_data_gen::constants::Poe2Constants, String> {
     let mut sm = Map::new();
     for (stat, name, kind, key, val) in [
         ("phys_min", "SkillData", "LIST", Some("PhysicalMin"), None),
@@ -54,27 +54,16 @@ fn build_constants(cap: f64) -> Result<pob_data_gen::constants::GameConstantsBun
         sm.insert(stat.to_owned(), json!({ "mods": [mod_obj], "groups": [], "div": null, "mult": null, "value": null, "base": null, "skill_flag": null }));
     }
     let bundle = json!({
-        "game": "poe2", "upstream_commit": "p1p2",
-        "character_constants": { "base_critical_strike_damage_bonus": 100.0 },
         "monster_constants": { "maximum_physical_damage_reduction_%": 90.0 },
-        "game_constants": {
-            "SkillDamageBaseEffectiveness": 1.0, "IgniteChanceMultiplier": 20.0,
-            "ShockChanceMultiplier": 25.0, "ChillEffectMultiplier": 100.0,
-            "BaseShockDuration": 8.0, "BaseChillDuration": 8.0,
-            "CullingStrikeNormalThreshold": 35.0, "CullingStrikeRareThreshold": 10.0, "CullingStrikeUniqueThreshold": 5.0
-        },
-        "misc_constants": {
-            "DeflectionChanceCap": cap, "DeflectEffect": 40.0, "DotDpsCap": 1000.0,
-            "ServerTickRate": 30.303_030_303_030_3,
-            "ehpCalcMaxDamage": 100_000_000.0, "ehpCalcMaxIterationsToCalc": 50.0, "ehpCalcSpeedUp": 8.0
-        },
+        "game_constants": { "SkillDamageBaseEffectiveness": 1.0 },
+        "misc_constants": { "DeflectionChanceCap": cap, "DotDpsCap": 1000.0 },
         "monster_tables": {
             "monsterAilmentThresholdTable": [100.0, 100.0], "monsterAccuracyTable": [100.0, 100.0],
             "monsterArmourTable": [0.0, 0.0], "monsterDamageTable": [100.0, 100.0]
         },
         "skill_stat_map": Value::Object(sm)
     });
-    serde_json::from_value(bundle).map_err(|e| e.to_string())
+    pob_fixtures::poe2_constants_with(bundle).map_err(|e| e.to_string())
 }
 
 fn eval_xml(
@@ -97,10 +86,7 @@ fn eval_xml(
         "<PathOfBuilding2><Build level=\"1\" className=\"Sorceress\" mainSocketGroup=\"1\"/><Tree activeSpec=\"1\"><Spec classId=\"7\" nodes=\"\"/></Tree>{items_xml}<Skills>{skill_xml}</Skills><Config activeConfigSet=\"1\"><ConfigSet id=\"1\">{cfg_xml}</ConfigSet></Config></PathOfBuilding2>"
     );
     let doc = pob_core::build_xml::BuildDocument::parse(&xml).map_err(|e| e.to_string())?;
-    Ok(
-        pob_poe2::calc::calculate_build_with_constants(&doc, &tree, &data, &build_constants(cap)?)
-            .output,
-    )
+    Ok(pob_poe2::calc::calculate_build(&doc, &tree, &data, &build_constants(cap)?).output)
 }
 
 fn run(skills: &[Value], skill_xml: &str, cfg_xml: &str) -> Result<CalcOutput, String> {

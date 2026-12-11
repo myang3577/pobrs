@@ -76,7 +76,7 @@ fn per_type_avoidance(env: &Env, out: &CalcOutput, cat: &str) -> [f64; TYPE_COUN
     if out.flag("specificTypeAvoidance") != Some(true) {
         return [0.0; TYPE_COUNT];
     }
-    let cap = env.misc("AvoidChanceCap", 75.0);
+    let cap = env.misc.avoid_chance_cap;
     let extra = match cat {
         "Projectile" | "SpellProjectile" => number(out, "AvoidProjectilesChance"),
         "Average" => number(out, "AvoidProjectilesChance") / 2.0,

@@ -1,0 +1,266 @@
+//! Constants that the `PoE` 2 engine reads. A bundle that lacks one of them does not load.
+
+use std::collections::BTreeMap;
+
+use pob_core::Game;
+use serde::Deserialize;
+
+use super::{HighPrecisionMod, MonsterTable, SkillStatMapping};
+
+/// Character, monster, and skill stat constants of `PoE` 2.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+pub struct Poe2Constants {
+    /// Game the data belongs to.
+    pub game: Game,
+    /// Upstream commit the bundle was exported from.
+    pub upstream_commit: String,
+    /// Upstream `data.misc`.
+    #[serde(rename = "misc_constants")]
+    pub misc: Poe2MiscConstants,
+    /// Upstream `data.gameConstants`.
+    pub game_constants: Poe2GameConstants,
+    /// Upstream `data.characterConstants`.
+    #[serde(rename = "character_constants")]
+    pub character: Poe2CharacterConstants,
+    /// Upstream `data.monsterConstants`.
+    #[serde(rename = "monster_constants")]
+    pub monster: Poe2MonsterConstants,
+    /// Monster values by level.
+    pub monster_tables: Poe2MonsterTables,
+    /// Skill stat id to modifier mapping.
+    pub skill_stat_map: BTreeMap<String, SkillStatMapping>,
+    /// Upstream `data.highPrecisionMods`.
+    pub high_precision_mods: Vec<HighPrecisionMod>,
+}
+
+/// Entries of upstream `data.misc`.
+#[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
+#[serde(rename_all = "PascalCase")]
+pub struct Poe2MiscConstants {
+    /// Highest enemy level.
+    pub max_enemy_level: u32,
+    /// Multiplier of the damage of an enemy that is not a boss.
+    #[serde(rename = "normalEnemyDPSMult")]
+    pub normal_enemy_dps_mult: f64,
+    /// Multiplier of the damage of a standard boss.
+    #[serde(rename = "stdBossDPSMult")]
+    pub std_boss_dps_mult: f64,
+    /// Multiplier of the damage of a Pinnacle boss.
+    #[serde(rename = "pinnacleBossDPSMult")]
+    pub pinnacle_boss_dps_mult: f64,
+    /// Multiplier of the damage of an Uber boss.
+    #[serde(rename = "uberBossDPSMult")]
+    pub uber_boss_dps_mult: f64,
+    /// Resistance penetration of a Pinnacle boss in percent.
+    #[serde(rename = "pinnacleBossPen")]
+    pub pinnacle_boss_pen: f64,
+    /// Resistance penetration of an Uber boss in percent.
+    #[serde(rename = "uberBossPen")]
+    pub uber_boss_pen: f64,
+    /// Maximum resistance of an enemy in percent.
+    pub enemy_max_resist: f64,
+    /// Highest damage bonus against negative armour in percent.
+    pub neg_armour_dmg_bonus_cap: f64,
+    /// Server ticks per second.
+    pub server_tick_rate: f64,
+    /// Base radius in which enemies surround the player.
+    pub surrounded_radius_base: f64,
+    /// Share of a pool below which the pool is low.
+    pub low_pool_threshold: f64,
+    /// Highest block chance in percent.
+    pub block_chance_cap: f64,
+    /// Highest attack dodge chance in percent.
+    pub dodge_chance_cap: f64,
+    /// Highest spell suppression chance in percent.
+    pub suppression_chance_cap: f64,
+    /// Base spell suppression effect in percent.
+    pub suppression_effect: f64,
+    /// Highest chance to avoid damage in percent.
+    pub avoid_chance_cap: f64,
+    /// Highest damage reduction in percent.
+    pub damage_reduction_cap: f64,
+    /// Highest deflection chance in percent.
+    pub deflection_chance_cap: f64,
+    /// Base effect of a deflection in percent.
+    pub deflect_effect: f64,
+    /// Highest effect of Temporal Chains in percent.
+    pub temporal_chains_effect_cap: f64,
+    /// Lowest multiplier of the rate at which effects expire.
+    pub buff_expiration_slow_cap: f64,
+    /// Base energy shield recharge per second as a share of the pool.
+    pub energy_shield_recharge_base: f64,
+    /// Base energy shield recharge delay in seconds.
+    pub energy_shield_recharge_delay: f64,
+    /// Distance at which the accuracy penalty starts.
+    pub accuracy_falloff_start: f64,
+    /// Distance at which the accuracy penalty is highest.
+    pub accuracy_falloff_end: f64,
+    /// Highest accuracy penalty from distance in percent.
+    pub max_accuracy_range_penalty: f64,
+    /// Stun multiplier of physical damage.
+    pub physical_stun_mult: f64,
+    /// Stun multiplier of melee damage.
+    pub melee_stun_mult: f64,
+    /// Base stun chance multiplier in percent.
+    pub stun_base_mult: f64,
+    /// Stun chance in percent below which a hit does not stun.
+    pub min_stun_chance_needed: f64,
+    /// Base stun duration in seconds.
+    pub stun_base_duration: f64,
+    /// Share of the hit damage that an impale stores.
+    pub impale_stored_damage_base: f64,
+    /// Highest damage over time per second.
+    pub dot_dps_cap: f64,
+    /// Highest hit damage that leech uses.
+    pub leech_dmg_cap: f64,
+    /// Base duration of a leech instance in seconds.
+    pub leech_base_duration: f64,
+    /// Base bleeding damage per second as a share of the hit damage.
+    pub bleed_percent_base: f64,
+    /// Base bleeding duration in seconds.
+    pub bleed_duration_base: f64,
+    /// Base poison damage per second as a share of the hit damage.
+    pub poison_percent_base: f64,
+    /// Base poison duration in seconds.
+    pub poison_duration_base: f64,
+    /// Base ignite damage per second as a share of the hit damage.
+    pub ignite_percent_base: f64,
+    /// Base ignite duration in seconds.
+    pub ignite_duration_base: f64,
+    /// Base minion revival time in seconds.
+    pub minion_revival_time_base: f64,
+    /// Number of passes of the maximum hit search.
+    #[serde(rename = "maxHitSmoothingPasses")]
+    pub max_hit_smoothing_passes: f64,
+    /// Highest number of iterations of the effective hit pool search.
+    #[serde(rename = "ehpCalcMaxIterationsToCalc")]
+    pub ehp_calc_max_iterations_to_calc: f64,
+    /// Highest damage of the effective hit pool search.
+    #[serde(rename = "ehpCalcMaxDamage")]
+    pub ehp_calc_max_damage: f64,
+    /// Speed-up factor of the effective hit pool search.
+    #[serde(rename = "ehpCalcSpeedUp")]
+    pub ehp_calc_speed_up: f64,
+}
+
+/// Entries of upstream `data.gameConstants`.
+#[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
+#[serde(rename_all = "PascalCase")]
+pub struct Poe2GameConstants {
+    /// Base damage of a skill at level 1.
+    pub skill_damage_base_effectiveness: f64,
+    /// Base maximum rage.
+    pub base_maximum_rage: f64,
+    /// Base ward regeneration per minute in percent.
+    pub base_ward_regeneration_percent_per_minute: f64,
+    /// Number of enemies that surround the player.
+    pub base_required_enemies_to_be_considered_surrounded: f64,
+    /// Highest evade chance in percent.
+    pub default_max_evade_chance_percent: f64,
+    /// Culling threshold of a normal enemy in percent.
+    pub culling_strike_normal_threshold: f64,
+    /// Culling threshold of a rare enemy in percent.
+    pub culling_strike_rare_threshold: f64,
+    /// Culling threshold of a unique enemy in percent.
+    pub culling_strike_unique_threshold: f64,
+    /// Multiplier of the chance to ignite.
+    pub ignite_chance_multiplier: f64,
+    /// Multiplier of the chance to shock.
+    pub shock_chance_multiplier: f64,
+    /// Base flammability duration in seconds.
+    pub base_flammability_duration: f64,
+    /// Base shock magnitude in percent.
+    pub base_shock_magnitude: f64,
+    /// Base shock duration in seconds.
+    pub base_shock_duration: f64,
+    /// Highest chill effect in percent.
+    pub chill_max_effect: f64,
+    /// Multiplier of the chill effect.
+    pub chill_effect_multiplier: f64,
+    /// Base chill duration in seconds.
+    pub base_chill_duration: f64,
+    /// Freeze buildup per damage.
+    pub freeze_damage_scale: f64,
+    /// Electrocute buildup per damage.
+    pub electrocute_damage_scale: f64,
+    /// Heavy stun buildup per damage.
+    pub heavy_stun_damage_scale: f64,
+    /// Pin buildup per damage.
+    pub pin_damage_scale: f64,
+    /// Increase of the freeze threshold after a freeze in percent.
+    pub freeze_threshold_modifier: f64,
+    /// Duration in seconds of the freeze threshold increase.
+    pub freeze_modifier_duration: f64,
+    /// Base freeze duration in seconds.
+    pub freeze_duration: f64,
+}
+
+/// Entries of upstream `data.characterConstants`.
+#[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
+pub struct Poe2CharacterConstants {
+    /// Base presence radius.
+    pub base_presence_radius: f64,
+    /// Base trap limit.
+    pub base_number_of_traps_allowed: f64,
+    /// Base mine limit.
+    pub base_number_of_remote_mines_allowed: f64,
+    /// Maximum power charges.
+    pub max_power_charges: f64,
+    /// Maximum frenzy charges.
+    pub max_frenzy_charges: f64,
+    /// Maximum endurance charges.
+    pub max_endurance_charges: f64,
+    /// More stun buildup of physical damage in percent.
+    #[serde(rename = "physical_hit_damage_stun_multiplier_+%_final_from_ot")]
+    pub physical_hit_damage_stun_multiplier: f64,
+    /// More stun buildup of melee damage in percent.
+    #[serde(rename = "melee_hit_damage_stun_multiplier_+%_final_from_ot")]
+    pub melee_hit_damage_stun_multiplier: f64,
+    /// Critical hit chance of an unarmed attack in hundredths of a percent.
+    pub unarmed_base_critical_strike_chance: f64,
+}
+
+/// Entries of upstream `data.monsterConstants`.
+#[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
+pub struct Poe2MonsterConstants {
+    /// Critical damage bonus in percent.
+    pub base_critical_hit_damage_bonus: f64,
+    /// Highest physical damage reduction in percent.
+    #[serde(rename = "maximum_physical_damage_reduction_%")]
+    pub maximum_physical_damage_reduction: f64,
+}
+
+/// Monster values by level.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+pub struct Poe2MonsterTables {
+    /// Buildup threshold of freeze, electrocution, stun, and pin.
+    #[serde(rename = "monsterPoiseThresholdTable")]
+    pub poise_threshold: MonsterTable,
+    /// Ailment threshold.
+    #[serde(rename = "monsterAilmentThresholdTable")]
+    pub ailment_threshold: MonsterTable,
+    /// Armour.
+    #[serde(rename = "monsterArmourTable")]
+    pub armour: MonsterTable,
+    /// Accuracy rating.
+    #[serde(rename = "monsterAccuracyTable")]
+    pub accuracy: MonsterTable,
+    /// Evasion rating.
+    #[serde(rename = "monsterEvasionTable")]
+    pub evasion: MonsterTable,
+    /// Leech resistance in hundredths of a percent.
+    #[serde(rename = "monsterLeechResistanceTable")]
+    pub leech_resistance: MonsterTable,
+    /// Damage of a monster that fights for the player.
+    #[serde(rename = "monsterAllyDamageTable")]
+    pub ally_damage: MonsterTable,
+    /// Monster level of a minion by the level of its skill.
+    #[serde(rename = "minionLevelTable")]
+    pub minion_level: MonsterTable,
+    /// Life of a monster that fights for the player.
+    #[serde(rename = "monsterAllyLifeTable")]
+    pub ally_life: MonsterTable,
+    /// Hit damage.
+    #[serde(rename = "monsterDamageTable")]
+    pub damage: MonsterTable,
+}

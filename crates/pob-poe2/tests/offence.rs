@@ -1,10 +1,8 @@
 //! Skill gems, support gems, damage conversion, and enemy mitigation on synthetic data.
 
 use pob_core::build_xml::BuildDocument;
-use pob_data_gen::constants::GameConstantsBundle;
-use pob_data_gen::game_data::GameDataBundle;
-use pob_data_gen::tree::PassiveTreeData;
-use pob_poe2::calc::{CalcOutput, calculate_build_with_constants};
+use pob_data_gen::{constants::Poe2Constants, game_data::GameDataBundle, tree::PassiveTreeData};
+use pob_poe2::calc::{CalcOutput, calculate_build};
 use serde_json::{Value, json};
 
 /// Maps a stat to modifier templates that the scaled stat value fills.
@@ -19,13 +17,10 @@ fn mapping(name: &str, mod_type: &str, value: &Value) -> Value {
     })
 }
 
-fn constants() -> Result<GameConstantsBundle, String> {
+fn constants() -> Result<Poe2Constants, String> {
     let data = |key: &str| json!({ "key": key });
     let bundle = json!({
-        "game": "poe2", "upstream_commit": "test",
-        "character_constants": {}, "monster_constants": {},
         "game_constants": { "SkillDamageBaseEffectiveness": 2.0 },
-        "monster_tables": {},
         "skill_stat_map": {
             "spell_minimum_base_fire_damage": mapping("SkillData", "LIST", &data("FireMin")),
             "spell_maximum_base_fire_damage": mapping("SkillData", "LIST", &data("FireMax")),
@@ -38,7 +33,7 @@ fn constants() -> Result<GameConstantsBundle, String> {
             "test_life_per_spirit": mapping("LifeReservePercentPerSpirit", "BASE", &Value::Null)
         }
     });
-    serde_json::from_value(bundle).map_err(|e| e.to_string())
+    pob_fixtures::poe2_constants_with(bundle).map_err(|e| e.to_string())
 }
 
 fn tree() -> Result<PassiveTreeData, String> {
@@ -119,7 +114,7 @@ fn run_gems(
     gems_xml: &str,
     config: &str,
     data: &GameDataBundle,
-    constants: &GameConstantsBundle,
+    constants: &Poe2Constants,
 ) -> Result<CalcOutput, String> {
     let xml = format!(
         r#"<PathOfBuilding2>
@@ -130,7 +125,7 @@ fn run_gems(
 </PathOfBuilding2>"#
     );
     let doc = BuildDocument::parse(&xml).map_err(|e| e.to_string())?;
-    Ok(calculate_build_with_constants(&doc, &tree()?, data, constants).output)
+    Ok(calculate_build(&doc, &tree()?, data, constants).output)
 }
 
 /// Runs the build with the spell and the support in socket group 1, and the config inputs.
@@ -318,17 +313,16 @@ fn spirit_reservation_caps_at_total_and_guards_zero_efficiency() -> Result<(), S
 
 #[test]
 fn ehp_reads_flat_physical_and_elemental_damage_reduction() -> Result<(), String> {
-    let mut constants_val = serde_json::to_value(constants()?).map_err(|e| e.to_string())?;
-    constants_val["skill_stat_map"]["test_flat_pdr"] = json!({
-        "mods": [{ "name": "PhysicalDamageReduction", "mod_type": "BASE", "value": null, "flags": 0, "keyword_flags": 0, "tags": [{ "type": "GlobalEffect", "effectType": "Buff" }] }],
-        "groups": [], "div": null, "mult": null, "value": null, "base": null, "skill_flag": null
-    });
-    constants_val["skill_stat_map"]["test_flat_edr"] = json!({
-        "mods": [{ "name": "ElementalDamageReduction", "mod_type": "BASE", "value": null, "flags": 0, "keyword_flags": 0, "tags": [{ "type": "GlobalEffect", "effectType": "Buff" }] }],
-        "groups": [], "div": null, "mult": null, "value": null, "base": null, "skill_flag": null
-    });
-    let constants: GameConstantsBundle =
-        serde_json::from_value(constants_val).map_err(|e| e.to_string())?;
+    let mut constants = constants()?;
+    for (stat, name) in [
+        ("test_flat_pdr", "PhysicalDamageReduction"),
+        ("test_flat_edr", "ElementalDamageReduction"),
+    ] {
+        let mut entry = mapping(name, "BASE", &Value::Null);
+        entry["mods"][0]["tags"] = json!([{ "type": "GlobalEffect", "effectType": "Buff" }]);
+        let entry = serde_json::from_value(entry).map_err(|e| e.to_string())?;
+        constants.skill_stat_map.insert(stat.to_owned(), entry);
+    }
     let buff = json!({
         "quality_stats": [], "alt_quality_stats": [],
         "id": "TestDrBuffPlayer", "name": "Test DR Buff", "is_support": false, "cast_time": null,

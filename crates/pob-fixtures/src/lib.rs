@@ -5,7 +5,7 @@ use std::io;
 use std::path::Path;
 
 use pob_core::Game;
-use pob_data_gen::constants::{GameConstants, GameConstantsBundle, Poe1Constants};
+use pob_data_gen::constants::{GameConstants, Poe1Constants, Poe2Constants};
 use pob_data_gen::game_data::TimelessLuts;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
@@ -57,7 +57,7 @@ pub fn constants(game: Game) -> Result<GameConstants, serde_json::Error> {
 pub fn constants_with(game: Game, overrides: Value) -> Result<GameConstants, serde_json::Error> {
     Ok(match game {
         Game::Poe1 => GameConstants::Poe1(Box::new(poe1_constants_with(overrides)?)),
-        Game::Poe2 => GameConstants::Poe2(poe2_constants_with(overrides)?),
+        Game::Poe2 => GameConstants::Poe2(Box::new(poe2_constants_with(overrides)?)),
     })
 }
 
@@ -84,7 +84,7 @@ pub fn poe1_constants_with(overrides: Value) -> Result<Poe1Constants, serde_json
 /// # Errors
 ///
 /// Returns an error when the fixture lacks a constant.
-pub fn poe2_constants() -> Result<GameConstantsBundle, serde_json::Error> {
+pub fn poe2_constants() -> Result<Poe2Constants, serde_json::Error> {
     poe2_constants_with(json!({}))
 }
 
@@ -93,7 +93,7 @@ pub fn poe2_constants() -> Result<GameConstantsBundle, serde_json::Error> {
 /// # Errors
 ///
 /// Returns an error when a value of `overrides` has the wrong type.
-pub fn poe2_constants_with(overrides: Value) -> Result<GameConstantsBundle, serde_json::Error> {
+pub fn poe2_constants_with(overrides: Value) -> Result<Poe2Constants, serde_json::Error> {
     load_constants(Game::Poe2, overrides)
 }
 

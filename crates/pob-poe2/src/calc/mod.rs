@@ -23,7 +23,7 @@ mod tree;
 use pob_core::breakdown::StatBreakdown;
 use pob_core::build_xml::BuildDocument;
 use pob_core::mod_db::{EvalConfig, ModStore, ModType};
-use pob_data_gen::constants::GameConstantsBundle;
+use pob_data_gen::constants::Poe2Constants;
 use pob_data_gen::game_data::GameDataBundle;
 use pob_data_gen::tree::PassiveTreeData;
 
@@ -48,8 +48,8 @@ pub struct Poe2GameData<'a> {
     pub tree: &'a PassiveTreeData,
     /// Item, gem, and skill definitions.
     pub data: &'a GameDataBundle,
-    /// Game constants. Required for outputs such as `DeflectChance`.
-    pub constants: Option<&'a GameConstantsBundle>,
+    /// Character, monster, and skill stat constants.
+    pub constants: &'a Poe2Constants,
 }
 
 /// Calculates the `mainOutput` stats of the active setup of `doc`.
@@ -61,27 +61,7 @@ pub fn calculate_build(
     doc: &BuildDocument,
     tree: &PassiveTreeData,
     data: &GameDataBundle,
-) -> CalcResult {
-    calculate(doc, tree, data, None)
-}
-
-/// Like [`calculate_build`], and adds the stats that need the game constants: evade chances,
-/// damage reduction, maximum hit, and effective hit pool.
-#[must_use]
-pub fn calculate_build_with_constants(
-    doc: &BuildDocument,
-    tree: &PassiveTreeData,
-    data: &GameDataBundle,
-    constants: &GameConstantsBundle,
-) -> CalcResult {
-    calculate(doc, tree, data, Some(constants))
-}
-
-fn calculate(
-    doc: &BuildDocument,
-    tree: &PassiveTreeData,
-    data: &GameDataBundle,
-    constants: Option<&GameConstantsBundle>,
+    constants: &Poe2Constants,
 ) -> CalcResult {
     calculate_with(doc, tree, data, constants, None)
 }
@@ -90,7 +70,7 @@ fn calculate_with(
     doc: &BuildDocument,
     tree: &PassiveTreeData,
     data: &GameDataBundle,
-    constants: Option<&GameConstantsBundle>,
+    constants: &Poe2Constants,
     mut breakdown: Option<&mut StatBreakdown>,
 ) -> CalcResult {
     // Adoption removes the merged granted groups, so the gem requirements must count the result.
@@ -146,13 +126,9 @@ fn calculate_with(
     ehp::calculate_reservations(&env, &mut out);
     ehp::calculate_life_recoverable(&env, &mut out);
     ehp::emit_misc_defence(&env, &mut out);
-    if let Some(constants) = constants {
-        ehp::calculate(&env, constants, &mut out, breakdown.as_deref_mut());
-        if let Some(breakdown) = breakdown.as_deref_mut() {
-            breakdown::defence::capture_deflection(breakdown, &env);
-        }
-    }
+    ehp::calculate(&env, constants, &mut out, breakdown.as_deref_mut());
     if let Some(b) = breakdown.as_deref_mut() {
+        breakdown::defence::capture_deflection(b, &env);
         breakdown::defence::capture_output(b, &out);
     }
     offence::calculate(&env, doc, data, constants, &mut out, breakdown);
@@ -185,8 +161,13 @@ mod tests {
     use super::setup;
     use pob_core::build_xml::BuildDocument;
     use pob_core::mod_db::{EvalConfig, ModStore, ModType, ModValue};
+    use pob_data_gen::constants::Poe2Constants;
     use pob_data_gen::game_data::GameDataBundle;
     use pob_data_gen::tree::PassiveTreeData;
+
+    fn constants() -> Result<Poe2Constants, String> {
+        pob_fixtures::poe2_constants().map_err(|e| e.to_string())
+    }
 
     /// Game data without gems, bases, or skills.
     fn empty_data() -> Result<GameDataBundle, String> {
@@ -230,7 +211,7 @@ mod tests {
             <Items activeItemSet=\"1\"><Item id=\"1\">Rarity: UNIQUE\nGrand Spectrum\nRuby</Item><ItemSet id=\"1\"/></Items>\
             <Skills></Skills><Config activeConfigSet=\"1\"><ConfigSet id=\"1\"></ConfigSet></Config></PathOfBuilding2>";
         let doc = BuildDocument::parse(xml).map_err(|e| e.to_string())?;
-        let env = setup::build_env(&doc, &tree, &data, None);
+        let env = setup::build_env(&doc, &tree, &data, &constants()?);
         let cfg = EvalConfig::default();
         assert_eq!(
             env.db
@@ -267,9 +248,15 @@ mod tests {
             <Skills><Skill mainActiveSkill=\"1\" enabled=\"true\"><Gem nameSpec=\"Tot\" skillId=\"Tot\" level=\"1\" enabled=\"true\"/></Skill></Skills>\
             <Config activeConfigSet=\"1\"><ConfigSet id=\"1\"></ConfigSet></Config></PathOfBuilding2>";
         let doc = BuildDocument::parse(xml).map_err(|e| e.to_string())?;
-        let mut env = setup::build_env(&doc, &tree, &data, None);
+        let mut env = setup::build_env(&doc, &tree, &data, &constants()?);
         let mut out = super::CalcOutput::default();
-        super::offence::apply_main_skill_hit_conditions(&mut env, &doc, &data, None, &mut out);
+        super::offence::apply_main_skill_hit_conditions(
+            &mut env,
+            &doc,
+            &data,
+            &constants()?,
+            &mut out,
+        );
         assert_eq!(out.number("TotemsSummoned"), Some(2.0));
         assert_eq!(
             env.enemy_db.state.multipliers.get("TotemsSummoned"),
@@ -320,7 +307,7 @@ mod tests {
         // The Barrier itself has +100% Buff Effect while Shapeshifted.
         let life = |main_type: &str| -> Result<f64, String> {
             let (tree, data, doc) = barrier_build("", main_type, config)?;
-            let result = super::calculate(&doc, &tree, &data, None);
+            let result = super::calculate_build(&doc, &tree, &data, &constants()?);
             result.output.number("Life").ok_or("no Life".to_owned())
         };
         // Wolf form doubles the 6% Life from Virtuous Barrier; a plain attack does not.
@@ -334,7 +321,7 @@ mod tests {
     /// is an additional `<Skill>` in the build.
     fn barrier_life_inc(extra_group: &str) -> Result<f64, String> {
         let (tree, data, doc) = barrier_build(extra_group, "Attack", "")?;
-        let mut env = setup::build_env(&doc, &tree, &data, None);
+        let mut env = setup::build_env(&doc, &tree, &data, &constants()?);
         // Three base motes, and the Dexterity-only gem adds two Dexterity motes.
         assert_eq!(
             env.db.state.multipliers.get("StrengthMoteSkillCount"),
@@ -345,7 +332,7 @@ mod tests {
             Some(&5.0)
         );
         let before = env.db.sum(ModType::Inc, &["Life"], &EvalConfig::default());
-        super::buffs::apply_buffs(&mut env, &doc, &tree, &data, None);
+        super::buffs::apply_buffs(&mut env, &doc, &tree, &data, &constants()?);
         let life_inc = env.db.sum(ModType::Inc, &["Life"], &EvalConfig::default());
         Ok(life_inc - before)
     }
@@ -391,7 +378,7 @@ mod tests {
         let xml = "<PathOfBuilding2><Build level=\"1\" className=\"Ranger\" mainSocketGroup=\"1\"/>\
             <Tree activeSpec=\"1\"><Spec classId=\"2\" nodes=\"6\"/></Tree></PathOfBuilding2>";
         let doc = BuildDocument::parse(xml).map_err(|e| e.to_string())?;
-        let mut env = setup::build_env(&doc, &tree, &data, None);
+        let mut env = setup::build_env(&doc, &tree, &data, &constants()?);
         let armour_inc = |env: &setup::Env| {
             env.db
                 .sum(ModType::Inc, &["Armour"], &EvalConfig::default())
@@ -445,10 +432,10 @@ mod tests {
             <Gem nameSpec=\"Totem\" skillId=\"Totem\" level=\"1\" enabled=\"true\"/></Skill></Skills>\
             <Config activeConfigSet=\"1\"><ConfigSet id=\"1\"></ConfigSet></Config></PathOfBuilding2>";
         let doc = BuildDocument::parse(xml).map_err(|e| e.to_string())?;
-        let mut env = setup::build_env(&doc, &tree, &data, None);
+        let mut env = setup::build_env(&doc, &tree, &data, &constants()?);
         let mut out = super::CalcOutput::default();
         out.set("Spirit", 100.0);
-        super::defence::reservation::calculate(&mut env, &doc, &data, None, &mut out);
+        super::defence::reservation::calculate(&mut env, &doc, &data, &constants()?, &mut out);
         assert_eq!(out.number("SpiritReserved"), Some(60.0));
         Ok(())
     }

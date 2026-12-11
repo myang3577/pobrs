@@ -4,7 +4,7 @@ use std::collections::BTreeSet;
 
 use pob_core::build_xml::{BuildDocument, GemSpec, SkillGroup};
 use pob_core::mod_db::{Mod, ModType};
-use pob_data_gen::constants::{GameConstantsBundle, StatModTemplate};
+use pob_data_gen::constants::{Poe2Constants, StatModTemplate};
 use pob_data_gen::game_data::{GameDataBundle, GemDef, SkillDef};
 use serde_json::Value;
 
@@ -173,7 +173,7 @@ fn collect_support_bonuses(
     spec: &GemSpec,
     active_gem: Option<&GemDef>,
     active_skill: &SkillDef,
-    constants: Option<&GameConstantsBundle>,
+    constants: &Poe2Constants,
     include_alt_quality: bool,
     base_eff: f64,
 ) -> (f64, f64) {
@@ -189,7 +189,7 @@ fn collect_support_bonuses(
         let Some(mapping) = set
             .stat_map
             .get(&stat)
-            .or_else(|| constants.and_then(|c| c.skill_stat(&stat)))
+            .or_else(|| constants.skill_stat_map.get(&stat))
         else {
             continue;
         };
@@ -219,7 +219,7 @@ pub(super) fn support_gem_bonuses(
     active_skill: &SkillDef,
     active_spec: Option<&GemSpec>,
     data: &GameDataBundle,
-    constants: Option<&GameConstantsBundle>,
+    constants: &Poe2Constants,
     include_alt_quality: bool,
     base_eff: f64,
 ) -> (f64, u32) {

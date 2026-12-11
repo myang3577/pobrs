@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Export a normalized GameConstantsBundle JSON file (Misc.lua constants and SkillStatMap.lua) from a
+# Export a normalized constants JSON file (Misc.lua constants and SkillStatMap.lua) from a
 # pinned PoB repo via Docker.
 set -euo pipefail
 

@@ -1,6 +1,7 @@
 //! Ailments whose chance depends on the damage of the hit and the ailment threshold of the enemy.
 
 use pob_core::mod_db::{EvalConfig, ModStore, ModType};
+use pob_data_gen::constants::Poe2GameConstants;
 
 use super::{AilmentEnv, IGNITE_SPEC, ailment_source_damage};
 use crate::calc::damage::{HitPass, TYPES};
@@ -13,19 +14,19 @@ pub(in crate::calc::offence) struct ThresholdAilment {
     pub name: &'static str,
     pub scales_from: [bool; 5],
     /// Game constant of the chance multiplier, and its default.
-    pub chance_multiplier: (&'static str, f64),
+    pub chance_multiplier: fn(&Poe2GameConstants) -> f64,
 }
 
 pub(in crate::calc::offence) const IGNITE_THRESHOLD: ThresholdAilment = ThresholdAilment {
     name: "Ignite",
     scales_from: IGNITE_SPEC.scales_from,
-    chance_multiplier: ("IgniteChanceMultiplier", 20.0),
+    chance_multiplier: |game| game.ignite_chance_multiplier,
 };
 
 pub(in crate::calc::offence) const SHOCK_THRESHOLD: ThresholdAilment = ThresholdAilment {
     name: "Shock",
     scales_from: [false, true, false, false, false],
-    chance_multiplier: ("ShockChanceMultiplier", 25.0),
+    chance_multiplier: |game| game.shock_chance_multiplier,
 };
 
 impl ThresholdAilment {
@@ -67,7 +68,7 @@ fn other_flammability(ctx: &AilmentEnv<'_>, pass: &HandResult, (hit, crit): (f64
     let hit_rate = pass.hit_chance / 100.0 * ctx.hit_speed * pass.dps_multiplier;
     let crit_chance = pass.crit_chance / 100.0;
     let average = hit * (1.0 - crit_chance) + crit * crit_chance;
-    let duration = ctx.env.game_const("BaseFlammabilityDuration", 8.0);
+    let duration = ctx.env.game_constants.base_flammability_duration;
     average * (hit_rate * duration - 1.0).max(0.0)
 }
 
@@ -86,9 +87,7 @@ pub(in crate::calc::offence) fn threshold_ailment_chances(
         return (0.0, 0.0);
     }
     let (hit_avg, crit_avg) = spec.average_damage(ctx.db, cfg, &pass.hits);
-    let chance_mult = ctx
-        .env
-        .game_const(spec.chance_multiplier.0, spec.chance_multiplier.1);
+    let chance_mult = (spec.chance_multiplier)(&ctx.env.game_constants);
     let c_name = format!("Enemy{ailment}Chance");
     let e_name = format!("Self{ailment}Chance");
     let base = ctx.db.sum(ModType::Base, &[&c_name, "AilmentChance"], cfg)

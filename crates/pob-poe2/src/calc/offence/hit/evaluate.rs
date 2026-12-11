@@ -3,7 +3,7 @@
 use pob_core::breakdown::StatBreakdown;
 use pob_core::build_xml::BuildDocument;
 use pob_core::mod_db::ModFlags;
-use pob_data_gen::constants::GameConstantsBundle;
+use pob_data_gen::constants::Poe2Constants;
 use pob_data_gen::game_data::GameDataBundle;
 
 use super::super::dot::{
@@ -13,8 +13,8 @@ use super::super::hands::{CombinedHandStats, HandResult, PassContext, build_hand
 use super::super::skill_cfg::is_fake_hit;
 use super::super::triggers::{SourceHits, TriggerEffect};
 use super::super::{
-    SERVER_TICK_RATE, average_flags, build_enemy, costs, hands, is_dual_wield, is_trap_or_mine,
-    outputs, prepare_skill_setup, skill_cfg, unarmed_weapon,
+    average_flags, build_enemy, costs, hands, is_dual_wield, is_trap_or_mine, outputs,
+    prepare_skill_setup, skill_cfg, unarmed_weapon,
 };
 use super::{breakdown, leech};
 use crate::calc::items::Weapon;
@@ -42,7 +42,7 @@ pub(in crate::calc::offence) fn evaluate_skill(
     main: &MainSkill<'_>,
     group_slot: Option<&str>,
     data: &GameDataBundle,
-    constants: Option<&GameConstantsBundle>,
+    constants: &Poe2Constants,
     action_speed: f64,
     SkillEvaluation {
         stats: out,
@@ -90,7 +90,7 @@ pub(in crate::calc::offence) fn evaluate_skill(
         group_slot,
         enemy: &enemy,
         action_speed,
-        tick_rate: env.misc("ServerTickRate", SERVER_TICK_RATE),
+        tick_rate: env.misc.server_tick_rate,
         is_trap_or_mine: is_trap_or_mine(&setup),
     };
     let summary = evaluate_passes(
@@ -112,7 +112,7 @@ fn evaluate_passes(
     ctx: &PassContext<'_>,
     main_weapon: &Weapon,
     (is_attack, dual_wield, shield_attack): (bool, bool, bool),
-    (constants, level): (Option<&GameConstantsBundle>, u32),
+    (constants, level): (&Poe2Constants, u32),
     SkillEvaluation {
         stats: mut out,
         mut breakdown,
@@ -132,7 +132,7 @@ fn evaluate_passes(
         );
     }
     let comb = hands::combine_hand_passes(&passes, combines_hits, ctx.setup);
-    let (cull_percent, cull_mult) = skill_cull(ctx, &passes[0], &comb, constants);
+    let (cull_percent, cull_mult) = skill_cull(ctx, &passes[0], &comb);
 
     // The totem placement speed sets the cost per second of totem skills.
     if let Some(o) = out
@@ -196,30 +196,18 @@ fn record_unusable_skill(
     }
 }
 
-fn skill_cull(
-    ctx: &PassContext<'_>,
-    hand: &HandResult,
-    comb: &CombinedHandStats,
-    constants: Option<&GameConstantsBundle>,
-) -> (f64, f64) {
+fn skill_cull(ctx: &PassContext<'_>, hand: &HandResult, comb: &CombinedHandStats) -> (f64, f64) {
     if is_fake_hit(&hand.cfg) {
         return (0.0, 1.0);
     }
     let hit_rate =
         comb.hit_chance / 100.0 * comb.hit_speed.unwrap_or(comb.speed) * comb.dps_multiplier;
-    cull_multiplier(
-        ctx.env,
-        ctx.db,
-        &hand.cfg,
-        comb.crit_chance,
-        hit_rate,
-        constants,
-    )
+    cull_multiplier(ctx.env, ctx.db, &hand.cfg, comb.crit_chance, hit_rate)
 }
 
 fn record_outputs(
     ctx: &PassContext<'_>,
-    constants: Option<&GameConstantsBundle>,
+    constants: &Poe2Constants,
     level: u32,
     passes: &[HandResult],
     comb: &CombinedHandStats,

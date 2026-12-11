@@ -18,7 +18,7 @@ pub(crate) fn map_entry(name: &str, mod_type: &str, key: Option<&str>, flags: u6
     })
 }
 
-pub(crate) fn standard_constants() -> Result<pob_data_gen::constants::GameConstantsBundle, String> {
+pub(crate) fn standard_constants() -> Result<pob_data_gen::constants::Poe2Constants, String> {
     let entries = [
         ("min_fire", "SkillData", "LIST", Some("FireMin"), 0),
         ("max_fire", "SkillData", "LIST", Some("FireMax"), 0),
@@ -57,15 +57,12 @@ pub(crate) fn standard_constants() -> Result<pob_data_gen::constants::GameConsta
         map.insert(stat.to_owned(), map_entry(name, kind, key, flags));
     }
     let bundle = json!({
-        "game": "poe2", "upstream_commit": "test",
-        "character_constants": { "base_critical_strike_damage_bonus": 100.0 },
         "monster_constants": { "maximum_physical_damage_reduction_%": 90.0 },
-        "game_constants": { "SkillDamageBaseEffectiveness": 1.0, "IgniteChanceMultiplier": 20.0, "BaseShockMagnitude": 20.0 },
-        "misc_constants": { "NegArmourDmgBonusCap": 100.0, "ServerTickRate": 30.303_030_303_030_3, "ehpCalcMaxDamage": 100_000_000.0, "ehpCalcMaxIterationsToCalc": 50.0, "ehpCalcSpeedUp": 8.0 },
+        "game_constants": { "SkillDamageBaseEffectiveness": 1.0 },
         "monster_tables": { "minionLevelTable": [1.0, 2.0], "monsterAccuracyTable": [100.0, 100.0], "monsterAllyLifeTable": [100.0, 200.0], "monsterAllyDamageTable": [10.0, 20.0], "monsterAilmentThresholdTable": [100.0, 100.0], "monsterArmourTable": [1000.0, 1000.0], "monsterDamageTable": [100.0, 100.0] },
         "skill_stat_map": Value::Object(map)
     });
-    serde_json::from_value(bundle).map_err(|e| e.to_string())
+    pob_fixtures::poe2_constants_with(bundle).map_err(|e| e.to_string())
 }
 
 pub(crate) fn eval_build(
@@ -125,10 +122,7 @@ pub(crate) fn eval_build_with_data(
          </PathOfBuilding2>"
     );
     let doc = pob_core::build_xml::BuildDocument::parse(&xml).map_err(|e| e.to_string())?;
-    Ok(
-        pob_poe2::calc::calculate_build_with_constants(&doc, &tree, &data, &standard_constants()?)
-            .output,
-    )
+    Ok(pob_poe2::calc::calculate_build(&doc, &tree, &data, &standard_constants()?).output)
 }
 
 pub(crate) fn eval_simple(
@@ -247,7 +241,12 @@ Radius: {radius}
         .map_err(|e| e.to_string())?;
     let doc = pob_core::build_xml::BuildDocument::parse(&xml)
         .map_err(|e| format!("invalid build: {e}"))?;
-    Ok(pob_poe2::calc::calculate_build(&doc, tree, &data))
+    Ok(pob_poe2::calc::calculate_build(
+        &doc,
+        tree,
+        &data,
+        &standard_constants()?,
+    ))
 }
 
 /// Build XML items equipping a `Tower Shield` in the off-hand.

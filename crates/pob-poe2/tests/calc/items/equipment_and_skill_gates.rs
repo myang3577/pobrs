@@ -5,7 +5,7 @@ use crate::common::{eval_build, gem_slot, shield_bases, skill_def};
 use pob_core::build_xml::BuildDocument;
 use pob_core::mod_db::{ModType, ModValue};
 use pob_data_gen::{game_data::GameDataBundle, tree::PassiveTreeData};
-use pob_poe2::calc::calculate_build_with_constants;
+use pob_poe2::calc::calculate_build;
 use pob_poe2::mod_parser::parse_mod;
 use serde_json::{Value, json};
 
@@ -58,7 +58,7 @@ fn custom_tree_and_data(
     (
         PassiveTreeData,
         GameDataBundle,
-        pob_data_gen::constants::GameConstantsBundle,
+        pob_data_gen::constants::Poe2Constants,
     ),
     String,
 > {
@@ -89,12 +89,12 @@ fn find_main_skill_clamps_after_removing_active_gem() -> Result<(), String> {
         </Skill></SkillSet></Skills>\
         <Config activeConfigSet=\"1\"><ConfigSet id=\"1\"></ConfigSet></Config></PathOfBuilding2>";
     let mut doc = BuildDocument::parse(xml).map_err(|e| e.to_string())?;
-    let before = calculate_build_with_constants(&doc, &tree, &data, &constants).output;
+    let before = calculate_build(&doc, &tree, &data, &constants).output;
     assert_eq!(num(&before, "AverageHit")?, 125.0);
 
     // Simulate removing the first active gem while main_active_skill remains 2.
     doc.skill_sets[0].groups[0].gems.remove(0);
-    let after = calculate_build_with_constants(&doc, &tree, &data, &constants).output;
+    let after = calculate_build(&doc, &tree, &data, &constants).output;
     assert_eq!(num(&after, "AverageHit")?, 125.0);
     Ok(())
 }
@@ -176,7 +176,7 @@ fn cooldown_chance_not_consume_and_effective_cooldown() -> Result<(), String> {
         gem_slot("CdSpell", false)
     );
     let doc = BuildDocument::parse(&xml).map_err(|e| e.to_string())?;
-    let out = calculate_build_with_constants(&doc, &tree, &data, &constants).output;
+    let out = calculate_build(&doc, &tree, &data, &constants).output;
     let cd = num(&out, "Cooldown")?;
     assert!((4.0..4.05).contains(&cd), "unexpected Cooldown: {cd}");
     assert!((num(&out, "EffectiveCooldown")? - cd * 0.75).abs() < 1e-6);
@@ -211,14 +211,14 @@ fn apply_allocates_deduplicates_tree_and_kalandra_ring() -> Result<(), String> {
         </ItemSet></Items>\
         <Skills></Skills><Config activeConfigSet=\"1\"><ConfigSet id=\"1\"></ConfigSet></Config></PathOfBuilding2>";
     let doc = BuildDocument::parse(xml).map_err(|e| e.to_string())?;
-    let out = calculate_build_with_constants(&doc, &tree, &data, &constants).output;
+    let out = calculate_build(&doc, &tree, &data, &constants).output;
     // Base 10 Str + 20 from Strong Notable applied exactly once = 30.
     assert_eq!(num(&out, "Str")?, 30.0);
 
     // Without node 10 allocated on the tree, ring + Kalandra's Touch still apply it only once.
     let xml_ring_only = xml.replace("nodes=\"10\"", "nodes=\"\"");
     let doc_ring = BuildDocument::parse(&xml_ring_only).map_err(|e| e.to_string())?;
-    let out_ring = calculate_build_with_constants(&doc_ring, &tree, &data, &constants).output;
+    let out_ring = calculate_build(&doc_ring, &tree, &data, &constants).output;
     assert_eq!(num(&out_ring, "Str")?, 30.0);
     Ok(())
 }
@@ -260,7 +260,7 @@ fn keystones_merged_after_buff_effects() -> Result<(), String> {
         <ItemSet id=\"1\"><Slot name=\"Flask 1\" itemId=\"1\" active=\"true\"/></ItemSet></Items>\
         <Skills></Skills><Config activeConfigSet=\"1\"><ConfigSet id=\"1\"></ConfigSet></Config></PathOfBuilding2>";
     let doc = BuildDocument::parse(xml).map_err(|e| e.to_string())?;
-    let out = calculate_build_with_constants(&doc, &tree, &data, &constants).output;
+    let out = calculate_build(&doc, &tree, &data, &constants).output;
     // Base 10 Str + 55 Str from Eldritch Battery keystone merged after apply_buff_effects = 65.
     assert_eq!(num(&out, "Str")?, 65.0);
     Ok(())
@@ -321,13 +321,13 @@ fn can_use_bonded_checks_tree_nodes_only() -> Result<(), String> {
         <ItemSet id=\"1\"><Slot name=\"Ring 1\" itemId=\"1\"/><Slot name=\"Ring 2\" itemId=\"2\"/></ItemSet></Items>\
         <Skills></Skills><Config activeConfigSet=\"1\"><ConfigSet id=\"1\"></ConfigSet></Config></PathOfBuilding2>";
     let doc_item = BuildDocument::parse(xml_item_only).map_err(|e| e.to_string())?;
-    let out_item = calculate_build_with_constants(&doc_item, &tree, &data, &constants).output;
+    let out_item = calculate_build(&doc_item, &tree, &data, &constants).output;
     assert_eq!(num(&out_item, "Str")?, 10.0);
 
     // CanUseBonded on an allocated tree node DOES activate Bonded: lines.
     let xml_tree = xml_item_only.replace("nodes=\"\"", "nodes=\"50\"");
     let doc_tree = BuildDocument::parse(&xml_tree).map_err(|e| e.to_string())?;
-    let out_tree = calculate_build_with_constants(&doc_tree, &tree, &data, &constants).output;
+    let out_tree = calculate_build(&doc_tree, &tree, &data, &constants).output;
     assert_eq!(num(&out_tree, "Str")?, 40.0);
     Ok(())
 }

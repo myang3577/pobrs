@@ -292,11 +292,7 @@ fn stat_sets(
             .map(|set| GemStatSet {
                 label: set.label.clone(),
                 stats: stat_values(pob_poe2::calc::gem_instance_stats(
-                    skill,
-                    set,
-                    level,
-                    quality,
-                    Some(constants),
+                    skill, set, level, quality, constants,
                 )),
             })
             .collect(),

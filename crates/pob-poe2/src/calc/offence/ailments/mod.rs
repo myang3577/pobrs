@@ -4,54 +4,46 @@ pub(super) mod non_damaging;
 pub(super) mod threshold;
 
 use pob_core::mod_db::{EvalConfig, KeywordFlags, ModFlags, ModStore, ModType, ModValue};
+use pob_data_gen::constants::Poe2MiscConstants;
 
 use super::HandResult;
 use super::hands::ailment_hit_rate;
 use crate::calc::damage::{Enemy, HitPass, TYPES, is_elemental};
 use crate::calc::setup::Env;
 
-/// Default `DoT` DPS cap (`data.misc.DotDpsCap`).
-pub(super) const DOT_DPS_CAP: f64 = 35_791_394.0;
-
 #[derive(Debug, Clone, Copy)]
 pub(super) struct AilmentSpec {
     pub name: &'static str,
     pub default_dmg_type: usize,
     pub scales_from: [bool; 5],
-    pub percent_key: &'static str,
-    pub default_percent: f64,
-    pub duration_key: &'static str,
-    pub default_duration: f64,
+    /// Damage per second as a share of the hit damage.
+    pub percent: fn(&Poe2MiscConstants) -> f64,
+    /// Duration in seconds.
+    pub duration: fn(&Poe2MiscConstants) -> f64,
 }
 
 pub(super) const BLEED_SPEC: AilmentSpec = AilmentSpec {
     name: "Bleed",
     default_dmg_type: 0,
     scales_from: [true, false, false, false, false],
-    percent_key: "BleedPercentBase",
-    default_percent: 0.15,
-    duration_key: "BleedDurationBase",
-    default_duration: 5.0,
+    percent: |misc| misc.bleed_percent_base,
+    duration: |misc| misc.bleed_duration_base,
 };
 
 pub(super) const POISON_SPEC: AilmentSpec = AilmentSpec {
     name: "Poison",
     default_dmg_type: 4,
     scales_from: [true, false, false, false, true],
-    percent_key: "PoisonPercentBase",
-    default_percent: 0.2,
-    duration_key: "PoisonDurationBase",
-    default_duration: 2.0,
+    percent: |misc| misc.poison_percent_base,
+    duration: |misc| misc.poison_duration_base,
 };
 
 pub(super) const IGNITE_SPEC: AilmentSpec = AilmentSpec {
     name: "Ignite",
     default_dmg_type: 3,
     scales_from: [false, false, false, true, false],
-    percent_key: "IgnitePercentBase",
-    default_percent: 0.2,
-    duration_key: "IgniteDurationBase",
-    default_duration: 4.0,
+    percent: |misc| misc.ignite_percent_base,
+    duration: |misc| misc.ignite_duration_base,
 };
 
 #[derive(Debug, Clone, Default)]
@@ -295,7 +287,7 @@ fn ailment_rate_and_duration(
         .override_val(&[&format!("{ailment}DurationBase")], &EvalConfig::default())
     {
         Some(ModValue::Number(ov)) => ov,
-        _ => ctx.env.misc(spec.duration_key, spec.default_duration),
+        _ => (spec.duration)(&ctx.env.misc),
     };
     let dur_keys = [
         format!("Enemy{ailment}Duration"),
@@ -443,7 +435,7 @@ pub(super) fn calc_damaging_ailment(
     let crit_avg = crit_min + (crit_max - crit_min) * roll_avg;
     let base_dmg = (hit_avg * c_hit + crit_avg * c_crit) / denom * source_mult;
     let mag_eff = mod_mult(ctx.db, &dot_cfg, &["AilmentMagnitude"]);
-    let percent_base = ctx.env.misc(spec.percent_key, spec.default_percent) * mag_eff;
+    let percent_base = (spec.percent)(&ctx.env.misc) * mag_eff;
     let base_val = base_dmg * percent_base;
     if base_val <= 0.0 {
         return None;
@@ -458,7 +450,7 @@ pub(super) fn calc_damaging_ailment(
     };
     let eff_mult = enemy_dot_eff_mult(ctx.enemy, &dot_cfg, eff_dmg_idx);
     let effect_mod = mod_mult(ctx.db, &dot_cfg, &["AilmentEffect"]);
-    let dot_cap = ctx.env.misc("DotDpsCap", DOT_DPS_CAP);
+    let dot_cap = ctx.env.misc.dot_dps_cap;
     let unit_dps = base_val * effect_mod * rate_mod * eff_mult;
     let applied_stacks = stacks.min(max_stacks);
     let dps = (unit_dps * applied_stacks).min(dot_cap);

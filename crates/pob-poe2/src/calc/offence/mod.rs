@@ -21,7 +21,7 @@ mod triggers;
 use pob_core::breakdown::StatBreakdown;
 use pob_core::build_xml::{BuildDocument, GemSpec};
 use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModType};
-use pob_data_gen::constants::GameConstantsBundle;
+use pob_data_gen::constants::Poe2Constants;
 use pob_data_gen::game_data::GameDataBundle;
 
 use crate::mod_parser::with_gem_types;
@@ -43,16 +43,13 @@ use super::output::CalcOutput;
 use super::setup::Env;
 use super::skill::{self, MainSkill, SkillSetup};
 
-/// Highest server tick rate in actions per second (`data.misc.ServerTickRate`).
-const SERVER_TICK_RATE: f64 = 30.303_030_303_030_3;
-
 fn prepare_skill_setup<'a>(
     env: &'a Env<'a>,
     main: &MainSkill<'_>,
     main_weapon: &Weapon,
     group_slot: Option<&str>,
     data: &GameDataBundle,
-    constants: Option<&GameConstantsBundle>,
+    constants: &Poe2Constants,
 ) -> (ModDB<'a>, SkillSetup, u32) {
     let base_setup = SkillSetup {
         types: main.skill.skill_types.iter().cloned().collect(),
@@ -234,7 +231,7 @@ pub(super) fn main_skill_mods(
     env: &Env,
     doc: &BuildDocument,
     data: &GameDataBundle,
-    constants: Option<&GameConstantsBundle>,
+    constants: &Poe2Constants,
 ) -> (Vec<Mod>, EvalConfig) {
     main_skill_setup(env, doc, data, constants).map_or_else(
         || (Vec::new(), EvalConfig::default()),
@@ -247,7 +244,7 @@ pub(super) fn main_skill_is_totem(
     env: &Env,
     doc: &BuildDocument,
     data: &GameDataBundle,
-    constants: Option<&GameConstantsBundle>,
+    constants: &Poe2Constants,
 ) -> bool {
     main_skill_setup(env, doc, data, constants)
         .is_some_and(|(setup, _)| setup.skill_flags.contains("totem"))
@@ -257,7 +254,7 @@ fn main_skill_setup(
     env: &Env,
     doc: &BuildDocument,
     data: &GameDataBundle,
-    constants: Option<&GameConstantsBundle>,
+    constants: &Poe2Constants,
 ) -> Option<(SkillSetup, EvalConfig)> {
     let main = resolve_main_skill(env, doc, data)?;
     let unarmed = unarmed_weapon(env, constants);
@@ -286,7 +283,7 @@ fn any_active_skill_is_totem(
     env: &Env,
     doc: &BuildDocument,
     data: &GameDataBundle,
-    constants: Option<&GameConstantsBundle>,
+    constants: &Poe2Constants,
 ) -> bool {
     skill::active_groups(doc).into_iter().any(|group| {
         skill::group_active_skills(group, data).any(|entry| {
@@ -302,7 +299,7 @@ pub(super) fn apply_main_skill_form(
     env: &mut Env,
     doc: &BuildDocument,
     data: &GameDataBundle,
-    constants: Option<&GameConstantsBundle>,
+    constants: &Poe2Constants,
 ) {
     if let Some(main) = resolve_main_skill(env, doc, data) {
         let setup = skill::build(&main, data, constants, 0.0, env.gemling_quality());
@@ -317,7 +314,7 @@ pub(super) fn apply_main_skill_hit_conditions(
     env: &mut Env,
     doc: &BuildDocument,
     data: &GameDataBundle,
-    constants: Option<&GameConstantsBundle>,
+    constants: &Poe2Constants,
     out: &mut CalcOutput,
 ) {
     let Some(main) = resolve_main_skill(env, doc, data) else {
@@ -358,7 +355,7 @@ fn publish_totems_summoned(
     env: &mut Env,
     main: &MainSkill<'_>,
     data: &GameDataBundle,
-    constants: Option<&GameConstantsBundle>,
+    constants: &Poe2Constants,
     out: &mut CalcOutput,
 ) {
     let unarmed = unarmed_weapon(env, constants);
@@ -402,7 +399,7 @@ fn other_life_costs<'a>(
     env: &'a Env<'a>,
     doc: &'a BuildDocument,
     data: &'a GameDataBundle,
-    constants: Option<&'a GameConstantsBundle>,
+    constants: &'a Poe2Constants,
     action_speed: f64,
     main_gem: Option<&'a GemSpec>,
 ) -> impl Iterator<Item = f64> + 'a {
@@ -430,7 +427,7 @@ pub(super) fn calculate(
     env: &Env,
     doc: &BuildDocument,
     data: &GameDataBundle,
-    constants: Option<&GameConstantsBundle>,
+    constants: &Poe2Constants,
     out: &mut CalcOutput,
     breakdown: Option<&mut StatBreakdown>,
 ) {

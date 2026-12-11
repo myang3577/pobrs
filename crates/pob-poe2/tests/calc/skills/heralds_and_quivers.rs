@@ -64,11 +64,13 @@ fn support_mana_multiplier_floors_with_the_upstream_epsilon() -> Result<(), Stri
         &json!([{ "key": "mult_a", "value": 15.0 }, { "key": "mult_b", "value": 20.0 }]),
         &stat_map,
     );
-    skill["levels"][0]["cost"] = json!({ "Mana": 100.0 });
+    skill["levels"][0]["cost"] = json!({ "Mana": 10_007.0 });
     let block = r#"<Skill mainActiveSkill="1" enabled="true"><Gem nameSpec="Costly" skillId="Costly" level="1" enabled="true"/></Skill>"#;
     let out = eval_build(&json!([skill]), &json!([]), "", block, "")?;
-    // 1.15 * 1.20 is 1.3799999999999999 in floating point; upstream adds 0.0001 before the floor.
-    assert_eq!(num(&out, "ManaCost")?, 138.0);
+    // 1.15 * 1.20 is 1.3799999999999999 in floating point, which the high precision of the modifier
+    // floors to 1.3799. 1.3799 * 10000 is 13798.999999999998; upstream adds 0.0001 before the
+    // second floor. 10007 * 1.3799 is 13808.6593.
+    assert_eq!(num(&out, "ManaCost")?, 13_808.0);
     Ok(())
 }
 

@@ -32,7 +32,7 @@ pub(in crate::calc) fn reservations(env: &Env, out: &mut CalcOutput) {
             * if low_life > 0.0 {
                 low_life
             } else {
-                env.misc("LowPoolThreshold", 0.35)
+                env.misc.low_pool_threshold
             },
     );
     let full_life = sum(env, "FullLifePercentage");

@@ -397,7 +397,7 @@ fn impale_damage(
     cat: &str,
 ) -> f64 {
     let chance = impale_chance(env, out, cat);
-    let stored = number(out, "PhysicalTakenDamage") * env.misc("ImpaleStoredDamageBase", 0.1);
+    let stored = number(out, "PhysicalTakenDamage") * env.misc.impale_stored_damage_base;
     if chance <= 0.0 {
         return 0.0;
     }

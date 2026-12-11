@@ -3,7 +3,7 @@
 use pob_core::build_xml::BuildDocument;
 use pob_data_gen::game_data::GameDataBundle;
 use pob_data_gen::tree::PassiveTreeData;
-use pob_poe2::calc::calculate_build_with_constants;
+use pob_poe2::calc::calculate_build;
 use pob_poe2::item::parse_item;
 use pob_poe2::mod_parser::parse_mod;
 use serde_json::json;
@@ -70,13 +70,13 @@ fn mageblood_and_kalandra_ring() -> Result<(), String> {
         </Items>\
         <Skills/><Config activeConfigSet=\"1\"><ConfigSet id=\"1\"><Input name=\"questInterlude 2Khari CrossingMolten Shrine\" boolean=\"false\"/></ConfigSet></Config></PathOfBuilding2>";
     let doc = BuildDocument::parse(xml).map_err(|e| e.to_string())?;
-    let out = calculate_build_with_constants(&doc, &tree, &data, &constants).output;
+    let out = calculate_build(&doc, &tree, &data, &constants).output;
 
     let xml_base = "<PathOfBuilding2><Build level=\"90\" className=\"Warrior\" mainSocketGroup=\"1\"/>\
         <Tree activeSpec=\"1\"><Spec classId=\"1\" nodes=\"\"/></Tree>\
         <Items activeItemSet=\"1\"><ItemSet id=\"1\"/></Items>\
         <Skills/><Config activeConfigSet=\"1\"><ConfigSet id=\"1\"><Input name=\"questInterlude 2Khari CrossingMolten Shrine\" boolean=\"false\"/></ConfigSet></Config></PathOfBuilding2>";
-    let base_out = calculate_build_with_constants(
+    let base_out = calculate_build(
         &BuildDocument::parse(xml_base).map_err(|e| e.to_string())?,
         &tree,
         &data,
@@ -128,7 +128,7 @@ fn quest_multiline_rune_bonded_and_blood_magic() -> Result<(), String> {
     let mut doc = BuildDocument::parse(xml).map_err(|e| e.to_string())?;
     doc.specs[0].sockets.insert(1, 1);
     doc.specs[0].nodes.push(1);
-    let out = calculate_build_with_constants(&doc, &tree, &data, &constants).output;
+    let out = calculate_build(&doc, &tree, &data, &constants).output;
     assert_eq!(num(&out, "Mana")?, 0.0);
     assert_eq!(num(&out, "ManaCostRaw")?, 0.0);
     assert!(num(&out, "CharmLimit")? >= 1.0);
@@ -149,7 +149,7 @@ fn weapon_stats_and_requirements() -> Result<(), String> {
         </Items>\
         <Skills/><Config activeConfigSet=\"1\"><ConfigSet id=\"1\"/></Config></PathOfBuilding2>";
     let doc = BuildDocument::parse(xml).map_err(|e| e.to_string())?;
-    let out = calculate_build_with_constants(&doc, &tree, &data, &constants).output;
+    let out = calculate_build(&doc, &tree, &data, &constants).output;
     assert_eq!(num(&out, "PhysicalMinOnWeapon 1")?, 10.0);
     assert_eq!(num(&out, "PhysicalMaxOnWeapon 1")?, 20.0);
     assert_eq!(num(&out, "AccuracyOnWeapon 1")?, 125.0);

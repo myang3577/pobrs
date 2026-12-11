@@ -263,8 +263,7 @@ pub fn evaluate_build(
             })
         }
         GameConstants::Poe2(constants) => {
-            let result =
-                pob_poe2::calc::calculate_build_with_constants(doc, tree, &bundle.data, constants);
+            let result = pob_poe2::calc::calculate_build(doc, tree, &bundle.data, constants);
             Ok(UnifiedCalcOutput {
                 game: Game::Poe2,
                 stats: result.output.numbers,
@@ -350,7 +349,7 @@ pub fn stat_breakdown(
             let data = pob_poe2::calc::Poe2GameData {
                 tree,
                 data: &bundle.data,
-                constants: Some(constants),
+                constants,
             };
             pob_poe2::calc::stat_breakdown(doc, &data, stat)
                 .map_err(|err| AppError::Calc(err.to_string()))?

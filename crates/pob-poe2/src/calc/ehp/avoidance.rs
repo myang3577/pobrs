@@ -3,7 +3,6 @@
 use pob_core::BreakdownUnit::Percent;
 use pob_core::breakdown::StatBreakdown;
 use pob_core::mod_db::{ModStore, ModType};
-use pob_data_gen::constants::GameConstantsBundle;
 
 use super::super::breakdown::defence as breakdown;
 use super::super::output::CalcOutput;
@@ -241,12 +240,12 @@ fn dodge_and_suppression(
         Some(pob_core::mod_db::ModValue::Number(n)) => n,
         _ => supp_base,
     };
-    let supp_cap = env.misc("SuppressionChanceCap", 100.0);
+    let supp_cap = env.misc.suppression_chance_cap;
     let supp = supp_total.min(supp_cap);
     if let Some(b) = detail {
         breakdown::capture_suppression(b, env, supp_cap);
     }
-    let supp_eff = (env.misc("SuppressionEffect", 50.0)
+    let supp_eff = (env.misc.suppression_effect
         + env.db.sum(ModType::Base, &["SpellSuppressionEffect"], &c))
     .max(0.0);
     let eff_supp = if env.enemy_db.flag(&["CannotBeSuppressed"], &c) {
@@ -269,7 +268,7 @@ fn dodge_and_suppression(
         0.0
     };
     let spell_total = env.db.sum(ModType::Base, &["SpellDodgeChance"], &c) + spell_extra;
-    let atk_max = env.misc("DodgeChanceCap", 75.0);
+    let atk_max = env.misc.dodge_chance_cap;
     let spell_max = match env.db.override_val(&["SpellDodgeChanceMax"], &c) {
         Some(pob_core::mod_db::ModValue::Number(n)) => n,
         _ => env.db.sum(ModType::Base, &["SpellDodgeChanceMax"], &c),
@@ -316,12 +315,7 @@ fn deflect_chance(deflection: f64, accuracy: f64, cap: f64) -> f64 {
     (100.0 - chance_to_not_deflect.round()).clamp(0.0, cap)
 }
 
-pub(super) fn deflection(
-    env: &Env,
-    enemy_acc: f64,
-    constants: &GameConstantsBundle,
-    out: &mut CalcOutput,
-) -> (f64, f64) {
+pub(super) fn deflection(env: &Env, enemy_acc: f64, out: &mut CalcOutput) -> (f64, f64) {
     let c = cfg();
     let eva = number(out, "Evasion");
     let arm = number(out, "Armour");
@@ -329,23 +323,13 @@ pub(super) fn deflection(
     let arm_gain = env.db.sum(ModType::Base, &["ArmourGainAsDeflection"], &c);
     let rating = env.db.sum(ModType::Base, &["DeflectionRating"], &c)
         + (eva * eva_gain / 100.0 + arm * arm_gain / 100.0) * modifier(env, &["DeflectionRating"]);
-    let cap = constants
-        .misc_constants
-        .get("DeflectionChanceCap")
-        .copied()
-        .unwrap_or(95.0);
-    let mut chance = deflect_chance(rating, enemy_acc, cap);
+    let mut chance = deflect_chance(rating, enemy_acc, env.misc.deflection_chance_cap);
     if env.db.flag(&["DeflectIsLucky"], &c) {
         let not_deflect = 1.0 - chance / 100.0;
         chance = (1.0 - not_deflect * not_deflect) * 100.0;
     }
-    let base_effect = constants
-        .misc_constants
-        .get("DeflectEffect")
-        .copied()
-        .unwrap_or(40.0);
-    let effect =
-        (base_effect + env.db.sum(ModType::Base, &["DeflectEffect"], &c)).clamp(0.0, 100.0);
+    let effect = (env.misc.deflect_effect + env.db.sum(ModType::Base, &["DeflectEffect"], &c))
+        .clamp(0.0, 100.0);
     out.set("DeflectionRating", rating);
     out.set("DeflectChance", chance);
     out.set("DeflectEffect", effect);

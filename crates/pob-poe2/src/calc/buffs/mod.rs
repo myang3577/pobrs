@@ -9,7 +9,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use pob_core::build_xml::{BuildDocument, GemSpec, SkillGroup};
 use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModType};
-use pob_data_gen::constants::GameConstantsBundle;
+use pob_data_gen::constants::Poe2Constants;
 use pob_data_gen::game_data::{GameDataBundle, SkillDef};
 use pob_data_gen::tree::PassiveTreeData;
 
@@ -47,7 +47,7 @@ pub(super) fn apply_buffs(
     doc: &BuildDocument,
     tree: &PassiveTreeData,
     data: &GameDataBundle,
-    constants: Option<&GameConstantsBundle>,
+    constants: &Poe2Constants,
 ) {
     let mut collector = BuffCollector::default();
     let same = BuffEnvs {
@@ -90,7 +90,7 @@ fn collect_group(
     envs: BuffEnvs<'_>,
     group: &SkillGroup,
     data: &GameDataBundle,
-    constants: Option<&GameConstantsBundle>,
+    constants: &Poe2Constants,
     collector: &mut BuffCollector,
 ) {
     collect_group_gems(envs, &group.gems, data, constants, collector);
@@ -100,7 +100,7 @@ fn collect_group_gems(
     envs: BuffEnvs<'_>,
     gems: &[GemSpec],
     data: &GameDataBundle,
-    constants: Option<&GameConstantsBundle>,
+    constants: &Poe2Constants,
     collector: &mut BuffCollector,
 ) {
     for gem in gems.iter().filter(|g| g.enabled) {
@@ -194,7 +194,7 @@ pub(super) fn build_skill_for_group(
     gem: &GemSpec,
     group_gems: &[GemSpec],
     data: &GameDataBundle,
-    constants: Option<&GameConstantsBundle>,
+    constants: &Poe2Constants,
     collect_globals: bool,
 ) -> (skill::SkillSetup, f64) {
     let envs = BuffEnvs {
@@ -225,7 +225,7 @@ fn build_skill_in_envs(
     gem: &GemSpec,
     group_gems: &[GemSpec],
     data: &GameDataBundle,
-    constants: Option<&GameConstantsBundle>,
+    constants: &Poe2Constants,
     collect_globals: bool,
 ) -> (skill::SkillSetup, f64) {
     let env = envs.apply;
@@ -277,7 +277,7 @@ fn collect_skill(
     gem: &GemSpec,
     group_gems: &[GemSpec],
     data: &GameDataBundle,
-    constants: Option<&GameConstantsBundle>,
+    constants: &Poe2Constants,
     collector: &mut BuffCollector,
 ) {
     let (setup, _) = build_skill_in_envs(envs, effect, gem, group_gems, data, constants, true);

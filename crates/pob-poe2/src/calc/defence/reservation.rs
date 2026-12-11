@@ -4,7 +4,7 @@ use std::collections::BTreeSet;
 
 use pob_core::build_xml::{BuildDocument, GemSpec, SkillGroup};
 use pob_core::mod_db::{EvalConfig, ModDB, ModStore, ModType};
-use pob_data_gen::constants::GameConstantsBundle;
+use pob_data_gen::constants::Poe2Constants;
 use pob_data_gen::game_data::{GameDataBundle, SkillDef, SkillLevelDef};
 
 use crate::calc::buffs::{build_skill_for_group, granted_effects, skill_cfg};
@@ -168,7 +168,7 @@ fn effect_reserved(
     gem: &GemSpec,
     group: &SkillGroup,
     data: &GameDataBundle,
-    constants: Option<&GameConstantsBundle>,
+    constants: &Poe2Constants,
 ) -> Reserved {
     let group_gems = group.gems.as_slice();
     let (setup, level_bonus) =
@@ -223,7 +223,7 @@ fn group_reserved(
     env: &Env,
     group: &SkillGroup,
     data: &GameDataBundle,
-    constants: Option<&GameConstantsBundle>,
+    constants: &Poe2Constants,
 ) -> Reserved {
     let mut total = Reserved::default();
     for gem in group.gems.iter().filter(|g| g.enabled) {
@@ -240,7 +240,7 @@ fn reserve_groups(
     env: &Env,
     doc: &BuildDocument,
     data: &GameDataBundle,
-    constants: Option<&GameConstantsBundle>,
+    constants: &Poe2Constants,
     out: &mut CalcOutput,
 ) -> Reserved {
     let mut total = Reserved::default();
@@ -270,12 +270,12 @@ pub(in crate::calc) fn calculate(
     env: &mut Env,
     doc: &BuildDocument,
     data: &GameDataBundle,
-    constants: Option<&GameConstantsBundle>,
+    constants: &Poe2Constants,
     out: &mut CalcOutput,
 ) {
     let total = reserve_groups(env, doc, data, constants, out);
     let cfg = EvalConfig::default();
-    let threshold = env.misc("LowPoolThreshold", 0.35);
+    let threshold = env.misc.low_pool_threshold;
     for (i, pool) in POOLS.iter().enumerate() {
         let max = out.number(pool).unwrap_or(0.0);
         let extra = env

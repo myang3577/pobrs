@@ -32,7 +32,7 @@ fn crit_breakdown(
     let input = Poe2GameData {
         tree: &tree,
         data: &data,
-        constants: None,
+        constants: &crate::constants()?,
     };
     required_breakdown(&doc, &input, "CritChance")
 }

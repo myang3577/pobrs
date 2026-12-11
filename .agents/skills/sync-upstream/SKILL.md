@@ -78,6 +78,8 @@ compiled game data (`src-tauri/resources/data/`), and never merge a pull request
    Explain every decrease before you continue.
 3. If any Lua exporter (`tools/data-gen/export_*.lua`) or Rust loader (`crates/pob-data-gen`) fails
    due to upstream schema changes, update the exporter and `pob-data-gen` first and add unit tests.
+   When upstream renames or removes a constant, update `crates/pob-data-gen/src/constants/` and the
+   constants of `crates/pob-fixtures`.
 
 ### 4. Port upstream Lua calculation and parser changes
 
