@@ -1,9 +1,11 @@
 //! The socket groups whose skills upstream creates (`CalcSetup.lua:1825`).
 
-use pob_core::build_xml::{BuildDocument, SkillGroup};
+use pob_core::build_xml::{BuildDocument, GemSpec, SkillGroup};
+use pob_data_gen::game_data::SkillDef;
 
 use super::super::super::buffs::gems;
-use super::MainSkill;
+use super::super::super::setup::Env;
+use super::{MainSkill, SkillState, build_active_skill};
 
 /// Position of the main socket group in the active skill set (`build.mainSocketGroup`, clamped).
 pub(in crate::calc) fn main_group_index(doc: &BuildDocument) -> Option<usize> {
@@ -37,4 +39,16 @@ impl MainSkill<'_> {
             .iter()
             .position(|other| std::ptr::eq(other, gem))
     }
+}
+
+/// Whether weapon rules and `DisableSkill` leave the skill `skill` of the gem `spec` its
+/// modifiers and those of its supports (`CalcActiveSkill.lua:546`).
+pub(in crate::calc) fn keeps_modifiers<'a>(
+    env: &Env<'a>,
+    group: &'a SkillGroup,
+    spec: &'a GemSpec,
+    skill: &'a SkillDef,
+) -> bool {
+    let candidates = gems::group_supports(env.socketing(), group);
+    build_active_skill(env, group, spec, skill, &candidates).state != SkillState::Disabled
 }

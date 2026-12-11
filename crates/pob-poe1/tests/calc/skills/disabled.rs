@@ -90,3 +90,46 @@ fn a_disabled_skill_gets_no_level_from_its_supports() -> TestResult {
     assert_eq!(gem_level(&[2])?, 1.0);
     Ok(())
 }
+
+#[test]
+fn a_weapon_that_cannot_use_a_buff_disables_it() -> TestResult {
+    let armour = |weapon_types: &[&str]| -> Res<f64> {
+        let mut bundle = crate::data()?;
+        for skill in bundle.skills.iter_mut().filter(|s| s.id == "Determination") {
+            skill.weapon_types = weapon_types.iter().map(|t| (*t).to_owned()).collect();
+        }
+        let gear = [Gear {
+            slot: "Weapon 1",
+            text: item("Rusted Sword", &[]),
+        }];
+        let spec = Spec {
+            gear: &gear,
+            groups: &group(&["Determination"]),
+            ..Spec::default()
+        };
+        Ok(eval_bundle(&spec, &[START_NODE], &bundle)?.stat("Armour"))
+    };
+    assert_eq!(armour(&["One Handed Sword"])?, 100.0);
+    assert_eq!(armour(&["Bow"])?, 0.0);
+    Ok(())
+}
+
+#[test]
+fn a_disabled_chilling_area_still_chills() -> TestResult {
+    // Upstream counts the chill of every active skill (`CalcPerform.lua:1469`).
+    let bundle = crate::calc::ailments::skitterbot_bundle()?;
+    let nodes = [
+        START_NODE,
+        Node(2, "NoSpells", "notable", &["Your Spells are disabled"]),
+    ];
+    let spec = Spec {
+        nodes: &[2],
+        groups: &group(&["TestChillArea"]),
+        ..Spec::default()
+    };
+    assert_eq!(
+        eval_bundle(&spec, &nodes, &bundle)?.stat("CurrentChill"),
+        10.0
+    );
+    Ok(())
+}
