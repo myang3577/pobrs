@@ -32,7 +32,7 @@ pub struct KindScore {
     pub passed: usize,
     /// Cases with a value that differs.
     pub failed: usize,
-    /// Cases that change only values of nested tables that the engine does not emit.
+    /// Cases that change only nested values that the engine does not emit.
     pub uncompared: usize,
     /// Changes that change no upstream output. They are not cases.
     pub no_effect: usize,
@@ -56,7 +56,7 @@ pub struct MatrixReport {
     pub kinds: Vec<KindScore>,
     /// Base builds that do not match upstream, with the keys.
     pub base_failures: Vec<String>,
-    /// Ledger IDs of the nested tables that the engine does not emit.
+    /// Ledger IDs of the nested tables with a value that the engine does not emit.
     pub missing_tables: Vec<String>,
     /// Difference to the ledger.
     pub ledger: LedgerReport,

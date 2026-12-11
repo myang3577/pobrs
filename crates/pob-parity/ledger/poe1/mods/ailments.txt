@@ -46,6 +46,3 @@ poe1/mods/While a Unique Enemy is in your Presence, Drops Brittle Ground while m
 poe1/mods/While a Unique Enemy is in your Presence, Drops Sapped Ground while moving, lasting # seconds
 poe1/mods/While a Unique Enemy is in your Presence, Drops Scorched Ground while moving, lasting # seconds
 poe1/mods/You cannot be Shocked while Frozen
-poe1/mods/Your Elemental Damage can Shock
-poe1/mods/Your Fire Damage can Shock
-poe1/mods/Your Fire Damage can Shock but not Ignite

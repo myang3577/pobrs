@@ -72,7 +72,7 @@ pub(crate) fn render_section(report: &MatrixReport) -> String {
     if !report.missing_tables.is_empty() {
         let _ = writeln!(
             out,
-            "\nNot emitted: `{}`.",
+            "\nTables with values that are not emitted: `{}`.",
             report.missing_tables.join("`, `")
         );
     }

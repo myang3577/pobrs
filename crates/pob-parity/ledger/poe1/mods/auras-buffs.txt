@@ -3,7 +3,6 @@ poe1/mods/#% increased Attack and Cast Speed per Summoned Raging Spirit
 poe1/mods/#% more Damage taken if a Non-Vaal Guard Buff was lost Recently
 poe1/mods/+# to Level of all Summon Raging Spirit Gems
 poe1/mods/Auras from your Skills can only affect you
-poe1/mods/Auras from your Skills grant #% increased Damage to you and Allies
 poe1/mods/Auras from your Skills which affect Allies also affect Enemies
 poe1/mods/Blink Arrow and Blink Arrow Clones have #% increased Attack Speed
 poe1/mods/Blink Arrow and Blink Arrow Clones have #% increased Damage

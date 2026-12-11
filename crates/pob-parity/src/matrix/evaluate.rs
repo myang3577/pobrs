@@ -1,6 +1,7 @@
 //! Evaluation of the cases.
 
 use std::any::Any;
+use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::Mutex;
@@ -12,7 +13,7 @@ use pob_core::Game;
 
 use super::base::render;
 use super::case::{BaseBuild, Matrix, MatrixCase};
-use crate::diff::{StatMismatch, compare_output};
+use crate::diff::{MismatchKind, StatMismatch, compare_output};
 use crate::snapshot::StatValue;
 use crate::verify::evaluate_xml;
 
@@ -24,7 +25,7 @@ const NESTED: [&str; 3] = ["MainHand", "Minion", "OffHand"];
 pub(super) enum Outcome {
     /// Every value matches.
     Pass,
-    /// Upstream changes only values of nested tables that the engine does not emit.
+    /// Upstream changes only nested values that the engine does not emit.
     Uncompared,
     /// These values differ.
     Differ(Vec<StatMismatch>),
@@ -45,7 +46,7 @@ pub(super) struct MatrixRun {
     pub(super) outcomes: Vec<Outcome>,
     /// Base builds that do not match upstream, with the reason.
     pub(super) base_failures: Vec<String>,
-    /// IDs of the nested tables that the engine does not emit.
+    /// IDs of the nested tables with a value that the engine does not emit.
     pub(super) missing_tables: Vec<String>,
 }
 
@@ -61,11 +62,14 @@ impl MatrixRun {
     }
 }
 
-/// Values and mismatches of one build, with the values of nested tables.
+/// Comparison of one build with upstream.
 struct Comparison {
+    /// Values that differ.
     mismatches: Vec<StatMismatch>,
-    /// Nested tables that the engine emits for this build.
-    emitted: BTreeSet<&'static str>,
+    /// Nested tables with a value that the engine does not emit.
+    missing: BTreeSet<&'static str>,
+    /// `true` if upstream changes a value that the engine emits, or that is not nested.
+    has_compared_change: bool,
 }
 
 fn nested_table(key: &str) -> Option<&'static str> {
@@ -82,7 +86,10 @@ fn panic_message(payload: &(dyn Any + Send)) -> String {
 }
 
 /// Values that upstream has for a case.
-fn expected_output(base: &BaseBuild, case: &MatrixCase) -> BTreeMap<String, StatValue> {
+fn expected_output<'a>(
+    base: &'a BaseBuild,
+    case: &MatrixCase,
+) -> Cow<'a, BTreeMap<String, StatValue>> {
     let mut expected = base.output.clone();
     for (key, value) in &case.output {
         match value {
@@ -90,23 +97,45 @@ fn expected_output(base: &BaseBuild, case: &MatrixCase) -> BTreeMap<String, Stat
             None => expected.remove(key),
         };
     }
-    expected
+    Cow::Owned(expected)
+}
+
+/// Removes the nested values that the engine does not emit. Returns their tables.
+fn take_missing_tables(mismatches: &mut Vec<StatMismatch>) -> BTreeSet<&'static str> {
+    let mut missing = BTreeSet::new();
+    mismatches.retain(|mismatch| match nested_table(&mismatch.key) {
+        Some(table) if mismatch.kind == MismatchKind::Missing => {
+            missing.insert(table);
+            false
+        }
+        _ => true,
+    });
+    missing
 }
 
 fn compare(
     base: &BaseBuild,
-    set: &BTreeMap<String, String>,
-    expected: &BTreeMap<String, StatValue>,
+    case: Option<&MatrixCase>,
     bundle: &GameBundle,
 ) -> Result<Comparison, String> {
-    let xml = render(&base.text, set)?;
+    let (xml, expected) = match case {
+        Some(case) => (render(&base.text, &case.set)?, expected_output(base, case)),
+        None => (
+            render(&base.text, &BTreeMap::new())?,
+            Cow::Borrowed(&base.output),
+        ),
+    };
     let actual = catch_unwind(AssertUnwindSafe(|| evaluate_xml(&xml, bundle)))
         .map_err(|payload| panic_message(&*payload))?
         .map_err(|(_, message)| message)?
         .0;
+    let mut mismatches = compare_output("", &expected, &actual).mismatches;
+    let missing = take_missing_tables(&mut mismatches);
+    let is_compared = |key: &String| nested_table(key).is_none() || actual.contains_key(key);
     Ok(Comparison {
-        mismatches: compare_output("", expected, &actual).mismatches,
-        emitted: actual.keys().filter_map(|key| nested_table(key)).collect(),
+        mismatches,
+        missing,
+        has_compared_change: case.is_some_and(|case| case.output.keys().any(is_compared)),
     })
 }
 
@@ -139,7 +168,7 @@ fn parallel<T: Sync, R: Send>(items: &[T], work: impl Fn(&T) -> R + Sync) -> Vec
 
 /// Returns why a base does not match upstream.
 fn base_failure(name: &str, base: &BaseBuild, bundle: &GameBundle) -> Option<String> {
-    match compare(base, &BTreeMap::new(), &base.output, bundle) {
+    match compare(base, None, bundle) {
         Err(message) => Some(format!("{name}: {message}")),
         Ok(comparison) => {
             let keys: Vec<_> = comparison
@@ -153,43 +182,18 @@ fn base_failure(name: &str, base: &BaseBuild, bundle: &GameBundle) -> Option<Str
     }
 }
 
-/// Nested tables that the engine emits for no case and that upstream has.
-fn missing_tables(
-    matrix: &Matrix,
-    comparisons: &[Result<Comparison, String>],
-) -> Vec<&'static str> {
-    let emitted: BTreeSet<_> = comparisons
-        .iter()
-        .flatten()
-        .flat_map(|comparison| comparison.emitted.iter().copied())
-        .collect();
-    let case_keys = matrix.cases.iter().flat_map(|case| case.output.keys());
-    let base_keys = matrix.bases.values().flat_map(|base| base.output.keys());
-    let upstream: BTreeSet<_> = case_keys
-        .chain(base_keys)
-        .filter_map(|key| nested_table(key))
-        .collect();
-    upstream.difference(&emitted).copied().collect()
-}
-
-fn outcome(case: &MatrixCase, comparison: Result<Comparison, String>, missing: &[&str]) -> Outcome {
-    let is_compared = |key: &str| nested_table(key).is_none_or(|table| !missing.contains(&table));
+fn outcome(comparison: Result<Comparison, String>) -> Outcome {
     match comparison {
         Err(message) => Outcome::Error(message),
-        Ok(mut comparison) => {
-            comparison.mismatches.retain(|m| is_compared(&m.key));
-            if !comparison.mismatches.is_empty() {
-                Outcome::Differ(comparison.mismatches)
-            } else if case.output.keys().any(|key| is_compared(key)) {
-                Outcome::Pass
-            } else {
-                Outcome::Uncompared
-            }
+        Ok(comparison) if !comparison.mismatches.is_empty() => {
+            Outcome::Differ(comparison.mismatches)
         }
+        Ok(comparison) if comparison.has_compared_change => Outcome::Pass,
+        Ok(_) => Outcome::Uncompared,
     }
 }
 
-/// ID of the ledger entry for a nested table that the engine does not emit.
+/// ID of the ledger entry for a nested table with a value that the engine does not emit.
 fn table_id(game: Game, table: &str) -> String {
     format!("{game}/output/{table}")
 }
@@ -202,21 +206,46 @@ pub(super) fn run(matrix: &Matrix, bundle: &GameBundle) -> MatrixRun {
         .filter_map(|(name, base)| base_failure(name, base, bundle))
         .collect();
     let comparisons = parallel(&matrix.cases, |case| {
-        let base = &matrix.bases[&case.base];
-        compare(base, &case.set, &expected_output(base, case), bundle)
+        compare(&matrix.bases[&case.base], Some(case), bundle)
     });
-    let missing = missing_tables(matrix, &comparisons);
+    let missing: BTreeSet<_> = comparisons
+        .iter()
+        .flatten()
+        .flat_map(|comparison| comparison.missing.iter().copied())
+        .collect();
     MatrixRun {
-        outcomes: matrix
-            .cases
-            .iter()
-            .zip(comparisons)
-            .map(|(case, comparison)| outcome(case, comparison, &missing))
-            .collect(),
+        outcomes: comparisons.into_iter().map(outcome).collect(),
         base_failures,
         missing_tables: missing
             .iter()
             .map(|table| table_id(matrix.game, table))
             .collect(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_nested_value_that_is_not_emitted_is_not_a_mismatch_of_the_case() {
+        let mismatch = |key: &str, actual: Option<f64>| StatMismatch {
+            key: key.to_owned(),
+            kind: match actual {
+                Some(_) => MismatchKind::ValueDiff,
+                None => MismatchKind::Missing,
+            },
+            expected: StatValue::Number(1.0),
+            actual: actual.map(StatValue::Number),
+        };
+        let mut mismatches = vec![
+            mismatch("Life", None),
+            mismatch("MainHand.Speed", Some(2.0)),
+            mismatch("Minion.Life", None),
+        ];
+        let missing = take_missing_tables(&mut mismatches);
+        assert_eq!(missing, BTreeSet::from(["Minion"]));
+        let keys: Vec<_> = mismatches.iter().map(|m| m.key.as_str()).collect();
+        assert_eq!(keys, ["Life", "MainHand.Speed"]);
     }
 }

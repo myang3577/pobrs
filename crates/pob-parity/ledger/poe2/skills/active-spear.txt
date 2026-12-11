@@ -1,9 +1,3 @@
-poe2/skills/active/Cull The Weak
-poe2/skills/active/Elemental Sundering
-poe2/skills/active/Explosive Spear stat set 3
 poe2/skills/active/Spear Stab (PlayerDefaultSpear)
 poe2/skills/active/Spear Throw
 poe2/skills/active/Spear Throw stat set 2
-poe2/skills/active/Spear of Solaris
-poe2/skills/active/Spearfield stat set 2
-poe2/skills/active/Storm Lance stat set 2

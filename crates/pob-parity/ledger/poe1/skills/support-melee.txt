@@ -1,5 +1,3 @@
 poe1/skills/support/Overheat
-poe1/skills/support/Prismatic Burst
 poe1/skills/support/Summon Phantasm
 poe1/skills/support/Taxation
-poe1/skills/support/Void Shockwave

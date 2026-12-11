@@ -10,7 +10,6 @@ poe1/mods/+# metres to Melee Strike Range with Swords
 poe1/mods/Allies within # metres have Culling Strike
 poe1/mods/Attacks with this weapon inflict Hallowing Flame on Hit
 poe1/mods/Battlemage
-poe1/mods/Call to Arms
 poe1/mods/Can't use Amulets
 poe1/mods/Can't use Belts
 poe1/mods/Can't use Helmets

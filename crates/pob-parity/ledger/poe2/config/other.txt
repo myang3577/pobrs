@@ -11,7 +11,6 @@ poe2/config/ailmentMode=CRIT
 poe2/config/arcLightningInfused
 poe2/config/armourCalculationMode=AVERAGE
 poe2/config/armourCalculationMode=MAX
-poe2/config/bannerPlanted
 poe2/config/buffAdrenaline
 poe2/config/buffAlchemistsGenius
 poe2/config/buffChaoticMight
@@ -39,7 +38,6 @@ poe2/config/presetBossSkills=Shaper Beam
 poe2/config/presetBossSkills=Shaper Slam
 poe2/config/presetBossSkills=Sirus Meteor
 poe2/config/purpleFlameStacks
-poe2/config/repeatMode=FINAL
 poe2/config/reservedDarkness
 poe2/config/resourceGainMode=MAX
 poe2/config/touchedDebuffsCount

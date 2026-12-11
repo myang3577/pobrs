@@ -1,11 +1,9 @@
 poe1/mods/#% chance to Recover all Life when you Kill an Enemy
 poe1/mods/#% chance to gain # Life on Hit with Attacks
-poe1/mods/#% increased Cooldown Recovery Rate
 poe1/mods/#% increased Stun and Block Recovery per Fortification
 poe1/mods/#% increased Summon Reaper Cooldown Recovery Rate
 poe1/mods/#% of Damage taken while Frozen Recouped as Life
 poe1/mods/#% of Life Regenerated per second per Fragile Regrowth
-poe1/mods/#% reduced Cooldown Recovery Rate
 poe1/mods/Allies within # metres gain #% increased Mana Regeneration Rate
 poe1/mods/Allies within # metres gain #% of Life Regenerated per second
 poe1/mods/Arcane Surge also grants #% increased Life Regeneration Rate to you
@@ -21,6 +19,4 @@ poe1/mods/Regenerate # Rage per second for every # Life Recovery per second from
 poe1/mods/Regenerate #% of Life per second per Fortification
 poe1/mods/Regenerate #% of Life per second while Frozen
 poe1/mods/Void Sphere has #% increased Cooldown Recovery Rate
-poe1/mods/While a Pinnacle Atlas Boss is in your Presence, #% increased Cooldown Recovery Rate
-poe1/mods/While a Unique Enemy is in your Presence, #% increased Cooldown Recovery Rate
 poe1/mods/Witch: #% of Mana Regenerated per second

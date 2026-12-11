@@ -1,13 +1,10 @@
 poe2/mods/#% increased Critical Damage Bonus per # current Life
-poe2/mods/#% increased Critical Hit Chance against enemies with Exposure
 poe2/mods/#% increased Critical Hit Chance per #% Quality
 poe2/mods/#% more Melee Critical Hit Chance while Blinded
 poe2/mods/Allies in your Presence have #% increased Critical Damage Bonus
 poe2/mods/Allies in your Presence have #% increased Critical Hit Chance
 poe2/mods/Base Critical Hit Chance for Attacks with Weapons is #%
-poe2/mods/Critical Hits Ignore Enemy Monster Lightning Resistance
 poe2/mods/Critical Hits deal no Damage
-poe2/mods/Critical Hits ignore Enemy Monster Elemental Resistances
 poe2/mods/Enemies have no Critical Damage Bonus for # seconds after you Blind them
 poe2/mods/Nearby Allies have +#% to Critical Damage Bonus
 poe2/mods/Non-Critical Hits deal no Damage

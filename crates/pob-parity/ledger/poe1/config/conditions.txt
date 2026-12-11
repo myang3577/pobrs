@@ -24,4 +24,3 @@ poe1/config/multiplierNearbyCorpse
 poe1/config/multiplierPoisonOnEnemy
 poe1/config/multiplierPoisonOnSelf
 poe1/config/multiplierSextant
-poe1/config/multiplierWarcryPower

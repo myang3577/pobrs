@@ -4,9 +4,7 @@ poe2/mods/+# to Level of Despair Skills
 poe2/mods/+# to Level of Elemental Weakness Skills
 poe2/mods/+# to Level of Enfeeble Skills
 poe2/mods/+# to Level of Vulnerability Skills
-poe2/mods/+# to Level of all Enfeeble Skills
 poe2/mods/+# to Level of all Frost Bomb Skills
-poe2/mods/+# to Level of all Galvanic Shards Skills
 poe2/mods/+# to Level of all Skeletal Arsonist Skills
 poe2/mods/+# to Level of all Wolf Pack Skills
 poe2/mods/Grants #% increased Accuracy per #% Quality

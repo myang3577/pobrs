@@ -1,13 +1,4 @@
 poe2/mods/#% increased Damage for each time you've Warcried Recently
-poe2/mods/#% increased Warcry Buff Effect
-poe2/mods/#% increased Warcry Cooldown Recovery Rate
-poe2/mods/#% increased Warcry Speed
 poe2/mods/+# to Level of all Infernal Cry Skills
-poe2/mods/+# to Level of all War Banner Skills
-poe2/mods/+# to Level of all Warcry Skill Gems
-poe2/mods/Banner Skills have #% increased Area of Effect
-poe2/mods/Banner Skills have #% increased Aura Magnitudes
-poe2/mods/Banner Skills have #% increased Duration
 poe2/mods/Cannot use Warcries
 poe2/mods/Ignore Warcry Cooldowns
-poe2/mods/Warcry Skills have #% increased Area of Effect

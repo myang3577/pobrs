@@ -1,2 +1,1 @@
 poe2/uniques/Astramentis
-poe2/uniques/Beacon of Azis

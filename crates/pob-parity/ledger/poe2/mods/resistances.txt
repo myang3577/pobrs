@@ -1,11 +1,5 @@
-poe2/mods/#% increased Cold Exposure Effect
-poe2/mods/#% increased Exposure Effect
-poe2/mods/Allies in your Presence have +#% to all Elemental Resistances
 poe2/mods/Armour is increased by Uncapped Fire Resistance
-poe2/mods/Cold Exposure you inflict lowers Total Cold Resistance by an extra #%
 poe2/mods/Enemies in your Presence have Lightning Resistance equal to yours
 poe2/mods/Energy Shield is increased by Uncapped Cold Resistance
 poe2/mods/Evasion Rating is increased by Uncapped Lightning Resistance
-poe2/mods/Exposure you inflict lowers Resistances by an additional #%
 poe2/mods/Modifiers to Fire Resistance also grant Cold and Lightning Resistance at #% of their value
-poe2/mods/You and Allies in your Presence have +#% to Chaos Resistance

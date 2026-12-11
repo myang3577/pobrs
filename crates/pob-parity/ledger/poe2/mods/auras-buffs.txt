@@ -1,8 +1,4 @@
-poe2/mods/#% increased Area of Effect of Aura Skills
-poe2/mods/#% increased Herald of Ice Damage
 poe2/mods/Adds # to # Fire Attack Damage per Buff on you
-poe2/mods/Aura Skills have #% increased Magnitudes
-poe2/mods/Buffs on you expire #% slower
 poe2/mods/Grants Skill: Level # Blink
 poe2/mods/Grants Skill: Level # Herald of Ash
 poe2/mods/Grants Skill: Level # Herald of Ice

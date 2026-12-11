@@ -1,76 +1,23 @@
 poe1/skills/active/Absolution
 poe1/skills/active/Absolution of Inspiring
-poe1/skills/active/Ancestral Cry
 poe1/skills/active/Animate Guardian
 poe1/skills/active/Animate Guardian of Smiting
 poe1/skills/active/Animate Weapon
 poe1/skills/active/Animate Weapon of Ranged Arms
-poe1/skills/active/Autoexertion
-poe1/skills/active/Battlemage's Cry
-poe1/skills/active/Bear Trap
-poe1/skills/active/Bear Trap of Skewers
-poe1/skills/active/Conversion Trap
-poe1/skills/active/Enduring Cry
-poe1/skills/active/Explosive Trap
-poe1/skills/active/Explosive Trap of Magnitude
-poe1/skills/active/Explosive Trap of Shrapnel
-poe1/skills/active/Explosive Trap of Shrapnel part 2
-poe1/skills/active/Explosive Trap of Shrapnel part 3
-poe1/skills/active/Explosive Trap part 2
-poe1/skills/active/Explosive Trap part 3
-poe1/skills/active/Fire Trap
-poe1/skills/active/Fire Trap of Blasting
 poe1/skills/active/Firestorm
 poe1/skills/active/Firestorm part 2
-poe1/skills/active/Flamethrower Trap
-poe1/skills/active/Flamethrower Trap of Stability
-poe1/skills/active/Flamethrower Trap part 2
-poe1/skills/active/Flamethrower Trap part 3
-poe1/skills/active/Flamethrower Trap part 4
-poe1/skills/active/General's Cry
 poe1/skills/active/Herald of Agony
 poe1/skills/active/Herald of Purity
-poe1/skills/active/Ice Trap
-poe1/skills/active/Ice Trap of Hollowness
-poe1/skills/active/Infernal Cry
-poe1/skills/active/Intimidating Cry
-poe1/skills/active/Lightning Spire Trap
-poe1/skills/active/Lightning Spire Trap of Overloading
-poe1/skills/active/Lightning Spire Trap of Overloading part 2
-poe1/skills/active/Lightning Spire Trap of Overloading part 3
-poe1/skills/active/Lightning Spire Trap of Overloading part 4
-poe1/skills/active/Lightning Spire Trap of Overloading part 5
-poe1/skills/active/Lightning Spire Trap of Overloading part 6
 poe1/skills/active/Lightning Spire Trap of Zapping
 poe1/skills/active/Lightning Spire Trap of Zapping part 2
 poe1/skills/active/Lightning Spire Trap of Zapping part 3
 poe1/skills/active/Lightning Spire Trap of Zapping part 4
 poe1/skills/active/Lightning Spire Trap of Zapping part 5
 poe1/skills/active/Lightning Spire Trap of Zapping part 6
-poe1/skills/active/Lightning Spire Trap part 2
-poe1/skills/active/Lightning Spire Trap part 3
-poe1/skills/active/Lightning Spire Trap part 4
-poe1/skills/active/Lightning Spire Trap part 5
-poe1/skills/active/Lightning Spire Trap part 6
-poe1/skills/active/Lightning Trap
-poe1/skills/active/Lightning Trap of Sparking
 poe1/skills/active/Pact of Ghorr
 poe1/skills/active/Raise Zombie
 poe1/skills/active/Raise Zombie of Falling
 poe1/skills/active/Raise Zombie of Slamming
-poe1/skills/active/Rallying Cry
-poe1/skills/active/Seismic Cry
-poe1/skills/active/Seismic Trap
-poe1/skills/active/Seismic Trap of Swells
-poe1/skills/active/Seismic Trap of Swells part 2
-poe1/skills/active/Seismic Trap of Swells part 3
-poe1/skills/active/Seismic Trap part 2
-poe1/skills/active/Seismic Trap part 3
-poe1/skills/active/Seismic Trap part 4
-poe1/skills/active/Seismic Trap part 5
-poe1/skills/active/Seismic Trap part 6
-poe1/skills/active/Siphoning Trap
-poe1/skills/active/Siphoning Trap of Pain
 poe1/skills/active/Summon Carrion Golem
 poe1/skills/active/Summon Carrion Golem of Hordes
 poe1/skills/active/Summon Carrion Golem of Scavenging
@@ -105,11 +52,8 @@ poe1/skills/active/Vaal Animate Weapon of Ranged Arms
 poe1/skills/active/Vaal Animate Weapon of Self Reflection
 poe1/skills/active/Vaal Arctic Armour
 poe1/skills/active/Vaal Firestorm
-poe1/skills/active/Vaal Lightning Trap
-poe1/skills/active/Vaal Lightning Trap of Sparking
 poe1/skills/active/Vaal Rejuvenation Totem
 poe1/skills/active/Vaal Summon Skeletons
 poe1/skills/active/Vaal Summon Skeletons of Archers
 poe1/skills/active/Vaal Summon Skeletons of Mages
-poe1/skills/active/Vengeful Cry
 poe1/skills/active/Void Sphere

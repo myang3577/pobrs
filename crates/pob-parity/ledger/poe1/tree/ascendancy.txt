@@ -9,12 +9,10 @@ poe1/tree/ascendancy/Catarina/Umbral Army
 poe1/tree/ascendancy/Champion/First to Strike, Last to Fall
 poe1/tree/ascendancy/Champion/Master of Metal
 poe1/tree/ascendancy/Chieftain/Ramako, Sun's Light
-poe1/tree/ascendancy/Delirious/Cooldown Recovery Rate
 poe1/tree/ascendancy/Elementalist/Liege of the Primordial
 poe1/tree/ascendancy/Farrul/Huntleader
 poe1/tree/ascendancy/Farrul/Maximum Spectres and Minion Life
 poe1/tree/ascendancy/Farrul/Minion Damage
-poe1/tree/ascendancy/Farrul/Warcry Speed
 poe1/tree/ascendancy/Guardian/Marshal of Divinity
 poe1/tree/ascendancy/Guardian/Radiant Crusade
 poe1/tree/ascendancy/Guardian/Radiant Faith
@@ -40,8 +38,6 @@ poe1/tree/ascendancy/Reliquarian/The Scales of Justice
 poe1/tree/ascendancy/Reliquarian/United in Dream
 poe1/tree/ascendancy/Saboteur/Area of Effect, Trap and Mine Throwing Speed
 poe1/tree/ascendancy/Saboteur/Born in the Shadows
-poe1/tree/ascendancy/Saboteur/Chain Reaction
-poe1/tree/ascendancy/Saboteur/Like Clockwork
 poe1/tree/ascendancy/Saboteur/Pyromaniac
 poe1/tree/ascendancy/Slayer/Overwhelm
 poe1/tree/ascendancy/Trickster/Heartstopper

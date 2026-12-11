@@ -1,4 +1,2 @@
-poe2/mods/#% increased Parry Damage
-poe2/mods/#% of Parry Physical Damage Converted to Cold Damage
 poe2/mods/+#% Chance to Block Attack Damage while wielding a Staff
 poe2/mods/Permanently Intimidate enemies on Block

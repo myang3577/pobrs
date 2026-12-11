@@ -12,10 +12,8 @@ poe1/tree/mastery/20% increased bonuses gained from Equipped Quiver
 poe1/tree/mastery/3% chance to Recover all Life when you Kill an Enemy
 poe1/tree/mastery/4% increased Stun and Block Recovery per Fortification
 poe1/tree/mastery/40% increased Brand Attachment range
-poe1/tree/mastery/5% chance to throw up to 4 additional Traps
 poe1/tree/mastery/5% of Damage from Hits is taken from your nearest Totem's Life before you
 poe1/tree/mastery/60% increased Damage with Claws against Enemies that are on Low Life
-poe1/tree/mastery/60% increased Trap Trigger Area of Effect
 poe1/tree/mastery/8% more Damage with Hits and Ailments against Enemies affected by at least 5 Poisons
 poe1/tree/mastery/Defend with 120% of Armour against Projectile Attacks / 5% more chance to Evade Melee Attacks
 poe1/tree/mastery/Dexterity's Accuracy Bonus instead grants +3 to Accuracy Rating per Dexterity

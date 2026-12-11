@@ -5,8 +5,6 @@ poe1/mods/Cannot have non-Abyssal sockets
 poe1/mods/Gems Socketed in Red Sockets have +# to Level
 poe1/mods/Has # Abyssal Sockets
 poe1/mods/Has no Sockets
-poe1/mods/Skills Socketed in your Helmet are Supported by level # Blasphemy
-poe1/mods/Socketed Gems Cost and Reserve Life instead of Mana
 poe1/mods/Socketed Gems are Supported by Level # Added Chaos Damage Support
 poe1/mods/Socketed Gems are Supported by Level # Added Cold Damage Support
 poe1/mods/Socketed Gems are Supported by Level # Added Fire Damage Support

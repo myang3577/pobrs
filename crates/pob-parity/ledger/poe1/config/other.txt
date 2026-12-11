@@ -39,7 +39,6 @@ poe1/config/buffUnholyMight
 poe1/config/carrionGolemNearbyMinion
 poe1/config/changedStance
 poe1/config/channellingCycloneCheck
-poe1/config/configSnipeStages
 poe1/config/embraceMadnessActive
 poe1/config/fleshrendStacks
 poe1/config/heraldOfAgonyVirulenceStack
@@ -83,7 +82,6 @@ poe1/config/touchedDebuffsCount
 poe1/config/useBrineCharges
 poe1/config/voltaxicBurstSpellsQueued
 poe1/config/vortexCastOnFrostbolt
-poe1/config/warcryMode=MAX
 poe1/config/waveOfConvictionExposureType=Cold
 poe1/config/waveOfConvictionExposureType=Fire
 poe1/config/waveOfConvictionExposureType=Lightning

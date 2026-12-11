@@ -136,8 +136,9 @@ Two lines that differ only in their numbers have the same wording. The case ID i
 - `no-effect/<kind>.txt`: changes that change no upstream output on any base. They are not cases.
 
 `MainHand.<key>`, `OffHand.<key>`, and `Minion.<key>` are values of nested output tables. While the
-engine emits no key of a table, the ledger has one entry for it, such as `poe1/output/Minion`. The
-scorecard counts the cases that change only such keys as "not compared".
+engine does not emit every value of a table that upstream has, the ledger has one entry for the
+table, such as `poe1/output/Minion`. A case fails for a nested value that the engine emits and that
+differs. The scorecard counts a case that changes only missing nested values as "not compared".
 
 ### Capture
 
@@ -159,8 +160,8 @@ copy of a process that has loaded the data but no build. Thus no case can change
 fails for a failing case that the ledger does not have, and for a ledger entry that passes.
 
 - **A fix PR may only remove entries.** It must not add a case that passed before.
-- Only these changes may add entries: a new capture, and the first PR that emits the keys of a
-  nested table. That PR removes the `output/<table>` entry.
+- Only these changes may add entries: a new capture, and a PR that emits more values of a nested
+  table.
 
 ```sh
 # List the failing cases of a game by cause.
@@ -182,6 +183,7 @@ The matrix does not catch these gaps:
   not its current variant.
 - A second gap behind the first one. A case has only one result, so a case on a skill that does not
   match fails for every line.
+- A value that `pobrs` has and upstream does not have.
 - Values outside `mainOutput`, such as the breakdowns of the Calcs tab, tooltips, and the interface.
 
 ### Scores
@@ -191,19 +193,19 @@ Each failing case is in the ledger.
 | Game | Kind      | Cases |  Pass |  Fail | Not compared | No effect |
 | ---- | --------- | ----: | ----: | ----: | -----------: | --------: |
 | poe1 | `bases`   | 1,088 | 1,080 |     8 |            0 |       183 |
-| poe1 | `config`  |   517 |   249 |   248 |           20 |       261 |
-| poe1 | `mods`    | 4,535 | 3,688 |   833 |           14 |     3,735 |
-| poe1 | `skills`  | 1,126 |   972 |   154 |            0 |         3 |
-| poe1 | `tree`    |   535 |   442 |    93 |            0 |       254 |
+| poe1 | `config`  |   517 |   256 |   241 |           20 |       261 |
+| poe1 | `mods`    | 4,535 | 3,793 |   728 |           14 |     3,735 |
+| poe1 | `skills`  | 1,126 | 1,048 |    78 |            0 |         3 |
+| poe1 | `tree`    |   535 |   449 |    86 |            0 |       254 |
 | poe1 | `uniques` | 1,344 | 1,189 |   155 |            0 |         0 |
-| poe1 | All       | 9,145 | 7,620 | 1,491 |           34 |     4,436 |
-| poe2 | `bases`   | 2,422 | 2,289 |   133 |            0 |        24 |
-| poe2 | `config`  |   274 |   176 |    86 |           12 |       355 |
-| poe2 | `mods`    | 2,554 | 1,582 |   971 |            1 |     1,775 |
-| poe2 | `skills`  | 1,203 |   851 |   352 |            0 |         8 |
-| poe2 | `tree`    |   248 |   197 |    51 |            0 |       131 |
-| poe2 | `uniques` |   430 |   375 |    55 |            0 |        13 |
-| poe2 | All       | 7,131 | 5,470 | 1,648 |           13 |     2,306 |
+| poe1 | All       | 9,145 | 7,815 | 1,296 |           34 |     4,436 |
+| poe2 | `bases`   | 2,422 | 2,324 |    98 |            0 |        24 |
+| poe2 | `config`  |   274 |   178 |    84 |           12 |       355 |
+| poe2 | `mods`    | 2,554 | 1,670 |   883 |            1 |     1,775 |
+| poe2 | `skills`  | 1,203 | 1,142 |    61 |            0 |         8 |
+| poe2 | `tree`    |   248 |   207 |    41 |            0 |       131 |
+| poe2 | `uniques` |   430 |   384 |    46 |            0 |        13 |
+| poe2 | All       | 7,131 | 5,905 | 1,213 |           13 |     2,306 |
 
 ## Benchmark
 

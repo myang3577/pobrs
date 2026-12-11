@@ -1,4 +1,3 @@
-poe2/mods/#% chance to deal Double Damage
 poe2/mods/#% increased Attack Damage while you have an Ally in your Presence
 poe2/mods/#% increased Damage with Crossbows for each type of Ammunition fired in the past # seconds
 poe2/mods/#% more damage against enemies with an Open Weakness

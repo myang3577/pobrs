@@ -1,8 +1,3 @@
 poe1/skills/active/Animate Weapon of Self Reflection
-poe1/skills/active/Blade Trap
-poe1/skills/active/Blade Trap of Laceration
 poe1/skills/active/Dominating Blow
 poe1/skills/active/Dominating Blow of Inspiring
-poe1/skills/active/Spectral Helix of Trarthus
-poe1/skills/active/Spectral Throw of Trarthus
-poe1/skills/active/Vaal Spectral Throw of Trarthus

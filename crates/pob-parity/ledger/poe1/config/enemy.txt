@@ -13,8 +13,4 @@ poe1/config/conditionEnemyOnSappedGround
 poe1/config/conditionEnemyOnScorchedGround
 poe1/config/conditionEnemyOnShockedGround
 poe1/config/enemyInRFOrScorchingRay
-poe1/config/enemyRadius
-poe1/config/enemySizePreset=Huge
-poe1/config/enemySizePreset=Large
-poe1/config/enemySizePreset=Small
 poe1/config/multiplierEnemyAffectedByGraspingVines
