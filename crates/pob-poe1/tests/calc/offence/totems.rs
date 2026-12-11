@@ -186,3 +186,37 @@ fn holy_flame_totem_and_ballista_use_type_multipliers() -> TestResult {
     assert_eq!(ballista_out.stat("TotemLife"), 1478.0);
     Ok(())
 }
+
+#[test]
+fn avenging_flame_deals_a_part_of_the_life_of_the_totem() -> TestResult {
+    let mut bundle = data()?;
+    let mut consts = constants()?;
+    add_totem_and_aoe_stat_maps(&mut consts)?;
+    for id in ["GrimBonfire", "AvengingFlame"] {
+        let spec = SkillSpec {
+            types: &["Spell", "Fire", "Damage", "SummonsTotem"],
+            ..SkillSpec::spell(id, "spell_min_fire", [0.0, 0.0], "FireMin")
+        };
+        add_skill(&mut bundle, &spec)?;
+    }
+    for skill in &mut bundle.skills {
+        if skill.id == "AvengingFlame" {
+            skill.base_mods = serde_json::from_value(json!([{
+                "name": "SkillData", "mod_type": "LIST",
+                "value": {"key": "lifeDealtAsFire", "value": 50},
+                "flags": 0, "keyword_flags": 0, "tags": []
+            }]))?;
+        }
+    }
+    let gem = |id: &str| spell_group(id, 2).replace("</Skill>", "");
+    let second = spell_group("AvengingFlame", 2);
+    let second = second.split_once("<Gem").map_or("", |(_, rest)| rest);
+    let groups = format!("{}<Gem{second}", gem("GrimBonfire"));
+    let spec = Spec {
+        groups: &groups,
+        ..Spec::default()
+    };
+    let out = eval_main(&bundle, &consts, &spec, &[START_NODE])?;
+    assert_close(out.stat("FireHitAverage"), out.stat("TotemLife") / 2.0);
+    Ok(())
+}

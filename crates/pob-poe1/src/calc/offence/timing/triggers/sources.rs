@@ -66,7 +66,7 @@ pub(in super::super::super) fn is_same_skill(a: &MainSkill<'_>, b: &MainSkill<'_
 
 /// Whether the trigger of a skill can use another skill: the skills are in the same socket group,
 /// or one of them comes from an item and the other is in the same slot (`slotMatch`).
-pub(super) fn slots_match(a: &MainSkill<'_>, b: &MainSkill<'_>) -> bool {
+pub(in super::super::super) fn slots_match(a: &MainSkill<'_>, b: &MainSkill<'_>) -> bool {
     let (Some(a), Some(b)) = (a.group(), b.group()) else {
         return false;
     };

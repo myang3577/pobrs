@@ -1,5 +1,8 @@
 //! Skills whose base damage comes from life, mana, or energy shield.
 
+use super::super::skill_misc::enabled_skills;
+use super::super::timing::totems;
+use super::super::timing::triggers::sources::{is_same_skill, slots_match};
 use super::SkillFunc;
 use crate::calc::modlib::{round, skill_data_flag, skill_data_text};
 use pob_core::mod_db::{EvalConfig, Mod, ModFlags, ModStore, ModType};
@@ -29,9 +32,26 @@ pub(super) fn apply(func: &mut SkillFunc<'_, '_>) -> bool {
         "DarkPactAltX" => dark_pact_of_ruin(func),
         "ForbiddenRite" | "ForbiddenRiteAltX" => forbidden_rite(func, id == "ForbiddenRite"),
         "Manabond" => manabond(func),
+        "AvengingFlame" => avenging_flame(func),
         _ => return false,
     }
     true
+}
+
+/// The totem with the most life in the socket group triggers the skill, and deals a part of its
+/// life.
+fn avenging_flame(func: &mut SkillFunc<'_, '_>) {
+    let env = func.env;
+    let life = enabled_skills(env)
+        .map(|(skill, _)| skill)
+        .filter(|skill| {
+            skill.has_flag("totem")
+                && !is_same_skill(skill, func.skill)
+                && slots_match(skill, func.skill)
+        })
+        .map(|skill| totems::life(env, &skill, &skill.mod_db(env), &skill.config()))
+        .fold(0.0, f64::max);
+    add_range(func, "Fire", life * func.data("lifeDealtAsFire") / 100.0);
 }
 
 /// Adds chaos damage for the life that a Sacrifice support consumes.

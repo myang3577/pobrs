@@ -61,6 +61,13 @@ pub(in crate::calc) struct PendingFlaskRecoveries {
     pub(in crate::calc) conditions: Vec<String>,
 }
 
+impl PendingFlaskRecoveries {
+    /// Increased effect of tinctures, without the conditions of the active flasks.
+    pub(in crate::calc) fn tincture_effect(&self) -> f64 {
+        self.tinctures.effect_inc
+    }
+}
+
 struct PendingFlask {
     base_name: String,
     clean_base: String,

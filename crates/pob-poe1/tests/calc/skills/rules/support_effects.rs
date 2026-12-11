@@ -1,9 +1,11 @@
 //! Effects of support gems that change how a skill is used.
 
+use std::fmt::Write;
+
 use pob_data_gen::game_data::GameDataBundle;
 use serde_json::{Value, json};
 
-use super::{base_mod, bundle_with, calculate, calculate_with};
+use super::{CalcResult, base_mod, bundle_with, calculate, calculate_with};
 use crate::TestResult;
 use crate::calc::fixtures::{
     START_NODE, SkillSpec, add_skill, assert_close, eval_bundle, rusted_sword,
@@ -120,5 +122,74 @@ fn items_can_add_to_a_stat_of_a_skill() -> TestResult {
     };
     let more = hit(&["Arcane Cloak Spends an additional 50% of current Mana"])? / hit(&[])?;
     assert_close(more, 1.5);
+    Ok(())
+}
+
+/// Evaluates the test attack with support gems.
+fn supported(bundle: &GameDataBundle, gems: &[&str]) -> CalcResult {
+    let mut xml = String::new();
+    for id in gems {
+        write!(
+            xml,
+            r#"<Gem nameSpec="{id}" skillId="{id}" level="1" quality="0" enabled="true" count="1"/>"#
+        )?;
+    }
+    let spec = Spec {
+        gear: &rusted_sword(),
+        skill: true,
+        gems: &xml,
+        ..Spec::default()
+    };
+    eval_bundle(&spec, &[START_NODE], bundle)
+}
+
+#[test]
+fn constriction_prevents_the_other_supports() -> TestResult {
+    let mut bundle = data()?;
+    add_skill(
+        &mut bundle,
+        &SkillSpec::support(
+            "SupportConstriction",
+            &[],
+            "constrict",
+            [1.0, 1.0],
+            "Unused",
+            "BASE",
+        ),
+    )?;
+    let hit = |gems: &[&str]| supported(&bundle, gems).map(|out| out.stat("AverageHit"));
+    assert!(hit(&["Brutality"])? > hit(&[])?);
+    assert_close(hit(&["Brutality", "SupportConstriction"])?, hit(&[])?);
+    Ok(())
+}
+
+#[test]
+fn a_support_can_change_the_requirements_of_the_gem() -> TestResult {
+    let mut bundle = data()?;
+    add_skill(
+        &mut bundle,
+        &SkillSpec::support(
+            "Taxes",
+            &[],
+            "taxes",
+            [100.0, 100.0],
+            "GlobalAttributeRequirements",
+            "MORE",
+        ),
+    )?;
+    for gem in &mut bundle.gems {
+        if gem.name == "TestStrike" {
+            gem.req_str = 100;
+        }
+    }
+    for skill in &mut bundle.skills {
+        if skill.id == "TestStrike" {
+            skill.levels[0].level_requirement = 70;
+        }
+    }
+    let required = |gems: &[&str]| supported(&bundle, gems).map(|out| out.stat("ReqStr"));
+    let plain = required(&[])?;
+    assert!(plain > 0.0);
+    assert_close(required(&["Taxes"])?, plain * 2.0);
     Ok(())
 }

@@ -13,6 +13,17 @@ struct SelfHit {
     kind: String,
     /// Damage, or a share of another stat in percent.
     value: f64,
+    /// Number of hits.
+    hits: f64,
+}
+
+impl SelfHit {
+    /// Damage that the player takes. Each hit has its own mitigation.
+    fn taken(&self, db: &dyn ModStore, out: &Poe1CalcOutput) -> f64 {
+        let first = self.kind.get(..1).unwrap_or_default().to_uppercase();
+        let kind = format!("{first}{}", self.kind.get(1..).unwrap_or_default());
+        taken_from_hit(db, out, &kind, self.value) * self.hits
+    }
 }
 
 /// The modifiers `name` of the skill. The damage of two items with the modifier adds up.
@@ -29,11 +40,12 @@ fn self_hit(db: &dyn ModStore, name: &str, key: &str) -> Option<SelfHit> {
             Some(SelfHit {
                 kind: kind.clone(),
                 value: entry.get(key)?.as_number()?,
+                hits: 1.0,
             })
         })
         .reduce(|total, hit| SelfHit {
             value: total.value + hit.value,
-            kind: hit.kind,
+            ..hit
         })
 }
 
@@ -55,11 +67,7 @@ pub(in crate::calc::offence) fn calculate(
     let taken = hits
         .into_iter()
         .flatten()
-        .map(|hit| {
-            let first = hit.kind.get(..1).unwrap_or_default().to_uppercase();
-            let kind = format!("{first}{}", hit.kind.get(1..).unwrap_or_default());
-            taken_from_hit(db, out, &kind, hit.value)
-        })
+        .map(|hit| hit.taken(db, out))
         .reduce(|total, taken| total + taken);
     if let Some(taken) = taken {
         out.set("SelfHitDamage", taken);
@@ -75,6 +83,7 @@ fn trauma(db: &dyn ModStore) -> Option<SelfHit> {
     Some(SelfHit {
         kind: "Physical".to_owned(),
         value: sum("TraumaSelfDamageTakenLife") * sum("Multiplier:TraumaStacks").max(1.0),
+        hits: 1.0,
     })
 }
 
@@ -84,7 +93,7 @@ fn heartbound_loop(
     out: &Poe1CalcOutput,
 ) -> Option<SelfHit> {
     let mut hit = self_hit(db, "HeartboundLoopSelfDamage", "baseDamage")?;
-    hit.value *= out.stat("SummonedMinionsPerCast");
+    hit.hits = out.stat("SummonedMinionsPerCast");
     (skill.skill.name == "Summon Skeletons").then_some(hit)
 }
 
@@ -204,7 +213,7 @@ fn taken_multiplier(db: &dyn ModStore, out: &Poe1CalcOutput, kind: &str, damage:
 mod tests {
     use pob_core::mod_db::{Mod, ModDB, ModStore, ModType};
 
-    use super::{Poe1CalcOutput, taken_from_hit, trauma};
+    use super::{Poe1CalcOutput, SelfHit, trauma};
 
     /// Damage that a player with one Trauma stack and these modifiers takes.
     fn self_hit(mods: &[(&str, f64)], flags: &[&str], stats: &[(&str, f64)]) -> f64 {
@@ -220,7 +229,23 @@ mod tests {
         for (name, value) in stats {
             out.set(name, *value);
         }
-        trauma(&db).map_or(0.0, |hit| taken_from_hit(&db, &out, &hit.kind, hit.value))
+        trauma(&db).map_or(0.0, |hit| hit.taken(&db, &out))
+    }
+
+    #[test]
+    fn armour_reduces_each_hit() {
+        let mut db = ModDB::new();
+        let armour = "ArmourAppliesToPhysicalDamageTaken";
+        db.add_mod(Mod::number(armour, ModType::Base, 100.0));
+        let mut out = Poe1CalcOutput::default();
+        out.set("DamageReductionMax", 90.0);
+        out.set("Armour", 1000.0);
+        let hit = SelfHit {
+            kind: "physical".to_owned(),
+            value: 200.0,
+            hits: 3.0,
+        };
+        assert!((hit.taken(&db, &out) - 300.0).abs() < 1e-9);
     }
 
     #[test]

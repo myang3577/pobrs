@@ -35,10 +35,7 @@ pub(super) fn calculate(env: &Env<'_>, out: &mut Poe1CalcOutput) {
     out.set("WarcryPower", warcry_power(env));
     loot(env, out);
     flasks(env, out);
-    out.set(
-        "TinctureEffect",
-        sum(env, ModType::Inc, &["TinctureEffect"], &player_cfg()),
-    );
+    out.set("TinctureEffect", env.flask_recoveries.tincture_effect());
     out.set_flag(
         "GuardSkillActive",
         env.db.state.conditions.get("AffectedByGuardSkill") == Some(&true),

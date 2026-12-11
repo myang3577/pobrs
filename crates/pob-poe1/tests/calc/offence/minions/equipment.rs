@@ -5,7 +5,7 @@ use serde_json::json;
 
 use super::fixtures::{World, ZERO_ENEMY_MITIGATION, group, skill_data};
 use crate::calc::fixtures::{START_NODE, assert_close, rusted_sword};
-use crate::{Gear, Spec, TestResult, base_json, item};
+use crate::{Gear, Node, Spec, TestResult, base_json, item};
 
 const SUMMON: &str = "SummonTestMinion";
 
@@ -99,5 +99,33 @@ fn a_minion_uses_the_bow_and_the_quiver_with_the_flag_of_the_skill() -> TestResu
     );
     let armed = world.run_edited(&spec, &[START_NODE], |_| {})?;
     assert_close(armed.stat("Minion.TotalDPS"), 50.0 * 1.4 * 1.015 * 2.0);
+    Ok(())
+}
+
+#[test]
+fn necromantic_aegis_gives_the_shield_to_the_minion() -> TestResult {
+    let world = World::new()?;
+    let summon = group(SUMMON, "", "");
+    let gear = [Gear {
+        slot: "Weapon 2",
+        text: item("Buckler", &["+100 to maximum Life"]),
+    }];
+    let calculate = |nodes: &[u32]| {
+        let spec = Spec {
+            gear: &gear,
+            groups: &summon,
+            nodes,
+            ..Spec::default()
+        };
+        let line = &["All bonuses from an Equipped Shield apply to your Minions instead of you"];
+        let aegis = Node(2, "Necromantic Aegis", "keystone", line);
+        world.run_edited(&spec, &[START_NODE, aegis], |_| {})
+    };
+    let (own, given) = (calculate(&[])?, calculate(&[2])?);
+    assert_close(own.stat("Life") - given.stat("Life"), 100.0);
+    assert!(given.stat("Minion.Life") > own.stat("Minion.Life"));
+    assert!(own.stat("BlockChance") > 0.0);
+    assert_close(given.stat("BlockChance"), 0.0);
+    assert!(given.stat("Minion.BlockChance") > own.stat("Minion.BlockChance"));
     Ok(())
 }

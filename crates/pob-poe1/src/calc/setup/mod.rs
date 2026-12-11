@@ -51,6 +51,10 @@ pub use passive_tree::{
 };
 
 pub(super) use full_dps_store::FullDpsPlayerStore;
+pub(super) use items::is_for_sockets;
+
+/// Keystone that gives the bonuses of the shield to the minions.
+pub(super) const NECROMANTIC_AEGIS: &str = "Necromantic Aegis";
 
 /// Everything the calculation stages read.
 pub(super) struct Env<'a> {
@@ -497,8 +501,9 @@ pub(super) fn build_env<'a>(
     setup_items::record_item_metadata(&mut db, &item_entries);
     setup_items::record_gem_game_ids(&mut db, data);
     setup_items::record_socketed_gems(&mut db, doc, data, &item_entries);
-    let items = add_equipment(&mut db, item_entries);
     let allocated = keystones::allocated(tree, data, spec, &conquests);
+    setup_items::give_shield_to_minions(&allocated, &mut item_entries);
+    let items = add_equipment(&mut db, item_entries);
     let keystones = keystones::merge(&mut db, tree, data, allocated);
     keystones::give_to_minions(&mut db, tree, data);
     config_effects::add_conditional_enemy_config(&mut db, &mut enemy_db, &resolved.mods);

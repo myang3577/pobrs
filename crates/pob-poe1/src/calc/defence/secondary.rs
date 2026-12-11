@@ -6,7 +6,7 @@ use super::{cfg, flag};
 use crate::calc::breakdown::DefenceStage;
 use crate::calc::modlib::{modifier, round};
 use crate::calc::output::Poe1CalcOutput;
-use crate::calc::setup::Env;
+use crate::calc::setup::{Env, NECROMANTIC_AEGIS};
 
 const TEMPORAL_CHAINS_CAP: f64 = 75.0;
 
@@ -27,6 +27,7 @@ fn attack_block(env: &Env<'_>, max: f64, shield: f64) -> Block {
     let base = env
         .db
         .override_val(&["ReplaceShieldBlock"], &cfg)
+        .filter(|_| !env.keystones.iter().any(|name| name == NECROMANTIC_AEGIS))
         .and_then(|v| v.as_number())
         .unwrap_or(shield);
     let inc = env.db.sum(ModType::Inc, &["BlockChance"], &cfg);

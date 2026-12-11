@@ -127,8 +127,8 @@ fn off_hand_can_use_the_accuracy_of_the_main_hand() -> TestResult {
     ];
     let hit_chance = |lines: &'static [&'static str]| {
         let spec = Spec {
-            level: 80,
             gear: &gear,
+            config: &[r#"<Input name="enemyEvasion" number="2000"/>"#],
             skill: true,
             nodes: &[2],
             ..Spec::default()

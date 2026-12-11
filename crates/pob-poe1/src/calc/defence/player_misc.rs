@@ -7,6 +7,7 @@ use pob_data_gen::game_data::{GemDef, SkillDef};
 use super::super::buffs::curses;
 use super::super::buffs::gems::{slot_in_active_set, use_second_weapon_set};
 use super::super::modlib::modifier;
+use super::super::offence::skill::MainSkill;
 use super::super::output::Poe1CalcOutput;
 use super::super::setup::Env;
 use super::cfg;
@@ -42,8 +43,13 @@ fn gem_req_triple(gem: &GemDef, skill: &SkillDef, level: u32) -> [f64; 3] {
     ]
 }
 
+/// The attributes that the items and gems need, with the modifiers of the requirements.
 fn collect_requirements(env: &Env<'_>) -> Vec<[f64; 3]> {
-    let mut list: Vec<[f64; 3]> = env.gear.iter().map(|item| item.req).collect();
+    const REQUIREMENTS: [&str; 1] = ["GlobalAttributeRequirements"];
+    let all = modifier(&env.db, &EvalConfig::default(), &REQUIREMENTS);
+    let scaled = |req: [f64; 3], multiplier: f64| req.map(|value| (value * multiplier).floor());
+    let items = env.gear.iter().map(|item| scaled(item.req, all));
+    let mut list: Vec<[f64; 3]> = items.collect();
     let use_second = use_second_weapon_set(env.doc);
     let main_idx = usize::try_from(env.doc.meta.main_socket_group)
         .unwrap_or(1)
@@ -67,18 +73,20 @@ fn collect_requirements(env: &Env<'_>) -> Vec<[f64; 3]> {
             let Some(skill) = env.data.skill_for_gem(gem) else {
                 continue;
             };
-            list.push(gem_req_triple(gem, skill, spec.level.unwrap_or(1)));
+            // Supports change the requirements of the gems that they support.
+            let own = MainSkill::resolve_group_where(env, group, |active| active.id == skill.id)
+                .into_iter()
+                .map(|(active, _)| active)
+                .find(|active| active.is_of_gem(spec))
+                .map(|active| modifier(&active.mod_db(env), &active.config(), &REQUIREMENTS));
+            let req = gem_req_triple(gem, skill, spec.level.unwrap_or(1));
+            list.push(scaled(req, own.unwrap_or(all)));
         }
     }
     list
 }
 
-fn max_req_for_attr(
-    sources: &[[f64; 3]],
-    idx: Option<usize>,
-    req_mult: f64,
-    omni_mult: Option<f64>,
-) -> f64 {
+fn max_req_for_attr(sources: &[[f64; 3]], idx: Option<usize>, omni_mult: Option<f64>) -> f64 {
     let Some(i) = idx else {
         return 0.0;
     };
@@ -87,7 +95,7 @@ fn max_req_for_attr(
         if triple[i] <= 0.0 {
             continue;
         }
-        let mut req = (triple[i] * req_mult).floor();
+        let mut req = triple[i];
         if let Some(omni) = omni_mult {
             req = (req / (omni - 1.0)).floor();
         }
@@ -115,7 +123,6 @@ fn write_req_output(out: &mut Poe1CalcOutput, target: &str, best: f64) {
 
 fn attribute_requirements(env: &Env<'_>, out: &mut Poe1CalcOutput) {
     let cfg = EvalConfig::default();
-    let req_mult = modifier(&env.db, &cfg, &["GlobalAttributeRequirements"]);
     let omni_mult = env
         .db
         .flag(&["OmniscienceRequirements"], &cfg)
@@ -138,7 +145,7 @@ fn attribute_requirements(env: &Env<'_>, out: &mut Poe1CalcOutput) {
     };
     for &(attr, idx) in attrs {
         let target = if omni_mult.is_some() { "Omni" } else { attr };
-        let best = max_req_for_attr(&sources, idx, req_mult, omni_mult);
+        let best = max_req_for_attr(&sources, idx, omni_mult);
         out.set(&format!("Req{attr}String"), 0.0);
         if best > out.stat(&format!("Req{target}")) {
             write_req_output(out, target, best);

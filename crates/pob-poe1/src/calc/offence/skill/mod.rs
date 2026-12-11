@@ -250,6 +250,11 @@ impl<'a> MainSkill<'a> {
     }
 
     /// The source socket group of this skill, if it came from one.
+    /// Whether the gem grants the skill.
+    pub(in crate::calc) fn is_of_gem(&self, gem: &GemSpec) -> bool {
+        self.gem.is_some_and(|own| std::ptr::eq(own, gem))
+    }
+
     pub(super) fn group(&self) -> Option<&'a SkillGroup> {
         self.group
     }
@@ -263,7 +268,7 @@ impl<'a> MainSkill<'a> {
     }
 
     /// Like [`Self::resolve_group_all`], for the skills that `accepts` selects.
-    pub(super) fn resolve_group_where(
+    pub(in crate::calc) fn resolve_group_where(
         env: &Env<'a>,
         group: &'a SkillGroup,
         accepts: impl Fn(&SkillDef) -> bool,

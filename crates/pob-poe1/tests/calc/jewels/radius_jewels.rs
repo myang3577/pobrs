@@ -225,3 +225,46 @@ fn per_stat_jewel_counts_allocated_nodes_in_the_radius() -> TestResult {
     assert_eq!(strength - str_base, -30.0);
     Ok(())
 }
+
+#[test]
+fn threshold_jewel_needs_the_attribute_in_the_radius() -> TestResult {
+    let mut bundle = data()?;
+    for skill in &mut bundle.skills {
+        if skill.id == "TestStrike" {
+            "Heavy Strike".clone_into(&mut skill.name);
+        }
+    }
+    let chance = |radius| -> Result<f64, Box<dyn std::error::Error>> {
+        let scenario = Scenario {
+            radius,
+            lines: "With at least 40 Strength in Radius, Heavy Strike has a\n\
+                    20% chance to deal Double Damage",
+            skill: true,
+            ..Scenario::default()
+        };
+        Ok(scenario.run_with(&bundle)?.stat("DoubleDamageChance"))
+    };
+    // The allocated and the other nodes in the large radius have 48 Strength.
+    assert_eq!(chance("Large")?, 20.0);
+    assert_eq!(chance("Small")?, 0.0);
+    Ok(())
+}
+
+#[test]
+fn dexterity_of_passives_in_the_radius_can_add_melee_damage() -> TestResult {
+    let damage = |lines| -> Result<f64, Box<dyn std::error::Error>> {
+        let scenario = Scenario {
+            lines,
+            skill: true,
+            config: &[
+                r#"<Input name="customMods" string="Adds 1000 to 1000 Physical Damage to Attacks"/>"#,
+            ],
+            ..Scenario::default()
+        };
+        Ok(scenario.run()?.stat("AverageHit"))
+    };
+    let line = "Dexterity and Intelligence from passives in Radius count towards Strength Melee \
+                Damage bonus";
+    assert!(damage(line)? > damage("+1% to Fire Resistance")?);
+    Ok(())
+}
