@@ -1,0 +1,200 @@
+poe2/variations/items/1EHML89Yvo0j/attr
+poe2/variations/items/1oMAVH1Zttgz/11
+poe2/variations/items/1oMAVH1Zttgz/13
+poe2/variations/items/1oMAVH1Zttgz/3
+poe2/variations/items/1oMAVH1Zttgz/6
+poe2/variations/items/1oMAVH1Zttgz/9
+poe2/variations/items/1oMAVH1Zttgz/attr
+poe2/variations/items/1oMAVH1Zttgz/crit
+poe2/variations/items/1oMAVH1Zttgz/scep
+poe2/variations/items/1oMAVH1Zttgz/two_disc
+poe2/variations/items/1oMAVH1Zttgz/two_mal
+poe2/variations/items/B-iYfZBN_50L/0 2
+poe2/variations/items/B-iYfZBN_50L/10
+poe2/variations/items/B-iYfZBN_50L/11
+poe2/variations/items/B-iYfZBN_50L/12
+poe2/variations/items/B-iYfZBN_50L/13
+poe2/variations/items/B-iYfZBN_50L/4
+poe2/variations/items/B-iYfZBN_50L/5
+poe2/variations/items/B-iYfZBN_50L/8
+poe2/variations/items/B-iYfZBN_50L/attr
+poe2/variations/items/B-iYfZBN_50L/bow_mal
+poe2/variations/items/B-iYfZBN_50L/levels
+poe2/variations/items/B-iYfZBN_50L/maces 1
+poe2/variations/items/B-iYfZBN_50L/nomain
+poe2/variations/items/B-iYfZBN_50L/none_all
+poe2/variations/items/B-iYfZBN_50L/scep
+poe2/variations/items/B-iYfZBN_50L/spear 1
+poe2/variations/items/B-iYfZBN_50L/staff_mal
+poe2/variations/items/B-iYfZBN_50L/two_disc
+poe2/variations/items/B-iYfZBN_50L/two_mal
+poe2/variations/items/B-iYfZBN_50L/two_shield
+poe2/variations/items/B-iYfZBN_50L/wand_shield
+poe2/variations/items/FxGea2RhOoqd/0
+poe2/variations/items/FxGea2RhOoqd/1
+poe2/variations/items/FxGea2RhOoqd/12
+poe2/variations/items/FxGea2RhOoqd/3
+poe2/variations/items/FxGea2RhOoqd/9
+poe2/variations/items/FxGea2RhOoqd/maces 1
+poe2/variations/items/FxGea2RhOoqd/nomain
+poe2/variations/items/FxGea2RhOoqd/scep
+poe2/variations/items/FxGea2RhOoqd/spear 1
+poe2/variations/items/FxGea2RhOoqd/staff_mal
+poe2/variations/items/FxGea2RhOoqd/two_disc
+poe2/variations/items/FxGea2RhOoqd/two_mal
+poe2/variations/items/FxGea2RhOoqd/two_shield
+poe2/variations/items/FxGea2RhOoqd/wand_shield
+poe2/variations/items/RPEDNm2Cy5Vy/0 1
+poe2/variations/items/RPEDNm2Cy5Vy/0 2
+poe2/variations/items/RPEDNm2Cy5Vy/1 1
+poe2/variations/items/RPEDNm2Cy5Vy/1 2
+poe2/variations/items/RPEDNm2Cy5Vy/10
+poe2/variations/items/RPEDNm2Cy5Vy/11
+poe2/variations/items/RPEDNm2Cy5Vy/12
+poe2/variations/items/RPEDNm2Cy5Vy/2 1
+poe2/variations/items/RPEDNm2Cy5Vy/2 2
+poe2/variations/items/RPEDNm2Cy5Vy/3
+poe2/variations/items/RPEDNm2Cy5Vy/4
+poe2/variations/items/RPEDNm2Cy5Vy/5
+poe2/variations/items/RPEDNm2Cy5Vy/6
+poe2/variations/items/RPEDNm2Cy5Vy/7
+poe2/variations/items/RPEDNm2Cy5Vy/8
+poe2/variations/items/RPEDNm2Cy5Vy/aegis
+poe2/variations/items/RPEDNm2Cy5Vy/all 2
+poe2/variations/items/RPEDNm2Cy5Vy/attr
+poe2/variations/items/RPEDNm2Cy5Vy/colors 1
+poe2/variations/items/RPEDNm2Cy5Vy/crit
+poe2/variations/items/RPEDNm2Cy5Vy/dis
+poe2/variations/items/RPEDNm2Cy5Vy/dis4
+poe2/variations/items/RPEDNm2Cy5Vy/dotmods
+poe2/variations/items/RPEDNm2Cy5Vy/levels
+poe2/variations/items/RPEDNm2Cy5Vy/none
+poe2/variations/items/RPEDNm2Cy5Vy/none_all
+poe2/variations/items/RPEDNm2Cy5Vy/res
+poe2/variations/items/RPEDNm2Cy5Vy/ring3
+poe2/variations/items/RPEDNm2Cy5Vy/ringhoi
+poe2/variations/items/RPEDNm2Cy5Vy/soul
+poe2/variations/items/RPEDNm2Cy5Vy/swap_two_disc
+poe2/variations/items/RPEDNm2Cy5Vy/swapmaces
+poe2/variations/items/RPEDNm2Cy5Vy/two_disc
+poe2/variations/items/RPEDNm2Cy5Vy/two_mal
+poe2/variations/items/S4dRTgQGATwB/0 2
+poe2/variations/items/S4dRTgQGATwB/1 1
+poe2/variations/items/S4dRTgQGATwB/10
+poe2/variations/items/S4dRTgQGATwB/12
+poe2/variations/items/S4dRTgQGATwB/4
+poe2/variations/items/S4dRTgQGATwB/7
+poe2/variations/items/S4dRTgQGATwB/9
+poe2/variations/items/S4dRTgQGATwB/all 2
+poe2/variations/items/S4dRTgQGATwB/attr
+poe2/variations/items/S4dRTgQGATwB/bow
+poe2/variations/items/S4dRTgQGATwB/colors 1
+poe2/variations/items/S4dRTgQGATwB/maces
+poe2/variations/items/S4dRTgQGATwB/none
+poe2/variations/items/S4dRTgQGATwB/none_all
+poe2/variations/items/S4dRTgQGATwB/res
+poe2/variations/items/S4dRTgQGATwB/staff
+poe2/variations/items/S4dRTgQGATwB/swap_two_disc
+poe2/variations/items/S4dRTgQGATwB/two_disc
+poe2/variations/items/S4dRTgQGATwB/two_mal
+poe2/variations/items/S6AEF5Q7kcOr/attr
+poe2/variations/items/X__zHquFYvdW/attr
+poe2/variations/items/X__zHquFYvdW/levels
+poe2/variations/items/_H6Mh7y49_md/0 2
+poe2/variations/items/_H6Mh7y49_md/1 2
+poe2/variations/items/_H6Mh7y49_md/11
+poe2/variations/items/_H6Mh7y49_md/12
+poe2/variations/items/_H6Mh7y49_md/2 2
+poe2/variations/items/_H6Mh7y49_md/3
+poe2/variations/items/_H6Mh7y49_md/6
+poe2/variations/items/_H6Mh7y49_md/8
+poe2/variations/items/_H6Mh7y49_md/attr
+poe2/variations/items/_H6Mh7y49_md/bow_mal
+poe2/variations/items/_H6Mh7y49_md/maces
+poe2/variations/items/_H6Mh7y49_md/none
+poe2/variations/items/_H6Mh7y49_md/none_all
+poe2/variations/items/_H6Mh7y49_md/spear
+poe2/variations/items/_H6Mh7y49_md/staff_mal
+poe2/variations/items/_H6Mh7y49_md/two_disc
+poe2/variations/items/_H6Mh7y49_md/two_mal
+poe2/variations/items/_H6Mh7y49_md/two_shield
+poe2/variations/items/as6dah_NbMuq/1 2
+poe2/variations/items/as6dah_NbMuq/attr
+poe2/variations/items/as6dah_NbMuq/crit
+poe2/variations/items/b-PE53yEnGTe/0 1
+poe2/variations/items/b-PE53yEnGTe/13
+poe2/variations/items/b-PE53yEnGTe/2 2
+poe2/variations/items/b-PE53yEnGTe/3
+poe2/variations/items/b-PE53yEnGTe/6
+poe2/variations/items/b-PE53yEnGTe/7
+poe2/variations/items/b-PE53yEnGTe/all 2
+poe2/variations/items/b-PE53yEnGTe/attr
+poe2/variations/items/b-PE53yEnGTe/bow_mal
+poe2/variations/items/b-PE53yEnGTe/colors 1
+poe2/variations/items/b-PE53yEnGTe/dis4
+poe2/variations/items/b-PE53yEnGTe/maces
+poe2/variations/items/b-PE53yEnGTe/ringhoi
+poe2/variations/items/b-PE53yEnGTe/solar
+poe2/variations/items/b-PE53yEnGTe/spear
+poe2/variations/items/b-PE53yEnGTe/swap_two_disc
+poe2/variations/items/b-PE53yEnGTe/swapmaces
+poe2/variations/items/b-PE53yEnGTe/two_disc
+poe2/variations/items/b-PE53yEnGTe/two_mal
+poe2/variations/items/b-PE53yEnGTe/two_shield
+poe2/variations/items/dArRc64TCxWo/0 2
+poe2/variations/items/dArRc64TCxWo/1 2
+poe2/variations/items/dArRc64TCxWo/12
+poe2/variations/items/dArRc64TCxWo/13
+poe2/variations/items/dArRc64TCxWo/3
+poe2/variations/items/dArRc64TCxWo/4
+poe2/variations/items/dArRc64TCxWo/6
+poe2/variations/items/dArRc64TCxWo/7
+poe2/variations/items/dArRc64TCxWo/8
+poe2/variations/items/dArRc64TCxWo/9
+poe2/variations/items/dArRc64TCxWo/attr
+poe2/variations/items/dArRc64TCxWo/maces
+poe2/variations/items/dArRc64TCxWo/none
+poe2/variations/items/dArRc64TCxWo/none_all
+poe2/variations/items/dArRc64TCxWo/spear
+poe2/variations/items/dArRc64TCxWo/staff_mal
+poe2/variations/items/dArRc64TCxWo/two_disc
+poe2/variations/items/dArRc64TCxWo/two_mal
+poe2/variations/items/dArRc64TCxWo/two_shield
+poe2/variations/items/qc817HhnYp_D/attr
+poe2/variations/items/vqrRJJWMme4D/0 2
+poe2/variations/items/vqrRJJWMme4D/1 1
+poe2/variations/items/vqrRJJWMme4D/1 2
+poe2/variations/items/vqrRJJWMme4D/10
+poe2/variations/items/vqrRJJWMme4D/13
+poe2/variations/items/vqrRJJWMme4D/5
+poe2/variations/items/vqrRJJWMme4D/7
+poe2/variations/items/vqrRJJWMme4D/all 2
+poe2/variations/items/vqrRJJWMme4D/colors 1
+poe2/variations/items/vqrRJJWMme4D/maces
+poe2/variations/items/vqrRJJWMme4D/none
+poe2/variations/items/vqrRJJWMme4D/none_all
+poe2/variations/items/vqrRJJWMme4D/spear
+poe2/variations/items/vqrRJJWMme4D/staff_mal
+poe2/variations/items/vqrRJJWMme4D/two_disc
+poe2/variations/items/vqrRJJWMme4D/two_mal
+poe2/variations/items/vqrRJJWMme4D/two_shield
+poe2/variations/items/wS-S5R5EYZfC/attr
+poe2/variations/items/xLtX_75reIyy/0 2
+poe2/variations/items/xLtX_75reIyy/1 2
+poe2/variations/items/xLtX_75reIyy/10
+poe2/variations/items/xLtX_75reIyy/12
+poe2/variations/items/xLtX_75reIyy/13
+poe2/variations/items/xLtX_75reIyy/2 2
+poe2/variations/items/xLtX_75reIyy/3
+poe2/variations/items/xLtX_75reIyy/4
+poe2/variations/items/xLtX_75reIyy/6
+poe2/variations/items/xLtX_75reIyy/attr
+poe2/variations/items/xLtX_75reIyy/maces
+poe2/variations/items/xLtX_75reIyy/none
+poe2/variations/items/xLtX_75reIyy/none_all
+poe2/variations/items/xLtX_75reIyy/spear
+poe2/variations/items/xLtX_75reIyy/staff_mal
+poe2/variations/items/xLtX_75reIyy/two_disc
+poe2/variations/items/xLtX_75reIyy/two_mal
+poe2/variations/items/xLtX_75reIyy/two_shield
+poe2/variations/items/xaCkR1jc6SCN/attr

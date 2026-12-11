@@ -27,7 +27,7 @@ Release `pobrs` against upstream Path of Building under headless LuaJIT, on the 
 (Apple M5 Pro). A speedup above 1x means `pobrs` is better. Batch throughput compares LuaJIT
 loading each build from XML with `pobrs` evaluating already parsed builds. The Node Power and
 Anoint / Instill speedups compare parallel `pobrs` workers against single-threaded LuaJIT. See
-[Parity Verification](docs/parity.md#benchmark) for the method, all numbers, and caveats.
+[Benchmark](docs/benchmark.md) for the method, all numbers, and caveats.
 
 | Metric                                       | PoE 1 speedup | PoE 2 speedup |
 | -------------------------------------------- | ------------: | ------------: |
