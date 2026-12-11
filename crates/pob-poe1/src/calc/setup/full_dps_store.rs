@@ -5,6 +5,8 @@
 //! `ModStore::more` rounds each store independently (`ModDB.lua:164-196`), while keeping the
 //! resolved player state on the child layer so multipliers are not double-counted.
 
+use std::sync::Arc;
+
 use pob_core::mod_db::{Mod, ModDB, ModStore, StoreState};
 
 /// Two-layer view over the player's modifiers: runtime tree/item/buff mods with `cached` as parent.
@@ -25,7 +27,7 @@ impl<'a> FullDpsPlayerStore<'a> {
             stats: db.state.stats.clone(),
             actors: db.state.actors.clone(),
             items: db.state.items.clone(),
-            gem_game_ids: db.state.gem_game_ids.clone(),
+            gem_game_ids: Arc::clone(&db.state.gem_game_ids),
             high_precision: db.state.high_precision.clone(),
         };
         Self { db, cached, state }

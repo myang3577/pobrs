@@ -5,6 +5,7 @@ pub(super) mod weapon;
 mod weapon_slots;
 
 use std::collections::HashMap;
+use std::sync::Arc;
 
 use pob_core::build_xml::RawItem;
 use pob_core::mod_db::{Mod, ModDB, ModTag, ModType, ModValue};
@@ -16,6 +17,7 @@ use super::buffs::same_mod_params;
 use super::cluster;
 use super::modlib::{self, round};
 use super::setup::slot_mods;
+use super::setup::tables::tables;
 use crate::item::{ItemBases, ItemRarity, ParsedItem};
 use crate::mod_parser::{JoinMode, parse_tagged_lines};
 
@@ -41,9 +43,9 @@ pub(super) struct SlotItem {
     pub(super) req: [f64; 3],
 }
 
-/// Builds the base item table used by the item parser.
-pub(super) fn item_bases(data: &GameDataBundle) -> ItemBases {
-    ItemBases::from_bundle(data)
+/// Returns the base item table used by the item parser.
+pub(super) fn item_bases(data: &GameDataBundle) -> Arc<ItemBases> {
+    Arc::clone(&tables(data).item_bases)
 }
 
 fn active_item_entries(item: &ParsedItem) -> Vec<(String, bool)> {

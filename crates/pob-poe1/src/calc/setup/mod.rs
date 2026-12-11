@@ -10,6 +10,7 @@ mod items;
 mod keystones;
 mod passive_tree;
 pub(super) mod slot_mods;
+pub(super) mod tables;
 #[cfg(test)]
 pub(super) mod test_env;
 pub(super) mod weapon_conditions;
@@ -18,7 +19,7 @@ pub(super) use items::socket_color_mods;
 
 use std::cell::OnceCell;
 use std::collections::{BTreeMap, HashSet};
-use std::rc::Rc;
+use std::sync::Arc;
 
 use pob_core::build_xml::{BuildDocument, NodeOverride, TreeSpec};
 use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModType, StoreState};
@@ -68,8 +69,8 @@ pub(super) struct Env<'a> {
     pub(super) mode: CalcMode,
     pub(super) doc: &'a BuildDocument,
     pub(super) data: &'a GameDataBundle,
-    /// Item parser input. The base table is costly to build, so one calculation shares it.
-    pub(super) parse_options: Rc<ItemBases>,
+    /// Item parser input.
+    pub(super) parse_options: Arc<ItemBases>,
     pub(super) constants: &'a Poe1Constants,
     /// Facts about the active skills that the enemy ailments read.
     pub(super) skill_ailments: SkillAilments,
@@ -497,7 +498,7 @@ pub(super) fn build_env<'a>(
         mode,
         doc,
         data,
-        parse_options: Rc::new(options),
+        parse_options: options,
         constants,
         skill_ailments: SkillAilments::default(),
         applied_enemy_modifiers: Vec::new(),

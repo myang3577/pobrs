@@ -17,6 +17,8 @@ pub const REL_TOLERANCE: f64 = 1e-6;
 pub enum MismatchKind {
     /// Key exists in golden output but is absent from actual output.
     Missing,
+    /// Upstream drops the key, and actual output has a value for it.
+    NotDropped,
     /// Value types differ (for example, number vs boolean).
     TypeMismatch,
     /// Actual or expected numeric value is `NaN` or infinite.
@@ -32,8 +34,8 @@ pub struct StatMismatch {
     pub key: String,
     /// Classification of the mismatch.
     pub kind: MismatchKind,
-    /// Expected golden value.
-    pub expected: StatValue,
+    /// Expected golden value, or `None` for a key that upstream drops.
+    pub expected: Option<StatValue>,
     /// Actual value produced by `pobrs`, if present.
     pub actual: Option<StatValue>,
 }
@@ -107,54 +109,57 @@ fn compare_single_stat(expected: &StatValue, actual: &StatValue) -> Option<Misma
     }
 }
 
+fn is_zero(value: &StatValue) -> bool {
+    match value {
+        StatValue::Number(number) => numbers_match(0.0, *number),
+        StatValue::Bool(flag) => !flag,
+        StatValue::Text(text) => text.is_empty(),
+    }
+}
+
+/// Compares the value of one key with upstream. `expected` is `None` for a key that upstream
+/// drops. Returns `None` when the values match.
+#[must_use]
+pub fn compare_key(
+    key: &str,
+    expected: Option<&StatValue>,
+    actual: Option<StatValue>,
+) -> Option<StatMismatch> {
+    let kind = match (expected, &actual) {
+        (Some(expected), Some(actual)) => compare_single_stat(expected, actual)?,
+        (Some(_), None) => MismatchKind::Missing,
+        (None, Some(actual)) if !is_zero(actual) => MismatchKind::NotDropped,
+        (None, _) => return None,
+    };
+    Some(StatMismatch {
+        key: key.to_owned(),
+        kind,
+        expected: expected.cloned(),
+        actual,
+    })
+}
+
 /// Compares actual calculated output against a [`GoldenSnapshot`].
 #[must_use]
 pub fn compare_snapshot(
     golden: &GoldenSnapshot,
     actual: &BTreeMap<String, StatValue>,
 ) -> BuildParityReport {
-    compare_output(&golden.build_id, &golden.output, actual)
-}
-
-/// Compares actual calculated output against upstream values.
-#[must_use]
-pub fn compare_output(
-    build_id: &str,
-    golden: &BTreeMap<String, StatValue>,
-    actual: &BTreeMap<String, StatValue>,
-) -> BuildParityReport {
-    let mut matched_keys = 0_usize;
-    let mut covered_keys = 0_usize;
-    let mut mismatches = Vec::new();
-
-    for (key, expected_val) in golden {
-        if let Some(actual_val) = actual.get(key) {
-            covered_keys += 1;
-            if let Some(kind) = compare_single_stat(expected_val, actual_val) {
-                mismatches.push(StatMismatch {
-                    key: key.clone(),
-                    kind,
-                    expected: expected_val.clone(),
-                    actual: Some(actual_val.clone()),
-                });
-            } else {
-                matched_keys += 1;
-            }
-        } else {
-            mismatches.push(StatMismatch {
-                key: key.clone(),
-                kind: MismatchKind::Missing,
-                expected: expected_val.clone(),
-                actual: None,
-            });
-        }
-    }
-
+    let total_keys = golden.output.len();
+    let mismatches: Vec<_> = golden
+        .output
+        .iter()
+        .filter_map(|(key, expected)| compare_key(key, Some(expected), actual.get(key).cloned()))
+        .collect();
+    let missing = mismatches
+        .iter()
+        .filter(|mismatch| mismatch.kind == MismatchKind::Missing)
+        .count();
     BuildParityReport {
-        build_id: build_id.to_owned(),
-        total_keys: golden.len(),
-        matched_keys,
-        covered_keys,
+        build_id: golden.build_id.clone(),
+        total_keys,
+        matched_keys: total_keys - mismatches.len(),
+        covered_keys: total_keys - missing,
         mismatches,
     }
 }

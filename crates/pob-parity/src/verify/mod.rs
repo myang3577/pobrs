@@ -8,13 +8,15 @@ mod round_trip;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::thread;
 
 use pob_app::{GameBundle, UnifiedCalcOutput, evaluate_build};
 use pob_core::Game;
 use pob_core::build_xml::BuildDocument;
 
 use crate::diff::{MismatchKind, compare_snapshot};
-use crate::matrix::verify_matrix;
+use crate::matrix::{self, Matrix};
+use crate::parallel::parallel;
 use crate::snapshot::{GoldenSnapshot, StatValue};
 
 pub use build_diff::{DiffOptions, diff_build, format_diff};
@@ -37,6 +39,44 @@ pub struct VerifyOptions {
     pub ledger: PathBuf,
 }
 
+/// The game data and the effect matrix of a game.
+pub(crate) struct GameInputs {
+    pub(crate) bundle: GameBundle,
+    pub(crate) matrix: Matrix,
+}
+
+impl GameInputs {
+    /// Loads the inputs of both games.
+    ///
+    /// # Errors
+    ///
+    /// Returns a message if a game bundle or a matrix file is missing or invalid.
+    pub(crate) fn load_all(options: &VerifyOptions) -> Result<Vec<Self>, String> {
+        thread::scope(|scope| {
+            let loading = [Game::Poe1, Game::Poe2].map(|game| {
+                (
+                    scope.spawn(move || GameBundle::load_from_dir(game, &options.data)),
+                    scope.spawn(move || Matrix::load(&options.corpus, game)),
+                )
+            });
+            loading
+                .into_iter()
+                .map(|(bundle, matrix)| {
+                    Ok(Self {
+                        bundle: bundle
+                            .join()
+                            .map_err(|_| "the game data loader panicked".to_owned())?
+                            .map_err(|err| err.to_string())?,
+                        matrix: matrix
+                            .join()
+                            .map_err(|_| "the matrix loader panicked".to_owned())??,
+                    })
+                })
+                .collect()
+        })
+    }
+}
+
 /// Verifies the real and synthetic corpus builds and the effect matrix of both games.
 ///
 /// Builds that fail to parse, calculate, load their golden file, or keep their data on a save are
@@ -46,60 +86,94 @@ pub struct VerifyOptions {
 ///
 /// Returns a message if a game bundle, a corpus directory, or the ledger cannot be read.
 pub fn verify_corpus(options: &VerifyOptions) -> Result<VerifyReport, String> {
-    let bundles = [Game::Poe1, Game::Poe2]
+    verify_loaded(&GameInputs::load_all(options)?, options)
+}
+
+/// Verifies the corpus with loaded inputs.
+pub(crate) fn verify_loaded(
+    inputs: &[GameInputs],
+    options: &VerifyOptions,
+) -> Result<VerifyReport, String> {
+    let sections = [CorpusKind::Real, CorpusKind::Synthetic]
         .iter()
-        .map(|&game| GameBundle::load_from_dir(game, &options.data).map_err(|e| e.to_string()))
+        .flat_map(|&kind| inputs.iter().map(move |game| (kind, &game.bundle)))
+        .map(|(kind, bundle)| Section::open(kind, bundle, &options.corpus))
         .collect::<Result<Vec<_>, _>>()?;
-    let mut games = Vec::new();
-    for kind in [CorpusKind::Real, CorpusKind::Synthetic] {
-        for bundle in &bundles {
-            games.push(verify_game(bundle, kind, options)?);
-        }
-    }
-    let matrix = bundles
+    let builds: Vec<_> = sections
         .iter()
-        .map(|bundle| verify_matrix(&options.corpus, &options.ledger, bundle))
+        .flat_map(|section| section.builds.iter().map(move |path| (section, path)))
+        .collect();
+    let mut results = parallel(&builds, |(section, path)| section.verify(path)).into_iter();
+    let games = sections
+        .iter()
+        .map(|section| section.report(results.by_ref()))
+        .collect();
+    let matrix = inputs
+        .iter()
+        .map(|game| matrix::verify_loaded(&game.matrix, &options.ledger, &game.bundle))
         .collect::<Result<Vec<_>, _>>()?;
     Ok(VerifyReport::new(games, matrix))
 }
 
-fn verify_game(
-    bundle: &GameBundle,
+/// The builds of one game in one part of the corpus.
+struct Section<'a> {
     kind: CorpusKind,
-    options: &VerifyOptions,
-) -> Result<GameVerifyReport, String> {
-    let game_dir = match kind {
-        CorpusKind::Real => options.corpus.join(bundle.game.as_str()),
-        CorpusKind::Synthetic => options.corpus.join("synthetic").join(bundle.game.as_str()),
-    };
-    let mut report = GameVerifyReport::new(bundle.game, kind);
-    let builds = list_builds(&game_dir.join("builds"))?;
-    let golden_dir = game_dir.join("golden");
-    for path in &builds {
-        let build_id = file_stem(path);
-        let golden_path = golden_dir.join(format!("{build_id}.json"));
-        match verify_build(path, &golden_path, bundle) {
-            Ok(tally) => report.add_build(build_id, &tally),
-            Err(failure) => report.add_failure(build_id, failure),
+    bundle: &'a GameBundle,
+    builds: Vec<PathBuf>,
+    golden_dir: PathBuf,
+}
+
+impl<'a> Section<'a> {
+    /// Lists the builds. A golden file without a build is an error: the build was lost or renamed.
+    fn open(kind: CorpusKind, bundle: &'a GameBundle, corpus: &Path) -> Result<Self, String> {
+        let dir = match kind {
+            CorpusKind::Real => corpus.join(bundle.game.as_str()),
+            CorpusKind::Synthetic => corpus.join("synthetic").join(bundle.game.as_str()),
+        };
+        let builds = list_builds(&dir.join("builds"))?;
+        let golden_dir = dir.join("golden");
+        let build_ids: BTreeSet<String> = builds.iter().map(|path| file_stem(path)).collect();
+        let orphans: Vec<String> = list_files(&golden_dir, "json")?
+            .iter()
+            .filter(|path| !build_ids.contains(&file_stem(path)))
+            .map(|path| path.display().to_string())
+            .collect();
+        if !orphans.is_empty() {
+            return Err(format!(
+                "golden files without a build in {}: {}",
+                dir.join("builds").display(),
+                orphans.join(", ")
+            ));
         }
+        Ok(Self {
+            kind,
+            bundle,
+            builds,
+            golden_dir,
+        })
     }
-    // A golden file without a build means the build was lost or renamed. A build without a golden
-    // file fails above.
-    let build_ids: BTreeSet<String> = builds.iter().map(|path| file_stem(path)).collect();
-    let orphans: Vec<String> = list_files(&golden_dir, "json")?
-        .iter()
-        .filter(|path| !build_ids.contains(&file_stem(path)))
-        .map(|path| path.display().to_string())
-        .collect();
-    if !orphans.is_empty() {
-        return Err(format!(
-            "golden files without a build in {}: {}",
-            game_dir.join("builds").display(),
-            orphans.join(", ")
-        ));
+
+    /// Verifies one build. A build without a golden file fails.
+    fn verify(&self, path: &Path) -> Result<BuildTally, Failure> {
+        let golden_path = self.golden_dir.join(format!("{}.json", file_stem(path)));
+        verify_build(path, &golden_path, self.bundle)
     }
-    report.finish();
-    Ok(report)
+
+    /// Takes the results of the builds of the section.
+    fn report(
+        &self,
+        results: impl Iterator<Item = Result<BuildTally, Failure>>,
+    ) -> GameVerifyReport {
+        let mut report = GameVerifyReport::new(self.bundle.game, self.kind);
+        for (path, result) in self.builds.iter().zip(results) {
+            match result {
+                Ok(tally) => report.add_build(file_stem(path), &tally),
+                Err(failure) => report.add_failure(file_stem(path), failure),
+            }
+        }
+        report.finish();
+        report
+    }
 }
 
 fn file_stem(path: &Path) -> String {
@@ -155,17 +229,21 @@ pub(super) fn evaluate_output(
             format!("{}: {e}", build_path.display()),
         )
     })?;
-    evaluate_xml(&xml, bundle)
+    let output = evaluate_xml(&xml, bundle)?;
+    Ok((actual_values(&output), output.warnings))
 }
 
-/// Calculates a build file. It returns the stat values and the calculation warnings.
-pub(crate) fn evaluate_xml(
-    xml: &str,
-    bundle: &GameBundle,
-) -> Result<(BTreeMap<String, StatValue>, Vec<String>), Failure> {
+/// Calculates a build file.
+pub(crate) fn evaluate_xml(xml: &str, bundle: &GameBundle) -> Result<UnifiedCalcOutput, Failure> {
     let doc = BuildDocument::parse(xml).map_err(|e| (FailureStage::Parse, e.to_string()))?;
-    let output = evaluate_build(&doc, bundle).map_err(|e| (FailureStage::Calc, e.to_string()))?;
-    Ok((actual_values(&output), output.warnings.clone()))
+    evaluate_build(&doc, bundle).map_err(|e| (FailureStage::Calc, e.to_string()))
+}
+
+/// Returns the golden stat value of one key.
+pub(crate) fn stat_value(output: &UnifiedCalcOutput, key: &str) -> Option<StatValue> {
+    let text = output.strings.get(key).cloned().map(StatValue::Text);
+    text.or_else(|| output.flags.get(key).copied().map(StatValue::Bool))
+        .or_else(|| output.stats.get(key).copied().map(StatValue::Number))
 }
 
 /// Converts calculated stats to golden stat values. It keeps non-finite numbers.

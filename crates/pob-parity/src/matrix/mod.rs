@@ -9,6 +9,7 @@ mod ledger;
 mod report;
 mod topic;
 
+use std::collections::BTreeSet;
 use std::fmt::Write as _;
 use std::path::Path;
 
@@ -18,7 +19,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::diff::BuildParityReport;
 use crate::verify::format_diff;
-use case::Matrix;
+pub(crate) use case::Matrix;
+use cause::Causes;
 use evaluate::{MatrixRun, Outcome};
 
 pub(crate) use report::render_section;
@@ -45,6 +47,10 @@ pub struct LedgerReport {
     pub new_failures: Vec<String>,
     /// Ledger entries that pass, or that are not a case.
     pub stale: Vec<String>,
+    /// Number of entries with a reason.
+    pub with_reason: usize,
+    /// Number of entries without a reason.
+    pub without_reason: usize,
 }
 
 /// Verification result of the matrix of one game.
@@ -72,6 +78,14 @@ impl MatrixReport {
     }
 }
 
+impl KindScore {
+    /// Returns the number of cases.
+    #[must_use]
+    pub const fn cases(&self) -> usize {
+        self.passed + self.failed + self.uncompared
+    }
+}
+
 fn load_and_run(corpus: &Path, bundle: &GameBundle) -> Result<(Matrix, MatrixRun), String> {
     let matrix = Matrix::load(corpus, bundle.game)?;
     let run = evaluate::run(&matrix, bundle);
@@ -88,16 +102,33 @@ pub fn verify_matrix(
     ledger_dir: &Path,
     bundle: &GameBundle,
 ) -> Result<MatrixReport, String> {
+    verify_loaded(&Matrix::load(corpus, bundle.game)?, ledger_dir, bundle)
+}
+
+/// Evaluates a loaded matrix and compares the failing cases with the ledger.
+pub(crate) fn verify_loaded(
+    matrix: &Matrix,
+    ledger_dir: &Path,
+    bundle: &GameBundle,
+) -> Result<MatrixReport, String> {
     let entries = ledger::load(ledger_dir, bundle.game)?;
-    let (matrix, run) = load_and_run(corpus, bundle)?;
-    let diff = ledger::compare(&run.failing_ids(&matrix), &entries);
+    let run = evaluate::run(matrix, bundle);
     Ok(MatrixReport {
         game: bundle.game,
-        kinds: report::kind_scores(&matrix, &run),
+        kinds: report::kind_scores(matrix, &run),
+        ledger: ledger::compare(&run.failing_ids(matrix), &entries),
         base_failures: run.base_failures,
         missing_tables: run.missing_tables,
-        ledger: diff.into(),
     })
+}
+
+/// Returns the IDs in the ledger of a game.
+///
+/// # Errors
+///
+/// Returns a message if a ledger file is missing or invalid.
+pub(crate) fn ledger_ids(ledger_dir: &Path, game: Game) -> Result<BTreeSet<String>, String> {
+    Ok(ledger::load(ledger_dir, game)?.into_keys().collect())
 }
 
 /// Writes the ledger of a game again. Returns the number of entries.
@@ -127,8 +158,23 @@ pub fn write_ledger(
 /// Returns a message if a matrix file is missing or invalid.
 pub fn list_gaps(corpus: &Path, bundle: &GameBundle) -> Result<String, String> {
     let (matrix, run) = load_and_run(corpus, bundle)?;
-    let causes = cause::group(&matrix, &run.outcomes, bundle);
+    let causes = cause::group(&Causes::new(&matrix, bundle), &matrix, &run.outcomes);
     Ok(report::render_gaps(&matrix, causes))
+}
+
+/// Lists ledger entries of a game by cause.
+pub(crate) fn list_entries(matrix: &Matrix, ids: &BTreeSet<String>, bundle: &GameBundle) -> String {
+    let causes = Causes::new(matrix, bundle);
+    let mut listed = matrix.clone();
+    listed.cases.retain(|case| ids.contains(&case.id));
+    let run = evaluate::run(&listed, bundle);
+    let groups = cause::group(&causes, &listed, &run.outcomes);
+    let mut text = report::render_groups(groups);
+    let is_case = |id: &String| listed.cases.iter().any(|case| case.id == *id);
+    for id in ids.iter().filter(|id| !is_case(id)) {
+        let _ = writeln!(text, "\nNot a case: {id}");
+    }
+    text
 }
 
 /// Returns `true` for the ID of a matrix case.

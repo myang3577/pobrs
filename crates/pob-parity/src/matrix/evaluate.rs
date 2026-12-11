@@ -1,21 +1,18 @@
 //! Evaluation of the cases.
 
 use std::any::Any;
-use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
 use std::panic::{AssertUnwindSafe, catch_unwind};
-use std::sync::Mutex;
-use std::sync::atomic::{AtomicUsize, Ordering};
-use std::thread;
 
 use pob_app::GameBundle;
 use pob_core::Game;
 
 use super::base::render;
-use super::case::{BaseBuild, Matrix, MatrixCase};
-use crate::diff::{MismatchKind, StatMismatch, compare_output};
+use super::case::{BaseBuild, Matrix};
+use crate::diff::{MismatchKind, StatMismatch, compare_key};
+use crate::parallel::parallel;
 use crate::snapshot::StatValue;
-use crate::verify::evaluate_xml;
+use crate::verify::{evaluate_xml, stat_value};
 
 /// Nested tables of `mainOutput` that the matrix captures.
 const NESTED: [&str; 3] = ["MainHand", "Minion", "OffHand"];
@@ -85,21 +82,6 @@ fn panic_message(payload: &(dyn Any + Send)) -> String {
     format!("the engine panicked: {}", text.unwrap_or_default())
 }
 
-/// Values that upstream has for a case.
-fn expected_output<'a>(
-    base: &'a BaseBuild,
-    case: &MatrixCase,
-) -> Cow<'a, BTreeMap<String, StatValue>> {
-    let mut expected = base.output.clone();
-    for (key, value) in &case.output {
-        match value {
-            Some(value) => expected.insert(key.clone(), value.clone()),
-            None => expected.remove(key),
-        };
-    }
-    Cow::Owned(expected)
-}
-
 /// Removes the nested values that the engine does not emit. Returns their tables.
 fn take_missing_tables(mismatches: &mut Vec<StatMismatch>) -> BTreeSet<&'static str> {
     let mut missing = BTreeSet::new();
@@ -113,62 +95,41 @@ fn take_missing_tables(mismatches: &mut Vec<StatMismatch>) -> BTreeSet<&'static 
     missing
 }
 
+/// Compares a base with the regions of `set` replaced. `changes` has the upstream values that are
+/// not those of the base.
 fn compare(
     base: &BaseBuild,
-    case: Option<&MatrixCase>,
+    set: &BTreeMap<String, String>,
+    changes: &BTreeMap<String, Option<StatValue>>,
     bundle: &GameBundle,
 ) -> Result<Comparison, String> {
-    let (xml, expected) = match case {
-        Some(case) => (render(&base.text, &case.set)?, expected_output(base, case)),
-        None => (
-            render(&base.text, &BTreeMap::new())?,
-            Cow::Borrowed(&base.output),
-        ),
-    };
+    let xml = render(&base.text, set)?;
     let actual = catch_unwind(AssertUnwindSafe(|| evaluate_xml(&xml, bundle)))
         .map_err(|payload| panic_message(&*payload))?
-        .map_err(|(_, message)| message)?
-        .0;
-    let mut mismatches = compare_output("", &expected, &actual).mismatches;
-    let missing = take_missing_tables(&mut mismatches);
-    let is_compared = |key: &String| nested_table(key).is_none() || actual.contains_key(key);
+        .map_err(|(_, message)| message)?;
+    let same_as_base = base
+        .output
+        .iter()
+        .filter(|(key, _)| !changes.contains_key(*key))
+        .map(|(key, value)| (key, Some(value)));
+    let replaced = changes.iter().map(|(key, value)| (key, value.as_ref()));
+    let mut mismatches: Vec<_> = same_as_base
+        .chain(replaced)
+        .filter_map(|(key, expected)| compare_key(key, expected, stat_value(&actual, key)))
+        .collect();
+    mismatches.sort_by(|a, b| a.key.cmp(&b.key));
+    let is_compared =
+        |key: &String| nested_table(key).is_none() || stat_value(&actual, key).is_some();
     Ok(Comparison {
+        missing: take_missing_tables(&mut mismatches),
         mismatches,
-        missing,
-        has_compared_change: case.is_some_and(|case| case.output.keys().any(is_compared)),
+        has_compared_change: changes.keys().any(is_compared),
     })
-}
-
-/// Calls `work` for every item on all cores. Returns the results in item order.
-fn parallel<T: Sync, R: Send>(items: &[T], work: impl Fn(&T) -> R + Sync) -> Vec<R> {
-    let next = AtomicUsize::new(0);
-    let done = Mutex::new(Vec::with_capacity(items.len()));
-    let workers = thread::available_parallelism().map_or(1, usize::from);
-    thread::scope(|scope| {
-        for _ in 0..workers {
-            scope.spawn(|| {
-                while let Some((index, item)) = {
-                    let index = next.fetch_add(1, Ordering::Relaxed);
-                    items.get(index).map(|item| (index, item))
-                } {
-                    let result = work(item);
-                    done.lock()
-                        .unwrap_or_else(std::sync::PoisonError::into_inner)
-                        .push((index, result));
-                }
-            });
-        }
-    });
-    let mut results = done
-        .into_inner()
-        .unwrap_or_else(std::sync::PoisonError::into_inner);
-    results.sort_by_key(|(index, _)| *index);
-    results.into_iter().map(|(_, result)| result).collect()
 }
 
 /// Returns why a base does not match upstream.
 fn base_failure(name: &str, base: &BaseBuild, bundle: &GameBundle) -> Option<String> {
-    match compare(base, None, bundle) {
+    match compare(base, &BTreeMap::new(), &BTreeMap::new(), bundle) {
         Err(message) => Some(format!("{name}: {message}")),
         Ok(comparison) => {
             let keys: Vec<_> = comparison
@@ -200,13 +161,13 @@ fn table_id(game: Game, table: &str) -> String {
 
 /// Evaluates the bases and the cases of a game.
 pub(super) fn run(matrix: &Matrix, bundle: &GameBundle) -> MatrixRun {
-    let base_failures = matrix
-        .bases
-        .iter()
-        .filter_map(|(name, base)| base_failure(name, base, bundle))
+    let bases: Vec<_> = matrix.bases.iter().collect();
+    let base_failures = parallel(&bases, |(name, base)| base_failure(name, base, bundle))
+        .into_iter()
+        .flatten()
         .collect();
     let comparisons = parallel(&matrix.cases, |case| {
-        compare(&matrix.bases[&case.base], Some(case), bundle)
+        compare(&matrix.bases[&case.base], &case.set, &case.output, bundle)
     });
     let missing: BTreeSet<_> = comparisons
         .iter()
@@ -235,7 +196,7 @@ mod tests {
                 Some(_) => MismatchKind::ValueDiff,
                 None => MismatchKind::Missing,
             },
-            expected: StatValue::Number(1.0),
+            expected: Some(StatValue::Number(1.0)),
             actual: actual.map(StatValue::Number),
         };
         let mut mismatches = vec![
