@@ -1,5 +1,8 @@
 //! The numbers that empty enemy options stand for.
 
+use pob_core::CalcRequest;
+use pob_poe1::calc::{Poe1GameData, calculate_request};
+
 use crate::calc::fixtures::START_NODE;
 use crate::{Spec, TestResult, build_xml, constants, data, tree};
 
@@ -15,7 +18,17 @@ fn defaults<const N: usize>(
         ..Spec::default()
     })?;
     let (tree, data, constants) = (tree(&[START_NODE])?, data()?, constants()?);
-    let (_, usage) = pob_poe1::calc::calculate_build_with_config(&doc, &tree, &data, &constants)?;
+    let game = Poe1GameData {
+        tree: &tree,
+        data: &data,
+        constants: &constants,
+    };
+    let request = CalcRequest {
+        config_usage: true,
+        ..CalcRequest::default()
+    };
+    let usage = calculate_request(&doc, &game, &request)?.config_usage;
+    let usage = usage.ok_or("no config usage")?;
     Ok(names.map(|name| usage.enemy_defaults.get(name).copied()))
 }
 

@@ -104,19 +104,27 @@ pub(super) fn apply_enemy_modifiers(env: &mut Env<'_>) {
 /// Applies the effects on the enemy that depend on buffs and on the ailments of skills, in the
 /// order of `CalcPerform.lua:3603-3775`.
 pub(super) fn apply_enemy_effects(env: &mut Env<'_>, out: &mut Poe1CalcOutput) {
-    apply_covered_effects(env);
+    if env.mode.combat() {
+        apply_covered_effects(env);
+    }
     apply_enemy_modifiers(env);
     enemy_ailments::apply(env, out);
-    apply_malediction(env);
+    if env.mode.combat() {
+        apply_malediction(env);
+    }
     apply_exposures(env);
     named::consecrated_ground_on_enemy(env);
 }
 
 /// Applies the buff effects of a minion (`doActorMisc`).
 pub(super) fn apply_minion_effects(env: &mut Env<'_>, out: &mut Poe1CalcOutput) {
-    named::consecrated_ground_curse_effect(env);
+    if env.mode.combat() {
+        named::consecrated_ground_curse_effect(env);
+    }
     named::apply_named_buffs(env, out);
-    apply_covered_effects(env);
+    if env.mode.combat() {
+        apply_covered_effects(env);
+    }
     apply_enemy_modifiers(env);
 }
 

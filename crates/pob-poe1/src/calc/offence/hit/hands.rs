@@ -100,7 +100,7 @@ fn off_hand_hit_pass<'a, 'e>(
         off_db.state.set_condition("CritInPast8Sec", true);
     }
     let mut off_cfg = off_skill.config();
-    off_cfg.distance = Some(off_skill.skill_distance(env));
+    off_cfg.distance = off_skill.skill_distance(env);
     let pass = (off_skill, HitPass::Second);
     hit_pass(env, pass, &mut off_db, &off_cfg, &mut off, capture);
     OffHand {

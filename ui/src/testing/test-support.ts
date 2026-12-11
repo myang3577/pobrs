@@ -3,10 +3,22 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import type { BuildView, CalcsInspectView, Game, IpcClient } from "../backend/types";
-import { createElement, useState } from "react";
+import type {
+  BuildView,
+  CalcsInspectView,
+  CalcsSkillTarget,
+  Game,
+  IpcClient,
+  StatDelta,
+} from "../backend/types";
+import { createElement, useCallback, useState } from "react";
 import { expect, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
+import {
+  mockCalcSections,
+  mockInspectCalcs,
+  withCellBreakdown,
+} from "../backend/mock-build/skills";
 import { App } from "../App";
 import { CalcsTab } from "../tabs/CalcsTab";
 import type { CalcsTabProps } from "../tabs/CalcsTab";
@@ -46,16 +58,20 @@ type CalcsTabHarnessProps = Omit<
   "inspectCalcs" | "onSelectedStatChange" | "selectedStat"
 > & { readonly inspectCalcs?: CalcsTabProps["inspectCalcs"] };
 
-async function noInspection(): Promise<CalcsInspectView> {
-  await Promise.resolve();
-  throw new Error("this test does not calculate other skills");
-}
-
 /** The Calcs tab with the selected stat state that the app owns. */
 function CalcsTabHarness(props: CalcsTabHarnessProps): JSX.Element {
   const [selectedStat, setSelectedStat] = useState<string>();
+  const { build } = props;
+  const inspectMain = useCallback(
+    async (target: CalcsSkillTarget, cell?: string): Promise<CalcsInspectView> => {
+      await Promise.resolve();
+      const view = mockInspectCalcs(build, new Set(["poe1", "poe2"]), target);
+      return withCellBreakdown(build, view, cell);
+    },
+    [build],
+  );
   return createElement(CalcsTab, {
-    inspectCalcs: noInspection,
+    inspectCalcs: inspectMain,
     ...props,
     onSelectedStatChange: setSelectedStat,
     selectedStat,
@@ -165,13 +181,6 @@ function statValues(scope: HTMLElement): Record<string, string> {
   );
 }
 
-/** Cap state of a resistance row (`capped` or `uncapped`). */
-function capState(scope: HTMLElement, label: string): string | undefined {
-  const rows = [...scope.querySelectorAll<HTMLElement>(".stat-row")];
-  const found = rows.find((entry) => entry.querySelector("dt")?.textContent === label);
-  return found?.querySelector<HTMLElement>("dd")?.dataset["cap"];
-}
-
 /** Names in the All Calculated Stats table of the Calcs tab. */
 function inspectorStatNames(): string[] {
   const region = screen.getByRole("region", { name: "All Calculated Stats" });
@@ -218,11 +227,26 @@ function stubRanker(game: Game): SupportRanker {
 }
 
 /** A stubbed Calcs inspection response with an overridden `TotalDPS`. */
+const NONE = 0;
+
+/** A change of a stat as the backend gives it. */
+function statChange(stat: string, before: number, after: number): StatDelta {
+  const delta = after - before;
+  let sign = "";
+  if (delta > NONE) {
+    sign = "+";
+  }
+  return { after, before, delta, improved: delta > NONE, line: `${sign}${delta} ${stat}`, stat };
+}
+
 function stubInspection(build: BuildView, totalDps: number): CalcsInspectView {
   return {
+    cell_breakdown: undefined,
     flags: build.flags,
     full_dps_skills: build.full_dps_skills,
+    has_minion: false,
     non_finite_stats: build.non_finite_stats,
+    sections: mockCalcSections(build, { ...build.stats, TotalDPS: totalDps }),
     stats: { ...build.stats, TotalDPS: totalDps },
     strings: build.strings,
     warnings: build.warnings,
@@ -233,7 +257,6 @@ export {
   CalcsTabHarness,
   POE1_XML,
   POE2_XML,
-  capState,
   createDeferred,
   currentBuild,
   currentNotes,
@@ -248,6 +271,7 @@ export {
   renderApp,
   renderLoadedPoe1,
   statValues,
+  statChange,
   stubInspection,
   stubRanker,
   submitImport,

@@ -414,16 +414,9 @@ fn compute_ehp(
     if num_damaging.is_finite() {
         out.set("NumberOfDamagingHits", num_damaging);
     }
-    if num_mitigated.is_finite() {
-        out.set("NumberOfMitigatedDamagingHits", num_mitigated);
-    }
-    if total_hits.is_finite() {
-        let ehp = total_hits * total_enemy_in;
-        out.set("TotalNumberOfHits", total_hits);
-        if ehp.is_finite() {
-            out.set("TotalEHP", ehp);
-        }
-    }
+    out.set_unbounded("NumberOfMitigatedDamagingHits", num_mitigated);
+    out.set_unbounded("TotalNumberOfHits", total_hits);
+    out.set_unbounded("TotalEHP", total_hits * total_enemy_in);
 }
 
 /// Sets evade chances, `PhysicalDamageReduction`, EHP, and the `*MaximumHitTaken` stats.
@@ -483,9 +476,7 @@ pub(super) fn calculate(
         let key = format!("{kind}MaximumHitTaken");
         let row = detail.as_deref_mut().filter(|b| b.stat_key == key);
         let hit = max_hit_for_type(i, &shift_table, &info, &spec, dr_max, row);
-        if hit.is_finite() {
-            out.set(&key, hit);
-        }
+        out.set_unbounded(&key, hit);
         if hit < min_hit {
             second_min = min_hit;
             min_hit = hit;

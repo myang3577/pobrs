@@ -55,6 +55,7 @@ fn unpack(
         return None;
     };
     let mut inner: Mod = serde_json::from_str(payload).ok()?;
+    inner.source = inner.source.or_else(|| source_mod.source.clone());
     // The effect of a jewel scales the value of the entry.
     if let Some(scaled @ ModValue::Number(_)) = fields.get("value")
         && matches!(inner.value, ModValue::Number(_))

@@ -7,6 +7,7 @@ use std::path::{Path, PathBuf};
 use pob_core::Game;
 use pob_data_gen::constants::GameConstants;
 use pob_data_gen::default_tree_version;
+use pob_data_gen::display::DisplayData;
 use pob_data_gen::game_data::GameDataBundle;
 use pob_data_gen::tree::PassiveTreeData;
 
@@ -25,6 +26,8 @@ pub struct GameBundle {
     pub data: GameDataBundle,
     /// Character, monster, and skill stat constants.
     pub constants: GameConstants,
+    /// Rows of the sidebar and sections of the Calcs tab.
+    pub display: DisplayData,
 }
 
 fn normalize_version(version: &str) -> String {
@@ -65,8 +68,8 @@ fn extra_tree_paths(game: Game, dir: &Path, default_file: &str) -> Result<Vec<Pa
 }
 
 impl GameBundle {
-    /// Loads `tree-<game>-<version>.json`, `game-data-<game>.json`, and `constants-<game>.json`
-    /// from `dir`.
+    /// Loads `tree-<game>-<version>.json`, `game-data-<game>.json`, `constants-<game>.json`, and
+    /// `display-<game>.json` from `dir`.
     ///
     /// Also loads the other `tree-<game>-<version>.json` files in `dir`, for builds of other
     /// tree versions.
@@ -86,7 +89,10 @@ impl GameBundle {
         let constants =
             GameConstants::from_path(game, &constants_path).map_err(AppError::Bundle)?;
 
-        for actual in [tree.game, data.game] {
+        let display = DisplayData::from_path(&dir.join(format!("display-{game}.json")))
+            .map_err(AppError::Bundle)?;
+
+        for actual in [tree.game, data.game, display.game] {
             validate_game(game, actual, dir)?;
         }
 
@@ -104,6 +110,7 @@ impl GameBundle {
             trees,
             data,
             constants,
+            display,
         })
     }
 

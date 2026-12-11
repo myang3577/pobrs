@@ -105,7 +105,7 @@ const VALID_GEMS = [
 const VALID_EXPORT = { share_code: "abc", xml: "<PathOfBuilding/>" };
 const VALID_PREVIEW = {
   allocated: true,
-  deltas: [{ after: 110, before: 100, delta: 10, stat: "Life" }],
+  deltas: [{ after: 110, before: 100, delta: 10, improved: true, line: "+10 Life", stat: "Life" }],
   node_id: 2,
   removed_nodes: [],
 };
@@ -340,6 +340,21 @@ describe("ipc client", () => {
     invoke.mockResolvedValueOnce({ allocated: true, deltas: [], node_id: "bad" });
     await expect(client.previewNodeToggle(1, 0)).rejects.toThrow(
       "Invalid IPC response for preview_node_toggle: expected 'node_id' to be a finite number",
+    );
+  });
+
+  it("accepts infinite values of a preview", async () => {
+    const invoke = vi.fn<InvokeFn>();
+    Object.assign(globalThis, { __TAURI_INTERNALS__: { invoke } });
+    const client = createIpcClient();
+    const delta = { after: "inf", before: 100, delta: "inf", improved: true, line: "", stat: "" };
+
+    invoke.mockResolvedValueOnce({ ...VALID_PREVIEW, deltas: [delta] });
+    const preview = await client.previewNodeToggle(1, 0);
+    expect(preview.deltas).toStrictEqual([delta]);
+    invoke.mockResolvedValueOnce({ ...VALID_PREVIEW, deltas: [{ ...delta, after: "many" }] });
+    await expect(client.previewNodeToggle(1, 0)).rejects.toThrow(
+      "Invalid IPC response for preview_node_toggle: expected 'after' to be a finite number",
     );
   });
 

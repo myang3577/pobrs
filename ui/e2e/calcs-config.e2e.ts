@@ -47,23 +47,33 @@ test("opens expanded breakdowns and supports Sidebar click-to-breakdown navigati
 
   // Click a Sidebar stat to jump straight to Calcs and open its breakdown.
   const sidebar = page.getByRole("complementary", { name: "Build stats" });
-  await sidebar.getByRole("button", { name: "Total EHP" }).click();
+  await sidebar.getByRole("button", { name: "Effective Hit Pool" }).click();
 
   await expect(page.getByRole("tab", { name: "Calcs" })).toHaveAttribute("aria-selected", "true");
   const breakdown = page.getByRole("region", { name: "Stat Breakdown" });
   await expect(breakdown).toBeVisible();
   await expect(breakdown).toContainText("Total EHP");
 
-  const survCard = page.getByRole("region", { name: "Survivability and EHP card" });
-  await survCard.getByRole("button", { name: "Physical Max Hit" }).click();
-  await expect(breakdown).toContainText("PhysicalMaximumHitTaken");
+  const damageTaken = page.getByRole("region", { name: "Damage Taken" });
+  await damageTaken.getByRole("button", { name: /^Physical Max Hit/u }).click();
+  await expect(breakdown).toContainText("Physical Max Hit");
 
-  const offenceCard = page.getByRole("region", { name: "Skill Offence card" });
-  await offenceCard.getByRole("button", { name: "Full DPS" }).click();
+  const inspector = page.getByRole("region", { name: "All Calculated Stats" });
+  await inspector.getByRole("button", { name: "FullDPS" }).click();
   await expect(breakdown).toContainText("FullDPS");
+});
 
-  await offenceCard.getByRole("button", { exact: true, name: "Hit Chance" }).click();
-  await expect(breakdown).toContainText("HitChance");
+test("collapses sections and selects the calculation mode", async ({ page }) => {
+  await openBuildOnTab(page, "Calcs");
+  const section = page.getByRole("region", { name: "Skill Hit Damage" });
+  await expect(section.getByRole("row", { name: /^Skill DPS/u })).toBeVisible();
+  await section.getByText("Skill Hit Damage").click();
+  await expect(section.getByRole("row", { name: /^Skill DPS/u })).toBeHidden();
+
+  const mode = page.getByLabel("Calculation mode");
+  await mode.selectOption("In Combat");
+  await expect(mode).toHaveValue("combat");
+  await expect(section).toBeVisible();
 });
 
 test("shows Full DPS per-skill table and inspects skills in Calcs without dirtying build", async ({
@@ -146,17 +156,17 @@ test("manages multi-block Custom Modifiers with add, rename, toggle, apply, and 
   await secondBlock.getByRole("checkbox", { name: "Enable Optional Buffs" }).uncheck();
 
   await page.getByRole("button", { name: "Apply modifiers" }).click();
-  await expectSidebarStat(page, "Life", "4,260");
+  await expectSidebarStat(page, "Total Life", "4,260");
 
   // Enable the second block and re-apply to confirm both blocks sum.
   await secondBlock.getByRole("checkbox", { name: "Enable Optional Buffs" }).check();
   await page.getByRole("button", { name: "Apply modifiers" }).click();
-  await expectSidebarStat(page, "Life", "4,360");
+  await expectSidebarStat(page, "Total Life", "4,360");
 
   // Remove the second block and apply.
   await secondBlock.getByRole("button", { name: "Remove Optional Buffs" }).click();
   await page.getByRole("button", { name: "Apply modifiers" }).click();
-  await expectSidebarStat(page, "Life", "4,260");
+  await expectSidebarStat(page, "Total Life", "4,260");
 });
 
 test("manages Config Set CRUD with independent per-set config values", async ({ page }) => {

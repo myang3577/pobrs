@@ -19,7 +19,7 @@ mod triggers;
 
 use pob_core::breakdown::StatBreakdown;
 use pob_core::build_xml::BuildDocument;
-use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModType};
+use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModQueries, ModStore, ModType};
 use pob_data_gen::constants::Poe2Constants;
 use pob_data_gen::game_data::GameDataBundle;
 
@@ -27,6 +27,7 @@ use crate::mod_parser::with_gem_types;
 
 pub(super) use self::ailments::DamagingAilmentOut;
 use self::burst::{apply_repeats, apply_seals};
+pub(in crate::calc) use self::costs::list_unpayable_skills;
 pub(super) use self::extra::ancestral_boost::base_mods as ancestral_boost_mods;
 use self::extra::calculate_minion;
 pub(super) use self::extra::weapon_disabled;
@@ -341,6 +342,9 @@ pub(super) fn apply_main_skill_form(
     data: &GameDataBundle,
     constants: &Poe2Constants,
 ) {
+    if !env.mode.combat() {
+        return;
+    }
     if let Some(main) = resolve_main_skill(env, doc, data) {
         let setup = skill::build(&main, data, constants, 0.0, env.gemling_quality());
         skill::apply_form(env, &setup.types);
@@ -370,6 +374,9 @@ pub(super) fn apply_main_skill_hit_conditions(
 /// Sets the conditions that the use of a skill with `setup` gives its user
 /// (`CalcPerform.lua:378-383` and `418`).
 fn apply_use_conditions(env: &mut Env, setup: &SkillSetup) {
+    if !env.mode.combat() {
+        return;
+    }
     let flags = resolve_skill_flags(setup, env.gear.weapon.as_ref());
     let has = |flag: &str| flags.contains(flag);
     // Only `skillData.triggered` counts. The `Triggered` skill type, which meta supports add,
@@ -398,6 +405,9 @@ fn apply_use_conditions(env: &mut Env, setup: &SkillSetup) {
 /// Sets the conditions that its skill gives a minion.
 pub(super) fn apply_minion_skill_conditions(env: &mut Env, setup: &SkillSetup) {
     apply_use_conditions(env, setup);
+    if !env.mode.combat() {
+        return;
+    }
     let state = &mut env.db.state;
     // Every skill of a minion is a minion skill (`CalcActiveSkill.lua:1194`).
     if !setup.skill_flags.contains("duration") {
@@ -449,6 +459,7 @@ pub(super) fn calculate(
     other_set: OtherWeaponSet<'_>,
     out: &mut CalcOutput,
     breakdown: Option<&mut StatBreakdown>,
+    queries: &mut ModQueries<'_>,
 ) {
     let Poe2GameData {
         data, constants, ..
@@ -470,6 +481,7 @@ pub(super) fn calculate(
             defence: out,
         }
         .resolve(&main, slot);
+        let (player_queries, minion_queries) = queries.split(minion.is_some());
         evaluate_skill(
             env,
             &main,
@@ -481,12 +493,21 @@ pub(super) fn calculate(
                 stats: Some(out),
                 breakdown: breakdown.map(|b| (doc, b)),
                 trigger: trigger.as_ref(),
+                queries: player_queries,
             },
         );
         if let Some(mut minion) = minion {
             let mut minion_out = CalcOutput::default();
             minion.apply_buffs(env);
-            calculate_minion(&mut minion, doc, data, constants, true, &mut minion_out);
+            calculate_minion(
+                &mut minion,
+                doc,
+                data,
+                constants,
+                true,
+                &mut minion_out,
+                minion_queries,
+            );
             out.add_minion(&minion_out);
             if let Some(limit) = minion.limit {
                 out.set("ActiveMinionLimit", limit);
@@ -496,6 +517,8 @@ pub(super) fn calculate(
             costs::record_eternal_life_warning((env, doc, other_set), &main, action_speed, out);
         }
     }
+
+    queries.run_without_skill(&env.db, &env.enemy_db);
 
     if full_dps_requested {
         compute_full_dps(env, doc, other_set, action_speed, out);

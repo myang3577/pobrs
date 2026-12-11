@@ -95,8 +95,8 @@ describe("formula components", () => {
       }),
     );
 
-    const offence = within(screen.getByRole("region", { name: "Skill Offence card" }));
-    fireEvent.click(offence.getByRole("button", { name: "Full DPS" }));
+    const offence = within(screen.getByRole("region", { name: "All Calculated Stats" }));
+    fireEvent.click(offence.getByRole("button", { name: "FullDPS" }));
     const panel = within(await screen.findByRole("region", { name: "Stat Breakdown" }));
     const table = await panel.findByRole("table", { name: "Formula components" });
     expect(table.textContent).toContain("Cleave");

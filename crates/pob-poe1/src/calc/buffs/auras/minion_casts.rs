@@ -72,6 +72,9 @@ impl BuffPass {
         // Check auras from earlier casts before adding any modifier of this cast.
         let mut minion_buffs = Vec::new();
         for (name, m, meta) in cast.effects() {
+            if !self.mode_applies(&meta.effect_type) {
+                continue;
+            }
             match meta.effect_type.as_str() {
                 "Buff" => {
                     if cast.affects_player(m) {

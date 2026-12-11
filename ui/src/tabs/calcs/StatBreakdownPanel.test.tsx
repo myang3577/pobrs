@@ -57,11 +57,11 @@ async function loadedMockBuild(xml: string): Promise<{
 }
 
 describe("calcs stat breakdown", () => {
-  it("opens breakdown from a calc card row with Base/Inc/More summary and sources", async () => {
+  it("opens breakdown from a stat row with Base/Inc/More summary and sources", async () => {
     const { build, getStatBreakdown } = await loadedMockBuild(POE1_XML);
     render(<CalcsTabHarness build={build} buildRevision={1} getStatBreakdown={getStatBreakdown} />);
 
-    const defence = within(screen.getByRole("region", { name: "Defence and Mitigation card" }));
+    const defence = within(screen.getByRole("region", { name: "All Calculated Stats" }));
     const lifeButton = defence.getByRole("button", { name: "Life" });
     expect(lifeButton.getAttribute("aria-pressed")).toBe("false");
 
@@ -134,7 +134,7 @@ describe("calcs stat breakdown", () => {
     const { rerender } = render(
       <CalcsTabHarness build={build} buildRevision={1} getStatBreakdown={getStatBreakdown} />,
     );
-    const defence = within(screen.getByRole("region", { name: "Defence and Mitigation card" }));
+    const defence = within(screen.getByRole("region", { name: "All Calculated Stats" }));
     fireEvent.click(defence.getByRole("button", { name: "Life" }));
 
     const panel = within(await screen.findByRole("region", { name: "Stat Breakdown" }));
@@ -156,12 +156,12 @@ describe("calcs stat breakdown", () => {
     const { build, getStatBreakdown } = await loadedMockBuild(POE2_XML);
     render(<CalcsTabHarness build={build} buildRevision={1} getStatBreakdown={getStatBreakdown} />);
 
-    const defence = within(screen.getByRole("region", { name: "Defence and Mitigation card" }));
+    const defence = within(screen.getByRole("region", { name: "All Calculated Stats" }));
     fireEvent.click(defence.getByRole("button", { name: "Spirit" }));
 
     const panel = within(await screen.findByRole("region", { name: "Stat Breakdown" }));
     await expect(panel.findByText("100")).resolves.toBeInstanceOf(HTMLElement);
-    expect(defence.queryByRole("button", { name: "Spell Block Chance" })).toBeNull();
+    expect(defence.queryByRole("button", { name: "SpellBlockChance" })).toBeNull();
   });
 
   it("renders override, error, and unsupported states in StatBreakdownPanel", () => {

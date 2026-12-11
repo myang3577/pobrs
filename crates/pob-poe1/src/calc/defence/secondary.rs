@@ -86,10 +86,11 @@ fn apply_block_luck(chance: f64, rolls: i32, unexciting: bool) -> f64 {
 
 fn suppression_rolls(env: &Env<'_>, cfg: &EvalConfig) -> i32 {
     let mut rolls = 0;
-    if env.db.flag(&["SpellSuppressionChanceIsLucky"], cfg) {
+    let effective = env.mode.effective();
+    if effective && env.db.flag(&["SpellSuppressionChanceIsLucky"], cfg) {
         rolls += 1;
     }
-    if env.db.flag(&["SpellSuppressionChanceIsUnlucky"], cfg) {
+    if effective && env.db.flag(&["SpellSuppressionChanceIsUnlucky"], cfg) {
         rolls -= 1;
     }
     if env.db.flag(&["ExtremeLuck"], cfg) {
@@ -124,10 +125,11 @@ fn effective_block_chance(
     luck: LuckParams,
 ) -> f64 {
     let mut rolls = 0;
-    if env.db.flag(&[&format!("{kind}IsLucky")], cfg) {
+    let effective = env.mode.effective();
+    if effective && env.db.flag(&[&format!("{kind}IsLucky")], cfg) {
         rolls += 1;
     }
-    if env.db.flag(&[&format!("{kind}IsUnlucky")], cfg) {
+    if effective && env.db.flag(&[&format!("{kind}IsUnlucky")], cfg) {
         rolls -= 1;
     }
     if luck.extreme {

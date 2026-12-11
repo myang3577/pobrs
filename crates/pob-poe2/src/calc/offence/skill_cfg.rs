@@ -203,10 +203,10 @@ pub(super) fn skill_cfg(
         slot_name: slot_name.map(|slot| slot.trim_end_matches(" Swap").to_owned()),
         base_flags: skill_flags,
         // `CalcActiveSkill.lua:688,702`: the effective mode uses the enemy distance.
-        distance: Some(
+        distance: env.mode.effective().then(|| {
             env.db
-                .get_multiplier("enemyDistance", &EvalConfig::default()),
-        ),
+                .get_multiplier("enemyDistance", &EvalConfig::default())
+        }),
         ..EvalConfig::default()
     };
     if setup.gem_corrupted {

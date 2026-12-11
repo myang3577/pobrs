@@ -6,6 +6,7 @@ use super::super::ailments::{dmg_dot_keyword, enemy_dot_eff_mult, mod_mult};
 use super::super::dot::DotPassInputs;
 use crate::calc::damage::{TYPES, is_elemental};
 use crate::calc::output::CalcOutput;
+use crate::calc::skill::SkillSetup;
 
 fn eval_dot_type(
     idx: usize,
@@ -54,20 +55,29 @@ fn eval_dot_type(
     ))
 }
 
+/// Skill data that keeps a flag of the skill for its damage over time.
+const DOT_FLAGS: [(&str, ModFlags); 5] = [
+    ("dotIsArea", ModFlags::AREA),
+    ("dotIsProjectile", ModFlags::PROJECTILE),
+    ("dotIsSpell", ModFlags::SPELL),
+    ("dotIsAttack", ModFlags::ATTACK),
+    ("dotIsHit", ModFlags::HIT),
+];
+
+/// The flags of a skill that its damage over time has too.
+pub(in crate::calc::offence) fn dot_flags(setup: &SkillSetup) -> ModFlags {
+    DOT_FLAGS
+        .iter()
+        .filter(|(data, _)| setup.data.get(*data).is_some_and(|value| *value != 0.0))
+        .fold(ModFlags::NONE, |all, (_, flag)| all | *flag)
+}
+
 fn build_dot_configs(inputs: &DotPassInputs<'_>) -> (EvalConfig, EvalConfig) {
     let mut dot_cfg = inputs.cfg.clone();
-    let mut strip = ModFlags::NONE;
-    for (flag, key) in [
-        (ModFlags::AREA, "dotIsArea"),
-        (ModFlags::PROJECTILE, "dotIsProjectile"),
-        (ModFlags::SPELL, "dotIsSpell"),
-        (ModFlags::ATTACK, "dotIsAttack"),
-        (ModFlags::HIT, "dotIsHit"),
-    ] {
-        if inputs.setup.data.get(key).copied().unwrap_or(0.0) == 0.0 {
-            strip |= flag;
-        }
-    }
+    let all = DOT_FLAGS
+        .iter()
+        .fold(ModFlags::NONE, |all, (_, flag)| all | *flag);
+    let strip = ModFlags::from_bits(all.bits() & !dot_flags(inputs.setup).bits());
     dot_cfg.flags = ModFlags::from_bits(dot_cfg.flags.bits() & !strip.bits()) | ModFlags::DOT;
     dot_cfg.keyword_flags =
         KeywordFlags::from_bits(dot_cfg.keyword_flags.bits() & !KeywordFlags::HIT.bits());

@@ -119,7 +119,7 @@ describe("poe 1 tattoos", () => {
     fireEvent.mouseEnter(
       within(picker("keystone 6")).getByRole("button", { name: /^Acrobatics/u }),
     );
-    await expect(screen.findByText("+30 Life")).resolves.toBeInstanceOf(HTMLElement);
+    await expect(screen.findByText("+30 Total Life")).resolves.toBeInstanceOf(HTMLElement);
   });
 
   it("removes all tattoos after a confirmation", async () => {

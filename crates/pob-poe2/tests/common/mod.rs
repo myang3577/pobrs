@@ -121,19 +121,35 @@ pub(crate) fn eval_build_with_raised_minions(
     Ok(pob_poe2::calc::calculate_build(&doc, &tree, &data, &standard_constants()?).output)
 }
 
-/// How a build uses the config options.
-pub(crate) fn config_usage(
+/// What `request` gives for a build with the game data `data`.
+pub(crate) fn calculate_request(
     data: &Value,
     skill_block: &str,
     config_block: &str,
-) -> Result<pob_data_gen::game_data::ConfigUsage, String> {
+    request: &pob_core::CalcRequest<'_>,
+) -> Result<pob_poe2::calc::CalcResult, String> {
     let (doc, tree, data) = build_inputs(data, "", "", skill_block, config_block)?;
     let game = pob_poe2::calc::Poe2GameData {
         tree: &tree,
         data: &data,
         constants: &standard_constants()?,
     };
-    Ok(pob_poe2::calc::calculate_build_with_config(&doc, game).1)
+    Ok(pob_poe2::calc::calculate_request(&doc, &game, request))
+}
+
+/// How a build uses the config options.
+pub(crate) fn config_usage(
+    data: &Value,
+    skill_block: &str,
+    config_block: &str,
+) -> Result<pob_data_gen::game_data::ConfigUsage, String> {
+    let request = pob_core::CalcRequest {
+        config_usage: true,
+        ..pob_core::CalcRequest::default()
+    };
+    calculate_request(data, skill_block, config_block, &request)?
+        .config_usage
+        .ok_or_else(|| "no config usage".to_owned())
 }
 
 /// The build, the passive tree, and the game data of a test.

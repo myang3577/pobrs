@@ -135,7 +135,9 @@ describe("multi-slot hover stat diffs", () => {
   });
 
   it("names the replaced item in each diff heading", () => {
-    const deltas = [{ after: 110, before: 100, delta: 10, stat: "Life" }];
+    const deltas = [
+      { after: 110, before: 100, delta: 10, improved: true, line: "+10 Life", stat: "Life" },
+    ];
     const sections = equipDiffSections(
       [
         { deltas, slot: "Ring 1" },

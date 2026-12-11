@@ -42,7 +42,7 @@ test("selects a PaperDoll slot, equips custom item, and unequips it", async ({ p
   const beltSlot = page.getByRole("button", { name: "Belt: Titan Sash — Heavy Belt" });
   const ringSlot = page.getByRole("button", { name: "Ring 1: Doom Bite — Steel Ring" });
   await expect(beltSlot).toBeVisible();
-  await expectSidebarStat(page, "Life", "4,300");
+  await expectSidebarStat(page, "Total Life", "4,300");
 
   await ringSlot.click();
   await expect(ringSlot).toHaveAttribute("aria-pressed", "true");
@@ -54,7 +54,7 @@ test("selects a PaperDoll slot, equips custom item, and unequips it", async ({ p
 
   await page.getByRole("button", { name: "Unequip Belt" }).click();
   await expect(page.getByRole("button", { name: "Belt: empty" })).toBeVisible();
-  await expectSidebarStat(page, "Life", "4,210");
+  await expectSidebarStat(page, "Total Life", "4,210");
 });
 
 test("filters BaseItemPicker, adds to pool, and equips a created base item", async ({ page }) => {
@@ -142,10 +142,10 @@ test("crafts an item in ItemCraftWorkbench across rarity, quality, flags, anoint
   await expect(workbench.getByRole("list", { name: "Item modifiers" })).toContainText(
     "+35 to maximum Life",
   );
-  await expectSidebarStat(page, "Life", "4,245");
+  await expectSidebarStat(page, "Total Life", "4,245");
 
   await workbench.getByRole("button", { name: "Remove modifier +35 to maximum Life" }).click();
-  await expectSidebarStat(page, "Life", "4,210");
+  await expectSidebarStat(page, "Total Life", "4,210");
 
   await equipCustomItem(
     page,

@@ -2,6 +2,7 @@
 
 mod active_skills;
 mod breakdown;
+mod calcs_tab;
 #[path = "../common/mod.rs"]
 mod common;
 mod config_and_wordings;
@@ -423,13 +424,13 @@ Implicits: 2
 }
 
 #[test]
-fn ehp_guards_chaos_immunity_without_nan_or_inf() -> Result<(), String> {
+fn chaos_immunity_gives_an_infinite_chaos_max_hit() -> Result<(), String> {
     let config = format!(
         "{NO_QUESTS}<Input name=\"customMods\" string=\"Maximum Life becomes 1, Immune to Chaos Damage\"/>"
     );
     let out = run(&build(1, "1", "", "", &config)?)?;
     assert_eq!(out.flag("ChaosInoculation"), Some(true));
-    assert_eq!(out.number("ChaosMaximumHitTaken"), None);
+    assert_eq!(out.number("ChaosMaximumHitTaken"), Some(f64::INFINITY));
     assert!(num(&out, "TotalEHP").is_finite());
     Ok(())
 }
