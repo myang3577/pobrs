@@ -1,4 +1,10 @@
+poe1/tree/keystone/Ancestral Bond
 poe1/tree/keystone/Arrow Dancing
+poe1/tree/keystone/Avatar of Fire
+poe1/tree/keystone/Bitter Frost
 poe1/tree/keystone/Necromantic Aegis
 poe1/tree/keystone/Perfect Agony
+poe1/tree/keystone/Roiling Tempest
 poe1/tree/keystone/Supreme Ego
+poe1/tree/keystone/Unwavering Stance
+poe1/tree/keystone/Voracious Flame

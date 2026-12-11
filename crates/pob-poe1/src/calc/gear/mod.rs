@@ -3,10 +3,12 @@
 mod disabled;
 mod equipped;
 mod sockets;
+pub(super) mod tables;
 pub(super) mod weapon;
 mod weapon_slots;
 
 use std::collections::HashMap;
+use std::sync::Arc;
 
 use pob_core::build_xml::RawItem;
 use pob_core::mod_db::{Mod, ModDB, ModTag, ModType, ModValue};
@@ -47,9 +49,9 @@ pub(super) struct SlotItem {
     pub(super) req: [f64; 3],
 }
 
-/// Builds the base item table used by the item parser.
-pub(super) fn item_bases(data: &GameDataBundle) -> ItemBases {
-    ItemBases::from_bundle(data)
+/// Returns the base item table used by the item parser.
+pub(super) fn item_bases(data: &GameDataBundle) -> Arc<ItemBases> {
+    Arc::clone(&tables::tables(data).item_bases)
 }
 
 fn active_item_entries(item: &ParsedItem) -> Vec<(String, bool)> {

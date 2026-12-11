@@ -3,8 +3,10 @@ poe1/uniques/Beltimber Blade
 poe1/uniques/Bloodplay
 poe1/uniques/Cadigan's Authority
 poe1/uniques/Corona Solaris
+poe1/uniques/Cowards' Wail
 poe1/uniques/Disintegrator
 poe1/uniques/Dreamfeather
+poe1/uniques/Echoforge
 poe1/uniques/Eclipse Solaris
 poe1/uniques/Fate of the Vaal
 poe1/uniques/Fidelitas' Spike
@@ -29,4 +31,5 @@ poe1/uniques/The Tempest
 poe1/uniques/The Wasp Nest
 poe1/uniques/The Winds of Fate
 poe1/uniques/Ungil's Gauche
+poe1/uniques/Voidforge
 poe1/uniques/Wings of Entropy

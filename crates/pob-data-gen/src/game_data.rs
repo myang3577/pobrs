@@ -50,6 +50,8 @@ pub use timeless_legion::{LegionLut, legion_seed_range};
 pub use timeless_lut::TimelessLuts;
 pub use uniques::UniqueItemDef;
 
+use crate::engine_tables::EngineTables;
+
 /// Wire format. Converted to [`GameDataBundle`], which adds lookup indexes.
 #[derive(Deserialize)]
 struct RawGameDataBundle {
@@ -134,6 +136,9 @@ pub struct GameDataBundle {
     affix_index: HashMap<String, usize>,
     #[serde(skip)]
     config_cache: ConfigCache,
+    /// Lookup tables of the engine.
+    #[serde(skip)]
+    pub engine_tables: EngineTables,
 }
 
 /// Maps each key to its position. Returns an error naming the first duplicate key.
@@ -268,6 +273,7 @@ impl TryFrom<RawGameDataBundle> for GameDataBundle {
             skill_index,
             affix_index,
             config_cache: ConfigCache::default(),
+            engine_tables: EngineTables::default(),
         })
     }
 }

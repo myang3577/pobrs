@@ -2,6 +2,7 @@
 //! distance scaling.
 
 use std::collections::{BTreeSet, HashMap, HashSet};
+use std::sync::Arc;
 
 use pob_core::build_xml::{BuildDocument, TreeSpec};
 use pob_core::mod_db::{ItemInfo, Mod, ModDB, ModList, ModStore, ModTag, ModValue};
@@ -11,6 +12,7 @@ use pob_data_gen::tree::{PassiveTreeData, TreeClass};
 use super::{node_mods, tree_allows_third_ring};
 use crate::calc::cluster::{SubgraphLinks, class_start_id, path_to_class_start, subgraph_links};
 use crate::calc::config::Config;
+use crate::calc::gear::tables::tables;
 use crate::calc::gear::{self, SlotItem};
 use crate::item::{ItemBases, ItemInfluence, ItemRarity, ParsedItem};
 
@@ -350,10 +352,10 @@ pub(super) fn apply_split_personality(
 /// versions share the ID of the base gem, and Vaal gems share the ID of the gem their
 /// secondary skill belongs to (`Data.lua:1117-1123`).
 pub(super) fn record_gem_game_ids(db: &mut ModDB<'_>, data: &GameDataBundle) {
-    db.state.gem_game_ids.extend(gem_game_ids(&data.gems));
+    db.state.gem_game_ids = Arc::clone(&tables(data).gem_game_ids);
 }
 
-fn gem_game_ids(gems: &[GemDef]) -> HashMap<String, String> {
+pub(in crate::calc) fn gem_game_ids(gems: &[GemDef]) -> HashMap<String, String> {
     let own_id = |gem: &GemDef| match gem.id.rfind("Alt") {
         Some(at) if gem.id[at + 3..].chars().all(|c| c.is_ascii_uppercase()) => {
             gem.id[..at].to_owned()

@@ -1,3 +1,7 @@
+poe1/mods/#% increased Double Strike Critical Strike Chance
+poe1/mods/#% increased Viper Strike Critical Strike Chance
+poe1/mods/+#% to Critical Strike Multiplier with Cold Skills
+poe1/mods/+#% to Off Hand Critical Strike Multiplier per # Maximum Energy Shield on Shield
 poe1/mods/Arrows that Pierce have +#% to Critical Strike Multiplier
 poe1/mods/Base Critical Strike Chance for Attacks with Weapons is #%
 poe1/mods/Base Spell Critical Strike Chance of Spells is equal to that of Main Hand Weapon

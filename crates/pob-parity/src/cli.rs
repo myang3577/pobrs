@@ -8,11 +8,13 @@ use pob_app::GameBundle;
 use pob_core::Game;
 
 use crate::bench::{BenchOptions, run_bench};
+use crate::check::{CheckOptions, check};
 use crate::matrix::{list_gaps, write_ledger};
 use crate::synthetic;
 use crate::verify::{DiffOptions, VerifyOptions, diff_build, render_markdown, verify_corpus};
 
 const USAGE: &str = "usage: pob-parity verify --corpus <dir> --data <dir> --ledger <dir>\n\
+    pob-parity check --repository <dir> --corpus <dir> --data <dir>\n\
     pob-parity diff --corpus <dir> --data <dir> --build <build path or case ID>\n\
     pob-parity gaps --corpus <dir> --data <dir> --game <poe1|poe2>\n\
     pob-parity write-ledger --corpus <dir> --data <dir> --ledger <dir>\n\
@@ -52,6 +54,7 @@ pub fn run(args: &[OsString]) -> Result<CliOutcome, String> {
     let command = command.to_string_lossy();
     let allowed: &[&str] = match &*command {
         "verify" | "write-ledger" => &["--corpus", "--data", "--ledger"],
+        "check" => &["--repository", "--corpus", "--data"],
         "diff" => &["--corpus", "--data", "--build"],
         "bench" | "gaps" => &["--corpus", "--data", "--game"],
         "generate-synthetic" => &["--out"],
@@ -86,6 +89,13 @@ pub fn run(args: &[OsString]) -> Result<CliOutcome, String> {
                 ledger: path("--ledger"),
             })?;
             (render_markdown(&report), report.is_clean())
+        }
+        "check" => {
+            return check(&CheckOptions {
+                repository: path("--repository"),
+                corpus: path("--corpus"),
+                data: path("--data"),
+            });
         }
         "diff" => (
             diff_build(&DiffOptions {

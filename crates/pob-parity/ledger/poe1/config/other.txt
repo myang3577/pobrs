@@ -6,5 +6,9 @@ poe1/config/buffSacrificialZeal
 poe1/config/fleshrendStacks
 poe1/config/overrideIgniteStackPotential
 poe1/config/overrideSpiritInfusion
+poe1/config/presetBossSkills=Cortex Ground Degen
+poe1/config/presetBossSkills=Shaper Beam
 poe1/config/sigilOfPowerStages
+poe1/config/siphoningTrapAffectedEnemies
 poe1/config/useBrineCharges
+poe1/config/warcryMode=MAX

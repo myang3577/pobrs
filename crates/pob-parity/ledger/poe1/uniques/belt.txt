@@ -1,3 +1,5 @@
 poe1/uniques/Arn's Anguish
+poe1/uniques/Bound Fate
+poe1/uniques/Dyadian Dawn
 poe1/uniques/Graven's Secret
 poe1/uniques/Olesya's Delight

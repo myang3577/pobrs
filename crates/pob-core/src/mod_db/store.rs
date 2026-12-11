@@ -3,6 +3,7 @@
 
 use std::collections::HashMap;
 use std::fmt;
+use std::sync::Arc;
 
 use super::config::{EvalConfig, ItemInfo};
 use super::eval::{self, GlobalLimits};
@@ -28,7 +29,7 @@ pub struct StoreState<'a> {
     /// Lowercase gem name to game ID, with Vaal gems mapped to their base gem
     /// (`calcLib.getGameIdFromGemName(name, true)`), for `SkillName` tags that include
     /// transfigured gems.
-    pub gem_game_ids: HashMap<String, String>,
+    pub gem_game_ids: Arc<HashMap<String, String>>,
     /// Decimal places by stat name and modifier type (`data.highPrecisionMods`). Queries read
     /// the table of the queried store and its parents. A stat without an entry uses the default
     /// rounding.

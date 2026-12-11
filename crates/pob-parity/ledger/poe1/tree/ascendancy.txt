@@ -10,5 +10,9 @@ poe1/tree/ascendancy/Inquisitor/Instruments of Virtue
 poe1/tree/ascendancy/Inquisitor/Instruments of Zeal
 poe1/tree/ascendancy/Necromancer/Commander of Darkness
 poe1/tree/ascendancy/Occultist/Vile Bastion
+poe1/tree/ascendancy/Reliquarian/Foulborn Tremor Rod
+poe1/tree/ascendancy/Reliquarian/Shade of Solaris
 poe1/tree/ascendancy/Reliquarian/The Scales of Justice
+poe1/tree/ascendancy/Saboteur/Chain Reaction
+poe1/tree/ascendancy/Saboteur/Demolitions Specialist
 poe1/tree/ascendancy/Slayer/Overwhelm

@@ -6,7 +6,6 @@ use std::fmt::Write as _;
 use super::case::{KINDS, Matrix};
 use super::cause::Cause;
 use super::evaluate::{MatrixRun, Outcome};
-use super::ledger::LedgerDiff;
 use super::{KindScore, MatrixReport};
 
 /// Keys in the title of a group of cases with a different result.
@@ -62,7 +61,7 @@ pub(crate) fn render_section(report: &MatrixReport) -> String {
             out,
             "| {} | {} | {} | {} | {} | {} |",
             score.kind,
-            score.passed + score.failed + score.uncompared,
+            score.cases(),
             score.passed,
             score.failed,
             score.uncompared,
@@ -89,15 +88,6 @@ pub(crate) fn render_section(report: &MatrixReport) -> String {
         &report.ledger.stale,
     ));
     out
-}
-
-impl From<LedgerDiff> for super::LedgerReport {
-    fn from(diff: LedgerDiff) -> Self {
-        Self {
-            new_failures: diff.new_failures,
-            stale: diff.stale,
-        }
-    }
 }
 
 fn plural(count: usize) -> &'static str {
@@ -131,6 +121,15 @@ fn key_title(keys: &[String]) -> String {
 
 /// Lists the failing cases of a game by cause.
 pub(super) fn render_gaps(matrix: &Matrix, causes: BTreeMap<Cause, Vec<String>>) -> String {
+    format!(
+        "# {} failing matrix cases\n{}",
+        matrix.game,
+        render_groups(causes)
+    )
+}
+
+/// Lists cases by cause.
+pub(super) fn render_groups(causes: BTreeMap<Cause, Vec<String>>) -> String {
     let mut not_parsed: BTreeMap<String, Vec<String>> = BTreeMap::new();
     let mut differ: BTreeMap<String, Vec<String>> = BTreeMap::new();
     let mut errors: BTreeMap<String, Vec<String>> = BTreeMap::new();
@@ -145,7 +144,7 @@ pub(super) fn render_gaps(matrix: &Matrix, causes: BTreeMap<Cause, Vec<String>>)
             Cause::Error(message) => errors.entry(message).or_default().extend(ids),
         }
     }
-    let mut out = format!("# {} failing matrix cases\n", matrix.game);
+    let mut out = String::new();
     for (title, groups) in [
         ("Line not parsed", not_parsed),
         ("Different result", differ),

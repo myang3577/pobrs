@@ -96,6 +96,25 @@ pub(crate) fn both_games_fixture(
     Ok((dir, corpus, data))
 }
 
+/// Keeps the good builds, with golden files that match.
+pub(crate) fn make_clean(corpus: &Path) -> TestResult {
+    for game in [Game::Poe1, Game::Poe2] {
+        let real = corpus.join(game.as_str());
+        fs::remove_file(real.join("builds/b_broken.xml"))?;
+        fs::remove_file(real.join("builds/c_no_golden.xml"))?;
+        fs::remove_file(real.join("golden/b_broken.json"))?;
+        for root in [real, corpus.join("synthetic").join(game.as_str())] {
+            let path = root.join("golden/a_good.json");
+            let mut snapshot: Value = serde_json::from_str(&fs::read_to_string(&path)?)?;
+            let output = snapshot["output"].as_object_mut().ok_or("missing output")?;
+            output.remove("Mana");
+            output.remove("NotCalculatedYet");
+            write_json(&path, &snapshot)?;
+        }
+    }
+    Ok(())
+}
+
 /// A base build of the matrix.
 fn base_xml(game: Game, modifiers: &str) -> String {
     let config = format!(

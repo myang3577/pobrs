@@ -1,2 +1,3 @@
 poe2/config/conditionEnemyMoving
+poe2/config/enemyDamageType=DamageOverTime
 poe2/config/enemyLevel
