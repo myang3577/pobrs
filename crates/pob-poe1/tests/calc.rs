@@ -18,6 +18,7 @@ mod calc {
         mod debuffs;
         mod named_buffs;
         mod self_buffs;
+        mod self_debuffs;
         mod shrines;
         pub(super) mod tinctures;
     }

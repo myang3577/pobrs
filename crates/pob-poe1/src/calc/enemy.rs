@@ -278,4 +278,23 @@ mod tests {
         assert_eq!(level(&Config::default(), 60, &constants), 84);
         Ok(())
     }
+
+    #[test]
+    fn saved_placeholders_do_not_replace_the_defaults_of_the_boss_tier()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let constants = pob_fixtures::poe1_constants()?;
+        let doc = BuildDocument::parse(
+            r#"<PathOfBuilding><Build className="Witch"/><Config>
+            <Input name="enemyIsBoss" string="None"/>
+            <Placeholder name="enemyLevel" number="84"/>
+            <Placeholder name="enemyFireDamage" number="2241"/>
+            <Placeholder name="enemyFireResist" number="50"/></Config></PathOfBuilding>"#,
+        )?;
+        let config = Config::new(doc.active_config());
+        assert_eq!(level(&config, 60, &constants), 60);
+        let enemy = Enemy::from_config(&config, 60, &constants, None);
+        assert!(enemy.damage("Fire").abs() < f64::EPSILON);
+        assert!(enemy.resist_with("Fire", 0.0, None, 0.0).abs() < f64::EPSILON);
+        Ok(())
+    }
 }
