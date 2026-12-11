@@ -171,19 +171,33 @@ fn apply_armour_break(env: &mut Env, cfg: &EvalConfig) {
     }
     let inc = env.db.sum(ModType::Inc, &["FullyBrokenArmourEffect"], cfg);
     let eff = 25.0 * (1.0 + inc / 100.0);
-    let stat = if env
+    let stats: Vec<&str> = if env
         .db
         .flag(&["FullyBrokenArmourIncreasesAllDamageFromHits"], cfg)
     {
-        "DamageTaken"
+        vec!["DamageTaken"]
     } else {
-        "PhysicalDamageTaken"
+        let elements = [
+            ("ArmourBreakColdDamageTaken", "ColdDamageTaken"),
+            ("ArmourBreakFireDamageTaken", "FireDamageTaken"),
+            ("ArmourBreakLightningDamageTaken", "LightningDamageTaken"),
+        ];
+        std::iter::once("PhysicalDamageTaken")
+            .chain(
+                elements
+                    .into_iter()
+                    .filter(|(flag, _)| env.db.flag(&[flag], cfg))
+                    .map(|(_, stat)| stat),
+            )
+            .collect()
     };
-    env.enemy_db.add_mod(
-        Mod::number(stat, ModType::Inc, eff)
-            .with_source("Fully Broken Armour")
-            .with_flags(ModFlags::HIT),
-    );
+    for stat in stats {
+        env.enemy_db.add_mod(
+            Mod::number(stat, ModType::Inc, eff)
+                .with_source("Fully Broken Armour")
+                .with_flags(ModFlags::HIT),
+        );
+    }
 }
 
 fn ailment_magnitude_mult(
