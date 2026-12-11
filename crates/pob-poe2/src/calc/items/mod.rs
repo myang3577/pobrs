@@ -37,7 +37,7 @@ pub(super) use worn::worn_items;
 use self::lines::parse_per_socket;
 use super::setup::{Env, active_item_set};
 use super::tree::RadiusLine;
-use crate::item::{Item, LineFlag};
+use crate::item::{Item, LineFlag, ModLine};
 use crate::mod_parser::parse_mod_with_source;
 
 /// Line of an item whose idols do not need `CanUseBonded`.
@@ -199,6 +199,16 @@ pub(super) fn apply_jewel(env: &mut Env, doc: &BuildDocument, data: &GameDataBun
 /// Name of the notable or keystone that an `Allocates <name>` line allocates.
 pub(super) fn allocated_name(text: &str) -> Option<&str> {
     text.trim().strip_prefix("Allocates ").map(str::trim)
+}
+
+/// Enabled modifier lines of an item. Catalysts, magnitudes, and runes do not scale their values.
+pub(super) fn unscaled_lines(raw: &RawItem) -> Vec<String> {
+    Item::from_raw_item(raw)
+        .active_lines()
+        .into_iter()
+        .filter(|line| !line.has(LineFlag::Disabled))
+        .map(ModLine::text)
+        .collect()
 }
 
 /// Enabled modifier lines of an item, with rune scaling applied. Rune lines stay as the item

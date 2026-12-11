@@ -349,18 +349,9 @@ pub(super) fn main_skill_setup(
 }
 
 /// Whether any enabled active skill of the build is a totem skill (`CalcPerform.lua:1281-1303`).
-fn any_active_skill_is_totem(
-    env: &Env,
-    doc: &BuildDocument,
-    data: &GameDataBundle,
-    constants: &Poe2Constants,
-) -> bool {
+fn any_active_skill_is_totem(doc: &BuildDocument, data: &GameDataBundle) -> bool {
     skill::enabled_groups(doc).any(|group| {
-        let env = env.of_group(doc, group);
-        skill::group_active_skills(group, data).any(|entry| {
-            let setup = skill::build(&entry, data, constants, 0.0, env.gemling_quality());
-            resolve_skill_flags(&setup, env.gear.weapon.as_ref()).contains("totem")
-        })
+        skill::group_active_skills(group, data).any(|main| skill::totems::is_totem(&main, data))
     })
 }
 
@@ -396,7 +387,7 @@ pub(super) fn apply_main_skill_hit_conditions(
     };
     let setup = skill::build(&main, data, constants, 0.0, env.gemling_quality());
     apply_use_conditions(env, &setup);
-    if any_active_skill_is_totem(env, doc, data, constants) {
+    if any_active_skill_is_totem(doc, data) {
         publish_totems_summoned(env, &main, data, constants, out);
     }
 }

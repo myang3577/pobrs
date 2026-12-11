@@ -88,7 +88,7 @@ fn support_effects<'a>(
         .collect()
 }
 
-fn enabled_supports<'a>(
+pub(super) fn enabled_supports<'a>(
     group_gems: &'a [GemSpec],
     data: &'a GameDataBundle,
 ) -> impl Iterator<Item = (&'a SkillDef, &'a GemSpec)> {

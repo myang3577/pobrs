@@ -3,7 +3,7 @@
 use pob_core::build_xml::{BuildDocument, RawItem};
 use pob_data_gen::game_data::{GameDataBundle, SkillDef};
 
-use crate::calc::items::{enabled_lines, find_base, valid_slot};
+use crate::calc::items::{find_base, unscaled_lines, valid_slot};
 use crate::calc::setup::active_item_set;
 use crate::calc::setup::weapon_sets::DEFAULT_ATTACK_SOURCE;
 use crate::calc::skill::default_attack::{default_attack_level, weapon_attack_ids};
@@ -158,14 +158,22 @@ fn skills_of_lines<'a>(
 
 /// Whether the item can have a [`SkillLine::Grants`] line. Reading the lines of an item is slow.
 fn can_grant_skills(item: &RawItem) -> bool {
-    let text = item.text.to_lowercase();
-    [
-        "grants skill: ",
-        "curse enemies with ",
-        "inflict corrupted blood for ",
-    ]
-    .iter()
-    .any(|start| text.contains(start))
+    let starts = |text: &[u8]| {
+        [
+            "grants skill: ",
+            "curse enemies with ",
+            "inflict corrupted blood for ",
+        ]
+        .iter()
+        .any(|start| {
+            text.get(..start.len())
+                .is_some_and(|text| text.eq_ignore_ascii_case(start.as_bytes()))
+        })
+    };
+    let text = item.text.as_bytes();
+    (0..text.len()).any(|index| {
+        matches!(text[index], b'g' | b'G' | b'c' | b'C' | b'i' | b'I') && starts(&text[index..])
+    })
 }
 
 /// The items of the active item set.
@@ -207,7 +215,7 @@ impl<'a> SlotItems<'a, '_> {
     pub(super) fn default_attacks(&self) -> Vec<ItemSkill<'a>> {
         let mut skills = Vec::new();
         for [main, off] in WEAPON_SLOTS {
-            let attacks = weapon_attack_ids(self.weapon_kind(main), self.weapon_kind(off));
+            let attacks = weapon_attack_ids(self.weapon_kind(main), || self.weapon_kind(off));
             skills.extend(
                 attacks
                     .filter_map(|id| self.data.skill_by_id(id))
@@ -234,7 +242,7 @@ impl<'a> SlotItems<'a, '_> {
             else {
                 continue;
             };
-            let lines = enabled_lines(item, self.data);
+            let lines = unscaled_lines(item);
             for (skill, level, supports) in skills_of_lines(&lines, self.data) {
                 skills.push(ItemSkill {
                     skill,

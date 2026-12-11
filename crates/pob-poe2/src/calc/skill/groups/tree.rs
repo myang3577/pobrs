@@ -22,17 +22,21 @@ pub(in crate::calc) fn with_tree_groups(
 ) -> Option<BuildDocument> {
     let set_index = active_set_index(doc)?;
     let main = main_group_index(doc);
-    let mut groups = doc.skill_sets[set_index].groups.clone();
-    let mut granted = vec![false; groups.len()];
-    let lines = env
+    let mut lines = env
         .allocated_nodes
         .iter()
         .filter_map(|id| tree.node(*id).map(|node| (*id, node)))
-        .flat_map(|(id, node)| node.stats.iter().map(move |line| (id, line)));
-    for (id, line) in lines {
-        let gem = line
-            .strip_prefix("Grants Skill: ")
-            .and_then(|name| data.gem_by_name(name));
+        .flat_map(|(id, node)| node.stats.iter().map(move |line| (id, line)))
+        .filter_map(|(id, line)| Some((id, line.strip_prefix("Grants Skill: ")?)))
+        .peekable();
+    let saved = &doc.skill_sets[set_index].groups;
+    if lines.peek().is_none() && !saved.iter().any(is_tree_group) {
+        return None;
+    }
+    let mut groups = saved.clone();
+    let mut granted = vec![false; groups.len()];
+    for (id, name) in lines {
+        let gem = data.gem_by_name(name);
         let Some((gem, skill)) = gem.and_then(|gem| Some((gem, data.skill_for_gem(gem)?))) else {
             continue;
         };
@@ -59,11 +63,7 @@ pub(in crate::calc) fn with_tree_groups(
         grant_first_gem(&mut groups[index], &skill.id, &gem.name, level);
     }
     for (index, (group, granted)) in groups.iter_mut().zip(granted).enumerate() {
-        let of_node = group
-            .source
-            .as_deref()
-            .is_some_and(|s| s.starts_with("Tree:"));
-        if of_node && !granted && Some(index) != main {
+        if is_tree_group(group) && !granted && Some(index) != main {
             group.enabled = false;
         }
     }
@@ -73,4 +73,9 @@ pub(in crate::calc) fn with_tree_groups(
     let mut doc = doc.clone();
     doc.skill_sets[set_index].groups = groups;
     Some(doc)
+}
+
+fn is_tree_group(group: &SkillGroup) -> bool {
+    let source = group.source.as_deref();
+    source.is_some_and(|source| source.starts_with("Tree:"))
 }

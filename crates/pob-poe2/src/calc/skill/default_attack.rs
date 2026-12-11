@@ -7,39 +7,31 @@ use super::MainSkill;
 /// Skill that a build without an active skill uses (`MeleeUnarmedPlayer` upstream).
 pub(super) const DEFAULT_ATTACK: &str = "MeleeUnarmedPlayer";
 
-fn default_attack_id(weapon_kind: Option<&str>, offhand_kind: Option<&str>) -> &'static str {
-    let mace_offhand = matches!(offhand_kind, Some("One Hand Mace" | "Two Hand Mace"));
+fn default_attack_id<'a>(
+    weapon_kind: Option<&str>,
+    offhand_kind: impl Fn() -> Option<&'a str>,
+) -> &'static str {
+    let has_two_maces = || matches!(offhand_kind(), Some("One Hand Mace" | "Two Hand Mace"));
     match weapon_kind {
         Some("Bow") => "MeleeBowPlayer",
         Some("Crossbow") => "MeleeCrossbowPlayer",
         Some("Staff") => "MeleeQuarterstaffPlayer",
-        Some("Spear") => match offhand_kind {
+        Some("Spear") => match offhand_kind() {
             Some(k) if k.contains("Buckler") => "MeleeSpearOffHandPlayer",
             _ => "MeleeSpearPlayer",
         },
-        Some("One Hand Mace") => {
-            if mace_offhand {
-                "MeleeMaceMacePlayer"
-            } else {
-                "Melee1HMacePlayer"
-            }
-        }
-        Some("Two Hand Mace") => {
-            if mace_offhand {
-                "MeleeMaceMacePlayer"
-            } else {
-                "Melee2HMacePlayer"
-            }
-        }
+        Some("One Hand Mace" | "Two Hand Mace") if has_two_maces() => "MeleeMaceMacePlayer",
+        Some("One Hand Mace") => "Melee1HMacePlayer",
+        Some("Two Hand Mace") => "Melee2HMacePlayer",
         _ => DEFAULT_ATTACK,
     }
 }
 
 /// Ids of the default attacks that a weapon pair grants. A weapon without its own default attack
 /// grants none.
-pub(super) fn weapon_attack_ids(
+pub(super) fn weapon_attack_ids<'a>(
     weapon_kind: Option<&str>,
-    offhand_kind: Option<&str>,
+    offhand_kind: impl Fn() -> Option<&'a str>,
 ) -> impl Iterator<Item = &'static str> {
     let melee = default_attack_id(weapon_kind, offhand_kind);
     let thrown = (weapon_kind == Some("Spear")).then_some("SpearThrowPlayer");
@@ -76,7 +68,7 @@ pub(in crate::calc) fn default_attack<'a>(
     offhand_kind: Option<&str>,
     char_level: u32,
 ) -> Option<MainSkill<'a>> {
-    let id = default_attack_id(weapon_kind, offhand_kind);
+    let id = default_attack_id(weapon_kind, || offhand_kind);
     let (skill, default_level) =
         if let Some(s) = data.skill_by_id(id).filter(|_| id != DEFAULT_ATTACK) {
             (s, default_attack_level(s, char_level))

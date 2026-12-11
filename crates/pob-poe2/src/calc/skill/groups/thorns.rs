@@ -68,6 +68,9 @@ pub(in crate::calc) fn without_unused_thorns(
 ) -> Option<BuildDocument> {
     let is_thorns = |group: &SkillGroup| group.source.as_deref() == Some(SOURCE);
     let groups = active_skill_set(doc).map_or(&[][..], |set| set.groups.as_slice());
+    if !groups.iter().any(is_thorns) {
+        return None;
+    }
     let grants = |gem: &GemSpec| {
         gem_effects(data, gem)
             .into_iter()
@@ -79,7 +82,7 @@ pub(in crate::calc) fn without_unused_thorns(
             .filter(|group| group.enabled && !is_thorns(group))
             .flat_map(|group| &group.gems)
             .any(|gem| gem.enabled && grants(gem));
-    if used || !groups.iter().any(is_thorns) {
+    if used {
         return None;
     }
     let mut doc = doc.clone();
