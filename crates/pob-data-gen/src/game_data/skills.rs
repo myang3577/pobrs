@@ -192,6 +192,8 @@ pub struct SkillDef {
     pub name: String,
     /// True for support effects.
     pub is_support: bool,
+    /// Upstream `color`: the socket color of the effect. `None` for effects without a color.
+    pub color: Option<GemColor>,
     /// Cast time in seconds.
     pub cast_time: Option<f64>,
     /// Base damage effectiveness, from the skill or its first stat set.
@@ -263,6 +265,20 @@ pub struct SkillDef {
     pub supported_skills: SupportedSkills,
     /// Upstream `fromItem` and `fromTree`: what gives the skill to the player.
     pub origin: SkillOrigin,
+}
+
+/// Socket color of a granted effect (upstream `color`: 1 to 4).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum GemColor {
+    /// Strength.
+    Red,
+    /// Dexterity.
+    Green,
+    /// Intelligence.
+    Blue,
+    /// No attribute. A white effect matches no socket.
+    White,
 }
 
 /// Where the items that the minions of a skill use come from.

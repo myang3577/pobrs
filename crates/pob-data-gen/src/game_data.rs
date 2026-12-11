@@ -39,8 +39,8 @@ pub use items::{ArmourStats, BaseItemDef, FlaskStats, TinctureStats, WeaponStats
 pub use minions::{CompanionDef, MinionDef, MonsterCategory, MonsterDef};
 pub use runes::{RuneDef, RuneSlotMods, parse_mod_runes};
 pub use skills::{
-    ConstantStat, GemDef, GemListing, MinionItemSource, QualityStatDef, SideBar, SkillDef,
-    SkillLevelDef, SkillOrigin, SkillPartDef, StatLevelDef, StatSetDef, SupportedActor,
+    ConstantStat, GemColor, GemDef, GemListing, MinionItemSource, QualityStatDef, SideBar,
+    SkillDef, SkillLevelDef, SkillOrigin, SkillPartDef, StatLevelDef, StatSetDef, SupportedActor,
     SupportedSkills,
 };
 pub use tattoos::TattooDef;
