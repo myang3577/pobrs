@@ -169,8 +169,12 @@ function generate.granted(game, base, build_name, text, scan, seen)
 			if wanted and not seen[key] then
 				seen[key] = true
 				local name = is_matrix and base:gsub("^[^/]+/", "") or short_name(base)
+				local id = string.format("%s/variations/granted/%s/%s", game, name, skill.name)
+				-- Two groups of a base can grant skills with the same name.
+				local count = (seen[id] or 0) + 1
+				seen[id] = count
 				candidates[#candidates + 1] = {
-					id = string.format("%s/variations/granted/%s/%s", game, name, skill.name),
+					id = count == 1 and id or string.format("%s %d", id, count),
 					base = base,
 					edits = select_edits(text, scan, i, k),
 					expect_main = skill.id,
