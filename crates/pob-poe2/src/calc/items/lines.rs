@@ -12,7 +12,7 @@ pub(super) fn parse_per_socket(line: &str, source: &str, sockets: u32) -> Option
     let mut result = parse_mod_with_source(stem, source);
     // Upstream keeps the socket multiplier of an enemy modifier unresolved, so the line adds
     // nothing for these mods.
-    result.mods.retain(|m| m.name != "EnemyHitCritMultiplier");
+    result.mods.retain(|m| m.name != "EnemyModifier");
     let count = f64::from(sockets);
     for m in &mut result.mods {
         if let ModValue::Number(n) = &mut m.value {

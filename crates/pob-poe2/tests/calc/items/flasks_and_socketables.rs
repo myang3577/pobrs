@@ -69,7 +69,7 @@ fn disabled_rune_line_stays_disabled_after_rebuild() -> Result<(), String> {
 
 fn life_flask_items() -> String {
     "<Items activeItemSet=\"1\">\
-     <Item id=\"1\">Rarity: UNIQUE\nTest Flask\nUltimate Life Flask\nQuality: 0\nEffect is not removed when Unreserved Life is Filled</Item>\
+     <Item id=\"1\">Rarity: UNIQUE\nTest Flask\nUltimate Life Flask\nQuality: 0\nLife Flask Effects are not removed when Unreserved Life is Filled</Item>\
      <ItemSet id=\"1\"><Slot name=\"Flask 1\" itemId=\"1\" active=\"true\"/></ItemSet></Items>"
         .to_owned()
 }

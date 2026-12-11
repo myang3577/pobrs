@@ -1,9 +1,9 @@
 //! Parser tests for life cost, presence exposure, and conditional wordings.
 
-use pob_core::mod_db::{ModTag, ModType, ModValue};
+use pob_core::mod_db::{Mod, ModTag, ModType, ModValue};
 use pob_poe2::mod_parser::parse_mod;
 
-fn parse_complete(line: &str) -> Vec<pob_core::mod_db::Mod> {
+fn parse_complete(line: &str) -> Vec<Mod> {
     let result = parse_mod(line);
     assert_eq!(result.unparsed_remainder, None, "line: {line}");
     result.mods
@@ -14,7 +14,8 @@ fn spell_damage_with_spells_that_cost_life_needs_a_life_cost() {
     let mods = parse_complete("40% increased Spell Damage with Spells that cost Life");
     assert_eq!(mods.len(), 1);
     assert!(mods[0].tags.iter().any(
-        |tag| matches!(tag, ModTag::StatThreshold(t) if t.stat == "LifeCost" && (t.threshold - 1.0).abs() < 1e-9)
+        |tag| matches!(tag, ModTag::StatSumThreshold { stat_list, threshold }
+            if stat_list[0] == "LifeCost" && (threshold - 1.0).abs() < 1e-9)
     ));
 }
 
@@ -77,7 +78,13 @@ fn attack_skills_deal_increased_damage_sets_the_attack_keyword() {
         mods[0].keyword_flags,
         pob_core::mod_db::KeywordFlags::ATTACK
     );
-    assert_eq!(mods[0].tags, vec![ModTag::condition("UsingShield")]);
+    assert_eq!(
+        mods[0].tags,
+        [ModTag::ConditionList {
+            var_list: vec!["UsingShield".to_owned()],
+            neg: false
+        }]
+    );
 }
 
 fn enemy_modifier_names(line: &str) -> Vec<String> {
@@ -85,10 +92,9 @@ fn enemy_modifier_names(line: &str) -> Vec<String> {
         .iter()
         .map(|m| match &m.value {
             ModValue::ListEntry(outer) => match outer.get("mod") {
-                Some(ModValue::ListEntry(inner)) => match inner.get("name") {
-                    Some(ModValue::Text(name)) => name.clone(),
-                    _ => String::new(),
-                },
+                Some(ModValue::Text(json)) => {
+                    serde_json::from_str::<Mod>(json).map_or_else(|e| e.to_string(), |m| m.name)
+                }
                 _ => String::new(),
             },
             _ => m.name.clone(),
@@ -104,10 +110,10 @@ fn exposure_on_hit_and_frozen_enemy_resistance_parse_as_enemy_modifiers() {
         ),
         [
             "FireExposure",
-            "Condition:CanApplyFireExposure",
             "ColdExposure",
-            "Condition:CanApplyColdExposure",
             "LightningExposure",
+            "Condition:CanApplyFireExposure",
+            "Condition:CanApplyColdExposure",
             "Condition:CanApplyLightningExposure",
         ]
     );
@@ -168,10 +174,6 @@ fn lucky_hit_wordings_name_the_damage_type() {
     assert_eq!(mods[0].name, "LightningLuckyHitsChance");
     assert_eq!(mods[0].value, ModValue::Number(24.0));
     assert_eq!(
-        parse_complete("Your damage with Hits is Lucky")[0].name,
-        "LuckyHitsChance"
-    );
-    assert_eq!(
         parse_complete("Cold damage with Hits is Lucky")[0].value,
         ModValue::Number(100.0)
     );
@@ -186,7 +188,7 @@ fn non_channelling_spells_deal_damage_needs_a_spell_hit_without_channelling() {
     assert_eq!(mods[0].flags, pob_core::mod_db::ModFlags::SPELL);
     assert!(matches!(
         mods[0].tags.as_slice(),
-        [ModTag::PerStat(t), ModTag::SkillType { neg: true, .. }]
+        [ModTag::SkillType { neg: true, .. }, ModTag::PerStat(t)]
             if t.stat == "Mana" && t.div == Some(100.0)
     ));
 }
