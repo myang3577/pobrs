@@ -1,0 +1,25 @@
+poe1/mods/# to # Added Attack Lightning Damage per # Accuracy Rating
+poe1/mods/# to # Added Cold Damage with Claw Attacks
+poe1/mods/# to # Added Cold Damage with Sword Attacks
+poe1/mods/# to # Added Fire Damage with Sword Attacks
+poe1/mods/# to # Added Lightning Damage with Claw Attacks
+poe1/mods/# to # Added Lightning Damage with Sword Attacks
+poe1/mods/#% chance to deal Double Damage if you've cast Vulnerability in the past # seconds
+poe1/mods/#% increased Accuracy Rating with Claws
+poe1/mods/#% increased Accuracy Rating with Swords
+poe1/mods/#% increased Attack Damage against Enemies with a higher percentage of their Life remaining than you
+poe1/mods/#% increased Firestorm Damage
+poe1/mods/#% increased Unearth Damage
+poe1/mods/#% of Physical Damage from Hits with this Weapon is Converted to a random Element
+poe1/mods/#% reduced Lightning Damage
+poe1/mods/+# to Accuracy Rating with Swords
+poe1/mods/Agony Crawler deals #% increased Damage
+poe1/mods/Allies within # metres gain #% increased Damage
+poe1/mods/Animated Weapons deal #% increased Damage
+poe1/mods/Gain #% of Physical Damage as a Random Element if you've cast Elemental Weakness in the past # seconds
+poe1/mods/Hits against you Overwhelm #% of Physical Damage Reduction
+poe1/mods/Hits have #% chance to ignore Enemy Physical Damage Reduction while you have Sacrificial Zeal
+poe1/mods/No Physical Damage
+poe1/mods/Sentinels of Purity deal #% increased Damage
+poe1/mods/Take # Fire Damage when you Use a Skill
+poe1/mods/Your Skills deal you #% of Mana Spent on Upfront Skill Mana Costs as Physical Damage

@@ -1,0 +1,38 @@
+poe1/tree/mastery/+0.3 metres to Melee Strike Range
+poe1/tree/mastery/+0.3 metres to Melee Strike Range with Swords
+poe1/tree/mastery/+1% Chance to Block Attack Damage per 5% Chance to Block on Equipped Shield
+poe1/tree/mastery/+1% to all maximum Elemental Resistances if Equipped Helmet, Body Armour, Gloves, and Boots all have Armour
+poe1/tree/mastery/+20% chance to Ignite, Freeze, Shock, and Poison Cursed Enemies
+poe1/tree/mastery/10% of Life Leech is Instant per Equipped Claw
+poe1/tree/mastery/10% reduced Damage over Time Taken while you have at least 20 Fortification
+poe1/tree/mastery/120% increased Critical Strike Chance with Swords / -20% to Critical Strike Multiplier with Swords
+poe1/tree/mastery/2% reduced Duration of Ailments inflicted on you per Fortification
+poe1/tree/mastery/20% chance to Defend with 200% of Armour
+poe1/tree/mastery/20% increased bonuses gained from Equipped Quiver
+poe1/tree/mastery/3% chance to Recover all Life when you Kill an Enemy
+poe1/tree/mastery/4% increased Stun and Block Recovery per Fortification
+poe1/tree/mastery/40% increased Brand Attachment range
+poe1/tree/mastery/5% of Damage from Hits is taken from your nearest Totem's Life before you
+poe1/tree/mastery/60% increased Damage with Claws against Enemies that are on Low Life
+poe1/tree/mastery/8% more Damage with Hits and Ailments against Enemies affected by at least 5 Poisons
+poe1/tree/mastery/Defend with 120% of Armour against Projectile Attacks / 5% more chance to Evade Melee Attacks
+poe1/tree/mastery/Dexterity's Accuracy Bonus instead grants +3 to Accuracy Rating per Dexterity
+poe1/tree/mastery/Enemies in your Link Beams cannot apply Elemental Ailments
+poe1/tree/mastery/Every 4 seconds, Regenerate Energy Shield equal to 1% of Evasion Rating over 1 second
+poe1/tree/mastery/Every 4 seconds, Regenerate Life equal to 1% of Armour and Evasion Rating over 1 second
+poe1/tree/mastery/Gain 25 Life per Enemy Hit with Main Hand Claw Attacks / Gain 25 Mana per Enemy Hit with Off Hand Claw Attacks
+poe1/tree/mastery/Gain Unholy Might on Block for 3 seconds
+poe1/tree/mastery/Melee Hits Fortify / -3 to maximum Fortification
+poe1/tree/mastery/Minions Hits have 50% chance to ignore Enemy Physical Damage Reduction
+poe1/tree/mastery/Minions Leech 1% of Damage as Life
+poe1/tree/mastery/Minions Penetrate 8% of Cursed Enemies' Elemental Resistances
+poe1/tree/mastery/Minions have +8% to all maximum Elemental Resistances
+poe1/tree/mastery/Minions have 15% reduced Life Recovery rate / Minions have 30% increased maximum Life
+poe1/tree/mastery/Off Hand Accuracy is equal to Main Hand Accuracy while wielding a Sword
+poe1/tree/mastery/Poisons you inflict deal Damage 20% Faster
+poe1/tree/mastery/Poisons you inflict on non-Poisoned Enemies deal 300% increased Damage
+poe1/tree/mastery/Projectiles deal 20% increased Damage with Hits and Ailments for each Enemy Pierced
+poe1/tree/mastery/Recover 3% of Life on Killing a Poisoned Enemy
+poe1/tree/mastery/Regenerate 2.5% of Life per Second if you've Detonated a Mine Recently
+poe1/tree/mastery/You can Cast 2 additional Brands
+poe1/tree/mastery/You take 40% reduced Extra Damage from Critical Strikes by Cursed Enemies

@@ -1,0 +1,60 @@
+-- Captures the effect matrix of a game. Run it in the PoB Docker container, see capture_matrix.sh.
+local game = assert(os.getenv("POB_GAME"), "POB_GAME must be set to poe1 or poe2")
+local upstream_commit = assert(os.getenv("POB_COMMIT"), "POB_COMMIT must be set")
+local dir = assert(os.getenv("MATRIX_DIR"), "MATRIX_DIR must be set")
+local jobs = assert(tonumber(os.getenv("MATRIX_JOBS")), "MATRIX_JOBS must be set to a number")
+
+dofile("HeadlessWrapper.lua")
+
+require("inflate")()
+
+local base_build = require("matrix.base_build")
+local case_builder = require("matrix.cases")
+local catalog = require("matrix.catalog")
+local output = require("matrix.output")
+local search = require("matrix.search")
+
+local KINDS = { "bases", "config", "mods", "skills", "tree", "uniques" }
+
+--- Item ID of each slot of the base builds.
+local function slot_ids(text)
+	local ids = {}
+	for name, id in text:gmatch('<Slot name="([^"]+)" itemId="(%d+)"') do
+		ids[name] = tonumber(id)
+	end
+	ids["Jewel 1"] = tonumber(text:match('<Socket nodeId="%d+" itemId="(%d+)"'))
+	return ids
+end
+
+local bases = base_build.load_all(dir .. "/builds")
+local finder = search.new(bases, jobs)
+finder.load_bases()
+for _, name in ipairs(bases.names) do
+	output.write_base(dir .. "/base-golden/" .. name .. ".json", upstream_commit, bases[name].flat)
+end
+
+local builder = case_builder.new(game, bases, catalog.load(bases), slot_ids(bases[bases.names[1]].text))
+for _, kind in ipairs(KINDS) do
+	local found, no_effect = finder.run(builder[kind]())
+	output.write_cases(dir .. "/cases/" .. kind .. ".jsonl", dir .. "/golden/" .. kind .. ".jsonl", found)
+	output.write_ids(dir .. "/no-effect/" .. kind .. ".txt", no_effect)
+	io.stderr:write(string.format("[matrix:%s] %s: %d cases, %d without effect\n", game, kind, #found, #no_effect))
+end
+
+-- Only the known cases may stop upstream.
+local expected, unexpected = {}, 0
+for _, id in ipairs(require("matrix.upstream_errors")[game]) do
+	expected[id] = true
+end
+for id, message in pairs(finder.failures) do
+	if not expected[id] then
+		unexpected = unexpected + 1
+		io.stderr:write(id, " on ", message, "\n")
+	end
+	expected[id] = nil
+end
+for id in pairs(expected) do
+	unexpected = unexpected + 1
+	io.stderr:write(id, " does not stop upstream\n")
+end
+assert(unexpected == 0, unexpected .. " differences to upstream_errors.lua")

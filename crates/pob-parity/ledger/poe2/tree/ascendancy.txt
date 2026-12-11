@@ -1,0 +1,34 @@
+poe2/tree/ascendancy/Acolyte of Chayula/Choice of Power
+poe2/tree/ascendancy/Acolyte of Chayula/Unravelling
+poe2/tree/ascendancy/Acolyte of Chayula/Waking Dream
+poe2/tree/ascendancy/Amazon/Predatory Instinct
+poe2/tree/ascendancy/Blood Mage/Blood Barbs
+poe2/tree/ascendancy/Blood Mage/Gore Spike
+poe2/tree/ascendancy/Gemling Legionnaire/Gem Studded
+poe2/tree/ascendancy/Gemling Legionnaire/Integrated Efficiency
+poe2/tree/ascendancy/Infernalist/Demonic Possession
+poe2/tree/ascendancy/Lich/Eldritch Empowerment
+poe2/tree/ascendancy/Pathfinder/Acidic Concoction
+poe2/tree/ascendancy/Pathfinder/Bleeding Concoction
+poe2/tree/ascendancy/Pathfinder/Explosive Concoction
+poe2/tree/ascendancy/Pathfinder/Fulminating Concoction
+poe2/tree/ascendancy/Pathfinder/Shattering Concoction
+poe2/tree/ascendancy/Smith of Kitava/Coal Stoker
+poe2/tree/ascendancy/Smith of Kitava/Dedication to Kitava
+poe2/tree/ascendancy/Smith of Kitava/Flowing Metal
+poe2/tree/ascendancy/Smith of Kitava/Heatproofing
+poe2/tree/ascendancy/Smith of Kitava/Internal Layer
+poe2/tree/ascendancy/Smith of Kitava/Kitavan Engraving
+poe2/tree/ascendancy/Smith of Kitava/Kitavan Imprint
+poe2/tree/ascendancy/Smith of Kitava/Leather Bindings
+poe2/tree/ascendancy/Smith of Kitava/Molten Symbol
+poe2/tree/ascendancy/Smith of Kitava/Spiked Plates
+poe2/tree/ascendancy/Smith of Kitava/Support Straps
+poe2/tree/ascendancy/Smith of Kitava/Tantalum Alloy
+poe2/tree/ascendancy/Smith of Kitava/Tribute to Utula
+poe2/tree/ascendancy/Spirit Walker/Wild Protector
+poe2/tree/ascendancy/Stormweaver/Heavy Snows
+poe2/tree/ascendancy/Warbringer/Warcaller's Bellow
+poe2/tree/ascendancy/Warbringer/Wooden Wall
+poe2/tree/ascendancy/Witchhunter/Ceremonial Ablution
+poe2/tree/ascendancy/Witchhunter/Obsessive Rituals

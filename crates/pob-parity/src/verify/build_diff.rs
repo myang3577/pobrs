@@ -8,6 +8,7 @@ use pob_core::Game;
 
 use super::evaluate_output;
 use crate::diff::{BuildParityReport, MismatchKind, compare_snapshot};
+use crate::matrix::{diff_case, is_case_id};
 use crate::snapshot::{GoldenSnapshot, StatValue};
 
 /// Inputs of [`diff_build`].
@@ -17,7 +18,7 @@ pub struct DiffOptions {
     pub corpus: PathBuf,
     /// Directory with the exported game data files.
     pub data: PathBuf,
-    /// Corpus path without extension or the builds directory.
+    /// Corpus path without extension or the builds directory, or the ID of a matrix case.
     pub build_id: String,
 }
 
@@ -58,13 +59,22 @@ fn locate_build(corpus: &Path, build_id: &str) -> Result<(Game, PathBuf, String)
     Ok((game, dir, id.to_owned()))
 }
 
-/// Calculates one build and lists its mismatched and unimplemented keys.
+/// Calculates one build or matrix case and lists its mismatched and unimplemented keys.
 ///
 /// # Errors
 ///
 /// Returns a message if the build, its golden file, or the game data cannot be loaded, or if the
 /// calculation fails.
 pub fn diff_build(options: &DiffOptions) -> Result<String, String> {
+    if is_case_id(&options.build_id) {
+        let game = match options.build_id.split('/').next() {
+            Some("poe1") => Game::Poe1,
+            Some("poe2") => Game::Poe2,
+            _ => return Err(format!("invalid case ID '{}'", options.build_id)),
+        };
+        let bundle = GameBundle::load_from_dir(game, &options.data).map_err(|e| e.to_string())?;
+        return diff_case(&options.corpus, &options.build_id, &bundle);
+    }
     let (game, dir, id) = locate_build(&options.corpus, &options.build_id)?;
     let bundle = GameBundle::load_from_dir(game, &options.data).map_err(|e| e.to_string())?;
     let golden = GoldenSnapshot::from_path(&dir.join("golden").join(format!("{id}.json")))?;

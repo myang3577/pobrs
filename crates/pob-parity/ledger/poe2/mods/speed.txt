@@ -1,0 +1,3 @@
+poe2/mods/#% increased Attack Speed per # Accuracy Rating, up to #%
+poe2/mods/#% increased Attack Speed per Enemy in Close Range
+poe2/mods/Gain #% to #% increased Movement Speed at random when Hit, until Hit again

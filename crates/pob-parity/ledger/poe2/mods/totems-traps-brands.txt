@@ -1,0 +1,4 @@
+poe2/mods/#% increased Attack and Cast Speed if you've summoned a Totem Recently
+poe2/mods/#% increased Movement Speed for # seconds on Throwing a Trap
+poe2/mods/#% of Damage from Hits is taken from your nearest Totem's Life before you
+poe2/mods/+# to Level of all Siege Ballista Skills

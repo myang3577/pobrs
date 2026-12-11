@@ -1,0 +1,3 @@
+poe1/skills/support/Overheat
+poe1/skills/support/Summon Phantasm
+poe1/skills/support/Taxation

@@ -2476,7 +2476,10 @@ dependencies = [
  "pob-core",
  "pob-data-gen",
  "pob-fixtures",
+ "pob-poe1",
+ "pob-poe2",
  "roxmltree",
+ "ruzstd",
  "serde",
  "serde_json",
 ]
