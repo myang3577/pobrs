@@ -76,7 +76,7 @@ describe("config tab", () => {
       (heading) => heading.textContent,
     );
 
-    expect(headings).toStrictEqual(["General", "When In Combat", "Enemy Stats"]);
+    expect(headings).toStrictEqual(["General", "Skill Options", "When In Combat", "Enemy Stats"]);
     fireEvent.click(screen.getByLabelText("Do you have Onslaught?"));
     await expectConfig(client, "buffOnslaught", "true");
     await vi.waitFor(() => {

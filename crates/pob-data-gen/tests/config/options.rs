@@ -16,7 +16,7 @@ fn effect(name: &str, amount: &Value) -> Value {
 
 fn option(name: &str, kind: &str, effects: &Value) -> Value {
     json!({"id": name, "name": name, "label": name, "kind": kind, "choices": [],
-        "default": null, "placeholder": null, "tooltip": null, "visibility": [], "implies": [],
+        "default": null, "heading": null, "placeholder": null, "tooltip": null, "visibility": [], "implies": [],
         "hide_if_invalid": false, "zero_applies": false, "effects": effects})
 }
 

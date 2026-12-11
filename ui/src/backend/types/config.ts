@@ -15,6 +15,8 @@ interface ConfigOption {
   /** Name of the config input. Options can share a name. */
   readonly name: string;
   readonly label: string;
+  /** Heading above the option, for example the name of its skill. */
+  readonly heading: string | null;
   readonly kind: ConfigOptionKind;
   readonly default: ConfigScalar | null;
   /** Number that an empty field stands for. */

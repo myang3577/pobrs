@@ -62,6 +62,7 @@ function parseConfigOption(value: unknown, command: string): ConfigOption {
   return {
     choices: expectArray(obj, "choices", command).map((choice) => parseChoice(choice, command)),
     default: parseDefault(obj["default"], command),
+    heading: expectNullableString(obj, "heading", command),
     hide_if_invalid: expectBoolean(obj, "hide_if_invalid", command),
     id: expectString(obj, "id", command),
     kind: parseKind(obj["kind"], command),

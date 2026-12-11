@@ -7,9 +7,10 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import { CHARACTER_CHOICES, configValue, defaultText, visibleSections } from "./options";
+import { CHARACTER_CHOICES, configValue, defaultText, groupRows, visibleSections } from "./options";
 import type { ConfigScalar, ConfigSection } from "../../../backend/types/config";
-import type { OptionRow, VisibleSection } from "./options";
+import { Fragment, useState } from "react";
+import type { OptionRow, RowGroup, VisibleSection } from "./options";
 import type { BuildEdits } from "../../../state/use-build-edits";
 import type { BuildView } from "../../../backend/types";
 import { ConfigSearchBox } from "./ConfigSearchBox";
@@ -18,7 +19,6 @@ import type { JSX } from "react";
 import { OptionControl } from "./OptionControl";
 import type { TabDrafts } from "../../../state/use-tab-drafts";
 import { customModsScope } from "../../../state/use-tab-drafts";
-import { useState } from "react";
 
 const CUSTOM_MODIFIERS = "Custom modifiers";
 const NONE = 0;
@@ -52,24 +52,38 @@ function tooltipText(tooltip: string | null, build: BuildView): string | undefin
 }
 
 function Section({ section, build, onChange, onClear }: SectionProps): JSX.Element {
+  function rowsOf(group: RowGroup): readonly JSX.Element[] {
+    return group.rows.map((row) => (
+      <div
+        key={row.option.id}
+        className="config-option"
+        title={tooltipText(row.option.tooltip, build)}
+      >
+        <OptionControl
+          option={row.option}
+          value={row.value}
+          onChange={async (value) => onChange(row, value)}
+          onClear={async () => onClear(row)}
+        />
+        {row.value.changed && <span className="badge">Changed</span>}
+      </div>
+    ));
+  }
+  function groupOf(group: RowGroup): JSX.Element {
+    if (group.heading === null) {
+      return <Fragment key={group.id}>{rowsOf(group)}</Fragment>;
+    }
+    return (
+      <div key={group.id} className="config-heading" role="group" aria-label={group.heading}>
+        <h4>{group.heading}</h4>
+        {rowsOf(group)}
+      </div>
+    );
+  }
   return (
     <details className="config-group config-section" open>
       <summary>{section.name}</summary>
-      {section.rows.map((row) => (
-        <div
-          key={row.option.id}
-          className="config-option"
-          title={tooltipText(row.option.tooltip, build)}
-        >
-          <OptionControl
-            option={row.option}
-            value={row.value}
-            onChange={async (value) => onChange(row, value)}
-            onClear={async () => onClear(row)}
-          />
-          {row.value.changed && <span className="badge">Changed</span>}
-        </div>
-      ))}
+      {groupRows(section.rows).map((group) => groupOf(group))}
     </details>
   );
 }

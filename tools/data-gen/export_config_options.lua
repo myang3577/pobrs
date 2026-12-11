@@ -61,6 +61,25 @@ return function(codec, game, script_dir)
 		return rules
 	end
 
+	-- The label rows of upstream are headings. Other options can follow the options of a heading,
+	-- so an option has the heading only if it also has the visibility rules of the heading.
+	local function has_heading(option, heading)
+		local accepted = {}
+		for _, rule in ipairs(visibility(option)) do
+			for _, value in ipairs(rule.values) do
+				accepted[rule.kind .. ":" .. value] = true
+			end
+		end
+		for _, rule in ipairs(visibility(heading)) do
+			local shared = false
+			for _, value in ipairs(rule.values) do
+				shared = shared or accepted[rule.kind .. ":" .. value]
+			end
+			if not shared then return false end
+		end
+		return true
+	end
+
 	local function implied_conditions(option)
 		local rules = {}
 		for _, name in ipairs(option.implyCondList or {}) do
@@ -75,8 +94,10 @@ return function(codec, game, script_dir)
 		return rules
 	end
 
+	local heading
 	for index, option in ipairs(options) do
 		if option.section then
+			heading = nil
 			section = { name = plain(option.section), options = {} }
 			sections[#sections + 1] = section
 		elseif option.var then
@@ -99,6 +120,7 @@ return function(codec, game, script_dir)
 				id = tostring(index),
 				name = option.var,
 				label = plain(option.label),
+				heading = heading and has_heading(option, heading) and plain(heading.label) or nil,
 				kind = option.type,
 				default = default,
 				placeholder = option.defaultPlaceholderState,
@@ -108,6 +130,8 @@ return function(codec, game, script_dir)
 				hide_if_invalid = option.hideIfInvalid == true,
 				zero_applies = effects.zero_applies(option.type),
 			}, { choices = array(choices), effects = effects.of_option(option) })
+		elseif option.label then
+			heading = option
 		end
 	end
 	for index, entry in ipairs(sections) do

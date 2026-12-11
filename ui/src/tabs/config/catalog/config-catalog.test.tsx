@@ -78,6 +78,20 @@ describe("config options", () => {
     expect(screen.getByLabelText<HTMLInputElement>("Rage:").value).toBe("");
   });
 
+  it("shows the skill of options that have the same label", async () => {
+    const client = await openConfig();
+    expect(screen.getAllByLabelText("Bypass CD?")).toHaveLength(2);
+    const flicker = screen.getByRole("group", { name: "Flicker Strike:" });
+    fireEvent.click(within(flicker).getByLabelText("Bypass CD?"));
+    await expectSaved(client, "FlickerStrikeBypassCD", ["true"]);
+    await expectSaved(client, "SnipeBypassCD", []);
+    const other = screen.getByLabelText("Added Damage?");
+    expect(other.closest("[role=group]")).toBeNull();
+
+    search("flicker");
+    expect(screen.getAllByLabelText("Bypass CD?")).toHaveLength(1);
+  });
+
   it("saves only values that are not the default", async () => {
     const client = await openConfig("PoE 2");
     const beira = screen.getByLabelText<HTMLInputElement>("Act 1: Clearfell");

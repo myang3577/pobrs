@@ -56,7 +56,7 @@ fn complete_config_option(option: Value) -> Value {
     let name = &option["name"];
     let mut option = with_usual(
         json!({"id": name, "label": name, "kind": "check", "choices": [], "default": null,
-            "placeholder": null, "tooltip": null, "visibility": [], "implies": [],
+            "heading": null, "placeholder": null, "tooltip": null, "visibility": [], "implies": [],
             "hide_if_invalid": false, "zero_applies": false, "effects": []}),
         option,
     );

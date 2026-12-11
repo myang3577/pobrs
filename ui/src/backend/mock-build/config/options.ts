@@ -17,6 +17,7 @@ function mockOption(base: OptionBase, extra: Partial<ConfigOption> = {}): Config
   return {
     choices: [],
     default: null,
+    heading: null,
     hide_if_invalid: false,
     id: base.name,
     placeholder: null,
@@ -80,6 +81,14 @@ const POE1_SECTIONS: readonly ConfigSection[] = [
       list(["pantheonMajorGod", "Major God:"], POE1_MAJOR_GODS, "None"),
       list(["pantheonMinorGod", "Minor God:"], POE1_MINOR_GODS, "None"),
       mockOption({ kind: "count", label: "Time spent stationary", name: "conditionStationary" }),
+    ],
+  },
+  {
+    name: "Skill Options",
+    options: [
+      check("FlickerStrikeBypassCD", "Bypass CD?", { heading: "Flicker Strike:" }),
+      check("SnipeBypassCD", "Bypass CD?", { heading: "Snipe:" }),
+      check("flameWallAddedDamage", "Added Damage?"),
     ],
   },
   {

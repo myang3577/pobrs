@@ -119,12 +119,24 @@ label.check {
   cursor: pointer;
 }
 
+.config-heading {
+  break-inside: avoid;
+}
+
+.config-heading h4 {
+  margin: 0.4rem 0 0.1rem;
+}
+
 .config-option {
   display: flex;
   align-items: center;
   gap: 0.5rem;
   padding: 0.2rem 0;
   break-inside: avoid;
+}
+
+.config-heading .config-option {
+  padding-left: 0.75rem;
 }
 
 .custom-mods {

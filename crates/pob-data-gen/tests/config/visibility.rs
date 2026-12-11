@@ -17,7 +17,7 @@ fn sections(rules: &[(&str, &str)]) -> Result<Vec<ConfigSection>, serde_json::Er
         .map(|(kind, value)| {
             let name = format!("{kind}:{value}");
             json!({"id": name, "name": name, "label": name, "kind": "check", "choices": [],
-                "default": null, "placeholder": null, "tooltip": null, "implies": [],
+                "default": null, "heading": null, "placeholder": null, "tooltip": null, "implies": [],
                 "visibility": [{"kind": kind, "values": [value]}], "hide_if_invalid": false,
                 "zero_applies": false, "effects": []})
         })

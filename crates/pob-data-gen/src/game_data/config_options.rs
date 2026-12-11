@@ -30,6 +30,8 @@ pub struct ConfigOption {
     pub name: String,
     /// Display label.
     pub label: String,
+    /// Heading above the option, for example the name of its skill.
+    pub heading: Option<String>,
     /// Input type.
     pub kind: ConfigOptionKind,
     /// List entries in display order.

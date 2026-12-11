@@ -11,6 +11,7 @@ import { visibleSections } from "./options";
 const COUNT: ConfigOption = {
   choices: [],
   default: null,
+  heading: null,
   hide_if_invalid: false,
   id: "7",
   kind: "count",

@@ -26,6 +26,8 @@ pub struct ConfigOptionView {
     pub name: String,
     /// Display label.
     pub label: String,
+    /// Heading above the option, for example the name of its skill.
+    pub heading: Option<String>,
     /// Control type.
     pub kind: ConfigOptionKind,
     /// Entries of a list.
@@ -66,6 +68,7 @@ impl From<&ConfigOption> for ConfigOptionView {
             id: option.id.clone(),
             name: option.name.clone(),
             label: option.label.clone(),
+            heading: option.heading.clone(),
             kind: option.kind,
             choices: option.choices.iter().map(Into::into).collect(),
             default: option.default.clone(),

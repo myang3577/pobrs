@@ -25,6 +25,14 @@ interface VisibleSection {
   readonly rows: readonly OptionRow[];
 }
 
+/** Successive rows below the same heading, or without a heading. */
+interface RowGroup {
+  /** Id of the first option. */
+  readonly id: string;
+  readonly heading: string | null;
+  readonly rows: readonly OptionRow[];
+}
+
 interface OptionFilter {
   readonly query: string;
   /** Whether the options that the build does not use show as well. */
@@ -32,6 +40,7 @@ interface OptionFilter {
 }
 
 const NONE = 0;
+const LAST = -1;
 
 type CharacterChoice = keyof SetCharacterChoicesInput;
 
@@ -127,6 +136,7 @@ function matchesQuery(section: ConfigSection, option: ConfigOption, query: strin
     section.name,
     option.name,
     option.label,
+    option.heading ?? "",
     ...option.choices.map(({ label }) => label),
   ].some((text) => text.toLowerCase().includes(needle));
 }
@@ -161,6 +171,20 @@ function visibleSections(
     .filter(({ rows }) => rows.length > NONE);
 }
 
+/** The rows of a section in their order, by heading. */
+function groupRows(rows: readonly OptionRow[]): readonly RowGroup[] {
+  const groups: { heading: string | null; id: string; rows: OptionRow[] }[] = [];
+  for (const row of rows) {
+    const last = groups.at(LAST);
+    if (last?.heading === row.option.heading) {
+      last.rows.push(row);
+    } else {
+      groups.push({ heading: row.option.heading, id: row.option.id, rows: [row] });
+    }
+  }
+  return groups;
+}
+
 function configValue(value: ConfigScalar): ConfigValue {
   if (typeof value === "boolean") {
     return { type: "bool", value };
@@ -171,5 +195,5 @@ function configValue(value: ConfigScalar): ConfigValue {
   return { type: "text", value };
 }
 
-export { CHARACTER_CHOICES, configValue, defaultText, visibleSections };
-export type { OptionRow, VisibleSection };
+export { CHARACTER_CHOICES, configValue, defaultText, groupRows, visibleSections };
+export type { OptionRow, RowGroup, VisibleSection };
