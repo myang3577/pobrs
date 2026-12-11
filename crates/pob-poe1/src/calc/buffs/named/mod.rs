@@ -1,6 +1,8 @@
 //! Named global buffs applied after skills and flasks (`Onslaught`, `Arcane Surge`, and
 //! `Consecrated Ground`).
 
+mod might;
+
 use pob_core::mod_db::{EvalConfig, Mod, ModFlags, ModStore, ModTag, ModType, MultiplierTag};
 
 use crate::calc::output::Poe1CalcOutput;
@@ -170,6 +172,7 @@ pub(super) fn apply_named_buffs(env: &mut Env<'_>, out: &mut Poe1CalcOutput) {
             .add_mod(Mod::number("MovementSpeed", ModType::Inc, effect).with_source("Onslaught"));
     }
     tailwind(env, &cfg);
+    might::apply(env);
     if has_condition(env, "CanHaveSoulEater") {
         soul_eater(env, &cfg);
     }

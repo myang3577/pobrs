@@ -31,6 +31,7 @@ use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeClass, TreeNode};
 
 use super::buffs::enemy_ailments::SkillAilments;
 use super::buffs::flasks;
+use super::buffs::gems::guardian::GuardianEffects;
 use super::buffs::gems::minion_buffs::MinionBuff;
 use super::cluster;
 use super::config::Config;
@@ -79,6 +80,8 @@ pub(super) struct Env<'a> {
     pub(super) minion_buffs: Vec<MinionBuff>,
     /// Modifiers that the spectres of the player give to its minions.
     pub(super) spectre_mods: Vec<Mod>,
+    /// Effects of the items of the Animated Guardian.
+    pub(super) guardian: Option<GuardianEffects>,
     /// Names of the keystones that the player has (`keystonesAdded`).
     pub(super) keystones: Vec<String>,
     /// Whether the actor is a minion of the player.
@@ -525,6 +528,7 @@ pub(super) fn build_env<'a>(
         flask_recoveries,
         minion_buffs: Vec::new(),
         spectre_mods: Vec::new(),
+        guardian: None,
         keystones,
         is_minion: false,
     })

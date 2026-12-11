@@ -6,7 +6,7 @@
 //! calculation does not read `ScorchOverride`, so the conversion has no effect today.
 
 use pob_core::build_xml::{BuildDocument, GemSpec, ItemSet, RawItem, SkillGroup};
-use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore};
+use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModType};
 use pob_data_gen::game_data::SkillDef;
 
 use super::buff_effect::skill_type_cfg;
@@ -38,6 +38,17 @@ const GUARDIAN_SLOTS: [&str; 6] = [
 /// The modifiers of the items that the active Animate Guardian wears.
 pub(in crate::calc) struct Guardian {
     db: ModDB<'static>,
+}
+
+/// The effects of the items of the Guardian.
+pub(in crate::calc) struct GuardianEffects {
+    pub(in crate::calc) auras: Vec<Mod>,
+    /// Auras that affect the Guardian itself.
+    pub(in crate::calc) own_auras: Vec<Mod>,
+    /// Whether the auras affect the allies of the Guardian.
+    pub(in crate::calc) shares_auras: bool,
+    /// The modifiers that the enemy already has.
+    pub(in crate::calc) enemy_modifiers: Vec<Mod>,
 }
 
 /// True when `skill` is a Guardian that `DisableSkill` does not disable
@@ -162,19 +173,39 @@ impl Guardian {
         }
     }
 
-    /// Adds the `ExtraAura` modifiers of the Guardian items to the player. Auras for allies
-    /// only still affect the player, and they do not count as a buff on the player.
+    /// Adds the `ExtraAura` modifiers of the Guardian items to the player, and keeps them for its
+    /// minions. Auras for allies only still affect the player, and they do not count as a buff on
+    /// the player.
     pub(in crate::calc) fn apply_extra_auras(&self, env: &mut Env<'_>) {
         let cfg = EvalConfig::default();
-        let affects_allies = !self.db.flag(&["SelfAurasCannotAffectAllies"], &cfg);
-        if !affects_allies || env.db.flag(&["AlliesAurasCannotAffectSelf"], &cfg) {
-            return;
-        }
-        for val in self.db.list(&["ExtraAura"], &cfg) {
-            if let Some((mut inner, _, _)) = decode_aura_entry(&val) {
-                scale_mod_in_place(&mut inner, buff_effect_scale(env));
-                env.db.add_mod(inner);
+        let entries = self.db.list(&["ExtraAura"], &cfg);
+        let auras: Vec<(Mod, bool)> = entries
+            .iter()
+            .filter_map(|entry| {
+                decode_aura_entry(entry).map(|(m, only_allies, _)| (m, only_allies))
+            })
+            .collect();
+        let shared = !self.db.flag(&["SelfAurasCannotAffectAllies"], &cfg);
+        if shared && !env.db.flag(&["AlliesAurasCannotAffectSelf"], &cfg) {
+            let scale = buff_effect_scale(env);
+            for (m, _) in &auras {
+                let mut m = m.clone();
+                scale_mod_in_place(&mut m, scale);
+                env.db.add_mod(m);
             }
         }
+        let own = auras.iter().filter(|(_, only_allies)| !only_allies);
+        let enemy_modifiers = self
+            .db
+            .tabulate(Some(ModType::List), &["EnemyModifier"], &cfg)
+            .into_iter()
+            .map(|entry| entry.source_mod)
+            .collect();
+        env.guardian = Some(GuardianEffects {
+            own_auras: own.map(|(m, _)| m.clone()).collect(),
+            auras: auras.into_iter().map(|(m, _)| m).collect(),
+            shares_auras: shared,
+            enemy_modifiers,
+        });
     }
 }

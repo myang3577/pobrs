@@ -105,6 +105,12 @@ impl<'a> Minion<'a> {
             out: Poe1CalcOutput::default(),
             limit: limit.map(|name| active_limit(env, &summon_db, &cfg, name)),
         };
+        if minion.kind.id == buffs::GUARDIAN
+            && let Some(guardian) = &env.guardian
+        {
+            let applied = guardian.enemy_modifiers.clone();
+            minion.env.applied_enemy_modifiers = applied;
+        }
         defence::minion_attributes(&mut minion.env, &mut minion.out);
         Some(minion)
     }
@@ -113,7 +119,7 @@ impl<'a> Minion<'a> {
     pub(in crate::calc) fn apply_buffs(&mut self, env: &Env<'_>) {
         let own = casts::own_buffs(self);
         buffs::apply_buffs(env, &own, &mut self.env.db);
-        buffs::apply_extra_auras(env, &mut self.env.db);
+        buffs::apply_extra_auras(env, self.kind.id, &mut self.env.db);
     }
 
     /// Skills that a minion uses when it appears hit at the rate `summons_per_second`.
@@ -265,6 +271,7 @@ fn actor_env<'e>(env: &'e Env<'_>, db: ModDB<'e>, gear: Vec<SlotItem>) -> Env<'e
         flask_recoveries: PendingFlaskRecoveries::default(),
         minion_buffs: Vec::new(),
         spectre_mods: Vec::new(),
+        guardian: None,
         keystones: Vec::new(),
         is_minion: true,
     }

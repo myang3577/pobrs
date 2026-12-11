@@ -10,6 +10,9 @@ use crate::calc::buffs::{decode_aura_entry, merge_mods};
 use crate::calc::modlib::scale_mod_with;
 use crate::calc::setup::Env;
 
+/// Minion type of the Animated Guardian.
+pub(super) const GUARDIAN: &str = "AnimatedArmour";
+
 /// Modifiers of the `MinionModifier` lists in `summon_db` for the minion `minion_id`.
 pub(super) fn minion_modifiers(
     env: &Env<'_>,
@@ -52,6 +55,12 @@ fn unpack(
         return None;
     };
     let mut inner: Mod = serde_json::from_str(payload).ok()?;
+    // The effect of a jewel scales the value of the entry.
+    if let Some(scaled @ ModValue::Number(_)) = fields.get("value")
+        && matches!(inner.value, ModValue::Number(_))
+    {
+        inner.value = scaled.clone();
+    }
     if !source_mod.tags.is_empty() {
         source_mod.value = inner.value;
         inner.value = db.eval_mod(&source_mod, cfg)?;
@@ -98,18 +107,33 @@ pub(super) fn apply_buffs(player: &Env<'_>, own: &[MinionBuff], db: &mut ModDB<'
     db.add_list(&player.spectre_mods);
 }
 
-/// Gives the auras of the modifiers of `player` to the minion with the modifiers `db`.
-pub(super) fn apply_extra_auras(player: &Env<'_>, db: &mut ModDB<'_>) {
+/// Gives the auras of the modifiers of `player` and of its Guardian to the minion `minion_id` with
+/// the modifiers `db`.
+pub(super) fn apply_extra_auras(player: &Env<'_>, minion_id: &str, db: &mut ModDB<'_>) {
     let global = EvalConfig::default();
-    if player.db.flag(&["SelfAurasCannotAffectAllies"], &global) {
-        return;
+    if !player.db.flag(&["SelfAurasCannotAffectAllies"], &global) {
+        let auras = player.db.list(&["ExtraAura"], &global);
+        let auras = auras.iter().filter_map(decode_aura_entry);
+        add_auras(player, auras.map(|(m, _, _)| m), db);
     }
+    let Some(guardian) = &player.guardian else {
+        return;
+    };
+    let auras = if minion_id == GUARDIAN {
+        guardian.own_auras.clone()
+    } else if guardian.shares_auras && !db.flag(&["AlliesAurasCannotAffectSelf"], &global) {
+        guardian.auras.clone()
+    } else {
+        Vec::new()
+    };
+    add_auras(player, auras.into_iter(), db);
+}
+
+fn add_auras(player: &Env<'_>, auras: impl Iterator<Item = Mod>, db: &mut ModDB<'_>) {
     let (inc, more) = effect_on_self(db, &MINION_AURA_EFFECT);
     let scale = (1.0 + inc / 100.0) * more;
-    for value in player.db.list(&["ExtraAura"], &global) {
-        if let Some((mut m, _, _)) = decode_aura_entry(&value) {
-            scale_mod_with(&mut m, scale, &player.db.state);
-            db.add_mod(m);
-        }
+    for mut m in auras {
+        scale_mod_with(&mut m, scale, &player.db.state);
+        db.add_mod(m);
     }
 }
