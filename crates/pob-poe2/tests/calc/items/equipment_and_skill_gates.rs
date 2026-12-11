@@ -220,6 +220,20 @@ fn apply_allocates_deduplicates_tree_and_kalandra_ring() -> Result<(), String> {
     let doc_ring = BuildDocument::parse(&xml_ring_only).map_err(|e| e.to_string())?;
     let out_ring = calculate_build(&doc_ring, &tree, &data, &constants).output;
     assert_eq!(num(&out_ring, "Str")?, 30.0);
+
+    let custom = "<Input name=\"customMods\" string=\"Allocates Strong Notable&#10;Allocates Strong Notable\"/>";
+    for nodes in ["", "10"] {
+        let xml_custom = xml
+            .replace("nodes=\"10\"", &format!("nodes=\"{nodes}\""))
+            .replace(
+                "<ConfigSet id=\"1\"></ConfigSet>",
+                &format!("<ConfigSet id=\"1\">{custom}</ConfigSet>"),
+            );
+        let xml_custom = xml_custom.replace("Allocates Strong Notable</Item>", "</Item>");
+        let doc_custom = BuildDocument::parse(&xml_custom).map_err(|e| e.to_string())?;
+        let out_custom = calculate_build(&doc_custom, &tree, &data, &constants).output;
+        assert_eq!(num(&out_custom, "Str")?, 30.0);
+    }
     Ok(())
 }
 
