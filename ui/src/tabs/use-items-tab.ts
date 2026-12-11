@@ -21,8 +21,8 @@ import type {
 } from "../backend/types";
 import type { SharedItemQueries, SharedItems } from "./items/pool/shared/use-shared-items";
 import type { BuildEdits } from "../state/use-build-edits";
-import { equipmentSlots } from "./items/doll/equipment-slots";
-import { parseGearSocketSlot } from "./items/doll/gear-sockets";
+import { equipmentSlots } from "./items/doll/slots/equipment-slots";
+import { parseGearSocketSlot } from "./items/doll/slots/gear-sockets";
 import { useAnointRankSettings } from "./items/editor-tools/crafting/anoint/anoint-rank-settings";
 import { useGameList } from "./use-game-list";
 import { useSharedItems } from "./items/pool/shared/use-shared-items";
@@ -53,6 +53,14 @@ interface ItemsTabProps {
     | undefined;
 }
 
+/** `slot` when the build can use it. */
+function selectableSlot(slot: string, slots: readonly string[]): string | undefined {
+  if (slots.includes(parseGearSocketSlot(slot)?.parent ?? slot)) {
+    return slot;
+  }
+  return undefined;
+}
+
 function selectedSlotState(
   build: BuildView | undefined,
   slot: string,
@@ -64,18 +72,28 @@ function selectedSlotState(
   readonly items: BuildView["items"];
   readonly selected: BuildView["items"][number] | undefined;
   readonly selectedBuildItem: BuildView["all_items"][number] | undefined;
+  readonly selectedSlot: string;
 } {
   const slots = equipmentSlots(game, build);
   // An item in a slot that the build cannot use stays in the build, and the list of all items shows
   // It.
-  const items = (build?.items ?? []).filter((item) =>
-    slots.includes(parseGearSocketSlot(item.slot)?.parent ?? item.slot),
+  const items = (build?.items ?? []).filter(
+    (item) => selectableSlot(item.slot, slots) !== undefined,
   );
   const allItems = build?.all_items ?? [];
-  const selected = items.find((item) => item.slot === slot) ?? items[0];
+  const selectedSlot = selectableSlot(slot, slots) ?? items[0]?.slot ?? slots[0] ?? "";
+  const selected = items.find((item) => item.slot === selectedSlot);
   const selectedBuildItem = allItems.find((entry) => entry.id === selected?.id);
   const characterRunes = build?.character_runes ?? [];
-  return { allItems, characterRunes, equipmentSlots: slots, items, selected, selectedBuildItem };
+  return {
+    allItems,
+    characterRunes,
+    equipmentSlots: slots,
+    items,
+    selected,
+    selectedBuildItem,
+    selectedSlot,
+  };
 }
 
 function clusterCrafterProps(
@@ -115,6 +133,7 @@ interface ItemsTabState {
   readonly runes: readonly RuneOption[];
   readonly selected: BuildView["items"][number] | undefined;
   readonly selectedBuildItem: BuildView["all_items"][number] | undefined;
+  readonly selectedSlot: string;
   readonly handleAffixOpenChange: (open: boolean) => void;
   readonly handleCraftOpenChange: (open: boolean) => void;
   readonly handleSelectSlot: (slot: string) => void;

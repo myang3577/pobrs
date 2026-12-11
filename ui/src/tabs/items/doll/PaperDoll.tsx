@@ -23,7 +23,7 @@ import { ConsumableToggle } from "./ConsumableToggle";
 import { DollSlot } from "./DollSlot";
 import { DollTooltip } from "./DollTooltip";
 import { GearSocketChips } from "./GearSocketChips";
-import { gearSocketsByParent } from "./gear-sockets";
+import { gearSocketsByParent } from "./slots/gear-sockets";
 import { isToggleableConsumableSlot } from "../../../header/game-metadata";
 import { useState } from "react";
 
@@ -32,7 +32,7 @@ interface PaperDollProps {
   /** Slots that the build can use. */
   readonly slots: readonly string[];
   readonly items: readonly ItemView[];
-  readonly selected: ItemView | undefined;
+  readonly selectedSlot: string;
   /** Whether weapon set II is active. The swap weapons show in the weapon cells then. */
   readonly useSecondWeaponSet: boolean;
   readonly onSelect: (slot: string) => void;
@@ -88,7 +88,7 @@ function PaperDoll({
   game,
   slots,
   items,
-  selected,
+  selectedSlot,
   useSecondWeaponSet,
   onSelect,
   onToggleFlask,
@@ -110,7 +110,7 @@ function PaperDoll({
         key={slot}
         slot={slot}
         item={item}
-        selected={item !== undefined && item === selected}
+        selected={slot === selectedSlot}
         inactive={toggleable && !item.active}
         style={ownStyle(style, wrapped)}
         onSelect={onSelect}
@@ -133,7 +133,7 @@ function PaperDoll({
             parent={slot}
             sockets={sockets}
             bySlot={bySlot}
-            selected={selected}
+            selectedSlot={selectedSlot}
             onSelect={onSelect}
             onPreview={handlePreview}
             onPreviewEnd={handlePreviewEnd}

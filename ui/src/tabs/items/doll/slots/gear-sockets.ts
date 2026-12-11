@@ -1,8 +1,8 @@
 // Sockets of gear that hold jewels, like PoB's item slots: `<slot> Abyssal Socket N` in PoE 1 and
 // `<slot> Jewel Socket N` in PoE 2.
 
-import type { Game } from "../../../backend/types";
-import { parseItemDisplay } from "../card/item-display";
+import type { Game } from "../../../../backend/types";
+import { parseItemDisplay } from "../../card/item-display";
 
 type GearSocketKind = "Abyssal" | "Jewel";
 

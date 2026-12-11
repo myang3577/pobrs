@@ -5,7 +5,7 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
 import type { Game, ItemView } from "../../../backend/types";
-import { gearSocketsLabel, parseGearSocketSlot } from "./gear-sockets";
+import { gearSocketsLabel, parseGearSocketSlot } from "./slots/gear-sockets";
 import type { JSX } from "react";
 
 interface GearSocketChipsProps {
@@ -14,7 +14,7 @@ interface GearSocketChipsProps {
   /** Socket slot names of `parent`, in socket order. */
   readonly sockets: readonly string[];
   readonly bySlot: ReadonlyMap<string, ItemView>;
-  readonly selected: ItemView | undefined;
+  readonly selectedSlot: string;
   readonly onSelect: (slot: string) => void;
   readonly onPreview: (item: ItemView) => void;
   readonly onPreviewEnd: () => void;
@@ -36,7 +36,7 @@ function GearSocketChips({
   parent,
   sockets,
   bySlot,
-  selected,
+  selectedSlot,
   onSelect,
   onPreview,
   onPreviewEnd,
@@ -57,7 +57,7 @@ function GearSocketChips({
             type="button"
             className={chipClassName(item !== undefined)}
             aria-label={`${slot}: ${item?.title ?? "empty"}`}
-            aria-pressed={item !== undefined && item === selected}
+            aria-pressed={slot === selectedSlot}
             onClick={() => {
               onSelect(slot);
             }}

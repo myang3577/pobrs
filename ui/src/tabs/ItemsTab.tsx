@@ -7,13 +7,13 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 
 import { EquipCustomItemForm } from "./items/EquipCustomItemForm";
-import { EquipmentSlots } from "./items/doll/equipment-slots";
+import { EquipmentSlots } from "./items/doll/slots/equipment-slots";
 import { EquippedItemNavigator } from "./items/doll/EquippedItemNavigator";
-import { ItemEditor } from "./items/ItemEditor";
 import { ItemPool } from "./items/pool/ItemPool";
 import { ItemSetControls } from "./sets/ItemSetControls";
 import type { ItemsTabProps } from "./use-items-tab";
 import type { JSX } from "react";
+import { SelectedSlot } from "./items/doll/slots/SelectedSlot";
 import { SharedItemList } from "./items/pool/shared/SharedItemList";
 import { useItemsTabState } from "./use-items-tab";
 
@@ -48,35 +48,13 @@ function ItemsTab(props: ItemsTabProps): JSX.Element {
             characterRunes={view.characterRunes}
             onSetCharacterRune={edits.handleSetCharacterRune}
             items={view.items}
-            selected={view.selected}
+            selectedSlot={view.selectedSlot}
             useSecondWeaponSet={build?.use_second_weapon_set ?? false}
             onSelect={view.handleSelectSlot}
             onToggleFlask={edits.handleToggleFlask}
             onUnequip={edits.handleUnequipSlot}
           />
-          {view.selected !== undefined && (
-            <ItemEditor
-              key={`${view.selected.slot}:${view.selected.id}`}
-              buildRevision={buildRevision}
-              game={view.activeGame}
-              loaded={loaded}
-              item={view.selected}
-              controls={view.selectedBuildItem?.controls}
-              tree={props.tree}
-              listBaseItems={listBaseItems}
-              availableItemAffixes={props.availableItemAffixes}
-              rankAnoints={props.rankAnoints}
-              anointRankSettings={view.anointRankSettings}
-              runesCatalog={view.runes}
-              controlHandlers={edits}
-              craftOpen={view.craftOpen}
-              onCraftOpenChange={view.handleCraftOpenChange}
-              affixOpen={view.affixOpen}
-              onAffixOpenChange={view.handleAffixOpenChange}
-              onSave={edits.handleUpdateItemText}
-              onPreview={edits.handlePreviewUpdateItemText}
-            />
-          )}
+          <SelectedSlot tab={props} view={view} />
         </div>
         <ItemPool
           buildRevision={buildRevision}

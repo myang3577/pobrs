@@ -4,9 +4,9 @@
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { gearSocketCountOf, gearSocketsByParent } from "./gear-sockets";
-import type { ItemView } from "../../../backend/types";
-import { PaperDoll } from "./PaperDoll";
-import { parseMockItemCraftState } from "../../../backend/mock-build/item-controls";
+import type { ItemView } from "../../../../backend/types";
+import { PaperDoll } from "../PaperDoll";
+import { parseMockItemCraftState } from "../../../../backend/mock-build/item-controls";
 
 const STYGIAN_RAW = "Rarity: RARE\nGlyph Cord\nStygian Vise\nHas 1 Abyssal Socket\n+40 to Strength";
 const HELMET_RAW = "Rarity: RARE\nDusk Cowl\nHubris Circlet\nSockets: B-B A";
@@ -67,7 +67,7 @@ function renderDoll(): ReturnType<typeof vi.fn<(slot: string) => void>> {
       game="poe1"
       slots={GEAR_SLOTS}
       items={ITEMS}
-      selected={undefined}
+      selectedSlot=""
       useSecondWeaponSet={false}
       onSelect={onSelect}
       onToggleFlask={vi.fn<(slot: string) => Promise<boolean>>()}

@@ -8,7 +8,7 @@ import type { Game, ItemRankStat } from "../../../backend/types";
 import type { JSX } from "react";
 import { TypeSelect } from "../TypeSelect";
 import { UniqueRankBar } from "./UniqueRankBar";
-import { useEquipmentSlots } from "../doll/equipment-slots";
+import { useEquipmentSlots } from "../doll/slots/equipment-slots";
 
 interface UniqueFilterState {
   readonly query: string;

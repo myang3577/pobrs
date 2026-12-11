@@ -11,7 +11,7 @@ import { isToggleableConsumableSlot } from "../../header/game-metadata";
 interface ItemListProps {
   readonly game: Game;
   readonly items: readonly ItemView[];
-  readonly selected: ItemView | undefined;
+  readonly selectedSlot: string;
   readonly onSelect: (slot: string) => void;
   readonly onToggleFlask: (slot: string) => Promise<boolean>;
   readonly onUnequip: (slot: string) => Promise<boolean>;
@@ -28,7 +28,7 @@ function itemRowClass(isConsumable: boolean, active: boolean): string {
 function ItemList({
   game,
   items,
-  selected,
+  selectedSlot,
   onSelect,
   onToggleFlask,
   onUnequip,
@@ -42,7 +42,7 @@ function ItemList({
             <button
               type="button"
               className="item-select"
-              aria-pressed={item === selected}
+              aria-pressed={item.slot === selectedSlot}
               onClick={() => {
                 onSelect(item.slot);
               }}

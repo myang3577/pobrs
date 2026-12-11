@@ -14,7 +14,7 @@ import {
 import { ItemPool } from "./ItemPool";
 import { compatibleSlotsForItem } from "../../../header/item-slots";
 import { createDeferred } from "../../../testing/test-support";
-import { equipmentSlots } from "../doll/equipment-slots";
+import { equipmentSlots } from "../doll/slots/equipment-slots";
 import { poolPreviewSlots } from "./pool-slot";
 
 interface PoolItemSpec {

@@ -3,7 +3,7 @@
 
 import type { BuildItemView, Game, TreeJewelSocketView } from "../../../backend/types";
 import { MAX_COMPARE_SLOTS, isInactiveWeaponSlot } from "../card/slot-diff";
-import { gearSocketsByParent, parseGearSocketSlot } from "../doll/gear-sockets";
+import { gearSocketsByParent, parseGearSocketSlot } from "../doll/slots/gear-sockets";
 import { compatibleSlotsForItem } from "../../../header/item-slots";
 
 const EMPTY_LENGTH = 0;
@@ -46,6 +46,14 @@ function fitsGearSocket(item: BuildItemView, game: Game | undefined): boolean {
     return item.craft_state.rarity.toUpperCase() !== "UNIQUE";
   }
   return ABYSS_JEWEL_BASE.test(item.craft_state.base_name);
+}
+
+/** Whether `slot` accepts an item of the build. */
+function fitsSlot(item: BuildItemView, game: Game, slot: string): boolean {
+  if (parseGearSocketSlot(slot) !== undefined) {
+    return fitsGearSocket(item, game);
+  }
+  return !item.is_jewel && item.compatible_slots.includes(slot);
 }
 
 /** Whether `slot` is not of the inactive weapon set. */
@@ -183,6 +191,7 @@ export {
   collectSocketSlots,
   collectOccupiedSlots,
   collectSocketedIds,
+  fitsSlot,
   isItemInUse,
   matchesPoolFilter,
   poolPreviewSlots,

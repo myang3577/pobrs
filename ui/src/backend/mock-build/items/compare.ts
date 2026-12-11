@@ -7,7 +7,7 @@
 
 import type { BuildView, ComparedItem, ItemComparison, StatDelta } from "../../types";
 import { compatibleSlotsForItem } from "../../../header/item-slots";
-import { equipmentSlots } from "../../../tabs/items/doll/equipment-slots";
+import { equipmentSlots } from "../../../tabs/items/doll/slots/equipment-slots";
 import { isMockJewelText } from "../item-pool";
 import { parseMockItemCraftState } from "../item-controls";
 

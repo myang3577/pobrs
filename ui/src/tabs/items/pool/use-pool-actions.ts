@@ -18,7 +18,7 @@ import {
 import { sortPoolItems, unusedItemIds } from "./list/pool-order";
 import type { PoolSort } from "./list/pool-order";
 import type { PreviewSlotContext } from "./pool-slot";
-import { useEquipmentSlots } from "../doll/equipment-slots";
+import { useEquipmentSlots } from "../doll/slots/equipment-slots";
 import { useItemComparisons } from "../card/computed/use-item-comparisons";
 import { useState } from "react";
 

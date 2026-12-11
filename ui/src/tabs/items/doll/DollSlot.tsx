@@ -49,6 +49,7 @@ function DollSlot({
         className="doll-slot doll-slot-empty"
         style={style}
         aria-label={`${slot}: empty`}
+        aria-pressed={selected}
         onClick={() => {
           onSelect(slot);
         }}

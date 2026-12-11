@@ -9,7 +9,7 @@ import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import type { Mock } from "vitest";
 import { PaperDoll } from "./PaperDoll";
-import { equipmentSlots } from "./equipment-slots";
+import { equipmentSlots } from "./slots/equipment-slots";
 import { parseMockItemCraftState } from "../../../backend/mock-build/item-controls";
 
 function item(slot: string, rarity: string, title: string): Omit<ItemView, "id"> {
@@ -45,7 +45,7 @@ interface DollOptions {
   readonly game?: Game;
   readonly items?: readonly ItemView[];
   readonly slots?: readonly string[];
-  readonly selected?: ItemView | undefined;
+  readonly selectedSlot?: string;
   readonly useSecondWeaponSet?: boolean;
   readonly onToggleFlask?: (slot: string) => Promise<boolean>;
 }
@@ -62,7 +62,7 @@ function renderDoll(options: DollOptions): Mock<(slot: string) => void> {
       game={options.game ?? "poe1"}
       slots={options.slots ?? equipmentSlots(options.game ?? "poe1", OLD_TREE)}
       items={options.items ?? POE1_ITEMS}
-      selected={options.selected}
+      selectedSlot={options.selectedSlot ?? ""}
       useSecondWeaponSet={options.useSecondWeaponSet ?? false}
       onSelect={onSelect}
       onToggleFlask={options.onToggleFlask ?? vi.fn<(slot: string) => Promise<boolean>>()}
@@ -171,11 +171,13 @@ describe(PaperDoll, () => {
   });
 
   it("selects empty and equipped slots on click", () => {
-    const onSelect = renderDoll({ selected: POE1_ITEMS[1] });
+    const onSelect = renderDoll({ selectedSlot: "Helmet" });
     expect(screen.getByRole("button", { name: /^Helmet: /u }).getAttribute("aria-pressed")).toBe(
       "true",
     );
-    fireEvent.click(screen.getByRole("button", { name: "Amulet: empty" }));
+    const amulet = screen.getByRole("button", { name: "Amulet: empty" });
+    expect(amulet.getAttribute("aria-pressed")).toBe("false");
+    fireEvent.click(amulet);
     fireEvent.click(screen.getByRole("button", { name: /^Boots: /u }));
     expect(onSelect.mock.calls).toStrictEqual([["Amulet"], ["Boots"]]);
   });

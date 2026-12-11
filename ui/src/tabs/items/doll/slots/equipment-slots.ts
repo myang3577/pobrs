@@ -1,8 +1,8 @@
 // Slots that the active build can use, like the slots that PoB's item tab shows.
 
-import type { BuildView, Game } from "../../../backend/types";
+import type { BuildView, Game } from "../../../../backend/types";
 import { createContext, useContext } from "react";
-import { slotsForGame } from "../../../header/game-metadata";
+import { slotsForGame } from "../../../../header/game-metadata";
 
 type EquipmentBuild = Pick<BuildView, "flags" | "tree_version">;
 

@@ -18,7 +18,7 @@ function EquippedItemNavigator({
   game,
   slots,
   items,
-  selected,
+  selectedSlot,
   useSecondWeaponSet,
   onSelect,
   onToggleFlask,
@@ -30,7 +30,7 @@ function EquippedItemNavigator({
         game={game}
         slots={slots}
         items={items}
-        selected={selected}
+        selectedSlot={selectedSlot}
         useSecondWeaponSet={useSecondWeaponSet}
         onSelect={onSelect}
         onToggleFlask={onToggleFlask}
@@ -39,7 +39,7 @@ function EquippedItemNavigator({
       <ItemList
         game={game}
         items={items}
-        selected={selected}
+        selectedSlot={selectedSlot}
         onSelect={onSelect}
         onToggleFlask={onToggleFlask}
         onUnequip={onUnequip}
