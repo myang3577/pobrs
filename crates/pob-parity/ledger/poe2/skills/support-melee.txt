@@ -1,2 +1,1 @@
 poe2/skills/support/Inexorable Critical I
-poe2/skills/support/Tangmazu's Thurible

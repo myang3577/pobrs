@@ -6,7 +6,6 @@ poe2/mods/+# to Level of Enfeeble Skills
 poe2/mods/+# to Level of Vulnerability Skills
 poe2/mods/+# to Level of all Frost Bomb Skills
 poe2/mods/+# to Level of all Skeletal Arsonist Skills
-poe2/mods/+# to Level of all Wolf Pack Skills
 poe2/mods/Grants #% increased Accuracy per #% Quality
 poe2/mods/Grants #% increased Area of Effect per #% Quality
 poe2/mods/Grants #% increased Elemental Damage per #% Quality

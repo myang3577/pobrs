@@ -7,7 +7,6 @@ poe2/tree/ascendancy/Blood Mage/Gore Spike
 poe2/tree/ascendancy/Gemling Legionnaire/Gem Studded
 poe2/tree/ascendancy/Gemling Legionnaire/Integrated Efficiency
 poe2/tree/ascendancy/Infernalist/Demonic Possession
-poe2/tree/ascendancy/Infernalist/Minion Life
 poe2/tree/ascendancy/Lich/Eldritch Empowerment
 poe2/tree/ascendancy/Pathfinder/Acidic Concoction
 poe2/tree/ascendancy/Pathfinder/Bleeding Concoction
@@ -27,11 +26,8 @@ poe2/tree/ascendancy/Smith of Kitava/Spiked Plates
 poe2/tree/ascendancy/Smith of Kitava/Support Straps
 poe2/tree/ascendancy/Smith of Kitava/Tantalum Alloy
 poe2/tree/ascendancy/Smith of Kitava/Tribute to Utula
-poe2/tree/ascendancy/Spirit Walker/Companion Life and Area
-poe2/tree/ascendancy/Spirit Walker/Shared Companion Damage
 poe2/tree/ascendancy/Spirit Walker/Wild Protector
 poe2/tree/ascendancy/Stormweaver/Heavy Snows
-poe2/tree/ascendancy/Tactician/Minion Damage
 poe2/tree/ascendancy/Warbringer/Warcaller's Bellow
 poe2/tree/ascendancy/Warbringer/Wooden Wall
 poe2/tree/ascendancy/Witchhunter/Ceremonial Ablution

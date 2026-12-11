@@ -23,9 +23,6 @@ poe2/config/embraceMadnessActive
 poe2/config/eyeOfWinterCold
 poe2/config/eyeOfWinterFire
 poe2/config/eyeOfWinterLightning
-poe2/config/minionBuffOnslaught
-poe2/config/minionbuffChaoticMight
-poe2/config/minionbuffUnholyMight
 poe2/config/onLeyline
 poe2/config/presetBossSkills=Atziri Flameblast
 poe2/config/presetBossSkills=Cortex Ground Degen

@@ -1,40 +1,5 @@
-poe2/skills/active/Ancestral Spirits
-poe2/skills/active/Azmerian Swarms
-poe2/skills/active/Azmerian Wolf
-poe2/skills/active/Azmerian Wolf skill 2
-poe2/skills/active/Cackling Companions
 poe2/skills/active/Cast on Melee Kill
 poe2/skills/active/Cast on Melee Stun
 poe2/skills/active/Consecrate
 poe2/skills/active/Demon Form
-poe2/skills/active/Kelari's Malediction
-poe2/skills/active/Kelari's Malediction skill 2
-poe2/skills/active/Kelari, the Tainted Sands
-poe2/skills/active/Kelari, the Tainted Sands skill 2
-poe2/skills/active/Navira, the Last Mirage
 poe2/skills/active/Pinnacle of Power
-poe2/skills/active/Raging Spirits
-poe2/skills/active/Raise Zombie
-poe2/skills/active/Ravenous Swarm
-poe2/skills/active/Rhoa Mount
-poe2/skills/active/Ruzhan, the Blazing Sword
-poe2/skills/active/Ruzhan, the Blazing Sword skill 2
-poe2/skills/active/Sacrifice
-poe2/skills/active/Skeletal Arsonist
-poe2/skills/active/Skeletal Brute
-poe2/skills/active/Skeletal Cleric
-poe2/skills/active/Skeletal Frost Mage
-poe2/skills/active/Skeletal Reaver
-poe2/skills/active/Skeletal Sniper
-poe2/skills/active/Skeletal Storm Mage
-poe2/skills/active/Skeletal Warrior
-poe2/skills/active/Spiraling Conspiracy
-poe2/skills/active/Spiraling Conspiracy skill 2
-poe2/skills/active/Summon Infernal Hound
-poe2/skills/active/Summon Spectre
-poe2/skills/active/Supporting Fire
-poe2/skills/active/Tamed Companion
-poe2/skills/active/Unearth
-poe2/skills/active/Wardbound Minions
-poe2/skills/active/Wild Protector
-poe2/skills/active/Wolf Pack

@@ -3,8 +3,4 @@ poe2/mods/#% chance to Recover all Life when you Kill an Enemy
 poe2/mods/#% increased Mana Regeneration Rate per Fragile Regrowth
 poe2/mods/#% increased Mana Regeneration Rate while Shocked
 poe2/mods/#% of maximum Life Regenerated per second per Fragile Regrowth
-poe2/mods/Allies in your Presence Regenerate # Life per second
-poe2/mods/Allies in your Presence Regenerate #% of your Maximum Life per second
-poe2/mods/Nearby Allies gain #% increased Mana Regeneration Rate
-poe2/mods/Nearby Allies gain #% of maximum Life Regenerated per second
 poe2/mods/You cannot Recover Energy Shield to above Armour
