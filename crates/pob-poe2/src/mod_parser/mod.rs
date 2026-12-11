@@ -42,10 +42,10 @@ pub struct ParseResult {
 }
 
 impl ParseResult {
-    /// Returns `true` when the parser read the whole line and made at least one mod.
+    /// Returns `true` when the parser read the whole line. A line without an effect has no mods.
     #[must_use]
-    pub fn is_complete(&self) -> bool {
-        !self.mods.is_empty() && self.unparsed_remainder.is_none()
+    pub const fn is_complete(&self) -> bool {
+        self.unparsed_remainder.is_none()
     }
 
     const fn complete(mods: Vec<Mod>) -> Self {

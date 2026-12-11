@@ -253,6 +253,8 @@ fn apply_conditions(env: &mut Env) {
                     rest.as_str(),
                     "BleedsOnEnemy" | "PoisonOnEnemy" | "IgniteOnEnemy"
                 )
+                && needed_condition(rest)
+                    .is_none_or(|condition| env.config.flag(condition) == Some(true))
         })
         .collect();
     for (name, value) in multipliers {
@@ -262,6 +264,16 @@ fn apply_conditions(env: &mut Env) {
     apply_enemy_conditions(env);
     apply_enemy_ailment_stacks(env);
     apply_named_buff_flags(env);
+}
+
+/// The option that must be set before the multiplier `name` applies (`ConfigOptions.lua:1284` and
+/// `1506`).
+fn needed_condition(name: &str) -> Option<&'static str> {
+    match name {
+        "StunnedRecently" => Some("conditionStunnedRecently"),
+        "WarcryUsedRecently" => Some("conditionUsedWarcryRecently"),
+        _ => None,
+    }
 }
 
 /// `conditionStationary` counts the seconds spent stationary. A legacy boolean counts as one
