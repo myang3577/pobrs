@@ -15,7 +15,8 @@ import {
   submitImport,
 } from "../../testing/test-support";
 import { describe, expect, it, vi } from "vitest";
-import { fireEvent, screen } from "@testing-library/react";
+import { fireEvent, screen, within } from "@testing-library/react";
+import { openBuilds, saveBuildWithNotes } from "../../header/modals/builds/test-helpers";
 
 const NO_SELECTION = 0;
 
@@ -103,6 +104,41 @@ describe("live notes", () => {
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     release();
     await expectNotes(client, "Slow");
+  });
+
+  it("do not go to the build that a load is bringing in", async () => {
+    const client = await renderApp();
+    const update = vi.spyOn(client, "updateNotes");
+    await saveBuildWithNotes(client, "Alpha");
+    const alphaNotes = await currentNotes(client);
+    openTab("Notes");
+    type("Dirty");
+    await expectNotes(client, "Dirty");
+    const gate = createDeferred<string>();
+    const load = client.loadSavedBuild.bind(client);
+    vi.spyOn(client, "loadSavedBuild").mockImplementationOnce(async (name) => {
+      await gate.promise;
+      return load(name);
+    });
+    const dialog = await openBuilds();
+    fireEvent.click(await within(dialog).findByRole("button", { name: "Load Alpha" }));
+    const question = await screen.findByRole("dialog", { name: "Save changes" });
+    fireEvent.click(within(question).getByRole("button", { name: "Don't Save" }));
+    await vi.waitFor(() => {
+      expect(client.loadSavedBuild).toHaveBeenCalledExactlyOnceWith("Alpha");
+    });
+
+    type("Typed during the load");
+    gate.resolve("go");
+    await vi.waitFor(() => {
+      expect(screen.queryByText("Unsaved changes")).toBeNull();
+    });
+    await expectNotes(client, alphaNotes);
+    expect(update).not.toHaveBeenCalledWith("Typed during the load");
+    expect(area().value).toBe(alphaNotes);
+
+    type("After the load");
+    await expectNotes(client, "After the load");
   });
 
   it("follow undo", async () => {

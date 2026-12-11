@@ -42,6 +42,8 @@ function useLiveNotes({
       sent = slot.read(scope) ?? sent;
       return sent;
     });
+    // The send does not read the text when a load replaced the build first.
+    waitingRef.current = false;
     if (stored && slot.read(scope) === sent) {
       slot.clear();
     }

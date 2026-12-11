@@ -244,7 +244,12 @@ function useBuildEdits(context: BuildEditsContext): BuildEdits {
       handleRenameSet: async (kind, setId, title) =>
         edit(async () => client.renameSet(kind, setId, title)),
       handleResetTree: async () => edit(async () => client.resetTree()),
-      handleSaveNotes: async (read) => edit(async () => client.updateNotes(read())),
+      // The notes of a build that a load replaced first must not go to the new build.
+      handleSaveNotes: async (read) =>
+        editBatch(async (apply) => {
+          apply(await client.updateNotes(read()));
+          return true;
+        }),
       handleSetActiveConfigSet: async (setId) => edit(async () => client.setActiveConfigSet(setId)),
       handleSetActiveItemSet: async (setId) => edit(async () => client.setActiveItemSet(setId)),
       handleSetActiveSkillSet: async (setId) => edit(async () => client.setActiveSkillSet(setId)),
