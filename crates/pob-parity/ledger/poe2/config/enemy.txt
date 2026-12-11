@@ -1,0 +1,11 @@
+poe2/config/conditionEnemyChilledByYourHits
+poe2/config/conditionEnemyCrushed
+poe2/config/conditionEnemyDebilitated
+poe2/config/conditionEnemyHasOpenWeakness
+poe2/config/conditionEnemyIntimidated
+poe2/config/conditionEnemyMoving
+poe2/config/conditionEnemyOnChilledGround
+poe2/config/conditionEnemyOnProfaneGround
+poe2/config/enemyDamageType=DamageOverTime
+poe2/config/enemyLevel
+poe2/config/enemyMultiplierEnemyPresenceSeconds

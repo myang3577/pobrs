@@ -1,0 +1,6 @@
+poe2/mods/#% chance to Avoid Projectiles while Phasing
+poe2/mods/#% increased Area of Effect while Unarmed
+poe2/mods/#% increased Projectile Attack Damage per # Accuracy Rating
+poe2/mods/Cannot use Projectile Attacks
+poe2/mods/Projectiles Pierce # additional Targets while you have Phasing
+poe2/mods/Projectiles Pierce all Targets while you have Phasing

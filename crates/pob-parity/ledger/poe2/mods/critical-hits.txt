@@ -1,0 +1,10 @@
+poe2/mods/#% increased Critical Damage Bonus per # current Life
+poe2/mods/#% increased Critical Hit Chance per #% Quality
+poe2/mods/#% more Melee Critical Hit Chance while Blinded
+poe2/mods/Base Critical Hit Chance for Attacks with Weapons is #%
+poe2/mods/Critical Hits deal no Damage
+poe2/mods/Enemies have no Critical Damage Bonus for # seconds after you Blind them
+poe2/mods/Non-Critical Hits deal no Damage
+poe2/mods/Red: Hits against you have no Critical Damage Bonus
+poe2/mods/Skills have #% increased Critical Hit Chance per Connected Blue Support Gem
+poe2/mods/This Weapon's Critical Hit Chance is #%

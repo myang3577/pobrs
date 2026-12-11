@@ -1,0 +1,8 @@
+poe1/uniques/Death Rush
+poe1/uniques/Enmity's Embrace
+poe1/uniques/Kaom's Sign
+poe1/uniques/Lost Unity
+poe1/uniques/Mark of the Shaper
+poe1/uniques/Rigwald's Crest
+poe1/uniques/The Hateful Accuser
+poe1/uniques/Thief's Torment

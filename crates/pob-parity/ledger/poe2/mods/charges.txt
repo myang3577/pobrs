@@ -1,0 +1,5 @@
+poe2/mods/#% more Energy Shield Recharge Rate while on Low Energy Shield
+poe2/mods/Intimidate Enemies for # seconds on Hit with Attacks while at maximum Endurance Charges
+poe2/mods/Quarterstaff Skills that consume Power Charges count as consuming an additional Power Charge
+poe2/mods/Take # Chaos damage per second per Endurance Charge
+poe2/mods/You gain Divinity for # seconds on reaching maximum Divine Charges
