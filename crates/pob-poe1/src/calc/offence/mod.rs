@@ -217,6 +217,11 @@ fn calculate_skill_with_mods(
     calculate_skill_with(env, player_db, skill, extra_mods, is_mirage, out, None)
 }
 
+/// Minions that the calculated player skill summons per second (`skillData.summonSpeed`).
+fn summon_rate(out: &Poe1CalcOutput) -> f64 {
+    timing::hit_rate(out) * out.stat("SummonedMinionsPerCast")
+}
+
 fn record_gem(skill: &MainSkill<'_>, out: &mut Poe1CalcOutput) {
     if !skill.is_default_attack {
         let (level, quality) = skill.gem_level_and_quality();
@@ -456,6 +461,7 @@ pub(super) fn calculate(env: &Env<'_>, out: &mut Poe1CalcOutput) {
         calculate_skill(env, &env.db, skill, out);
         if let Some(mut minion) = Minion::new(env, &env.db, skill) {
             minion.apply_buffs(env);
+            minion.set_summon_rate(summon_rate(out));
             let limit = minion.limit;
             let (minion_out, _, _) = minion.calculate(true);
             out.add_minion(&minion_out);

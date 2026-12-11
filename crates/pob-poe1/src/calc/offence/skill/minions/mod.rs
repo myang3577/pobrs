@@ -6,6 +6,7 @@ mod base;
 mod buffs;
 mod items;
 mod kind;
+mod player_conversion;
 
 use std::rc::Rc;
 
@@ -25,6 +26,10 @@ use crate::calc::weapon::WeaponData;
 pub(in crate::calc) use ally_life::add_ally_life;
 use items::MinionItems;
 use kind::MinionKind;
+pub(super) use player_conversion::player_mods;
+
+/// Skills that hit at the rate that the player summons the minions.
+const SKILLS_ON_SUMMON: [&str; 2] = ["GAZombieCorpseGroundImpact", "MinionInstability"];
 
 /// A minion and the skill that it uses.
 pub(in crate::calc) struct Minion<'a> {
@@ -94,6 +99,14 @@ impl<'a> Minion<'a> {
     pub(in crate::calc) fn apply_buffs(&mut self, env: &Env<'_>) {
         buffs::apply_buffs(env, &mut self.env.db);
         buffs::apply_extra_auras(env, &mut self.env.db);
+    }
+
+    /// Skills that a minion uses when it appears hit at the rate `summons_per_second`.
+    pub(in crate::calc::offence) fn set_summon_rate(&mut self, summons_per_second: f64) {
+        if SKILLS_ON_SUMMON.contains(&self.skill.skill.id.as_str()) && summons_per_second > 0.0 {
+            let time = modlib::skill_data("hitTimeOverride", 1.0 / summons_per_second);
+            self.skill.actor_mods.push(time);
+        }
     }
 
     /// Maximum life.

@@ -286,6 +286,10 @@ impl<'a> MainSkill<'a> {
             db.state.set_multiplier("Cruelty", effect.clamp(0.0, 40.0));
         }
         db.add_list(&self.actor_mods);
+        if self.actor == SkillActor::Player {
+            let mods = minions::player_mods(&db, &cfg);
+            db.add_list(&mods);
+        }
         db
     }
 

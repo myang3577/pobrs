@@ -8,7 +8,7 @@ use super::super::ailments::AilmentSummary;
 use super::super::dot::{DOT_DPS_CAP, ground_dots};
 use super::super::skill::MainSkill;
 use super::super::skill::minions::Minion;
-use super::super::{calculate_skill, seed_offence_pools};
+use super::super::{calculate_skill, seed_offence_pools, summon_rate};
 use crate::calc::buffs::gems;
 use crate::calc::output::Poe1CalcOutput;
 use crate::calc::setup::Env;
@@ -130,10 +130,11 @@ fn add_skill(
     sums: &mut FullDpsSums,
     out: &Poe1CalcOutput,
 ) {
-    let minion = add_minion(env, player_db, skill, (index, label, count), sums);
     let mut scratch = Poe1CalcOutput::default();
     seed_offence_pools(&mut scratch, out);
     let (total_dps, summary, mirage) = calculate_skill(env, player_db, skill, &mut scratch);
+    let rate = summon_rate(&scratch);
+    let minion = add_minion(env, player_db, skill, (index, label, count, rate), sums);
     let count = if minion && counts_once(env, skill) {
         1.0
     } else {
@@ -165,13 +166,14 @@ fn add_minion(
     env: &Env<'_>,
     player_db: &dyn ModStore,
     skill: &MainSkill<'_>,
-    (index, label, count): (usize, &str, f64),
+    (index, label, count, summon_rate): (usize, &str, f64, f64),
     sums: &mut FullDpsSums,
 ) -> bool {
     let Some(mut minion) = Minion::new(env, player_db, skill) else {
         return false;
     };
     minion.apply_buffs(env);
+    minion.set_summon_rate(summon_rate);
     let row_index = sums.rows.len();
     sums.rows.push(SkillDamage {
         row: FullDpsSkillRow::new(index, label, &minion.label(), count),

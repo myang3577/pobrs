@@ -19,9 +19,18 @@ pub(super) fn minion_modifiers(
 ) -> Vec<Mod> {
     let mut view = ModDB::with_parent(summon_db);
     view.state.actors.insert("enemy".to_owned(), &env.enemy_db);
-    view.tabulate(Some(ModType::List), &["MinionModifier"], cfg)
+    listed_mods(&view, cfg, Some(minion_id))
+}
+
+/// Modifiers of the `MinionModifier` lists in `db` for the minion `minion_id`, or for every minion.
+pub(super) fn listed_mods(
+    db: &dyn ModStore,
+    cfg: &EvalConfig,
+    minion_id: Option<&str>,
+) -> Vec<Mod> {
+    db.tabulate(Some(ModType::List), &["MinionModifier"], cfg)
         .into_iter()
-        .filter_map(|entry| unpack(&view, entry.source_mod, cfg, minion_id))
+        .filter_map(|entry| unpack(db, entry.source_mod, cfg, minion_id))
         .collect()
 }
 
@@ -29,13 +38,13 @@ fn unpack(
     db: &dyn ModStore,
     mut source_mod: Mod,
     cfg: &EvalConfig,
-    minion_id: &str,
+    minion_id: Option<&str>,
 ) -> Option<Mod> {
     let ModValue::ListEntry(fields) = &source_mod.value else {
         return None;
     };
     if let Some(ModValue::Text(only_type)) = fields.get("type")
-        && only_type != minion_id
+        && minion_id.is_some_and(|id| id != only_type)
     {
         return None;
     }

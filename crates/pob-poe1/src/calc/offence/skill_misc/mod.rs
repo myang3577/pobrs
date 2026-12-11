@@ -8,7 +8,7 @@ use pob_core::mod_db::{EvalConfig, ModDB, ModStore, ModType};
 use super::SERVER_TICK_RATE;
 use super::skill::MainSkill;
 use crate::calc::buffs::gems;
-use crate::calc::modlib::{modifier, set_skill_data, skill_data_flag, skill_data_num};
+use crate::calc::modlib::{modifier, set_skill_data, skill_data_flag, skill_data_num, value};
 use crate::calc::output::Poe1CalcOutput;
 use crate::calc::setup::Env;
 
@@ -419,6 +419,10 @@ pub(super) fn calculate(
     out: &mut Poe1CalcOutput,
 ) {
     calculate_burst(skill, db, cfg, last_average, out);
+    if skill.summons_minions(env) {
+        let count = value(db, cfg, "MinionPerCastCount").floor();
+        out.set("SummonedMinionsPerCast", if count == 0.0 { 1.0 } else { count });
+    }
     self_hit::calculate(db, out);
     for name in [
         "AilmentWarcryEffect",
@@ -485,7 +489,9 @@ pub(super) fn calculate(
         (db.sum(ModType::Base, &["TotemDuration"], cfg) * totem_mod * SERVER_TICK_RATE).ceil()
             / SERVER_TICK_RATE,
     );
-    for (name, base) in [("ActiveTrapLimit", 15.0), ("ActiveMineLimit", 15.0)] {
+    // Minions have no base limit.
+    let base = if env.is_minion { 0.0 } else { 15.0 };
+    for name in ["ActiveTrapLimit", "ActiveMineLimit"] {
         out.set(name, base + db.sum(ModType::Base, &[name], cfg));
     }
 }

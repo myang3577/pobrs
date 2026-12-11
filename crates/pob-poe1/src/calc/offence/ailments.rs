@@ -419,7 +419,12 @@ fn calc_poison(
         b.add_ailment_dps_components((base_dps, effect_mod, rate_mod, eff_mult, 1.0), DOT_DPS_CAP);
     }
     let single_dps = (base_dps * effect_mod * rate_mod * eff_mult).min(DOT_DPS_CAP);
-    let total_dps = (single_dps * stacks).min(DOT_DPS_CAP);
+    let total_dps = if skill_data_flag(db, cfg, "showAverage") {
+        out.set("TotalPoisonAverageDamage", single_dps * duration);
+        single_dps
+    } else {
+        (single_dps * stacks).min(DOT_DPS_CAP)
+    };
     out.set("PoisonDPS", single_dps);
     out.set("PoisonDamage", single_dps * duration);
     out.set("PoisonStacks", stacks);

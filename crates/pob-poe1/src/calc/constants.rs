@@ -55,6 +55,7 @@ fn seed_leech_caps(db: &mut ModDB<'_>) {
 pub(super) fn seed_actor(db: &mut ModDB<'_>) {
     for (name, value) in [
         ("CritChanceCap", 100.0),
+        ("ArmourAppliesToPhysicalDamageTaken", 100.0),
         ("ActiveTotemLimit", 1.0),
         ("BleedStacksMax", 1.0),
         ("ImpaleStacksMax", 5.0),
@@ -163,13 +164,6 @@ pub(super) fn seed(db: &mut ModDB<'_>, attributes: [u32; 3], level: u32, config:
         );
     }
     seed_charges(db);
-    add(
-        db,
-        "ArmourAppliesToPhysicalDamageTaken",
-        ModType::Base,
-        100.0,
-        None,
-    );
     seed_dual_wield(db);
     seed_malignant_madness(db);
     db.add_mod(
