@@ -61,7 +61,9 @@ fn disable<'m>(pairs: impl Iterator<Item = (&'m str, &'m str)>) -> BTreeSet<Stri
             continue;
         }
         let mut link = disabler;
-        let mut chain = BTreeSet::from([link]);
+        // Upstream's chain does not hold the first link (`{ slot = true }` has the key "slot"),
+        // so in a cycle the walk goes one link further and disables the first disabler.
+        let mut chain = BTreeSet::new();
         while let Some(&previous) = disabled_by.get(link) {
             link = previous;
             if !chain.insert(link) {
@@ -97,8 +99,8 @@ mod tests {
     }
 
     #[test]
-    fn of_two_items_that_disable_each_other_one_stays() {
+    fn of_two_items_that_disable_each_other_the_first_is_disabled() {
         let cycle = [("Ring 1", "Ring 2"), ("Ring 2", "Ring 1")];
-        assert_eq!(disabled(&cycle).len(), 1);
+        assert_eq!(disabled(&cycle), ["Ring 1"]);
     }
 }
