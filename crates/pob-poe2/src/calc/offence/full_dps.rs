@@ -224,8 +224,7 @@ impl GroupEvaluation<'_> {
         slot: Option<&str>,
     ) -> Option<(String, SkillSummary)> {
         let ctx = &self.triggers;
-        let choice = gem.map(|gem| &gem.minion);
-        let mut minion = Minion::new(ctx.env, main, choice, slot, ctx.data, ctx.constants)?;
+        let mut minion = Minion::new(ctx.env, main, gem, slot, ctx.doc, ctx.data, ctx.constants)?;
         minion.apply_buffs(ctx.env);
         let mut out = CalcOutput::default();
         let mut summary = calculate_minion(

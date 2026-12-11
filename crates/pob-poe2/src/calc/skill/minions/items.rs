@@ -1,0 +1,32 @@
+//! Items that a minion uses (`CalcActiveSkill.lua:995-1060` and `CalcPerform.lua:1194-1212`).
+
+use pob_core::build_xml::{BuildDocument, GemSpec};
+use pob_data_gen::constants::Poe2Constants;
+use pob_data_gen::game_data::{GameDataBundle, SkillDef};
+
+use crate::calc::items::worn_items;
+use crate::calc::setup::{Env, active_item_set};
+
+/// The items of the minions that `summon` summons, as an actor that has nothing else. `gem`
+/// selects the item set. `None` when the minions use no items.
+pub(super) fn minion_items(
+    summon: &SkillDef,
+    gem: Option<&GemSpec>,
+    doc: &BuildDocument,
+    data: &GameDataBundle,
+    constants: &Poe2Constants,
+) -> Option<Env<'static>> {
+    if summon.minion_uses.is_empty() {
+        return None;
+    }
+    let set = if summon.minion_has_item_set {
+        let id = gem.and_then(|gem| gem.skill_minion_item_set);
+        doc.item_sets
+            .iter()
+            .find(|set| Some(set.id) == id)
+            .or_else(|| doc.item_sets.first())
+    } else {
+        active_item_set(doc)
+    }?;
+    Some(worn_items(doc, set, &summon.minion_uses, data, constants))
+}

@@ -1,5 +1,6 @@
 use std::collections::BTreeMap;
 
+use pob_core::build_xml::BuildDocument;
 use pob_core::mod_db::{
     EvalConfig, Mod, ModStore, ModTag, ModType, ModValue, MultiplierTag, PerStatTag,
 };
@@ -65,7 +66,9 @@ fn minion<'a>(
         group_gems: &[],
         minion: None,
     };
-    let mut minion = Minion::new(env, &summon, None, None, data, constants)
+    let doc = BuildDocument::parse("<PathOfBuilding2><Build/></PathOfBuilding2>")
+        .map_err(|e| e.to_string())?;
+    let mut minion = Minion::new(env, &summon, None, None, &doc, data, constants)
         .ok_or_else(|| "expected a minion".to_owned())?;
     minion.apply_buffs(env);
     Ok(minion)

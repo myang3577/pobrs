@@ -4,7 +4,7 @@
 use pob_core::mod_db::{EvalConfig, ModStore, ModTag, ModType, ModValue};
 
 use super::{cfg, modifier};
-use crate::calc::config::shock_stack_count;
+use crate::calc::config::{has_condition, shock_stack_count};
 use crate::calc::output::CalcOutput;
 use crate::calc::setup::Env;
 
@@ -228,9 +228,13 @@ fn reqs_warcry_and_ailment_state(env: &Env, out: &mut CalcOutput) {
     }
 }
 
-/// Emits weapon base stats and item/gem attribute requirements before defence calculation.
+/// Emits weapon base stats and item/gem attribute requirements before defence calculation. A minion
+/// has base stats only for a weapon that is an item.
 pub(in crate::calc) fn emit_pre_defence_gear(env: &mut Env, out: &mut CalcOutput) {
     if env.is_minion {
+        if has_condition(env, "UsingMartialWeapon", &EvalConfig::default()) {
+            emit_weapon_base_stats(env, out);
+        }
         return;
     }
     emit_weapon_base_stats(env, out);

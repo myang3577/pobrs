@@ -319,7 +319,7 @@ pub struct GemSpec {
     /// The same for the Calcs tab.
     #[serde(default, skip_serializing_if = "MinionChoice::is_empty")]
     pub minion_calcs: MinionChoice,
-    /// ID of the item set whose items a minion skill wears (`skillMinionItemSet`, `PoE` 1).
+    /// ID of the item set whose items a minion skill wears (`skillMinionItemSet`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub skill_minion_item_set: Option<u32>,
     /// Active mine count (`skillMineCount`).

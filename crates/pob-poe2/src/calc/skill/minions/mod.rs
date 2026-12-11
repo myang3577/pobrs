@@ -4,6 +4,7 @@
 
 mod base;
 mod buffs;
+mod items;
 mod kind;
 #[cfg(test)]
 mod tests;
@@ -11,13 +12,12 @@ mod umbral_well;
 
 use std::collections::BTreeSet;
 
-use pob_core::build_xml::{BuildDocument, GemSpec, MinionChoice};
+use pob_core::build_xml::{BuildDocument, GemSpec};
 use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModType};
 use pob_data_gen::constants::{Poe2Constants, register_high_precision_mods};
 use pob_data_gen::game_data::{GameDataBundle, SkillDef};
 
 use super::{MainSkill, MinionUse, active_groups, group_active_skills};
-use crate::calc::items::Gear;
 use crate::calc::offence::{ResolvedSkill, apply_minion_skill_conditions, resolve_skill};
 use crate::calc::setup::Env;
 use crate::calc::{config, defence, ehp};
@@ -41,24 +41,27 @@ pub(in crate::calc) struct Minion<'a> {
 }
 
 impl<'a> Minion<'a> {
-    /// The minion that the skill `summon` of the player `env` summons. `choice` selects the
-    /// minion and its skill. `None` when the skill summons no known minion.
+    /// The minion that the skill `summon` of the player `env` summons. `gem` selects the minion,
+    /// its skill, and its items. `None` when the skill summons no known minion.
     pub(in crate::calc) fn new(
         env: &'a Env<'a>,
         summon: &MainSkill<'a>,
-        choice: Option<&MinionChoice>,
+        gem: Option<&GemSpec>,
         slot: Option<&str>,
+        doc: &BuildDocument,
         data: &'a GameDataBundle,
         constants: &Poe2Constants,
     ) -> Option<Self> {
+        let choice = gem.map(|gem| &gem.minion);
         let kind = minion_kind(env, summon.skill, choice, data)?;
         let resolved = resolve_skill(env, summon, slot, data, constants);
         if resolved.disabled {
             return None;
         }
         let skill = minion_skill(&kind, summon.skill, &resolved.setup, choice, data)?;
+        let items = items::minion_items(summon.skill, gem, doc, data, constants);
         let mut minion = Self {
-            env: minion_env(env, &kind, summon.skill, &resolved, constants),
+            env: minion_env(env, &kind, summon.skill, &resolved, items, constants),
             limit: active_limit(env, &kind, &resolved),
             kind,
             skill,
@@ -134,6 +137,7 @@ fn minion_env<'a>(
     kind: &MinionKind<'_>,
     summon: &SkillDef,
     resolved: &ResolvedSkill,
+    items: Option<Env<'static>>,
     constants: &Poe2Constants,
 ) -> Env<'a> {
     let level = base::minion_level(env, &resolved.setup, resolved.level, constants);
@@ -143,11 +147,20 @@ fn minion_env<'a>(
     db.state.actors.insert("player".to_owned(), &env.db);
     db.state.set_multiplier("Level", f64::from(level));
     db.state.set_condition("Combat", true);
-    let weapon = base::minion_weapon(kind, level, constants);
+    db.add_list(&base::base_mods(env, kind, summon, level, constants));
+    let mut gear = items.map_or_default(|worn| {
+        db.add_db(&worn.db);
+        worn.gear
+    });
+    if gear.weapon.is_some() {
+        db.state.set_condition("UsingMartialWeapon", true);
+    }
+    let weapon = gear
+        .weapon
+        .get_or_insert_with(|| base::minion_weapon(kind, level, constants));
     for condition in base::weapon_conditions(&weapon.kind) {
         db.state.set_condition(&condition, true);
     }
-    db.add_list(&base::base_mods(env, kind, summon, level, constants));
     db.add_list(&minion_modifiers(
         env,
         kind.id,
@@ -171,10 +184,7 @@ fn minion_env<'a>(
         level,
         enemy_level: env.enemy_level,
         config: env.config.clone(),
-        gear: Gear {
-            weapon: Some(weapon),
-            ..Gear::default()
-        },
+        gear,
         ..Env::new(constants)
     }
 }
@@ -215,8 +225,8 @@ pub(in crate::calc) fn add_companion_life(
     for group in active_groups(doc) {
         for entry in group_active_skills(group, data) {
             let slot = group.slot.as_deref();
-            let choice = entry.gem.map(|gem| &gem.minion);
-            let Some(mut minion) = Minion::new(env, &entry, choice, slot, data, constants) else {
+            let minion = Minion::new(env, &entry, entry.gem, slot, doc, data, constants);
+            let Some(mut minion) = minion else {
                 continue;
             };
             if minion.summon_types.contains("Companion")

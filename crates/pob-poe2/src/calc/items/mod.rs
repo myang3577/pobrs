@@ -12,6 +12,7 @@ mod rune_infer;
 mod runes;
 mod slot_tags;
 mod slots;
+mod worn;
 
 pub use base::find_base;
 pub(super) use breakdown::breakdown_item_source;
@@ -28,6 +29,7 @@ pub use runes::{compatible_runes, resolved_runes, rune_influences};
 use slots::valid_off_hand;
 pub(super) use slots::{hands_empty, item_socketed_jewel, slot_in_use};
 use std::collections::BTreeMap;
+pub(super) use worn::worn_items;
 
 use self::lines::parse_per_socket;
 use super::setup::{Env, active_item_set};

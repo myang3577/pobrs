@@ -477,10 +477,9 @@ pub(super) fn calculate(
     let full_dps_requested = breakdown.as_ref().is_none_or(|b| b.stat_key == "FullDPS");
     if let Some(main) = resolve_main_skill(env, doc, data) {
         let slot = main_group_slot(doc, &main);
-        let choice = main.gem.map(|gem| &gem.minion);
         let minion = breakdown
             .is_none()
-            .then(|| Minion::new(env, &main, choice, slot, data, constants))
+            .then(|| Minion::new(env, &main, main.gem, slot, doc, data, constants))
             .flatten();
         let trigger = TriggerContext {
             env,
