@@ -188,6 +188,7 @@ type ItemCommands = Pick<
   | "equipPoolItem"
   | "previewEquipItem"
   | "previewUpdateItemText"
+  | "setCharacterRune"
   | "setItemModRange"
   | "setItemRune"
   | "setItemVariant"
@@ -233,6 +234,8 @@ function createItemCommands(invoke: Invoke, edit: EditCommand): ItemCommands {
         await invoke("preview_update_item_text", { rawText, slot }),
         "preview_update_item_text",
       ),
+    setCharacterRune: async (slot: string, runeName: string | null) =>
+      edit("set_character_rune", { runeName, slot }),
     setItemModRange: async (itemId: number, lineId: number, value: number) =>
       edit("set_item_mod_range", { itemId, lineId, value }),
     setItemRune: async (itemId: number, socketIndex: number, runeName: string | null) =>

@@ -32,7 +32,7 @@ fn game_data() -> Value {
             "damage_spread": 0, "base_damage_ignores_attack_speed": false, "hostile": false,
             "monster_tags": [], "skill_list": []}},
         "runes": [{"name": "Rune", "slots": [{"slot": "boots", "kind": "Rune", "lines": [],
-            "bonded": [], "can_socket_in_unique_items": true, "can_socket_in_jewellery": true}]}],
+            "bonded": [], "can_socket_in_unique_items": true, "can_socket_in_jewellery": true, "can_socket_in_chakra_slots": true}]}],
         "uniques": [],
         "config_options": [],
         "boss_skills": {},
@@ -175,6 +175,7 @@ fn game_data_without_an_exported_field_does_not_load() -> TestResult {
                     "bonded",
                     "can_socket_in_unique_items",
                     "can_socket_in_jewellery",
+                    "can_socket_in_chakra_slots",
                 ],
             ),
             (

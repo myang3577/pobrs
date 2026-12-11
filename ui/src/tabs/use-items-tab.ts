@@ -60,6 +60,7 @@ function selectedSlotState(
 ): {
   readonly equipmentSlots: readonly string[];
   readonly allItems: BuildView["all_items"];
+  readonly characterRunes: BuildView["character_runes"];
   readonly items: BuildView["items"];
   readonly selected: BuildView["items"][number] | undefined;
   readonly selectedBuildItem: BuildView["all_items"][number] | undefined;
@@ -73,7 +74,8 @@ function selectedSlotState(
   const allItems = build?.all_items ?? [];
   const selected = items.find((item) => item.slot === slot) ?? items[0];
   const selectedBuildItem = allItems.find((entry) => entry.id === selected?.id);
-  return { allItems, equipmentSlots: slots, items, selected, selectedBuildItem };
+  const characterRunes = build?.character_runes ?? [];
+  return { allItems, characterRunes, equipmentSlots: slots, items, selected, selectedBuildItem };
 }
 
 function clusterCrafterProps(
@@ -105,6 +107,7 @@ interface ItemsTabState {
   readonly affixOpen: boolean;
   readonly allItems: BuildView["all_items"];
   readonly anointRankSettings: ReturnType<typeof useAnointRankSettings>;
+  readonly characterRunes: BuildView["character_runes"];
   readonly clusterCrafter: ReturnType<typeof clusterCrafterProps>;
   readonly craftOpen: boolean;
   readonly equipmentSlots: readonly string[];

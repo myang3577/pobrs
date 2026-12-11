@@ -37,8 +37,8 @@ import {
 import { parseFullDpsSkillRows, parseNonFiniteStats } from "./breakdown";
 import { parseTreeChoices, parseTreeFields } from "./tree";
 import { parseAllocationCounts } from "./tree/allocation-counts";
+import { parseEquipment } from "./items";
 import { parseGroupWeaponSets } from "./gems";
-import { parseItemView } from "./items";
 import { parseLoadouts } from "./compare/loadouts";
 
 function parseGameInfo(value: unknown, command: string, field: string): GameInfo {
@@ -244,9 +244,6 @@ function parseBuildView(value: unknown, command: string): BuildView {
     game: parseGameValue(obj["game"], command, "game"),
     is_dirty: expectBoolean(obj, "is_dirty", command),
     item_sets: parseSetSummaries(obj, "item_sets", command),
-    items: expectArray(obj, "items", command).map((entry, idx) =>
-      parseItemView(entry, command, idx),
-    ),
     level: expectNumber(obj, "level", command),
     loadouts: parseLoadouts(obj, command),
     main_socket_group: expectNumber(obj, "main_socket_group", command),
@@ -267,6 +264,7 @@ function parseBuildView(value: unknown, command: string): BuildView {
     use_second_weapon_set: expectBoolean(obj, "use_second_weapon_set", command),
     visible_config_options: parseStringArray(obj, "visible_config_options", command),
     warnings: parseStringArray(obj, "warnings", command),
+    ...parseEquipment(obj, command),
     ...parseTreeChoices(obj, command),
     ...parseTreeFields(obj, command),
   };

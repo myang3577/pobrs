@@ -4,23 +4,26 @@
 //! lists no runes, it infers them from lines that were copied from the game. The effect of
 //! socketed items then applies once, to the rebuilt lines.
 
+pub mod character;
+mod infer;
+
 use std::borrow::Cow;
 use std::collections::{BTreeSet, HashMap};
 
 use pob_data_gen::game_data::{BaseItemDef, GameDataBundle, RuneDef, RuneSlotMods};
 
-use super::find_base;
-use super::rune_infer::{
+use self::infer::{
     AugmentTypes, BONDED_PREFIX, SocketedEffects, add_values, augment_types, group_runes,
     infer_runes, line_parts,
 };
+use super::find_base;
 use crate::item::{Item, LineFlag, ModLine, Rarity, apply_range};
 
 /// Tolerance for comparing the effect factor with one.
 const EPSILON: f64 = 1e-9;
 
 /// Rune lines of one item and the factor that scales them.
-pub(super) struct RuneScaling {
+pub(in crate::calc::items) struct RuneScaling {
     effects: SocketedEffects,
     /// Rune lines rebuilt from the rune tables. `None` keeps the lines of the item.
     rebuilt: Option<Vec<ModLine>>,
@@ -259,7 +262,10 @@ impl RuneScaling {
     /// Reads the effect of socketed items and rebuilds the rune lines.
     ///
     /// Without a `base` and game data, the lines of the item stay as they are.
-    pub(super) fn new(item: &Item, matching: Option<(&BaseItemDef, &GameDataBundle)>) -> Self {
+    pub(in crate::calc::items) fn new(
+        item: &Item,
+        matching: Option<(&BaseItemDef, &GameDataBundle)>,
+    ) -> Self {
         let effects = SocketedEffects::of_item(item);
         let rebuilt = matching
             .filter(|(_, data)| !data.runes.is_empty())
@@ -278,7 +284,7 @@ impl RuneScaling {
 
     /// Returns the lines to apply: the active lines, with rebuilt rune lines in place of the
     /// rune lines of the item.
-    pub(super) fn lines<'a>(&'a self, item: &'a Item) -> Vec<&'a ModLine> {
+    pub(in crate::calc::items) fn lines<'a>(&'a self, item: &'a Item) -> Vec<&'a ModLine> {
         let active = item.active_lines();
         let Some(rebuilt) = &self.rebuilt else {
             return active;
@@ -296,7 +302,7 @@ impl RuneScaling {
 
     /// Effect of socketed items that scales a second copy of a parsed percent-of-stat rune
     /// modifier. Other lines have no second copy (`0.0`).
-    pub(super) fn mod_scale(&self, line: &ModLine) -> f64 {
+    pub(in crate::calc::items) fn mod_scale(&self, line: &ModLine) -> f64 {
         if line.has(LineFlag::Rune)
             && !line.has(LineFlag::Unscalable)
             && is_percent_of_stat(&line.line)
@@ -310,7 +316,7 @@ impl RuneScaling {
     /// Text of one line. Rune lines scale with the effect of socketed items of their type.
     /// Lines of the form `equal to N% of <stat>` keep their percentage: upstream scales the mod
     /// value of one, not the percentage in the stat tag (`ModStore.lua:82`).
-    pub(super) fn line_text(&self, line: &ModLine) -> String {
+    pub(in crate::calc::items) fn line_text(&self, line: &ModLine) -> String {
         let factor = 1.0 + self.effects.modifier(line.augment_kind.as_deref());
         if line.has(LineFlag::Rune)
             && !line.has(LineFlag::Unscalable)

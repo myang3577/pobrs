@@ -9,7 +9,6 @@ mod item_counts;
 mod lines;
 mod local_mods;
 mod resist_modifiers;
-mod rune_infer;
 mod runes;
 mod slot_tags;
 mod slots;
@@ -27,7 +26,7 @@ use pob_core::build_xml::{BuildDocument, ItemSet, RawItem};
 use pob_core::mod_db::{EvalConfig, Mod, ModStore, ModTag, ModType, ModValue};
 use pob_data_gen::game_data::{BaseItemDef, GameDataBundle};
 use runes::RuneScaling;
-pub use runes::{compatible_runes, resolved_runes, rune_influences};
+pub use runes::{character as character_runes, compatible_runes, resolved_runes, rune_influences};
 use slots::valid_off_hand;
 pub(super) use slots::{hands_empty, item_socketed_jewel, record_slot_flags, slot_in_use};
 use std::collections::BTreeMap;
@@ -97,6 +96,7 @@ pub(super) fn apply_items(
     // At this point, all modifiers come from passive skills. Only they can give the third ring
     // slot and change the bonuses from a focus.
     env.gear.focus_bonus = bonus_effect::increased(env, "Focus");
+    runes::character::apply(env, set, data);
     let third_ring = env.db.flag(&["AdditionalRingSlot"], &EvalConfig::default());
     for slot in set.slots.iter().filter(|s| s.item_id != 0) {
         if slot.name == "Ring 3" && !third_ring {

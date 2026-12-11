@@ -85,6 +85,7 @@ fn blank_build(game: Game, bundle: Option<&GameBundle>) -> BuildDocument {
             title: None,
             use_second_weapon_set: false,
             slots: Vec::new(),
+            character_runes: Vec::new(),
             unmodelled: Unmodelled::default(),
         }],
         active_config_set: 1,

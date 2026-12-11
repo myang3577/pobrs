@@ -2,6 +2,7 @@
 
 #[cfg(test)]
 mod alt_variant_tests;
+mod character_runes;
 mod control_rewrite;
 mod controls;
 #[cfg(test)]
@@ -17,6 +18,7 @@ mod unique_ranking;
 #[cfg(test)]
 mod unique_ranking_tests;
 
+pub use character_runes::{CharacterRuneOption, CharacterRuneSlot, character_rune_slots};
 pub use controls::{
     AltVariantControl, ItemControlsMeta, ItemRollableMod, VariantSlot, item_controls_meta,
 };
@@ -51,6 +53,7 @@ fn ensure_active_item_set_mut(doc: &mut BuildDocument) -> &mut ItemSet {
             title: None,
             use_second_weapon_set: false,
             slots: Vec::new(),
+            character_runes: Vec::new(),
             unmodelled: Unmodelled::default(),
         });
     }

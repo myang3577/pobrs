@@ -147,6 +147,7 @@ function demoBuild(game: Game, evaluated: boolean): BuildView {
     bandit: null,
     can_redo: false,
     can_undo: false,
+    character_runes: [],
     class_name: className,
     cluster_graph: { edges: [], nodes: [] },
     tree_annotations: demoTreeAnnotations(game, evaluated),

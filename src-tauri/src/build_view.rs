@@ -4,12 +4,13 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use pob_app::{
-    AllocationCounts, AppError, FullDpsSkillRow, GameBundle, PassiveTreeAnnotations,
-    UnifiedCalcOutput, active_spec, passive_tree_annotations, skill_group_weapon_sets,
-    supported_breakdown_stats,
+    AllocationCounts, AppError, CharacterRuneSlot, FullDpsSkillRow, GameBundle,
+    PassiveTreeAnnotations, UnifiedCalcOutput, active_spec, character_rune_slots,
+    passive_tree_annotations, skill_group_weapon_sets, supported_breakdown_stats,
 };
 use pob_core::Game;
 use pob_core::build_xml::{BuildDocument, TreeSpec};
+use pob_data_gen::game_data::GameDataBundle;
 use pob_data_gen::tree::PassiveTreeData;
 use serde::Serialize;
 
@@ -93,6 +94,8 @@ pub struct BuildView {
     pub items: Vec<ItemView>,
     /// All items in the build (equipped and unequipped), in build order.
     pub all_items: Vec<BuildItemView>,
+    /// Rune slots of the character. Empty when the build has none.
+    pub character_runes: Vec<CharacterRuneSlot>,
     /// Config inputs.
     pub config: Vec<ConfigView>,
     /// Numbers that empty config fields stand for.
@@ -213,6 +216,16 @@ pub(crate) fn split_stats(
     (finite, non_finite)
 }
 
+/// The rune slots of a character that has them.
+fn character_runes(
+    doc: &BuildDocument,
+    data: Option<&GameDataBundle>,
+    flags: &BTreeMap<String, bool>,
+) -> Vec<CharacterRuneSlot> {
+    data.filter(|_| flags.get("SocketRunesOnCharacter") == Some(&true))
+        .map_or_default(|data| character_rune_slots(doc, data))
+}
+
 /// Builds the UI view of a build. `output` is `None` when the build was not calculated. `tree` and
 /// `bundle` are `None` when the game data is not loaded. `item_cache` keeps the item metadata for
 /// the next view.
@@ -286,6 +299,7 @@ pub(crate) fn build_view(
         warnings,
         stats,
         non_finite_stats,
+        character_runes: character_runes(doc, data, &flags),
         flags,
         strings,
         supported_breakdown_stats: supported_breakdown_stats(doc.game)

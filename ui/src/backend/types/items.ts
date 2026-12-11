@@ -40,6 +40,19 @@ interface RuneOption {
   readonly slots: readonly RuneSlotOption[];
 }
 
+/** A rune that fits a rune slot of the character. */
+interface CharacterRuneOption {
+  readonly name: string;
+  readonly lines: readonly string[];
+}
+
+/** A rune slot of a `PoE` 2 character. */
+interface CharacterRuneSlot {
+  readonly slot: string;
+  readonly rune: string | null;
+  readonly options: readonly CharacterRuneOption[];
+}
+
 /** A named item variant option with its 1-based saved selection ID. */
 interface VariantOption {
   readonly id: number;
@@ -214,6 +227,8 @@ interface RankUniquesInput {
 }
 
 export type {
+  CharacterRuneOption,
+  CharacterRuneSlot,
   AltVariantControl,
   BaseItemOption,
   BuildItemView,

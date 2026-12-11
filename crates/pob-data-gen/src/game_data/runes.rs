@@ -17,6 +17,9 @@ pub struct RuneSlotMods {
     pub can_socket_in_unique_items: bool,
     /// Whether the rune can go in a ring, amulet, or belt (`canSocketInJewellery`).
     pub can_socket_in_jewellery: bool,
+    /// Whether the rune can go in a rune slot of the character (`canSocketInChakraSlots`). No
+    /// rune that is bound to its socket (`isSocketBound`) can.
+    pub can_socket_in_chakra_slots: bool,
 }
 
 /// A rune or soul core and its modifier lines per item type.
@@ -85,6 +88,7 @@ fn rune_line(runes: &mut [RuneDef], line: &str) -> Result<Scope, String> {
             bonded: Vec::new(),
             can_socket_in_unique_items: false,
             can_socket_in_jewellery: false,
+            can_socket_in_chakra_slots: false,
         });
         return Ok(Scope::Slot);
     }
@@ -105,6 +109,8 @@ fn slot_line(runes: &mut [RuneDef], line: &str) -> Result<Scope, String> {
         slot.can_socket_in_unique_items = is_true(value);
     } else if let Some(value) = line.strip_prefix("canSocketInJewellery = ") {
         slot.can_socket_in_jewellery = is_true(value);
+    } else if let Some(value) = line.strip_prefix("canSocketInChakraSlots = ") {
+        slot.can_socket_in_chakra_slots = is_true(value);
     } else if line.starts_with("bonded = {") {
         return Ok(Scope::Bonded);
     } else if line.starts_with('}') {

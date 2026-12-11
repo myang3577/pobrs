@@ -57,6 +57,14 @@ impl DesktopState {
         self.edit(|state| state.set_item_rune(item_id, socket_index, rune_name))
     }
 
+    pub(crate) fn set_character_rune(
+        &self,
+        slot: &str,
+        rune_name: Option<&str>,
+    ) -> Result<BuildView, String> {
+        self.edit(|state| state.set_character_rune(slot, rune_name))
+    }
+
     pub(crate) fn set_item_variant(&self, item_id: u32, variant: u32) -> Result<BuildView, String> {
         self.edit(|state| state.set_item_variant(item_id, variant))
     }
@@ -157,6 +165,18 @@ pub(crate) async fn set_item_rune(
 ) -> Result<BuildView, String> {
     run_blocking(state, move |desktop| {
         desktop.set_item_rune(item_id, socket_index, rune_name)
+    })
+    .await
+}
+
+#[tauri::command]
+pub(crate) async fn set_character_rune(
+    slot: String,
+    rune_name: Option<String>,
+    state: State<'_, DesktopState>,
+) -> Result<BuildView, String> {
+    run_blocking(state, move |desktop| {
+        desktop.set_character_rune(&slot, rune_name.as_deref())
     })
     .await
 }

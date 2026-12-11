@@ -422,6 +422,21 @@ pub struct ItemSet {
     pub use_second_weapon_set: bool,
     /// Slot assignments in file order.
     pub slots: Vec<SlotAssignment>,
+    /// Runes on the character in file order (`PoE` 2).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub character_runes: Vec<CharacterRune>,
+    /// XML data of the element that the model does not read.
+    #[serde(default, skip_serializing_if = "Unmodelled::is_empty")]
+    pub unmodelled: Unmodelled,
+}
+
+/// A `<RuneSlot>` of an item set: a rune on the character, without an item (`PoE` 2).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CharacterRune {
+    /// Slot name, for example `Body Armour Rune #1`.
+    pub slot: String,
+    /// Rune name. `None` is the name of an empty slot.
+    pub rune: String,
     /// XML data of the element that the model does not read.
     #[serde(default, skip_serializing_if = "Unmodelled::is_empty")]
     pub unmodelled: Unmodelled,

@@ -55,6 +55,7 @@ interface ItemEdits {
   readonly handleEquipPoolItem: (itemId: number, slot: string) => Promise<boolean>;
   readonly handlePreviewEquipItem: (slot: string, rawText: string) => Promise<ItemDiffPreview>;
   readonly handlePreviewUpdateItemText: (slot: string, rawText: string) => Promise<ItemDiffPreview>;
+  readonly handleSetCharacterRune: (slot: string, runeName: string | null) => Promise<boolean>;
   readonly handleSetItemModRange: (
     itemId: number,
     lineId: number,
@@ -113,6 +114,8 @@ function createItemEdits(client: IpcClient, runners: ItemEditRunners): ItemEdits
     handlePreviewEquipItem: async (slot, rawText) => client.previewEquipItem(slot, rawText),
     handlePreviewUpdateItemText: async (slot, rawText) =>
       client.previewUpdateItemText(slot, rawText),
+    handleSetCharacterRune: async (slot, runeName) =>
+      edit(async () => client.setCharacterRune(slot, runeName)),
     handleSetItemModRange: async (itemId, lineId, value) =>
       edit(async () => client.setItemModRange(itemId, lineId, value)),
     handleSetItemRune: async (itemId, socketIndex, runeName) =>

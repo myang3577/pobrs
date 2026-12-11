@@ -79,6 +79,7 @@ impl_named_set!(ItemSet, "item set", |id, title| Self {
     title,
     use_second_weapon_set: false,
     slots: Vec::new(),
+    character_runes: Vec::new(),
     unmodelled: Unmodelled::default(),
 });
 

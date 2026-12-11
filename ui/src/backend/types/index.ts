@@ -35,6 +35,7 @@ import type {
 import type {
   BaseItemOption,
   BuildItemView,
+  CharacterRuneSlot,
   ItemCraftPatch,
   ItemView,
   JewelItemView,
@@ -238,6 +239,8 @@ interface BuildView {
   readonly items: readonly ItemView[];
   /** All items in the build (equipped and unequipped), in build order. */
   readonly all_items: readonly BuildItemView[];
+  /** Rune slots of the character. Empty when the build has none. */
+  readonly character_runes: readonly CharacterRuneSlot[];
   readonly config: readonly ConfigView[];
   /** Numbers that empty config fields stand for, for example from the boss preset. */
   readonly config_placeholders: readonly ConfigView[];
@@ -424,6 +427,8 @@ interface IpcClient extends TopicCommands {
   deleteItem: (itemId: number) => Promise<BuildView>;
   /** Sockets a `PoE` 2 rune into `socketIndex` of `itemId`, or clears the socket with `null`. */
   setItemRune: (itemId: number, socketIndex: number, runeName: string | null) => Promise<BuildView>;
+  /** Puts a rune in a rune slot of the character, or empties the slot with `null`. */
+  setCharacterRune: (slot: string, runeName: string | null) => Promise<BuildView>;
   /** Sets the primary variant selection (1-based ID) of `itemId`. */
   setItemVariant: (itemId: number, variant: number) => Promise<BuildView>;
   /** Sets a primary, alternate (1..5), or `PoE` 2 base variant selection of `itemId`. */
@@ -534,6 +539,8 @@ export type {
   AltVariantControl,
   BaseItemOption,
   BuildItemView,
+  CharacterRuneOption,
+  CharacterRuneSlot,
   ItemControlsMeta,
   ItemCraftPatch,
   ItemCraftState,

@@ -18,6 +18,7 @@ const VALID_BUILD_VIEW = {
   bandit: null,
   can_redo: false,
   can_undo: true,
+  character_runes: [],
   class_name: "Marauder",
   cluster_graph: { edges: [], nodes: [] },
   config: [],

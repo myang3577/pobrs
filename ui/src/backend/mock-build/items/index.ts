@@ -374,11 +374,22 @@ type ItemMockCommands = ReturnType<typeof createItemControlMockCommands> &
     | "equipCustomItem"
     | "equipPoolItem"
     | "rankUniquesForSlot"
+    | "setCharacterRune"
     | "toggleFlask"
     | "unequipSlot"
     | "updateItemById"
     | "updateItemText"
   >;
+
+function setCharacterRune(build: BuildView, slot: string, rune: string | null): BuildView {
+  const character_runes = build.character_runes.map((entry) => {
+    if (entry.slot !== slot) {
+      return entry;
+    }
+    return { ...entry, rune };
+  });
+  return { ...build, character_runes };
+}
 
 function requirePoe1Loaded(ranking: ItemRankContext): Game {
   const game = ranking.activeGame();
@@ -428,6 +439,8 @@ function createItemMockCommands(
           ranking.recalculate(equipCustomItem(build, slot, raw), baseStats, tree).stats,
       );
     },
+    setCharacterRune: async (slot, runeName) =>
+      edit((build) => setCharacterRune(build, slot, runeName)),
     toggleFlask: async (slot) => edit((build) => toggleFlask(build, slot)),
     unequipSlot: async (slot) => edit((build) => unequipSlot(build, slot)),
     updateItemById: async (itemId, rawText) =>

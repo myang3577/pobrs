@@ -255,6 +255,7 @@ fn command_handler() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'sta
         edit::items::update_item_by_id,
         edit::items::delete_item,
         edit::items::set_item_rune,
+        edit::items::set_character_rune,
         edit::items::set_item_variant,
         edit::items::set_item_variant_slot,
         edit::items::set_item_mod_range,

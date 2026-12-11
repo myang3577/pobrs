@@ -11,7 +11,7 @@ use serde_json::{Value, json};
 fn soul_core() -> Value {
     json!({
         "name": "Test Soul Core",
-        "slots": [{ "can_socket_in_unique_items": true, "can_socket_in_jewellery": true, "slot": "wand", "kind": "SoulCore", "lines": ["+10% to Cold Resistance"],
+        "slots": [{ "can_socket_in_unique_items": true, "can_socket_in_jewellery": true, "can_socket_in_chakra_slots": true, "slot": "wand", "kind": "SoulCore", "lines": ["+10% to Cold Resistance"],
                     "bonded": [] }]
     })
 }

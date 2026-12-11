@@ -46,6 +46,8 @@ function ItemsTab(props: ItemsTabProps): JSX.Element {
           <EquippedItemNavigator
             game={view.activeGame}
             slots={view.equipmentSlots}
+            characterRunes={view.characterRunes}
+            onSetCharacterRune={edits.handleSetCharacterRune}
             items={view.items}
             selected={view.selected}
             useSecondWeaponSet={build?.use_second_weapon_set ?? false}

@@ -42,11 +42,12 @@ use history::History;
 pub(crate) use items::active_item_set_ref;
 pub use items::{
     AffixGroupOption, AffixQuery, AffixTierOption, AltVariantControl, ApplyAffixRequest,
-    ClusterJewelAffixPool, ClusterJewelCatalog, ClusterJewelCraftSpec, ClusterJewelNotableOption,
-    DEFAULT_AFFIX_GROUP_LIMIT, ItemAffixPool, ItemControlsMeta, ItemCraftPatch, ItemCraftState,
-    ItemRankStat, ItemReader, ItemRollableMod, MAX_UNIQUE_RANK_CANDIDATES, TaggedModLine,
-    UniqueRankEntry, UniqueRankingResult, UniqueRankingSnapshot, VariantSlot,
-    compatible_item_slots, item_controls_meta, item_craft_state, item_craft_state_with_data,
+    CharacterRuneOption, CharacterRuneSlot, ClusterJewelAffixPool, ClusterJewelCatalog,
+    ClusterJewelCraftSpec, ClusterJewelNotableOption, DEFAULT_AFFIX_GROUP_LIMIT, ItemAffixPool,
+    ItemControlsMeta, ItemCraftPatch, ItemCraftState, ItemRankStat, ItemReader, ItemRollableMod,
+    MAX_UNIQUE_RANK_CANDIDATES, TaggedModLine, UniqueRankEntry, UniqueRankingResult,
+    UniqueRankingSnapshot, VariantSlot, character_rune_slots, compatible_item_slots,
+    item_controls_meta, item_craft_state, item_craft_state_with_data,
 };
 pub use jewels::{
     ApplyTimelessSeedRequest, TimelessConquerorOption, TimelessFinderCatalog,

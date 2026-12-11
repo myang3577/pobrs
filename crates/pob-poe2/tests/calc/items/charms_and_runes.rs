@@ -124,7 +124,7 @@ pub(crate) fn energy_shield_armour() -> Value {
 pub(crate) fn rune_data(bases: &Value, extra_runes: &[Value]) -> Value {
     let mut runes = vec![json!({
         "name": "Perfect Mind Rune",
-        "slots": [{ "can_socket_in_unique_items": true, "can_socket_in_jewellery": true, "slot": "wand", "kind": "Rune", "lines": ["+10% to Fire Resistance"],
+        "slots": [{ "can_socket_in_unique_items": true, "can_socket_in_jewellery": true, "can_socket_in_chakra_slots": true, "slot": "wand", "kind": "Rune", "lines": ["+10% to Fire Resistance"],
                     "bonded": ["5% increased maximum Mana"] }]
     })];
     runes.extend_from_slice(extra_runes);
@@ -140,6 +140,16 @@ fn eval_wand(item_text: &str) -> Result<CalcOutput, String> {
 
 /// Evaluates a build with one wand in `Weapon 1`. `extra_runes` join the rune table.
 pub(crate) fn eval_wand_with(item_text: &str, extra_runes: &[Value]) -> Result<CalcOutput, String> {
+    eval_character_runes(item_text, extra_runes, "", "")
+}
+
+/// [`eval_wand_with`] with `rune_slots` elements in the item set and custom modifiers.
+pub(crate) fn eval_character_runes(
+    item_text: &str,
+    extra_runes: &[Value],
+    rune_slots: &str,
+    custom_mods: &str,
+) -> Result<CalcOutput, String> {
     let bases = json!([{ "implicit_mod_types": [], "name": "Withered Wand", "item_type": "Wand", "tags": ["wand"],
         "req_level": 1, "req_str": 0, "req_dex": 0, "req_int": 0, "hidden": false }]);
     let data = serde_json::from_value(rune_data(&bases, extra_runes)).map_err(|e| e.to_string())?;
@@ -148,8 +158,9 @@ pub(crate) fn eval_wand_with(item_text: &str, extra_runes: &[Value]) -> Result<C
         "<PathOfBuilding2><Build level=\"1\" className=\"Sorceress\" mainSocketGroup=\"1\"/>\
          <Tree activeSpec=\"1\"><Spec classId=\"7\" nodes=\"\"/></Tree>\
          <Items activeItemSet=\"1\"><Item id=\"1\">{item_text}</Item>\
-         <ItemSet id=\"1\"><Slot name=\"Weapon 1\" itemId=\"1\"/></ItemSet></Items>\
-         <Skills></Skills><Config activeConfigSet=\"1\"><ConfigSet id=\"1\"></ConfigSet></Config>\
+         <ItemSet id=\"1\"><Slot name=\"Weapon 1\" itemId=\"1\"/>{rune_slots}</ItemSet></Items>\
+         <Skills></Skills><Config activeConfigSet=\"1\"><ConfigSet id=\"1\">\
+         <Input name=\"customMods\" string=\"{custom_mods}\"/></ConfigSet></Config>\
          </PathOfBuilding2>"
     );
     let doc = BuildDocument::parse(&xml).map_err(|e| e.to_string())?;
@@ -209,7 +220,7 @@ fn rune_catalog_matches_broad_specific_and_overridden_slots() -> Result<(), Stri
     ];
     let runes = slots.map(|slot| {
         json!({
-            "name": slot, "slots": [{ "can_socket_in_unique_items": true, "can_socket_in_jewellery": true, "slot": slot, "kind": "Rune", "lines": [], "bonded": [] }]
+            "name": slot, "slots": [{ "can_socket_in_unique_items": true, "can_socket_in_jewellery": true, "can_socket_in_chakra_slots": true, "slot": slot, "kind": "Rune", "lines": [], "bonded": [] }]
         })
     });
     let bases = json!([sword, body, focus, buckler, wand]);
@@ -283,7 +294,7 @@ fn stone_threshold(percent: u32, es: u32, socketed: bool) -> Result<(f64, f64), 
         format!("Gain additional Stun Threshold equal to {percent}% of maximum Energy Shield");
     let stone = json!({
         "name": "Test Stone Rune",
-        "slots": [{ "can_socket_in_unique_items": true, "can_socket_in_jewellery": true, "slot": "wand", "kind": "Rune", "bonded": [], "lines": [line] }]
+        "slots": [{ "can_socket_in_unique_items": true, "can_socket_in_jewellery": true, "can_socket_in_chakra_slots": true, "slot": "wand", "kind": "Rune", "bonded": [], "lines": [line] }]
     });
     let (rune_lines, runes) = if socketed {
         (
