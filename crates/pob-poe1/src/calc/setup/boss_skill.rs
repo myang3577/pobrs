@@ -221,7 +221,11 @@ pub(super) fn setup(
     if let Some(skill) = &preset {
         skill.add_mods(db, enemy_db, config);
     }
-    Enemy::from_config(config, level, constants, preset.as_ref())
+    let enemy = Enemy::from_config(config, level, constants, preset.as_ref());
+    for m in enemy.mods() {
+        enemy_db.add_mod(m);
+    }
+    enemy
 }
 
 #[cfg(test)]

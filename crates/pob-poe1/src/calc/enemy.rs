@@ -1,5 +1,6 @@
 //! Enemy defences and monster tables.
 
+use pob_core::mod_db::{Mod, ModType};
 use pob_data_gen::constants::Poe1Constants;
 
 use super::config::Config;
@@ -43,8 +44,8 @@ pub(super) fn level(config: &Config, character_level: u32, constants: &Poe1Const
 /// Defences and attack profile of the enemy, from the config (`enemyDB` of `CalcSetup`).
 #[derive(Debug, Clone, Default)]
 pub(super) struct Enemy {
-    pub(super) armour: f64,
-    pub(super) evasion: f64,
+    armour: f64,
+    evasion: f64,
     /// Hit damage per type in [`DAMAGE_TYPES`] order.
     damage: [f64; 5],
     /// Enemy critical strike chance in percent before player evasion (`enemyCritChance`).
@@ -57,8 +58,8 @@ pub(super) struct Enemy {
     pub(super) damage_type: String,
     /// Enemy attack or cast time in milliseconds.
     pub(super) skill_time_ms: f64,
-    /// Multiplier to damage taken by the enemy (e.g. `0.3` for Uber Pinnacle Boss).
-    pub(super) damage_taken_mult: f64,
+    /// More damage that the enemy takes in percent (`-70` for an Uber Pinnacle Boss).
+    damage_taken_more: f64,
     resist: [f64; 4],
     max_resist: [f64; 4],
     /// Enemy penetration of player resistances (`enemy<Type>Pen`).
@@ -79,7 +80,7 @@ struct BossDefaults {
     player_pen: [f64; 4],
     armour: f64,
     evasion: f64,
-    damage_taken_mult: f64,
+    damage_taken_more: f64,
 }
 
 impl BossDefaults {
@@ -102,7 +103,7 @@ impl BossDefaults {
                 player_pen: [0.0; 4],
                 armour: base_armour,
                 evasion: base_evasion,
-                damage_taken_mult: 1.0,
+                damage_taken_more: 0.0,
             },
             "Boss" => {
                 let d = round(base_dmg * 1.5 * misc.std_boss_dps_mult);
@@ -112,7 +113,7 @@ impl BossDefaults {
                     player_pen: [0.0; 4],
                     armour: base_armour,
                     evasion: base_evasion,
-                    damage_taken_mult: 1.0,
+                    damage_taken_more: 0.0,
                 }
             }
             "Uber" => {
@@ -124,7 +125,7 @@ impl BossDefaults {
                     player_pen: [pen, pen, pen, 0.0],
                     armour: round(base_armour * UBER_ARMOUR_MEAN / 100.0),
                     evasion: round(base_evasion * UBER_EVASION_MEAN / 100.0),
-                    damage_taken_mult: 0.3,
+                    damage_taken_more: -70.0,
                 }
             }
             _ => {
@@ -136,7 +137,7 @@ impl BossDefaults {
                     player_pen: [pen, pen, pen, 0.0],
                     armour: round(base_armour * PINNACLE_ARMOUR_MEAN / 100.0),
                     evasion: round(base_evasion * PINNACLE_EVASION_MEAN / 100.0),
-                    damage_taken_mult: 1.0,
+                    damage_taken_more: 0.0,
                 }
             }
         }
@@ -188,7 +189,7 @@ impl Enemy {
             skill_time_ms: config
                 .input_number("enemySpeed")
                 .unwrap_or_else(|| preset.map_or(700.0, |p| p.speed)),
-            damage_taken_mult: defaults.damage_taken_mult,
+            damage_taken_more: defaults.damage_taken_more,
             ..Self::default()
         };
         for (i, kind) in RESIST_TYPES.iter().enumerate() {
@@ -209,6 +210,21 @@ impl Enemy {
                 .unwrap_or_else(|| preset.map_or(defaults.player_pen[i], |p| p.penetration(kind)));
         }
         enemy
+    }
+
+    /// The modifiers of the enemy for its defences and the damage that it takes.
+    pub(super) fn mods(&self) -> Vec<Mod> {
+        let mut mods = vec![
+            Mod::number("Armour", ModType::Base, self.armour).with_source("Config"),
+            Mod::number("Evasion", ModType::Base, self.evasion).with_source("Config"),
+        ];
+        if self.damage_taken_more != 0.0 {
+            mods.push(
+                Mod::number("DamageTaken", ModType::More, self.damage_taken_more)
+                    .with_source("Boss"),
+            );
+        }
+        mods
     }
 
     /// The configured hit damage per type, else the damage of the boss tier.

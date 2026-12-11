@@ -159,10 +159,41 @@ fn adrenaline(env: &mut Env<'_>, cfg: &EvalConfig) {
     }
 }
 
+/// Unholy Might converts physical damage to chaos damage, and Chaotic Might adds it as extra chaos
+/// damage (`CalcPerform.lua:765-780`).
+fn mights(env: &mut Env<'_>, cfg: &EvalConfig) {
+    let effect = 1.0 + env.db.sum(ModType::Inc, &["BuffEffectOnSelf"], cfg) / 100.0;
+    if env.db.flag(&["UnholyMight"], cfg) || has_condition(env, "UnholyMight") {
+        let source = "Unholy Might";
+        let penetration = env
+            .db
+            .sum(ModType::Base, &["UnholyMightAlsoChaosPenetration"], cfg);
+        for m in [
+            Mod::number(
+                "PhysicalDamageConvertToChaos",
+                ModType::Base,
+                (100.0 * effect).floor(),
+            ),
+            Mod::number("ChaosPenetration", ModType::Base, penetration * effect),
+            Mod::flag("Condition:CanWither"),
+        ] {
+            env.db.add_mod(m.with_source(source));
+        }
+    }
+    if env.db.flag(&["ChaoticMight"], cfg) || has_condition(env, "ChaoticMight") {
+        let gain = (30.0 * effect).floor();
+        env.db.add_mod(
+            Mod::number("PhysicalDamageGainAsChaos", ModType::Base, gain)
+                .with_source("Chaotic Might"),
+        );
+    }
+}
+
 pub(super) fn apply_named_buffs(env: &mut Env<'_>, out: &mut Poe1CalcOutput) {
     let cfg = EvalConfig::default();
     elusive(env, &cfg, out);
     adrenaline(env, &cfg);
+    mights(env, &cfg);
     leeching_at_full_pool(env, &cfg);
     self_debuffs::apply(env);
     // `DisableWeapons` (Manifested Dancing Dervishes) leaves the player unarmed

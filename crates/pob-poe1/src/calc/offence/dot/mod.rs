@@ -7,6 +7,7 @@ pub(super) use self::ignite::calc_ignite;
 use pob_core::mod_db::{EvalConfig, KeywordFlags, ModFlags, ModStore, ModType};
 
 use super::{mitigation, skill::MainSkill};
+use crate::calc::modlib;
 use crate::calc::{
     modlib::skill_data_flag, output::Poe1CalcOutput, setup::Env, weapon::is_elemental,
 };
@@ -68,10 +69,10 @@ fn dot_effective_mult_with_taken_cfg(
                 &EvalConfig::default(),
             )
             .clamp(0.0, cap);
-        return (1.0 - pdr / 100.0) * env.enemy.damage_taken_mult * taken;
+        return (1.0 - pdr / 100.0) * taken;
     }
     let resist = mitigation::enemy_resistance(env, resist_cfg, kind);
-    (1.0 - resist / 100.0) * env.enemy.damage_taken_mult * taken
+    (1.0 - resist / 100.0) * taken
 }
 
 pub(super) fn dot_multiplier(
@@ -130,8 +131,10 @@ pub(super) fn calc_impale(
     let resist = if db.flag(&["IgnoreEnemyImpalePhysicalDamageReduction"], cfg) {
         0.0
     } else {
-        let armour_dr =
-            mitigation::armour_reduction(env.enemy.armour.max(0.0), hit_mod * input.stored_hit_avg);
+        let armour_dr = mitigation::armour_reduction(
+            modlib::value(&env.enemy_db, &EvalConfig::default(), "Armour").max(0.0),
+            hit_mod * input.stored_hit_avg,
+        );
         (env.enemy_db.sum(
             ModType::Base,
             &["PhysicalDamageReduction"],

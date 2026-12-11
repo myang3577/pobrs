@@ -6,7 +6,7 @@ use super::super::crit::{Crit, crit};
 use super::super::skill::MainSkill;
 use super::super::{costs, damage, timing};
 use super::breakdown::SkillStage;
-use crate::calc::modlib::{hit_chance, modifier, round};
+use crate::calc::modlib::{self, hit_chance, modifier, round};
 use crate::calc::output::Poe1CalcOutput;
 use crate::calc::setup::Env;
 
@@ -80,7 +80,14 @@ fn hit(
     let evasion = if !skill.is_attack() || db.flag(&["CannotBeEvaded"], cfg) {
         None
     } else {
-        Some(round(env.enemy.evasion).max(0.0))
+        Some(
+            round(modlib::value(
+                &env.enemy_db,
+                &EvalConfig::default(),
+                "Evasion",
+            ))
+            .max(0.0),
+        )
     };
     let hit_mod = evasion.map_or(1.0, |_| modifier(db, cfg, &["HitChance"]));
     let accuracy_chance = evasion.map_or(100.0, |ev| hit_chance(ev, versus) * hit_mod);

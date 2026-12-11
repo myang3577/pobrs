@@ -1,36 +1,35 @@
-//! Blind, Freeze, and Mana Burn on the player (`doActorMisc`, `CalcPerform.lua:873-964`).
+//! Blind of the player and the enemy, and Freeze and Mana Burn of the player (`doActorMisc`,
+//! `CalcPerform.lua:873-964`).
 
-use pob_core::mod_db::{EvalConfig, Mod, ModStore, ModType};
+use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModType};
 
 use super::has_condition;
 use crate::calc::modlib::modifier;
 use crate::calc::setup::Env;
 
 pub(super) fn apply(env: &mut Env<'_>) {
-    blind(env);
+    blind(&mut env.db);
+    blind(&mut env.enemy_db);
     freeze(env);
     mana_burn(env);
 }
 
-fn blind(env: &mut Env<'_>) {
+/// Blind of an actor lowers its accuracy and evasion.
+fn blind(db: &mut ModDB<'_>) {
     let cfg = EvalConfig::default();
-    if !has_condition(env, "Blinded")
-        || env.db.flag(&["CannotBeBlinded", "UnaffectedByBlind"], &cfg)
+    if !(db.flag(&["Blind"], &cfg) || db.get_condition("Blinded", &cfg))
+        || db.flag(&["CannotBeBlinded", "UnaffectedByBlind"], &cfg)
     {
         return;
     }
-    let inc = env
-        .db
-        .sum(ModType::Inc, &["BlindEffect", "BuffEffectOnSelf"], &cfg);
-    let limit = env
-        .db
+    let inc = db.sum(ModType::Inc, &["BlindEffect", "BuffEffectOnSelf"], &cfg);
+    let limit = db
         .override_val(&["BlindEffect"], &cfg)
         .and_then(|value| value.as_number())
         .map_or(f64::INFINITY, |value| value / 100.0);
     let penalty = (-20.0 * (1.0 + inc / 100.0).min(limit)).floor();
     for stat in ["Accuracy", "Evasion"] {
-        env.db
-            .add_mod(Mod::number(stat, ModType::More, penalty).with_source("Blind"));
+        db.add_mod(Mod::number(stat, ModType::More, penalty).with_source("Blind"));
     }
 }
 

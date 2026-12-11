@@ -39,11 +39,9 @@ fn evade_chances(env: &Env<'_>, out: &mut Poe1CalcOutput, mut detail: Option<&mu
     } else {
         let flat = env.db.sum(ModType::Base, &["EvadeChance"], &cfg);
         let max = env.constants.misc.evade_chance_cap;
-        let blind = blind_multiplier(env, &cfg);
         let acc = round(
             (accuracy + env.enemy_db.sum(ModType::Base, &["Accuracy"], &cfg))
-                * modifier(&env.enemy_db, &cfg, &["Accuracy"])
-                * blind,
+                * modifier(&env.enemy_db, &cfg, &["Accuracy"]),
         );
         let enemy_hit = modifier(&env.enemy_db, &cfg, &["HitChance"]);
         let base = |evasion| 100.0 - (hit_chance(evasion, acc) - flat) * enemy_hit;
@@ -69,21 +67,6 @@ fn evade_chances(env: &Env<'_>, out: &mut Poe1CalcOutput, mut detail: Option<&mu
     out.set_flag("noSplitEvade", !split);
     out.set("EvadeChance", if split { evade } else { melee });
     out.set("AverageEvadeChance", (melee + projectile) / 4.0);
-}
-
-fn blind_multiplier(env: &Env<'_>, cfg: &EvalConfig) -> f64 {
-    let db = &env.enemy_db;
-    if !db.flag(&["Blind"], cfg) || db.flag(&["CannotBeBlinded", "UnaffectedByBlind"], cfg) {
-        return 1.0;
-    }
-    let effect = 1.0 + db.sum(ModType::Inc, &["BlindEffect", "BuffEffectOnSelf"], cfg) / 100.0;
-    let cap = env
-        .config
-        .input_number("overrideBuffBlinded")
-        .map_or(effect, |v| v / 100.0);
-    // Above +400% effect the multiplier is negative. Upstream then gets a negative accuracy, which
-    // `calcs.hitChance` treats like zero accuracy.
-    (1.0 + (-20.0 * effect.min(cap)).floor() / 100.0).max(0.0)
 }
 
 fn unlucky_roll(val: f64, worst_of: Option<f64>) -> f64 {
