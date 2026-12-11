@@ -12,7 +12,7 @@ import type {
 } from "./types";
 import { POE1_BANDIT_CHOICES, POE1_MAJOR_GODS, POE1_MINOR_GODS } from "../header/game-metadata";
 import { findMockGem, mockGemPartCount } from "./mock-build/gems";
-import { mockActiveSkills, updateGroup } from "./mock-build/skill-groups";
+import { mockActiveSkills, mockWeaponSets, updateGroup } from "./mock-build/skill-groups";
 import type { ChoiceOption } from "../header/game-metadata";
 import { updateGemAt } from "./mock-build/gem-edits";
 
@@ -146,6 +146,7 @@ function addSkillGroup(build: BuildView, label: string | null, slot: string | nu
     main_active_skill: 1,
     slot: normalizeOptional(slot),
     source: null,
+    weapon_sets: mockWeaponSets(build.game),
     ...initialSpiritFields(build),
   };
   return { ...build, skills: [...build.skills, nextGroup] };

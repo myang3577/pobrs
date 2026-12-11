@@ -2,6 +2,7 @@
 /* oxlint-disable eslint/no-magic-numbers, unicorn/no-null */
 
 import type { BuildView, Game, GemView, SkillGroupView, UpdateSkillGroupInput } from "../types";
+import type { GroupWeaponSets, SkillWeaponSets } from "../types/gems";
 
 const VAAL_PREFIX = "Vaal ";
 
@@ -74,6 +75,14 @@ function demoSpirit(
   return { spirit_reservation_active: true, spirit_reserved_flat: 30, spirit_reserved_percent: 0 };
 }
 
+/** Weapon sets of a demo group, which both sets can use. Only a PoE 2 group has them. */
+function mockWeaponSets(game: Game, sets: SkillWeaponSets = "both"): GroupWeaponSets | null {
+  if (game !== "poe2") {
+    return null;
+  }
+  return { fixed: null, set1_valid: true, set2_valid: true, sets };
+}
+
 /** The Cleave group of the demo build. */
 function demoSkillGroups(game: Game, evaluated: boolean): readonly SkillGroupView[] {
   const gems = [demoGem("Cleave", false, 20), demoGem("Melee Physical Damage", true, 0)];
@@ -91,6 +100,7 @@ function demoSkillGroups(game: Game, evaluated: boolean): readonly SkillGroupVie
       main_active_skill: 1,
       slot: "Weapon 1",
       source: null,
+      weapon_sets: mockWeaponSets(game),
     },
   ];
 }
@@ -139,12 +149,13 @@ function shouldClearImbued(
 }
 
 function validateSkillGroupUpdate(input: UpdateSkillGroupInput): void {
-  const { groupCount, label, mainActiveSkill, slot } = input;
+  const { groupCount, label, mainActiveSkill, slot, weaponSets } = input;
   if (
     label === undefined &&
     slot === undefined &&
     groupCount === undefined &&
-    mainActiveSkill === undefined
+    mainActiveSkill === undefined &&
+    weaponSets === undefined
   ) {
     throw new Error("skill group update requires at least one field");
   }
@@ -205,11 +216,14 @@ function applySkillGroupPatch(
     label: resolveNextLabel(group.label, input.label),
     main_active_skill: input.mainActiveSkill ?? group.main_active_skill,
     slot: nextSlot,
+    weapon_sets:
+      group.weapon_sets && mockWeaponSets(build.game, input.weaponSets ?? group.weapon_sets.sets),
   };
 }
 
 /**
- * Mirrors desktop `update_skill_group`: updates label, slot, group count, and main active skill.
+ * Mirrors desktop `update_skill_group`: updates label, slot, group count, main active skill, and
+ * weapon sets.
  */
 function updateSkillGroup(build: BuildView, input: UpdateSkillGroupInput): BuildView {
   validateSkillGroupUpdate(input);
@@ -243,4 +257,11 @@ function setImbuedSupport(
   });
 }
 
-export { demoSkillGroups, mockActiveSkills, setImbuedSupport, updateGroup, updateSkillGroup };
+export {
+  demoSkillGroups,
+  mockActiveSkills,
+  mockWeaponSets,
+  setImbuedSupport,
+  updateGroup,
+  updateSkillGroup,
+};

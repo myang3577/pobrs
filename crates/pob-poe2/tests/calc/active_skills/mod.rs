@@ -11,6 +11,7 @@ mod skill_type_outputs;
 mod support_cooldowns;
 mod thorns;
 mod use_time;
+mod weapon_sets;
 mod weapon_types;
 
 use crate::common::{eval_build, gem_slot, skill_def};

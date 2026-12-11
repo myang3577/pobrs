@@ -110,13 +110,14 @@ pub(in crate::calc) struct Warcries {
     pub(in crate::calc) ancestral: Option<AncestralCry>,
 }
 
-/// Finds the first enabled warcry of a name and calculates the part of it that does not depend on
+/// Finds the enabled warcries of a name and calculates the part of them that does not depend on
 /// the exerted attack.
-fn find_warcry<T>(
+fn find_warcries<T>(
     (env, doc, data, constants): (&Env, &BuildDocument, &GameDataBundle, &Poe2Constants),
     name: &str,
     build: impl Fn(WarcryTiming, &dyn ModStore, &EvalConfig) -> T,
-) -> Option<T> {
+) -> Vec<T> {
+    let mut found = Vec::new();
     for group in skill::enabled_groups(doc) {
         let env = env.of_group(doc, group);
         let unarmed = unarmed_weapon(env, constants);
@@ -153,10 +154,10 @@ fn find_warcry<T>(
                 instant: is_instant(&db, &cfg, &setup),
                 stored_uses,
             };
-            return Some(build(timing, &db, &cfg));
+            found.push(build(timing, &db, &cfg));
         }
     }
-    None
+    found
 }
 
 /// Finds the enabled Infernal Cry and Ancestral Cry.
@@ -168,19 +169,27 @@ pub(in crate::calc) fn warcries(
 ) -> Warcries {
     let inputs = (env, doc, data, constants);
     Warcries {
-        infernal: find_warcry(inputs, "Infernal Cry", |timing, db, cfg| InfernalCry {
+        // The first warcry sets the timing. All of them empower attacks.
+        infernal: find_warcries(inputs, "Infernal Cry", |timing, db, cfg| InfernalCry {
             timing,
             empowered_count: empowered_attacks(env, db, cfg),
             extra_fire_percent: db.sum(ModType::Base, &["InfernalExtraFireDamageMultiplier"], cfg),
+        })
+        .into_iter()
+        .reduce(|first, other| InfernalCry {
+            empowered_count: first.empowered_count + other.empowered_count,
+            ..first
         }),
-        ancestral: find_warcry(inputs, "Ancestral Cry", |timing, _, _| AncestralCry {
+        ancestral: find_warcries(inputs, "Ancestral Cry", |timing, _, _| AncestralCry {
             timing,
             exerts_count: env.db.sum(
                 ModType::Base,
                 &["NumAncestralExerts"],
                 &EvalConfig::default(),
             ),
-        }),
+        })
+        .into_iter()
+        .next(),
     }
 }
 
@@ -197,8 +206,8 @@ fn empowered_attacks(env: &Env, db: &dyn ModStore, cfg: &EvalConfig) -> f64 {
     if base <= 0.0 {
         return 0.0;
     }
-    let extra = env.db.sum(ModType::Base, &["ExtraEmpoweredAttacks"], cfg);
-    (base + extra) * env.db.more(&["ExtraEmpoweredAttacks"], cfg)
+    let extra = db.sum(ModType::Base, &["ExtraEmpoweredAttacks"], cfg);
+    (base + extra) * db.more(&["ExtraEmpoweredAttacks"], cfg)
 }
 
 /// An enabled warcry that exerts the attack, with its cast time and uptime.

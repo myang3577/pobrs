@@ -60,13 +60,19 @@ describe("mock skill group order commands", () => {
       gems: [{ count: 0, enabled: false, level: 50, name_spec: "Arc", quality: 5 }],
       include_in_full_dps: true,
       label: "Pasted",
+      weapon_sets: "both",
     });
     const pasted = view.skills.at(-1);
     expect(pasted?.label).toBe("Pasted");
     expect(pasted?.include_in_full_dps).toBe(true);
     expect(pasted?.gems[0]).toMatchObject({ color: "int", count: 1, enabled: false, level: 40 });
     await expect(
-      client.pasteSkillGroup({ enabled: true, gems: [], include_in_full_dps: false }),
+      client.pasteSkillGroup({
+        enabled: true,
+        gems: [],
+        include_in_full_dps: false,
+        weapon_sets: "both",
+      }),
     ).rejects.toThrow("pasted skill group has no gems");
   });
 });

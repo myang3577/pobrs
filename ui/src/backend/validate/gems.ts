@@ -1,12 +1,18 @@
-// Validators of the gem tooltip and support gem ranking payloads.
+// Validators of the gem tooltip, support gem ranking, and skill group weapon set payloads.
+
+// Tauri IPC payloads serialize Rust `Option::None` as JSON null.
+/* oxlint-disable unicorn/no-null */
 
 import type {
+  FixedWeaponSets,
   GemCost,
   GemEffectTooltip,
   GemReservation,
   GemStatSet,
   GemStatValue,
   GemTooltip,
+  GroupWeaponSets,
+  SkillWeaponSets,
 } from "../types/gems";
 import type { SupportRankEntry, SupportRankStat, SupportRankingResult } from "../types";
 import {
@@ -162,4 +168,36 @@ function parseGemTooltip(value: unknown, command: string): GemTooltip {
   };
 }
 
-export { parseGemTooltip, parseSupportRankingResult };
+function parseSkillWeaponSets(value: unknown, command: string): SkillWeaponSets {
+  if (value === "both" || value === "set1" || value === "set2") {
+    return value;
+  }
+  throw invalidResponse(command, "expected 'weapon_sets.sets' to be 'both', 'set1', or 'set2'");
+}
+
+function parseFixedWeaponSets(value: unknown, command: string): FixedWeaponSets | null {
+  if (
+    value === null ||
+    value === "default_attack" ||
+    value === "item" ||
+    value === "reserves_in_all_sets"
+  ) {
+    return value;
+  }
+  throw invalidResponse(command, "expected 'weapon_sets.fixed' to be a known reason or null");
+}
+
+function parseGroupWeaponSets(value: unknown, command: string): GroupWeaponSets | null {
+  if (value === null || value === undefined) {
+    return null;
+  }
+  const obj = expectRecord(value, command, "weapon_sets");
+  return {
+    fixed: parseFixedWeaponSets(obj["fixed"], command),
+    set1_valid: expectBoolean(obj, "set1_valid", command),
+    set2_valid: expectBoolean(obj, "set2_valid", command),
+    sets: parseSkillWeaponSets(obj["sets"], command),
+  };
+}
+
+export { parseGemTooltip, parseGroupWeaponSets, parseSupportRankingResult };
