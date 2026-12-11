@@ -259,6 +259,7 @@ fn arcanist_brand_bundle() -> Result<
         .find(|s| s.id == "SupportBrandSupport")
         .ok_or("missing SupportBrandSupport")?;
     "Arcanist Brand".clone_into(&mut sup_skill.name);
+    sup_skill.add_flags.push("brand".to_owned());
     set_skill_data(
         &mut bundle,
         "SupportBrandSupport",

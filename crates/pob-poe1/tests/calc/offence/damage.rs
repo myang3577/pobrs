@@ -346,6 +346,7 @@ fn repeat_output(final_damage: bool) -> Result<Poe1CalcOutput, Box<dyn std::erro
         sets[0]["levels"][0]["stat_interpolation"] = json!([1, 1]);
         sets[0]["levels"][0]["values"] = json!([1.0, 10.0]);
     }
+    sets[0]["base_flags"] = json!(["attack", "melee"]);
     skill["stat_sets"] = sets;
     let bundle: GameDataBundle = serde_json::from_value(value)?;
     let gear = [Gear {

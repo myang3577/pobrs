@@ -58,8 +58,10 @@ pub(in crate::calc::buffs) fn build_skill_buff_setup<'a>(
         insert_skill_entries(&mut skill_db, entries, &mut support_globals);
         add_support_mana_multiplier(&mut skill_db, support);
     }
-    active.level += support_gem_bonus(&skill_db, cfg, "level");
-    active.quality += support_gem_bonus(&skill_db, cfg, "quality");
+    active.add_support_bonus(
+        support_gem_bonus(&skill_db, cfg, "level"),
+        support_gem_bonus(&skill_db, cfg, "quality"),
+    );
     let stats = level_stats(&active, constants);
     let active_source = format!("Skill:{}", active.skill.name);
     let active_entries = stat_map_entries(active.skill, &stats, constants, &active_source);
@@ -104,7 +106,13 @@ pub(in crate::calc::buffs) fn skill_type_cfg(
     };
     EvalConfig {
         keyword_flags: skill_keywords(types, base_kw),
-        skill_name: Some(skill.name.clone()),
+        skill_name: Some(
+            skill
+                .name
+                .strip_prefix("Vaal ")
+                .unwrap_or(&skill.name)
+                .to_owned(),
+        ),
         skill_id: Some(skill.id.clone()),
         skill_part,
         skill_types: type_ids_of(types),

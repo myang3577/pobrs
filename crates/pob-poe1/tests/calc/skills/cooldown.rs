@@ -2,6 +2,7 @@
 
 use serde_json::{Value, json};
 
+use pob_data_gen::game_data::SkillPartDef;
 use pob_poe1::calc::Poe1CalcOutput;
 
 use crate::{Gear, Node, Spec, TestResult, data, run};
@@ -154,7 +155,7 @@ fn frozen_sweep(
         .iter_mut()
         .find(|s| s.id == "FrozenSweep")
         .ok_or("missing sweep")?;
-    sweep.part_count = 2;
+    sweep.parts = vec![SkillPartDef::default(); 2];
     let legion = bundle.skills.last_mut().ok_or("missing legion")?;
     legion.levels[0].cooldown = Some(0.6);
     legion.levels[0].stored_uses = Some(6);
@@ -221,7 +222,7 @@ fn frozen_sweep_clears_show_average_so_combined_uses_total_dps() -> TestResult {
         .iter_mut()
         .find(|s| s.id == "FrozenSweep")
         .ok_or("missing sweep")?;
-    sweep_def.part_count = 2;
+    sweep_def.parts = vec![SkillPartDef::default(); 2];
     sweep_def.base_mods = serde_json::from_value(json!([{
         "name": "SkillData", "mod_type": "LIST",
         "value": {"key": "showAverage", "value": true},
