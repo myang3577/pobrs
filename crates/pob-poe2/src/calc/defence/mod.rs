@@ -103,6 +103,7 @@ pub(super) fn calculate(
     env.db.state.set_stat("EmptyCharms", empty_charms);
     let warcry = warcry_power(env);
     env.db.state.set_multiplier("WarcryPower", warcry);
+    convert_body_armour_to_ward(env);
     // Pools first, so that `per Spirit` and similar mods see them. Conversion adds to them.
     pools(env, out, None);
     let converted = conversion::convert(env);
@@ -139,8 +140,29 @@ pub(super) fn calculate(
     ward(env, out, &converted);
 }
 
+/// Part of the armour and evasion of the body armour that is also runic ward.
+fn body_armour_to_ward(env: &Env) -> f64 {
+    let c = cfg();
+    if !env.db.flag(&["ConvertBodyArmourArmourEvasionToWard"], &c) {
+        return 0.0;
+    }
+    let names = ["BodyArmourArmourEvasionToWardPercent"];
+    env.db.sum(ModType::Base, &names, &c) / 100.0
+}
+
+/// Adds a part of the armour and evasion of the body armour as runic ward. The character keeps the
+/// armour and evasion (`CalcPerform.lua:1588-1599`), but the gear totals do not show that part.
+fn convert_body_armour_to_ward(env: &mut Env) {
+    let share = body_armour_to_ward(env);
+    let body = env.gear.slots.iter().find(|s| s.slot == "Body Armour");
+    if let Some(slot) = body.filter(|_| share > 0.0) {
+        let ward = (slot.armour + slot.evasion) * share;
+        env.db.add_mod(Mod::number("Ward", ModType::Base, ward));
+    }
+}
+
 /// Runic ward: converted/global/per-slot value with its increases (`Ward`, `Gear:Ward`).
-fn ward(env: &Env, out: &mut CalcOutput, converted: &[Resource]) {
+fn ward(env: &mut Env, out: &mut CalcOutput, converted: &[Resource]) {
     let c = cfg();
     let mut inc_names = vec!["Ward", "Defences"];
     if env.db.flag(&["EnergyShieldToWard"], &c) {
@@ -163,7 +185,9 @@ fn ward(env: &Env, out: &mut CalcOutput, converted: &[Resource]) {
             }
         })
         .sum();
-    out.set("Ward", round(raw).max(0.0));
+    let total = round(raw).max(0.0);
+    out.set("Ward", total);
+    env.db.state.set_stat("Ward", total);
     out.set("Gear:Ward", gear_ward);
 }
 
@@ -397,6 +421,7 @@ fn energy_shield_armour_evasion(
     mut breakdown: Option<&mut pob_core::breakdown::StatBreakdown>,
 ) {
     let c = cfg();
+    let ward_share = body_armour_to_ward(env);
     let defences = [
         ("Armour", &["Armour", "ArmourAndEvasion", "Defences"][..]),
         ("Evasion", &["Evasion", "ArmourAndEvasion", "Defences"][..]),
@@ -414,10 +439,17 @@ fn energy_shield_armour_evasion(
             .gear
             .slots
             .iter()
-            .map(|slot| match name {
-                "Armour" => slot.armour,
-                "Evasion" => slot.evasion,
-                _ => slot.energy_shield,
+            .map(|slot| {
+                let kept = if slot.slot == "Body Armour" {
+                    1.0 - ward_share
+                } else {
+                    1.0
+                };
+                match name {
+                    "Armour" => slot.armour * kept,
+                    "Evasion" => slot.evasion * kept,
+                    _ => slot.energy_shield,
+                }
             })
             .sum();
         let value = match env.db.override_val(&[name], &c) {

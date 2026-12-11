@@ -1,6 +1,6 @@
 //! Gear totals, item requirements, armour slot data, and local weapon computation.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 
 use pob_core::mod_db::{Mod, ModStore, ModTag, ModType};
 use pob_data_gen::game_data::{BaseItemDef, WeaponStats};
@@ -27,8 +27,10 @@ pub(in crate::calc) struct Gear {
     pub weapon: Option<Weapon>,
     /// Off-hand weapon, when dual wielding.
     pub offhand: Option<Weapon>,
-    /// Modifiers of the equipped quiver, for `EffectOfBonusesFromQuiver` (`CalcSetup.lua:1803`).
-    pub quiver_mods: Vec<Mod>,
+    /// Modifiers of the equipped items whose effect `EffectOfBonusesFrom<name>` changes, by name.
+    pub bonus_mods: BTreeMap<&'static str, Vec<Mod>>,
+    /// Increased bonuses from a focus, in percent. Only passive skills change them.
+    pub focus_bonus: f64,
     /// Unscaled local attribute requirements of equipped items (`requirementsTableItems`).
     pub item_reqs: Vec<ItemRequirement>,
     /// Highest `lifeTotal` across equipped life flasks (`LifeFlaskRecovery` upstream).

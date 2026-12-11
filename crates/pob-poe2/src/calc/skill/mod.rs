@@ -15,6 +15,7 @@ mod stats;
 mod supports;
 #[cfg(test)]
 mod supports_tests;
+mod thorns;
 pub(super) mod totems;
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -43,6 +44,7 @@ use supports::support_gem_bonuses;
 pub(super) use supports::{
     gem_level, instance_level, link_supports, with_global_quality, without_granted_corruption,
 };
+pub(super) use thorns::without_unused_thorns;
 
 /// The skill that the build marks as main skill, with the gems of its socket group.
 pub(super) struct MainSkill<'a> {
@@ -178,11 +180,11 @@ pub(super) fn find_main_skill<'a>(
     data: &'a GameDataBundle,
 ) -> Option<MainSkill<'a>> {
     let set = active_skill_set(doc)?;
-    let group: &SkillGroup = set.groups.get(
-        usize::try_from(doc.meta.main_socket_group)
-            .ok()?
-            .checked_sub(1)?,
-    )?;
+    let index = usize::try_from(doc.meta.main_socket_group)
+        .ok()?
+        .checked_sub(1)?;
+    // A main group after the last group selects the last group (`CalcSetup.lua:2157`).
+    let group: &SkillGroup = set.groups.get(index).or_else(|| set.groups.last())?;
     let actives: Vec<MainSkill<'a>> = group_active_skills(group, data).collect();
     let index = usize::try_from(group.main_active_skill)
         .ok()

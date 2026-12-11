@@ -87,6 +87,8 @@ fn calculate_with(
     let doc = uncorrupted.as_ref().unwrap_or(doc);
     let triggered = skill::with_item_triggered_skills(doc, data);
     let doc = triggered.as_ref().unwrap_or(doc);
+    let without_thorns = skill::without_unused_thorns(doc, &env.db, data, constants);
+    let doc = without_thorns.as_ref().unwrap_or(doc);
     // The `Shapeshifted` condition must exist before buff effects and gem levels read it
     // (`CalcPerform.lua:1869` before `2048`).
     offence::apply_main_skill_form(&mut env, doc, data, constants);
