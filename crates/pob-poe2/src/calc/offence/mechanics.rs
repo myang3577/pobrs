@@ -9,6 +9,7 @@ use super::super::damage::{Damage, Enemy, TYPES};
 use super::super::items::Weapon;
 use super::super::setup::Env;
 use super::super::skill::{self, MainSkill, SkillSetup};
+use super::ailments::number_override;
 use super::skill_cfg::is_weapon_attack;
 
 /// Attack rate of an unarmed character (`data.unarmedWeaponData`).
@@ -168,10 +169,7 @@ pub(super) fn skill_cooldown(
         .copied()
         .or_else(|| level_def.and_then(|l| l.cooldown));
     let added = db.sum(ModType::Base, &["CooldownRecovery"], cfg);
-    let cd_override = match db.override_val(&["CooldownRecovery"], cfg) {
-        Some(ModValue::Number(n)) => Some(n),
-        _ => None,
-    };
+    let cd_override = number_override(db, "CooldownRecovery", cfg);
     if cd_override.is_none() && base_skill_cd.is_none() && added <= 0.0 {
         return None;
     }
@@ -187,7 +185,8 @@ pub(super) fn skill_cooldown(
     if base_skill_cd.is_some() && temp_cd != 0.0 {
         cd = cd.max(0.1);
     }
-    if cd <= 0.0 {
+    let has_cooldown = base_skill_cd.is_some() || added > 0.0;
+    if cd <= 0.0 && !(cd_override.is_some() && has_cooldown) {
         return None;
     }
     let stored = setup.data.get("storedUses").copied().unwrap_or(1.0);
@@ -332,6 +331,11 @@ pub(super) fn build_enemy<'a>(env: &'a Env<'a>, constants: &Poe2Constants) -> En
         physical_cap: constants.monster.maximum_physical_damage_reduction,
         neg_armour_bonus_cap: env.misc.neg_armour_dmg_bonus_cap,
         max_resist_base: env.misc.enemy_max_resist,
+        resists_of_player: TYPES.map(|kind| {
+            let flag = format!("Enemy{kind}ResistEqualToYours");
+            let resist = env.db.state.stats.get(&format!("{kind}Resist"));
+            resist.copied().filter(|_| env.db.flag(&[&flag], &cfg))
+        }),
     }
 }
 

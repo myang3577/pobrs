@@ -1,8 +1,8 @@
 //! Constants of a new character (`calcs.initModDB` and `calcs.buildOutput` upstream).
 
 use pob_core::mod_db::{
-    KeywordFlags, Mod, ModFlags, ModStore, ModTag, ModType, MultiplierTag, PerStatTag,
-    PercentStatTag,
+    KeywordFlags, Mod, ModFlags, ModStore, ModTag, ModType, MultiplierTag, MultiplierThresholdTag,
+    PerStatTag, PercentStatTag,
 };
 use pob_data_gen::constants::Poe2Constants;
 use pob_data_gen::tree::TreeClass;
@@ -172,6 +172,16 @@ pub(in crate::calc) fn actor_base_mods(env: &Env, constants: &Poe2Constants) -> 
         Mod::flag("Condition:CanSprint")
             .with_source("Base")
             .with_tag(ModTag::not_condition("CannotSprint")),
+        Mod::flag("Condition:Burning")
+            .with_source("Base")
+            .with_tag(ModTag::condition("Ignited")),
+        Mod::flag("Condition:Poisoned")
+            .with_source("Base")
+            .with_tag(ModTag::MultiplierThreshold(MultiplierThresholdTag {
+                var: "PoisonStack".to_owned(),
+                threshold: Some(1.0),
+                ..MultiplierThresholdTag::default()
+            })),
         Mod::flag("Onslaught")
             .with_source("Base")
             .with_tag(ModTag::condition("Onslaught")),

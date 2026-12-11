@@ -1,7 +1,7 @@
 //! Strength, dexterity, and intelligence (`calculateAttributes`).
 
 use pob_core::breakdown::StatBreakdown;
-use pob_core::mod_db::{Mod, ModStore, ModType};
+use pob_core::mod_db::{Mod, ModDB, ModStore, ModType};
 
 use super::{cfg, round, val};
 use crate::calc::output::CalcOutput;
@@ -66,8 +66,14 @@ pub(super) fn attributes(
             + out.number("Dex").unwrap_or(0.0)
             + out.number("Int").unwrap_or(0.0),
     );
+    let bonuses = attribute_bonuses(env, out);
+    env.db.add_list(&bonuses);
+}
+
+/// Life, accuracy, and mana that the attributes in `out` give.
+fn attribute_bonuses(env: &Env, out: &CalcOutput) -> Vec<Mod> {
     if env.db.flag(&["NoAttributeBonuses"], &cfg()) {
-        return;
+        return Vec::new();
     }
     let doubled = if env.db.flag(&["DoubledInherentAttributeBonuses"], &cfg()) {
         2.0
@@ -105,10 +111,23 @@ pub(super) fn attributes(
             "Intelligence",
         ),
     ];
-    for (all, one, stat, value, source) in bonuses {
-        if !env.db.flag(&[all], &cfg()) && !env.db.flag(&[one], &cfg()) {
-            env.db
-                .add_mod(Mod::number(stat, ModType::Base, value).with_source(source));
-        }
+    bonuses
+        .into_iter()
+        .filter(|(all, one, ..)| !env.db.flag(&[all], &cfg()) && !env.db.flag(&[one], &cfg()))
+        .map(|(_, _, stat, value, source)| {
+            Mod::number(stat, ModType::Base, value).with_source(source)
+        })
+        .collect()
+}
+
+/// Maximum life before the buffs that depend on it.
+pub(super) fn early_life(env: &mut Env) -> f64 {
+    let mut out = CalcOutput::default();
+    set_attribute_conditions(env);
+    for stat in ["Str", "Dex", "Int"] {
+        out.set(stat, attribute(env, stat));
     }
+    let mut db = ModDB::with_parent(&env.db);
+    db.add_list(&attribute_bonuses(env, &out));
+    super::pool(&db, "Life")
 }

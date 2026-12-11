@@ -94,6 +94,12 @@ pub(super) fn calculate_minion(env: &mut Env, doc: &BuildDocument, out: &mut Cal
     calculate_actor(env, doc, reservation::calculate_minion, out, None);
 }
 
+/// Sets the maximum life for the buffs that depend on it (`CalcPerform.lua:3391`).
+pub(super) fn set_early_life(env: &mut Env) {
+    let life = attributes::early_life(env);
+    env.db.state.set_stat("Life", life);
+}
+
 /// Maximum life of a minion.
 pub(super) fn life(env: &mut Env) -> f64 {
     let mut out = CalcOutput::default();
@@ -161,6 +167,32 @@ fn calculate_actor(
     runic_ward::ward(env, out, &converted);
 }
 
+/// Maximum of the pool `res`.
+fn pool(db: &dyn ModStore, res: &str) -> f64 {
+    let c = cfg();
+    let base = db.sum(ModType::Base, &[res], &c);
+    let extra = db.sum(ModType::Base, &[&format!("Extra{res}")], &c);
+    let total = db.sum(ModType::Base, &[&format!("{res}Total")], &c);
+    let inc = db.sum(ModType::Inc, &[res], &c);
+    let more = db.more(&[res], &c);
+    let convert = db
+        .sum(
+            ModType::Base,
+            &[
+                &format!("{res}ConvertToEnergyShield"),
+                &format!("{res}ConvertToArmour"),
+                &format!("{res}ConvertToEvasion"),
+            ],
+            &c,
+        )
+        .min(100.0);
+    match db.override_val(&[res], &c) {
+        Some(ModValue::Number(n)) => n,
+        _ => round((base * (1.0 - convert / 100.0) + extra) * (1.0 + inc / 100.0) * more + total)
+            .max(1.0),
+    }
+}
+
 /// Life, mana, and spirit (`calcs.doActorLifeManaSpirit`).
 fn pools(
     env: &mut Env,
@@ -172,30 +204,7 @@ fn pools(
         if let Some(b) = breakdown.as_deref_mut().filter(|b| b.stat_key == res) {
             breakdown::capture_pool(b, env, res, &c);
         }
-        let base = env.db.sum(ModType::Base, &[res], &c);
-        let extra = env.db.sum(ModType::Base, &[&format!("Extra{res}")], &c);
-        let total = env.db.sum(ModType::Base, &[&format!("{res}Total")], &c);
-        let inc = env.db.sum(ModType::Inc, &[res], &c);
-        let more = env.db.more(&[res], &c);
-        let convert = env
-            .db
-            .sum(
-                ModType::Base,
-                &[
-                    &format!("{res}ConvertToEnergyShield"),
-                    &format!("{res}ConvertToArmour"),
-                    &format!("{res}ConvertToEvasion"),
-                ],
-                &c,
-            )
-            .min(100.0);
-        let value = match env.db.override_val(&[res], &c) {
-            Some(ModValue::Number(n)) => n,
-            _ => {
-                round((base * (1.0 - convert / 100.0) + extra) * (1.0 + inc / 100.0) * more + total)
-                    .max(1.0)
-            }
-        };
+        let value = pool(&env.db, res);
         out.set(res, value);
     }
     let chaos_inoculation = env.db.flag(&["ChaosInoculation"], &cfg());

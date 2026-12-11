@@ -45,6 +45,7 @@ use self::triggers::TriggerContext;
 use super::items::Weapon;
 use super::output::CalcOutput;
 use super::setup::Env;
+use super::skill::extra_skill_mods;
 use super::skill::minions::{Minion, list_entry_mod};
 use super::skill::{self, MainSkill, SkillSetup};
 use super::{OtherWeaponSet, Poe2GameData};
@@ -117,6 +118,7 @@ fn prepare_skill_setup<'a>(
             .insert("totemLifeMult".to_owned(), totem.life_mult);
     }
     setup.apply_scalars(&base_db);
+    setup.mods.extend(extra_skill_mods(&base_db, &base_cfg));
     base_db.add_list(&setup.mods);
     setup.apply_skill_data(&base_db, &base_cfg);
     apply_corrupted_cry_mods(env, &mut base_db, &base_cfg);
@@ -135,6 +137,7 @@ fn prepare_skill_setup<'a>(
         (level_bonus, env.gemling_quality()),
         &mut base_db,
     );
+    base_db.add_list(&skill::support_color_mods(main, data, &base_db));
     apply_minion_damage(&mut base_db, &base_cfg);
     apply_cast_speed_to_projectile_speed(&mut base_db);
     apply_projectile_speed_to_bow_damage(&mut base_db);

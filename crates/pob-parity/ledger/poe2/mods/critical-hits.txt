@@ -1,2 +1,0 @@
-poe2/mods/Non-Critical Hits deal no Damage
-poe2/mods/Skills have #% increased Critical Hit Chance per Connected Blue Support Gem

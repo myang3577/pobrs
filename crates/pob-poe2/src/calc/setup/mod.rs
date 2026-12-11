@@ -227,16 +227,6 @@ pub fn gem_stat_requirement(level_req: u32, multi: u32, is_support: bool) -> f64
     if req < 8.0 { 0.0 } else { req }
 }
 
-fn count_support_color(def: &GemDef, counts: &mut [u32; 3]) {
-    if def.req_str > 0 && def.req_str >= def.req_dex && def.req_str >= def.req_int {
-        counts[0] += 1;
-    } else if def.req_dex > 0 && def.req_dex >= def.req_int {
-        counts[1] += 1;
-    } else if def.req_int > 0 {
-        counts[2] += 1;
-    }
-}
-
 fn collect_gem_req(
     env: &mut Env,
     gem: &pob_core::build_xml::GemSpec,
@@ -273,7 +263,9 @@ fn record_group_gems(
             continue;
         };
         if group.enabled && def.is_support {
-            count_support_color(def, counts);
+            if let Some(color) = skill::support_color(def) {
+                counts[color] += 1;
+            }
         } else if !def.is_support && group.source.is_none() {
             collect_gem_req(env, gem, def, skill::gem_skill(data, gem));
             count_motes(def, motes);

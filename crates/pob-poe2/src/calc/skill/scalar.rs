@@ -42,11 +42,23 @@ impl SkillSetup {
         for value in db.list(&["SkillData"], cfg) {
             if let ModValue::ListEntry(entry) = value
                 && let Some(ModValue::Text(key)) = entry.get("key")
-                && let Some(number) = entry.get("value").and_then(ModValue::as_number)
+                && let Some(number) = entry.get("value").and_then(skill_data_number)
             {
+                let highest = entry.get("merge") == Some(&ModValue::Text("MAX".to_owned()));
+                let current = self.data.get(key).filter(|_| highest);
+                let number = current.map_or(number, |current| current.max(number));
                 self.data.insert(key.clone(), number);
             }
         }
+    }
+}
+
+/// Value of a `SkillData` entry. A switch is 1 or 0.
+const fn skill_data_number(value: &ModValue) -> Option<f64> {
+    match value {
+        ModValue::Number(number) => Some(*number),
+        ModValue::Bool(on) => Some(if *on { 1.0 } else { 0.0 }),
+        _ => None,
     }
 }
 

@@ -254,6 +254,8 @@ pub(super) struct Enemy<'a> {
     pub neg_armour_bonus_cap: f64,
     /// Default maximum resistance in percent (`EnemyMaxResist`, 75).
     pub max_resist_base: f64,
+    /// Resistances of the player that the enemy has instead of its own.
+    pub resists_of_player: [Option<f64>; 5],
 }
 
 impl Enemy<'_> {
@@ -273,6 +275,8 @@ impl Enemy<'_> {
             self.db.override_val(&[&format!("{kind}Resist")], cfg)
         {
             n
+        } else if let Some(resist) = self.resists_of_player[index] {
+            resist
         } else {
             let mut names = vec![format!("{kind}Resist")];
             if is_elemental(index) {
@@ -341,13 +345,15 @@ impl HitPass {
         }
     }
 
-    /// Enemy mitigation of a damage type on a hit that is not critical (`EffMult`). A type without
-    /// damage has none.
+    /// Enemy mitigation of a damage type on a hit that is not critical (`EffMult`), or on a
+    /// critical hit when only critical hits deal damage. A type without damage has none.
     pub(super) fn effective_mult(&self, index: usize) -> f64 {
-        if self.stored_hit_avg[index] == 0.0 {
-            1.0
-        } else {
+        if self.stored_hit_avg[index] != 0.0 {
             self.normal_mult[index]
+        } else if self.stored_crit_avg[index] != 0.0 {
+            self.crit_mult[index]
+        } else {
+            1.0
         }
     }
 }

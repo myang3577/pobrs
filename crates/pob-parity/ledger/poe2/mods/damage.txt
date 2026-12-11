@@ -1,1 +1,0 @@
-poe2/mods/Your Hits inflict Decay, dealing # Chaos Damage per second for # seconds

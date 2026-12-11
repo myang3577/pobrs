@@ -1,3 +1,1 @@
-poe2/tree/ascendancy/Gemling Legionnaire/Integrated Efficiency
 poe2/tree/ascendancy/Infernalist/Demonic Possession
-poe2/tree/ascendancy/Warbringer/Warcaller's Bellow

@@ -160,6 +160,7 @@ fn build_skill(
     // Player `SkillData` entries override the skill's own data (`CalcActiveSkill.lua`).
     let cfg = skill_cfg(main.skill, &setup.types);
     let mut skill_db = ModDB::with_parent(&env.db);
+    setup.mods.extend(skill::extra_skill_mods(&skill_db, &cfg));
     skill_db.add_list(&setup.mods);
     setup.apply_skill_data(&skill_db, &cfg);
     (setup, bonus)

@@ -13,6 +13,7 @@ pub(in crate::calc::offence) struct NonDamagingAilments {
     shock_chance_sum: f64,
     shock_dur_sum: f64,
     shock_eff_sum: f64,
+    /// Whether the hits deal damage that Shock scales with.
     shock_active: bool,
     chill_dur_sum: f64,
     chill_dur_active: bool,
@@ -36,8 +37,10 @@ impl NonDamagingAilments {
 
     pub(in crate::calc::offence) fn emit(self, out: &mut CalcOutput, pass_count: usize) {
         let div = f64::from(u8::try_from(pass_count.max(1)).unwrap_or(2));
-        if self.shock_active {
+        if self.shock_chance_sum > 0.0 {
             out.set("ShockChance", self.shock_chance_sum / div);
+        }
+        if self.shock_active {
             out.set("ShockDuration", self.shock_dur_sum / div);
             out.set("ShockEffectMod", self.shock_eff_sum / div);
         }
@@ -121,7 +124,11 @@ fn eval_shock_pass(ctx: &AilmentEnv<'_>, pass: &HandResult, res: &mut NonDamagin
     let chance = ch_hit + ch_crit;
     let src = (f64::midpoint(hm, hx) * ch_hit + f64::midpoint(cm, cx) * ch_crit)
         * ctx.db.more(&["ShockAsThoughDealing"], cfg);
-    if chance <= 0.0 || src <= 0.0 {
+    if chance <= 0.0 {
+        return;
+    }
+    res.shock_chance_sum += chance;
+    if src <= 0.0 {
         return;
     }
     let dur = non_damaging_duration(
@@ -132,7 +139,6 @@ fn eval_shock_pass(ctx: &AilmentEnv<'_>, pass: &HandResult, res: &mut NonDamagin
     );
     let eff_mod = non_damaging_effect_mod(ctx, cfg, "Shock");
     res.shock_active = true;
-    res.shock_chance_sum += chance;
     res.shock_dur_sum += dur;
     res.shock_eff_sum += eff_mod;
 }
@@ -161,11 +167,11 @@ fn eval_chill_pass(
     let scales = [false, false, true, false, false];
     let chill_mult = ctx.env.game_constants.chill_effect_multiplier;
     let min_thresh = ctx.enemy_threshold / chill_mult;
-    let unmitigated_hit_cold: f64 = (0..5)
+    let hit_damage: f64 = (0..5)
         .filter(|&idx| can_do_ailment(ctx.db, cfg, pass.hits.can_deal, "Chill", idx, scales))
-        .map(|idx| pass.hits.stored_hit_avg[idx])
+        .map(|idx| pass.hits.mitigated_hit(idx).average)
         .sum();
-    if unmitigated_hit_cold <= min_thresh {
+    if hit_damage <= min_thresh {
         return;
     }
     let hit_chance_val = if ctx.ailment_mode_crit { 0.0 } else { 100.0 };

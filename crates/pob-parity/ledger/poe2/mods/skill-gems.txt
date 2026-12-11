@@ -1,3 +1,2 @@
-poe2/mods/+# to Level of all Frost Bomb Skills
 poe2/mods/Grants Skill: Demon Form
 poe2/mods/Grants Skill: Pinnacle of Power

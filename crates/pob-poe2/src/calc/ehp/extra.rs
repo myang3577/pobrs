@@ -208,7 +208,8 @@ fn reqs_warcry_and_ailment_state(env: &Env, out: &mut CalcOutput) {
     out.set("MaximumChill", max_chill);
     out.set("MaximumShock", max_shock);
     out.set("CurrentChill", current_chill(env, max_chill));
-    let shock_val = env.enemy_db.sum(ModType::Base, &["ShockVal"], &c);
+    let sum_enemy = |env: &Env, name: &str| env.enemy_db.sum(ModType::Base, &[name], &c);
+    let shock_val = sum_enemy(env, "ShockVal");
     let shock_taken: f64 = env
         .enemy_db
         .tabulate(Some(ModType::Inc), &["DamageTaken"], &c)
@@ -217,17 +218,13 @@ fn reqs_warcry_and_ailment_state(env: &Env, out: &mut CalcOutput) {
         .filter_map(|entry| entry.value.as_number())
         .sum();
     let shocked = env.enemy_db.get_condition("Shocked", &c);
-    let cur_shock = if shocked || shock_val > 0.0 {
-        let raw = if flag(env, "ShockCanStack") && shocked {
-            shock_taken
-        } else {
-            shock_val.max(shock_taken).min(max_shock)
-        };
-        raw.max(0.0).floor()
+    let current_shock = if flag(env, "ShockCanStack") && shocked {
+        shock_taken
     } else {
-        0.0
+        let effect = sum_enemy(env, "Multiplier:ShockEffect");
+        shock_val.max(shock_taken).max(effect).min(max_shock)
     };
-    out.set("CurrentShock", cur_shock);
+    out.set("CurrentShock", current_shock.max(0.0).floor());
     if flag(env, "ShockCanStack") {
         out.set("ShockStackCount", shock_stack_count(env, &cfg()));
     }

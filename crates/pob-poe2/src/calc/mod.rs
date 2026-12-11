@@ -212,6 +212,7 @@ fn perform<'a>(
     let (skill_mods, skill_cfg) = offence::main_skill_mods(&env, doc, data, constants);
     // The enemy modifiers include the exposure that the buff effects read (`CalcPerform.lua:3457`).
     config::apply_enemy_modifiers(&mut env);
+    defence::set_early_life(&mut env);
     config::apply_buff_effects(&mut env, &skill_mods, &skill_cfg);
     tree::apply_pending_keystones(&mut env, tree_data);
     let mut out = CalcOutput::default();
