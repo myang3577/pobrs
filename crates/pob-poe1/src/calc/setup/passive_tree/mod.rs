@@ -1,6 +1,7 @@
-//! Effects of jewels and items on the passive tree: radius jewels, timeless jewels and their seed
-//! scan, and the annotations that show them in the tree view.
+//! Effects of the allocated passives, and of jewels and items on the passive tree: radius jewels,
+//! timeless jewels and their seed scan, and the annotations that show them in the tree view.
 
+mod allocated;
 mod annotations;
 mod radius;
 mod radius_funcs;
@@ -12,6 +13,7 @@ mod timeless_abyss;
 mod timeless_catalog;
 mod timeless_scan;
 
+pub(super) use allocated::add_tree_effects;
 pub use annotations::passive_tree_annotations;
 pub(super) use radius::RadiusJewels;
 pub(in crate::calc) use radius::is_jewel_line;

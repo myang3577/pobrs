@@ -1,5 +1,7 @@
 //! Skills that items and passives grant, and their socket groups (`CalcSetup.lua:1476-1625`).
 
+pub(in crate::calc) mod explode_sources;
+
 use std::cell::OnceCell;
 use std::collections::BTreeMap;
 
@@ -209,30 +211,14 @@ fn find_group(groups: &[SkillGroup], taken: &[bool], skill: &GrantedSkill) -> Op
 }
 
 /// The build with exactly one socket group for each granted skill, and one group of monster
-/// explosions. `own_doc` keeps it when it is not `doc`.
+/// explosions with a gem for each of `explode_sources`. `own_doc` keeps it when it is not `doc`.
 pub(super) fn doc_with_groups<'a>(
     doc: &'a BuildDocument,
-    (granted, db): (&[GrantedSkill], &ModDB<'_>),
+    (granted, explode_sources): (&[GrantedSkill], &[String]),
     own_doc: &'a OnceCell<BuildDocument>,
 ) -> &'a BuildDocument {
-    with_groups(doc, granted, &explode_sources(db))
+    with_groups(doc, granted, explode_sources)
         .map_or(doc, |with_groups| own_doc.get_or_init(|| with_groups))
-}
-
-/// Sources of the modifiers that let enemies explode, passives first (`env.explodeSources`).
-pub(in crate::calc) fn explode_sources(db: &ModDB<'_>) -> Vec<String> {
-    let mut sources = Vec::new();
-    let flags = db.tabulate(Some(ModType::Flag), &["CanExplode"], &EvalConfig::default());
-    for source in flags
-        .into_iter()
-        .filter_map(|entry| entry.source_mod.source)
-    {
-        if !sources.contains(&source) {
-            sources.push(source);
-        }
-    }
-    sources.sort_by_key(|source| !source.starts_with(TREE_SOURCE));
-    sources
 }
 
 /// The group of monster explosions, with one gem for each source (`CalcSetup.lua:1564`). A gem

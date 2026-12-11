@@ -22,7 +22,7 @@ pub(super) use items::gem_game_ids;
 pub(super) use sockets::socket_color_mods;
 
 use std::cell::OnceCell;
-use std::collections::{BTreeMap, HashSet};
+use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use pob_core::build_xml::{BuildDocument, NodeOverride, TreeSpec};
@@ -48,10 +48,11 @@ use crate::item::ItemBases;
 use crate::item::ParsedItem;
 use crate::mod_parser::{parse_line, parse_stats_strings};
 use granted_skills::GrantedSkill;
+use granted_skills::explode_sources::explode_sources;
 use items as setup_items;
 use items::usable_items;
 pub(super) use passive_tree::is_jewel_line;
-use passive_tree::{Conquests, RadiusJewels};
+use passive_tree::{Conquests, RadiusJewels, add_tree_effects};
 pub use passive_tree::{
     TimelessConqueror, TimelessJewelKind, TimelessModRef, TimelessNodeChange, TimelessScanError,
     TimelessSeedNode, TimelessSeedScan, TreeGeometry, passive_tree_annotations,
@@ -101,6 +102,8 @@ pub(super) struct Env<'a> {
     pub(super) skill_reservations: BTreeMap<String, super::buffs::reservation::SkillReservation>,
     /// Skills that items and passives grant.
     pub(super) granted_skills: Vec<GrantedSkill>,
+    /// Sources of the explosions of enemies, one for each gem of the explosion group.
+    pub(super) explode_sources: Vec<String>,
     /// Names of the keystones that the player has (`keystonesAdded`).
     pub(super) keystones: Vec<String>,
     /// Whether the actor is a minion of the player.
@@ -213,92 +216,6 @@ fn add_nodes(
     }
     for m in radius.finish() {
         db.add_mod(m);
-    }
-}
-
-/// Adds the stats of the selected mastery effects of allocated mastery nodes.
-fn add_masteries(db: &mut ModDB<'_>, tree: &PassiveTreeData, spec: &TreeSpec) {
-    for (node_id, effect_id) in &spec.mastery_effects {
-        // A Runegraft or tattoo override replaces the selected effect text.
-        let overridden = spec.overrides.iter().any(|over| over.node_id == *node_id);
-        let node = spec.nodes.contains(node_id).then(|| tree.node(*node_id));
-        let (Some(Some(node)), false) = (node, overridden) else {
-            continue;
-        };
-        if let Some(stats) = tree.mastery_effect_stats(*effect_id) {
-            add_lines(db, stats, &format!("Tree:{}", node.name));
-        }
-    }
-}
-
-/// Type name of an allocated mastery. Only Runegrafts replace masteries, and upstream names every
-/// one of them `Runegraft Mastery` (`TattooPassives.lua`, `PassiveSpec:ReplaceNode`).
-fn mastery_type<'a>(node: &'a TreeNode, spec: &TreeSpec) -> &'a str {
-    if spec.overrides.iter().any(|over| over.node_id == node.id) {
-        "Runegraft Mastery"
-    } else {
-        node.name.as_str()
-    }
-}
-
-fn add_tree_multipliers(db: &mut ModDB<'_>, tree: &PassiveTreeData, spec: &TreeSpec) {
-    let (mut notables, mut keystones, mut masteries, mut life_masteries) = (0u32, 0u32, 0u32, 0u32);
-    let mut mastery_types: HashSet<&str> = HashSet::new();
-    for node in spec.nodes.iter().filter_map(|id| tree.node(*id)) {
-        match node.kind {
-            NodeKind::Notable => notables += 1,
-            NodeKind::Keystone => keystones += 1,
-            // Upstream de-allocates masteries without a selected effect.
-            NodeKind::Mastery if spec.mastery_effects.iter().any(|(n, _)| *n == node.id) => {
-                masteries += 1;
-                let name = mastery_type(node, spec);
-                mastery_types.insert(name);
-                if name == "Life Mastery" {
-                    life_masteries += 1;
-                }
-            }
-            _ => {}
-        }
-    }
-    for (name, count) in [
-        ("AllocatedNotable", notables),
-        ("AllocatedKeystone", keystones),
-        ("AllocatedMastery", masteries),
-        ("AllocatedLifeMastery", life_masteries),
-    ] {
-        if count > 0 {
-            db.add_mod(Mod::number(
-                &format!("Multiplier:{name}"),
-                ModType::Base,
-                f64::from(count),
-            ));
-        }
-    }
-    if !mastery_types.is_empty() {
-        db.add_mod(Mod::number(
-            "Multiplier:AllocatedMasteryType",
-            ModType::Base,
-            f64::from(u32::try_from(mastery_types.len()).unwrap_or(u32::MAX)),
-        ));
-    }
-}
-
-/// Sets the conditions of the class starts that the allocated nodes connect to.
-fn add_class_start_conditions(db: &mut ModDB<'_>, tree: &PassiveTreeData, spec: &TreeSpec) {
-    for class in &tree.classes {
-        let Some(start) = cluster::class_start_id(tree, class) else {
-            continue;
-        };
-        let connected = spec
-            .nodes
-            .iter()
-            .filter_map(|id| tree.node(*id))
-            .filter(|node| node.kind == NodeKind::Normal)
-            .any(|node| node.out_edges.contains(&start) || node.in_edges.contains(&start));
-        if connected {
-            let condition = format!("ConnectedTo{}Start", class.name);
-            db.state.set_condition(&condition, true);
-        }
     }
 }
 
@@ -465,19 +382,20 @@ fn add_equipment(
     (items, granted_skills)
 }
 
+/// Enemy modifiers of the calculation mode and the conditions, before the config.
+fn new_enemy_db(mode: CalcMode) -> ModDB<'static> {
+    let mut enemy_db = ModDB::new();
+    mode.set_conditions(&mut enemy_db.state);
+    condition_effects::add_enemy_effects(&mut enemy_db);
+    enemy_db
+}
+
 /// Player modifiers that start with those of `cached`, and take their state.
 fn player_db<'a>(cached: &mut ModDB<'a>) -> ModDB<'a> {
     let mut db = ModDB::new();
     db.state = std::mem::take(&mut cached.state);
     db.add_db(cached);
     db
-}
-
-/// Adds the masteries, and the multipliers and conditions of the allocated passives.
-fn add_tree_effects(db: &mut ModDB<'_>, tree: &PassiveTreeData, spec: &TreeSpec) {
-    add_masteries(db, tree, spec);
-    add_tree_multipliers(db, tree, spec);
-    add_class_start_conditions(db, tree, spec);
 }
 
 /// Builds the player environment from the active tree spec, item set, and config set. `own_doc`
@@ -500,9 +418,7 @@ pub(super) fn build_env<'a>(
     let level = doc.meta.level.clamp(1, 100);
     let resolved = config_effects::resolve(doc, data);
     let mut config = Config::new(resolved.set.as_ref());
-    let mut enemy_db = ModDB::new();
-    mode.set_conditions(&mut enemy_db.state);
-    condition_effects::add_enemy_effects(&mut enemy_db);
+    let mut enemy_db = new_enemy_db(mode);
     let mut cached_db = build_cached_player_db(
         doc,
         class,
@@ -554,7 +470,8 @@ pub(super) fn build_env<'a>(
         data,
         (enemy_level, constants),
     );
-    let doc = granted_skills::doc_with_groups(doc, (&granted_skills, &db), own_doc);
+    let explode_sources = explode_sources(&db, (doc, spec, tree), &options);
+    let doc = granted_skills::doc_with_groups(doc, (&granted_skills, &explode_sources), own_doc);
     Ok(Env {
         db,
         cached_db,
@@ -578,6 +495,7 @@ pub(super) fn build_env<'a>(
         guardian: None,
         skill_reservations: BTreeMap::new(),
         granted_skills,
+        explode_sources,
         keystones,
         is_minion: false,
     })

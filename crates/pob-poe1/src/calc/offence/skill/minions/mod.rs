@@ -300,6 +300,7 @@ fn actor_env<'e>(env: &'e Env<'_>, db: ModDB<'e>, gear: Vec<SlotItem>) -> Env<'e
         guardian: None,
         skill_reservations: BTreeMap::new(),
         granted_skills: Vec::new(),
+        explode_sources: Vec::new(),
         keystones: Vec::new(),
         is_minion: true,
     }

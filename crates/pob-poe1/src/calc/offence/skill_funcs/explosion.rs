@@ -11,7 +11,6 @@ use crate::calc::gear::weapon::DAMAGE_TYPES;
 use crate::calc::modlib::{skill_data_flag, skill_data_num};
 use crate::calc::output::Poe1CalcOutput;
 use crate::calc::setup::Env;
-use crate::calc::setup::granted_skills::explode_sources;
 
 /// Part of the skill that averages all sources.
 const ALL_SOURCES: u32 = 3;
@@ -118,26 +117,45 @@ fn average_of_all<'e>(
     func: &mut SkillFunc<'_, '_>,
     explosions: impl Iterator<Item = &'e Explosion>,
 ) -> Shares {
-    let mut percentages = BTreeMap::new();
-    let (mut chance, mut physical_chance) = (0.0, 0.0);
-    for explosion in explosions {
-        explosion.add_to(&mut percentages, explosion.amount * explosion.chance);
-        if explosion.kind == "Physical" {
-            physical_chance = 1.0 - (1.0 - physical_chance) * (1.0 - explosion.chance);
-        }
-        chance = 1.0 - (1.0 - chance) * (1.0 - explosion.chance);
-    }
+    let (shares, physical_chance) = combine(explosions);
     if physical_chance != 0.0 {
         let more = 100.0 / f64::min(physical_chance, 1.0) - 100.0;
         func.add("CalcArmourAsThoughDealing", ModType::More, more);
     }
-    (percentages, chance)
+    shares
+}
+
+/// Combines explosions, and returns the chance of a physical explosion too. Explosions of the
+/// same type and amount add their chances (`typeAmountChances`).
+fn combine<'e>(explosions: impl Iterator<Item = &'e Explosion>) -> (Shares, f64) {
+    let mut groups: Vec<Explosion> = Vec::new();
+    for explosion in explosions {
+        let same = |group: &&mut Explosion| {
+            group.kind == explosion.kind && group.amount.total_cmp(&explosion.amount).is_eq()
+        };
+        match groups.iter_mut().find(same) {
+            Some(group) => group.chance += explosion.chance,
+            None => groups.push(Explosion {
+                kind: explosion.kind.clone(),
+                ..*explosion
+            }),
+        }
+    }
+    let mut percentages = BTreeMap::new();
+    let (mut chance, mut physical_chance) = (0.0, 0.0);
+    for group in &groups {
+        group.add_to(&mut percentages, group.amount * group.chance);
+        if group.kind == "Physical" {
+            physical_chance = 1.0 - (1.0 - physical_chance) * (1.0 - group.chance);
+        }
+        chance = 1.0 - (1.0 - chance) * (1.0 - group.chance);
+    }
+    ((percentages, chance), physical_chance)
 }
 
 /// Source of the explosion of the gem of `skill`: its position in the group of explosions.
 fn source_of(env: &Env<'_>, skill: &MainSkill<'_>) -> Option<String> {
-    let index = skill.gem_index()?;
-    explode_sources(&env.db).into_iter().nth(index)
+    env.explode_sources.get(skill.gem_index()?).cloned()
 }
 
 /// Sets `AverageHitToMonsterLifePercentage`, and the explosion chance as the hit chance.
@@ -174,5 +192,38 @@ pub(in crate::calc::offence) fn record_combined(
             "CombinedAvgToMonsterLife",
             out.stat("CombinedAvg") / life * 100.0,
         );
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Explosion, combine};
+
+    fn explosion(kind: &str, amount: f64, chance: f64) -> Explosion {
+        Explosion {
+            kind: kind.to_owned(),
+            amount,
+            chance,
+        }
+    }
+
+    #[test]
+    fn sources_of_the_same_type_and_amount_add_their_chances() {
+        let tenth = explosion("Physical", 10.0, 0.1);
+        let ((percentages, chance), physical) = combine([&tenth, &tenth].into_iter());
+        // Upstream: ExplodeChance 20, and `CalcArmourAsThoughDealing` 400% more.
+        assert!((chance - 0.2).abs() < 1e-12);
+        assert!((physical - 0.2).abs() < 1e-12);
+        assert!((100.0 / physical - 100.0 - 400.0).abs() < 1e-9);
+        assert_eq!(percentages.get("Physical").copied(), Some(2.0));
+    }
+
+    #[test]
+    fn sources_of_other_amounts_combine_their_chances() {
+        let tenth = explosion("Physical", 10.0, 0.1);
+        let quarter = explosion("Physical", 25.0, 0.1);
+        let ((_, chance), physical) = combine([&tenth, &quarter].into_iter());
+        assert!((chance - 0.19).abs() < 1e-12);
+        assert!((physical - 0.19).abs() < 1e-12);
     }
 }
