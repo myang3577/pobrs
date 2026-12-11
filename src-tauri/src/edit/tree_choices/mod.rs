@@ -5,7 +5,7 @@ mod jewels_tests;
 #[cfg(test)]
 mod tests;
 
-use pob_app::{NodeDiffPreview, PassiveAttribute};
+use pob_app::{ClassChange, NodeDiffPreview, PassiveAttribute};
 use serde::Deserialize;
 use tauri::State;
 
@@ -33,6 +33,21 @@ pub(crate) enum TreeChoice {
     Tattoo { node_id: u32, name: Option<String> },
     /// Removes every tattoo and runegraft (`PoE` 1).
     RemoveAllTattoos,
+    /// Class and ascendancy.
+    Class {
+        class_name: String,
+        ascendancy_name: Option<String>,
+        /// Whether to first allocate a path that keeps the allocated nodes linked.
+        connect: bool,
+        /// Ascendancy node to allocate afterwards.
+        node_id: Option<u32>,
+    },
+    /// Secondary ascendancy (`PoE` 1 bloodline). `0` for none.
+    SecondaryAscendancy {
+        id: u32,
+        /// Bloodline node to allocate afterwards.
+        node_id: Option<u32>,
+    },
 }
 
 /// A choice whose stat change the UI shows before the user makes it.
@@ -63,6 +78,20 @@ impl DesktopState {
                 state.set_node_tattoo(node_id, name.as_deref())
             }
             TreeChoice::RemoveAllTattoos => state.remove_all_tattoos(),
+            TreeChoice::Class {
+                ref class_name,
+                ref ascendancy_name,
+                connect,
+                node_id,
+            } => state.change_class(&ClassChange {
+                class_name,
+                ascendancy_name: ascendancy_name.as_deref(),
+                connect,
+                node_id,
+            }),
+            TreeChoice::SecondaryAscendancy { id, node_id } => {
+                state.select_secondary_ascendancy(id, node_id)
+            }
         })
     }
 

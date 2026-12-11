@@ -107,11 +107,8 @@ impl DesktopState {
             .map_err(|err| err.to_string())
     }
 
-    pub(crate) fn import_tree_url(&self, url: &str) -> Result<BuildView, String> {
-        let mut state = self.lock()?;
-        let output = state.import_tree_url(url).map_err(|err| err.to_string())?;
-        self.view_with_output(&state, Some(output))
-            .map_err(|err| err.to_string())
+    pub(crate) fn import_tree_url(&self, url: &str, title: String) -> Result<BuildView, String> {
+        self.edit(|state| state.import_tree_url(url, title))
     }
 
     pub(crate) fn compare_tree_specs(
@@ -245,9 +242,10 @@ pub(crate) async fn export_active_tree_url(
 #[tauri::command]
 pub(crate) async fn import_tree_url(
     url: String,
+    title: String,
     state: State<'_, DesktopState>,
 ) -> Result<BuildView, String> {
-    run_blocking(state, move |desktop| desktop.import_tree_url(&url)).await
+    run_blocking(state, move |desktop| desktop.import_tree_url(&url, title)).await
 }
 
 #[tauri::command]

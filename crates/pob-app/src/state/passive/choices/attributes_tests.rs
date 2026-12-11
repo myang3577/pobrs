@@ -122,7 +122,7 @@ fn unallocated_nodes_lose_their_attribute() -> TestResult {
     assert_eq!(spec(&unlinked)?.attribute_overrides, NO_CHOICES);
 
     let mut other_class = state("1,2,3,4,5", overrides)?;
-    other_class.set_build_header(20, "Witch", None, None)?;
+    other_class.set_build_header(Some(20), "Witch", None, None)?;
     assert_eq!(spec(&other_class)?.attribute_overrides, NO_CHOICES);
     Ok(())
 }

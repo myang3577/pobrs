@@ -1,0 +1,142 @@
+//! Export and import of official passive skill tree URLs.
+
+use pob_core::Game;
+use pob_core::build_xml::TreeSpec;
+use pob_core::tree_url::{DecodedTreeUrl, decode_tree_url};
+use pob_data_gen::tree::{NodeKind, PassiveTreeData};
+
+use super::class_switch::start_nodes;
+use crate::evaluate::active_spec;
+use crate::state::edit::not_found;
+use crate::state::sets::{push_tree_spec, require_title};
+use crate::{AppError, AppState};
+
+/// Checks that `tree` has the class, ascendancy, and bloodline of `decoded`. A tree without
+/// bloodlines ignores the bloodline.
+fn check_class(decoded: &DecodedTreeUrl, tree: &PassiveTreeData) -> Result<(), AppError> {
+    let class = tree
+        .classes
+        .iter()
+        .find(|class| class.id == u32::from(decoded.class_id))
+        .ok_or_else(|| {
+            AppError::InvalidInput(format!("unknown class ID {} in tree URL", decoded.class_id))
+        })?;
+    if usize::from(decoded.ascend_class_id) > class.ascendancies.len() {
+        return Err(AppError::InvalidInput(format!(
+            "unknown ascendancy ID {} for class '{}'",
+            decoded.ascend_class_id, class.name
+        )));
+    }
+    let bloodline = u32::from(decoded.secondary_ascend_class_id);
+    let known = bloodline == 0
+        || tree.alternate_ascendancies.is_empty()
+        || tree.alternate_ascendancy(bloodline).is_some();
+    if !known {
+        return Err(AppError::InvalidInput(format!(
+            "unknown secondary ascendancy ID {bloodline} in tree URL"
+        )));
+    }
+    Ok(())
+}
+
+fn mastery_effect_is_valid(tree: &PassiveTreeData, node_id: u32, effect_id: u32) -> bool {
+    tree.node(node_id).is_some_and(|node| {
+        node.kind == NodeKind::Mastery
+            && (node.mastery_effect_ids.is_empty() || node.mastery_effect_ids.contains(&effect_id))
+    })
+}
+
+/// The mastery effects of `decoded` on allocated masteries. The last effect of a node wins.
+fn mastery_effects(
+    decoded: &DecodedTreeUrl,
+    nodes: &[u32],
+    tree: &PassiveTreeData,
+) -> Vec<(u32, u32)> {
+    let mut effects: Vec<(u32, u32)> = Vec::new();
+    for &(node_id, effect_id) in &decoded.mastery_effects {
+        if nodes.contains(&node_id) && mastery_effect_is_valid(tree, node_id, effect_id) {
+            effects.retain(|&(known, _)| known != node_id);
+            effects.push((node_id, effect_id));
+        }
+    }
+    effects
+}
+
+/// The tree spec that `decoded` describes. As in upstream, it has no jewels, so it cannot have
+/// cluster jewel nodes.
+fn spec_of(decoded: &DecodedTreeUrl, tree: &PassiveTreeData, title: String) -> TreeSpec {
+    let class_id = u32::from(decoded.class_id);
+    let mut spec = TreeSpec {
+        title: Some(title),
+        tree_version: Some(tree.tree_version.clone()),
+        class_id: Some(class_id),
+        ascend_class_id: Some(u32::from(decoded.ascend_class_id)),
+        ..TreeSpec::default()
+    };
+    match tree.game {
+        Game::Poe1 => {
+            spec.secondary_ascend_class_id = u32::from(decoded.secondary_ascend_class_id);
+        }
+        Game::Poe2 => spec.class_internal_id = Some(class_id),
+    }
+    spec.nodes = start_nodes(tree, &spec);
+    for &id in &decoded.nodes {
+        if tree.node(id).is_some() && !spec.nodes.contains(&id) {
+            spec.nodes.push(id);
+        }
+    }
+    spec.mastery_effects = mastery_effects(decoded, &spec.nodes, tree);
+    spec.url = crate::export::encode_spec_url(&spec, Some(tree)).ok();
+    spec
+}
+
+/// The tree version in the URL, such as `3_30` for `.../passive-skill-tree/3.30.0/...`.
+fn url_version(url: &str) -> Option<String> {
+    let (_, path) = url.split_once("tree/")?;
+    let (version, _) = path.split_once('/')?;
+    let mut parts = version.split('.');
+    let major: u32 = parts.next()?.parse().ok()?;
+    let minor: u32 = parts.next()?.parse().ok()?;
+    Some(format!("{major}_{minor}"))
+}
+
+impl AppState {
+    /// Encodes the active passive tree spec into an official passive skill tree URL.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if no build is imported, the build has no passive spec, or the spec cannot
+    /// be encoded into a tree URL (for example, missing `class_id`).
+    pub fn export_active_tree_url(&self) -> Result<String, AppError> {
+        let doc = self.active_build_ref()?;
+        let spec = active_spec(doc).ok_or_else(|| not_found("passive tree spec"))?;
+        let tree = self
+            .bundle(doc.game)
+            .map(|bundle| bundle.tree_for_version(spec.tree_version.as_deref()))
+            .transpose()?;
+        Ok(crate::export::encode_spec_url(spec, tree)?)
+    }
+
+    /// Adds a tree spec from an official passive skill tree URL and makes it the active one. The
+    /// spec has the tree version in the URL, or the target version.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if no build is imported, the game data of the build is not loaded, `title`
+    /// is blank, the URL cannot be decoded, its tree version is not loaded, or the tree does not
+    /// have its class, ascendancy, or secondary ascendancy.
+    pub fn import_tree_url(&mut self, url: &str, title: String) -> Result<(), AppError> {
+        self.recorded(|state| {
+            let bundle = state.active_bundle()?;
+            let title = require_title(title)?;
+            let decoded = decode_tree_url(bundle.game, url)?;
+            let tree = match url_version(url) {
+                Some(version) => bundle.tree_for_version(Some(&version))?,
+                None => &bundle.tree,
+            };
+            check_class(&decoded, tree)?;
+            push_tree_spec(state, spec_of(&decoded, tree, title), true)?;
+            Ok(())
+        })
+    }
+}

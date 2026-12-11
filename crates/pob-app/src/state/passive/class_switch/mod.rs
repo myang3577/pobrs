@@ -1,0 +1,199 @@
+//! Start-node migration and pruning when the character class or ascendancy changes.
+
+mod select;
+#[cfg(test)]
+mod select_tests;
+#[cfg(test)]
+pub(super) mod tests;
+
+pub use select::ClassChange;
+
+use pob_core::build_xml::{BuildDocument, TreeSpec};
+use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeNode};
+use pob_poe1::calc::ClusterSubgraphs;
+
+use super::cluster::neighbors_with_clusters;
+use super::weapon_sets::reachable_allocated_with;
+use super::{forget_node_choices, root_nodes, root_nodes_for};
+use crate::evaluate::active_spec;
+
+/// Previous class and ascendancy captured before header updates are applied.
+pub(in crate::state) struct OldClassState {
+    class_id: Option<u32>,
+    /// Upstream ID, which names the nodes of the ascendancy.
+    ascendancy_id: Option<String>,
+}
+
+impl OldClassState {
+    /// Captures the class id and ascendancy name from `doc` and `tree` before an edit.
+    pub(in crate::state) fn capture(doc: &BuildDocument, tree: &PassiveTreeData) -> Self {
+        let spec = active_spec(doc);
+        let class_id = spec.and_then(|s| s.class_id).or_else(|| {
+            let name = doc.meta.class_name.as_deref()?;
+            tree.classes
+                .iter()
+                .find(|c| c.name.eq_ignore_ascii_case(name))
+                .map(|c| c.id)
+        });
+        let ascendancies = tree
+            .classes
+            .iter()
+            .find(|class| Some(class.id) == class_id)
+            .map_or(&[][..], |class| class.ascendancies.as_slice());
+        let by_name = doc.meta.ascend_class_name.as_deref().and_then(|name| {
+            ascendancies
+                .iter()
+                .find(|asc| asc.name.eq_ignore_ascii_case(name))
+        });
+        let ascendancy_id = by_name
+            .or_else(|| {
+                let position = spec?.ascend_class_id?.checked_sub(1)?;
+                ascendancies.get(usize::try_from(position).ok()?)
+            })
+            .map(|asc| asc.id.clone());
+        Self {
+            class_id,
+            ascendancy_id,
+        }
+    }
+}
+
+fn class_start_node(tree: &PassiveTreeData, class_id: Option<u32>) -> Option<u32> {
+    let id = class_id?;
+    tree.classes
+        .iter()
+        .find(|cls| cls.id == id)
+        .and_then(|cls| cls.start_node)
+}
+
+/// Upstream ID of the ascendancy of `spec`, which names its nodes. Its display name can be the ID
+/// of a bloodline: the `PoE` 1 ascendancy `Raider` has the name `Warden`.
+fn ascendancy_id_for<'a>(tree: &'a PassiveTreeData, spec: &TreeSpec) -> Option<&'a str> {
+    let position = usize::try_from(spec.ascend_class_id?.checked_sub(1)?).ok()?;
+    tree.classes
+        .iter()
+        .find(|class| Some(class.id) == spec.class_id)?
+        .ascendancies
+        .get(position)
+        .map(|asc| asc.id.as_str())
+}
+
+fn ascendancy_start_node(tree: &PassiveTreeData, ascendancy_id: &str) -> Option<u32> {
+    tree.nodes
+        .iter()
+        .find(|node| {
+            node.kind == NodeKind::AscendancyStart
+                && node.ascendancy_name.as_deref() == Some(ascendancy_id)
+        })
+        .map(|node| node.id)
+}
+
+/// Start nodes of the class, the ascendancy, and the bloodline of `spec`.
+pub(in crate::state) fn start_nodes(tree: &PassiveTreeData, spec: &TreeSpec) -> Vec<u32> {
+    let mut nodes = Vec::new();
+    push_unique(&mut nodes, class_start_node(tree, spec.class_id));
+    let ascendancy = ascendancy_id_for(tree, spec);
+    push_unique(
+        &mut nodes,
+        ascendancy.and_then(|id| ascendancy_start_node(tree, id)),
+    );
+    let bloodline = tree.alternate_ascendancy(spec.secondary_ascend_class_id);
+    push_unique(&mut nodes, bloodline.and_then(|asc| asc.start_node));
+    nodes
+}
+
+/// Whether `node` belongs to a secondary ascendancy, which no class or ascendancy change affects.
+fn is_bloodline_node(tree: &PassiveTreeData, node: &TreeNode) -> bool {
+    tree.alternate_ascendancies
+        .iter()
+        .any(|asc| node.ascendancy_name.as_ref() == Some(&asc.upstream_id))
+}
+
+/// Whether an ascendancy change from `old` to `new` removes the ascendancy node.
+fn is_removed_asc_node(node: &TreeNode, old: Option<&str>, new: Option<&str>) -> bool {
+    let owner = node.ascendancy_name.as_deref();
+    match node.kind {
+        NodeKind::AscendancyStart => owner != new,
+        _ => owner.is_some() && owner == old,
+    }
+}
+
+fn push_unique(nodes: &mut Vec<u32>, id: Option<u32>) {
+    if let Some(id) = id
+        && !nodes.contains(&id)
+    {
+        nodes.push(id);
+    }
+}
+
+/// Swaps class/ascendancy start nodes, drops old ascendancy nodes, and prunes disconnected nodes.
+pub(in crate::state) fn migrate_class_nodes(
+    spec: &mut TreeSpec,
+    tree: &PassiveTreeData,
+    subgraphs: Option<&ClusterSubgraphs>,
+    old: &OldClassState,
+    class_changed: bool,
+    asc_changed: bool,
+) {
+    if !class_changed && !asc_changed {
+        return;
+    }
+    let old_class_start = class_start_node(tree, old.class_id);
+    let new_class_start = class_start_node(tree, spec.class_id);
+    let new_asc = ascendancy_id_for(tree, spec);
+    let new_asc_start = new_asc.and_then(|id| ascendancy_start_node(tree, id));
+
+    let old_roots = root_nodes_for(tree, spec, old.class_id);
+    let linked_before = (!old_roots.is_empty()).then(|| {
+        reachable_allocated_with(tree, &old_roots, spec, |id| {
+            neighbors_with_clusters(tree, subgraphs, id)
+        })
+    });
+
+    let before_nodes = spec.nodes.clone();
+    if class_changed {
+        spec.nodes.retain(|&id| {
+            if Some(id) == new_class_start {
+                return true;
+            }
+            Some(id) != old_class_start
+                && tree.node(id).is_none_or(|node| {
+                    is_bloodline_node(tree, node)
+                        || (node.kind != NodeKind::ClassStart && node.ascendancy_name.is_none())
+                })
+        });
+    } else if asc_changed {
+        spec.nodes.retain(|&id| {
+            tree.node(id).is_none_or(|node| {
+                is_bloodline_node(tree, node)
+                    || !is_removed_asc_node(node, old.ascendancy_id.as_deref(), new_asc)
+            })
+        });
+    }
+
+    push_unique(&mut spec.nodes, new_class_start);
+    push_unique(&mut spec.nodes, new_asc_start);
+
+    let roots = root_nodes(tree, spec);
+    if let (false, Some(before)) = (roots.is_empty(), linked_before) {
+        let linked_after = reachable_allocated_with(tree, &roots, spec, |id| {
+            neighbors_with_clusters(tree, subgraphs, id)
+        });
+        spec.nodes
+            .retain(|id| !before.contains(id) || linked_after.contains(id));
+    }
+
+    let removed: Vec<u32> = before_nodes
+        .into_iter()
+        .filter(|id| !spec.nodes.contains(id))
+        .collect();
+    if !removed.is_empty() {
+        forget_node_choices(spec, &removed);
+    }
+}
+
+/// Returns whether `id` is a class or ascendancy start node in `tree`.
+pub(crate) fn is_start_node(tree: &PassiveTreeData, id: u32) -> bool {
+    tree.node(id)
+        .is_some_and(|node| matches!(node.kind, NodeKind::ClassStart | NodeKind::AscendancyStart))
+}

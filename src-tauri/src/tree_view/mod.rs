@@ -1,5 +1,6 @@
 //! Compact passive tree graph for the UI canvas.
 
+mod ascendancies;
 mod node_choices;
 #[cfg(test)]
 mod tests;
@@ -13,6 +14,7 @@ use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeGroup, TreeNode};
 use serde::Serialize;
 use tauri::State;
 
+use self::ascendancies::{AscendancyView, ascendancy_views};
 use self::node_choices::add_node_choices;
 pub(crate) use self::node_choices::{NodeChoice, TattooView};
 use crate::{DesktopState, run_blocking};
@@ -199,6 +201,8 @@ pub struct TreeGraphView {
     /// Positioned class and ascendancy backgrounds (`PoE` 2). Empty when absent.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub class_backgrounds: Vec<TreeClassBackgroundView>,
+    /// Ascendancies and bloodlines that the user can select.
+    pub ascendancies: Vec<AscendancyView>,
     /// The different lists of tattoos and runegrafts that nodes accept (`PoE` 1).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub tattoo_groups: Vec<Vec<TattooView>>,
@@ -303,6 +307,25 @@ fn collect_class_backgrounds(tree: &PassiveTreeData) -> Vec<TreeClassBackgroundV
     backgrounds
 }
 
+fn collect_group_backgrounds(
+    tree: &PassiveTreeData,
+    visible_groups: &HashSet<u32>,
+) -> Vec<TreeGroupBackgroundView> {
+    tree.groups
+        .iter()
+        .filter(|group| visible_groups.contains(&group.id))
+        .filter_map(|group| {
+            let bg = group.background.as_ref()?;
+            Some(TreeGroupBackgroundView {
+                x: group.x,
+                y: group.y,
+                image: bg.image.clone(),
+                is_half_image: bg.is_half_image,
+            })
+        })
+        .collect()
+}
+
 fn is_class_to_ascendancy_edge(first: &TreeNode, second: &TreeNode) -> bool {
     (first.kind == NodeKind::ClassStart && second.ascendancy_name.is_some())
         || (second.kind == NodeKind::ClassStart && first.ascendancy_name.is_some())
@@ -387,20 +410,7 @@ pub(crate) fn tree_graph_view(tree: &PassiveTreeData) -> TreeGraphView {
         .iter()
         .filter_map(|[a, b]| edge_arc(tree.game, &groups, by_id.get(a)?, by_id.get(b)?))
         .collect();
-    let group_backgrounds = tree
-        .groups
-        .iter()
-        .filter(|group| visible_groups.contains(&group.id))
-        .filter_map(|group| {
-            let bg = group.background.as_ref()?;
-            Some(TreeGroupBackgroundView {
-                x: group.x,
-                y: group.y,
-                image: bg.image.clone(),
-                is_half_image: bg.is_half_image,
-            })
-        })
-        .collect();
+    let group_backgrounds = collect_group_backgrounds(tree, &visible_groups);
     let class_backgrounds = collect_class_backgrounds(tree);
     TreeGraphView {
         version: tree.tree_version.clone(),
@@ -409,6 +419,7 @@ pub(crate) fn tree_graph_view(tree: &PassiveTreeData) -> TreeGraphView {
         arcs,
         group_backgrounds,
         class_backgrounds,
+        ascendancies: ascendancy_views(tree),
         tattoo_groups: Vec::new(),
     }
 }

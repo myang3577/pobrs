@@ -1,7 +1,8 @@
 //! Passive tree annotations: anointed nodes, jewel radii, and timeless jewel changes.
 
 use pob_core::tree_annotations::{
-    AnointedNode, JewelRadiusHighlight, PassiveTreeAnnotations, TimelessNodeAnnotation,
+    AnointedNode, ClassStartPath, JewelRadiusHighlight, PassiveTreeAnnotations,
+    TimelessNodeAnnotation,
 };
 use pob_poe1::calc::passive_tree_annotations;
 
@@ -261,5 +262,44 @@ fn second_limited_timeless_jewel_is_skipped_unless_limits_are_ignored() -> TestR
     assert_eq!(sockets(&[])?, [10]);
     let ignored = [r#"<Input name="ignoreJewelLimits" boolean="true"/>"#];
     assert_eq!(sockets(&ignored)?, [10, 19]);
+    Ok(())
+}
+
+#[test]
+fn allocated_sockets_have_the_path_to_the_class_start() -> TestResult {
+    let mut tree = tree()?;
+    for (from, to) in [(1, 11), (11, 10)] {
+        for node in &mut tree.nodes {
+            if node.id == from {
+                node.out_edges.push(to);
+            } else if node.id == to {
+                node.in_edges.push(from);
+            }
+        }
+    }
+    let paths = |lines| -> Result<Vec<ClassStartPath>, Box<dyn std::error::Error>> {
+        let doc = Scenario {
+            lines,
+            nodes: &[1, 10, 11, 19],
+            ..Scenario::default()
+        }
+        .doc()?;
+        Ok(passive_tree_annotations(&doc, &tree, &data()?)?.class_start_paths)
+    };
+    // Socket 19 has no link to the start.
+    let plain = ClassStartPath {
+        socket_id: 10,
+        distance: 1,
+        scales_jewel: false,
+        nodes: vec![10, 11, 1],
+    };
+    assert_eq!(paths("+5 to maximum Life")?, std::slice::from_ref(&plain));
+    let split = "This Jewel's Socket has 25% increased effect per Allocated Passive Skill between \
+                 it and your Class' starting location";
+    let scaled = ClassStartPath {
+        scales_jewel: true,
+        ..plain
+    };
+    assert_eq!(paths(split)?, [scaled]);
     Ok(())
 }

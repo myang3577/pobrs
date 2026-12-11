@@ -53,8 +53,12 @@ pub struct BuildView {
     pub class_name: Option<String>,
     /// Ascendancy name.
     pub ascend_class_name: Option<String>,
+    /// Secondary ascendancy ID of the active tree spec (`PoE` 1 bloodline). `0` for none.
+    pub secondary_ascendancy: u32,
     /// Character level.
     pub level: u32,
+    /// Whether the level follows the allocated points.
+    pub level_auto: bool,
     /// Bandit choice (`PoE` 1 only).
     pub bandit: Option<String>,
     /// Major pantheon god ID (`PoE` 1 only).
@@ -238,7 +242,10 @@ pub(crate) fn build_view(
         game: doc.game,
         class_name: doc.meta.class_name.clone(),
         ascend_class_name: doc.meta.ascend_class_name.clone(),
+        secondary_ascendancy: active_tree_spec(doc)
+            .map_or(0, |spec| spec.secondary_ascend_class_id),
         level: doc.meta.level,
+        level_auto: doc.meta.character_level_auto_mode,
         bandit: doc
             .meta
             .bandit

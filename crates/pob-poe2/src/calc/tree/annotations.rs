@@ -40,6 +40,7 @@ pub fn passive_tree_annotations(
     let active = active_sockets(doc, spec, &skipped, ignore_limits);
     let (_, time_lost_radius_inc) = tree_node_inc_totals(tree, doc, spec, &skipped);
     PassiveTreeAnnotations {
+        class_start_paths: Vec::new(),
         anointed_nodes: anointed_nodes(doc, spec, tree, &active),
         timeless_nodes: timeless_annotations(doc, spec, tree, bundle, &active),
         jewel_radii: jewel_radii(doc, spec, (tree, bundle), &active, time_lost_radius_inc),

@@ -19,6 +19,8 @@ mod edit;
 mod export_tests;
 mod gems;
 mod header;
+#[cfg(test)]
+mod header_tests;
 mod history;
 mod items;
 mod jewels;
@@ -54,15 +56,15 @@ pub use jewels::{
 };
 pub(crate) use passive::is_start_node;
 pub use passive::{
-    AnointRankEntry, AnointRankResult, AnointRankingBatch, AnointRankingSnapshot, NodePowerBatch,
-    NodePowerEntry, NodePowerResult, NodePowerSnapshot, PassiveAttribute, PowerStat,
-    accepts_tattoos, anoint_ranking_workers, is_attribute_node, node_power_workers, node_tattoos,
-    rank_anoints,
+    AnointRankEntry, AnointRankResult, AnointRankingBatch, AnointRankingSnapshot, ClassChange,
+    NodePowerBatch, NodePowerEntry, NodePowerResult, NodePowerSnapshot, PassiveAttribute,
+    PowerStat, accepts_tattoos, anoint_ranking_workers, is_attribute_node, node_power_workers,
+    node_tattoos, rank_anoints,
 };
 use passive::{AnointRankingCache, NodePowerCache};
 pub use sets::{LoadoutSelection, SetKind, set_display_title};
 
-use crate::evaluate::active_spec;
+use crate::evaluate::{active_spec, evaluate_with_auto_level};
 use crate::{
     AllocationCounts, AppError, BuildSummary, GameBundle, UnifiedCalcOutput, allocation_counts,
     evaluate_build, import_build_input,
@@ -360,10 +362,10 @@ impl AppState {
     /// Returns an error if the input cannot be imported or calculated. The active build and game
     /// stay unchanged in that case.
     pub fn import_build(&mut self, input: &str) -> Result<BuildImport, AppError> {
-        let doc = import_build_input(input)?;
+        let mut doc = import_build_input(input)?;
         let output = self
             .bundle(doc.game)
-            .map(|bundle| evaluate_build(&doc, bundle))
+            .map(|bundle| evaluate_with_auto_level(&mut doc, bundle))
             .transpose()?;
         let summary = BuildSummary::from_document(&doc);
         self.replace_build(doc, summary.clone());

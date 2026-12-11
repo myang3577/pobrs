@@ -3,7 +3,7 @@
 use pob_app::{AppState, PassiveAttribute};
 use serde::Serialize;
 
-/// Undo/redo, unsaved-change, saved-name, and attribute choice state of the active build.
+/// Undo/redo, unsaved-change, saved-name, attribute choice, and class state of the active build.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 pub struct SessionView {
     /// Whether an edit can be undone.
@@ -16,6 +16,8 @@ pub struct SessionView {
     pub active_build_name: Option<String>,
     /// Attribute that newly allocated attribute nodes give (`PoE` 2).
     pub path_attribute: PassiveAttribute,
+    /// Classes that the user can select without the loss of allocated nodes.
+    pub connected_classes: Vec<String>,
 }
 
 impl SessionView {
@@ -28,6 +30,7 @@ impl SessionView {
             is_dirty: state.is_dirty(),
             active_build_name: state.active_build_name().map(str::to_owned),
             path_attribute: state.path_attribute(),
+            connected_classes: state.connected_classes().unwrap_or_default(),
         }
     }
 }

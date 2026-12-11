@@ -17,9 +17,9 @@ type TestResult = Result<(), Box<dyn std::error::Error>>;
 fn desktop_header_and_main_skill_edits_return_updated_view() -> TestResult {
     let state = loaded_state()?;
     let view = state.set_build_header(
-        85,
+        Some(85),
         "Marauder",
-        Some("Berserker".to_owned()),
+        Some("Berserker"),
         Some("Oak".to_owned()),
     )?;
     assert_eq!(view.level, 85);
@@ -71,7 +71,7 @@ fn desktop_item_and_node_preview_commands_work() -> TestResult {
 #[test]
 fn desktop_set_build_header_rejects_unknown_class_without_bricking_build() -> TestResult {
     let state = loaded_state()?;
-    let err = state.set_build_header(90, "NotAClass", None, None);
+    let err = state.set_build_header(Some(90), "NotAClass", None, None);
     assert!(err.is_err());
 
     let view = state.build_view()?.ok_or("missing build view")?;

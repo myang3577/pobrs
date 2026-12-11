@@ -6,12 +6,13 @@ mod choices;
 mod class_switch;
 mod cluster;
 mod node_power;
+mod tree_url;
+#[cfg(test)]
+mod tree_url_tests;
 mod weapon_sets;
 
 #[cfg(test)]
 mod annotations_tests;
-#[cfg(test)]
-mod class_switch_tests;
 #[cfg(test)]
 pub(in crate::state) mod cluster_tests;
 #[cfg(test)]
@@ -21,7 +22,6 @@ mod weapon_sets_tests;
 
 use pob_core::Game;
 use pob_core::build_xml::{BuildDocument, TreeSpec};
-use pob_core::tree_url::decode_tree_url;
 use pob_data_gen::tree::{NodeKind, PassiveTreeData};
 use pob_poe1::calc::ClusterSubgraphs;
 
@@ -32,11 +32,9 @@ pub use anoint::{
 };
 pub use choices::{PassiveAttribute, accepts_tattoos, is_attribute_node, node_tattoos};
 use choices::{choose_attribute, clear_attributes};
+pub use class_switch::ClassChange;
 pub(crate) use class_switch::is_start_node;
-pub(super) use class_switch::{OldClassState, migrate_class_nodes};
-use class_switch::{
-    apply_decoded_spec_update, finish_decoded_spec_update, resolve_decoded_tree_url,
-};
+pub(super) use class_switch::{OldClassState, migrate_class_nodes, start_nodes};
 pub(super) use cluster::cluster_subgraphs_for;
 use cluster::{neighbors_with_clusters, validate_node_target};
 pub(super) use node_power::NodePowerCache;
@@ -52,7 +50,7 @@ use weapon_sets::{
 use super::AppState;
 use super::edit::{active_spec_mut, not_found};
 use crate::evaluate::{CLUSTER_NODE_ID_MIN, active_spec, diff_outputs};
-use crate::{AppError, BuildSummary, NodeDiffPreview, UnifiedCalcOutput, evaluate_build};
+use crate::{AppError, NodeDiffPreview, evaluate_build};
 
 /// How newly allocated nodes join the tree.
 #[derive(Debug, Clone, Copy)]
@@ -505,22 +503,6 @@ impl AppState {
         Ok(diff_outputs(node_id, true, Vec::new(), &before, &after))
     }
 
-    /// Encodes the active passive tree spec into an official passive skill tree URL.
-    ///
-    /// # Errors
-    ///
-    /// Returns an error if no build is imported, the build has no passive spec, or the spec cannot
-    /// be encoded into a tree URL (for example, missing `class_id`).
-    pub fn export_active_tree_url(&self) -> Result<String, AppError> {
-        let doc = self.active_build_ref()?;
-        let spec = active_spec(doc).ok_or_else(|| not_found("passive tree spec"))?;
-        let tree = self
-            .bundle(doc.game)
-            .map(|bundle| bundle.tree_for_version(spec.tree_version.as_deref()))
-            .transpose()?;
-        Ok(crate::export::encode_spec_url(spec, tree)?)
-    }
-
     /// Unallocates every node of the active spec except the class and ascendancy start nodes and
     /// clears the mastery selections and weapon-set lists, like upstream `PassiveSpec:ResetNodes`.
     /// `PoE` 1 tattoos and socketed jewels stay. `PoE` 2 attribute node choices reset, as the
@@ -555,47 +537,5 @@ impl AppState {
             }
             Ok(())
         })
-    }
-
-    /// Replaces the active passive tree spec's class, ascendancy, allocated nodes, masteries, and
-    /// weapon sets from an official passive skill tree URL, records an undo snapshot, and
-    /// re-evaluates the build.
-    ///
-    /// # Errors
-    ///
-    /// Returns an error if no build is imported, the game data of the build is not loaded, the
-    /// build has no passive spec, the URL cannot be decoded, the class, ascendancy, or secondary
-    /// ascendancy ID is invalid for the loaded tree, or evaluation fails.
-    pub fn import_tree_url(&mut self, url: &str) -> Result<UnifiedCalcOutput, AppError> {
-        let output = self.recorded(|state| {
-            let doc_ref = state.active_build_ref()?;
-            let game = doc_ref.game;
-            let bundle = state
-                .bundle_shared(game)
-                .ok_or(AppError::BundleNotLoaded(game))?;
-            let spec_version = active_spec(doc_ref)
-                .ok_or_else(|| not_found("passive tree spec"))?
-                .tree_version
-                .clone();
-            let decoded = decode_tree_url(game, url)?;
-            let tree = bundle.tree_for_version(spec_version.as_deref())?;
-            let update = resolve_decoded_tree_url(&decoded, tree)?;
-
-            let (doc, summary) = state.build.as_mut().ok_or(AppError::NoActiveBuild)?;
-            doc.meta.class_name = Some(update.class_name.clone());
-            doc.meta
-                .ascend_class_name
-                .clone_from(&update.ascend_class_name);
-            let spec = active_spec_mut(doc).ok_or_else(|| not_found("passive tree spec"))?;
-            apply_decoded_spec_update(game, spec, &decoded, update);
-            // Cluster jewels mount only on allocated sockets, so use the updated regular nodes.
-            let subgraphs = cluster_subgraphs_for(doc, tree);
-            let spec = active_spec_mut(doc).ok_or_else(|| not_found("passive tree spec"))?;
-            finish_decoded_spec_update(spec, &decoded, tree, subgraphs.as_ref());
-            *summary = BuildSummary::from_document(doc);
-            evaluate_build(state.active_build_ref()?, &bundle)
-        })?;
-        self.store_active_output(&output);
-        Ok(output)
     }
 }

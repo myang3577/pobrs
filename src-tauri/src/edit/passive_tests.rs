@@ -248,11 +248,15 @@ fn export_and_import_tree_url_round_trip_active_spec() -> TestResult {
         vec![1]
     );
 
-    let restored = state.import_tree_url(&url)?;
+    let restored = state.import_tree_url(&url, "Plan".to_owned())?;
     assert_eq!(restored.allocated_nodes, vec![1, 2]);
     assert!(restored.evaluated);
 
-    assert!(state.import_tree_url("not a url").is_err());
+    assert!(
+        state
+            .import_tree_url("not a url", "Plan".to_owned())
+            .is_err()
+    );
     assert_eq!(
         state.build_view()?.ok_or("missing build")?.allocated_nodes,
         vec![1, 2]

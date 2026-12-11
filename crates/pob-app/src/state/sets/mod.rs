@@ -2,12 +2,13 @@
 //! swap.
 
 use pob_core::build_xml::{BuildDocument, ConfigSet, ItemSet, SkillSet, TreeSpec, Unmodelled};
-use pob_data_gen::tree::{NodeKind, PassiveTreeData};
+use pob_data_gen::tree::PassiveTreeData;
 use serde::{Deserialize, Serialize};
 
 use super::AppState;
 use super::edit::{not_found, trim_non_empty};
 use super::items::active_item_set_mut;
+use super::passive::start_nodes;
 use crate::evaluate::active_spec;
 use crate::{AppError, BuildSummary, GameBundle};
 
@@ -125,7 +126,7 @@ fn copy_title(existing: Option<&str>, id: u32, prefix: &str, custom: Option<Stri
         .unwrap_or_else(|| format!("{} (Copy)", set_display_title(existing, id, prefix)))
 }
 
-fn require_title(title: String) -> Result<String, AppError> {
+pub(super) fn require_title(title: String) -> Result<String, AppError> {
     trim_non_empty(Some(title))
         .ok_or_else(|| AppError::InvalidInput("set title is empty".to_owned()))
 }
@@ -218,32 +219,6 @@ fn spec_pos(specs: &[TreeSpec], spec_index: u32) -> Result<usize, AppError> {
         .ok_or_else(|| not_found(format!("tree spec {spec_index}")))
 }
 
-fn spec_start_nodes(
-    tree: &PassiveTreeData,
-    class_id: Option<u32>,
-    ascend_class_id: Option<u32>,
-) -> Vec<u32> {
-    let Some(class) = tree.classes.iter().find(|class| Some(class.id) == class_id) else {
-        return Vec::new();
-    };
-    let mut nodes: Vec<u32> = class.start_node.into_iter().collect();
-    if let Some(asc) = ascend_class_id.and_then(|id| {
-        class
-            .ascendancies
-            .get(usize::try_from(id).ok()?.checked_sub(1)?)
-    }) && let Some(node) = tree.nodes.iter().find(|node| {
-        node.kind == NodeKind::AscendancyStart
-            && node
-                .ascendancy_name
-                .as_deref()
-                .is_some_and(|name| name == asc.name || name == asc.id)
-    }) && !nodes.contains(&node.id)
-    {
-        nodes.push(node.id);
-    }
-    nodes
-}
-
 fn new_tree_spec(
     doc: &BuildDocument,
     bundle: Option<&GameBundle>,
@@ -255,10 +230,7 @@ fn new_tree_spec(
         .or_else(|| current.and_then(|spec| spec.tree_version.clone()));
     let class_id = current.and_then(|spec| spec.class_id);
     let ascend_class_id = current.and_then(|spec| spec.ascend_class_id);
-    let nodes = bundle.map_or_else(Vec::new, |b| {
-        spec_start_nodes(&b.tree, class_id, ascend_class_id)
-    });
-    TreeSpec {
+    let mut spec = TreeSpec {
         title: trim_non_empty(title),
         tree_version,
         class_id,
@@ -266,12 +238,19 @@ fn new_tree_spec(
         secondary_ascend_class_id: current.map_or(0, |spec| spec.secondary_ascend_class_id),
         class_internal_id: current.and_then(|spec| spec.class_internal_id),
         ascendancy_internal_id: current.and_then(|spec| spec.ascendancy_internal_id.clone()),
-        nodes,
         ..TreeSpec::default()
+    };
+    if let Some(bundle) = bundle {
+        spec.nodes = start_nodes(&bundle.tree, &spec);
     }
+    spec
 }
 
-fn push_tree_spec(state: &mut AppState, spec: TreeSpec, activate: bool) -> Result<u32, AppError> {
+pub(super) fn push_tree_spec(
+    state: &mut AppState,
+    spec: TreeSpec,
+    activate: bool,
+) -> Result<u32, AppError> {
     let (doc, summary) = state.build.as_mut().ok_or(AppError::NoActiveBuild)?;
     doc.specs.push(spec);
     let id = u32::try_from(doc.specs.len())
@@ -546,6 +525,32 @@ impl AppState {
             SetKind::ItemSet => rename_id_set(&mut doc.item_sets, set_id, title),
             SetKind::SkillSet => rename_id_set(&mut doc.skill_sets, set_id, title),
             SetKind::ConfigSet => rename_id_set(&mut doc.config_sets, set_id, title),
+        })
+    }
+
+    /// Moves the tree spec at the 1-based position `from` to the position `to`. The active spec
+    /// stays active.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if no build is imported or a position is out of range.
+    pub fn move_tree_spec(&mut self, from: u32, to: u32) -> Result<(), AppError> {
+        self.edit_document(|doc| {
+            let source = spec_pos(&doc.specs, from)?;
+            let target = spec_pos(&doc.specs, to)?;
+            let spec = doc.specs.remove(source);
+            doc.specs.insert(target, spec);
+            let active = doc.active_spec;
+            doc.active_spec = if active == from {
+                to
+            } else if from < active && active <= to {
+                active - 1
+            } else if to <= active && active < from {
+                active + 1
+            } else {
+                active
+            };
+            Ok(())
         })
     }
 
