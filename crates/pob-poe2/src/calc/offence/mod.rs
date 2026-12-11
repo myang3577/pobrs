@@ -36,7 +36,7 @@ use self::extra::{
     apply_far_shot, apply_projectile_speed_to_damage, apply_skill_functions, has_fixed_hit_time,
     has_fixed_use_time, has_normal_speed, max_stages,
 };
-pub(super) use self::extra::{skill_disabled, weapon_disabled};
+pub(super) use self::extra::{disable_setup, skill_disabled, weapon_disabled};
 use self::full_dps::compute_full_dps;
 use self::hands::{CombinedHandStats, HandResult, PassContext};
 use self::hit::evaluate::{SkillEvaluation, evaluate_skill};
@@ -344,7 +344,10 @@ pub(super) fn main_skill_setup(
 ) -> Option<(SkillSetup, EvalConfig)> {
     let main = resolve_main_skill(env, doc, data)?;
     let slot = main_group_slot(doc, &main);
-    let resolved = resolve_skill(env, &main, slot, data, constants);
+    let mut resolved = resolve_skill(env, &main, slot, data, constants);
+    if resolved.disabled {
+        disable_setup(&mut resolved.setup);
+    }
     Some((resolved.setup, resolved.cfg))
 }
 
@@ -386,7 +389,10 @@ pub(super) fn apply_main_skill_hit_conditions(
         return;
     };
     let setup = skill::build(&main, data, constants, 0.0, env.gemling_quality());
-    apply_use_conditions(env, &setup);
+    // A disabled skill has no flags upstream, so it gives no condition (`CalcActiveSkill.lua:731`).
+    if !skill_disabled(main.skill, &setup, env) {
+        apply_use_conditions(env, &setup);
+    }
     if any_active_skill_is_totem(doc, data) {
         publish_totems_summoned(env, &main, data, constants, out);
     }

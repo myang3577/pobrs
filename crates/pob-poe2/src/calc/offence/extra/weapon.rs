@@ -75,6 +75,16 @@ pub(in crate::calc) fn skill_disabled(skill: &SkillDef, setup: &SkillSetup, env:
     weapon_disabled(skill, setup, env) || flag("DisableSkill") && !flag("EnableSkill")
 }
 
+/// Removes what a disabled skill gives: upstream wipes its flags, except `disable`, and returns
+/// before it adds the modifiers of the skill and its supports (`CalcActiveSkill.lua:731-743`).
+pub(in crate::calc) fn disable_setup(setup: &mut SkillSetup) {
+    setup.mods.clear();
+    setup.scaled_mods.clear();
+    setup.global_mods.clear();
+    setup.minion_mods.clear();
+    setup.skill_flags = std::iter::once("disable".to_owned()).collect();
+}
+
 /// Attack rate of a shield attack without a level `attackTime`. A shield has no attack rate, so
 /// the attack takes one second (`CalcOffence.lua:3034`).
 const DEFAULT_SHIELD_ATTACK_RATE: f64 = 1.0;
