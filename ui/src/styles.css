@@ -1520,6 +1520,16 @@ button.danger {
   font-size: 0.85rem;
 }
 
+/* The name of a gem that has no enabled control to focus. */
+.gem-name {
+  margin-left: 0.4rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  cursor: default;
+}
+
 .gem-remove {
   margin-left: 0.35rem;
   padding: 0.1rem 0.45rem;
@@ -2390,6 +2400,7 @@ button.danger {
 }
 
 .skill-group li.warn > label,
+.skill-group li.warn > .gem-name,
 .skill-group li.warn > .gem-fields,
 .skill-group li.warn > .muted,
 .skill-group li.warn > .gem-remove {

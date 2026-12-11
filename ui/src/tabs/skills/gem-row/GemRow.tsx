@@ -47,19 +47,18 @@ function GemRow({
   const level = gem.level ?? GEM_LEVEL_MIN;
   const quality = gem.quality ?? GEM_QUALITY_MIN;
   const skillId = gem.skill_id ?? undefined;
+  const nameClass = gemColorClass(gem.color);
+  function showPreview(): void {
+    setHovered(true);
+  }
+  function hidePreview(): void {
+    setHovered(false);
+  }
   return (
     <li className={statusBadge(gem.enabled, "", "").className}>
-      {/* Visual hover preview is mirrored by keyboard focus on the checkbox inside. */}
+      {/* Focus on the checkbox, or on the name of a granted gem, shows the preview too. */}
       {/* oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions */}
-      <label
-        className="check"
-        onMouseEnter={() => {
-          setHovered(true);
-        }}
-        onMouseLeave={() => {
-          setHovered(false);
-        }}
-      >
+      <label className="check" onMouseEnter={showPreview} onMouseLeave={hidePreview}>
         <input
           type="checkbox"
           checked={gem.enabled}
@@ -68,16 +67,24 @@ function GemRow({
           onChange={() => {
             void onToggleGem(groupIndex, gemIndex);
           }}
-          onFocus={() => {
-            setHovered(true);
-          }}
-          onBlur={() => {
-            setHovered(false);
-          }}
+          onFocus={showPreview}
+          onBlur={hidePreview}
         />{" "}
         <GemIcon nameSpec={gem.name_spec} skillId={skillId} />
-        <span className={gemColorClass(gem.color)}>{gem.name_spec}</span>
-      </label>{" "}
+        {!gem.is_granted && <span className={nameClass}>{gem.name_spec}</span>}
+      </label>
+      {gem.is_granted && (
+        <button
+          type="button"
+          className={`gem-name ${nameClass}`}
+          onMouseEnter={showPreview}
+          onMouseLeave={hidePreview}
+          onFocus={showPreview}
+          onBlur={hidePreview}
+        >
+          {gem.name_spec}
+        </button>
+      )}{" "}
       <span className="gem-fields">
         <GemOwnFields
           gem={gem}

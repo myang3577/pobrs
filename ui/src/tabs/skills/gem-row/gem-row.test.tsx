@@ -79,6 +79,21 @@ describe("gem row", () => {
   });
 });
 
+describe("gem preview", () => {
+  it.each([
+    ["checkbox", "Enable gem Doom Blast", false],
+    ["button", "Doom Blast", true],
+  ])("opens with keyboard focus on the %s", (role, name, isGranted) => {
+    renderGem({ ...plainGem("Doom Blast"), is_granted: isGranted });
+    const target = screen.getByRole(role, { name });
+    expect(target).toHaveProperty("disabled", false);
+    fireEvent.focus(target);
+    expect(screen.getByRole("tooltip").textContent).toContain("Doom Blast");
+    fireEvent.blur(target);
+    expect(screen.queryByRole("tooltip")).toBeNull();
+  });
+});
+
 async function renderGroup(
   game: "poe1" | "poe2",
   grantedBy: SkillGroupView["granted_by"],
