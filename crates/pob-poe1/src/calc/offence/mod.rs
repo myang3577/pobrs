@@ -441,12 +441,13 @@ pub(super) fn calculate(env: &Env<'_>, out: &mut Poe1CalcOutput) {
     out.set("FullDotDPS", 0.0);
     let main_skill = MainSkill::resolve(env);
     if let Some(ref skill) = main_skill {
-        calculate_skill(env, &Player::new(env, &env.db, out), skill, out);
+        let player = Player::new(env, &env.db, out);
+        calculate_skill(env, &player, skill, out);
         if let Some(mut minion) = Minion::new(env, &env.db, skill) {
             minion.apply_buffs(env);
             minion.set_summon_rate(summon_rate(out));
             let limit = minion.limit;
-            let (minion_out, _, _) = minion.calculate(true);
+            let (minion_out, _, _) = minion.calculate(&player, true);
             out.add_minion(&minion_out);
             if let Some(limit) = limit {
                 out.set("ActiveMinionLimit", limit);

@@ -136,7 +136,7 @@ fn add_skill(
     seed_offence_pools(&mut scratch, out);
     let (total_dps, summary, mirage) = calculate_skill(env, player, skill, &mut scratch);
     let rate = summon_rate(&scratch);
-    let minion = add_minion(env, player.db, skill, (index, label, count, rate), sums);
+    let minion = add_minion(env, player, skill, (index, label, count, rate), sums);
     let count = if minion && counts_once(env, skill) {
         1.0
     } else {
@@ -166,12 +166,12 @@ fn add_skill(
 /// Adds the minion of `skill`. Returns whether the skill summons one.
 fn add_minion(
     env: &Env<'_>,
-    player_db: &dyn ModStore,
+    player: &Player<'_>,
     skill: &MainSkill<'_>,
     (index, label, count, summon_rate): (usize, &str, f64, f64),
     sums: &mut FullDpsSums,
 ) -> bool {
-    let Some(mut minion) = Minion::new(env, player_db, skill) else {
+    let Some(mut minion) = Minion::new(env, player.db, skill) else {
         return false;
     };
     minion.apply_buffs(env);
@@ -181,7 +181,7 @@ fn add_minion(
         row: FullDpsSkillRow::new(index, label, &minion.label(), count),
         poison: 0.0,
     });
-    let (_, total_dps, summary) = minion.calculate(false);
+    let (_, total_dps, summary) = minion.calculate(player, false);
     // Upstream adds the minion `TotalDot` once (`Calcs.lua:207-209`).
     sums.add(total_dps, &summary, [0.0; 3], [count, 1.0], row_index);
     true

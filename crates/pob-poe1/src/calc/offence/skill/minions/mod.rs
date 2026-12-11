@@ -11,10 +11,11 @@ mod player_conversion;
 
 use std::rc::Rc;
 
-use pob_core::mod_db::{EvalConfig, ModDB, ModFlags, ModStore, ModValue, StoreState};
+use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModFlags, ModStore, ModValue, StoreState};
 
 use super::super::ailments::AilmentSummary;
-use super::super::{calculate_skill, skill_misc};
+use super::super::timing::triggers::TriggerContext;
+use super::super::{SkillUse, calculate_skill_with, skill_misc};
 use super::MainSkill;
 use super::player::Player;
 use crate::calc::buffs::enemy_ailments::SkillAilments;
@@ -130,17 +131,40 @@ impl<'a> Minion<'a> {
         defence::minion_life(&mut self.env, &mut self.out)
     }
 
-    /// Calculates all stats, the total DPS, and the ailments of the minion. The estimations of
-    /// its effective hit pool are optional, because they have no effect on its damage.
+    /// Calculates all stats, the total DPS, and the ailments of the minion of `player`. The
+    /// estimations of its effective hit pool are optional, because they have no effect on its
+    /// damage.
     pub(in crate::calc::offence) fn calculate(
         mut self,
+        player: &Player<'_>,
         with_hit_pool: bool,
     ) -> (Poe1CalcOutput, f64, AilmentSummary) {
         defence::calculate_minion(&mut self.env, with_hit_pool, &mut self.out);
         let actor = Player::new(&self.env, &self.env.db, &self.out);
         let mut out = self.out.clone();
-        let (total_dps, summary, _) = calculate_skill(&self.env, &actor, &self.skill, &mut out);
+        let trigger_mods = self.trigger_mods(player, &mut out);
+        let usage = SkillUse {
+            extra_mods: &trigger_mods,
+            ..SkillUse::default()
+        };
+        let (total_dps, summary, _) =
+            calculate_skill_with(&self.env, &actor, &self.skill, usage, &mut out, None);
         (out, total_dps, summary)
+    }
+
+    /// Modifiers of a skill of the minion that a skill of `player` triggers.
+    fn trigger_mods(&self, player: &Player<'_>, out: &mut Poe1CalcOutput) -> Vec<Mod> {
+        let db = self.skill.mod_db_with_parent(&self.env, &self.env.db);
+        let trigger = TriggerContext {
+            env: player.env(),
+            player,
+            skill: &self.skill,
+            db: &db,
+            cfg: &self.skill.config(),
+            waiting: 0,
+        }
+        .resolve_minion(out);
+        trigger.map_or_default(|trigger| trigger.mods)
     }
 
     /// Display name of the minion and its skill.
