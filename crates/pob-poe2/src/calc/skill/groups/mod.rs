@@ -3,6 +3,8 @@
 mod adoption;
 mod item_skills;
 #[cfg(test)]
+mod slot_tests;
+#[cfg(test)]
 mod tests;
 mod thorns;
 mod tree;
@@ -15,7 +17,7 @@ use pob_core::mod_db::{EvalConfig, ModStore};
 use pob_data_gen::game_data::GameDataBundle;
 
 pub use self::adoption::{AdoptingGroup, adopting_group};
-use self::item_skills::{ItemSkill, default_attacks, item_skills};
+use self::item_skills::{ItemSkill, SlotItems};
 pub(in crate::calc) use self::thorns::without_unused_thorns;
 pub(in crate::calc) use self::tree::with_tree_groups;
 use super::{gem_skill, granted_skill_level};
@@ -287,15 +289,21 @@ fn active_set_index(doc: &BuildDocument) -> Option<usize> {
 /// item slot, as upstream does for a build that is older than the granted groups. It keeps its own
 /// settings, such as its main active skill (`CalcSetup.lua:1904-2025`, `:2110-2135`).
 ///
-/// Returns `None` when no group changes.
+/// `has_flag` tells whether the passives set a flag. Returns `None` when no group changes.
 pub(in crate::calc) fn with_item_groups(
     doc: &BuildDocument,
     data: &GameDataBundle,
+    has_flag: impl Fn(&str) -> bool,
 ) -> Option<ItemGroups> {
     let set_index = active_set_index(doc)?;
     let groups = &doc.skill_sets[set_index].groups;
-    let mut skills = item_skills(doc, data);
-    skills.extend(default_attacks(doc, data));
+    let items = SlotItems {
+        doc,
+        data,
+        has_flag: &has_flag,
+    };
+    let mut skills = items.granted_skills();
+    skills.extend(items.default_attacks());
     if skills.is_empty() && !groups.iter().any(is_item_group) {
         return None;
     }

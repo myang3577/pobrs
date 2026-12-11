@@ -249,7 +249,9 @@ pub fn skill_group_weapon_sets(
     doc: &BuildDocument,
     game: Poe2GameData<'_>,
 ) -> Vec<GroupWeaponSets> {
-    let granted = skill::with_item_groups(doc, game.data);
+    let granted = skill::with_item_groups(doc, game.data, |name| {
+        super::passives_have_flag(doc, game, name)
+    });
     let stored = groups(doc);
     let doc = granted.as_ref().map_or(doc, |granted| &granted.doc);
     let envs = SetEnvs::new(doc, game, CalcMode::Effective);

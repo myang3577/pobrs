@@ -5,14 +5,15 @@ mod gem_requirements;
 pub(super) mod weapon_sets;
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::sync::Arc;
 
 use pob_core::CalcMode;
-use pob_core::build_xml::{BuildDocument, ItemSet, SkillGroup};
+use pob_core::build_xml::{BuildDocument, ConfigSet, ItemSet, SkillGroup};
 use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore};
 use pob_data_gen::constants::{
     Poe2Constants, Poe2GameConstants, Poe2MiscConstants, register_high_precision_mods,
 };
-use pob_data_gen::game_data::{GameDataBundle, GemDef};
+use pob_data_gen::game_data::{GameDataBundle, GemDef, ResolvedConfig};
 use pob_data_gen::tree::{PassiveTreeData, TreeClass};
 
 pub(super) use self::base_mods::actor_base_mods;
@@ -134,6 +135,10 @@ impl Env<'_> {
         db
     }
 
+    pub(super) fn has_flag(&self, name: &str) -> bool {
+        self.db.flag(&[name], &EvalConfig::default())
+    }
+
     /// Whether the alternate gem quality stats apply. Only allocated passives enable them
     /// (`CalcSetup.lua:1142`).
     pub(super) fn gemling_quality(&self) -> bool {
@@ -163,11 +168,24 @@ impl Env<'_> {
     }
 }
 
-/// Builds the environment of the active setup of `doc`.
-pub(super) fn build_env(
+fn resolved_config(doc: &BuildDocument, data: &GameDataBundle) -> Arc<ResolvedConfig> {
+    data.resolved_config(doc.active_config(), |set| {
+        config::effects::mods(set, &data.config_options)
+    })
+}
+
+/// Whether the passives of `doc` set the flag `name`.
+pub(super) fn passives_have_flag(doc: &BuildDocument, game: Poe2GameData<'_>, name: &str) -> bool {
+    let config = resolved_config(doc, game.data);
+    passive_env(doc, game, CalcMode::Effective, config.set.as_ref()).has_flag(name)
+}
+
+/// The environment of `doc` with the modifiers of its passives and its custom modifiers only.
+fn passive_env(
     doc: &BuildDocument,
     game: Poe2GameData<'_>,
     mode: CalcMode,
+    config_set: Option<&ConfigSet>,
 ) -> Env<'static> {
     let Poe2GameData {
         tree: tree_data,
@@ -175,10 +193,6 @@ pub(super) fn build_env(
         constants,
     } = game;
     let level = doc.meta.level.clamp(1, MAX_LEVEL);
-    let resolved = data.resolved_config(doc.active_config(), |set| {
-        config::effects::mods(set, &data.config_options)
-    });
-    let config_set = resolved.set.as_ref();
     let view = ConfigView::new(config_set);
     let mut env = Env {
         level,
@@ -205,6 +219,23 @@ pub(super) fn build_env(
     tree::apply_tree(&mut env, doc, tree_data, data);
     // The items read the flags of these modifiers.
     config::apply_custom_mods(&mut env);
+    env
+}
+
+/// Builds the environment of the active setup of `doc`.
+pub(super) fn build_env(
+    doc: &BuildDocument,
+    game: Poe2GameData<'_>,
+    mode: CalcMode,
+) -> Env<'static> {
+    let Poe2GameData {
+        tree: tree_data,
+        data,
+        constants,
+    } = game;
+    let resolved = resolved_config(doc, data);
+    let config_set = resolved.set.as_ref();
+    let mut env = passive_env(doc, game, mode, config_set);
     let deferred_bonded = items::apply_items(&mut env, doc, data);
     tree::apply_allocates(&mut env, tree_data);
     items::finalize_bonded_items(&mut env, deferred_bonded, data);

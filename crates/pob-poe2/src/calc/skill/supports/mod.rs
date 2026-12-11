@@ -433,7 +433,7 @@ pub fn compatible_support_skill_ids(
     if group_index >= active_skill_set(doc).map_or(0, |set| set.groups.len()) {
         return Vec::new();
     }
-    let granted = super::with_item_groups(doc, data);
+    let granted = super::with_item_groups(doc, data, |_| true);
     let mapped = granted.as_ref().map(|granted| {
         let (index, merged) = granted.map_group_index(group_index)?;
         Some((&granted.doc, index, merged))

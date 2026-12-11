@@ -3,7 +3,6 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use pob_core::build_xml::{BuildDocument, ItemSet, SlotAssignment};
-use pob_core::mod_db::{EvalConfig, ModStore};
 use pob_data_gen::game_data::{BaseItemDef, GameDataBundle};
 
 use super::{enabled_lines, find_base};
@@ -115,18 +114,33 @@ pub(super) fn disabled_slots(
     off
 }
 
+/// Whether the item in `slot` counts. `has_flag` tells whether the passives set a flag.
+pub(in crate::calc) fn valid_slot(
+    doc: &BuildDocument,
+    set: &ItemSet,
+    slot: &SlotAssignment,
+    data: &GameDataBundle,
+    has_flag: impl FnOnce(&str) -> bool,
+) -> bool {
+    if slot.name == "Ring 3" {
+        has_flag("AdditionalRingSlot")
+    } else {
+        valid_off_hand(doc, set, slot, data, has_flag)
+    }
+}
+
 /// Returns whether the item in an off-hand slot goes with the weapon in the main hand
 /// (`ItemsTabClass:IsItemValidForSlot`). Upstream unequips other items when it loads a build.
 ///
 /// The keystones that allow more pairs, such as Giant's Blood, count as allocated. Upstream also
 /// assumes that on load, but a bow with a wand always needs its flag (`CalcSetup.lua:1248`). An
 /// item with an unknown base is valid.
-pub(super) fn valid_off_hand(
-    env: &Env,
+fn valid_off_hand(
     doc: &BuildDocument,
     set: &ItemSet,
     slot: &SlotAssignment,
     data: &GameDataBundle,
+    has_flag: impl FnOnce(&str) -> bool,
 ) -> bool {
     let main_slot = match slot.name.as_str() {
         "Weapon 2" => "Weapon 1",
@@ -153,7 +167,7 @@ pub(super) fn valid_off_hand(
         fits_main_hand(Some(main), off_base, off_hand.rarity)
             || (main.item_type == "Bow"
                 && off_base.item_type == "Wand"
-                && env.db.flag(&["ArcaneArchery"], &EvalConfig::default()))
+                && has_flag("ArcaneArchery"))
     })
 }
 
@@ -168,7 +182,7 @@ pub(in crate::calc) fn hands_empty(env: &Env, doc: &BuildDocument, data: &GameDa
                     "Weapon 1" | "Weapon 2" | "Weapon 1 Swap" | "Weapon 2 Swap"
                 )
                 && doc.items.iter().any(|item| item.id == slot.item_id)
-                && valid_off_hand(env, doc, set, slot, data)
+                && valid_slot(doc, set, slot, data, |name| env.has_flag(name))
         })
     })
 }

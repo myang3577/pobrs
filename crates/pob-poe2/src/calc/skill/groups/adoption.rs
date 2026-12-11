@@ -27,7 +27,7 @@ pub fn adopting_group(
     let set_index = active_set_index(doc)?;
     let groups = &doc.skill_sets[set_index].groups;
     let granted = groups.get(granted_index)?;
-    let adopted = with_item_groups(doc, data)?;
+    let adopted = with_item_groups(doc, data, |_| true)?;
     let Some((merged_index, true)) = adopted.map_group_index(granted_index) else {
         return None;
     };
