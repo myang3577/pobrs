@@ -2,7 +2,9 @@
 
 use super::base::strip_parenthetical;
 use super::parse::Parser;
-use super::types::{ItemModLine, ItemRarity, ItemSocketGroup, ParsedItem, SocketColor};
+use super::types::{
+    ItemModLine, ItemRarity, ItemSocketGroup, ParsedItem, SocketColor, default_socket_color,
+};
 
 impl Parser<'_> {
     /// Applies the final fix-ups and returns the item.
@@ -58,18 +60,9 @@ impl Parser<'_> {
     }
 
     fn default_socket_color(&self) -> SocketColor {
-        let (str_req, dex_req, int_req) = self
-            .base
-            .as_ref()
-            .map_or((0, 0, 0), |b| (b.req_str, b.req_dex, b.req_int));
-        let max = str_req.max(dex_req).max(int_req);
-        if max == dex_req {
-            SocketColor::G
-        } else if max == int_req {
-            SocketColor::B
-        } else {
-            SocketColor::R
-        }
+        self.base.as_ref().map_or(SocketColor::R, |b| {
+            default_socket_color(b.req_str, b.req_dex, b.req_int)
+        })
     }
 
     /// Crafting needs an affix table. Only magic and rare items with a base can be crafted.

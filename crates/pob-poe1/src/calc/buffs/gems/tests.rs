@@ -3,7 +3,15 @@
 use pob_core::mod_db::ModDB;
 use serde_json::json;
 
+use super::properties::gem_level;
 use super::*;
+
+fn in_slot(slot: &str) -> EvalConfig {
+    EvalConfig {
+        slot_name: Some(slot.to_owned()),
+        ..EvalConfig::default()
+    }
+}
 
 fn skill(base_mods: &serde_json::Value) -> SkillDef {
     serde_json::from_value(pob_fixtures::complete_skill(json!({
@@ -43,7 +51,7 @@ fn named(id: &str, name: &str, is_support: bool, types: &[&str]) -> SkillDef {
 fn level_bonus_of(line: &str, def: &SkillDef) -> u32 {
     let mut db = ModDB::new();
     db.add_list(&crate::mod_parser::parse_mod(line).mods);
-    gem_level(&db, def, &[], None, 1) - 1
+    gem_level(&db, def, &[], &EvalConfig::default(), 1) - 1
 }
 
 #[test]
@@ -60,10 +68,10 @@ fn socketed_support_level_penalty_respects_the_slot_and_minimum_level() {
         )];
         db.add_mod(m);
     }
-    assert_eq!(gem_level(&db, &support, &[], Some("Helmet"), 20), 18);
-    assert_eq!(gem_level(&db, &support, &[], Some("Helmet"), 1), 1);
-    assert_eq!(gem_level(&db, &support, &[], Some("Gloves"), 20), 20);
-    assert_eq!(gem_level(&db, &active, &[], Some("Helmet"), 20), 20);
+    assert_eq!(gem_level(&db, &support, &[], &in_slot("Helmet"), 20), 18);
+    assert_eq!(gem_level(&db, &support, &[], &in_slot("Helmet"), 1), 1);
+    assert_eq!(gem_level(&db, &support, &[], &in_slot("Gloves"), 20), 20);
+    assert_eq!(gem_level(&db, &active, &[], &in_slot("Helmet"), 20), 20);
 }
 
 #[test]
@@ -136,9 +144,18 @@ fn gem_level_keywords_match_gem_tags() {
     let tags = ["critical".to_owned(), "support".to_owned()];
     let mut db = ModDB::new();
     db.add_list(&crate::mod_parser::parse_mod(line).mods);
-    assert_eq!(gem_level(&db, &support, &tags, None, 1) - 1, 3);
-    assert_eq!(gem_level(&db, &support, &[], None, 1) - 1, 0);
-    assert_eq!(gem_level(&db, &active, &tags, None, 1) - 1, 0);
+    assert_eq!(
+        gem_level(&db, &support, &tags, &EvalConfig::default(), 1) - 1,
+        3
+    );
+    assert_eq!(
+        gem_level(&db, &support, &[], &EvalConfig::default(), 1) - 1,
+        0
+    );
+    assert_eq!(
+        gem_level(&db, &active, &tags, &EvalConfig::default(), 1) - 1,
+        0
+    );
 }
 
 #[test]
@@ -152,9 +169,12 @@ fn aoe_gem_levels_apply_to_area_support_gems() {
         "Helmet",
         parsed.mods,
     ));
-    assert_eq!(gem_level(&db, &support, &tags, Some("Helmet"), 21), 23);
-    assert_eq!(gem_level(&db, &support, &[], Some("Helmet"), 21), 21);
-    assert_eq!(gem_level(&db, &area_type_only, &[], Some("Helmet"), 21), 21);
+    assert_eq!(gem_level(&db, &support, &tags, &in_slot("Helmet"), 21), 23);
+    assert_eq!(gem_level(&db, &support, &[], &in_slot("Helmet"), 21), 21);
+    assert_eq!(
+        gem_level(&db, &area_type_only, &[], &in_slot("Helmet"), 21),
+        21
+    );
 }
 
 #[test]
@@ -167,7 +187,13 @@ fn non_exceptional_and_non_vaal_gem_keywords_check_gem_tags() {
     );
     db.add_list(&crate::mod_parser::parse_mod("+2 to Level of all non-Vaal Skill Gems").mods);
     assert_eq!(
-        gem_level(&db, &support, &["support".to_owned()], None, 20),
+        gem_level(
+            &db,
+            &support,
+            &["support".to_owned()],
+            &EvalConfig::default(),
+            20
+        ),
         21
     );
     assert_eq!(
@@ -175,18 +201,27 @@ fn non_exceptional_and_non_vaal_gem_keywords_check_gem_tags() {
             &db,
             &support,
             &["support".to_owned(), "exceptional".to_owned()],
-            None,
+            &EvalConfig::default(),
             4
         ),
         4
     );
-    assert_eq!(gem_level(&db, &active, &["spell".to_owned()], None, 20), 22);
+    assert_eq!(
+        gem_level(
+            &db,
+            &active,
+            &["spell".to_owned()],
+            &EvalConfig::default(),
+            20
+        ),
+        22
+    );
     assert_eq!(
         gem_level(
             &db,
             &active,
             &["spell".to_owned(), "vaal".to_owned()],
-            None,
+            &EvalConfig::default(),
             20
         ),
         20

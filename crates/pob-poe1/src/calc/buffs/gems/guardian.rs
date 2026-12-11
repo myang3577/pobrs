@@ -57,7 +57,7 @@ fn usable(env: &Env<'_>, group: &SkillGroup, spec: &GemSpec, skill: &SkillDef) -
     if !GUARDIAN_SKILLS.contains(&skill.id.as_str()) {
         return false;
     }
-    let supports = group_supports(env.doc, env.data, (&env.db, &env.granted_skills), group);
+    let supports = group_supports(env.socketing(), group);
     let types = link_supports(&supports, skill, &env.gear).1;
     let slot = gem_slot(group);
     let cfg = skill_type_cfg(skill, gem_skill_part(skill, spec), &types, slot.as_deref());
@@ -138,8 +138,8 @@ pub(in crate::calc) fn set_items<'s>(
         .into_iter()
         .filter_map(|slot| {
             let raw = slot_item(env.doc, set, slot)?;
-            let (item, parsed, mut mods) = gear::process(slot, raw, env.data, &env.parse_options);
-            mods.extend(socket_color_mods(slot, &parsed));
+            let (item, _, mut mods) = gear::process(slot, raw, env.data, &env.parse_options);
+            mods.extend(socket_color_mods(&item));
             Some((item, mods))
         })
         .collect()

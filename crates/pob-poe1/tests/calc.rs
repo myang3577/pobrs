@@ -71,6 +71,7 @@ mod calc {
         mod rules;
         mod skill_parts;
         mod skill_types;
+        mod sockets;
         mod soul_eater;
         mod supports {
             mod compatibility;

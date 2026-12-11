@@ -8,9 +8,8 @@ use pob_core::mod_db::{EvalConfig, ModDB, ModStore, ModValue};
 use pob_data_gen::game_data::{GameDataBundle, GemDef, SkillDef};
 
 use super::gems::{
-    GemEffect, active_skill_set, can_support, effective_slot, gem_level_and_quality,
-    has_global_effect, link_supports, resolve_gem_skills, slot_in_active_set,
-    use_second_weapon_set,
+    GemEffect, Socketing, active_skill_set, can_support, effective_slot, has_global_effect,
+    link_supports, resolve_gem, resolve_gem_skills, slot_in_active_set, use_second_weapon_set,
 };
 use crate::calc::gear::{self, SlotItem};
 use crate::calc::setup::effect_names::{support_effects, support_version};
@@ -173,17 +172,22 @@ fn group_no_supports(granted: &[GrantedSkill], group: &SkillGroup) -> bool {
 /// takes the supports of every other enabled group in the same slot, unless it has `noSupports`
 /// (`CalcSetup.lua:1882-1901`).
 pub(in crate::calc) fn group_supports<'a>(
-    doc: &BuildDocument,
-    data: &'a GameDataBundle,
-    (db, granted): (&dyn ModStore, &[GrantedSkill]),
+    socketing: Socketing<'a, '_>,
     group: &SkillGroup,
 ) -> Vec<GemEffect<'a>> {
+    let Socketing {
+        doc,
+        data,
+        db,
+        granted,
+        ..
+    } = socketing;
     if group_no_supports(granted, group) {
         return Vec::new();
     }
     let mut list = Vec::new();
     let extra = extra_supports(db, data, group);
-    for effect in extra.into_iter().chain(own_supports(doc, data, db, group)) {
+    for effect in extra.into_iter().chain(own_supports(socketing, group)) {
         add_best_support(&mut list, effect);
     }
     let (Some(slot), Some(_)) = (group.slot.as_deref(), group.source.as_deref()) else {
@@ -196,7 +200,7 @@ pub(in crate::calc) fn group_supports<'a>(
     for other in active_skill_set(doc).iter().flat_map(|set| &set.groups) {
         let same_slot = other.slot.as_deref().map(effective_slot).as_deref() == Some(slot.as_str());
         if same_slot && other.enabled && slot_in_active_set(other.slot.as_deref(), use_second) {
-            for effect in own_supports(doc, data, db, other) {
+            for effect in own_supports(socketing, other) {
                 add_best_support(&mut list, effect);
             }
         }
@@ -206,23 +210,27 @@ pub(in crate::calc) fn group_supports<'a>(
 
 /// Support effects of the sockets of one group in upstream order: the imbued support, then the
 /// socketed gems. Each goes through [`add_best_support`].
-fn own_supports<'a>(
-    doc: &BuildDocument,
-    data: &'a GameDataBundle,
-    db: &dyn ModStore,
-    group: &SkillGroup,
-) -> Vec<GemEffect<'a>> {
+fn own_supports<'a>(socketing: Socketing<'a, '_>, group: &SkillGroup) -> Vec<GemEffect<'a>> {
+    let Socketing { doc, data, db, .. } = socketing;
     let mut list = Vec::new();
     for effect in imbued_supports(doc, data, group) {
         add_best_support(&mut list, effect);
     }
+    let cfg = EvalConfig {
+        slot_name: group.slot.as_deref().map(effective_slot),
+        ..EvalConfig::default()
+    };
+    let no_effect = db.flag(&["SocketedSupportGemsHaveNoEffect"], &cfg);
     for (index, spec) in group.gems.iter().enumerate().filter(|(_, s)| s.enabled) {
+        if no_effect && resolve_gem(data, spec).is_some_and(|gem| gem.is_support) {
+            continue;
+        }
         // Meta gems such as Automation also grant a support effect (`secondaryGrantedEffect`).
         for (skill, enable_global) in resolve_gem_skills(data, spec)
             .into_iter()
             .filter(|(skill, _)| skill.is_support)
         {
-            let (level, quality) = gem_level_and_quality((doc, data, db), (group, index), skill);
+            let (level, quality) = socketing.level_and_quality((group, index), skill);
             let effect = GemEffect {
                 skill,
                 level,
@@ -261,8 +269,15 @@ pub fn compatible_support_skill_ids(
     if group_no_supports(&[], group) {
         return Vec::new();
     }
-    let linked = group_supports(doc, data, (&db, &[]), group);
     let gear = gear::wielded(doc, data);
+    let socketing = Socketing {
+        doc,
+        data,
+        db: &db,
+        gear: &gear,
+        granted: &[],
+    };
+    let linked = group_supports(socketing, group);
     let actives = active_skill_types(data, group, &linked, &gear);
     if actives.is_empty() {
         return Vec::new();

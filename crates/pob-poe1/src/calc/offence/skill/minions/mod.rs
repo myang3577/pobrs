@@ -209,6 +209,7 @@ fn set_weapon_conditions(db: &mut ModDB<'_>, items: &MinionItems) {
             defences: None,
             weapon: Some(items.weapon.clone()),
             abyssal_sockets: 0,
+            sockets: Vec::new(),
             req: [0.0; 3],
         });
     }

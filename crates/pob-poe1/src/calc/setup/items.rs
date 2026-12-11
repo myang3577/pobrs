@@ -4,15 +4,14 @@
 use std::collections::{HashMap, HashSet};
 
 use pob_core::build_xml::{BuildDocument, TreeSpec};
-use pob_core::mod_db::{ItemInfo, Mod, ModDB, ModList, ModStore, ModTag, ModType, ModValue};
+use pob_core::mod_db::{ItemInfo, Mod, ModDB, ModList, ModStore, ModTag, ModValue};
 use pob_data_gen::game_data::{GameDataBundle, GemDef};
 use pob_data_gen::tree::{PassiveTreeData, TreeClass};
 
 use super::tree_allows_third_ring;
-use crate::calc::buffs::gems::resolve_gem_skills;
 use crate::calc::cluster::{SubgraphLinks, class_start_id, path_to_class_start, subgraph_links};
 use crate::calc::gear::{self, SlotItem};
-use crate::item::{ItemBases, ItemInfluence, ItemRarity, ParsedItem, SocketColor};
+use crate::item::{ItemBases, ItemInfluence, ItemRarity, ParsedItem};
 
 /// Equipped items that the build can use: `Ring 3` only when the tree grants it, and abyssal
 /// jewels only in existing sockets.
@@ -252,88 +251,6 @@ fn record_abyss_jewels(
     }
 }
 
-/// Records `SocketedGemsIn<Slot>` multipliers (`CalcSetup.lua:1347-1386`).
-///
-/// Counts enabled gems with known gem data in enabled, non-generated groups of the slot, capped by
-/// the item's coloured socket count.
-pub(super) fn record_socketed_gems(
-    db: &mut ModDB<'_>,
-    doc: &BuildDocument,
-    data: &GameDataBundle,
-    entries: &[(SlotItem, ParsedItem, Vec<Mod>)],
-) {
-    let use_second = crate::calc::buffs::gems::use_second_weapon_set(doc);
-    let Some(set) = doc
-        .skill_sets
-        .iter()
-        .find(|s| s.id == doc.active_skill_set)
-        .or_else(|| doc.skill_sets.first())
-    else {
-        return;
-    };
-    for (slot_item, parsed, _) in entries {
-        let slot = slot_item.slot.as_str();
-        // The swap weapons took the main slot names, but their groups keep the swap slot.
-        let group_slot = if use_second && slot.starts_with("Weapon ") {
-            format!("{slot} Swap")
-        } else {
-            slot.to_owned()
-        };
-        let sockets = parsed
-            .sockets
-            .iter()
-            .flat_map(|g| &g.sockets)
-            .filter(|c| !matches!(c, SocketColor::A | SocketColor::D))
-            .count();
-        // Upstream adds these as item modifiers (`Item.lua:2287`), so queries that filter by
-        // source, such as the passive tree sums, do not see them.
-        for m in socket_color_mods(slot, parsed) {
-            db.add_mod(m);
-        }
-        let gems: usize = set
-            .groups
-            .iter()
-            .filter(|g| {
-                g.enabled && g.source.is_none() && g.slot.as_deref() == Some(group_slot.as_str())
-            })
-            .flat_map(|g| &g.gems)
-            .filter(|g| g.enabled && !resolve_gem_skills(data, g).is_empty())
-            .count();
-        db.state.set_multiplier(
-            &format!("SocketedGemsIn{slot}"),
-            f64::from(u32::try_from(gems.min(sockets)).unwrap_or(u32::MAX)),
-        );
-    }
-}
-
-/// `Multiplier:<Color>SocketIn<slot>` modifiers of an item's sockets (`Item.lua:2287-2300`).
-pub(in crate::calc) fn socket_color_mods(slot: &str, parsed: &ParsedItem) -> Vec<Mod> {
-    [
-        (SocketColor::R, "Red"),
-        (SocketColor::G, "Green"),
-        (SocketColor::B, "Blue"),
-        (SocketColor::W, "White"),
-    ]
-    .into_iter()
-    .filter_map(|(color, name)| {
-        let count = parsed
-            .sockets
-            .iter()
-            .flat_map(|g| &g.sockets)
-            .filter(|&&c| c == color)
-            .count();
-        (count > 0).then(|| {
-            Mod::number(
-                &format!("Multiplier:{name}SocketIn{slot}"),
-                ModType::Base,
-                f64::from(u32::try_from(count).unwrap_or(u32::MAX)),
-            )
-            .with_source("Item Sockets")
-        })
-    })
-    .collect()
-}
-
 /// Number of allocated nodes between a jewel socket and the class start
 /// (`PassiveSpec.lua:SetNodeDistanceToClassStart`).
 fn distance_to_class_start(
@@ -441,6 +358,7 @@ mod tests {
             defences: None,
             weapon: None,
             abyssal_sockets: 0,
+            sockets: Vec::new(),
             req: [0.0; 3],
         }
     }

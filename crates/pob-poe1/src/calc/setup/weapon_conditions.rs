@@ -102,6 +102,7 @@ mod tests {
                 counts_as_all_1h,
             }),
             abyssal_sockets: 0,
+            sockets: Vec::new(),
             req: [0.0; 3],
         }
     }

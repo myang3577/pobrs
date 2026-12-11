@@ -1,12 +1,3 @@
-poe1/mods/#% of Damage taken Recouped as Life per Socketed Red Gem
-poe1/mods/+#% to Fire Resistance when Socketed with a Red Gem
-poe1/mods/Attack Skills gain #% of Physical Damage as Extra Fire Damage per Socketed Red Gem
-poe1/mods/Cannot have non-Abyssal sockets
-poe1/mods/Gems Socketed in Red Sockets have +# to Level
-poe1/mods/Has # Abyssal Sockets
-poe1/mods/Has no Sockets
 poe1/mods/Socketed Gems are Supported by Level # Overheat
 poe1/mods/Socketed Gems are Supported by Level # Overheat Support
 poe1/mods/Socketed Gems are Supported by Level # Taxation
-poe1/mods/You have Immortal Ambition while all Socketed Gems are Red
-poe1/mods/You have Vaal Pact while all Socketed Gems are Red

@@ -1,6 +1,7 @@
 //! Equipped items: local defences and weapon data, plus global modifiers.
 
 mod equipped;
+mod sockets;
 pub(super) mod weapon;
 mod weapon_slots;
 
@@ -11,12 +12,13 @@ use pob_core::mod_db::{Mod, ModDB, ModTag, ModType, ModValue};
 use pob_data_gen::game_data::{ArmourStats, BaseItemDef, GameDataBundle};
 
 pub(super) use self::equipped::{equipped_parsed, flasks, socketed_jewels, wielded};
+pub(super) use self::sockets::{holds_gem, letter as socket_letter};
 use self::weapon::WeaponData;
 use super::buffs::same_mod_params;
 use super::cluster;
 use super::modlib::{self, round};
 use super::setup::slot_mods;
-use crate::item::{ItemBases, ItemRarity, ParsedItem};
+use crate::item::{ItemBases, ItemRarity, ParsedItem, SocketColor};
 use crate::mod_parser::{JoinMode, parse_tagged_lines};
 
 /// Defences granted by one armour piece after local modifiers.
@@ -37,6 +39,8 @@ pub(super) struct SlotItem {
     pub(super) defences: Option<ItemDefences>,
     pub(super) weapon: Option<WeaponData>,
     pub(super) abyssal_sockets: u32,
+    /// Colors of the sockets.
+    pub(super) sockets: Vec<SocketColor>,
     pub(super) req: [f64; 3],
 }
 
@@ -371,6 +375,7 @@ pub(super) fn process_parsed(
         defences: None,
         weapon: None,
         abyssal_sockets,
+        sockets: sockets::item_sockets(&parsed, &mods, base_def),
         req,
     };
     let mut global = if let Some(stats) = base_def.and_then(|d| d.armour.as_ref()) {

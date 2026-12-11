@@ -12,11 +12,12 @@ mod items;
 mod keystones;
 mod passive_tree;
 pub(super) mod slot_mods;
+mod sockets;
 #[cfg(test)]
 pub(super) mod test_env;
 pub(super) mod weapon_conditions;
 
-pub(super) use items::socket_color_mods;
+pub(super) use sockets::socket_color_mods;
 
 use std::cell::OnceCell;
 use std::collections::{BTreeMap, HashSet};
@@ -472,10 +473,11 @@ pub(super) fn build_env<'a>(
     cluster::apply(&mut db, &node_index, tree, spec, &item_entries, &granted);
     setup_items::record_item_metadata(&mut db, &item_entries);
     setup_items::record_gem_game_ids(&mut db, data);
-    setup_items::record_socketed_gems(&mut db, doc, data, &item_entries);
     let granted_skills = granted_skills::collect(&db, data, &item_entries);
     setup_items::mirror_kalandras_touch(&mut item_entries);
     let items = add_equipment(&mut db, item_entries);
+    sockets::record_counts(&mut db, doc, data, &config, &items);
+    sockets::add_properties(&mut db, doc, data);
     let allocated = keystones::allocated(tree, data, spec, &conquests);
     let keystones = keystones::merge(&mut db, tree, data, allocated);
     let enemy_level = enemy::level(&config, level, constants);

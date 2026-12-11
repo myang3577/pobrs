@@ -77,7 +77,7 @@ fn group_parts<'a>(
     group: &'a SkillGroup,
 ) -> (Vec<(&'a GemSpec, &'a SkillDef)>, Vec<GemEffect<'a>>) {
     let actives = group_active_skills(env.data, group);
-    let candidates = gems::group_supports(env.doc, env.data, (&env.db, &env.granted_skills), group);
+    let candidates = gems::group_supports(env.socketing(), group);
     (actives, candidates)
 }
 
@@ -89,11 +89,9 @@ fn build_active_skill<'a>(
     candidates: &[GemEffect<'a>],
 ) -> MainSkill<'a> {
     let index = group.gems.iter().position(|gem| std::ptr::eq(gem, spec));
-    let (gem_level, gem_quality) = gems::gem_level_and_quality(
-        (env.doc, env.data, &env.db),
-        (group, index.unwrap_or(0)),
-        skill,
-    );
+    let (gem_level, gem_quality) = env
+        .socketing()
+        .level_and_quality((group, index.unwrap_or(0)), skill);
     let is_gem = group.source.is_none();
     let tags = gems::gem_tags(env.data, spec);
     let (supports, skill_types) = gems::link_supports(candidates, skill, &env.gear);
@@ -270,8 +268,7 @@ impl<'a> MainSkill<'a> {
         if actives.is_empty() {
             return Vec::new();
         }
-        let candidates =
-            gems::group_supports(env.doc, env.data, (&env.db, &env.granted_skills), group);
+        let candidates = gems::group_supports(env.socketing(), group);
         actives
             .into_iter()
             .filter_map(|(spec, gem)| {
