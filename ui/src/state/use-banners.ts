@@ -13,6 +13,8 @@ interface ActionOutput {
   readonly treeGame?: Game;
   /** The action replaced the active build, so unsaved drafts of the old build are void. */
   readonly replacesBuild?: boolean;
+  /** The new build came from an import, so it is not a saved build. */
+  readonly importsBuild?: boolean;
 }
 
 type Action = () => Promise<ActionOutput>;
@@ -24,6 +26,8 @@ interface Banners {
   treeRevision: number;
   /** Grows each time a new, imported, or loaded build replaces the active build. */
   buildGeneration: number;
+  /** Whether the active build came from an import. */
+  imported: boolean;
   /**
    * Synchronous mirror of `buildGeneration`, incremented inside the queue on build replace.
    */
@@ -57,6 +61,7 @@ function useBanners(
   const [notice, setNotice] = useState("");
   const [treeRevision, bumpTreeRevision] = useCounter();
   const [buildGeneration, bumpBuildGeneration] = useCounter();
+  const [imported, setImported] = useState(false);
   const buildGenerationRef = useRef(0);
   const runOrThrow = useCallback(
     async (action: Action): Promise<void> => {
@@ -71,6 +76,7 @@ function useBanners(
       setNotice(output.notice);
       if (output.replacesBuild === true) {
         bumpBuildGeneration();
+        setImported(output.importsBuild === true);
       }
       if (output.treeGame !== undefined && nextStatus.active_game === output.treeGame) {
         bumpTreeRevision();
@@ -104,6 +110,7 @@ function useBanners(
     buildGeneration,
     buildGenerationRef,
     error,
+    imported,
     notice,
     run,
     runOrThrow,

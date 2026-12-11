@@ -99,7 +99,6 @@ describe("workbench", () => {
 
   it("starts a blank build of the other game on a game switch", async () => {
     await renderApp();
-    await importBuild(POE1_XML);
     fireEvent.click(screen.getByRole("button", { name: "PoE 2" }));
     await findHeader({ className: "Warrior", level: 1 });
     expect(pressed("PoE 2")).toBe("true");

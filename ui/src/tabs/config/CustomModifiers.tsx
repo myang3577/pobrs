@@ -57,6 +57,10 @@ function blocksEqual(
   });
 }
 
+function matchesSaved(draft: readonly DraftBlock[], saved: readonly CustomModBlockView[]): boolean {
+  return blocksEqual(toPayload(draft), toPayload(initialDraft(saved)));
+}
+
 function updateAt(
   draft: readonly DraftBlock[],
   index: number,
@@ -78,6 +82,19 @@ function blockLabelOf(block: DraftBlock, index: number): string {
   return `Block ${index + 1}`;
 }
 
+function useBlocksDraft({
+  saved,
+  draftSlot,
+  draftScope,
+}: Omit<CustomModifiersProps, "onApply">): ReturnType<typeof useKeptDraft<readonly DraftBlock[]>> {
+  return useKeptDraft({
+    initial: () => initialDraft(saved),
+    isSaved: (next) => matchesSaved(next, saved),
+    scope: draftScope,
+    slot: draftSlot,
+  });
+}
+
 /** Multi-block custom modifier editor that preserves untouched block titles, flags, and order. */
 function CustomModifiers({
   saved,
@@ -85,9 +102,8 @@ function CustomModifiers({
   draftScope,
   onApply,
 }: CustomModifiersProps): JSX.Element {
-  const [draft, setDraft] = useKeptDraft(draftSlot, draftScope, () => initialDraft(saved));
-  const payload = toPayload(draft);
-  const dirty = !blocksEqual(payload, toPayload(initialDraft(saved)));
+  const [draft, setDraft] = useBlocksDraft({ draftScope, draftSlot, saved });
+  const dirty = !matchesSaved(draft, saved);
 
   function handleUpdate(index: number, patch: Partial<CustomModBlockView>): void {
     setDraft(updateAt(draft, index, patch));
@@ -167,7 +183,7 @@ function CustomModifiers({
           type="button"
           disabled={!dirty}
           onClick={() => {
-            void onApply(payload);
+            void onApply(toPayload(draft));
           }}
         >
           Apply modifiers

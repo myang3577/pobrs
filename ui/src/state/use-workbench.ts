@@ -55,6 +55,8 @@ interface Workbench extends WorkbenchQueries {
   readonly buildRevision: number;
   /** Grows each time a new, imported, or loaded build replaces the active build. */
   readonly buildGeneration: number;
+  /** Whether the active build came from an import. */
+  readonly imported: boolean;
   readonly tree: TreeGraphView | undefined;
   readonly assetManifest: GameAssetManifest | undefined;
   /** Increments when game data reloads so asset URLs and sheet caches refresh. */
@@ -137,6 +139,7 @@ function evaluationText(evaluated: boolean): string {
 }
 
 function importOutcome(summary: BuildImportSummary): {
+  readonly importsBuild: true;
   readonly notice: string;
   readonly replacesBuild: true;
   readonly treeGame: Game;
@@ -144,6 +147,7 @@ function importOutcome(summary: BuildImportSummary): {
   const name = summary.ascend_class_name ?? summary.class_name ?? "build";
   const state = evaluationText(summary.evaluated);
   return {
+    importsBuild: true,
     notice: `Imported ${GAME_LABELS[summary.game]} ${name}, level ${summary.level} (${state}).`,
     replacesBuild: true,
     treeGame: summary.game,
@@ -185,6 +189,7 @@ type WorkbenchActions = Omit<
   | "drafts"
   | "edits"
   | "error"
+  | "imported"
   | "isMock"
   | "notice"
   | "status"
@@ -281,6 +286,7 @@ function useWorkbench(providedClient?: IpcClient): Workbench {
     drafts: useTabDrafts(),
     edits,
     error: banners.error,
+    imported: banners.imported,
     isMock: client.isMock,
     notice: banners.notice,
     status: snapshot.status,
