@@ -240,6 +240,14 @@ was `pobbin_vqrRJJWMme4D` on tree `0_5`.
   Forbidden Flesh, and Impossible Escape. The unique browser does not list them. A unique whose base
   item is not in the data bundle is skipped, like upstream `Main.lua` does.
 
+## Minion Stats
+
+Upstream keeps the stats of the minion of the main skill in the `Minion` table of `mainOutput`.
+`pobrs` writes them with the prefix `Minion.`, for example `Minion.TotalDPS`. The PoE 2 engine does
+this for the minions of skills, spectres, and companions. The golden files have only the scalar
+keys of `mainOutput`, so `verify` does not compare these stats. It compares `FullDPS`, which
+includes the minions.
+
 ## PoE 2 Golden Capture
 
 `tools/parity/capture.lua` loads all builds of its input directory in one LuaJIT process. Upstream
