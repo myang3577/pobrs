@@ -332,11 +332,12 @@ fn adopted_group_state() -> Result<DesktopState, Box<dyn std::error::Error>> {
         poe2_spell("LegacySpell", 100.0, 0),
         poe2_spell("GrantedSpell", 300.0, 2),
     ]);
+    raw["skills"][0]["origin"] = json!("item");
     raw["gems"] = json!([{
         "id": "Sigil", "name": "Sigil", "granted_effect_id": "Sigil", "is_support": false,
         "secondary_granted_effect_id": null, "additional_granted_effect_ids": [],
         "granted_effect_display_order": [], "tags": [], "req_str": 0, "req_dex": 0, "req_int": 0,
-        "natural_max_level": 1
+        "natural_max_level": 1, "listing": "listed"
     }]);
     bundle.data = serde_json::from_value(raw)?;
     let state = test_state();
