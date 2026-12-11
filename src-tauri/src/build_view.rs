@@ -6,8 +6,8 @@ use std::sync::Arc;
 use pob_app::{
     AllocationCounts, AppError, CharacterRuneSlot, FullDpsSkillRow, GameBundle,
     PassiveTreeAnnotations, SidebarView, SkillChoices, UnifiedCalcOutput, active_spec,
-    character_rune_slots, passive_tree_annotations, sidebar_view, skill_group_weapon_sets,
-    supported_breakdown_stats,
+    character_rune_slots, equipment_slots, passive_tree_annotations, sidebar_view,
+    skill_group_weapon_sets, supported_breakdown_stats,
 };
 use pob_core::Game;
 use pob_core::build_xml::{BuildDocument, TreeSpec};
@@ -100,6 +100,8 @@ pub struct BuildView {
     pub sidebar: SidebarView,
     /// Skill groups.
     pub skills: Vec<SkillGroupView>,
+    /// Equipment slots available to the active build.
+    pub equipment_slots: Vec<String>,
     /// Equipped items of the active item set.
     pub items: Vec<ItemView>,
     /// All items in the build (equipped and unequipped), in build order.
@@ -267,6 +269,8 @@ pub(crate) fn build_view(
     };
     let item_metas = item_cache.item_metas(doc, bundle);
     let output = output.unwrap_or_else(|| UnifiedCalcOutput::empty(doc.game));
+    let equipment_slots =
+        equipment_slots(doc, tree.map(|tree| tree.tree_version.as_str()), &output);
     let (stats, non_finite_stats) = split_stats(output.stats);
     let config_usage = output.config_usage.unwrap_or_default();
     let weapon_sets = bundle
@@ -315,6 +319,7 @@ pub(crate) fn build_view(
             weapon_sets.as_deref(),
         ),
         sidebar,
+        equipment_slots,
         items: items_view(doc, &item_metas),
         all_items: all_items(doc, &item_metas),
         item_cards: item_cards(doc, &item_metas),

@@ -39,8 +39,9 @@ pub use output::Poe1CalcOutput;
 use pob_data_gen::game_data::ConfigUsage;
 pub use setup::{
     TimelessConqueror, TimelessJewelKind, TimelessModRef, TimelessNodeChange, TimelessScanError,
-    TimelessSeedNode, TimelessSeedScan, TreeGeometry, passive_tree_annotations,
-    timeless_jewel_kind, timeless_jewel_kinds, timeless_radius_nodes, timeless_radius_nodes_with,
+    TimelessSeedNode, TimelessSeedScan, TreeGeometry, equipment_slot_available,
+    passive_tree_annotations, timeless_jewel_kind, timeless_jewel_kinds, timeless_radius_nodes,
+    timeless_radius_nodes_with,
 };
 
 use std::cell::OnceCell;

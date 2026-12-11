@@ -25,6 +25,7 @@ const MAX_SHOWN = 100;
 
 interface BaseItemPickerProps extends Pick<PickerRowActionsProps, "onAddToPool" | "onDirectEquip"> {
   readonly bases: GameList<BaseItemOption>;
+  readonly slots: readonly string[];
   /** Called with the item text and the default slot of the chosen base. */
   readonly onPick: (rawText: string, slot: string | null) => void;
 }
@@ -40,6 +41,7 @@ function describe(base: BaseItemOption): string {
  */
 function BaseItemPicker({
   bases,
+  slots,
   onPick,
   onDirectEquip,
   onAddToPool,
@@ -95,6 +97,10 @@ function BaseItemPicker({
         <ul className="base-item-list" aria-label="Base items">
           {matches.slice(0, MAX_SHOWN).map((base) => {
             const template = itemTemplate(base, rarity);
+            let equip = onDirectEquip;
+            if (base.default_slot === null || !slots.includes(base.default_slot)) {
+              equip = undefined;
+            }
             return (
               <li key={base.label} className="picker-row">
                 <PreviewButton
@@ -111,7 +117,7 @@ function BaseItemPicker({
                   itemName={base.label}
                   equipSlot={base.default_slot}
                   rawText={template}
-                  onDirectEquip={onDirectEquip}
+                  onDirectEquip={equip}
                   onAddToPool={onAddToPool}
                 />
               </li>

@@ -1,16 +1,16 @@
 //! Equipment slots and the items that each one accepts.
 
 use pob_core::Game;
-use pob_core::build_xml::RawItem;
+use pob_core::build_xml::{BuildDocument, RawItem};
 use pob_data_gen::game_data::{BaseItemDef, GameDataBundle};
 
-use crate::AppError;
 use crate::state::items::craft::identity::{
     item_class_from_text, raw_base_name, resolve_base, resolve_item_type,
 };
 use crate::state::items::is_toggleable_consumable_slot;
+use crate::{AppError, GameBundle, UnifiedCalcOutput, active_spec, evaluate_build};
 
-fn socket_parent(game: Game, slot: &str) -> Option<&str> {
+pub(super) fn socket_parent(game: Game, slot: &str) -> Option<&str> {
     let marker = match game {
         Game::Poe1 => " Abyssal Socket ",
         Game::Poe2 => " Jewel Socket ",
@@ -174,6 +174,57 @@ pub(super) const fn equip_slots(game: Game) -> &'static [&'static str] {
         Game::Poe1 => &POE1_EQUIP_SLOTS,
         Game::Poe2 => &POE2_EQUIP_SLOTS,
     }
+}
+
+/// Equipment slots the active tree makes available, including both weapon sets.
+#[must_use]
+pub fn equipment_slots(
+    doc: &BuildDocument,
+    tree_version: Option<&str>,
+    output: &UnifiedCalcOutput,
+) -> Vec<String> {
+    let version = active_spec(doc)
+        .and_then(|spec| spec.tree_version.as_deref())
+        .or(tree_version)
+        .unwrap_or_default();
+    let third_ring = output.flags.get("AdditionalRingSlot") == Some(&true);
+    equip_slots(doc.game)
+        .iter()
+        .filter(|slot| available(doc.game, slot, version, third_ring))
+        .map(|slot| (*slot).to_owned())
+        .collect()
+}
+
+fn available(game: Game, slot: &str, version: &str, third_ring: bool) -> bool {
+    match game {
+        Game::Poe1 => pob_poe1::calc::equipment_slot_available(slot, version, third_ring),
+        Game::Poe2 => pob_poe2::calc::equipment_slot_available(slot, third_ring),
+    }
+}
+
+pub(in crate::state::items) fn check_slot_available(
+    doc: &BuildDocument,
+    slot: &str,
+    bundle: Option<&GameBundle>,
+) -> Result<(), AppError> {
+    let slot = checked_slot(doc.game, slot)?;
+    let parent = socket_parent(doc.game, slot).unwrap_or(slot);
+    let version = active_spec(doc)
+        .and_then(|spec| spec.tree_version.as_deref())
+        .or_else(|| bundle.map(|bundle| bundle.tree.tree_version.as_str()))
+        .unwrap_or_default();
+    let third_ring = match (parent, bundle) {
+        ("Ring 3", Some(bundle)) => {
+            evaluate_build(doc, bundle)?.flags.get("AdditionalRingSlot") == Some(&true)
+        }
+        _ => false,
+    };
+    if !available(doc.game, parent, version, third_ring) {
+        return Err(AppError::InvalidInput(format!(
+            "slot '{slot}' is unavailable"
+        )));
+    }
+    Ok(())
 }
 
 /// Returns the valid equipment slots for `raw` in `game`, ordered like the UI slot list.

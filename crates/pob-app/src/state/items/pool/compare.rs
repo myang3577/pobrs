@@ -10,7 +10,7 @@ use pob_data_gen::game_data::BaseItemDef;
 use pob_data_gen::tree::NodeKind;
 use serde::{Deserialize, Serialize};
 
-use super::slots::{accepted_slots, equip_slots, fits_main_hand};
+use super::slots::{accepted_slots, equipment_slots, fits_main_hand};
 use crate::evaluate::{available_workers, evaluate_parallel, stat_deltas};
 use crate::state::AppState;
 use crate::state::edit::{active_spec_mut, not_found};
@@ -285,22 +285,12 @@ impl ItemComparisonSnapshot {
         let Some(item) = self.item(self.item_id) else {
             return Vec::new();
         };
-        let has_ring = baseline.flags.get("AdditionalRingSlot") == Some(&true);
-        let version = active_spec(&self.doc).and_then(|spec| spec.tree_version.as_deref());
-        let tree = version.unwrap_or(&self.bundle.tree.tree_version);
         let set = active_item_set_ref(&self.doc);
         let second_set = set.is_some_and(|set| set.use_second_weapon_set);
-        let usable = |slot: &str| match slot {
-            "Ring 3" => has_ring,
-            "Graft 1" | "Graft 2" => tree.contains("3_27"),
-            "Head" | "Body" | "Arm" | "Leg" => tree.contains("3_30"),
-            _ => !slot.starts_with("Weapon ") || slot.ends_with(" Swap") == second_set,
-        };
-        let mut candidates: Vec<String> = equip_slots(self.doc.game)
-            .iter()
-            .filter(|slot| usable(slot))
-            .map(|slot| (*slot).to_owned())
-            .collect();
+        let mut candidates =
+            equipment_slots(&self.doc, Some(&self.bundle.tree.tree_version), baseline);
+        candidates
+            .retain(|slot| !slot.starts_with("Weapon ") || slot.ends_with(" Swap") == second_set);
         let sockets: Vec<_> = candidates
             .iter()
             .flat_map(|slot| self.jewel_sockets_of(slot))

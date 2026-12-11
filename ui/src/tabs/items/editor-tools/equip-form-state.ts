@@ -72,7 +72,7 @@ function useEquipFormState(options: EquipFormOptions): EquipFormState {
   });
 
   async function handleDirectEquip(targetSlot: string, text: string): Promise<boolean> {
-    if (!canEdit) {
+    if (!canEdit || !slots.includes(targetSlot)) {
       return false;
     }
     const ok = await onEquip(targetSlot, text);

@@ -16,6 +16,7 @@ const SLOT_OF_TYPE: Readonly<Record<string, string>> = {
   Flask: "Flask 1",
   Focus: "Weapon 2",
   Gloves: "Gloves",
+  Graft: "Graft 1",
   Helmet: "Helmet",
   "One Handed Sword": "Weapon 1",
   Ring: "Ring 1",
@@ -51,6 +52,7 @@ const POE1_BASES: readonly BaseItemOption[] = [
   base("Titanium Spirit Shield", "Shield", 65),
   base("Divine Life Flask", "Flask", 50),
   base("Cobalt Jewel", "Jewel", 1),
+  base("Aegis Tulgraft", "Graft", 1),
 ];
 
 const POE2_BASES: readonly BaseItemOption[] = [

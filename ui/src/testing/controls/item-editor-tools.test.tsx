@@ -56,7 +56,7 @@ type ListFn = (game: Game) => Promise<readonly string[]>;
 type Pick = (rawText: string, slot: string | null) => void;
 
 function picker(bases: GameList<never>): void {
-  render(createElement(BaseItemPicker, { bases, onPick: vi.fn<Pick>() }));
+  render(createElement(BaseItemPicker, { bases, onPick: vi.fn<Pick>(), slots: [] }));
 }
 
 function editText(): HTMLTextAreaElement {

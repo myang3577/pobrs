@@ -124,6 +124,12 @@ pub(super) fn disabled_slots(
     off
 }
 
+/// Whether the passives make an equipment slot available.
+#[must_use]
+pub fn equipment_slot_available(slot: &str, third_ring: bool) -> bool {
+    slot != "Ring 3" || third_ring
+}
+
 /// Whether the item in `slot` counts. `has_flag` tells whether the passives set a flag.
 pub(in crate::calc) fn valid_slot(
     doc: &BuildDocument,
@@ -133,7 +139,7 @@ pub(in crate::calc) fn valid_slot(
     has_flag: impl FnOnce(&str) -> bool,
 ) -> bool {
     if slot.name == "Ring 3" {
-        has_flag("AdditionalRingSlot")
+        equipment_slot_available(&slot.name, has_flag("AdditionalRingSlot"))
     } else {
         valid_off_hand(doc, set, slot, data, has_flag)
     }

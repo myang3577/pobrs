@@ -27,6 +27,7 @@ const VALID_BUILD_VIEW = {
   config_sets: [{ id: 1, title: "Default" }],
   connected_classes: ["Marauder"],
   custom_mod_blocks: [],
+  equipment_slots: ["Weapon 1", "Ring 1", "Ring 2", "Head", "Body", "Arm", "Leg"],
   evaluated: true,
   flags: {},
   full_dps_skills: [],

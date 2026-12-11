@@ -102,6 +102,13 @@ describe("base item creator", () => {
     expect(screen.getByText("No matching bases.")).toBeDefined();
   });
 
+  it("offers a graft for the pool when the build has no graft slot", async () => {
+    await openCreator();
+    const list = within(bases());
+    expect(list.getByRole("button", { name: "Add Aegis Tulgraft to item pool" })).toBeDefined();
+    expect(list.queryByRole("button", { name: "Equip Aegis Tulgraft to Graft 1" })).toBeNull();
+  });
+
   it("supports direct Equip and + Pool on base item rows", async () => {
     const client = await openCreator();
     fireEvent.change(screen.getByLabelText("Search base items"), {

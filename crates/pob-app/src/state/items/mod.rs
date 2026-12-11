@@ -33,6 +33,7 @@ pub use craft::{
 pub use item_ranking::ItemRankingSnapshot;
 pub use pool::{
     ComparedItem, ItemChange, ItemComparison, ItemComparisonSnapshot, compatible_item_slots,
+    equipment_slots,
 };
 pub use reader::ItemReader;
 
@@ -269,6 +270,8 @@ impl AppState {
     pub fn equip_custom_item(&mut self, slot: &str, raw_text: &str) -> Result<(), AppError> {
         self.recorded(|state| {
             let (trimmed_slot, trimmed_text) = validate_slot_and_text(slot, raw_text)?;
+            let doc = state.active_build_ref()?;
+            pool::check_slot_available(doc, trimmed_slot, state.bundle(doc.game))?;
             let doc = state.active_build_mut()?;
             equip_item_in_doc(doc, trimmed_slot, trimmed_text);
             Ok(())

@@ -146,6 +146,7 @@ function EquipCustomItemForm(props: EquipCustomItemFormProps): JSX.Element {
       {view.creating && (
         <BaseItemPicker
           bases={view.bases}
+          slots={view.form.slots}
           onPick={view.form.handlePick}
           onDirectEquip={view.handleDirectEquip}
           onAddToPool={view.handleAddToPool}

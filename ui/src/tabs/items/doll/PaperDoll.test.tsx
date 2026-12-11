@@ -9,8 +9,8 @@ import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import type { Mock } from "vitest";
 import { PaperDoll } from "./PaperDoll";
-import { equipmentSlots } from "./slots/equipment-slots";
 import { parseMockItemCraftState } from "../../../backend/mock-build/item-controls";
+import { slotsForGame } from "../../../header/game-metadata";
 
 function item(slot: string, rarity: string, title: string): Omit<ItemView, "id"> {
   const raw = `Rarity: ${rarity}\n${title}\nSteel Ring`;
@@ -39,7 +39,9 @@ const POE2_ITEMS = withIds([
   item("Weapon 2 Swap", "RARE", "Swap Focus"),
 ]);
 
-const OLD_TREE = { flags: {}, tree_version: "3_29" };
+const OLD_TREE_SLOTS = slotsForGame("poe1").filter(
+  (slot) => !["Ring 3", "Graft 1", "Graft 2", "Head", "Body", "Arm", "Leg"].includes(slot),
+);
 
 interface DollOptions {
   readonly game?: Game;
@@ -60,7 +62,7 @@ function renderDoll(options: DollOptions): Mock<(slot: string) => void> {
   render(
     <PaperDoll
       game={options.game ?? "poe1"}
-      slots={options.slots ?? equipmentSlots(options.game ?? "poe1", OLD_TREE)}
+      slots={options.slots ?? OLD_TREE_SLOTS}
       items={options.items ?? POE1_ITEMS}
       selectedSlot={options.selectedSlot ?? ""}
       useSecondWeaponSet={options.useSecondWeaponSet ?? false}
@@ -112,7 +114,7 @@ describe(PaperDoll, () => {
   });
 
   it("shows empty and filled slots that only some PoE 1 builds can use", () => {
-    renderDoll({ slots: equipmentSlots("poe1", { flags: {}, tree_version: "3_30" }) });
+    renderDoll({ slots: [...OLD_TREE_SLOTS, "Head", "Body", "Arm", "Leg"] });
     expect(buttonLabelsIn("Other slots")).toStrictEqual([
       "Head: empty",
       "Body: Uulgraft",
@@ -122,10 +124,7 @@ describe(PaperDoll, () => {
   });
 
   it("renders PoE 2 with Ring 3, limbs, 2 flasks, and 3 charms", () => {
-    const slots = equipmentSlots("poe2", {
-      flags: { AdditionalRingSlot: true },
-      tree_version: "0_5",
-    });
+    const slots = slotsForGame("poe2");
     renderDoll({ game: "poe2", items: POE2_ITEMS, slots });
     expect(buttonLabelsIn("Limbs")).toStrictEqual([
       "Arm 1: empty",

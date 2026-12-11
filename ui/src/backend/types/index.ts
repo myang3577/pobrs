@@ -242,6 +242,7 @@ interface BuildView {
   /** Computed content of the card of each item, by item ID. */
   readonly item_cards: Readonly<Record<string, ItemCardContent>>;
   /** Rune slots of the character. Empty when the build has none. */
+  readonly equipment_slots: readonly string[];
   readonly character_runes: readonly CharacterRuneSlot[];
   readonly config: readonly ConfigView[];
   /** Numbers that empty config fields stand for, for example from the boss preset. */

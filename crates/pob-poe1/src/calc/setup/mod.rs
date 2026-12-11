@@ -17,6 +17,7 @@ mod sockets;
 pub(super) mod test_env;
 pub(super) mod weapon_conditions;
 
+pub use items::equipment_slot_available;
 pub(super) use items::gem_game_ids;
 pub(super) use sockets::socket_color_mods;
 

@@ -53,7 +53,7 @@ pub use items::{
     FoulbornPatch, ItemAffixPool, ItemChange, ItemComparison, ItemComparisonSnapshot,
     ItemControlsMeta, ItemCraftPatch, ItemCraftState, ItemRankingSnapshot, ItemReader,
     ItemRollableMod, TaggedModLine, VariantSlot, character_rune_slots, compatible_item_slots,
-    item_controls_meta, item_craft_state, item_craft_state_with_data,
+    equipment_slots, item_controls_meta, item_craft_state, item_craft_state_with_data,
 };
 pub use jewels::{
     ApplyTimelessSeedRequest, TimelessConquerorOption, TimelessFinderCatalog,

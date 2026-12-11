@@ -31,6 +31,7 @@ use pob_data_gen::game_data::GameDataBundle;
 use pob_data_gen::tree::PassiveTreeData;
 
 pub use breakdown::{CalcError, SUPPORTED_BREAKDOWN_STATS, stat_breakdown};
+pub use items::equipment_slot_available;
 pub use items::{character_runes, item_card};
 pub use items::{compatible_runes, find_base, resolved_runes, rune_influences};
 pub use output::{CalcOutput, CalcResult, GroupSpiritReservation};
