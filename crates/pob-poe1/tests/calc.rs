@@ -72,6 +72,7 @@ mod calc {
     }
     mod skills {
         mod cooldown;
+        mod disabled;
         mod gem_levels;
         mod granted_skills;
         mod main_skill;

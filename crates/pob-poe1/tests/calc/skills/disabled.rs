@@ -1,0 +1,92 @@
+//! A disabled skill adds nothing: no supports, no flags, and no modifiers of its own
+//! (`CalcActiveSkill.lua:546`).
+
+use serde_json::json;
+
+use crate::calc::fixtures::{START_NODE, SkillSpec, add_skill, eval_bundle, group};
+use crate::calc::skill_fixtures::bundle_with_types;
+use crate::{Gear, Node, Spec, TestResult, item};
+
+type Res<T> = Result<T, Box<dyn std::error::Error>>;
+
+/// `FortifyDuration` and `TotalDPS` of `TestStrike` linked to a support of 30% increased Fortify
+/// duration, with the weapons `main` and `off`. The strike needs weapons of two types.
+fn fortify_strike(main: &str, off: &str) -> Res<(f64, f64)> {
+    let mut bundle = bundle_with_types(&["DualWieldRequiresDifferentTypes"])?;
+    let support = SkillSpec::support(
+        "FortifySupport",
+        &["Attack"],
+        "fortify_duration_+%",
+        [30.0, 30.0],
+        "FortifyDuration",
+        "INC",
+    );
+    add_skill(&mut bundle, &support)?;
+    let gear = [
+        Gear {
+            slot: "Weapon 1",
+            text: item(main, &[]),
+        },
+        Gear {
+            slot: "Weapon 2",
+            text: item(off, &[]),
+        },
+    ];
+    let spec = Spec {
+        gear: &gear,
+        groups: &group(&["TestStrike", "FortifySupport"]),
+        config: &[r#"<Input name="buffFortification" boolean="true"/>"#],
+        ..Spec::default()
+    };
+    let out = eval_bundle(&spec, &[START_NODE], &bundle)?;
+    Ok((out.stat("FortifyDuration"), out.stat("TotalDPS")))
+}
+
+#[test]
+fn two_weapons_of_one_type_disable_a_skill_that_needs_two_types() -> TestResult {
+    let (duration, dps) = fortify_strike("Rusted Sword", "Test Wand")?;
+    assert!((duration - 7.8).abs() < 1e-9, "{duration}");
+    assert!(dps > 0.0);
+    // The disabled skill has no supports, so the Fortify duration is the base 6 seconds.
+    assert_eq!(fortify_strike("Rusted Sword", "Rusted Sword")?, (6.0, 0.0));
+    Ok(())
+}
+
+#[test]
+fn a_disabled_skill_gets_no_level_from_its_supports() -> TestResult {
+    let mut bundle = crate::data()?;
+    let mut level = SkillSpec::support(
+        "SpellLevel",
+        &[],
+        "supported_spell_skill_gem_level_+",
+        [1.0, 1.0],
+        "SupportedGemProperty",
+        "LIST",
+    );
+    level.mod_val = json!({"keyword": "grants_active_skill", "key": "level", "value": null});
+    add_skill(&mut bundle, &level)?;
+    add_skill(
+        &mut bundle,
+        &SkillSpec::spell(
+            "Bolt",
+            "spell_minimum_base_fire_damage",
+            [10.0, 20.0],
+            "FireMin",
+        ),
+    )?;
+    let nodes = [
+        START_NODE,
+        Node(2, "NoSpells", "notable", &["Your Spells are disabled"]),
+    ];
+    let gem_level = |alloc: &[u32]| -> Res<f64> {
+        let spec = Spec {
+            nodes: alloc,
+            groups: &group(&["Bolt", "SpellLevel"]),
+            ..Spec::default()
+        };
+        Ok(eval_bundle(&spec, &nodes, &bundle)?.stat("GemLevel"))
+    };
+    assert_eq!(gem_level(&[])?, 2.0);
+    assert_eq!(gem_level(&[2])?, 1.0);
+    Ok(())
+}

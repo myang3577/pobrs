@@ -60,7 +60,7 @@ impl MainSkill<'_> {
         } else {
             &self.skill.minion_list
         };
-        if !self.enabled || (!is_spectre && ids.is_empty()) {
+        if !self.enabled() || (!is_spectre && ids.is_empty()) {
             return None;
         }
         let minions = &env.data.minions;

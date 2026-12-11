@@ -6,7 +6,7 @@ use std::collections::BTreeSet;
 use pob_core::mod_db::{EvalConfig, Mod, ModFlags, ModStore, ModType, ModValue};
 use pob_data_gen::game_data::{MinionDef, SkillDef, SupportedActor};
 
-use super::super::{MainSkill, SkillActor};
+use super::super::{MainSkill, SkillActor, SkillState};
 use crate::calc::buffs::gems::GemEffect;
 use crate::calc::modlib::{self, skill_data_flag, skill_data_num};
 use crate::calc::setup::Env;
@@ -126,7 +126,7 @@ impl<'a> MainSkill<'a> {
             gem_keywords: BTreeSet::new(),
             is_default_attack: false,
             actor: SkillActor::Minion,
-            enabled: true,
+            state: SkillState::Enabled,
             off_hand: false,
             effect: GemEffect {
                 skill,

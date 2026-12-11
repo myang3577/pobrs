@@ -58,10 +58,25 @@ impl MainSkill<'_> {
             _ => !dual_wield_only,
         };
         let off_hand = match Self::off_hand_weapon(env) {
-            Some(weapon) => self.accepts(weapon),
+            Some(weapon) => {
+                self.accepts(weapon)
+                    && !wielded.or(self.weapon.as_ref()).is_some_and(|main| {
+                        weapon::type_info(&main.item_type).is_some()
+                            && self.needs_other_type(main, weapon)
+                    })
+            }
             None => !dual_wield_only,
         };
         main_hand && off_hand
+    }
+
+    /// Whether the skill needs an off hand weapon of another type than the main hand weapon
+    /// (`DualWieldRequiresDifferentTypes`, `CalcActiveSkill.lua:364`).
+    fn needs_other_type(&self, main: &WeaponData, off: &WeaponData) -> bool {
+        self.has_type("DualWieldRequiresDifferentTypes")
+            && main.item_type == off.item_type
+            && !main.counts_as_all_1h
+            && !off.counts_as_all_1h
     }
 
     /// The off hand pass when the attack uses both weapons (`skillFlags.bothWeaponAttack`).
@@ -73,10 +88,7 @@ impl MainSkill<'_> {
             || self.has_flag("forceMainHand")
             || weapon::type_info(&main.item_type).is_none()
             || !self.accepts(off)
-            || (self.has_type("DualWieldRequiresDifferentTypes")
-                && main.item_type == off.item_type
-                && !main.counts_as_all_1h
-                && !off.counts_as_all_1h)
+            || self.needs_other_type(main, off)
         {
             return None;
         }
