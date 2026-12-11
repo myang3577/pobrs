@@ -20,7 +20,6 @@ use super::MainSkill;
 use super::player::Player;
 use crate::calc::buffs::enemy_ailments::SkillAilments;
 use crate::calc::buffs::flasks::PendingFlaskRecoveries;
-use crate::calc::buffs::gems;
 use crate::calc::defence;
 use crate::calc::gear::SlotItem;
 use crate::calc::modlib;
@@ -90,7 +89,7 @@ impl<'a> Minion<'a> {
         let skill = uses(summon.chosen_minion_skill(&skills)?);
         let casts = skills
             .into_iter()
-            .filter(|skill| gems::has_global_effect(skill))
+            .filter(|skill| casts::can_cast(summon, skill))
             .map(uses)
             .collect();
         for condition in skill_misc::recent_conditions(&skill) {

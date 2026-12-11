@@ -18,6 +18,8 @@ use crate::calc::setup::Env;
 
 /// The effects of a skill that a minion uses.
 pub(in crate::calc) struct MinionCast<'c> {
+    /// Modifiers of the minion.
+    minion_db: &'c ModDB<'c>,
     pub(in crate::calc) skill_db: &'c ModDB<'c>,
     pub(in crate::calc) cfg: &'c EvalConfig,
     pub(in crate::calc) types: &'c BTreeSet<String>,
@@ -83,14 +85,21 @@ impl MinionCast<'_> {
         } else {
             &["BuffEffect"]
         };
+        // A buff that a support gives scales with the effect of all buffs of the minion.
+        let global = EvalConfig::default();
+        let (store, cfg) = if aura || self.is_from_skill(m) {
+            (self.skill_db, self.cfg)
+        } else {
+            (self.minion_db, &global)
+        };
         MinionBuff {
             name: name.to_owned(),
             aura,
             from_minion: true,
             unscalable: meta.unscalable,
             m: m.clone(),
-            inc: self.skill_db.sum(ModType::Inc, names, self.cfg),
-            more: self.skill_db.more(names, self.cfg),
+            inc: store.sum(ModType::Inc, names, cfg),
+            more: store.more(names, cfg),
         }
     }
 }
@@ -110,12 +119,11 @@ fn visit_minion(minion: &Minion<'_>, visit: &mut dyn FnMut(&MinionCast<'_>)) {
             .into_iter()
             .filter(|(_, meta)| {
                 let is_debuff = matches!(meta.effect_type.as_str(), "Debuff" | "AuraDebuff");
-                (enabled || is_debuff)
-                    && holds(meta.mod_cond.as_deref())
-                    && holds(meta.effect_cond.as_deref())
+                (enabled || is_debuff) && holds(meta.mod_cond.as_deref())
             })
             .collect();
         visit(&MinionCast {
+            minion_db: &env.db,
             skill_db: &db,
             cfg: &cfg,
             types: &skill.skill_types,
@@ -131,10 +139,25 @@ fn global_effects(
     skill: &MainSkill<'_>,
     source: &str,
 ) -> Vec<(Mod, GlobalEffectMeta)> {
-    gems::stat_map_entries(skill.skill, &skill.stats(env), env.constants, source)
-        .into_iter()
+    let constants = env.constants;
+    let supports = skill.supports.iter().flat_map(|support| {
+        let stats = gems::level_stats(support, constants);
+        let source = format!("Skill:{}", support.skill.name);
+        gems::stat_map_entries(support.skill, &stats, constants, &source)
+    });
+    let own = gems::stat_map_entries(skill.skill, &skill.stats(env), constants, source);
+    supports
+        .chain(own)
         .filter_map(|(m, meta)| Some((m, meta?)))
         .collect()
+}
+
+/// Whether the skill `skill` of a minion of `summon` can have effects.
+pub(super) fn can_cast(summon: &MainSkill<'_>, skill: &SkillDef) -> bool {
+    let supports = summon.supports.iter().map(|support| support.skill);
+    std::iter::once(skill)
+        .chain(supports)
+        .any(gems::has_global_effect)
 }
 
 /// Whether the skill itself summons minions. The minions that supports add have no effects.
@@ -150,7 +173,7 @@ pub(in crate::calc) fn visit_casts(env: &Env<'_>, visit: &mut dyn FnMut(&MinionC
         let casts = summon.minion_kind(env).is_some_and(|kind| {
             let skills = kind.def.skill_list.iter();
             let mut skills = skills.filter_map(|id| env.data.skill_by_id(id));
-            skills.any(gems::has_global_effect)
+            skills.any(|skill| can_cast(&summon, skill))
         });
         if casts && let Some(minion) = Minion::new(env, &env.db, &summon) {
             visit_minion(&minion, visit);
