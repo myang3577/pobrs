@@ -109,9 +109,11 @@ fn compare_single_stat(expected: &StatValue, actual: &StatValue) -> Option<Misma
     }
 }
 
-fn is_zero(value: &StatValue) -> bool {
+/// Returns `true` for a value that is equal to no value upstream. The golden files leave out the
+/// numbers that are not finite.
+fn is_absent(value: &StatValue) -> bool {
     match value {
-        StatValue::Number(number) => numbers_match(0.0, *number),
+        StatValue::Number(number) => !number.is_finite() || numbers_match(0.0, *number),
         StatValue::Bool(flag) => !flag,
         StatValue::Text(text) => text.is_empty(),
     }
@@ -128,7 +130,7 @@ pub fn compare_key(
     let kind = match (expected, &actual) {
         (Some(expected), Some(actual)) => compare_single_stat(expected, actual)?,
         (Some(_), None) => MismatchKind::Missing,
-        (None, Some(actual)) if !is_zero(actual) => MismatchKind::NotDropped,
+        (None, Some(actual)) if !is_absent(actual) => MismatchKind::NotDropped,
         (None, _) => return None,
     };
     Some(StatMismatch {
@@ -197,5 +199,31 @@ pub fn build_scorecard(reports: Vec<BuildParityReport>) -> ParityScorecard {
         covered_keys,
         top_mismatch_keys,
         builds: reports,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_value_that_upstream_drops_must_be_absent_or_zero() {
+        let kind = |actual| compare_key("Speed", None, actual).map(|mismatch| mismatch.kind);
+        for absent in [
+            StatValue::Number(0.0),
+            StatValue::Number(f64::INFINITY),
+            StatValue::Bool(false),
+            StatValue::Text(String::new()),
+        ] {
+            assert_eq!(kind(Some(absent)), None);
+        }
+        assert_eq!(kind(None), None);
+        for kept in [
+            StatValue::Number(0.5),
+            StatValue::Bool(true),
+            StatValue::Text("5".to_owned()),
+        ] {
+            assert_eq!(kind(Some(kept)), Some(MismatchKind::NotDropped));
+        }
     }
 }

@@ -1,3 +1,8 @@
+poe1/skills/active/Conflagration
+poe1/skills/active/Conflagration part 2
+poe1/skills/active/Explosive Arrow
+poe1/skills/active/Explosive Arrow part 2
+poe1/skills/active/Thunderstorm part 2
 poe1/skills/active/Vaal Rain of Arrows
 poe1/skills/active/Vaal Rain of Arrows of Artillery
 poe1/skills/active/Vaal Rain of Arrows of Saturation

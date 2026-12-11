@@ -57,10 +57,7 @@ todo = "deny"
 unimplemented = "deny"
 unwrap_used = "deny"
 
-# The parity check. It builds quickly after a change of one crate, and runs nearly as fast as a
-# release build.
+# The parity check. Incremental builds are quick after a change of one crate.
 [profile.parity]
 inherits = "release"
 incremental = true
-codegen-units = 256
-lto = "off"

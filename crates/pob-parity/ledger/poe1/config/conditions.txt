@@ -1,5 +1,6 @@
 poe1/config/conditionAttackedRecently
 poe1/config/conditionChilledEffect
+poe1/config/conditionHaveVulconus
 poe1/config/conditionKilledUniqueEnemy
 poe1/config/conditionOnFungalGround
 poe1/config/conditionUsedWarcryInPast8Seconds

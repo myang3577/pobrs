@@ -1,5 +1,10 @@
 poe1/mods/#% increased Attack Speed per # Accuracy Rating
+poe1/mods/#% increased Double Strike Attack Speed
+poe1/mods/#% increased Elemental Hit Attack Speed
+poe1/mods/#% increased Power Siphon Attack Speed
+poe1/mods/#% increased Shield Crush Attack Speed
 poe1/mods/#% increased Unearth Cast Speed
+poe1/mods/#% increased Whirling Blades Attack Speed
 poe1/mods/Increases and Reductions to Cast Speed apply to Attack Speed
 poe1/mods/Ranger: #% increased Movement Speed
 poe1/mods/Shadow: #% increased Attack and Cast Speed

@@ -1,1 +1,5 @@
 poe2/mods/# Rage Regenerated for every # Mana Regeneration per Second
+poe2/mods/Allies in your Presence Regenerate # Life per second
+poe2/mods/Allies in your Presence Regenerate #% of your Maximum Life per second
+poe2/mods/Nearby Allies gain #% increased Mana Regeneration Rate
+poe2/mods/Nearby Allies gain #% of maximum Life Regenerated per second

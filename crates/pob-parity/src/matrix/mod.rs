@@ -169,7 +169,7 @@ pub(crate) fn list_entries(matrix: &Matrix, ids: &BTreeSet<String>, bundle: &Gam
     listed.cases.retain(|case| ids.contains(&case.id));
     let run = evaluate::run(&listed, bundle);
     let groups = cause::group(&causes, &listed, &run.outcomes);
-    let mut text = report::render_groups(groups);
+    let mut text = format!("\n# {}\n{}", matrix.game, report::render_groups(groups));
     let is_case = |id: &String| listed.cases.iter().any(|case| case.id == *id);
     for id in ids.iter().filter(|id| !is_case(id)) {
         let _ = writeln!(text, "\nNot a case: {id}");

@@ -10,9 +10,11 @@ poe1/uniques/Chernobog's Pillar
 poe1/uniques/Clayshaper
 poe1/uniques/Corona Solaris
 poe1/uniques/Corpse Rose
+poe1/uniques/Cowards' Wail
 poe1/uniques/Disintegrator
 poe1/uniques/Dreadarc
 poe1/uniques/Dreamfeather
+poe1/uniques/Echoforge
 poe1/uniques/Eclipse Solaris
 poe1/uniques/Fate of the Vaal
 poe1/uniques/Fidelitas' Spike
@@ -64,4 +66,5 @@ poe1/uniques/Ungil's Gauche
 poe1/uniques/United in Dream
 poe1/uniques/Uul-Netol's Kiss
 poe1/uniques/Vix Lunaris
+poe1/uniques/Voidforge
 poe1/uniques/Wings of Entropy

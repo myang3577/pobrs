@@ -117,6 +117,13 @@ compiled game data (`src-tauri/resources/data/`), and never merge a pull request
 3. Resolve every mismatch, unimplemented key, and build failure until verification succeeds.
 4. Commit, push, and open a PR for updated golden snapshots in `pobrs-parity` (if refreshed), then
    update `[parity] commit` in `docs/upstream-pins.toml` and the status summary in `docs/parity.md`.
+5. List the new ledger entries. An upstream mechanic that `pobrs` lacks becomes an entry, and nobody
+   sees it unless you report it. Check out the new pin in the sibling `../pobrs-parity`, and run
+   `task parity`. Because the pins changed, it lists the new entries of each game by cause: lines
+   that do not parse, different results, and errors.
+   - Port the mechanic where practical, then write the ledger again.
+   - Add a reason to each entry that stays because of an upstream error or a deferred feature. See
+     "Ledger" in `docs/parity.md`.
 
 ### 6. Run checks and open pull request
 
@@ -133,3 +140,6 @@ compiled game data (`src-tauri/resources/data/`), and never merge a pull request
 3. Confirm `src-tauri/resources/data/` is untracked (ignored by `.gitignore`), commit cleanly on
    the worktree branch, and open a ready GitHub PR summarizing the upstream commit range, ported
    changes, parity scorecard, and checks run.
+4. In the PR description and in the final message to the user, list the new ledger entries, grouped
+   by cause. For each group, give the number of cases, the case IDs, the upstream change, and why
+   `pobrs` does not have it. If there are no new entries, say so.

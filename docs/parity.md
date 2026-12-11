@@ -58,6 +58,28 @@ flowchart TD
 - **Missing keys**: Any key present in the golden snapshot and missing from `pobrs` counts as a
   mismatch (reported separately so incremental bring-up tracks key coverage vs value accuracy).
 
+## Parity Check
+
+Run `task parity` before a pull request that changes an engine, a parser, or the data. `task test`
+runs the same check, and skips it when the corpus or the data is missing. CI does not run it.
+
+The check uses these inputs:
+
+- **Corpus**: `pobrs-parity` next to the main `pobrs` checkout, at the pin of
+  `docs/upstream-pins.toml` and without changes.
+- **Data**: `src-tauri/resources/data` of the checkout, or of the main checkout if this one has
+  none. It must come from the pinned upstream commits.
+
+It fails in these conditions:
+
+- `pob-parity verify` fails: a build, a base build, or a matrix case does not match.
+- The ledger has an entry that it did not have when the branch left the local `origin/main`. A
+  branch that changes a commit in `docs/upstream-pins.toml` can add entries. The check lists them by
+  cause.
+
+The check needs about 3 seconds. The `parity` Cargo profile keeps the build short after a change:
+it is a release build that is incremental.
+
 ## Load and Save Check
 
 `pob-parity verify` also loads and saves each corpus build, and compares the two XML files. A build
@@ -132,7 +154,8 @@ Two lines that differ only in their numbers have the same wording. The case ID i
 - `base-golden/<base>.json`: upstream output of each base.
 - `cases/<kind>.jsonl`: the base and the replaced regions of each case.
 - `golden/<kind>.jsonl.zst`: the upstream values of each case that differ from the base. A value that
-  upstream does not have is `null`. All other keys must equal the base.
+  upstream does not have, or that is not finite, is `null`. `pobrs` must have no value, zero, or a
+  number that is not finite for it. All other keys must equal the base.
 - `no-effect/<kind>.txt`: changes that change no upstream output on any base. They are not cases.
 
 `MainHand.<key>`, `OffHand.<key>`, and `Minion.<key>` are values of nested output tables. While the
@@ -162,9 +185,15 @@ copy of a process that has loaded the data but no build. Thus no case can change
 `crates/pob-parity/ledger/` lists the IDs of the cases that fail, by game, kind, and topic. `verify`
 fails for a failing case that the ledger does not have, and for a ledger entry that passes.
 
-- **A fix PR may only remove entries.** It must not add a case that passed before.
-- Only these changes may add entries: a new capture, and a PR that emits more values of a nested
-  table.
+- **Only a change of the upstream or parity pins can add entries.** All other branches can only
+  remove entries. `task parity` checks this.
+- An entry can have a reason, such as an upstream error or a deferred feature. Put it on the line
+  before the entry, after `#` and a space. `write-ledger` keeps it.
+
+```text
+# upstream reads the stats of the wrong weapon
+poe1/mods/#% increased Damage
+```
 
 ```sh
 # List the failing cases of a game by cause.
@@ -186,7 +215,7 @@ The matrix does not catch these gaps:
   not its current variant.
 - A second gap behind the first one. A case has only one result, so a case on a skill that does not
   match fails for every line.
-- A value that `pobrs` has and upstream does not have.
+- A value that `pobrs` has and upstream does not have, unless the base build has it upstream.
 - Values outside `mainOutput`, such as the breakdowns of the Calcs tab, tooltips, and the interface.
 
 ### Scores
@@ -196,19 +225,19 @@ Each failing case is in the ledger.
 | Game | Kind      | Cases |  Pass |  Fail | Not compared | No effect |
 | ---- | --------- | ----: | ----: | ----: | -----------: | --------: |
 | poe1 | `bases`   | 1,088 | 1,083 |     5 |            0 |       183 |
-| poe1 | `config`  |   517 |   452 |    44 |           21 |       261 |
-| poe1 | `mods`    | 4,557 | 3,874 |   669 |           14 |     3,708 |
-| poe1 | `skills`  | 1,126 | 1,048 |    78 |            0 |         3 |
-| poe1 | `tree`    |   535 |   469 |    66 |            0 |       254 |
-| poe1 | `uniques` | 1,344 | 1,199 |   145 |            0 |         0 |
-| poe1 | All       | 9,167 | 8,125 | 1,007 |           35 |     4,409 |
-| poe2 | `bases`   | 2,422 | 2,328 |    94 |            0 |        24 |
-| poe2 | `config`  |   274 |   245 |    17 |           12 |       355 |
-| poe2 | `mods`    | 2,555 | 1,806 |   748 |            1 |     1,760 |
-| poe2 | `skills`  | 1,203 | 1,185 |    18 |            0 |         8 |
-| poe2 | `tree`    |   248 |   215 |    33 |            0 |       131 |
-| poe2 | `uniques` |   430 |   391 |    39 |            0 |        13 |
-| poe2 | All       | 7,132 | 6,170 |   949 |           13 |     2,291 |
+| poe1 | `config`  |   517 |   460 |    36 |           21 |       261 |
+| poe1 | `mods`    | 4,557 | 3,910 |   640 |            7 |     3,708 |
+| poe1 | `skills`  | 1,126 |   878 |   248 |            0 |         3 |
+| poe1 | `tree`    |   535 |   468 |    67 |            0 |       254 |
+| poe1 | `uniques` | 1,344 | 1,192 |   152 |            0 |         0 |
+| poe1 | All       | 9,167 | 7,991 | 1,148 |           28 |     4,409 |
+| poe2 | `bases`   | 2,422 | 2,320 |   102 |            0 |        24 |
+| poe2 | `config`  |   274 |   236 |    26 |           12 |       355 |
+| poe2 | `mods`    | 2,555 | 2,249 |   305 |            1 |     1,760 |
+| poe2 | `skills`  | 1,203 | 1,005 |   198 |            0 |         8 |
+| poe2 | `tree`    |   248 |   200 |    48 |            0 |       131 |
+| poe2 | `uniques` |   430 |   390 |    40 |            0 |        13 |
+| poe2 | All       | 7,132 | 6,400 |   719 |           13 |     2,291 |
 
 ## Benchmark
 
