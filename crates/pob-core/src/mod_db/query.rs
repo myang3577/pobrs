@@ -232,24 +232,47 @@ pub(crate) fn tabulate_numeric(
 /// Collects `List` values (`PoB` `ListInternal`).
 pub(crate) fn list(level: &dyn ModStore, names: &[&str], cfg: &EvalConfig) -> Vec<ModValue> {
     let mut result = Vec::new();
-    list_level(level, level, names, cfg, &mut result);
+    list_level(level, level, names, cfg, &|_| true, &mut result);
     result
 }
 
+/// Collects the entries of the `List` values of `name` whose `key` field is `key`. It evaluates
+/// only these entries.
+pub(crate) fn list_entries(
+    level: &dyn ModStore,
+    name: &str,
+    key: &str,
+    cfg: &EvalConfig,
+) -> Vec<ModValue> {
+    let has_key = |value: &ModValue| match value {
+        ModValue::ListEntry(entry) => {
+            matches!(entry.get("key"), Some(ModValue::Text(text)) if text == key)
+        }
+        _ => false,
+    };
+    let mut result = Vec::new();
+    list_level(level, level, &[name], cfg, &has_key, &mut result);
+    result
+}
+
+/// Adds the values that `accepts` selects before their evaluation.
 fn list_level(
     ctx: &dyn ModStore,
     level: &dyn ModStore,
     names: &[&str],
     cfg: &EvalConfig,
+    accepts: &dyn Fn(&ModValue) -> bool,
     out: &mut Vec<ModValue>,
 ) {
     for name in names {
         visit(level, name, Some(ModType::List), cfg, &mut |m| {
-            out.extend(value_of(ctx, m, cfg, None).filter(ModValue::is_truthy));
+            if accepts(&m.value) {
+                out.extend(value_of(ctx, m, cfg, None).filter(ModValue::is_truthy));
+            }
         });
     }
     if let Some(parent) = level.state().parent {
-        list_level(ctx, parent, names, cfg, out);
+        list_level(ctx, parent, names, cfg, accepts, out);
     }
 }
 

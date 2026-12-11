@@ -4,6 +4,7 @@ use std::collections::BTreeMap;
 
 use pob_core::mod_db::ModQueryResult;
 use pob_core::{FullDpsPart, FullDpsSkillRow, MINION_STAT_PREFIX, SkillState};
+use pob_data_gen::game_data::ConfigUsage;
 
 use serde::{Deserialize, Serialize};
 
@@ -130,4 +131,6 @@ pub struct CalcResult {
     pub warnings: Vec<String>,
     /// Modifiers of the queries, in the order of the queries.
     pub mods: Vec<ModQueryResult>,
+    /// How the build uses the config options, if the request asks for it.
+    pub config_usage: Option<ConfigUsage>,
 }

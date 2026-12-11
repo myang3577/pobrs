@@ -27,6 +27,7 @@ interface DraftSlot<TValue> {
  * undo of the saved value changes the scope, so the draft no longer applies.
  */
 interface TabDrafts {
+  /** Text of the notes that is on its way to the backend. The scope is the build generation. */
   readonly notes: DraftSlot<string>;
   readonly customMods: DraftSlot<readonly KeyedModBlock[]>;
 }
@@ -57,11 +58,6 @@ function useTabDrafts(): TabDrafts {
   return useMemo(() => ({ customMods: createDraftSlot(), notes: createDraftSlot() }), []);
 }
 
-/** The scope of a notes draft: the build generation and the saved notes. */
-function notesScope(buildGeneration: number, build: BuildView): string {
-  return `${buildGeneration}|${build.notes}`;
-}
-
 /** The scope of a custom modifier draft: the build generation, config set, and saved blocks. */
 function customModsScope(buildGeneration: number, build: BuildView): string {
   const blocks = JSON.stringify(build.custom_mod_blocks);
@@ -71,7 +67,7 @@ function customModsScope(buildGeneration: number, build: BuildView): string {
 /** Whether the build has an unsaved draft in any slot. */
 function hasUnsavedDrafts(drafts: TabDrafts, buildGeneration: number, build: BuildView): boolean {
   return (
-    drafts.notes.has(notesScope(buildGeneration, build)) ||
+    drafts.notes.has(String(buildGeneration)) ||
     drafts.customMods.has(customModsScope(buildGeneration, build))
   );
 }
@@ -106,5 +102,5 @@ function useKeptDraft<TValue>({
   return [value, update];
 }
 
-export { customModsScope, hasUnsavedDrafts, notesScope, useKeptDraft, useTabDrafts };
+export { customModsScope, hasUnsavedDrafts, useKeptDraft, useTabDrafts };
 export type { KeyedModBlock, TabDrafts };

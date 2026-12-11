@@ -103,6 +103,23 @@ fn curse_raises_damage_taken_by_the_enemy() -> TestResult {
 }
 
 #[test]
+fn a_curse_for_balance_of_terror_does_not_apply_to_the_enemy() -> TestResult {
+    let bundle = bundle_with_hexes(&[("Hex A", 25.0), ("HexB", 25.0)])?;
+    let dps = |hex: &str| -> Result<f64, Box<dyn std::error::Error>> {
+        let groups = format!("{SPELL}{}", hex_group(hex, ""));
+        let spec = Spec {
+            groups: &groups,
+            config: &[r#"<Input name="balanceOfTerrorSelfCastHexA" boolean="true"/>"#],
+            ..Spec::default()
+        };
+        Ok(eval_bundle(&spec, &[START_NODE], &bundle)?.stat("TotalDPS"))
+    };
+    let ratio = dps("HexB")? / dps("Hex A")?;
+    assert!((ratio - 1.25).abs() < 1e-6, "ratio {ratio}");
+    Ok(())
+}
+
+#[test]
 fn snipers_mark_increases_projectile_hit_damage() -> TestResult {
     let mut bundle = bundle_with_hexes(&[])?;
     let mut mark = SkillSpec::spell(

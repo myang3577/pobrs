@@ -22,13 +22,10 @@ import {
 } from "../test-support";
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
-import { EnemyPreset } from "../../tabs/config/EnemyPreset";
 import { GemRow } from "../../tabs/skills/GemRow";
-import { normalizeBossTier } from "../../tabs/config/config-controls";
 import { updateGem } from "../../backend/mock-edits";
 import { updateItemText } from "../../backend/mock-build/items";
 
-const TIERS = ["None", "Boss", "Pinnacle", "Uber"];
 const UNSET_LEVEL_GEM: GemView = {
   count: 1,
   enabled: true,
@@ -57,23 +54,6 @@ function buildWithUnsetGem(base: BuildView): BuildView {
   return { ...base, skills: [group] };
 }
 
-function renderPreset(boss: string | undefined): HTMLSelectElement {
-  render(
-    <EnemyPreset
-      boss={boss}
-      level="84"
-      disabled={false}
-      onChange={vi.fn<() => Promise<boolean>>().mockResolvedValue(true)}
-      onRemove={vi.fn<() => Promise<boolean>>().mockResolvedValue(true)}
-    />,
-  );
-  return screen.getByLabelText<HTMLSelectElement>("Enemy boss tier");
-}
-
-function optionValues(select: HTMLSelectElement): string[] {
-  return [...select.options].map((option) => option.value);
-}
-
 async function firstGem(client: IpcClient): Promise<GemView | undefined> {
   const build = await currentBuild(client);
   return build.skills[0]?.gems[0];
@@ -86,29 +66,6 @@ async function openLoaded(tab: string): Promise<IpcClient> {
   openTab(tab);
   return client;
 }
-
-describe("legacy enemyIsBoss tiers", () => {
-  it.each([
-    ["Shaper", "Pinnacle"],
-    ["Sirus", "Pinnacle"],
-    ["Uber Atziri", "Boss"],
-    ["uber atziri", "Boss"],
-    ["boss", "Boss"],
-    ["Uber", "Uber"],
-    [undefined, "Pinnacle"],
-  ])("maps %s to %s in the select", (saved, tier) => {
-    expect(normalizeBossTier(saved)).toBe(tier);
-    const select = renderPreset(saved);
-    expect(select.value).toBe(tier);
-    expect(optionValues(select)).toStrictEqual(TIERS);
-  });
-
-  it("shows an unknown tier as its own option instead of None", () => {
-    const select = renderPreset("Custom Tier");
-    expect(select.value).toBe("Custom Tier");
-    expect(optionValues(select)).toStrictEqual([...TIERS, "Custom Tier"]);
-  });
-});
 
 describe("gem and item editing", () => {
   it("commits gem level and quality and undoes the edits", async () => {

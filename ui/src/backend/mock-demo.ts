@@ -12,6 +12,7 @@ import { TREE_VERSIONS } from "./mock-build/passive/demo-tree";
 import { classesForGame } from "../header/game-metadata";
 import { compatibleSlotsForItem } from "../header/item-slots";
 import { demoSkillGroups } from "./mock-build/skill-groups";
+import { mockVisibleOptions } from "./mock-build/config/options";
 import { recalculate } from "./mock-stats";
 
 const BASE_STATS: StatMap = {
@@ -155,6 +156,8 @@ function demoBuild(game: Game, evaluated: boolean): BuildView {
       { kind: "bool", name: "usePowerCharges", value: "true" },
       { kind: "number", name: "enemyLevel", value: "84" },
     ],
+    config_placeholders: [],
+    visible_config_options: mockVisibleOptions(game),
     custom_mod_blocks: [],
     evaluated,
     flags: evaluated ? { Pathfinder: false, ChaosInoculation: false } : {},
@@ -233,3 +236,4 @@ function blankBuild(game: Game, evaluated: boolean): BuildView {
 
 export { BASE_STATS, GAME_STATS, blankBuild, demoBuild };
 export { TREE_VERSIONS, demoTree } from "./mock-build/passive/demo-tree";
+export { mockConfigOptions } from "./mock-build/config/options";

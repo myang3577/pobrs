@@ -9,12 +9,11 @@ use pob_data_gen::game_data::SkillDef;
 use super::SERVER_TICK_RATE;
 use super::skill::MainSkill;
 use crate::calc::buffs::gems;
-use crate::calc::modlib::{modifier, set_skill_data, skill_data_flag, skill_data_num};
+use crate::calc::modlib::{modifier, set_skill_data, skill_data_flag, skill_data_num, value};
 use crate::calc::output::Poe1CalcOutput;
 use crate::calc::setup::Env;
 
 pub(super) mod full_dps;
-mod minion;
 pub(super) mod mirage;
 mod pacts;
 mod self_hit;
@@ -30,13 +29,15 @@ pub(super) fn enabled_skills<'a, 'e>(
     enabled_skills_where(env, |_| true)
 }
 
-/// The enabled skills that `accepts` selects. The other skills cost no time.
+/// The enabled skills that `accepts` selects. The other skills cost no time. A minion has no skills
+/// of the build.
 pub(super) fn enabled_skills_where<'a, 'e, F: Fn(&SkillDef) -> bool + Copy>(
     env: &'e Env<'a>,
     accepts: F,
 ) -> impl Iterator<Item = (MainSkill<'a>, u32)> + use<'a, 'e, F> {
     let use_second = gems::use_second_weapon_set(env.doc);
     gems::active_skill_set(env.doc)
+        .filter(|_| !env.is_minion)
         .into_iter()
         .flat_map(|set| &set.groups)
         .filter(move |group| gems::slot_in_active_set(group.slot.as_deref(), use_second))
@@ -422,6 +423,12 @@ fn calculate_burst(
     out.set_flag("ShowBurst", hits > 1.0);
 }
 
+fn set_minions_per_cast(db: &dyn ModStore, cfg: &EvalConfig, out: &mut Poe1CalcOutput) {
+    let count = value(db, cfg, "MinionPerCastCount").floor();
+    let count = if count == 0.0 { 1.0 } else { count };
+    out.set("SummonedMinionsPerCast", count);
+}
+
 /// Sets burst, warcry, projectile/range, aura/reservation, duration, and limit stats.
 pub(super) fn calculate(
     env: &Env<'_>,
@@ -432,6 +439,9 @@ pub(super) fn calculate(
     out: &mut Poe1CalcOutput,
 ) {
     calculate_burst(skill, db, cfg, last_average, out);
+    if skill.summons_minions(env) {
+        set_minions_per_cast(db, cfg, out);
+    }
     self_hit::calculate(db, out);
     out.set("ReservationDpsMultiplier", 1.0);
     out.set("ReservationDPS", 0.0);
@@ -481,7 +491,9 @@ pub(super) fn calculate(
         (db.sum(ModType::Base, &["TotemDuration"], cfg) * totem_mod * SERVER_TICK_RATE).ceil()
             / SERVER_TICK_RATE,
     );
-    for (name, base) in [("ActiveTrapLimit", 15.0), ("ActiveMineLimit", 15.0)] {
+    // Minions have no base limit.
+    let base = if env.is_minion { 0.0 } else { 15.0 };
+    for name in ["ActiveTrapLimit", "ActiveMineLimit"] {
         out.set(name, base + db.sum(ModType::Base, &[name], cfg));
     }
 }

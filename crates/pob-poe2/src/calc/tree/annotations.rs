@@ -16,7 +16,7 @@ use super::{
 };
 use crate::calc::config::ConfigView;
 use crate::calc::items::{allocated_name, enabled_lines, item_socketed_jewel, slot_in_use};
-use crate::calc::setup::{active_config, active_item_set};
+use crate::calc::setup::active_item_set;
 use crate::item::Item;
 
 /// Returns the annotations of the active passive tree of a `PoE` 2 build.
@@ -34,7 +34,7 @@ pub fn passive_tree_annotations(
         return PassiveTreeAnnotations::default();
     };
     let skipped = inactive_weapon_set_nodes(doc, spec);
-    let ignore_limits = ConfigView::new(active_config(doc))
+    let ignore_limits = ConfigView::new(doc.active_config())
         .flag("ignoreJewelLimits")
         .unwrap_or(false);
     let active = active_sockets(doc, spec, &skipped, ignore_limits);

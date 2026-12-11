@@ -18,6 +18,7 @@ mod calc {
         mod debuffs;
         mod named_buffs;
         mod self_buffs;
+        mod self_debuffs;
         mod shrines;
         pub(super) mod tinctures;
     }
@@ -27,7 +28,9 @@ mod calc {
         mod boss_skills;
         mod damage_taken;
         mod defences;
+        mod enemy_defaults;
         mod life_pools;
+        mod map_affixes;
         mod maxhit_ehp;
         mod regeneration;
     }

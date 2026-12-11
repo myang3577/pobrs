@@ -34,6 +34,7 @@ pub use defence::gem_stat_requirement;
 pub use error::{CalcError, CalcResult};
 pub use offence::skill::{group_active_skill_entries, group_active_skill_names};
 pub use output::Poe1CalcOutput;
+use pob_data_gen::game_data::ConfigUsage;
 pub use setup::{
     TimelessConqueror, TimelessJewelKind, TimelessModRef, TimelessNodeChange, TimelessScanError,
     TimelessSeedNode, TimelessSeedScan, TreeGeometry, passive_tree_annotations,
@@ -66,7 +67,7 @@ pub fn gem_instance_stats(
         skill_part: None,
         skill_mine_count: None,
         skill_stage_count: None,
-        skill_minion_item_set: None,
+        actor_level: None,
     };
     buffs::gems::level_stats(&gem, constants)
 }
@@ -80,6 +81,17 @@ pub struct Poe1GameData<'a> {
     pub data: &'a GameDataBundle,
     /// Character, monster, and skill stat constants.
     pub constants: &'a Poe1Constants,
+}
+
+/// What a [`CalcRequest`] gives.
+#[derive(Debug, Clone)]
+pub struct CalcResponse {
+    /// Stats, flags, and text.
+    pub output: Poe1CalcOutput,
+    /// Results of the queries of the request.
+    pub mods: Vec<ModQueryResult>,
+    /// How the build uses the config options, if the request asks for it.
+    pub config_usage: Option<ConfigUsage>,
 }
 
 /// Calculates the `mainOutput` stats of the active build configuration.
@@ -99,10 +111,10 @@ pub fn calculate_build(
         data,
         constants,
     };
-    calculate_request(doc, &data, &CalcRequest::default()).map(|(out, _)| out)
+    calculate_request(doc, &data, &CalcRequest::default()).map(|result| result.output)
 }
 
-/// Calculates a build, and returns the results of the queries of `request`.
+/// Calculates a build, and gives what `request` asks for.
 ///
 /// # Errors
 ///
@@ -111,18 +123,23 @@ pub fn calculate_request(
     doc: &BuildDocument,
     data: &Poe1GameData<'_>,
     request: &CalcRequest<'_>,
-) -> Result<(Poe1CalcOutput, Vec<ModQueryResult>), CalcError> {
+) -> Result<CalcResponse, CalcError> {
     let mut env = setup::build_env(doc, data, request.mode)?;
-    let mut out = Poe1CalcOutput::default();
-    defence::calculate(&mut env, &mut out);
-    offence::calculate(&env, &mut out);
+    let mut output = Poe1CalcOutput::default();
+    defence::calculate(&mut env, &mut output);
+    offence::calculate(&env, &mut output);
     if request.lists_unpayable_skills {
-        offence::list_unpayable_skills(&env, &mut out);
+        offence::list_unpayable_skills(&env, &mut output);
     }
-    let query_results = if request.queries.is_empty() {
+    let mods = if request.queries.is_empty() {
         Vec::new()
     } else {
-        offence::hit::mod_queries::run(&env, &out, request.queries)
+        offence::hit::mod_queries::run(&env, &output, request.queries)
     };
-    Ok((out, query_results))
+    let config_usage = request.config_usage.then(|| config::usage::of_build(&env));
+    Ok(CalcResponse {
+        output,
+        mods,
+        config_usage,
+    })
 }

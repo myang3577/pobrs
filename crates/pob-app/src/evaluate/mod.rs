@@ -22,6 +22,7 @@ use pob_core::tree_annotations::PassiveTreeAnnotations;
 use pob_core::{CalcMode, CalcRequest, Game, SkillState};
 use pob_data_gen::constants::GameConstants;
 use pob_data_gen::display::DisplayData;
+use pob_data_gen::game_data::ConfigUsage;
 use pob_data_gen::tree::PassiveTreeData;
 pub use pob_poe2::calc::GroupSpiritReservation;
 use serde::{Deserialize, Serialize};
@@ -68,6 +69,9 @@ pub struct UnifiedCalcOutput {
     /// State of the skill of the minion of the main skill.
     #[serde(default)]
     pub minion_skill: SkillState,
+    /// How the build uses the config options. Only [`evaluate_shown_build`] sets it.
+    #[serde(default)]
+    pub config_usage: Option<ConfigUsage>,
 }
 
 impl UnifiedCalcOutput {
@@ -110,6 +114,7 @@ impl UnifiedCalcOutput {
             full_dps_parts: Vec::new(),
             skill: SkillState::default(),
             minion_skill: SkillState::default(),
+            config_usage: None,
         }
     }
 }
@@ -229,13 +234,19 @@ pub fn evaluate_build(
     evaluate_request(doc, bundle, &CalcRequest::default()).map(|(output, _)| output)
 }
 
-/// Calculates a build as [`evaluate_build`] does, with the warnings that the sidebar shows.
-pub(crate) fn evaluate_for_sidebar(
+/// Calculates like [`evaluate_build`], with what the app shows besides the stats: the skills that
+/// the player cannot pay, and how the build uses the config options. It takes more time.
+///
+/// # Errors
+///
+/// Returns the errors of [`evaluate_build`].
+pub fn evaluate_shown_build(
     doc: &BuildDocument,
     bundle: &GameBundle,
 ) -> Result<UnifiedCalcOutput, AppError> {
     let request = CalcRequest {
         lists_unpayable_skills: true,
+        config_usage: true,
         ..CalcRequest::default()
     };
     evaluate_request(doc, bundle, &request).map(|(output, _)| output)
@@ -251,47 +262,24 @@ fn evaluate_request(
     let data = &bundle.data;
     let (mut output, results) = match &bundle.constants {
         GameConstants::Poe1(constants) => {
-            let data = pob_poe1::calc::Poe1GameData {
+            let game = pob_poe1::calc::Poe1GameData {
                 tree,
                 data,
                 constants,
             };
-            let (out, results) = pob_poe1::calc::calculate_request(doc, &data, request)
+            let result = pob_poe1::calc::calculate_request(doc, &game, request)
                 .map_err(|err| AppError::Calc(err.to_string()))?;
-            let output = UnifiedCalcOutput {
-                game: Game::Poe1,
-                stats: out.stats,
-                flags: out.flags,
-                strings: out.text,
-                warnings: Vec::new(),
-                group_spirit_reservations: None,
-                full_dps_skills: finite_full_dps_rows(out.full_dps_skills),
-                full_dps_parts: finite_full_dps_parts(out.full_dps_parts),
-                skill: out.skill,
-                minion_skill: out.minion_skill,
-            };
-            (output, results)
+            (poe1_output(result.output, result.config_usage), result.mods)
         }
         GameConstants::Poe2(constants) => {
-            let data = pob_poe2::calc::Poe2GameData {
+            let game = pob_poe2::calc::Poe2GameData {
                 tree,
                 data,
                 constants,
             };
-            let result = pob_poe2::calc::calculate_request(doc, &data, request);
-            let output = UnifiedCalcOutput {
-                game: Game::Poe2,
-                stats: result.output.numbers,
-                flags: result.output.flags,
-                strings: result.output.strings,
-                warnings: result.warnings,
-                group_spirit_reservations: Some(result.output.group_spirit_reservations),
-                full_dps_skills: finite_full_dps_rows(result.output.full_dps_skills),
-                full_dps_parts: finite_full_dps_parts(result.output.full_dps_parts),
-                skill: result.output.skill,
-                minion_skill: result.output.minion_skill,
-            };
-            (output, result.mods)
+            let mut result = pob_poe2::calc::calculate_request(doc, &game, request);
+            let mods = std::mem::take(&mut result.mods);
+            (poe2_output(result), mods)
         }
     };
     // Upstream has the average hit of an attack for its weapons only.
@@ -299,6 +287,41 @@ fn evaluate_request(
         output.stats.remove("AverageHit");
     }
     Ok((output, results))
+}
+
+fn poe1_output(
+    out: pob_poe1::calc::Poe1CalcOutput,
+    config_usage: Option<ConfigUsage>,
+) -> UnifiedCalcOutput {
+    UnifiedCalcOutput {
+        game: Game::Poe1,
+        stats: out.stats,
+        flags: out.flags,
+        strings: out.text,
+        warnings: Vec::new(),
+        group_spirit_reservations: None,
+        full_dps_skills: finite_full_dps_rows(out.full_dps_skills),
+        full_dps_parts: finite_full_dps_parts(out.full_dps_parts),
+        skill: out.skill,
+        minion_skill: out.minion_skill,
+        config_usage,
+    }
+}
+
+fn poe2_output(result: pob_poe2::calc::CalcResult) -> UnifiedCalcOutput {
+    UnifiedCalcOutput {
+        game: Game::Poe2,
+        stats: result.output.numbers,
+        flags: result.output.flags,
+        strings: result.output.strings,
+        warnings: result.warnings,
+        group_spirit_reservations: Some(result.output.group_spirit_reservations),
+        full_dps_skills: finite_full_dps_rows(result.output.full_dps_skills),
+        full_dps_parts: finite_full_dps_parts(result.output.full_dps_parts),
+        skill: result.output.skill,
+        minion_skill: result.output.minion_skill,
+        config_usage: result.config_usage,
+    }
 }
 
 /// Returns the passive tree annotations of `doc`: nodes that items allocate by name, nodes that

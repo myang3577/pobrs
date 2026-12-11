@@ -6,6 +6,7 @@ import {
   POE2_XML,
   currentBuild,
   evaluatedBuild,
+  openConfigTab,
   openTab,
   renderLoadedPoe1,
   statValues,
@@ -209,8 +210,8 @@ describe("sidebar persistent buff toggles", () => {
       skillId: "HeraldOfAsh",
     });
     // A UI edit refreshes the build view with the new group.
-    openTab("Config");
-    fireEvent.click(screen.getByLabelText("Onslaught"));
+    await openConfigTab();
+    fireEvent.click(screen.getByLabelText("Do you have Onslaught?"));
     const toggle = await screen.findByLabelText<HTMLInputElement>("Toggle Heralds");
     expect(toggle.checked).toBe(true);
 

@@ -80,12 +80,15 @@ fn reservation_below_the_low_life_threshold_sets_no_cap_flag() -> TestResult {
 fn petrified_blood_sets_the_missing_unreserved_life() -> TestResult {
     let plain = with_mods(&[], &[])?;
     assert_eq!(plain.stat("MissingUnreservedLifePercent"), 0.0);
-    let blood = r#"<Input name="conditionAffectedByPetrifiedBlood" boolean="true"/>"#;
-    let out = with_mods(&[], &[blood])?;
+    let blood = ("Condition:AffectedByPetrifiedBlood", "FLAG", json!(true));
+    let out = with_mods(std::slice::from_ref(&blood), &[])?;
     assert_close(out.stat("MissingUnreservedLifePercent"), 50.0);
     let over = with_mods(
-        &[("MissingUnreservedLifePercent", "OVERRIDE", json!(20.0))],
-        &[blood],
+        &[
+            ("MissingUnreservedLifePercent", "OVERRIDE", json!(20.0)),
+            blood,
+        ],
+        &[],
     )?;
     assert_eq!(over.stat("MissingUnreservedLifePercent"), 20.0);
     Ok(())

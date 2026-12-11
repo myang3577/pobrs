@@ -28,7 +28,7 @@ fn in_mode(mode: CalcMode) -> Result<Poe1CalcOutput, Box<dyn std::error::Error>>
         mode,
         ..CalcRequest::default()
     };
-    Ok(calculate_request(&build, &game, &request)?.0)
+    Ok(calculate_request(&build, &game, &request)?.output)
 }
 
 #[test]

@@ -6,6 +6,7 @@ use pob_core::mod_db::{EvalConfig, ModFlags, ModStore, ModType};
 
 use super::super::damage::{base_range, double_triple};
 use super::super::skill::MainSkill;
+use super::ailment_rules::{elemental_share, final_share, only_from_crit};
 use super::ruthless::RuthlessBlows;
 use crate::calc::modlib::{modifier, round, skill_data_num};
 use crate::calc::output::Poe1CalcOutput;
@@ -259,25 +260,32 @@ fn set_ailment_timing(
 }
 
 fn ailment_hit_crit(
+    env: &Env<'_>,
     db: &dyn ModStore,
     cfg: &EvalConfig,
     ailment: &str,
     is_alt: bool,
     hit: bool,
 ) -> (f64, f64) {
-    if !hit || db.flag(&[&format!("Cannot{ailment}")], cfg) {
+    let share = elemental_share(env, ailment);
+    if !hit || share == 0.0 || db.flag(&[&format!("Cannot{ailment}")], cfg) {
         return (0.0, 0.0);
     }
     let chance = if ailment == "Chill" {
         100.0
     } else {
-        db.sum(ModType::Base, &[&format!("Enemy{ailment}Chance")], cfg)
+        let own = db.sum(ModType::Base, &[&format!("Enemy{ailment}Chance")], cfg);
+        let self_chance = format!("Self{ailment}Chance");
+        own + env
+            .enemy_db
+            .sum(ModType::Base, &[&self_chance], &EvalConfig::default())
     };
-    let on_hit = chance.min(100.0);
+    let on_hit = (chance * share).min(100.0);
     let fixed = db.flag(&[&format!("CritsDontAlways{ailment}")], cfg)
         || (is_alt && !db.flag(&["CritAlwaysAltAilments"], cfg));
     let on_crit = if fixed { on_hit } else { 100.0 };
-    (on_hit, on_crit)
+    let rest = final_share(env, ailment);
+    (on_hit * rest, on_crit * rest)
 }
 
 /// Chances, durations, and effect mods of non-damaging elemental ailments.
@@ -290,9 +298,9 @@ fn ailment_chances(
 ) {
     let hit = cfg.flags.contains(ModFlags::HIT);
     let cc = out.stat("CritChance") / 100.0;
-    let only_from_crit = db.flag(&["AilmentsOnlyFromCrit"], cfg);
+    let only_from_crit = only_from_crit(env, db, cfg);
     for (ailment, assoc, base_dur, is_alt) in AILMENTS {
-        let (mut on_hit, mut on_crit) = ailment_hit_crit(db, cfg, ailment, is_alt, hit);
+        let (mut on_hit, mut on_crit) = ailment_hit_crit(env, db, cfg, ailment, is_alt, hit);
         if only_from_crit {
             on_hit = 0.0;
         }
@@ -353,19 +361,26 @@ fn ignite_chance_pair(
     cfg: &EvalConfig,
     hit_cfg: &EvalConfig,
     can_hit: bool,
-    self_chance: f64,
+    (self_chance, share): (f64, f64),
 ) -> (f64, f64) {
-    if !can_hit || db.flag(&["CannotIgnite"], cfg) {
+    if !can_hit || share == 0.0 || db.flag(&["CannotIgnite"], cfg) {
         return (0.0, 0.0);
     }
-    let on_hit =
-        (db.sum(ModType::Base, &["EnemyIgniteChance"], hit_cfg) + self_chance).clamp(0.0, 100.0);
+    let chance = db.sum(ModType::Base, &["EnemyIgniteChance"], hit_cfg) + self_chance;
+    let on_hit = (chance * share).clamp(0.0, 100.0);
     let on_crit = if db.flag(&["CritsDontAlwaysIgnite"], cfg) {
         on_hit
     } else {
         100.0
     };
     (on_hit, on_crit)
+}
+
+/// The query context of hits that are, or are not, critical strikes.
+fn with_crit(cfg: &EvalConfig, crit: bool) -> EvalConfig {
+    let mut cfg = cfg.clone();
+    cfg.conditions.insert("CriticalStrike".to_owned(), crit);
+    cfg
 }
 
 pub(in crate::calc::offence) fn read_chances(
@@ -377,15 +392,7 @@ pub(in crate::calc::offence) fn read_chances(
     out: &mut Poe1CalcOutput,
 ) -> Chances {
     let can_hit = cfg.flags.contains(ModFlags::HIT);
-    let mut hit_cfg = cfg.clone();
-    hit_cfg
-        .conditions
-        .insert("CriticalStrike".to_owned(), false);
-    let mut crit_cfg = cfg.clone();
-    crit_cfg
-        .conditions
-        .insert("CriticalStrike".to_owned(), true);
-
+    let [hit_cfg, crit_cfg] = [false, true].map(|crit| with_crit(cfg, crit));
     let enemy_sum = |stat: &str| {
         env.enemy_db
             .sum(ModType::Base, &[stat], &EvalConfig::default())
@@ -410,12 +417,26 @@ pub(in crate::calc::offence) fn read_chances(
     let chaos_poison = if allow_poison {
         db.sum(ModType::Base, &["ChaosPoisonChance"], cfg)
             .clamp(0.0, 100.0)
+            * final_share(env, "Poison")
     } else {
         0.0
     };
+    let ignite_rules = (
+        enemy_sum("SelfIgniteChance"),
+        elemental_share(env, "Ignite"),
+    );
     let (mut ignite_hit, mut ignite_crit) =
-        ignite_chance_pair(db, cfg, &hit_cfg, can_hit, enemy_sum("SelfIgniteChance"));
-    if db.flag(&["AilmentsOnlyFromCrit"], cfg) {
+        ignite_chance_pair(db, cfg, &hit_cfg, can_hit, ignite_rules);
+    for (ailment, hit, crit) in [
+        ("Bleed", &mut bleed_hit, &mut bleed_crit),
+        ("Poison", &mut poison_hit, &mut poison_crit),
+        ("Ignite", &mut ignite_hit, &mut ignite_crit),
+    ] {
+        let rest = final_share(env, ailment);
+        *hit *= rest;
+        *crit *= rest;
+    }
+    if only_from_crit(env, db, cfg) {
         (bleed_hit, poison_hit, ignite_hit) = (0.0, 0.0, 0.0);
     }
     if db.flag(&["AilmentsAreNeverFromCrit"], cfg) {

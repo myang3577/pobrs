@@ -7,7 +7,7 @@ mod weapon_slots;
 use std::collections::HashMap;
 
 use pob_core::build_xml::RawItem;
-use pob_core::mod_db::{Mod, ModDB, ModList, ModStore, ModTag, ModType, ModValue};
+use pob_core::mod_db::{Mod, ModDB, ModTag, ModType, ModValue};
 use pob_data_gen::game_data::{ArmourStats, BaseItemDef, GameDataBundle};
 
 pub(super) use self::equipped::{equipped_parsed, flasks, socketed_jewels, wielded};
@@ -320,10 +320,10 @@ pub(super) fn apply_jewel_scaling(
             && parsed.rarity == ItemRarity::Magic
             && parsed.corrupted
         {
-            let merged = merge_jewel_mods(std::mem::take(mods));
-            let mut scaled = ModList::with_parent(db);
-            scaled.scale_add_list(&merged, scale);
-            *mods = scaled.mods().to_vec();
+            *mods = merge_jewel_mods(std::mem::take(mods));
+            for m in mods {
+                modlib::scale_mod_with(m, scale, &db.state);
+            }
         }
     }
 }

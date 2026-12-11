@@ -46,12 +46,12 @@ test("tracks dirty badge across Config edit and clears it on Save", async ({ pag
   await expect(page.locator(".build-name")).toHaveText("e2e-build");
 });
 
-test("guards New Build when dirty with Cancel and Discard changes", async ({ page }) => {
+test("guards New Build when dirty with Cancel and Don't Save", async ({ page }) => {
   await openLoadedBuild(page);
   await makeDirtyViaBandit(page, "Oak");
 
   await page.getByRole("button", { name: "New Build" }).click();
-  const dialog = page.getByRole("dialog", { name: "Discard unsaved changes?" });
+  const dialog = page.getByRole("dialog", { name: "Save changes" });
   await expect(dialog).toBeVisible();
   await dialog.getByRole("button", { name: "Cancel" }).click();
   await expect(dialog).toBeHidden();
@@ -67,7 +67,7 @@ test("guards Import and Saved Build Load when dirty with Cancel and Discard", as
 
   await openTab(page, "Import");
   await submitImportText(page, SAMPLE_POE2_XML);
-  const discardDialog = page.getByRole("dialog", { name: "Discard unsaved changes?" });
+  const discardDialog = page.getByRole("dialog", { name: "Save changes" });
   await expect(discardDialog).toBeVisible();
   await discardDialog.getByRole("button", { name: "Cancel" }).click();
   await expect(discardDialog).toBeHidden();
@@ -77,19 +77,18 @@ test("guards Import and Saved Build Load when dirty with Cancel and Discard", as
   const buildsDialog = page.getByRole("dialog", { name: "Saved builds" });
   await buildsDialog.getByRole("button", { name: "Load saved-clean" }).click();
   await expect(discardDialog).toBeVisible();
-  await discardDialog.getByRole("button", { name: "Discard changes" }).click();
+  await discardDialog.getByRole("button", { name: "Don't Save" }).click();
 
   await expect(discardDialog).toBeHidden();
   await expect(page.getByText("Unsaved changes")).toBeHidden();
   await openTab(page, "Config");
-  await expect(page.getByLabel("Bandit quest")).toHaveValue("None");
+  await expect(page.getByLabel("Bandit quest:")).toHaveValue("None");
 });
 
 test("supports Saved Builds CRUD and rejects cross-game comparison", async ({ page }) => {
   await openLoadedBuild(page);
   await openTab(page, "Notes");
   await page.getByLabel("Build notes").fill("Saved PoE 1 notes");
-  await page.getByRole("button", { name: "Save notes" }).click();
   await saveBuildAs(page, "jugg-base");
 
   await switchGame(page, "PoE 2");
@@ -211,7 +210,6 @@ test("handles Ctrl/Cmd+Z undo/redo, suppresses inside inputs, and toggles ? shor
   const initialNotes = await notes.inputValue();
 
   await notes.fill("Edited for shortcut test");
-  await page.getByRole("button", { name: "Save notes" }).click();
   await expect(page.getByRole("button", { name: "Undo" })).toBeEnabled();
 
   // Inside a textarea, Ctrl+Z must not trigger build undo.
@@ -246,5 +244,5 @@ test("handles Ctrl/Cmd+Z undo/redo, suppresses inside inputs, and toggles ? shor
   await expect(modal).toBeHidden();
 
   await openTab(page, "Import");
-  await expect(page.getByLabel("Build share code or XML")).toBeVisible();
+  await expect(page.getByLabel("Build share code, link, or XML")).toBeVisible();
 });

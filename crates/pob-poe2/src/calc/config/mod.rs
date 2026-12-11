@@ -1,29 +1,32 @@
-//! Config set inputs (`ConfigOptions.lua` upstream): quest rewards, custom mods, conditions,
-//! charges, enemy defaults, and common `PoE` 2 buff effects.
+//! Config set inputs (`ConfigOptions.lua` upstream): options, custom mods, charges, enemy
+//! defaults, and common `PoE` 2 buff effects.
 
 mod charges;
+mod combat_buffs;
+pub(super) mod condition_effects;
 pub(super) mod curses;
+pub(super) mod effects;
 mod enemy;
-mod enemy_modifiers;
-mod exposure;
 mod flasks;
-mod implied_conditions;
 mod mageblood;
 mod minions;
 #[cfg(test)]
 mod placeholder_tests;
 mod self_slows;
+pub(super) mod usage;
 mod view;
 
 use pob_core::mod_db::{EvalConfig, Mod, ModFlags, ModStore, ModTag, ModType, ModValue};
 use pob_data_gen::constants::Poe2Constants;
+use pob_data_gen::game_data::ConfigMods;
 
 pub(super) use self::charges::calculate as calculate_charges;
-pub(in crate::calc) use self::enemy::DEFAULT_ENEMY_DISTANCE;
-pub(super) use self::enemy::shock_stack_count;
-pub(super) use self::enemy_modifiers::apply_enemy_modifiers;
-pub(super) use self::exposure::{record_config_exposure_effect, record_exposure_effect};
-pub(super) use self::minions::{apply_minion_effects, minion_conditions};
+pub(super) use self::enemy::exposure::{record_config_exposure_effect, record_exposure_effect};
+pub(super) use self::enemy::modifiers::apply_enemy_modifiers;
+pub(super) use self::enemy::{
+    boss_skill, boss_tier, defence_level as enemy_defence_level, shock_stack_count,
+};
+pub(super) use self::minions::apply_minion_effects;
 pub(in crate::calc) use self::view::ConfigView;
 use super::setup::Env;
 
@@ -39,37 +42,10 @@ fn normalize_boss_tier(raw: &str) -> &str {
     }
 }
 
-/// Quest rewards that are on by default: config key and the reward line.
-const DEFAULT_QUESTS: &[(&str, &str)] = &[
-    ("questAct 1ClearfellBeira", "+10% to Cold Resistance"),
-    ("questAct 1FreythornKing In The Mists", "+30 to Spirit"),
-    ("questAct 1Ogham ManorCandlemass", "+20 to maximum Life"),
-    (
-        "questAct 2Spires of DesharSisters of Garukhan Shrine",
-        "+10% to Lightning Resistance",
-    ),
-    ("questAct 3Azak BogIgnagduk", "+30 to Spirit"),
-    (
-        "questAct 3Jiquani's MachinariumBlackjaw",
-        "+10% to Fire Resistance",
-    ),
-    (
-        "questAct 4Eye of HinekoraSilent Hall",
-        "5% increased Maximum Mana",
-    ),
-    (
-        "questInterlude 2Khari CrossingMolten Shrine",
-        "5% increased maximum Life",
-    ),
-    ("questInterlude 3Kriar VillageLythara", "+40 to Spirit"),
-];
-
-/// Applies the config inputs (quests, conditions, enemy defaults, and charges).
-pub(super) fn apply_config(env: &mut Env, constants: &Poe2Constants) {
-    apply_quests(env);
-    apply_conditions(env);
+/// Applies the config inputs (options, enemy defaults, and charges).
+pub(super) fn apply_config(env: &mut Env, mods: &ConfigMods, constants: &Poe2Constants) {
+    effects::apply(env, mods);
     enemy::apply_enemy_config(env, constants);
-    charges::add_config_mods(env);
     charges::calculate_early(env);
 }
 
@@ -93,43 +69,11 @@ pub(super) fn apply_buff_effects(env: &mut Env, skill_mods: &[Mod], skill_cfg: &
         apply_onslaught(env);
         apply_consecrated_ground(env);
         apply_unholy_might(env);
+        combat_buffs::apply(env);
         apply_rage(env);
         flasks::apply_active_flasks_recovery(env);
     }
     enemy::apply_enemy_debuffs(env, skill_mods, skill_cfg);
-}
-
-/// Config keys of the quest rewards with a choice of rewards (`QuestRewards.lua` entries with
-/// `Options`). Upstream builds each key as `"quest" .. Description .. Area .. Info`
-/// (`ConfigOptions.lua:72`). Inputs of older builds such as `questAct3NormalThe Venom Crypts`
-/// match no option and have no effect.
-const QUEST_CHOICE_KEYS: &[&str] = &[
-    "questAct 2Valley of the TitansMedallion",
-    "questAct 3Venom CryptsVenom Draught",
-    "questAct 4Eye of HinekoraTribal Medicine",
-    "questAct 4Halls Of The DeadTawhoa's Test",
-    "questAct 4Halls Of The DeadTasalio's Test",
-    "questAct 4Halls Of The DeadNgamahu's Test",
-    "questAct 4Abandoned PrisonGoddess of Justice",
-    "questInterlude 2QimahSeven Pillars",
-];
-
-fn apply_quests(env: &mut Env) {
-    for (key, line) in DEFAULT_QUESTS {
-        if env.config.flag(key) != Some(false) {
-            add_lines(env, line, "Quest");
-        }
-    }
-    let chosen: Vec<String> = env
-        .config
-        .strings
-        .iter()
-        .filter(|(name, _)| QUEST_CHOICE_KEYS.contains(&name.as_str()))
-        .map(|(_, value)| value.clone())
-        .collect();
-    for value in chosen {
-        add_lines(env, &value, "Quest");
-    }
 }
 
 /// Adds the modifiers that the user writes in the config.
@@ -146,215 +90,8 @@ pub(super) fn apply_custom_mods(env: &mut Env) {
     }
 }
 
-/// Adds every line of a multi-line config value, except the `None` choice.
-fn add_lines(env: &mut Env, text: &str, source: &str) {
-    for line in text
-        .lines()
-        .flat_map(|line| line.split("  "))
-        .map(str::trim)
-        .filter(|l| !l.is_empty() && *l != "None")
-    {
-        env.add_line(line, source);
-    }
-}
-
-fn apply_enemy_conditions(env: &mut Env) {
-    let enemy_conditions: Vec<(String, bool)> = env
-        .config
-        .bools
-        .iter()
-        .filter_map(|(name, value)| Some((name.strip_prefix("conditionEnemy")?.to_owned(), *value)))
-        .collect();
-    for (name, value) in enemy_conditions {
-        env.enemy_db.state.set_condition(&name, value);
-        if !value {
-            continue;
-        }
-        let implied = implied_conditions::enemy_implied_conditions(&name);
-        for cond in implied {
-            env.enemy_db.state.set_condition(cond, true);
-        }
-        // Pinned enemies cannot evade (`ConfigOptions.lua:1766`).
-        if name == "Pinned" {
-            env.enemy_db
-                .add_mod(Mod::flag("CannotEvade").with_source("Config"));
-        }
-    }
-    let enemy_mults: Vec<(String, f64)> = env
-        .config
-        .numbers
-        .iter()
-        .filter_map(|(name, value)| {
-            Some((name.strip_prefix("multiplierEnemy")?.to_owned(), *value))
-        })
-        .collect();
-    for (name, value) in enemy_mults {
-        env.enemy_db.state.set_multiplier(&name, value);
-    }
-}
-
-fn apply_enemy_ailment_stacks(env: &mut Env) {
-    for (input, mult_name) in [
-        ("multiplierBleedsOnEnemy", "Multiplier:BleedStacks"),
-        ("multiplierPoisonOnEnemy", "Multiplier:PoisonStacks"),
-        ("multiplierIgniteOnEnemy", "Multiplier:IgniteStacks"),
-    ] {
-        let Some(value) = env.config.number(input) else {
-            continue;
-        };
-        env.enemy_db
-            .add_mod(Mod::number(mult_name, ModType::Base, value).with_source("Config"));
-    }
-}
-
-/// Applies `condition<Name>`, `multiplier<Name>`, and common `PoE` 2 buff toggles.
-fn apply_conditions(env: &mut Env) {
-    let conditions: Vec<(String, bool)> = env
-        .config
-        .bools
-        .iter()
-        .filter_map(|(name, value)| Some((name.strip_prefix("condition")?.to_owned(), *value)))
-        .filter(|(rest, _)| !rest.starts_with("Enemy"))
-        .collect();
-    // Upstream stores the checkboxes as `Condition:<Name>` flags of source `Config`, so a source
-    // filter such as the `Spec:*` outputs does not see them but still sees runtime conditions.
-    for (name, _) in conditions.into_iter().filter(|(_, value)| *value) {
-        for condition in std::iter::once(name.as_str()).chain(
-            implied_conditions::implied_conditions(&name)
-                .iter()
-                .copied(),
-        ) {
-            env.db
-                .add_mod(Mod::flag(&format!("Condition:{condition}")).with_source("Config"));
-        }
-    }
-    let multipliers: Vec<(String, f64)> = env
-        .config
-        .numbers
-        .iter()
-        .filter_map(|(name, value)| Some((name.strip_prefix("multiplier")?.to_owned(), *value)))
-        .filter(|(rest, _)| {
-            !rest.starts_with("Nearby")
-                && !rest.starts_with("Enemy")
-                && rest != "Rage"
-                && rest != "MinionRage"
-                && !matches!(
-                    rest.as_str(),
-                    "BleedsOnEnemy" | "PoisonOnEnemy" | "IgniteOnEnemy"
-                )
-                && needed_condition(rest)
-                    .is_none_or(|condition| env.config.flag(condition) == Some(true))
-        })
-        .collect();
-    for (name, value) in multipliers {
-        env.db.state.set_multiplier(&name, value);
-    }
-    apply_stationary(env);
-    apply_enemy_conditions(env);
-    apply_enemy_ailment_stacks(env);
-    apply_named_buff_flags(env);
-}
-
-/// The option that must be set before the multiplier `name` applies (`ConfigOptions.lua:1284` and
-/// `1506`).
-fn needed_condition(name: &str) -> Option<&'static str> {
-    match name {
-        "StunnedRecently" => Some("conditionStunnedRecently"),
-        "WarcryUsedRecently" => Some("conditionUsedWarcryRecently"),
-        _ => None,
-    }
-}
-
-/// `conditionStationary` counts the seconds spent stationary. A legacy boolean counts as one
-/// second (`ConfigOptions.lua:120-131`).
-fn apply_stationary(env: &mut Env) {
-    let seconds = env
-        .config
-        .number("conditionStationary")
-        .or_else(|| {
-            env.config
-                .flag("conditionStationary")
-                .map(|flag| f64::from(u8::from(flag)))
-        })
-        .map_or(0.0, |seconds| seconds.max(0.0));
-    if seconds <= 0.0 {
-        return;
-    }
-    env.db.state.set_multiplier("StationarySeconds", seconds);
-    if env.config.number("conditionStationary").is_some() {
-        env.db
-            .add_mod(Mod::flag("Condition:Stationary").with_source("Config"));
-    }
-}
-
-fn apply_named_buff_flags(env: &mut Env) {
-    let bool_conditions = [
-        ("buffOnslaught", "Onslaught"),
-        ("buffArcaneSurge", "ArcaneSurge"),
-        ("buffConsecratedGround", "OnConsecratedGround"),
-        ("buffUnholyMight", "UnholyMight"),
-        ("buffLifetap", "Lifetap"),
-        ("bannerPlanted", "BannerPlanted"),
-        ("flameWallAddedDamage", "FlameWallAddedDamage"),
-        ("useRage", "CanGainRage"),
-    ];
-    for (input, cond) in bool_conditions {
-        if env.config.flag(input) == Some(true) {
-            env.db.state.set_condition(cond, true);
-        }
-    }
-    if env.config.flag("buffLifetap") == Some(true) {
-        env.db
-            .add_mod(Mod::number("FlaskLifeRecovery", ModType::Inc, 20.0).with_source("Lifetap"));
-    }
-    if env.config.flag("flameWallAddedDamage") == Some(true)
-        && env.config.flag("flameWallInfused") == Some(true)
-    {
-        env.db.state.set_condition("FlameWallInfused", true);
-    }
-    if env.config.flag("buffTailwind") == Some(true)
-        && env.config.number("multiplierTailwind").is_none()
-    {
-        env.db.state.set_multiplier("Tailwind", 1.0);
-    }
-    let number_multipliers = [
-        ("bannerValour", "ValourStacks"),
-        ("scavengedPlatingStacks", "ScavengedPlatingStacks"),
-        ("windDancerStacks", "WindDancerStacks"),
-    ];
-    for (input, mult) in number_multipliers {
-        if let Some(value) = env.config.number(input) {
-            env.db.state.set_multiplier(mult, value);
-        }
-    }
-    // `ConfigOptions.lua:599`: the default placeholder is one stage.
-    let sigil_stages = env.config.number("sigilOfPowerStages").unwrap_or(1.0);
-    env.db
-        .state
-        .set_multiplier("SigilOfPowerStage", sigil_stages);
-    if let Some(seconds) = env.config.number("multiplierChannelling") {
-        env.db.state.set_multiplier("ChannellingTime", seconds);
-        env.db.state.set_condition("Channelling", true);
-    }
-    let rising_tempest = [
-        "risingTempestLightning",
-        "risingTempestCold",
-        "risingTempestFire",
-    ]
-    .iter()
-    .filter(|name| env.config.flag(name) == Some(true))
-    .count();
-    if rising_tempest > 0 {
-        #[expect(clippy::cast_precision_loss, reason = "At most 3 elemental skills.")]
-        env.db
-            .state
-            .set_multiplier("DifferentElementalSkillUsedRecently", rising_tempest as f64);
-    }
-}
-
 pub(super) fn has_condition(env: &Env, name: &str, cfg: &EvalConfig) -> bool {
-    env.db.state.conditions.get(name) == Some(&true)
-        || env.db.flag(&[&format!("Condition:{name}")], cfg)
+    env.db.get_condition(name, cfg)
 }
 
 fn apply_onslaught(env: &mut Env) {
@@ -480,17 +217,7 @@ fn apply_rage(env: &mut Env) {
         .db
         .sum(ModType::Base, &["MinimumRage"], &cfg)
         .min(max_stacks);
-    let config_rage = if env.is_minion {
-        env.config.number("multiplierMinionRage").unwrap_or(0.0)
-    } else {
-        env.config.number("multiplierRage").unwrap_or_else(|| {
-            if env.config.flag("useRage") == Some(true) {
-                max_stacks
-            } else {
-                0.0
-            }
-        })
-    };
+    let config_rage = env.db.sum(ModType::Base, &["Multiplier:RageStack"], &cfg);
     let floor = if min_stacks > 0.0 { min_stacks } else { 0.0 };
     let stacks = config_rage.min(max_stacks).max(floor);
     let rage_effect = if let Some(ModValue::Number(n)) = env.db.override_val(&["RageEffect"], &cfg)

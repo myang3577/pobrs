@@ -94,6 +94,17 @@ impl MinionBuffs {
         });
     }
 
+    pub(in crate::calc::buffs) fn has_aura(&self, name: &str) -> bool {
+        self.entries
+            .iter()
+            .any(|buff| buff.aura && buff.name == name)
+    }
+
+    /// Adds a buff that a minion casts.
+    pub(in crate::calc::buffs) fn push(&mut self, buff: MinionBuff) {
+        self.entries.push(buff);
+    }
+
     /// Stores the collected buffs for the minion calculations.
     pub(in crate::calc::buffs) fn commit(self, env: &mut Env<'_>) {
         env.minion_buffs = self.entries;

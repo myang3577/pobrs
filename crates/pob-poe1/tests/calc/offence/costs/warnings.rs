@@ -100,7 +100,7 @@ fn every_skill_with_a_high_cost_is_in_the_list() -> TestResult {
         lists_unpayable_skills: true,
         ..CalcRequest::default()
     };
-    let (out, _) = calculate_request(&build_xml(&spec)?, &game, &request)?;
+    let out = calculate_request(&build_xml(&spec)?, &game, &request)?.output;
     let list = out.text.get("ManaCostWarningList").map(String::as_str);
     assert_eq!(list, Some("TestStrike, TestStrike"));
     Ok(())

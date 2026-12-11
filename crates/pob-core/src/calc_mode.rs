@@ -29,6 +29,8 @@ pub struct CalcRequest<'a> {
     /// Whether to list every skill that costs more than the pool that pays it. The list needs the
     /// costs of all skills, which makes the calculation slower.
     pub lists_unpayable_skills: bool,
+    /// Whether to tell how the build uses the config options, which makes the calculation slower.
+    pub config_usage: bool,
 }
 
 impl CalcMode {

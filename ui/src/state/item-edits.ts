@@ -44,6 +44,7 @@ function currentExport(
 
 interface ItemEdits {
   readonly handleAddItem: (rawText: string) => Promise<boolean>;
+  readonly handleAddSharedItem: (id: number) => Promise<boolean>;
   readonly handleApplyItemAffix: (itemId: number, request: ApplyAffixRequest) => Promise<boolean>;
   readonly handleCraftClusterJewel: (spec: ClusterJewelCraftSpec) => Promise<string | undefined>;
   readonly handleDeleteItem: (itemId: number) => Promise<boolean>;
@@ -96,6 +97,7 @@ function createItemEdits(client: IpcClient, runners: ItemEditRunners): ItemEdits
   const { edit, editBatch, editWithError } = runners;
   return {
     handleAddItem: async (rawText) => edit(async () => client.addItem(rawText)),
+    handleAddSharedItem: async (id) => edit(async () => client.addSharedItem(id)),
     handleApplyItemAffix: async (itemId, request) =>
       edit(async () => client.applyItemAffix(itemId, request)),
     handleCraftClusterJewel: async (spec) =>

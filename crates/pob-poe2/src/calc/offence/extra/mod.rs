@@ -21,13 +21,15 @@ pub(super) use hit_time::{
     has_normal_speed, hit_rate, hit_timing,
 };
 pub(super) use minion::calculate_minion;
+use projectiles::ProjectileInput;
+pub(super) use projectiles::publish_projectiles;
 pub(super) use skill_dot::{SkillDot, dot_flags, generic_skill_dot};
 pub(super) use skill_functions::{apply_corpse_explosion, apply_skill_functions};
 pub(super) use speed_conversions::{
     apply_cast_speed_to_projectile_speed, apply_projectile_speed_to_bow_damage,
 };
 pub(super) use warcry::{
-    ExertedAttacks, apply_corrupted_cry_mods, exerted_attacks, warcry_cast_time,
+    ExertedAttacks, apply_corrupted_cry_mods, exerted_attacks, shows_max_hit, warcry_cast_time,
 };
 pub(in crate::calc) use warcry::{Warcries, warcries};
 pub(super) use weapon::shield_weapon;
@@ -88,7 +90,13 @@ pub(super) fn record(inp: &ExtraOffenceInput<'_>, out: &mut CalcOutput) {
     area::record_weapon_range_and_area(inp, out);
     record_spirit_reserved_mod(inp, out);
     skill_types::record(inp, out);
-    projectiles::record_projectile_and_chaining(inp, out);
+    let projectiles = ProjectileInput {
+        db: inp.db,
+        cfg: &inp.passes[0].cfg,
+        setup: inp.setup,
+        enemy_db: &inp.env.enemy_db,
+    };
+    projectiles::record_projectile_and_chaining(&projectiles, out);
     projectiles::record_movement_while_using(inp, out);
     buildup::record_buildups(inp, out);
     buildup::record_freeze_duration(inp, out);

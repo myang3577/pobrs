@@ -1,0 +1,116 @@
+// Undo history of the in-memory backend. It mirrors the Rust rules.
+/* oxlint-disable eslint/no-magic-numbers, unicorn/no-null */
+
+// Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
+/* oxlint-disable typescript/prefer-readonly-parameter-types */
+
+import { copySetSnapshots, getSetSnapshots } from "../mock-build/sets";
+import type { BuildView } from "../types";
+import { loadoutsOf } from "../mock-build/sets/metadata";
+
+const HISTORY_LIMIT = 50;
+
+/** Stable JSON key of a build excluding session flags such as `can_undo` and `is_dirty`. */
+function buildContentKey(build: BuildView): string {
+  const {
+    active_build_name: _name,
+    can_redo: _redo,
+    can_undo: _undo,
+    is_dirty: _dirty,
+    loadouts: _loadouts,
+    path_attribute: _attribute,
+    ...content
+  } = build;
+  return JSON.stringify({ content, sets: getSetSnapshots(build) });
+}
+
+/** Undo and redo stacks, dirty checkpoint, active saved name, and the saved builds. */
+interface MockHistory {
+  undo: BuildView[];
+  redo: BuildView[];
+  cleanKey: string;
+  activeName: string | null;
+  readonly saved: Map<string, BuildView>;
+  readonly folders: Set<string>;
+}
+
+function createHistory(): MockHistory {
+  return {
+    activeName: null,
+    cleanKey: "",
+    folders: new Set(),
+    redo: [],
+    saved: new Map(),
+    undo: [],
+  };
+}
+
+function clearHistory(history: MockHistory): void {
+  history.undo = [];
+  history.redo = [];
+}
+
+/** Sets the clean checkpoint and saved name of the active build. */
+function markClean(history: MockHistory, build: BuildView, name: string | null): void {
+  history.cleanKey = buildContentKey(build);
+  history.activeName = name;
+}
+
+/** The build with the undo, redo, dirty, and active saved name flags of the history. */
+function withFlags(history: MockHistory, build: BuildView): BuildView {
+  return copySetSnapshots(build, {
+    ...build,
+    active_build_name: history.activeName,
+    can_redo: history.redo.length > 0,
+    can_undo: history.undo.length > 0,
+    is_dirty: buildContentKey(build) !== history.cleanKey,
+    loadouts: loadoutsOf(build),
+  });
+}
+
+/** Whether `build` is an unsaved and unedited copy of `template`. */
+function isUntouchedCopy(history: MockHistory, build: BuildView, template: BuildView): boolean {
+  const key = buildContentKey(build);
+  return (
+    history.activeName === null && key === history.cleanKey && key === buildContentKey(template)
+  );
+}
+
+function pushBounded(stack: BuildView[], build: BuildView): void {
+  stack.push(build);
+  if (stack.length > HISTORY_LIMIT) {
+    stack.shift();
+  }
+}
+
+/** Records the build from before an edit that succeeded. */
+function recordEdit(history: MockHistory, before: BuildView): void {
+  pushBounded(history.undo, before);
+  history.redo = [];
+}
+
+type Direction = "undo" | "redo";
+
+const OPPOSITE: Readonly<Record<Direction, Direction>> = { redo: "undo", undo: "redo" };
+
+/** Moves one step through the history. `current` goes on the other stack. */
+function stepHistory(history: MockHistory, current: BuildView, direction: Direction): BuildView {
+  const snapshot = history[direction].pop();
+  if (snapshot === undefined) {
+    throw new Error(`invalid input: nothing to ${direction}`);
+  }
+  pushBounded(history[OPPOSITE[direction]], current);
+  return withFlags(history, snapshot);
+}
+
+export {
+  buildContentKey,
+  clearHistory,
+  createHistory,
+  isUntouchedCopy,
+  markClean,
+  recordEdit,
+  stepHistory,
+  withFlags,
+};
+export type { Direction, MockHistory };

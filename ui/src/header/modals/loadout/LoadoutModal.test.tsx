@@ -7,7 +7,7 @@
 import type { BuildView, LoadoutSelection } from "../../../backend/types";
 import { POE1_XML, createDeferred, evaluatedBuild } from "../../../testing/test-support";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { LoadoutModal } from "./LoadoutModal";
 
 const STORAGE_KEY = "pobrs.loadoutPresets.poe1.unsaved";
@@ -17,6 +17,10 @@ type Apply = (selection: LoadoutSelection) => Promise<boolean>;
 
 function withBuild(build: BuildView, patch: Partial<BuildView>): BuildView {
   return { ...build, ...patch };
+}
+
+function presets(): HTMLElement {
+  return screen.getByRole("region", { name: "Loadout presets" });
 }
 
 function presetForm(): HTMLFormElement {
@@ -133,7 +137,7 @@ describe("loadout modal", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Delete preset Bossing" }));
     expect(screen.getByText("No saved presets.")).toBeInstanceOf(HTMLElement);
-    expect(screen.queryByRole("list")).toBeNull();
+    expect(within(presets()).queryByRole("list")).toBeNull();
     expect(storedPresets()).toStrictEqual([]);
   });
 
@@ -241,7 +245,7 @@ describe("loadout modal", () => {
     const onApply = vi.fn<Apply>().mockResolvedValue(true);
     await renderModal(onApply);
 
-    expect(screen.getAllByRole("listitem")).toHaveLength(1);
+    expect(within(presets()).getAllByRole("listitem")).toHaveLength(1);
     expect({
       mappingVisible: screen.queryByText("Mapping") !== null,
       negVisible: screen.queryByText("NegId") !== null,

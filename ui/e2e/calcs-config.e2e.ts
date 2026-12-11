@@ -110,32 +110,32 @@ test("shows Full DPS per-skill table and inspects skills in Calcs without dirtyi
 test("edits Config Enemy Preset, Pantheon, and Combat Toggles", async ({ page }) => {
   await openBuildOnTab(page, "Config");
 
-  const bossTier = page.getByLabel("Enemy boss tier");
+  const bossTier = page.getByLabel("Is the enemy a Boss?");
   await expect(bossTier).toHaveValue("Pinnacle");
   await bossTier.selectOption("Uber");
   await expect(bossTier).toHaveValue("Uber");
 
-  const enemyLevel = page.getByLabel("Enemy level");
+  const enemyLevel = page.getByLabel("Enemy Level:");
   await enemyLevel.fill("85");
   await enemyLevel.press("Enter");
   await expect(enemyLevel).toHaveValue("85");
 
-  await page.getByLabel("Bandit quest").selectOption("Alira");
-  await page.getByLabel("Major God").selectOption({ label: "Soul of the Brine King" });
-  await page.getByLabel("Minor God").selectOption({ label: "Soul of Abberath" });
+  await page.getByLabel("Bandit quest:").selectOption("Alira");
+  await page.getByLabel("Major God:").selectOption({ label: "Soul of the Brine King" });
+  await page.getByLabel("Minor God:").selectOption({ label: "Soul of Abberath" });
   await expectSidebarStat(page, "Fire Resistance", "90%");
 
-  const powerCharges = page.getByLabel("Use power charges");
+  const powerCharges = page.getByLabel("Do you use Power Charges?");
   await expect(powerCharges).toBeChecked();
   await powerCharges.uncheck();
   await expect(powerCharges).not.toBeChecked();
 
-  const frenzyCharges = page.getByLabel("Use frenzy charges");
+  const frenzyCharges = page.getByLabel("Do you use Frenzy Charges?");
   await frenzyCharges.check();
   await expect(frenzyCharges).toBeChecked();
 
-  await page.getByLabel("Onslaught").check();
-  const rage = page.getByLabel("Rage");
+  await page.getByLabel("Do you have Onslaught?").check();
+  const rage = page.getByLabel("Rage:");
   await rage.fill("25");
   await rage.press("Enter");
   await expect(rage).toHaveValue("25");
@@ -174,7 +174,7 @@ test("manages Config Set CRUD with independent per-set config values", async ({ 
 
   const sets = page.getByRole("combobox", { name: /^Config Set/u });
   await sets.selectOption("2");
-  const enemyLevel = page.getByLabel("Enemy level");
+  const enemyLevel = page.getByLabel("Enemy Level:");
   await expect(enemyLevel).toHaveValue("");
 
   await enemyLevel.fill("92");

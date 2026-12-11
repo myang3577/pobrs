@@ -19,7 +19,7 @@ use serde_json::Value;
 pub use high_precision::{HighPrecisionMod, register_high_precision_mods};
 pub use monster_table::MonsterTable;
 pub use poe1::{
-    Poe1Constants, Poe1MiscConstants, Poe1MonsterConstants, Poe1MonsterTables, Poe1SkillDamage,
+    Poe1Constants, Poe1GameConstants, Poe1MiscConstants, Poe1MonsterConstants, Poe1MonsterTables,
 };
 pub use poe2::{
     Poe2CharacterConstants, Poe2Constants, Poe2GameConstants, Poe2MiscConstants,

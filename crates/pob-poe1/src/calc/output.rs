@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 
-use pob_core::{FullDpsPart, FullDpsSkillRow, SkillState};
+use pob_core::{FullDpsPart, FullDpsSkillRow, MINION_STAT_PREFIX, SkillState};
 
 /// Output of one calculation, keyed like upstream `mainOutput`.
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -44,6 +44,21 @@ impl Poe1CalcOutput {
     /// can take.
     pub fn set_unbounded(&mut self, name: &str, value: f64) {
         pob_core::set_unbounded_stat(&mut self.stats, name, value);
+    }
+
+    /// Adds the stats of the minion of the main skill, with the prefix of minion stats.
+    pub(super) fn add_minion(&mut self, minion: &Self) {
+        let key = |name: &String| format!("{MINION_STAT_PREFIX}{name}");
+        self.minion_skill.clone_from(&minion.skill);
+        let stats = minion.stats.iter();
+        self.stats
+            .extend(stats.map(|(name, value)| (key(name), *value)));
+        let flags = minion.flags.iter();
+        self.flags
+            .extend(flags.map(|(name, value)| (key(name), *value)));
+        let text = minion.text.iter();
+        self.text
+            .extend(text.map(|(name, value)| (key(name), value.clone())));
     }
 
     /// Sets a boolean stat.

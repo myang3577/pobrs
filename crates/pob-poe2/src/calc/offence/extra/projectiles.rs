@@ -4,6 +4,8 @@ use pob_core::mod_db::{EvalConfig, ModDB, ModStore, ModType, ModValue};
 
 use super::{ExtraOffenceInput, mod_mult_full};
 use crate::calc::output::CalcOutput;
+use crate::calc::setup::Env;
+use crate::calc::skill::SkillSetup;
 
 fn additional_projectile_bonus(db: &ModDB<'_>, cfg: &EvalConfig) -> f64 {
     (projectile_base(db, cfg) - 1.0) * db.more(&["ProjectileCount"], cfg)
@@ -24,7 +26,36 @@ pub(super) fn projectile_count(db: &ModDB<'_>, cfg: &EvalConfig) -> f64 {
     }
 }
 
-pub(super) fn record_projectile_and_chaining(inp: &ExtraOffenceInput<'_>, out: &mut CalcOutput) {
+/// A skill and the modifiers that its projectiles read.
+pub(super) struct ProjectileInput<'a> {
+    pub db: &'a ModDB<'a>,
+    pub cfg: &'a EvalConfig,
+    pub setup: &'a SkillSetup,
+    pub enemy_db: &'a ModDB<'a>,
+}
+
+/// Publishes the chain, fork, split, pierce, and projectile outputs as stats. Upstream calculates
+/// them before the damage, so `PerStat` tags see them (`CalcOffence.lua:1560-1660`).
+pub(in crate::calc::offence) fn publish_projectiles(
+    db: &mut ModDB<'_>,
+    cfg: &EvalConfig,
+    setup: &SkillSetup,
+    env: &Env,
+) {
+    let mut scratch = CalcOutput::default();
+    let input = ProjectileInput {
+        db,
+        cfg,
+        setup,
+        enemy_db: &env.enemy_db,
+    };
+    record_projectile_and_chaining(&input, &mut scratch);
+    for (stat, value) in &scratch.numbers {
+        db.state.set_stat(stat, *value);
+    }
+}
+
+pub(super) fn record_projectile_and_chaining(inp: &ProjectileInput<'_>, out: &mut CalcOutput) {
     let is_proj = inp.setup.skill_flags.contains("projectile");
     let is_chain =
         inp.setup.skill_flags.contains("chaining") || is_proj || inp.setup.types.contains("Chains");
@@ -39,9 +70,9 @@ pub(super) fn record_projectile_and_chaining(inp: &ExtraOffenceInput<'_>, out: &
     }
 }
 
-fn record_chaining(inp: &ExtraOffenceInput<'_>, is_proj: bool, out: &mut CalcOutput) {
+fn record_chaining(inp: &ProjectileInput<'_>, is_proj: bool, out: &mut CalcOutput) {
     let db = inp.db;
-    let cfg = &inp.passes[0].cfg;
+    let cfg = inp.cfg;
     if db.flag(&["CannotChain", "NoAdditionalChains"], cfg) {
         out.set_text("ChainMaxString", "Cannot chain");
         return;
@@ -67,9 +98,9 @@ fn record_chaining(inp: &ExtraOffenceInput<'_>, is_proj: bool, out: &mut CalcOut
     out.set("ChainRemaining", (chain_max - chain).max(0.0));
 }
 
-fn record_projectile_counts(inp: &ExtraOffenceInput<'_>, out: &mut CalcOutput) {
+fn record_projectile_counts(inp: &ProjectileInput<'_>, out: &mut CalcOutput) {
     let db = inp.db;
-    let cfg = &inp.passes[0].cfg;
+    let cfg = inp.cfg;
     out.set("ProjectileCount", projectile_count(db, cfg));
     out.set(
         "ProjectileSpeedMod",
@@ -82,17 +113,14 @@ fn record_projectile_counts(inp: &ExtraOffenceInput<'_>, out: &mut CalcOutput) {
     );
 }
 
-fn record_split(inp: &ExtraOffenceInput<'_>, out: &mut CalcOutput) {
+fn record_split(inp: &ProjectileInput<'_>, out: &mut CalcOutput) {
     let db = inp.db;
-    let cfg = &inp.passes[0].cfg;
+    let cfg = inp.cfg;
     if db.flag(&["CannotSplit"], cfg) || inp.setup.types.contains("ProjectileNumber") {
         return;
     }
     let mut split = db.sum(ModType::Base, &["SplitCount"], cfg)
-        + inp
-            .env
-            .enemy_db
-            .sum(ModType::Base, &["SelfSplitCount"], cfg);
+        + inp.enemy_db.sum(ModType::Base, &["SelfSplitCount"], cfg);
     if db.flag(&["AdditionalProjectilesAddSplitsInstead"], cfg) {
         split += additional_projectile_bonus(db, cfg);
     }
@@ -103,9 +131,9 @@ fn record_split(inp: &ExtraOffenceInput<'_>, out: &mut CalcOutput) {
     out.set("SplitCountString", split);
 }
 
-fn record_fork(inp: &ExtraOffenceInput<'_>, out: &mut CalcOutput) {
+fn record_fork(inp: &ProjectileInput<'_>, out: &mut CalcOutput) {
     let db = inp.db;
-    let cfg = &inp.passes[0].cfg;
+    let cfg = inp.cfg;
     if db.flag(&["CannotFork"], cfg) {
         out.set_text("ForkCountString", "Cannot fork");
     } else if db.flag(&["ForkOnce"], cfg) {
@@ -125,9 +153,9 @@ fn record_fork(inp: &ExtraOffenceInput<'_>, out: &mut CalcOutput) {
     }
 }
 
-fn record_pierce(inp: &ExtraOffenceInput<'_>, out: &mut CalcOutput) {
+fn record_pierce(inp: &ProjectileInput<'_>, out: &mut CalcOutput) {
     let db = inp.db;
-    let cfg = &inp.passes[0].cfg;
+    let cfg = inp.cfg;
     if db.flag(&["CannotPierce"], cfg) {
         out.set("PierceCount", 0.0);
         out.set_text("PierceCountString", "Cannot pierce");
@@ -135,7 +163,6 @@ fn record_pierce(inp: &ExtraOffenceInput<'_>, out: &mut CalcOutput) {
         return;
     }
     let always_pierce = inp
-        .env
         .enemy_db
         .flag(&["AlwaysPierceSelf"], &EvalConfig::default());
     let pierced = db.sum(ModType::Base, &["PiercedCount"], cfg);

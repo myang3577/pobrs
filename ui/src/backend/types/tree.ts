@@ -266,3 +266,4 @@ export type {
   TreeNodeView,
   WeaponSetCounts,
 };
+export type { PassiveTreeAnnotations } from "../tree-annotations";

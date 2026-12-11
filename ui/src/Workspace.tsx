@@ -60,9 +60,12 @@ const PANELS: Readonly<Record<Tab, (props: WorkspaceProps) => JSX.Element>> = {
     <ConfigTab
       key={workbench.buildGeneration}
       build={build}
+      game={workbench.status?.active_game ?? "poe1"}
+      loaded={isGameLoaded(workbench)}
       edits={workbench.edits}
       buildGeneration={workbench.buildGeneration}
       drafts={workbench.drafts}
+      listConfigOptions={workbench.listConfigOptions}
     />
   ),
   Import: ({ build, workbench, onImport, onImportFile }) => (
@@ -78,6 +81,7 @@ const PANELS: Readonly<Record<Tab, (props: WorkspaceProps) => JSX.Element>> = {
         onImportFile,
         onPickPath: workbench.pickPath,
       }}
+      links={workbench}
       onExport={workbench.edits.handleExport}
       onImport={onImport}
       onLoadData={workbench.handleLoadData}
@@ -95,6 +99,7 @@ const PANELS: Readonly<Record<Tab, (props: WorkspaceProps) => JSX.Element>> = {
       availableItemAffixes={workbench.availableItemAffixes}
       clusterJewelCatalog={workbench.clusterJewelCatalog}
       clusterJewelAffixes={workbench.clusterJewelAffixes}
+      sharedItems={workbench}
       listBaseItems={workbench.listBaseItems}
       listRunes={workbench.listRunes}
       listUniques={workbench.listUniques}
@@ -105,8 +110,8 @@ const PANELS: Readonly<Record<Tab, (props: WorkspaceProps) => JSX.Element>> = {
   Notes: ({ build, workbench }) => (
     <NotesTab
       key={workbench.buildGeneration}
-      build={build}
-      edits={workbench.edits}
+      notes={build?.notes}
+      onSave={workbench.edits.handleSaveNotes}
       buildGeneration={workbench.buildGeneration}
       drafts={workbench.drafts}
     />

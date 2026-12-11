@@ -4,9 +4,7 @@ use std::collections::BTreeMap;
 
 use crate::mod_parser::wrap_aura_mod;
 
-use pob_core::mod_db::{
-    EvalConfig, Mod, ModDB, ModStore, ModTag, ModType, ModValue, SkillNameTag, StoreState,
-};
+use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModTag, ModType, ModValue, StoreState};
 
 /// Wraps `inner` in a `MinionModifier` list entry for the player's minions.
 pub(super) fn minion_modifier(inner: Mod, source: &str) -> Mod {
@@ -162,28 +160,6 @@ pub(super) fn extra_skill_mods(skill_db: &dyn ModStore, cfg: &EvalConfig) -> Vec
         .collect()
 }
 
-/// `ExtraSkillMod` that gives `Aspect of the Spider` its web stacks (`ConfigOptions.lua`).
-pub(super) fn spider_web_stacks_mod(stacks: f64) -> Option<Mod> {
-    let inner = Mod::number("Multiplier:SpiderWebApplyStack", ModType::Base, stacks);
-    let entry = BTreeMap::from([
-        (
-            "mod".to_owned(),
-            ModValue::Text(serde_json::to_string(&inner).ok()?),
-        ),
-        ("value".to_owned(), inner.value),
-    ]);
-    Some(
-        Mod::new("ExtraSkillMod", ModType::List, ModValue::ListEntry(entry))
-            .with_tag(ModTag::SkillName(SkillNameTag {
-                skill_names: vec!["Aspect of the Spider".to_owned()],
-                neg: false,
-                summon_skill: false,
-                include_transfigured: false,
-            }))
-            .with_source("Config"),
-    )
-}
-
 /// Stat name that holds a skill data value that the calculation set.
 fn skill_data_stat(key: &str) -> String {
     format!("SkillData:{key}")
@@ -201,12 +177,11 @@ fn skill_data_values(skill_db: &dyn ModStore, cfg: &EvalConfig, key: &str) -> Ve
         return vec![ModValue::Number(value)];
     }
     skill_db
-        .list(&["SkillData"], cfg)
-        .iter()
-        .filter_map(|v| match v {
-            ModValue::ListEntry(entry) => {
-                matches!(entry.get("key"), Some(ModValue::Text(k)) if k == key)
-                    .then(|| entry.get("value").cloned().unwrap_or(ModValue::Bool(false)))
+        .list_entries("SkillData", key, cfg)
+        .into_iter()
+        .filter_map(|value| match value {
+            ModValue::ListEntry(mut entry) => {
+                Some(entry.remove("value").unwrap_or(ModValue::Bool(false)))
             }
             _ => None,
         })

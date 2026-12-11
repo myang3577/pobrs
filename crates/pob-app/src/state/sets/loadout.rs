@@ -5,8 +5,7 @@ use pob_core::compare::{BuildDiff, TreeSpecDiff, compare_builds};
 use serde::{Deserialize, Serialize};
 
 use super::{require_id, spec_pos, sync_active_spec_names};
-use crate::evaluate::evaluate_for_sidebar;
-use crate::{AppError, AppState, BuildSummary, UnifiedCalcOutput};
+use crate::{AppError, AppState, BuildSummary, UnifiedCalcOutput, evaluate_shown_build};
 
 /// Active sets that one loadout switch selects. `None` keeps the current selection.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -44,7 +43,7 @@ impl AppState {
     fn evaluate_active(&self) -> Result<Option<UnifiedCalcOutput>, AppError> {
         let doc = self.active_build_ref()?;
         self.bundle(doc.game)
-            .map(|bundle| evaluate_for_sidebar(doc, bundle))
+            .map(|bundle| evaluate_shown_build(doc, bundle))
             .transpose()
     }
 

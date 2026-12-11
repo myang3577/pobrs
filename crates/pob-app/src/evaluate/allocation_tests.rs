@@ -13,10 +13,7 @@ fn point_budgets_follow_upstream_build_progress() -> TestResult {
     let poe1 = state_with(
         r#"<PathOfBuilding><Build level="80"/><Tree activeSpec="1"><Spec nodes="1,2"/></Tree></PathOfBuilding>"#,
     )?;
-    let mut output = UnifiedCalcOutput {
-        stats: [("ExtraPoints".to_owned(), 3.0)].into(),
-        ..UnifiedCalcOutput::empty(Game::Poe1)
-    };
+    let mut output = UnifiedCalcOutput::poe1_stats([("ExtraPoints", 3.0)]);
     let counts = poe1.allocation_counts(Some(&output))?;
     assert_eq!((counts.max_points, counts.max_ascendancy), (125, 8));
     assert_eq!(counts.weapon_sets, None);

@@ -82,3 +82,32 @@ fn shaper_beam_deals_its_preset_damage_as_degen() -> TestResult {
     );
     Ok(())
 }
+
+#[test]
+fn a_boss_skill_does_not_replace_the_entered_damage() -> TestResult {
+    let [skill, tier] = preset("Eater Beam", "Pinnacle");
+    let damage = |inputs: &[&str]| -> Result<f64, Box<dyn std::error::Error>> {
+        let config = [&[skill.as_str(), tier.as_str()], inputs].concat();
+        Ok(with_mods(&[], &config)?.stat("LightningEnemyDamage"))
+    };
+    let crit = r#"<Input name="enemyCritChance" number="0"/>"#;
+    // The default 70% roll gives 2920, and a saved placeholder has no effect.
+    let placeholder = r#"<Placeholder name="enemyLightningDamage" number="5000"/>"#;
+    assert_close(damage(&[crit, placeholder])?, 2920.0);
+    let entered = r#"<Input name="enemyLightningDamage" number="5000"/>"#;
+    assert_close(damage(&[crit, entered])?, 5000.0);
+    Ok(())
+}
+
+#[test]
+fn critical_hits_of_the_enemy_ignite_the_player() -> TestResult {
+    let degen = |chance: u32| -> Result<f64, Box<dyn std::error::Error>> {
+        let input = format!(r#"<Input name="enemyCritChance" number="{chance}"/>"#);
+        let damage = r#"<Input name="enemyFireDamage" number="1000"/>"#;
+        Ok(with_mods(&[], &[&input, damage])?.stat("FireEnemyDegen"))
+    };
+    assert!(degen(20)? > 0.0);
+    // A chance of 10% or less does not count.
+    assert_eq!(degen(10)?, 0.0);
+    Ok(())
+}

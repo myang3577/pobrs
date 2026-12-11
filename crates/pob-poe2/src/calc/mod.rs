@@ -76,7 +76,7 @@ pub fn calculate_build(
     calculate_request(doc, &game, &CalcRequest::default())
 }
 
-/// Calculates a build, and returns the results of the queries of `request`.
+/// Calculates a build, and gives what `request` asks for.
 #[must_use]
 pub fn calculate_request(
     doc: &BuildDocument,
@@ -119,10 +119,14 @@ fn calculate_with(
     } else {
         offence::hit::mod_queries::run(&env, &doc, game, request.queries)
     };
+    let config_usage = request
+        .config_usage
+        .then(|| config::usage::of_build(&env, &doc, game, &out));
     CalcResult {
         output: out,
         warnings: env.warnings,
         mods: query_results,
+        config_usage,
     }
 }
 
@@ -310,9 +314,10 @@ mod tests {
                 .sum(ModType::Base, &["Multiplier:GrandSpectrum"], &cfg),
             1.0
         );
-        let minion_mods = env
+        let mut minion_mods = env
             .db
             .tabulate(Some(ModType::List), &["MinionModifier"], &cfg);
+        minion_mods.retain(|entry| entry.source_mod.source.as_deref() != Some("Config"));
         assert_eq!(minion_mods.len(), 1);
         let ModValue::ListEntry(outer) = &minion_mods[0].value else {
             return Err("expected ListEntry".to_owned());

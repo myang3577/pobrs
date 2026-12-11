@@ -15,8 +15,9 @@ use super::gems::{
 use super::socket_quality;
 use crate::calc::gear::{self, SlotItem};
 
-/// A support granted by an item or an imbued support: no quality and global effects on.
-fn granted_effect(skill: &SkillDef, level: u32) -> GemEffect<'_> {
+/// An effect that an item, an imbued support, or a modifier grants: no quality and global effects
+/// on.
+pub(super) fn granted_effect(skill: &SkillDef, level: u32) -> GemEffect<'_> {
     GemEffect {
         skill,
         level,
@@ -25,7 +26,7 @@ fn granted_effect(skill: &SkillDef, level: u32) -> GemEffect<'_> {
         skill_part: None,
         skill_mine_count: None,
         skill_stage_count: None,
-        skill_minion_item_set: None,
+        actor_level: None,
     }
 }
 
@@ -259,7 +260,7 @@ fn own_supports<'a>(
                 skill_part: None,
                 skill_mine_count: None,
                 skill_stage_count: None,
-                skill_minion_item_set: None,
+                actor_level: None,
             };
             add_best_support(&mut list, effect);
         }

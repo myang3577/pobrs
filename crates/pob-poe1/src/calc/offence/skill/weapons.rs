@@ -38,7 +38,7 @@ impl MainSkill<'_> {
     /// False when a wielded weapon cannot use the skill, which disables it upstream. A dual
     /// wield only skill also needs a weapon in each hand.
     pub(super) fn weapons_usable(&self, env: &Env<'_>) -> bool {
-        if !self.is_attack() || self.has_flag("shieldAttack") {
+        if self.has_flag("shieldAttack") {
             return true;
         }
         let dual_wield_only = self.has_type("DualWieldOnly");
@@ -102,7 +102,7 @@ pub(super) fn has_shield(env: &Env<'_>) -> bool {
 }
 
 /// Main hand weapon, or the class unarmed attack.
-pub(super) fn main_hand(env: &Env<'_>) -> Option<WeaponData> {
+pub(in crate::calc) fn main_hand(env: &Env<'_>) -> Option<WeaponData> {
     // Manifested Dancing Dervishes replace the main hand with the class unarmed attack
     // (`CalcPerform.lua:3584-3590`).
     if !env.db.flag(&["DisableWeapons"], &EvalConfig::default())

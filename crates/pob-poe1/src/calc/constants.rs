@@ -51,8 +51,79 @@ fn seed_leech_caps(db: &mut ModDB<'_>) {
     }
 }
 
+/// Seeds the constants that the player and its minions have (`calcs.initModDB`).
+pub(super) fn seed_actor(db: &mut ModDB<'_>) {
+    for (name, value) in [
+        ("CritChanceCap", 100.0),
+        ("ArmourAppliesToPhysicalDamageTaken", 100.0),
+        ("ActiveTotemLimit", 1.0),
+        ("BleedStacksMax", 1.0),
+        ("ImpaleStacksMax", 5.0),
+        ("BlockChanceMax", MAX_RESIST),
+        ("SpellBlockChanceMax", MAX_RESIST),
+        ("SpellDodgeChanceMax", MAX_RESIST),
+        ("ChargeDuration", 10.0),
+        ("PowerChargesMax", 3.0),
+        ("FrenzyChargesMax", 3.0),
+        ("EnduranceChargesMax", 3.0),
+        ("InspirationChargesMax", 5.0),
+        ("BloodChargesMax", 5.0),
+        ("TrapThrowingTime", 0.6),
+        ("MineLayingTime", 0.3),
+        ("WarcryCastTime", 0.8),
+        ("TotemPlacementTime", 0.6),
+        ("BallistaPlacementTime", 0.5),
+    ] {
+        add(db, name, ModType::Base, value, None);
+    }
+    for element in ELEMENTS {
+        for prefix in ["", "Totem"] {
+            let name = format!("{prefix}{element}ResistMax");
+            add(db, &name, ModType::Base, MAX_RESIST, None);
+        }
+    }
+    seed_leech_caps(db);
+}
+
+/// Seeds the effects of the conditions of a minion.
+pub(super) fn seed_minion_conditions(db: &mut ModDB<'_>) {
+    for (flag, condition) in [
+        ("Onslaught", "Onslaught"),
+        ("UnholyMight", "UnholyMight"),
+        ("ChaoticMight", "ChaoticMight"),
+        ("Fortify", "Fortify"),
+        ("Fortified", "Fortified"),
+        ("Tailwind", "Tailwind"),
+        ("Adrenaline", "Adrenaline"),
+        ("Fanaticism", "Fanaticism"),
+        ("Convergence", "Convergence"),
+        ("LuckyHits", "LuckyHits"),
+        ("Blind", "Blinded"),
+        ("Chill", "Chilled"),
+        ("Freeze", "Frozen"),
+    ] {
+        let tag = ModTag::condition(condition);
+        db.add_mod(Mod::flag(flag).with_source(SOURCE).with_tag(tag));
+    }
+    let conditional = |name: &str, kind: ModType, value: f64, condition: &str| {
+        Mod::number(name, kind, value)
+            .with_source(SOURCE)
+            .with_tag(ModTag::condition(condition))
+    };
+    db.add_list(&[
+        conditional("MovementSpeed", ModType::Inc, -30.0, "Maimed"),
+        conditional("DamageTaken", ModType::Inc, 10.0, "Intimidated").with_flags(ModFlags::ATTACK),
+        conditional("DamageTaken", ModType::Inc, 10.0, "Unnerved").with_flags(ModFlags::SPELL),
+        conditional("Damage", ModType::More, -10.0, "Debilitated"),
+        conditional("MovementSpeed", ModType::More, -20.0, "Debilitated"),
+        conditional("PhysicalDamageReduction", ModType::Base, -15.0, "Crushed"),
+    ]);
+    seed_malignant_madness(db);
+}
+
 /// Seeds attributes, pools, resistances, and charge effects.
 pub(super) fn seed(db: &mut ModDB<'_>, attributes: [u32; 3], level: u32, config: &Config) {
+    seed_actor(db);
     db.state.set_multiplier("Level", f64::from(level));
     for (name, value) in ["Str", "Dex", "Int"].into_iter().zip(attributes) {
         add(db, name, ModType::Base, f64::from(value), None);
@@ -76,33 +147,14 @@ pub(super) fn seed(db: &mut ModDB<'_>, attributes: [u32; 3], level: u32, config:
         50.0,
         Some(ModTag::condition("CriticalStrike")),
     );
-    add(db, "CritChanceCap", ModType::Base, 100.0, None);
     add(db, "ProjectileCount", ModType::Base, 1.0, None);
-    add(db, "ActiveTotemLimit", ModType::Base, 1.0, None);
     add(db, "TinctureLimit", ModType::Base, 1.0, None);
-    add(db, "BleedStacksMax", ModType::Base, 1.0, None);
-    add(db, "ImpaleStacksMax", ModType::Base, 5.0, None);
-    seed_leech_caps(db);
     for element in ELEMENTS {
         add(
             db,
             &format!("{element}Resist"),
             ModType::Base,
             config.resistance_penalty(),
-            None,
-        );
-        add(
-            db,
-            &format!("{element}ResistMax"),
-            ModType::Base,
-            MAX_RESIST,
-            None,
-        );
-        add(
-            db,
-            &format!("Totem{element}ResistMax"),
-            ModType::Base,
-            MAX_RESIST,
             None,
         );
         let totem = if element == "Chaos" { 20.0 } else { 40.0 };
@@ -114,18 +166,7 @@ pub(super) fn seed(db: &mut ModDB<'_>, attributes: [u32; 3], level: u32, config:
             None,
         );
     }
-    add(db, "BlockChanceMax", ModType::Base, MAX_RESIST, None);
-    add(db, "SpellBlockChanceMax", ModType::Base, MAX_RESIST, None);
-    add(db, "SpellDodgeChanceMax", ModType::Base, MAX_RESIST, None);
-    add(db, "ChargeDuration", ModType::Base, 10.0, None);
     seed_charges(db);
-    add(
-        db,
-        "ArmourAppliesToPhysicalDamageTaken",
-        ModType::Base,
-        100.0,
-        None,
-    );
     seed_dual_wield(db);
     seed_malignant_madness(db);
     db.add_mod(
@@ -205,23 +246,11 @@ fn per_stat(stat: &str) -> ModTag {
 }
 
 fn seed_charges(db: &mut ModDB<'_>) {
-    for charge in ["Power", "Frenzy", "Endurance"] {
-        add(db, &format!("{charge}ChargesMax"), ModType::Base, 3.0, None);
-    }
-    // `maximum_righteous_charges` and `maximum_blood_scythe_charges` character constants.
-    for charge in ["Inspiration", "Blood"] {
-        add(db, &format!("{charge}ChargesMax"), ModType::Base, 5.0, None);
-    }
     add(db, "MaximumRage", ModType::Base, 30.0, None);
     add(db, "MaximumFortification", ModType::Base, 20.0, None);
     add(db, "Multiplier:IntensityLimit", ModType::Base, 3.0, None);
-    add(db, "TrapThrowingTime", ModType::Base, 0.6, None);
     add(db, "TrapThrowCount", ModType::Base, 1.0, None);
-    add(db, "MineLayingTime", ModType::Base, 0.3, None);
-    add(db, "WarcryCastTime", ModType::Base, 0.8, None);
     add(db, "MineThrowCount", ModType::Base, 1.0, None);
-    add(db, "TotemPlacementTime", ModType::Base, 0.6, None);
-    add(db, "BallistaPlacementTime", ModType::Base, 0.5, None);
     add(db, "ActiveBrandLimit", ModType::Base, 3.0, None);
     db.add_mod(
         Mod::flag("Fortified")

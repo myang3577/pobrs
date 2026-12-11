@@ -1,22 +1,13 @@
-poe1/tree/ascendancy/Ascendant/Champion
 poe1/tree/ascendancy/Assassin/Critical Strike Chance, Poison Chance
 poe1/tree/ascendancy/Assassin/Deathmarked
 poe1/tree/ascendancy/Assassin/Infused Toxins
 poe1/tree/ascendancy/Assassin/Toxic Delivery
-poe1/tree/ascendancy/Catarina/Minion Damage
-poe1/tree/ascendancy/Catarina/Minion Life
-poe1/tree/ascendancy/Catarina/Umbral Army
-poe1/tree/ascendancy/Champion/First to Strike, Last to Fall
 poe1/tree/ascendancy/Champion/Master of Metal
 poe1/tree/ascendancy/Chieftain/Ramako, Sun's Light
-poe1/tree/ascendancy/Elementalist/Liege of the Primordial
 poe1/tree/ascendancy/Farrul/Huntleader
-poe1/tree/ascendancy/Farrul/Maximum Spectres and Minion Life
-poe1/tree/ascendancy/Farrul/Minion Damage
 poe1/tree/ascendancy/Guardian/Marshal of Divinity
 poe1/tree/ascendancy/Guardian/Radiant Crusade
 poe1/tree/ascendancy/Guardian/Radiant Faith
-poe1/tree/ascendancy/Guardian/Time of Need
 poe1/tree/ascendancy/Guardian/Unwavering Crusade
 poe1/tree/ascendancy/Guardian/Unwavering Faith
 poe1/tree/ascendancy/Inquisitor/Instruments of Justice
@@ -25,19 +16,9 @@ poe1/tree/ascendancy/Inquisitor/Instruments of Zeal
 poe1/tree/ascendancy/Juggernaut/Undeniable
 poe1/tree/ascendancy/KingInTheMists/Beetle's Price
 poe1/tree/ascendancy/KingInTheMists/Serpent's Price
-poe1/tree/ascendancy/Lycia/Bitter Heresy
 poe1/tree/ascendancy/Lycia/Farewell to Flesh
 poe1/tree/ascendancy/Necromancer/Commander of Darkness
-poe1/tree/ascendancy/Necromancer/Corpse Pact
-poe1/tree/ascendancy/Necromancer/Mindless Aggression
-poe1/tree/ascendancy/Necromancer/Minion Damage and Life
-poe1/tree/ascendancy/Necromancer/Unnatural Strength
-poe1/tree/ascendancy/Necromantic/Minion Damage
 poe1/tree/ascendancy/Occultist/Vile Bastion
 poe1/tree/ascendancy/Reliquarian/The Scales of Justice
 poe1/tree/ascendancy/Reliquarian/United in Dream
-poe1/tree/ascendancy/Saboteur/Area of Effect, Trap and Mine Throwing Speed
-poe1/tree/ascendancy/Saboteur/Born in the Shadows
-poe1/tree/ascendancy/Saboteur/Pyromaniac
 poe1/tree/ascendancy/Slayer/Overwhelm
-poe1/tree/ascendancy/Trickster/Heartstopper

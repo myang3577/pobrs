@@ -14,6 +14,7 @@ type SetFields = Pick<
   | "active_spec"
   | "config_sets"
   | "item_sets"
+  | "loadouts"
   | "skill_sets"
   | "tree_specs"
   | "use_second_weapon_set"
@@ -32,6 +33,7 @@ const BLANK_SETS: SetFields = {
   active_skill_set: 1,
   config_sets: DEFAULT_SET,
   active_config_set: 1,
+  loadouts: [{ config_set: 1, item_set: 1, name: "Default", skill_set: 1, tree_spec: 1 }],
 };
 
 /** The sets of the demo build: two of each kind. */
@@ -42,6 +44,31 @@ const DEMO_SETS: SetFields = {
   skill_sets: [...DEFAULT_SET, { id: 2, title: "Set 2" }],
   config_sets: [...DEFAULT_SET, { id: 2, title: "Set 2" }],
 };
+
+/** The set with the title, or the only set. */
+function loadoutMember(sets: readonly NamedSetSummary[], title: string): number | undefined {
+  const [first, ...rest] = sets;
+  if (rest.length === 0) {
+    return first?.id;
+  }
+  return sets.find((set) => set.title === title)?.id;
+}
+
+/**
+ * The loadouts of a build. The demo backend has only the rule for equal titles; the Rust
+ * `named_loadouts` also has the rule for tags.
+ */
+function loadoutsOf(build: SetFields): BuildView["loadouts"] {
+  return build.tree_specs.flatMap(({ id, title }) => {
+    const item = loadoutMember(build.item_sets, title);
+    const skill = loadoutMember(build.skill_sets, title);
+    const config = loadoutMember(build.config_sets, title);
+    if (item === undefined || skill === undefined || config === undefined) {
+      return [];
+    }
+    return [{ config_set: config, item_set: item, name: title, skill_set: skill, tree_spec: id }];
+  });
+}
 
 interface SetMeta {
   readonly listKey: "config_sets" | "item_sets" | "skill_sets" | "tree_specs";
@@ -150,4 +177,13 @@ function resolvePostDelete(
   return { nextActive: resolveIdPostDelete(filtered, ids), nextSets: filtered };
 }
 
-export { BLANK_SETS, DEMO_SETS, SET_META, nextId, requireSet, resolvePostDelete, trimmedTitle };
+export {
+  BLANK_SETS,
+  DEMO_SETS,
+  SET_META,
+  loadoutsOf,
+  nextId,
+  requireSet,
+  resolvePostDelete,
+  trimmedTitle,
+};

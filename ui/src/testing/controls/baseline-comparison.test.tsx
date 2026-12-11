@@ -13,6 +13,7 @@ import {
   importBuild,
   inspectorStatNames,
   loadData,
+  openConfigTab,
   openTab,
   renderApp,
 } from "../test-support";
@@ -47,8 +48,8 @@ function sidebarDelta(label: string): string | undefined {
 }
 
 async function raiseLifeWithOakBandit(): Promise<void> {
-  openTab("Config");
-  fireEvent.change(screen.getByLabelText("Bandit quest"), { target: { value: "Oak" } });
+  await openConfigTab();
+  fireEvent.change(screen.getByLabelText("Bandit quest:"), { target: { value: "Oak" } });
   await screen.findByText("Comparing vs Marauder / Juggernaut · Lv 90");
   await within(sidebar()).findByText("+40 (+1%)");
 }
@@ -136,7 +137,7 @@ describe("baseline comparison", () => {
     click("Pin Baseline");
 
     click("PoE 2");
-    click("Discard changes");
+    click("Don't Save");
     await findHeader({ className: "Warrior", level: 1 });
     click("PoE 1");
 
@@ -234,8 +235,8 @@ describe("baseline comparison against saved builds", () => {
     await saveCurrentBuildAs("SavedBase");
 
     // Edit active build (+40 Life via Oak) so it becomes dirty and diverges from SavedBase.
-    openTab("Config");
-    fireEvent.change(screen.getByLabelText("Bandit quest"), { target: { value: "Oak" } });
+    await openConfigTab();
+    fireEvent.change(screen.getByLabelText("Bandit quest:"), { target: { value: "Oak" } });
     await screen.findByText("Unsaved changes");
 
     const picker = screen.getByLabelText<HTMLSelectElement>("Compare against saved build");

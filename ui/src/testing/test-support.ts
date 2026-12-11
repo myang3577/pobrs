@@ -89,9 +89,17 @@ function openTab(name: string): void {
   fireEvent.click(screen.getByRole("tab", { name }));
 }
 
+/** Opens the Config tab and waits for its options. */
+async function openConfigTab(): Promise<void> {
+  openTab("Config");
+  await screen.findByLabelText("Search config options");
+}
+
 function submitImport(input: string): void {
   openTab("Import/Export");
-  fireEvent.change(screen.getByLabelText("Build share code or XML"), { target: { value: input } });
+  fireEvent.change(screen.getByLabelText("Build share code, link, or XML"), {
+    target: { value: input },
+  });
   fireEvent.click(screen.getByRole("button", { name: "Import" }));
 }
 
@@ -258,6 +266,7 @@ export {
   inspectorStatNames,
   loadData,
   nodePoint,
+  openConfigTab,
   openTab,
   renderApp,
   renderLoadedPoe1,

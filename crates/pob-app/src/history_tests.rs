@@ -556,11 +556,11 @@ fn forgetting_the_active_saved_name_makes_the_build_unsaved() -> TestResult {
     let mut state = state_with(BUILD)?;
     state.mark_saved("alpha");
 
-    state.forget_saved_name("other");
+    state.forget_saved(SavedKind::Build, "other");
     assert_eq!(state.active_build_name(), Some("alpha"));
     assert!(!state.is_dirty());
 
-    state.forget_saved_name("alpha");
+    state.forget_saved(SavedKind::Build, "alpha");
     assert_eq!(state.active_build_name(), None);
     assert!(state.is_dirty());
     Ok(())

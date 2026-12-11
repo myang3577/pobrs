@@ -7,7 +7,6 @@ poe2/uniques/Guiding Palm of the Eye
 poe2/uniques/Guiding Palm of the Heart
 poe2/uniques/Guiding Palm of the Mind
 poe2/uniques/Hysseg's Claw
-poe2/uniques/Marohi Erqi
 poe2/uniques/Nebuloch
 poe2/uniques/Nightfall
 poe2/uniques/Palm of the Dreamer
@@ -26,4 +25,3 @@ poe2/uniques/The Dark Defiler
 poe2/uniques/The Lethal Draw
 poe2/uniques/The Sentry
 poe2/uniques/The Surrender
-poe2/uniques/Trephina

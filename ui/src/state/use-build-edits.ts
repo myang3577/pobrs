@@ -95,7 +95,8 @@ interface BuildEdits extends ItemEdits, TreeChoiceEdits {
   readonly handleSetConfig: (name: string, value: ConfigValue) => Promise<boolean>;
   readonly handleRemoveConfig: (name: string) => Promise<boolean>;
   readonly handleSetCustomModBlocks: (blocks: readonly CustomModBlockView[]) => Promise<boolean>;
-  readonly handleSaveNotes: (notes: string) => Promise<boolean>;
+  /** Saves the notes that `read` returns when the edits before it are done. */
+  readonly handleSaveNotes: (read: () => string) => Promise<boolean>;
   readonly handleExport: () => Promise<boolean>;
   /** Exports the build. Resolves to the export, or `undefined` when it failed. */
   readonly exportBuild: () => Promise<ExportedBuild | undefined>;
@@ -243,7 +244,12 @@ function useBuildEdits(context: BuildEditsContext): BuildEdits {
       handleRenameSet: async (kind, setId, title) =>
         edit(async () => client.renameSet(kind, setId, title)),
       handleResetTree: async () => edit(async () => client.resetTree()),
-      handleSaveNotes: async (notes) => edit(async () => client.updateNotes(notes)),
+      // The notes of a build that a load replaced first must not go to the new build.
+      handleSaveNotes: async (read) =>
+        editBatch(async (apply) => {
+          apply(await client.updateNotes(read()));
+          return true;
+        }),
       handleSetActiveConfigSet: async (setId) => edit(async () => client.setActiveConfigSet(setId)),
       handleSetActiveItemSet: async (setId) => edit(async () => client.setActiveItemSet(setId)),
       handleSetActiveSkillSet: async (setId) => edit(async () => client.setActiveSkillSet(setId)),

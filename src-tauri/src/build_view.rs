@@ -17,7 +17,9 @@ use self::cluster_view::{ClusterGraphView, cluster_graph_view};
 #[cfg(test)]
 pub(crate) use self::config_views::ConfigKind;
 pub(crate) use self::config_views::{ConfigView, CustomModBlockView};
-use self::config_views::{active_config_text, config_view, custom_mod_blocks_view};
+use self::config_views::{
+    active_config_text, config_placeholders_view, config_view, custom_mod_blocks_view,
+};
 pub(crate) use self::item_cache::ItemViewCache;
 use self::item_views::{BuildItemView, ItemView, all_items, item_title, items_view};
 use self::jewel_views::{JewelItemView, TreeJewelSocketView, jewel_items, jewel_sockets};
@@ -95,6 +97,10 @@ pub struct BuildView {
     pub all_items: Vec<BuildItemView>,
     /// Config inputs.
     pub config: Vec<ConfigView>,
+    /// Numbers that empty config fields stand for.
+    pub config_placeholders: Vec<ConfigView>,
+    /// Ids of the config options that the build uses.
+    pub visible_config_options: Vec<String>,
     /// Custom modifier blocks of the active config set.
     pub custom_mod_blocks: Vec<CustomModBlockView>,
     /// Build notes.
@@ -209,6 +215,11 @@ pub(crate) fn split_stats(
     (finite, non_finite)
 }
 
+/// A choice of the character, which newer builds keep in the config input `input`.
+fn character_choice(doc: &BuildDocument, saved: Option<&String>, input: &str) -> Option<String> {
+    saved.cloned().or_else(|| active_config_text(doc, input))
+}
+
 /// Builds the UI view of a build. `output` is `None` when the build was not calculated. `tree` and
 /// `bundle` are `None` when the game data is not loaded. `item_cache` keeps the item metadata for
 /// the next view.
@@ -232,19 +243,28 @@ pub(crate) fn build_view(
         _ => SidebarView::default(),
     };
     let item_metas = item_cache.item_metas(doc, bundle);
-    let (stats, non_finite_stats, flags, strings, warnings, group_spirit, full_dps_skills) = output
-        .map_or_else(Default::default, |out| {
-            let (stats, non_finite_stats) = split_stats(out.stats);
-            (
-                stats,
-                non_finite_stats,
-                out.flags,
-                out.strings,
-                out.warnings,
-                out.group_spirit_reservations,
-                out.full_dps_skills,
-            )
-        });
+    let (
+        stats,
+        non_finite_stats,
+        flags,
+        strings,
+        warnings,
+        group_spirit,
+        full_dps_skills,
+        config_usage,
+    ) = output.map_or_else(Default::default, |out| {
+        let (stats, non_finite_stats) = split_stats(out.stats);
+        (
+            stats,
+            non_finite_stats,
+            out.flags,
+            out.strings,
+            out.warnings,
+            out.group_spirit_reservations,
+            out.full_dps_skills,
+            out.config_usage.unwrap_or_default(),
+        )
+    });
     let weapon_sets = bundle
         .map(|bundle| skill_group_weapon_sets(doc, bundle))
         .transpose()?
@@ -257,21 +277,17 @@ pub(crate) fn build_view(
             .map_or(0, |spec| spec.secondary_ascend_class_id),
         level: doc.meta.level,
         level_auto: doc.meta.character_level_auto_mode,
-        bandit: doc
-            .meta
-            .bandit
-            .clone()
-            .or_else(|| active_config_text(doc, "bandit")),
-        pantheon_major: doc
-            .meta
-            .pantheon_major_god
-            .clone()
-            .or_else(|| active_config_text(doc, "pantheonMajorGod")),
-        pantheon_minor: doc
-            .meta
-            .pantheon_minor_god
-            .clone()
-            .or_else(|| active_config_text(doc, "pantheonMinorGod")),
+        bandit: character_choice(doc, doc.meta.bandit.as_ref(), "bandit"),
+        pantheon_major: character_choice(
+            doc,
+            doc.meta.pantheon_major_god.as_ref(),
+            "pantheonMajorGod",
+        ),
+        pantheon_minor: character_choice(
+            doc,
+            doc.meta.pantheon_minor_god.as_ref(),
+            "pantheonMinorGod",
+        ),
         main_socket_group: doc.meta.main_socket_group,
         evaluated,
         warnings,
@@ -289,6 +305,8 @@ pub(crate) fn build_view(
         items: items_view(doc, &item_metas),
         all_items: all_items(doc, &item_metas),
         config: config_view(doc),
+        config_placeholders: config_placeholders_view(doc, &config_usage.enemy_defaults),
+        visible_config_options: config_usage.visible_options,
         custom_mod_blocks: custom_mod_blocks_view(doc),
         notes: doc.notes.clone().unwrap_or_default(),
         tree_version: active_spec(doc).and_then(|spec| spec.tree_version.clone()),
@@ -320,15 +338,13 @@ mod tests {
         let doc = BuildDocument::parse(
             "<PathOfBuilding><Build level=\"1\" className=\"Marauder\"/></PathOfBuilding>",
         )?;
-        let output = UnifiedCalcOutput {
-            stats: BTreeMap::from([
-                ("Life".to_owned(), 100.0),
-                ("ChaosDotEHP".to_owned(), f64::INFINITY),
-                ("Down".to_owned(), f64::NEG_INFINITY),
-                ("SelfStunChance".to_owned(), f64::NAN),
-            ]),
-            ..UnifiedCalcOutput::empty(Game::Poe1)
-        };
+        let mut output = UnifiedCalcOutput::empty(Game::Poe1);
+        output.stats = BTreeMap::from([
+            ("Life".to_owned(), 100.0),
+            ("ChaosDotEHP".to_owned(), f64::INFINITY),
+            ("Down".to_owned(), f64::NEG_INFINITY),
+            ("SelfStunChance".to_owned(), f64::NAN),
+        ]);
         let view = build_view(
             &doc,
             None,

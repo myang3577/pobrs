@@ -108,6 +108,11 @@ impl<'e, 'p> TriggerContext<'e, 'p> {
         }
     }
 
+    /// The same for the skill of a minion, which the skills of the player can trigger.
+    pub(in super::super) fn resolve_minion(&self, out: &mut Poe1CalcOutput) -> Option<Trigger> {
+        engine::calculate(self, handlers::find_for_minion(self)?, out)
+    }
+
     /// Value of `SkillData` of the skill.
     fn data(&self, key: &str) -> Option<f64> {
         skill_data_num(self.db, self.cfg, key)
@@ -140,7 +145,7 @@ impl<'e, 'p> TriggerContext<'e, 'p> {
     /// Whether the player has Triggerbots that trigger the skill a second time.
     fn doubles_triggers(&self) -> bool {
         let global = EvalConfig::default();
-        self.env.db.flag(&["HaveTriggerBots"], &global) && self.skill.has_type("Spell")
+        self.db.flag(&["HaveTriggerBots"], &global) && self.skill.has_type("Spell")
     }
 }
 

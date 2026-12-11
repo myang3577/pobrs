@@ -195,20 +195,20 @@ Each failing case is in the ledger.
 
 | Game | Kind      | Cases |  Pass |  Fail | Not compared | No effect |
 | ---- | --------- | ----: | ----: | ----: | -----------: | --------: |
-| poe1 | `bases`   | 1,088 | 1,080 |     8 |            0 |       183 |
-| poe1 | `config`  |   517 |   256 |   241 |           20 |       261 |
-| poe1 | `mods`    | 4,557 | 3,811 |   739 |            7 |     3,708 |
+| poe1 | `bases`   | 1,088 | 1,083 |     5 |            0 |       183 |
+| poe1 | `config`  |   517 |   452 |    44 |           21 |       261 |
+| poe1 | `mods`    | 4,557 | 3,874 |   669 |           14 |     3,708 |
 | poe1 | `skills`  | 1,126 | 1,048 |    78 |            0 |         3 |
-| poe1 | `tree`    |   535 |   449 |    86 |            0 |       254 |
-| poe1 | `uniques` | 1,344 | 1,189 |   155 |            0 |         0 |
-| poe1 | All       | 9,167 | 7,833 | 1,307 |           27 |     4,409 |
-| poe2 | `bases`   | 2,422 | 2,324 |    98 |            0 |        24 |
-| poe2 | `config`  |   274 |   181 |    81 |           12 |       355 |
-| poe2 | `mods`    | 2,555 | 1,763 |   791 |            1 |     1,760 |
-| poe2 | `skills`  | 1,203 | 1,183 |    20 |            0 |         8 |
-| poe2 | `tree`    |   248 |   211 |    37 |            0 |       131 |
-| poe2 | `uniques` |   430 |   384 |    46 |            0 |        13 |
-| poe2 | All       | 7,132 | 6,046 | 1,073 |           13 |     2,291 |
+| poe1 | `tree`    |   535 |   469 |    66 |            0 |       254 |
+| poe1 | `uniques` | 1,344 | 1,199 |   145 |            0 |         0 |
+| poe1 | All       | 9,167 | 8,125 | 1,007 |           35 |     4,409 |
+| poe2 | `bases`   | 2,422 | 2,328 |    94 |            0 |        24 |
+| poe2 | `config`  |   274 |   245 |    17 |           12 |       355 |
+| poe2 | `mods`    | 2,555 | 1,806 |   748 |            1 |     1,760 |
+| poe2 | `skills`  | 1,203 | 1,185 |    18 |            0 |         8 |
+| poe2 | `tree`    |   248 |   215 |    33 |            0 |       131 |
+| poe2 | `uniques` |   430 |   391 |    39 |            0 |        13 |
+| poe2 | All       | 7,132 | 6,170 |   949 |           13 |     2,291 |
 
 ## Benchmark
 
@@ -342,10 +342,10 @@ was `pobbin_vqrRJJWMme4D` on tree `0_5`.
 ## Minion Stats
 
 Upstream keeps the stats of the minion of the main skill in the `Minion` table of `mainOutput`.
-`pobrs` writes them with the prefix `Minion.`, for example `Minion.TotalDPS`. The PoE 2 engine does
-this for the minions of skills, spectres, and companions. The golden files have only the scalar
-keys of `mainOutput`, so `verify` does not compare these stats. It compares `FullDPS`, which
-includes the minions.
+`pobrs` writes them with the prefix `Minion.`, for example `Minion.TotalDPS`. Both engines do this
+for the minions of skills and for spectres, and the PoE 2 engine also for companions. The golden
+files have only the scalar keys of `mainOutput`, so `verify` does not compare these stats. It
+compares `FullDPS`, which includes the minions.
 
 ## PoE 2 Golden Capture
 

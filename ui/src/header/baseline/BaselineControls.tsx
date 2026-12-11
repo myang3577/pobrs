@@ -5,7 +5,7 @@ import type { BaselineComparison } from "../../state/use-baseline-comparison";
 import type { BuildView } from "../../backend/types";
 import type { JSX } from "react";
 import { SavedBaselinePicker } from "./SavedBaselinePicker";
-import type { SavedBuilds } from "../../state/use-saved-builds";
+import type { SavedBuilds } from "../../state/saved-builds/use-saved-builds";
 import { ViewDiffButton } from "./ViewDiffButton";
 
 interface BaselineControlsProps {
