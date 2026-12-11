@@ -1,28 +1,17 @@
 poe1/uniques/Arakaali's Fang
-poe1/uniques/Ashcaller
-poe1/uniques/Asphyxia's Wrath
 poe1/uniques/Balefire
-poe1/uniques/Bane of the Apostate
 poe1/uniques/Beltimber Blade
 poe1/uniques/Bloodplay
 poe1/uniques/Cadigan's Authority
-poe1/uniques/Chernobog's Pillar
 poe1/uniques/Clayshaper
 poe1/uniques/Corona Solaris
-poe1/uniques/Corpse Rose
 poe1/uniques/Disintegrator
-poe1/uniques/Dreadarc
 poe1/uniques/Dreamfeather
 poe1/uniques/Eclipse Solaris
 poe1/uniques/Fate of the Vaal
 poe1/uniques/Fidelitas' Spike
 poe1/uniques/Goredrill
-poe1/uniques/Invictus Solaris
-poe1/uniques/Jack, the Axe
-poe1/uniques/Jorrhast's Blacksteel
 poe1/uniques/Kongming's Stratagem
-poe1/uniques/Law of the Wilds
-poe1/uniques/Magna Eclipsis
 poe1/uniques/Mark of the Doubting Knight
 poe1/uniques/Martyr of Innocence
 poe1/uniques/Mortem Morsu
@@ -30,38 +19,25 @@ poe1/uniques/Nuro's Harp
 poe1/uniques/Nycta's Lantern
 poe1/uniques/Oni-Goroshi
 poe1/uniques/Oro's Sacrifice
-poe1/uniques/Perepiteia
 poe1/uniques/Piscator's Vigil
 poe1/uniques/Relic of the Pact
 poe1/uniques/Replica Blood Thorn
 poe1/uniques/Replica Oro's Sacrifice
 poe1/uniques/Replica Wings of Entropy
 poe1/uniques/Sanguine Gambol
-poe1/uniques/Scar of Fate
 poe1/uniques/Serle's Masterwork
-poe1/uniques/Severed in Sleep
-poe1/uniques/Sign of the Sin Eater
-poe1/uniques/Soulwrest
 poe1/uniques/Storm Cloud
 poe1/uniques/Story of the Vaal
 poe1/uniques/Taproot
-poe1/uniques/The Blood Thorn
-poe1/uniques/The Broken Elegy
 poe1/uniques/The Consuming Dark
 poe1/uniques/The Dancing Dervish
 poe1/uniques/The Dancing Duo
-poe1/uniques/The Deep One's Hide
-poe1/uniques/The Ghastly Theatre
 poe1/uniques/The Goddess Bound
 poe1/uniques/The Goddess Scorned
 poe1/uniques/The Goddess Unleashed
 poe1/uniques/The Scales of Justice
 poe1/uniques/The Tempest
 poe1/uniques/The Wasp Nest
-poe1/uniques/The Whispering Ice
 poe1/uniques/The Winds of Fate
 poe1/uniques/Ungil's Gauche
-poe1/uniques/United in Dream
-poe1/uniques/Uul-Netol's Kiss
-poe1/uniques/Vix Lunaris
 poe1/uniques/Wings of Entropy

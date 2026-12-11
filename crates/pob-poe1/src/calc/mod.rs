@@ -41,6 +41,7 @@ pub use setup::{
     timeless_jewel_kind, timeless_jewel_kinds, timeless_radius_nodes, timeless_radius_nodes_with,
 };
 
+use std::cell::OnceCell;
 use std::collections::BTreeMap;
 
 use pob_core::build_xml::BuildDocument;
@@ -93,7 +94,8 @@ pub fn calculate_build(
     data: &GameDataBundle,
     constants: &Poe1Constants,
 ) -> CalcResult {
-    calculate(doc, tree, data, constants).map(|(_, out)| out)
+    let own_doc = OnceCell::new();
+    calculate((doc, &own_doc), tree, data, constants).map(|(_, out)| out)
 }
 
 /// Calculates like [`calculate_build`], and tells how the build uses the config options.
@@ -107,17 +109,18 @@ pub fn calculate_build_with_config(
     data: &GameDataBundle,
     constants: &Poe1Constants,
 ) -> Result<(Poe1CalcOutput, ConfigUsage), CalcError> {
-    let (env, out) = calculate(doc, tree, data, constants)?;
+    let own_doc = OnceCell::new();
+    let (env, out) = calculate((doc, &own_doc), tree, data, constants)?;
     Ok((out, config::usage::of_build(&env)))
 }
 
 fn calculate<'a>(
-    doc: &'a BuildDocument,
+    (doc, own_doc): (&'a BuildDocument, &'a OnceCell<BuildDocument>),
     tree: &PassiveTreeData,
     data: &'a GameDataBundle,
     constants: &'a Poe1Constants,
 ) -> Result<(setup::Env<'a>, Poe1CalcOutput), CalcError> {
-    let mut env = setup::build_env(doc, tree, data, constants)?;
+    let mut env = setup::build_env(doc, own_doc, tree, data, constants)?;
     let mut out = Poe1CalcOutput::default();
     defence::calculate(&mut env, &mut out);
     offence::calculate(&env, &mut out);

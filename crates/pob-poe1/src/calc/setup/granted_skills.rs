@@ -1,0 +1,259 @@
+//! Skills that items and passives grant, and their socket groups (`CalcSetup.lua:1476-1625`).
+
+use std::collections::BTreeMap;
+
+use pob_core::build_xml::{BuildDocument, GemSpec, SkillGroup, SkillSet, Unmodelled};
+use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModType, ModValue};
+use pob_data_gen::game_data::{GameDataBundle, SkillDef};
+
+use super::effect_names::{effect_named, support_effects};
+use crate::calc::buffs::gems::{effective_slot, slot_in_active_set, use_second_weapon_set};
+use crate::calc::gear::SlotItem;
+use crate::item::ParsedItem;
+
+/// Source of the group of monster explosions.
+const EXPLODE_SOURCE: &str = "Explode";
+
+/// Start of the source of a skill that a passive grants.
+const TREE_SOURCE: &str = "Tree:";
+
+/// Source of a skill that a custom modifier grants.
+const CONFIG_SOURCE: &str = "Config";
+
+/// A skill that an item or a passive grants.
+#[derive(Debug, Clone, PartialEq)]
+pub(in crate::calc) struct GrantedSkill {
+    skill_id: String,
+    name: String,
+    level: u32,
+    source: String,
+    /// Slot of the item, for example `Body Armour`.
+    slot: Option<String>,
+    /// Whether no support applies to the skill.
+    pub(in crate::calc) no_supports: bool,
+    /// Whether the item or the passive triggers the skill.
+    pub(in crate::calc) triggered: bool,
+    /// Trigger chance in percent.
+    pub(in crate::calc) trigger_chance: Option<f64>,
+}
+
+impl GrantedSkill {
+    fn new(skill: &SkillDef, fields: &BTreeMap<String, ModValue>, source: &str) -> Option<Self> {
+        let is_set = |key: &str| fields.get(key).is_some_and(ModValue::is_truthy);
+        Some(Self {
+            skill_id: skill.id.clone(),
+            name: skill.name.clone(),
+            level: level_of(fields)?,
+            source: source.to_owned(),
+            slot: None,
+            no_supports: is_set("noSupports"),
+            triggered: is_set("triggered"),
+            trigger_chance: fields.get("triggerChance").and_then(ModValue::as_number),
+        })
+    }
+
+    /// Whether `group` is a socket group of the skill.
+    fn is_in(&self, group: &SkillGroup) -> bool {
+        let Some(source) = group.source.as_deref() else {
+            return false;
+        };
+        let same_source = source == self.source
+            || (source.starts_with(TREE_SOURCE) && self.source.starts_with(TREE_SOURCE));
+        let first = group.gems.first();
+        same_source
+            && group.slot.as_deref().map(effective_slot) == self.slot
+            && first.and_then(|gem| gem.skill_id.as_deref()) == Some(self.skill_id.as_str())
+    }
+
+    fn group(&self, use_second_weapon_set: bool) -> SkillGroup {
+        let in_second_set = use_second_weapon_set
+            && self
+                .slot
+                .as_deref()
+                .is_some_and(|slot| slot.starts_with("Weapon "));
+        SkillGroup {
+            slot: self
+                .slot
+                .as_ref()
+                .map(|slot| format!("{slot}{}", if in_second_set { " Swap" } else { "" })),
+            enabled: true,
+            source: Some(self.source.clone()),
+            main_active_skill: 1,
+            gems: vec![GemSpec {
+                name_spec: self.name.clone(),
+                skill_id: Some(self.skill_id.clone()),
+                level: Some(self.level),
+                quality: Some(0),
+                enabled: true,
+                count: 1,
+                enable_global1: true,
+                ..GemSpec::default()
+            }],
+            ..SkillGroup::default()
+        }
+    }
+}
+
+/// The granted skill of a socket group.
+pub(in crate::calc) fn of_group<'g>(
+    granted: &'g [GrantedSkill],
+    group: &SkillGroup,
+) -> Option<&'g GrantedSkill> {
+    granted.iter().find(|skill| skill.is_in(group))
+}
+
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    reason = "Skill levels are small and positive."
+)]
+fn level_of(fields: &BTreeMap<String, ModValue>) -> Option<u32> {
+    Some(fields.get("level")?.as_number()?.max(1.0).round() as u32)
+}
+
+fn text<'m>(fields: &'m BTreeMap<String, ModValue>, key: &str) -> Option<&'m str> {
+    match fields.get(key)? {
+        ModValue::Text(text) => Some(text),
+        _ => None,
+    }
+}
+
+/// The skill of an `ExtraSkill` or `ExtraCurse` entry.
+pub(in crate::calc) fn entry_skill<'a>(
+    data: &'a GameDataBundle,
+    fields: &BTreeMap<String, ModValue>,
+) -> Option<&'a SkillDef> {
+    text(fields, "skillId").map_or_else(
+        || effect_named(data, text(fields, "skillName")?),
+        |id| data.skill_by_id(id),
+    )
+}
+
+/// Whether the build has the items of the influence that the skill needs.
+fn has_required_items(db: &ModDB<'_>, fields: &BTreeMap<String, ModValue>) -> bool {
+    let Some(multiplier) = text(fields, "itemRequirement") else {
+        return true;
+    };
+    let count = fields.get("itemCount").and_then(ModValue::as_number);
+    db.get_multiplier(multiplier, &EvalConfig::default()) >= count.unwrap_or(0.0)
+}
+
+/// The skills that a modifier grants. The support gem of an item can also grant a skill.
+fn skills_of(
+    data: &GameDataBundle,
+    db: &ModDB<'_>,
+    (name, value): (&str, &ModValue),
+    source: &str,
+) -> Vec<GrantedSkill> {
+    let ModValue::ListEntry(fields) = value else {
+        return Vec::new();
+    };
+    let skills = match name {
+        "ExtraSkill" if has_required_items(db, fields) => {
+            entry_skill(data, fields).into_iter().collect()
+        }
+        "ExtraSupport" => text(fields, "name").map_or_default(|name| {
+            let effects = support_effects(data, name).into_iter();
+            effects.filter(|effect| !effect.is_support).collect()
+        }),
+        _ => Vec::new(),
+    };
+    skills
+        .into_iter()
+        .filter_map(|skill| GrantedSkill::new(skill, fields, source))
+        .collect()
+}
+
+/// Finds the skills that the passives in `db`, the custom modifiers, and the items grant.
+pub(super) fn collect(
+    db: &ModDB<'_>,
+    data: &GameDataBundle,
+    items: &[(SlotItem, ParsedItem, Vec<Mod>)],
+) -> Vec<GrantedSkill> {
+    let mut granted = Vec::new();
+    let entries = db.tabulate(Some(ModType::List), &["ExtraSkill"], &EvalConfig::default());
+    for entry in entries {
+        let source = entry.source_mod.source.as_deref().unwrap_or_default();
+        let of_config = source.starts_with(CONFIG_SOURCE)
+            && matches!(&entry.value, ModValue::ListEntry(fields) if fields.contains_key("itemRequirement"));
+        if source.starts_with(TREE_SOURCE) || of_config {
+            granted.extend(skills_of(data, db, ("ExtraSkill", &entry.value), source));
+        }
+    }
+    for (item, _, mods) in items {
+        for m in mods {
+            let source = m.source.as_deref().unwrap_or_default();
+            let skills = skills_of(data, db, (&m.name, &m.value), source);
+            granted.extend(skills.into_iter().map(|skill| GrantedSkill {
+                slot: Some(item.slot.clone()),
+                ..skill
+            }));
+        }
+    }
+    granted
+}
+
+/// Position of the group of a granted skill that `taken` does not have.
+fn find_group(groups: &[SkillGroup], taken: &[bool], skill: &GrantedSkill) -> Option<usize> {
+    let find = |accepts: &dyn Fn(&SkillGroup) -> bool| {
+        groups
+            .iter()
+            .zip(taken)
+            .position(|(group, taken)| !taken && skill.is_in(group) && accepts(group))
+    };
+    find(&|group| group.gems[0].level == Some(skill.level)).or_else(|| find(&|_| true))
+}
+
+/// The build with exactly one socket group for each granted skill. `None` when `doc` is this
+/// build. A group whose skill is not granted any more becomes empty, so that the position of the
+/// other groups stays.
+pub(super) fn with_groups(doc: &BuildDocument, granted: &[GrantedSkill]) -> Option<BuildDocument> {
+    let use_second = use_second_weapon_set(doc);
+    let active = doc
+        .skill_sets
+        .iter()
+        .position(|set| set.id == doc.active_skill_set)
+        .unwrap_or(0);
+    let mut groups = doc
+        .skill_sets
+        .get(active)
+        .map_or_default(|set| set.groups.clone());
+    let mut taken = vec![false; groups.len()];
+    let mut added = Vec::new();
+    for skill in granted {
+        let Some(index) = find_group(&groups, &taken, skill) else {
+            added.push(skill.group(use_second));
+            continue;
+        };
+        taken[index] = true;
+        groups[index].gems[0].level = Some(skill.level);
+    }
+    for (group, taken) in groups.iter_mut().zip(taken) {
+        let is_granted = group
+            .source
+            .as_deref()
+            .is_some_and(|source| source != EXPLODE_SOURCE);
+        if is_granted && !taken && slot_in_active_set(group.slot.as_deref(), use_second) {
+            group.enabled = false;
+            group.gems.clear();
+        }
+    }
+    groups.extend(added);
+    match doc.skill_sets.get(active) {
+        Some(set) if set.groups == groups => return None,
+        None if groups.is_empty() => return None,
+        _ => {}
+    }
+    let mut doc = doc.clone();
+    if let Some(set) = doc.skill_sets.get_mut(active) {
+        set.groups = groups;
+    } else {
+        doc.skill_sets.push(SkillSet {
+            id: doc.active_skill_set,
+            title: None,
+            groups,
+            unmodelled: Unmodelled::default(),
+        });
+    }
+    Some(doc)
+}

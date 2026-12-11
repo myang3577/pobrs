@@ -344,22 +344,21 @@ fn force_enable_curse_application_keeps_item_curse_enabled_under_disabled_spells
         ],
     );
     let nodes = [START_NODE, disable_spells];
-    let gear = [Gear {
-        slot: "Weapon 1",
-        text: item("Rusted Sword", &["Quality: 0"]),
-    }];
+    let sword = |line: &str| {
+        [Gear {
+            slot: "Weapon 1",
+            text: item("Rusted Sword", &["Quality: 0", line]),
+        }]
+    };
     let socketed = hex_group("TestCurse", "");
-    let from_item = "<Skill enabled=\"true\" slot=\"Ring 1\" source=\"Item:1:Ring\">\
-        <Gem nameSpec=\"TestCurse\" skillId=\"TestCurse\" level=\"1\" quality=\"0\" \
-        enabled=\"true\" count=\"1\"/></Skill>";
     let config = [
         r#"<Input name="enemyIsBoss" string="None"/>"#,
         r#"<Input name="enemyFireResist" number="50"/>"#,
     ];
-    let run_curse = |groups: &str| {
+    let run_curse = |groups: &str, line: &str| {
         eval_bundle(
             &Spec {
-                gear: &gear,
+                gear: &sword(line),
                 skill: true,
                 gems: r#"<Gem nameSpec="Added Fire" level="1" quality="0" enabled="true" count="1"/>"#,
                 nodes: &[2],
@@ -373,9 +372,12 @@ fn force_enable_curse_application_keeps_item_curse_enabled_under_disabled_spells
     };
     // Added Fire grants 10-20 (15 avg) fire hit damage.
     // Socketed curse spell is disabled by Gruthkul's Pelt -> enemy 50% res -> 7.5 fire hit.
-    assert_close(run_curse(&socketed)?.stat("FireHitAverage"), 7.5);
+    assert_close(run_curse(&socketed, "")?.stat("FireHitAverage"), 7.5);
     // Item-granted curse stays enabled under `ForceEnableCurseApplication` -> 25% res -> 11.25.
-    assert_close(run_curse(from_item)?.stat("FireHitAverage"), 11.25);
+    assert_close(
+        run_curse("", "Curse Enemies with TestCurse on Hit")?.stat("FireHitAverage"),
+        11.25,
+    );
     Ok(())
 }
 

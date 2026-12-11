@@ -8,7 +8,6 @@ use pob_data_gen::game_data::{ConfigSkill, SkillDef, SkillLevelDef};
 
 use super::super::buffs::auras;
 use super::super::buffs::gems::{self, GemEffect};
-use super::super::buffs::socket_quality;
 use super::super::modlib::{self, skill_data_num};
 use super::super::setup::Env;
 use super::super::weapon::WeaponData;
@@ -78,7 +77,7 @@ fn group_parts<'a>(
     group: &'a SkillGroup,
 ) -> (Vec<(&'a GemSpec, &'a SkillDef)>, Vec<GemEffect<'a>>) {
     let actives = group_active_skills(env.data, group);
-    let candidates = gems::group_supports(env.doc, env.data, &env.db, group);
+    let candidates = gems::group_supports(env.doc, env.data, (&env.db, &env.granted_skills), group);
     (actives, candidates)
 }
 
@@ -89,20 +88,14 @@ fn build_active_skill<'a>(
     skill: &'a SkillDef,
     candidates: &[GemEffect<'a>],
 ) -> MainSkill<'a> {
-    let effective = group.slot.as_deref().map(gems::effective_slot);
-    let slot = effective.as_deref();
+    let index = group.gems.iter().position(|gem| std::ptr::eq(gem, spec));
+    let (gem_level, gem_quality) = gems::gem_level_and_quality(
+        (env.doc, env.data, &env.db),
+        (group, index.unwrap_or(0)),
+        skill,
+    );
+    let is_gem = group.source.is_none();
     let tags = gems::gem_tags(env.data, spec);
-    let gem_level = gems::gem_level(&env.db, skill, tags, slot, spec.level.unwrap_or(1));
-    let socket_quality = group
-        .gems
-        .iter()
-        .position(|gem| std::ptr::eq(gem, spec))
-        .map_or(0, |index| {
-            socket_quality::bonus(env.doc, env.data, &env.db, group, index)
-        });
-    let gem_quality = spec.quality.unwrap_or(0)
-        + gems::quality_bonus(&env.db, skill, tags, slot)
-        + socket_quality;
     let (supports, skill_types) = gems::link_supports(candidates, skill, &env.gear);
     let mut main = MainSkill {
         skill,
@@ -110,9 +103,9 @@ fn build_active_skill<'a>(
         weapon: main_hand(env),
         skill_types,
         flags: BTreeSet::new(),
-        slot: slot.map(str::to_owned),
+        slot: gems::gem_slot(group),
         group: Some(group),
-        gem_keywords: tags.iter().cloned().collect(),
+        gem_keywords: tags.iter().filter(|_| is_gem).cloned().collect(),
         is_default_attack: false,
         actor: SkillActor::Player,
         enabled: true,
@@ -135,8 +128,10 @@ fn build_active_skill<'a>(
     };
     main.resolve_flags(env);
     let cfg = main.config();
-    let (support_lvl, support_qual) = support_gem_bonuses(env, &main.supports, &cfg);
-    main.effect.add_support_bonus(support_lvl, support_qual);
+    if is_gem {
+        let (level, quality) = support_gem_bonuses(env, &main.supports, &cfg);
+        main.effect.add_support_bonus(level, quality);
+    }
     main.level = main.effect.level_def();
     if main.has_flag("shieldAttack") {
         main.use_shield();
@@ -275,7 +270,8 @@ impl<'a> MainSkill<'a> {
         if actives.is_empty() {
             return Vec::new();
         }
-        let candidates = gems::group_supports(env.doc, env.data, &env.db, group);
+        let candidates =
+            gems::group_supports(env.doc, env.data, (&env.db, &env.granted_skills), group);
         actives
             .into_iter()
             .filter_map(|(spec, gem)| {

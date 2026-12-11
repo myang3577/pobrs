@@ -1,7 +1,1 @@
-poe1/uniques/Annihilation's Approach
-poe1/uniques/Doryani's Delusion, Leviathan Greaves
-poe1/uniques/Doryani's Delusion, Velour Boots
 poe1/uniques/Doryani's Delusion, Warlock Boots
-poe1/uniques/Farrul's Chase
-poe1/uniques/Saqawal's Talons
-poe1/uniques/Vorana's March

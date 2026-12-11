@@ -272,6 +272,7 @@ fn actor_env<'e>(env: &'e Env<'_>, db: ModDB<'e>, gear: Vec<SlotItem>) -> Env<'e
         minion_buffs: Vec::new(),
         spectre_mods: Vec::new(),
         guardian: None,
+        granted_skills: Vec::new(),
         keystones: Vec::new(),
         is_minion: true,
     }

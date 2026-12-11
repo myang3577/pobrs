@@ -11,8 +11,8 @@ use pob_data_gen::game_data::SkillDef;
 
 use super::buff_effect::skill_type_cfg;
 use super::{
-    active_skill_set, effective_slot, gem_skill_part, group_supports, link_supports,
-    slot_in_active_set, use_second_weapon_set,
+    active_skill_set, gem_skill_part, gem_slot, group_supports, link_supports, slot_in_active_set,
+    use_second_weapon_set,
 };
 use crate::calc::buffs::auras::skill_disabled;
 use crate::calc::buffs::{buff_effect_scale, decode_aura_entry};
@@ -57,9 +57,9 @@ fn usable(env: &Env<'_>, group: &SkillGroup, spec: &GemSpec, skill: &SkillDef) -
     if !GUARDIAN_SKILLS.contains(&skill.id.as_str()) {
         return false;
     }
-    let supports = group_supports(env.doc, env.data, &env.db, group);
+    let supports = group_supports(env.doc, env.data, (&env.db, &env.granted_skills), group);
     let types = link_supports(&supports, skill, &env.gear).1;
-    let slot = group.slot.as_deref().map(effective_slot);
+    let slot = gem_slot(group);
     let cfg = skill_type_cfg(skill, gem_skill_part(skill, spec), &types, slot.as_deref());
     !skill_disabled(&env.db, &cfg, group.source.is_some(), &types)
 }

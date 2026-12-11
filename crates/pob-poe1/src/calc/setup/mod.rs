@@ -5,7 +5,9 @@ mod condition_effects;
 mod config_effects;
 #[cfg(test)]
 mod config_mods_tests;
+pub(super) mod effect_names;
 mod full_dps_store;
+pub(super) mod granted_skills;
 mod items;
 mod keystones;
 mod passive_tree;
@@ -40,6 +42,7 @@ use super::gear::{self, SlotItem};
 use crate::item::ItemBases;
 use crate::item::ParsedItem;
 use crate::mod_parser::{parse_line, parse_stats_strings};
+use granted_skills::GrantedSkill;
 use items as setup_items;
 use items::usable_items;
 use passive_tree::{Conquests, RadiusJewels};
@@ -80,6 +83,8 @@ pub(super) struct Env<'a> {
     pub(super) spectre_mods: Vec<Mod>,
     /// Effects of the items of the Animated Guardian.
     pub(super) guardian: Option<GuardianEffects>,
+    /// Skills that items and passives grant.
+    pub(super) granted_skills: Vec<GrantedSkill>,
     /// Names of the keystones that the player has (`keystonesAdded`).
     pub(super) keystones: Vec<String>,
     /// Whether the actor is a minion of the player.
@@ -407,9 +412,11 @@ fn add_equipment(
     items
 }
 
-/// Builds the player environment from the active tree spec, item set, and config set.
+/// Builds the player environment from the active tree spec, item set, and config set. `own_doc`
+/// keeps the build with the socket groups of granted skills, when it is not `doc`.
 pub(super) fn build_env<'a>(
     doc: &'a BuildDocument,
+    own_doc: &'a OnceCell<BuildDocument>,
     tree: &PassiveTreeData,
     data: &'a GameDataBundle,
     constants: &'a Poe1Constants,
@@ -462,11 +469,12 @@ pub(super) fn build_env<'a>(
     let adorned_inc = adorned_jewel_effect(&item_entries);
     gear::apply_jewel_scaling(&db, &mut item_entries, adorned_inc);
     setup_items::apply_split_personality(&db, tree, spec, class, &mut item_entries);
-    setup_items::mirror_kalandras_touch(&mut item_entries);
     cluster::apply(&mut db, &node_index, tree, spec, &item_entries, &granted);
     setup_items::record_item_metadata(&mut db, &item_entries);
     setup_items::record_gem_game_ids(&mut db, data);
     setup_items::record_socketed_gems(&mut db, doc, data, &item_entries);
+    let granted_skills = granted_skills::collect(&db, data, &item_entries);
+    setup_items::mirror_kalandras_touch(&mut item_entries);
     let items = add_equipment(&mut db, item_entries);
     let allocated = keystones::allocated(tree, data, spec, &conquests);
     let keystones = keystones::merge(&mut db, tree, data, allocated);
@@ -479,6 +487,8 @@ pub(super) fn build_env<'a>(
         data,
         (enemy_level, constants),
     );
+    let doc = granted_skills::with_groups(doc, &granted_skills)
+        .map_or(doc, |with_groups| own_doc.get_or_init(|| with_groups));
     Ok(Env {
         db,
         cached_db,
@@ -498,6 +508,7 @@ pub(super) fn build_env<'a>(
         minion_buffs: Vec::new(),
         spectre_mods: Vec::new(),
         guardian: None,
+        granted_skills,
         keystones,
         is_minion: false,
     })

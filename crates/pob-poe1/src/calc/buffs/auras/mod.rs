@@ -381,7 +381,7 @@ fn skill_effects(
         types: &effective_types,
         skill_db,
         cfg: &cfg,
-        slot,
+        slot: group.spec.slot.as_deref(),
         gem_names: &group.gem_names,
         from_source: group.spec.source.is_some(),
     };

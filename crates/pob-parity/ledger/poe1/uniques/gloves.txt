@@ -1,12 +1,9 @@
-poe1/uniques/Asenath's Gentle Touch
 poe1/uniques/Aukuna's Will
-poe1/uniques/Fenumus' Weave
 poe1/uniques/Haemophilia
 poe1/uniques/Hand of the Fervent
 poe1/uniques/Hrimburn
 poe1/uniques/Kaom's Spirit
 poe1/uniques/Nightgrip
 poe1/uniques/Oskarm
-poe1/uniques/Replica Allelopathy
 poe1/uniques/Snakebite
 poe1/uniques/The Celestial Brace

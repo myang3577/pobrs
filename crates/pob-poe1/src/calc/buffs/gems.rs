@@ -15,14 +15,18 @@ pub(in crate::calc) mod minion_counts;
 mod properties;
 mod support_rules;
 
-pub(in crate::calc) use properties::{gem_level, quality_bonus, support_gem_bonus};
+pub(in crate::calc) use properties::support_gem_bonus;
 pub(in crate::calc) use support_rules::{can_support, link_supports};
+
+use properties::{gem_level, quality_bonus};
 
 use super::skill_types::skill_type_id;
 use super::socket_quality;
 pub(in crate::calc) use super::stat_map::{GlobalEffectMeta, stat_map_entries, stat_map_mods};
 pub(in crate::calc) use super::supports::group_supports;
 use crate::calc::modlib::{round, skill_data};
+use crate::calc::setup::Env;
+use crate::calc::setup::granted_skills::GrantedSkill;
 
 /// `statInterpolation` value that interpolates a stat between two gem levels.
 const LINEAR_INTERPOLATION: u8 = 2;
@@ -183,6 +187,7 @@ pub(in crate::calc) struct ActiveGem<'a> {
 /// An enabled socket group: active skills and the supports linked to them.
 #[derive(Debug, Clone)]
 pub(in crate::calc) struct GemGroup<'a> {
+    /// Slot of the gems. `None` for a skill that an item grants.
     pub(in crate::calc) slot: Option<String>,
     pub(in crate::calc) spec: &'a SkillGroup,
     pub(in crate::calc) actives: Vec<ActiveGem<'a>>,
@@ -355,6 +360,38 @@ fn gem_name<'a>(data: &'a GameDataBundle, spec: &'a GemSpec) -> &'a str {
     resolve_gem(data, spec).map_or(spec.name_spec.as_str(), |gem| gem.name.as_str())
 }
 
+/// Slot of the gems of a group. Granted skills are not gems, so they have no slot
+/// (`CalcSetup.lua:1921`).
+pub(in crate::calc) fn gem_slot(group: &SkillGroup) -> Option<String> {
+    let slot = group.slot.as_deref().filter(|_| group.source.is_none());
+    slot.map(effective_slot)
+}
+
+/// Level and quality of a gem with its bonuses (`applyGemMods`). A granted skill has none.
+pub(in crate::calc) fn gem_level_and_quality(
+    (doc, data, db): (
+        &pob_core::build_xml::BuildDocument,
+        &GameDataBundle,
+        &dyn ModStore,
+    ),
+    (group, index): (&SkillGroup, usize),
+    skill: &SkillDef,
+) -> (u32, u32) {
+    let Some(spec) = group.gems.get(index) else {
+        return (1, 0);
+    };
+    let own = (spec.level.unwrap_or(1), spec.quality.unwrap_or(0));
+    if group.source.is_some() {
+        return own;
+    }
+    let slot = gem_slot(group);
+    let tags = gem_tags(data, spec);
+    let quality = quality_bonus(db, skill, tags, slot.as_deref())
+        + socket_quality::bonus(doc, data, db, group, index);
+    let level = gem_level(db, skill, tags, slot.as_deref(), own.0);
+    (level, own.1 + quality)
+}
+
 /// Gem tags of a socket, which `calcLib.gemIsType` matches gem property keywords against.
 pub(in crate::calc) fn gem_tags<'a>(data: &'a GameDataBundle, spec: &GemSpec) -> &'a [String] {
     resolve_gem(data, spec).map_or(&[], |gem| gem.tags.as_slice())
@@ -364,12 +401,10 @@ fn collect_group<'a>(
     doc: &pob_core::build_xml::BuildDocument,
     group: &'a SkillGroup,
     data: &'a GameDataBundle,
-    db: &dyn ModStore,
+    (db, granted): (&dyn ModStore, &[GrantedSkill]),
 ) -> GemGroup<'a> {
-    let effective = group.slot.as_deref().map(effective_slot);
-    let slot = effective.as_deref();
     let mut out = GemGroup {
-        slot: effective.clone(),
+        slot: gem_slot(group),
         spec: group,
         actives: Vec::new(),
         gem_names: group
@@ -377,23 +412,20 @@ fn collect_group<'a>(
             .iter()
             .map(|spec| gem_name(data, spec).to_owned())
             .collect(),
-        supports: group_supports(doc, data, db, group),
+        supports: group_supports(doc, data, (db, granted), group),
     };
     for (index, spec) in group.gems.iter().enumerate().filter(|(_, s)| s.enabled) {
-        let socket_quality = socket_quality::bonus(doc, data, db, group, index);
-        let tags = gem_tags(data, spec);
         for (skill, global_enabled) in resolve_gem_skills(data, spec) {
             if skill.is_support || (has_global_effect(skill) && !global_enabled) {
                 continue;
             }
+            let (level, quality) = gem_level_and_quality((doc, data, db), (group, index), skill);
             out.actives.push(ActiveGem {
                 spec,
                 effect: GemEffect {
                     skill,
-                    level: gem_level(db, skill, tags, slot, spec.level.unwrap_or(1)),
-                    quality: spec.quality.unwrap_or(0)
-                        + quality_bonus(db, skill, tags, slot)
-                        + socket_quality,
+                    level,
+                    quality,
                     enable_global: global_enabled,
                     skill_part: gem_skill_part(skill, spec),
                     skill_mine_count: spec.skill_mine_count,
@@ -437,17 +469,14 @@ pub(in crate::calc) fn use_second_weapon_set(doc: &pob_core::build_xml::BuildDoc
 }
 
 /// Collects the enabled groups of the active skill set, including gem level and quality bonuses.
-pub(in crate::calc) fn enabled_groups<'a>(
-    doc: &'a pob_core::build_xml::BuildDocument,
-    data: &'a GameDataBundle,
-    db: &dyn ModStore,
-) -> Vec<GemGroup<'a>> {
+pub(in crate::calc) fn enabled_groups<'a>(env: &Env<'a>) -> Vec<GemGroup<'a>> {
+    let (doc, data) = (env.doc, env.data);
     let use_second = use_second_weapon_set(doc);
     active_skill_set(doc)
         .iter()
         .flat_map(|set| &set.groups)
         .filter(|g| g.enabled && slot_in_active_set(g.slot.as_deref(), use_second))
-        .map(|group| collect_group(doc, group, data, db))
+        .map(|group| collect_group(doc, group, data, (&env.db, &env.granted_skills)))
         .collect()
 }
 

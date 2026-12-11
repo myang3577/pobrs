@@ -13,7 +13,6 @@ poe1/mods/Cannot be Chilled while Burning
 poe1/mods/Damage over Time Multiplier for Ailments is equal to Critical Strike Multiplier
 poe1/mods/Drops Burning Ground while moving, dealing # Fire Damage per second for # seconds
 poe1/mods/Fire Skills have #% chance to Poison on Hit
-poe1/mods/Grants Level # Scorching Ray
 poe1/mods/Hits that would Ignite instead Scorch
 poe1/mods/Increases and reductions to Maximum Mana also apply to Shock Effect at #% of their value
 poe1/mods/Melee Attacks Poison on Hit

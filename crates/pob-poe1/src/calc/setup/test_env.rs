@@ -1,5 +1,7 @@
 //! Minimal environment for unit tests of single calculation stages.
 
+use std::cell::OnceCell;
+
 use pob_core::build_xml::BuildDocument;
 use pob_data_gen::constants::Poe1Constants;
 use pob_data_gen::game_data::GameDataBundle;
@@ -10,6 +12,7 @@ use crate::calc::CalcError;
 
 /// The input of a calculation: a level 1 Marauder without gear, skills, or game data.
 pub(in crate::calc) struct EmptyInputs {
+    own_doc: OnceCell<BuildDocument>,
     pub(in crate::calc) doc: BuildDocument,
     pub(in crate::calc) tree: PassiveTreeData,
     pub(in crate::calc) data: GameDataBundle,
@@ -19,7 +22,13 @@ pub(in crate::calc) struct EmptyInputs {
 impl EmptyInputs {
     /// Builds the environment of the inputs.
     pub(in crate::calc) fn env(&self) -> Result<Env<'_>, CalcError> {
-        build_env(&self.doc, &self.tree, &self.data, &self.constants)
+        build_env(
+            &self.doc,
+            &self.own_doc,
+            &self.tree,
+            &self.data,
+            &self.constants,
+        )
     }
 }
 
@@ -43,6 +52,7 @@ pub(in crate::calc) fn empty_inputs() -> Result<EmptyInputs, Box<dyn std::error:
         serde_json::json!({"game": "poe1", "upstream_commit": ""}),
     ))?;
     Ok(EmptyInputs {
+        own_doc: OnceCell::new(),
         doc,
         tree,
         data,

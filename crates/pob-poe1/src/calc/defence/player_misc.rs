@@ -60,7 +60,9 @@ fn collect_requirements(env: &Env<'_>) -> Vec<[f64; 3]> {
         {
             continue;
         }
-        for spec in group.gems.iter().filter(|g| g.enabled) {
+        // Granted skills have no requirements.
+        let gems = group.gems.iter().filter(|_| group.source.is_none());
+        for spec in gems.filter(|g| g.enabled) {
             let Some(gem) = crate::calc::buffs::gems::resolve_gem(env.data, spec) else {
                 continue;
             };

@@ -2,7 +2,7 @@
 
 use serde_json::Value;
 
-use crate::{Gear, Spec, TestResult, data, run};
+use crate::{Gear, Spec, TestResult, data, item, run};
 
 use crate::calc::fixtures::{START_NODE, SkillSpec, add_skill, eval_groups, spell_group};
 
@@ -15,8 +15,14 @@ fn group(attrs: &str, name: &str) -> String {
     )
 }
 
-fn armour(groups: &str) -> Res<f64> {
+/// Armour with `lines` on the weapon.
+fn armour(lines: &[&str], groups: &str) -> Res<f64> {
+    let gear = [Gear {
+        slot: "Weapon 1",
+        text: item("Rusted Sword", lines),
+    }];
     let spec = Spec {
+        gear: &gear,
         groups,
         ..Spec::default()
     };
@@ -26,19 +32,16 @@ fn armour(groups: &str) -> Res<f64> {
 #[test]
 fn item_granted_skill_takes_supports_of_other_groups_in_its_slot() -> TestResult {
     let slot = "slot=\"Weapon 1\"";
-    let granted = group(
-        &format!("{slot} source=\"Item:1:Test Staff\""),
-        "Determination",
-    );
+    let granted = ["Grants Level 1 Determination"];
     let support = group(slot, "TestAuraSupport");
-    assert_eq!(armour(&granted)?, 100.0);
-    assert_eq!(armour(&format!("{granted}{support}"))?, 150.0);
+    assert_eq!(armour(&granted, "")?, 100.0);
+    assert_eq!(armour(&granted, &support)?, 150.0);
     // A support in another slot does not link.
     let other = group("slot=\"Helmet\"", "TestAuraSupport");
-    assert_eq!(armour(&format!("{granted}{other}"))?, 100.0);
+    assert_eq!(armour(&granted, &other)?, 100.0);
     // A skill gem group, not granted by an item, only uses its own supports.
     let own = group(slot, "Determination");
-    assert_eq!(armour(&format!("{own}{support}"))?, 100.0);
+    assert_eq!(armour(&[], &format!("{own}{support}"))?, 100.0);
     Ok(())
 }
 
