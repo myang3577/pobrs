@@ -72,11 +72,7 @@ function BuildHeaderControls({ build, edits }: BuildHeaderControlsProps): JSX.El
   return (
     <div className="header-editors" role="group" aria-label="Build header controls">
       <ClassPortrait ascendClassName={build.ascend_class_name} className={currentClass} />
-      <PointSummary
-        counts={build.allocation_counts}
-        weaponSet1={build.weapon_set1_nodes.length}
-        weaponSet2={build.weapon_set2_nodes.length}
-      />
+      <PointSummary counts={build.allocation_counts} />
       <div className="header-field">
         <span className="muted">Lv</span>
         <ConfigNumberInput

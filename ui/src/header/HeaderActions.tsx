@@ -31,7 +31,7 @@ function HeaderActions({
       <NewBuildButton onNewBuild={onNewBuild} />
       <HistoryButtons build={build} edits={edits} />
       {savedNotice !== "" && (
-        <span role="status" className="badge ok">
+        <span role="status" className="badge ok saved-notice">
           {savedNotice}
         </span>
       )}

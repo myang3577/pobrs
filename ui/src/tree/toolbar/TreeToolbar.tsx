@@ -12,6 +12,7 @@ import type { JSX, KeyboardEvent, ReactNode, RefObject } from "react";
 import { AllocModeToggle } from "./AllocModeToggle";
 import { NodePowerControl } from "./NodePowerControl";
 import type { NodePowerState } from "./NodePowerControl";
+import { WeaponSetPoints } from "./PointSummary";
 import { memo } from "react";
 
 interface TreeToolbarProps {
@@ -64,7 +65,8 @@ function handleSearchKey(
 
 /**
  * The bar under the passive tree, like the bottom bar of upstream `TreeTab.lua`: the extras, node
- * search with Prev, Next, and Clear, zoom, view reset, allocation mode, node power, and counts.
+ * search with Prev, Next, and Clear, zoom, view reset, allocation mode and weapon
+ * set points, node power, and counts.
  */
 function TreeToolbarView(props: TreeToolbarProps): JSX.Element {
   const { query, nodes, allocated, allocationCounts, matchCount } = props;
@@ -117,6 +119,9 @@ function TreeToolbarView(props: TreeToolbarProps): JSX.Element {
           allocMode={props.allocMode ?? 0}
           onChange={props.onAllocMode}
         />
+      )}
+      {allocationCounts?.weapon_sets !== undefined && (
+        <WeaponSetPoints sets={allocationCounts.weapon_sets} />
       )}
       {power !== undefined && <NodePowerControl power={power} />}
       <span className="muted">

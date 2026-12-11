@@ -54,6 +54,23 @@ function gameSwitcher(game: Game, onSwitchGame: (game: Game) => void): JSX.Eleme
   );
 }
 
+/** The build name. It is orange with a dot while the build has unsaved changes. */
+function buildNameBadge(build: BuildView): JSX.Element {
+  const name = build.active_build_name ?? "Untitled";
+  return (
+    <>
+      <span className="badge build-name" data-dirty={build.is_dirty} title={name}>
+        {name}
+      </span>
+      {build.is_dirty && (
+        <span className="visually-hidden" role="status">
+          Unsaved changes
+        </span>
+      )}
+    </>
+  );
+}
+
 /**
  * The one-row top bar, like upstream `Build.lua`: game switcher, build file actions, build name,
  * character controls, export, and help. A warning shows only when the game data is not loaded.
@@ -97,14 +114,7 @@ function Header({
           setBuildsOpen(true);
         }}
       />
-      {build !== undefined && (
-        <span className="badge build-name">{build.active_build_name ?? "Untitled"}</span>
-      )}
-      {build?.is_dirty === true && (
-        <span className="badge warn" role="status">
-          Unsaved changes
-        </span>
-      )}
+      {build !== undefined && buildNameBadge(build)}
       {build !== undefined && <BuildHeaderControls build={build} edits={edits} />}
       <div className="header-end">
         {missingData && (

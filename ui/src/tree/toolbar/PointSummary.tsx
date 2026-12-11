@@ -7,28 +7,10 @@
 import type { AllocationCounts, WeaponSetCounts } from "../../backend/types";
 import type { JSX } from "react";
 
-interface PointSummaryProps {
-  readonly counts: AllocationCounts;
-  /** Nodes of weapon set 1. `PoE` 2 only. Used when `counts` has no weapon set counts. */
-  readonly weaponSet1: number;
-  /** Nodes of weapon set 2. `PoE` 2 only. Used when `counts` has no weapon set counts. */
-  readonly weaponSet2: number;
-}
-
-/**
- * Passive points that count against the normal budget. Upstream `Build.lua` takes the points used
- * less the smaller weapon set, so paired weapon set nodes do not count twice. The backend sends
- * this value with the weapon set counts.
- */
-function budgetPoints(counts: AllocationCounts, sets: WeaponSetCounts): number {
-  if (counts.weapon_sets !== undefined) {
-    return counts.budget_points;
-  }
-  return Math.max(0, counts.budget_points - Math.min(sets.set1, sets.set2));
-}
-
 interface BudgetProps {
   readonly label: string;
+  /** The full name of the points, for the tooltip. */
+  readonly title: string;
   readonly used: number;
   /** The budget. Zero shows only `used`. */
   readonly max: number;
@@ -42,37 +24,59 @@ function budgetText(used: number, max: number): string {
 }
 
 /** One point count. Over the budget, it shows in red like upstream. */
-function Budget({ label, used, max }: BudgetProps): JSX.Element {
+function Budget({ label, title, used, max }: BudgetProps): JSX.Element {
   if (max > 0 && used > max) {
     return (
-      <span className="tree-points point-summary-over" title="Over the point budget">
+      <span className="tree-points point-summary-over" title={`${title}: over the budget`}>
         {label}: {budgetText(used, max)}
       </span>
     );
   }
   return (
-    <span className="tree-points">
+    <span className="tree-points" title={title}>
       {label}: {budgetText(used, max)}
     </span>
   );
 }
 
 /**
- * The point counts and budgets of the active tree, like upstream `Build.lua`. The ascendancy and
- * weapon set counts show only above zero, so a new build shows one count.
+ * The passive and ascendancy points and budgets of the active tree, like upstream `Build.lua`.
+ * The ascendancy count shows only above zero, so a new build shows one count.
  */
-function PointSummary({ counts, weaponSet1, weaponSet2 }: PointSummaryProps): JSX.Element {
-  const sets = counts.weapon_sets ?? { max: 0, set1: weaponSet1, set2: weaponSet2 };
+function PointSummary({ counts }: { readonly counts: AllocationCounts }): JSX.Element {
   return (
     <>
-      <Budget label="Allocated" used={budgetPoints(counts, sets)} max={counts.max_points} />
+      <Budget
+        label="Allocated"
+        title="Passive points"
+        used={counts.budget_points}
+        max={counts.max_points}
+      />
       {counts.ascendancy > 0 && (
-        <Budget label="Ascendancy" used={counts.ascendancy} max={counts.max_ascendancy} />
+        <Budget
+          label="Asc"
+          title="Ascendancy points"
+          used={counts.ascendancy}
+          max={counts.max_ascendancy}
+        />
       )}
-      {sets.set1 > 0 && <Budget label="Weapon Set 1" used={sets.set1} max={sets.max} />}
-      {sets.set2 > 0 && <Budget label="Weapon Set 2" used={sets.set2} max={sets.max} />}
     </>
   );
 }
 
-export { PointSummary };
+/** The weapon set points of a `PoE` 2 tree. Each count shows only above zero. */
+function WeaponSetPoints({ sets }: { readonly sets: WeaponSetCounts }): JSX.Element {
+  const { max, set1, set2 } = sets;
+  return (
+    <>
+      {set1 > 0 && (
+        <Budget label="Weapon Set 1" title="Weapon set 1 points" used={set1} max={max} />
+      )}
+      {set2 > 0 && (
+        <Budget label="Weapon Set 2" title="Weapon set 2 points" used={set2} max={max} />
+      )}
+    </>
+  );
+}
+
+export { PointSummary, WeaponSetPoints };

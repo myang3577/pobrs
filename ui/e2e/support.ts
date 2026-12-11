@@ -277,6 +277,7 @@ export {
   openLoadedBuild,
   openLoadedPoe2Build,
   openTab,
+  renameActiveSet,
   readText,
   saveBuildAs,
   searchAndClickTreeNode,
