@@ -4,7 +4,7 @@ use serde_json::{Value, json};
 
 use super::{NO_BOSS, eval_skill};
 use crate::common::builders::num;
-use crate::common::{eval_build_with_data, fire_spell, map_entry, skill_with_stat_map};
+use crate::common::{eval_build_with_data, fire_spell, map_entry, skill_def, skill_with_stat_map};
 use crate::skills::minions::summoned::minion_data;
 
 /// A fire spell with 100 damage and 10% critical hit chance.
@@ -109,6 +109,17 @@ fn projectile_speed_can_also_increase_projectile_damage() -> Result<(), String> 
     constants.push(json!({ "key": "speed_applies", "value": 1 }));
     let out = eval_skill(&spell(&json!(constants)), &mods, "")?;
     assert_eq!(num(&out, "AverageHit")?, 130.0);
+    Ok(())
+}
+
+#[test]
+fn only_a_skill_that_hits_has_a_hit_damage_multiplier() -> Result<(), String> {
+    let hit = eval_skill(&crit_spell(), &[], "")?;
+    assert_eq!(num(&hit, "allMult")?, 1.0);
+    let none = eval_skill(&crit_spell(), &["Deal no Damage"], "")?;
+    assert!(none.number("allMult").is_none());
+    let curse = skill_def("Curse", Some(1.0), &["Spell"], &["spell"], &json!([]));
+    assert!(eval_skill(&curse, &[], "")?.number("allMult").is_none());
     Ok(())
 }
 

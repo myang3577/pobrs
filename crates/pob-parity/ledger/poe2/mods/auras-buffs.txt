@@ -1,3 +1,0 @@
-poe2/mods/#% increased Area of Effect of Aura Skills
-poe2/mods/Aura Skills have #% increased Magnitudes
-poe2/mods/Buffs on you expire #% slower

@@ -1,6 +1,0 @@
-poe2/mods/+# to Level of Enfeeble Skills
-poe2/mods/+# to Level of Vulnerability Skills
-poe2/mods/+# to Level of all Contagion Skills
-poe2/mods/+# to Level of all Enfeeble Skills
-poe2/mods/+# to Level of all Skeletal Arsonist Skills
-poe2/mods/+# to Level of all Wolf Pack Skills
