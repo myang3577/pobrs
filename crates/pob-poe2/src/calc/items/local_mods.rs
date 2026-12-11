@@ -60,28 +60,13 @@ pub(super) fn is_local_item_mod(
     locals: &mut Locals,
     lower: &str,
 ) -> bool {
-    if is_local_spirit(m) {
-        match ctx.spirit_source {
-            SpiritSource::Header => return true,
-            SpiritSource::Base => {
-                locals.add(m);
-                return true;
-            }
-            SpiritSource::None => {}
-        }
-    }
-    if m.name == "NoAttributeRequirements" && m.mod_type == ModType::Flag {
-        locals.no_attr_reqs = true;
+    if is_local_spirit(m) && add_local_spirit(ctx, m, locals) {
         return true;
     }
-    if m.name == "AttributeRequirementsConverted" && m.mod_type == ModType::Flag {
-        locals.attr_reqs_converted = true;
+    if ctx.is_weapon() && locals.add_weapon_data(m) {
         return true;
     }
-    if matches!(
-        m.name.as_str(),
-        "SocketedAugmentItemEffect" | "SocketedRuneEffect" | "SocketedSoulCoreEffect"
-    ) {
+    if add_item_rule(m, locals) {
         return true;
     }
     if is_local_req(m)
@@ -93,6 +78,25 @@ pub(super) fn is_local_item_mod(
         return true;
     }
     false
+}
+
+/// Adds a modifier that changes a rule of the item. Returns `false` for another modifier.
+fn add_item_rule(m: &Mod, locals: &mut Locals) -> bool {
+    match (m.name.as_str(), m.mod_type) {
+        ("NoAttributeRequirements", ModType::Flag) => locals.no_attr_reqs = true,
+        ("AttributeRequirementsConverted", ModType::Flag) => locals.attr_reqs_converted = true,
+        ("SocketedAugmentItemEffect" | "SocketedRuneEffect" | "SocketedSoulCoreEffect", _) => {}
+        _ => return false,
+    }
+    true
+}
+
+/// Adds a spirit modifier to the spirit of the item. Returns `false` for an item without spirit.
+fn add_local_spirit(ctx: &ItemContext, m: &Mod, locals: &mut Locals) -> bool {
+    if ctx.spirit_source == SpiritSource::Base {
+        locals.add(m);
+    }
+    ctx.spirit_source != SpiritSource::None
 }
 
 fn is_local_req(m: &Mod) -> bool {
@@ -147,7 +151,16 @@ fn is_local_weapon(m: &Mod, lower_text: &str) -> bool {
             || WEAPON_DAMAGE
                 .iter()
                 .any(|kind| m.name == format!("Local{kind}Damage")));
-    is_damage_add || is_phys_inc || is_speed || is_reload_speed || is_crit || is_local_inc
+    let is_range = m.mod_type == ModType::Base
+        && matches!(m.name.as_str(), "WeaponRange" | "WeaponRangeMetre");
+    is_damage_add
+        || is_phys_inc
+        || is_speed
+        || is_reload_speed
+        || is_crit
+        || is_local_inc
+        || is_range
+        || m.name.starts_with("AlternateQualityLocal")
 }
 
 #[cfg(test)]

@@ -7,6 +7,7 @@ pub(super) mod condition_effects;
 pub(super) mod curses;
 pub(super) mod effects;
 mod enemy;
+pub(super) mod equipment;
 mod flasks;
 mod mageblood;
 mod minions;

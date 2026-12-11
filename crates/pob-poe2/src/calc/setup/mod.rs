@@ -209,6 +209,7 @@ pub(super) fn build_env(
     {
         env.db.state.set_condition("HollowPalm", true);
     }
+    config::equipment::apply(&mut env);
     apply_gem_info(&mut env, doc, data);
     items::apply_bonus_effects(&mut env);
     env

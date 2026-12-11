@@ -16,7 +16,11 @@ pub(super) fn resolve(mut modifier: Mod, slot: &str) -> Option<Mod> {
         let text = match tag {
             ModTag::SlotNumber { num } if *num != number => return None,
             ModTag::Condition { var, .. } => var,
-            ModTag::Multiplier(tag) => &mut tag.var,
+            ModTag::Multiplier(tag) => {
+                // The player wears the item.
+                tag.actor.take_if(|actor| actor == "player");
+                &mut tag.var
+            }
             ModTag::MultiplierThreshold(tag) => &mut tag.var,
             ModTag::ItemCondition(tag) => &mut tag.item_slot,
             ModTag::SlotName { slot_name, .. } => slot_name,

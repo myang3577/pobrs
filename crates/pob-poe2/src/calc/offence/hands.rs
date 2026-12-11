@@ -1,6 +1,6 @@
 //! Per-hand and offhand shield pass evaluation and dual-wield combination.
 
-use pob_core::mod_db::{EvalConfig, ModDB, ModStore, ModType};
+use pob_core::mod_db::{EvalConfig, ModDB, ModStore, ModType, ModValue};
 use pob_data_gen::game_data::SkillLevelDef;
 
 use super::accuracy::{AttackAccuracy, HitChanceResult, attack_hit_chance, enemy_block_chance};
@@ -263,6 +263,18 @@ fn hit_chance_result(ctx: &PassContext<'_>, cfg: &EvalConfig) -> HitChanceResult
     }
 }
 
+/// Base critical hit chance of a weapon. `WeaponBaseCritChance` replaces it
+/// (`CalcOffence.lua:2670-2690`).
+fn weapon_crit_chance(ctx: &PassContext<'_>, weapon: &Weapon) -> f64 {
+    let base_chance = ctx
+        .db
+        .override_val(&["WeaponBaseCritChance"], &EvalConfig::default());
+    match base_chance {
+        Some(ModValue::Number(chance)) if weapon.kind != "None" => chance,
+        _ => weapon.crit_chance,
+    }
+}
+
 pub(super) fn eval_hand_pass(
     ctx: &PassContext<'_>,
     weapon: Option<&Weapon>,
@@ -290,7 +302,7 @@ pub(super) fn eval_hand_pass(
     // (`CalcOffence.lua:2540-2542`).
     let base_crit = if is_attack {
         ctx.skill_crit_chance()
-            .unwrap_or_else(|| weapon.map_or(0.0, |w| w.crit_chance))
+            .unwrap_or_else(|| weapon.map_or(0.0, |w| weapon_crit_chance(ctx, w)))
     } else {
         ctx.skill_crit_chance().unwrap_or(0.0)
     };

@@ -2,7 +2,7 @@
 
 use std::collections::{BTreeMap, HashMap};
 
-use pob_core::mod_db::{Mod, ModStore, ModTag, ModType};
+use pob_core::mod_db::{Mod, ModStore, ModTag, ModType, ModValue};
 use pob_data_gen::game_data::{BaseItemDef, WeaponStats};
 
 use super::super::setup::Env;
@@ -23,6 +23,8 @@ pub(in crate::calc) struct Gear {
     pub charms_equipped: u32,
     /// True when the active offhand slot (`Weapon 2` / `Weapon 2 Swap`) holds a shield.
     pub has_shield: bool,
+    /// Whether any item is in the active off-hand slot.
+    pub off_hand_item: bool,
     /// Main hand weapon.
     pub weapon: Option<Weapon>,
     /// Off-hand weapon, when dual wielding.
@@ -119,9 +121,33 @@ pub(super) struct Locals {
     pub no_attr_reqs: bool,
     pub attr_reqs_converted: bool,
     pub weapon_accuracy: f64,
+    /// Values of the weapon that lines set (`WeaponData`). `None` for a value that is removed.
+    pub weapon_data: HashMap<String, Option<f64>>,
 }
 
 impl Locals {
+    /// Adds a value that replaces one of the weapon. Returns `false` for another modifier.
+    pub(super) fn add_weapon_data(&mut self, m: &Mod) -> bool {
+        let ModValue::ListEntry(entry) = &m.value else {
+            return false;
+        };
+        let Some(ModValue::Text(key)) = entry.get("key").filter(|_| m.name == "WeaponData") else {
+            return false;
+        };
+        let value = match entry.get("value") {
+            Some(ModValue::Bool(set)) => Some(f64::from(u8::from(*set))),
+            value => value.and_then(ModValue::as_number),
+        };
+        self.weapon_data.insert(key.clone(), value);
+        true
+    }
+
+    /// Bonus of a line for each `step` percent of `quality` (`AlternateQualityLocal<name>`).
+    fn per_quality(&self, name: &str, mod_type: ModType, step: f64, quality: f64) -> f64 {
+        let name = format!("AlternateQualityLocal{name}");
+        (quality / step * self.get(&name, mod_type)).floor()
+    }
+
     pub(super) fn add(&mut self, m: &Mod) {
         if let Some(value) = m.value.as_number() {
             *self.sums.entry((m.name.clone(), m.mod_type)).or_default() += value;
@@ -328,7 +354,12 @@ pub(super) fn record_base_equipment(
     } else if let Some(weapon) = base.weapon.as_ref() {
         let built = weapon_data(weapon, &base.item_type, locals, quality);
         match hand_condition {
-            Some("MainHandAttack") => env.gear.weapon = Some(built),
+            Some("MainHandAttack") => {
+                if locals.weapon_data.contains_key("countsAsDualWielding") {
+                    env.gear.offhand = Some(built.clone());
+                }
+                env.gear.weapon = Some(built);
+            }
             Some("OffHandAttack") => env.gear.offhand = Some(built),
             _ => {}
         }
@@ -359,17 +390,26 @@ pub(super) fn weapon_data(base: &WeaponStats, kind: &str, l: &Locals, quality: f
                         / 100.0
                 }
             };
-            let add_min = l.get(&format!("{kind}Min"), ModType::Base);
-            let add_max = l.get(&format!("{kind}Max"), ModType::Base);
-            (
-                ((min + add_min) * scale).round(),
-                ((max + add_max) * scale).round(),
-            )
+            let damage = |bound: &str, base: f64| {
+                let name = format!("{kind}{bound}");
+                let added = l.get(&name, ModType::Base);
+                match l.weapon_data.get(&name) {
+                    Some(value) => value.unwrap_or(0.0),
+                    None => ((base + added) * scale).round(),
+                }
+            };
+            (damage("Min", min), damage("Max", max))
         })
         .collect();
     let crit_base = base.crit_chance_base + l.get("CritChance", ModType::Base);
-    let crit_inc = l.get("CritChance", ModType::Inc);
-    let speed_inc = l.get("Speed", ModType::Inc);
+    let crit_inc = l.get("CritChance", ModType::Inc)
+        + l.per_quality("CritChancePer4Quality", ModType::Inc, 4.0, quality);
+    let crit_chance = round_to(crit_base * (1.0 + crit_inc / 100.0), 2);
+    let speed_inc = l.get("Speed", ModType::Inc)
+        + l.per_quality("AttackSpeedPer8Quality", ModType::Inc, 8.0, quality);
+    let range_bonus = l.get("WeaponRange", ModType::Base)
+        + 10.0 * l.get("WeaponRangeMetre", ModType::Base)
+        + l.per_quality("WeaponRangePer10Quality", ModType::Base, 10.0, quality);
     let reload_inc = l.get("ReloadSpeed", ModType::Inc) + speed_inc;
     let reload_time = base
         .reload_time_base
@@ -377,10 +417,15 @@ pub(super) fn weapon_data(base: &WeaponStats, kind: &str, l: &Locals, quality: f
     Weapon {
         kind: kind.to_owned(),
         damage,
-        crit_chance: round_to(crit_base * (1.0 + crit_inc / 100.0), 2),
+        crit_chance: l
+            .weapon_data
+            .get("CritChance")
+            .copied()
+            .flatten()
+            .unwrap_or(crit_chance),
         attack_rate: round_to(base.attack_rate_base * (1.0 + speed_inc / 100.0), 2),
         local_speed_inc: speed_inc,
-        range: base.range,
+        range: base.range + range_bonus,
         reload_time,
         accuracy: l.weapon_accuracy,
     }

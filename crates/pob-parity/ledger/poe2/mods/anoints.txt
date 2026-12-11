@@ -4,6 +4,5 @@ poe2/mods/Allocates Asceticism
 poe2/mods/Allocates Carved Earth
 poe2/mods/Allocates Falcon Dive
 poe2/mods/Allocates Full Salvo
-poe2/mods/Allocates One with the River
 poe2/mods/Allocates One with the Storm
 poe2/mods/Allocates Supportive Ancestors

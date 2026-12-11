@@ -1,5 +1,3 @@
 poe2/uniques/Adonia's Ego
 poe2/uniques/Quecholli
-poe2/uniques/Skysliver
 poe2/uniques/The Lethal Draw
-poe2/uniques/The Sentry

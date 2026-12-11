@@ -39,6 +39,10 @@ use super::tree::RadiusLine;
 use crate::item::{Item, LineFlag};
 use crate::mod_parser::parse_mod_with_source;
 
+/// Line of an item whose idols do not need `CanUseBonded`.
+const BONDED_IDOLS: &str =
+    "Idols socketed in this item gain the benefits of their Bonded modifiers";
+
 /// An equipped item whose `Bonded:` lines and gear totals await `CanUseBonded` resolution.
 pub(super) struct DeferredBondedItem {
     slot: String,
@@ -296,16 +300,19 @@ fn apply_item(
         None
     };
     let base = find_base(data, &item);
-    item_counts::count_item(env, &item, base, slot.trim_end_matches(" Swap"));
+    let plain_slot = slot.trim_end_matches(" Swap");
+    item_counts::count_item(env, &item, base, plain_slot);
+    item_counts::count_augments(env, &item, plain_slot, &data.runes);
+    env.gear.off_hand_item |= slot.starts_with("Weapon 2");
     let filled_source = source_item.as_ref().unwrap_or(&item);
     let filled = filled_source
         .runes
         .iter()
         .filter(|r| !r.is_empty() && *r != "None");
-    let spirit_source = if item.spirit.is_some() {
-        SpiritSource::Header
-    } else if base.and_then(|b| b.spirit).is_some() {
+    let spirit_source = if base.and_then(|b| b.spirit).is_some() {
         SpiritSource::Base
+    } else if item.spirit.is_some() {
+        SpiritSource::Header
     } else {
         SpiritSource::None
     };
@@ -333,7 +340,6 @@ fn apply_item(
             let other_base = find_base(data, other).map(|b| (b, data));
             apply_item_lines(env, &ctx, other_base, other, &mut locals, &mut bonded_lines);
         }
-        apply_extra_skill_only(env, &ctx, base.map(|b| (b, data)), &item);
     } else {
         let item_base = base.map(|b| (b, data));
         apply_item_lines(env, &ctx, item_base, &item, &mut locals, &mut bonded_lines);
@@ -360,43 +366,25 @@ fn apply_item_lines(
     bonded_lines: &mut Vec<(String, String, f64)>,
 ) {
     let scaling = RuneScaling::new(source_item, base_data);
-    for line in scaling
-        .lines(source_item)
-        .into_iter()
-        .filter(|l| !l.has(LineFlag::Disabled))
-    {
+    let mut lines = scaling.lines(source_item);
+    lines.retain(|line| !line.has(LineFlag::Disabled));
+    let idols_are_bonded = lines
+        .iter()
+        .any(|line| line.line.trim().eq_ignore_ascii_case(BONDED_IDOLS));
+    for line in lines {
         let text = scaling.line_text(line);
         if text.trim().eq_ignore_ascii_case("Reflects opposite Ring") {
             continue;
         }
+        let is_idol = line.augment_kind.as_deref() == Some("Idol");
         if let Some(body) = strip_bonded(&text) {
+            if idols_are_bonded && is_idol {
+                apply_line(env, ctx, body, locals, scaling.mod_scale(line));
+                continue;
+            }
             bonded_lines.push((text.clone(), body.to_owned(), scaling.mod_scale(line)));
         } else {
             apply_line(env, ctx, &text, locals, scaling.mod_scale(line));
-        }
-    }
-}
-
-fn apply_extra_skill_only(
-    env: &mut Env,
-    ctx: &ItemContext,
-    base_data: Option<(&BaseItemDef, &GameDataBundle)>,
-    item: &Item,
-) {
-    let scaling = RuneScaling::new(item, base_data);
-    for line in scaling
-        .lines(item)
-        .into_iter()
-        .filter(|l| !l.has(LineFlag::Disabled))
-    {
-        let text = scaling.line_text(line);
-        let parsed = parse_mod_with_source(&text, &ctx.source);
-        if parsed.is_complete() {
-            for m in parsed.mods {
-                if m.name == "ExtraSkill" {
-                    env.db.add_mod(m);
-                }
-            }
         }
     }
 }
@@ -409,12 +397,10 @@ fn finalize_item(
     ctx: &ItemContext,
     locals: &Locals,
 ) {
-    let spirit_value = item.spirit.or_else(|| {
-        base.and_then(|b| b.spirit).map(|bs| {
-            let base_spirit = bs + locals.get("Spirit", ModType::Base);
-            let inc = locals.get("Spirit", ModType::Inc);
-            (base_spirit * (1.0 + inc / 100.0)).round()
-        })
+    let spirit_value = base.and_then(|b| b.spirit).map_or(item.spirit, |bs| {
+        let base_spirit = bs + locals.get("Spirit", ModType::Base);
+        let inc = locals.get("Spirit", ModType::Inc);
+        Some((base_spirit * (1.0 + inc / 100.0)).round())
     });
     if let Some(spirit) = spirit_value {
         env.db

@@ -18,6 +18,7 @@ use pob_data_gen::constants::{Poe2Constants, register_high_precision_mods};
 use pob_data_gen::game_data::{GameDataBundle, SkillDef};
 
 use super::{MainSkill, MinionUse, enabled_groups, group_active_skills};
+use crate::calc::config::equipment::weapon_conditions;
 use crate::calc::offence::{ResolvedSkill, apply_minion_skill_conditions, resolve_skill};
 use crate::calc::setup::Env;
 use crate::calc::{defence, ehp};
@@ -148,7 +149,12 @@ fn minion_env<'a>(
     let weapon = gear
         .weapon
         .get_or_insert_with(|| base::minion_weapon(kind, level, constants));
-    for condition in base::weapon_conditions(&weapon.kind) {
+    let mut conditions = weapon_conditions(&weapon.kind);
+    conditions.push("OffHandIsEmpty".to_owned());
+    if weapon.kind == "None" {
+        conditions.push("Unencumbered".to_owned());
+    }
+    for condition in conditions {
         db.state.set_condition(&condition, true);
     }
     db.add_list(&minion_modifiers(

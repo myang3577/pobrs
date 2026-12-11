@@ -1,5 +1,3 @@
-poe2/mods/+# to Weapon Range
 poe2/mods/Can't use other Rings
 poe2/mods/Counts as Dual Wielding
-poe2/mods/Dance with Death
 poe2/mods/Your Spells are disabled
