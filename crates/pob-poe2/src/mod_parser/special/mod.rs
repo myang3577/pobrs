@@ -3,6 +3,7 @@
 mod ailment_and_life;
 mod extra;
 mod minion;
+mod wither;
 
 use std::collections::BTreeMap;
 
@@ -428,6 +429,7 @@ pub(super) fn parse_extra_special(lower: &str) -> Option<ParseResult> {
     super::defence::parse_bloodbarrier(lower)
         .or_else(|| super::defence::parse_taken_as(lower))
         .or_else(|| super::tables::ignite_sources::parse_presence_ignite(lower))
+        .or_else(|| wither::parse_wither(lower))
         .or_else(|| extra::parse_real_build_line(lower))
 }
 

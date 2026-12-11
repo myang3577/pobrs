@@ -294,7 +294,9 @@ fn apply_withered(env: &mut Env, cfg: &EvalConfig) {
     if stacks <= 0.0 {
         return;
     }
-    let per_stack = env.db.max_val(&["WitherEffectStack"], cfg).unwrap_or(5.0);
+    let Some(per_stack) = env.db.max_val(&["WitherEffectStack"], cfg) else {
+        return;
+    };
     env.enemy_db.add_mod(
         Mod::number("DamageTakenOverTime", ModType::Inc, per_stack * stacks)
             .with_source("Withered"),

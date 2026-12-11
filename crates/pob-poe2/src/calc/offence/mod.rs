@@ -98,6 +98,7 @@ fn prepare_skill_setup<'a>(
             .insert("totemLifeMult".to_owned(), totem.life_mult);
     }
     setup.apply_scalars(&base_db);
+    setup.apply_skill_data(&base_db, &base_cfg);
     apply_channel_hit_time(&main.skill.id, &mut setup);
     let _ = setup.stat_set_index;
     base_db.add_list(&setup.mods);

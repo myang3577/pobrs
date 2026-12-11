@@ -145,6 +145,11 @@ fn eval_hand_speed(
         ctx.db,
         cfg,
     );
+    let triggered = ctx.setup.data.get("triggered").is_some_and(|v| *v != 0.0);
+    if triggered && !is_attack && ctx.main.skill.cast_time == Some(0.0) {
+        // Only the cooldown limits a triggered skill without a source (`CalcOffence.lua:2999`).
+        spd = f64::INFINITY;
+    }
     if cfg.base_flags.contains("warcry") {
         // Upstream applies the action speed in `calcWarcryCastTime` and again to self-cast
         // skills (`CalcOffence.lua:2977-2986`).
@@ -259,6 +264,31 @@ pub(super) fn crit_store(db: &dyn ModStore, uncapped: Option<f64>) -> ModDB<'_> 
     hand_db
 }
 
+/// Chance of a hand pass to hit the enemy.
+fn hit_chance_result(ctx: &PassContext<'_>, cfg: &EvalConfig) -> HitChanceResult {
+    let is_attack = cfg.flags.contains(ModFlags::ATTACK);
+    if is_attack && is_fake_hit(cfg) {
+        // A fake hit cannot miss because it is not a hit (`CalcOffence.lua:2914-2916`).
+        HitChanceResult {
+            acc_hit: 100.0,
+            hit_chance: 100.0,
+            uncapped_acc_hit: None,
+            ..attack_hit_chance(ctx.env, ctx.db, cfg)
+        }
+    } else if is_attack {
+        attack_hit_chance(ctx.env, ctx.db, cfg)
+    } else {
+        let enemy_block = enemy_block_chance(ctx.env, ctx.db, cfg, false);
+        HitChanceResult {
+            acc_hit: 100.0,
+            hit_chance: 100.0 * (1.0 - enemy_block / 100.0),
+            uncapped_acc_hit: None,
+            accuracy: None,
+            enemy_block,
+        }
+    }
+}
+
 pub(super) fn eval_hand_pass(
     ctx: &PassContext<'_>,
     weapon: Option<&Weapon>,
@@ -280,18 +310,7 @@ pub(super) fn eval_hand_pass(
     let reload = hand_speed.reload;
     let time = if spd > 0.0 { 1.0 / spd } else { 0.0 };
 
-    let hit_res = if is_attack {
-        attack_hit_chance(ctx.env, ctx.db, &cfg)
-    } else {
-        let enemy_block = enemy_block_chance(ctx.env, ctx.db, &cfg, false);
-        HitChanceResult {
-            acc_hit: 100.0,
-            hit_chance: 100.0 * (1.0 - enemy_block / 100.0),
-            uncapped_acc_hit: None,
-            accuracy: None,
-            enemy_block,
-        }
-    };
+    let hit_res = hit_chance_result(ctx, &cfg);
     let hand_db = crit_store(ctx.db, hit_res.uncapped_acc_hit);
     // The crit chance of the skill level replaces the weapon crit chance
     // (`CalcOffence.lua:2540-2542`).

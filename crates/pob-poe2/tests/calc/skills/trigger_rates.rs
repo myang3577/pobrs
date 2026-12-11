@@ -3,7 +3,7 @@
 use pob_poe2::calc::CalcOutput;
 use serde_json::{Value, json};
 
-use crate::common::builders::{eval_fixture, mod_json, num, tree_and_constants};
+use crate::common::builders::{eval_fixture, mod_json, num, tree_and_constants, weapon_base};
 use crate::common::skill_def;
 
 const DODGE_SUPPORT: &str = "SupportMetaCastOnDodgePlayer";
@@ -309,5 +309,84 @@ fn fake_hits_only_ignite() -> Result<(), String> {
     near(num(&out, "TotalDPS")?, 0.0)?;
     near(num(&out, "HeavyStunBuildupAvg")?, 0.0)?;
     assert!(num(&out, "IgniteDPS")? > 0.0);
+    Ok(())
+}
+
+/// Evaluates the one skill of a build without equipped items.
+fn eval_alone(skill: &Value, config: &str) -> Result<CalcOutput, String> {
+    let (tree, constants) = tree_and_constants(&[])?;
+    let none = json!([]);
+    let id = skill["id"].as_str().unwrap_or_default();
+    let xml = format!(
+        r#"<Skill mainActiveSkill="1" enabled="true"><Gem nameSpec="{id}" skillId="{id}" level="1" enabled="true"/></Skill>"#
+    );
+    let skills = json!([skill]);
+    let bundle = (&none, &none, &skills);
+    eval_fixture(&tree, &constants, bundle, "", &xml, config)
+}
+
+#[test]
+fn fake_hits_of_attacks_cannot_miss() -> Result<(), String> {
+    let cloud = |flags: &[&str]| skill_def("Cloud", None, &["Attack"], flags, &json!([]));
+    let config = r#"<Input name="enemyEvasion" number="100000"/>"#;
+    let hit = eval_alone(&cloud(&["attack", "hit"]), config)?;
+    assert!(num(&hit, "HitChance")? < 100.0);
+    let fake = eval_alone(&cloud(&["attack", "hit", "fakeHit"]), config)?;
+    near(num(&fake, "HitChance")?, 100.0)
+}
+
+#[test]
+fn a_triggered_skill_without_a_source_has_the_speed_of_its_cooldown() -> Result<(), String> {
+    let mut triggered = skill_def(
+        "ElementalExpressionTriggeredPlayer",
+        Some(0.0),
+        &["Spell", "Damage"],
+        &["spell", "hit"],
+        &json!([]),
+    );
+    triggered["name"] = json!("Elemental Expression");
+    let triggered = with_level(triggered, "cooldown", 0.2);
+    let line = mods("Trigger Elemental Expression on Melee Critical Hit");
+    // The cooldown rounds up to 7 server ticks.
+    let out = eval_alone(&triggered, &line)?;
+    near(num(&out, "Speed")?, 30.303_030_303_030_3 / 7.0)?;
+    let untriggered = eval_alone(&triggered, "")?;
+    near(num(&untriggered, "Speed")?, 0.0)
+}
+
+#[test]
+fn the_default_attack_of_the_weapon_triggers_skills() -> Result<(), String> {
+    let mut blade = skill_def(
+        "RainOfBladesTriggeredPlayer",
+        Some(1.0),
+        &["Attack", "Damage", "InbuiltTrigger", "Triggered"],
+        &["attack", "hit"],
+        &json!([]),
+    );
+    blade["name"] = json!("Falling Blade");
+    let shot = skill_def(
+        "MeleeBowPlayer",
+        None,
+        &["Attack", "Projectile"],
+        &["attack", "hit", "projectile"],
+        &json!([]),
+    );
+    let (tree, constants) = tree_and_constants(&[])?;
+    let none = json!([]);
+    let skills = json!([blade, shot]);
+    let bases = json!([weapon_base("Test Bow", "Bow", 10.0, 5.0, 1.5, None)]);
+    let items = "<Items activeItemSet=\"1\"><Item id=\"1\">Rarity: NORMAL\nTest Bow</Item><ItemSet id=\"1\"><Slot name=\"Weapon 1\" itemId=\"1\"/></ItemSet></Items>";
+    let rate = |group: &str| -> Result<Option<f64>, String> {
+        let xml = format!(
+            r#"<Skill mainActiveSkill="1" enabled="true"><Gem nameSpec="Falling Blade" skillId="RainOfBladesTriggeredPlayer" level="1" enabled="true"/></Skill>{group}"#
+        );
+        let bundle = (&none, &bases, &skills);
+        let out = eval_fixture(&tree, &constants, bundle, items, &xml, "")?;
+        Ok(out.number("SkillTriggerRate"))
+    };
+    assert!(rate("")?.is_some_and(|rate| rate > 0.0));
+    // A saved group that the player disabled does not trigger.
+    let disabled = r#"<Skill source="Default Attack" mainActiveSkill="1" enabled="false"><Gem nameSpec="Bow Shot" skillId="MeleeBowPlayer" level="1" enabled="true"/></Skill>"#;
+    assert_eq!(rate(disabled)?, None);
     Ok(())
 }

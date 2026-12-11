@@ -67,14 +67,14 @@ Every `pob-parity verify` run emits:
 
 ## Current Status
 
-Scores of the 85-build corpus in `pobrs-parity` at `5640c36`. The match rate is
+Scores of the 91-build corpus in `pobrs-parity` at `0e2a0e1`. The match rate is
 the mean over the builds of a set. Run `pob-parity verify --corpus <pobrs-parity> --data <dir>
 --game all --include-synthetic` to reproduce them.
 
 | Corpus               | Builds | Match rate                                            |
 | -------------------- | -----: | ----------------------------------------------------- |
 | `poe1-synthetic`     |     16 | 100.0% (10,139 exact, 131 in tolerance, 0 mismatched) |
-| `poe2-synthetic`     |     30 | 100.0% (22,300 exact, 617 in tolerance, 0 mismatched) |
+| `poe2-synthetic`     |     36 | 100.0% (27,235 exact, 754 in tolerance, 0 mismatched) |
 | `poe1` (real builds) |     19 | 100.0% (13,464 exact, 342 in tolerance, 0 mismatched) |
 | `poe2` (real builds) |     20 | 100.0% (15,671 exact, 444 in tolerance, 0 mismatched) |
 

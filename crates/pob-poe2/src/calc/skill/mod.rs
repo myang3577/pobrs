@@ -29,7 +29,7 @@ use super::items;
 use super::setup::active_item_set;
 use super::stat_map::{self, Sink};
 use default_attack::DEFAULT_ATTACK;
-pub(super) use default_attack::{default_attack, granted_skill_level};
+pub(super) use default_attack::{default_attack, granted_skill_level, weapon_default_attacks};
 pub(super) use forms::apply_form;
 pub(super) use item_triggers::with_item_triggered_skills;
 pub use legacy_groups::apply_adopted_group_target;

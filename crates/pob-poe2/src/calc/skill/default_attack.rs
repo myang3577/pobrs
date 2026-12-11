@@ -46,6 +46,29 @@ pub(in crate::calc) fn granted_skill_level(skill: &SkillDef, char_level: u32) ->
         .unwrap_or(1)
 }
 
+/// Returns the default attacks that the equipped weapon pair grants in addition to the skills of
+/// the build. A weapon without its own default attack grants none.
+pub(in crate::calc) fn weapon_default_attacks<'a>(
+    data: &'a GameDataBundle,
+    weapon_kind: Option<&str>,
+    offhand_kind: Option<&str>,
+    char_level: u32,
+) -> impl Iterator<Item = MainSkill<'a>> {
+    let melee = default_attack_id(weapon_kind, offhand_kind);
+    let thrown = (weapon_kind == Some("Spear")).then_some("SpearThrowPlayer");
+    std::iter::once(melee)
+        .filter(|id| *id != DEFAULT_ATTACK)
+        .chain(thrown)
+        .filter_map(|id| data.skill_by_id(id))
+        .map(move |skill| MainSkill {
+            skill,
+            gem: None,
+            default_level: granted_skill_level(skill, char_level),
+            group_gems: &[],
+            summon_types: None,
+        })
+}
+
 /// Returns the default attack for the equipped weapon pair (`CharacterMeleeSkills` upstream).
 pub(in crate::calc) fn default_attack<'a>(
     data: &'a GameDataBundle,

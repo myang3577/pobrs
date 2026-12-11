@@ -95,8 +95,6 @@ fn energy_wordings_name_the_skill_type() {
 #[test]
 fn trigger_lines_of_granted_skills_add_no_modifier() {
     for line in [
-        "Trigger Elemental Storm on Critical Hit with Spells",
-        "Trigger Elemental Expression on Melee Critical Hit",
         "Trigger Spark Skill on killing a Shocked Enemy",
         "Trigger Decompose every 1.5 metres travelled",
     ] {

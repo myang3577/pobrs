@@ -192,7 +192,8 @@ pub(super) struct Source<'a> {
 }
 
 impl<'a> TriggerContext<'a> {
-    /// Active skills of the build, including the skills of a disabled main socket group.
+    /// Active skills of the build, including the skills of a disabled main socket group, and the
+    /// default attacks of the equipped weapons.
     pub(super) fn active_skills(&self) -> impl Iterator<Item = (MainSkill<'a>, Option<&'a str>)> {
         let (doc, data) = (self.doc, self.data);
         let main_group = usize::try_from(doc.meta.main_socket_group)
@@ -204,6 +205,25 @@ impl<'a> TriggerContext<'a> {
             .flat_map(move |(_, (group, _))| {
                 skill::group_active_skills(group, data).map(|main| (main, group.slot.as_deref()))
             })
+            .chain(self.default_attacks().map(|main| (main, Some("Weapon 1"))))
+    }
+
+    /// Default attacks that the build has no socket group for. Newer builds save the groups.
+    fn default_attacks(&self) -> impl Iterator<Item = MainSkill<'a>> {
+        let saved = skill::groups_with_activity(self.doc)
+            .any(|(group, _)| group.source.as_deref() == Some("Default Attack"));
+        let gear = &self.env.gear;
+        (!saved)
+            .then(|| {
+                skill::weapon_default_attacks(
+                    self.data,
+                    gear.weapon.as_ref().map(|weapon| weapon.kind.as_str()),
+                    gear.offhand.as_ref().map(|weapon| weapon.kind.as_str()),
+                    self.env.level,
+                )
+            })
+            .into_iter()
+            .flatten()
     }
 
     /// Skills that can trigger the last skill of `waiting`.

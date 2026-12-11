@@ -1,6 +1,8 @@
 //! Wordings of meta gem Energy, dodge rolls, and skills that items and passives trigger.
 
-use pob_core::mod_db::{Mod, ModTag, ModType};
+use std::collections::BTreeMap;
+
+use pob_core::mod_db::{Mod, ModTag, ModType, ModValue};
 
 use super::ParseResult;
 use crate::calc::skill_type_id;
@@ -94,15 +96,32 @@ fn is_trigger_line(lower: &str) -> bool {
     let Some(rest) = lower.strip_prefix("trigger ") else {
         return false;
     };
-    rest.ends_with(" on melee critical hit")
-        || rest.ends_with(" on critical hit with spells")
-        || rest.contains(" skill on ")
-        || rest.contains(" every ") && rest.ends_with(" metres travelled")
+    rest.contains(" skill on ") || rest.contains(" every ") && rest.ends_with(" metres travelled")
+}
+
+/// Marks the skill of a line such as `Trigger Elemental Storm on Critical Hit with Spells` as
+/// triggered. Another line of the same source grants the skill.
+fn parse_trigger_on_crit(lower: &str) -> Option<Vec<Mod>> {
+    let rest = lower.strip_prefix("trigger ")?;
+    let skill = rest
+        .strip_suffix(" on melee critical hit")
+        .or_else(|| rest.strip_suffix(" on critical hit with spells"))?;
+    let data = |key: &str| {
+        let entry = BTreeMap::from([
+            ("key".to_owned(), ModValue::Text(key.to_owned())),
+            ("value".to_owned(), ModValue::Number(1.0)),
+        ]);
+        Mod::new("SkillData", ModType::List, ModValue::ListEntry(entry))
+            .with_tag(ModTag::skill_name(&[skill]))
+    };
+    Some(vec![data("triggered"), data("triggerOnCrit")])
 }
 
 /// Parses the lines of this module. Returns `None` for other lines.
 pub(super) fn parse_meta_skill_wording(lower: &str) -> Option<ParseResult> {
-    let mods = if is_trigger_line(lower) {
+    let mods = if let Some(mods) = parse_trigger_on_crit(lower) {
+        mods
+    } else if is_trigger_line(lower) {
         Vec::new()
     } else {
         vec![parse_energy_gain(lower).or_else(|| parse_energy_spent(lower))?]

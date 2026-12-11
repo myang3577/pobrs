@@ -46,6 +46,21 @@ impl SkillSetup {
     }
 }
 
+impl SkillSetup {
+    /// Replaces data of the skill with the `SkillData` modifiers that the player gives it
+    /// (`CalcActiveSkill.lua`).
+    pub(in crate::calc) fn apply_skill_data(&mut self, db: &ModDB<'_>, cfg: &EvalConfig) {
+        for value in db.list(&["SkillData"], cfg) {
+            if let ModValue::ListEntry(entry) = value
+                && let Some(ModValue::Text(key)) = entry.get("key")
+                && let Some(number) = entry.get("value").and_then(ModValue::as_number)
+            {
+                self.data.insert(key.clone(), number);
+            }
+        }
+    }
+}
+
 fn scale_mod(m: &mut Mod, scale: f64) {
     if let ModValue::Number(v) = &mut m.value {
         *v *= scale;

@@ -3,11 +3,12 @@
 mod granted_effects;
 mod modifier_scaling;
 mod other_weapon_set;
+mod wither;
 
 use std::collections::{BTreeMap, BTreeSet};
 
 use pob_core::build_xml::{BuildDocument, GemSpec, SkillGroup};
-use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModType, ModValue};
+use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModType};
 use pob_data_gen::constants::GameConstantsBundle;
 use pob_data_gen::game_data::{GameDataBundle, SkillDef};
 use pob_data_gen::tree::PassiveTreeData;
@@ -36,6 +37,8 @@ struct BuffCollector {
     minions: presence::MinionLimits,
     exposure_effect: BTreeMap<(String, String), f64>,
     totem_auras: BTreeMap<String, Vec<Mod>>,
+    /// Highest effect of one Withered stack. 0 when no skill inflicts Withered.
+    wither_effect: f64,
 }
 
 /// Applies `Buff` and `Aura` `GlobalEffect` modifiers from enabled skill groups to `env.db`.
@@ -247,14 +250,7 @@ fn build_skill_in_envs(
     setup.apply_scalars(&env.db);
     // Player `SkillData` entries override the skill's own data (`CalcActiveSkill.lua`).
     let cfg = skill_cfg(effect, &setup.types);
-    for value in env.db.list(&["SkillData"], &cfg) {
-        if let ModValue::ListEntry(entry) = value
-            && let Some(ModValue::Text(key)) = entry.get("key")
-            && let Some(num) = entry.get("value").and_then(ModValue::as_number)
-        {
-            setup.data.insert(key.clone(), num);
-        }
-    }
+    setup.apply_skill_data(&env.db, &cfg);
     (setup, level_bonus)
 }
 
@@ -302,6 +298,9 @@ fn collect_skill(
         &cfg,
         &mut collector.exposure_effect,
     );
+    if let Some(wither) = wither::effect(env, effect, &setup, &skill_db) {
+        collector.wither_effect = collector.wither_effect.max(wither);
+    }
     if setup.global_mods.is_empty() {
         return;
     }
@@ -469,6 +468,7 @@ fn buff_multiplier(skill_db: &ModDB<'_>, cfg: &EvalConfig, gm: &GlobalMod) -> f6
 fn commit_buffs(env: &mut Env, collector: BuffCollector) {
     env.skill_exposure_effect = collector.exposure_effect;
     presence::apply_minion_limits(env, collector.minions);
+    wither::commit(env, collector.wither_effect);
     for mods in collector.by_name.into_values() {
         env.db.add_list(&mods);
     }

@@ -33,5 +33,16 @@ fn items_with_a_resistance_modifier_count_once_each() -> Result<(), String> {
     // The ring itself has a Fire Resistance modifier.
     let own = resists("+7% to Fire Resistance per Equipped Item with a Fire Resistance Modifier")?;
     assert_eq!(own, (fire + 14.0, cold));
+
+    let count_cold = "+7% to Fire Resistance per Equipped Item with a Cold Resistance Modifier";
+    let fire_with = |line: &str| resists(&format!("{count_cold}\n{line}")).map(|(fire, _)| fire);
+    let alone = fire_with("+1 to Strength")?;
+    // A modifier per filled socket counts. A modifier of your presence does not.
+    assert_eq!(
+        fire_with("+9% to Cold Resistance per Socket filled")?,
+        alone + 7.0
+    );
+    let presence = "You and Allies in your Presence have +9% to Cold Resistance";
+    assert_eq!(fire_with(presence)?, alone);
     Ok(())
 }

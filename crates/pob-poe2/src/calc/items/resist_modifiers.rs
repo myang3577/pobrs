@@ -4,7 +4,9 @@ use pob_core::mod_db::{Mod, ModType};
 
 use crate::calc::setup::Env;
 use crate::item::{Item, LineFlag};
-use crate::mod_parser::parse_shared;
+use crate::mod_parser::{ParseResult, parse_mod};
+
+use super::lines::parse_per_socket;
 
 /// Resistance kinds that the `<kind>ResistModItem` multipliers count.
 const KINDS: [&str; 4] = ["Fire", "Cold", "Lightning", "Chaos"];
@@ -17,6 +19,16 @@ fn grants(modifier: &Mod, kind: &str) -> bool {
             || (kind != "Chaos" && modifier.name == "ElementalResist"))
 }
 
+/// Parses a line that gives its modifiers to the player. A line about allies in your presence
+/// gives them to the presence.
+fn parse_own_line(line: &str) -> Option<ParseResult> {
+    if line.to_lowercase().contains("in your presence") {
+        return None;
+    }
+    let result = parse_per_socket(line, "", 1).unwrap_or_else(|| parse_mod(line));
+    result.is_complete().then_some(result)
+}
+
 /// Adds an equipped item to the counts of each resistance that its implicit or explicit
 /// modifiers grant.
 pub(super) fn count_item(env: &mut Env, item: &Item) {
@@ -25,8 +37,7 @@ pub(super) fn count_item(env: &mut Env, item: &Item) {
         .iter()
         .chain(&item.explicit_lines)
         .filter(|line| item.is_line_active(line) && !line.has(LineFlag::Disabled))
-        .map(|line| parse_shared(&line.text()))
-        .filter(|result| result.is_complete())
+        .filter_map(|line| parse_own_line(&line.text()))
         .collect();
     for kind in KINDS {
         if parsed
