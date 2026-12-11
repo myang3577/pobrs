@@ -5,6 +5,8 @@ use pob_core::mod_db::{Mod, ModTag};
 /// Puts the slot in the tags of `modifier`. Returns `None` for a modifier of another slot number.
 pub(super) fn resolve(mut modifier: Mod, slot: &str) -> Option<Mod> {
     let number = slot
+        .strip_suffix(" Swap")
+        .unwrap_or(slot)
         .chars()
         .next_back()
         .and_then(|last| last.to_digit(10))
@@ -28,6 +30,9 @@ pub(super) fn resolve(mut modifier: Mod, slot: &str) -> Option<Mod> {
             *text = text.replace("{SlotName}", slot).replace("{Hand}", hand);
         }
     }
+    modifier
+        .tags
+        .retain(|tag| !matches!(tag, ModTag::SlotNumber { .. }));
     Some(modifier)
 }
 
@@ -48,6 +53,31 @@ mod tests {
             tags.contains(&ModTag::condition("OffHandAttack")),
             "{tags:?}"
         );
+    }
+
+    #[test]
+    fn hand_damage_resolves_before_local_modifiers() -> Result<(), String> {
+        for (line, matching, other) in [
+            (
+                "Adds 270 to 315 Cold Damage in Main Hand",
+                "Weapon 1",
+                "Weapon 2",
+            ),
+            (
+                "Adds 270 to 315 Cold Damage in Off Hand",
+                "Weapon 2",
+                "Weapon 1",
+            ),
+        ] {
+            for modifier in crate::mod_parser::parse_mod(line).mods {
+                assert!(resolve(modifier.clone(), other).is_none());
+                for slot in [matching.to_owned(), format!("{matching} Swap")] {
+                    let resolved = resolve(modifier.clone(), &slot).ok_or("matching hand")?;
+                    assert_eq!(resolved.tags, []);
+                }
+            }
+        }
+        Ok(())
     }
 
     #[test]

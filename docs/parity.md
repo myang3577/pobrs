@@ -262,7 +262,7 @@ representations:
   Gem tags are keyword flags or pseudo skill types, and attribute requirements are pseudo skill types.
 - **Tags**: `globalLimit` is a `GlobalLimit` tag, and `unscalable` is an `Unscalable` tag. A list of
   conditions, skill types, slots, or stats has its own tag. `includeTransfigured`, `Global`,
-  `InSlot`, and `DisablesItem` are not kept.
+  and `DisablesItem` are not kept. `InSlot` is resolved against the item slot.
 - **Skills by name**: `Trigger <skill> on Critical Hit` and `<skill> has no Reservation` select the
   skill by name. Upstream selects it by gem ID.
 - **Bloodbarrier**: The line sets the skill data of Bloodbarrier. Upstream sets skill stats.

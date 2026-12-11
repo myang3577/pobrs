@@ -14,8 +14,8 @@ phrases! {
     pub(in crate::mod_parser) static EQUIPMENT |c| {
         "when in main hand" => Scope::default().tag(slot_number(1)),
         "when in off hand" => Scope::default().tag(slot_number(2)),
-        "in main hand" => Scope::default(),
-        "in off hand" => Scope::default(),
+        "in main hand" => Scope::default().tag(slot_number(1)),
+        "in off hand" => Scope::default().tag(slot_number(2)),
         "w?i?t?h? main hand" =>
             Scope::default().tag(condition("MainHandAttack")).tag(skill_type("Attack")),
         "w?i?t?h? off hand" =>

@@ -440,3 +440,33 @@ fn hollow_palm_requires_empty_hands() -> Result<(), String> {
     );
     Ok(())
 }
+
+#[test]
+fn hand_specific_damage_stays_local_to_the_matching_hand() -> Result<(), String> {
+    let bow = |line: &str, slot: &str| {
+        format!(
+            r#"<Item id="1">Rarity: RARE
+Test Bow
+Test Bow
+Implicit: 0
+{line}
+</Item><ItemSet id="1"><Slot name="{slot}" itemId="1"/></ItemSet>"#
+        )
+    };
+    let baseline = run(&[], &bow("", "Weapon 1"))?;
+    let wrong_hand = run(
+        &[],
+        &bow("Adds 270 to 315 Cold Damage in Off Hand", "Weapon 1"),
+    )?;
+    let right_hand = run(
+        &[],
+        &bow("Adds 270 to 315 Cold Damage in Main Hand", "Weapon 1"),
+    )?;
+    assert_eq!(
+        num(&wrong_hand, "ColdMinBase"),
+        num(&baseline, "ColdMinBase")
+    );
+    assert_eq!(num(&right_hand, "ColdMinBase"), 270.0);
+    assert_eq!(num(&right_hand, "ColdMaxBase"), 315.0);
+    Ok(())
+}
