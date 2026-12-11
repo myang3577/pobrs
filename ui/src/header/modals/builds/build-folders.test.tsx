@@ -152,23 +152,22 @@ describe("rename and copy of saved builds", () => {
   });
 });
 
-describe("header save buttons", () => {
-  it("save and save as follow the saved state of the build", async () => {
+describe("saving from the header", () => {
+  it("saves a named build at once and offers Save As for another name", async () => {
     const client = await renderApp();
     await importBuild(POE1_XML);
     const save = screen.getByRole<HTMLButtonElement>("button", { name: "Save build" });
-    const saveCopy = screen.getByRole<HTMLButtonElement>("button", { name: "Save build as" });
-    expect([save.disabled, saveCopy.disabled]).toStrictEqual([false, true]);
-
     fireEvent.click(save);
     const dialog = await screen.findByRole("dialog", { name: "Saved builds" });
     await saveAs(dialog, "A");
     await within(dialog).findByText("(active)");
-    expect([save.disabled, saveCopy.disabled]).toStrictEqual([true, false]);
-    await click(dialog, "Close");
+    expect(save.disabled).toBe(true);
 
-    fireEvent.click(saveCopy);
-    await saveAs(await screen.findByRole("dialog", { name: "Saved builds" }), "B");
+    expect(within(dialog).getByRole("button", { name: "Save" })).toBeInstanceOf(HTMLElement);
+    fill(dialog, "Build name", "B");
+    await click(dialog, "Save As");
     await expectPaths(client, ["A", "B"]);
+    const build = await currentBuild(client);
+    expect(build.active_build_name).toBe("B");
   });
 });

@@ -64,6 +64,11 @@ function BuildsModal(props: BuildsModalProps): JSX.Element {
     <Modal title="Saved builds" onClose={onClose}>
       <SaveForm
         initialName={nameOf(activeBuildName ?? "")}
+        isSaveAs={(name) =>
+          activeBuildName !== null &&
+          name !== "" &&
+          joinPath(query.folder, name) !== activeBuildName
+        }
         disabled={busy || !canSave}
         onSave={save}
       />

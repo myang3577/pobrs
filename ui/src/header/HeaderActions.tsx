@@ -1,6 +1,8 @@
 // Inline handlers and props are idiomatic React. Memoizing each one adds code, not speed.
 /* oxlint-disable react-perf/jsx-no-new-function-as-prop */
 
+// Inline handlers and props are idiomatic React. Memoizing each one adds code, not speed.
+
 import type { BuildEdits } from "../state/use-build-edits";
 import type { BuildView } from "../backend/types";
 import { HistoryButtons } from "./HistoryButtons";
@@ -48,7 +50,7 @@ function HeaderActions({
   return (
     <>
       <div className="header-actions">
-        <button type="button" title="Saved builds" onClick={onOpenBuilds}>
+        <button type="button" title="Saved builds and Save As" onClick={onOpenBuilds}>
           Builds
         </button>
         <NewBuildButton onNewBuild={onNewBuild} />
@@ -62,15 +64,6 @@ function HeaderActions({
           }}
         >
           Save
-        </button>
-        <button
-          type="button"
-          aria-label="Save build as"
-          title="Save a copy of the build with another name"
-          disabled={!isNamed}
-          onClick={onOpenBuilds}
-        >
-          Save As…
         </button>
         <HistoryButtons build={build} edits={edits} />
         {notice !== "" && (

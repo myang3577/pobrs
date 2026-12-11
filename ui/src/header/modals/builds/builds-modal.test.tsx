@@ -10,9 +10,14 @@ function button(dialog: HTMLElement, name: string): HTMLButtonElement {
   return within(dialog).getByRole<HTMLButtonElement>("button", { name });
 }
 
+/** The button of the save form. It says Save As for another name than the active one. */
+function saveButton(dialog: HTMLElement): HTMLElement {
+  return within(dialog).getByRole("button", { name: /^Save/u });
+}
+
 async function saveNamed(dialog: HTMLElement, name: string): Promise<void> {
   fireEvent.change(within(dialog).getByLabelText("Build name"), { target: { value: name } });
-  fireEvent.click(button(dialog, "Save"));
+  fireEvent.click(saveButton(dialog));
   await within(dialog).findByRole("button", { name: `Delete ${name}` });
 }
 
@@ -75,13 +80,13 @@ describe("saving under a name that is taken", () => {
     const dialog = await openTwoSaved();
     const name = within(dialog).getByLabelText("Build name");
     fireEvent.change(name, { target: { value: "A" } });
-    fireEvent.click(button(dialog, "Save"));
+    fireEvent.click(saveButton(dialog));
     const alert = await within(dialog).findByRole("alert");
     expect(alert.textContent).toContain("'A' already exists.");
     expect(within(dialog).getByText("(active)").closest("li")?.textContent).toContain("B");
 
     fireEvent.change(name, { target: { value: "B" } });
-    fireEvent.click(button(dialog, "Save"));
+    fireEvent.click(saveButton(dialog));
     await waitFor(() => {
       expect(within(dialog).queryByRole("alert")).toBeNull();
     });

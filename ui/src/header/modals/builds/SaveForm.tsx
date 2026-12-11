@@ -9,13 +9,15 @@ import { useState } from "react";
 
 interface SaveFormProps {
   readonly initialName: string;
+  /** Whether a save with the name makes another saved build of a build that has one. */
+  readonly isSaveAs: (name: string) => boolean;
   readonly disabled: boolean;
   /** Resolves to whether the save succeeded. */
   readonly onSave: (name: string) => Promise<boolean>;
 }
 
 /** The form that saves the active build in the open folder. */
-function SaveForm({ initialName, disabled, onSave }: SaveFormProps): JSX.Element {
+function SaveForm({ initialName, isSaveAs, disabled, onSave }: SaveFormProps): JSX.Element {
   const [name, setName] = useState(initialName);
   const trimmed = name.trim();
   async function submit(): Promise<void> {
@@ -42,7 +44,8 @@ function SaveForm({ initialName, disabled, onSave }: SaveFormProps): JSX.Element
         />
       </label>
       <button type="submit" disabled={disabled || trimmed === ""}>
-        Save
+        {isSaveAs(trimmed) && "Save As"}
+        {!isSaveAs(trimmed) && "Save"}
       </button>
     </form>
   );

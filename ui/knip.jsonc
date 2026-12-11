@@ -2,6 +2,7 @@
 {
   "ignore": [
     "**/*",
+    "!e2e/builds.e2e.ts",
     "!e2e/calcs-config.e2e.ts",
     "!e2e/export-notes.e2e.ts",
     "!e2e/items.e2e.ts",
@@ -662,6 +663,7 @@
   "workspaces": {
     ".": {
       "project": [
+        "e2e/builds.e2e.ts",
         "e2e/calcs-config.e2e.ts",
         "e2e/export-notes.e2e.ts",
         "e2e/items.e2e.ts",

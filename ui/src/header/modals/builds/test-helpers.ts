@@ -24,7 +24,7 @@ function closeBuilds(dialog: HTMLElement): void {
 
 async function saveAs(dialog: HTMLElement, name: string): Promise<void> {
   fireEvent.change(within(dialog).getByLabelText("Build name"), { target: { value: name } });
-  fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+  fireEvent.click(within(dialog).getByRole("button", { name: /^Save/u }));
   await within(dialog).findByText(name.trim());
 }
 
