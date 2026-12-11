@@ -63,8 +63,8 @@ fn rewrite_at(before: &str, after: &str) -> String {
     if before.ends_with(" to enemies") && before.contains("applies ") {
         return format!("{before} near it{after}");
     }
-    let noun = before.rfind(|c: char| !c.is_ascii_alphabetic());
-    let (head, noun) = before.split_at(noun.map_or(0, |at| at + 1));
+    let head = before.trim_end_matches(|c: char| c.is_ascii_alphabetic());
+    let noun = &before[head.len()..];
     format!("{head}nearby {noun}{after}")
 }
 
@@ -94,6 +94,14 @@ mod tests {
             (
                 "if a rare or unique enemy within 6 metres is",
                 "if a rare or unique enemy nearby is",
+            ),
+            (
+                "•enemies within 6 metres are blinded",
+                "•nearby enemies are blinded",
+            ),
+            (
+                "alliés within 6 metres have 10% increased damage",
+                "alliénearby s have 10% increased damage",
             ),
         ] {
             assert_eq!(rewrite(line).as_deref(), Some(expected), "{line}");

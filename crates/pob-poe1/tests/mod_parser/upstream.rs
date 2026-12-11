@@ -4,6 +4,7 @@
 //! forms, flags, tags, and wrappers of the parser.
 
 use pob_core::mod_db::{Mod, ModTag, ModValue};
+use pob_poe1::mod_parser::parse_mod;
 use serde_json::{Map, Value, json};
 
 use crate::support::parse_complete;
@@ -22,6 +23,23 @@ fn parsed_lines_equal_the_upstream_result() -> TestResult {
         let parsed = parse_complete(line).mods;
         let parsed: Result<Vec<Value>, _> = parsed.iter().map(parsed_mod).collect();
         assert_eq!(parsed?, expected, "line: {line}");
+    }
+    Ok(())
+}
+
+#[test]
+fn a_character_of_several_bytes_at_any_position_does_not_panic() -> TestResult {
+    let marked = "•Enemies within 6 metres are Blinded";
+    assert!(!parse_mod(marked).is_complete());
+    for case in UPSTREAM.lines() {
+        let case: Value = serde_json::from_str(case)?;
+        let line = case["line"].as_str().ok_or("a case needs a line")?;
+        for (at, next) in line.char_indices() {
+            let (head, tail) = line.split_at(at);
+            let _ = parse_mod(&format!("{head}•{tail}"));
+            let _ = parse_mod(&format!("{head}é{}", &tail[next.len_utf8()..]));
+        }
+        let _ = parse_mod(&format!("{line}•"));
     }
     Ok(())
 }
