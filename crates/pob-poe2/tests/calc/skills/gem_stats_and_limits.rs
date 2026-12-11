@@ -120,7 +120,7 @@ fn unarmed_fallback_attack_has_no_gem_level() -> Result<(), String> {
 /// Minion data with the one type `TestMinion`, whose number `limit` limits.
 fn minions(limit: Option<&str>) -> Value {
     json!({ "TestMinion": {
-        "fire_resist": 0, "cold_resist": 0, "lightning_resist": 0, "chaos_resist": 0, "damage_spread": 0, "base_damage_ignores_attack_speed": false, "hostile": false, "skill_list": [],
+        "fire_resist": 0, "cold_resist": 0, "lightning_resist": 0, "chaos_resist": 0, "damage_spread": 0, "base_damage_ignores_attack_speed": false, "hostile": false, "monster_tags": [], "skill_list": [],
         "name": "Test Minion", "life": 1.0, "damage": 1.0, "attack_time": 1.0, "limit": limit
     } })
 }

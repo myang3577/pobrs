@@ -215,15 +215,35 @@ pub struct SkillDef {
     pub minion_list: Vec<String>,
     /// Upstream `minionUses`: sorted names of the slots whose items the minions of the skill use.
     pub minion_uses: Vec<String>,
-    /// Upstream `minionHasItemSet`: the gem selects the item set of [`SkillDef::minion_uses`].
-    /// Otherwise the minions use the items of the player.
-    pub minion_has_item_set: bool,
+    /// Upstream `minionHasItemSet`: where the items of [`SkillDef::minion_uses`] come from.
+    pub minion_item_source: MinionItemSource,
     /// Upstream `addMinionList` (`PoE 1` supports): ids of the minion types that the support adds
     /// to the supported skill.
     pub add_minion_list: Vec<String>,
-    /// Upstream `isTrigger` (`PoE 1` supports): true when the support triggers the skill, which it
-    /// cannot do for the skills of minions.
-    pub is_trigger: bool,
+    /// Upstream `isTrigger` (`PoE 1` supports): whose skills the support can support.
+    pub supported_actor: SupportedActor,
+}
+
+/// Where the items that the minions of a skill use come from.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum MinionItemSource {
+    /// The items of the player.
+    #[default]
+    Player,
+    /// The item set that the gem selects.
+    ItemSet,
+}
+
+/// Actors whose skills a support can support.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SupportedActor {
+    /// The player and its minions.
+    #[default]
+    Any,
+    /// The player. The support triggers the skill, which it cannot do for a minion.
+    Player,
 }
 
 impl SkillDef {

@@ -51,7 +51,9 @@ fn summoned_types<'a>(
     } else {
         &skill.minion_list
     };
-    let added = linked.iter().flat_map(|support| &support.skill.add_minion_list);
+    let added = linked
+        .iter()
+        .flat_map(|support| &support.skill.add_minion_list);
     own.iter().chain(added).map(String::as_str).collect()
 }
 

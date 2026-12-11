@@ -421,7 +421,10 @@ pub(super) fn calculate(
     calculate_burst(skill, db, cfg, last_average, out);
     if skill.summons_minions(env) {
         let count = value(db, cfg, "MinionPerCastCount").floor();
-        out.set("SummonedMinionsPerCast", if count == 0.0 { 1.0 } else { count });
+        out.set(
+            "SummonedMinionsPerCast",
+            if count == 0.0 { 1.0 } else { count },
+        );
     }
     self_hit::calculate(db, out);
     for name in [

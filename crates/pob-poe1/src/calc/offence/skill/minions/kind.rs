@@ -4,7 +4,7 @@
 use std::collections::BTreeSet;
 
 use pob_core::mod_db::{EvalConfig, Mod, ModFlags, ModStore, ModType, ModValue};
-use pob_data_gen::game_data::{MinionDef, SkillDef};
+use pob_data_gen::game_data::{MinionDef, SkillDef, SupportedActor};
 
 use super::super::{MainSkill, SkillActor};
 use crate::calc::buffs::gems::GemEffect;
@@ -104,7 +104,8 @@ impl<'a> MainSkill<'a> {
         let supports: Vec<_> = if skill.cannot_be_supported {
             Vec::new()
         } else {
-            let supports = self.supports.iter().filter(|s| !s.skill.is_trigger);
+            let supports = self.supports.iter();
+            let supports = supports.filter(|s| s.skill.supported_actor == SupportedActor::Any);
             supports.cloned().collect()
         };
         let added = supports.iter().flat_map(|s| &s.skill.add_skill_types);

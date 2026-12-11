@@ -116,9 +116,8 @@ fn accuracy(env: &Env<'_>) -> Mod {
 
 /// Monster constants of the minions of the player.
 fn add_monster_constants(db: &mut ModDB<'_>, monster: &Poe1MonsterConstants) {
-    let number = |name: &str, kind: ModType, value: f64| {
-        Mod::number(name, kind, value).with_source(SOURCE)
-    };
+    let number =
+        |name: &str, kind: ModType, value: f64| Mod::number(name, kind, value).with_source(SOURCE);
     let power = ModTag::multiplier("PowerCharge");
     let frenzy = ModTag::multiplier("FrenzyCharge");
     let endurance = ModTag::multiplier("EnduranceCharge");

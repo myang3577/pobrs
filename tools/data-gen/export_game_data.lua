@@ -491,9 +491,9 @@ local function encode_skill(id, skill)
 		{ "parts", array(skill.parts or {}, encode_skill_part) },
 		{ "minion_list", skill.minionList and array(skill.minionList, str) or nil },
 		{ "minion_uses", array(true_keys(skill.minionUses or {}), str) },
-		{ "minion_has_item_set", tostring(skill.minionHasItemSet == true) },
+		{ "minion_item_source", str(skill.minionHasItemSet and "item_set" or "player") },
 		{ "add_minion_list", array(skill.addMinionList or {}, str) },
-		{ "is_trigger", tostring(skill.isTrigger == true) },
+		{ "supported_actor", str(skill.isTrigger and "player" or "any") },
 	})
 end
 

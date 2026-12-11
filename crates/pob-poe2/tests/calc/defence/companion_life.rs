@@ -38,7 +38,7 @@ fn companion_data() -> Value {
         json!([{ "type": "GlobalEffect", "effectType": "Buff" }]);
     json!({
         "skills": [wolf, support],
-        "minions": { "TestWolf": { "fire_resist": 0, "cold_resist": 0, "lightning_resist": 0, "chaos_resist": 0, "damage_spread": 0, "base_damage_ignores_attack_speed": false, "hostile": false, "skill_list": [], "name": "Test Wolf", "life": 2.0, "damage": 1.0, "attack_time": 1.0 } }
+        "minions": { "TestWolf": { "fire_resist": 0, "cold_resist": 0, "lightning_resist": 0, "chaos_resist": 0, "damage_spread": 0, "base_damage_ignores_attack_speed": false, "hostile": false, "monster_tags": [], "skill_list": [], "name": "Test Wolf", "life": 2.0, "damage": 1.0, "attack_time": 1.0 } }
     })
 }
 

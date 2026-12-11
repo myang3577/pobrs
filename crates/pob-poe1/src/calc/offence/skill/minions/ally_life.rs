@@ -74,8 +74,7 @@ const SPECTRE_POOL: AllyPoolDef = AllyPoolDef {
 const UNDAMAGEABLE: &str = "MinionsAreUndamagable";
 
 fn base_sum(env: &Env<'_>, name: &str) -> f64 {
-    env.db
-        .sum(ModType::Base, &[name], &EvalConfig::default())
+    env.db.sum(ModType::Base, &[name], &EvalConfig::default())
 }
 
 /// Whether a support of `summon` is Companionship, which redirects damage to its minion.
@@ -90,10 +89,7 @@ fn has_companionship(env: &Env<'_>, summon: &MainSkill<'_>) -> bool {
 
 /// The pools of the minion that `summon` summons. The second value is the name of the pool that
 /// shares its life with Companionship: both redirects spend the life of the same minion.
-fn pools_of(
-    env: &Env<'_>,
-    summon: &MainSkill<'_>,
-) -> (Vec<AllyPoolDef>, Option<&'static str>) {
+fn pools_of(env: &Env<'_>, summon: &MainSkill<'_>) -> (Vec<AllyPoolDef>, Option<&'static str>) {
     let own = if summon.has_flag("spectre") {
         Some(SPECTRE_POOL)
     } else {
@@ -207,9 +203,11 @@ impl<'a> AllyLife<'a, 'a> {
     }
 
     fn limit_count(&self, summon: &MainSkill<'_>, limit: &str) -> f64 {
-        self.out.stats.get(limit).copied().unwrap_or_else(|| {
-            modlib::value(&summon.mod_db(self.env), &summon.config(), limit)
-        })
+        self.out
+            .stats
+            .get(limit)
+            .copied()
+            .unwrap_or_else(|| modlib::value(&summon.mod_db(self.env), &summon.config(), limit))
     }
 
     fn add_life(&mut self, pool: AllyPoolDef, life: f64) {

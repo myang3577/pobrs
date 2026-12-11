@@ -52,7 +52,7 @@ fn minion_data() -> Result<GameDataBundle, Box<dyn std::error::Error>> {
     }));
     val["minions"] = json!({
         "TestMinion": {
-            "fire_resist": 0, "cold_resist": 0, "lightning_resist": 0, "chaos_resist": 0, "base_damage_ignores_attack_speed": false, "hostile": false,
+            "fire_resist": 0, "cold_resist": 0, "lightning_resist": 0, "chaos_resist": 0, "base_damage_ignores_attack_speed": false, "hostile": false, "monster_tags": [],
             "name": "Test Minion", "life": 2.0, "damage": 1.0, "damage_spread": 0.0,
             "attack_time": 1.0, "skill_list": ["MinionStrike"], "mod_list": []
         }

@@ -164,7 +164,7 @@ fn compatibility_data() -> Result<pob_data_gen::game_data::GameDataBundle, Strin
     }
     serde_json::from_value(pob_fixtures::complete_game_data(serde_json::json!({
         "game": "poe2", "upstream_commit": "t", "bases": [], "gems": gems, "skills": skills,
-        "minions": {"Skeleton": {"fire_resist": 0, "cold_resist": 0, "lightning_resist": 0, "chaos_resist": 0, "damage_spread": 0, "base_damage_ignores_attack_speed": false, "hostile": false, "name": "Skeleton", "life": 1.0, "damage": 1.0,
+        "minions": {"Skeleton": {"fire_resist": 0, "cold_resist": 0, "lightning_resist": 0, "chaos_resist": 0, "damage_spread": 0, "base_damage_ignores_attack_speed": false, "hostile": false, "monster_tags": [], "name": "Skeleton", "life": 1.0, "damage": 1.0,
                                  "attack_time": 1.0, "skill_list": ["SkeletonHit"]}},
     })))
     .map_err(|e| e.to_string())

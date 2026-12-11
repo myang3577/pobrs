@@ -497,12 +497,19 @@ fn add_set_level_stats(
 fn interpolated(skill: &SkillDef, set: &StatSetDef, level: u32, index: usize, actor: f64) -> f64 {
     let value = |at: usize| set.levels[at].values.get(index).copied().unwrap_or(1.0);
     let last = set.levels.len() - 1;
-    let current = set.levels.iter().position(|l| l.level == level).unwrap_or(0);
+    let current = set
+        .levels
+        .iter()
+        .position(|l| l.level == level)
+        .unwrap_or(0);
     let Some(prev) = (current + 1).min(last).checked_sub(1) else {
         return round(value(current));
     };
     let requirement = |at: usize| {
-        let found = skill.levels.iter().find(|l| l.level == set.levels[at].level);
+        let found = skill
+            .levels
+            .iter()
+            .find(|l| l.level == set.levels[at].level);
         f64::from(found.map_or(1, |l| l.level_requirement))
     };
     let (low, high) = (requirement(prev), requirement(prev + 1));

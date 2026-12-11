@@ -226,7 +226,7 @@ mod tests {
         }))
         .map_err(|e| e.to_string())?;
         let minion: MinionDef = serde_json::from_value(json!({
-            "fire_resist": 0, "cold_resist": 0, "lightning_resist": 0, "chaos_resist": 0, "damage_spread": 0, "base_damage_ignores_attack_speed": false, "hostile": false, "skill_list": [],
+            "fire_resist": 0, "cold_resist": 0, "lightning_resist": 0, "chaos_resist": 0, "damage_spread": 0, "base_damage_ignores_attack_speed": false, "hostile": false, "monster_tags": [], "skill_list": [],
             "name": "Living Lightning",
             "life": 1.0,
             "damage": 1.0,

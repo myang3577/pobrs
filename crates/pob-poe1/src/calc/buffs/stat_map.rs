@@ -291,6 +291,10 @@ fn list_entry_value(
         let converted = match v {
             serde_json::Value::Null => ModValue::Number(value),
             serde_json::Value::Number(n) => ModValue::Number(n.as_f64()?),
+            // A stat replaces the `true` of a skill data flag with its value.
+            serde_json::Value::Bool(true) if k == "value" && value != 0.0 => {
+                ModValue::Number(value)
+            }
             serde_json::Value::Bool(b) => ModValue::Bool(*b),
             serde_json::Value::String(s) => ModValue::Text(s.clone()),
             _ => return None,

@@ -2,6 +2,7 @@
 //! `addMinionItems` in `CalcPerform.lua:1169-1190`, and `CalcPerform.lua:1240-1263`).
 
 use pob_core::mod_db::{EvalConfig, Mod, ModStore, ModType};
+use pob_data_gen::game_data::MinionItemSource;
 
 use super::super::{MainSkill, weapons};
 use super::base;
@@ -89,7 +90,7 @@ impl MinionItems {
     fn use_slots(&mut self, env: &Env<'_>, summon: &MainSkill<'_>) {
         let skill = summon.skill;
         let slots = || skill.minion_uses.iter().map(String::as_str);
-        let set = if skill.minion_has_item_set {
+        let set = if skill.minion_item_source == MinionItemSource::ItemSet {
             let id = summon.gem.and_then(|gem| gem.skill_minion_item_set);
             item_set(env.doc, id)
         } else {

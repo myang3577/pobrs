@@ -162,7 +162,7 @@ mod tests {
         table[19] = 50.39;
         let constants = constants_with_damage_table(&table)?;
         let minion: MinionDef = serde_json::from_value(json!({
-            "fire_resist": 0, "cold_resist": 0, "lightning_resist": 0, "chaos_resist": 0, "hostile": false, "skill_list": [],
+            "fire_resist": 0, "cold_resist": 0, "lightning_resist": 0, "chaos_resist": 0, "hostile": false, "monster_tags": [], "skill_list": [],
             "name": "Living Lightning",
             "life": 1.0,
             "damage": 0.35,
@@ -199,7 +199,7 @@ mod tests {
             ],
             "minions": {
                 "MinionTest": {
-                    "fire_resist": 0, "cold_resist": 0, "lightning_resist": 0, "chaos_resist": 0, "damage_spread": 0, "base_damage_ignores_attack_speed": false, "hostile": false,
+                    "fire_resist": 0, "cold_resist": 0, "lightning_resist": 0, "chaos_resist": 0, "damage_spread": 0, "base_damage_ignores_attack_speed": false, "hostile": false, "monster_tags": [],
                     "name": "MinionTest", "life": 1.0, "damage": 1.0, "attack_time": 1.0,
                     "skill_list": ["MinionHit"],
                     "mod_list": extra_mods
