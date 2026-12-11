@@ -13,13 +13,15 @@ fn base_sum(env: &Env<'_>, names: &[&str]) -> f64 {
 
 /// Enemy overwhelm of `kind` before `SelfIgnore<Type>DamageReduction` applies.
 pub(super) fn enemy_overwhelm(env: &Env<'_>, cfg: &EvalConfig, kind: &str) -> f64 {
-    if kind == "Physical" {
+    // The modifiers apply to every type upstream, and the option to physical damage only.
+    let option = if kind == "Physical" {
         env.enemy.physical_overwhelm
-            + env.enemy_db.sum(ModType::Base, &["PhysicalOverwhelm"], cfg)
-            + env.db.sum(ModType::Base, &["EnemyPhysicalOverwhelm"], cfg)
     } else {
         0.0
-    }
+    };
+    option
+        + env.enemy_db.sum(ModType::Base, &["PhysicalOverwhelm"], cfg)
+        + env.db.sum(ModType::Base, &["EnemyPhysicalOverwhelm"], cfg)
 }
 
 /// Per-type inputs of [`record_hit`].

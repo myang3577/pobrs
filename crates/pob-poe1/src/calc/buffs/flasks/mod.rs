@@ -10,7 +10,7 @@ use pob_data_gen::game_data::GameDataBundle;
 mod recovery;
 mod tincture;
 
-use self::recovery::{FlaskRecovery, flask_recovery};
+use self::recovery::{FlaskRecovery, flask_recovery, record_life_flask_stats};
 use self::tincture::PendingTinctures;
 use super::merge_mods;
 use crate::calc::gear;
@@ -56,6 +56,9 @@ pub(in crate::calc) struct PendingFlaskRecoveries {
     pub(in crate::calc) charge_gen: FlaskChargeGen,
     flasks: Vec<ActiveFlaskRecovery>,
     tinctures: PendingTinctures,
+    /// Modifiers that the flasks give to a minion, and the conditions of their use.
+    pub(in crate::calc) minion_mods: Vec<Mod>,
+    pub(in crate::calc) conditions: Vec<String>,
 }
 
 struct PendingFlask {
@@ -260,13 +263,8 @@ fn flask_effect_inc(
     inc
 }
 
-fn merge_flask(
-    db: &mut ModDB<'_>,
-    flask: PendingFlask,
-    inc: f64,
-    merged: &mut BTreeMap<String, Vec<Mod>>,
-) {
-    let scale = (1.0 + inc / 100.0).max(0.0);
+/// Keeps the largest effect of the Silver Flasks, which scales Onslaught.
+fn record_silver_flask(db: &mut ModDB<'_>, flask: &PendingFlask, inc: f64) {
     if flask.base_name == "Silver Flask" {
         let current = db
             .state
@@ -278,11 +276,20 @@ fn merge_flask(
             db.state.set_stat("SilverFlaskEffectInc", inc);
         }
     }
+}
+
+fn merge_flask(
+    db: &ModDB<'_>,
+    flask: &PendingFlask,
+    inc: f64,
+    merged: &mut BTreeMap<String, Vec<Mod>>,
+) {
+    let scale = (1.0 + inc / 100.0).max(0.0);
     if !flask.buff_mods.is_empty() {
         merge_mods(
             merged,
             format!("buff:{}", flask.base_name),
-            scale_mods(flask.buff_mods, scale, db),
+            scale_mods(flask.buff_mods.clone(), scale, db),
         );
     }
     if !flask.global.is_empty() {
@@ -291,7 +298,11 @@ fn merge_flask(
         } else {
             format!("item:{}", mod_params_key(&flask.global))
         };
-        merge_mods(merged, item_key, scale_mods(flask.global, scale, db));
+        merge_mods(
+            merged,
+            item_key,
+            scale_mods(flask.global.clone(), scale, db),
+        );
     }
 }
 
@@ -361,25 +372,27 @@ fn snapshot_charge_gen(
     }
 }
 
-fn set_active_conditions(db: &mut ModDB<'_>, pending: &[PendingFlask]) {
+/// Conditions of the use of the active flasks.
+fn active_conditions(pending: &[PendingFlask]) -> Vec<String> {
+    let mut conditions = Vec::new();
     if !pending.is_empty() {
-        db.state.set_condition("UsingFlask", true);
+        conditions.push("UsingFlask".to_owned());
     }
     for f in pending {
         if !f.clean_base.is_empty() {
-            db.state
-                .set_condition(&format!("Using{}", f.clean_base), true);
+            conditions.push(format!("Using{}", f.clean_base));
         }
         if f.is_life() {
-            db.state.set_condition("UsingLifeFlask", true);
+            conditions.push("UsingLifeFlask".to_owned());
         }
         if f.is_mana() {
-            db.state.set_condition("UsingManaFlask", true);
+            conditions.push("UsingManaFlask".to_owned());
         }
         if f.base_name == "Silver Flask" {
-            db.state.set_condition("Onslaught", true);
+            conditions.push("Onslaught".to_owned());
         }
     }
+    conditions
 }
 
 pub(in crate::calc) fn apply(
@@ -421,7 +434,11 @@ pub(in crate::calc) fn apply(
         items: active_tinctures.into_iter().map(|(_, item)| item).collect(),
     };
     let charge_gen = snapshot_charge_gen(db, pending.len(), &default_cfg);
-    set_active_conditions(db, &pending);
+    let conditions = active_conditions(&pending);
+    for condition in &conditions {
+        db.state.set_condition(condition, true);
+    }
+    let minion_mods = minion_mods(db, &pending);
     let mut merged: BTreeMap<String, Vec<Mod>> = BTreeMap::new();
     let mut flasks = Vec::new();
     for flask in pending {
@@ -435,7 +452,8 @@ pub(in crate::calc) fn apply(
                 recovery: flask.recovery.clone(),
             });
         }
-        merge_flask(db, flask, inc, &mut merged);
+        record_silver_flask(db, &flask, inc);
+        merge_flask(db, &flask, inc, &mut merged);
     }
     for mods in merged.into_values() {
         for m in mods {
@@ -449,7 +467,23 @@ pub(in crate::calc) fn apply(
         charge_gen,
         flasks,
         tinctures,
+        minion_mods,
+        conditions,
     }
+}
+
+/// Modifiers that the flasks give to a minion. Effects that only apply to the player do not scale
+/// them (`effectModNonPlayer`).
+fn minion_mods(db: &ModDB<'_>, flasks: &[PendingFlask]) -> Vec<Mod> {
+    let cfg = EvalConfig::default();
+    let inc = |name: &str| db.sum(ModType::Inc, &[name], &cfg);
+    let (all, magic_utility) = (inc("FlaskEffect"), inc("MagicUtilityFlaskEffect"));
+    let mut merged = BTreeMap::new();
+    for flask in flasks {
+        let inc = flask_effect_inc(db, flask, &cfg, all, magic_utility);
+        merge_flask(db, flask, inc, &mut merged);
+    }
+    merged.into_values().flatten().collect()
 }
 
 /// Applies active tinctures after mana reservation (`CalcPerform.lua:2187`).
@@ -491,40 +525,4 @@ pub(in crate::calc) fn apply_recovery(db: &mut ModDB<'_>, pending: &PendingFlask
             total_rate_inc: pending.total_rate_inc,
         },
     );
-}
-
-fn record_life_flask_stats(
-    db: &mut ModDB<'_>,
-    flask: &pob_data_gen::game_data::FlaskStats,
-    quality: f64,
-    mods: &[Mod],
-) {
-    let rec_inc: f64 = mods
-        .iter()
-        .filter(|m| m.name == "FlaskRecovery" && m.mod_type == ModType::Inc && m.tags.is_empty())
-        .filter_map(|m| m.value.as_number())
-        .sum();
-    let charges_add: f64 = mods
-        .iter()
-        .filter(|m| m.name == "FlaskCharges" && m.mod_type == ModType::Base && m.tags.is_empty())
-        .filter_map(|m| m.value.as_number())
-        .sum();
-    let life_total = flask.life * (1.0 + quality / 100.0) * (1.0 + rec_inc / 100.0);
-    let charges_max = flask.charges_max + charges_add;
-    let prev_rec = db
-        .state
-        .multipliers
-        .get("LifeFlaskRecovery")
-        .copied()
-        .unwrap_or(0.0);
-    db.state
-        .set_multiplier("LifeFlaskRecovery", prev_rec.max(life_total));
-    let prev_ch = db
-        .state
-        .multipliers
-        .get("LifeFlaskCharges")
-        .copied()
-        .unwrap_or(0.0);
-    db.state
-        .set_multiplier("LifeFlaskCharges", prev_ch.max(charges_max));
 }

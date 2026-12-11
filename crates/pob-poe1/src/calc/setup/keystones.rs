@@ -6,6 +6,7 @@ use pob_data_gen::game_data::GameDataBundle;
 use pob_data_gen::tree::{NodeKind, PassiveTreeData};
 
 use super::passive_tree::Conquests;
+use crate::calc::modlib::minion_modifier;
 use crate::mod_parser::parse_stats_strings;
 
 /// Names of the keystones that the allocated nodes give. Keystone tattoos replace small nodes.
@@ -49,6 +50,31 @@ pub(super) fn merge(
         keystones.push(name);
     }
     keystones
+}
+
+/// Replaces the keystones that the player gives to its minions with their modifiers.
+pub(super) fn give_to_minions(db: &mut ModDB<'_>, tree: &PassiveTreeData, data: &GameDataBundle) {
+    let mut given = Vec::new();
+    db.visit_mods("MinionModifier", &mut |m| {
+        let ModValue::ListEntry(entry) = &m.value else {
+            return;
+        };
+        let Some(ModValue::Text(json)) = entry.get("mod") else {
+            return;
+        };
+        if let Ok(inner) = serde_json::from_str::<Mod>(json)
+            && inner.name == "Keystone"
+            && let ModValue::Text(name) = &inner.value
+        {
+            let source = m.source.as_deref().unwrap_or_default();
+            for keystone_mod in keystone_mods(tree, data, name, source) {
+                let mut copy = minion_modifier(keystone_mod, source);
+                copy.tags.clone_from(&m.tags);
+                given.push(copy);
+            }
+        }
+    });
+    db.add_list(&given);
 }
 
 /// Names of the granted keystones, with the source of the modifier that grants each.

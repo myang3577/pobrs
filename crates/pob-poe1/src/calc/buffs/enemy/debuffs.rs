@@ -4,8 +4,9 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use pob_core::mod_db::{EvalConfig, Mod, ModStore, ModTag, ModType};
 
-use super::gems::{GemEffect, GlobalEffectMeta};
-use super::merge_mods;
+use super::super::gems::{GemEffect, GlobalEffectMeta};
+use super::super::merge_mods;
+use super::modifiers::resolve_player_tags;
 use crate::calc::modlib::{scale_mod_in_place, skill_data_num};
 use crate::calc::setup::Env;
 
@@ -14,7 +15,7 @@ const AURA_DEBUFF_EFFECT: [&str; 3] = ["AuraEffect", "BuffEffect", "DebuffEffect
 
 /// Debuff modifiers collected from skills, merged by debuff name.
 #[derive(Debug, Default)]
-pub(super) struct DebuffPass {
+pub(in crate::calc::buffs) struct DebuffPass {
     merged: BTreeMap<String, Vec<Mod>>,
     names: BTreeSet<String>,
     combustion: Option<f64>,
@@ -55,7 +56,7 @@ fn effect_scale(skill_db: &dyn ModStore, cfg: &EvalConfig, effect_type: &str) ->
 }
 
 impl DebuffPass {
-    pub(super) fn new(auras_affect_enemies: bool) -> Self {
+    pub(in crate::calc::buffs) fn new(auras_affect_enemies: bool) -> Self {
         Self {
             auras_affect_enemies,
             ..Self::default()
@@ -63,7 +64,7 @@ impl DebuffPass {
     }
 
     /// Adds one modifier of the debuff `name`, scaled by the debuff effect and stack count.
-    pub(super) fn add(
+    pub(in crate::calc::buffs) fn add(
         &mut self,
         name: &str,
         mut m: Mod,
@@ -94,7 +95,7 @@ impl DebuffPass {
     /// Adds a copy of a player aura modifier for the enemy when `AurasAffectEnemies` is set
     /// (`CalcPerform.lua:2576-2614`). The enemy gets the aura effect, not the effect on self.
     /// `unscalable` modifiers are not scaled (`ModStore.lua:56-65`).
-    pub(super) fn add_aura_copy(
+    pub(in crate::calc::buffs) fn add_aura_copy(
         &mut self,
         name: &str,
         m: &Mod,
@@ -127,7 +128,7 @@ impl DebuffPass {
     }
 
     /// Keeps the first eligible Combustion debuff in active skill order.
-    pub(super) fn collect_combustion(
+    pub(in crate::calc::buffs) fn collect_combustion(
         &mut self,
         types: &BTreeSet<String>,
         supports: &[GemEffect<'_>],
@@ -144,7 +145,7 @@ impl DebuffPass {
     }
 
     /// Adds the debuffs to the enemy and sets the `AffectedBy` conditions on both actors.
-    pub(super) fn apply(self, env: &mut Env<'_>) {
+    pub(in crate::calc::buffs) fn apply(self, env: &mut Env<'_>) {
         if let Some(resistance) = self.combustion {
             env.enemy_db.add_mod(
                 Mod::number("FireResist", ModType::Base, resistance)
@@ -158,7 +159,9 @@ impl DebuffPass {
             env.db.state.set_condition(&cond, true);
         }
         for m in self.merged.into_values().flatten() {
-            env.enemy_db.add_mod(m);
+            if let Some(m) = resolve_player_tags(m, &env.db) {
+                env.enemy_db.add_mod(m);
+            }
         }
     }
 }

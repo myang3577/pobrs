@@ -1,3 +1,2 @@
 poe1/mods/+#% to all maximum Elemental Resistances if Equipped Helmet, Body Armour, Gloves, and Boots all have Armour
 poe1/mods/Enemies Drenched by Hydrosphere have Cold and Lightning Exposure, applying -#% to Resistances
-poe1/mods/You and Allies within # metres have +#% to Elemental Resistances

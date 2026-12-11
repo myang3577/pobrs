@@ -1,7 +1,5 @@
-poe1/mods/Gain #% increased Armour per # Power for # seconds when you Warcry, up to a maximum of #%
 poe1/mods/Grants Level # Enduring Cry
 poe1/mods/Grants Level # Intimidating Cry
 poe1/mods/Grants Level # Rallying Cry
 poe1/mods/Trigger Level # Intimidating Cry on Hit
 poe1/mods/Trigger Level # Intimidating Cry when you lose Cat's Stealth
-poe1/mods/Warcries grant Arcane Surge to you and Allies, with #% increased effect per # power, up to #%

@@ -2,20 +2,8 @@
 
 use pob_poe1::calc::calculate_build;
 
-use crate::calc::fixtures::{START_NODE, assert_close};
-use crate::{Node, START, Spec, TestResult, build_xml, constants, data, run, tree};
-
-fn stats(
-    lines: &'static [&'static str],
-    config: &[&str],
-) -> Result<pob_poe1::calc::Poe1CalcOutput, Box<dyn std::error::Error>> {
-    let spec = Spec {
-        nodes: &[2],
-        config,
-        ..Spec::default()
-    };
-    run(&spec, &[START_NODE, Node(2, "Lines", "normal", lines)])
-}
+use crate::calc::fixtures::{START_NODE, assert_close, stats};
+use crate::{Node, START, Spec, TestResult, build_xml, constants, data, tree};
 
 #[test]
 fn attribute_comparison_changes_another_attribute() -> TestResult {

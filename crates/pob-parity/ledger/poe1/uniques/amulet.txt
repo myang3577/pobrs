@@ -4,4 +4,3 @@ poe1/uniques/Hyrri's Truth
 poe1/uniques/Replica Hyrri's Truth
 poe1/uniques/Star of Wraeclast
 poe1/uniques/Tear of Purity
-poe1/uniques/Whispers of Infinity

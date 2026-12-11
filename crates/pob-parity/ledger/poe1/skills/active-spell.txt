@@ -1,4 +1,3 @@
-poe1/skills/active/Pact of Ghorr
 poe1/skills/active/Unearth
 poe1/skills/active/Vaal Arctic Armour
 poe1/skills/active/Vaal Rejuvenation Totem

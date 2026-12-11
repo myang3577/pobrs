@@ -7,7 +7,6 @@ poe1/uniques/Chernobog's Pillar
 poe1/uniques/Clayshaper
 poe1/uniques/Corpse Rose
 poe1/uniques/Dreadarc
-poe1/uniques/Eclipse Solaris
 poe1/uniques/Invictus Solaris
 poe1/uniques/Jack, the Axe
 poe1/uniques/Jorrhast's Blacksteel
@@ -30,7 +29,6 @@ poe1/uniques/The Ghastly Theatre
 poe1/uniques/The Goddess Bound
 poe1/uniques/The Goddess Scorned
 poe1/uniques/The Goddess Unleashed
-poe1/uniques/The Scales of Justice
 poe1/uniques/The Whispering Ice
 poe1/uniques/United in Dream
 poe1/uniques/Uul-Netol's Kiss

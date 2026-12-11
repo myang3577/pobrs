@@ -27,7 +27,7 @@ use pob_data_gen::constants::{Poe1Constants, register_high_precision_mods};
 use pob_data_gen::game_data::{ConfigMods, GameDataBundle};
 use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeClass, TreeNode};
 
-use super::buffs::enemy_ailments::SkillAilments;
+use super::buffs::enemy::ailments::SkillAilments;
 use super::buffs::flasks;
 use super::buffs::gems::guardian::GuardianEffects;
 use super::buffs::gems::minion_buffs::MinionBuff;
@@ -383,7 +383,7 @@ fn build_cached_player_db(
         .player
         .iter()
         .for_each(|m| cached.add_mod(m.clone()));
-    let on_enemy = |m: &&Mod| config_effects::player_condition(m).is_none();
+    let on_enemy = |m: &&Mod| !config_effects::reads_player(m);
     config_effects::add_enemy_config(
         &mut cached,
         enemy_db,
@@ -499,10 +499,12 @@ pub(super) fn build_env<'a>(
     let items = add_equipment(&mut db, item_entries);
     let allocated = keystones::allocated(tree, data, spec, &conquests);
     let keystones = keystones::merge(&mut db, tree, data, allocated);
+    keystones::give_to_minions(&mut db, tree, data);
     config_effects::add_conditional_enemy_config(&mut db, &mut enemy_db, &resolved.mods);
     let enemy_level = enemy::level(&config, level, constants);
     add_infinite_warcry_power(&mut db);
     let flask_recoveries = flasks::apply(&mut db, doc, data, &options);
+    let keystones = keystones::merge(&mut db, tree, data, keystones);
     let enemy = set_up_enemy(
         (&mut db, &mut enemy_db),
         &mut config,

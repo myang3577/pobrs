@@ -310,9 +310,13 @@ fn add_defence_increases(env: &mut Env<'_>, out: &Poe1CalcOutput) {
             "ChaosResist",
         ),
     ] {
-        if flag(env, flag_name) {
-            env.db
-                .add_mod(Mod::number(target, ModType::Inc, out.stat(res_key)));
+        let found = env
+            .db
+            .tabulate(Some(ModType::Flag), &[flag_name], &EvalConfig::default());
+        if let Some(entry) = found.first() {
+            let mut increase = Mod::number(target, ModType::Inc, out.stat(res_key));
+            increase.source.clone_from(&entry.source_mod.source);
+            env.db.add_mod(increase);
         }
     }
 }
@@ -374,4 +378,5 @@ pub(super) fn calculate(
     env.db.state.set_stat("EnergyShield", es);
     env.db.state.set_stat("Armour", armour);
     env.db.state.set_stat("Evasion", evasion);
+    env.db.state.set_stat("Ward", out.stat("Ward"));
 }

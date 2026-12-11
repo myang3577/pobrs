@@ -3,11 +3,12 @@
 use std::sync::Arc;
 
 use pob_core::build_xml::{BuildDocument, ConfigSet};
-use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModTag};
+use pob_core::mod_db::{Mod, ModDB, ModStore};
 use pob_data_gen::game_data::{
     ConfigMods, ConfigSection, GameDataBundle, ResolvedConfig, config_mods,
 };
 
+use crate::calc::buffs::enemy::modifiers as enemy_modifiers;
 use crate::calc::buffs::stat_map::template_mod;
 
 /// Options that the engine calculates: the boss presets set their defaults, or other stages read
@@ -37,35 +38,22 @@ fn mods(set: &ConfigSet, sections: &[ConfigSection]) -> ConfigMods {
     )
 }
 
-/// The condition of the player that a modifier of the enemy needs.
-pub(super) fn player_condition(m: &Mod) -> Option<&str> {
-    m.tags.iter().find_map(|tag| match tag {
-        ModTag::ActorCondition {
-            actor: Some(actor),
-            var: Some(var),
-            neg: false,
-        } if actor == "enemy" => Some(var.as_str()),
-        _ => None,
-    })
+/// Whether a modifier of the enemy reads the player.
+pub(super) fn reads_player(m: &Mod) -> bool {
+    m.tags.iter().any(enemy_modifiers::reads_player)
 }
 
-/// Adds the options that need a condition of the player, which its items and passives give.
+/// Adds the options that read the player, whose items and passives are known.
 pub(super) fn add_conditional_enemy_config(
     db: &mut ModDB<'_>,
     enemy_db: &mut ModDB<'_>,
     config_mods: &ConfigMods,
 ) {
-    let cfg = EvalConfig::default();
     let met: Vec<Mod> = config_mods
         .enemy
         .iter()
-        .filter(|m| player_condition(m).is_some_and(|name| db.get_condition(name, &cfg)))
-        .cloned()
-        .map(|mut m| {
-            m.tags
-                .retain(|tag| !matches!(tag, ModTag::ActorCondition { .. }));
-            m
-        })
+        .filter(|m| reads_player(m))
+        .filter_map(|m| enemy_modifiers::resolve_player_tags(m.clone(), db))
         .collect();
     add_enemy_config(db, enemy_db, met.iter());
 }

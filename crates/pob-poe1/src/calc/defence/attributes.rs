@@ -24,6 +24,9 @@ fn set(env: &mut Env<'_>, out: &mut Poe1CalcOutput, name: &str, value: f64) {
 /// Sets the conditions that compare attributes (`CalcPerform.lua:439-448`).
 fn set_conditions(env: &mut Env<'_>, out: &Poe1CalcOutput) {
     let (str, dex, int) = (out.stat("Str"), out.stat("Dex"), out.stat("Int"));
+    env.db
+        .state
+        .set_stat("LowestAttribute", str.min(dex).min(int));
     let state = &mut env.db.state;
     for (name, higher) in [
         ("DexHigherThanInt", dex > int),

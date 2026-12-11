@@ -295,6 +295,7 @@ pub(super) fn blocking(
         .filter_map(|slot| env.item(slot)?.defences)
         .map(|d| d.block)
         .sum();
+    env.db.state.set_stat("ShieldBlockChance", shield);
     capture(DefenceStage::AttackBlock, env);
     let block = attack_block(env, max, shield);
     // Spell block can scale with the overcapped attack block.

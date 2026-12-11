@@ -1,1 +1,0 @@
-poe1/mods/Regenerate # Rage per second for every # Life Recovery per second from Regeneration

@@ -1,1 +1,0 @@
-poe1/mods/Adds # to # Cold Damage to Hits against you per Frenzy Charge

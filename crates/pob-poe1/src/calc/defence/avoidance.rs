@@ -172,12 +172,14 @@ fn ailment_avoidance(env: &Env<'_>, out: &mut Poe1CalcOutput) {
 }
 
 /// Effect of curses, exposure, and withers on self, light radius, and blind effect.
-fn effects_on_self(env: &Env<'_>, out: &mut Poe1CalcOutput) {
+fn effects_on_self(env: &mut Env<'_>, out: &mut Poe1CalcOutput) {
     out.set(
         "LightRadiusMod",
         modifier(&env.db, &cfg(), &["LightRadius"]),
     );
-    out.set("LightRadiusInc", inc(env, &["LightRadius"]).max(0.0));
+    let light_radius = inc(env, &["LightRadius"]).max(0.0);
+    out.set("LightRadiusInc", light_radius);
+    env.db.state.set_stat("LightRadiusInc", light_radius);
     let on_self = |name: &str| more(env, &[name]) * (100.0 + inc(env, &[name]));
     out.set("CurseEffectOnSelf", on_self("CurseEffectOnSelf").max(0.0));
     out.set("ExposureEffectOnSelf", on_self("ExposureEffectOnSelf"));

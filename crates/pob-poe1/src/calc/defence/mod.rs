@@ -81,8 +81,14 @@ fn life_and_mana(env: &mut Env<'_>, out: &mut Poe1CalcOutput) {
     let mana = round(modlib::value(&env.db, &cfg, "Mana") * (1.0 - to_armour / 100.0));
     out.set("Life", life);
     out.set("Mana", mana);
-    env.db.state.set_stat("Life", life);
-    env.db.state.set_stat("Mana", mana);
+    for (name, value) in [
+        ("Life", life),
+        ("Mana", mana),
+        ("LowestOfMaximumLifeAndMaximumMana", life.min(mana)),
+        ("MaximumLifeManaDifference", (life - mana).abs()),
+    ] {
+        env.db.state.set_stat(name, value);
+    }
 }
 
 /// Runs the attribute, pool, defence, and regeneration stages.
@@ -106,6 +112,9 @@ pub(super) fn calculate_with(
     for m in super::offence::exert_mods(env) {
         env.db.add_mod(m);
     }
+    let warcry_power = derived_keys::warcry_power(env);
+    env.db.state.set_stat("WarcryPower", warcry_power);
+    env.db.state.set_multiplier("WarcryPower", warcry_power);
     if let Some(brands) = super::offence::active_brands(env) {
         env.db.state.set_multiplier("ActiveBrand", brands);
     }
@@ -136,14 +145,14 @@ pub(super) fn calculate_with(
     life_and_mana(env, out);
     // Auras and the final life and mana can change charge limits and conditions.
     charges::calculate(env, out, true);
-    recoup_degen::fortify_and_rage(env, out);
-    super::buffs::apply_enemy_effects(env, out);
     reservation::output_reservation(env, reserved, out);
     super::buffs::flasks::apply_tinctures(
         &mut env.db,
         &env.flask_recoveries,
         out.stat("ManaUnreserved"),
     );
+    recoup_degen::fortify_and_rage(env, out);
+    super::buffs::apply_enemy_effects(env, out);
     primary::slot_outputs(env, out);
     secondary::blocking(env, out, &mut capture);
     primary::calculate(env, out, &mut capture);

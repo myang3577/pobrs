@@ -67,7 +67,7 @@ pub(in crate::calc) struct SkillAilments {
 
 /// Skill-local `<Ailment>Max` base sums of one active skill: the sum of `skill_db` without the
 /// sum of its parent `player_db`.
-pub(super) fn skill_max_sums(
+pub(in crate::calc::buffs) fn skill_max_sums(
     skill_db: &dyn ModStore,
     player_db: &dyn ModStore,
 ) -> BTreeMap<String, f64> {

@@ -20,16 +20,19 @@ fn sum(env: &Env<'_>, kind: ModType, names: &[&str], cfg: &EvalConfig) -> f64 {
     env.db.sum(kind, names, cfg)
 }
 
+/// Power of the enemies that a warcry counts.
+pub(super) fn warcry_power(env: &Env<'_>) -> f64 {
+    let cfg = cfg();
+    env.db
+        .override_val(&["WarcryPower"], &cfg)
+        .and_then(|v| v.as_number())
+        .unwrap_or_else(|| sum(env, ModType::Base, &["WarcryPower"], &cfg))
+}
+
 /// Sets the outputs that need no earlier stage.
 pub(super) fn calculate(env: &Env<'_>, out: &mut Poe1CalcOutput) {
     let cfg = cfg();
-    let base = |name: &str| sum(env, ModType::Base, &[name], &cfg);
-    let warcry = env
-        .db
-        .override_val(&["WarcryPower"], &cfg)
-        .and_then(|v| v.as_number())
-        .unwrap_or_else(|| base("WarcryPower"));
-    out.set("WarcryPower", warcry);
+    out.set("WarcryPower", warcry_power(env));
     loot(env, out);
     flasks(env, out);
     out.set(

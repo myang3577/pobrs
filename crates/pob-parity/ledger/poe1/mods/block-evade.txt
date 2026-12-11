@@ -1,2 +1,1 @@
-poe1/mods/+#% Chance to Block Attack Damage per #% Chance to Block on Equipped Shield
 poe1/mods/Trigger Level # Shield Shatter when you Block

@@ -190,16 +190,16 @@ fn defence_value(spec: &DefenceSpec<'_>, mods: &[Mod], quality: f64) -> f64 {
     let flat = sum(mods, spec.base_names, ModType::Base);
     // Local `Defences` raises every defence of the piece (`calcLocal(modList, "Defences", "INC")`).
     let inc = sum(mods, spec.inc_names, ModType::Inc) + sum(mods, &["Defences"], ModType::Inc);
-    let scale = (1.0 + inc / 100.0) * (1.0 + quality / 100.0);
+    let scaled = |value: f64| value * (1.0 + inc / 100.0) * (1.0 + quality / 100.0);
     let variance = spec.max - spec.min;
     let percentile = spec.percentile.unwrap_or_else(|| match spec.displayed {
         Some(shown) if variance > 0.0 => {
-            let value = (f64::from(shown) / scale - flat - spec.min) / variance;
+            let value = (f64::from(shown) / scaled(1.0) - flat - spec.min) / variance;
             (value.clamp(0.0, 1.0) * 10_000.0).round() / 10_000.0
         }
         _ => 1.0,
     });
-    round((flat + spec.min + variance * percentile) * scale)
+    round(scaled(flat + spec.min + variance * percentile))
 }
 
 const ES_NAMES: &[&str] = &[

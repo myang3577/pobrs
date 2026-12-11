@@ -47,6 +47,7 @@ pub(super) fn prepare_hit(
     out: &mut Poe1CalcOutput,
 ) {
     skill_misc::apply_pacts(env, skill, db, cfg, out);
+    share_projectile_stats(db, out);
     crit::apply_pulse_damage(db, skill, cfg, crit);
     apply_damage_conversions(env, db, cfg);
 }

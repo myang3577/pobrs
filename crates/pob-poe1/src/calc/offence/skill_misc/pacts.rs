@@ -1,4 +1,4 @@
-//! Pact of Lycia and Pact of Beidat empowerment of eligible spells (`CalcOffence.lua:2920`).
+//! Empowerment of eligible spells by pacts (`CalcOffence.lua:2920`).
 
 use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModType, ModValue};
 
@@ -11,10 +11,16 @@ use crate::calc::output::Poe1CalcOutput;
 use crate::calc::setup::Env;
 
 fn eligible_pact(skill: &MainSkill<'_>, pact: &str) -> bool {
-    if !skill.has_type("Spell") || skill.has_type("Brand") || skill.has_type("Vaal") {
+    if !skill.has_type("Spell") || skill.has_type("Brand") {
+        return false;
+    }
+    // Pact of K'Tash is for Vaal skills, and the other pacts are for other skills.
+    if skill.has_type("Vaal") != (pact == "PactOfKtash") {
         return false;
     }
     match pact {
+        "PactOfGhorr" => skill.has_type("DamageOverTime"),
+        "PactOfKtash" => skill.has_type("Damage") || skill.has_type("DamageOverTime"),
         "PactOfLycia" => {
             skill.has_type("Channel") && !skill.is_ground_skill() && !skill.has_type("Triggered")
         }
@@ -35,7 +41,12 @@ pub(in crate::calc::offence) fn apply_pacts(
     cfg: &EvalConfig,
     out: &mut Poe1CalcOutput,
 ) {
-    for (id, key) in [("PactOfLycia", "Lycia"), ("PactOfBeidat", "Beidat")] {
+    for (id, key) in [
+        ("PactOfLycia", "Lycia"),
+        ("PactOfBeidat", "Beidat"),
+        ("PactOfGhorr", "Ghorr"),
+        ("PactOfKtash", "Ktash"),
+    ] {
         if eligible_pact(skill, id)
             && let Some((pact, _)) = enabled_skills(env).find(|(pact, _)| pact.skill.id == id)
         {

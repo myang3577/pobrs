@@ -1,6 +1,6 @@
 //! States of the player that modifiers cause.
 
-use crate::calc::fixtures::{START_NODE, assert_close};
+use crate::calc::fixtures::{START_NODE, assert_close, stats};
 use crate::{Gear, Node, Spec, TestResult, item, run};
 
 const ACCURATE: &str = "Hits can't be Evaded";
@@ -69,5 +69,28 @@ fn critical_strike_chance_has_the_maximum_of_the_items() -> TestResult {
         &[],
     )?;
     assert_close(out.stat("CritChance"), 30.0);
+    Ok(())
+}
+
+#[test]
+fn modifier_of_the_enemy_can_scale_with_the_charges_of_the_player() -> TestResult {
+    const LINE: &str = "Adds 4 to 8 Cold Damage to Hits against you per Frenzy Charge";
+    let charges = r#"<Input name="useFrenzyCharges" boolean="true"/>"#;
+    let damage = |config| stats(&[LINE], config).map(|out| out.stat("ColdEnemyDamage"));
+    let more = damage(&[charges])? - damage(&[])?;
+    // Three charges add 6 damage each, and the enemy can deal critical strikes.
+    assert!(more >= 18.0, "{more}");
+    Ok(())
+}
+
+#[test]
+fn overwhelm_of_the_enemy_applies_to_every_type_of_damage() -> TestResult {
+    let out = stats(
+        &["Hits against you Overwhelm 12% of Physical Damage Reduction"],
+        &[],
+    )?;
+    for kind in ["Physical", "Fire", "Chaos"] {
+        assert_eq!(out.stat(&format!("{kind}EnemyOverwhelm")), 12.0, "{kind}");
+    }
     Ok(())
 }

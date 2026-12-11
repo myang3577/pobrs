@@ -241,7 +241,13 @@ pub(super) fn calculate(
             out.set_flag(&format!("{key}HasCost"), has);
             let (cost, raw) = ctx.final_cost(r, c, hybrid_life);
             out.set(&format!("{key}Cost"), cost);
-            if r.key.starts_with("Mana") {
+            let has_raw = match r.kind {
+                "Mana" => true,
+                // The life cost that energy shield replaces has a raw value.
+                "Life" => r.key != "LifePercent" && ctx.flag("CostESInsteadOfManaOrLife"),
+                _ => false,
+            };
+            if has_raw {
                 out.set(&format!("{key}CostRaw"), raw);
             }
         }

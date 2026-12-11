@@ -42,6 +42,7 @@ impl FullDpsSums {
         row_index: usize,
     ) {
         let [count, dot_count] = counts;
+        let hit_dps = hit_dps.max(0.0);
         self.hit += hit_dps * count;
         let poison = summary.total_poison_dps * count;
         self.poison += poison;

@@ -128,6 +128,7 @@ fn hallowing_flame(env: &mut Env<'_>) {
 
 /// States of the enemy that lower its damage or that make it take more damage.
 pub(in crate::calc::buffs) fn apply_enemy_states(enemy_db: &mut ModDB<'_>) {
+    super::self_debuffs::blind(enemy_db);
     let inc = |name: &str, value: f64| Mod::number(name, ModType::Inc, value);
     let states = [
         (

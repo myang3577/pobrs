@@ -1,1 +1,0 @@
-poe1/mods/Enemies within # metres take #% increased Physical Damage per two Fortification on you

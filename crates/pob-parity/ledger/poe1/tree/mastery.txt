@@ -1,4 +1,3 @@
-poe1/tree/mastery/+1% Chance to Block Attack Damage per 5% Chance to Block on Equipped Shield
 poe1/tree/mastery/+1% to all maximum Elemental Resistances if Equipped Helmet, Body Armour, Gloves, and Boots all have Armour
 poe1/tree/mastery/20% increased bonuses gained from Equipped Quiver
 poe1/tree/mastery/5% of Damage from Hits is taken from your nearest Totem's Life before you

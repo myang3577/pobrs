@@ -260,7 +260,8 @@ impl ActiveSkillMeta {
                         modlib::value(skill_db, cfg, key)
                             * skill_db.more(&["ActiveMinionLimit"], cfg)
                     })
-                    .floor();
+                    .floor()
+                    .max(0.0);
                 self.minion_limits
                     .entry(key)
                     .and_modify(|v| *v = v.max(count))
