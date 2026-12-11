@@ -198,24 +198,49 @@ fn enemy_copy(env: &Env) -> ModDB<'static> {
     db
 }
 
-/// Adds `TotalCompanionLife`: the life of the damageable companions, which take a part of the
-/// hits before the player (`CalcPerform.lua:3391-3438`).
-pub(in crate::calc) fn add_companion_life(
+/// Adds the life of the damageable spectres and companions, which take a part of the hits before
+/// the player (`CalcPerform.lua:3459-3510`).
+pub(in crate::calc) fn add_ally_life(
     env: &mut Env,
     doc: &BuildDocument,
     data: &GameDataBundle,
     constants: &Poe2Constants,
 ) {
-    let cfg = EvalConfig::default();
-    let names = [
-        "TakenFromCompanionBeforeYou",
-        "TakenFromCompanionBeforeYouFromDeflected",
-    ];
-    if !env.db.has_mod(ModType::Base, &names, &cfg)
-        || env.db.override_val(&["TotalCompanionLife"], &cfg).is_some()
-    {
-        return;
+    let is_spectre = |minion: &Minion<'_>| minion.kind.origin == Origin::Spectre;
+    let is_companion = |minion: &Minion<'_>| minion.summon_types.contains("Companion");
+    for (total, names, is_ally) in [
+        (
+            "TotalSpectreLife",
+            &["TakenFromSpectresBeforeYou"][..],
+            &is_spectre as &dyn Fn(&Minion<'_>) -> bool,
+        ),
+        (
+            "TotalCompanionLife",
+            &[
+                "TakenFromCompanionBeforeYou",
+                "TakenFromCompanionBeforeYouFromDeflected",
+            ],
+            &is_companion,
+        ),
+    ] {
+        let cfg = EvalConfig::default();
+        if env.db.has_mod(ModType::Base, names, &cfg)
+            && env.db.override_val(&[total], &cfg).is_none()
+        {
+            let life = ally_life(env, doc, data, constants, is_ally);
+            env.db.add_mod(Mod::number(total, ModType::Base, life));
+        }
     }
+}
+
+/// Life of the damageable minions that `is_ally` accepts.
+fn ally_life(
+    env: &Env,
+    doc: &BuildDocument,
+    data: &GameDataBundle,
+    constants: &Poe2Constants,
+    is_ally: &dyn Fn(&Minion<'_>) -> bool,
+) -> f64 {
     let mut total = 0.0;
     for group in enabled_groups(doc) {
         let env = env.of_group(doc, group);
@@ -225,13 +250,10 @@ pub(in crate::calc) fn add_companion_life(
             let Some(mut minion) = minion else {
                 continue;
             };
-            if minion.summon_types.contains("Companion")
-                && !minion.summon_types.contains("MinionsAreUndamagable")
-            {
+            if is_ally(&minion) && !minion.summon_types.contains("MinionsAreUndamagable") {
                 total += defence::life(&mut minion.env);
             }
         }
     }
-    env.db
-        .add_mod(Mod::number("TotalCompanionLife", ModType::Base, total).with_source("Companions"));
+    total
 }

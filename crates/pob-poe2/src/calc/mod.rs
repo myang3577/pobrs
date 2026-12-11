@@ -230,7 +230,7 @@ fn perform<'a>(
         breakdown.as_deref_mut(),
     );
     config::calculate_charges(&mut env, &mut out, true);
-    skill::minions::add_companion_life(&mut env, doc, data, constants);
+    skill::minions::add_ally_life(&mut env, doc, data, constants);
     ehp::calculate_recovery(&env, &mut out);
     if let Some(b) = breakdown.as_deref_mut() {
         breakdown::survivability::capture_recovery(b, &env, &out);

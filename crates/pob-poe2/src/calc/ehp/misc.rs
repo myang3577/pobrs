@@ -391,10 +391,6 @@ pub(super) fn stun_avoid_chance(env: &Env, out: &mut CalcOutput, total_taken_hit
 
 fn self_stun_chance(env: &Env, out: &mut CalcOutput, not_avoided: f64) {
     let thresh = number(out, "StunThreshold");
-    if thresh <= 0.0 {
-        out.set("SelfStunChance", 0.0);
-        return;
-    }
     let cat = env.config.text("enemyDamageType").unwrap_or("Average");
     let mut eff_dmg = number(out, "totalTakenHit") + number(out, "PhysicalTakenHit") * 0.25;
     let phys_mult = env.misc.physical_stun_mult;
@@ -406,7 +402,8 @@ fn self_stun_chance(env: &Env, out: &mut CalcOutput, not_avoided: f64) {
     }
     let base_mult = env.misc.stun_base_mult;
     let min_needed = env.misc.min_stun_chance_needed;
-    let base_chance = (base_mult * eff_dmg / thresh).min(100.0);
+    // A threshold of zero makes every hit stun.
+    let base_chance = (base_mult * eff_dmg / thresh.max(0.0)).min(100.0);
     let self_stun = if base_chance > min_needed {
         base_chance * not_avoided / 100.0
     } else {

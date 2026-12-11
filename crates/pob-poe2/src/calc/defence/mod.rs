@@ -6,6 +6,7 @@ use pob_data_gen::constants::Poe2Constants;
 use pob_data_gen::game_data::GameDataBundle;
 
 use self::attributes::attributes;
+use self::resistances::resistances;
 use super::breakdown::defence as breakdown;
 use super::conversion::{self, Resource};
 use super::output::CalcOutput;
@@ -15,19 +16,8 @@ mod armour_items;
 mod attributes;
 mod block;
 pub(super) mod reservation;
+mod resistances;
 mod runic_ward;
-
-/// Lowest resistance (`data.misc.ResistFloor`).
-const RESIST_FLOOR: f64 = -200.0;
-/// Highest value of a maximum resistance (`data.misc.MaxResistCap`).
-const MAX_RESIST_CAP: f64 = 90.0;
-/// Resistance types in upstream order, with a flag for the elemental ones.
-const RESISTS: &[(&str, bool)] = &[
-    ("Fire", true),
-    ("Cold", true),
-    ("Lightning", true),
-    ("Chaos", false),
-];
 
 fn cfg() -> EvalConfig {
     EvalConfig::default()
@@ -222,104 +212,6 @@ fn pools(
     for name in ["Life", "Mana", "Spirit"] {
         env.db.state.set_stat(name, out.number(name).unwrap_or(0.0));
     }
-}
-
-/// Resistances and their maximums.
-fn resistances(
-    env: &Env,
-    out: &mut CalcOutput,
-    mut breakdown: Option<&mut pob_core::breakdown::StatBreakdown>,
-) {
-    let c = cfg();
-    out.set("PhysicalResist", 0.0);
-    for (elem, elemental) in RESISTS {
-        let names: Vec<String> = if *elemental {
-            vec![format!("{elem}Resist"), "ElementalResist".to_owned()]
-        } else {
-            vec![format!("{elem}Resist")]
-        };
-        let names: Vec<&str> = names.iter().map(String::as_str).collect();
-        let max_key = format!("{elem}ResistMax");
-        let max_names: Vec<&str> = if *elemental {
-            vec![&max_key, "ElementalResistMax"]
-        } else {
-            vec![&max_key]
-        };
-        if let Some(b) = breakdown.as_deref_mut().filter(|b| b.stat_key == names[0]) {
-            b.add_scaled(&env.db, &names, &c);
-            b.add_query(&env.db, ModType::Override, &names, &c);
-            b.add_entries(&env.db, ModType::Base, &max_names, &c);
-            b.add_entries(&env.db, ModType::Override, &[&max_key], &c);
-        }
-        let total = match env.db.override_val(&names, &c) {
-            Some(ModValue::Number(n)) => n,
-            _ => env.db.sum(ModType::Base, &names, &c) * modifier(env, &names).max(0.0),
-        }
-        .trunc();
-        let max = match env.db.override_val(&[&max_key], &c) {
-            Some(ModValue::Number(n)) => n,
-            _ => env
-                .db
-                .sum(ModType::Base, &max_names, &c)
-                .min(MAX_RESIST_CAP),
-        }
-        .trunc();
-        let final_value = total.min(max).max(RESIST_FLOOR);
-        out.set(&format!("{elem}ResistTotal"), total);
-        out.set(&format!("{elem}Resist"), final_value);
-        out.set(&format!("{elem}ResistOverCap"), (total - max).max(0.0));
-        out.set(
-            &format!("{elem}ResistOver75"),
-            (final_value - 75.0).max(0.0),
-        );
-        out.set(
-            &format!("Missing{elem}Resist"),
-            (max - final_value).max(0.0),
-        );
-        out.set(&format!("{elem}ResistOverTime"), final_value);
-        out.set(&format!("{elem}ResistMax"), max);
-        totem_resistances(env, out, elem, *elemental);
-    }
-}
-
-fn totem_resistances(env: &Env, out: &mut CalcOutput, elem: &str, elemental: bool) {
-    let c = cfg();
-    let t_key = format!("Totem{elem}Resist");
-    let t_max_key = format!("Totem{elem}ResistMax");
-    let t_names: Vec<&str> = if elemental {
-        vec![&t_key, "TotemElementalResist"]
-    } else {
-        vec![&t_key]
-    };
-    let t_max_names: Vec<&str> = if elemental {
-        vec![&t_max_key, "TotemElementalResistMax"]
-    } else {
-        vec![&t_max_key]
-    };
-    let totem_total = match env.db.override_val(&[&t_key], &c) {
-        Some(ModValue::Number(n)) => n,
-        _ => env.db.sum(ModType::Base, &t_names, &c) * modifier(env, &t_names).max(0.0),
-    }
-    .trunc();
-    let totem_max = match env.db.override_val(&[&t_max_key], &c) {
-        Some(ModValue::Number(n)) => n,
-        _ => env
-            .db
-            .sum(ModType::Base, &t_max_names, &c)
-            .min(MAX_RESIST_CAP),
-    }
-    .trunc();
-    let totem_final = totem_total.min(totem_max).max(RESIST_FLOOR);
-    out.set(&t_key, totem_final);
-    out.set(&format!("{t_key}Total"), totem_total);
-    out.set(
-        &format!("{t_key}OverCap"),
-        (totem_total - totem_max).max(0.0),
-    );
-    out.set(
-        &format!("Missing{t_key}"),
-        (totem_max - totem_final).max(0.0),
-    );
 }
 
 /// Energy shield, armour, and evasion: `(base * inc * more)` of each slot and the global part,

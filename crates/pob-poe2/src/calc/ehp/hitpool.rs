@@ -281,6 +281,20 @@ fn guard_and_aegis(env: &Env, out: &mut CalcOutput) -> bool {
     specific
 }
 
+/// Sets the percentage of hits that an ally takes before the player, and the life of the ally.
+fn ally_pool(env: &Env, out: &mut CalcOutput, name: &str, percent: f64) {
+    out.set(&format!("{name}AllyDamageMitigation"), percent);
+    if percent != 0.0 {
+        let key = format!("Total{name}Life");
+        let life = env
+            .db
+            .override_val(&[&key], &cfg())
+            .and_then(|value| value.as_number())
+            .unwrap_or_else(|| sum(env, &key));
+        out.set(&key, life);
+    }
+}
+
 /// Damage that other sources take before the player.
 fn mitigation_sources(env: &Env, out: &mut CalcOutput) {
     out.set("FrostShieldLife", sum(env, "FrostGlobeHealth"));
@@ -288,12 +302,9 @@ fn mitigation_sources(env: &Env, out: &mut CalcOutput) {
         "FrostShieldDamageMitigation",
         sum(env, "FrostGlobeDamageMitigation"),
     );
-    out.set(
-        "SpectreAllyDamageMitigation",
-        sum(env, "TakenFromSpectresBeforeYou"),
-    );
+    ally_pool(env, out, "Spectre", sum(env, "TakenFromSpectresBeforeYou"));
     let totem = sum(env, "TakenFromTotemsBeforeYou");
-    out.set("TotemAllyDamageMitigation", totem);
+    ally_pool(env, out, "Totem", totem);
     out.set(
         "VaalRejuvenationTotemAllyDamageMitigation",
         sum(env, "takenFromVaalRejuvenationTotemsBeforeYou") + totem,
@@ -305,15 +316,7 @@ fn mitigation_sources(env: &Env, out: &mut CalcOutput) {
     let from_deflected = sum(env, "TakenFromCompanionBeforeYouFromDeflected");
     let companion = sum(env, "TakenFromCompanionBeforeYou")
         + from_deflected * out.number("DeflectChance").unwrap_or(0.0) / 100.0;
-    out.set("CompanionAllyDamageMitigation", companion);
-    if companion != 0.0 {
-        let life = env
-            .db
-            .override_val(&["TotalCompanionLife"], &cfg())
-            .and_then(|v| v.as_number())
-            .unwrap_or_else(|| sum(env, "TotalCompanionLife"));
-        out.set("TotalCompanionLife", life);
-    }
+    ally_pool(env, out, "Companion", companion);
     let soul_link = sum(env, "TakenFromParentESBeforeYou");
     out.set(
         "SoulLinkMitigation",
@@ -354,10 +357,12 @@ fn add_hit_pool_buffers(
             number(out, "sharedGuardAbsorb") + number(out, &format!("{name}GuardAbsorb"));
         hit_pool = add_shared_buffer(hit_pool, guard_absorb, guard_rate);
     }
-    let companion_life = number(out, "TotalCompanionLife");
-    if companion_life > 0.0 {
-        let rate = number(out, "CompanionAllyDamageMitigation");
-        hit_pool = add_shared_buffer(hit_pool, companion_life, rate);
+    for ally in ["Spectre", "Totem", "Companion"] {
+        let life = number(out, &format!("Total{ally}Life"));
+        if life > 0.0 {
+            let rate = number(out, &format!("{ally}AllyDamageMitigation"));
+            hit_pool = add_shared_buffer(hit_pool, life, rate);
+        }
     }
     hit_pool
 }

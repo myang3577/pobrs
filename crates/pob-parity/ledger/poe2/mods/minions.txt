@@ -1,4 +1,3 @@
-poe2/mods/#% of Damage from Hits is taken from your Spectres' Life before you
 poe2/mods/Increases and Reductions to Minion Damage also affect you
 poe2/mods/Increases and Reductions to Minion Damage also affect you at #% of their value
 poe2/mods/Your Offerings affect you instead of your Minions

@@ -1,6 +1,7 @@
 //! Evasion, damage reduction, maximum hit, and effective hit pool (`CalcDefence.lua`).
 
 mod avoidance;
+mod buffers;
 mod damage_chance;
 mod degen;
 mod enemy_defaults;
@@ -340,7 +341,7 @@ pub(super) fn calculate(
     hitpool::calculate(env, out);
     misc::stun_avoid_chance(env, out, number(out, "totalTakenHit"));
     extra::emit_extra(env, out);
-    let pools = pools_info(env, out);
+    let pools = &pools_info(env, out);
     record_maximum_hits(env, out, pools, &mits, &matrix, &enemy_dmg_mult, detail);
 
     let taken_hits: [f64; TYPE_COUNT] =
@@ -384,7 +385,7 @@ fn convert_damage(
 fn record_maximum_hits(
     env: &Env,
     out: &mut CalcOutput,
-    pools: PoolInfo,
+    pools: &PoolInfo,
     mits: &[Mitigation; TYPE_COUNT],
     matrix: &[[f64; TYPE_COUNT]; TYPE_COUNT],
     enemy_dmg_mult: &[f64; TYPE_COUNT],
@@ -423,7 +424,7 @@ fn record_maximum_hits(
 fn record_ehp(
     env: &Env,
     out: &mut CalcOutput,
-    pools: PoolInfo,
+    pools: &PoolInfo,
     taken_hits: &[f64; TYPE_COUNT],
     chances: (f64, f64, f64),
 ) {
