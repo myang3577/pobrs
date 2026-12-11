@@ -1,7 +1,7 @@
 //! Skills that keep the highest number of stages that their rate allows.
 
 use super::SkillFunc;
-use crate::calc::offence::timing;
+use crate::calc::offence::{skill_misc, timing};
 use pob_core::mod_db::{ModStore, ModType};
 
 /// Highest number of stages of Penance Brand of Dissipation after the first one.
@@ -65,8 +65,7 @@ pub(super) fn explosive_arrow(func: &mut SkillFunc<'_, '_>) {
             &["ActiveTotemLimit", "ActiveBallistaLimit"],
             func.cfg,
         );
-        let summoned = func.env.db.state.stats.get("TotemsSummoned").copied();
-        rate *= summoned.unwrap_or(limit);
+        rate *= skill_misc::configured_totems(func.env).unwrap_or(limit);
     }
     let configured = func.multiplier("ExplosiveArrowStage");
     let time = if part == 2 || configured >= limit {

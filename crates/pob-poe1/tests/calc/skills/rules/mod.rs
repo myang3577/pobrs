@@ -2,6 +2,7 @@
 
 mod base_damage;
 mod damage_over_time;
+mod explosive_arrow;
 mod flags;
 mod gem_variants;
 mod hit_time;

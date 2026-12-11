@@ -71,12 +71,14 @@ pub(in crate::calc) fn totems_summoned(env: &Env<'_>) -> Option<(f64, f64)> {
         &["ActiveTotemLimit", "ActiveBallistaLimit"],
         &main.config(),
     );
-    let summoned = env
-        .db
-        .override_val(&["TotemsSummoned"], &EvalConfig::default())
-        .and_then(|v| v.as_number())
-        .unwrap_or(limit);
-    Some((limit, summoned))
+    Some((limit, configured_totems(env).unwrap_or(limit)))
+}
+
+/// The number of summoned totems that the config sets.
+pub(super) fn configured_totems(env: &Env<'_>) -> Option<f64> {
+    env.db
+        .override_val(&["TotemsSummoned"], &EvalConfig::default())?
+        .as_number()
 }
 
 /// Conditions that the main skill implies while in combat (`CalcPerform.lua:359-398`).
