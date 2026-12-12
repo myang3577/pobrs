@@ -6,13 +6,12 @@ use std::cell::OnceCell;
 use std::collections::BTreeMap;
 
 use pob_core::build_xml::{BuildDocument, GemSpec, SkillGroup, SkillSet, Unmodelled};
-use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModType, ModValue};
+use pob_core::mod_db::{EvalConfig, ModDB, ModStore, ModType, ModValue};
 use pob_data_gen::game_data::{GameDataBundle, SkillDef};
 
 use super::effect_names::{effect_named, support_effects};
+use super::items::ItemEntry;
 use crate::calc::buffs::gems::{effective_slot, slot_in_active_set, use_second_weapon_set};
-use crate::calc::gear::SlotItem;
-use crate::item::ParsedItem;
 
 /// Source of the group of monster explosions.
 const EXPLODE_SOURCE: &str = "Explode";
@@ -170,11 +169,13 @@ fn skills_of(
         .collect()
 }
 
-/// Finds the skills that the passives in `db`, the custom modifiers, and the items grant.
+/// Finds the skills that the passives in `db`, the custom modifiers, and the items grant. Items
+/// that another item disables (`unworn`) grant their skills too, because upstream collects the
+/// skills before it removes these items (`CalcSetup.lua:838, 997`).
 pub(super) fn collect(
     db: &ModDB<'_>,
     data: &GameDataBundle,
-    items: &[(SlotItem, ParsedItem, Vec<Mod>)],
+    (worn, unworn): (&[ItemEntry], &[ItemEntry]),
 ) -> Vec<GrantedSkill> {
     let mut granted = Vec::new();
     let entries = db.tabulate(Some(ModType::List), &["ExtraSkill"], &EvalConfig::default());
@@ -186,6 +187,10 @@ pub(super) fn collect(
             granted.extend(skills_of(data, db, ("ExtraSkill", &entry.value), source));
         }
     }
+    let order: Vec<String> = explode_sources::ordered_slots().collect();
+    let rank = |slot: &str| order.iter().position(|name| name == slot);
+    let mut items: Vec<_> = worn.iter().chain(unworn).collect();
+    items.sort_by_key(|(item, _, _)| rank(&item.slot).unwrap_or(order.len()));
     for (item, _, mods) in items {
         for m in mods {
             let source = m.source.as_deref().unwrap_or_default();
