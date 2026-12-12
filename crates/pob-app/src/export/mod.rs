@@ -1,6 +1,7 @@
 //! Serializes a build to `PoB` XML. It is the inverse of `BuildDocument::parse`.
 
 mod items;
+mod party;
 mod skills;
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -225,7 +226,9 @@ pub(crate) fn build_to_xml(doc: &BuildDocument) -> String {
     if !notes.is_empty() {
         root = root.child(notes);
     }
-    root.unmodelled(sections).render()
+    root.child(party::party_element(&doc.party))
+        .unmodelled(sections)
+        .render()
 }
 
 fn join_ids(ids: &[u32]) -> String {
