@@ -4,11 +4,9 @@ use pob_core::mod_db::{ModStore, ModType};
 
 use super::super::pools::{DAMAGE_TYPES, is_elemental};
 use super::super::{cfg, flag};
-use crate::calc::breakdown::calcs::defence::degen::{
-    self as breakdown, DegenRow, NetPool, PoolDegen,
-};
 use crate::calc::output::Poe1CalcOutput;
 use crate::calc::setup::Env;
+use pob_core::breakdown::degen::{self as breakdown, DegenRow, NetPool, PoolDegen};
 
 /// Crit chance of the enemy above which its critical hits count as a source of Ignite.
 const ENEMY_CRIT_THRESHOLD: f64 = 10.1;
@@ -196,6 +194,7 @@ pub(super) fn calc_build_degen(env: &Env<'_>, out: &mut Poe1CalcOutput) {
         if let Some(b) = out.breakdown() {
             breakdown::degen_tables(b, ("TotalBuildDegen", "BuildDegen"), &rows);
             breakdown::net_regen(b, "", &split, &pools);
+            total_net_regen(b, "", &pools);
         }
     }
     out.set("NetLifeRegen", net_life);
@@ -309,6 +308,7 @@ pub(super) fn calc_enemy_degen(env: &Env<'_>, out: &mut Poe1CalcOutput) {
         if let Some(b) = out.breakdown() {
             breakdown::degen_tables(b, ("TotalDegen", "EnemyDegen"), &rows);
             breakdown::net_regen(b, "Comprehensive", &split, &pools);
+            total_net_regen(b, "Comprehensive", &pools);
         }
     }
 }
@@ -329,4 +329,15 @@ fn degen_source(env: &Env<'_>, from: usize) -> String {
         "Default"
     };
     source.to_owned()
+}
+
+/// `breakdown.TotalNetRegen` of `PoE` 1, which has no ward regeneration.
+fn total_net_regen(b: &mut pob_core::breakdown::Breakdowns, prefix: &str, pools: &[NetPool; 3]) {
+    let names = ["Life", "Mana", "Energy Shield"];
+    let nets: Vec<(&str, f64)> = names
+        .into_iter()
+        .zip(pools)
+        .map(|(name, pool)| (name, pool.net))
+        .collect();
+    breakdown::total_net_regen(b, prefix, &nets);
 }

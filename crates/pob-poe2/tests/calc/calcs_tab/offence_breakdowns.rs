@@ -3,7 +3,8 @@
 use pob_poe2::calc::CalcOutput;
 use serde_json::json;
 
-use crate::common::{calcs_output, fire_dot_spell, gem_slot};
+use crate::common::builders::mod_json;
+use crate::common::{calcs_output, fire_dot_spell, gem_slot, global_mod_skill};
 
 fn lines(out: &CalcOutput, name: &str) -> Result<Vec<String>, String> {
     out.breakdowns
@@ -40,6 +41,47 @@ fn skill_damage_over_time_shows_its_steps_and_the_resistance_of_the_enemy() -> R
             "Effective DPS modifier:",
             "x 0.71 ^8(resistance)",
             "= 0.710",
+        ]
+    );
+    Ok(())
+}
+
+#[test]
+fn aura_effect_and_projectile_speed_show_their_modifiers() -> Result<(), String> {
+    let mut aura = global_mod_skill(
+        "AuraA",
+        &["Spell", "Aura", "Projectile"],
+        ("aura_life", 1.0),
+        ("Life", "INC", Some(10.0)),
+        ("Aura", "Aura A"),
+    );
+    let more = |name: &str| mod_json(name, "MORE", &json!(10.0), &json!([]));
+    aura["stat_sets"][0]["base_flags"] = json!(["spell", "projectile"]);
+    aura["stat_sets"][0]["base_mods"] = json!([more("AuraEffect"), more("ProjectileSpeed")]);
+    let mods = r#"<CustomModifierBlock title="T" enabled="true">20% increased Aura Effect
+30% increased Projectile Speed</CustomModifierBlock>"#;
+    let out = calcs_output(
+        &json!({ "skills": [aura] }),
+        "",
+        &gem_slot("AuraA", false),
+        mods,
+    )?;
+    // `breakdown.mod` (`CalcBreakdown.lua:73-83`), which needs increased and more modifiers, of
+    // `CalcOffence.lua:1693` and `1656`.
+    assert_eq!(
+        lines(&out, "AuraEffectMod")?,
+        [
+            "1.20 ^8(increased/reduced)",
+            "x 1.10 ^8(more/less)",
+            "= 1.32"
+        ]
+    );
+    assert_eq!(
+        lines(&out, "ProjectileSpeedMod")?,
+        [
+            "1.30 ^8(increased/reduced)",
+            "x 1.10 ^8(more/less)",
+            "= 1.43"
         ]
     );
     Ok(())

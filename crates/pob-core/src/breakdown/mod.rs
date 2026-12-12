@@ -6,6 +6,7 @@ mod chain;
 #[cfg(test)]
 mod chain_tests;
 pub mod defence;
+pub mod degen;
 mod full_dps;
 pub mod lua_format;
 pub mod offence;

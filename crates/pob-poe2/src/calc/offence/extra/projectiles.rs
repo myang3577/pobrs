@@ -106,6 +106,14 @@ fn record_projectile_counts(inp: &ProjectileInput<'_>, out: &mut CalcOutput) {
         "ProjectileSpeedMod",
         mod_mult_full(db, cfg, &["ProjectileSpeed"]),
     );
+    if let Some(b) = out.breakdown() {
+        calcs::offence::skill_kinds::modifiers(
+            b,
+            (db, cfg),
+            "ProjectileSpeedMod",
+            &["ProjectileSpeed"],
+        );
+    }
     out.set(
         "TwoAdditionalProjectiles",
         db.sum(ModType::Base, &["TwoAdditionalProjectilesChance"], cfg)

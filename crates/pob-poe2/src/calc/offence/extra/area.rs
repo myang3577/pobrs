@@ -1,5 +1,6 @@
 //! Area of effect radius and melee weapon range outputs.
 
+use pob_core::breakdown::CalcBreakdown;
 use pob_core::mod_db::{EvalConfig, ModDB, ModStore, ModType};
 
 use super::super::hit::hit_damage::damage_store;
@@ -56,6 +57,19 @@ fn melee_weapon_range(inp: &ExtraOffenceInput<'_>) -> f64 {
     range
 }
 
+/// `WeaponRange`, which the breakdown shows as an area (`CalcOffence.lua:1675-1681`).
+fn record_weapon_range(range: f64, out: &mut CalcOutput) {
+    out.set("WeaponRange", range);
+    out.set("WeaponRangeMetre", range / 10.0);
+    if let Some(b) = out.breakdown() {
+        let radius = CalcBreakdown {
+            radius: Some(range),
+            ..CalcBreakdown::default()
+        };
+        b.set_breakdown("WeaponRange", radius);
+    }
+}
+
 pub(super) fn record_weapon_range_and_area(inp: &ExtraOffenceInput<'_>, out: &mut CalcOutput) {
     // Ancestral Boosts change the area of attacks.
     let exerted = &inp.passes[0].exerted;
@@ -64,9 +78,7 @@ pub(super) fn record_weapon_range_and_area(inp: &ExtraOffenceInput<'_>, out: &mu
     let cfg = &inp.passes[0].cfg;
     let is_melee = inp.setup.skill_flags.contains("melee");
     if is_melee && inp.setup.types.contains("MeleeSingleTarget") {
-        let range = melee_weapon_range(inp) + 2.0;
-        out.set("WeaponRange", range);
-        out.set("WeaponRangeMetre", range / 10.0);
+        record_weapon_range(melee_weapon_range(inp) + 2.0, out);
         out.set(
             "StrikeTargets",
             1.0 + inp.db.sum(ModType::Base, &["AdditionalStrikeTarget"], cfg),

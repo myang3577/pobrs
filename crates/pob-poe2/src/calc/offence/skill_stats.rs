@@ -134,6 +134,11 @@ fn record_effect_mods(
             "AuraEffectMod",
             calc_mod(db, cfg, names) * calc_mod(db, cfg, &["Magnitude"]),
         );
+        if let Some(b) = out.breakdown() {
+            // Upstream's breakdown sums the modifiers of all of the names (`CalcOffence.lua:1693`).
+            let all: Vec<&str> = names.iter().copied().chain(["Magnitude"]).collect();
+            calcs::offence::skill_kinds::modifiers(b, (db, cfg), "AuraEffectMod", &all);
+        }
     }
     if setup.types.contains("GeneratesRemnants") {
         out.set("RemnantEffectMod", calc_mod(db, cfg, &["RemnantEffect"]));
