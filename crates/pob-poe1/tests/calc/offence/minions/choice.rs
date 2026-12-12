@@ -118,3 +118,27 @@ fn a_skill_with_a_hostile_minion_summons_one_per_cast() -> TestResult {
     assert_close(out.stat("SummonedMinionsPerCast"), 1.0);
     Ok(())
 }
+
+#[test]
+fn the_skills_of_a_gem_share_the_minion_choice_in_full_dps() -> TestResult {
+    // Upstream keeps the choice in `srcInstance.skillMinion`, which both skills of a gem write
+    // (`CalcActiveSkill.lua:735`). With Vaal Summon Skeletons, both rows of Full DPS use the
+    // Skeleton Mage of Summon Skeletons of Mages: 667.19 each.
+    let mut world = World::new()?;
+    world.minion("StrongMinion", json!({"damage": 2.0}));
+    let summon = |minions: &[&str]| {
+        json!({"cast_time": 0.75, "skill_types": ["Spell", "Minion", "CreatesMinion"],
+            "minion_list": minions, "stat_sets": [{"base_flags": [], "stat_map": {},
+            "stat_keys": [], "constant_stats": [], "levels": []}]})
+    };
+    world.skill("SummonEither", summon(&["TestMinion", "StrongMinion"]));
+    world.skill("SummonStrong", summon(&["StrongMinion"]));
+    world.secondary_skill("SummonEither", "SummonStrong");
+    let out = world.run(&group("SummonEither", "enableGlobal2=\"true\"", ""))?;
+    assert_close(out.stat("Minion.TotalDPS"), 101.5);
+    // Each skill has a row for itself, without damage, and a row for its minion.
+    let rows = out.full_dps_skills.iter().map(|row| row.hit_dps);
+    let minions: Vec<_> = rows.filter(|dps| *dps > 0.0).collect();
+    assert_eq!(minions, [203.0, 203.0]);
+    Ok(())
+}
