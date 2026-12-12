@@ -377,11 +377,13 @@ pub(super) fn apply_main_skill_hit_conditions(
     let Some(main) = resolve_main_skill(env, doc, data) else {
         return;
     };
-    let setup = skill::build(&main, data, constants, 0.0, env.gemling_quality());
-    // A disabled skill has no flags upstream, so it gives no condition (`CalcActiveSkill.lua:731`).
-    if !skill_disabled(main.skill, &setup, env) {
-        apply_use_conditions(env, &setup);
+    let mut setup = skill::build(&main, data, constants, 0.0, env.gemling_quality());
+    // Upstream wipes the flags of a disabled skill but keeps its types (`CalcActiveSkill.lua:731`),
+    // so only the conditions of its types apply, such as `Channelling` (`CalcPerform.lua:460`).
+    if skill_disabled(main.skill, &setup, env) {
+        disable_setup(&mut setup);
     }
+    apply_use_conditions(env, &setup);
     if any_active_skill_is_totem(doc, data) {
         publish_totems_summoned(env, &main, data, constants, out);
     }
@@ -393,7 +395,7 @@ fn apply_use_conditions(env: &mut Env, setup: &SkillSetup) {
     if !env.mode.combat() {
         return;
     }
-    let flags = resolve_skill_flags(setup, env.gear.weapon.as_ref());
+    let flags = use_flags(env, setup);
     let has = |flag: &str| flags.contains(flag);
     // Only `skillData.triggered` counts. The `Triggered` skill type, which meta supports add,
     // does not (`CalcPerform.lua:378`). Non-minion on-death skills get the value at `:1417`.
@@ -417,6 +419,15 @@ fn apply_use_conditions(env: &mut Env, setup: &SkillSetup) {
         if met {
             env.db.state.set_condition(condition, true);
         }
+    }
+}
+
+/// Flags of a skill for its use conditions. A disabled skill has only `disable`.
+fn use_flags(env: &Env, setup: &SkillSetup) -> std::collections::BTreeSet<String> {
+    if setup.skill_flags.contains("disable") {
+        setup.skill_flags.clone()
+    } else {
+        resolve_skill_flags(setup, env.gear.weapon.as_ref())
     }
 }
 

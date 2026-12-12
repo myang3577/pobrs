@@ -171,3 +171,22 @@ fn a_disabled_skill_gives_no_modifier_and_no_condition() -> Result<(), String> {
     assert_eq!(disabled_evasion, num(&without_hit, "Evasion")?);
     Ok(())
 }
+
+#[test]
+fn a_disabled_channelling_skill_still_channels() -> Result<(), String> {
+    // Upstream keeps the types of a disabled skill, so Channelling applies (`CalcPerform.lua:460`).
+    let threshold = |weapon_types: &[&str]| -> Result<f64, String> {
+        let mut skill = attack(weapon_types);
+        skill["skill_types"] = json!(["Attack", "Melee", "Channel"]);
+        let line = "50% increased Stun Threshold while Channelling";
+        num(&eval_chilled(&skill, &[line])?, "StunThreshold")
+    };
+    let usable = threshold(&[])?;
+    assert_eq!(threshold(&["One Hand Mace"])?, usable);
+    let mut plain = attack(&[]);
+    plain["skill_types"] = json!(["Attack", "Melee"]);
+    let line = "50% increased Stun Threshold while Channelling";
+    let without = num(&eval_chilled(&plain, &[line])?, "StunThreshold")?;
+    assert!((usable / without - 1.5).abs() < 1e-9);
+    Ok(())
+}
