@@ -6,7 +6,7 @@ use pob_core::build_xml::BuildDocument;
 use super::{with_item_groups, with_tree_groups};
 use crate::calc::Poe2GameData;
 use crate::calc::setup::{passives_have_flag, weapon_sets};
-use crate::calc::skill::active_skill_set;
+use crate::calc::skill::{active_skill_set, with_valid_gem_levels};
 
 /// Most passes that [`with_granted_groups`] makes. A pass can clear the slot of a group, so the
 /// next pass replaces the group; then the groups stay as they are.
@@ -16,10 +16,11 @@ const MAX_PASSES: usize = 4;
 /// a passive, an item, or the default attack of a weapon grants, in this order, without the groups
 /// whose skill nothing grants any more. Upstream keeps these changes in the build
 /// (`CalcSetup.lua:1890-2152`), and calculates a build more than once after each change, so the
-/// groups are those that one more pass keeps. `None` when no group changes.
+/// groups are those that one more pass keeps. Each gem first gets a level that its skill has, as
+/// upstream sets it when it reads a group. `None` when no group or level changes.
 #[must_use]
 pub fn with_granted_groups(doc: &BuildDocument, game: &Poe2GameData<'_>) -> Option<BuildDocument> {
-    let mut result: Option<BuildDocument> = None;
+    let mut result = with_valid_gem_levels(doc, game.data);
     for _ in 0..MAX_PASSES {
         match granted_groups_pass(result.as_ref().unwrap_or(doc), game) {
             Some(next) => result = Some(next),

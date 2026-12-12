@@ -39,7 +39,7 @@ pub use groups::with_granted_groups;
 pub(super) use groups::{
     with_item_groups, with_tree_groups, with_usable_item_levels, without_unused_thorns,
 };
-pub(super) use saved_gems::with_known_gems;
+pub(super) use saved_gems::{with_known_gems, with_valid_gem_levels};
 pub use stats::gem_instance_stats;
 pub(super) use stats::instance_stats;
 pub(super) use support_colors::{support_color, support_color_mods};

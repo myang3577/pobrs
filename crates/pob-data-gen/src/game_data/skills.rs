@@ -353,6 +353,35 @@ impl SkillDef {
             .last()
             .map_or(1, |level| level.level)
     }
+
+    /// The level that upstream uses for `level` (`calcLib.validateGemLevel`): the level itself if
+    /// the skill has it, else the level limited to the levels from 1 without a gap, else the
+    /// natural maximum level of the gem, else any level of the skill.
+    #[must_use]
+    pub fn valid_level(&self, natural_max: Option<u32>, level: u32) -> u32 {
+        let has = |level: u32| self.levels.iter().any(|def| def.level == level);
+        if has(level) {
+            return level;
+        }
+        // `#grantedEffect.levels` counts the levels from 1 up to the first gap.
+        let most = u32::try_from(self.levels.len()).unwrap_or(u32::MAX);
+        let count = (1..=most)
+            .take_while(|level| has(*level))
+            .last()
+            .unwrap_or(0);
+        let mut level = level.max(1);
+        if count > 0 {
+            level = level.min(count);
+        }
+        if let Some(max) = natural_max.filter(|_| !has(level)) {
+            level = max;
+        }
+        if has(level) {
+            level
+        } else {
+            self.levels.first().map_or(level, |def| def.level)
+        }
+    }
 }
 
 /// A part of a multi-part skill.
