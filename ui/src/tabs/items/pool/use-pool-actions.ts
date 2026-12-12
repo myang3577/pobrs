@@ -1,6 +1,7 @@
 // Props carry readonly pool item lists and delete callbacks.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
+import { ANY_LOADOUT, inLoadout, shownLoadout } from "./list/loadout-filter";
 import type {
   BuildItemView,
   ComparedItem,
@@ -17,6 +18,7 @@ import {
 import { sortPoolItems, unusedItemIds } from "./list/pool-order";
 import type { PoolSort } from "./list/pool-order";
 import type { PreviewSlotContext } from "./pool-slot";
+import type { SetNames } from "./list/set-names";
 import { useEquipmentSlots } from "../doll/slots/equipment-slots";
 import { useItemComparisons } from "../card/computed/use-item-comparisons";
 import { useState } from "react";
@@ -134,6 +136,7 @@ interface PoolViewInput {
   readonly canEdit: boolean;
   readonly game: Game;
   readonly jewelSockets: readonly TreeJewelSocketView[];
+  readonly sets: SetNames;
   readonly useSecondWeaponSet?: boolean | undefined;
   readonly onDeleteItem: (itemId: number) => Promise<boolean>;
 }
@@ -144,7 +147,7 @@ interface PoolViewInput {
  */
 function usePoolView(
   props: PoolViewInput,
-  list: { readonly filter: PoolFilterKind; readonly sort: PoolSort },
+  list: { readonly filter: PoolFilterKind; readonly loadout: string; readonly sort: PoolSort },
 ): {
   readonly actions: PoolActions;
   /** IDs of all items of the build. */
@@ -162,7 +165,11 @@ function usePoolView(
   const slots = useEquipmentSlots(game);
   const socketedIds = collectSocketedIds(jewelSockets);
   const visible = sortPoolItems(
-    allItems.filter((item) => matchesPoolFilter(item, list.filter, socketedIds)),
+    allItems.filter(
+      (item) =>
+        matchesPoolFilter(item, list.filter, socketedIds) &&
+        inLoadout(item, props.sets, list.loadout),
+    ),
     list.sort,
   );
   const actions = usePoolActions(allItems, socketedIds, onDeleteItem);
@@ -184,7 +191,13 @@ function usePoolView(
   };
 }
 
-export { usePoolView };
+/** The loadout filter choice of the item list, which falls back to any loadout. */
+function useLoadoutChoice(sets: SetNames): readonly [string, (loadout: string) => void] {
+  const [choice, setChoice] = useState(ANY_LOADOUT);
+  return [shownLoadout(sets, choice), setChoice];
+}
+
+export { useLoadoutChoice, usePoolView };
 export type { PoolFilter } from "./pool-slot";
 export type { PoolSort } from "./list/pool-order";
 export type { SetNames } from "./list/set-names";

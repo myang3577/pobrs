@@ -12,6 +12,7 @@ import type {
   TreeJewelSocketView,
 } from "../../../backend/types";
 import type { PoolFilter, PoolSort, SetNames } from "./use-pool-actions";
+import { useLoadoutChoice, usePoolView } from "./use-pool-actions";
 import { AddPoolItemForm } from "./AddPoolItemForm";
 import { CardLayout } from "../card/CardLayout";
 import type { ItemEditContext } from "../ItemControls";
@@ -20,7 +21,6 @@ import { PoolItemEditor } from "./PoolItemEditor";
 import { PoolItemRow } from "./list/PoolItemRow";
 import { PoolListToolbar } from "./list/PoolListToolbar";
 import { useExclusiveEdit } from "../editor-tools/item-edit-lock";
-import { usePoolView } from "./use-pool-actions";
 import { useState } from "react";
 
 const FILTER_OPTIONS: readonly { readonly id: PoolFilter; readonly label: string }[] = [
@@ -116,10 +116,11 @@ function renderFilterButtons(
 function ItemPool(props: ItemPoolProps): JSX.Element {
   const [filter, setFilter] = useState<PoolFilter>("unequipped");
   const [sort, setSort] = useState<PoolSort>("default");
+  const [loadout, setLoadout] = useLoadoutChoice(props.sets);
   const [craftOpen, setCraftOpen] = useState(false);
   const [affixOpen, setAffixOpen] = useState(false);
   const { runExclusive, saving: busy } = useExclusiveEdit();
-  const view = usePoolView(props, { filter, sort });
+  const view = usePoolView(props, { filter, loadout, sort });
   const { actions, hoverDiffs, slots, socketedIds, unusedIds } = view;
   const previewed = previewWhenIdle(actions.editingItem, actions.hoveredItem);
 
@@ -129,6 +130,9 @@ function ItemPool(props: ItemPoolProps): JSX.Element {
         <h2>Item &amp; Jewel Pool</h2>
         {renderFilterButtons(filter, setFilter)}
         <PoolListToolbar
+          loadout={loadout}
+          sets={props.sets}
+          onLoadoutChange={setLoadout}
           sort={sort}
           allIds={view.allIds}
           unusedIds={unusedIds}
