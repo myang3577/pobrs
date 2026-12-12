@@ -45,6 +45,7 @@ const INSPECTION = {
         {
           collapsed: false,
           extra: [],
+          id: "Life",
           label: "Life",
           rows: [
             {

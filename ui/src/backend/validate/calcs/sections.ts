@@ -51,6 +51,7 @@ function parseSubSection(value: unknown, command: string): CalcSubSectionView {
   return {
     collapsed: expectBoolean(obj, "collapsed", command),
     extra: parseSpans(obj, "extra", command),
+    id: expectString(obj, "id", command),
     label: expectString(obj, "label", command),
     rows: expectArray(obj, "rows", command).map((row) => parseRow(row, command)),
   };

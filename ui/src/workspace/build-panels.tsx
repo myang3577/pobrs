@@ -22,6 +22,7 @@ const PANELS: Readonly<
       selectedStat={calcsStat}
       targetResetCount={calcsTargetReset}
       onSelectedStatChange={onCalcsStatChange}
+      onSetViewState={workbench.viewState.handleSetViewState}
     />
   ),
   Items: ({ build, workbench }) => (

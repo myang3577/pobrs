@@ -1,7 +1,7 @@
 // The commands of the IPC client that have their own file.
 
+import type { BuildFileCommands, ViewStateCommands } from "./build-files";
 import type { NodePowerCommands, TreeChoiceCommands } from "./tree";
-import type { BuildFileCommands } from "./build-files";
 import type { CharacterCommands } from "./character";
 import type { PartyCommands } from "./config";
 import type { SkillCommands } from "./gems";
@@ -15,6 +15,7 @@ type TopicCommands = BuildFileCommands &
   SkillCommands &
   TimelessCommands &
   TreeChoiceCommands &
-  TreeSpecCommands;
+  TreeSpecCommands &
+  ViewStateCommands;
 
 export type { TopicCommands };

@@ -4,11 +4,11 @@
 import type { NodeDiffPreview, TreeNodeView } from "../../backend/types";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { DiffVisibilityProvider } from "./DiffVisibilityContext";
 import { ItemCard } from "../../tabs/items/card/ItemCard";
 import { ItemDiffBadges } from "../../tabs/items/pool/ItemDiffBadges";
 import type { JSX } from "react";
 import { MasterySelector } from "../../tree/overlay/MasterySelector";
+import { TestDiffVisibility } from "../../testing/fixtures/diff-visibility";
 import { TreeTooltip } from "../../tree/overlay/tooltip/TreeTooltip";
 
 const DELTAS = [
@@ -52,11 +52,11 @@ function noop(): void {
 
 function Previews(): JSX.Element {
   return (
-    <DiffVisibilityProvider>
+    <TestDiffVisibility>
       <input aria-label="Notes" />
       <ItemDiffBadges diffs={ITEM_DIFFS} />
       <TreeTooltip containerSize={CONTAINER} hover={HOVER} pathLength={1} preview={NODE_PREVIEW} />
-    </DiffVisibilityProvider>
+    </TestDiffVisibility>
   );
 }
 
@@ -117,7 +117,7 @@ describe("ctrl+D diff visibility", () => {
       .fn<(nodeId: number, effectId: number) => Promise<NodeDiffPreview>>()
       .mockResolvedValue(NODE_PREVIEW);
     const { container } = render(
-      <DiffVisibilityProvider>
+      <TestDiffVisibility>
         <MasterySelector
           node={NODE}
           activeEffectId={undefined}
@@ -126,7 +126,7 @@ describe("ctrl+D diff visibility", () => {
           onUnallocate={noop}
           onClose={noop}
         />
-      </DiffVisibilityProvider>,
+      </TestDiffVisibility>,
     );
     fireEvent.mouseEnter(screen.getByRole("button", { name: "+20 to maximum Life" }));
     await vi.waitFor(() => {
@@ -138,9 +138,9 @@ describe("ctrl+D diff visibility", () => {
 
   it("removes the ItemCard diff block and leaves no empty container when Ctrl+D hides diffs", () => {
     const { container } = render(
-      <DiffVisibilityProvider>
+      <TestDiffVisibility>
         <ItemCard raw={RING_RAW} diffs={ITEM_DIFFS} />
-      </DiffVisibilityProvider>,
+      </TestDiffVisibility>,
     );
     const blocksBefore = container.querySelectorAll(".item-card-block").length;
     fireEvent.keyDown(document.body, { ctrlKey: true, key: "d" });
@@ -156,7 +156,7 @@ describe("ctrl+D diff visibility", () => {
       .fn<(nodeId: number, effectId: number) => Promise<NodeDiffPreview>>()
       .mockResolvedValue(NODE_PREVIEW);
     render(
-      <DiffVisibilityProvider>
+      <TestDiffVisibility>
         <MasterySelector
           node={NODE}
           activeEffectId={undefined}
@@ -165,7 +165,7 @@ describe("ctrl+D diff visibility", () => {
           onUnallocate={noop}
           onClose={noop}
         />
-      </DiffVisibilityProvider>,
+      </TestDiffVisibility>,
     );
     fireEvent.keyDown(document.body, { ctrlKey: true, key: "d" });
     fireEvent.mouseEnter(screen.getByRole("button", { name: "+20 to maximum Life" }));

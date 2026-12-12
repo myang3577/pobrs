@@ -73,6 +73,12 @@ function TreePanel({ build, workbench }: TreePanelProps): JSX.Element {
         }}
         onRemoveTattoos={removeTattoosOf(build, workbench.edits)}
         hasBuild={build !== undefined}
+        savedView={
+          build && {
+            onChange: workbench.viewState.handleSetViewState,
+            state: build.view_state.tree_view,
+          }
+        }
         buildGeneration={workbench.buildGeneration}
         buildRevision={workbench.buildRevision}
         onToggleNode={workbench.edits.handleToggleNode}

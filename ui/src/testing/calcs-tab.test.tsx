@@ -7,7 +7,12 @@
 // Props, DOM nodes, and test helpers use standard Testing Library types.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import type { BuildView, CalcsInspectView, CalcsSkillTarget } from "../backend/types";
+import type {
+  BuildView,
+  CalcsInspectView,
+  CalcsSkillTarget,
+  ViewStateChange,
+} from "../backend/types";
 import {
   CalcsTabHarness,
   POE1_XML,
@@ -78,7 +83,12 @@ describe("calcs tab sections", () => {
   it("shows column headers, colors, summaries, and collapsed parts", async () => {
     const build = await evaluatedBuild(POE1_XML);
     const header = { color: "FIRE", text: "Fire:" };
-    const part = { collapsed: true, extra: [{ color: null, text: "50% x1.5" }], label: "Crits" };
+    const part = {
+      collapsed: true,
+      extra: [{ color: null, text: "50% x1.5" }],
+      id: "Crits",
+      label: "Crits",
+    };
     const rows = [
       { cells: [{ id: null, text: [header] }], color: null, label: null },
       { cells: [{ id: null, text: [] }], color: "LIFE", label: "Total" },
@@ -165,6 +175,36 @@ describe("calcs tab options", () => {
     fireEvent.change(mode, { target: { value: "unbuffed" } });
     await vi.waitFor(() => {
       expect(inspectCalcs).toHaveBeenLastCalledWith({ mode: "unbuffed" });
+    });
+  });
+
+  it("opens with the saved mode of the build and keeps a new mode in the build", async () => {
+    const evaluated = await evaluatedBuild(POE1_XML);
+    const calcs = { buff_mode: "combat", show_minion: false, skill_number: 1 } as const;
+    const build = { ...evaluated, view_state: { ...evaluated.view_state, calcs } };
+    const inspectCalcs = vi.fn<Inspect>().mockResolvedValue(stubInspection(build, 1));
+    const onSetViewState = vi.fn<(change: ViewStateChange) => void>();
+    render(
+      createElement(CalcsTabHarness, {
+        build,
+        buildRevision: INITIAL_REVISION,
+        getStatBreakdown: noBreakdown,
+        inspectCalcs,
+        onSetViewState,
+      }),
+    );
+
+    const mode = screen.getByLabelText<HTMLSelectElement>("Calculation mode");
+    expect(mode.value).toBe("combat");
+    expect(onSetViewState).not.toHaveBeenCalled();
+    fireEvent.change(mode, { target: { value: "buffed" } });
+    await vi.waitFor(() => {
+      expect(onSetViewState).toHaveBeenLastCalledWith({
+        buff_mode: "buffed",
+        kind: "calcs_skill",
+        show_minion: false,
+        skill_number: 1,
+      });
     });
   });
 

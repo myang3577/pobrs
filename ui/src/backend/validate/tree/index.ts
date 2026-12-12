@@ -215,3 +215,4 @@ export {
 };
 export { parseOptionalTreeGraphView } from "./graph";
 export { parseTreeChoices } from "./tree-choices";
+export { parseSavedViewState } from "./view-state";

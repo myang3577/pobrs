@@ -15,6 +15,7 @@ import type {
   TreeJewelSocketView,
 } from "../backend/types";
 import type { ReactNode, RefObject } from "react";
+import type { SavedTreeViewProps, SpecStep } from "./toolbar/use-tree-view";
 import {
   useAllocMode,
   useNodePath,
@@ -25,14 +26,13 @@ import {
   useTreePreviewAndPower,
 } from "./path/use-tree-path";
 import { useNodeClicks, useTracedChoices } from "./pointer/use-node-clicks";
+import { useSavedTreeView, useTreeView } from "./toolbar/use-tree-view";
 import type { NodeChoices } from "./choices/tree-choice-edits";
-import type { SpecStep } from "./toolbar/use-tree-view";
 import type { TreeDrawing } from "./use-tree-drawing";
 import { useCanvasSize } from "./use-canvas-size";
 import { useTreeHitOptions } from "./use-tree-drawing";
 import { useTreePointer } from "./pointer/use-tree-pointer";
 import { useTreeSearch } from "./search/use-tree-search";
-import { useTreeView } from "./toolbar/use-tree-view";
 
 const DEFAULT_BUILD_REVISION = 0;
 const NO_NODES: readonly number[] = [];
@@ -55,6 +55,8 @@ interface TreeCanvasProps {
   readonly weaponSet1Nodes?: readonly number[] | undefined;
   readonly weaponSet2Nodes?: readonly number[] | undefined;
   readonly hasBuild: boolean;
+  /** The tree view of the build, which a save writes. */
+  readonly savedView?: SavedTreeViewProps | undefined;
   readonly buildGeneration?: number | undefined;
   readonly buildRevision?: number | undefined;
   readonly onToggleNode: (nodeId: number, weaponSet: AllocMode) => unknown;
@@ -132,8 +134,19 @@ function useTreeInteraction(
   const search = useTreeSearch(tree.nodes, {
     allocated: nodePath.allocatedSet,
     clusterSockets: props.clusterSockets ?? NO_CLUSTER_SOCKETS,
+    initialQuery: props.savedView?.state.search,
     onSelect: controls.handleCenterOn,
     timeless: props.annotations?.timeless,
+  });
+  useSavedTreeView({
+    generation: buildGeneration,
+    nodes: tree.nodes,
+    query: search.query,
+    saved: props.savedView,
+    setQuery: search.handleQuery,
+    setView: controls.setView,
+    size,
+    view: controls.view,
   });
   const traceRef = useTraceRef();
   const choices = useTracedChoices(props, { allocMode, ...nodePath }, traceRef);

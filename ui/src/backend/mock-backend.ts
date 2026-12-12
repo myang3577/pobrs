@@ -28,6 +28,7 @@ import {
   recordEdit,
   stepHistory,
   withFlags,
+  withViewChange,
 } from "./build-files/mock-history";
 import {
   changeClass,
@@ -272,6 +273,9 @@ function createMockClient(): IpcClient {
     updateNotes: async (notes) => edit((build) => ({ ...build, notes })),
     editParty: async (partyEdit) => edit((build) => editParty(build, partyEdit)),
     loadGameData: async (game, dir) => loadInto(state, game, dir),
+    setViewState: async (change) => {
+      state.build = withViewChange(requireBuild(state), change);
+    },
     redoBuild: async () => stepBuild(state, "redo"),
     undoBuild: async () => stepBuild(state, "undo"),
     switchGame: async (game) => {

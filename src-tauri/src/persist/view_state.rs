@@ -1,6 +1,7 @@
 //! The view state of the active build that a save writes: the passive tree view, the stat
 //! difference toggles, and the skill, the options, and the sections of the Calcs tab.
 
+use pob_app::AppError;
 use pob_core::CalcMode;
 use pob_core::build_xml::{BuildDocument, TreeViewState};
 use serde::{Deserialize, Serialize};
@@ -68,7 +69,18 @@ impl ViewStateView {
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub(crate) enum ViewStateChange {
-    TreeView(TreeViewView),
+    /// The zoom and the position of the tree.
+    TreeCamera {
+        zoom_level: f64,
+        zoom_x: f64,
+        zoom_y: f64,
+    },
+    TreeSearch {
+        search: String,
+    },
+    TreeStatDifferences {
+        show: bool,
+    },
     ItemStatDifferences {
         show: bool,
     },
@@ -86,15 +98,29 @@ impl DesktopState {
     /// Changes the view state of the active build. It does not make the build unsaved.
     pub(crate) fn set_view_state(&self, change: ViewStateChange) -> Result<(), String> {
         let mut state = self.lock()?;
+        let tree_view = state.active_build().map(|doc| doc.tree_view.clone());
+        let tree_view = |update: &dyn Fn(&mut TreeViewState)| {
+            let mut view = tree_view.clone().ok_or(AppError::NoActiveBuild)?;
+            update(&mut view);
+            Ok::<_, AppError>(view)
+        };
         match change {
-            ViewStateChange::TreeView(view) => state.set_tree_view(&TreeViewState {
-                zoom_level: view.zoom_level,
-                zoom_x: view.zoom_x,
-                zoom_y: view.zoom_y,
-                search: view.search,
-                show_stat_differences: view.show_stat_differences,
-                ..TreeViewState::default()
-            }),
+            ViewStateChange::TreeCamera {
+                zoom_level,
+                zoom_x,
+                zoom_y,
+            } => tree_view(&|view| {
+                (view.zoom_level, view.zoom_x, view.zoom_y) = (zoom_level, zoom_x, zoom_y);
+            })
+            .and_then(|view| state.set_tree_view(&view)),
+            ViewStateChange::TreeSearch { search } => {
+                tree_view(&|view| view.search.clone_from(&search))
+                    .and_then(|view| state.set_tree_view(&view))
+            }
+            ViewStateChange::TreeStatDifferences { show } => {
+                tree_view(&|view| view.show_stat_differences = show)
+                    .and_then(|view| state.set_tree_view(&view))
+            }
             ViewStateChange::ItemStatDifferences { show } => state.set_item_stat_differences(show),
             ViewStateChange::CalcsSkill(calcs) => {
                 state.set_calcs_skill(calcs.skill_number, calcs.buff_mode, calcs.show_minion)

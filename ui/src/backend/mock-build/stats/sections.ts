@@ -104,6 +104,7 @@ function mockCalcSections(build: BuildView, stats: StatMap): readonly CalcSectio
       {
         collapsed: false,
         extra: [],
+        id: label.replaceAll(/[^A-Za-z0-9]/gu, ""),
         label,
         rows: rows.flatMap((row) => demoRows(build, stats, row)),
       },

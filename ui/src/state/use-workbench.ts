@@ -12,6 +12,7 @@ import type {
 import { useEffect, useMemo, useState } from "react";
 import type { BuildEdits } from "./use-build-edits";
 import type { TabDrafts } from "./use-tab-drafts";
+import type { ViewStateEdits } from "../shared/view-state-edits";
 import type { WorkbenchActions } from "./workbench-actions";
 import { createMutationQueue } from "./mutation-queue";
 import { errorMessage } from "../backend/ipc";
@@ -20,6 +21,7 @@ import { useBanners } from "./use-banners";
 import { useBuildEdits } from "./use-build-edits";
 import { useSnapshot } from "./use-snapshot";
 import { useTabDrafts } from "./use-tab-drafts";
+import { useViewStateEdits } from "../shared/view-state-edits";
 
 interface Workbench extends WorkbenchActions {
   readonly isMock: boolean;
@@ -39,6 +41,8 @@ interface Workbench extends WorkbenchActions {
   /** Message of the last successful action. Empty when none succeeded. */
   readonly notice: string;
   readonly edits: BuildEdits;
+  /** Changes of the view state that a save writes. */
+  readonly viewState: ViewStateEdits;
   /** Unsaved Notes and Custom Modifiers drafts that outlive a tab switch. */
   readonly drafts: TabDrafts;
 }
@@ -124,6 +128,13 @@ function useWorkbench(client: IpcClient): Workbench {
     setError: banners.setError,
     setNotice: banners.setNotice,
   });
+  const viewState = useViewStateEdits({
+    buildGenerationRef: banners.buildGenerationRef,
+    patchBuild: snapshot.patchBuild,
+    queue,
+    setError: banners.setError,
+    setViewState: client.setViewState,
+  });
   return {
     ...actions,
     assetManifest: snapshot.assetManifest,
@@ -139,6 +150,7 @@ function useWorkbench(client: IpcClient): Workbench {
     notice: banners.notice,
     status: snapshot.status,
     tree,
+    viewState,
   };
 }
 

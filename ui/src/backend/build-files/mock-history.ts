@@ -114,3 +114,5 @@ export {
   withFlags,
 };
 export type { Direction, MockHistory };
+// A change of the view state is not an edit, so it has no history step.
+export { withViewChange } from "./view-state";
