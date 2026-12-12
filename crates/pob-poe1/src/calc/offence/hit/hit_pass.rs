@@ -9,6 +9,9 @@ use super::super::timing::trauma::TraumaRates;
 use super::super::{costs, damage, skill_misc, timing};
 use super::breakdown::SkillStage;
 use super::crit_dot;
+use crate::calc::breakdown::calcs::offence::crit::{self as crit_breakdown, CritSteps};
+use crate::calc::breakdown::calcs::offence::damage as damage_breakdown;
+use crate::calc::breakdown::calcs::offence::hit::{self as breakdown, Rating};
 use crate::calc::modlib::{self, hit_chance, modifier, round, skill_data_flag};
 use crate::calc::output::Poe1CalcOutput;
 use crate::calc::setup::Env;
@@ -109,16 +112,29 @@ fn hit(
     cfg: &EvalConfig,
     out: &mut Poe1CalcOutput,
 ) -> HitAccuracy {
-    let accuracy = |names: &[&str]| {
+    let rating = |names: &[&str]| {
         let base = db.sum(ModType::Base, names, cfg);
         let inc = db.sum(ModType::Inc, names, cfg);
-        (base * (1.0 + inc / 100.0) * db.more(names, cfg))
-            .floor()
-            .max(0.0)
+        let more = db.more(names, cfg);
+        let total = (base * (1.0 + inc / 100.0) * more).floor().max(0.0);
+        Rating {
+            base,
+            inc,
+            more,
+            total,
+        }
     };
-    let [own, versus] = main_hand_accuracy(skill, db)
-        .unwrap_or_else(|| [&["Accuracy"][..], &["Accuracy", "AccuracyVsEnemy"]].map(accuracy));
+    let ratings = [&["Accuracy"][..], &["Accuracy", "AccuracyVsEnemy"]].map(rating);
+    let [own, versus] =
+        main_hand_accuracy(skill, db).unwrap_or_else(|| [ratings[0].total, ratings[1].total]);
     out.set("Accuracy", own);
+    if let Some(b) = out.breakdown() {
+        if main_hand_accuracy(skill, db).is_some() {
+            breakdown::main_hand_accuracy(b, own);
+        } else {
+            breakdown::accuracy(b, &ratings[0], &ratings[1]);
+        }
+    }
     let always_hits = !skill.is_attack()
         || db.flag(&["CannotBeEvaded"], cfg)
         || skill_data_flag(db, cfg, "cannotBeEvaded")
@@ -147,7 +163,15 @@ fn hit(
         }
     }
     out.set("AccuracyHitChance", accuracy_chance);
-    out.set("HitChance", accuracy_chance * (1.0 - enemy_block / 100.0));
+    let chance = accuracy_chance * (1.0 - enemy_block / 100.0);
+    out.set("HitChance", chance);
+    if let Some(b) = out.breakdown() {
+        if let Some(evasion) = evasion {
+            let level = (env.enemy_level, env.config.enemy_level().is_some());
+            breakdown::accuracy_hit_chance(b, level, evasion, accuracy_chance);
+        }
+        breakdown::block_hit_chance(b, accuracy_chance, enemy_block, chance);
+    }
     HitAccuracy {
         versus,
         evasion,
@@ -174,13 +198,18 @@ fn record_crit(
     (accuracy_chance, repeats): (f64, f64),
     out: &mut Poe1CalcOutput,
 ) -> Crit {
-    let crit = crit(db, skill, env, cfg, (accuracy_chance, repeats)).unwrap_or(Crit {
+    let detailed = out.breakdowns.is_some();
+    let crit = crit(db, skill, env, cfg, (accuracy_chance, repeats, detailed)).unwrap_or(Crit {
         pre_effective: 0.0,
         pre_bifurcate: 0.0,
         chance: 0.0,
         multiplier: 0.0,
         bifurcates: None,
+        steps: CritSteps::default(),
+        enemy_extra: None,
+        bifurcate_rolls: None,
     });
+    crit_breakdowns(&crit, out);
     if !skill.is_attack() {
         out.set("PreBifurcateCritChance", crit.pre_bifurcate);
         if let Some(bifurcates) = crit.bifurcates {
@@ -261,18 +290,7 @@ pub(in crate::calc::offence) fn hit_pass<'a>(
     let speeds = (action_speed, totem_action);
     let skill_speed = record_speed(env, skill, (db, cfg), speeds, &timing, out);
     costs::calculate(skill, db, cfg, out);
-    let shield_protects = env
-        .db
-        .flag(&["EnergyShieldProtectsMana"], &EvalConfig::default());
-    out.set(
-        "ManaCostPayablePool",
-        out.stat("ManaUnreserved")
-            + if shield_protects {
-                out.stat("EnergyShield")
-            } else {
-                0.0
-            },
-    );
+    record_payable_pool(env, out);
     // Added damage that depends on the cost, and Manaforged Arrows, read these.
     for stat in [
         "LifeCost",
@@ -322,10 +340,27 @@ pub(in crate::calc::offence) fn hit_pass<'a>(
     out.set("AverageHit", average_hit);
     capture(SkillStage::AverageHit(out), skill, db, cfg);
     out.set("AverageDamage", average);
+    average_damage_breakdown(skill, average_hit, out);
     timing::set_hit_time(skill, db, cfg, out);
     timing::frozen_sweep_timing(env, skill, cfg, out);
     record_total_dps(db, cfg, out);
     (timing, exerted)
+}
+
+/// Sets the pool that pays the mana cost.
+fn record_payable_pool(env: &Env<'_>, out: &mut Poe1CalcOutput) {
+    let shield_protects = env
+        .db
+        .flag(&["EnergyShieldProtectsMana"], &EvalConfig::default());
+    out.set(
+        "ManaCostPayablePool",
+        out.stat("ManaUnreserved")
+            + if shield_protects {
+                out.stat("EnergyShield")
+            } else {
+                0.0
+            },
+    );
 }
 
 /// Sets the condition that the accuracy rating of the hand is higher than maximum life.
@@ -372,14 +407,17 @@ fn record_speed(
         (speed, time)
     } else {
         let (speed, rate) = speed(db, skill, cfg, action_speed, totem_action, timing);
+        let time = if speed == 0.0 { 0.0 } else { 1.0 / speed };
         if let Some(rate) = rate {
             timing::totems::apply_fire_once(skill, db, cfg, rate, out);
+            let rates = (action_speed, totem_action, rate);
+            speed_breakdown(skill, (db, cfg), rates, timing, (speed, time), out);
         }
         if let Some(totem) = totem_action {
             out.set("TotemActionSpeed", totem);
         }
         cast_rate = rate;
-        (speed, if speed == 0.0 { 0.0 } else { 1.0 / speed })
+        (speed, time)
     };
     out.set("Speed", skill_speed);
     // A spell that never triggers has an infinite time, which the outputs do not keep.
@@ -389,6 +427,70 @@ fn record_speed(
         out.set("CastRate", rate);
     }
     skill_speed
+}
+
+/// `breakdown.Speed` and `breakdown.Time` of a skill that the player uses.
+fn speed_breakdown(
+    skill: &MainSkill<'_>,
+    (db, cfg): (&ModDB<'_>, &EvalConfig),
+    (action_speed, totem_action, cast_rate): (f64, Option<f64>, f64),
+    timing: &timing::Timing,
+    (speed, time): (f64, f64),
+    out: &mut Poe1CalcOutput,
+) {
+    let Some(b) = out.breakdown() else {
+        return;
+    };
+    let self_cast = !skill.is_ground_skill() && !skill.has_type("Triggered");
+    let action = if self_cast {
+        action_speed
+    } else {
+        totem_action.unwrap_or(1.0)
+    };
+    let steps = breakdown::SpeedSteps {
+        base_time: skill.base_time(db, cfg),
+        inc: db.sum(ModType::Inc, &["Speed"], cfg),
+        more: db.more(&["Speed"], cfg),
+        action,
+        cast_rate,
+        cooldown: timing.cooldown.filter(|cooldown| *cooldown > 0.0),
+        repeats: timing.repeats,
+        speed,
+        time,
+        attack_time_mod: modifier(db, cfg, &["SkillAttackTime"]),
+    };
+    breakdown::speed(b, &steps);
+}
+
+/// `breakdown.AverageDamage` of one pass.
+fn average_damage_breakdown(skill: &MainSkill<'_>, average_hit: f64, out: &mut Poe1CalcOutput) {
+    let (hit_chance, average) = (out.stat("HitChance"), out.stat("AverageDamage"));
+    let Some(b) = out.breakdown() else {
+        return;
+    };
+    let label = match (skill.is_attack(), skill.is_off_hand()) {
+        (false, _) => "Skill",
+        (true, false) => "Main Hand",
+        (true, true) => "Off Hand",
+    };
+    damage_breakdown::average_damage(b, label, (average_hit, hit_chance, average));
+}
+
+/// Breakdowns of the critical strikes of one pass.
+fn crit_breakdowns(crit: &Crit, out: &mut Poe1CalcOutput) {
+    let Some(b) = out.breakdown() else {
+        return;
+    };
+    crit_breakdown::chance(b, &crit.steps);
+    if let Some((added, enemy_inc, extra)) = crit.enemy_extra {
+        crit_breakdown::multiplier(b, added, enemy_inc, extra);
+    }
+    if let (Some(rolls), Some(bifurcates)) = (crit.bifurcate_rolls, crit.bifurcates) {
+        crit_breakdown::bifurcates(b, rolls, crit.chance, bifurcates);
+    }
+    let chance = crit.chance / 100.0;
+    let effect = 1.0 - chance + chance * crit.multiplier;
+    crit_breakdown::effect(b, crit.chance, crit.multiplier, effect);
 }
 
 /// Number of copies of the skill that hit at the same time (`QuantityMultiplier`).

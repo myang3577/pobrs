@@ -506,14 +506,16 @@ fn exert_with_cries(
     mods
 }
 
-/// Damage multiplier of hits that warcries exert and Fist of War boosts.
-pub(in super::super) fn hit_multiplier(db: &dyn ModStore, out: &Poe1CalcOutput) -> f64 {
-    let (warcry, fist) = if max_hit(db) {
+/// Damage multipliers of hits from the warcries that exert them and from Fist of War, and whether
+/// they are the maximum effects.
+pub(in super::super) fn hit_effects(db: &dyn ModStore, out: &Poe1CalcOutput) -> (f64, f64, bool) {
+    let max = max_hit(db);
+    let (warcry, fist) = if max {
         ("MaxOffensiveWarcryEffect", "MaxFistOfWarDamageEffect")
     } else {
         ("OffensiveWarcryEffect", "AvgFistOfWarDamageEffect")
     };
-    effect(out, warcry) * effect(out, fist)
+    (effect(out, warcry), effect(out, fist), max)
 }
 
 /// Damage multiplier of ailments from hits that warcries exert and Fist of War boosts.

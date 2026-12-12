@@ -9,6 +9,7 @@ use pob_data_gen::game_data::SkillDef;
 use super::SERVER_TICK_RATE;
 use super::skill::MainSkill;
 use super::skill_funcs::attached_brands;
+use crate::calc::breakdown::calcs::offence::damage::Burst;
 use crate::calc::modlib::{modifier, set_skill_data, skill_data_flag, skill_data_num, value};
 use crate::calc::offence::skill::groups::skill_groups;
 use crate::calc::output::Poe1CalcOutput;
@@ -405,7 +406,7 @@ fn calculate_burst(
     skill: &MainSkill<'_>,
     db: &dyn ModStore,
     cfg: &EvalConfig,
-    average: f64,
+    (average, average_hit, hit_chance): (f64, f64, f64),
     out: &mut Poe1CalcOutput,
 ) {
     let hits = out
@@ -429,10 +430,19 @@ fn calculate_burst(
     } else {
         1.0
     };
-    out.set(
-        "AverageBurstDamage",
-        average * (1.0 + (hits - 1.0) * penalty),
-    );
+    let total = average * (1.0 + (hits - 1.0) * penalty);
+    out.set("AverageBurstDamage", total);
+    if let Some(b) = out.skill_breakdown() {
+        let burst = Burst {
+            average_hit,
+            hit_chance,
+            average_damage: average,
+            hits,
+            penalty,
+            total,
+        };
+        crate::calc::breakdown::calcs::offence::damage::burst(b, &burst);
+    }
     out.set_flag("ShowBurst", hits > 1.0);
 }
 
@@ -448,10 +458,10 @@ pub(super) fn calculate(
     skill: &MainSkill<'_>,
     db: &dyn ModStore,
     cfg: &EvalConfig,
-    last_average: f64,
+    last: (f64, f64, f64),
     out: &mut Poe1CalcOutput,
 ) {
-    calculate_burst(skill, db, cfg, last_average, out);
+    calculate_burst(skill, db, cfg, last, out);
     if skill.has_minion_kind(env) {
         set_minions_per_cast(db, cfg, out);
     }

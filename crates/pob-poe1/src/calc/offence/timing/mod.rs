@@ -16,6 +16,7 @@ pub(super) use self::area::{calculate as update_area, tertiary_radii};
 pub(super) use self::duration::raw_duration;
 use super::SERVER_TICK_RATE;
 use super::skill::MainSkill;
+use crate::calc::breakdown::calcs::offence::hit as breakdown;
 use crate::calc::buffs::gems;
 use crate::calc::modlib::{modifier, skill_data_flag, skill_data_num};
 use crate::calc::output::Poe1CalcOutput;
@@ -333,10 +334,12 @@ pub(super) fn set_hit_time(
         return;
     }
     let cooldown = out.stats.get("Cooldown").copied().unwrap_or(0.0);
-    let (time, interval) = if let Some(time) = skill_data_num(db, cfg, "hitTimeOverride") {
+    let time_override = skill_data_num(db, cfg, "hitTimeOverride");
+    let multiplier = skill_data_num(db, cfg, "hitTimeMultiplier");
+    let triggered = skill_data_flag(db, cfg, "triggered");
+    let (time, interval) = if let Some(time) = time_override {
         (time, time)
-    } else if let Some(multiplier) = skill_data_num(db, cfg, "hitTimeMultiplier") {
-        let triggered = skill_data_flag(db, cfg, "triggered");
+    } else if let Some(multiplier) = multiplier {
         let never_triggers = triggered && out.stat("Speed") == 0.0;
         let time = if never_triggers {
             f64::INFINITY
@@ -354,6 +357,16 @@ pub(super) fn set_hit_time(
     };
     out.set("HitTime", time);
     out.set("HitSpeed", 1.0 / interval);
+    let attack_time = out.stat("Time");
+    let cooldown = out.stats.get("Cooldown").copied();
+    if let Some(b) = out.skill_breakdown() {
+        breakdown::hit_speed(
+            b,
+            (time_override.is_some(), multiplier),
+            (skill.is_attack(), triggered),
+            (attack_time, time, cooldown, 1.0 / interval),
+        );
+    }
     let brand =
         skill.has_type("Brand") && !db.flag(&["UnlimitedBrandDuration"], &EvalConfig::default());
     if brand && skill_data_num(db, cfg, "hitTimeOverride").is_some() {

@@ -16,6 +16,10 @@ pub(super) struct ConversionTable {
     pub(super) to: [[f64; 5]; 5],
     /// Fraction of the source damage that is not converted.
     pub(super) kept: [f64; 5],
+    /// `conversion[source][destination]`: converted fraction.
+    pub(super) conversion: [[f64; 5]; 5],
+    /// `gain[source][destination]`: gained fraction.
+    pub(super) gain: [[f64; 5]; 5],
 }
 
 fn sum(db: &dyn ModStore, cfg: &EvalConfig, names: &[String]) -> f64 {
@@ -72,6 +76,8 @@ impl ConversionTable {
             for j in (i + 1)..5 {
                 let conversion = round(global[j] + skill[j]);
                 table.to[i][j] = (conversion + gain[j]) / 100.0;
+                table.conversion[i][j] = conversion / 100.0;
+                table.gain[i][j] = gain[j] / 100.0;
                 converted += conversion;
             }
             table.kept[i] = 1.0 - (converted / 100.0).min(1.0);

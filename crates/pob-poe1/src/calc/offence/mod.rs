@@ -36,6 +36,7 @@ use self::skill_misc::skill_state::{self, CalculatedSkill};
 pub(in crate::calc) use self::skill_misc::{count_brands, totems_summoned};
 use self::timing::Timing;
 pub(in crate::calc) use self::timing::warcry::exert_mods;
+use super::breakdown::calcs::offence::hands as weapon_breakdowns;
 use super::output::Poe1CalcOutput;
 use super::setup::Env;
 
@@ -288,8 +289,9 @@ fn finish_hits(
     // Upstream sets `AverageBurstDamage` inside each hit pass, so dual-wielding keeps the last
     // pass's `AverageDamage` (`CalcOffence.lua:3846-3849`).
     let last = passes.hands.as_ref().map(|(_, off)| &off.out);
-    let last_average = last.unwrap_or(out).stat("AverageDamage");
-    skill_misc::calculate(env, skill, db, cfg, last_average, out);
+    let last = last.unwrap_or(out);
+    let last = ["AverageDamage", "AverageHit", "HitChance"].map(|name| last.stat(name));
+    skill_misc::calculate(env, skill, db, cfg, last.into(), out);
     total_dps
 }
 
@@ -376,7 +378,13 @@ fn run_ailments(
     let table = ailments::conversion(main);
     let hits = (timing::hit_rate(out), &table);
     let Some((mut main_out, mut off)) = passes.hands else {
-        return ailments::run_hand(env, main, hits, out, breakdown);
+        let prefix = main
+            .skill
+            .is_attack()
+            .then(|| weapon_breakdowns::prefix(main.skill.is_off_hand()));
+        return weapon_breakdowns::weapon_pass(out, prefix, |out| {
+            ailments::run_hand(env, main, hits, out, breakdown)
+        });
     };
     hit::misc::calculate(env, main.skill, main.db, &main.cfg, &mut main_out);
     let main_ailments =
@@ -398,6 +406,8 @@ fn run_ailments(
     hit::misc::calculate(env, off.skill, &off.db, &off_hand.cfg, &mut off.out);
     let breakdown = breakdown.filter(|b| b.components.is_empty());
     let off_ailments = ailments::run_hand(env, &mut off_hand, hits, &mut off.out, breakdown);
+    weapon_breakdowns::add_weapon(out, &mut main_out, false);
+    weapon_breakdowns::add_weapon(out, &mut off.out, true);
     weapon_stats::record_own("MainHand", &main_out, out);
     weapon_stats::record_own("OffHand", &off.out, out);
     let show_average = dot::show_average(main.skill, main.db, &main.cfg, out);
