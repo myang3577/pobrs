@@ -138,7 +138,7 @@ function demoLines(stat: StatBreakdown): BreakdownView {
     lines.push(demoLine(`x ${stat.more_mult.toFixed(2)} `, "(more/less)"));
   }
   lines.push([{ color: null, text: `= ${stat.final_value}` }]);
-  return { lines, tables: [] };
+  return { lines, radius: null, tables: [] };
 }
 
 /** The breakdown of a cell of `mockCalcSections`. */

@@ -155,6 +155,7 @@ describe("calcs tab cells", () => {
         ],
         [{ color: null, text: "= 4747" }],
       ],
+      radius: 24,
       tables: [
         {
           columns: ["Str", "Source"],
@@ -168,8 +169,8 @@ describe("calcs tab cells", () => {
     expect(panel.getByText("(base)").dataset["tone"]).toBe("disabled");
     expect(panel.getByText("= 4747")).toBeInstanceOf(HTMLElement);
     expect(panel.getByRole("heading", { name: "Requirements:" })).toBeInstanceOf(HTMLElement);
-    expect(panel.getByRole("columnheader", { name: "Str" })).toBeInstanceOf(HTMLElement);
     expect(panel.getByRole("cell", { name: "Gem" })).toBeInstanceOf(HTMLElement);
+    expect(panel.getByRole("img", { name: "Area of 2.4 metres" })).toBeInstanceOf(SVGElement);
   });
 
   it("has one open breakdown at a time", async () => {

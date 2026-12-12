@@ -12,6 +12,8 @@ pub struct BreakdownView {
     pub lines: Vec<Vec<TextSpan>>,
     /// Tables.
     pub tables: Vec<BreakdownTableView>,
+    /// Radius of an area, in tenths of a metre, for a picture of the area.
+    pub radius: Option<f64>,
 }
 
 /// A table of a breakdown.
@@ -32,6 +34,7 @@ impl From<&CalcBreakdown> for BreakdownView {
         Self {
             lines: breakdown.lines.iter().map(|line| spans(line)).collect(),
             tables: breakdown.tables.iter().map(table).collect(),
+            radius: breakdown.radius.filter(|radius| radius.is_finite()),
         }
     }
 }

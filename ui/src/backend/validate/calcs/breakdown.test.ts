@@ -41,6 +41,7 @@ const INSPECTION = {
               { color: "DISABLED", text: "(base)" },
             ],
           ],
+          radius: null,
           tables: [
             {
               columns: ["Str", "Source"],
@@ -163,7 +164,11 @@ describe("breakdown and Calcs inspection validators", () => {
     expect(() => parseCalcsInspectView({ ...INSPECTION, warnings: [1] }, "inspect_calcs")).toThrow(
       "warnings",
     );
-    const badLine = { breakdown: { lines: ["2064"], tables: [] }, label: null, mods: [] };
+    const badLine = {
+      breakdown: { lines: ["2064"], radius: null, tables: [] },
+      label: null,
+      mods: [],
+    };
     expect(() =>
       parseCalcsInspectView(
         { ...INSPECTION, cell_breakdown: { label: "Total", parts: [badLine] } },

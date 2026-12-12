@@ -105,6 +105,8 @@ interface CellBreakdownPart {
 interface BreakdownView {
   readonly lines: readonly (readonly TextSpan[])[];
   readonly tables: readonly BreakdownTableView[];
+  /** Radius of an area, in tenths of a metre. `null` without an area. */
+  readonly radius: number | null;
 }
 
 /** A table of a breakdown. */
