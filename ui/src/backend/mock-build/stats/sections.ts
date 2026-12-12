@@ -14,6 +14,7 @@ import type {
   StatMap,
   TextSpan,
 } from "../../types";
+import type { BreakdownTableView } from "../../types/calcs";
 import { mockStatBreakdown } from "./breakdown";
 
 /** Cells of the demo sections have the stat that they show as the id. */
@@ -128,6 +129,29 @@ function demoLine(text: string, note: string): readonly TextSpan[] {
   ];
 }
 
+function plainCell(text: string): readonly TextSpan[] {
+  return [{ color: null, text }];
+}
+
+/** Upstream's table of the gear slots of a defence (`breakdown.slot`), with one body armour. */
+function demoSlots(stat: StatBreakdown): BreakdownTableView {
+  return {
+    columns: ["Base", "Inc/red", "More/less", "Total", "Source", "Name"],
+    footer: null,
+    label: "Breakdown of Armour from gear",
+    rows: [
+      [
+        plainCell(`${stat.base_total}`),
+        plainCell(`x ${(1 + stat.inc_total / 100).toFixed(2)}`),
+        plainCell(""),
+        plainCell(`${stat.final_value}`),
+        plainCell("Body Armour"),
+        plainCell("Demo Plate"),
+      ],
+    ],
+  };
+}
+
 /** Upstream's lines for a value from its base and its increased and more modifiers. */
 function demoLines(stat: StatBreakdown): BreakdownView {
   const lines = [demoLine(`${stat.base_total} `, "(base)")];
@@ -138,7 +162,11 @@ function demoLines(stat: StatBreakdown): BreakdownView {
     lines.push(demoLine(`x ${stat.more_mult.toFixed(2)} `, "(more/less)"));
   }
   lines.push([{ color: null, text: `= ${stat.final_value}` }]);
-  return { lines, radius: null, tables: [] };
+  const tables: BreakdownTableView[] = [];
+  if (stat.stat_key === "Armour") {
+    tables.push(demoSlots(stat));
+  }
+  return { lines, radius: null, tables };
 }
 
 /** The breakdown of a cell of `mockCalcSections`. */

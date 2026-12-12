@@ -63,6 +63,19 @@ test("opens expanded breakdowns and supports Sidebar click-to-breakdown navigati
   await expect(breakdown).toContainText("FullDPS");
 });
 
+test("shows the table of gear slots in the breakdown of Armour", async ({ page }) => {
+  await openBuildOnTab(page, "Calcs");
+  const defences = page.getByRole("region", { name: "Other Defences" });
+  await defences.getByRole("button", { name: /^Armour/u }).click();
+
+  const breakdown = page.getByRole("region", { name: "Stat Breakdown" });
+  await expect(breakdown.getByText("Breakdown of Armour from gear:")).toBeVisible();
+  const table = breakdown.getByRole("table").filter({ hasText: "Demo Plate" });
+  await expect(table.getByRole("columnheader", { name: "Source" })).toBeVisible();
+  await expect(table.getByRole("cell", { name: "Body Armour" })).toBeVisible();
+  await expect(table.getByRole("cell", { name: "Demo Plate" })).toBeVisible();
+});
+
 test("shows upstream's breakdown lines and modifiers of a Calcs cell", async ({ page }) => {
   await openBuildOnTab(page, "Calcs");
   const life = page.getByRole("region", { name: "Life" });
