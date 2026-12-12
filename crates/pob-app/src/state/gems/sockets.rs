@@ -129,7 +129,83 @@ impl AppState {
 
 #[cfg(test)]
 mod tests {
+    use pob_core::Game;
+    use serde_json::json;
+
+    use super::super::edits_tests::{active_gem, spell_skill};
     use super::with_sockets_line;
+    use crate::AppState;
+    use crate::state::items::active_item_set_ref;
+    use crate::tests::bundle;
+
+    type Failure = Box<dyn std::error::Error>;
+
+    /// A build whose helmet has 4 sockets, one abyssal, and two groups socketed in it.
+    fn state() -> Result<AppState, Failure> {
+        let mut gems = Vec::new();
+        let mut skills = Vec::new();
+        for (name, color) in [
+            ("Red", "req_str"),
+            ("Green", "req_dex"),
+            ("Blue", "req_int"),
+        ] {
+            let mut gem = active_gem(name, name);
+            gem[color] = json!(100);
+            gems.push(gem);
+            skills.push(spell_skill(name, 1.0, &[], &json!([])));
+        }
+        let helmet = json!({"implicit_mod_types": [], "name": "Iron Hat", "base_id": null,
+            "item_type": "Helmet", "sub_type": null, "socket_limit": 4, "tags": ["helmet"],
+            "influence_tags": {}, "implicit": null, "req_level": 1, "req_str": 0, "req_dex": 0,
+            "req_int": 0, "hidden": false, "weapon": null, "armour": null, "flask": null,
+            "charm": null, "tincture": null});
+        let mut game_bundle = bundle(Game::Poe1)?;
+        game_bundle.data = serde_json::from_value(pob_fixtures::complete_game_data(json!({
+            "game": "poe1", "upstream_commit": "test", "gems": gems, "skills": skills,
+            "bases": [helmet],
+        })))?;
+        let mut state = AppState::new();
+        state.load_bundle(game_bundle);
+        state.import_build(
+            "<PathOfBuilding><Build level=\"90\" className=\"Marauder\"/>\
+             <Tree activeSpec=\"1\"><Spec classId=\"1\" nodes=\"1\"/></Tree>\
+             <Items activeItemSet=\"1\"><Item id=\"1\">Rarity: NORMAL\nIron Hat\n\
+             Sockets: R R A R</Item><ItemSet id=\"1\"><Slot name=\"Helmet\" itemId=\"1\"/>\
+             </ItemSet></Items><Skills activeSkillSet=\"1\"><SkillSet id=\"1\">\
+             <Skill slot=\"Helmet\" enabled=\"true\"><Gem nameSpec=\"Blue\"/><Gem nameSpec=\"Red\"/></Skill>\
+             <Skill slot=\"Gloves\" enabled=\"true\"><Gem nameSpec=\"Red\"/></Skill>\
+             <Skill slot=\"Helmet\" enabled=\"true\"><Gem nameSpec=\"Green\"/><Gem nameSpec=\"Gone\"/>\
+             <Gem nameSpec=\"Blue\"/></Skill></SkillSet></Skills></PathOfBuilding>",
+        )?;
+        Ok(state)
+    }
+
+    #[test]
+    fn links_the_gems_of_each_group_in_the_slot_up_to_the_socket_limit() -> Result<(), Failure> {
+        let mut state = state()?;
+        state.optimise_sockets(0)?;
+        let doc = state.active_build_ref()?;
+        let item_id = active_item_set_ref(doc).ok_or("no set")?.slots[0].item_id;
+        let item = doc
+            .items
+            .iter()
+            .find(|item| item.id == item_id)
+            .ok_or("no item")?;
+        // 4 sockets less the abyssal one: B-R, then G. `Gone` is not a gem of the game data.
+        assert!(item.text.contains("Sockets: B-R G A"), "{}", item.text);
+        state.undo()?;
+        let doc = state.active_build_ref()?;
+        assert!(doc.items[0].text.contains("Sockets: R R A R"));
+        Ok(())
+    }
+
+    #[test]
+    fn rejects_a_group_without_a_slot_item() -> Result<(), Failure> {
+        let mut state = state()?;
+        assert!(state.optimise_sockets(1).is_err());
+        assert!(!state.can_undo());
+        Ok(())
+    }
 
     #[test]
     fn replaces_or_adds_the_sockets_line() {

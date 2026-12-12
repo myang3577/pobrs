@@ -27,6 +27,7 @@ macro_rules! with_skill_commands {
             edit::skills::paste_skill_group,
             edit::skills::remove_all_skill_groups,
             edit::skills::set_gem_options,
+            edit::skills::optimise_sockets,
         ]
     };
 }
@@ -92,6 +93,10 @@ impl DesktopState {
 
     pub(crate) fn remove_all_skill_groups(&self) -> Result<BuildView, String> {
         self.edit(pob_app::AppState::remove_all_skill_groups)
+    }
+
+    pub(crate) fn optimise_sockets(&self, group_index: usize) -> Result<BuildView, String> {
+        self.edit(|state| state.optimise_sockets(group_index))
     }
 
     pub(crate) fn set_gem_options(&self, options: GemOptions) -> Result<BuildView, String> {
@@ -204,4 +209,12 @@ pub(crate) async fn set_gem_options(
     state: State<'_, DesktopState>,
 ) -> Result<BuildView, String> {
     run_blocking(state, move |desktop| desktop.set_gem_options(options)).await
+}
+
+#[tauri::command]
+pub(crate) async fn optimise_sockets(
+    group_index: usize,
+    state: State<'_, DesktopState>,
+) -> Result<BuildView, String> {
+    run_blocking(state, move |desktop| desktop.optimise_sockets(group_index)).await
 }

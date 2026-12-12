@@ -121,6 +121,7 @@ async function renderGroup(
       onSetFullDps={ok}
       onSetImbuedSupport={ok}
       onRemoveGroup={ok}
+      onOptimiseSockets={ok}
       onUpdateGroup={ok}
       onAddGem={ok}
       onRemoveGem={ok}

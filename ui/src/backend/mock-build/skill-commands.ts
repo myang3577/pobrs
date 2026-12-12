@@ -152,6 +152,7 @@ type SkillMockCommands = Pick<
   | "inspectCalcs"
   | "listMonsters"
   | "moveSkillGroup"
+  | "optimiseSockets"
   | "pasteSkillGroup"
   | "removeAllSkillGroups"
   | "removeGem"
@@ -199,6 +200,8 @@ function createSkillMockCommands(
     listMonsters: async (game, library) => (loaded.has(game) ? mockMonsters(library) : []),
     moveSkillGroup: async (fromIndex, toIndex) =>
       edit((build) => moveSkillGroup(build, fromIndex, toIndex)),
+    // The mock items have no socket model, so the mock keeps the build.
+    optimiseSockets: async () => edit((build) => build),
     pasteSkillGroup: async (paste) => edit((build) => pasteSkillGroup(build, paste)),
     removeAllSkillGroups: async () => edit(removeAllSkillGroups),
     removeGem: async (groupIndex, gemIndex) =>

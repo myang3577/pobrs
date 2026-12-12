@@ -121,6 +121,7 @@ function renderGroupCard(
       onSetFullDps={noop}
       onSetImbuedSupport={noop}
       onRemoveGroup={noop}
+      onOptimiseSockets={noop}
       onUpdateGroup={onUpdateGroup}
       onAddGem={noop}
       onRemoveGem={noop}

@@ -95,6 +95,7 @@ function SkillGroupList({
           onSetImbuedSupport={edits.handleSetImbuedSupport}
           game={game}
           onRemoveGroup={edits.handleRemoveSkillGroup}
+          onOptimiseSockets={edits.handleOptimiseSockets}
           onUpdateGroup={edits.handleUpdateSkillGroup}
           onAddGem={edits.handleAddGem}
           onRemoveGem={edits.handleRemoveGem}

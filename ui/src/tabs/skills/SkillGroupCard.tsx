@@ -95,6 +95,7 @@ interface SkillGroupCardProps {
     imbuedSupport: string | null,
   ) => Promise<boolean>;
   readonly onRemoveGroup: (groupIndex: number) => Promise<boolean>;
+  readonly onOptimiseSockets: (groupIndex: number) => Promise<boolean>;
   readonly onUpdateGroup: (input: UpdateSkillGroupInput) => Promise<boolean>;
   readonly onAddGem: (input: AddGemInput) => Promise<boolean>;
   readonly onRemoveGem: (groupIndex: number, gemIndex: number) => Promise<boolean>;
@@ -122,6 +123,7 @@ function SkillGroupCard({
   onSetFullDps,
   onSetImbuedSupport,
   onRemoveGroup,
+  onOptimiseSockets,
   onUpdateGroup,
   onAddGem,
   onRemoveGem,
@@ -154,6 +156,7 @@ function SkillGroupCard({
           order={order}
           onSetFullDps={onSetFullDps}
           onRemoveGroup={onRemoveGroup}
+          onOptimiseSockets={[onOptimiseSockets].find(() => game === "poe1")}
         />
       </div>
       <SkillGroupControls

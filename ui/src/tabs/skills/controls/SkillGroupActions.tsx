@@ -28,6 +28,8 @@ interface SkillGroupActionsProps {
   readonly order: SkillGroupOrder | undefined;
   readonly onSetFullDps: (groupIndex: number, includeInFullDps: boolean) => Promise<boolean>;
   readonly onRemoveGroup: (groupIndex: number) => Promise<boolean>;
+  /** Rebuilds the sockets of the item of the slot. Absent for PoE 2, which has no links. */
+  readonly onOptimiseSockets: ((groupIndex: number) => Promise<boolean>) | undefined;
 }
 
 interface SkillGroupOrderButtonsProps {
@@ -111,6 +113,18 @@ function SkillGroupActions(props: SkillGroupActionsProps): JSX.Element {
         />
       )}
       {canCopy && <CopyButton label={`skill group ${groupTitle}`} text={formatSkillGroup(group)} />}
+      {canCopy && group.slot !== null && props.onOptimiseSockets !== undefined && (
+        <button
+          type="button"
+          aria-label={`Optimise sockets of ${groupTitle}`}
+          title="Rebuild the item's sockets to match the groups assigned to it."
+          onClick={() => {
+            void props.onOptimiseSockets?.(groupIndex);
+          }}
+        >
+          Optimise Sockets
+        </button>
+      )}
       {group.granted_by === null && (
         <ConfirmButton
           label="Delete Group"

@@ -232,6 +232,8 @@ interface SkillCommands {
   pasteSkillGroup: (paste: SkillGroupPaste) => Promise<BuildView>;
   /** Deletes every skill group of the active skill set. Granted groups come back. */
   removeAllSkillGroups: () => Promise<BuildView>;
+  /** Rebuilds the sockets of the PoE 1 item of the group's slot from the groups in the slot. */
+  optimiseSockets: (groupIndex: number) => Promise<BuildView>;
   /** Replaces the Gem Options of the build. */
   setGemOptions: (options: GemOptions) => Promise<BuildView>;
 }

@@ -176,6 +176,7 @@ function createSkillCommands(invoke: Invoke, edit: EditCommand): SkillCommands {
       parseMonsterOptions(await invoke("list_monsters", { game, library }), "list_monsters"),
     moveSkillGroup: async (fromIndex: number, toIndex: number) =>
       edit("move_skill_group", { fromIndex, toIndex }),
+    optimiseSockets: async (groupIndex) => edit("optimise_sockets", { groupIndex }),
     pasteSkillGroup: async (paste) => edit("paste_skill_group", { paste }),
     removeAllSkillGroups: async () => edit("remove_all_skill_groups", {}),
     setGemOptions: async (options) => edit("set_gem_options", { options }),

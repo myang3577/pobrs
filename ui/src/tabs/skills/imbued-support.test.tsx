@@ -109,6 +109,7 @@ function renderCard(view: SkillGroupView): void {
       onSetFullDps={action}
       onSetImbuedSupport={action}
       onRemoveGroup={action}
+      onOptimiseSockets={action}
       onUpdateGroup={action}
       onAddGem={action}
       onRemoveGem={action}
