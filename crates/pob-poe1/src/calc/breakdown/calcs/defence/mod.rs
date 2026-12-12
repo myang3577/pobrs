@@ -28,8 +28,6 @@ pub(in crate::calc) mod color {
     pub(in crate::calc) const MANA: &str = "^x7070FF";
     /// `colorCodes.LIFE`.
     pub(in crate::calc) const LIFE: &str = "^xE05030";
-    /// `colorCodes.CUSTOM`.
-    pub(in crate::calc) const CUSTOM: &str = "^x5CF0BB";
     /// `colorCodes.NEGATIVE`.
     pub(in crate::calc) const NEGATIVE: &str = "^xDD0022";
 

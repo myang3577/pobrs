@@ -4,6 +4,7 @@
 use pob_core::mod_db::{ModStore, ModType, ModValue};
 
 use super::{TYPE_NAMES, cfg, number};
+use crate::calc::breakdown::calcs::defence::hit_pool as breakdown;
 use crate::calc::output::CalcOutput;
 use crate::calc::setup::Env;
 
@@ -104,10 +105,12 @@ fn life_pools(env: &Env, out: &mut CalcOutput) -> f64 {
     } else {
         (life * 0.5 / recoverable).min(1.0)
     };
-    out.set(
-        "preventedLifeLossTotal",
-        prevented + prevented_below_half * portion,
-    );
+    let total = prevented + prevented_below_half * portion;
+    out.set("preventedLifeLossTotal", total);
+    if let Some(b) = out.breakdown() {
+        let parts = (prevented, below_half, prevented_below_half);
+        breakdown::prevented_life_loss(b, parts, portion, total);
+    }
     let hit_pool = life_hit_pool(recoverable, life, prevented, below_half);
     out.set("LifeHitPool", hit_pool);
     hit_pool
@@ -203,6 +206,14 @@ fn mind_over_matter(env: &Env, out: &mut CalcOutput, life_hit: f64) -> (bool, [f
         let (life, hit) = mana_protected(out, life_hit, source, hit_source, shared);
         out.set("sharedManaEffectiveLife", life);
         out.set("sharedMoMHitPool", hit);
+        let bypass = number(out, "MinimumBypass") / 100.0;
+        mom_breakdown(
+            env,
+            out,
+            "sharedMindOverMatter".to_owned(),
+            (source, bypass),
+            shared,
+        );
         hit
     } else {
         out.set("sharedManaEffectiveLife", number(out, "LifeRecoverable"));
@@ -219,7 +230,11 @@ fn mind_over_matter(env: &Env, out: &mut CalcOutput, life_hit: f64) -> (bool, [f
             any_specific = true;
             only_shared = false;
             let (source, hit_source) = source_pools(env, out, life_hit, bypass / 100.0, false);
-            mana_protected(out, life_hit, source, hit_source, mom + shared)
+            let pools = mana_protected(out, life_hit, source, hit_source, mom + shared);
+            out.set(&format!("{name}ManaEffectiveLife"), pools.0);
+            let name = format!("{name}MindOverMatter");
+            mom_breakdown(env, out, name, (source, bypass / 100.0), mom + shared);
+            pools
         } else {
             (number(out, "sharedManaEffectiveLife"), shared_hit)
         };
@@ -232,16 +247,33 @@ fn mind_over_matter(env: &Env, out: &mut CalcOutput, life_hit: f64) -> (bool, [f
     (any_specific, mom_hits)
 }
 
+/// Records the breakdown `name` of mind over matter that takes `share` percent of the damage from
+/// `source`, which energy shield protects against the bypass fraction.
+fn mom_breakdown(env: &Env, out: &mut CalcOutput, name: String, source: (f64, f64), share: f64) {
+    let (source, bypass) = source;
+    let effective_life = number(out, &name.replace("MindOverMatter", "ManaEffectiveLife"));
+    if let Some(b) = out.breakdown() {
+        let mom = breakdown::MindOverMatter {
+            source,
+            with_energy_shield: flag(env, "EnergyShieldProtectsMana") && bypass < 1.0,
+            share,
+            effective_life,
+        };
+        breakdown::mind_over_matter(b, name, &mom);
+    }
+}
+
 /// Guard absorb rates and aegis values; returns whether a specific type has one.
 fn guard_and_aegis(env: &Env, out: &mut CalcOutput) -> bool {
     let mut specific = false;
     let shared_rate = sum(env, "GuardAbsorbRate").min(PERCENT_CAP);
     out.set("sharedGuardAbsorbRate", shared_rate);
     if shared_rate > 0.0 {
-        out.set(
-            "sharedGuardAbsorb",
-            env.db.combine(&["GuardAbsorbLimit"], &cfg()),
-        );
+        let limit = env.db.combine(&["GuardAbsorbLimit"], &cfg());
+        out.set("sharedGuardAbsorb", limit);
+        if let Some(b) = out.breakdown() {
+            breakdown::absorb(b, "sharedGuardAbsorb", "guard", (limit, shared_rate));
+        }
     }
     let mut any_guard = false;
     for name in TYPE_NAMES {
@@ -254,6 +286,9 @@ fn guard_and_aegis(env: &Env, out: &mut CalcOutput) -> bool {
                 .db
                 .combine(&[&format!("{name}GuardAbsorbLimit")], &cfg());
             out.set(&format!("{name}GuardAbsorb"), limit);
+            if let Some(b) = out.breakdown() {
+                breakdown::absorb(b, &format!("{name}GuardAbsorb"), "guard", (limit, rate));
+            }
         }
     }
     out.set_flag("AnyGuard", any_guard);
@@ -286,22 +321,29 @@ fn ally_pool(env: &Env, out: &mut CalcOutput, name: &str, percent: f64) {
     out.set(&format!("{name}AllyDamageMitigation"), percent);
     if percent != 0.0 {
         let key = format!("Total{name}Life");
-        let life = env
+        let configured = env
             .db
             .override_val(&[&key], &cfg())
-            .and_then(|value| value.as_number())
-            .unwrap_or_else(|| sum(env, &key));
+            .and_then(|value| value.as_number());
+        let life = configured.unwrap_or_else(|| sum(env, &key));
         out.set(&key, life);
+        if let Some(b) = out.breakdown().filter(|_| configured.is_some()) {
+            breakdown::ally_life_override(b, &key, life);
+        }
     }
 }
 
 /// Damage that other sources take before the player.
 fn mitigation_sources(env: &Env, out: &mut CalcOutput) {
-    out.set("FrostShieldLife", sum(env, "FrostGlobeHealth"));
-    out.set(
-        "FrostShieldDamageMitigation",
+    let frost_shield = (
+        sum(env, "FrostGlobeHealth"),
         sum(env, "FrostGlobeDamageMitigation"),
     );
+    out.set("FrostShieldLife", frost_shield.0);
+    out.set("FrostShieldDamageMitigation", frost_shield.1);
+    if let Some(b) = out.breakdown() {
+        breakdown::absorb(b, "FrostShieldLife", "frost shield", frost_shield);
+    }
     ally_pool(env, out, "Spectre", sum(env, "TakenFromSpectresBeforeYou"));
     let totem = sum(env, "TakenFromTotemsBeforeYou");
     ally_pool(env, out, "Totem", totem);
@@ -314,9 +356,17 @@ fn mitigation_sources(env: &Env, out: &mut CalcOutput) {
         sum(env, "takenFromRadianceSentinelBeforeYou"),
     );
     let from_deflected = sum(env, "TakenFromCompanionBeforeYouFromDeflected");
-    let companion = sum(env, "TakenFromCompanionBeforeYou")
-        + from_deflected * out.number("DeflectChance").unwrap_or(0.0) / 100.0;
+    let from_hits = sum(env, "TakenFromCompanionBeforeYou");
+    let deflect = out.number("DeflectChance").unwrap_or(0.0);
+    let companion = from_hits + from_deflected * deflect / 100.0;
     ally_pool(env, out, "Companion", companion);
+    if let Some(b) = out
+        .breakdown()
+        .filter(|_| companion != 0.0 && from_deflected != 0.0)
+    {
+        let parts = (from_hits, from_deflected);
+        breakdown::companion_mitigation(b, parts, deflect, companion);
+    }
     let soul_link = sum(env, "TakenFromParentESBeforeYou");
     out.set(
         "SoulLinkMitigation",
@@ -412,7 +462,8 @@ fn total_pools(env: &Env, out: &mut CalcOutput, mom_hits: &[f64; 5]) {
         };
         let base_pool = number(out, &format!("{name}ManaEffectiveLife"));
         let base_hit = mom_hits[idx];
-        let pool = pool_with_es(cap, bypass, divisor, eternal_life, base_pool) + ward;
+        let before_ward = pool_with_es(cap, bypass, divisor, eternal_life, base_pool);
+        let pool = before_ward + ward;
         let hit_pool = add_hit_pool_buffers(
             out,
             name,
@@ -424,6 +475,22 @@ fn total_pools(env: &Env, out: &mut CalcOutput, mom_hits: &[f64; 5]) {
         out.set(&format!("{name}TotalHitPool"), hit_pool);
         let dot_mult = number(out, &format!("{name}TakenDotMult"));
         out.set_unbounded(&format!("{name}DotEHP"), pool / dot_mult);
+        let life = number(out, "LifeRecoverable");
+        if let Some(b) = out.breakdown() {
+            let total_pool = breakdown::TotalPool {
+                damage_type: name,
+                life,
+                mana_effective_life: base_pool,
+                eternal_life: eternal_life.then_some(cap / divisor),
+                chaos_double: divisor > 1.0,
+                energy_shield: bypass < 1.0,
+                before_ward,
+                ward,
+                total: pool,
+            };
+            breakdown::total_pool(b, &total_pool);
+            breakdown::dot_ehp(b, name, (pool, dot_mult, pool / dot_mult));
+        }
     }
 }
 

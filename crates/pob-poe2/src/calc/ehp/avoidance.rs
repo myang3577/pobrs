@@ -4,6 +4,7 @@ use pob_core::BreakdownUnit::Percent;
 use pob_core::breakdown::StatBreakdown;
 use pob_core::mod_db::{ModStore, ModType};
 
+use super::super::breakdown::calcs::defence as calcs;
 use super::super::breakdown::defence as breakdown;
 use super::super::output::CalcOutput;
 use super::super::setup::Env;
@@ -134,19 +135,13 @@ pub(super) fn evasion(
     let split = (melee - projectile).abs() > f64::EPSILON
         && (melee - spell).abs() > f64::EPSILON
         && (melee - spell_projectile).abs() > f64::EPSILON;
-    let c = cfg();
-    let fixed = env.db.flag(&["CannotEvade", "AlwaysEvade"], &c)
-        || env.enemy_db.flag(&["CannotBeEvaded"], &c);
-    if fixed {
-        out.set("EvadeChance", base_evade);
-    } else if split {
-        out.set_flag("splitEvade", true);
-        out.set("EvadeChance", base_evade);
-    } else {
-        out.set("EvadeChance", melee);
-        out.set_flag("noSplitEvade", true);
-    }
-
+    record_evade_chance(
+        env,
+        accuracy,
+        (base_evade, split),
+        [melee, projectile, spell, spell_projectile],
+        out,
+    );
     let (eff_atk_dodge, eff_spell_dodge, eff_supp) = dodge_and_suppression(
         env,
         out,
@@ -297,6 +292,13 @@ fn dodge_and_suppression(
         eff_atk = eff_atk / 100.0 * eff_atk;
         eff_spell = eff_spell / 100.0 * eff_spell;
     }
+    if let Some(b) = out.breakdown() {
+        calcs::pools::dodge(
+            b,
+            [atk_total, atk_max, atk_total],
+            [spell_total, spell_max, spell_total],
+        );
+    }
     out.set("AttackDodgeChance", atk_dodge);
     out.set("EffectiveAttackDodgeChance", eff_atk);
     out.set("AttackDodgeChanceOverCap", (atk_total - atk_max).max(0.0));
@@ -307,6 +309,51 @@ fn dodge_and_suppression(
         (spell_total - spell_max).max(0.0),
     );
     (eff_atk, eff_spell, eff_supp)
+}
+
+/// Sets `EvadeChance`: the melee evade chance when the chances of all hit types are not different.
+fn record_evade_chance(
+    env: &Env,
+    accuracy: f64,
+    (base_evade, split): (f64, bool),
+    chances: [f64; 4],
+    out: &mut CalcOutput,
+) {
+    let c = cfg();
+    let fixed = env.db.flag(&["CannotEvade", "AlwaysEvade"], &c)
+        || env.enemy_db.flag(&["CannotBeEvaded"], &c);
+    if fixed {
+        out.set("EvadeChance", base_evade);
+        return;
+    }
+    if split {
+        out.set_flag("splitEvade", true);
+        out.set("EvadeChance", base_evade);
+    } else {
+        out.set("EvadeChance", chances[0]);
+        out.set_flag("noSplitEvade", true);
+    }
+    evade_breakdown(env, accuracy, chances, out);
+}
+
+/// Records the breakdowns of the evade chances of each hit type.
+fn evade_breakdown(env: &Env, accuracy: f64, chances: [f64; 4], out: &mut CalcOutput) {
+    let evade_chance = number(out, "EvadeChance");
+    let evasions = ["Melee", "Projectile", "Spell", "SpellProjectile"]
+        .map(|kind| number(out, &format!("{kind}Evasion")));
+    if let Some(b) = out.breakdown() {
+        let pairs = std::array::from_fn(|i| (evasions[i], chances[i]));
+        calcs::avoidance::evade(b, &enemy_lines(env, accuracy), evade_chance, pairs);
+    }
+}
+
+/// The enemy level and accuracy of the evade and deflect breakdowns.
+fn enemy_lines(env: &Env, accuracy: f64) -> calcs::avoidance::Enemy {
+    calcs::avoidance::Enemy {
+        level: f64::from(env.enemy_level),
+        configured: env.config.number("enemyLevel").is_some(),
+        accuracy,
+    }
 }
 
 fn deflect_chance(deflection: f64, accuracy: f64, cap: f64) -> f64 {
@@ -337,6 +384,9 @@ pub(super) fn deflection(env: &Env, enemy_acc: f64, out: &mut CalcOutput) -> (f6
     let effect = (env.misc.deflect_effect + env.db.sum(ModType::Base, &["DeflectEffect"], &c))
         .clamp(0.0, 100.0);
     out.set("DeflectionRating", rating);
+    if let Some(b) = out.breakdown() {
+        calcs::avoidance::deflect(b, &enemy_lines(env, enemy_acc), chance);
+    }
     out.set("DeflectChance", chance);
     out.set("DeflectEffect", effect);
     let deflect_multi = if (chance - 100.0).abs() < f64::EPSILON {

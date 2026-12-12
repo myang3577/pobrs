@@ -1,5 +1,6 @@
 //! Damage from the enemy and its multipliers (`CalcDefence.lua` `calcs.buildDefenceEstimations`).
 
+use pob_core::breakdown::defence::HitReduction;
 use pob_core::breakdown::lua_format::{d, f, ne};
 use pob_core::breakdown::{BreakdownTable, Breakdowns, CalcBreakdown, MultiChain};
 
@@ -256,24 +257,16 @@ pub(in crate::calc) fn taken_hit_mult(b: &mut Breakdowns, kind: &str, hit: &HitM
             f(1.0 - hit.armour_reduct / 100.0, 2)
         ));
     }
-    if hit.overwhelm != 0.0 {
-        lines.push(format!(
-            "+ Enemy Overwhelm {kind} Damage: {}",
-            f(hit.overwhelm / 100.0, 2)
-        ));
-    }
-    if hit.reduction != 0.0 || hit.armour_reduct != 0.0 || hit.overwhelm != 0.0 {
-        lines.push(format!("= {}", f(hit.reduct_mult, 2)));
-    }
-    let base_mult = hit.res_mult * hit.reduct_mult;
-    if ne(hit.res_mult, 1.0) && ne(hit.reduct_mult, 1.0) {
-        lines.push(format!(
-            "{} x {} = {}",
-            f(hit.res_mult, 2),
-            f(hit.reduct_mult, 2),
-            f(base_mult, 3)
-        ));
-    }
+    let reduction = HitReduction {
+        kind,
+        reduction: hit.reduction,
+        armour_reduct: hit.armour_reduct,
+        overwhelm: hit.overwhelm,
+        reduct_mult: hit.reduct_mult,
+        res_mult: hit.res_mult,
+    };
+    reduction.overwhelm_lines(&mut lines);
+    reduction.combined_line(&mut lines);
     after_reduction(&mut lines, hit);
     b.set(format!("{kind}TakenHitMult"), lines);
 }

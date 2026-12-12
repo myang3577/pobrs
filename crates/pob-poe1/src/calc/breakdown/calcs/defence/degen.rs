@@ -141,18 +141,6 @@ pub(in crate::calc) fn life_loss(
     b.set("LifeLossLostAvg", avg);
 }
 
-/// `breakdown.netLifeRecoupAndLossLostOverTimeMax` or `Avg` (`CalcDefence.lua:3133-3144`).
-pub(in crate::calc) fn net_recoup(b: &mut Breakdowns, name: &str, (recoup, loss): (f64, f64)) {
-    b.set(
-        name,
-        vec![
-            format!("{} ^8(total life recouped per second)", f(recoup, 2)),
-            format!("- {} ^8(total life taken over time per second)", f(loss, 2)),
-            format!("= {} per second", f(recoup - loss, 2)),
-        ],
-    );
-}
-
 /// Degeneration of one type that is taken as another type.
 pub(in crate::calc) struct DegenRow {
     /// `Config`, `Default`, or the ailment, for the degeneration of the enemy.

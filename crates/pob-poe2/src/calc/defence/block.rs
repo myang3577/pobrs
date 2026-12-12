@@ -5,7 +5,7 @@ use pob_core::build_xml::BuildDocument;
 
 use pob_core::mod_db::{ModStore, ModType, ModValue};
 
-use super::{cfg, modifier, round};
+use super::{calcs, cfg, modifier, round};
 use crate::calc::output::CalcOutput;
 use crate::calc::setup::Env;
 
@@ -154,6 +154,16 @@ pub(super) fn block(
     };
     let (spell, spell_projectile, spell_over_cap) = spell_block(env, spell_max, inc, more, attack);
     let (mut block, mut proj_block, over_cap) = attack;
+    if let Some(b) = out.breakdown() {
+        let values = calcs::pools::Block {
+            base: shield,
+            max,
+            total: block + over_cap,
+            spell_max,
+            spell_total: spell + spell_over_cap,
+        };
+        calcs::pools::block(b, &values);
+    }
     let (mut spell_block, mut spell_proj_block) = (spell, spell_projectile);
 
     let cannot_be_blocked = env.enemy_db.flag(&["CannotBeBlocked"], &c);

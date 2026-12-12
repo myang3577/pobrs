@@ -346,8 +346,7 @@ fn calc_prevented_life_loss(env: &Env<'_>, out: &mut Poe1CalcOutput) {
             );
             let avg = (rec_avg, out.stat("LifeLossLostAvg"));
             if let Some(b) = out.breakdown() {
-                breakdown::net_recoup(b, "netLifeRecoupAndLossLostOverTimeMax", max);
-                breakdown::net_recoup(b, "netLifeRecoupAndLossLostOverTimeAvg", avg);
+                pob_core::breakdown::defence::net_life_recoup(b, max, avg);
             }
         }
     }

@@ -1,6 +1,7 @@
 //! Stun threshold, the chance to avoid stun, stun duration, and the chance to be stunned
 //! (`CalcDefence.lua:2175-2266`).
 
+use pob_core::breakdown::defence;
 use pob_core::breakdown::lua_format::num;
 use pob_core::mod_db::{ModStore, ModType};
 
@@ -133,7 +134,7 @@ fn self_stun_chance(env: &Env<'_>, out: &mut Poe1CalcOutput, threshold: f64, not
     };
     out.set("SelfStunChance", chance * not_avoid / 100.0);
     if let Some(b) = out.breakdown() {
-        let lines = stun::SelfStun {
+        let lines = defence::SelfStun {
             base_mult: misc.stun_base_mult,
             damage,
             threshold,
@@ -142,6 +143,6 @@ fn self_stun_chance(env: &Env<'_>, out: &mut Poe1CalcOutput, threshold: f64, not
             not_avoid,
             chance: chance * not_avoid / 100.0,
         };
-        stun::self_stun(b, &lines);
+        defence::self_stun(b, &lines);
     }
 }

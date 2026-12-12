@@ -1,9 +1,8 @@
 //! Stun threshold, duration, and chance (`CalcDefence.lua:2175-2266`).
 
 use pob_core::breakdown::Breakdowns;
+use pob_core::breakdown::defence::stun_avoid_note;
 use pob_core::breakdown::lua_format::{d, f, ne};
-
-use super::color;
 
 /// `breakdown.StunThreshold` and `breakdown.StunAvoidChance`: the base, its source, the
 /// increase, and the threshold.
@@ -18,20 +17,7 @@ pub(in crate::calc) fn threshold(
         lines.push(format!("= {}", d(total)));
     }
     b.set("StunThreshold", lines);
-    b.set(
-        "StunAvoidChance",
-        vec![
-            format!(
-                "{}NOTE: Having any energy shield when the hit occurs grants 50% chance to avoid \
-                 stun.",
-                color::CUSTOM
-            ),
-            format!(
-                "{}POB only applies this modifier when ES > Total incoming damage.",
-                color::CUSTOM
-            ),
-        ],
-    );
+    stun_avoid_note(b);
 }
 
 /// The durations of stun and block recovery.
@@ -78,40 +64,4 @@ pub(in crate::calc) fn durations(b: &mut Breakdowns, durations: Option<&Duration
     }
     b.set("StunDuration", stun);
     b.set("BlockDuration", block);
-}
-
-/// The chance to be stunned by the hit of the enemy.
-pub(in crate::calc) struct SelfStun {
-    pub base_mult: f64,
-    pub damage: f64,
-    pub threshold: f64,
-    pub base_chance: f64,
-    pub min_chance: f64,
-    pub not_avoid: f64,
-    pub chance: f64,
-}
-
-/// `breakdown.SelfStunChance` (`CalcDefence.lua:2250-2265`).
-pub(in crate::calc) fn self_stun(b: &mut Breakdowns, stun: &SelfStun) {
-    let mut lines = vec![
-        format!("{}% ^8(stun multiplier)", d(stun.base_mult)),
-        format!("* {} ^8(effective enemy stun damage)", f(stun.damage, 1)),
-        format!("/ {} ^8(stun threshold)", d(stun.threshold)),
-    ];
-    if stun.base_chance < stun.min_chance {
-        lines.push(format!("= {}%", f(stun.base_chance, 2)));
-        lines.push(format!(
-            "Stun Chance has to be more than {}% to stun.",
-            d(stun.min_chance)
-        ));
-    } else {
-        if ne(stun.not_avoid, 100.0) {
-            lines.push(format!(
-                "* {} ^8(1 - chance to avoid stun)",
-                f(stun.not_avoid / 100.0, 2)
-            ));
-        }
-        lines.push(format!("= {}%", f(stun.chance, 2)));
-    }
-    b.set("SelfStunChance", lines);
 }

@@ -4,6 +4,7 @@ mod calc;
 mod chain;
 #[cfg(test)]
 mod chain_tests;
+pub mod defence;
 mod full_dps;
 pub mod lua_format;
 

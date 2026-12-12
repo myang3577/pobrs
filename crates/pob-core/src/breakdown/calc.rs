@@ -125,6 +125,13 @@ impl Breakdowns {
         self.0.entry(name.into()).or_default()
     }
 
+    /// Adds a row to the first table of the breakdown `name`, if it has a table.
+    pub fn push_row(&mut self, name: &str, row: Vec<String>) {
+        if let Some(table) = self.entry(name).tables.first_mut() {
+            table.rows.push(row);
+        }
+    }
+
     /// Removes the breakdown of `name`.
     pub fn remove(&mut self, name: &str) {
         self.0.remove(name);

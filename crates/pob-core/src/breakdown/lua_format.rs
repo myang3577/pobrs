@@ -101,6 +101,7 @@ mod tests {
         assert_eq!(d(-0.2), "0");
         assert_eq!(d(1e10), "10000000000");
         assert_eq!(d(f64::INFINITY), "9223372036854775807");
+        assert_eq!(d(f64::NEG_INFINITY), "-9223372036854775808");
         assert_eq!(d(f64::NAN), "0");
         assert_eq!(g(0.1 + 0.2), "0.3");
         assert_eq!(g(1_234_567.0), "1.23457e+06");

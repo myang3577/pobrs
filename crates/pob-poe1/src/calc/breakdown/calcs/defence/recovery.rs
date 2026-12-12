@@ -44,11 +44,7 @@ pub(in crate::calc) fn regen(b: &mut Breakdowns, key: &str, regen: &Regen) {
     let mut lines = Vec::new();
     MultiChain::new(Some((format!("{} ^8(base)", f(regen.base, 1)), regen.base)))
         .label(&format!("{} Regeneration:", regen.name))
-        .factor(
-            format!("{} ^8(increased/reduced)", f(1.0 + regen.inc / 100.0, 2)),
-            1.0 + regen.inc / 100.0,
-        )
-        .factor(format!("{} ^8(more/less)", f(regen.more, 2)), regen.more)
+        .modifiers(regen.inc, regen.more)
         .factor(
             format!("{} ^8(recovery rate modifier)", f(regen.rate_mod, 2)),
             regen.rate_mod,
