@@ -9,6 +9,7 @@ mod mitigation;
 mod random;
 
 use mitigation::mitigation;
+pub(super) use mitigation::{Mitigation, mitigation_parts};
 use random::random_element_mods;
 
 /// Damage types in conversion order.

@@ -1,11 +1,14 @@
 //! A disabled skill adds nothing: no supports, no flags, and no modifiers of its own
 //! (`CalcActiveSkill.lua:546`).
 
+use pob_core::{CalcPurpose, CalcRequest};
+use pob_data_gen::game_data::GameDataBundle;
+use pob_poe1::calc::{Poe1GameData, calculate_request};
 use serde_json::json;
 
 use crate::calc::fixtures::{START_NODE, SkillSpec, add_skill, eval_bundle, group};
 use crate::calc::skill_fixtures::bundle_with_types;
-use crate::{Gear, Node, Spec, TestResult, item};
+use crate::{Gear, Node, Spec, TestResult, build_xml, constants, item, tree};
 
 type Res<T> = Result<T, Box<dyn std::error::Error>>;
 
@@ -177,5 +180,58 @@ fn the_aegis_line_disables_primal_aegis_too() -> TestResult {
     };
     assert_eq!(outputs(&[])?, (20.0, true));
     assert_eq!(outputs(&[2])?, (20.0, false));
+    Ok(())
+}
+
+#[test]
+fn a_disabled_skill_shows_no_gem_level_or_quality_sources() -> TestResult {
+    // Upstream's disabled skill has no modifiers, so the Calcs tab shows 0 from each source
+    // (`CalcPerform.lua:4054-4099`), also for a gem of level 2 and quality 20.
+    let mut bundle = crate::data()?;
+    add_skill(
+        &mut bundle,
+        &SkillSpec::spell(
+            "Bolt",
+            "spell_minimum_base_fire_damage",
+            [10.0, 20.0],
+            "FireMin",
+        ),
+    )?;
+    let indexed: GameDataBundle = serde_json::from_value(serde_json::to_value(&bundle)?)?;
+    let nodes = [
+        START_NODE,
+        Node(2, "NoSpells", "notable", &["Your Spells are disabled"]),
+    ];
+    let game = Poe1GameData {
+        tree: &tree(&nodes)?,
+        data: &indexed,
+        constants: &constants()?,
+    };
+    let spec = Spec {
+        nodes: &[2],
+        groups: &group(&["Bolt"])
+            .replace("level=\"1\" quality=\"0\"", "level=\"2\" quality=\"20\""),
+        ..Spec::default()
+    };
+    let request = CalcRequest {
+        purpose: CalcPurpose::Calcs,
+        ..CalcRequest::default()
+    };
+    let out = calculate_request(&build_xml(&spec)?, &game, &request)?.output;
+    let lines = |name: &str| {
+        out.breakdowns
+            .as_ref()
+            .and_then(|b| b.get(name))
+            .map(|b| b.lines.clone())
+    };
+    let owned = |lines: &[&str]| Some(lines.iter().map(|&line| line.to_owned()).collect());
+    assert_eq!(
+        lines("GemLevel"),
+        owned(&["0 ^8(level from gem)", "^8Limited to Level 2", "= 2"])
+    );
+    assert_eq!(
+        lines("GemQuality"),
+        owned(&["0 ^8(quality from gem)", "= 0"])
+    );
     Ok(())
 }

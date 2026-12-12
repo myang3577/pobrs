@@ -1,0 +1,228 @@
+//! Post-EHP recoup recovery, prevented life loss over time, build degen, and net regeneration
+//! (`CalcPerform.lua` and `CalcDefence.lua`).
+
+use pob_core::mod_db::{ModStore, ModType};
+
+mod degen;
+
+use self::degen::{calc_build_degen, calc_enemy_degen};
+use super::pools::{DAMAGE_TYPES, is_elemental};
+use super::{cfg, flag};
+use crate::calc::breakdown::calcs::defence::degen::{self as breakdown, RecoupRecovery};
+use crate::calc::output::Poe1CalcOutput;
+use crate::calc::setup::Env;
+
+const RECOUP_TYPES: [&str; 3] = ["Life", "Mana", "EnergyShield"];
+
+struct RecoupAccum {
+    totals: [f64; 3],
+    pseudos: [f64; 3],
+    pseudo_durs: [f64; 3],
+    times: [f64; 3],
+    extra_pseudo: [Option<(f64, f64)>; 3],
+}
+
+fn recoup_amount_for_type(
+    out: &Poe1CalcOutput,
+    rtype: &str,
+    taken: &[f64],
+    total_dmg: f64,
+    total_ele: f64,
+) -> f64 {
+    let mut rec = out.stat(&format!("{rtype}Recoup")) / 100.0 * total_dmg;
+    let ele = out.stat(&format!("Elemental{rtype}Recoup"));
+    if ele > 0.0 && total_ele > 0.0 {
+        rec += ele / 100.0 * total_ele;
+    }
+    for (j, dtype) in DAMAGE_TYPES.iter().enumerate() {
+        let typed = out.stat(&format!("{dtype}{rtype}Recoup"));
+        if typed > 0.0 && taken[j] > 0.0 {
+            rec += typed / 100.0 * taken[j];
+        }
+    }
+    rec
+}
+
+fn apply_pseudo_recoup_transfer(
+    env: &Env<'_>,
+    out: &Poe1CalcOutput,
+    from_idx: usize,
+    raw_pseudo: f64,
+    dur: f64,
+    extra_pseudo: &mut [Option<(f64, f64)>; 3],
+) {
+    let from = RECOUP_TYPES[from_idx];
+    for (k, other) in RECOUP_TYPES.iter().enumerate().skip(from_idx + 1) {
+        let can_transfer = flag(env, &format!("{from}RegenerationRecovers{other}"))
+            && !flag(env, &format!("UnaffectedBy{other}Regen"))
+            && !flag(env, &format!("No{other}Regen"))
+            && !flag(env, &format!("CannotGain{other}"));
+        if can_transfer {
+            let from_rate = out.stat(&format!("{from}RecoveryRateMod"));
+            if from_rate > 0.0 {
+                let ratio = out.stat(&format!("{other}RecoveryRateMod")) / from_rate;
+                extra_pseudo[k] = Some((raw_pseudo * ratio, dur));
+            }
+        }
+    }
+}
+
+fn accumulate_recoup(
+    env: &Env<'_>,
+    out: &Poe1CalcOutput,
+    taken: &[f64],
+    phys_mitigated: f64,
+) -> RecoupAccum {
+    let total_dmg: f64 = taken.iter().sum();
+    let total_ele: f64 = DAMAGE_TYPES
+        .iter()
+        .enumerate()
+        .filter(|(_, k)| is_elemental(k))
+        .map(|(i, _)| taken[i])
+        .sum();
+    let mut acc = RecoupAccum {
+        totals: [0.0; 3],
+        pseudos: [0.0; 3],
+        pseudo_durs: [4.0; 3],
+        times: [4.0; 3],
+        extra_pseudo: [None; 3],
+    };
+    for (i, rtype) in RECOUP_TYPES.iter().enumerate() {
+        if flag(env, &format!("3Second{rtype}Recoup")) || flag(env, "3SecondRecoup") {
+            acc.times[i] = 3.0;
+        }
+        acc.totals[i] = recoup_amount_for_type(out, rtype, taken, total_dmg, total_ele);
+        let raw_pseudo = out.stat(&format!("PhysicalDamageMitigated{rtype}PseudoRecoup")) / 100.0
+            * phys_mitigated;
+        let dur_key = format!("PhysicalDamageMitigated{rtype}PseudoRecoupDuration");
+        let dur = out.stats.get(&dur_key).copied().unwrap_or(4.0);
+        acc.pseudo_durs[i] = dur;
+        if raw_pseudo != 0.0 {
+            apply_pseudo_recoup_transfer(env, out, i, raw_pseudo, dur, &mut acc.extra_pseudo);
+        }
+        acc.pseudos[i] = if flag(env, &format!("UnaffectedBy{rtype}Regen")) {
+            0.0
+        } else {
+            raw_pseudo
+        };
+    }
+    acc
+}
+
+fn calc_recoup(env: &Env<'_>, out: &mut Poe1CalcOutput) {
+    if out.stat("anyRecoup") <= 0.0 || env.enemy.damage_type == "DamageOverTime" {
+        return;
+    }
+    let taken: Vec<f64> = DAMAGE_TYPES
+        .iter()
+        .map(|k| out.stat(&format!("{k}RecoupableDamageTaken")))
+        .collect();
+    let phys_mitigated = out.stat("NumberOfMitigatedDamagingHits")
+        * (out.stat("PhysicalTakenDamage") - out.stat("PhysicalTakenHit"));
+    let acc = accumulate_recoup(env, out, &taken, phys_mitigated);
+    let survival = out.stat("EHPSurvivalTime");
+    for (i, rtype) in RECOUP_TYPES.iter().enumerate() {
+        let extra_max = acc.extra_pseudo[i].map_or(0.0, |(v, d)| v / d);
+        let extra_avg = acc.extra_pseudo[i].map_or(0.0, |(v, d)| v / (survival + d));
+        let max = acc.totals[i] / acc.times[i] + acc.pseudos[i] / acc.pseudo_durs[i] + extra_max;
+        let avg = acc.totals[i] / (survival + acc.times[i])
+            + acc.pseudos[i] / (survival + acc.pseudo_durs[i])
+            + extra_avg;
+        out.set(&format!("Total{rtype}RecoupRecovery"), acc.totals[i]);
+        out.set(&format!("Total{rtype}PseudoRecoup"), acc.pseudos[i]);
+        out.set(&format!("{rtype}RecoupRecoveryMax"), max);
+        out.set(&format!("{rtype}RecoupRecoveryAvg"), avg);
+        if out.breakdowns.is_some() {
+            let lines = recoup_lines(out, (rtype, i), &acc, &taken, (survival, max, avg));
+            if let Some(b) = out.breakdown() {
+                breakdown::recoup_recovery(b, rtype, &lines);
+            }
+        }
+    }
+}
+
+/// The breakdown of the recoup of `rtype` after the hits of the EHP calculation.
+fn recoup_lines(
+    out: &Poe1CalcOutput,
+    (rtype, i): (&str, usize),
+    acc: &RecoupAccum,
+    taken: &[f64],
+    (survival, max, avg): (f64, f64, f64),
+) -> RecoupRecovery {
+    let elemental = DAMAGE_TYPES
+        .iter()
+        .zip(taken)
+        .filter(|(kind, _)| is_elemental(kind))
+        .map(|(_, value)| value)
+        .sum();
+    RecoupRecovery {
+        damage: (taken.iter().sum(), elemental),
+        recoup: (
+            out.stat(&format!("{rtype}Recoup")),
+            out.stat(&format!("Elemental{rtype}Recoup")),
+            DAMAGE_TYPES.map(|kind| out.stat(&format!("{kind}{rtype}Recoup"))),
+        ),
+        taken: std::array::from_fn(|index| taken.get(index).copied().unwrap_or(0.0)),
+        total: acc.totals[i],
+        time: acc.times[i],
+        pseudo: (acc.pseudos[i], acc.pseudo_durs[i]),
+        extra: acc.extra_pseudo[i],
+        survival,
+        max,
+        avg,
+    }
+}
+
+fn calc_prevented_life_loss(env: &Env<'_>, out: &mut Poe1CalcOutput) {
+    if out.stat("preventedLifeLossTotal") > 0.0
+        && out.stats.contains_key("LifeLossLostOverTime")
+        && out.stats.contains_key("LifeBelowHalfLossLostOverTime")
+    {
+        let c = cfg();
+        let lost_pct = env.db.sum(ModType::Base, &["LifeLossBelowHalfLost"], &c) / 100.0;
+        let total_lost =
+            out.stat("LifeLossLostOverTime") + out.stat("LifeBelowHalfLossLostOverTime") * lost_pct;
+        let survival = out.stat("EHPSurvivalTime");
+        out.set("LifeLossLostMax", total_lost / 4.0);
+        out.set("LifeLossLostAvg", total_lost / (survival + 4.0));
+        let lost = (
+            out.stat("LifeLossLostOverTime"),
+            out.stat("LifeBelowHalfLossLostOverTime"),
+            lost_pct,
+        );
+        if let Some(b) = out.breakdown() {
+            breakdown::life_loss(b, lost, survival);
+        }
+    }
+    let rec_avg = out.stat("LifeRecoupRecoveryAvg");
+    let prev_total = out.stat("preventedLifeLossTotal");
+    if rec_avg > 0.0 || prev_total > 0.0 {
+        out.set(
+            "netLifeRecoupAndLossLostOverTimeMax",
+            out.stat("LifeRecoupRecoveryMax") - out.stat("LifeLossLostMax"),
+        );
+        out.set(
+            "netLifeRecoupAndLossLostOverTimeAvg",
+            rec_avg - out.stat("LifeLossLostAvg"),
+        );
+        if rec_avg > 0.0 && prev_total > 0.0 {
+            out.set_flag("showNetRecoup", true);
+            let max = (
+                out.stat("LifeRecoupRecoveryMax"),
+                out.stat("LifeLossLostMax"),
+            );
+            let avg = (rec_avg, out.stat("LifeLossLostAvg"));
+            if let Some(b) = out.breakdown() {
+                pob_core::breakdown::defence::net_life_recoup(b, max, avg);
+            }
+        }
+    }
+}
+
+/// Runs post-EHP recoup, prevented life loss over time, and build and enemy degen stages.
+pub(super) fn calculate(env: &Env<'_>, out: &mut Poe1CalcOutput) {
+    calc_recoup(env, out);
+    calc_prevented_life_loss(env, out);
+    calc_build_degen(env, out);
+    calc_enemy_degen(env, out);
+}

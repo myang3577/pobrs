@@ -26,7 +26,7 @@ use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
 
 use pob_core::build_xml::{BuildDocument, PartyExports, PartyMember, TreeSpec};
-use pob_core::calc_mode::EffectNames;
+use pob_core::calc_mode::ActorEffects;
 use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModType};
 use pob_core::{CalcMode, CalcWarnings, Game};
 use pob_data_gen::constants::{Poe1Constants, register_high_precision_mods};
@@ -125,7 +125,7 @@ pub(super) struct Env<'a> {
     /// Problems that the calculation finds.
     pub(super) calc_warnings: CalcWarnings,
     /// Names of the buffs, debuffs, and curses that apply.
-    pub(super) effect_names: EffectNames,
+    pub(super) effects: ActorEffects,
     /// For a minion, the multipliers of the items of the player (`env.itemModDB.multipliers`).
     /// The player has them in its own store.
     pub(super) player_item_multipliers: HashMap<String, f64>,
@@ -521,7 +521,7 @@ pub(super) fn build_env<'a>(
         keystones,
         is_minion: false,
         calc_warnings,
-        effect_names: EffectNames::default(),
+        effects: ActorEffects::default(),
         player_item_multipliers: HashMap::new(),
     })
 }

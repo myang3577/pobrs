@@ -13,7 +13,8 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use pob_core::CalcWarnings;
-use pob_core::calc_mode::EffectNames;
+use pob_core::breakdown::Breakdowns;
+use pob_core::calc_mode::ActorEffects;
 use pob_core::mod_db::{
     EvalConfig, Mod, ModDB, ModFlags, ModQueries, ModStore, ModValue, StoreState,
 };
@@ -137,7 +138,7 @@ impl<'a> Minion<'a> {
     /// Gives the minion the buffs and the auras of the player `env`.
     pub(in crate::calc) fn apply_buffs(&mut self, env: &Env<'_>) {
         let own = casts::own_buffs(self);
-        self.env.effect_names.buffs = buffs::apply_buffs(env, &own, &mut self.env.db);
+        self.env.effects.buffs = buffs::apply_buffs(env, &own, &mut self.env.db);
         buffs::apply_extra_auras(env, self.kind.id, &mut self.env.db);
         if self.uses_flasks {
             let flasks = &env.flask_recoveries;
@@ -155,6 +156,11 @@ impl<'a> Minion<'a> {
             let time = modlib::skill_data("hitTimeOverride", time);
             self.skill.actor_mods.push(time);
         }
+    }
+
+    /// Makes the calculation of the minion record the breakdowns of the Calcs tab.
+    pub(in crate::calc::offence) fn record_breakdowns(&mut self) {
+        self.out.breakdowns = Some(Breakdowns::default());
     }
 
     /// Maximum life.
@@ -334,7 +340,7 @@ fn actor_env<'e>(env: &'e Env<'_>, db: ModDB<'e>, gear: Vec<SlotItem>) -> Env<'e
         keystones: env.keystones.clone(),
         is_minion: true,
         calc_warnings: CalcWarnings::default(),
-        effect_names: EffectNames::default(),
+        effects: ActorEffects::default(),
         player_item_multipliers: env.db.state.multipliers.clone(),
     }
 }

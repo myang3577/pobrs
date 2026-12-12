@@ -2,7 +2,7 @@
 
 use pob_core::mod_db::{Mod, ModStore, ModType, ModValue};
 
-use super::{cfg, modifier};
+use super::{calcs, cfg, modifier};
 use crate::calc::output::CalcOutput;
 use crate::calc::setup::Env;
 
@@ -154,6 +154,9 @@ pub(super) fn resistances(
         }
         .trunc();
         let final_value = total.min(max).max(RESIST_FLOOR);
+        if let Some(b) = out.breakdown() {
+            calcs::pools::resist(b, &format!("{elem}Resist"), (RESIST_FLOOR, max, total));
+        }
         out.set(&format!("{elem}ResistTotal"), total);
         out.set(&format!("{elem}Resist"), final_value);
         out.set(&format!("{elem}ResistOverCap"), (total - max).max(0.0));
@@ -200,6 +203,9 @@ fn totem_resistances(env: &Env, out: &mut CalcOutput, elem: &str, elemental: boo
     }
     .trunc();
     let totem_final = totem_total.min(totem_max).max(RESIST_FLOOR);
+    if let Some(b) = out.breakdown() {
+        calcs::pools::resist(b, &t_key, (RESIST_FLOOR, totem_max, totem_total));
+    }
     out.set(&t_key, totem_final);
     out.set(&format!("{t_key}Total"), totem_total);
     out.set(

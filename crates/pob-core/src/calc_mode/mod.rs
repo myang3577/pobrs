@@ -1,9 +1,11 @@
 //! What a calculation includes, and what it gives besides the outputs.
 
+mod actor_effects;
 mod effects;
 mod warnings;
 
-pub use effects::{ConditionFlags, EffectNames, PlayerCombat, stack_total};
+pub use actor_effects::{ActorEffects, stack_total, tabulated_mods};
+pub use effects::{ConditionFlags, PlayerCombat};
 pub use warnings::{CalcWarnings, GemGroupCount, LineageLimit};
 
 use serde::{Deserialize, Serialize};
@@ -39,6 +41,18 @@ pub struct CalcRequest<'a> {
     pub lists: CalcLists,
     /// Whether to tell how the build uses the config options, which makes the calculation slower.
     pub config_usage: bool,
+    /// What the calculation is for.
+    pub purpose: CalcPurpose,
+}
+
+/// What a calculation is for (the `mode` of upstream's `calcs.buildOutput`).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum CalcPurpose {
+    /// The outputs (`MAIN`).
+    #[default]
+    Main,
+    /// The outputs and the breakdowns of the Calcs tab (`CALCS`).
+    Calcs,
 }
 
 /// Lists that a calculation makes besides the outputs. Each one makes the calculation slower.

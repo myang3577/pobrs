@@ -8,7 +8,7 @@ import {
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 
-type Inspect = (target: CalcsSkillTarget) => Promise<CalcsInspectView>;
+type Inspect = (target: CalcsSkillTarget, cell?: string) => Promise<CalcsInspectView>;
 
 const STRINGS = {
   BuffList: "Hatred, Precision",
@@ -37,7 +37,7 @@ async function view(hasMinion: boolean): Promise<CalcsInspectView> {
   return { ...inspection, has_minion: hasMinion, strings: STRINGS };
 }
 
-async function renderTab(hasMinion: boolean): Promise<void> {
+async function renderTab(hasMinion: boolean): Promise<ReturnType<typeof vi.fn<Inspect>>> {
   const inspectCalcs = vi.fn<Inspect>(async () => view(hasMinion));
   render(
     <CalcsTabHarness
@@ -50,6 +50,7 @@ async function renderTab(hasMinion: boolean): Promise<void> {
   await vi.waitFor(() => {
     expect(rows()).toContain("Aura and Buff Skills: Hatred, Precision");
   });
+  return inspectCalcs;
 }
 
 function selectMode(value: string): void {
@@ -87,5 +88,18 @@ describe("calcs tab effect lists", () => {
         "Curses and Debuffs: Sniper's Mark",
       ]);
     });
+  });
+
+  it("opens the modifiers of the buffs and of the curses", async () => {
+    const inspectCalcs = await renderTab(false);
+    fireEvent.click(screen.getByLabelText("Aura and Buff Skills: Hatred, Precision"));
+    await vi.waitFor(() => {
+      expect(inspectCalcs).toHaveBeenLastCalledWith(expect.anything(), "SkillBuffs");
+    });
+    fireEvent.click(screen.getByLabelText("Curses and Debuffs: Sniper's Mark"));
+    await vi.waitFor(() => {
+      expect(inspectCalcs).toHaveBeenLastCalledWith(expect.anything(), "SkillDebuffs");
+    });
+    expect(screen.queryByLabelText(/^Combat Buffs/u)).toBeNull();
   });
 });

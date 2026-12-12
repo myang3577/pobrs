@@ -29,7 +29,7 @@ use self::hit::breakdown::{SkillStage, capture_skill};
 use self::hit::hands::{self, Passes};
 use self::hit::hit_pass::SERVER_TICK_RATE;
 pub(super) use self::hit::pvp::scaled_damage as pvp_scaled_damage;
-use self::hit::weapon_stats;
+use self::hit::weapons;
 use self::skill::minions::Minion;
 use self::skill::player::Player;
 use self::skill::{MainSkill, SkillActor};
@@ -37,6 +37,7 @@ use self::skill_misc::skill_state::{self, CalculatedSkill};
 pub(in crate::calc) use self::skill_misc::{count_brands, totems_summoned};
 use self::timing::Timing;
 pub(in crate::calc) use self::timing::warcry::exert_mods;
+use super::breakdown::calcs::offence::hands as weapon_breakdowns;
 use super::output::Poe1CalcOutput;
 use super::setup::Env;
 
@@ -120,7 +121,7 @@ fn summon_rate(out: &Poe1CalcOutput) -> f64 {
 }
 
 /// Records the level and the quality of the gem of a skill of the player.
-fn record_gem(skill: &MainSkill<'_>, out: &mut Poe1CalcOutput) {
+fn record_gem(env: &Env<'_>, skill: &MainSkill<'_>, out: &mut Poe1CalcOutput) {
     if skill.actor == SkillActor::Player && !skill.is_default_attack {
         let (level, quality) = skill.gem_level_and_quality();
         out.set_flag("GemHasLevel", true);
@@ -129,6 +130,9 @@ fn record_gem(skill: &MainSkill<'_>, out: &mut Poe1CalcOutput) {
         // The modifiers of a disabled skill, which include its quality, do not apply.
         let quality = if skill.enabled() { quality } else { 0 };
         out.set("GemQuality", f64::from(quality));
+        if let Some(breakdowns) = out.breakdown() {
+            skill.record_gem_sources(env, breakdowns, (level, quality));
+        }
     }
 }
 
@@ -144,10 +148,10 @@ fn calculate_skill_with(
         let dps = skill_misc::mirage::use_skill(env, player, skill, usage.waiting, out, details);
         // Upstream records the gem of the main skill after its calculation
         // (`CalcPerform.lua:4050`), not of the skill that the mirage uses.
-        record_gem(skill, out);
+        record_gem(env, skill, out);
         return dps.unwrap_or_default();
     }
-    record_gem(skill, out);
+    record_gem(env, skill, out);
     if skill.enabled() {
         calculate_enabled_skill(env, player, skill, usage, out, details)
     } else {
@@ -223,7 +227,7 @@ fn calculate_enabled_skill(
     let primary = (skill, &db, &cfg);
     let total_dps = finish_hits(env, primary, &passes, out);
     hit::pvp::apply(env, primary, &mut passes, out);
-    weapon_stats::record_hits(skill, &passes, out);
+    weapons::record_hits(skill, &passes, out);
     if let Some(queries) = queries {
         let off_hand = passes.hands.as_ref().map(|(_, off)| off);
         hit::mod_queries::run(queries, env, (&db, &cfg), off_hand);
@@ -231,7 +235,7 @@ fn calculate_enabled_skill(
     let single_pass = passes.hands.is_none().then(|| passes.branch_stats.clone());
     let summary = finish_skill_ailments(env, primary, mirage.as_ref(), passes, out, breakdown);
     skill_misc::self_hit::calculate(skill, &db, out);
-    weapon_stats::keep_for_weapons(skill, single_pass.as_ref(), out);
+    weapons::keep_for_weapons(skill, single_pass.as_ref(), out);
     (total_dps, summary, mirage)
 }
 
@@ -297,7 +301,7 @@ fn finish_hits(
             if both_weapons {
                 "MainHand"
             } else {
-                weapon_stats::single_weapon(skill)
+                weapons::single_weapon(skill)
             }
         }),
     }];
@@ -312,8 +316,9 @@ fn finish_hits(
     // Upstream sets `AverageBurstDamage` inside each hit pass, so dual-wielding keeps the last
     // pass's `AverageDamage` (`CalcOffence.lua:3846-3849`).
     let last = passes.hands.as_ref().map(|(_, off)| &off.out);
-    let last_average = last.unwrap_or(out).stat("AverageDamage");
-    skill_misc::calculate(env, skill, db, cfg, last_average, out);
+    let last = last.unwrap_or(out);
+    let last = ["AverageDamage", "AverageHit", "HitChance"].map(|name| last.stat(name));
+    skill_misc::calculate(env, skill, db, cfg, last.into(), out);
     total_dps
 }
 
@@ -401,10 +406,17 @@ fn run_ailments(
     mut breakdown: Option<&mut StatBreakdown>,
 ) -> HandAilments {
     let table = ailments::conversion(main);
-    let hits = (timing::hit_rate(out), out.stat("CritChance"), &table);
+    let enemy = hit::ailment_effects::EnemyAilments::read(out);
+    let hits = (timing::hit_rate(out), &table, out.stat("CritChance"), enemy);
     let main_branch = passes.branch_stats;
     let Some((mut main_out, mut off)) = passes.hands else {
-        return ailments::run_hand(env, main, hits, out, breakdown);
+        let prefix = main
+            .skill
+            .is_attack()
+            .then(|| weapon_breakdowns::prefix(main.skill.is_off_hand()));
+        return weapon_breakdowns::weapon_pass(out, prefix, |out| {
+            ailments::run_hand(env, main, hits, out, breakdown)
+        });
     };
     hit::misc::calculate(env, main.skill, main.db, &main.cfg, &mut main_out);
     let main_ailments =
@@ -426,8 +438,10 @@ fn run_ailments(
     hit::misc::calculate(env, off.skill, &off.db, &off_hand.cfg, &mut off.out);
     let breakdown = breakdown.filter(|b| b.components.is_empty());
     let off_ailments = ailments::run_hand(env, &mut off_hand, hits, &mut off.out, breakdown);
-    weapon_stats::record("MainHand", &main_out, &main_branch, out);
-    weapon_stats::record("OffHand", &off.out, &off.branch_stats, out);
+    weapon_breakdowns::add_weapon(out, &mut main_out, false);
+    weapon_breakdowns::add_weapon(out, &mut off.out, true);
+    weapons::record("MainHand", &main_out, &main_branch, out);
+    weapons::record("OffHand", &off.out, &off.branch_stats, out);
     let show_average = dot::show_average(main.skill, main.db, &main.cfg, out);
     let ignites_stack = main.db.flag(&["IgniteCanStack"], &main.cfg);
     dot::combine_hands(
@@ -526,6 +540,9 @@ pub(super) fn calculate(env: &mut Env<'_>, out: &mut Poe1CalcOutput, queries: &m
         if let Some(mut minion) = minion {
             minion.apply_buffs(env);
             minion.set_summon_rate(summon_rate(out));
+            if out.breakdowns.is_some() {
+                minion.record_breakdowns();
+            }
             let limit = minion.limit;
             let (minion_out, _, _) = minion.calculate(&player, true, minion_queries);
             out.add_minion(&minion_out);

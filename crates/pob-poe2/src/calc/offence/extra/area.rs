@@ -1,9 +1,12 @@
 //! Area of effect radius and melee weapon range outputs.
 
+use pob_core::breakdown::CalcBreakdown;
 use pob_core::mod_db::{EvalConfig, ModDB, ModStore, ModType};
 
 use super::super::hit::hit_damage::damage_store;
 use super::{ExtraOffenceInput, mod_mult_full};
+use crate::calc::breakdown::calcs;
+use crate::calc::breakdown::calcs::offence::skill_types::Area;
 use crate::calc::output::CalcOutput;
 
 /// `calcAreaMod` of the primary, secondary, or tertiary area (`CalcOffence.lua:566`, `590`).
@@ -54,6 +57,19 @@ fn melee_weapon_range(inp: &ExtraOffenceInput<'_>) -> f64 {
     range
 }
 
+/// `WeaponRange`, which the breakdown shows as an area (`CalcOffence.lua:1675-1681`).
+fn record_weapon_range(range: f64, out: &mut CalcOutput) {
+    out.set("WeaponRange", range);
+    out.set("WeaponRangeMetre", range / 10.0);
+    if let Some(b) = out.breakdown() {
+        let radius = CalcBreakdown {
+            radius: Some(range),
+            ..CalcBreakdown::default()
+        };
+        b.set_breakdown("WeaponRange", radius);
+    }
+}
+
 pub(super) fn record_weapon_range_and_area(inp: &ExtraOffenceInput<'_>, out: &mut CalcOutput) {
     // Ancestral Boosts change the area of attacks.
     let exerted = &inp.passes[0].exerted;
@@ -62,9 +78,7 @@ pub(super) fn record_weapon_range_and_area(inp: &ExtraOffenceInput<'_>, out: &mu
     let cfg = &inp.passes[0].cfg;
     let is_melee = inp.setup.skill_flags.contains("melee");
     if is_melee && inp.setup.types.contains("MeleeSingleTarget") {
-        let range = melee_weapon_range(inp) + 2.0;
-        out.set("WeaponRange", range);
-        out.set("WeaponRangeMetre", range / 10.0);
+        record_weapon_range(melee_weapon_range(inp) + 2.0, out);
         out.set(
             "StrikeTargets",
             1.0 + inp.db.sum(ModType::Base, &["AdditionalStrikeTarget"], cfg),
@@ -110,6 +124,44 @@ pub(super) fn record_weapon_range_and_area(inp: &ExtraOffenceInput<'_>, out: &mu
             record_other_area(inp, kind, (extra, radius_mod), out);
         }
     }
+    record_area_breakdowns(inp, base_radius, out);
+}
+
+/// The breakdowns of the areas of the skill.
+fn record_area_breakdowns(
+    inp: &ExtraOffenceInput<'_>,
+    base_radius: Option<f64>,
+    out: &mut CalcOutput,
+) {
+    let Some(mut b) = out.breakdowns.take() else {
+        return;
+    };
+    let cfg = &inp.passes[0].cfg;
+    let extra = inp.setup.data.get("radiusExtra").copied().unwrap_or(0.0);
+    let full_base =
+        base_radius.unwrap_or(0.0) + extra + inp.db.sum(ModType::Base, &["AreaOfEffect"], cfg);
+    let speed_scaled = inp
+        .setup
+        .data
+        .contains_key("projectileSpeedAppliesToMSAreaOfEffect");
+    let areas = ["Primary", "Secondary", "Tertiary"].map(|kind| {
+        let suffix = if kind == "Primary" { "" } else { kind };
+        let other = inp.setup.data.get(&format!("radius{kind}"));
+        Area {
+            names: ["AreaOfEffect".to_owned(), format!("AreaOfEffect{kind}")],
+            base_radius: if kind == "Primary" {
+                full_base
+            } else {
+                other.copied().unwrap_or(0.0) + extra
+            },
+            output: format!("AreaOfEffectRadius{suffix}"),
+            mod_output: format!("AreaOfEffectMod{suffix}"),
+            breakpoints: kind == "Primary" || !speed_scaled,
+        }
+    });
+    let radius_mod = mod_mult_full(inp.db, cfg, &["AreaOfEffectRadius"]);
+    calcs::offence::skill_types::areas(&mut b, (inp.db, cfg), &areas, radius_mod, out);
+    out.breakdowns = Some(b);
 }
 
 /// Writes the secondary or the tertiary area of a skill that has one.

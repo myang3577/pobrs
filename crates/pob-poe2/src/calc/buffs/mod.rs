@@ -93,17 +93,17 @@ pub(super) fn apply_buffs(
     {
         for (name, mods) in &collector.totem_auras {
             env.db.add_list(mods);
-            totems.push(format!("Totem {name}"));
+            totems.push((format!("Totem {name}"), mods.clone()));
         }
     }
     collector.apply_party(env);
     env.party_minion_buffs = party::minion_buffs(env, &collector.party);
-    env.effect_names.buffs = collector.by_name.keys().cloned().chain(totems).collect();
-    env.effect_names.debuffs = collector
-        .debuffs
+    let buffs = collector
+        .by_name
         .iter()
-        .map(|(name, mods)| (name.clone(), pob_core::calc_mode::stack_total(name, mods)))
-        .collect();
+        .map(|(name, mods)| (name.clone(), mods.clone()));
+    env.effects.buffs = buffs.chain(totems).collect();
+    env.effects.debuffs.clone_from(&collector.debuffs);
     commit_buffs(env, collector);
 }
 

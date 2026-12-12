@@ -1,11 +1,14 @@
 //! The hit passes of a skill, with one pass for each weapon of a dual wielded attack.
 
-use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore};
+use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModType};
 
 use super::super::skill::MainSkill;
 use super::super::{seed_offence_pools, timing};
 use super::breakdown::SkillStage;
 use super::hit_pass::{HitPass, MAIN_HAND_ACCURACY, hit_pass, record_total_dps};
+use crate::calc::breakdown::calcs::offence::{
+    crit as crit_breakdown, damage as damage_breakdown, hands as breakdown, hit as hit_breakdown,
+};
 use crate::calc::modlib;
 use crate::calc::output::Poe1CalcOutput;
 use crate::calc::setup::Env;
@@ -40,24 +43,108 @@ pub(in crate::calc::offence) fn run<'a, 'e>(
     capture: &mut impl FnMut(SkillStage<'_>, &MainSkill<'_>, &ModDB<'_>, &EvalConfig),
 ) -> Passes<'a, 'e> {
     let pass = off_hand.map_or(HitPass::Only, |(off, off_db)| HitPass::First(off, off_db));
-    let first = hit_pass(env, (skill, pass), db, cfg, out, capture);
+    let prefix = skill
+        .is_attack()
+        .then(|| breakdown::prefix(skill.is_off_hand()));
+    let first = breakdown::weapon_pass(out, prefix, |out| {
+        hit_pass(env, (skill, pass), db, cfg, out, capture)
+    });
     let double_hits = modlib::skill_data_flag(db, cfg, "doubleHitsWhenDualWielding");
     let hands = off_hand.map(|off_hand| {
-        let main = out.clone();
-        let off = off_hand_hit_pass(env, off_hand, db, out, first.exerted, capture);
+        let mut main = out.clone();
+        let empty = out.child();
+        main.breakdowns = empty.breakdowns;
+        main.skill_breakdowns = empty.skill_breakdowns;
+        let mut off = off_hand_hit_pass(env, off_hand, db, out, first.exerted, capture);
+        breakdown::add_weapon(out, &mut off.out, true);
         record_hand("MainHand", &main, out);
         record_hand("OffHand", &off.out, out);
         let off_hand_speed = db.flag(&["UseOffhandAttackSpeed"], cfg);
         combine_hands(out, &off.out, double_hits, off_hand_speed);
         record_total_dps(db, cfg, out);
         timing::warcry::reset_effects(out);
+        if out.breakdowns.is_some() {
+            combined_breakdowns(out, (&main, &off.out), (double_hits, off_hand_speed));
+        }
         (main, off)
     });
+    if let (Some(prefix), None) = (prefix, &hands)
+        && let Some(b) = out.breakdown()
+    {
+        hit_breakdown::combine_speed(b, prefix, &no_hands());
+        crit_breakdown::combine(b, prefix, None, (0.0, 0.0));
+    }
+    total_dps_breakdown(skill, db, cfg, out);
     Passes {
         timing: first.timing,
         double_hits,
         hands,
         branch_stats: first.branch_stats,
+    }
+}
+
+/// The combined breakdowns of an attack with one weapon.
+fn no_hands() -> hit_breakdown::BothWeapons {
+    hit_breakdown::BothWeapons {
+        hands: None,
+        off_hand_speed: false,
+        speed: 0.0,
+        hit_chance: 0.0,
+    }
+}
+
+/// Breakdowns of an attack with both weapons after their passes (`CalcOffence.lua:2554-2598`,
+/// `:4042-4091`).
+fn combined_breakdowns(
+    out: &mut Poe1CalcOutput,
+    (main, off): (&Poe1CalcOutput, &Poe1CalcOutput),
+    (double_hits, off_hand_speed): (bool, bool),
+) {
+    let stat = |hand: &Poe1CalcOutput, name: &str| hand.stat(name);
+    let both = hit_breakdown::BothWeapons {
+        hands: Some([main, off].map(|hand| (stat(hand, "Speed"), stat(hand, "HitChance")))),
+        off_hand_speed,
+        speed: out.stat("Speed"),
+        hit_chance: out.stat("HitChance"),
+    };
+    let crit = [main, off].map(|hand| {
+        (
+            stat(hand, "PreEffectiveCritChance"),
+            stat(hand, "CritChance"),
+        )
+    });
+    let averages = (out.stat("PreEffectiveCritChance"), out.stat("CritChance"));
+    let damage = (stat(main, "AverageDamage"), stat(off, "AverageDamage"));
+    let average = out.stat("AverageDamage");
+    if let Some(b) = out.breakdown() {
+        hit_breakdown::combine_speed(b, "", &both);
+        crit_breakdown::combine(b, "", Some(crit), averages);
+        damage_breakdown::both_average_damage(b, damage, double_hits, average);
+    }
+}
+
+/// `breakdown.TotalDPS` (`CalcOffence.lua:4100-4114`).
+fn total_dps_breakdown(
+    skill: &MainSkill<'_>,
+    db: &ModDB<'_>,
+    cfg: &EvalConfig,
+    out: &mut Poe1CalcOutput,
+) {
+    if out.breakdowns.is_none() {
+        return;
+    }
+    let dps = hit_breakdown::TotalDps {
+        attack: skill.is_attack(),
+        triggered: modlib::skill_data_flag(db, cfg, "triggered"),
+        average_damage: out.stat("AverageDamage"),
+        hit_speed: out.stats.get("HitSpeed").copied(),
+        speed: out.stat("Speed"),
+        dps_multiplier: timing::dps_multiplier(db, cfg),
+        quantity: db.sum(ModType::Base, &["QuantityMultiplier"], cfg).max(1.0),
+        total: out.stat("TotalDPS"),
+    };
+    if let Some(b) = out.breakdown() {
+        hit_breakdown::total_dps(b, &dps);
     }
 }
 
@@ -78,7 +165,7 @@ fn off_hand_hit_pass<'a, 'e>(
     shared_mods: Vec<Mod>,
     capture: &mut impl FnMut(SkillStage<'_>, &MainSkill<'_>, &ModDB<'_>, &EvalConfig),
 ) -> OffHand<'a, 'e> {
-    let mut off = Poe1CalcOutput::default();
+    let mut off = out.child();
     // Both hands share the player output upstream (`ModStore:GetStat`), so the off hand needs
     // the pools that the cost checks read.
     seed_offence_pools(&mut off, out);
