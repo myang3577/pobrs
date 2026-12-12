@@ -98,10 +98,12 @@ describe("computed item card", () => {
 
   it("marks lines that the calculation does not read and lines that are off", () => {
     renderCard(CARDS, vi.fn<ItemCardQuery>());
-    const unsupported = screen.getByText(/^Unknown effect/u);
-    expect(unsupported.className).toContain("item-mod-unsupported");
-    expect(unsupported.textContent).toBe("Unknown effect (not supported)");
-    expect(screen.getByText("+20 to Dexterity").className).toContain("item-mod-disabled");
+    const unsupported = screen.getByText("Unknown effect").closest("li");
+    expect(unsupported?.className).toContain("item-mod-unsupported");
+    expect(unsupported?.textContent).toBe("Unknown effect (not supported)");
+    expect(screen.getByText("+20 to Dexterity").closest("li")?.className).toContain(
+      "item-mod-disabled",
+    );
   });
 
   it("turns a line off or on when the user clicks it", () => {
