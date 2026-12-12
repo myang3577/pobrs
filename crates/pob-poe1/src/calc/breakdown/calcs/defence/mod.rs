@@ -8,6 +8,7 @@ pub(in crate::calc) mod gem;
 pub(in crate::calc) mod pools;
 pub(in crate::calc) mod recovery;
 pub(in crate::calc) mod reservation;
+pub(in crate::calc) mod self_hit;
 pub(in crate::calc) mod slots;
 pub(in crate::calc) mod stun;
 pub(in crate::calc) mod taken;
