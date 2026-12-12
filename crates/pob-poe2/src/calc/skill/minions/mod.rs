@@ -45,9 +45,10 @@ pub(in crate::calc) struct Minion<'a> {
 
 impl<'a> Minion<'a> {
     /// The minion that the skill `summon` of the player `env` summons. `gem` selects the minion,
-    /// its skill, and its items. `None` when the skill summons no known minion.
+    /// its skill, and its items. `level_env` is the environment of the main skill. `None` when the
+    /// skill summons no known minion.
     pub(in crate::calc) fn new(
-        env: &'a Env<'a>,
+        (env, level_env): (&'a Env<'a>, &Env),
         summon: &MainSkill<'a>,
         gem: Option<&GemSpec>,
         slot: Option<&str>,
@@ -63,8 +64,28 @@ impl<'a> Minion<'a> {
         }
         let skill = minion_skill(&kind, summon.skill, &resolved.setup, choice, data)?;
         let items = items::minion_items(summon.skill, gem, doc, data, constants);
+        // A minion at the level of the skill that its support supports takes that level from the
+        // calculation of the main skill, also in the other weapon set: upstream reads it from the
+        // support effect that the `MAIN` environment keeps on the gem (`CalcActiveSkill.lua:975`).
+        let triggered = resolved
+            .setup
+            .data
+            .get("minionLevelIsTriggeredSkillLevel")
+            .is_some_and(|value| *value != 0.0);
+        let level = if triggered {
+            resolve_skill(level_env, summon, slot, data, constants).level
+        } else {
+            resolved.level
+        };
         let mut minion = Self {
-            env: minion_env(env, &kind, summon.skill, &resolved, items, constants),
+            env: minion_env(
+                env,
+                &kind,
+                summon.skill,
+                (&resolved, level),
+                items,
+                constants,
+            ),
             limit: active_limit(env, &kind, &resolved),
             kind,
             skill,
@@ -129,11 +150,11 @@ fn minion_env<'a>(
     env: &'a Env<'a>,
     kind: &MinionKind<'_>,
     summon: &SkillDef,
-    resolved: &ResolvedSkill,
+    (resolved, skill_level): (&ResolvedSkill, u32),
     items: Option<Env<'static>>,
     constants: &Poe2Constants,
 ) -> Env<'a> {
-    let level = base::minion_level(env, &resolved.setup, resolved.level, constants);
+    let level = base::minion_level(env, &resolved.setup, skill_level, constants);
     let mut db = ModDB::new();
     register_high_precision_mods(&constants.high_precision_mods, &mut db.state);
     db.state.actors.insert("parent".to_owned(), &env.db);
@@ -247,10 +268,11 @@ fn ally_life(
 ) -> f64 {
     let mut total = 0.0;
     for group in enabled_groups(doc) {
-        let env = env.of_group(doc, group);
+        let group_env = env.of_group(doc, group);
         for entry in group_active_skills(group, data) {
             let slot = group.slot.as_deref();
-            let minion = Minion::new(env, &entry, entry.gem, slot, doc, data, constants);
+            let envs = (group_env, env);
+            let minion = Minion::new(envs, &entry, entry.gem, slot, doc, data, constants);
             let Some(mut minion) = minion else {
                 continue;
             };

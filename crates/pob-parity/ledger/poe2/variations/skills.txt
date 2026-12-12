@@ -6,5 +6,3 @@ poe2/variations/skills/qc817HhnYp_D/dory
 poe2/variations/skills/wS-S5R5EYZfC/mod054
 poe2/variations/skills/wS-S5R5EYZfC/mod121
 poe2/variations/skills/wS-S5R5EYZfC/wand_stale_last
-poe2/variations/skills/xaCkR1jc6SCN/base
-poe2/variations/skills/xaCkR1jc6SCN/dory

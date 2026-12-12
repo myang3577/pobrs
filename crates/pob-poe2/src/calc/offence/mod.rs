@@ -511,7 +511,7 @@ pub(super) fn calculate(
         }
         let minion = breakdown
             .is_none()
-            .then(|| Minion::new(env, &main, main.gem, slot, doc, data, constants))
+            .then(|| Minion::new((env, env), &main, main.gem, slot, doc, data, constants))
             .flatten();
         let trigger = TriggerContext {
             env,

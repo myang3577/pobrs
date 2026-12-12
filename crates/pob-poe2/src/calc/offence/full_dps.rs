@@ -118,6 +118,7 @@ pub(super) fn compute_full_dps(
             defence: out,
         },
         other_set,
+        level_env: env,
     };
     for (index, (group, in_use)) in skill::groups_with_activity(doc).enumerate() {
         let is_main = main_group == Some(index);
@@ -151,6 +152,9 @@ struct GroupEvaluation<'a> {
     main: Option<(usize, usize)>,
     triggers: TriggerContext<'a>,
     other_set: OtherWeaponSet<'a>,
+    /// The environment of the main skill, which sets the level of the minions of a skill that a
+    /// support grants.
+    level_env: &'a Env<'a>,
 }
 
 impl GroupEvaluation<'_> {
@@ -223,6 +227,7 @@ impl GroupEvaluation<'_> {
                 defence: &performed.output,
             },
             other_set: self.other_set,
+            level_env: self.level_env,
         };
         evaluation.add_skill(totals, rows, &main);
     }
@@ -253,7 +258,7 @@ impl GroupEvaluation<'_> {
     fn minion(&self, main: &MainSkill<'_>, slot: Option<&str>) -> Option<(String, SkillSummary)> {
         let ctx = &self.triggers;
         let mut minion = Minion::new(
-            ctx.env,
+            (ctx.env, self.level_env),
             main,
             main.gem,
             slot,
