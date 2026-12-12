@@ -69,6 +69,9 @@ function SkillGroupTooltip({
           className={`skill-group-tooltip-${line.kind} gem-color-${line.color ?? "none"}`}
         >
           {line.text}
+          {line.corruption !== undefined && (
+            <span className="skill-group-tooltip-corruption"> {line.corruption}</span>
+          )}
         </div>
       ))}
     </div>
