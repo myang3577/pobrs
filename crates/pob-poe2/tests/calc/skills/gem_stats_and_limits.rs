@@ -117,6 +117,27 @@ fn unarmed_fallback_attack_has_no_gem_level() -> Result<(), String> {
     Ok(())
 }
 
+#[test]
+fn unarmed_fallback_attack_gets_no_gem_level_modifiers() -> Result<(), String> {
+    // Upstream adds level 1 of the unarmed attack without a gem, so `+5 to Level of all Attack
+    // Skills` does not give it level 6 and its cost (`CalcSetup.lua:2503-2515`).
+    let mut unarmed = skill_def(
+        "MeleeUnarmedPlayer",
+        Some(1.0),
+        &["Attack"],
+        &["attack"],
+        &json!([]),
+    );
+    unarmed["levels"] = json!([
+        { "stat_interpolation": [], "level": 1, "level_requirement": 0, "cost": {}, "reservation": {} },
+        { "stat_interpolation": [], "level": 6, "level_requirement": 0, "cost": { "Mana": 10.0 }, "reservation": {} }
+    ]);
+    let config = r#"<Input name="customMods" string="+5 to Level of all Attack Skills"/>"#;
+    let out = eval_build(&json!([unarmed]), &json!([]), "", "", config)?;
+    assert_eq!(out.number("ManaCost").unwrap_or(0.0), 0.0);
+    Ok(())
+}
+
 /// Minion data with the one type `TestMinion`, whose number `limit` limits.
 fn minions(limit: Option<&str>) -> Value {
     json!({ "TestMinion": {

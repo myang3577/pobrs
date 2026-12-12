@@ -93,15 +93,14 @@ fn prepare_skill_setup<'a>(
         base_cfg.clone(),
         main.gem.and_then(|gem| skill::gem_def(data, gem)),
     );
+    // The skill without a gem, the unarmed attack that upstream adds when no group has a main
+    // skill, gets no gem level modifiers (`CalcSetup.lua:2503-2515`).
     let level_bonus = if main.granted_by_support {
         inherited_level_offset(env, main, group_slot, data, constants)
+    } else if main.gem.is_none() {
+        f64::from(main.default_level.saturating_sub(1))
     } else {
-        let default_offset = if main.gem.is_none() {
-            f64::from(main.default_level.saturating_sub(1))
-        } else {
-            0.0
-        };
-        base_db.sum(ModType::Base, &["GemLevel"], &level_cfg) + default_offset
+        base_db.sum(ModType::Base, &["GemLevel"], &level_cfg)
     };
     let mut setup = skill::build(main, data, constants, level_bonus, env.gemling_quality());
     setup.level_bonus = level_bonus;

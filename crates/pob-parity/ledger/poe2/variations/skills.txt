@@ -1,7 +1,4 @@
 poe2/variations/skills/B-iYfZBN_50L/ringhoi_slot2
-poe2/variations/skills/B-iYfZBN_50L/scep_slot
-poe2/variations/skills/CCl49X6lvvaY/ringhoi_slot2
-poe2/variations/skills/CCl49X6lvvaY/scep_slot
 poe2/variations/skills/RPEDNm2Cy5Vy/wand_stale_last
 poe2/variations/skills/b-PE53yEnGTe/base
 poe2/variations/skills/b-PE53yEnGTe/dory
