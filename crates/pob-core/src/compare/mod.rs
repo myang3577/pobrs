@@ -49,10 +49,21 @@ pub fn compare_builds(
     target_stats: Option<&BTreeMap<String, f64>>,
 ) -> BuildDiff {
     let empty = TreeSpec::default();
-    let tree = compare_tree_specs(
+    let (base_spec, target_spec) = (
         active_spec(base).unwrap_or(&empty),
         active_spec(target).unwrap_or(&empty),
     );
+    let mut tree = compare_tree_specs(base_spec, target_spec);
+    // Item IDs of two builds do not match, so the jewels compare by their text.
+    let text = |doc: &BuildDocument, id: u32| {
+        doc.items
+            .iter()
+            .find(|item| item.id == id)
+            .map(|item| item.text.trim().to_owned())
+    };
+    tree.changed_jewels = tree::changed_jewels(base_spec, target_spec, |from, to| {
+        text(base, from) == text(target, to)
+    });
     let stats = match (base_stats, target_stats) {
         (Some(base), Some(target)) => config_stats::stat_deltas(base, target),
         _ => Vec::new(),
@@ -73,5 +84,7 @@ pub fn compare_builds(
 
 #[cfg(test)]
 mod diff_rules_tests;
+#[cfg(test)]
+mod jewel_tests;
 #[cfg(test)]
 mod tests;
