@@ -2,6 +2,7 @@
 
 use super::{eval_skill, skill_data, spell};
 use crate::common::builders::num;
+use crate::common::skill_def;
 use crate::skills::skill_base_mods::base_mod;
 use serde_json::json;
 
@@ -99,5 +100,44 @@ fn parry_has_its_debuff_duration_and_range() -> Result<(), String> {
     assert_eq!(num(&out, "ParryDebuffDuration")?, 3.0);
     assert_eq!(num(&out, "ParryRangeProj")?, 3.5);
     assert_eq!(num(&out, "ParryRangeNonProj")?, 0.0);
+    Ok(())
+}
+
+/// Upstream writes these stats of an attack only in the output of each weapon, and those of a
+/// spell in the main output (`CalcOffence.lua:2665-2748`).
+#[test]
+fn an_attack_has_its_hit_stats_only_in_the_output_of_each_weapon() -> Result<(), String> {
+    let per_weapon = [
+        "Accuracy",
+        "CritEffect",
+        "PhysicalMinBase",
+        "PhysicalSummedMaxBase",
+        "EnemyStunDuration",
+        "EnemyStunThresholdMod",
+        "IgniteChanceOnHit",
+    ];
+    let attack = skill_def(
+        "AttackTest",
+        None,
+        &["Attack", "Melee"],
+        &["attack", "melee"],
+        &json!([]),
+    );
+    let out = eval_skill(&attack)?;
+    for key in per_weapon {
+        assert_eq!(out.number(key), None, "{key}");
+    }
+    // The unarmed weapon hits for 2 to 5, and the enemy is stunned for the base 0.35 seconds.
+    assert_eq!(num(&out, "MainHand.PhysicalMinBase")?, 2.0);
+    assert_eq!(num(&out, "MainHand.PhysicalSummedMaxBase")?, 5.0);
+    assert_eq!(num(&out, "MainHand.EnemyStunDuration")?, 0.35);
+    assert_eq!(num(&out, "MainHand.EnemyStunThresholdMod")?, 1.0);
+    assert!(num(&out, "MainHand.Accuracy")? > 0.0);
+
+    let out = eval_skill(&spell("SpellTest", &[], &[]))?;
+    for key in &per_weapon[..6] {
+        assert!(out.number(key).is_some(), "{key}");
+    }
+    assert_eq!(out.number("MainHand.Accuracy"), None);
     Ok(())
 }

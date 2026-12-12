@@ -102,7 +102,7 @@ fn full_dps_counts_each_minion() -> Result<(), String> {
 
 #[test]
 fn the_gem_selects_the_minion_and_its_skill() -> Result<(), String> {
-    let hit = |attributes: &str| num(&summon(attributes)?, "Minion.PhysicalMinBase");
+    let hit = |attributes: &str| num(&summon(attributes)?, "Minion.MainHand.PhysicalMinBase");
     assert_eq!(hit("")?, 10.0);
     assert_eq!(hit(r#"skillMinion="Strong""#)?, 20.0);
     assert_eq!(hit(r#"skillMinionSkill="2""#)?, 30.0);
@@ -171,9 +171,9 @@ fn spectres_and_beasts_of_the_build_fight_with_monster_damage() -> Result<(), St
     )?;
     let beast = raise("BeastTest", r#"<BeastCompanion id="Strong"/>"#)?;
     // Monster damage 100 of the fixture x 2 (the minion) x 0.13: round(10 / 100 x 1.25, 2).
-    let hit = num(&spectre, "Minion.PhysicalMinBase")?;
+    let hit = num(&spectre, "Minion.MainHand.PhysicalMinBase")?;
     assert_eq!(hit, 200.0);
-    assert_eq!(num(&beast, "Minion.PhysicalMinBase")?, 200.0);
+    assert_eq!(num(&beast, "Minion.MainHand.PhysicalMinBase")?, 200.0);
     assert_eq!(num(&spectre, "Minion.FireResist")?, 20.0);
     assert_eq!(num(&beast, "Minion.FireResist")?, 50.0);
     assert_eq!(num(&spectre, "ActiveMinionLimit")?, 0.0);

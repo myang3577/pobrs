@@ -113,7 +113,11 @@ Implicits: 0
             continue;
         }
         let detail = required_breakdown(&doc, &input, key)?;
-        assert_eq!(result.output.number(key), Some(detail.final_value), "{key}");
+        let value = result
+            .output
+            .number(key)
+            .or_else(|| result.output.number(&format!("MainHand.{key}")));
+        assert_eq!(value, Some(detail.final_value), "{key}");
         if composite_stats().contains(&key) {
             assert!(
                 detail
