@@ -21,6 +21,16 @@ fn granting_def<'a>(
         })
 }
 
+/// The gem definition of a gem instance, as upstream `gemInstance.gemData`: none for a gem whose
+/// skill is not an active skill (`SkillsTab.lua:1346-1349`).
+#[must_use]
+pub fn gem_data<'a>(data: &'a GameDataBundle, gem: &GemSpec) -> Option<&'a GemDef> {
+    gem_def(data, gem).filter(|def| {
+        data.skill_by_id(&def.granted_effect_id)
+            .is_none_or(|skill| skill.side_bar == SideBar::Show)
+    })
+}
+
 /// The effects of a gem definition in display order (`Data.lua:1040-1094`).
 fn display_order<'a>(
     data: &'a GameDataBundle,
@@ -112,6 +122,33 @@ pub(super) fn active_skills<'a>(
                     (index, main)
                 })
         })
+}
+
+/// The supports of the group that support any active skill of `gem`. Their supported gem
+/// properties change every skill of the gem (`CalcActiveSkill.lua:217-219`, `:247-249`).
+pub(super) fn gem_supports<'a>(
+    data: &'a GameDataBundle,
+    gem: &GemSpec,
+    group_gems: &'a [GemSpec],
+) -> Vec<(&'a SkillDef, &'a GemSpec)> {
+    let mut supports: Vec<(&SkillDef, &GemSpec)> = Vec::new();
+    let actives = granted_effects(data, gem)
+        .into_iter()
+        .filter(|(effect, enabled)| {
+            *enabled && !effect.is_support && effect.side_bar == SideBar::Show
+        });
+    for (effect, _) in actives {
+        let mut types = effect.skill_types.iter().cloned().collect();
+        for (support, support_gem) in link_supports(group_gems, data, effect, &mut types) {
+            let known = supports.iter().any(|(other, other_gem)| {
+                std::ptr::eq(*other, support) && std::ptr::eq(*other_gem, support_gem)
+            });
+            if !known {
+                supports.push((support, support_gem));
+            }
+        }
+    }
+    supports
 }
 
 /// The skill whose level a skill that a support gem grants inherits: the first skill of the socket

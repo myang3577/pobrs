@@ -334,7 +334,8 @@ fn adopted_group_state() -> Result<DesktopState, Box<dyn std::error::Error>> {
     ]);
     raw["skills"][0]["origin"] = json!("item");
     raw["gems"] = json!([{
-        "id": "Sigil", "name": "Sigil", "granted_effect_id": "Sigil", "is_support": false,
+        "id": "Sigil", "game_id": "Sigil", "name": "Sigil", "granted_effect_id": "Sigil",
+        "is_support": false,
         "secondary_granted_effect_id": null, "additional_granted_effect_ids": [],
         "granted_effect_display_order": [], "tags": [], "req_str": 0, "req_dex": 0, "req_int": 0,
         "natural_max_level": 1, "is_lineage": false, "listing": "listed"

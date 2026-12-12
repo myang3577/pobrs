@@ -131,6 +131,14 @@ fn the_gem_selects_the_minion_and_its_skill() -> Result<(), String> {
 }
 
 #[test]
+fn an_attacking_minion_reports_its_average_hit_on_the_hand() -> Result<(), String> {
+    let out = summon("")?;
+    assert_eq!(out.number("Minion.AverageHit"), None);
+    assert!(num(&out, "Minion.MainHand.AverageHit")? > 0.0);
+    Ok(())
+}
+
+#[test]
 fn the_seals_of_a_support_do_not_increase_the_damage_of_a_minion() -> Result<(), String> {
     // Upstream gives the bonuses of seals to the main skill of the player (`CalcOffence.lua:1454`).
     let mut seals = skill_with_stat_map(

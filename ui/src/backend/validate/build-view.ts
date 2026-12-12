@@ -124,6 +124,13 @@ function parseBuildView(value: unknown, command: string): BuildView {
     ascend_class_name: expectNullableString(obj, "ascend_class_name", command),
     bandit: expectNullableString(obj, "bandit", command),
     beast_companions: parseStringArray(obj, "beast_companions", command),
+    build_planner: {
+      generated_item_text: expectBoolean(
+        expectRecord(obj["build_planner"], command, "build_planner"),
+        "generated_item_text",
+        command,
+      ),
+    },
     can_redo: expectBoolean(obj, "can_redo", command),
     can_undo: expectBoolean(obj, "can_undo", command),
     class_name: expectNullableString(obj, "class_name", command),

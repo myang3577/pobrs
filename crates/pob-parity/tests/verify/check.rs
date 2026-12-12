@@ -87,7 +87,10 @@ fn a_check_that_passes_prints_the_counts() -> TestResult {
     assert!(outcome.success, "{}", outcome.text);
     let text = &outcome.text;
     assert!(
-        text.contains("4 builds, 2 of 2 matrix cases, and 2 of 2 variations"),
+        text.contains(
+            "4 builds, 2 of 2 matrix cases, 2 of 2 variations, and 4 of 4 build planner files of 2 \
+             builds match upstream"
+        ),
         "{text}"
     );
     assert!(text.contains("Ledger: 0 known gaps"), "{text}");

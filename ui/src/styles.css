@@ -1239,6 +1239,10 @@ td {
   gap: 0.5rem;
 }
 
+.planner-message p {
+  white-space: pre-line;
+}
+
 .copy-row {
   display: flex;
   align-items: center;

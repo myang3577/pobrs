@@ -90,7 +90,7 @@ impl AppState {
     /// the build.
     ///
     /// The build stays unchanged when the edit fails, and so does the history.
-    pub(super) fn recorded<T>(
+    pub(crate) fn recorded<T>(
         &mut self,
         edit: impl FnOnce(&mut Self) -> Result<T, AppError>,
     ) -> Result<T, AppError> {

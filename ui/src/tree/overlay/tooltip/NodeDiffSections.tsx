@@ -4,7 +4,7 @@
 import type { JSX } from "react";
 import type { NodeDiffPreview } from "../../../backend/types";
 import { StatDiffSection } from "../../../shared/StatDiffSection";
-import { useShowDiffs } from "../../../shared/diff-visibility";
+import { useShowDiffs } from "../../../shared/diff-visibility/diff-visibility";
 
 /** Upstream charges five times the gold for an ascendancy node. */
 const ASCENDANCY_GOLD_FACTOR = 5;

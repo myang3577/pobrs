@@ -11,8 +11,14 @@ pub struct RuneSlotMods {
     pub kind: String,
     /// Modifier lines, for example `+14% to Fire Resistance`.
     pub lines: Vec<String>,
+    /// Stat order of each line (`statOrder`). It sets the order of the lines on an item.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub stat_order: Vec<f64>,
     /// Modifier lines that apply when bonded modifiers are active.
     pub bonded: Vec<String>,
+    /// Stat order of each bonded line.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub bonded_stat_order: Vec<f64>,
     /// Whether the rune can go in a unique or relic item (`canSocketInUniqueItems`).
     pub can_socket_in_unique_items: bool,
     /// Whether the rune can go in a ring, amulet, or belt (`canSocketInJewellery`).
@@ -56,6 +62,23 @@ fn quoted_line(line: &str) -> Option<&str> {
     (!inner[..end].contains('\\')).then(|| &inner[..end])
 }
 
+/// Reads a stat order list such as `statOrder = { 6445, 6445.1 },`.
+fn stat_order(line: &str) -> Option<Result<Vec<f64>, String>> {
+    let list = line.strip_prefix("statOrder = {")?;
+    let list = list.trim_end_matches(',').trim().trim_end_matches('}');
+    let parse = |n: &str| {
+        n.trim()
+            .parse()
+            .map_err(|_| format!("bad statOrder {line}"))
+    };
+    Some(
+        list.split(',')
+            .filter(|n| !n.trim().is_empty())
+            .map(parse)
+            .collect(),
+    )
+}
+
 /// Reads a Lua boolean value such as `true,`. Upstream leaves out keys that are false.
 fn is_true(value: &str) -> bool {
     value.trim_end_matches(',').trim() == "true"
@@ -94,7 +117,9 @@ fn rune_line(runes: &mut [RuneDef], line: &str) -> Result<Scope, String> {
             slot: slot.to_owned(),
             kind: String::new(),
             lines: Vec::new(),
+            stat_order: Vec::new(),
             bonded: Vec::new(),
+            bonded_stat_order: Vec::new(),
             can_socket_in_unique_items: false,
             can_socket_in_jewellery: false,
             can_socket_in_chakra_slots: false,
@@ -117,6 +142,8 @@ fn slot_line(runes: &mut [RuneDef], line: &str) -> Result<Scope, String> {
         kind.trim_end_matches([',', '"']).clone_into(&mut slot.kind);
     } else if let Some(mod_line) = quoted_line(line) {
         slot.lines.push(mod_line.to_owned());
+    } else if let Some(order) = stat_order(line) {
+        slot.stat_order = order?;
     } else if let Some(value) = line.strip_prefix("canSocketInUniqueItems = ") {
         slot.can_socket_in_unique_items = is_true(value);
     } else if let Some(value) = line.strip_prefix("canSocketInJewellery = ") {
@@ -143,6 +170,8 @@ fn bonded_line(runes: &mut [RuneDef], line: &str) -> Result<Scope, String> {
     let slot = current_slot(runes)?;
     if let Some(mod_line) = quoted_line(line) {
         slot.bonded.push(mod_line.to_owned());
+    } else if let Some(order) = stat_order(line) {
+        slot.bonded_stat_order = order?;
     } else if line.starts_with('}') {
         return Ok(Scope::Slot);
     }

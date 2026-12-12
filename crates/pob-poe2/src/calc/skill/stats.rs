@@ -3,9 +3,7 @@
 use std::collections::BTreeMap;
 
 use pob_data_gen::constants::Poe2Constants;
-use pob_data_gen::game_data::{SkillDef, StatLevelDef, StatSetDef};
-
-use super::level_def;
+use pob_data_gen::game_data::{SkillDef, SkillLevelDef, StatLevelDef, StatSetDef};
 
 /// Returns the level definition that applies at `level`: the exact level, else the highest below.
 fn level_requirement(skill: &SkillDef, level: u32) -> f64 {
@@ -142,4 +140,62 @@ pub fn gem_instance_stats(
 ) -> BTreeMap<String, f64> {
     let base = constants.game_constants.skill_damage_base_effectiveness;
     instance_stats(skill, set, level, quality, false, base, None)
+}
+
+/// Returns the level definition of `skill` at `level`: exact match, else highest below, else first.
+pub(in crate::calc) fn level_def(skill: &SkillDef, level: u32) -> Option<&SkillLevelDef> {
+    skill
+        .levels
+        .iter()
+        .find(|l| l.level == level)
+        .or_else(|| skill.levels.iter().rfind(|l| l.level <= level))
+        .or_else(|| skill.levels.first())
+}
+
+/// Row value of `skill` at `level`. Upstream copies the stat set level row over the skill level
+/// row, so a value of the stat set row replaces the one of the skill row
+/// (`CalcActiveSkill.lua:816-821`).
+fn stat_set_row_value(
+    skill: &SkillDef,
+    stat_set_index: usize,
+    level: u32,
+    stat_set_value: impl Fn(&StatLevelDef) -> Option<f64>,
+    skill_value: impl Fn(&SkillLevelDef) -> Option<f64>,
+) -> Option<f64> {
+    skill
+        .stat_sets
+        .get(stat_set_index)
+        .and_then(|set| set.levels.iter().find(|l| l.level == level))
+        .and_then(stat_set_value)
+        .or_else(|| level_def(skill, level).and_then(skill_value))
+}
+
+/// Base damage multiplier of `skill` at `level`.
+pub(in crate::calc) fn base_multiplier(
+    skill: &SkillDef,
+    stat_set_index: usize,
+    level: u32,
+) -> Option<f64> {
+    stat_set_row_value(
+        skill,
+        stat_set_index,
+        level,
+        |l| l.base_multiplier,
+        |l| l.base_multiplier,
+    )
+}
+
+/// Base crit chance of `skill` at `level`.
+pub(in crate::calc) fn base_crit_chance(
+    skill: &SkillDef,
+    stat_set_index: usize,
+    level: u32,
+) -> Option<f64> {
+    stat_set_row_value(
+        skill,
+        stat_set_index,
+        level,
+        |l| l.crit_chance,
+        |l| l.crit_chance,
+    )
 }

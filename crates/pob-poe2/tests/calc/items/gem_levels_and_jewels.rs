@@ -4,7 +4,8 @@ use pob_core::mod_db::{ModType, ModValue};
 use pob_poe2::mod_parser::parse_mod;
 use serde_json::json;
 
-use crate::common::{calc_jewel_build, eval_simple, skill_def};
+use super::equipment_and_skill_gates::plain_base;
+use crate::common::{calc_jewel_build, eval_build, eval_simple, skill_def};
 
 fn gem_level_of(corrupt_level: i32, level: u32) -> Result<f64, String> {
     let mut skill = skill_def("Lvl", Some(1.0), &["Spell"], &["spell"], &json!([]));
@@ -30,6 +31,24 @@ fn corrupt_level_adds_to_the_gem_level_with_a_floor_of_one() -> Result<(), Strin
     assert_eq!(gem_level_of(1, 15)?, 16.0);
     assert_eq!(gem_level_of(-1, 15)?, 14.0);
     assert_eq!(gem_level_of(-1, 1)?, 1.0);
+    Ok(())
+}
+
+#[test]
+fn gem_level_adds_level_modifiers_past_the_levels_of_the_skill() -> Result<(), String> {
+    // Raise Shield of an item has only level 1. With +7 levels upstream shows level 8, and
+    // calculates with level 1 (`CalcActiveSkill.lua:791-816`, `CalcPerform.lua:3716-3727`).
+    let mut skill = skill_def("Lvl", Some(1.0), &["Spell"], &["spell"], &json!([]));
+    skill["levels"] = json!([{
+        "stat_interpolation": [], "level": 1, "level_requirement": 1, "cost": {}, "reservation": {}
+    }]);
+    let items = "<Items activeItemSet=\"1\">\
+        <Item id=\"1\">Rarity: RARE\nLevel Ring\nIron Ring\n+7 to Level of all Skills</Item>\
+        <ItemSet id=\"1\"><Slot name=\"Ring 1\" itemId=\"1\"/></ItemSet></Items>";
+    let block = r#"<Skill mainActiveSkill="1" enabled="true"><Gem nameSpec="Lvl" skillId="Lvl" level="1" enabled="true"/></Skill>"#;
+    let bases = json!([plain_base("Iron Ring", "Ring")]);
+    let out = eval_build(&json!([skill]), &bases, items, block, "")?;
+    assert_eq!(out.number("GemLevel"), Some(8.0));
     Ok(())
 }
 
