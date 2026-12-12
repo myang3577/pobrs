@@ -210,7 +210,7 @@ fn gem_ranking_of_an_older_build_state_is_not_cached() -> TestResult {
     let snapshot = state.lock()?.gem_ranking_snapshot(0, None, None)?;
     let batch = snapshot.compute_batch(GemRankStat::CombinedDps)?;
 
-    state.add_gem(0, &GemPick::named("Controlled"), 5, 0)?;
+    state.add_gem(0, &GemPick::named("Controlled"), Some(5), Some(0))?;
     let current = state.rank_gems(0, GemRankStat::CombinedDps, None, None)?;
     state.lock()?.store_gem_ranking(&batch);
     assert_eq!(
@@ -235,7 +235,7 @@ fn gem_ranking_is_cached_for_every_stat_until_a_skill_edit() -> TestResult {
     let hit = cached(&state, GemRankStat::HitDps)?.ok_or("hit DPS is not cached")?;
     assert_eq!(state.rank_gems(0, GemRankStat::HitDps, None, None)?, hit);
 
-    state.add_gem(0, &GemPick::named("Controlled"), 5, 0)?;
+    state.add_gem(0, &GemPick::named("Controlled"), Some(5), Some(0))?;
     assert_eq!(cached(&state, GemRankStat::CombinedDps)?, None);
     let after = state.rank_gems(0, GemRankStat::CombinedDps, None, None)?;
     let names: Vec<&str> = after.entries.iter().map(|e| e.name.as_str()).collect();

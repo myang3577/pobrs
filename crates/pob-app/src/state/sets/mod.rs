@@ -16,6 +16,9 @@ mod loadout;
 #[cfg(test)]
 mod loadout_tests;
 mod named_loadouts;
+mod order;
+#[cfg(test)]
+mod order_tests;
 #[cfg(test)]
 mod tests;
 
@@ -529,32 +532,6 @@ impl AppState {
             SetKind::ItemSet => rename_id_set(&mut doc.item_sets, set_id, title),
             SetKind::SkillSet => rename_id_set(&mut doc.skill_sets, set_id, title),
             SetKind::ConfigSet => rename_id_set(&mut doc.config_sets, set_id, title),
-        })
-    }
-
-    /// Moves the tree spec at the 1-based position `from` to the position `to`. The active spec
-    /// stays active.
-    ///
-    /// # Errors
-    ///
-    /// Returns an error if no build is imported or a position is out of range.
-    pub fn move_tree_spec(&mut self, from: u32, to: u32) -> Result<(), AppError> {
-        self.edit_document(|doc| {
-            let source = spec_pos(&doc.specs, from)?;
-            let target = spec_pos(&doc.specs, to)?;
-            let spec = doc.specs.remove(source);
-            doc.specs.insert(target, spec);
-            let active = doc.active_spec;
-            doc.active_spec = if active == from {
-                to
-            } else if from < active && active <= to {
-                active - 1
-            } else if to <= active && active < from {
-                active + 1
-            } else {
-                active
-            };
-            Ok(())
         })
     }
 

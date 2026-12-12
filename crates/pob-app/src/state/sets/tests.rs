@@ -460,14 +460,14 @@ fn moving_a_tree_spec_keeps_the_active_one() -> TestResult {
         (3, 2, (vec![2, 3, 0], 2)),
         (1, 1, (vec![2, 3, 0], 2)),
     ] {
-        state.move_tree_spec(from, to)?;
+        state.move_set(SetKind::TreeSpec, from, to)?;
         assert_eq!(order(&state)?, expected, "{from} to {to}");
     }
     state.undo()?;
     assert_eq!(order(&state)?, (vec![2, 0, 3], 3));
     for (from, to) in [(0, 1), (1, 4)] {
         assert!(matches!(
-            state.move_tree_spec(from, to),
+            state.move_set(SetKind::TreeSpec, from, to),
             Err(AppError::NotFound(_))
         ));
     }
