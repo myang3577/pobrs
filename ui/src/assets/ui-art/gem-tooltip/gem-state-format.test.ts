@@ -29,6 +29,7 @@ const STATE: GemState = {
   ],
   quality: 15,
   quality_bonuses: [{ amount: 5, source: "supports" }],
+  supporting: [],
 };
 
 describe("gem state text", () => {

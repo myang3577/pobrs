@@ -29,6 +29,30 @@ test("adds and removes a skill group with custom label and slot", async ({ page 
   await expect(page.getByLabel("Enable skill group Auras")).toBeHidden();
 });
 
+test("optimises the equipped item's sockets and can undo the edit", async ({ page }) => {
+  await openBuildOnTab(page, "Items");
+  await equipCustomItem(page, "Helmet", "Rarity: NORMAL\nIron Crown\nSockets: B B A");
+  await openTab(page, "Skills");
+  await page.getByLabel("Slot of Main").selectOption("Helmet");
+  await page.getByRole("button", { name: "Optimise sockets of Main" }).click();
+
+  await openTab(page, "Items");
+  await page.getByRole("button", { name: "Helmet: Iron Crown" }).click();
+  const text = page.getByLabel("Item text", { exact: true });
+  await expect(text).toContainText("Sockets: R-R A");
+  await page.getByRole("button", { exact: true, name: "Undo" }).click();
+  await expect(text).toContainText("Sockets: B B A");
+});
+
+test("shows active and inactive gems in the group tooltip", async ({ page }) => {
+  await openBuildOnTab(page, "Skills");
+  await page.getByRole("heading", { name: /^Enable skill group Main/u }).hover();
+  const tooltip = page.getByRole("tooltip");
+  await expect(tooltip).toContainText("Cleave");
+  await expect(tooltip).toContainText("Inactive Gems:");
+  await expect(tooltip).toContainText("Melee Physical Damage 20/0 (Disabled)");
+});
+
 test("browses, filters, and adds a gem to the skill group", async ({ page }) => {
   await openBuildOnTab(page, "Skills");
 

@@ -86,6 +86,8 @@ interface GemState {
   readonly quality_bonuses: readonly GemBonus[];
   /** `null` for a gem that does something. */
   readonly inactive: InactiveGem | null;
+  /** Indices of the active skills in this group that this gem supports. */
+  readonly supporting: readonly number[];
 }
 
 /** Position of a gem in the active skill set. */

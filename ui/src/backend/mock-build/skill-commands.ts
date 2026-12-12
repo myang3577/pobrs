@@ -42,6 +42,7 @@ import { mockGemStates, removeAllSkillGroups, setGemOptions } from "./gems/optio
 import { mockMonsters, setMonsterLibrary, updateSkillChoices } from "./gems/choices";
 import { demoStatBreakdown } from "./stats/breakdown";
 import { findMockGem } from "./gems";
+import { mockOptimiseSockets } from "./gems/sockets";
 
 /** Sample requirements. A support needs half of the attribute, like `PoE` 1 upstream. */
 function mockRequirements(gem: GemOption, level: number): GemRequirements {
@@ -201,7 +202,7 @@ function createSkillMockCommands(
     moveSkillGroup: async (fromIndex, toIndex) =>
       edit((build) => moveSkillGroup(build, fromIndex, toIndex)),
     // The mock items have no socket model, so the mock keeps the build.
-    optimiseSockets: async () => edit((build) => build),
+    optimiseSockets: async (groupIndex) => edit((build) => mockOptimiseSockets(build, groupIndex)),
     pasteSkillGroup: async (paste) => edit((build) => pasteSkillGroup(build, paste)),
     removeAllSkillGroups: async () => edit(removeAllSkillGroups),
     removeGem: async (groupIndex, gemIndex) =>

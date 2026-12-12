@@ -10,6 +10,7 @@ import {
   expectNumber,
   expectRecord,
   invalidResponse,
+  parseNumberArray,
 } from "../primitives";
 import type { JsonObject } from "../primitives";
 
@@ -59,6 +60,7 @@ function parseGemState(value: unknown, command: string): GemState | null {
     level_bonuses: parseBonuses(obj, "level_bonuses", command),
     quality: expectCount(obj, "quality", command),
     quality_bonuses: parseBonuses(obj, "quality_bonuses", command),
+    supporting: parseNumberArray(obj, "supporting", command),
   };
 }
 

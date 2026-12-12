@@ -77,12 +77,17 @@ function mockGemStates(build: BuildView | undefined, groupIndex: number): readon
     } else if (!group.enabled) {
       inactive = "group_disabled";
     }
+    const supporting: number[] = [];
+    if (gem.is_support && inactive === null) {
+      supporting.push(...group.active_skills.map((_name, index) => index));
+    }
     return {
       inactive,
       level: gem.level ?? 1,
       level_bonuses: [],
       quality: gem.quality ?? 0,
       quality_bonuses: [],
+      supporting,
     };
   });
 }

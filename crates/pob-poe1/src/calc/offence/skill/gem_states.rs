@@ -98,6 +98,7 @@ impl<'e, 'a> GroupGems<'e, 'a> {
                 level_bonuses: Vec::new(),
                 quality_bonuses: Vec::new(),
                 inactive,
+                supporting: Vec::new(),
             };
         };
         let socketing = self.env.socketing();
@@ -128,7 +129,30 @@ impl<'e, 'a> GroupGems<'e, 'a> {
                 ),
             ]),
             inactive,
+            supporting: if inactive.is_none() {
+                self.supporting_skills(spec, &skills)
+            } else {
+                Vec::new()
+            },
         }
+    }
+
+    fn supporting_skills(&self, spec: &GemSpec, skills: &[(&SkillDef, bool)]) -> Vec<usize> {
+        if skills.iter().any(|(skill, _)| !skill.is_support) {
+            return Vec::new();
+        }
+        let applies = |main: &MainSkill<'_>| {
+            main.supports.iter().any(|effect| {
+                skills.iter().any(|(own, _)| own.id == effect.skill.id)
+                    && self.is_best(spec, effect.skill)
+            })
+        };
+        self.actives
+            .iter()
+            .enumerate()
+            .filter(|(_, (_, main))| applies(main))
+            .map(|(index, _)| index)
+            .collect()
     }
 
     fn inactive(&self, spec: &GemSpec, skills: &[(&'a SkillDef, bool)]) -> Option<InactiveGem> {

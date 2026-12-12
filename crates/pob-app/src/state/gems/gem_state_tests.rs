@@ -41,6 +41,7 @@ fn state(game: Game, groups: &str) -> Result<AppState, Failure> {
         gems.push(gem);
     }
     let mut bow_shot = spell_skill("BowShot", 100.0, &[], &json!([]));
+    bow_shot["skill_types"] = json!(["Attack", "Damage", "Hit"]);
     bow_shot["weapon_types"] = json!(["Bow"]);
     let level = skills[0]["levels"][0].clone();
     let levels = (1..=30).map(|number| {
@@ -178,6 +179,23 @@ fn an_attack_without_its_weapon_has_the_reason() -> Result<(), Failure> {
         let inactive = gem_state(&state, 0, 0)?.inactive;
         assert_eq!(inactive, Some(InactiveGem::Unusable), "{game}");
         assert_eq!(gem_state(&state, 0, 1)?.inactive, None, "{game}");
+    }
+    Ok(())
+}
+
+#[test]
+fn a_support_lists_only_the_active_skills_it_supports() -> Result<(), Failure> {
+    for game in [Game::Poe1, Game::Poe2] {
+        let gems = [
+            gem("BowShot", "level=\"1\""),
+            gem("Firebolt", "level=\"1\""),
+            gem("AddedFire", "level=\"1\""),
+            gem("Melee", "level=\"1\""),
+        ];
+        let group = format!("<Skill enabled=\"true\">{}</Skill>", gems.concat());
+        let state = state(game, &group)?;
+        assert_eq!(gem_state(&state, 0, 2)?.supporting, [1], "{game}");
+        assert_eq!(gem_state(&state, 0, 3)?.supporting, [0], "{game}");
     }
     Ok(())
 }

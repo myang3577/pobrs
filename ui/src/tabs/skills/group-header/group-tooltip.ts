@@ -13,6 +13,13 @@ interface GroupTooltipLine {
   readonly color?: string | undefined;
 }
 
+interface ActiveSkillGem {
+  readonly gem: GemView;
+  readonly index: number;
+  readonly name: string;
+  readonly skill: number;
+}
+
 const MIN_LEVEL = 1;
 const NO_QUALITY = 0;
 const NONE = 0;
@@ -52,13 +59,17 @@ function gemLine(name: string, gem: GemView, state: GemState | undefined): Group
 function activeSkillGems(
   group: SkillGroupView,
   states: readonly (GemState | undefined)[],
-): readonly (readonly [string, number])[] {
+): readonly ActiveSkillGem[] {
   return group.active_skills.flatMap((name, skill) => {
     const index = group.active_skill_gems[skill];
     if (index === undefined || states[index]?.inactive !== null) {
       return [];
     }
-    return [[name, index] as const];
+    const gem = group.gems[index];
+    if (gem === undefined) {
+      return [];
+    }
+    return [{ gem, index, name, skill }];
   });
 }
 
@@ -85,30 +96,22 @@ function skillLines(
   states: readonly (GemState | undefined)[],
 ): readonly GroupTooltipLine[] {
   const actives = activeSkillGems(group, states);
-  const supportIndexes = group.gems
-    .map((gem, index) => ({ gem, index }))
-    .filter(({ gem, index }) => gem.is_support && states[index]?.inactive === null)
-    .filter(() => actives.length > NONE)
-    .map(({ index }) => index);
-  const supports = supportIndexes.flatMap((index) => {
-    const gem = group.gems[index];
-    if (gem === undefined) {
-      return [];
-    }
-    return [gemLine(gem.name_spec, gem, states[index])];
-  });
-  const skills = actives.flatMap(([name, index], position) => {
-    const gem = group.gems[index];
-    if (gem === undefined) {
-      return [];
-    }
+  const shown = new Set(actives.map(({ index }) => index));
+  const skills = actives.flatMap(({ gem, index, name, skill }, position) => {
     const header: GroupTooltipLine = {
       kind: "header",
       text: `Active Skill #${position + FIRST_SKILL}:`,
     };
-    return [header, gemLine(name, gem, states[index]), ...supports];
+    const lines = [header, gemLine(name, gem, states[index])];
+    for (const [supportIndex, support] of group.gems.entries()) {
+      const state = states[supportIndex];
+      if (state?.inactive === null && state.supporting.includes(skill)) {
+        shown.add(supportIndex);
+        lines.push(gemLine(support.name_spec, support, state));
+      }
+    }
+    return lines;
   });
-  const shown = new Set([...actives.map(([, index]) => index), ...supportIndexes]);
   const inactive = inactiveLines(group, states, shown);
   const inactiveHeader: GroupTooltipLine[] = [];
   if (inactive.length > NONE) {

@@ -76,6 +76,9 @@ impl GroupGems<'_, '_> {
         });
         let corruption = i64::from(gem.corrupt_level);
         let modifiers = i64::from(level) - i64::from(own_level) - corruption - support_level;
+        let inactive = self
+            .inactive(gem, skill)
+            .or_else(|| unusable.then_some(InactiveGem::Unusable));
         GemState {
             level,
             quality: quality + support_quality,
@@ -91,10 +94,24 @@ impl GroupGems<'_, '_> {
                 ),
                 (GemBonusSource::Supports, i64::from(support_quality)),
             ]),
-            inactive: self
-                .inactive(gem, skill)
-                .or_else(|| unusable.then_some(InactiveGem::Unusable)),
+            inactive,
+            supporting: if inactive.is_none() && skill.is_some_and(|skill| skill.is_support) {
+                self.actives
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, (_, main))| self.supports(main, gem))
+                    .map(|(index, _)| index)
+                    .collect()
+            } else {
+                Vec::new()
+            },
         }
+    }
+
+    fn supports(&self, main: &MainSkill<'_>, gem: &GemSpec) -> bool {
+        let mut types = main.skill.skill_types.iter().cloned().collect();
+        let linked = link_supports(main.group_gems, self.game.data, main.skill, &mut types);
+        linked.iter().any(|(_, linked)| std::ptr::eq(*linked, gem))
     }
 
     fn inactive(&self, gem: &GemSpec, skill: Option<&SkillDef>) -> Option<InactiveGem> {
@@ -116,16 +133,12 @@ impl GroupGems<'_, '_> {
             let is_support = !support_effects(data, gem).is_empty();
             return is_support.then_some(InactiveGem::Superseded);
         }
-        let applies = |main: &MainSkill<'_>| {
-            let mut types = main.skill.skill_types.iter().cloned().collect();
-            let linked = link_supports(main.group_gems, data, main.skill, &mut types);
-            linked.iter().any(|(_, linked)| std::ptr::eq(*linked, gem))
-        };
         let mut actives = self
             .actives
             .iter()
             .filter(|(_, main)| !main.granted_by_support);
         let has_skill = !self.actives.is_empty();
-        (has_skill && !actives.any(|(_, main)| applies(main))).then_some(InactiveGem::CannotApply)
+        (has_skill && !actives.any(|(_, main)| self.supports(main, gem)))
+            .then_some(InactiveGem::CannotApply)
     }
 }

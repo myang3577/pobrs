@@ -14,7 +14,7 @@ import { parseBuildView } from "../../../backend/validate/build-view";
 import { plainGem } from "../../../testing/fixtures/gems";
 
 function state(level: number, quality: number, inactive: InactiveGem | null): GemState {
-  return { inactive, level, level_bonuses: [], quality, quality_bonuses: [] };
+  return { inactive, level, level_bonuses: [], quality, quality_bonuses: [], supporting: [] };
 }
 
 /** A new empty group of the mock backend. */
@@ -45,7 +45,11 @@ function texts(group: SkillGroupView, states: readonly GemState[]): readonly str
 
 describe("socket group tooltip", () => {
   it("lists the active skill with its supports and bonuses, then the inactive gems", () => {
-    const states = [state(21, 20, null), state(20, 0, "cannot_apply"), state(20, 3, null)];
+    const states = [
+      state(21, 20, null),
+      state(20, 0, "cannot_apply"),
+      { ...state(20, 3, null), supporting: [0] },
+    ];
     expect(texts(GROUP, states)).toStrictEqual([
       "Active Skill #1:",
       "Fireball 20+1/20",
@@ -54,6 +58,30 @@ describe("socket group tooltip", () => {
       "Melee Physical Damage Support 20/0 (Cannot apply to any of the active skills)",
     ]);
     expect(groupTooltipLines(GROUP, states)[1]?.color).toBe("int");
+  });
+
+  it("shows a support under the active skill it supports", () => {
+    const group = {
+      ...GROUP,
+      active_skill_gems: [0, 3],
+      active_skill_part_counts: [0, 0],
+      active_skills: ["Fireball", "Cleave"],
+      gems: [...GROUP.gems, plainGem("Cleave")],
+    };
+    const states = [
+      state(20, 0, null),
+      { ...state(20, 0, null), supporting: [1] },
+      { ...state(20, 0, null), supporting: [0] },
+      state(20, 0, null),
+    ];
+    expect(texts(group, states)).toStrictEqual([
+      "Active Skill #1:",
+      "Fireball 20/20",
+      "Added Fire Damage Support 20/0",
+      "Active Skill #2:",
+      "Cleave 20/0",
+      "Melee Physical Damage Support 20/0",
+    ]);
   });
 
   it("shows the source and no reason in a group of the inactive weapon set", () => {

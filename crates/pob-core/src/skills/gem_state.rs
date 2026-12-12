@@ -58,6 +58,8 @@ pub struct GemState {
     pub quality_bonuses: Vec<GemBonus>,
     /// Why the gem does nothing. `None` for a gem that does something.
     pub inactive: Option<InactiveGem>,
+    /// Indices of the active skills in this group that this gem supports, in skill choice order.
+    pub supporting: Vec<usize>,
 }
 
 /// The bonuses of `amounts` that are not zero.
