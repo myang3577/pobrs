@@ -8,6 +8,7 @@ mod crit;
 mod damage;
 pub(in crate::calc) mod durations;
 mod hand;
+pub(in crate::calc) mod leech;
 pub(in crate::calc) mod skill_types;
 pub(in crate::calc) mod warcries;
 
