@@ -32,6 +32,24 @@ interface SetSelectorProps {
   readonly onMove?: ((kind: SetKind, from: number, to: number) => Promise<boolean>) | undefined;
   /** Whether a delete asks first. */
   readonly confirmDelete?: boolean | undefined;
+  /** The last entry of the list, which opens a manager of the sets instead of a set. */
+  readonly manage?: { readonly label: string; readonly onOpen: () => void } | undefined;
+}
+
+/** The value of the manager entry. Set IDs are positive. */
+const MANAGE_VALUE = "manage";
+
+/** Activates the chosen set, or opens the manager from its entry. */
+function selectValue(
+  value: string,
+  onSelect: SetSelectorProps["onSelect"],
+  manage: SetSelectorProps["manage"],
+): void {
+  if (value === MANAGE_VALUE) {
+    manage?.onOpen();
+    return;
+  }
+  void onSelect(Number(value));
 }
 
 /** The buttons that move the active set one position. A set ID is not its position. */
@@ -79,6 +97,7 @@ function SetSelector({
   onDelete,
   onMove,
   confirmDelete = false,
+  manage,
 }: SetSelectorProps): JSX.Element | undefined {
   const [renaming, setRenaming] = useState(false);
 
@@ -97,7 +116,7 @@ function SetSelector({
           value={active}
           onChange={(event) => {
             setRenaming(false);
-            void onSelect(Number(event.target.value));
+            selectValue(event.target.value, onSelect, manage);
           }}
         >
           {sets.map((set) => (
@@ -105,6 +124,7 @@ function SetSelector({
               {set.title}
             </option>
           ))}
+          {manage !== undefined && <option value={MANAGE_VALUE}>{manage.label}</option>}
         </select>
       </label>
       {renaming && (

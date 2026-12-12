@@ -60,6 +60,7 @@ pub(super) fn calculate(ctx: &TriggerContext<'_, '_>, out: &mut Poe1CalcOutput) 
     let rule = engine::Rule::new(engine::TriggeredBy::Named(SNIPE, snipe.stat("HitSpeed")));
     let mut trigger = engine::calculate(ctx, rule, out)?;
     trigger.mods.extend(stage_damage(ctx, stages));
+    trigger.name = Some(ctx.default_name());
     Some(trigger)
 }
 
@@ -80,6 +81,6 @@ fn snipe(ctx: &TriggerContext<'_, '_>, stages: f64, triggers: bool) -> Trigger {
     }
     Trigger {
         mods,
-        disabled: false,
+        ..Trigger::default()
     }
 }

@@ -54,8 +54,17 @@ import type {
   SidebarView,
   StatBreakdown,
 } from "./calcs";
+import type {
+  ComparedItem,
+  ItemComparison,
+  ItemDiffPreview,
+  LoadoutSelection,
+  NamedLoadout,
+  NodeDiffPreview,
+  NonFiniteKind,
+  TreeSpecDiff,
+} from "./compare";
 import type { ConfigSection, ConfigValue, ConfigView, CustomModBlockView } from "./config";
-import type { LoadoutSelection, NamedLoadout, TreeSpecDiff } from "./compare";
 import type { GameAssetManifest } from "./assets";
 import type { ImportBuild } from "./build-files";
 import type { TopicCommands } from "./commands";
@@ -105,12 +114,6 @@ interface RestoreError {
 
 /** Numeric stats. Non-finite values arrive as `null`, as JSON has no form for them. */
 type StatMap = Readonly<Record<string, number | null>>;
-
-/** The kind of a stat that is not finite. The IPC names it, as JSON has no form for it. */
-type NonFiniteKind = "-inf" | "inf" | "nan";
-
-/** A finite number, or the kind of the value that JSON has no number for. */
-type StatNumber = NonFiniteKind | number;
 
 /** The active build as PoB XML and as a share code. */
 interface ExportedBuild {
@@ -188,6 +191,8 @@ interface BuildView {
   readonly mastery_effects: Readonly<Record<string, number>>;
   /** Nodes of the active tree spec that show a choice of the user instead of their own text. */
   readonly node_overrides: readonly NodeOverrideView[];
+  /** Author notes of nodes of the active tree spec, by node ID. Empty for `PoE` 1. */
+  readonly node_notes: Readonly<Record<string, string>>;
   /** The attribute that newly allocated `PoE` 2 attribute nodes give. */
   readonly path_attribute: PassiveAttribute;
   /** Nodes allocated for weapon set 1 of the active tree spec. `PoE` 2 only. */
@@ -230,45 +235,6 @@ interface BuildImportSummary {
   readonly evaluated: boolean;
   readonly stats: StatMap;
   readonly warnings: readonly string[];
-}
-
-/** The item of a comparison: an item of the build, or the text of another item. */
-type ComparedItem = { readonly id: number } | { readonly text: string };
-
-/** Stat changes of one change of an item. */
-interface ItemComparison {
-  readonly change: "activate" | "deactivate" | "equip" | "remove";
-  /** Name of the equipment slot or jewel socket. */
-  readonly slot: string;
-  /** Name of the item that leaves the slot. */
-  readonly replaced: string | null;
-  readonly deltas: readonly StatDelta[];
-}
-
-/** Stat delta for one headline stat when previewing a passive node toggle. */
-interface StatDelta {
-  readonly stat: string;
-  readonly before: StatNumber;
-  readonly after: StatNumber;
-  readonly delta: StatNumber;
-  /** The change as text, for example `+33 Total Life (+0.8%)`. */
-  readonly line: string;
-  /** Whether the change is an improvement. */
-  readonly improved: boolean;
-}
-
-/** Non-mutating stat preview for toggling one passive node. */
-interface NodeDiffPreview {
-  readonly node_id: number;
-  readonly allocated: boolean;
-  readonly deltas: readonly StatDelta[];
-  readonly removed_nodes: readonly number[];
-}
-
-/** Non-mutating stat preview for equipping an item into a slot. */
-interface ItemDiffPreview {
-  readonly slot: string;
-  readonly deltas: readonly StatDelta[];
 }
 
 /** Parameters for `duplicateSet`. */
@@ -449,22 +415,22 @@ export type {
   Game,
   GameInfo,
   IpcClient,
-  ItemDiffPreview,
   NamedSetSummary,
-  NodeDiffPreview,
-  NonFiniteKind,
   PickRequest,
   RestoreError,
   SetKind,
-  ComparedItem,
-  ItemComparison,
-  StatDelta,
   StatMap,
-  StatNumber,
 };
 export type {
   BuildDiff,
   BuildStatDelta,
+  ComparedItem,
+  ItemComparison,
+  ItemDiffPreview,
+  NodeDiffPreview,
+  NonFiniteKind,
+  StatDelta,
+  StatNumber,
   ConfigInputDiff,
   DiffKind,
   GemDiff,

@@ -519,6 +519,17 @@ th button {
   color: var(--muted);
 }
 
+.stat-row:has(.stat-skill-part) {
+  flex-wrap: wrap;
+}
+
+.stat-row .stat-skill-part {
+  flex-basis: 100%;
+  color: var(--muted);
+  font-size: 0.9em;
+  text-align: center;
+}
+
 .stat-group dl + dl {
   margin-top: 0.4rem;
 }
@@ -1939,6 +1950,25 @@ button.danger {
 }
 
 .calcs-skill-bar .error {
+  margin: 0;
+}
+
+.calcs-effect-lists {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0 0 0.75rem;
+}
+
+.calcs-effect-lists div {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.calcs-effect-lists dt {
+  color: var(--muted);
+}
+
+.calcs-effect-lists dd {
   margin: 0;
 }
 

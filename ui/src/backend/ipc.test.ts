@@ -53,11 +53,13 @@ const VALID_TREE = {
     {
       ascendancy: false,
       ascendancy_name: null,
+      granted_skills: [],
       id: 1,
       kind: "start",
       mastery_effects: [],
       name: "Start",
       stats: [],
+      unsupported_lines: [],
       x: 0,
       y: 0,
     },

@@ -189,7 +189,7 @@ fn desktop_builder() -> tauri::Builder<tauri::Wry> {
 
 /// The handler of every desktop command.
 fn command_handler() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
-    edit::skills::with_skill_commands![
+    edit::tree_specs::with_tree_spec_commands![
         get_app_status,
         switch_game,
         import::build_import::import_build,
@@ -343,18 +343,18 @@ mod tests {
                          ]}],
             "groups": [{"id": 7, "x": 100.0, "y": 200.0, "orbits": [0, 1], "nodes": [1, 2]}],
             "nodes": [
-                {"mastery_effect_ids": [], "id": 1, "name": "Start", "kind": "class_start", "ascendancy_name": null,
+                {"mastery_effect_ids": [], "free_allocate": false, "id": 1, "name": "Start", "kind": "class_start", "ascendancy_name": null,
                  "class_start_index": null, "group_id": 7, "orbit": 0, "orbit_index": 0,
                  "out_edges": [2], "in_edges": [], "stats": [], "grant_passive_points": 0},
-                {"mastery_effect_ids": [], "id": 2, "name": "Brute", "kind": "notable", "ascendancy_name": null,
+                {"mastery_effect_ids": [], "free_allocate": false, "id": 2, "name": "Brute", "kind": "notable", "ascendancy_name": null,
                  "class_start_index": null, "group_id": 7, "orbit": 1, "orbit_index": 0,
                  "out_edges": [3], "in_edges": [1], "stats": ["+10 to Strength"],
                  "grant_passive_points": 0},
-                {"mastery_effect_ids": [], "id": 5, "name": "Small Jewel Socket", "kind": "jewel_socket",
+                {"mastery_effect_ids": [], "free_allocate": false, "id": 5, "name": "Small Jewel Socket", "kind": "jewel_socket",
                  "ascendancy_name": null, "class_start_index": null, "group_id": null,
                  "orbit": null, "orbit_index": null, "out_edges": [], "in_edges": [],
                  "stats": [], "grant_passive_points": 0},
-                {"mastery_effect_ids": [], "id": 3, "name": "Proxy", "kind": "normal", "ascendancy_name": null,
+                {"mastery_effect_ids": [], "free_allocate": false, "id": 3, "name": "Proxy", "kind": "normal", "ascendancy_name": null,
                  "class_start_index": null, "group_id": null, "orbit": null,
                  "orbit_index": null, "out_edges": [], "in_edges": [2], "stats": [],
                  "grant_passive_points": 0}

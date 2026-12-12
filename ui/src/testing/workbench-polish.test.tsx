@@ -156,7 +156,7 @@ describe("workbench items, skills, header, and tree polish", () => {
     fireEvent.mouseMove(canvas, await nodePoint("keystone"));
     const tooltip = await screen.findByRole("tooltip");
     await vi.waitFor(() => {
-      expect(tooltip.textContent).toContain("Allocate:");
+      expect(tooltip.textContent).toContain("Allocating this node");
       expect(tooltip.textContent).toContain("+20 Total Life");
     });
     expect(tooltip.querySelector(".diff-pos")).toBeInstanceOf(HTMLElement);

@@ -9,7 +9,7 @@ import { ItemCard } from "../tabs/items/card/ItemCard";
 import { ItemDiffBadges } from "../tabs/items/pool/ItemDiffBadges";
 import type { JSX } from "react";
 import { MasterySelector } from "../tree/overlay/MasterySelector";
-import { TreeTooltip } from "../tree/overlay/TreeTooltip";
+import { TreeTooltip } from "../tree/overlay/tooltip/TreeTooltip";
 
 const DELTAS = [
   { after: 110, before: 100, delta: 10, improved: true, line: "+10 Life", stat: "Life" },
@@ -18,11 +18,13 @@ const DELTAS = [
 const NODE: TreeNodeView = {
   ascendancy: false,
   ascendancy_name: null,
+  granted_skills: [],
   id: 2,
   kind: "notable",
-  mastery_effects: [{ id: 7, stats: ["+20 to maximum Life"] }],
+  mastery_effects: [{ id: 7, stats: ["+20 to maximum Life"], unsupported_lines: [] }],
   name: "Heavy Buffer",
   stats: ["+10 to Strength"],
+  unsupported_lines: [],
   x: 0,
   y: 0,
 };
@@ -63,7 +65,7 @@ function itemDiff(): HTMLElement | null {
 }
 
 function treeDiff(): HTMLElement | null {
-  return screen.queryByText("Allocate:");
+  return screen.queryByText("Allocating this node will give you:");
 }
 
 describe("ctrl+D diff visibility", () => {

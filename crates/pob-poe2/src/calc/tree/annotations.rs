@@ -1,5 +1,5 @@
-//! Annotations of the active passive tree: instilled notables, timeless jewel conquests, and
-//! jewel radii.
+//! Annotations of the active passive tree: instilled notables, timeless jewel conquests, jewel
+//! radii, and the sockets that support threshold jewels.
 
 use std::collections::BTreeSet;
 
@@ -9,6 +9,7 @@ use pob_data_gen::game_data::GameDataBundle;
 use pob_data_gen::tree::PassiveTreeData;
 
 use super::geometry::ring;
+use super::node_tooltip::threshold_sockets;
 use super::radius::socketed_radii;
 use super::timeless::timeless_annotations;
 use super::{
@@ -37,13 +38,20 @@ pub fn passive_tree_annotations(
     let ignore_limits = ConfigView::new(doc.active_config())
         .flag("ignoreJewelLimits")
         .unwrap_or(false);
-    let active = active_sockets(doc, spec, &skipped, ignore_limits);
-    let (_, time_lost_radius_inc) = tree_node_inc_totals(tree, doc, spec, &skipped);
+    let (active, _) = active_sockets(doc, spec, &skipped, ignore_limits);
+    let inc_totals = tree_node_inc_totals(tree, doc, spec, &skipped);
+    let (_, time_lost_radius_inc) = inc_totals;
     PassiveTreeAnnotations {
         class_start_paths: Vec::new(),
         anointed_nodes: anointed_nodes(doc, spec, (tree, bundle), &active),
         timeless_nodes: timeless_annotations(doc, spec, tree, bundle, &active),
         jewel_radii: jewel_radii(doc, spec, (tree, bundle), &active, time_lost_radius_inc),
+        threshold_sockets: threshold_sockets(
+            (doc, spec),
+            (tree, bundle),
+            (&skipped, &active),
+            inc_totals,
+        ),
     }
 }
 

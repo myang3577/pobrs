@@ -22,11 +22,13 @@ function node(id: number, name: string, stats: string[]): TreeNodeView {
   return {
     ascendancy: false,
     ascendancy_name: null,
+    granted_skills: [],
     id,
     kind: "normal",
     mastery_effects: [],
     name,
     stats,
+    unsupported_lines: [],
     x: id * 100,
     y: id * 50,
   };
@@ -131,8 +133,12 @@ const TYPED = [
   { ...node(6, "is:odd", []), kind: "start" },
   {
     ...node(7, "Life Mastery", []),
+    granted_skills: [],
     kind: "mastery",
-    mastery_effects: [{ id: 1, stats: ["Regenerate 2% of Life per second while moving"] }],
+    mastery_effects: [
+      { id: 1, stats: ["Regenerate 2% of Life per second while moving"], unsupported_lines: [] },
+    ],
+    unsupported_lines: [],
   },
 ] as const satisfies readonly TreeNodeView[];
 

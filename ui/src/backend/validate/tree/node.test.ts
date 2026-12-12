@@ -1,0 +1,36 @@
+// Tauri payloads use null for Option::None. Line indexes and node IDs read clearer as literals.
+/* oxlint-disable eslint/no-magic-numbers, unicorn/no-null */
+
+import { describe, expect, it } from "vitest";
+import { parseTreeNodeView } from "./node";
+
+const COMMAND = "get_tree_viewport_data";
+
+const SOCKET = {
+  ascendancy: false,
+  ascendancy_name: null,
+  granted_skills: [{ level: 20, skill_id: "SummonRagingSpirit" }],
+  id: 7,
+  kind: "socket",
+  mastery_effects: [{ id: 101, stats: ["Odd line"], unsupported_lines: [0] }],
+  name: "Jewel Socket",
+  stats: ["+10 to Strength", "Odd line"],
+  unsupported_lines: [1],
+  x: 0,
+  y: 0,
+};
+
+describe(parseTreeNodeView, () => {
+  it("reads the unsupported lines and granted skills", () => {
+    expect(parseTreeNodeView(SOCKET, COMMAND, 0)).toStrictEqual(SOCKET);
+  });
+
+  it("rejects a granted skill without a level", () => {
+    expect(() =>
+      parseTreeNodeView({ ...SOCKET, granted_skills: [{ skill_id: "Arc" }] }, COMMAND, 0),
+    ).toThrow("level");
+    expect(() => parseTreeNodeView({ ...SOCKET, unsupported_lines: ["1"] }, COMMAND, 0)).toThrow(
+      "unsupported_lines",
+    );
+  });
+});

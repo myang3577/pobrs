@@ -146,3 +146,13 @@ fn a_line_can_count_the_socketed_skill_gems() -> TestResult {
     assert!((hit(line, &gems)? / base - 1.4).abs() < 0.1);
     Ok(())
 }
+
+#[test]
+fn more_gems_than_sockets_names_the_slot() -> TestResult {
+    // `CalcSetup.lua:1395-1400`: an abyssal socket holds no gem.
+    let over = body("R-A", "", &["Determination", "TestAuraSupport"])?;
+    assert_eq!(over.calc_warnings.socket_limit, ["Body Armour"]);
+    let fits = body("R-B", "", &["Determination", "TestAuraSupport"])?;
+    assert_eq!(fits.calc_warnings.socket_limit, [] as [String; 0]);
+    Ok(())
+}

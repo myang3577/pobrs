@@ -267,7 +267,7 @@ impl AppState {
         let Some(spec) = active_spec(doc) else {
             return Ok(Vec::new());
         };
-        let unused = allocation_counts(doc, Some(tree), None).points == 0;
+        let unused = allocation_counts(doc, Some(tree), None, None).points == 0;
         let linked = linked_nodes(tree, spec);
         let selected = spec_class(tree, spec).map(|class| class.id);
         Ok(tree

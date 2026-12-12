@@ -55,25 +55,54 @@ const NGAMAHU: u32 = 25;
 pub(super) const ASCENDANCY_NODE: u32 = 22;
 
 pub(super) fn tree() -> Result<PassiveTreeData, serde_json::Error> {
-    let node = |&(id, kind, _, stats): &NodeDef| -> Value {
+    let node = |&(id, kind, (x, y), stats): &NodeDef| -> TestNode<'_> {
+        TestNode {
+            id,
+            kind,
+            name: if id == NGAMAHU {
+                "Ngamahu, Flame's Advance".to_owned()
+            } else {
+                format!("Node {id}")
+            },
+            ascendancy: (id == ASCENDANCY_NODE || id == NGAMAHU).then_some("Chieftain"),
+            position: (x, y),
+            stats,
+        }
+    };
+    marauder_tree(&NODES.iter().map(node).collect::<Vec<_>>())
+}
+
+/// A node of a test tree. Each node has its own group.
+pub(super) struct TestNode<'a> {
+    pub(super) id: u32,
+    pub(super) kind: &'a str,
+    pub(super) name: String,
+    pub(super) ascendancy: Option<&'a str>,
+    pub(super) position: (f64, f64),
+    pub(super) stats: &'a [&'a str],
+}
+
+/// A `PoE` 1 tree of the Marauder class, whose start is node 1, with `nodes`.
+pub(super) fn marauder_tree(nodes: &[TestNode<'_>]) -> Result<PassiveTreeData, serde_json::Error> {
+    let node = |node: &TestNode<'_>| -> Value {
         json!({
-            "mastery_effect_ids": [],
-            "id": id,
-            "name": if id == NGAMAHU { "Ngamahu, Flame's Advance".to_owned() } else { format!("Node {id}") },
-            "kind": kind,
-            "ascendancy_name": (id == ASCENDANCY_NODE || id == NGAMAHU).then_some("Chieftain"),
-            "class_start_index": null, "group_id": id, "orbit": 0, "orbit_index": 0,
-            "out_edges": [], "in_edges": [], "stats": stats, "grant_passive_points": 0
+            "mastery_effect_ids": [], "free_allocate": false, "id": node.id, "name": node.name, "kind": node.kind,
+            "ascendancy_name": node.ascendancy, "class_start_index": null, "group_id": node.id,
+            "orbit": 0, "orbit_index": 0, "out_edges": [], "in_edges": [], "stats": node.stats,
+            "grant_passive_points": 0
         })
     };
-    let group = |&(id, _, (x, y), _): &NodeDef| json!({"id": id, "x": x, "y": y, "orbits": [0], "nodes": [id]});
+    let group = |node: &TestNode<'_>| {
+        let (x, y) = node.position;
+        json!({"id": node.id, "x": x, "y": y, "orbits": [0], "nodes": [node.id]})
+    };
     serde_json::from_value(json!({
         "mastery_effects": {},
         "game": "poe1", "tree_version": "3_30", "upstream_commit": "test",
         "classes": [{"id": 1, "name": "Marauder", "base_str": 32, "base_dex": 14, "base_int": 14,
                      "start_node": 1, "ascendancies": []}],
-        "groups": NODES.iter().map(group).collect::<Vec<_>>(),
-        "nodes": NODES.iter().map(node).collect::<Vec<_>>(),
+        "groups": nodes.iter().map(group).collect::<Vec<_>>(),
+        "nodes": nodes.iter().map(node).collect::<Vec<_>>(),
     }))
 }
 

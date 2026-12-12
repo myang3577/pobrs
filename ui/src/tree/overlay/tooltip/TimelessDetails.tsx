@@ -1,5 +1,5 @@
 import type { JSX } from "react";
-import type { TimelessNodeAnnotation } from "../../backend/tree-annotations";
+import type { TimelessNodeAnnotation } from "../../../backend/tree-annotations";
 
 const NO_STATS = 0;
 

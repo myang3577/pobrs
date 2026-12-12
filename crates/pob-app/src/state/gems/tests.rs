@@ -15,7 +15,7 @@ fn gem(name: &str, support: bool, req: [u32; 3], max_level: u32) -> serde_json::
         "id": format!("Gems/{name}{support}"), "name": name,
         "granted_effect_id": format!("{name}Id"), "tags": ["fire", "spell"],
         "req_str": req[0], "req_dex": req[1], "req_int": req[2],
-        "natural_max_level": max_level, "is_support": support,
+        "natural_max_level": max_level, "is_lineage": false, "is_support": support,
     })
 }
 
@@ -201,7 +201,7 @@ fn part_gem(name: &str, skill_id: &str) -> serde_json::Value {
         "additional_granted_effect_ids": [], "granted_effect_display_order": [], "listing": "listed",
         "id": format!("Gems/{name}"), "name": name, "granted_effect_id": skill_id,
         "tags": [], "req_str": 0, "req_dex": 0, "req_int": 0,
-        "natural_max_level": 20, "is_support": false,
+        "natural_max_level": 20, "is_lineage": false, "is_support": false,
     })
 }
 

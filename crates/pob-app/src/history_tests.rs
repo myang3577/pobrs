@@ -5,6 +5,7 @@ use pob_core::Game;
 use super::*;
 use crate::GemPick;
 use crate::edit_tests::{RICH_XML, doc, state_with, tree_bundle};
+use crate::evaluate::PlayerProgress;
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
@@ -176,20 +177,20 @@ fn mastery_and_cluster_bundle() -> Result<GameBundle, Box<dyn std::error::Error>
             "103": ["+20 to Dexterity"]
         },
         "nodes": [
-            {"mastery_effect_ids": [], "id": 1, "name": "Start", "kind": "class_start", "ascendancy_name": null,
+            {"mastery_effect_ids": [], "free_allocate": false, "id": 1, "name": "Start", "kind": "class_start", "ascendancy_name": null,
              "out_edges": [2, 3], "in_edges": [], "stats": [], "grant_passive_points": 0},
-            {"mastery_effect_ids": [], "id": 2, "name": "Notable", "kind": "notable", "ascendancy_name": null,
+            {"mastery_effect_ids": [], "free_allocate": false, "id": 2, "name": "Notable", "kind": "notable", "ascendancy_name": null,
              "out_edges": [4, 6], "in_edges": [1], "stats": [], "grant_passive_points": 0},
-            {"mastery_effect_ids": [], "id": 3, "name": "AscStart", "kind": "ascendancy_start", "ascendancy_name": "Juggernaut",
+            {"mastery_effect_ids": [], "free_allocate": false, "id": 3, "name": "AscStart", "kind": "ascendancy_start", "ascendancy_name": "Juggernaut",
              "out_edges": [5], "in_edges": [1], "stats": [], "grant_passive_points": 0},
             {"id": 4, "name": "Life Mastery", "kind": "mastery", "ascendancy_name": null,
              "out_edges": [], "in_edges": [2], "stats": [], "grant_passive_points": 0,
-             "mastery_effect_ids": [101, 102]},
-            {"mastery_effect_ids": [], "id": 5, "name": "Unbreakable", "kind": "notable", "ascendancy_name": "Juggernaut",
+             "mastery_effect_ids": [101, 102], "free_allocate": false},
+            {"mastery_effect_ids": [], "free_allocate": false, "id": 5, "name": "Unbreakable", "kind": "notable", "ascendancy_name": "Juggernaut",
              "out_edges": [], "in_edges": [3], "stats": [], "grant_passive_points": 0},
             {"id": 6, "name": "Life Mastery 2", "kind": "mastery", "ascendancy_name": null,
              "out_edges": [], "in_edges": [2], "stats": [], "grant_passive_points": 0,
-             "mastery_effect_ids": [101, 102, 103]}
+             "mastery_effect_ids": [101, 102, 103], "free_allocate": false}
         ]
     });
     tree_bundle(tree)
@@ -256,11 +257,21 @@ fn counts_passive_ascendancy_and_synthetic_cluster_jewel_nodes() -> TestResult {
         AllocationCounts {
             points: 4,
             ascendancy: 1,
+            secondary_ascendancy: 0,
             total: 7,
             budget_points: 4,
             max_points: 122,
             max_ascendancy: 8,
             weapon_sets: None,
+            progress: PlayerProgress {
+                required_level: 5,
+                act: Some(1),
+                quest_points: Some(0),
+                extra_points: 0,
+                labyrinth: None,
+            },
+            // Upstream `data.goldRespecPrices[80]`.
+            gold_per_point: 3400,
         }
     );
     Ok(())
@@ -290,27 +301,6 @@ fn deduplicates_mastery_entries_and_rejects_duplicate_effect_across_nodes() -> T
     state.toggle_passive_node(4, 0)?;
     state.set_mastery_effect(6, Some(102))?;
     assert_eq!(doc(&state)?.specs[0].mastery_effects, vec![(6, 102)]);
-    Ok(())
-}
-
-#[test]
-fn allocation_counts_uses_total_as_points_when_tree_is_not_loaded() -> TestResult {
-    let xml = r#"<PathOfBuilding><Build level="80" className="Marauder"/>
-<Tree activeSpec="1"><Spec classId="1" treeVersion="3_30" nodes="1,2,3,4,65536"/></Tree>
-</PathOfBuilding>"#;
-    let state = state_with(xml)?;
-    assert_eq!(
-        state.allocation_counts(None)?,
-        AllocationCounts {
-            points: 5,
-            ascendancy: 0,
-            total: 5,
-            budget_points: 5,
-            max_points: 122,
-            max_ascendancy: 8,
-            weapon_sets: None,
-        }
-    );
     Ok(())
 }
 

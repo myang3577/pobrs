@@ -86,9 +86,9 @@ impl Unmodelled {
 }
 
 impl BuildDocument {
-    /// Removes the unmodelled data of jewel sockets, weapon sets, mod ranges, stat sets, and
-    /// config values that the build no longer has, so a later element with the same key does not
-    /// get it.
+    /// Removes the unmodelled data of jewel sockets, node notes, weapon sets, mod ranges, stat
+    /// sets, and config values that the build no longer has, so a later element with the same key
+    /// does not get it.
     pub fn discard_orphaned_unmodelled(&mut self) {
         for spec in &mut self.specs {
             let weapon_sets = &spec.weapon_sets;
@@ -99,6 +99,12 @@ impl BuildDocument {
             if let Some(part) = spec.unmodelled.parts.get_mut("Sockets") {
                 part.retain_parts("Socket", |id| {
                     id.parse().is_ok_and(|id: u32| sockets.contains_key(&id))
+                });
+            }
+            let notes = &spec.node_notes;
+            if let Some(part) = spec.unmodelled.parts.get_mut("Notes") {
+                part.retain_parts("Note", |id| {
+                    id.parse().is_ok_and(|id: u32| notes.contains_key(&id))
                 });
             }
         }

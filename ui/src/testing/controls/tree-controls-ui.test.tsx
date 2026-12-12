@@ -26,12 +26,14 @@ function node(id: number, at: { x: number; y: number }, kind: TreeNodeView["kind
   return {
     ascendancy: false,
     ascendancy_name: null,
+    granted_skills: [],
     id,
     kind,
     mastery_effects: [],
     name: `Node ${id}`,
     stats: [],
     ...at,
+    unsupported_lines: [],
   };
 }
 
@@ -100,9 +102,17 @@ describe("tree toolbar allocation counts", () => {
         allocationCounts: {
           ascendancy: 0,
           budget_points: 3,
+          gold_per_point: 0,
           max_ascendancy: 0,
           max_points: 0,
           points: 3,
+          progress: {
+            act: 1,
+            extra_points: 0,
+            labyrinth: null,
+            quest_points: 0,
+            required_level: 1,
+          },
           total: 4,
         },
         buildRevision: 0,
@@ -184,6 +194,7 @@ describe("tree annotations", () => {
           anointed_nodes: [{ name: "Node 2", node_id: 2, source: "Glyph Charm" }],
           class_start_paths: [],
           jewel_radii: [],
+          threshold_sockets: [],
           timeless_nodes: [],
         },
       }),
@@ -200,6 +211,7 @@ describe("tree annotations", () => {
       anointed_nodes: [],
       class_start_paths: [],
       jewel_radii: [],
+      threshold_sockets: [],
       timeless_nodes: [],
     });
   });
