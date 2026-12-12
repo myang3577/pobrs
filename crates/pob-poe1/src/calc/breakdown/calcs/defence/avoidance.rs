@@ -1,8 +1,7 @@
 //! Block, dodge, evasion, movement speed, and light radius (`CalcDefence.lua` `calcs.defence`).
 
-use pob_core::breakdown::lua_format::{d, f, ne, num};
+use pob_core::breakdown::lua_format::{d, f, num};
 use pob_core::breakdown::{Breakdowns, MultiChain};
-use pob_core::mod_db::{EvalConfig, ModStore, ModType};
 
 /// `breakdown.BlockChance` (`CalcDefence.lua:740-745`).
 pub(in crate::calc) fn block(b: &mut Breakdowns, base: f64, max: f64, total: f64) {
@@ -103,21 +102,4 @@ pub(in crate::calc) fn movement_speed(b: &mut Breakdowns, movement: f64, action:
         ))
         .write(&mut lines);
     b.set("EffectiveMovementSpeedMod", lines);
-}
-
-/// `breakdown.mod`: the increased and more modifiers of `names`. `None` when there are none.
-pub(in crate::calc) fn modifier(
-    db: &dyn ModStore,
-    cfg: &EvalConfig,
-    names: &[&str],
-) -> Option<Vec<String>> {
-    let inc = db.sum(ModType::Inc, names, cfg);
-    let more = db.more(names, cfg);
-    (inc != 0.0 || ne(more, 1.0)).then(|| {
-        vec![
-            format!("{} ^8(increased/reduced)", f(1.0 + inc / 100.0, 2)),
-            format!("x {} ^8(more/less)", f(more, 2)),
-            format!("= {}", f((1.0 + inc / 100.0) * more, 2)),
-        ]
-    })
 }

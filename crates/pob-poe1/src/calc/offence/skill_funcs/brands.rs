@@ -36,6 +36,13 @@ pub(super) fn set_attached(func: &mut SkillFunc<'_, '_>) {
         * crate::calc::modlib::modifier(func.db, func.cfg, &["BrandAttachmentRange"]);
     func.out.set("BrandAttachmentRange", range);
     func.out.set("BrandAttachmentRangeMetre", range / 10.0);
+    if let Some(b) = func.out.skill_breakdown() {
+        crate::calc::breakdown::calcs::offence::skill_stats::radius_only(
+            b,
+            "BrandAttachmentRange",
+            range,
+        );
+    }
     func.out
         .set("ActiveBrandLimit", func.base("ActiveBrandLimit"));
     func.out.set("AttachedBrandCount", count);

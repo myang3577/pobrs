@@ -16,6 +16,8 @@ pub(super) use self::area::{calculate as update_area, tertiary_radii};
 pub(super) use self::duration::raw_duration;
 use super::SERVER_TICK_RATE;
 use super::skill::MainSkill;
+use crate::calc::breakdown::calcs::offence::hit as breakdown;
+use crate::calc::breakdown::calcs::offence::skill_stats;
 use crate::calc::buffs::gems;
 use crate::calc::modlib::{modifier, skill_data_flag, skill_data_num};
 use crate::calc::output::Poe1CalcOutput;
@@ -299,14 +301,19 @@ pub(super) fn calculate(
     area::calculate(env, skill, db, cfg, out);
     if skill.has_type("Hex") || skill.has_type("Mark") {
         out.set("CurseEffectMod", modifier(db, cfg, &["CurseEffect"]));
+        if let Some(b) = out.skill_breakdown() {
+            skill_stats::set_mod(b, "CurseEffectMod", (db, cfg), &["CurseEffect"]);
+        }
     }
-    let (cooldown, key) = if skill.has_flag("trap") {
+    let trap = skill.has_flag("trap");
+    let (cooldown, key) = if trap {
         (traps::trap_cooldown(skill, db, cfg), "TrapCooldown")
     } else {
         (calc_cooldown(skill, db, cfg), "Cooldown")
     };
     if let Some(cooldown) = cooldown {
         out.set(key, cooldown);
+        cooldown_breakdown(skill, (db, cfg), (trap, cooldown), out);
     }
     warcry::record(env, skill, db, cfg, out);
     if let Some(base_uses) = skill.stored_uses() {
@@ -316,9 +323,38 @@ pub(super) fn calculate(
             cfg,
         );
         out.set("StoredUses", f64::from(base_uses) + additional);
+        if let Some(b) = out.skill_breakdown() {
+            skill_stats::stored_uses(b, f64::from(base_uses), additional);
+        }
     }
     duration::set_uptimes(skill, db, cfg, out);
     Timing { repeats, cooldown }
+}
+
+/// `breakdown.TrapCooldown` or `breakdown.Cooldown` (`CalcOffence.lua:1309-1337`).
+fn cooldown_breakdown(
+    skill: &MainSkill<'_>,
+    (db, cfg): (&dyn ModStore, &EvalConfig),
+    (trap, cooldown): (bool, f64),
+    out: &mut Poe1CalcOutput,
+) {
+    let Some(b) = out.skill_breakdown() else {
+        return;
+    };
+    let inc = db.sum(ModType::Inc, &["CooldownRecovery"], cfg);
+    let base = skill_data_num(db, cfg, "cooldown").or_else(|| skill.level?.cooldown);
+    if trap {
+        let base = skill_data_num(db, cfg, "trapCooldown")
+            .or(base)
+            .unwrap_or(4.0);
+        skill_stats::trap_cooldown(b, (base, inc), cooldown);
+        return;
+    }
+    let added = db.sum(ModType::Base, &["CooldownRecovery"], cfg);
+    let stored = skill.stored_uses().is_some_and(|uses| uses > 1)
+        || skill_data_num(db, cfg, "VaalStoredUses").is_some_and(|uses| uses > 1.0)
+        || db.sum(ModType::Base, &["AdditionalCooldownUses"], cfg) > 0.0;
+    skill_stats::cooldown(b, (base.unwrap_or(added), inc), !stored, cooldown);
 }
 
 /// Sets `HitTime` and `HitSpeed` of a skill that does not hit once for each use
@@ -333,10 +369,12 @@ pub(super) fn set_hit_time(
         return;
     }
     let cooldown = out.stats.get("Cooldown").copied().unwrap_or(0.0);
-    let (time, interval) = if let Some(time) = skill_data_num(db, cfg, "hitTimeOverride") {
+    let time_override = skill_data_num(db, cfg, "hitTimeOverride");
+    let multiplier = skill_data_num(db, cfg, "hitTimeMultiplier");
+    let triggered = skill_data_flag(db, cfg, "triggered");
+    let (time, interval) = if let Some(time) = time_override {
         (time, time)
-    } else if let Some(multiplier) = skill_data_num(db, cfg, "hitTimeMultiplier") {
-        let triggered = skill_data_flag(db, cfg, "triggered");
+    } else if let Some(multiplier) = multiplier {
         let never_triggers = triggered && out.stat("Speed") == 0.0;
         let time = if never_triggers {
             f64::INFINITY
@@ -354,6 +392,16 @@ pub(super) fn set_hit_time(
     };
     out.set("HitTime", time);
     out.set("HitSpeed", 1.0 / interval);
+    let attack_time = out.stat("Time");
+    let cooldown = out.stats.get("Cooldown").copied();
+    if let Some(b) = out.skill_breakdown() {
+        breakdown::hit_speed(
+            b,
+            (time_override.is_some(), multiplier),
+            (skill.is_attack(), triggered),
+            (attack_time, time, cooldown, 1.0 / interval),
+        );
+    }
     let brand =
         skill.has_type("Brand") && !db.flag(&["UnlimitedBrandDuration"], &EvalConfig::default());
     if brand && skill_data_num(db, cfg, "hitTimeOverride").is_some() {

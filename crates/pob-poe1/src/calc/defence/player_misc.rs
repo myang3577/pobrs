@@ -322,6 +322,7 @@ fn requirement_tables(
             CalcBreakdown {
                 lines: Vec::new(),
                 tables: vec![table],
+                radius: None,
             },
         );
     }

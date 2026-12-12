@@ -88,11 +88,7 @@ pub(in crate::calc) fn recharge(
         pool * base,
     )))
     .label("Recharge rate:")
-    .factor(
-        format!("{} ^8(increased/reduced)", f(1.0 + inc / 100.0, 2)),
-        1.0 + inc / 100.0,
-    )
-    .factor(format!("{} ^8(more/less)", f(more, 2)), more)
+    .modifiers(inc, more)
     .total(format!("= {} ^8per second", f(recharge, 1)))
     .write(&mut lines);
     MultiChain::new(Some((f(recharge, 1), recharge)))

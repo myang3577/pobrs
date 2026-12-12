@@ -8,16 +8,20 @@ use super::hit::ruthless::RuthlessBlows;
 use super::mitigation;
 use super::skill::MainSkill;
 use super::skill_misc;
+use crate::calc::breakdown::calcs::offence::damage::{
+    self as breakdown, BaseDamage, HitScale, Totals,
+};
+use pob_core::breakdown::lua_format::{d, f, ne};
+
 use crate::calc::{
-    modlib::{modifier, round, skill_data_num},
+    modlib::{modifier, skill_data_num},
     output::Poe1CalcOutput,
     setup::Env,
     weapon::DAMAGE_TYPES,
 };
 
-/// Type flags of `dmgTypeFlags` in the order of [`DAMAGE_TYPES`].
-pub(super) const TYPE_FLAGS: [u8; 5] = [0x01, 0x02, 0x04, 0x08, 0x10];
-const ELEMENTAL_FLAGS: u8 = 0x0E;
+use super::hit::damage_calc::damage_rolls;
+pub(super) use super::hit::damage_calc::{DamageCalc, TYPE_FLAGS};
 
 /// Keeps the projectile stats of the skill for its modifiers, for example those that apply when
 /// its projectiles pierce.
@@ -131,8 +135,19 @@ pub(super) fn base_range(
     cfg: &EvalConfig,
     index: usize,
 ) -> (f64, f64) {
+    base_damage(env, skill, db, cfg, index).total()
+}
+
+/// Parts of the base damage of one type.
+pub(super) fn base_damage(
+    env: &Env<'_>,
+    skill: &MainSkill<'_>,
+    db: &dyn ModStore,
+    cfg: &EvalConfig,
+    index: usize,
+) -> BaseDamage {
     let kind = DAMAGE_TYPES[index];
-    let (min, max) = source_range(skill, db, cfg, index);
+    let source = source_range(skill, db, cfg, index);
     let multiplier = skill
         .level
         .and_then(|l| l.base_multiplier)
@@ -149,79 +164,15 @@ pub(super) fn base_range(
         let from_enemy = env
             .enemy_db
             .sum(ModType::Base, &[&format!("Self{kind}{suffix}")], cfg);
-        (own + from_enemy) * effectiveness * added_mult
+        own + from_enemy
     };
-    (
-        min * multiplier + added("Min"),
-        max * multiplier + added("Max"),
-    )
-}
-
-/// Everything that `calcDamage` reads.
-pub(super) struct DamageCalc<'a> {
-    pub(super) db: &'a dyn ModStore,
-    pub(super) cfg: &'a EvalConfig,
-    pub(super) table: &'a ConversionTable,
-    pub(super) base: [(f64, f64); 5],
-}
-
-impl DamageCalc<'_> {
-    /// Names of the damage modifiers that apply along a conversion path.
-    pub(super) fn mod_names(flags: u8) -> Vec<String> {
-        let mut names = vec!["Damage".to_owned()];
-        for (kind, flag) in DAMAGE_TYPES.iter().zip(TYPE_FLAGS) {
-            if flags & flag != 0 {
-                names.push(format!("{kind}Damage"));
-            }
-            if *kind == "Fire" && flags & ELEMENTAL_FLAGS != 0 {
-                names.push("ElementalDamage".to_owned());
-            }
-        }
-        names
-    }
-
-    /// Damage of one type, including damage converted from earlier types. Paths that are still
-    /// converting stay fractional.
-    pub(super) fn damage(&self, kind: usize, path: u8, converting: bool) -> (f64, f64) {
-        let path = path | TYPE_FLAGS[kind];
-        let (mut add_min, mut add_max) = (0.0, 0.0);
-        for source in 0..kind {
-            let mult = self.table.to[source][kind];
-            if mult > 0.0 {
-                let (min, max) = self.damage(source, path, true);
-                add_min += min * mult;
-                add_max += max * mult;
-            }
-        }
-        let (base_min, base_max) = self.base[kind];
-        if base_min == 0.0 && base_max == 0.0 {
-            return Self::finish((add_min, add_max), converting);
-        }
-        let names = Self::mod_names(path);
-        let names: Vec<&str> = names.iter().map(String::as_str).collect();
-        let (db, cfg) = (self.db, self.cfg);
-        let inc = 1.0 + db.sum(ModType::Inc, &names, cfg) / 100.0;
-        let more = db.more(&names, cfg);
-        let name = DAMAGE_TYPES[kind];
-        let side = |generic: &str, prefix: &str, base: f64, added: f64| {
-            let specific = [format!("{prefix}{name}Damage")];
-            let specific: Vec<&str> = specific.iter().map(String::as_str).collect();
-            let inc_side = 1.0 + db.sum(ModType::Inc, &specific, cfg) / 100.0;
-            (base * inc * more * db.more(&[generic], cfg) + added)
-                * db.more(&specific, cfg)
-                * inc_side
-        };
-        let min = side("MinDamage", "Min", base_min, add_min);
-        let max = side("MaxDamage", "Max", base_max, add_max);
-        Self::finish((min, max), converting)
-    }
-
-    fn finish((min, max): (f64, f64), converting: bool) -> (f64, f64) {
-        if converting {
-            (min, max)
-        } else {
-            (round(min), round(max))
-        }
+    BaseDamage {
+        source,
+        from_weapon: skill.is_attack(),
+        multiplier,
+        added: (added("Min"), added("Max")),
+        effectiveness,
+        added_mult,
     }
 }
 
@@ -262,27 +213,31 @@ pub(super) fn double_triple(
     ((dd - td * dd / 100.0).max(0.0), td)
 }
 
-fn double_triple_mult(
-    env: &Env<'_>,
-    db: &dyn ModStore,
-    cfg: &EvalConfig,
-    crit_chance: f64,
-    out: &Poe1CalcOutput,
-) -> f64 {
-    let (dd, td) = double_triple(env, db, cfg, crit_chance, out);
-    1.0 + dd / 100.0 + 2.0 * td / 100.0
+/// The breakdown of the hit damage of one type, while it is calculated.
+struct TypeTrace<'t> {
+    scale: &'t HitScale,
+    lines: Vec<String>,
+    rows: Vec<Vec<String>>,
+    eff_mult: Option<Vec<String>>,
 }
+
+/// Average, unmitigated average, minimum, and maximum of one type, and its `DamageRolls`.
+type TypeHit = (f64, f64, f64, f64, f64);
 
 fn type_average(
     calc: &DamageCalc<'_>,
     env: &Env<'_>,
     index: usize,
-    crit_mult: Option<f64>,
-    hit_scale: f64,
-) -> (f64, f64, f64, f64, f64) {
+    (crit_mult, hit_scale): (Option<f64>, f64),
+    mut trace: Option<&mut TypeTrace<'_>>,
+) -> TypeHit {
     let kind = DAMAGE_TYPES[index];
-    let (min, max) = calc.damage(index, 0, false);
+    let rows = trace.as_deref_mut().map(|trace| &mut trace.rows);
+    let (min, max) = calc.traced(index, 0, None, rows);
     let kept = calc.table.kept[index];
+    if let Some(trace) = trace.as_deref_mut() {
+        breakdown::hit_lines(&mut trace.lines, (min, max), kept, trace.scale);
+    }
     let scale = kept * crit_mult.unwrap_or(1.0) * hit_scale;
     let (raw_min, raw_max) = (min * scale, max * scale);
     let (chance, rolls, luck_rolls) = damage_rolls(calc.db, calc.cfg, kind, crit_mult.is_some());
@@ -296,52 +251,32 @@ fn type_average(
         not_lucky * (1.0 - abs) + unlucky * abs
     };
     if raw_avg == 0.0 {
+        if let Some(trace) = trace {
+            trace.lines.push("= 0 to 0".to_owned());
+        }
         return (0.0, 0.0, 0.0, 0.0, rolls);
     }
-    let mit = if env.mode.effective() {
-        mitigation::multiplier(env, calc.db, calc.cfg, kind, raw_avg)
-    } else {
-        1.0
+    let mit = match trace.as_deref_mut() {
+        Some(trace) if env.mode.effective() => {
+            let res = mitigation::hit_resistance(env, calc.db, calc.cfg, kind, raw_avg);
+            let shown = ne(res.mult, 1.0) || res.source.as_deref() != Some(kind);
+            if shown || res.invert_chance > 0.0 {
+                trace
+                    .lines
+                    .push(format!("x {} ^8(effective DPS modifier)", f(res.mult, 3)));
+                trace.eff_mult = Some(breakdown::eff_mult(kind, &res));
+            }
+            res.mult
+        }
+        _ if env.mode.effective() => mitigation::multiplier(env, calc.db, calc.cfg, kind, raw_avg),
+        _ => 1.0,
     };
+    if let Some(trace) = trace {
+        trace
+            .lines
+            .push(format!("= {} to {}", d(raw_min * mit), d(raw_max * mit)));
+    }
     (raw_avg * mit, raw_avg, raw_min * mit, raw_max * mit, rolls)
-}
-
-fn damage_rolls(db: &dyn ModStore, cfg: &EvalConfig, kind: &str, is_crit: bool) -> (f64, f64, f64) {
-    let type_flag = match kind {
-        "Lightning" => "LightningLuckHits",
-        "Chaos" => "ChaosLuckyHits",
-        "Fire" => "FireLuckyHits",
-        "Cold" => "ColdLuckyHits",
-        _ => "",
-    };
-    let ele_lucky = is_elemental_kind(kind) && db.flag(&["ElementalLuckHits"], cfg);
-    let mut chance = if db.flag(&["LuckyHits"], cfg)
-        || (!is_crit && kind == "Lightning" && db.flag(&["LightningNoCritLucky"], cfg))
-        || (is_crit && db.flag(&["CritLucky"], cfg))
-        || (!type_flag.is_empty() && db.flag(&[type_flag], cfg))
-        || ele_lucky
-    {
-        1.0
-    } else {
-        db.sum(ModType::Base, &["LuckyHitsChance"], cfg).min(100.0) / 100.0
-    };
-    if db.flag(&["UnluckyHits"], cfg) {
-        chance -= 1.0;
-    }
-    let (mut rolls, mut luck_rolls) = (chance, 1.0);
-    if db.flag(&["ExtremeLuck"], cfg) {
-        rolls *= 2.0;
-        luck_rolls = 2.0;
-    }
-    if db.flag(&["Unexciting"], cfg) {
-        rolls = 0.0;
-        luck_rolls = 0.0;
-    }
-    (chance, rolls, luck_rolls + 2.0)
-}
-
-fn is_elemental_kind(kind: &str) -> bool {
-    matches!(kind, "Fire" | "Cold" | "Lightning")
 }
 
 /// Sets the average of one type of damage after mitigation. For a hit that is not critical, it
@@ -364,14 +299,46 @@ fn record_type(
     }
 }
 
+/// Writes `breakdown[damageType]` and its effective DPS modifier. Without a trace, the skill cannot
+/// deal the type.
+fn record_trace(out: &mut Poe1CalcOutput, kind: &str, trace: Option<TypeTrace<'_>>) {
+    let Some(b) = out.breakdown() else {
+        return;
+    };
+    let Some(trace) = trace else {
+        breakdown::cannot_deal(b, kind);
+        return;
+    };
+    breakdown::set_type(b, kind, trace.lines, trace.rows);
+    if let Some(lines) = trace.eff_mult {
+        b.set(format!("{kind}EffMult"), lines);
+    }
+}
+
+/// Sets `allMult` and the rolls of a type of the hit of a skill that is not an attack.
+fn record_rolls(out: &mut Poe1CalcOutput, all_mult: f64, rolls: f64, crit_mult: Option<f64>) {
+    out.set("allMult", all_mult);
+    out.set("DamageRolls", rolls);
+    if crit_mult.is_some() {
+        out.set("CritDamageRolls", rolls);
+    }
+}
+
+/// The base damage lines of each type and the hit multipliers, for the breakdowns of a pass.
+struct PassTrace<'t> {
+    base_lines: [Vec<String>; 5],
+    scale: &'t HitScale,
+}
+
+/// Totals of one pass, and the unmitigated average physical damage.
 fn eval_hit_pass(
     env: &Env<'_>,
     skill: &MainSkill<'_>,
     base_calc: &DamageCalc<'_>,
-    crit_mult: Option<f64>,
-    hit_scale: f64,
+    (crit_mult, hit_scale): (Option<f64>, f64),
     out: &mut Poe1CalcOutput,
-) -> (f64, f64, f64, f64) {
+    pass_trace: Option<&PassTrace<'_>>,
+) -> (Totals, f64) {
     let can_hit = base_calc.cfg.flags.contains(ModFlags::HIT);
     let mut pass_cfg = base_calc.cfg.clone();
     pass_cfg
@@ -383,25 +350,36 @@ fn eval_hit_pass(
         table: base_calc.table,
         base: base_calc.base,
     };
-    let mut total = 0.0;
+    let mut totals = Totals::default();
     let mut phys_raw = 0.0;
-    let mut total_min = 0.0;
-    let mut total_max = 0.0;
     for (index, kind) in DAMAGE_TYPES.iter().enumerate() {
         let blocked = !can_hit
             || base_calc
                 .db
                 .flag(&[&format!("DealNo{kind}"), "DealNoDamage"], &pass_cfg);
+        let mut trace = pass_trace.map(|pass| TypeTrace {
+            scale: pass.scale,
+            lines: pass.base_lines[index].clone(),
+            rows: Vec::new(),
+            eff_mult: None,
+        });
         let (average, raw_avg, min, max, rolls) = if blocked {
             (0.0, 0.0, 0.0, 0.0, 0.0)
         } else {
-            type_average(&calc, env, index, crit_mult, hit_scale)
+            type_average(&calc, env, index, (crit_mult, hit_scale), trace.as_mut())
         };
-        if !skill.is_attack() && !blocked {
-            out.set("allMult", base_calc.table.kept[index] * hit_scale);
-            out.set("DamageRolls", rolls);
-            if crit_mult.is_some() {
-                out.set("CritDamageRolls", rolls);
+        if let Some(trace) = trace {
+            record_trace(out, kind, (!blocked).then_some(trace));
+        }
+        if !blocked {
+            totals.rolls = rolls;
+            if !skill.is_attack() {
+                record_rolls(
+                    out,
+                    base_calc.table.kept[index] * hit_scale,
+                    rolls,
+                    crit_mult,
+                );
             }
         }
         let range = (min, max);
@@ -415,11 +393,11 @@ fn eval_hit_pass(
         if *kind == "Physical" {
             phys_raw = raw_avg;
         }
-        total += average;
-        total_min += min;
-        total_max += max;
+        totals.average += average;
+        totals.min += min;
+        totals.max += max;
     }
-    (total, phys_raw, total_min, total_max)
+    (totals, phys_raw)
 }
 
 /// Sets the per-type averages and returns the average hit, including critical strikes.
@@ -435,6 +413,9 @@ pub(super) fn average_hit(
         for kind in DAMAGE_TYPES {
             out.set(&format!("{kind}CritAverage"), 0.0);
             out.set(&format!("{kind}HitAverage"), 0.0);
+            if let Some(b) = out.breakdown() {
+                breakdown::cannot_deal(b, kind);
+            }
         }
         out.set("impaleStoredHitAvg", 0.0);
         if !skill.is_attack() {
@@ -444,29 +425,70 @@ pub(super) fn average_hit(
         return 0.0;
     }
     let table = ConversionTable::build(db, cfg);
-    let mut base = [(0.0, 0.0); 5];
-    for (index, slot) in base.iter_mut().enumerate() {
-        *slot = base_range(env, skill, db, cfg, index);
-    }
-    let hit_scale = double_triple_mult(env, db, cfg, crit, out)
-        * RuthlessBlows::new(env, db, cfg).hit_effect()
-        * super::timing::warcry::hit_multiplier(db, out);
+    let parts: [BaseDamage; 5] =
+        std::array::from_fn(|index| base_damage(env, skill, db, cfg, index));
+    let base = parts.map(|part| part.total());
+    let (double, triple) = double_triple(env, db, cfg, crit, out);
+    let ruthless = RuthlessBlows::new(env, db, cfg).hit_effect();
+    let (warcry, fist_of_war, max_hit) = super::timing::warcry::hit_effects(db, out);
+    let hit_scale =
+        (1.0 + double / 100.0 + 2.0 * triple / 100.0) * ruthless * (warcry * fist_of_war);
+    let scale = HitScale {
+        double,
+        triple,
+        ruthless,
+        fist_of_war,
+        warcry: (warcry, max_hit),
+    };
+    let pass_trace = out.breakdowns.is_some().then(|| PassTrace {
+        base_lines: parts.map(|part| breakdown::base_lines(&part)),
+        scale: &scale,
+    });
     let base_calc = DamageCalc {
         db,
         cfg,
         table: &table,
         base,
     };
-    let (crit_total, phys_raw_crit, _, _) =
-        eval_hit_pass(env, skill, &base_calc, Some(crit_mult), hit_scale, out);
-    let (hit_total, phys_raw_hit, hit_min, hit_max) =
-        eval_hit_pass(env, skill, &base_calc, None, hit_scale, out);
-    out.set("TotalMin", hit_min);
-    out.set("TotalMax", hit_max);
+    let crit_pass = (Some(crit_mult), hit_scale);
+    let (crit_totals, phys_raw_crit) = eval_hit_pass(env, skill, &base_calc, crit_pass, out, None);
+    let hit_pass = (None, hit_scale);
+    let (hit_totals, phys_raw_hit) =
+        eval_hit_pass(env, skill, &base_calc, hit_pass, out, pass_trace.as_ref());
+    out.set("TotalMin", hit_totals.min);
+    out.set("TotalMax", hit_totals.max);
     let chance = crit / 100.0;
     out.set(
         "impaleStoredHitAvg",
         phys_raw_crit * chance + phys_raw_hit * (1.0 - chance),
     );
-    hit_total * (1.0 - chance) + crit_total * chance
+    let average = hit_totals.average * (1.0 - chance) + crit_totals.average * chance;
+    if out.breakdowns.is_some() {
+        let crit_lucky = db.flag(&["CritLucky"], cfg);
+        let totals = (&hit_totals, &crit_totals);
+        average_breakdowns(out, totals, (crit, crit_mult, crit_lucky), average);
+    }
+    average
+}
+
+/// The portion of each type of the total damage, and `breakdown.AverageHit`.
+fn average_breakdowns(
+    out: &mut Poe1CalcOutput,
+    (hit, crit): (&Totals, &Totals),
+    (crit_chance, crit_mult, crit_lucky): (f64, f64, bool),
+    average: f64,
+) {
+    let averages = DAMAGE_TYPES.map(|kind| out.stat(&format!("{kind}HitAverage")));
+    let Some(b) = out.breakdown() else {
+        return;
+    };
+    for (kind, own) in DAMAGE_TYPES.into_iter().zip(averages) {
+        if own > 0.0 {
+            breakdown::portion(b, kind, own / hit.average * 100.0);
+        }
+    }
+    let chance = crit_chance / 100.0;
+    if ne(1.0 - chance + chance * crit_mult, 1.0) {
+        breakdown::average_hit(b, (hit, crit), (crit_chance, crit_lucky), average);
+    }
 }

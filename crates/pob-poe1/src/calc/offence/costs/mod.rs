@@ -3,11 +3,13 @@
 use pob_core::mod_db::{EvalConfig, ModStore, ModType};
 
 use super::skill::MainSkill;
-use super::skill::player::Player;
-use crate::calc::buffs::auras::reserved_percent;
-use crate::calc::modlib::{modifier, round, skill_data_num};
+
+mod warnings;
+
+pub(in crate::calc) use self::warnings::{list_unpayable_skills, set_warnings};
+use crate::calc::breakdown::calcs::offence::costs::{self as breakdown, CostSteps};
+use crate::calc::modlib::{self, modifier, round, skill_data_num};
 use crate::calc::output::Poe1CalcOutput;
-use crate::calc::setup::Env;
 
 /// A cost resource of `costs.order`.
 struct Resource {
@@ -15,31 +17,39 @@ struct Resource {
     kind: &'static str,
     upfront: bool,
     percent: bool,
+    /// Name of the resource in the breakdowns.
+    text: &'static str,
 }
 
-const fn res(key: &'static str, kind: &'static str, upfront: bool, percent: bool) -> Resource {
+const fn res(
+    key: &'static str,
+    (kind, text): (&'static str, &'static str),
+    upfront: bool,
+    percent: bool,
+) -> Resource {
     Resource {
         key,
         kind,
         upfront,
         percent,
+        text,
     }
 }
 
 const ORDER: [Resource; 13] = [
-    res("Mana", "Mana", true, false),
-    res("Life", "Life", true, false),
-    res("ES", "ES", true, false),
-    res("Soul", "Soul", true, false),
-    res("Rage", "Rage", true, false),
-    res("ManaPercent", "Mana", true, true),
-    res("LifePercent", "Life", true, true),
-    res("ManaPerMinute", "Mana", false, false),
-    res("LifePerMinute", "Life", false, false),
-    res("ManaPercentPerMinute", "Mana", false, true),
-    res("LifePercentPerMinute", "Life", false, true),
-    res("ESPerMinute", "ES", false, false),
-    res("ESPercentPerMinute", "ES", false, true),
+    res("Mana", ("Mana", "mana"), true, false),
+    res("Life", ("Life", "life"), true, false),
+    res("ES", ("ES", "ES"), true, false),
+    res("Soul", ("Soul", "soul"), true, false),
+    res("Rage", ("Rage", "rage"), true, false),
+    res("ManaPercent", ("Mana", "mana"), true, true),
+    res("LifePercent", ("Life", "life"), true, true),
+    res("ManaPerMinute", ("Mana", "mana/s"), false, false),
+    res("LifePerMinute", ("Life", "life/s"), false, false),
+    res("ManaPercentPerMinute", ("Mana", "mana/s"), false, true),
+    res("LifePercentPerMinute", ("Life", "life/s"), false, true),
+    res("ESPerMinute", ("ES", "ES/s"), false, false),
+    res("ESPercentPerMinute", ("ES", "ES/s"), false, true),
 ];
 
 #[derive(Clone, Copy, Default)]
@@ -177,6 +187,81 @@ impl Ctx<'_> {
         }
     }
 
+    /// Whether the cost has a raw value. The life cost that energy shield replaces has one.
+    fn has_raw(&self, r: &Resource) -> bool {
+        match r.kind {
+            "Mana" => true,
+            "Life" => r.key != "LifePercent" && self.flag("CostESInsteadOfManaOrLife"),
+            _ => false,
+        }
+    }
+
+    /// Writes `breakdown[costName]`.
+    fn record_breakdown(
+        &self,
+        (r, c): (&Resource, &Cost),
+        key: &str,
+        mults: (f64, f64),
+        cost: f64,
+        out: &mut Poe1CalcOutput,
+    ) {
+        if let Some(b) = out.skill_breakdown() {
+            let steps = self.cost_steps(r, c, mults, cost);
+            breakdown::cost(b, &format!("{key}Cost"), &steps);
+        }
+    }
+
+    /// The steps of the cost of one resource, for its breakdown.
+    fn cost_steps(
+        &self,
+        r: &Resource,
+        c: &Cost,
+        (mult, hybrid_life): (f64, f64),
+        cost: f64,
+    ) -> CostSteps<'static> {
+        let kind_cost = format!("{}Cost", r.kind);
+        let soul = r.kind == "Soul";
+        let inc_names: &[&str] = if soul {
+            &[&kind_cost]
+        } else {
+            &[&kind_cost, "Cost"]
+        };
+        let instead_of_mana = self.flag("CostLifeInsteadOfMana");
+        let conversion = match r.kind {
+            "Life" if !instead_of_mana => {
+                Some(hybrid_life + self.sum(&["ManaCostAsLifeCost"]) / 100.0)
+            }
+            "ES" if !instead_of_mana && !self.flag("CostESInsteadOfManaOrLife") => {
+                Some(self.sum(&["ManaCostAsEnergyShieldCost"]) / 100.0)
+            }
+            _ => None,
+        };
+        CostSteps {
+            text: r.text,
+            upfront: r.upfront,
+            percent: r.percent,
+            base: c.base,
+            mult,
+            no_mult: c.no_mult,
+            conversion: conversion.filter(|share| *share != 0.0),
+            inc: self.db.sum(ModType::Inc, inc_names, self.cfg),
+            more_cost: if soul {
+                1.0
+            } else {
+                self.db.more(&["Cost"], self.cfg)
+            },
+            more_type: self.db.more(&[&kind_cost], self.cfg),
+            efficiency: modifier(
+                self.db,
+                self.cfg,
+                &[&format!("{}CostEfficiency", r.kind), "CostEfficiency"],
+            ),
+            total: c.total,
+            hybrid_life: (r.kind == "Mana" && hybrid_life > 0.0).then_some(hybrid_life),
+            cost,
+        }
+    }
+
     /// Second pass: final cost of one resource. Returns the cost and the raw mana cost.
     fn final_cost(&self, r: &Resource, c: &Cost, hybrid_life: f64) -> (f64, f64) {
         let kind_cost = format!("{}Cost", r.kind);
@@ -223,41 +308,39 @@ impl Ctx<'_> {
 
 /// Sets the `*Cost`, `*HasCost`, and `ManaCostRaw` stats. `ManaCostPayablePool` is set by the
 /// caller.
-pub(super) fn calculate(
+pub(in crate::calc::offence) fn calculate(
     skill: &MainSkill<'_>,
     db: &dyn ModStore,
     cfg: &EvalConfig,
     out: &mut Poe1CalcOutput,
 ) {
     let ctx = Ctx { db, cfg };
-    if !ctx.flag("HasNoCost") {
-        let support_mult = MainSkill::support_mana_multiplier(db, cfg);
-        let hybrid_life = ctx.sum(&["HybridManaAndLifeCost_Life"]) / 100.0;
-        let costs = ctx.base_costs(skill, support_mult);
-        for (r, c) in ORDER.iter().zip(&costs) {
-            let key = if r.upfront {
-                r.key.to_owned()
-            } else {
-                r.key.replace("Minute", "Second")
-            };
-            let has = c.base > 0.0 || c.total > 0.0 || c.no_mult > 0.0 || c.final_base > 0.0;
-            out.set_flag(&format!("{key}HasCost"), has);
-            let (cost, raw) = ctx.final_cost(r, c, hybrid_life);
-            out.set(&format!("{key}Cost"), cost);
-            let has_raw = match r.kind {
-                "Mana" => true,
-                // The life cost that energy shield replaces has a raw value.
-                "Life" => r.key != "LifePercent" && ctx.flag("CostESInsteadOfManaOrLife"),
-                _ => false,
-            };
-            if has_raw {
-                out.set(&format!("{key}CostRaw"), raw);
-            }
+    if ctx.flag("HasNoCost") {
+        return;
+    }
+    let support_mult = MainSkill::support_mana_multiplier(db, cfg);
+    let hybrid_life = ctx.sum(&["HybridManaAndLifeCost_Life"]) / 100.0;
+    let costs = ctx.base_costs(skill, support_mult);
+    for (r, c) in ORDER.iter().zip(&costs) {
+        let key = if r.upfront {
+            r.key.to_owned()
+        } else {
+            r.key.replace("Minute", "Second")
+        };
+        let has = c.base > 0.0 || c.total > 0.0 || c.no_mult > 0.0 || c.final_base > 0.0;
+        out.set_flag(&format!("{key}HasCost"), has);
+        let (cost, raw) = ctx.final_cost(r, c, hybrid_life);
+        out.set(&format!("{key}Cost"), cost);
+        if has {
+            ctx.record_breakdown((r, c), &key, (support_mult, hybrid_life), cost, out);
+        }
+        if ctx.has_raw(r) {
+            out.set(&format!("{key}CostRaw"), raw);
         }
     }
 }
 
-fn flag_of(out: &Poe1CalcOutput, name: &str) -> bool {
+pub(super) fn flag_of(out: &Poe1CalcOutput, name: &str) -> bool {
     out.flags.get(name).copied().unwrap_or(false)
 }
 
@@ -368,109 +451,30 @@ pub(super) fn per_second(
         let refund = refund_multiplier(db, cfg, used);
         out.set_flag(&format!("{used}PerSecondHasCost"), true);
         let key = format!("{used}PerSecondCost");
-        out.set(&key, out.stat(&key) + cost * use_speed * refund);
+        let total = out.stat(&key) + cost * use_speed * refund;
+        out.set(&key, total);
+        if let Some(b) = out.skill_breakdown() {
+            let kind = use_kind(skill, db, cfg);
+            breakdown::per_second(b, (r.key, used), (use_speed, kind), refund, total);
+        }
     }
 }
 
-/// Energy shield that pays mana costs.
-fn paying_shield(out: &Poe1CalcOutput) -> f64 {
-    if flag_of(out, "EnergyShieldProtectsMana") {
-        out.stat("EnergyShield")
+/// How the skill is used, for the breakdown of its cost per second.
+fn use_kind(skill: &MainSkill<'_>, db: &dyn ModStore, cfg: &EvalConfig) -> &'static str {
+    if skill.has_flag("trap") {
+        "trap throwing"
+    } else if skill.has_flag("mine") {
+        "mine laying"
+    } else if skill.has_flag("totem") {
+        "totem placement"
+    } else if full_unleash_time(skill, db, cfg).is_some() {
+        "full unleash"
+    } else if modlib::skill_data_flag(db, cfg, "triggered") {
+        "trigger"
+    } else if skill.is_attack() {
+        "attack"
     } else {
-        0.0
+        "cast"
     }
-}
-
-/// Sets `{Life,Mana,Rage,ES}CostWarning` when the cost of the main skill is more than the pool that
-/// pays it (`Calcs.lua:425-443`).
-pub(super) fn set_warnings(env: &Env<'_>, skill: &MainSkill<'_>, out: &mut Poe1CalcOutput) {
-    for cost in unpayable_costs((skill, env), out, out) {
-        out.set_flag(&format!("{cost}Warning"), true);
-    }
-}
-
-/// Sets the lists of the skills that cost more than the pools that pay them
-/// (`Calcs.lua:425-455`).
-pub(in crate::calc) fn list_unpayable_skills(env: &Env<'_>, out: &mut Poe1CalcOutput) {
-    let player = Player::new(env, &env.db, out);
-    for (index, candidate) in player.candidates().iter().enumerate() {
-        let skill = &candidate.skill;
-        let mut costs = Poe1CalcOutput::default();
-        calculate(skill, &candidate.db, &candidate.cfg, &mut costs);
-        let lists = warning_lists((skill, env), out, &costs);
-        if lists.is_empty() {
-            continue;
-        }
-        // Triggers and mirages change the cost. The calculation of the skill has them, but it
-        // takes time.
-        let calculated = warning_lists((skill, env), out, &player.outputs((index, candidate), 0));
-        for list in lists.into_iter().filter(|list| calculated.contains(list)) {
-            let names = out.text.entry(list).or_default();
-            if !names.is_empty() {
-                names.push_str(", ");
-            }
-            names.push_str(&skill.skill.name);
-        }
-    }
-}
-
-/// The names of the warning lists that a skill with the costs `costs` belongs to.
-fn warning_lists(
-    skill: (&MainSkill<'_>, &Env<'_>),
-    out: &Poe1CalcOutput,
-    costs: &Poe1CalcOutput,
-) -> Vec<String> {
-    let flat = unpayable_costs(skill, out, costs)
-        .into_iter()
-        .map(|cost| format!("{cost}WarningList"));
-    let percent = ["Life", "Mana"]
-        .into_iter()
-        .filter(|pool| {
-            let left = out.stat(&format!("{pool}UnreservedPercent"));
-            let cost = costs.stats.get(&format!("{pool}PercentCost"));
-            cost.is_some_and(|&cost| left < cost)
-        })
-        .map(|pool| format!("{pool}PercentCostPercentCostWarningList"));
-    flat.chain(percent).collect()
-}
-
-/// The names of the `costs` of a skill that are more than the pools in `out`. The skill also pays
-/// with what it reserves.
-fn unpayable_costs(
-    (skill, env): (&MainSkill<'_>, &Env<'_>),
-    out: &Poe1CalcOutput,
-    costs: &Poe1CalcOutput,
-) -> Vec<&'static str> {
-    let shield = paying_shield(out);
-    let mut unpayable = Vec::new();
-    for (pool, cost) in [
-        ("LifeUnreserved", "LifeCost"),
-        ("ManaUnreserved", "ManaCost"),
-        ("Rage", "RageCost"),
-        ("EnergyShield", "ESCost"),
-    ] {
-        let extra = if cost == "ManaCost" { shield } else { 0.0 };
-        let missing = costs
-            .stats
-            .get(cost)
-            .map_or(0.0, |cost| cost - extra - out.stat(pool));
-        if missing > 0.0 && reserved(env, skill, pool, out) < missing {
-            unpayable.push(cost);
-        }
-    }
-    unpayable
-}
-
-/// How much of the unreserved pool `pool` the skill reserves as a percentage.
-fn reserved(env: &Env<'_>, skill: &MainSkill<'_>, pool: &str, out: &Poe1CalcOutput) -> f64 {
-    let index = match pool {
-        "ManaUnreserved" => 0,
-        "LifeUnreserved" => 1,
-        _ => return 0.0,
-    };
-    let Some(group) = skill.group() else {
-        return 0.0;
-    };
-    let percent = reserved_percent(env, group, skill.skill)[index];
-    (out.stat(["Mana", "Life"][index]) * percent / 100.0).ceil()
 }

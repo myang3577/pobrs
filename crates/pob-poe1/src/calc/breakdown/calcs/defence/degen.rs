@@ -214,6 +214,7 @@ pub(in crate::calc) fn degen_tables(
     let single = |table| CalcBreakdown {
         lines: Vec::new(),
         tables: vec![table],
+        radius: None,
     };
     b.set_breakdown(total, single(total_table));
     for (kind, table) in DAMAGE_TYPES.into_iter().zip(tables) {
@@ -293,6 +294,7 @@ pub(in crate::calc) fn net_regen(
             CalcBreakdown {
                 lines,
                 tables: vec![table],
+                radius: None,
             },
         );
     }

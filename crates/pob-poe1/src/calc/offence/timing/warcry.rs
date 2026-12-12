@@ -8,6 +8,7 @@ use super::super::skill::MainSkill;
 use super::super::skill_misc::{enabled_skills_where, stored_cooldown_uses};
 use super::duration::raw_duration;
 use super::{SERVER_TICK_RATE, area, calc_cooldown};
+use crate::calc::breakdown::calcs::offence::skill_stats;
 use crate::calc::modlib::{modifier, skill_data_num};
 use crate::calc::output::Poe1CalcOutput;
 use crate::calc::setup::Env;
@@ -111,6 +112,10 @@ pub(super) fn record(
     };
     let effect = modifier(db, cfg, &["WarcryEffect", "BuffEffect"]);
     out.set("WarcryEffectMod", effect * uptime);
+    if let Some(b) = out.skill_breakdown() {
+        let max = max_hit(&env.db);
+        skill_stats::warcry_effect(b, effect, (uptime, max), effect * uptime);
+    }
     out.set(
         "WarcryCastTime",
         cast_time(db, cfg, out.stat("ActionSpeedMod")),
@@ -506,14 +511,16 @@ fn exert_with_cries(
     mods
 }
 
-/// Damage multiplier of hits that warcries exert and Fist of War boosts.
-pub(in super::super) fn hit_multiplier(db: &dyn ModStore, out: &Poe1CalcOutput) -> f64 {
-    let (warcry, fist) = if max_hit(db) {
+/// Damage multipliers of hits from the warcries that exert them and from Fist of War, and whether
+/// they are the maximum effects.
+pub(in super::super) fn hit_effects(db: &dyn ModStore, out: &Poe1CalcOutput) -> (f64, f64, bool) {
+    let max = max_hit(db);
+    let (warcry, fist) = if max {
         ("MaxOffensiveWarcryEffect", "MaxFistOfWarDamageEffect")
     } else {
         ("OffensiveWarcryEffect", "AvgFistOfWarDamageEffect")
     };
-    effect(out, warcry) * effect(out, fist)
+    (effect(out, warcry), effect(out, fist), max)
 }
 
 /// Damage multiplier of ailments from hits that warcries exert and Fist of War boosts.

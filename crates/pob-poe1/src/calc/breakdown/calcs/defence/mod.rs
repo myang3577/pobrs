@@ -4,6 +4,7 @@ pub(in crate::calc) mod avoidance;
 pub(in crate::calc) mod degen;
 pub(in crate::calc) mod drains;
 pub(in crate::calc) mod ehp;
+pub(in crate::calc) mod gem;
 pub(in crate::calc) mod pools;
 pub(in crate::calc) mod recovery;
 pub(in crate::calc) mod reservation;

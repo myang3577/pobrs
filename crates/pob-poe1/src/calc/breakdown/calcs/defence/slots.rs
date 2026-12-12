@@ -88,6 +88,7 @@ impl SlotTables {
                 CalcBreakdown {
                     lines: Vec::new(),
                     tables: vec![table],
+                    radius: None,
                 },
             );
         }

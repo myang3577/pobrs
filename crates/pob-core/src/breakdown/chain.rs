@@ -36,6 +36,17 @@ impl MultiChain {
         self
     }
 
+    /// Adds the increased/reduced and more/less factors.
+    #[must_use]
+    pub fn modifiers(self, inc: f64, more: f64) -> Self {
+        let increased = 1.0 + inc / 100.0;
+        self.factor(
+            format!("{} ^8(increased/reduced)", f(increased, 2)),
+            increased,
+        )
+        .factor(format!("{} ^8(more/less)", f(more, 2)), more)
+    }
+
     /// Sets the last line.
     #[must_use]
     pub fn total(mut self, total: String) -> Self {
