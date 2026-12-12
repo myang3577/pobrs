@@ -4,6 +4,7 @@ use pob_core::build_xml::TreeSpec;
 use pob_data_gen::tree::NodeKind;
 
 use super::paths::{NodeInfo, NodePaths, PowerGraph, depends};
+use super::single_key::KeySource;
 
 /// One node, or one effect of a mastery, and the changes that measure it.
 #[derive(Debug, Clone)]
@@ -21,6 +22,8 @@ pub(super) struct Candidate {
     pub(super) path: Vec<u32>,
     /// Whether the power report lists the node (`TreeTab:IsPowerReportNode`, and masteries).
     pub(super) report: bool,
+    /// Key of the change of the node alone. Candidates with the same key share a calculation.
+    pub(super) key: String,
 }
 
 /// Every node of the tree and of the mounted cluster jewels.
@@ -63,6 +66,7 @@ pub(super) struct CandidateSource<'a> {
     pub(super) graph: &'a PowerGraph<'a>,
     pub(super) spec: &'a TreeSpec,
     pub(super) paths: &'a NodePaths,
+    pub(super) keys: &'a KeySource,
     pub(super) max_depth: Option<u32>,
     /// Whether allocated nodes get a power. Only a single stat measures them.
     pub(super) allocated: bool,
@@ -81,12 +85,13 @@ impl CandidateSource<'_> {
             let allocated = self.spec.nodes.contains(&id)
                 && (info.kind != NodeKind::Mastery || effect.is_some());
             if allocated {
-                if self.allocated && is_report_node(info) && (info.has_stats || effect.is_some()) {
-                    candidates.push(self.allocated_candidate(id, effect));
+                if self.allocated && is_report_node(info) && (info.has_stats() || effect.is_some())
+                {
+                    candidates.push(self.allocated_candidate(id, info, effect));
                 }
             } else if info.kind == NodeKind::Mastery {
                 self.push_mastery(&mut candidates, id, info);
-            } else if info.has_stats
+            } else if info.has_stats()
                 && matches!(
                     info.kind,
                     NodeKind::Normal | NodeKind::Notable | NodeKind::Keystone
@@ -98,7 +103,7 @@ impl CandidateSource<'_> {
         candidates
     }
 
-    fn allocated_candidate(&self, id: u32, effect: Option<u32>) -> Candidate {
+    fn allocated_candidate(&self, id: u32, info: NodeInfo<'_>, effect: Option<u32>) -> Candidate {
         let path = depends(self.graph, self.spec, id);
         Candidate {
             node_id: id,
@@ -107,7 +112,18 @@ impl CandidateSource<'_> {
             points: Some(u32::try_from(path.len()).unwrap_or(u32::MAX).max(1)),
             path,
             report: true,
+            key: self.key(id, info, effect, true),
         }
+    }
+
+    fn key(&self, id: u32, info: NodeInfo<'_>, effect: Option<u32>, allocated: bool) -> String {
+        let effect = effect.map(|effect| {
+            self.graph
+                .tree
+                .mastery_effect_stats(effect)
+                .unwrap_or_default()
+        });
+        self.keys.key(id, info, effect, allocated)
     }
 
     fn push_mastery(&self, candidates: &mut Vec<Candidate>, id: u32, info: NodeInfo<'_>) {
@@ -143,6 +159,7 @@ impl CandidateSource<'_> {
             points,
             path,
             report: is_report_node(info),
+            key: self.key(id, info, effect, false),
         })
     }
 }

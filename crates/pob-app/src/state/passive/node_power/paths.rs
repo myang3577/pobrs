@@ -16,13 +16,20 @@ pub(super) struct PowerGraph<'a> {
     pub(super) subgraphs: Option<&'a ClusterSubgraphs>,
 }
 
-/// Kind, ascendancy, and stats of a node.
+/// Kind, ascendancy, name, and stats of a node.
 #[derive(Debug, Clone, Copy)]
 pub(super) struct NodeInfo<'a> {
     pub(super) kind: NodeKind,
     pub(super) ascendancy: Option<&'a str>,
+    pub(super) name: &'a str,
+    pub(super) stats: &'a [String],
+}
+
+impl NodeInfo<'_> {
     /// Whether the node has stat lines (`node.modKey ~= ""`).
-    pub(super) has_stats: bool,
+    pub(super) const fn has_stats(&self) -> bool {
+        !self.stats.is_empty()
+    }
 }
 
 impl<'a> PowerGraph<'a> {
@@ -31,7 +38,8 @@ impl<'a> PowerGraph<'a> {
             return Some(NodeInfo {
                 kind: node.kind,
                 ascendancy: node.ascendancy_name.as_deref(),
-                has_stats: !node.stats.is_empty(),
+                name: &node.name,
+                stats: &node.stats,
             });
         }
         self.subgraphs?
@@ -41,7 +49,8 @@ impl<'a> PowerGraph<'a> {
             .map(|node| NodeInfo {
                 kind: node.kind,
                 ascendancy: None,
-                has_stats: !node.stats.is_empty(),
+                name: &node.name,
+                stats: &node.stats,
             })
     }
 }

@@ -13,10 +13,14 @@ mod metric;
 #[cfg(test)]
 mod metric_tests;
 mod paths;
+mod single_key;
+#[cfg(test)]
+mod single_key_tests;
 #[cfg(test)]
 mod tests;
 mod types;
 
+use std::collections::HashMap;
 use std::sync::Arc;
 
 use pob_core::build_xml::{BuildDocument, TreeSpec};
@@ -27,13 +31,14 @@ use super::{
     AllocationMode, PassiveAttribute, apply_nodes_allocation, cluster_subgraphs_for,
     forget_node_choices, spec_and_tree,
 };
-use crate::evaluate::{available_workers, evaluate_parallel};
+use crate::evaluate::{available_workers, evaluate_parallel, passive_tree_annotations};
 use crate::state::edit::active_spec_mut;
 use crate::{AppError, AppState, GameBundle, UnifiedCalcOutput, evaluate_build};
 pub(in crate::state) use cache::NodePowerCache;
 use candidates::{Candidate, CandidateSource};
 use metric::{StatFormat, offence_defence, stat_value};
 use paths::{NodePaths, PowerGraph};
+use single_key::KeySource;
 use types::NodePowerCacheKey;
 pub use types::{NodePowerEntry, NodePowerRequest, NodePowerResult, PowerMetric};
 
@@ -147,10 +152,12 @@ impl NodePowerSnapshot {
             PowerMetric::Stat(stat) => Some(stat.as_str()),
             PowerMetric::OffenceDefence => None,
         };
+        let keys = KeySource::new(&passive_tree_annotations(&self.doc, &self.bundle)?, spec);
         let candidates = CandidateSource {
             graph: &graph,
             spec,
             paths: &paths,
+            keys: &keys,
             max_depth: request.max_depth,
             allocated: stat.is_some(),
         }
@@ -164,14 +171,7 @@ impl NodePowerSnapshot {
             stat,
             weapon_set: request.weapon_set,
         };
-        let jobs: Vec<Job<'_>> = candidates
-            .iter()
-            .map(|candidate| Job {
-                candidate,
-                change: Change::Single,
-            })
-            .collect();
-        let singles = measure.all(&jobs, workers);
+        let singles = measure.singles(&candidates, workers);
         let format = stat.map(|stat| StatFormat::of(&self.bundle.display, stat));
         let entries = match (&format, stat) {
             (Some(format), Some(_)) => {
@@ -199,6 +199,27 @@ struct Measure<'a> {
 }
 
 impl Measure<'_> {
+    /// The power of each candidate alone, in candidate order. Candidates with the same key share
+    /// one calculation (`cache[node.modKey]`).
+    fn singles(&self, candidates: &[Candidate], workers: usize) -> Vec<Option<Power>> {
+        let mut first: HashMap<&str, usize> = HashMap::new();
+        let mut jobs = Vec::new();
+        let slots: Vec<usize> = candidates
+            .iter()
+            .map(|candidate| {
+                *first.entry(&candidate.key).or_insert_with(|| {
+                    jobs.push(Job {
+                        candidate,
+                        change: Change::Single,
+                    });
+                    jobs.len() - 1
+                })
+            })
+            .collect();
+        let powers = self.all(&jobs, workers);
+        slots.into_iter().map(|slot| powers[slot]).collect()
+    }
+
     /// The power of each job, in job order. `None` when the change is not valid or its
     /// calculation fails.
     fn all(&self, jobs: &[Job<'_>], workers: usize) -> Vec<Option<Power>> {
