@@ -4,6 +4,8 @@
 {"name":"resourceGainMode","kind":"list","default":"AVERAGE","choices":[{"value":"MIN"},{"value":"AVERAGE","effects":[{"modifier":{"name":"Condition:AverageResourceGain","value":true}}]},{"value":"MAX","effects":[{"modifier":{"name":"Condition:MaxResourceGain","value":true}}]}]}
 {"name":"warcryMode","kind":"list","choices":[{"value":"AVERAGE"},{"value":"MAX","effects":[{"modifier":{"name":"Condition:WarcryMaxHit","value":true}}]}]}
 {"name":"pactMode","kind":"list","choices":[{"value":"AVERAGE"},{"value":"MAX","effects":[{"modifier":{"name":"Condition:PactMaxHit","value":true}}]}]}
+{"name":"aspectOfTheAvianAviansMight","effects":[{"modifier":{"name":"Condition:AviansMightActive","value":true}}]}
+{"name":"aspectOfTheCatCatsAgility","effects":[{"modifier":{"name":"Condition:CatsAgilityActive","value":true}}]}
 {"name":"aspectOfTheSpiderWebStacks","kind":"countAllowZero","zero_applies":true,"effects":[{"modifier":{"mod_type":"LIST","name":"ExtraSkillMod","tags":[{"skillName":"Aspect of the Spider","type":"SkillName"}],"value":{"mod":{"flags":0,"keyword_flags":0,"mod_type":"BASE","name":"Multiplier:SpiderWebApplyStack","tags":[],"value":null}}},"amount":{"input":"aspectOfTheSpiderWebStacks","scale":1}},{"modifier":{"name":"Condition:AspectOfTheSpiderActive","value":true},"amount":{"from":1,"input":"aspectOfTheSpiderWebStacks"}}]}
 {"name":"ActiveBrands","kind":"count","effects":[{"modifier":{"mod_type":"BASE","name":"Multiplier:ConfigActiveBrands"},"amount":{"input":"ActiveBrands","scale":1}}]}
 {"name":"targetBrandedEnemy","default":true,"effects":[{"modifier":{"name":"Condition:TargetingBrandedEnemy","value":true}}]}
@@ -97,3 +99,4 @@
 {"name":"enemyBlockChance","kind":"countAllowZero","zero_applies":true,"effects":[{"modifier":{"mod_type":"BASE","name":"BlockChance"},"enemy":true,"amount":{"input":"enemyBlockChance","scale":1}}]}
 {"name":"enemyEvasion","kind":"countAllowZero","zero_applies":true,"effects":[{"modifier":{"mod_type":"BASE","name":"Evasion"},"enemy":true,"amount":{"input":"enemyEvasion","scale":1}}]}
 {"name":"enemyArmour","kind":"countAllowZero","zero_applies":true,"effects":[{"modifier":{"mod_type":"BASE","name":"Armour"},"enemy":true,"amount":{"input":"enemyArmour","scale":1}}]}
+{"name":"absolutionSkillDamageCountedOnce","effects":[{"modifier":{"name":"Condition:AbsolutionSkillDamageCountedOnce","value":true,"tags":[{"type":"Condition","var":"Combat"}]}}]}

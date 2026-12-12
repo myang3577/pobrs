@@ -265,6 +265,14 @@ impl<'a> ConfigVisibility<'a> {
         }
     }
 
+    /// Whether a modifier of the player reads the multiplier `name` (`multipliersUsed`).
+    #[must_use]
+    pub fn uses_multiplier(&self, name: &str) -> bool {
+        self.usage
+            .get("ifMult")
+            .is_some_and(|names| names.contains(name))
+    }
+
     /// Returns the names of options usable by this build.
     #[must_use]
     pub fn visible_options(&self, doc: &BuildDocument, sections: &[ConfigSection]) -> Vec<String> {

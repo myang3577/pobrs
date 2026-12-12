@@ -43,8 +43,13 @@ pub struct AllocationCounts {
     /// Without a loaded tree this falls back to `total`, which counts class start and ascendancy
     /// nodes too.
     pub points: usize,
-    /// Allocated ascendancy points (excluding ascendancy start nodes).
+    /// Allocated ascendancy points: ascendancy nodes without the start nodes, the `PoE` 1
+    /// Ascendant choice nodes, and the `PoE` 2 nodes that cost no point. `PoE` 1 counts the
+    /// secondary ascendancy nodes too, as upstream does.
     pub ascendancy: usize,
+    /// Allocated secondary ascendancy (`PoE` 1 bloodline) points. Only the warnings read it.
+    #[serde(skip)]
+    pub secondary_ascendancy: usize,
     /// Total allocated nodes (including start nodes and cluster jewel nodes).
     pub total: usize,
     /// Passive points that count toward [`Self::max_points`]. It is [`Self::points`] for `PoE` 1.
@@ -74,12 +79,18 @@ pub struct AllocationCounts {
 
 impl AllocationCounts {
     /// Warnings about points that are over their budgets, and about weapon set points that are
-    /// left (upstream `Build:EstimatePlayerProgress`). There is no warning about ascendancy
-    /// points, because the count includes nodes that cost no point.
+    /// left (upstream `Build:EstimatePlayerProgress`).
     pub(super) fn warnings(&self) -> Vec<String> {
         let mut warnings = Vec::new();
-        if self.budget_points > usize::try_from(self.max_points).unwrap_or(usize::MAX) {
+        let max = |budget: u32| usize::try_from(budget).unwrap_or(usize::MAX);
+        if self.budget_points > max(self.max_points) {
             warnings.push("You have too many passive points allocated".to_owned());
+        }
+        if self.ascendancy > max(self.max_ascendancy) {
+            warnings.push("You have too many ascendancy points allocated".to_owned());
+        }
+        if self.secondary_ascendancy > max(self.max_ascendancy) {
+            warnings.push("You have too many secondary ascendancy points allocated".to_owned());
         }
         if let Some(sets) = &self.weapon_sets {
             warnings.extend(sets.warnings());
@@ -148,26 +159,41 @@ fn weapon_set_counts(
     }
 }
 
-/// Counts the allocated nodes of `spec` and returns the counts and the allocated node ids.
+/// Counts the allocated nodes of `spec` and returns the counts and the allocated node ids
+/// (`PassiveSpec:CountAllocNodes`).
 pub(crate) fn count_nodes(
     spec: &TreeSpec,
     tree: Option<&PassiveTreeData>,
 ) -> (AllocationCounts, HashSet<u32>) {
     let mut seen = HashSet::with_capacity(spec.nodes.len());
     let mut counts = AllocationCounts::default();
+    let secondary = |name: &str| {
+        tree.is_some_and(|tree| {
+            tree.alternate_ascendancies
+                .iter()
+                .any(|asc| asc.upstream_id == name)
+        })
+    };
     for &id in &spec.nodes {
         if !seen.insert(id) {
             continue;
         }
         counts.total += 1;
         if let Some(node) = tree.and_then(|t| t.node(id)) {
-            if matches!(node.kind, NodeKind::ClassStart | NodeKind::AscendancyStart) {
+            if matches!(node.kind, NodeKind::ClassStart | NodeKind::AscendancyStart)
+                || node.free_allocate
+            {
                 continue;
             }
-            if node.ascendancy_name.is_some() {
-                counts.ascendancy += 1;
-            } else {
-                counts.points += 1;
+            match &node.ascendancy_name {
+                Some(_) if node.multiple_choice_option => {}
+                Some(name) if secondary(name) => {
+                    counts.secondary_ascendancy += 1;
+                    // `PoE` 1 counts them as ascendancy points too; `PoE` 2 has none.
+                    counts.ascendancy += 1;
+                }
+                Some(_) => counts.ascendancy += 1,
+                None => counts.points += 1,
             }
         } else if id >= CLUSTER_NODE_ID_MIN {
             counts.points += 1;

@@ -86,7 +86,7 @@ pub(super) struct TestNode<'a> {
 pub(super) fn marauder_tree(nodes: &[TestNode<'_>]) -> Result<PassiveTreeData, serde_json::Error> {
     let node = |node: &TestNode<'_>| -> Value {
         json!({
-            "mastery_effect_ids": [], "id": node.id, "name": node.name, "kind": node.kind,
+            "mastery_effect_ids": [], "free_allocate": false, "id": node.id, "name": node.name, "kind": node.kind,
             "ascendancy_name": node.ascendancy, "class_start_index": null, "group_id": node.id,
             "orbit": 0, "orbit_index": 0, "out_edges": [], "in_edges": [], "stats": node.stats,
             "grant_passive_points": 0

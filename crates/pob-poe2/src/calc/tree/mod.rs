@@ -39,25 +39,28 @@ pub(super) fn active_spec(doc: &BuildDocument) -> Option<&TreeSpec> {
 }
 
 /// Allocated sockets of the active weapon set whose jewels are not over their `Limited to`
-/// count. With `ignore_limits`, every allocated socket of the weapon set.
+/// count, and the limit key of each jewel that is over it. With `ignore_limits`, every allocated
+/// socket of the weapon set.
 fn active_sockets(
     doc: &BuildDocument,
     spec: &TreeSpec,
     skipped: &BTreeSet<u32>,
     ignore_limits: bool,
-) -> BTreeSet<u32> {
+) -> (BTreeSet<u32>, Vec<String>) {
     let mut active: BTreeSet<u32> = spec
         .nodes
         .iter()
         .filter(|id| !skipped.contains(id))
         .copied()
         .collect();
-    if !ignore_limits {
-        for socket in over_limit_sockets(doc, spec, &active) {
-            active.remove(&socket);
-        }
+    if ignore_limits {
+        return (active, Vec::new());
     }
-    active
+    let over_limit = over_limit_sockets(doc, spec, &active);
+    for socket in over_limit.keys() {
+        active.remove(socket);
+    }
+    (active, over_limit.into_values().collect())
 }
 
 /// Adds the mods of the allocated nodes and the jewels in allocated sockets.
@@ -75,7 +78,8 @@ pub(super) fn apply_tree(
     count_notables(env, tree, spec);
     let skipped = inactive_weapon_set_nodes(doc, spec);
     let ignore_limits = env.config.flag("ignoreJewelLimits").unwrap_or(false);
-    let active_sockets = active_sockets(doc, spec, &skipped, ignore_limits);
+    let (active_sockets, over_limit) = active_sockets(doc, spec, &skipped, ignore_limits);
+    env.calc_warnings.jewel_limit = over_limit;
     let (small_percent, time_lost_radius_inc) = tree_node_inc_totals(tree, doc, spec, &skipped);
     let jewels = RadiusJewels::collect(
         doc,

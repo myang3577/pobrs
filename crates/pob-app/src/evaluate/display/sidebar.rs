@@ -1,6 +1,6 @@
 //! Rows of the stat sidebar (`Build.lua` `RefreshStatList` and `AddDisplayStatList`).
 
-use pob_core::Game;
+use pob_core::{FullDpsPart, Game};
 use pob_data_gen::display::{
     DisplayData, DisplayLine, DisplayNote, DisplayStat, NumberFormat, StatSuffix, group_thousands,
 };
@@ -8,6 +8,7 @@ use serde::Serialize;
 
 use super::actor::Actor;
 use super::breakdowns::supported_breakdown;
+use super::warnings;
 use crate::evaluate::{AllocationCounts, UnifiedCalcOutput};
 
 /// The stat that starts a section of the sidebar, and the title of the section. Upstream has gaps
@@ -90,6 +91,9 @@ pub struct SidebarRow {
     pub text: String,
     /// Text in parentheses after the value.
     pub note: Option<String>,
+    /// Line under a Full DPS skill row: the part of the skill, or the minion and its skill
+    /// (`skillPart`). `None` for other rows.
+    pub skill_part: Option<String>,
     /// Whether the value is bad, such as a negative resistance or a cost that is too high.
     pub negative: bool,
     /// Output name of the breakdown of the value.
@@ -118,7 +122,12 @@ pub fn sidebar_view(
     let player = Actor::player(output);
     view.player = ActorSidebar::new(data.game, player).sections(&data.sidebar);
     add_warnings(&mut view.warnings, &data.sidebar, &player);
-    view.warnings.extend(points.warnings());
+    let calc_warnings = &output.calc_warnings;
+    let later = warnings::aspect_warning(calc_warnings)
+        .into_iter()
+        .chain(warnings::item_warnings(data.game, calc_warnings))
+        .chain(points.warnings());
+    add_new(&mut view.warnings, later);
     view
 }
 
@@ -127,11 +136,16 @@ fn add_warnings(warnings: &mut Vec<String>, lines: &[DisplayLine], actor: &Actor
         DisplayLine::Stat(stat) | DisplayLine::Comparison(stat) => Some(stat),
         _ => None,
     });
-    for warning in stats
+    let found = stats
         .filter_map(|stat| stat_warning(stat, actor))
         .chain(cost_warnings(actor))
-        .chain(flag_warnings(actor))
-    {
+        .chain(flag_warnings(actor));
+    add_new(warnings, found);
+}
+
+/// Adds the warnings that are not in the list yet (`InsertIfNew`).
+fn add_new(warnings: &mut Vec<String>, found: impl IntoIterator<Item = String>) {
+    for warning in found {
         if !warnings.contains(&warning) {
             warnings.push(warning);
         }
@@ -265,6 +279,7 @@ impl<'a> ActorSidebar<'a> {
             color: stat.color.clone(),
             text: format.format(stat.scale.apply(value), self.strip_zeros),
             note: self.note(stat, value),
+            skill_part: None,
             negative: self.is_negative(stat, value),
             breakdown: self.breakdown(stat.breakdown.as_deref().unwrap_or(&name)),
             scale: stat.scale.factor(),
@@ -314,6 +329,7 @@ impl<'a> ActorSidebar<'a> {
             color: note.color.clone(),
             text: format!("{}%", group_thousands(&value.to_string())),
             note: Some(note.val.clone()),
+            skill_part: None,
             negative: false,
             scale: 1.0,
             lower_is_better: false,
@@ -333,20 +349,31 @@ impl<'a> ActorSidebar<'a> {
             .enumerate()
             .map(|(index, part)| SidebarRow {
                 key: format!("SkillDPS:{index}"),
-                label: if (part.count - 1.0).abs() < f64::EPSILON {
-                    part.name.clone()
-                } else {
-                    format!("{}x {}", part.count, part.name)
-                },
+                label: skill_label(part),
                 color: Some("CUSTOM".to_owned()),
                 text: format.format(part.dps, self.strip_zeros),
                 note: part.source.as_ref().map(|source| format!("from {source}")),
+                skill_part: part.skill_part.clone(),
                 negative: false,
                 breakdown: self.breakdown("FullDPS"),
                 scale: 1.0,
                 lower_is_better: false,
             })
             .collect()
+    }
+}
+
+/// The label of a part of Full DPS: the count of two or more, the name, and the trigger.
+fn skill_label(part: &FullDpsPart) -> String {
+    let trigger = part
+        .trigger
+        .as_deref()
+        .filter(|trigger| !trigger.is_empty())
+        .map_or_else(String::new, |trigger| format!(" ({trigger})"));
+    if part.count >= 2.0 {
+        format!("{}x {}{trigger}", part.count, part.name)
+    } else {
+        format!("{}{trigger}", part.name)
     }
 }
 

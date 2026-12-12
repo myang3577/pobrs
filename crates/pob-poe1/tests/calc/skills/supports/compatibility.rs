@@ -26,7 +26,7 @@ fn gem_of(skill: &Value) -> Value {
     json!({"additional_granted_effect_ids": [], "id": format!("Gem{}", skill["id"].as_str().unwrap_or_default()),
            "name": skill["id"], "granted_effect_id": skill["id"],
            "secondary_granted_effect_id": null, "tags": [], "req_str": 0,
-           "req_dex": 0, "req_int": 0, "natural_max_level": 20,
+           "req_dex": 0, "req_int": 0, "natural_max_level": 20, "is_lineage": false,
            "is_support": skill["is_support"]})
 }
 
@@ -254,7 +254,7 @@ fn dual_support_data() -> Result<GameDataBundle, serde_json::Error> {
     let gem = |id: &str, secondary: Option<&str>, is_support: bool| {
         json!({"additional_granted_effect_ids": [], "id": format!("Gem{id}"), "name": id, "granted_effect_id": id,
                "secondary_granted_effect_id": secondary, "tags": [], "req_str": 0,
-               "req_dex": 0, "req_int": 0, "natural_max_level": 20, "is_support": is_support})
+               "req_dex": 0, "req_int": 0, "natural_max_level": 20, "is_lineage": false, "is_support": is_support})
     };
     let gems = vec![
         gem("Slam", None, false),

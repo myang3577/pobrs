@@ -4,6 +4,7 @@
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::sync::Arc;
 
+use pob_core::CalcWarnings;
 use pob_core::build_xml::{BuildDocument, TreeSpec};
 use pob_core::mod_db::{ItemInfo, Mod, ModDB, ModList, ModStore, ModTag, ModValue};
 use pob_data_gen::game_data::{GameDataBundle, GemDef};
@@ -33,9 +34,40 @@ pub fn equipment_slot_available(slot: &str, tree_version: &str, third_ring: bool
     }
 }
 
+/// Equipped items that the build can use, and the slots and items that cannot be used.
+pub(super) struct UsableItems {
+    /// Items that the build uses.
+    pub(super) entries: ItemEntries,
+    /// Slots that an item or a passive disables.
+    pub(super) disabled: BTreeSet<String>,
+    /// Items in the disabled slots.
+    pub(super) unworn: ItemEntries,
+    /// The limit key of each jewel that is over its limit.
+    pub(super) over_limit_jewels: Vec<String>,
+}
+
+impl UsableItems {
+    /// The problems of the items: the jewels over their limits and the missing anoints.
+    pub(super) fn warnings(
+        &self,
+        options: &ItemBases,
+        tree: &PassiveTreeData,
+        spec: &TreeSpec,
+    ) -> CalcWarnings {
+        let items = self
+            .entries
+            .iter()
+            .map(|(item, parsed, _)| (item.slot.as_str(), parsed));
+        CalcWarnings {
+            jewel_limit: self.over_limit_jewels.clone(),
+            missing_anoint: gear::missing_anoints(items, options, tree, spec),
+            ..CalcWarnings::default()
+        }
+    }
+}
+
 /// Equipped items that the build can use: `Ring 3` only when the tree grants it, and abyssal
-/// jewels only in existing sockets. Also returns the slots that an item or a passive disables,
-/// and the items in them.
+/// jewels only in existing sockets.
 pub(super) fn usable_items(
     doc: &BuildDocument,
     spec: &TreeSpec,
@@ -43,14 +75,15 @@ pub(super) fn usable_items(
     data: &GameDataBundle,
     options: &ItemBases,
     config: &Config,
-) -> (ItemEntries, BTreeSet<String>, ItemEntries) {
+) -> UsableItems {
     let allow_ring3 = tree_allows_third_ring(tree, spec);
-    let entries: Vec<_> =
-        gear::equipped_parsed(doc, spec, options, config.flag("ignoreJewelLimits"))
-            .into_iter()
-            .filter(|(slot, _, _)| equipment_slot_available(slot, &tree.tree_version, allow_ring3))
-            .map(|(slot, raw_id, parsed)| gear::process_parsed(&slot, raw_id, parsed, data))
-            .collect();
+    let (parsed, over_limit_jewels) =
+        gear::equipped_parsed(doc, spec, options, config.flag("ignoreJewelLimits"));
+    let entries: Vec<_> = parsed
+        .into_iter()
+        .filter(|(slot, _, _)| equipment_slot_available(slot, &tree.tree_version, allow_ring3))
+        .map(|(slot, raw_id, parsed)| gear::process_parsed(&slot, raw_id, parsed, data))
+        .collect();
     let disabled = if config.flag("ignoreItemDisablers") {
         BTreeSet::new()
     } else {
@@ -61,7 +94,12 @@ pub(super) fn usable_items(
     let (entries, unworn) = entries
         .into_iter()
         .partition(|(item, _, _)| !disabled.contains(&item.slot));
-    (gear::filter_abyssal(entries), disabled, unworn)
+    UsableItems {
+        entries: gear::filter_abyssal(entries),
+        disabled,
+        unworn,
+        over_limit_jewels,
+    }
 }
 
 /// The modifiers of the allocated passives that disable items.
@@ -468,6 +506,7 @@ mod tests {
             req_int: 0,
             natural_max_level: 20,
             is_support: false,
+            is_lineage: false,
             listing: pob_data_gen::game_data::GemListing::Listed,
         }
     }

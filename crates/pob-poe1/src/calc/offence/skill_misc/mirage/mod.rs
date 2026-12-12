@@ -22,6 +22,8 @@ use crate::calc::setup::Env;
 /// Summary of Mirage Archer outputs for combining into main skill DPS and `FullDPS`.
 #[derive(Debug, Clone, Default)]
 pub(in super::super) struct MirageSummary {
+    /// Skill flag that the mirages give the skill (`mirageArcher` or `wisp`).
+    pub(in super::super) flag: &'static str,
     pub(in super::super) count: f64,
     pub(in super::super) total_dps: f64,
     pub(in super::super) summary: AilmentSummary,
@@ -49,6 +51,7 @@ impl MirageSummary {
 /// Number of mirages, and the changes to the damage and the speed of the skill in percent.
 struct Mirages {
     source: &'static str,
+    flag: &'static str,
     count: f64,
     damage: f64,
     speed: f64,
@@ -60,6 +63,7 @@ fn mirages(env: &Env<'_>, db: &dyn ModStore, cfg: &EvalConfig) -> Option<Mirages
     if skill_data_flag(db, cfg, "triggeredByMirageArcher") {
         return Some(Mirages {
             source: "Mirage Archer",
+            flag: "mirageArcher",
             count: sum("MirageArcherMaxCount"),
             damage: sum("MirageArcherLessDamage"),
             speed: sum("MirageArcherLessAttackSpeed"),
@@ -74,6 +78,7 @@ fn mirages(env: &Env<'_>, db: &dyn ModStore, cfg: &EvalConfig) -> Option<Mirages
     let chance = wisps.sum(ModType::Base, &["SacredWispsChance"], cfg);
     Some(Mirages {
         source: "Sacred Wisps",
+        flag: "wisp",
         count: wisps.sum(ModType::Base, &["SacredWispsMaxCount"], cfg),
         damage: sum("SacredWispsLessDamage"),
         speed: chance - 100.0,
@@ -114,6 +119,7 @@ pub(in super::super) fn calculate(
         SkillDetails::default(),
     );
     Some(MirageSummary {
+        flag: mirages.flag,
         count: mirages.count,
         total_dps,
         summary,

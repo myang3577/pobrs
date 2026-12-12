@@ -6,6 +6,7 @@ use super::super::outputs::record_base_damage;
 use super::stats::HitStatsInput;
 use crate::calc::damage::TYPES;
 use crate::calc::output::CalcOutput;
+use crate::calc::skill::SkillSetup;
 
 /// Stats of a weapon that are the same for both weapons here.
 const SHARED_STATS: &[&str] = &[
@@ -21,13 +22,17 @@ pub(in crate::calc::offence) fn record(inp: &HitStatsInput<'_>, out: &mut CalcOu
     if !inp.is_attack {
         return;
     }
-    let weapons = if inp.setup.skill_flags.contains("shieldAttack") {
+    for (name, hand) in weapon_names(inp.setup).into_iter().zip(inp.passes) {
+        record_weapon(inp, name, hand, out);
+    }
+}
+
+/// Output names of the weapons of the passes of an attack. A shield attack uses the off hand.
+pub(in crate::calc::offence) fn weapon_names(setup: &SkillSetup) -> [&'static str; 2] {
+    if setup.skill_flags.contains("shieldAttack") {
         ["OffHand", "OffHand"]
     } else {
         ["MainHand", "OffHand"]
-    };
-    for (name, hand) in weapons.into_iter().zip(inp.passes) {
-        record_weapon(inp, name, hand, out);
     }
 }
 

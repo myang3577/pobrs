@@ -85,6 +85,20 @@ fn cast_when_damage_taken_triggers_at_the_support_cooldown() -> TestResult {
     Ok(())
 }
 
+/// Adds the base `Short Bow`, a bow copied from `Rusted Sword`, to the game data JSON `value`.
+pub(super) fn add_short_bow(value: &mut Value) -> Result<(), &'static str> {
+    let bases = value["bases"].as_array_mut().ok_or("missing bases")?;
+    let mut bow = bases
+        .iter()
+        .find(|base| base["name"] == "Rusted Sword")
+        .cloned()
+        .ok_or("missing weapon base")?;
+    bow["name"] = json!("Short Bow");
+    bow["item_type"] = json!("Bow");
+    bases.push(bow);
+    Ok(())
+}
+
 /// Adds a bow attack copied from `TestStrike` with a mana cost and an attack speed bonus.
 fn add_bow_attack(value: &mut Value, id: &str, extra_types: &[&str], cost: f64, speed: f64) {
     let Some(base) = value["skills"]
@@ -105,7 +119,7 @@ fn add_bow_attack(value: &mut Value, id: &str, extra_types: &[&str], cost: f64, 
     skill["levels"][0]["attack_speed_multiplier"] = json!(speed);
     let mut gem = json!({"additional_granted_effect_ids": [], "granted_effect_display_order": [], "listing": "listed", "id": format!("Metadata/Items/Gems/{id}"), "name": id,
         "granted_effect_id": id, "secondary_granted_effect_id": null, "tags": [],
-        "req_str": 0, "req_dex": 0, "req_int": 0, "natural_max_level": 20, "is_support": false});
+        "req_str": 0, "req_dex": 0, "req_int": 0, "natural_max_level": 20, "is_lineage": false, "is_support": false});
     if let Some(gems) = value["gems"].as_array_mut() {
         gems.push(gem.take());
     }
@@ -128,15 +142,7 @@ fn manaforged_output(main: &str, trigger_cooldown: f64) -> CalcResult {
     ] {
         add_bow_attack(&mut value, id, types, cost, speed);
     }
-    let bases = value["bases"].as_array_mut().ok_or("missing bases")?;
-    let mut bow = bases
-        .iter()
-        .find(|b| b["name"] == "Rusted Sword")
-        .cloned()
-        .ok_or("missing weapon base")?;
-    bow["name"] = json!("Short Bow");
-    bow["item_type"] = json!("Bow");
-    bases.push(bow);
+    add_short_bow(&mut value)?;
     let mut bundle: GameDataBundle = serde_json::from_value(value)?;
     set_skill_data(
         &mut bundle,
@@ -444,5 +450,57 @@ fn a_skill_that_triggers_on_death_adds_one_poison_to_full_dps() -> TestResult {
         both.stat("FullDPS"),
         attack.stat("FullDPS") + alone.stat("FullDPS"),
     );
+    Ok(())
+}
+
+#[test]
+fn maloneys_full_dps_uses_the_unique_title() -> TestResult {
+    let mut value = serde_json::to_value(data()?)?;
+    for id in ["IceShot", "SourceShot"] {
+        add_bow_attack(&mut value, id, &[], 0.0, 0.0);
+    }
+    add_short_bow(&mut value)?;
+    let quiver = crate::base_json("Ornate Quiver", "Quiver", &Value::Null, &Value::Null);
+    let bases = value["bases"].as_array_mut().ok_or("missing bases")?;
+    bases.push(quiver);
+    let mut bundle: GameDataBundle = serde_json::from_value(value)?;
+    let support = "SupportTriggerBowSkillOnBowAttack";
+    add_trigger_support(&mut bundle, support, "Maloney's Mechanism", 1.0, Some(1))?;
+    set_skill_data(&mut bundle, "IceShot", "triggeredByUnique", &json!(true))?;
+    add_skill(
+        &mut bundle,
+        &SkillSpec::spell("SourceSpell", "min_fire", [10.0; 2], "FireMin"),
+    )?;
+
+    for (title, source) in [
+        ("Maloney's Mechanism", "SourceShot"),
+        ("Replica Maloney's Mechanism", "SourceSpell"),
+    ] {
+        let gear = [
+            Gear {
+                slot: "Weapon 1",
+                text: item("Short Bow", &[]),
+            },
+            Gear {
+                slot: "Weapon 2",
+                text: format!("Rarity: UNIQUE\n{title}\nOrnate Quiver\nSockets: G-G"),
+            },
+        ];
+        let triggered = group("Weapon 2", &["IceShot", support])
+            .replace("<Skill ", r#"<Skill includeInFullDPS="true" "#);
+        let groups = format!("{}{triggered}", group("", &[source]));
+        let spec = Spec {
+            gear: &gear,
+            groups: &groups,
+            ..Spec::default()
+        };
+        let output = eval_bundle(&spec, &[START_NODE], &bundle)?;
+        let part = output
+            .full_dps_parts
+            .iter()
+            .find(|part| part.name == "IceShot")
+            .ok_or("Ice Shot missing from Full DPS")?;
+        assert_eq!(part.trigger.as_deref(), Some(title));
+    }
     Ok(())
 }

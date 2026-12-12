@@ -238,6 +238,8 @@ pub(super) fn seed_base(env: &mut Env, class: Option<&TreeClass>, constants: &Po
     mods.extend(actor_base_mods(env, constants));
     mods.extend(trap_and_mine_limit_mods(constants));
     mods.extend(tailwind_mods());
+    // Skill slots and lineage support copies (`CalcSetup.lua:1033-1034`).
+    mods.extend([base("SkillSlots", 9.0), base("MaxLineageCount", 1.0)]);
     mods.extend(soul_eater_mods());
     mods.push(aggravated_bleed_mod());
     mods.extend(offence::ancestral_boost_mods());

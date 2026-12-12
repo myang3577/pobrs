@@ -86,6 +86,13 @@ const DEMO_JEWELS: BuildView["jewel_items"] = [
   },
 ];
 
+/** Text outputs of the demo calculation, with the lists of the Calcs tab. */
+const DEMO_STRINGS: Readonly<Record<string, string>> = {
+  BuffList: "Blood Rage, Herald of Ash",
+  CombatList: "3 Frenzy Charges, Onslaught",
+  CurseList: "Vulnerability",
+  MainSkillName: "Cleave",
+};
 function demoAllItems(game: Game): BuildView["all_items"] {
   const ringRaw = "Rarity: RARE\nDoom Bite\nSteel Ring\n+10 to Strength";
   const ringCraft = parseMockItemCraftState(game, ringRaw);
@@ -208,7 +215,7 @@ function demoBuild(game: Game, evaluated: boolean): BuildView {
     full_dps_skills: [],
     non_finite_stats: {},
     stats: evaluated ? stats : {},
-    strings: evaluated ? { MainSkillName: "Cleave" } : {},
+    strings: evaluated ? DEMO_STRINGS : {},
     supported_breakdown_stats: supportedBreakdownStatsForGame(game),
     warnings: [],
     weapon_set1_nodes: [],
