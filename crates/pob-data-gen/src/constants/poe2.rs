@@ -214,6 +214,8 @@ pub struct Poe2CharacterConstants {
     pub max_frenzy_charges: f64,
     /// Maximum endurance charges.
     pub max_endurance_charges: f64,
+    /// Maximum Fortification stacks.
+    pub base_max_fortification: f64,
     /// More stun buildup of physical damage in percent.
     #[serde(rename = "physical_hit_damage_stun_multiplier_+%_final_from_ot")]
     pub physical_hit_damage_stun_multiplier: f64,

@@ -99,6 +99,7 @@ fn destructive_link_gives_the_main_hand_crit_chance_of_the_party_member() -> Tes
 #[test]
 fn flame_link_adds_a_percent_of_the_life_of_the_party_member() -> TestResult {
     let link = "Flame Link\n100\n\
+        219|Skill:FlameLink|FireMin|BASE|-|-|type=GlobalEffect/effectType=Link\n\
         3|Skill:FlameLink|FireMin|BASE|-|-|type=GlobalEffect/effectType=Link,type=PercentStat/actor=parent/percent=1/stat=Life\n---";
     let gear = rusted_sword();
     let without = Spec {
@@ -111,9 +112,10 @@ fn flame_link_adds_a_percent_of_the_life_of_the_party_member() -> TestResult {
         party: &xml,
         ..without
     };
-    // 3 fire damage for each 1% of 1,544 Life, rounded up: 46.32 is 47.
+    // 219, and 3 for each 1% of 1,544 Life rounded up (46.32 is 47). The two lines differ only in
+    // the tag that reads the party member, so the merge of the buff keeps both.
     let added = run(&with, &[START_NODE])?.stat("MainHand.FireMin")
         - run(&without, &[START_NODE])?.stat("MainHand.FireMin");
-    assert_eq!(added, 47.0);
+    assert_eq!(added, 266.0);
     Ok(())
 }

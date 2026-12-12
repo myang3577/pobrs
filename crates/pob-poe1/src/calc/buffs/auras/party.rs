@@ -108,21 +108,21 @@ impl BuffPass {
     /// A warcry or a link of a party member, unless the player has a buff of the name.
     fn party_buff(&mut self, env: &Env<'_>, kind: &str, buff: &AllyBuff) {
         let condition = format!("AffectedBy{}", buff.name.replace(' ', ""));
-        let mut mods = scaled(buff, buff.effect / 100.0, env);
-        if kind == "Link" {
-            mods = mods
-                .into_iter()
-                .filter_map(|m| env.party_member.resolve_link_stats(m))
-                .collect();
-        }
+        let mods = scaled(buff, buff.effect / 100.0, env);
         if !self.player_has(env, &condition) {
             self.conditions.push(format!("AffectedBy{kind}"));
             self.conditions.push(condition);
-            merge_mods(
-                &mut self.merged,
-                format!("{kind}:{}", buff.name),
-                mods.clone(),
-            );
+            let key = format!("{kind}:{}", buff.name);
+            merge_mods(&mut self.merged, key.clone(), mods.clone());
+            // The merge compares the tags that read the party member, so resolve them after it.
+            if kind == "Link"
+                && let Some(merged) = self.merged.get_mut(&key)
+            {
+                *merged = std::mem::take(merged)
+                    .into_iter()
+                    .filter_map(|m| env.party_member.resolve_link_stats(m))
+                    .collect();
+            }
         }
         if kind == "Warcry" {
             self.ally_minion_buff(&buff.name, false, mods, None);

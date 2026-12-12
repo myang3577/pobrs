@@ -68,7 +68,7 @@ pub(super) fn apply_consumable_buffs(env: &mut Env) {
 /// Applies buff and enemy debuff effects after passive, item, custom, and persistent skill mods.
 pub(super) fn apply_buff_effects(env: &mut Env, skill_mods: &[Mod], skill_cfg: &EvalConfig) {
     if env.mode.combat() {
-        apply_fortified(env);
+        apply_fortification(env);
         apply_onslaught(env);
         apply_unholy_might(env);
         combat_buffs::apply(env);
@@ -177,17 +177,65 @@ pub(super) fn apply_consecrated_ground(env: &mut Env) {
     ]);
 }
 
-/// A minimum Fortification, or the Fortification that a party member shares, makes the actor
-/// Fortified (`CalcPerform.lua:667-671`).
-fn apply_fortified(env: &mut Env) {
+/// Fortification (`CalcPerform.lua:667-686`). A minimum Fortification, or the Fortification that
+/// a party member shares, makes the actor Fortified. The stacks reduce the damage of hits.
+fn apply_fortification(env: &mut Env) {
     let cfg = EvalConfig::default();
     let allied = env
         .party_member
         .shared_stat("PartyMemberFortifyEqualToYours", "FortificationStacks")
         .unwrap_or_default();
-    if env.db.sum(ModType::Base, &["MinimumFortification"], &cfg) > 0.0 || allied > 0.0 {
+    let min_sum = env.db.sum(ModType::Base, &["MinimumFortification"], &cfg);
+    if min_sum > 0.0 || allied > 0.0 {
         env.db.state.set_condition("Fortified", true);
     }
+    let fortified = env.db.flag(&["Fortified"], &cfg)
+        || has_condition(env, "Fortified", &cfg)
+        || env
+            .db
+            .sum(ModType::Base, &["Multiplier:Fortification"], &cfg)
+            > 0.0;
+    if !fortified {
+        return;
+    }
+    let number = |env: &Env, name: &str| match env.db.override_val(&[name], &cfg) {
+        Some(ModValue::Number(n)) => Some(n),
+        _ => None,
+    };
+    let max_stacks = number(env, "MaximumFortification")
+        .unwrap_or_else(|| env.db.sum(ModType::Base, &["MaximumFortification"], &cfg));
+    let min_stacks = min_sum.min(max_stacks);
+    let stacks = number(env, "FortificationStacks").unwrap_or(if allied > 0.0 {
+        allied
+    } else if min_stacks > 0.0 {
+        min_stacks
+    } else {
+        max_stacks
+    });
+    env.db.state.set_stat("FortificationStacks", stacks);
+    if !env.db.flag(&["Condition:NoFortificationMitigation"], &cfg) {
+        let scale = 1.0 + env.db.sum(ModType::Inc, &["BuffEffectOnSelf"], &cfg) / 100.0;
+        env.db.add_mod(
+            Mod::number(
+                "DamageTakenWhenHit",
+                ModType::More,
+                -(scale * stacks).floor(),
+            )
+            .with_source("Fortification"),
+        );
+    }
+    if stacks >= max_stacks {
+        env.db
+            .add_mod(Mod::flag("Condition:HaveMaximumFortification"));
+    }
+    let buffs = env
+        .db
+        .state
+        .multipliers
+        .get("BuffOnSelf")
+        .copied()
+        .unwrap_or(0.0);
+    env.db.state.set_multiplier("BuffOnSelf", buffs + 1.0);
 }
 
 fn apply_unholy_might(env: &mut Env) {

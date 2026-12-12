@@ -31,6 +31,9 @@ fn the_fortification_of_a_party_member_makes_the_player_fortified() -> Result<()
         num(&shared, "FireResist")? - num(&unshared, "FireResist")?,
         10.0
     );
+    // Upstream gives the player the 20 stacks of the party member.
+    assert_eq!(num(&shared, "FortificationStacks")?, 20.0);
+    assert!(unshared.number("FortificationStacks").is_none());
     Ok(())
 }
 

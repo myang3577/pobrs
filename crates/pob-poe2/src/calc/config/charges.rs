@@ -376,6 +376,9 @@ pub(in crate::calc) fn calculate(
         other_counts(&ch, out);
         finalize_totals(&ch, out, charge_limits);
         rage(env, out);
+        if let Some(stacks) = env.db.state.stats.get("FortificationStacks") {
+            out.set("FortificationStacks", *stacks);
+        }
     }
     if commit_overrides {
         for m in additions {
