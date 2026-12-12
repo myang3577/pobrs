@@ -7,8 +7,8 @@ use pob_core::build_xml::TreeSpec;
 use pob_data_gen::game_data::LegionData;
 use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeAscendancy};
 use pob_poe1::calc::{
-    TimelessNodeChange, TimelessScanError, TimelessSeedScan, timeless_jewel_kind,
-    timeless_jewel_kinds,
+    TimelessNodeChange, TimelessScanError, TimelessSeedScan, TimelessSmallPassives,
+    timeless_jewel_kind, timeless_jewel_kinds,
 };
 
 use super::radius_jewels::{Scenario, tree};
@@ -111,6 +111,40 @@ fn a_scan_of_some_passives_skips_the_others() -> TestResult {
         Some(&HashSet::from([1, 10, 15])),
     )?;
     assert_eq!(scan.candidate_count(), 1);
+    Ok(())
+}
+
+/// Upstream counts the small passives of the radius for `Total Strength` (`targetSmallNodes`):
+/// attribute passives apart from the others, without notables, keystones, and sockets.
+#[test]
+fn lethal_pride_scan_counts_the_small_passives_of_the_radius() -> TestResult {
+    let bundle = timeless_data("scan-smalls")?;
+    write_table(&bundle, "LethalPride", &vec![0; LETHAL_PRIDE_SEEDS])?;
+    let mut vanity = vec![0; 7901];
+    vanity[5] = 2;
+    vanity.extend([0, 15]);
+    write_table(&bundle, "GloriousVanity", &vanity)?;
+    let tree = with_node(tree()?, 30, "Strength", NodeKind::Normal, None, 11)?;
+    let scan = TimelessSeedScan::new(&bundle, &tree, &spec(&[1, 10]), 2, 10, None)?;
+    assert_eq!(
+        scan.small_passives(),
+        TimelessSmallPassives {
+            attribute: 1,
+            other: 8
+        }
+    );
+    let only = HashSet::from([1, 10, 11, 15, 30]);
+    let scan = TimelessSeedScan::new(&bundle, &tree, &spec(&[1, 10]), 2, 10, Some(&only))?;
+    assert_eq!(
+        scan.small_passives(),
+        TimelessSmallPassives {
+            attribute: 1,
+            other: 1
+        }
+    );
+    // Glorious Vanity changes each small passive by its seed.
+    let scan = TimelessSeedScan::new(&bundle, &tree, &spec(&[1, 10]), 1, 10, None)?;
+    assert_eq!(scan.small_passives(), TimelessSmallPassives::default());
     Ok(())
 }
 

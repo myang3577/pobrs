@@ -3,7 +3,7 @@
 use pob_data_gen::game_data::LegionNodeDef;
 use pob_poe1::calc::{TimelessModRef, TimelessSeedNode};
 
-use super::search::Protection;
+use super::score::Protection;
 use super::tests::{TestResult, filter, finder_state, request};
 use super::*;
 

@@ -2,13 +2,17 @@
 //! types, sockets, and searchable Legion passives, the parallel seed search, and the jewel that
 //! a found seed makes.
 
+mod score;
 mod search;
+mod totals;
 mod types;
 
 #[cfg(test)]
 mod node_filter_tests;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod totals_tests;
 #[cfg(test)]
 mod validation_tests;
 
@@ -28,6 +32,8 @@ pub use types::{
     TimelessNodeOption, TimelessSeedApplied, TimelessSeedMatch, TimelessSeedSearchRequest,
     TimelessSeedSearchResult, TimelessSocketOption,
 };
+
+use totals::{TotalStat, total_stat};
 
 use crate::evaluate::active_spec;
 use crate::state::edit::{active_spec_mut, not_found};
@@ -87,16 +93,7 @@ impl AppState {
                 .collect(),
             sockets: socket_options(&context),
             ascendancy_notables: ascendancy_notables(&context),
-            searchable_mods: selected
-                .searchable_mods(&data.legion)
-                .into_iter()
-                .map(|found| TimelessModOption {
-                    id: found.def.id.clone(),
-                    name: found.def.name.clone(),
-                    stat_lines: found.def.stat_lines.clone(),
-                    is_replacement: found.replaces,
-                })
-                .collect(),
+            searchable_mods: searchable_mods(selected, data),
         })
     }
 
@@ -157,6 +154,27 @@ fn jewel_kind(jewel_type: u8) -> Result<&'static TimelessJewelKind, AppError> {
     timeless_jewel_kind(jewel_type).ok_or_else(|| {
         AppError::InvalidInput(format!("timeless jewel type {jewel_type} is not 1 to 11"))
     })
+}
+
+/// The Legion passives that a search can look for. A total filter comes first and replaces the
+/// additions to its stat (`ignoredMods`).
+fn searchable_mods(kind: &TimelessJewelKind, data: &GameDataBundle) -> Vec<TimelessModOption> {
+    let total = total_stat(kind.id);
+    let mods = kind
+        .searchable_mods(&data.legion)
+        .into_iter()
+        .filter(|found| total.is_none_or(|total| !total.has_member(&found.def.id)))
+        .map(|found| TimelessModOption {
+            id: found.def.id.clone(),
+            name: found.def.name.clone(),
+            stat_lines: found.def.stat_lines.clone(),
+            is_replacement: found.replaces,
+        });
+    total
+        .map(TotalStat::option)
+        .into_iter()
+        .chain(mods)
+        .collect()
 }
 
 fn validate_socket(tree: &PassiveTreeData, socket: u32) -> Result<(), AppError> {

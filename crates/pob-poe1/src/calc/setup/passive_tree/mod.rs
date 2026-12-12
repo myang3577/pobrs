@@ -23,6 +23,6 @@ pub use timeless_catalog::{
     TimelessConqueror, TimelessJewelKind, TimelessModRef, timeless_jewel_kind, timeless_jewel_kinds,
 };
 pub use timeless_scan::{
-    TimelessNodeChange, TimelessScanError, TimelessSeedNode, TimelessSeedScan, active_ascendancy,
-    timeless_radius_nodes, timeless_radius_nodes_with,
+    TimelessNodeChange, TimelessScanError, TimelessSeedNode, TimelessSeedScan,
+    TimelessSmallPassives, active_ascendancy, timeless_radius_nodes, timeless_radius_nodes_with,
 };

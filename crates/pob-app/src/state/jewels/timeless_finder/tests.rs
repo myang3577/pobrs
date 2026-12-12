@@ -33,8 +33,8 @@ type TestNode = (
 /// Notable 16 is next to notable 15.
 /// Keystone 22 is closer to socket 10 than keystone 21. Socket 29712 is a child cluster expansion
 /// socket; socket 99 is a Primalist Charm Socket. Keystone 10661 sits within Large radius of
-/// fixed-area socket 54127.
-const NODES: [TestNode; 13] = [
+/// fixed-area socket 54127. Small passives 17 and 18 are in the Large radius of socket 10.
+const NODES: [TestNode; 15] = [
     (1, "Start", "class_start", None, -9000.0, 0.0, ""),
     (10, "Jewel Socket", "jewel_socket", None, 0.0, 0.0, ""),
     (
@@ -54,6 +54,24 @@ const NODES: [TestNode; 13] = [
         0.0,
         500.0,
         "+7 to Strength",
+    ),
+    (
+        17,
+        "Strength",
+        "normal",
+        None,
+        500.0,
+        500.0,
+        "+10 to Strength",
+    ),
+    (
+        18,
+        "Life",
+        "normal",
+        None,
+        -500.0,
+        0.0,
+        "+10 to maximum Life",
     ),
     (21, "Far Keystone", "keystone", None, 1200.0, 0.0, ""),
     (22, "Iron Grip", "keystone", None, 600.0, 0.0, ""),
@@ -130,8 +148,10 @@ fn legion_def(id: &str, line: &str) -> LegionNodeDef {
 }
 
 /// A `PoE` 1 bundle with the test nodes, Karui Legion passives, and a Lethal Pride table.
-/// Seed 12000 replaces both notables with `karui_notable_strength`, seed 10500 only notable 15.
-/// Every other seed adds `karui_notable_add_dexterity`.
+/// Seed 12000 replaces both notables with `karui_notable_strength`, seed 10500 only notable 15,
+/// and seed 13000 adds `karui_notable_add_strength` to notable 16. Every other seed adds
+/// `karui_notable_add_dexterity`. A Militant Faith table adds `templar_notable_devotion`, but seed
+/// 3000 replaces notable 15 and seed 4000 notable 16 with `templar_notable_zeal`.
 pub(super) fn finder_state(name: &str) -> Result<AppState, Box<dyn std::error::Error>> {
     let nodes: Vec<Value> = NODES
         .iter()
@@ -189,11 +209,14 @@ pub(super) fn finder_state(name: &str) -> Result<AppState, Box<dyn std::error::E
                 sorted_stats: Vec::new(),
                 stats: Vec::new(),
             },
+            legion_def("templar_notable_zeal", "10% increased Area of Effect"),
         ],
         additions: vec![
             legion_def("unused_0", "+1 to Strength"),
             legion_def("unused_1", "+1 to Strength"),
             legion_def("karui_notable_add_dexterity", "+12 to Dexterity"),
+            legion_def("karui_notable_add_strength", "+20 to Strength"),
+            legion_def("templar_notable_devotion", "+5 to Devotion"),
         ],
         ..LegionData::default()
     };
@@ -202,7 +225,14 @@ pub(super) fn finder_state(name: &str) -> Result<AppState, Box<dyn std::error::E
         size: 2,
         size_notable: 1,
         nodes: vec![index(15, 0), index(16, 1)],
-        local_to_global: vec![vec![[0, 337], [1, 338]]; 6],
+        local_to_global: vec![
+            vec![[0, 337], [1, 338]],
+            vec![[0, 337], [1, 338]],
+            vec![[0, 337], [1, 338]],
+            vec![[0, 344]],
+            vec![[0, 337], [1, 338]],
+            vec![[0, 337], [1, 338]],
+        ],
     };
     let dir = std::env::temp_dir().join(format!("pobrs-finder-{name}-{}", std::process::id()));
     fs::create_dir_all(&dir)?;
@@ -210,7 +240,12 @@ pub(super) fn finder_state(name: &str) -> Result<AppState, Box<dyn std::error::E
     table[2000] = 0;
     table[500] = 0;
     table[SEEDS + 2000] = 0;
+    table[SEEDS + 3000] = 3;
     pob_fixtures::write_timeless_table(&dir.join("LethalPride.zip"), &table)?;
+    let mut faith = vec![4_u8; SEEDS * 2];
+    faith[1000] = 0;
+    faith[SEEDS + 2000] = 0;
+    pob_fixtures::write_timeless_table(&dir.join("MilitantFaith.zip"), &faith)?;
     bundle.data.timeless = TimelessLuts::new(dir);
     let mut state = AppState::new();
     state.load_bundle(bundle);
@@ -352,7 +387,11 @@ fn catalog_lists_types_sockets_and_searchable_mods() -> TestResult {
         .collect();
     assert_eq!(
         ids,
-        ["karui_notable_add_dexterity", "karui_notable_strength"]
+        [
+            "total_strength",
+            "karui_notable_add_dexterity",
+            "karui_notable_strength"
+        ]
     );
     assert!(state.timeless_finder_catalog(12).is_err());
     Ok(())

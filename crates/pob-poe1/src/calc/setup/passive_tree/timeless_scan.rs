@@ -63,6 +63,16 @@ pub struct TimelessSeedNode<'a> {
     pub mods: Vec<TimelessModRef<'a>>,
 }
 
+/// Small passives in the radius that a scan reads (`targetSmallNodes`). Every seed of Lethal
+/// Pride, Brutal Restraint, and Militant Faith adds an attribute or Devotion to them.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct TimelessSmallPassives {
+    /// Passives named `Strength`, `Dexterity`, or `Intelligence`.
+    pub attribute: usize,
+    /// Other small passives.
+    pub other: usize,
+}
+
 /// A conquered tree passive with its lookup table entries of every seed.
 struct RadiusNode<'a> {
     node: &'a TreeNode,
@@ -71,8 +81,9 @@ struct RadiusNode<'a> {
 
 /// Where the passives that a seed changes come from.
 enum Source<'a> {
-    /// Legion jewels: the passives in the Large radius.
-    Radius(Vec<RadiusNode<'a>>),
+    /// Legion jewels: the passives in the Large radius whose change depends on the seed, and
+    /// the small passives that the other Legion jewels change in the same way for each seed.
+    Radius(Vec<RadiusNode<'a>>, TimelessSmallPassives),
     /// Abyss jewels: the passives of the lookup table of the socket, and of the path for Zorath.
     Abyss {
         lut: AbyssLut,
@@ -121,9 +132,13 @@ impl<'a> TimelessSeedScan<'a> {
             let lut = data
                 .legion_lut(jewel_type)
                 .map_err(TimelessScanError::Table)?;
-            let source = Source::Radius(radius_nodes(data, tree, &lut, socket, |id| {
-                only.is_none_or(|only| only.contains(&id))
-            }));
+            let include = |id: u32| only.is_none_or(|only| only.contains(&id));
+            let smalls = if jewel_type == GLORIOUS_VANITY {
+                TimelessSmallPassives::default()
+            } else {
+                small_passives(tree, socket, include)
+            };
+            let source = Source::Radius(radius_nodes(data, tree, &lut, socket, include), smalls);
             (kind.item_seed_range(), source)
         } else {
             let lut = data
@@ -176,8 +191,18 @@ impl<'a> TimelessSeedScan<'a> {
     #[must_use]
     pub fn candidate_count(&self) -> usize {
         match &self.source {
-            Source::Radius(nodes) => nodes.len(),
+            Source::Radius(nodes, _) => nodes.len(),
             Source::Abyss { .. } => 0,
+        }
+    }
+
+    /// Small passives in the radius that the scan reads. Glorious Vanity and Abyss jewels have
+    /// none: their seeds decide the change of each small passive.
+    #[must_use]
+    pub fn small_passives(&self) -> TimelessSmallPassives {
+        match &self.source {
+            Source::Radius(_, smalls) => *smalls,
+            Source::Abyss { .. } => TimelessSmallPassives::default(),
         }
     }
 
@@ -186,7 +211,7 @@ impl<'a> TimelessSeedScan<'a> {
     #[must_use]
     pub fn seed_nodes(&self, seed: u32) -> Vec<TimelessSeedNode<'a>> {
         match &self.source {
-            Source::Radius(nodes) => {
+            Source::Radius(nodes, _) => {
                 let offset = self.seed_offset(seed);
                 nodes
                     .iter()
@@ -221,7 +246,7 @@ impl<'a> TimelessSeedScan<'a> {
     pub fn node_change(&self, seed: u32, node_id: u32) -> Option<TimelessNodeChange> {
         let node = self.tree.node(node_id)?;
         let change = match &self.source {
-            Source::Radius(nodes) => {
+            Source::Radius(nodes, _) => {
                 let radius = nodes.iter().find(|radius| radius.node.id == node_id)?;
                 let entry = radius.entries.get(self.seed_offset(seed)?)?;
                 if node.kind == NodeKind::Notable {
@@ -341,6 +366,32 @@ pub fn timeless_radius_nodes_with(
 #[must_use]
 pub fn timeless_radius_nodes(tree: &PassiveTreeData, socket: u32) -> Vec<u32> {
     timeless_radius_nodes_with(&TreeGeometry::new(tree), tree, socket)
+}
+
+/// The small passives in the Large radius of `socket` that `include` keeps. Keystones and
+/// notables are not small passives.
+fn small_passives(
+    tree: &PassiveTreeData,
+    socket: u32,
+    include: impl Fn(u32) -> bool,
+) -> TimelessSmallPassives {
+    let mut smalls = TimelessSmallPassives::default();
+    for node in timeless_radius_nodes(tree, socket)
+        .into_iter()
+        .filter(|&id| include(id))
+        .filter_map(|id| tree.node(id))
+        .filter(|node| !matches!(node.kind, NodeKind::Notable | NodeKind::Keystone))
+    {
+        if matches!(
+            node.name.as_str(),
+            "Strength" | "Dexterity" | "Intelligence"
+        ) {
+            smalls.attribute += 1;
+        } else {
+            smalls.other += 1;
+        }
+    }
+    smalls
 }
 
 /// The passives in the Large radius of `socket` whose change depends on the seed: notables, and
