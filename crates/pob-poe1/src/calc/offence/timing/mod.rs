@@ -17,6 +17,7 @@ pub(super) use self::duration::raw_duration;
 use super::SERVER_TICK_RATE;
 use super::skill::MainSkill;
 use crate::calc::breakdown::calcs::offence::hit as breakdown;
+use crate::calc::breakdown::calcs::offence::skill_stats;
 use crate::calc::buffs::gems;
 use crate::calc::modlib::{modifier, skill_data_flag, skill_data_num};
 use crate::calc::output::Poe1CalcOutput;
@@ -300,14 +301,19 @@ pub(super) fn calculate(
     area::calculate(env, skill, db, cfg, out);
     if skill.has_type("Hex") || skill.has_type("Mark") {
         out.set("CurseEffectMod", modifier(db, cfg, &["CurseEffect"]));
+        if let Some(b) = out.skill_breakdown() {
+            skill_stats::set_mod(b, "CurseEffectMod", (db, cfg), &["CurseEffect"]);
+        }
     }
-    let (cooldown, key) = if skill.has_flag("trap") {
+    let trap = skill.has_flag("trap");
+    let (cooldown, key) = if trap {
         (traps::trap_cooldown(skill, db, cfg), "TrapCooldown")
     } else {
         (calc_cooldown(skill, db, cfg), "Cooldown")
     };
     if let Some(cooldown) = cooldown {
         out.set(key, cooldown);
+        cooldown_breakdown(skill, (db, cfg), (trap, cooldown), out);
     }
     warcry::record(env, skill, db, cfg, out);
     if let Some(base_uses) = skill.stored_uses() {
@@ -317,9 +323,38 @@ pub(super) fn calculate(
             cfg,
         );
         out.set("StoredUses", f64::from(base_uses) + additional);
+        if let Some(b) = out.skill_breakdown() {
+            skill_stats::stored_uses(b, f64::from(base_uses), additional);
+        }
     }
     duration::set_uptimes(skill, db, cfg, out);
     Timing { repeats, cooldown }
+}
+
+/// `breakdown.TrapCooldown` or `breakdown.Cooldown` (`CalcOffence.lua:1309-1337`).
+fn cooldown_breakdown(
+    skill: &MainSkill<'_>,
+    (db, cfg): (&dyn ModStore, &EvalConfig),
+    (trap, cooldown): (bool, f64),
+    out: &mut Poe1CalcOutput,
+) {
+    let Some(b) = out.skill_breakdown() else {
+        return;
+    };
+    let inc = db.sum(ModType::Inc, &["CooldownRecovery"], cfg);
+    let base = skill_data_num(db, cfg, "cooldown").or_else(|| skill.level?.cooldown);
+    if trap {
+        let base = skill_data_num(db, cfg, "trapCooldown")
+            .or(base)
+            .unwrap_or(4.0);
+        skill_stats::trap_cooldown(b, (base, inc), cooldown);
+        return;
+    }
+    let added = db.sum(ModType::Base, &["CooldownRecovery"], cfg);
+    let stored = skill.stored_uses().is_some_and(|uses| uses > 1)
+        || skill_data_num(db, cfg, "VaalStoredUses").is_some_and(|uses| uses > 1.0)
+        || db.sum(ModType::Base, &["AdditionalCooldownUses"], cfg) > 0.0;
+    skill_stats::cooldown(b, (base.unwrap_or(added), inc), !stored, cooldown);
 }
 
 /// Sets `HitTime` and `HitSpeed` of a skill that does not hit once for each use

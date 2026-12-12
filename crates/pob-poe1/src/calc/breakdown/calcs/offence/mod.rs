@@ -1,7 +1,9 @@
 //! Breakdowns of the offence of the main skill (`CalcOffence.lua`, `CalcTriggers.lua`, and
 //! `CalcMirages.lua`).
 
+pub(in crate::calc) mod area;
 pub(in crate::calc) mod crit;
 pub(in crate::calc) mod damage;
 pub(in crate::calc) mod hands;
 pub(in crate::calc) mod hit;
+pub(in crate::calc) mod skill_stats;
