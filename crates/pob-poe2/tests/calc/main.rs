@@ -92,7 +92,7 @@ fn data() -> Result<GameDataBundle, String> {
         "bases": [{
             "implicit_mod_types": [],
             "name": "Test Robe", "item_type": "Body Armour", "tags": [], "req_level": 1,
-            "req_str": 0, "req_dex": 0, "req_int": 0, "hidden": false,
+            "req_str": 0, "req_dex": 0, "req_int": 0, "hidden": false, "granted_skills_have_no_reservation": false,
             "armour": {
                 "armour_min": 0, "armour_max": 0, "evasion_min": 0, "evasion_max": 0,
                 "energy_shield_min": 100, "energy_shield_max": 100, "ward_min": 0,

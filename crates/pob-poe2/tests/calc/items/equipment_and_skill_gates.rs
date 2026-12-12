@@ -34,7 +34,7 @@ pub(crate) fn plain_base(name: &str, item_type: &str) -> Value {
     json!({
         "implicit_mod_types": [],
         "name": name, "item_type": item_type, "tags": [],
-        "req_level": 1, "req_str": 0, "req_dex": 0, "req_int": 0, "hidden": false
+        "req_level": 1, "req_str": 0, "req_dex": 0, "req_int": 0, "hidden": false, "granted_skills_have_no_reservation": false
     })
 }
 
@@ -104,7 +104,7 @@ fn honours_active_flag_for_flask_and_charm() -> Result<(), String> {
     let bases = json!([
         {
             "implicit_mod_types": [],
-            "name": "Thawing Charm", "item_type": "Charm", "tags": [], "req_level": 12, "req_str": 0, "req_dex": 0, "req_int": 0, "hidden": false,
+            "name": "Thawing Charm", "item_type": "Charm", "tags": [], "req_level": 12, "req_str": 0, "req_dex": 0, "req_int": 0, "hidden": false, "granted_skills_have_no_reservation": false,
             "charm": { "life": 0.0, "mana": 0.0, "duration": 3.0, "charges_used": 40.0, "charges_max": 40.0, "buff": ["Immune to Freeze"] }
         },
         life_flask(),
@@ -280,20 +280,25 @@ fn keystones_merged_after_buff_effects() -> Result<(), String> {
     Ok(())
 }
 
-#[test]
-fn shield_skill_disabled_without_shield() -> Result<(), String> {
-    let shield_skill = skill_def(
+/// An attack that needs a shield.
+fn shield_bash() -> Value {
+    skill_def(
         "ShieldBash",
         Some(1.0),
         &["Attack", "Melee", "RequiresShield"],
         &["attack", "melee"],
         &json!([{ "key": "min_phys", "value": 100.0 }, { "key": "max_phys", "value": 100.0 }]),
-    );
+    )
+}
+
+#[test]
+fn shield_skill_disabled_without_shield() -> Result<(), String> {
+    let shield_skill = shield_bash();
     let bases = json!([
         shield_bases()[0],
         {
             "implicit_mod_types": [],
-            "name": "Crude Bow", "item_type": "Bow", "tags": [], "req_level": 1, "req_str": 0, "req_dex": 0, "req_int": 0, "hidden": false,
+            "name": "Crude Bow", "item_type": "Bow", "tags": [], "req_level": 1, "req_str": 0, "req_dex": 0, "req_int": 0, "hidden": false, "granted_skills_have_no_reservation": false,
             "weapon": { "phys_min": 10.0, "phys_max": 20.0, "fire_min": 0.0, "fire_max": 0.0, "cold_min": 0.0, "cold_max": 0.0, "lightning_min": 0.0, "lightning_max": 0.0, "chaos_min": 0.0, "chaos_max": 0.0, "crit_chance_base": 5.0, "attack_rate_base": 1.2, "range": 120.0 }
         }
     ]);
@@ -311,6 +316,44 @@ fn shield_skill_disabled_without_shield() -> Result<(), String> {
     )?;
     assert!(num(&with_shield, "TotalDPS")? > 0.0);
     assert!(num(&with_shield, "CombinedDPS")? > 0.0);
+    Ok(())
+}
+
+/// Upstream writes the trap and mine limits and the flask values after the early return for a
+/// disabled skill (`CalcOffence.lua:693-915`).
+#[test]
+fn disabled_main_skill_has_no_limits_or_flask_values() -> Result<(), String> {
+    let shield_skill = shield_bash();
+    let bases = json!([shield_bases()[0], life_flask()]);
+    let items = |shield: &str| {
+        format!(
+            "<Items activeItemSet=\"1\">\
+             <Item id=\"1\">Rarity: NORMAL\nUltimate Life Flask</Item>\
+             <Item id=\"2\">Rarity: NORMAL\nTower Shield</Item>\
+             <ItemSet id=\"1\"><Slot name=\"Flask 1\" itemId=\"1\"/>{shield}</ItemSet></Items>"
+        )
+    };
+    let skills = json!([shield_skill]);
+    let skill = gem_slot("ShieldBash", false);
+    let keys = [
+        "ActiveTrapLimit",
+        "ActiveMineLimit",
+        "LifeFlaskRecovery",
+        "LifeFlask1MaxCharges",
+    ];
+
+    let disabled = eval_build(&skills, &bases, &items(""), &skill, "")?;
+    for key in keys {
+        assert!(disabled.number(key).is_none(), "{key}");
+    }
+
+    let shield = "<Slot name=\"Weapon 2\" itemId=\"2\"/>";
+    let enabled = eval_build(&skills, &bases, &items(shield), &skill, "")?;
+    // Upstream values of the matrix base builds.
+    assert_eq!(num(&enabled, "ActiveTrapLimit")?, 15.0);
+    assert_eq!(num(&enabled, "ActiveMineLimit")?, 15.0);
+    assert_eq!(num(&enabled, "LifeFlaskRecovery")?, 920.0);
+    assert_eq!(num(&enabled, "LifeFlask1MaxCharges")?, 75.0);
     Ok(())
 }
 
