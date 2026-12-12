@@ -85,12 +85,17 @@ impl AppState {
         let before = self.build.clone();
         match edit(self) {
             Ok(value) => {
+                self.sync_granted_groups();
                 let changed = before.as_ref().map(|(doc, _)| doc) != self.active_build();
                 if let Some((doc, _)) = before.filter(|_| changed) {
                     if let Some((edited, _)) = &mut self.build {
                         edited.discard_orphaned_unmodelled();
                     }
                     let output = self.follow_points();
+                    if output.is_some() {
+                        // A granted gem can take its level from the level that auto mode just set.
+                        self.sync_granted_groups();
+                    }
                     self.history.record(doc);
                     self.invalidate_eval_caches();
                     if let Some(output) = output {

@@ -14,7 +14,11 @@ interface MainSkillSelectProps {
 }
 
 function skillOptionLabel(group: BuildView["skills"][number], index: number): string {
-  const title = group.label ?? group.gems[0]?.name_spec ?? `Group ${index + 1}`;
+  let title = group.gems[0]?.name_spec ?? `Group ${index + 1}`;
+  // A blank label shows the skill, as upstream's `displayLabel` (`CalcSetup.lua:1990-2001`).
+  if (group.label !== null && group.label.trim() !== "") {
+    title = group.label;
+  }
   if (group.slot !== null && group.slot !== "") {
     return `${title} (${group.slot})`;
   }

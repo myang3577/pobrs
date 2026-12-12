@@ -33,7 +33,7 @@ use default_attack::granted_skill_level;
 pub(super) use forms::apply_form;
 pub use granted_effects::has_global_effect;
 pub(super) use granted_effects::{gem_effects, supported_skill};
-pub use groups::{AdoptingGroup, adopting_group};
+pub use groups::with_granted_groups;
 pub(super) use groups::{
     with_item_groups, with_tree_groups, with_usable_item_levels, without_unused_thorns,
 };

@@ -18,7 +18,7 @@ mod tooltip;
 #[cfg(test)]
 mod tooltip_tests;
 
-pub use choices::{SkillChoicesUpdate, group_selected_skills};
+pub use choices::SkillChoicesUpdate;
 pub(crate) use choices::{find_choice_group, swap_calcs_choices};
 pub use edits::{GemCorruption, GemUpdate, PatchField, SkillGroupUpdate};
 pub use groups::{GemPaste, SkillGroupPaste};

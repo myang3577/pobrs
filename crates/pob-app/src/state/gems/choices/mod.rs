@@ -5,12 +5,11 @@ mod group;
 mod tests;
 
 use pob_core::Game;
-use pob_core::build_xml::{BuildDocument, GemSpec, SkillGroup};
+use pob_core::build_xml::{BuildDocument, GemSpec};
 use pob_data_gen::game_data::{GameDataBundle, SkillDef};
 use serde::Deserialize;
 
 pub(crate) use self::group::ChoiceGroup;
-use self::group::choice_gem;
 use super::edits::{PatchField, validate_count};
 use crate::state::AppState;
 use crate::state::edit::{active_skill_set_mut, active_skill_set_ref, not_found, skill_group_mut};
@@ -73,18 +72,10 @@ pub(crate) enum ChoiceTab {
     Calcs,
 }
 
-/// Exchanges the choices of the main output and of the Calcs tab in the groups that have the
-/// choices about the group at `group_index`.
-pub(crate) fn swap_calcs_choices(
-    doc: &mut BuildDocument,
-    group_index: usize,
-    choices: &ChoiceGroup,
-) {
-    let groups = active_skill_set_mut(doc).map_or(&mut [][..], |set| set.groups.as_mut_slice());
-    for (index, group) in groups.iter_mut().enumerate() {
-        if index == group_index || index == choices.index {
-            group.swap_calcs_choices();
-        }
+/// Exchanges the choices of the main output and of the Calcs tab of the group at `group_index`.
+pub(crate) fn swap_calcs_choices(doc: &mut BuildDocument, group_index: usize) {
+    if let Some(group) = active_skill_set_mut(doc).and_then(|set| set.groups.get_mut(group_index)) {
+        group.swap_calcs_choices();
     }
 }
 
@@ -117,7 +108,7 @@ fn update_skill_choices(
     let choices = find_choice_group(doc, &bundle.data, group_index)?;
     let swap = |doc: &mut BuildDocument| {
         if tab == ChoiceTab::Calcs {
-            swap_calcs_choices(doc, group_index, &choices);
+            swap_calcs_choices(doc, group_index);
         }
     };
     swap(doc);
@@ -150,33 +141,7 @@ fn selected_skill(choices: &ChoiceGroup, active: u32) -> Result<u32, AppError> {
             "active skill {active} is not in 1..={count}"
         )));
     }
-    choices
-        .select(active)
-        .ok_or_else(|| invalid("the group that uses the skill has it turned off".to_owned()))
-}
-
-/// The active skills that the group at `group_index` selects in the main output and in the Calcs
-/// tab, as 1-based positions.
-#[must_use]
-pub fn group_selected_skills(
-    doc: &BuildDocument,
-    data: Option<&GameDataBundle>,
-    group_index: usize,
-) -> [u32; 2] {
-    let Some(groups) = active_skill_set_ref(doc).map(|set| &set.groups) else {
-        return [1, 1];
-    };
-    let saved = |index: usize| {
-        let selected =
-            |group: &SkillGroup| [group.main_active_skill, group.main_active_skill_calcs];
-        groups.get(index).map_or([1, 1], selected)
-    };
-    match data.and_then(|data| ChoiceGroup::find(doc, data, group_index)) {
-        Some(choices) if choices.index != group_index => {
-            saved(choices.index).map(|selected| choices.selected(selected).unwrap_or(1))
-        }
-        _ => saved(group_index),
-    }
+    Ok(active)
 }
 
 impl SkillChoicesUpdate {
@@ -224,17 +189,12 @@ impl SkillChoicesUpdate {
 }
 
 impl AppState {
-    /// The gem that has the choices about the gem at `gem_index` of a skill group.
+    /// The gem at `gem_index` of a skill group, which has the choices about its skills.
     pub(super) fn choice_gem_mut(
         &mut self,
         group_index: usize,
         gem_index: usize,
     ) -> Result<&mut GemSpec, AppError> {
-        let doc = self.active_build_ref()?;
-        let gem = (group_index, gem_index);
-        let (group_index, gem_index) = self
-            .bundle(doc.game)
-            .map_or(gem, |bundle| choice_gem(doc, &bundle.data, gem));
         skill_group_mut(self.active_build_mut()?, group_index)?
             .gems
             .get_mut(gem_index)
@@ -248,16 +208,7 @@ impl AppState {
         group_index: usize,
         active: u32,
     ) -> Result<(), AppError> {
-        let doc = self.active_build_ref()?;
-        let choices = self
-            .bundle(doc.game)
-            .and_then(|bundle| ChoiceGroup::find(doc, &bundle.data, group_index))
-            .filter(|choices| choices.index != group_index);
-        let (index, position) = match choices {
-            Some(choices) => (choices.index, selected_skill(&choices, active)?),
-            None => (group_index, active),
-        };
-        skill_group_mut(self.active_build_mut()?, index)?.main_active_skill = position;
+        skill_group_mut(self.active_build_mut()?, group_index)?.main_active_skill = active;
         Ok(())
     }
 

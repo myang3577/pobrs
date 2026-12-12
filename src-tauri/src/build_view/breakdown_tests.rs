@@ -364,48 +364,29 @@ Grants Skill: Level 1 Sigil</Item><ItemSet id="1"><Slot name="Weapon 1" itemId="
 }
 
 #[test]
-fn a_choice_about_an_item_group_changes_the_group_that_adopts_it() -> TestResult {
-    let state = adopted_group_state()?;
-    let main_dps = state
-        .build_view()?
-        .ok_or("missing build view")?
-        .stats
-        .get("TotalDPS")
-        .copied()
-        .ok_or("missing TotalDPS")?;
-    state.update_calcs_skill_choices(1, Some(2), &part(2))?;
-    let groups = state.build_view()?.ok_or("missing build view")?.skills;
-    let selected = groups.iter().map(|group| group.main_active_skill_calcs);
-    // The adopting group has the granted skill after its own two skills.
-    assert_eq!(selected.collect::<Vec<_>>(), [3, 2]);
-    let inspected_dps = state
-        .inspect_calcs(&group_target(1), None)?
-        .stats
-        .get("TotalDPS")
-        .copied()
-        .ok_or("missing inspected TotalDPS")?;
-    assert!(
-        inspected_dps > main_dps * 2.0,
-        "expected GrantedSpell DPS > 2x LegacySpell DPS, got {inspected_dps} vs {main_dps}"
-    );
-    Ok(())
-}
-
-#[test]
 fn the_active_skill_of_an_item_group_changes_the_main_output() -> TestResult {
     let state = adopted_group_state()?;
     let dps = |view: crate::BuildView| view.stats.get("TotalDPS").copied();
-    let before = dps(state.build_view()?.ok_or("missing build view")?).ok_or("no TotalDPS")?;
+    let view = state.build_view()?.ok_or("missing build view")?;
+    // The plain group adopts the group of the staff and its gems (`CalcSetup.lua:1960-1970`).
+    let [group] = view.skills.as_slice() else {
+        return Err("expected one skill group".into());
+    };
+    assert_eq!(group.source.as_deref(), Some("Item:1:Staff"));
+    assert_eq!(
+        group.active_skills,
+        ["Sigil", "LegacySpell", "GrantedSpell"]
+    );
+    let before = dps(view).ok_or("no TotalDPS")?;
     let select = |active: u32| {
         state.update_skill_group(
-            1,
+            0,
             pob_app::SkillGroupUpdate {
                 main_active_skill: Some(active),
                 ..pob_app::SkillGroupUpdate::default()
             },
         )
     };
-    assert!(dps(select(2)?).ok_or("no TotalDPS")? > before * 2.0);
-    assert!(select(3).is_err());
+    assert!(dps(select(3)?).ok_or("no TotalDPS")? > before * 2.0);
     Ok(())
 }

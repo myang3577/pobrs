@@ -27,7 +27,11 @@ import { statusBadge } from "../../shared/status-badge";
 import { withKeys } from "../with-keys";
 
 function groupTitle(group: SkillGroupView): string {
-  return group.label ?? group.gems[0]?.name_spec ?? "Skill group";
+  // A blank label shows the skill, as upstream's `displayLabel` (`CalcSetup.lua:1990-2001`).
+  if (group.label !== null && group.label.trim() !== "") {
+    return group.label;
+  }
+  return group.gems[0]?.name_spec ?? "Skill group";
 }
 
 function formatSpiritNumber(value: number): string {

@@ -214,14 +214,14 @@ fn inactive_row(group_index: usize) -> GroupSpiritReservation {
 }
 
 #[test]
-fn merged_granted_group_keeps_the_input_indices() -> Result<(), String> {
+fn merged_granted_group_has_one_row() -> Result<(), String> {
+    // The first granted group merges into the plain group, so the build has two groups.
     let out = merged_group_output("Weapon 1", 2)?;
     let entries = out.group_spirit_reservations.as_slice();
-    assert_eq!(entries.len(), 3);
+    assert_eq!(entries.len(), 2);
     assert_eq!(entries[0].flat, 12.0);
-    assert_eq!(entries[1], inactive_row(1));
-    assert_eq!(entries[2].group_index, 2);
-    assert_eq!(entries[2].flat, 12.0);
+    assert_eq!(entries[1].group_index, 1);
+    assert_eq!(entries[1].flat, 12.0);
     assert_eq!(num(&out, "SpiritReserved")?, 24.0);
     Ok(())
 }
@@ -239,8 +239,7 @@ fn merged_group_in_swap_slot_reserves_only_in_its_weapon_set() -> Result<(), Str
                 active: true,
                 ..inactive_row(0)
             },
-            inactive_row(1),
-            inactive_row(2)
+            inactive_row(1)
         ]
     );
     assert_eq!(num(&out, "SpiritReserved")?, 0.0);

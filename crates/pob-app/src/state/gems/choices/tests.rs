@@ -5,7 +5,7 @@ use serde_json::json;
 
 use super::super::*;
 use crate::edit_tests::{doc, state_with};
-use crate::tests::bundle;
+use crate::tests::{bundle, bundle_with_tree, tree_fixture};
 use crate::{CalcsSkillTarget, MinionChoices, MinionSource, SkillChoices, calcs_view};
 
 type Failure = Box<dyn std::error::Error>;
@@ -119,9 +119,10 @@ fn minion_choices_follow_the_skill_and_its_gem() -> TestResult {
 #[test]
 fn a_choice_changes_the_last_group_after_a_switch_to_a_shorter_skill_set() -> TestResult {
     let mut state = loaded_state()?;
-    state.set_main_socket_group(3)?;
+    state.set_main_socket_group(2)?;
     state.set_active_skill_set(2)?;
-    assert_eq!(doc(&state)?.meta.main_socket_group, 3);
+    // Upstream keeps the number of the main group in the list (`CalcSetup.lua:1083-1086`).
+    assert_eq!(doc(&state)?.meta.main_socket_group, 1);
 
     state.update_main_skill_choices(&SkillChoicesUpdate {
         stat_set: Some(2),
@@ -229,44 +230,6 @@ fn the_calcs_tab_saves_its_choices_apart_from_the_main_choices() -> TestResult {
 }
 
 #[test]
-fn a_group_that_adopts_an_item_group_has_its_choices() -> TestResult {
-    // The plain group 2 adopts the group of the helmet, which is group 3.
-    let mut state = loaded_state()?;
-    let stat_set = |number| SkillChoicesUpdate {
-        stat_set: Some(number),
-        ..SkillChoicesUpdate::default()
-    };
-    state.set_main_socket_group(2)?;
-    state.update_main_skill_choices(&stat_set(2))?;
-    state.set_main_socket_group(3)?;
-    assert_eq!(choices(&state)?.stat_set, 2);
-    state.update_main_skill_choices(&stat_set(1))?;
-    assert_eq!(choices(&state)?.stat_set, 1);
-
-    state.update_calcs_skill_choices(1, None, &stat_set(1))?;
-    state.update_calcs_skill_choices(2, Some(1), &stat_set(2))?;
-    assert_eq!(calcs_choices(&state, 2)?.stat_set, 2);
-    assert_eq!(choices(&state)?.stat_set, 1);
-
-    let gems = |index: usize| -> Result<_, Failure> {
-        let group = &doc(&state)?.skill_sets[0].groups[index];
-        Ok(group.gems[0].clone())
-    };
-    assert_eq!(gems(1)?.stat_set_indexes["WolvesPlayer"], 1);
-    assert_eq!(gems(1)?.calcs.stat_set_indexes["WolvesPlayer"], 2);
-    assert!(gems(2)?.stat_set_indexes.is_empty() && gems(2)?.calcs.is_empty());
-
-    let stages = GemUpdate {
-        skill_stage_count: PatchField::Set(7),
-        ..GemUpdate::default()
-    };
-    state.update_gem(2, 0, stages)?;
-    let groups = &doc(&state)?.skill_sets[0].groups;
-    assert_eq!(groups[1].gems[0].skill_stage_count, Some(7));
-    Ok(())
-}
-
-#[test]
 fn libraries_list_monsters_and_feed_the_spectre_choices() -> TestResult {
     let mut state = loaded_state()?;
     let ids = |library| -> Vec<String> {
@@ -300,31 +263,35 @@ fn libraries_list_monsters_and_feed_the_spectre_choices() -> TestResult {
 }
 
 #[test]
-fn a_group_in_use_by_an_item_cannot_be_deleted_or_changed() -> TestResult {
+fn a_group_of_an_item_cannot_be_deleted_or_changed() -> TestResult {
     let mut state = loaded_state()?;
     let build = doc(&state)?.clone();
     let groups = &build.skill_sets[0].groups;
-    assert_eq!(group_source(&build, None, &groups[0]), None);
-    let source = group_source(&build, None, &groups[2]).ok_or("no source")?;
-    assert_eq!((source.name.as_str(), source.in_use), ("Cold Crown", true));
-    let lost = group_source(&build, None, &groups[3]).ok_or("no source")?;
-    assert!(!lost.in_use);
+    let sources: Vec<_> = groups
+        .iter()
+        .map(|group| group_source(None, group))
+        .collect();
+    // The plain Wolves group adopts the group of the helmet, and the group of the ring that the
+    // build does not have goes (`CalcSetup.lua:1960-1970`, `:2133-2152`).
+    let cold_crown = GroupSource {
+        name: "Cold Crown, Iron Crown".to_owned(),
+    };
+    assert_eq!(sources, [None, Some(cold_crown)]);
 
-    assert!(state.remove_skill_group(2).is_err());
-    assert!(state.remove_gem(2, 0).is_err());
-    assert!(state.toggle_gem(2, 0).is_err());
+    assert!(state.remove_skill_group(1).is_err());
+    assert!(state.remove_gem(1, 0).is_err());
+    assert!(state.toggle_gem(1, 0).is_err());
     let level = GemUpdate {
         level: Some(3),
         ..GemUpdate::default()
     };
-    assert!(state.update_gem(2, 0, level).is_err());
+    assert!(state.update_gem(1, 0, level).is_err());
     assert_eq!(doc(&state)?, &build);
 
     // The user can use the group, and in PoE 2 can add supports to it.
-    state.set_skill_group_full_dps(2, true)?;
-    state.add_gem(2, &GemPick::named("Wolves"), 1, 0)?;
-    state.remove_gem(2, 1)?;
-    state.remove_skill_group(3)?;
+    state.set_skill_group_full_dps(1, true)?;
+    state.add_gem(1, &GemPick::named("Wolves"), 1, 0)?;
+    state.remove_gem(1, 1)?;
     Ok(())
 }
 
@@ -422,5 +389,82 @@ fn poe1_minions_are_those_of_the_skill_the_spectres_or_an_item_set() -> TestResu
     assert_eq!(guard.selected.as_deref(), Some("4"));
     let names: Vec<_> = guard.options.iter().map(|set| set.name.as_str()).collect();
     assert_eq!(names, ["Default Item Set", "Guard"]);
+    Ok(())
+}
+
+/// The sources of the groups of the active skill set, and the main group number.
+fn sources(state: &AppState) -> Result<(Vec<Option<&str>>, u32), Failure> {
+    let doc = doc(state)?;
+    let sources = doc.skill_sets[0].groups.iter();
+    let sources = sources.map(|group| group.source.as_deref()).collect();
+    Ok((sources, doc.meta.main_socket_group))
+}
+
+#[test]
+fn the_groups_of_items_come_with_the_game_data_and_are_no_edit() -> TestResult {
+    let state = loaded_state()?;
+    let crown = Some("Item:7:Cold Crown, Iron Crown");
+    assert_eq!(sources(&state)?, (vec![None, crown], 1));
+    assert!(!state.is_dirty());
+    assert!(!state.can_undo());
+    Ok(())
+}
+
+#[test]
+fn the_group_of_an_item_goes_with_the_item_and_comes_back_with_undo() -> TestResult {
+    let mut state = loaded_state()?;
+    state.set_main_socket_group(2)?;
+    let with_crown = (vec![None, Some("Item:7:Cold Crown, Iron Crown")], 2);
+    assert_eq!(sources(&state)?, with_crown);
+
+    // The number of the main group stays in the list (`CalcSetup.lua:1083`, `:2133-2152`).
+    state.unequip_slot("Helmet")?;
+    let without_crown = (vec![None], 1);
+    assert_eq!(sources(&state)?, without_crown);
+    state.undo()?;
+    assert_eq!(sources(&state)?, with_crown);
+    state.redo()?;
+    assert_eq!(sources(&state)?, without_crown);
+    Ok(())
+}
+
+#[test]
+fn a_gem_of_the_tree_takes_the_level_that_the_auto_mode_sets() -> TestResult {
+    // The level of a granted gem follows the character level (`getGrantedSkillLevel` with
+    // `build.characterLevel`), and an edit moves that level in the auto mode.
+    let level = |level, requirement| {
+        json!({"level": level, "level_requirement": requirement,
+        "stat_interpolation": [], "cost": {}, "reservation": {}})
+    };
+    let mut game = bundle_with_tree(
+        Game::Poe2,
+        tree_fixture(Game::Poe2, "0_5", "Sorceress", "Grants Skill: Barrier"),
+    )?;
+    game.data = serde_json::from_value(pob_fixtures::complete_game_data(json!({
+        "game": "poe2", "upstream_commit": "test",
+        "skills": [skill("BarrierPlayer", "Barrier",
+            &json!({"origin": "passive", "levels": [level(1, 0), level(2, 2)]}))],
+        "gems": [{"id": "SkillGemBarrier", "name": "Barrier", "granted_effect_id": "BarrierPlayer",
+            "additional_granted_effect_ids": [], "tags": [], "req_str": 0, "req_dex": 0,
+            "req_int": 0, "natural_max_level": 2, "is_support": false}],
+    })))?;
+    let mut state = state_with(
+        r#"<PathOfBuilding2><Build level="1" className="Sorceress" mainSocketGroup="1"
+characterLevelAutoMode="true"/><Tree activeSpec="1"><Spec classId="1" treeVersion="0_5" nodes="1"/></Tree>
+<Skills activeSkillSet="1"><SkillSet id="1"/></Skills></PathOfBuilding2>"#,
+    )?;
+    state.load_bundle(game);
+    assert_eq!(doc(&state)?.meta.level, 1);
+
+    state.toggle_passive_node(2, 0)?;
+    let doc = doc(&state)?;
+    assert_eq!(doc.meta.level, 3);
+    let gems: Vec<_> = doc.skill_sets[0]
+        .groups
+        .iter()
+        .map(|group| &group.gems)
+        .collect();
+    assert_eq!(gems.len(), 1);
+    assert_eq!(gems[0][0].level, Some(2));
     Ok(())
 }

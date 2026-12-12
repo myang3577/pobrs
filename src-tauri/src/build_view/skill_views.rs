@@ -3,7 +3,7 @@
 use pob_app::{
     GemCorruption, GroupSource, GroupSpiritReservation, GroupWeaponSets, gem_is_persistent_buff,
     gem_is_support, gem_part_count, gem_skill, gem_spec_color, group_active_skill_options,
-    group_selected_skills, group_source, is_granted_gem, vaal_gem_skills,
+    group_source, is_granted_gem, vaal_gem_skills,
 };
 use pob_core::Game;
 use pob_core::build_xml::{BuildDocument, SkillGroup};
@@ -149,7 +149,7 @@ fn gem_view(
 
 fn skill_group_view(
     doc: &BuildDocument,
-    (group_index, group): (usize, &SkillGroup),
+    group: &SkillGroup,
     (data, tree): (Option<&GameDataBundle>, Option<&PassiveTreeData>),
     spirit: Option<&GroupSpiritReservation>,
     weapon_sets: Option<GroupWeaponSets>,
@@ -168,8 +168,6 @@ fn skill_group_view(
             (None, None, None)
         };
     let options = group_active_skill_options(game, data, group);
-    let [main_active_skill, main_active_skill_calcs] =
-        group_selected_skills(doc, data, group_index);
     SkillGroupView {
         enabled: group.enabled,
         include_in_full_dps: group.include_in_full_dps,
@@ -177,10 +175,10 @@ fn skill_group_view(
         label: group.label.clone(),
         imbued_support: group.imbued_support.clone(),
         source: group.source.clone(),
-        granted_by: group_source(doc, tree, group),
+        granted_by: group_source(tree, group),
         group_count: group.group_count,
-        main_active_skill,
-        main_active_skill_calcs,
+        main_active_skill: group.main_active_skill,
+        main_active_skill_calcs: group.main_active_skill_calcs,
         active_skills: options.iter().map(|opt| opt.name.clone()).collect(),
         active_skill_gems: options.iter().map(|opt| opt.gem_index).collect(),
         active_skill_part_counts: options.iter().map(|opt| opt.part_count).collect(),
@@ -214,7 +212,7 @@ pub(super) fn skills_view(
             .map(|(index, group)| {
                 let row = spirit.and_then(|rows| rows.iter().find(|r| r.group_index == index));
                 let sets = weapon_sets.and_then(|rows| rows.get(index).copied());
-                skill_group_view(doc, (index, group), data, row, sets)
+                skill_group_view(doc, group, data, row, sets)
             })
             .collect()
     })

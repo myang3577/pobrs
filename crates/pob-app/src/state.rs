@@ -39,8 +39,8 @@ pub use gems::{
     GemRequirements, GemReservation, GemStatSet, GemStatValue, GemTooltip, GemUpdate, GroupSource,
     MonsterLibrary, MonsterOption, PatchField, SkillChoicesUpdate, SkillGroupPaste,
     SkillGroupUpdate, gem_is_persistent_buff, gem_is_support, gem_part_count, gem_ranking_workers,
-    gem_skill, gem_spec_color, group_active_skill_options, group_selected_skills, group_source,
-    is_granted_gem, vaal_gem_skills,
+    gem_skill, gem_spec_color, group_active_skill_options, group_source, is_granted_gem,
+    vaal_gem_skills,
 };
 pub(crate) use gems::{find_choice_group, swap_calcs_choices};
 use history::History;
@@ -72,7 +72,7 @@ pub use passive::{
 use passive::{AnointRankingCache, NodePowerCache};
 pub use sets::{LoadoutSelection, NamedLoadout, SetKind, named_loadouts, set_display_title};
 
-use crate::evaluate::{active_spec, evaluate_with_auto_level};
+use crate::evaluate::{active_spec, evaluate_with_auto_level, sync_granted_groups};
 use crate::{
     AllocationCounts, AppError, BuildSummary, GameBundle, SavedKind, UnifiedCalcOutput,
     allocation_counts, evaluate_shown_build, import_build_input,
@@ -234,11 +234,20 @@ impl AppState {
         self.status()
     }
 
-    /// Stores a game bundle. It replaces the bundle of the same game.
+    /// Stores a game bundle. It replaces the bundle of the same game. A build of the game gets the
+    /// socket groups of its granted skills. This is not an edit: a clean build stays clean.
     pub fn load_bundle(&mut self, bundle: GameBundle) {
-        match bundle.game {
+        let game = bundle.game;
+        match game {
             Game::Poe1 => self.poe1_bundle = Some(Arc::new(bundle)),
             Game::Poe2 => self.poe2_bundle = Some(Arc::new(bundle)),
+        }
+        if self.active_build().is_some_and(|doc| doc.game == game) {
+            let clean = !self.is_dirty();
+            self.sync_granted_groups();
+            if clean && let Some((doc, _)) = &self.build {
+                self.history.mark_clean(doc);
+            }
         }
         self.invalidate_eval_caches();
     }
@@ -391,7 +400,10 @@ impl AppState {
         let mut doc = import_build_input(input)?;
         let output = self
             .bundle(doc.game)
-            .map(|bundle| evaluate_with_auto_level(&mut doc, bundle))
+            .map(|bundle| {
+                sync_granted_groups(&mut doc, bundle)?;
+                evaluate_with_auto_level(&mut doc, bundle)
+            })
             .transpose()?;
         let summary = BuildSummary::from_document(&doc);
         self.replace_build(doc, summary.clone());

@@ -251,23 +251,8 @@ pub fn skill_group_weapon_sets(
 ) -> Vec<GroupWeaponSets> {
     let known = skill::with_known_gems(doc, game.data);
     let doc = known.as_ref().unwrap_or(doc);
-    let granted = skill::with_item_groups(doc, game.data, |name| {
-        super::passives_have_flag(doc, game, name)
-    });
-    let stored = groups(doc);
-    let doc = granted.as_ref().map_or(doc, |granted| &granted.doc);
     let envs = SetEnvs::new(doc, game, CalcMode::Effective);
-    stored
-        .iter()
-        .enumerate()
-        .map(|(index, stored_group)| {
-            let index = granted.as_ref().map_or(Some(index), |granted| {
-                granted.map_group_index(index).map(|(index, _)| index)
-            });
-            let group = index.and_then(|index| groups(doc).get(index));
-            envs.status(group.unwrap_or(stored_group))
-        })
-        .collect()
+    groups(doc).iter().map(|group| envs.status(group)).collect()
 }
 
 /// Returns `doc` with one weapon set for each skill group and with the items of the set that the

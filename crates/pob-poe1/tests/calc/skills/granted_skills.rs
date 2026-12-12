@@ -1,4 +1,7 @@
-//! Skills that items and passives grant without a socket group in the build.
+//! Skills that items and passives grant, and their socket groups in the build.
+
+use pob_core::build_xml::BuildDocument;
+use pob_poe1::calc::{Poe1GameData, with_granted_groups};
 
 use crate::calc::fixtures::{START_NODE, SkillSpec, add_skill, eval_bundle};
 use crate::{Gear, Node, Spec, TestResult, data, item, run};
@@ -143,5 +146,76 @@ fn a_skill_gem_has_priority_over_a_skill_with_the_same_name() -> TestResult {
     };
     let out = eval_bundle(&spec, &[START_NODE], &bundle)?;
     assert_eq!(out.stat("Armour"), 110.0);
+    Ok(())
+}
+
+/// The build of `spec` with main group `main`, and its groups after `with_granted_groups`.
+fn synced(spec: &Spec<'_>, main: u32) -> Res<(BuildDocument, Option<BuildDocument>)> {
+    let mut doc = crate::build_xml(spec)?;
+    doc.meta.main_socket_group = main;
+    let (tree, data, constants) = (crate::tree(&[START_NODE])?, data()?, crate::constants()?);
+    let game = Poe1GameData {
+        tree: &tree,
+        data: &data,
+        constants: &constants,
+    };
+    let synced = with_granted_groups(&doc, &game)?;
+    if let Some(synced) = &synced {
+        // A second pass changes nothing.
+        assert_eq!(with_granted_groups(synced, &game)?, None);
+    }
+    Ok((doc, synced))
+}
+
+/// A user group of a gem that no item grants.
+const PLAIN_GROUP: &str = "<Skill enabled=\"true\"><Gem nameSpec=\"TestStrike\" level=\"1\" \
+    quality=\"0\" enabled=\"true\" count=\"1\"/></Skill>";
+
+#[test]
+fn the_build_gets_the_group_of_a_granted_skill() -> TestResult {
+    let gear = [Gear {
+        slot: "Body Armour",
+        text: item("Plate Vest", &["Grants Level 2 Determination"]),
+    }];
+    let spec = Spec {
+        gear: &gear,
+        groups: PLAIN_GROUP,
+        ..Spec::default()
+    };
+    let (_, synced) = synced(&spec, 1)?;
+    let synced = synced.ok_or("no group added")?;
+    let groups = &synced.skill_sets[0].groups;
+    assert_eq!(groups.len(), 2);
+    let group = &groups[1];
+    let source = group.source.as_deref();
+    assert_eq!(source, Some("Item:1:Test Item, Plate Vest"));
+    assert_eq!(group.slot.as_deref(), Some("Body Armour"));
+    assert_eq!(group.label.as_deref(), Some(""));
+    let gem = &group.gems[0];
+    assert_eq!(gem.skill_id.as_deref(), Some("Determination"));
+    assert_eq!(gem.level, Some(2));
+    Ok(())
+}
+
+#[test]
+fn the_group_of_a_removed_item_goes_and_the_main_number_stays() -> TestResult {
+    // Upstream removes the group, keeps the number of the main group, and limits it to the list
+    // (`CalcSetup.lua:1607-1651`).
+    let groups = format!(
+        "{PLAIN_GROUP}{SAVED_GROUP}{}",
+        PLAIN_GROUP.replace("1\"", "2\"")
+    );
+    let spec = Spec {
+        groups: &groups,
+        ..Spec::default()
+    };
+    for (main, expected) in [(1, 1), (2, 2), (3, 2)] {
+        let (doc, synced) = synced(&spec, main)?;
+        let synced = synced.ok_or("no group removed")?;
+        let mut kept = doc.skill_sets[0].groups.clone();
+        kept.remove(1);
+        assert_eq!(synced.skill_sets[0].groups, kept);
+        assert_eq!(synced.meta.main_socket_group, expected, "main group {main}");
+    }
     Ok(())
 }

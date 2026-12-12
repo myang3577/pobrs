@@ -4,7 +4,14 @@
 // Playwright page fixtures are mutable browser handles.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import { escapeRegExp, exerciseSetCrud, openBuildOnTab, readText } from "./support";
+import {
+  equipCustomItem,
+  escapeRegExp,
+  exerciseSetCrud,
+  openBuildOnTab,
+  openTab,
+  readText,
+} from "./support";
 import { expect, test } from "@playwright/test";
 
 test("adds and removes a skill group with custom label and slot", async ({ page }) => {
@@ -147,4 +154,31 @@ test("manages Skill Set CRUD with independent per-set groups", async ({ page }) 
     },
     renameTo: "Mapping",
   });
+});
+
+test("selects the skill of an item as the main skill, and loses its group with the item", async ({
+  page,
+}) => {
+  await openBuildOnTab(page, "Items");
+  await equipCustomItem(
+    page,
+    "Helmet",
+    "Rarity: RARE\nCold Crown\nIron Crown\nGrants Level 20 Envy",
+  );
+
+  const mainSkill = page.getByLabel("Main skill", { exact: true });
+  const envy = mainSkill.getByRole("option", { name: "Envy (Helmet)" });
+  await expect(envy).toBeAttached();
+  await mainSkill.selectOption({ label: "Envy (Helmet)" });
+  await expect(envy).toHaveJSProperty("selected", true);
+
+  await openTab(page, "Skills");
+  await expect(page.getByText(/^Source: Cold Crown/u)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Delete skill group Envy" })).toBeHidden();
+
+  await openTab(page, "Items");
+  await page.getByRole("button", { name: "Unequip Helmet" }).click();
+  await expect(envy).not.toBeAttached();
+  await openTab(page, "Skills");
+  await expect(page.getByText(/^Source: Cold Crown/u)).toBeHidden();
 });
