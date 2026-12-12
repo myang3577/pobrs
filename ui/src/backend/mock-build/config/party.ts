@@ -1,5 +1,8 @@
 // The Party tab of the mock backend. It keeps the text of the boxes; it has no calculation.
 
+// Indexes, zero, one, and geometry or format values read clearer as literals.
+/* oxlint-disable eslint/no-magic-numbers */
+
 import type { PartyBoxView, PartyEdit, PartyView } from "../../types/config";
 import type { BuildView } from "../../types";
 
@@ -131,9 +134,24 @@ function editPartyView(party: PartyView, edit: PartyEdit): PartyView {
   return editSettings(party, edit) ?? party;
 }
 
+/** A line of the Aura box that gives maximum Life, such as `50|Skill:X|Life|BASE|-|-|-`. */
+const LIFE_LINE = /^(?<value>-?\d+)\|[^|]*\|Life\|BASE\|/u;
+
+/** The life that the party auras give in the mock: the sum of the `Life` `BASE` lines. */
+function partyLife(build: BuildView): number {
+  if (!build.party.effects_enabled) {
+    return 0;
+  }
+  const aura = build.party.boxes.find((entry) => entry.name === "Aura")?.text ?? "";
+  return aura
+    .split("\n")
+    .map((line) => Number(LIFE_LINE.exec(line)?.groups?.["value"] ?? "0"))
+    .reduce((sum, value) => sum + value, 0);
+}
+
 /** Applies an edit of the Party tab to a mock build. */
 function editParty(build: BuildView, edit: PartyEdit): BuildView {
   return { ...build, party: editPartyView(build.party, edit) };
 }
 
-export { editParty, emptyParty };
+export { editParty, emptyParty, partyLife };
