@@ -46,7 +46,11 @@ fn skill_damage_counted_once_shows_under_the_player_row() -> TestResult {
     };
     let minion = ("Absolution", 2.0, Some("Test Minion: MinionStrike"));
     let out = run(&ZERO_ENEMY_MITIGATION)?;
-    assert_eq!(rows(&out), [minion, ("Absolution", 2.0, None)]);
+    // Upstream: `minionName and infoMessage2 or skillPartName` (`Calcs.lua:262`).
+    assert_eq!(
+        rows(&out),
+        [minion, ("Absolution", 2.0, Some("MinionStrike"))]
+    );
     let out = run(&[
         ZERO_ENEMY_MITIGATION[0],
         ZERO_ENEMY_MITIGATION[1],
