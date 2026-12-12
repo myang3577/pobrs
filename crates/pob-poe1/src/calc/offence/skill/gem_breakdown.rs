@@ -18,6 +18,9 @@ impl MainSkill<'_> {
             let index = group.gems.iter().position(|spec| std::ptr::eq(spec, gem))?;
             Some((group, index))
         });
+        // A disabled skill has no modifiers (`skillModList`), so each source is 0.
+        let disabled = self.state == SkillState::Disabled;
+        let socket = socket.filter(|_| !disabled);
         let sources = |key| {
             socket.map_or((0.0, 0.0), |socket| {
                 socketing.gem_property_sources(socket, self.skill, key)
@@ -26,14 +29,17 @@ impl MainSkill<'_> {
         let socket_quality = socket.map_or(0, |socket| {
             socketing.gem_values(socket, self.skill).socket_quality
         });
-        let (support_level, support_quality) = if self.state == SkillState::Disabled
-            || self.group.is_none_or(|group| group.source.is_some())
-        {
+        let (support_level, support_quality) =
+            if disabled || self.group.is_none_or(|group| group.source.is_some()) {
+                (0, 0)
+            } else {
+                support_gem_bonuses(env, &self.supports, &self.config())
+            };
+        let (base_level, base_quality) = if disabled {
             (0, 0)
         } else {
-            support_gem_bonuses(env, &self.supports, &self.config())
+            self.own_level_quality
         };
-        let (base_level, base_quality) = self.own_level_quality;
         gem::level(
             breakdowns,
             base_level,
