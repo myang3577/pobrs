@@ -45,6 +45,7 @@ pub use node_power::{
     NodePowerBatch, NodePowerEntry, NodePowerResult, NodePowerSnapshot, PowerStat,
     node_power_workers,
 };
+pub(crate) use weapon_sets::drop_nodes_behind_other_weapon_sets;
 use weapon_sets::{
     assign_weapon_set, promote_branch, reachable_allocated_with, remove_from_weapon_sets,
     validate_weapon_set,
