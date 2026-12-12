@@ -2,6 +2,7 @@
 
 mod build_planner;
 mod items;
+mod party;
 mod skills;
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -193,7 +194,12 @@ pub(crate) fn prepared_export_document(
         }
     }
     match evaluation {
-        Ok(Some(output)) => export_doc.meta.player_stats = export_player_stats(&output),
+        Ok(Some(output)) => {
+            export_doc.meta.player_stats = export_player_stats(&output);
+            if let Some(exports) = &output.party_exports {
+                export_doc.party.set_exported(exports);
+            }
+        }
         Ok(None) => {}
         Err(_) => export_doc.meta.player_stats.clear(),
     }
@@ -232,7 +238,9 @@ pub(crate) fn build_to_xml(doc: &BuildDocument) -> String {
     if !notes.is_empty() {
         root = root.child(notes);
     }
-    root.unmodelled(sections).render()
+    root.child(party::party_element(&doc.party))
+        .unmodelled(sections)
+        .render()
 }
 
 fn join_ids(ids: &[u32]) -> String {

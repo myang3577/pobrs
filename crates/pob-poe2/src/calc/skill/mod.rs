@@ -20,7 +20,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use pob_core::build_xml::{BuildDocument, GemSpec, SkillGroup};
 use pob_core::mod_db::{EvalConfig, KeywordFlags, Mod, ModStore, ModType};
-use pob_data_gen::constants::Poe2Constants;
+use pob_data_gen::constants::{Poe2Constants, StatTag};
 use pob_data_gen::game_data::{
     GameDataBundle, GemDef, SkillDef, SkillLevelDef, StatLevelDef, StatSetDef,
 };
@@ -166,6 +166,10 @@ pub(super) struct GlobalMod {
     pub modifier: Mod,
     /// Name of the `scalar` multiplier that scales the modifier value, if any.
     pub scalar: Option<String>,
+    /// The tags of the data, which the export of party buffs writes.
+    pub raw_tags: Vec<StatTag>,
+    /// The value of a `FLAG` modifier as upstream keeps it: a number.
+    pub flag_number: Option<f64>,
 }
 
 /// Actors that a global effect applies to (`CalcActiveSkill.lua:1094`).

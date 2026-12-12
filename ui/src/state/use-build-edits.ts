@@ -13,6 +13,7 @@ import type {
   IpcClient,
   LoadoutSelection,
   NodeDiffPreview,
+  PartyEdit,
   SetBuildHeaderInput,
   SetCharacterChoicesInput,
   SetKind,
@@ -98,6 +99,7 @@ interface BuildEdits
   readonly handleSetConfig: (name: string, value: ConfigValue) => Promise<boolean>;
   readonly handleRemoveConfig: (name: string) => Promise<boolean>;
   readonly handleSetCustomModBlocks: (blocks: readonly CustomModBlockView[]) => Promise<boolean>;
+  readonly handleEditParty: (edit: PartyEdit) => Promise<boolean>;
   /** Saves the notes that `read` returns when the edits before it are done. */
   readonly handleSaveNotes: (read: () => string) => Promise<boolean>;
   readonly handleExport: () => Promise<boolean>;
@@ -230,6 +232,7 @@ function useBuildEdits(context: BuildEditsContext): BuildEdits {
         edit(async () => client.createSet(kind, title, activate)),
       handleDeleteSet: async (kind, setId) => edit(async () => client.deleteSet(kind, setId)),
       handleDuplicateSet: async (input) => edit(async () => client.duplicateSet(input)),
+      handleEditParty: async (partyEdit) => edit(async () => client.editParty(partyEdit)),
       handleExport: async () => (await exportBuild()) !== undefined,
       handleImportTreeUrl: async (url, title) =>
         editWithError(async () => client.importTreeUrl(url, title)),

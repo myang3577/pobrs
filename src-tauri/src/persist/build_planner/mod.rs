@@ -1,5 +1,7 @@
 //! Tauri commands that write build planner files of `PoE` 2 (`.build`), as the Import/Export tab of
-//! upstream does.
+//! upstream does, and that edit the notes that the files read.
+
+pub(crate) mod notes;
 
 use std::path::Path;
 

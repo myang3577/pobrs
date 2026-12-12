@@ -8,7 +8,7 @@
 
 import { act, fireEvent, renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { DiffVisibilityProvider } from "../../../shared/DiffVisibilityContext";
+import { DiffVisibilityProvider } from "../../../shared/diff-visibility/DiffVisibilityContext";
 import type { ItemDiffPreview } from "../../../backend/types";
 import type { PreviewEquipFn } from "./use-item-diff-preview";
 import { createDeferred } from "../../../testing/test-support";

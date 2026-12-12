@@ -123,6 +123,14 @@ const RULES: &[(&str, &[(&str, Rule)])] = &[
         "Config/ConfigSet/CustomModifierBlock",
         &[("enabled", Flag(true))],
     ),
+    (
+        "Party",
+        &[
+            ("destination", Optional("All")),
+            ("append", Flag(false)),
+            ("ShowAdvanceTools", Flag(false)),
+        ],
+    ),
 ];
 
 /// Elements that a save can add or omit when they have no data.
@@ -132,6 +140,7 @@ const OPTIONAL_WHEN_EMPTY: &[&str] = &[
     "Items",
     "Config",
     "Notes",
+    "Party",
     "Tree/Spec/Sockets",
     "Tree/Spec/Overrides",
     "Tree/Spec/URL",
@@ -240,7 +249,7 @@ fn text(game: Game, path: &str, node: Node<'_, '_>) -> String {
         return String::new();
     }
     match path {
-        "Items/Item" => text.trim().to_owned(),
+        "Items/Item" | "Party/ImportedBuffs" => text.trim().to_owned(),
         "Tree/Spec/Overrides/Override" => {
             let lines: Vec<&str> = text
                 .lines()

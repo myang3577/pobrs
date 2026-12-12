@@ -27,10 +27,10 @@ import {
   parseStringMap,
 } from "./primitives";
 import { parseBuildGemOptions, parseSkillChoices, parseSkillGroupView } from "./gems/groups";
+import { parseConfigView, parsePartyView } from "./config";
 import { parseFullDpsSkillRows, parseNonFiniteStats } from "./calcs/breakdown";
 import { parseTreeChoices, parseTreeFields } from "./tree";
 import { parseAllocationCounts } from "./tree/allocation-counts";
-import { parseConfigView } from "./config";
 import { parseEquipment } from "./items";
 import { parseLoadouts } from "./compare/loadouts";
 import { parseSidebarView } from "./calcs/sidebar";
@@ -124,11 +124,13 @@ function parseBuildView(value: unknown, command: string): BuildView {
     ascend_class_name: expectNullableString(obj, "ascend_class_name", command),
     bandit: expectNullableString(obj, "bandit", command),
     beast_companions: parseStringArray(obj, "beast_companions", command),
-    build_planner_generated_item_text: expectBoolean(
-      obj,
-      "build_planner_generated_item_text",
-      command,
-    ),
+    build_planner: {
+      generated_item_text: expectBoolean(
+        expectRecord(obj["build_planner"], command, "build_planner"),
+        "generated_item_text",
+        command,
+      ),
+    },
     can_redo: expectBoolean(obj, "can_redo", command),
     can_undo: expectBoolean(obj, "can_undo", command),
     class_name: expectNullableString(obj, "class_name", command),
@@ -141,6 +143,7 @@ function parseBuildView(value: unknown, command: string): BuildView {
     config_sets: parseSetSummaries(obj, "config_sets", command),
     equipment_slots: parseStringArray(obj, "equipment_slots", command),
     evaluated: expectBoolean(obj, "evaluated", command),
+    export_party: expectBoolean(obj, "export_party", command),
     flags: parseBooleanMap(obj, "flags", command),
     full_dps_skills: parseFullDpsSkillRows(obj, command),
     game: parseGameValue(obj["game"], command, "game"),
@@ -155,6 +158,7 @@ function parseBuildView(value: unknown, command: string): BuildView {
     notes: expectString(obj, "notes", command),
     pantheon_major: expectNullableString(obj, "pantheon_major", command),
     pantheon_minor: expectNullableString(obj, "pantheon_minor", command),
+    party: parsePartyView(obj["party"], command),
     sidebar: parseSidebarView(obj["sidebar"], command),
     skill_choices: parseSkillChoices(obj, command),
     skill_sets: parseSetSummaries(obj, "skill_sets", command),

@@ -6,7 +6,7 @@ import type { Game, GemView } from "../../../backend/types";
 import { GemRow } from "./GemRow";
 import type { PlannerNoteEdits } from "../../../shared/planner-note/use-planner-note";
 import { usePlannerNoteEditor } from "../../../shared/planner-note/use-planner-note";
-import { withKeys } from "../../with-keys";
+import { withKeys } from "../../../shared/with-keys";
 
 type GemRowHandlers = Pick<
   ComponentProps<typeof GemRow>,

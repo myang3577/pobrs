@@ -99,6 +99,7 @@ fn blank_build(game: Game, bundle: Option<&GameBundle>) -> BuildDocument {
             unmodelled: Unmodelled::default(),
         }],
         notes: None,
+        party: pob_core::build_xml::PartySection::default(),
         unmodelled: Unmodelled::default(),
     }
 }

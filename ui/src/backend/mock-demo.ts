@@ -8,11 +8,11 @@ import { BLANK_SETS, DEMO_SETS, EMPTY_TREE_COUNTS } from "./mock-build/sets";
 import type { BuildView, Game, StatMap } from "./types";
 import { MOCK_GOLD_PER_POINT, TREE_VERSIONS, mockProgress } from "./mock-build/passive";
 import { classesForGame, slotsForGame } from "../header/game-metadata";
+import { emptyParty, mockVisibleOptions } from "./mock-build/config";
 import { parseMockItemControls, parseMockItemCraftState } from "./mock-build/item-controls";
 import { supportedBreakdownStatsForGame, withSidebar } from "./mock-build/stats";
 import { compatibleSlotsForItem } from "../header/item-slots";
 import { demoSkills } from "./mock-build/gems/choices";
-import { mockVisibleOptions } from "./mock-build/config/options";
 import { recalculate } from "./mock-stats";
 
 const BASE_STATS: StatMap = {
@@ -180,6 +180,7 @@ function demoBuild(game: Game, evaluated: boolean): BuildView {
     visible_config_options: mockVisibleOptions(game),
     custom_mod_blocks: [],
     evaluated,
+    export_party: false,
     flags: evaluated ? { Pathfinder: false, ChaosInoculation: false } : {},
     game,
     is_dirty: false,
@@ -209,7 +210,8 @@ function demoBuild(game: Game, evaluated: boolean): BuildView {
     node_overrides: [],
     path_attribute: "strength",
     notes: "Demo build notes.\nPassive points: 120",
-    build_planner_generated_item_text: true,
+    build_planner: { generated_item_text: true },
+    party: emptyParty(),
     pantheon_major: null,
     pantheon_minor: null,
     ...demoSkills(game, evaluated),

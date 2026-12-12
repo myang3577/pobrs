@@ -4,7 +4,14 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import type { AppStatus, BuildView, ExportedBuild, Game, PickRequest } from "../../backend/types";
+import type {
+  AppStatus,
+  BuildView,
+  ExportedBuild,
+  Game,
+  PartyEdit,
+  PickRequest,
+} from "../../backend/types";
 import type { ComponentProps, JSX } from "react";
 import { GAMES, GAME_LABELS } from "../../shared/game-labels";
 import { BuildInputForm } from "./BuildInputForm";
@@ -40,6 +47,8 @@ interface ImportTabProps {
   readonly plannerDraft: ComponentProps<typeof BuildPlannerSection>["draftSlot"];
   readonly onSetPlannerGeneratedItemText: (on: boolean) => Promise<boolean>;
   readonly onExport: () => Promise<boolean>;
+  /** Edits the Party settings, such as "Export Support". */
+  readonly onEditParty: (edit: PartyEdit) => Promise<boolean>;
   readonly onImport: BuildInputFormProps["onImport"];
   readonly onCompare: BuildInputFormProps["onCompare"];
   readonly onLoadData: (game: Game, dir: string) => Promise<void>;
@@ -108,6 +117,26 @@ function useImportFiles(files: ImportFiles, buildKey: string): ImportFileActions
   };
 }
 
+/** The banners of the errors that are not empty, then of the notice. */
+function banners(errors: readonly string[], notice: string): JSX.Element {
+  return (
+    <>
+      {errors
+        .filter((text) => text !== "")
+        .map((text) => (
+          <p key={text} role="alert" className="banner error">
+            {text}
+          </p>
+        ))}
+      {notice !== "" && (
+        <p role="status" className="banner info">
+          {notice}
+        </p>
+      )}
+    </>
+  );
+}
+
 /** Build import and game data loading. */
 function ImportTab({
   status,
@@ -122,6 +151,7 @@ function ImportTab({
   plannerDraft,
   onSetPlannerGeneratedItemText,
   onExport,
+  onEditParty,
   onImport,
   onCompare,
   onLoadData,
@@ -139,21 +169,7 @@ function ImportTab({
 
   return (
     <section aria-label="Import/Export" className="tab-panel">
-      {error !== "" && (
-        <p role="alert" className="banner error">
-          {error}
-        </p>
-      )}
-      {pickError !== "" && (
-        <p role="alert" className="banner error">
-          {pickError}
-        </p>
-      )}
-      {notice !== "" && (
-        <p role="status" className="banner info">
-          {notice}
-        </p>
-      )}
+      {banners([error, pickError], notice)}
       <WarningList warnings={build?.warnings ?? []} />
       <h2>Import build</h2>
       <BuildInputForm
@@ -170,6 +186,10 @@ function ImportTab({
       <ExportSection
         hasBuild={build !== undefined}
         exported={exported}
+        exportSupport={build?.export_party ?? false}
+        onExportSupport={(value) => {
+          void onEditParty({ type: "exportSupport", value });
+        }}
         onExport={async () => {
           clearPickError();
           return onExport();

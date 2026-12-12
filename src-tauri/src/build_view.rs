@@ -42,6 +42,7 @@ mod item_cache_tests;
 pub(crate) mod item_views;
 pub(crate) mod jewel_views;
 pub(crate) mod override_views;
+pub(crate) mod party_view;
 pub(crate) mod session_view;
 pub(crate) mod set_views;
 pub(crate) mod skill_views;
@@ -49,6 +50,21 @@ pub(crate) mod skill_views;
 mod skill_views_tests;
 #[cfg(test)]
 pub(crate) mod tree_annotations_tests;
+
+/// The setting of the build planner files of `PoE` 2 that a build keeps (`<Import>`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct BuildPlannerView {
+    /// Whether an item slot without a note gets generated text.
+    pub generated_item_text: bool,
+}
+
+impl BuildPlannerView {
+    fn of(doc: &BuildDocument) -> Self {
+        Self {
+            generated_item_text: build_planner_generated_item_text(doc),
+        }
+    }
+}
 
 /// Everything the UI shows about the active build.
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -75,6 +91,8 @@ pub struct BuildView {
     pub main_socket_group: u32,
     /// Whether the build was calculated. `false` when no game data is loaded.
     pub evaluated: bool,
+    /// Whether a save exports the buffs of the build for party members ("Export Support").
+    pub export_party: bool,
     /// Messages about input that the calculation could not use.
     pub warnings: Vec<String>,
     /// Finite numeric stats.
@@ -122,8 +140,10 @@ pub struct BuildView {
     pub custom_mod_blocks: Vec<CustomModBlockView>,
     /// Build notes.
     pub notes: String,
-    /// Whether an item slot without a note gets generated text in a build planner file (`PoE` 2).
-    pub build_planner_generated_item_text: bool,
+    /// The setting of the build planner files of `PoE` 2 that the build keeps.
+    pub build_planner: BuildPlannerView,
+    /// The Party tab.
+    pub party: party_view::PartyView,
     /// Passive tree version of the active spec. The UI reloads the tree when it changes.
     pub tree_version: Option<String>,
     /// Allocated passive node ids of the active tree spec.
@@ -303,6 +323,7 @@ pub(crate) fn build_view(
         ),
         main_socket_group: doc.meta.main_socket_group,
         evaluated,
+        export_party: doc.export_party(),
         warnings: output.warnings,
         stats,
         non_finite_stats,
@@ -334,7 +355,8 @@ pub(crate) fn build_view(
         visible_config_options: config_usage.visible_options,
         custom_mod_blocks: custom_mod_blocks_view(doc),
         notes: doc.notes.clone().unwrap_or_default(),
-        build_planner_generated_item_text: build_planner_generated_item_text(doc),
+        build_planner: BuildPlannerView::of(doc),
+        party: party_view::party_view(doc),
         tree_version: active_spec(doc).and_then(|spec| spec.tree_version.clone()),
         allocated_nodes: allocated_nodes(doc),
         allocation_counts,

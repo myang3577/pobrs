@@ -25,7 +25,7 @@ fn custom_mods(lines: &str) -> String {
 #[test]
 fn the_modifiers_are_those_of_the_selected_actor() -> Result<(), String> {
     let config = custom_mods("10% increased maximum Life\nMinions have 50% increased maximum Life");
-    let queries = [None, Some("Config")].map(|source| query("Life", ModType::Inc, None, source));
+    let queries = [None, Some("Custom")].map(|source| query("Life", ModType::Inc, None, source));
     let increased_life = |skill: &str, queries_minion| {
         let request = CalcRequest {
             queries: &queries.each_ref(),

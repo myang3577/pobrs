@@ -70,7 +70,7 @@ function createBuildPlannerNoteMocks({
       return { generated_text: null, note };
     },
     setBuildPlannerGeneratedItemText: async (on) =>
-      edit((build) => ({ ...build, build_planner_generated_item_text: on })),
+      edit((build) => ({ ...build, build_planner: { generated_item_text: on } })),
     setBuildPlannerNote: async (target, note) => {
       requireBuild();
       if (note === "") {

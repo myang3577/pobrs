@@ -4,7 +4,7 @@
 import type { BreakdownComponent } from "../../backend/types";
 import type { JSX } from "react";
 import { formatComponentValue } from "./breakdown-format";
-import { withKeys } from "../with-keys";
+import { withKeys } from "../../shared/with-keys";
 
 interface ComponentsTableProps {
   readonly components: readonly BreakdownComponent[];

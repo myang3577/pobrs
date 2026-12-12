@@ -9,7 +9,6 @@ use tauri::State;
 
 use crate::{BuildView, DesktopState, run_blocking};
 
-pub(crate) mod build_planner;
 pub(crate) mod config;
 #[cfg(test)]
 mod config_tests;
@@ -19,6 +18,7 @@ mod history_tests;
 #[cfg(test)]
 mod imbued_tests;
 pub(crate) mod items;
+pub(crate) mod party;
 pub(crate) mod passive;
 #[cfg(test)]
 mod passive_tests;

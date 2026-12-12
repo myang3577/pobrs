@@ -8,7 +8,7 @@ import { useContext, useEffect, useEffectEvent, useState } from "react";
 import { ItemCards } from "./item-cards";
 import type { ItemSlotDiff } from "../slot-diff";
 import { comparisonSections } from "../slot-diff";
-import { useShowDiffs } from "../../../../shared/diff-visibility";
+import { useShowDiffs } from "../../../../shared/diff-visibility/diff-visibility";
 
 interface Comparisons {
   readonly key: string;

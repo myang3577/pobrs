@@ -11,10 +11,10 @@ mod extra;
 mod full_dps;
 mod hands;
 mod hit;
-mod mechanics;
+pub(in crate::calc) mod mechanics;
 mod outputs;
 mod skill_cfg;
-mod skill_stats;
+pub(in crate::calc) mod skill_stats;
 mod triggers;
 
 use std::collections::BTreeSet;

@@ -5,7 +5,7 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
 import { expect, test } from "@playwright/test";
-import { openBuildOnTab, readText } from "./support";
+import { openBuildOnTab, readText } from "../support";
 
 test("adds a gem at the default quality of the Gem Options", async ({ page }) => {
   await openBuildOnTab(page, "Skills");

@@ -69,7 +69,7 @@ function BuildPlannerSection({
       <label title="For items without a note, generate a note that contains the current mods, item name and item base">
         <input
           type="checkbox"
-          checked={build.build_planner_generated_item_text}
+          checked={build.build_planner.generated_item_text}
           onChange={(event) => {
             void onSetGeneratedItemText(event.target.checked);
           }}

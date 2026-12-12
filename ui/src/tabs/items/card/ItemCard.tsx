@@ -20,7 +20,7 @@ import { ThreeSliceHeader } from "../../../assets/ui-art/ThreeSliceHeader";
 import { useAssetManifest } from "../../../assets/ui-art/resolvers/asset-context-state";
 import { useItemDisplay } from "./computed/use-item-display";
 import { useMemo } from "react";
-import { withKeys } from "../../with-keys";
+import { withKeys } from "../../../shared/with-keys";
 
 interface ItemCardProps {
   /** Raw item text. */

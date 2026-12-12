@@ -257,3 +257,145 @@ impl KeywordFlags {
         }
     }
 }
+
+/// Upstream `ModFlag` names that both games have, with their bits.
+const SHARED_MOD_FLAG_NAMES: [(&str, u64); 22] = [
+    ("Attack", 0x1),
+    ("Spell", 0x2),
+    ("Hit", 0x4),
+    ("Dot", 0x8),
+    ("Cast", 0x10),
+    ("Melee", 0x100),
+    ("Area", 0x200),
+    ("Projectile", 0x400),
+    ("SourceMask", 0x600),
+    ("Ailment", 0x800),
+    ("MeleeHit", 0x1000),
+    ("Weapon", 0x2000),
+    ("Axe", 0x1_0000),
+    ("Bow", 0x2_0000),
+    ("Claw", 0x4_0000),
+    ("Dagger", 0x8_0000),
+    ("Mace", 0x10_0000),
+    ("Staff", 0x20_0000),
+    ("Sword", 0x40_0000),
+    ("Wand", 0x80_0000),
+    ("Unarmed", 0x100_0000),
+    ("Fishing", 0x200_0000),
+];
+
+/// Upstream `ModFlag` names of `PoE 1` only.
+const POE1_MOD_FLAG_NAMES: [(&str, u64); 5] = [
+    ("WeaponMelee", 0x400_0000),
+    ("WeaponRanged", 0x800_0000),
+    ("Weapon1H", 0x1000_0000),
+    ("Weapon2H", 0x2000_0000),
+    ("WeaponMask", 0x2FFF_0000),
+];
+
+/// Upstream `ModFlag` names of `PoE 2` only.
+const POE2_MOD_FLAG_NAMES: [(&str, u64); 11] = [
+    ("Thorns", 0x20),
+    ("Crossbow", 0x400_0000),
+    ("Flail", 0x800_0000),
+    ("Spear", 0x1000_0000),
+    ("Warstaff", 0x2000_0000),
+    ("Talisman", 0x4000_0000),
+    ("WeaponMelee", 0x1_0000_0000),
+    ("WeaponRanged", 0x2_0000_0000),
+    ("Weapon1H", 0x4_0000_0000),
+    ("Weapon2H", 0x8_0000_0000),
+    ("WeaponMask", 0xF_5FFF_0000),
+];
+
+/// Upstream `KeywordFlag` names, with their bits. Both games have the same.
+const KEYWORD_FLAG_NAMES: [(&str, u64); 30] = [
+    ("Aura", 0x1),
+    ("Curse", 0x2),
+    ("Warcry", 0x4),
+    ("Movement", 0x8),
+    ("Physical", 0x10),
+    ("Fire", 0x20),
+    ("Cold", 0x40),
+    ("Lightning", 0x80),
+    ("Chaos", 0x100),
+    ("Vaal", 0x200),
+    ("Bow", 0x400),
+    ("Arrow", 0x800),
+    ("Trap", 0x1000),
+    ("Mine", 0x2000),
+    ("Totem", 0x4000),
+    ("Minion", 0x8000),
+    ("Attack", 0x1_0000),
+    ("Spell", 0x2_0000),
+    ("Hit", 0x4_0000),
+    ("Ailment", 0x8_0000),
+    ("Brand", 0x10_0000),
+    ("Poison", 0x20_0000),
+    ("Bleed", 0x40_0000),
+    ("Ignite", 0x80_0000),
+    ("PhysicalDot", 0x100_0000),
+    ("LightningDot", 0x200_0000),
+    ("ColdDot", 0x400_0000),
+    ("FireDot", 0x800_0000),
+    ("ChaosDot", 0x1000_0000),
+    ("MatchAll", 0x4000_0000),
+];
+
+fn find_bits(table: &[(&str, u64)], name: &str) -> Option<u64> {
+    table
+        .iter()
+        .find(|(n, _)| *n == name)
+        .map(|(_, bits)| *bits)
+}
+
+impl ModFlags {
+    /// The flag of an upstream `ModFlag` name of `game`, such as `Attack`.
+    #[must_use]
+    pub fn from_upstream_name(game: crate::Game, name: &str) -> Option<Self> {
+        let own: &[(&str, u64)] = match game {
+            crate::Game::Poe1 => &POE1_MOD_FLAG_NAMES,
+            crate::Game::Poe2 => &POE2_MOD_FLAG_NAMES,
+        };
+        find_bits(&SHARED_MOD_FLAG_NAMES, name)
+            .or_else(|| find_bits(own, name))
+            .map(Self)
+    }
+}
+
+impl KeywordFlags {
+    /// The flag of an upstream `KeywordFlag` name, such as `Spell`.
+    #[must_use]
+    pub fn from_upstream_name(name: &str) -> Option<Self> {
+        find_bits(&KEYWORD_FLAG_NAMES, name).map(Self)
+    }
+}
+
+/// `modLib.formatFlags`: the names whose bits are all in `bits`, in order and separated by
+/// commas. `None` when no name matches.
+fn flag_names(tables: &[&[(&str, u64)]], bits: u64) -> Option<String> {
+    let mut names: Vec<&str> = tables
+        .iter()
+        .flat_map(|table| table.iter())
+        .filter(|(_, value)| bits & value == *value)
+        .map(|(name, _)| *name)
+        .collect();
+    names.sort_unstable();
+    (!names.is_empty()).then(|| names.join(","))
+}
+
+/// The upstream `ModFlag` names of `bits` in `game`, as `modLib.formatFlags` writes them.
+#[must_use]
+pub fn mod_flag_names(game: crate::Game, bits: u64) -> Option<String> {
+    let own: &[(&str, u64)] = match game {
+        crate::Game::Poe1 => &POE1_MOD_FLAG_NAMES,
+        crate::Game::Poe2 => &POE2_MOD_FLAG_NAMES,
+    };
+    flag_names(&[&SHARED_MOD_FLAG_NAMES, own], bits)
+}
+
+/// The upstream `KeywordFlag` names of `bits`, as `modLib.formatFlags` writes them.
+#[must_use]
+pub fn keyword_flag_names(bits: u64) -> Option<String> {
+    flag_names(&[&KEYWORD_FLAG_NAMES], bits)
+}

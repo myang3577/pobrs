@@ -192,7 +192,7 @@ function useBuildPlanner(
     setMessage,
     sets: form.sets,
     showFullPath,
-    text: plannerText(form, build.build_planner_generated_item_text),
+    text: plannerText(form, build.build_planner.generated_item_text),
   });
   return {
     clearMessage: () => {

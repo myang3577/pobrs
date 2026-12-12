@@ -6,7 +6,7 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
 import { expect, test } from "@playwright/test";
-import { openLoadedBuild, openLoadedPoe2Build, openTab } from "./support";
+import { openLoadedBuild, openLoadedPoe2Build, openTab } from "../support";
 
 test("raises spectres and selects the spectre and its skill", async ({ page }) => {
   await openLoadedPoe2Build(page);

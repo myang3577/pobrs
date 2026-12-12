@@ -133,10 +133,7 @@ fn breakdown_reports_active_tree_item_config_and_skill_modifiers() -> TestResult
     ] {
         let breakdown = stat_breakdown(&build, &input, CalcMode::Effective, key)?.ok_or(key)?;
         assert_eq!(Some(&breakdown.final_value), out.stats.get(key), "{key}");
-        for (source, value) in ["Tree:Might", "Item:", "Config:Custom"]
-            .into_iter()
-            .zip(expected)
-        {
+        for (source, value) in ["Tree:Might", "Item:", "Custom"].into_iter().zip(expected) {
             assert!(
                 breakdown
                     .entries

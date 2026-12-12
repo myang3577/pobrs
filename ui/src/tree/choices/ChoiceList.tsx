@@ -9,7 +9,7 @@ import type { NodeDiffPreview } from "../../backend/types";
 import { StatDeltaList } from "../../stats/StatDeltaList";
 import { useChoicePreview } from "./use-choice-preview";
 import { useState } from "react";
-import { withKeys } from "../../tabs/with-keys";
+import { withKeys } from "../../shared/with-keys";
 
 const NONE = 0;
 

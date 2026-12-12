@@ -84,6 +84,7 @@
     "max_power_charges": 3,
     "max_frenzy_charges": 3,
     "max_endurance_charges": 3,
+    "base_max_fortification": 20,
     "physical_hit_damage_stun_multiplier_+%_final_from_ot": 50,
     "melee_hit_damage_stun_multiplier_+%_final_from_ot": 50,
     "unarmed_base_critical_strike_chance": 500

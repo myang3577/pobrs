@@ -11,7 +11,7 @@ import {
   openBuildOnTab,
   openTab,
   readText,
-} from "./support";
+} from "../support";
 import { expect, test } from "@playwright/test";
 
 test("adds and removes a skill group with custom label and slot", async ({ page }) => {

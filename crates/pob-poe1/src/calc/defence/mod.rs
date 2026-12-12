@@ -2,7 +2,6 @@
 
 mod attributes;
 mod avoidance;
-mod charges;
 mod derived_keys;
 mod ehp_keys;
 mod hit;
@@ -16,6 +15,7 @@ mod recoup_degen;
 mod recovery;
 mod resistances;
 mod secondary;
+mod stacks;
 
 use pob_core::mod_db::{EvalConfig, ModStore, ModType};
 
@@ -136,7 +136,7 @@ pub(super) fn calculate_with(
         }
     };
     prepare_skills(env);
-    charges::calculate(env, out, false);
+    stacks::charges(env, out, false);
     if let Some((limit, summoned)) = super::offence::totems_summoned(env) {
         out.set("ActiveTotemLimit", limit);
         out.set("TotemsSummoned", summoned);
@@ -157,7 +157,7 @@ pub(super) fn calculate_with(
     capture(DefenceStage::Pools, env);
     life_and_mana(env, out);
     // Auras and the final life and mana can change charge limits and conditions.
-    charges::calculate(env, out, true);
+    stacks::charges(env, out, true);
     reservation::output_reservation(env, reserved, out);
     super::buffs::flasks::apply_tinctures(
         &mut env.db,
@@ -165,7 +165,7 @@ pub(super) fn calculate_with(
         out.stat("ManaUnreserved"),
     );
     if env.mode.combat() {
-        recoup_degen::fortify_and_rage(env, out);
+        stacks::fortify_and_rage(env, out);
     }
     super::buffs::apply_enemy_effects(env, out);
     secondary::blocking(env, out, &mut capture);
@@ -217,9 +217,9 @@ pub(super) fn calculate_minion(env: &mut Env<'_>, with_hit_pool: bool, out: &mut
     primary::slot_outputs(env, out);
     resistances::resistances(env, out, &mut capture);
     life_and_mana(env, out);
-    charges::calculate(env, out, true);
+    stacks::charges(env, out, true);
     if env.mode.combat() {
-        recoup_degen::fortify_and_rage(env, out);
+        stacks::fortify_and_rage(env, out);
     }
     super::buffs::apply_minion_effects(env, out);
     // The skills of a minion do not reserve.

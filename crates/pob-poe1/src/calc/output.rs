@@ -2,6 +2,7 @@
 
 use std::collections::BTreeMap;
 
+use pob_core::build_xml::PartyExports;
 use pob_core::skills::choices::SkillChoices;
 use pob_core::{CalcWarnings, FullDpsPart, FullDpsSkillRow, MINION_STAT_PREFIX, SkillState};
 
@@ -26,6 +27,9 @@ pub struct Poe1CalcOutput {
     pub trigger_name: Option<String>,
     /// State of the skill of the minion of the main skill.
     pub minion_skill: SkillState,
+    /// The buffs that the build exports for party members, with "Export Support" on
+    /// (`buffExports`).
+    pub party_exports: Option<PartyExports>,
     /// Problems that the calculation finds.
     pub calc_warnings: CalcWarnings,
 }

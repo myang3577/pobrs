@@ -3,7 +3,7 @@ import type { GroupGemStates } from "../../../backend/types/gems";
 import type { JSX } from "react";
 import type { SkillGroupView } from "../../../backend/types";
 import { groupTooltipLines } from "./group-tooltip";
-import { withKeys } from "../../with-keys";
+import { withKeys } from "../../../shared/with-keys";
 
 const NO_LINES = 0;
 

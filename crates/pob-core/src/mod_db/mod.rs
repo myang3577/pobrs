@@ -25,7 +25,7 @@ pub mod types;
 pub use config::{EvalConfig, ItemInfo, SocketInfo};
 pub use db::ModDB;
 pub use eval::GlobalLimits;
-pub use flags::{KeywordFlags, ModFlags};
+pub use flags::{KeywordFlags, ModFlags, keyword_flag_names, mod_flag_names};
 pub use list::ModList;
 pub use mod_query::{
     ModQueries, ModQuery, ModQueryContext, ModQueryResult, SKILL_CONTEXTS, SkillContext,
