@@ -5,9 +5,9 @@ use pob_core::mod_db::{ModDB, ModFlags, ModStore, ModType};
 use pob_data_gen::constants::{Poe2Constants, StatModTemplate};
 use pob_data_gen::game_data::{GameDataBundle, SkillDef};
 
-use super::level_1_gem;
+use super::{GrantedGroups, active_set_index, has_first_skill, level_1_gem};
 use crate::calc::damage::TYPES;
-use crate::calc::skill::{active_skill_set, active_skill_set_mut, gem_effects};
+use crate::calc::skill::gem_effects;
 
 const SOURCE: &str = "Thorns";
 const SKILL_ID: &str = "ThornsPlayer";
@@ -60,55 +60,72 @@ fn grants_thorns_damage(skill: &SkillDef, constants: &Poe2Constants) -> bool {
     })
 }
 
-/// Adds the Thorns group when a player or a skill grants thorns damage (`CalcSetup.lua:2079-2127`).
-/// An existing Thorns group loses its skill when neither has thorns damage.
+fn is_thorns(group: &SkillGroup) -> bool {
+    group.source.as_deref() == Some(SOURCE)
+}
+
+impl GrantedGroups {
+    /// Whether the player or an enabled skill of another group has thorns damage.
+    fn has_thorns(&self, db: &ModDB<'_>, data: &GameDataBundle, constants: &Poe2Constants) -> bool {
+        let grants = |gem: &GemSpec| {
+            gem_effects(data, gem)
+                .into_iter()
+                .any(|skill| grants_thorns_damage(skill, constants))
+        };
+        has_thorns_damage(db)
+            || self
+                .groups
+                .iter()
+                .filter(|group| group.enabled && !is_thorns(group))
+                .flat_map(|group| &group.gems)
+                .any(|gem| gem.enabled && grants(gem))
+    }
+
+    /// Gives the build a Thorns group with the level 1 Thorns skill when the player or a skill has
+    /// thorns damage. Without thorns damage, the group stays unmarked, so upstream removes it
+    /// (`CalcSetup.lua:2079-2127`, `:2132-2140`).
+    pub(super) fn grant_thorns(
+        &mut self,
+        db: &ModDB<'_>,
+        data: &GameDataBundle,
+        constants: &Poe2Constants,
+    ) {
+        if !self.has_thorns(db, data, constants) {
+            return;
+        }
+        let skill = data.skill_by_id(SKILL_ID);
+        let index = match self.groups.iter().position(is_thorns) {
+            Some(index) => index,
+            None if skill.is_some() => {
+                let index = self.push_group();
+                self.groups[index].source = Some(SOURCE.to_owned());
+                index
+            }
+            None => return,
+        };
+        let group = &mut self.groups[index];
+        if let Some(skill) = skill
+            && (group.gems.len() != 1 || !has_first_skill(group, SKILL_ID))
+        {
+            group.gems = vec![level_1_gem(skill)];
+        }
+        self.granted[index] = true;
+    }
+}
+
+/// Returns `doc` with the Thorns group when the player or a skill has thorns damage, and without
+/// it otherwise. `None` when no group changes.
 pub(in crate::calc) fn with_thorns(
     doc: &BuildDocument,
     db: &ModDB<'_>,
     data: &GameDataBundle,
     constants: &Poe2Constants,
 ) -> Option<BuildDocument> {
-    let is_thorns = |group: &SkillGroup| group.source.as_deref() == Some(SOURCE);
-    let groups = &active_skill_set(doc)?.groups;
-    let saved = groups.iter().position(is_thorns);
-    let grants = |gem: &GemSpec| {
-        gem_effects(data, gem)
-            .into_iter()
-            .any(|skill| grants_thorns_damage(skill, constants))
-    };
-    let used = has_thorns_damage(db)
-        || groups
-            .iter()
-            .filter(|group| group.enabled && !is_thorns(group))
-            .flat_map(|group| &group.gems)
-            .any(|gem| gem.enabled && grants(gem));
-    match (saved, used) {
-        (None, true) => {
-            let skill = data.skill_by_id(SKILL_ID)?;
-            let mut doc = doc.clone();
-            active_skill_set_mut(&mut doc)?.groups.push(SkillGroup {
-                source: Some(SOURCE.to_owned()),
-                enabled: true,
-                main_active_skill: 1,
-                main_active_skill_calcs: 1,
-                gems: vec![level_1_gem(skill)],
-                ..SkillGroup::default()
-            });
-            Some(doc)
-        }
-        (Some(_), false) => {
-            let mut doc = doc.clone();
-            for group in active_skill_set_mut(&mut doc)?
-                .groups
-                .iter_mut()
-                .filter(|group| is_thorns(group))
-            {
-                group.gems.clear();
-            }
-            Some(doc)
-        }
-        _ => None,
-    }
+    let set_index = active_set_index(doc)?;
+    let mut list = GrantedGroups::new(doc, set_index);
+    list.grant_thorns(db, data, constants);
+    list.remove_unmarked(is_thorns);
+    list.into_doc(doc, set_index)
 }
 
 #[cfg(test)]
@@ -120,7 +137,7 @@ mod tests {
 
     use super::with_thorns;
 
-    /// Whether the Thorns group of a build keeps its skill. `stat` is a stat of the other skill.
+    /// Whether the build keeps its Thorns group. `stat` is a stat of the other skill.
     fn keeps_thorns(player_mod: Mod, stat: &str) -> Result<bool, String> {
         let template = |name: &str, flags: u64| {
             json!({ "mods": [{ "name": name, "mod_type": "BASE", "value": null, "flags": flags,
@@ -157,9 +174,10 @@ mod tests {
         let changed = with_thorns(&doc, &db, &data, &constants);
         if let Some(changed) = &changed {
             let groups = &changed.skill_sets[0].groups;
-            assert_eq!(groups.len(), 2);
+            // Upstream wipes the group, then removes it because no skill has it
+            // (`CalcSetup.lua:2108-2116`, `:2132-2140`).
+            assert_eq!(groups.len(), 1);
             assert_eq!(groups[0].gems.len(), 1);
-            assert_eq!(groups[1].gems.len(), 0);
         }
         Ok(changed.is_none())
     }

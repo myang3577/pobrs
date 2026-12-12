@@ -207,7 +207,7 @@ fn gem_explode_source(env: &Env, main: &MainSkill<'_>) -> Option<String> {
         .group_gems
         .iter()
         .position(|other| std::ptr::eq(other, gem))?;
-    explode_sources(&env.db).into_iter().nth(index)
+    explode_sources(env).into_iter().nth(index)
 }
 
 /// The explosions of `source` only. The last one sets the chance, which the second stat set

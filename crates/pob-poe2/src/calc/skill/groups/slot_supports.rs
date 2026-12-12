@@ -113,7 +113,7 @@ mod tests {
             let mut doc = doc.clone();
             doc.skill_sets[0].groups[0].gems[0].level = Some(level);
             let granted = item_groups(&doc, &data).ok_or("no change")?;
-            let groups = &granted.doc.skill_sets[0].groups;
+            let groups = &granted.skill_sets[0].groups;
             let first_id = |index: usize| {
                 let first = groups[index].gems.first();
                 first.and_then(|gem| gem.skill_id.as_deref())
@@ -158,11 +158,11 @@ mod tests {
         for (main, kept) in [(1, 1), (3, 1)] {
             let mut doc = doc.clone();
             doc.meta.main_socket_group = main;
-            let first = item_groups(&doc, &data).ok_or("no change")?.doc;
+            let first = item_groups(&doc, &data).ok_or("no change")?;
             let adopted = &first.skill_sets[0].groups[0];
             assert_eq!((adopted.slot.as_deref(), adopted.gems.len()), (None, 2));
             let granted = item_groups(&first, &data).ok_or("no change")?;
-            let groups = &granted.doc.skill_sets[0].groups;
+            let groups = &granted.skill_sets[0].groups;
             let ids: Vec<_> = groups
                 .iter()
                 .map(|group| {
@@ -181,7 +181,7 @@ mod tests {
                     vec![Some("SigilOfPowerPlayer")]
                 ]
             );
-            assert_eq!(granted.doc.meta.main_socket_group, kept);
+            assert_eq!(granted.meta.main_socket_group, kept);
         }
         Ok(())
     }

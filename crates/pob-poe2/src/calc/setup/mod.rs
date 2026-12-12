@@ -52,6 +52,8 @@ pub(super) struct Env<'a> {
     pub allocates: Vec<String>,
     /// Passive node IDs already allocated by the tree or granted by `Allocates`.
     pub allocated_nodes: BTreeSet<u32>,
+    /// Sources of the unallocated nodes in the radius of a jewel that let enemies explode.
+    pub radius_explode_sources: Vec<String>,
     /// Keystones whose tree node stats have already been merged.
     pub applied_keystones: BTreeSet<String>,
     /// Skill-specific exposure effect (`<Element>ExposureEffect` increased) by exposure mod
@@ -106,6 +108,7 @@ impl Env<'_> {
             gear: Gear::default(),
             allocates: Vec::new(),
             allocated_nodes: BTreeSet::new(),
+            radius_explode_sources: Vec::new(),
             applied_keystones: BTreeSet::new(),
             skill_exposure_effect: BTreeMap::new(),
             gem_reqs: Vec::new(),
