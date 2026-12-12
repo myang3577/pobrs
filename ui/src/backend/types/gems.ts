@@ -2,7 +2,7 @@
 // Rust commands.
 
 import type { BuildView, Game } from "./index";
-import type { GemState, GemTooltip, GemTooltipRequest } from "./gem-tooltip";
+import type { GemState, GemTooltip, GemTooltipRequest } from "./skills/gem-tooltip";
 import type { MonsterLibrary, MonsterOption, SkillChoicesUpdate } from "./skill-choices";
 import type { CalcsSkillChoicesInput } from "./calcs";
 
@@ -277,5 +277,6 @@ export type {
   GemTooltip,
   GemTooltipRequest,
   InactiveGem,
-} from "./gem-tooltip";
+} from "./skills/gem-tooltip";
 export type { SkillChoices } from "./skill-choices";
+export type { GemView, SkillGroupView } from "./skills/groups";

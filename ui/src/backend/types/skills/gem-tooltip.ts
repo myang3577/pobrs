@@ -1,7 +1,7 @@
 // Hover tooltip of a gem, with its state in the build.
 
-import type { Game } from "./index";
-import type { GemColor } from "./gems";
+import type { Game } from "../index";
+import type { GemColor } from "../gems";
 
 /** Attribute and level requirements of a gem. `0` means no requirement. */
 interface GemRequirements {
