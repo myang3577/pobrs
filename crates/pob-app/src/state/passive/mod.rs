@@ -5,6 +5,7 @@ mod anoint;
 mod choices;
 mod class_switch;
 mod cluster;
+mod node_alone;
 mod node_power;
 mod tree_url;
 #[cfg(test)]
@@ -15,6 +16,8 @@ mod weapon_sets;
 mod annotations_tests;
 #[cfg(test)]
 pub(in crate::state) mod cluster_tests;
+#[cfg(test)]
+mod node_alone_tests;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]

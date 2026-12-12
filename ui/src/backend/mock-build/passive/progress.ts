@@ -4,7 +4,8 @@
 // Fixtures mirror the JSON that the Rust commands return, including null.
 /* oxlint-disable unicorn/no-null */
 
-import type { Game, Labyrinth, PlayerProgress } from "../../types";
+import type { Labyrinth, PlayerProgress } from "../../types/tree";
+import type { Game } from "../../types";
 
 /** Level and quest points at the start of each act, from upstream `Build.lua`. */
 const ACTS: Readonly<Record<Game, readonly (readonly [number, number])[]>> = {

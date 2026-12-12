@@ -205,6 +205,12 @@ function parseTreeFields(
   };
 }
 
-export { parseItemComparisons, parseItemDiffPreview, parseNodeDiffPreview, parseTreeFields };
+export {
+  parseItemComparisons,
+  parseItemDiffPreview,
+  parseNodeDiffPreview,
+  parseStatDelta,
+  parseTreeFields,
+};
 export { parseOptionalTreeGraphView } from "./graph";
 export { parseTreeChoices } from "./tree-choices";

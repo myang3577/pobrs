@@ -149,7 +149,7 @@ fn weapon_set_counts(
 }
 
 /// Counts the allocated nodes of `spec` and returns the counts and the allocated node ids.
-fn count_nodes(
+pub(crate) fn count_nodes(
     spec: &TreeSpec,
     tree: Option<&PassiveTreeData>,
 ) -> (AllocationCounts, HashSet<u32>) {

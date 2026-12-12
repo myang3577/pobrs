@@ -1,6 +1,7 @@
 // Tauri IPC payloads serialize Rust `Option::None` as JSON null.
 
-import type { AllocationCounts, Labyrinth, PlayerProgress, WeaponSetCounts } from "../../types";
+import type { AllocationCounts, WeaponSetCounts } from "../../types";
+import type { Labyrinth, PlayerProgress } from "../../types/tree";
 import {
   expectNullableNumber,
   expectNullableString,

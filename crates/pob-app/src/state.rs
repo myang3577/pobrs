@@ -70,7 +70,10 @@ pub use passive::{
     node_tattoos, rank_anoints,
 };
 use passive::{AnointRankingCache, NodePowerCache};
-pub use sets::{LoadoutSelection, NamedLoadout, SetKind, named_loadouts, set_display_title};
+pub use sets::{
+    LoadoutSelection, NamedLoadout, SetKind, SpecRefund, SpecSwitch, TreeSpecRow, TreeSpecTooltip,
+    named_loadouts, set_display_title,
+};
 
 use crate::evaluate::{active_spec, evaluate_with_auto_level, sync_granted_groups};
 use crate::{

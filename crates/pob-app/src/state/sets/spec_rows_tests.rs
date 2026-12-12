@@ -1,0 +1,147 @@
+//! Tests for the rows of the tree spec list and the spec tooltip.
+
+use serde_json::{Value, json};
+
+use super::{SpecRefund, TreeSpecRow};
+use crate::edit_tests::{state_with, tree_bundle};
+use crate::{AppError, AppState};
+
+type TestResult = Result<(), Box<dyn std::error::Error>>;
+
+fn node(id: u32, kind: &str, ascendancy: Option<&str>, edges: &[u32], stats: &[&str]) -> Value {
+    json!({
+        "mastery_effect_ids": [], "id": id, "name": format!("Node {id}"), "kind": kind,
+        "ascendancy_name": ascendancy, "out_edges": edges, "in_edges": [], "stats": stats,
+        "grant_passive_points": 0
+    })
+}
+
+fn tree(version: &str) -> Value {
+    json!({
+        "game": "poe1", "tree_version": version, "upstream_commit": "t", "groups": [],
+        "mastery_effects": {},
+        "classes": [
+            {"id": 1, "name": "Marauder", "base_str": 20, "base_dex": 10, "base_int": 10,
+             "start_node": 1, "ascendancies": [{"id": "Juggernaut", "name": "Juggernaut"}]},
+            {"id": 3, "name": "Witch", "base_str": 14, "base_dex": 14, "base_int": 32,
+             "start_node": 1, "ascendancies": []}
+        ],
+        "nodes": [
+            node(1, "class_start", None, &[2, 4], &[]),
+            node(2, "notable", None, &[3, 6], &["+10 to Strength"]),
+            node(3, "jewel_socket", None, &[], &[]),
+            node(4, "ascendancy_start", Some("Juggernaut"), &[5], &[]),
+            node(5, "notable", Some("Juggernaut"), &[], &[]),
+            node(6, "normal", None, &[], &["+10 to Strength"]),
+        ]
+    })
+}
+
+/// Level 10: upstream `data.goldRespecPrices[10]` is 8.
+const SPECS_XML: &str = r#"<PathOfBuilding><Build level="10" className="Marauder" ascendClassName="Juggernaut"/>
+<Tree activeSpec="1">
+  <Spec title="Main" classId="1" ascendClassId="1" treeVersion="3_30" nodes="1,2,3,4,5,6"/>
+  <Spec classId="1" ascendClassId="1" treeVersion="3_30" nodes="1,2"/>
+  <Spec title="Witch" classId="3" ascendClassId="0" treeVersion="3_30" nodes="1"/>
+  <Spec title="Old" classId="1" ascendClassId="1" treeVersion="3_29" nodes="1,2"/>
+</Tree></PathOfBuilding>"#;
+
+fn state() -> Result<AppState, Box<dyn std::error::Error>> {
+    let mut bundle = tree_bundle(tree("3_30"))?;
+    bundle
+        .trees
+        .insert("3_29".to_owned(), serde_json::from_value(tree("3_29"))?);
+    let mut state = state_with(SPECS_XML)?;
+    state.load_bundle(bundle);
+    Ok(state)
+}
+
+fn row(id: u32, title: &str, class: (&str, Option<&str>), points: usize) -> TreeSpecRow {
+    TreeSpecRow {
+        id,
+        title: title.to_owned(),
+        class_name: class.0.to_owned(),
+        ascendancy_name: class.1.map(str::to_owned),
+        points_used: points,
+        version: "3.30".to_owned(),
+        version_is_latest: true,
+    }
+}
+
+#[test]
+fn rows_have_the_class_points_and_version_of_each_spec() -> TestResult {
+    let rows = state()?.list_tree_spec_rows()?;
+    let juggernaut = ("Marauder", Some("Juggernaut"));
+    assert_eq!(
+        rows,
+        [
+            // Start nodes and ascendancy nodes use no passive point.
+            row(1, "Main", juggernaut, 3),
+            // A spec without a title is "Default".
+            row(2, "Default", juggernaut, 1),
+            row(3, "Witch", ("Witch", None), 0),
+            TreeSpecRow {
+                version: "3.29".to_owned(),
+                version_is_latest: false,
+                ..row(4, "Old", juggernaut, 1)
+            },
+        ]
+    );
+    Ok(())
+}
+
+#[test]
+fn tooltip_of_the_active_spec_has_no_switch() -> TestResult {
+    let tooltip = state()?.tree_spec_tooltip(1)?;
+    assert_eq!(tooltip.row.points_used, 3);
+    assert_eq!(tooltip.jewel_sockets, 1);
+    assert_eq!(tooltip.switch, None);
+    Ok(())
+}
+
+#[test]
+fn switch_to_a_spec_of_the_same_class_refunds_gold() -> TestResult {
+    let tooltip = state()?.tree_spec_tooltip(2)?;
+    assert_eq!(tooltip.jewel_sockets, 0);
+    let switch = tooltip.switch.ok_or("missing switch")?;
+    // Nodes 3 and 6 and the ascendancy node 5 refund: 2 * 8 + 1 * 8 * 5 gold.
+    assert_eq!(
+        switch.refund,
+        Some(SpecRefund {
+            gold: 56,
+            passive_nodes: 2,
+            ascendancy_nodes: 1,
+        })
+    );
+    // Node 6 gives Strength that the other spec does not have.
+    let strength = switch.deltas.iter().find(|delta| delta.stat == "Str");
+    assert!(
+        strength.is_some_and(|delta| delta.after < delta.before),
+        "{switch:?}"
+    );
+    Ok(())
+}
+
+#[test]
+fn switch_to_another_class_refunds_nothing() -> TestResult {
+    let switch = state()?
+        .tree_spec_tooltip(3)?
+        .switch
+        .ok_or("missing switch")?;
+    assert_eq!(switch.refund, None);
+    Ok(())
+}
+
+#[test]
+fn tooltip_rejects_an_unknown_spec_and_missing_data() -> TestResult {
+    assert!(matches!(
+        state()?.tree_spec_tooltip(5),
+        Err(AppError::NotFound(_))
+    ));
+    let without_data = state_with(SPECS_XML)?;
+    assert!(matches!(
+        without_data.list_tree_spec_rows(),
+        Err(AppError::BundleNotLoaded(_))
+    ));
+    Ok(())
+}

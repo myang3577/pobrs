@@ -1,6 +1,6 @@
 // Tauri payloads serialize Rust Option::None as JSON null.
 
-import type { BuildView, NodeDiffPreview } from "./index";
+import type { BuildView, NodeDiffPreview } from "../index";
 
 type TreeNodeKind = "normal" | "notable" | "keystone" | "mastery" | "socket" | "start";
 
@@ -290,4 +290,4 @@ export type {
   TreeNodeView,
   WeaponSetCounts,
 };
-export type { PassiveTreeAnnotations } from "../tree-annotations";
+export type { PassiveTreeAnnotations } from "../../tree-annotations";
