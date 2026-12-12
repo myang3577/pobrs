@@ -1,0 +1,35 @@
+//! Breakdowns of attributes, pools, and defences (`CalcPerform.lua`, `CalcDefence.lua`).
+
+pub(in crate::calc) mod avoidance;
+pub(in crate::calc) mod pools;
+pub(in crate::calc) mod recovery;
+pub(in crate::calc) mod reservation;
+
+/// Colors of `colorCodes` (`Data/Global.lua`) that the defence breakdowns use.
+pub(in crate::calc) mod color {
+    use pob_data_gen::game_data::GemColor;
+
+    /// `colorCodes.NEGATIVE`.
+    pub(in crate::calc) const NEGATIVE: &str = "^xDD0022";
+
+    /// `gem.color`: the color of the attribute of a gem (`SkillsTab.lua`).
+    pub(in crate::calc) fn gem(color: Option<GemColor>) -> &'static str {
+        match color {
+            Some(GemColor::Red) => "^xE05030",
+            Some(GemColor::Green) => "^x70FF70",
+            Some(GemColor::Blue) => "^x7070FF",
+            _ => "^xC8C8C8",
+        }
+    }
+
+    /// `colorCodes[rarity]` of an item rarity such as `RARE`.
+    pub(in crate::calc) fn rarity(rarity: &str) -> &'static str {
+        match rarity {
+            "MAGIC" => "^x8888FF",
+            "RARE" => "^xFFFF77",
+            "UNIQUE" => "^xAF6025",
+            "RELIC" => "^x60C060",
+            _ => "^xC8C8C8",
+        }
+    }
+}

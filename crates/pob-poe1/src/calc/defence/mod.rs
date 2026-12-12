@@ -21,7 +21,7 @@ use pob_core::mod_db::{EvalConfig, ModStore, ModType};
 
 use pob_core::breakdown::StatBreakdown;
 
-use super::breakdown::calcs::{self, pools::Pool};
+use super::breakdown::calcs::{self, defence::pools::Pool};
 use super::breakdown::{DefenceStage, defence as breakdown};
 use super::buffs::{auras, gems, reservation};
 use super::modlib::{self, round};
@@ -82,14 +82,14 @@ fn life_and_mana(env: &mut Env<'_>, out: &mut Poe1CalcOutput) {
             round(scaled * (1.0 - life.conversion / 100.0)).max(1.0)
         });
         if let Some(b) = out.breakdown() {
-            calcs::pools::life(b, &life);
+            calcs::defence::pools::life(b, &life);
         }
         life.total
     };
     let mut mana = pool(env, "Mana", "ManaConvertToArmour");
     mana.total = round(modlib::value(&env.db, &cfg, "Mana") * (1.0 - mana.conversion / 100.0));
     if let Some(b) = out.breakdown() {
-        calcs::pools::mana(b, &mana);
+        calcs::defence::pools::mana(b, &mana);
     }
     let mana = mana.total;
     out.set("Life", life);

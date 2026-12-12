@@ -184,7 +184,7 @@ fn totem_resist(env: &Env<'_>, element: &str, out: &mut Poe1CalcOutput) {
     let final_resist = total.min(max).max(RESIST_FLOOR);
     if let Some(b) = out.breakdown() {
         let name = format!("Totem{element}Resist");
-        calcs::pools::resist(b, &name, (RESIST_FLOOR, max, total));
+        calcs::defence::pools::resist(b, &name, (RESIST_FLOOR, max, total));
     }
     out.set(&format!("Totem{element}Resist"), final_resist);
     out.set(&format!("Totem{element}ResistTotal"), total);
@@ -239,7 +239,7 @@ pub(super) fn resistances(
         let resist_final = total.min(max).max(RESIST_FLOOR);
         if let Some(b) = out.breakdown() {
             let name = format!("{element}Resist");
-            calcs::pools::resist(b, &name, (RESIST_FLOOR, max, total));
+            calcs::defence::pools::resist(b, &name, (RESIST_FLOOR, max, total));
         }
         out.set(&format!("{element}Resist"), resist_final);
         resist_over_time(env, element, total, max, out);
