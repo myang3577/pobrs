@@ -379,7 +379,8 @@ fn run_ailments(
     mut breakdown: Option<&mut StatBreakdown>,
 ) -> HandAilments {
     let table = ailments::conversion(main);
-    let hits = (timing::hit_rate(out), &table, out.stat("CritChance"));
+    let enemy = hit::ailment_effects::EnemyAilments::read(out);
+    let hits = (timing::hit_rate(out), &table, out.stat("CritChance"), enemy);
     let Some((mut main_out, mut off)) = passes.hands else {
         let prefix = main
             .skill

@@ -182,7 +182,19 @@ fn ailment_source_damage(
     let chance = |stat: &str| out.stat(&format!("{ailment}{stat}"));
     let from_hit = chance("ChanceOnHit") * (1.0 - crit);
     let from_crit = chance("ChanceOnCrit") * crit;
-    let mut total = 0.0;
+    let (hit, crit) = average_source_damage(db, cfg, (ailment, associated), out);
+    hit * from_hit + crit * from_crit > 0.0
+}
+
+/// The average source damage of hits and of critical strikes that inflict `ailment`
+/// (`calcAverageSourceDamage`).
+pub(super) fn average_source_damage(
+    db: &dyn ModStore,
+    cfg: &EvalConfig,
+    (ailment, associated): (&str, &str),
+    out: &Poe1CalcOutput,
+) -> (f64, f64) {
+    let mut damage = (0.0, 0.0);
     for kind in DAMAGE_TYPES {
         if db.flag(&[&format!("DealNo{kind}"), "DealNoDamage"], cfg) {
             continue;
@@ -193,11 +205,11 @@ fn ailment_source_damage(
             db.flag(&[&format!("{kind}Can{ailment}")], cfg)
         };
         if allowed {
-            total += out.stat(&format!("{kind}HitAverage")) * from_hit
-                + out.stat(&format!("{kind}CritAverage")) * from_crit;
+            damage.0 += out.stat(&format!("{kind}HitAverage"));
+            damage.1 += out.stat(&format!("{kind}CritAverage"));
         }
     }
-    total > 0.0
+    damage
 }
 
 fn set_ailment_timing(

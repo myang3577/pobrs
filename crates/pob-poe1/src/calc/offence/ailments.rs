@@ -10,6 +10,7 @@ use super::dot::{
     calc_bleed, calc_ignite, calc_poison, calc_skill_dot, finalize_combined_dps, impale_hit,
     show_average,
 };
+use super::hit::ailment_effects::{self, EnemyAilments};
 use super::hit::hit_pass::quantity_multiplier;
 use super::hit::misc::read_chances;
 use super::hit::ruthless::RuthlessBlows;
@@ -253,12 +254,15 @@ pub(super) fn conversion(main: &Hand<'_, '_>) -> ConversionTable {
     ConversionTable::build(main.db, &cfg)
 }
 
-/// Runs the ailment pass of one hand. `hits` is the number of hits per second of the skill,
-/// which both hands share, and `skill_crit_chance` the critical strike chance of the skill.
+/// What the ailment passes of the hands share: the number of hits per second of the skill, the
+/// damage conversion, the critical strike chance of the skill, and the ailments on the enemy.
+pub(super) type SkillPass<'t> = (f64, &'t ConversionTable, f64, EnemyAilments);
+
+/// Runs the ailment pass of one hand.
 pub(super) fn run_hand(
     env: &Env<'_>,
     hand: &mut Hand<'_, '_>,
-    (hits, table, skill_crit_chance): (f64, &ConversionTable, f64),
+    (hits, table, skill_crit_chance, enemy): SkillPass<'_>,
     out: &mut Poe1CalcOutput,
     breakdown: Option<&mut StatBreakdown>,
 ) -> HandAilments {
@@ -333,6 +337,9 @@ pub(super) fn run_hand(
         output.for_stat("IgniteDPS"),
     );
     let out = output.out;
+    if out.breakdown().is_some() {
+        ailment_effects::record(env, (skill, db, cfg), (&state, enemy), out);
+    }
     let impale_hit = impale_hit(env, db, cfg, (chances.impale_hit, chances.impale_crit), out);
     HandAilments {
         bleed_dps,

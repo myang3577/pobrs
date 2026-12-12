@@ -1,5 +1,6 @@
 //! Hit calculation, modifier breakdown, modifier queries, and secondary hit outputs.
 
+pub(super) mod ailment_effects;
 mod ailment_rules;
 pub(super) mod breakdown;
 mod crit_dot;
