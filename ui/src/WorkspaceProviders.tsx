@@ -3,6 +3,7 @@ import type { BuildView } from "./backend/types";
 import { DiffVisibilityProvider } from "./shared/DiffVisibilityContext";
 import type { ItemCardSource } from "./tabs/items/card/computed/item-cards";
 import { ItemCardsProvider } from "./tabs/items/card/computed/ItemCardsProvider";
+import { ToastProvider } from "./shared/toasts/ToastProvider";
 import type { Workbench } from "./state/use-workbench";
 
 interface WorkspaceProvidersProps {
@@ -13,19 +14,24 @@ interface WorkspaceProvidersProps {
 
 const NO_CARDS: ItemCardSource["cards"] = {};
 
-/** State that the parts of all panels share. Ctrl or Cmd+D hides the stat diffs of previews. */
+/**
+ * State that the parts of all panels share. Ctrl or Cmd+D hides the stat diffs of previews. The
+ * panels show toasts at the bottom left.
+ */
 function WorkspaceProviders({ build, children, queries }: WorkspaceProvidersProps): JSX.Element {
   return (
     <DiffVisibilityProvider>
-      <ItemCardsProvider
-        cards={build?.item_cards ?? NO_CARDS}
-        compareItem={queries.compareItem}
-        itemCard={queries.itemCard}
-        rankItems={queries.rankItems}
-        revision={queries.buildRevision}
-      >
-        {children}
-      </ItemCardsProvider>
+      <ToastProvider>
+        <ItemCardsProvider
+          cards={build?.item_cards ?? NO_CARDS}
+          compareItem={queries.compareItem}
+          itemCard={queries.itemCard}
+          rankItems={queries.rankItems}
+          revision={queries.buildRevision}
+        >
+          {children}
+        </ItemCardsProvider>
+      </ToastProvider>
     </DiffVisibilityProvider>
   );
 }

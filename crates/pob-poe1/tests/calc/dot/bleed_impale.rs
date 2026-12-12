@@ -399,3 +399,35 @@ fn impale_dps_scales_with_enemy_hit_damage_taken_modifiers() -> TestResult {
     assert!((hit_taken.stat("ImpaleDPS") / base.stat("ImpaleDPS") - 1.6).abs() < 1e-6);
     Ok(())
 }
+
+#[test]
+fn a_spell_without_physical_damage_still_impales() -> TestResult {
+    // Upstream needs only a skill that can deal physical damage (`CalcOffence.lua:5647`). Herald
+    // of Ice with Impale Support gives `ImpaleDPS` 0 and `ImpaleStacks` 5 upstream.
+    let mut bundle = data()?;
+    add_skill(
+        &mut bundle,
+        &SkillSpec::spell("FireBolt", "spell_min_fire", [100.0, 100.0], "FireMin"),
+    )?;
+    let node = Node(
+        2,
+        "Impale",
+        "notable",
+        &["100% chance to Impale Enemies on Hit"],
+    );
+    let spec = Spec {
+        groups: &crate::calc::fixtures::spell_group("FireBolt", 1),
+        nodes: &[2],
+        ..Spec::default()
+    };
+    let out = eval_main(
+        &bundle,
+        &constants()?,
+        &spec,
+        &[Node(START, "Marauder", "class_start", &[]), node],
+    )?;
+    assert_eq!(out.stats.get("ImpaleDPS"), Some(&0.0));
+    assert_eq!(out.stat("ImpaleStacks"), 5.0);
+    assert_eq!(out.stat("WithImpaleDPS"), out.stat("TotalDPS"));
+    Ok(())
+}

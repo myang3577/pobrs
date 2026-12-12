@@ -29,6 +29,8 @@ interface DraftSlot<TValue> {
 interface TabDrafts {
   /** Text of the notes that is on its way to the backend. The scope is the build generation. */
   readonly notes: DraftSlot<string>;
+  /** Text height of the notes. Not unsaved work. The scope is the build generation. */
+  readonly notesZoom: DraftSlot<number>;
   readonly customMods: DraftSlot<readonly KeyedModBlock[]>;
 }
 
@@ -55,7 +57,14 @@ function createDraftSlot<TValue>(): DraftSlot<TValue> {
 
 /** The draft slots of the workbench. They live as long as the app. */
 function useTabDrafts(): TabDrafts {
-  return useMemo(() => ({ customMods: createDraftSlot(), notes: createDraftSlot() }), []);
+  return useMemo(
+    () => ({
+      customMods: createDraftSlot(),
+      notes: createDraftSlot(),
+      notesZoom: createDraftSlot(),
+    }),
+    [],
+  );
 }
 
 /** The scope of a custom modifier draft: the build generation, config set, and saved blocks. */

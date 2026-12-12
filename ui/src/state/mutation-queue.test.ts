@@ -19,7 +19,7 @@ import { useBuildEdits } from "./use-build-edits";
 import { useState } from "react";
 
 async function loadInitialBuild(client: IpcClient): Promise<BuildView> {
-  await client.importBuild(POE1_XML);
+  await client.importBuild(POE1_XML, "new");
   const view = await client.getBuildView();
   if (view === undefined) {
     throw new Error("expected imported build");

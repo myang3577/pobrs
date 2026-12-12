@@ -39,6 +39,34 @@ pub(in crate::calc) fn equipped_parsed(
     (worn.into_iter().chain(jewels).collect(), over_limit)
 }
 
+/// Items of the weapon set that is not in use, parsed once, with the slot names of the active set,
+/// such as `Weapon 1`.
+pub(in crate::calc) fn other_weapon_set(
+    doc: &BuildDocument,
+    options: &ItemBases,
+) -> Vec<(String, u32, ParsedItem)> {
+    let use_second = use_second_weapon_set(doc);
+    let slots = active_slots(doc).iter().filter(|slot| {
+        counts_slot(&slot.name) && !slot_in_active_set(Some(&slot.name), use_second)
+    });
+    let items = slots.filter_map(|slot| {
+        let item = find_item(doc, slot.item_id)?;
+        Some((slot.name.replace(" Swap", ""), item))
+    });
+    parse_worn(items, options)
+}
+
+/// Name in the item set of the slot `slot` of the active slot names: a weapon slot of the second
+/// weapon set has ` Swap`, as `Weapon 1 Swap Abyssal Socket 1`.
+pub(in crate::calc) fn set_slot(slot: &str, second_weapon_set: bool) -> String {
+    match slot.get(.."Weapon 1".len()) {
+        Some(weapon @ ("Weapon 1" | "Weapon 2")) if second_weapon_set => {
+            format!("{weapon} Swap{}", &slot[weapon.len()..])
+        }
+        _ => slot.to_owned(),
+    }
+}
+
 /// Items of the active weapon set.
 pub(in crate::calc) fn wielded(doc: &BuildDocument, data: &GameDataBundle) -> Vec<SlotItem> {
     let weapons: Vec<_> = worn_slots(doc)

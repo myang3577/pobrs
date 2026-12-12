@@ -241,7 +241,7 @@ describe("mock Calcs inspection", () => {
   it("calculates another skill without making the build dirty or changing the main skill", async () => {
     const client = createMockClient();
     await client.loadGameData("poe1", "/data");
-    await client.importBuild(POE1_XML);
+    await client.importBuild(POE1_XML, "new");
     const before = await currentBuild(client);
 
     const view = await client.inspectCalcs({ group_index: 0 });
