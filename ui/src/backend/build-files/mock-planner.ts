@@ -17,7 +17,24 @@ const MOCK_DIR = "/home/exile/Documents/My Games/Path of Exile 2/BuildPlanner/";
 const SHORT_DIR = ".../Path of Exile 2/BuildPlanner/";
 
 function directory(path: string): string {
-  return path.slice(0, path.lastIndexOf("/") + 1);
+  return path.slice(0, Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\")) + 1);
+}
+
+/** Characters that `safe_file_name` of the backend replaces with `-`. */
+const UNSAFE_CHARS = String.raw`/\:*?"<>|`;
+
+function isUnsafe(char: string): boolean {
+  const code = char.codePointAt(0) ?? 0;
+  return code < 32 || code === 127 || UNSAFE_CHARS.includes(char);
+}
+
+function safeFileName(name: string): string {
+  return Array.from(name || "Unnamed", (char) => {
+    if (isUnsafe(char)) {
+      return "-";
+    }
+    return char;
+  }).join("");
 }
 
 function displayPath(path: string): string {
@@ -52,7 +69,7 @@ function createBuildPlannerMocks(requireBuild: () => unknown): BuildPlannerComma
       if (current !== undefined) {
         dir = directory(current);
       }
-      return `${dir}${name} [0.5].build`;
+      return `${dir}${safeFileName(name)} [0.5].build`;
     },
     exportBuildPlannerFile: async ({ path, overwrite }) => {
       requireBuild();

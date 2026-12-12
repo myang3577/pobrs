@@ -29,14 +29,14 @@ describe("build planner export", () => {
       target: { value: "Spark/Witch" },
     });
     await within(section).findByText(
-      "Save location: .../Path of Exile 2/BuildPlanner/Spark/Witch [0.5].build",
+      "Save location: .../Path of Exile 2/BuildPlanner/Spark-Witch [0.5].build",
     );
     fireEvent.click(within(section).getByRole("button", { name: "Export Selected Sets" }));
     const status = await within(section).findByRole("status");
     expect(status.textContent).toContain("Build file exported successfully to:");
     expect(exportSpy).toHaveBeenCalledWith({
       overwrite: false,
-      path: "/home/exile/Documents/My Games/Path of Exile 2/BuildPlanner/Spark/Witch [0.5].build",
+      path: "/home/exile/Documents/My Games/Path of Exile 2/BuildPlanner/Spark-Witch [0.5].build",
       sets: { item_set: 1, skill_set: 1, tree_spec: 1 },
       text: { author: "Author", description: "", generated_item_text: true, name: "Spark/Witch" },
     });

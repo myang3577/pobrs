@@ -1,13 +1,12 @@
 -- Writes the in-game build planner files (`.build`) of PathOfBuilding-PoE2 for each build.
 -- Run inside the PoB Docker container with working directory `/pob/src`:
---   PARITY_IN_DIR=/in PARITY_OUT_DIR=/out LUA_PATH="/tools/?.lua;..." luajit /tools/capture.lua
+--   LUA_PATH="/tools/?.lua;..." luajit /tools/capture.lua <id>
 -- For each `<id>.xml`, it writes to `<id>/`:
 --   selected.build: the sets and the text that the Import/Export tab selects after the load.
 --   active.build: the active sets, with an author and a description.
 --   loadouts/: the files of "Export All Loadouts".
 
-local in_dir = assert(os.getenv("PARITY_IN_DIR"), "PARITY_IN_DIR must be set")
-local out_dir = assert(os.getenv("PARITY_OUT_DIR"), "PARITY_OUT_DIR must be set")
+local id = assert(arg[1], "build ID must be set")
 
 dofile("HeadlessWrapper.lua")
 
@@ -50,22 +49,13 @@ local function capture(xml_path, dir)
 	})
 
 	lfs.mkdir(dir .. "/loadouts")
+	local loadouts = BuildExportPoE2.GetLoadouts(build)
+	if #loadouts == 0 then return end
 	local metadata = importTab:GetBuildPlannerMetadata()
 	local spec = build.treeTab.specList[importTab.exportSpecIndex]
 	local base = BuildExportPoE2.BuildPath(metadata.name, spec and spec.treeVersion, dir .. "/loadouts/")
-	local _, errors = BuildExportPoE2.WriteAllLoadouts(build, base, metadata)
+	local _, errors = BuildExportPoE2.WriteAllLoadouts(build, base, metadata, loadouts)
 	assert(#errors == 0, table.concat(errors, "\n"))
 end
 
-local failures = 0
-for entry in lfs.dir(in_dir) do
-	local id = entry:match("^(.*)%.xml$")
-	if id then
-		local ok, err = pcall(capture, in_dir .. "/" .. entry, out_dir .. "/" .. id)
-		if not ok then
-			failures = failures + 1
-			io.stderr:write(string.format("[build-export] ERROR %s: %s\n", id, tostring(err)))
-		end
-	end
-end
-assert(failures == 0, string.format("capture failed for %d builds", failures))
+capture("/in/" .. id .. ".xml", "/out/" .. id)

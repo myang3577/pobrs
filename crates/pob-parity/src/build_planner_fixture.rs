@@ -169,17 +169,40 @@ fn item_slice(data: &Value, doc: &BuildDocument, out: &mut Map<String, Value>) {
                     .unwrap_or(line)
                     .trim_start_matches(['+', '-']),
             )
+            .to_ascii_lowercase()
         })
         .collect();
     let scalability = data["mod_scalability"].as_object().into_iter().flatten();
     let kept: Map<String, Value> = scalability
         .filter(|(key, _)| {
             keys.iter()
-                .any(|line| line.contains(key.trim_start_matches(['+', '-'])))
+                .any(|line| line.contains(&key.trim_start_matches(['+', '-']).to_ascii_lowercase()))
         })
         .map(|(key, value)| (key.clone(), value.clone()))
         .collect();
     out.insert("mod_scalability".to_owned(), Value::Object(kept));
+    out.insert(
+        "planner_mod_order".to_owned(),
+        planner_order_slice(data, &keys),
+    );
+}
+
+fn planner_order_slice(data: &Value, keys: &BTreeSet<String>) -> Value {
+    ["exact", "normalised"]
+        .into_iter()
+        .map(|table| {
+            let orders = data["planner_mod_order"][table]
+                .as_object()
+                .into_iter()
+                .flatten();
+            let kept: Map<String, Value> = orders
+                .filter(|(key, _)| keys.contains(&line_key(key.trim_start_matches(['+', '-']))))
+                .map(|(key, value)| (key.clone(), value.clone()))
+                .collect();
+            (table.to_owned(), Value::Object(kept))
+        })
+        .collect::<Map<String, Value>>()
+        .into()
 }
 
 /// Writes `build.xml`, the build after the app imports it, and `data.json`, the part of the

@@ -5,8 +5,9 @@ use pob_core::build_xml::RawItem;
 use pob_core::item::card::is_zero_line;
 use pob_data_gen::game_data::GameDataBundle;
 
+use super::super::find_base;
 use super::super::runes::RuneScaling;
-use super::super::{find_base, read_item};
+use super::planner_item::planner_item;
 use crate::item::{Item, LineFlag, ModLine, Rarity};
 
 /// Upstream `colorCodes` of the item text, as `RRGGBB` (`Data/Global.lua`).
@@ -94,7 +95,7 @@ fn strip_colour_codes(text: &str) -> String {
 /// the markup uses them.
 #[must_use]
 pub fn build_planner_item_text(raw: &RawItem, data: &GameDataBundle) -> String {
-    let item = read_item(raw, data);
+    let item = planner_item(raw, data);
     let scaling = RuneScaling::new(&item, find_base(data, &item).map(|base| (base, data)));
     let header = format!(
         "{}{{<b>{{{}}}}}\n",

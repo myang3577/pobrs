@@ -20,16 +20,19 @@ OUT_DIR="$(cd "$3" && pwd)"
 
 check_pinned_checkout poe2 "$POB_REPO"
 
-docker run --rm \
-  --network none \
-  -v "$POB_REPO:/pob:ro" \
-  -v "$SCRIPT_DIR:/tools:ro" \
-  -v "$IN_DIR:/in:ro" \
-  -v "$OUT_DIR:/out:rw" \
-  -w /pob/src \
-  -e "CI=true" \
-  -e "LUA_PATH=/tools/?.lua;/pob/runtime/lua/?.lua;/pob/runtime/lua/?/init.lua;./?.lua;;" \
-  -e "PARITY_IN_DIR=/in" \
-  -e "PARITY_OUT_DIR=/out" \
-  "$IMAGE" \
-  luajit /tools/capture.lua
+shopt -s nullglob
+for xml in "$IN_DIR"/*.xml; do
+  id="$(basename "$xml" .xml)"
+  # PoE 2 can retain state from a previous build in the same Lua process.
+  docker run --rm \
+    --network none \
+    -v "$POB_REPO:/pob:ro" \
+    -v "$SCRIPT_DIR:/tools:ro" \
+    -v "$IN_DIR:/in:ro" \
+    -v "$OUT_DIR:/out:rw" \
+    -w /pob/src \
+    -e "CI=true" \
+    -e "LUA_PATH=/tools/?.lua;/pob/runtime/lua/?.lua;/pob/runtime/lua/?/init.lua;./?.lua;;" \
+    "$IMAGE" \
+    luajit /tools/capture.lua "$id"
+done

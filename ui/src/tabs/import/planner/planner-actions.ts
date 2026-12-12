@@ -44,7 +44,11 @@ function fileName(path: string): string {
 }
 
 function directory(path: string): string {
-  return path.slice(0, path.lastIndexOf("/") + 1);
+  const at = Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\"));
+  if (at < 0) {
+    return ".";
+  }
+  return path.slice(0, at + 1);
 }
 
 function writtenText(

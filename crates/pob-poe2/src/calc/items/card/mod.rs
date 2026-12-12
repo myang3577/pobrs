@@ -1,5 +1,6 @@
 //! The computed content of an item card (`ItemsTabClass:AddItemTooltip`).
 
+mod planner_item;
 mod planner_text;
 
 pub use self::planner_text::build_planner_item_text;
