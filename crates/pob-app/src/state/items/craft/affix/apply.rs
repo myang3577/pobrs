@@ -183,6 +183,11 @@ fn affixed_item(
             ..ItemCraftPatch::default()
         };
         editor.edit_identity(&promote)?;
+        // Upstream crafts a magic or rare item that "Craft item" makes from a base.
+        editor.set_properties(
+            |line| line.starts_with("Crafted:"),
+            ["Crafted: true".to_owned()],
+        );
         target_rarity
     } else {
         editor.properties.rarity.as_str()

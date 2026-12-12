@@ -12,7 +12,8 @@ use crate::state::items::craft::source::item_sources;
 use crate::state::items::craft::text::CraftText;
 
 /// Returns `raw` with the level requirement of its affixes and, for a magic item, the name that its
-/// prefix and suffix give. Other items are returned unchanged.
+/// prefix and suffix give. Only a crafted magic or rare item changes: upstream keeps the level
+/// requirement and the name of other items.
 pub(in crate::state::items::craft) fn with_affix_identity(
     game: Game,
     raw: RawItem,
@@ -20,7 +21,7 @@ pub(in crate::state::items::craft) fn with_affix_identity(
 ) -> RawItem {
     let mut editor = CraftText::new(game, &raw, Some(data));
     let craft = &editor.properties;
-    if !matches!(craft.rarity.as_str(), "MAGIC" | "RARE") {
+    if !editor.crafted || !matches!(craft.rarity.as_str(), "MAGIC" | "RARE") {
         return raw;
     }
     let Some(base) = resolve_item_base(game, &raw.text, &craft.base_name, data) else {

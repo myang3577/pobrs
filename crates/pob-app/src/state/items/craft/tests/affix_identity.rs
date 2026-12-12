@@ -5,6 +5,7 @@ use serde_json::{Value, json};
 
 use super::affix::{apply_id, load_affix_data};
 use super::{TestResult, apply, craft_build, raw};
+use crate::AppState;
 
 fn flask_base(game: Game, name: &str, item_type: &str, req_level: u32) -> Value {
     let (flask, charm) = match game {
@@ -38,14 +39,10 @@ fn header(text: &str) -> Vec<&str> {
         .collect()
 }
 
-#[test]
-fn affixes_name_a_magic_flask_and_set_its_level_requirement() -> TestResult {
-    let mut state = craft_build(
-        Game::Poe1,
-        "Rarity: NORMAL\nDivine Life Flask\nImplicits: 0",
-    )?;
+/// A `PoE` 1 Divine Life Flask with a prefix of level 2 and a suffix of level 85.
+fn load_flask_affixes(state: &mut AppState) -> TestResult {
     load_affix_data(
-        &mut state,
+        state,
         Game::Poe1,
         flask_base(Game::Poe1, "Divine Life Flask", "Flask", 60),
         json!([
@@ -66,11 +63,25 @@ fn affixes_name_a_magic_flask_and_set_its_level_requirement() -> TestResult {
                 85
             ),
         ]),
+    )
+}
+
+#[test]
+fn affixes_name_a_magic_flask_and_set_its_level_requirement() -> TestResult {
+    let mut state = craft_build(
+        Game::Poe1,
+        "Rarity: NORMAL\nDivine Life Flask\nImplicits: 0",
     )?;
+    load_flask_affixes(&mut state)?;
     apply_id(&mut state, "Ample")?;
     assert_eq!(
         header(&raw(&state)?.text),
-        ["Rarity: MAGIC", "Ample Divine Life Flask", "LevelReq: 60"]
+        [
+            "Rarity: MAGIC",
+            "Ample Divine Life Flask",
+            "LevelReq: 60",
+            "Crafted: true"
+        ]
     );
     // 80% of level 85 is 68.
     apply_id(&mut state, "Rainbow")?;
@@ -79,7 +90,8 @@ fn affixes_name_a_magic_flask_and_set_its_level_requirement() -> TestResult {
         [
             "Rarity: MAGIC",
             "Ample Divine Life Flask of the Rainbow",
-            "LevelReq: 68"
+            "LevelReq: 68",
+            "Crafted: true"
         ]
     );
     apply(&mut state, |patch| patch.remove_mod_index = Some(0))?;
@@ -88,17 +100,18 @@ fn affixes_name_a_magic_flask_and_set_its_level_requirement() -> TestResult {
         [
             "Rarity: MAGIC",
             "Divine Life Flask of the Rainbow",
-            "LevelReq: 68"
+            "LevelReq: 68",
+            "Crafted: true"
         ]
     );
     Ok(())
 }
 
 #[test]
-fn a_rare_poe2_item_gets_the_level_requirement_but_keeps_its_name() -> TestResult {
+fn a_crafted_rare_poe2_item_gets_the_level_requirement_but_keeps_its_name() -> TestResult {
     let mut state = craft_build(
         Game::Poe2,
-        "Rarity: RARE\nGrim Bane\nRuby Charm\nImplicits: 0",
+        "Rarity: RARE\nGrim Bane\nRuby Charm\nCrafted: true\nImplicits: 0",
     )?;
     load_affix_data(
         &mut state,
@@ -116,7 +129,28 @@ fn a_rare_poe2_item_gets_the_level_requirement_but_keeps_its_name() -> TestResul
     apply_id(&mut state, "Constant")?;
     assert_eq!(
         header(&raw(&state)?.text),
-        ["Rarity: RARE", "Grim Bane", "Ruby Charm", "LevelReq: 36"]
+        [
+            "Rarity: RARE",
+            "Grim Bane",
+            "Ruby Charm",
+            "LevelReq: 36",
+            "Crafted: true"
+        ]
     );
+    Ok(())
+}
+
+#[test]
+fn an_affix_change_keeps_the_level_requirement_and_the_name_of_an_imported_item() -> TestResult {
+    // Upstream crafts only an item that "Craft item" makes. "Add modifier" keeps `LevelReq`.
+    let text = "Rarity: MAGIC\nAmple Divine Life Flask\nLevelReq: 64\nImplicits: 0\n\
+                +12 to Maximum Charges";
+    let mut state = craft_build(Game::Poe1, text)?;
+    load_flask_affixes(&mut state)?;
+    let imported = ["Rarity: MAGIC", "Ample Divine Life Flask", "LevelReq: 64"];
+    apply(&mut state, |patch| patch.remove_mod_index = Some(0))?;
+    assert_eq!(header(&raw(&state)?.text), imported);
+    apply_id(&mut state, "Rainbow")?;
+    assert_eq!(header(&raw(&state)?.text), imported);
     Ok(())
 }

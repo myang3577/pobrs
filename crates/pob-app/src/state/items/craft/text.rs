@@ -30,6 +30,8 @@ pub(super) struct CraftText {
     next_source_index: usize,
     pub(super) identity: Identity,
     pub(super) enchant_limit: usize,
+    /// Whether upstream crafts the item from its affixes.
+    pub(super) crafted: bool,
     pub(super) properties: ItemCraftState,
 }
 
@@ -72,7 +74,7 @@ impl CraftText {
             .filter_map(|source| mod_at(&lines, source))
             .filter_map(|line| anointed_node(&line.text).map(str::to_owned))
             .collect();
-        let enchant_limit = parsed.enchant_limit;
+        let (enchant_limit, crafted) = (parsed.enchant_limit, parsed.crafted);
         let properties = parsed.state(game, &identity, &raw.text, mods, anoints, data);
         let next_source_index = lines.len();
         let mut editor = Self {
@@ -81,6 +83,7 @@ impl CraftText {
             next_source_index,
             identity,
             enchant_limit,
+            crafted,
             properties,
         };
         editor.properties.foulborn = editor.foulborn_mods(data);
