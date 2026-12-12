@@ -5,7 +5,7 @@ use serde_json::json;
 
 use super::offence_breakdowns::lines;
 use crate::common::builders::{mod_json, num};
-use crate::common::{calcs_output, fire_spell, gem_slot};
+use crate::common::{calcs_output, fire_spell, gem_slot, skill_def};
 
 #[test]
 fn a_spell_scales_its_hit_for_player_versus_player_combat() -> Result<(), String> {
@@ -47,5 +47,41 @@ fn a_spell_scales_its_hit_for_player_versus_player_combat() -> Result<(), String
         assert_eq!(plain.number(stat), None, "{stat}");
     }
     assert!(!plain.skill.has_flag("isPvP"));
+    Ok(())
+}
+
+#[test]
+fn the_levels_of_the_skill_and_its_supports_scale_player_versus_player_damage() -> Result<(), String>
+{
+    // Upstream's Arc and Unleash levels have `PvPDamageMultiplier = -25` and `-40`
+    // (`CalcActiveSkill.lua:782-784`, `859-861`).
+    let mut arc = fire_spell("ArcPlayer", 100.0, 100.0);
+    arc["levels"][0]["pvp_damage_multiplier"] = json!(-25.0);
+    let mut unleash = skill_def("SupportUnleashPlayer", None, &[], &[], &json!([]));
+    unleash["is_support"] = json!(true);
+    unleash["levels"][0]["pvp_damage_multiplier"] = json!(-40.0);
+    let data = json!({ "skills": [arc, unleash] });
+    let pvp = r#"<Input name="PvpScaling" boolean="true"/>
+        <Input name="multiplierPvpTvalueOverride" number="500"/>"#;
+    let pvp_hit = |group: &str| -> Result<(f64, f64), String> {
+        let out = calcs_output(&data, "", group, pvp)?;
+        let hit = num(&out, "AverageHit")?;
+        let unscaled = (hit / 0.5 / 150.0).powf(0.55) * 0.5 * 150.0;
+        Ok((num(&out, "PvpAverageHit")?, unscaled))
+    };
+    let (alone, unscaled) = pvp_hit(&gem_slot("ArcPlayer", false))?;
+    assert!(
+        (alone - unscaled * 0.75).abs() < 1e-9,
+        "{alone} vs {unscaled}"
+    );
+    let linked = r#"<Skill mainActiveSkill="1" enabled="true">
+        <Gem nameSpec="ArcPlayer" skillId="ArcPlayer" level="1" enabled="true"/>
+        <Gem nameSpec="SupportUnleashPlayer" skillId="SupportUnleashPlayer" level="1"
+            enabled="true"/></Skill>"#;
+    let (supported, unscaled) = pvp_hit(linked)?;
+    assert!(
+        (supported - unscaled * 0.75 * 0.6).abs() < 1e-9,
+        "{supported} vs {unscaled}"
+    );
     Ok(())
 }

@@ -409,6 +409,17 @@ fn set_stored_uses(lvl: &SkillLevelDef, setup: &mut SkillSetup) {
     }
 }
 
+/// Adds the player versus player damage modifier of the level of an active skill or support
+/// (`CalcActiveSkill.lua:782-784`, `859-861`).
+fn add_pvp_level_mod(skill: &SkillDef, lvl: &SkillLevelDef, setup: &mut SkillSetup) {
+    if let Some(value) = lvl.pvp_damage_multiplier {
+        let source = format!("Skill:{}", skill.id);
+        setup
+            .mods
+            .push(Mod::number("PvpDamageMultiplier", ModType::More, value).with_source(&source));
+    }
+}
+
 fn add_support_level_mods(support: &SkillDef, sup_level: u32, setup: &mut SkillSetup) {
     let Some(lvl) = level_def(support, sup_level) else {
         return;
@@ -425,6 +436,7 @@ fn add_support_level_mods(support: &SkillDef, sup_level: u32, setup: &mut SkillS
             .mods
             .push(Mod::number("CooldownRecovery", ModType::Base, cooldown).with_source(&source));
     }
+    add_pvp_level_mod(support, lvl, setup);
     set_stored_uses(lvl, setup);
     if let Some(extra_spirit) = lvl.reservation.get("spiritReservationFlat").copied() {
         setup
@@ -505,6 +517,7 @@ pub(super) fn build_skill(
     }
     if let Some(lvl) = level_def(skill, level) {
         set_stored_uses(lvl, &mut setup);
+        add_pvp_level_mod(skill, lvl, &mut setup);
     }
     let ctx = EntryMergeCtx {
         owner_name: &skill.name,
