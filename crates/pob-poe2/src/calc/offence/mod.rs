@@ -131,6 +131,10 @@ fn prepare_skill_setup<'a>(
     setup.apply_scalars(&base_db);
     setup.mods.extend(extra_skill_mods(&base_db, &base_cfg));
     base_db.add_list(&setup.mods);
+    // A minion skill first takes the `SkillData` of the player (`CalcActiveSkill.lua:921-923`).
+    if let Some(player) = env.db.state.actors.get("player") {
+        setup.apply_skill_data(*player, &base_cfg);
+    }
     setup.apply_skill_data(&base_db, &base_cfg);
     apply_corrupted_cry_mods(env, &mut base_db, &base_cfg);
     if setup.types.contains("Channel") {

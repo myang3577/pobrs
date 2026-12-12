@@ -31,6 +31,7 @@ struct FullDpsTotals {
     rows: Vec<FullDpsSkillRow>,
     parts: Vec<FullDpsPart>,
     dot: f64,
+    decay: f64,
     cull: f64,
 }
 
@@ -47,6 +48,7 @@ impl FullDpsTotals {
         } + summary.decay_dps;
         self.hit_dps += row.hit_dps;
         self.dot += row.dot_dps;
+        self.decay += summary.decay_dps;
         self.cull = self.cull.max(summary.cull_multiplier);
         for (best, value) in self.best_dot.iter_mut().zip([
             summary.bleed_dps,
@@ -73,7 +75,11 @@ impl FullDpsTotals {
             std::mem::take(&mut self.parts),
             (&BEST_DOTS, &self.best_dot),
             &self.rows,
-            &[("Full DoT DPS", self.dot), ("Full Culling DPS", culling)],
+            &[
+                ("Full Decay DPS", self.decay),
+                ("Full DoT DPS", self.dot - self.decay),
+                ("Full Culling DPS", culling),
+            ],
         );
         FullDpsSkillRow::finish(
             &mut self.rows,
