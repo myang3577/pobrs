@@ -37,6 +37,7 @@ use super::buffs::enemy::ailments::SkillAilments;
 use super::buffs::flasks;
 use super::buffs::gems::guardian::GuardianEffects;
 use super::buffs::gems::minion_buffs::MinionBuff;
+use super::buffs::gems::use_second_weapon_set;
 use super::cluster;
 use super::config::Config;
 use super::constants;
@@ -360,15 +361,21 @@ pub(super) fn enemy_defaults(env: &Env<'_>) -> BTreeMap<String, f64> {
 }
 
 /// Adds the modifiers of the items. Returns the items and the skills that they, the `unworn`
-/// items, and the passives grant.
+/// items, the items of the other weapon set, and the passives grant.
 fn add_equipment(
     db: &mut ModDB<'_>,
-    data: &GameDataBundle,
+    (doc, data): (&BuildDocument, &GameDataBundle),
     (mut item_entries, unworn): (Vec<ItemEntry>, &[ItemEntry]),
     keystones: &[String],
 ) -> (Vec<SlotItem>, Vec<GrantedSkill>) {
     setup_items::record_item_metadata(db, &item_entries);
-    let granted_skills = granted_skills::collect(db, data, (&item_entries, unworn));
+    let options = gear::item_bases(data);
+    let other_set: Vec<_> = gear::other_weapon_set(doc, &options)
+        .into_iter()
+        .map(|(slot, raw_id, parsed)| gear::process_parsed(&slot, raw_id, parsed, data))
+        .collect();
+    let items = (&item_entries[..], unworn, &other_set[..]);
+    let granted_skills = granted_skills::collect(db, data, items, use_second_weapon_set(doc));
     setup_items::give_shield_to_minions(keystones, &mut item_entries);
     setup_items::mirror_kalandras_touch(&mut item_entries);
     let mut items = Vec::with_capacity(item_entries.len());
@@ -470,7 +477,8 @@ pub(super) fn build_env<'a>(
     cluster::apply(&mut db, &node_index, tree, spec, &item_entries, &granted);
     setup_items::record_gem_game_ids(&mut db, data);
     let allocated = keystones::allocated(tree, data, spec, &conquests);
-    let (items, granted_skills) = add_equipment(&mut db, data, (item_entries, &unworn), &allocated);
+    let (items, granted_skills) =
+        add_equipment(&mut db, (doc, data), (item_entries, &unworn), &allocated);
     sockets::apply(&mut db, doc, data, &config, &items);
     let keystones = keystones::add(&mut db, tree, data, allocated);
     config_effects::add_conditional_enemy_config(&mut db, &mut enemy_db, &resolved.mods);
