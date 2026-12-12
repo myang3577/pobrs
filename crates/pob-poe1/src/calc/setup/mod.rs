@@ -377,7 +377,7 @@ fn add_equipment(
     let items = (&item_entries[..], unworn, &other_set[..]);
     let granted_skills = granted_skills::collect(db, data, items, use_second_weapon_set(doc));
     setup_items::give_shield_to_minions(keystones, &mut item_entries);
-    setup_items::mirror_kalandras_touch(&mut item_entries);
+    setup_items::mirror_kalandras_touch(&mut item_entries, data);
     let mut items = Vec::with_capacity(item_entries.len());
     for (slot_item, _, mods) in item_entries {
         for m in mods {

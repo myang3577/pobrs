@@ -7,7 +7,10 @@ mod calc {
     mod clusters;
     mod dot;
     mod fixtures;
-    mod items;
+    mod items {
+        mod equipment;
+        mod rings;
+    }
     mod masteries_statmap;
     mod setup;
     mod skill_fixtures;
