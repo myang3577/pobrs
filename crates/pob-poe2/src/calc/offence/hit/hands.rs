@@ -1,14 +1,14 @@
 //! Outputs of each weapon of an attack (upstream `output.MainHand` and `output.OffHand`).
 
+use super::super::extra::enemy_stun;
 use super::super::hands::HandResult;
+use super::super::outputs::record_base_damage;
 use super::stats::HitStatsInput;
 use crate::calc::damage::TYPES;
 use crate::calc::output::CalcOutput;
 
 /// Stats of a weapon that are the same for both weapons here.
 const SHARED_STATS: &[&str] = &[
-    "EnemyStunDuration",
-    "EnemyStunThresholdMod",
     "ImpaleChance",
     "ImpaleModifier",
     "ImpaleStoredDamage",
@@ -63,6 +63,10 @@ fn record_weapon(inp: &HitStatsInput<'_>, name: &str, hand: &HandResult, out: &m
     ] {
         out.set(&format!("{name}.{stat}"), value);
     }
+    let stun = enemy_stun(inp.env, inp.db, inp.setup, hand);
+    out.set(&format!("{name}.EnemyStunThresholdMod"), stun.threshold_mod);
+    out.set(&format!("{name}.EnemyStunDuration"), stun.duration);
+    record_base_damage(out, &format!("{name}."), &hand.base_dmg, &hand.summed_dmg);
     for stat in SHARED_STATS {
         if let Some(value) = out.number(stat) {
             out.set(&format!("{name}.{stat}"), value);

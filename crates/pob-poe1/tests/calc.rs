@@ -146,7 +146,7 @@ fn base_json(name: &str, item_type: &str, armour: &Value, weapon: &Value) -> Val
         "implicit_mod_types": [],
         "name": name, "base_id": null, "item_type": item_type, "sub_type": null,
         "socket_limit": null, "tags": [], "implicit": null, "req_level": 1, "req_str": 0,
-        "req_dex": 0, "req_int": 0, "hidden": false, "weapon": weapon, "armour": armour,
+        "req_dex": 0, "req_int": 0, "hidden": false, "granted_skills_have_no_reservation": false, "weapon": weapon, "armour": armour,
         "flask": null, "charm": null, "tincture": null
     })
 }

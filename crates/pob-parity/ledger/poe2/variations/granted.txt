@@ -3,31 +3,10 @@ poe2/variations/granted/RPEDNm2Cy5Vy/On Kill Monster Explosion
 poe2/variations/granted/S4dRTgQGATwB/Raise Shield
 poe2/variations/granted/_H6Mh7y49_md/Thorns
 poe2/variations/granted/as6dah_NbMuq/Living Lightning
-poe2/variations/granted/bases/Aged Tower Shield/Raise Shield
-poe2/variations/granted/bases/Akoyan Spear/Spear Stab
-poe2/variations/granted/bases/Akoyan Spear/Spear Throw
-poe2/variations/granted/bases/Blacksteel Crest Shield/Raise Shield
 poe2/variations/granted/bases/Crumbling Maul/On Kill Monster Explosion
-poe2/variations/granted/bases/Legacy of Chernobog's Pillar in shield/Raise Shield
 poe2/variations/granted/bases/Legacy of Deidbell in helmet/On Kill Monster Explosion
-poe2/variations/granted/tree/ascendancy/Pathfinder/Acidic Concoction/Acidic Concoction
-poe2/variations/granted/tree/ascendancy/Pathfinder/Bleeding Concoction/Bleeding Concoction
-poe2/variations/granted/tree/ascendancy/Pathfinder/Explosive Concoction/Explosive Concoction
-poe2/variations/granted/tree/ascendancy/Pathfinder/Fulminating Concoction/Fulminating Concoction
-poe2/variations/granted/tree/ascendancy/Pathfinder/Shattering Concoction/Shattering Concoction
-poe2/variations/granted/tree/ascendancy/Warbringer/Answered Call/Mace Strike
 poe2/variations/granted/tree/ascendancy/Warbringer/Warcaller's Bellow/On Kill Monster Explosion
 poe2/variations/granted/uniques/Adonia's Ego/Pinnacle of Power
-poe2/variations/granted/uniques/Atziri's Contempt/Shattering Spite
-poe2/variations/granted/uniques/Brutus' Lead Sprinkler/Mace Strike
-poe2/variations/granted/uniques/Brutus' Lead Sprinkler/Molten Shower
-poe2/variations/granted/uniques/Horror's Flight/Crushing Fear
-poe2/variations/granted/uniques/Spire of Ire/Chaotic Surge
-poe2/variations/granted/uniques/Sunsplinter/Parry
-poe2/variations/granted/uniques/The Coming Calamity/Herald of Ash
-poe2/variations/granted/uniques/The Coming Calamity/Herald of Ice
-poe2/variations/granted/uniques/The Coming Calamity/Herald of Thunder
-poe2/variations/granted/wS-S5R5EYZfC/Crushing Fear
 poe2/variations/granted/wS-S5R5EYZfC/Living Lightning
 poe2/variations/granted/wS-S5R5EYZfC/Skeletal Warrior Minion
 poe2/variations/granted/xaCkR1jc6SCN/Apocalypse

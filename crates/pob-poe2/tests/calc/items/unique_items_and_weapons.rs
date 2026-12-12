@@ -24,13 +24,13 @@ fn empty_data() -> Result<GameDataBundle, String> {
             {
                 "implicit_mod_types": [],
                 "name": "Iron Greaves", "item_type": "Boots", "tags": [],
-                "req_level": 1, "req_str": 50, "req_dex": 0, "req_int": 0, "hidden": false,
+                "req_level": 1, "req_str": 50, "req_dex": 0, "req_int": 0, "hidden": false, "granted_skills_have_no_reservation": false,
                 "armour": { "armour_min": 100, "armour_max": 100, "evasion_min": 0, "evasion_max": 0, "energy_shield_min": 0, "energy_shield_max": 0, "ward_min": 0, "ward_max": 0, "movement_penalty": 0.0, "block_chance": 0.0 }
             },
             {
                 "implicit_mod_types": [],
                 "name": "Shortbow", "item_type": "Bow", "tags": [],
-                "req_level": 1, "req_str": 0, "req_dex": 30, "req_int": 0, "hidden": false,
+                "req_level": 1, "req_str": 0, "req_dex": 30, "req_int": 0, "hidden": false, "granted_skills_have_no_reservation": false,
                 "weapon": { "phys_min": 10, "phys_max": 20, "fire_min": 0, "fire_max": 0, "cold_min": 0, "cold_max": 0, "lightning_min": 0, "lightning_max": 0, "chaos_min": 0, "chaos_max": 0, "crit_chance_base": 5.0, "attack_rate_base": 1.2, "range": 120.0 }
             }
         ],
