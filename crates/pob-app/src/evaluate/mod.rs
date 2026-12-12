@@ -7,6 +7,7 @@ mod auto_level;
 mod calcs_tab;
 mod calcs_target;
 mod display;
+mod granted_groups;
 mod stat_value;
 #[cfg(test)]
 mod tree_version_tests;
@@ -39,6 +40,7 @@ pub use display::{
     CalcCellView, CalcRowView, CalcSectionView, CalcSubSectionView, SidebarRow, SidebarSection,
     SidebarView, TextSpan, sidebar_view,
 };
+pub(crate) use granted_groups::sync_granted_groups;
 pub use weapon_sets::{FixedWeaponSets, GroupWeaponSets, skill_group_weapon_sets};
 
 use crate::{AppError, GameBundle};

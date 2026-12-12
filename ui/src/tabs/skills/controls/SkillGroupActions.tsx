@@ -111,7 +111,7 @@ function SkillGroupActions(props: SkillGroupActionsProps): JSX.Element {
         />
       )}
       {canCopy && <CopyButton label={`skill group ${groupTitle}`} text={formatSkillGroup(group)} />}
-      {group.granted_by?.in_use !== true && (
+      {group.granted_by === null && (
         <ConfirmButton
           label="Delete Group"
           ariaLabel={`Delete skill group ${groupTitle}`}

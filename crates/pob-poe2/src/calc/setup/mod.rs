@@ -266,7 +266,14 @@ fn record_group_gems(
     counts: &mut [u32; 3],
     motes: &mut [u32; 3],
 ) {
-    for gem in group.gems.iter().filter(|g| g.enabled) {
+    // Only the gem that the source grants is not socketed (`fromItem` and `fromTree`,
+    // `CalcSetup.lua:2323`, `:2409`). The group can have socketed gems after it.
+    let granted_gem = usize::from(group.source.as_deref().is_some_and(|source| {
+        source.starts_with("Item:")
+            || source.starts_with("Tree:")
+            || source == weapon_sets::DEFAULT_ATTACK_SOURCE
+    }));
+    for (index, gem) in group.gems.iter().enumerate().filter(|(_, g)| g.enabled) {
         let Some(def) = skill::gem_def(data, gem) else {
             continue;
         };
@@ -274,7 +281,7 @@ fn record_group_gems(
             if let Some(color) = skill::support_color(def) {
                 counts[color] += 1;
             }
-        } else if !def.is_support && group.source.is_none() {
+        } else if !def.is_support && index >= granted_gem {
             collect_gem_req(env, gem, def, skill::gem_skill(data, gem));
             count_motes(def, motes);
         }

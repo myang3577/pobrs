@@ -22,9 +22,6 @@ function GroupSourceNote({ group }: GroupSourceNoteProps): JSX.Element | undefin
   if (grantedBy === null) {
     return undefined;
   }
-  if (!grantedBy.in_use) {
-    return <p className="muted">Source: {grantedBy.name}. The build does not use it any more.</p>;
-  }
   return (
     <p className="muted">
       Source: {grantedBy.name}. You cannot delete this group, but you lose it when you{" "}

@@ -59,8 +59,8 @@ describe("skill group validator", () => {
   });
 
   it("reads what grants the group", () => {
-    const granted_by = { in_use: true, name: "Doom Crown" };
+    const granted_by = { name: "Doom Crown" };
     expect(parse({ granted_by }).granted_by).toStrictEqual(granted_by);
-    expect(() => parse({ granted_by: { name: "Doom Crown" } })).toThrow("in_use");
+    expect(() => parse({ granted_by: {} })).toThrow("name");
   });
 });

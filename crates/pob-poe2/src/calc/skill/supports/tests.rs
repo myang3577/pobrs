@@ -47,7 +47,8 @@ fn item_and_tree_gems_skip_the_corruption_mods() -> Result<(), String> {
     let xml = "<PathOfBuilding2><Build level=\"1\" className=\"Ranger\"/>\
         <Skills>\
         <Skill enabled=\"true\" source=\"Item:3:Test Ring\"><Gem nameSpec=\"A\" skillId=\"A\" corrupted=\"true\"/></Skill>\
-        <Skill enabled=\"true\" source=\"Tree:123\"><Gem nameSpec=\"B\" skillId=\"B\" corrupted=\"true\"/></Skill>\
+        <Skill enabled=\"true\" source=\"Tree:123\"><Gem nameSpec=\"B\" skillId=\"B\" corrupted=\"true\"/>\
+          <Gem nameSpec=\"E\" skillId=\"E\" corrupted=\"true\" corruptLevel=\"1\"/></Skill>\
         <Skill enabled=\"true\"><Gem nameSpec=\"C\" skillId=\"C\" corrupted=\"true\"/></Skill>\
         <Skill enabled=\"true\" source=\"Default Attack\"><Gem nameSpec=\"D\" skillId=\"D\" corrupted=\"true\" corruptLevel=\"1\"/></Skill>\
         </Skills></PathOfBuilding2>";
@@ -59,6 +60,9 @@ fn item_and_tree_gems_skip_the_corruption_mods() -> Result<(), String> {
     // The corruption level of a granted gem no longer raises its level (`gem_level`).
     let levels: Vec<i32> = groups.iter().map(|g| g.gems[0].corrupt_level).collect();
     assert_eq!(levels, [0, 0, 0, 0]);
+    // A gem that the user sockets after the granted gem stays corrupted (`CalcSetup.lua:2005`).
+    let socketed = &groups[1].gems[1];
+    assert_eq!((socketed.corrupted, socketed.corrupt_level), (true, 1));
     Ok(())
 }
 
@@ -330,8 +334,7 @@ fn socketed_supports_and_missing_groups_are_excluded() -> Result<(), String> {
 }
 
 #[test]
-fn legacy_item_group_uses_plain_group_supports_without_offering_disabled_duplicates()
--> Result<(), String> {
+fn adopted_item_group_offers_the_supports_that_it_does_not_have() -> Result<(), String> {
     let mut data = compatibility_data()?;
     let spark = data.skills.iter_mut().find(|skill| skill.id == "Spark");
     spark.ok_or("no Spark")?.origin = SkillOrigin::Item;
@@ -353,16 +356,17 @@ Staff
 Grants Skill: Level 1 Spark</Item><ItemSet id="1"><Slot name="Weapon 1" itemId="1"/></ItemSet></Items>
         </PathOfBuilding2>"#;
     let doc = BuildDocument::parse(xml).map_err(|e| e.to_string())?;
+    // The plain Spark group adopts the group of the staff, as the build in the app has it.
+    let doc = super::super::with_item_groups(&doc, &data, |_| true)
+        .ok_or("no adoption")?
+        .doc;
+    assert_eq!(doc.skill_sets[0].groups.len(), 2);
     assert_eq!(
-        super::compatible_support_skill_ids(&doc, 0, &data),
-        ["TotemPowerSupport"]
-    );
-    assert_eq!(
-        super::compatible_support_skill_ids(&doc, 2, &data),
+        super::compatible_support_skill_ids(&doc, 1, &data),
         ["ProjectilePowerSupport", "TotemPowerSupport"]
     );
     assert_eq!(
-        super::compatible_support_skill_ids(&doc, 1, &data),
+        super::compatible_support_skill_ids(&doc, 0, &data),
         ["BoneSupport", "BruteSupport"]
     );
     Ok(())

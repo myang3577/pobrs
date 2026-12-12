@@ -432,9 +432,11 @@ Grants Skill: Level 1 Spark</Item><ItemSet id="1"><Slot name="Weapon 1" itemId="
     );
     state.import_build(&xml)?;
 
+    // The plain group adopts the group of the staff (`CalcSetup.lua:1960-1970`).
+    let groups = &state.active_build().ok_or("no build")?.skill_sets[0].groups;
+    assert_eq!(groups.len(), 1);
+    assert_eq!(groups[0].source.as_deref(), Some("Item:1:Staff"));
     let stat = GemRankStat::CombinedDps;
-    let granted = state.rank_gems(1, stat, None, None)?;
-    assert_eq!(names(&granted), ["Concentrated"]);
     let plain = state.rank_gems(0, stat, None, None)?;
     assert_eq!(names(&plain), ["Concentrated", "ProjectilePower"]);
     assert_eq!((plain.entries[0].level, plain.entries[1].level), (40, 3));
