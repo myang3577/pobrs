@@ -104,5 +104,11 @@ pub(super) fn record(inp: &ExtraOffenceInput<'_>, out: &mut CalcOutput) {
         spell_hit::record_spell_hit_scaling(inp, out);
         ailment_chances::record_spell_ailments(inp, out);
     }
-    ailment_chances::record_stun(inp, &inp.passes[0], out);
+    let prefixes = super::hit::hands::output_prefixes(
+        inp.is_attack,
+        inp.setup.skill_flags.contains("shieldAttack"),
+    );
+    for (prefix, pass) in prefixes.into_iter().zip(inp.passes) {
+        ailment_chances::record_stun(inp, pass, prefix, out);
+    }
 }

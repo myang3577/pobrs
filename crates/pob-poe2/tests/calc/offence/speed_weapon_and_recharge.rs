@@ -210,8 +210,11 @@ fn action_speed_applies_to_self_used_attacks() -> Result<(), String> {
 fn unarmed_default_attack_uses_the_unarmed_weapon_data() -> Result<(), String> {
     let out = run(&[], "")?;
     assert!((num(&out, "Speed") - 1.65).abs() < 1e-9);
-    assert_eq!(num(&out, "PhysicalMinBase"), 2.0);
-    assert_eq!(num(&out, "PhysicalMaxBase"), 5.0);
+    assert_eq!(num(&out, "MainHand.PhysicalMinBase"), 2.0);
+    assert_eq!(num(&out, "MainHand.PhysicalMaxBase"), 5.0);
+    assert_eq!(out.output.number("PhysicalMinBase"), None);
+    assert_eq!(out.output.number("MainHand.EnemyStunDuration"), Some(0.35));
+    assert_eq!(out.output.number("EnemyStunDuration"), None);
     Ok(())
 }
 
@@ -241,14 +244,14 @@ Implicit: 0
     };
     let out = run(&[], &bow("25% increased Physical Damage"))?;
     // 10 * 1.25 = 12.5 and 20 * 1.25 = 25. A whole number rounds half away from zero.
-    assert_eq!(num(&out, "PhysicalMinBase"), 13.0);
-    assert_eq!(num(&out, "PhysicalMaxBase"), 25.0);
-    assert_eq!(num(&out, "FireMinBase"), 5.0);
+    assert_eq!(num(&out, "MainHand.PhysicalMinBase"), 13.0);
+    assert_eq!(num(&out, "MainHand.PhysicalMaxBase"), 25.0);
+    assert_eq!(num(&out, "MainHand.FireMinBase"), 5.0);
     let out = run(&[], &bow("Has 30% increased Elemental Damage"))?;
     // 5 * 1.3 = 6.5 and 9 * 1.3 = 11.7. The mod is local, so it does not scale other damage.
-    assert_eq!(num(&out, "FireMinBase"), 7.0);
-    assert_eq!(num(&out, "FireMaxBase"), 12.0);
-    assert_eq!(num(&out, "PhysicalMinBase"), 10.0);
+    assert_eq!(num(&out, "MainHand.FireMinBase"), 7.0);
+    assert_eq!(num(&out, "MainHand.FireMaxBase"), 12.0);
+    assert_eq!(num(&out, "MainHand.PhysicalMinBase"), 10.0);
     assert!((num(&out, "Speed") - 1.5).abs() < 1e-9);
     Ok(())
 }
@@ -482,10 +485,10 @@ Implicit: 0
         &bow("Adds 270 to 315 Cold Damage in Main Hand", "Weapon 1"),
     )?;
     assert_eq!(
-        num(&wrong_hand, "ColdMinBase"),
-        num(&baseline, "ColdMinBase")
+        num(&wrong_hand, "MainHand.ColdMinBase"),
+        num(&baseline, "MainHand.ColdMinBase")
     );
-    assert_eq!(num(&right_hand, "ColdMinBase"), 270.0);
-    assert_eq!(num(&right_hand, "ColdMaxBase"), 315.0);
+    assert_eq!(num(&right_hand, "MainHand.ColdMinBase"), 270.0);
+    assert_eq!(num(&right_hand, "MainHand.ColdMaxBase"), 315.0);
     Ok(())
 }

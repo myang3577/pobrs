@@ -337,6 +337,6 @@ Test Bow
         crit_effect > 1.0 && crit_effect < 1.015,
         "crit_effect={crit_effect}"
     );
-    assert_eq!(out.number("PhysicalMinBase"), Some(200.0));
+    assert_eq!(out.number("MainHand.PhysicalMinBase"), Some(200.0));
     Ok(())
 }

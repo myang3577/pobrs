@@ -6,7 +6,7 @@ use pob_core::build_xml::BuildDocument;
 use pob_core::mod_db::ModType;
 use pob_data_gen::game_data::GameDataBundle;
 use pob_poe2::calc::{
-    CalcError, Poe2GameData, SUPPORTED_BREAKDOWN_STATS, calculate_build, stat_breakdown,
+    CalcError, CalcOutput, Poe2GameData, SUPPORTED_BREAKDOWN_STATS, calculate_build, stat_breakdown,
 };
 use serde_json::{Value, json};
 
@@ -102,28 +102,7 @@ Implicits: 0
         constants: &constants,
     };
     let result = calculate_build(&doc, &tree, &data, &constants);
-    for &key in SUPPORTED_BREAKDOWN_STATS {
-        if matches!(key, "IgniteDPS" | "BleedDPS" | "PoisonDPS" | "LifeRecharge") {
-            let detail = stat_breakdown(&doc, &input, CalcMode::Effective, key)?;
-            assert_eq!(
-                result.output.number(key),
-                detail.map(|b| b.final_value),
-                "{key}"
-            );
-            continue;
-        }
-        let detail = required_breakdown(&doc, &input, key)?;
-        assert_eq!(result.output.number(key), Some(detail.final_value), "{key}");
-        if composite_stats().contains(&key) {
-            assert!(
-                detail
-                    .components
-                    .first()
-                    .is_some_and(|first| !first.label.is_empty()),
-                "{key}"
-            );
-        }
-    }
+    assert_breakdown_totals(&doc, &input, &result.output)?;
     assert_sources(&doc, &input)?;
     let deflect = required_breakdown(&doc, &input, "DeflectChance")?;
     assert!(
@@ -134,6 +113,37 @@ Implicits: 0
                 && entry.mod_name == "EvasionGainAsDeflection"
                 && Some(entry.value) == Some(50.0))
     );
+    Ok(())
+}
+
+fn assert_breakdown_totals(
+    doc: &BuildDocument,
+    input: &Poe2GameData<'_>,
+    output: &CalcOutput,
+) -> TestResult {
+    for &key in SUPPORTED_BREAKDOWN_STATS {
+        if matches!(key, "IgniteDPS" | "BleedDPS" | "PoisonDPS" | "LifeRecharge") {
+            let detail = stat_breakdown(doc, input, CalcMode::Effective, key)?;
+            assert_eq!(output.number(key), detail.map(|b| b.final_value), "{key}");
+            continue;
+        }
+        let detail = required_breakdown(doc, input, key)?;
+        let output_key = if key == "Accuracy" {
+            "MainHand.Accuracy"
+        } else {
+            key
+        };
+        assert_eq!(output.number(output_key), Some(detail.final_value), "{key}");
+        if composite_stats().contains(&key) {
+            assert!(
+                detail
+                    .components
+                    .first()
+                    .is_some_and(|first| !first.label.is_empty()),
+                "{key}"
+            );
+        }
+    }
     Ok(())
 }
 

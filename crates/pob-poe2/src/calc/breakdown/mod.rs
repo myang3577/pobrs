@@ -116,12 +116,18 @@ pub fn stat_breakdown(
     };
     let result = calculate_with(build, *data, Some(&mut breakdown), &request);
     offence::capture_output(&mut breakdown, &result.output);
-    Ok(result
-        .output
-        .number(stat_key)
-        .filter(|value| value.is_finite())
-        .map(|value| {
-            breakdown.final_value = value;
-            breakdown
-        }))
+    let value = result.output.number(stat_key).or_else(|| {
+        if stat_key == "Accuracy" {
+            result
+                .output
+                .number("MainHand.Accuracy")
+                .or_else(|| result.output.number("OffHand.Accuracy"))
+        } else {
+            None
+        }
+    });
+    Ok(value.filter(|value| value.is_finite()).map(|value| {
+        breakdown.final_value = value;
+        breakdown
+    }))
 }

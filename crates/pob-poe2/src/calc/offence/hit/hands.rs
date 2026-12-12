@@ -7,8 +7,6 @@ use crate::calc::output::CalcOutput;
 
 /// Stats of a weapon that are the same for both weapons here.
 const SHARED_STATS: &[&str] = &[
-    "EnemyStunDuration",
-    "EnemyStunThresholdMod",
     "ImpaleChance",
     "ImpaleModifier",
     "ImpaleStoredDamage",
@@ -21,27 +19,55 @@ pub(in crate::calc::offence) fn record(inp: &HitStatsInput<'_>, out: &mut CalcOu
     if !inp.is_attack {
         return;
     }
-    let weapons = if inp.setup.skill_flags.contains("shieldAttack") {
-        ["OffHand", "OffHand"]
-    } else {
-        ["MainHand", "OffHand"]
-    };
-    for (name, hand) in weapons.into_iter().zip(inp.passes) {
+    for (name, hand) in output_prefixes(true, inp.setup.skill_flags.contains("shieldAttack"))
+        .into_iter()
+        .zip(inp.passes)
+    {
         record_weapon(inp, name, hand, out);
     }
 }
 
+pub(in crate::calc::offence) fn output_prefixes(
+    is_attack: bool,
+    shield: bool,
+) -> [&'static str; 2] {
+    if !is_attack {
+        ["", ""]
+    } else if shield {
+        ["OffHand.", "OffHand."]
+    } else {
+        ["MainHand.", "OffHand."]
+    }
+}
+
+pub(in crate::calc::offence) fn record_base_damage(
+    out: &mut CalcOutput,
+    prefix: &str,
+    hand: &HandResult,
+) {
+    for (kind, (base, summed)) in TYPES
+        .iter()
+        .zip(hand.base_dmg.iter().zip(hand.summed_dmg.iter()))
+    {
+        out.set(&format!("{prefix}{kind}MinBase"), base.0);
+        out.set(&format!("{prefix}{kind}MaxBase"), base.1);
+        out.set(&format!("{prefix}{kind}SummedMinBase"), summed.0);
+        out.set(&format!("{prefix}{kind}SummedMaxBase"), summed.1);
+    }
+}
+
 fn record_weapon(inp: &HitStatsInput<'_>, name: &str, hand: &HandResult, out: &mut CalcOutput) {
+    record_base_damage(out, name, hand);
     let accuracy = inp.db.combine(&["Accuracy"], &hand.cfg).floor().max(0.0);
     let crit = hand.crit_chance / 100.0;
     let mut total = (0.0, 0.0);
     for (index, kind) in TYPES.iter().enumerate() {
         let hit = hand.hits.mitigated_hit(index);
-        out.set(&format!("{name}.{kind}Min"), hit.min);
-        out.set(&format!("{name}.{kind}Max"), hit.max);
+        out.set(&format!("{name}{kind}Min"), hit.min);
+        out.set(&format!("{name}{kind}Max"), hit.max);
         if hit.max > 0.0 {
             out.set(
-                &format!("{name}.{kind}EffMult"),
+                &format!("{name}{kind}EffMult"),
                 hand.hits.normal_mult[index],
             );
         }
@@ -61,14 +87,14 @@ fn record_weapon(inp: &HitStatsInput<'_>, name: &str, hand: &HandResult, out: &m
         ("TotalMax", total.1),
         ("enemyBlockChance", hand.enemy_block),
     ] {
-        out.set(&format!("{name}.{stat}"), value);
+        out.set(&format!("{name}{stat}"), value);
     }
     for stat in SHARED_STATS {
         if let Some(value) = out.number(stat) {
-            out.set(&format!("{name}.{stat}"), value);
+            out.set(&format!("{name}{stat}"), value);
         }
     }
     if let Some(bifurcates) = hand.crit_bifurcates {
-        out.set(&format!("{name}.CritBifurcates"), bifurcates);
+        out.set(&format!("{name}CritBifurcates"), bifurcates);
     }
 }

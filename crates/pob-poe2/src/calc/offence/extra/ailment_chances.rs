@@ -153,7 +153,12 @@ fn record_chill(
 }
 
 /// Writes the stun threshold and the stun duration of the enemy.
-pub(super) fn record_stun(inp: &ExtraOffenceInput<'_>, pass: &HandResult, out: &mut CalcOutput) {
+pub(super) fn record_stun(
+    inp: &ExtraOffenceInput<'_>,
+    pass: &HandResult,
+    prefix: &str,
+    out: &mut CalcOutput,
+) {
     let (db, cfg) = (inp.db, &pass.cfg);
     let stun_red = -db.sum(ModType::Inc, &["EnemyStunThreshold"], cfg);
     let stun_thresh_mod = if stun_red > 75.0 {
@@ -161,7 +166,7 @@ pub(super) fn record_stun(inp: &ExtraOffenceInput<'_>, pass: &HandResult, out: &
     } else {
         1.0 - stun_red / 100.0
     };
-    out.set("EnemyStunThresholdMod", stun_thresh_mod);
+    out.set(&format!("{prefix}EnemyStunThresholdMod"), stun_thresh_mod);
 
     let base_stun = inp
         .setup
@@ -196,5 +201,5 @@ pub(super) fn record_stun(inp: &ExtraOffenceInput<'_>, pass: &HandResult, out: &
     if double_chance != 0.0 {
         stun_dur *= 1.0 + double_chance / 100.0;
     }
-    out.set("EnemyStunDuration", stun_dur);
+    out.set(&format!("{prefix}EnemyStunDuration"), stun_dur);
 }

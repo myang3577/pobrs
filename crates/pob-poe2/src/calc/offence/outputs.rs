@@ -6,7 +6,7 @@ use super::triggers::trigger_rate;
 use super::{
     CombinedHandStats, HandResult, burst, costs, extra, hit, hit::stats as hit_stats, skill_stats,
 };
-use crate::calc::damage::{Damage, Enemy, TYPES};
+use crate::calc::damage::Enemy;
 use crate::calc::output::CalcOutput;
 use crate::calc::setup::Env;
 use crate::calc::skill::{MainSkill, SkillSetup};
@@ -31,25 +31,8 @@ pub(super) fn record_limits_and_flasks(
     }
 }
 
-fn record_base_damage(out: &mut CalcOutput, base: &Damage, summed: &Damage) {
-    TYPES
-        .iter()
-        .zip(base.iter().zip(summed.iter()))
-        .for_each(|(kind, (raw, conv))| {
-            out.set(&format!("{kind}MinBase"), raw.0);
-            out.set(&format!("{kind}MaxBase"), raw.1);
-            out.set(&format!("{kind}SummedMinBase"), conv.0);
-            out.set(&format!("{kind}SummedMaxBase"), conv.1);
-        });
-}
-
-fn record_hand_outputs(
-    o: &mut CalcOutput,
-    db: &ModDB<'_>,
-    passes: &[HandResult],
-    comb: &CombinedHandStats,
-    uses_cast_time: bool,
-) {
+fn record_hand_outputs(inp: &SkillOutputs<'_>, o: &mut CalcOutput) {
+    let (db, passes, comb) = (inp.db, inp.passes, inp.comb);
     o.set("HitChance", comb.hit_chance);
     o.set("AccuracyHitChance", comb.acc_hit_chance);
     if let Some(uncapped) = passes[0].uncapped_acc_hit {
@@ -71,19 +54,22 @@ fn record_hand_outputs(
     if let Some(cd) = passes[0].skill_cooldown {
         o.set("Cooldown", cd);
     }
-    o.set(
-        "Accuracy",
-        db.combine(&["Accuracy"], &passes[0].cfg).floor().max(0.0),
-    );
-    if uses_cast_time {
+    if !inp.is_attack && trigger_rate(inp.setup).is_none() {
         o.set("CastRate", comb.cast_rate);
     }
     o.set("CritChance", comb.crit_chance);
     o.set("CritMultiplier", comb.crit_multiplier);
-    o.set(
-        "CritEffect",
-        1.0 + comb.crit_chance / 100.0 * (comb.crit_multiplier - 1.0),
-    );
+    if !inp.is_attack {
+        o.set(
+            "Accuracy",
+            db.combine(&["Accuracy"], &passes[0].cfg).floor().max(0.0),
+        );
+        o.set(
+            "CritEffect",
+            1.0 + comb.crit_chance / 100.0 * (comb.crit_multiplier - 1.0),
+        );
+        hit::hands::record_base_damage(o, "", &passes[0]);
+    }
     if let Some(r) = passes[0].reload {
         o.set("FiringRate", r.firing_rate);
         o.set("BoltCount", r.bolt_count);
@@ -95,7 +81,6 @@ fn record_hand_outputs(
         o.set("ChanceToNotConsumeAmmo", r.chance_no_consume);
         o.set("ChanceToReloadInstantly", r.chance_instant);
     }
-    record_base_damage(o, &passes[0].base_dmg, &passes[0].summed_dmg);
     o.set("AverageHit", comb.average_hit);
     o.set("AverageDamage", comb.average_damage);
     o.set("TotalDPS", comb.total_dps);
@@ -199,8 +184,7 @@ fn record_channel_stats(inp: &SkillOutputs<'_>, o: &mut CalcOutput) {
 pub(super) fn record(inp: &SkillOutputs<'_>, o: &mut CalcOutput) {
     record_gem_stats(inp, o);
     record_channel_stats(inp, o);
-    let uses_cast_time = !inp.is_attack && trigger_rate(inp.setup).is_none();
-    record_hand_outputs(o, inp.db, inp.passes, inp.comb, uses_cast_time);
+    record_hand_outputs(inp, o);
     record_cooldown_uses_and_detonation(inp, o);
     record_burst_and_costs(
         o,
