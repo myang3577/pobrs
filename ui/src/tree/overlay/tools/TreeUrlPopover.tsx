@@ -35,7 +35,7 @@ function renderImportRow(importer: TreeUrlImportState, onImport: () => void): JS
         <input
           type="text"
           aria-label="Import tree URL"
-          placeholder="Paste pathofexile.com/passive-skill-tree/... URL"
+          placeholder="Paste a pathofexile.com, poeplanner.com, or poeskilltree.com tree link"
           value={importer.input}
           disabled={importer.importing}
           onChange={(event) => {

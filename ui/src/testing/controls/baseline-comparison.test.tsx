@@ -8,6 +8,7 @@
 import {
   POE1_XML,
   POE2_XML,
+  chooseImportMode,
   currentBuild,
   findHeader,
   importBuild,
@@ -147,7 +148,7 @@ describe("baseline comparison", () => {
 
   it("preserves non-finite baseline values and shows finite transitions in Changed only", async () => {
     const client = createMockClient();
-    await client.importBuild(POE1_XML);
+    await client.importBuild(POE1_XML, "new");
     const build = await currentBuild(client);
     const pinned = snapshotStats({
       ...build,
@@ -172,7 +173,7 @@ describe("baseline comparison", () => {
 
   it("shows finite and non-finite transitions of an IPC-shaped build", async () => {
     const client = createMockClient();
-    await client.importBuild(POE1_XML);
+    await client.importBuild(POE1_XML, "new");
     const build = await currentBuild(client);
     // The IPC never sends `null`: `stats` holds finite numbers, and the kinds go in a map.
     const infinite: BuildView = {
@@ -204,7 +205,7 @@ describe("baseline comparison", () => {
 
   it("lists removed stats only in Changed only", async () => {
     const client = createMockClient();
-    await client.importBuild(POE1_XML);
+    await client.importBuild(POE1_XML, "new");
     const build = await currentBuild(client);
     const pinned = snapshotStats({ ...build, stats: { Life: 100, RemovedDps: 2500 } });
     const after = { ...build, stats: { Life: 100 } };
@@ -257,6 +258,7 @@ describe("baseline comparison against saved builds", () => {
     await importBuild(POE2_XML);
     await saveCurrentBuildAs("Sorc");
 
+    chooseImportMode("new");
     await importBuild(POE1_XML);
     const picker = screen.getByLabelText<HTMLSelectElement>("Compare against saved build");
     await within(picker).findByRole("option", { name: "Sorc" });

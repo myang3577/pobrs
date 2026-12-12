@@ -140,6 +140,16 @@ impl World {
         }
     }
 
+    /// Gives the gem of the skill `id` the second skill `secondary`.
+    pub(super) fn secondary_skill(&mut self, id: &str, secondary: &str) {
+        let Some(gems) = self.data["gems"].as_array_mut() else {
+            return;
+        };
+        if let Some(gem) = gems.iter_mut().find(|gem| gem["granted_effect_id"] == id) {
+            gem["secondary_granted_effect_id"] = json!(secondary);
+        }
+    }
+
     pub(super) fn base(&mut self, base: Value) {
         if let Some(bases) = self.data["bases"].as_array_mut() {
             bases.push(base);

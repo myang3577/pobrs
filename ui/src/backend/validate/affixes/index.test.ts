@@ -194,7 +194,7 @@ describe("affix pool and cluster jewel validators and Tauri IPC", () => {
   it("forwards all 5 affix and cluster jewel commands through Tauri invoke", async () => {
     const mock = createMockClient();
     await mock.loadGameData("poe1", "/poe1");
-    await mock.importBuild("<PathOfBuilding/>");
+    await mock.importBuild("<PathOfBuilding/>", "new");
     const sampleBuild = await mock.getBuildView();
 
     const invoke = vi.fn<(command: string, args?: Record<string, unknown>) => Promise<unknown>>();

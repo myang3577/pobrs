@@ -121,9 +121,6 @@ impl Hands<'_> {
                 out.set(stat, value);
             }
         }
-        for stat in ["PvpAverageDamage", "PvpTotalDPS"] {
-            out.set(stat, 0.0);
-        }
         let burning = "BurningGroundFromIgnite";
         if [self.main, self.off]
             .iter()

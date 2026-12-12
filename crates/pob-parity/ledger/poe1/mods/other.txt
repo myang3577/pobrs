@@ -1,2 +1,0 @@
-# upstream error: as a custom modifier it does not disable aura skills
-poe1/mods/Lone Messenger

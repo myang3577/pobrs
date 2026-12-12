@@ -107,7 +107,7 @@ describe("import from a build site link", () => {
   });
 
   it("maps the link IPC commands", async () => {
-    const found = { site: "pobb.in", url: "https://pobb.in/pob/abc" };
+    const found = { link: "https://pobb.in/abc", site: "pobb.in", url: "https://pobb.in/pob/abc" };
     const invoke = vi.fn<(cmd: string, args?: Record<string, unknown>) => Promise<unknown>>();
     invoke.mockResolvedValueOnce(found).mockResolvedValueOnce("eNrt");
     Object.assign(globalThis, { __TAURI_INTERNALS__: { invoke } });

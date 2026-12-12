@@ -29,7 +29,11 @@
     "WardRechargeDelay": 2,
     "TrapTriggerRadiusBase": 10,
     "MineDetonationRadiusBase": 60,
-    "MineAuraRadiusBase": 35
+    "MineAuraRadiusBase": 35,
+    "PvpElemental1": 0.55,
+    "PvpElemental2": 150,
+    "PvpNonElemental1": 0.57,
+    "PvpNonElemental2": 90
   },
   "game_constants": {
     "SkillDamageBaseEffectiveness": 3.885209,
