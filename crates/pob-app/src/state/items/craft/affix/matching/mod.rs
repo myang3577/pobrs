@@ -20,7 +20,14 @@ pub(in crate::state::items::craft) struct ExistingModSummary<'a> {
     /// Mutual-exclusion modifier group keys already present on the item.
     pub(in crate::state::items::craft) active_groups: Vec<String>,
     /// Matched prefixes and suffixes, one for each group, in item text order.
-    pub(in crate::state::items::craft) affixes: Vec<&'a ItemAffixDef>,
+    pub(in crate::state::items::craft) affixes: Vec<MatchedAffix<'a>>,
+}
+
+/// A prefix or a suffix that the lines of an item match.
+pub(in crate::state::items::craft) struct MatchedAffix<'a> {
+    pub(in crate::state::items::craft) affix: &'a ItemAffixDef,
+    /// Whether a line of the affix is fractured.
+    pub(in crate::state::items::craft) fractured: bool,
 }
 
 struct ParsedPattern {
@@ -30,6 +37,7 @@ struct ParsedPattern {
 
 struct EligibleLine {
     is_crafted: bool,
+    is_fractured: bool,
     parsed: ParsedPattern,
 }
 
@@ -281,6 +289,7 @@ fn find_multiline_match(
 
 fn record_affix<'a>(
     affix: &'a ItemAffixDef,
+    fractured: bool,
     summary: &mut ExistingModSummary<'a>,
     seen_groups: &mut HashSet<String>,
 ) {
@@ -292,7 +301,7 @@ fn record_affix<'a>(
             AffixType::Suffix => summary.suffix_count += 1,
             _ => return,
         }
-        summary.affixes.push(affix);
+        summary.affixes.push(MatchedAffix { affix, fractured });
     }
 }
 
@@ -309,10 +318,11 @@ fn match_multiline_candidates<'a>(
         else {
             continue;
         };
+        let fractured = indices.iter().any(|&idx| eligible[idx].is_fractured);
         for idx in indices {
             used[idx] = true;
         }
-        record_affix(candidate.affix, summary, seen_groups);
+        record_affix(candidate.affix, fractured, summary, seen_groups);
     }
 }
 
@@ -345,6 +355,7 @@ fn partition_eligible_mods(
         }
         let eligible = EligibleLine {
             is_crafted: line.tag == "crafted",
+            is_fractured: line.tag == "fractured",
             parsed: parse_mod_pattern(&line.text),
         };
         if let Some((group_id, header_text)) = raw_header
@@ -369,7 +380,8 @@ fn match_advanced_groups<'a>(
 ) {
     for (_, (header, group_lines)) in advanced_groups {
         if let Some(affix) = find_advanced_group_match(patterns, &header, &group_lines) {
-            record_affix(affix, summary, seen_groups);
+            let fractured = group_lines.iter().any(|line| line.is_fractured);
+            record_affix(affix, fractured, summary, seen_groups);
         } else {
             match header.affix_type {
                 AffixType::Prefix => summary.prefix_count += 1,
@@ -439,7 +451,7 @@ pub(in crate::state::items::craft) fn analyze_existing_mods<'a>(
             && let Some(affix) = find_single_line_match(&singles, line)
         {
             used[idx] = true;
-            record_affix(affix, &mut summary, &mut seen_groups);
+            record_affix(affix, line.is_fractured, &mut summary, &mut seen_groups);
         }
     }
     summary

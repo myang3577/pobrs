@@ -88,7 +88,7 @@ describe("sidebar non-finite stats", () => {
     const rows = build.sidebar.player.flatMap(({ blocks }) => blocks.flat());
     const pool = rows
       .filter(({ key }) => key === "TotalEHP")
-      .map((row) => Object.assign(structuredClone(row), { text: "∞" }));
+      .map((row) => Object.assign(structuredClone(row), { text: "inf" }));
     const sidebar = { ...build.sidebar, player: [{ blocks: [pool], title: "Survivability" }] };
     const infinite: BuildView = {
       ...build,
@@ -98,7 +98,7 @@ describe("sidebar non-finite stats", () => {
     };
     render(createElement(Sidebar, { baseline: pinned, build: infinite, game: build.game }));
 
-    expect(statValues(sidebarRegion())["Effective Hit Pool"]).toBe("∞50,000 → ∞");
+    expect(statValues(sidebarRegion())["Effective Hit Pool"]).toBe("inf50,000 → inf");
   });
 });
 

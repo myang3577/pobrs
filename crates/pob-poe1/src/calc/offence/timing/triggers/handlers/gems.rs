@@ -50,11 +50,12 @@ fn spell_support<'h>(
             Rule::by_skill(move |c| c.has_type("Attack") && linked(c))
                 .shared_with(shared("triggeredByKineticFlux")),
         ),
-        "cast on melee kill" => ctx.has_condition("KilledRecently").then(|| {
+        "cast on melee kill" if !ctx.has_condition("KilledRecently") => Some(Rule::self_cast()),
+        "cast on melee kill" => Some(
             Rule::by_skill(move |c| c.has_type("Attack") && c.has_type("Melee") && linked(c))
                 .shared_with(shared("triggeredByMeleeKill"))
-                .every_hit_kills()
-        }),
+                .every_hit_kills(),
+        ),
         "cast when damage taken" => {
             let threshold = ctx.data("triggeredByDamageTaken")?;
             let factor = modifier(ctx.db, &EvalConfig::default(), &["CWDTThreshold"]);

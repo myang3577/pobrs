@@ -14,15 +14,18 @@ function formatPercent(value: number): string {
   return `${PERCENT_FORMAT.format(value)}%`;
 }
 
-/** The text of a stat that is not finite. `null` is a stat of unknown kind. */
+/**
+ * The text of a stat that is not finite, as upstream's LuaJIT `string.format` writes it. `null` is
+ * a stat of unknown kind.
+ */
 function nonFiniteText(value: number | null): string {
   if (value === Number.POSITIVE_INFINITY) {
-    return "∞";
+    return "inf";
   }
   if (value === Number.NEGATIVE_INFINITY) {
-    return "-∞";
+    return "-inf";
   }
-  return "NaN";
+  return "nan";
 }
 
 export { formatDps, formatPercent, nonFiniteText };
