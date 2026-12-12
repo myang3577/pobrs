@@ -109,8 +109,11 @@ pub struct TimelessSeedSearchRequest {
     pub socket_node_id: u32,
     /// Conqueror for the item text. Seeds change notables in the same way for each conqueror.
     pub conqueror: String,
-    /// Legion passives to look for. At least one, each id once.
+    /// Legion passives to look for, each id once. With the fallback filters, at least one.
     pub filters: Vec<TimelessModFilter>,
+    /// Weights of the Legion passives that `filters` leaves out (`Fallback Nodes`), each id once.
+    /// A weight can be negative.
+    pub fallback_filters: Vec<TimelessModFilter>,
     /// When true, only the passives that the active spec allocates count (`Filter Nodes`).
     pub allocated_only: bool,
     /// With `allocated_only`, unallocated passives within this many points count too
@@ -119,6 +122,16 @@ pub struct TimelessSeedSearchRequest {
     /// Allocated passives that a seed must not replace. Only Militant Faith and Reclaimed
     /// Malevolence use it, with `allocated_only`.
     pub protected_nodes: Vec<u32>,
+}
+
+/// Fallback weights of the searchable Legion passives of a jewel type (`Fallback Weight Mode` and
+/// `Generate`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TimelessFallbackWeightsRequest {
+    /// Jewel type with fixed stat values: 2 to 6.
+    pub jewel_type: u8,
+    /// Power stat of the weights (`data.powerStatList`), for example `Life`.
+    pub stat: String,
 }
 
 /// A tree passive that gets a Legion passive of a filter.

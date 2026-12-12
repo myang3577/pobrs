@@ -225,6 +225,7 @@ fn command_handler() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'sta
         edit::passive::compare_tree_specs,
         edit::passive::timeless_finder_catalog,
         edit::passive::find_timeless_seeds,
+        edit::passive::timeless_fallback_weights,
         edit::passive::apply_timeless_seed,
         edit::new_build,
         edit::set_build_header,

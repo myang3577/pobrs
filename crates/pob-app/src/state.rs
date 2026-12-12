@@ -57,10 +57,11 @@ pub use items::{
     item_craft_state_with_data,
 };
 pub use jewels::{
-    ApplyTimelessSeedRequest, TimelessConquerorOption, TimelessFinderCatalog,
-    TimelessJewelTypeOption, TimelessMatchedNode, TimelessModFilter, TimelessModOption,
-    TimelessNodeOption, TimelessSeedApplied, TimelessSeedMatch, TimelessSeedSearchRequest,
-    TimelessSeedSearchResult, TimelessSeedSearchSnapshot, TimelessSocketOption, is_jewel_text,
+    ApplyTimelessSeedRequest, TimelessConquerorOption, TimelessFallbackSnapshot,
+    TimelessFallbackWeightsRequest, TimelessFinderCatalog, TimelessJewelTypeOption,
+    TimelessMatchedNode, TimelessModFilter, TimelessModOption, TimelessNodeOption,
+    TimelessSeedApplied, TimelessSeedMatch, TimelessSeedSearchRequest, TimelessSeedSearchResult,
+    TimelessSeedSearchSnapshot, TimelessSocketOption, is_jewel_text,
 };
 pub(crate) use passive::is_start_node;
 pub use passive::{

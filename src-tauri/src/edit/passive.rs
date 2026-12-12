@@ -3,8 +3,8 @@
 
 use pob_app::{
     AnointRankResult, ApplyTimelessSeedRequest, NodeDiffPreview, NodePowerRequest, NodePowerResult,
-    PowerStat, TimelessFinderCatalog, TimelessSeedSearchRequest, TimelessSeedSearchResult,
-    TimelessSeedSearchSnapshot, TreeSpecDiff,
+    PowerStat, TimelessFallbackWeightsRequest, TimelessFinderCatalog, TimelessModFilter,
+    TimelessSeedSearchRequest, TimelessSeedSearchResult, TimelessSeedSearchSnapshot, TreeSpecDiff,
 };
 use tauri::State;
 
@@ -146,6 +146,18 @@ impl DesktopState {
         snapshot.run().map_err(|err| err.to_string())
     }
 
+    /// Copies the build under the lock and measures the Legion passives outside it.
+    pub(crate) fn timeless_fallback_weights(
+        &self,
+        request: &TimelessFallbackWeightsRequest,
+    ) -> Result<Vec<TimelessModFilter>, String> {
+        let snapshot = self
+            .lock()?
+            .timeless_fallback_snapshot(request)
+            .map_err(|err| err.to_string())?;
+        snapshot.run().map_err(|err| err.to_string())
+    }
+
     pub(crate) fn apply_timeless_seed(
         &self,
         request: &ApplyTimelessSeedRequest,
@@ -272,6 +284,17 @@ pub(crate) async fn find_timeless_seeds(
     state: State<'_, DesktopState>,
 ) -> Result<TimelessSeedSearchResult, String> {
     run_blocking(state, move |desktop| desktop.find_timeless_seeds(&request)).await
+}
+
+#[tauri::command]
+pub(crate) async fn timeless_fallback_weights(
+    request: TimelessFallbackWeightsRequest,
+    state: State<'_, DesktopState>,
+) -> Result<Vec<TimelessModFilter>, String> {
+    run_blocking(state, move |desktop| {
+        desktop.timeless_fallback_weights(&request)
+    })
+    .await
 }
 
 #[tauri::command]

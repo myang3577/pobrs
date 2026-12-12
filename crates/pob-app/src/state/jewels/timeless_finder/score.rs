@@ -16,7 +16,8 @@ pub(super) struct Wanted {
     pub(super) mod_id: String,
     pub(super) weight: f64,
     min_count: usize,
-    min_score: f64,
+    /// Least score (`minimumWeights`), if any.
+    min_score: Option<f64>,
     /// The rule of a total filter, and the small passives that the scan reads.
     total: Option<(&'static TotalStat, TimelessSmallPassives)>,
 }
@@ -27,7 +28,7 @@ impl Wanted {
             mod_id: filter.mod_id.clone(),
             weight: filter.weight,
             min_count: filter.min_count,
-            min_score: 0.0,
+            min_score: None,
             total: total_stat(jewel_type)
                 .filter(|total| total.id == filter.mod_id)
                 .map(|total| (total, scan.small_passives())),
@@ -79,7 +80,7 @@ pub(super) fn wanted_filters(
     }
     if protection.protected < protection.allocated && wanted.len() < protection.allocated {
         for filter in &mut wanted {
-            filter.min_score = PROTECTED_MIN_SCORE;
+            filter.min_score = Some(PROTECTED_MIN_SCORE);
         }
     }
     if let Some(devotion) = total_stat(jewel_type)
@@ -89,7 +90,7 @@ pub(super) fn wanted_filters(
             mod_id: devotion.id.to_owned(),
             weight: PROTECTED_DEVOTION_WEIGHT,
             min_count: 0,
-            min_score: 0.0,
+            min_score: None,
             total: Some((devotion, TimelessSmallPassives::default())),
         });
     }
@@ -133,7 +134,7 @@ impl Protection {
     }
 }
 
-/// Matches of one seed, or `None` when it has no match and no score, a filter has fewer matches
+/// Matches of one seed, or `None` when its score is not positive, a filter has fewer matches
 /// than its `min_count` or a lower score than its least score, or the seed changes a protected
 /// passive.
 pub(super) fn score_seed<'a>(
@@ -162,12 +163,12 @@ pub(super) fn score_seed<'a>(
     let mut total_score = 0.0;
     for (want, &count) in wanted.iter().zip(&counts) {
         let score = want.score(count);
-        if count < want.min_count || score < want.min_score {
+        if count < want.min_count || want.min_score.is_some_and(|least| score < least) {
             return None;
         }
         total_score += score;
     }
-    (!hits.is_empty() || total_score > 0.0).then_some(SeedScore {
+    (total_score > 0.0).then_some(SeedScore {
         seed,
         total_score,
         hits,

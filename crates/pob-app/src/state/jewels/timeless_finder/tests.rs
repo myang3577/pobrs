@@ -270,6 +270,7 @@ pub(super) fn request(
         socket_node_id: 10,
         conqueror: "Kaom".to_owned(),
         filters,
+        fallback_filters: Vec::new(),
         allocated_only,
         node_distance: 0,
         protected_nodes: Vec::new(),

@@ -18,7 +18,7 @@ fn minion_stat(output: &UnifiedCalcOutput, key: &str) -> f64 {
 
 /// Value of the power stat `stat` in `output` (`data.powerStatList.GetFromOutput`). Damage adds
 /// the damage of the minion, and a stat of damage taken is negative, so a higher value is better.
-pub(super) fn stat_value(output: &UnifiedCalcOutput, stat: &str) -> f64 {
+pub(in crate::state) fn stat_value(output: &UnifiedCalcOutput, stat: &str) -> f64 {
     let value = if stat == "FullDPS" {
         // Without Full DPS, the player and minion damage add up.
         output.stat(stat).unwrap_or_else(|| {

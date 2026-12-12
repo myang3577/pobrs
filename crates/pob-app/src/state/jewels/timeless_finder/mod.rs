@@ -2,11 +2,14 @@
 //! types, sockets, and searchable Legion passives, the parallel seed search, and the jewel that
 //! a found seed makes.
 
+mod fallback;
 mod score;
 mod search;
 mod totals;
 mod types;
 
+#[cfg(test)]
+mod fallback_tests;
 #[cfg(test)]
 mod node_filter_tests;
 #[cfg(test)]
@@ -25,12 +28,13 @@ use pob_poe1::calc::{
     timeless_jewel_kind, timeless_jewel_kinds, timeless_radius_nodes_with,
 };
 
+pub use fallback::TimelessFallbackSnapshot;
 pub use search::TimelessSeedSearchSnapshot;
 pub use types::{
-    ApplyTimelessSeedRequest, TimelessConquerorOption, TimelessFinderCatalog,
-    TimelessJewelTypeOption, TimelessMatchedNode, TimelessModFilter, TimelessModOption,
-    TimelessNodeOption, TimelessSeedApplied, TimelessSeedMatch, TimelessSeedSearchRequest,
-    TimelessSeedSearchResult, TimelessSocketOption,
+    ApplyTimelessSeedRequest, TimelessConquerorOption, TimelessFallbackWeightsRequest,
+    TimelessFinderCatalog, TimelessJewelTypeOption, TimelessMatchedNode, TimelessModFilter,
+    TimelessModOption, TimelessNodeOption, TimelessSeedApplied, TimelessSeedMatch,
+    TimelessSeedSearchRequest, TimelessSeedSearchResult, TimelessSocketOption,
 };
 
 use totals::{TotalStat, total_stat};

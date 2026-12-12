@@ -48,8 +48,8 @@ impl AppState {
     ///
     /// Returns an error if no `PoE` 1 build is imported, its game data is not loaded, it has no
     /// passive spec, or the request is not valid: an unknown jewel type, socket, or conqueror, no
-    /// filters, a repeated or unknown Legion passive id, or a weight that is not finite and at
-    /// least zero.
+    /// filters, a repeated or unknown Legion passive id, a weight that is not finite, or a
+    /// negative weight of a filter.
     pub fn timeless_search_snapshot(
         &self,
         request: &TimelessSeedSearchRequest,
@@ -58,7 +58,7 @@ impl AppState {
         let kind = jewel_kind(request.jewel_type)?;
         validate_socket(context.tree, request.socket_node_id)?;
         validate_conqueror(kind, &request.conqueror)?;
-        if request.filters.is_empty() {
+        if request.filters.is_empty() && request.fallback_filters.is_empty() {
             return Err(AppError::InvalidInput(
                 "a timeless jewel search needs at least one filter".to_owned(),
             ));
@@ -66,16 +66,12 @@ impl AppState {
         let mods = searchable_mods(kind, &context.bundle.data);
         let searchable: HashSet<&str> = mods.iter().map(|found| found.id.as_str()).collect();
         validate_node_filter(request, context.spec)?;
-        let mut seen = HashSet::new();
-        for filter in &request.filters {
-            validate_filter(filter, &searchable, kind.name)?;
-            if !seen.insert(filter.mod_id.as_str()) {
-                return Err(AppError::InvalidInput(format!(
-                    "filter {:?} is repeated",
-                    filter.mod_id
-                )));
-            }
-        }
+        let filters = FilterCheck {
+            searchable: &searchable,
+            jewel: kind.name,
+        };
+        filters.all(&request.filters, false)?;
+        filters.all(&request.fallback_filters, true)?;
         let bundle = self
             .bundle_shared(context.doc.game)
             .ok_or(AppError::BundleNotLoaded(context.doc.game))?;
@@ -134,24 +130,51 @@ fn validate_node_filter(
     }
 }
 
-fn validate_filter(
-    filter: &TimelessModFilter,
-    searchable: &HashSet<&str>,
-    jewel: &str,
-) -> Result<(), AppError> {
-    if !filter.weight.is_finite() || filter.weight < 0.0 {
-        return Err(AppError::InvalidInput(format!(
-            "weight of filter {:?} must be finite and at least zero",
-            filter.mod_id
-        )));
+/// Checks the filters of a search against the searchable Legion passives of its jewel type.
+struct FilterCheck<'a> {
+    searchable: &'a HashSet<&'a str>,
+    jewel: &'a str,
+}
+
+impl FilterCheck<'_> {
+    /// Checks `filters`: each id once, and a finite weight. Only a fallback weight can be
+    /// negative, as a generated weight of a passive that lowers the stat.
+    fn all(&self, filters: &[TimelessModFilter], fallback: bool) -> Result<(), AppError> {
+        let mut seen = HashSet::new();
+        for filter in filters {
+            if !filter.weight.is_finite() || (!fallback && filter.weight < 0.0) {
+                return Err(AppError::InvalidInput(format!(
+                    "weight of filter {:?} must be finite and at least zero",
+                    filter.mod_id
+                )));
+            }
+            if !self.searchable.contains(filter.mod_id.as_str()) {
+                return Err(AppError::InvalidInput(format!(
+                    "{} cannot give Legion passive {:?}",
+                    self.jewel, filter.mod_id
+                )));
+            }
+            if !seen.insert(filter.mod_id.as_str()) {
+                return Err(AppError::InvalidInput(format!(
+                    "filter {:?} is repeated",
+                    filter.mod_id
+                )));
+            }
+        }
+        Ok(())
     }
-    if !searchable.contains(filter.mod_id.as_str()) {
-        return Err(AppError::InvalidInput(format!(
-            "{jewel} cannot give Legion passive {:?}",
-            filter.mod_id
-        )));
-    }
-    Ok(())
+}
+
+/// The filters, then the fallback filters of the Legion passives that the filters leave out
+/// (`searchListCombinedTbl`).
+fn combined_filters(request: &TimelessSeedSearchRequest) -> Vec<TimelessModFilter> {
+    let fallback = request.fallback_filters.iter().filter(|fallback| {
+        !request
+            .filters
+            .iter()
+            .any(|filter| filter.mod_id == fallback.mod_id)
+    });
+    request.filters.iter().chain(fallback).cloned().collect()
 }
 
 impl TimelessSeedSearchSnapshot {
@@ -214,7 +237,8 @@ impl TimelessSeedSearchSnapshot {
             protected: request.protected_nodes.len(),
             allocated,
         };
-        let wanted = wanted_filters(&request.filters, request.jewel_type, &scan, &notables);
+        let filters = combined_filters(request);
+        let wanted = wanted_filters(&filters, request.jewel_type, &scan, &notables);
         let mut scores = evaluate_parallel(
             &seeds,
             workers,

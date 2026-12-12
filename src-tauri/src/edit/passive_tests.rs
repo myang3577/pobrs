@@ -6,7 +6,7 @@ use std::path::PathBuf;
 
 use pob_app::{
     AnointRankResult, ApplyTimelessSeedRequest, NodePowerRequest, NodePowerResult, PowerStat,
-    SetKind, TimelessModFilter, TimelessSeedSearchRequest,
+    SetKind, TimelessFallbackWeightsRequest, TimelessModFilter, TimelessSeedSearchRequest,
 };
 use pob_core::Game;
 use pob_data_gen::default_tree_version;
@@ -350,6 +350,7 @@ fn timeless_request() -> TimelessSeedSearchRequest {
         allocated_only: true,
         node_distance: 0,
         protected_nodes: Vec::new(),
+        fallback_filters: Vec::new(),
         conqueror: "Kaom".to_owned(),
         filters: vec![TimelessModFilter {
             mod_id: DOUBLE_DAMAGE.to_owned(),
@@ -379,7 +380,12 @@ fn desktop_timeless_catalog_and_off_lock_search() -> TestResult {
     assert_eq!(catalog.jewel_types[1].name, "Lethal Pride");
     assert!(catalog.jewel_types[1].conquerors[0].lut_available);
     assert!(catalog.sockets[0].allocated);
-    assert_eq!(catalog.searchable_mods[0].id, DOUBLE_DAMAGE);
+    let ids: Vec<_> = catalog
+        .searchable_mods
+        .iter()
+        .map(|m| m.id.as_str())
+        .collect();
+    assert_eq!(ids[..2], ["total_strength", DOUBLE_DAMAGE]);
 
     let request = timeless_request();
     let snapshot = desktop.timeless_search_snapshot(&request)?;
@@ -416,6 +422,14 @@ fn desktop_timeless_catalog_and_off_lock_search() -> TestResult {
     assert_eq!(undone.all_items, []);
     assert_eq!(undone.tree_annotations.timeless_nodes, []);
     assert!(!undone.session.can_undo);
+
+    // The fallback weights run outside the lock. Glorious Vanity rolls its stats.
+    let request = |jewel_type| TimelessFallbackWeightsRequest {
+        jewel_type,
+        stat: "Life".to_owned(),
+    };
+    assert!(desktop.timeless_fallback_weights(&request(2)).is_ok());
+    assert!(desktop.timeless_fallback_weights(&request(1)).is_err());
     Ok(())
 }
 

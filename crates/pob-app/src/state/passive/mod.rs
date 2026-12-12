@@ -38,7 +38,7 @@ pub(crate) use class_switch::is_start_node;
 pub(super) use class_switch::{OldClassState, migrate_class_nodes, spec_class, start_nodes};
 pub(super) use cluster::cluster_subgraphs_for;
 use cluster::{neighbors_with_clusters, validate_node_target};
-pub(super) use node_power::{NodePowerCache, unallocated_within};
+pub(super) use node_power::{NodePowerCache, stat_value, unallocated_within};
 pub use node_power::{
     NodePowerEntry, NodePowerRequest, NodePowerResult, NodePowerSnapshot, PowerMetric,
     node_power_workers,
