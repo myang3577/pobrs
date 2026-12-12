@@ -19,7 +19,7 @@ use crate::calc::offence::skill::groups::skill_groups;
 use crate::calc::output::Poe1CalcOutput;
 use crate::calc::setup::Env;
 
-mod corpse;
+pub(super) mod corpse;
 pub(super) mod full_dps;
 pub(super) mod mirage;
 mod pacts;

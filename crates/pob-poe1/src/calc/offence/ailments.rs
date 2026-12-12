@@ -7,9 +7,10 @@ use pob_core::mod_db::{EvalConfig, KeywordFlags, ModFlags, ModStore, ModType};
 use super::conversion::ConversionTable;
 use super::damage::{DamageCalc, base_range};
 use super::dot::{
-    calc_bleed, calc_ignite, calc_poison, calc_skill_dot, finalize_combined_dps, impale_hit,
-    show_average,
+    calc_bleed, calc_ignite, calc_poison, calc_skill_dot, finalize_combined_dps, impale_hand,
+    impale_hit, show_average,
 };
+use super::hit::ailment_effects::{self, EnemyAilments};
 use super::hit::hit_pass::quantity_multiplier;
 use super::hit::misc::read_chances;
 use super::hit::ruthless::RuthlessBlows;
@@ -17,6 +18,9 @@ use super::skill::MainSkill;
 use super::timing;
 use crate::calc::breakdown::calcs::offence::ailments::bleed::AilmentEffects;
 use crate::calc::breakdown::calcs::offence::ailments::{self as ailment_breakdown, AilmentPass};
+use crate::calc::breakdown::calcs::offence::impale::{
+    self as impale_breakdown, ImpaleDps, ImpaleHand, ImpaleHands,
+};
 use crate::calc::breakdown::offence::AilmentOutput;
 use crate::calc::modlib::{skill_data_flag, skill_data_num};
 use crate::calc::output::Poe1CalcOutput;
@@ -31,6 +35,8 @@ pub(super) struct HandAilments {
     pub(super) total_poison_dps: f64,
     /// Damage that a hit adds to the impales on the enemy.
     pub(super) impale_hit: f64,
+    /// The impales of each weapon of a skill that hits with both at once.
+    pub(super) impale_hands: Option<[ImpaleHand; 2]>,
 }
 
 #[derive(Debug, Clone, Copy, Default)]
@@ -48,6 +54,8 @@ pub(super) struct AilmentSummary {
 }
 
 pub(super) struct HitState<'a> {
+    /// Hits per second of the skill.
+    pub(super) hits: f64,
     /// Hits per second, with the DPS multiplier.
     pub(super) speed: f64,
     pub(super) dps_multiplier: f64,
@@ -251,12 +259,15 @@ pub(super) fn conversion(main: &Hand<'_, '_>) -> ConversionTable {
     ConversionTable::build(main.db, &cfg)
 }
 
-/// Runs the ailment pass of one hand. `hits` is the number of hits per second of the skill,
-/// which both hands share, and `skill_crit_chance` the critical strike chance of the skill.
+/// What the ailment passes of the hands share: the number of hits per second of the skill, the
+/// damage conversion, the critical strike chance of the skill, and the ailments on the enemy.
+pub(super) type SkillPass<'t> = (f64, &'t ConversionTable, f64, EnemyAilments);
+
+/// Runs the ailment pass of one hand.
 pub(super) fn run_hand(
     env: &Env<'_>,
     hand: &mut Hand<'_, '_>,
-    (hits, table, skill_crit_chance): (f64, &ConversionTable, f64),
+    (hits, table, skill_crit_chance, enemy): SkillPass<'_>,
     out: &mut Poe1CalcOutput,
     breakdown: Option<&mut StatBreakdown>,
 ) -> HandAilments {
@@ -280,8 +291,10 @@ pub(super) fn run_hand(
             "Main Hand"
         }),
         crit_chance,
+        crits_only: env.config.text("ailmentMode") == Some("CRIT"),
     };
     let state = HitState {
+        hits,
         speed: hits * dps_multiplier,
         dps_multiplier,
         ailment_effect: effects.ruthless * timing::warcry::ailment_multiplier(db, out),
@@ -329,12 +342,17 @@ pub(super) fn run_hand(
         output.for_stat("IgniteDPS"),
     );
     let out = output.out;
+    if out.breakdown().is_some() {
+        ailment_effects::record(env, (skill, db, cfg), (&state, enemy), out);
+        super::hit::stun::record_stun(env, db, cfg, out);
+    }
     let impale_hit = impale_hit(env, db, cfg, (chances.impale_hit, chances.impale_crit), out);
     HandAilments {
         bleed_dps,
         ignite_dps,
         total_poison_dps,
         impale_hit,
+        impale_hands: None,
     }
 }
 
@@ -350,6 +368,34 @@ fn totem_limit(env: &Env<'_>, db: &dyn ModStore, cfg: &EvalConfig) -> f64 {
                 cfg,
             )
         })
+}
+
+/// `breakdown.ImpaleDPS`.
+fn impale_dps_breakdown(
+    (skill, db, cfg): (&MainSkill<'_>, &dyn ModStore, &EvalConfig),
+    ailments: &HandAilments,
+    (show_avg, impale_dps): (bool, f64),
+    out: &mut Poe1CalcOutput,
+) {
+    let rate = (!show_avg).then(|| match out.stats.get("HitSpeed") {
+        Some(speed) => (*speed, "hit rate"),
+        None if skill.is_attack() => (out.stat("Speed"), "attack rate"),
+        None => (out.stat("Speed"), "cast rate"),
+    });
+    let steps = ImpaleDps {
+        hands: match ailments.impale_hands {
+            Some(hands) => ImpaleHands::Both(hands),
+            None => ImpaleHands::One(impale_hand(out)),
+        },
+        rate,
+        dps_multiplier: timing::dps_multiplier(db, cfg),
+        quantity: quantity_multiplier(db, cfg, out),
+        no_duration: out.stat("ImpaleDuration") <= 0.0,
+        total: impale_dps,
+    };
+    if let Some(b) = out.breakdown() {
+        impale_breakdown::dps(b, &steps);
+    }
 }
 
 /// Sets Impale, `TotalDot`, `TotalDotDPS`, and `CombinedDPS` after the ailment passes.
@@ -368,6 +414,9 @@ pub(super) fn finish(
     let impale_dps = ailments.impale_hit * uses;
     if ailments.impale_hit > 0.0 {
         out.set("ImpaleDPS", impale_dps);
+        if out.breakdown().is_some() {
+            impale_dps_breakdown((skill, db, cfg), &ailments, (show_avg, impale_dps), out);
+        }
     }
     let total_dot = calc_skill_dot(env, skill, db, cfg, out);
     if show_avg {

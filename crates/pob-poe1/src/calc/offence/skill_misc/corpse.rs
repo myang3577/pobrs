@@ -23,7 +23,8 @@ fn variety_life(monster: &str) -> f64 {
     }
 }
 
-fn map_life(level: u32) -> f64 {
+/// `data.mapLevelLifeMult` of a level, or 1 for a level that is not a map level.
+pub(in crate::calc::offence) fn map_life(level: u32) -> f64 {
     let index = level.checked_sub(FIRST_MAP_LEVEL);
     let life = index.and_then(|index| MAP_LIFE.get(usize::try_from(index).ok()?));
     life.copied().unwrap_or(1.0)

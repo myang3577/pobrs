@@ -21,6 +21,13 @@ pub(in crate::calc) struct AilmentPass {
     pub label: Option<&'static str>,
     /// Critical strike chance of the pass, in percent.
     pub crit_chance: f64,
+    /// Whether the ailment mode of the configuration is `CRIT`.
+    pub crits_only: bool,
+}
+
+/// Sets the breakdown `name` to the line of the ailment mode of the configuration.
+pub(in crate::calc) fn mode(b: &mut Breakdowns, name: &str, pass: AilmentPass) {
+    b.set(name, vec![ailment::mode_line(pass.crits_only)]);
 }
 
 /// `breakdown[ailment.."Chance"]` and `breakdown[ailment.."DPS"]` of `calcAilmentDamage`.
@@ -268,4 +275,19 @@ pub(in crate::calc) fn damaging_duration(
     duration: &ailment::DamagingDuration<'_>,
 ) {
     b.set(name, ailment::damaging_duration(duration));
+}
+
+/// `breakdown[ailment.."Damage"]`: the damage of one ailment of `ailment`, such as `poison`.
+pub(in crate::calc) fn stack_damage(
+    b: &mut Breakdowns,
+    (name, ailment): (&str, &str),
+    label: Option<&str>,
+    (dps, duration): (f64, f64),
+    damage: f64,
+) {
+    let mut lines: Vec<String> = label.map(|label| format!("{label}:")).into_iter().collect();
+    lines.push(format!("{} ^8(damage per second)", f(dps, 1)));
+    lines.push(format!("x {}s ^8({ailment} duration)", f(duration, 2)));
+    lines.push(format!("= {} ^8damage per {ailment} stack", f(damage, 1)));
+    b.set(name, lines);
 }
