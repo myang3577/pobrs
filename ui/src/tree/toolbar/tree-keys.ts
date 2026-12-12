@@ -219,7 +219,8 @@ interface TreeShortcutsInput extends Omit<TreeKeyActions, "onCopyHoveredNode"> {
 /** Wires focused canvas hotkeys and tab-wide `P` / `Ctrl+C` shortcuts for the passive tree. */
 function useTreeShortcuts(input: TreeShortcutsInput): (event: KeyboardEvent<HTMLElement>) => void {
   const copyHoveredNode = useCallback((): boolean => {
-    if (input.hoveredNode === undefined) {
+    // Upstream copies no jewel socket.
+    if (input.hoveredNode === undefined || input.hoveredNode.kind === "socket") {
       return false;
     }
     const text = formatPassiveNodeText(input.hoveredNode, {

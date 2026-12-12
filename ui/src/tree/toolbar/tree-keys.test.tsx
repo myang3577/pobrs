@@ -184,9 +184,7 @@ describe("tree key mapping", () => {
       y: 0,
     };
     expect(log).toStrictEqual(["power"]);
-    expect(formatPassiveNodeText(sample)).toBe(
-      "Heart of Oak\n+10% to maximum Life\nRecipe: SepiaOil, AmberOil\n(Life regeneration applies continuously)",
-    );
+    expect(formatPassiveNodeText(sample)).toBe("# Heart of Oak\n+10% to maximum Life\n");
   });
 
   it("ignores other keys, modified keys, repeated P presses, and keys from other elements", () => {
@@ -292,6 +290,6 @@ describe("tree canvas keyboard navigation", () => {
     fireEvent.mouseMove(canvas, point);
     await screen.findByRole("tooltip");
     fireEvent.keyDown(canvas, { ctrlKey: true, key: "c" });
-    expect(writeText.mock.calls).toStrictEqual([["keystone 6\nkeystone stat line"]]);
+    expect(writeText.mock.calls).toStrictEqual([["# keystone 6\nkeystone stat line\n"]]);
   });
 });
