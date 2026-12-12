@@ -1,8 +1,9 @@
 //! Damage and Full DPS from different sources of Corrupting Blood.
 
 use crate::common::builders::num;
-use crate::common::{eval_build_with_gems, eval_simple, gem_slot, map_entry, skill_with_stat_map};
+use crate::common::{calculate_request, eval_simple, gem_slot, map_entry, skill_with_stat_map};
 use crate::skills::skill_base_mods::base_mod;
+use pob_core::{CalcMode, CalcRequest};
 use serde_json::{Value, json};
 
 #[test]
@@ -101,6 +102,11 @@ fn corrupting_cry_skills() -> Value {
 }
 
 fn corrupting_cry_full_dot(config: &str) -> Result<f64, String> {
+    corrupting_cry_full_dot_in(CalcMode::Effective, config)
+}
+
+/// Full DPS of damage over time of a warcry with Corrupting Cry, in the calculation mode `mode`.
+fn corrupting_cry_full_dot_in(mode: CalcMode, config: &str) -> Result<f64, String> {
     let gems = json!([{
         "id": "G/SupportCorruptingCryTest", "name": "SupportCorruptingCryTest",
         "granted_effect_id": "SupportCorruptingCryTest", "is_support": true,
@@ -112,15 +118,15 @@ fn corrupting_cry_full_dot(config: &str) -> Result<f64, String> {
         <Gem nameSpec="TestCry" skillId="TestCry" level="1" enabled="true"/>
         <Gem nameSpec="SupportCorruptingCryTest" skillId="SupportCorruptingCryTest" level="1" enabled="true"/>
         </Skill>"#;
-    let out = eval_build_with_gems(
-        &corrupting_cry_skills(),
-        &gems,
-        &json!([]),
-        "",
-        slots,
-        config,
-    )?;
-    num(&out, "FullDotDPS")
+    let data = json!({ "gems": gems, "skills": corrupting_cry_skills() });
+    let request = CalcRequest {
+        mode,
+        ..CalcRequest::default()
+    };
+    num(
+        &calculate_request(&data, slots, config, &request)?.output,
+        "FullDotDPS",
+    )
 }
 
 #[test]
@@ -133,5 +139,16 @@ fn corrupting_cry_support_adds_corrupted_blood_with_warcry_damage_and_stages_to_
         format!(r#"{warcry_damage}<Input name="conditionCorruptingCryStages" number="1"/>"#);
     assert_eq!(corrupting_cry_full_dot(&one_stage)?, 150.0);
     assert_eq!(corrupting_cry_full_dot("")?, 1000.0);
+    Ok(())
+}
+
+#[test]
+fn the_corrupted_blood_stages_of_the_config_need_the_effective_mode() -> Result<(), String> {
+    // `ConfigOptions.lua:341` adds the stages with `Condition:Effective`. Upstream's Corrupted Cry
+    // of a corpus build deals 3605 damage per second in the other modes, and 36052 with 10 stages.
+    for mode in [CalcMode::Unbuffed, CalcMode::Buffed, CalcMode::Combat] {
+        assert_eq!(corrupting_cry_full_dot_in(mode, "")?, 100.0, "{mode:?}");
+    }
+    assert_eq!(corrupting_cry_full_dot_in(CalcMode::Effective, "")?, 1000.0);
     Ok(())
 }

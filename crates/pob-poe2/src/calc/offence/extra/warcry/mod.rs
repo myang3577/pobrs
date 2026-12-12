@@ -337,7 +337,8 @@ impl ExertedAttacks {
 
 /// Copies the warcry `Damage` modifiers to a skill whose stats say that they apply to it
 /// (`CalcOffence.lua:960-967`). It also sets the Corrupted Cry stage multiplier from the
-/// `conditionCorruptingCryStages` config (`ConfigOptions.lua:338-341`).
+/// `conditionCorruptingCryStages` config, which needs the effective mode
+/// (`ConfigOptions.lua:338-341`).
 pub(in crate::calc::offence) fn apply_corrupted_cry_mods(
     env: &Env,
     db: &mut ModDB<'_>,
@@ -346,9 +347,11 @@ pub(in crate::calc::offence) fn apply_corrupted_cry_mods(
     if !db.flag(&["WarcryDamageAppliesToSkill"], cfg) {
         return;
     }
-    let stacks = corrupting_cry_stages(env.config.number("conditionCorruptingCryStages"));
-    db.state
-        .set_multiplier("CorruptingCryStageAfterFirst", (stacks - 1.0).max(0.0));
+    if env.mode.effective() {
+        let stacks = corrupting_cry_stages(env.config.number("conditionCorruptingCryStages"));
+        db.state
+            .set_multiplier("CorruptingCryStageAfterFirst", (stacks - 1.0).max(0.0));
+    }
     let warcry_cfg = EvalConfig {
         keyword_flags: KeywordFlags::WARCRY,
         ..EvalConfig::default()
