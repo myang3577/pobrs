@@ -161,8 +161,13 @@ const OPTIONAL_WHEN_EMPTY: &[&str] = &[
     "Tree/Spec/URL",
 ];
 
+/// Elements that a save writes again from the current upstream lists, not from the file: the
+/// sub-sections of the Calcs tab.
+const REGENERATED: &[&str] = &["Calcs/Section"];
+
 /// Elements that have a unique key and no order.
 const KEYED: &[(&str, &str)] = &[
+    ("Calcs/Input", "name"),
     ("Tree/Spec/Sockets/Socket", "nodeId"),
     ("Skills/SkillSet/Skill/Gem/StatSetIndex", "grantedEffect"),
     (
@@ -194,6 +199,9 @@ pub(super) fn normalize(game: Game, path: &str, node: Node<'_, '_>) -> Normal {
             continue;
         }
         let path = join(path, name);
+        if REGENERATED.contains(&path.as_str()) {
+            continue;
+        }
         let normal = normalize(game, &path, child);
         if normal != Normal::default() || !OPTIONAL_WHEN_EMPTY.contains(&path.as_str()) {
             children.entry(name.to_owned()).or_default().push(normal);

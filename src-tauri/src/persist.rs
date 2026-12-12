@@ -27,7 +27,8 @@ macro_rules! with_build_file_commands {
             build_planner::build_planner_display_file_path,
             build_planner::export_build_planner_file,
             build_planner::export_build_planner_loadouts,
-            build_planner::open_build_planner_folder
+            build_planner::open_build_planner_folder,
+            view_state::set_view_state
         ]
     };
 }
@@ -41,6 +42,7 @@ pub(crate) mod settings;
 pub(crate) mod shared_items;
 #[cfg(test)]
 mod shared_items_tests;
+pub(crate) mod view_state;
 
 #[cfg(test)]
 mod saved_builds_tests;
