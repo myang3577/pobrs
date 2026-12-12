@@ -34,6 +34,18 @@ pub struct CalcRequest<'a> {
     pub lists_unpayable_skills: bool,
     /// Whether to tell how the build uses the config options, which makes the calculation slower.
     pub config_usage: bool,
+    /// What the calculation is for.
+    pub purpose: CalcPurpose,
+}
+
+/// What a calculation is for (the `mode` of upstream's `calcs.buildOutput`).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum CalcPurpose {
+    /// The outputs (`MAIN`).
+    #[default]
+    Main,
+    /// The outputs and the breakdowns of the Calcs tab (`CALCS`).
+    Calcs,
 }
 
 impl CalcMode {

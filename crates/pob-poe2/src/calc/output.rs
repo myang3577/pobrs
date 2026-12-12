@@ -2,6 +2,7 @@
 
 use std::collections::BTreeMap;
 
+use pob_core::breakdown::Breakdowns;
 use pob_core::mod_db::ModQueryResult;
 use pob_core::skills::choices::SkillChoices;
 use pob_core::{FullDpsPart, FullDpsSkillRow, MINION_STAT_PREFIX, SkillState};
@@ -34,6 +35,8 @@ pub struct CalcOutput {
     pub flags: BTreeMap<String, bool>,
     /// Text stats.
     pub strings: BTreeMap<String, String>,
+    /// The breakdowns of the Calcs tab, when the calculation makes them.
+    pub breakdowns: Option<Breakdowns>,
     /// Spirit reservation by active-set skill group, in group order.
     pub group_spirit_reservations: Vec<GroupSpiritReservation>,
     /// Contributions from skills included in Full DPS.
@@ -49,6 +52,21 @@ pub struct CalcOutput {
 }
 
 impl CalcOutput {
+    /// An empty output that makes breakdowns when `self` makes them, for a part of the
+    /// calculation such as the pass of one weapon.
+    #[must_use]
+    pub fn child(&self) -> Self {
+        Self {
+            breakdowns: self.breakdowns.as_ref().map(|_| Breakdowns::default()),
+            ..Self::default()
+        }
+    }
+
+    /// The breakdowns, when the calculation makes them.
+    pub fn breakdown(&mut self) -> Option<&mut Breakdowns> {
+        self.breakdowns.as_mut()
+    }
+
     /// Returns a numeric stat.
     #[must_use]
     pub fn number(&self, name: &str) -> Option<f64> {

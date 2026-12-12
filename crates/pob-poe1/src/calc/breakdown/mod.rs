@@ -8,6 +8,7 @@ use pob_core::build_xml::BuildDocument;
 
 use crate::calc::{CalcError, Poe1CalcOutput, Poe1GameData, setup};
 
+pub(super) mod calcs;
 pub(super) mod defence;
 pub(super) mod offence;
 pub(super) mod survivability;

@@ -2,7 +2,7 @@
 
 use std::collections::HashMap;
 
-use pob_core::Game;
+use pob_core::breakdown::CalcBreakdown;
 use pob_core::mod_db::{ModQuery, ModQueryResult, ModType};
 use pob_data_gen::display::{
     CalcCell, CalcEntry, CalcRow, CalcSection, CalcSubSection, CalcText, DisplayCondition,
@@ -11,7 +11,6 @@ use pob_data_gen::display::{
 use serde::Serialize;
 
 use super::actor::Actor;
-use super::breakdowns::supported_breakdown;
 
 /// A section of the Calcs tab with at least one row.
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -75,8 +74,8 @@ pub struct TextSpan {
 pub(crate) struct CellPart<'a> {
     /// Header.
     pub(crate) label: Option<&'a str>,
-    /// Output whose breakdown shows.
-    pub(crate) stat: Option<&'static str>,
+    /// Breakdown that the calculation made.
+    pub(crate) breakdown: Option<&'a CalcBreakdown>,
     /// Modifiers that show.
     pub(crate) mods: Option<&'a ModQueryResult>,
 }
@@ -91,7 +90,6 @@ pub(crate) struct CellBreakdown<'a> {
 
 /// The sections of one actor.
 pub(crate) struct CalcSections<'a> {
-    pub(super) game: Game,
     pub(super) actor: Actor<'a>,
     pub(super) player: Actor<'a>,
     pub(super) has_minion: bool,
@@ -237,17 +235,15 @@ impl<'a> CalcSections<'a> {
             .iter()
             .filter(|entry| self.meets(&entry.condition))
             .map(|entry| self.part(entry))
-            .filter(|part| part.stat.is_some() || part.mods.is_some())
+            .filter(|part| part.breakdown.is_some() || part.mods.is_some())
             .collect()
     }
 
     fn part(&self, entry: &'a CalcEntry) -> CellPart<'a> {
-        let is_player = self.actor.key("") == self.player.key("");
-        let stat = entry
+        let breakdown = entry
             .breakdown
             .as_deref()
-            .filter(|_| is_player)
-            .and_then(|name| supported_breakdown(self.game, name));
+            .and_then(|name| self.actor.breakdown(name));
         let mods = entry
             .mods
             .as_ref()
@@ -256,7 +252,7 @@ impl<'a> CalcSections<'a> {
             .filter(|result| !result.entries.is_empty());
         CellPart {
             label: entry.label.as_deref(),
-            stat,
+            breakdown,
             mods,
         }
     }

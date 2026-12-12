@@ -128,7 +128,7 @@ fn color_escapes_of_an_output_do_not_show() -> TestResult {
 }
 
 #[test]
-fn the_breakdown_of_a_cell_has_the_stat_and_the_modifiers() -> TestResult {
+fn the_breakdown_of_a_cell_has_the_modifiers() -> TestResult {
     for game in [Game::Poe1, Game::Poe2] {
         let root = if game == Game::Poe1 {
             "PathOfBuilding"
@@ -148,12 +148,32 @@ fn the_breakdown_of_a_cell_has_the_stat_and_the_modifiers() -> TestResult {
         let view = calcs_view(&doc, &bundle(game)?, &target, Some("1.0.1.0"))?;
         let breakdown = view.cell_breakdown.ok_or("no breakdown")?;
         assert_eq!(breakdown.label, "Total");
-        let stat = breakdown.parts[0].stat.as_ref().ok_or("no stat")?;
-        assert_eq!(stat.stat_key, "Life");
-        assert_eq!(Some(&stat.final_value), view.output.stats.get("Life"));
-        assert_eq!(breakdown.parts[1].label.as_deref(), Some("Modifiers"));
-        assert_ne!(breakdown.parts[1].mods, [] as [BreakdownEntry; 0]);
+        // Without increased or more life, upstream has no breakdown of life.
+        assert_eq!(breakdown.parts[0].breakdown, None);
+        assert_eq!(breakdown.parts[0].label.as_deref(), Some("Modifiers"));
+        assert_ne!(breakdown.parts[0].mods, [] as [BreakdownEntry; 0]);
     }
+    Ok(())
+}
+
+#[test]
+fn the_calcs_tab_has_the_breakdowns_of_the_calculation() -> TestResult {
+    let doc = BuildDocument::parse(
+        "<PathOfBuilding><Build level=\"10\" className=\"Marauder\" mainSocketGroup=\"1\"/>\
+         <Tree activeSpec=\"1\"><Spec classId=\"1\" nodes=\"\"/></Tree></PathOfBuilding>",
+    )?;
+    let view = calcs_view(
+        &doc,
+        &bundle(Game::Poe1)?,
+        &CalcsSkillTarget::default(),
+        None,
+    )?;
+    let fire = view
+        .output
+        .breakdowns
+        .get("FireResist")
+        .ok_or("no breakdown")?;
+    assert_eq!(fire.lines, ["Min: -200%", "Max: 75%", "Total: -60%"]);
     Ok(())
 }
 

@@ -2,6 +2,7 @@
 
 use std::collections::BTreeMap;
 
+use pob_core::breakdown::Breakdowns;
 use pob_core::skills::choices::SkillChoices;
 use pob_core::{FullDpsPart, FullDpsSkillRow, MINION_STAT_PREFIX, SkillState};
 
@@ -24,9 +25,16 @@ pub struct Poe1CalcOutput {
     pub skill: SkillState,
     /// State of the skill of the minion of the main skill.
     pub minion_skill: SkillState,
+    /// Breakdowns of the Calcs tab. `None` when the calculation does not make them.
+    pub breakdowns: Option<Breakdowns>,
 }
 
 impl Poe1CalcOutput {
+    /// The breakdowns, when the calculation makes them.
+    pub(super) fn breakdown(&mut self) -> Option<&mut Breakdowns> {
+        self.breakdowns.as_mut()
+    }
+
     /// Returns a numeric stat, or `0.0` when it is not set.
     #[must_use]
     pub fn stat(&self, name: &str) -> f64 {

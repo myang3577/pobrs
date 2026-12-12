@@ -21,6 +21,7 @@ use pob_core::mod_db::{EvalConfig, ModStore, ModType};
 
 use pob_core::breakdown::StatBreakdown;
 
+use super::breakdown::calcs::{self, pools::Pool};
 use super::breakdown::{DefenceStage, defence as breakdown};
 use super::buffs::{auras, gems, reservation};
 use super::modlib::{self, round};
@@ -60,25 +61,37 @@ fn life_and_mana(env: &mut Env<'_>, out: &mut Poe1CalcOutput) {
     life_percentages(env, out);
     let ci = flag(env, "ChaosInoculation");
     out.set_flag("ChaosInoculation", ci);
+    let pool = |env: &Env<'_>, name: &str, conversion: &str| Pool {
+        base: env.db.sum(ModType::Base, &[name], &cfg),
+        inc: env.db.sum(ModType::Inc, &[name], &cfg),
+        more: env.db.more(&[name], &cfg),
+        conversion: env.db.sum(ModType::Base, &[conversion], &cfg),
+        override_value: env
+            .db
+            .override_val(&[name], &cfg)
+            .and_then(|v| v.as_number()),
+        total: 0.0,
+    };
     let life = if ci {
         env.db.state.set_condition("FullLife", true);
         1.0
-    } else if let Some(over) = env
-        .db
-        .override_val(&["Life"], &cfg)
-        .and_then(|v| v.as_number())
-    {
-        over
     } else {
-        let base = env.db.sum(ModType::Base, &["Life"], &cfg);
-        let conv = env
-            .db
-            .sum(ModType::Base, &["LifeConvertToEnergyShield"], &cfg);
-        let scaled = base * (1.0 + env.db.sum(ModType::Inc, &["Life"], &cfg) / 100.0);
-        round(scaled * env.db.more(&["Life"], &cfg) * (1.0 - conv / 100.0)).max(1.0)
+        let mut life = pool(env, "Life", "LifeConvertToEnergyShield");
+        life.total = life.override_value.unwrap_or_else(|| {
+            let scaled = life.base * (1.0 + life.inc / 100.0) * life.more;
+            round(scaled * (1.0 - life.conversion / 100.0)).max(1.0)
+        });
+        if let Some(b) = out.breakdown() {
+            calcs::pools::life(b, &life);
+        }
+        life.total
     };
-    let to_armour = env.db.sum(ModType::Base, &["ManaConvertToArmour"], &cfg);
-    let mana = round(modlib::value(&env.db, &cfg, "Mana") * (1.0 - to_armour / 100.0));
+    let mut mana = pool(env, "Mana", "ManaConvertToArmour");
+    mana.total = round(modlib::value(&env.db, &cfg, "Mana") * (1.0 - mana.conversion / 100.0));
+    if let Some(b) = out.breakdown() {
+        calcs::pools::mana(b, &mana);
+    }
+    let mana = mana.total;
     out.set("Life", life);
     out.set("Mana", mana);
     for (name, value) in [

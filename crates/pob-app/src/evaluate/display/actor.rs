@@ -1,6 +1,7 @@
 //! The part of a calculation that belongs to one actor.
 
 use pob_core::SkillState;
+use pob_core::breakdown::CalcBreakdown;
 use pob_data_gen::display::{LuaOutput, LuaValue};
 
 use crate::evaluate::UnifiedCalcOutput;
@@ -52,6 +53,12 @@ impl<'a> Actor<'a> {
     /// Whether an output is true.
     pub(super) fn flag(&self, name: &str) -> bool {
         self.output.flags.get(&self.key(name)) == Some(&true)
+    }
+
+    /// The breakdown of `name` that has something to show.
+    pub(super) fn breakdown(&self, name: &str) -> Option<&'a CalcBreakdown> {
+        let breakdown = self.output.breakdowns.get(&self.key(name))?;
+        (!breakdown.is_empty()).then_some(breakdown)
     }
 
     /// A text output.

@@ -1,7 +1,12 @@
 //! Numeric modifier contributors to calculated stats.
 
+mod calc;
+mod chain;
 mod full_dps;
+pub mod lua_format;
 
+pub use self::calc::{BreakdownTable, Breakdowns, CalcBreakdown};
+pub use self::chain::{AreaBreakpoints, MultiChain, area, crit_dot, dot, simple};
 pub use self::full_dps::{FullDpsPart, FullDpsSkillRow};
 
 use serde::{Deserialize, Serialize};

@@ -552,6 +552,7 @@ export type {
   BreakdownEntry,
   BreakdownModType,
   BreakdownUnit,
+  BreakdownView,
   CalcCellView,
   CalcMode,
   CalcRowView,

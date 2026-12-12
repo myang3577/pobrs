@@ -17,7 +17,7 @@ use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::thread;
 
-use pob_core::breakdown::{FullDpsPart, FullDpsSkillRow, StatBreakdown};
+use pob_core::breakdown::{Breakdowns, FullDpsPart, FullDpsSkillRow, StatBreakdown};
 use pob_core::build_xml::{BuildDocument, TreeSpec};
 use pob_core::mod_db::ModQueryResult;
 use pob_core::skills::choices::SkillChoices;
@@ -37,8 +37,8 @@ pub use calcs_target::CalcsSkillTarget;
 use calcs_target::targeted_doc;
 pub(crate) use display::stat_deltas;
 pub use display::{
-    CalcCellView, CalcRowView, CalcSectionView, CalcSubSectionView, SidebarRow, SidebarSection,
-    SidebarView, TextSpan, sidebar_view,
+    BreakdownTableView, BreakdownView, CalcCellView, CalcRowView, CalcSectionView,
+    CalcSubSectionView, SidebarRow, SidebarSection, SidebarView, TextSpan, sidebar_view,
 };
 pub(crate) use granted_groups::sync_granted_groups;
 pub use weapon_sets::{FixedWeaponSets, GroupWeaponSets, skill_group_weapon_sets};
@@ -94,6 +94,9 @@ pub struct UnifiedCalcOutput {
     /// How the build uses the config options. Only [`evaluate_shown_build`] sets it.
     #[serde(default)]
     pub config_usage: Option<ConfigUsage>,
+    /// Breakdowns of the Calcs tab. Only the calculation of the Calcs tab makes them.
+    #[serde(skip)]
+    pub breakdowns: Breakdowns,
 }
 
 impl UnifiedCalcOutput {
@@ -114,6 +117,7 @@ impl UnifiedCalcOutput {
             skill: SkillState::default(),
             minion_skill: SkillState::default(),
             config_usage: None,
+            breakdowns: Breakdowns::default(),
         }
     }
 
@@ -355,6 +359,7 @@ fn poe1_output(
         skill: out.skill,
         minion_skill: out.minion_skill,
         config_usage,
+        breakdowns: out.breakdowns.unwrap_or_default(),
     }
 }
 
@@ -373,6 +378,7 @@ fn poe2_output(result: pob_poe2::calc::CalcResult) -> UnifiedCalcOutput {
         skill: result.output.skill,
         minion_skill: result.output.minion_skill,
         config_usage: result.config_usage,
+        breakdowns: result.output.breakdowns.unwrap_or_default(),
     }
 }
 

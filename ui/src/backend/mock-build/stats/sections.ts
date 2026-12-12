@@ -4,7 +4,16 @@
 // A build view is a mutable type to the rule, though the IPC data is read only.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import type { BuildView, CalcRowView, CalcSectionView, CellBreakdown, StatMap } from "../../types";
+import type {
+  BreakdownView,
+  BuildView,
+  CalcRowView,
+  CalcSectionView,
+  CellBreakdown,
+  StatBreakdown,
+  StatMap,
+  TextSpan,
+} from "../../types";
 import { mockStatBreakdown } from "./breakdown";
 
 /** Cells of the demo sections have the stat that they show as the id. */
@@ -112,6 +121,26 @@ function mockCalcSections(build: BuildView, stats: StatMap): readonly CalcSectio
   })).filter(({ sub_sections: [sub] }) => sub !== undefined && sub.rows.length > 0);
 }
 
+function demoLine(text: string, note: string): readonly TextSpan[] {
+  return [
+    { color: null, text },
+    { color: "DISABLED", text: note },
+  ];
+}
+
+/** Upstream's lines for a value from its base and its increased and more modifiers. */
+function demoLines(stat: StatBreakdown): BreakdownView {
+  const lines = [demoLine(`${stat.base_total} `, "(base)")];
+  if (stat.inc_total !== 0) {
+    lines.push(demoLine(`x ${(1 + stat.inc_total / 100).toFixed(2)} `, "(increased/reduced)"));
+  }
+  if (stat.more_mult !== 1) {
+    lines.push(demoLine(`x ${stat.more_mult.toFixed(2)} `, "(more/less)"));
+  }
+  lines.push([{ color: null, text: `= ${stat.final_value}` }]);
+  return { lines, tables: [] };
+}
+
 /** The breakdown of a cell of `mockCalcSections`. */
 function mockCellBreakdown(build: BuildView, cell: string): CellBreakdown | undefined {
   const stat = mockStatBreakdown(build, cell);
@@ -119,7 +148,13 @@ function mockCellBreakdown(build: BuildView, cell: string): CellBreakdown | unde
   if (stat === undefined || row === undefined) {
     return undefined;
   }
-  return { label: row.label, parts: [{ label: null, mods: [], stat }] };
+  return {
+    label: row.label,
+    parts: [
+      { breakdown: demoLines(stat), label: null, mods: [] },
+      { breakdown: undefined, label: "Modifiers", mods: stat.entries },
+    ].filter((part) => part.breakdown !== undefined || part.mods.length > 0),
+  };
 }
 
 export { mockCalcSections, mockCellBreakdown };

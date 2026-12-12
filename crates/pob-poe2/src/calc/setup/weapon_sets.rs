@@ -376,7 +376,7 @@ impl OtherWeaponSet<'_> {
     ) -> Performed<'static> {
         let (doc, env) =
             with_main_skill(self.doc, (group_index, skill_index), self.game, self.mode);
-        let Performed { doc, env, output } = perform(&doc, env, self.game, None);
+        let Performed { doc, env, output } = perform(&doc, env, self.game, (None, false));
         Performed {
             doc: Cow::Owned(doc.into_owned()),
             env,
