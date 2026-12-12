@@ -61,7 +61,18 @@ impl<'a> Minion<'a> {
         player_db: &dyn ModStore,
         summon: &MainSkill<'a>,
     ) -> Option<Self> {
-        let kind = summon.minion_kind(env).filter(|kind| !kind.def.hostile)?;
+        Self::with_choice(env, player_db, summon, summon.saved_minion_choice())
+    }
+
+    pub(in crate::calc::offence) fn with_choice(
+        env: &'a Env<'a>,
+        player_db: &dyn ModStore,
+        summon: &MainSkill<'a>,
+        chosen: Option<&str>,
+    ) -> Option<Self> {
+        let kind = summon
+            .minion_kind_for(env, chosen)
+            .filter(|kind| !kind.def.hostile)?;
         let summon_db = summon.mod_db_with_parent(env, player_db);
         let cfg = summon.config();
         let source: (&dyn ModStore, &EvalConfig) = (&summon_db, &cfg);

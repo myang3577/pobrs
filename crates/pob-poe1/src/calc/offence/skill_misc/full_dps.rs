@@ -128,20 +128,27 @@ pub(in super::super) fn calculate(env: &mut Env<'_>, out: &mut Poe1CalcOutput) {
             continue;
         };
         let label = FullDpsSkillRow::group_label(group, &first.skill.name);
-        for (skill, count) in skills {
-            if let Some(totems) = &mut totems {
-                totems.apply(env, &skill);
+        for effects in
+            skills.chunk_by(|(left, _), (right, _)| left.gem_index() == right.gem_index())
+        {
+            let mut choice = full_dps_minion_choice(env, effects);
+            for (skill, count) in effects {
+                if let Some(totems) = &mut totems {
+                    totems.apply(env, skill);
+                }
+                let store = env.full_dps_player_store();
+                let player = Player::new(env, &store, out);
+                let selected = skill.minion_choice(env, choice);
+                choice = selected.or(choice);
+                add_skill(
+                    env,
+                    &player,
+                    (skill, selected),
+                    (index, label, f64::from(*count)),
+                    &mut sums,
+                    out,
+                );
             }
-            let store = env.full_dps_player_store();
-            let player = Player::new(env, &store, out);
-            add_skill(
-                env,
-                &player,
-                &skill,
-                (index, label, f64::from(count)),
-                &mut sums,
-                out,
-            );
         }
     }
     if let Some(totems) = totems {
@@ -150,10 +157,22 @@ pub(in super::super) fn calculate(env: &mut Env<'_>, out: &mut Poe1CalcOutput) {
     sums.finish(out);
 }
 
+/// `CalcActiveSkill.lua` writes the choice to `srcInstance.skillMinion`, which the effects of one
+/// gem share. The Full DPS setup starts with the choice left by the main setup.
+fn full_dps_minion_choice<'a>(env: &Env<'a>, effects: &[(MainSkill<'a>, u32)]) -> Option<&'a str> {
+    let mut choice = effects.first()?.0.saved_minion_choice();
+    if effects.len() > 1 {
+        for (skill, _) in effects {
+            choice = skill.minion_choice(env, choice).or(choice);
+        }
+    }
+    choice
+}
+
 fn add_skill(
     env: &Env<'_>,
     player: &Player<'_>,
-    skill: &MainSkill<'_>,
+    (skill, minion_choice): (&MainSkill<'_>, Option<&str>),
     (index, label, count): (usize, &str, f64),
     sums: &mut FullDpsSums,
     out: &Poe1CalcOutput,
@@ -162,7 +181,13 @@ fn add_skill(
     seed_offence_pools(&mut scratch, out);
     let (total_dps, summary, mirage) = calculate_skill(env, player, skill, &mut scratch);
     let rate = summon_rate(&scratch);
-    let minion = add_minion(env, player, skill, (index, label, count, rate), sums);
+    let minion = add_minion(
+        env,
+        player,
+        (skill, minion_choice),
+        (index, label, count, rate),
+        sums,
+    );
     let count = if minion && counts_once(env, skill) {
         1.0
     } else {
@@ -199,11 +224,11 @@ fn add_skill(
 fn add_minion(
     env: &Env<'_>,
     player: &Player<'_>,
-    skill: &MainSkill<'_>,
+    (skill, choice): (&MainSkill<'_>, Option<&str>),
     (index, label, count, summon_rate): (usize, &str, f64, f64),
     sums: &mut FullDpsSums,
 ) -> bool {
-    let Some(mut minion) = Minion::new(env, player.db, skill) else {
+    let Some(mut minion) = Minion::with_choice(env, player.db, skill, choice) else {
         return false;
     };
     minion.apply_buffs(env);
