@@ -22,7 +22,9 @@ const SOURCE_LABELS: Readonly<Record<AffixSource, string>> = {
   essence: "Essence",
   explicit: "Explicit",
   flask: "Flask",
+  fossil: "Fossil",
   glimpse_of_chaos: "Glimpse of Chaos",
+  graft: "Graft",
   incursion: "Incursion",
   jewel: "Jewel",
   master: "Bench Craft",
@@ -30,6 +32,7 @@ const SOURCE_LABELS: Readonly<Record<AffixSource, string>> = {
   rune_influenced: "Rune-Influenced",
   scourge: "Scourge",
   synthesis: "Synthesis Implicit",
+  tincture: "Tincture",
   veiled: "Veiled",
 };
 

@@ -28,7 +28,9 @@ type AffixSource =
   | "essence"
   | "explicit"
   | "flask"
+  | "fossil"
   | "glimpse_of_chaos"
+  | "graft"
   | "incursion"
   | "jewel"
   | "master"
@@ -36,6 +38,7 @@ type AffixSource =
   | "rune_influenced"
   | "scourge"
   | "synthesis"
+  | "tincture"
   | "veiled";
 
 /** Filter parameters for `available_item_affixes`. */

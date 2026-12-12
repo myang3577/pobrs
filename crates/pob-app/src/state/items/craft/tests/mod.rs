@@ -6,9 +6,10 @@ mod affix_identity;
 mod anoint;
 mod foulborn;
 mod identity;
+mod pools;
 mod round_trip;
 mod shared_bases;
-mod sources;
+pub(super) mod sources;
 mod special_sources;
 mod variant_bases;
 
