@@ -1,5 +1,6 @@
 //! Evade chance, physical damage reduction, maximum hit taken, and Total EHP (`CalcDefence`).
 
+mod drain_breakdown;
 mod evasion;
 mod max_hit;
 mod stun;
@@ -494,8 +495,12 @@ pub(super) fn calculate(
     for (i, kind) in DAMAGE_TYPES.iter().enumerate() {
         let key = format!("{kind}MaximumHitTaken");
         let row = detail.as_deref_mut().filter(|b| b.stat_key == key);
-        let hit = max_hit_for_type(i, &shift_table, &info, &spec, dr_max, row);
+        let (hit, approximate) = max_hit_for_type(i, &shift_table, &info, &spec, dr_max, row);
         out.set_unbounded(&key, hit);
+        if out.breakdowns.is_some() {
+            let tables = (&shift_table, &info);
+            drain_breakdown::max_hit(i, (hit, approximate), tables, &spec, out);
+        }
         if hit < min_hit {
             second_min = min_hit;
             min_hit = hit;
@@ -505,5 +510,8 @@ pub(super) fn calculate(
     }
     if second_min.is_finite() {
         out.set("SecondMinimalMaximumHitTaken", second_min);
+    }
+    if out.breakdowns.is_some() {
+        drain_breakdown::taken_hit(taken_hits, &spec, out);
     }
 }

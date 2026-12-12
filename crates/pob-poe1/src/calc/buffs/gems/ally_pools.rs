@@ -11,6 +11,8 @@ use crate::calc::setup::Env;
 pub(in crate::calc) struct AllyPoolMeta {
     pub(in crate::calc) life: &'static str,
     pub(in crate::calc) mitigation: &'static str,
+    /// Name in the breakdowns of the resources that a hit drains.
+    label: &'static str,
     redirect: Option<&'static str>,
     fallback: Option<&'static str>,
     melee_only: bool,
@@ -21,11 +23,14 @@ pub(in crate::calc) struct AllyPoolMeta {
 pub(in crate::calc) struct AllyPool {
     pub(in crate::calc) life: f64,
     pub(in crate::calc) percent: f64,
+    /// Name in the breakdowns.
+    pub(in crate::calc) label: &'static str,
 }
 
 pub(in crate::calc) const ALLY_POOLS: [AllyPoolMeta; 9] = [
     AllyPoolMeta {
         life: "TotalMinionLife",
+        label: "Minion Life",
         mitigation: "MinionAllyDamageMitigation",
         redirect: Some("takenFromMinionBeforeYou"),
         fallback: Some("Multiplier:MinionLife"),
@@ -33,6 +38,7 @@ pub(in crate::calc) const ALLY_POOLS: [AllyPoolMeta; 9] = [
     },
     AllyPoolMeta {
         life: "TotalRadianceSentinelLife",
+        label: "Total Sentinel of Radiance Life",
         mitigation: "RadianceSentinelAllyDamageMitigation",
         redirect: Some("takenFromRadianceSentinelBeforeYou"),
         fallback: None,
@@ -40,6 +46,7 @@ pub(in crate::calc) const ALLY_POOLS: [AllyPoolMeta; 9] = [
     },
     AllyPoolMeta {
         life: "TotalSpectreLife",
+        label: "Total Spectre Life",
         mitigation: "SpectreAllyDamageMitigation",
         redirect: Some("takenFromSpectresBeforeYou"),
         fallback: None,
@@ -47,6 +54,7 @@ pub(in crate::calc) const ALLY_POOLS: [AllyPoolMeta; 9] = [
     },
     AllyPoolMeta {
         life: "TotalTotemLife",
+        label: "Nearest Totem Life",
         mitigation: "TotemAllyDamageMitigation",
         redirect: Some("takenFromTotemsBeforeYou"),
         fallback: None,
@@ -54,6 +62,7 @@ pub(in crate::calc) const ALLY_POOLS: [AllyPoolMeta; 9] = [
     },
     AllyPoolMeta {
         life: "TotalVaalRejuvenationTotemLife",
+        label: "Total Vaal Rejuvenation Totem Life",
         mitigation: "VaalRejuvenationTotemAllyDamageMitigation",
         redirect: Some("takenFromVaalRejuvenationTotemsBeforeYou"),
         fallback: None,
@@ -61,6 +70,7 @@ pub(in crate::calc) const ALLY_POOLS: [AllyPoolMeta; 9] = [
     },
     AllyPoolMeta {
         life: "TotalVoidSpawnLife",
+        label: "Total Void Spawn Life",
         mitigation: "VoidSpawnAllyDamageMitigation",
         redirect: Some("takenFromVoidSpawnBeforeYou"),
         fallback: None,
@@ -68,6 +78,7 @@ pub(in crate::calc) const ALLY_POOLS: [AllyPoolMeta; 9] = [
     },
     AllyPoolMeta {
         life: "TotalStoneGolemLife",
+        label: "Total Stone Golem Life",
         mitigation: "StoneGolemAllyDamageMitigation",
         redirect: Some("takenFromStoneGolemBeforeYou"),
         fallback: None,
@@ -75,6 +86,7 @@ pub(in crate::calc) const ALLY_POOLS: [AllyPoolMeta; 9] = [
     },
     AllyPoolMeta {
         life: "AlliedEnergyShield",
+        label: "Total Allied Energy shield",
         mitigation: "SoulLinkMitigation",
         redirect: None,
         fallback: None,
@@ -82,6 +94,7 @@ pub(in crate::calc) const ALLY_POOLS: [AllyPoolMeta; 9] = [
     },
     AllyPoolMeta {
         life: "FrostShieldLife",
+        label: "Frost Shield Life",
         mitigation: "FrostShieldDamageMitigation",
         redirect: None,
         fallback: None,
@@ -209,6 +222,7 @@ pub(in crate::calc) fn active_ally_pools(out: &Poe1CalcOutput) -> Vec<AllyPool> 
             (life > 0.0 && mitigation > 0.0).then(|| AllyPool {
                 life,
                 percent: mitigation.min(100.0) / 100.0,
+                label: ally.label,
             })
         })
         .collect()
