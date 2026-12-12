@@ -12,6 +12,7 @@ function ItemCardsProvider({
   cards,
   children,
   compareItem,
+  crucibleModPreviews,
   crucibleNodes,
   cruciblePreview,
   itemAffixPreviews,
@@ -24,6 +25,7 @@ function ItemCardsProvider({
     () => ({
       cards,
       compareItem,
+      crucibleModPreviews,
       crucibleNodes,
       cruciblePreview,
       itemAffixPreviews,
@@ -35,6 +37,7 @@ function ItemCardsProvider({
     [
       cards,
       compareItem,
+      crucibleModPreviews,
       crucibleNodes,
       cruciblePreview,
       itemAffixPreviews,

@@ -9,9 +9,11 @@ use serde::Serialize;
 
 use super::super::controls::poe1_parse_options;
 use super::super::reader::ItemReader;
+use super::affix::comparison_slot;
 use super::text::CraftText;
 use super::unique_rules::ModRules;
 use super::{find_item_ref, invalid};
+use crate::ItemAffixPreviews;
 use crate::{AppError, AppState};
 
 const NODE_COUNT: usize = 5;
@@ -219,20 +221,29 @@ pub(super) fn set_nodes(
     }
     editor.clear_crucible();
     for modifier in entries {
-        let tags = if modifier.tags.is_empty() {
-            String::new()
-        } else {
-            format!("{{tags:{}}}", modifier.tags.join(","))
-        };
-        for line in &modifier.lines {
-            editor.insert_mod(
-                format!("{{crucible}}{tags}{}", resolve_line(line, tree)),
-                false,
-            );
-        }
+        insert_crucible_mod(editor, modifier, tree);
     }
     editor.refresh_implicit_header();
     Ok(())
+}
+
+/// Adds the lines of `modifier` to the item, with its tags.
+fn insert_crucible_mod(
+    editor: &mut CraftText,
+    modifier: &CrucibleMod,
+    tree: Option<&PassiveTreeData>,
+) {
+    let tags = if modifier.tags.is_empty() {
+        String::new()
+    } else {
+        format!("{{tags:{}}}", modifier.tags.join(","))
+    };
+    for line in &modifier.lines {
+        editor.insert_mod(
+            format!("{{crucible}}{tags}{}", resolve_line(line, tree)),
+            false,
+        );
+    }
 }
 
 impl AppState {
@@ -251,6 +262,42 @@ impl AppState {
         let reader = ItemReader::new(Game::Poe1, Some(&bundle.data));
         let item = ParsedItem::from_raw_item(raw, reader.poe1_options());
         Ok(nodes_for(&item, &bundle.data, self.active_tree()?))
+    }
+
+    /// The text of `item_id` with the lines of each Crucible modifier of `mod_ids` added, and the
+    /// slot that compares them: the hover compare of the node lists (upstream
+    /// `ItemsTabClass:AddModComparisonTooltip`). A text is `None` for a modifier that the item
+    /// cannot have.
+    /// # Errors
+    /// Returns an error for a missing build, item, or game bundle.
+    pub fn crucible_mod_previews(
+        &self,
+        item_id: u32,
+        mod_ids: &[String],
+    ) -> Result<ItemAffixPreviews, AppError> {
+        let (doc, data, raw) = self.item_and_data(item_id)?;
+        let tree = self.active_tree()?;
+        let item = ParsedItem::from_raw_item(raw, &poe1_parse_options(Some(data)));
+        let eligible: Vec<_> = match (eligible_base(&item, data), &data.crucible) {
+            (Some(base), Some(catalog)) if doc.game == Game::Poe1 => {
+                eligible_mods(&item, base, data, catalog).collect()
+            }
+            _ => Vec::new(),
+        };
+        let texts = mod_ids
+            .iter()
+            .map(|id| {
+                let modifier = eligible.iter().find(|modifier| &modifier.id == id)?;
+                let mut editor = CraftText::new(doc.game, raw, Some(data));
+                insert_crucible_mod(&mut editor, modifier, tree);
+                editor.refresh_implicit_header();
+                Some(editor.finish(doc.game, raw, Some(data)).text)
+            })
+            .collect();
+        Ok(ItemAffixPreviews {
+            slot: comparison_slot(doc, item_id, raw, data),
+            texts,
+        })
     }
 
     /// Item text after applying the selected Crucible nodes to a copy.

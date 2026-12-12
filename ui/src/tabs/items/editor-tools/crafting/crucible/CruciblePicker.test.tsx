@@ -10,11 +10,17 @@ const ITEM_ID = 1;
 const INITIAL_REVISION = 0;
 const MOD = { id: "WeaponTreeAddedPhysical1", label: "Adds 2 to 6 Physical Damage - Tier: 1" };
 const EMPTY_NODE: CrucibleNode = { options: [], selected: "" };
+const LINE = "Adds 2 to 6 Physical Damage";
+const WITH_MOD = `Rarity: RARE\nDoom Edge\nCorsair Sword\nImplicits: 0\n{crucible}${LINE}`;
+const modPreviews = vi
+  .fn<NonNullable<ItemCardSource["crucibleModPreviews"]>>()
+  .mockResolvedValue({ slot: "Weapon 1", texts: [WITH_MOD] });
 
 function crucibleSource(): ItemCardSource {
   return {
     cards: {},
     compareItem: vi.fn<ItemCardSource["compareItem"]>(),
+    crucibleModPreviews: modPreviews,
     crucibleNodes: vi
       .fn<NonNullable<ItemCardSource["crucibleNodes"]>>()
       .mockResolvedValue([
@@ -59,6 +65,18 @@ describe(CruciblePicker, () => {
     fireEvent.click(open);
     const selected = within(screen.getByRole("dialog")).getByRole("option", { name: MOD.label });
     expect(selected).toHaveProperty("selected", true);
+  });
+
+  it("shows the item with the modifier of a hovered node", async () => {
+    renderPicker();
+    fireEvent.click(await screen.findByRole("button", { name: "Add Crucible mod…" }));
+    fireEvent.mouseEnter(screen.getByLabelText("Node 1"));
+    await expect(screen.findByText(LINE)).resolves.toBeDefined();
+    expect(modPreviews).toHaveBeenCalledWith(ITEM_ID, [MOD.id]);
+    fireEvent.mouseLeave(screen.getByLabelText("Node 1"));
+    await vi.waitFor(() => {
+      expect(screen.queryByText(LINE)).toBeNull();
+    });
   });
 
   it("clears a saved modifier when Add succeeds", async () => {

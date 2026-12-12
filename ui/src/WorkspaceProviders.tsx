@@ -13,6 +13,7 @@ interface WorkspaceProvidersProps {
     | "buildRevision"
     | "compareItem"
     | "crucibleNodes"
+    | "crucibleModPreviews"
     | "cruciblePreview"
     | "edits"
     | "itemAffixPreviews"
@@ -36,6 +37,7 @@ function WorkspaceProviders({ build, children, queries }: WorkspaceProvidersProp
           cards={build?.item_cards ?? NO_CARDS}
           compareItem={queries.compareItem}
           crucibleNodes={queries.crucibleNodes}
+          crucibleModPreviews={queries.crucibleModPreviews}
           cruciblePreview={queries.cruciblePreview}
           itemAffixPreviews={queries.itemAffixPreviews}
           itemCard={queries.itemCard}

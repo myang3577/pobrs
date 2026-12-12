@@ -29,6 +29,7 @@ type ItemCommands = Pick<
   | "clusterJewelCatalog"
   | "craftClusterJewel"
   | "crucibleNodes"
+  | "crucibleModPreviews"
   | "cruciblePreview"
   | "deleteItem"
   | "deleteItems"
@@ -82,6 +83,11 @@ function createItemCommands(invoke: Invoke, edit: EditCommand): ItemCommands {
     compareItem: async (item: ComparedItem, slot: string | null) =>
       parseItemComparisons(await invoke("compare_item", { item, slot }), "compare_item"),
     craftClusterJewel: async (spec: ClusterJewelCraftSpec) => edit("craft_cluster_jewel", { spec }),
+    crucibleModPreviews: async (itemId: number, modIds: readonly string[]) =>
+      parseAffixPreviews(
+        await invoke("crucible_mod_previews", { itemId, modIds }),
+        "crucible_mod_previews",
+      ),
     crucibleNodes: async (itemId: number) =>
       parseCrucibleNodes(await invoke("crucible_nodes", { itemId })),
     cruciblePreview: async (itemId, selections) =>
@@ -94,7 +100,10 @@ function createItemCommands(invoke: Invoke, edit: EditCommand): ItemCommands {
     equipPoolItem: async (itemId: number, slot: string) =>
       edit("equip_pool_item", { itemId, slot }),
     itemAffixPreviews: async (itemId: number, affixIds: readonly string[]) =>
-      parseAffixPreviews(await invoke("item_affix_previews", { affixIds, itemId })),
+      parseAffixPreviews(
+        await invoke("item_affix_previews", { affixIds, itemId }),
+        "item_affix_previews",
+      ),
     itemCard: async (rawText: string) =>
       parseItemCard(await invoke("item_card", { rawText }), "item_card"),
     migratedItemText: async (rawText: string) =>

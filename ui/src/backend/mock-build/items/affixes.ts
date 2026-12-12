@@ -112,6 +112,6 @@ function mockAvailableItemAffixes(
 }
 
 export { mockAvailableItemAffixes };
-export { mockAffixPreviews, mockApplyItemAffix } from "./affix-apply";
+export { mockAffixPreviews, mockApplyItemAffix, mockCrucibleModTexts } from "./affix-apply";
 export { mockClusterJewelAffixes, mockClusterJewelCatalog, mockCraftClusterJewel } from "./cluster";
 export { mockCrucibleNodes, mockCrucibleText } from "./crucible";

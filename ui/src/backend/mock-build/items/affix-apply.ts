@@ -13,6 +13,7 @@ import type {
 import { analyzeExistingMods, isMagicOnlyBase, slotLimitsForItem } from "./affix-matching";
 import { findItemOrThrow, updateMockItemCraft } from "./control-edits";
 import { AFFIX_GROUPS_BY_GAME } from "./affix-catalog";
+import { mockCrucibleText } from "./crucible";
 
 function resolveAffixTag(
   source: AffixGroupOption["source"],
@@ -105,13 +106,18 @@ function mockApplyItemAffix(
   return next;
 }
 
+/** The slot of item `itemId` in the build, or null. */
+function itemSlot(build: BuildView, itemId: number): string | null {
+  return build.items.find((item) => item.id === itemId)?.slot ?? null;
+}
+
 /** The item text after each affix, and the slot of the item. */
 function mockAffixPreviews(
   build: BuildView,
   itemId: number,
   affixIds: readonly string[],
 ): ItemAffixPreviews {
-  const slot = build.items.find((item) => item.id === itemId)?.slot ?? null;
+  const slot = itemSlot(build, itemId);
   const texts = affixIds.map((affixId) => {
     try {
       const next = mockApplyItemAffix(build, itemId, { affix_id: affixId });
@@ -123,4 +129,20 @@ function mockAffixPreviews(
   return { slot, texts };
 }
 
-export { mockAffixPreviews, mockApplyItemAffix };
+/** The item text with each Crucible modifier of `modIds` on the first node, and its slot. */
+function mockCrucibleModTexts(
+  build: BuildView,
+  itemId: number,
+  modIds: readonly string[],
+): ItemAffixPreviews {
+  const texts = modIds.map((id) => {
+    try {
+      return mockCrucibleText(build, itemId, [id, "", "", "", ""]);
+    } catch {
+      return null;
+    }
+  });
+  return { slot: itemSlot(build, itemId), texts };
+}
+
+export { mockAffixPreviews, mockApplyItemAffix, mockCrucibleModTexts };

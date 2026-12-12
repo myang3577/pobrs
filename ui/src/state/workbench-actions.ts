@@ -22,6 +22,7 @@ type WorkbenchQueries = Pick<
   | "clusterJewelCatalog"
   | "compareItem"
   | "crucibleNodes"
+  | "crucibleModPreviews"
   | "cruciblePreview"
   | "compareTreeSpecs"
   | "computeNodePower"
@@ -96,6 +97,7 @@ function createQueries(client: IpcClient): WorkbenchQueries {
     compareItem: async (...args) => client.compareItem(...args),
     compareTreeSpecs: async (...args) => client.compareTreeSpecs(...args),
     computeNodePower: async (...args) => client.computeNodePower(...args),
+    crucibleModPreviews: async (...args) => client.crucibleModPreviews(...args),
     crucibleNodes: async (...args) => client.crucibleNodes(...args),
     cruciblePreview: async (...args) => client.cruciblePreview(...args),
     deleteSharedItem: async (...args) => client.deleteSharedItem(...args),

@@ -31,6 +31,7 @@ import {
   mockClusterJewelAffixes,
   mockClusterJewelCatalog,
   mockCraftClusterJewel,
+  mockCrucibleModTexts,
   mockCrucibleNodes,
   mockCrucibleText,
 } from "./affixes";
@@ -374,6 +375,7 @@ type ItemMockCommands = ReturnType<typeof createItemControlMockCommands> &
     | "clusterJewelCatalog"
     | "craftClusterJewel"
     | "crucibleNodes"
+    | "crucibleModPreviews"
     | "cruciblePreview"
     | "deleteItem"
     | "deleteItems"
@@ -440,6 +442,8 @@ function createItemMockCommands(
       requirePoe1Loaded(ranking);
       return edit((build) => mockCraftClusterJewel(build, spec));
     },
+    crucibleModPreviews: async (itemId, modIds) =>
+      mockCrucibleModTexts(ranking.loadedContext().build, itemId, modIds),
     crucibleNodes: async (itemId) => mockCrucibleNodes(ranking.loadedContext().build, itemId),
     cruciblePreview: async (itemId, selections) =>
       mockCrucibleText(ranking.loadedContext().build, itemId, selections),

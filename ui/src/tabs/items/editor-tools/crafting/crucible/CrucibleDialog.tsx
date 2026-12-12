@@ -1,10 +1,12 @@
 import { useCallback, useState } from "react";
+import { CardLayout } from "../../../card/CardLayout";
 import type { CrucibleNode } from "../../../../../backend/types/affixes";
 import { CrucibleNodeField } from "./CrucibleNodeField";
 import { CruciblePreview } from "./CruciblePreview";
 import type { ItemCraftPatch } from "../../../../../backend/types";
 import type { JSX } from "react";
 import { Modal } from "../../../../../header/modals/Modal";
+import { useCrucibleCompare } from "./use-crucible-compare";
 
 const FIRST_NODE_NUMBER = 1;
 
@@ -24,6 +26,8 @@ function CrucibleDialog({
   close,
 }: CrucibleDialogProps): JSX.Element {
   const [draft, setDraft] = useState<readonly string[]>(() => nodes.map((node) => node.selected));
+  const [hovered, setHovered] = useState<string>();
+  const compare = useCrucibleCompare(itemId, hovered);
   const onChange = useCallback((index: number, value: string) => {
     setDraft((previous) => previous.with(index, value));
   }, []);
@@ -37,16 +41,19 @@ function CrucibleDialog({
   }, [close, draft, onPatch]);
   return (
     <Modal title="Add Crucible Modifier to Item" onClose={close}>
-      {nodes.map((node, index) => (
-        <CrucibleNodeField
-          key={`node-${index + FIRST_NODE_NUMBER}`}
-          node={node}
-          index={index}
-          value={draft[index] ?? ""}
-          disabled={disabled}
-          onChange={onChange}
-        />
-      ))}
+      <CardLayout raw={compare.raw} diffs={compare.diffs}>
+        {nodes.map((node, index) => (
+          <CrucibleNodeField
+            key={`node-${index + FIRST_NODE_NUMBER}`}
+            node={node}
+            index={index}
+            value={draft[index] ?? ""}
+            disabled={disabled}
+            onChange={onChange}
+            onPreview={setHovered}
+          />
+        ))}
+      </CardLayout>
       <CruciblePreview itemId={itemId} selections={draft} />
       <div className="modal-actions">
         <button type="button" onClick={apply} disabled={disabled}>

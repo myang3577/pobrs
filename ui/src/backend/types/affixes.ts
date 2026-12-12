@@ -167,6 +167,8 @@ interface CrucibleNode {
 interface AffixCommands {
   crucibleNodes: (itemId: number) => Promise<readonly CrucibleNode[]>;
   cruciblePreview: (itemId: number, selections: readonly string[]) => Promise<string>;
+  /** Texts of item `itemId` with each Crucible modifier of `modIds` added, for hover compares. */
+  crucibleModPreviews: (itemId: number, modIds: readonly string[]) => Promise<ItemAffixPreviews>;
   /** Lists rollable and bench-craftable affix groups and occupancy counts for an item. */
   availableItemAffixes: (itemId: number, query?: AffixQuery) => Promise<ItemAffixPool>;
   /** Applies a structured affix tier from the game data pool to an item in one undo step. */

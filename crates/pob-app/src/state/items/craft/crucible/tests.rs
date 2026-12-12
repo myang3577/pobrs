@@ -141,3 +141,30 @@ fn a_cannot_roll_line_excludes_the_crucible_modifiers_with_its_tag() -> TestResu
     assert_eq!(offered_ids(&state)?, ["Attack"]);
     Ok(())
 }
+
+#[test]
+fn a_crucible_option_preview_adds_its_lines_to_the_item() -> TestResult {
+    let weights = json!([["one_hand_weapon", 100], ["default", 0]]);
+    let mods = json!([
+        crucible_mod("Kept", &["attack"], &weights),
+        crucible_mod("Added", &["attack"], &weights),
+        crucible_mod("Staff", &[], &json!([["staff", 100], ["default", 0]])),
+    ]);
+    let text =
+        "Rarity: RARE\nDoom Edge\nGhostflame Blade\nImplicits: 0\n+10 to Strength\n{crucible}Kept";
+    let mut state = craft_build(Game::Poe1, text)?;
+    load_weapon_crucible(&mut state, "Ghostflame Blade", &mods)?;
+    let ids = ["Added", "Staff"].map(str::to_owned);
+    let previews = state.crucible_mod_previews(1, &ids)?;
+    // Upstream adds the modifier to the item and keeps its Crucible lines.
+    assert_eq!(
+        previews.texts,
+        [
+            Some(format!("{text}\n{{crucible}}{{tags:attack}}Added")),
+            None
+        ]
+    );
+    assert_eq!(previews.slot.as_deref(), Some("Amulet"));
+    assert_eq!(raw(&state)?.text, text);
+    Ok(())
+}

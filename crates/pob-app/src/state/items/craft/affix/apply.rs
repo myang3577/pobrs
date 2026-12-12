@@ -1,7 +1,7 @@
 //! Applying structured affixes from the game data pool onto build items.
 
 use pob_core::Game;
-use pob_core::build_xml::RawItem;
+use pob_core::build_xml::{BuildDocument, RawItem};
 use pob_data_gen::game_data::{AffixSource, AffixType, BaseItemDef, GameDataBundle, ItemAffixDef};
 use serde::{Deserialize, Serialize};
 
@@ -128,6 +128,24 @@ impl CraftText {
     }
 }
 
+/// The slot of `item_id` in the active item set, or else the first slot that `raw` fits: the
+/// slot that upstream's hover compare of a crafting list uses.
+pub(in crate::state::items::craft) fn comparison_slot(
+    doc: &BuildDocument,
+    item_id: u32,
+    raw: &RawItem,
+    data: &GameDataBundle,
+) -> Option<String> {
+    let equipped = active_item_set_ref(doc)
+        .and_then(|set| set.slots.iter().find(|slot| slot.item_id == item_id))
+        .map(|slot| slot.name.clone());
+    equipped.or_else(|| {
+        compatible_item_slots(doc.game, raw, Some(data))
+            .into_iter()
+            .next()
+    })
+}
+
 /// The item `raw` with the affix of `request` added (upstream `ItemClass:Craft` after an affix
 /// choice).
 fn affixed_item(
@@ -247,14 +265,7 @@ impl AppState {
         affix_ids: &[String],
     ) -> Result<ItemAffixPreviews, AppError> {
         let (doc, data, raw) = self.item_and_data(item_id)?;
-        let equipped = active_item_set_ref(doc)
-            .and_then(|set| set.slots.iter().find(|slot| slot.item_id == item_id))
-            .map(|slot| slot.name.clone());
-        let slot = equipped.or_else(|| {
-            compatible_item_slots(doc.game, raw, Some(data))
-                .into_iter()
-                .next()
-        });
+        let slot = comparison_slot(doc, item_id, raw, data);
         let texts = affix_ids
             .iter()
             .map(|affix_id| {

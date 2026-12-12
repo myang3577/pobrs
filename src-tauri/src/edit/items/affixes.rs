@@ -154,3 +154,18 @@ pub(crate) async fn crucible_preview(
     })
     .await
 }
+
+#[tauri::command]
+pub(crate) async fn crucible_mod_previews(
+    item_id: u32,
+    mod_ids: Vec<String>,
+    state: State<'_, DesktopState>,
+) -> Result<ItemAffixPreviews, String> {
+    run_blocking(state, move |desktop| {
+        desktop
+            .lock()?
+            .crucible_mod_previews(item_id, &mod_ids)
+            .map_err(|err| err.to_string())
+    })
+    .await
+}

@@ -16,6 +16,7 @@ interface ItemCardSource {
   readonly cards: Readonly<Record<string, ItemCardContent>>;
   readonly crucibleNodes?: AffixCommands["crucibleNodes"] | undefined;
   readonly cruciblePreview?: AffixCommands["cruciblePreview"] | undefined;
+  readonly crucibleModPreviews?: AffixCommands["crucibleModPreviews"] | undefined;
   readonly itemCard: (rawText: string) => Promise<ItemCardContent>;
   readonly compareItem: (
     item: ComparedItem,

@@ -175,8 +175,7 @@ function parseEquipment(
 }
 
 /** Validates the `item_affix_previews` response. */
-function parseAffixPreviews(value: unknown): ItemAffixPreviews {
-  const command = "item_affix_previews";
+function parseAffixPreviews(value: unknown, command: string): ItemAffixPreviews {
   const obj = expectRecord(value, command, "previews");
   return {
     slot: expectNullableString(obj, "slot", command),
