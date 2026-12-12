@@ -20,10 +20,7 @@ fn minion_stat(output: &UnifiedCalcOutput, key: &str) -> f64 {
 /// the damage of the minion, and a stat of damage taken is negative, so a higher value is better.
 pub(in crate::state) fn stat_value(output: &UnifiedCalcOutput, stat: &str) -> f64 {
     let value = if stat == "FullDPS" {
-        // Without Full DPS, the player and minion damage add up.
-        output.stat(stat).unwrap_or_else(|| {
-            stat_or_zero(output, "CombinedDPS") + minion_stat(output, "CombinedDPS")
-        })
+        full_dps(output)
     } else if let Some(minion) = stat.strip_prefix(POWER_MINION_PREFIX) {
         minion_stat(output, minion)
     } else if stat == "AverageDamage" || stat == "TotalDot" || stat.contains("DPS") {
@@ -36,6 +33,16 @@ pub(in crate::state) fn stat_value(output: &UnifiedCalcOutput, stat: &str) -> f6
         -value
     } else {
         value
+    }
+}
+
+/// Full DPS, or the player and minion damage together when no skill adds to Full DPS. Upstream
+/// sets `FullDPS` only when `fullDPS.skills` has an entry, and each entry has a DPS above zero.
+fn full_dps(output: &UnifiedCalcOutput) -> f64 {
+    if output.full_dps_parts.is_empty() {
+        stat_or_zero(output, "CombinedDPS") + minion_stat(output, "CombinedDPS")
+    } else {
+        stat_or_zero(output, "FullDPS")
     }
 }
 

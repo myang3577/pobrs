@@ -1,13 +1,20 @@
+use pob_core::breakdown::FullDpsPart;
+
 use super::metric::{StatFormat, offence_defence, stat_value};
 use crate::UnifiedCalcOutput;
 use crate::tests::bundle;
 
 #[test]
 fn full_dps_falls_back_to_the_combined_damage_of_the_player_and_the_minion() {
-    let output =
-        UnifiedCalcOutput::poe1_stats([("CombinedDPS", 20.0), ("Minion.CombinedDPS", 5.0)]);
+    // The engines always write `FullDPS`, and write 0 when no skill adds to it.
+    let output = UnifiedCalcOutput::poe1_stats([
+        ("FullDPS", 0.0),
+        ("CombinedDPS", 20.0),
+        ("Minion.CombinedDPS", 5.0),
+    ]);
     assert!((stat_value(&output, "FullDPS") - 25.0).abs() < f64::EPSILON);
-    let full = UnifiedCalcOutput::poe1_stats([("FullDPS", 30.0), ("CombinedDPS", 20.0)]);
+    let mut full = UnifiedCalcOutput::poe1_stats([("FullDPS", 30.0), ("CombinedDPS", 20.0)]);
+    full.full_dps_parts = vec![FullDpsPart::skill("Fireball", 1.0, 30.0)];
     assert!((stat_value(&full, "FullDPS") - 30.0).abs() < f64::EPSILON);
 }
 
