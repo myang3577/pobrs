@@ -30,11 +30,14 @@ function makeNode(id: number, x: number): TreeNodeView {
   return {
     ascendancy: false,
     ascendancy_name: null,
+    granted_skills: [],
     id,
     kind: "notable",
     mastery_effects: [],
     name: `N${id}`,
     stats: [],
+    threshold_attributes: [],
+    unsupported_lines: [],
     x,
     y: 0,
   };

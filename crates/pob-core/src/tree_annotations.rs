@@ -1,6 +1,10 @@
 //! Passive tree annotations that items and jewels add to the tree view of both games.
 
+use std::collections::BTreeMap;
+
 use serde::{Deserialize, Serialize};
+
+use crate::mod_db::{Mod, ModType};
 
 /// A notable or keystone that an item allocates by name (`Allocates <name>`): a `PoE` 1 anoint,
 /// Forbidden Flame and Flesh pair, or a `PoE` 2 instilled amulet.
@@ -70,4 +74,64 @@ pub struct PassiveTreeAnnotations {
     pub jewel_radii: Vec<JewelRadiusHighlight>,
     /// Paths from the allocated sockets to the class start. `PoE` 1 only.
     pub class_start_paths: Vec<ClassStartPath>,
+}
+
+/// An attribute of a threshold jewel that a socket can support.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ThresholdAttribute {
+    /// Strength (`Str`).
+    Strength,
+    /// Dexterity (`Dex`).
+    Dexterity,
+    /// Intelligence (`Int`).
+    Intelligence,
+}
+
+impl ThresholdAttribute {
+    /// The attributes in upstream order, with the name of their modifier.
+    pub const ALL: [(Self, &'static str); 3] = [
+        (Self::Strength, "Str"),
+        (Self::Dexterity, "Dex"),
+        (Self::Intelligence, "Int"),
+    ];
+}
+
+/// A skill that a passive node grants, for the skill tooltip next to the node tooltip.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct NodeGrantedSkill {
+    /// Id of the granted effect.
+    pub skill_id: String,
+    /// Skill level.
+    pub level: u32,
+}
+
+/// The threshold jewel attributes that each jewel socket supports, from `(socket, mods)` pairs of
+/// the modifiers of the nodes in its radius: each attribute whose unconditional `BASE` total is at
+/// least 40 (`PassiveTreeView.lua` `AddNodeName`). Sockets that support none are left out.
+#[must_use]
+pub fn threshold_sockets(
+    sockets: impl IntoIterator<Item = (u32, Vec<Mod>)>,
+) -> BTreeMap<u32, Vec<ThresholdAttribute>> {
+    sockets
+        .into_iter()
+        .map(|(socket, mods)| (socket, threshold_attributes_of(&mods)))
+        .filter(|(_, attributes)| !attributes.is_empty())
+        .collect()
+}
+
+fn threshold_attributes_of(mods: &[Mod]) -> Vec<ThresholdAttribute> {
+    const THRESHOLD: f64 = 40.0;
+    ThresholdAttribute::ALL
+        .iter()
+        .filter(|(_, name)| {
+            let total: f64 = mods
+                .iter()
+                .filter(|m| m.name == *name && m.mod_type == ModType::Base && m.tags.is_empty())
+                .filter_map(|m| m.value.as_number())
+                .sum();
+            total >= THRESHOLD
+        })
+        .map(|&(attribute, _)| attribute)
+        .collect()
 }

@@ -192,6 +192,7 @@ function demoBuild(game: Game, evaluated: boolean): BuildView {
     secondary_ascendancy: 0,
     main_socket_group: 1,
     mastery_effects: {},
+    node_notes: {},
     node_overrides: [],
     path_attribute: "strength",
     notes: "Demo build notes.\nPassive points: 120",

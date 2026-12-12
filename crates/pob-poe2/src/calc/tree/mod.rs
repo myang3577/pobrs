@@ -3,6 +3,9 @@
 mod annotations;
 mod class;
 mod geometry;
+mod node_tooltip;
+#[cfg(test)]
+mod node_tooltip_tests;
 mod radius;
 mod timeless;
 
@@ -16,6 +19,7 @@ use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeNode};
 
 pub use annotations::passive_tree_annotations;
 pub use class::spec_class;
+pub use node_tooltip::{node_granted_skills, threshold_attributes, unsupported_stat_lines};
 use radius::RadiusJewels;
 pub(super) use radius::RadiusLine;
 use timeless::over_limit_sockets;

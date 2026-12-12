@@ -13,7 +13,7 @@ import {
   recalculate,
   setMasteryEffect,
 } from "../../mock-stats";
-import { setNodeAttribute, setNodeTattoo } from "./choices";
+import { setNodeAttribute, setNodeNote, setNodeTattoo } from "./choices";
 import { createTreeSpecMockCommands } from "./tree-specs";
 import { createTreeToolsMockCommands } from "./tree-tools";
 import { demoTree } from "./demo-tree";
@@ -30,6 +30,7 @@ type PassiveMockCommands = Pick<
   | "removeAllTattoos"
   | "setMasteryEffect"
   | "setNodeAttribute"
+  | "setNodeNote"
   | "setNodeTattoo"
   | "setPathAttribute"
   | "setTreeJewel"
@@ -91,6 +92,7 @@ function createPassiveMockCommands(
       edit((build) => setMasteryEffect(build, { effectId, nodeId }, demoTree(build.game))),
     setNodeAttribute: async (nodeId, attribute) =>
       edit((build) => setNodeAttribute(build, nodeId, { attribute, tree: demoTree(build.game) })),
+    setNodeNote: async (nodeId, text) => edit((build) => setNodeNote(build, nodeId, text)),
     setNodeTattoo: async (nodeId, name) =>
       edit((build) => setNodeTattoo(build, nodeId, { name, tree: demoTree(build.game) })),
     setPathAttribute: async (attribute) =>

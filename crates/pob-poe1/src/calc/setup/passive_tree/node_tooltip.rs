@@ -1,0 +1,115 @@
+//! What the tooltip of a passive node shows besides its text (`PassiveTreeView.lua:1458-1660`):
+//! the lines that the parser does not support, the threshold jewels that a socket supports, and
+//! the skills that a node grants.
+
+use std::collections::{BTreeMap, HashMap};
+
+use pob_core::mod_db::{Mod, ModValue};
+use pob_core::tree_annotations::{NodeGrantedSkill, ThresholdAttribute, threshold_sockets};
+use pob_data_gen::game_data::GameDataBundle;
+use pob_data_gen::tree::{NodeKind, PassiveTreeData};
+
+use super::radius_geometry::{TreeGeometry, jewel_ring};
+use crate::calc::setup::effect_names::support_effects;
+use crate::calc::setup::granted_skills::entry_skill;
+use crate::mod_parser::{parse_line, parse_stats_strings};
+
+/// Radius of `node.nodesInRadius[2]`, which the threshold line reads.
+const THRESHOLD_RADIUS: &str = "Medium";
+
+/// Indexes of the entries of `stats` that upstream shows in red: a line that does not parse
+/// completely, also when joined with the lines after it (`PassiveTree.lua:855-898`). A line that
+/// a joined parse uses is supported. An entry with line breaks is red when one of its lines is.
+#[must_use]
+pub fn unsupported_stat_lines(stats: &[String]) -> Vec<usize> {
+    let lines: Vec<(usize, &str)> = stats
+        .iter()
+        .enumerate()
+        .flat_map(|(index, stat)| stat.lines().map(move |line| (index, line)))
+        .collect();
+    let mut red = Vec::new();
+    let mut start = 0;
+    while let Some(&(index, line)) = lines.get(start) {
+        let mut next = start + 1;
+        if !parse_line(line).is_complete() {
+            let mut combined = line.to_owned();
+            let joined = lines[next..].iter().position(|&(_, tail)| {
+                combined.push(' ');
+                combined.push_str(tail);
+                parse_line(&combined).is_complete()
+            });
+            match joined {
+                Some(offset) => next += offset + 1,
+                None => red.push(index),
+            }
+        }
+        start = next;
+    }
+    red.dedup();
+    red
+}
+
+/// The threshold jewel attributes that each jewel socket supports, from the nodes in its medium
+/// radius (`PassiveTreeView.lua:1458-1477`). Sockets that support none are left out.
+#[must_use]
+pub fn threshold_attributes(tree: &PassiveTreeData) -> BTreeMap<u32, Vec<ThresholdAttribute>> {
+    let Some(ring) = jewel_ring(THRESHOLD_RADIUS, &[]) else {
+        return BTreeMap::new();
+    };
+    let geometry = TreeGeometry::new(tree);
+    // Sockets share most of the nodes in their radius, so each node parses once.
+    let mut parsed: HashMap<u32, Vec<Mod>> = HashMap::new();
+    let mut sockets = Vec::new();
+    for socket in tree
+        .nodes
+        .iter()
+        .filter(|n| n.kind == NodeKind::JewelSocket)
+    {
+        let mut mods = Vec::new();
+        for id in geometry.nodes_in_radius(tree, socket.id, ring) {
+            let node_mods = parsed.entry(id).or_insert_with(|| {
+                tree.node(id)
+                    .map_or_else(Vec::new, |node| parse_stats_strings(&node.stats, "Tree"))
+            });
+            mods.extend_from_slice(node_mods);
+        }
+        sockets.push((socket.id, mods));
+    }
+    threshold_sockets(sockets)
+}
+
+/// The skills of the `ExtraSkill` and `ExtraSupport` modifiers of the stat lines of a node
+/// (`PassiveTreeView.lua:1640-1660`). The level is 1 when the modifier has none.
+#[must_use]
+pub fn node_granted_skills(data: &GameDataBundle, stats: &[String]) -> Vec<NodeGrantedSkill> {
+    parse_stats_strings(stats, "Tree")
+        .iter()
+        .filter_map(|m| {
+            let ModValue::ListEntry(fields) = &m.value else {
+                return None;
+            };
+            let skill = match m.name.as_str() {
+                "ExtraSkill" => entry_skill(data, fields)?,
+                "ExtraSupport" => match fields.get("name")? {
+                    ModValue::Text(name) => *support_effects(data, name).first()?,
+                    _ => return None,
+                },
+                _ => return None,
+            };
+            let level = fields.get("level").and_then(ModValue::as_number);
+            Some(NodeGrantedSkill {
+                skill_id: skill.id.clone(),
+                level: level_of(level),
+            })
+        })
+        .collect()
+}
+
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    reason = "Skill levels are small and positive."
+)]
+fn level_of(level: Option<f64>) -> u32 {
+    level.unwrap_or(1.0).max(1.0).round() as u32
+}

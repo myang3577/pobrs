@@ -11,11 +11,14 @@ import { createElement } from "react";
 const SOCKET_NODE = {
   ascendancy: false,
   ascendancy_name: null,
+  granted_skills: [],
   id: 7,
   kind: "socket" as const,
   mastery_effects: [],
   name: "Jewel Socket",
   stats: [],
+  threshold_attributes: [],
+  unsupported_lines: [],
   x: 0,
   y: 0,
 };

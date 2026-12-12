@@ -24,11 +24,14 @@ const KINDS: readonly TreeNodeKind[] = ["socket", "notable", "normal"];
 const NODES: readonly TreeNodeView[] = KINDS.map((kind, index) => ({
   ascendancy: false,
   ascendancy_name: null,
+  granted_skills: [],
   id: index + 1,
   kind,
   mastery_effects: [],
   name: `Node ${index + 1}`,
   stats: [],
+  threshold_attributes: [],
+  unsupported_lines: [],
   x: (index + 1) * 1000,
   y: 0,
 }));
