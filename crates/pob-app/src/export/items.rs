@@ -10,6 +10,7 @@ pub(super) fn items_element(doc: &BuildDocument) -> Element {
     Element::new("Items")
         .attr("activeItemSet", doc.active_item_set)
         .attr_opt("useSecondWeaponSet", use_second_weapon_set.as_ref())
+        .attr("showStatDifferences", doc.show_item_stat_differences)
         .children(doc.items.iter().map(item_element))
         .children(doc.item_sets.iter().map(item_set_element))
 }

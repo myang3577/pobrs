@@ -42,6 +42,10 @@ pub struct DisplayData {
     /// Sidebar lines of the minion of the main skill.
     #[serde(deserialize_with = "required_list")]
     pub minion_sidebar: Vec<DisplayLine>,
+    /// Output names that a save writes as `<PlayerStat>` after the sidebar stats
+    /// (`extraSaveStats`).
+    #[serde(deserialize_with = "required_list")]
+    pub extra_save_stats: Vec<String>,
     /// Sections of the Calcs tab.
     #[serde(deserialize_with = "required_list")]
     pub calc_sections: Vec<CalcSection>,
@@ -103,7 +107,7 @@ mod tests {
         let line = json!({ "stat": { "stat": "Life", "label": "Life", "fmt": "d" } });
         json!({
             "game": "poe1", "upstream_commit": "test",
-            "sidebar": [line], "minion_sidebar": [line],
+            "sidebar": [line], "minion_sidebar": [line], "extra_save_stats": ["PowerCharges"],
             "calc_sections": [{
                 "id": "Life", "width": 1, "group": 2, "color": "LIFE",
                 "sub_sections": [{
@@ -122,7 +126,12 @@ mod tests {
     fn every_list_is_required() {
         let cell = json!({ "format": "{0:output:Life}", "entries": [] });
         assert_eq!(error_of(lists(&cell)), None);
-        for name in ["sidebar", "minion_sidebar", "calc_sections"] {
+        for name in [
+            "sidebar",
+            "minion_sidebar",
+            "extra_save_stats",
+            "calc_sections",
+        ] {
             let mut empty = lists(&cell);
             empty[name] = json!([]);
             assert!(error_of(empty).is_some(), "{name}");

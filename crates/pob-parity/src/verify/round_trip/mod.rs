@@ -14,6 +14,10 @@ use pob_core::build_xml::BuildDocument;
 
 use normalize::{Normal, normalize};
 
+/// Elements that a save writes also when the file has none, by name: the URL of each spec, and the
+/// state of the Calcs tab and of the tree view, which have the defaults of upstream.
+const ADDED_BY_SAVE: &[&str] = &["URL", "Calcs", "TreeView"];
+
 /// Number of differences in an error message.
 const SHOWN_DIFFERENCES: usize = 5;
 
@@ -70,8 +74,7 @@ fn compare(path: &str, loaded: &Normal, saved: &Normal, out: &mut Vec<String>) {
         };
         let before = loaded.children.get(name).map_or(&[][..], Vec::as_slice);
         let after = saved.children.get(name).map_or(&[][..], Vec::as_slice);
-        // A save writes the URL of each spec, also when the file had none.
-        if name == "URL" && before.is_empty() {
+        if before.is_empty() && ADDED_BY_SAVE.contains(&name.as_str()) {
             continue;
         }
         let counts = (before.len(), after.len());

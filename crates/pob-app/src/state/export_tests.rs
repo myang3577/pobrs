@@ -1,7 +1,8 @@
 //! Tests for passive tree URL export and refreshed `<Spec><URL>` and `<PlayerStat>` XML metadata.
 
+use pob_core::FullDpsPart;
 use pob_core::Game;
-use pob_core::build_xml::{BuildDocument, TreeSpec};
+use pob_core::build_xml::{BuildDocument, CalculatedResults, TreeSpec};
 use pob_core::codec::decode_share_code;
 use pob_core::tree_url::{TREE_URL_PREFIX, decode_tree_url, encode_tree_url};
 use serde_json::{Value, json};
@@ -80,8 +81,8 @@ fn url_bundle(game: Game) -> Result<GameBundle, Box<dyn std::error::Error>> {
 fn exported_stat(doc: &BuildDocument, stat: &str) -> Result<f64, Box<dyn std::error::Error>> {
     let raw = doc
         .meta
-        .player_stats
-        .get(stat)
+        .results
+        .player_stat(stat)
         .ok_or_else(|| format!("missing {stat} PlayerStat"))?;
     Ok(raw.parse()?)
 }
@@ -158,7 +159,7 @@ fn xml_and_share_code_export_refresh_spec_urls_and_player_stats() -> TestResult 
     assert_eq!(reparsed.specs[1].url.as_deref(), Some(node_2_url.as_str()));
     assert_eq!(reparsed.specs[2].url, None);
 
-    assert!(!reparsed.meta.player_stats.contains_key("StaleStat"));
+    assert_eq!(reparsed.meta.results.player_stat("StaleStat"), None);
     assert!((exported_stat(&reparsed, "Str")? - 52.0).abs() < 1e-6);
     // The edit invalidates the stored calculation, so the mastery Life shows after the edit.
     let life_before = exported_stat(&before_edit, "Life")?;
@@ -171,17 +172,55 @@ fn xml_and_share_code_export_refresh_spec_urls_and_player_stats() -> TestResult 
     Ok(())
 }
 
+/// The saved stats follow `buildMode:Save`: the sidebar stats whose flags the main skill has, the
+/// child stats by their joined names, then `extraSaveStats`, the minion stats, and the parts of
+/// Full DPS by DPS. Values are as Lua `tostring` writes them.
 #[test]
-fn an_infinite_stat_exports_as_upstream_writes_it() -> TestResult {
+fn saved_stats_follow_the_display_lists_of_upstream() -> TestResult {
     let doc = BuildDocument::parse("<PathOfBuilding><Build level=\"1\"/></PathOfBuilding>")?;
-    let output = UnifiedCalcOutput::poe1_stats([
-        ("ChaosMaximumHitTaken", f64::INFINITY),
-        ("Life", f64::NAN),
+    let mut output = UnifiedCalcOutput::poe1_stats([
+        ("AverageDamage", 5.0),
+        ("Life", f64::INFINITY),
+        ("MainHand.Accuracy", 100.5),
+        ("FireResist", f64::NAN),
+        ("PowerCharges", 3.0),
+        ("Minion.Life", 250.0),
     ]);
-    let xml = export::export_xml(&doc, None, Ok(Some(output)));
-    let stats = BuildDocument::parse(&xml)?.meta.player_stats;
-    let expected = [("ChaosMaximumHitTaken".to_owned(), "inf".to_owned())];
-    assert_eq!(stats, expected.into());
+    output.full_dps_parts = vec![
+        FullDpsPart::skill("Arc", 1.0, 10.0),
+        FullDpsPart::skill("Spark", 2.0, 20.0),
+    ];
+    let bundle = url_bundle(Game::Poe1)?;
+    let xml = export::export_xml(&doc, Some(&bundle), Ok(Some(output)));
+    let results = BuildDocument::parse(&xml)?.meta.results;
+    let stats: Vec<(&str, &str)> = results
+        .player_stats
+        .iter()
+        .map(|saved| (saved.stat.as_str(), saved.value.as_str()))
+        .collect();
+    // AverageDamage needs the attack flag.
+    assert_eq!(
+        stats,
+        [
+            ("MainHandAccuracy", "100.5"),
+            ("Life", "inf"),
+            ("FireResist", "nan"),
+            ("PowerCharges", "3"),
+        ]
+    );
+    let minion: Vec<_> = results
+        .minion_stats
+        .iter()
+        .map(|s| s.stat.as_str())
+        .collect();
+    assert_eq!(minion, ["Life"]);
+    let skills: Vec<(&str, &str)> = results
+        .full_dps_skills
+        .iter()
+        .map(|skill| (skill.stat.as_str(), skill.value.as_str()))
+        .collect();
+    assert_eq!(skills, [("2x Spark", "40"), ("Arc", "10")]);
+    assert_eq!(results.buffs, None);
     Ok(())
 }
 
@@ -197,16 +236,9 @@ fn failed_calculation_clears_player_stats_and_missing_data_keeps_them() -> TestR
         Some(&bundle),
         Err(AppError::Calc("broken".to_owned())),
     );
-    assert!(failed.meta.player_stats.is_empty());
+    assert_eq!(failed.meta.results, CalculatedResults::default());
     let without_data = export::prepared_export_document(&doc, None, Ok(None));
-    assert_eq!(
-        without_data
-            .meta
-            .player_stats
-            .get("Life")
-            .map(String::as_str),
-        Some("7")
-    );
+    assert_eq!(without_data.meta.results.player_stat("Life"), Some("7"));
     Ok(())
 }
 

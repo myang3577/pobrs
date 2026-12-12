@@ -64,7 +64,7 @@ fn moves_id_sets_and_keeps_the_active_set_and_ids() -> TestResult {
 fn the_saved_file_keeps_the_new_set_order() -> TestResult {
     let mut state = state_with(THREE_SETS_XML)?;
     state.move_set(SetKind::SkillSet, 3, 1)?;
-    let xml = build_to_xml(doc(&state)?);
+    let xml = build_to_xml(doc(&state)?, None);
     let first = xml.find(r#"<SkillSet id="7""#).ok_or("no set 7")?;
     let second = xml.find(r#"<SkillSet id="1""#).ok_or("no set 1")?;
     assert!(first < second, "{xml}");

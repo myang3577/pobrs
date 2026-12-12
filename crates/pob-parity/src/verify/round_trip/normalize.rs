@@ -35,6 +35,8 @@ const RULES: &[(&str, &[(&str, Rule)])] = &[
     (
         "Tree/Spec",
         &[
+            // A load converts a spec without the version to version 2.
+            ("clusterHashFormatVersion", Optional("2")),
             ("secondaryAscendClassId", Optional("0")),
             ("nodes", Optional("")),
             ("masteryEffects", Optional("")),
@@ -104,6 +106,7 @@ const RULES: &[(&str, &[(&str, Rule)])] = &[
         &[
             ("activeItemSet", Optional("1")),
             ("useSecondWeaponSet", Flag(false)),
+            ("showStatDifferences", Flag(true)),
         ],
     ),
     ("Items/Item/ModRange", &[("range", Number)]),
@@ -122,6 +125,18 @@ const RULES: &[(&str, &[(&str, Rule)])] = &[
     (
         "Config/ConfigSet/CustomModifierBlock",
         &[("enabled", Flag(true))],
+    ),
+    ("Calcs/Input", &[("number", Number)]),
+    ("Calcs/Section", &[("collapsed", Flag(false))]),
+    (
+        "TreeView",
+        &[
+            ("zoomLevel", Number),
+            ("zoomX", Number),
+            ("zoomY", Number),
+            ("searchStr", Optional("")),
+            ("showStatDifferences", Flag(true)),
+        ],
     ),
     (
         "Party",

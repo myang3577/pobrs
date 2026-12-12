@@ -127,7 +127,7 @@ fn poe2_rune_socketing_validates_updates_calc_and_undoes() -> TestResult {
     let after_fire = eval(&state)?.stat("FireResist").unwrap_or(0.0);
     assert!((after_fire - (before_fire + 12.0)).abs() < 1e-6);
 
-    let exported = crate::export::build_to_xml(state.active_build().ok_or("missing")?);
+    let exported = crate::export::build_to_xml(state.active_build().ok_or("missing")?, None);
     let mut reimported = AppState::new();
     reimported.load_bundle(poe2_rune_bundle()?);
     reimported.import_build(&exported)?;
@@ -453,7 +453,7 @@ fn character_runes_round_trip_and_reject_runes_that_do_not_fit() -> TestResult {
     state.set_character_rune("Helmet Rune #1", Some("Desert Rune"))?;
     state.set_character_rune("Boots Rune #1", None)?;
 
-    let exported = crate::export::build_to_xml(state.active_build().ok_or("missing")?);
+    let exported = crate::export::build_to_xml(state.active_build().ok_or("missing")?, None);
     state.import_build(&exported)?;
     let data = &state.bundle(Game::Poe2).ok_or("bundle")?.data;
     let slots = crate::character_rune_slots(state.active_build().ok_or("missing")?, data);

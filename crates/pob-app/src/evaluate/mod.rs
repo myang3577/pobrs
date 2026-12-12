@@ -36,6 +36,7 @@ use serde::{Deserialize, Serialize};
 pub(crate) use allocation::count_nodes;
 pub use allocation::{AllocationCounts, WeaponSetPointCounts, allocation_counts};
 pub(crate) use auto_level::evaluate_with_auto_level;
+pub(crate) use calcs_tab::calcs_output;
 pub use calcs_tab::{CalcsView, CellBreakdownPart, CellBreakdownView, calcs_view};
 pub use calcs_target::CalcsSkillTarget;
 use calcs_target::targeted_doc;

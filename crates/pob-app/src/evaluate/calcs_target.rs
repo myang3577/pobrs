@@ -23,6 +23,23 @@ pub struct CalcsSkillTarget {
     pub mode: CalcMode,
 }
 
+impl CalcsSkillTarget {
+    /// The target of the saved state of the Calcs tab (`<Calcs>`). The main group is `None`.
+    #[must_use]
+    pub fn saved(doc: &BuildDocument) -> Self {
+        let calcs = &doc.calcs;
+        let group = calcs
+            .skill_number
+            .checked_sub(1)
+            .and_then(|i| usize::try_from(i).ok());
+        Self {
+            group_index: group.filter(|_| calcs.skill_number != doc.meta.main_socket_group),
+            show_minion: calcs.show_minion.unwrap_or(false),
+            mode: calcs.buff_mode,
+        }
+    }
+}
+
 /// Returns `doc` with the main skill of `target`.
 pub(super) fn targeted_doc<'a>(
     doc: &'a BuildDocument,

@@ -3,6 +3,7 @@
 use std::collections::HashMap;
 
 use pob_core::Game;
+use pob_core::build_xml::calcs_subsection_id;
 use pob_core::mod_db::{ModQuery, ModQueryResult, ModType};
 use pob_data_gen::display::{
     CalcCell, CalcEntry, CalcRow, CalcSection, CalcSubSection, CalcText, DisplayCondition,
@@ -31,11 +32,13 @@ pub struct CalcSectionView {
 /// A part of a section.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct CalcSubSectionView {
+    /// ID in the section: the header without the characters that are not letters or digits.
+    pub id: String,
     /// Header.
     pub label: String,
     /// Summary next to the header.
     pub extra: Vec<TextSpan>,
-    /// Whether it starts collapsed.
+    /// Whether it is collapsed: the state of the build, or the default of the sub-section.
     pub collapsed: bool,
     /// Rows.
     pub rows: Vec<CalcRowView>,
@@ -195,6 +198,7 @@ impl<'a> CalcSections<'a> {
         rows.iter()
             .any(|row| row.label.is_some())
             .then(|| CalcSubSectionView {
+                id: calcs_subsection_id(&sub.label),
                 label: sub.label.clone(),
                 extra: sub
                     .extra

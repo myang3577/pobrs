@@ -3,106 +3,28 @@
 mod items;
 mod party;
 mod skills;
+mod stats;
+mod view_state;
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 
 use pob_core::Game;
-use pob_core::build_xml::{BuildDocument, BuildMeta, ConfigInput, ConfigSet, TreeSpec, part_key};
+use pob_core::build_xml::{
+    BuildDocument, BuildMeta, CalculatedResults, ConfigInput, ConfigSet, SavedStat, TreeSpec,
+    part_key,
+};
 use pob_core::tree_url::{TreeUrlError, decode_tree_url, encode_tree_url_excluding};
+use pob_data_gen::display::DisplayData;
 use pob_data_gen::tree::PassiveTreeData;
 
 use self::items::items_element;
 use self::skills::skills_element;
+use self::view_state::{calcs_element, tree_view_element};
 use crate::element::Element;
+use crate::evaluate::calcs_output;
 use crate::import::is_url_only;
 use crate::state::is_start_node;
-use crate::{AppError, GameBundle, UnifiedCalcOutput};
-
-/// Standard `PoB` `<PlayerStat>` keys refreshed on XML and share-code export.
-const EXPORT_PLAYER_STATS: &[&str] = &[
-    "AverageDamage",
-    "AverageHit",
-    "Speed",
-    "PreEffectiveCritChance",
-    "CritChance",
-    "CritMultiplier",
-    "HitChance",
-    "TotalDPS",
-    "TotalDot",
-    "TotalDotDPS",
-    "BleedDPS",
-    "IgniteDPS",
-    "PoisonDPS",
-    "ImpaleDPS",
-    "CullingDPS",
-    "CombinedDPS",
-    "FullDPS",
-    "FullDotDPS",
-    "Str",
-    "Dex",
-    "Int",
-    "ReqStr",
-    "ReqDex",
-    "ReqInt",
-    "TotalEHP",
-    "PhysicalMaximumHitTaken",
-    "FireMaximumHitTaken",
-    "ColdMaximumHitTaken",
-    "LightningMaximumHitTaken",
-    "ChaosMaximumHitTaken",
-    "Life",
-    "LifeUnreserved",
-    "LifeUnreservedPercent",
-    "LifeRegen",
-    "LifeRegenRecovery",
-    "LifeRecharge",
-    "Mana",
-    "ManaUnreserved",
-    "ManaUnreservedPercent",
-    "ManaRegen",
-    "ManaRegenRecovery",
-    "EnergyShield",
-    "EnergyShieldRegen",
-    "EnergyShieldRegenRecovery",
-    "EnergyShieldRecharge",
-    "Ward",
-    "Spirit",
-    "SpiritUnreserved",
-    "SpiritUnreservedPercent",
-    "Rage",
-    "Armour",
-    "PhysicalDamageReduction",
-    "Evasion",
-    "EvadeChance",
-    "MeleeEvadeChance",
-    "ProjectileEvadeChance",
-    "DeflectionRating",
-    "DeflectChance",
-    "BlockChance",
-    "EffectiveBlockChance",
-    "SpellBlockChance",
-    "EffectiveSpellBlockChance",
-    "SpellSuppressionChance",
-    "EffectiveSpellSuppressionChance",
-    "FireResist",
-    "FireResistOverCap",
-    "ColdResist",
-    "ColdResistOverCap",
-    "LightningResist",
-    "LightningResistOverCap",
-    "ChaosResist",
-    "ChaosResistOverCap",
-    "MovementSpeedMod",
-    "EffectiveMovementSpeedMod",
-    "PowerCharges",
-    "PowerChargesMax",
-    "FrenzyCharges",
-    "FrenzyChargesMax",
-    "EnduranceCharges",
-    "EnduranceChargesMax",
-    "ActiveTotemLimit",
-    "ActiveMinionLimit",
-];
+use crate::{AppError, CalcsSkillTarget, GameBundle, UnifiedCalcOutput};
 
 /// Encodes `spec` into an official passive tree URL, omitting start nodes when `tree` is loaded.
 pub(crate) fn encode_spec_url(
@@ -146,27 +68,12 @@ fn imported_url_is_current(game: Game, spec: &TreeSpec, tree: Option<&PassiveTre
     nodes == in_url
 }
 
-/// Extracts standard `<PlayerStat>` entries from `output` in deterministic key order. Upstream
-/// writes an infinite value as `inf`.
-fn export_player_stats(output: &UnifiedCalcOutput) -> BTreeMap<String, String> {
-    let mut stats = BTreeMap::new();
-    for &key in EXPORT_PLAYER_STATS {
-        if let Some(value) = output.stat(key)
-            && !value.is_nan()
-        {
-            let normalized = if value == 0.0 { 0.0 } else { value };
-            stats.insert(key.to_owned(), normalized.to_string());
-        }
-    }
-    stats
-}
-
-/// Returns a cloned build document with refreshed `<Spec><URL>` links and `<Build><PlayerStat>`
-/// values for export.
+/// Returns a cloned build document with refreshed `<Spec><URL>` links and calculated results for
+/// export.
 ///
 /// `evaluation` is the calculation of `doc`: `Ok(None)` when its game data is not loaded, which
-/// keeps the imported `<PlayerStat>` values. A failed calculation clears them, so that stale
-/// values are not exported as current.
+/// keeps the imported results. A failed calculation clears them, so that stale values are not
+/// exported as current.
 pub(crate) fn prepared_export_document(
     doc: &BuildDocument,
     bundle: Option<&GameBundle>,
@@ -184,13 +91,19 @@ pub(crate) fn prepared_export_document(
     }
     match evaluation {
         Ok(Some(output)) => {
-            export_doc.meta.player_stats = export_player_stats(&output);
+            if let Some(bundle) = bundle {
+                let calcs = (doc.game == Game::Poe2)
+                    .then(|| calcs_output(doc, bundle, &CalcsSkillTarget::saved(doc)).ok())
+                    .flatten();
+                export_doc.meta.results =
+                    stats::calculated_results(&bundle.display, &output, calcs.as_ref());
+            }
             if let Some(exports) = &output.party_exports {
                 export_doc.party.set_exported(exports);
             }
         }
         Ok(None) => {}
-        Err(_) => export_doc.meta.player_stats.clear(),
+        Err(_) => export_doc.meta.results = CalculatedResults::default(),
     }
     export_doc
 }
@@ -205,11 +118,13 @@ pub fn export_xml(
     bundle: Option<&GameBundle>,
     evaluation: Result<Option<UnifiedCalcOutput>, AppError>,
 ) -> String {
-    build_to_xml(&prepared_export_document(doc, bundle, evaluation))
+    let display = bundle.map(|bundle| &bundle.display);
+    build_to_xml(&prepared_export_document(doc, bundle, evaluation), display)
 }
 
-/// Writes `doc` as `PoB` build XML that parses back to an equal document.
-pub(crate) fn build_to_xml(doc: &BuildDocument) -> String {
+/// Writes `doc` as `PoB` build XML that parses back to an equal document. `display` gives the
+/// sub-sections of the Calcs tab.
+pub(crate) fn build_to_xml(doc: &BuildDocument, display: Option<&DisplayData>) -> String {
     let root = match doc.game {
         Game::Poe1 => "PathOfBuilding",
         Game::Poe2 => "PathOfBuilding2",
@@ -228,6 +143,8 @@ pub(crate) fn build_to_xml(doc: &BuildDocument) -> String {
         root = root.child(notes);
     }
     root.child(party::party_element(&doc.party))
+        .child(calcs_element(doc, display))
+        .child(tree_view_element(&doc.tree_view))
         .unmodelled(sections)
         .render()
 }
@@ -251,12 +168,42 @@ fn build_element(meta: &BuildMeta) -> Element {
         .attr_opt("viewMode", meta.view_mode.as_ref())
         .children(minion_types("Spectre", &meta.spectres))
         .children(minion_types("BeastCompanion", &meta.beast_companions))
-        .children(meta.player_stats.iter().map(|(stat, value)| {
-            Element::new("PlayerStat")
-                .attr("stat", stat)
-                .attr("value", value)
-        }))
+        .children(results_elements(&meta.results))
         .unmodelled(&meta.unmodelled)
+}
+
+fn results_elements(results: &CalculatedResults) -> Vec<Element> {
+    let stat = |name: &str, saved: &SavedStat| {
+        Element::new(name)
+            .attr("stat", &saved.stat)
+            .attr("value", &saved.value)
+    };
+    let full_dps = results.full_dps_skills.iter().map(|skill| {
+        Element::new("FullDPSSkill")
+            .attr("stat", &skill.stat)
+            .attr("value", &skill.value)
+            .attr("skillPart", &skill.skill_part)
+            .attr("source", &skill.source)
+    });
+    let buffs = results.buffs.iter().map(|buffs| {
+        Element::new("Buffs")
+            .attr_opt("buffList", buffs.buff_list.as_ref())
+            .attr_opt("combatList", buffs.combat_list.as_ref())
+            .attr_opt("curseList", buffs.curse_list.as_ref())
+    });
+    results
+        .player_stats
+        .iter()
+        .map(|saved| stat("PlayerStat", saved))
+        .chain(full_dps)
+        .chain(
+            results
+                .minion_stats
+                .iter()
+                .map(|saved| stat("MinionStat", saved)),
+        )
+        .chain(buffs)
+        .collect()
 }
 
 fn minion_types(name: &str, ids: &[String]) -> impl Iterator<Item = Element> {
@@ -433,7 +380,7 @@ mod tests {
                 </Skill>
             </SkillSet></Skills></PathOfBuilding>"#;
         let doc = BuildDocument::parse(xml)?;
-        let exported = build_to_xml(&doc);
+        let exported = build_to_xml(&doc, None);
         let parsed = BuildDocument::parse(&exported)?;
         let groups = &parsed.skill_sets[0].groups;
         assert_eq!(groups[0].group_count, Some(3), "{exported}");

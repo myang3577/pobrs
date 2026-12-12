@@ -8,14 +8,17 @@
 mod attr_text;
 mod calcs_choices;
 mod config;
+mod config_input;
 mod gem_options;
 mod items;
 mod minion;
 mod party;
 mod reader;
+mod results;
 mod skills;
 mod tree;
 mod unmodelled;
+mod view_state;
 
 use std::collections::BTreeMap;
 use std::fmt;
@@ -24,6 +27,7 @@ use serde::{Deserialize, Serialize};
 
 pub use self::attr_text::attribute_text;
 pub use self::calcs_choices::CalcsChoices;
+pub use self::config_input::ConfigInput;
 pub use self::gem_options::{
     DefaultGemLevel, GemOptions, GemSortField, MAX_DEFAULT_GEM_QUALITY, SupportGemTypes,
 };
@@ -35,8 +39,12 @@ pub use self::party::{
     format_tag, import_party_buffs, lua_tostring,
 };
 use self::reader::Reader;
+pub use self::results::{CalculatedResults, SavedBuffs, SavedFullDpsSkill, SavedStat};
 pub use self::tree::ClusterHashFormat;
 pub use self::unmodelled::{CALCULATED_RESULTS, Unmodelled, XmlContent, XmlElement, part_key};
+pub use self::view_state::{
+    CalcsSectionState, CalcsTabState, TreeViewState, buff_mode_name, calcs_subsection_id,
+};
 use crate::Game;
 
 /// Maximum number of XML nodes. It protects against node bombs. Real builds use well under 100,000.
@@ -142,6 +150,12 @@ pub struct BuildDocument {
     pub notes: Option<String>,
     /// The `<Party>` section.
     pub party: PartySection,
+    /// State of the Calcs tab (`<Calcs>`).
+    pub calcs: CalcsTabState,
+    /// View of the passive tree (`<TreeView>`).
+    pub tree_view: TreeViewState,
+    /// Whether item tooltips show the stat differences (`<Items showStatDifferences>`).
+    pub show_item_stat_differences: bool,
     /// XML data of the root element that the model does not read. Its parts are the sections
     /// `Tree`, `Skills`, `Items`, `Config`, and `Notes`.
     #[serde(default, skip_serializing_if = "Unmodelled::is_empty")]
@@ -177,8 +191,9 @@ pub struct BuildMeta {
     /// Minion types of the tamed beasts (`<BeastCompanion id>`). `PoE` 2 only.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub beast_companions: Vec<String>,
-    /// Saved `<PlayerStat stat value>` pairs.
-    pub player_stats: BTreeMap<String, String>,
+    /// Calculated results for other tools: `<PlayerStat>`, `<FullDPSSkill>`, `<MinionStat>`, and
+    /// `<Buffs>`.
+    pub results: CalculatedResults,
     /// XML data of the element that the model does not read.
     #[serde(default, skip_serializing_if = "Unmodelled::is_empty")]
     pub unmodelled: Unmodelled,
@@ -551,54 +566,6 @@ pub struct CustomModifierBlock {
     pub unmodelled: Unmodelled,
 }
 
-/// A typed config value from an `<Input>` or `<Placeholder>`.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(tag = "type", rename_all = "lowercase")]
-pub enum ConfigInput {
-    /// A `boolean` value.
-    Bool {
-        /// Option name.
-        name: String,
-        /// Option value.
-        value: bool,
-    },
-    /// A `number` value.
-    Number {
-        /// Option name.
-        name: String,
-        /// Option value.
-        value: f64,
-    },
-    /// A `string` value.
-    Text {
-        /// Option name.
-        name: String,
-        /// Option value.
-        value: String,
-    },
-}
-
-impl ConfigInput {
-    /// Returns the option name.
-    #[must_use]
-    pub fn name(&self) -> &str {
-        match self {
-            Self::Bool { name, .. } | Self::Number { name, .. } | Self::Text { name, .. } => name,
-        }
-    }
-
-    /// Returns the value as text: `true` or `false`, the number, or the string.
-    #[must_use]
-    pub fn value_text(&self) -> String {
-        match self {
-            Self::Bool { value, .. } => value.to_string(),
-            // IEEE 754 addition maps `-0.0` to `+0.0`, avoiding `"-0"`.
-            Self::Number { value, .. } => (*value + 0.0).to_string(),
-            Self::Text { value, .. } => value.clone(),
-        }
-    }
-}
-
 impl BuildDocument {
     /// Parses `PoB` 1 or `PoB` 2 build XML.
     ///
@@ -649,14 +616,26 @@ fn read_document(mut root: Reader<'_, '_>, game: Game) -> Result<BuildDocument, 
         }
         None => (1, Vec::new(), GemOptions::default()),
     };
-    let (active_item_set, items, item_sets) = match root.child("Items") {
+    let (active_item_set, items, item_sets, show_item_stat_differences) = match root.child("Items")
+    {
         Some(mut node) => {
-            let section = items::read_items(&mut node)?;
+            let (active, items, sets) = items::read_items(&mut node)?;
+            let show_differences = node.flag("showStatDifferences", true);
             parts.add_part("Items", node.unmodelled()?);
-            section
+            (active, items, sets, show_differences)
         }
-        None => (1, Vec::new(), Vec::new()),
+        None => (1, Vec::new(), Vec::new(), true),
     };
+    let calcs = root
+        .child("Calcs")
+        .map(CalcsTabState::read)
+        .transpose()?
+        .unwrap_or_default();
+    let tree_view = root
+        .child("TreeView")
+        .map(TreeViewState::read)
+        .transpose()?
+        .unwrap_or_default();
     let (active_config_set, config_sets) = match root.child("Config") {
         Some(mut node) => {
             let section = config::read_config(&mut node)?;
@@ -689,6 +668,9 @@ fn read_document(mut root: Reader<'_, '_>, game: Game) -> Result<BuildDocument, 
         config_sets,
         notes,
         party: party_section,
+        calcs,
+        tree_view,
+        show_item_stat_differences,
         unmodelled: Unmodelled {
             parts: parts.parts,
             ..root.unmodelled()?
@@ -699,10 +681,6 @@ fn read_document(mut root: Reader<'_, '_>, game: Game) -> Result<BuildDocument, 
 fn read_meta(mut build: Reader<'_, '_>, game: Game) -> Result<BuildMeta, BuildXmlError> {
     let legacy_main_group = build.parse("mainSkillIndex")?;
     let main_group = build.parse("mainSocketGroup")?;
-    let mut player_stats = BTreeMap::new();
-    for mut stat in build.children("PlayerStat") {
-        player_stats.insert(stat.required("stat")?, stat.required("value")?);
-    }
     let level = build.parse_or("level", 1)?;
     Ok(BuildMeta {
         // Only upstream `PoB` 2 clamps the level while loading (`Build.lua`).
@@ -722,7 +700,7 @@ fn read_meta(mut build: Reader<'_, '_>, game: Game) -> Result<BuildMeta, BuildXm
         view_mode: build.text("viewMode"),
         spectres: minion::read_minion_types(&mut build, "Spectre"),
         beast_companions: minion::read_minion_types(&mut build, "BeastCompanion"),
-        player_stats,
+        results: CalculatedResults::read(&mut build),
         unmodelled: build.unmodelled()?,
     })
 }

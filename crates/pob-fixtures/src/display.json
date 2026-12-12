@@ -288,6 +288,16 @@
       }
     }
   ],
+  "extra_save_stats": [
+    "PowerCharges",
+    "PowerChargesMax",
+    "FrenzyCharges",
+    "FrenzyChargesMax",
+    "EnduranceCharges",
+    "EnduranceChargesMax",
+    "ActiveTotemLimit",
+    "ActiveMinionLimit"
+  ],
   "calc_sections": [
     {
       "id": "HitDamage",
