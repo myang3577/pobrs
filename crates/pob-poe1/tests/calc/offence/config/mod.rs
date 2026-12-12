@@ -421,46 +421,7 @@ fn unholy_might_converts_and_chaotic_might_adds_chaos_damage() -> TestResult {
     Ok(())
 }
 
-/// Average hit of `TestStrike` against an enemy with `armour`, with the mode `mode` of the chance
-/// to ignore physical damage reduction and the passive lines `lines`.
-fn armoured_hit(
-    armour: u32,
-    mode: &str,
-    lines: &'static [&'static str],
-) -> Result<f64, Box<dyn std::error::Error>> {
-    let gear = rusted_sword();
-    let armour = format!(r#"<Input name="enemyArmour" number="{armour}"/>"#);
-    let mode = format!(
-        r#"<Input name="ChanceToIgnoreEnemyPhysicalDamageReductionMode" string="{mode}"/>"#
-    );
-    let spec = Spec {
-        gear: &gear,
-        skill: true,
-        config: &[&armour, &mode],
-        nodes: &[2],
-        ..Spec::default()
-    };
-    let nodes = [START_NODE, Node(2, "Ignore", "notable", lines)];
-    Ok(run(&spec, &nodes)?.stat("AverageHit"))
-}
-
-#[test]
-fn the_mode_of_the_chance_to_ignore_physical_damage_reduction() -> TestResult {
-    // `CalcOffence.lua:3559-3565`. Upstream applies the line without Sacrificial Zeal. On the bow
-    // base build, the minimum mode gives the damage without the line, and the maximum mode 312.09.
-    const LINE: &str = "Hits have 50% chance to ignore Enemy Physical Damage Reduction while you \
-        have Sacrificial Zeal";
-    let without = armoured_hit(1000, "AVERAGE", &[])?;
-    let average = armoured_hit(1000, "AVERAGE", &[LINE])?;
-    assert_eq!(armoured_hit(1000, "MIN", &[LINE])?, without);
-    let maximum = armoured_hit(1000, "MAX", &[LINE])?;
-    assert_eq!(maximum, armoured_hit(0, "AVERAGE", &[])?);
-    assert!(
-        without < average && average < maximum,
-        "{without} {average} {maximum}"
-    );
-    Ok(())
-}
+mod physical_reduction;
 
 #[test]
 fn pvp_scaling_scales_a_hit_by_the_time_of_a_use() -> TestResult {
@@ -482,5 +443,66 @@ fn pvp_scaling_scales_a_hit_by_the_time_of_a_use() -> TestResult {
     let hit = (out.stat("AverageHit") / 150.0).powf(0.55) * 150.0 * 0.7;
     assert_close(out.stat("PvpAverageHit"), hit);
     assert!(out.stat("PvPTotalTakenHit") > 0.0);
+    Ok(())
+}
+
+#[test]
+fn pvp_scaling_combines_the_hands_of_an_attack_with_both_weapons() -> TestResult {
+    // `CalcOffence.lua:4013-4015`: `PvpAverageDamage` and `PvpTotalDPS` combine the hands with
+    // `combineStat(..., "DPS")`: the sum for a skill that hits with both weapons at once, else the
+    // average. Nothing resets them afterward.
+
+    // Upstream, build `K8DSF7pAtrUa` (Dual Strike) with
+    // `enemyMultiplierPvpDamage` 150 has 3,912.28 + 1,315.68 = 5,227.97 and a `PvpTotalDPS` of
+    // 47,784.47.
+    let sword = |slot, damage| Gear {
+        slot,
+        text: item(
+            "Rusted Sword",
+            &[
+                "Quality: 0",
+                &format!("Adds {damage} to {damage} Fire Damage"),
+            ],
+        ),
+    };
+    let gear = [sword("Weapon 1", 100), sword("Weapon 2", 40)];
+    let config = [
+        r#"<Input name="PvpScaling" boolean="true"/>"#,
+        r#"<Input name="enemyMultiplierPvpDamage" number="150"/>"#,
+    ];
+    let spec = Spec {
+        gear: &gear,
+        skill: true,
+        config: &config,
+        ..Spec::default()
+    };
+    let mut bundle = serde_json::to_value(crate::data()?)?;
+    let skills = bundle["skills"].as_array_mut().ok_or("skills array")?;
+    let skill = skills
+        .iter_mut()
+        .find(|skill| skill["id"] == "TestStrike")
+        .ok_or("missing TestStrike")?;
+    let set = &mut skill["stat_sets"][0];
+    set["stat_keys"] = json!(["fixed_stat"]);
+    set["levels"] = json!([
+        {"level": 1, "actor_level": null, "stat_interpolation": [1], "values": [1.0]},
+        {"level": 2, "actor_level": null, "stat_interpolation": [1], "values": [1.0]}
+    ]);
+    set["stat_map"]["fixed_stat"] = serde_json::to_value(crate::calc::fixtures::mapping_entry(
+        "SkillData",
+        "LIST",
+        &json!({"key": "doubleHitsWhenDualWielding", "value": true}),
+        0,
+        &json!([]),
+    )?)?;
+    let bundle = serde_json::from_value(bundle)?;
+    let out = eval_bundle(&spec, &[START_NODE], &bundle)?;
+    let hands =
+        |stat: &str| out.stat(&format!("MainHand.{stat}")) + out.stat(&format!("OffHand.{stat}"));
+    assert!(out.stat("MainHand.PvpAverageDamage") > out.stat("OffHand.PvpAverageDamage"));
+    assert!(out.stat("OffHand.PvpAverageDamage") > 0.0);
+    assert_close(out.stat("PvpAverageDamage"), hands("PvpAverageDamage"));
+    assert_close(out.stat("PvpTotalDPS"), hands("PvpTotalDPS"));
+    assert!(out.stat("PvpTotalDPS") > 0.0);
     Ok(())
 }

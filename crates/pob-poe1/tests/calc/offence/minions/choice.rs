@@ -39,7 +39,7 @@ fn the_gem_selects_the_skill_of_the_minion() -> TestResult {
     let mut world = World::new()?;
     let mut level = json!({"stat_interpolation": [], "level": 1, "level_requirement": 1,
         "cost": {}, "reservation": {}, "vaal_stored_uses": null,
-        "soul_prevention_duration": null});
+        "soul_prevention_duration": null, "pvp_damage_multiplier": null});
     level["base_multiplier"] = json!(3.0);
     world.skill("MinionSlam", json!({"levels": [level]}));
     world.minion(

@@ -89,7 +89,7 @@ fn nova(player_skill: &str) -> Result<(f64, f64), Box<dyn std::error::Error>> {
     let mut world = World::new()?;
     let level = json!({"stat_interpolation": [], "level": 1, "level_requirement": 1,
         "cooldown": 2.0, "cost": {}, "reservation": {}, "vaal_stored_uses": null,
-        "soul_prevention_duration": null});
+        "soul_prevention_duration": null, "pvp_damage_multiplier": null});
     world.skill("RelicNova", json!({"name": "Nova", "levels": [level]}));
     world.minion("TestMinion", json!({"skill_list": ["RelicNova"]}));
     let groups = group("SummonTestMinion", "", player_skill);
