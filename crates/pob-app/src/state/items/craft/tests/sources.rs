@@ -4,8 +4,8 @@
 use pob_core::Game;
 use serde_json::{Value, json};
 
+use super::affix::load_affix_data;
 use super::{TestResult, craft_build, raw};
-use crate::state::items::craft::affix_tests::load_affix_data;
 use crate::{AffixQuery, AffixSource, AppError, AppState, ApplyAffixRequest};
 
 pub(super) fn base(name: &str, item_type: &str, sub_type: Option<&str>, tags: &[&str]) -> Value {

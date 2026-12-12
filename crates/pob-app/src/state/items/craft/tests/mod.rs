@@ -1,6 +1,8 @@
 //! Item crafting edits: properties, identity, modifiers, and advanced copy headers.
 
 mod advanced_copy;
+pub(super) mod affix;
+mod affix_identity;
 mod anoint;
 mod foulborn;
 mod identity;

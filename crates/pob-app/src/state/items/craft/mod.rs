@@ -1,10 +1,9 @@
 //! Structured edits and metadata for the active build's item text.
 
 mod affix_apply;
+mod affix_identity;
 mod affix_match;
 mod affix_pool;
-#[cfg(test)]
-mod affix_tests;
 mod anoint;
 mod catalyst;
 mod cluster;
@@ -37,6 +36,7 @@ use pob_data_gen::game_data::GameDataBundle;
 use pob_data_gen::tree::PassiveTreeData;
 use serde::{Deserialize, Deserializer, Serialize};
 
+use self::affix_identity::with_affix_identity;
 use self::catalyst::takes_poe2_catalyst;
 use self::identity::{item_class_from_text, resolve_base, resolve_item_type};
 use self::text::CraftText;
@@ -315,7 +315,10 @@ impl AppState {
             let data = state.bundle(game).map(|bundle| &bundle.data);
             let mut editor = CraftText::new(game, raw, data);
             apply_patch(game, &mut editor, &patch, data, state.active_tree()?)?;
-            let updated = editor.finish(game, raw, data);
+            let mut updated = editor.finish(game, raw, data);
+            if let (Some(_), Some(data)) = (patch.remove_mod_index, data) {
+                updated = with_affix_identity(game, updated, data);
+            }
             let changed_base = patch.base_name.is_some();
             let unsocket = changed_base && !is_jewel_text(&updated.text);
             *find_item_mut(state, item_id)? = updated;

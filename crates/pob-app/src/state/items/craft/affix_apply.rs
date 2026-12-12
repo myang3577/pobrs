@@ -4,6 +4,7 @@ use pob_data_gen::game_data::{AffixSource, AffixType, BaseItemDef, ItemAffixDef}
 use serde::{Deserialize, Serialize};
 
 use super::super::controls::{find_item_mut, find_item_ref};
+use super::affix_identity::with_affix_identity;
 use super::affix_match::{
     ExistingModSummary, affix_group_key, affix_slot_limits, analyze_existing_mods,
 };
@@ -196,7 +197,7 @@ impl AppState {
 
             editor.insert_affix(affix, &tag);
 
-            let updated = editor.finish(game, raw, Some(data));
+            let updated = with_affix_identity(game, editor.finish(game, raw, Some(data)), data);
             *find_item_mut(state, item_id)? = updated;
             Ok(())
         })

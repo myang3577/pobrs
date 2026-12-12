@@ -12,7 +12,7 @@ use crate::state::jewels::is_jewel_text;
 
 pub(super) struct Identity {
     rarity_line: Option<usize>,
-    name_line: Option<usize>,
+    pub(super) name_line: Option<usize>,
     base_line: Option<usize>,
     pub(super) body: usize,
     pub(super) name: String,
