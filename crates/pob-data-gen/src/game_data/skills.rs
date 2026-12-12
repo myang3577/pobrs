@@ -27,6 +27,8 @@ pub struct GemDef {
     pub id: String,
     /// Display name.
     pub name: String,
+    /// Id of the gem in the game (`gameId`), for example `Metadata/Items/Gems/SkillGemFireball`.
+    pub game_id: String,
     /// Id of the [`SkillDef`] the gem grants.
     pub granted_effect_id: String,
     /// Id of the second [`SkillDef`] the gem grants, for example for Vaal gems.

@@ -262,6 +262,7 @@ local function encode_gem(id, gem, skill)
 	return obj({
 		{ "id", str(id) },
 		{ "name", str(gem.name) },
+		{ "game_id", str(gem.gameId) },
 		{ "granted_effect_id", str(gem.grantedEffectId) },
 		{ "secondary_granted_effect_id", opt(gem.secondaryGrantedEffectId, str) },
 		{ "additional_granted_effect_ids", array(additional_granted_effect_ids(gem), str) },

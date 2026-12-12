@@ -60,6 +60,9 @@ pub struct TreeAscendancy {
     pub id: String,
     /// Display name.
     pub name: String,
+    /// Stable upstream id (`internalId`), for example `Ranger1`. `PoE` 2 only.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub internal_id: Option<String>,
     /// Optional ascendancy background placement on the tree canvas (`PoE 2`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub background: Option<AscendancyBackground>,
@@ -181,6 +184,10 @@ pub struct TreeNode {
     /// `PoE 2` node that other allocated nodes must unlock (upstream `unlockConstraint`).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub unlock_constraint: bool,
+    /// Stable upstream id (`stringId`), for example `dexterity31`. Only `PoE` 2 trees from 0.4
+    /// have it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub string_id: Option<String>,
 }
 
 /// What a switchable node becomes for one class or ascendancy.

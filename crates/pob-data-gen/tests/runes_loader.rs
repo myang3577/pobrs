@@ -54,6 +54,8 @@ fn parses_runes_with_slots_and_bonded_lines() -> Result<(), String> {
     );
     assert_eq!(desert.slots[1].lines, vec!["+14% to Fire Resistance"]);
     assert_eq!(desert.slots[1].bonded.len(), 2);
+    assert_eq!(desert.slots[0].stat_order, [832.0]);
+    assert_eq!(desert.slots[1].bonded_stat_order, [887.0, 892.0]);
     assert_eq!(runes[1].slots[0].kind, "SoulCore");
     Ok(())
 }

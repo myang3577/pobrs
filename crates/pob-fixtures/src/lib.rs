@@ -239,9 +239,10 @@ pub fn complete_game_data(tables: Value) -> Value {
         data.extend(tables);
     }
     for gem in data["gems"].as_array_mut().into_iter().flatten() {
+        let game_id = gem["id"].clone();
         add_defaults(
             gem,
-            json!({"granted_effect_display_order": [], "listing": "listed"}),
+            json!({"granted_effect_display_order": [], "listing": "listed", "game_id": game_id}),
         );
     }
     for skill in data["skills"].as_array_mut().into_iter().flatten() {

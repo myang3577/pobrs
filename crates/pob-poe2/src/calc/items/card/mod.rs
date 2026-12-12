@@ -1,5 +1,9 @@
 //! The computed content of an item card (`ItemsTabClass:AddItemTooltip`).
 
+mod planner_text;
+
+pub use self::planner_text::build_planner_item_text;
+
 use pob_core::build_xml::RawItem;
 use pob_core::item::card::{
     ArmourCard, CardLine, CardLineKind, CardProperty, CardSection, ItemCard, WeaponCard,

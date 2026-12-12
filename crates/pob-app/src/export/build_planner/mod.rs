@@ -1,0 +1,147 @@
+//! The file of the in-game build planner of `PoE` 2 (`.build`): one passive tree, skill set, and
+//! item set of a build as JSON (`Modules/BuildExportPoE2.lua`).
+
+mod content;
+mod json;
+mod loadouts;
+mod notes;
+mod paths;
+
+use pob_core::Game;
+use pob_core::build_xml::BuildDocument;
+use serde::{Deserialize, Serialize};
+use serde_json::{Map, Value};
+
+pub use self::loadouts::{
+    BuildPlannerFile, BuildPlannerLoadout, build_planner_loadout_files, build_planner_loadouts,
+};
+pub use self::paths::{
+    build_planner_default_dir, build_planner_display_path, build_planner_loadout_path,
+    build_planner_path,
+};
+use crate::{AppError, AppState, GameBundle};
+
+/// The texts of a build planner file.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BuildPlannerText {
+    /// Name of the build.
+    pub name: String,
+    /// Name of the author.
+    pub author: String,
+    /// Description of the build.
+    pub description: String,
+    /// Whether an item slot without a note gets the name and the modifiers of its item.
+    pub generated_item_text: bool,
+}
+
+/// The sets of a build planner file.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BuildPlannerSets {
+    /// 1-based position of the passive tree spec.
+    pub tree_spec: u32,
+    /// Skill set ID.
+    pub skill_set: u32,
+    /// Item set ID.
+    pub item_set: u32,
+}
+
+/// Returns the build planner file of `sets` of a `PoE` 2 build (`BuildExportPoE2.Export`). A set
+/// that the build does not have gives no entries.
+///
+/// # Errors
+///
+/// Returns [`AppError::InvalidInput`] for a `PoE` 1 build, and an error when the bundle does not
+/// have the tree of the spec.
+pub fn build_planner_file(
+    doc: &BuildDocument,
+    bundle: &GameBundle,
+    text: &BuildPlannerText,
+    sets: BuildPlannerSets,
+) -> Result<String, AppError> {
+    if doc.game != Game::Poe2 || bundle.game != Game::Poe2 {
+        return Err(AppError::InvalidInput(
+            "only Path of Exile 2 builds have a build planner file".to_owned(),
+        ));
+    }
+    let spec = usize::try_from(sets.tree_spec)
+        .ok()
+        .and_then(|position| position.checked_sub(1))
+        .and_then(|index| doc.specs.get(index));
+    let skill_set = doc.skill_sets.iter().find(|set| set.id == sets.skill_set);
+    let item_set = doc.item_sets.iter().find(|set| set.id == sets.item_set);
+
+    let mut root = Map::new();
+    let name = if text.name.is_empty() {
+        "Unnamed"
+    } else {
+        &text.name
+    };
+    root.insert("name".to_owned(), Value::from(name));
+    root.insert("author".to_owned(), Value::from(text.author.as_str()));
+    root.insert(
+        "description".to_owned(),
+        Value::from(text.description.as_str()),
+    );
+    let mut passives = Vec::new();
+    if let Some(spec) = spec {
+        let tree = bundle.tree_for_version(spec.tree_version.as_deref())?;
+        if let Some(ascendancy) = content::ascendancy(tree, spec) {
+            root.insert("ascendancy".to_owned(), Value::from(ascendancy));
+        }
+        passives = content::passives(tree, spec);
+    }
+    root.insert("passives".to_owned(), Value::Array(passives));
+    let skills = skill_set.map(|set| content::skills(&bundle.data, set));
+    root.insert(
+        "skills".to_owned(),
+        Value::Array(skills.unwrap_or_default()),
+    );
+    let slots = item_set
+        .map(|set| content::inventory_slots(doc, &bundle.data, set, text.generated_item_text));
+    root.insert(
+        "inventory_slots".to_owned(),
+        Value::Array(slots.unwrap_or_default()),
+    );
+    Ok(json::to_text(&Value::Object(root)))
+}
+
+impl AppState {
+    /// The build planner file of `sets` of the active build. See [`build_planner_file`].
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when no build is active, the data of its game is not loaded, or
+    /// [`build_planner_file`] fails.
+    pub fn build_planner_file(
+        &self,
+        text: &BuildPlannerText,
+        sets: BuildPlannerSets,
+    ) -> Result<String, AppError> {
+        let (doc, bundle) = self.build_planner_inputs()?;
+        build_planner_file(doc, bundle, text, sets)
+    }
+
+    /// The build planner file of each loadout of the active build. See
+    /// [`build_planner_loadout_files`].
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when no build is active, the data of its game is not loaded, or
+    /// [`build_planner_loadout_files`] fails.
+    pub fn build_planner_loadout_files(
+        &self,
+        text: &BuildPlannerText,
+        base_path: &str,
+    ) -> Result<Vec<BuildPlannerFile>, AppError> {
+        let (doc, bundle) = self.build_planner_inputs()?;
+        build_planner_loadout_files(doc, bundle, text, base_path)
+    }
+
+    fn build_planner_inputs(&self) -> Result<(&BuildDocument, &GameBundle), AppError> {
+        let doc = self.active_build().ok_or(AppError::NoActiveBuild)?;
+        let bundle = self
+            .bundle(doc.game)
+            .ok_or(AppError::BundleNotLoaded(doc.game))?;
+        Ok((doc, bundle))
+    }
+}

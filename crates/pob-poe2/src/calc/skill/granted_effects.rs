@@ -21,6 +21,16 @@ fn granting_def<'a>(
         })
 }
 
+/// The gem definition of a gem instance, as upstream `gemInstance.gemData`: none for a gem whose
+/// skill is not an active skill (`SkillsTab.lua:1346-1349`).
+#[must_use]
+pub fn gem_data<'a>(data: &'a GameDataBundle, gem: &GemSpec) -> Option<&'a GemDef> {
+    gem_def(data, gem).filter(|def| {
+        data.skill_by_id(&def.granted_effect_id)
+            .is_none_or(|skill| skill.side_bar == SideBar::Show)
+    })
+}
+
 /// The effects of a gem definition in display order (`Data.lua:1040-1094`).
 fn display_order<'a>(
     data: &'a GameDataBundle,

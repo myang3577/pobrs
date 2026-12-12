@@ -7,6 +7,7 @@
 
 use std::collections::BTreeMap;
 
+use pob_core::Game;
 use pob_core::build_xml::BuildDocument;
 use pob_data_gen::default_tree_version;
 use serde::Serialize;
@@ -97,9 +98,11 @@ fn spec_title(doc: &BuildDocument, index: usize) -> String {
     let spec = &doc.specs[index];
     let title = spec.title.as_deref().unwrap_or(DEFAULT_TITLE);
     match spec.tree_version.as_deref() {
-        Some(version) if version != default_tree_version(doc.game) => {
-            format!("[{}] {title}", version.replace('_', "."))
-        }
+        // The display name of the version in upstream `GameVersions.lua`.
+        Some(version) if version != default_tree_version(doc.game) => match doc.game {
+            Game::Poe1 => format!("[{}] {title}", version.replace('_', ".")),
+            Game::Poe2 => format!("[{version}] {title}"),
+        },
         _ => title.to_owned(),
     }
 }
@@ -169,7 +172,7 @@ mod tests {
             let (version, title) = title
                 .strip_prefix('@')
                 .and_then(|rest| rest.split_once(':'))
-                .unwrap_or((default_tree_version(pob_core::Game::Poe1), title));
+                .unwrap_or((default_tree_version(Game::Poe1), title));
             let title = match title {
                 "-" => String::new(),
                 title => format!("title=\"{title}\""),
@@ -245,6 +248,19 @@ mod tests {
             ])?,
             ["[3.28] Map | 1 20 10 10", "Map | 2 10 10 10"]
         );
+        Ok(())
+    }
+
+    #[test]
+    fn a_poe2_spec_of_an_old_tree_shows_the_version_as_upstream() -> TestResult {
+        let doc = BuildDocument::parse(
+            "<PathOfBuilding2><Build level=\"1\" className=\"Witch\"/><Tree activeSpec=\"1\">\
+             <Spec treeVersion=\"0_4\"/><Spec treeVersion=\"0_5\"/></Tree>\
+             <Items><ItemSet id=\"1\"/></Items><Skills><SkillSet id=\"1\"/></Skills>\
+             <Config><ConfigSet id=\"1\"/></Config></PathOfBuilding2>",
+        )?;
+        let names: Vec<_> = named_loadouts(&doc).into_iter().map(|l| l.name).collect();
+        assert_eq!(names, ["[0_4] Default", "Default"]);
         Ok(())
     }
 

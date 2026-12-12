@@ -308,7 +308,7 @@ local function encode_node(id, node, out_ids, in_ids, groups)
 	return string.format(
 		'{"id":%s,"name":%s,"kind":%s,"ascendancy_name":%s,"class_start_index":%s,'
 			.. '"group_id":%s,"orbit":%s,"orbit_index":%s,"out_edges":%s,"in_edges":%s,'
-			.. '"stats":%s,"grant_passive_points":%s,"mastery_effect_ids":%s%s%s%s%s%s%s%s%s%s%s}',
+			.. '"stats":%s,"grant_passive_points":%s,"mastery_effect_ids":%s%s%s%s%s%s%s%s%s%s%s%s}',
 		num(id),
 		str(node.name or ""),
 		str(node_kind(node)),
@@ -331,7 +331,8 @@ local function encode_node(id, node, out_ids, in_ids, groups)
 		encode_opt_str_field("active_effect_image", node.activeEffectImage),
 		encode_text_lines_field("reminder_text", node.reminderText),
 		encode_text_lines_field("flavour_text", node.flavourText),
-		encode_unlock_constraint(node)
+		encode_unlock_constraint(node),
+		encode_opt_str_field("string_id", node.stringId)
 	)
 end
 
@@ -367,9 +368,10 @@ local function encode_class(key, class, start_by_index, start_by_name)
 	local ascendancies = {}
 	for i, asc in ipairs(class.ascendancies or {}) do
 		ascendancies[i] = string.format(
-			'{"id":%s,"name":%s%s}',
+			'{"id":%s,"name":%s%s%s}',
 			str(asc.id or asc.name),
 			str(asc.name),
+			encode_opt_str_field("internal_id", asc.internalId),
 			encode_ascendancy_background(asc.background)
 		)
 	end

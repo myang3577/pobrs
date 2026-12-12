@@ -189,6 +189,8 @@ fn replace_numbers(line: &str, values: &[f64]) -> String {
 /// One rebuilt line. Lines of the same stat add up (`UpdateRunes`).
 struct Rebuilt {
     key: (String, String),
+    /// Stat order of the first line. It sets the position of the line (`Item.lua:2304`).
+    order: f64,
     kind: String,
     template: String,
     values: Vec<f64>,
@@ -208,19 +210,31 @@ fn rebuild_lines(
             continue;
         };
         for slot in types.slots(rune) {
-            let bonded = slot.bonded.iter().map(|l| format!("{BONDED_PREFIX}{l}"));
-            for line in slot.lines.iter().cloned().chain(bonded) {
+            let order = |orders: &[f64], index: usize| orders.get(index).copied().unwrap_or(0.0);
+            let normal = (slot.lines.iter().cloned().enumerate())
+                .map(|(i, line)| (line, order(&slot.stat_order, i)));
+            let bonded = (slot.bonded.iter().enumerate()).map(|(i, line)| {
+                let order = order(&slot.bonded_stat_order, i);
+                (format!("{BONDED_PREFIX}{line}"), order)
+            });
+            for (line, order) in normal.chain(bonded) {
                 let (stripped, values) = line_parts(&line);
                 let key = (slot.kind.clone(), stripped);
                 if let Some(existing) = rebuilt.iter_mut().find(|r| r.key == key) {
                     existing.values = add_values(&existing.values, &values);
                 } else {
-                    rebuilt.push(Rebuilt {
-                        kind: slot.kind.clone(),
-                        key,
-                        template: line,
-                        values,
-                    });
+                    // After the lines with the same or a lower order.
+                    let at = rebuilt.partition_point(|other| other.order <= order);
+                    rebuilt.insert(
+                        at,
+                        Rebuilt {
+                            kind: slot.kind.clone(),
+                            key,
+                            order,
+                            template: line,
+                            values,
+                        },
+                    );
                 }
             }
         }
@@ -298,6 +312,20 @@ impl RuneScaling {
         let at = leading.min(lines.len());
         lines.splice(at..at, rebuilt.iter());
         lines
+    }
+
+    /// Returns the active rune lines: the rebuilt ones, else those of the item with its bonded
+    /// lines (upstream `runeModLines`).
+    pub(in crate::calc::items) fn rune_lines<'a>(&'a self, item: &'a Item) -> Vec<&'a ModLine> {
+        match &self.rebuilt {
+            Some(rebuilt) => rebuilt.iter().collect(),
+            None => item
+                .rune_lines
+                .iter()
+                .chain(&item.bonded_lines)
+                .filter(|line| item.is_line_active(line))
+                .collect(),
+        }
     }
 
     /// Effect of socketed items that scales a second copy of a parsed percent-of-stat rune

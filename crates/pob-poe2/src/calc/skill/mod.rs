@@ -31,7 +31,7 @@ use default_attack::DEFAULT_ATTACK;
 pub(super) use default_attack::default_attack;
 use default_attack::granted_skill_level;
 pub(super) use forms::apply_form;
-pub use granted_effects::has_global_effect;
+pub use granted_effects::{gem_data, has_global_effect};
 pub(super) use granted_effects::{gem_effects, supported_skill};
 pub use groups::with_granted_groups;
 pub(super) use groups::{
