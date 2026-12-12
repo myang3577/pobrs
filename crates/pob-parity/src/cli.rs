@@ -8,6 +8,7 @@ use pob_app::GameBundle;
 use pob_core::Game;
 
 use crate::bench::{BenchOptions, run_bench};
+use crate::build_planner_fixture::{FixtureOptions, write_fixture};
 use crate::check::{CheckOptions, check};
 use crate::matrix::{list_gaps, write_ledger};
 use crate::synthetic;
@@ -19,7 +20,8 @@ const USAGE: &str = "usage: pob-parity verify --corpus <dir> --data <dir> --ledg
     pob-parity gaps --corpus <dir> --data <dir> --game <poe1|poe2>\n\
     pob-parity write-ledger --corpus <dir> --data <dir> --ledger <dir>\n\
     pob-parity bench --corpus <dir> --data <dir> --game <poe1|poe2>\n\
-    pob-parity generate-synthetic --out <dir>";
+    pob-parity generate-synthetic --out <dir>\n\
+    pob-parity build-planner-fixture --data <dir> --build <xml> --out <dir>";
 
 /// Text to print and whether the command succeeded.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -42,6 +44,14 @@ fn load_bundle(game: Game, data: &Path) -> Result<GameBundle, String> {
     GameBundle::load_from_dir(game, data).map_err(|err| err.to_string())
 }
 
+fn planner_fixture(path: &dyn Fn(&str) -> PathBuf) -> Result<String, String> {
+    write_fixture(&FixtureOptions {
+        data: &path("--data"),
+        build: &path("--build"),
+        out: &path("--out"),
+    })
+}
+
 /// Runs the command line.
 ///
 /// # Errors
@@ -58,6 +68,7 @@ pub fn run(args: &[OsString]) -> Result<CliOutcome, String> {
         "diff" => &["--corpus", "--data", "--build"],
         "bench" | "gaps" => &["--corpus", "--data", "--game"],
         "generate-synthetic" => &["--out"],
+        "build-planner-fixture" => &["--data", "--build", "--out"],
         _ => return Err(USAGE.to_owned()),
     };
     let mut values = std::collections::BTreeMap::new();
@@ -138,6 +149,7 @@ pub fn run(args: &[OsString]) -> Result<CliOutcome, String> {
                 true,
             )
         }
+        "build-planner-fixture" => (planner_fixture(&path)?, true),
         _ => unreachable!(),
     };
     Ok(CliOutcome { text, success })

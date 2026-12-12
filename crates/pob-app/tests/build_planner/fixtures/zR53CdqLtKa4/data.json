@@ -1,0 +1,1281 @@
+{
+  "data": {
+    "bases": [
+      {
+        "armour": null,
+        "base_id": "Metadata/Items/Weapons/TwoHandWeapons/Bows/FourBow6Endgame",
+        "charm": null,
+        "charm_limit": null,
+        "flask": null,
+        "hidden": false,
+        "implicit": "+50% Surpassing chance to fire an additional Arrow",
+        "implicit_mod_types": [["attack"]],
+        "item_type": "Bow",
+        "name": "Gemini Bow",
+        "quality": 20,
+        "req_dex": 163,
+        "req_int": 0,
+        "req_level": 78,
+        "req_str": 0,
+        "socket_limit": 4,
+        "spirit": null,
+        "sub_type": null,
+        "tags": ["bow", "default", "ranged", "two_hand_weapon", "twohand", "weapon"],
+        "tincture": null,
+        "weapon": {
+          "attack_rate_base": 1.15,
+          "chaos_max": 0,
+          "chaos_min": 0,
+          "cold_max": 0,
+          "cold_min": 0,
+          "crit_chance_base": 5,
+          "fire_max": 0,
+          "fire_min": 0,
+          "lightning_max": 0,
+          "lightning_min": 0,
+          "phys_max": 72,
+          "phys_min": 39,
+          "range": 120,
+          "reload_time_base": null
+        }
+      }
+    ],
+    "gems": [
+      {
+        "additional_granted_effect_ids": [],
+        "game_id": "Metadata/Items/Gem/SkillGemPlayerDefaultBow",
+        "gem_family": null,
+        "granted_effect_display_order": [],
+        "granted_effect_id": "MeleeBowPlayer",
+        "id": "Metadata/Items/Gems/SkillGemPlayerDefaultBow",
+        "is_support": false,
+        "listing": "hidden",
+        "name": "Bow Shot",
+        "natural_max_level": 20,
+        "req_dex": 0,
+        "req_int": 0,
+        "req_str": 0,
+        "secondary_granted_effect_id": null,
+        "tags": ["attack", "grants_active_skill", "projectile", "repeatable"]
+      }
+    ],
+    "mod_scalability": {
+      "#": [
+        {
+          "formats": ["passive_keystone_index"],
+          "scalable": true
+        }
+      ],
+      "# to Accuracy Rating": [
+        {
+          "formats": [],
+          "scalable": true
+        }
+      ],
+      "# to Dexterity": [
+        {
+          "formats": [],
+          "scalable": true
+        }
+      ],
+      "#% Surpassing chance to fire an additional Arrow": [
+        {
+          "formats": [],
+          "scalable": true
+        }
+      ],
+      "#% increased Light Radius": [
+        {
+          "formats": [],
+          "scalable": true
+        }
+      ],
+      "#% increased Physical Damage": [
+        {
+          "formats": [],
+          "scalable": true
+        }
+      ],
+      "#% to Critical Hit Chance": [
+        {
+          "formats": ["divide_by_one_hundred"],
+          "scalable": true
+        }
+      ]
+    },
+    "runes": [],
+    "skills": [
+      {
+        "add_flags": [],
+        "add_minion_list": [],
+        "add_skill_types": [],
+        "alt_quality_stats": [],
+        "base_effectiveness": null,
+        "cannot_be_supported": false,
+        "cast_time": 1,
+        "color": "white",
+        "damage_effectiveness": null,
+        "exclude_skill_types": [],
+        "gem_families": [],
+        "id": "MeleeBowPlayer",
+        "ignore_minion_types": false,
+        "incremental_effectiveness": 0.054999999701977,
+        "is_support": false,
+        "levels": [],
+        "minion_item_source": "player",
+        "minion_skill_types": [],
+        "minion_uses": [],
+        "name": "Bow Shot",
+        "origin": "item",
+        "parts": [],
+        "quality_stats": [],
+        "require_skill_types": [],
+        "side_bar": "show",
+        "skill_types": [],
+        "stat_sets": [
+          {
+            "base_effectiveness": null,
+            "base_flags": ["attack", "projectile"],
+            "constant_stats": [
+              {
+                "key": "movement_speed_+%_final_while_performing_action",
+                "value": -70
+              },
+              {
+                "key": "movement_speed_acceleration_+%_per_second_while_performing_action",
+                "value": 160
+              },
+              {
+                "key": "movement_speed_while_performing_action_locked_duration_%",
+                "value": 50
+              }
+            ],
+            "damage_incremental_effectiveness": null,
+            "incremental_effectiveness": 0.054999999701977,
+            "label": "Bow Shot",
+            "levels": [],
+            "stat_keys": [
+              "base_is_projectile",
+              "projectile_uses_contact_position",
+              "projectile_uses_contact_direction",
+              "check_for_targets_between_initiator_and_projectile_source",
+              "skill_can_fire_arrows",
+              "can_perform_skill_while_moving",
+              "should_use_additive_aiming_animation",
+              "has_modular_projectiles_enabled",
+              "precise_cursor_targeting_uses_contact_point_height_offset"
+            ],
+            "stat_map": {}
+          }
+        ],
+        "supported_actor": "any",
+        "supported_skills": "any",
+        "weapon_types": ["Bow"]
+      }
+    ],
+    "uniques": []
+  },
+  "trees": {
+    "0_5": {
+      "classes": [
+        {
+          "ascendancies": [
+            {
+              "background": null,
+              "id": "Deadeye",
+              "internal_id": "Ranger1",
+              "name": "Deadeye"
+            },
+            {
+              "background": null,
+              "id": "Pathfinder",
+              "internal_id": "Ranger3",
+              "name": "Pathfinder"
+            }
+          ],
+          "background": null,
+          "base_dex": 15,
+          "base_int": 7,
+          "base_str": 7,
+          "id": 2,
+          "name": "Ranger",
+          "start_node": 50459
+        },
+        {
+          "ascendancies": [
+            {
+              "background": null,
+              "id": "Amazon",
+              "internal_id": "Huntress1",
+              "name": "Amazon"
+            },
+            {
+              "background": null,
+              "id": "Spirit Walker",
+              "internal_id": "Huntress2",
+              "name": "Spirit Walker"
+            },
+            {
+              "background": null,
+              "id": "Ritualist",
+              "internal_id": "Huntress3",
+              "name": "Ritualist"
+            }
+          ],
+          "background": null,
+          "base_dex": 15,
+          "base_int": 7,
+          "base_str": 7,
+          "id": 8,
+          "name": "Huntress",
+          "start_node": 50459
+        },
+        {
+          "ascendancies": [
+            {
+              "background": null,
+              "id": "Titan",
+              "internal_id": "Warrior1",
+              "name": "Titan"
+            },
+            {
+              "background": null,
+              "id": "Warbringer",
+              "internal_id": "Warrior2",
+              "name": "Warbringer"
+            },
+            {
+              "background": null,
+              "id": "Smith of Kitava",
+              "internal_id": "Warrior3",
+              "name": "Smith of Kitava"
+            }
+          ],
+          "background": null,
+          "base_dex": 7,
+          "base_int": 7,
+          "base_str": 15,
+          "id": 6,
+          "name": "Warrior",
+          "start_node": 47175
+        },
+        {
+          "ascendancies": [
+            {
+              "background": null,
+              "id": "Tactician",
+              "internal_id": "Mercenary1",
+              "name": "Tactician"
+            },
+            {
+              "background": null,
+              "id": "Witchhunter",
+              "internal_id": "Mercenary2",
+              "name": "Witchhunter"
+            },
+            {
+              "background": null,
+              "id": "Gemling Legionnaire",
+              "internal_id": "Mercenary3",
+              "name": "Gemling Legionnaire"
+            }
+          ],
+          "background": null,
+          "base_dex": 11,
+          "base_int": 7,
+          "base_str": 11,
+          "id": 9,
+          "name": "Mercenary",
+          "start_node": 50986
+        },
+        {
+          "ascendancies": [
+            {
+              "background": null,
+              "id": "Oracle",
+              "internal_id": "Druid1",
+              "name": "Oracle"
+            },
+            {
+              "background": null,
+              "id": "Shaman",
+              "internal_id": "Druid2",
+              "name": "Shaman"
+            }
+          ],
+          "background": null,
+          "base_dex": 7,
+          "base_int": 11,
+          "base_str": 11,
+          "id": 11,
+          "name": "Druid",
+          "start_node": 61525
+        },
+        {
+          "ascendancies": [
+            {
+              "background": null,
+              "id": "Infernalist",
+              "internal_id": "Witch1",
+              "name": "Infernalist"
+            },
+            {
+              "background": null,
+              "id": "Blood Mage",
+              "internal_id": "Witch2",
+              "name": "Blood Mage"
+            },
+            {
+              "background": null,
+              "id": "Lich",
+              "internal_id": "Witch3",
+              "name": "Lich"
+            },
+            {
+              "background": null,
+              "id": "Abyssal Lich",
+              "internal_id": "Witch3b",
+              "name": "Abyssal Lich"
+            }
+          ],
+          "background": null,
+          "base_dex": 7,
+          "base_int": 15,
+          "base_str": 7,
+          "id": 1,
+          "name": "Witch",
+          "start_node": 54447
+        },
+        {
+          "ascendancies": [
+            {
+              "background": null,
+              "id": "Stormweaver",
+              "internal_id": "Sorceress1",
+              "name": "Stormweaver"
+            },
+            {
+              "background": null,
+              "id": "Chronomancer",
+              "internal_id": "Sorceress2",
+              "name": "Chronomancer"
+            },
+            {
+              "background": null,
+              "id": "Disciple of Varashta",
+              "internal_id": "Sorceress3",
+              "name": "Disciple of Varashta"
+            }
+          ],
+          "background": null,
+          "base_dex": 7,
+          "base_int": 15,
+          "base_str": 7,
+          "id": 7,
+          "name": "Sorceress",
+          "start_node": 54447
+        },
+        {
+          "ascendancies": [
+            {
+              "background": null,
+              "id": "Martial Artist",
+              "internal_id": "Monk1",
+              "name": "Martial Artist"
+            },
+            {
+              "background": null,
+              "id": "Invoker",
+              "internal_id": "Monk2",
+              "name": "Invoker"
+            },
+            {
+              "background": null,
+              "id": "Acolyte of Chayula",
+              "internal_id": "Monk3",
+              "name": "Acolyte of Chayula"
+            }
+          ],
+          "background": null,
+          "base_dex": 11,
+          "base_int": 11,
+          "base_str": 7,
+          "id": 10,
+          "name": "Monk",
+          "start_node": 44683
+        }
+      ],
+      "game": "poe2",
+      "groups": [],
+      "mastery_effects": {},
+      "nodes": [
+        {
+          "ascendancy_name": null,
+          "class_start_index": null,
+          "grant_passive_points": 0,
+          "group_id": null,
+          "id": 1140,
+          "in_edges": [],
+          "kind": "normal",
+          "mastery_effect_ids": [],
+          "name": "Attribute",
+          "orbit": null,
+          "orbit_index": null,
+          "out_edges": [],
+          "stats": [],
+          "string_id": "dexterity25"
+        },
+        {
+          "ascendancy_name": null,
+          "class_start_index": null,
+          "grant_passive_points": 0,
+          "group_id": null,
+          "id": 2408,
+          "in_edges": [],
+          "kind": "normal",
+          "mastery_effect_ids": [],
+          "name": "Attribute",
+          "orbit": null,
+          "orbit_index": null,
+          "out_edges": [],
+          "stats": [],
+          "string_id": "dexterity58"
+        },
+        {
+          "ascendancy_name": null,
+          "class_start_index": null,
+          "grant_passive_points": 0,
+          "group_id": null,
+          "id": 4378,
+          "in_edges": [],
+          "kind": "normal",
+          "mastery_effect_ids": [],
+          "name": "Accuracy",
+          "orbit": null,
+          "orbit_index": null,
+          "out_edges": [],
+          "stats": [],
+          "string_id": "accuracy31"
+        },
+        {
+          "ascendancy_name": null,
+          "class_start_index": null,
+          "grant_passive_points": 0,
+          "group_id": null,
+          "id": 4709,
+          "in_edges": [],
+          "kind": "notable",
+          "mastery_effect_ids": [],
+          "name": "Near Sighted",
+          "orbit": null,
+          "orbit_index": null,
+          "out_edges": [],
+          "stats": [],
+          "string_id": "accuracy28"
+        },
+        {
+          "ascendancy_name": null,
+          "class_start_index": null,
+          "grant_passive_points": 0,
+          "group_id": null,
+          "id": 4844,
+          "in_edges": [],
+          "kind": "normal",
+          "mastery_effect_ids": [],
+          "name": "Projectile Damage",
+          "orbit": null,
+          "orbit_index": null,
+          "out_edges": [],
+          "stats": [],
+          "string_id": "ranged2"
+        },
+        {
+          "ascendancy_name": null,
+          "class_start_index": null,
+          "grant_passive_points": 0,
+          "group_id": null,
+          "id": 5704,
+          "in_edges": [],
+          "kind": "normal",
+          "mastery_effect_ids": [],
+          "name": "Accuracy and Attack Speed",
+          "orbit": null,
+          "orbit_index": null,
+          "out_edges": [],
+          "stats": [],
+          "string_id": "accuracy38"
+        },
+        {
+          "ascendancy_name": null,
+          "class_start_index": null,
+          "grant_passive_points": 0,
+          "group_id": null,
+          "id": 6330,
+          "in_edges": [],
+          "kind": "normal",
+          "mastery_effect_ids": [],
+          "name": "Accuracy and Attack Damage",
+          "orbit": null,
+          "orbit_index": null,
+          "out_edges": [],
+          "stats": [],
+          "string_id": "accuracy21"
+        },
+        {
+          "ascendancy_name": null,
+          "class_start_index": null,
+          "grant_passive_points": 0,
+          "group_id": null,
+          "id": 9275,
+          "in_edges": [],
+          "kind": "normal",
+          "mastery_effect_ids": [],
+          "name": "Accuracy and Attack Speed",
+          "orbit": null,
+          "orbit_index": null,
+          "out_edges": [],
+          "stats": [],
+          "string_id": "accuracy37"
+        },
+        {
+          "ascendancy_name": "Amazon",
+          "class_start_index": null,
+          "grant_passive_points": 0,
+          "group_id": null,
+          "id": 9294,
+          "in_edges": [],
+          "kind": "notable",
+          "mastery_effect_ids": [],
+          "name": "Critical Strike",
+          "orbit": null,
+          "orbit_index": null,
+          "out_edges": [],
+          "stats": [],
+          "string_id": "AscendancyHuntress1Notable1"
+        },
+        {
+          "ascendancy_name": null,
+          "class_start_index": null,
+          "grant_passive_points": 0,
+          "group_id": null,
+          "id": 10277,
+          "in_edges": [],
+          "kind": "normal",
+          "mastery_effect_ids": [],
+          "name": "Accuracy",
+          "orbit": null,
+          "orbit_index": null,
+          "out_edges": [],
+          "stats": [],
+          "string_id": "accuracy25"
+        },
+        {
+          "ascendancy_name": null,
+          "class_start_index": null,
+          "grant_passive_points": 0,
+          "group_id": null,
+          "id": 10909,
+          "in_edges": [],
+          "kind": "normal",
+          "mastery_effect_ids": [],
+          "name": "Attribute",
+          "orbit": null,
+          "orbit_index": null,
+          "out_edges": [],
+          "stats": [],
+          "string_id": "dexterity31"
+        },
+        {
+          "ascendancy_name": null,
+          "class_start_index": null,
+          "grant_passive_points": 0,
+          "group_id": null,
+          "id": 11825,
+          "in_edges": [],
+          "kind": "normal",
+          "mastery_effect_ids": [],
+          "name": "Attribute",
+          "orbit": null,
+          "orbit_index": null,
+          "out_edges": [],
+          "stats": [],
+          "string_id": "dexterity12_"
+        },
+        {
+          "ascendancy_name": null,
+          "class_start_index": null,
+          "grant_passive_points": 0,
+          "group_id": null,
+          "id": 11855,
+          "in_edges": [],
+          "kind": "normal",
+          "mastery_effect_ids": [],
+          "name": "Accuracy",
+          "orbit": null,
+          "orbit_index": null,
+          "out_edges": [],
+          "stats": [],
+          "string_id": "accuracy15"
+        },
+        {
+          "ascendancy_name": null,
+          "class_start_index": null,
+          "grant_passive_points": 0,
+          "group_id": null,
+          "id": 12890,
+          "in_edges": [],
+          "kind": "normal",
+          "mastery_effect_ids": [],
+          "name": "Attribute",
+          "orbit": null,
+          "orbit_index": null,
+          "out_edges": [],
+          "stats": [],
+          "string_id": "dexterity57"
+        },
+        {
+          "ascendancy_name": null,
+          "class_start_index": null,
+          "grant_passive_points": 0,
+          "group_id": null,
+          "id": 13828,
+          "in_edges": [],
+          "kind": "normal",
+          "mastery_effect_ids": [],
+          "name": "Evasion",
+          "orbit": null,
+          "orbit_index": null,
+          "out_edges": [],
+          "stats": [],
+          "string_id": "evasion11"
+        },
+        {
+          "ascendancy_name": null,
+          "class_start_index": null,
+          "grant_passive_points": 0,
+          "group_id": null,
+          "id": 15207,
+          "in_edges": [],
+          "kind": "normal",
+          "mastery_effect_ids": [],
+          "name": "Accuracy and Attack Damage",
+          "orbit": null,
+          "orbit_index": null,
+          "out_edges": [],
+          "stats": [],
+          "string_id": "accuracy22"
+        },
+        {
+          "ascendancy_name": null,
+          "class_start_index": null,
+          "grant_passive_points": 0,
+          "group_id": null,
+          "id": 15301,
+          "in_edges": [],
+          "kind": "normal",
+          "mastery_effect_ids": [],
+          "name": "Accuracy",
+          "orbit": null,
+          "orbit_index": null,
+          "out_edges": [],
+          "stats": [],
+          "string_id": "accuracy23"
+        },
+        {
+          "ascendancy_name": null,
+          "class_start_index": null,
+          "grant_passive_points": 0,
+          "group_id": null,
+          "id": 15507,
+          "in_edges": [],
+          "kind": "normal",
+          "mastery_effect_ids": [],
+          "name": "Attribute",
+          "orbit": null,
+          "orbit_index": null,
+          "out_edges": [],
+          "stats": [],
+          "string_id": "dexterity24_"
+        },
+        {
+          "ascendancy_name": null,
+          "class_start_index": null,
+          "grant_passive_points": 0,
+          "group_id": null,
+          "id": 18882,
+          "in_edges": [],
+          "kind": "normal",
+          "mastery_effect_ids": [],
+          "name": "Attribute",
+          "orbit": null,
+          "orbit_index": null,
+          "out_edges": [],
+          "stats": [],
+          "string_id": "dexterity68"
+        },
+        {
+          "ascendancy_name": null,
+          "class_start_index": null,
+          "grant_passive_points": 0,
+          "group_id": null,
+          "id": 19104,
+          "in_edges": [],
+          "kind": "notable",
+          "mastery_effect_ids": [],
+          "name": "Eagle Eye",
+          "orbit": null,
+          "orbit_index": null,
+          "out_edges": [],
+          "stats": [],
+          "string_id": "accuracy18"
+        },
+        {
+          "ascendancy_name": null,
+          "class_start_index": null,
+          "grant_passive_points": 0,
+          "group_id": null,
+          "id": 19337,
+          "in_edges": [],
+          "kind": "notable",
+          "mastery_effect_ids": [],
+          "name": "Precision Salvo",
+          "orbit": null,
+          "orbit_index": null,
+          "out_edges": [],
+          "stats": [],
+          "string_id": "accuracy40"
+        },
+        {
+          "ascendancy_name": null,
+          "class_start_index": null,
+          "grant_passive_points": 0,
+          "group_id": null,
+          "id": 21280,
+          "in_edges": [],
+          "kind": "normal",
+          "mastery_effect_ids": [],
+          "name": "Attribute",
+          "orbit": null,
+          "orbit_index": null,
+          "out_edges": [],
+          "stats": [],
+          "string_id": "dexterity21"
+        },
+        {
+          "ascendancy_name": null,
+          "class_start_index": null,
+          "grant_passive_points": 0,
+          "group_id": null,
+          "id": 22208,
+          "in_edges": [],
+          "kind": "normal",
+          "mastery_effect_ids": [],
+          "name": "Accuracy and Critical Chance",
+          "orbit": null,
+          "orbit_index": null,
+          "out_edges": [],
+          "stats": [],
+          "string_id": "accuracy11"
+        },
+        {
+          "ascendancy_name": null,
+          "class_start_index": null,
+          "grant_passive_points": 0,
+          "group_id": null,
+          "id": 24287,
+          "in_edges": [],
+          "kind": "normal",
+          "mastery_effect_ids": [],
+          "name": "Attribute",
+          "orbit": null,
+          "orbit_index": null,
+          "out_edges": [],
+          "stats": [],
+          "string_id": "dexterity82_"
+        },
+        {
+          "ascendancy_name": null,
+          "class_start_index": null,
+          "grant_passive_points": 0,
+          "group_id": null,
+          "id": 24786,
+          "in_edges": [],
+          "kind": "normal",
+          "mastery_effect_ids": [],
+          "name": "Attribute",
+          "orbit": null,
+          "orbit_index": null,
+          "out_edges": [],
+          "stats": [],
+          "string_id": "dexterity81"
+        },
+        {
+          "ascendancy_name": null,
+          "class_start_index": null,
+          "grant_passive_points": 0,
+          "group_id": null,
+          "id": 26432,
+          "in_edges": [],
+          "kind": "normal",
+          "mastery_effect_ids": [],
+          "name": "Attribute",
+          "orbit": null,
+          "orbit_index": null,
+          "out_edges": [],
+          "stats": [],
+          "string_id": "dexterity85_"
+        },
+        {
+          "ascendancy_name": null,
+          "class_start_index": null,
+          "grant_passive_points": 0,
+          "group_id": null,
+          "id": 26786,
+          "in_edges": [],
+          "kind": "normal",
+          "mastery_effect_ids": [],
+          "name": "Attribute",
+          "orbit": null,
+          "orbit_index": null,
+          "out_edges": [],
+          "stats": [],
+          "string_id": "dexterity66"
+        },
+        {
+          "ascendancy_name": null,
+          "class_start_index": null,
+          "grant_passive_points": 0,
+          "group_id": null,
+          "id": 28050,
+          "in_edges": [],
+          "kind": "normal",
+          "mastery_effect_ids": [],
+          "name": "Attribute",
+          "orbit": null,
+          "orbit_index": null,
+          "out_edges": [],
+          "stats": [],
+          "string_id": "dexterity20"
+        },
+        {
+          "ascendancy_name": null,
+          "class_start_index": null,
+          "grant_passive_points": 0,
+          "group_id": null,
+          "id": 29582,
+          "in_edges": [],
+          "kind": "normal",
+          "mastery_effect_ids": [],
+          "name": "Accuracy",
+          "orbit": null,
+          "orbit_index": null,
+          "out_edges": [],
+          "stats": [],
+          "string_id": "accuracy8"
+        },
+        {
+          "ascendancy_name": null,
+          "class_start_index": null,
+          "grant_passive_points": 0,
+          "group_id": null,
+          "id": 30047,
+          "in_edges": [],
+          "kind": "normal",
+          "mastery_effect_ids": [],
+          "name": "Attribute",
+          "orbit": null,
+          "orbit_index": null,
+          "out_edges": [],
+          "stats": [],
+          "string_id": "dexterity67_"
+        },
+        {
+          "ascendancy_name": null,
+          "class_start_index": null,
+          "grant_passive_points": 0,
+          "group_id": null,
+          "id": 30829,
+          "in_edges": [],
+          "kind": "normal",
+          "mastery_effect_ids": [],
+          "name": "Accuracy",
+          "orbit": null,
+          "orbit_index": null,
+          "out_edges": [],
+          "stats": [],
+          "string_id": "accuracy27"
+        },
+        {
+          "ascendancy_name": null,
+          "class_start_index": null,
+          "grant_passive_points": 0,
+          "group_id": null,
+          "id": 33053,
+          "in_edges": [],
+          "kind": "normal",
+          "mastery_effect_ids": [],
+          "name": "Projectile Damage",
+          "orbit": null,
+          "orbit_index": null,
+          "out_edges": [],
+          "stats": [],
+          "string_id": "ranged1"
+        },
+        {
+          "ascendancy_name": null,
+          "class_start_index": null,
+          "grant_passive_points": 0,
+          "group_id": null,
+          "id": 34015,
+          "in_edges": [],
+          "kind": "normal",
+          "mastery_effect_ids": [],
+          "name": "Attribute",
+          "orbit": null,
+          "orbit_index": null,
+          "out_edges": [],
+          "stats": [],
+          "string_id": "dexterity55"
+        },
+        {
+          "ascendancy_name": null,
+          "class_start_index": null,
+          "grant_passive_points": 0,
+          "group_id": null,
+          "id": 35477,
+          "in_edges": [],
+          "kind": "notable",
+          "mastery_effect_ids": [],
+          "name": "Far Sighted",
+          "orbit": null,
+          "orbit_index": null,
+          "out_edges": [],
+          "stats": [],
+          "string_id": "accuracy29"
+        },
+        {
+          "ascendancy_name": null,
+          "class_start_index": null,
+          "grant_passive_points": 0,
+          "group_id": null,
+          "id": 35696,
+          "in_edges": [],
+          "kind": "normal",
+          "mastery_effect_ids": [],
+          "name": "Attribute",
+          "orbit": null,
+          "orbit_index": null,
+          "out_edges": [],
+          "stats": [],
+          "string_id": "dexterity59"
+        },
+        {
+          "ascendancy_name": null,
+          "class_start_index": null,
+          "grant_passive_points": 0,
+          "group_id": null,
+          "id": 35901,
+          "in_edges": [],
+          "kind": "normal",
+          "mastery_effect_ids": [],
+          "name": "Attribute",
+          "orbit": null,
+          "orbit_index": null,
+          "out_edges": [],
+          "stats": [],
+          "string_id": "dexterity34"
+        },
+        {
+          "ascendancy_name": null,
+          "class_start_index": null,
+          "grant_passive_points": 0,
+          "group_id": null,
+          "id": 35987,
+          "in_edges": [],
+          "kind": "notable",
+          "mastery_effect_ids": [],
+          "name": "Blur",
+          "orbit": null,
+          "orbit_index": null,
+          "out_edges": [],
+          "stats": [],
+          "string_id": "ranger_huntress_notable1"
+        },
+        {
+          "ascendancy_name": "Amazon",
+          "class_start_index": null,
+          "grant_passive_points": 0,
+          "group_id": null,
+          "id": 41736,
+          "in_edges": [],
+          "kind": "ascendancy_start",
+          "mastery_effect_ids": [],
+          "name": "Amazon",
+          "orbit": null,
+          "orbit_index": null,
+          "out_edges": [],
+          "stats": [],
+          "string_id": "AscendancyHuntress1Start"
+        },
+        {
+          "ascendancy_name": null,
+          "class_start_index": null,
+          "grant_passive_points": 0,
+          "group_id": null,
+          "id": 42118,
+          "in_edges": [],
+          "kind": "normal",
+          "mastery_effect_ids": [],
+          "name": "Attribute",
+          "orbit": null,
+          "orbit_index": null,
+          "out_edges": [],
+          "stats": [],
+          "string_id": "attributes74"
+        },
+        {
+          "ascendancy_name": null,
+          "class_start_index": null,
+          "grant_passive_points": 0,
+          "group_id": null,
+          "id": 42250,
+          "in_edges": [],
+          "kind": "normal",
+          "mastery_effect_ids": [],
+          "name": "Attribute",
+          "orbit": null,
+          "orbit_index": null,
+          "out_edges": [],
+          "stats": [],
+          "string_id": "dexterity65_"
+        },
+        {
+          "ascendancy_name": null,
+          "class_start_index": null,
+          "grant_passive_points": 0,
+          "group_id": null,
+          "id": 44014,
+          "in_edges": [],
+          "kind": "normal",
+          "mastery_effect_ids": [],
+          "name": "Accuracy",
+          "orbit": null,
+          "orbit_index": null,
+          "out_edges": [],
+          "stats": [],
+          "string_id": "accuracy24"
+        },
+        {
+          "ascendancy_name": "Amazon",
+          "class_start_index": null,
+          "grant_passive_points": 0,
+          "group_id": null,
+          "id": 46071,
+          "in_edges": [],
+          "kind": "normal",
+          "mastery_effect_ids": [],
+          "name": "Accuracy",
+          "orbit": null,
+          "orbit_index": null,
+          "out_edges": [],
+          "stats": [],
+          "string_id": "AscendancyHuntress1Small1"
+        },
+        {
+          "ascendancy_name": null,
+          "class_start_index": null,
+          "grant_passive_points": 0,
+          "group_id": null,
+          "id": 48401,
+          "in_edges": [],
+          "kind": "normal",
+          "mastery_effect_ids": [],
+          "name": "Attribute",
+          "orbit": null,
+          "orbit_index": null,
+          "out_edges": [],
+          "stats": [],
+          "string_id": "dexterity23_"
+        },
+        {
+          "ascendancy_name": null,
+          "class_start_index": null,
+          "grant_passive_points": 0,
+          "group_id": null,
+          "id": 50459,
+          "in_edges": [],
+          "kind": "class_start",
+          "mastery_effect_ids": [],
+          "name": "RANGER",
+          "orbit": null,
+          "orbit_index": null,
+          "out_edges": [],
+          "stats": [],
+          "string_id": "ranger596"
+        },
+        {
+          "ascendancy_name": null,
+          "class_start_index": null,
+          "grant_passive_points": 0,
+          "group_id": null,
+          "id": 50795,
+          "in_edges": [],
+          "kind": "notable",
+          "mastery_effect_ids": [],
+          "name": "Careful Aim",
+          "orbit": null,
+          "orbit_index": null,
+          "out_edges": [],
+          "stats": [],
+          "string_id": "ranged31"
+        },
+        {
+          "ascendancy_name": null,
+          "class_start_index": null,
+          "grant_passive_points": 0,
+          "group_id": null,
+          "id": 54984,
+          "in_edges": [],
+          "kind": "normal",
+          "mastery_effect_ids": [],
+          "name": "Attribute",
+          "orbit": null,
+          "orbit_index": null,
+          "out_edges": [],
+          "stats": [],
+          "string_id": "dexterity54"
+        },
+        {
+          "ascendancy_name": null,
+          "class_start_index": null,
+          "grant_passive_points": 0,
+          "group_id": null,
+          "id": 56999,
+          "in_edges": [],
+          "kind": "notable",
+          "mastery_effect_ids": [],
+          "name": "Locked On",
+          "orbit": null,
+          "orbit_index": null,
+          "out_edges": [],
+          "stats": [],
+          "string_id": "accuracy19"
+        },
+        {
+          "ascendancy_name": null,
+          "class_start_index": null,
+          "grant_passive_points": 0,
+          "group_id": null,
+          "id": 58013,
+          "in_edges": [],
+          "kind": "normal",
+          "mastery_effect_ids": [],
+          "name": "Projectile Damage",
+          "orbit": null,
+          "orbit_index": null,
+          "out_edges": [],
+          "stats": [],
+          "string_id": "ranged4"
+        },
+        {
+          "ascendancy_name": null,
+          "class_start_index": null,
+          "grant_passive_points": 0,
+          "group_id": null,
+          "id": 59503,
+          "in_edges": [],
+          "kind": "normal",
+          "mastery_effect_ids": [],
+          "name": "Accuracy and Critical Chance",
+          "orbit": null,
+          "orbit_index": null,
+          "out_edges": [],
+          "stats": [],
+          "string_id": "accuracy10"
+        },
+        {
+          "ascendancy_name": null,
+          "class_start_index": null,
+          "grant_passive_points": 0,
+          "group_id": null,
+          "id": 60735,
+          "in_edges": [],
+          "kind": "jewel_socket",
+          "mastery_effect_ids": [],
+          "name": "Jewel Socket",
+          "orbit": null,
+          "orbit_index": null,
+          "out_edges": [],
+          "stats": [],
+          "string_id": "jewel_slot1960"
+        },
+        {
+          "ascendancy_name": null,
+          "class_start_index": null,
+          "grant_passive_points": 0,
+          "group_id": null,
+          "id": 61312,
+          "in_edges": [],
+          "kind": "normal",
+          "mastery_effect_ids": [],
+          "name": "Attribute",
+          "orbit": null,
+          "orbit_index": null,
+          "out_edges": [],
+          "stats": [],
+          "string_id": "dexterity22"
+        },
+        {
+          "ascendancy_name": null,
+          "class_start_index": null,
+          "grant_passive_points": 0,
+          "group_id": null,
+          "id": 62166,
+          "in_edges": [],
+          "kind": "normal",
+          "mastery_effect_ids": [],
+          "name": "Accuracy and Attack Speed",
+          "orbit": null,
+          "orbit_index": null,
+          "out_edges": [],
+          "stats": [],
+          "string_id": "accuracy39"
+        },
+        {
+          "ascendancy_name": null,
+          "class_start_index": null,
+          "grant_passive_points": 0,
+          "group_id": null,
+          "id": 63888,
+          "in_edges": [],
+          "kind": "normal",
+          "mastery_effect_ids": [],
+          "name": "Attribute",
+          "orbit": null,
+          "orbit_index": null,
+          "out_edges": [],
+          "stats": [],
+          "string_id": "attributes29"
+        },
+        {
+          "ascendancy_name": null,
+          "class_start_index": null,
+          "grant_passive_points": 0,
+          "group_id": null,
+          "id": 64064,
+          "in_edges": [],
+          "kind": "normal",
+          "mastery_effect_ids": [],
+          "name": "Accuracy",
+          "orbit": null,
+          "orbit_index": null,
+          "out_edges": [],
+          "stats": [],
+          "string_id": "accuracy26"
+        }
+      ],
+      "tree_version": "0_5",
+      "upstream_commit": "b2daddb68760058a2011ce7d49307ce256b8f713"
+    }
+  }
+}

@@ -4,9 +4,11 @@
 [default.extend-words]
 implicits = "implicits"
 explicits = "explicits"
+criticals = "criticals"
 CPY = "CPY"
 
 [default.extend-identifiers]
 implicits = "implicits"
 explicits = "explicits"
+criticals = "criticals"
 CPY001 = "CPY001"
