@@ -6,7 +6,7 @@ use pob_core::build_xml::{ExportedBuff, PartyExports};
 use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModType, ModValue};
 
 use super::lines::{buff_line, plain_line};
-use super::{debuff_key, effect, insert_aura, merged_list};
+use super::{debuff_key, effect, exported, insert_aura, merged_list};
 use crate::calc::buffs::enemy::debuffs::stack_count;
 use crate::calc::buffs::gems::buff_effect::{warcry_power, warcry_uptime};
 use crate::calc::buffs::gems::{GemEffect, GlobalEffectMeta};
@@ -320,14 +320,6 @@ impl SkillExport<'_, '_> {
         exports
             .links
             .insert(buff.name.clone(), exported(mult, lines));
-    }
-}
-
-fn exported(effect_mult: f64, mods: Vec<String>) -> ExportedBuff {
-    ExportedBuff {
-        effect_mult,
-        is_mark: false,
-        mods,
     }
 }
 

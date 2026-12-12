@@ -3,6 +3,7 @@
 
 mod finish;
 mod lines;
+mod minion;
 mod skill;
 mod sources;
 #[cfg(test)]
@@ -14,6 +15,7 @@ use pob_core::build_xml::{ExportedBuff, PartyExports};
 use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModType, ModValue};
 
 pub(in crate::calc) use self::finish::finish;
+pub(in crate::calc::buffs) use self::minion::collect_minion_cast;
 pub(in crate::calc::buffs) use self::skill::{SkillExport, collect_skill};
 pub(in crate::calc) use self::sources::tree_sources;
 use super::super::same_mod_params;
@@ -57,6 +59,15 @@ fn merged_list(db: &dyn ModStore, cfg: &EvalConfig, name: &str) -> Vec<Mod> {
 /// `(1 + inc / 100) * more` of the modifiers `names` of `db`.
 fn effect(db: &ModDB<'_>, cfg: &EvalConfig, names: &[&str]) -> f64 {
     (1.0 + db.sum(ModType::Inc, names, cfg) / 100.0) * db.more(names, cfg)
+}
+
+/// A buff that is not a mark, with its effect and its modifier lines.
+fn exported(effect_mult: f64, mods: Vec<String>) -> ExportedBuff {
+    ExportedBuff {
+        effect_mult,
+        is_mark: false,
+        mods,
+    }
 }
 
 /// Puts `buff` in `map` under `name`, and moves a buff of the name to `<name>_Debuff`

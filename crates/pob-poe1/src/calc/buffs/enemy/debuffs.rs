@@ -72,6 +72,11 @@ impl DebuffPass {
         }
     }
 
+    /// Whether a debuff `name` affects the enemy (`AffectedBy<name>` of `enemyDB`).
+    pub(in crate::calc::buffs) fn affects(&self, name: &str) -> bool {
+        self.names.contains(&name.replace(' ', ""))
+    }
+
     /// Adds one modifier of the debuff `name`, scaled by the debuff effect and stack count.
     pub(in crate::calc::buffs) fn add(
         &mut self,
