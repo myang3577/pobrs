@@ -25,7 +25,7 @@ fn poe2_rune_bundle() -> Result<GameBundle, Box<dyn std::error::Error>> {
             "req_str": 0,
             "req_dex": 0,
             "req_int": 100,
-            "hidden": false,
+            "hidden": false, "granted_skills_have_no_reservation": false,
             "tags": ["body_armour", "armour"],
             "armour": {"armour_min": 0, "armour_max": 0, "evasion_min": 0, "evasion_max": 0, "energy_shield_min": 100, "energy_shield_max": 120, "ward_min": 0, "ward_max": 0, "block_chance": 0.0, "movement_penalty": 0.0}
         },
@@ -38,7 +38,7 @@ fn poe2_rune_bundle() -> Result<GameBundle, Box<dyn std::error::Error>> {
             "req_str": 20,
             "req_dex": 0,
             "req_int": 0,
-            "hidden": false,
+            "hidden": false, "granted_skills_have_no_reservation": false,
             "tags": ["two_hand_weapon", "weapon"],
             "weapon": {"phys_min": 10, "phys_max": 20, "fire_min": 0, "fire_max": 0, "cold_min": 0, "cold_max": 0, "lightning_min": 0, "lightning_max": 0, "chaos_min": 0, "chaos_max": 0, "crit_chance_base": 5.0, "attack_rate_base": 1.2, "range": 13, "reload_time_base": null}
         }

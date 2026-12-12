@@ -25,6 +25,7 @@ fn def(name: &str, item_type: &str) -> BaseItemDef {
         req_dex: 0,
         req_int: 0,
         hidden: false,
+        granted_skills_have_no_reservation: false,
         weapon: None,
         armour: None,
         flask: None,
