@@ -53,6 +53,20 @@ fn both_weapons_need_a_type_that_the_skill_accepts() -> Result<(), String> {
 }
 
 #[test]
+fn dual_maces_with_no_fire_damage_have_zero_ignite_chance() -> Result<(), String> {
+    let out = eval_dual(
+        &attack(&["One Hand Mace"]),
+        ["One Hand Mace", "One Hand Mace"],
+    )?;
+    assert_eq!(out.number("IgniteChance"), Some(0.0));
+    assert_eq!(out.number("MainHand.IgniteChanceOnHit"), Some(0.0));
+    assert_eq!(out.number("OffHand.IgniteChanceOnCrit"), Some(0.0));
+    assert_eq!(out.number("IgniteChanceOnHit"), None);
+    assert_eq!(out.number("IgniteChanceOnCrit"), None);
+    Ok(())
+}
+
+#[test]
 fn unarmed_attack_needs_the_unarmed_type() -> Result<(), String> {
     assert!(is_disabled(&eval_skill(&attack(&["One Hand Mace"]))?));
     assert!(!is_disabled(&eval_skill(&attack(&["None", "Staff"]))?));

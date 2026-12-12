@@ -198,7 +198,7 @@ fn evaluate_passes(
         calculate_ailments_and_dots(&dot_inputs, out.as_deref_mut(), breakdown.map(|(_, b)| b));
     if let Some(out) = out {
         if dual_wield {
-            set_missing_hand_stats(out);
+            record_dual_wield_outputs(out);
         }
         out.skill =
             skill_state::skill_state(ctx, &passes, (is_attack, shield_attack, show_average), out);
@@ -209,7 +209,11 @@ fn evaluate_passes(
     summary
 }
 
-fn set_missing_hand_stats(out: &mut CalcOutput) {
+fn record_dual_wield_outputs(out: &mut CalcOutput) {
+    for stat in ["BleedChance", "PoisonChance", "IgniteChance"] {
+        let hand = |prefix| out.number(&format!("{prefix}.{stat}")).unwrap_or(0.0);
+        out.set(stat, hand("MainHand").midpoint(hand("OffHand")));
+    }
     for stat in AVERAGED_HAND_STATS {
         if out.number(stat).is_none() {
             out.set(stat, 0.0);
@@ -219,15 +223,13 @@ fn set_missing_hand_stats(out: &mut CalcOutput) {
 
 /// Stats that are 0 when neither of two hands has them, because they are the average of both
 /// (`combineStat` in `CalcOffence.lua`).
-const AVERAGED_HAND_STATS: [&str; 13] = [
+const AVERAGED_HAND_STATS: [&str; 11] = [
     "AccuracyHitChanceUncapped",
-    "BleedChance",
     "ChillDuration",
     "ChillEffectMod",
     "CritBifurcates",
     "FreezeChance",
     "ImpaleStoredDamage",
-    "PoisonChance",
     "PvpAverageDamage",
     "PvpTotalDPS",
     "ShockChance",

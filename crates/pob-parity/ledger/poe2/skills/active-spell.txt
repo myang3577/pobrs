@@ -1,5 +1,2 @@
 poe2/skills/active/Black Powder Blitz
-poe2/skills/active/Elemental Surge stat set 2
-poe2/skills/active/Gemini Surge stat set 2
-poe2/skills/active/Molten Shower
 poe2/skills/active/Temporal Rift

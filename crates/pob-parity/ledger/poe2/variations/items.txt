@@ -17,7 +17,6 @@ poe2/variations/items/b-PE53yEnGTe/7
 poe2/variations/items/b-PE53yEnGTe/all 2
 poe2/variations/items/b-PE53yEnGTe/colors 1
 poe2/variations/items/b-PE53yEnGTe/dis4
-poe2/variations/items/b-PE53yEnGTe/maces
 poe2/variations/items/b-PE53yEnGTe/ringhoi
 poe2/variations/items/b-PE53yEnGTe/solar
 poe2/variations/items/b-PE53yEnGTe/swap_two_disc
