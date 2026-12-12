@@ -187,7 +187,12 @@ pub(crate) fn prepared_export_document(
         }
     }
     match evaluation {
-        Ok(Some(output)) => export_doc.meta.player_stats = export_player_stats(&output),
+        Ok(Some(output)) => {
+            export_doc.meta.player_stats = export_player_stats(&output);
+            if let Some(exports) = &output.party_exports {
+                export_doc.party.set_exported(exports);
+            }
+        }
         Ok(None) => {}
         Err(_) => export_doc.meta.player_stats.clear(),
     }
@@ -226,7 +231,11 @@ pub(crate) fn build_to_xml(doc: &BuildDocument) -> String {
     if !notes.is_empty() {
         root = root.child(notes);
     }
-    root.child(party::party_element(&doc.party))
+    let import = Element::new("Import")
+        .attr("exportParty", doc.export_party)
+        .unmodelled_part(sections, "Import");
+    root.child(import)
+        .child(party::party_element(&doc.party))
         .unmodelled(sections)
         .render()
 }

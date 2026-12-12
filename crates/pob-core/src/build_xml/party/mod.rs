@@ -5,6 +5,7 @@
 
 mod allies;
 mod buffs;
+mod export;
 mod formatted;
 mod import;
 mod labels;
@@ -16,6 +17,7 @@ use serde::{Deserialize, Serialize};
 
 pub use self::allies::{AllyBuff, AllyEffects};
 pub use self::buffs::{BuffGroup, BuffList, PartyBuff};
+pub use self::export::{ExportedBuff, PartyExports, format_source_mod, format_tag, lua_tostring};
 pub use self::formatted::{FormattedMod, FormattedValue, TagValue};
 pub use self::import::{PartyImportError, import_party_buffs};
 pub use self::member::PartyMember;
@@ -42,7 +44,7 @@ pub enum PartyBox {
 }
 
 impl PartyBox {
-    /// All boxes in file order.
+    /// All boxes in file order, which is also the order of `<ExportedBuffs>`.
     pub const ALL: [Self; 7] = [
         Self::PartyMemberStats,
         Self::Aura,
@@ -136,6 +138,9 @@ pub struct PartySection {
     /// Whether the effects of the boxes apply. "Disable Party Effects" clears it, and "Rebuild
     /// All" sets it. Upstream keeps this state in memory only, so a load sets it.
     pub effects_enabled: bool,
+    /// The text of each box that the build exports, in [`PartyBox`] order. The calculation sets
+    /// it for a save, which writes `<ExportedBuffs>`. A load drops `<ExportedBuffs>`.
+    pub exported: Vec<(PartyBox, String)>,
     /// XML data of the element that the model does not read.
     #[serde(default, skip_serializing_if = "Unmodelled::is_empty")]
     pub unmodelled: Unmodelled,
@@ -149,6 +154,7 @@ impl Default for PartySection {
             append: false,
             show_advanced_tools: false,
             effects_enabled: true,
+            exported: Vec::new(),
             unmodelled: Unmodelled::default(),
         }
     }
@@ -183,6 +189,15 @@ impl PartySection {
         } else {
             PartyBuffs::default()
         }
+    }
+
+    /// Sets the text of the boxes that `exports` has, for a save.
+    pub fn set_exported(&mut self, exports: &PartyExports) {
+        self.exported = PartyBox::ALL
+            .into_iter()
+            .map(|b| (b, exports.text(b)))
+            .filter(|(_, text)| !text.is_empty())
+            .collect();
     }
 
     /// Stats shared by party members while party effects are enabled.

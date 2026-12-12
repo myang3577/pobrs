@@ -370,3 +370,32 @@ impl KeywordFlags {
         find_bits(&KEYWORD_FLAG_NAMES, name).map(Self)
     }
 }
+
+/// `modLib.formatFlags`: the names whose bits are all in `bits`, in order and separated by
+/// commas. `None` when no name matches.
+fn flag_names(tables: &[&[(&str, u64)]], bits: u64) -> Option<String> {
+    let mut names: Vec<&str> = tables
+        .iter()
+        .flat_map(|table| table.iter())
+        .filter(|(_, value)| bits & value == *value)
+        .map(|(name, _)| *name)
+        .collect();
+    names.sort_unstable();
+    (!names.is_empty()).then(|| names.join(","))
+}
+
+/// The upstream `ModFlag` names of `bits` in `game`, as `modLib.formatFlags` writes them.
+#[must_use]
+pub fn mod_flag_names(game: crate::Game, bits: u64) -> Option<String> {
+    let own: &[(&str, u64)] = match game {
+        crate::Game::Poe1 => &POE1_MOD_FLAG_NAMES,
+        crate::Game::Poe2 => &POE2_MOD_FLAG_NAMES,
+    };
+    flag_names(&[&SHARED_MOD_FLAG_NAMES, own], bits)
+}
+
+/// The upstream `KeywordFlag` names of `bits`, as `modLib.formatFlags` writes them.
+#[must_use]
+pub fn keyword_flag_names(bits: u64) -> Option<String> {
+    flag_names(&[&KEYWORD_FLAG_NAMES], bits)
+}

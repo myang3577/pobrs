@@ -2,6 +2,7 @@
 
 use std::collections::BTreeMap;
 
+use pob_core::build_xml::PartyExports;
 use pob_core::mod_db::ModQueryResult;
 use pob_core::skills::choices::SkillChoices;
 use pob_core::{FullDpsPart, FullDpsSkillRow, MINION_STAT_PREFIX, SkillState};
@@ -34,6 +35,9 @@ pub struct CalcOutput {
     pub flags: BTreeMap<String, bool>,
     /// Text stats.
     pub strings: BTreeMap<String, String>,
+    /// The buffs that the build exports for party members, with "Export Support" on
+    /// (`buffExports`).
+    pub party_exports: Option<PartyExports>,
     /// Spirit reservation by active-set skill group, in group order.
     pub group_spirit_reservations: Vec<GroupSpiritReservation>,
     /// Contributions from skills included in Full DPS.

@@ -25,9 +25,9 @@ pub use self::attr_text::attribute_text;
 pub use self::calcs_choices::CalcsChoices;
 pub use self::minion::{MinionChoice, MinionChoiceNames};
 pub use self::party::{
-    AllyBuff, AllyEffects, BuffGroup, BuffList, FormattedMod, FormattedValue, PartyBox, PartyBuff,
-    PartyBuffs, PartyDestination, PartyImportError, PartyMember, PartySection, TagValue,
-    import_party_buffs,
+    AllyBuff, AllyEffects, BuffGroup, BuffList, ExportedBuff, FormattedMod, FormattedValue,
+    PartyBox, PartyBuff, PartyBuffs, PartyDestination, PartyExports, PartyImportError, PartyMember,
+    PartySection, TagValue, format_source_mod, format_tag, import_party_buffs, lua_tostring,
 };
 use self::reader::Reader;
 pub use self::unmodelled::{CALCULATED_RESULTS, Unmodelled, XmlContent, XmlElement, part_key};
@@ -133,8 +133,11 @@ pub struct BuildDocument {
     pub notes: Option<String>,
     /// The `<Party>` section.
     pub party: PartySection,
+    /// Whether the build exports its buffs for party members ("Export Support" of the
+    /// Import/Export tab, `exportParty` of `<Import>`).
+    pub export_party: bool,
     /// XML data of the root element that the model does not read. Its parts are the sections
-    /// `Tree`, `Skills`, `Items`, `Config`, and `Notes`.
+    /// `Tree`, `Skills`, `Items`, `Config`, `Notes`, and `Import`.
     #[serde(default, skip_serializing_if = "Unmodelled::is_empty")]
     pub unmodelled: Unmodelled,
 }
@@ -650,6 +653,14 @@ fn read_document(mut root: Reader<'_, '_>, game: Game) -> Result<BuildDocument, 
         None => (1, Vec::new()),
     };
     let party_section = party::read_section(&mut root)?;
+    let export_party = match root.child("Import") {
+        Some(mut node) => {
+            let export_party = node.flag("exportParty", false);
+            parts.add_part("Import", node.unmodelled()?);
+            export_party
+        }
+        None => false,
+    };
     let notes = match root.child("Notes") {
         Some(node) => {
             let text = node.own_text();
@@ -672,6 +683,7 @@ fn read_document(mut root: Reader<'_, '_>, game: Game) -> Result<BuildDocument, 
         config_sets,
         notes,
         party: party_section,
+        export_party,
         unmodelled: Unmodelled {
             parts: parts.parts,
             ..root.unmodelled()?
