@@ -24,6 +24,8 @@ interface SkillGroupListProps {
   readonly ranker: ComponentProps<typeof SkillGroupCard>["ranker"];
   readonly edits: BuildEdits;
   readonly getGemTooltip: IpcClient["getGemTooltip"];
+  /** Opens the editor of the build planner note of a gem (`PoE` 2). */
+  readonly onEditGemNote?: ComponentProps<typeof SkillGroupCard>["onEditGemNote"];
 }
 
 /** Paste Group and the skill group cards, with one gem tooltip cache for all gem hover cards. */
@@ -36,6 +38,7 @@ function SkillGroupList({
   ranker,
   edits,
   getGemTooltip,
+  onEditGemNote,
 }: SkillGroupListProps): JSX.Element {
   const groups = build?.skills ?? [];
   const order = useMemo(
@@ -74,6 +77,7 @@ function SkillGroupList({
           onRemoveGem={edits.handleRemoveGem}
           onUpdateGem={edits.handleUpdateGem}
           onSetGemSkillPart={edits.handleSetGemSkillPart}
+          onEditGemNote={onEditGemNote}
         />
       ))}
     </GemTooltipProvider>

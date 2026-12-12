@@ -17,6 +17,7 @@ const VALID_BUILD_VIEW = {
   ascend_class_name: null,
   bandit: null,
   beast_companions: [],
+  build_planner_generated_item_text: true,
   can_redo: false,
   can_undo: true,
   character_runes: [],

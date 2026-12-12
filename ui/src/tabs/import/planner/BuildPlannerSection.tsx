@@ -6,7 +6,9 @@
 
 import { AUTHOR_PLACEHOLDER, NAME_PLACEHOLDER, useBuildPlanner } from "./use-build-planner";
 import type { BuildPlannerCommands } from "../../../backend/types/build-files";
+import type { BuildPlannerDraft } from "./use-build-planner";
 import type { BuildView } from "../../../backend/types";
+import type { DraftSlot } from "../../../state/use-tab-drafts";
 import type { JSX } from "react";
 import { PlannerMessage } from "./PlannerMessage";
 import { PlannerPathControls } from "./PlannerPathControls";
@@ -15,11 +17,23 @@ import { PlannerSets } from "./PlannerSets";
 interface BuildPlannerSectionProps {
   readonly build: BuildView;
   readonly commands: BuildPlannerCommands;
+  /** Where the controls stay when the workspace unmounts the tab. */
+  readonly draftSlot: DraftSlot<BuildPlannerDraft>;
+  /** The build generation that the kept controls belong to. */
+  readonly draftScope: string;
+  /** Sets whether an item slot without a note gets generated item text. The build keeps it. */
+  readonly onSetGeneratedItemText: (on: boolean) => Promise<boolean>;
 }
 
 /** Export of a `PoE` 2 build to the build planner of the game (upstream `ImportTab.lua`). */
-function BuildPlannerSection({ build, commands }: BuildPlannerSectionProps): JSX.Element {
-  const planner = useBuildPlanner(commands, build);
+function BuildPlannerSection({
+  build,
+  commands,
+  draftSlot,
+  draftScope,
+  onSetGeneratedItemText,
+}: BuildPlannerSectionProps): JSX.Element {
+  const planner = useBuildPlanner(commands, build, { scope: draftScope, slot: draftSlot });
   const { form, update, path, message } = planner;
   const cannotExport = path.path === "";
   return (
@@ -55,9 +69,9 @@ function BuildPlannerSection({ build, commands }: BuildPlannerSectionProps): JSX
       <label title="For items without a note, generate a note that contains the current mods, item name and item base">
         <input
           type="checkbox"
-          checked={form.generatedItemText}
+          checked={build.build_planner_generated_item_text}
           onChange={(event) => {
-            update({ generatedItemText: event.target.checked });
+            void onSetGeneratedItemText(event.target.checked);
           }}
         />
         Generated text for empty item notes

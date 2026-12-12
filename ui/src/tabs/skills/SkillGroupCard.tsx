@@ -5,7 +5,6 @@
 /* oxlint-disable eslint/no-magic-numbers */
 
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
-/* oxlint-disable typescript/prefer-readonly-parameter-types */
 
 import type {
   AddGemInput,
@@ -18,13 +17,13 @@ import type {
 import type { ComponentProps, JSX } from "react";
 import { AddGemForm } from "./AddGemForm";
 import type { GameList } from "../use-game-list";
-import { GemRow } from "./gem-row/GemRow";
+import { GemList } from "./gem-row/GemList";
+import type { GemRow } from "./gem-row/GemRow";
 import { ImbuedSupportField } from "./ImbuedSupportField";
 import { SkillGroupActions } from "./controls/SkillGroupActions";
 import { SkillGroupControls } from "./controls/SkillGroupControls";
 import type { SkillGroupOrder } from "./controls/SkillGroupActions";
 import { statusBadge } from "../../shared/status-badge";
-import { withKeys } from "../with-keys";
 
 function groupTitle(group: SkillGroupView): string {
   // A blank label shows the skill, as upstream's `displayLabel` (`CalcSetup.lua:1990-2001`).
@@ -98,6 +97,7 @@ interface SkillGroupCardProps {
   readonly onRemoveGem: (groupIndex: number, gemIndex: number) => Promise<boolean>;
   readonly onUpdateGem: (input: UpdateGemInput) => Promise<boolean>;
   readonly onSetGemSkillPart: ComponentProps<typeof GemRow>["onSetGemSkillPart"];
+  readonly onEditGemNote?: ComponentProps<typeof GemRow>["onEditNote"];
 }
 
 /** One skill group with its gems, Main badge, order and Full DPS controls, and Add Gem form. */
@@ -120,6 +120,7 @@ function SkillGroupCard({
   onRemoveGem,
   onUpdateGem,
   onSetGemSkillPart,
+  onEditGemNote,
 }: SkillGroupCardProps): JSX.Element {
   const badge = statusBadge(group.enabled, "Enabled", "Disabled");
   const title = groupTitle(group);
@@ -173,21 +174,16 @@ function SkillGroupCard({
           onSetImbuedSupport={onSetImbuedSupport}
         />
       )}
-      <ul>
-        {withKeys(group.gems, (gem) => gem.name_spec).map(({ key, item: gem }, gemIndex) => (
-          <GemRow
-            key={key}
-            game={game}
-            gem={gem}
-            groupIndex={groupIndex}
-            gemIndex={gemIndex}
-            onToggleGem={onToggleGem}
-            onUpdateGem={onUpdateGem}
-            onSetGemSkillPart={onSetGemSkillPart}
-            onRemoveGem={onRemoveGem}
-          />
-        ))}
-      </ul>
+      <GemList
+        game={game}
+        gems={group.gems}
+        groupIndex={groupIndex}
+        onToggleGem={onToggleGem}
+        onUpdateGem={onUpdateGem}
+        onSetGemSkillPart={onSetGemSkillPart}
+        onRemoveGem={onRemoveGem}
+        onEditNote={onEditGemNote}
+      />
       {(group.granted_by === null || game === "poe2") && (
         <AddGemForm
           groupIndex={groupIndex}

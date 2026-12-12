@@ -59,7 +59,8 @@ interface SharedItemCommands {
 }
 
 /** The commands of saved builds, build files, and links to build sites. */
-interface BuildFileCommands extends SharedItemCommands, BuildPlannerCommands {
+interface BuildFileCommands
+  extends SharedItemCommands, BuildPlannerCommands, BuildPlannerNoteCommands {
   /** Quits the desktop app. It asks first when the build has unsaved changes. */
   closeApp: () => Promise<void>;
   /** The build site link in pasted text. `undefined` when it is not a link. Downloads nothing. */
@@ -153,9 +154,38 @@ interface BuildPlannerCommands {
   openBuildPlannerFolder: (path: string) => Promise<void>;
 }
 
+/** What a note of the build planner belongs to. */
+type PlannerNoteTarget =
+  | { readonly kind: "gem"; readonly group_index: number; readonly gem_index: number }
+  | { readonly kind: "slot"; readonly slot: string }
+  | { readonly kind: "node"; readonly node_id: number };
+
+/** A note of the build planner, as its editor shows it. */
+interface PlannerNote {
+  /** Text of the note. Empty when there is none. */
+  readonly note: string;
+  /** Generated text of the item in a slot, which the editor can insert. */
+  readonly generated_text: string | null;
+}
+
+/**
+ * The notes of gems, item slots, and passive nodes, and the setting of generated item text, that
+ * the build keeps for its build planner files.
+ */
+interface BuildPlannerNoteCommands {
+  buildPlannerNote: (target: PlannerNoteTarget) => Promise<PlannerNote>;
+  /** Sets the note of the target. An empty note removes it. */
+  setBuildPlannerNote: (target: PlannerNoteTarget, note: string) => Promise<BuildView>;
+  /** Sets whether an item slot without a note gets generated item text. */
+  setBuildPlannerGeneratedItemText: (on: boolean) => Promise<BuildView>;
+}
+
 export type {
   BuildFileCommands,
   BuildPlannerCommands,
+  BuildPlannerNoteCommands,
+  PlannerNote,
+  PlannerNoteTarget,
   BuildPlannerFile,
   BuildPlannerSets,
   BuildPlannerText,

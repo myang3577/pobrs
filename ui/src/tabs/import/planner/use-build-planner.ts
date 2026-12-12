@@ -11,8 +11,9 @@ import type {
   BuildPlannerSets,
   BuildPlannerText,
 } from "../../../backend/types/build-files";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { BuildView } from "../../../backend/types";
+import type { DraftSlot } from "../../../state/use-tab-drafts";
 import type { PlannerMessage } from "./planner-actions";
 import { plannerActions } from "./planner-actions";
 
@@ -25,8 +26,16 @@ interface BuildPlannerForm {
   readonly name: string;
   readonly author: string;
   readonly description: string;
-  readonly generatedItemText: boolean;
   readonly sets: BuildPlannerSets;
+}
+
+/** The controls of the section, which stay when the workspace unmounts the tab. */
+interface BuildPlannerDraft {
+  readonly form: BuildPlannerForm;
+  /** The sets of the build that `form.sets` belongs to. */
+  readonly setsKey: string;
+  readonly path: string;
+  readonly showFullPath: boolean;
 }
 
 /** The first set of each kind, which upstream selects when the sets change. */
@@ -43,6 +52,15 @@ function setsKey(build: BuildView): string {
   return JSON.stringify([tree_specs, skill_sets, item_sets]);
 }
 
+function initialDraft(build: BuildView): BuildPlannerDraft {
+  return {
+    form: { author: "", description: "", name: "", sets: firstSets(build) },
+    path: "",
+    setsKey: setsKey(build),
+    showFullPath: false,
+  };
+}
+
 function orPlaceholder(value: string, placeholder: string): string {
   if (value === "") {
     return placeholder;
@@ -50,11 +68,11 @@ function orPlaceholder(value: string, placeholder: string): string {
   return value;
 }
 
-function plannerText(form: BuildPlannerForm): BuildPlannerText {
+function plannerText(form: BuildPlannerForm, generatedItemText: boolean): BuildPlannerText {
   return {
     author: orPlaceholder(form.author, AUTHOR_PLACEHOLDER),
     description: form.description,
-    generated_item_text: form.generatedItemText,
+    generated_item_text: generatedItemText,
     name: orPlaceholder(form.name, NAME_PLACEHOLDER),
   };
 }
@@ -68,18 +86,18 @@ interface PlannerPath {
 /** The save path: it follows the build name and the tree spec, in the directory of the path. */
 function usePlannerPath(
   commands: BuildPlannerCommands,
-  name: string,
-  treeSpec: number,
+  draft: BuildPlannerDraft,
+  update: (change: Partial<BuildPlannerDraft>) => void,
 ): PlannerPath {
-  const [pathValue, setPathValue] = useState("");
   // The effect that follows the name reads the latest path without running when it changes.
-  const pathRef = useRef("");
+  const pathRef = useRef(draft.path);
   const [displayPath, setDisplayPath] = useState("");
   function setPath(next: string): void {
     pathRef.current = next;
-    setPathValue(next);
+    update({ path: next });
   }
-  const buildName = orPlaceholder(name, NAME_PLACEHOLDER);
+  const buildName = orPlaceholder(draft.form.name, NAME_PLACEHOLDER);
+  const treeSpec = draft.form.sets.tree_spec;
   useEffect(() => {
     let active = true;
     const current = pathRef.current || undefined;
@@ -87,17 +105,17 @@ function usePlannerPath(
       const next = await commands.buildPlannerFilePath(buildName, treeSpec, current);
       if (active) {
         pathRef.current = next;
-        setPathValue(next);
+        update({ path: next });
       }
     })();
     return (): void => {
       active = false;
     };
-  }, [commands, buildName, treeSpec]);
+  }, [commands, buildName, treeSpec, update]);
   useEffect(() => {
     let active = true;
     void (async (): Promise<void> => {
-      const shown = await commands.buildPlannerDisplayPath(pathValue);
+      const shown = await commands.buildPlannerDisplayPath(draft.path);
       if (active) {
         setDisplayPath(shown);
       }
@@ -105,8 +123,44 @@ function usePlannerPath(
     return (): void => {
       active = false;
     };
-  }, [commands, pathValue]);
-  return { displayPath, path: pathValue, setPath };
+  }, [commands, draft.path]);
+  return { displayPath, path: draft.path, setPath };
+}
+
+/** Where the section keeps its controls: a slot of the workbench, for one build. */
+interface KeptPlanner {
+  readonly slot: DraftSlot<BuildPlannerDraft>;
+  /** The build generation. */
+  readonly scope: string;
+}
+
+/** The controls of the section, kept in `kept` so that a tab switch does not reset them. */
+function usePlannerDraft(
+  build: BuildView,
+  kept: KeptPlanner,
+): readonly [BuildPlannerDraft, (change: Partial<BuildPlannerDraft>) => void] {
+  const { slot, scope } = kept;
+  const [draft, setDraft] = useState<BuildPlannerDraft>(
+    () => slot.read(scope) ?? initialDraft(build),
+  );
+  const update = useCallback(
+    (change: Partial<BuildPlannerDraft>) => {
+      setDraft((current) => {
+        const next = { ...current, ...change };
+        slot.write(scope, next);
+        return next;
+      });
+    },
+    [slot, scope],
+  );
+  // Upstream selects the first sets again when the sets of the build change.
+  const key = setsKey(build);
+  if (draft.setsKey !== key) {
+    const next = { ...draft, form: { ...draft.form, sets: firstSets(build) }, setsKey: key };
+    slot.write(scope, next);
+    setDraft(next);
+  }
+  return [draft, update];
 }
 
 interface BuildPlanner {
@@ -122,21 +176,14 @@ interface BuildPlanner {
   readonly openFolder: () => Promise<void>;
 }
 
-function useBuildPlanner(commands: BuildPlannerCommands, build: BuildView): BuildPlanner {
-  const [form, setForm] = useState<BuildPlannerForm>(() => ({
-    author: "",
-    description: "",
-    generatedItemText: true,
-    name: "",
-    sets: firstSets(build),
-  }));
-  const [key, setKey] = useState(() => setsKey(build));
-  if (key !== setsKey(build)) {
-    setKey(setsKey(build));
-    setForm({ ...form, sets: firstSets(build) });
-  }
-  const path = usePlannerPath(commands, form.name, form.sets.tree_spec);
-  const [showFullPath, setShowFullPath] = useState(false);
+function useBuildPlanner(
+  commands: BuildPlannerCommands,
+  build: BuildView,
+  kept: KeptPlanner,
+): BuildPlanner {
+  const [draft, updateDraft] = usePlannerDraft(build, kept);
+  const { form, showFullPath } = draft;
+  const path = usePlannerPath(commands, draft, updateDraft);
   const [message, setMessage] = useState<PlannerMessage>();
   const actions = plannerActions({
     commands,
@@ -145,7 +192,7 @@ function useBuildPlanner(commands: BuildPlannerCommands, build: BuildView): Buil
     setMessage,
     sets: form.sets,
     showFullPath,
-    text: plannerText(form),
+    text: plannerText(form, build.build_planner_generated_item_text),
   });
   return {
     clearMessage: () => {
@@ -157,13 +204,15 @@ function useBuildPlanner(commands: BuildPlannerCommands, build: BuildView): Buil
     message,
     openFolder: actions.openFolder,
     path,
-    setShowFullPath,
+    setShowFullPath: (show) => {
+      updateDraft({ showFullPath: show });
+    },
     showFullPath,
     update: (change) => {
-      setForm({ ...form, ...change });
+      updateDraft({ form: { ...form, ...change } });
     },
   };
 }
 
 export { AUTHOR_PLACEHOLDER, NAME_PLACEHOLDER, useBuildPlanner };
-export type { BuildPlanner };
+export type { BuildPlanner, BuildPlannerDraft };

@@ -6,11 +6,16 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/require-await */
 
+// Tauri payloads use null for Option::None.
+/* oxlint-disable unicorn/no-null */
+
 import type {
   BuildPlannerCommands,
   BuildPlannerFile,
+  BuildPlannerNoteCommands,
   BuildPlannerWrite,
 } from "../types/build-files";
+import type { SharedItemMockContext } from "./mock-shared";
 
 /** Directory of the game in the mock home directory. */
 const MOCK_DIR = "/home/exile/Documents/My Games/Path of Exile 2/BuildPlanner/";
@@ -49,6 +54,35 @@ function shown(path: string): BuildPlannerFile {
   return { display_path: displayPath(path), path };
 }
 
+/** The mock of the note commands. It keeps the notes in memory, by target. */
+function createBuildPlannerNoteMocks({
+  requireBuild,
+  edit,
+}: SharedItemMockContext): BuildPlannerNoteCommands {
+  const notes = new Map<string, string>();
+  return {
+    buildPlannerNote: async (target) => {
+      requireBuild();
+      const note = notes.get(JSON.stringify(target)) ?? "";
+      if (target.kind === "slot") {
+        return { generated_text: `Generated text of ${target.slot}`, note };
+      }
+      return { generated_text: null, note };
+    },
+    setBuildPlannerGeneratedItemText: async (on) =>
+      edit((build) => ({ ...build, build_planner_generated_item_text: on })),
+    setBuildPlannerNote: async (target, note) => {
+      requireBuild();
+      if (note === "") {
+        notes.delete(JSON.stringify(target));
+      } else {
+        notes.set(JSON.stringify(target), note);
+      }
+      return edit((build) => ({ ...build }));
+    },
+  };
+}
+
 /** The mock of the commands. `requireBuild` throws when no build is active. */
 function createBuildPlannerMocks(requireBuild: () => unknown): BuildPlannerCommands {
   const written = new Set<string>();
@@ -85,4 +119,4 @@ function createBuildPlannerMocks(requireBuild: () => unknown): BuildPlannerComma
   };
 }
 
-export { createBuildPlannerMocks };
+export { createBuildPlannerMocks, createBuildPlannerNoteMocks };

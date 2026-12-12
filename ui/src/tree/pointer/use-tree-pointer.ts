@@ -82,8 +82,13 @@ interface TreePointerOptions {
   readonly setView: Dispatch<SetStateAction<ViewTransform | undefined>>;
   /** Called with the id of a node that the user clicks. */
   readonly onNodeClick: (nodeId: number) => void;
-  /** Called when the user right-clicks a node. Returning `true` suppresses the browser menu. */
-  readonly onNodeContextMenu?: ((node: TreeNodeView, point: Point) => boolean) | undefined;
+  /**
+   * Called when the user right-clicks a node, with whether Shift is down. Returning `true`
+   * suppresses the browser menu.
+   */
+  readonly onNodeContextMenu?:
+    | ((node: TreeNodeView, point: Point, shiftKey: boolean) => boolean)
+    | undefined;
   /** Called when wheel zoom or drag pan moves the canvas viewport. */
   readonly onViewportChange?: (() => void) | undefined;
 }
@@ -169,7 +174,7 @@ function handlePointerContextMenu(
   }
   const point = localPoint(event);
   const node = nodeAtPoint(options, point);
-  if (node !== undefined && options.onNodeContextMenu(node, point)) {
+  if (node !== undefined && options.onNodeContextMenu(node, point, event.shiftKey)) {
     event.preventDefault();
   }
 }

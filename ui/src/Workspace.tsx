@@ -84,6 +84,8 @@ const PANELS: Readonly<Record<Tab, (props: WorkspaceProps) => JSX.Element>> = {
       }}
       links={workbench}
       buildPlanner={workbench}
+      plannerDraft={workbench.drafts.buildPlanner}
+      onSetPlannerGeneratedItemText={workbench.edits.handleSetBuildPlannerGeneratedItemText}
       onExport={workbench.edits.handleExport}
       onImport={onImport}
       onLoadData={workbench.handleLoadData}

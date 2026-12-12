@@ -15,6 +15,7 @@ import { SetSelector } from "./sets/SetSelector";
 import { SkillGroupList } from "./skills/controls/SkillGroupList";
 import { useGameList } from "./use-game-list";
 import { useMemo } from "react";
+import { usePlannerNoteEditor } from "../shared/planner-note/use-planner-note";
 
 interface SkillsTabProps {
   readonly assetRevision?: number | undefined;
@@ -28,6 +29,14 @@ interface SkillsTabProps {
   readonly rankGems: RankGems;
   /** Changes with each build edit. */
   readonly buildRevision: number;
+}
+
+/** `handler` for a `PoE` 2 build. Only `PoE` 2 builds have build planner notes. */
+function poe2Only<THandler>(build: BuildView | undefined, handler: THandler): THandler | undefined {
+  if (build?.game === "poe2") {
+    return handler;
+  }
+  return undefined;
 }
 
 /** Skill groups of the active skill set with add, paste, order, delete, and add gem controls. */
@@ -47,6 +56,11 @@ function SkillsTab({
     () => ({ buildRevision, game, rank: rankGems }),
     [buildRevision, game, rankGems],
   );
+  const notes = usePlannerNoteEditor(edits);
+  function handleEditGemNote(groupIndex: number, gemIndex: number): void {
+    const name = build?.skills[groupIndex]?.gems[gemIndex]?.name_spec ?? "";
+    notes.edit({ gem_index: gemIndex, group_index: groupIndex, kind: "gem" }, `Note: ${name}`);
+  }
   return (
     <section aria-label="Skills" className="tab-panel">
       <SetSelector
@@ -70,7 +84,9 @@ function SkillsTab({
         ranker={ranker}
         edits={edits}
         getGemTooltip={getGemTooltip}
+        onEditGemNote={poe2Only(build, handleEditGemNote)}
       />
+      {notes.element}
     </section>
   );
 }

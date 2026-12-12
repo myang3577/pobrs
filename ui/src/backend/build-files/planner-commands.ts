@@ -3,7 +3,9 @@
 import type {
   BuildPlannerCommands,
   BuildPlannerFile,
+  BuildPlannerNoteCommands,
   BuildPlannerWrite,
+  PlannerNote,
 } from "../types/build-files";
 import {
   expectArray,
@@ -13,6 +15,7 @@ import {
   invalidResponse,
 } from "../validate/primitives";
 import type { Invoke } from "../ipc-commands";
+import { parseBuildView } from "../validate/build-view";
 
 function parseText(value: unknown, command: string): string {
   if (typeof value !== "string") {
@@ -42,7 +45,18 @@ function parseWrite(value: unknown, command: string): BuildPlannerWrite {
   return { errors, files, kind };
 }
 
-function createBuildPlannerCommands(invoke: Invoke): BuildPlannerCommands {
+function parseNote(value: unknown, command: string): PlannerNote {
+  const obj = expectRecord(value, command, "note");
+  const generated = obj["generated_text"];
+  if (generated !== null && typeof generated !== "string") {
+    throw invalidResponse(command, "expected generated_text to be a string or null");
+  }
+  return { generated_text: generated, note: expectString(obj, "note", command) };
+}
+
+function createBuildPlannerCommands(
+  invoke: Invoke,
+): BuildPlannerCommands & BuildPlannerNoteCommands {
   return {
     buildPlannerDisplayPath: async (path) =>
       parseText(
@@ -54,6 +68,8 @@ function createBuildPlannerCommands(invoke: Invoke): BuildPlannerCommands {
         await invoke("build_planner_file_path", { current, name, treeSpec }),
         "build_planner_file_path",
       ),
+    buildPlannerNote: async (target) =>
+      parseNote(await invoke("build_planner_note", { target }), "build_planner_note"),
     exportBuildPlannerFile: async ({ path, text, sets, overwrite }) =>
       parseWrite(
         await invoke("export_build_planner_file", { overwrite, path, sets, text }),
@@ -67,6 +83,16 @@ function createBuildPlannerCommands(invoke: Invoke): BuildPlannerCommands {
     openBuildPlannerFolder: async (path) => {
       await invoke("open_build_planner_folder", { path });
     },
+    setBuildPlannerGeneratedItemText: async (on) =>
+      parseBuildView(
+        await invoke("set_build_planner_generated_item_text", { on }),
+        "set_build_planner_generated_item_text",
+      ),
+    setBuildPlannerNote: async (target, note) =>
+      parseBuildView(
+        await invoke("set_build_planner_note", { note, target }),
+        "set_build_planner_note",
+      ),
   };
 }
 

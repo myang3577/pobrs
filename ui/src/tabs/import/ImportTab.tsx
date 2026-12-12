@@ -5,6 +5,7 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
 import type { AppStatus, BuildView, ExportedBuild, Game, PickRequest } from "../../backend/types";
+import type { ComponentProps, JSX } from "react";
 import { GAMES, GAME_LABELS } from "../../shared/game-labels";
 import { BuildInputForm } from "./BuildInputForm";
 import type { BuildInputFormProps } from "./BuildInputForm";
@@ -12,7 +13,6 @@ import type { BuildPlannerCommands } from "../../backend/types/build-files";
 import { BuildPlannerSection } from "./planner/BuildPlannerSection";
 import { DataDirForm } from "./DataDirForm";
 import { ExportSection } from "./ExportSection";
-import type { JSX } from "react";
 import { WarningList } from "../WarningList";
 import { errorMessage } from "../../backend/ipc";
 import { useState } from "react";
@@ -36,6 +36,9 @@ interface ImportTabProps {
   readonly links: BuildInputFormProps["links"];
   /** Commands of the build planner files of `PoE` 2. */
   readonly buildPlanner: BuildPlannerCommands;
+  /** Where the build planner controls stay when the workspace unmounts the tab. */
+  readonly plannerDraft: ComponentProps<typeof BuildPlannerSection>["draftSlot"];
+  readonly onSetPlannerGeneratedItemText: (on: boolean) => Promise<boolean>;
   readonly onExport: () => Promise<boolean>;
   readonly onImport: (input: string) => void;
   readonly onLoadData: (game: Game, dir: string) => Promise<void>;
@@ -112,6 +115,8 @@ function ImportTab({
   files,
   links,
   buildPlanner,
+  plannerDraft,
+  onSetPlannerGeneratedItemText,
   onExport,
   onImport,
   onLoadData,
@@ -161,7 +166,14 @@ function ImportTab({
         onSaveXmlFile={handleSaveXmlFile}
       />
       {build?.game === "poe2" && (
-        <BuildPlannerSection key={buildGeneration} build={build} commands={buildPlanner} />
+        <BuildPlannerSection
+          key={buildGeneration}
+          build={build}
+          commands={buildPlanner}
+          draftSlot={plannerDraft}
+          draftScope={String(buildGeneration)}
+          onSetGeneratedItemText={onSetPlannerGeneratedItemText}
+        />
       )}
       <h2>Game data</h2>
       {GAMES.map((game) => (

@@ -251,6 +251,8 @@ interface BuildView {
   readonly visible_config_options: readonly string[];
   readonly custom_mod_blocks: readonly CustomModBlockView[];
   readonly notes: string;
+  /** Whether an item slot without a note gets generated text in a build planner file. */
+  readonly build_planner_generated_item_text: boolean;
   readonly allocated_nodes: readonly number[];
   readonly allocation_counts: AllocationCounts;
   readonly mastery_effects: Readonly<Record<string, number>>;

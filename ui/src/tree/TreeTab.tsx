@@ -163,6 +163,7 @@ function TreeTab(props: TreeTabProps): JSX.Element {
           onSetMasteryEffect={props.onSetMasteryEffect}
           previewMasteryEffect={props.previewMasteryEffect}
           onSetTreeJewel={onSetTreeJewel}
+          onEditNodeNote={props.onEditNodeNote}
           onPreviewNode={props.onPreviewNode}
           onPreviewPath={props.onPreviewPath}
           computeNodePower={props.computeNodePower}

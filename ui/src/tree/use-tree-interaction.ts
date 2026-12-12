@@ -13,6 +13,7 @@ import type {
   NodeDiffPreview,
   TreeGraphView,
   TreeJewelSocketView,
+  TreeNodeView,
 } from "../backend/types";
 import {
   MAIN_WEAPON_SET,
@@ -63,6 +64,11 @@ interface TreeCanvasProps {
     | ((nodeId: number, effectId: number) => Promise<NodeDiffPreview>)
     | undefined;
   readonly onSetTreeJewel?: ((nodeId: number, itemId: number | null) => void) | undefined;
+  /**
+   * Opens the editor of the build planner note of a node, on Shift + right-click
+   * (`PassiveTreeView.lua:577`). Only `PoE` 2 nodes have one.
+   */
+  readonly onEditNodeNote?: ((node: TreeNodeView) => void) | undefined;
   readonly onPreviewNode?:
     | ((nodeId: number, weaponSet: AllocMode) => Promise<NodeDiffPreview>)
     | undefined;
@@ -144,8 +150,15 @@ function useTreeInteraction(
       socketPopover.handleClose();
       choices.handleNodeClick(nodeId);
     },
-    onNodeContextMenu: (node, point) =>
-      choices.handleNodeContextMenu(node) || socketPopover.handleNodeContextMenu(node, point),
+    onNodeContextMenu: (node, point, shiftKey) => {
+      if (shiftKey && props.onEditNodeNote !== undefined) {
+        props.onEditNodeNote(node);
+        return true;
+      }
+      return (
+        choices.handleNodeContextMenu(node) || socketPopover.handleNodeContextMenu(node, point)
+      );
+    },
     onViewportChange: socketPopover.handleClose,
     setView: controls.setView,
     skipHiddenClassStarts: hitOptions.skipHiddenClassStarts,
