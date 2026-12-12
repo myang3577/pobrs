@@ -5,6 +5,7 @@ import type { JSX, RefObject } from "react";
 import { TREE_KEY_HELP, useTreeShortcuts } from "./toolbar/use-tree-view";
 import type { TreeCanvasProps, TreeInteraction } from "./use-tree-interaction";
 import { NodeChoicePickers } from "./choices/NodeChoicePickers";
+import type { NodePowerResult } from "../backend/types";
 import type { TreeDrawing } from "./use-tree-drawing";
 import { TreeOverlay } from "./overlay/TreeOverlay";
 import { TreeToolbar } from "./toolbar/TreeToolbar";
@@ -16,6 +17,16 @@ const EMPTY_MASTERY_EFFECTS: Readonly<Record<string, number>> = {};
 const NO_NODES: readonly number[] = [];
 const NO_JEWEL_RADII: TreeDrawing["jewelRadii"] = new Map();
 const NO_CLUSTER_SOCKETS: TreeDrawing["clusterSockets"] = new Set();
+
+/** The heatmap result and the label of its stat, for the tooltip. */
+function heatmapPower(
+  power: TreeInteraction["power"],
+): { readonly result: NodePowerResult; readonly label: string } | undefined {
+  if (power.result === undefined) {
+    return undefined;
+  }
+  return { label: power.label, result: power.result };
+}
 
 function useCanvasDrawing(
   canvasRef: RefObject<HTMLCanvasElement | null>,
@@ -95,7 +106,7 @@ function TreeCanvas(props: TreeCanvasProps): JSX.Element {
           annotations={props.annotations}
           jewelSockets={props.jewelSockets}
           jewelItems={props.jewelItems}
-          power={state.power.result}
+          power={heatmapPower(state.power)}
           report={report.panel}
           masteryEffects={props.masteryEffects ?? EMPTY_MASTERY_EFFECTS}
           selectedMastery={choices.mastery.selectedMastery}

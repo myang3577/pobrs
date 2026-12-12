@@ -13,7 +13,7 @@ import { useCallback, useMemo, useState } from "react";
 import { MAIN_WEAPON_SET } from "../../backend/ipc";
 import { shortestPathToAllocated } from "./tree-path";
 import { useNodeDiff } from "../overlay/use-node-diff";
-import { usePowerWithReport } from "../overlay/use-power-report";
+import { usePowerWithReport } from "../overlay/power/use-power-report";
 
 /** Counts only the unallocated nodes in a path, excluding already-allocated promoted nodes. */
 function countUnallocatedNodes(path: readonly number[], allocated: ReadonlySet<number>): number {
@@ -160,6 +160,7 @@ interface TreePreviewAndPowerOptions extends Omit<PathPreviewOptions, "revision"
   readonly buildGeneration: number | undefined;
   readonly buildRevision: number;
   readonly computeNodePower: IpcClient["computeNodePower"] | undefined;
+  readonly game: Game;
   readonly onCenter: (node: { readonly x: number; readonly y: number }) => void;
   readonly tree: TreeGraphView;
 }
@@ -178,7 +179,13 @@ function useTreePreviewAndPower(options: TreePreviewAndPowerOptions): {
   const allocatedKey = useMemo(() => allocated.join(","), [allocated]);
   const revision = `${buildRevision}:${allocatedKey}:${allocMode}`;
   const { power, report } = usePowerWithReport(
-    { allocMode, compute: options.computeNodePower, enabled: hasBuild, revision },
+    {
+      allocMode,
+      compute: options.computeNodePower,
+      enabled: hasBuild,
+      game: options.game,
+      revision,
+    },
     {
       allocated: allocatedSet,
       buildGeneration,

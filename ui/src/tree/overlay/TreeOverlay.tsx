@@ -17,13 +17,19 @@ import type {
 import { useEffect, useState } from "react";
 import type { Hover } from "../pointer/use-tree-pointer";
 import { MasterySelector } from "./MasterySelector";
-import type { NodePowerDetail } from "./PowerDetails";
-import { PowerReportPanel } from "./PowerReportPanel";
+import type { NodePowerDetail } from "./power/PowerDetails";
+import { PowerReportPanel } from "./power/PowerReportPanel";
 import type { Size } from "../tree-geometry";
 import { SocketJewelPopover } from "./tools/SocketJewelPopover";
 import type { SocketPopoverTarget } from "./tools/SocketJewelPopover";
 import type { TreeAnnotationIndex } from "../draw/annotations";
 import { TreeTooltip } from "./TreeTooltip";
+
+/** The result of the power heatmap and the label of its stat. */
+interface HeatmapPower {
+  readonly result: NodePowerResult;
+  readonly label: string;
+}
 
 interface TreeOverlayProps {
   readonly hover: Hover | undefined;
@@ -35,8 +41,8 @@ interface TreeOverlayProps {
   readonly jewelSockets?: readonly TreeJewelSocketView[] | undefined;
   /** Jewel items of the active build. */
   readonly jewelItems?: readonly JewelItemView[] | undefined;
-  /** The active power heatmap. Its candidates show their power in the tooltip. */
-  readonly power?: NodePowerResult | undefined;
+  /** The active power heatmap. Its nodes show their power in the tooltip. */
+  readonly power?: HeatmapPower | undefined;
   /** The power report drawer. Hidden when `undefined`. */
   readonly report?: ComponentProps<typeof PowerReportPanel>["report"] | undefined;
   readonly masteryEffects: Readonly<Record<string, number>>;
@@ -119,13 +125,16 @@ function takenOtherMasteryIds(
 
 function hoveredPower(
   hover: Hover | undefined,
-  power: NodePowerResult | undefined,
+  power: HeatmapPower | undefined,
 ): NodePowerDetail | undefined {
-  const entry = power?.entries.find((each) => each.node_id === hover?.node.id);
+  // A mastery shows its best effect.
+  const [entry] = (power?.result.entries ?? [])
+    .filter((each) => each.node_id === hover?.node.id)
+    .toSorted((left, right) => right.power - left.power);
   if (power === undefined || entry === undefined) {
     return undefined;
   }
-  return { baseline: power.baseline_value, entry, stat: power.stat };
+  return { entry, label: power.label };
 }
 
 function hoveredSocketedJewel(

@@ -6,8 +6,8 @@ import type {
   BuildView,
   IpcClient,
   NodeDiffPreview,
+  NodePowerRequest,
   PickRequest,
-  PowerStat,
   RankAnointsInput,
 } from "./types";
 import { parseAnointRankResult, parseNodePowerResult, parseTreeUrl } from "./validate/node-power";
@@ -62,11 +62,8 @@ function createPassiveCommands(invoke: Invoke, edit: EditCommand): PassiveComman
         await invoke("compare_tree_specs", { baseSpecIndex, targetSpecIndex }),
         "compare_tree_specs",
       ),
-    computeNodePower: async (stat: PowerStat, weaponSet: AllocMode) =>
-      parseNodePowerResult(
-        await invoke("compute_node_power", { stat, weaponSet }),
-        "compute_node_power",
-      ),
+    computeNodePower: async (request: NodePowerRequest) =>
+      parseNodePowerResult(await invoke("compute_node_power", { request }), "compute_node_power"),
     exportActiveTreeUrl: async () =>
       parseTreeUrl(await invoke("export_active_tree_url"), "export_active_tree_url"),
     findTimelessSeeds: async (request) =>

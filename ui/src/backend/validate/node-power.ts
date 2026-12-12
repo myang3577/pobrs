@@ -1,10 +1,16 @@
 // Tauri payloads serialize Rust Option::None as JSON null.
 
+// Weapon sets are numbered 0, 1, and 2, as in the build file.
+/* oxlint-disable eslint/no-magic-numbers */
+
 import type {
+  AllocMode,
   AnointRankEntry,
   AnointRankResult,
   NodePowerEntry,
+  NodePowerRequest,
   NodePowerResult,
+  PowerMetric,
   PowerStat,
 } from "../types";
 import {
@@ -45,24 +51,58 @@ function parsePowerStat(obj: Readonly<Record<string, unknown>>, command: string)
   return stat;
 }
 
+function parsePowerMetric(value: unknown, command: string): PowerMetric {
+  const obj = expectRecord(value, command, "request.metric");
+  const { kind } = obj;
+  if (kind === "offence_defence") {
+    return { kind };
+  }
+  if (kind === "stat") {
+    return { kind, stat: expectString(obj, "stat", command) };
+  }
+  throw invalidResponse(command, "expected 'request.metric' to be a power metric");
+}
+
+function parseWeaponSet(obj: Readonly<Record<string, unknown>>, command: string): AllocMode {
+  const set = expectNumber(obj, "weapon_set", command);
+  if (set === 0 || set === 1 || set === 2) {
+    return set;
+  }
+  throw invalidResponse(command, "expected 'weapon_set' to be 0, 1, or 2");
+}
+
+function parseNodePowerRequest(value: unknown, command: string): NodePowerRequest {
+  const obj = expectRecord(value, command, "request");
+  return {
+    max_depth: expectNullableNumber(obj, "max_depth", command),
+    metric: parsePowerMetric(obj["metric"], command),
+    weapon_set: parseWeaponSet(obj, command),
+  };
+}
+
 function parseNodePowerEntry(value: unknown, command: string, index: number): NodePowerEntry {
   const obj = expectRecord(value, command, `entries[${index}]`);
   return {
-    delta: expectNumber(obj, "delta", command),
+    allocated: expectBoolean(obj, "allocated", command),
+    defence: expectNullableNumber(obj, "defence", command),
+    mastery_effect: expectNullableNumber(obj, "mastery_effect", command),
     node_id: expectNumber(obj, "node_id", command),
-    points: expectNumber(obj, "points", command),
+    per_point: expectNumber(obj, "per_point", command),
+    per_point_text: expectString(obj, "per_point_text", command),
+    points: expectNullableNumber(obj, "points", command),
+    power: expectNumber(obj, "power", command),
+    power_text: expectString(obj, "power_text", command),
   };
 }
 
 function parseNodePowerResult(value: unknown, command: string): NodePowerResult {
   const obj = expectRecord(value, command, "response");
   return {
-    baseline_value: expectNumber(obj, "baseline_value", command),
     entries: expectArray(obj, "entries", command).map((entry, idx) =>
       parseNodePowerEntry(entry, command, idx),
     ),
-    max_abs_delta: expectNumber(obj, "max_abs_delta", command),
-    stat: parsePowerStat(obj, command),
+    lower_is_better: expectBoolean(obj, "lower_is_better", command),
+    request: parseNodePowerRequest(obj["request"], command),
   };
 }
 

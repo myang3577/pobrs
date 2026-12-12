@@ -15,10 +15,10 @@ import type {
 import type { Point, Size } from "../tree-geometry";
 import { useLayoutEffect, useRef, useState } from "react";
 import { ItemCard } from "../../tabs/items/card/ItemCard";
-import type { NodePowerDetail } from "./PowerDetails";
+import type { NodePowerDetail } from "./power/PowerDetails";
 import { OilRecipeChips } from "../../assets/ui-art/OilRecipeChips";
 import { PassiveTooltipHeader } from "../../assets/ui-art/PassiveTooltipHeader";
-import { PowerDetails } from "./PowerDetails";
+import { PowerDetails } from "./power/PowerDetails";
 import { StatDiffSection } from "../../shared/StatDiffSection";
 import { TimelessDetails } from "./TimelessDetails";
 import { clampTooltipPosition } from "../tree-geometry";

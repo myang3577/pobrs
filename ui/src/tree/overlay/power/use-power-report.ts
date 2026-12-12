@@ -4,11 +4,12 @@
 // Indexes, zero, one, and geometry or format values read clearer as literals.
 /* oxlint-disable eslint/no-magic-numbers */
 
-import type { NodePowerResult, TreeGraphView, TreeNodeView } from "../../backend/types";
+import type { NodePowerResult, TreeGraphView, TreeNodeView } from "../../../backend/types";
 import { useCallback, useMemo, useState } from "react";
-import type { NodePowerRequest } from "../toolbar/use-node-power";
+import type { NodePowerOptions } from "../../toolbar/power/use-node-power";
 import type { PowerReportState } from "./power-report";
-import { useNodePower } from "../toolbar/use-node-power";
+import { metricKey } from "../../toolbar/power/power-stats";
+import { useNodePower } from "../../toolbar/power/use-node-power";
 
 type NodePower = ReturnType<typeof useNodePower>;
 
@@ -23,6 +24,8 @@ interface PowerReportOptions {
   /** The path to a node. `undefined` when no valid path exists. */
   readonly pathTo: (nodeId: number) => readonly number[] | undefined;
   readonly onCenter: (node: { readonly x: number; readonly y: number }) => void;
+  /** The label of the measured stat. */
+  readonly label: string;
 }
 
 interface PowerReport {
@@ -35,9 +38,13 @@ interface PowerReport {
   readonly panel: PowerReportState | undefined;
 }
 
-/** Whether `nodeId` is a row of the report: a candidate of `result` with a positive delta. */
+/** Whether `nodeId` is an unallocated row of the report: a node with a positive power. */
 function isReportRow(result: NodePowerResult | undefined, nodeId: number): boolean {
-  return result?.entries.some((entry) => entry.node_id === nodeId && entry.delta > 0) ?? false;
+  return (
+    result?.entries.some(
+      (entry) => entry.node_id === nodeId && !entry.allocated && entry.power > 0,
+    ) ?? false
+  );
 }
 
 /**
@@ -116,7 +123,7 @@ function useHoverRow(
  * changes.
  */
 function useReportSelection(
-  power: Pick<NodePower, "reportOpen" | "result" | "stat">,
+  power: Pick<NodePower, "metric" | "reportOpen" | "result">,
   allocated: ReadonlySet<number>,
   buildGeneration: number | undefined,
 ): {
@@ -125,7 +132,7 @@ function useReportSelection(
   readonly hoverId: number | undefined;
   readonly setHoverId: (nodeId: number | undefined) => void;
 } {
-  const scope = `${buildGeneration ?? "none"}:${power.stat ?? "off"}:${String(power.reportOpen)}`;
+  const scope = `${buildGeneration ?? "none"}:${metricKey(power.metric)}:${String(power.reportOpen)}`;
   const [selectionScope, setSelectionScope] = useState(scope);
   const [focusedId, setFocusedId] = useState<number>();
   const reset = selectionScope !== scope;
@@ -143,8 +150,8 @@ function useReportSelection(
 
 /** The power report drawer, its focused node, and the path preview of its hovered row. */
 function usePowerReport(power: NodePower, options: PowerReportOptions): PowerReport {
-  const { tree, allocated, buildGeneration, pathTo, onCenter } = options;
-  const { reportOpen, result, setReportOpen, stat, loading, error } = power;
+  const { tree, allocated, buildGeneration, pathTo, onCenter, label } = options;
+  const { reportOpen, result, setReportOpen, shown, loading, error } = power;
   const { focusedId, hoverId, setFocusedId, setHoverId } = useReportSelection(
     power,
     allocated,
@@ -165,6 +172,7 @@ function usePowerReport(power: NodePower, options: PowerReportOptions): PowerRep
     return {
       error,
       focusedId,
+      label,
       loading,
       nodeById,
       onClose: () => {
@@ -179,11 +187,12 @@ function usePowerReport(power: NodePower, options: PowerReportOptions): PowerRep
         setFocusedId(node.id);
       },
       result,
-      stat,
+      shown,
     };
   }, [
     error,
     focusedId,
+    label,
     loading,
     nodeById,
     onCenter,
@@ -192,18 +201,18 @@ function usePowerReport(power: NodePower, options: PowerReportOptions): PowerRep
     setFocusedId,
     setHoverId,
     setReportOpen,
-    stat,
+    shown,
   ]);
   return { clearFocus, focusedId, panel, previewPath };
 }
 
 /** The power heatmap of the build and its report drawer. */
 function usePowerWithReport(
-  request: NodePowerRequest,
-  options: PowerReportOptions,
+  request: NodePowerOptions,
+  options: Omit<PowerReportOptions, "label">,
 ): { readonly power: NodePower; readonly report: PowerReport } {
   const power = useNodePower(request);
-  const report = usePowerReport(power, options);
+  const report = usePowerReport(power, { ...options, label: power.label });
   return { power, report };
 }
 

@@ -137,7 +137,7 @@ interface TreeGraphView {
   readonly tattoo_groups?: readonly (readonly TattooView[])[];
 }
 
-/** Stat that the passive tree power heatmap compares. */
+/** Stat that the anoint and instill finder compares. */
 type PowerStat =
   | "dps"
   | "combined_dps"
@@ -151,22 +151,49 @@ type PowerStat =
   | "fire_max_hit"
   | "chaos_max_hit";
 
-/** Stat change of allocating one candidate node and the path to it. */
-interface NodePowerEntry {
-  readonly node_id: number;
-  /** Finite change of the stat when the complete path is allocated. */
-  readonly delta: number;
-  /** Passive points that the path needs, including the candidate. */
-  readonly points: number;
+/**
+ * What node power measures: the `Offence/Defence` entry of upstream `data.powerStatList`, or one
+ * output stat such as `FullDPS` or `MinionLife`.
+ */
+type PowerMetric =
+  | { readonly kind: "offence_defence" }
+  | { readonly kind: "stat"; readonly stat: string };
+
+/** One node power calculation. */
+interface NodePowerRequest {
+  readonly metric: PowerMetric;
+  /** Largest path distance of an unallocated node that gets a power. `null` measures all. */
+  readonly max_depth: number | null;
+  readonly weapon_set: AllocMode;
 }
 
-/** Power of every reachable notable and keystone. Nodes without a finite delta are absent. */
+/** Power of one node, or of one effect of a mastery (`CalcsTab:PowerBuilder`). */
+interface NodePowerEntry {
+  readonly node_id: number;
+  /** Mastery effect that the entry measures. `null` for other nodes. */
+  readonly mastery_effect: number | null;
+  /** Whether the node is allocated. Its power is the change of removing it. */
+  readonly allocated: boolean;
+  /** Change of the stat from only this node, in the report scale. Offence of Offence/Defence. */
+  readonly power: number;
+  /** Defence of Offence/Defence. `null` for a stat. */
+  readonly defence: number | null;
+  /** Points of the path, or the nodes that depend on an allocated node. `null` without a path. */
+  readonly points: number | null;
+  /** Change of the stat from the whole path, per point. */
+  readonly per_point: number;
+  /** `power` in the number format of the stat. Empty for Offence/Defence. */
+  readonly power_text: string;
+  /** `per_point` in the number format of the stat. Empty for Offence/Defence. */
+  readonly per_point_text: string;
+}
+
+/** Node power of every node with a finite power. */
 interface NodePowerResult {
-  readonly stat: PowerStat;
-  /** Finite stat of the build before any allocation, or `0` when it is missing. */
-  readonly baseline_value: number;
+  readonly request: NodePowerRequest;
+  /** Whether a decrease of the stat is an improvement. */
+  readonly lower_is_better: boolean;
   readonly entries: readonly NodePowerEntry[];
-  readonly max_abs_delta: number;
 }
 
 /** Stat change from anointing or instilling one passive tree notable. */
@@ -252,8 +279,10 @@ export type {
   MasteryEffectView,
   NodeOverrideView,
   NodePowerEntry,
+  NodePowerRequest,
   NodePowerResult,
   PassiveAttribute,
+  PowerMetric,
   PowerStat,
   RankAnointsInput,
   TattooView,
