@@ -25,8 +25,10 @@ use pob_data_gen::game_data::GameDataBundle;
 
 use crate::mod_parser::with_gem_types;
 
+pub(in crate::calc) use self::accuracy::{distance_penalty, enemy_evasion, raw_hit_chance};
 pub(super) use self::ailments::DamagingAilmentOut;
 use self::burst::{apply_repeats, apply_seals};
+pub(in crate::calc) use self::burst::{repeat_penalty, repeats};
 pub(in crate::calc) use self::costs::list_unpayable_skills;
 pub(super) use self::extra::ancestral_boost::base_mods as ancestral_boost_mods;
 use self::extra::calculate_minion;
@@ -38,9 +40,16 @@ use self::extra::{
 };
 pub(super) use self::extra::{disable_setup, skill_disabled, weapon_disabled};
 use self::full_dps::compute_full_dps;
-use self::hands::{CombinedHandStats, HandResult, PassContext};
+use self::hands::CombinedHandStats;
+pub(in crate::calc) use self::hands::{HandResult, PassContext};
+pub(in crate::calc) use self::hit::crit::CritChanceParts;
+pub(in crate::calc) use self::hit::damage_effects::{DamageEffects, damage_effects};
 use self::hit::evaluate::{SkillEvaluation, evaluate_skill};
-use self::mechanics::{apply_crossbow_ammo_mods, build_enemy, is_self_cast, unarmed_weapon};
+pub(in crate::calc) use self::hit::hit_damage::damage_store;
+pub(in crate::calc) use self::mechanics::is_self_cast;
+pub(in crate::calc) use self::mechanics::{ReloadStats, inherent_damage};
+use self::mechanics::{apply_crossbow_ammo_mods, build_enemy, unarmed_weapon};
+pub(in crate::calc) use self::skill_cfg::{is_fake_hit, is_weapon_attack};
 use self::skill_cfg::{is_ranged_weapon, resolve_skill_flags, skill_cfg};
 use self::triggers::TriggerContext;
 use super::items::Weapon;

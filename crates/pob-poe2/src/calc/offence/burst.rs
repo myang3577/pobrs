@@ -41,6 +41,15 @@ fn has_damage_seals(db: &dyn ModStore, cfg: &EvalConfig) -> bool {
         && !db.flag(&["NoRepeatBonuses"], cfg)
 }
 
+/// Multiplier of the damage of a repeat of a sealed skill (`repeatPenalty`).
+pub(in crate::calc) fn repeat_penalty(db: &dyn ModStore, cfg: &EvalConfig) -> f64 {
+    if has_damage_seals(db, cfg) {
+        lib_mod(db, &["SealRepeatPenalty"], cfg)
+    } else {
+        1.0
+    }
+}
+
 /// Maximum number of seals of a damage seal skill (`SealMax` upstream).
 fn seal_max(db: &dyn ModStore, cfg: &EvalConfig) -> f64 {
     db.sum(ModType::Base, &["SealCount"], cfg)
@@ -67,7 +76,11 @@ pub(super) fn seal_dps_more(db: &dyn ModStore, cfg: &EvalConfig, cast_time: f64)
 }
 
 /// Times that the skill repeats for each use, with the first time (`output.Repeats`).
-pub(super) fn repeats(db: &dyn ModStore, cfg: &EvalConfig, types: &BTreeSet<String>) -> f64 {
+pub(in crate::calc) fn repeats(
+    db: &dyn ModStore,
+    cfg: &EvalConfig,
+    types: &BTreeSet<String>,
+) -> f64 {
     let can_repeat = !NO_REPEAT_TYPES.iter().any(|t| types.contains(*t))
         && !db.flag(&["CannotRepeat"], cfg)
         && (types.contains("Attack") || types.contains("Spell"));
@@ -256,11 +269,7 @@ pub(super) fn record(input: &BurstInput, out: &mut CalcOutput) {
         None if seals => seal_max(input.db, input.cfg),
         None => 1.0,
     };
-    let penalty = if seals {
-        lib_mod(input.db, &["SealRepeatPenalty"], input.cfg)
-    } else {
-        1.0
-    };
+    let penalty = repeat_penalty(input.db, input.cfg);
     record_seals(input, out);
     out.set("AverageBurstHits", hits);
     out.set(
