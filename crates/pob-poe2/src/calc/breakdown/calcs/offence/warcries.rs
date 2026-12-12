@@ -102,6 +102,63 @@ pub(in crate::calc) fn empowering_counts(b: &mut Breakdowns, warcries: &[Empower
     }
 }
 
+/// A source of Ancestral Boosts, for its breakdowns.
+pub(in crate::calc) struct BoostText {
+    /// Name of the source, such as `fist of war`.
+    pub label: &'static str,
+    /// Attacks per second.
+    pub speed: f64,
+    /// Cooldown that gives the uptime.
+    pub cooldown: f64,
+    /// Cooldown of Fist of War, whose uptime Ancestral Empowerment adds.
+    pub added: Option<f64>,
+    /// Percent of attacks that the source boosts.
+    pub uptime: f64,
+    /// More damage of a boosted attack, as a fraction.
+    pub more_damage: f64,
+}
+
+/// `breakdown[<name>UptimeRatio]` and `breakdown["Avg"..<name>.."DamageEffect"]` of a source of
+/// Ancestral Boosts with the average effect `average` (`calcAncestralBoost` and
+/// `calcCombinedAncestralBoost`, `CalcOffence.lua:3495-3573`).
+pub(in crate::calc) fn ancestral_boost(
+    boost: &BoostText,
+    average: f64,
+) -> (Vec<String>, Vec<String>) {
+    let label = boost.label;
+    let per_attack = format!("min( (1 / {}) ^8(second per attack)", f(boost.speed, 2));
+    let mut uptime = vec![
+        per_attack.clone(),
+        format!("/ {}, 1) ^8({label} cooldown)", f(boost.cooldown, 2)),
+    ];
+    let ratio = boost.uptime / 100.0;
+    let effect = if let Some(added) = boost.added {
+        uptime.extend([
+            "+".to_owned(),
+            per_attack,
+            format!("/ {}, 1) ^8(fist of war cooldown)", f(added, 2)),
+            "capped at 100%".to_owned(),
+        ]);
+        vec![format!(
+            "1 + ({} x {}) ^8(combined ancestral boost damage multiplier x uptime ratio)",
+            f(boost.more_damage, 2),
+            f(ratio, 2)
+        )]
+    } else {
+        vec![
+            format!(
+                "1 + ({} ^8({label} damage multiplier)",
+                f(boost.more_damage, 2)
+            ),
+            format!("x {}) ^8({label} uptime ratio)", f(ratio, 2)),
+        ]
+    };
+    uptime.push(format!("= {}%", d(boost.uptime)));
+    let mut effect = effect;
+    effect.push(format!("= {}", f(average, 2)));
+    (uptime, effect)
+}
+
 #[cfg(test)]
 mod tests {
     use super::{Breakdowns, EmpoweringWarcry, empowering_counts};

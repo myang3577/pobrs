@@ -1,9 +1,13 @@
 //! Trigger rates of skills in meta gems and of skills that other skills trigger.
 
+mod breakdowns;
+
 use pob_poe2::calc::CalcOutput;
 use serde_json::{Value, json};
 
-use crate::common::builders::{eval_fixture, mod_json, num, tree_and_constants, weapon_base};
+use crate::common::builders::{
+    calcs_fixture, eval_fixture, mod_json, num, tree_and_constants, weapon_base,
+};
 use crate::common::skill_def;
 
 const DODGE_SUPPORT: &str = "SupportMetaCastOnDodgePlayer";
@@ -60,15 +64,25 @@ fn meta_support(id: &str) -> Value {
 /// Evaluates a build with the meta gem `Meta`, the spells `First` and `Second` in it, and the
 /// spell `Source` in another group. The main skill is `First`.
 fn eval_meta(support: &str, socketed: &[&str], config: &str) -> Result<CalcOutput, String> {
-    eval_meta_with(support, socketed, config, &spell("First"), &spell("Source"))
+    eval_meta_with(
+        support,
+        socketed,
+        config,
+        &spell("First"),
+        &spell("Source"),
+        false,
+    )
 }
 
+/// Like [`eval_meta`], with the skills `first` and `source`. `calcs` is the calculation of the
+/// Calcs tab, which records the breakdowns.
 fn eval_meta_with(
     support: &str,
     socketed: &[&str],
     config: &str,
     first: &Value,
     source: &Value,
+    calcs: bool,
 ) -> Result<CalcOutput, String> {
     let (tree, constants) = tree_and_constants(&[
         ("energy_per_cast_time", skill_data("energyPerCastTimeMs")),
@@ -109,14 +123,13 @@ fn eval_meta_with(
         gem("Meta"),
         gem("Source"),
     );
-    eval_fixture(
-        &tree,
-        &constants,
-        (&gems, &json!([]), &skills),
-        "",
-        &xml,
-        config,
-    )
+    let none = json!([]);
+    let bundle = (&gems, &none, &skills);
+    if calcs {
+        calcs_fixture(&tree, &constants, bundle, ("", &xml, config))
+    } else {
+        eval_fixture(&tree, &constants, bundle, "", &xml, config)
+    }
 }
 
 fn mods(lines: &str) -> String {
@@ -132,7 +145,14 @@ fn energy_costs_100_per_second_of_cast_time() -> Result<(), String> {
     // Modifiers to the total cast time count twice.
     let mut slow = spell("First");
     slow["stat_sets"][0]["constant_stats"] = json!([{ "key": "added_cast_time", "value": 0.5 }]);
-    let slow = eval_meta_with(DODGE_SUPPORT, &["First"], "", &slow, &spell("Source"))?;
+    let slow = eval_meta_with(
+        DODGE_SUPPORT,
+        &["First"],
+        "",
+        &slow,
+        &spell("Source"),
+        false,
+    )?;
     near(num(&slow, "MaxEnergy")?, 200.0)
 }
 
@@ -179,8 +199,16 @@ fn each_skill_rolls_to_refund_its_energy() -> Result<(), String> {
 #[test]
 fn critical_hits_give_energy_up_to_the_monster_power() -> Result<(), String> {
     let source = || with_level(spell("Source"), "crit_chance", 10.0);
-    let eval =
-        |config: &str| eval_meta_with(CRIT_SUPPORT, &["First"], config, &spell("First"), &source());
+    let eval = |config: &str| {
+        eval_meta_with(
+            CRIT_SUPPORT,
+            &["First"],
+            config,
+            &spell("First"),
+            &source(),
+            false,
+        )
+    };
     // One hit per second with 10% critical hit chance. The critical hit deals twice the Ailment
     // Threshold, and the Energy is capped at the 20 Monster Power of a unique enemy.
     let out = eval("")?;
@@ -204,13 +232,29 @@ fn unsupported_meta_gems_and_missing_sources_use_self_cast() -> Result<(), Strin
     assert!(out.number("SkillTriggerRate").is_none());
     near(num(&out, "Speed")?, 1.0)?;
     let warcry = skill_def("Source", Some(1.0), &["Warcry"], &["warcry"], &json!([]));
-    let out = eval_meta_with(CRIT_SUPPORT, &["First"], "", &spell("First"), &warcry)?;
+    let out = eval_meta_with(
+        CRIT_SUPPORT,
+        &["First"],
+        "",
+        &spell("First"),
+        &warcry,
+        false,
+    )?;
     assert!(out.number("SkillTriggerRate").is_none());
     Ok(())
 }
 
 /// Evaluates a triggered skill, with a spell that other skills use as the source.
 fn eval_triggered(id: &str, cooldown: Option<f64>, crit_chance: f64) -> Result<CalcOutput, String> {
+    let (skills, xml) = triggered_skills(id, cooldown, crit_chance);
+    let (tree, constants) = tree_and_constants(&[])?;
+    let none = json!([]);
+    let config = r#"<Input name="enemyFireResist" number="0"/>"#;
+    eval_fixture(&tree, &constants, (&none, &none, &skills), "", &xml, config)
+}
+
+/// The skills of [`eval_triggered`], and the XML of their groups.
+fn triggered_skills(id: &str, cooldown: Option<f64>, crit_chance: f64) -> (Value, String) {
     let mut triggered = skill_def(
         id,
         Some(1.0),
@@ -222,15 +266,11 @@ fn eval_triggered(id: &str, cooldown: Option<f64>, crit_chance: f64) -> Result<C
         triggered = with_level(triggered, "cooldown", cooldown);
     }
     let source = with_level(spell("Source"), "crit_chance", crit_chance);
-    let (tree, constants) = tree_and_constants(&[])?;
     let xml = format!(
         r#"<Skill mainActiveSkill="1" enabled="true"><Gem nameSpec="{id}" skillId="{id}" level="1" enabled="true"/></Skill>
         <Skill enabled="true"><Gem nameSpec="Source" skillId="Source" level="1" enabled="true"/></Skill>"#
     );
-    let skills = json!([triggered, source]);
-    let none = json!([]);
-    let config = r#"<Input name="enemyFireResist" number="0"/>"#;
-    eval_fixture(&tree, &constants, (&none, &none, &skills), "", &xml, config)
+    (json!([triggered, source]), xml)
 }
 
 #[test]

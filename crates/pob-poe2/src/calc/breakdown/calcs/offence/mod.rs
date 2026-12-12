@@ -12,6 +12,7 @@ pub(in crate::calc) mod leech;
 pub(in crate::calc) mod skill_kinds;
 pub(in crate::calc) mod skill_types;
 pub(in crate::calc) mod stun;
+pub(in crate::calc) mod triggers;
 pub(in crate::calc) mod warcries;
 
 use pob_core::breakdown::lua_format::{f, ne};

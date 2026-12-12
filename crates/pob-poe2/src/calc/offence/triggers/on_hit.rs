@@ -1,10 +1,14 @@
 //! Skills that trigger when another skill of the player is used or hits (`defaultTriggerHandler`).
 
+use pob_core::breakdown::lua_format::ne;
 use pob_core::mod_db::{ModStore, ModType};
 use pob_data_gen::game_data::SkillDef;
 
 use super::sources::{Source, SourceKind, SourceRule};
 use super::{PreparedSkill, SkillInstance, SkillKey, TriggerContext, TriggerEffect};
+use crate::calc::breakdown::calcs::offence::triggers::{
+    self as calcs, CooldownText, SkillRateText, SourceText, TriggerChance,
+};
 use crate::calc::offence::mechanics::skill_cooldown;
 use crate::calc::offence::skill_stats;
 use crate::calc::output::CalcOutput;
@@ -59,6 +63,16 @@ pub(super) struct TriggerConfig {
     from_support: bool,
     /// Skills that are themselves triggered can trigger it.
     allow_triggered: bool,
+    condition: Condition,
+}
+
+/// What the event of the source must also do to trigger the skill.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Condition {
+    /// Nothing.
+    None,
+    /// Kill the enemy, which the breakdown assumes of each event (`assumingEveryHitKills`).
+    Kill,
 }
 
 /// A trigger on any hit of the player.
@@ -70,6 +84,7 @@ const ON_HIT: TriggerConfig = TriggerConfig {
     overlaps: false,
     from_support: false,
     allow_triggered: true,
+    condition: Condition::None,
 };
 
 /// A trigger on any critical hit of the player. Some skills set `triggerOnCrit` with a stat, and
@@ -120,6 +135,7 @@ pub(super) fn config(skill_id: &str) -> Option<TriggerConfig> {
         },
         "UniqueEarthboundTriggeredSparkPlayer" => TriggerConfig {
             chance: Chance::Modifiers,
+            condition: Condition::Kill,
             ..ON_HIT
         },
         "TriggeredManaFlarePlayer" => TriggerConfig {
@@ -129,6 +145,7 @@ pub(super) fn config(skill_id: &str) -> Option<TriggerConfig> {
         },
         "DoomBlastPlayer" => TriggerConfig {
             allow_triggered: false,
+            condition: Condition::Kill,
             ..ON_SUPPORTED_USE
         },
         "TriggeredDecayingHexPlayer"
@@ -144,9 +161,11 @@ pub(super) fn config(skill_id: &str) -> Option<TriggerConfig> {
         "TriggeredFieryDeathPlayer"
         | "TriggeredLightningDetonateDeadPlayer"
         | "TriggeredSupportFrozenSpiteIceFragmentPlayer"
-        | "TriggeredBoneShrapnelPlayer"
-        | "TriggeredFanTheFlamesPlayer"
-        | "TriggeredFanTheFlamesPlayerTwo" => ON_SUPPORTED_HIT,
+        | "TriggeredBoneShrapnelPlayer" => TriggerConfig {
+            condition: Condition::Kill,
+            ..ON_SUPPORTED_HIT
+        },
+        "TriggeredFanTheFlamesPlayer" | "TriggeredFanTheFlamesPlayerTwo" => ON_SUPPORTED_HIT,
         _ => return None,
     })
 }
@@ -162,8 +181,9 @@ impl TriggerConfig {
         }
     }
 
-    /// Chance in percent that one use or hit of the source triggers the skill.
-    fn chance(self, triggered: &PreparedSkill<'_>, source: &Source<'_>) -> f64 {
+    /// Chance in percent that one use or hit of the source triggers the skill, with the lines of
+    /// each factor.
+    fn chance(self, triggered: &PreparedSkill<'_>, source: &Source<'_>) -> TriggerChance {
         let mut own = (self.chance == Chance::Modifiers).then(|| {
             triggered
                 .db
@@ -171,25 +191,55 @@ impl TriggerConfig {
         });
         let on_crit = self.event == Event::CriticalHit || triggered.data("triggerOnCrit") != 0.0;
         let attack = source.skill.has_type("Melee") || source.skill.has_type("Attack");
-        let mut chance = 100.0;
+        let mut chance = TriggerChance {
+            chance: 100.0,
+            lines: Vec::new(),
+        };
+        let name = &source.main.skill.name;
         if (attack || on_crit) && self.event != Event::Use {
             let hits = &source.hits;
-            let (single, both) = if on_crit {
+            let ((single, both), label) = if on_crit {
                 let stat = |skill: &PreparedSkill<'_>| {
                     skill.setup.data.get("chanceToTriggerOnCrit").copied()
                 };
                 own = own
                     .or_else(|| stat(triggered))
                     .or_else(|| stat(&source.skill));
-                (hits.crit_chance, hits.both_hands_crit_chance)
+                (
+                    (hits.crit_chance, hits.both_hands_crit_chance),
+                    "crit chance",
+                )
             } else {
-                (hits.hit_chance, hits.both_hands_hit_chance)
+                ((hits.hit_chance, hits.both_hands_hit_chance), "hit chance")
             };
             // The critical hit chance already includes the hit chance.
-            chance = both.unwrap_or(single);
+            let value = both.unwrap_or(single);
+            if ne(value, 100.0) {
+                chance.apply(value, || match both {
+                    Some(_) => {
+                        format!("{name} effective {label} for skills that hit with both weapons")
+                    }
+                    None => format!("{name} {label}"),
+                });
+            }
         }
-        chance * own.unwrap_or(100.0) / 100.0
+        if let Some(own) = own.filter(|own| ne(*own, 100.0)) {
+            chance.apply(own, || "chance to trigger".to_owned());
+        }
+        chance
     }
+}
+
+/// The trigger rate of a skill, and what it comes from.
+struct RateParts<'a> {
+    /// Trigger rate before the share of the selected effect.
+    rate: f64,
+    /// Highest rate that the cooldown allows.
+    cap: Option<f64>,
+    /// Whether the cooldown rounds up to the server tick.
+    per_tick: bool,
+    chance: TriggerChance,
+    cooldown: CooldownText<'a>,
 }
 
 /// Trigger rate of a source with a cooldown on the triggered skill. The source wastes its events
@@ -232,15 +282,40 @@ impl TriggerContext<'_> {
         } else {
             source.hits.rate()
         };
-        let (mut rate, cap) = self.trigger_rate(triggered, &prepared, config, &source, source_rate);
-        if config.chance == Chance::Attribute {
-            rate *= self.attribute_share(triggered.main.skill, &prepared);
-        }
+        let parts = self.trigger_rate(triggered, &prepared, config, &source, source_rate);
+        let share = (config.chance == Chance::Attribute)
+            .then(|| self.attribute_share(triggered.main.skill, &prepared))
+            .flatten();
+        let rate = parts.rate * share.as_ref().map_or(1.0, |(share, _)| *share);
         let mut outputs = vec![
             ("EffectiveSourceRate", source_rate),
             ("SkillTriggerRate", rate),
         ];
-        outputs.extend(cap.map(|cap| ("TriggerRateCap", cap)));
+        outputs.extend(parts.cap.map(|cap| ("TriggerRateCap", cap)));
+        let breakdowns = if self.defence.breakdowns.is_some() {
+            let source = SourceText {
+                name: &source.main.skill.name,
+                spell: source.skill.has_type("Spell"),
+                rate: source_rate,
+                every_hit_kills: config.condition == Condition::Kill,
+                on_use: config.event == Event::Use,
+            };
+            let skill_rate = SkillRateText {
+                source_rate,
+                chance: &parts.chance,
+                ignores_tick_rate: !parts.per_tick,
+                cap: parts.cooldown.cap,
+                rate: parts.rate,
+                share,
+            };
+            vec![
+                ("TriggerRateCap", calcs::rate_cap(&parts.cooldown)),
+                ("EffectiveSourceRate", calcs::source_rate(&source)),
+                ("SkillTriggerRate", calcs::skill_rate(&skill_rate)),
+            ]
+        } else {
+            Vec::new()
+        };
         Some(TriggerEffect {
             rate,
             overlaps: config
@@ -250,18 +325,19 @@ impl TriggerContext<'_> {
                 .map(|duration| rate * duration),
             mods,
             outputs,
+            breakdowns,
         })
     }
 
-    /// Trigger rate, and the highest rate that the cooldown allows.
-    fn trigger_rate(
+    /// Trigger rate, the highest rate that the cooldown allows, and what they come from.
+    fn trigger_rate<'s>(
         &self,
-        triggered: &SkillInstance<'_, '_>,
+        triggered: &'s SkillInstance<'_, '_>,
         prepared: &PreparedSkill<'_>,
         config: TriggerConfig,
         source: &Source<'_>,
         source_rate: f64,
-    ) -> (f64, Option<f64>) {
+    ) -> RateParts<'s> {
         let tick_rate = self.env.misc.server_tick_rate;
         let cooldown = skill_cooldown(
             &prepared.db,
@@ -290,15 +366,45 @@ impl TriggerContext<'_> {
         });
         let cap = (time > 0.0).then(|| 1.0 / (time * (1.0 - keeps_cooldown)));
         let chance = config.chance(prepared, source);
-        let rate = if source_rate == 0.0 || chance <= 0.0 {
+        let rate = if source_rate == 0.0 || chance.chance <= 0.0 {
             0.0
         } else if per_tick {
-            cooldown_aligned_rate(source_rate, time, chance, keeps_cooldown)
+            cooldown_aligned_rate(source_rate, time, chance.chance, keeps_cooldown)
         } else {
-            let rate = source_rate * chance / 100.0;
+            let rate = source_rate * chance.chance / 100.0;
             cap.map_or(rate, |cap| rate.min(cap))
         };
-        (rate, cap)
+        let (db, cfg) = (&prepared.db, &prepared.cfg);
+        let base = prepared.setup.data.get("cooldown").copied().or_else(|| {
+            prepared
+                .level_def(triggered.main.skill)
+                .and_then(|level| level.cooldown)
+        });
+        let cooldown = CooldownText {
+            trigger_name: &triggered.main.skill.name,
+            override_value: db
+                .override_val(&["CooldownRecovery"], cfg)
+                .and_then(|value| value.as_number()),
+            base,
+            added: db.sum(ModType::Base, &["CooldownRecovery"], cfg),
+            temporalis: base.map_or(0.0, |_| {
+                db.sum(ModType::Base, &["CooldownRecoveryFromTemporalis"], cfg)
+            }),
+            recovery: prepared.factor("CooldownRecovery"),
+            adjusted: cooldown.map_or(0.0, |cooldown| cooldown.unrounded),
+            cooldown: time,
+            ignores_tick_rate: !per_tick,
+            tick_time: 1.0 / tick_rate,
+            keeps_cooldown,
+            cap: cap.unwrap_or(f64::INFINITY),
+        };
+        RateParts {
+            rate,
+            cap,
+            per_tick,
+            chance,
+            cooldown,
+        }
     }
 
     /// Whether the gem that grants the triggered skill supports the source.
@@ -317,25 +423,34 @@ impl TriggerContext<'_> {
         .any(|(_, support_gem)| std::ptr::eq(*support_gem, gem))
     }
 
-    /// Share of the triggers that use the selected effect of Elemental Expression.
-    fn attribute_share(&self, skill: &SkillDef, prepared: &PreparedSkill<'_>) -> f64 {
+    /// Share of the triggers that use the selected effect of Elemental Expression, and what it
+    /// is.
+    fn attribute_share(
+        &self,
+        skill: &SkillDef,
+        prepared: &PreparedSkill<'_>,
+    ) -> Option<(f64, String)> {
         let label = skill
             .stat_sets
             .get(prepared.setup.stat_set_index)
-            .and_then(|set| set.label.as_deref());
+            .and_then(|set| set.label.as_deref())?;
         let attribute = match label {
-            Some("Fiery Explosion") => "Str",
-            Some("Icy Wave") => "Int",
-            Some("Arcing Bolt") => "Dex",
-            _ => return 1.0,
+            "Fiery Explosion" => "Str",
+            "Icy Wave" => "Int",
+            "Arcing Bolt" => "Dex",
+            _ => return None,
         };
         let value = |name: &str| self.defence.number(name).unwrap_or(0.0);
         let total = value("Str") + value("Dex") + value("Int");
-        if total > 0.0 {
+        let share = if total > 0.0 {
             value(attribute) / total
         } else {
             1.0 / 3.0
-        }
+        };
+        Some((
+            share,
+            format!("{label} chance, {attribute} / total attributes"),
+        ))
     }
 
     fn duration(&self, skill: &PreparedSkill<'_>) -> Option<f64> {

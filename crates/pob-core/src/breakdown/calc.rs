@@ -109,6 +109,12 @@ impl Breakdowns {
         self.0.get(name)
     }
 
+    /// The text lines of the breakdown of `name`. Empty without a breakdown.
+    #[must_use]
+    pub fn lines_of(&self, name: &str) -> &[String] {
+        self.get(name).map_or(&[], |breakdown| &breakdown.lines)
+    }
+
     /// The names that have a breakdown.
     pub fn names(&self) -> impl Iterator<Item = &str> {
         self.0.keys().map(String::as_str)

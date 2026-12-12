@@ -73,8 +73,9 @@ fn a_minion_has_the_flags_of_a_minion_and_no_gem() -> TestResult {
 
 /// The text lines of the breakdown `name`.
 fn lines(out: &Poe1CalcOutput, name: &str) -> Vec<String> {
-    let breakdown = out.breakdowns.as_ref().and_then(|b| b.get(name));
-    breakdown.map_or_default(|b| b.lines.clone())
+    out.breakdowns
+        .as_ref()
+        .map_or_default(|b| b.lines_of(name).to_vec())
 }
 
 #[test]
