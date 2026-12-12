@@ -59,6 +59,18 @@ function click(canvas: HTMLElement, point: object, init: object = {}): void {
   fireEvent.mouseUp(canvas, { ...point, button: 0, ...init });
 }
 
+/** Holds Shift and moves the pointer over `ids`, which traces a path. */
+function traceWithShift(ids: readonly number[]): HTMLElement {
+  const canvas = screen.getByLabelText("Passive tree");
+  act(() => {
+    fireEvent.keyDown(globalThis.window, { key: "Shift", shiftKey: true });
+  });
+  for (const id of ids) {
+    fireEvent.mouseMove(canvas, pointOf(id));
+  }
+  return canvas;
+}
+
 describe("modified clicks on the tree", () => {
   it("zooms about the pointer with Ctrl-click and does not allocate", async () => {
     const handlers = renderCanvas("poe1");
@@ -99,14 +111,7 @@ describe("modified clicks on the tree", () => {
 
   it("allocates the path that the user traces with Shift held", () => {
     const handlers = renderCanvas("poe1");
-    const canvas = screen.getByLabelText("Passive tree");
-
-    act(() => {
-      fireEvent.keyDown(globalThis.window, { key: "Shift", shiftKey: true });
-    });
-    for (const id of [4, 5, 3]) {
-      fireEvent.mouseMove(canvas, pointOf(id));
-    }
+    const canvas = traceWithShift([4, 5, 3]);
     expect(screen.getByRole("tooltip").textContent).toContain("3 nodes in trace path");
     // Node 1 is not next to the end of the trace, so it shows no tooltip.
     fireEvent.mouseMove(canvas, pointOf(1));
@@ -120,5 +125,14 @@ describe("modified clicks on the tree", () => {
     });
     fireEvent.mouseMove(canvas, pointOf(3));
     expect(screen.getByRole("tooltip").textContent).toContain("Path: 2 points");
+  });
+
+  it("ignores a click off the end of the Shift trace", () => {
+    const handlers = renderCanvas("poe1");
+    const canvas = traceWithShift([4, 5, 3]);
+    click(canvas, pointOf(1), { shiftKey: true });
+
+    expect(handlers.onToggleNode).not.toHaveBeenCalled();
+    expect(handlers.onAllocatePath).not.toHaveBeenCalled();
   });
 });

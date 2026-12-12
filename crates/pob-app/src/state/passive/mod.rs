@@ -18,8 +18,6 @@ mod annotations_tests;
 #[cfg(test)]
 pub(in crate::state) mod cluster_tests;
 #[cfg(test)]
-mod node_alone_tests;
-#[cfg(test)]
 mod tests;
 #[cfg(test)]
 mod weapon_sets_tests;

@@ -16,7 +16,8 @@ import type {
 } from "../backend/types";
 import {
   MAIN_WEAPON_SET,
-  allocateTraceEnd,
+  acceptsTraceClick,
+  traceEndsAt,
   useAllocMode,
   useNodePath,
   useSocketPopover,
@@ -123,21 +124,32 @@ function weaponSetClickOf(game: Game, click: WeaponSetClick): WeaponSetClick | u
   return undefined;
 }
 
-interface ClickContext {
-  readonly allocMode: AllocMode;
-  readonly choices: ReturnType<typeof useNodeChoices>;
-  readonly props: TreeCanvasProps;
-  readonly socketPopover: ReturnType<typeof useSocketPopover>;
-  readonly traceRef: ReturnType<typeof useTraceRef>;
-}
-
-/** A click on a node allocates the Shift trace when it ends there, else runs the node click. */
-function clickNode(nodeId: number, context: ClickContext): void {
-  context.socketPopover.handleClose();
-  const allocation = { allocate: context.props.onAllocatePath, mode: context.allocMode };
-  if (!allocateTraceEnd(context.traceRef.current, nodeId, allocation)) {
-    context.choices.handleNodeClick(nodeId);
-  }
+/**
+ * The node choices. A node click allocates the Shift trace when the trace ends at the node, like
+ * upstream, and follows the path to the node otherwise.
+ */
+function useTracedChoices(
+  props: TreeCanvasProps,
+  path: ReturnType<typeof useNodePath> & { readonly allocMode: AllocMode },
+  traceRef: ReturnType<typeof useTraceRef>,
+): ReturnType<typeof useNodeChoices> {
+  return useNodeChoices({
+    allocated: props.allocated,
+    allocatedSet: path.allocatedSet,
+    buildGeneration: props.buildGeneration,
+    choices: props.nodeChoices,
+    hasBuild: props.hasBuild,
+    onNodeClick: (nodeId) => {
+      const trace = traceRef.current;
+      if (trace !== undefined && traceEndsAt(trace, nodeId) && props.onAllocatePath !== undefined) {
+        return props.onAllocatePath(trace, path.allocMode);
+      }
+      return path.handleNodeClick(nodeId);
+    },
+    onUnallocate: (nodeId) => props.onToggleNode(nodeId, MAIN_WEAPON_SET),
+    pathTo: path.pathTo,
+    tree: props.tree,
+  });
 }
 
 function useTreeInteraction(
@@ -149,7 +161,7 @@ function useTreeInteraction(
   const [allocMode, handleAllocMode] = useAllocMode(game);
   const size = useCanvasSize(stageRef);
   const controls = useTreeView(tree.nodes, allocated, size);
-  const { allocatedSet, handleNodeClick, handleNodeClickIn, pathTo } = useNodePath({
+  const nodePath = useNodePath({
     allocMode,
     allocated,
     onAllocatePath: props.onAllocatePath,
@@ -159,55 +171,55 @@ function useTreeInteraction(
     weaponSet2: props.weaponSet2Nodes ?? NO_NODES,
   });
   const search = useTreeSearch(tree.nodes, {
-    allocated: allocatedSet,
+    allocated: nodePath.allocatedSet,
     clusterSockets: props.clusterSockets ?? NO_CLUSTER_SOCKETS,
     onSelect: controls.handleCenterOn,
     timeless: props.annotations?.timeless,
   });
-  const choices = useNodeChoices({
-    allocated,
-    allocatedSet,
-    buildGeneration,
-    choices: props.nodeChoices,
-    hasBuild,
-    onNodeClick: handleNodeClick,
-    onUnallocate: (nodeId) => props.onToggleNode(nodeId, MAIN_WEAPON_SET),
-    pathTo,
-    tree,
-  });
+  const traceRef = useTraceRef();
+  const choices = useTracedChoices(props, { allocMode, ...nodePath }, traceRef);
   const socketPopover = useSocketPopover({
-    allocated: allocatedSet,
+    allocated: nodePath.allocatedSet,
     buildGeneration,
     enabled: props.onSetTreeJewel !== undefined,
   });
   const hitOptions = useTreeHitOptions(game);
-  const traceRef = useTraceRef();
   const pointer = useTreePointer({
     canvasRef,
     fit: controls.fit,
     nodeRadii: hitOptions.nodeRadii,
     nodes: tree.nodes,
     onNodeClick: (nodeId) => {
-      clickNode(nodeId, { allocMode, choices, props, socketPopover, traceRef });
+      socketPopover.handleClose();
+      if (acceptsTraceClick(traceRef.current, nodeId)) {
+        choices.handleNodeClick(nodeId);
+      }
     },
     onNodeContextMenu: (node, point, shift) =>
+      !acceptsTraceClick(traceRef.current, node.id) ||
       choices.handleNodeContextMenu(node, shift) ||
       socketPopover.handleNodeContextMenu(node, point),
     onNodeWeaponSetClick: weaponSetClickOf(game, (nodeId, weaponSet) => {
       socketPopover.handleClose();
-      handleNodeClickIn(nodeId, weaponSet);
+      nodePath.handleNodeClickIn(nodeId, weaponSet);
     }),
     onViewportChange: socketPopover.handleClose,
     setView: controls.setView,
     skipHiddenClassStarts: hitOptions.skipHiddenClassStarts,
     view: controls.view,
   });
-  const trace = useTracedHover({ game, hover: pointer.hover, pathTo, traceRef, tree });
+  const trace = useTracedHover({
+    game,
+    hover: pointer.hover,
+    pathTo: nodePath.pathTo,
+    traceRef,
+    tree,
+  });
   const { hover } = trace;
   const previewAndPower = useTreePreviewAndPower({
     allocMode,
     allocated,
-    allocatedSet,
+    allocatedSet: nodePath.allocatedSet,
     buildGeneration,
     buildRevision: props.buildRevision ?? DEFAULT_BUILD_REVISION,
     computeNodePower: props.computeNodePower,
@@ -217,7 +229,7 @@ function useTreeInteraction(
     onCenter: controls.handleCenterOn,
     onPreviewNode: props.onPreviewNode,
     onPreviewPath: props.onPreviewPath,
-    pathTo,
+    pathTo: nodePath.pathTo,
     pathToHover: trace.pathToHover,
     previewNodeAlone: props.previewNodeAlone,
     tree,

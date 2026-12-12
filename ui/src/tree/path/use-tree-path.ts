@@ -229,4 +229,4 @@ function useTreePreviewAndPower(options: TreePreviewAndPowerOptions): {
 export { countUnallocatedNodes, useAllocMode, useNodePath, useTreePreviewAndPower };
 export { MAIN_WEAPON_SET } from "../../backend/ipc";
 export { useSocketPopover } from "../overlay/tools/use-socket-popover";
-export { allocateTraceEnd, useTraceRef, useTracedHover } from "./use-trace-path";
+export { acceptsTraceClick, traceEndsAt, useTraceRef, useTracedHover } from "./use-trace-path";

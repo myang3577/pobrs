@@ -30,6 +30,17 @@ interface SpecActionsProps {
   readonly onSelect: (specId: number) => void;
 }
 
+async function appendSpec(
+  kind: "copy" | "new",
+  title: string,
+  { selected, specs }: SpecActionsProps,
+): Promise<boolean> {
+  if (kind === "new") {
+    return specs.handleCreate("tree_spec", title, false);
+  }
+  return specs.handleDuplicate({ activate: false, kind: "tree_spec", setId: selected, title });
+}
+
 /**
  * Saves the name form. Like upstream, a new spec or a copy joins the end of the list, and the
  * active spec stays.
@@ -43,13 +54,15 @@ async function saveNaming(
   if (title.trim() === "") {
     return false;
   }
-  if (naming.kind === "new") {
-    return specs.handleCreate("tree_spec", title, false);
+  if (naming.kind === "rename") {
+    return specs.handleRename("tree_spec", selected, title);
   }
-  if (naming.kind === "copy") {
-    return specs.handleDuplicate({ activate: false, kind: "tree_spec", setId: selected, title });
+  const next = specs.sets.length + 1;
+  if (await appendSpec(naming.kind, title, props)) {
+    props.onSelect(next);
+    return true;
   }
-  return specs.handleRename("tree_spec", selected, title);
+  return false;
 }
 
 function selectedTitle(props: SpecActionsProps): string {

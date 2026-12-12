@@ -2,6 +2,9 @@
 //! `PassiveTreeView:AddNodeTooltip` `calcFunc({ addNodes = { [node] = true } })` and
 //! `calcFunc({ removeNodes = { [node] = true } })`).
 
+#[cfg(test)]
+mod tests;
+
 use super::{
     apply_nodes_allocation, cluster_subgraphs_for, forget_node_choices, preview_bundle_and_tree,
     validate_node_target,

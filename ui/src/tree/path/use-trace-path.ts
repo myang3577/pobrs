@@ -4,8 +4,8 @@
 // Props, DOM nodes, and events are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import type { AllocMode, Game, TreeGraphView } from "../../backend/types";
 import { EMPTY_TRACE, stepTrace } from "./trace-path";
+import type { Game, TreeGraphView } from "../../backend/types";
 import { adjacencyOf, kindsOf } from "./path-graph";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { RefObject } from "react";
@@ -127,24 +127,15 @@ function useTracedHover<Hover extends { readonly node: { readonly id: number } }
   return { hover, nodes: trace.nodes, pathToHover };
 }
 
-/**
- * Allocates the trace when the click is on its last node, like upstream. Returns whether it did,
- * so the caller can run the normal click otherwise.
- */
-function allocateTraceEnd(
-  trace: readonly number[] | undefined,
-  nodeId: number,
-  allocation: {
-    readonly allocate: ((nodeIds: readonly number[], weaponSet: AllocMode) => unknown) | undefined;
-    readonly mode: AllocMode;
-  },
-): boolean {
-  const { allocate, mode } = allocation;
-  if (trace?.at(-1) !== nodeId || allocate === undefined) {
-    return false;
-  }
-  allocate(trace, mode);
-  return true;
+/** Whether a node accepts a click: once a Shift trace has started, only its last node does. */
+function acceptsTraceClick(trace: readonly number[] | undefined, nodeId: number): boolean {
+  const end = trace?.at(-1);
+  return end === undefined || end === nodeId;
+}
+
+/** Whether the Shift trace ends at `nodeId`. */
+function traceEndsAt(trace: readonly number[] | undefined, nodeId: number): boolean {
+  return trace?.at(-1) === nodeId;
 }
 
 /** The ref that the click handler of the canvas reads the trace from. */
@@ -152,4 +143,4 @@ function useTraceRef(): RefObject<readonly number[] | undefined> {
   return useRef<readonly number[] | undefined>(undefined);
 }
 
-export { allocateTraceEnd, useTracedHover, useTraceRef };
+export { acceptsTraceClick, traceEndsAt, useTracedHover, useTraceRef };
