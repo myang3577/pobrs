@@ -142,6 +142,7 @@ function Header({
           activeBuildName={build?.active_build_name ?? null}
           hasUnsavedChanges={hasUnsavedChanges}
           onGuardedLoad={onGuardedLoad}
+          onNewBuild={onNewBuild}
           onClose={() => {
             onBuildsOpenChange(false);
           }}

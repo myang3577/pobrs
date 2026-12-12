@@ -1328,6 +1328,11 @@ td {
   overflow-wrap: anywhere;
 }
 
+/* Upstream greys the label of a cut entry until the paste. */
+.builds-list li[data-cut="true"] .builds-row > span {
+  color: #c0b0b0;
+}
+
 .item-editor {
   display: flex;
   flex: 1;
