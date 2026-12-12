@@ -3,17 +3,17 @@
 
 use pob_core::Game;
 use pob_core::build_xml::RawItem;
-use pob_data_gen::game_data::{AffixType, BaseItemDef, GameDataBundle, ItemAffixDef};
+use pob_data_gen::game_data::{AffixType, BaseItemDef, GameDataBundle};
 
-use super::matching::analyze_existing_mods;
+use super::matching::{MatchedAffix, analyze_existing_mods};
 use super::pool::{effective_item_tags, rollable_affix_candidates};
 use crate::state::items::craft::identity::resolve_item_base;
-use crate::state::items::craft::source::item_sources;
+use crate::state::items::craft::source::{is_craft_table, item_sources};
 use crate::state::items::craft::text::CraftText;
 
-/// Returns `raw` with the level requirement of its affixes and, for a magic item, the name that its
-/// prefix and suffix give. Only a crafted magic or rare item changes: upstream keeps the level
-/// requirement and the name of other items.
+/// Returns `raw` with the level requirement of its affixes, its `Prefix:` and `Suffix:` lines, and,
+/// for a magic item, the name that its prefix and suffix give. Only a crafted magic or rare item
+/// changes: upstream keeps the level requirement and the name of other items.
 pub(in crate::state::items::craft) fn with_affix_identity(
     game: Game,
     raw: RawItem,
@@ -32,19 +32,20 @@ pub(in crate::state::items::craft) fn with_affix_identity(
     let candidates = rollable_affix_candidates(data, base, &sources, &tags);
     let existing = analyze_existing_mods(&editor.affix_match_lines(), &candidates);
     editor.write_affix_identity(base, &existing.affixes);
+    editor.write_affix_slots(game, base, &existing.affixes);
     editor.finish(game, &raw, Some(data))
 }
 
 /// The level requirement of `base` with `affixes`: each affix requires 80% of its level.
-fn required_level(base: &BaseItemDef, affixes: &[&ItemAffixDef]) -> u32 {
+fn required_level(base: &BaseItemDef, affixes: &[MatchedAffix<'_>]) -> u32 {
     affixes
         .iter()
-        .map(|affix| u32::from(affix.level) * 4 / 5)
+        .map(|matched| u32::from(matched.affix.level) * 4 / 5)
         .fold(base.req_level, u32::max)
 }
 
 impl CraftText {
-    fn write_affix_identity(&mut self, base: &BaseItemDef, affixes: &[&ItemAffixDef]) {
+    fn write_affix_identity(&mut self, base: &BaseItemDef, affixes: &[MatchedAffix<'_>]) {
         let level = required_level(base, affixes);
         self.set_properties(
             |line| line.starts_with("LevelReq:"),
@@ -59,6 +60,7 @@ impl CraftText {
         let names = |affix_type| {
             affixes
                 .iter()
+                .map(|matched| matched.affix)
                 .filter(move |affix| affix.affix_type == affix_type)
                 .map(|affix| affix.affix_name.as_str())
         };
@@ -70,5 +72,57 @@ impl CraftText {
             .filter(|part| !part.is_empty())
             .collect();
         self.replace_line(name_line, name.join(" "));
+    }
+
+    /// Writes `Crafted: true` and the affix slots, as upstream `ItemClass:BuildRaw` saves a
+    /// crafted item: each slot up to the limit, with `None` for an empty slot.
+    fn write_affix_slots(&mut self, game: Game, base: &BaseItemDef, affixes: &[MatchedAffix<'_>]) {
+        let per_type = crafted_slots_per_type(
+            game,
+            &self.properties.rarity,
+            base,
+            self.properties.corrupted,
+        );
+        let slots = |affix_type, label| {
+            let mut lines: Vec<String> = affixes
+                .iter()
+                .filter(|matched| {
+                    matched.affix.affix_type == affix_type
+                        && is_craft_table(game, matched.affix.source)
+                })
+                .map(|matched| {
+                    let fractured = if matched.fractured { "{fractured}" } else { "" };
+                    format!("{label}: {fractured}{}", matched.affix.id)
+                })
+                .collect();
+            let empty = per_type.saturating_sub(lines.len());
+            lines.extend(std::iter::repeat_n(format!("{label}: None"), empty));
+            lines
+        };
+        let lines = ["Crafted: true".to_owned()]
+            .into_iter()
+            .chain(slots(AffixType::Prefix, "Prefix"))
+            .chain(slots(AffixType::Suffix, "Suffix"));
+        self.set_properties(
+            |line| {
+                ["Crafted:", "Prefix:", "Suffix:"]
+                    .iter()
+                    .any(|key| line.starts_with(key))
+            },
+            lines,
+        );
+    }
+}
+
+/// The prefix and the suffix slots of a crafted item (upstream `affixLimit / 2`).
+fn crafted_slots_per_type(game: Game, rarity: &str, base: &BaseItemDef, corrupted: bool) -> usize {
+    let corrupted_abyss = corrupted && base.sub_type.as_deref() == Some("Abyss");
+    let small = (base.item_type == "Jewel" && !corrupted_abyss)
+        || (game == Game::Poe1 && base.item_type == "Graft");
+    match rarity {
+        "MAGIC" => 1,
+        "RARE" if small => 2,
+        "RARE" => 3,
+        _ => 0,
     }
 }

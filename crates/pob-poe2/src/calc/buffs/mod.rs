@@ -8,6 +8,7 @@ mod modifier_scaling;
 mod party;
 mod purple_flames;
 mod self_curses;
+mod warcry;
 mod wither;
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -381,7 +382,7 @@ fn apply_global_mod(
     collector: &mut BuffCollector,
 ) {
     let applies = match gm.effect_type.as_str() {
-        "Buff" | "Aura" => env.mode.buffs(),
+        "Buff" | "Aura" | "Warcry" => env.mode.buffs(),
         // Upstream applies marks in every mode (`CalcPerform.lua:2558`).
         "Curse" if types.contains("Mark") => true,
         _ => env.mode.effective(),
@@ -415,6 +416,7 @@ fn apply_global_mod(
             }
         }
         "Debuff" | "AuraDebuff" => apply_enemy_debuff(env, skill_db, cfg, gm, collector),
+        "Warcry" => warcry::apply(env, skill_db, gm, collector),
         _ => {}
     }
 }

@@ -77,8 +77,14 @@ fn a_change_to_or_from_an_infinite_value_shows() -> TestResult {
     let stat = "Life";
     let change = |before, after| lines(Game::Poe1, [(stat, before)], [(stat, after)]);
     let infinity = f64::INFINITY;
-    assert_eq!(change(5000.0, infinity)?, want(&[("+∞ Total Life", true)]));
-    assert_eq!(change(infinity, 5000.0)?, want(&[("-∞ Total Life", false)]));
+    assert_eq!(
+        change(5000.0, infinity)?,
+        want(&[("+inf Total Life", true)])
+    );
+    assert_eq!(
+        change(infinity, 5000.0)?,
+        want(&[("-inf Total Life", false)])
+    );
     assert_eq!(change(infinity, infinity)?, []);
     Ok(())
 }

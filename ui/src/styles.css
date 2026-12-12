@@ -519,15 +519,20 @@ th button {
   color: var(--muted);
 }
 
-.stat-row:has(.stat-skill-part) {
+.stat-row:has(.stat-skill-part, .stat-skill-source) {
   flex-wrap: wrap;
 }
 
-.stat-row .stat-skill-part {
+.stat-row .stat-skill-part,
+.stat-row .stat-skill-source {
   flex-basis: 100%;
   color: var(--muted);
   font-size: 0.9em;
   text-align: center;
+}
+
+.stat-row .stat-skill-source {
+  color: var(--warn);
 }
 
 .stat-group dl + dl {
@@ -642,6 +647,15 @@ th button {
 
 .skill-group-tooltip-header {
   margin-top: 0.3rem;
+}
+
+.skill-group-tooltip-separator {
+  margin: 0.3rem 0;
+  border-top: 1px solid var(--border);
+}
+
+.skill-group-tooltip-corruption {
+  color: var(--danger);
 }
 
 .skill-group-actions {

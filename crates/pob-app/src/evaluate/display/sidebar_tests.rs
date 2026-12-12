@@ -175,9 +175,13 @@ fn skills_in_full_dps_show_with_the_strongest_first() -> TestResult {
             ("Full DPS", "350"),
             ("2x Ball", "200"),
             ("Arc (Arcanist Brand)", "100"),
-            ("Best Ignite DPS", "50 (from Arc)"),
+            ("Best Ignite DPS", "50"),
         ])
     );
+    // Upstream draws "from X" on its own line under the row (`Build.lua:2428`).
+    let shown = view(Game::Poe1, &output)?;
+    let sources: Vec<_> = rows(&shown).map(|row| row.source.as_deref()).collect();
+    assert_eq!(sources, [None, None, None, Some("Arc")]);
     Ok(())
 }
 

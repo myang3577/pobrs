@@ -94,6 +94,8 @@ pub(super) struct Env<'a> {
     /// Increased item rarity before the buffs of flasks and charms. Upstream reads it before it
     /// merges them (`CalcPerform.lua:1450`).
     pub loot_rarity_inc: f64,
+    /// The Chill and Shock of the player on the enemy.
+    pub current_ailments: config::CurrentAilments,
     /// `data.misc` constants.
     pub(super) misc: Poe2MiscConstants,
     /// `data.gameConstants` constants.
@@ -135,6 +137,7 @@ impl Env<'_> {
             effects: ActorEffects::default(),
             class_id: None,
             loot_rarity_inc: 0.0,
+            current_ailments: config::CurrentAilments::default(),
             misc: constants.misc,
             game_constants: constants.game_constants,
             other_set: None,
