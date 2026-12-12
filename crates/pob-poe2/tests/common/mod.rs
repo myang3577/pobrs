@@ -255,6 +255,17 @@ pub(crate) fn skill_with_stat_map(
     }))
 }
 
+/// A spell that deals `dot` fire damage over time each second.
+pub(crate) fn fire_dot_spell(id: &str, dot: f64) -> Value {
+    skill_def(
+        id,
+        Some(1.0),
+        &["Spell", "Fire", "DamageOverTime"],
+        &["spell"],
+        &json!([{ "key": "fire_dot", "value": dot }]),
+    )
+}
+
 pub(crate) fn skill_def(
     id: &str,
     cast_time: Option<f64>,
