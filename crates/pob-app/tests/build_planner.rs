@@ -2,16 +2,22 @@
 //!
 //! Each directory of `build_planner/fixtures` has a corpus build as the app holds it after the
 //! import (`build.xml`), the part of the exported data that its files read (`data.json`), and the
-//! files of upstream (`upstream/`). `tools/parity/build-export/capture.sh` writes the files of
-//! upstream, and `pob-parity build-planner-fixture` writes the others. Upstream lists the passives
-//! and the item slots in hash order, so the tests compare them in any order.
+//! files of upstream (`upstream/`). Each directory of its `variations/` has an edited copy of the
+//! build and the files of upstream, and uses the data of the build.
+//! `tools/parity/build-export/capture.sh` writes the files of upstream, and
+//! `pob-parity build-planner-fixture` writes the others. Upstream lists the passives and the item
+//! slots in hash order, so the tests compare them in any order.
+
+#[path = "build_planner/corpus.rs"]
+mod corpus;
 
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
 use pob_app::{
-    BuildPlannerSets, BuildPlannerText, GameBundle, build_planner_file, build_planner_loadout_files,
+    BuildPlannerSets, BuildPlannerText, GameBundle, build_planner_file,
+    build_planner_loadout_files, build_planner_loadouts,
 };
 use pob_core::Game;
 use pob_core::build_xml::BuildDocument;
@@ -21,16 +27,26 @@ use serde_json::{Value, json};
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
+fn fixtures_dir() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/build_planner/fixtures")
+}
+
 fn fixture_dir(build: &str) -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("tests/build_planner/fixtures")
-        .join(build)
+    fixtures_dir().join(build)
 }
 
 fn load(build: &str) -> Result<(BuildDocument, GameBundle), Box<dyn std::error::Error>> {
     let dir = fixture_dir(build);
-    let doc = BuildDocument::parse(&fs::read_to_string(dir.join("build.xml"))?)?;
-    let fixture: Value = serde_json::from_str(&fs::read_to_string(dir.join("data.json"))?)?;
+    load_case(&dir, &dir)
+}
+
+/// The build of `case_dir` with the data of `build_dir`.
+fn load_case(
+    case_dir: &Path,
+    build_dir: &Path,
+) -> Result<(BuildDocument, GameBundle), Box<dyn std::error::Error>> {
+    let doc = BuildDocument::parse(&fs::read_to_string(case_dir.join("build.xml"))?)?;
+    let fixture: Value = serde_json::from_str(&fs::read_to_string(build_dir.join("data.json"))?)?;
     let trees: BTreeMap<String, PassiveTreeData> =
         serde_json::from_value(fixture["trees"].clone())?;
     let mut tables = fixture["data"].clone();
@@ -52,6 +68,55 @@ fn load(build: &str) -> Result<(BuildDocument, GameBundle), Box<dyn std::error::
     Ok((doc, bundle))
 }
 
+/// A build, or an edited copy of one, with the files of upstream.
+struct Case {
+    /// Name of the case in the messages of the tests.
+    name: String,
+    /// Directory of `build.xml` and `upstream/`.
+    dir: PathBuf,
+    /// Directory of the corpus build, with `data.json`.
+    build_dir: PathBuf,
+    /// Keys of the files that differ from upstream for a reason outside the export.
+    skipped_keys: &'static [&'static str],
+}
+
+impl Case {
+    fn build(build: &str) -> Self {
+        Self {
+            name: build.to_owned(),
+            dir: fixture_dir(build),
+            build_dir: fixture_dir(build),
+            skipped_keys: &[],
+        }
+    }
+
+    fn load(&self) -> Result<(BuildDocument, GameBundle), Box<dyn std::error::Error>> {
+        load_case(&self.dir, &self.build_dir)
+    }
+
+    fn upstream(&self, file: &str) -> Result<String, std::io::Error> {
+        fs::read_to_string(self.dir.join("upstream").join(file))
+    }
+
+    /// Asserts that `ours` has the content and the text format of the file of upstream.
+    fn assert_same_file(&self, ours: &str, file: &str) -> TestResult {
+        let theirs = self.upstream(file)?;
+        let case = format!("{} {file}", self.name);
+        let (mut ours_value, mut theirs_value) = (normalized(ours)?, normalized(&theirs)?);
+        for key in self.skipped_keys {
+            for value in [&mut ours_value, &mut theirs_value] {
+                value.as_object_mut().map(|object| object.remove(*key));
+            }
+        }
+        assert_eq!(ours_value, theirs_value, "{case}");
+        if self.skipped_keys.is_empty() {
+            // A file with other orders has the same lines in another order.
+            assert_eq!(sorted_lines(ours), sorted_lines(&theirs), "{case}");
+        }
+        Ok(())
+    }
+}
+
 /// The JSON of a file with its passives and item slots sorted.
 fn normalized(text: &str) -> Result<Value, serde_json::Error> {
     let mut value: Value = serde_json::from_str(text)?;
@@ -63,21 +128,10 @@ fn normalized(text: &str) -> Result<Value, serde_json::Error> {
     Ok(value)
 }
 
-/// Asserts that `ours` has the content and the text format of `theirs`.
-fn assert_same_file(ours: &str, theirs: &str, case: &str) -> TestResult {
-    assert_eq!(normalized(ours)?, normalized(theirs)?, "{case}");
-    // A file with other orders has the same lines in another order.
-    let sorted_lines = |text: &str| {
-        let mut lines: Vec<String> = text.lines().map(str::to_owned).collect();
-        lines.sort();
-        lines
-    };
-    assert_eq!(sorted_lines(ours), sorted_lines(theirs), "{case}");
-    Ok(())
-}
-
-fn upstream(build: &str, file: &str) -> Result<String, std::io::Error> {
-    fs::read_to_string(fixture_dir(build).join("upstream").join(file))
+fn sorted_lines(text: &str) -> Vec<String> {
+    let mut lines: Vec<String> = text.lines().map(str::to_owned).collect();
+    lines.sort();
+    lines
 }
 
 /// The texts of the tab after a load: the placeholders.
@@ -99,14 +153,14 @@ fn first_sets(doc: &BuildDocument) -> Result<BuildPlannerSets, &'static str> {
     })
 }
 
-fn check_selected(build: &str) -> TestResult {
-    let (doc, bundle) = load(build)?;
+fn check_selected(case: &Case) -> TestResult {
+    let (doc, bundle) = case.load()?;
     let ours = build_planner_file(&doc, &bundle, &tab_text(), first_sets(&doc)?)?;
-    assert_same_file(&ours, &upstream(build, "selected.build")?, build)
+    case.assert_same_file(&ours, "selected.build")
 }
 
-fn check_active(build: &str) -> TestResult {
-    let (doc, bundle) = load(build)?;
+fn check_active(case: &Case) -> TestResult {
+    let (doc, bundle) = case.load()?;
     let text = BuildPlannerText {
         name: "Active Sets".to_owned(),
         author: "Exile".to_owned(),
@@ -119,58 +173,71 @@ fn check_active(build: &str) -> TestResult {
         item_set: doc.active_item_set,
     };
     let ours = build_planner_file(&doc, &bundle, &text, sets)?;
-    assert_same_file(&ours, &upstream(build, "active.build")?, build)
+    case.assert_same_file(&ours, "active.build")
 }
 
-/// The file of each loadout next to the path that the tab shows after a load.
-fn check_loadouts(build: &str) -> TestResult {
-    let (doc, bundle) = load(build)?;
+/// The file of each loadout next to the path that the tab shows after a load. Upstream writes
+/// none for a build without loadouts.
+fn check_loadouts(case: &Case) -> TestResult {
+    let (doc, bundle) = case.load()?;
     let version = doc.specs[0]
         .tree_version
         .as_deref()
         .unwrap_or("0_5")
         .replace('_', ".");
     let base = format!("/x/Unnamed Build [{version}].build");
-    let files = build_planner_loadout_files(&doc, &bundle, &tab_text(), &base)?;
-    let mut upstream_names: Vec<_> = fs::read_dir(fixture_dir(build).join("upstream/loadouts"))?
+    // Git keeps no empty directory of upstream loadouts.
+    let entries = fs::read_dir(case.dir.join("upstream/loadouts"))
+        .into_iter()
+        .flatten();
+    let mut upstream_names: Vec<_> = entries
         .map(|entry| entry.map(|e| e.file_name().to_string_lossy().into_owned()))
         .collect::<Result<_, _>>()?;
     upstream_names.sort();
+    let files = match build_planner_loadout_files(&doc, &bundle, &tab_text(), &base) {
+        Err(err) if upstream_names.is_empty() => {
+            assert!(
+                build_planner_loadouts(&doc).is_empty(),
+                "{}: {err}",
+                case.name
+            );
+            return Ok(());
+        }
+        files => files?,
+    };
     let mut names: Vec<_> = files
         .iter()
         .map(|f| f.path.trim_start_matches("/x/").to_owned())
         .collect();
     names.sort();
-    assert_eq!(names, upstream_names, "{build}");
+    assert_eq!(names, upstream_names, "{}", case.name);
     for file in &files {
         let name = file.path.trim_start_matches("/x/");
-        assert_same_file(
-            &file.text,
-            &upstream(build, &format!("loadouts/{name}"))?,
-            name,
-        )?;
+        case.assert_same_file(&file.text, &format!("loadouts/{name}"))?;
     }
     Ok(())
 }
 
+fn check_all(case: &Case) -> TestResult {
+    check_selected(case)?;
+    check_active(case)?;
+    check_loadouts(case)
+}
+
 #[test]
 fn a_build_of_the_current_tree_with_the_default_attack_of_its_bow() -> TestResult {
-    check_selected("zR53CdqLtKa4")?;
-    check_active("zR53CdqLtKa4")?;
-    check_loadouts("zR53CdqLtKa4")
+    check_all(&Case::build("zR53CdqLtKa4"))
 }
 
 #[test]
 fn a_build_of_an_old_tree_has_its_version_in_the_loadout_file() -> TestResult {
-    check_selected("Gzc3q_zSVl34")?;
-    check_active("Gzc3q_zSVl34")?;
-    check_loadouts("Gzc3q_zSVl34")
+    check_all(&Case::build("Gzc3q_zSVl34"))
 }
 
 #[test]
 fn a_tree_without_stable_node_ids_has_no_passives() -> TestResult {
-    check_selected("1EHML89Yvo0j")?;
-    check_active("1EHML89Yvo0j")
+    check_selected(&Case::build("1EHML89Yvo0j"))?;
+    check_active(&Case::build("1EHML89Yvo0j"))
 }
 
 #[test]
@@ -188,26 +255,22 @@ fn a_build_whose_sets_are_not_loadouts_has_no_loadout_files() -> TestResult {
 
 #[test]
 fn a_build_with_supports_runes_and_flasks() -> TestResult {
-    check_selected("FxGea2RhOoqd")?;
-    check_active("FxGea2RhOoqd")?;
-    check_loadouts("FxGea2RhOoqd")
+    check_all(&Case::build("FxGea2RhOoqd"))
 }
 
 /// An advanced copy of a unique belt lists its modifiers in the stat order of upstream
 /// (`Item:ParseRaw`, `uniqueModStatOrder`).
 #[test]
 fn a_unique_item_has_the_modifier_order_of_upstream() -> TestResult {
-    check_selected("qc817HhnYp_D")?;
-    check_active("qc817HhnYp_D")
+    check_selected(&Case::build("qc817HhnYp_D"))?;
+    check_active(&Case::build("qc817HhnYp_D"))
 }
 
 /// The plain Consecrate group in the slot of the staff that grants Consecrate is replaced by a
 /// group with only the skill, at the end (`CalcSetup.lua:2020-2029`).
 #[test]
 fn a_plain_group_in_the_slot_of_an_item_skill_is_replaced() -> TestResult {
-    check_selected("xaCkR1jc6SCN")?;
-    check_active("xaCkR1jc6SCN")?;
-    check_loadouts("xaCkR1jc6SCN")
+    check_all(&Case::build("xaCkR1jc6SCN"))
 }
 
 /// Notes of the author replace the generated texts, and nodes keep their weapon set

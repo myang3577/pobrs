@@ -112,17 +112,46 @@ Thawing Charm</Item>
     Ok(())
 }
 
+/// A `PoE` 2 build with one group of the gems `names`, whose main active skill is the second.
+fn one_group_state(names: &[&str]) -> Result<crate::AppState, Box<dyn std::error::Error>> {
+    let gems: Vec<String> = (names.iter())
+        .map(|name| {
+            let id = name.trim_end_matches(" Support").replace(' ', "");
+            format!(r#"<Gem nameSpec="{name}" skillId="{id}Player" enabled="true"/>"#)
+        })
+        .collect();
+    let gems = gems.concat();
+    let xml = format!(
+        r#"<PathOfBuilding2><Build level="10" className="Sorceress" mainSocketGroup="1"/>
+<Tree activeSpec="1"><Spec classId="1" nodes="1"/></Tree>
+<Skills activeSkillSet="1"><SkillSet id="1"><Skill enabled="true" mainActiveSkill="2">{gems}
+</Skill></SkillSet></Skills></PathOfBuilding2>"#
+    );
+    let mut state = state_with(&xml)?;
+    state.load_bundle(poe2_skill_bundle()?);
+    Ok(state)
+}
+
+/// Turning off the gem of the main active skill limits the index to the skills of the group, as
+/// the calculation of upstream does (`CalcSetup.lua:2450-2452`).
+#[test]
+fn toggle_gem_limits_main_active_skill_to_the_skills_of_the_group() -> TestResult {
+    let mut state = one_group_state(&["Spark", "Arc"])?;
+    let main = |state: &crate::AppState| -> Result<u32, Box<dyn std::error::Error>> {
+        Ok(doc(state)?.skill_sets[0].groups[0].main_active_skill)
+    };
+
+    state.toggle_gem(0, 1)?;
+    assert_eq!(main(&state)?, 1);
+    // Turning the gem on again keeps the limited index.
+    state.toggle_gem(0, 1)?;
+    assert_eq!(main(&state)?, 1);
+    Ok(())
+}
+
 #[test]
 fn remove_gem_adjusts_main_active_skill_and_handles_last_gem() -> TestResult {
-    let xml = r#"<PathOfBuilding2><Build level="10" className="Sorceress" mainSocketGroup="1"/>
-<Tree activeSpec="1"><Spec classId="1" nodes="1"/></Tree>
-<Skills activeSkillSet="1"><SkillSet id="1"><Skill enabled="true" mainActiveSkill="2">
-  <Gem nameSpec="Spark" skillId="SparkPlayer" enabled="true"/>
-  <Gem nameSpec="Arcane Surge Support" skillId="ArcaneSurgePlayer" enabled="true"/>
-  <Gem nameSpec="Arc" skillId="ArcPlayer" enabled="true"/>
-</Skill></SkillSet></Skills></PathOfBuilding2>"#;
-    let mut state = state_with(xml)?;
-    state.load_bundle(poe2_skill_bundle()?);
+    let mut state = one_group_state(&["Spark", "Arcane Surge Support", "Arc"])?;
 
     // Removing a support gem keeps main_active_skill pointing at the 2nd active (Arc).
     state.remove_gem(0, 1)?;
