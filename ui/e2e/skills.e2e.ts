@@ -23,6 +23,7 @@ test("adds and removes a skill group with custom label and slot", async ({ page 
 
   await expect(page.getByLabel("Enable skill group Auras")).toBeChecked();
   await expect(page.getByLabel("Slot of Auras")).toHaveValue("Gloves");
+  await expect(page.getByRole("button", { name: "Optimise sockets of Auras" })).toBeHidden();
 
   await page.getByRole("button", { name: "Delete skill group Auras" }).click();
   await expect(page.getByLabel("Enable skill group Auras")).toBeHidden();

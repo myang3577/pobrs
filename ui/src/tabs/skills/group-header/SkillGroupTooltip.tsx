@@ -1,11 +1,9 @@
-// Index keys are stable here: the lines are a fixed rendering of one response.
-/* oxlint-disable react/no-array-index-key */
-
 import { useEffect, useState } from "react";
 import type { GemState } from "../../../backend/types/gems";
 import type { JSX } from "react";
 import type { SkillGroupView } from "../../../backend/types";
 import { groupTooltipLines } from "./group-tooltip";
+import { withKeys } from "../../with-keys";
 
 const NO_LINES = 0;
 
@@ -62,11 +60,12 @@ function SkillGroupTooltip({
   if (lines.length === NO_LINES) {
     return undefined;
   }
+  const rows = withKeys(lines, (line) => `${line.kind}:${line.text}`);
   return (
     <div className="skill-group-tooltip" role="tooltip">
-      {lines.map((line, index) => (
+      {rows.map(({ item: line, key: lineKey }: Readonly<(typeof rows)[number]>) => (
         <div
-          key={index}
+          key={lineKey}
           className={`skill-group-tooltip-${line.kind} gem-color-${line.color ?? "none"}`}
         >
           {line.text}

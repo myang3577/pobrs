@@ -47,6 +47,15 @@ function SkillGroupList({
   getSkillGroupGemStates,
 }: SkillGroupListProps): JSX.Element {
   const groups = build?.skills ?? [];
+  const equippedSlots = new Set(build?.items.map((item) => item.slot));
+  function optimiseSocketsFor(
+    slot: string | null,
+  ): BuildEdits["handleOptimiseSockets"] | undefined {
+    if (game === "poe1" && slot !== null && equippedSlots.has(slot)) {
+      return edits.handleOptimiseSockets;
+    }
+    return undefined;
+  }
   const order = useMemo(
     () => ({
       count: groups.length,
@@ -95,7 +104,7 @@ function SkillGroupList({
           onSetImbuedSupport={edits.handleSetImbuedSupport}
           game={game}
           onRemoveGroup={edits.handleRemoveSkillGroup}
-          onOptimiseSockets={edits.handleOptimiseSockets}
+          onOptimiseSockets={optimiseSocketsFor(item.slot)}
           onUpdateGroup={edits.handleUpdateSkillGroup}
           onAddGem={edits.handleAddGem}
           onRemoveGem={edits.handleRemoveGem}

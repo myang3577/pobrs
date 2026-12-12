@@ -4,21 +4,21 @@
 
 use pob_core::Game;
 use pob_core::build_xml::{BuildDocument, SkillGroup};
-use pob_data_gen::game_data::GameDataBundle;
+use pob_data_gen::game_data::{GameDataBundle, GemColor};
 use pob_poe1::item::{ItemBases, ParsedItem, SocketColor};
 
-use super::{gem_skill, gem_spec_color};
+use super::gem_skill;
 use crate::state::edit::{active_skill_set_ref, not_found};
 use crate::state::items::{active_item_set_ref, update_equipped_item_in_doc};
 use crate::{AppError, AppState};
 
 /// The socket letter of a gem color: `R`, `G`, `B`, or `W` for a gem without one color.
-fn socket_letter(color: Option<&str>) -> char {
+fn socket_letter(color: Option<GemColor>) -> char {
     match color {
-        Some("str") => 'R',
-        Some("dex") => 'G',
-        Some("int") => 'B',
-        _ => 'W',
+        Some(GemColor::Red) => 'R',
+        Some(GemColor::Green) => 'G',
+        Some(GemColor::Blue) => 'B',
+        Some(GemColor::White) | None => 'W',
     }
 }
 
@@ -37,8 +37,11 @@ fn sockets_value(
     {
         let mut sockets = Vec::new();
         for gem in &group.gems {
-            if max_sockets > 0 && gem_skill(data, gem).is_some() {
-                sockets.push(socket_letter(gem_spec_color(data, gem)).to_string());
+            if max_sockets == 0 {
+                break;
+            }
+            if let Some(skill) = gem_skill(data, gem) {
+                sockets.push(socket_letter(skill.color).to_string());
                 max_sockets -= 1;
             }
         }
@@ -88,7 +91,7 @@ fn optimised_item(
         .and_then(|set| set.slots.iter().find(|each| each.name == slot))
         .and_then(|assigned| doc.items.iter().find(|item| item.id == assigned.item_id))
         .ok_or_else(|| not_found(format_args!("equipped item in slot {slot}")))?;
-    let parsed = ParsedItem::parse_with(&item.text, &ItemBases::from_bundle(data));
+    let parsed = ParsedItem::from_raw_item(item, &ItemBases::from_bundle(data));
     let limit = parsed
         .base_name
         .as_deref()
@@ -144,15 +147,14 @@ mod tests {
     fn state() -> Result<AppState, Failure> {
         let mut gems = Vec::new();
         let mut skills = Vec::new();
-        for (name, color) in [
-            ("Red", "req_str"),
-            ("Green", "req_dex"),
-            ("Blue", "req_int"),
-        ] {
+        for (name, color) in [("Red", "red"), ("Green", "green"), ("Blue", "blue")] {
             let mut gem = active_gem(name, name);
-            gem[color] = json!(100);
+            // Socket colours come from the granted effects, even when gem requirements differ.
+            gem["req_str"] = json!(100);
             gems.push(gem);
-            skills.push(spell_skill(name, 1.0, &[], &json!([])));
+            let mut skill = spell_skill(name, 1.0, &[], &json!([]));
+            skill["color"] = json!(color);
+            skills.push(skill);
         }
         let helmet = json!({"implicit_mod_types": [], "name": "Iron Hat", "base_id": null,
             "item_type": "Helmet", "sub_type": null, "socket_limit": 4, "tags": ["helmet"],
