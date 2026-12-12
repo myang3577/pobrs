@@ -1,7 +1,10 @@
-//! The skills of saved gems, as upstream reads them (`SkillsTab.lua:310-331`).
+//! The skills and levels of saved gems, as upstream reads them (`SkillsTab.lua:310-331` and
+//! `SkillsTab:ProcessSocketGroup`).
 
 use pob_core::build_xml::{BuildDocument, GemSpec};
 use pob_data_gen::game_data::GameDataBundle;
+
+use super::{gem_def, gem_skill};
 
 /// Returns `doc` without the skill of each gem whose game ID no gem has, or `None` when no gem
 /// changes. Upstream reads the skill ID of a gem only when the gem has no game ID. So an item
@@ -38,6 +41,42 @@ pub(in crate::calc) fn with_known_gems(
         .filter(|gem| unknown(gem))
     {
         gem.skill_id = None;
+    }
+    Some(doc)
+}
+
+/// The level of `gem` that upstream keeps when it loads the gem: a level that its skill has
+/// (`calcLib.validateGemLevel`). `None` when the gem has no level or no known skill.
+fn valid_gem_level(gem: &GemSpec, data: &GameDataBundle) -> Option<u32> {
+    let level = gem.level?;
+    let skill = gem_skill(data, gem)?;
+    let natural_max = gem_def(data, gem).map(|def| def.natural_max_level);
+    Some(skill.valid_level(natural_max, level))
+}
+
+/// Returns `doc` with each gem at a level that its skill has, or `None` when no gem changes.
+/// Upstream sets the levels when it loads a build and after each change of a group
+/// (`SkillsTab:ProcessSocketGroup`).
+pub(in crate::calc) fn with_valid_gem_levels(
+    doc: &BuildDocument,
+    data: &GameDataBundle,
+) -> Option<BuildDocument> {
+    let changes = |gem: &GemSpec| valid_gem_level(gem, data).is_some_and(|l| Some(l) != gem.level);
+    let gems = || {
+        doc.skill_sets
+            .iter()
+            .flat_map(|set| &set.groups)
+            .flat_map(|group| &group.gems)
+    };
+    if !gems().any(changes) {
+        return None;
+    }
+    let mut doc = doc.clone();
+    let groups = doc.skill_sets.iter_mut().flat_map(|set| &mut set.groups);
+    for gem in groups.flat_map(|group| &mut group.gems) {
+        if let Some(level) = valid_gem_level(gem, data) {
+            gem.level = Some(level);
+        }
     }
     Some(doc)
 }

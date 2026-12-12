@@ -185,3 +185,11 @@ impl BaseNames {
             .max_by_key(|name| name.len())
     }
 }
+/// Upstream stat order keyed by modifier text, before and after number normalization.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct PlannerModOrder {
+    /// Text with its numbers and ranges.
+    pub exact: BTreeMap<String, f64>,
+    /// Text with numbers and ranges replaced by `#`.
+    pub normalised: BTreeMap<String, f64>,
+}

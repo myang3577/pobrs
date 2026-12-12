@@ -31,7 +31,7 @@ use pob_data_gen::game_data::GameDataBundle;
 use pob_data_gen::tree::PassiveTreeData;
 
 pub use breakdown::{CalcError, SUPPORTED_BREAKDOWN_STATS, stat_breakdown};
-pub use items::{character_runes, item_card};
+pub use items::{build_planner_item_text, character_runes, item_card};
 pub use items::{compatible_runes, find_base, resolved_runes, rune_influences};
 pub use items::{
     equipment_off_hand_compatible, equipment_slot_available, jewel_socket_accepts,
@@ -40,12 +40,14 @@ pub use items::{
 pub use output::{CalcOutput, CalcResult, GroupSpiritReservation};
 pub use setup::gem_stat_requirement;
 use setup::weapon_sets::{self, OtherWeaponSet};
-pub use setup::weapon_sets::{FixedWeaponSets, GroupWeaponSets, skill_group_weapon_sets};
+pub use setup::weapon_sets::{
+    FixedWeaponSets, GroupWeaponSets, skill_group_weapon_sets, skill_groups_listed,
+};
 use skill::GemLimits;
 pub(crate) use skill::skill_type_id;
 pub use skill::{
-    compatible_support_skill_ids, gem_instance_stats, gem_states, group_active_skill_entries,
-    has_global_effect, with_granted_groups,
+    compatible_support_skill_ids, gem_data, gem_instance_stats, gem_states,
+    group_active_skill_entries, has_global_effect, with_granted_groups,
 };
 pub use tree::{node_granted_skills, passive_tree_annotations, spec_class, unsupported_stat_lines};
 

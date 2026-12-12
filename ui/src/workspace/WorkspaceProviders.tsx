@@ -1,6 +1,6 @@
 import type { JSX, ReactNode } from "react";
 import type { BuildView } from "../backend/types";
-import { DiffVisibilityProvider } from "../shared/DiffVisibilityContext";
+import { DiffVisibilityProvider } from "../shared/diff-visibility/DiffVisibilityContext";
 import type { ItemCardSource } from "../tabs/items/card/computed/item-cards";
 import { ItemCardsProvider } from "../tabs/items/card/computed/ItemCardsProvider";
 import { ToastProvider } from "../shared/toasts/ToastProvider";

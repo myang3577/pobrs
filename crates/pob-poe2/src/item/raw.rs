@@ -23,9 +23,13 @@ impl Item {
     /// like upstream.
     #[must_use]
     pub fn from_raw_item(raw: &RawItem) -> Self {
-        let mut item = parse_item_seeded(&raw.text, Self::variant_seed(raw));
+        let mut item = Self::parse_raw_item(raw);
         item.apply_mod_ranges(&raw.mod_ranges);
         item
+    }
+
+    pub(crate) fn parse_raw_item(raw: &RawItem) -> Self {
+        parse_item_seeded(&raw.text, Self::variant_seed(raw))
     }
 
     fn variant_seed(raw: &RawItem) -> Self {

@@ -2,7 +2,7 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
 import type { JSX, ReactNode } from "react";
-import { isModalOpen, isTextEditing } from "../state/use-history-shortcuts";
+import { isModalOpen, isTextEditing } from "../../state/use-history-shortcuts";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { DiffVisibilityContext } from "./diff-visibility";
 import { DiffsHiddenChip } from "./DiffsHiddenChip";

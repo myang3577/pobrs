@@ -118,17 +118,11 @@ impl GrantedGroups {
         let mut slot_supports = SlotSupports::of_groups(original, data);
         for skill in &skills {
             let index = self.grant(skill);
-            if skill.is_default_attack() {
-                continue;
-            }
-            let own = self.original_indices[index].map(|original_index| &original[original_index]);
-            // Upstream also clears the slot of the group when its own supports were slot supports
-            // (`CalcSetup.lua:2019-2025`). The next calculation then replaces the group.
-            if slot_supports.add_to(skill, &mut self.groups[index], own) {
-                self.groups[index].slot = None;
+            if !skill.is_default_attack() {
+                slot_supports.add_to(skill, &mut self.groups[index]);
             }
         }
-        slot_supports.clear_slots(&mut self.groups);
+        slot_supports.clear_slots(self);
     }
 }
 

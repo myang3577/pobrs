@@ -11,6 +11,7 @@ use ruzstd::encoding::{CompressionLevel, compress_to_vec};
 use serde_json::{Value, json};
 
 use crate::TestResult;
+use crate::build_export::{remove_removed_builds, write_build_export};
 use crate::common::TempDir;
 
 pub(crate) fn write_json(path: &Path, value: &Value) -> TestResult {
@@ -94,6 +95,7 @@ pub(crate) fn both_games_fixture(
         write_variations(&corpus, &data, game)?;
         fs::create_dir_all(dir.0.join("ledger").join(game.as_str()))?;
     }
+    write_build_export(&corpus, &data)?;
     Ok((dir, corpus, data))
 }
 
@@ -113,7 +115,7 @@ pub(crate) fn make_clean(corpus: &Path) -> TestResult {
             write_json(&path, &snapshot)?;
         }
     }
-    Ok(())
+    remove_removed_builds(corpus)
 }
 
 /// A base build of the matrix.

@@ -35,7 +35,9 @@ pub use config_options::{
     ConfigVisibilityRule, RequiredChoice, ResolvedConfig, config_mods, config_with_defaults,
 };
 use items::BaseNames;
-pub use items::{ArmourStats, BaseItemDef, FlaskStats, TinctureStats, WeaponStats};
+pub use items::{
+    ArmourStats, BaseItemDef, FlaskStats, PlannerModOrder, TinctureStats, WeaponStats,
+};
 pub use minions::{CompanionDef, MinionDef, MonsterCategory, MonsterDef};
 pub use runes::{RuneDef, RuneSlotMods, parse_mod_runes};
 pub use skills::{
@@ -81,6 +83,8 @@ struct RawGameDataBundle {
     config_options: Vec<ConfigSection>,
     boss_skills: BTreeMap<String, BossSkillDef>,
     mod_scalability: ModScalability,
+    #[serde(default)]
+    planner_mod_order: PlannerModOrder,
     /// Only `PoE` 1 has cluster jewels.
     #[serde(default)]
     cluster_jewels: Vec<ClusterJewelDef>,
@@ -133,6 +137,8 @@ pub struct GameDataBundle {
     pub boss_skills: BTreeMap<String, BossSkillDef>,
     /// Roll and magnitude rules of modifier lines.
     pub mod_scalability: ModScalability,
+    /// Order of the explicit modifier lines of advanced copies of `PoE` 2 unique items.
+    pub planner_mod_order: PlannerModOrder,
     /// Cluster jewel definitions. Only `PoE` 1 has them.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub cluster_jewels: Vec<ClusterJewelDef>,
@@ -298,6 +304,7 @@ impl TryFrom<RawGameDataBundle> for GameDataBundle {
             config_options: raw.config_options,
             boss_skills: raw.boss_skills,
             mod_scalability: raw.mod_scalability,
+            planner_mod_order: raw.planner_mod_order,
             cluster_jewels: raw.cluster_jewels,
             tattoos: raw.tattoos,
             legion: raw.legion.with_abyss_notable_names(),

@@ -45,6 +45,7 @@ pub use node_power::{
     PowerMetric, node_power_workers,
 };
 pub(super) use node_power::{NodePowerCache, stat_value, unallocated_within};
+pub(crate) use weapon_sets::drop_nodes_behind_other_weapon_sets;
 use weapon_sets::{
     assign_weapon_set, promote_branch, reachable_allocated_with, remove_from_weapon_sets,
     validate_weapon_set,

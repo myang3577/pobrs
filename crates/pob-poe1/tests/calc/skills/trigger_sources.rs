@@ -118,6 +118,7 @@ fn add_bow_attack(value: &mut Value, id: &str, extra_types: &[&str], cost: f64, 
     skill["levels"][0]["cost"] = json!({"Mana": cost});
     skill["levels"][0]["attack_speed_multiplier"] = json!(speed);
     let mut gem = json!({"additional_granted_effect_ids": [], "granted_effect_display_order": [], "listing": "listed", "id": format!("Metadata/Items/Gems/{id}"), "name": id,
+        "game_id": format!("Metadata/Items/Gems/{id}"),
         "granted_effect_id": id, "secondary_granted_effect_id": null, "tags": [],
         "req_str": 0, "req_dex": 0, "req_int": 0, "natural_max_level": 20, "is_lineage": false, "is_support": false});
     if let Some(gems) = value["gems"].as_array_mut() {

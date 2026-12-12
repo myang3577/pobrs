@@ -1,7 +1,7 @@
 import type { JSX } from "react";
 import type { StatDelta } from "../backend/types";
 import { StatDeltaList } from "../stats/StatDeltaList";
-import { useShowDiffs } from "./diff-visibility";
+import { useShowDiffs } from "./diff-visibility/diff-visibility";
 
 const NONE = 0;
 

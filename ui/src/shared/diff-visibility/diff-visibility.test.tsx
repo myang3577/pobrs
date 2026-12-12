@@ -1,15 +1,15 @@
 // Tauri payloads use null for Option::None.
 /* oxlint-disable unicorn/no-null */
 
-import type { NodeDiffPreview, TreeNodeView } from "../backend/types";
+import type { NodeDiffPreview, TreeNodeView } from "../../backend/types";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DiffVisibilityProvider } from "./DiffVisibilityContext";
-import { ItemCard } from "../tabs/items/card/ItemCard";
-import { ItemDiffBadges } from "../tabs/items/pool/ItemDiffBadges";
+import { ItemCard } from "../../tabs/items/card/ItemCard";
+import { ItemDiffBadges } from "../../tabs/items/pool/ItemDiffBadges";
 import type { JSX } from "react";
-import { MasterySelector } from "../tree/overlay/MasterySelector";
-import { TreeTooltip } from "../tree/overlay/tooltip/TreeTooltip";
+import { MasterySelector } from "../../tree/overlay/MasterySelector";
+import { TreeTooltip } from "../../tree/overlay/tooltip/TreeTooltip";
 
 const DELTAS = [
   { after: 110, before: 100, delta: 10, improved: true, line: "+10 Life", stat: "Life" },

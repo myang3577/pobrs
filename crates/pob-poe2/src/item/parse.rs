@@ -420,7 +420,8 @@ impl<'a> Parser<'a, '_> {
     }
 
     /// Joins a line that does not parse alone with the next line when the pair parses fully
-    /// (`Item.lua:1241`). Only the single next line is tried.
+    /// (`Item.lua:1258-1270`). Only the single next line is tried. The joined line keeps the line
+    /// break, as upstream does.
     fn join_wrapped(&mut self, line: &mut ModLine) {
         if parse_shared(&line.text()).is_complete() {
             return;
@@ -432,6 +433,7 @@ impl<'a> Parser<'a, '_> {
         let mut joined = line.clone();
         joined.line = format!("{} {}", line.line, next.line);
         if parse_shared(&joined.text()).is_complete() {
+            joined.line = format!("{}\n{}", line.line, next.line);
             *line = joined;
             self.pos += 1;
         }

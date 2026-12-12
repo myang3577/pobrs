@@ -189,6 +189,8 @@ fn replace_numbers(line: &str, values: &[f64]) -> String {
 /// One rebuilt line. Lines of the same stat add up (`UpdateRunes`).
 struct Rebuilt {
     key: (String, String),
+    /// Stat order of the first line. It sets the position of the line (`Item.lua:2304`).
+    order: f64,
     kind: String,
     template: String,
     values: Vec<f64>,
@@ -209,19 +211,31 @@ fn rebuild_lines(
             continue;
         };
         for slot in types.slots(rune) {
-            let bonded = slot.bonded.iter().map(|l| format!("{BONDED_PREFIX}{l}"));
-            for line in slot.lines.iter().cloned().chain(bonded) {
+            let order = |orders: &[f64], index: usize| orders.get(index).copied().unwrap_or(0.0);
+            let normal = (slot.lines.iter().cloned().enumerate())
+                .map(|(i, line)| (line, order(&slot.stat_order, i)));
+            let bonded = (slot.bonded.iter().enumerate()).map(|(i, line)| {
+                let order = order(&slot.bonded_stat_order, i);
+                (format!("{BONDED_PREFIX}{line}"), order)
+            });
+            for (line, order) in normal.chain(bonded) {
                 let (stripped, values) = line_parts(&line);
                 let key = (slot.kind.clone(), stripped);
                 if let Some(existing) = rebuilt.iter_mut().find(|r| r.key == key) {
                     existing.values = add_values(&existing.values, &values);
                 } else {
-                    rebuilt.push(Rebuilt {
-                        kind: slot.kind.clone(),
-                        key,
-                        template: line,
-                        values,
-                    });
+                    // After the lines with the same or a lower order.
+                    let at = rebuilt.partition_point(|other| other.order <= order);
+                    rebuilt.insert(
+                        at,
+                        Rebuilt {
+                            kind: slot.kind.clone(),
+                            key,
+                            order,
+                            template: line,
+                            values,
+                        },
+                    );
                 }
             }
         }
@@ -315,6 +329,49 @@ impl RuneScaling {
         let at = leading.min(lines.len());
         lines.splice(at..at, rebuilt.iter());
         lines
+    }
+
+    /// Returns the active rune lines: the rebuilt ones, else those of the item (upstream
+    /// `runeModLines`). Upstream does not keep the bonded lines of an item that it cannot
+    /// rebuild (`Item.lua:1153-1156`).
+    pub(in crate::calc::items) fn rune_lines<'a>(&'a self, item: &'a Item) -> Vec<&'a ModLine> {
+        match &self.rebuilt {
+            Some(rebuilt) => rebuilt.iter().collect(),
+            None => (item.rune_lines.iter())
+                .filter(|line| item.is_line_active(line))
+                .collect(),
+        }
+    }
+
+    /// The factor of the effect of socketed items on the shown values of a rune line. `None` for
+    /// other lines and without an effect (`ApplySocketedRuneDisplayScalars`).
+    fn display_scalar(&self, line: &ModLine) -> Option<f64> {
+        let factor = 1.0 + self.effects.modifier(line.augment_kind.as_deref());
+        (line.has(LineFlag::Rune)
+            && !line.has(LineFlag::Unscalable)
+            && (factor - 1.0).abs() > EPSILON)
+            .then_some(factor)
+    }
+
+    /// Text of one line as the item tooltip of upstream shows it. A rune line scales with the
+    /// effect of socketed items of its type, also in the percentage of `equal to N% of <stat>`
+    /// (`itemLib.formatModLine`).
+    pub(in crate::calc::items) fn shown_text(&self, line: &ModLine) -> String {
+        match self.display_scalar(line) {
+            Some(factor) => apply_range(&line.line, line.range.unwrap_or(0.5), factor),
+            None => line.text(),
+        }
+    }
+
+    /// [`Self::shown_text`] of a line that has a roll, that `parses`, or that scales. Another
+    /// line keeps its text: upstream gives a line the default roll only when it parses
+    /// (`Item.lua:1367`).
+    pub(in crate::calc::items) fn display_text(&self, line: &ModLine, parses: bool) -> String {
+        if parses || line.range.is_some() || self.display_scalar(line).is_some() {
+            self.shown_text(line)
+        } else {
+            line.line.clone()
+        }
     }
 
     /// Effect of socketed items that scales a second copy of a parsed percent-of-stat rune

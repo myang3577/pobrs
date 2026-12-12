@@ -100,5 +100,5 @@ export {
   isInactiveWeaponSlot,
   comparisonSections,
 };
-export { useShownDiff } from "../../../shared/diff-visibility";
+export { useShownDiff } from "../../../shared/diff-visibility/diff-visibility";
 export type { ItemSlotDiff };

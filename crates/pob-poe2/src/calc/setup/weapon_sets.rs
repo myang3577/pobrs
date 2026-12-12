@@ -291,6 +291,24 @@ pub fn skill_group_weapon_sets(
     groups(doc).iter().map(|group| envs.status(group)).collect()
 }
 
+/// Whether the Skills tab lists the skills of each group of the active skill set. A group lists
+/// them when it uses the weapon set of the main group. A group of the other set lists them only
+/// when the calculation builds the other set, which a bare default attack does not cause
+/// (`CalcSetup.lua:2480-2484` and `:2535-2546`).
+#[must_use]
+pub fn skill_groups_listed(doc: &BuildDocument) -> Vec<bool> {
+    let items = WeaponSet::of_items(doc);
+    let groups = groups(doc);
+    let main = skill::main_group_index(doc).and_then(|index| groups.get(index));
+    let set = main.map_or(items, |group| selected(stored_choice(group), items));
+    let uses_set = |group: &SkillGroup| selected(stored_choice(group), items) == set;
+    let other_set = (groups.iter()).any(|group| affects_other_set(group) && !uses_set(group));
+    groups
+        .iter()
+        .map(|group| other_set || uses_set(group))
+        .collect()
+}
+
 /// Returns `doc` with one weapon set for each skill group and with the items of the set that the
 /// main group uses, and the environment of that set.
 pub(in crate::calc) fn resolve<'a>(

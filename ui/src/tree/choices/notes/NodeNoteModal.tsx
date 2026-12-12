@@ -4,7 +4,12 @@
 // DOM nodes and events are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import { COLOR_TAGS, FONT_TAGS, colorTagOf, insertMarkup } from "./note-markup";
+import {
+  COLOR_TAGS,
+  FONT_TAGS,
+  colorTagOf,
+  insertMarkup,
+} from "../../../shared/planner-note/note-markup";
 import type { CSSProperties, JSX } from "react";
 import { useRef, useState } from "react";
 import { Modal } from "../../../header/modals/Modal";
