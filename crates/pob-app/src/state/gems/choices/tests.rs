@@ -5,7 +5,7 @@ use serde_json::json;
 
 use super::super::*;
 use crate::edit_tests::{doc, state_with};
-use crate::tests::bundle;
+use crate::tests::{bundle, bundle_with_tree, tree_fixture};
 use crate::{CalcsSkillTarget, MinionChoices, MinionSource, SkillChoices, calcs_view};
 
 type Failure = Box<dyn std::error::Error>;
@@ -425,5 +425,46 @@ fn the_group_of_an_item_goes_with_the_item_and_comes_back_with_undo() -> TestRes
     assert_eq!(sources(&state)?, with_crown);
     state.redo()?;
     assert_eq!(sources(&state)?, without_crown);
+    Ok(())
+}
+
+#[test]
+fn a_gem_of_the_tree_takes_the_level_that_the_auto_mode_sets() -> TestResult {
+    // The level of a granted gem follows the character level (`getGrantedSkillLevel` with
+    // `build.characterLevel`), and an edit moves that level in the auto mode.
+    let level = |level, requirement| {
+        json!({"level": level, "level_requirement": requirement,
+        "stat_interpolation": [], "cost": {}, "reservation": {}})
+    };
+    let mut game = bundle_with_tree(
+        Game::Poe2,
+        tree_fixture(Game::Poe2, "0_5", "Sorceress", "Grants Skill: Barrier"),
+    )?;
+    game.data = serde_json::from_value(pob_fixtures::complete_game_data(json!({
+        "game": "poe2", "upstream_commit": "test",
+        "skills": [skill("BarrierPlayer", "Barrier",
+            &json!({"origin": "passive", "levels": [level(1, 0), level(2, 2)]}))],
+        "gems": [{"id": "SkillGemBarrier", "name": "Barrier", "granted_effect_id": "BarrierPlayer",
+            "additional_granted_effect_ids": [], "tags": [], "req_str": 0, "req_dex": 0,
+            "req_int": 0, "natural_max_level": 2, "is_support": false}],
+    })))?;
+    let mut state = state_with(
+        r#"<PathOfBuilding2><Build level="1" className="Sorceress" mainSocketGroup="1"
+characterLevelAutoMode="true"/><Tree activeSpec="1"><Spec classId="1" treeVersion="0_5" nodes="1"/></Tree>
+<Skills activeSkillSet="1"><SkillSet id="1"/></Skills></PathOfBuilding2>"#,
+    )?;
+    state.load_bundle(game);
+    assert_eq!(doc(&state)?.meta.level, 1);
+
+    state.toggle_passive_node(2, 0)?;
+    let doc = doc(&state)?;
+    assert_eq!(doc.meta.level, 3);
+    let gems: Vec<_> = doc.skill_sets[0]
+        .groups
+        .iter()
+        .map(|group| &group.gems)
+        .collect();
+    assert_eq!(gems.len(), 1);
+    assert_eq!(gems[0][0].level, Some(2));
     Ok(())
 }

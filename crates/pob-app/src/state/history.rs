@@ -92,6 +92,10 @@ impl AppState {
                         edited.discard_orphaned_unmodelled();
                     }
                     let output = self.follow_points();
+                    if output.is_some() {
+                        // A granted gem can take its level from the level that auto mode just set.
+                        self.sync_granted_groups();
+                    }
                     self.history.record(doc);
                     self.invalidate_eval_caches();
                     if let Some(output) = output {
