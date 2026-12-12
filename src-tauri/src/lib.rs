@@ -276,6 +276,7 @@ fn command_handler() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'sta
         edit::config::remove_config_input,
         edit::config::set_custom_modifier_blocks,
         edit::update_notes,
+        edit::party::edit_party,
         edit::undo_build,
         edit::redo_build,
         edit::export_build,

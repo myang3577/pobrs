@@ -130,14 +130,9 @@ Implicits: 0
     }
     assert_sources(&doc, &input)?;
     let deflect = required_breakdown(&doc, &input, "DeflectChance")?;
-    assert!(
-        deflect
-            .entries
-            .iter()
-            .any(|entry| entry.source == "Config:Custom"
-                && entry.mod_name == "EvasionGainAsDeflection"
-                && Some(entry.value) == Some(50.0))
-    );
+    assert!(deflect.entries.iter().any(|entry| entry.source == "Custom"
+        && entry.mod_name == "EvasionGainAsDeflection"
+        && Some(entry.value) == Some(50.0)));
     Ok(())
 }
 
@@ -149,10 +144,7 @@ fn assert_sources(doc: &BuildDocument, data: &Poe2GameData<'_>) -> TestResult {
         ("AverageDamage", [12.0, 7.0, 15.0]),
     ] {
         let detail = required_breakdown(doc, data, key)?;
-        for (prefix, value) in ["Tree:", "Item:", "Config:Custom"]
-            .into_iter()
-            .zip(expected)
-        {
+        for (prefix, value) in ["Tree:", "Item:", "Custom"].into_iter().zip(expected) {
             assert!(
                 detail
                     .entries

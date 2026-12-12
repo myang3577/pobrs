@@ -9,7 +9,7 @@ import type { JSX, ReactNode } from "react";
 import type { CalcsSkillChoicesInput } from "../../../backend/types/calcs";
 import { SkillChoiceControls } from "../../../shared/skill-choices/SkillChoiceControls";
 import type { SkillChoices } from "../../../backend/types/skill-choices";
-import { withKeys } from "../../with-keys";
+import { withKeys } from "../../../shared/with-keys";
 
 interface CalcsSkillBarProps {
   readonly skills: readonly SkillGroupView[];

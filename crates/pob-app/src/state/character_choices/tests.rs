@@ -2,8 +2,8 @@
 
 use pob_core::build_xml::ConfigInput;
 
-use super::AppState;
 use crate::edit_tests::{doc, state_with};
+use crate::state::AppState;
 use crate::{AppError, evaluate_build, tests};
 use pob_core::Game;
 

@@ -168,7 +168,8 @@ fn keeps_unknown_sections_text_and_attribute_line_breaks() -> TestResult {
     )?;
     let saved = state.export_build_xml()?;
     for part in [
-        "<Party note=\"a\nb\tc\">",
+        // `Party` writes the attributes of the tab first, as upstream.
+        "<Party destination=\"All\" append=\"false\" ShowAdvanceTools=\"false\" note=\"a\nb\tc\">",
         "<ImportedBuffs name=\"Aura\">x &lt; y\n&amp; z</ImportedBuffs>",
         "<Mixed>one<B/>two</Mixed>",
         "<Empty/>",

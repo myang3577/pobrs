@@ -7,7 +7,7 @@
 import type { CalcCellView, CalcRowView, CalcSectionView } from "../../../backend/types";
 import type { JSX } from "react";
 import { TextSpans } from "./TextSpans";
-import { withKeys } from "../../with-keys";
+import { withKeys } from "../../../shared/with-keys";
 
 /** The cell whose breakdown is open. */
 interface CellSelection {

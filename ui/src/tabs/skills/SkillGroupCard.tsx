@@ -22,7 +22,7 @@ import { SkillGroupControls } from "./controls/SkillGroupControls";
 import type { SkillGroupOrder } from "./controls/SkillGroupActions";
 import { SkillGroupTitle } from "./group-header/SkillGroupTitle";
 import { statusBadge } from "../../shared/status-badge";
-import { withKeys } from "../with-keys";
+import { withKeys } from "../../shared/with-keys";
 
 function groupTitle(group: SkillGroupView): string {
   // A blank label shows the skill, as upstream's `displayLabel` (`CalcSetup.lua:1990-2001`).

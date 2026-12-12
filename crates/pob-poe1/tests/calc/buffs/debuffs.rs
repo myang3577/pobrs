@@ -226,7 +226,8 @@ fn spider_ratio(stacks: u32) -> Result<f64, Box<dyn std::error::Error>> {
     )
 }
 
-fn aura_debuff() -> SkillSpec<'static> {
+/// An aura debuff skill `TestDebuff` that gives the enemy 10% increased fire damage taken.
+pub(super) fn aura_debuff() -> SkillSpec<'static> {
     let tags = json!([{"type": "GlobalEffect", "effectType": "AuraDebuff"}]);
     debuff_spec(tags, &["Aura", "Spell"])
 }

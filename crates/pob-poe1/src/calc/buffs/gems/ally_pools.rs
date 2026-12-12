@@ -108,6 +108,13 @@ pub(in crate::calc) fn record_allies(env: &Env<'_>, out: &mut Poe1CalcOutput) {
     let mut soul_link = base_sum(env, &cfg, "TakenFromParentESBeforeYou");
     if soul_link == 0.0 {
         soul_link = base_sum(env, &cfg, "TakenFromPartyMemberESBeforeYou");
+        if soul_link != 0.0 {
+            let shield = env
+                .party_member
+                .stat("EnergyShieldRecoveryCap")
+                .unwrap_or_default();
+            out.set("AlliedEnergyShield", shield);
+        }
     }
     out.set("SoulLinkMitigation", soul_link);
     out.set(

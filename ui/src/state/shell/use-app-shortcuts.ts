@@ -2,7 +2,7 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
 import { useEffect, useRef } from "react";
-import type { Tab } from "../../Workspace";
+import type { Tab } from "../../workspace/Workspace";
 import { isModalOpen } from "../use-history-shortcuts";
 
 /** The tabs of Ctrl+1 to Ctrl+6, in the order of upstream `Build.lua`. */

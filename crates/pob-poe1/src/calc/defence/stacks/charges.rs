@@ -2,10 +2,10 @@
 
 use pob_core::mod_db::{Mod, ModStore, ModType};
 
-use super::super::modlib::modifier;
-use super::super::output::Poe1CalcOutput;
-use super::super::setup::Env;
-use super::{cfg, flag};
+use super::super::{cfg, flag};
+use crate::calc::modlib::modifier;
+use crate::calc::output::Poe1CalcOutput;
+use crate::calc::setup::Env;
 
 struct Charges<'a, 'e> {
     env: &'a Env<'e>,
@@ -106,11 +106,16 @@ fn limits(c: &mut Charges<'_, '_>, db_additions: &mut Vec<Mod>) {
     }
     let endurance_max = c.over("EnduranceChargesMax").unwrap_or_else(|| {
         if endurance_is_frenzy {
-            frenzy_max
-        } else {
-            c.sum("EnduranceChargesMax")
+            return frenzy_max.max(0.0);
         }
-        .max(0.0)
+        c.env
+            .party_member
+            .shared_stat(
+                "PartyMemberMaximumEnduranceChargesEqualToYours",
+                "EnduranceChargesMax",
+            )
+            .unwrap_or_else(|| c.sum("EnduranceChargesMax"))
+            .max(0.0)
     });
     c.set("EnduranceChargesMin", c.sum_min0("EnduranceChargesMin"));
     c.set("EnduranceChargesMax", endurance_max);
@@ -255,7 +260,11 @@ const MULTIPLIERS: [(&str, &str); 19] = [
 ];
 
 /// Sets the charge outputs, multipliers, and stats.
-pub(super) fn calculate(env: &mut Env<'_>, out: &mut Poe1CalcOutput, commit_overrides: bool) {
+pub(in crate::calc::defence) fn calculate(
+    env: &mut Env<'_>,
+    out: &mut Poe1CalcOutput,
+    commit_overrides: bool,
+) {
     let mut additions = Vec::new();
     {
         let mut c = Charges { env, out };

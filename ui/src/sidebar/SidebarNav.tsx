@@ -10,7 +10,7 @@ import type { JSX } from "react";
 import { MainSkillChoices } from "../shared/skill-choices/MainSkillChoices";
 import { MainSkillSelect } from "./MainSkillSelect";
 import type { SavedBuilds } from "../state/saved-builds/use-saved-builds";
-import type { Tab } from "../Workspace";
+import type { Tab } from "../workspace/Workspace";
 
 interface SidebarNavProps {
   readonly tab: Tab;

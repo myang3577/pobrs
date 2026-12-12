@@ -75,12 +75,12 @@ pub(in crate::calc) fn apply_old_quest_rewards(
 }
 
 /// Whether the tag of an enemy modifier reads the player, who is the enemy of the enemy.
-pub(super) fn depends_on_player(tag: &ModTag) -> bool {
+pub(in crate::calc) fn depends_on_player(tag: &ModTag) -> bool {
     matches!(tag, ModTag::ActorCondition { actor: Some(actor), .. } if actor == "enemy")
 }
 
 /// Converts the modifier of an option. `number` takes the place of a `null` value.
-pub(super) fn convert(template: &StatModTemplate, number: f64) -> Option<Mod> {
+pub(in crate::calc) fn convert(template: &StatModTemplate, number: f64) -> Option<Mod> {
     let kind = ModType::from_pob_name(&template.mod_type)?;
     let mut tags = Vec::new();
     for tag in &template.tags {
