@@ -133,10 +133,25 @@ function powerOverlay(nodeId: number): ReturnType<typeof createElement> {
     onUnallocateMastery: noop,
     pathLength: 4,
     power: {
-      baseline_value: 200,
-      entries: [{ delta: 20, node_id: nodeId, points: 4 }],
-      max_abs_delta: 20,
-      stat: "full_dps",
+      label: "Full DPS",
+      result: {
+        clusters: [],
+        entries: [
+          {
+            allocated: false,
+            defence: null,
+            mastery_effect: null,
+            node_id: nodeId,
+            per_point: 5,
+            per_point_text: "5.0",
+            points: 4,
+            power: 20,
+            power_text: "20.0",
+          },
+        ],
+        lower_is_better: false,
+        request: { max_depth: null, metric: { kind: "stat", stat: "FullDPS" }, weapon_set: 0 },
+      },
     },
     preview: undefined,
     selectedMastery: undefined,
@@ -169,12 +184,12 @@ describe(TreeOverlay, () => {
     expect(screen.getByRole("tooltip").textContent).toContain("Granted by: Glyph Charm");
   });
 
-  it("shows the total, per-point, and percent power of a hovered candidate", () => {
+  it("shows the power of the hovered node alone and of its path per point", () => {
     const { rerender } = render(powerOverlay(HOVER.node.id));
     const text = screen.getByRole("tooltip").textContent;
     rerender(powerOverlay(HOVER.node.id + 1));
 
-    expect(text).toContain("Power (Full DPS):Total: +20Per point: +5 (4 pts)Gain: +10.0%");
+    expect(text).toContain("Power (Full DPS):This node: 20.0Per point: 5.0 (4 pts)");
     expect(screen.getByRole("tooltip").textContent).not.toContain("Power (");
   });
 });

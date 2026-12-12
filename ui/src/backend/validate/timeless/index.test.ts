@@ -9,7 +9,11 @@ import type {
   TimelessSeedSearchRequest,
 } from "../../types";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { parseTimelessFinderCatalog, parseTimelessSeedSearchResult } from ".";
+import {
+  parseTimelessFallbackWeights,
+  parseTimelessFinderCatalog,
+  parseTimelessSeedSearchResult,
+} from ".";
 import type { Invoke } from "../../ipc-commands";
 import { createIpcClient } from "../../ipc";
 import { createMockClient } from "../../mock-backend";
@@ -22,8 +26,11 @@ const SOCKET = 8;
 const REQUEST: TimelessSeedSearchRequest = {
   allocated_only: false,
   conqueror: "Kaom",
-  filters: [{ min_count: 1, mod_id: "karui_notable_double_damage", weight: 2.5 }],
+  fallback_filters: [],
+  filters: [{ min_count: 1, mod_id: "karui_notable_double_damage", second_weight: 1, weight: 2.5 }],
   jewel_type: LETHAL_PRIDE,
+  node_distance: 0,
+  protected_nodes: [],
   socket_node_id: SOCKET,
 };
 const APPLY_REQUEST = {
@@ -81,6 +88,24 @@ describe("timeless finder IPC", () => {
       [SEARCH, { request: REQUEST }],
       [APPLY, { request: APPLY_REQUEST }],
     ]);
+  });
+
+  it("passes the fallback request and parses negative weights", async () => {
+    const weights = [
+      { min_count: 0, mod_id: "karui_notable_strength", second_weight: 1, weight: -1.25 },
+    ];
+    const invoke = vi.fn<Invoke>().mockResolvedValueOnce(weights);
+    Object.assign(globalThis, { __TAURI_INTERNALS__: { invoke } });
+
+    const request = { jewel_type: LETHAL_PRIDE, stat: "Str" };
+    await expect(createIpcClient().timelessFallbackWeights(request)).resolves.toStrictEqual(
+      weights,
+    );
+    expect(invoke.mock.calls).toStrictEqual([["timeless_fallback_weights", { request }]]);
+    expect(() => parseTimelessFallbackWeights({}, "fallback")).toThrow("array");
+    expect(() =>
+      parseTimelessFallbackWeights([{ mod_id: "a", second_weight: 1, weight: 1 }], "fallback"),
+    ).toThrow("min_count");
   });
 
   it("rejects missing nullable values and malformed nested catalog fields", async () => {
@@ -156,7 +181,7 @@ describe("timeless finder browser backend", () => {
       ...REQUEST,
       filters: [
         ...REQUEST.filters.map((filter) => ({ ...filter, min_count: 0 })),
-        { min_count: 0, mod_id: "karui_notable_strength", weight: 4 },
+        { min_count: 0, mod_id: "karui_notable_strength", second_weight: 1, weight: 4 },
       ],
     });
     expect(result.results.map(({ seed, total_score }) => [seed, total_score])).toStrictEqual([
@@ -166,7 +191,9 @@ describe("timeless finder browser backend", () => {
     ]);
     const strict = await mock.findTimelessSeeds({
       ...REQUEST,
-      filters: [{ min_count: 2, mod_id: "karui_notable_double_damage", weight: 1 }],
+      filters: [
+        { min_count: 2, mod_id: "karui_notable_double_damage", second_weight: 1, weight: 1 },
+      ],
     });
     expect(strict.results).toStrictEqual([]);
   });
@@ -176,7 +203,7 @@ describe("timeless finder browser backend", () => {
     const request = {
       ...REQUEST,
       conqueror: "Doryani",
-      filters: [{ min_count: 0, mod_id: "vaal_notable_life", weight: 1 }],
+      filters: [{ min_count: 0, mod_id: "vaal_notable_life", second_weight: 1, weight: 1 }],
       jewel_type: 1,
     };
     const all = await mock.findTimelessSeeds(request);

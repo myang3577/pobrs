@@ -19,7 +19,7 @@ import type {
   TreeNodeView,
 } from "./types";
 import { MOCK_GOLD_PER_POINT, allocateNodes, mockProgress, toggleNode } from "./mock-build/passive";
-import { demoLabel, withSidebar } from "./mock-build/stats";
+import { demoLabel, partyLife, withSidebar } from "./mock-build/stats";
 import { equipCustomItem, extraModBonuses, unequipSlot, updateItemText } from "./mock-build/items";
 import { fullDpsTotal, mainSkillName, mockFullDpsSkills } from "./mock-build/skills";
 import { jewelRadiusHighlights, syncJewelSockets } from "./mock-build/jewels";
@@ -162,7 +162,8 @@ function recalculate(source: BuildView, baseStats: StatMap, tree?: TreeGraphView
   const mods = extraModBonuses(build, tree);
   const bandit = banditBonuses(build.bandit);
   const dps = (baseStats["TotalDPS"] ?? 0) * mainSkillMultiplier(build);
-  const life = (baseStats["Life"] ?? 0) + demoLife(build) + mods.life + bandit.life;
+  const life =
+    (baseStats["Life"] ?? 0) + demoLife(build) + mods.life + bandit.life + partyLife(build);
   const fullDpsSkills = mockFullDpsSkills(build, dps);
   return withSidebar({
     ...build,

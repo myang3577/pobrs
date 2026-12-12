@@ -7,7 +7,7 @@ import {
 import type { BaselineComparison } from "../use-baseline-comparison";
 import type { Game } from "../../backend/types";
 import type { ImportTabProps } from "../../tabs/import/ImportTab";
-import type { Tab } from "../../Workspace";
+import type { Tab } from "../../workspace/Workspace";
 import type { UnsavedGuard } from "../saved-builds/use-unsaved-guard";
 import type { Workbench } from "../use-workbench";
 import { useAppShortcuts } from "./use-app-shortcuts";

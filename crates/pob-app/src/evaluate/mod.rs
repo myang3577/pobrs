@@ -19,7 +19,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::thread;
 
 use pob_core::breakdown::{Breakdowns, FullDpsPart, FullDpsSkillRow, StatBreakdown};
-use pob_core::build_xml::{BuildDocument, TreeSpec};
+use pob_core::build_xml::{BuildDocument, PartyExports, TreeSpec};
 use pob_core::mod_db::ModQueryResult;
 use pob_core::skills::choices::SkillChoices;
 use pob_core::tree_annotations::PassiveTreeAnnotations;
@@ -102,6 +102,9 @@ pub struct UnifiedCalcOutput {
     /// Breakdowns of the Calcs tab. Only the calculation of the Calcs tab makes them.
     #[serde(skip)]
     pub breakdowns: Breakdowns,
+    /// The buffs that the build exports for party members, with "Export Support" on.
+    #[serde(default)]
+    pub party_exports: Option<PartyExports>,
     /// Problems of the build that the sidebar shows.
     #[serde(default)]
     pub calc_warnings: CalcWarnings,
@@ -126,6 +129,7 @@ impl UnifiedCalcOutput {
             minion_skill: SkillState::default(),
             config_usage: None,
             breakdowns: Breakdowns::default(),
+            party_exports: None,
             calc_warnings: CalcWarnings::default(),
         }
     }
@@ -372,6 +376,7 @@ fn poe1_output(
         minion_skill: out.minion_skill,
         config_usage,
         breakdowns: out.breakdowns.unwrap_or_default(),
+        party_exports: out.party_exports,
         calc_warnings: out.calc_warnings,
     }
 }
@@ -392,6 +397,7 @@ fn poe2_output(result: pob_poe2::calc::CalcResult) -> UnifiedCalcOutput {
         minion_skill: result.output.minion_skill,
         config_usage: result.config_usage,
         breakdowns: result.output.breakdowns.unwrap_or_default(),
+        party_exports: result.output.party_exports,
         calc_warnings: result.output.calc_warnings,
     }
 }

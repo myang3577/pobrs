@@ -80,10 +80,10 @@ fn radius_build(jewel_lines: &str, radius: &str) -> Result<pob_poe2::calc::CalcO
           {"id":2,"x":100.0,"y":0.0,"orbits":[0],"nodes":[3]},
           {"id":3,"x":5000.0,"y":0.0,"orbits":[0],"nodes":[4]}],
         "nodes":[
-          {"mastery_effect_ids": [], "free_allocate": false, "id":1,"name":"R","kind":"class_start","stats":[],"in_edges":[],"out_edges":[],"grant_passive_points":0,"group_id":1,"orbit":0,"orbit_index":0},
-          {"mastery_effect_ids": [], "free_allocate": false, "id":2,"name":"Jewel Socket","kind":"jewel_socket","stats":[],"in_edges":[],"out_edges":[],"grant_passive_points":0,"group_id":1,"orbit":0,"orbit_index":0},
-          {"mastery_effect_ids": [], "free_allocate": false, "id":3,"name":"Near","kind":"normal","stats":["+10 to Strength"],"in_edges":[],"out_edges":[],"grant_passive_points":0,"group_id":2,"orbit":0,"orbit_index":0},
-          {"mastery_effect_ids": [], "free_allocate": false, "id":4,"name":"Far","kind":"normal","stats":["+10 to Strength"],"in_edges":[],"out_edges":[],"grant_passive_points":0,"group_id":3,"orbit":0,"orbit_index":0}],
+          {"mastery_effect_ids": [], "unlock_nodes": [], "free_allocate": false, "id":1,"name":"R","kind":"class_start","stats":[],"in_edges":[],"out_edges":[],"grant_passive_points":0,"group_id":1,"orbit":0,"orbit_index":0},
+          {"mastery_effect_ids": [], "unlock_nodes": [], "free_allocate": false, "id":2,"name":"Jewel Socket","kind":"jewel_socket","stats":[],"in_edges":[],"out_edges":[],"grant_passive_points":0,"group_id":1,"orbit":0,"orbit_index":0},
+          {"mastery_effect_ids": [], "unlock_nodes": [], "free_allocate": false, "id":3,"name":"Near","kind":"normal","stats":["+10 to Strength"],"in_edges":[],"out_edges":[],"grant_passive_points":0,"group_id":2,"orbit":0,"orbit_index":0},
+          {"mastery_effect_ids": [], "unlock_nodes": [], "free_allocate": false, "id":4,"name":"Far","kind":"normal","stats":["+10 to Strength"],"in_edges":[],"out_edges":[],"grant_passive_points":0,"group_id":3,"orbit":0,"orbit_index":0}],
         "classes":[{"id":7,"name":"Sorceress","start_node":1,"ascendancies":[],"base_str":7,"base_dex":7,"base_int":15}]}"#;
     let tree: pob_data_gen::tree::PassiveTreeData =
         serde_json::from_str(tree_json).map_err(|e| e.to_string())?;

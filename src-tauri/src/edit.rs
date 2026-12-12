@@ -18,6 +18,7 @@ mod history_tests;
 #[cfg(test)]
 mod imbued_tests;
 pub(crate) mod items;
+pub(crate) mod party;
 pub(crate) mod passive;
 #[cfg(test)]
 mod passive_tests;
@@ -127,8 +128,8 @@ impl DesktopState {
         &self,
         group_index: usize,
         pick: &GemPick<'_>,
-        level: u32,
-        quality: u32,
+        level: Option<u32>,
+        quality: Option<u32>,
     ) -> Result<BuildView, String> {
         self.edit(|state| state.add_gem(group_index, pick, level, quality))
     }
@@ -317,8 +318,8 @@ pub(crate) async fn add_gem(
     name_spec: String,
     gem_id: Option<String>,
     skill_id: Option<String>,
-    level: u32,
-    quality: u32,
+    level: Option<u32>,
+    quality: Option<u32>,
     state: State<'_, DesktopState>,
 ) -> Result<BuildView, String> {
     run_blocking(state, move |desktop| {

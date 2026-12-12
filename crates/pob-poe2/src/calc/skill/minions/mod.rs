@@ -6,6 +6,7 @@ mod base;
 mod buffs;
 mod items;
 mod kind;
+mod party;
 #[cfg(test)]
 mod tests;
 mod umbral_well;
@@ -31,6 +32,7 @@ use kind::MinionSkill;
 pub(in crate::calc) use kind::{
     MinionKind, Origin, RaisedMinions, minion_kind, minion_kinds, minion_skill, minion_skills,
 };
+pub(in crate::calc) use party::{PartyMinionBuff, PartyMinionBuffs, PartyRule};
 pub(in crate::calc) use umbral_well::apply_umbral_souls;
 
 /// A minion and the skill that it uses.
@@ -85,6 +87,7 @@ impl<'a> Minion<'a> {
     pub(in crate::calc) fn apply_buffs(&mut self, env: &Env) {
         self.env.effect_names.buffs = buffs::apply_buffs(env, &mut self.env.db);
         buffs::apply_extra_auras(env, self.kind.id, &mut self.env.db);
+        env.party_minion_buffs.add_extra_auras(&mut self.env.db);
         buffs::apply_main_hand_damage(env, &mut self.env.db);
     }
 
@@ -114,6 +117,23 @@ impl<'a> Minion<'a> {
     pub(in crate::calc) fn label(&self) -> String {
         format!("{}: {}", self.kind.def.name, self.skill_name())
     }
+}
+
+/// The skill that the main minion of `summon` uses and its level (the active effect of
+/// `activeSkill.minion.mainSkill`). `resolved` belongs to `summon`. `None` when the skill summons
+/// no known minion.
+pub(in crate::calc) fn main_minion_skill<'a>(
+    env: &Env,
+    summon: &MainSkill<'_>,
+    resolved: &ResolvedSkill,
+    data: &'a GameDataBundle,
+    constants: &Poe2Constants,
+) -> Option<(&'a SkillDef, u32)> {
+    let choice = summon.gem.map(|gem| &gem.minion);
+    let kind = minion_kind(env, summon.skill, choice, data)?;
+    let skill = minion_skill(&kind, summon.skill, &resolved.setup, choice, data)?.skill;
+    let level = base::minion_level(env, &resolved.setup, resolved.level, constants);
+    Some((skill, skill.level_for_minion(level)))
 }
 
 /// How many minions of `kind` can be active (`CalcOffence.lua:1565-1567`).
@@ -185,6 +205,7 @@ fn minion_env<'a>(
     Env {
         db,
         enemy_db: enemy_copy(env),
+        party_member: env.party_member.clone(),
         is_minion: true,
         mode: env.mode,
         level,

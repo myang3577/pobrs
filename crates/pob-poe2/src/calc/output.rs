@@ -3,6 +3,7 @@
 use std::collections::BTreeMap;
 
 use pob_core::breakdown::Breakdowns;
+use pob_core::build_xml::PartyExports;
 use pob_core::mod_db::ModQueryResult;
 use pob_core::skills::choices::SkillChoices;
 use pob_core::{CalcWarnings, FullDpsPart, FullDpsSkillRow, MINION_STAT_PREFIX, SkillState};
@@ -37,6 +38,9 @@ pub struct CalcOutput {
     pub strings: BTreeMap<String, String>,
     /// The breakdowns of the Calcs tab, when the calculation makes them.
     pub breakdowns: Option<Breakdowns>,
+    /// The buffs that the build exports for party members, with "Export Support" on
+    /// (`buffExports`).
+    pub party_exports: Option<PartyExports>,
     /// Spirit reservation by active-set skill group, in group order.
     pub group_spirit_reservations: Vec<GroupSpiritReservation>,
     /// Contributions from skills included in Full DPS.

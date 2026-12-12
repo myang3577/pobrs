@@ -31,6 +31,7 @@ function ItemSetControls({ build, edits }: ItemSetControlsProps): JSX.Element {
         onDuplicate={edits.handleDuplicateSet}
         onRename={edits.handleRenameSet}
         onDelete={edits.handleDeleteSet}
+        onMove={edits.handleMoveSet}
       />
       {build !== undefined && (
         <WeaponSwapToggle

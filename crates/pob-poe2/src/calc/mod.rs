@@ -231,6 +231,7 @@ fn perform<'a>(
     skill::minions::apply_umbral_souls(&mut env, doc, data, constants);
     buffs::apply_buffs(&mut env, doc, data, constants);
     buffs::apply_extra_auras(&mut env);
+    buffs::apply_party_extra_auras(&mut env, &doc.party);
     if offence::main_skill_is_totem(&env, doc, data, constants) {
         buffs::apply_extra_auras_to_totems(&mut env);
     }
@@ -274,6 +275,7 @@ fn perform<'a>(
         breakdown::defence::capture_deflection(b, &env);
         breakdown::defence::capture_output(b, &out);
     }
+    buffs::finish_party_exports(&mut env, &mut out);
     Performed {
         doc: changed,
         env,
@@ -323,12 +325,12 @@ mod tests {
     /// Tree with a Ranger start node (id 5) and, for each stat line, a node with id 6 + index.
     pub(in crate::calc) fn ranger_tree(node_stats: &[&str]) -> Result<PassiveTreeData, String> {
         let mut nodes = vec![
-            serde_json::json!({ "mastery_effect_ids": [], "free_allocate": false, "id": 5, "name": "Start", "kind": "normal",
+            serde_json::json!({ "mastery_effect_ids": [], "unlock_nodes": [], "free_allocate": false, "id": 5, "name": "Start", "kind": "normal",
             "stats": [], "in_edges": [], "out_edges": [], "grant_passive_points": 0 }),
         ];
         for (index, stat) in node_stats.iter().enumerate() {
             nodes.push(
-                serde_json::json!({ "mastery_effect_ids": [], "free_allocate": false, "id": 6 + index, "name": "Node", "kind": "notable",
+                serde_json::json!({ "mastery_effect_ids": [], "unlock_nodes": [], "free_allocate": false, "id": 6 + index, "name": "Node", "kind": "notable",
                 "stats": [stat], "in_edges": [], "out_edges": [], "grant_passive_points": 0 }),
             );
         }
@@ -345,7 +347,7 @@ mod tests {
     #[test]
     fn grand_spectrum_adds_minion_modifier_copy() -> Result<(), String> {
         let tree: PassiveTreeData = serde_json::from_str(
-            r#"{"mastery_effects": {}, "game":"poe2","tree_version":"0_5","upstream_commit":"t","groups":[],"nodes":[{"mastery_effect_ids": [], "free_allocate": false, "id":1,"name":"R","kind":"normal","stats":[],"in_edges":[],"out_edges":[],"grant_passive_points":0},{"mastery_effect_ids": [], "free_allocate": false, "id":10,"name":"Jewel Socket","kind":"jewel_socket","stats":[],"in_edges":[],"out_edges":[],"grant_passive_points":0}],"classes":[{"id":7,"name":"Sorceress","start_node":1,"ascendancies":[],"base_str":7,"base_dex":7,"base_int":15}]}"#,
+            r#"{"mastery_effects": {}, "game":"poe2","tree_version":"0_5","upstream_commit":"t","groups":[],"nodes":[{"mastery_effect_ids": [], "unlock_nodes": [], "free_allocate": false, "id":1,"name":"R","kind":"normal","stats":[],"in_edges":[],"out_edges":[],"grant_passive_points":0},{"mastery_effect_ids": [], "unlock_nodes": [], "free_allocate": false, "id":10,"name":"Jewel Socket","kind":"jewel_socket","stats":[],"in_edges":[],"out_edges":[],"grant_passive_points":0}],"classes":[{"id":7,"name":"Sorceress","start_node":1,"ascendancies":[],"base_str":7,"base_dex":7,"base_int":15}]}"#,
         )
         .map_err(|e| e.to_string())?;
         let data: GameDataBundle = empty_data()?;

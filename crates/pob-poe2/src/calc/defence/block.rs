@@ -55,7 +55,13 @@ fn max_chance(env: &Env, names: &[&str], cap: f64) -> f64 {
 /// Attack block and projectile block chance with the part over the cap.
 fn attack_block(env: &Env, shield: f64, max: f64, inc: f64, more: f64) -> (f64, f64, f64) {
     let c = cfg();
-    let (block, over_cap) = if env.db.flag(&["MaxBlockIfNotBlockedRecently"], &c) {
+    let allied_block = env
+        .party_member
+        .stat("BlockChance")
+        .filter(|_| env.has_flag("BlockAttackChanceIsEqualToPartyMember"));
+    let (block, over_cap) = if let Some(chance) = allied_block {
+        (chance.min(max), 0.0)
+    } else if env.db.flag(&["MaxBlockIfNotBlockedRecently"], &c) {
         (max, 0.0)
     } else {
         let base = shield + env.db.sum(ModType::Base, &["BlockChance"], &c);
@@ -131,7 +137,11 @@ pub(super) fn block(
     let c = cfg();
     let cap = env.misc.block_chance_cap;
     // The cap also limits an override.
-    let max = max_chance(env, &["BaseBlockChanceMax", "BlockChanceMax"], cap);
+    let max = env
+        .party_member
+        .stat("BlockChanceMax")
+        .filter(|_| env.has_flag("MaximumBlockAttackChanceIsEqualToPartyMember"))
+        .unwrap_or_else(|| max_chance(env, &["BaseBlockChanceMax", "BlockChanceMax"], cap));
     let shield = match env.db.override_val(&["ReplaceShieldBlock"], &c) {
         Some(ModValue::Number(n)) => n,
         _ => env.gear.block_chance,

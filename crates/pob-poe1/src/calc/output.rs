@@ -3,6 +3,7 @@
 use std::collections::BTreeMap;
 
 use pob_core::breakdown::Breakdowns;
+use pob_core::build_xml::PartyExports;
 use pob_core::skills::choices::SkillChoices;
 use pob_core::{CalcWarnings, FullDpsPart, FullDpsSkillRow, MINION_STAT_PREFIX, SkillState};
 
@@ -32,6 +33,9 @@ pub struct Poe1CalcOutput {
     pub breakdowns: Option<Breakdowns>,
     /// In the pass of one weapon, the breakdowns of the skill (upstream's `globalBreakdown`).
     pub(super) skill_breakdowns: Option<Breakdowns>,
+    /// The buffs that the build exports for party members, with "Export Support" on
+    /// (`buffExports`).
+    pub party_exports: Option<PartyExports>,
     /// Problems that the calculation finds.
     pub calc_warnings: CalcWarnings,
 }

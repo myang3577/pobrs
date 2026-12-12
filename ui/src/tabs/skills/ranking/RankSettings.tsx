@@ -2,16 +2,8 @@
 /* oxlint-disable react-perf/jsx-no-new-function-as-prop */
 
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
-/* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import {
-  MAX_RANK_LEVEL,
-  MAX_RANK_QUALITY,
-  RANK_STATS,
-  RANK_STAT_LABELS,
-  SPECIAL_LABELS,
-  SPECIAL_TAGS,
-} from "./format-rank";
+import { MAX_RANK_LEVEL, MAX_RANK_QUALITY, SPECIAL_LABELS, SPECIAL_TAGS } from "./format-rank";
 import type { RankOptions, SpecialTag } from "./format-rank";
 import type { Game } from "../../../backend/types";
 import type { JSX } from "react";
@@ -20,6 +12,8 @@ import { RankOverrideField } from "./RankOverrideField";
 interface RankSettingsProps {
   readonly game: Game;
   readonly groupTitle: string;
+  /** Default gem quality of the Gem Options, the hint of an empty quality box. */
+  readonly defaultQuality: number;
   readonly options: RankOptions;
   readonly onChange: (options: RankOptions) => void;
 }
@@ -32,24 +26,19 @@ function toggledSpecial(current: SpecialTag | undefined, tag: SpecialTag): Speci
   return tag;
 }
 
-/** Metric list, quick filter chips, and level and quality overrides of an active ranking. */
-function RankSettings({ game, groupTitle, options, onChange }: RankSettingsProps): JSX.Element {
+/**
+ * Quick filter chips, and level and quality overrides of an active ranking. An empty override
+ * uses the default of the Gem Options.
+ */
+function RankSettings({
+  game,
+  groupTitle,
+  defaultQuality,
+  options,
+  onChange,
+}: RankSettingsProps): JSX.Element {
   return (
-    <>
-      <select
-        aria-label={`Rank metric for ${groupTitle}`}
-        value={options.stat}
-        onChange={(event) => {
-          const stat = RANK_STATS.find((entry) => entry === event.target.value);
-          onChange({ ...options, stat: stat ?? options.stat });
-        }}
-      >
-        {RANK_STATS.map((stat) => (
-          <option key={stat} value={stat}>
-            {RANK_STAT_LABELS[stat]}
-          </option>
-        ))}
-      </select>
+    <div className="form-row gem-rank-controls">
       <span className="rank-chips">
         {SPECIAL_TAGS[game].map((tag) => (
           <button
@@ -69,7 +58,7 @@ function RankSettings({ game, groupTitle, options, onChange }: RankSettingsProps
         label={`Ranked gem level for ${groupTitle}`}
         min={1}
         max={MAX_RANK_LEVEL}
-        placeholder="max"
+        placeholder="default"
         value={options.level}
         onCommit={(level) => {
           onChange({ ...options, level });
@@ -80,15 +69,14 @@ function RankSettings({ game, groupTitle, options, onChange }: RankSettingsProps
         label={`Ranked gem quality for ${groupTitle}`}
         min={0}
         max={MAX_RANK_QUALITY}
-        placeholder="0"
+        placeholder={String(defaultQuality)}
         value={options.quality}
         onCommit={(quality) => {
           onChange({ ...options, quality });
         }}
       />
-    </>
+    </div>
   );
 }
 
 export { RankSettings };
-export type { RankSettingsProps };

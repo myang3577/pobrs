@@ -15,7 +15,7 @@ import {
 import { inactiveReason, levelLines, qualityLines } from "./gem-state-format";
 import type { GemTooltipState } from "./gem-tooltip-loader";
 import type { JSX } from "react";
-import { withKeys } from "../../../tabs/with-keys";
+import { withKeys } from "../../../shared/with-keys";
 
 function TooltipLines({ lines }: { readonly lines: readonly string[] }): JSX.Element | undefined {
   if (lines.length === 0) {

@@ -11,7 +11,7 @@ type TestResult = Result<(), Box<dyn std::error::Error>>;
 fn bundle() -> Result<GameBundle, Box<dyn std::error::Error>> {
     let node = |id: u32| {
         json!({
-            "mastery_effect_ids": [], "free_allocate": false, "id": id, "name": format!("N{id}"),
+            "mastery_effect_ids": [], "unlock_nodes": [], "free_allocate": false, "id": id, "name": format!("N{id}"),
             "kind": if id == 1 { "class_start" } else { "normal" },
             "ascendancy_name": null, "class_start_index": null, "group_id": null,
             "orbit": null, "orbit_index": null, "out_edges": if id < 41 { vec![id + 1] } else { vec![] },

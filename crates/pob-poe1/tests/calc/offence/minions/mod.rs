@@ -8,6 +8,7 @@ mod damage;
 mod equipment;
 mod fixtures;
 mod full_dps;
+mod party;
 mod player_effects;
 mod spectres;
 mod supports;

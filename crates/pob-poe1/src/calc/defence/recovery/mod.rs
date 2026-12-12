@@ -145,7 +145,11 @@ fn recovery_rates(db: &dyn ModStore, out: &mut Poe1CalcOutput) {
 }
 
 /// Sets leech instance and rate caps and returns `MaxLifeLeechRatePercent`.
-fn leech_caps(db: &dyn ModStore, out: &mut Poe1CalcOutput) -> f64 {
+fn leech_caps(
+    db: &dyn ModStore,
+    out: &mut Poe1CalcOutput,
+    shared_life_percent: Option<f64>,
+) -> f64 {
     let cfg = cfg();
     let mut life_percent = 0.0;
     for (resource, pool) in [
@@ -154,7 +158,12 @@ fn leech_caps(db: &dyn ModStore, out: &mut Poe1CalcOutput) -> f64 {
         ("Mana", out.stat("Mana")),
     ] {
         let instance = value(db, &cfg, &format!("Max{resource}LeechInstance"));
-        let percent = value(db, &cfg, &format!("Max{resource}LeechRate"));
+        let own_percent = value(db, &cfg, &format!("Max{resource}LeechRate"));
+        let percent = if resource == "Life" {
+            shared_life_percent.unwrap_or(own_percent)
+        } else {
+            own_percent
+        };
         out.set(
             &format!("Max{resource}LeechInstance"),
             pool * instance / 100.0,
@@ -388,7 +397,11 @@ pub(super) fn calculate(
     missing_unreserved_life(env, out);
     let life_leech_percent = with_enemy(env, |db| {
         recovery_rates(db, out);
-        leech_caps(db, out)
+        let shared_life_percent = env
+            .party_member
+            .stat("MaxLifeLeechRatePercent")
+            .filter(|_| db.flag(&["MaximumLifeLeechIsEqualToPartyMember"], &cfg()));
+        leech_caps(db, out, shared_life_percent)
     });
     env.db
         .state

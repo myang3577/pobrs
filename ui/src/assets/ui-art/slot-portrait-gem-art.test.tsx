@@ -7,7 +7,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { imageSrcs, withManifest } from "./resolvers/test-helpers";
 import { ClassPortrait } from "./ClassPortrait";
 import { DollSlot } from "../../tabs/items/doll/DollSlot";
-import { GemPicker } from "../../tabs/skills/GemPicker";
+import { GemPicker } from "../../tabs/skills/picker/GemPicker";
 import { GemRow } from "../../tabs/skills/gem-row/GemRow";
 import { ItemList } from "../../tabs/items/ItemList";
 import { parseMockItemCraftState } from "../../backend/mock-build/item-controls";
@@ -69,7 +69,9 @@ const ARC_OPTION: GemOption = {
   color: "int",
   default_level: 20,
   gem_id: "GemArc",
+  is_exceptional: false,
   is_support: false,
+  level_requirement: 1,
   listing: "listed",
   name: "Arc",
   skill_id: "ArcPlayer",
@@ -97,6 +99,17 @@ const POE2_RANKER = {
   buildRevision: 1,
   game: "poe2" as const,
   rank: vi.fn<() => Promise<never>>(),
+  visibility: {
+    characterLevel: 1,
+    options: {
+      default_gem_level: "normalMaximum" as const,
+      default_gem_quality: 0,
+      show_legacy_gems: false,
+      show_support_gem_types: "ALL" as const,
+      sort_gems_by_dps: false,
+      sort_gems_by_dps_field: "CombinedDPS" as const,
+    },
+  },
 };
 
 describe("classPortrait and slot silhouette icons", () => {

@@ -20,6 +20,7 @@ import {
 import { findMockGem, mockGemPartCount } from "./mock-build/gems";
 import { initialPoe2Fields, mockActiveSkills, updateGroup } from "./mock-build/skill-groups";
 import type { ChoiceOption } from "../header/game-metadata";
+import { mockDefaultGemLevel } from "./mock-build/gems/options";
 import { updateGemAt } from "./mock-build/gem-edits";
 
 /** The demo node that starts every class. */
@@ -139,6 +140,7 @@ function addSkillGroup(build: BuildView, label: string | null, slot: string | nu
     label: normalizeOptional(label),
     main_active_skill: 1,
     main_active_skill_calcs: 1,
+    optimise_sockets: "hidden",
     slot: normalizeOptional(slot),
     source: null,
     ...initialPoe2Fields(build),
@@ -168,6 +170,8 @@ function addGem(build: BuildView, input: AddGemInput): BuildView {
   }
   const known = findMockGem(build.game, { ...input, nameSpec: trimmed });
   const isSupport = known?.is_support ?? trimmed.endsWith(" Support");
+  const level = input.level ?? mockDefaultGemLevel(build, known);
+  const quality = input.quality ?? build.gem_options.default_gem_quality;
   return updateGroup(build, input.groupIndex, (group) => {
     const gems = [
       ...group.gems,
@@ -178,10 +182,10 @@ function addGem(build: BuildView, input: AddGemInput): BuildView {
         enabled: true,
         is_granted: false,
         is_support: isSupport,
-        level: Math.min(40, Math.max(1, Math.round(input.level))),
+        level: Math.min(40, Math.max(1, Math.round(level))),
         name_spec: trimmed,
         part_count: mockGemPartCount(trimmed),
-        quality: Math.min(100, Math.max(0, Math.round(input.quality))),
+        quality: Math.min(100, Math.max(0, Math.round(quality))),
         skill_mine_count: null,
         skill_part: null,
         skill_stage_count: null,
@@ -280,6 +284,6 @@ export {
   toggleGroup,
 };
 export { setTreeJewel } from "./mock-build/jewels";
-export { removeConfig, setConfig, setCustomModBlocks } from "./mock-build/config";
+export { editParty, removeConfig, setConfig, setCustomModBlocks } from "./mock-build/config";
 export { setImbuedSupport, updateSkillGroup } from "./mock-build/skill-groups";
 export { updateGem } from "./mock-build/gem-edits";

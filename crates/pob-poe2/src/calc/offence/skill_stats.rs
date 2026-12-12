@@ -54,7 +54,7 @@ fn unrounded_duration(
 }
 
 /// `calcSkillDuration`: the primary duration of a skill.
-pub(super) fn primary_duration(
+pub(in crate::calc) fn primary_duration(
     env: &Env,
     db: &dyn ModStore,
     setup: &SkillSetup,

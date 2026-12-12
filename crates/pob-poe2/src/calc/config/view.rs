@@ -12,6 +12,8 @@ pub(in crate::calc) struct ConfigView {
     pub(super) numbers: HashMap<String, f64>,
     pub(super) bools: HashMap<String, bool>,
     pub(super) strings: HashMap<String, String>,
+    /// Custom modifier text by the source of its modifiers.
+    pub(super) custom_mods: Vec<(String, String)>,
 }
 
 /// `count` and `countAllowZero` options (`ConfigOptions.lua`) whose inputs and placeholders
@@ -55,9 +57,7 @@ impl ConfigView {
             }
         }
         view.apply_placeholders(set);
-        if let Some(text) = set.and_then(ConfigSet::effective_custom_mods) {
-            view.strings.insert("customMods".to_owned(), text);
-        }
+        view.custom_mods = set.map_or_else(Vec::new, ConfigSet::custom_mod_sources);
         view
     }
 

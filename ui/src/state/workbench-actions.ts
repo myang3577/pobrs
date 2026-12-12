@@ -29,6 +29,7 @@ type WorkbenchQueries = Pick<
   | "findBuildLink"
   | "findTimelessSeeds"
   | "getGemTooltip"
+  | "getSkillGroupGemStates"
   | "getStatBreakdown"
   | "getTreeSpecTooltip"
   | "inspectCalcs"
@@ -47,6 +48,7 @@ type WorkbenchQueries = Pick<
   | "rankAnoints"
   | "rankGems"
   | "rankItems"
+  | "timelessFallbackWeights"
   | "timelessFinderCatalog"
 >;
 
@@ -99,6 +101,7 @@ function createQueries(client: IpcClient): WorkbenchQueries {
     findBuildLink: async (...args) => client.findBuildLink(...args),
     findTimelessSeeds: async (...args) => client.findTimelessSeeds(...args),
     getGemTooltip: async (...args) => client.getGemTooltip(...args),
+    getSkillGroupGemStates: async (...args) => client.getSkillGroupGemStates(...args),
     getStatBreakdown: async (...args) => client.getStatBreakdown(...args),
     getTreeSpecTooltip: async (...args) => client.getTreeSpecTooltip(...args),
     inspectCalcs: async (...args) => client.inspectCalcs(...args),
@@ -120,6 +123,7 @@ function createQueries(client: IpcClient): WorkbenchQueries {
     rankItems: async (...args) => client.rankItems(...args),
     shareItem: async (...args) => client.shareItem(...args),
     takeOpenedLinks: async () => client.takeOpenedLinks(),
+    timelessFallbackWeights: async (...args) => client.timelessFallbackWeights(...args),
     timelessFinderCatalog: async (...args) => client.timelessFinderCatalog(...args),
   };
 }

@@ -36,7 +36,10 @@ pub use pob_core::compare::{
 };
 pub use pob_core::item::variant::VariantOption;
 pub use pob_core::skills::choices::{MinionChoices, MinionOption, MinionSource, SkillChoices};
-pub use pob_core::skills::gem_state::{GemBonus, GemBonusSource, GemState, InactiveGem};
+pub use pob_core::skills::gem_state::{
+    ActiveSkillEffects, GemBonus, GemBonusSource, GemState, GroupGemStates, InactiveGem,
+    SkillEffect,
+};
 pub use pob_core::tree_annotations::{
     AnointedNode, JewelRadiusHighlight, PassiveTreeAnnotations, TimelessNodeAnnotation,
 };
@@ -57,19 +60,21 @@ pub use state::{
     AnointPatch, AnointRankEntry, AnointRankResult, AnointRankingBatch, AnointRankingSnapshot,
     AppState, AppStatus, ApplyAffixRequest, ApplyTimelessSeedRequest, BaseItemOption, BuildImport,
     CharacterRuneOption, CharacterRuneSlot, ClassChange, ClusterJewelAffixPool,
-    ClusterJewelCatalog, ClusterJewelCraftSpec, ClusterJewelNotableOption, ClusterPatch,
-    ClusterSkillOption, ClusterState, ComparedItem, ConfigChoiceView, ConfigOptionView,
-    ConfigSectionView, CustomModifierInput, DEFAULT_AFFIX_GROUP_LIMIT, FoulbornMod, FoulbornPatch,
-    GemCorruption, GemCost, GemEffectTooltip, GemOption, GemPaste, GemPick, GemRankEntry,
-    GemRankStat, GemRankingBatch, GemRankingResult, GemRankingSnapshot, GemRequirements,
-    GemReservation, GemStatSet, GemStatValue, GemTooltip, GemUpdate, GroupSource, ItemAffixPool,
-    ItemChange, ItemComparison, ItemComparisonSnapshot, ItemControlsMeta, ItemCraftPatch,
-    ItemCraftState, ItemRankingSnapshot, ItemReader, ItemRollableMod, LoadoutSelection,
-    MonsterLibrary, MonsterOption, NamedLoadout, NodePowerBatch, NodePowerEntry, NodePowerResult,
-    NodePowerSnapshot, PassiveAttribute, PatchField, PowerStat, RareItemOption, RuneOption,
-    RuneSlotOption, SaveSnapshot, SetKind, SkillChoicesUpdate, SkillGroupPaste, SkillGroupUpdate,
-    SpecRefund, SpecSwitch, TaggedModLine, TimelessConquerorOption, TimelessFinderCatalog,
-    TimelessJewelTypeOption, TimelessMatchedNode, TimelessModFilter, TimelessModOption,
+    ClusterJewelCatalog, ClusterJewelCraftSpec, ClusterJewelNotableOption, ClusterNotablePower,
+    ClusterPatch, ClusterSkillOption, ClusterState, ComparedItem, ConfigChoiceView,
+    ConfigOptionView, ConfigSectionView, CustomModifierInput, DEFAULT_AFFIX_GROUP_LIMIT,
+    FoulbornMod, FoulbornPatch, GemCorruption, GemCost, GemEffectTooltip, GemOption, GemPaste,
+    GemPick, GemRankEntry, GemRankStat, GemRankingBatch, GemRankingResult, GemRankingSnapshot,
+    GemRequirements, GemReservation, GemStatSet, GemStatValue, GemTooltip, GemUpdate, GroupSource,
+    ItemAffixPool, ItemChange, ItemComparison, ItemComparisonSnapshot, ItemControlsMeta,
+    ItemCraftPatch, ItemCraftState, ItemRankingSnapshot, ItemReader, ItemRollableMod,
+    LoadoutSelection, MonsterLibrary, MonsterOption, NamedLoadout, NodePowerEntry,
+    NodePowerRequest, NodePowerResult, NodePowerSnapshot, OptimiseSockets, PassiveAttribute,
+    PatchField, PowerMetric, PowerStat, RareItemOption, RuneOption, RuneSlotOption, SaveSnapshot,
+    SetKind, SkillChoicesUpdate, SkillGroupPaste, SkillGroupUpdate, SpecRefund, SpecSwitch,
+    TaggedModLine, TimelessConquerorOption, TimelessFallbackSnapshot,
+    TimelessFallbackWeightsRequest, TimelessFinderCatalog, TimelessJewelTypeOption,
+    TimelessMatchedNode, TimelessModFilter, TimelessModOption, TimelessNodeOption,
     TimelessSeedApplied, TimelessSeedMatch, TimelessSeedSearchRequest, TimelessSeedSearchResult,
     TimelessSeedSearchSnapshot, TimelessSocketOption, TreeSpecRow, TreeSpecTooltip,
     UniqueItemOption, VariantSlot, accepts_tattoos, anoint_ranking_workers, character_rune_slots,
@@ -77,7 +82,8 @@ pub use state::{
     gem_is_support, gem_part_count, gem_ranking_workers, gem_skill, gem_spec_color,
     group_active_skill_options, group_source, is_attribute_node, is_granted_gem, is_jewel_text,
     item_controls_meta, item_craft_state, item_craft_state_with_data, named_loadouts,
-    node_power_workers, node_tattoos, rank_anoints, set_display_title, vaal_gem_skills,
+    node_power_workers, node_tattoos, optimise_sockets_states, rank_anoints, set_display_title,
+    vaal_gem_skills,
 };
 
 #[cfg(test)]

@@ -8,8 +8,10 @@
 mod attr_text;
 mod calcs_choices;
 mod config;
+mod gem_options;
 mod items;
 mod minion;
+mod party;
 mod reader;
 mod skills;
 mod tree;
@@ -22,7 +24,16 @@ use serde::{Deserialize, Serialize};
 
 pub use self::attr_text::attribute_text;
 pub use self::calcs_choices::CalcsChoices;
+pub use self::gem_options::{
+    DefaultGemLevel, GemOptions, GemSortField, MAX_DEFAULT_GEM_QUALITY, SupportGemTypes,
+};
 pub use self::minion::{MinionChoice, MinionChoiceNames};
+pub use self::party::{
+    AllyBuff, AllyEffects, BuffGroup, BuffList, ExportedBuff, FormattedMod, FormattedValue,
+    PartyBox, PartyBuff, PartyBuffs, PartyDestination, PartyExports, PartyImportError, PartyMember,
+    PartySection, TagValue, exports_enemy_mod, exports_enemy_mod_name, format_source_mod,
+    format_tag, import_party_buffs, lua_tostring,
+};
 use self::reader::Reader;
 pub use self::unmodelled::{CALCULATED_RESULTS, Unmodelled, XmlContent, XmlElement, part_key};
 use crate::Game;
@@ -113,6 +124,9 @@ pub struct BuildDocument {
     pub active_skill_set: u32,
     /// Skill sets in file order.
     pub skill_sets: Vec<SkillSet>,
+    /// Gem Options of the Skills tab (attributes of `<Skills>`).
+    #[serde(default)]
+    pub gem_options: GemOptions,
     /// ID of the active item set (`activeItemSet`).
     pub active_item_set: u32,
     /// Raw items, shared by all item sets.
@@ -125,6 +139,8 @@ pub struct BuildDocument {
     pub config_sets: Vec<ConfigSet>,
     /// Text of `<Notes>`. `None` when absent or blank.
     pub notes: Option<String>,
+    /// The `<Party>` section.
+    pub party: PartySection,
     /// XML data of the root element that the model does not read. Its parts are the sections
     /// `Tree`, `Skills`, `Items`, `Config`, and `Notes`.
     #[serde(default, skip_serializing_if = "Unmodelled::is_empty")]
@@ -620,13 +636,14 @@ fn read_document(mut root: Reader<'_, '_>, game: Game) -> Result<BuildDocument, 
         }
         None => (1, Vec::new()),
     };
-    let (active_skill_set, skill_sets) = match root.child("Skills") {
+    let (active_skill_set, skill_sets, gem_options) = match root.child("Skills") {
         Some(mut node) => {
-            let section = skills::read_skills(&mut node)?;
+            let (active, sets) = skills::read_skills(&mut node)?;
+            let options = gem_options::read_gem_options(&mut node, game);
             parts.add_part("Skills", node.unmodelled()?);
-            section
+            (active, sets, options)
         }
-        None => (1, Vec::new()),
+        None => (1, Vec::new(), GemOptions::default()),
     };
     let (active_item_set, items, item_sets) = match root.child("Items") {
         Some(mut node) => {
@@ -644,6 +661,7 @@ fn read_document(mut root: Reader<'_, '_>, game: Game) -> Result<BuildDocument, 
         }
         None => (1, Vec::new()),
     };
+    let party_section = party::read_section(&mut root)?;
     let notes = match root.child("Notes") {
         Some(node) => {
             let text = node.own_text();
@@ -659,12 +677,14 @@ fn read_document(mut root: Reader<'_, '_>, game: Game) -> Result<BuildDocument, 
         specs,
         active_skill_set,
         skill_sets,
+        gem_options,
         active_item_set,
         items,
         item_sets,
         active_config_set,
         config_sets,
         notes,
+        party: party_section,
         unmodelled: Unmodelled {
             parts: parts.parts,
             ..root.unmodelled()?

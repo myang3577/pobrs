@@ -32,6 +32,19 @@ pub(super) struct Curse {
     mods: Vec<Mod>,
 }
 
+impl Curse {
+    /// A curse of a party member. It has the lowest priority, so it only takes a free slot.
+    pub(super) fn of_party(name: &str, is_mark: bool, mods: Vec<Mod>) -> Self {
+        Self {
+            name: name.to_owned(),
+            priority: 0,
+            is_mark,
+            ignores_limit: false,
+            mods,
+        }
+    }
+}
+
 /// Position of `name` in `list`, from 1. 0 when the list does not have it.
 fn rank(list: &str, name: &str) -> usize {
     let position = list.split(',').position(|entry| entry == name);

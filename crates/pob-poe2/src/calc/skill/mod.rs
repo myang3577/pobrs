@@ -20,10 +20,8 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use pob_core::build_xml::{BuildDocument, GemSpec, SkillGroup};
 use pob_core::mod_db::{EvalConfig, KeywordFlags, Mod, ModStore, ModType};
-use pob_data_gen::constants::Poe2Constants;
-use pob_data_gen::game_data::{
-    GameDataBundle, GemDef, SkillDef, SkillLevelDef, StatLevelDef, StatSetDef,
-};
+use pob_data_gen::constants::{Poe2Constants, StatTag};
+use pob_data_gen::game_data::{GameDataBundle, GemDef, SkillDef, SkillLevelDef, StatSetDef};
 
 use super::setup::weapon_sets;
 use super::stat_map::{self, Sink};
@@ -42,6 +40,7 @@ pub(super) use groups::{
 pub(super) use saved_gems::with_known_gems;
 pub use stats::gem_instance_stats;
 pub(super) use stats::instance_stats;
+pub(super) use stats::{base_crit_chance, base_multiplier};
 pub(super) use support_colors::{support_color, support_color_mods};
 use supports::support_gem_bonuses;
 pub use supports::{compatible_support_skill_ids, gem_states};
@@ -168,6 +167,10 @@ pub(super) struct GlobalMod {
     pub modifier: Mod,
     /// Name of the `scalar` multiplier that scales the modifier value, if any.
     pub scalar: Option<String>,
+    /// The tags of the data, which the export of party buffs writes.
+    pub raw_tags: Vec<StatTag>,
+    /// The value of a `FLAG` modifier as upstream keeps it: a number.
+    pub flag_number: Option<f64>,
 }
 
 /// Actors that a global effect applies to (`CalcActiveSkill.lua:1094`).
@@ -299,46 +302,6 @@ pub(super) fn level_def(skill: &SkillDef, level: u32) -> Option<&SkillLevelDef> 
         .find(|l| l.level == level)
         .or_else(|| skill.levels.iter().rfind(|l| l.level <= level))
         .or_else(|| skill.levels.first())
-}
-
-/// Row value of `skill` at `level`. Upstream copies the stat set level row over the skill level
-/// row, so a value of the stat set row replaces the one of the skill row
-/// (`CalcActiveSkill.lua:816-821`).
-fn stat_set_row_value(
-    skill: &SkillDef,
-    stat_set_index: usize,
-    level: u32,
-    stat_set_value: impl Fn(&StatLevelDef) -> Option<f64>,
-    skill_value: impl Fn(&SkillLevelDef) -> Option<f64>,
-) -> Option<f64> {
-    skill
-        .stat_sets
-        .get(stat_set_index)
-        .and_then(|set| set.levels.iter().find(|l| l.level == level))
-        .and_then(stat_set_value)
-        .or_else(|| level_def(skill, level).and_then(skill_value))
-}
-
-/// Base damage multiplier of `skill` at `level`.
-pub(super) fn base_multiplier(skill: &SkillDef, stat_set_index: usize, level: u32) -> Option<f64> {
-    stat_set_row_value(
-        skill,
-        stat_set_index,
-        level,
-        |l| l.base_multiplier,
-        |l| l.base_multiplier,
-    )
-}
-
-/// Base crit chance of `skill` at `level`.
-pub(super) fn base_crit_chance(skill: &SkillDef, stat_set_index: usize, level: u32) -> Option<f64> {
-    stat_set_row_value(
-        skill,
-        stat_set_index,
-        level,
-        |l| l.crit_chance,
-        |l| l.crit_chance,
-    )
 }
 
 /// Resolves the 0-based active `stat_sets` index for `skill` from `gem.stat_set_indexes`.

@@ -4,17 +4,8 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import type {
-  AllocMode,
-  BuildView,
-  NodePowerEntry,
-  NodePowerResult,
-  PowerStat,
-  StatMap,
-  TreeGraphView,
-} from "../../types";
+import type { AllocMode, BuildView, PowerStat, StatMap, TreeGraphView } from "../../types";
 import { withAttributes, withoutUnallocatedAttributes } from "./choices";
-import { powerCandidatePaths } from "../../../tree/path/power-candidates";
 import { unallocateNodeWithSets } from "../../mock-prune";
 
 interface PassiveEditContext {
@@ -123,9 +114,9 @@ function toggleNode(
 }
 
 /**
- * The calculation output keys of each power stat, as in the desktop backend. The first present
- * key of the baseline wins, and candidates read only that key: combined DPS falls back to total
- * DPS.
+ * The calculation output keys of each anoint power stat, as in the desktop backend. The first
+ * present key of the baseline wins, and candidates read only that key: combined DPS falls back to
+ * total DPS.
  */
 const POWER_STAT_KEYS: Readonly<Record<PowerStat, readonly string[]>> = {
   chaos_max_hit: ["ChaosMaximumHitTaken"],
@@ -140,13 +131,6 @@ const POWER_STAT_KEYS: Readonly<Record<PowerStat, readonly string[]>> = {
   lightning_max_hit: ["LightningMaximumHitTaken"],
   physical_max_hit: ["PhysicalMaximumHitTaken"],
 };
-
-interface NodePowerContext {
-  readonly tree: TreeGraphView;
-  readonly weaponSet: AllocMode;
-  /** The stats after allocating a path on a copy of the build. */
-  readonly evaluate: (path: readonly number[]) => StatMap;
-}
 
 /** The baseline output key and its finite value. */
 interface ResolvedStat {
@@ -182,59 +166,6 @@ function resolveStat(stats: StatMap, keys: readonly string[]): ResolvedStat | un
   return { before: normalizeZero(before), key };
 }
 
-/** The stat change of allocating `path`. It is empty when the stat is not finite after it. */
-function powerEntry(
-  context: NodePowerContext,
-  baseline: ResolvedStat,
-  path: readonly number[],
-): NodePowerEntry[] {
-  const after = finiteStat(context.evaluate(path), baseline.key);
-  const nodeId = path.at(-1);
-  if (after === undefined || nodeId === undefined) {
-    return [];
-  }
-  const delta = normalizeZero(after - baseline.before);
-  if (!Number.isFinite(delta)) {
-    return [];
-  }
-  return [{ delta, node_id: nodeId, points: path.length }];
-}
-
-/** Entries sorted by node ID. Without a finite baseline stat there are none. */
-function powerEntries(
-  build: BuildView,
-  baseline: ResolvedStat | undefined,
-  context: NodePowerContext,
-): readonly NodePowerEntry[] {
-  if (baseline === undefined) {
-    return [];
-  }
-  const request = {
-    allocated: build.allocated_nodes,
-    set1: build.weapon_set1_nodes,
-    set2: build.weapon_set2_nodes,
-    tree: context.tree,
-    weaponSet: context.weaponSet,
-  };
-  return powerCandidatePaths(request)
-    .flatMap((path) => powerEntry(context, baseline, path))
-    .toSorted((left, right) => left.node_id - right.node_id);
-}
-
-/** The mock heatmap: the stat change of each candidate path, like the desktop backend. */
-function mockNodePower(
-  build: BuildView,
-  stat: PowerStat,
-  context: NodePowerContext,
-): NodePowerResult {
-  // Like the desktop backend, an invalid weapon set fails even without candidates.
-  validateWeaponSet(build.game, context.weaponSet);
-  const baseline = resolveStat(build.stats, POWER_STAT_KEYS[stat]);
-  const entries = powerEntries(build, baseline, context);
-  const max_abs_delta = Math.max(0, ...entries.map((entry) => Math.abs(entry.delta)));
-  return { baseline_value: baseline?.before ?? 0, entries, max_abs_delta, stat };
-}
-
 /** Keeps the class start nodes and unallocates the rest, like upstream `PassiveSpec:ResetNodes`. */
 function resetTree(build: BuildView, tree: TreeGraphView): BuildView {
   const starts = new Set(tree.nodes.filter((node) => node.kind === "start").map((node) => node.id));
@@ -249,6 +180,7 @@ function resetTree(build: BuildView, tree: TreeGraphView): BuildView {
   };
 }
 
-export { POWER_STAT_KEYS, allocateNodes, mockNodePower, resetTree, resolveStat, toggleNode };
+export { POWER_STAT_KEYS, allocateNodes, resetTree, resolveStat, toggleNode };
+export { mockNodePower } from "./node-power";
 export { MOCK_GOLD_PER_POINT, mockProgress } from "./progress";
 export { TREE_VERSIONS } from "./demo-tree";

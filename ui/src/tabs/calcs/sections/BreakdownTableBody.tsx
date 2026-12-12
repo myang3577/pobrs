@@ -5,7 +5,7 @@ import type { BreakdownTableView } from "../../../backend/types/calcs";
 import type { JSX } from "react";
 import { TextSpans } from "./TextSpans";
 import { spanText } from "./span-text";
-import { withKeys } from "../../with-keys";
+import { withKeys } from "../../../shared/with-keys";
 
 /** A table of a breakdown, as upstream shows it. */
 function BreakdownTableBody({ table }: { readonly table: BreakdownTableView }): JSX.Element {

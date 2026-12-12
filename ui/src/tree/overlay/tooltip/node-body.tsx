@@ -11,7 +11,7 @@ import {
 import { GrantedSkills } from "./GrantedSkills";
 import type { JSX } from "react";
 import { NodeDiffSections } from "./NodeDiffSections";
-import { PowerDetails } from "./PowerDetails";
+import { PowerDetails } from "../power/PowerDetails";
 import { TimelessDetails } from "./TimelessDetails";
 import type { TreeTooltipProps } from "./tooltip-props";
 

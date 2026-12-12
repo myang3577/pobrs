@@ -187,7 +187,7 @@ fn build_inputs(
     ),
     String,
 > {
-    let tree_json = r#"{"mastery_effects": {}, "game":"poe2","tree_version":"0_5","upstream_commit":"t","groups":[],"nodes":[{"mastery_effect_ids": [], "free_allocate": false, "id":1,"name":"R","kind":"normal","stats":[],"in_edges":[],"out_edges":[],"grant_passive_points":0}],"classes":[{"id":7,"name":"Sorceress","start_node":1,"ascendancies":[],"base_str":7,"base_dex":7,"base_int":15}]}"#;
+    let tree_json = r#"{"mastery_effects": {}, "game":"poe2","tree_version":"0_5","upstream_commit":"t","groups":[],"nodes":[{"mastery_effect_ids": [], "unlock_nodes": [], "free_allocate": false, "id":1,"name":"R","kind":"normal","stats":[],"in_edges":[],"out_edges":[],"grant_passive_points":0}],"classes":[{"id":7,"name":"Sorceress","start_node":1,"ascendancies":[],"base_str":7,"base_dex":7,"base_int":15}]}"#;
     let tree: pob_data_gen::tree::PassiveTreeData =
         serde_json::from_str(tree_json).map_err(|e| e.to_string())?;
     let mut tables = data.clone();
@@ -294,9 +294,15 @@ pub(crate) fn global_mod_skill(
     effect: (&str, &str),
 ) -> Value {
     let tag = json!({ "type": "GlobalEffect", "effectType": effect.0, "effectName": effect.1 });
+    let mods = json!([{ "name": target.0, "mod_type": target.1, "value": target.2,
+        "flags": 0, "keyword_flags": 0, "tags": [tag] }]);
+    stat_mods_skill(id, types, stat, &mods)
+}
+
+/// A spell whose stat `stat` gives the modifier templates `mods`.
+pub(crate) fn stat_mods_skill(id: &str, types: &[&str], stat: (&str, f64), mods: &Value) -> Value {
     let mapped = json!({
-        "mods": [{ "name": target.0, "mod_type": target.1, "value": target.2,
-            "flags": 0, "keyword_flags": 0, "tags": [tag] }],
+        "mods": mods,
         "groups": [], "div": null, "mult": null, "value": null, "base": null, "skill_flag": null
     });
     skill_with_stat_map(

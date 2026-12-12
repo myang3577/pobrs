@@ -10,7 +10,7 @@ use pob_app::{
     skill_group_weapon_sets, supported_breakdown_stats,
 };
 use pob_core::Game;
-use pob_core::build_xml::{BuildDocument, TreeSpec};
+use pob_core::build_xml::{BuildDocument, GemOptions, TreeSpec};
 use pob_core::item::card::ItemCard;
 use pob_data_gen::game_data::GameDataBundle;
 use pob_data_gen::tree::PassiveTreeData;
@@ -42,6 +42,7 @@ mod item_cache_tests;
 pub(crate) mod item_views;
 pub(crate) mod jewel_views;
 pub(crate) mod override_views;
+pub(crate) mod party_view;
 pub(crate) mod session_view;
 pub(crate) mod set_views;
 pub(crate) mod skill_views;
@@ -75,6 +76,8 @@ pub struct BuildView {
     pub main_socket_group: u32,
     /// Whether the build was calculated. `false` when no game data is loaded.
     pub evaluated: bool,
+    /// Whether a save exports the buffs of the build for party members ("Export Support").
+    pub export_party: bool,
     /// Messages about input that the calculation could not use.
     pub warnings: Vec<String>,
     /// Finite numeric stats.
@@ -100,6 +103,8 @@ pub struct BuildView {
     pub sidebar: SidebarView,
     /// Skill groups.
     pub skills: Vec<SkillGroupView>,
+    /// Gem Options of the Skills tab.
+    pub gem_options: GemOptions,
     /// Equipment slots available to the active build.
     pub equipment_slots: Vec<String>,
     /// Equipped items of the active item set.
@@ -120,6 +125,8 @@ pub struct BuildView {
     pub custom_mod_blocks: Vec<CustomModBlockView>,
     /// Build notes.
     pub notes: String,
+    /// The Party tab.
+    pub party: party_view::PartyView,
     /// Passive tree version of the active spec. The UI reloads the tree when it changes.
     pub tree_version: Option<String>,
     /// Allocated passive node ids of the active tree spec.
@@ -299,6 +306,7 @@ pub(crate) fn build_view(
         ),
         main_socket_group: doc.meta.main_socket_group,
         evaluated,
+        export_party: doc.export_party(),
         warnings: output.warnings,
         stats,
         non_finite_stats,
@@ -319,6 +327,7 @@ pub(crate) fn build_view(
             output.group_spirit_reservations.as_deref(),
             weapon_sets.as_deref(),
         ),
+        gem_options: doc.gem_options,
         sidebar,
         items: items_view(doc, &item_metas),
         all_items: all_items(doc, &item_metas, bundle.map(Arc::as_ref), &equipment_slots),
@@ -329,6 +338,7 @@ pub(crate) fn build_view(
         visible_config_options: config_usage.visible_options,
         custom_mod_blocks: custom_mod_blocks_view(doc),
         notes: doc.notes.clone().unwrap_or_default(),
+        party: party_view::party_view(doc),
         tree_version: active_spec(doc).and_then(|spec| spec.tree_version.clone()),
         allocated_nodes: allocated_nodes(doc),
         allocation_counts,

@@ -5,7 +5,7 @@ import { BreakdownTable } from "../BreakdownTable";
 import { BreakdownText } from "./BreakdownText";
 import type { CellBreakdown } from "../../../backend/types";
 import type { JSX } from "react";
-import { withKeys } from "../../with-keys";
+import { withKeys } from "../../../shared/with-keys";
 
 interface CellBreakdownPanelProps {
   readonly breakdown: CellBreakdown;

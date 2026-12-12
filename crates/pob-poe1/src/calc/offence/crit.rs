@@ -127,6 +127,17 @@ fn lucky_rolls(db: &dyn ModStore, cfg: &EvalConfig, effective: bool) -> u32 {
     }
 }
 
+/// The weapon that gives the base chance, as the breakdown names it.
+fn base_source(db: &dyn ModStore, cfg: &EvalConfig) -> &'static str {
+    if db.flag(&["BaseCritFromMainHand"], cfg) {
+        " from main weapon"
+    } else if db.flag(&["AttackCritIsEqualToParentMainHand"], cfg) {
+        " from parent main weapon"
+    } else {
+        ""
+    }
+}
+
 /// Base critical strike chance in percent, before modifiers.
 fn base_chance(db: &dyn ModStore, skill: &MainSkill<'_>, env: &Env<'_>, cfg: &EvalConfig) -> f64 {
     if db.flag(&["BaseCritFromMainHand"], cfg) {
@@ -345,9 +356,16 @@ pub(super) fn crit(
     }
     let effective_dps = env.mode.effective();
     let enemy_db: Option<&dyn ModStore> = effective_dps.then_some(&env.enemy_db);
-    let chance_override = db
-        .override_val(&["CritChance"], cfg)
-        .and_then(|v| v.as_number());
+    let chance_override = if db.flag(&["MainHandCritIsEqualToPartyMember"], cfg) {
+        Some(
+            env.party_member
+                .stat("MainHand.CritChance")
+                .unwrap_or_default(),
+        )
+    } else {
+        db.override_val(&["CritChance"], cfg)
+            .and_then(|v| v.as_number())
+    };
     let always_crit = chance_override == Some(100.0);
     let unexciting = env.db.flag(&["Unexciting"], &EvalConfig::default());
     let mut steps = CritSteps {
@@ -365,13 +383,7 @@ pub(super) fn crit(
         let rolls = crit_rolls(db, cfg, (effective_dps, unexciting), chance);
         let (pre_bifurcate, effective, use_chance) = rolls;
         if detailed {
-            let source = match chance_override {
-                None if db.flag(&["BaseCritFromMainHand"], cfg) => " from main weapon",
-                None if db.flag(&["AttackCritIsEqualToParentMainHand"], cfg) => {
-                    " from parent main weapon"
-                }
-                _ => "",
-            };
+            let source = chance_override.map_or_else(|| base_source(db, cfg), |_| "");
             let repeat = (final_repeat, repeats);
             steps = scaled_steps(
                 db,

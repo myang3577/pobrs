@@ -79,9 +79,15 @@ fn pre_effective_crit(
     if db.flag(&["NeverCrit"], cfg) {
         return (0.0, None);
     }
-    let crit_override = match db.override_val(&["CritChance"], cfg) {
-        Some(ModValue::Number(n)) => Some(n),
-        _ => None,
+    let crit_override = if db.flag(&["MainHandCritIsEqualToPartyMember"], cfg) {
+        Some(
+            env.party_member
+                .stat("MainHand.CritChance")
+                .unwrap_or_default(),
+        )
+    } else {
+        db.override_val(&["CritChance"], cfg)
+            .and_then(|value| value.as_number())
     };
     if crit_override.is_some_and(|n| (n - 100.0).abs() < f64::EPSILON) {
         return (100.0, None);

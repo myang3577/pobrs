@@ -48,6 +48,7 @@ function group(gems: readonly GemView[], patch: Partial<SkillGroupView> = {}): S
     label: null,
     main_active_skill: 1,
     main_active_skill_calcs: 1,
+    optimise_sockets: "hidden",
     slot: null,
     source: null,
     spirit_reservation_active: null,
@@ -76,6 +77,7 @@ const BUFF_SKILLS: readonly SkillGroupView[] = [
     enabled: false,
     is_persistent_buff: true,
     label: "  ",
+    optimise_sockets: "hidden",
     spirit_reservation_active: false,
   }),
   group([{ ...gem("Haste"), enabled: false }, gem("Spark")]),
@@ -138,6 +140,7 @@ describe("persistent buff toggles", () => {
     const build = await evaluatedBuild(POE1_XML);
     const reserving = group([gem("Withering Mark")], {
       is_persistent_buff: true,
+      optimise_sockets: "hidden",
       spirit_reservation_active: true,
       spirit_reserved_flat: 30,
       spirit_reserved_percent: 0,

@@ -170,6 +170,7 @@ function useTreeInteraction(
     buildGeneration,
     buildRevision: props.buildRevision ?? DEFAULT_BUILD_REVISION,
     computeNodePower: props.computeNodePower,
+    game,
     hasBuild,
     hoverId: hover?.node.id,
     hoverKind: hover?.node.kind,
