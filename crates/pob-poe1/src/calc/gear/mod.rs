@@ -5,6 +5,7 @@ mod card;
 mod disabled;
 mod equipped;
 mod lines;
+mod replaced_jewel;
 mod sockets;
 pub(super) mod tables;
 pub(super) mod weapon;
@@ -27,6 +28,8 @@ pub(super) use self::equipped::{
 };
 use self::lines::active_item_entries;
 pub(super) use self::lines::active_item_lines;
+pub use self::replaced_jewel::ReplacedJewel;
+pub(super) use self::replaced_jewel::{spec_jewel, spec_jewels};
 pub(super) use self::sockets::{holds_gem, letter as socket_letter};
 use self::weapon::WeaponData;
 use super::buffs::same_mod_params;

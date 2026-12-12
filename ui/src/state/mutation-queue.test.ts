@@ -15,7 +15,7 @@ import { act, renderHook } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { createMockClient } from "../backend/mock-backend";
 import { createMutationQueue } from "./mutation-queue";
-import { useBuildEdits } from "./use-build-edits";
+import { useBuildEdits } from "./edits/use-build-edits";
 import { useState } from "react";
 
 async function loadInitialBuild(client: IpcClient): Promise<BuildView> {

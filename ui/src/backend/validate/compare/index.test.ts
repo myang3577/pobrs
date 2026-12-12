@@ -16,6 +16,7 @@ const TREE = {
   added_masteries: [[10, 5]],
   added_nodes: [3],
   ascendancy_changed: true,
+  changed_jewels: [5],
   changed_masteries: [{ from_effect: 1, node_id: 11, to_effect: 2 }],
   changed_overrides: [],
   class_changed: false,

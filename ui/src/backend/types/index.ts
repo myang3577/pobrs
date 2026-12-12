@@ -442,6 +442,16 @@ export type {
   WeaponSetDiff,
 } from "./compare";
 export type {
+  CompareCommands,
+  ComparedBuilds,
+  ComparedEdit,
+  ComparedItemPlace,
+  ComparePowerCategories,
+  ComparePowerCategory,
+  ComparePowerReport,
+  ComparePowerRow,
+} from "./compare/compare-tab";
+export type {
   BreakdownComponent,
   BreakdownEntry,
   BreakdownModType,

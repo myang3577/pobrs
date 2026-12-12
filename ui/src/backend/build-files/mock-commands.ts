@@ -77,10 +77,8 @@ function evaluateSaved(context: BuildFileMockContext, name: string): BuildView {
   return evaluateToCompare(context, name, savedBuild(context.history, name));
 }
 
-/** The commands of build files. `native.ts` adds `evaluateBuildInput`, which parses mock builds. */
-function createBuildFileMockCommands(
-  context: BuildFileMockContext,
-): Omit<BuildFileCommands, "evaluateBuildInput"> {
+/** The commands of build files. */
+function createBuildFileMockCommands(context: BuildFileMockContext): BuildFileCommands {
   const { history } = context;
   /** Runs a change of the saved builds and returns the new list. */
   function changed(change: () => void): SavedBuildList {
@@ -140,5 +138,5 @@ function createBuildFileMockCommands(
   };
 }
 
-export { createBuildFileMockCommands, evaluateToCompare };
+export { createBuildFileMockCommands, evaluateSaved, evaluateToCompare };
 export type { BuildFileMockContext };

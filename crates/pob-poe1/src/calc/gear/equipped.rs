@@ -1,10 +1,11 @@
 //! Items and jewels that a build equips.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 
 use pob_core::build_xml::{BuildDocument, RawItem, SlotAssignment, TreeSpec};
 use pob_data_gen::game_data::GameDataBundle;
 
+use super::replaced_jewel::ReplacedJewel;
 use super::weapon_slots::{without_invalid_off_hand, without_misplaced};
 use super::{SlotItem, item_bases, process_parsed};
 use crate::calc::buffs::gems::{slot_in_active_set, use_second_weapon_set};
@@ -29,10 +30,10 @@ pub(in crate::calc) fn equipped_parsed(
     doc: &BuildDocument,
     spec: &TreeSpec,
     options: &ItemBases,
-    ignore_jewel_limits: bool,
+    (ignore_jewel_limits, replaced): (bool, Option<ReplacedJewel<'_>>),
 ) -> (Vec<(String, u32, ParsedItem)>, Vec<String>) {
     let worn = parse_worn(worn_slots(doc), options);
-    let (jewels, over_limit) = tree_jewels(doc, spec, options, ignore_jewel_limits);
+    let (jewels, over_limit) = tree_jewels(doc, spec, options, (ignore_jewel_limits, replaced));
     let jewels = jewels
         .into_iter()
         .map(|(socket, id, parsed)| (format!("Jewel {socket}"), id, parsed));
@@ -116,24 +117,32 @@ pub(in crate::calc) fn find_item(doc: &BuildDocument, id: u32) -> Option<&RawIte
     doc.items.iter().find(|item| item.id == id)
 }
 
-/// Jewels in allocated tree sockets in socket order, as `(socket, raw item id, parsed item)`.
-/// Jewels over their `Limited to` count are skipped (`CalcSetup.lua:873-889`) unless
-/// `ignore_jewel_limits`. Also returns the limit key of each skipped jewel.
+/// Jewels in allocated tree sockets in socket order, as `(socket, raw item id, parsed item)`,
+/// with the `replaced` jewel in its socket. Jewels over their `Limited to` count are skipped
+/// (`CalcSetup.lua:873-889`) unless `ignore_jewel_limits`. Also returns the limit key of each
+/// skipped jewel.
 fn tree_jewels(
     doc: &BuildDocument,
     spec: &TreeSpec,
     options: &ItemBases,
-    ignore_jewel_limits: bool,
+    (ignore_jewel_limits, replaced): (bool, Option<ReplacedJewel<'_>>),
 ) -> (Vec<(u32, u32, ParsedItem)>, Vec<String>) {
     let mut limits: HashMap<String, u32> = HashMap::new();
     let mut over_limit = Vec::new();
-    let jewels = spec
+    let mut sockets: BTreeMap<u32, Option<&RawItem>> = spec
         .sockets
         .iter()
+        .map(|(node, id)| (*node, find_item(doc, *id)))
+        .collect();
+    if let Some(replaced) = replaced {
+        sockets.insert(replaced.socket, Some(replaced.item));
+    }
+    let jewels = sockets
+        .into_iter()
         .filter(|(node, _)| spec.nodes.contains(node))
-        .filter_map(|(node, id)| {
-            let raw = find_item(doc, *id)?;
-            Some((*node, raw.id, ParsedItem::from_raw_item(raw, options)))
+        .filter_map(|(node, raw)| {
+            let raw = raw?;
+            Some((node, raw.id, ParsedItem::from_raw_item(raw, options)))
         })
         .filter(|(_, _, parsed)| {
             if ignore_jewel_limits {
@@ -209,7 +218,7 @@ pub(in crate::calc) fn socketed_jewels(
     options: &ItemBases,
     ignore_jewel_limits: bool,
 ) -> Vec<(u32, ParsedItem)> {
-    tree_jewels(doc, spec, options, ignore_jewel_limits)
+    tree_jewels(doc, spec, options, (ignore_jewel_limits, None))
         .0
         .into_iter()
         .map(|(socket, _, parsed)| (socket, parsed))

@@ -261,6 +261,12 @@ function blankBuild(game: Game, evaluated: boolean): BuildView {
   return recalculate(blank, { ...BASE_STATS, ...GAME_STATS[game] });
 }
 
-export { BASE_STATS, GAME_STATS, blankBuild, demoBuild };
+/** The upstream repositories of the games. */
+const UPSTREAM: Readonly<Record<Game, string>> = {
+  poe1: "PathOfBuildingCommunity/PathOfBuilding",
+  poe2: "PathOfBuildingCommunity/PathOfBuilding-PoE2",
+};
+
+export { BASE_STATS, GAME_STATS, UPSTREAM, blankBuild, demoBuild };
 export { TREE_VERSIONS, demoTree } from "./mock-build/passive/demo-tree";
 export { mockConfigOptions } from "./mock-build/config/options";

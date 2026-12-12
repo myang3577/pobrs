@@ -44,14 +44,14 @@ pub struct CellBreakdownPart {
 }
 
 /// A calculation and the modifiers that its display lists ask for.
-struct Calculation<'a> {
+pub(super) struct Calculation<'a> {
     output: UnifiedCalcOutput,
     queries: Vec<&'a ModQuery>,
     mods: Vec<ModQueryResult>,
 }
 
 impl<'a> Calculation<'a> {
-    fn run(
+    pub(super) fn run(
         doc: &BuildDocument,
         bundle: &'a GameBundle,
         target: &CalcsSkillTarget,
@@ -70,7 +70,7 @@ impl<'a> Calculation<'a> {
             },
             ..CalcRequest::default()
         };
-        let (output, mods) = evaluate_request(doc, bundle, &request)?;
+        let (output, mods) = evaluate_request(doc, bundle, &request, None)?;
         Ok(Self {
             output,
             queries,
@@ -78,7 +78,7 @@ impl<'a> Calculation<'a> {
         })
     }
 
-    fn sections(&self, target: &CalcsSkillTarget) -> CalcSections<'_> {
+    pub(super) fn sections(&self, target: &CalcsSkillTarget) -> CalcSections<'_> {
         let mods = self.queries.iter().copied().zip(&self.mods).collect();
         calc_sections(&self.output, target.show_minion, mods)
     }
@@ -104,7 +104,7 @@ pub(crate) fn calcs_output(
         },
         ..CalcRequest::default()
     };
-    Ok(evaluate_request(&doc, bundle, &request)?.0)
+    Ok(evaluate_request(&doc, bundle, &request, None)?.0)
 }
 
 /// Calculates `doc` with the skill of `target` for the Calcs tab, without changing `doc`. `cell` is

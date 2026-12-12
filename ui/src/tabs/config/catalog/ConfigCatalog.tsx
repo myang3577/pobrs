@@ -11,7 +11,7 @@ import { CHARACTER_CHOICES, configValue, defaultText, groupRows, visibleSections
 import type { ConfigScalar, ConfigSection } from "../../../backend/types/config";
 import { Fragment, useState } from "react";
 import type { OptionRow, RowGroup, VisibleSection } from "./options";
-import type { BuildEdits } from "../../../state/use-build-edits";
+import type { BuildEdits } from "../../../state/edits/use-build-edits";
 import type { BuildView } from "../../../backend/types";
 import { ConfigSearchBox } from "./ConfigSearchBox";
 import { CustomModifiers } from "../CustomModifiers";

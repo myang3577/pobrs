@@ -21,6 +21,7 @@ const EMPTY_DIFF: BuildDiff = {
     added_masteries: [],
     added_nodes: [],
     ascendancy_changed: false,
+    changed_jewels: [],
     changed_masteries: [],
     changed_overrides: [],
     class_changed: false,

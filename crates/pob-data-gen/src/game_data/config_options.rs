@@ -61,6 +61,9 @@ pub struct ConfigOption {
     pub hide_if_invalid: bool,
     /// Whether the option applies the number zero. Otherwise zero stands for the placeholder.
     pub zero_applies: bool,
+    /// Whether upstream gives the option an `apply` function. Options without one, such as the
+    /// bandit and the pantheon, change the build in other ways.
+    pub has_apply: bool,
     /// Modifiers of a checkbox or a number.
     pub effects: Vec<ConfigEffect>,
 }

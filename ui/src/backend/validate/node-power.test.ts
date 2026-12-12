@@ -165,6 +165,7 @@ const VALID_SPEC_DIFF = {
   added_masteries: [[9, 901]],
   added_nodes: [5, 6],
   ascendancy_changed: false,
+  changed_jewels: [],
   changed_masteries: [{ from_effect: 901, node_id: 9, to_effect: 902 }],
   changed_overrides: [],
   class_changed: false,

@@ -19,7 +19,7 @@ use super::node_tooltip::threshold_sockets;
 use super::radius::RadiusJewels;
 use super::radius_geometry::{TreeGeometry, jewel_ring};
 use super::timeless::Conquests;
-use crate::calc::cluster::{class_start_id, path_to_class_start, subgraph_links};
+use crate::calc::cluster::{ClusterJewels, class_start_id, path_to_class_start, subgraph_links};
 use crate::calc::config::Config;
 use crate::calc::error::CalcError;
 use crate::calc::gear::SlotItem;
@@ -44,7 +44,7 @@ pub fn passive_tree_annotations(
     };
     let options = gear::item_bases(data);
     let config = Config::new(doc.active_config());
-    let items = usable_items(doc, spec, tree, data, &options, &config).entries;
+    let items = usable_items(doc, spec, tree, data, (&options, &config), None).entries;
     let class = find_class(tree, spec, doc).ok();
     let node_index = OnceCell::new();
     let parsed = || items.iter().map(|(_, parsed, _)| parsed);
@@ -102,7 +102,7 @@ fn class_start_paths(
     items: &[(SlotItem, ParsedItem, Vec<Mod>)],
 ) -> Vec<ClassStartPath> {
     let allocated: HashSet<u32> = spec.nodes.iter().copied().collect();
-    let links = subgraph_links(items);
+    let links = subgraph_links(&ClusterJewels::new(&gear::jewels_from_entries(items)));
     let scaled = split_personality_sockets(items);
     let sockets: BTreeSet<u32> = spec
         .nodes

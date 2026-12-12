@@ -140,6 +140,26 @@ function matchesQuery(section: ConfigSection, option: ConfigOption, query: strin
   ].some((text) => text.toLowerCase().includes(needle));
 }
 
+/** Every option of the sections with its value in the build, in the order of the sections. */
+function sectionRows(
+  sections: readonly ConfigSection[],
+  build: BuildView,
+  query: string,
+): readonly VisibleSection[] {
+  const saved = savedValues(build);
+  const hints = new Map(build.config_placeholders.map(({ name, value }) => [name, value]));
+  function rowOf(option: ConfigOption): OptionRow {
+    const placeholder = hints.get(option.name) ?? String(option.placeholder ?? "");
+    return { option, value: optionValue(option, saved.get(option.name), placeholder) };
+  }
+  return sections.map((section) => ({
+    name: section.name,
+    rows: section.options
+      .filter((option) => matchesQuery(section, option, query))
+      .map((option) => rowOf(option)),
+  }));
+}
+
 /**
  * The sections with the options that show: those that the build uses or that have a changed value,
  * or all. Sections without such options are left out.
@@ -149,24 +169,12 @@ function visibleSections(
   build: BuildView,
   { query, showAll }: OptionFilter,
 ): readonly VisibleSection[] {
-  const saved = savedValues(build);
-  const hints = new Map(build.config_placeholders.map(({ name, value }) => [name, value]));
   const used = new Set(build.visible_config_options);
-  function rowOf(option: ConfigOption): OptionRow {
-    const placeholder = hints.get(option.name) ?? String(option.placeholder ?? "");
-    return { option, value: optionValue(option, saved.get(option.name), placeholder) };
-  }
   function isShown({ option, value }: OptionRow): boolean {
     return used.has(option.id) || (!option.hide_if_invalid && (showAll || value.changed));
   }
-  return sections
-    .map((section) => ({
-      name: section.name,
-      rows: section.options
-        .filter((option) => matchesQuery(section, option, query))
-        .map((option) => rowOf(option))
-        .filter((row) => isShown(row)),
-    }))
+  return sectionRows(sections, build, query)
+    .map((section) => ({ name: section.name, rows: section.rows.filter((row) => isShown(row)) }))
     .filter(({ rows }) => rows.length > NONE);
 }
 
@@ -194,5 +202,5 @@ function configValue(value: ConfigScalar): ConfigValue {
   return { type: "text", value };
 }
 
-export { CHARACTER_CHOICES, configValue, defaultText, groupRows, visibleSections };
+export { CHARACTER_CHOICES, configValue, defaultText, groupRows, sectionRows, visibleSections };
 export type { OptionRow, RowGroup, VisibleSection };

@@ -4,9 +4,10 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
+import type { BuildView, ViewStateChange } from "../types";
 import { copySetSnapshots, getSetSnapshots } from "../mock-build/sets";
-import type { BuildView } from "../types";
 import { loadoutsOf } from "../mock-build/sets/metadata";
+import { withViewChange } from "./view-state";
 
 const HISTORY_LIMIT = 50;
 
@@ -120,6 +121,18 @@ function stepHistory(history: MockHistory, current: BuildView, direction: Direct
   );
 }
 
+/**
+ * The build after a change of its view state, with the flags of the history. A change of the view
+ * state is not an edit, so it has no history step.
+ */
+function withViewStateChange(
+  history: MockHistory,
+  build: BuildView,
+  change: ViewStateChange,
+): BuildView {
+  return withFlags(history, copySetSnapshots(build, withViewChange(build, change)));
+}
+
 export {
   buildContentKey,
   clearHistory,
@@ -129,7 +142,6 @@ export {
   recordEdit,
   stepHistory,
   withFlags,
+  withViewStateChange,
 };
 export type { Direction, MockHistory };
-// A change of the view state is not an edit, so it has no history step.
-export { withViewChange } from "./view-state";

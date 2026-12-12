@@ -2982,3 +2982,239 @@ button.danger {
     opacity: 0;
   }
 }
+
+/* Compare tab */
+
+.compare-tab {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.compare-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.8rem;
+  padding-bottom: 0.4rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.compare-empty {
+  padding: 2rem 0;
+  text-align: center;
+}
+
+.compare-stats,
+.compare-power {
+  border-collapse: collapse;
+}
+
+.compare-stats th,
+.compare-stats td,
+.compare-power th,
+.compare-power td {
+  padding: 0.1rem 0.6rem;
+  text-align: left;
+}
+
+.compare-stats td {
+  text-align: right;
+}
+
+.compare-stats thead th,
+.compare-power thead th {
+  border-bottom: 1px solid var(--border);
+}
+
+.compare-primary {
+  color: var(--ok);
+}
+
+.compare-other {
+  color: var(--accent);
+}
+
+.compare-stats .positive,
+.compare-power .positive {
+  color: var(--ok);
+}
+
+.compare-stats .negative,
+.compare-power .negative {
+  color: var(--danger);
+}
+
+.compare-power-report h3 {
+  margin: 0.8rem 0 0.4rem;
+}
+
+.compare-import,
+.compare-folder {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  min-width: 28rem;
+}
+
+.compare-import-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.compare-power th button {
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.compare-power th button[aria-pressed="true"] {
+  text-decoration: underline;
+}
+
+.compare-tree {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.compare-tree-sides {
+  display: grid;
+  flex: 1;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  min-height: 0;
+}
+
+.compare-tree-sides > .tree-panel {
+  min-width: 0;
+  min-height: 0;
+}
+
+.compare-columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.compare-item-name {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--item-color);
+  text-align: left;
+  cursor: default;
+}
+
+.compare-slot-diff[data-diff="match"] {
+  color: var(--ok);
+}
+
+.compare-slot-diff[data-diff="missing"] {
+  color: var(--danger);
+}
+
+.compare-slot-diff[data-diff="extra"] {
+  color: #93c5fd;
+}
+
+.compare-slot-diff[data-diff="different"] {
+  color: var(--stat-rare);
+}
+
+.compare-slot-diff[data-diff="empty"] {
+  color: var(--muted);
+}
+
+.compare-copy-buttons {
+  display: inline-flex;
+  gap: 0.3rem;
+}
+
+.compare-item-mods,
+.compare-gems,
+.compare-group-pairs {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.compare-item-mods [data-mark="+"],
+.compare-item-mods [data-mark=">"] {
+  color: var(--ok);
+}
+
+.compare-item-mods [data-mark="<"] {
+  color: var(--danger);
+}
+
+.compare-gems [data-disabled="true"] {
+  opacity: 0.5;
+}
+
+.compare-group-pairs > li {
+  padding: 0.3rem 0;
+  border-top: 1px solid var(--border);
+}
+
+.compare-item-preview {
+  position: sticky;
+  bottom: 0;
+  max-width: 28rem;
+}
+
+.compare-sides {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem;
+}
+
+.compare-config-heads {
+  display: flex;
+  justify-content: flex-end;
+  gap: 2rem;
+}
+
+.compare-config-row {
+  display: grid;
+  grid-template-columns: 1fr 10rem 10rem;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.compare-config-row[data-differs="true"] {
+  background: rgb(46 36 20);
+}
+
+/* The breakdown of a hovered row of the Calcs comparison does not move the rows. */
+.compare-calcs-tooltip {
+  position: fixed;
+  top: auto;
+  right: 1rem;
+  bottom: 1rem;
+  z-index: 5;
+  width: min(36rem, 45vw);
+  max-height: 60vh;
+  pointer-events: none;
+}
+
+/* A label that shows a preview on hover or focus. */
+.hover-label {
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  text-align: inherit;
+  background: none;
+  border: 0;
+  cursor: help;
+}
+
+/* A gem that the hovered gem supports, or that supports it (`checkSupporting` of upstream). */
+.compare-gems [data-highlighted="true"] {
+  background: rgb(84 255 84 / 25%);
+}
