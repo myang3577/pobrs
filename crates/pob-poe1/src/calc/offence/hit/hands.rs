@@ -5,7 +5,7 @@ use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModType};
 use super::super::skill::MainSkill;
 use super::super::{seed_offence_pools, timing};
 use super::breakdown::SkillStage;
-use super::hit_pass::{HitPass, MAIN_HAND_ACCURACY, hit_pass, record_total_dps};
+use super::hit_pass::{HitPass, MAIN_HAND_ACCURACY, hit_pass, record_pass_dps, record_total_dps};
 use crate::calc::breakdown::calcs::offence::{
     crit as crit_breakdown, damage as damage_breakdown, hands as breakdown, hit as hit_breakdown,
 };
@@ -62,6 +62,8 @@ pub(in crate::calc::offence) fn run<'a, 'e>(
         let off_hand_speed = db.flag(&["UseOffhandAttackSpeed"], cfg);
         combine_hands(out, &off.out, double_hits, off_hand_speed);
         record_total_dps(db, cfg, out);
+        record_pass_dps(db, cfg, out, &mut main);
+        record_pass_dps(db, cfg, out, &mut off.out);
         timing::warcry::reset_effects(out);
         if out.breakdowns.is_some() {
             combined_breakdowns(out, (&main, &off.out), (double_hits, off_hand_speed));

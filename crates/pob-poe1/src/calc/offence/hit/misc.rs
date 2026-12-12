@@ -6,6 +6,7 @@ use pob_core::mod_db::{EvalConfig, ModFlags, ModStore, ModType};
 
 use super::super::damage::{base_range, double_triple};
 use super::super::skill::MainSkill;
+use super::super::timing::warcry::fist_of_war_effect;
 use super::ailment_rules::{elemental_share, final_share, only_from_crit};
 use super::ruthless::RuthlessBlows;
 use crate::calc::modlib::{modifier, round};
@@ -56,8 +57,14 @@ fn chilling_area(env: &Env<'_>, db: &dyn ModStore, cfg: &EvalConfig, out: &mut P
     out.set("ChillSourceEffect", (CHILL_BASE * effect).floor().min(cap));
 }
 
-fn non_attack_misc(env: &Env<'_>, db: &dyn ModStore, cfg: &EvalConfig, out: &mut Poe1CalcOutput) {
-    out.set("FistOfWarDamageEffect", 1.0);
+/// Ruthless blows, Fist of War, and knockback of a pass (`CalcOffence.lua:3009-3065`).
+fn ruthless_and_knockback(
+    env: &Env<'_>,
+    db: &dyn ModStore,
+    cfg: &EvalConfig,
+    out: &mut Poe1CalcOutput,
+) {
+    out.set("FistOfWarDamageEffect", fist_of_war_effect(db, out));
     let ruthless = RuthlessBlows::new(env, db, cfg);
     out.set("RuthlessBlowMaxCount", ruthless.max_count);
     out.set("RuthlessBlowChance", ruthless.chance);
@@ -119,7 +126,7 @@ pub(in crate::calc::offence) fn calculate(
         "ScaledDamageEffect",
         1.0 + double / 100.0 + 2.0 * triple / 100.0,
     );
-    ailment_chances(env, skill, db, cfg, out);
+    ailment_chances(env, db, cfg, out);
     let knockback = if hit && !db.flag(&["CannotKnockback"], cfg) {
         sum("EnemyKnockbackChance")
     } else {
@@ -127,11 +134,9 @@ pub(in crate::calc::offence) fn calculate(
     };
     out.set("KnockbackChanceOnHit", knockback);
     out.set("KnockbackChanceOnCrit", knockback);
-    if !skill.is_attack() {
-        non_attack_misc(env, db, cfg, out);
-        if skill.has_type("ChillingArea") || skill.has_type("NonHitChill") {
-            chilling_area(env, db, cfg, out);
-        }
+    ruthless_and_knockback(env, db, cfg, out);
+    if skill.has_type("ChillingArea") || skill.has_type("NonHitChill") {
+        chilling_area(env, db, cfg, out);
     }
     super::stun::enemy_stun(env, db, cfg, out);
     for resource in ["Life", "Mana", "EnergyShield"] {
@@ -293,13 +298,7 @@ fn ailment_hit_crit(
 }
 
 /// Chances, durations, and effect mods of non-damaging elemental ailments.
-fn ailment_chances(
-    env: &Env<'_>,
-    skill: &MainSkill<'_>,
-    db: &dyn ModStore,
-    cfg: &EvalConfig,
-    out: &mut Poe1CalcOutput,
-) {
+fn ailment_chances(env: &Env<'_>, db: &dyn ModStore, cfg: &EvalConfig, out: &mut Poe1CalcOutput) {
     let hit = cfg.flags.contains(ModFlags::HIT);
     let cc = out.stat("CritChance") / 100.0;
     let only_from_crit = only_from_crit(env, db, cfg);
@@ -318,9 +317,7 @@ fn ailment_chances(
             continue;
         }
         let eff_chance = on_hit * (1.0 - cc) + on_crit * cc;
-        if ailment != "Chill" || !skill.is_attack() {
-            out.set(&format!("{ailment}Chance"), eff_chance);
-        }
+        out.set(&format!("{ailment}Chance"), eff_chance);
         // Upstream divides the source damage by the chance, so a zero chance gives NaN damage and
         // skips the duration and effect.
         if eff_chance > 0.0 && ailment_source_damage(db, cfg, ailment, assoc, out) {

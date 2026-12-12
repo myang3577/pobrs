@@ -421,10 +421,8 @@ pub(super) fn average_hit(
             }
         }
         out.set("impaleStoredHitAvg", 0.0);
-        if !skill.is_attack() {
-            out.set("TotalMin", 0.0);
-            out.set("TotalMax", 0.0);
-        }
+        out.set("TotalMin", 0.0);
+        out.set("TotalMax", 0.0);
         // Upstream also shows the average hit of a skill without hits (`CalcOffence.lua:3852`).
         if out.breakdowns.is_some() {
             let none = Totals::default();

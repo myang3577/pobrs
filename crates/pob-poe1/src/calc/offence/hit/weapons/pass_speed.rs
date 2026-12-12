@@ -32,9 +32,24 @@ pub(in crate::calc::offence::hit) enum SpeedBranch {
     General(f64, Option<f64>),
 }
 
+/// Stats that the pass of an attack has apart from its output. The pass of another skill is the
+/// skill output.
+pub(in crate::calc::offence::hit) fn branch_stats(
+    store: (&MainSkill<'_>, &dyn ModStore, &EvalConfig),
+    branch: SpeedBranch,
+    timing: &Timing,
+    out: &Poe1CalcOutput,
+) -> Poe1CalcOutput {
+    if store.0.is_attack() {
+        stats(store, branch, timing, out.stat("Time"), out)
+    } else {
+        Poe1CalcOutput::default()
+    }
+}
+
 /// Returns the stats of a pass that upstream sets only in some branches. `time` is the time of
 /// one use of the pass.
-pub(in crate::calc::offence::hit) fn stats(
+fn stats(
     (skill, db, cfg): (&MainSkill<'_>, &dyn ModStore, &EvalConfig),
     branch: SpeedBranch,
     timing: &Timing,
@@ -98,4 +113,19 @@ fn record_hit_time(
         stats.set("HitTime", hit_time);
         stats.set("HitSpeed", 1.0 / interval);
     }
+}
+
+/// Stats of the pass of Frozen Sweep, which waits for `statues` statues. Its skill function sets
+/// the cooldown of the pass, and its hit time and burst hits as skill data, which the speed loop
+/// of the next calculation reads (`act_str.lua:4679-4713`).
+pub(in crate::calc::offence::hit) fn frozen_sweep(
+    statues: f64,
+    out: &Poe1CalcOutput,
+    stats: &mut Poe1CalcOutput,
+) {
+    let hit_time = out.stat("HitTime");
+    stats.set("Cooldown", out.stat("Cooldown"));
+    stats.set("HitTime", hit_time);
+    stats.set("HitSpeed", 1.0 / hit_time);
+    stats.set("AverageBurstHits", statues);
 }

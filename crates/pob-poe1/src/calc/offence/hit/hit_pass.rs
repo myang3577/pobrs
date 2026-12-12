@@ -363,28 +363,16 @@ pub(in crate::calc::offence) fn hit_pass<'a>(
     out.set("AverageDamage", average);
     average_damage_breakdown(skill, average_hit, out);
     timing::set_hit_time(skill, db, cfg, out);
-    timing::frozen_sweep_timing(env, skill, cfg, out);
+    let statues = timing::frozen_sweep_timing(env, skill, cfg, out);
     record_total_dps(db, cfg, out);
-    let branch_stats = branch_stats((skill, db, cfg), branch, &timing, out);
+    let mut branch_stats = pass_speed::branch_stats((skill, db, cfg), branch, &timing, out);
+    if let Some(statues) = statues {
+        pass_speed::frozen_sweep(statues, out, &mut branch_stats);
+    }
     PassResult {
         timing,
         exerted,
         branch_stats,
-    }
-}
-
-/// Stats that the pass of an attack has apart from its output. Upstream sets them only in some
-/// branches. The pass of another skill is the skill output.
-fn branch_stats(
-    store: (&MainSkill<'_>, &dyn ModStore, &EvalConfig),
-    branch: SpeedBranch,
-    timing: &timing::Timing,
-    out: &Poe1CalcOutput,
-) -> Poe1CalcOutput {
-    if store.0.is_attack() {
-        pass_speed::stats(store, branch, timing, out.stat("Time"), out)
-    } else {
-        Poe1CalcOutput::default()
     }
 }
 
@@ -426,6 +414,20 @@ pub(super) fn record_total_dps(db: &dyn ModStore, cfg: &EvalConfig, out: &mut Po
     let multiplier = timing::dps_multiplier(db, cfg) * quantity_multiplier(db, cfg, out);
     let hits = out.stat("AverageDamage") * timing::hit_rate(out);
     out.set("TotalDPS", hits * multiplier);
+}
+
+/// Sets `TotalDPS` of a weapon pass of a dual wielded attack, with the hit rate of the attack
+/// (`globalOutput.HitSpeed or globalOutput.Speed`, `CalcOffence.lua:3850`).
+pub(super) fn record_pass_dps(
+    db: &dyn ModStore,
+    cfg: &EvalConfig,
+    out: &Poe1CalcOutput,
+    pass: &mut Poe1CalcOutput,
+) {
+    let quantity = db.sum(ModType::Base, &["QuantityMultiplier"], cfg).max(1.0);
+    let multiplier = timing::dps_multiplier(db, cfg) * quantity;
+    let hits = pass.stat("AverageDamage") * timing::hit_rate(out);
+    pass.set("TotalDPS", hits * multiplier);
 }
 
 /// Sets the uses per second of a skill that the player uses, throws as a trap or a mine, or that

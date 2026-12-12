@@ -80,6 +80,7 @@ mod calc {
         mod warcries;
         mod weapons {
             pub(super) mod disabled;
+            mod hand_tables;
             mod item_lines;
             mod wielded;
         }

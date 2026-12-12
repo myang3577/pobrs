@@ -17,8 +17,19 @@ const AILMENTS: [&str; 9] = [
 ];
 
 /// Stats that an attack has for its weapons only.
-const WEAPON_STATS: [&str; 17] = [
+const WEAPON_STATS: [&str; 28] = [
     "Accuracy",
+    "BaseBleedDPS",
+    "ChillChance",
+    "ChillDurationMod",
+    "ChillSourceEffect",
+    "FistOfWarDamageEffect",
+    "RuthlessBlowAilmentEffect",
+    "RuthlessBlowAilmentMultiplier",
+    "RuthlessBlowChance",
+    "RuthlessBlowHitEffect",
+    "RuthlessBlowHitMultiplier",
+    "RuthlessBlowMaxCount",
     "CritBifurcates",
     "CritDamageRolls",
     "CritEffect",
