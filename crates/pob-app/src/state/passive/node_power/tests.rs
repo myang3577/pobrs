@@ -59,7 +59,7 @@ pub(super) fn life(max_depth: Option<u32>) -> NodePowerRequest {
     }
 }
 
-fn entry(result: &NodePowerResult, node_id: u32) -> Result<&NodePowerEntry, String> {
+pub(super) fn entry(result: &NodePowerResult, node_id: u32) -> Result<&NodePowerEntry, String> {
     result
         .entries
         .iter()
@@ -71,7 +71,7 @@ fn entry_ids(result: &NodePowerResult) -> Vec<u32> {
     result.entries.iter().map(|entry| entry.node_id).collect()
 }
 
-fn assert_close(actual: f64, expected: f64) {
+pub(super) fn assert_close(actual: f64, expected: f64) {
     assert!((actual - expected).abs() < 1e-9, "{actual} != {expected}");
 }
 
@@ -255,7 +255,7 @@ fn power_needs_loaded_data_and_a_valid_weapon_set() -> TestResult {
 }
 
 /// `PoE` 2 state with a Sorceress start at node 1, `tree` nodes, and allocated `nodes`.
-fn poe2_state_with(
+pub(super) fn poe2_state_with(
     tree: &[serde_json::Value],
     nodes: &str,
     weapon_sets: &str,
@@ -305,9 +305,10 @@ fn weapon_set_paths_go_around_unallocated_jewel_sockets() -> TestResult {
     // The socket must stay on the main tree, so the Set 1 path goes around it.
     let set1 = snapshot.compute(&in_set(1))?;
     assert_eq!(entry(&set1, 4)?.points, Some(3));
-    // Main mode cannot start from the Set 1 hub, so no path reaches the notable.
+    // Main mode starts from every allocated node, so its path goes from the Set 1 hub through
+    // the socket.
     let main = snapshot.compute(&in_set(0))?;
-    assert_eq!(entry(&main, 4)?.points, None);
+    assert_eq!(entry(&main, 4)?.points, Some(2));
     Ok(())
 }
 

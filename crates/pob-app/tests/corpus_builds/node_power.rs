@@ -1,6 +1,6 @@
 //! Node power (`CalcsTab:PowerBuilder`) on corpus builds.
 
-use pob_app::{NodePowerRequest, NodePowerResult, PowerMetric};
+use pob_app::{NodePowerEntry, NodePowerRequest, NodePowerResult, PowerMetric};
 use pob_core::Game;
 
 use crate::TestResult;
@@ -14,13 +14,16 @@ fn request(stat: &str, max_depth: Option<u32>) -> NodePowerRequest {
     }
 }
 
-/// Power of the unallocated node `node_id`, or `None` without an entry.
-fn power(result: &NodePowerResult, node_id: u32) -> Option<f64> {
+/// The entry of the node `node_id`, or `None` without one.
+fn entry(result: &NodePowerResult, node_id: u32) -> Option<&NodePowerEntry> {
     result
         .entries
         .iter()
         .find(|entry| entry.node_id == node_id && entry.mastery_effect.is_none())
-        .map(|entry| entry.power)
+}
+
+fn power(result: &NodePowerResult, node_id: u32) -> Option<f64> {
+    entry(result, node_id).map(|entry| entry.power)
 }
 
 fn assert_near(actual: Option<f64>, expected: f64) {
@@ -42,5 +45,24 @@ fn full_dps_without_full_dps_skills_is_the_combined_damage() -> TestResult {
         .compute(&request("FullDPS", Some(1)))?;
     // Upstream: "Poison Chance" gives +1,081,167.
     assert_near(power(&result, 1648), 1_081_167.0);
+    Ok(())
+}
+
+#[test]
+fn main_paths_start_from_weapon_set_passives() -> TestResult {
+    let Some(state) = build(Game::Poe2, "pobbin_S4dRTgQGATwB")? else {
+        return Ok(());
+    };
+    // Depth 5 is the default of `PoE` 2.
+    let result = state
+        .node_power_snapshot()?
+        .compute(&request("Life", Some(5)))?;
+    // Upstream: node, points, and power. Upstream paths give the attribute nodes no attribute,
+    // so the power per point is not compared.
+    for (node_id, points, life) in [(8791, 5, 53.0), (56910, 2, 19.0)] {
+        let entry = entry(&result, node_id).ok_or(format!("no entry of {node_id}"))?;
+        assert_eq!(entry.points, Some(points), "{entry:?}");
+        assert_near(Some(entry.power), life);
+    }
     Ok(())
 }

@@ -55,19 +55,23 @@ impl<'a> PowerGraph<'a> {
     }
 }
 
-/// Allocated nodes that a new path for `weapon_set` can start from. In main mode, weapon-set
-/// nodes are left out; in weapon-set mode, the nodes of the other set are.
+/// Allocated nodes that a new path for `weapon_set` can start from, main-tree nodes first. In
+/// main mode, every allocated node is a start (`BuildNodePathsToRootNodes`); in weapon-set mode,
+/// the nodes of the other set are not.
+///
+/// The search reaches the nodes of each distance from the earlier starts first, so a path from a
+/// main-tree node wins over one of the same length from a weapon-set node (`preferNormalRoot`).
 fn anchors(graph: &PowerGraph<'_>, spec: &TreeSpec, weapon_set: u32) -> Vec<u32> {
     let allocated = spec.nodes.iter().copied().filter(|&id| {
         let set = node_weapon_set(spec, id);
-        let compatible = set == 0 || (weapon_set > 0 && set == weapon_set);
+        let compatible = weapon_set == 0 || set == 0 || set == weapon_set;
         compatible && graph.node(id).is_some()
     });
     let mut anchors: Vec<u32> = root_nodes(graph.tree, spec)
         .into_iter()
         .chain(allocated)
         .collect();
-    anchors.sort_unstable();
+    anchors.sort_unstable_by_key(|&id| (node_weapon_set(spec, id) != 0, id));
     anchors.dedup();
     anchors
 }

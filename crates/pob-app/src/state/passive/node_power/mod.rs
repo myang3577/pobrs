@@ -13,6 +13,8 @@ mod metric;
 #[cfg(test)]
 mod metric_tests;
 mod paths;
+#[cfg(test)]
+mod paths_tests;
 mod single_key;
 #[cfg(test)]
 mod single_key_tests;
@@ -28,8 +30,8 @@ use pob_data_gen::tree::PassiveTreeData;
 
 use super::weapon_sets::validate_weapon_set;
 use super::{
-    AllocationMode, PassiveAttribute, apply_nodes_allocation, cluster_subgraphs_for,
-    forget_node_choices, spec_and_tree,
+    AllocationMode, PassiveAttribute, apply_nodes_allocation, choose_attribute,
+    cluster_subgraphs_for, forget_node_choices, spec_and_tree,
 };
 use crate::evaluate::{available_workers, evaluate_parallel, passive_tree_annotations};
 use crate::state::edit::active_spec_mut;
@@ -273,17 +275,29 @@ impl Measure<'_> {
         if candidate.allocated {
             spec.nodes.retain(|id| !nodes.contains(id));
             forget_node_choices(spec, nodes);
+        } else if self.weapon_set == 0 {
+            // The nodes join the main tree, and the weapon-set nodes stay in their sets
+            // (`addNodes` with `allocMode` 0), also when a path starts at a weapon-set node.
+            let new: Vec<u32> = nodes
+                .iter()
+                .copied()
+                .filter(|id| !spec.nodes.contains(id))
+                .collect();
+            spec.nodes.extend(&new);
+            choose_attribute(spec, Some(self.tree), &new, self.snapshot.attribute);
         } else {
             let mode = AllocationMode {
                 weapon_set: self.weapon_set,
                 attribute: self.snapshot.attribute,
             };
             apply_nodes_allocation(spec, Some(self.tree), nodes, mode).ok()?;
-            if let Some(effect) = candidate.effect {
-                spec.mastery_effects
-                    .retain(|(node, _)| *node != candidate.node_id);
-                spec.mastery_effects.push((candidate.node_id, effect));
-            }
+        }
+        if !candidate.allocated
+            && let Some(effect) = candidate.effect
+        {
+            spec.mastery_effects
+                .retain(|(node, _)| *node != candidate.node_id);
+            spec.mastery_effects.push((candidate.node_id, effect));
         }
         let output = evaluate_build(doc, &self.snapshot.bundle).ok()?;
         let Some(stat) = self.stat else {
