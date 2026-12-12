@@ -4,10 +4,10 @@ mod defence_breakdowns;
 mod offence_breakdowns;
 
 use pob_core::mod_db::{ModQuery, ModType};
-use pob_core::{CalcMode, CalcRequest};
+use pob_core::{CalcLists, CalcMode, CalcRequest};
 use serde_json::json;
 
-use crate::common::{calculate_request, fire_spell, gem_slot};
+use crate::common::{calculate_request, fire_spell, gem_slot, global_mod_skill};
 use crate::skills::minions::summoned::minion_data;
 
 fn query(name: &str, kind: ModType, cfg: Option<&str>, source: Option<&str>) -> ModQuery {
@@ -77,5 +77,50 @@ fn only_effective_dps_includes_the_condition_of_the_enemy() -> Result<(), String
         let totals = (chill, result.mods[0].total, result.mods[1].total);
         assert_eq!(totals, expected, "{mode:?}");
     }
+    Ok(())
+}
+
+#[test]
+fn the_lists_name_the_buffs_combat_effects_and_curses() -> Result<(), String> {
+    let buff = global_mod_skill(
+        "BuffA",
+        &["Spell", "Buff"],
+        ("buff_life", 1.0),
+        ("Life", "INC", Some(10.0)),
+        ("Buff", "Buff A"),
+    );
+    let hex = global_mod_skill(
+        "HexA",
+        &["Spell", "AppliesCurse"],
+        ("hex_taken", 1.0),
+        ("DamageTaken", "INC", Some(10.0)),
+        ("Curse", "Hex A"),
+    );
+    let data = json!({ "skills": [fire_spell("Bolt", 1.0, 1.0), buff, hex] });
+    let groups = ["Bolt", "BuffA", "HexA"]
+        .map(|id| gem_slot(id, true))
+        .concat();
+    let config = custom_mods("You have Onslaught");
+    let lists = |effects| {
+        let request = CalcRequest {
+            lists: CalcLists {
+                effects,
+                ..CalcLists::default()
+            },
+            ..CalcRequest::default()
+        };
+        let out = calculate_request(&data, &groups, &config, &request)?.output;
+        let text = |name: &str| out.strings.get(name).cloned();
+        Ok::<_, String>([text("BuffList"), text("CombatList"), text("CurseList")])
+    };
+    assert_eq!(
+        lists(true)?,
+        [
+            Some("Buff A".to_owned()),
+            Some("Onslaught".to_owned()),
+            Some("Hex A".to_owned())
+        ]
+    );
+    assert_eq!(lists(false)?, [None, None, None]);
     Ok(())
 }

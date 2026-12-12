@@ -103,7 +103,9 @@ pub(super) fn record(inp: &ExtraOffenceInput<'_>, out: &mut CalcOutput) {
     projectiles::record_movement_while_using(inp, out);
     buildup::record_buildups(inp, out);
     buildup::record_freeze_duration(inp, out);
-    if !inp.is_attack {
+    if inp.is_attack {
+        ailment_chances::record_weapon_source_damages(inp, out);
+    } else {
         spell_hit::record_spell_hit_scaling(inp, out);
         ailment_chances::record_spell_ailments(inp, out);
         // The stun of an attack is in the output of each weapon.

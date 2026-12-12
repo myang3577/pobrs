@@ -16,6 +16,24 @@ pub(in crate::calc) fn of_build(env: &Env<'_>) -> ConfigUsage {
 }
 
 fn visible_options(env: &Env<'_>) -> Vec<String> {
+    with_visibility(env, |visibility| {
+        visibility.visible_options(env.doc, &env.data.config_options)
+    })
+}
+
+/// The multipliers of `names` that a modifier of the player reads (`multipliersUsed`).
+pub(in crate::calc) fn used_multipliers<'n>(env: &Env<'_>, names: &[&'n str]) -> Vec<&'n str> {
+    with_visibility(env, |visibility| {
+        names
+            .iter()
+            .copied()
+            .filter(|name| visibility.uses_multiplier(name))
+            .collect()
+    })
+}
+
+/// Calls `f` with the use of the skills, conditions, and modifiers of the build.
+fn with_visibility<R>(env: &Env<'_>, f: impl FnOnce(&ConfigVisibility<'_>) -> R) -> R {
     let main = MainSkill::resolve(env);
     let cfg = main
         .as_ref()
@@ -32,5 +50,5 @@ fn visible_options(env: &Env<'_>) -> Vec<String> {
     if let Some(main) = main {
         visibility.record_main_skill(&main.config_skill(&main.mod_db(env)));
     }
-    visibility.visible_options(env.doc, &env.data.config_options)
+    f(&visibility)
 }

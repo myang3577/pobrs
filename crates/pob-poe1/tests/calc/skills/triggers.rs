@@ -103,6 +103,12 @@ fn tempest_shield_uses_trigger_timing_and_dps() -> TestResult {
     }
     assert!(out.stat("AverageDamage") > 0.0);
     assert_close(out.stat("CombinedAvg"), out.stat("TotalDPS"));
+    // The trigger rate clears `skillData.showAverage` after the flag is set
+    // (`CalcOffence.lua:362,2326`).
+    assert!(out.skill.has_flag("showAverage"));
+    assert!(!out.skill.has_flag("notAverage"));
+    // Without a trigger support, the trigger has the name of the skill (`calcs.triggers`).
+    assert_eq!(out.trigger_name.as_deref(), Some("Tempest Shield"));
     Ok(())
 }
 
@@ -369,6 +375,7 @@ fn arcanist_brand_triggers_with_triggerbots_brand_speed_and_eye_of_winter_ramp()
     // Non-crit: 100 * 2.0 (Brand Damage) * 0.5 (-50% TriggeredDamage) * 2.0 (ramp) = 200.
     // With 6% spell crit at 1.5x mult: 200 * (1 + 0.06 * 0.5) = 206.
     assert_close(no_bots.stat("AverageHit"), 206.0);
+    assert_eq!(no_bots.trigger_name.as_deref(), Some("Arcanist Brand"));
 
     let with_bots = eval_main(
         &bundle,
@@ -440,15 +447,7 @@ fn lioneyes_paws_gives_the_skill_that_it_triggers_a_cooldown() -> TestResult {
     shot["skill_types"] = json!(types);
     shot["stat_sets"][0]["base_flags"] = json!(crate::skill_flags(&types));
     skills.push(shot);
-    let bases = value["bases"].as_array_mut().ok_or("missing bases")?;
-    let mut bow = bases
-        .iter()
-        .find(|base| base["name"] == "Rusted Sword")
-        .cloned()
-        .ok_or("missing weapon base")?;
-    bow["name"] = json!("Short Bow");
-    bow["item_type"] = json!("Bow");
-    bases.push(bow);
+    super::trigger_sources::add_short_bow(&mut value)?;
     let bundle = serde_json::from_value(value)?;
     let paws = "Rarity: UNIQUE\nLioneye's Paws\nPlate Vest\nItem Level: 80\nImplicits: 0\n\
         Trigger Level 1 RainShot when you Attack with a Bow";

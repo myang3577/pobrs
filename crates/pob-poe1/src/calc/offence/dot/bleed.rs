@@ -4,6 +4,7 @@ use pob_core::mod_db::{EvalConfig, KeywordFlags, ModStore, ModType};
 
 use super::super::ailments::{
     self, HitState, dot_cfg_for, source_range, traced_source_range, weight_ailment,
+    weighted_dot_multi,
 };
 use super::super::hit::misc::Chances;
 use super::super::timing;
@@ -21,13 +22,16 @@ const BLEED_PERCENT_BASE: f64 = 70.0;
 
 /// Source damage of the bleeding of a hit: the average with the `DoT` multiplier, the range, and
 /// the `DoT` multiplier.
+type Side = (f64, (f64, f64), f64);
+
+/// The [`Side`] of the bleeding of a hit.
 fn side(
     db: &dyn ModStore,
     dot_cfg: &EvalConfig,
     state: &HitState<'_>,
     roll_avg: f64,
     force_non_crit: bool,
-) -> (f64, (f64, f64), f64) {
+) -> Side {
     let (min, max) = source_range(db, dot_cfg, state, 0, 0);
     let multi = dot_multiplier(db, dot_cfg, "PhysicalDotMultiplier", force_non_crit);
     (
@@ -158,6 +162,15 @@ fn bleed_stacks(
     }
 }
 
+/// Sets the source damage and the `DoT` multipliers of the bleeding of hits and of critical
+/// strikes. The crit pass comes last (`CalcOffence.lua:4563-4585`).
+fn record_sides(out: &mut Poe1CalcOutput, hit: Side, crit: Side) {
+    out.set("BleedPhysicalMin", crit.1.0);
+    out.set("BleedPhysicalMax", crit.1.1);
+    out.set("BleedDotMulti", hit.2);
+    out.set("CritBleedDotMulti", crit.2);
+}
+
 /// Sets the outputs of bleeding. Returns its DPS. A single bleeding changes the conditions of
 /// `cfg` (`CalcOffence.lua:4509`).
 pub(in crate::calc::offence) fn calc_bleed(
@@ -180,6 +193,7 @@ pub(in crate::calc::offence) fn calc_bleed(
     let hit_dot_cfg = dot_cfg_for(cfg, keywords, false);
     let hit = side(db, &hit_dot_cfg, state, stack.roll, true);
     let crit = side(db, &crit_dot_cfg, state, stack.roll, never_crit);
+    record_sides(out, hit, crit);
     let cc = state.crit_chance / 100.0;
     let ailment_crit = 100.0 * (1.0 - (1.0 - cc).powf(stack.potential.max(1.0)));
     let (chance_out, base_avg) = weight_ailment(
@@ -204,6 +218,14 @@ pub(in crate::calc::offence) fn calc_bleed(
     if base_dps <= 0.0 {
         return 0.0;
     }
+    let dot_multi = weighted_dot_multi(
+        (hit.2, crit.2),
+        chances.bleed_hit,
+        chances.bleed_crit,
+        state.skill_crit_chance / 100.0,
+        ailment_crit / 100.0,
+    );
+    out.set("BleedDotMulti", dot_multi);
     let effect_mod = modifier(db, &crit_dot_cfg, &["AilmentEffect"]);
     let eff_mult = dot_effective_mult(env, &crit_dot_cfg, "Physical");
     out.set("BleedStacks", stack.stacks);
@@ -233,30 +255,42 @@ pub(in crate::calc::offence) fn calc_bleed(
             eff_mult,
             dps: (uncapped, dps),
         };
-        let steps = steps::dps_steps(&sides, &scale, state);
-        if let Some(b) = out.breakdown() {
-            sides.crit_dot(b, "BleedDotMulti", state.skill_crit_chance);
-            breakdown::dps(b, percent, state.effects, &steps);
-        }
-        let (base, modifier, debuff) = stack.duration;
-        let duration = DamagingDuration {
-            base,
-            modifier,
-            rate: (rate_mod, "damage rate modifier"),
-            debuff,
-            total: stack.duration(),
-        };
-        let skill = SkillSteps {
-            ailment: "Bleed",
-            kind: "Physical",
-            source: false,
-            eff_mult,
-            duration,
-            usual_duration: base,
-        };
-        steps::skill_steps(env, &crit_dot_cfg, &skill, out);
+        dps_breakdowns((env, &crit_dot_cfg), state, (&sides, &stack), &scale, out);
     }
     dps
+}
+
+/// `breakdown.BleedDotMulti`, the damage of `breakdown.BleedDPS`, and the skill breakdowns of
+/// bleeding.
+fn dps_breakdowns(
+    (env, crit_dot_cfg): (&Env<'_>, &EvalConfig),
+    state: &HitState<'_>,
+    (sides, stack): (&Sides, &BleedStackState),
+    scale: &DotScale,
+    out: &mut Poe1CalcOutput,
+) {
+    let steps = steps::dps_steps(sides, scale, state);
+    if let Some(b) = out.breakdown() {
+        sides.crit_dot(b, "BleedDotMulti", state.skill_crit_chance);
+        breakdown::dps(b, scale.percent.0, state.effects, &steps);
+    }
+    let (base, modifier, debuff) = stack.duration;
+    let duration = DamagingDuration {
+        base,
+        modifier,
+        rate: scale.rate,
+        debuff,
+        total: stack.duration(),
+    };
+    let skill = SkillSteps {
+        ailment: "Bleed",
+        kind: "Physical",
+        source: false,
+        eff_mult: scale.eff_mult,
+        duration,
+        usual_duration: base,
+    };
+    steps::skill_steps(env, crit_dot_cfg, &skill, out);
 }
 
 /// `breakdown.BleedPhysical`, the source damage of `breakdown.BleedDPS`, and `BleedChance` of a

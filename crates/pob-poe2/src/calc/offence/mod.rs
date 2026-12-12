@@ -498,6 +498,7 @@ pub(super) fn calculate(
                 &mut minion_out,
                 minion_queries,
             );
+            crate::calc::buffs::effect_lists::add_minion_lists(&minion.env, &mut minion_out);
             out.add_minion(&minion_out);
             if let Some(limit) = minion.limit {
                 out.set("ActiveMinionLimit", limit);

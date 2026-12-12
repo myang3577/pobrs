@@ -34,6 +34,8 @@ pub(super) enum TriggeredBy<'h> {
 /// How a skill is triggered (`config` of a `configTable` entry).
 pub(super) struct Rule<'h> {
     pub(super) triggered_by: TriggeredBy<'h>,
+    /// Name of the trigger, when it is not the default name (`triggerName`).
+    pub(super) name: Option<String>,
     /// The skills that share the trigger. Without it, the skill has the trigger for itself.
     pub(super) shares: Option<Accepts<'h>>,
     pub(super) preference: Preference,
@@ -98,6 +100,7 @@ impl<'h> Rule<'h> {
     pub(super) fn new(triggered_by: TriggeredBy<'h>) -> Self {
         Self {
             triggered_by,
+            name: None,
             shares: None,
             preference: Preference::Fastest,
             minimum_cost: None,

@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 
 use pob_core::breakdown::Breakdowns;
 use pob_core::skills::choices::SkillChoices;
-use pob_core::{FullDpsPart, FullDpsSkillRow, MINION_STAT_PREFIX, SkillState};
+use pob_core::{CalcWarnings, FullDpsPart, FullDpsSkillRow, MINION_STAT_PREFIX, SkillState};
 
 /// Output of one calculation, keyed like upstream `mainOutput`.
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -23,6 +23,8 @@ pub struct Poe1CalcOutput {
     pub full_dps_parts: Vec<FullDpsPart>,
     /// State of the main skill of the player.
     pub skill: SkillState,
+    /// Name of the trigger of the main skill (`infoTrigger`).
+    pub trigger_name: Option<String>,
     /// State of the skill of the minion of the main skill.
     pub minion_skill: SkillState,
     /// Breakdowns of the Calcs tab. `None` when the calculation does not make them. In the pass
@@ -30,6 +32,8 @@ pub struct Poe1CalcOutput {
     pub breakdowns: Option<Breakdowns>,
     /// In the pass of one weapon, the breakdowns of the skill (upstream's `globalBreakdown`).
     pub(super) skill_breakdowns: Option<Breakdowns>,
+    /// Problems that the calculation finds.
+    pub calc_warnings: CalcWarnings,
 }
 
 impl Poe1CalcOutput {

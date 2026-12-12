@@ -4,7 +4,7 @@ use pob_core::mod_db::{EvalConfig, KeywordFlags, ModStore, ModType};
 
 use super::super::ailments::{
     HitState, dot_cfg_for, duration_base, source_range, stack_potential, weight_ailment,
-    weighted_ignite_dot_multi,
+    weighted_dot_multi,
 };
 use super::super::damage::TYPE_FLAGS;
 use super::super::hit::misc::Chances;
@@ -258,7 +258,6 @@ fn ignite_stacks(
 
 pub(in crate::calc::offence) fn calc_ignite(
     env: &Env<'_>,
-    is_attack: bool,
     db: &dyn ModStore,
     cfg: &EvalConfig,
     chances: Chances,
@@ -274,9 +273,8 @@ pub(in crate::calc::offence) fn calc_ignite(
     let crit_dot_cfg = dot_cfg_for(cfg, KeywordFlags::IGNITE | KeywordFlags::FIRE_DOT, true);
     let stack = ignite_stacks(env, (db, cfg), chances, state, out);
     let stacks = stack.stacks;
-    let sides = ignite_sides((db, cfg), (chances, &stack), (state, is_attack), out);
+    let sides = ignite_sides((db, cfg), (chances, &stack), state, out);
     let (hit_multi, crit_multi, ailment_crit) = (sides.hit.2, sides.crit.2, sides.crit_chance);
-    let cc = state.crit_chance / 100.0;
     let (chance_out, base_avg) = weight_ailment(
         ailment_crit,
         chances.ignite_hit,
@@ -289,19 +287,16 @@ pub(in crate::calc::offence) fn calc_ignite(
     if base_dps <= 0.0 {
         return 0.0;
     }
-    if !is_attack {
-        out.set(
-            "IgniteDotMulti",
-            weighted_ignite_dot_multi(
-                hit_multi,
-                crit_multi,
-                chances.ignite_hit,
-                chances.ignite_crit,
-                cc,
-                ailment_crit / 100.0,
-            ),
-        );
-    }
+    out.set(
+        "IgniteDotMulti",
+        weighted_dot_multi(
+            (hit_multi, crit_multi),
+            chances.ignite_hit,
+            chances.ignite_crit,
+            state.skill_crit_chance / 100.0,
+            ailment_crit / 100.0,
+        ),
+    );
     let effect_mod = modifier(db, &crit_dot_cfg, &["AilmentEffect"]);
     let eff_kind = if ignite_to_chaos { "Chaos" } else { "Fire" };
     let eff_mult = dot_effective_mult(env, &crit_dot_cfg, eff_kind);
@@ -352,12 +347,12 @@ pub(in crate::calc::offence) fn calc_ignite(
     dps
 }
 
-/// The source damage of the ignites of hits and of critical strikes. Sets the source damage of a
-/// skill that is not an attack, and the breakdowns of the source damage.
+/// The source damage of the ignites of hits and of critical strikes. Sets the source damage, and
+/// the breakdowns of the source damage.
 fn ignite_sides(
     (db, cfg): (&dyn ModStore, &EvalConfig),
     (chances, stack): (Chances, &IgniteStackState),
-    (state, is_attack): (&HitState<'_>, bool),
+    state: &HitState<'_>,
     out: &mut Poe1CalcOutput,
 ) -> Sides {
     let hit_dot_cfg = dot_cfg_for(cfg, KeywordFlags::IGNITE | KeywordFlags::FIRE_DOT, false);
@@ -368,15 +363,13 @@ fn ignite_sides(
         ignite_side(db, &hit_dot_cfg, cfg, state, roll_avg, true);
     let (crit_avg, crit_multi, total_min, total_max, ranges) =
         ignite_side(db, &crit_dot_cfg, cfg, state, roll_avg, never_crit);
-    if !is_attack {
-        out.set("IgniteDotMulti", hit_multi);
-        out.set("CritIgniteDotMulti", crit_multi);
-        out.set("IgniteTotalMin", total_min);
-        out.set("IgniteTotalMax", total_max);
-        for (idx, min, max) in ranges {
-            out.set(&format!("Ignite{}Min", DAMAGE_TYPES[idx]), min);
-            out.set(&format!("Ignite{}Max", DAMAGE_TYPES[idx]), max);
-        }
+    out.set("IgniteDotMulti", hit_multi);
+    out.set("CritIgniteDotMulti", crit_multi);
+    out.set("IgniteTotalMin", total_min);
+    out.set("IgniteTotalMax", total_max);
+    for (idx, min, max) in ranges {
+        out.set(&format!("Ignite{}Min", DAMAGE_TYPES[idx]), min);
+        out.set(&format!("Ignite{}Max", DAMAGE_TYPES[idx]), max);
     }
     let cc = state.crit_chance / 100.0;
     let sides = Sides {

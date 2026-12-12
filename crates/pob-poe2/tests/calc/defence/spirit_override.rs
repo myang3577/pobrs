@@ -1,6 +1,10 @@
-//! The `OVERRIDE` of the Spirit pool and the zero-Spirit guard.
+//! The `OVERRIDE` of the Spirit pool, the zero-Spirit guard, and the Spirit of equipment.
 
-use crate::{NO_QUESTS, build, num, run};
+use pob_core::CalcRequest;
+use pob_core::mod_db::{ModQuery, ModType};
+use pob_poe2::calc::{Poe2GameData, calculate_request};
+
+use crate::{NO_QUESTS, build, constants, data, num, run, tree};
 
 fn spirit(nodes: &str, config: &str) -> Result<f64, String> {
     let config = format!("{NO_QUESTS}{config}");
@@ -33,5 +37,42 @@ Implicits: 0</Item><ItemSet id="1"><Slot name="Body Armour" itemId="1"/></ItemSe
     assert_eq!(spirit("1,8,18", "")?, 30.0);
     let custom = r#"<Input name="customMods" string="Cannot gain Spirit from Equipment"/>"#;
     assert_eq!(spirit("1,8", custom)?, 70.0);
+    Ok(())
+}
+
+#[test]
+fn the_spirit_of_an_item_is_not_base_spirit_from_gear() -> Result<(), String> {
+    let items = r#"<Item id="1">Rarity: NORMAL
+Test Robe
+Spirit: 40
+Implicits: 0</Item><Item id="2">Rarity: NORMAL
+Test Ring
+Implicits: 0
++10 to Spirit</Item><ItemSet id="1"><Slot name="Body Armour" itemId="1"/>
+<Slot name="Ring 1" itemId="2"/></ItemSet>"#;
+    let doc = build(1, "1", "", items, NO_QUESTS)?;
+    let (tree, data, constants) = (tree()?, data()?, constants()?);
+    let game = Poe2GameData {
+        tree: &tree,
+        data: &data,
+        constants: &constants,
+    };
+    let gear = ModQuery {
+        names: vec!["Spirit".to_owned()],
+        mod_type: Some(ModType::Base),
+        cfg: None,
+        enemy: false,
+        actor: None,
+        source: Some("Item".to_owned()),
+    };
+    let request = CalcRequest {
+        queries: &[&gear],
+        ..CalcRequest::default()
+    };
+    let result = calculate_request(&doc, &game, &request);
+    // The Spirit of the robe has the title of the robe as its source, so only the line of the
+    // ring counts (`CalcSetup.lua:1740`).
+    assert_eq!(result.mods[0].total, 10.0);
+    assert_eq!(num(&result.output, "Spirit"), 50.0);
     Ok(())
 }

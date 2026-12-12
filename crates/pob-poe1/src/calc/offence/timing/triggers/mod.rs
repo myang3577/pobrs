@@ -39,6 +39,8 @@ pub(in super::super) struct Trigger {
     pub(in super::super) mods: Vec<Mod>,
     /// Whether the skill cannot be used.
     pub(in super::super) disabled: bool,
+    /// Name of the trigger, which the Full DPS list shows (`infoTrigger`).
+    pub(in super::super) name: Option<String>,
 }
 
 impl Trigger {
@@ -51,6 +53,7 @@ impl Trigger {
         Self {
             mods,
             disabled: false,
+            name: None,
         }
     }
 }
@@ -95,19 +98,36 @@ impl<'e, 'p> TriggerContext<'e, 'p> {
             mods.push(modlib::skill_data("triggerTime", time));
             return Some(Trigger {
                 mods,
-                disabled: false,
+                ..Trigger::default()
             });
         }
         match handlers::find(self, out)? {
-            Handler::Rule(rule) => engine::calculate(self, *rule, out),
+            Handler::Rule(rule) => {
+                let name = rule.name.clone().unwrap_or_else(|| self.default_name());
+                let trigger = engine::calculate(self, *rule, out)?;
+                Some(Trigger {
+                    name: Some(name),
+                    ..trigger
+                })
+            }
             Handler::WhileChannelling => channelling::calculate(self, out),
-            Handler::Focus => focus::calculate(self, out),
+            Handler::Focus => Some(Trigger {
+                name: Some("Focus".to_owned()),
+                ..focus::calculate(self, out)?
+            }),
             Handler::Snipe => snipe::calculate(self, out),
             Handler::Disabled => Some(Trigger {
                 disabled: true,
                 ..Trigger::default()
             }),
         }
+    }
+
+    /// Name of a trigger without its own: the support gem that triggers the skill, or the skill
+    /// (`calcs.triggers`).
+    fn default_name(&self) -> String {
+        let support = self.skill.trigger_support().map(|s| &s.skill.name);
+        support.unwrap_or(&self.skill.skill.name).clone()
     }
 
     /// The same for the skill of a minion, which the skills of the player can trigger.

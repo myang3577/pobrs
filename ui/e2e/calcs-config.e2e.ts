@@ -39,6 +39,22 @@ test("filters, sorts, and toggles Changed only in StatInspector", async ({ page 
   await expect(inspector.getByText("FireResistOverCap")).toBeHidden();
 });
 
+test("lists the buffs, combat buffs, and curses of the calculation mode", async ({ page }) => {
+  await openBuildOnTab(page, "Calcs");
+  const effects = page.getByLabel("Effects", { exact: true });
+  await expect(effects).toContainText("Aura and Buff Skills:Blood Rage, Herald of Ash");
+  await expect(effects).toContainText("Combat Buffs:3 Frenzy Charges, Onslaught");
+  await expect(effects).toContainText("Curses and Debuffs:Vulnerability");
+
+  // Upstream shows the curses in Effective DPS only, and no list without buffs.
+  const mode = page.getByLabel("Calculation mode");
+  await mode.selectOption("combat");
+  await expect(effects).toContainText("Combat Buffs:");
+  await expect(effects).not.toContainText("Curses and Debuffs:");
+  await mode.selectOption("unbuffed");
+  await expect(effects).not.toContainText("Aura and Buff Skills:");
+});
+
 test("opens expanded breakdowns and supports Sidebar click-to-breakdown navigation", async ({
   page,
 }) => {

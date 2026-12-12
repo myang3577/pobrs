@@ -3,7 +3,7 @@
 use pob_core::breakdown::BreakdownEntry;
 use pob_core::build_xml::BuildDocument;
 use pob_core::mod_db::{ModQuery, ModQueryResult};
-use pob_core::{CalcPurpose, CalcRequest};
+use pob_core::{CalcLists, CalcPurpose, CalcRequest};
 use serde::Serialize;
 
 use super::display::{BreakdownView, CalcSectionView, CalcSections, CellBreakdown, calc_sections};
@@ -64,6 +64,10 @@ impl<'a> Calculation<'a> {
             queries: &queries,
             queries_minion: target.show_minion,
             purpose: CalcPurpose::Calcs,
+            lists: CalcLists {
+                effects: true,
+                ..CalcLists::default()
+            },
             ..CalcRequest::default()
         };
         let (output, mods) = evaluate_request(doc, bundle, &request)?;

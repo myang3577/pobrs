@@ -1,11 +1,11 @@
-//! Flasks in a slot that an item disables, and the order of flask recovery and curses.
+//! Flasks in a slot that an item disables, flask recovery, and flask charges.
 
 use pob_data_gen::game_data::GameDataBundle;
 use serde_json::{Value, json};
 
 use super::tinctures::tincture_bundle;
 use crate::calc::fixtures::{START_NODE, SkillSpec, add_skill, eval_bundle};
-use crate::{Gear, Spec, TestResult, base_json, item};
+use crate::{Gear, Node, Spec, TestResult, base_json, item};
 
 type Res<T> = Result<T, Box<dyn std::error::Error>>;
 
@@ -112,5 +112,40 @@ fn flask_recovery_comes_before_the_curses_on_the_player() -> TestResult {
     assert!(plain > 0.0, "{plain}");
     assert_eq!(recovery, plain);
     assert!(cursed_resist < resist, "{cursed_resist} {resist}");
+    Ok(())
+}
+
+/// Bleeding without crits, and the line of Khatal's Weeping.
+const KHATALS_WEEPING: &[&str] = &[
+    "Never deal Critical Strikes",
+    "100% chance to cause Bleeding on Hit",
+    "On non-channelling Attack, set a Life Flask with greater than 50% of maximum Charges \
+     remaining to 50% For each Charge removed this way, that Attack gains +2% to Damage over \
+     time Multiplier",
+];
+
+#[test]
+fn an_attack_reads_the_charges_of_a_life_flask_before_its_hits() -> TestResult {
+    let gear = [
+        Gear {
+            slot: "Weapon 1",
+            text: item("Rusted Sword", &["Quality: 0"]),
+        },
+        Gear {
+            slot: "Flask 1",
+            text: item("Life Flask", &[]),
+        },
+    ];
+    let spec = Spec {
+        gear: &gear,
+        skill: true,
+        nodes: &[2],
+        ..Spec::default()
+    };
+    let nodes = [START_NODE, Node(2, "Line", "notable", KHATALS_WEEPING)];
+    let out = eval_bundle(&spec, &nodes, &flask_bundle()?)?;
+    // 50% of 40 charges are removed: 1 + 20 * 2% (`CalcOffence.lua:569-570`).
+    let multi = out.stat("MainHand.BleedDotMulti");
+    assert!((multi - 1.4).abs() < 1e-9, "{multi}");
     Ok(())
 }

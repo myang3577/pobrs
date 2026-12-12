@@ -308,7 +308,8 @@ pub(in crate::calc::offence) fn calc_poison(
     if base_dps <= 0.0 {
         return 0.0;
     }
-    let (_, dot_multi) = weight_ailment(state.crit_chance, on_hit, on_crit, hit_multi, crit_multi);
+    let skill_crit = state.skill_crit_chance;
+    let (_, dot_multi) = weight_ailment(skill_crit, on_hit, on_crit, hit_multi, crit_multi);
     out.set("PoisonDotMulti", dot_multi);
     let effect_mod = modifier(db, &crit_dot_cfg, &["AilmentEffect"]);
     let eff_mult = dot_effective_mult(env, &crit_dot_cfg, "Chaos");

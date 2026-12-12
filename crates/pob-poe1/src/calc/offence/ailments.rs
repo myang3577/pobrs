@@ -170,20 +170,21 @@ pub(super) fn weight_ailment(
     (sum, (hit_val * cfh + crit_val * cfc) / sum)
 }
 
-/// Weights non-crit and crit ignite `DoT` multipliers (`CalcOffence.lua:5346-5352`).
-pub(super) fn weighted_ignite_dot_multi(
-    hit_multi: f64,
-    crit_multi: f64,
-    ignite_hit: f64,
-    ignite_crit: f64,
+/// Weights the non-crit and crit `DoT` multipliers of bleeding or ignite with the chances of the
+/// ailment on hit and on crit. `crit_chance` is the one of the skill, and `ailment_crit` the one
+/// of the ailment (`CalcOffence.lua:4653-4659,5346-5352`).
+pub(super) fn weighted_dot_multi(
+    (hit_multi, crit_multi): (f64, f64),
+    on_hit: f64,
+    on_crit: f64,
     crit_chance: f64,
     ailment_crit: f64,
 ) -> f64 {
     if (crit_multi - hit_multi).abs() <= f64::EPSILON {
         return hit_multi;
     }
-    let from_hit = ignite_hit / 100.0 * (1.0 - crit_chance);
-    let from_crit = ignite_crit / 100.0 * ailment_crit;
+    let from_hit = on_hit / 100.0 * (1.0 - crit_chance);
+    let from_crit = on_crit / 100.0 * ailment_crit;
     let total = from_hit + from_crit;
     if total <= 0.0 {
         return hit_multi;
@@ -332,15 +333,7 @@ pub(super) fn run_hand(
         &state,
         output.for_stat("PoisonDPS"),
     );
-    let ignite_dps = calc_ignite(
-        env,
-        skill.is_attack(),
-        db,
-        cfg,
-        chances,
-        &state,
-        output.for_stat("IgniteDPS"),
-    );
+    let ignite_dps = calc_ignite(env, db, cfg, chances, &state, output.for_stat("IgniteDPS"));
     let out = output.out;
     if out.breakdown().is_some() {
         ailment_effects::record(env, (skill, db, cfg), (&state, enemy), out);

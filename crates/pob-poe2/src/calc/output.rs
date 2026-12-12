@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use pob_core::breakdown::Breakdowns;
 use pob_core::mod_db::ModQueryResult;
 use pob_core::skills::choices::SkillChoices;
-use pob_core::{FullDpsPart, FullDpsSkillRow, MINION_STAT_PREFIX, SkillState};
+use pob_core::{CalcWarnings, FullDpsPart, FullDpsSkillRow, MINION_STAT_PREFIX, SkillState};
 use pob_data_gen::game_data::ConfigUsage;
 
 use serde::{Deserialize, Serialize};
@@ -49,6 +49,8 @@ pub struct CalcOutput {
     pub skill: SkillState,
     /// State of the skill of the minion of the main skill.
     pub minion_skill: SkillState,
+    /// Problems of the build that the sidebar shows.
+    pub calc_warnings: CalcWarnings,
 }
 
 impl CalcOutput {

@@ -47,6 +47,8 @@ pub(in crate::calc) struct Gear {
     pub active_charms: Vec<ActiveConsumable>,
     /// Flask effect and duration mods, read before skill buffs. `None` until the flask buff pass.
     pub flask_inputs: Option<FlaskInputs>,
+    /// Count of each augment in the items and on the character (`augmentCounts`).
+    pub augments: BTreeMap<String, u32>,
 }
 
 /// Flask mods that upstream reads once, before skill buffs change the mod database

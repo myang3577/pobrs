@@ -37,7 +37,7 @@ pub fn passive_tree_annotations(
     let ignore_limits = ConfigView::new(doc.active_config())
         .flag("ignoreJewelLimits")
         .unwrap_or(false);
-    let active = active_sockets(doc, spec, &skipped, ignore_limits);
+    let (active, _) = active_sockets(doc, spec, &skipped, ignore_limits);
     let (_, time_lost_radius_inc) = tree_node_inc_totals(tree, doc, spec, &skipped);
     PassiveTreeAnnotations {
         class_start_paths: Vec::new(),

@@ -10,7 +10,7 @@ use crate::common::standard_constants;
 
 fn strength(nodes: &str) -> Result<f64, String> {
     let node = |id: u32, name: &str, kind: &str| {
-        json!({ "mastery_effect_ids": [], "id": id, "name": name, "kind": kind, "stats": [],
+        json!({ "mastery_effect_ids": [], "free_allocate": false, "id": id, "name": name, "kind": kind, "stats": [],
             "in_edges": [], "out_edges": [], "grant_passive_points": 0 })
     };
     let tree: PassiveTreeData = serde_json::from_value(json!({
