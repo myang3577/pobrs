@@ -25,7 +25,7 @@ use super::gems::guardian::Guardian;
 use super::gems::minion_buffs::MinionBuffs;
 use super::gems::{self, GemEffect, GemGroup, GlobalEffectMeta};
 use super::merge_mods;
-use super::party::PartyEffects;
+use super::party::{PartyEffects, party_effects};
 use super::reservation::{Reserved, set_reserved_stats};
 use crate::calc::modlib::{scale_mod_with, skill_data_flag};
 use crate::calc::offence::skill::groups::keeps_modifiers;
@@ -91,7 +91,7 @@ impl BuffPass {
             active_mine_count: 0.0,
             totem_auras: TotemAuras::new(env),
             minion_buffs: MinionBuffs::new(env),
-            party: PartyEffects::new(&env.doc.party),
+            party: party_effects(&env.doc.party),
         }
     }
 

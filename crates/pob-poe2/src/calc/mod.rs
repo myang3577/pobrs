@@ -207,6 +207,7 @@ fn perform<'a>(
     skill::minions::apply_umbral_souls(&mut env, doc, data, constants);
     buffs::apply_buffs(&mut env, doc, data, constants);
     buffs::apply_extra_auras(&mut env);
+    buffs::apply_party_extra_auras(&mut env, &doc.party);
     if offence::main_skill_is_totem(&env, doc, data, constants) {
         buffs::apply_extra_auras_to_totems(&mut env);
     }

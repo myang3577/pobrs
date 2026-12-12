@@ -3,6 +3,7 @@
 //! The section keeps the text of each box. [`PartyBuffs::parse`] reads the effects from the text,
 //! as upstream `PartyTab:ParseBuffs` does.
 
+mod allies;
 mod buffs;
 mod formatted;
 mod import;
@@ -13,6 +14,7 @@ mod tests;
 
 use serde::{Deserialize, Serialize};
 
+pub use self::allies::{AllyBuff, AllyEffects};
 pub use self::buffs::{BuffGroup, BuffList, PartyBuff};
 pub use self::formatted::{FormattedMod, FormattedValue, TagValue};
 pub use self::import::{PartyImportError, import_party_buffs};

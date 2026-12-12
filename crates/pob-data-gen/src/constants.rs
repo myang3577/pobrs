@@ -3,6 +3,7 @@
 //! The JSON bundle is produced by `tools/data-gen/export_constants.sh` from pinned upstream `PoB`
 //! data.
 
+mod formatted;
 mod high_precision;
 mod monster_table;
 mod poe1;
@@ -16,6 +17,7 @@ use pob_core::Game;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+pub use formatted::FormattedTemplate;
 pub use high_precision::{HighPrecisionMod, register_high_precision_mods};
 pub use monster_table::MonsterTable;
 pub use poe1::{

@@ -25,8 +25,9 @@ pub use self::attr_text::attribute_text;
 pub use self::calcs_choices::CalcsChoices;
 pub use self::minion::{MinionChoice, MinionChoiceNames};
 pub use self::party::{
-    BuffGroup, BuffList, FormattedMod, FormattedValue, PartyBox, PartyBuff, PartyBuffs,
-    PartyDestination, PartyImportError, PartyMember, PartySection, TagValue, import_party_buffs,
+    AllyBuff, AllyEffects, BuffGroup, BuffList, FormattedMod, FormattedValue, PartyBox, PartyBuff,
+    PartyBuffs, PartyDestination, PartyImportError, PartyMember, PartySection, TagValue,
+    import_party_buffs,
 };
 use self::reader::Reader;
 pub use self::unmodelled::{CALCULATED_RESULTS, Unmodelled, XmlContent, XmlElement, part_key};

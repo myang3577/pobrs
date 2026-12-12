@@ -3,6 +3,7 @@
 mod curses;
 mod extra_auras;
 mod modifier_scaling;
+mod party;
 mod purple_flames;
 mod wither;
 
@@ -17,6 +18,7 @@ use crate::mod_parser::with_gem_types;
 
 pub(super) use extra_auras::{apply_extra_auras, apply_extra_auras_to_totems};
 pub(in crate::calc) use modifier_scaling::{merge_mod, scale_in, scale_one};
+pub(super) use party::{add_enemy_mods as add_party_enemy_mods, apply_party_extra_auras};
 pub(in crate::calc) use purple_flames::chaos_gain_per_flame;
 
 use self::curses::{Curse, CurseSource};
@@ -47,6 +49,8 @@ struct BuffCollector {
     minion_buffs: Vec<MinionBuff>,
     /// Highest effect of one Withered stack. 0 when no skill inflicts Withered.
     wither_effect: f64,
+    /// Buffs of the party members.
+    party: party::PartyEffects,
 }
 
 /// Applies `Buff` and `Aura` `GlobalEffect` modifiers from enabled skill groups to `env.db`.
@@ -56,7 +60,10 @@ pub(super) fn apply_buffs(
     data: &GameDataBundle,
     constants: &Poe2Constants,
 ) {
-    let mut collector = BuffCollector::default();
+    let mut collector = BuffCollector {
+        party: party::party_effects(&doc.party),
+        ..BuffCollector::default()
+    };
     visit_skills(env, doc, data, &mut |skill_env, group, main| {
         let envs = BuffEnvs {
             apply: env,
@@ -78,6 +85,7 @@ pub(super) fn apply_buffs(
             env.db.add_list(mods);
         }
     }
+    collector.apply_party(env);
     commit_buffs(env, collector);
 }
 
@@ -362,6 +370,9 @@ fn apply_global_mod(
                 return;
             }
             let mult = buff_multiplier(env, skill_db, cfg, &gm);
+            if gm.effect_type == "Aura" && ally_aura_wins(env, collector, &gm.effect_name, mult) {
+                return;
+            }
             let scaled = scale_one(env, gm.modifier, mult);
             let entry = collector.by_name.entry(gm.effect_name.clone()).or_default();
             merge_mod(entry, scaled);
@@ -373,6 +384,17 @@ fn apply_global_mod(
         "Debuff" | "AuraDebuff" => apply_enemy_debuff(env, skill_db, cfg, gm, collector),
         _ => {}
     }
+}
+
+/// Whether a party member has the aura with a greater effect than `mult`, so that it applies in
+/// place of the aura of the skill (`CalcPerform.lua:2373`).
+fn ally_aura_wins(env: &Env, collector: &BuffCollector, name: &str, mult: f64) -> bool {
+    !env.db
+        .flag(&["AlliesAurasCannotAffectSelf"], &EvalConfig::default())
+        && collector
+            .party
+            .aura_effect(name)
+            .is_some_and(|effect| effect / 100.0 > mult)
 }
 
 pub(super) fn skill_cfg(skill: &SkillDef, types: &BTreeSet<String>) -> EvalConfig {

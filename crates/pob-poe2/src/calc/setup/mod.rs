@@ -245,6 +245,7 @@ pub(super) fn build_env(
     tree::apply_allocates(&mut env, tree_data);
     items::finalize_bonded_items(&mut env, deferred_bonded, data);
     config::apply_config(&mut env, &resolved.mods, constants);
+    super::buffs::add_party_enemy_mods(&mut env, &doc.party);
     config::boss_skill::apply(&mut env, &data.boss_skills, constants);
     config::effects::apply_old_quest_rewards(&mut env, config_set, &data.config_options);
     tree::apply_pending_keystones(&mut env, tree_data);

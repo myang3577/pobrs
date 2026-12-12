@@ -10,13 +10,6 @@ fn add_shared_effects(db: &mut ModDB<'_>) {
             .with_flags(ModFlags::ATTACK),
         Mod::while_condition("DamageTaken", ModType::Inc, 10.0, "Unnerved")
             .with_flags(ModFlags::SPELL),
-        // A party member can intimidate or unnerve the actor.
-        Mod::while_condition("DamageTaken", ModType::Inc, 10.0, "Party:Intimidated")
-            .with_flags(ModFlags::ATTACK)
-            .with_tag(ModTag::not_condition("Intimidated")),
-        Mod::while_condition("DamageTaken", ModType::Inc, 10.0, "Party:Unnerved")
-            .with_flags(ModFlags::SPELL)
-            .with_tag(ModTag::not_condition("Unnerved")),
         Mod::while_condition("Damage", ModType::More, -10.0, "Debilitated"),
         Mod::while_condition("MovementSpeed", ModType::More, -20.0, "Debilitated"),
         Mod::while_condition("PhysicalDamageReduction", ModType::Base, -15.0, "Crushed"),
@@ -25,6 +18,20 @@ fn add_shared_effects(db: &mut ModDB<'_>) {
             .with_tag(ModTag::condition("Ignited")),
     ] {
         db.add_mod(m);
+    }
+    // A party member can intimidate or unnerve the actor.
+    for (condition, flags) in [
+        ("Intimidated", ModFlags::ATTACK),
+        ("Unnerved", ModFlags::SPELL),
+    ] {
+        let by_party = format!("Party:{condition}");
+        db.add_mod(
+            Mod::number("DamageTaken", ModType::Inc, 10.0)
+                .with_source("Base")
+                .with_flags(flags)
+                .with_tag(ModTag::not_condition(condition))
+                .with_tag(ModTag::condition(&by_party)),
+        );
     }
 }
 
