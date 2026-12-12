@@ -35,8 +35,10 @@ fn speed(
     let inc = db.sum(ModType::Inc, &["Speed"], cfg);
     let more = db.more(&["Speed"], cfg);
     let rate = round((1.0 + inc / 100.0) * more * 100.0) / 100.0;
+    // An instant skill has no speed, unless it is triggered: then its rate is infinite, and only
+    // its cooldown and the server tick limit it (`CalcOffence.lua:2300, 2436-2466`).
     let base_time = skill.base_time(db, cfg);
-    if base_time <= 0.0 {
+    if base_time <= 0.0 && !skill_data_flag(db, cfg, "triggered") {
         return (0.0, None);
     }
     let raw_rate = if skill.has_type("Warcry") {
@@ -61,7 +63,10 @@ fn speed(
     if !skill.has_type("Channel") {
         final_speed = final_speed.min(SERVER_TICK_RATE * repeats);
     }
-    (final_speed, Some(cast_rate))
+    if !final_speed.is_finite() {
+        return (0.0, None);
+    }
+    (final_speed, cast_rate.is_finite().then_some(cast_rate))
 }
 
 /// Uses per second of an attack that alternates between both hands.
