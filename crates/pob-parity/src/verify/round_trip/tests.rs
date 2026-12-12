@@ -123,3 +123,13 @@ fn ignores_calculated_results_and_the_order_of_url_nodes() -> TestResult {
     assert_eq!(diff(&url(a), &spec(""))?.len(), 1);
     Ok(())
 }
+
+#[test]
+fn a_save_writes_the_default_gem_options() -> TestResult {
+    let saved = r#"<Skills defaultGemLevel="normalMaximum" defaultGemQuality="0" sortGemsByDPS="true"
+        sortGemsByDPSField="CombinedDPS" showSupportGemTypes="ALL" showLegacyGems="false"/>"#;
+    assert_eq!(diff("<Skills/>", saved)?, NONE);
+    let quality = r#"<Skills defaultGemQuality="20"/>"#;
+    assert_eq!(diff(quality, "<Skills/>")?.len(), 1);
+    Ok(())
+}
