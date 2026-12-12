@@ -2,9 +2,9 @@
 
 use pob_core::mod_db::{ModDB, ModStore, ModType};
 
-use super::triggers::trigger_rate;
 use super::{
-    CombinedHandStats, HandResult, burst, costs, extra, hit, hit::stats as hit_stats, skill_stats,
+    CombinedHandStats, HandResult, burst, costs, extra, has_normal_speed, hit,
+    hit::stats as hit_stats, skill_stats,
 };
 use crate::calc::damage::{Damage, Enemy, TYPES};
 use crate::calc::output::CalcOutput;
@@ -191,7 +191,9 @@ fn record_channel_stats(inp: &SkillOutputs<'_>, o: &mut CalcOutput) {
 pub(super) fn record(inp: &SkillOutputs<'_>, o: &mut CalcOutput) {
     record_gem_stats(inp, o);
     record_channel_stats(inp, o);
-    let uses_cast_time = !inp.is_attack && trigger_rate(inp.setup).is_none();
+    // Upstream sets the cast rate only where the cast time gives the speed
+    // (`CalcOffence.lua:3134`).
+    let uses_cast_time = !inp.is_attack && has_normal_speed(inp.main.skill, inp.setup);
     record_hand_outputs(
         o,
         inp.db,
